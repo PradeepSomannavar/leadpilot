@@ -4,7 +4,7 @@ import { dirname, join, sep } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
-const ENDERECO = {
+const ADDRESS = {
   zip_code: "80000-000",
   street: "Rua XV de Novembro",
   number: "120",
@@ -14,14 +14,14 @@ const ENDERECO = {
   state: "PR",
 };
 
-const LINHA = {
+const ROW = {
   id: "c1",
   name: "Lia",
   display_name: null,
   email: null,
   phone_number: "+5541999998888",
   created_at: "2026-01-02T03:04:05.000Z",
-  ...ENDERECO,
+  ...ADDRESS,
 };
 
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
@@ -32,25 +32,25 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
     const org = { legal_name: "Bem Viver LTDA", display_name: "Bem Viver", country: null, timezone: "America/Sao_Paulo" };
-    const consulta = (tabela: string): unknown => {
-      let colunas: string[] | null = null;
-      const linha = (): Record<string, unknown> | null => {
-        if (tabela === "organizations") return org;
-        if (tabela !== "contacts" || colunas === null) return null;
-        const pedidas = colunas;
-        return Object.fromEntries(Object.entries(LINHA).filter(([k]) => pedidas.includes(k)));
+    const query = (table: string): unknown => {
+      let columns: string[] | null = null;
+      const row = (): Record<string, unknown> | null => {
+        if (table === "organizations") return org;
+        if (table !== "contacts" || columns === null) return null;
+        const requests = columns;
+        return Object.fromEntries(Object.entries(ROW).filter(([k]) => requests.includes(k)));
       };
       const q: unknown = new Proxy(
         {},
         {
           get(_, prop) {
             if (prop === "then")
-              return (ok: (v: unknown) => unknown, erro: (e: unknown) => unknown) =>
-                Promise.resolve({ data: tabela === "organizations" ? [org] : [], error: null, count: 0 }).then(ok, erro);
-            if (prop === "maybeSingle" || prop === "single") return async () => ({ data: linha(), error: null });
+              return (ok: (v: unknown) => unknown, error: (e: unknown) => unknown) =>
+                Promise.resolve({ data: table === "organizations" ? [org] : [], error: null, count: 0 }).then(ok, error);
+            if (prop === "maybeSingle" || prop === "single") return async () => ({ data: row(), error: null });
             if (prop === "select")
               return (sel?: string) => {
-                if (typeof sel === "string") colunas = sel.split(",").map((c) => c.trim());
+                if (typeof sel === "string") columns = sel.split(",").map((c) => c.trim());
                 return q;
               };
             return () => q;
@@ -59,43 +59,43 @@ vi.mock("@/lib/supabase/admin", () => ({
       );
       return q;
     };
-    return { from: consulta, rpc: async () => ({ data: null, error: null }) };
+    return { from: query, rpc: async () => ({ data: null, error: null }) };
   },
 }));
 
 import { collectExportData } from "@/lib/lgpd/export-collector";
 import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
 
-async function textoDoPdf(bytes: Uint8Array | Buffer): Promise<string> {
+async function textDoPdf(bytes: Uint8Array | Buffer): Promise<string> {
   const fonts =
     join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + sep;
   const task = getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: fonts });
-  const documento = await task.promise;
+  const document = await task.promise;
   try {
-    const paginas: string[] = [];
-    for (let n = 1; n <= documento.numPages; n++) {
-      const conteudo = await (await documento.getPage(n)).getTextContent();
-      paginas.push(conteudo.items.map((item) => ("str" in item ? item.str : "")).join(" "));
+    const pages: string[] = [];
+    for (let n = 1; n <= document.numPages; n++) {
+      const content = await (await document.getPage(n)).getTextContent();
+      pages.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "));
     }
-    return paginas.join("\n").replace(/\s+/g, " ");
+    return pages.join("\n").replace(/\s+/g, " ");
   } finally {
     await task.destroy();
   }
 }
 
-describe("export LGPD: o endereço da pessoa física", () => {
-  it("sai no contato do data.json e no PDF", async () => {
+describe("export LGPD: the address of the individual", () => {
+  it("comes out in the data.json contact and in the PDF", async () => {
     const p = await collectExportData({
       organizationId: "org-1",
       requestId: "r1",
       contactId: "c1",
       externalCustomerId: null,
     });
-    // CONTROLE: o contato foi lido (senão o caso abaixo seria vazio por outro motivo).
-    expect(p.contact?.phone_number).toBe("+5541999998888");
-    expect(p.contact).toMatchObject(ENDERECO);
 
-    const texto = await textoDoPdf(await renderLgpdPdf(p));
-    expect(texto).toContain("Rua XV de Novembro, 120, apto 42, Centro, Curitiba, PR, 80000-000");
+    expect(p.contact?.phone_number).toBe("+5541999998888");
+    expect(p.contact).toMatchObject(ADDRESS);
+
+    const text = await textDoPdf(await renderLgpdPdf(p));
+    expect(text).toContain("Rua XV de Novembro, 120, apto 42, Centro, Curitiba, PR, 80000-000");
   });
 });

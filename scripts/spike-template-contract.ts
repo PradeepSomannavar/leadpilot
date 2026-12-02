@@ -1,7 +1,7 @@
-/**
- * Spike da Fase 3a: roda `deriveTemplateContract` contra os 5 templates REAIS da
- * WABA de teste e imprime o contrato de cada um.
- */
+
+
+
+
 import { readFileSync } from "node:fs";
 import { deriveTemplateContract, describeAddress } from "@/lib/channels/meta/template-contract";
 
@@ -17,11 +17,11 @@ for (const t of fixture.data) {
     continue;
   }
   for (const s of contract.slots) {
-    const campo =
+    const field =
       s.contextBefore || s.contextAfter
         ? `${s.contextBefore}[ ${s.key} ]${s.contextAfter}`
         : `[ ${s.key} ]`;
-    console.info(`   ${describeAddress(s.address).padEnd(26)} ${s.expects.padEnd(12)} ${campo}`);
+    console.info(`   ${describeAddress(s.address).padEnd(26)} ${s.expects.padEnd(12)} ${field}`);
   }
 }
 console.info();

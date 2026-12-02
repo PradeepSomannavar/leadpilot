@@ -1,12 +1,7 @@
-/**
- * Personalização da prospecção por organização (spec 24): vocabulário por
- * nicho e voz do vendedor.
- */
 import { z } from "zod";
 
 export const personalizacaoProspeccaoSchema = z
   .object({
-    /** Sobrescrita do mapa base por nicho: chave normalizada → vocabulário. */
     vocabulario: z.record(z.string().trim().min(1).max(120), z.string().trim().min(1).max(120)).optional(),
     vendedor_nome: z.string().trim().max(80).optional(),
     vendedor_apresentacao: z.string().trim().max(300).optional(),
@@ -18,28 +13,22 @@ export type PersonalizacaoProspeccao = z.infer<typeof personalizacaoProspeccaoSc
 
 export const PERSONALIZACAO_VAZIA: PersonalizacaoProspeccao = {};
 
-/** Lê `settings.prospeccao` sem nunca lançar (tick não pode cair por config). */
 export function lerPersonalizacao(settings: unknown): PersonalizacaoProspeccao {
   if (!settings || typeof settings !== "object") return PERSONALIZACAO_VAZIA;
-  const fatia = (settings as Record<string, unknown>)["prospeccao"];
-  const parsed = personalizacaoProspeccaoSchema.safeParse(fatia ?? {});
+  const slice = (settings as Record<string, unknown>)["prospeccao"];
+  const parsed = personalizacaoProspeccaoSchema.safeParse(slice ?? {});
   return parsed.success ? parsed.data : PERSONALIZACAO_VAZIA;
 }
 
-/**
- * Bloco de voz para a instrução (lado system): quem envia e como fala.
- * Vazio quando nada configurado — e o prompt segue idêntico ao sem-voz.
- */
 export function blocoVozVendedor(p: PersonalizacaoProspeccao): string {
-  const linhas: string[] = [];
-  if (p.vendedor_nome) linhas.push(`- Name: ${p.vendedor_nome} (introduce yourself by name when it sounds natural)`);
-  if (p.vendedor_apresentacao) linhas.push(`- What it does: ${p.vendedor_apresentacao}`);
-  if (p.vendedor_diferencial) linhas.push(`- Differentiator to highlight when it fits: ${p.vendedor_diferencial}`);
-  if (linhas.length === 0) return "";
-  return `Quem envia as mensagens (escreva na voz dessa pessoa):\n${linhas.join("\n")}`;
+  const rowsLocal: string[] = [];
+  if (p.vendedor_nome) rowsLocal.push(`- Name: ${p.vendedor_nome} (introduce yourself by name when it sounds natural)`);
+  if (p.vendedor_apresentacao) rowsLocal.push(`- What it does: ${p.vendedor_apresentacao}`);
+  if (p.vendedor_diferencial) rowsLocal.push(`- Differentiator to highlight when it fits: ${p.vendedor_diferencial}`);
+  if (rowsLocal.length === 0) return "";
+  return `Quem envia as mensagens (escreva na voz dessa pessoa):\n${rowsLocal.join("\n")}`;
 }
 
-/** Leitor mínimo para `personalizacaoDaOrganizacao` (pg.Pool e PoolClient casam). */
 export interface LeitorDeSettings {
   query(
     sql: string,
@@ -48,8 +37,8 @@ export interface LeitorDeSettings {
 }
 
 /**
- * Lê `settings.prospeccao` da organização. Fail-open: qualquer falha (ou
- * ausência) vira personalização vazia — o tick e a prévia nunca caem por …
+ * Reads `settings.prospeccao` from the organization. Fail-open: any failure (or
+ * absence) becomes empty personalization — the tick and preview never fail because of it.
  */
 export async function personalizacaoDaOrganizacao(
   db: LeitorDeSettings,

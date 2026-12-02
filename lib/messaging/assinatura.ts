@@ -2,17 +2,17 @@
 import { z } from "zod";
 
 export interface ConfigAssinatura {
-  /** Assina as mensagens de atendentes humanos quando `true`. */
+
   humanos: boolean;
-  /** Assina as mensagens da IA quando `true`. */
+
   ia: boolean;
-  /** O nome configurável da IA (ex.: "Assistente Virtual" ou o nome do agente). */
+
   nomeIa: string;
-  /** A IA assina com o nome de cada agente que enviou quando `true` (#3310). */
+
   porAgente: boolean;
 }
 
-const assinaturaSchema = z
+const signatureSchema = z
   .object({
     humanos: z.boolean().catch(false),
     ia: z.boolean().catch(false),
@@ -26,23 +26,20 @@ const assinaturaSchema = z
  * derrubar um envio — degrada para o padrão (tudo desligado).
  */
 export function configAssinatura(settings: unknown): ConfigAssinatura {
-  const raiz =
+  const root =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
       : undefined;
-  const parsed = assinaturaSchema.parse(raiz?.assinatura_mensagens ?? {});
+  const parsed = signatureSchema.parse(root?.assinatura_mensagens ?? {});
   return { humanos: parsed.humanos, ia: parsed.ia, nomeIa: parsed.nome_ia, porAgente: parsed.por_agente };
 }
 
-/**
- * As "iniciais em maiúsculo" do relato: a primeira letra de cada palavra em
- * maiúscula, o resto como veio.
- */
-export function capitalizarIniciais(nome: string): string {
-  return nome
+
+export function capitalizarIniciais(name: string): string {
+  return name
     .split(/\s+/)
     .filter(Boolean)
-    .map((palavra) => palavra.charAt(0).toUpperCase() + palavra.slice(1))
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 }
 
@@ -52,24 +49,21 @@ export function capitalizarIniciais(nome: string): string {
  */
 export function linhaDeAssinatura(
   config: ConfigAssinatura,
-  origem: "user" | "ai",
-  nomeHumano?: string | null,
-  /**
-   * O nome do AGENTE que enviou (#3310) — só para a IA, só com `porAgente`
-   * ligado, e só quando existe. Ausente/`null` = `nome_ia`, como antes.
-   */
-  nomeDoAgente?: string | null,
+  origin: "user" | "ai",
+  nameHuman?: string | null,
+
+  nameOfAgent?: string | null,
 ): string | null {
-  if (origem === "ai") {
+  if (origin === "ai") {
     if (!config.ia) return null;
     // Para a IA o relato não pede capitalização — o nome é o que a organização
-    // configurou ("Assistente Virtual", o nome do agente, uma marca).
-    return `*${config.porAgente ? nomeDaAssinaturaDaIA(config, nomeDoAgente) : config.nomeIa}*\n`;
+
+    return `*${config.porAgente ? nomeDaAssinaturaDaIA(config, nameOfAgent) : config.nomeIa}*\n`;
   }
   if (!config.humanos) return null;
-  const nome = nomeHumano?.trim();
-  if (!nome) return null;
-  return `*${capitalizarIniciais(nome)}*\n`;
+  const name = nameHuman?.trim();
+  if (!name) return null;
+  return `*${capitalizarIniciais(name)}*\n`;
 }
 
 /**
@@ -77,17 +71,14 @@ export function linhaDeAssinatura(
  * ausente ou texto vazio/nulo devolve o texto como veio — uma mídia sem legenda …
  */
 export function aplicarAssinatura(
-  assinatura: string | null,
-  texto: string | null | undefined,
+  signature: string | null,
+  text: string | null | undefined,
 ): string | null | undefined {
-  if (!assinatura || !texto) return texto;
-  return assinatura + texto;
+  if (!signature || !text) return text;
+  return signature + text;
 }
 
-/**
- * O que a porta de Configurações aceita gravar. O nome da IA não leva `*` nem
- * quebra de linha:
- */
+
 export const assinaturaEntradaSchema = z
   .object({
     humanos: z.boolean(),
@@ -98,30 +89,30 @@ export const assinaturaEntradaSchema = z
       .min(1)
       .max(120)
       .regex(/^[^*\r\n]+$/),
-    /** Ausente = mantém o que está gravado (cliente da API anterior ao #3310). */
+
     por_agente: z.boolean().optional(),
   })
   .strict();
 
-const LINHA_DE_ASSINATURA = /^\*[^*\n]+\*\n/;
+const ROW_OF_SIGNATURE = /^\*[^*\n]+\*\n/;
 
-/** O nome com que a IA assina quando `por_agente` está ligado (#3310). */
+
 export function nomeDaAssinaturaDaIA(
   config: ConfigAssinatura,
-  nomeDoAgente?: string | null,
+  nameOfAgent?: string | null,
 ): string {
-  const doAgente = nomeDoAgente?.trim();
-  if (!doAgente || NOME_QUE_DESMONTA_A_LINHA.test(doAgente)) return config.nomeIa;
-  return doAgente;
+  const ofAgent = nameOfAgent?.trim();
+  if (!ofAgent || NAME_THAT_DISASSEMBLES_A_ROW.test(ofAgent)) return config.nomeIa;
+  return ofAgent;
 }
 
-/** `*` ou quebra de linha: qualquer um dos dois atrapalha a linha `*Nome*\n`. */
-const NOME_QUE_DESMONTA_A_LINHA = /[*\r\n]/;
+
+const NAME_THAT_DISASSEMBLES_A_ROW = /[*\r\n]/;
 
 /**
  * O texto sem a linha de assinatura do começo, se houver. Quem precisa é a
  * guarda de eco da ingestão do canal:
  */
-export function semAssinatura(texto: string): string {
-  return texto.replace(LINHA_DE_ASSINATURA, "");
+export function semAssinatura(text: string): string {
+  return text.replace(ROW_OF_SIGNATURE, "");
 }

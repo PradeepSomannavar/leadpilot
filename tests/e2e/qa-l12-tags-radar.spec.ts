@@ -13,66 +13,61 @@ import {
   type Creds,
 } from "./qa-l12-comum";
 
-const SUFIXO = `${Date.now()}`.slice(-7);
-const TAG_A = `obra${SUFIXO}`;
-const TAG_B = `reforma${SUFIXO}`;
-const TAG_C = `orcamento${SUFIXO}`;
+const SUFFIX = `${Date.now()}`.slice(-7);
+const TAG = `obra${SUFFIX}`;
+const TAG_B = `reforma${SUFFIX}`;
+const TAG_C = `orcamento${SUFFIX}`;
 
 let c: Creds;
-let regraId = "";
-const contatos: string[] = [];
+let ruleId = "";
+const contacts: string[] = [];
 
-test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
+test.describe("Lot 12 — #955 the tag vocabulary", () => {
   test.describe.configure({ timeout: 420_000 });
 
   test.beforeAll(async () => {
     test.setTimeout(420_000);
     c = creds();
-    for (const [nome, tags] of [
-      [`Tagueado ${SUFIXO} 1`, [TAG_A]],
-      [`Tagueado ${SUFIXO} 2`, [TAG_A, TAG_C]],
-      [`Tagueado ${SUFIXO} 3`, [TAG_B]],
+    for (const [name, tags] of [
+      [`Tagueado ${SUFFIX} 1`, [TAG]],
+      [`Tagueado ${SUFFIX} 2`, [TAG, TAG_C]],
+      [`Tagueado ${SUFFIX} 3`, [TAG_B]],
     ] as [string, string[]][]) {
-      contatos.push(
+      contacts.push(
         await insere("contacts", {
           organization_id: c.org_id,
-          name: nome,
+          name: name,
           phone_number: `+5511${randomInt(100000000, 1000000000)}`,
           tags,
         }),
       );
     }
-    // Uma regra de automação que ESCREVE a etiqueta — é o que a tela conta na
-    // coluna "Regras de agente" e o que o aviso de excluir nomeia.
-    const { data, error } = await admin
+    const { data: date, error } = await admin
       .from("automation_rules")
       .insert({
         organization_id: c.org_id,
-        name: `Regra QA L12 ${SUFIXO}`,
+        name: `Regra QA L12 ${SUFFIX}`,
         trigger_event: "contact.tag_added",
         conditions: [],
-        actions: [{ type: "add_tag", config: { tags: [TAG_A] } }],
+        actions: [{ type: "add_tag", config: { tags: [TAG] } }],
         is_active: false,
       })
       .select("id")
       .single();
     if (error) throw new Error(`regra: ${error.message}`);
-    regraId = (data as { id: string }).id;
+    ruleId = (date as { id: string }).id;
   });
 
   test.afterAll(async () => {
     test.setTimeout(420_000);
-    if (regraId) await admin.from("automation_rules").delete().eq("id", regraId);
-    if (contatos.length) await admin.from("contacts").delete().in("id", contatos);
+    if (ruleId) await admin.from("automation_rules").delete().eq("id", ruleId);
+    if (contacts.length) await admin.from("contacts").delete().in("id", contacts);
   });
 
-  test("a lista carrega com as contagens e as três ações (J24.3)", async ({ page }) => {
+  test("the list loads with the counts and the three actions (J24.3)", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
 
-    // A PORTA: chegar pela navegação, não digitando a URL.
     await page.goto("/app/settings");
-    // O cartão de Configurações leva rótulo E descrição dentro do mesmo <a>, então
-    // o nome acessível é a frase inteira — o discriminador honesto é o href.
     const link = page.locator('a[href="/app/settings/tags"]');
     await expect(link, "Configurações tem de ter a porta para Tags").toBeVisible({ timeout: 30_000 });
     registra(`#955 J24.3 · porta em /app/settings = "${(await link.innerText()).replace(/\n/g, " | ")}"`);
@@ -81,266 +76,256 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
     await page.waitForURL(/\/app\/settings\/tags/);
 
     await expect(page.getByRole("heading", { name: "Tags", level: 1 })).toBeVisible({ timeout: 30_000 });
-    const linha = page.getByRole("row", { name: new RegExp(TAG_A) });
-    await expect(linha).toBeVisible({ timeout: 30_000 });
-    const celulas = await linha.locator("td").allInnerTexts();
-    registra(`#955 J24.3 · linha de ${TAG_A} = ${JSON.stringify(celulas)}`);
-    // 2 contatos, 0 leads, 0 conversas, 1 regra de agente.
+    const row = page.getByRole("row", { name: new RegExp(TAG) });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    const celulas = await row.locator("td").allInnerTexts();
+    registra(`#955 J24.3 · linha de ${TAG} = ${JSON.stringify(celulas)}`);
     expect(celulas[1]!.trim()).toBe("2");
     expect(celulas[4]!.trim()).toBe("1");
     await captura(page, "955-02-lista-com-contagens");
 
-    for (const acao of ["Rename", "Merge", "Delete"]) {
-      await expect(linha.getByRole("button", { name: acao })).toBeVisible();
+    for (const action of ["Rename", "Merge", "Delete"]) {
+      await expect(row.getByRole("button", { name: action })).toBeVisible();
     }
   });
 
-  test("renomear muda contatos E a regra de automação, na mesma operação", async ({ page }) => {
+  test("renaming changes contacts AND the automation rule, in the same operation", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
     await page.goto("/app/settings/tags");
-    const linha = page.getByRole("row", { name: new RegExp(TAG_A) });
-    await expect(linha).toBeVisible({ timeout: 60_000 });
-    await linha.getByRole("button", { name: "Rename" }).click();
+    const row = page.getByRole("row", { name: new RegExp(TAG) });
+    await expect(row).toBeVisible({ timeout: 60_000 });
+    await row.getByRole("button", { name: "Rename" }).click();
 
-    await expect(page.getByText(`Renomear ${TAG_A} para:`)).toBeVisible();
-    const novo = `${TAG_A}-renomeada`;
-    await page.getByLabel("New name").fill(novo);
+    await expect(page.getByText(`Renomear ${TAG} para:`)).toBeVisible();
+    const newValue = `${TAG}-renomeada`;
+    await page.getByLabel("New name").fill(newValue);
     await captura(page, "955-03-renomear-formulario");
-    const resposta = page.waitForResponse(
+    const response = page.waitForResponse(
       (r) => r.url().includes("/api/v1/tags/vocabulario") && r.request().method() === "POST",
     );
     await page.getByRole("button", { name: "Confirm" }).click();
-    const r = await resposta;
+    const r = await response;
     registra(`#955 renomear · POST = ${r.status()} · ${await r.text()}`);
     expect(r.status()).toBe(200);
 
-    const { data: cts } = await admin.from("contacts").select("id, tags").in("id", contatos);
-    const { data: regra } = await admin
+    const { data: cts } = await admin.from("contacts").select("id, tags").in("id", contacts);
+    const { data: rule } = await admin
       .from("automation_rules")
       .select("actions")
-      .eq("id", regraId)
+      .eq("id", ruleId)
       .single();
     registra(`#955 renomear · contatos = ${JSON.stringify(cts)}`);
-    registra(`#955 renomear · regra = ${JSON.stringify(regra)}`);
-    expect(JSON.stringify(regra)).toContain(novo);
-    // J24.1: a regra continua com TODAS as suas ações.
-    expect((regra as { actions: unknown[] }).actions).toHaveLength(1);
-    await expect(page.getByRole("row", { name: new RegExp(novo) })).toBeVisible({ timeout: 30_000 });
+    registra(`#955 renomear · regra = ${JSON.stringify(rule)}`);
+    expect(JSON.stringify(rule)).toContain(newValue);
+    expect((rule as { actions: unknown[] }).actions).toHaveLength(1);
+    await expect(page.getByRole("row", { name: new RegExp(newValue) })).toBeVisible({ timeout: 30_000 });
     await captura(page, "955-04-renomeada-na-tela");
 
-    // #3507: preserva o controle anterior de renome real e mede a troca só de caixa.
-    const inicioDaConferenciaDeCaixa = performance.now();
-    await test.step("renomear só na caixa conserva os contatos no filtro real", async () => {
-      const nomeDigitado = novo.toUpperCase();
-      await page.getByRole("row", { name: new RegExp(novo) }).getByRole("button", { name: "Rename" }).click();
-      await expect(page.getByText("Renomear " + novo + " para:")).toBeVisible();
-      await page.getByLabel("New name").fill(nomeDigitado);
+    const startOfCheckOfBox = performance.now();
+    await test.step("renaming only in the box keeps the contacts in the real filter", async () => {
+      const nameTyped = newValue.toUpperCase();
+      await page.getByRole("row", { name: new RegExp(newValue) }).getByRole("button", { name: "Rename" }).click();
+      await expect(page.getByText("Renomear " + newValue + " para:")).toBeVisible();
+      await page.getByLabel("New name").fill(nameTyped);
       const [renome] = await Promise.all([
-        page.waitForResponse((resposta) => {
-          const url = new URL(resposta.url());
-          return url.pathname === "/api/v1/tags/vocabulario" && resposta.request().method() === "POST";
+        page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return url.pathname === "/api/v1/tags/vocabulario" && response.request().method() === "POST";
         }),
         page.getByRole("button", { name: "Confirm" }).click(),
       ]);
       expect(renome.status()).toBe(200);
-      await expect(page.getByRole("row", { name: new RegExp(nomeDigitado) })).toBeVisible();
+      await expect(page.getByRole("row", { name: new RegExp(nameTyped) })).toBeVisible();
       await captura(page, "3507-01-nome-de-exibicao-com-caixa");
 
       await page.goto("/app/contacts");
-      await page.getByPlaceholder("Search by name, email, or phone…").fill("Tagueado " + SUFIXO);
-      const contato = (numero: number) => page.getByRole("row", { name: new RegExp("Tagueado " + SUFIXO + " " + numero + "\\b") });
-      // O controle sem etiqueta precisa existir ANTES e sumir DEPOIS do filtro.
-      for (const numero of [1, 2, 3]) await expect(contato(numero)).toBeVisible();
+      await page.getByPlaceholder("Search by name, email, or phone…").fill("Tagueado " + SUFFIX);
+      const contact = (number: number) => page.getByRole("row", { name: new RegExp("Tagueado " + SUFFIX + " " + number + "\\b") });
+      for (const number of [1, 2, 3]) await expect(contact(number)).toBeVisible();
       await page.getByRole("button", { name: "Tag: all", exact: true }).click();
-      const [filtro] = await Promise.all([
-        page.waitForResponse((resposta) => {
-          const url = new URL(resposta.url());
-          return url.pathname === "/api/v1/contacts" && url.searchParams.getAll("tag").includes(novo) && resposta.request().method() === "GET";
+      const [filter] = await Promise.all([
+        page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return url.pathname === "/api/v1/contacts" && url.searchParams.getAll("tag").includes(newValue) && response.request().method() === "GET";
         }),
-        page.getByRole("menuitemcheckbox", { name: novo, exact: true }).click(),
+        page.getByRole("menuitemcheckbox", { name: newValue, exact: true }).click(),
       ]);
-      expect(filtro.status()).toBe(200);
+      expect(filter.status()).toBe(200);
       await page.keyboard.press("Escape");
-      await expect(contato(1)).toBeVisible();
-      await expect(contato(2)).toBeVisible();
-      await expect(contato(3)).toHaveCount(0);
+      await expect(contact(1)).toBeVisible();
+      await expect(contact(2)).toBeVisible();
+      await expect(contact(3)).toHaveCount(0);
       await captura(page, "3507-02-filtro-real-preserva-os-contatos");
 
-      // A prova nova terminou. Restaura só a fixture para os casos anteriores,
-      // que continuam esperando o nome minúsculo depois do renome real.
-      const restauracao = await page.request.post("/api/v1/tags/vocabulario", {
-        data: { acao: "renomear", tag: nomeDigitado, destino: novo },
+      const restoration = await page.request.post("/api/v1/tags/vocabulario", {
+        data: { acao: "renomear", tag: nameTyped, destino: newValue },
         timeout: 5_000,
       });
-      expect(restauracao.status()).toBe(200);
-      const prazoDoSnapshot = AbortSignal.timeout(5_000);
-      const [aposContatos, aposRegra] = await Promise.all([
+      expect(restoration.status()).toBe(200);
+      const deadlineOfSnapshot = AbortSignal.timeout(5_000);
+      const [afterContacts, afterRule] = await Promise.all([
         admin.from("contacts").select("id, tags").eq("organization_id", c.org_id)
-          .in("id", contatos).abortSignal(prazoDoSnapshot),
+          .in("id", contacts).abortSignal(deadlineOfSnapshot),
         admin.from("automation_rules").select("actions").eq("organization_id", c.org_id)
-          .eq("id", regraId).abortSignal(prazoDoSnapshot).single(),
+          .eq("id", ruleId).abortSignal(deadlineOfSnapshot).single(),
       ]);
-      expect(aposContatos.error).toBeNull();
-      expect(aposRegra.error).toBeNull();
-      expect(aposContatos.data?.sort((a, b) => a.id.localeCompare(b.id)))
+      expect(afterContacts.error).toBeNull();
+      expect(afterRule.error).toBeNull();
+      expect(afterContacts.data?.sort((a, b) => a.id.localeCompare(b.id)))
         .toEqual([...(cts ?? [])].sort((a, b) => a.id.localeCompare(b.id)));
-      expect(aposRegra.data?.actions).toEqual(regra?.actions);
+      expect(afterRule.data?.actions).toEqual(rule?.actions);
     }, { timeout: 30_000 });
-    registra("#3507 etapa adicional ms=" + Math.ceil(performance.now() - inicioDaConferenciaDeCaixa));
+    registra("#3507 etapa adicional ms=" + Math.ceil(performance.now() - startOfCheckOfBox));
   });
 
-  test("juntar duas etiquetas não deixa a etiqueta repetida (J24.2)", async ({ page }) => {
+  test("joining two labels does not cause the label to be repeated (J24.2)", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
     await page.goto("/app/settings/tags");
-    const linha = page.getByRole("row", { name: new RegExp(TAG_C) });
-    await expect(linha).toBeVisible({ timeout: 60_000 });
-    await linha.getByRole("button", { name: "Merge" }).click();
+    const row = page.getByRole("row", { name: new RegExp(TAG_C) });
+    await expect(row).toBeVisible({ timeout: 60_000 });
+    await row.getByRole("button", { name: "Merge" }).click();
     await expect(page.getByText(`Juntar ${TAG_C} em outra etiqueta existente:`)).toBeVisible();
 
-    // #2855 — a tela é paginada: o destino é DIGITADO (com sugestões da página
-    // num datalist), porque a etiqueta que fica pode estar em outra página.
-    const destino = page.getByLabel("Target tag");
-    const opcoes = await page.locator("#destinos-da-juncao option").evaluateAll((os) =>
+    const destination = page.getByLabel("Target tag");
+    const options = await page.locator("#destinos-da-juncao option").evaluateAll((os) =>
       os.map((o) => (o as HTMLOptionElement).value),
     );
-    registra(`#955 juntar · sugestões de destino = ${JSON.stringify(opcoes)}`);
-    const alvo = `${TAG_A}-renomeada`;
-    await destino.fill(alvo);
+    registra(`#955 juntar · sugestões de destino = ${JSON.stringify(options)}`);
+    const target = `${TAG}-renomeada`;
+    await destination.fill(target);
     await captura(page, "955-05-juntar-formulario");
-    const resposta = page.waitForResponse(
+    const response = page.waitForResponse(
       (r) => r.url().includes("/api/v1/tags/vocabulario") && r.request().method() === "POST",
     );
     await page.getByRole("button", { name: "Confirm" }).click();
-    const r = await resposta;
+    const r = await response;
     registra(`#955 juntar · POST = ${r.status()} · ${await r.text()}`);
     expect(r.status()).toBe(200);
 
-    const { data: cts } = await admin.from("contacts").select("id, tags").in("id", contatos);
+    const { data: cts } = await admin.from("contacts").select("id, tags").in("id", contacts);
     registra(`#955 juntar · contatos = ${JSON.stringify(cts)}`);
     for (const ct of (cts ?? []) as { tags: string[] }[]) {
-      const repetidas = ct.tags.filter((t) => t === alvo);
-      expect(repetidas.length, `a etiqueta ${alvo} não pode aparecer 2x na mesma linha`).toBeLessThanOrEqual(1);
+      const repeated = ct.tags.filter((t) => t === target);
+      expect(repeated.length, `a etiqueta ${target} não pode aparecer 2x na mesma linha`).toBeLessThanOrEqual(1);
     }
     await captura(page, "955-06-juntadas");
   });
 
-  test("excluir avisa quantas regras continuam citando a etiqueta (J24.4)", async ({ page }) => {
+  test("delete warns how many rules continue to quote the tag (J24.4)", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
     await page.goto("/app/settings/tags");
-    const alvo = `${TAG_A}-renomeada`;
-    const linha = page.getByRole("row", { name: new RegExp(alvo) });
-    await expect(linha).toBeVisible({ timeout: 60_000 });
-    await linha.getByRole("button", { name: "Delete" }).click();
+    const target = `${TAG}-renomeada`;
+    const row = page.getByRole("row", { name: new RegExp(target) });
+    await expect(row).toBeVisible({ timeout: 60_000 });
+    await row.getByRole("button", { name: "Delete" }).click();
 
-    const painel = page.locator("form").filter({ hasText: "Delete" }).first();
-    const texto = await page.locator("body").innerText();
-    registra(`#955 excluir · aviso na tela = ${JSON.stringify(texto.slice(texto.indexOf("Excluir " + alvo), texto.indexOf("Excluir " + alvo) + 400))}`);
+    const panel = page.locator("form").filter({ hasText: "Delete" }).first();
+    const text = await page.locator("body").innerText();
+    registra(`#955 excluir · aviso na tela = ${JSON.stringify(text.slice(text.indexOf("Excluir " + target), text.indexOf("Excluir " + target) + 400))}`);
     await expect(page.getByText("Attention:")).toBeVisible();
     await expect(page.getByText(/regra\(s\) de agente continuam citando esta etiqueta/)).toBeVisible();
     await captura(page, "955-07-excluir-aviso-de-regras");
 
-    const resposta = page.waitForResponse(
+    const response = page.waitForResponse(
       (r) => r.url().includes("/api/v1/tags/vocabulario") && r.request().method() === "POST",
     );
     await page.getByRole("button", { name: "Confirm" }).click();
-    const r = await resposta;
+    const r = await response;
     registra(`#955 excluir · POST = ${r.status()}`);
     expect(r.status()).toBe(200);
-    const { data: regra } = await admin
+    const { data: rule } = await admin
       .from("automation_rules")
       .select("id, actions")
-      .eq("id", regraId)
+      .eq("id", ruleId)
       .single();
-    registra(`#955 excluir · a REGRA continua = ${JSON.stringify(regra)}`);
-    expect(regra, "excluir a etiqueta NÃO apaga a regra").toBeTruthy();
+    registra(`#955 excluir · a REGRA continua = ${JSON.stringify(rule)}`);
+    expect(rule, "excluir a etiqueta NÃO apaga a regra").toBeTruthy();
     await captura(page, "955-08-excluida");
   });
 
-  test("quem é viewer e quem é agent NÃO chega à tela", async ({ page }) => {
-    for (const papel of ["viewer", "agent"] as const) {
+  test("who is a viewer and who is an agent DOES NOT reach the screen", async ({ page }) => {
+    for (const role of ["viewer", "agent"] as const) {
       await page.context().clearCookies();
-      await login(page, c.users[papel]!.email, c.password);
+      await login(page, c.users[role]!.email, c.password);
       await page.goto("/app/settings/tags");
       await page.waitForLoadState("networkidle").catch(() => {});
       const url = page.url();
-      registra(`#955 J24.5 · ${papel} em /app/settings/tags → ${url}`);
-      expect(url, `${papel} não pode ficar na tela de Tags`).toContain("/403");
-      await captura(page, `955-09-${papel}-recusado`);
-      // A porta também não aparece em Configurações.
+      registra(`#955 J24.5 · ${role} em /app/settings/tags → ${url}`);
+      expect(url, `${role} não pode ficar na tela de Tags`).toContain("/403");
+      await captura(page, `955-09-${role}-recusado`);
       await page.goto("/app/settings");
       const link = page.locator('a[href="/app/settings/tags"]');
-      registra(`#955 J24.5 · ${papel} vê a porta em Configurações = ${await link.count()}`);
+      registra(`#955 J24.5 · ${role} vê a porta em Configurações = ${await link.count()}`);
     }
   });
 });
 
-test.describe("Lote 12 — #941 radar sem funil arquivado e #907 o nome escolhido", () => {
+test.describe("Lot 12 — #941 archived radar without funnel and #907 the chosen name", () => {
   test.describe.configure({ timeout: 420_000 });
 
   const S = `${Date.now()}`.slice(-6);
   let cc: Creds;
-  let ativoId = "";
-  let arquivadoId = "";
-  let contatoEditadoId = "";
+  let activeId = "";
+  let archivedId = "";
+  let contactEditedId = "";
 
   test.beforeAll(async () => {
     test.setTimeout(420_000);
     cc = creds();
-    const velho = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+    const old = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
 
-    // O contato com nome do WhatsApp E nome escolhido — o par da #907.
-    contatoEditadoId = await insere("contacts", {
+    contactEditedId = await insere("contacts", {
       organization_id: cc.org_id,
       display_name: `Ze do Pix ${S}`,
       name: `Maria Escolhida ${S}`,
       phone_number: "+5511966554433",
     });
 
-    for (const [rotulo, arquivado] of [
+    for (const [label, archived] of [
       ["Active", false],
       ["Archived", true],
     ] as [string, boolean][]) {
       const pid = await insere("crm_pipelines", {
         organization_id: cc.org_id,
-        name: `Radar ${rotulo} ${S}`,
-        slug: `radar-${rotulo.toLowerCase()}-${S}`,
-        is_archived: arquivado,
+        name: `Radar ${label} ${S}`,
+        slug: `radar-${label.toLowerCase()}-${S}`,
+        is_archived: archived,
       });
-      if (arquivado) arquivadoId = pid;
-      else ativoId = pid;
+      if (archived) archivedId = pid;
+      else activeId = pid;
       const eid = await insere("crm_stages", {
         organization_id: cc.org_id,
         pipeline_id: pid,
         name: "Open",
-        slug: `aberto-${rotulo.toLowerCase()}-${S}`,
+        slug: `aberto-${label.toLowerCase()}-${S}`,
         position: 1000,
       });
       await insere("crm_leads", {
         organization_id: cc.org_id,
         pipeline_id: pid,
         stage_id: eid,
-        contact_id: contatoEditadoId,
-        title: `Risco ${rotulo} ${S}`,
+        contact_id: contactEditedId,
+        title: `Risco ${label} ${S}`,
         position_in_stage: 1000,
         source: "manual",
-        last_activity_at: velho,
+        last_activity_at: old,
       });
     }
   });
 
   test.afterAll(async () => {
     test.setTimeout(420_000);
-    for (const p of [ativoId, arquivadoId]) {
+    for (const p of [activeId, archivedId]) {
       if (!p) continue;
       await admin.from("crm_lead_activities").delete().eq("pipeline_id", p);
       await admin.from("crm_leads").delete().eq("pipeline_id", p);
       await admin.from("crm_stages").delete().eq("pipeline_id", p);
       await admin.from("crm_pipelines").delete().eq("id", p);
     }
-    if (contatoEditadoId) await admin.from("contacts").delete().eq("id", contatoEditadoId);
+    if (contactEditedId) await admin.from("contacts").delete().eq("id", contactEditedId);
   });
 
-  test("o radar mostra o lead do funil ativo e NÃO o do arquivado, com o nome escolhido", async ({
+  test("the radar shows the lead from the active funnel and NOT the one from the archived one, with the chosen name", async ({
     page,
   }) => {
     await login(page, cc.users.manager!.email, cc.password);
@@ -348,19 +333,18 @@ test.describe("Lote 12 — #941 radar sem funil arquivado e #907 o nome escolhid
     await expect(page.getByRole("heading", { name: "Risk radar" })).toBeVisible({ timeout: 60_000 });
     await page.waitForLoadState("networkidle").catch(() => {});
 
-    const corpo = await page.locator("main").innerText();
-    registra(`#941 · radar contém "Risco Ativo ${S}" = ${corpo.includes(`Risco Ativo ${S}`)}`);
-    registra(`#941 · radar contém "Risco Arquivado ${S}" = ${corpo.includes(`Risco Arquivado ${S}`)}`);
-    expect(corpo).toContain(`Risco Ativo ${S}`);
-    expect(corpo, "lead de funil ARQUIVADO não entra no radar").not.toContain(`Risco Arquivado ${S}`);
+    const body = await page.locator("main").innerText();
+    registra(`#941 · radar contém "Risco Ativo ${S}" = ${body.includes(`Risco Ativo ${S}`)}`);
+    registra(`#941 · radar contém "Risco Arquivado ${S}" = ${body.includes(`Risco Arquivado ${S}`)}`);
+    expect(body).toContain(`Risco Ativo ${S}`);
+    expect(body, "lead de funil ARQUIVADO não entra no radar").not.toContain(`Risco Arquivado ${S}`);
 
-    // #907: o nome ESCOLHIDO vence o nome do perfil do WhatsApp.
-    registra(`#907 radar · "Maria Escolhida" presente = ${corpo.includes(`Maria Escolhida ${S}`)} · "Ze do Pix" presente = ${corpo.includes(`Ze do Pix ${S}`)}`);
-    expect(corpo).toContain(`Maria Escolhida ${S}`);
-    expect(corpo, "o nome do perfil do WhatsApp não pode vencer o escolhido").not.toContain(`Ze do Pix ${S}`);
+    registra(`#907 radar · "Maria Escolhida" presente = ${body.includes(`Maria Escolhida ${S}`)} · "Ze do Pix" presente = ${body.includes(`Ze do Pix ${S}`)}`);
+    expect(body).toContain(`Maria Escolhida ${S}`);
+    expect(body, "o nome do perfil do WhatsApp não pode vencer o escolhido").not.toContain(`Ze do Pix ${S}`);
     await captura(page, "941-10-radar-sem-funil-arquivado");
 
-    const pagina = await transbordoDaPagina(page);
-    registra(`#941 · radar 1440px: scrollWidth=${pagina.scrollWidth} clientWidth=${pagina.clientWidth}`);
+    const pageLocal = await transbordoDaPagina(page);
+    registra(`#941 · radar 1440px: scrollWidth=${pageLocal.scrollWidth} clientWidth=${pageLocal.clientWidth}`);
   });
 });

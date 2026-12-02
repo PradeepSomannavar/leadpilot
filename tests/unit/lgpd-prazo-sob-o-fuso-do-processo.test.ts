@@ -13,44 +13,44 @@ import {
   prazoEmBr,
 } from "@/lib/lgpd/sla";
 
-/** Os dois extremos do mapa, e o eixo em que o motor conta. */
-const FUSOS = ["America/Sao_Paulo", "UTC", "Africa/Luanda"] as const;
+
+const TIMEZONES = ["America/Sao_Paulo", "UTC", "Africa/Luanda"] as const;
 
 const TZ_ORIGINAL = process.env.TZ;
 
-function emFuso<T>(fuso: string, leitura: () => T): T {
-  process.env.TZ = fuso;
+function inTimezone<T>(timezone: string, reading: () => T): T {
+  process.env.TZ = timezone;
   try {
-    return leitura();
+    return reading();
   } finally {
     if (TZ_ORIGINAL === undefined) delete process.env.TZ;
     else process.env.TZ = TZ_ORIGINAL;
   }
 }
 
-/** O dia de um instante no eixo de QUEM LÊ (`timeZone` explícito), não do processo. */
-function diaNoFuso(instante: Date, fuso: string): string {
+
+function dayInTimezone(instant: Date, timezone: string): string {
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: fuso,
+    timeZone: timezone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(instante);
+  }).format(instant);
 }
 
-const RECEBIDO = "2026-09-14T12:00:00.000Z"; // segunda 2026-09-14, meio-dia UTC
+const RECEIVED = "2026-09-14T12:00:00.000Z";
 
-/** As três bordas do prazo, em instantes UTC para não depender de fuso nenhum. */
-const BORDAS = {
-  /** 21:30 de 04/10 em São Paulo — a véspera, o "Vencido" prematuro da issue. */
+
+const EDGES = {
+
   vespera: new Date("2026-10-05T00:30:00.000Z"),
-  /** 09:00 de 05/10 em São Paulo — o dia do prazo, meio da manhã. */
+
   diaDoPrazoAgora: new Date("2026-10-05T12:00:00.000Z"),
-  /** 09:00 de 06/10 em São Paulo — o primeiro dia em que há atraso. */
+
   diaSeguinte: new Date("2026-10-06T12:00:00.000Z"),
 };
 
-type Leitura = {
+type Reading = {
   dueCalculado: string;
   dia: string;
   rotulo: string;
@@ -64,62 +64,62 @@ type Leitura = {
   colunaOrg: { label: string; urgent: boolean };
 };
 
-function leituraEm(agora: Date): Leitura {
-  const prazo = computeDueAt(new Date(RECEBIDO), 15);
-  const iso = prazo.toISOString();
+function readingIn(now: Date): Reading {
+  const deadline = computeDueAt(new Date(RECEIVED), 15);
+  const iso = deadline.toISOString();
   return {
     dueCalculado: iso,
-    dia: diaDoPrazo(prazo) ?? "",
-    rotulo: prazoEmBr(prazo) ?? "",
-    atraso: diasDeAtraso(prazo, agora),
-    falta: diasAtePrazo(prazo, agora),
-    fim: fimDoPrazo(prazo)?.toISOString() ?? null,
-    horas: horasAteOFimDoPrazo(prazo, agora),
-    balde: computeSlaBucket(iso, RECEBIDO, agora),
-    selo: computeRiskLevel(iso, RECEBIDO, agora),
-    colunaAdmin: contagemDoPrazo(iso, "processing", (texto) => texto, agora),
-    colunaOrg: distanciaDoPrazo(iso, (texto) => texto, agora),
+    dia: diaDoPrazo(deadline) ?? "",
+    rotulo: prazoEmBr(deadline) ?? "",
+    atraso: diasDeAtraso(deadline, now),
+    falta: diasAtePrazo(deadline, now),
+    fim: fimDoPrazo(deadline)?.toISOString() ?? null,
+    horas: horasAteOFimDoPrazo(deadline, now),
+    balde: computeSlaBucket(iso, RECEIVED, now),
+    selo: computeRiskLevel(iso, RECEIVED, now),
+    colunaAdmin: contagemDoPrazo(iso, "processing", (text) => text, now),
+    colunaOrg: distanciaDoPrazo(iso, (text) => text, now),
   };
 }
 
-function asTresBordas(): {
-  vespera: Leitura;
-  diaDoPrazoAgora: Leitura;
-  diaSeguinte: Leitura;
+function threeEdges(): {
+  vespera: Reading;
+  diaDoPrazoAgora: Reading;
+  diaSeguinte: Reading;
 } {
   return {
-    vespera: leituraEm(BORDAS.vespera),
-    diaDoPrazoAgora: leituraEm(BORDAS.diaDoPrazoAgora),
-    diaSeguinte: leituraEm(BORDAS.diaSeguinte),
+    vespera: readingIn(EDGES.vespera),
+    diaDoPrazoAgora: readingIn(EDGES.diaDoPrazoAgora),
+    diaSeguinte: readingIn(EDGES.diaSeguinte),
   };
 }
 
-describe("a leitura do prazo não muda com o fuso do processo", () => {
-  it("o canário: o processo realmente está no fuso pedido, senão nada aqui prova nada", () => {
-    const meiaNoiteUtc = new Date("2026-10-05T00:00:00.000Z");
-    expect(emFuso("America/Sao_Paulo", () => meiaNoiteUtc.getHours())).toBe(21);
-    expect(emFuso("UTC", () => meiaNoiteUtc.getHours())).toBe(0);
-    expect(emFuso("Africa/Luanda", () => meiaNoiteUtc.getHours())).toBe(1);
+describe("the deadline reading does not change with the process zone", () => {
+  it("the canary: the process really is in the requested zone, otherwise nothing here proves anything", () => {
+    const meiaNightUtc = new Date("2026-10-05T00:00:00.000Z");
+    expect(inTimezone("America/Sao_Paulo", () => meiaNightUtc.getHours())).toBe(21);
+    expect(inTimezone("UTC", () => meiaNightUtc.getHours())).toBe(0);
+    expect(inTimezone("Africa/Luanda", () => meiaNightUtc.getHours())).toBe(1);
   });
 
-  it("as três bordas dão o MESMO valor a oeste, no UTC e a leste de UTC", () => {
-    const porFuso = FUSOS.map((fuso) => emFuso(fuso, asTresBordas));
-    expect(new Set(porFuso.map((lidas) => JSON.stringify(lidas))).size).toBe(1);
+  it("the three edges give the SAME value west in UTC and east in UTC", () => {
+    const byTimezone = TIMEZONES.map((timezone) => inTimezone(timezone, threeEdges));
+    expect(new Set(byTimezone.map((read) => JSON.stringify(read))).size).toBe(1);
   });
 
-  it("e os valores são os concretos esperados (igual entre si não basta: errar igual nos três passaria)", () => {
-    const { vespera, diaDoPrazoAgora, diaSeguinte } = emFuso(
+  it("and the values are the concrete ones expected (equal to each other is not enough: making the same mistake in all three would pass)", () => {
+    const { vespera, diaDoPrazoAgora: dayDeadlineNow, diaSeguinte: dayNext } = inTimezone(
       "America/Sao_Paulo",
-      asTresBordas,
+      threeEdges,
     );
 
-    // O escritor grava o mesmo dia em qualquer fuso.
+
     expect(vespera.dueCalculado).toBe("2026-10-05T00:00:00.000Z");
     expect(vespera.dia).toBe("2026-10-05");
     expect(vespera.rotulo).toBe("05/10/2026");
     expect(vespera.fim).toBe("2026-10-06T00:00:00.000Z");
 
-    // Véspera às 21:30 de São Paulo: o prazo é amanhã, e nada diz "vencido".
+
     expect(vespera.atraso).toBe(0);
     expect(vespera.falta).toBe(0);
     expect(vespera.horas).toBe(23.5);
@@ -128,39 +128,39 @@ describe("a leitura do prazo não muda com o fuso do processo", () => {
     expect(vespera.colunaAdmin).toBe("23h remaining");
     expect(vespera.colunaOrg).toEqual({ label: "in 23h", urgent: true });
 
-    // No dia do prazo, meio da manhã: continua sem atraso, e a contagem é do dia.
-    expect(diaDoPrazoAgora.atraso).toBe(0);
-    expect(diaDoPrazoAgora.falta).toBe(0);
-    expect(diaDoPrazoAgora.horas).toBe(12);
-    expect(diaDoPrazoAgora.balde).toBe("critical");
-    expect(diaDoPrazoAgora.selo).toBe("at_risk");
-    expect(diaDoPrazoAgora.colunaAdmin).toBe("12h remaining");
-    expect(diaDoPrazoAgora.colunaOrg).toEqual({ label: "in 12h", urgent: true });
 
-    // No dia seguinte: aí sim vencido, com um dia inteiro de atraso.
-    expect(diaSeguinte.atraso).toBe(1);
-    expect(diaSeguinte.falta).toBe(-1);
-    expect(diaSeguinte.horas).toBe(-12);
-    expect(diaSeguinte.balde).toBe("overdue");
-    expect(diaSeguinte.selo).toBe("expired");
-    expect(diaSeguinte.colunaAdmin).toBe("12h overdue");
-    expect(diaSeguinte.colunaOrg).toEqual({ label: "overdue today", urgent: true });
+    expect(dayDeadlineNow.atraso).toBe(0);
+    expect(dayDeadlineNow.falta).toBe(0);
+    expect(dayDeadlineNow.horas).toBe(12);
+    expect(dayDeadlineNow.balde).toBe("critical");
+    expect(dayDeadlineNow.selo).toBe("at_risk");
+    expect(dayDeadlineNow.colunaAdmin).toBe("12h remaining");
+    expect(dayDeadlineNow.colunaOrg).toEqual({ label: "in 12h", urgent: true });
+
+
+    expect(dayNext.atraso).toBe(1);
+    expect(dayNext.falta).toBe(-1);
+    expect(dayNext.horas).toBe(-12);
+    expect(dayNext.balde).toBe("overdue");
+    expect(dayNext.selo).toBe("expired");
+    expect(dayNext.colunaAdmin).toBe("12h overdue");
+    expect(dayNext.colunaOrg).toEqual({ label: "overdue today", urgent: true });
   });
 });
 
-describe("o instante é ambíguo por fuso, o dia da coluna não", () => {
-  it("a oeste de UTC o instante cai no dia anterior; a leste, no mesmo dia — e o helper devolve o mesmo dia nos dois", () => {
-    const prazo = computeDueAt(new Date(RECEBIDO), 15);
-    // O defeito medido na issue: o mesmo instante redesenhado no eixo do leitor
-    // brasileiro é o dia ANTERIOR ao que o motor contou.
-    expect(diaNoFuso(prazo, "America/Sao_Paulo")).toBe("2026-10-04");
-    // A leste (Angola, Lisboa) a meia-noite UTC ainda cai no mesmo dia — o sinal
-    // "acerta por acaso", e é por isso que o defeito não aparecia lá.
-    expect(diaNoFuso(prazo, "Africa/Luanda")).toBe("2026-10-05");
-    // Em QUALQUER dos dois, o helper devolve o dia que a coluna guarda.
-    for (const fuso of FUSOS) {
-      expect(emFuso(fuso, () => diaDoPrazo(prazo))).toBe("2026-10-05");
-      expect(emFuso(fuso, () => prazoEmBr(prazo))).toBe("05/10/2026");
+describe("the instant is ambiguous by time zone, the column day is not", () => {
+  it("west of UTC the instant falls on the previous day; east, on the same day — and the helper returns the same day on both", () => {
+    const deadline = computeDueAt(new Date(RECEIVED), 15);
+
+
+    expect(dayInTimezone(deadline, "America/Sao_Paulo")).toBe("2026-10-04");
+
+
+    expect(dayInTimezone(deadline, "Africa/Luanda")).toBe("2026-10-05");
+
+    for (const timezone of TIMEZONES) {
+      expect(inTimezone(timezone, () => diaDoPrazo(deadline))).toBe("2026-10-05");
+      expect(inTimezone(timezone, () => prazoEmBr(deadline))).toBe("05/10/2026");
     }
   });
 });

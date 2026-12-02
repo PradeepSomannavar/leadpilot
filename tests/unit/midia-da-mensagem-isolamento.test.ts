@@ -1,18 +1,18 @@
-/** A rota real só pode ler mídia no namespace da organização autorizada. */
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const OUTRA_ORG = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
-const MENSAGEM = "44444444-4444-4444-8444-444444444444";
+const OTHER_ORG = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const MESSAGE = "44444444-4444-4444-8444-444444444444";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   mensagem: {} as Record<string, unknown>,
   filtros: [] as Array<[string, unknown]>,
-  assinar: vi.fn(async (_path: string, _ttl: number, _opcoes?: { download: string }) => ({
+  assinar: vi.fn(async (path: string, ttl: number, options?: { download: string }) => ({
     data: { signedUrl: "https://storage.example/signed/midia" }, error: null,
   })),
-  baixar: vi.fn(async (_path: string) => ({ data: new Blob(["ogg"]), error: null })),
+  baixar: vi.fn(async (path: string) => ({ data: new Blob(["ogg"]), error: null })),
   buscarNoCanal: vi.fn(),
   converter: vi.fn(async () => Buffer.from("aac")),
 }));
@@ -23,11 +23,11 @@ vi.mock("@/lib/supabase/server", () => ({
     from: () => {
       const query = {
         select: () => query,
-        eq: (coluna: string, valor: unknown) => {
-          estado.filtros.push([coluna, valor]);
+        eq: (column: string, value: unknown) => {
+          state.filtros.push([column, value]);
           return query;
         },
-        maybeSingle: async () => ({ data: estado.mensagem, error: null }),
+        maybeSingle: async () => ({ data: state.mensagem, error: null }),
       };
       return query;
     },
@@ -39,7 +39,7 @@ vi.mock("@/lib/auth/require-role", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    storage: { from: () => ({ createSignedUrl: estado.assinar, download: estado.baixar }) },
+    storage: { from: () => ({ createSignedUrl: state.assinar, download: state.baixar }) },
     from: () => {
       const query = {
         select: () => query,
@@ -53,7 +53,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/lib/channels", () => ({
   CHANNEL_SESSION_REF_COLUMNS: "id",
   DEFAULT_CHANNEL_PROVIDER: "waha",
-  getAdapter: () => ({ fetchInboundMedia: estado.buscarNoCanal }),
+  getAdapter: () => ({ fetchInboundMedia: state.buscarNoCanal }),
   resolveSessionRef: () => ({ id: "sessao" }),
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
@@ -62,25 +62,25 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
 vi.mock("@/lib/messaging/media/voice-transcode", () => ({
   ConversorOcupado: class extends Error {},
   TETO_REPRODUCAO_BYTES: 1024,
-  paraReproducaoAac: estado.converter,
+  paraReproducaoAac: state.converter,
 }));
 
 import { GET } from "@/app/api/v1/messages/[id]/media/route";
 import { VALIDADE_DO_LINK_DE_MIDIA_S } from "@/lib/messaging/media/link-temporario";
 
-function pedir(formato = "") {
-  return GET(new Request(`https://app.example/api/v1/messages/${MENSAGEM}/media${formato}`) as never, {
-    params: Promise.resolve({ id: MENSAGEM }),
+function ask(formato = "") {
+  return GET(new Request(`https://app.example/api/v1/messages/${MESSAGE}/media${formato}`) as never, {
+    params: Promise.resolve({ id: MESSAGE }),
   });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  estado.filtros = [];
-  estado.mensagem = {
-    id: MENSAGEM,
+  state.filtros = [];
+  state.mensagem = {
+    id: MESSAGE,
     organization_id: ORG,
-    media_storage_path: `${ORG}/${CONVERSA}/entrada.ogg`,
+    media_storage_path: `${ORG}/${CONVERSATION}/entrada.ogg`,
     media_url: "media-do-canal",
     media_mime: "audio/ogg",
     media_size_bytes: 3,
@@ -89,115 +89,115 @@ beforeEach(() => {
   };
 });
 
-describe("mídia da mensagem respeita o namespace autorizado", () => {
-  it("assina o objeto da organização ativa sem alterar o caminho", async () => {
-    const resposta = await pedir();
-    expect(resposta.status).toBe(302);
-    expect(estado.assinar).toHaveBeenCalledExactlyOnceWith(
-      `${ORG}/${CONVERSA}/entrada.ogg`, VALIDADE_DO_LINK_DE_MIDIA_S, undefined,
+describe("Message media respects authorized namespace", () => {
+  it("subscribes to the active organization object without changing the path", async () => {
+    const answer = await ask();
+    expect(answer.status).toBe(302);
+    expect(state.assinar).toHaveBeenCalledExactlyOnceWith(
+      `${ORG}/${CONVERSATION}/entrada.ogg`, VALIDADE_DO_LINK_DE_MIDIA_S, undefined,
     );
-    expect(estado.filtros).toContainEqual(["organization_id", ORG]);
-    expect(estado.baixar).not.toHaveBeenCalled();
-    expect(estado.buscarNoCanal).not.toHaveBeenCalled();
+    expect(state.filtros).toContainEqual(["organization_id", ORG]);
+    expect(state.baixar).not.toHaveBeenCalled();
+    expect(state.buscarNoCanal).not.toHaveBeenCalled();
   });
 
-  it.each(["", "?baixar=1"])("mensagem legível com objeto de outra organização não alcança o assinador (%s)", async (formato) => {
-    estado.mensagem.media_storage_path = `${OUTRA_ORG}/${CONVERSA}/entrada.ogg`;
-    const resposta = await pedir(formato);
-    expect(estado.assinar).not.toHaveBeenCalled();
-    expect(estado.baixar).not.toHaveBeenCalled();
-    expect(estado.buscarNoCanal).not.toHaveBeenCalled();
-    expect(resposta.status).toBe(404);
-    expect(await resposta.json()).toMatchObject({ error: { code: "not_found", message: "Message has no media." } });
+  it.each(["", "?baixar=1"])("readable message with object from another organization does not reach the signer (%s)", async (formato) => {
+    state.mensagem.media_storage_path = `${OTHER_ORG}/${CONVERSATION}/entrada.ogg`;
+    const answer = await ask(formato);
+    expect(state.assinar).not.toHaveBeenCalled();
+    expect(state.baixar).not.toHaveBeenCalled();
+    expect(state.buscarNoCanal).not.toHaveBeenCalled();
+    expect(answer.status).toBe(404);
+    expect(await answer.json()).toMatchObject({ error: { code: "not_found", message: "Message has no media." } });
   });
 
-  it("o mesmo bloqueio ocorre antes do download para reprodução AAC", async () => {
-    estado.mensagem.media_storage_path = `${OUTRA_ORG}/${CONVERSA}/entrada.ogg`;
-    const resposta = await pedir("?formato=aac");
-    expect(estado.baixar).not.toHaveBeenCalled();
-    expect(estado.converter).not.toHaveBeenCalled();
-    expect(estado.buscarNoCanal).not.toHaveBeenCalled();
-    expect(resposta.status).toBe(404);
+  it("the same blocking occurs before downloading for AAC playback", async () => {
+    state.mensagem.media_storage_path = `${OTHER_ORG}/${CONVERSATION}/entrada.ogg`;
+    const answer = await ask("?formato=aac");
+    expect(state.baixar).not.toHaveBeenCalled();
+    expect(state.converter).not.toHaveBeenCalled();
+    expect(state.buscarNoCanal).not.toHaveBeenCalled();
+    expect(answer.status).toBe(404);
   });
 
   it.each([
-    `${ORG}/${MENSAGEM}.pdf`,
-    `${ORG}/${CONVERSA}/out-${MENSAGEM}.png`,
-    `${ORG}/${CONVERSA}/catalogo-${MENSAGEM}.jpg`,
-    `${ORG}/${CONVERSA}/${MENSAGEM}.bin`,
-    `${ORG}/${CONVERSA}/2026/foto..final.jpg`,
-    `${ORG}/${CONVERSA}/ação da clínica.pdf`,
-    `${ORG}/${CONVERSA}/relatório\u00a0final.pdf`,
-  ])("preserva o caminho legítimo %s", async (caminho) => {
-    estado.mensagem.media_storage_path = caminho;
-    const resposta = await pedir();
-    expect(resposta.status).toBe(302);
-    expect(estado.assinar).toHaveBeenCalledExactlyOnceWith(caminho, VALIDADE_DO_LINK_DE_MIDIA_S, undefined);
+    `${ORG}/${MESSAGE}.pdf`,
+    `${ORG}/${CONVERSATION}/out-${MESSAGE}.png`,
+    `${ORG}/${CONVERSATION}/catalogo-${MESSAGE}.jpg`,
+    `${ORG}/${CONVERSATION}/${MESSAGE}.bin`,
+    `${ORG}/${CONVERSATION}/2026/foto..final.jpg`,
+    `${ORG}/${CONVERSATION}/ação da clínica.pdf`,
+    `${ORG}/${CONVERSATION}/relatório\u00a0final.pdf`,
+  ])("preserves the legitimate path %s", async (pathLocal) => {
+    state.mensagem.media_storage_path = pathLocal;
+    const answer = await ask();
+    expect(answer.status).toBe(302);
+    expect(state.assinar).toHaveBeenCalledExactlyOnceWith(pathLocal, VALIDADE_DO_LINK_DE_MIDIA_S, undefined);
   });
 
-  it("download autorizado preserva o nome nas opções, sem trocá-lo pelo caminho", async () => {
-    estado.mensagem.metadata = { media_filename: "Orçamento ação.xlsx" };
-    const resposta = await pedir("?baixar=1");
-    expect(resposta.status).toBe(302);
-    expect(estado.assinar).toHaveBeenCalledExactlyOnceWith(
-      `${ORG}/${CONVERSA}/entrada.ogg`, VALIDADE_DO_LINK_DE_MIDIA_S,
+  it("authorized download preserves the name in the options, without changing it to the path", async () => {
+    state.mensagem.metadata = { media_filename: "Orçamento ação.xlsx" };
+    const answer = await ask("?baixar=1");
+    expect(answer.status).toBe(302);
+    expect(state.assinar).toHaveBeenCalledExactlyOnceWith(
+      `${ORG}/${CONVERSATION}/entrada.ogg`, VALIDADE_DO_LINK_DE_MIDIA_S,
       { download: "Orçamento ação.xlsx" },
     );
-    expect(estado.baixar).not.toHaveBeenCalled();
-    expect(estado.buscarNoCanal).not.toHaveBeenCalled();
+    expect(state.baixar).not.toHaveBeenCalled();
+    expect(state.buscarNoCanal).not.toHaveBeenCalled();
   });
 
   it.each([
     "",
     ORG,
-    `${ORG}x/${CONVERSA}/entrada.ogg`,
-    `/${ORG}/${CONVERSA}/entrada.ogg`,
+    `${ORG}x/${CONVERSATION}/entrada.ogg`,
+    `/${ORG}/${CONVERSATION}/entrada.ogg`,
     `https://storage.example/${ORG}/entrada.ogg`,
     `${ORG}/`,
     `${ORG}//entrada.ogg`,
     `${ORG}/./entrada.ogg`,
-    `${ORG}/${CONVERSA}/../entrada.ogg`,
-    `${ORG}/${CONVERSA}/../../${OUTRA_ORG}/entrada.ogg`,
-    `${ORG}/${CONVERSA}\\entrada.ogg`,
-    `${ORG}/${CONVERSA}/%2e%2e/entrada.ogg`,
-    `${ORG}/${CONVERSA}/%252e%252e/entrada.ogg`,
-    `${ORG}/${CONVERSA}%2fentrada.ogg`,
-    `${ORG}/${CONVERSA}/entrada.ogg?download=1`,
-    `${ORG}/${CONVERSA}/entrada.ogg#fragmento`,
-    `${ORG}/${CONVERSA}/en\ttrada.ogg`,
-    `${ORG}/${CONVERSA}/en\ntrada.ogg`,
-    `${ORG}/${CONVERSA}/entrada.ogg `,
-    `${ORG}/${CONVERSA}/entrada\u0000.ogg`,
-  ])("recusa caminho não canônico antes de acessar o Storage: %j", async (caminho) => {
-    estado.mensagem.media_storage_path = caminho;
+    `${ORG}/${CONVERSATION}/../entrada.ogg`,
+    `${ORG}/${CONVERSATION}/../../${OTHER_ORG}/entrada.ogg`,
+    `${ORG}/${CONVERSATION}\\entrada.ogg`,
+    `${ORG}/${CONVERSATION}/%2e%2e/entrada.ogg`,
+    `${ORG}/${CONVERSATION}/%252e%252e/entrada.ogg`,
+    `${ORG}/${CONVERSATION}%2fentrada.ogg`,
+    `${ORG}/${CONVERSATION}/entrada.ogg?download=1`,
+    `${ORG}/${CONVERSATION}/entrada.ogg#fragmento`,
+    `${ORG}/${CONVERSATION}/en\ttrada.ogg`,
+    `${ORG}/${CONVERSATION}/en\ntrada.ogg`,
+    `${ORG}/${CONVERSATION}/entrada.ogg `,
+    `${ORG}/${CONVERSATION}/entrada\u0000.ogg`,
+  ])("refuses non-canonical path before accessing Storage: %j", async (pathLocal) => {
+    state.mensagem.media_storage_path = pathLocal;
     for (const formato of ["", "?baixar=1", "?formato=aac"]) {
-      const resposta = await pedir(formato);
-      expect(resposta.status).toBe(404);
-      expect(resposta.headers.get("location")).toBeNull();
-      expect(await resposta.json()).toMatchObject({ error: { code: "not_found", message: "Message has no media." } });
+      const answer = await ask(formato);
+      expect(answer.status).toBe(404);
+      expect(answer.headers.get("location")).toBeNull();
+      expect(await answer.json()).toMatchObject({ error: { code: "not_found", message: "Message has no media." } });
     }
-    expect(estado.assinar).not.toHaveBeenCalled();
-    expect(estado.baixar).not.toHaveBeenCalled();
-    expect(estado.converter).not.toHaveBeenCalled();
-    expect(estado.buscarNoCanal).not.toHaveBeenCalled();
+    expect(state.assinar).not.toHaveBeenCalled();
+    expect(state.baixar).not.toHaveBeenCalled();
+    expect(state.converter).not.toHaveBeenCalled();
+    expect(state.buscarNoCanal).not.toHaveBeenCalled();
   });
 
-  it("continua baixando o objeto autorizado para reprodução AAC", async () => {
-    const resposta = await pedir("?formato=aac");
-    expect(resposta.status).toBe(200);
-    expect(estado.baixar).toHaveBeenCalledExactlyOnceWith(`${ORG}/${CONVERSA}/entrada.ogg`);
-    expect(estado.converter).toHaveBeenCalledExactlyOnceWith(Buffer.from("ogg"), ORG);
-    expect(estado.assinar).not.toHaveBeenCalled();
+  it("continues downloading the authorized object for AAC playback", async () => {
+    const answer = await ask("?formato=aac");
+    expect(answer.status).toBe(200);
+    expect(state.baixar).toHaveBeenCalledExactlyOnceWith(`${ORG}/${CONVERSATION}/entrada.ogg`);
+    expect(state.converter).toHaveBeenCalledExactlyOnceWith(Buffer.from("ogg"), ORG);
+    expect(state.assinar).not.toHaveBeenCalled();
   });
 
-  it("sem objeto persistido, continua buscando a mídia no canal autorizado", async () => {
-    estado.mensagem.media_storage_path = null;
-    estado.buscarNoCanal.mockResolvedValueOnce({ buffer: Buffer.from("canal"), mime: "image/png" });
-    const resposta = await pedir();
-    expect(resposta.status).toBe(200);
-    expect(await resposta.text()).toBe("canal");
-    expect(estado.buscarNoCanal).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ organizationId: ORG }));
-    expect(estado.assinar).not.toHaveBeenCalled();
-    expect(estado.baixar).not.toHaveBeenCalled();
+  it("without object persisted, continues searching for media on authorized channel", async () => {
+    state.mensagem.media_storage_path = null;
+    state.buscarNoCanal.mockResolvedValueOnce({ buffer: Buffer.from("canal"), mime: "image/png" });
+    const answer = await ask();
+    expect(answer.status).toBe(200);
+    expect(await answer.text()).toBe("canal");
+    expect(state.buscarNoCanal).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ organizationId: ORG }));
+    expect(state.assinar).not.toHaveBeenCalled();
+    expect(state.baixar).not.toHaveBeenCalled();
   });
 });

@@ -27,29 +27,29 @@ import { PATCH } from "@/app/api/v1/channel-schedules/[id]/route";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORG_2 = "22222222-2222-4222-8222-222222222222";
 const AUTORA = "99999999-9999-4999-8999-999999999999";
-const JANELA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const CANAL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const WINDOW = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CHANNEL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-type Linha = Record<string, unknown>;
-type Filtro = [string, unknown[]];
-type Operacao = { tabela: string; tipo: "select" | "insert" | "update"; valor: unknown; filtros: Filtro[] };
+type Row = Record<string, unknown>;
+type Filter = [string, unknown[]];
+type Operation = { tabela: string; tipo: "select" | "insert" | "update"; valor: unknown; filtros: Filter[] };
 
-/** O logger de mentira que o módulo recebe: `info` leva o motivo, `warn` a falha da Central. */
+
 const logFake = { info: vi.fn(), warn: vi.fn() };
 
-function dbFalso(programa: {
-  agendas?: Linha[];
-  canais?: Linha[];
+function dbFalse(program: {
+  agendas?: Row[];
+  canais?: Row[];
   orgsParadas?: string[];
   todasAsOrgs?: string[];
   abertos?: string[];
   erroAgenda?: string | null;
   rpcRecusa?: boolean;
 }) {
-  const operacoes: Operacao[] = [];
+  const operations: Operation[] = [];
 
-  function tabela(nome: string) {
-    const ctx: { filtros: Filtro[]; tipo: "select" | "insert" | "update"; valor: unknown } = {
+  function table(name: string) {
+    const ctx: { filtros: Filter[]; tipo: "select" | "insert" | "update"; valor: unknown } = {
       filtros: [],
       tipo: "select",
       valor: null,
@@ -61,64 +61,64 @@ function dbFalso(programa: {
         return b;
       };
     }
-    b.insert = (valor: unknown) => {
+    b.insert = (value: unknown) => {
       ctx.tipo = "insert";
-      ctx.valor = valor;
+      ctx.valor = value;
       return b;
     };
-    b.update = (valor: unknown) => {
+    b.update = (value: unknown) => {
       ctx.tipo = "update";
-      ctx.valor = valor;
+      ctx.valor = value;
       return b;
     };
-    b.maybeSingle = () => resolver(ctx, nome).then((r) => ({ ...r, data: unico(r.data) }));
-    b.then = (ok?: (v: unknown) => unknown, erro?: (e: unknown) => unknown) => resolver(ctx, nome).then(ok, erro);
+    b.maybeSingle = () => resolve(ctx, name).then((r) => ({ ...r, data: unique(r.data) }));
+    b.then = (ok?: (v: unknown) => unknown, error?: (e: unknown) => unknown) => resolve(ctx, name).then(ok, error);
     return b;
   }
 
-  const unico = (data: unknown) => (Array.isArray(data) ? (data[0] ?? null) : data);
+  const unique = (data: unknown) => (Array.isArray(data) ? (data[0] ?? null) : data);
 
-  function valorDe(filtros: Filtro[], metodo: string, coluna: string): unknown {
-    return filtros.find(([m, args]) => m === metodo && args[0] === coluna)?.[1]?.[1];
+  function functionvalueOfnativecode(filters: Filter[], metodo: string, column: string): unknown {
+    return filters.find(([m, args]) => m === metodo && args[0] === column)?.[1]?.[1];
   }
 
-  async function resolver(
-    ctx: { filtros: Filtro[]; tipo: "select" | "insert" | "update"; valor: unknown },
-    nome: string,
+  async function resolve(
+    ctx: { filtros: Filter[]; tipo: "select" | "insert" | "update"; valor: unknown },
+    name: string,
   ): Promise<{ data: unknown; error: { message: string } | null }> {
-    operacoes.push({ tabela: nome, tipo: ctx.tipo, valor: ctx.valor, filtros: [...ctx.filtros] });
+    operations.push({ tabela: name, tipo: ctx.tipo, valor: ctx.valor, filtros: [...ctx.filtros] });
 
     if (ctx.tipo === "insert") return { data: null, error: null };
     if (ctx.tipo === "update") return { data: null, error: null };
 
-    if (nome === "organizations") {
-      const temNeq = ctx.filtros.some(([m]) => m === "neq");
-      if (temNeq) return { data: (programa.orgsParadas ?? []).map((id) => ({ id })), error: null };
-      return { data: (programa.todasAsOrgs ?? []).map((id) => ({ id })), error: null };
+    if (name === "organizations") {
+      const hasNeq = ctx.filtros.some(([m]) => m === "neq");
+      if (hasNeq) return { data: (program.orgsParadas ?? []).map((id) => ({ id })), error: null };
+      return { data: (program.todasAsOrgs ?? []).map((id) => ({ id })), error: null };
     }
-    if (nome === "channel_schedules") {
-      if (programa.erroAgenda) return { data: null, error: { message: programa.erroAgenda } };
-      return { data: programa.agendas ?? [], error: null };
+    if (name === "channel_schedules") {
+      if (program.erroAgenda) return { data: null, error: { message: program.erroAgenda } };
+      return { data: program.agendas ?? [], error: null };
     }
-    if (nome === "channel_sessions") return { data: programa.canais ?? [], error: null };
-    if (nome === "agent_inbox_items") {
-      return { data: (programa.abertos ?? []).map((id) => ({ organization_id: id })), error: null };
+    if (name === "channel_sessions") return { data: program.canais ?? [], error: null };
+    if (name === "agent_inbox_items") {
+      return { data: (program.abertos ?? []).map((id) => ({ organization_id: id })), error: null };
     }
-    throw new Error(`tabela não prevista no banco falso: ${nome}`);
+    throw new Error(`tabela não prevista no banco falso: ${name}`);
   }
 
   return {
-    from: (nome: string) => tabela(nome),
+    from: (name: string) => table(name),
     rpc: vi.fn(async () =>
-      programa.rpcRecusa
+      program.rpcRecusa
         ? { data: null, error: { message: "canal arquivado na corrida" } }
         : { data: 1, error: null },
     ),
-    operacoes,
+    operacoes: operations,
   };
 }
 
-const canal = (id: string, metadata: unknown = null): Linha => ({
+const channel = (id: string, metadata: unknown = null): Row => ({
   id,
   organization_id: ORG,
   archived_at: null,
@@ -135,9 +135,9 @@ beforeEach(() => {
   } as unknown as Awaited<ReturnType<typeof requireRole>>);
 });
 
-describe("a falha do agendador vira aviso na Central (critério 6 da #2388)", () => {
-  it("abre UM aviso por organização, com corpo fixo — nunca um por canal", async () => {
-    const db = dbFalso({ todasAsOrgs: [ORG, ORG_2], abertos: [] });
+describe("the scheduler failure becomes a warning at the Central (criterion 6 of #2388)", () => {
+  it("opens ONE notice per organization, with a fixed body — never one per channel", async () => {
+    const db = dbFalse({ todasAsOrgs: [ORG, ORG_2], abertos: [] });
 
     await sincronizarAvisoDoAgendador(
       db as never,
@@ -147,22 +147,22 @@ describe("a falha do agendador vira aviso na Central (critério 6 da #2388)", ()
 
     const insert = db.operacoes.find((o) => o.tabela === "agent_inbox_items" && o.tipo === "insert");
     expect(insert).toBeDefined();
-    const linhas = insert?.valor as Array<Linha>;
-    // Um por ORGANIZAÇÃO (2), não um por canal.
-    expect(linhas).toHaveLength(2);
-    expect(linhas.map((l) => l.organization_id)).toEqual([ORG, ORG_2]);
-    expect(linhas[0]).toMatchObject({ kind: "other", severity: "warn", title: TITULO_DO_AVISO_DO_AGENDADOR });
-    // O corpo é FIXO: o motivo é detalhe técnico e vai só para o log.
-    expect(linhas[0]?.body).toBe(CORPO_DO_AVISO_DO_AGENDADOR);
-    expect(String(linhas[0]?.body)).not.toContain("leitura da agenda");
+    const rows = insert?.valor as Array<Row>;
+
+    expect(rows).toHaveLength(2);
+    expect(rows.map((l) => l.organization_id)).toEqual([ORG, ORG_2]);
+    expect(rows[0]).toMatchObject({ kind: "other", severity: "warn", title: TITULO_DO_AVISO_DO_AGENDADOR });
+
+    expect(rows[0]?.body).toBe(CORPO_DO_AVISO_DO_AGENDADOR);
+    expect(String(rows[0]?.body)).not.toContain("leitura da agenda");
     expect(logFake.info).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ motivo: "reading the calendar: conexão recusada" }),
     );
   });
 
-  it("não reabre o aviso de quem já tem um aberto (dedup pelo título)", async () => {
-    const db = dbFalso({ todasAsOrgs: [ORG, ORG_2], abertos: [ORG] });
+  it("does not reopen the notice for those who already have one open (dedup by title)", async () => {
+    const db = dbFalse({ todasAsOrgs: [ORG, ORG_2], abertos: [ORG] });
 
     await sincronizarAvisoDoAgendador(
       db as never,
@@ -170,26 +170,26 @@ describe("a falha do agendador vira aviso na Central (critério 6 da #2388)", ()
       logFake as never,
     );
 
-    const linhas = db.operacoes.find((o) => o.tipo === "insert")?.valor as Array<Linha>;
-    expect(linhas).toHaveLength(1);
-    expect(linhas[0]?.organization_id).toBe(ORG_2);
+    const rows = db.operacoes.find((o) => o.tipo === "insert")?.valor as Array<Row>;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.organization_id).toBe(ORG_2);
   });
 
-  it("a batida saudável fecha o aviso aberto — o laço de retorno (DoD 13)", async () => {
-    const db = dbFalso({ abertos: [ORG] });
+  it("Healthy Beat Closes Open Warning — Loopback (DoD 13)", async () => {
+    const db = dbFalse({ abertos: [ORG] });
 
     await sincronizarAvisoDoAgendador(db as never, { estado: "saudavel" }, logFake as never);
 
     const update = db.operacoes.find((o) => o.tabela === "agent_inbox_items" && o.tipo === "update");
     expect(update).toBeDefined();
     expect(update?.valor).toMatchObject({ status: "resolved" });
-    // Fecha só o incidente do agendador: o filtro leva o título estável e "open".
-    const filtros = update?.filtros ?? [];
-    expect(filtros.some(([m, args]) => m === "eq" && args[1] === TITULO_DO_AVISO_DO_AGENDADOR)).toBe(true);
-    expect(filtros.some(([m, args]) => m === "eq" && args[1] === "open")).toBe(true);
+
+    const filters = update?.filtros ?? [];
+    expect(filters.some(([m, args]) => m === "eq" && args[1] === TITULO_DO_AVISO_DO_AGENDADOR)).toBe(true);
+    expect(filters.some(([m, args]) => m === "eq" && args[1] === "open")).toBe(true);
   });
 
-  it("a Central fora do ar não derruba a batida: só loga (best-effort)", async () => {
+  it("the Central off-air does not drop the beat: it only logs in (best-effort)", async () => {
     const db = {
       from: () => {
         throw new Error("Central indisponível");
@@ -202,24 +202,24 @@ describe("a falha do agendador vira aviso na Central (critério 6 da #2388)", ()
     expect(logFake.warn).toHaveBeenCalled();
   });
 
-  it("o cron que não consegue aplicar a janela abre o aviso SEM o motivo no corpo e segue falhando alto", async () => {
-    const db = dbFalso({ erroAgenda: "reading the calendar: conexão recusada", todasAsOrgs: [ORG] });
+  it("cron that cannot apply the window opens the warning WITHOUT the reason in the body and continues to fail loudly", async () => {
+    const db = dbFalse({ erroAgenda: "reading the calendar: conexão recusada", todasAsOrgs: [ORG] });
 
     await expect(aplicarAgendasEavisar(db as never, new Date("2026-10-10T03:00:00Z"))).rejects.toThrow(
       "reading the calendar: conexão recusada",
     );
 
-    const linhas = db.operacoes.find((o) => o.tipo === "insert")?.valor as Array<Linha>;
-    expect(linhas).toHaveLength(1);
-    expect(String(linhas[0]?.body)).not.toContain("leitura da agenda");
-    expect(linhas[0]?.body).toBe(CORPO_DO_AVISO_DO_AGENDADOR);
+    const rows = db.operacoes.find((o) => o.tipo === "insert")?.valor as Array<Row>;
+    expect(rows).toHaveLength(1);
+    expect(String(rows[0]?.body)).not.toContain("leitura da agenda");
+    expect(rows[0]?.body).toBe(CORPO_DO_AVISO_DO_AGENDADOR);
   });
 
-  it("escrita de canal recusada também vira aviso, e a contagem vai para o log", async () => {
-    const db = dbFalso({
+  it("Refused channel writing also becomes a warning, and the count goes to the log", async () => {
+    const db = dbFalse({
       agendas: [
         {
-          id: JANELA,
+          id: WINDOW,
           organization_id: ORG,
           channel_session_id: null,
           starts_at: "2026-10-10T03:00:00.000Z",
@@ -229,28 +229,28 @@ describe("a falha do agendador vira aviso na Central (critério 6 da #2388)", ()
           created_by: AUTORA,
         },
       ],
-      canais: [canal(CANAL)],
+      canais: [channel(CHANNEL)],
       todasAsOrgs: [ORG],
       rpcRecusa: true,
     });
 
-    const resumo = await aplicarAgendasEavisar(db as never, new Date("2026-10-10T03:00:00Z"));
+    const summary = await aplicarAgendasEavisar(db as never, new Date("2026-10-10T03:00:00Z"));
 
-    expect(resumo.falhas).toBe(1);
-    const linhas = db.operacoes.find((o) => o.tipo === "insert")?.valor as Array<Linha>;
-    expect(linhas).toHaveLength(1);
-    expect(linhas[0]?.body).toBe(CORPO_DO_AVISO_DO_AGENDADOR);
-    expect(String(linhas[0]?.body)).not.toContain("escrita(s) recusada(s)");
+    expect(summary.falhas).toBe(1);
+    const rows = db.operacoes.find((o) => o.tipo === "insert")?.valor as Array<Row>;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.body).toBe(CORPO_DO_AVISO_DO_AGENDADOR);
+    expect(String(rows[0]?.body)).not.toContain("escrita(s) recusada(s)");
   });
 });
 
-describe("editar a janela: o relógio respeita o horário NOVO (critério 2 da #2388)", () => {
-  const daqui = (horas: number) => new Date(Date.now() + horas * 3_600_000);
+describe("edit the window: the clock respects the NEW time (criterion 2 of #2388)", () => {
+  const fromHere = (hours: number) => new Date(Date.now() + hours * 3_600_000);
   const iso = (d: Date) => d.toISOString();
 
-  function dbDaRota(linhas: Linha[], depoisDoSelect?: (linha: Linha) => void) {
-    function tabela(nome: string) {
-      const ctx: { filtros: Filtro[]; tipo: "select" | "update"; valor: unknown } = {
+  function dbOfRoute(rows: Row[], afterDoSelect?: (row: Row) => void) {
+    function table(name: string) {
+      const ctx: { filtros: Filter[]; tipo: "select" | "update"; valor: unknown } = {
         filtros: [],
         tipo: "select",
         valor: null,
@@ -262,41 +262,41 @@ describe("editar a janela: o relógio respeita o horário NOVO (critério 2 da #
           return b;
         };
       }
-      b.update = (valor: unknown) => {
+      b.update = (value: unknown) => {
         ctx.tipo = "update";
-        ctx.valor = valor;
+        ctx.valor = value;
         return b;
       };
-      b.maybeSingle = async () => resolver(ctx, nome).then((r) => ({ ...r, data: unico(r.data) }));
-      b.then = (ok?: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
-        resolver(ctx, nome).then(ok, erro);
+      b.maybeSingle = async () => resolve(ctx, name).then((r) => ({ ...r, data: unique(r.data) }));
+      b.then = (ok?: (v: unknown) => unknown, error?: (e: unknown) => unknown) =>
+        resolve(ctx, name).then(ok, error);
       return b;
     }
-    const unico = (d: unknown) => (Array.isArray(d) ? (d[0] ?? null) : d);
-    const valorDe = (filtros: Filtro[], metodo: string, coluna: string): unknown =>
-      filtros.find(([m, args]) => m === metodo && args[0] === coluna)?.[1]?.[1];
+    const unique = (d: unknown) => (Array.isArray(d) ? (d[0] ?? null) : d);
+    const functionvalueOfnativecode = (filters: Filter[], metodo: string, column: string): unknown =>
+      filters.find(([m, args]) => m === metodo && args[0] === column)?.[1]?.[1];
 
-    async function resolver(
-      ctx: { filtros: Filtro[]; tipo: "select" | "update"; valor: unknown },
-      nome: string,
+    async function resolve(
+      ctx: { filtros: Filter[]; tipo: "select" | "update"; valor: unknown },
+      name: string,
     ): Promise<{ data: unknown; error: null }> {
-      if (nome !== "channel_schedules") throw new Error(`tabela não prevista: ${nome}`);
-      const id = String(valorDe(ctx.filtros, "eq", "id") ?? "");
-      const org = valorDe(ctx.filtros, "eq", "organization_id");
-      const alvo = linhas.find((l) => l.id === id && (org === undefined || l.organization_id === org));
+      if (name !== "channel_schedules") throw new Error(`tabela não prevista: ${name}`);
+      const id = String(functionvalueOfnativecode(ctx.filtros, "eq", "id") ?? "");
+      const org = functionvalueOfnativecode(ctx.filtros, "eq", "organization_id");
+      const target = rows.find((l) => l.id === id && (org === undefined || l.organization_id === org));
       if (ctx.tipo === "update") {
-        const esperado = valorDe(ctx.filtros, "eq", "status");
-        if (!alvo || (esperado && alvo.status !== esperado)) return { data: [], error: null };
-        Object.assign(alvo, ctx.valor as Linha);
+        const expected = functionvalueOfnativecode(ctx.filtros, "eq", "status");
+        if (!target || (expected && target.status !== expected)) return { data: [], error: null };
+        Object.assign(target, ctx.valor as Row);
         return { data: [{ id }], error: null };
       }
-      if (!alvo) return { data: null, error: null };
-      const lida = { ...alvo };
-      depoisDoSelect?.(alvo);
-      return { data: lida, error: null };
+      if (!target) return { data: null, error: null };
+      const read = { ...target };
+      afterDoSelect?.(target);
+      return { data: read, error: null };
     }
 
-    return { from: (nome: string) => tabela(nome), rpc: vi.fn() };
+    return { from: (name: string) => table(name), rpc: vi.fn() };
   }
 
   const reqPatch = (id: string, body: unknown) =>
@@ -305,125 +305,125 @@ describe("editar a janela: o relógio respeita o horário NOVO (critério 2 da #
       body: JSON.stringify(body),
     });
 
-  it("grava o horário novo e o cron passa a obedecer o NOVO, não o antigo", async () => {
-    const antigo = daqui(2);
-    const novo = daqui(6);
-    const fim = daqui(8);
-    const linha: Linha = {
-      id: JANELA,
+  it("records the new time and cron starts obeying the NEW one, not the old one", async () => {
+    const old = fromHere(2);
+    const newValue = fromHere(6);
+    const end = fromHere(8);
+    const row: Row = {
+      id: WINDOW,
       organization_id: ORG,
       channel_session_id: null,
       status: "scheduled",
-      starts_at: iso(antigo),
-      ends_at: iso(daqui(3)),
+      starts_at: iso(old),
+      ends_at: iso(fromHere(3)),
       paused_channel_ids: [],
       created_by: AUTORA,
     };
-    vi.mocked(createAdminClient).mockReturnValue(dbDaRota([linha]) as never);
+    vi.mocked(createAdminClient).mockReturnValue(dbOfRoute([row]) as never);
 
-    const r = await PATCH(reqPatch(JANELA, { starts_at: iso(novo), ends_at: iso(fim) }), {
-      params: Promise.resolve({ id: JANELA }),
+    const r = await PATCH(reqPatch(WINDOW, { starts_at: iso(newValue), ends_at: iso(end) }), {
+      params: Promise.resolve({ id: WINDOW }),
     });
 
     expect(r.status).toBe(200);
-    expect(linha.starts_at).toBe(iso(novo));
-    expect(linha.ends_at).toBe(iso(fim));
+    expect(row.starts_at).toBe(iso(newValue));
+    expect(row.ends_at).toBe(iso(end));
     expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "channel.schedule_updated", resourceId: JANELA, organizationId: ORG }),
+      expect.objectContaining({ action: "channel.schedule_updated", resourceId: WINDOW, organizationId: ORG }),
     );
 
-    // No instante do horário ANTIGO o cron já NÃO pausa: o início é o novo.
-    const dbAntigo = dbFalso({ agendas: [linha], canais: [canal(CANAL)] });
-    const resumoAntigo = await aplicarAgendas(dbAntigo as never, antigo);
-    expect(resumoAntigo.pausadas).toBe(0);
-    expect(dbAntigo.rpc).not.toHaveBeenCalled();
 
-    // No instante do horário NOVO, pausa.
-    const dbNovo = dbFalso({ agendas: [linha], canais: [canal(CANAL)] });
-    const resumoNovo = await aplicarAgendas(dbNovo as never, novo);
-    expect(resumoNovo.pausadas).toBe(1);
-    expect(dbNovo.rpc).toHaveBeenCalledWith(
+    const dbOld = dbFalse({ agendas: [row], canais: [channel(CHANNEL)] });
+    const summaryOld = await aplicarAgendas(dbOld as never, old);
+    expect(summaryOld.pausadas).toBe(0);
+    expect(dbOld.rpc).not.toHaveBeenCalled();
+
+
+    const dbNew = dbFalse({ agendas: [row], canais: [channel(CHANNEL)] });
+    const summaryNew = await aplicarAgendas(dbNew as never, newValue);
+    expect(summaryNew.pausadas).toBe(1);
+    expect(dbNew.rpc).toHaveBeenCalledWith(
       "fn_definir_pausa_de_canal",
-      expect.objectContaining({ p_canal: CANAL, p_desativado: true, p_origem: "schedule" }),
+      expect.objectContaining({ p_canal: CHANNEL, p_desativado: true, p_origem: "schedule" }),
     );
   });
 
-  it("não edita janela que já começou (409) — o passado não se reescreve", async () => {
-    const inicioAntigo = iso(daqui(-1));
-    const linha: Linha = {
-      id: JANELA,
+  it("does not edit a window that has already started (409) — the past does not rewrite itself", async () => {
+    const startOld = iso(fromHere(-1));
+    const row: Row = {
+      id: WINDOW,
       organization_id: ORG,
       status: "running",
-      starts_at: inicioAntigo,
-      ends_at: iso(daqui(1)),
+      starts_at: startOld,
+      ends_at: iso(fromHere(1)),
     };
-    vi.mocked(createAdminClient).mockReturnValue(dbDaRota([linha]) as never);
+    vi.mocked(createAdminClient).mockReturnValue(dbOfRoute([row]) as never);
 
-    const r = await PATCH(reqPatch(JANELA, { starts_at: iso(daqui(2)), ends_at: iso(daqui(3)) }), {
-      params: Promise.resolve({ id: JANELA }),
+    const r = await PATCH(reqPatch(WINDOW, { starts_at: iso(fromHere(2)), ends_at: iso(fromHere(3)) }), {
+      params: Promise.resolve({ id: WINDOW }),
     });
 
     expect(r.status).toBe(409);
-    const corpo = (await r.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("You can only edit a window that hasn't started yet — a window in progress has already paused connections, and a finished one is in the past.");
-    expect(linha.starts_at).toBe(inicioAntigo);
+    const bodyLocal = (await r.json()) as { error: { message: string } };
+    expect(bodyLocal.error.message).toContain("You can only edit a window that hasn't started yet — a window in progress has already paused connections, and a finished one is in the past.");
+    expect(row.starts_at).toBe(startOld);
   });
 
-  it("não edita janela de OUTRA organização (404, nada gravado)", async () => {
-    const inicioAntigo = iso(daqui(2));
-    const linha: Linha = {
-      id: JANELA,
+  it("does not edit ANOTHER organization's window (404, nothing recorded)", async () => {
+    const startOld = iso(fromHere(2));
+    const row: Row = {
+      id: WINDOW,
       organization_id: ORG_2,
       status: "scheduled",
-      starts_at: inicioAntigo,
-      ends_at: iso(daqui(3)),
+      starts_at: startOld,
+      ends_at: iso(fromHere(3)),
     };
-    vi.mocked(createAdminClient).mockReturnValue(dbDaRota([linha]) as never);
+    vi.mocked(createAdminClient).mockReturnValue(dbOfRoute([row]) as never);
 
-    const r = await PATCH(reqPatch(JANELA, { starts_at: iso(daqui(6)), ends_at: iso(daqui(8)) }), {
-      params: Promise.resolve({ id: JANELA }),
+    const r = await PATCH(reqPatch(WINDOW, { starts_at: iso(fromHere(6)), ends_at: iso(fromHere(8)) }), {
+      params: Promise.resolve({ id: WINDOW }),
     });
 
     expect(r.status).toBe(404);
-    expect(linha.starts_at).toBe(inicioAntigo);
+    expect(row.starts_at).toBe(startOld);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("perde a corrida para o cron que abriu a janela: 409 e nada gravado", async () => {
-    const inicioAntigo = iso(daqui(2));
-    const linha: Linha = {
-      id: JANELA,
+  it("loses the race to the cron that opened the window: 409 and nothing recorded", async () => {
+    const startOld = iso(fromHere(2));
+    const row: Row = {
+      id: WINDOW,
       organization_id: ORG,
       status: "scheduled",
-      starts_at: inicioAntigo,
-      ends_at: iso(daqui(3)),
+      starts_at: startOld,
+      ends_at: iso(fromHere(3)),
     };
-    // A rota lê `scheduled`; antes do update, o cron vira a linha para `running`.
+
     vi.mocked(createAdminClient).mockReturnValue(
-      dbDaRota([linha], (l) => {
+      dbOfRoute([row], (l) => {
         l.status = "running";
       }) as never,
     );
 
-    const r = await PATCH(reqPatch(JANELA, { starts_at: iso(daqui(6)), ends_at: iso(daqui(8)) }), {
-      params: Promise.resolve({ id: JANELA }),
+    const r = await PATCH(reqPatch(WINDOW, { starts_at: iso(fromHere(6)), ends_at: iso(fromHere(8)) }), {
+      params: Promise.resolve({ id: WINDOW }),
     });
 
     expect(r.status).toBe(409);
-    const corpo = (await r.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("The window changed status while you were editing — reload to see the current status.");
-    expect(linha.starts_at).toBe(inicioAntigo);
+    const bodyLocal = (await r.json()) as { error: { message: string } };
+    expect(bodyLocal.error.message).toContain("The window changed status while you were editing — reload to see the current status.");
+    expect(row.starts_at).toBe(startOld);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("sem papel admin não há edição sequer", async () => {
+  it("without admin role there is no editing at all", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response("negado", { status: 403 }),
     } as unknown as Awaited<ReturnType<typeof requireRole>>);
 
-    const r = await PATCH(reqPatch(JANELA, { starts_at: iso(daqui(2)), ends_at: iso(daqui(3)) }), {
-      params: Promise.resolve({ id: JANELA }),
+    const r = await PATCH(reqPatch(WINDOW, { starts_at: iso(fromHere(2)), ends_at: iso(fromHere(3)) }), {
+      params: Promise.resolve({ id: WINDOW }),
     });
 
     expect(r.status).toBe(403);

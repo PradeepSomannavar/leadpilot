@@ -28,32 +28,32 @@ import { registrarWebhookDoNumero } from "@/lib/channels/meta/webhook-override";
 
 const ORG = "org-1";
 const USER = "user-1";
-const SESSAO = "sessao-1";
-const NUMERO = "111222333444555";
+const SESSION = "sessao-1";
+const NUMBER = "111222333444555";
 const WABA = "999888777666555";
 const PATH_TOKEN = "tok-do-caminho";
 const BASE = "https://crm.exemplo.com";
 const VERIFY = "verify-token-do-banco";
 const VERSION = "v23.0";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-/** Registro do que o dublê de banco viu — é por aqui que a ORDEM é medida. */
-interface Registro {
-  linhas: Linha[];
-  escritas: Array<{ tipo: string; table: string; patch: Linha; recusada: boolean }>;
-  /** O cliente falso — o caso de uso recebe ele como `admin`. */
+
+interface RecordLocal {
+  linhas: Row[];
+  escritas: Array<{ tipo: string; table: string; patch: Row; recusada: boolean }>;
+
   client: unknown;
-  /** Chamadas ao `fetch` (a Graph API), na ordem em que saíram. */
-  meta: Array<{ url: string; metodo: string; corpo: Linha }>;
+
+  meta: Array<{ url: string; metodo: string; corpo: Row }>;
 }
 
-function sessao(extra: Linha = {}): Linha {
+function session(extra: Row = {}): Row {
   return {
-    id: SESSAO,
+    id: SESSION,
     organization_id: ORG,
     provider: CHANNEL_PROVIDER_META,
-    meta_phone_number_id: NUMERO,
+    meta_phone_number_id: NUMBER,
     meta_waba_id: WABA,
     meta_token_encrypted: "cifrado",
     webhook_path_token: PATH_TOKEN,
@@ -62,9 +62,9 @@ function sessao(extra: Linha = {}): Linha {
   };
 }
 
-function makeDb(opts: { sessions?: Linha[]; recusaColunaDoDesfecho?: boolean } = {}): Registro {
-  const linhas: Linha[] = opts.sessions ?? [sessao()];
-  const registro: Registro = { linhas, escritas: [], meta: [], client: null };
+function makeDb(opts: { sessions?: Row[]; recusaColunaDoDesfecho?: boolean } = {}): RecordLocal {
+  const rows: Row[] = opts.sessions ?? [session()];
+  const record: RecordLocal = { linhas: rows, escritas: [], meta: [], client: null };
 
   class Q implements PromiseLike<unknown> {
     private filtros: Array<[string, unknown]> = [];
@@ -74,7 +74,7 @@ function makeDb(opts: { sessions?: Linha[]; recusaColunaDoDesfecho?: boolean } =
     constructor(
       private readonly table: string,
       private readonly op: "select" | "update" | "insert",
-      private readonly patch: Linha | null = null,
+      private readonly patch: Row | null = null,
     ) {}
 
     select(cols?: string): this {
@@ -94,13 +94,13 @@ function makeDb(opts: { sessions?: Linha[]; recusaColunaDoDesfecho?: boolean } =
       return this;
     }
 
-    /** O banco SEM a migration 0311 recusa qualquer menção às colunas do desfecho. */
+
     private semColuna(): { code: string; message: string } | null {
       if (opts.recusaColunaDoDesfecho !== true) return null;
-      const citada =
+      const cited =
         this.colunas.includes("meta_webhook_override") ||
         Object.keys(this.patch ?? {}).some((c) => c.startsWith("meta_webhook_override"));
-      return citada
+      return cited
         ? {
             code: "PGRST204",
             message:
@@ -109,8 +109,8 @@ function makeDb(opts: { sessions?: Linha[]; recusaColunaDoDesfecho?: boolean } =
         : null;
     }
 
-    private casam(): Linha[] {
-      return linhas.filter((l) =>
+    private casam(): Row[] {
+      return rows.filter((l) =>
         this.filtros.every(([c, v]) => (l[c] ?? null) === v),
       );
     }
@@ -124,7 +124,7 @@ function makeDb(opts: { sessions?: Linha[]; recusaColunaDoDesfecho?: boolean } =
         return { data: this.unica ? (achadas[0] ?? null) : achadas, error: null };
       }
 
-      registro.escritas.push({
+      record.escritas.push({
         tipo: this.op,
         table: this.table,
         patch: this.patch ?? {},
@@ -133,18 +133,18 @@ function makeDb(opts: { sessions?: Linha[]; recusaColunaDoDesfecho?: boolean } =
       if (ausente) return { data: null, error: ausente };
 
       if (this.op === "insert") {
-        const nova = { id: SESSAO, webhook_path_token: PATH_TOKEN, ...(this.patch ?? {}) };
-        linhas.push(nova);
-        return { data: this.colunas ? nova : null, error: null };
+        const newValue = { id: SESSION, webhook_path_token: PATH_TOKEN, ...(this.patch ?? {}) };
+        rows.push(newValue);
+        return { data: this.colunas ? newValue : null, error: null };
       }
       for (const l of this.casam()) Object.assign(l, this.patch);
       return { data: this.colunas ? (this.casam()[0] ?? null) : null, error: null };
     }
 
-    then<R1 = unknown, R2 = never>(
-      onOk?: ((v: { data: unknown; error: unknown }) => R1 | PromiseLike<R1>) | null,
-      onErr?: ((r: unknown) => R2 | PromiseLike<R2>) | null,
-    ): PromiseLike<R1 | R2> {
+    then<R_1 = unknown, R_2 = never>(
+      onOk?: ((v: { data: unknown; error: unknown }) => R_1 | PromiseLike<R_1>) | null,
+      onErr?: ((r: unknown) => R_2 | PromiseLike<R_2>) | null,
+    ): PromiseLike<R_1 | R_2> {
       return Promise.resolve(this.executar()).then(onOk, onErr);
     }
   }
@@ -152,38 +152,38 @@ function makeDb(opts: { sessions?: Linha[]; recusaColunaDoDesfecho?: boolean } =
   const client = {
     from: (table: string) => ({
       select: (cols?: string) => new Q(table, "select").select(cols),
-      update: (patch: Linha) => new Q(table, "update", patch),
-      insert: (patch: Linha) => new Q(table, "insert", patch),
+      update: (patch: Row) => new Q(table, "update", patch),
+      insert: (patch: Row) => new Q(table, "insert", patch),
     }),
   };
   vi.mocked(createAdminClient).mockReturnValue(client as never);
-  registro.client = client;
-  (globalThis as unknown as { __registro: Registro }).__registro = registro;
-  return registro;
+  record.client = client;
+  (globalThis as unknown as { __registro: RecordLocal }).__registro = record;
+  return record;
 }
 
-function stubMeta(respostas: {
-  inscricao?: { status?: number; body?: Linha } | "throw";
-  numero?: { status?: number; body?: Linha } | "throw";
-  waba?: { status?: number; body?: Linha } | "throw";
-}): Registro["meta"] {
-  const registro = (globalThis as unknown as { __registro: Registro }).__registro;
-  const chamadas: Registro["meta"] = [];
-  if (registro) registro.meta = chamadas;
+function stubGoal(responses: {
+  inscricao?: { status?: number; body?: Row } | "throw";
+  numero?: { status?: number; body?: Row } | "throw";
+  waba?: { status?: number; body?: Row } | "throw";
+}): RecordLocal["meta"] {
+  const record = (globalThis as unknown as { __registro: RecordLocal }).__registro;
+  const calls: RecordLocal["meta"] = [];
+  if (record) record.meta = calls;
 
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
-      const corpo = init?.body ? (JSON.parse(String(init.body)) as Linha) : {};
-      chamadas.push({ url: String(url), metodo: String(init?.method ?? "GET"), corpo });
-      const alvo = String(url);
-      const resposta = alvo.includes("/subscribed_apps")
-        ? respostas.inscricao
-        : alvo.includes("/phone_numbers")
-          ? respostas.waba
-          : respostas.numero;
-      if (resposta === "throw") throw new Error("getaddrinfo ENOTFOUND graph.facebook.com");
-      const { status = 200, body = {} } = resposta ?? {};
+      const bodyLocal = init?.body ? (JSON.parse(String(init.body)) as Row) : {};
+      calls.push({ url: String(url), metodo: String(init?.method ?? "GET"), corpo: bodyLocal });
+      const target = String(url);
+      const answer = target.includes("/subscribed_apps")
+        ? responses.inscricao
+        : target.includes("/phone_numbers")
+          ? responses.waba
+          : responses.numero;
+      if (answer === "throw") throw new Error("getaddrinfo ENOTFOUND graph.facebook.com");
+      const { status = 200, body = {} } = answer ?? {};
       return {
         ok: status >= 200 && status < 300,
         status,
@@ -191,7 +191,7 @@ function stubMeta(respostas: {
       } as unknown as Response;
     }),
   );
-  return chamadas;
+  return calls;
 }
 
 function authOk(): void {
@@ -211,8 +211,8 @@ function authOk(): void {
   } as never);
 }
 
-const erroDaMeta = (detalhe: string) => ({
-  error: { message: "Invalid parameter", error_data: { details: detalhe } },
+const errorOfGoal = (detail: string) => ({
+  error: { message: "Invalid parameter", error_data: { details: detail } },
 });
 
 beforeEach(() => {
@@ -230,25 +230,25 @@ beforeEach(() => {
   } as never);
 });
 
-describe("registrarWebhookDoNumero — a conversa com a Meta, na ordem certa", () => {
-  it("inscreve o app na WABA e DEPOIS aponta o webhook do número, com o verify token", async () => {
-    const chamadas = stubMeta({});
+describe("registerWebhookDoNumero — the conversation with Meta, in the right order", () => {
+  it("register the app with WABA and THEN point the number's webhook, with the verify token", async () => {
+    const calls = stubGoal({});
 
-    const desfecho = await registrarWebhookDoNumero({
-      phoneNumberId: NUMERO,
+    const outcome = await registrarWebhookDoNumero({
+      phoneNumberId: NUMBER,
       wabaId: WABA,
       token: "token-da-meta",
       callbackUrl: `${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}`,
       verifyToken: VERIFY,
     });
 
-    expect(desfecho).toEqual({ ok: true, url: `${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}` });
-    // A ordem é a regra, não detalhe: sem a inscrição na WABA a Meta não entrega nada,
-    // e o override sozinho daria a impressão de canal pronto.
-    expect(chamadas).toHaveLength(2);
-    expect(chamadas[0]!.url).toBe(`https://graph.facebook.com/${VERSION}/${WABA}/subscribed_apps`);
-    expect(chamadas[1]!.url).toBe(`https://graph.facebook.com/${VERSION}/${NUMERO}`);
-    expect(chamadas[1]!.corpo).toEqual({
+    expect(outcome).toEqual({ ok: true, url: `${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}` });
+
+
+    expect(calls).toHaveLength(2);
+    expect(calls[0]!.url).toBe(`https://graph.facebook.com/${VERSION}/${WABA}/subscribed_apps`);
+    expect(calls[1]!.url).toBe(`https://graph.facebook.com/${VERSION}/${NUMBER}`);
+    expect(calls[1]!.corpo).toEqual({
       webhook_configuration: {
         override_callback_uri: `${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}`,
         verify_token: VERIFY,
@@ -256,147 +256,147 @@ describe("registrarWebhookDoNumero — a conversa com a Meta, na ordem certa", (
     });
   });
 
-  it("falhando a inscrição na WABA, NÃO vai ao número e diz qual etapa falhou", async () => {
-    const chamadas = stubMeta({
-      inscricao: { status: 400, body: erroDaMeta("(#200) Permissions error") },
+  it("If you fail to register with WABA, DO NOT go to the number and say which step failed", async () => {
+    const calls = stubGoal({
+      inscricao: { status: 400, body: errorOfGoal("(#200) Permissions error") },
     });
 
-    const desfecho = await registrarWebhookDoNumero({
-      phoneNumberId: NUMERO,
+    const outcome = await registrarWebhookDoNumero({
+      phoneNumberId: NUMBER,
       wabaId: WABA,
       token: "token-da-meta",
       callbackUrl: `${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}`,
       verifyToken: VERIFY,
     });
 
-    expect(desfecho).toEqual({
+    expect(outcome).toEqual({
       ok: false,
       etapa: "inscricao_na_waba",
       motivo: "(#200) Permissions error",
     });
-    expect(chamadas).toHaveLength(1);
+    expect(calls).toHaveLength(1);
   });
 
-  it("recusando o override do número, o motivo é o DETALHE da Meta (não o 'invalid parameter')", async () => {
-    stubMeta({
-      numero: { status: 400, body: erroDaMeta("(#100) Param webhook_configuration must be an object") },
+  it("refusing to override the number, the reason is the GOAL DETAIL (not the 'invalid parameter')", async () => {
+    stubGoal({
+      numero: { status: 400, body: errorOfGoal("(#100) Param webhook_configuration must be an object") },
     });
 
-    const desfecho = await registrarWebhookDoNumero({
-      phoneNumberId: NUMERO,
+    const outcome = await registrarWebhookDoNumero({
+      phoneNumberId: NUMBER,
       wabaId: WABA,
       token: "token-da-meta",
       callbackUrl: `${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}`,
       verifyToken: VERIFY,
     });
 
-    expect(desfecho.ok).toBe(false);
-    expect(desfecho).toMatchObject({ etapa: "configuracao_do_numero" });
-    expect((desfecho as { ok: false; motivo: string }).motivo).toContain("must be an object");
+    expect(outcome.ok).toBe(false);
+    expect(outcome).toMatchObject({ etapa: "configuracao_do_numero" });
+    expect((outcome as { ok: false; motivo: string }).motivo).toContain("must be an object");
   });
 
-  it("rede caída vira motivo de rede, e não exceção", async () => {
-    stubMeta({ inscricao: "throw" });
+  it("fallen network becomes a reason for a network, not an exception", async () => {
+    stubGoal({ inscricao: "throw" });
 
-    const desfecho = await registrarWebhookDoNumero({
-      phoneNumberId: NUMERO,
+    const outcome = await registrarWebhookDoNumero({
+      phoneNumberId: NUMBER,
       wabaId: WABA,
       token: "token-da-meta",
       callbackUrl: `${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}`,
       verifyToken: VERIFY,
     });
 
-    expect(desfecho.ok).toBe(false);
-    expect((desfecho as { ok: false; motivo: string }).motivo).toContain("network unavailable");
+    expect(outcome.ok).toBe(false);
+    expect((outcome as { ok: false; motivo: string }).motivo).toContain("network unavailable");
   });
 });
 
-describe("registrarWebhookDaSessao — o desfecho gravado na sessão", () => {
-  it("guarda URL, motivo e data na linha da sessão", async () => {
-    const registro = makeDb();
-    stubMeta({});
+describe("registerWebhookDaSessao — the outcome recorded in the session", () => {
+  it("saves URL, reason and date in the session line", async () => {
+    const record = makeDb();
+    stubGoal({});
 
-    const desfecho = await registrarWebhookDaSessao({
-      admin: registro.client as never,
-      channelSessionId: SESSAO,
-      phoneNumberId: NUMERO,
+    const outcome = await registrarWebhookDaSessao({
+      admin: record.client as never,
+      channelSessionId: SESSION,
+      phoneNumberId: NUMBER,
       wabaId: WABA,
       tokenCifrado: "cifrado",
       webhookPathToken: PATH_TOKEN,
       base: BASE,
     });
 
-    expect(desfecho).toMatchObject({
+    expect(outcome).toMatchObject({
       registrado: true,
       url: `${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}`,
       erro: null,
     });
-    const gravado = registro.escritas.at(-1)?.patch ?? {};
-    expect(gravado.meta_webhook_override_uri).toBe(`${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}`);
-    expect(gravado.meta_webhook_override_erro).toBeNull();
-    expect(gravado.meta_webhook_override_em).toBe(desfecho.em);
+    const recorded = record.escritas.at(-1)?.patch ?? {};
+    expect(recorded.meta_webhook_override_uri).toBe(`${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}`);
+    expect(recorded.meta_webhook_override_erro).toBeNull();
+    expect(recorded.meta_webhook_override_em).toBe(outcome.em);
   });
 
-  it("sem verify token na instalação, NÃO chama a Meta e explica o que falta", async () => {
-    const registro = makeDb();
-    const chamadas = stubMeta({});
+  it("without verify token on installation, DOES NOT call Meta and explain what is missing", async () => {
+    const record = makeDb();
+    const calls = stubGoal({});
     vi.mocked(appDaMeta).mockResolvedValue({ appSecret: "segredo", verifyToken: null } as never);
 
-    const desfecho = await registrarWebhookDaSessao({
-      admin: registro.client as never,
-      channelSessionId: SESSAO,
-      phoneNumberId: NUMERO,
+    const outcome = await registrarWebhookDaSessao({
+      admin: record.client as never,
+      channelSessionId: SESSION,
+      phoneNumberId: NUMBER,
       wabaId: WABA,
       tokenCifrado: "cifrado",
       webhookPathToken: PATH_TOKEN,
       base: BASE,
     });
 
-    expect(chamadas).toHaveLength(0);
-    expect(desfecho.registrado).toBe(false);
-    expect(desfecho.erro).toContain("verify token");
+    expect(calls).toHaveLength(0);
+    expect(outcome.registrado).toBe(false);
+    expect(outcome.erro).toContain("verify token");
   });
 
-  it("credencial ilegível não vira 'a Meta recusou' — o operador troca a credencial", async () => {
-    const registro = makeDb();
-    const chamadas = stubMeta({});
+  it("illegible credential does not become 'the Meta refused' — the operator changes the credential", async () => {
+    const record = makeDb();
+    const calls = stubGoal({});
     vi.mocked(decryptWebhookSecret).mockResolvedValue(null as never);
 
-    const desfecho = await registrarWebhookDaSessao({
-      admin: registro.client as never,
-      channelSessionId: SESSAO,
-      phoneNumberId: NUMERO,
+    const outcome = await registrarWebhookDaSessao({
+      admin: record.client as never,
+      channelSessionId: SESSION,
+      phoneNumberId: NUMBER,
       wabaId: WABA,
       tokenCifrado: "cifrado",
       webhookPathToken: PATH_TOKEN,
       base: BASE,
     });
 
-    expect(chamadas).toHaveLength(0);
-    expect(desfecho.erro).toContain("the channel's credential couldn't be decrypted on this installation (encryption GUC)");
+    expect(calls).toHaveLength(0);
+    expect(outcome.erro).toContain("the channel's credential couldn't be decrypted on this installation (encryption GUC)");
   });
 
-  it("banco SEM a migration 0311: não lança e ainda devolve o desfecho para a resposta", async () => {
-    const registro = makeDb({ recusaColunaDoDesfecho: true });
-    stubMeta({});
+  it("database WITHOUT migration 0311: does not launch and still returns the outcome for the response", async () => {
+    const record = makeDb({ recusaColunaDoDesfecho: true });
+    stubGoal({});
 
-    const desfecho = await registrarWebhookDaSessao({
-      admin: registro.client as never,
-      channelSessionId: SESSAO,
-      phoneNumberId: NUMERO,
+    const outcome = await registrarWebhookDaSessao({
+      admin: record.client as never,
+      channelSessionId: SESSION,
+      phoneNumberId: NUMBER,
       wabaId: WABA,
       tokenCifrado: "cifrado",
       webhookPathToken: PATH_TOKEN,
       base: BASE,
     });
 
-    expect(desfecho.registrado).toBe(true);
-    expect(desfecho.url).toBe(`${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}`);
+    expect(outcome.registrado).toBe(true);
+    expect(outcome.url).toBe(`${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}`);
   });
 });
 
-describe("validateMetaCredentials com wabaId — o par número/WABA (fonte real)", () => {
-  /** A validação de verdade, sem o dublê do módulo: é ela que ganhou a segunda pergunta. */
+describe("validateMetaCredentials with wabaId — the number/WABA pair (real source)", () => {
+
   const real = async () =>
     (
       await vi.importActual<typeof import("@/lib/channels/meta/validate-credentials")>(
@@ -404,200 +404,200 @@ describe("validateMetaCredentials com wabaId — o par número/WABA (fonte real)
       )
     ).validateMetaCredentials;
 
-  const credencialOk = { display_phone_number: "5541999999999", verified_name: "Channel" };
+  const credentialOk = { display_phone_number: "5541999999999", verified_name: "Channel" };
 
-  it("aceita quando a Meta lista o número na WABA informada", async () => {
-    stubMeta({ numero: { status: 200, body: credencialOk }, waba: { body: { data: [{ id: NUMERO }] } } });
+  it("accepted when Meta lists the number in the reported WABA", async () => {
+    stubGoal({ numero: { status: 200, body: credentialOk }, waba: { body: { data: [{ id: NUMBER }] } } });
 
-    const desfecho = await (await real())({
-      phoneNumberId: NUMERO,
+    const outcome = await (await real())({
+      phoneNumberId: NUMBER,
       token: "x".repeat(30),
       wabaId: WABA,
     });
 
-    expect(desfecho.ok).toBe(true);
+    expect(outcome.ok).toBe(true);
   });
 
-  it("recusa o par trocado: o número não está na lista daquela WABA", async () => {
-    // A credencial RESPONDE (é a mesma que envia) — o que não fecha é a conta: o
-    // número pertence a outra WABA, e a Meta entrega o webhook lá, não aqui.
-    stubMeta({
-      numero: { status: 200, body: credencialOk },
+  it("refuses the exchanged pair: the number is not on the WABA list", async () => {
+
+
+    stubGoal({
+      numero: { status: 200, body: credentialOk },
       waba: { body: { data: [{ id: "outro-numero" }] } },
     });
 
-    const desfecho = await (await real())({
-      phoneNumberId: NUMERO,
+    const outcome = await (await real())({
+      phoneNumberId: NUMBER,
       token: "x".repeat(30),
       wabaId: WABA,
     });
 
-    expect(desfecho.ok).toBe(false);
-    expect((desfecho as { ok: false; motivo: string }).motivo).toContain("the number 111222333444555 doesn't belong to the WABA 999888777666555 — check in Meta's dashboard which account the number is linked to");
+    expect(outcome.ok).toBe(false);
+    expect((outcome as { ok: false; motivo: string }).motivo).toContain("the number 111222333444555 doesn't belong to the WABA 999888777666555 — check in Meta's dashboard which account the number is linked to");
   });
 
-  it("lista vazia da WABA aponta a CREDENCIAL, não o operador", async () => {
-    // Credencial sem permissão na WABA devolve 200 com `data: []`. Dizer "não
-    // pertence" seria mandar o operador conferir o que está certo.
-    stubMeta({ numero: { status: 200, body: credencialOk }, waba: { body: { data: [] } } });
+  it("WABA empty list points to CREDENTIAL, not operator", async () => {
 
-    const desfecho = await (await real())({
-      phoneNumberId: NUMERO,
+
+    stubGoal({ numero: { status: 200, body: credentialOk }, waba: { body: { data: [] } } });
+
+    const outcome = await (await real())({
+      phoneNumberId: NUMBER,
       token: "x".repeat(30),
       wabaId: WABA,
     });
 
-    expect(desfecho.ok).toBe(false);
-    expect((desfecho as { ok: false; motivo: string }).motivo).toContain("the WABA 999888777666555 didn't return any number — check in Meta's dashboard that the credential has access to this account");
+    expect(outcome.ok).toBe(false);
+    expect((outcome as { ok: false; motivo: string }).motivo).toContain("the WABA 999888777666555 didn't return any number — check in Meta's dashboard that the credential has access to this account");
   });
 
-  it("sem wabaId não há segunda chamada — quem só quer saber se a credencial presta não paga por ela", async () => {
-    const chamadas = stubMeta({ numero: { status: 200, body: credencialOk } });
+  it("without wabaId there is no second call - anyone who just wants to know if the credential is good doesn't pay for it", async () => {
+    const calls = stubGoal({ numero: { status: 200, body: credentialOk } });
 
-    const desfecho = await (await real())({
-      phoneNumberId: NUMERO,
+    const outcome = await (await real())({
+      phoneNumberId: NUMBER,
       token: "x".repeat(30),
     });
 
-    expect(desfecho.ok).toBe(true);
-    expect(chamadas).toHaveLength(1);
-    expect(chamadas[0]!.url).toContain(`/${NUMERO}?fields=`);
+    expect(outcome.ok).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toContain(`/${NUMBER}?fields=`);
   });
 });
 
-describe("POST /api/v1/channels/official — conectar registra o webhook", () => {
-  const conectarReq = () =>
+describe("POST /api/v1/channels/official — connect registers the webhook", () => {
+  const connectReq = () =>
     new NextRequest("https://crm.exemplo.com/api/v1/channels/official", {
       method: "POST",
       headers: { origin: BASE, "content-type": "application/json" },
-      body: JSON.stringify({ phone_number_id: NUMERO, waba_id: WABA, token: "x".repeat(30) }),
+      body: JSON.stringify({ phone_number_id: NUMBER, waba_id: WABA, token: "x".repeat(30) }),
     });
 
-  it("registra DEPOIS de gravar a sessão e devolve o estado do registro", async () => {
-    const registro = makeDb({ sessions: [] });
-    stubMeta({});
+  it("records AFTER recording the session and returns the record state", async () => {
+    const record = makeDb({ sessions: [] });
+    stubGoal({});
     authOk();
 
-    const res = await conectar(conectarReq());
-    const corpo = (await res.json()) as { data: Record<string, unknown> };
+    const response = await conectar(connectReq());
+    const bodyLocal = (await response.json()) as { data: Record<string, unknown> };
 
-    expect(res.status).toBe(200);
-    expect(corpo.data).toMatchObject({ connected: true });
-    const registroGravado = corpo.data.webhookRegistro as {
+    expect(response.status).toBe(200);
+    expect(bodyLocal.data).toMatchObject({ connected: true });
+    const recordRecorded = bodyLocal.data.webhookRegistro as {
       registrado: boolean;
       url: string;
       erro: string | null;
     };
-    expect(registroGravado.registrado).toBe(true);
-    expect(registroGravado.erro).toBeNull();
-    expect(registroGravado.url).toContain(`/api/v1/webhooks/meta/${PATH_TOKEN}`);
-    expect(registro.meta[1]!.corpo).toEqual({
+    expect(recordRecorded.registrado).toBe(true);
+    expect(recordRecorded.erro).toBeNull();
+    expect(recordRecorded.url).toContain(`/api/v1/webhooks/meta/${PATH_TOKEN}`);
+    expect(record.meta[1]!.corpo).toEqual({
       webhook_configuration: {
-        override_callback_uri: registroGravado.url,
+        override_callback_uri: recordRecorded.url,
         verify_token: VERIFY,
       },
     });
-    expect(registro.escritas.some((e) => e.tipo === "insert")).toBe(true);
-    expect(registro.meta.length).toBeGreaterThan(0);
+    expect(record.escritas.some((e) => e.tipo === "insert")).toBe(true);
+    expect(record.meta.length).toBeGreaterThan(0);
   });
 
-  it("a Meta recusar o registro NÃO desfaz a conexão — o canal segue enviando", async () => {
+  it("Meta refusing registration DOES NOT undo the connection — the channel continues sending", async () => {
     makeDb({ sessions: [] });
-    stubMeta({ numero: { status: 400, body: erroDaMeta("(#100) Invalid callback URL") } });
+    stubGoal({ numero: { status: 400, body: errorOfGoal("(#100) Invalid callback URL") } });
     authOk();
 
-    const res = await conectar(conectarReq());
-    const corpo = (await res.json()) as { data: Record<string, unknown> };
+    const response = await conectar(connectReq());
+    const bodyLocal = (await response.json()) as { data: Record<string, unknown> };
 
-    expect(res.status).toBe(200);
-    expect(corpo.data.connected).toBe(true);
-    expect(corpo.data.webhookRegistro).toMatchObject({ registrado: false, url: null });
-    expect(String((corpo.data.webhookRegistro as { erro: string }).erro)).toContain("Invalid callback URL");
+    expect(response.status).toBe(200);
+    expect(bodyLocal.data.connected).toBe(true);
+    expect(bodyLocal.data.webhookRegistro).toMatchObject({ registrado: false, url: null });
+    expect(String((bodyLocal.data.webhookRegistro as { erro: string }).erro)).toContain("Invalid callback URL");
   });
 
-  it("par trocado (número que não é da WABA informada) é recusado ANTES de gravar", async () => {
-    const registro = makeDb({ sessions: [] });
+  it("exchanged pair (non-WABA number provided) is rejected BEFORE recording", async () => {
+    const record = makeDb({ sessions: [] });
     authOk();
     vi.mocked(validateMetaCredentials).mockResolvedValue({
       ok: false,
-      motivo: `o número ${NUMERO} não pertence à WABA ${WABA}`,
+      motivo: `o número ${NUMBER} não pertence à WABA ${WABA}`,
     } as never);
 
-    const res = await conectar(conectarReq());
-    const corpo = (await res.json()) as Record<string, unknown>;
+    const response = await conectar(connectReq());
+    const bodyLocal = (await response.json()) as Record<string, unknown>;
 
-    expect(res.status).toBe(422);
-    // `fail()` (lib/api/wrappers) aninha em `error`: o corpo é { error: { code, message } }.
-    expect(String((corpo.error as { message: string }).message)).toContain("não pertence");
-    expect(registro.escritas).toHaveLength(0);
-    expect(registro.meta).toHaveLength(0);
+    expect(response.status).toBe(422);
+
+    expect(String((bodyLocal.error as { message: string }).message)).toContain("não pertence");
+    expect(record.escritas).toHaveLength(0);
+    expect(record.meta).toHaveLength(0);
     expect(vi.mocked(validateMetaCredentials)).toHaveBeenCalledWith(
       expect.objectContaining({ wabaId: WABA }),
     );
   });
 });
 
-describe("POST /api/v1/channels/official/webhook — tentar de novo", () => {
+describe("POST /api/v1/channels/official/webhook — try again", () => {
   const req = () =>
     new NextRequest("https://crm.exemplo.com/api/v1/channels/official/webhook", {
       method: "POST",
       headers: { origin: BASE },
     });
 
-  it("reaplica com a credencial JÁ guardada e devolve o desfecho de agora", async () => {
-    const registro = makeDb();
-    stubMeta({});
+  it("reapplies with the ALREADY saved credential and returns the current outcome", async () => {
+    const record = makeDb();
+    stubGoal({});
     authOk();
 
-    const res = await registrarDeNovo(req());
-    const corpo = (await res.json()) as { data: Record<string, unknown> };
+    const response = await registrarDeNovo(req());
+    const bodyLocal = (await response.json()) as { data: Record<string, unknown> };
 
-    expect(res.status).toBe(200);
-    const desfecho = corpo.data as { registrado: boolean; url: string; callbackUrl: string };
-    expect(desfecho.registrado).toBe(true);
-    expect(desfecho.url).toContain(`/api/v1/webhooks/meta/${PATH_TOKEN}`);
-    expect(desfecho.callbackUrl).toBe(desfecho.url);
-    // A credencial veio da SESSÃO (decifrada), não do corpo da requisição: pedir o
-    // token de novo obrigaria o operador a ter à mão o que o CRM já guardou.
+    expect(response.status).toBe(200);
+    const outcome = bodyLocal.data as { registrado: boolean; url: string; callbackUrl: string };
+    expect(outcome.registrado).toBe(true);
+    expect(outcome.url).toContain(`/api/v1/webhooks/meta/${PATH_TOKEN}`);
+    expect(outcome.callbackUrl).toBe(outcome.url);
+
+
     expect(vi.mocked(decryptWebhookSecret)).toHaveBeenCalledWith(expect.anything(), "cifrado");
-    expect(registro.meta[0]!.url).toContain(`/${WABA}/subscribed_apps`);
+    expect(record.meta[0]!.url).toContain(`/${WABA}/subscribed_apps`);
   });
 
-  it("a Meta recusar de novo devolve 200 com o motivo — estado, não erro de requisição", async () => {
+  it("Meta refuses again returns 200 with reason — status, not request error", async () => {
     makeDb();
-    stubMeta({ inscricao: { status: 400, body: erroDaMeta("(#200) Permissions error") } });
+    stubGoal({ inscricao: { status: 400, body: errorOfGoal("(#200) Permissions error") } });
     authOk();
 
-    const res = await registrarDeNovo(req());
-    const corpo = (await res.json()) as { data: Record<string, unknown> };
+    const response = await registrarDeNovo(req());
+    const bodyLocal = (await response.json()) as { data: Record<string, unknown> };
 
-    // 4xx aqui faria o cliente tratar como falha e ESCONDER o motivo que a Meta deu —
-    // o operador precisa ler "(#200) Permissions error" para ir ajustar a permissão.
-    expect(res.status).toBe(200);
-    expect(corpo.data.registrado).toBe(false);
-    expect(String(corpo.data.erro)).toContain("Permissions error");
+
+
+    expect(response.status).toBe(200);
+    expect(bodyLocal.data.registrado).toBe(false);
+    expect(String(bodyLocal.data.erro)).toContain("Permissions error");
   });
 
-  it("org sem canal oficial responde 422 e não chama a Meta", async () => {
-    const registro = makeDb({ sessions: [] });
-    const chamadas = stubMeta({});
+  it("org without official channel responds 422 and does not call Meta", async () => {
+    const record = makeDb({ sessions: [] });
+    const calls = stubGoal({});
     authOk();
 
-    const res = await registrarDeNovo(req());
+    const response = await registrarDeNovo(req());
 
-    expect(res.status).toBe(422);
-    expect(chamadas).toHaveLength(0);
-    expect(registro.meta).toHaveLength(0);
+    expect(response.status).toBe(422);
+    expect(calls).toHaveLength(0);
+    expect(record.meta).toHaveLength(0);
   });
 
-  it("canal ARQUIVADO não é 'consertado': a URL dele já foi rotacionada", async () => {
-    const chamadas = stubMeta({});
-    makeDb({ sessions: [sessao({ archived_at: "2026-09-01T00:00:00.000Z" })] });
+  it("ARCHIVED channel is not 'fixed': its URL has already been rotated", async () => {
+    const calls = stubGoal({});
+    makeDb({ sessions: [session({ archived_at: "2026-09-01T00:00:00.000Z" })] });
     authOk();
 
-    const res = await registrarDeNovo(req());
+    const response = await registrarDeNovo(req());
 
-    expect(res.status).toBe(422);
-    expect(chamadas).toHaveLength(0);
+    expect(response.status).toBe(422);
+    expect(calls).toHaveLength(0);
   });
 });

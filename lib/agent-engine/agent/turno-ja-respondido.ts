@@ -1,4 +1,4 @@
-/** A MESMA mensagem do cliente não recebe duas respostas do agente. */
+
 import type pg from 'pg';
 
 import { DERIVACAO_TERMINADA, TIPOS_DERIVAVEIS } from '@/lib/messaging/media/derivable';
@@ -13,18 +13,15 @@ export interface AlvoDoTurno {
 }
 
 export interface OpcoesDaAnotacao {
-  /** A anotação só pode prometer mídia cujo TEXTO já existe (#3845). */
+
   apenasMidiaComTexto?: boolean;
 }
 
-/**
- * Anota no job a inbound mais nova visível AGORA — chamar antes de o turno ler
- * a conversa. Um statement:
- */
+
 export async function anotarUltimaInboundVista(
   db: Queryable,
-  alvo: AlvoDoTurno,
-  opcoes: OpcoesDaAnotacao = {},
+  target: AlvoDoTurno,
+  options: OpcoesDaAnotacao = {},
 ): Promise<void> {
   await db.query(
     `update job_queue
@@ -37,23 +34,20 @@ export async function anotarUltimaInboundVista(
                 and coalesce(m.media_derived_status, '') <> all($6::text[])))))
       where organization_id = $1 and id = $3`,
     [
-      alvo.organizationId,
-      alvo.conversationId,
-      alvo.jobId,
-      opcoes.apenasMidiaComTexto === true,
+      target.organizationId,
+      target.conversationId,
+      target.jobId,
+      options.apenasMidiaComTexto === true,
       [...TIPOS_DERIVAVEIS],
       [...DERIVACAO_TERMINADA],
     ],
   );
 }
 
-/**
- * `true` quando OUTRO turno de resposta deste contato, nesta conversa, viu a
- * inbound mais nova do cliente e enviou resposta. Sem inbound na conversa, `false`.
- */
+
 export async function ultimaInboundJaRespondida(
   db: Queryable,
-  alvo: AlvoDoTurno,
+  targetLocal: AlvoDoTurno,
 ): Promise<boolean> {
   const { rows } = await db.query<{ respondida: boolean }>(
     `with ultima as (
@@ -75,18 +69,18 @@ export async function ultimaInboundJaRespondida(
           and u.em is not null
           and (j.payload->>'ultima_inbound_vista_em')::timestamptz >= u.em
      ) as respondida`,
-    [alvo.organizationId, alvo.conversationId, alvo.contactId, alvo.jobId],
+    [targetLocal.organizationId, targetLocal.conversationId, targetLocal.contactId, targetLocal.jobId],
   );
   return rows[0]?.respondida === true;
 }
 
-/** RESPOSTA OBSOLETA — o cliente escreveu de novo enquanto este turno pensava. */
+
 export async function respostaFicouObsoleta(
   db: Queryable,
-  alvo: Pick<AlvoDoTurno, 'organizationId' | 'conversationId' | 'jobId'>,
-  tetoMs: number,
+  targetLocal2: Pick<AlvoDoTurno, 'organizationId' | 'conversationId' | 'jobId'>,
+  capMs: number,
 ): Promise<boolean> {
-  if (!(tetoMs > 0)) return false;
+  if (!(capMs > 0)) return false;
   const { rows } = await db.query<{ obsoleta: boolean }>(
     `with vista as (
        select (payload->>'ultima_inbound_vista_em')::timestamptz as em
@@ -110,7 +104,7 @@ export async function respostaFicouObsoleta(
      select coalesce((select m.em > v.em from mais_nova m cross join vista v), false)
             and coalesce((select em from pendente) > now() - ($4 * interval '1 millisecond'), false)
             as obsoleta`,
-    [alvo.organizationId, alvo.conversationId, alvo.jobId, tetoMs],
+    [targetLocal2.organizationId, targetLocal2.conversationId, targetLocal2.jobId, capMs],
   );
   return rows[0]?.obsoleta === true;
 }

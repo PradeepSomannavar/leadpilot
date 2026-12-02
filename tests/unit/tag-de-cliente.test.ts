@@ -10,8 +10,8 @@ const BASELINE = join(process.cwd(), "supabase/baseline.sql");
 
 const CONSTANTE = /c_etiqueta constant text := '([^']+)'/g;
 
-describe("a etiqueta de cliente", () => {
-  it("é a mesma no TypeScript e em TODA constante SQL, e elas são duas", () => {
+describe("the customer label", () => {
+  it("is the same in TypeScript and in EVERY SQL constant, and they are two", () => {
     const sql = readFileSync(MIGRATION, "utf8");
     const capturas = [...sql.matchAll(CONSTANTE)].map((m) => m[1]);
     expect(capturas, "a migration 0262 declara a etiqueta só em constantes, todas iguais").toEqual([
@@ -20,19 +20,19 @@ describe("a etiqueta de cliente", () => {
     ]);
   });
 
-  it("nenhuma escrita ou comparação de array usa literal solto no lugar da constante", () => {
+  it("no array writing or comparison uses a loose literal in place of the constant", () => {
     const sql = readFileSync(MIGRATION, "utf8");
-    // Só o CÓDIGO: comentário que cite `array_append(tags, 'x')` não escreve nada.
-    const codigo = sql
+
+    const code = sql
       .split("\n")
-      .map((linha) => linha.replace(/--.*$/, ""))
+      .map((row) => row.replace(/--.*$/, ""))
       .join("\n");
-    const soltos = codigo.match(/array_(append|remove)\([^)]*'|'[^']*'\s*=\s*any\(/g) ?? [];
+    const soltos = code.match(/array_(append|remove)\([^)]*'|'[^']*'\s*=\s*any\(/g) ?? [];
     expect(soltos).toEqual([]);
   });
 
-  it("o baseline carrega a mesma constante, os triggers de UPDATE e DELETE e o dono da etiqueta — é ele que o self-hoster aplica", () => {
-    // Migração que só entra em `migrations/` não chega a quem instalou pelo kit.
+  it("the baseline carries the same constant, the UPDATE and DELETE triggers and the label owner — this is what the self-hoster applies", () => {
+
     const baseline = readFileSync(BASELINE, "utf8");
     expect(baseline).toContain("trg_agendamento_recalcula_cliente");
     expect(baseline).toContain("trg_agendamento_apagado_recalcula_cliente");
@@ -42,7 +42,7 @@ describe("a etiqueta de cliente", () => {
     expect(baseline).toContain("create trigger trg_contato_colunas_de_cliente");
     expect(baseline).toContain("colunas_de_cliente_sao_do_sistema' using errcode = '42501'");
     expect(baseline).toContain("set_config('deskcomm.cliente_pela_agenda', 'on', true)");
-    const constantesDoBaseline = [...baseline.matchAll(CONSTANTE)].map((m) => m[1]);
-    expect(constantesDoBaseline).toEqual([TAG_DE_CLIENTE, TAG_DE_CLIENTE]);
+    const constantesBaseline = [...baseline.matchAll(CONSTANTE)].map((m) => m[1]);
+    expect(constantesBaseline).toEqual([TAG_DE_CLIENTE, TAG_DE_CLIENTE]);
   });
 });

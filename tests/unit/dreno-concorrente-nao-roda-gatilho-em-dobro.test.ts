@@ -5,58 +5,58 @@ vi.mock("@/lib/env", () => ({ env: {} }));
 import { registerHandler } from "@/lib/event-log/dispatcher";
 import { drainEventLog, type EscopoDoDreno } from "@/lib/event-log/drain";
 
-type Linha = Record<string, unknown>;
-type Filtro = (l: Linha) => boolean;
+type Row = Record<string, unknown>;
+type Filter = (l: Row) => boolean;
 
-/** `next_attempt_at.is.null,next_attempt_at.lte.<iso>` — a única `or` do dreno. */
-function filtroOr(expr: string): Filtro {
-  const partes = expr.split(",").map((p) => p.split("."));
+
+function filterOr(expr: string): Filter {
+  const parts = expr.split(",").map((p) => p.split("."));
   return (l) =>
-    partes.some(([col, op, ...resto]) => {
-      const v = resto.join(".");
+    parts.some(([col, op, ...rest]) => {
+      const v = rest.join(".");
       if (op === "is" && v === "null") return l[col!] == null;
       if (op === "lte") return l[col!] != null && String(l[col!]) <= v;
       throw new Error(`or não suportado: ${expr}`);
     });
 }
 
-function banco(tabelas: Record<string, Linha[]>, antesDoClaim?: () => Promise<unknown>) {
-  let intromissao = antesDoClaim;
-  function from(tabela: string) {
-    const filtros: Filtro[] = [];
-    let patch: Linha | null = null;
-    let colunas: string | null = null;
-    let ordem: { col: string; asc: boolean } | null = null;
-    let teto = Infinity;
+function database(tables: Record<string, Row[]>, beforeDoClaim?: () => Promise<unknown>) {
+  let intromissao = beforeDoClaim;
+  function from(table: string) {
+    const filters: Filter[] = [];
+    let patch: Row | null = null;
+    let columns: string | null = null;
+    let order: { col: string; asc: boolean } | null = null;
+    let ceiling = Infinity;
     const q: Record<string, unknown> = {
-      select: (c: string) => ((colunas = c), q),
-      update: (p: Linha) => ((patch = p), q),
+      select: (c: string) => ((columns = c), q),
+      update: (p: Row) => ((patch = p), q),
       insert: async () => ({ data: null, error: null }),
-      eq: (c: string, v: unknown) => (filtros.push((l) => l[c] === v), q),
-      neq: (c: string, v: unknown) => (filtros.push((l) => l[c] !== v), q),
-      lt: (c: string, v: unknown) => (filtros.push((l) => String(l[c]) < String(v)), q),
-      in: (c: string, v: unknown[]) => (filtros.push((l) => v.includes(l[c])), q),
-      or: (expr: string) => (filtros.push(filtroOr(expr)), q),
-      order: (col: string, o: { ascending: boolean }) => ((ordem = { col, asc: o.ascending }), q),
-      limit: (n: number) => ((teto = n), q),
+      eq: (c: string, v: unknown) => (filters.push((l) => l[c] === v), q),
+      neq: (c: string, v: unknown) => (filters.push((l) => l[c] !== v), q),
+      lt: (c: string, v: unknown) => (filters.push((l) => String(l[c]) < String(v)), q),
+      in: (c: string, v: unknown[]) => (filters.push((l) => v.includes(l[c])), q),
+      or: (expr: string) => (filters.push(filterOr(expr)), q),
+      order: (col: string, o: { ascending: boolean }) => ((order = { col, asc: o.ascending }), q),
+      limit: (n: number) => ((ceiling = n), q),
       maybeSingle: async () => ({ data: null, error: null }),
       then: async (resolve: (r: unknown) => void) => {
         if (patch?.status === "processing" && intromissao) {
-          const vez = intromissao;
+          const time = intromissao;
           intromissao = undefined;
-          await vez();
+          await time();
         }
-        let linhas = (tabelas[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
-        if (patch) for (const l of linhas) Object.assign(l, patch);
-        if (ordem) {
-          const { col, asc } = ordem;
-          linhas = [...linhas].sort((a, b) => (String(a[col]) < String(b[col]) ? -1 : 1) * (asc ? 1 : -1));
+        let rows = (tables[table] ?? []).filter((l) => filters.every((f) => f(l)));
+        if (patch) for (const l of rows) Object.assign(l, patch);
+        if (order) {
+          const { col, asc } = order;
+          rows = [...rows].sort((a, b) => (String(a[col]) < String(b[col]) ? -1 : 1) * (asc ? 1 : -1));
         }
-        const pick = (l: Linha) =>
-          colunas
-            ? Object.fromEntries(colunas.split(",").map((c) => [c.trim(), structuredClone(l[c.trim()])]))
+        const pick = (l: Row) =>
+          columns
+            ? Object.fromEntries(columns.split(",").map((c) => [c.trim(), structuredClone(l[c.trim()])]))
             : structuredClone(l);
-        resolve({ data: linhas.slice(0, teto).map(pick), error: null });
+        resolve({ data: rows.slice(0, ceiling).map(pick), error: null });
       },
     };
     return q;
@@ -64,11 +64,11 @@ function banco(tabelas: Record<string, Linha[]>, antesDoClaim?: () => Promise<un
   return { from } as never;
 }
 
-const RETORNO = "followup-gatilho-retorno.v1";
+const RETURN = "followup-gatilho-retorno.v1";
 const rodadas: Record<string, number> = {};
 
 beforeAll(() => {
-  for (const key of [RETORNO, "ai-sentiment.v1"]) {
+  for (const key of [RETURN, "ai-sentiment.v1"]) {
     registerHandler({
       key,
       naOrgParada: "roda",
@@ -81,9 +81,9 @@ beforeAll(() => {
   }
 });
 
-const ESCOPO: EscopoDoDreno = { organizationId: "org-1", handlers: [RETORNO] };
+const SCOPE: EscopoDoDreno = { organizationId: "org-1", handlers: [RETURN] };
 
-function cenario(eventType = "message.received") {
+function scenario(eventType = "message.received") {
   for (const k of Object.keys(rodadas)) delete rodadas[k];
   return {
     event_log: [
@@ -107,82 +107,82 @@ function cenario(eventType = "message.received") {
   };
 }
 
-describe("dreno que leu antes de outro dreno soltar a linha", () => {
+describe("drain that read before another drain dropped the line", () => {
   it.each([
     ["o laço do worker (global)", undefined],
-    ["outro dreno escopado", ESCOPO],
-  ])("%s não roda de novo o gatilho que o escopado já rodou", async (_nome, escopoDoAtrasado) => {
-    const tabelas = cenario();
-    const webhook = banco(tabelas);
-    const atrasado = banco(tabelas, () => drainEventLog(webhook, { escopo: ESCOPO }));
+    ["outro dreno escopado", SCOPE],
+  ])("%s does not rotate the trigger that the scope has already rotated", async (name, scopeDoLate) => {
+    const tables = scenario();
+    const webhook = database(tables);
+    const late = database(tables, () => drainEventLog(webhook, { escopo: SCOPE }));
 
-    await drainEventLog(atrasado, { escopo: escopoDoAtrasado });
+    await drainEventLog(late, { escopo: scopeDoLate });
 
-    expect(rodadas[RETORNO], "o gatilho-retorno rodou em dobro para o mesmo evento").toBe(1);
-    const [linha] = tabelas.event_log;
-    expect(linha!.consumed_by).toContain(RETORNO);
-    if (!escopoDoAtrasado) {
+    expect(rodadas[RETURN], "o gatilho-retorno rodou em dobro para o mesmo evento").toBe(1);
+    const [row] = tables.event_log;
+    expect(row!.consumed_by).toContain(RETURN);
+    if (!scopeDoLate) {
       expect(rodadas["ai-sentiment.v1"]).toBe(1);
-      expect(linha!.status).toBe("done");
+      expect(row!.status).toBe("done");
     }
   });
 });
 
-describe("dreno que leu antes de outro dreno adiar a linha", () => {
+describe("drain that read before another drain postpone the line", () => {
   afterEach(() => vi.useRealTimers());
 
-  for (const resultado of ["retry", "error"] as const) {
+  for (const result of ["retry", "error"] as const) {
     it.each([false, true])(
-      `${resultado}: respeita o prazo novo (dreno atrasado escopado: %s)`,
-      async (escopado) => {
+      `${result}: respects the new deadline (delayed drain scoped: %s)`,
+      async (scoped) => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date("2026-01-15T12:00:00.000Z"));
-        const key = `teste-prazo-${resultado}-${escopado}`;
-        let chamadas = 0;
+        const key = `teste-prazo-${result}-${scoped}`;
+        let calls = 0;
         registerHandler({
           key,
           naOrgParada: "roda",
           events: [key],
           async handle() {
-            chamadas += 1;
-            return chamadas === 1
+            calls += 1;
+            return calls === 1
               ? {
                   consumer_key: key,
-                  status: resultado,
+                  status: result,
                   retry_at: "2026-01-15T13:00:00.000Z",
                   detail: "indisponibilidade transitória",
                 }
               : { consumer_key: key, status: "ok" };
           },
         });
-        const tabelas = cenario(key);
-        const primeiro = banco(tabelas);
-        const atrasado = banco(tabelas, () => drainEventLog(primeiro));
+        const tables = scenario(key);
+        const first = database(tables);
+        const late = database(tables, () => drainEventLog(first));
 
-        const resumo = await drainEventLog(atrasado, {
-          escopo: escopado ? { organizationId: "org-1", handlers: [key] } : undefined,
+        const summary = await drainEventLog(late, {
+          escopo: scoped ? { organizationId: "org-1", handlers: [key] } : undefined,
         });
 
-        const linha = tabelas.event_log[0]!;
-        expect(chamadas, "o claim não pode ignorar o adiamento do primeiro dreno").toBe(1);
-        expect(linha.status).toBe("pending");
-        expect(linha.attempts).toBe(resultado === "error" ? 1 : 0);
-        expect(linha.consumed_by).toEqual([]);
-        expect(resumo.done).toBe(0);
-        expect(resumo.retried).toBe(0);
-        const prazo = String(linha.next_attempt_at);
-        expect(new Date(prazo).getTime()).toBeGreaterThan(Date.now());
+        const row = tables.event_log[0]!;
+        expect(calls, "o claim não pode ignorar o adiamento do primeiro dreno").toBe(1);
+        expect(row.status).toBe("pending");
+        expect(row.attempts).toBe(result === "error" ? 1 : 0);
+        expect(row.consumed_by).toEqual([]);
+        expect(summary.done).toBe(0);
+        expect(summary.retried).toBe(0);
+        const deadline = String(row.next_attempt_at);
+        expect(new Date(deadline).getTime()).toBeGreaterThan(Date.now());
 
-        // O evento continua vivo: nem um milissegundo antes, mas exatamente
-        // no prazo ele volta ao despacho e pode concluir normalmente.
-        vi.setSystemTime(new Date(new Date(prazo).getTime() - 1));
-        await drainEventLog(primeiro);
-        expect(chamadas).toBe(1);
-        vi.setSystemTime(new Date(prazo));
-        await drainEventLog(primeiro);
-        expect(chamadas).toBe(2);
-        expect(linha.status).toBe("done");
-        expect(linha.consumed_by).toContain(key);
+
+
+        vi.setSystemTime(new Date(new Date(deadline).getTime() - 1));
+        await drainEventLog(first);
+        expect(calls).toBe(1);
+        vi.setSystemTime(new Date(deadline));
+        await drainEventLog(first);
+        expect(calls).toBe(2);
+        expect(row.status).toBe("done");
+        expect(row.consumed_by).toContain(key);
       },
     );
   }

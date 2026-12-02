@@ -27,7 +27,7 @@ vi.mock("@/lib/agent-engine/agent/resolve-turn-agent", () => ({
 }));
 vi.mock("@/lib/agent-engine/edge/channel/waha-adapter", () => ({
   WahaChannelAdapter: class {
-    constructor(_pool: unknown, cfg: unknown) {
+    constructor(pool: unknown, cfg: unknown) {
       mocks.adaptador(cfg);
     }
   },
@@ -117,17 +117,17 @@ beforeEach(() => {
   mocks.runModel.mockRejectedValue(new Error("llm_must_not_run"));
 });
 
-describe("replay de apresentacao persistida antes da classificacao", () => {
-  it("erro na consulta da restrição comercial falha fechado antes de retomar", async () => {
-    const erro = new Error("consulta da política indisponível");
-    mocks.query.mockRejectedValueOnce(erro);
-    await expect(run()).rejects.toBe(erro);
+describe("replay of presentation persisted before classification", () => {
+  it("error in commercial restriction query fails closed before resuming", async () => {
+    const error = new Error("consulta da política indisponível");
+    mocks.query.mockRejectedValueOnce(error);
+    await expect(run()).rejects.toBe(error);
     expect(mocks.resume).not.toHaveBeenCalled();
     expect(mocks.resolveConversation).not.toHaveBeenCalled();
     expect(mocks.runModel).not.toHaveBeenCalled();
   });
 
-  it("retoma pelo agente aderido a conversa sem chamar classificador nem LLM", async () => {
+  it("the joined agent resumes the conversation without calling classifier or LLM", async () => {
     await run();
 
     expect(mocks.loadConversationAgent).not.toHaveBeenCalled();
@@ -136,22 +136,22 @@ describe("replay de apresentacao persistida antes da classificacao", () => {
     expect(mocks.runModel).not.toHaveBeenCalled();
   });
 
-  it("o envio retomado sai em nome do agente gravado no snapshot, não do ator de fallback", async () => {
-    const AGENTE = "11000000-0000-4000-8000-000000000099";
+  it("the resumed send goes out in the name of the agent recorded in the snapshot, not the fallback actor", async () => {
+    const AGENT = "11000000-0000-4000-8000-000000000099";
     vi.mocked(readCatalogPresentationSnapshot).mockReturnValueOnce({
-      agent_operation: { agentId: AGENTE },
+      agent_operation: { agentId: AGENT },
     } as never);
-    const semCanalInjetado = { ...deps, channel: undefined } as unknown as InboundTurnDeps;
+    const withoutChannelInjetado = { ...deps, channel: undefined } as unknown as InboundTurnDeps;
 
-    await createInboundTurnHandler(semCanalInjetado)(job as never, { query: mocks.query } as never, {
+    await createInboundTurnHandler(withoutChannelInjetado)(job as never, { query: mocks.query } as never, {
       workerId: "worker-a",
     });
 
-    expect(mocks.adaptador).toHaveBeenCalledWith(expect.objectContaining({ agentActorId: AGENTE }));
+    expect(mocks.adaptador).toHaveBeenCalledWith(expect.objectContaining({ agentActorId: AGENT }));
     expect(mocks.resume).toHaveBeenCalledOnce();
   });
 
-  it("pausa encaminha o snapshot para reagendamento sem classificar nem chamar o modelo", async () => {
+  it("pause forwards the snapshot for rescheduling without sorting or calling the model", async () => {
     mocks.loadConversationAgent.mockResolvedValue(agent({ pausedAt: "2026-10-18T12:00:00.000Z" }));
     mocks.resume.mockResolvedValue({ handled: true, disposition: "settled" });
 
@@ -162,7 +162,7 @@ describe("replay de apresentacao persistida antes da classificacao", () => {
     expect(mocks.runModel).not.toHaveBeenCalled();
   });
 
-  it("veto do gate na retomada segue para o turno normal, que responde pelo modelo", async () => {
+  it("gate veto on resumption goes to the normal shift, which responds to the model", async () => {
     mocks.resume.mockResolvedValue({
       handled: true,
       disposition: "vetoed",
@@ -178,7 +178,7 @@ describe("replay de apresentacao persistida antes da classificacao", () => {
     expect(mocks.resolveConversation).toHaveBeenCalledOnce();
   });
 
-  it("modo assistido bloqueia o replay antes de qualquer classificacao", async () => {
+  it("assisted mode blocks replay before any classification", async () => {
     mocks.loadConversationAgent.mockResolvedValue(agent({ operationMode: "assisted" }));
 
     mocks.resume.mockRejectedValue(new StaleServiceBoundaryError());
@@ -190,7 +190,7 @@ describe("replay de apresentacao persistida antes da classificacao", () => {
     expect(mocks.runModel).not.toHaveBeenCalled();
   });
 
-  it("handoff bloqueia antes de consultar agente, replay, classificador ou LLM", async () => {
+  it("handoff blocks before querying agent, replay, classifier or LLM", async () => {
     mocks.handoff.mockResolvedValue(true);
 
     await run();
@@ -203,7 +203,7 @@ describe("replay de apresentacao persistida antes da classificacao", () => {
 });
 
 
-it("colunaNULL e payloadlegado não impedem o caminho normal de uma mensagem válida",async()=>{
+it("columnNULL and legacy payload do not impede the normal path of a valid message",async()=>{
   const legacy={...job,catalog_presentation_snapshot:null,payload:{...job.payload,[CHAVE_DO_SNAPSHOT_DA_APRESENTACAO]:{forged:true}}};
   await expect(run(legacy)).rejects.toThrow("classifier_must_not_run");
   expect(mocks.resolveConversation).toHaveBeenCalledOnce();

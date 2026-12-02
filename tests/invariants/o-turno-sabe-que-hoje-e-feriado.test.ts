@@ -21,29 +21,29 @@ const pool = new pg.Pool({
   max: 2,
 });
 
-/** Organização brasileira (coluna `country` vazia = Brasil). */
+
 const ORG_BR = "eeeeeeee-0000-4000-8000-0000000000c1";
 const CONTACT_BR = "eeeeeeee-0000-4000-8000-0000000000c2";
 const SESSION_BR = "eeeeeeee-0000-4000-8000-0000000000c3";
 const CONV_BR = "eeeeeeee-0000-4000-8000-0000000000c4";
 const MSG_BR = "eeeeeeee-0000-4000-8000-0000000000c5";
 
-/** Organização portuguesa — mesma hora, outro país. */
+
 const ORG_PT = "eeeeeeee-0000-4000-8000-0000000000d1";
 const CONTACT_PT = "eeeeeeee-0000-4000-8000-0000000000d2";
 const SESSION_PT = "eeeeeeee-0000-4000-8000-0000000000d3";
 const CONV_PT = "eeeeeeee-0000-4000-8000-0000000000d4";
 const MSG_PT = "eeeeeeee-0000-4000-8000-0000000000d5";
 
-/** 21h de 02/11/2026 em São Paulo — já 03/11 em UTC. */
+
 const INSTANTE = new Date("2026-11-03T00:00:00Z");
 
 const INSTANTE_PT = new Date("2026-11-02T10:00:00Z");
 
-/** O que o turno brasileiro TEM de dizer. */
-const ESPERADO = "Hoje (02/11/2026) é feriado nacional no Brasil";
 
-interface EnvioCapturado {
+const EXPECTED = "Hoje (02/11/2026) é feriado nacional no Brasil";
+
+interface SendCapturado {
   body: string;
 }
 
@@ -55,9 +55,9 @@ type Modules = {
 };
 let m: Modules;
 
-let enviados: EnvioCapturado[] = [];
-/** Todo prompt que chegou ao modelo neste turno, já serializado. */
-let promptsVistos: string[] = [];
+let sent: SendCapturado[] = [];
+
+let promptsSeen: string[] = [];
 
 const CHECKPOINT = JSON.stringify({
   commitments: [],
@@ -66,18 +66,18 @@ const CHECKPOINT = JSON.stringify({
   rolling_summary: "turno de teste",
 });
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-/** Modelo fake que GRAVA o prompt recebido, manda uma mensagem e encerra. */
-function modeloQueGravaOPrompt() {
-  let mandou = false;
+
+function templateThatWritesPrompt() {
+  let sentLocal = false;
   return async (options: { prompt: unknown }) => {
-    promptsVistos.push(JSON.stringify(options.prompt));
-    if (!mandou) {
-      mandou = true;
+    promptsSeen.push(JSON.stringify(options.prompt));
+    if (!sentLocal) {
+      sentLocal = true;
       return {
         content: [
           {
@@ -88,20 +88,20 @@ function modeloQueGravaOPrompt() {
           },
         ],
         finishReason: { unified: "tool-calls" as const, raw: undefined },
-        usage: USO,
+        usage: USE,
         warnings: [],
       };
     }
     return {
       content: [{ type: "text" as const, text: CHECKPOINT }],
       finishReason: { unified: "stop" as const, raw: undefined },
-      usage: USO,
+      usage: USE,
       warnings: [],
     };
   };
 }
 
-function montaHandler(doGenerate: unknown, instante: Date) {
+function buildsHandler(ofGenerate: unknown, instant: Date) {
   return m.createInboundTurnHandler({
     crmCfg: { supabase: {} as never },
     llmCfg: { anthropicApiKey: "chave-de-teste" } as never,
@@ -121,28 +121,28 @@ function montaHandler(doGenerate: unknown, instante: Date) {
       },
     },
     log: m.createLogger(),
-    registry: m.createFakeRegistry(doGenerate as never),
+    registry: m.createFakeRegistry(ofGenerate as never),
     channel: () =>
       ({
         channel: "captura",
-        send: async (i: EnvioCapturado) => {
-          enviados.push(i);
+        send: async (i: SendCapturado) => {
+          sent.push(i);
           return {
             kind: "sent" as const,
-            idempotencyKey: `k${enviados.length}`,
-            messageId: `m${enviados.length}`,
+            idempotencyKey: `k${sent.length}`,
+            messageId: `m${sent.length}`,
           };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
         capabilities: () => ({ freeform: true, media: true, audio: true }),
         costPerMessage: () => ({ currency: "BRL", cents: 0 }),
       }) as never,
-    clock: () => instante,
+    clock: () => instant,
     sleep: async () => {},
   });
 }
 
-interface Cenario {
+interface Scenario {
   org: string;
   contato: string;
   conversa: string;
@@ -150,9 +150,9 @@ interface Cenario {
   evento: string;
 }
 
-async function rodaTurno(
-  handler: ReturnType<typeof montaHandler>,
-  c: Cenario,
+async function wheelShift(
+  handler: ReturnType<typeof buildsHandler>,
+  c: Scenario,
 ): Promise<Error | null> {
   await pool.query("update job_queue set status = 'done' where status = 'pending'");
   const { job } = await m.queue.enqueueJob(pool, c.org, {
@@ -179,14 +179,14 @@ async function rodaTurno(
   }
 }
 
-const BR: Cenario = {
+const BR: Scenario = {
   org: ORG_BR,
   contato: CONTACT_BR,
   conversa: CONV_BR,
   mensagem: MSG_BR,
   evento: "eeeeeeee-0000-4000-8000-0000000000c6",
 };
-const PT: Cenario = {
+const PT: Scenario = {
   org: ORG_PT,
   contato: CONTACT_PT,
   conversa: CONV_PT,
@@ -194,8 +194,8 @@ const PT: Cenario = {
   evento: "eeeeeeee-0000-4000-8000-0000000000d6",
 };
 
-async function semear(
-  c: Cenario,
+async function seed(
+  c: Scenario,
   org: { slug: string; timezone: string; country: string | null },
   sessionId: string,
 ) {
@@ -238,14 +238,14 @@ beforeAll(async () => {
     createFakeRegistry: (await import("@/lib/agent-engine/edge/llm/providers")).createFakeRegistry,
   };
 
-  // Brasil: a coluna `country` fica NULA — é o valor de quem nunca trocou o
-  // campo, e é o que significa Brasil (`lib/legal/perfil-do-pais.ts`).
-  await semear(
+
+
+  await seed(
     BR,
     { slug: "feriado-br", timezone: "America/Sao_Paulo", country: null },
     SESSION_BR,
   );
-  await semear(PT, { slug: "feriado-pt", timezone: "Europe/Lisbon", country: "PT" }, SESSION_PT);
+  await seed(PT, { slug: "feriado-pt", timezone: "Europe/Lisbon", country: "PT" }, SESSION_PT);
 
   await pool.query(
     `with v as (
@@ -259,39 +259,39 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  enviados = [];
-  promptsVistos = [];
+  sent = [];
+  promptsSeen = [];
 });
 
-describe("o prompt do turno carrega o feriado nacional", () => {
-  it("organização brasileira: a abertura diz que HOJE é feriado, na data LOCAL", async () => {
-    const erro = await rodaTurno(montaHandler(modeloQueGravaOPrompt(), INSTANTE), BR);
+describe("shift prompt carries national holiday", () => {
+  it("Brazilian organization: the opening says that TODAY is a holiday, on the LOCAL date", async () => {
+    const error = await wheelShift(buildsHandler(templateThatWritesPrompt(), INSTANTE), BR);
 
-    expect(erro).toBeNull();
-    expect(enviados).toHaveLength(1);
-    // O turno chama o modelo mais de uma vez (resposta + checkpoint); o fato
-    // tem de estar na PRIMEIRA, que é a que decide o que prometer ao lead.
-    expect(promptsVistos.length).toBeGreaterThan(0);
-    expect(promptsVistos[0]).toContain("## Feriado nacional");
-    expect(promptsVistos[0]).toContain(ESPERADO);
+    expect(error).toBeNull();
+    expect(sent).toHaveLength(1);
+
+
+    expect(promptsSeen.length).toBeGreaterThan(0);
+    expect(promptsSeen[0]).toContain("## Feriado nacional");
+    expect(promptsSeen[0]).toContain(EXPECTED);
   });
 
-  it("a data é a de SÃO PAULO, não a de UTC — 21h de 02/11, não 03/11", async () => {
-    // Com `new Date().toISOString()` (03/11) o bloco diria que hoje e amanhã
-    // não são feriados: é a linha INTEIRA que reprova, não a hora solta.
-    await rodaTurno(montaHandler(modeloQueGravaOPrompt(), INSTANTE), BR);
+  it("the date is SÃO PAULO, not UTC — 9pm on 02/11, not 03/11", async () => {
 
-    expect(promptsVistos[0]).not.toContain("Hoje (03/11/2026)");
-    expect(promptsVistos[0]).not.toContain("NÃO são feriados nacionais");
+
+    await wheelShift(buildsHandler(templateThatWritesPrompt(), INSTANTE), BR);
+
+    expect(promptsSeen[0]).not.toContain("Hoje (03/11/2026)");
+    expect(promptsSeen[0]).not.toContain("NÃO são feriados nacionais");
   });
 
-  it("organização de PORTUGAL não recebe feriado brasileiro", async () => {
-    const erro = await rodaTurno(montaHandler(modeloQueGravaOPrompt(), INSTANTE_PT), PT);
+  it("PORTUGAL organization does not receive Brazilian holidays", async () => {
+    const error = await wheelShift(buildsHandler(templateThatWritesPrompt(), INSTANTE_PT), PT);
 
-    expect(erro).toBeNull();
-    expect(promptsVistos[0]).not.toContain("Feriado nacional");
-    expect(promptsVistos[0]).not.toContain("feriados nacionais no Brasil");
-    // O relógio continua lá — o que muda é só o fato do feriado.
-    expect(promptsVistos[0]).toContain("## Agora");
+    expect(error).toBeNull();
+    expect(promptsSeen[0]).not.toContain("Feriado nacional");
+    expect(promptsSeen[0]).not.toContain("feriados nacionais no Brasil");
+
+    expect(promptsSeen[0]).toContain("## Agora");
   });
 });

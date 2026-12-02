@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const DIR_MIGRATIONS = path.join(process.cwd(), "supabase", "migrations");
 
-const REMOCOES_DELIBERADAS: Record<string, { valores: string[]; porque: string }> = {
+const REMOVALS_DELIBERATE: Record<string, { valores: string[]; porque: string }> = {
   "20260918231000_0312_aviso_de_followup_sem_agente.sql::agent_inbox_items_kind_check": {
     valores: ["aviso_de_caso_nao_entregue"],
     porque:
@@ -46,85 +46,85 @@ const REMOCOES_DELIBERADAS: Record<string, { valores: string[]; porque: string }
   },
 };
 
-/** Uma reconstrução de constraint encontrada na cadeia. */
-interface Reconstrucao {
+
+interface Reconstruction {
   arquivo: string;
   constraint: string;
   coluna: string;
   valores: Set<string>;
 }
 
-function semComentarios(sql: string): string {
+function withoutComments(sql: string): string {
   return sql
     .split("\n")
-    .map((linha) => {
-      const i = linha.indexOf("--");
-      return i === -1 ? linha : linha.slice(0, i);
+    .map((row) => {
+      const i = row.indexOf("--");
+      return i === -1 ? row : row.slice(0, i);
     })
     .join("\n");
 }
 
-function reconstrucoesEm(arquivo: string, sql: string): Reconstrucao[] {
-  const limpo = semComentarios(sql);
-  const achados: Reconstrucao[] = [];
+function reconstructions(file: string, sql: string): Reconstruction[] {
+  const limpo = withoutComments(sql);
+  const achados: Reconstruction[] = [];
   const re = /add\s+constraint\s+([a-z0-9_]+)\s+check\s*\(\s*([a-z0-9_]+)\s+in\s*\(([^)]*)\)/gi;
   for (const m of limpo.matchAll(re)) {
-    // Os `!` são pelo `noUncheckedIndexedAccess` do tsconfig: um grupo que casou
-    // sempre tem valor, mas o compilador não sabe disso a partir do regex.
-    const valores = new Set([...m[3]!.matchAll(/'([^']*)'/g)].map((v) => v[1]!));
-    if (valores.size === 0) continue;
-    achados.push({ arquivo, constraint: m[1]!, coluna: m[2]!, valores });
+
+
+    const values = new Set([...m[3]!.matchAll(/'([^']*)'/g)].map((v) => v[1]!));
+    if (values.size === 0) continue;
+    achados.push({ arquivo: file, constraint: m[1]!, coluna: m[2]!, valores: values });
   }
   return achados;
 }
 
-function cadeiaDeMigrations(): Reconstrucao[] {
-  const arquivos = readdirSync(DIR_MIGRATIONS)
+function chainOfMigrations(): Reconstruction[] {
+  const files = readdirSync(DIR_MIGRATIONS)
     .filter((f) => f.endsWith(".sql"))
-    // O prefixo é timestamp de largura fixa, então ordem lexicográfica É ordem de
-    // aplicação — a mesma que o Supabase CLI usa.
+
+
     .sort();
-  return arquivos.flatMap((f) =>
-    reconstrucoesEm(f, readFileSync(path.join(DIR_MIGRATIONS, f), "utf8")),
+  return files.flatMap((f) =>
+    reconstructions(f, readFileSync(path.join(DIR_MIGRATIONS, f), "utf8")),
   );
 }
 
-describe("a cadeia de migrations não encolhe vocabulário de CHECK", () => {
-  it("acha as reconstruções que existem — controle positivo do parser", () => {
-    const cadeia = cadeiaDeMigrations();
-    // Sem esta asserção, um parser quebrado devolveria zero reconstruções e o
-    // teste da monotonicidade passaria vazio: verde por não ter medido nada.
-    expect(cadeia.length).toBeGreaterThan(5);
-    const kinds = cadeia.filter((r) => r.constraint === "agent_inbox_items_kind_check");
+describe("the migration chain does not shrink CHECK vocabulary", () => {
+  it("finds the reconstructions that exist — positive control of the parser", () => {
+    const chain = chainOfMigrations();
+
+
+    expect(chain.length).toBeGreaterThan(5);
+    const kinds = chain.filter((r) => r.constraint === "agent_inbox_items_kind_check");
     expect(kinds.length).toBeGreaterThan(3);
-    // A 0111 é onde `promise_unfulfilled` nasce. Se este valor sumir daqui, o
-    // parser ou a cadeia mudaram, e o teste abaixo perdeu o sentido.
-    const nasce = kinds.find((r) => r.valores.has("promise_unfulfilled"));
-    expect(nasce, "nenhuma migration declara promise_unfulfilled").toBeTruthy();
+
+
+    const isborn = kinds.find((r) => r.valores.has("promise_unfulfilled"));
+    expect(isborn, "nenhuma migration declara promise_unfulfilled").toBeTruthy();
   });
 
-  it("cada reconstrução repete tudo o que a anterior aceitava", () => {
-    const acumulado = new Map<string, Set<string>>();
-    const perdas: string[] = [];
+  it("each reconstruction repeats everything that the previous one accepted", () => {
+    const accumulated = new Map<string, Set<string>>();
+    const losses: string[] = [];
 
-    for (const r of cadeiaDeMigrations()) {
-      const anterior = acumulado.get(r.constraint);
-      if (anterior !== undefined) {
-        const liberado = REMOCOES_DELIBERADAS[`${r.arquivo}::${r.constraint}`]?.valores ?? [];
-        const sumiram = [...anterior].filter(
-          (v) => !r.valores.has(v) && !liberado.includes(v),
+    for (const r of chainOfMigrations()) {
+      const previous = accumulated.get(r.constraint);
+      if (previous !== undefined) {
+        const released = REMOVALS_DELIBERATE[`${r.arquivo}::${r.constraint}`]?.valores ?? [];
+        const sumiram = [...previous].filter(
+          (v) => !r.valores.has(v) && !released.includes(v),
         );
         if (sumiram.length > 0) {
-          perdas.push(
+          losses.push(
             `${r.arquivo} reconstrói ${r.constraint} e perde: ${sumiram.sort().join(", ")}`,
           );
         }
       }
-      acumulado.set(r.constraint, new Set([...(anterior ?? []), ...r.valores]));
+      accumulated.set(r.constraint, new Set([...(previous ?? []), ...r.valores]));
     }
 
     expect(
-      perdas,
+      losses,
       "Reconstruir uma constraint com uma lista velha apaga valores em silêncio — " +
         "o clone que aplica migrations em ordem para de aceitar o que já aceitava, " +
         "e quem grava captura o 23514 e segue. Repita a lista inteira, ou declare a " +
@@ -132,12 +132,12 @@ describe("a cadeia de migrations não encolhe vocabulário de CHECK", () => {
     ).toEqual([]);
   });
 
-  it("toda remoção liberada tem justificativa escrita", () => {
-    for (const [chave, entrada] of Object.entries(REMOCOES_DELIBERADAS)) {
-      expect(entrada.valores.length, `${chave} libera nada`).toBeGreaterThan(0);
+  it("every removal released has a written justification", () => {
+    for (const [key, entry] of Object.entries(REMOVALS_DELIBERATE)) {
+      expect(entry.valores.length, `${key} libera nada`).toBeGreaterThan(0);
       expect(
-        entrada.porque.trim().length,
-        `${chave} não diz por que o valor saiu`,
+        entry.porque.trim().length,
+        `${key} não diz por que o valor saiu`,
       ).toBeGreaterThan(30);
     }
   });

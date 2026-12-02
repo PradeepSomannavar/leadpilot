@@ -1,14 +1,13 @@
-/** O LEAD DO FORMULÁRIO INSTANTÂNEO DA META — leitura PURA do que a Meta entrega. */
+
 import { normalizePhoneBR } from "@/lib/channels/phone-variants";
 
-/** Uma resposta do formulário, como a Meta manda: rótulo técnico + valores. */
-interface CampoDoFormulario {
+
+interface FormField {
   name?: unknown;
   values?: unknown;
 }
 
-/** O `value` de um `changes[]` de leadgen, com o que a Meta documenta. */
-interface ValorDoLeadgen {
+interface ValueOfLeadgen {
   leadgen_id?: unknown;
   page_id?: unknown;
   form_id?: unknown;
@@ -20,33 +19,33 @@ interface ValorDoLeadgen {
 }
 
 export interface RespostaDoFormulario {
-  /** O `name` do campo — a chave estável que a Meta usa, não o rótulo da tela. */
+
   campo: string;
   valor: string;
 }
 
 export interface LeadDoFormulario {
-  /** `leadgen_id`: a identidade da ENTREGA deste lead (idempotência por ele). */
+
   leadgenId: string;
   pageId: string | null;
   formId: string | null;
   adId: string | null;
   campaignId: string | null;
-  /** `value.created_time`, em segundos (epoch) — quando a pessoa preencheu. */
+
   criadoEm: number | null;
-  /** `entry[].time`, em segundos (epoch) — o instante do SINAL (janela da porta). */
+
   entradaEm: number | null;
   nome: string | null;
-  /** E.164 canônico (`+55…`), ou `null` se a régua não reconheceu o número. */
+
   telefone: string | null;
   email: string | null;
-  /** Todas as respostas, na ordem em que o formulário as trouxe. */
+
   respostas: RespostaDoFormulario[];
-  /** As mesmas respostas em mapa, para `custom_fields` do negócio. */
+
   campos: Record<string, string>;
 }
 
-/** Por que um `changes[]` de leadgen não virou lead. Nunca é silêncio. */
+
 export type MotivoDoDescarte = "sem_leadgen_id";
 
 export interface LeadDescartado {
@@ -58,9 +57,9 @@ export type LeituraDoLeadAds =
   | { ok: false; motivo: "json_invalido" }
   | { ok: true; leads: LeadDoFormulario[]; descartados: LeadDescartado[] };
 
-/** Os nomes de campo que carregam a IDENTIDADE da pessoa. */
-const CAMPOS_DE_NOME = ["full_name", "nome_completo", "nome", "name"] as const;
-const CAMPOS_DE_TELEFONE = [
+
+const FIELDS_OF_NAME = ["full_name", "nome_completo", "nome", "name"] as const;
+const FIELDS_OF_PHONE = [
   "phone_number",
   "telefone",
   "telefone_celular",
@@ -68,11 +67,11 @@ const CAMPOS_DE_TELEFONE = [
   "whatsapp",
   "phone",
 ] as const;
-const CAMPOS_DE_EMAIL = ["email", "e_mail", "email_address", "correio_eletronico"] as const;
+const FIELDS_OF_EMAIL = ["email", "e_mail", "email_address", "correio_eletronico"] as const;
 
-/** Chave comparável: sem acento, sem caixa, sem espaço nem pontuação. */
-function chaveCanonica(bruto: string): string {
-  return bruto
+
+function keyCanonical(raw: string): string {
+  return raw
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .trim()
@@ -81,126 +80,123 @@ function chaveCanonica(bruto: string): string {
     .replace(/^_+|_+$/g, "");
 }
 
-function texto(valor: unknown): string | null {
-  return typeof valor === "string" && valor.trim() !== "" ? valor.trim() : null;
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
-function segundos(valor: unknown): number | null {
-  return typeof valor === "number" && Number.isFinite(valor) && valor > 0
-    ? Math.trunc(valor)
+function seconds(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? Math.trunc(value)
     : null;
 }
 
-/** Os valores de um campo, como texto. */
-function valoresDoCampo(campo: CampoDoFormulario): string[] {
-  const bruto = campo.values;
-  if (!Array.isArray(bruto)) return [];
-  const saida: string[] = [];
-  for (const item of bruto) {
-    const valor = texto(item);
-    if (valor !== null) saida.push(valor);
+
+function valuesOfField(field: FormField): string[] {
+  const raw = field.values;
+  if (!Array.isArray(raw)) return [];
+  const output: string[] = [];
+  for (const item of raw) {
+    const value = text(item);
+    if (value !== null) output.push(value);
   }
-  return saida;
+  return output;
 }
 
-function campoDoFormulario(bruto: unknown): CampoDoFormulario | null {
-  if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) return null;
-  const nome = texto((bruto as CampoDoFormulario).name);
-  const temValores = Array.isArray((bruto as CampoDoFormulario).values);
-  return nome !== null && temValores ? (bruto as CampoDoFormulario) : null;
+function fieldOfForm(raw: unknown): FormField | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const name = text((raw as FormField).name);
+  const hasValues = Array.isArray((raw as FormField).values);
+  return name !== null && hasValues ? (raw as FormField) : null;
 }
 
-/** O primeiro campo cuja chave canônica casa com a lista — a ordem manda. */
-function primeiroCampo(
-  respostas: RespostaDoFormulario[],
+
+function firstField(
+  responses: RespostaDoFormulario[],
   aliases: readonly string[],
 ): RespostaDoFormulario | null {
   for (const alias of aliases) {
-    const achado = respostas.find((r) => r.campo === alias);
-    if (achado) return achado;
+    const found = responses.find((r) => r.campo === alias);
+    if (found) return found;
   }
   return null;
 }
 
-/**
- * `first_name` + `last_name` — o par que a Meta usa quando o formulário pede os
- * dois em campos separados (é o padrão de formulário criado no Gerenciador).
- */
-function nomeEmDuasPartes(respostas: RespostaDoFormulario[]): string | null {
-  const primeiro = primeiroCampo(respostas, ["first_name", "nome"]);
-  const ultimo = primeiroCampo(respostas, ["last_name", "sobrenome"]);
-  const partes = [primeiro?.valor, ultimo?.valor].filter((p): p is string => Boolean(p));
-  return partes.length > 0 ? partes.join(" ") : null;
+
+function twoPartName(responses: RespostaDoFormulario[]): string | null {
+  const first = firstField(responses, ["first_name", "nome"]);
+  const last = firstField(responses, ["last_name", "sobrenome"]);
+  const parts = [first?.valor, last?.valor].filter((p): p is string => Boolean(p));
+  return parts.length > 0 ? parts.join(" ") : null;
 }
 
-/** Um `value` de leadgen vira lead — ou vira um DESCARTE nomeado. */
-/** As respostas de um `field_data` na forma normalizada `{ campo, valor }`. */
-export function respostasDoFieldData(bruto: unknown): RespostaDoFormulario[] {
-  const lista = Array.isArray(bruto) ? bruto : [];
-  const respostas: RespostaDoFormulario[] = [];
-  for (const item of lista) {
-    const campo = campoDoFormulario(item);
-    if (!campo) continue;
-    const chave = chaveCanonica(campo.name as string);
-    if (chave === "") continue;
-    const valores = valoresDoCampo(campo);
-    if (valores.length === 0) continue;
-    respostas.push({ campo: chave, valor: valores.join(", ") });
+
+
+export function respostasDoFieldData(raw: unknown): RespostaDoFormulario[] {
+  const list = Array.isArray(raw) ? raw : [];
+  const responses: RespostaDoFormulario[] = [];
+  for (const item of list) {
+    const field = fieldOfForm(item);
+    if (!field) continue;
+    const key = keyCanonical(field.name as string);
+    if (key === "") continue;
+    const values = valuesOfField(field);
+    if (values.length === 0) continue;
+    responses.push({ campo: key, valor: values.join(", ") });
   }
-  return respostas;
+  return responses;
 }
 
-/** O lead COM a identidade tirada das respostas. */
+
 export function leadComRespostas(
   base: LeadDoFormulario,
-  respostas: RespostaDoFormulario[],
+  responses: RespostaDoFormulario[],
 ): LeadDoFormulario {
-  const doNome = primeiroCampo(respostas, CAMPOS_DE_NOME);
-  const doTelefone = primeiroCampo(respostas, CAMPOS_DE_TELEFONE);
-  const doEmail = primeiroCampo(respostas, CAMPOS_DE_EMAIL);
+  const ofName = firstField(responses, FIELDS_OF_NAME);
+  const ofPhone = firstField(responses, FIELDS_OF_PHONE);
+  const ofEmail = firstField(responses, FIELDS_OF_EMAIL);
 
-  // Identidade sai das respostas para o cadastro; o que sobra continua sendo
-  // resposta do formulário e vai para `custom_fields`.
-  const consumidos = new Set(
-    [doNome?.campo, doTelefone?.campo, doEmail?.campo].filter((c): c is string => Boolean(c)),
+
+
+  const consumed = new Set(
+    [ofName?.campo, ofPhone?.campo, ofEmail?.campo].filter((c): c is string => Boolean(c)),
   );
-  const campos: Record<string, string> = {};
-  for (const resposta of respostas) {
-    if (consumidos.has(resposta.campo)) continue;
-    campos[resposta.campo] = resposta.valor;
+  const fields: Record<string, string> = {};
+  for (const response of responses) {
+    if (consumed.has(response.campo)) continue;
+    fields[response.campo] = response.valor;
   }
 
-  const nome = (doNome?.valor ?? nomeEmDuasPartes(respostas))?.slice(0, 200) ?? null;
-  const email = doEmail?.valor.slice(0, 320) ?? null;
+  const name = (ofName?.valor ?? twoPartName(responses))?.slice(0, 200) ?? null;
+  const email = ofEmail?.valor.slice(0, 320) ?? null;
 
   return {
     ...base,
-    respostas,
-    campos,
-    nome: nome !== null && nome.trim() !== "" ? nome : null,
-    // Sem número reconhecível o contato nasce sem telefone — o que NÃO pode
-    // acontecer é o número cru entrar na coluna, que tem CHECK de E.164 e …
-    telefone: normalizePhoneBR(doTelefone?.valor),
+    respostas: responses,
+    campos: fields,
+    nome: name !== null && name.trim() !== "" ? name : null,
+
+
+    telefone: normalizePhoneBR(ofPhone?.valor),
     email: email !== null && email.trim() !== "" ? email : null,
   };
 }
 
-/** Um `value` de leadgen vira lead — ou vira um DESCARTE nomeado. */
-function leadDoValor(
-  valor: ValorDoLeadgen,
+
+function leadOfValue(
+  value: ValueOfLeadgen,
   entryTime: number | null,
-  pageIdDoEntry: string | null,
+  pageIdOfEntry: string | null,
 ): LeadDoFormulario | LeadDescartado {
-  const leadgenId = texto(valor.leadgen_id);
+  const leadgenId = text(value.leadgen_id);
   if (leadgenId === null) return { leadgenId: null, motivo: "sem_leadgen_id" };
 
   const base: LeadDoFormulario = {
     leadgenId,
-    pageId: texto(valor.page_id) ?? pageIdDoEntry,
-    formId: texto(valor.form_id),
-    adId: texto(valor.ad_id),
-    campaignId: texto(valor.campaign_id),
-    criadoEm: segundos(valor.created_time),
+    pageId: text(value.page_id) ?? pageIdOfEntry,
+    formId: text(value.form_id),
+    adId: text(value.ad_id),
+    campaignId: text(value.campaign_id),
+    criadoEm: seconds(value.created_time),
     entradaEm: entryTime,
     nome: null,
     telefone: null,
@@ -208,48 +204,48 @@ function leadDoValor(
     respostas: [],
     campos: {},
   };
-  return leadComRespostas(base, respostasDoFieldData(valor.field_data));
+  return leadComRespostas(base, respostasDoFieldData(value.field_data));
 }
 
-/** O corpo CRU de uma entrega → leads + descartes nomeados. */
-export function lerLeadsDoFormularioMeta(corpo: string): LeituraDoLeadAds {
-  let bruto: unknown;
+
+export function lerLeadsDoFormularioMeta(body: string): LeituraDoLeadAds {
+  let raw: unknown;
   try {
-    bruto = JSON.parse(corpo) as unknown;
+    raw = JSON.parse(body) as unknown;
   } catch {
     return { ok: false, motivo: "json_invalido" };
   }
-  if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, motivo: "json_invalido" };
   }
 
-  const entradas = (bruto as { entry?: unknown }).entry;
-  if (!Array.isArray(entradas)) return { ok: true, leads: [], descartados: [] };
+  const entries = (raw as { entry?: unknown }).entry;
+  if (!Array.isArray(entries)) return { ok: true, leads: [], descartados: [] };
 
   const leads: LeadDoFormulario[] = [];
-  const descartados: LeadDescartado[] = [];
+  const discarded: LeadDescartado[] = [];
 
-  for (const entrada of entradas) {
-    if (!entrada || typeof entrada !== "object" || Array.isArray(entrada)) continue;
-    const pagina = entrada as { id?: unknown; time?: unknown; changes?: unknown };
-    const pageId = texto(pagina.id);
-    const entradaEm = segundos(pagina.time);
-    const mudancas = pagina.changes;
-    if (!Array.isArray(mudancas)) continue;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const page = entry as { id?: unknown; time?: unknown; changes?: unknown };
+    const pageId = text(page.id);
+    const entryIn = seconds(page.time);
+    const changes = page.changes;
+    if (!Array.isArray(changes)) continue;
 
-    for (const mudanca of mudancas) {
-      if (!mudanca || typeof mudanca !== "object" || Array.isArray(mudanca)) continue;
-      const { field, value } = mudanca as { field?: unknown; value?: unknown };
-      // Só leadgen é assunto desta porta. `messages`, `feed` e `mention` chegam
-      // no MESMO endpoint assinado, e um 400 por causa deles faria a Meta …
-      if (texto(field) !== "leadgen") continue;
+    for (const change of changes) {
+      if (!change || typeof change !== "object" || Array.isArray(change)) continue;
+      const { field, value } = change as { field?: unknown; value?: unknown };
+
+
+      if (text(field) !== "leadgen") continue;
       if (!value || typeof value !== "object" || Array.isArray(value)) continue;
 
-      const lido = leadDoValor(value as ValorDoLeadgen, entradaEm, pageId);
-      if ("motivo" in lido) descartados.push(lido);
-      else leads.push(lido);
+      const read = leadOfValue(value as ValueOfLeadgen, entryIn, pageId);
+      if ("motivo" in read) discarded.push(read);
+      else leads.push(read);
     }
   }
 
-  return { ok: true, leads, descartados };
+  return { ok: true, leads, descartados: discarded };
 }

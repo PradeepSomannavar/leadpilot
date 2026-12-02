@@ -5,8 +5,8 @@ import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 const h = vi.hoisted(() => ({ status: "suspended" as string }));
 
 vi.mock("next/navigation", () => ({
-  redirect: (destino: string) => {
-    throw new Error(`redirect(${destino}) numa rota de API`);
+  redirect: (destination: string) => {
+    throw new Error(`redirect(${destination}) numa rota de API`);
   },
 }));
 vi.mock("@/lib/auth/server", () => ({
@@ -26,7 +26,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const ROTAS: Array<[string, () => Promise<Response>]> = [
+const ROUTES: Array<[string, () => Promise<Response>]> = [
   ["conversations", async () => (await import("@/app/api/v1/conversations/route")).GET(
     new Request("http://x/api/v1/conversations") as never)],
   ["channel-sessions", async () => (await import("@/app/api/v1/channel-sessions/route")).GET()],
@@ -39,24 +39,24 @@ beforeEach(() => {
   h.status = "suspended";
 });
 
-describe("rota de API com a empresa suspensa", () => {
-  it.each(ROTAS)("%s → 403 org_suspended em JSON", async (_nome, chamar) => {
-    const res = await chamar();
-    expect(res.status).toBe(403);
-    expect(res.headers.get("location")).toBeNull();
-    const corpo = await res.json();
-    expect(corpo.error.code).toBe("org_suspended");
+describe("API route with company suspended", () => {
+  it.each(ROUTES)("%s → 403 org_suspended em JSON", async (name, call) => {
+    const response = await call();
+    expect(response.status).toBe(403);
+    expect(response.headers.get("location")).toBeNull();
+    const body = await response.json();
+    expect(body.error.code).toBe("org_suspended");
   });
 
-  it("CONTROLE — empresa operante passa do portão (não é o 403 da suspensão)", async () => {
+  it("CONTROL — operating company passes the gate (not the 403 suspension)", async () => {
     h.status = "active";
-    const res = await ROTAS[3]![1]().catch((e: unknown) => e);
-    // Passado o portão, a rota vai ao banco (aqui um cliente sem `from`): o que
-    // importa é NÃO ter sido o 403 `org_suspended`.
-    if (res instanceof Response) {
-      expect(res.status).not.toBe(403);
+    const response = await ROUTES[3]![1]().catch((e: unknown) => e);
+
+
+    if (response instanceof Response) {
+      expect(response.status).not.toBe(403);
     } else {
-      expect(String(res)).not.toMatch(/org_suspended|redirect/);
+      expect(String(response)).not.toMatch(/org_suspended|redirect/);
     }
   });
 });

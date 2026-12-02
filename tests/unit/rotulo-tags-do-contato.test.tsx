@@ -32,8 +32,8 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
+
+
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { support: null } }) }));
 
@@ -42,8 +42,8 @@ beforeEach(() => {
   get.mockResolvedValue({ data: { leads: [], orders: [], activities: [], demandas: [], fatos: [], historico: [] } });
 });
 
-describe("painel do inbox — o botão de tags diz de quem é a tag", () => {
-  it("o botão se chama 'Tags do contato', e não só 'Tag'", async () => {
+describe("inbox panel — the tag button tells you who the tag is from", () => {
+  it("the button is called 'Contact Tags', not just 'Tag'", async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <CRMSidePanel conversation={conversation} />
@@ -51,7 +51,7 @@ describe("painel do inbox — o botão de tags diz de quem é a tag", () => {
     );
 
     expect(await screen.findByRole("button", { name: "Contact tags" })).toBeTruthy();
-    // Guarda contra a volta do rótulo ambíguo: "Tag" exato, não o prefixo.
+
     expect(screen.queryByRole("button", { name: "Tag" })).toBeNull();
   });
 });

@@ -1,90 +1,90 @@
-# Fusão Vendaval → DeskcommCRM — briefing de execução (Terminal B)
+# Vendaval → DeskcommCRM merger — execution briefing (Terminal B)
 
-> Escrito pelo Maestro (grounded no código real dos dois repos, 2026-07-17). Terminal B executa;
-> o Maestro monitora e COBRA prova real a cada etapa.
+> Written by Maestro (grounded in real code from both repos, 2026-07-17). Terminal B executes;
+> the Maestro monitors and COBRA proves real at each stage.
 
-## 0. A regra que vale mais que tudo (leia 3x)
+## 0. The rule that is worth more than anything (read 3x)
 
-O projeto anterior (Vendaval, `~/vendaval`) falhou por UM motivo: tudo foi validado contra testes,
-mocks e dados de replay — **nada contra a realidade**. Testes verdes deram falsa confiança e um
-canvas oco passou por "pronto". **NÃO REPITA ISSO.**
+The previous project (Vendaval, `~/vendaval`) failed for ONE reason: everything was validated against tests,
+mocks and replay data — **nothing against reality**. Green tests gave false confidence and a
+hollow canvas passed for "ready". **DO NOT REPEAT THIS.**
 
-**Diretriz-mãe (inegociável) a cada avanço:**
-1. **Prova de realidade, não de teste.** Toda etapa termina com evidência OBSERVADA da perspectiva
-   de um USUÁRIO: uma tela real via **Playwright** contra o app rodando, uma query real via **MCP do
-   Supabase** contra dados reais, uma mensagem de WhatsApp REAL fluindo. Teste unitário que só prova
-   a si mesmo NÃO conta como progresso.
-2. **Zero ficção.** Nada de "deve funcionar", nada de mock que finge passar, nada de avanço no papel.
-   Se não rodou de verdade e você não VIU funcionar, não avançou.
-3. **Conserto certo, não remendo.** Quebrou? Ache a causa raiz e conserte. Nada de silenciar erro.
-4. **Progresso visível, tangível, palpável.** Ao fim de CADA fase, o Maestro (e o dono) têm que
-   conseguir VER a coisa funcionando — não ler um relatório de que funciona.
+**Main guideline (non-negotiable) for each advance:**
+1. **Proof of reality, not testing.** Every step ends with OBSERVED evidence from the perspective
+   from a USER: a real screen via **Playwright** against the running app, a real query via **MCP from the
+   Supabase** against real data, a WhatsApp REAL message flowing. Unit test that only proves
+   yourself does NOT count as progress.
+2. **Zero fiction.** No "it should work", no mock that pretends to pass, no advancement on paper.
+   If it doesn't really work and you don't SEE it work, you haven't progressed.
+3. **Right repair, not patch.** Broke? Find the root cause and fix it. No silencing error.
+4. **Visible, tangible, palpable progress.** At the end of EACH phase, the Maestro (and the owner) must
+   being able to SEE the thing working — not read a report that it works.
 
-## 1. Objetivo
+## 1. Objective
 
-**Um repositório só: o DeskcommCRM.** Fusão total do back-end do Vendaval (bom, mas nunca ligado à
-realidade) dentro do DeskcommCRM (Next.js + TS + Supabase + WAHA + AI SDK — CRM real com chat ao vivo,
-pipelines, multi-atendimento, WhatsApp e um agente de IA simples). Alvo final: **CRM open-source que a
-comunidade roda numa VPS** (docker-compose). O canvas do Vendaval é JOGADO FORA.
+**Just one repository: DeskcommCRM.** Total fusion of the Vendaval back-end (good, but never connected to
+reality) inside DeskcommCRM (Next.js + TS + Supabase + WAHA + AI SDK — real CRM with live chat,
+pipelines, multi-service, WhatsApp and a simple AI agent). Final target: **open-source CRM that
+community runs on a VPS** (docker-compose). The Gale canvas is THROWN AWAY.
 
-## 2. Por que é viável (mesma stack, encaixes já existem)
+## 2. Why is it viable (same stack, sockets already exist)
 
-Os dois são TypeScript + Postgres + WAHA + AI SDK Anthropic. O Vendaval JÁ foi arquitetado com o
-DeskcommCRM como borda — o contrato exato está em `~/vendaval/docs/specs/edge-contract.md` (referencia
-arquivos e linhas reais do Deskcomm). Como agora é UM repo, a maquinaria de "dois sistemas" colapsa em
-chamadas internas.
+The two are TypeScript + Postgres + WAHA + AI SDK Anthropic. Vendaval was ALREADY designed with the
+DeskcommCRM as edge — the exact contract is at `~/vendaval/docs/specs/edge-contract.md` (reference
+Deskcomm's actual files and lines). Since it is now ONE repo, the "two systems" machinery collapses into
+internal calls.
 
-**Encaixes verificados no código real do Deskcomm:**
-- Envio: `app/api/v1/messages/_handler.ts` → `sendMessageHandler(supabase, ctx, input)` já insere a
-  mensagem, envia pelo WAHA, atualiza status/conversa, emite `emit_event` + audit. `ctx.actor` pode ser
-  `{type:'ai_agent'}`. **O cérebro do Vendaval CHAMA essa função direto** (os guardrails/anti-ban rodam ANTES).
-- Entrada: WAHA → `event_log` (RPC `emit_event`). O Deskcomm tem um dispatcher nativo (`dispatchAgents`).
-- Agente atual (a ser substituído): `lib/ai/runtime/agent.ts` (609 linhas) + `lib/ai/runtime/tools.ts`.
-- MCP / ferramentas / contexto: `lib/mcp/server.ts` (é aqui que entra a tool `crm_reactivate_bot` que faltava).
-- UI de config do agente (SUBSTITUI o canvas): `app/app/ai/agents/[id]/page.tsx` + `_actions.ts`.
-- Deploy: já tem `Dockerfile` + `docker-compose.prod.yml` → adicionar um serviço `worker`.
-- Cérebro a portar (de `~/vendaval/daemon/src/`): `agent/*` (inbound-turn, followup-turn, human-handoff),
-  `guardrails/*`, `pacing/*` (anti-ban), `edge/llm/run-model-call.ts`, memória/RAG, playbook, `flywheel/`,
-  eval (`~/vendaval/eval/`), otimizador (`~/vendaval/optimizer/` — GEPA).
+**Fittings verified in the real Deskcomm code:**
+- Sending: `app/api/v1/messages/_handler.ts` → `sendMessageHandler(supabase, ctx, input)` already inserts the
+  message, send via WAHA, update status/conversation, issue `emit_event` + audit. `ctx.actor` could be
+  `{type:'ai_agent'}`. **Vendaval's brain CALLS this function directly** (the guardrails/anti-ban run BEFORE).
+- Input: WAHA → `event_log` (RPC `emit_event`). Deskcomm has a native dispatcher (`dispatchAgents`).
+- Current agent (to be replaced): `lib/ai/runtime/agent.ts` (609 lines) + `lib/ai/runtime/tools.ts`.
+- MCP / tools / context: `lib/mcp/server.ts` (this is where the missing `crm_reactivate_bot` tool comes in).
+- Agent config UI (REPLACES the canvas): `app/app/ai/agents/[id]/page.tsx` + `_actions.ts`.
+- Deploy: already have `Dockerfile` + `docker-compose.prod.yml` → add a service `worker`.
+- Brain to port (from `~/vendaval/daemon/src/`): `agent/*` (inbound-turn, followup-turn, human-handoff),
+  `guardrails/*`, `pacing/*` (anti-ban), `edge/llm/run-model-call.ts`, memory/RAG, playbook, `flywheel/`,
+  eval (`~/vendaval/eval/`), optimizer (`~/vendaval/optimizer/` — GEPA).
 
-## 3. Arquitetura-alvo
+## 3. Target architecture
 
-`docker-compose`: **`web`** (Next.js: CRM + chat + UI de agente) · **`worker`** (novo: o cérebro 24/7 do
+`docker-compose`: **`web`** (Next.js: CRM + chat + agent UI) · **`worker`** (new: the 24/7 brain of
 Vendaval — fila, cron/follow-up, watchdog, turnos, flywheel) · **`postgres`** · **`waha`**. Um host, `docker compose up`.
-- Modelo de dados do Deskcomm é o CANÔNICO: `organizations`/`contacts`/`conversations`/`messages`/
-  `channel_sessions`. As tabelas do harness (lead_state, memória, guardrails, traces, flywheel) viram
-  migrations no MESMO Supabase, chaveadas nesses IDs. `orgs`/`leads` do Vendaval SOMEM.
-- O `worker` chama `sendMessageHandler` direto; o `dispatchAgents` roteia pro cérebro rico.
+- Deskcomm's data model is CANONICAL: `organizations`/`contacts`/`conversations`/`messages`/
+`channel_sessions`. The harness (lead_state, memory, guardrails, traces, flywheel) tables become
+migrations in the SAME Supabase, keyed in these IDs. `orgs`/`leads` from Vendaval SOMEM.
+- `worker` calls `sendMessageHandler` directly; `dispatchAgents` routes to the rich brain.
 
-## 4. Fases — cada uma termina em prova de realidade
+## 4. Phases — each one ends in a reality check
 
-**Fase 0 — fusão física (mecânica).** Módulos TS do Vendaval no repo (`lib/agent-engine/`), migrations do
-harness no Supabase, serviço `worker` no compose, canvas removido. *Prova:* `docker compose up` sobe web+worker+db+waha;
-o worker conecta no Supabase e loga "pronto" (mostrar via Playwright a home do app no ar + MCP Supabase listando as tabelas novas).
+**Phase 0 — physical (mechanical) fusion.** Vendaval TS modules in repo (`lib/agent-engine/`), migrations from
+harness in Supabase, service `worker` in compose, canvas removed. *Proof:* `docker compose up` goes up web+worker+db+waha;
+the worker connects to Supabase and logs in "ready" (show via Playwright the home of the app on the air + MCP Supabase listing the new tables).
 
-**Fase 1 — UM TURNO REAL ponta a ponta (a prova que nunca aconteceu).** WhatsApp real chega → worker pega →
-turno do agente rico com os guardrails CORE (opt-out, disclosure, promessa, ritmo anti-ban) → `sendMessageHandler`
-→ resposta aparece no CHAT do Deskcomm. *Prova:* você manda um WhatsApp de verdade a um número conectado e VÊ o
-agente responder no chat (Playwright abrindo a conversa + MCP Supabase mostrando a mensagem outbound com `sent_via='ai'`).
-Sem isso funcionando de verdade, NADA avança.
+**Phase 1 — A REAL SHIFT end to end (the test that never happened).** WhatsApp real arrives → worker takes →
+rich agent's turn with CORE guardrails (opt-out, disclosure, promise, anti-ban rhythm) → `sendMessageHandler`
+→ response appears in Deskcomm's CHAT. *Proof:* you send a real WhatsApp to a connected number and SEE the
+agent respond in chat (Playwright opening the conversation + MCP Supabase showing the outbound message with `sent_via='ai'`).
+Without this really working, NOTHING moves forward.
 
-**Fase 2 — continuidade + config real.** Memória/RAG/follow-up no turno (usando histórico real do Deskcomm) +
+**Phase 2 — continuity + real config.** Memory/RAG/follow-up in turn (using Deskcomm's real history) +
 os knobs reais (prompt/playbook, modelo, guardrails, fontes) na tela `app/app/ai/agents/[id]`. *Prova:* Playwright
-configurando um agente de verdade e o comportamento MUDANDO numa conversa real.
+setting up a real agent and CHANGING behavior in a real conversation.
 
-**Fase 3 — observabilidade + flywheel vivo.** Telas de traces/métricas como rotas Next.js sobre o banco; o
-flywheel roda sobre TRACES REAIS (loop vivo, não replay). *Prova:* um trace real de uma conversa real aparecendo na tela.
+**Phase 3 — observability + live flywheel.** Traces/metrics screens such as Next.js routes over the bank; the
+flywheel runs over REAL TRACES (live loop, not replay). *Proof:* a real trace of a real conversation appearing on the screen.
 
-**Fase 4 — hardening VPS/open-source.** compose final, `.env.example`, docs de instalação, backup. *Prova:*
-subir do zero numa VPS limpa seguindo só o README e ter um agente respondendo.
+**Phase 4 — hardening VPS/open-source.** final compose, `.env.example`, installation docs, backup. *Proof:*
+Upgrade from scratch to a clean VPS by just following the README and having an agent respond.
 
-## 5. Como reportar ao Maestro
+## 5. How to report to the Maestro
 
-A cada etapa concluída: `lina ask "@Maestro" "<fase/etapa>: <o que está funcionando DE VERDADE> — evidência: <o que rodou/vi>" --intent status`.
-Travou? `lina ask "@Maestro" "travado em <X>: <causa raiz> — preciso de <Y>" --intent status`. Nunca reporte "pronto"
-sem evidência observada. O Maestro vai te checar com `lina check` e pedir a prova real.
+For each step completed: `lina ask "@Maestro" "<fase/etapa>: <o que está funcionando DE VERDADE> — evidência: <o que rodou/vi>" --intent status`.
+It locked? `lina ask "@Maestro" "travado em <X>: <causa raiz> — preciso de <Y>" --intent status`. Never report "done"
+no evidence observed. The Maestro will check you with `lina check` and ask for real proof.
 
 ## 6. Doutrinas a respeitar
 - Do Deskcomm: siga o `CLAUDE.md`/`AGENTS.md`/MANIFEST do repo (migrations, RLS, LGPD nativa, multi-tenant).
-- Do Vendaval (que continuam valendo na fusão): org/tenant de fonte confiável nunca do body; opt-out/is_blocked
-  irrevogáveis; anti-ban antes de qualquer envio; credenciais server-side; PII fora de log; toda mudança de schema = migration idempotente.
+- From Vendaval (which remain valid in the merger): org/tenant from a trusted source never from the body; opt-out/is_blocked
+irrevocable; anti-ban before any submission; server-side credentials; PII out of log; every schema change = idempotent migration.

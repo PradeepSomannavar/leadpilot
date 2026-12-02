@@ -2,10 +2,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ADMIN, GOV_MANAGER, GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql, writeCountAs } from "./gov-helpers";
 
-const FONTE = "ffffffff-9320-4000-8000-000000000001";
-const FONTE_PROBE = "ffffffff-9320-4000-8000-000000000002";
+const SOURCE = "ffffffff-9320-4000-8000-000000000001";
+const SOURCE_PROBE = "ffffffff-9320-4000-8000-000000000002";
 
-function recusa(userId: string, dml: string): string {
+function refusal(userId: string, dml: string): string {
   try {
     writeCountAs(userId, dml);
     return "passou";
@@ -19,48 +19,48 @@ beforeAll(() => {
   seedGov();
   sql(`
     insert into public.webhook_sources (id, organization_id, name, path_token, default_pipeline_id, default_stage_id)
-      values ('${FONTE}', '${GOV_ORG}', 'Anúncios', 'tok-${FONTE}', '${GOV_PIPELINE}', '${GOV_STAGE}')
+      values ('${SOURCE}', '${GOV_ORG}', 'Anúncios', 'tok-${SOURCE}', '${GOV_PIPELINE}', '${GOV_STAGE}')
       on conflict do nothing;
   `);
 });
 
-describe("webhook_sources — a página do Lead Ads só muda pelo servidor", () => {
-  it("manager não grava a página pela sessão", () => {
+describe("webhook_sources — the Lead Ads page only changes via the server", () => {
+  it("manager does not save the page through the session", () => {
     expect(
-      recusa(GOV_MANAGER, `update public.webhook_sources set meta_page_id = '1029384756' where id = '${FONTE}'`),
+      refusal(GOV_MANAGER, `update public.webhook_sources set meta_page_id = '1029384756' where id = '${SOURCE}'`),
     ).toBe("recusada");
   });
 
-  it("nem o admin, nem o token nem a busca — o caminho é a rota", () => {
+  it("neither the admin, nor the token nor the search — the path is the route", () => {
     expect(
-      recusa(GOV_ADMIN, `update public.webhook_sources set meta_page_id = '1029384756' where id = '${FONTE}'`),
+      refusal(GOV_ADMIN, `update public.webhook_sources set meta_page_id = '1029384756' where id = '${SOURCE}'`),
     ).toBe("recusada");
     expect(
-      recusa(GOV_ADMIN, `update public.webhook_sources set meta_lead_retrieval = true where id = '${FONTE}'`),
+      refusal(GOV_ADMIN, `update public.webhook_sources set meta_lead_retrieval = true where id = '${SOURCE}'`),
     ).toBe("recusada");
     expect(
-      recusa(GOV_ADMIN, `update public.webhook_sources set meta_page_token_encrypted = '\\x00'::bytea where id = '${FONTE}'`),
+      refusal(GOV_ADMIN, `update public.webhook_sources set meta_page_token_encrypted = '\\x00'::bytea where id = '${SOURCE}'`),
     ).toBe("recusada");
   });
 
-  it("fonte nova pela sessão não nasce reivindicando página", () => {
+  it("new font for the session is not born claiming page", () => {
     expect(
-      recusa(
+      refusal(
         GOV_MANAGER,
         `insert into public.webhook_sources (id, organization_id, name, path_token, default_pipeline_id, default_stage_id, meta_page_id)
-         values ('${FONTE_PROBE}', '${GOV_ORG}', 'Probe', 'tok-${FONTE_PROBE}', '${GOV_PIPELINE}', '${GOV_STAGE}', '555')`,
+         values ('${SOURCE_PROBE}', '${GOV_ORG}', 'Probe', 'tok-${SOURCE_PROBE}', '${GOV_PIPELINE}', '${GOV_STAGE}', '555')`,
       ),
     ).toBe("recusada");
   });
 
-  it("o resto da fonte segue editável pela sessão", () => {
-    expect(writeCountAs(GOV_MANAGER, `update public.webhook_sources set name = 'Anúncios 2' where id = '${FONTE}'`)).toBe(1);
+  it("the rest of the source remains editable by the session", () => {
+    expect(writeCountAs(GOV_MANAGER, `update public.webhook_sources set name = 'Anúncios 2' where id = '${SOURCE}'`)).toBe(1);
   });
 
-  it("o servidor grava a página", () => {
-    sql(`update public.webhook_sources set meta_page_id = '1029384756' where id = '${FONTE}';`);
-    const out = sql(`select meta_page_id from public.webhook_sources where id = '${FONTE}';`);
+  it("the server writes the page", () => {
+    sql(`update public.webhook_sources set meta_page_id = '1029384756' where id = '${SOURCE}';`);
+    const out = sql(`select meta_page_id from public.webhook_sources where id = '${SOURCE}';`);
     expect(out).toContain("1029384756");
-    sql(`update public.webhook_sources set meta_page_id = null where id = '${FONTE}';`);
+    sql(`update public.webhook_sources set meta_page_id = null where id = '${SOURCE}';`);
   });
 });

@@ -10,7 +10,7 @@ const { listMock, upsertMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("resend", () => ({
-  // `function` (não arrow) para ser CONSTRUÍVEL: a verificação faz `new Resend(...)`.
+
   Resend: vi.fn(function () {
     return { domains: { list: listMock }, emails: { send: vi.fn() } };
   }),
@@ -32,14 +32,14 @@ vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers({ "x-req
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/http/ip-do-cliente", () => ({ ipDoCliente: vi.fn(() => "10.0.0.1") }));
 
-const CHAVE_ORG = "re_org_key_1234567890";
-const INPUT = { api_key: CHAVE_ORG, from_email: "contato@lojadaana.com" };
+const KEY_ORG = "re_org_key_1234567890";
+const INPUT = { api_key: KEY_ORG, from_email: "contato@lojadaana.com" };
 
-/** Admin client dupe: o `upsert(...).select()` devolve o que o teste mandar. */
-function adminClient(upsertResultado: { data: unknown; error: unknown }) {
-  const cadeia = { upsert: upsertMock };
-  upsertMock.mockReturnValue({ select: async () => upsertResultado });
-  return { from: () => cadeia } as never;
+
+function adminClient(upsertResult: { data: unknown; error: unknown }) {
+  const chain = { upsert: upsertMock };
+  upsertMock.mockReturnValue({ select: async () => upsertResult });
+  return { from: () => chain } as never;
 }
 
 beforeEach(() => {
@@ -48,7 +48,7 @@ beforeEach(() => {
     data: { data: [{ name: "lojadaana.com", status: "verified" }] },
     error: null,
   });
-  // Porta ABERTA por padrão: um teste de porta fecha só o que importa.
+
   vi.mocked(loadAuthUser).mockResolvedValue({ id: "user-1", support: null } as never);
   vi.mocked(resolveActiveOrg).mockResolvedValue({ orgId: "org-1", role: "admin" } as never);
   vi.mocked(podeAdministrarEmpresa).mockReturnValue(true as never);
@@ -56,38 +56,38 @@ beforeEach(() => {
 });
 
 describe("conectarContaResendDaOrganizacao", () => {
-  it("grava a chave CIFRADA — nunca em claro — e decifra de volta (critério D)", async () => {
+  it("records the ENCRYPTED key — never in the clear — and decrypts it back (criterion D)", async () => {
     vi.mocked(createAdminClient).mockReturnValue(adminClient({ data: [{ organization_id: "org-1" }], error: null }));
 
     const r = await conectarContaResendDaOrganizacao(INPUT);
     expect(r).toEqual({ ok: true });
 
     const payload = upsertMock.mock.calls[0]![0];
-    // A chave em claro NUNCA entra na gravação.
-    expect(JSON.stringify(payload)).not.toContain(CHAVE_ORG);
-    // O ciphertext, cifrado, decifra de volta para a chave da organização.
-    const decifrada = decryptKey({
+
+    expect(JSON.stringify(payload)).not.toContain(KEY_ORG);
+
+    const deciphered = decryptKey({
       ciphertext: byteaToBuffer(payload.api_key_ciphertext),
       iv: byteaToBuffer(payload.api_key_iv),
       tag: byteaToBuffer(payload.api_key_tag),
     });
-    expect(decifrada).toBe(CHAVE_ORG);
-    // O `last4` é o que a tela usa para identificar — sem a chave.
+    expect(deciphered).toBe(KEY_ORG);
+
     expect(payload.api_key_last4).toBe("7890");
     expect(payload.from_email).toBe("contato@lojadaana.com");
     expect(payload.organization_id).toBe("org-1");
   });
 
-  it("a trilha de auditoria NÃO leva a chave nem o endereço (critério D)", async () => {
+  it("the audit trail does NOT carry the key or the address (criterion D)", async () => {
     vi.mocked(createAdminClient).mockReturnValue(adminClient({ data: [{ organization_id: "org-1" }], error: null }));
     await conectarContaResendDaOrganizacao(INPUT);
     const meta = vi.mocked(audit).mock.calls[0]![0].metadata;
-    expect(JSON.stringify(meta)).not.toContain(CHAVE_ORG);
+    expect(JSON.stringify(meta)).not.toContain(KEY_ORG);
     expect(JSON.stringify(meta)).not.toContain("lojadaana.com");
     expect(meta).toMatchObject({ dominio_verificado: true });
   });
 
-  it("domínio NÃO verificado → recusa com motivo próprio e NADA é gravado (critério E)", async () => {
+  it("domain NOT verified → refusal with its own reason and NOTHING is recorded (criterion E)", async () => {
     listMock.mockResolvedValue({
       data: { data: [{ name: "lojadaana.com", status: "pending" }] },
       error: null,
@@ -96,12 +96,12 @@ describe("conectarContaResendDaOrganizacao", () => {
 
     const r = await conectarContaResendDaOrganizacao(INPUT);
     expect(r).toEqual({ ok: false, error: "dominio_nao_verificado", details: "lojadaana.com" });
-    // Nada foi gravado: nem upsert, nem auditoria.
+
     expect(upsertMock).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("chave recusada pela Resend → `chave_recusada`, sem gravar", async () => {
+  it("key refused by Resend → `chave_recusada`, without recording", async () => {
     listMock.mockResolvedValue({ data: null, error: { name: "validation_error", message: "bad" } });
     vi.mocked(createAdminClient).mockReturnValue(adminClient({ data: [], error: null }));
     const r = await conectarContaResendDaOrganizacao(INPUT);
@@ -109,34 +109,34 @@ describe("conectarContaResendDaOrganizacao", () => {
     expect(upsertMock).not.toHaveBeenCalled();
   });
 
-  it("endereço torto é recusa de validação, antes de qualquer chamada", async () => {
-    const r = await conectarContaResendDaOrganizacao({ api_key: CHAVE_ORG, from_email: "nao-e-endereco" });
+  it("crooked address is refusal of validation, before any call", async () => {
+    const r = await conectarContaResendDaOrganizacao({ api_key: KEY_ORG, from_email: "nao-e-endereco" });
     expect(r.ok).toBe(false);
     expect(listMock).not.toHaveBeenCalled();
   });
 
-  it("gravação que não casou linha é `nao_gravou` — a tela não pode dizer conectada", async () => {
+  it("recording that did not match line is `nao_gravou` — the screen cannot say connected", async () => {
     vi.mocked(createAdminClient).mockReturnValue(adminClient({ data: [], error: null }));
     const r = await conectarContaResendDaOrganizacao(INPUT);
     expect(r).toEqual({ ok: false, error: "nao_gravou" });
   });
 
-  it("erro bruto de gravação não volta ao navegador com conteúdo da credencial", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(adminClient({ data: null, error: { message: `invalid bytea ${CHAVE_ORG}` } }));
+  it("gross recording error does not return to browser with credential content", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(adminClient({ data: null, error: { message: `invalid bytea ${KEY_ORG}` } }));
     const r = await conectarContaResendDaOrganizacao(INPUT);
     expect(r).toEqual({ ok: false, error: "db_error" });
-    expect(JSON.stringify(r)).not.toContain(CHAVE_ORG);
+    expect(JSON.stringify(r)).not.toContain(KEY_ORG);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("sem papel de admin é `forbidden_role`, e nada é gravado", async () => {
+  it("no admin role is `forbidden_role`, and nothing is recorded", async () => {
     vi.mocked(podeAdministrarEmpresa).mockReturnValue(false as never);
     const r = await conectarContaResendDaOrganizacao(INPUT);
     expect(r).toEqual({ ok: false, error: "forbidden_role" });
     expect(upsertMock).not.toHaveBeenCalled();
   });
 
-  it("MFA em dívida é `mfa_required`", async () => {
+  it("MFA in debt is `mfa_required`", async () => {
     vi.mocked(mfaEmDivida).mockResolvedValue(true as never);
     const r = await conectarContaResendDaOrganizacao(INPUT);
     expect(r).toEqual({ ok: false, error: "mfa_required" });
@@ -145,7 +145,7 @@ describe("conectarContaResendDaOrganizacao", () => {
 });
 
 describe("desconectarContaResendDaOrganizacao", () => {
-  it("apaga a linha da organização e audita", async () => {
+  it("delete the organization line and audit", async () => {
     const deleteMock = vi.fn(async () => ({ error: null }));
     vi.mocked(createAdminClient).mockReturnValue({ from: () => ({ delete: () => ({ eq: deleteMock }) }) } as never);
     const r = await desconectarContaResendDaOrganizacao();
@@ -154,12 +154,12 @@ describe("desconectarContaResendDaOrganizacao", () => {
     expect(audit).toHaveBeenCalled();
   });
 
-  it("erro bruto de exclusão não volta ao navegador", async () => {
-    const deleteMock = vi.fn(async () => ({ error: { message: `database detail ${CHAVE_ORG}` } }));
+  it("gross deletion error does not return to browser", async () => {
+    const deleteMock = vi.fn(async () => ({ error: { message: `database detail ${KEY_ORG}` } }));
     vi.mocked(createAdminClient).mockReturnValue({ from: () => ({ delete: () => ({ eq: deleteMock }) }) } as never);
     const r = await desconectarContaResendDaOrganizacao();
     expect(r).toEqual({ ok: false, error: "db_error" });
-    expect(JSON.stringify(r)).not.toContain(CHAVE_ORG);
+    expect(JSON.stringify(r)).not.toContain(KEY_ORG);
     expect(deleteMock).toHaveBeenCalledWith("organization_id", "org-1");
     expect(audit).not.toHaveBeenCalled();
   });

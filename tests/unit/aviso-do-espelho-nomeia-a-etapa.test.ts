@@ -7,22 +7,22 @@ import {
 } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 
 const ORG = "org-1";
-const CONTATO = "contato-1";
+const CONTACT = "contato-1";
 const PIPELINE = "pipe-1";
 
-type Resposta = { data: unknown; error: { message: string } | null };
+type Answer = { data: unknown; error: { message: string } | null };
 
-interface Cenario {
-  leads?: Resposta;
-  stages?: Resposta;
-  funil?: Resposta;
+interface Scenario {
+  leads?: Answer;
+  stages?: Answer;
+  funil?: Answer;
 }
 
-function funilDoTeste(stages: unknown[]): Resposta {
+function pipelineOfTeste(stages: unknown[]): Answer {
   return { data: stages, error: null };
 }
 
-function fakeAdmin(c: Cenario = {}) {
+function fakeAdmin(c: Scenario = {}) {
   const leads = c.leads ?? {
     data: [
       {
@@ -39,51 +39,51 @@ function fakeAdmin(c: Cenario = {}) {
     ],
     error: null,
   };
-  const stages = c.stages ?? funilDoTeste([]);
-  const funil = c.funil ?? { data: { settings: { fields: [] } }, error: null };
+  const stages = c.stages ?? pipelineOfTeste([]);
+  const pipeline = c.funil ?? { data: { settings: { fields: [] } }, error: null };
   return {
     rpc: () => Promise.resolve({ data: null, error: null }),
-    from(tabela: string) {
+    from(table: string) {
       const b = {
         select: () => b,
         update: () => b,
         eq: () => b,
         maybeSingle: () =>
-          Promise.resolve(tabela === "crm_pipelines" ? funil : { data: { name: "s1" }, error: null }),
+          Promise.resolve(table === "crm_pipelines" ? pipeline : { data: { name: "s1" }, error: null }),
         then: (onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) =>
-          Promise.resolve(tabela === "crm_leads" ? leads : stages).then(onF, onR),
+          Promise.resolve(table === "crm_leads" ? leads : stages).then(onF, onR),
       };
       return b;
     },
   } as never;
 }
 
-const cfg = (c: Cenario = {}) => ({ supabase: fakeAdmin(c) }) as never;
+const cfg = (c: Scenario = {}) => ({ supabase: fakeAdmin(c) }) as never;
 
-/** O funil de uma clínica: uma etapa comum e a etapa de PERDA, com o nome do tenant. */
-const funilComPerda = (nomeDaPerda: string) =>
-  funilDoTeste([
+
+const pipelineWithLoss = (nameOfLoss: string) =>
+  pipelineOfTeste([
     { id: "s1", name: "Avaliação", agent_stage_hint: "qualifying", is_archived: false, is_lost: false },
-    { id: "s9", name: nomeDaPerda, agent_stage_hint: "lost", is_archived: false, is_lost: true },
+    { id: "s9", name: nameOfLoss, agent_stage_hint: "lost", is_archived: false, is_lost: true },
   ]);
 
-async function avisoQueChegaNaCentral(
-  c: Cenario,
+async function noticeThatArrivesInCentral(
+  c: Scenario,
   toStage: string,
   pipelineIds?: readonly string[],
 ): Promise<{ motivo: string; nomeDaEtapa: string | undefined; titulo: string; corpo: string }> {
   const mirror = await mirrorLeadStageToCrm({} as never, cfg(c), {
     tenantId: ORG,
-    leadId: CONTATO,
+    leadId: CONTACT,
     toStage: toStage as never,
     ...(pipelineIds !== undefined ? { pipelineIds } : {}),
   });
   if (mirror.ok) throw new Error("esperava recusa do espelho");
 
-  const chamadas: Array<{ params: unknown[] }> = [];
+  const calls: Array<{ params: unknown[] }> = [];
   const db = {
-    query: async (_sql: string, params: unknown[]) => {
-      chamadas.push({ params });
+    query: async (sql: string, params: unknown[]) => {
+      calls.push({ params });
       return { rows: [] };
     },
   };
@@ -95,9 +95,9 @@ async function avisoQueChegaNaCentral(
     ...(mirror.stageName !== undefined ? { etapaDoFunil: mirror.stageName } : {}),
   });
 
-  if (chamadas.length !== 1) throw new Error(`esperava 1 item na Central, veio ${chamadas.length}`);
-  // Ordem dos parâmetros de `insertInboxItem`: org, kind, severity, title, body, ref_kind, ref_id…
-  const params = chamadas[0]!.params;
+  if (calls.length !== 1) throw new Error(`esperava 1 item na Central, veio ${calls.length}`);
+
+  const params = calls[0]!.params;
   return {
     motivo: mirror.reason,
     nomeDaEtapa: mirror.stageName,
@@ -106,23 +106,23 @@ async function avisoQueChegaNaCentral(
   };
 }
 
-describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#3148)", () => {
-  it("(a) a perda sem motivo mostra o nome do funil e NUNCA o rótulo interno", async () => {
-    const a = await avisoQueChegaNaCentral({ stages: funilComPerda("Lost") }, "lost");
+describe("mirror warning names the FUNNEL step, not the inner step (#3148)", () => {
+  it("(a) loss without reason shows the name of the funnel and NEVER the internal label", async () => {
+    const a = await noticeThatArrivesInCentral({ stages: pipelineWithLoss("Lost") }, "lost");
 
     expect(a.motivo).toBe("perda_sem_motivo");
-    // O nome atravessou o caminho REAL: etapas → resolvedor → sync → espelho.
+
     expect(a.nomeDaEtapa).toBe("Lost");
     expect(a.corpo).toContain('should go to "Lost"');
-    // O defeito da issue: o passo interno do agente no texto para humano.
+
     expect(a.corpo).not.toContain('should go to "lost"');
     expect(a.titulo).toBe("The assistant tried to mark a deal as lost — and that requires a reason");
   });
 
-  it("(b) o nome é o do FUNIL do tenant — em espanhol, e sem tradução nossa", async () => {
-    // O MESMO passo interno (`lost`) num funil em espanhol: se o texto viesse de
-    // uma tradução nossa, ele não seria este. O que decide é o nome cadastrado.
-    const a = await avisoQueChegaNaCentral({ stages: funilComPerda("Perdido por precio") }, "lost");
+  it("(b) the name is that of the tenant's PIPELINE — in Spanish, and without our translation", async () => {
+
+
+    const a = await noticeThatArrivesInCentral({ stages: pipelineWithLoss("Perdido por precio") }, "lost");
 
     expect(a.motivo).toBe("perda_sem_motivo");
     expect(a.nomeDaEtapa).toBe("Perdido por precio");
@@ -130,10 +130,10 @@ describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#314
     expect(a.corpo).not.toContain('should go to "lost"');
   });
 
-  it("(c) sem nome resolvido o aviso cai em texto legível — e não vaza o rótulo interno", async () => {
-    // A recusa de ESCOPO decide ANTES de ler as etapas (não há consulta nova ao CRM
-    // só para nomear): o nome genuinamente não existe neste ponto.
-    const a = await avisoQueChegaNaCentral({ stages: funilComPerda("Lost") }, "lost", ["outro-funil"]);
+  it("(c) without a resolved name, the warning appears in readable text — and does not leak the internal label", async () => {
+
+
+    const a = await noticeThatArrivesInCentral({ stages: pipelineWithLoss("Lost") }, "lost", ["outro-funil"]);
 
     expect(a.motivo).toBe("fora_do_escopo");
     expect(a.nomeDaEtapa).toBeUndefined();
@@ -142,26 +142,26 @@ describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#314
     expect(a.corpo).not.toBe("");
   });
 
-  it("a outra recusa de estado legítimo (`campos_obrigatorios`) também nomeia a etapa do funil", async () => {
-    const AVALIACAO = "11111111-1111-4111-8111-111111111111";
-    const PROPOSTA = "22222222-2222-4222-8222-222222222222";
-    const c: Cenario = {
-      stages: funilDoTeste([
-        { id: AVALIACAO, name: "Avaliação", agent_stage_hint: "qualifying", is_archived: false, is_lost: false },
-        { id: PROPOSTA, name: "Sent proposal", agent_stage_hint: "negotiating", is_archived: false, is_lost: false },
+  it("the other legitimate state refusal (`campos_obrigatorios`) also names the funnel stage", async () => {
+    const EVALUATION = "11111111-1111-4111-8111-111111111111";
+    const PROPOSAL = "22222222-2222-4222-8222-222222222222";
+    const c: Scenario = {
+      stages: pipelineOfTeste([
+        { id: EVALUATION, name: "Avaliação", agent_stage_hint: "qualifying", is_archived: false, is_lost: false },
+        { id: PROPOSAL, name: "Sent proposal", agent_stage_hint: "negotiating", is_archived: false, is_lost: false },
       ]),
       funil: {
         data: {
           settings: {
             fields: [
-              { key: "concorrente", label: "Concorrente", type: "text", obrigatorio_em: { etapas: [PROPOSTA] } },
+              { key: "concorrente", label: "Concorrente", type: "text", obrigatorio_em: { etapas: [PROPOSAL] } },
             ],
           },
         },
         error: null,
       },
     };
-    const a = await avisoQueChegaNaCentral(c, "negotiating");
+    const a = await noticeThatArrivesInCentral(c, "negotiating");
 
     expect(a.motivo).toBe("campos_obrigatorios");
     expect(a.nomeDaEtapa).toBe("Sent proposal");
@@ -169,30 +169,30 @@ describe("o aviso do espelho nomeia a etapa do FUNIL, não o passo interno (#314
     expect(a.corpo).not.toContain("negotiating");
   });
 
-  it("o ramo de INCIDENTE mantém o passo interno — é diagnóstico, não texto para humano", () => {
-    const incidente = avisoDoEspelhoRecusado({
+  it("the INCIDENT branch maintains the internal step — it is diagnosis, not text for human", () => {
+    const incident = avisoDoEspelhoRecusado({
       motivo: "crm_unavailable",
       detalhe: "o banco do CRM não respondeu",
       etapaDeDestino: "lost",
     });
 
-    expect(incidente).not.toBeNull();
-    expect(incidente!.body).toContain("lost");
-    expect(incidente!.body).toContain("Reconcile the stage in the CRM manually.");
+    expect(incident).not.toBeNull();
+    expect(incident!.body).toContain("lost");
+    expect(incident!.body).toContain("Reconcile the stage in the CRM manually.");
   });
 
-  it("nome em branco não vira aspas vazias no meio do aviso", () => {
-    // Guarda de borda: um `stageName` que chegou como "" (trim) cai no texto de
-    // reserva, e não em `deveria ir para ""`.
-    const aviso = avisoDoEspelhoRecusado({
+  it("Blank name does not become empty quotation marks in the middle of the warning", () => {
+
+
+    const notice = avisoDoEspelhoRecusado({
       motivo: "perda_sem_motivo",
       detalhe: "d",
       etapaDeDestino: "lost",
       etapaDoFunil: "   ",
     });
 
-    expect(aviso!.body).toContain("the pipeline's destination stage");
-    expect(aviso!.body).not.toContain('""');
-    expect(aviso!.body).not.toContain('should go to "lost"');
+    expect(notice!.body).toContain("the pipeline's destination stage");
+    expect(notice!.body).not.toContain('""');
+    expect(notice!.body).not.toContain('should go to "lost"');
   });
 });

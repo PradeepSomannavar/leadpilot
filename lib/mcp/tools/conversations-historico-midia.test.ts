@@ -53,13 +53,13 @@ beforeEach(() => {
 });
 
 describe("resolverMidiasDoHistorico", () => {
-  it("não toca no storage quando nenhuma mensagem tem mídia", async () => {
+  it("nãthe toca in the storage when none message tem míday", async () => {
     const r = await resolverMidiasDoHistorico([msg({ id: "a", body: "oi" })]);
     expect(r.size).toBe(0);
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
-  it("mídia guardada vira ready com o link; ainda não guardada vira pending", async () => {
+  it("míday guardada vira ready with the link; still nãthe guardada vira pending", async () => {
     createSignedUrl.mockResolvedValue({ data: { signedUrl: "https://s/x?token=1" }, error: null });
     const r = await resolverMidiasDoHistorico([
       msg({
@@ -78,7 +78,7 @@ describe("resolverMidiasDoHistorico", () => {
     expect(createSignedUrl).toHaveBeenCalledWith("org/conv/a.ogg", VALIDADE_DO_LINK_DE_MIDIA_S);
   });
 
-  it("falha ao assinar nunca derruba o histórico: vira pending", async () => {
+  it("failure to the assinar NEVER derruba the histórico: vira pending", async () => {
     createSignedUrl.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
     createSignedUrl.mockRejectedValueOnce(new Error("rede"));
     createSignedUrl.mockResolvedValueOnce({ data: { signedUrl: "" }, error: null });
@@ -91,7 +91,7 @@ describe("resolverMidiasDoHistorico", () => {
       expect(r.get(id)).toEqual({ status: "pending", signedUrl: null });
   });
 
-  it("mídia apagada pela retenção sai expired, sem tocar no storage (a mesma régua do 410 da rota)", async () => {
+  it("míday apagada by the retençãthe leaves expired, without tocar in the storage (the mesma régua of the 410 of the rota)", async () => {
     const r = await resolverMidiasDoHistorico([
       msg({
         id: "podada",
@@ -105,7 +105,7 @@ describe("resolverMidiasDoHistorico", () => {
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
-  it("sem link: guardada vira ready sem assinar nada", async () => {
+  it("without link: guardada vira ready without assinar nada", async () => {
     const r = await resolverMidiasDoHistorico([msg({ id: "audio", media_storage_path: "p/a" })], {
       comLink: false,
     });
@@ -115,7 +115,7 @@ describe("resolverMidiasDoHistorico", () => {
 });
 
 describe("crm_get_conversation_history", () => {
-  it("devolve tipo, tamanho, estado e link da mídia, e mantém os campos de sempre", async () => {
+  it("returns tipo, tamanho, estado and link of the míday, and mantém the fields of sempre", async () => {
     createSignedUrl.mockResolvedValue({ data: { signedUrl: "https://s/y" }, error: null });
     mockedList.mockResolvedValue({
       messages: [
@@ -167,9 +167,9 @@ describe("crm_get_conversation_history", () => {
     );
   });
 
-  it("no turno do agente de atendimento o link não sai; tipo e estado ficam", async () => {
-    const conversa = { contact_id: "c1" };
-    vi.mocked(getConversationHandler).mockResolvedValue(conversa as never);
+  it("in the turno of the agent of atendimento the link nãthe leaves; tipo and estado ficam", async () => {
+    const conversation = { contact_id: "c1" };
+    vi.mocked(getConversationHandler).mockResolvedValue(conversation as never);
     mockedList.mockResolvedValue({
       messages: [
         msg({ id: "m1", type: "audio", media_mime: "audio/ogg", media_storage_path: "p/m1.ogg" }),
@@ -177,10 +177,10 @@ describe("crm_get_conversation_history", () => {
       cursor: null,
       has_more: false,
     } as never);
-    const ctxDoTurno = { ...ctx, contatoDoTurno: "c1" } as McpContext;
+    const ctxOfShift = { ...ctx, contatoDoTurno: "c1" } as McpContext;
     const out = (await crmGetConversationHistory.handler(
       { conversation_id: CONVERSATION_ID, limit: 20 } as never,
-      ctxDoTurno,
+      ctxOfShift,
     )) as {
       messages: Record<string, unknown>[];
     };
@@ -194,7 +194,7 @@ describe("crm_get_conversation_history", () => {
   });
 });
 
-describe("derivados MCP por permissão explícita", () => {
+describe("derivados MCP by permissãthe explícita", () => {
   const derived = msg({
     id: "derivado",
     type: "audio",
@@ -208,12 +208,12 @@ describe("derivados MCP por permissão explícita", () => {
       context,
     )) as { messages: Record<string, unknown>[] };
   }
-  it("token anterior não ganha derivados na atualização", async () => {
+  it("token anterior nãthe ganha derivados in the atualizaçãthe", async () => {
     const out = await history(ctx);
     expect(out.messages[0]).not.toHaveProperty("media_derived_text");
     expect(out.messages[0]).not.toHaveProperty("media_derived_status");
   });
-  it("permissão explícita retorna texto pronto sem modificar body nem assinar mídia", async () => {
+  it("permissãthe explícita returns texto pronto without modificar body nem assinar míday", async () => {
     const out = await history({ ...ctx, tokenScopes: ["mcp:read", "messages:derived:read"] });
     expect(out.messages[0]).toMatchObject({
       body: null,
@@ -232,14 +232,14 @@ describe("derivados MCP por permissão explícita", () => {
       media_derived_status: status,
     });
   });
-  it("retenção impede conteúdo derivado remanescente", async () => {
+  it("retençãthe prevents conteúof the derivado remanescente", async () => {
     const out = await history(
       { ...ctx, tokenScopes: ["messages:derived:read"] },
       { ...derived, metadata: { media_status: "expired" } },
     );
     expect(out.messages[0]).toMatchObject({ media_derived_text: null, media_derived_status: null });
   });
-  it("escopo não substitui identidade autenticada de token", async () => {
+  it("escopo nãthe substitui identidade autenticada of token", async () => {
     const out = await history({
       ...ctx,
       actor: { type: "user", id: "synthetic" },

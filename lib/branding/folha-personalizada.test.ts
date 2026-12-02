@@ -5,16 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ warn: vi.fn(), validacao: vi.fn(), validacaoEscura: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: mocks.warn } }));
 
-function dublar(claro: unknown, escuro: unknown = { css: null, erro: null }) {
+function mock(light: unknown, dark: unknown = { css: null, erro: null }) {
   vi.doMock("@/lib/branding/css-personalizado", () => ({
     validacaoDoCssDaInstalacao:
-      claro instanceof Error
-        ? mocks.validacao.mockRejectedValue(claro)
-        : mocks.validacao.mockResolvedValue(claro),
+      light instanceof Error
+        ? mocks.validacao.mockRejectedValue(light)
+        : mocks.validacao.mockResolvedValue(light),
     validacaoDoCssEscuroDaInstalacao:
-      escuro instanceof Error
-        ? mocks.validacaoEscura.mockRejectedValue(escuro)
-        : mocks.validacaoEscura.mockResolvedValue(escuro),
+      dark instanceof Error
+        ? mocks.validacaoEscura.mockRejectedValue(dark)
+        : mocks.validacaoEscura.mockResolvedValue(dark),
   }));
 }
 
@@ -26,83 +26,83 @@ beforeEach(() => {
   mocks.validacaoEscura.mockReset();
 });
 
-async function folha(desligada = false) {
-  const { folhaPersonalizadaDaInstalacao } = await import("./folha-personalizada");
-  return folhaPersonalizadaDaInstalacao(desligada);
+async function stylesheet(disabled = false) {
+  const { folhaPersonalizadaDaInstalacao: installationCustomStylesheet } = await import("./folha-personalizada");
+  return installationCustomStylesheet(disabled);
 }
 
-describe("a folha personalizada no layout raiz", () => {
-  it("devolve a folha validada", async () => {
-    dublar({ css: ":root:root .a { color: #123; }", erro: null });
-    expect(await folha()).toBe(":root:root .a { color: #123; }");
+describe("custom stylesheet in the root layout", () => {
+  it("returns the validated stylesheet", async () => {
+    mock({ css: ":root:root .a { color: #123; }", erro: null });
+    expect(await stylesheet()).toBe(":root:root .a { color: #123; }");
   });
 
-  it("aplica as duas folhas: a do escuro vai no mesmo <style>, com o escopo dela", async () => {
-    dublar(
+  it("applies both stylesheets: dark goes in the same <style> with its own scope", async () => {
+    mock(
       { css: ":root:root .a { color: #123; }", erro: null },
       { css: ':root:root[data-theme="dark"] .a { color: #eee; }', erro: null },
     );
-    expect(await folha()).toBe(
+    expect(await stylesheet()).toBe(
       ':root:root .a { color: #123; }\n:root:root[data-theme="dark"] .a { color: #eee; }',
     );
   });
 
-  it("só a folha do escuro preenchida também é aplicada", async () => {
-    dublar(
+  it("dark-only stylesheet is also applied", async () => {
+    mock(
       { css: null, erro: null },
       { css: ':root:root[data-theme="dark"] .a { color: #eee; }', erro: null },
     );
-    expect(await folha()).toBe(':root:root[data-theme="dark"] .a { color: #eee; }');
+    expect(await stylesheet()).toBe(':root:root[data-theme="dark"] .a { color: #eee; }');
   });
 
-  it("folha inválida no banco vira 'sem CSS' com aviso", async () => {
-    dublar({ css: null, erro: "x" });
-    expect(await folha()).toBeNull();
+  it("invalid stored stylesheet becomes no CSS with a warning", async () => {
+    mock({ css: null, erro: "x" });
+    expect(await stylesheet()).toBeNull();
     expect(mocks.warn).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ codigo: "custom_css_invalid" }),
     );
   });
 
-  it("folha do ESCURO inválida também segura a folha inteira, e o aviso diz qual campo", async () => {
-    dublar({ css: ":root:root .a { color: #123; }", erro: null }, { css: null, erro: "x" });
-    expect(await folha()).toBeNull();
+  it("invalid DARK stylesheet also blocks all CSS and names the field in the warning", async () => {
+    mock({ css: ":root:root .a { color: #123; }", erro: null }, { css: null, erro: "x" });
+    expect(await stylesheet()).toBeNull();
     expect(mocks.warn).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ codigo: "custom_css_invalid", escopo: "escuro" }),
     );
   });
 
-  // O caso da imagem standalone sem o PostCSS: o import do validador falha.
-  it("validador que não carrega vira 'sem CSS' com aviso, nunca exceção", async () => {
+
+  it("validator load failure becomes no CSS with a warning, never an exception", async () => {
     vi.doMock("@/lib/branding/css-personalizado", () => {
       throw new Error("Cannot find module 'postcss'");
     });
-    expect(await folha()).toBeNull();
+    expect(await stylesheet()).toBeNull();
     expect(mocks.warn).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ codigo: "custom_css_unavailable" }),
     );
   });
 
-  it("leitura que falha também não lança", async () => {
-    dublar(new Error("banco fora"));
-    expect(await folha()).toBeNull();
+  it("failed reads also never throw", async () => {
+    mock(new Error("banco fora"));
+    expect(await stylesheet()).toBeNull();
   });
 
-  // O import dinâmico só protege se ninguém no caminho do layout importar o
-  // validador estaticamente — senão o PostCSS volta a ser carregado com o layout.
-  it("nem o layout raiz nem esta peça importam o validador estaticamente", () => {
-    for (const arquivo of ["app/layout.tsx", "lib/branding/folha-personalizada.ts"]) {
-      expect(readFileSync(arquivo, "utf8"), arquivo).not.toMatch(
+
+
+  it("neither root layout nor this module imports the validator statically", () => {
+    for (const file of ["app/layout.tsx", "lib/branding/folha-personalizada.ts"]) {
+      expect(readFileSync(file, "utf8"), file).not.toMatch(
         /^import[^;]*["'](?:@\/lib\/branding|\.)\/css-personalizado["']/m,
       );
     }
   });
 
-  it("desligada (?sem_css=1) não aplica nem consulta a folha", async () => {
-    dublar({ css: ":root:root .a { color: #123; }", erro: null });
-    expect(await folha(true)).toBeNull();
+  it("disabled (?sem_css=1) neither applies nor queries the stylesheet", async () => {
+    mock({ css: ":root:root .a { color: #123; }", erro: null });
+    expect(await stylesheet(true)).toBeNull();
     expect(mocks.validacao).not.toHaveBeenCalled();
     expect(mocks.validacaoEscura).not.toHaveBeenCalled();
   });

@@ -1,18 +1,18 @@
-/** Gate de spinning anti-template-idêntico (F2-12; blueprint 5.2) — decisão PURA: */
+
 import { createHash } from 'node:crypto';
 
 import type { SpinningKnobs } from './defaults';
 
-/** Linha da janela — a copy já normalizada e seu hash (o store guarda ambos). */
+
 export interface RecentCopy {
   normalizedText: string;
   normalizedHash: string;
 }
 
 export interface SpinningInput {
-  /** Corpo CRU da mensagem que o modelo quer enviar (normalizado aqui dentro). */
+
   candidate: string;
-  /** Últimas N copies do número (a ordem é irrelevante — só a contagem de matches importa). */
+
   window: RecentCopy[];
   knobs: SpinningKnobs;
 }
@@ -29,17 +29,17 @@ export function hashNormalized(normalized: string): string {
   return createHash('sha256').update(normalized).digest('hex');
 }
 
-/** QUANTAS cópias da janela a candidata repete — a MEDIDA que o gate aplica. */
+
 export function colisoesNaJanela(input: SpinningInput): number {
   const { knobs } = input;
   const normalized = normalizeCopy(input.candidate);
 
-  // Allowlist: curtas utilitárias e padrões isentos (ex.: link de pagamento)
-  // NUNCA são vetadas — repeti-las é legítimo, não é blast de template.
+
+
   if (isAllowlisted(normalized, knobs)) return 0;
 
-  // windowSize também é knob AQUI (o store já lê com LIMIT windowSize; o slice é
-  // defesa em profundidade e torna a janela um knob provável no pure layer).
+
+
   const window = input.window.slice(0, knobs.windowSize);
   const candHash = hashNormalized(normalized);
   const candTokens = tokens(normalized);
@@ -47,7 +47,7 @@ export function colisoesNaJanela(input: SpinningInput): number {
   let matchCount = 0;
   for (const copy of window) {
     if (copy.normalizedHash === candHash) {
-      matchCount += 1; // idêntica exata
+      matchCount += 1;
       continue;
     }
     if (jaccard(candTokens, tokens(copy.normalizedText)) >= knobs.similarityThreshold) {
@@ -62,8 +62,8 @@ export function decideSpinning(input: SpinningInput): SpinningDecision {
   const matchCount = colisoesNaJanela(input);
 
   if (matchCount >= knobs.repetitionThreshold) {
-    // windowSize também é knob AQUI (o store já lê com LIMIT windowSize; o slice é
-    // defesa em profundidade e torna a janela um knob provável no pure layer).
+
+
     const window = input.window.slice(0, knobs.windowSize);
     return {
       allow: false,
@@ -83,8 +83,8 @@ function isAllowlisted(normalized: string, knobs: SpinningKnobs): boolean {
     try {
       re = new RegExp(pattern, 'i');
     } catch {
-      // Padrão inválido do operador: falha FECHADO (não isenta) — anti-ban prefere
-      // vetar de mais a liberar um blast por causa de um regex mal escrito.
+
+
       continue;
     }
     if (re.test(normalized)) return true;
@@ -92,7 +92,7 @@ function isAllowlisted(normalized: string, knobs: SpinningKnobs): boolean {
   return false;
 }
 
-/** Conjunto de palavras do normalizado (whitespace já colapsado a espaço único). */
+
 function tokens(s: string): Set<string> {
   return new Set(s.split(' ').filter((t) => t.length > 0));
 }

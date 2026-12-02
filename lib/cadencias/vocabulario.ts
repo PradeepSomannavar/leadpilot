@@ -1,4 +1,4 @@
-/** Vocabulário das cadências — espelho dos CHECK da migration 0426. */
+
 
 export const STATUS_DA_CADENCIA = ["rascunho", "ativa", "pausada"] as const;
 

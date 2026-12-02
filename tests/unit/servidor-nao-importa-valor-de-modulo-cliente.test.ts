@@ -3,18 +3,18 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = path.resolve(__dirname, "../..");
-const ENTRADA = /^(page|layout|template|default|not-found|route)\.tsx?$/;
-const DIRETIVA_CLIENTE = /^\s*(\/\/[^\n]*\n\s*)*["']use client["']/;
+const ROOT = path.resolve(__dirname, "../..");
+const ENTRY = /^(page|layout|template|default|not-found|route)\.tsx?$/;
+const DIRETIVA_CUSTOMER = /^\s*(\/\/[^\n]*\n\s*)*["']use client["']/;
 
-function ehCliente(arquivo: string): boolean {
-  return DIRETIVA_CLIENTE.test(readFileSync(arquivo, "utf8").slice(0, 400));
+function isCustomer(file: string): boolean {
+  return DIRETIVA_CUSTOMER.test(readFileSync(file, "utf8").slice(0, 400));
 }
 
-function resolver(origem: string, especificador: string): string | null {
+function resolve(origin: string, especificador: string): string | null {
   let base: string;
-  if (especificador.startsWith("@/")) base = path.join(RAIZ, especificador.slice(2));
-  else if (especificador.startsWith(".")) base = path.resolve(path.dirname(origem), especificador);
+  if (especificador.startsWith("@/")) base = path.join(ROOT, especificador.slice(2));
+  else if (especificador.startsWith(".")) base = path.resolve(path.dirname(origin), especificador);
   else return null;
   for (const ext of ["", ".tsx", ".ts", "/index.tsx", "/index.ts"]) {
     const c = base + ext;
@@ -23,44 +23,44 @@ function resolver(origem: string, especificador: string): string | null {
   return null;
 }
 
-/** Valores (não componentes, não tipos) importados de módulo cliente por este fonte de servidor. */
-function valoresDeCliente(origem: string, fonte: string): string[] {
+
+function valuesOfCustomer(origin: string, source: string): string[] {
   const achados: string[] = [];
-  for (const m of fonte.matchAll(/import\s+\{([^}]*)\}\s+from\s+"([^"]+)"/g)) {
-    const alvo = resolver(origem, m[2]!);
-    if (!alvo || !ehCliente(alvo)) continue;
+  for (const m of source.matchAll(/import\s+\{([^}]*)\}\s+from\s+"([^"]+)"/g)) {
+    const target = resolve(origin, m[2]!);
+    if (!target || !isCustomer(target)) continue;
     for (const bruto of m[1]!.split(",")) {
-      const nome = bruto.trim().split(/\s+as\s+/)[0]!;
-      if (!nome || nome.startsWith("type ") || /^[A-Z][a-z0-9]/.test(nome)) continue;
-      achados.push(`${nome} ← ${path.relative(RAIZ, alvo)}`);
+      const name = bruto.trim().split(/\s+as\s+/)[0]!;
+      if (!name || name.startsWith("type ") || /^[A-Z][a-z0-9]/.test(name)) continue;
+      achados.push(`${name} ← ${path.relative(ROOT, target)}`);
     }
   }
   return achados;
 }
 
-function entradas(dir: string): string[] {
+function entries(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) return entradas(p);
-    return ENTRADA.test(e.name) ? [p] : [];
+    if (e.isDirectory()) return entries(p);
+    return ENTRY.test(e.name) ? [p] : [];
   });
 }
 
-describe("arquivo de servidor do App Router não importa valor de módulo \"use client\"", () => {
-  it("nenhuma page/layout/route de servidor importa constante, função ou hook de módulo cliente", () => {
-    const todas = entradas(path.join(RAIZ, "app"));
-    expect(todas.length).toBeGreaterThan(100);
-    const violacoes = todas
-      .filter((p) => !ehCliente(p))
-      .flatMap((p) => valoresDeCliente(p, readFileSync(p, "utf8")).map((v) => `${path.relative(RAIZ, p)}: ${v}`));
-    expect(violacoes).toEqual([]);
+describe("App Router server file does not import \"use client\" module value", () => {
+  it("no server page/layout/route imports constant, function or client module hook", () => {
+    const all = entries(path.join(ROOT, "app"));
+    expect(all.length).toBeGreaterThan(100);
+    const violations = all
+      .filter((p) => !isCustomer(p))
+      .flatMap((p) => valuesOfCustomer(p, readFileSync(p, "utf8")).map((v) => `${path.relative(ROOT, p)}: ${v}`));
+    expect(violations).toEqual([]);
   });
 
-  it("controle: a forma que quebrou /admin/cobranca é acusada; componente e tipo passam", () => {
-    const origem = path.join(RAIZ, "app/admin/(protected)/cobranca/page.tsx");
-    expect(valoresDeCliente(origem, 'import { ABAS_DA_COBRANCA, AbasDaCobranca, type AbaDaCobranca } from "./_abas";')).toEqual([
+  it("control: the form that broke /admin/cobranca is accused; component and type pass", () => {
+    const origin = path.join(ROOT, "app/admin/(protected)/cobranca/page.tsx");
+    expect(valuesOfCustomer(origin, 'import { ABAS_DA_COBRANCA, AbasDaCobranca, type AbaDaCobranca } from "./_abas";')).toEqual([
       "ABAS_DA_COBRANCA ← app/admin/(protected)/cobranca/_abas.tsx",
     ]);
-    expect(valoresDeCliente(origem, 'import { AbasDaCobranca } from "./_abas";')).toEqual([]);
+    expect(valuesOfCustomer(origin, 'import { AbasDaCobranca } from "./_abas";')).toEqual([]);
   });
 });

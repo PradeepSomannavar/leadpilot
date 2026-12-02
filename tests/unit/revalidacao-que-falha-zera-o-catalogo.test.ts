@@ -11,8 +11,8 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/ai/provider-validators", () => ({ validateProviderKey: vi.fn() }));
-// A decifragem não é o assunto deste arquivo: o que se mede é o que vai para o
-// UPDATE depois que o provider responde.
+
+
 vi.mock("@/lib/crypto/aes_gcm", () => ({
   byteaToBuffer: () => Buffer.from(""),
   decryptKey: () => "sk-decifrada",
@@ -21,10 +21,10 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
 const org = "11111111-1111-4111-8111-111111111111";
 const id = "22222222-2222-4222-8222-222222222222";
 
-type Resposta = { data?: unknown; error?: unknown };
+type Answer = { data?: unknown; error?: unknown };
 type Patch = Record<string, unknown>;
 
-function fakeAdmin(config: Record<string, Resposta>) {
+function fakeAdmin(config: Record<string, Answer>) {
   const updates: Patch[] = [];
   return {
     updates,
@@ -48,8 +48,8 @@ function fakeAdmin(config: Record<string, Resposta>) {
   };
 }
 
-/** A linha bruta que a rota lê antes de decifrar. */
-const linha = {
+
+const row = {
   id,
   organization_id: org,
   provider: "anthropic",
@@ -60,8 +60,8 @@ const linha = {
   is_active: true,
 };
 
-/** O que a view segura devolve depois do UPDATE — o corpo da resposta. */
-const segura = {
+
+const safe = {
   id,
   organization_id: org,
   provider: "anthropic",
@@ -83,10 +83,10 @@ function invocar() {
   );
 }
 
-function admindeMentira() {
+function admindeLie() {
   const fake = fakeAdmin({
-    "ai_provider_credentials:select": { data: linha, error: null },
-    "ai_provider_credentials:update": { data: segura, error: null },
+    "ai_provider_credentials:select": { data: row, error: null },
+    "ai_provider_credentials:update": { data: safe, error: null },
   });
   vi.mocked(createAdminClient).mockReturnValue(fake as unknown as ReturnType<typeof createAdminClient>);
   return fake;
@@ -102,14 +102,14 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/ai/credentials/:id/revalidate", () => {
-  it("falhou: zera o catálogo junto com o carimbo de validação", async () => {
+  it("failed: resets the catalog together with the validation stamp", async () => {
     vi.mocked(validateProviderKey).mockResolvedValue({ ok: false, error: "unauthorized" } as Awaited<
       ReturnType<typeof validateProviderKey>
     >);
-    const fake = admindeMentira();
+    const fake = admindeLie();
 
-    const res = await invocar();
-    expect(res.status).toBe(200);
+    const response = await invocar();
+    expect(response.status).toBe(200);
 
     const patch = fake.updates[0] ?? {};
     expect(patch).toMatchObject({ validated_at: null, validation_error: "unauthorized" });
@@ -120,36 +120,36 @@ describe("POST /api/v1/ai/credentials/:id/revalidate", () => {
     expect("models_available" in patch, "o UPDATE nem tocou em models_available").toBe(true);
   });
 
-  it("CONTROLE POSITIVO — deu certo: o catálogo é o que o provider devolveu, não nulo", async () => {
+  it("POSITIVE CONTROL — worked: the catalog is what the provider returned, not null", async () => {
     vi.mocked(validateProviderKey).mockResolvedValue({
       ok: true,
       models: ["claude-sonnet-5", "claude-haiku-4-5"],
     } as Awaited<ReturnType<typeof validateProviderKey>>);
-    const fake = admindeMentira();
+    const fake = admindeLie();
 
-    const res = await invocar();
-    expect(res.status).toBe(200);
+    const response = await invocar();
+    expect(response.status).toBe(200);
 
     const patch = fake.updates[0] ?? {};
     expect(patch.models_available).toEqual(["claude-sonnet-5", "claude-haiku-4-5"]);
     expect(patch.validation_error).toBeNull();
   });
 
-  it("provedor personalizado (#1642): revalida pelo endereço GRAVADO, não sem endereço", async () => {
+  it("custom provider (#1642): revalidate by SAVED address, not without address", async () => {
     vi.mocked(validateProviderKey).mockResolvedValue({ ok: true, models: ["gpt-x"] } as Awaited<
       ReturnType<typeof validateProviderKey>
     >);
     const fake = fakeAdmin({
       "ai_provider_credentials:select": {
-        data: { ...linha, provider: "custom", base_url: "https://gw.exemplo/v1" },
+        data: { ...row, provider: "custom", base_url: "https://gw.exemplo/v1" },
         error: null,
       },
-      "ai_provider_credentials:update": { data: { ...segura, provider: "custom" }, error: null },
+      "ai_provider_credentials:update": { data: { ...safe, provider: "custom" }, error: null },
     });
     vi.mocked(createAdminClient).mockReturnValue(fake as unknown as ReturnType<typeof createAdminClient>);
 
-    const res = await invocar();
-    expect(res.status).toBe(200);
+    const response = await invocar();
+    expect(response.status).toBe(200);
     expect(
       vi.mocked(validateProviderKey),
       "sem o endereço, o validador responde base_url_ausente e a credencial que funciona vira inválida",

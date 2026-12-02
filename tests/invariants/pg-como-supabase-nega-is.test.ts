@@ -22,8 +22,8 @@ beforeAll(async () => {
      values ($1, 'org-adaptador-nega-is', 'Adaptador Nega Is', 'Adaptador Nega Is') on conflict (id) do nothing`,
     [ORG],
   );
-  // O trigger de seed criou o "Pedidos" (default). Estes são os extras: só
-  // "Alfa" tem descrição.
+
+
   await pool.query(
     `insert into crm_pipelines (organization_id, name, slug, is_default, position, description) values
        ($1, 'Alfa',  'alfa',  false, 10, 'tem texto'),
@@ -40,24 +40,24 @@ afterAll(async () => {
 });
 
 describe("o adaptador NEGA `is` — `.not(col, \"is\", null)`", () => {
-  it("na LEITURA traz só quem não é null", async () => {
-    const { data } = await db
+  it("in READING only brings those who are not null", async () => {
+    const { data: date } = await db
       .from("crm_pipelines")
       .select("name")
       .eq("organization_id", ORG)
       .eq("is_default", false)
       .not("description", "is", null);
-    expect((data as Array<{ name: string }>).map((x) => x.name)).toEqual(["Alfa"]);
+    expect((date as Array<{ name: string }>).map((x) => x.name)).toEqual(["Alfa"]);
   });
 
-  it("na ESCRITA só alcança quem não é null", async () => {
-    const { data } = await db
+  it("in WRITING it only reaches those who are not null", async () => {
+    const { data: date } = await db
       .from("crm_pipelines")
       .update({ description: "reescrita" })
       .eq("organization_id", ORG)
       .eq("is_default", false)
       .not("description", "is", null)
       .select("name");
-    expect((data as Array<{ name: string }>).map((x) => x.name)).toEqual(["Alfa"]);
+    expect((date as Array<{ name: string }>).map((x) => x.name)).toEqual(["Alfa"]);
   });
 });

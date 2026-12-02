@@ -5,7 +5,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 import { dispatchWahaEvent, type WahaEnvelope, type WahaPayload } from "@/lib/waha/ingest";
 import { PRAZO_DO_SILENCIO_MS } from "@/lib/escalacao/atendimento-manual";
 
-interface Linha {
+interface Row {
   id: string;
   organization_id: string;
   conversation_id?: string;
@@ -19,112 +19,112 @@ interface Linha {
   [k: string]: unknown;
 }
 
-function banco(preexistentes: Array<Partial<Linha>> = []) {
-  const messages: Linha[] = preexistentes.map((m, i) => ({
+function database(preexistentes: Array<Partial<Row>> = []) {
+  const messages: Row[] = preexistentes.map((m, i) => ({
     id: `pre-${i + 1}`,
     organization_id: "org-1",
     conversation_id: "conversa-1",
     external_id: null,
     ...m,
   }));
-  const conversa: Record<string, unknown> = {
+  const conversation: Record<string, unknown> = {
     id: "conversa-1",
     organization_id: "org-1",
     bot_silenced_until: null,
   };
 
-  const consultaMessages = () => {
+  const queryMessages = () => {
     let org: string | null = null;
-    let externos: string[] = [];
-    const filtros: Array<[string, unknown]> = [];
-    // `.neq()` aplicado: a re-checagem pós-insert exclui a linha recém-inserida.
-    const diferentes: Array<[string, unknown]> = [];
-    const filtrosDeTempo: Array<[string, string]> = [];
-    const noTempo = (m: Linha) => filtrosDeTempo.every(([c, v]) => String(m[c] ?? "") >= v);
+    let external: string[] = [];
+    const filters: Array<[string, unknown]> = [];
+
+    const different: Array<[string, unknown]> = [];
+    const filtersOfTime: Array<[string, string]> = [];
+    const inTime = (m: Row) => filtersOfTime.every(([c, v]) => String(m[c] ?? "") >= v);
     const q: Record<string, unknown> = {
-      neq(coluna: string, valor: unknown) {
-        diferentes.push([coluna, valor]);
+      neq(column: string, value: unknown) {
+        different.push([column, value]);
         return q;
       },
-      eq(coluna: string, valor: unknown) {
-        if (coluna === "organization_id") org = valor as string;
-        else filtros.push([coluna, valor]);
+      eq(column: string, value: unknown) {
+        if (column === "organization_id") org = value as string;
+        else filters.push([column, value]);
         return q;
       },
-      in(coluna: string, valores: string[]) {
-        if (coluna === "external_id") externos = valores;
-        else filtros.push([coluna, valores]);
+      in(column: string, values: string[]) {
+        if (column === "external_id") external = values;
+        else filters.push([column, values]);
         return q;
       },
-      is(coluna: string, valor: unknown) {
-        filtros.push([coluna, valor]);
+      is(column: string, value: unknown) {
+        filters.push([column, value]);
         return q;
       },
-      gte(coluna: string, valor: string) {
-        // Aplicado: a janela de tempo do eco é parte da prova, e um dublê que a
-        // ignorasse deixaria verde uma consulta que olha a coluna errada.
-        filtrosDeTempo.push([coluna, valor]);
+      gte(column: string, value: string) {
+
+
+        filtersOfTime.push([column, value]);
         return q;
       },
       order: () => q,
       limit: () => q,
       async maybeSingle() {
-        const achou = messages.find(
+        const found = messages.find(
           (m) =>
             m.organization_id === org &&
             m.external_id !== null &&
-            externos.includes(m.external_id) &&
-            filtros.every(([c, v]) => (Array.isArray(v) ? v.includes(m[c]) : m[c] === v)) &&
-            diferentes.every(([c, v]) => m[c] !== v),
+            external.includes(m.external_id) &&
+            filters.every(([c, v]) => (Array.isArray(v) ? v.includes(m[c]) : m[c] === v)) &&
+            different.every(([c, v]) => m[c] !== v),
         );
-        return { data: achou ? { id: achou.id } : null, error: null };
+        return { data: found ? { id: found.id } : null, error: null };
       },
       then(ok: (v: unknown) => unknown) {
-        const casadas = messages.filter(
+        const matched = messages.filter(
           (m) =>
             (org === null || m.organization_id === org) &&
-            filtros.every(([c, v]) => (Array.isArray(v) ? v.includes(m[c]) : m[c] === v)) &&
-            (externos.length === 0 || (m.external_id !== null && externos.includes(m.external_id))) &&
-            diferentes.every(([c, v]) => m[c] !== v) &&
-            noTempo(m),
+            filters.every(([c, v]) => (Array.isArray(v) ? v.includes(m[c]) : m[c] === v)) &&
+            (external.length === 0 || (m.external_id !== null && external.includes(m.external_id))) &&
+            different.every(([c, v]) => m[c] !== v) &&
+            inTime(m),
         );
-        return Promise.resolve(ok({ data: casadas, error: null }));
+        return Promise.resolve(ok({ data: matched, error: null }));
       },
     };
     return q;
   };
 
-  const consultaConversa = () => {
+  const queryConversation = () => {
     const q: Record<string, unknown> = {
       eq: () => q,
       async maybeSingle() {
-        return { data: { bot_silenced_until: conversa.bot_silenced_until }, error: null };
+        return { data: { bot_silenced_until: conversation.bot_silenced_until }, error: null };
       },
     };
     return q;
   };
 
-  const tabela = (nome: string) => ({
-    select: () => (nome === "conversations" ? consultaConversa() : consultaMessages()),
-    insert: (linha: Record<string, unknown>) => ({
+  const table = (name: string) => ({
+    select: () => (name === "conversations" ? queryConversation() : queryMessages()),
+    insert: (row: Record<string, unknown>) => ({
       select: () => ({
         async maybeSingle() {
-          if (nome !== "messages") return { data: { id: "x" }, error: null };
-          const externo = linha.external_id as string | null;
+          if (name !== "messages") return { data: { id: "x" }, error: null };
+          const externo = row.external_id as string | null;
           if (
             externo !== null &&
-            messages.some((m) => m.organization_id === linha.organization_id && m.external_id === externo)
+            messages.some((m) => m.organization_id === row.organization_id && m.external_id === externo)
           ) {
             return { data: null, error: { code: "23505", message: "duplicate key" } };
           }
-          const nova = { id: `msg-${messages.length + 1}`, ...linha } as Linha;
-          messages.push(nova);
-          return { data: { id: nova.id }, error: null };
+          const newValue = { id: `msg-${messages.length + 1}`, ...row } as Row;
+          messages.push(newValue);
+          return { data: { id: newValue.id }, error: null };
         },
       }),
     }),
     update: (patch: Record<string, unknown>) => {
-      if (nome === "conversations") Object.assign(conversa, patch);
+      if (name === "conversations") Object.assign(conversation, patch);
       const enc: Record<string, unknown> = { error: null };
       enc.eq = () => enc;
       enc.in = () => enc;
@@ -133,7 +133,7 @@ function banco(preexistentes: Array<Partial<Linha>> = []) {
   });
 
   const admin = {
-    from: (nome: string) => tabela(nome),
+    from: (name: string) => table(name),
     rpc: async (fn: string) => {
       if (fn === "fn_upsert_wa_contact") return { data: "contato-1", error: null };
       if (fn === "fn_upsert_wa_conversation") return { data: "conversa-1", error: null };
@@ -141,11 +141,11 @@ function banco(preexistentes: Array<Partial<Linha>> = []) {
     },
   };
 
-  return { admin, messages, conversa };
+  return { admin, messages, conversa: conversation };
 }
 
 const SESSION = { id: "sessao-1", organization_id: "org-1" };
-const TEXTO = "Thiago, consigo te colocar amanhã às 15h. Fica bom?";
+const TEXT = "Thiago, consigo te colocar amanhã às 15h. Fica bom?";
 
 const envelope = (p: WahaPayload): WahaEnvelope => ({
   event: "message.any",
@@ -153,8 +153,8 @@ const envelope = (p: WahaPayload): WahaEnvelope => ({
   payload: p,
 });
 
-/** O eco do próprio envio, no formato `@lid_` do NOWEB. */
-const eco = (body: string): WahaPayload => ({
+
+const echo = (body: string): WahaPayload => ({
   id: "true_10200698331209@lid_3EB0C767D097E9ECA6B1",
   from: "10200698331209@lid",
   fromMe: true,
@@ -162,14 +162,14 @@ const eco = (body: string): WahaPayload => ({
   timestamp: 1_760_000_000,
 });
 
-/** Uma linha de envio do CRM ainda EM VOO: gravada, sem id do canal. */
-const emVoo = (over: Partial<Linha> = {}): Partial<Linha> => ({
+
+const inVoo = (over: Partial<Row> = {}): Partial<Row> => ({
   conversation_id: "conversa-1",
   external_id: null,
   direction: "outbound",
   status: "queued",
   sent_via: "ai",
-  body: TEXTO,
+  body: TEXT,
   type: "chat",
   sent_at: new Date().toISOString(),
   created_at: new Date().toISOString(),
@@ -177,82 +177,82 @@ const emVoo = (over: Partial<Linha> = {}): Partial<Linha> => ({
   ...over,
 });
 
-describe("eco do próprio envio — a IA não se cala por ter falado", () => {
-  it("⭐ envio da IA em voo + eco com o MESMO texto: o bot NÃO é silenciado", async () => {
-    const { admin, conversa } = banco([emVoo()]);
+describe("echo of the sending itself — the AI does not remain silent because it has spoken", () => {
+  it("⭐ AI sending in flight + echo with the SAME text: the bot is NOT silenced", async () => {
+    const { admin, conversa: conversation } = database([inVoo()]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-1");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo(TEXT)), "req-1");
 
     expect(
-      conversa.bot_silenced_until,
+      conversation.bot_silenced_until,
       "a IA se calou por três horas por ter falado — e a tela mostra 'Automático pausado', um estado legítimo que ninguém investiga",
     ).toBeNull();
   });
 
-  it("⭐ CONTROLE POSITIVO: digitação real no celular AINDA silencia", async () => {
-    // Sem este caso, um "conserto" que simplesmente removesse a chamada de
-    // silêncio ficaria verde — e mataria a feature que o #371 pede.
-    const { admin, conversa } = banco([emVoo()]);
+  it("⭐ POSITIVE CONTROL: Real typing on cell phone STILL silences", async () => {
+
+
+    const { admin, conversa: conversation } = database([inVoo()]);
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      envelope(eco("oi, aqui é o Rafael falando do meu celular")),
+      envelope(echo("oi, aqui é o Rafael falando do meu celular")),
       "req-2",
     );
 
     expect(
-      conversa.bot_silenced_until,
+      conversation.bot_silenced_until,
       "o atendente respondeu pelo celular e a IA continuou solta — é o defeito do #371 de volta",
     ).not.toBeNull();
 
-    expect(conversa.bot_silenced_until, "voltou a calar a IA para sempre").not.toBe("infinity");
-    const ate = new Date(String(conversa.bot_silenced_until)).getTime();
-    expect(Number.isFinite(ate), "bot_silenced_until tem de ser um instante real").toBe(true);
-    expect(ate).toBeLessThanOrEqual(Date.now() + PRAZO_DO_SILENCIO_MS);
+    expect(conversation.bot_silenced_until, "voltou a calar a IA para sempre").not.toBe("infinity");
+    const until = new Date(String(conversation.bot_silenced_until)).getTime();
+    expect(Number.isFinite(until), "bot_silenced_until tem de ser um instante real").toBe(true);
+    expect(until).toBeLessThanOrEqual(Date.now() + PRAZO_DO_SILENCIO_MS);
   });
 
-  it("CONTROLE 2: sem envio em voo, qualquer mensagem do celular silencia", async () => {
-    // A janela de tempo sozinha não pode ser o gate: sem uma linha nossa em voo,
-    // não há eco possível, e toda mensagem `fromMe` é digitação humana.
-    const { admin, conversa } = banco([]);
+  it("CONTROL 2: without sending in flight, any cell phone message is silenced", async () => {
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-3");
 
-    expect(conversa.bot_silenced_until).not.toBeNull();
+    const { admin, conversa: conversation } = database([]);
+
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo(TEXT)), "req-3");
+
+    expect(conversation.bot_silenced_until).not.toBeNull();
   });
 
-  it("CONTROLE 3: envio em voo com texto DIFERENTE não protege o eco", async () => {
-    const { admin, conversa } = banco([emVoo({ body: "outra coisa completamente" })]);
+  it("CONTROL 3: sending in flight with DIFFERENT text does not protect the echo", async () => {
+    const { admin, conversa: conversation } = database([inVoo({ body: "outra coisa completamente" })]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-4");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo(TEXT)), "req-4");
 
-    expect(conversa.bot_silenced_until).not.toBeNull();
+    expect(conversation.bot_silenced_until).not.toBeNull();
   });
 
-  it("o envio do COMPOSER também é protegido — não é privilégio da IA", async () => {
-    const { admin, conversa } = banco([emVoo({ sent_via: "user" })]);
+  it("sending COMPOSER is also protected — not the privilege of AI", async () => {
+    const { admin, conversa: conversation } = database([inVoo({ sent_via: "user" })]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-5");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo(TEXT)), "req-5");
 
-    expect(conversa.bot_silenced_until).toBeNull();
+    expect(conversation.bot_silenced_until).toBeNull();
   });
 
-  it("o envio da INTEGRAÇÃO (token) também é protegido — o valor novo entrou no filtro", async () => {
-    const { admin, conversa } = banco([emVoo({ sent_via: "system" })]);
+  it("sending the INTEGRATION (token) is also protected — the new value entered the filter", async () => {
+    const { admin, conversa: conversation } = database([inVoo({ sent_via: "system" })]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-5b");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo(TEXT)), "req-5b");
 
     expect(
-      conversa.bot_silenced_until,
+      conversation.bot_silenced_until,
       "a linha gravada pela integração não foi reconhecida como envio nosso: o eco do próprio envio calou a IA",
     ).toBeNull();
   });
 
-  it("⭐ a linha continua sendo GRAVADA — o gate barra o silêncio, nunca o insert", async () => {
-    const { admin, messages } = banco([emVoo()]);
+  it("⭐ the line continues to be RECORDED — the gate stops the silence, never the insert", async () => {
+    const { admin, messages } = database([inVoo()]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-6");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo(TEXT)), "req-6");
 
     expect(
       messages.length,
@@ -260,34 +260,34 @@ describe("eco do próprio envio — a IA não se cala por ter falado", () => {
     ).toBe(2);
   });
 
-  it("silêncio permanente (handoff formal) não é tocado", async () => {
-    const { admin, conversa } = banco([emVoo({ body: "digitei no celular" })]);
-    conversa.bot_silenced_until = "infinity";
+  it("permanent silence (formal handoff) is not played", async () => {
+    const { admin, conversa: conversation } = database([inVoo({ body: "digitei no celular" })]);
+    conversation.bot_silenced_until = "infinity";
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco("digitei no celular")), "req-7");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo("digitei no celular")), "req-7");
 
-    expect(conversa.bot_silenced_until, "encurtou um handoff formal").toBe("infinity");
+    expect(conversation.bot_silenced_until, "encurtou um handoff formal").toBe("infinity");
   });
 });
 
-describe("eco do envio da automação — reconhecido como nosso (#652)", () => {
-  it("⭐ envio da AUTOMAÇÃO em voo + eco com o MESMO texto: o bot NÃO é pausado", async () => {
-    const { admin, conversa } = banco([emVoo({ sent_via: "automation" })]);
+describe("echo of automation sending — recognized as ours (#652)", () => {
+  it("⭐ sending the AUTOMATION in flight + echo with the SAME text: the bot is NOT paused", async () => {
+    const { admin, conversa: conversation } = database([inVoo({ sent_via: "automation" })]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-652-1");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo(TEXT)), "req-652-1");
 
     expect(
-      conversa.bot_silenced_until,
+      conversation.bot_silenced_until,
       "a regra mandou uma mensagem e a IA ficou pausada por causa do eco dela mesma",
     ).toBeNull();
   });
 
-  it("o envio da automação já CONFIRMADO não vira uma segunda linha na conversa", async () => {
-    const { admin, messages } = banco([
-      emVoo({ sent_via: "automation", external_id: eco(TEXTO).id, status: "sent" }),
+  it("sending the automation already CONFIRMED does not become a second line in the conversation", async () => {
+    const { admin, messages } = database([
+      inVoo({ sent_via: "automation", external_id: echo(TEXT).id, status: "sent" }),
     ]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-652-2");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo(TEXT)), "req-652-2");
 
     expect(
       messages.length,
@@ -295,94 +295,94 @@ describe("eco do envio da automação — reconhecido como nosso (#652)", () => 
     ).toBe(1);
   });
 
-  it("o eco da automação continua GRAVANDO a linha — o gate barra o silêncio, nunca o insert", async () => {
-    const { admin, messages } = banco([emVoo({ sent_via: "automation" })]);
+  it("the automation echo continues RECORDING the line — the gate stops the silence, never the insert", async () => {
+    const { admin, messages } = database([inVoo({ sent_via: "automation" })]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-652-3");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo(TEXT)), "req-652-3");
 
     expect(messages.length).toBe(2);
   });
 });
 
 
-describe("eco do envio assinado — a linha do nome não esconde o eco (#2066)", () => {
-  it("⭐ envio da IA em voo + eco com a assinatura da IA: o bot NÃO é pausado", async () => {
-    const { admin, conversa } = banco([emVoo()]);
+describe("echo of signed send — name line does not hide echo (#2066)", () => {
+  it("⭐ sending the AI in flight + echo with the AI signature: the bot is NOT paused", async () => {
+    const { admin, conversa: conversation } = database([inVoo()]);
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      envelope(eco(`*Assistente Virtual*\n${TEXTO}`)),
+      envelope(echo(`*Assistente Virtual*\n${TEXT}`)),
       "req-2066-1",
     );
 
     expect(
-      conversa.bot_silenced_until,
+      conversation.bot_silenced_until,
       "a IA assinou a própria resposta e o eco dela calou a IA — a linha do nome escondeu o eco",
     ).toBeNull();
   });
 
-  it("⭐ envio do atendente em voo + eco com o nome dele: o bot NÃO é pausado", async () => {
-    const { admin, conversa } = banco([emVoo({ sent_via: "user" })]);
+  it("⭐ sending the attendant in flight + echo with his name: the bot is NOT paused", async () => {
+    const { admin, conversa: conversation } = database([inVoo({ sent_via: "user" })]);
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      envelope(eco(`*Carlos Gaban*\n${TEXTO}`)),
+      envelope(echo(`*Carlos Gaban*\n${TEXT}`)),
       "req-2066-2",
     );
 
-    expect(conversa.bot_silenced_until).toBeNull();
+    expect(conversation.bot_silenced_until).toBeNull();
   });
 
-  it("CONTROLE: eco SEM assinatura continua casando pela igualdade de sempre", async () => {
-    const { admin, conversa } = banco([emVoo()]);
+  it("CONTROL: eco WITHOUT signature continues to marry for equality as always", async () => {
+    const { admin, conversa: conversation } = database([inVoo()]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-2066-3");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo(TEXT)), "req-2066-3");
 
-    expect(conversa.bot_silenced_until).toBeNull();
+    expect(conversation.bot_silenced_until).toBeNull();
   });
 
-  it("CONTROLE: linha de nome + texto DIFERENTE do envio em voo ainda silencia", async () => {
-    // Tirar a assinatura não pode virar "qualquer mensagem com negrito é eco":
-    // o resto do texto continua tendo de ser o MESMO da linha em voo.
-    const { admin, conversa } = banco([emVoo()]);
+  it("CONTROL: name line + text DIFFERENT from sending in flight still silent", async () => {
+
+
+    const { admin, conversa: conversation } = database([inVoo()]);
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      envelope(eco("*Carlos Gaban*\noi, respondi pelo celular")),
+      envelope(echo("*Carlos Gaban*\noi, respondi pelo celular")),
       "req-2066-4",
     );
 
-    expect(conversa.bot_silenced_until).not.toBeNull();
+    expect(conversation.bot_silenced_until).not.toBeNull();
   });
 });
 
 
-describe("eco do reenvio — linha antiga posta de novo na fila", () => {
-  const duasHorasAtras = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+describe("forward echo — old line requeued", () => {
+  const twoHoursBehind = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
 
-  it("⭐ linha criada há 2h e reenviada agora: o eco NÃO pausa a IA", async () => {
-    const { admin, conversa } = banco([
-      emVoo({ sent_via: "user", created_at: duasHorasAtras, sent_at: duasHorasAtras }),
+  it("⭐ line created 2h ago and resent now: echo DOES NOT pause the AI", async () => {
+    const { admin, conversa: conversation } = database([
+      inVoo({ sent_via: "user", created_at: twoHoursBehind, sent_at: twoHoursBehind }),
     ]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-reenvio-1");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo(TEXT)), "req-reenvio-1");
 
     expect(
-      conversa.bot_silenced_until,
+      conversation.bot_silenced_until,
       "o eco do próprio reenvio foi lido como resposta pelo celular e pausou a IA",
     ).toBeNull();
   });
 
-  it("CONTROLE: linha parada há 2h, sem ninguém mexer nela, não serve de álibi", async () => {
-    const { admin, conversa } = banco([
-      emVoo({ sent_via: "user", created_at: duasHorasAtras, updated_at: duasHorasAtras }),
+  it("CONTROL: line stopped for 2 hours, with no one touching it, not used as an alibi", async () => {
+    const { admin, conversa: conversation } = database([
+      inVoo({ sent_via: "user", created_at: twoHoursBehind, updated_at: twoHoursBehind }),
     ]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-reenvio-2");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(echo(TEXT)), "req-reenvio-2");
 
-    expect(conversa.bot_silenced_until).not.toBeNull();
+    expect(conversation.bot_silenced_until).not.toBeNull();
   });
 });

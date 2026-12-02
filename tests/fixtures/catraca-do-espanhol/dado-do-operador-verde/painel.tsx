@@ -1,16 +1,16 @@
-const t = (texto: string) => texto;
+const t = (text: string) => text;
 
-const ROTULOS = {
+const LABELS = {
   naFila: "In queue",
   emAtendimento: "In progress",
 } as const;
 
-export const tDireto = (texto: string) => t(texto);
+export const tDireto = (text: string) => t(text);
 
-export function PainelDoOperador({ etapa }: { etapa: keyof typeof ROTULOS }) {
+export function PainelDoOperador({ etapa: stage }: { etapa: keyof typeof LABELS }) {
   return (
     <p>
-      {t("Fila atualizada")} · {t(ROTULOS[etapa])} · {tDireto("sem chave nenhuma")}
+      {t("Fila atualizada")} · {t(LABELS[stage])} · {tDireto("sem chave nenhuma")}
     </p>
   );
 }

@@ -12,13 +12,13 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-const AGENTE_CONFIG = "eeeeeeee-1111-4000-8000-000000000001";
+const AGENT_CONFIG = "eeeeeeee-1111-4000-8000-000000000001";
 const CRED_CONFIG = "eeeeeeee-2222-4000-8000-000000000001";
 
 function seedConfig(): void {
   sql(`
     insert into public.ai_agents (id, organization_id, name, system_prompt)
-      values ('${AGENTE_CONFIG}', '${GOV_ORG}', 'Agente Config', 'PROMPT ORIGINAL')
+      values ('${AGENT_CONFIG}', '${GOV_ORG}', 'Agente Config', 'PROMPT ORIGINAL')
       on conflict do nothing;
     insert into public.ai_provider_credentials
       (id, organization_id, provider, label, api_key_encrypted, api_key_iv, api_key_tag, api_key_last4)
@@ -28,8 +28,8 @@ function seedConfig(): void {
   `);
 }
 
-/** SELECT como `authenticated`, devolvendo se o comando foi PERMITIDO. */
-function podeLer(userId: string, select: string): boolean {
+
+function canRead(userId: string, select: string): boolean {
   try {
     sql(`
       set role authenticated;
@@ -47,41 +47,41 @@ beforeAll(() => {
   seedConfig();
 });
 
-describe("0150 — escrita de config de IA/canais exige admin", () => {
-  it("viewer NÃO reescreve o system_prompt do agente", () => {
+describe("0150 — writing AI/channels config requires admin", () => {
+  it("viewer does NOT rewrite the agent's system_prompt", () => {
     expect(
       writeCountAs(
         GOV_VIEWER,
-        `update public.ai_agents set system_prompt = 'SEQUESTRADO' where id = '${AGENTE_CONFIG}'`,
+        `update public.ai_agents set system_prompt = 'SEQUESTRADO' where id = '${AGENT_CONFIG}'`,
       ),
     ).toBe(0);
   });
 
-  it("manager NÃO reescreve o system_prompt (a rota pede admin — a policy espelha)", () => {
+  it("manager does NOT rewrite the system_prompt (the route asks for admin — the policy mirrors it)", () => {
     expect(
       writeCountAs(
         GOV_MANAGER,
-        `update public.ai_agents set system_prompt = 'SEQUESTRADO' where id = '${AGENTE_CONFIG}'`,
+        `update public.ai_agents set system_prompt = 'SEQUESTRADO' where id = '${AGENT_CONFIG}'`,
       ),
     ).toBe(0);
   });
 
-  it("CONTROLE POSITIVO: admin reescreve o system_prompt", () => {
+  it("POSITIVE CONTROL: admin rewrites system_prompt", () => {
     expect(
       writeCountAs(
         GOV_ADMIN,
-        `update public.ai_agents set system_prompt = 'TROCADO PELO ADMIN' where id = '${AGENTE_CONFIG}'`,
+        `update public.ai_agents set system_prompt = 'TROCADO PELO ADMIN' where id = '${AGENT_CONFIG}'`,
       ),
     ).toBe(1);
   });
 
-  it("CONTROLE POSITIVO: viewer continua LENDO o agente (senão a tela quebra)", () => {
+  it("POSITIVE CONTROL: viewer continues READING the agent (otherwise the screen breaks)", () => {
     expect(
-      countAs(GOV_VIEWER, `select count(*) from public.ai_agents where id = '${AGENTE_CONFIG}';`),
+      countAs(GOV_VIEWER, `select count(*) from public.ai_agents where id = '${AGENT_CONFIG}';`),
     ).toBe(1);
   });
 
-  it("viewer NÃO derruba o canal de WhatsApp", () => {
+  it("viewer DOES NOT take down the WhatsApp channel", () => {
     expect(
       writeCountAs(
         GOV_VIEWER,
@@ -90,7 +90,7 @@ describe("0150 — escrita de config de IA/canais exige admin", () => {
     ).toBe(0);
   });
 
-  it("CONTROLE POSITIVO: admin altera o canal", () => {
+  it("POSITIVE CONTROL: admin changes the channel", () => {
     expect(
       writeCountAs(
         GOV_ADMIN,
@@ -99,7 +99,7 @@ describe("0150 — escrita de config de IA/canais exige admin", () => {
     ).toBe(1);
   });
 
-  it("CONTROLE POSITIVO: viewer continua LENDO o canal", () => {
+  it("POSITIVE CONTROL: viewer continues READING the channel", () => {
     expect(
       countAs(
         GOV_VIEWER,
@@ -109,39 +109,39 @@ describe("0150 — escrita de config de IA/canais exige admin", () => {
   });
 });
 
-describe("0150 — o segredo cifrado some da superfície do browser", () => {
-  it("viewer NÃO lê api_key_encrypted", () => {
+describe("0150 — the encrypted secret disappears from the browser surface", () => {
+  it("viewer DOES NOT read api_key_encrypted", () => {
     expect(
-      podeLer(GOV_VIEWER, `select api_key_encrypted from public.ai_provider_credentials;`),
+      canRead(GOV_VIEWER, `select api_key_encrypted from public.ai_provider_credentials;`),
     ).toBe(false);
   });
 
-  it("admin também NÃO lê api_key_encrypted — nenhum caminho de browser precisa dela", () => {
+  it("admin also does NOT read api_key_encrypted — no browser path needs it", () => {
     expect(
-      podeLer(GOV_ADMIN, `select api_key_encrypted from public.ai_provider_credentials;`),
+      canRead(GOV_ADMIN, `select api_key_encrypted from public.ai_provider_credentials;`),
     ).toBe(false);
   });
 
-  it("nem o iv nem o tag saem junto (o trio é o que decifra)", () => {
-    expect(podeLer(GOV_ADMIN, `select api_key_iv from public.ai_provider_credentials;`)).toBe(false);
-    expect(podeLer(GOV_ADMIN, `select api_key_tag from public.ai_provider_credentials;`)).toBe(
+  it("neither iv nor tag come out together (the trio is what deciphers)", () => {
+    expect(canRead(GOV_ADMIN, `select api_key_iv from public.ai_provider_credentials;`)).toBe(false);
+    expect(canRead(GOV_ADMIN, `select api_key_tag from public.ai_provider_credentials;`)).toBe(
       false,
     );
   });
 
-  it("CONTROLE POSITIVO: a view segura continua legível (é o que a tela consome)", () => {
+  it("POSITIVE CONTROL: the safe view remains readable (this is what the screen consumes)", () => {
     expect(
-      podeLer(GOV_ADMIN, `select count(*) from public.ai_provider_credentials_safe;`),
+      canRead(GOV_ADMIN, `select count(*) from public.ai_provider_credentials_safe;`),
     ).toBe(true);
   });
 
-  it("CONTROLE POSITIVO: as colunas não-sensíveis continuam legíveis na tabela base", () => {
+  it("POSITIVE CONTROL: non-sensitive columns remain readable in the base table", () => {
     expect(
-      podeLer(GOV_ADMIN, `select provider, label, api_key_last4 from public.ai_provider_credentials;`),
+      canRead(GOV_ADMIN, `select provider, label, api_key_last4 from public.ai_provider_credentials;`),
     ).toBe(true);
   });
 
-  it("CONTROLE POSITIVO: o servidor (service_role) continua lendo a tabela base", () => {
+  it("POSITIVE CONTROL: the server (service_role) continues reading the base table", () => {
     const out = sql(`
       set role service_role;
       select count(*) >= 1 from public.ai_provider_credentials where id = '${CRED_CONFIG}';
@@ -150,7 +150,7 @@ describe("0150 — o segredo cifrado some da superfície do browser", () => {
   });
 });
 
-const DIVIDA_RBAC_CONHECIDA = new Set([
+const DEBT_RBAC_KNOWN = new Set([
   "agent_cases", "agent_inbox_items", "ai_agent_runs",
   "ai_invocations",
   "before_send_traces", "channel_knobs", "channel_session_health", "channel_session_warmup",
@@ -171,28 +171,28 @@ const DIVIDA_RBAC_CONHECIDA = new Set([
   "user_recovery_codes",
 ]);
 
-describe("0150 — a dívida de RBAC não cresce", () => {
-  it("as tabelas já corrigidas têm policy de escrita com fn_role_at_least", () => {
-    const corrigidas = [
+describe("0150 — RBAC debt does not grow", () => {
+  it("the already corrected tables have a writing policy with fn_role_at_least", () => {
+    const fixed = [
       "channel_sessions", "ai_agents", "ai_agent_versions", "ai_budgets",
       "ai_routers", "ai_router_members", "ai_purpose_bindings", "ai_provider_credentials",
       "ai_knowledge_sources", "ai_knowledge_versions", "ai_chunks", "ai_faq_items",
-      // A trilha e as versões de follow-up saíram da dívida na 0490 (#1915): o
-      // par de casos está em followup-trilha-e-versoes-rls-por-operacao.test.ts.
+
+
       "followup_enrollment_events", "followup_flow_versions",
     ];
-    const semRole = sql(`
+    const withoutRole = sql(`
       select coalesce(string_agg(distinct tablename, ','), '') from pg_policies
        where schemaname = 'public'
-         and tablename in (${corrigidas.map((t) => `'${t}'`).join(",")})
+         and tablename in (${fixed.map((t) => `'${t}'`).join(",")})
          and cmd = 'ALL'
          and (coalesce(qual, '') || coalesce(with_check, '')) not like '%role_at_least%';
     `);
-    expect(semRole.trim()).toBe("");
+    expect(withoutRole.trim()).toBe("");
   });
 
-  it("nenhuma tabela NOVA entra com policy ALL só-tenancy", () => {
-    const atuais = sql(`
+  it("no NEW table comes with ALL tenancy-only policy", () => {
+    const current = sql(`
       select coalesce(string_agg(distinct tablename, ',' order by tablename), '') from pg_policies
        where schemaname = 'public'
          and cmd = 'ALL'
@@ -202,12 +202,12 @@ describe("0150 — a dívida de RBAC não cresce", () => {
       .split(",")
       .filter(Boolean);
 
-    const novas = atuais.filter((t) => !DIVIDA_RBAC_CONHECIDA.has(t));
-    expect(novas).toEqual([]);
+    const newValue = current.filter((t) => !DEBT_RBAC_KNOWN.has(t));
+    expect(newValue).toEqual([]);
   });
 
-  it("CONTROLE: a allowlist não guarda tabela que já não existe (senão ela cobre o futuro por acidente)", () => {
-    const existentes = new Set(
+  it("CONTROL: the allowlist does not store a table that no longer exists (otherwise it covers the future by accident)", () => {
+    const existing = new Set(
       sql(
         `select coalesce(string_agg(distinct tablename, ','), '') from pg_policies where schemaname = 'public';`,
       )
@@ -215,7 +215,7 @@ describe("0150 — a dívida de RBAC não cresce", () => {
         .split(",")
         .filter(Boolean),
     );
-    const fantasmas = [...DIVIDA_RBAC_CONHECIDA].filter((t) => !existentes.has(t));
+    const fantasmas = [...DEBT_RBAC_KNOWN].filter((t) => !existing.has(t));
     expect(fantasmas).toEqual([]);
   });
 });

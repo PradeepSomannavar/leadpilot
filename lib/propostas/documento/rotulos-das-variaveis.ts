@@ -1,4 +1,4 @@
-/** O nome de cada `{{variável}}` para uma pessoa ler, e onde ela se preenche. */
+
 export const ROTULO_DA_VARIAVEL: Readonly<Record<string, string>> = Object.freeze({
   "approval.date": "Approval date",
   "client.company": "Client's company",
@@ -39,22 +39,16 @@ export const ROTULO_DA_VARIAVEL: Readonly<Record<string, string>> = Object.freez
   "scope.workflows": "Main flows",
 });
 
-/**
- * O campo do funil no mínimo que um RÓTULO precisa — estrutural, para este
- * módulo continuar puro e leve o bastante para o editor de modelos (client …
- */
+
 export interface CampoDoFunilParaRotulo {
   key: string;
   label: string;
   type?: string;
-  /** Ausente é `negocio` — a mesma régua de `escopoDoCampo` (#2791). */
+
   escopo?: string;
 }
 
-/**
- * As variáveis FIXAS do negócio (`{{lead.titulo}}` e as outras três). Um campo
- * do funil com a mesma chave não as substitui (doc 343):
- */
+
 export const CHAVES_FIXAS_DO_NEGOCIO: ReadonlySet<string> = new Set([
   "titulo",
   "etapa",
@@ -62,53 +56,47 @@ export const CHAVES_FIXAS_DO_NEGOCIO: ReadonlySet<string> = new Set([
   "responsavel_telefone",
 ]);
 
-/** As variáveis `{{lead.<chave>}}` com o nome que a EMPRESA deu ao campo (#4533). */
+
 export function rotulosDoNegocio(
-  campos: readonly CampoDoFunilParaRotulo[],
+  fields: readonly CampoDoFunilParaRotulo[],
 ): Record<string, string> {
-  const saida: Record<string, string> = {
+  const output: Record<string, string> = {
     "lead.titulo": ROTULO_DA_VARIAVEL["lead.titulo"]!,
     "lead.etapa": ROTULO_DA_VARIAVEL["lead.etapa"]!,
     "lead.responsavel_nome": ROTULO_DA_VARIAVEL["lead.responsavel_nome"]!,
     "lead.responsavel_telefone": ROTULO_DA_VARIAVEL["lead.responsavel_telefone"]!,
   };
-  for (const campo of campos) {
-    if (campo.escopo === "contato") continue;
-    if (campo.type === "file") continue;
-    if (CHAVES_FIXAS_DO_NEGOCIO.has(campo.key)) continue;
-    saida[`lead.${campo.key}`] = campo.label;
+  for (const field of fields) {
+    if (field.escopo === "contato") continue;
+    if (field.type === "file") continue;
+    if (CHAVES_FIXAS_DO_NEGOCIO.has(field.key)) continue;
+    output[`lead.${field.key}`] = field.label;
   }
-  return saida;
+  return output;
 }
 
-/**
- * O nome legível de uma variável. `extras` são os rótulos que só existem em
- * runtime — hoje, os campos do funil do negócio (`rotulosDoNegocio`).
- */
-export function rotuloDaVariavel(caminho: string, extras?: Readonly<Record<string, string>>): string {
-  if (Object.hasOwn(ROTULO_DA_VARIAVEL, caminho)) return ROTULO_DA_VARIAVEL[caminho]!;
-  if (extras && Object.hasOwn(extras, caminho)) return extras[caminho]!;
-  const ultimo = caminho.split(".").pop() ?? caminho;
-  const texto = ultimo.replace(/_/g, " ").trim();
-  return texto.length === 0 ? caminho : texto.charAt(0).toUpperCase() + texto.slice(1);
+
+export function rotuloDaVariavel(path: string, extras?: Readonly<Record<string, string>>): string {
+  if (Object.hasOwn(ROTULO_DA_VARIAVEL, path)) return ROTULO_DA_VARIAVEL[path]!;
+  if (extras && Object.hasOwn(extras, path)) return extras[path]!;
+  const last = path.split(".").pop() ?? path;
+  const text = last.replace(/_/g, " ").trim();
+  return text.length === 0 ? path : text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export type OndePreencher = "briefing" | "campo_prazo" | "itens" | "contato" | "negocio" | "sistema";
 
-/**
- * `montarDadosDoDocumento` calcula `client.name`, `client.company_or_name`,
- * `investment`, `schedule` e `commercial_terms` de colunas gravadas;
- */
-export function ondePreencher(caminho: string): OndePreencher {
-  if (caminho === "schedule.estimated_days") return "campo_prazo";
-  if (caminho === "investment" || caminho.startsWith("investment.")) return "itens";
-  if (caminho === "client.name" || caminho === "client.company_or_name") return "contato";
-  if (caminho === "lead" || caminho.startsWith("lead.")) return "negocio";
+
+export function ondePreencher(path: string): OndePreencher {
+  if (path === "schedule.estimated_days") return "campo_prazo";
+  if (path === "investment" || path.startsWith("investment.")) return "itens";
+  if (path === "client.name" || path === "client.company_or_name") return "contato";
+  if (path === "lead" || path.startsWith("lead.")) return "negocio";
   if (
-    caminho === "numero" ||
-    caminho === "commercial_terms.validity_days" ||
-    caminho === "approval" ||
-    caminho.startsWith("approval.")
+    path === "numero" ||
+    path === "commercial_terms.validity_days" ||
+    path === "approval" ||
+    path.startsWith("approval.")
   ) {
     return "sistema";
   }

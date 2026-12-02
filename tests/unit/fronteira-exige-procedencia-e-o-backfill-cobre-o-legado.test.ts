@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { createSupabaseSilenceSweepDb } from "@/lib/followup/silence-sweep";
 import { createSupabaseAdminClient } from "@/lib/followup/engine";
 
-function supabaseComConversas(data: unknown[]) {
+function supabaseWithConversations(data: unknown[]) {
   const chain: Record<string, unknown> = new Proxy(
     {},
     {
-      get(_target, prop) {
+      get(target, prop) {
         if (prop === "then") {
           return (resolve: (value: unknown) => unknown) => resolve({ data, error: null });
         }
@@ -20,7 +20,7 @@ function supabaseComConversas(data: unknown[]) {
 
 const metadata = { ai_gate: "open" };
 
-function conversaLegada(contactId: string, comCarimbo: boolean) {
+function conversationLegada(contactId: string, withStamp: boolean) {
   const conversationId = `conversation-${contactId}`;
   return {
     id: conversationId,
@@ -30,7 +30,7 @@ function conversaLegada(contactId: string, comCarimbo: boolean) {
     status: "open",
     contact_id: contactId,
     last_inbound_at: "2026-09-01T10:00:00.000Z",
-    messages: comCarimbo
+    messages: withStamp
       ? [
           {
             organization_id: "org",
@@ -54,22 +54,22 @@ function conversaLegada(contactId: string, comCarimbo: boolean) {
   };
 }
 
-describe("fronteira exige procedência; o legado é do backfill", () => {
-  it("varredura de silêncio NÃO enxerga a conversa sem carimbo — grupo e entrega fora de ordem moram aqui", async () => {
+describe("border demands origin; the legacy is from the backfill", () => {
+  it("silence scan DOES NOT see the conversation without stamp — group and delivery out of order live here", async () => {
     const db = createSupabaseSilenceSweepDb(
-      supabaseComConversas([conversaLegada("c-sem-carimbo", false)]),
+      supabaseWithConversations([conversationLegada("c-sem-carimbo", false)]),
     );
     const ids = await db.loadSilentContactIds("org", "2026-09-02T10:00:00.000Z", []);
     expect(ids).toEqual([]);
   });
 
-  it("varredura de silêncio continua enxergando a conversa COM carimbo", async () => {
-    const db = createSupabaseSilenceSweepDb(supabaseComConversas([conversaLegada("c-novo", true)]));
+  it("silence scan continues to see the conversation WITH stamp", async () => {
+    const db = createSupabaseSilenceSweepDb(supabaseWithConversations([conversationLegada("c-novo", true)]));
     const ids = await db.loadSilentContactIds("org", "2026-09-02T10:00:00.000Z", []);
     expect(ids).toEqual(["c-novo"]);
   });
 
-  it("acompanhamento SEM fronteira é recusado — todo caminho de criação carimba", async () => {
+  it("monitoring WITHOUT border is refused — every creation path stamps", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
     const db = createSupabaseAdminClient({ rpc } as never);
     await expect(
@@ -82,8 +82,8 @@ describe("fronteira exige procedência; o legado é do backfill", () => {
     ).rejects.toThrow("service_boundary_stale");
   });
 
-  it("acompanhamento COM fronteira continua sendo conferido contra o banco", async () => {
-    // `fn_service_boundary` devolvendo nada = conversa que não existe mais.
+  it("border monitoring continues to be checked against the bank", async () => {
+
     const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
     const db = createSupabaseAdminClient({ rpc } as never);
     await expect(

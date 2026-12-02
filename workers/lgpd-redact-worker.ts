@@ -188,31 +188,32 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
         };
       }
 
-      // Decisão de produto de 2026-10-16: os avisos novos valem só para
-      // organizações de FORA do Brasil (Portugal, por exemplo).
+
+
       const perfil = await perfilDaOrganizacao(admin, orgId);
-      // A regra mora em `exclusaoForaDoBrasil`, a mesma que a rota de aprovação
-      // lê para decidir se grava a evidência do ato: uma pergunta, uma resposta.
+
+
+      // These local names are inspected by atestado-no-worker and lgpd-aviso-apos-apagar.
       const avisaTitular = exclusaoForaDoBrasil(req.request_type, perfil.codigo);
 
       let emailTitular: string | null = null;
       if (avisaTitular) {
-        // Só o ENDEREÇO: era o único campo do contato que o aviso consome, e o
-        // atestado deixou de ler identidade (item 1 do CR) — trazer nome …
-        const { data: contatoAntes } = await admin
+
+
+        const { data: contactBefore } = await admin
           .from("contacts")
           .select("email")
           .eq("organization_id", orgId)
           .eq("id", contactId)
           .maybeSingle();
-        const emailNoPayload = req.request_payload?.["email"];
-        // Duas checagens `typeof` em vez de uma pilha de `??`: o endereço vem do
-        // contato (lido antes do apagamento) ou do payload, e o tipo de cada um …
-        const emailDoContato = (contatoAntes as { email?: string | null } | null)?.email;
-        if (typeof emailDoContato === "string") {
-          emailTitular = emailDoContato;
-        } else if (typeof emailNoPayload === "string") {
-          emailTitular = emailNoPayload;
+        const emailInPayload = req.request_payload?.["email"];
+
+
+        const emailContact = (contactBefore as { email?: string | null } | null)?.email;
+        if (typeof emailContact === "string") {
+          emailTitular = emailContact;
+        } else if (typeof emailInPayload === "string") {
+          emailTitular = emailInPayload;
         }
       }
 
@@ -251,11 +252,11 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
         };
       }
 
-      // Best-effort callback to upstream platform.
+
       const callback = await tryNuvemshopCallback(orgId, req.request_payload ?? {});
 
-      // O art. 12.º, n.º 3 (RGPD): avisar o titular DEPOIS de apagar — e só
-      // fora do Brasil (ver a guarda do país acima).
+
+
       const aviso = avisaTitular
         ? await avisarTitularAposApagamento(admin, {
             organizationId: orgId,
@@ -264,55 +265,55 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
             recebidoEm: new Date(req.received_at),
           })
         : null;
-      // `null` = o aviso não é do país: a chave `art12_notice` não entra nem no
-      // pedido nem na auditoria, e é essa ausência que mantém o Brasil igual à …
+
+
       const art12Notice = aviso ? (aviso.enviado ? "sent" : aviso.motivo) : null;
 
-      // O aviso diz que apagou; o atestado é o PAPEL: datado, com o IP de quem
-      // executou, quem executou e um código de autenticidade.
+
+
       let atestadoDoPedido: AtestadoEmitido | { erro: string } | null = null;
-      const instanteDaExecucao = new Date().toISOString();
+      const instantOfExecution = new Date().toISOString();
       if (avisaTitular) {
         try {
-          const { data: orgLinha } = await admin
+          const { data: orgRow } = await admin
             .from("organizations")
             .select("legal_name, display_name, cnpj, dpo_email, timezone")
             .eq("id", orgId)
             .maybeSingle();
-          const org = orgLinha as {
+          const org = orgRow as {
             legal_name?: string | null;
             display_name?: string | null;
             cnpj?: string | null;
             dpo_email?: string | null;
             timezone?: string | null;
           } | null;
-          const dadosDoAtestado: DadosDoAtestado = {
+          const dataDoAttestation: DadosDoAtestado = {
             request_id: requestId,
             organization_id: orgId,
             organization_name: org?.legal_name ?? org?.display_name ?? "not provided",
             organization_document: org?.cnpj ?? null,
-            // O mesmo piso do relatório do art. 18, II (`lgpd-export-worker.ts`):
-            // sem encarregado no cadastro da organização, vale o da instalação.
+
+
             organization_email:
               org?.dpo_email?.trim() || (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor?.trim() || null,
-            evidencia: evidenciaDoPedido(req.request_payload?.["execucao"], instanteDaExecucao),
+            evidencia: evidenciaDoPedido(req.request_payload?.["execucao"], instantOfExecution),
             escopo: req.scope === "tenant" ? "tenant" : "contact",
             fuso: org?.timezone ?? "America/Sao_Paulo",
           };
-          const emitido = await emitirAtestadoDeAnonimizacao(admin, dadosDoAtestado);
-          atestadoDoPedido = emitido;
+          const emitted = await emitirAtestadoDeAnonimizacao(admin, dataDoAttestation);
+          atestadoDoPedido = emitted;
           await audit({
             action: "lgpd.atestado_emitido",
             organizationId: orgId,
             resourceType: "lgpd_request",
             resourceId: requestId,
             metadata: {
-              codigo: emitido.codigo_curto,
-              algoritmo: emitido.algoritmo,
-              sha256: emitido.sha256,
-              path: emitido.path,
-              escopo: dadosDoAtestado.escopo,
-              origem: dadosDoAtestado.evidencia.origem,
+              codigo: emitted.codigo_curto,
+              algoritmo: emitted.algoritmo,
+              sha256: emitted.sha256,
+              path: emitted.path,
+              escopo: dataDoAttestation.escopo,
+              origem: dataDoAttestation.evidencia.origem,
             },
             bypassedRls: true,
           });
@@ -333,11 +334,11 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
             cascaded_to: cascade.counts,
             media_queued: cascade.mediaPaths.length,
             callback_status: callback.status,
-            // O aviso do art. 12.º é prova do cumprimento, não enfeite: a razão
-            // fica no resultado (`result.art12_notice`), com o POR QUÊ quando não saiu.
+
+
             ...(art12Notice ? { art12_notice: art12Notice } : {}),
-            // O PAPEL do pedido: código de autenticidade, caminho no Storage e
-            // hash do arquivo — ou o motivo de não ter saído.
+
+
             ...(atestadoDoPedido ? { atestado: atestadoDoPedido } : {}),
           },
           cascaded_to: cascade.counts,
@@ -346,7 +347,7 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
         .eq("organization_id", orgId)
         .eq("id", requestId);
 
-      // Domain event — applied (consumed by SLA monitor / dashboards).
+
       await admin.rpc("emit_event" as never, {
         p_event_type: "lgpd.redact_applied",
         p_entity_kind: "lgpd_request",
@@ -361,7 +362,7 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
         p_organization_id: orgId,
       } as never);
 
-      // Request-level audit (cascade RPC already wrote per-contact lgpd.redact_executed).
+
       await audit({
         action: "lgpd.redact_completed",
         organizationId: orgId,
@@ -387,12 +388,12 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
       return { consumer_key: "lgpd-redact-worker.v1", status: "ok", detail: "completed" };
     }
 
-    // TENANT scope (store-level uninstall)
+
     if (scope === "tenant") {
       const progress = readTenantProgress(req.request_payload);
       const aggregate = { contacts: 0, conversations: 0, messages: 0 };
 
-      // Loop until empty batch — each iteration checkpoints progress.
+
       while (true) {
         const { data: batch, error: batchErr } = await admin
           .from("contacts")
@@ -436,7 +437,7 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
 
         progress.batch_offset += rows.length;
 
-        // Persist checkpoint.
+
         const updatedPayload = {
           ...(req.request_payload as Record<string, unknown>),
           progress,
@@ -467,12 +468,12 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
       const callback = await tryNuvemshopCallback(orgId, req.request_payload ?? {});
 
       const failedCount = progress.failed_contacts.length;
-      const finalStatus = failedCount > 0 ? "pending_review" : "completed";
+      const endStatus = failedCount > 0 ? "pending_review" : "completed";
 
       await admin
         .from("lgpd_requests")
         .update({
-          status: finalStatus,
+          status: endStatus,
           completed_at: new Date().toISOString(),
           result: {
             scope: "tenant",

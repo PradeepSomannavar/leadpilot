@@ -48,23 +48,16 @@ interface Props {
   orderBy: ContactOrderBy;
   orderDir: "asc" | "desc";
   onSort: (column: ContactOrderBy) => void;
-  /**
-   * Seleção múltipla (#2484, fatia F3). Quando `onAlternarSelecao` vem, cada
-   * linha ganha a caixa de marcação e a tabela oferece o "selecionar todas" …
-   */
   selecionados?: Set<string>;
   onAlternarSelecao?: (id: string) => void;
   onSelecionarTodosVisiveis?: () => void;
 }
 
-function displayName(c: Contact, t: (texto: string) => string = (texto) => texto): string {
+function displayName(c: Contact, t: (text: string) => string = (textLocal) => textLocal): string {
   return rotuloParaAEquipe(c, t);
 }
 
-/** Hoje/ontem: relativo ("há 2 horas", "ontem"). Mais antigo: data, não dia da semana. */
-// `locale` ANTES de `now`, e não depois: `now` tem default, e um parâmetro
-// obrigatório atrás de um opcional obriga todo chamador a passar os dois.
-function formatUltimaAtividade(iso: string, locale: Locale, now = new Date()): string {
+function formatLastActivity(iso: string, locale: Locale, now = new Date()): string {
   const d = new Date(iso);
   if (isToday(d) || isYesterday(d)) {
     return formatRelative(d, now, { locale: locale });
@@ -122,29 +115,24 @@ export function ContactsTable({
   orderBy,
   orderDir,
   onSort,
-  selecionados,
-  onAlternarSelecao,
-  onSelecionarTodosVisiveis,
+  selecionados: selectedItems,
+  onAlternarSelecao: onToggleSelection,
+  onSelecionarTodosVisiveis: onSelectAllVisibleItems,
 }: Props) {
-  const localeDaData = useLocaleDeData();
+  const localeOfData = useLocaleDeData();
   const t = useT();
-  const orgAtiva = useActiveOrg();
-  const clientesLigado = orgAtiva?.cliente_pela_agenda === true;
-  // O autocompletar de etiquetas do diálogo de edição (issue #2732): o mesmo
-  // vocabulário da ficha.
-  const vocabularioDeEtiquetas = useContactTagVocabulary(orgAtiva?.orgId ?? null);
+  const orgActive = useActiveOrg();
+  const customersEnabled = orgActive?.cliente_pela_agenda === true;
+  const vocabularyOfTags = useContactTagVocabulary(orgActive?.orgId ?? null);
   const del = useDeleteContact();
-  const [alvo, setAlvo] = useState<Contact | null>(null);
-  // Issue #2715 — editar pela linha, sem abrir a ficha. Sem customFieldDefs:
-  const [contatoEmEdicao, setContatoEmEdicao] = useState<Contact | null>(null);
+  const [target, setTarget] = useState<Contact | null>(null);
+  const [contactInEditing, setContactInEditing] = useState<Contact | null>(null);
   const router = useRouter();
   const qc = useQueryClient();
-  // Issue #2382 — seletor de canal ao INICIAR a conversa. O diálogo é o retorno
-  // do hook (nulo quando não há o que escolher), e o que acontece depois de …
   const {
-    iniciarConversa: abrirConversa,
-    abrindo,
-    seletor: seletorDeCanal,
+    iniciarConversa: openConversation,
+    abrindo: opening,
+    seletor: selectorOfChannel,
   } = useConversaNovaComEscolhaDeCanal({
     aoAbrir: async (conversationId) => {
       await qc.invalidateQueries({ queryKey: ["contacts"] });
@@ -152,72 +140,59 @@ export function ContactsTable({
     },
   });
 
-  // Pré-checagem da exclusão (issue #1925): o diálogo "Excluir contato?" avisa
-  // que a Agenda vai barrar ANTES do clique, com a MESMA contagem que o 409 …
-  const alvoId = alvo?.id ?? null;
-  const vinculos = useQuery({
-    queryKey: ["contato-vinculos-para-excluir", alvoId],
-    enabled: alvoId !== null,
+  const targetId = target?.id ?? null;
+  const links = useQuery({
+    queryKey: ["contato-vinculos-para-excluir", targetId],
+    enabled: targetId !== null,
     retry: false,
     queryFn: async () => {
-      if (!alvoId) return { vinculos: [], por_tabela: {} };
-      const corpo = await apiClient.get<{
+      if (!targetId) return { vinculos: [], por_tabela: {} };
+      const body = await apiClient.get<{
         data?: { vinculos: string[]; por_tabela: Record<string, number> };
-      }>(`/api/v1/contacts/${alvoId}/vinculos`);
-      // O MESMO formato do `error.details` do 409: a frase da tela é uma só,
-      // servida pela mesma função dos dois caminhos.
-      return corpo.data ?? { vinculos: [], por_tabela: {} };
+      }>(`/api/v1/contacts/${targetId}/vinculos`);
+      return body.data ?? { vinculos: [], por_tabela: {} };
     },
   });
-  const avisoDeVinculo = alvo ? mensagemDeBloqueioPorVinculo(vinculos.data, t) : null;
+  const noticeOfLink = target ? mensagemDeBloqueioPorVinculo(links.data, t) : null;
 
-  async function iniciarConversa(c: Contact) {
-    if (!c.phone_number || abrindo) return;
-    // O hook decide se há escolha (issue #2382) e faz o POST; quem decide o
-    // destino depois é `aoAbrir`, declarado acima.
-    await abrirConversa({ contact_id: c.id, phone_number: c.phone_number });
+  async function startConversation(c: Contact) {
+    if (!c.phone_number || opening) return;
+    await openConversation({ contact_id: c.id, phone_number: c.phone_number });
   }
 
-  async function confirmarExclusao() {
-    if (!alvo) return;
+  async function confirmDeletion() {
+    if (!target) return;
     try {
-      await del.mutateAsync(alvo.id);
+      await del.mutateAsync(target.id);
       toast.success(t("Contact deleted."));
-      setAlvo(null);
+      setTarget(null);
     } catch {
       // hook handles toast
     }
   }
 
-  // Abaixo de `md` cada linha vira um cartão (só CSS, como o Inbox: o DOM é o
-  // mesmo nas duas larguras).
-  const recuoSobONome = onAlternarSelecao ? "max-md:pl-7.5" : "max-md:pl-0";
+  const indentUnderOName = onToggleSelection ? "max-md:pl-7.5" : "max-md:pl-0";
 
   return (
     <>
     <Table className="max-md:block">
       <TableHeader className="max-md:hidden">
         <TableRow>
-          {/*
-            Cabeça da seleção em lote (#2484, F3): marca de uma vez tudo o que
-            está na tela. Só existe quando a tabela recebe as props de seleção
-            — quem não liga o lote continua com a tabela de sempre.
-          */}
-          {onAlternarSelecao && (
+          {onToggleSelection && (
             <TableHead className="w-[40px]">
               <button
                 type="button"
                 role="checkbox"
                 aria-checked={
-                  selecionados ? contacts.every((c) => selecionados.has(c.id)) : false
+                  selectedItems ? contacts.every((c) => selectedItems.has(c.id)) : false
                 }
                 aria-label={t("Select all visible contacts")}
                 title={t("Select all")}
                 data-testid="selecionar-todos-contatos"
-                onClick={onSelecionarTodosVisiveis}
+                onClick={onSelectAllVisibleItems}
                 className="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground bg-background transition-colors hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent"
               >
-                {selecionados && contacts.every((c) => selecionados.has(c.id)) && (
+                {selectedItems && contacts.every((c) => selectedItems.has(c.id)) && (
                   <Check size={12} weight="bold" aria-hidden />
                 )}
               </button>
@@ -264,18 +239,18 @@ export function ContactsTable({
             key={c.id}
             className="cursor-pointer max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3.5 max-md:px-4 max-md:py-2"
           >
-            {onAlternarSelecao && (
+            {onToggleSelection && (
               <TableCell className="max-md:p-0">
                 <button
                   type="button"
                   role="checkbox"
-                  aria-checked={selecionados?.has(c.id) ?? false}
+                  aria-checked={selectedItems?.has(c.id) ?? false}
                   aria-label={`${t("Select contact")} ${displayName(c, t)}`}
                   data-testid={`selecionar-contato-${c.id}`}
-                  onClick={() => onAlternarSelecao(c.id)}
+                  onClick={() => onToggleSelection(c.id)}
                   className="relative flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground bg-background transition-colors hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent pointer-coarse:before:absolute pointer-coarse:before:-inset-3.5"
                 >
-                  {selecionados?.has(c.id) && <Check size={12} weight="bold" aria-hidden />}
+                  {selectedItems?.has(c.id) && <Check size={12} weight="bold" aria-hidden />}
                 </button>
               </TableCell>
             )}
@@ -291,7 +266,7 @@ export function ContactsTable({
               {c.email ?? "—"}
             </TableCell>
             <TableCell
-              className={`text-muted-foreground max-md:basis-full max-md:py-0 max-md:pr-0 max-md:text-xs ${recuoSobONome}`}
+              className={`text-muted-foreground max-md:basis-full max-md:py-0 max-md:pr-0 max-md:text-xs ${indentUnderOName}`}
             >
               {c.phone_number ? phoneForDisplay(c.phone_number) : "—"}
             </TableCell>
@@ -305,31 +280,18 @@ export function ContactsTable({
               </div>
             </TableCell>
             <TableCell
-              className={`text-muted-foreground text-sm max-md:py-0 max-md:pr-0 max-md:text-xs ${recuoSobONome}`}
+              className={`text-muted-foreground text-sm max-md:py-0 max-md:pr-0 max-md:text-xs ${indentUnderOName}`}
             >
               {c.last_activity_at
-                ? formatUltimaAtividade(c.last_activity_at, localeDaData)
+                ? formatLastActivity(c.last_activity_at, localeOfData)
                 : "—"}
             </TableCell>
             <TableCell className="max-md:min-w-0 max-md:flex-1 max-md:p-0">
               <div className="flex flex-wrap gap-1">
                 {c.is_anonymized && <Badge variant="destructive">{t("Anonymized")}</Badge>}
                 {c.is_blocked && <Badge variant="warning">{t("Blocked")}</Badge>}
-                {/*
-                  Selo "Pessoal" lido da COLUNA, nunca da etiqueta (critério 5):
-                  mesma regra do aviso acima — etiqueta se edita, coluna não.
-                  "Ativo" some junto: pessoal está fora da operação, então
-                  chamar de ativo mentiria na mesma linha em que o selo conta.
-                */}
                 {c.is_personal && <Badge variant="secondary">{t("Personal")}</Badge>}
-                {/*
-                  Lê a COLUNA, nunca a tag, e só com a regra ligada: a tag
-                  `cliente` é removível à mão e pelo PATCH (que substitui `tags`
-                  por inteiro), e um selo que some porque alguém editou
-                  etiquetas mentiria sobre um fato. Desligada, a coluna está
-                  congelada e o selo mentiria do outro lado.
-                */}
-                {clientesLigado && c.first_service_at && (
+                {customersEnabled && c.first_service_at && (
                   <Badge variant="secondary">{t("Client")}</Badge>
                 )}
                 {!c.is_anonymized && !c.is_blocked && !c.is_personal && (
@@ -359,14 +321,12 @@ export function ContactsTable({
                     className="md:h-8 md:w-8"
                     title={t("Start conversation in the Inbox")}
                     aria-label={`${t("Start conversation with")} ${displayName(c, t)} ${t("in the Inbox")}`}
-                    disabled={abrindo}
-                    onClick={() => void iniciarConversa(c)}
+                    disabled={opening}
+                    onClick={() => void startConversation(c)}
                   >
                     <ChatCircle size={16} weight="regular" aria-hidden />
                   </Button>
                 ) : null}
-                {/* Issue #2715 — atalho de edição na linha: o MESMO diálogo da ficha (EditContactDialog), sem formulário novo. A lista já é invalidada pelo useUpdateContact (["contacts"]).
-                    Anonimizado não ganha lápis, como na ficha: o servidor recusa com lgpd_anonymization_irreversible. */}
                 {!c.is_anonymized && (
                   <Button
                     variant="ghost"
@@ -374,7 +334,7 @@ export function ContactsTable({
                     className="md:h-8 md:w-8"
                     title={t("Edit contact")}
                     aria-label={`${t("Edit contact")} ${displayName(c, t)}`}
-                    onClick={() => setContatoEmEdicao(c)}
+                    onClick={() => setContactInEditing(c)}
                   >
                     <PencilSimple size={16} weight="regular" aria-hidden />
                   </Button>
@@ -385,7 +345,7 @@ export function ContactsTable({
                   className="text-muted-foreground hover:text-error-fg md:h-8 md:w-8"
                   title={t("Delete contact")}
                   aria-label={`${t("Delete contact")} ${displayName(c, t)}`}
-                  onClick={() => setAlvo(c)}
+                  onClick={() => setTarget(c)}
                 >
                   <Trash size={16} weight="regular" aria-hidden />
                 </Button>
@@ -396,23 +356,17 @@ export function ContactsTable({
       </TableBody>
     </Table>
 
-    <AlertDialog open={alvo !== null} onOpenChange={(open) => { if (!open) setAlvo(null); }}>
+    <AlertDialog open={target !== null} onOpenChange={(open) => { if (!open) setTarget(null); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("Delete contact?")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {alvo
-              ? `${t("This removes")} ${displayName(alvo, t)} ${t("and the associated conversation, if any. This action can't be undone.")}`
+            {target
+              ? `${t("This removes")} ${displayName(target, t)} ${t("and the associated conversation, if any. This action can't be undone.")}`
               : null}
-            {/*
-              O aviso ANTES do clique (issue #1925): a recusa já nomeava o
-              vínculo, mas só depois que a pessoa tentava. Mesma frase do 409
-              (plural e chave vindos do servidor), e o link vai direto para a
-              Agenda — é lá que o compromisso é cancelado.
-            */}
-            {avisoDeVinculo ? (
+            {noticeOfLink ? (
               <span className="mt-2 block text-sm font-medium text-warning-fg">
-                {avisoDeVinculo}{" "}
+                {noticeOfLink}{" "}
                 <Link href="/app/agenda" className="underline">
                   {t("Open Calendar")}
                 </Link>
@@ -424,7 +378,7 @@ export function ContactsTable({
           <AlertDialogCancel disabled={del.isPending}>{t("Cancel")}</AlertDialogCancel>
           <Button
             variant="destructive"
-            onClick={() => void confirmarExclusao()}
+            onClick={() => void confirmDeletion()}
             disabled={del.isPending}
           >
             {del.isPending ? t("Deleting…") : t("Delete")}
@@ -432,18 +386,15 @@ export function ContactsTable({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-    {/* Issue #2715 — edição pela linha. Montado só com alvo escolhido, no
-        mesmo molde do AlertDialog de exclusão: fechar zera o state. */}
-    {contatoEmEdicao && (
+    {contactInEditing && (
       <EditContactDialog
-        contact={contatoEmEdicao}
+        contact={contactInEditing}
         open
-        onOpenChange={(v) => { if (!v) setContatoEmEdicao(null); }}
-        vocabulario={vocabularioDeEtiquetas.data}
+        onOpenChange={(v) => { if (!v) setContactInEditing(null); }}
+        vocabulario={vocabularyOfTags.data}
       />
     )}
-    {/* Issue #2382 — o seletor de canal, quando há mais de um elegível. */}
-    {seletorDeCanal}
+    {selectorOfChannel}
     </>
   );
 }

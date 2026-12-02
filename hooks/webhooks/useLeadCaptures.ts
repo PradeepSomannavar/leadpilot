@@ -21,7 +21,6 @@ export interface LeadCaptureRow {
   captured_email: string | null;
   fields: Record<string, unknown>;
   utm: Record<string, string>;
-  /** `null` quando não havia proxy à frente — ver lib/http/ip-do-cliente.ts. */
   remote_ip: string | null;
   user_agent: string | null;
   origin: string | null;
@@ -40,7 +39,7 @@ interface ListResponse {
   meta?: { cursor?: string | null; has_more?: boolean };
 }
 
-const POR_PAGINA = "30";
+const PER_PAGE = "30";
 
 export function useLeadCaptures(filters: LeadCaptureFilters) {
   return useInfiniteQuery({
@@ -54,7 +53,7 @@ export function useLeadCaptures(filters: LeadCaptureFilters) {
       if (filters.from) qs.set("from", filters.from);
       if (filters.to) qs.set("to", filters.to);
       if (pageParam) qs.set("cursor", pageParam);
-      qs.set("limit", POR_PAGINA);
+      qs.set("limit", PER_PAGE);
       try {
         return await apiClient.get<ListResponse>(`/api/v1/lead-captures?${qs.toString()}`);
       } catch (err) {

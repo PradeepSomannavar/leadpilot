@@ -10,26 +10,24 @@ vi.mock("./nome-do-atendente", () => ({ nomesDosAtendentes: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ isServiceRoleConfigured: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
-const nomeados = vi.mocked(nomesDosAtendentes);
+const namedItems = vi.mocked(nomesDosAtendentes);
 
-/** Membros de cada org, como `user_organizations` os guarda. */
-const MEMBROS: Record<string, string[]> = { "org-1": ["u-andreia", "u-thamyres", "u-removido"] };
-const filtrosDeOrg: string[] = [];
+const MEMBERS: Record<string, string[]> = { "org-1": ["u-andreia", "u-thamyres", "u-removido"] };
+const filtersOfOrg: string[] = [];
 
-/** Dublê de `from("user_organizations").select().eq(org).in(ids)`. */
-function adminFalso() {
+function adminFake() {
   return {
-    from: (tabela: string) => {
-      expect(tabela).toBe("user_organizations");
+    from: (table: string) => {
+      expect(table).toBe("user_organizations");
       return {
         select: () => ({
-          eq: (coluna: string, orgId: string) => {
-            expect(coluna).toBe("organization_id");
-            filtrosDeOrg.push(orgId);
+          eq: (column: string, orgId: string) => {
+            expect(column).toBe("organization_id");
+            filtersOfOrg.push(orgId);
             return {
               in: async (_c: string, ids: string[]) => ({
                 data: ids
-                  .filter((id) => (MEMBROS[orgId] ?? []).includes(id))
+                  .filter((id) => (MEMBERS[orgId] ?? []).includes(id))
                   .map((user_id) => ({ user_id })),
                 error: null,
               }),
@@ -41,7 +39,7 @@ function adminFalso() {
   };
 }
 
-function linha(over: {
+function row(over: {
   id: string;
   sent_via: SentVia;
   sent_by_user_id: string | null;
@@ -51,11 +49,11 @@ function linha(over: {
 }
 
 beforeEach(() => {
-  filtrosDeOrg.length = 0;
+  filtersOfOrg.length = 0;
   vi.mocked(isServiceRoleConfigured).mockReturnValue(true);
-  vi.mocked(createAdminClient).mockReset().mockReturnValue(adminFalso() as never);
-  nomeados.mockReset();
-  nomeados.mockResolvedValue(
+  vi.mocked(createAdminClient).mockReset().mockReturnValue(adminFake() as never);
+  namedItems.mockReset();
+  namedItems.mockResolvedValue(
     new Map<string, string | null>([
       ["u-andreia", "Andreia Cristina de Souza"],
       ["u-thamyres", "Thamyres"],
@@ -63,115 +61,114 @@ beforeEach(() => {
   );
 });
 
-describe("#4031 — nome de quem enviou, no payload da página", () => {
-  it("duas pessoas da equipe na mesma página saem com nomes distintos", async () => {
-    const pagina = await comNomeDeQuemEnviou([
-      linha({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" }),
-      linha({ id: "m2", sent_via: "user", sent_by_user_id: "u-thamyres" }),
-      linha({ id: "m3", sent_via: "crm", sent_by_user_id: "u-andreia" }),
+describe("#4031 — sender name in page payload", () => {
+  it("Two team members on one page have distinct names", async () => {
+    const page = await comNomeDeQuemEnviou([
+      row({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" }),
+      row({ id: "m2", sent_via: "user", sent_by_user_id: "u-thamyres" }),
+      row({ id: "m3", sent_via: "crm", sent_by_user_id: "u-andreia" }),
     ], "org-1");
 
-    expect(pagina.map((m) => [m.id, m.sent_by_user_name])).toEqual([
+    expect(page.map((m) => [m.id, m.sent_by_user_name])).toEqual([
       ["m1", "Andreia Cristina de Souza"],
       ["m2", "Thamyres"],
       ["m3", "Andreia Cristina de Souza"],
     ]);
   });
 
-  it("UMA leitura por página, com ids DISTINTOS — nunca uma por mensagem", async () => {
+  it("ONE read per page with DISTINCT IDs, never one per message", async () => {
     await comNomeDeQuemEnviou([
-      linha({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" }),
-      linha({ id: "m2", sent_via: "user", sent_by_user_id: "u-andreia" }),
-      linha({ id: "m3", sent_via: "user", sent_by_user_id: "u-thamyres" }),
-      linha({ id: "m4", sent_via: "crm", sent_by_user_id: "u-andreia" }),
+      row({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" }),
+      row({ id: "m2", sent_via: "user", sent_by_user_id: "u-andreia" }),
+      row({ id: "m3", sent_via: "user", sent_by_user_id: "u-thamyres" }),
+      row({ id: "m4", sent_via: "crm", sent_by_user_id: "u-andreia" }),
     ], "org-1");
 
-    expect(nomeados).toHaveBeenCalledOnce();
-    // Uma chamada, com os ids DISTINTOS que passaram pela conferência de membros.
-    expect(nomeados.mock.calls[0]![0]).toBe("org-1");
-    expect(nomeados.mock.calls[0]![1]).toEqual(["u-andreia", "u-thamyres"]);
-    expect(filtrosDeOrg).toEqual(["org-1"]);
+    expect(namedItems).toHaveBeenCalledOnce();
+    expect(namedItems.mock.calls[0]![0]).toBe("org-1");
+    expect(namedItems.mock.calls[0]![1]).toEqual(["u-andreia", "u-thamyres"]);
+    expect(filtersOfOrg).toEqual(["org-1"]);
   });
 
-  it("IA, automação, sistema e celular não pagam lookup e saem com null", async () => {
-    const pagina = await comNomeDeQuemEnviou([
-      linha({ id: "ia", sent_via: "ai", sent_by_user_id: null }),
-      linha({ id: "auto", sent_via: "automation", sent_by_user_id: null }),
-      linha({ id: "sis", sent_via: "system", sent_by_user_id: null }),
-      linha({ id: "cel", sent_via: "external_device", sent_by_user_id: null }),
+  it("AI, automation, system and mobile skip lookups and return null", async () => {
+    const pageLocal = await comNomeDeQuemEnviou([
+      row({ id: "ia", sent_via: "ai", sent_by_user_id: null }),
+      row({ id: "auto", sent_via: "automation", sent_by_user_id: null }),
+      row({ id: "sis", sent_via: "system", sent_by_user_id: null }),
+      row({ id: "cel", sent_via: "external_device", sent_by_user_id: null }),
     ], "org-1");
 
-    expect(nomeados).not.toHaveBeenCalled();
-    expect(pagina.every((m) => m.sent_by_user_name === null)).toBe(true);
+    expect(namedItems).not.toHaveBeenCalled();
+    expect(pageLocal.every((m) => m.sent_by_user_name === null)).toBe(true);
   });
 
-  it("mensagem RECEBIDA do cliente não vira nome de atendente", async () => {
-    const pagina = await comNomeDeQuemEnviou([
-      linha({ id: "in", sent_via: "user", sent_by_user_id: "u-andreia", direction: "inbound" }),
+  it("INBOUND customer messages do not become attendant names", async () => {
+    const pageLocal2 = await comNomeDeQuemEnviou([
+      row({ id: "in", sent_via: "user", sent_by_user_id: "u-andreia", direction: "inbound" }),
     ], "org-1");
 
-    expect(nomeados).not.toHaveBeenCalled();
-    expect(pagina[0]!.sent_by_user_name).toBeNull();
+    expect(namedItems).not.toHaveBeenCalled();
+    expect(pageLocal2[0]!.sent_by_user_name).toBeNull();
   });
 
-  it("página sem nenhuma mensagem de pessoa não faz leitura nenhuma", async () => {
+  it("Pages without human messages perform no reads", async () => {
     expect(await comNomeDeQuemEnviou([], "org-1")).toEqual([]);
-    expect(nomeados).not.toHaveBeenCalled();
+    expect(namedItems).not.toHaveBeenCalled();
   });
 
-  it("nome que o lookup não resolve sai null, sem derrubar a página", async () => {
-    nomeados.mockResolvedValue(new Map());
-    const pagina = await comNomeDeQuemEnviou([
-      linha({ id: "m1", sent_via: "user", sent_by_user_id: "u-removido" }),
+  it("Unresolved lookup names return null without crashing the page", async () => {
+    namedItems.mockResolvedValue(new Map());
+    const pageLocal3 = await comNomeDeQuemEnviou([
+      row({ id: "m1", sent_via: "user", sent_by_user_id: "u-removido" }),
     ], "org-1");
-    expect(pagina[0]!.sent_by_user_name).toBeNull();
+    expect(pageLocal3[0]!.sent_by_user_name).toBeNull();
   });
 
-  it("não muta o array do handler (o mesmo objeto alimenta MCP e invariantes)", async () => {
-    const original = linha({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" });
-    const pagina = await comNomeDeQuemEnviou([original], "org-1");
+  it("Does not mutate the handler array shared with MCP and invariants", async () => {
+    const original = row({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" });
+    const pageLocal4 = await comNomeDeQuemEnviou([original], "org-1");
     expect(original).not.toHaveProperty("sent_by_user_name");
-    expect(pagina[0]).not.toBe(original);
+    expect(pageLocal4[0]).not.toBe(original);
   });
 
-  it("id que não é membro da organização sai sem nome e nem chega ao lookup", async () => {
-    const pagina = await comNomeDeQuemEnviou(
+  it("Nonmember IDs have no names and never reach lookup", async () => {
+    const pageLocal5 = await comNomeDeQuemEnviou(
       [
-        linha({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" }),
-        linha({ id: "m2", sent_via: "user", sent_by_user_id: "u-de-fora" }),
+        row({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" }),
+        row({ id: "m2", sent_via: "user", sent_by_user_id: "u-de-fora" }),
       ],
       "org-1",
     );
 
-    expect(filtrosDeOrg).toEqual(["org-1"]);
-    expect(nomeados).toHaveBeenCalledOnce();
-    expect(nomeados.mock.calls[0]![1]).toEqual(["u-andreia"]);
-    expect(pagina.map((m) => [m.id, m.sent_by_user_name])).toEqual([
+    expect(filtersOfOrg).toEqual(["org-1"]);
+    expect(namedItems).toHaveBeenCalledOnce();
+    expect(namedItems.mock.calls[0]![1]).toEqual(["u-andreia"]);
+    expect(pageLocal5.map((m) => [m.id, m.sent_by_user_name])).toEqual([
       ["m1", "Andreia Cristina de Souza"],
       ["m2", null],
     ]);
   });
 
-  it("a conferência usa a organização recebida: membro de outra org sai sem nome", async () => {
-    const pagina = await comNomeDeQuemEnviou(
-      [linha({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" })],
+  it("Uses the supplied organization; another organization's members have no name", async () => {
+    const pageLocal6 = await comNomeDeQuemEnviou(
+      [row({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" })],
       "org-2",
     );
 
-    expect(filtrosDeOrg).toEqual(["org-2"]);
-    expect(nomeados).not.toHaveBeenCalled();
-    expect(pagina[0]!.sent_by_user_name).toBeNull();
+    expect(filtersOfOrg).toEqual(["org-2"]);
+    expect(namedItems).not.toHaveBeenCalled();
+    expect(pageLocal6[0]!.sent_by_user_name).toBeNull();
   });
 
-  it("sem service role não há leitura nenhuma e o rótulo cai em Atendente", async () => {
+  it("Without service role, performs no reads and falls back to attendant label", async () => {
     vi.mocked(isServiceRoleConfigured).mockReturnValue(false);
-    const pagina = await comNomeDeQuemEnviou(
-      [linha({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" })],
+    const pageLocal7 = await comNomeDeQuemEnviou(
+      [row({ id: "m1", sent_via: "user", sent_by_user_id: "u-andreia" })],
       "org-1",
     );
 
     expect(createAdminClient).not.toHaveBeenCalled();
-    expect(nomeados).not.toHaveBeenCalled();
-    expect(pagina[0]!.sent_by_user_name).toBeNull();
+    expect(namedItems).not.toHaveBeenCalled();
+    expect(pageLocal7[0]!.sent_by_user_name).toBeNull();
   });
 });

@@ -22,9 +22,9 @@ const ORG = "22222222-2222-4222-8222-222222222222";
 const XISTAO: PerfilDoPais = {
   codigo: "XI",
   nome: "Xistão",
-  // País sintético declara os SEUS rótulos de organização (#1946, item 4).
+
   empresa: { rotuloNomeLegal: "Razão do Xistão", rotuloNumero: "Registro do Xistão" },
-  // País sintético declara os SEUS papéis legais (#2344).
+
   papel: { controlador: "Controlador do Xistão", encarregado: "Encarregado do Xistão" },
   documento: {
     rotulo: "Bilhete",
@@ -33,8 +33,8 @@ const XISTAO: PerfilDoPais = {
     mensagemInvalido: "Bilhete inválido",
     confereDigito: false,
     apelidosDoCabecalho: ["bilhete"],
-    valida: (valor) => /^\d{9}[A-Z]{2}\d{3}$/.test(valor),
-    normaliza: (valor) => valor.toUpperCase().replace(/[^0-9A-Z]/g, ""),
+    valida: (value) => /^\d{9}[A-Z]{2}\d{3}$/.test(value),
+    normaliza: (value) => value.toUpperCase().replace(/[^0-9A-Z]/g, ""),
   },
   telefoneExemplo: "+999000000000",
   idioma: "xi-XI",
@@ -54,9 +54,9 @@ const XISTAO: PerfilDoPais = {
 const REVISADOLANDIA: PerfilDoPais = {
   codigo: "RV",
   nome: "Revisadolândia",
-  // País sintético declara os SEUS rótulos de organização (#1946, item 4).
+
   empresa: { rotuloNomeLegal: "Razão de Revisadolândia", rotuloNumero: "Registro de Revisadolândia" },
-  // País sintético declara os SEUS papéis legais (#2344).
+
   papel: { controlador: "Controlador de Revisadolândia", encarregado: "Encarregado de Revisadolândia" },
   documento: {
     rotulo: "Document",
@@ -65,8 +65,8 @@ const REVISADOLANDIA: PerfilDoPais = {
     mensagemInvalido: "Documento inválido",
     confereDigito: false,
     apelidosDoCabecalho: ["documento"],
-    valida: (valor) => /^\d{9}$/.test(valor),
-    normaliza: (valor) => valor.replace(/\D/g, ""),
+    valida: (value) => /^\d{9}$/.test(value),
+    normaliza: (value) => value.replace(/\D/g, ""),
   },
   telefoneExemplo: "+999000000000",
   idioma: "rv-RV",
@@ -76,13 +76,13 @@ const REVISADOLANDIA: PerfilDoPais = {
   padroesDePii: [],
 };
 
-/** O mínimo de banco que `perfilDaOrganizacao` usa: uma leitura com `maybeSingle`. */
-function bancoQueResponde(resposta: { data?: unknown; error?: unknown }) {
+
+function databaseThatResponde(answer: { data?: unknown; error?: unknown }) {
   return {
     from: vi.fn(() => ({
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn(async () => resposta),
+      maybeSingle: vi.fn(async () => answer),
     })),
   } as never;
 }
@@ -98,102 +98,102 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("o país da organização, com o Brasil como padrão", () => {
-  it("coluna nula, vazia ou ausente é o Brasil de quem já instalou", () => {
+describe("the country of the organization, with Brazil as the default", () => {
+  it("Null, empty or missing column is the Brazil of those who have already installed", () => {
     expect(PAIS_PADRAO).toBe("BR");
     expect(perfilDoPais(null).codigo).toBe("BR");
     expect(perfilDoPais(undefined).codigo).toBe("BR");
     expect(perfilDoPais("").codigo).toBe("BR");
   });
 
-  it("código em minúsculas ou com espaço em volta é o mesmo país", () => {
+  it("code in lowercase or with space around it is the same country", () => {
     expect(perfilDoPais(" br ").codigo).toBe("BR");
     expect(perfilDoPais("xi").nome).toBe("Xistão");
   });
 
-  it("país conhecido devolve o perfil DELE, não o padrão", () => {
+  it("known country returns HIS profile, not the default", () => {
     expect(perfilDoPais("XI").documento.rotulo).toBe("Bilhete");
   });
 
-  it("país desconhecido degrada para o Brasil — nunca para um perfil vazio", () => {
+  it("unknown country degrades to Brazil — never to an empty profile", () => {
     const perfil = perfilDoPais("ZZ");
     expect(perfil.codigo).toBe("BR");
     expect(perfil.documento.valida("529.982.247-25")).toBe(true);
   });
 });
 
-describe("a régua para um país entrar (issue #1033)", () => {
-  it("país com citação NÃO revisada não é oferecido ao operador", () => {
+describe("the rule for a country to enter (issue #1033)", () => {
+  it("country with NON-revised citation is not offered to the operator", () => {
     expect(paisesOferecidos().some((p) => p.codigo === "XI")).toBe(false);
   });
 
-  it("país com a citação revisada entra na lista que o seletor mostra", () => {
+  it("country with the revised citation enters the list that the selector shows", () => {
     expect(paisesOferecidos().map((p) => p.codigo)).toContain("RV");
   });
 
-  it("perfil sem lei revisada não cita lei nenhuma — nem a brasileira", () => {
+  it("profile without revised law does not cite any law — not even the Brazilian one", () => {
     expect(citacaoDaLei(XISTAO)).toBeNull();
     expect(citacaoDaLei({ ...XISTAO, lei: null })).toBeNull();
   });
 
-  it("o Brasil cita a LGPD com o artigo do direito de acesso", () => {
-    const citacao = citacaoDaLei(perfilDoPais("BR"));
-    expect(citacao).toContain("LGPD");
-    expect(citacao).toContain("13.709");
-    expect(citacao).toContain("18");
+  it("Brazil cites the LGPD with the article on the right of access", () => {
+    const citation = citacaoDaLei(perfilDoPais("BR"));
+    expect(citation).toContain("LGPD");
+    expect(citation).toContain("13.709");
+    expect(citation).toContain("18");
   });
 });
 
-describe("o documento do titular é o do país", () => {
-  it("o Brasil continua conferindo o dígito verificador (sem regressão)", () => {
+describe("the holder's document is that of the country", () => {
+  it("Brazil continues to check the check digit (without regression)", () => {
     expect(isValidCpf("529.982.247-25")).toBe(true);
     expect(isValidCpf("52998224725")).toBe(true);
     expect(isValidCpf("52998224724")).toBe(false);
     expect(isValidCpf("111.111.111-11")).toBe(false);
   });
 
-  it("país sem checksum público valida FORMA e diz isso na mensagem", () => {
+  it("country without public checksum validates FORM and says so in the message", () => {
     expect(XISTAO.documento.confereDigito).toBe(false);
     expect(XISTAO.documento.valida("123456789XI000")).toBe(true);
     expect(XISTAO.documento.valida("123456789")).toBe(false);
     expect(XISTAO.documento.regra).toContain("não confere dígito verificador");
   });
 
-  it("a normalização é a do país (o valor gravado não é decidido pela planilha)", () => {
+  it("the normalization is that of the country (the recorded value is not decided by the spreadsheet)", () => {
     expect(XISTAO.documento.normaliza("123.456.789-xi-000")).toBe("123456789XI000");
     expect(perfilDoPais("BR").documento.normaliza("529.982.247-25")).toBe("52998224725");
   });
 });
 
-describe("perfilDaOrganizacao — a leitura e a degradação com rastro", () => {
-  it("lê o país declarado na linha da organização", async () => {
-    const perfil = await perfilDaOrganizacao(bancoQueResponde({ data: { country: "XI" }, error: null }), ORG);
+describe("profileOfOrganization — reading and degradation with a trace", () => {
+  it("reads the country declared in the organization line", async () => {
+    const perfil = await perfilDaOrganizacao(databaseThatResponde({ data: { country: "XI" }, error: null }), ORG);
     expect(perfil.codigo).toBe("XI");
   });
 
-  it("organização sem país é o Brasil, sem alarde", async () => {
-    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
-    const perfil = await perfilDaOrganizacao(bancoQueResponde({ data: { country: null }, error: null }), ORG);
+  it("organization without a country is Brazil, without fanfare", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const perfil = await perfilDaOrganizacao(databaseThatResponde({ data: { country: null }, error: null }), ORG);
     expect(perfil.codigo).toBe("BR");
-    expect(erro).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
   });
 
-  it("leitura que falha cai no Brasil e deixa rastro — nunca derruba o cadastro", async () => {
-    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("reading that fails falls in Brazil and leaves a trace — never removes the registration", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const perfil = await perfilDaOrganizacao(
-      bancoQueResponde({ data: null, error: { message: "RLS negou a leitura" } }),
+      databaseThatResponde({ data: null, error: { message: "RLS negou a leitura" } }),
       ORG,
     );
     expect(perfil.codigo).toBe("BR");
-    expect(erro).toHaveBeenCalledWith(
+    expect(error).toHaveBeenCalledWith(
       "[perfil-do-pais] caiu no padrão",
       expect.objectContaining({ orgId: ORG, motivo: "RLS negou a leitura" }),
     );
   });
 
-  it("país conhecido mas sem perfil revisado cai no Brasil e avisa o Sentry", async () => {
+  it("known country but without revised profile falls into Brazil and notifies Sentry", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const perfil = await perfilDaOrganizacao(bancoQueResponde({ data: { country: "ZZ" }, error: null }), ORG);
+    const perfil = await perfilDaOrganizacao(databaseThatResponde({ data: { country: "ZZ" }, error: null }), ORG);
     expect(perfil.codigo).toBe("BR");
     await vi.waitFor(() => {
       expect(Sentry.captureMessage).toHaveBeenCalledWith(
@@ -204,32 +204,32 @@ describe("perfilDaOrganizacao — a leitura e a degradação com rastro", () => 
   });
 });
 
-describe("o anonimizador segue o país (a costura do RAG)", () => {
-  it("sem perfil declarado, valem os padrões do Brasil", () => {
+describe("the anonymizer follows the country (the RAG seam)", () => {
+  it("without a declared profile, Brazilian standards apply", () => {
     expect(padroesDePii().map((p) => p.tipo)).toEqual(["cpf", "cep", "email", "phone"]);
     expect(anonymize("CPF 529.982.247-25").anonymized).toContain("[CPF]");
   });
 
-  it("o documento do país entra ANTES dos universais", () => {
+  it("the country's document comes in BEFORE the universal ones", () => {
     expect(padroesDePii([XISTAO]).map((p) => p.tipo)).toEqual(["bilhete", "email", "phone"]);
   });
 
-  it("o padrão do país redige o documento DELE — o que antes passava inteiro", () => {
+  it("the country's standard writes HIS document — what previously passed in its entirety", () => {
     const { anonymized, hits } = anonymize("segue o bilhete 123456789XI000", padroesDePii([XISTAO]));
     expect(anonymized).toContain("[BILHETE]");
     expect(anonymized).not.toContain("123456789XI000");
     expect(hits).toContainEqual({ type: "bilhete", original: "123456789XI000", replacement: "[BILHETE]" });
   });
 
-  it("os universais acompanham qualquer país", () => {
+  it("universals follow any country", () => {
     const { anonymized } = anonymize("fala com ana@example.com", padroesDePii([XISTAO]));
     expect(anonymized).toContain("[EMAIL]");
   });
 
-  it("a guarda de vazamento olha a MESMA lista que anonimizou", () => {
-    const padroes = padroesDePii([XISTAO]);
-    expect(detectResidualPii("ainda tem 123456789XI000 aqui", padroes)).toBe("bilhete");
-    expect(detectResidualPii("nem documento, nem e-mail", padroes)).toBeNull();
+  it("the leak guard looks at the SAME list that anonymized", () => {
+    const patterns = padroesDePii([XISTAO]);
+    expect(detectResidualPii("ainda tem 123456789XI000 aqui", patterns)).toBe("bilhete");
+    expect(detectResidualPii("nem documento, nem e-mail", patterns)).toBeNull();
     expect(detectResidualPii("CPF 52998224725", padroesDePii())).toBe("cpf");
   });
 });

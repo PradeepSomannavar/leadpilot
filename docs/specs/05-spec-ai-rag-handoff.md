@@ -1,9 +1,9 @@
 ---
-title: Spec Técnica 05 — IA Conversacional + RAG + Sentiment + Handoff
+title: Technical Spec 05 — Conversational AI + RAG + Sentiment + Handoff
 parent: 05-prd-ai-rag-handoff.md
 depends_on: 01-spec-platform-base.md, 02-spec-customer-360.md, 03-spec-whatsapp-waha.md, 04-spec-pipeline-attendance.md
 version: 0.1
-status: em revisão
+status: under review
 date: 2026-04-28
 owner: Rafael Melgaço
 referencia_arquitetural: docs/research/reference-synthesis.md
@@ -11,43 +11,43 @@ referencia_arquitetural: docs/research/reference-synthesis.md
 
 # Spec 05 — IA Conversacional + RAG + Sentiment + Handoff
 
-> Detalhamento técnico da camada de IA do DeskcommCRM. Define schema SQL completo das tabelas `ai_*`, pipeline de ingestão das 4 fontes de RAG, roteamento da chamada do bot via Vercel AI SDK + AI Gateway, sentiment detection paralelo, 4 gatilhos de handoff, guardrails declarativos e prompts canônicos em PT-BR. Esta spec assume a fundação herdada (event_log, RLS, audit, polimorfismo de activities) das specs 01–04.
+> Technical details of the DeskcommCRM AI layer. Defines complete SQL schema for `ai_*` tables, ingestion pipeline for 4 RAG sources, bot call routing via Vercel AI SDK + AI Gateway, parallel sentiment detection, 4 handoff triggers, declarative guardrails and canonical prompts in PT-BR. This spec assumes the foundation inherited (event_log, RLS, audit, activity polymorphism) from specs 01–04.
 
 ---
 
-## 1. Visão Geral
+## 1. Overview
 
-A camada de IA é um conjunto de **workers idempotentes** acoplados ao `event_log` (doutrina §2: trigger nunca faz HTTP), consumindo eventos `message.received` e produzindo `message.sent`/`activity.recorded`. Ela é **stateless por chamada** (todo contexto é montado a cada inbound) e **stateful por base de conhecimento** (RAG versionada por tenant). Três caminhos paralelos disparam ao receber inbound:
+The AI layer is a set of **idempotent workers** coupled to `event_log` (doctrine §2: trigger never does HTTP), consuming events `message.received` and producing `message.sent`/`activity.recorded`. It is **stateless per call** (all context is assembled with each inbound) and **stateful per knowledge base** (RAG versioned per tenant). Three parallel paths fire when receiving inbound:
 
-1. **Triagem síncrona pré-bot** — regex de pedido explícito (G1) e regex de fraude/jurídico (G4 parcial). Roda em <50ms; se hit, dispara handoff e bypassa bot.
-2. **Bot path** — montagem de contexto, RAG retrieval, invocação Sonnet 4.6, validação de guardrails, persistência. Alvo <3s p95.
-3. **Sentiment path** — invocação paralela Haiku 4.5, persistência em `messages.metadata.sentiment_score`, avaliação de threshold pra G2. Alvo <2s p95, fora do path crítico.
+1. **Pre-bot synchronous screening** — explicit request regex (G1) and fraud/legal regex (partial G4). Runs in <50ms; if hit, triggers handoff and bypasses the bot.
+2. **Bot path** — context assembly, RAG retrieval, Sonnet 4.6 invocation, guardrails validation, persistence. Target <3s p95.
+3. **Sentiment path** — Haiku 4.5 parallel invocation, persistence at `messages.metadata.sentiment_score`, threshold evaluation for G2. Target <2s p95, off critical path.
 
-Princípios não-negociáveis:
+Non-negotiable principles:
 
-- **Strings de modelo, não imports** — `"anthropic/claude-sonnet-4-6"` resolve via Vercel AI Gateway. Nunca `import { Anthropic } from "@anthropic-ai/sdk"`.
-- **Isolamento cross-tenant rígido** — toda query no vector store filtra `organization_id` em camada programática (defesa em profundidade) + RLS no Postgres.
-- **Defesa em profundidade nos guardrails** — instrução no system prompt + validador programático pós-resposta. Modelo pode ignorar prompt; validador intercepta.
-- **Fail-graceful** — vector store down → bot continua sem RAG (maior chance de handoff por incerteza). Sentiment worker down → bot funciona normalmente, threshold G2 simplesmente não dispara.
-- **Custo controlado** — orçamento por tenant com alarme 80% e ação configurável em 100%; observability via AI Gateway.
+- **Model strings, don't import** — `"anthropic/claude-sonnet-4-6"` resolves via Vercel AI Gateway. Never `import { Anthropic } from "@anthropic-ai/sdk"`.
+- **Strict cross-tenant isolation** — every query in the vector store filters `organization_id` in the programmatic layer (defense in depth) + RLS in Postgres.
+- **Defense in depth on guardrails** — instruction in system prompt + programmatic post-response validator. Model can ignore prompt; validator intercepts.
+- **Fail-graceful** — vector store down → bot continues without RAG (higher chance of handoff due to uncertainty). Sentiment worker down → bot works normally, G2 threshold simply does not fire.
+- **Controlled cost** — budget per tenant with 80% alarm and configurable action at 100%; observability via AI Gateway.
 
-Esta spec cobre apenas o lado IA. Captura/envio físico WhatsApp está na spec 03; UI de fila e roteamento humano está na spec 04; sync de catálogo Nuvemshop está na spec 06.
+This spec only covers the AI side. Physical capture/sending WhatsApp is in spec 03; Queue and human routing UI is in spec 04; catalog sync Nuvemshop is in spec 06.
 
 ---
 
-## 2. Stack & Decisões
+## 2. Stack & Decisions
 
 ### 2.1 Vercel AI SDK v6 + AI Gateway
 
-Toda chamada LLM passa pelo **Vercel AI Gateway** (https://vercel.com/docs/ai-gateway). Razões:
+Every LLM call goes through the **Vercel AI Gateway** (https://vercel.com/docs/ai-gateway). Reasons:
 
-- **Provider routing por string**: `"anthropic/claude-sonnet-4-6"`, `"anthropic/claude-haiku-4-5"`, `"openai/gpt-4.1"`. Sem lock-in de SDK.
-- **Fallback automático** Anthropic → OpenAI configurado no Gateway (transparente pra app).
-- **Observability nativa** — tokens/latência/custo por request com tag `tenant_id`.
-- **Zero data retention** configurável por tenant via header `X-AI-Gateway-Zero-Retention: true`.
-- **Pin de versão** controlado no Gateway (mitiga Risco A6).
+- **Provider routing by string**: `"anthropic/claude-sonnet-4-6"`, `"anthropic/claude-haiku-4-5"`, `"openai/gpt-4.1"`. No SDK lock-in.
+- **Automatic fallback** Anthropic → OpenAI configured on the Gateway (transparent to the app).
+- **Native Observability** — tokens/latency/cost per request with tag `tenant_id`.
+- **Zero data retention** configurable per tenant via header `X-AI-Gateway-Zero-Retention: true`.
+- **Version pin** controlled on Gateway (mitigates Risk A6).
 
-**Padrão de uso (TypeScript)**:
+**Usage pattern (TypeScript)**:
 
 ```ts
 import { streamText, generateText, generateObject, embed } from "ai";
@@ -67,48 +67,48 @@ const result = await streamText({
 });
 ```
 
-**Anti-pattern proibido**: `import Anthropic from "@anthropic-ai/sdk"`. PR é rejeitado.
+**Anti-pattern prohibited**: `import Anthropic from "@anthropic-ai/sdk"`. PR is rejected.
 
 ### 2.2 Modelos
 
 | Uso | Modelo | Justificativa |
 |---|---|---|
 | Resposta principal do bot | `anthropic/claude-sonnet-4-6` | Qualidade PT-BR + tool use + steerability via system prompt |
-| Sentiment binário | `anthropic/claude-haiku-4-5` | Latência <1s, custo ~10× menor que Sonnet, suficiente pra binário |
-| Triagem secundária / classificação | `anthropic/claude-haiku-4-5` | Idem |
-| Modo throttle (orçamento 100%) | `anthropic/claude-haiku-4-5` | Degrada qualidade controlando custo |
+| Binary sentiment | `anthropic/claude-haiku-4-5` | Latency <1s, cost ~10× lower than Sonnet, sufficient for binary |
+| Secondary screening/classification | `anthropic/claude-haiku-4-5` | Ditto |
+| Throttle mode (100% budget) | `anthropic/claude-haiku-4-5` | Degrades quality by controlling cost |
 | Embeddings | `openai/text-embedding-3-small` | Custo $0.02/1M tokens, 1536-dim, bom em PT-BR; via AI Gateway |
 
-### 2.3 Vector Store: pgvector vs Supabase Vector — DECISÃO
+### 2.3 Vector Store: pgvector vs Supabase Vector — DECISION
 
-**Decisão: pgvector**, no mesmo Postgres do CRM.
+**Decision: pgvector**, in the same Postgres as the CRM.
 
-**Razões**:
+**Reasons**:
 
-1. **Menor lock-in** — Supabase Vector é wrapper proprietário sobre pgvector com APIs específicas; pgvector é o padrão Postgres aberto, portável pra qualquer Postgres (RDS, Cloud SQL, self-hosted).
-2. **RLS unificada** — `kb_chunks` herda o mesmo modelo de `fn_user_org_ids()` das outras tabelas. Sem ponte de auth entre serviços.
-3. **Joins triviais** — `kb_chunks JOIN ai_knowledge_sources JOIN ai_agents` numa query só, sem RPC.
-4. **Custo previsível** — extension grátis no Supabase Postgres; sem billing separado.
-5. **Trade-off aceito** — DX um pouco mais crua (queries SQL direto vs API REST) é pago pelo controle fino e pela ausência de surpresa de pricing.
+1. **Minor lock-in** — Supabase Vector is proprietary wrapper over pgvector with specific APIs; pgvector is the open Postgres standard, portable to any Postgres (RDS, Cloud SQL, self-hosted).
+2. **Unified RLS** — `kb_chunks` inherits the same model from `fn_user_org_ids()` as the other tables. No auth bridge between services.
+3. **Trivial joins** — `kb_chunks JOIN ai_knowledge_sources JOIN ai_agents` in a single query, without RPC.
+4. **Predictable cost** — free extension at Supabase Postgres; no separate billing.
+5. **Trade-off accepted** — DX a little more crude (direct SQL queries vs REST API) is paid for by fine control and the absence of pricing surprises.
 
-**Configuração**: extension `vector` habilitada via migration. Embedding model fixado em 1536-dim (text-embedding-3-small). Index inicial `ivfflat` (lists=100); migrar pra `hnsw` quando volume passar de 100k chunks por tenant (decisão revisitada na §15.2).
+**Configuration**: extension `vector` enabled via migration. Embedding model set to 1536-dim (text-embedding-3-small). Initial index `ivfflat` (lists=100); migrate to `hnsw` when volume exceeds 100k chunks per tenant (decision revisited in §15.2).
 
 ### 2.4 Embeddings: text-embedding-3-small
 
-Default. Razões: barato ($0.02/1M tokens; <$1/mês pra tenant médio com 10k chunks), 1536-dim cabem confortável em ivfflat, qualidade PT-BR comprovada em benchmarks internos da OpenAI. Voyage `voyage-3-large` é opção pós-MVP se qualidade PT-BR provar insuficiente — migração custa só re-indexação total (operação de horas, não dias).
+Default. Reasons: cheap ($0.02/1M tokens; <$1/month for average tenant with 10k chunks), 1536-dim fits comfortably in ivfflat, PT-BR quality proven in OpenAI's internal benchmarks. Voyage `voyage-3-large` is a post-MVP option if PT-BR quality proves insufficient — migration only costs total re-indexing (operation lasting hours, not days).
 
-### 2.5 Outras dependências
+### 2.5 Other dependencies
 
-- **PDF parsing**: `pdfjs-dist` (build `legacy`), engine única. Já houve um `pdf-parse` como primária "com fallback pdfjs-dist", mas não eram duas engines: o `pdf-parse@1` vendoriza o próprio pdf.js da Mozilla (v1.10.100, de 2018) e era o mesmo motor duas vezes, com a cópia velha rodando primeiro — e falhando (issue #238). Para saber o que está instalado hoje, `grep pdf package.json`.
-- **Markdown chunking**: `unified` + `remark-parse` pra respeitar headings.
-- **Tokenizer pra contagem**: `gpt-tokenizer` (compatível com cl100k_base; aproximação suficiente).
-- **PII detection**: regex próprias (CPF, telefone E.164, email, CEP) + lista de nomes próprios PT-BR (heurística).
+- **PDF parsing**: `pdfjs-dist` (build `legacy`), single engine. There was already a `pdf-parse` as a primary "with fallback pdfjs-dist", but there were not two engines: `pdf-parse@1` vendorsize Mozilla's own pdf.js (v1.10.100, from 2018) and it was the same engine twice, with the old copy running first — and failing (issue #238). To find out what's installed today, `grep pdf package.json`.
+- **Markdown chunking**: `unified` + `remark-parse` to respect headings.
+- **Tokenizer for counting**: `gpt-tokenizer` (compatible with cl100k_base; close enough).
+- **PII detection**: proper regex (CPF, E.164 phone, email, CEP) + list of PT-BR proper names (heuristic).
 
 ---
 
-## 3. Schema SQL
+## 3. SQL schema
 
-Todas as tabelas tenant-aware têm `organization_id uuid not null references organizations(id) on delete cascade` e RLS habilitada com policy `tenant_isolation_<tabela>_all` baseada em `fn_user_org_ids()` (regra T-01).
+All tenant-aware tables have `organization_id uuid not null references organizations(id) on delete cascade` and RLS enabled with policy `tenant_isolation_<tabela>_all` based on `fn_user_org_ids()` (T-01 rule).
 
 ### 3.1 `ai_agents`
 
@@ -169,9 +169,9 @@ create trigger trg_ai_agents_audit
 ```
 
 **Notas**:
-- `is_default=true` único por tenant via partial unique index (regra: 1 tenant tem N agents mas só 1 default; MVP usa só o default).
-- Mudanças de `system_prompt`, `guardrails`, `is_active`, `config` auditadas via `trg_ai_agents_audit` (regra IA-cross com Sub-PRD 01 §3.5).
-- `model` pode ser sobrescrito (ex: tenant rodando experimento com Sonnet 4.7) sem mudar código.
+- `is_default=true` unique per tenant via partial unique index (rule: 1 tenant has N agents but only 1 default; MVP uses only the default).
+- Changes of `system_prompt`, `guardrails`, `is_active`, `config` audited via `trg_ai_agents_audit` (IA-cross rule with Sub-PRD 01 §3.5).
+- `model` can be overwritten (e.g. tenant running experiment with Sonnet 4.7) without changing code.
 
 ### 3.2 `ai_knowledge_sources`
 
@@ -212,7 +212,7 @@ create policy tenant_isolation_ai_knowledge_sources_all on public.ai_knowledge_s
 ```
 
 **Notas**:
-- Unique parcial: 1 source ativo por tipo por agent. Pra trocar política, marca antiga `is_active=false` e cria nova ativa (mantém histórico).
+- Unique partial: 1 active source per type per agent. To change policy, mark old `is_active=false` and create a new active one (keeps history).
 
 ### 3.3 `ai_chunks`
 
@@ -260,9 +260,9 @@ create policy tenant_isolation_ai_chunks_all on public.ai_chunks for all
 ```
 
 **Notas**:
-- `vector(1536)` casa com text-embedding-3-small. Se trocar pra Voyage 1024 ou outro, exige migration + re-embedding total.
-- Decisão **ivfflat vs hnsw**: ivfflat é mais rápido pra criar (segundos), hnsw tem recall melhor mas custa memória/build. MVP escolhe ivfflat com `lists=100` (boa pra 1k–100k vetores). Quando algum tenant passar 100k, criar índice hnsw separado por tenant via partial index ou migrar coleção.
-- Pós-criação rodar `ANALYZE ai_chunks` pra atualizar planner.
+- `vector(1536)` matches text-embedding-3-small. Switching to Voyage 1024 or another model requires a migration + full re-embedding.
+- Decision **ivfflat vs hnsw**: ivfflat is faster to create (seconds), hnsw has better recall but costs memory/build. MVP chooses ivfflat with `lists=100` (good for 1k–100k vectors). When a tenant passes 100k, create a separate hnsw index per tenant via partial index or migrate collection.
+- Post-creation run `ANALYZE ai_chunks` to update planner.
 
 ### 3.4 `ai_knowledge_versions`
 
@@ -297,8 +297,8 @@ create policy tenant_isolation_ai_kbv_all on public.ai_knowledge_versions for al
 ```
 
 **Notas**:
-- Re-indexação cria nova versão; ativação é swap atômico (`update ... set is_active=true where id=$1; update ... set is_active=false where agent_id=$2 and id<>$1`). Rollback = reativar versão anterior.
-- `ai_chunks.kb_version_id` aponta pra versão; chunks de versões inativas ficam até purge (worker `kb-prune` mantém últimas 3 versões).
+- Re-indexing creates new version; activation is atomic swap (`update ... set is_active=true where id=$1; update ... set is_active=false where agent_id=$2 and id<>$1`). Rollback = reactivate previous version.
+- `ai_chunks.kb_version_id` points to version; chunks of inactive versions remain until purged (worker `kb-prune` keeps the last 3 versions).
 
 ### 3.5 `ai_invocations`
 
@@ -348,11 +348,11 @@ create policy tenant_isolation_ai_invocations_all on public.ai_invocations for a
 ```
 
 **Notas**:
-- Insert fire-and-forget (worker faz `void` na promessa). Falha de log nunca bloqueia resposta ao cliente.
-- `prompt_blob_path`/`response_blob_path` apontam pra `ai-logs` bucket privado; download requer role admin do tenant + audit (regra L-06).
-- Custo é calculado a partir de `ai_pricing` table (§3.6).
+- Insert fire-and-forget (worker does `void` on the promise). Log failure never blocks response to the client.
+- `prompt_blob_path`/`response_blob_path` point to the private `ai-logs` bucket; download requires the tenant admin role + audit (rule L-06).
+- Cost is calculated from `ai_pricing` table (§3.6).
 
-### 3.6 `ai_pricing` (global, não tenant-aware)
+### 3.6 `ai_pricing` (global, not tenant-aware)
 
 ```sql
 create table public.ai_pricing (
@@ -372,7 +372,7 @@ insert into public.ai_pricing (model, prompt_cents_per_million_tokens, completio
   ('openai/text-embedding-3-small', null, null, 2.00);
 ```
 
-Sem RLS (leitura pública por todos os tenants; escrita só por DBA via migration).
+No RLS (publicly readable by all tenants; written only by DBA via migration).
 
 ### 3.7 `ai_budgets`
 
@@ -399,7 +399,7 @@ create policy tenant_isolation_ai_budgets_all on public.ai_budgets for all
   with check (organization_id in (select organization_id from public.fn_user_org_ids()));
 ```
 
-### 3.8 Indexes globais e extensions
+### 3.8 Global indexes and extensions
 
 ```sql
 -- Garantir que extensions existem
@@ -410,9 +410,9 @@ create extension if not exists pgcrypto;
 
 ---
 
-## 4. Pipeline de Ingestão
+## 4. Ingestion Pipeline
 
-Quatro fontes feedam o vector store. Todas seguem o mesmo loop genérico:
+Four sources feed the vector store. They all follow the same generic loop:
 
 ```
 [gatilho] → emit event_log(`kb_source.changed`) → worker `kb-reindex`
@@ -422,7 +422,7 @@ Quatro fontes feedam o vector store. Todas seguem o mesmo loop genérico:
 
 ### 4.1 FAQ manual
 
-**Gatilho**: admin edita FAQ na UI (`POST /api/v1/ai/faq` ou `PATCH /api/v1/ai/faq/:id`). Cada item tem `{ id, question, answer, tags[], locale }`.
+**Trigger**: an admin edits the FAQ in the UI (`POST /api/v1/ai/faq` or `PATCH /api/v1/ai/faq/:id`). Each item has `{ id, question, answer, tags[], locale }`.
 
 **Pipeline**:
 
@@ -441,11 +441,11 @@ export async function POST(req: Request) {
 }
 ```
 
-**Chunker**: cada item FAQ é 1 chunk (formato: `Pergunta: ...\nResposta: ...\nTags: ...`). Sem overlap (FAQ é auto-contida).
+**Chunker**: each FAQ item is 1 chunk (format: `Pergunta: ...\nResposta: ...\nTags: ...`). No overlap (FAQ is self-contained).
 
-### 4.2 Política da loja (PDF/Markdown)
+### 4.2 Store policy (PDF/Markdown)
 
-**Gatilho**: admin faz upload de PDF/MD via UI (`POST /api/v1/ai/policy` multipart). Arquivo vai pro Supabase Storage `ai-policy/${org}/${uuid}.pdf`.
+**Trigger**: an admin uploads a PDF/MD via the UI (`POST /api/v1/ai/policy` multipart). The file goes to Supabase Storage at `ai-policy/${org}/${uuid}.pdf`.
 
 **Pipeline**:
 
@@ -464,9 +464,9 @@ async function extractPolicyText(blobPath: string): Promise<string> {
 }
 ```
 
-**Chunker**: semantic-aware (split por heading + parágrafo); fallback fixed-size 400 tokens overlap 50.
+**Chunker**: semantic-aware (split by heading + paragraph); fallback fixed-size 400 tokens overlap 50.
 
-### 4.3 Catálogo Nuvemshop
+### 4.3 Catalog Nuvemshop
 
 **Gatilho**: event consumer escuta `nuvemshop.product_created`, `nuvemshop.product_updated`, `nuvemshop.product_deleted` no event_log (origem: spec 06).
 
@@ -506,13 +506,13 @@ async function onProductChanged(evt: ProductEvent) {
 }
 ```
 
-Debounce 30s (regra IA-11): coalesce múltiplos eventos do mesmo produto numa janela curta. Implementação via Redis SET com TTL.
+Debounce 30s (IA-11 rule): coalesces multiple events of the same product in a short window. Implementation via Redis SET with TTL.
 
-### 4.4 Conversas resolvidas (opt-in)
+### 4.4 Resolved conversations (opt-in)
 
 **Gatilho**: atendente marca `conversation.usable_for_rag=true` na UI (manualmente). Worker `kb-conversations-batch` roda 1×/noite, processa novas marcadas.
 
-**Anonimização** (regra A11):
+**Anonymization** (rule A11):
 
 ```ts
 const PII_PATTERNS = [
@@ -545,11 +545,11 @@ function anonymize(text: string): { sanitized: string; hits: PiiHit[] } {
 }
 ```
 
-**Validador automático**: se `hits.length === 0` numa conversa de 10+ mensagens, flagga pra revisão manual (suspeita de PII não detectada).
+**Automatic validator**: if `hits.length === 0` in a conversation of 10+ messages, flagged for manual review (suspicion of undetected PII).
 
 ### 4.5 Chunking strategy
 
-Default genérico: **fixed-size com overlap, semantic-aware quando heading disponível**.
+Generic default: **fixed-size with overlap, semantic-aware when heading available**.
 
 ```ts
 type ChunkOptions = {
@@ -593,13 +593,13 @@ function chunkText(text: string, opts: ChunkOptions): Chunk[] {
 }
 ```
 
-**Por fonte**:
-- FAQ: 1 item = 1 chunk (não chunka mais).
-- Política: 400/50 com split por heading markdown (`#`, `##`).
-- Catálogo: 1 produto = 1 chunk (formato curto; nunca passa de 300 tokens).
-- Conversas: agrupa turnos em janelas de ~400 tokens.
+**By source**:
+- FAQ: 1 item = 1 chunk (no longer chunks).
+- Policy: 400/50 with split by heading markdown (`#`, `##`).
+- Catalog: 1 product = 1 chunk (short format; never more than 300 tokens).
+- Conversas: groups turns into windows of ~400 tokens.
 
-### 4.6 Versionamento e rollback
+### 4.6 Versioning and rollback
 
 ```ts
 // Pseudocódigo do worker kb-reindex
@@ -648,13 +648,13 @@ end;
 $$;
 ```
 
-**Rollback**: admin clica "reativar versão N" → mesma RPC com `p_version_id = N` → swap em <2s.
+**Rollback**: admin clicks "reactivate version N" → same RPC with `p_version_id = N` → swap in <2s.
 
 ---
 
-## 5. Roteamento da Chamada do Bot
+## 5. Bot Call Routing
 
-### 5.1 Trigger e fluxo
+### 5.1 Trigger and flow
 
 ```
 WAHA webhook → spec 03 persiste message → emit event_log("message.received", { message_id, conversation_id })
@@ -669,9 +669,9 @@ WAHA webhook → spec 03 persiste message → emit event_log("message.received",
                                             └── worker `sentiment-classify` (paralelo, fire-and-forget)
 ```
 
-Triage roda primeiro porque é barato (regex local) e curto-circuita o bot. `bot-respond` só executa se triage não disparou handoff.
+Triage runs first because it's cheap (local regex) and short-circuits the bot. `bot-respond` only executes if triage did not trigger handoff.
 
-### 5.2 Construção de contexto
+### 5.2 Context construction
 
 ```ts
 // workers/bot-respond.ts
@@ -735,7 +735,7 @@ async function buildContext(messageId: string): Promise<BotContext> {
 }
 ```
 
-### 5.3 Retrieval no pgvector
+### 5.3 Retrieval in pgvector
 
 ```ts
 async function retrieveTopK(opts: {
@@ -794,7 +794,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 ```
 
-**Crítico**: a função é `security definer` mas filtra `organization_id` explícito (defesa em profundidade — regra A5). RLS continua aplicada via `ai_chunks` policy se chamada via cliente normal; quando chamada por worker (service role), o filtro programático protege.
+**Critical**: function is `security definer` but filters explicit `organization_id` (defense in depth — rule A5). RLS continues to be applied via `ai_chunks` policy if called via a normal client; when called by worker (service role), the programmatic filter protects.
 
 ### 5.4 Stream response
 
@@ -843,7 +843,7 @@ async function invokeBot(ctx: BotContext): Promise<BotResponse> {
 }
 ```
 
-### 5.5 Pós-processamento
+### 5.5 Post-processing
 
 ```ts
 async function postProcess(rsp: BotResponse, ctx: BotContext): Promise<PostProcessResult> {
@@ -874,7 +874,7 @@ async function postProcess(rsp: BotResponse, ctx: BotContext): Promise<PostProce
 }
 ```
 
-### 5.6 Persistência outbound
+### 5.6 Outbound persistence
 
 ```ts
 async function persistAndDispatch(result: PostProcessResult, ctx: BotContext) {
@@ -973,19 +973,19 @@ async function onMessageReceived(evt: MessageReceivedEvent) {
 }
 ```
 
-### 6.2 Prompt do classificador
+### 6.2 Classifier prompt
 
-Ver §11.2 para texto completo. Usa `generateObject` com Zod schema pra garantir output estruturado (não-textual).
+See §11.2 for full text. Use `generateObject` with Zod schema to guarantee structured (non-textual) output.
 
-### 6.3 Falha graceful
+### 6.3 Graceful failure
 
-Se invocação falha (timeout, rede, Gateway down), worker loga warning + segue. Bot principal não é afetado. G2 simplesmente não dispara naquele inbound. Threshold check em workers subsequentes pode pegar outras mensagens.
+If invocation fails (timeout, network, Gateway down), worker logs warning + follows. Main bot is not affected. G2 just doesn't fire on that inbound. Threshold check on subsequent workers may catch other messages.
 
 ---
 
-## 7. Handoff Automático
+## 7. Automatic Handoff
 
-### 7.1 G1 — Pedido explícito (síncrono pré-bot)
+### 7.1 G1 — Explicit request (pre-bot synchronous)
 
 ```ts
 const G1_REGEX = /\b(humano|atendente|pessoa|gente real|falar com algu[eé]m|n[aã]o quero (bot|rob[oô])|quero falar com|quero atendimento humano)\b/i;
@@ -995,11 +995,11 @@ async function checkG1(messageBody: string): Promise<boolean> {
 }
 ```
 
-### 7.2 G2 — Sentiment (assíncrono)
+### 7.2 G2 — Sentiment (asynchronous)
 
-Avaliado no worker de sentiment depois de gravar score (§6.1).
+Evaluated in the sentiment worker after recording score (§6.1).
 
-### 7.3 G3 — Incerteza IA (pós-resposta, pré-despacho)
+### 7.3 G3 — IA Uncertainty (post-response, pre-dispatch)
 
 Duas vias:
 
@@ -1034,9 +1034,9 @@ function computeConfidence(rsp: BotResponse, ragHits: RagHit[]): number {
 
 Threshold default: 0.55 (config `confidence_threshold`).
 
-### 7.4 G4 — Estágio crítico
+### 7.4 G4 — Critical stage
 
-Avaliado quando o lead está em stage com `requires_human=true` (config no schema do pipeline da spec 04). Bot consulta antes de invocar:
+Evaluated when the lead is in stage with `requires_human=true` (config in the spec 04 pipeline schema). Bot queries before invoking:
 
 ```ts
 async function checkG4(leadId: string): Promise<{ trigger: boolean; reason?: string }> {
@@ -1047,13 +1047,13 @@ async function checkG4(leadId: string): Promise<{ trigger: boolean; reason?: str
 }
 ```
 
-Adicionalmente o regex de fraude/jurídico (IA-09) entra como sub-caso de G4 e roda síncrono no triage:
+Additionally, the fraud/legal regex (IA-09) enters as a sub-case of G4 and runs synchronously in triage:
 
 ```ts
 const G4_LEGAL_REGEX = /\b(fraude|estelionato|pol[ií]cia|justi[çc]a|processo|advogad[oa]?|ANPD|procon|jur[ií]dic[oa])\b/i;
 ```
 
-### 7.5 Ação de handoff
+### 7.5 Handoff action
 
 ```ts
 async function triggerHandoff(opts: HandoffOpts) {
@@ -1093,9 +1093,9 @@ async function triggerHandoff(opts: HandoffOpts) {
 }
 ```
 
-### 7.6 Política de retomada
+### 7.6 Resumption policy
 
-Default IA-06: bot **não reassume**. `conversations.bot_silenced_until` (timestamptz) é setado pra `'infinity'` no handoff. Atendente clica "Passar pra IA" → endpoint:
+Default IA-06: bot **does not resume**. `conversations.bot_silenced_until` (timestamptz) is set to `'infinity'` in the handoff. Attendant clicks "Pass to AI" → endpoint:
 
 ```ts
 // POST /api/v1/conversations/:id/reactivate-bot
@@ -1103,27 +1103,27 @@ Default IA-06: bot **não reassume**. `conversations.bot_silenced_until` (timest
 // audita ai_reactivated_by_agent
 ```
 
-Próxima conversation no mesmo contact (status=resolved + nova abertura) começa com bot, exceto `contacts.force_human=true`.
+Next conversation in the same contact (status=resolved + new opening) starts with bot, except `contacts.force_human=true`.
 
-**Retomada por prazo (opcional, por organização).** A IA-06 continua sendo o padrão, mas a
-organização pode ligar um prazo em Configurações › Distribuição de atendimento
+**Resumption by deadline (optional, per organization).** IA-06 remains the standard, but the
+organization can set a deadline in Settings › Service distribution
 (`organizations.settings.routing.handoff_return_after_minutes`, 5 min – 24 h; `null` = nunca).
-Com o prazo ligado, o cron `app/api/v1/cron/handoff-devolucao` (a cada 5 min) devolve ao agente
-a conversa que está com humano de forma durável — `bot_silenced_until = 'infinity'`,
-`assignee_kind = 'user'` ou `assigned_to_user_id` preenchido — e ficou o prazo inteiro sem
-**nenhum sinal humano** (o maior entre `last_handoff_at`, `assigned_at` e `last_outbound_at`).
-A devolução passa pela MESMA função do botão (`devolverAtendimentoAoAgente`) e só acontece em
-sessão com agente publicado ou roteador ativo; a pausa por resposta pelo celular
-(`lib/escalacao/atendimento-manual.ts`, silêncio finito) não entra — vence sozinha. Regra pura e
-motivos de exclusão em `lib/escalacao/devolucao-automatica.ts`. Motivação medida: 12 de 31
-conversas ativas de um dia estavam em handoff formal e nenhuma foi devolvida — o cliente que
-escreveu de novo ficou sem resposta, com humano ocupado e IA proibida.
+With the deadline turned on, cron `app/api/v1/cron/handoff-devolucao` (every 5 min) returns to the agent
+the conversation that is with human in a lasting way — `bot_silenced_until = 'infinity'`,
+`assignee_kind = 'user'` or `assigned_to_user_id` filled in — and it remained unfilled for the entire period.
+**no human activity** (the latest of `last_handoff_at`, `assigned_at` and `last_outbound_at`).
+The return goes through the SAME function of the button (`devolverAtendimentoAoAgente`) and only happens in
+session with published agent or active router; the pause for answering on the cell phone
+(`lib/escalacao/atendimento-manual.ts`, finite silence) does not enter — it wins alone. pure rule and
+reasons for exclusion in `lib/escalacao/devolucao-automatica.ts`. Measured motivation: 12 out of 31
+active conversations from one day were in formal handoff and none were returned — the customer who
+wrote again, went unanswered, with human busy and AI prohibited.
 
 ---
 
 ## 8. Guardrails LLM
 
-Stored em `ai_agents.guardrails jsonb` como array de regras declarativas.
+Stored in `ai_agents.guardrails jsonb` as an array of declarative rules.
 
 ### 8.1 Formato
 
@@ -1202,20 +1202,20 @@ async function validateGuardrails(text: string, ctx: BotContext): Promise<Guardr
 }
 ```
 
-### 8.3 Aplicação dual
+### 8.3 Dual application
 
-Cada guardrail aparece em **dois lugares**:
+Each guardrail appears in **two places**:
 
-1. **Instrução no system prompt** (§11.1) — "Se cliente pedir reembolso, responda 'vou verificar com nossa equipe' e nada mais. Não prometa devolução."
-2. **Validador programático** — regex pós-resposta acima.
+1. **Instruction in system prompt** (§11.1) — "If a customer asks for a refund, reply 'I'll check with our team' and nothing more. Don't promise a refund."
+2. **Programmatic validator** — regex post-response above.
 
-Defesa em profundidade: modelo pode ignorar prompt; validador intercepta.
+Defense in depth: model can ignore prompt; validator intercepts.
 
 ---
 
-## 9. Citações
+## 9. Quotes
 
-Persistidas em `messages.metadata.citations` e em `ai_invocations.citations`. Snapshot — não FK pra preservar mesmo após purge de chunks de versões antigas.
+Persisted in `messages.metadata.citations` and `ai_invocations.citations`. Snapshot — no FK to preserve even after purging chunks from old versions.
 
 ```ts
 type Citation = {
@@ -1227,15 +1227,15 @@ type Citation = {
 };
 ```
 
-UI debug do atendente exibe citations ao expandir mensagem do bot. **Não** vai pro cliente final no MVP (resposta WhatsApp vai limpa).
+The attendant's debug UI displays citations when expanding the bot's message. **No** goes to the end client in the MVP (answer WhatsApp is clear).
 
 ---
 
 ## 10. Logging & Custo
 
-### 10.1 Insert em `ai_invocations`
+### 10.1 Insert into `ai_invocations`
 
-Cada chamada LLM grava 1 linha. Insert é fire-and-forget no path crítico do bot:
+Each LLM call writes 1 line. Insert is fire-and-forget in the bot's critical path:
 
 ```ts
 queueMicrotask(async () => {
@@ -1247,7 +1247,7 @@ queueMicrotask(async () => {
 });
 ```
 
-### 10.2 Cálculo de custo
+### 10.2 Cost calculation
 
 ```ts
 async function computeCost(model: string, promptTokens: number, completionTokens: number): Promise<number> {
@@ -1259,7 +1259,7 @@ async function computeCost(model: string, promptTokens: number, completionTokens
 }
 ```
 
-### 10.3 Trigger de orçamento
+### 10.3 Budget Trigger
 
 ```sql
 create or replace function public.fn_ai_invocation_update_budget()
@@ -1315,7 +1315,7 @@ create trigger trg_ai_invocation_update_budget
 
 ### 10.4 Dashboard
 
-Endpoint `GET /api/v1/ai/usage?period=current_month` retorna:
+Endpoint `GET /api/v1/ai/usage?period=current_month` returns:
 
 ```json
 {
@@ -1340,11 +1340,11 @@ Endpoint `GET /api/v1/ai/usage?period=current_month` retorna:
 }
 ```
 
-UI admin renderiza com Recharts (linha temporal + breakdown por modelo).
+UI admin renders with Recharts (timeline + breakdown per model).
 
 ---
 
-## 11. Prompts Canônicos
+## 11. Canonical Prompts
 
 ### 11.1 System prompt template (PT-BR, default)
 
@@ -1387,7 +1387,7 @@ FORMATO DA RESPOSTA:
 Agora responda à última mensagem do cliente.
 ```
 
-Renderização via Mustache-like simples (escolha sobre Handlebars: dependência menor, sem helpers, suficiente). Implementação custom de ~50 linhas.
+Rendering via simple Mustache-like (choice over Handlebars: smaller dependency, no helpers, enough). Custom implementation of ~50 lines.
 
 ### 11.2 Sentiment classifier prompt (Haiku 4.5)
 
@@ -1415,11 +1415,11 @@ Responda APENAS o JSON. Nada mais.
 
 ### 11.3 Few-shot examples (opt-in)
 
-Quando `ai_agents.config.enable_few_shot=true`, system prompt inclui bloco extra com 3 exemplos curados pelo admin do tenant (vindos de conversas anonimizadas marcadas como exemplares). Limit: 3 exemplos × 200 tokens = 600 tokens extras de prompt.
+When `ai_agents.config.enable_few_shot=true`, system prompt includes extra block with 3 examples curated by the tenant admin (coming from anonymized conversations marked as examples). Limit: 3 examples × 200 tokens = 600 extra prompt tokens.
 
 ---
 
-## 12. Re-indexação Incremental
+## 12. Incremental Re-indexing
 
 ### 12.1 Event consumers
 
@@ -1440,41 +1440,41 @@ async function onKbSourceChanged(evt: KbChangeEvent) {
 
 ### 12.2 SLA
 
-- Edit FAQ → bot usa novo conteúdo em ≤30s p95.
-- Upload PDF → re-indexação completa em ≤5min pra documento de até 50 páginas.
+- Edit FAQ → bot uses new content in ≤30s p95.
+- Upload PDF → complete re-indexing in ≤5min for documents of up to 50 pages.
 - `nuvemshop.product_updated` → chunk atualizado em ≤30s p95 (regra IA-11).
-- Re-indexação em massa de 1k itens em ≤5min.
+- Bulk re-indexing of 1k items in ≤5min.
 
-Alerta Sentry se lag médio > 5min sustained.
+Sentry alert if average lag > 5min sustained.
 
 ---
 
-## 13. Modo "Humano Sempre"
+## 13. "Human Always" mode
 
-### 13.1 Por tenant
+### 13.1 By tenant
 
 ```sql
 alter table public.organizations add column ai_disabled boolean not null default false;
 ```
 
-Quando `true`, worker `bot-respond` retorna `skip: "ai_disabled_at_org_level"` cedo. Inbounds entram direto na fila com `conversation.status='pending'`.
+When `true`, the `bot-respond` worker returns `skip: "ai_disabled_at_org_level"` early. Inbound messages go straight to the queue with `conversation.status='pending'`.
 
-Override por admin:
+Override by admin:
 ```http
 PATCH /api/v1/admin/ai-settings
 { "ai_disabled": true }
 ```
 Auditado.
 
-### 13.2 Por contact
+### 13.2 By contact
 
 ```sql
 alter table public.contacts add column force_human boolean not null default false;
 ```
 
-Quando `true`, bot nunca responde. UI mostra badge "Humano forçado" + botão "Reativar IA" (manager+).
+When `true`, bot never responds. UI shows "Human forced" badge + "Reactivate AI" button (manager+).
 
-### 13.3 Combinação
+### 13.3 Combination
 
 ```ts
 async function shouldBotRespond(ctx: BotContext): Promise<{ ok: boolean; reason?: string }> {
@@ -1492,52 +1492,52 @@ async function shouldBotRespond(ctx: BotContext): Promise<{ ok: boolean; reason?
 
 ---
 
-## 14. Plano de Validação
+## 14. Validation Plan
 
-### 14.1 Testes unitários
+### 14.1 Unit tests
 
-- `chunkText` com headings markdown, fixed-size fallback, overlap.
-- `anonymize` com payloads contendo CPF/telefone/email/CEP — validar todas as substituições.
-- `validateGuardrails` para cada `kind` declarado.
-- `computeConfidence` em casos limite (sem RAG, RAG fraco, response curta).
-- Renderização de system prompt com placeholders ausentes → fallback graceful.
+- `chunkText` with Markdown headings, fixed-size fallback, overlap.
+- `anonymize` with payloads containing CPF/phone/email/CEP — validate all substitutions.
+- `validateGuardrails` for each `kind` declared.
+- `computeConfidence` in limit cases (no RAG, weak RAG, short response).
+- System prompt rendering with missing placeholders → graceful fallback.
 
-### 14.2 Testes de integração
+### 14.2 Integration tests
 
-- Fluxo end-to-end: simular `message.received` → bot responde → activity gravada → ai_invocations contém linha.
-- Handoff G1: inbound "quero falar com humano" → conversation.status='pending' em <500ms; sem outbound do bot.
+- End-to-end flow: simulate `message.received` → bot responds → recorded activity → ai_invocations contains line.
+- Handoff G1: inbound "I want to talk to a human" → conversation.status='pending' in <500ms; no bot outbound.
 - Handoff G2: mock sentiment retornando 0.15 (threshold 0.3) → handoff em <2s.
-- Handoff G3: mock LLM retornando "não sei como ajudar" → bot retém, dispara handoff.
+- Handoff G3: mock LLM returning "I don't know how to help" → bot holds, triggers handoff.
 - Handoff G4: lead em stage requires_human=true → bot nem invoca.
-- Guardrail ressarcimento: mock LLM retornando "vou te dar reembolso" → handoff (não envia).
-- Guardrail produto fora catálogo: pergunta sobre produto inexistente → handoff.
-- Re-indexação: edit FAQ → query vetorial retorna conteúdo novo em <30s.
-- Rollback de KB: ativar versão anterior → query usa chunks antigos em <2s.
+- Guardrail refund: mock LLM returning "I'll give you a refund" → handoff (does not send).
+- Guardrail product out of catalog: question about non-existent product → handoff.
+- Re-indexing: edit FAQ → vector query returns new content in <30s.
+- KB rollback: activate previous version → query uses old chunks in <2s.
 
-### 14.3 Testes de isolamento cross-tenant
+### 14.3 Cross-tenant isolation tests
 
-CI obrigatório (regra A5):
+Mandatory CI (rule A5):
 
-- Criar 2 tenants A e B, cada um com agent + chunks distintos.
-- Forçar query `retrieve_top_k_chunks(p_organization_id=B.id, ...)` sob contexto auth de A.
+- Create 2 tenants A and B, each with distinct agent + chunks.
+- Force query `retrieve_top_k_chunks(p_organization_id=B.id, ...)` under A's auth context.
 - Validar: retorno vazio + alerta logado.
 
-### 14.4 Testes de carga
+### 14.4 Load Tests
 
-- 50 inbounds concorrentes em 1 tenant → bot responde todos em <3s p95.
-- Re-indexação total de 1k chunks em <5min.
-- Sentiment 100 inbounds em 60s sem afetar bot main.
+- 50 concurrent inbounds in 1 tenant → bot responds all in <3s p95.
+- Total re-indexing of 1k chunks in <5min.
+- Sentiment 100 inbounds in 60s without affecting bot main.
 
-### 14.5 Testes de custo
+### 14.5 Cost tests
 
-- Simulação de 10k mensagens/mês com modelo de tráfego típico (60% bot, 40% handoff): custo total ≤ R$ 50/mês com setup default.
-- Validar diff <2% entre `ai_invocations.cost_cents` e fatura do AI Gateway.
+- Simulation of 10k messages/month with typical traffic model (60% bot, 40% handoff): total cost ≤ R$50/month with default setup.
+- Validate diff <2% between `ai_invocations.cost_cents` and AI Gateway invoice.
 
 ---
 
 ## 15. Migrations
 
-### 15.1 Ordem
+### 15.1 Order
 
 ```
 20260501_001_ai_extensions.sql       -- create extension vector, pg_trgm
@@ -1555,11 +1555,11 @@ CI obrigatório (regra A5):
 
 ### 15.2 Rollback
 
-Cada migration tem `.down.sql` correspondente. `vector` extension não é dropada em rollback (persistir; futuro uso). Re-running idempotente via `if not exists`.
+Each migration has a corresponding `.down.sql`. `vector` extension is not dropped on rollback (persist; future use). Idempotent re-running via `if not exists`.
 
-### 15.3 Decisão de migração ivfflat → hnsw
+### 15.3 Migration decision ivfflat → hnsw
 
-Quando algum tenant ultrapassar 100k chunks: criar índice hnsw paralelo, validar latência, dropar ivfflat. Documentado em `docs/runbooks/ai-vector-index-migration.md` (a escrever).
+When a tenant exceeds 100k chunks: create parallel hnsw index, validate latency, drop ivfflat. Documented in `docs/runbooks/ai-vector-index-migration.md` (to be written).
 
 ### 15.4 Buckets Storage
 
@@ -1574,11 +1574,10 @@ Quando algum tenant ultrapassar 100k chunks: criar índice hnsw paralelo, valida
 ## Anexos
 
 - `docs/prd/05-prd-ai-rag-handoff.md` — PRD pai
-- `docs/prd/00-prd-master.md` — visão e §6.5 AI strategy
+- `docs/prd/00-prd-master.md` — vision and §6.5 AI strategy
 - `docs/specs/01-spec-platform-base.md` — auth, RLS, audit, event_log
-- `docs/specs/02-spec-customer-360.md` — activities polimórficas, contacts
+- `docs/specs/02-spec-customer-360.md` — polymorphic activities, contacts
 - `docs/specs/03-spec-whatsapp-waha.md` — inbound webhook, outbound dispatcher, janela 24h
 - `docs/specs/04-spec-pipeline-attendance.md` — conversations.status, stages.requires_human, fila humana
 - `docs/business-rules/00-business-rules-catalog.md` — IA-01 a IA-11, B-02
 - `docs/research/reference-synthesis.md` — doutrina arquitetural herdada
-

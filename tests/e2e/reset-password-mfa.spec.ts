@@ -17,7 +17,6 @@ interface Creds {
 }
 
 function readServiceEnv(): { url: string; serviceRole: string } {
-  // `process.env` vence o `.env.local` — ver scripts/lib/env-de-teste.ts.
   const env = carregarEnvLocal();
   return { url: env.NEXT_PUBLIC_SUPABASE_URL!, serviceRole: env.SUPABASE_SERVICE_ROLE_KEY! };
 }
@@ -29,8 +28,8 @@ const admin: SupabaseClient = createClient(url, serviceRole, {
 });
 
 async function adminUserId(email: string): Promise<string | null> {
-  const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
-  return data.users.find((u) => u.email === email)?.id ?? null;
+  const { data: date } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+  return date.users.find((u) => u.email === email)?.id ?? null;
 }
 
 test.afterAll(async () => {
@@ -38,7 +37,7 @@ test.afterAll(async () => {
   if (id) await admin.auth.admin.updateUserById(id, { password: creds.password });
 });
 
-test("reset de senha com MFA pede o código TOTP e conclui", async ({ page }) => {
+test("password reset with MFA asks for TOTP code and completes", async ({ page }) => {
   expect(creds.admin_totp?.secret, "seed deve gravar admin_totp").toBeTruthy();
 
   const link = await admin.auth.admin.generateLink({
@@ -56,7 +55,6 @@ test("reset de senha com MFA pede o código TOTP e conclui", async ({ page }) =>
   await page.locator("#password_confirm").fill(temp);
   await page.getByRole("button", { name: /definir nova senha/i }).click();
 
-  // Sem AAL2, o app revela o campo de código MFA em vez de falhar.
   await expect(page.locator("#mfa_code")).toBeVisible();
 
   if (msUntilNextTotpWindow() < 4_000) {

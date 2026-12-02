@@ -8,50 +8,29 @@ import { useT } from "@/hooks/i18n/useT";
 import type { AvailabilitySchedule } from "@/lib/schemas/routing";
 import { ATTENDANTS_KEY, type AttendantAvailability } from "@/hooks/team/useAttendants";
 
-/**
- * Nota de contrato (#3876 F3): **não existe `member_user_ids` aqui**, e é
- * deliberado.
- */
 export interface Sector {
   id: string;
   name: string;
   description: string | null;
   created_at: string;
   updated_at: string;
-  /** Quantos atendentes estão nesta fila agora. */
   member_count: number;
-  /**
-   * Cor de identificação da fila (`#rrggbb`, migration 9084) ou `null` = sem
-   * cor, que é o visual de antes da fatia.
-   */
   color: string | null;
-  /**
-   * Horário da fila. `{}` = 24/7 — janela existe para restringir, igual à
-   * jornada do atendente (`AvailabilitySchedule`).
-   */
   schedule: AvailabilitySchedule;
 }
 
 const SECTORS_KEY = ["team", "sectors"] as const;
 
-/**
- * Setores de atendimento da org (qualquer membro lê). `ligado = false` quando o
- * módulo opcional está desligado (doc 213): a rota responderia 404, então nem pergunta.
- */
-export function useSectors(ligado = true) {
+export function useSectors(enabled = true) {
   return useQuery({
     queryKey: SECTORS_KEY,
-    enabled: ligado,
+    enabled: enabled,
     queryFn: async () => apiClient.get<{ data: Sector[] }>("/api/v1/attendants/sectors"),
     staleTime: 30_000,
   });
 }
 
-/**
- * Criar, renomear ou apagar mexe nos DOIS lados da tela: a lista de setores e a
- * coluna "Setor" da aba Atendimento (apagar solta os atendentes).
- */
-function useInvalidarSetores() {
+function useInvalidateSectors() {
   const qc = useQueryClient();
   return () => {
     qc.invalidateQueries({ queryKey: SECTORS_KEY });
@@ -61,7 +40,7 @@ function useInvalidarSetores() {
 
 export function useCreateSector() {
   const t = useT();
-  const invalidar = useInvalidarSetores();
+  const invalidate = useInvalidateSectors();
   return useMutation({
     mutationFn: async (input: {
       name: string;
@@ -72,14 +51,14 @@ export function useCreateSector() {
     onError: (err) => showApiError(err),
     onSuccess: () => {
       toast.success(t("Sector created."));
-      invalidar();
+      invalidate();
     },
   });
 }
 
 export function useUpdateSector() {
   const t = useT();
-  const invalidar = useInvalidarSetores();
+  const invalidate = useInvalidateSectors();
   return useMutation({
     mutationFn: async ({
       id,
@@ -90,7 +69,6 @@ export function useUpdateSector() {
         name?: string;
         description?: string | null;
         schedule?: AvailabilitySchedule;
-        /** `#rrggbb` ou `null` (apagar a cor). Validado no Zod e no CHECK. */
         color?: string | null;
       };
     }) =>
@@ -98,33 +76,29 @@ export function useUpdateSector() {
     onError: (err) => showApiError(err),
     onSuccess: () => {
       toast.success(t("Sector updated."));
-      invalidar();
+      invalidate();
     },
   });
 }
 
 export function useDeleteSector() {
   const t = useT();
-  const invalidar = useInvalidarSetores();
+  const invalidate = useInvalidateSectors();
   return useMutation({
     mutationFn: async (id: string) =>
       apiClient.delete<{ data: { id: string; deleted: boolean } }>(`/api/v1/attendants/sectors/${id}`),
     onError: (err) => showApiError(err),
     onSuccess: () => {
       toast.success(t("Sector deleted."));
-      invalidar();
+      invalidate();
     },
   });
 }
 
-/**
- * Define as FILAS de um atendente (manager+; a API enforça). A lista recebida
- * SUBSTITUI o conjunto — vazia = sem fila nenhuma.
- */
 export function useAssignSector() {
   const t = useT();
   const qc = useQueryClient();
-  const invalidar = useInvalidarSetores();
+  const invalidate = useInvalidateSectors();
   return useMutation({
     mutationFn: async ({ userId, sectorIds }: { userId: string; sectorIds: string[] }) =>
       apiClient.put<{ data: { user_id: string; sector_ids: string[] } }>(
@@ -134,19 +108,17 @@ export function useAssignSector() {
     onError: (err) => showApiError(err),
     onSuccess: (res) => {
       toast.success(t("Attendant's sector updated."));
-      // Grava já o conjunto que o PUT devolveu. A próxima ação sobre a mesma
-      // pessoa monta a lista a partir do roster em cache;
-      qc.setQueryData<{ data: AttendantAvailability[] }>(ATTENDANTS_KEY, (antigo) =>
-        antigo
+      qc.setQueryData<{ data: AttendantAvailability[] }>(ATTENDANTS_KEY, (old) =>
+        old
           ? {
-              ...antigo,
-              data: antigo.data.map((a) =>
+              ...old,
+              data: old.data.map((a) =>
                 a.user_id === res.data.user_id ? { ...a, sector_ids: res.data.sector_ids } : a,
               ),
             }
-          : antigo,
+          : old,
       );
-      invalidar();
+      invalidate();
     },
   });
 }

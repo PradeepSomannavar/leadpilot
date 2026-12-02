@@ -46,9 +46,8 @@ const ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListChecks> = {
   Lightbulb,
 };
 
-/** O nome de cada paleta na tela. Cada `t()` é LITERAL de propósito: */
-function rotuloDaPaleta(paleta: PaletaDeTema, t: (chave: string) => string): string {
-  switch (paleta) {
+function labelOfPalette(palette: PaletaDeTema, t: (key: string) => string): string {
+  switch (palette) {
     case "sage":
       return t("Sage");
     case "clay":
@@ -84,21 +83,14 @@ export function InstalledExtensionCard({
   manageBlockedReason?: string;
   supportMode: boolean;
   busy: boolean;
-  /**
-   * A resposta do último salvamento. Mora no gestor, e não aqui: salvar sobe a
-   * revisão, a chave do card muda e ele remonta com os valores do servidor — o que …
-   */
   feedback: string | null;
   onConfigure: (
     extension: InstalledExtensionView,
     enabled: boolean,
     configuration: ExtensionConfiguration,
   ) => Promise<void>;
-  /** Quem administra a instalação: vê o bloco "Em todas as organizações". */
   canInstall?: boolean;
-  /** Qual ação de plataforma está em curso, para o indicador ficar no botão certo. */
   platformBusyAction?: "revert" | "remove" | null;
-  /** Há preparação de instalação ou atualização desta identidade: o banco recusa desfazer e remover. */
   preparationInProgress?: boolean;
   platformBlockedReason?: string;
   onRevert?: (extension: InstalledExtensionView) => Promise<void>;
@@ -112,27 +104,19 @@ export function InstalledExtensionCard({
     extension.configuration.density,
   );
   const [showDescription, setShowDescription] = useState(extension.configuration.show_description);
-  const paletaOferecida = extension.theme_palette;
-  /**
-   * A paleta que está VALENDO: só é a gravada quando ela é a que o manifesto
-   * declara — é essa a igualdade que o gancho do tema exige (`temaAplicavel`). …
-   */
-  const paletaEfetiva =
-    paletaOferecida !== null && extension.configuration.theme === paletaOferecida
-      ? paletaOferecida
+  const paletteOffered = extension.theme_palette;
+  const paletteEffective =
+    paletteOffered !== null && extension.configuration.theme === paletteOffered
+      ? paletteOffered
       : null;
-  const [theme, setTheme] = useState<PaletaDeTema | null>(paletaEfetiva);
+  const [theme, setTheme] = useState<PaletaDeTema | null>(paletteEffective);
   const changed =
     enabled !== extension.enabled ||
     density !== extension.configuration.density ||
     showDescription !== extension.configuration.show_description ||
-    // Só conta como mudança quando a tela EDITA o tema: extensão sem tema no manifesto
-    // não tem campo, e o que está gravado não pode virar "alteração pendente".
-    (paletaOferecida !== null && theme !== paletaEfetiva);
+    (paletteOffered !== null && theme !== paletteEffective);
 
   async function save() {
-    // O merge é a regra do cartão (issue #3792): o corpo do PUT leva o que está gravado
-    // e sobrepõe o que esta tela edita, para salvar a densidade não apagar o tema que a …
     await onConfigure(
       extension,
       enabled,
@@ -141,10 +125,9 @@ export function InstalledExtensionCard({
         {
           density,
           show_description: showDescription,
-          // Campo intocado não vira escrita: `undefined` é "não editei".
-          theme: theme === paletaEfetiva ? undefined : { escolha: theme },
+          theme: theme === paletteEffective ? undefined : { escolha: theme },
         },
-        paletaOferecida,
+        paletteOffered,
       ),
     );
   }
@@ -153,8 +136,6 @@ export function InstalledExtensionCard({
   const formatDate = (value: string) => new Date(value).toLocaleDateString(locale);
 
   if (extension.removed_at) {
-    // A organização usava esta extensão e o responsável pela instalação a removeu. Sem ações:
-    // voltar é reinstalar pelo catálogo, e depois ativar de novo aqui.
     return (
       <Card className="flex h-full flex-col p-5" data-testid={`extension-installed-${extension.id}`}>
         <div className="flex flex-wrap items-center gap-2">
@@ -194,7 +175,6 @@ export function InstalledExtensionCard({
       </p>
     ) : null;
 
-  // Rótulos em t() literal: passados por variável, escapavam do gate de espanhol.
   const status = !extension.compatible
     ? { label: t("Incompatible"), variant: "error" as const }
     : extension.enabled
@@ -255,8 +235,6 @@ export function InstalledExtensionCard({
             {t("Ask the installation owner for a compatible version.")}
           </p>
           {canManage && extension.enabled ? (
-            // Ficou incompatível depois de ativada (uma atualização do CRM estreitou o
-            // contrato): sai do hub, mas segue ativa e ocupando vaga.
             <div className="mt-3 space-y-2">
               <p className="text-xs text-muted-foreground">
                 {t(
@@ -331,9 +309,7 @@ export function InstalledExtensionCard({
                 onCheckedChange={setShowDescription}
               />
             </div>
-            {paletaOferecida !== null ? (
-              // A paleta vem do MANIFESTO desta versão (`theme_palette`), não de uma
-              // lista fixa:
+            {paletteOffered !== null ? (
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor={`theme-${extension.id}`}>{t("Extension palette")}</Label>
                 <Select
@@ -351,8 +327,8 @@ export function InstalledExtensionCard({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">{t("None (product default)")}</SelectItem>
-                    <SelectItem value={paletaOferecida} data-testid={`extension-theme-${extension.id}-${paletaOferecida}`}>
-                      {rotuloDaPaleta(paletaOferecida, t)}
+                    <SelectItem value={paletteOffered} data-testid={`extension-theme-${extension.id}-${paletteOffered}`}>
+                      {labelOfPalette(paletteOffered, t)}
                     </SelectItem>
                   </SelectContent>
                 </Select>
@@ -425,10 +401,6 @@ export function InstalledExtensionCard({
   );
 }
 
-/**
- * O que vale para TODAS as organizações, separado do que vale para esta. Aparece nos dois ramos
- * (compatível e incompatível):
- */
 function PlatformBlock({
   extension,
   title,
@@ -454,9 +426,7 @@ function PlatformBlock({
   const active = extension.active_organizations ?? 0;
   const busy = busyAction !== null;
   const blocked = busy || actionsDisabled || preparationInProgress;
-  // Um botão de confirmar desabilitado dentro de um diálogo modal fica mudo: o motivo que existe
-  // fora dele some atrás do overlay, e quem opera só descobre desistindo. O diálogo carrega o seu.
-  const motivoDoBloqueio = preparationInProgress
+  const reasonOfLock = preparationInProgress
     ? t(
         "There's a preparation for this extension in progress. Track or cancel the request in Recent activity before undoing or removing it.",
       )
@@ -545,12 +515,12 @@ function PlatformBlock({
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {motivoDoBloqueio ? (
+          {reasonOfLock ? (
             <p
               className="text-xs text-muted-foreground"
               data-testid={`extension-revert-blocked-${extension.id}`}
             >
-              {motivoDoBloqueio}
+              {reasonOfLock}
             </p>
           ) : null}
           <AlertDialogFooter>
@@ -583,12 +553,12 @@ function PlatformBlock({
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {motivoDoBloqueio ? (
+          {reasonOfLock ? (
             <p
               className="text-xs text-muted-foreground"
               data-testid={`extension-remove-blocked-${extension.id}`}
             >
-              {motivoDoBloqueio}
+              {reasonOfLock}
             </p>
           ) : null}
           <AlertDialogFooter>

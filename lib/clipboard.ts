@@ -1,14 +1,10 @@
-/**
- * Cópia pra área de transferência que funciona TAMBÉM em contexto não-seguro
- * (self-host servindo http://IP):
- */
 
 /** Container do fallback do textarea. */
-function containerDoFallback(): Element {
-  let atual: Element | null = document.activeElement;
-  while (atual) {
-    if (atual.matches('dialog, [role="dialog"], [role="alertdialog"]')) return atual;
-    atual = atual.parentElement;
+function containerOfFallback(): Element {
+  let current: Element | null = document.activeElement;
+  while (current) {
+    if (current.matches('dialog, [role="dialog"], [role="alertdialog"]')) return current;
+    current = current.parentElement;
   }
   return document.body;
 }
@@ -28,10 +24,8 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   textarea.setAttribute("readonly", "");
   textarea.style.position = "fixed";
   textarea.style.opacity = "0";
-  // #2580: o textarea nasce DENTRO do diálogo/elemento ativo (focus trap) e
-  // recebe focus() ANTES de select() — browsers só selecionam o textarea …
-  const focoAnterior = document.activeElement;
-  containerDoFallback().appendChild(textarea);
+  const focusPrevious = document.activeElement;
+  containerOfFallback().appendChild(textarea);
   textarea.focus();
   textarea.select();
   let ok = false;
@@ -41,6 +35,6 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     ok = false;
   }
   textarea.remove();
-  if (focoAnterior instanceof HTMLElement) focoAnterior.focus({ preventScroll: true });
+  if (focusPrevious instanceof HTMLElement) focusPrevious.focus({ preventScroll: true });
   return ok;
 }

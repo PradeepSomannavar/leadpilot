@@ -17,7 +17,7 @@ vi.mock("sonner", () => ({
 
 import { SetupAiForm } from "@/app/onboarding/setup-ai/_form";
 
-function montar() {
+function build() {
   return (
     <SetupAiForm
       capacidades={["Ver os clientes", "Mover o negócio no funil"]}
@@ -26,7 +26,7 @@ function montar() {
   );
 }
 
-async function enviar() {
+async function send() {
   fireEvent.click(await screen.findByRole("button", { name: /Create and continue/i }));
 }
 
@@ -37,40 +37,40 @@ afterEach(() => {
   toastError.mockReset();
 });
 
-describe("setup de IA: o que a tela diz quando o agente fica rascunho", () => {
-  it("mostra o aviso, a causa e uma saída — em vez de nada", async () => {
+describe("AI setup: what the screen says when the agent becomes sketchy", () => {
+  it("shows the warning, the cause, and a way out — instead of nothing", async () => {
     createDefaultAgentMock.mockResolvedValue({
       ok: true,
       agent_id: "agente-1",
       publish_error: "channel_sessions_list_failed: permission denied for table channel_sessions",
     });
 
-    render(montar());
-    await enviar();
+    render(build());
+    await send();
 
-    const aviso = await screen.findByRole("alert");
-    expect(aviso).toHaveTextContent(/Draft/i);
-    // A causa técnica aparece: quem instalou numa VPS é quem pode consertar.
-    expect(aviso).toHaveTextContent(/permission denied for table channel_sessions/);
-    // E há como sair do passo sem fingir que publicou.
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent(/Draft/i);
+
+    expect(notice).toHaveTextContent(/permission denied for table channel_sessions/);
+
     expect(screen.getByRole("button", { name: /Continue without publishing/i })).toBeInTheDocument();
     expect(toastWarning).toHaveBeenCalled();
   });
 
-  it("caminho normal não inventa alarme", async () => {
-    // O sucesso completo redireciona no servidor; a resposta que chega aqui sem
-    // `publish_error` é a do agente publicado.
+  it("normal path does not create an alarm", async () => {
+
+
     createDefaultAgentMock.mockResolvedValue({ ok: true, agent_id: "agente-1" });
 
-    render(montar());
-    await enviar();
+    render(build());
+    await send();
 
     await waitFor(() => expect(createDefaultAgentMock).toHaveBeenCalled());
     expect(screen.queryByRole("alert")).toBeNull();
     expect(toastWarning).not.toHaveBeenCalled();
   });
 
-  it("causa 'modelo': não acusa o WhatsApp, e diz o caminho real", async () => {
+  it("'model' cause: does not accuse WhatsApp, and tells the real path", async () => {
     createDefaultAgentMock.mockResolvedValue({
       ok: true,
       agent_id: "agente-1",
@@ -78,31 +78,31 @@ describe("setup de IA: o que a tela diz quando o agente fica rascunho", () => {
       provider: "openrouter",
     });
 
-    render(montar());
-    await enviar();
+    render(build());
+    await send();
 
-    const aviso = await screen.findByRole("alert");
-    expect(aviso).toHaveTextContent(/Draft/i);
-    // A causa certa, nomeando o provedor que a pessoa escolheu no instalador.
-    expect(aviso).toHaveTextContent(/openrouter/i);
-    // E NUNCA a causa errada: o número de WhatsApp não tem nada a ver com isto.
-    expect(aviso).not.toHaveTextContent(/números de WhatsApp/i);
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent(/Draft/i);
+
+    expect(notice).toHaveTextContent(/openrouter/i);
+
+    expect(notice).not.toHaveTextContent(/números de WhatsApp/i);
     expect(screen.getByRole("button", { name: /Continue without publishing/i })).toBeInTheDocument();
     expect(toastWarning).toHaveBeenCalled();
   });
 
-  it("uma retentativa que dá certo apaga o aviso anterior", async () => {
+  it("A successful retry erases the previous warning", async () => {
     createDefaultAgentMock.mockResolvedValueOnce({
       ok: true,
       agent_id: "agente-1",
       publish_error: "channel_sessions_list_failed: connection refused",
     });
-    render(montar());
-    await enviar();
+    render(build());
+    await send();
     await screen.findByRole("alert");
 
     createDefaultAgentMock.mockResolvedValueOnce({ ok: true, agent_id: "agente-1" });
-    await enviar();
+    await send();
 
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });

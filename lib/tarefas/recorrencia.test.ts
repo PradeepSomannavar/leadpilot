@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { normalizarRegra, proximaOcorrencia } from "./recorrencia";
 
-/** Segunda-feira, 09:00 no fuso de Brasília. O caso da issue inteira. */
-const SEGUNDA_9H_BRASILIA = new Date("2026-11-16T12:00:00.000Z");
+const SECOND_9_H_BRASILIA = new Date("2026-11-16T12:00:00.000Z");
 
-const TODA_SEGUNDA_AS_9H = { dias: [1], hora: 9, ativa: true };
+const EVERY_SECOND_AS_9_H = { dias: [1], hora: 9, ativa: true };
 
-describe("normalizarRegra", () => {
-  it("lê a regra como a tela grava", () => {
+describe("Normalize recurrence rule", () => {
+  it("Reads the rule exactly as the screen saves it", () => {
     expect(normalizarRegra({ dias: [5, 1, 1], hora: 9, ativa: true })).toEqual({
       dias: [1, 5],
       hora: 9,
@@ -16,14 +15,14 @@ describe("normalizarRegra", () => {
     });
   });
 
-  it("ausente, nulo ou torto NÃO é série", () => {
+  it("Missing, null or malformed values are NOT recurring series", () => {
     expect(normalizarRegra(null)).toBeNull();
     expect(normalizarRegra(undefined)).toBeNull();
     expect(normalizarRegra("segunda")).toBeNull();
     expect(normalizarRegra([1, 9])).toBeNull();
   });
 
-  it("dia fora de 0–6, hora fora de 0–23 e lista vazia derrubam SÓ esta série", () => {
+  it("Invalid weekday/hour or empty list invalidates ONLY this series", () => {
     expect(normalizarRegra({ dias: [7], hora: 9, ativa: true })).toBeNull();
     expect(normalizarRegra({ dias: [1], hora: 24, ativa: true })).toBeNull();
     expect(normalizarRegra({ dias: [1], hora: "9" })).toBeNull();
@@ -31,70 +30,63 @@ describe("normalizarRegra", () => {
     expect(normalizarRegra({ dias: [-1, 2.5], hora: 9 })).toBeNull();
   });
 
-  it("só `false` desliga — qualquer outro valor mantém a série ligada", () => {
-    // Desligar por acidente é o erro caro: a pessoa deixaria de receber a
-    // tarefa sem nunca ter pedido. Por isso o padrão é LIGADA.
+  it("Only false disables; every other value keeps the series enabled", () => {
     expect(normalizarRegra({ dias: [1], hora: 9 })?.ativa).toBe(true);
     expect(normalizarRegra({ dias: [1], hora: 9, ativa: "false" })?.ativa).toBe(true);
     expect(normalizarRegra({ dias: [1], hora: 9, ativa: false })?.ativa).toBe(false);
   });
 });
 
-describe("proximaOcorrencia — a regra de segunda às 9h", () => {
-  it("de segunda antes das 9h, a próxima é a MESMA segunda às 9h", () => {
-    // 08:00 em Brasília: a ocorrência de hoje ainda não chegou.
-    const agora = new Date("2026-11-16T11:00:00.000Z");
-    expect(proximaOcorrencia(TODA_SEGUNDA_AS_9H, agora, "America/Sao_Paulo")?.toISOString()).toBe(
+describe("Next occurrence — Mondays at 9", () => {
+  it("Before Monday 9, the next occurrence is the SAME Monday at 9", () => {
+    const now = new Date("2026-11-16T11:00:00.000Z");
+    expect(proximaOcorrencia(EVERY_SECOND_AS_9_H, now, "America/Sao_Paulo")?.toISOString()).toBe(
       "2026-11-16T12:00:00.000Z",
     );
   });
 
-  it("exatamente às 9h, a próxima é a SEGUNDA SEGUINTE (nunca a mesma)", () => {
-    // A ocorrência de agora já nasceu; gerar "esta" de novo é a duplicata que
-    // o critério da issue proíbe — e a régua é `>`, não `>=`.
+  it("Exactly Monday 9, the next is NEXT MONDAY, never the same instant", () => {
     expect(
-      proximaOcorrencia(TODA_SEGUNDA_AS_9H, SEGUNDA_9H_BRASILIA, "America/Sao_Paulo")?.toISOString(),
+      proximaOcorrencia(EVERY_SECOND_AS_9_H, SECOND_9_H_BRASILIA, "America/Sao_Paulo")?.toISOString(),
     ).toBe("2026-11-23T12:00:00.000Z");
   });
 
-  it("de quarta, a próxima é a segunda que vem", () => {
-    const quarta = new Date("2026-11-18T15:00:00.000Z");
-    expect(proximaOcorrencia(TODA_SEGUNDA_AS_9H, quarta, "America/Sao_Paulo")?.toISOString()).toBe(
+  it("From Wednesday, the next occurrence is next Monday", () => {
+    const wednesday = new Date("2026-11-18T15:00:00.000Z");
+    expect(proximaOcorrencia(EVERY_SECOND_AS_9_H, wednesday, "America/Sao_Paulo")?.toISOString()).toBe(
       "2026-11-23T12:00:00.000Z",
     );
   });
 
-  it("com dois dias escolhidos, vale o PRÓXIMO da lista", () => {
-    const tercaESexta = { dias: [2, 5], hora: 9, ativa: true };
-    const segunda = new Date("2026-11-16T15:00:00.000Z");
-    expect(proximaOcorrencia(tercaESexta, segunda, "America/Sao_Paulo")?.toISOString()).toBe(
+  it("With two selected days, chooses the NEXT one", () => {
+    const tuesdayAndFriday = { dias: [2, 5], hora: 9, ativa: true };
+    const second = new Date("2026-11-16T15:00:00.000Z");
+    expect(proximaOcorrencia(tuesdayAndFriday, second, "America/Sao_Paulo")?.toISOString()).toBe(
       "2026-11-17T12:00:00.000Z",
     );
   });
 
-  it("série desligada não tem próxima ocorrência", () => {
+  it("Disabled series have no next occurrence", () => {
     expect(
-      proximaOcorrencia({ ...TODA_SEGUNDA_AS_9H, ativa: false }, SEGUNDA_9H_BRASILIA, "America/Sao_Paulo"),
+      proximaOcorrencia({ ...EVERY_SECOND_AS_9_H, ativa: false }, SECOND_9_H_BRASILIA, "America/Sao_Paulo"),
     ).toBeNull();
   });
 });
 
-describe("proximaOcorrencia — o fuso é o da ORGANIZAÇÃO", () => {
-  it("trocar o fuso muda o INSTANTE e mantém a hora de parede", () => {
-    const agora = new Date("2026-11-16T00:00:00.000Z");
-    expect(proximaOcorrencia(TODA_SEGUNDA_AS_9H, agora, "America/Sao_Paulo")?.toISOString()).toBe(
+describe("Next occurrence — ORGANIZATION timezone", () => {
+  it("Changing timezone changes the INSTANT but preserves wall-clock time", () => {
+    const nowLocal = new Date("2026-11-16T00:00:00.000Z");
+    expect(proximaOcorrencia(EVERY_SECOND_AS_9_H, nowLocal, "America/Sao_Paulo")?.toISOString()).toBe(
       "2026-11-16T12:00:00.000Z",
     );
-    expect(proximaOcorrencia(TODA_SEGUNDA_AS_9H, agora, "America/Manaus")?.toISOString()).toBe(
+    expect(proximaOcorrencia(EVERY_SECOND_AS_9_H, nowLocal, "America/Manaus")?.toISOString()).toBe(
       "2026-11-16T13:00:00.000Z",
     );
   });
 
-  it("o dia da semana é o do relógio da organização, não o do servidor", () => {
-    // 2026-11-17T02:00Z ainda é SEGUNDA (23:00) em Brasília. Uma varredura que
-    // olhasse o dia em UTC acharia terça e pularia a série por uma semana.
-    const agora = new Date("2026-11-17T02:00:00.000Z");
-    expect(proximaOcorrencia(TODA_SEGUNDA_AS_9H, agora, "America/Sao_Paulo")?.toISOString()).toBe(
+  it("Weekday follows the organization clock, not the server", () => {
+    const nowLocal2 = new Date("2026-11-17T02:00:00.000Z");
+    expect(proximaOcorrencia(EVERY_SECOND_AS_9_H, nowLocal2, "America/Sao_Paulo")?.toISOString()).toBe(
       "2026-11-23T12:00:00.000Z",
     );
   });

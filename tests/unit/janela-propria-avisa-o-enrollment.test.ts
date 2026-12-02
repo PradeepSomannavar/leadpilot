@@ -4,22 +4,22 @@ import type { JobRow } from "@/lib/agent-engine/queue/queue";
 
 const ORG = "org-1";
 const LEAD = "lead-1";
-const CONVERSA = "conversa-1";
-const CANAL = "canal-1";
+const CONVERSATION = "conversa-1";
+const CHANNEL = "canal-1";
 
-/** Sexta 18:00 em São Paulo — a faixa 09:00-18:00 seg-sex acabou de fechar. */
-const SEXTA_18H = new Date("2026-09-18T21:00:00.000Z");
-const SEGUNDA_09H = new Date("2026-09-21T12:00:00.000Z");
-/** Quinta 14:00 em São Paulo — dentro da faixa. */
-const QUINTA_14H = new Date("2026-09-17T17:00:00.000Z");
 
-const FOLLOWUP_COM_FAIXA = {
+const FRIDAY_18_H = new Date("2026-09-18T21:00:00.000Z");
+const SECOND_09_H = new Date("2026-09-21T12:00:00.000Z");
+
+const THURSDAY_14_H = new Date("2026-09-17T17:00:00.000Z");
+
+const FOLLOW_UP_WITH_RANGE = {
   enabled: true,
   flow_pointer_ids: [],
   send_window: { start: "09:00", end: "18:00", weekdays: [1, 2, 3, 4, 5] },
 };
 
-const chain = vi.fn(async (_args: Record<string, unknown>) => ({
+const chain = vi.fn(async (argsLocal: Record<string, unknown>) => ({
   status: "sent",
   outcome: { kind: "sent" },
   trace: [],
@@ -44,7 +44,7 @@ vi.mock("@/lib/agent-engine/cron/scheduler", () => ({ scheduleCronJob }));
 const boundary = {
   organization_id: ORG,
   contact_id: LEAD,
-  conversation_id: CONVERSA,
+  conversation_id: CONVERSATION,
   service_revision: 1,
   demanda_id: null,
   demanda_revision: null,
@@ -66,22 +66,22 @@ function job(): JobRow {
     },
     status: "running",
     priority: 0,
-    run_after: SEXTA_18H,
+    run_after: FRIDAY_18_H,
     attempts: 1,
     max_attempts: 3,
     last_error: null,
     locked_by: "w1",
-    locked_at: SEXTA_18H,
-    created_at: SEXTA_18H,
+    locked_at: FRIDAY_18_H,
+    created_at: FRIDAY_18_H,
   } as JobRow;
 }
 
 function fakePool() {
   const query = vi.fn(async (sql: string): Promise<{ rows: Array<Record<string, unknown>>; rowCount?: number }> => {
     if (sql.includes("d.fechada_em::text")) return { rows: [{ ...boundary, status: "open", demanda_fechada_em: null }] };
-    if (/from conversations/.test(sql)) return { rows: [{ id: CONVERSA, channel_session_id: CANAL, archived_at: null }] };
-    if (sql.includes("a.published_version_id")) return { rows: [{ followup: FOLLOWUP_COM_FAIXA }], rowCount: 1 };
-    // A inscrição viva que o handler consulta ANTES do envio (guard da #1913).
+    if (/from conversations/.test(sql)) return { rows: [{ id: CONVERSATION, channel_session_id: CHANNEL, archived_at: null }] };
+    if (sql.includes("a.published_version_id")) return { rows: [{ followup: FOLLOW_UP_WITH_RANGE }], rowCount: 1 };
+
     if (sql.includes("select current_node_id, status from followup_enrollments")) {
       return { rows: [{ current_node_id: "a1", status: "active" }], rowCount: 1 };
     }
@@ -91,24 +91,24 @@ function fakePool() {
   return { query } as never;
 }
 
-function deps(agora: Date) {
-  const completeFollowupTurn = vi.fn(async () => undefined);
+function deps(now: Date) {
+  const completeFollowUpTurn = vi.fn(async () => undefined);
   const d = {
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
     crmCfg: {},
     llmCfg: {},
     knobs: {},
-    clock: () => agora,
+    clock: () => now,
     channel: () => ({ send: vi.fn(async () => ({ ok: true })) }),
-    completeFollowupTurn,
+    completeFollowupTurn: completeFollowUpTurn,
   } as never;
-  return { d, completeFollowupTurn };
+  return { d, completeFollowupTurn: completeFollowUpTurn };
 }
 
-let criarHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
+let createHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
 
 beforeAll(async () => {
-  ({ createFollowupTurnHandler: criarHandler } = await import("@/lib/agent-engine/agent/followup-turn"));
+  ({ createFollowupTurnHandler: createHandler } = await import("@/lib/agent-engine/agent/followup-turn"));
 }, 60_000);
 
 beforeEach(() => {
@@ -116,33 +116,33 @@ beforeEach(() => {
   scheduleCronJob.mockClear();
 });
 
-describe("a faixa própria do follow-up devolve o adiamento ao enrollment", () => {
-  it("⭐ fora da faixa: re-agenda para a abertura E avisa o enrollment com o mesmo instante", async () => {
-    const { d, completeFollowupTurn } = deps(SEXTA_18H);
+describe("the follow-up track returns the postponement to the enrollment", () => {
+  it("⭐ out of range: reschedule for opening AND notify enrollment at the same time", async () => {
+    const { d, completeFollowupTurn: completeFollowUpTurn } = deps(FRIDAY_18_H);
 
-    await criarHandler(d)(job(), fakePool(), { workerId: "w1" });
+    await createHandler(d)(job(), fakePool(), { workerId: "w1" });
 
     expect(chain, "fora da faixa o envio não pode nem chegar à cadeia").not.toHaveBeenCalled();
     expect(scheduleCronJob).toHaveBeenCalledTimes(1);
-    expect(completeFollowupTurn, "o adiamento da faixa não voltou para o enrollment").toHaveBeenCalledTimes(1);
-    const entrada = (completeFollowupTurn.mock.calls[0] as unknown[])[1] as {
+    expect(completeFollowUpTurn, "o adiamento da faixa não voltou para o enrollment").toHaveBeenCalledTimes(1);
+    const entry = (completeFollowUpTurn.mock.calls[0] as unknown[])[1] as {
       nodeId: string;
       result: { kind: string; until?: Date };
     };
-    expect(entrada.nodeId).toBe("a1");
-    expect(entrada.result.kind).toBe("deferred");
-    expect(entrada.result.until?.toISOString()).toBe(SEGUNDA_09H.toISOString());
+    expect(entry.nodeId).toBe("a1");
+    expect(entry.result.kind).toBe("deferred");
+    expect(entry.result.until?.toISOString()).toBe(SECOND_09_H.toISOString());
   });
 
-  it("controle positivo: dentro da faixa o turno segue e reporta 'sent'", async () => {
-    const { d, completeFollowupTurn } = deps(QUINTA_14H);
+  it("positive control: within the range the turn follows and reports 'sent'", async () => {
+    const { d, completeFollowupTurn: completeFollowUpTurn } = deps(THURSDAY_14_H);
 
-    await criarHandler(d)(job(), fakePool(), { workerId: "w1" });
+    await createHandler(d)(job(), fakePool(), { workerId: "w1" });
 
     expect(scheduleCronJob).not.toHaveBeenCalled();
     expect(chain).toHaveBeenCalledTimes(1);
-    expect(completeFollowupTurn).toHaveBeenCalledTimes(1);
-    const entrada = (completeFollowupTurn.mock.calls[0] as unknown[])[1] as { result: { kind: string } };
-    expect(entrada.result.kind).toBe("sent");
+    expect(completeFollowUpTurn).toHaveBeenCalledTimes(1);
+    const entry = (completeFollowUpTurn.mock.calls[0] as unknown[])[1] as { result: { kind: string } };
+    expect(entry.result.kind).toBe("sent");
   });
 });

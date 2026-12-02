@@ -10,24 +10,24 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "33333333-3333-4333-8333-333333333333";
 const LEAD = "44444444-4444-4444-8444-444444444444";
 
-const MENSAGEM_DO_CAMPO = "Use só números separados por vírgula, ex.: 2,9";
+const MESSAGE_DO_FIELD = "Use só números separados por vírgula, ex.: 2,9";
 
-const CAMPO_IDADES = {
+const FIELD_IDADES = {
   key: "idades",
   label: "Idades das crianças",
   type: "text",
   padrao: "^\\d{1,2}(,\\d{1,2})*$",
-  mensagem_padrao: MENSAGEM_DO_CAMPO,
+  mensagem_padrao: MESSAGE_DO_FIELD,
 };
 
-/** O estado padrão do produto: a conferência de campo NASCE DESLIGADA. */
-const DESLIGADA = { jev: { ligado: false } };
 
-/** A conferência ligada e decidindo — para provar que o padrão vem ANTES. */
-const DECIDINDO = {
+const DISABLED = { jev: { ligado: false } };
+
+
+const DECIDING = {
   jev: {
     ligado: true,
     modo: "decide",
@@ -40,16 +40,16 @@ const DECIDINDO = {
   },
 };
 
-interface Opcoes {
+interface Options {
   pipelineSettings: unknown;
   config?: unknown;
   mensagens?: Array<{ direction: string; body: string | null; created_at: string }>;
 }
 
-function bancoFalso(opcoes: Opcoes): { cliente: SupabaseClient; lidas: string[] } {
-  const lidas: string[] = [];
-  const conversa = "55555555-5555-4555-8555-555555555555";
-  const mensagens = opcoes.mensagens ?? [
+function databaseFalse(options: Options): { cliente: SupabaseClient; lidas: string[] } {
+  const read: string[] = [];
+  const conversation = "55555555-5555-4555-8555-555555555555";
+  const messages = options.mensagens ?? [
     {
       direction: "inbound",
       body: "minha filha tem 2 anos",
@@ -57,57 +57,57 @@ function bancoFalso(opcoes: Opcoes): { cliente: SupabaseClient; lidas: string[] 
     },
   ];
 
-  const linhaDe = (tabela: string): unknown => {
-    if (tabela === "organizations")
-      return opcoes.config === null ? null : { settings: opcoes.config ?? DESLIGADA };
-    if (tabela === "crm_leads") return { pipeline_id: "pipe-1" };
-    if (tabela === "crm_pipelines") return { settings: opcoes.pipelineSettings };
-    if (tabela === "conversations") return { id: conversa };
+  const rowOf = (table: string): unknown => {
+    if (table === "organizations")
+      return options.config === null ? null : { settings: options.config ?? DISABLED };
+    if (table === "crm_leads") return { pipeline_id: "pipe-1" };
+    if (table === "crm_pipelines") return { settings: options.pipelineSettings };
+    if (table === "conversations") return { id: conversation };
     return null;
   };
 
-  const de = (tabela: string) => {
-    const alvo: Record<string, unknown> = {};
+  const ofValue = (table: string) => {
+    const target: Record<string, unknown> = {};
     const c: Record<string, unknown> = {};
     c.select = () => c;
-    c.eq = (chave: string, valor: unknown) => {
-      alvo[chave] = valor;
+    c.eq = (key: string, value: unknown) => {
+      target[key] = value;
       return c;
     };
     let decrescente = false;
-    let limite = 1000;
-    c.order = (_coluna: string, o?: { ascending?: boolean }) => {
+    let limit = 1000;
+    c.order = (column: string, o?: { ascending?: boolean }) => {
       decrescente = o?.ascending === false;
       return c;
     };
     c.limit = (n: number) => {
-      limite = n;
+      limit = n;
       return c;
     };
-    c.maybeSingle = async () => ({ data: linhaDe(tabela), error: null });
+    c.maybeSingle = async () => ({ data: rowOf(table), error: null });
     c.insert = async () => ({ data: null, error: null });
-    c.then = (ok: (v: unknown) => unknown, ruim?: (e: unknown) => unknown) =>
+    c.then = (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) =>
       Promise.resolve({
         data:
-          tabela === "messages"
-            ? (decrescente ? [...mensagens].reverse() : mensagens).slice(0, limite)
-            : [linhaDe(tabela)].filter(Boolean),
+          table === "messages"
+            ? (decrescente ? [...messages].reverse() : messages).slice(0, limit)
+            : [rowOf(table)].filter(Boolean),
         error: null,
-      }).then(ok, ruim);
+      }).then(ok, bad);
     return c;
   };
 
-  const cliente = {
-    from: (tabela: string) => {
-      lidas.push(tabela);
-      return de(tabela);
+  const customer = {
+    from: (table: string) => {
+      read.push(table);
+      return ofValue(table);
     },
   } as unknown as SupabaseClient;
 
-  return { cliente, lidas };
+  return { cliente: customer, lidas: read };
 }
 
-function ctxDoAgente(cliente: SupabaseClient, extra: Partial<McpContext> = {}): McpContext {
+function ctxDoAgent(customer: SupabaseClient, extra: Partial<McpContext> = {}): McpContext {
   return {
     organizationId: ORG,
     role: "ai_operator",
@@ -120,8 +120,8 @@ function ctxDoAgente(cliente: SupabaseClient, extra: Partial<McpContext> = {}): 
     },
     apiTokenId: "tok",
     requestId: "req-1",
-    supabase: cliente,
-    contatoDoTurno: CONTATO,
+    supabase: customer,
+    contatoDoTurno: CONTACT,
     ...extra,
   } as unknown as McpContext;
 }
@@ -143,132 +143,132 @@ function deps() {
   return { fetchImpl, buscarChave: () => Promise.resolve("chave-teste") };
 }
 
-async function escrever(
-  campos: Record<string, unknown>,
-  opcoes: Opcoes,
-  contexto: Partial<McpContext> = {},
+async function write(
+  fields: Record<string, unknown>,
+  options: Options,
+  context: Partial<McpContext> = {},
 ) {
-  const { cliente } = bancoFalso(opcoes);
+  const { cliente: customer } = databaseFalse(options);
   const d = deps();
-  const resultado = await conferirCamposPersonalizados(
-    ctxDoAgente(cliente, contexto),
+  const result = await conferirCamposPersonalizados(
+    ctxDoAgent(customer, context),
     { leadId: LEAD },
-    campos,
+    fields,
     d,
   );
-  return { resultado, jev: d.fetchImpl };
+  return { resultado: result, jev: d.fetchImpl };
 }
 
-describe("a IA não grava fora do padrão — mesmo com a conferência desligada", () => {
-  it("o campo torto sai da escrita e volta como ERRO DE ENSINO pedindo para perguntar de novo", async () => {
-    const { resultado, jev } = await escrever(
+describe("AI does not record out of pattern — even when conferencing is turned off", () => {
+  it("the crooked field leaves the writing and returns as a TEACHING ERROR asking to ask again", async () => {
+    const { resultado: result, jev } = await write(
       { idades: "dois", bairro: "Asa Norte" },
       {
-        pipelineSettings: { fields: [CAMPO_IDADES] },
-        config: DESLIGADA,
+        pipelineSettings: { fields: [FIELD_IDADES] },
+        config: DISABLED,
       },
     );
 
-    // O que não casa NÃO é gravado; o resto da mesma chamada segue.
-    expect(resultado.custom_fields).toEqual({ bairro: "Asa Norte" });
-    expect(resultado.recusados).toHaveLength(1);
-    expect(resultado.recusados[0]).toMatchObject({ campo: "idades", motivo: "fora_do_padrao" });
-    // A frase que o modelo recebe é a DO CAMPO, e manda perguntar de novo.
-    expect(resultado.recusados[0]?.mensagem).toContain(MENSAGEM_DO_CAMPO);
-    expect(resultado.recusados[0]?.mensagem).toContain("ask the person again, quoting the instruction above, and only save what they answer.");
-    // Régua determinística: nenhum centavo de Jev gasto para chegar aqui.
+
+    expect(result.custom_fields).toEqual({ bairro: "Asa Norte" });
+    expect(result.recusados).toHaveLength(1);
+    expect(result.recusados[0]).toMatchObject({ campo: "idades", motivo: "fora_do_padrao" });
+
+    expect(result.recusados[0]?.mensagem).toContain(MESSAGE_DO_FIELD);
+    expect(result.recusados[0]?.mensagem).toContain("ask the person again, quoting the instruction above, and only save what they answer.");
+
     expect(jev).not.toHaveBeenCalled();
   });
 
-  it("o valor que casa segue o fluxo de hoje, sem recusa nenhuma", async () => {
-    const { resultado, jev } = await escrever(
+  it("the value that matches follows today's flow, without any refusal", async () => {
+    const { resultado: result, jev } = await write(
       { idades: "2,9" },
       {
-        pipelineSettings: { fields: [CAMPO_IDADES] },
-        config: DESLIGADA,
+        pipelineSettings: { fields: [FIELD_IDADES] },
+        config: DISABLED,
       },
     );
 
-    expect(resultado.custom_fields).toBeUndefined();
-    expect(resultado.recusados).toEqual([]);
+    expect(result.custom_fields).toBeUndefined();
+    expect(result.recusados).toEqual([]);
     expect(jev).not.toHaveBeenCalled();
   });
 
-  it("sem `padrao` no campo, a IA grava o que escreveu — o de sempre", async () => {
-    const { resultado } = await escrever(
+  it("without `padrao` in the field, the AI writes what it wrote — the usual", async () => {
+    const { resultado: result } = await write(
       { idades: "dois e meio" },
       {
         pipelineSettings: { fields: [{ key: "idades", label: "Idades", type: "text" }] },
-        config: DESLIGADA,
+        config: DISABLED,
       },
     );
 
-    expect(resultado.custom_fields).toBeUndefined();
-    expect(resultado.recusados).toEqual([]);
+    expect(result.custom_fields).toBeUndefined();
+    expect(result.recusados).toEqual([]);
   });
 });
 
-describe("regex inválida configurada — a IA não grava nada na chave e avisa", () => {
-  it("motivo `padrao_invalido`, com a frase de configuração quebrada", async () => {
-    const { resultado } = await escrever(
+describe("invalid regex configured — AI does not write anything to the key and warns", () => {
+  it("reason `padrao_invalido`, with broken configuration phrase", async () => {
+    const { resultado: result } = await write(
       { idades: "2,9" },
       {
-        pipelineSettings: { fields: [{ ...CAMPO_IDADES, padrao: "^\\d{1,2(" }] },
-        config: DESLIGADA,
+        pipelineSettings: { fields: [{ ...FIELD_IDADES, padrao: "^\\d{1,2(" }] },
+        config: DISABLED,
       },
     );
 
-    expect(resultado.custom_fields).toEqual({});
-    expect(resultado.recusados).toHaveLength(1);
-    expect(resultado.recusados[0]?.motivo).toBe("padrao_invalido");
-    expect(resultado.recusados[0]?.mensagem).toContain("invalid");
-    expect(resultado.recusados[0]?.mensagem).toContain("Idades das crianças");
+    expect(result.custom_fields).toEqual({});
+    expect(result.recusados).toHaveLength(1);
+    expect(result.recusados[0]?.motivo).toBe("padrao_invalido");
+    expect(result.recusados[0]?.mensagem).toContain("invalid");
+    expect(result.recusados[0]?.mensagem).toContain("Idades das crianças");
   });
 });
 
-describe("com a conferência LIGADA, o padrão decide ANTES do Jev", () => {
-  it("nada sobra para perguntar: o Jev não é chamado e o campo volta recusado", async () => {
-    const { resultado, jev } = await escrever(
+describe("with conferencing ON, the pattern decides BEFORE Jev", () => {
+  it("there is nothing left to ask: Jev is not called and the field returns refused", async () => {
+    const { resultado: result, jev } = await write(
       { idades: "dois" },
       {
-        pipelineSettings: { fields: [CAMPO_IDADES] },
-        config: DECIDINDO,
+        pipelineSettings: { fields: [FIELD_IDADES] },
+        config: DECIDING,
       },
     );
 
-    expect(resultado.custom_fields).toEqual({});
-    expect(resultado.recusados).toHaveLength(1);
-    expect(resultado.recusados[0]?.motivo).toBe("fora_do_padrao");
+    expect(result.custom_fields).toEqual({});
+    expect(result.recusados).toHaveLength(1);
+    expect(result.recusados[0]?.motivo).toBe("fora_do_padrao");
     expect(jev).not.toHaveBeenCalled();
   });
 
-  it("o que NÃO tem padrão continua passando pela conferência de sempre", async () => {
-    const { resultado, jev } = await escrever(
+  it("what does NOT have a standard continues to go through the usual conference", async () => {
+    const { resultado: result, jev } = await write(
       { bairro: "Asa Norte" },
       {
-        pipelineSettings: { fields: [CAMPO_IDADES] },
-        config: DECIDINDO,
+        pipelineSettings: { fields: [FIELD_IDADES] },
+        config: DECIDING,
       },
     );
 
-    // Sem padrão no campo escrito, o degrau 2 é quem decide — e sem mensagem
-    // de contradicção ele grava (a régua #2234 não muda).
+
+
     expect(jev).toHaveBeenCalled();
-    expect(resultado.custom_fields).toEqual({ bairro: "Asa Norte" });
-    expect(resultado.recusados).toEqual([]);
+    expect(result.custom_fields).toEqual({ bairro: "Asa Norte" });
+    expect(result.recusados).toEqual([]);
   });
 });
 
-describe("a catraca por origem continua valendo", () => {
-  it("tela e API de terceiros não passam por nenhuma recusa de padrão", async () => {
-    const { resultado } = await escrever(
+describe("the ratchet by origin remains valid", () => {
+  it("third-party screen and API do not undergo any default denial", async () => {
+    const { resultado: result } = await write(
       { idades: "dois" },
-      { pipelineSettings: { fields: [CAMPO_IDADES] }, config: DESLIGADA },
+      { pipelineSettings: { fields: [FIELD_IDADES] }, config: DISABLED },
       { role: "manager" },
     );
 
-    expect(resultado.estado).toBe("nao_conferida");
-    expect(resultado.recusados).toEqual([]);
-    expect(resultado.custom_fields).toBeUndefined();
+    expect(result.estado).toBe("nao_conferida");
+    expect(result.recusados).toEqual([]);
+    expect(result.custom_fields).toBeUndefined();
   });
 });

@@ -4,17 +4,17 @@ import { openHumanCaseInputSchema } from "@/lib/agent-engine/agent/human-cases";
 
 import { TIPOS_DE_CASO, TIPOS_DE_CASO_PARA_A_IA, tipoDeCasoLabel } from "./case-copy";
 
-describe("vocabulário de assunto do caso", () => {
-  it("todo tipo tem rótulo para a tela E orientação para a IA", () => {
+describe("case subject vocabulary", () => {
+  it("every type has a screen label AND AI guidance", () => {
     for (const k of Object.keys(TIPOS_DE_CASO)) {
       expect(TIPOS_DE_CASO[k as keyof typeof TIPOS_DE_CASO], k).toBeTruthy();
       expect(TIPOS_DE_CASO_PARA_A_IA[k as keyof typeof TIPOS_DE_CASO], k).toBeTruthy();
     }
-    // Sem tipo órfão do outro lado.
+
     expect(Object.keys(TIPOS_DE_CASO_PARA_A_IA).sort()).toEqual(Object.keys(TIPOS_DE_CASO).sort());
   });
 
-  it("a tool aceita exatamente os tipos da fonte — nem mais, nem menos", () => {
+  it("the tool accepts exactly the source types, no more or less", () => {
     for (const k of Object.keys(TIPOS_DE_CASO)) {
       const r = openHumanCaseInputSchema.safeParse({
         title: "t",
@@ -26,9 +26,9 @@ describe("vocabulário de assunto do caso", () => {
     }
   });
 
-  it("tipo inventado pelo modelo é recusado", () => {
-    // Vocabulário aberto no BANCO não significa aberto na TOOL: o que a IA
-    // escolhe tem que estar na lista, senão a triagem vira texto livre.
+  it("a model-invented type is rejected", () => {
+
+
     const r = openHumanCaseInputSchema.safeParse({
       title: "t",
       summary: "s",
@@ -38,20 +38,20 @@ describe("vocabulário de assunto do caso", () => {
     expect(r.success).toBe(false);
   });
 
-  it("o tipo é OPCIONAL — classificar nunca pode impedir o pedido de chegar", () => {
+  it("type is OPTIONAL: classification must never prevent request delivery", () => {
     const r = openHumanCaseInputSchema.safeParse({ title: "t", summary: "s", blocker: "b" });
     expect(r.success).toBe(true);
   });
 
-  it("valor desconhecido no banco cai no genérico, nunca quebra a tela", () => {
-    // Um clone com engine mais novo, ou um caso classificado antes de alguém
-    // encurtar a lista.
+  it("an unknown database value uses the generic label without breaking the screen", () => {
+
+
     expect(tipoDeCasoLabel("tipo_que_nao_existe")).toBe(TIPOS_DE_CASO.outro);
     expect(tipoDeCasoLabel("")).toBe(TIPOS_DE_CASO.outro);
     expect(tipoDeCasoLabel("agendamento")).toBe(TIPOS_DE_CASO.agendamento);
   });
 
-  it("a lista é curta — muitas categorias produzem classificação inconsistente", () => {
+  it("the list stays short: many categories produce inconsistent classification", () => {
     expect(Object.keys(TIPOS_DE_CASO).length).toBeLessThanOrEqual(8);
   });
 });

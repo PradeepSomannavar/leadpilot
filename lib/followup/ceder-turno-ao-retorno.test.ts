@@ -6,42 +6,42 @@ import path from "node:path";
 import { deveCederTurnoAoRetorno } from "./ceder-turno-ao-retorno";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
 const MSG = "44444444-4444-4444-8444-444444444444";
 const POINTER = "55555555-5555-4555-8555-555555555555";
-const VERSAO = "66666666-6666-4666-8666-666666666666";
-const AGORA = new Date("2026-09-20T12:00:00.000Z");
+const VERSION = "66666666-6666-4666-8666-666666666666";
+const NOW = new Date("2026-09-20T12:00:00.000Z");
 
-const pedido = {
+const request = {
   organizationId: ORG,
-  contactId: CONTATO,
-  conversationId: CONVERSA,
+  contactId: CONTACT,
+  conversationId: CONVERSATION,
   messageId: MSG,
-  agora: AGORA,
+  agora: NOW,
 };
 
-function pool(respostas: Array<{ match: (sql: string) => boolean; rows: unknown[] }>): Pick<pg.Pool, "query"> {
+function pool(replies: Array<{ match: (sql: string) => boolean; rows: unknown[] }>): Pick<pg.Pool, "query"> {
   return {
     query: (async (sql: string) => {
-      const hit = respostas.find((r) => r.match(sql));
+      const hit = replies.find((r) => r.match(sql));
       return { rows: hit?.rows ?? [] };
     }) as pg.Pool["query"],
   };
 }
 
-const pointerQualifica = {
+const pointerQualifies = {
   match: (sql: string) => sql.includes("followup_flow_pointers"),
   rows: [
     {
       id: POINTER,
-      active_version_id: VERSAO,
+      active_version_id: VERSION,
       trigger_config: { kind: "inbound_after_silence", params: { threshold_minutes: 1440 } },
     },
   ],
 };
 
-const NO_DE_GATILHO = {
+const IN_OF_TRIGGER = {
   id: "t",
   type: "trigger",
   label: "Client came back",
@@ -49,15 +49,15 @@ const NO_DE_GATILHO = {
   config: {},
 };
 
-function grafoPublicado(no: Record<string, unknown>) {
+function graphPublished(inValue: Record<string, unknown>) {
   return {
     match: (sql: string) => sql.includes("followup_flow_versions"),
-    rows: [{ id: VERSAO, graph: { nodes: [NO_DE_GATILHO, no], edges: [] } }],
+    rows: [{ id: VERSION, graph: { nodes: [IN_OF_TRIGGER, inValue], edges: [] } }],
   };
 }
 
-/** Texto fixo: o produtor enrolla mesmo sem nenhum agente armando o ponteiro. */
-const grafoDeTextoFixo = grafoPublicado({
+
+const graphOfTextFixed = graphPublished({
   id: "a",
   type: "action",
   label: "Alert",
@@ -65,8 +65,8 @@ const grafoDeTextoFixo = grafoPublicado({
   config: { mode: "text", body: "Oi! Vi que você sumiu." },
 });
 
-/** Pede IA: sem agente armando, o produtor BARRA — o agente segue falando. */
-const grafoQuePedeIa = grafoPublicado({
+
+const graphThatRequestsAi = graphPublished({
   id: "a",
   type: "action",
   label: "AI reply",
@@ -74,12 +74,12 @@ const grafoQuePedeIa = grafoPublicado({
   config: { mode: "ai_message", prompt_hint: "retome a conversa" },
 });
 
-const ninguemArma = {
+const nobodyArms = {
   match: (sql: string) => sql.includes("ai_agent_versions"),
   rows: [],
 };
 
-const conversaLivre = {
+const conversationFree = {
   match: (sql: string) => sql.includes("from conversations"),
   rows: [
     {
@@ -93,141 +93,141 @@ const conversaLivre = {
   ],
 };
 
-// "waiting_reply" só aparece na consulta de vivos; a do evento de inscrição
-// também cita followup_enrollments (join) e não pode casar aqui.
-const semVivo = {
+
+
+const withoutLive = {
   match: (sql: string) => sql.includes("waiting_reply"),
   rows: [],
 };
 
-const inboundOntem = {
+const inboundYesterday = {
   match: (sql: string) => sql.includes("from messages"),
-  rows: [{ sent_at: new Date(AGORA.getTime() - 2 * 24 * 60 * 60_000).toISOString() }],
+  rows: [{ sent_at: new Date(NOW.getTime() - 2 * 24 * 60 * 60_000).toISOString() }],
 };
 
-const agenteArma = {
+const agentArms = {
   match: (sql: string) => sql.includes("ai_agent_versions"),
   rows: [{ agent_id: "aa", followup: { enabled: true, flow_pointer_ids: [POINTER] } }],
 };
 
 describe("deveCederTurnoAoRetorno", () => {
-  it("sem pointer armado, o turno do agente segue", async () => {
-    expect(await deveCederTurnoAoRetorno(pool([]), pedido)).toBe(false);
+  it("unarmed pointers let agent turns continue", async () => {
+    expect(await deveCederTurnoAoRetorno(pool([]), request)).toBe(false);
   });
 
-  it("consulta falhou: fail-open, o turno segue", async () => {
-    const quebrado = {
+  it("query failures fail open and continue turn", async () => {
+    const broken = {
       query: (async () => {
         throw new Error("db down");
       }) as pg.Pool["query"],
     };
-    expect(await deveCederTurnoAoRetorno(quebrado, pedido)).toBe(false);
+    expect(await deveCederTurnoAoRetorno(broken, request)).toBe(false);
   });
 
-  it("gap qualifica, gate arma, ninguém vivo: cede o turno", async () => {
+  it("qualified gap and armed gate without live enrollment yield turn", async () => {
     expect(
       await deveCederTurnoAoRetorno(
-        pool([pointerQualifica, conversaLivre, semVivo, inboundOntem, agenteArma, grafoDeTextoFixo]),
-        pedido,
+        pool([pointerQualifies, conversationFree, withoutLive, inboundYesterday, agentArms, graphOfTextFixed]),
+        request,
       ),
     ).toBe(true);
   });
 
-  it("primeiro inbound da vida não cede — não é retorno", async () => {
+  it("first-ever inbound does not yield; not a return", async () => {
     expect(
       await deveCederTurnoAoRetorno(
         pool([
-          pointerQualifica,
-          conversaLivre,
-          semVivo,
+          pointerQualifies,
+          conversationFree,
+          withoutLive,
           { match: (sql: string) => sql.includes("from messages"), rows: [] },
-          agenteArma,
-          grafoDeTextoFixo,
+          agentArms,
+          graphOfTextFixed,
         ]),
-        pedido,
+        request,
       ),
     ).toBe(false);
   });
 
-  it("fluxo de texto fixo sem agente armado: cede o turno — o produtor enrollaria", async () => {
+  it("agentless fixed-text flows yield because producer would enroll", async () => {
     expect(
       await deveCederTurnoAoRetorno(
-        pool([pointerQualifica, conversaLivre, semVivo, inboundOntem, ninguemArma, grafoDeTextoFixo]),
-        pedido,
+        pool([pointerQualifies, conversationFree, withoutLive, inboundYesterday, nobodyArms, graphOfTextFixed]),
+        request,
       ),
     ).toBe(true);
   });
 
-  it("fluxo que pede IA sem agente armado não cede — o produtor barra esse enroll", async () => {
+  it("unarmed AI flows do not yield because producer blocks enrollment", async () => {
     expect(
       await deveCederTurnoAoRetorno(
-        pool([pointerQualifica, conversaLivre, semVivo, inboundOntem, ninguemArma, grafoQuePedeIa]),
-        pedido,
+        pool([pointerQualifies, conversationFree, withoutLive, inboundYesterday, nobodyArms, graphThatRequestsAi]),
+        request,
       ),
     ).toBe(false);
   });
 
-  it("o produtor já inscreveu por ESTA mensagem: cede, mesmo com a inscrição viva", async () => {
-    const inscritoPorEsta = {
+  it("producer enrolled for THIS message: yields despite live enrollment", async () => {
+    const enrolledByThis = {
       match: (sql: string) => sql.includes("enrolled_by_inbound_after_silence"),
       rows: [{ "?column?": 1 }],
     };
-    const vivoDesteRetorno = {
+    const liveThisReturn = {
       match: (sql: string) => sql.includes("waiting_reply"),
       rows: [{ pointer_id: POINTER }],
     };
     expect(
       await deveCederTurnoAoRetorno(
-        pool([pointerQualifica, conversaLivre, inscritoPorEsta, vivoDesteRetorno, inboundOntem, ninguemArma, grafoDeTextoFixo]),
-        pedido,
+        pool([pointerQualifies, conversationFree, enrolledByThis, liveThisReturn, inboundYesterday, nobodyArms, graphOfTextFixed]),
+        request,
       ),
     ).toBe(true);
-    // Controle: o mesmo slot vivo SEM o evento desta mensagem é outra inscrição — não cede.
+
     expect(
       await deveCederTurnoAoRetorno(
-        pool([pointerQualifica, conversaLivre, vivoDesteRetorno, inboundOntem, ninguemArma, grafoDeTextoFixo]),
-        pedido,
+        pool([pointerQualifies, conversationFree, liveThisReturn, inboundYesterday, nobodyArms, graphOfTextFixed]),
+        request,
       ),
     ).toBe(false);
   });
 
-  it("claim entre a inscrição e o evento dela: a inscrição de retorno nascida depois desta mensagem é a voz dela", async () => {
-    // O despacho sai antes do dreno do gatilho; o claim do agente pode cair
-    // depois de `insereEnrollment` e antes de `insereEventoDoEnrollment`.
-    const vivo = (pointer_id: string, nasceu_depois: boolean) => ({
+  it("return enrollment claimed after this message represents its voice", async () => {
+
+
+    const live = (pointer_id: string, originated_after: boolean) => ({
       match: (sql: string) => sql.includes("waiting_reply"),
-      rows: [{ pointer_id, nasceu_depois }],
+      rows: [{ pointer_id, nasceu_depois: originated_after }],
     });
-    const base = [pointerQualifica, conversaLivre, inboundOntem, ninguemArma, grafoDeTextoFixo];
-    expect(await deveCederTurnoAoRetorno(pool([vivo(POINTER, true), ...base]), pedido)).toBe(true);
-    // Controles: inscrição de antes desta mensagem, ou de um fluxo que não é de retorno, ocupa o slot.
-    expect(await deveCederTurnoAoRetorno(pool([vivo(POINTER, false), ...base]), pedido)).toBe(false);
-    expect(await deveCederTurnoAoRetorno(pool([vivo("outro", true), ...base]), pedido)).toBe(false);
+    const base = [pointerQualifies, conversationFree, inboundYesterday, nobodyArms, graphOfTextFixed];
+    expect(await deveCederTurnoAoRetorno(pool([live(POINTER, true), ...base]), request)).toBe(true);
+
+    expect(await deveCederTurnoAoRetorno(pool([live(POINTER, false), ...base]), request)).toBe(false);
+    expect(await deveCederTurnoAoRetorno(pool([live("outro", true), ...base]), request)).toBe(false);
   });
 
-  it("outro enrollment vivo não cede — este gatilho não enrollaria", async () => {
+  it("another live enrollment does not yield when trigger would not enroll", async () => {
     expect(
       await deveCederTurnoAoRetorno(
         pool([
-          pointerQualifica,
-          conversaLivre,
+          pointerQualifies,
+          conversationFree,
           { match: (sql: string) => sql.includes("waiting_reply"), rows: [{ pointer_id: "outro" }] },
-          inboundOntem,
-          agenteArma,
-          grafoDeTextoFixo,
+          inboundYesterday,
+          agentArms,
+          graphOfTextFixed,
         ]),
-        pedido,
+        request,
       ),
     ).toBe(false);
   });
 });
 
-describe("o drain do agente chama o skip", () => {
-  it("drain.ts importa deveCederTurnoAoRetorno", () => {
-    const fonte = readFileSync(
+describe("agent drain calls skip", () => {
+  it("drain.ts imports deveCederTurnoAoRetorno", () => {
+    const source = readFileSync(
       path.join(process.cwd(), "lib/agent-engine/edge/crm/drain.ts"),
       "utf8",
     );
-    expect(fonte).toContain("deveCederTurnoAoRetorno");
+    expect(source).toContain("deveCederTurnoAoRetorno");
   });
 });

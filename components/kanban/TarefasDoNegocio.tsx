@@ -12,43 +12,38 @@ import { Plus } from "@/lib/ui/icons";
 
 interface Props {
   leadId: string;
-  /** O contato do negócio vai junto na tarefa nova: a tarefa nasce presa aos dois. */
   contactId: string | null;
-  /** Quem pode criar, concluir, editar e apagar — `agent`+, a mesma régua da rota. */
   podeEditar: boolean;
-  /** O dossiê aberto. Fechado, a consulta não sai. */
   aberto: boolean;
 }
 
-/** A seção "Tarefas" do dossiê: o que ficou combinado PARA ESTE negócio. */
-export function TarefasDoNegocio({ leadId, contactId, podeEditar, aberto }: Props) {
+export function TarefasDoNegocio({ leadId, contactId, podeEditar: canEdit, aberto: open }: Props) {
   const t = useT();
-  const usuario = useUser();
-  const [formAberto, setFormAberto] = useState(false);
-  const [emEdicao, setEmEdicao] = useState<Tarefa | null>(null);
-  // A chave de remontagem do formulário — o motivo está no `TarefasClient`.
-  const [aberturas, setAberturas] = useState(0);
+  const user = useUser();
+  const [formOpen, setFormOpen] = useState(false);
+  const [inEditing, setInEditing] = useState<Tarefa | null>(null);
+  const [openings, setOpenings] = useState(0);
 
-  const { tarefas, carregando, falhou, criarTarefa, editarTarefa, apagarTarefa, alternarConcluida } =
-    useTasks({ lead_id: leadId }, { enabled: aberto });
+  const { tarefas: tasks, carregando: loading, falhou: failed, criarTarefa: createTask, editarTarefa: editTask, apagarTarefa: deleteTask, alternarConcluida: toggleCompleted } =
+    useTasks({ lead_id: leadId }, { enabled: open });
 
-  const resumo = resumoDasTarefas(tarefas);
+  const summary = resumoDasTarefas(tasks);
 
-  function abrirNova() {
-    setEmEdicao(null);
-    setAberturas((n) => n + 1);
-    setFormAberto(true);
+  function openNew() {
+    setInEditing(null);
+    setOpenings((n) => n + 1);
+    setFormOpen(true);
   }
 
-  function abrirEdicao(tarefa: Tarefa) {
-    setEmEdicao(tarefa);
-    setAberturas((n) => n + 1);
-    setFormAberto(true);
+  function openEditing(task: Tarefa) {
+    setInEditing(task);
+    setOpenings((n) => n + 1);
+    setFormOpen(true);
   }
 
-  async function salvar(entrada: NovaTarefa) {
-    if (emEdicao) await editarTarefa(emEdicao.id, entrada);
-    else await criarTarefa(entrada);
+  async function save(entry: NovaTarefa) {
+    if (inEditing) await editTask(inEditing.id, entry);
+    else await createTask(entry);
   }
 
   return (
@@ -59,23 +54,23 @@ export function TarefasDoNegocio({ leadId, contactId, podeEditar, aberto }: Prop
           className="text-xs font-medium uppercase tracking-wide text-text-muted"
         >
           {t("Tasks")}
-          {resumo.abertas > 0 ? (
+          {summary.abertas > 0 ? (
             <span className="ml-1.5 normal-case tracking-normal">
-              · {resumo.abertas} {resumo.abertas === 1 ? t("open") : t("open")}
-              {resumo.atrasadas > 0 ? (
+              · {summary.abertas} {summary.abertas === 1 ? t("open") : t("open")}
+              {summary.atrasadas > 0 ? (
                 <span className="font-semibold text-destructive">
                   {" "}
-                  · {resumo.atrasadas}{" "}
-                  {resumo.atrasadas === 1 ? t("overdue") : t("overdue")}
+                  · {summary.atrasadas}{" "}
+                  {summary.atrasadas === 1 ? t("overdue") : t("overdue")}
                 </span>
               ) : null}
             </span>
           ) : null}
         </h3>
-        {podeEditar ? (
+        {canEdit ? (
           <button
             type="button"
-            onClick={abrirNova}
+            onClick={openNew}
             className="flex items-center gap-1 text-xs font-medium text-accent hover:underline"
           >
             <Plus size={12} aria-hidden />
@@ -84,40 +79,38 @@ export function TarefasDoNegocio({ leadId, contactId, podeEditar, aberto }: Prop
         ) : null}
       </div>
 
-      {falhou ? (
+      {failed ? (
         <p className="text-xs text-destructive">{t("Couldn't load the tasks.")}</p>
-      ) : carregando ? (
+      ) : loading ? (
         <p className="text-xs text-text-muted" aria-busy>
           {t("Loading…")}
         </p>
-      ) : tarefas.length === 0 ? (
-        // Vazio CURTO, e não o quadro tracejado da tela de Tarefas: no painel
-        // estreito do dossiê ele empurraria a linha do tempo para baixo da dobra.
+      ) : tasks.length === 0 ? (
         <p className="text-xs text-text-muted">
           {t("No tasks on this deal. Write down the agreed next step, with a due date and an assignee.")}
         </p>
       ) : (
         <div className="-mx-3">
           <ListaDeTarefas
-            tarefas={tarefas}
-            podeEditar={podeEditar}
-            aoAlternarConcluida={alternarConcluida}
-            aoEditar={abrirEdicao}
-            aoApagar={(tarefa) => apagarTarefa(tarefa.id)}
+            tarefas={tasks}
+            podeEditar={canEdit}
+            aoAlternarConcluida={toggleCompleted}
+            aoEditar={openEditing}
+            aoApagar={(taskLocal) => deleteTask(taskLocal.id)}
             mostrarNegocio={false}
           />
         </div>
       )}
 
       <FormularioDeTarefa
-        key={aberturas}
-        aberto={formAberto}
-        aoMudarAbertura={setFormAberto}
-        tarefa={emEdicao}
-        aoSalvar={salvar}
+        key={openings}
+        aberto={formOpen}
+        aoMudarAbertura={setFormOpen}
+        tarefa={inEditing}
+        aoSalvar={save}
         leadId={leadId}
         contactId={contactId}
-        responsavelPadrao={usuario.id}
+        responsavelPadrao={user.id}
       />
     </section>
   );

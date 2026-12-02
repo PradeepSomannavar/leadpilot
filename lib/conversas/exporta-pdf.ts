@@ -10,33 +10,21 @@ import { tagDeIdioma } from "@/lib/i18n/datas";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 import { marcaDaOrganizacaoParaPdf, type MarcaDaOrganizacaoParaPdf } from "@/lib/propostas/marca-da-organizacao-para-pdf";
 
-/**
- * Quantas mensagens cabem NUM ARQUIVO. PostgREST devolve 1000 linhas quando o
- * `limit` não vem escrito — truncar em silêncio e chamar isso de histórico seria …
- */
 export const LIMITE_DE_MENSAGENS = 500;
 
-/** O fuso quando a organização não declarou o dele. */
-const FUSO_PADRAO = "America/Sao_Paulo";
+const TIMEZONE_DEFAULT = "America/Sao_Paulo";
 
-/** O que a rota lê de `messages` — colunas que a autoria e o tempo precisam. */
 export const COLUNAS_DA_MENSAGEM =
   "id, direction, type, body, sent_via, sent_by_user_id, sent_on_behalf_of_user_id, media_derived_text, sent_at, created_at, edited_at, revoked_at, metadata";
 
-/** A conversa como o PDF a lê. */
 export interface ConversaParaPdf {
   id: string;
   channel: string | null;
   status: string | null;
   created_at: string | null;
-  /** A ficha do contato — mesma forma que `rotuloDoContato` aceita. */
   contato: ContatoNomeavel | null;
 }
 
-/**
- * Uma linha de `messages` com o que o documento pergunta. Não é o `Message`
- * inteiro (mídia binária, ack, status de entrega não entram aqui) e não é o …
- */
 export interface MensagemParaPdf {
   id: string;
   direction: "inbound" | "outbound";
@@ -45,7 +33,6 @@ export interface MensagemParaPdf {
   sent_via: string;
   sent_by_user_id: string | null;
   sent_on_behalf_of_user_id?: string | null;
-  /** Transcrição da mídia (áudio/OCR) — quando não há corpo escrito. */
   media_derived_text?: string | null;
   sent_at: string | null;
   created_at: string;
@@ -55,41 +42,28 @@ export interface MensagemParaPdf {
 }
 
 export interface OpcoesDoPdfDaConversa {
-  /** Tradução das frases fixas — mesmo contrato de `montarPdfDaProposta`. */
-  t: (texto: string) => string;
-  /** Quem baixou: entra no cabeçalho como origem do documento. */
+  t: (text: string) => string;
   exportadoPor?: string | null;
-  /** Nome de quem enviou, por user id — a rota resolve (uma leitura por id único). */
   nomesDosUsuarios?: Map<string, string | null>;
-  /** Fuso do documento. Default: o da organização; depois América/São Paulo. */
   fuso?: string;
-  /** Momento da geração — injetável para o teste ser determinístico. */
   geradoEm?: string;
-  /** Conversa maior que o limite: o cabeçalho declara o corte. */
   truncada?: boolean;
-  /**
-   * Idioma de quem está BAIXANDO — a data do documento segue quem lê, pela
-   * mesma camada de `lib/i18n/datas.ts` (nada escrito `"pt-BR"` aqui fora …
-   */
   idioma?: Idioma;
 }
 
-/** Uma mensagem já resolvida para a página: autor, horário e texto, na ordem. */
 export interface LinhaDoHistorico {
   id: string;
   direcao: "inbound" | "outbound";
   autor: string;
-  /** `dd/mm/aaaa hh:mm` no fuso do documento. */
   horario: string;
   texto: string;
 }
 
-/** `ok: false` traz o motivo JÁ TRADUZIDO — quem chama só o escreve no erro. */
 export type PdfDaConversa =
   | { ok: true; buffer: Buffer; nomeDoArquivo: string }
   | { ok: false; motivo: string };
 
-interface DataQuebrada {
+interface DataBroken {
   ano: string;
   mes: string;
   dia: string;
@@ -97,62 +71,54 @@ interface DataQuebrada {
   minuto: string;
 }
 
-function quebrarData(instante: number, fuso: string, idioma: Idioma): DataQuebrada {
-  const partes = new Intl.DateTimeFormat(tagDeIdioma(idioma), {
-    timeZone: fuso,
+function breakData(instant: number, timezoneLocal: string, language: Idioma): DataBroken {
+  const parts = new Intl.DateTimeFormat(tagDeIdioma(language), {
+    timeZone: timezoneLocal,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(new Date(instante));
-  const campo = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? "";
+  }).formatToParts(new Date(instant));
+  const field = (typeLocal: string) => parts.find((p) => p.type === typeLocal)?.value ?? "";
   return {
-    ano: campo("year"),
-    mes: campo("month"),
-    dia: campo("day"),
-    hora: campo("hour"),
-    minuto: campo("minute"),
+    ano: field("year"),
+    mes: field("month"),
+    dia: field("day"),
+    hora: field("hour"),
+    minuto: field("minute"),
   };
 }
 
-/**
- * `timezone` é coluna de tela: um valor torto não pode derrubar a exportação
- * inteira. Fuso inválido cai no padrão;
- */
-function quebrar(
+function breakLocal(
   iso: string | null | undefined,
-  fuso: string,
-  idioma: Idioma,
-): DataQuebrada | null {
+  timezoneLocal2: string,
+  languageLocal: Idioma,
+): DataBroken | null {
   if (!iso) return null;
-  const instante = Date.parse(iso);
-  if (!Number.isFinite(instante)) return null;
+  const instantLocal = Date.parse(iso);
+  if (!Number.isFinite(instantLocal)) return null;
   try {
-    return quebrarData(instante, fuso, idioma);
+    return breakData(instantLocal, timezoneLocal2, languageLocal);
   } catch {
-    return quebrarData(instante, FUSO_PADRAO, idioma);
+    return breakData(instantLocal, TIMEZONE_DEFAULT, languageLocal);
   }
 }
 
-function formatarDataHora(iso: string | null | undefined, fuso: string, idioma: Idioma): string {
-  const d = quebrar(iso, fuso, idioma);
+function formatDataTime(iso: string | null | undefined, timezoneLocal3: string, languageLocal2: Idioma): string {
+  const d = breakLocal(iso, timezoneLocal3, languageLocal2);
   return d ? `${d.dia}/${d.mes}/${d.ano} ${d.hora}:${d.minuto}` : "—";
 }
 
-/**
- * O nome do arquivo. ASCII puro: `Content-Disposition` com acento depende de
- * RFC 5987 e de como o navegador decide decodificar — e um download que chega …
- */
-function nomeDeArquivo(
-  conversa: ConversaParaPdf,
-  geradoEm: string,
-  fuso: string,
-  idioma: Idioma,
+function nameOfFile(
+  conversation: ConversaParaPdf,
+  generatedIn: string,
+  timezoneLocal4: string,
+  languageLocal3: Idioma,
 ): string {
-  const rotulo = rotuloDoContato(conversa.contato, (texto) => texto);
-  const slug = rotulo
+  const label = rotuloDoContato(conversation.contato, (textLocal) => textLocal);
+  const slug = label
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -160,116 +126,99 @@ function nomeDeArquivo(
     .replace(/^-+|-+$/g, "")
     .slice(0, 40)
     .replace(/-+$/, "");
-  const d = quebrar(geradoEm, fuso, idioma);
-  const dia = d ? `${d.ano}-${d.mes}-${d.dia}` : "sem-data";
-  return `historico-conversa-${slug || conversa.id.slice(0, 8)}-${dia}.pdf`;
+  const d = breakLocal(generatedIn, timezoneLocal4, languageLocal3);
+  const dayLocal = d ? `${d.ano}-${d.mes}-${d.dia}` : "sem-data";
+  return `historico-conversa-${slug || conversation.id.slice(0, 8)}-${dayLocal}.pdf`;
 }
 
-/**
- * QUEM FALOU — a mesma leitura de `components/inbox/MessageBubble.tsx`, porque
- * o documento diz para o leitor o que a tela diz para quem lê na hora.
- */
-function autorDaMensagem(
+function authorOfMessage(
   m: MensagemParaPdf,
-  conversa: ConversaParaPdf,
-  opcoes: { t: (texto: string) => string; nomesDosUsuarios?: Map<string, string | null> },
+  conversationLocal: ConversaParaPdf,
+  options: { t: (textLocal2: string) => string; nomesDosUsuarios?: Map<string, string | null> },
 ): string {
-  const { t } = opcoes;
+  const { t } = options;
   if (m.direction !== "outbound") {
-    // Grupo: a linha traz o participante gravado nela (é assim que a tela faz).
-    const remetente = lerRemetenteDeGrupo(m.metadata);
-    if (remetente) return rotuloDoRemetente(remetente);
-    return rotuloDoContato(conversa.contato, t);
+    const sender = lerRemetenteDeGrupo(m.metadata);
+    if (sender) return rotuloDoRemetente(sender);
+    return rotuloDoContato(conversationLocal.contato, t);
   }
-  // #1613: a autoria "em nome de" sobe a mesa — quem apertou foi o token, quem
-  // decidiu foi uma pessoa no outro sistema. Os nomes vêm GRAVADOS na linha.
-  const emNomeDe = m.sent_on_behalf_of_user_id
+  const inNameOf = m.sent_on_behalf_of_user_id
     ? ((m.metadata?.sent_on_behalf ?? undefined) as
         | { user_name?: string | null; token_name?: string | null }
         | undefined)
     : undefined;
-  if (emNomeDe) {
-    const nome = emNomeDe.user_name?.trim() || t("Agent");
-    return emNomeDe.token_name ? `${nome} · ${t("via")} ${emNomeDe.token_name}` : nome;
+  if (inNameOf) {
+    const name = inNameOf.user_name?.trim() || t("Agent");
+    return inNameOf.token_name ? `${name} · ${t("via")} ${inNameOf.token_name}` : name;
   }
   if (m.sent_via === "ai") return t("AI");
   if (m.sent_via === "automation") return t("Automation");
   if (m.sent_via === "system") return t("System");
   if (m.sent_via === "external_device") return t("Mobile");
-  return (m.sent_by_user_id ? opcoes.nomesDosUsuarios?.get(m.sent_by_user_id) : null) || t("Agent");
+  return (m.sent_by_user_id ? options.nomesDosUsuarios?.get(m.sent_by_user_id) : null) || t("Agent");
 }
 
-/**
- * O QUE ESTA LINHA DIZ. Apagada pelo autor o texto NÃO entra (a linha fica,
- * como na tela:
- */
-function textoDaMensagem(m: MensagemParaPdf, t: (texto: string) => string): string {
+function textOfMessage(m: MensagemParaPdf, t: (textLocal3: string) => string): string {
   if (m.revoked_at) return t("Message deleted by the author.");
-  const corpo = (m.body ?? "").trim() || (m.media_derived_text ?? "").trim();
-  if (corpo === "") return `[${m.type}]`;
-  return m.edited_at ? `${corpo} ${t("(edited)")}` : corpo;
+  const bodyLocal = (m.body ?? "").trim() || (m.media_derived_text ?? "").trim();
+  if (bodyLocal === "") return `[${m.type}]`;
+  return m.edited_at ? `${bodyLocal} ${t("(edited)")}` : bodyLocal;
 }
 
-function instanteDe(m: MensagemParaPdf): number {
-  const bruto = m.sent_at ?? m.created_at;
-  const instante = Date.parse(bruto ?? "");
-  return Number.isFinite(instante) ? instante : 0;
+function instantOf(m: MensagemParaPdf): number {
+  const raw = m.sent_at ?? m.created_at;
+  const instantLocal2 = Date.parse(raw ?? "");
+  return Number.isFinite(instantLocal2) ? instantLocal2 : 0;
 }
 
-/** O mesmo instante governa o recorte das recentes e a ordem desenhada no PDF. */
 export function mensagensEmOrdemCronologica(
-  mensagens: readonly MensagemParaPdf[],
+  messages: readonly MensagemParaPdf[],
 ): MensagemParaPdf[] {
-  return [...mensagens].sort((a, b) => instanteDe(a) - instanteDe(b) || a.id.localeCompare(b.id));
+  return [...messages].sort((a, b) => instantOf(a) - instantOf(b) || a.id.localeCompare(b.id));
 }
 
-/**
- * O HISTÓRICO EM ORDEM CRONOLÓGICA — a garantia do documento, e ela mora
- * AQUI, não na ordem em que o banco devolveu:
- */
 export function linhasDoHistorico(
-  conversa: ConversaParaPdf,
-  mensagens: MensagemParaPdf[],
-  opcoes: {
-    t: (texto: string) => string;
+  conversationLocal2: ConversaParaPdf,
+  messagesLocal: MensagemParaPdf[],
+  optionsLocal: {
+    t: (textLocal4: string) => string;
     nomesDosUsuarios?: Map<string, string | null>;
     fuso?: string;
     idioma?: Idioma;
   },
 ): LinhaDoHistorico[] {
-  const { t } = opcoes;
-  const fuso = opcoes.fuso ?? FUSO_PADRAO;
-  const idioma = opcoes.idioma ?? IDIOMA_PADRAO;
-  const ordenadas = mensagensEmOrdemCronologica(mensagens);
-  return ordenadas.map((m) => ({
+  const { t } = optionsLocal;
+  const timezoneLocal5 = optionsLocal.fuso ?? TIMEZONE_DEFAULT;
+  const languageLocal4 = optionsLocal.idioma ?? IDIOMA_PADRAO;
+  const sorted = mensagensEmOrdemCronologica(messagesLocal);
+  return sorted.map((m) => ({
     id: m.id,
     direcao: m.direction,
-    autor: autorDaMensagem(m, conversa, opcoes),
-    horario: formatarDataHora(m.sent_at ?? m.created_at, fuso, idioma),
-    texto: textoDaMensagem(m, t),
+    autor: authorOfMessage(m, conversationLocal2, optionsLocal),
+    horario: formatDataTime(m.sent_at ?? m.created_at, timezoneLocal5, languageLocal4),
+    texto: textOfMessage(m, t),
   }));
 }
 
-interface OrganizacaoDoPdf {
+interface OrganizationOfPdf {
   legal_name: string | null;
   display_name: string | null;
   timezone: string | null;
 }
 
-/** O CONTROLADOR do rodapé (razão social) e o fuso do documento. */
-async function lerOrganizacao(db: SupabaseClient, orgId: string): Promise<OrganizacaoDoPdf> {
+async function readOrganization(db: SupabaseClient, orgId: string): Promise<OrganizationOfPdf> {
   const { data } = await db
     .from("organizations")
     .select("legal_name, display_name, timezone")
     .eq("id", orgId)
     .maybeSingle();
   return (
-    (data as Partial<OrganizacaoDoPdf> | null) ?? {
+    (data as Partial<OrganizationOfPdf> | null) ?? {
       legal_name: null,
       display_name: null,
       timezone: null,
     }
-  ) as OrganizacaoDoPdf;
+  ) as OrganizationOfPdf;
 }
 
 const styles = StyleSheet.create({
@@ -297,7 +246,7 @@ const styles = StyleSheet.create({
   footer: { position: "absolute", bottom: 24, left: 32, right: 32, fontSize: 8, color: "#666666" },
 });
 
-interface DadosDoPdf {
+interface DataOfPdf {
   titulo: string;
   subtitulo: string;
   metadados: string[];
@@ -305,18 +254,13 @@ interface DadosDoPdf {
   tituloDasMensagens: string;
   vazio: string;
   linhas: LinhaDoHistorico[];
-  rotuloDeDirecao: (direcao: "inbound" | "outbound") => string;
-  /** "página {atual} de {total}", já traduzido — o render só troca os números. */
+  rotuloDeDirecao: (directionLocal: "inbound" | "outbound") => string;
   rotuloDePagina: string;
   controlador: string | null;
   marca: MarcaDaOrganizacaoParaPdf;
 }
 
-/**
- * O documento. `React.createElement` e não JSX porque o módulo é `.ts` — o
- * render do react-pdf não exige sintaxe de template, só a árvore.
- */
-function montarDocumento(d: DadosDoPdf): React.ReactElement<React.ComponentProps<typeof Document>> {
+function mountDocument(d: DataOfPdf): React.ReactElement<React.ComponentProps<typeof Document>> {
   const accent = d.marca.accentHex ?? undefined;
   return React.createElement(
     Document,
@@ -366,72 +310,70 @@ function montarDocumento(d: DadosDoPdf): React.ReactElement<React.ComponentProps
   );
 }
 
-/** Monta o PDF da conversa — o MESMO contrato de `montarPdfDaProposta`. */
 export async function montarPdfDaConversa(
   db: SupabaseClient,
   orgId: string,
-  conversa: ConversaParaPdf,
-  mensagens: MensagemParaPdf[],
-  opcoes: OpcoesDoPdfDaConversa,
+  conversationLocal3: ConversaParaPdf,
+  messagesLocal2: MensagemParaPdf[],
+  optionsLocal2: OpcoesDoPdfDaConversa,
 ): Promise<PdfDaConversa> {
-  const t = opcoes.t;
-  const [marca, org] = await Promise.all([
+  const t = optionsLocal2.t;
+  const [brand, org] = await Promise.all([
     marcaDaOrganizacaoParaPdf(db, orgId),
-    lerOrganizacao(db, orgId),
+    readOrganization(db, orgId),
   ]);
-  const fuso = opcoes.fuso ?? org.timezone ?? FUSO_PADRAO;
-  const idioma = opcoes.idioma ?? IDIOMA_PADRAO;
-  const linhas = linhasDoHistorico(conversa, mensagens, {
+  const timezoneLocal6 = optionsLocal2.fuso ?? org.timezone ?? TIMEZONE_DEFAULT;
+  const languageLocal5 = optionsLocal2.idioma ?? IDIOMA_PADRAO;
+  const rows = linhasDoHistorico(conversationLocal3, messagesLocal2, {
     t,
-    nomesDosUsuarios: opcoes.nomesDosUsuarios,
-    fuso,
-    idioma,
+    nomesDosUsuarios: optionsLocal2.nomesDosUsuarios,
+    fuso: timezoneLocal6,
+    idioma: languageLocal5,
   });
-  const geradoEm = opcoes.geradoEm ?? new Date().toISOString();
-  const controlador = org.legal_name?.trim() || org.display_name?.trim() || marca.appName || null;
+  const generatedInLocal = optionsLocal2.geradoEm ?? new Date().toISOString();
+  const controller = org.legal_name?.trim() || org.display_name?.trim() || brand.appName || null;
 
-  const dados: DadosDoPdf = {
+  const dataLocal: DataOfPdf = {
     titulo: t("Conversation history"),
-    subtitulo: `${rotuloDoContato(conversa.contato, t)} · ${conversa.channel ?? "—"}`,
+    subtitulo: `${rotuloDoContato(conversationLocal3.contato, t)} · ${conversationLocal3.channel ?? "—"}`,
     metadados: [
-      `${t("Conversation")}: ${conversa.id}`,
-      `${t("Status")}: ${conversa.status ?? "—"}`,
-      `${t("Opened on")}: ${formatarDataHora(conversa.created_at, fuso, idioma)}`,
-      `${t("Messages")}: ${linhas.length}`,
-      ...(opcoes.exportadoPor
+      `${t("Conversation")}: ${conversationLocal3.id}`,
+      `${t("Status")}: ${conversationLocal3.status ?? "—"}`,
+      `${t("Opened on")}: ${formatDataTime(conversationLocal3.created_at, timezoneLocal6, languageLocal5)}`,
+      `${t("Messages")}: ${rows.length}`,
+      ...(optionsLocal2.exportadoPor
         ? [
             `${t("Exported by")}: ${t("{quem} on {quando}")
-              .replace("{quem}", opcoes.exportadoPor)
-              .replace("{quando}", formatarDataHora(geradoEm, fuso, idioma))}`,
+              .replace("{quem}", optionsLocal2.exportadoPor)
+              .replace("{quando}", formatDataTime(generatedInLocal, timezoneLocal6, languageLocal5))}`,
           ]
         : []),
     ],
-    aviso: opcoes.truncada
+    aviso: optionsLocal2.truncada
       ? t(
           "Note: this conversation exceeds the message limit per file — only the most recent ones are included in this history.",
         )
       : null,
     tituloDasMensagens: t("Messages"),
     vazio: t("No messages in this conversation."),
-    linhas,
-    rotuloDeDirecao: (direcao) => (direcao === "inbound" ? t("received") : t("sent")),
+    linhas: rows,
+    rotuloDeDirecao: (directionLocal2) => (directionLocal2 === "inbound" ? t("received") : t("sent")),
     rotuloDePagina: t("page {atual} of {total}"),
-    controlador,
-    marca,
+    controlador: controller,
+    marca: brand,
   };
 
   let buffer: Buffer;
   try {
-    buffer = (await renderToBuffer(montarDocumento(dados))) as Buffer;
-  } catch (erro) {
-    // Ids e a CAUSA, nunca o corpo da mensagem (LGPD: PII fora de log).
+    buffer = (await renderToBuffer(mountDocument(dataLocal))) as Buffer;
+  } catch (error) {
     logger.warn("[exporta-pdf] falha ao renderizar", {
       organizationId: orgId,
-      conversationId: conversa.id,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      conversationId: conversationLocal3.id,
+      erro: error instanceof Error ? error.message : String(error),
     });
     return { ok: false, motivo: t("We couldn't generate this conversation's PDF.") };
   }
 
-  return { ok: true, buffer, nomeDoArquivo: nomeDeArquivo(conversa, geradoEm, fuso, idioma) };
+  return { ok: true, buffer, nomeDoArquivo: nameOfFile(conversationLocal3, generatedInLocal, timezoneLocal6, languageLocal5) };
 }

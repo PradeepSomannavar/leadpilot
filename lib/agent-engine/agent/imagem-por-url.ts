@@ -1,13 +1,7 @@
-/**
- * `send_message` com `imagem_url`: a foto que veio de um RESULTADO DE FERRAMENTA
- * (ex.: uma receita do banco externo, Spec 25 R4).
- */
 
-/**
- * Extensão do CAMINHO da URL → MIME. Query-string e fragmento não entram na decisão.
- * `Map` e não objeto literal: com objeto, `constructor` ou `__proto__` virariam "aceitos".
- */
-const MIME_POR_EXTENSAO_DE_IMAGEM = new Map<string, string>([
+
+
+const MIME_BY_EXTENSION_OF_IMAGE = new Map<string, string>([
   ['jpg', 'image/jpeg'],
   ['jpeg', 'image/jpeg'],
   ['png', 'image/png'],
@@ -18,73 +12,61 @@ export type FormatoDeImagemPorUrl =
   | { ok: true; mime: string; extensao: string }
   | { ok: false; motivo: string };
 
-/**
- * Só o FORMATO da URL, sem rede: parseável e extensão do caminho em
- * jpg/jpeg/png/webp.
- */
-export function formatoDeImagemPorUrl(bruta: string): FormatoDeImagemPorUrl {
+
+export function formatoDeImagemPorUrl(raw: string): FormatoDeImagemPorUrl {
   let url: URL;
   try {
-    url = new URL(bruta);
+    url = new URL(raw);
   } catch {
     return { ok: false, motivo: 'url_invalida' };
   }
-  const ultimo = url.pathname.split('/').pop() ?? '';
-  const ponto = ultimo.lastIndexOf('.');
-  const extensao = ponto < 0 ? '' : ultimo.slice(ponto + 1).toLowerCase();
-  const mime = MIME_POR_EXTENSAO_DE_IMAGEM.get(extensao);
+  const last = url.pathname.split('/').pop() ?? '';
+  const point = last.lastIndexOf('.');
+  const extension = point < 0 ? '' : last.slice(point + 1).toLowerCase();
+  const mime = MIME_BY_EXTENSION_OF_IMAGE.get(extension);
   if (!mime) return { ok: false, motivo: 'extensao_nao_aceita' };
-  return { ok: true, mime, extensao };
+  return { ok: true, mime, extensao: extension };
 }
 
 /**
  * Host + caminho, sem query nem fragmento: é o que pode ir ao log. A query de
  * uma URL assinada leva token, e não entra em log.
  */
-export function descreverSemQuery(bruta: string): string {
+export function descreverSemQuery(rawLocal: string): string {
   try {
-    const url = new URL(bruta);
+    const url = new URL(rawLocal);
     return `${url.host}${url.pathname}`;
   } catch {
     return '(invalid url)';
   }
 }
 
-/**
- * Ferramentas cujo resultado pode trazer o endereço de uma foto: as duas que leem o
- * banco externo. O catálogo fica de fora:
- */
+
 export const FERRAMENTAS_QUE_TRAZEM_IMAGEM: ReadonlySet<string> = new Set([
   'crm_consultar_receita',
   'crm_query_external_data',
 ]);
 
-const ENDERECO_INTEIRO = /^https?:\/\/\S+$/i;
+const ADDRESS_ENTIRE = /^https?:\/\/\S+$/i;
 
-/**
- * Os campos que SÃO um endereço, em qualquer profundidade. Endereço no meio de um
- * texto não conta. As ferramentas devolvem objeto, não texto serializado.
- */
-function enderecosEm(valor: unknown): string[] {
-  if (typeof valor === 'string') {
-    const texto = valor.trim();
-    return ENDERECO_INTEIRO.test(texto) ? [texto] : [];
+
+function addressesIn(value: unknown): string[] {
+  if (typeof value === 'string') {
+    const text = value.trim();
+    return ADDRESS_ENTIRE.test(text) ? [text] : [];
   }
-  if (valor === null || typeof valor !== 'object') return [];
-  return Object.values(valor).flatMap(enderecosEm);
+  if (value === null || typeof value !== 'object') return [];
+  return Object.values(value).flatMap(addressesIn);
 }
 
-/**
- * Os endereços que as ferramentas de dados devolveram NESTE turno. O `send_message`
- * só busca uma `imagem_url` que esteja aqui, igual, letra por letra.
- */
+
 export function criarProcedenciaDeImagens() {
-  const vistas = new Set<string>();
+  const seen = new Set<string>();
   return {
-    registrar(resultado: unknown, argumentos: unknown) {
-      const pedidas = new Set(enderecosEm(argumentos));
-      for (const url of enderecosEm(resultado)) if (!pedidas.has(url)) vistas.add(url);
+    registrar(result: unknown, args: unknown) {
+      const requested = new Set(addressesIn(args));
+      for (const url of addressesIn(result)) if (!requested.has(url)) seen.add(url);
     },
-    viu: (url: string) => vistas.has(url),
+    viu: (url: string) => seen.has(url),
   };
 }

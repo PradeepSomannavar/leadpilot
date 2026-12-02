@@ -18,64 +18,64 @@ import {
 
 afterEach(cleanup);
 
-/** Terça, 15 de setembro de 2026, meio-dia — hora de parede do processo. */
-const AGORA = new Date("2026-09-15T12:00:00");
-const DONA: Pessoa = { id: "dona", nome: "Ana", trilha: 1 };
-const ATENDENTE = "atendente";
 
-describe("(a) 'Você' é de quem está logado, não de quem não deu para listar", () => {
-  it("sem a lista da equipe, a jornada da dona NÃO vira 'Você'", () => {
-    // Estado do defeito: `pessoas: []` porque `GET /api/v1/team` deu 403 para o
-    // atendente, e a agenda é a da dona (`donoId` dela).
-    const pessoa = resolverResponsavelDoPainel({
+const NOW = new Date("2026-09-15T12:00:00");
+const OWNER: Pessoa = { id: "dona", nome: "Ana", trilha: 1 };
+const ATTENDANT = "atendente";
+
+describe("(a) 'You' belongs to those who are logged in, not those who failed to list", () => {
+  it("without the team list, the owner's journey does NOT become 'You'", () => {
+
+
+    const person = resolverResponsavelDoPainel({
       pessoas: [],
-      donoId: DONA.id,
-      usuarioId: ATENDENTE,
+      donoId: OWNER.id,
+      usuarioId: ATTENDANT,
     });
 
-    expect(pessoa.nome).not.toBe("You");
-    expect(pessoa.id).toBe(DONA.id);
+    expect(person.nome).not.toBe("You");
+    expect(person.id).toBe(OWNER.id);
   });
 
-  it("a própria agenda continua dizendo 'Você'", () => {
-    const pessoa = resolverResponsavelDoPainel({
+  it("the agenda itself keeps saying 'You'", () => {
+    const person = resolverResponsavelDoPainel({
       pessoas: [],
-      donoId: ATENDENTE,
-      usuarioId: ATENDENTE,
+      donoId: ATTENDANT,
+      usuarioId: ATTENDANT,
     });
 
-    expect(pessoa.nome).toBe("You");
+    expect(person.nome).toBe("You");
   });
 
-  it("com a lista em mãos, o nome é o do dono da agenda", () => {
-    const pessoa = resolverResponsavelDoPainel({
-      pessoas: [DONA, { id: ATENDENTE, nome: "Bruno", trilha: 2 }],
-      donoId: DONA.id,
-      usuarioId: ATENDENTE,
+  it("with the list in hand, the name is that of the owner of the agenda", () => {
+    const person = resolverResponsavelDoPainel({
+      pessoas: [OWNER, { id: ATTENDANT, nome: "Bruno", trilha: 2 }],
+      donoId: OWNER.id,
+      usuarioId: ATTENDANT,
     });
 
-    expect(pessoa.nome).toBe("Ana");
+    expect(person.nome).toBe("Ana");
   });
 
-  it("sem dono definido, a agenda é de quem está logado", () => {
-    const pessoa = resolverResponsavelDoPainel({
-      pessoas: [DONA, { id: ATENDENTE, nome: "Bruno", trilha: 2 }],
+  it("no defined owner, the agenda belongs to whoever is logged in", () => {
+    const person = resolverResponsavelDoPainel({
+      pessoas: [OWNER, { id: ATTENDANT, nome: "Bruno", trilha: 2 }],
       donoId: null,
-      usuarioId: ATENDENTE,
+      usuarioId: ATTENDANT,
     });
 
-    expect(pessoa.nome).toBe("You");
+    expect(person.nome).toBe("You");
   });
 
-  it("o painel da dona não escreve 'Você' em lugar nenhum", () => {
+  it("the owner's panel doesn't write 'You' anywhere", () => {
     render(
       <PainelDeMarcacao
-        ancora={AGORA}
-        agora={AGORA}
+        ancora={NOW}
+        agora={NOW}
         responsavel={resolverResponsavelDoPainel({
           pessoas: [],
-          donoId: DONA.id,
-          usuarioId: ATENDENTE,
+          donoId: OWNER.id,
+          usuarioId: ATTENDANT,
         })}
         fuso="America/Sao_Paulo"
         horariosPorDia={{}}
@@ -89,137 +89,137 @@ describe("(a) 'Você' é de quem está logado, não de quem não deu para listar
 
 type Props = Partial<ComponentProps<typeof PainelDeMarcacao>>;
 
-function montar(sobre: Props = {}) {
+function build(about: Props = {}) {
   render(
     <PainelDeMarcacao
-      ancora={AGORA}
-      agora={AGORA}
-      responsavel={DONA}
+      ancora={NOW}
+      agora={NOW}
+      responsavel={OWNER}
       fuso="America/Sao_Paulo"
-      // Nenhuma janela consultada: o painel abre na âncora (terça, 15) e a
-      // grade só tem quarta.
+
+
       horariosPorDia={{}}
       permiteEncaixe
-      {...sobre}
+      {...about}
       onConfirmar={vi.fn(async () => undefined)}
     />,
   );
 }
 
-describe("(b) folga e jornada inexistente pedem coisas diferentes", () => {
-  it("a folga DENTRO da jornada diz que o dia está fora dela", () => {
-    const folga = mensagemDoDiaSemJanela(true);
+describe("(b) time off and non-existent work require different things", () => {
+  it("the time off INSIDE the journey says that the day is outside of it", () => {
+    const slack = mensagemDoDiaSemJanela(true);
 
-    expect(folga).toContain("This day is outside the published schedule (day off or no office hours).");
-    // A frase antiga dizia as duas coisas com as mesmas palavras; era ela que
-    // fazia a folga parecer jornada que nunca foi configurada.
-    expect(folga).not.toBe(MENSAGEM_UNICA_QUE_NAO_DISTINGUIA);
+    expect(slack).toContain("This day is outside the published schedule (day off or no office hours).");
+
+
+    expect(slack).not.toBe(MENSAGEM_UNICA_QUE_NAO_DISTINGUIA);
   });
 
-  it("quem nunca publicou jornada ouve o outro caso, não o da folga", () => {
-    const semJornada = mensagemDoDiaSemJanela(false);
+  it("those who have never published a day hear the other case, not the one about time off", () => {
+    const withoutJourney = mensagemDoDiaSemJanela(false);
 
-    expect(semJornada).toContain("No schedule published yet — no day opens.");
-    expect(semJornada).not.toContain("fora da jornada publicada");
-    expect(semJornada).not.toBe(mensagemDoDiaSemJanela(true));
+    expect(withoutJourney).toContain("No schedule published yet — no day opens.");
+    expect(withoutJourney).not.toContain("fora da jornada publicada");
+    expect(withoutJourney).not.toBe(mensagemDoDiaSemJanela(true));
   });
 
-  it("o painel diz o caso da folga sem repetir a frase que não distinguia", () => {
-    montar({
+  it("the panel says the case of slack without repeating the phrase that did not distinguish", () => {
+    build({
       publicouHorarios: true,
       horarioInicial: { instante: "2026-09-15T13:00:00.000Z", rotulo: "10:00" },
     });
 
-    const texto = screen.getByTestId("painel-de-marcacao").textContent ?? "";
+    const text = screen.getByTestId("painel-de-marcacao").textContent ?? "";
 
-    expect(texto).not.toContain(MENSAGEM_UNICA_QUE_NAO_DISTINGUIA);
+    expect(text).not.toContain(MENSAGEM_UNICA_QUE_NAO_DISTINGUIA);
   });
 
-  it("sem jornada nenhuma, a tela não finge que é só o dia que está vazio", () => {
-    montar({ publicouHorarios: false });
+  it("without any journey, the screen doesn't pretend it's just the day that is empty", () => {
+    build({ publicouHorarios: false });
 
-    // Com jornada, a porta do encaixe nem abre — e o que a tela diz é o outro
-    // caso, o de quem precisa publicar horários.
+
+
     expect(screen.queryByTestId("encaixe")).toBeNull();
-    const bloco = screen.getByTestId("sem-jornada-publicada").textContent ?? "";
+    const block = screen.getByTestId("sem-jornada-publicada").textContent ?? "";
 
-    expect(bloco).toContain("The support schedule hasn't been published yet");
+    expect(block).toContain("The support schedule hasn't been published yet");
     expect(screen.getByTestId("painel-de-marcacao").textContent).not.toContain(
       "fora da jornada publicada",
     );
   });
 
-  it("a frase da folga sai LITERAL na tela — `t(variável)` escapava do guarda", () => {
-    const tela = fonte("components/agenda/PainelDeMarcacao.tsx");
+  it("the phrase about the day off appears LITERALLY on the screen — `t(variável)` escaped the guard", () => {
+    const screenLocal = source("components/agenda/PainelDeMarcacao.tsx");
 
-    expect(tela).toContain(`t(${JSON.stringify(mensagemDoDiaSemJanela(true))})`);
+    expect(screenLocal).toContain(`t(${JSON.stringify(mensagemDoDiaSemJanela(true))})`);
   });
 });
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 
-function fonte(rel: string): string {
-  return readFileSync(`${RAIZ}/${rel}`, "utf8");
+function source(rel: string): string {
+  return readFileSync(`${ROOT}/${rel}`, "utf8");
 }
 
-describe("(c) o Atendente lê a lista de pessoas da agenda", () => {
-  it("o papel mínimo da lista é o do Atendente, não o de quem lê a equipe", () => {
+describe("(c) the Attendant reads the list of people on the agenda", () => {
+  it("the minimum role on the list is that of the Attendant, not that of the person who reads the team", () => {
     expect(PAPEL_MINIMO_DA_LISTA).toBe("agent");
   });
 
-  it("a lista exposta é mínima: rótulo da agenda, sem e-mail separado ou último acesso", () => {
+  it("the exposed list is minimal: calendar label, no separate email or last access", () => {
     expect([...CAMPOS_DA_LISTA]).toEqual(["user_id", "role", "full_name", "display_label"]);
     expect(CAMPOS_DA_LISTA).not.toContain("email");
     expect(CAMPOS_DA_LISTA).not.toContain("last_sign_in_at");
   });
 
-  it("a rota da lista usa o papel mínimo e seleciona só o que a barra usa", () => {
-    const rota = fonte("app/api/v1/agenda/pessoas/route.ts");
+  it("the list route uses the minimum role and only selects what the bar uses", () => {
+    const route = source("app/api/v1/agenda/pessoas/route.ts");
 
-    expect(rota).toContain("requireRole(PAPEL_MINIMO_DA_LISTA");
-    expect(rota).toContain('.select("user_id, role")');
-    expect(rota).not.toContain("selectedEmail");
-    expect(rota).not.toContain('select("user_id, role, email');
+    expect(route).toContain("requireRole(PAPEL_MINIMO_DA_LISTA");
+    expect(route).toContain('.select("user_id, role")');
+    expect(route).not.toContain("selectedEmail");
+    expect(route).not.toContain('select("user_id, role, email');
   });
 
-  it("a agenda pede a lista mínima, e não a rota da equipe", () => {
-    const hook = fonte("hooks/agenda/usePessoasDaAgenda.ts");
+  it("the agenda asks for the minimum list, not the team route", () => {
+    const hook = source("hooks/agenda/usePessoasDaAgenda.ts");
 
     expect(hook).toContain("ROTA_DA_LISTA_DE_PESSOAS");
     expect(hook).not.toContain('apiClient.get<{ data: MembroDto[] }>("/api/v1/team")');
   });
 
-  it("quando a lista não vem, a tela diz de QUE permissão se trata", () => {
-    const aviso = motivoDaFalhaNaLista(403);
+  it("when the list does not appear, the screen says WHAT permission it is", () => {
+    const notice = motivoDaFalhaNaLista(403);
 
-    expect(aviso).toContain("Seeing someone else's calendar requires reading the team list (agent role or above), and your role doesn't allow it.");
-    expect(aviso).toContain("Seeing someone else's calendar requires reading the team list (agent role or above), and your role doesn't allow it.");
-    // A frase genérica do aviso de 403 é o que a issue chama de "sem motivo".
-    expect(aviso).not.toBe("You don't have permission for this action.");
-    expect(aviso).not.toContain("You don't have permission for this action");
+    expect(notice).toContain("Seeing someone else's calendar requires reading the team list (agent role or above), and your role doesn't allow it.");
+    expect(notice).toContain("Seeing someone else's calendar requires reading the team list (agent role or above), and your role doesn't allow it.");
 
-    const hook = fonte("hooks/agenda/usePessoasDaAgenda.ts");
+    expect(notice).not.toBe("You don't have permission for this action.");
+    expect(notice).not.toContain("You don't have permission for this action");
+
+    const hook = source("hooks/agenda/usePessoasDaAgenda.ts");
     expect(hook).toContain("motivoDaFalhaNaLista");
   });
 });
 
-describe("(d) a agenda não atribui a lista de pessoas à rota da equipe", () => {
-  it("a tela e a página não chamam `/api/v1/team`", () => {
-    for (const arquivo of ["app/app/agenda/_client.tsx", "app/app/agenda/page.tsx"]) {
-      expect(fonte(arquivo), arquivo).not.toMatch(/apiClient\.[a-z]+[^\n]*\/api\/v1\/team/);
+describe("(d) the schedule does not assign the list of people to the team route", () => {
+  it("screen and page don't call `/api/v1/team`", () => {
+    for (const file of ["app/app/agenda/_client.tsx", "app/app/agenda/page.tsx"]) {
+      expect(source(file), file).not.toMatch(/apiClient\.[a-z]+[^\n]*\/api\/v1\/team/);
     }
   });
 
-  it("as duas frases que diziam vir de `/api/v1/team` foram reescritas", () => {
-    // As frases EXATAS que a medição de 17/09 leu. Não é vigilância de palavra:
-    // é a garantia de que voltar a afirmar isso exige uma decisão consciente.
-    expect(fonte("app/app/agenda/_client.tsx")).not.toContain(
+  it("the two sentences that said to come from `/api/v1/team` were rewritten", () => {
+
+
+    expect(source("app/app/agenda/_client.tsx")).not.toContain(
       "AS PESSOAS SÃO REAIS: vêm de `/api/v1/team`",
     );
-    expect(fonte("app/app/agenda/page.tsx")).not.toContain("leitura de `/api/v1/team`");
+    expect(source("app/app/agenda/page.tsx")).not.toContain("leitura de `/api/v1/team`");
   });
 
-  it("a tela aponta para a lista mínima, que é o caminho que existe", () => {
-    expect(fonte("app/app/agenda/_client.tsx")).toContain("/api/v1/agenda/pessoas");
+  it("the screen points to the minimum list, which is the path that exists", () => {
+    expect(source("app/app/agenda/_client.tsx")).toContain("/api/v1/agenda/pessoas");
   });
 });

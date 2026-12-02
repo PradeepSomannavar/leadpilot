@@ -15,36 +15,36 @@ const pool = new pg.Pool({
 });
 
 const ORG = "0be7a70a-2580-4000-8000-000000000101";
-const CONTATO = "0be7a70a-2580-4000-8000-000000000102";
-const SESSAO = "0be7a70a-2580-4000-8000-000000000103";
-const CONVERSA = "0be7a70a-2580-4000-8000-000000000104";
-// Um SEGUNDO número do mesmo contato, saudável: o follow-up da conversa dele não pode ser retido.
-const SESSAO_B = "0be7a70a-2580-4000-8000-000000000105";
-const CONVERSA_B = "0be7a70a-2580-4000-8000-000000000106";
+const CONTACT = "0be7a70a-2580-4000-8000-000000000102";
+const SESSION = "0be7a70a-2580-4000-8000-000000000103";
+const CONVERSATION = "0be7a70a-2580-4000-8000-000000000104";
 
-async function enfileirar(kind: "inbound_turn" | "followup_turn", jaRetido = false): Promise<void> {
-  const payload = jaRetido
+const SESSIONB = "0be7a70a-2580-4000-8000-000000000105";
+const CONVERSATION_B = "0be7a70a-2580-4000-8000-000000000106";
+
+async function enfileirar(kind: "inbound_turn" | "followup_turn", alreadyRetained = false): Promise<void> {
+  const payload = alreadyRetained
     ? `jsonb_build_object('channel_session_id', $2::text, 'held_run_after', to_jsonb(now()))`
     : `jsonb_build_object('channel_session_id', $2::text)`;
   await pool.query(
     `insert into job_queue (organization_id, contact_id, kind, payload, status, run_after)
-     values ($1, $3, $4, ${payload}, 'pending', ${jaRetido ? "'infinity'" : "now()"})`,
-    [ORG, SESSAO, CONTATO, kind],
+     values ($1, $3, $4, ${payload}, 'pending', ${alreadyRetained ? "'infinity'" : "now()"})`,
+    [ORG, SESSION, CONTACT, kind],
   );
 }
 
-/** O follow-up como o motor de fluxo e o agendador o enfileiram: sem o canal, só a conversa do atendimento. */
-async function enfileirarFollowupDaConversa(conversa: string = CONVERSA): Promise<void> {
+
+async function enfileirarFollowupOfConversation(conversation: string = CONVERSATION): Promise<void> {
   await pool.query(
     `insert into job_queue (organization_id, contact_id, kind, payload, status, run_after)
      values ($1, $2, 'followup_turn',
              jsonb_build_object('service_boundary', jsonb_build_object('conversation_id', $3::text)),
              'pending', now())`,
-    [ORG, CONTATO, conversa],
+    [ORG, CONTACT, conversation],
   );
 }
 
-async function estado(): Promise<Record<string, { retido: boolean }>> {
+async function state(): Promise<Record<string, { retido: boolean }>> {
   const { rows } = await pool.query<{ kind: string; retido: boolean }>(
     `select kind, (payload ? 'held_run_after') as retido
      from job_queue where organization_id = $1`,
@@ -53,13 +53,13 @@ async function estado(): Promise<Record<string, { retido: boolean }>> {
   return Object.fromEntries(rows.map((r) => [r.kind, { retido: r.retido }]));
 }
 
-async function saude(opts: {
+async function health(opts: {
   ativo: boolean;
   razao: string | null;
   statusDaSessao?: string;
 }): Promise<void> {
   await pool.query(`update channel_sessions set status = $2 where id = $1`, [
-    SESSAO,
+    SESSION,
     opts.statusDaSessao ?? "WORKING",
   ]);
   await pool.query(
@@ -68,7 +68,7 @@ async function saude(opts: {
      on conflict (organization_id, channel_session_id)
      do update set health_hold_active = excluded.health_hold_active,
                    health_hold_reason = excluded.health_hold_reason`,
-    [ORG, SESSAO, opts.ativo, opts.razao],
+    [ORG, SESSION, opts.ativo, opts.razao],
   );
 }
 
@@ -81,22 +81,22 @@ beforeAll(async () => {
   await pool.query(
     `insert into contacts (id, organization_id, name, phone_number)
      values ($1, $2, 'Lead do Hold', '+5511900000101') on conflict (id) do nothing`,
-    [CONTATO, ORG],
+    [CONTACT, ORG],
   );
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted, status)
      values ($1, $2, 'sessao-hold', '\\x00'::bytea, 'WORKING') on conflict (id) do nothing`,
-    [SESSAO, ORG],
+    [SESSION, ORG],
   );
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted, status)
      values ($1, $2, 'sessao-hold-b', '\\x00'::bytea, 'WORKING') on conflict (id) do nothing`,
-    [SESSAO_B, ORG],
+    [SESSIONB, ORG],
   );
   await pool.query(
     `insert into conversations (id, organization_id, contact_id, channel_session_id)
      values ($1, $2, $3, $4), ($5, $2, $3, $6) on conflict (id) do nothing`,
-    [CONVERSA, ORG, CONTATO, SESSAO, CONVERSA_B, SESSAO_B],
+    [CONVERSATION, ORG, CONTACT, SESSION, CONVERSATION_B, SESSIONB],
   );
 });
 
@@ -107,76 +107,76 @@ afterEach(async () => {
 afterAll(async () => {
   await pool.query("delete from job_queue where organization_id = $1", [ORG]);
   await pool.query("delete from channel_session_health where organization_id = $1", [ORG]);
-  await pool.query("delete from conversations where id = any($1::uuid[])", [[CONVERSA, CONVERSA_B]]);
-  await pool.query("delete from channel_sessions where id = any($1::uuid[])", [[SESSAO, SESSAO_B]]);
-  await pool.query("delete from contacts where id = $1", [CONTATO]);
+  await pool.query("delete from conversations where id = any($1::uuid[])", [[CONVERSATION, CONVERSATION_B]]);
+  await pool.query("delete from channel_sessions where id = any($1::uuid[])", [[SESSION, SESSIONB]]);
+  await pool.query("delete from contacts where id = $1", [CONTACT]);
   await pool.query("delete from organizations where id = $1", [ORG]);
   await pool.end();
 });
 
-describe("enforceHolds sob hold de go-live", () => {
-  it("retém o follow-up e DEIXA a resposta ao cliente passar", async () => {
-    await saude({ ativo: true, razao: "go_live" });
+describe("enforceHolds under go-live hold", () => {
+  it("withholds follow-up and LET’S respond to the customer", async () => {
+    await health({ ativo: true, razao: "go_live" });
     await enfileirar("inbound_turn");
     await enfileirar("followup_turn");
 
     const { held } = await enforceHolds(pool);
 
     expect(held).toBe(1);
-    expect(await estado()).toEqual({
+    expect(await state()).toEqual({
       inbound_turn: { retido: false },
       followup_turn: { retido: true },
     });
   });
 
-  it("LIBERA resposta que ficou retida pela regra antiga (clone que atualiza)", async () => {
-    await saude({ ativo: true, razao: "go_live" });
+  it("RELEASES response that was retained by the old rule (clone that updates)", async () => {
+    await health({ ativo: true, razao: "go_live" });
     await enfileirar("inbound_turn", true);
     await enfileirar("followup_turn", true);
 
     const { released } = await enforceHolds(pool);
 
     expect(released).toBe(1);
-    expect(await estado()).toEqual({
+    expect(await state()).toEqual({
       inbound_turn: { retido: false },
       followup_turn: { retido: true },
     });
   });
 });
 
-describe("enforceHolds nos holds que NÃO são go-live", () => {
-  it("número degradado (block_rate) continua segurando os dois", async () => {
-    // Aqui a suspeita recai sobre o próprio número, não sobre a iniciativa do
-    // disparo — o comportamento anterior é o certo e não pode ter regredido.
-    await saude({ ativo: true, razao: "block_rate" });
+describe("enforceHolds on holds that are NOT go-live", () => {
+  it("degraded number (block_rate) continues to hold both", async () => {
+
+
+    await health({ ativo: true, razao: "block_rate" });
     await enfileirar("inbound_turn");
     await enfileirar("followup_turn");
 
     const { held } = await enforceHolds(pool);
 
     expect(held).toBe(2);
-    expect(await estado()).toEqual({
+    expect(await state()).toEqual({
       inbound_turn: { retido: true },
       followup_turn: { retido: true },
     });
   });
 
-  it("canal fora do ar segura os dois, mesmo sem hold de saúde", async () => {
-    await saude({ ativo: false, razao: null, statusDaSessao: "STOPPED" });
+  it("off-air channel holds both, even without health hold", async () => {
+    await health({ ativo: false, razao: null, statusDaSessao: "STOPPED" });
     await enfileirar("inbound_turn");
     await enfileirar("followup_turn");
 
     const { held } = await enforceHolds(pool);
 
     expect(held).toBe(2);
-    expect(await estado()).toEqual({
+    expect(await state()).toEqual({
       inbound_turn: { retido: true },
       followup_turn: { retido: true },
     });
   });
 
-  it("sem hold e com canal no ar, nada é retido e o que estava preso volta", async () => {
-    await saude({ ativo: false, razao: null });
+  it("without hold and with an on-air channel, nothing is held back and what was stuck comes back", async () => {
+    await health({ ativo: false, razao: null });
     await enfileirar("inbound_turn", true);
     await enfileirar("followup_turn", true);
 
@@ -184,36 +184,36 @@ describe("enforceHolds nos holds que NÃO são go-live", () => {
 
     expect(held).toBe(0);
     expect(released).toBe(2);
-    expect(await estado()).toEqual({
+    expect(await state()).toEqual({
       inbound_turn: { retido: false },
       followup_turn: { retido: false },
     });
   });
 });
 
-describe("follow-up que não traz o canal no payload", () => {
-  it("é retido pelo canal da conversa e volta limpo quando o número é liberado", async () => {
-    await saude({ ativo: true, razao: "go_live" });
-    await enfileirarFollowupDaConversa();
+describe("follow-up that does not include the channel in the payload", () => {
+  it("is retained by the conversation channel and comes back clean when the number is released", async () => {
+    await health({ ativo: true, razao: "go_live" });
+    await enfileirarFollowupOfConversation();
 
     expect((await enforceHolds(pool)).held).toBe(1);
-    expect(await estado()).toEqual({ followup_turn: { retido: true } });
+    expect(await state()).toEqual({ followup_turn: { retido: true } });
 
-    await saude({ ativo: false, razao: null });
+    await health({ ativo: false, razao: null });
     expect((await enforceHolds(pool)).released).toBe(1);
     const { rows } = await pool.query<{ payload: Record<string, unknown> }>(
       "select payload from job_queue where organization_id = $1",
       [ORG],
     );
-    // As duas marcas do hold saem juntas: o job volta como o motor o enfileirou.
+
     expect(Object.keys(rows[0]!.payload)).toEqual(["service_boundary"]);
   });
 
-  it("não retém o follow-up da conversa de OUTRO número, que está saudável", async () => {
-    await saude({ ativo: true, razao: "go_live" });
-    await enfileirarFollowupDaConversa(CONVERSA_B);
+  it("does not retain follow-up of the conversation from ANOTHER number, which is healthy", async () => {
+    await health({ ativo: true, razao: "go_live" });
+    await enfileirarFollowupOfConversation(CONVERSATION_B);
 
     expect((await enforceHolds(pool)).held).toBe(0);
-    expect(await estado()).toEqual({ followup_turn: { retido: false } });
+    expect(await state()).toEqual({ followup_turn: { retido: false } });
   });
 });

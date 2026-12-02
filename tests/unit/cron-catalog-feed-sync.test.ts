@@ -5,51 +5,51 @@ import * as PisoOcioso from "@/lib/cron/piso-ocioso";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-const estado = vi.hoisted(() => ({
-  /** Toda ida ao banco, na ordem em que aconteceu. */
+const state = vi.hoisted(() => ({
+
   ordem: [] as string[],
   escritas: [] as { tabela: string; tipo: string; valor: unknown }[],
   fontes: [] as unknown[],
   produtos: [] as unknown[],
   portaoOcioso: true,
-  /** A chave `catalogo_por_feed` da instalação. */
+
   moduloLigado: true,
 }));
 
-function cadeia(tabela: string) {
-  const passo: Record<string, unknown> = {};
-  const registrar = (tipo: string) => (valor?: unknown) => {
-    if (tipo === "insert" || tipo === "update" || tipo === "delete" || tipo === "upsert") {
-      estado.escritas.push({ tabela, tipo, valor });
+function chain(table: string) {
+  const step: Record<string, unknown> = {};
+  const record = (type: string) => (value?: unknown) => {
+    if (type === "insert" || type === "update" || type === "delete" || type === "upsert") {
+      state.escritas.push({ tabela: table, tipo: type, valor: value });
     }
-    if (tabela === "catalog_feed_sources" && tipo === "select") estado.ordem.push("leitura:fontes");
-    return passo;
+    if (table === "catalog_feed_sources" && type === "select") state.ordem.push("leitura:fontes");
+    return step;
   };
   for (const verbo of ["select", "insert", "update", "delete", "upsert", "order", "in", "is", "not", "neq", "limit"]) {
-    passo[verbo] = registrar(verbo);
+    step[verbo] = record(verbo);
   }
-  passo.eq = () => passo;
-  passo.single = async () => ({ data: null, error: null });
-  passo.maybeSingle = async () => ({ data: null, error: null });
-  passo.then = (resolve: (v: unknown) => unknown) => {
-    if (tabela === "catalog_feed_sources") return Promise.resolve({ data: estado.fontes, error: null }).then(resolve);
-    // A régua da organização operante lê `organizations` numa rodada com fonte:
-    // nenhuma org parada neste duplo, e a lista vazia é o que ela devolve.
-    if (tabela === "organizations") return Promise.resolve({ data: [], error: null }).then(resolve);
-    return Promise.resolve({ data: estado.produtos, error: null }).then(resolve);
+  step.eq = () => step;
+  step.single = async () => ({ data: null, error: null });
+  step.maybeSingle = async () => ({ data: null, error: null });
+  step.then = (resolve: (v: unknown) => unknown) => {
+    if (table === "catalog_feed_sources") return Promise.resolve({ data: state.fontes, error: null }).then(resolve);
+
+
+    if (table === "organizations") return Promise.resolve({ data: [], error: null }).then(resolve);
+    return Promise.resolve({ data: state.produtos, error: null }).then(resolve);
   };
-  return passo;
+  return step;
 }
 
-const clienteFalso = { from: (tabela: string) => cadeia(tabela) };
+const customerFalse = { from: (table: string) => chain(table) };
 
 vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/catalogo/moeda-da-org", () => ({ moedaDaOrganizacao: vi.fn(async () => "BRL") }));
 vi.mock("@/lib/catalogo/feed-remoto", () => ({ buscarFeedDaUrl: vi.fn() }));
 vi.mock("@/lib/instalacao/modulos", () => ({
-  moduloLigado: vi.fn(async (_db: unknown, modulo: string) => modulo === "catalogo_por_feed" && estado.moduloLigado),
+  moduloLigado: vi.fn(async (db: unknown, module: string) => module === "catalogo_por_feed" && state.moduloLigado),
 }));
 
 vi.mock("@/lib/cron/piso-ocioso", async (importOriginal) => {
@@ -57,64 +57,64 @@ vi.mock("@/lib/cron/piso-ocioso", async (importOriginal) => {
   return {
     ...original,
     recursoOcioso: vi.fn(async () => {
-      estado.ordem.push("portao");
-      return estado.portaoOcioso;
+      state.ordem.push("portao");
+      return state.portaoOcioso;
     }),
   };
 });
 
 import { buscarFeedDaUrl } from "@/lib/catalogo/feed-remoto";
 
-const pedido = () => new NextRequest("http://localhost/api/v1/cron/catalog-feed-sync", { method: "GET" });
-const dadosDe = async (res: Response) => ((await res.json()) as { data: Record<string, unknown> }).data;
+const order = () => new NextRequest("http://localhost/api/v1/cron/catalog-feed-sync", { method: "GET" });
+const dataOf = async (response: Response) => ((await response.json()) as { data: Record<string, unknown> }).data;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  estado.ordem = [];
-  estado.escritas = [];
-  estado.fontes = [];
-  estado.produtos = [];
-  estado.portaoOcioso = true;
-  estado.moduloLigado = true;
+  state.ordem = [];
+  state.escritas = [];
+  state.fontes = [];
+  state.produtos = [];
+  state.portaoOcioso = true;
+  state.moduloLigado = true;
   PisoOcioso.esquecerRetrato();
 });
 
 afterEach(() => PisoOcioso.esquecerRetrato());
 
-describe("GET /api/v1/cron/catalog-feed-sync — o portão", () => {
-  it("recurso ocioso: sai cedo e NÃO faz leitura nenhuma no banco", async () => {
-    estado.fontes = [];
+describe("GET /api/v1/cron/catalog-feed-sync — the gate", () => {
+  it("idle resource: leaves early and does NOT read anything at the bank", async () => {
+    state.fontes = [];
     const { GET } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
-    const res = await GET(pedido());
-    const dados = await dadosDe(res);
+    const response = await GET(order());
+    const data = await dataOf(response);
 
-    expect(res.status).toBe(200);
-    expect(dados.pulado).toBe("recurso_ocioso");
-    // Zero ida ao banco — nem para descobrir que não há fonte.
-    expect(estado.ordem).toEqual(["portao"]);
-    expect(estado.escritas).toEqual([]);
+    expect(response.status).toBe(200);
+    expect(data.pulado).toBe("recurso_ocioso");
+
+    expect(state.ordem).toEqual(["portao"]);
+    expect(state.escritas).toEqual([]);
   });
 
-  it("recurso em uso: a primeira coisa que acontece é o portão, e a rodada RODA", async () => {
-    estado.portaoOcioso = false;
-    estado.fontes = [];
+  it("feature in use: the first thing that happens is the gate, and the round WHEEL", async () => {
+    state.portaoOcioso = false;
+    state.fontes = [];
     const { GET } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
-    const res = await GET(pedido());
-    const dados = await dadosDe(res);
+    const response = await GET(order());
+    const data = await dataOf(response);
 
-    expect(res.status).toBe(200);
-    expect(dados.pulado).toBeUndefined();
-    expect(estado.ordem[0]).toBe("portao");
-    expect(estado.ordem).toContain("leitura:fontes");
+    expect(response.status).toBe(200);
+    expect(data.pulado).toBeUndefined();
+    expect(state.ordem[0]).toBe("portao");
+    expect(state.ordem).toContain("leitura:fontes");
   });
 });
 
 describe("GET /api/v1/cron/catalog-feed-sync — a rodada", () => {
-  it("sincroniza a fonte ativa: cria, atualiza e desativa sem apagar", async () => {
-    estado.portaoOcioso = false;
-    estado.fontes = [
+  it("synchronizes active source: creates, updates and deactivates without deleting", async () => {
+    state.portaoOcioso = false;
+    state.fontes = [
       {
         organization_id: ORG_ID,
         url: "https://revenda.example/feed.json",
@@ -122,7 +122,7 @@ describe("GET /api/v1/cron/catalog-feed-sync — a rodada", () => {
         mapeamento: {},
       },
     ];
-    estado.produtos = [
+    state.produtos = [
       {
         id: "p-1",
         id_externo: "SKU-1",
@@ -153,17 +153,17 @@ describe("GET /api/v1/cron/catalog-feed-sync — a rodada", () => {
     });
 
     const { GET } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
-    const res = await GET(pedido());
-    const dados = (await dadosDe(res)) as { fontes: { criados: number; atualizados: number; desativados: number }[] };
+    const response = await GET(order());
+    const data = (await dataOf(response)) as { fontes: { criados: number; atualizados: number; desativados: number }[] };
 
-    expect(dados.fontes[0]).toMatchObject({ criados: 1, atualizados: 1, desativados: 1 });
-    expect(estado.escritas.filter((e) => e.tipo === "delete")).toEqual([]);
-    expect(estado.escritas.some((e) => e.tipo === "update" && (e.valor as { ativo?: boolean }).ativo === false)).toBe(true);
+    expect(data.fontes[0]).toMatchObject({ criados: 1, atualizados: 1, desativados: 1 });
+    expect(state.escritas.filter((e) => e.tipo === "delete")).toEqual([]);
+    expect(state.escritas.some((e) => e.tipo === "update" && (e.valor as { ativo?: boolean }).ativo === false)).toBe(true);
   });
 
-  it("fonte com defeito não desfaz as outras", async () => {
-    estado.portaoOcioso = false;
-    estado.fontes = [
+  it("Defective font does not undo the others", async () => {
+    state.portaoOcioso = false;
+    state.fontes = [
       { organization_id: ORG_ID, url: "https://ruim.example/feed.json", formato: "json", mapeamento: {} },
       { organization_id: "33333333-3333-4333-8333-333333333333", url: "https://boa.example/feed.json", formato: "json", mapeamento: {} },
     ];
@@ -173,17 +173,17 @@ describe("GET /api/v1/cron/catalog-feed-sync — a rodada", () => {
     });
 
     const { GET } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
-    const res = await GET(pedido());
-    const dados = (await dadosDe(res)) as { fontes: { falhou?: string; criados: number }[] };
+    const response = await GET(order());
+    const data = (await dataOf(response)) as { fontes: { falhou?: string; criados: number }[] };
 
-    expect(dados.fontes).toHaveLength(2);
-    expect(dados.fontes[0]!.falhou).toContain("500");
-    expect(dados.fontes[1]).toMatchObject({ criados: 1 });
+    expect(data.fontes).toHaveLength(2);
+    expect(data.fontes[0]!.falhou).toContain("500");
+    expect(data.fontes[1]).toMatchObject({ criados: 1 });
   });
 });
 
-describe("catalog-feed-sync — módulo `catalogo_por_feed` desligado", () => {
-  const fonteCadastrada = {
+describe("catalog-feed-sync — module `catalogo_por_feed` off", () => {
+  const sourceRegistered = {
     id: "f-1",
     organization_id: ORG_ID,
     url: "https://revenda.example/feed.json",
@@ -192,112 +192,112 @@ describe("catalog-feed-sync — módulo `catalogo_por_feed` desligado", () => {
     falhas_seguidas: 0,
   };
 
-  it("sincronizarFontes NÃO lê fonte, NÃO busca URL e NÃO escreve — mesmo com fonte ativa cadastrada", async () => {
-    estado.moduloLigado = false;
-    estado.fontes = [fonteCadastrada];
+  it("syncFonts DOES NOT read font, DO NOT search URL and DO NOT write — even with active font registered", async () => {
+    state.moduloLigado = false;
+    state.fontes = [sourceRegistered];
     vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: "[]" });
-    const { sincronizarFontes } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
-    const resultado = await sincronizarFontes(clienteFalso as never);
+    const result = await syncSources(customerFalse as never);
 
-    expect(resultado).toBeNull();
-    expect(estado.ordem).not.toContain("leitura:fontes");
+    expect(result).toBeNull();
+    expect(state.ordem).not.toContain("leitura:fontes");
     expect(vi.mocked(buscarFeedDaUrl)).not.toHaveBeenCalled();
-    expect(estado.escritas).toEqual([]);
+    expect(state.escritas).toEqual([]);
   });
 
-  it("pela rota: responde `modulo_desligado` e nada sai para a internet", async () => {
-    estado.moduloLigado = false;
-    estado.portaoOcioso = false;
-    estado.fontes = [fonteCadastrada];
+  it("by route: responds `modulo_desligado` and nothing goes out to the internet", async () => {
+    state.moduloLigado = false;
+    state.portaoOcioso = false;
+    state.fontes = [sourceRegistered];
     const { GET } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
-    const res = await GET(pedido());
+    const response = await GET(order());
 
-    expect(res.status).toBe(200);
-    expect((await dadosDe(res)).pulado).toBe("modulo_desligado");
+    expect(response.status).toBe(200);
+    expect((await dataOf(response)).pulado).toBe("modulo_desligado");
     expect(vi.mocked(buscarFeedDaUrl)).not.toHaveBeenCalled();
-    expect(estado.escritas).toEqual([]);
+    expect(state.escritas).toEqual([]);
   });
 
-  it("controle positivo: LIGADO, a mesma fonte é lida e o feed é buscado", async () => {
-    estado.fontes = [fonteCadastrada];
+  it("positive control: ON, the same source is read and the feed is fetched", async () => {
+    state.fontes = [sourceRegistered];
     vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: JSON.stringify([{ id: "SKU-1", nome: "Fone", preco: 10 }]) });
-    const { sincronizarFontes } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
-    const resultado = await sincronizarFontes(clienteFalso as never);
+    const result = await syncSources(customerFalse as never);
 
-    expect(resultado).toHaveLength(1);
-    expect(estado.ordem).toContain("leitura:fontes");
-    expect(vi.mocked(buscarFeedDaUrl)).toHaveBeenCalledWith(fonteCadastrada.url);
+    expect(result).toHaveLength(1);
+    expect(state.ordem).toContain("leitura:fontes");
+    expect(vi.mocked(buscarFeedDaUrl)).toHaveBeenCalledWith(sourceRegistered.url);
   });
 });
 
-describe("catalog-feed-sync — falha repetida não fica muda", () => {
-  const fonte = (falhas: number) => ({
+describe("catalog-feed-sync — repeated failure does not mute", () => {
+  const source = (failures: number) => ({
     id: "f-1",
     organization_id: ORG_ID,
     url: "https://ruim.example/feed.json",
     formato: "json",
     mapeamento: {},
-    falhas_seguidas: falhas,
+    falhas_seguidas: failures,
   });
 
-  it("a falha fica na fonte, com a conta e o motivo — e não abre aviso antes do limite", async () => {
-    estado.fontes = [fonte(0)];
+  it("the failure remains at the source, with the account and the reason — and does not issue a warning before the limit", async () => {
+    state.fontes = [source(0)];
     vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: false, motivo: "a origem respondeu 500" });
-    const { sincronizarFontes } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
-    await sincronizarFontes(clienteFalso as never);
+    await syncSources(customerFalse as never);
 
-    const rastro = estado.escritas.find((e) => e.tabela === "catalog_feed_sources" && e.tipo === "update");
-    expect(rastro?.valor).toMatchObject({ falhas_seguidas: 1, ultimo_erro: "a origem respondeu 500" });
-    expect(estado.escritas.some((e) => e.tabela === "agent_inbox_items")).toBe(false);
+    const trace = state.escritas.find((e) => e.tabela === "catalog_feed_sources" && e.tipo === "update");
+    expect(trace?.valor).toMatchObject({ falhas_seguidas: 1, ultimo_erro: "a origem respondeu 500" });
+    expect(state.escritas.some((e) => e.tabela === "agent_inbox_items")).toBe(false);
   });
 
-  it("a 3ª falha seguida abre UM aviso na Central, da organização da fonte", async () => {
-    estado.fontes = [fonte(2)];
+  it("the 3rd failure in a row opens a warning in the Central, from the source organization", async () => {
+    state.fontes = [source(2)];
     vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: false, motivo: "a origem respondeu 500" });
-    const { sincronizarFontes, LIMITE_DE_FALHAS } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
-    expect(LIMITE_DE_FALHAS).toBe(3);
+    const { sincronizarFontes: syncSources, LIMITE_DE_FALHAS: LIMIT_OF_FAILURES } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    expect(LIMIT_OF_FAILURES).toBe(3);
 
-    await sincronizarFontes(clienteFalso as never);
+    await syncSources(customerFalse as never);
 
-    const avisos = estado.escritas.filter((e) => e.tabela === "agent_inbox_items" && e.tipo === "insert");
-    expect(avisos).toHaveLength(1);
-    expect(avisos[0]!.valor).toMatchObject({ organization_id: ORG_ID, kind: "other", ref_kind: "catalog_feed_source", ref_id: "f-1" });
+    const notices = state.escritas.filter((e) => e.tabela === "agent_inbox_items" && e.tipo === "insert");
+    expect(notices).toHaveLength(1);
+    expect(notices[0]!.valor).toMatchObject({ organization_id: ORG_ID, kind: "other", ref_kind: "catalog_feed_source", ref_id: "f-1" });
   });
 
-  it("a 4ª falha não abre outro aviso (um por sequência, não um por batida)", async () => {
-    estado.fontes = [fonte(3)];
+  it("the 4th failure does not trigger another warning (one per sequence, not one per beat)", async () => {
+    state.fontes = [source(3)];
     vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: false, motivo: "a origem respondeu 500" });
-    const { sincronizarFontes } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
-    await sincronizarFontes(clienteFalso as never);
+    await syncSources(customerFalse as never);
 
-    expect(estado.escritas.some((e) => e.tabela === "agent_inbox_items" && e.tipo === "insert")).toBe(false);
+    expect(state.escritas.some((e) => e.tabela === "agent_inbox_items" && e.tipo === "insert")).toBe(false);
   });
 
-  it("a primeira leitura que dá certo zera a conta e resolve o aviso", async () => {
-    estado.fontes = [{ ...fonte(4), url: "https://boa.example/feed.json" }];
+  it("The first successful reading resets the count and resolves the warning", async () => {
+    state.fontes = [{ ...source(4), url: "https://boa.example/feed.json" }];
     vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: JSON.stringify([{ id: "SKU-1", nome: "Fone", preco: 10 }]) });
-    const { sincronizarFontes } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
-    await sincronizarFontes(clienteFalso as never);
+    await syncSources(customerFalse as never);
 
-    const rastro = estado.escritas.find((e) => e.tabela === "catalog_feed_sources" && e.tipo === "update");
-    expect(rastro?.valor).toMatchObject({ falhas_seguidas: 0, ultimo_erro: null });
-    const resolvido = estado.escritas.find((e) => e.tabela === "agent_inbox_items" && e.tipo === "update");
+    const trace = state.escritas.find((e) => e.tabela === "catalog_feed_sources" && e.tipo === "update");
+    expect(trace?.valor).toMatchObject({ falhas_seguidas: 0, ultimo_erro: null });
+    const resolvido = state.escritas.find((e) => e.tabela === "agent_inbox_items" && e.tipo === "update");
     expect(resolvido?.valor).toMatchObject({ status: "resolved" });
   });
 });
 
-describe("catalog-feed-sync — o teto proporcional é FALHA da rodada", () => {
-  it("feed que tiraria mais da metade de linha: nada é escrito no catálogo, e a falha conta para o aviso", async () => {
-    estado.fontes = [
+describe("catalog-feed-sync — proportional ceiling is round FAIL", () => {
+  it("feed that would remove more than half of the line: nothing is written in the catalog, and the failure counts towards the warning", async () => {
+    state.fontes = [
       { id: "f-1", organization_id: ORG_ID, url: "https://revenda.example/feed.json", formato: "json", mapeamento: {}, falhas_seguidas: 2 },
     ];
-    estado.produtos = Array.from({ length: 12 }, (_, i) => ({
+    state.produtos = Array.from({ length: 12 }, (_, i) => ({
       id: `p-${i}`,
       id_externo: `SKU-${i}`,
       nome: `Item ${i}`,
@@ -307,7 +307,7 @@ describe("catalog-feed-sync — o teto proporcional é FALHA da rodada", () => {
       quantidade: 0,
       ativo: true,
     }));
-    // Só 2 dos 12 continuam no feed: 10 sairiam de linha.
+
     vi.mocked(buscarFeedDaUrl).mockResolvedValue({
       ok: true,
       texto: JSON.stringify([
@@ -315,14 +315,14 @@ describe("catalog-feed-sync — o teto proporcional é FALHA da rodada", () => {
         { id: "SKU-1", nome: "Item 1", preco: "1.000,00" },
       ]),
     });
-    const { sincronizarFontes } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
+    const { sincronizarFontes: syncSources } = await import("@/app/api/v1/cron/catalog-feed-sync/route");
 
-    const [resultado] = (await sincronizarFontes(clienteFalso as never))!;
+    const [result] = (await syncSources(customerFalse as never))!;
 
-    expect(resultado!.falhou).toContain("10 of 12");
-    expect(estado.escritas.filter((e) => e.tabela === "catalog_products")).toEqual([]);
-    const rastro = estado.escritas.find((e) => e.tabela === "catalog_feed_sources" && e.tipo === "update");
-    expect(rastro?.valor).toMatchObject({ falhas_seguidas: 3 });
-    expect(estado.escritas.some((e) => e.tabela === "agent_inbox_items" && e.tipo === "insert")).toBe(true);
+    expect(result!.falhou).toContain("10 of 12");
+    expect(state.escritas.filter((e) => e.tabela === "catalog_products")).toEqual([]);
+    const trace = state.escritas.find((e) => e.tabela === "catalog_feed_sources" && e.tipo === "update");
+    expect(trace?.valor).toMatchObject({ falhas_seguidas: 3 });
+    expect(state.escritas.some((e) => e.tabela === "agent_inbox_items" && e.tipo === "insert")).toBe(true);
   });
 });

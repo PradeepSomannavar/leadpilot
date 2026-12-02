@@ -201,7 +201,7 @@ async function main() {
     const hasReadyBadge = /Pronto/.test(pageText);
     const reindexBtnCount = await mgrPage.getByRole("button", { name: /Re-indexar/i }).count();
     const hasReindex = reindexBtnCount >= 1;
-    // Relative date markers we render: "agora há pouco", "há N min/h/d", or pt-BR locale date
+
     const hasDate = /(agora há pouco|há \d+\s?(min|h|d)|\d{2}\/\d{2}\/\d{4})/.test(pageText);
     const pass = hasChunks && hasReadyBadge && hasReindex && hasDate;
     record(
@@ -213,7 +213,7 @@ async function main() {
     record("AC2 (FAQ card metrics)", false, `error: ${(e as Error).message}`);
   }
 
-  // AC4 — empty CTA: "Configurar Catálogo" or "Configurar Conversas opt-in"
+
   try {
     const pageText = await mgrPage.locator("body").innerText();
     const hasCTA = /Configurar (Catálogo|Conversas opt-in)/.test(pageText);
@@ -274,7 +274,7 @@ async function main() {
     record("AC3 (reindex 200 single-wrap)", false, `error: ${(e as Error).message}`);
   }
 
-  // AC9 — DB row: last_index_error cleared; last_index_status untouched (NULL legítimo).
+
   try {
     const { data: row, error } = await sb
       .from("ai_knowledge_sources")

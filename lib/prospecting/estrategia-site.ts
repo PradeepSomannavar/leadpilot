@@ -1,4 +1,3 @@
-/** Estratégia de abordagem por lead: auditoria × ofertas × nicho. */
 import type { ClasseDeSite, ItemDoRaioX, RaioXDoSite } from "@/lib/prospecting/site-classify";
 import {
   citavelNoArgumento,
@@ -22,13 +21,11 @@ export interface EstrategiaDoLead {
   ganchos: string[];
   objecoes: ObjecaoComResposta[];
   proximoPasso: string;
-  /** Frase da oferta de automação, ao lado do ângulo de site. `null` sem automação na campanha. */
   complementar: string | null;
 }
 
 export interface EntradaDaEstrategia {
   classe: ClasseDeSite;
-  /** Códigos do vocabulário fechado (ex: "nao-mobile", "construtor-Wix", "falta-whatsapp"). */
   problemas: string[];
   checklist: RaioXDoSite | null;
   nota: number | null;
@@ -36,15 +33,13 @@ export interface EntradaDaEstrategia {
   temInstagram: boolean;
   ofertas: OfertaDaCampanha[];
   nicho: string;
-  /** Sobrescrita de vocabulário da org (`settings.prospeccao.vocabulario`). */
   sobrescritaVocabulario?: Record<string, string> | null;
-  /** Provisório = verificação inconclusiva: sem ângulo de conserto. */
   provisorio: boolean;
   status: string;
   followUpsEnviados: number;
 }
 
-const OBJETOES_SEM_SITE: ObjecaoComResposta[] = [
+const OBJECTIONS_WITHOUT_SITE: ObjecaoComResposta[] = [
   {
     objecao: "I already have Instagram/WhatsApp, I don't need a website",
     resposta:
@@ -62,7 +57,7 @@ const OBJETOES_SEM_SITE: ObjecaoComResposta[] = [
   },
 ];
 
-const OBJETOES_SITE_RUIM: ObjecaoComResposta[] = [
+const OBJECTIONS_SITE_BAD: ObjecaoComResposta[] = [
   {
     objecao: "I already have a website",
     resposta:
@@ -80,8 +75,7 @@ const OBJETOES_SITE_RUIM: ObjecaoComResposta[] = [
   },
 ];
 
-/** Vocabulário por nicho (base em código; override por org em settings). Nicho novo = linha nova. */
-const VOCABULARIO_POR_NICHO: Readonly<Record<string, string>> = {
+const VOCABULARY_BY_NICHE: Readonly<Record<string, string>> = {
   clinica: "patient scheduling",
   estetica: "patient scheduling",
   restaurante: "reservations and orders",
@@ -92,38 +86,36 @@ const VOCABULARIO_POR_NICHO: Readonly<Record<string, string>> = {
   academia: "enrollments and retention",
 };
 
-export function normalizarNicho(nicho: string): string {
-  return (nicho || "")
+export function normalizarNicho(niche: string): string {
+  return (niche || "")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .trim();
 }
 
-/** Sem tradutor = português: é o que o agente recebe. A tela passa o `t()` do idioma. */
-const SEM_TRADUCAO: TradutorDeTexto = (texto) => texto;
+const WITHOUT_TRANSLATION: TradutorDeTexto = (text) => text;
 
-/** A sobrescrita é texto da organização e não passa pelo `t`; o mapa base passa. */
 export function vocabularioDoNicho(
-  nicho: string,
-  sobrescrita?: Record<string, string> | null,
-  t: TradutorDeTexto = SEM_TRADUCAO,
+  nicheLocal: string,
+  override?: Record<string, string> | null,
+  t: TradutorDeTexto = WITHOUT_TRANSLATION,
 ): string {
-  const chave = normalizarNicho(nicho);
-  if (sobrescrita) {
-    for (const [termo, vocabulario] of Object.entries(sobrescrita)) {
-      if (chave.includes(normalizarNicho(termo))) return vocabulario;
+  const key = normalizarNicho(nicheLocal);
+  if (override) {
+    for (const [term, vocabulary] of Object.entries(override)) {
+      if (key.includes(normalizarNicho(term))) return vocabulary;
     }
   }
-  for (const prefixo of Object.keys(VOCABULARIO_POR_NICHO)) {
-    if (chave.includes(prefixo)) return t(VOCABULARIO_POR_NICHO[prefixo] as string);
+  for (const prefix of Object.keys(VOCABULARY_BY_NICHE)) {
+    if (key.includes(prefix)) return t(VOCABULARY_BY_NICHE[prefix] as string);
   }
-  return chave ? trocarMarcadores(t("{nicho} customers"), { nicho: nicho.trim() }) : t("new customers");
+  return key ? trocarMarcadores(t("{nicho} customers"), { nicho: nicheLocal.trim() }) : t("new customers");
 }
 
-function ganchoDeReputacao(nota: number | null, avaliacoes: number | null, t: TradutorDeTexto): string {
-  const n = nota ?? 0;
-  const total = avaliacoes ?? 0;
+function hookOfReputation(note: number | null, evaluations: number | null, t: TradutorDeTexto): string {
+  const n = note ?? 0;
+  const total = evaluations ?? 0;
   if (n >= 4.8 && total >= 50)
     return trocarMarcadores(
       t("Rating {nota} with {total} reviews: plenty of reputation and an established business — results come quickly."),
@@ -138,23 +130,19 @@ function ganchoDeReputacao(nota: number | null, avaliacoes: number | null, t: Tr
   return t("No visible reviews — position digital presence as a beginning, not a fix.");
 }
 
-function juntarProblemas(problemas: string[], t: TradutorDeTexto): string | null {
-  const texto = problemas
+function mergeProblems(problems: string[], t: TradutorDeTexto): string | null {
+  const textLocal = problems
     .filter((p) => !p.startsWith("falta-"))
     .map((p) => descreverProblema(p, t))
     .slice(0, 3)
     .join("; ");
-  return texto || null;
+  return textLocal || null;
 }
 
-/**
- * A frase da oferta de automação que vai ao lado do ângulo de site. Sem automação
- * marcada na campanha, `null`. Com as duas, uma frase só com as duas.
- */
-function fraseDeAutomacaoComplementar(ofertas: OfertaDaCampanha[], t: TradutorDeTexto): string | null {
-  const crm = ofertas.includes("automacao_crm");
-  const n8n = ofertas.includes("automacao_n8n");
-  if (!ofertas.includes("site")) {
+function phraseOfAutomationSupplement(offers: OfertaDaCampanha[], t: TradutorDeTexto): string | null {
+  const crm = offers.includes("automacao_crm");
+  const n8n = offers.includes("automacao_n8n");
+  if (!offers.includes("site")) {
     if (crm && n8n)
       return t("Automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.");
     if (crm)
@@ -176,131 +164,123 @@ function fraseDeAutomacaoComplementar(ofertas: OfertaDaCampanha[], t: TradutorDe
   return null;
 }
 
-/**
- * Melhor ângulo = auditoria × primeira oferta aplicável ao caso.
- * `ofertas[0]` (primária) decide empates; default `["site"]` = comportamento atual.
- */
-export function montarEstrategia(entrada: EntradaDaEstrategia, t: TradutorDeTexto = SEM_TRADUCAO): EstrategiaDoLead {
-  const objecoesTraduzidas = (lista: ObjecaoComResposta[]): ObjecaoComResposta[] =>
-    lista.map((o) => ({ objecao: t(o.objecao), resposta: t(o.resposta) }));
-  const ofertas: OfertaDaCampanha[] =
-    entrada.ofertas.length > 0 ? entrada.ofertas : ["site"];
-  // Provisório primeiro: verificação inconclusiva não gera ângulo de conserto
-  // (vender em cima de timeout seria queimar o lead com gancho falso). …
-  if (entrada.provisorio || entrada.classe === "nao-medido") {
-    const medido = entrada.classe === "nao-medido" && !entrada.provisorio;
+export function montarEstrategia(entry: EntradaDaEstrategia, t: TradutorDeTexto = WITHOUT_TRANSLATION): EstrategiaDoLead {
+  const objectionsTranslated = (list: ObjecaoComResposta[]): ObjecaoComResposta[] =>
+    list.map((o) => ({ objecao: t(o.objecao), resposta: t(o.resposta) }));
+  const offersLocal: OfertaDaCampanha[] =
+    entry.ofertas.length > 0 ? entry.ofertas : ["site"];
+  if (entry.provisorio || entry.classe === "nao-medido") {
+    const measured = entry.classe === "nao-medido" && !entry.provisorio;
     return {
-      cenario: t(medido ? "Website not measured" : "Verification pending"),
-      angulo: t(
-        medido
+      cenario: t(measured ? "Website not measured" : "Verification pending"),
+    angulo: t(
+        measured
           ? "We couldn't open the site from here (our automated access was blocked or the network is unstable), so there's NO measured fault to mention. Reach out based on what's public and proven — rating, reviews, presence — and don't talk about the site."
           : "The website check was inconclusive (network instability, not a proven fault). No hook until the recheck confirms — reaching out by citing downtime would be lying with data.",
       ),
-      ganchos: [],
+    ganchos: [],
       objecoes: [],
       proximoPasso: t(
-        medido
+        measured
           ? "Reach out without mentioning the site. To get a diagnosis, run \"Reanalyze website\" from another network or on another day."
           : "Wait for the automatic recheck; if the attempts run out, the verdict stays \"not measured\" and outreach continues without mentioning the site.",
       ),
       complementar: null,
     };
   }
-  const vocabulario = vocabularioDoNicho(entrada.nicho, entrada.sobrescritaVocabulario ?? null, t);
-  const ganchos: string[] = [ganchoDeReputacao(entrada.nota, entrada.numAvaliacoes, t)];
+  const vocabularyLocal = vocabularioDoNicho(entry.nicho, entry.sobrescritaVocabulario ?? null, t);
+  const hooks: string[] = [hookOfReputation(entry.nota, entry.numAvaliacoes, t)];
 
-  let cenario: string;
-  let angulo: string;
-  let objecoes: ObjecaoComResposta[] = OBJETOES_SITE_RUIM;
+  let scenario: string;
+  let angle: string;
+  let objections: ObjecaoComResposta[] = OBJECTIONS_SITE_BAD;
 
-  const querAutomacao = ofertas.includes("automacao_crm") || ofertas.includes("automacao_n8n");
-  const volumeAlto = (entrada.numAvaliacoes ?? 0) >= 50;
-  // Fora do ramo "Site ok, demanda alta" (ali a automação já é o ângulo), a oferta
-  // de automação vira frase ao lado do ângulo de site, em qualquer classe.
-  let complementar: string | null = querAutomacao ? fraseDeAutomacaoComplementar(ofertas, t) : null;
+  const wantsAutomation = offersLocal.includes("automacao_crm") || offersLocal.includes("automacao_n8n");
+  const volumeHigh = (entry.numAvaliacoes ?? 0) >= 50;
+  let supplement: string | null = wantsAutomation ? phraseOfAutomationSupplement(offersLocal, t) : null;
 
-  if (entrada.classe === "site-ok") {
-    if (querAutomacao && volumeAlto) {
-      complementar = null;
-      cenario = t("Site OK, high demand");
-      angulo = trocarMarcadores(
+  if (entry.classe === "site-ok") {
+    if (wantsAutomation && volumeHigh) {
+      supplement = null;
+      scenario = t("Site OK, high demand");
+      angle = trocarMarcadores(
         t("Website in good shape and high traffic: the pain isn't the storefront, it's support — unanswered messages and {vocabulario} lost in the volume. The angle is automation (queue, instant reply, automatic follow-up), not the website."),
-        { vocabulario },
+        { vocabulario: vocabularyLocal },
       );
-      objecoes = [
+      objections = [
         {
           objecao: "My support handles it",
           resposta:
             "Great — and it's precisely busy businesses that lose the most in the details: after-hours messages, forgotten follow-ups. Automation doesn't replace anyone, it just makes sure nothing falls through the cracks.",
         },
       ];
-      ganchos.push(
+      hooks.push(
         t("High volume + site OK: ask how many messages go unanswered per day — the math sells itself."),
       );
     } else {
       return {
         cenario: t("Site OK"),
-        angulo: t(
+    angulo: t(
           "No visible technical problem to sell a fix for. If you reach out, the angle shifts to better results (more contacts, better ranking) — otherwise, prioritize the warmer ones.",
         ),
-        ganchos,
+    ganchos: hooks,
         objecoes: [],
         proximoPasso: t(
           "Low priority: it competes with no-website and bad-website leads in the queue. Reach out only if the region or niche is strategic.",
         ),
-        complementar,
+        complementar: supplement,
       };
     }
-  } else if (entrada.classe === "agregador" || entrada.classe === "sem-site") {
-    cenario = t(entrada.classe === "agregador" ? "Social media only" : "No website");
-    angulo =
+  } else if (entry.classe === "agregador" || entry.classe === "sem-site") {
+    scenario = t(entry.classe === "agregador" ? "Social media only" : "No website");
+    angle =
       trocarMarcadores(
         t("A well-rated business that's invisible to people searching Google outside Maps. Every search with no result is {vocabulario} going to the competitor who shows up."),
-        { vocabulario },
+        { vocabulario: vocabularyLocal },
       ) +
       " " +
       t(
-        entrada.temInstagram
+        entry.temInstagram
           ? "Instagram is active — position the website as the complement that captures searchers, never as a replacement for the social network."
           : "Almost zero digital presence: today only referrals arrive. A website opens the channel for people searching on their own.",
       );
-    objecoes = OBJETOES_SEM_SITE;
-  } else if (entrada.classe === "fora-do-ar") {
-    const dominioMorto = entrada.problemas.includes("dns-morto");
-    cenario = t("Website down");
-    angulo = t(
-      dominioMorto
+    objections = OBJECTIONS_WITHOUT_SITE;
+  } else if (entry.classe === "fora-do-ar") {
+    const domainDead = entry.problemas.includes("dns-morto");
+    scenario = t("Website down");
+    angle = t(
+      domainDead
         ? "The website address NO LONGER EXISTS (the domain may have expired) — anyone who clicks the Google link gets nowhere. Open with a courtesy WARNING and offer a new address, fast: the brand loses everyone who searches every day."
         : "The site DOESN'T OPEN — anyone who clicks finds an error. Open with a courtesy WARNING (it creates gratitude, doesn't feel like a sale) and offer to rebuild it fast. Highest urgency, best response.",
     );
-    ganchos.push(
+    hooks.push(
       t("Say you tried to access it and it's down — you're warning them, not selling. The offer comes after their reaction."),
     );
-  } else if (entrada.classe === "ssl-invalido" || entrada.problemas.includes("sem-https") || entrada.problemas.includes("http-sem-redirecionar")) {
-    cenario = t("Insecure website");
-    angulo = t(
+  } else if (entry.classe === "ssl-invalido" || entry.problemas.includes("sem-https") || entry.problemas.includes("http-sem-redirecionar")) {
+    scenario = t("Insecure website");
+    angle = t(
       "The browser marks the site as “not secure” — it scares customers away instantly and drops the Google ranking. The reputation they built is being undermined by a red padlock.",
     );
-    ganchos.push(t("Send a screenshot of the browser warning — it's visual, indisputable, and nobody wants that on their brand."));
-  } else if (entrada.problemas.includes("nao-mobile")) {
-    cenario = t("Site not mobile-friendly");
-    angulo = trocarMarcadores(
+    hooks.push(t("Send a screenshot of the browser warning — it's visual, indisputable, and nobody wants that on their brand."));
+  } else if (entry.problemas.includes("nao-mobile")) {
+    scenario = t("Site not mobile-friendly");
+    angle = trocarMarcadores(
       t("The site breaks on mobile — and almost every local search is on mobile. The site serves well the people who barely exist (desktop) and fails where {vocabulario} actually is."),
-      { vocabulario },
+      { vocabulario: vocabularyLocal },
     );
-    ganchos.push(t("Suggest they open their own site on their phone right now — the bad experience sells itself."));
-  } else if (entrada.problemas.includes("lento")) {
-    cenario = t("Slow site");
-    angulo = t(
+    hooks.push(t("Suggest they open their own site on their phone right now — the bad experience sells itself."));
+  } else if (entry.problemas.includes("lento")) {
+    scenario = t("Slow site");
+    angle = t(
       "It works, but takes so long that some visitors give up before seeing anything. It's not about vanity — it's about stopping losing people who already clicked.",
     );
-    ganchos.push(t("Suggest opening it on 4G without Wi-Fi; with the PageSpeed score in hand, that settles it."));
-  } else if (entrada.problemas.some((p) => p.startsWith("construtor-"))) {
-    cenario = t("Website-builder site");
-    angulo = t(
+    hooks.push(t("Suggest opening it on 4G without Wi-Fi; with the PageSpeed score in hand, that settles it."));
+  } else if (entry.problemas.some((p) => p.startsWith("construtor-"))) {
+    scenario = t("Website-builder site");
+    angle = t(
       "Ready-made template: it works, but it's the same as thousands of others, without the credibility the reputation deserves. A highly rated business deserves its own website, with its own look.",
     );
-    objecoes = [
+    objections = [
       {
         objecao: "The website builder works for me",
         resposta:
@@ -312,47 +292,39 @@ export function montarEstrategia(entrada: EntradaDaEstrategia, t: TradutorDeText
           "That stays the same — a simple panel to edit whatever you want. The difference is in the foundation: exclusive design and a structure Google takes seriously.",
       },
     ];
-    ganchos.push(
+    hooks.push(
       t("Mention that the ready-made template is noticeable — and tie it to the reputation: “a business with this rating deserves a website to match”."),
     );
   } else {
-    cenario = t("Website with problems");
-    angulo = t(
+    scenario = t("Website with problems");
+    angle = t(
       "The site exists but costs customers. Approach it as a diagnosis: point out the problem in plain language and offer the redesign as a direct solution.",
     );
-    const detalhe = juntarProblemas(entrada.problemas, t);
-    if (detalhe) ganchos.push(trocarMarcadores(t("Problems detected: {detalhe}."), { detalhe }));
+    const detail = mergeProblems(entry.problemas, t);
+    if (detail) hooks.push(trocarMarcadores(t("Problems detected: {detalhe}."), { detalhe: detail }));
   }
 
-  // O checklist NÃO entra em gancho (#3723). `falta-tel`, `falta-fotos`,
-  // `falta-titulo` são melhoria — e três delas eram mentira (site com `wa.me` …
-  if (entrada.temInstagram && entrada.classe !== "agregador" && entrada.classe !== "sem-site") {
-    ganchos.push(t("Instagram may be more up to date than the site — use that in favor of the diagnosis."));
+  if (entry.temInstagram && entry.classe !== "agregador" && entry.classe !== "sem-site") {
+    hooks.push(t("Instagram may be more up to date than the site — use that in favor of the diagnosis."));
   }
 
-  // `status` é o de `prospecting_candidates` ('new','queued','sending','sent',
-  // 'skipped','failed'): só 'sent' foi abordado.
-  const proximoPasso =
-    entrada.followUpsEnviados > 0
+  const nextStep =
+    entry.followUpsEnviados > 0
       ? trocarMarcadores(
           t("There have already been {n} follow-up(s): generate the next copy with a NEW element (deadline, example, diagnosis) — repeating the argument burns the lead."),
-          { n: entrada.followUpsEnviados },
+          { n: entry.followUpsEnviados },
         )
-      : entrada.status === "sent"
+      : entry.status === "sent"
         ? t("Lead contacted without reply: light reminder follow-up, with a clear call to action.")
-        : ["", "skipped", "failed"].includes(entrada.status)
+        : ["", "skipped", "failed"].includes(entry.status)
           ? ""
           : t(
               "Generate the outreach preview, review it in your tone and send it over WhatsApp; when they reply, continue with the strategy above. Then mark it as contacted.",
             );
 
-  return { cenario, angulo, ganchos, objecoes: objecoesTraduzidas(objecoes), proximoPasso, complementar };
+  return { cenario: scenario, angulo: angle, ganchos: hooks, objecoes: objectionsTranslated(objections), proximoPasso: nextStep, complementar: supplement };
 }
 
-/**
- * A estratégia do candidato a partir do veredito EFETIVO (`siteEfetivo`) e do
- * contexto da campanha. Fonte única:
- */
 export function estrategiaDoCandidato(
   data: {
     rating: number | null;
@@ -365,7 +337,7 @@ export function estrategiaDoCandidato(
     checklist: RaioXDoSite | null;
     provisorio: boolean;
   },
-  contexto: {
+  context: {
     ofertas: OfertaDaCampanha[];
     nicho: string;
     sobrescritaVocabulario?: Record<string, string> | null;
@@ -380,23 +352,22 @@ export function estrategiaDoCandidato(
     nota: data.rating,
     numAvaliacoes: data.reviews,
     temInstagram: /instagram/i.test((data.socials ?? []).join(",")),
-    ofertas: contexto.ofertas,
-    nicho: contexto.nicho,
-    sobrescritaVocabulario: contexto.sobrescritaVocabulario ?? null,
+    ofertas: context.ofertas,
+    nicho: context.nicho,
+    sobrescritaVocabulario: context.sobrescritaVocabulario ?? null,
     provisorio: site.provisorio,
-    status: contexto.status,
-    followUpsEnviados: contexto.followUpsEnviados ?? 0,
+    status: context.status,
+    followUpsEnviados: context.followUpsEnviados ?? 0,
   });
 }
 
-/** Pesos do site por oferta primária. v1 travada por teste; retuning exige medição. */
-const PESOS_DO_SITE: Record<OfertaDaCampanha, Record<string, number>> = {
+const WEIGHTS_OF_SITE: Record<OfertaDaCampanha, Record<string, number>> = {
   site: { "sem-site": 30, agregador: 30, "site-ruim": 22, "fora-do-ar": 25, "ssl-invalido": 25, "site-ok": 10, "nao-medido": 18 },
   automacao_crm: { "sem-site": 20, agregador: 20, "site-ruim": 14, "fora-do-ar": 16, "ssl-invalido": 16, "site-ok": 14, "nao-medido": 18 },
   automacao_n8n: { "sem-site": 20, agregador: 20, "site-ruim": 14, "fora-do-ar": 16, "ssl-invalido": 16, "site-ok": 14, "nao-medido": 18 },
 };
 
-const PESO_AVALIACOES: Record<OfertaDaCampanha, { teto: number; porAvaliacao: number }> = {
+const WEIGHT_EVALUATIONS: Record<OfertaDaCampanha, { teto: number; porAvaliacao: number }> = {
   site: { teto: 100, porAvaliacao: 0.3 },
   automacao_crm: { teto: 150, porAvaliacao: 0.4 },
   automacao_n8n: { teto: 150, porAvaliacao: 0.4 },
@@ -404,56 +375,45 @@ const PESO_AVALIACOES: Record<OfertaDaCampanha, { teto: number; porAvaliacao: nu
 
 export interface Pontuacao {
   valor: number;
-  /** Qual parcela dominou — score sem motivo não é exibido. */
   motivo: string;
 }
 
-/**
- * Score 0–100: nota (0–40) + volume de avaliações + situação do site.
- * Espelhado em SQL na query da fila (ordenação com paginação).
- */
 export function pontuarCandidato(
-  nota: number | null,
-  numAvaliacoes: number | null,
-  classe: ClasseDeSite,
-  ofertaPrimaria: OfertaDaCampanha = "site",
-  provisorio = false,
-  t: TradutorDeTexto = SEM_TRADUCAO,
+  noteLocal: number | null,
+  countEvaluations: number | null,
+  classLocal: ClasseDeSite,
+  offerPrimary: OfertaDaCampanha = "site",
+  provisional = false,
+  t: TradutorDeTexto = WITHOUT_TRANSLATION,
 ): Pontuacao {
-  const pontosNota = Math.max(0, Math.min((nota ?? 0) - 4.0, 1.0)) * 40;
-  const faixa = PESO_AVALIACOES[ofertaPrimaria] ?? PESO_AVALIACOES.site;
-  const pontosAvaliacoes = Math.min(numAvaliacoes ?? 0, faixa.teto) * faixa.porAvaliacao;
-  const pesosSite = PESOS_DO_SITE[ofertaPrimaria] ?? PESOS_DO_SITE.site;
-  // Provisório e `nao-medido` não são classe de mérito: peso neutro. Sem isso o
-  // não-verificado herdaria o peso do "fora do ar" e furaria a fila.
-  const pontosSite = provisorio ? 18 : (pesosSite[classe] ?? 0);
-  const valor = Math.round(pontosNota + pontosAvaliacoes + pontosSite);
-  const parcelas: Array<[number, string]> = [
-    [pontosNota, t("high rating")],
-    [pontosAvaliacoes, t("review volume")],
+  const pointsNote = Math.max(0, Math.min((noteLocal ?? 0) - 4.0, 1.0)) * 40;
+  const banner = WEIGHT_EVALUATIONS[offerPrimary] ?? WEIGHT_EVALUATIONS.site;
+  const pointsEvaluations = Math.min(countEvaluations ?? 0, banner.teto) * banner.porAvaliacao;
+  const weightsSite = WEIGHTS_OF_SITE[offerPrimary] ?? WEIGHTS_OF_SITE.site;
+  const pointsSite = provisional ? 18 : (weightsSite[classLocal] ?? 0);
+  const value = Math.round(pointsNote + pointsEvaluations + pointsSite);
+  const components: Array<[number, string]> = [
+    [pointsNote, t("high rating")],
+    [pointsEvaluations, t("review volume")],
     [
-      pontosSite,
+      pointsSite,
       t(
-        classe === "site-ok"
+        classLocal === "site-ok"
           ? "website in good shape"
-          : classe === "agregador" || classe === "sem-site"
+          : classLocal === "agregador" || classLocal === "sem-site"
             ? "no website of their own"
-            : classe === "nao-medido"
+            : classLocal === "nao-medido"
               ? "website not measured"
               : "website with problems",
       ),
     ],
   ];
-  parcelas.sort((a, b) => b[0] - a[0]);
-  const motivoBase =
-    parcelas[0]![0] > 0 ? `${parcelas[0]![1]}${parcelas[1]![0] > 0 ? ` + ${parcelas[1]![1]}` : ""}` : t("no positive signals");
-  return { valor, motivo: provisorio ? `${motivoBase} · ${t("verification pending")}` : motivoBase };
+  components.sort((a, b) => b[0] - a[0]);
+  const reasonBase =
+    components[0]![0] > 0 ? `${components[0]![1]}${components[1]![0] > 0 ? ` + ${components[1]![1]}` : ""}` : t("no positive signals");
+  return { valor: value, motivo: provisional ? `${reasonBase} · ${t("verification pending")}` : reasonBase };
 }
 
-/**
- * Rótulos PT-BR por classe — `Record` fechado (padrão `SCORE_BAND_LABELS`):
- * classe nova sem rótulo não compila. A tela aplica `t()` em cima.
- */
 export const ROTULOS_DA_CLASSE = {
   agregador: "Social media only",
   "sem-site": "No website of their own",
@@ -464,11 +424,10 @@ export const ROTULOS_DA_CLASSE = {
   "nao-medido": "Website not measured",
 } as const satisfies Record<ClasseDeSite, string>;
 
-export function rotuloDaClasse(classe: ClasseDeSite, t: (texto: string) => string = (texto) => texto): string {
-  return t(ROTULOS_DA_CLASSE[classe]);
+export function rotuloDaClasse(classLocal2: ClasseDeSite, t: (textLocal2: string) => string = (textLocal3) => textLocal3): string {
+  return t(ROTULOS_DA_CLASSE[classLocal2]);
 }
 
-/** Rótulos PT-BR dos itens do raio-X para a tela (a UI aplica `t()`). */
 export const ROTULOS_DO_CHECKLIST = {
   whatsapp: "WhatsApp",
   tel: "Phone",
@@ -481,7 +440,7 @@ export const ROTULOS_DO_CHECKLIST = {
   favicon: "Tab icon",
 } as const satisfies Record<ItemDoRaioX, string>;
 
-export function rotuloDoItem(item: ItemDoRaioX, t: (texto: string) => string = (texto) => texto): string {
+export function rotuloDoItem(item: ItemDoRaioX, t: (textLocal4: string) => string = (textLocal5) => textLocal5): string {
   return t(ROTULOS_DO_CHECKLIST[item]);
 }
 
@@ -489,51 +448,38 @@ export interface DadosDeAbordagem {
   dados: Record<string, string>;
 }
 
-const MAX_BLOCO_ESTRATEGIA = 900;
+const MAX_BLOCK_STRATEGY = 900;
 
-/** O bloco de ESTRATÉGIA para a instrução do agente (lado `system`). */
-export function blocoDeEstrategiaParaAgente(estrategia: EstrategiaDoLead): string {
-  const partes: string[] = [
+export function blocoDeEstrategiaParaAgente(strategy: EstrategiaDoLead): string {
+  const parts: string[] = [
     "Outreach strategy defined for this lead (follow the angle):",
-    `Scenario: ${estrategia.cenario}`,
-    `Angle: ${estrategia.angulo}`,
+    `Scenario: ${strategy.cenario}`,
+    `Angle: ${strategy.angulo}`,
   ];
-  if (estrategia.ganchos.length > 0) {
-    partes.push("Hooks:", ...estrategia.ganchos.map((g) => `- ${g}`));
+  if (strategy.ganchos.length > 0) {
+    parts.push("Hooks:", ...strategy.ganchos.map((g) => `- ${g}`));
   }
-  // Sem as objeções: servem à conversa, não à primeira mensagem. Teto de 900
-  // para a instrução não crescer sem limite.
-  const texto = partes.join("\n");
-  return texto.length > MAX_BLOCO_ESTRATEGIA ? texto.slice(0, MAX_BLOCO_ESTRATEGIA) : texto;
+  const textLocal6 = parts.join("\n");
+  return textLocal6.length > MAX_BLOCK_STRATEGY ? textLocal6.slice(0, MAX_BLOCK_STRATEGY) : textLocal6;
 }
 
-/**
- * A instrução da abordagem fria: a do operador + a moldura que proíbe
- * inventar preenchimento.
- */
 export function instrucaoDeAbordagemFria(
   instruction: string,
   qualification: string,
-  voz?: string,
-  estrategia?: EstrategiaDoLead | null,
-  soCumprimenta = false,
+  voice?: string,
+  strategyLocal?: EstrategiaDoLead | null,
+  onlyGreets = false,
 ): string {
   const base =
     `${instruction}
-Make a short, transparent first approach. The data came from public research, not from a form the person filled in. Don't make up familiarity, results or interest. One question at a time. Criteria to confirm during the conversation: ${qualification}${(soCumprimenta
+Make a short, transparent first approach. The data came from public research, not from a form the person filled in. Don't make up familiarity, results or interest. One question at a time. Criteria to confirm during the conversation: ${qualification}${(onlyGreets
       ? "\nThis first message does NOT present a service, price or proposal: it only greets and confirms it reached the right company."
       : "")}`;
-  // Voz do vendedor (settings da org): some à moldura, nunca aos dados.
-  // Vazia = byte a byte igual ao sem-voz (o par tela×ferramenta não sente).
-  const comVoz = voz ? `${base}\n${voz}` : base;
-  if (!estrategia || soCumprimenta) return comVoz;
-  return `${comVoz}\n${blocoDeEstrategiaParaAgente(estrategia)}`;
+  const withVoice = voice ? `${base}\n${voice}` : base;
+  if (!strategyLocal || onlyGreets) return withVoice;
+  return `${withVoice}\n${blocoDeEstrategiaParaAgente(strategyLocal)}`;
 }
 
-/**
- * Linha a linha para `gerarAbordagemDeFormulario`: a identificação da empresa
- * (`Empresa`, `Segmento`, `Endereço`, `Site`), **todos** os sinais que a …
- */
 export function montarDadosDeAbordagem(
   data: {
     name: string;
@@ -553,28 +499,22 @@ export function montarDadosDeAbordagem(
     provisorio: boolean;
     verificado_em: string;
   } | null,
-  previa?: PreviaSalva | null,
+  preview?: PreviaSalva | null,
 ): Record<string, string> {
-  const dados: Record<string, string> = {
+  const dataLocal: Record<string, string> = {
     Company: data.name,
     Industry: data.category ?? "",
     Address: data.address ?? "",
     Website: data.website ?? "",
-    // Cada linha traz a ORIGEM no próprio rótulo (`Ficha do Google`, `Redes`,
-    // `Telefone`) e só existe quando o fato foi coletado — ausência não vira …
     ...sinaisDaEmpresa(data),
   };
-  // Só o DEFINITIVO E MEDIDO é citável (`citavelNoArgumento`) — e com a data,
-  // nunca "agora":
   if (site && citavelNoArgumento(site)) {
-    const problemas = problemasMedidos(site.problemas).map((p) => descreverProblema(p)).filter(Boolean);
-    const dataMedicao = site.verificado_em.slice(0, 10).split("-").reverse().join("/");
-    dados["Audit"] =
-      `${ROTULOS_DA_CLASSE[site.classe]} (checked on ${dataMedicao})${(problemas.length > 0 ? ` — ${problemas.slice(0, 3).join("; ")}` : "")}`;
-    if (site.conteudo_resumo) dados["Details"] = site.conteudo_resumo;
+    const problemsLocal = problemasMedidos(site.problemas).map((p) => descreverProblema(p)).filter(Boolean);
+    const dataMeasurement = site.verificado_em.slice(0, 10).split("-").reverse().join("/");
+    dataLocal["Audit"] =
+      `${ROTULOS_DA_CLASSE[site.classe]} (checked on ${dataMeasurement})${(problemsLocal.length > 0 ? ` — ${problemsLocal.slice(0, 3).join("; ")}` : "")}`;
+    if (site.conteudo_resumo) dataLocal["Details"] = site.conteudo_resumo;
   }
-  // A PRÉVIA guardada (pelo botão ou pelo preparo automático — nem sempre lida por
-  // alguém).
-  if (previa?.texto) dados["Rascunho de abordagem"] = previa.texto;
-  return dados;
+  if (preview?.texto) dataLocal["Rascunho de abordagem"] = preview.texto;
+  return dataLocal;
 }

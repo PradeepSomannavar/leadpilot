@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/** Uma exceção só existe com razão escrita — entrada sem razão é dívida muda. */
-interface Excecao {
+
+interface Exception {
   readonly fn: string;
   readonly razao: string;
 }
 
-const ANON_PERMITIDO: readonly Excecao[] = [];
+const ANON_ALLOWED: readonly Exception[] = [];
 
-const AUTHENTICATED_PERMITIDO: readonly Excecao[] = [
+const AUTHENTICATED_ALLOWED: readonly Exception[] = [
   {
     fn: "encrypt_cpf(text)",
     razao:
@@ -331,11 +331,11 @@ interface Definer {
   readonly assinatura: string;
   readonly anon: boolean;
   readonly authenticated: boolean;
-  /** provolatile: 'v' volátil (pode escrever), 's' estável, 'i' imutável. */
+
   readonly volatilidade: string;
 }
 
-function inventario(): Definer[] {
+function inventory(): Definer[] {
   const out = sql(`
     select p.oid::regprocedure::text
            || '\t' || has_function_privilege('anon', p.oid, 'EXECUTE')::text
@@ -349,10 +349,10 @@ function inventario(): Definer[] {
   return out
     .split("\n")
     .filter((l) => l.trim() !== "")
-    .map((linha) => {
-      const [assinatura, anon, auth, vol] = linha.split("\t");
+    .map((row) => {
+      const [signature, anon, auth, vol] = row.split("\t");
       return {
-        assinatura: (assinatura ?? "").replace(/\s+/g, ""),
+        assinatura: (signature ?? "").replace(/\s+/g, ""),
         anon: anon === "true",
         authenticated: auth === "true",
         volatilidade: vol ?? "",
@@ -360,17 +360,17 @@ function inventario(): Definer[] {
     });
 }
 
-describe("varredura: SECURITY DEFINER de public não fica exposta", () => {
-  it("o inventário não vem vazio (guarda de vacuidade)", () => {
-    expect(inventario().length).toBeGreaterThanOrEqual(20);
+describe("scan: SECURITY DEFINER of public is not exposed", () => {
+  it("the inventory does not come empty (empty guard)", () => {
+    expect(inventory().length).toBeGreaterThanOrEqual(20);
   });
 
-  it("nenhuma é executável por anon", () => {
-    const permitidas = new Set(ANON_PERMITIDO.map((e) => e.fn));
-    const expostas = inventario()
+  it("none are executable by anon", () => {
+    const allowed = new Set(ANON_ALLOWED.map((e) => e.fn));
+    const expostas = inventory()
       .filter((f) => f.anon)
       .map((f) => f.assinatura)
-      .filter((s) => !permitidas.has(s));
+      .filter((s) => !allowed.has(s));
     expect(
       expostas,
       "SECURITY DEFINER executável pela anon key (que vai para o browser). O " +
@@ -380,12 +380,12 @@ describe("varredura: SECURITY DEFINER de public não fica exposta", () => {
     ).toEqual([]);
   });
 
-  it("nenhuma definer VOLÁTIL é executável por authenticated sem razão escrita", () => {
-    const permitidas = new Set(AUTHENTICATED_PERMITIDO.map((e) => e.fn));
-    const expostas = inventario()
+  it("no VOLATILE define is executable by authenticated without written reason", () => {
+    const allowed = new Set(AUTHENTICATED_ALLOWED.map((e) => e.fn));
+    const expostas = inventory()
       .filter((f) => f.volatilidade === "v" && f.authenticated)
       .map((f) => f.assinatura)
-      .filter((s) => !permitidas.has(s));
+      .filter((s) => !allowed.has(s));
     expect(
       expostas,
       "SECURITY DEFINER que pode ESCREVER, executável por qualquer usuário " +
@@ -395,43 +395,43 @@ describe("varredura: SECURITY DEFINER de public não fica exposta", () => {
     ).toEqual([]);
   });
 
-  it("as exceções declaradas ainda existem e ainda são exceção", () => {
-    const inv = inventario();
-    const porAssinatura = new Map(inv.map((f) => [f.assinatura, f]));
+  it("declared exceptions still exist and are still exceptions", () => {
+    const inv = inventory();
+    const bySignature = new Map(inv.map((f) => [f.assinatura, f]));
 
-    for (const { fn } of AUTHENTICATED_PERMITIDO) {
-      const alvo = porAssinatura.get(fn);
-      expect(alvo, `exceção para função inexistente: ${fn}`).toBeDefined();
+    for (const { fn } of AUTHENTICATED_ALLOWED) {
+      const target = bySignature.get(fn);
+      expect(target, `exceção para função inexistente: ${fn}`).toBeDefined();
       expect(
-        alvo?.authenticated,
+        target?.authenticated,
         `saiu da exceção: ${fn} já não tem EXECUTE para authenticated — remova de AUTHENTICATED_PERMITIDO`,
       ).toBe(true);
     }
 
-    for (const { fn } of ANON_PERMITIDO) {
+    for (const { fn } of ANON_ALLOWED) {
       expect(
-        porAssinatura.get(fn)?.anon,
+        bySignature.get(fn)?.anon,
         `saiu da exceção: ${fn} já não tem EXECUTE para anon — remova de ANON_PERMITIDO`,
       ).toBe(true);
     }
   });
 
-  it("service_role continua com EXECUTE nas de escrita (probe positivo)", () => {
-    // Sem este caso, revogar de TODO MUNDO passaria nos três primeiros — o
-    // jeito trivial de deixar a varredura verde é quebrar a ingestão.
-    const escrita = [
+  it("service_role continues with EXECUTE in writing (positive probe)", () => {
+
+
+    const write = [
       "public.fn_upsert_wa_contact(uuid, text, text, text, text, text)",
       "public.fn_upsert_wa_conversation(uuid, uuid, uuid)",
       "public.fn_mark_conversation_message(uuid, text, text, timestamptz)",
       "public.fn_publish_ai_agent_version(uuid, uuid, uuid)",
       "public.activate_kb_version(uuid, uuid)",
     ];
-    const semExecute = escrita.filter(
-      (assinatura) =>
+    const withoutExecute = write.filter(
+      (signature) =>
         sql(
-          `select has_function_privilege('service_role', '${assinatura}'::regprocedure, 'EXECUTE');`,
+          `select has_function_privilege('service_role', '${signature}'::regprocedure, 'EXECUTE');`,
         ) !== "t",
     );
-    expect(semExecute, "service_role perdeu EXECUTE — a ingestão para de funcionar").toEqual([]);
+    expect(withoutExecute, "service_role perdeu EXECUTE — a ingestão para de funcionar").toEqual([]);
   });
 });

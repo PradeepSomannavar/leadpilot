@@ -1,31 +1,31 @@
-# Sabotagens medidas — ondas 1 e 2 do épico "casos vivos"
+# Measured sabotage — waves 1 and 2 of the epic "living cases"
 
-Régua: worktree `DeskcommCRM-casos-vivos`, branch `feat/casos-vivos`, HEAD `3ffeb8487`.
-Cada rodada desfaz UMA proteção, roda o invariante alvo com `pnpm test:db <arquivo>` e restaura
-o arquivo sabotado — com `md5` conferido antes e depois, e uma guarda que **aborta a rodada se o
-diff não tiver alcançado o arquivo** (a primeira tentativa não alcançou, e dois "verdes" que não
-provavam nada foram descartados por essa guarda).
+Ruler: worktree `DeskcommCRM-casos-vivos`, branch `feat/casos-vivos`, HEAD `3ffeb8487`.
+Each round undoes ONE protection, rotates the target invariant with `pnpm test:db <arquivo>` and restores
+the sabotaged file — with `md5` checked before and after, and a guard that **aborts the round if the
+diff has not reached the file** (the first attempt did not reach it, and two "green" ones that did not
+proved nothing were discarded by this guard).
 
-## Onda 1 — `caso-so-nasce-do-motor.test.ts` (29 casos)
+## Wave 1 — `caso-so-nasce-do-motor.test.ts` (29 cases)
 
-| rodada | o que foi desfeito | previsto | medido |
+| round | what was undone | predicted | measured |
 |---|---|---|---|
-| S1 | `grant insert on agent_cases to authenticated` de volta | 2 vermelhos | **5** — os 2 previstos, mais 3 do encadeamento com a 0274: com a tabela gravável de novo, `fn_aplicar_travas_de_suporte()` **replanta** as policies `support_write_*`, e os casos que exigem "zero policy de escrita" reprovam |
-| S2 | `ai.case_opened` fora da reserva do `emit_event` | 1 vermelho | **2** — o caso (d) e o caso novo "as DUAS guardas se somam" (escrito depois da previsão) |
-| S3 | `revoke` de `conversation_assignment_events` removido, policy mantida derrubada | 2 vermelhos | **4**, todos da tabela sabotada (o mesmo encadeamento da 0274) |
+| S1 | `grant insert on agent_cases to authenticated` back | 2 red | **5** — the 2 expected, plus 3 from the chain with 0274: with the table writable again, `fn_aplicar_travas_de_suporte()` **replants** the `support_write_*` policies, and the cases that require "zero write policies" fail |
+| S2 | `ai.case_opened` outside `emit_event` reserve | 1 red | **2** — case (d) and the new case "the TWO guards add up" (written after the prediction) |
+| S3 | `revoke` of `conversation_assignment_events` removed, policy kept taken down | 2 red | **4**, all from the sabotaged table (the same thread as 0274) |
 
-A divergência entre previsto e medido é **do lado seguro**: em nenhuma rodada algo ficou verde
-que devia ficar vermelho. O que a previsão não continha era a reação da função de travas da
-migration 0274 — que é comportamento correto e agora está escrito.
+The divergence between predicted and measured is **on the safe side**: in no round did anything turn green
+which should be red. What the prediction did not contain was the reaction of the locking function of the
+migration 0274 — which is correct behavior and is now written.
 
-## Onda 2 — `lgpd-caso-anonimiza.test.ts` + `cascata-lgpd-nao-encolhe.test.ts` (21 casos)
+## Wave 2 — `lgpd-caso-anonimiza.test.ts` + `cascata-lgpd-nao-encolhe.test.ts` (21 cases)
 
-| rodada | o que foi desfeito | previsto | medido |
+| round | what was undone | predicted | measured |
 |---|---|---|---|
-| S1′ | o passo de `agent_cases` na cascata deixa de apagar (colunas trocadas por elas mesmas) | 4 vermelhos (com o passo REMOVIDO) | **4**: título, resumo/bloqueio, contexto, e "rodar de novo é no-op". O caso do `counts` fica verde porque o passo continua contando linhas — é a diferença entre remover o passo e esvaziar o efeito dele, e é o motivo de os dois existirem |
-| S7 | **sabotar o CONSERTO**: tirar `agent_cases` da lista NOMEADA da catraca, com a função intacta | 1 vermelho | **1** — "CATRACA: nenhuma tabela entrou na cascata sem ser declarada aqui". A comparação é nos dois sentidos, então afrouxar a lista não passa em silêncio |
+| S1′ | the `agent_cases` step in the cascade stops erasing (columns swapped with themselves) | 4 red (with step REMOVED) | **4**: title, summary/lock, context, and "running again is no-op". The `counts` case turns green because the step continues counting lines — it's the difference between removing the step and emptying its effect, and it's why they both exist |
+| S7 | **sabotage the FIX**: remove `agent_cases` from the turnstile's NAMED list, with the function intact | 1 red | **1** — "RATCHET: no table entered the cascade without being declared here." The comparison goes both ways, so loosening the list does not go silently |
 
-## O que estas rodadas NÃO provam
+## What these rounds DO NOT prove
 
-- Não rodei S2–S6 nem S8–S9 da onda 2 (a previsão delas está no relatório da onda).
-- Nenhuma prova de tela: isso é a onda 12, com navegador dirigindo o produto.
+- I didn't run S2–S6 or S8–S9 of wave 2 (their prediction is in the wave report).
+- No screen proof: this is wave 12, with browser driving the product.

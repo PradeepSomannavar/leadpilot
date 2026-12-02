@@ -2,23 +2,23 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { validarCssPersonalizado } from "@/lib/branding/css-personalizado";
 
-/** A regra de base que o produto já tem no claro — o que o CSS do cliente deve vencer. */
+
 const BASE = ".cartao { color: rgb(0, 0, 0); }";
 
-function montarDocumento(folha: string | null) {
+function buildDocument(sheet: string | null) {
   document.head.innerHTML = "";
   document.body.innerHTML = '<div class="cartao">campanha</div>';
   document.documentElement.removeAttribute("data-theme");
-  const estilo = document.createElement("style");
-  estilo.textContent = `${BASE}\n${folha ?? ""}`;
-  document.head.append(estilo);
-  const cartao = document.querySelector(".cartao");
-  if (!cartao) throw new Error("esperava o cartão no documento");
-  return cartao;
+  const style = document.createElement("style");
+  style.textContent = `${BASE}\n${sheet ?? ""}`;
+  document.head.append(style);
+  const card = document.querySelector(".cartao");
+  if (!card) throw new Error("esperava o cartão no documento");
+  return card;
 }
 
-function cor(cartao: Element): string {
-  return getComputedStyle(cartao).color;
+function color(card: Element): string {
+  return getComputedStyle(card).color;
 }
 
 afterEach(() => {
@@ -27,48 +27,48 @@ afterEach(() => {
   document.documentElement.removeAttribute("data-theme");
 });
 
-describe("o CSS personalizado do tema escuro fica escopado no escuro", () => {
-  it("a regra do escuro vence no escuro e NÃO vaza para o claro", () => {
-    const regra = validarCssPersonalizado(".cartao { color: rgb(255, 255, 255); }", "escuro");
-    expect(regra.erro).toBeNull();
+describe("dark theme custom CSS is hidden in dark", () => {
+  it("the rule of the dark wins in the dark and does NOT leak into the light", () => {
+    const rule = validarCssPersonalizado(".cartao { color: rgb(255, 255, 255); }", "escuro");
+    expect(rule.erro).toBeNull();
 
-    const cartao = montarDocumento(regra.css);
+    const card = buildDocument(rule.css);
 
-    // Claro: a regra do escuro não pode valer.
-    expect(cor(cartao)).toBe("rgb(0, 0, 0)");
 
-    // Escuro: ela vale.
+    expect(color(card)).toBe("rgb(0, 0, 0)");
+
+
     document.documentElement.setAttribute("data-theme", "dark");
-    expect(cor(cartao)).toBe("rgb(255, 255, 255)");
+    expect(color(card)).toBe("rgb(255, 255, 255)");
   });
 
-  it("sem escopo declarado o comportamento de hoje continua: vale nos dois temas", () => {
-    const regra = validarCssPersonalizado(".cartao { color: rgb(1, 2, 3); }");
-    expect(regra.erro).toBeNull();
+  it("Without a declared scope, today's behavior continues: it applies to both topics", () => {
+    const rule = validarCssPersonalizado(".cartao { color: rgb(1, 2, 3); }");
+    expect(rule.erro).toBeNull();
 
-    const cartao = montarDocumento(regra.css);
+    const card = buildDocument(rule.css);
 
-    expect(cor(cartao)).toBe("rgb(1, 2, 3)");
+    expect(color(card)).toBe("rgb(1, 2, 3)");
     document.documentElement.setAttribute("data-theme", "dark");
-    expect(cor(cartao)).toBe("rgb(1, 2, 3)");
+    expect(color(card)).toBe("rgb(1, 2, 3)");
   });
 
-  it("as duas folhas convivem: a do escuro vence a do claro quando o escuro está ativo", () => {
-    const claro = validarCssPersonalizado(".cartao { color: rgb(10, 20, 30); }");
-    const escuro = validarCssPersonalizado(".cartao { color: rgb(240, 240, 240); }", "escuro");
-    expect(claro.erro).toBeNull();
-    expect(escuro.erro).toBeNull();
+  it("the two leaves coexist: the dark one wins over the light one when the dark one is active", () => {
+    const light = validarCssPersonalizado(".cartao { color: rgb(10, 20, 30); }");
+    const dark = validarCssPersonalizado(".cartao { color: rgb(240, 240, 240); }", "escuro");
+    expect(light.erro).toBeNull();
+    expect(dark.erro).toBeNull();
 
-    const cartao = montarDocumento(`${claro.css}\n${escuro.css}`);
+    const card = buildDocument(`${light.css}\n${dark.css}`);
 
-    expect(cor(cartao)).toBe("rgb(10, 20, 30)");
+    expect(color(card)).toBe("rgb(10, 20, 30)");
     document.documentElement.setAttribute("data-theme", "dark");
-    expect(cor(cartao)).toBe("rgb(240, 240, 240)");
+    expect(color(card)).toBe("rgb(240, 240, 240)");
   });
 
-  it("o escopo do escuro obedece a MESMA régua de validação do claro", () => {
-    // Seletor que o validador já recusa no claro também não passa no escuro:
-    // o escopo muda o prefixo, nunca a allowlist.
+  it("the dark scope follows the SAME validation rule as the light one", () => {
+
+
     expect(validarCssPersonalizado("div { color: #fff; }", "escuro").erro).not.toBeNull();
     expect(validarCssPersonalizado(".a { position: fixed; }", "escuro").erro).not.toBeNull();
     expect(validarCssPersonalizado(".a { color: #fff; }", "escuro").css).toContain(

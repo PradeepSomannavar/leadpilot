@@ -1,7 +1,6 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-/** EDITAR O CONTEÚDO DE UM MATERIAL. */
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -20,7 +19,7 @@ import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { parseFaqMarkdown } from "@/lib/ai/rag/ingest/faq";
 
-interface ItemDaFaq {
+interface ItemOfFaq {
   question: string;
   answer: string;
   tags: string[];
@@ -35,41 +34,41 @@ interface Props {
   onSalvo: () => void;
 }
 
-function paraMarkdown(itens: ItemDaFaq[]): string {
-  return itens.map((i) => `## Question: ${i.question}
+function toMarkdown(itemsLocal: ItemOfFaq[]): string {
+  return itemsLocal.map((i) => `## Question: ${i.question}
 ## Answer: ${i.answer}`).join("\n\n");
 }
 
-export function EditarFaqDialog({ sourceId, nome, aberto, onFechar, onSalvo }: Props) {
+export function EditarFaqDialog({ sourceId, nome: name, aberto: openLocal, onFechar: onClose, onSalvo: onSaved }: Props) {
   const t = useT();
-  const [texto, setTexto] = useState("");
-  const [carregando, setCarregando] = useState(false);
-  const [salvando, setSalvando] = useState(false);
+  const [text, setText] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!aberto) return;
-    let vivo = true;
-    setCarregando(true);
+    if (!openLocal) return;
+    let live = true;
+    setLoading(true);
     apiClient
-      .get<{ data: { items: ItemDaFaq[] } }>(`/api/v1/ai/knowledge/sources/${sourceId}`)
+      .get<{ data: { items: ItemOfFaq[] } }>(`/api/v1/ai/knowledge/sources/${sourceId}`)
       .then((res) => {
-        if (!vivo) return;
-        setTexto(paraMarkdown(res.data.items ?? []));
+        if (!live) return;
+        setText(toMarkdown(res.data.items ?? []));
       })
       .catch((err) => {
-        if (vivo) showApiError(err);
+        if (live) showApiError(err);
       })
       .finally(() => {
-        if (vivo) setCarregando(false);
+        if (live) setLoading(false);
       });
     return () => {
-      vivo = false;
+      live = false;
     };
-  }, [aberto, sourceId]);
+  }, [openLocal, sourceId]);
 
-  async function salvar(): Promise<void> {
-    const itens = parseFaqMarkdown(texto);
-    if (itens.length === 0) {
+  async function save(): Promise<void> {
+    const itemsLocal2 = parseFaqMarkdown(text);
+    if (itemsLocal2.length === 0) {
       // `## Pergunta:`/`## Resposta:` NÃO entram na tradução: são os marcadores
       // que `lib/ai/rag/ingest/faq.ts` casa por regex de língua fixa.
       toast.error(
@@ -77,25 +76,25 @@ export function EditarFaqDialog({ sourceId, nome, aberto, onFechar, onSalvo }: P
       );
       return;
     }
-    setSalvando(true);
+    setSaving(true);
     try {
-      await apiClient.patch(`/api/v1/ai/knowledge/sources/${sourceId}`, { items: itens });
+      await apiClient.patch(`/api/v1/ai/knowledge/sources/${sourceId}`, { items: itemsLocal2 });
       toast.success(t("Content saved. I'm preparing it again — it takes a few moments."));
-      onSalvo();
-      onFechar();
+      onSaved();
+      onClose();
     } catch (err) {
       showApiError(err);
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
   }
 
   return (
-    <Dialog open={aberto} onOpenChange={(v) => !v && onFechar()}>
+    <Dialog open={openLocal} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
-            {t("Edit")} “{nome}”
+            {t("Edit")} “{name}”
           </DialogTitle>
           <DialogDescription>
             {t(
@@ -110,9 +109,9 @@ export function EditarFaqDialog({ sourceId, nome, aberto, onFechar, onSalvo }: P
             id="faq-texto"
             data-testid="faq-editar-texto"
             rows={14}
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            disabled={carregando || salvando}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            disabled={loading || saving}
           />
           <p className="text-xs text-text-muted">
             {t("One line")} <code>## Pergunta:</code> {t("and one")} <code>## Resposta:</code>{" "}
@@ -121,15 +120,15 @@ export function EditarFaqDialog({ sourceId, nome, aberto, onFechar, onSalvo }: P
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onFechar} disabled={salvando}>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
             {t("Cancel")}
           </Button>
           <Button
-            onClick={salvar}
-            disabled={carregando || salvando}
+            onClick={save}
+            disabled={loading || saving}
             data-testid="faq-editar-salvar"
           >
-            {salvando ? t("Saving…") : t("Save content")}
+            {saving ? t("Saving…") : t("Save content")}
           </Button>
         </DialogFooter>
       </DialogContent>

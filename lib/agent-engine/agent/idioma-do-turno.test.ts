@@ -32,32 +32,32 @@ import {
 } from "./inbound-turn";
 import { SYSTEM_DO_OPERADOR, systemDoOperador } from "./operator-turn";
 
-const TODAS_AS_FERRAMENTAS_DE_AGENDA = [
+const ALL_TOOLS_OF_CALENDAR = [
   "crm_find_free_slots",
   "crm_list_event_types",
   "crm_book_appointment",
   "crm_reschedule_appointment",
 ];
 
-const BLOCOS_RESIDENTES_PT = [
+const BLOCKS_RESIDENT_PT = [
   "Organization memory.",
   TRANSPARENCIA_SYSTEM_BLOCK,
   AUTORIA_SYSTEM_BLOCK,
   CASES_SYSTEM_BLOCK,
-  ...blocosDeAgendaResidentes(TODAS_AS_FERRAMENTAS_DE_AGENDA),
+  ...blocosDeAgendaResidentes(ALL_TOOLS_OF_CALENDAR),
   blocoDoModoDePrevia("sandbox"),
   diretivaDeIdioma("en"),
 ];
 
-/** O que o turno injeta de prosa fixa — na ordem, exatamente como o turno monta. */
-function prosaDoSistemaDoTurno(idioma: "en"): string {
-  const residentes = blocosNoIdioma(BLOCOS_RESIDENTES_PT, idioma);
-  const descricoes = Object.values(ferramentasNoIdioma(AGENT_TOOL_DEFS, idioma)).map(
+
+function proseOfSystemOfTurn(idioma: "en"): string {
+  const resident = blocosNoIdioma(BLOCKS_RESIDENT_PT, idioma);
+  const descriptions = Object.values(ferramentasNoIdioma(AGENT_TOOL_DEFS, idioma)).map(
     (t) => t.description,
   );
   return [
-    ...residentes,
-    ...descricoes,
+    ...resident,
+    ...descriptions,
     montarSystem({ persona: "Persona do agente.", memoriaDaOrganizacao: null, idioma }),
     instrucaoDeFechamento(idioma),
     systemDoOperador(idioma),
@@ -67,45 +67,45 @@ function prosaDoSistemaDoTurno(idioma: "en"): string {
   ].join("\n\n");
 }
 
-describe("o system do turno no idioma da organização", () => {
+describe("turn system text uses the organization language", () => {
 
 
 
 
 
-  it("o turno monta os blocos na ordem de antes e a diretiva entra por último", () => {
-    const fonte = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
-    const inicio = fonte.indexOf("const blocosResidentes = [");
-    expect(inicio).toBeGreaterThan(-1);
-    // Só a REGIÃO da montagem: os mesmos blocos, na mesma sequência da main,
-    // com a diretiva de idioma no fim (o único bloco novo).
-    const trecho = fonte.slice(inicio, fonte.indexOf("const openingContext", inicio));
-    const marcos = [
+  it("the turn builds blocks in the original order and adds the directive last", () => {
+    const source = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
+    const start = source.indexOf("const blocosResidentes = [");
+    expect(start).toBeGreaterThan(-1);
+
+
+    const excerpt = source.slice(start, source.indexOf("const openingContext", start));
+    const milestones = [
       "TRANSPARENCIA_SYSTEM_BLOCK, AUTORIA_SYSTEM_BLOCK",
       "push(CASES_SYSTEM_BLOCK)",
       "push(...blocosDeAgendaResidentes(",
       "push(blocoDoModoDePrevia(preview.kind))",
       "push(diretivaDeIdioma(idiomaDaOrg))",
     ];
-    const posicoes = marcos.map((marco) => trecho.indexOf(marco));
-    expect(posicoes.filter((p) => p < 0)).toEqual([]);
-    expect(posicoes).toEqual([...posicoes].sort((a, b) => a - b));
-    // E a tradução é uma passada DEPOIS da montagem, não um `idioma` por push.
-    expect(fonte).toContain("blocosNoIdioma(blocosResidentes, idiomaDaOrg)");
+    const positions = milestones.map((milestone) => excerpt.indexOf(milestone));
+    expect(positions.filter((p) => p < 0)).toEqual([]);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+
+    expect(source).toContain("blocosNoIdioma(blocosResidentes, idiomaDaOrg)");
   });
 
 });
 
-describe("a descrição de ferramenta que carrega regra", () => {
+describe("tool description carrying a rule", () => {
 
 });
 
-describe("o idioma chega ao turno sem consulta nova", () => {
-  it("uma query traz fuso e idioma juntos", async () => {
-    const consultas: string[] = [];
+describe("language reaches the turn without a new query", () => {
+  it("one query returns both time zone and language", async () => {
+    const queries: string[] = [];
     const db: Queryable = {
       query: (async (sql: string) => {
-        consultas.push(sql);
+        queries.push(sql);
         return { rows: [{ timezone: "America/Sao_Paulo", locale: "es" }], rowCount: 1 };
       }) as unknown as Queryable["query"],
     };
@@ -113,30 +113,30 @@ describe("o idioma chega ao turno sem consulta nova", () => {
       fuso: "America/Sao_Paulo",
       idioma: "es",
     });
-    expect(consultas).toHaveLength(1);
+    expect(queries).toHaveLength(1);
   });
 
-  it("locale nulo, desconhecido ou leitura que falha degradam para pt-BR", async () => {
-    const nulo: Queryable = {
+  it("null or unknown locale and failed reads degrade to pt-BR", async () => {
+    const nullValue: Queryable = {
       query: (async () => ({ rows: [{ timezone: "America/Sao_Paulo", locale: null }], rowCount: 1 })) as unknown as Queryable["query"],
     };
-    await expect(fatosDaOrganizacao(nulo, "org-1")).resolves.toEqual({
+    await expect(fatosDaOrganizacao(nullValue, "org-1")).resolves.toEqual({
       fuso: "America/Sao_Paulo",
       idioma: "en",
     });
 
-    const estourado: Queryable = {
+    const exceeded: Queryable = {
       query: (async () => {
         throw new Error("banco fora");
       }) as unknown as Queryable["query"],
     };
-    await expect(fatosDaOrganizacao(estourado, "org-1")).resolves.toEqual({
+    await expect(fatosDaOrganizacao(exceeded, "org-1")).resolves.toEqual({
       fuso: FUSO_PADRAO,
       idioma: "en",
     });
   });
 
-  it("normalizarIdioma fecha o campo da organização no padrão do produto", () => {
+  it("normalizarIdioma restricts the organization field to the product default", () => {
     expect(idiomaDoMotor("en")).toBe("en");
     expect(idiomaDoMotor("pt-BR")).toBe("pt-BR");
     expect(idiomaDoMotor(null)).toBe("pt-BR");
@@ -144,22 +144,22 @@ describe("o idioma chega ao turno sem consulta nova", () => {
   });
 });
 
-describe("a decisão de idioma não se espalha pelo motor", () => {
-  const raiz = join(process.cwd(), "lib/agent-engine");
+describe("language decisions do not spread through the engine", () => {
+  const root = join(process.cwd(), "lib/agent-engine");
 
-  function arquivos(dir: string): string[] {
-    return readdirSync(dir).flatMap((nome) => {
-      const caminho = join(dir, nome);
-      if (statSync(caminho).isDirectory()) return arquivos(caminho);
-      return caminho.endsWith(".ts") ? [caminho] : [];
+  function files(dir: string): string[] {
+    return readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) return files(path);
+      return path.endsWith(".ts") ? [path] : [];
     });
   }
 
-  it("nenhum arquivo compara o locale com literal de idioma (fora do módulo do idioma)", () => {
-    const suspeitos = arquivos(raiz)
-      .filter((caminho) => !caminho.endsWith("idioma-do-turno.ts"))
-      .filter((caminho) => !caminho.endsWith("idioma-do-turno.test.ts"))
-      .filter((caminho) => /locale\s*===\s*["']es["']|idioma\s*===\s*["']es["']/.test(readFileSync(caminho, "utf8")));
-    expect(suspeitos).toEqual([]);
+  it("no file compares locale with a language literal outside the language module", () => {
+    const suspicious = files(root)
+      .filter((pathLocal) => !pathLocal.endsWith("idioma-do-turno.ts"))
+      .filter((pathLocal2) => !pathLocal2.endsWith("idioma-do-turno.test.ts"))
+      .filter((pathLocal3) => /locale\s*===\s*["']es["']|idioma\s*===\s*["']es["']/.test(readFileSync(pathLocal3, "utf8")));
+    expect(suspicious).toEqual([]);
   });
 });

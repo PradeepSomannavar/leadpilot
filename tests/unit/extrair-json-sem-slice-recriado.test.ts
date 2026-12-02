@@ -6,7 +6,7 @@ const MIGRADOS: ReadonlyArray<{ caminho: string; helper: string }> = [
   { caminho: "lib/agent-engine/agent/abertura/checkpoint.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
   { caminho: "lib/agent-engine/flywheel/live.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
   { caminho: "lib/agent-engine/agent/intent-classifier.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
-  // #2124 — os seis leitores restantes (cinco arquivos; followup-flow-classify tem dois).
+
   { caminho: "lib/onboarding/sugerir-funil.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
   { caminho: "lib/agent-engine/agent/flow-validate.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
   { caminho: "lib/agent-engine/agent/followup-flow-classify.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
@@ -14,28 +14,28 @@ const MIGRADOS: ReadonlyArray<{ caminho: string; helper: string }> = [
   { caminho: "lib/agent-engine/guardrails/promise/semantic.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
 ];
 
-describe("extrair-json-do-texto — a cerca do dono (nenhum parser frágil re-germina)", () => {
-  it("todos os arquivos migrados importam o parser robusto", () => {
-    for (const { caminho, helper } of MIGRADOS) {
-      const fonte = readFileSync(caminho, "utf8");
+describe("extract-json-from-text — owner's fence (no fragile parser re-germinates)", () => {
+  it("all migrated files import robust parser", () => {
+    for (const { caminho: path, helper } of MIGRADOS) {
+      const source = readFileSync(path, "utf8");
       expect(
-        fonte.includes(helper),
-        `${caminho} deve rotear o JSON de modelo por ${helper}`,
+        source.includes(helper),
+        `${path} deve rotear o JSON de modelo por ${helper}`,
       ).toBe(true);
     }
   });
 
-  it("nenhum dos arquivos migrados tem o parser frágil executável de volta", () => {
-    for (const { caminho } of MIGRADOS) {
-      const fonte = readFileSync(caminho, "utf8");
+  it("none of the migrated files have the fragile parser executable back", () => {
+    for (const { caminho: path } of MIGRADOS) {
+      const source = readFileSync(path, "utf8");
       expect(
-        fonte.includes("JSON.parse(text.slice"),
-        `${caminho} re-criou o slice frágil (JSON.parse sobre text.slice)`,
+        source.includes("JSON.parse(text.slice"),
+        `${path} re-criou o slice frágil (JSON.parse sobre text.slice)`,
       ).toBe(false);
       expect(
-        fonte.includes("lastIndexOf('}')") &&
-          fonte.includes("JSON.parse("),
-        `${caminho} mistura lastIndexOf('}') com JSON.parse — provável parser frágil`,
+        source.includes("lastIndexOf('}')") &&
+          source.includes("JSON.parse("),
+        `${path} mistura lastIndexOf('}') com JSON.parse — provável parser frágil`,
       ).toBe(false);
     }
   });

@@ -20,51 +20,51 @@ vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-const { horariosLivresDaOrg } = await import("@/lib/agenda/consulta");
-const { marcarAgendamentoHandler, alterarAgendamentoHandler } = await import(
+const { horariosLivresDaOrg: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
+const { marcarAgendamentoHandler: markAppointmentHandler, alterarAgendamentoHandler: changeAppointmentHandler } = await import(
   "@/app/api/v1/agenda/agendamentos/_handler"
 );
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
-const USUARIO = "bbbbbbbb-0000-4000-8000-00000000000b";
-const TIPO = "cccccccc-0000-4000-8000-00000000000c";
-const CONTATO = "dddddddd-0000-4000-8000-00000000000d";
-const AGENDAMENTO = "ffffffff-0000-4000-8000-00000000000f";
+const USER = "bbbbbbbb-0000-4000-8000-00000000000b";
+const TYPE = "cccccccc-0000-4000-8000-00000000000c";
+const CONTACT = "dddddddd-0000-4000-8000-00000000000d";
+const APPOINTMENT = "ffffffff-0000-4000-8000-00000000000f";
 const LEAD = "eeeeeeee-0000-4000-8000-00000000000e";
 
-/** No passado: o desfecho (compareceu/faltou) só cabe em compromisso iniciado. */
-const HORARIO = "2026-09-02T13:00:00.000Z";
-const FIM = "2026-09-02T13:30:00.000Z";
+
+const SCHEDULE = "2026-09-02T13:00:00.000Z";
+const END = "2026-09-02T13:30:00.000Z";
 const MEET = "https://meet.example.com/sala-2";
-const NOME_DO_TIPO = "Limpeza de pele";
-const SLUG_DO_TIPO = "limpeza-de-pele";
+const NAME_OF_TYPE = "Limpeza de pele";
+const SLUG_OF_TYPE = "limpeza-de-pele";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface Banco {
-  tipo: Linha | null;
-  contato: Linha | null;
-  agendamento: Linha | null;
-  criado: Linha | null;
-  vinculos: Linha[];
-  inserido: Record<string, Linha[]>;
-  emitidos: Linha[];
+interface Database {
+  tipo: Row | null;
+  contato: Row | null;
+  agendamento: Row | null;
+  criado: Row | null;
+  vinculos: Row[];
+  inserido: Record<string, Row[]>;
+  emitidos: Row[];
 }
 
-let banco: Banco;
+let database: Database;
 
-function dadoDaTabela(tabela: string): unknown {
-  switch (tabela) {
+function dadoOfTable(table: string): unknown {
+  switch (table) {
     case "calendar_event_types":
-      return banco.tipo;
+      return database.tipo;
     case "contacts":
-      return banco.contato;
+      return database.contato;
     case "calendar_appointments":
-      return banco.agendamento;
+      return database.agendamento;
     case "crm_lead_links":
-      return banco.vinculos;
-    // Sem negócio ABERTO para o contato: o aviso sai com os vínculos do
-    // compromisso, e é deles que este arquivo quer falar.
+      return database.vinculos;
+
+
     case "crm_leads":
       return [];
     default:
@@ -72,26 +72,26 @@ function dadoDaTabela(tabela: string): unknown {
   }
 }
 
-function cliente(): SupabaseClient {
-  const leitura = (tabela: string) => {
-    const cadeia: Record<string, unknown> = {};
+function customer(): SupabaseClient {
+  const reading = (table: string) => {
+    const chain: Record<string, unknown> = {};
     for (const m of ["eq", "neq", "in", "is", "not", "or", "gte", "lte", "lt", "gt", "order", "limit"]) {
-      cadeia[m] = () => cadeia;
+      chain[m] = () => chain;
     }
-    const resposta = () => ({ data: dadoDaTabela(tabela), error: null });
-    cadeia.maybeSingle = async () => resposta();
-    cadeia.single = async () => resposta();
-    cadeia.then = (r: (v: unknown) => unknown) =>
-      r(tabela === "calendar_appointments" ? { data: [], error: null } : resposta());
-    return cadeia;
+    const answer = () => ({ data: dadoOfTable(table), error: null });
+    chain.maybeSingle = async () => answer();
+    chain.single = async () => answer();
+    chain.then = (r: (v: unknown) => unknown) =>
+      r(table === "calendar_appointments" ? { data: [], error: null } : answer());
+    return chain;
   };
 
   return {
-    from: (tabela: string) => ({
-      select: () => leitura(tabela),
-      insert: (linha: Linha) => {
-        if (tabela === "event_log") {
-          const recusa = {
+    from: (table: string) => ({
+      select: () => reading(table),
+      insert: (row: Row) => {
+        if (table === "event_log") {
+          const refusal = {
             data: null,
             error: {
               code: "42501",
@@ -99,35 +99,35 @@ function cliente(): SupabaseClient {
             },
           };
           return {
-            select: () => ({ single: async () => recusa, maybeSingle: async () => recusa }),
-            then: (r: (v: unknown) => unknown) => r(recusa),
+            select: () => ({ single: async () => refusal, maybeSingle: async () => refusal }),
+            then: (r: (v: unknown) => unknown) => r(refusal),
           };
         }
-        (banco.inserido[tabela] ??= []).push(linha);
-        const resposta = { data: banco.criado ?? linha, error: null };
+        (database.inserido[table] ??= []).push(row);
+        const answer = { data: database.criado ?? row, error: null };
         return {
-          select: () => ({ single: async () => resposta, maybeSingle: async () => resposta }),
-          then: (r: (v: unknown) => unknown) => r(resposta),
+          select: () => ({ single: async () => answer, maybeSingle: async () => answer }),
+          then: (r: (v: unknown) => unknown) => r(answer),
         };
       },
-      update: (patch: Linha) => {
-        const cadeia: Record<string, unknown> = {};
-        const resposta = () => ({ data: { ...(banco.agendamento ?? {}), ...patch }, error: null });
-        for (const m of ["eq", "in"]) cadeia[m] = () => cadeia;
-        cadeia.select = () => cadeia;
-        cadeia.single = async () => resposta();
-        cadeia.then = (r: (v: unknown) => unknown) => r(resposta());
-        return cadeia;
+      update: (patch: Row) => {
+        const chain: Record<string, unknown> = {};
+        const answer = () => ({ data: { ...(database.agendamento ?? {}), ...patch }, error: null });
+        for (const m of ["eq", "in"]) chain[m] = () => chain;
+        chain.select = () => chain;
+        chain.single = async () => answer();
+        chain.then = (r: (v: unknown) => unknown) => r(answer());
+        return chain;
       },
     }),
-    rpc: async (fn: string, args: Linha) => {
+    rpc: async (fn: string, args: Row) => {
       if (fn === "fn_appointment_change") {
-        const patch = args.p_patch as Linha;
-        banco.agendamento = { ...(banco.agendamento ?? {}), ...patch, revision: 2 };
-        return { data: banco.agendamento, error: null };
+        const patch = args.p_patch as Row;
+        database.agendamento = { ...(database.agendamento ?? {}), ...patch, revision: 2 };
+        return { data: database.agendamento, error: null };
       }
       if (fn === "emit_event") {
-        banco.emitidos.push(args);
+        database.emitidos.push(args);
         return { data: "evento-1", error: null };
       }
       return { data: null, error: null };
@@ -137,28 +137,28 @@ function cliente(): SupabaseClient {
 
 const ctx: HandlerCtx = {
   organization_id: ORG,
-  actor: { type: "user", id: USUARIO, role: "admin" },
+  actor: { type: "user", id: USER, role: "admin" },
   requestId: "req-1",
 };
 
-function gatilhos(): Linha[] {
-  return banco.emitidos.filter((l) => l.p_entity_kind === ENTIDADE_DO_AGENDAMENTO);
+function triggers(): Row[] {
+  return database.emitidos.filter((l) => l.p_entity_kind === ENTIDADE_DO_AGENDAMENTO);
 }
 
-function oGatilho(): { event_type: string; payload: Linha } {
+function trigger(): { event_type: string; payload: Row } {
   expect(
-    gatilhos(),
+    triggers(),
     "o aviso não foi emitido: quem acompanha compromisso por webhook não fica sabendo de nada",
   ).toHaveLength(1);
-  const linha = gatilhos()[0]!;
-  return { event_type: linha.p_event_type as string, payload: linha.p_payload as Linha };
+  const row = triggers()[0]!;
+  return { event_type: row.p_event_type as string, payload: row.p_payload as Row };
 }
 
 function coletaOk(): ResultadoDaConsulta {
-  const inicio = new Date(HORARIO);
+  const start = new Date(SCHEDULE);
   return {
     ok: true,
-    slots: [{ inicio, fim: new Date(inicio.getTime() + 30 * 60_000) }],
+    slots: [{ inicio: start, fim: new Date(start.getTime() + 30 * 60_000) }],
     fusoDaRegra: "America/Sao_Paulo",
     publicouHorarios: true,
     fusoSuposto: false,
@@ -170,26 +170,26 @@ function coletaOk(): ResultadoDaConsulta {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  banco = {
+  database = {
     tipo: {
-      id: TIPO,
-      slug: SLUG_DO_TIPO,
-      name: NOME_DO_TIPO,
+      id: TYPE,
+      slug: SLUG_OF_TYPE,
+      name: NAME_OF_TYPE,
       is_active: true,
       duration_minutes: 30,
-      default_owner_user_id: USUARIO,
+      default_owner_user_id: USER,
       requires_confirmation: false,
       location_kind: "in_person",
       location_details: "Sala 2 — Rua das Flores, 100",
     },
-    contato: { id: CONTATO },
+    contato: { id: CONTACT },
     agendamento: {
-      id: AGENDAMENTO,
-      event_type_id: TIPO,
-      owner_user_id: USUARIO,
-      contact_id: CONTATO,
-      starts_at: HORARIO,
-      ends_at: FIM,
+      id: APPOINTMENT,
+      event_type_id: TYPE,
+      owner_user_id: USER,
+      contact_id: CONTACT,
+      starts_at: SCHEDULE,
+      ends_at: END,
       status: "confirmed",
       time_zone: "America/Sao_Paulo",
       location_kind: "in_person",
@@ -197,89 +197,89 @@ beforeEach(() => {
       meeting_url: MEET,
     },
     criado: {
-      id: AGENDAMENTO,
-      starts_at: HORARIO,
-      ends_at: FIM,
+      id: APPOINTMENT,
+      starts_at: SCHEDULE,
+      ends_at: END,
       status: "confirmed",
       time_zone: "America/Sao_Paulo",
     },
-    // O compromisso JÁ está ligado a um negócio — é de lá que `lead_ids` sai.
+
     vinculos: [{ lead_id: LEAD }],
     inserido: {},
     emitidos: [],
   };
-  vi.mocked(horariosLivresDaOrg).mockImplementation(async () => coletaOk());
+  vi.mocked(timesFreeOfOrg).mockImplementation(async () => coletaOk());
 });
 
-describe("o aviso de compromisso (#1612)", () => {
-  it("appointment.created traz início, fim, fuso, situação, tipo e local", async () => {
-    await marcarAgendamentoHandler(cliente(), ctx, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+describe("the appointment notice (#1612)", () => {
+  it("appointment.created brings start, end, zone, situation, type and location", async () => {
+    await markAppointmentHandler(customer(), ctx, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
     });
 
-    const { event_type, payload } = oGatilho();
+    const { event_type, payload } = trigger();
     expect(event_type).toBe("appointment.created");
     expect(payload).toMatchObject({
-      appointment_id: AGENDAMENTO,
-      contact_id: CONTATO,
-      // O fuso É `time_zone` — a issue pede "fuso", e duplicar a chave criaria
-      // dois nomes para o mesmo dado.
+      appointment_id: APPOINTMENT,
+      contact_id: CONTACT,
+
+
       time_zone: "America/Sao_Paulo",
       transicao: "confirmed",
-      inicio: HORARIO,
-      fim: FIM,
+      inicio: SCHEDULE,
+      fim: END,
       situacao: "confirmed",
-      tipo: { slug: SLUG_DO_TIPO, nome: NOME_DO_TIPO },
+      tipo: { slug: SLUG_OF_TYPE, nome: NAME_OF_TYPE },
       local: { tipo: "in_person" },
       lead_ids: [LEAD],
     });
     expect(payload.local).toEqual({ tipo: "in_person" });
     expect(payload).not.toHaveProperty("meeting_url");
     expect(JSON.stringify(payload)).not.toContain("Rua das Flores");
-    // O nome que as condições de regra existentes leem continua no lugar.
-    expect(payload.event_type_name).toBe(NOME_DO_TIPO);
+
+    expect(payload.event_type_name).toBe(NAME_OF_TYPE);
   });
 
-  it("sem opt-in, o responsável NÃO aparece no corpo", async () => {
-    await marcarAgendamentoHandler(cliente(), ctx, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+  it("without opt-in, the person responsible does NOT appear in the body", async () => {
+    await markAppointmentHandler(customer(), ctx, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
     });
 
-    const { payload } = oGatilho();
+    const { payload } = trigger();
     expect(payload).not.toHaveProperty("owner");
     expect(payload).not.toHaveProperty("owner_user_id");
     expect(payload).not.toHaveProperty("responsavel");
   });
 
-  it("marcar falta emite appointment.no_show — e uma vez só", async () => {
-    const cliente1 = cliente();
-    await alterarAgendamentoHandler(cliente1, ctx, { id: AGENDAMENTO, status: "no_show" });
+  it("booking an absence issues appointment.no_show — and only once", async () => {
+    const customer1 = customer();
+    await changeAppointmentHandler(customer1, ctx, { id: APPOINTMENT, status: "no_show" });
 
-    const primeiro = oGatilho();
-    expect(primeiro.event_type).toBe("appointment.no_show");
-    expect(primeiro.payload.situacao).toBe("no_show");
-    expect(primeiro.payload.transicao).toBe("no_show");
+    const first = trigger();
+    expect(first.event_type).toBe("appointment.no_show");
+    expect(first.payload.situacao).toBe("no_show");
+    expect(first.payload.transicao).toBe("no_show");
 
-    await alterarAgendamentoHandler(cliente(), ctx, { id: AGENDAMENTO, status: "no_show" });
+    await changeAppointmentHandler(customer(), ctx, { id: APPOINTMENT, status: "no_show" });
 
     expect(
-      gatilhos(),
+      triggers(),
       "o mesmo desfecho foi anunciado duas vezes: o receptor contaria a mesma falta por dois avisos",
     ).toHaveLength(1);
   });
 
-  it("marcar comparecimento emite appointment.completed com a situação certa", async () => {
-    await alterarAgendamentoHandler(cliente(), ctx, { id: AGENDAMENTO, status: "completed" });
+  it("schedule attendance issues appointment.completed with the right situation", async () => {
+    await changeAppointmentHandler(customer(), ctx, { id: APPOINTMENT, status: "completed" });
 
-    const { event_type, payload } = oGatilho();
+    const { event_type, payload } = trigger();
     expect(event_type).toBe("appointment.completed");
     expect(payload.situacao).toBe("completed");
-    // O horário continua no corpo: é o comparecimento DE um horário, não de
-    // uma linha qualquer.
-    expect(payload.inicio).toBe(HORARIO);
+
+
+    expect(payload.inicio).toBe(SCHEDULE);
   });
 });

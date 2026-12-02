@@ -10,55 +10,55 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 import { CampoDoIconeDaAba } from "@/components/branding/CampoDoIconeDaAba";
 
-/** A URL que a rota do logo devolve — o mesmo formato que a spec e2e cobra. */
-const URL_GRAVADA =
+
+const URL_RECORDED =
   "https://projeto.supabase.co/storage/v1/object/public/brand-logos/platform/11111111-1111-4111-8111-111111111111.png";
 
-/** Uma promessa que só resolve quando o teste mandar — o "servidor lento". */
-function adiada<T>() {
-  let resolver!: (valor: T) => void;
-  const promessa = new Promise<T>((resolve) => {
-    resolver = resolve;
+
+function postponed<T>() {
+  let resolvesLocal!: (value: T) => void;
+  const promise = new Promise<T>((resolves) => {
+    resolvesLocal = resolves;
   });
-  return { promessa, resolver };
+  return { promessa: promise, resolver: resolvesLocal };
 }
 
-function subirPelaTela() {
+function uploadByScreen() {
   const { container } = render(<CampoDoIconeDaAba iconeDaCamada={{ url: null }} />);
-  const campo = container.querySelector("#icone-da-aba") as HTMLInputElement;
-  const previa = container.querySelector("[data-previa-do-icone]") as HTMLElement;
-  fireEvent.change(campo, {
+  const field = container.querySelector("#icone-da-aba") as HTMLInputElement;
+  const preview = container.querySelector("[data-previa-do-icone]") as HTMLElement;
+  fireEvent.change(field, {
     target: { files: [new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "icone.png", { type: "image/png" })] },
   });
-  return { container, previa };
+  return { container, previa: preview };
 }
 
-describe("o campo do ícone da aba espera a ESCRITA, não o relógio", () => {
+describe("tab icon field expects WRITING, not clock", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("só troca a prévia quando o corpo da resposta chega", async () => {
-    const escrita = adiada<{ ok: boolean; json: () => Promise<unknown> }>();
-    const corpo = adiada<unknown>();
+  it("only changes the preview when the response body arrives", async () => {
+    const write = postponed<{ ok: boolean; json: () => Promise<unknown> }>();
+    const body = postponed<unknown>();
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => escrita.promessa),
+      vi.fn(() => write.promessa),
     );
 
-    const { container, previa } = subirPelaTela();
+    const { container, previa: preview } = uploadByScreen();
 
-    // Nada aconteceu ainda no servidor: a prévia é o desenho e o toast não saiu.
-    expect(previa).toHaveAttribute("data-previa-do-icone", "desenhado");
+
+    expect(preview).toHaveAttribute("data-previa-do-icone", "desenhado");
     expect(toast.success).not.toHaveBeenCalled();
 
-    // O `fetch` respondeu (headers), mas o CORPO ainda não: continua desenhado.
-    escrita.resolver({ ok: true, json: () => corpo.promessa as Promise<never> });
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Tab icon updated."));
-    expect(previa).toHaveAttribute("data-previa-do-icone", "desenhado");
 
-    // O corpo chegou: é agora que a tela troca — e é esse o evento que a spec espera.
-    corpo.resolver({ data: { logo_url: URL_GRAVADA } });
+    write.resolver({ ok: true, json: () => body.promessa as Promise<never> });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Tab icon updated."));
+    expect(preview).toHaveAttribute("data-previa-do-icone", "desenhado");
+
+
+    body.resolver({ data: { logo_url: URL_RECORDED } });
     await waitFor(() =>
       expect(container.querySelector("[data-previa-do-icone]")).toHaveAttribute(
         "data-previa-do-icone",
@@ -67,12 +67,12 @@ describe("o campo do ícone da aba espera a ESCRITA, não o relógio", () => {
     );
     expect(container.querySelector('[data-previa-do-icone="arquivo"] img')).toHaveAttribute(
       "src",
-      URL_GRAVADA,
+      URL_RECORDED,
     );
     expect(router.refresh).toHaveBeenCalled();
   });
 
-  it("mantém o desenhado quando a rota recusa a subida", async () => {
+  it("keeps the drawing when the route refuses to climb", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
@@ -81,10 +81,10 @@ describe("o campo do ícone da aba espera a ESCRITA, não o relógio", () => {
       })),
     );
 
-    const { previa } = subirPelaTela();
+    const { previa: preview } = uploadByScreen();
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(previa).toHaveAttribute("data-previa-do-icone", "desenhado");
+    expect(preview).toHaveAttribute("data-previa-do-icone", "desenhado");
     expect(toast.success).not.toHaveBeenCalled();
     expect(router.refresh).not.toHaveBeenCalled();
   });

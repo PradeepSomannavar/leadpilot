@@ -5,13 +5,13 @@ type Admin = ReturnType<typeof createAdminClient>;
 
 /** SIWC identifies the VPS separately from an OAuth client/account. */
 export async function lerOuCriarHostIdSiwc(admin: Admin): Promise<string | null> {
-  const { data: existente } = await admin
+  const { data: existing } = await admin
     .from("platform_config")
     .select("valor")
     .eq("chave", CHAVE_DO_HOST_SIWC)
     .maybeSingle();
-  if (typeof existente?.valor === "string" && /^urn:uuid:[0-9a-f-]{36}$/i.test(existente.valor)) {
-    return existente.valor;
+  if (typeof existing?.valor === "string" && /^urn:uuid:[0-9a-f-]{36}$/i.test(existing.valor)) {
+    return existing.valor;
   }
 
   const hostId = novoHostIdSiwc();
@@ -25,12 +25,12 @@ export async function lerOuCriarHostIdSiwc(admin: Admin): Promise<string | null>
 
   // A unique-key race is harmless: read the winner. Any other failure fails
   // closed, since an ephemeral host id would split one VPS into fake hosts.
-  const { data: vencedor } = await admin
+  const { data: winner } = await admin
     .from("platform_config")
     .select("valor")
     .eq("chave", CHAVE_DO_HOST_SIWC)
     .maybeSingle();
-  return typeof vencedor?.valor === "string" && /^urn:uuid:[0-9a-f-]{36}$/i.test(vencedor.valor)
-    ? vencedor.valor
+  return typeof winner?.valor === "string" && /^urn:uuid:[0-9a-f-]{36}$/i.test(winner.valor)
+    ? winner.valor
     : null;
 }

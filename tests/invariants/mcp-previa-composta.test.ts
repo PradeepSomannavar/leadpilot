@@ -27,40 +27,40 @@ import { turnKnobsFromEnv } from "@/lib/agent-engine/agent/turn-knobs";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 
 const url = `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`;
-const limites = { connectionString: url, max: 2, connectionTimeoutMillis: 5_000,
+const limits = { connectionString: url, max: 2, connectionTimeoutMillis: 5_000,
   query_timeout: 10_000, statement_timeout: 10_000, lock_timeout: 3_000 };
-const pool = new pg.Pool(limites);
-// PostgREST representa bytea por \\xHEX. Só o pool do instrumento mantém esse
-// formato; o pool do motor continua com o parser normal (Buffer).
-const poolDoAdapter = new pg.Pool({ ...limites, max: 1, types: {
-  getTypeParser: (oid, formato) => oid === 17 ? (valor: string) => valor : pg.types.getTypeParser(oid, formato),
+const pool = new pg.Pool(limits);
+
+
+const poolOfAdapter = new pg.Pool({ ...limits, max: 1, types: {
+  getTypeParser: (oid, formato) => oid === 17 ? (value: string) => value : pg.types.getTypeParser(oid, formato),
 } });
-const base = pgComoSupabase(poolDoAdapter);
-const admin = { ...base, from(tabela: string) {
-  const builder = base.from(tabela);
-  if (tabela !== "api_tokens") return builder;
+const base = pgComoSupabase(poolOfAdapter);
+const admin = { ...base, from(table: string) {
+  const builder = base.from(table);
+  if (table !== "api_tokens") return builder;
   const insert = builder.insert.bind(builder);
-  // Segunda tradução, estreita: scopes é jsonb, não text[]. O pg precisa do
-  // JSON que o SDK/PostgREST serializaria. Nenhum token/resultado é fabricado.
-  builder.insert = ((valor: Record<string, unknown>) => insert({ ...valor,
-    ...(Array.isArray(valor.scopes) ? { scopes: JSON.stringify(valor.scopes) } : {}),
+
+
+  builder.insert = ((value: Record<string, unknown>) => insert({ ...value,
+    ...(Array.isArray(value.scopes) ? { scopes: JSON.stringify(value.scopes) } : {}),
   })) as typeof builder.insert;
   return builder;
 } } as SupabaseClient;
 
-const NOME = "consulta_sintetica";
+const NAME = "consulta_sintetica";
 const orgs: string[] = [];
-let fornecedor: Awaited<ReturnType<typeof abrirMcpDaPrevia>> | undefined;
-let copiando = false;
-let contatoMontado: string | undefined;
-let nomeDoCaso = NOME;
+let provider: Awaited<ReturnType<typeof abrirMcpDaPrevia>> | undefined;
+let copying = false;
+let contactMounted: string | undefined;
+let nameOfCase = NAME;
 let picked: ReturnType<typeof ponte.pickToolsFromMcp> = {};
-let recebido: Parameters<typeof politica.applyPreviewPolicy>[0] = {};
-let ultimaPrevia: politica.TurnPreview | undefined;
+let received: Parameters<typeof politica.applyPreviewPolicy>[0] = {};
+let lastPreview: politica.TurnPreview | undefined;
 const pickReal = ponte.pickToolsFromMcp;
 const policyReal = politica.applyPreviewPolicy;
-const carregarReal = carga.carregarServidorMcpExternoDoTurno;
-const carregarDoAgenteReal = cargaDoAgente.carregarServidoresDoAgenteNoTurno;
+const loadReal = carga.carregarServidorMcpExternoDoTurno;
+const loadOfAgentReal = cargaDoAgente.carregarServidoresDoAgenteNoTurno;
 
 beforeAll(async () => {
   seedGov();
@@ -69,37 +69,37 @@ beforeAll(async () => {
     select null,'platform','## Identidade: Assistente sintético.'
     where not exists(select 1 from playbook_pointers where organization_id is null and layer='platform') returning id)
     insert into playbook_pointers(organization_id,layer,version_id) select null,'platform',id from v`);
-  // A decoração só injeta o transporte na junta EXISTENTE. A carga, cifra,
-  // organização/contato e descoberta usam as implementações reais.
-  vi.spyOn(carga, "carregarServidorMcpExternoDoTurno").mockImplementation(async (db, org, ids, opcoes) => {
-    const montado = await carregarReal(db, org, ids, { ...opcoes, fetch: fornecedor!.fetch });
-    return montado ? { ...montado, fetch: fornecedor!.fetch,
-      ...(contatoMontado ? { contato: contatoMontado } : {}) } : null;
+
+
+  vi.spyOn(carga, "carregarServidorMcpExternoDoTurno").mockImplementation(async (db, org, ids, options) => {
+    const built = await loadReal(db, org, ids, { ...options, fetch: provider!.fetch });
+    return built ? { ...built, fetch: provider!.fetch,
+      ...(contactMounted ? { contato: contactMounted } : {}) } : null;
   });
   vi.spyOn(cargaDoAgente, "carregarServidoresDoAgenteNoTurno").mockImplementation(
-    async (db, org, agentId, ids, opcoes) =>
-      carregarDoAgenteReal(db, org, agentId, ids, { ...opcoes, fetch: fornecedor!.fetch }),
+    async (db, org, agentId, ids, options) =>
+      loadOfAgentReal(db, org, agentId, ids, { ...options, fetch: provider!.fetch }),
   );
-  vi.spyOn(ponte, "pickToolsFromMcp").mockImplementation((entrada) => {
-    picked = pickReal(entrada); return picked;
+  vi.spyOn(ponte, "pickToolsFromMcp").mockImplementation((entry) => {
+    picked = pickReal(entry); return picked;
   });
-  vi.spyOn(politica, "applyPreviewPolicy").mockImplementation((tools, p, ...resto) => {
-    recebido = tools; ultimaPrevia = p;
-    // Sabotagem do instrumento: cópia perde a marca ANTES da política real.
-    const entrada = { ...tools };
-    if (copiando && tools[nomeDoCaso]) entrada[nomeDoCaso] = Object.assign({}, tools[nomeDoCaso]);
-    return policyReal(entrada, p, ...resto);
+  vi.spyOn(politica, "applyPreviewPolicy").mockImplementation((tools, p, ...rest) => {
+    received = tools; lastPreview = p;
+
+    const entry = { ...tools };
+    if (copying && tools[nameOfCase]) entry[nameOfCase] = Object.assign({}, tools[nameOfCase]);
+    return policyReal(entry, p, ...rest);
   });
 });
 beforeEach(() => {
-  copiando = false; contatoMontado = undefined; picked = {}; recebido = {};
-  ultimaPrevia = undefined; nomeDoCaso = NOME;
+  copying = false; contactMounted = undefined; picked = {}; received = {};
+  lastPreview = undefined; nameOfCase = NAME;
 });
 afterAll(async () => {
   try {
-    if (fornecedor) await fornecedor.fechar();
+    if (provider) await provider.fechar();
     if (orgs.length) await pool.query("delete from organizations where id=any($1::uuid[])", [orgs]);
-  } finally { vi.restoreAllMocks(); await Promise.all([pool.end(), poolDoAdapter.end()]); }
+  } finally { vi.restoreAllMocks(); await Promise.all([pool.end(), poolOfAdapter.end()]); }
 });
 
 function dependencias(): InboundTurnDeps {
@@ -109,26 +109,26 @@ function dependencias(): InboundTurnDeps {
   return { crmCfg: { supabase: admin }, llmCfg: { anthropicApiKey: "provider-sintetico" }, knobs,
     log: createLogger(), clock: () => new Date("2026-09-07T15:00:00Z"),
     embed: async () => ({ embedding: Array(1536).fill(0.1), promptTokens: 0, model: "text-embedding-3-small" }),
-    registry: createFakeRegistry(async (opcoes) => {
-      const results = opcoes.prompt.filter((m) => m.role === "tool").flatMap((m) => m.content);
-      const resultado = results.find((r) => "toolName" in r && r.toolName === nomeDoCaso);
-      const enviou = results.some((r) => "toolName" in r && r.toolName === "send_message");
-      const tem = opcoes.tools?.some((t) => t.type === "function" && t.name === nomeDoCaso);
-      const conteudo = !opcoes.tools?.length
+    registry: createFakeRegistry(async (options) => {
+      const results = options.prompt.filter((m) => m.role === "tool").flatMap((m) => m.content);
+      const result = results.find((r) => "toolName" in r && r.toolName === nameOfCase);
+      const sent = results.some((r) => "toolName" in r && r.toolName === "send_message");
+      const has = options.tools?.some((t) => t.type === "function" && t.name === nameOfCase);
+      const content = !options.tools?.length
         ? [{ type: "text" as const, text: JSON.stringify({ rolling_summary: "Fechamento sintético", commitments: [], objections: [], next_action: null }) }]
-        : tem && !resultado
-          ? [{ type: "tool-call" as const, toolCallId: randomUUID(), toolName: nomeDoCaso, input: JSON.stringify({ consulta: "controle sintético" }) }]
-          : resultado && JSON.stringify(resultado).includes("O catálogo sintético está disponível.") && !enviou
+        : has && !result
+          ? [{ type: "tool-call" as const, toolCallId: randomUUID(), toolName: nameOfCase, input: JSON.stringify({ consulta: "controle sintético" }) }]
+          : result && JSON.stringify(result).includes("O catálogo sintético está disponível.") && !sent
             ? [{ type: "tool-call" as const, toolCallId: randomUUID(), toolName: "send_message",
                 input: JSON.stringify({ body: "O catálogo sintético está disponível." }) }]
             : [{ type: "text" as const, text: "Concluído sem consulta adicional." }];
-      return { content: conteudo,
-        finishReason: { unified: conteudo[0]?.type === "tool-call" ? "tool-calls" : "stop", raw: undefined },
+      return { content: content,
+        finishReason: { unified: content[0]?.type === "tool-call" ? "tool-calls" : "stop", raw: undefined },
         usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
           outputTokens: { total: 1, text: 1, reasoning: 0 } }, warnings: [] };
     }) };
 }
-async function estadoDoCliente(org: string) {
+async function stateOfCustomer(org: string) {
   return (await pool.query(`select jsonb_build_object(
     'outbounds',(select count(*) from messages where organization_id=$1 and direction='outbound'),
     'notas',(select count(*) from lead_notes where organization_id=$1),
@@ -137,35 +137,35 @@ async function estadoDoCliente(org: string) {
     'contato',(select jsonb_agg(to_jsonb(c)) from contacts c where organization_id=$1),
     'conversa',(select jsonb_agg(to_jsonb(c)) from conversations c where organization_id=$1)) estado`, [org])).rows[0].estado;
 }
-async function executar(kind: politica.TurnPreview["kind"], opcoes: {
+async function execute(kind: politica.TurnPreview["kind"], options: {
   hint?: boolean; adminLeitura?: boolean; semEscolha?: boolean; semAtendimento?: boolean;
   nome?: string; outraIdentidade?: boolean; recusar?: boolean;
 } = {}) {
-  if (fornecedor) await fornecedor.fechar();
-  nomeDoCaso = opcoes.nome ?? NOME;
-  fornecedor = await abrirMcpDaPrevia([{ name: nomeDoCaso, leitura: "hint" in opcoes ? opcoes.hint : true }]);
-  if (opcoes.recusar) fornecedor.recusar();
+  if (provider) await provider.fechar();
+  nameOfCase = options.nome ?? NAME;
+  provider = await abrirMcpDaPrevia([{ name: nameOfCase, leitura: "hint" in options ? options.hint : true }]);
+  if (options.recusar) provider.recusar();
   const f = await replyFixture(pool); orgs.push(f.org);
-  const cifrada = cifrarChaveMcpExterno(fornecedor.chave);
+  const encrypted = cifrarChaveMcpExterno(provider.chave);
   await pool.query(`update organizations set settings=jsonb_set(coalesce(settings,'{}'::jsonb),'{mcp_externo}',jsonb_build_object('endpoint',$2::text)),
     mcp_externo_chave_encrypted=$3::bytea,mcp_externo_chave_iv=$4::bytea,mcp_externo_chave_tag=$5::bytea
-    where id=$1`, [f.org, fornecedor.endpoint, cifrada.mcp_externo_chave_encrypted,
-    cifrada.mcp_externo_chave_iv, cifrada.mcp_externo_chave_tag]);
-  // Medir o instrumento antes da carga real: mesmos bytes, formatos distintos.
+    where id=$1`, [f.org, provider.endpoint, encrypted.mcp_externo_chave_encrypted,
+    encrypted.mcp_externo_chave_iv, encrypted.mcp_externo_chave_tag]);
+
   const raw = (await pool.query("select mcp_externo_chave_encrypted b from organizations where id=$1", [f.org])).rows[0].b as Buffer;
-  const wire = (await poolDoAdapter.query("select mcp_externo_chave_encrypted b from organizations where id=$1", [f.org])).rows[0].b as string;
+  const wire = (await poolOfAdapter.query("select mcp_externo_chave_encrypted b from organizations where id=$1", [f.org])).rows[0].b as string;
   expect(Buffer.isBuffer(raw)).toBe(true);
   expect(Buffer.from(wire.slice(2), "hex").equals(raw)).toBe(true);
   const agent = (await loadAgentVersionConfig(pool, f.org, f.agent, f.version))!;
-  agent.toolIds = opcoes.semEscolha ? [] : [toolIdRemoto(nomeDoCaso, opcoes.adminLeitura === false ? "escrita" : "leitura")];
-  agent.mcpExternoNoAtendimento = !opcoes.semAtendimento;
+  agent.toolIds = options.semEscolha ? [] : [toolIdRemoto(nameOfCase, options.adminLeitura === false ? "escrita" : "leitura")];
+  agent.mcpExternoNoAtendimento = !options.semAtendimento;
   agent.versionCreatedBy = GOV_AGENT_A;
-  if (opcoes.outraIdentidade) contatoMontado = randomUUID();
+  if (options.outraIdentidade) contactMounted = randomUUID();
   if (kind === "assisted") {
     await pool.query(`insert into messages(organization_id,contact_id,conversation_id,channel_session_id,direction,type,status,body,sent_at)
       values($1,$2,$3,$4,'inbound','text','received','Consulte o catálogo sintético.','2026-09-07T14:00:00Z')`, [f.org,f.contact,f.conversation,f.channel]);
   }
-  const antes = await estadoDoCliente(f.org);
+  const before = await stateOfCustomer(f.org);
   if (kind === "sandbox") {
     await runAgentPreview(dependencias(), pool, { kind, organizationId: f.org, runId: randomUUID(), agent,
       context: politica.scenarioContext([{ direction: "inbound", body: "Consulte o catálogo sintético.", sent_at: "2026-09-07T14:00:00Z" }]),
@@ -174,21 +174,21 @@ async function executar(kind: politica.TurnPreview["kind"], opcoes: {
     await generateReplyDraft(pool, dependencias(), { organizationId: f.org, contactId: f.contact,
       conversationId: f.conversation, channelId: f.channel, boundary: f.boundary, agent });
   }
-  expect(ultimaPrevia, "o motor real precisa ter alcançado a policy").toBeDefined();
-  expect(await estadoDoCliente(f.org)).toEqual(antes);
-  return { f, preview: ultimaPrevia!, chamadas: fornecedor.chamadas };
+  expect(lastPreview, "o motor real precisa ter alcançado a policy").toBeDefined();
+  expect(await stateOfCustomer(f.org)).toEqual(before);
+  return { f, preview: lastPreview!, chamadas: provider.chamadas };
 }
 
-describe("MCP na prévia — composição inprocess com PG real", () => {
-  it.each(["sandbox", "assisted"] as const)("%s mantém identidade do objeto até a policy e recebe saída real do socket", async (kind) => {
-    const { f, preview, chamadas } = await executar(kind);
-    expect(recebido[NOME]).toBe(picked[NOME]);
-    expect(ehLeituraRemota(recebido[NOME])).toBe(true);
+describe("MCP in preview — inprocess compositing with real PG", () => {
+  it.each(["sandbox", "assisted"] as const)("%s maintains object identity up to policy and receives actual output from the socket", async (kind) => {
+    const { f, preview, chamadas: callsLocal } = await execute(kind);
+    expect(received[NAME]).toBe(picked[NAME]);
+    expect(ehLeituraRemota(received[NAME])).toBe(true);
     expect(preview.result.impediments.some((i) => i.code === "unknown_preview_tool")).toBe(false);
     expect(preview.result.candidates.some((c) => c.body.includes("O catálogo sintético está disponível."))).toBe(true);
-    const calls = chamadas.filter((c) => c.metodo === "tools/call");
+    const calls = callsLocal.filter((c) => c.metodo === "tools/call");
     expect(calls).toHaveLength(1);
-    expect(chamadas.every((c) => c.autenticada)).toBe(true);
+    expect(callsLocal.every((c) => c.autenticada)).toBe(true);
     expect(calls[0]?.contato).toBe(kind === "assisted" ? f.contact : undefined);
     const tokens = await pool.query("select scopes,revoked_at from api_tokens where organization_id=$1", [f.org]);
     expect(tokens.rows.length).toBeGreaterThan(0);
@@ -196,95 +196,95 @@ describe("MCP na prévia — composição inprocess com PG real", () => {
     expect(tokens.rows.every((r) => r.revoked_at !== null)).toBe(true);
     await expect.poll(async () => Number((await pool.query(`select count(*) n from api_audit_log
       where organization_id=$1 and action='mcp.tool_called' and metadata->>'tool_name'=$2
-      and metadata->>'success'='true'`, [f.org, NOME])).rows[0].n), { timeout: 2_000, interval: 20 }).toBe(1);
+      and metadata->>'success'='true'`, [f.org, NAME])).rows[0].n), { timeout: 2_000, interval: 20 }).toBe(1);
   });
   it.each([{ hint: undefined, adminLeitura: true }, { hint: false, adminLeitura: true }, { hint: true, adminLeitura: false }])(
-    "hint=$hint/admin=$adminLeitura fica fechado até o fornecedor", async (opcoes) => {
-      const { preview, chamadas } = await executar("sandbox", opcoes);
-      expect(preview.result.impediments).toContainEqual({ code: "unknown_preview_tool", message: NOME });
-      expect(chamadas.filter((c) => c.metodo === "tools/call")).toEqual([]);
+    "hint=$hint/admin=$adminReading is closed until the supplier", async (options) => {
+      const { preview, chamadas: callsLocal } = await execute("sandbox", options);
+      expect(preview.result.impediments).toContainEqual({ code: "unknown_preview_tool", message: NAME });
+      expect(callsLocal.filter((c) => c.metodo === "tools/call")).toEqual([]);
     },
   );
-  it("clone deliberado antes da policy não ganha autoridade pelo nome", async () => {
-    copiando = true;
-    const { preview, chamadas } = await executar("sandbox");
-    expect(ehLeituraRemota(picked[NOME])).toBe(true);
-    expect(preview.result.impediments).toContainEqual({ code: "unknown_preview_tool", message: NOME });
-    expect(chamadas.filter((c) => c.metodo === "tools/call")).toEqual([]);
+  it("deliberate clone before policy does not gain authority by name", async () => {
+    copying = true;
+    const { preview, chamadas: callsLocal } = await execute("sandbox");
+    expect(ehLeituraRemota(picked[NAME])).toBe(true);
+    expect(preview.result.impediments).toContainEqual({ code: "unknown_preview_tool", message: NAME });
+    expect(callsLocal.filter((c) => c.metodo === "tools/call")).toEqual([]);
   });
-  it("nome nativo do inbound vence o objeto remoto marcado", async () => {
-    const { chamadas } = await executar("sandbox", { nome: "get_lead_context" });
+  it("inbound's native name wins over marked remote object", async () => {
+    const { chamadas: callsLocal } = await execute("sandbox", { nome: "get_lead_context" });
     expect(ehLeituraRemota(picked.get_lead_context)).toBe(true);
-    expect(recebido.get_lead_context).not.toBe(picked.get_lead_context);
-    expect(ehLeituraRemota(recebido.get_lead_context)).toBe(false);
-    expect(chamadas.filter((c) => c.metodo === "tools/call")).toEqual([]);
+    expect(received.get_lead_context).not.toBe(picked.get_lead_context);
+    expect(ehLeituraRemota(received.get_lead_context)).toBe(false);
+    expect(callsLocal.filter((c) => c.metodo === "tools/call")).toEqual([]);
   });
-  it.each([{ semEscolha: true }, { semAtendimento: true }])("sem escolha/opção não abre descoberta no atendimento: %j", async (opcoes) => {
-    const { chamadas } = await executar("assisted", opcoes);
-    expect(chamadas).toEqual([]);
+  it.each([{ semEscolha: true }, { semAtendimento: true }])("without choice/option does not open discovery in service: %j", async (options) => {
+    const { chamadas: callsLocal } = await execute("assisted", options);
+    expect(callsLocal).toEqual([]);
   });
-  it("identidade montada divergente não oferece consulta ao atendimento", async () => {
-    const { chamadas } = await executar("assisted", { outraIdentidade: true });
-    expect(picked[NOME]).toBeUndefined();
-    expect(chamadas.filter((c) => c.metodo === "tools/call")).toEqual([]);
+  it("Divergent mounted identity does not offer service consultation", async () => {
+    const { chamadas: callsLocal } = await execute("assisted", { outraIdentidade: true });
+    expect(picked[NAME]).toBeUndefined();
+    expect(callsLocal.filter((c) => c.metodo === "tools/call")).toEqual([]);
   });
-  it("carregador real recusa contato da outra organização antes de abrir o socket", async () => {
-    const { f } = await executar("sandbox");
-    const outra = await replyFixture(pool); orgs.push(outra.org);
-    fornecedor!.chamadas.splice(0);
-    const resultado = await carregarReal(admin, f.org, [toolIdRemoto(NOME, "leitura")], {
-      contatoDoTurno: outra.contact, noAtendimento: true, fetch: fornecedor!.fetch,
+  it("real charger refuses contact from the other organization before opening the socket", async () => {
+    const { f } = await execute("sandbox");
+    const other = await replyFixture(pool); orgs.push(other.org);
+    provider!.chamadas.splice(0);
+    const result = await loadReal(admin, f.org, [toolIdRemoto(NAME, "leitura")], {
+      contatoDoTurno: other.contact, noAtendimento: true, fetch: provider!.fetch,
     });
-    expect(resultado).toBeNull();
-    expect(fornecedor!.chamadas).toEqual([]);
+    expect(result).toBeNull();
+    expect(provider!.chamadas).toEqual([]);
   });
-  it("recusa do MCP não vira candidato de consulta bem-sucedida", async () => {
-    const { preview, chamadas } = await executar("sandbox", { recusar: true });
-    expect(chamadas.filter((c) => c.metodo === "tools/call")).toHaveLength(1);
+  it("MCP refusal does not become successful query candidate", async () => {
+    const { preview, chamadas: callsLocal } = await execute("sandbox", { recusar: true });
+    expect(callsLocal.filter((c) => c.metodo === "tools/call")).toHaveLength(1);
     expect(preview.result.candidates).toEqual([]);
   });
 });
 
-const SLUG_DO_AGENTE = "erpsint";
-const NOME_DO_MODELO = `${SLUG_DO_AGENTE}__${NOME}`;
+const SLUG_OF_AGENT = "erpsint";
+const NAMEDOMODELO = `${SLUG_OF_AGENT}__${NAME}`;
 
-async function executarDoAgente(opcoes: {
+async function runOfAgent(options: {
   kind?: politica.TurnPreview["kind"];
   hint?: boolean | "ausente";
   adminLeitura?: boolean;
 } = {}) {
-  const kind = opcoes.kind ?? "sandbox";
-  if (fornecedor) await fornecedor.fechar();
-  // O modelo chama o nome NAMESPACED; o socket recebe o nome do servidor.
-  nomeDoCaso = NOME_DO_MODELO;
-  fornecedor = await abrirMcpDaPrevia([
-    { name: NOME, ...(opcoes.hint === "ausente" ? {} : { leitura: opcoes.hint ?? true }) },
+  const kind = options.kind ?? "sandbox";
+  if (provider) await provider.fechar();
+
+  nameOfCase = NAMEDOMODELO;
+  provider = await abrirMcpDaPrevia([
+    { name: NAME, ...(options.hint === "ausente" ? {} : { leitura: options.hint ?? true }) },
   ]);
   const f = await replyFixture(pool); orgs.push(f.org);
-  // A porta do módulo opcional (doc 252): desligado, o turno nem lê a tabela.
+
   await pool.query(
     `insert into platform_config(chave,valor) values($1,'ligado')
      on conflict (chave) do update set valor='ligado'`,
     ["MODULO_MCP_POR_AGENTE"],
   );
-  const cifrada = cifrar("chave", fornecedor.chave);
-  const servidor = (await pool.query(
+  const encrypted = cifrar("chave", provider.chave);
+  const server = (await pool.query(
     `insert into ai_agent_mcp_servers(organization_id,agent_id,nome,slug,endpoint,modo_autenticacao,
        chave_encrypted,chave_iv,chave_tag,chave_last4)
      values($1,$2,'ERP sintético',$3,$4,'chave_estatica',$5::bytea,$6::bytea,$7::bytea,$8)
      returning id`,
-    [f.org, f.agent, SLUG_DO_AGENTE, fornecedor.endpoint, cifrada.chave_encrypted,
-      cifrada.chave_iv, cifrada.chave_tag, fornecedor.chave.slice(-4)],
+    [f.org, f.agent, SLUG_OF_AGENT, provider.endpoint, encrypted.chave_encrypted,
+      encrypted.chave_iv, encrypted.chave_tag, provider.chave.slice(-4)],
   )).rows[0].id as string;
   const agent = (await loadAgentVersionConfig(pool, f.org, f.agent, f.version))!;
-  agent.toolIds = [toolIdRemoto(NOME, opcoes.adminLeitura === false ? "escrita" : "leitura", servidor)];
+  agent.toolIds = [toolIdRemoto(NAME, options.adminLeitura === false ? "escrita" : "leitura", server)];
   agent.mcpExternoNoAtendimento = true;
   agent.versionCreatedBy = GOV_AGENT_A;
   if (kind === "assisted") {
     await pool.query(`insert into messages(organization_id,contact_id,conversation_id,channel_session_id,direction,type,status,body,sent_at)
       values($1,$2,$3,$4,'inbound','text','received','Consulte o catálogo sintético.','2026-09-07T14:00:00Z')`, [f.org,f.contact,f.conversation,f.channel]);
   }
-  const antes = await estadoDoCliente(f.org);
+  const before = await stateOfCustomer(f.org);
   if (kind === "sandbox") {
     await runAgentPreview(dependencias(), pool, { kind, organizationId: f.org, runId: randomUUID(), agent,
       context: politica.scenarioContext([{ direction: "inbound", body: "Consulte o catálogo sintético.", sent_at: "2026-09-07T14:00:00Z" }]),
@@ -293,36 +293,36 @@ async function executarDoAgente(opcoes: {
     await generateReplyDraft(pool, dependencias(), { organizationId: f.org, contactId: f.contact,
       conversationId: f.conversation, channelId: f.channel, boundary: f.boundary, agent });
   }
-  expect(ultimaPrevia, "o motor real precisa ter alcançado a policy").toBeDefined();
-  expect(await estadoDoCliente(f.org)).toEqual(antes);
-  return { f, preview: ultimaPrevia!, chamadas: fornecedor.chamadas };
+  expect(lastPreview, "o motor real precisa ter alcançado a policy").toBeDefined();
+  expect(await stateOfCustomer(f.org)).toEqual(before);
+  return { f, preview: lastPreview!, chamadas: provider.chamadas };
 }
 
-describe("MCP do próprio agente na prévia — fixture cifrada e transporte real", () => {
+describe("Agent's own MCP in preview — encrypted fixture and real transport", () => {
   it.each(["sandbox", "assisted"] as const)(
-    "%s: Leitura marcada E declarada readOnlyHint executa no socket do servidor do agente",
+    "%s: Read marked AND declared readOnlyHint executes on the agent server socket",
     async (kind) => {
-      const { preview, chamadas } = await executarDoAgente({ kind });
-      const escolhida = recebido[NOME_DO_MODELO];
-      expect(escolhida, "a ferramenta do servidor do agente precisa chegar à policy").toBeDefined();
-      expect(ehLeituraRemota(escolhida)).toBe(true);
+      const { preview, chamadas: callsLocal } = await runOfAgent({ kind });
+      const chosen = received[NAMEDOMODELO];
+      expect(chosen, "a ferramenta do servidor do agente precisa chegar à policy").toBeDefined();
+      expect(ehLeituraRemota(chosen)).toBe(true);
       expect(preview.result.impediments.some((i) => i.code === "unknown_preview_tool")).toBe(false);
       expect(preview.result.candidates.some((c) => c.body.includes("O catálogo sintético está disponível."))).toBe(true);
-      const calls = chamadas.filter((c) => c.metodo === "tools/call");
+      const calls = callsLocal.filter((c) => c.metodo === "tools/call");
       expect(calls).toHaveLength(1);
-      expect(calls[0]?.ferramenta).toBe(NOME);
-      // A chave da linha CIFRADA foi aberta pela carga real: o fornecedor só
-      // aceita o Bearer exato gravado (cifrado) no banco.
-      expect(chamadas.every((c) => c.autenticada)).toBe(true);
+      expect(calls[0]?.ferramenta).toBe(NAME);
+
+
+      expect(callsLocal.every((c) => c.autenticada)).toBe(true);
     },
   );
   it.each([
     { caso: "o servidor NÃO declara readOnlyHint", hint: "ausente" as const, adminLeitura: true },
     { caso: "o admin marca a ferramenta como Escrita", hint: true, adminLeitura: false },
-  ])("$caso: segue recusada e o socket não é chamado", async ({ hint, adminLeitura }) => {
-    const { preview, chamadas } = await executarDoAgente({ hint, adminLeitura });
-    expect(ehLeituraRemota(recebido[NOME_DO_MODELO])).toBe(false);
-    expect(preview.result.impediments).toContainEqual({ code: "unknown_preview_tool", message: NOME_DO_MODELO });
-    expect(chamadas.filter((c) => c.metodo === "tools/call")).toEqual([]);
+  ])("$case: still refused and the socket is not called", async ({ hint, adminLeitura: adminReading }) => {
+    const { preview, chamadas: callsLocal } = await runOfAgent({ hint, adminLeitura: adminReading });
+    expect(ehLeituraRemota(received[NAMEDOMODELO])).toBe(false);
+    expect(preview.result.impediments).toContainEqual({ code: "unknown_preview_tool", message: NAMEDOMODELO });
+    expect(callsLocal.filter((c) => c.metodo === "tools/call")).toEqual([]);
   });
 });

@@ -1,5 +1,4 @@
 "use client";
-/** A PÁGINA DA LISTA DO FUNIL (#3172, fatia 1). */
 import { useQuery } from "@tanstack/react-query";
 
 import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
@@ -7,7 +6,6 @@ import { apiClient } from "@/lib/api/client";
 import { type FiltrosDaLista, paramsDosFiltrosDaLista } from "@/lib/kanban/filtros-da-lista";
 import type { Lead } from "@/lib/types/leads";
 
-/** O tamanho de página padrão — o mesmo que a rota usa quando não vem `per_page`. */
 export const LEADS_POR_PAGINA = 50;
 
 export interface PaginaDeLeads {
@@ -17,8 +15,7 @@ export interface PaginaDeLeads {
   hasMore: boolean;
 }
 
-/** O envelope da rota, com tudo opcional: o hook é quem decide o que fazer sem ele. */
-type RespostaDaRota = {
+type RouteResponse = {
   data?: Lead[];
   meta?: {
     page?: number;
@@ -27,36 +24,35 @@ type RespostaDaRota = {
   };
 };
 
-/** A chave de cache POR PÁGINA — e exportada. */
 export function chaveDosLeadsPaginados(
   pipelineId: string | null,
-  pagina: number,
-  filtros: FiltrosDaLista = {},
+  page: number,
+  filters: FiltrosDaLista = {},
 ) {
-  return [...chaveDoQuadro(pipelineId), "lista", pagina, paramsDosFiltrosDaLista(filtros)] as const;
+  return [...chaveDoQuadro(pipelineId), "lista", page, paramsDosFiltrosDaLista(filters)] as const;
 }
 
 export function useLeadsPaginados(
   pipelineId: string | null,
-  pagina: number,
-  filtros: FiltrosDaLista = {},
-  porPagina: number = LEADS_POR_PAGINA,
+  page: number,
+  filters: FiltrosDaLista = {},
+  perPage: number = LEADS_POR_PAGINA,
 ) {
-  const doFiltro = paramsDosFiltrosDaLista(filtros);
+  const fromFilter = paramsDosFiltrosDaLista(filters);
   return useQuery({
-    queryKey: chaveDosLeadsPaginados(pipelineId, pagina, filtros),
+    queryKey: chaveDosLeadsPaginados(pipelineId, page, filters),
     enabled: !!pipelineId,
     queryFn: async (): Promise<PaginaDeLeads> => {
-      const res = await apiClient.get<RespostaDaRota>(
-        `/api/v1/pipelines/${pipelineId}/leads?page=${pagina}&per_page=${porPagina}` +
-          (doFiltro ? `&${doFiltro}` : ""),
+      const res = await apiClient.get<RouteResponse>(
+        `/api/v1/pipelines/${pipelineId}/leads?page=${page}&per_page=${perPage}` +
+          (fromFilter ? `&${fromFilter}` : ""),
       );
       const leads = res?.data ?? [];
       const meta = res?.meta ?? {};
       return {
         leads,
-        page: meta.page ?? pagina,
-        perPage: meta.per_page ?? porPagina,
+        page: meta.page ?? page,
+        perPage: meta.per_page ?? perPage,
         hasMore: meta.has_more ?? false,
       };
     },

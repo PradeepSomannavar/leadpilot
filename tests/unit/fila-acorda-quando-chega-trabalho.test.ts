@@ -5,7 +5,7 @@ import { rodarLoopDaFila } from "@/lib/agent-engine/queue/loop";
 import { criarSonecaDaFila, type SonecaDaFila } from "@/lib/agent-engine/queue/soneca";
 
 const INTERVALOS = { ociosoMs: 2_000, retryMs: 250, ociosoMaxMs: 60_000 };
-/** `INBOUND_DEBOUNCE_MS` default: o job nasce 8 s depois do evento. */
+
 const DEBOUNCE_MS = 8_000;
 
 function logSpy(): Logger {
@@ -13,26 +13,26 @@ function logSpy(): Logger {
   return { info: noop, warn: noop, error: noop };
 }
 
-interface SonecaRegistrada {
+interface SonecaRegistered {
   pedida: number;
   inicio: number;
 }
 
-function montarMundo() {
-  const estado = {
+function buildWorld() {
+  const state = {
     agora: 0,
-    /** `run_after` (instante virtual) de cada job pendente. */
+
     pendentes: [] as number[],
-    /** Instante virtual de cada claim que trouxe trabalho. */
+
     claims: [] as number[],
-    /** Cada soneca que o laço pediu: quanto pediu e quando começou. */
-    sonecas: [] as SonecaRegistrada[],
+
+    sonecas: [] as SonecaRegistered[],
     parado: false,
   };
   const timers: { em: number; resolver: () => void }[] = [];
 
-  // Deixa as microtarefas do laço terminarem antes de mexer no tempo: sem isto o
-  // teste avançaria o relógio por cima de um `await` que ainda não voltou.
+
+
   const drenar = async (): Promise<void> => {
     for (let i = 0; i < 4; i += 1) await new Promise((resolve) => setImmediate(resolve));
   };
@@ -40,52 +40,52 @@ function montarMundo() {
   const soneca = criarSonecaDaFila({
     dormirCru: (ms) =>
       new Promise<void>((resolve) => {
-        estado.sonecas.push({ pedida: ms, inicio: estado.agora });
-        timers.push({ em: estado.agora + ms, resolver: resolve });
+        state.sonecas.push({ pedida: ms, inicio: state.agora });
+        timers.push({ em: state.agora + ms, resolver: resolve });
       }),
   });
 
-  const proximo = (): number | null =>
-    estado.pendentes.length === 0 ? null : Math.min(...estado.pendentes);
+  const next = (): number | null =>
+    state.pendentes.length === 0 ? null : Math.min(...state.pendentes);
 
   return {
-    estado,
+    estado: state,
     soneca,
-    /** Enfileira um job com `run_after` daqui a `dentroDeMs`, como o drain faz. */
-    enfileirar(dentroDeMs: number, acordando = true): void {
-      estado.pendentes.push(estado.agora + dentroDeMs);
+
+    enfileirar(insideOfMs: number, acordando = true): void {
+      state.pendentes.push(state.agora + insideOfMs);
       if (acordando) soneca.acordar();
     },
-    /** Roda o laço até `alvoMs` de tempo virtual, um timer por vez. */
+
     async avancar(ms: number): Promise<void> {
-      const alvo = estado.agora + ms;
+      const target = state.agora + ms;
       for (let voltas = 0; voltas < 100_000; voltas += 1) {
         await drenar();
-        const vencido = timers.filter((t) => t.em <= alvo).sort((a, b) => a.em - b.em)[0];
-        if (vencido === undefined) break;
-        timers.splice(timers.indexOf(vencido), 1);
-        estado.agora = vencido.em;
-        vencido.resolver();
+        const won = timers.filter((t) => t.em <= target).sort((a, b) => a.em - b.em)[0];
+        if (won === undefined) break;
+        timers.splice(timers.indexOf(won), 1);
+        state.agora = won.em;
+        won.resolver();
       }
-      estado.agora = alvo;
+      state.agora = target;
       await drenar();
     },
     async rodar(): Promise<void> {
       await rodarLoopDaFila<{ id: string }>({
         relogio: async () => {
-          const em = proximo();
-          return em === null ? null : em - estado.agora;
+          const inValue = next();
+          return inValue === null ? null : inValue - state.agora;
         },
         claimar: async () => {
-          const em = proximo();
-          if (em === null || em > estado.agora) return [];
-          estado.pendentes = estado.pendentes.filter((p) => p !== em);
-          estado.claims.push(estado.agora);
-          return [{ id: `job-${estado.claims.length}` }];
+          const inValue = next();
+          if (inValue === null || inValue > state.agora) return [];
+          state.pendentes = state.pendentes.filter((p) => p !== inValue);
+          state.claims.push(state.agora);
+          return [{ id: `job-${state.claims.length}` }];
         },
         aoClaimar: () => undefined,
         soneca,
-        deveParar: () => estado.parado,
+        deveParar: () => state.parado,
         intervalos: INTERVALOS,
         log: logSpy(),
       });
@@ -93,135 +93,135 @@ function montarMundo() {
   };
 }
 
-async function roteiro(chegada: number, comWake: boolean): Promise<number> {
-  const mundo = montarMundo();
-  const laco = mundo.rodar();
-  // Teto: o laço está dormindo uma soneca de 60 s quando o inbound chega.
-  await mundo.avancar(chegada);
-  mundo.enfileirar(DEBOUNCE_MS, comWake);
-  // Sem wake o claim só sai no fim da soneca em curso; com wake, no vencimento.
-  await mundo.avancar(61_000);
-  mundo.estado.parado = true;
-  await mundo.avancar(61_000);
-  await laco;
+async function script(arrival: number, withWake: boolean): Promise<number> {
+  const world = buildWorld();
+  const loop = world.rodar();
 
-  const vencimento = chegada + DEBOUNCE_MS;
-  const claim = mundo.estado.claims[0];
+  await world.avancar(arrival);
+  world.enfileirar(DEBOUNCE_MS, withWake);
+
+  await world.avancar(61_000);
+  world.estado.parado = true;
+  await world.avancar(61_000);
+  await loop;
+
+  const expiration = arrival + DEBOUNCE_MS;
+  const claim = world.estado.claims[0];
   expect(claim, "o job nunca foi claimado").toBeDefined();
-  return claim! - vencimento;
+  return claim! - expiration;
 }
 
-describe("a fila acorda quando chega trabalho (#3688)", () => {
-  it("controle SEM wake: reproduz a tabela do mantenedor (49,25 s e 24,25 s)", async () => {
-    expect(await roteiro(125_000, false)).toBe(49_250);
-    expect(await roteiro(330_000, false)).toBe(24_250);
+describe("the queue wakes up when work arrives (#3688)", () => {
+  it("NO wake control: reproduces the maintainer table (49.25 s and 24.25 s)", async () => {
+    expect(await script(125_000, false)).toBe(49_250);
+    expect(await script(330_000, false)).toBe(24_250);
   });
 
   it.each([125_000, 330_000])(
-    "COM wake, chegada aos %i ms: claim NO VENCIMENTO, atraso zero",
-    async (chegada) => {
-      // O alvo do pedido: "próximo de zero". O que sobra do atraso é o debounce
-      // do inbound, que é comportamento desejado e não soneca.
-      expect(await roteiro(chegada, true)).toBe(0);
+    "WITH wake, arrival at %i ms: claim NOT EXPIRY, zero delay",
+    async (arrival) => {
+
+
+      expect(await script(arrival, true)).toBe(0);
     },
   );
 
-  it("o wake CORTA a soneca de 60 s — a seguinte começa na chegada, não no fim dela", async () => {
-    const mundo = montarMundo();
-    const laco = mundo.rodar();
-    await mundo.avancar(125_000);
+  it("wake CUTS the 60-s nap — the next one starts at the finish, not at the end of it", async () => {
+    const world = buildWorld();
+    const loop = world.rodar();
+    await world.avancar(125_000);
 
-    // A soneca em curso pediu o teto. Ela acaba aos 182,25 s sem o wake.
-    const emCurso = mundo.estado.sonecas.at(-1);
-    expect(emCurso, "o laço não estava dormindo na chegada").toEqual({ pedida: 60_000, inicio: 122_250 });
 
-    mundo.enfileirar(DEBOUNCE_MS);
-    await mundo.avancar(20_000);
+    const inCourse = world.estado.sonecas.at(-1);
+    expect(inCourse, "o laço não estava dormindo na chegada").toEqual({ pedida: 60_000, inicio: 122_250 });
 
-    // A soneca SEGUINTE nasce no instante da chegada (125 s) e pede o piso: o
-    // laço voltou a perguntar ao relógio em vez de esperar os 60 s.
-    const depois = mundo.estado.sonecas.at(-1);
-    expect(depois?.inicio, "a soneca seguinte só começou depois da de 60 s terminar").toBeLessThan(182_250);
-    expect(mundo.estado.claims).toEqual([133_000]);
+    world.enfileirar(DEBOUNCE_MS);
+    await world.avancar(20_000);
 
-    mundo.estado.parado = true;
-    await mundo.avancar(61_000);
-    await laco;
+
+
+    const after = world.estado.sonecas.at(-1);
+    expect(after?.inicio, "a soneca seguinte só começou depois da de 60 s terminar").toBeLessThan(182_250);
+    expect(world.estado.claims).toEqual([133_000]);
+
+    world.estado.parado = true;
+    await world.avancar(61_000);
+    await loop;
   });
 
-  it("wake sem ninguém dormindo é CONSUMIDO — a soneca seguinte dorme inteira", async () => {
-    const pedidas: number[] = [];
-    const concluir: (() => void)[] = [];
+  it("wake without anyone sleeping is CONSUMED — the next nap sleeps completely", async () => {
+    const requests: number[] = [];
+    const conclude: (() => void)[] = [];
     const soneca = criarSonecaDaFila({
       dormirCru: (ms) =>
         new Promise<void>((resolve) => {
-          pedidas.push(ms);
-          concluir.push(resolve);
+          requests.push(ms);
+          conclude.push(resolve);
         }),
     });
 
     soneca.acordar();
     soneca.acordar();
 
-    let terminou = false;
+    let finished = false;
     const dormida = soneca.dormir(60_000).then(() => {
-      terminou = true;
+      finished = true;
     });
     await new Promise((resolve) => setImmediate(resolve));
 
-    expect(pedidas, "o wake pendente cortou a soneca no nascimento").toEqual([60_000]);
-    expect(terminou, "a soneca saiu antes de completar o tempo pedido").toBe(false);
+    expect(requests, "o wake pendente cortou a soneca no nascimento").toEqual([60_000]);
+    expect(finished, "a soneca saiu antes de completar o tempo pedido").toBe(false);
 
-    concluir[0]!();
+    conclude[0]!();
     await dormida;
   });
 
-  it("dois wake seguidos cortam UMA soneca, e não acumulam para a próxima", async () => {
-    const pedidas: number[] = [];
-    const concluir: (() => void)[] = [];
+  it("two wakes in a row cut ONE nap, and do not carry over to the next", async () => {
+    const requests: number[] = [];
+    const conclude: (() => void)[] = [];
     const soneca = criarSonecaDaFila({
       dormirCru: (ms) =>
         new Promise<void>((resolve) => {
-          pedidas.push(ms);
-          concluir.push(resolve);
+          requests.push(ms);
+          conclude.push(resolve);
         }),
     });
 
-    const primeira = soneca.dormir(60_000);
+    const first = soneca.dormir(60_000);
     soneca.acordar();
     soneca.acordar();
-    await primeira;
+    await first;
 
-    // A segunda soneca não herda nada da rajada de wakes.
-    let terminou = false;
-    const segunda = soneca.dormir(60_000).then(() => {
-      terminou = true;
+
+    let finished = false;
+    const second = soneca.dormir(60_000).then(() => {
+      finished = true;
     });
     await new Promise((resolve) => setImmediate(resolve));
-    expect(terminou, "o segundo wake ficou pendente e cortou a soneca seguinte").toBe(false);
+    expect(finished, "o segundo wake ficou pendente e cortou a soneca seguinte").toBe(false);
 
-    concluir[1]!();
-    await segunda;
-    expect(pedidas).toEqual([60_000, 60_000]);
+    conclude[1]!();
+    await second;
+    expect(requests).toEqual([60_000, 60_000]);
   });
 
-  it("wake que chega DURANTE o claim não deixa a volta dormir", async () => {
-    const pedidas: number[] = [];
-    const relogio = async (): Promise<number | null> => 8_000;
+  it("wake that arrives DURING the claim does not let the back sleep", async () => {
+    const requests: number[] = [];
+    const clock = async (): Promise<number | null> => 8_000;
     let claims = 0;
-    let geracao = 0;
+    let generation = 0;
     const soneca: SonecaDaFila = {
-      acordar: () => void (geracao += 1),
-      geracao: () => geracao,
-      dormir: async (ms) => void pedidas.push(ms),
+      acordar: () => void (generation += 1),
+      geracao: () => generation,
+      dormir: async (ms) => void requests.push(ms),
     };
     let rodadas = 0;
 
     await rodarLoopDaFila<{ id: string }>({
-      relogio,
+      relogio: clock,
       claimar: async () => {
         claims += 1;
-        // O job nasce DURANTE a primeira rodada, depois do claim.
+
         if (claims === 1) soneca.acordar();
         return [];
       },
@@ -232,63 +232,63 @@ describe("a fila acorda quando chega trabalho (#3688)", () => {
       log: logSpy(),
     });
 
-    expect(pedidas).toEqual([2_000]);
-    // A segunda rodada consultou o relógio (os 8 s do debounce) e por isso não
-    // claima: trabalho agendado à frente não se pega agora.
+    expect(requests).toEqual([2_000]);
+
+
     expect(claims).toBe(1);
   });
 });
 
-describe("o desligamento continua imediato (#2823)", () => {
-  it("abort corta a soneca em curso, sem esperar o teto", async () => {
-    const controle = new AbortController();
-    const soneca = criarSonecaDaFila({ signal: controle.signal });
-    const comeco = Date.now();
+describe("shutdown continues immediately (#2823)", () => {
+  it("abort cuts the nap in progress, without waiting for the ceiling", async () => {
+    const control = new AbortController();
+    const soneca = criarSonecaDaFila({ signal: control.signal });
+    const start = Date.now();
     const dormida = soneca.dormir(60_000);
-    setTimeout(() => controle.abort(), 20);
+    setTimeout(() => control.abort(), 20);
 
     await expect(dormida).rejects.toThrow();
-    // 60 s de soneca, ~20 ms de espera: o abort atravessa o `race` em vez de ser
-    // engolido por ele.
-    expect(Date.now() - comeco).toBeLessThan(1_000);
+
+
+    expect(Date.now() - start).toBeLessThan(1_000);
   });
 
-  it("o LAÇO inteiro sai no abort em milissegundos, não no fim da soneca", async () => {
-    const controle = new AbortController();
-    const soneca = criarSonecaDaFila({ signal: controle.signal });
-    let parado = false;
-    controle.signal.addEventListener("abort", () => {
-      parado = true;
+  it("the entire LOOP exits on abort in milliseconds, not at the end of the snooze", async () => {
+    const control = new AbortController();
+    const soneca = criarSonecaDaFila({ signal: control.signal });
+    let stopped = false;
+    control.signal.addEventListener("abort", () => {
+      stopped = true;
     });
 
-    const comeco = Date.now();
-    const laco = rodarLoopDaFila<{ id: string }>({
+    const start = Date.now();
+    const loop = rodarLoopDaFila<{ id: string }>({
       relogio: async () => null,
       claimar: async () => [],
       aoClaimar: () => undefined,
       soneca,
-      deveParar: () => parado,
+      deveParar: () => stopped,
       intervalos: INTERVALOS,
       log: logSpy(),
     });
-    setTimeout(() => controle.abort(), 20);
+    setTimeout(() => control.abort(), 20);
 
-    // Resolve, não rejeita: o worker faz `await workerLoop` antes de drenar os
-    // jobs em voo, e uma rejeição aqui mataria o processo com lease aberto.
-    await expect(laco).resolves.toBeUndefined();
-    expect(Date.now() - comeco).toBeLessThan(1_000);
+
+
+    await expect(loop).resolves.toBeUndefined();
+    expect(Date.now() - start).toBeLessThan(1_000);
   });
 
-  it("wake antes do abort não deixa rejeição órfã (o perdedor da corrida)", async () => {
-    const controle = new AbortController();
-    const soneca = criarSonecaDaFila({ signal: controle.signal });
+  it("wake before abort leaves no orphan rejection (the loser of the race)", async () => {
+    const control = new AbortController();
+    const soneca = criarSonecaDaFila({ signal: control.signal });
     const dormida = soneca.dormir(60_000);
     soneca.acordar();
     await expect(dormida).resolves.toBeUndefined();
-    controle.abort();
+    control.abort();
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    // E a soneca seguinte, já com o sinal abortado, rejeita na hora.
+
     await expect(soneca.dormir(60_000)).rejects.toThrow();
   });
 });

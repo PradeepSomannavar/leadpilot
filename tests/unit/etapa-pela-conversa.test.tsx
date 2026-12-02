@@ -11,46 +11,46 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/users/nome-do-atendente", () => ({ nomesDosAtendentes: async () => new Map() }));
 
 const ORG = "org-1";
-const CONTATO = "c0000000-0000-4000-8000-000000000001";
+const CONTACT = "c0000000-0000-4000-8000-000000000001";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function valor(linha: Linha, caminho: string): unknown {
-  return caminho.split(".").reduce<unknown>((acc, parte) => (acc as Linha | null)?.[parte], linha);
+function value(row: Row, path: string): unknown {
+  return path.split(".").reduce<unknown>((acc, part) => (acc as Row | null)?.[part], row);
 }
 
-function bancoFalso(tabelas: Record<string, Linha[]>) {
+function databaseFalse(tables: Record<string, Row[]>) {
   const selects: string[] = [];
-  const from = (tabela: string) => {
-    let linhas = [...(tabelas[tabela] ?? [])];
-    let limite = Infinity;
+  const from = (table: string) => {
+    let rows = [...(tables[table] ?? [])];
+    let limit = Infinity;
     const chain = {
       select: (cols: string) => (selects.push(cols), chain),
-      eq: (col: string, val: unknown) => ((linhas = linhas.filter((l) => valor(l, col) === val)), chain),
-      is: (col: string, val: unknown) => ((linhas = linhas.filter((l) => (valor(l, col) ?? null) === val)), chain),
-      not: (col: string, _op: string, val: unknown) => ((linhas = linhas.filter((l) => (valor(l, col) ?? null) !== val)), chain),
+      eq: (col: string, val: unknown) => ((rows = rows.filter((l) => value(l, col) === val)), chain),
+      is: (col: string, val: unknown) => ((rows = rows.filter((l) => (value(l, col) ?? null) === val)), chain),
+      not: (col: string, op: string, val: unknown) => ((rows = rows.filter((l) => (value(l, col) ?? null) !== val)), chain),
       order: () => chain,
-      limit: (n: number) => ((limite = n), chain),
-      maybeSingle: async () => ({ data: linhas[0] ?? null, error: null }),
-      then: (res: (v: unknown) => unknown) => Promise.resolve({ data: linhas.slice(0, limite), error: null }).then(res),
+      limit: (n: number) => ((limit = n), chain),
+      maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
+      then: (response: (v: unknown) => unknown) => Promise.resolve({ data: rows.slice(0, limit), error: null }).then(response),
     };
     return chain;
   };
   return { auth: { getUser: async () => ({ data: { user: { id: "u-1" } }, error: null }) }, from, selects };
 }
 
-describe("crm-summary: a etapa do negócio e as etapas do funil", () => {
-  it("devolve stage_id e as etapas ativas na ordem do quadro", async () => {
-    const banco = bancoFalso({
-      contacts: [{ id: CONTATO, organization_id: ORG }],
+describe("crm-summary: the business stage and funnel stages", () => {
+  it("returns stage_id and active stages in frame order", async () => {
+    const database = databaseFalse({
+      contacts: [{ id: CONTACT, organization_id: ORG }],
       crm_leads: [
         {
-          id: "l-1", organization_id: ORG, contact_id: CONTATO, title: "Pedido", status: "open",
+          id: "l-1", organization_id: ORG, contact_id: CONTACT, title: "Pedido", status: "open",
           value_cents: null, currency: null, updated_at: "2026-09-26T12:00:00.000Z",
           pipeline_id: "p-1", stage_id: "s-dados", custom_fields: {},
           crm_pipelines: {
             name: "Orders", settings: {}, is_archived: false,
-            // Fora de ordem de propósito, e com uma arquivada no meio.
+
             etapas: [
               { id: "s-cancelado", name: "Canceled", position: 3000, is_won: false, is_lost: true, is_archived: false },
               { id: "s-velha", name: "Etapa antiga", position: 1500, is_won: false, is_lost: false, is_archived: true },
@@ -62,15 +62,15 @@ describe("crm-summary: a etapa do negócio e as etapas do funil", () => {
         },
       ],
     });
-    vi.mocked(createClient).mockResolvedValue(banco as never);
+    vi.mocked(createClient).mockResolvedValue(database as never);
 
     const { GET } = await import("@/app/api/v1/contacts/[id]/crm-summary/route");
-    const res = await GET(new NextRequest(`http://x/api/v1/contacts/${CONTATO}/crm-summary`), {
-      params: Promise.resolve({ id: CONTATO }),
+    const response = await GET(new NextRequest(`http://x/api/v1/contacts/${CONTACT}/crm-summary`), {
+      params: Promise.resolve({ id: CONTACT }),
     });
-    const body = (await res.json()) as { data: { leads: Linha[] } };
+    const body = (await response.json()) as { data: { leads: Row[] } };
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     const [lead] = body.data.leads;
     expect(lead?.stage_id).toBe("s-dados");
     expect(lead?.etapas_do_funil).toEqual([
@@ -78,15 +78,15 @@ describe("crm-summary: a etapa do negócio e as etapas do funil", () => {
       { id: "s-confirmado", name: "Pedido confirmado", is_won: false, is_lost: false },
       { id: "s-cancelado", name: "Canceled", is_won: false, is_lost: true },
     ]);
-    const select = banco.selects.join("|");
+    const select = database.selects.join("|");
     expect(select).toContain("stage_id");
     expect(select).toContain("etapas:crm_stages!crm_stages_pipeline_id_fkey(id, name, position, is_won, is_lost, is_archived)");
   });
 });
 
-// ---- o seletor no painel da conversa ----
 
-// O Select do Radix pede estas APIs do navegador, que o jsdom não tem.
+
+
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
@@ -109,8 +109,8 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
 }));
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({ useContactTagVocabulary: () => ({ data: [] }) }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }) }));
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
+
+
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { support: null } }) }));
 vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
@@ -118,19 +118,19 @@ vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: (
 const conversation = {
   id: "cv-1",
   organization_id: ORG,
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   tags: [],
-  contacts: { id: CONTATO, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
+  contacts: { id: CONTACT, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
 } as unknown as React.ComponentProps<typeof CRMSidePanel>["conversation"];
 
-const ETAPAS = [
+const STAGES = [
   { id: "s-dados", name: "Dados incompletos", is_won: false, is_lost: false },
   { id: "s-confirmado", name: "Pedido confirmado", is_won: false, is_lost: false },
   { id: "s-entregue", name: "Delivered", is_won: true, is_lost: false },
   { id: "s-cancelado", name: "Canceled", is_won: false, is_lost: true },
 ];
 
-function resumo(lead: Linha) {
+function summary(lead: Row) {
   return {
     data: {
       leads: [
@@ -148,7 +148,7 @@ function resumo(lead: Linha) {
   };
 }
 
-function renderPainel() {
+function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -163,20 +163,20 @@ beforeEach(() => {
   post.mockResolvedValue({ data: { updated_count: 1 } });
 });
 
-describe("painel da conversa — Etapa do funil", () => {
-  it("move pelo mesmo caminho do quadro e relê o resumo", async () => {
-    get.mockResolvedValue(resumo({ stage_id: "s-dados", etapas_do_funil: ETAPAS }));
-    renderPainel();
+describe("Conversation Dashboard — Funnel Stage", () => {
+  it("moves along the same path as the board and rereads the summary", async () => {
+    get.mockResolvedValue(summary({ stage_id: "s-dados", etapas_do_funil: STAGES }));
+    renderPanel();
     const user = userEvent.setup();
 
-    const seletor = await screen.findByRole("combobox", { name: "Pipeline stage" });
-    expect(seletor.textContent).toContain("Dados incompletos");
+    const selector = await screen.findByRole("combobox", { name: "Pipeline stage" });
+    expect(selector.textContent).toContain("Dados incompletos");
 
-    await user.click(seletor);
-    const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent);
-    expect(opcoes).toEqual(["Dados incompletos", "Pedido confirmado", "Delivered", "Canceled"]);
+    await user.click(selector);
+    const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(options).toEqual(["Dados incompletos", "Pedido confirmado", "Delivered", "Canceled"]);
 
-    const leiturasAntes = get.mock.calls.length;
+    const readingsBefore = get.mock.calls.length;
     await user.click(screen.getByRole("option", { name: "Pedido confirmado" }));
 
     await waitFor(() =>
@@ -186,38 +186,38 @@ describe("painel da conversa — Etapa do funil", () => {
         params: { stage_id: "s-confirmado" },
       }),
     );
-    // A tela relê o resumo: seletor e "Funil · Etapa" dizem a etapa nova.
-    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(leiturasAntes));
+
+    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(readingsBefore));
   });
 
-  it("escolher a etapa de perda abre o motivo do funil, perde com ele e relê o resumo", async () => {
+  it("choosing the loss stage opens the funnel reason, loses with it and re-reads the summary", async () => {
     get.mockResolvedValue(
-      resumo({ stage_id: "s-dados", etapas_do_funil: ETAPAS, motivos_de_perda: ["preço", "sumiu"] }),
+      summary({ stage_id: "s-dados", etapas_do_funil: STAGES, motivos_de_perda: ["preço", "sumiu"] }),
     );
-    renderPainel();
+    renderPanel();
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("combobox", { name: "Pipeline stage" }));
     await user.click(await screen.findByRole("option", { name: "Canceled" }));
 
-    // Não moveu: perder pede motivo. A janela traz os motivos DO FUNIL, não o padrão do produto.
+
     expect(post).not.toHaveBeenCalled();
     await user.click(await screen.findByRole("radio", { name: "preço" }));
     expect(screen.getByRole("radio", { name: "sumiu" })).toBeTruthy();
 
-    const leiturasAntes = get.mock.calls.length;
+    const readingsBefore = get.mock.calls.length;
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith("/api/v1/leads/l-1/lose", { lost_reason: "preço" }),
     );
     expect(post).not.toHaveBeenCalledWith("/api/v1/leads/bulk", expect.anything());
-    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(leiturasAntes));
+    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(readingsBefore));
   });
 
-  it("escolher a etapa em que o negócio já está não chama a rota", async () => {
-    get.mockResolvedValue(resumo({ stage_id: "s-dados", etapas_do_funil: ETAPAS }));
-    renderPainel();
+  it("choosing the stage in which the business is already does not call the route", async () => {
+    get.mockResolvedValue(summary({ stage_id: "s-dados", etapas_do_funil: STAGES }));
+    renderPanel();
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("combobox", { name: "Pipeline stage" }));
@@ -225,7 +225,7 @@ describe("painel da conversa — Etapa do funil", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("recusa da rota (ex.: campos obrigatórios da etapa) não diz que atualizou", async () => {
+  it("refusal of the route (e.g.: mandatory fields of the stage) does not say that it has been updated", async () => {
     const { toast } = await import("sonner");
     vi.mocked(toast.success).mockClear();
     post.mockRejectedValue(
@@ -234,8 +234,8 @@ describe("painel da conversa — Etapa do funil", () => {
         status: 422,
       }),
     );
-    get.mockResolvedValue(resumo({ stage_id: "s-dados", etapas_do_funil: ETAPAS }));
-    renderPainel();
+    get.mockResolvedValue(summary({ stage_id: "s-dados", etapas_do_funil: STAGES }));
+    renderPanel();
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("combobox", { name: "Pipeline stage" }));
@@ -247,11 +247,11 @@ describe("painel da conversa — Etapa do funil", () => {
     expect(screen.getByRole("combobox", { name: "Pipeline stage" }).textContent).toContain("Dados incompletos");
   });
 
-  it("resposta sem as etapas do funil não desenha seletor vazio", async () => {
-    get.mockResolvedValue(resumo({}));
-    renderPainel();
+  it("answer without funnel steps does not draw empty selector", async () => {
+    get.mockResolvedValue(summary({}));
+    renderPanel();
 
-    // Guarda de vacuidade: o bloco do negócio desenhou — o seletor é que não.
+
     await waitFor(() => expect(screen.getByTestId("inbox-campos-lead").textContent).toContain("Orders"));
     expect(screen.queryByTestId("inbox-etapa-do-negocio")).toBeNull();
   });

@@ -88,8 +88,8 @@ export interface BotContext {
   recent_messages: RecentMessage[];
   agent: {
     kind?: string | null;
-    // Quem decide "este agente atende?" (`elegivelParaWorkerLegado`) lê esta
-    // coluna.
+
+
     paused_at: string | null;
     id: string;
     model: string;

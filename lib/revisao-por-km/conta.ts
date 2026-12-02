@@ -1,38 +1,22 @@
-/** A CONTA da revisão por quilometragem (issue #4376) — um lugar só. */
 import { camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
 
-/** A chave da configuração dentro de `crm_pipelines.settings`. */
 export const CONFIG_NO_FUNIL = "revisao_por_km";
 
-/** Intervalo e prazo de fábrica — a régua de mercado que a issue descreve. */
 export const INTERVALO_PADRAO_KM = 10000;
 export const PRAZO_PADRAO_MESES = 12;
 export const AVISO_PADRAO_DIAS = 30;
 
-/**
- * O que o funil declara. Todos os campos são do NEGÓCIO (é o `custom_fields`
- * do card que a varredura lê) e todos já existem no funil:
- */
 export interface ConfigDeRevisaoPorKm {
-  /** Campo `date` com o dia da retirada do veículo. */
   campo_retirada: string;
-  /** Campo `number` com o km informado pelo cliente. */
   campo_km: string;
-  /** Campo `date` de SAÍDA, onde a data prevista é gravada. */
   campo_saida: string;
-  /** Opcional: campo `number` com o km da última revisão feita. */
   campo_km_da_ultima_revisao?: string;
-  /** Opcional: campo `date` com o dia da última revisão feita. */
   campo_da_ultima_revisao?: string;
-  /** De quantos em quantos km a revisão vence. */
   intervalo_km: number;
-  /** Teto em meses, contados da data base. */
   prazo_meses: number;
-  /** Quantos dias antes da data prevista o aviso sai (o `dias` da regra). */
   dias_de_aviso: number;
 }
 
-/** Por que a configuração do funil não serve — nomeado, nunca "deu erro". */
 export type MotivoDeConfiguracaoInvalida =
   | "ausente"
   | "nao_e_objeto"
@@ -49,109 +33,102 @@ export type LeituraDaConfiguracao =
   | { ok: true; config: ConfigDeRevisaoPorKm }
   | { ok: false; motivo: MotivoDeConfiguracaoInvalida; detalhe?: string };
 
-function texto(valor: unknown): string {
-  return typeof valor === "string" ? valor.trim() : "";
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
 }
 
-function inteiro(valor: unknown): number | null {
-  if (typeof valor === "number" && Number.isInteger(valor)) return valor;
-  if (typeof valor === "string" && /^\d+$/.test(valor.trim())) return Number(valor.trim());
+function whole(valueLocal: unknown): number | null {
+  if (typeof valueLocal === "number" && Number.isInteger(valueLocal)) return valueLocal;
+  if (typeof valueLocal === "string" && /^\d+$/.test(valueLocal.trim())) return Number(valueLocal.trim());
   return null;
 }
 
-/**
- * Lê `pipelines.settings.revisao_por_km` e confere contra os campos do PRÓPRIO
- * funil.
- */
 export function configuracaoDeRevisaoPorKm(
   settings: Record<string, unknown> | null | undefined,
 ): LeituraDaConfiguracao {
-  const bruto = settings ? settings[CONFIG_NO_FUNIL] : undefined;
-  if (bruto === undefined || bruto === null) return { ok: false, motivo: "ausente" };
-  if (typeof bruto !== "object" || Array.isArray(bruto)) {
+  const raw = settings ? settings[CONFIG_NO_FUNIL] : undefined;
+  if (raw === undefined || raw === null) return { ok: false, motivo: "ausente" };
+  if (typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, motivo: "nao_e_objeto" };
   }
 
-  const obj = bruto as Record<string, unknown>;
-  const campoRetirada = texto(obj.campo_retirada);
-  const campoKm = texto(obj.campo_km);
-  const campoSaida = texto(obj.campo_saida);
-  const campoKmUltima = texto(obj.campo_km_da_ultima_revisao);
-  const campoDataUltima = texto(obj.campo_da_ultima_revisao);
+  const obj = raw as Record<string, unknown>;
+  const fieldPickup = text(obj.campo_retirada);
+  const fieldKm = text(obj.campo_km);
+  const fieldOutput = text(obj.campo_saida);
+  const fieldKmLast = text(obj.campo_km_da_ultima_revisao);
+  const fieldDataLast = text(obj.campo_da_ultima_revisao);
 
-  for (const [nome, valor] of [
-    ["campo_retirada", campoRetirada],
-    ["campo_km", campoKm],
-    ["campo_saida", campoSaida],
+  for (const [name, valueLocal2] of [
+    ["campo_retirada", fieldPickup],
+    ["campo_km", fieldKm],
+    ["campo_saida", fieldOutput],
   ] as const) {
-    if (!valor) return { ok: false, motivo: "campo_obrigatorio", detalhe: nome };
+    if (!valueLocal2) return { ok: false, motivo: "campo_obrigatorio", detalhe: name };
   }
-  // Os dois opcionais andam JUNTOS: km sem dia (ou dia sem km) não dá ritmo, e
-  // aceitar meio par faria a conta cair na retirada sem avisar ninguém.
-  if (Boolean(campoKmUltima) !== Boolean(campoDataUltima)) {
+  if (Boolean(fieldKmLast) !== Boolean(fieldDataLast)) {
     return {
       ok: false,
       motivo: "campo_obrigatorio",
-      detalhe: campoKmUltima ? "campo_da_ultima_revisao" : "campo_km_da_ultima_revisao",
+      detalhe: fieldKmLast ? "campo_da_ultima_revisao" : "campo_km_da_ultima_revisao",
     };
   }
 
-  const chaves = [campoRetirada, campoKm, campoSaida, campoKmUltima, campoDataUltima].filter(
-    (chave) => chave !== "",
+  const keys = [fieldPickup, fieldKm, fieldOutput, fieldKmLast, fieldDataLast].filter(
+    (keyLocal) => keyLocal !== "",
   );
-  if (new Set(chaves).size !== chaves.length) {
+  if (new Set(keys).size !== keys.length) {
     return { ok: false, motivo: "chaves_repetidas" };
   }
 
   const defs = camposDoFunil(settings);
-  const porChave = new Map(defs.map((definicao) => [definicao.key, definicao]));
-  const esperados: Array<[string, string, "date" | "number"]> = [
-    ["campo_retirada", campoRetirada, "date"],
-    ["campo_km", campoKm, "number"],
-    ["campo_saida", campoSaida, "date"],
+  const byKey = new Map(defs.map((definition) => [definition.key, definition]));
+  const expectedItems: Array<[string, string, "date" | "number"]> = [
+    ["campo_retirada", fieldPickup, "date"],
+    ["campo_km", fieldKm, "number"],
+    ["campo_saida", fieldOutput, "date"],
   ];
-  if (campoKmUltima) {
-    esperados.push(["campo_km_da_ultima_revisao", campoKmUltima, "number"]);
-    esperados.push(["campo_da_ultima_revisao", campoDataUltima, "date"]);
+  if (fieldKmLast) {
+    expectedItems.push(["campo_km_da_ultima_revisao", fieldKmLast, "number"]);
+    expectedItems.push(["campo_da_ultima_revisao", fieldDataLast, "date"]);
   }
-  for (const [nome, chave, tipo] of esperados) {
-    const definicao = porChave.get(chave);
-    if (!definicao) {
-      return { ok: false, motivo: "campo_desconhecido_no_funil", detalhe: `${nome}=${chave}` };
+  for (const [nameLocal, keyLocal2, typeLocal] of expectedItems) {
+    const definitionLocal = byKey.get(keyLocal2);
+    if (!definitionLocal) {
+      return { ok: false, motivo: "campo_desconhecido_no_funil", detalhe: `${nameLocal}=${keyLocal2}` };
     }
-    if (escopoDoCampo(definicao) !== "negocio") {
-      return { ok: false, motivo: "campo_do_contato", detalhe: `${nome}=${chave}` };
+    if (escopoDoCampo(definitionLocal) !== "negocio") {
+      return { ok: false, motivo: "campo_do_contato", detalhe: `${nameLocal}=${keyLocal2}` };
     }
-    if (definicao.type !== tipo) {
-      return { ok: false, motivo: "tipo_do_campo", detalhe: `${nome}=${chave}:${definicao.type}` };
+    if (definitionLocal.type !== typeLocal) {
+      return { ok: false, motivo: "tipo_do_campo", detalhe: `${nameLocal}=${keyLocal2}:${definitionLocal.type}` };
     }
   }
 
-  const intervalo = inteiro(obj.intervalo_km);
-  if (intervalo === null || intervalo <= 0 || intervalo > 200_000) {
+  const interval = whole(obj.intervalo_km);
+  if (interval === null || interval <= 0 || interval > 200_000) {
     return { ok: false, motivo: "intervalo_invalido" };
   }
-  const prazo = inteiro(obj.prazo_meses);
-  if (prazo === null || prazo < 1 || prazo > 120) return { ok: false, motivo: "prazo_invalido" };
-  const aviso = inteiro(obj.dias_de_aviso);
-  if (aviso === null || aviso < 0 || aviso > 365) return { ok: false, motivo: "aviso_invalido" };
+  const deadline = whole(obj.prazo_meses);
+  if (deadline === null || deadline < 1 || deadline > 120) return { ok: false, motivo: "prazo_invalido" };
+  const notice = whole(obj.dias_de_aviso);
+  if (notice === null || notice < 0 || notice > 365) return { ok: false, motivo: "aviso_invalido" };
 
   return {
     ok: true,
     config: {
-      campo_retirada: campoRetirada,
-      campo_km: campoKm,
-      campo_saida: campoSaida,
-      ...(campoKmUltima ? { campo_km_da_ultima_revisao: campoKmUltima } : {}),
-      ...(campoDataUltima ? { campo_da_ultima_revisao: campoDataUltima } : {}),
-      intervalo_km: intervalo,
-      prazo_meses: prazo,
-      dias_de_aviso: aviso,
+      campo_retirada: fieldPickup,
+      campo_km: fieldKm,
+      campo_saida: fieldOutput,
+      ...(fieldKmLast ? { campo_km_da_ultima_revisao: fieldKmLast } : {}),
+      ...(fieldDataLast ? { campo_da_ultima_revisao: fieldDataLast } : {}),
+      intervalo_km: interval,
+      prazo_meses: deadline,
+      dias_de_aviso: notice,
     },
   };
 }
 
-/** A configuração com os padrões de fábrica para o que o funil não declarou. */
 export function configuracaoComPadroes(config: ConfigDeRevisaoPorKm): Required<ConfigDeRevisaoPorKm> {
   return {
     ...config,
@@ -163,88 +140,79 @@ export function configuracaoComPadroes(config: ConfigDeRevisaoPorKm): Required<C
   };
 }
 
-// Calendário puro — nada de `Date` do relógio da máquina
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-function partes(dia: string): { ano: number; mes: number; dia: number } | null {
-  const m = ISO.exec(dia.trim());
+function parts(day: string): { ano: number; mes: number; dia: number } | null {
+  const m = ISO.exec(day.trim());
   if (!m) return null;
-  const ano = Number(m[1]);
-  const mes = Number(m[2]);
+  const year = Number(m[1]);
+  const month = Number(m[2]);
   const d = Number(m[3]);
-  if (!Number.isInteger(ano) || ano < 1900 || ano > 2200) return null;
-  if (mes < 1 || mes > 12) return null;
+  if (!Number.isInteger(year) || year < 1900 || year > 2200) return null;
+  if (month < 1 || month > 12) return null;
   if (d < 1 || d > 31) return null;
-  const teste = new Date(Date.UTC(ano, mes - 1, d));
-  if (teste.getUTCFullYear() !== ano || teste.getUTCMonth() !== mes - 1 || teste.getUTCDate() !== d) {
+  const testLocal = new Date(Date.UTC(year, month - 1, d));
+  if (testLocal.getUTCFullYear() !== year || testLocal.getUTCMonth() !== month - 1 || testLocal.getUTCDate() !== d) {
     return null;
   }
-  return { ano, mes, dia: d };
+  return { ano: year, mes: month, dia: d };
 }
 
-/** A data em `AAAA-MM-DD`, ou `null` para o que não é data de calendário. */
-export function diaValido(valor: unknown): string | null {
-  if (typeof valor !== "string") return null;
-  const p = partes(valor);
+export function diaValido(valueLocal3: unknown): string | null {
+  if (typeof valueLocal3 !== "string") return null;
+  const p = parts(valueLocal3);
   if (!p) return null;
-  const dois = (n: number) => String(n).padStart(2, "0");
-  return `${p.ano}-${dois(p.mes)}-${dois(p.dia)}`;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${p.ano}-${two(p.mes)}-${two(p.dia)}`;
 }
 
-function emUtc(dia: string): Date {
-  const p = partes(dia)!;
+function inUtc(dayLocal: string): Date {
+  const p = parts(dayLocal)!;
   return new Date(Date.UTC(p.ano, p.mes - 1, p.dia));
 }
 
-function deUtc(data: Date): string {
-  const dois = (n: number) => String(n).padStart(2, "0");
-  return `${data.getUTCFullYear()}-${dois(data.getUTCMonth() + 1)}-${dois(data.getUTCDate())}`;
+function ofUtc(data: Date): string {
+  const twoLocal = (n: number) => String(n).padStart(2, "0");
+  return `${data.getUTCFullYear()}-${twoLocal(data.getUTCMonth() + 1)}-${twoLocal(data.getUTCDate())}`;
 }
 
-/** Dias inteiros de `de` até `ate` (negativo quando `ate` é antes). */
-export function diasEntre(de: string, ate: string): number | null {
-  const a = diaValido(de);
-  const b = diaValido(ate);
+export function diasEntre(of: string, until: string): number | null {
+  const a = diaValido(of);
+  const b = diaValido(until);
   if (!a || !b) return null;
-  return Math.round((emUtc(b).getTime() - emUtc(a).getTime()) / 86_400_000);
+  return Math.round((inUtc(b).getTime() - inUtc(a).getTime()) / 86_400_000);
 }
 
-/** `dia` somado a `n` dias. `null` se `dia` não for data. */
-export function somarDias(dia: string, n: number): string | null {
-  const base = diaValido(dia);
+export function somarDias(dayLocal2: string, n: number): string | null {
+  const base = diaValido(dayLocal2);
   if (!base || !Number.isInteger(n)) return null;
-  const data = emUtc(base);
+  const data = inUtc(base);
   data.setUTCDate(data.getUTCDate() + n);
-  return deUtc(data);
+  return ofUtc(data);
 }
 
-/** `dia` somado a `n` MESES de calendário, com o dia preso ao fim do mês. */
-export function somarMeses(dia: string, n: number): string | null {
-  const base = diaValido(dia);
+export function somarMeses(dayLocal3: string, n: number): string | null {
+  const base = diaValido(dayLocal3);
   if (!base || !Number.isInteger(n)) return null;
-  const p = partes(base)!;
-  const alvo = new Date(Date.UTC(p.ano, p.mes - 1 + n, 1));
-  const ultimoDia = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate();
-  alvo.setUTCDate(Math.min(p.dia, ultimoDia));
-  return deUtc(alvo);
+  const p = parts(base)!;
+  const target = new Date(Date.UTC(p.ano, p.mes - 1 + n, 1));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(p.dia, lastDay));
+  return ofUtc(target);
 }
 
-// A conta
 
-/** Um km lido do `custom_fields` — número ou o texto que o formulário grava. */
-export function kmDoCampo(valor: unknown): number | null {
-  if (typeof valor === "number") return Number.isFinite(valor) && valor >= 0 ? valor : null;
-  if (typeof valor !== "string") return null;
-  const limpo = valor.trim();
-  if (limpo === "") return null;
-  // "12.000" (milhar BR), "12000", "12000,5" (decimal BR) — e nada além disso:
-  // "uns 12 mil" é texto livre, e quem o interpreta é o modelo, não esta conta.
-  const semMilhar = /^\d{1,3}(\.\d{3})+$/.test(limpo) ? limpo.replace(/\./g, "") : limpo;
-  const comPonto = semMilhar.replace(",", ".");
-  if (!/^\d+(\.\d+)?$/.test(comPonto)) return null;
-  const numero = Number(comPonto);
-  return Number.isFinite(numero) && numero >= 0 ? numero : null;
+export function kmDoCampo(valueLocal4: unknown): number | null {
+  if (typeof valueLocal4 === "number") return Number.isFinite(valueLocal4) && valueLocal4 >= 0 ? valueLocal4 : null;
+  if (typeof valueLocal4 !== "string") return null;
+  const clean = valueLocal4.trim();
+  if (clean === "") return null;
+  const withoutThousand = /^\d{1,3}(\.\d{3})+$/.test(clean) ? clean.replace(/\./g, "") : clean;
+  const withPoint = withoutThousand.replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(withPoint)) return null;
+  const number = Number(withPoint);
+  return Number.isFinite(number) && number >= 0 ? number : null;
 }
 
 export type ResultadoDaProjecao =
@@ -255,118 +223,94 @@ export type ResultadoDaProjecao =
   | { status: "sem_ritmo"; motivo: "leitura_no_mesmo_dia" | "data_base_no_futuro" }
   | {
       status: "km_sem_avanco";
-      /** O km que chegou e o que já estava registrado — para a trilha, não para a data. */
       km_atual: number;
       km_base: number;
-      /** A data que já estava no card continua valendo (null = não havia). */
       data_mantida: string | null;
     }
   | {
       status: "projetada";
-      /** `AAAA-MM-DD` a gravar no campo de saída. */
       data: string;
-      /** O dia em que o aviso de N dias sai (`data − dias_de_aviso`). */
       dia_do_aviso: string;
-      /** O marco de km que a revisão atende (10 000, 20 000…). */
       marco_km: number;
       km_atual: number;
       km_base: number;
       data_base: string;
-      /** Km por dia, com uma casa decimal — o que a conta usou. */
       ritmo_km_por_dia: number;
       dias_ate_a_revisao: number;
-      /** `12 meses` venceu antes do marco. */
       limitada_pelo_prazo: boolean;
-      /** O aviso cairia no passado e a data subiu para `hoje + dias de aviso`. */
       ajustada_pelo_aviso: boolean;
-      /** O campo de saída já tem exatamente esta data: não há o que gravar. */
       ja_gravada: boolean;
     };
 
 export interface EntradaDaProjecao {
   config: ConfigDeRevisaoPorKm;
-  /** `crm_leads.custom_fields` como está no banco. */
   campos: Record<string, unknown>;
-  /** O dia da leitura no fuso da organização (`AAAA-MM-DD`). */
   hoje: string;
 }
 
-/**
- * A conta inteira, pura: km atual + data de retirada (+ km da última revisão)
- * → data prevista da próxima revisão.
- */
-export function projetarProximaRevisao(entrada: EntradaDaProjecao): ResultadoDaProjecao {
-  const { config, campos } = entrada;
-  const hoje = diaValido(entrada.hoje);
-  if (!hoje) return { status: "sem_ritmo", motivo: "leitura_no_mesmo_dia" };
+export function projetarProximaRevisao(entry: EntradaDaProjecao): ResultadoDaProjecao {
+  const { config, campos: fields } = entry;
+  const today = diaValido(entry.hoje);
+  if (!today) return { status: "sem_ritmo", motivo: "leitura_no_mesmo_dia" };
 
-  const kmAtual = kmDoCampo(campos[config.campo_km]);
-  if (kmAtual === null) return { status: "sem_km" };
+  const kmCurrent = kmDoCampo(fields[config.campo_km]);
+  if (kmCurrent === null) return { status: "sem_km" };
 
-  // ─── A data BASE: a última revisão quando o funil a guarda; senão, a retirada
-  const dataUltima = config.campo_da_ultima_revisao
-    ? diaValido(campos[config.campo_da_ultima_revisao])
+  const dataLast = config.campo_da_ultima_revisao
+    ? diaValido(fields[config.campo_da_ultima_revisao])
     : null;
-  const kmUltima = config.campo_km_da_ultima_revisao
-    ? kmDoCampo(campos[config.campo_km_da_ultima_revisao])
+  const kmLast = config.campo_km_da_ultima_revisao
+    ? kmDoCampo(fields[config.campo_km_da_ultima_revisao])
     : null;
-  const revisaoAnterior =
-    dataUltima !== null && kmUltima !== null && diasEntre(dataUltima, hoje)! >= 0
-      ? { data: dataUltima, km: kmUltima }
+  const revisionPrevious =
+    dataLast !== null && kmLast !== null && diasEntre(dataLast, today)! >= 0
+      ? { data: dataLast, km: kmLast }
       : null;
 
-  const dataRetirada = diaValido(campos[config.campo_retirada]);
-  const base = revisaoAnterior ?? (dataRetirada ? { data: dataRetirada, km: 0 } : null);
-  // Borda 3: sem base não há conta — e a resposta é EXPLÍCITA.
+  const dataPickup = diaValido(fields[config.campo_retirada]);
+  const base = revisionPrevious ?? (dataPickup ? { data: dataPickup, km: 0 } : null);
   if (!base) return { status: "sem_data_de_retirada" };
 
-  const dias = diasEntre(base.data, hoje);
-  if (dias === null || dias < 0) return { status: "sem_ritmo", motivo: "data_base_no_futuro" };
-  if (dias === 0) return { status: "sem_ritmo", motivo: "leitura_no_mesmo_dia" };
+  const days = diasEntre(base.data, today);
+  if (days === null || days < 0) return { status: "sem_ritmo", motivo: "data_base_no_futuro" };
+  if (days === 0) return { status: "sem_ritmo", motivo: "leitura_no_mesmo_dia" };
 
-  // Borda 1: km menor que o anterior é digitação errada. Não projeta, não
-  // regride a data já gravada e não produz ritmo negativo.
-  if (kmAtual < base.km) {
+  if (kmCurrent < base.km) {
     return {
       status: "km_sem_avanco",
-      km_atual: kmAtual,
+      km_atual: kmCurrent,
       km_base: base.km,
-      data_mantida: diaValido(campos[config.campo_saida]),
+      data_mantida: diaValido(fields[config.campo_saida]),
     };
   }
 
-  const dataDoPrazo = somarMeses(base.data, config.prazo_meses)!;
-  const ritmo = (kmAtual - base.km) / dias;
+  const dataOfDeadline = somarMeses(base.data, config.prazo_meses)!;
+  const pace = (kmCurrent - base.km) / days;
 
-  // O próximo marco: o múltiplo do intervalo ESTRITAMENTE acima do km atual.
-  const marco = (Math.floor(kmAtual / config.intervalo_km) + 1) * config.intervalo_km;
-  const diasAteMarco = ritmo > 0 ? Math.ceil((marco - kmAtual) / ritmo) : null;
-  const dataDoMarco = diasAteMarco === null ? null : somarDias(hoje, diasAteMarco);
+  const milestone = (Math.floor(kmCurrent / config.intervalo_km) + 1) * config.intervalo_km;
+  const daysUntilMilestone = pace > 0 ? Math.ceil((milestone - kmCurrent) / pace) : null;
+  const dataOfMilestone = daysUntilMilestone === null ? null : somarDias(today, daysUntilMilestone);
 
-  // Borda 2: "10 mil km OU 12 meses, o que vier primeiro". Sem ritmo (km igual ao
-  // da base) o prazo sozinho decide — quem não roda ainda vence no aniversário.
-  const limitadaPeloPrazo = dataDoMarco === null || dataDoPrazo < dataDoMarco;
-  let data = limitadaPeloPrazo ? dataDoPrazo : dataDoMarco!;
+  const limitedByDeadline = dataOfMilestone === null || dataOfDeadline < dataOfMilestone;
+  let data = limitedByDeadline ? dataOfDeadline : dataOfMilestone!;
 
-  // Borda 4: a varredura do gatilho só emite no dia EXATO (`casaNaData`), então
-  // um aviso cuja data já passou nunca sairia. O piso mantém o aviso vivo hoje.
-  const pisoDoAviso = somarDias(hoje, config.dias_de_aviso)!;
-  const ajustadaPeloAviso = data < pisoDoAviso;
-  if (ajustadaPeloAviso) data = pisoDoAviso;
+  const thresholdOfNotice = somarDias(today, config.dias_de_aviso)!;
+  const adjustedByNotice = data < thresholdOfNotice;
+  if (adjustedByNotice) data = thresholdOfNotice;
 
-  const diasAteARevisao = diasEntre(hoje, data)!;
+  const daysUntilARevision = diasEntre(today, data)!;
   return {
     status: "projetada",
     data,
     dia_do_aviso: somarDias(data, -config.dias_de_aviso)!,
-    marco_km: marco,
-    km_atual: kmAtual,
+    marco_km: milestone,
+    km_atual: kmCurrent,
     km_base: base.km,
     data_base: base.data,
-    ritmo_km_por_dia: Math.round(ritmo * 10) / 10,
-    dias_ate_a_revisao: diasAteARevisao,
-    limitada_pelo_prazo: limitadaPeloPrazo,
-    ajustada_pelo_aviso: ajustadaPeloAviso,
-    ja_gravada: diaValido(campos[config.campo_saida]) === data,
+    ritmo_km_por_dia: Math.round(pace * 10) / 10,
+    dias_ate_a_revisao: daysUntilARevision,
+    limitada_pelo_prazo: limitedByDeadline,
+    ajustada_pelo_aviso: adjustedByNotice,
+    ja_gravada: diaValido(fields[config.campo_saida]) === data,
   };
 }

@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
 const h = vi.hoisted(() => ({
   sessao: {} as Record<string, unknown>,
@@ -27,8 +27,8 @@ vi.mock("@/lib/channels/connect", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   desfazerNoProvedor: h.desfazer,
 }));
-// As contagens do impacto: canal virgem, então a saída é o hard delete. A
-// escrita pelo service role fica registrada com o prefixo `admin:`.
+
+
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from() {
@@ -71,22 +71,22 @@ import { DELETE } from "@/app/api/v1/channel-sessions/[id]/route";
 import { PARTNER_CHANNEL_PROVIDER } from "@/lib/channels/connect";
 import { CHANNEL_PROVIDER_META } from "@/lib/channels/capabilities";
 
-async function excluir(): Promise<Response> {
-  return DELETE(new NextRequest(`https://crm.test/api/v1/channel-sessions/${CANAL}`, { method: "DELETE" }), {
-    params: Promise.resolve({ id: CANAL }),
+async function deleteValue(): Promise<Response> {
+  return DELETE(new NextRequest(`https://crm.test/api/v1/channel-sessions/${CHANNEL}`, { method: "DELETE" }), {
+    params: Promise.resolve({ id: CHANNEL }),
   });
 }
 
-function sessao(pelaInstalacao: boolean): Record<string, unknown> {
+function session(byInstallation: boolean): Record<string, unknown> {
   return {
-    id: CANAL,
+    id: CHANNEL,
     provider: PARTNER_CHANNEL_PROVIDER,
     waha_session_name: null,
     display_name: "Store",
     phone_number: "+5511999990000",
     meta_phone_number_id: null,
     meta_token_encrypted: null,
-    zernio_credencial_da_instalacao: pelaInstalacao,
+    zernio_credencial_da_instalacao: byInstallation,
   };
 }
 
@@ -95,36 +95,36 @@ beforeEach(() => {
   h.escritas = [];
 });
 
-describe("exclusão de canal do provedor parceiro com o provedor fora do ar", () => {
-  it("conexão pela instalação: 502 e a linha fica, para a nova tentativa", async () => {
-    h.sessao = sessao(true);
+describe("channel deletion of the partner provider with the provider off air", () => {
+  it("connection by installation: 502 and the line remains, for the new attempt", async () => {
+    h.sessao = session(true);
     h.desfazer.mockRejectedValue(new Error("provedor 503"));
-    const r = await excluir();
+    const r = await deleteValue();
     expect(r.status).toBe(502);
     expect(h.escritas).toEqual([]);
   });
 
-  it("CONTROLE: com o provedor respondendo, a mesma conexão é excluída — pelo service role, o único que o gatilho da 9093 deixa", async () => {
-    h.sessao = sessao(true);
+  it("CONTROL: with the provider responding, the same connection is deleted — by the service role, the only one that the 9093 trigger leaves", async () => {
+    h.sessao = session(true);
     h.desfazer.mockResolvedValue("desfeito");
-    const r = await excluir();
+    const r = await deleteValue();
     expect(r.status).toBe(200);
     expect(h.escritas).toEqual(["admin:delete"]);
   });
 
-  it("chave própria: a falha do provedor não segura a exclusão (o número é da conta da organização)", async () => {
-    h.sessao = sessao(false);
+  it("own key: the provider's failure does not secure the deletion (the number is the organization's account)", async () => {
+    h.sessao = session(false);
     h.desfazer.mockRejectedValue(new Error("provedor 503"));
-    const r = await excluir();
+    const r = await deleteValue();
     expect(r.status).toBe(200);
     expect(h.escritas).toEqual(["delete"]);
   });
 });
 
-describe("exclusão do canal oficial (migration 9104)", () => {
-  it("a linha que tem a credencial zerada é escrita pelo service role, o único que o gatilho deixa gravar meta_*", async () => {
-    h.sessao = { ...sessao(false), provider: CHANNEL_PROVIDER_META, meta_phone_number_id: "9104-pn" };
-    const r = await excluir();
+describe("deletion of the official channel (migration 9104)", () => {
+  it("the line with the zero credential is written by the service role, the only one that the trigger allows to record meta_*", async () => {
+    h.sessao = { ...session(false), provider: CHANNEL_PROVIDER_META, meta_phone_number_id: "9104-pn" };
+    const r = await deleteValue();
     expect(r.status).toBe(200);
     expect(h.escritas).toEqual(["admin:delete"]);
   });

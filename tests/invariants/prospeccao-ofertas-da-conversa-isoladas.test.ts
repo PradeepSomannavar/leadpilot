@@ -22,10 +22,10 @@ const orgs = [randomUUID(), randomUUID()];
 let a: FixtureDeOfertas;
 let b: FixtureDeOfertas;
 
-function contexto(org: string, contato: string, agente: string): McpContext {
+function context(org: string, contact: string, agent: string): McpContext {
   return {
-    organizationId: org, contatoDoTurno: contato, role: "ai_operator",
-    actor: { type: "ai_agent", id: agente, agent_id: agente, role: "ai_operator" },
+    organizationId: org, contatoDoTurno: contact, role: "ai_operator",
+    actor: { type: "ai_agent", id: agent, agent_id: agent, role: "ai_operator" },
     apiTokenId: randomUUID(), requestId: randomUUID(), supabase: db,
   };
 }
@@ -49,62 +49,62 @@ afterAll(async () => {
   try {
     if (a) await limparFixtureDeOfertas(pool, a);
     if (b) await limparFixtureDeOfertas(pool, b);
-    // As organizações são novas e exclusivas deste arquivo; nenhum seed compartilhado sai.
+
     for (const org of orgs) await pool.query("delete from organizations where id=$1", [org]);
   } finally {
     await pool.end();
   }
 });
 
-describe("ofertas reais da campanha no contexto e na tool, com organizações A/B", () => {
-  it("A recebe suas três ofertas, em ordem, e seu complemento; B recebe somente a própria oferta", async () => {
-    const diretoA = await crmGetProspectingSiteAudit.handler({}, contexto(a.org, a.contact, a.agent));
-    const diretoB = await crmGetProspectingSiteAudit.handler({}, contexto(b.org, b.contact, b.agent));
-    expect(diretoA).toMatchObject({
+describe("real campaign offers in context and in the tool, with A/B organizations", () => {
+  it("A receives his three offers, in order, and their complement; B receives only the offer itself", async () => {
+    const direct = await crmGetProspectingSiteAudit.handler({}, context(a.org, a.contact, a.agent));
+    const directB = await crmGetProspectingSiteAudit.handler({}, context(b.org, b.contact, b.agent));
+    expect(direct).toMatchObject({
       disponivel: true,
       ofertas_da_campanha: ["Professional website", "Support automation (CRM)", "Automations and integrations (N8N)"],
       estrategia_de_abordagem: { complementar: COMPLEMENTO_TRES },
     });
-    expect(diretoB).toMatchObject({
+    expect(directB).toMatchObject({
       disponivel: true,
       ofertas_da_campanha: ["Automations and integrations (N8N)"],
       estrategia_de_abordagem: { complementar: "Automations remove repetitive work, without replacing anyone on the team." },
     });
-    const textoA = await prospectingConversationContext(pool, a.org, a.conversation);
-    const textoB = await prospectingConversationContext(pool, b.org, b.conversation);
-    expect(textoA).toContain("em ordem: Site profissional; Automação do atendimento (CRM); Automações e integrações (N8N).");
-    expect(textoA).not.toContain("MARCADOR EXCLUSIVO B");
-    expect(textoB).toContain("MARCADOR EXCLUSIVO B");
-    expect(textoB).toContain("em ordem: Automações e integrações (N8N).");
-    expect(textoB).not.toContain("Professional website");
+    const text = await prospectingConversationContext(pool, a.org, a.conversation);
+    const textB = await prospectingConversationContext(pool, b.org, b.conversation);
+    expect(text).toContain("em ordem: Site profissional; Automação do atendimento (CRM); Automações e integrações (N8N).");
+    expect(text).not.toContain("MARCADOR EXCLUSIVO B");
+    expect(textB).toContain("MARCADOR EXCLUSIVO B");
+    expect(textB).toContain("em ordem: Automações e integrações (N8N).");
+    expect(textB).not.toContain("Professional website");
   });
 
-  it("A com contato ou conversa de B não lê a campanha vizinha", async () => {
-    expect(await crmGetProspectingSiteAudit.handler({}, contexto(a.org, b.contact, a.agent)))
+  it("A with contact or conversation with B does not read the neighboring campaign", async () => {
+    expect(await crmGetProspectingSiteAudit.handler({}, context(a.org, b.contact, a.agent)))
       .toEqual({ disponivel: false, motivo: "sem_auditoria" });
     expect(await prospectingConversationContext(pool, a.org, b.conversation)).toBe("");
-    // Positivos no mesmo banco impedem um verde que bloqueie tudo.
-    expect(await crmGetProspectingSiteAudit.handler({}, contexto(a.org, a.contact, a.agent)))
+
+    expect(await crmGetProspectingSiteAudit.handler({}, context(a.org, a.contact, a.agent)))
       .toMatchObject({ disponivel: true });
-    expect(await crmGetProspectingSiteAudit.handler({}, contexto(b.org, b.contact, b.agent)))
+    expect(await crmGetProspectingSiteAudit.handler({}, context(b.org, b.contact, b.agent)))
       .toMatchObject({ disponivel: true });
   });
 
-  it("site-only não tem complemento e a seleção sem site não ganha o prefixo de site", async () => {
+  it("site-only has no complement and the selection without site does not get the site prefix", async () => {
     try {
       await mudarOfertas(pool, a, ["site"]);
-      expect(await crmGetProspectingSiteAudit.handler({}, contexto(a.org, a.contact, a.agent)))
+      expect(await crmGetProspectingSiteAudit.handler({}, context(a.org, a.contact, a.agent)))
         .toMatchObject({ ofertas_da_campanha: ["Professional website"], estrategia_de_abordagem: { complementar: null } });
       await pool.query(
         "update prospecting_campaigns set config=config-'ofertas' where organization_id=$1 and id=$2",
         [a.org, a.campaign],
       );
-      expect(await crmGetProspectingSiteAudit.handler({}, contexto(a.org, a.contact, a.agent)))
+      expect(await crmGetProspectingSiteAudit.handler({}, context(a.org, a.contact, a.agent)))
         .toMatchObject({ ofertas_da_campanha: ["Professional website"], estrategia_de_abordagem: { complementar: null } });
       expect(await prospectingConversationContext(pool, a.org, a.conversation))
         .not.toContain("What this campaign sells");
       await mudarOfertas(pool, a, ["automacao_crm", "automacao_n8n"]);
-      expect(await crmGetProspectingSiteAudit.handler({}, contexto(a.org, a.contact, a.agent)))
+      expect(await crmGetProspectingSiteAudit.handler({}, context(a.org, a.contact, a.agent)))
         .toMatchObject({
           ofertas_da_campanha: ["Support automation (CRM)", "Automations and integrations (N8N)"],
           estrategia_de_abordagem: { complementar: COMPLEMENTO_SEM_SITE },

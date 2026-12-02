@@ -13,8 +13,6 @@ import {
   Users,
 } from "@phosphor-icons/react";
 import { useT } from "@/hooks/i18n/useT";
-// Do barril, e não do `@phosphor-icons/react` que as linhas acima usam: a regra
-// (ADR-05) é o barril, e 116 arquivos a seguem.
 import { CalendarBlank } from "@/lib/ui/icons";
 import { EmptyState, type EmptyStateAction } from "./EmptyState";
 
@@ -163,8 +161,6 @@ export function EmptyAgenda({ primary, secondary }: VariantProps = {}) {
     <EmptyState
       icon={CalendarBlank}
       headline={t("Your calendar is free this week")}
-      // O vazio diz de onde VEM o próximo agendamento, em vez de constatar a
-      // ausência. "Nenhum agendamento encontrado" é verdadeiro e inútil:
       subcopy={t(
         "Appointments appear here when someone books through the screen, when the agent books for you, or when they come from your connected Google Calendar.",
       )}

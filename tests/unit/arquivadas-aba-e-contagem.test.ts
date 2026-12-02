@@ -6,80 +6,80 @@ import { describe, expect, it } from "vitest";
 import { tabToFilter } from "@/components/inbox/InboxLayout";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-const raiz = process.cwd();
-const fonte = (rel: string) => readFileSync(join(raiz, rel), "utf8");
+const root = process.cwd();
+const source = (rel: string) => readFileSync(join(root, rel), "utf8");
 
-function blocoDoCase(arquivo: string, rotulo: string): string {
-  const texto = fonte(arquivo);
-  const inicio = texto.indexOf(`case "${rotulo}":`);
-  expect(inicio, `case "${rotulo}" não encontrado em ${arquivo}`).toBeGreaterThan(-1);
-  const resto = texto.slice(inicio + 1);
-  const fim = resto.search(/\n\s*(case |default:)/);
-  return fim === -1 ? resto : resto.slice(0, fim);
+function blockOfCase(file: string, label: string): string {
+  const text = source(file);
+  const start = text.indexOf(`case "${label}":`);
+  expect(start, `case "${label}" não encontrado em ${file}`).toBeGreaterThan(-1);
+  const rest = text.slice(start + 1);
+  const end = rest.search(/\n\s*(case |default:)/);
+  return end === -1 ? rest : rest.slice(0, end);
 }
 
-/** Código do bloco, sem comentários: é o código que decide, não a explicação. */
-const semComentarios = (codigo: string) =>
-  codigo.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 
-describe("aba Arquivadas — filtro da lista", () => {
-  it('pede exatamente status "archived"', () => {
+const withoutComments = (code: string) =>
+  code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+
+describe("Archived tab — list filter", () => {
+  it('exactly asks for "archived" status', () => {
     expect(tabToFilter("archived")).toEqual({ status: "archived" });
   });
 
-  it("não pede a lista de status terminais (senão a aba mostra as fechadas)", () => {
-    const filtro = tabToFilter("archived") as Record<string, unknown>;
+  it("does not ask for the list of terminal statuses (otherwise the tab shows closed ones)", () => {
+    const filter = tabToFilter("archived") as Record<string, unknown>;
     expect(Array.isArray(["closed", "archived"])).toBe(true);
-    expect(Array.isArray(filtro.status)).toBe(false);
-    expect(filtro.status).toBe("archived");
+    expect(Array.isArray(filter.status)).toBe(false);
+    expect(filter.status).toBe("archived");
   });
 
-  it("está na navegação do Inbox", () => {
-    const layout = fonte("components/inbox/InboxLayout.tsx");
-    const inicio = layout.indexOf("const FILTER_TABS");
-    expect(inicio, "FILTER_TABS não encontrado").toBeGreaterThan(-1);
-    const igual = layout.indexOf("=", inicio);
-    const abre = layout.indexOf("[", igual);
-    const fecha = layout.indexOf("]", abre);
-    expect(layout.slice(abre, fecha)).toContain('"archived"');
-  });
-});
-
-describe("aba Arquivadas — rótulo e badge", () => {
-  it("tem rótulo próprio em pt-BR e no tipo de aba", () => {
-    const filtros = fonte("components/inbox/InboxFilters.tsx");
-    expect(filtros).toContain('{ value: "archived", label: "Archived" }');
-    expect(filtros).toContain('"archived"');
-  });
-
-  it("o badge lê a contagem archived (não a de fechadas)", () => {
-    const filtros = fonte("components/inbox/InboxFilters.tsx");
-    expect(filtros).toMatch(/archived:\s*counts\?\.archived/);
+  it("is in the Inbox navigation", () => {
+    const layout = source("components/inbox/InboxLayout.tsx");
+    const start = layout.indexOf("const FILTER_TABS");
+    expect(start, "FILTER_TABS não encontrado").toBeGreaterThan(-1);
+    const igual = layout.indexOf("=", start);
+    const opens = layout.indexOf("[", igual);
+    const closes = layout.indexOf("]", opens);
+    expect(layout.slice(opens, closes)).toContain('"archived"');
   });
 });
 
-describe("contagem de arquivadas", () => {
-  it("a rota counts filtra archived separadamente de closed", () => {
-    const rota = fonte("app/api/v1/conversations/counts/route.ts");
-    expect(rota).toMatch(/\.eq\("status",\s*"archived"\)/);
-    expect(rota).toMatch(/\.eq\("status",\s*"closed"\)/);
+describe("Archived tab — label and badge", () => {
+  it("has its own label in pt-BR and in the type of tab", () => {
+    const filters = source("components/inbox/InboxFilters.tsx");
+    expect(filters).toContain('{ value: "archived", label: "Archived" }');
+    expect(filters).toContain('"archived"');
   });
 
-  it("devolve a chave archived no corpo", () => {
-    const rota = fonte("app/api/v1/conversations/counts/route.ts");
-    expect(rota).toMatch(/archived:\s*archived\.count/);
+  it("the badge reads the archived count (not the closed count)", () => {
+    const filters = source("components/inbox/InboxFilters.tsx");
+    expect(filters).toMatch(/archived:\s*counts\?\.archived/);
   });
 });
 
-describe("o botão de arquivar", () => {
-  it("oferece arquivar com confirmação e some quando já está arquivada", () => {
-    const header = fonte("components/inbox/ConversationHeader.tsx");
+describe("archived count", () => {
+  it("the counts route filters archived separately from closed", () => {
+    const route = source("app/api/v1/conversations/counts/route.ts");
+    expect(route).toMatch(/\.eq\("status",\s*"archived"\)/);
+    expect(route).toMatch(/\.eq\("status",\s*"closed"\)/);
+  });
+
+  it("returns the archived key in the body", () => {
+    const route = source("app/api/v1/conversations/counts/route.ts");
+    expect(route).toMatch(/archived:\s*archived\.count/);
+  });
+});
+
+describe("the archive button", () => {
+  it("offers to archive with confirmation and disappears when it is already archived", () => {
+    const header = source("components/inbox/ConversationHeader.tsx");
     expect(header).toContain('t("Archive")');
     expect(header).toContain('t("Archive this conversation?")');
     expect(header).toMatch(/status !== "archived"/);
   });
 
-  it("as strings do botão existem no dicionário (pt-BR e es)", () => {
+  it("the button strings exist in the dictionary (pt-BR and es)", () => {
     expect(traduzir("Arquivar")).toBe("Archive");
     expect(traduzir("Arquivadas")).toBe("Archived");
     expect(traduzir("Arquivar esta conversa?")).toBe("Archive this conversation?");

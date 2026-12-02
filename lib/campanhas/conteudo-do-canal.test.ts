@@ -12,11 +12,11 @@ import {
 } from "./conteudo-do-canal";
 import { LIMITE_DO_ASSUNTO_DO_EMAIL, LIMITE_DO_CORPO_DO_EMAIL } from "./conteudo-de-email";
 
-// Doc 305 (A): a campanha por e-mail é o módulo `campanha_por_email`. Ligado em
-// todo caso deste arquivo, menos nos que medem a chave desligada (no fim).
+
+
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn(async () => true) }));
 
-const SEM_BANCO = new Proxy({} as SupabaseClient, {
+const WITHOUT_DATABASE = new Proxy({} as SupabaseClient, {
   get() {
     throw new Error("este caso não deveria ler o banco");
   },
@@ -25,8 +25,8 @@ const SEM_BANCO = new Proxy({} as SupabaseClient, {
 const base = { organizationId: "org", channelSessionId: "canal", extras: [] as string[] };
 
 describe("decidirConteudo", () => {
-  it("número por QR: texto livre, e as colunas de modelo ficam vazias", async () => {
-    const r = await decidirConteudo(SEM_BANCO, { ...base, modoDoCanal: "text", pedido: { message_body: "Oi" } });
+  it("QR number: free text with empty template columns", async () => {
+    const r = await decidirConteudo(WITHOUT_DATABASE, { ...base, modoDoCanal: "text", pedido: { message_body: "Oi" } });
     expect(r).toEqual({
       ok: true,
       modo: "text",
@@ -40,8 +40,8 @@ describe("decidirConteudo", () => {
     });
   });
 
-  it("pedir texto livre num número oficial é recusado — fora das 24 horas a plataforma recusa", async () => {
-    const r = await decidirConteudo(SEM_BANCO, {
+  it("rejects free text on official numbers because the platform rejects it outside 24 hours", async () => {
+    const r = await decidirConteudo(WITHOUT_DATABASE, {
       ...base,
       modoDoCanal: "template",
       pedido: { message_mode: "text", message_body: "Oi" },
@@ -49,23 +49,23 @@ describe("decidirConteudo", () => {
     expect(r).toMatchObject({ ok: false, codigo: "campanha_modo_do_canal", status: 422 });
   });
 
-  it("modelo em número por QR também é recusado", async () => {
-    const r = await decidirConteudo(SEM_BANCO, { ...base, modoDoCanal: "text", pedido: { message_mode: "template" } });
+  it("also rejects templates on QR numbers", async () => {
+    const r = await decidirConteudo(WITHOUT_DATABASE, { ...base, modoDoCanal: "text", pedido: { message_mode: "template" } });
     expect(r).toMatchObject({ ok: false, codigo: "campanha_modo_do_canal" });
   });
 
-  it("número oficial com números extras é recusado: cada número tem os próprios modelos", async () => {
-    const r = await decidirConteudo(SEM_BANCO, { ...base, extras: ["outro"], modoDoCanal: "template", pedido: {} });
+  it("official number with extras is rejected: each number has its own templates", async () => {
+    const r = await decidirConteudo(WITHOUT_DATABASE, { ...base, extras: ["outro"], modoDoCanal: "template", pedido: {} });
     expect(r).toMatchObject({ ok: false, codigo: "campanha_modelo_um_numero" });
   });
 
-  it("rascunho oficial sem modelo ainda passa — quem cobra o conteúdo é a preparação", async () => {
-    const r = await decidirConteudo(SEM_BANCO, { ...base, modoDoCanal: "template", pedido: {} });
+  it("official draft without a template still passes: preparation enforces content requirements", async () => {
+    const r = await decidirConteudo(WITHOUT_DATABASE, { ...base, modoDoCanal: "template", pedido: {} });
     expect(r).toMatchObject({ ok: true, modo: "template", colunas: { message_mode: "template", provider_template_name: null } });
   });
 
-  it("modelo sem idioma é recusado antes de ir ao banco", async () => {
-    const r = await decidirConteudo(SEM_BANCO, {
+  it("template without a language is rejected before database access", async () => {
+    const r = await decidirConteudo(WITHOUT_DATABASE, {
       ...base,
       modoDoCanal: "template",
       pedido: { provider_template_name: "oferta" },
@@ -73,31 +73,31 @@ describe("decidirConteudo", () => {
     expect(r).toMatchObject({ ok: false, codigo: "campanha_modelo_inexistente" });
   });
 
-  it("canal que não faz campanha (rede social)", async () => {
-    const r = await decidirConteudo(SEM_BANCO, { ...base, modoDoCanal: null, pedido: {} });
+  it("non-campaign channel (social network)", async () => {
+    const r = await decidirConteudo(WITHOUT_DATABASE, { ...base, modoDoCanal: null, pedido: {} });
     expect(r).toMatchObject({ ok: false, codigo: "campanha_canal_indisponivel" });
   });
 });
 
-const CONTA_CONECTADA = { from_email: "contato@empresa.test", api_key_last4: "abcd" };
+const CONNECTED_ACCOUNT = { from_email: "contato@empresa.test", api_key_last4: "abcd" };
 
-function bancoDaContaResend(resposta: "conectada" | "sem_conta" | "indisponivel"): SupabaseClient {
-  const cadeia = {
-    select: () => cadeia,
-    eq: () => cadeia,
+function databaseOfAccountResend(response: "conectada" | "sem_conta" | "indisponivel"): SupabaseClient {
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
     maybeSingle: async () => {
-      if (resposta === "indisponivel") return { data: null, error: { message: "leitura falhou" } };
-      return { data: resposta === "conectada" ? CONTA_CONECTADA : null, error: null };
+      if (response === "indisponivel") return { data: null, error: { message: "leitura falhou" } };
+      return { data: response === "conectada" ? CONNECTED_ACCOUNT : null, error: null };
     },
   };
   return new Proxy({} as SupabaseClient, {
-    get(_alvo, prop) {
+    get(_target, prop) {
       if (prop === "from") {
-        return (tabela: string) => {
-          if (tabela !== "organization_resend_accounts") {
-            throw new Error(`e-mail não deveria ler ${tabela}`);
+        return (table: string) => {
+          if (table !== "organization_resend_accounts") {
+            throw new Error(`e-mail não deveria ler ${table}`);
           }
-          return cadeia;
+          return chain;
         };
       }
       if (prop === "then") return undefined;
@@ -108,22 +108,22 @@ function bancoDaContaResend(resposta: "conectada" | "sem_conta" | "indisponivel"
 
 const EMAIL = { email_subject: "Novidades de outubro", message_body: "Olá! Passando para contar." };
 
-describe("decidirConteudo — campanha de E-MAIL (#3441)", () => {
-  it("o canal de e-mail sai da capability, e não de uma escolha da requisição", async () => {
-    await expect(lerModoDoCanal(SEM_BANCO, "org", null)).resolves.toEqual({
+describe("decidirConteudo — EMAIL campaign (#3441)", () => {
+  it("email channel comes from capability, not a request choice", async () => {
+    await expect(lerModoDoCanal(WITHOUT_DATABASE, "org", null)).resolves.toEqual({
       existe: true,
       modo: "email",
       transmissao: false,
     });
   });
 
-  it("(a) aceita assunto + corpo: o modo, as colunas e o texto aparado", async () => {
-    const canal = await lerModoDoCanal(SEM_BANCO, "org", null);
-    const r = await decidirConteudo(bancoDaContaResend("conectada"), {
+  it("(a) accepts subject and body: mode, columns and trimmed text", async () => {
+    const channel = await lerModoDoCanal(WITHOUT_DATABASE, "org", null);
+    const r = await decidirConteudo(databaseOfAccountResend("conectada"), {
       organizationId: "org",
       channelSessionId: null,
       extras: [],
-      modoDoCanal: canal.existe ? canal.modo : null,
+      modoDoCanal: channel.existe ? channel.modo : null,
       pedido: { ...EMAIL, message_body: "  Olá! Passando para contar.  " },
     });
     expect(r).toEqual({
@@ -140,60 +140,60 @@ describe("decidirConteudo — campanha de E-MAIL (#3441)", () => {
     });
   });
 
-  it("(a) recusa assunto vazio, corpo vazio e os dois estouros — com motivo próprio", async () => {
-    const canal = await lerModoDoCanal(SEM_BANCO, "org", null);
-    const decidir = (pedido: Record<string, string | null>) =>
-      decidirConteudo(bancoDaContaResend("conectada"), {
+  it("(a) rejects empty subject, empty body and both size overflows with distinct reasons", async () => {
+    const channel = await lerModoDoCanal(WITHOUT_DATABASE, "org", null);
+    const decide = (request: Record<string, string | null>) =>
+      decidirConteudo(databaseOfAccountResend("conectada"), {
         organizationId: "org",
         channelSessionId: null,
         extras: [],
-        modoDoCanal: canal.existe ? canal.modo : null,
-        pedido,
+        modoDoCanal: channel.existe ? channel.modo : null,
+        pedido: request,
       });
 
-    await expect(decidir({ email_subject: "   ", message_body: "corpo" })).resolves.toMatchObject({
+    await expect(decide({ email_subject: "   ", message_body: "corpo" })).resolves.toMatchObject({
       ok: false,
       codigo: "campanha_email_assunto_vazio",
       status: 422,
     });
-    await expect(decidir({ email_subject: "assunto", message_body: "  " })).resolves.toMatchObject({
+    await expect(decide({ email_subject: "assunto", message_body: "  " })).resolves.toMatchObject({
       ok: false,
       codigo: "campanha_email_corpo_vazio",
     });
     await expect(
-      decidir({ email_subject: "a".repeat(LIMITE_DO_ASSUNTO_DO_EMAIL + 1), message_body: "corpo" }),
+      decide({ email_subject: "a".repeat(LIMITE_DO_ASSUNTO_DO_EMAIL + 1), message_body: "corpo" }),
     ).resolves.toMatchObject({ ok: false, codigo: "campanha_email_assunto_longo" });
     await expect(
-      decidir({ email_subject: "assunto", message_body: "b".repeat(LIMITE_DO_CORPO_DO_EMAIL + 1) }),
+      decide({ email_subject: "assunto", message_body: "b".repeat(LIMITE_DO_CORPO_DO_EMAIL + 1) }),
     ).resolves.toMatchObject({ ok: false, codigo: "campanha_email_corpo_longo" });
   });
 
-  it("(d) organização SEM conta Resend recebe recusa com motivo — nunca texto livre", async () => {
-    const canal = await lerModoDoCanal(SEM_BANCO, "org", null);
-    const r = await decidirConteudo(bancoDaContaResend("sem_conta"), {
+  it("(d) organization WITHOUT a Resend account gets a reasoned rejection, never free text", async () => {
+    const channel = await lerModoDoCanal(WITHOUT_DATABASE, "org", null);
+    const r = await decidirConteudo(databaseOfAccountResend("sem_conta"), {
       organizationId: "org",
       channelSessionId: null,
       extras: [],
-      modoDoCanal: canal.existe ? canal.modo : null,
+      modoDoCanal: channel.existe ? channel.modo : null,
       pedido: EMAIL,
     });
     expect(r).toMatchObject({ ok: false, codigo: "campanha_email_sem_conta", status: 409 });
   });
 
-  it("(d) conta que não pôde ser LIDA não é tratada como ausente", async () => {
-    const canal = await lerModoDoCanal(SEM_BANCO, "org", null);
-    const r = await decidirConteudo(bancoDaContaResend("indisponivel"), {
+  it("(d) UNREADABLE accounts are not treated as absent", async () => {
+    const channel = await lerModoDoCanal(WITHOUT_DATABASE, "org", null);
+    const r = await decidirConteudo(databaseOfAccountResend("indisponivel"), {
       organizationId: "org",
       channelSessionId: null,
       extras: [],
-      modoDoCanal: canal.existe ? canal.modo : null,
+      modoDoCanal: channel.existe ? channel.modo : null,
       pedido: EMAIL,
     });
     expect(r).toMatchObject({ ok: false, codigo: "campanha_email_conta_indisponivel", status: 503 });
   });
 
-  it("(b) WhatsApp continua recusando assunto — não regride", async () => {
-    const r = await decidirConteudo(SEM_BANCO, {
+  it("(b) WhatsApp still rejects subjects without regression", async () => {
+    const r = await decidirConteudo(WITHOUT_DATABASE, {
       ...base,
       modoDoCanal: "text",
       pedido: { message_body: "Oi", email_subject: "assunto de e-mail" },
@@ -201,17 +201,17 @@ describe("decidirConteudo — campanha de E-MAIL (#3441)", () => {
     expect(r).toMatchObject({ ok: false, codigo: "campanha_modo_do_canal", status: 422 });
   });
 
-  it("(e) a gravação recebe o conteúdo novo: modo email, assunto e corpo aparado", async () => {
-    const canal = await lerModoDoCanal(SEM_BANCO, "org", null);
-    const decisao = await decidirConteudo(bancoDaContaResend("conectada"), {
+  it("(e) write receives new content: email mode, subject and trimmed body", async () => {
+    const channel = await lerModoDoCanal(WITHOUT_DATABASE, "org", null);
+    const decision = await decidirConteudo(databaseOfAccountResend("conectada"), {
       organizationId: "org",
       channelSessionId: null,
       extras: [],
-      modoDoCanal: canal.existe ? canal.modo : null,
+      modoDoCanal: channel.existe ? channel.modo : null,
       pedido: { ...EMAIL, message_body: "  Olá! Passando para contar.  " },
     });
-    if (!decisao.ok) throw new Error("deveria ter passado");
-    expect(camposDeGravacao(decisao, "  Olá! Passando para contar.  ")).toEqual({
+    if (!decision.ok) throw new Error("deveria ter passado");
+    expect(camposDeGravacao(decision, "  Olá! Passando para contar.  ")).toEqual({
       message_body: "Olá! Passando para contar.",
       message_mode: "email",
       provider_template_name: null,
@@ -221,32 +221,32 @@ describe("decidirConteudo — campanha de E-MAIL (#3441)", () => {
     });
   });
 
-  it("e-mail não usa modelo nem rodízio de números", async () => {
-    const canal = await lerModoDoCanal(SEM_BANCO, "org", null);
-    const modoDoCanal = canal.existe ? canal.modo : null;
+  it("email uses neither templates nor number rotation", async () => {
+    const channel = await lerModoDoCanal(WITHOUT_DATABASE, "org", null);
+    const modeOfChannel = channel.existe ? channel.modo : null;
     await expect(
-      decidirConteudo(bancoDaContaResend("conectada"), {
+      decidirConteudo(databaseOfAccountResend("conectada"), {
         organizationId: "org",
         channelSessionId: null,
         extras: ["outro-numero"],
-        modoDoCanal,
+        modoDoCanal: modeOfChannel,
         pedido: EMAIL,
       }),
     ).resolves.toMatchObject({ ok: false, codigo: "campanha_modo_do_canal" });
     await expect(
-      decidirConteudo(bancoDaContaResend("conectada"), {
+      decidirConteudo(databaseOfAccountResend("conectada"), {
         organizationId: "org",
         channelSessionId: null,
         extras: [],
-        modoDoCanal,
+        modoDoCanal: modeOfChannel,
         pedido: { ...EMAIL, provider_template_name: "oferta" },
       }),
     ).resolves.toMatchObject({ ok: false, codigo: "campanha_modo_do_canal" });
   });
 });
 
-describe("decidirConteudo — a campanha por e-mail segue o módulo campanha_por_email (doc 305)", () => {
-  const pedidoDeEmail = (db: SupabaseClient) =>
+describe("decidirConteudo — email campaigns follow the campanha_por_email module (doc 305)", () => {
+  const emailRequest = (db: SupabaseClient) =>
     decidirConteudo(db, {
       organizationId: "org",
       channelSessionId: null,
@@ -255,18 +255,18 @@ describe("decidirConteudo — a campanha por e-mail segue o módulo campanha_por
       pedido: EMAIL,
     });
 
-  it("desligado: criar ou editar é recusado com código próprio, antes de ler a conta de envio", async () => {
+  it("disabled: create/edit rejected with a dedicated code before reading the sending account", async () => {
     vi.mocked(moduloLigado).mockClear();
     vi.mocked(moduloLigado).mockResolvedValueOnce(false);
-    // SEM_BANCO estoura em qualquer leitura: a recusa vem antes da conta Resend.
-    const r = await pedidoDeEmail(SEM_BANCO);
+
+    const r = await emailRequest(WITHOUT_DATABASE);
     expect(r).toMatchObject({ ok: false, codigo: "campanha_email_desligada", status: 404 });
     expect(vi.mocked(moduloLigado).mock.calls[0]![1]).toBe("campanha_por_email");
   });
 
-  it("desligado: a recusa vem antes da conferência de modo — a resposta não descreve o e-mail", async () => {
+  it("disabled: rejection precedes mode validation without describing email", async () => {
     vi.mocked(moduloLigado).mockResolvedValueOnce(false);
-    const r = await decidirConteudo(SEM_BANCO, {
+    const r = await decidirConteudo(WITHOUT_DATABASE, {
       organizationId: "org",
       channelSessionId: null,
       extras: [],
@@ -276,53 +276,53 @@ describe("decidirConteudo — a campanha por e-mail segue o módulo campanha_por
     expect(r).toMatchObject({ ok: false, codigo: "campanha_email_desligada" });
   });
 
-  it("ligado: a campanha de e-mail é aceita como no restante deste arquivo", async () => {
+  it("enabled: email campaign accepted as in the rest of this file", async () => {
     vi.mocked(moduloLigado).mockResolvedValueOnce(true);
-    const r = await pedidoDeEmail(bancoDaContaResend("conectada"));
+    const r = await emailRequest(databaseOfAccountResend("conectada"));
     expect(r).toMatchObject({ ok: true, modo: "email", colunas: { message_mode: "email" } });
   });
 
-  it("campanha de WhatsApp não pergunta pelo módulo, ligado ou não", async () => {
+  it("WhatsApp campaigns do not query module state", async () => {
     vi.mocked(moduloLigado).mockClear();
-    const r = await decidirConteudo(SEM_BANCO, { ...base, modoDoCanal: "text", pedido: { message_body: "Oi" } });
+    const r = await decidirConteudo(WITHOUT_DATABASE, { ...base, modoDoCanal: "text", pedido: { message_body: "Oi" } });
     expect(r).toMatchObject({ ok: true, modo: "text" });
     expect(moduloLigado).not.toHaveBeenCalled();
   });
 });
 
 describe("decidirVelocidade", () => {
-  // O número oficial cujo provedor faz broadcast, sem variável no modelo.
-  const oficial = { modo: "template" as const, transmissao: true, variaveis: {} };
 
-  it("rápida no número oficial passa; sem pedir, fica a que estava", () => {
-    expect(decidirVelocidade({ ...oficial, pedida: "rapida", atual: "gradual" })).toEqual({ ok: true, velocidade: "rapida" });
-    expect(decidirVelocidade({ ...oficial, pedida: undefined, atual: "rapida" })).toEqual({ ok: true, velocidade: "rapida" });
-    expect(decidirVelocidade({ ...oficial, pedida: undefined, atual: "gradual" })).toEqual({ ok: true, velocidade: "gradual" });
+  const official = { modo: "template" as const, transmissao: true, variaveis: {} };
+
+  it("fast mode passes on official numbers; omitted choice preserves existing speed", () => {
+    expect(decidirVelocidade({ ...official, pedida: "rapida", atual: "gradual" })).toEqual({ ok: true, velocidade: "rapida" });
+    expect(decidirVelocidade({ ...official, pedida: undefined, atual: "rapida" })).toEqual({ ok: true, velocidade: "rapida" });
+    expect(decidirVelocidade({ ...official, pedida: undefined, atual: "gradual" })).toEqual({ ok: true, velocidade: "gradual" });
   });
 
-  it("rápida ou broadcast pedidos num número por QR são recusados com o código e a frase", () => {
-    for (const pedida of ["rapida", "transmissao"] as const) {
-      const r = decidirVelocidade({ pedida, atual: "gradual", modo: "text", transmissao: false, variaveis: {} });
+  it("fast or broadcast on QR numbers is rejected with code and message", () => {
+    for (const requested of ["rapida", "transmissao"] as const) {
+      const r = decidirVelocidade({ pedida: requested, atual: "gradual", modo: "text", transmissao: false, variaveis: {} });
       expect(r).toMatchObject({ ok: false, codigo: "campanha_velocidade_do_canal", status: 422 });
     }
   });
 
-  it("campanha rápida ou por broadcast que troca para um número por QR volta a gradual em vez de travar no CHECK", () => {
-    for (const atual of ["rapida", "transmissao"] as const) {
+  it("fast/broadcast campaigns switching to QR numbers revert to gradual rather than failing the CHECK", () => {
+    for (const current of ["rapida", "transmissao"] as const) {
       expect(
-        decidirVelocidade({ pedida: undefined, atual, modo: "text", transmissao: false, variaveis: {} }),
+        decidirVelocidade({ pedida: undefined, atual: current, modo: "text", transmissao: false, variaveis: {} }),
       ).toEqual({ ok: true, velocidade: "gradual" });
     }
   });
 
-  it("broadcast passa no número que o faz, sem variável ou só com texto fixo", () => {
-    expect(decidirVelocidade({ ...oficial, pedida: "transmissao", atual: "gradual" })).toEqual({
+  it("broadcast passes on capable numbers with no variables or only fixed text", () => {
+    expect(decidirVelocidade({ ...official, pedida: "transmissao", atual: "gradual" })).toEqual({
       ok: true,
       velocidade: "transmissao",
     });
     expect(
       decidirVelocidade({
-        ...oficial,
+        ...official,
         pedida: "transmissao",
         atual: "gradual",
         variaveis: { "1": { kind: "fixed", value: "Cafeteira Elétrica" } },
@@ -330,23 +330,23 @@ describe("decidirVelocidade", () => {
     ).toEqual({ ok: true, velocidade: "transmissao" });
   });
 
-  it("broadcast com variável que muda por pessoa é recusado, e a frase nomeia a variável", () => {
+  it("broadcast with per-person variables is rejected with a message naming the variable", () => {
     const r = decidirVelocidade({
-      ...oficial,
+      ...official,
       pedida: "transmissao",
       atual: "gradual",
       variaveis: { "1": { kind: "contact_first_name" }, "2": { kind: "fixed", value: "Cafeteira" } },
     });
     expect(r).toMatchObject({ ok: false, codigo: "campanha_transmissao_variavel", status: 422 });
-    const frase = r.ok ? "" : fraseDaRecusa(r, (x) => x);
-    expect(frase).toContain("({{1}})");
-    expect(frase).not.toContain("{{2}}");
-    expect(frase).not.toContain("{variaveis}");
+    const sentence = r.ok ? "" : fraseDaRecusa(r, (x) => x);
+    expect(sentence).toContain("({{1}})");
+    expect(sentence).not.toContain("{{2}}");
+    expect(sentence).not.toContain("{variaveis}");
   });
 
-  it("trocar o modelo de uma campanha por broadcast para um com nome também é recusado", () => {
+  it("changing a broadcast template to one containing a name is also rejected", () => {
     const r = decidirVelocidade({
-      ...oficial,
+      ...official,
       pedida: undefined,
       atual: "transmissao",
       variaveis: { "1": { kind: "contact_name" } },
@@ -354,13 +354,13 @@ describe("decidirVelocidade", () => {
     expect(r).toMatchObject({ ok: false, codigo: "campanha_transmissao_variavel" });
   });
 
-  it("broadcast pedido num número oficial cujo provedor não o faz é recusado; a que estava vira rápida", () => {
-    const semTransmissao = { ...oficial, transmissao: false };
-    expect(decidirVelocidade({ ...semTransmissao, pedida: "transmissao", atual: "gradual" })).toMatchObject({
+  it("broadcast on an incapable official provider is rejected; existing broadcast becomes fast", () => {
+    const withoutBroadcast = { ...official, transmissao: false };
+    expect(decidirVelocidade({ ...withoutBroadcast, pedida: "transmissao", atual: "gradual" })).toMatchObject({
       ok: false,
       codigo: "campanha_velocidade_do_canal",
     });
-    expect(decidirVelocidade({ ...semTransmissao, pedida: undefined, atual: "transmissao" })).toEqual({
+    expect(decidirVelocidade({ ...withoutBroadcast, pedida: undefined, atual: "transmissao" })).toEqual({
       ok: true,
       velocidade: "rapida",
     });

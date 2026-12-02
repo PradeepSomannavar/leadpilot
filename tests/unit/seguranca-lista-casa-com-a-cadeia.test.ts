@@ -7,19 +7,19 @@ import {
   CONFERENCIA_DE_ENTRADA,
 } from "@/lib/ai/guardrails/lista-de-conferencia";
 
-const naCadeia = BEFORE_SEND_GATES.map((g) => g.name);
-const naTela = CONFERENCIAS_DE_SAIDA.map((c) => c.nome);
+const inChain = BEFORE_SEND_GATES.map((g) => g.name);
+const inScreen = CONFERENCIAS_DE_SAIDA.map((c) => c.nome);
 
-describe("a lista da tela casa com a cadeia que roda", () => {
-  it("as duas listas existem e não estão vazias — controle positivo", () => {
-    // Sem isto, um import que passasse a resolver para `undefined` deixaria as
-    // comparações abaixo comparando dois vazios: verde por não medir nada.
-    expect(naCadeia.length).toBeGreaterThan(5);
-    expect(naTela.length).toBe(naCadeia.length);
+describe("the list on the screen matches the chain that runs", () => {
+  it("both lists exist and are not empty — positive control", () => {
+
+
+    expect(inChain.length).toBeGreaterThan(5);
+    expect(inScreen.length).toBe(inChain.length);
   });
 
-  it("nenhuma conferência que RODA fica fora da tela", () => {
-    const invisiveis = naCadeia.filter((n) => !naTela.includes(n));
+  it("no conference that RODA is off screen", () => {
+    const invisiveis = inChain.filter((n) => !inScreen.includes(n));
     expect(
       invisiveis,
       "estas conferências acontecem e o dono do negócio não sabe — quando barrarem, " +
@@ -27,8 +27,8 @@ describe("a lista da tela casa com a cadeia que roda", () => {
     ).toEqual([]);
   });
 
-  it("nenhuma conferência da tela deixa de RODAR", () => {
-    const inventadas = naTela.filter((n) => !naCadeia.includes(n));
+  it("no screen conference stops ROTATING", () => {
+    const inventadas = inScreen.filter((n) => !inChain.includes(n));
     expect(
       inventadas,
       "a tela promete proteção que a cadeia não faz. Prometer e não fazer é pior " +
@@ -36,23 +36,23 @@ describe("a lista da tela casa com a cadeia que roda", () => {
     ).toEqual([]);
   });
 
-  it("a ORDEM é a mesma — ela é informação, não estética", () => {
-    expect(naTela).toEqual([...naCadeia]);
+  it("the ORDER is the same — it is information, not aesthetics", () => {
+    expect(inScreen).toEqual([...inChain]);
   });
 
-  it("a conferência de ENTRADA fica fora da lista de saída, de propósito", () => {
-    // Ela roda sobre o que o cliente escreveu, antes da cadeia. Misturá-la faria
-    // a ordem acima deixar de ser verdade.
-    expect(naCadeia).not.toContain(CONFERENCIA_DE_ENTRADA.nome);
+  it("the INPUT conference is left out of the output list, on purpose", () => {
+
+
+    expect(inChain).not.toContain(CONFERENCIA_DE_ENTRADA.nome);
   });
 
-  it("cada conferência diz o que protege, e as sem escolha dizem por quê", () => {
+  it("each conference says what it protects, and those without a choice say why", () => {
     for (const c of [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA]) {
       expect(c.rotulo.length, `${c.nome} sem rótulo`).toBeGreaterThan(10);
       expect(c.oQueProtege.length, `${c.nome} não diz o que protege`).toBeGreaterThan(30);
       if (c.escolha === null) {
-        // Sem esta linha, o que aparece na tela é uma proibição sem razão — e
-        // proibição sem razão é o que faz alguém procurar como contornar.
+
+
         expect(
           c.porQueNaoSeDesliga.length,
           `${c.nome} não pode ser desligada e não diz por quê`,
@@ -65,15 +65,15 @@ describe("a lista da tela casa com a cadeia que roda", () => {
     }
   });
 
-  it("as camadas configuráveis apontam para chaves que a tabela conhece", () => {
-    const declaradas = [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA]
+  it("configurable layers point to keys that the table knows", () => {
+    const declared = [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA]
       .map((c) => c.camada)
       .filter((c): c is NonNullable<typeof c> => c !== null);
 
-    expect(new Set(declaradas)).toEqual(new Set(CAMADAS_CONFIGURAVEIS));
+    expect(new Set(declared)).toEqual(new Set(CAMADAS_CONFIGURAVEIS));
 
-    // E o inverso: conferência COM escolha tem de declarar a camada, senão o
-    // interruptor não teria o que gravar.
+
+
     for (const c of [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA]) {
       if (c.escolha !== null) {
         expect(c.camada, `${c.nome} é configurável e não diz qual camada grava`).not.toBeNull();
@@ -83,13 +83,13 @@ describe("a lista da tela casa com a cadeia que roda", () => {
     }
   });
 
-  it("nenhum texto da tela carrega vocabulário interno", () => {
-    // Quem lê é dono de clínica. Repetir na tela de configuração o vocabulário
-    // que a conferência `internal_vocabulary` existe para barrar seria irônico.
+  it("no screen text loads internal vocabulary", () => {
+
+
     for (const c of [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA]) {
-      const texto = `${c.rotulo} ${c.oQueProtege} ${c.porQueNaoSeDesliga}`.toLowerCase();
+      const text = `${c.rotulo} ${c.oQueProtege} ${c.porQueNaoSeDesliga}`.toLowerCase();
       for (const jargao of ["gate", "before_send", "payload", "veto", "runtime", "_id"]) {
-        expect(texto, `jargão "${jargao}" no texto de ${c.nome}`).not.toContain(jargao);
+        expect(text, `jargão "${jargao}" no texto de ${c.nome}`).not.toContain(jargao);
       }
     }
   });

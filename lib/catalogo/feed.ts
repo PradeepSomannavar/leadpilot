@@ -2,12 +2,12 @@ import { MAXIMO_DE_FOTOS } from "@/lib/catalogo/fotos";
 import { parseCsv } from "@/lib/contacts/csv";
 import { precoParaCentavos } from "@/lib/schemas/produtos";
 
-/** A FONTE DE CATÁLOGO SINCRONIZADA — o feed da revenda vira PLANO de rodada. */
+
 
 export const FORMATOS_DO_FEED = ["json", "csv"] as const;
 export type FormatoDoFeed = (typeof FORMATOS_DO_FEED)[number];
 
-/** Os campos que o feed pode alimentar. `id_externo` é obrigatório em todo item. */
+
 export const CAMPOS_DO_FEED = [
   "id_externo",
   "nome",
@@ -18,13 +18,10 @@ export const CAMPOS_DO_FEED = [
 ] as const;
 export type CampoDoFeed = (typeof CAMPOS_DO_FEED)[number];
 
-/**
- * Campo do produto → chave do item no feed. O que não estiver mapeado usa os
- * apelidos abaixo, que são os nomes que os feeds de revenda realmente usam (em …
- */
+
 export type MapeamentoDoFeed = Partial<Record<CampoDoFeed, string>>;
 
-const APELIDOS: Record<CampoDoFeed, readonly string[]> = {
+const ALIASES: Record<CampoDoFeed, readonly string[]> = {
   id_externo: [
     "id_externo",
     "id externo",
@@ -61,7 +58,7 @@ const APELIDOS: Record<CampoDoFeed, readonly string[]> = {
   quantidade: ["quantidade", "estoque", "stock", "qty", "quantity", "cantidad", "existencias"],
 };
 
-/** O que já existe no catálogo da organização — o outro lado da comparação. */
+
 export interface ProdutoDoCatalogo {
   id: string;
   id_externo: string | null;
@@ -75,12 +72,12 @@ export interface ProdutoDoCatalogo {
 
 export interface ProdutoParaCriar {
   id_externo: string;
-  /** `codigo` é a identidade da tabela (`organization_id, codigo`), derivada do id externo. */
+
   codigo: string;
   nome: string;
   descricao: string | null;
   preco_cents: number;
-  /** URLs a baixar — `null` = o feed não falou de foto. */
+
   fotos: string[] | null;
   quantidade: number | null;
 }
@@ -89,7 +86,7 @@ export interface CamposDoProduto {
   nome?: string;
   descricao?: string;
   preco_cents?: number;
-  /** URLs a baixar e substituir, na ordem — só quando o feed trouxe foto. */
+
   fotos?: string[];
   quantidade?: number;
 }
@@ -98,7 +95,7 @@ export interface ProdutoParaAtualizar {
   id: string;
   id_externo: string;
   campos: CamposDoProduto;
-  /** Os nomes dos campos que mudaram — é o que a resposta mostra por item. */
+
   mudou: string[];
 }
 
@@ -109,7 +106,7 @@ export interface ProdutoParaDesativar {
 }
 
 export interface ErroDoItem {
-  /** O id externo quando existe; `#3` (posição no feed) quando é o que falta. */
+
   referencia: string;
   motivo: string;
 }
@@ -120,17 +117,11 @@ export interface PlanoDaRodada {
   desativar: ProdutoParaDesativar[];
   inalterados: number;
   errosPorItem: ErroDoItem[];
-  /**
-   * A rodada INTEIRA recusada pelas travas da desativação (feed sem nenhum item
-   * reconhecível, ou que desativaria mais da metade do que veio desta fonte). …
-   */
+
   recusa: string | null;
 }
 
-/**
- * O TETO PROPORCIONAL: uma leitura que desativaria MAIS DA METADE dos produtos
- * ativos vindos desta fonte é recusada inteira.
- */
+
 export const MINIMO_PARA_O_TETO = 10;
 
 export interface ResumoDoPlano {
@@ -141,22 +132,22 @@ export interface ResumoDoPlano {
   erros: number;
 }
 
-export function resumoDoPlano(plano: PlanoDaRodada): ResumoDoPlano {
+export function resumoDoPlano(plan: PlanoDaRodada): ResumoDoPlano {
   return {
-    criar: plano.criar.length,
-    atualizar: plano.atualizar.length,
-    desativar: plano.desativar.length,
-    inalterados: plano.inalterados,
-    erros: plano.errosPorItem.length,
+    criar: plan.criar.length,
+    atualizar: plan.atualizar.length,
+    desativar: plan.desativar.length,
+    inalterados: plan.inalterados,
+    erros: plan.errosPorItem.length,
   };
 }
 
-type Tradutor = (texto: string) => string;
-const semTraducao: Tradutor = (texto) => texto;
+type Translator = (text: string) => string;
+const withoutTranslation: Translator = (text) => text;
 
-/** NFD sem acento, caixa baixa, separador único: "ID Externo" = "id_externo". */
-function normalizarChave(texto: string): string {
-  return texto
+
+function normalizeKey(text: string): string {
+  return text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -164,41 +155,38 @@ function normalizarChave(texto: string): string {
     .replace(/^_+|_+$/g, "");
 }
 
-function campoDaChave(chave: string, mapeamento: MapeamentoDoFeed): CampoDoFeed | null {
-  const alvo = normalizarChave(chave);
-  for (const campo of CAMPOS_DO_FEED) {
-    const explicito = mapeamento[campo];
-    if (explicito !== undefined) {
-      if (normalizarChave(explicito) === alvo) return campo;
+function fieldOfKey(key: string, mapping: MapeamentoDoFeed): CampoDoFeed | null {
+  const target = normalizeKey(key);
+  for (const field of CAMPOS_DO_FEED) {
+    const explicit = mapping[field];
+    if (explicit !== undefined) {
+      if (normalizeKey(explicit) === target) return field;
       continue;
     }
-    if (APELIDOS[campo].some((apelido) => normalizarChave(apelido) === alvo)) return campo;
+    if (ALIASES[field].some((alias) => normalizeKey(alias) === target)) return field;
   }
   return null;
 }
 
-/** Texto de célula/item: espaços colapsados e sem sobra nas pontas. */
-function textoNormalizado(valor: unknown): string {
-  if (valor === null || valor === undefined) return "";
-  if (typeof valor === "object") return "";
-  return String(valor).replace(/\s+/g, " ").trim();
+
+function textNormalized(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "object") return "";
+  return String(value).replace(/\s+/g, " ").trim();
 }
 
-/** A chave de casamento: o id externo não diferencia maiúsculas, como o `codigo` da planilha. */
+
 export function chaveDoIdExterno(id: string): string {
   return id.trim().toLowerCase();
 }
 
-/**
- * O código do produto, derivado do id externo — `catalog_products.codigo` é
- * `text` sem teto, mas o resto do sistema (schema da API, planilha) trata 60 …
- */
-const LIMITE_DO_CODIGO = 60;
 
-function assinaturaDoTexto(texto: string): string {
+const CODE_LIMIT = 60;
+
+function signatureOfText(text: string): string {
   let h = 0x811c9dc5;
-  for (let i = 0; i < texto.length; i += 1) {
-    h ^= texto.charCodeAt(i);
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
     h = Math.imul(h, 0x01000193) >>> 0;
   }
   return h.toString(16).padStart(8, "0");
@@ -206,23 +194,23 @@ function assinaturaDoTexto(texto: string): string {
 
 export function codigoDoIdExterno(id: string): string {
   const base = id.replace(/\s+/g, " ").trim();
-  if (base.length <= LIMITE_DO_CODIGO) return base;
-  const corte = base.slice(0, LIMITE_DO_CODIGO - 9).trimEnd();
-  return `${corte}-${assinaturaDoTexto(base)}`;
+  if (base.length <= CODE_LIMIT) return base;
+  const cutoff = base.slice(0, CODE_LIMIT - 9).trimEnd();
+  return `${cutoff}-${signatureOfText(base)}`;
 }
 
-/** Os esquemas que o servidor consegue baixar. `data:`/`file:` morreriam longe do item. */
-const ESQUEMAS_DE_FOTO = new Set(["http:", "https:"]);
 
-/** As fotos do item, na ordem — ou a recusa do item. */
-function fotosDoItem(
-  valor: unknown,
-  t: Tradutor,
+const PHOTO_SCHEMAS = new Set(["http:", "https:"]);
+
+
+function photosOfItem(
+  value: unknown,
+  t: Translator,
 ): { ok: true; fotos: string[] | null } | { ok: false; motivo: string } {
-  const brutas = Array.isArray(valor)
-    ? valor.map((v) => textoNormalizado(v))
-    : textoNormalizado(valor).split("|").map((v) => v.trim());
-  const urls = brutas.filter((u) => u !== "");
+  const raw = Array.isArray(value)
+    ? value.map((v) => textNormalized(v))
+    : textNormalized(value).split("|").map((v) => v.trim());
+  const urls = raw.filter((u) => u !== "");
   if (urls.length === 0) return { ok: true, fotos: null };
 
   if (urls.length > MAXIMO_DE_FOTOS) {
@@ -241,7 +229,7 @@ function fotosDoItem(
     } catch {
       parsed = null;
     }
-    if (!parsed || !ESQUEMAS_DE_FOTO.has(parsed.protocol) || parsed.hostname === "") {
+    if (!parsed || !PHOTO_SCHEMAS.has(parsed.protocol) || parsed.hostname === "") {
       return {
         ok: false,
         motivo: t('photo not recognized ("{url}") — use the full address, starting with http:// or https://').replace(
@@ -254,42 +242,42 @@ function fotosDoItem(
   return { ok: true, fotos: urls };
 }
 
-/** Quantidade inteira não negativa; célula vazia = "o feed não falou de estoque". */
-function quantidadeDoItem(valor: unknown): { ok: true; quantidade: number | null } | { ok: false } {
-  const texto = textoNormalizado(valor);
-  if (texto === "") return { ok: true, quantidade: null };
-  if (!/^(?:\d+|\d{1,3}([., \u00a0])\d{3}(?:\1\d{3})*)$/.test(texto)) return { ok: false };
-  const numero = Number(texto.replace(/[., \u00a0]/g, ""));
-  if (!Number.isInteger(numero) || numero < 0 || numero > 2_147_483_647) return { ok: false };
-  return { ok: true, quantidade: numero };
+
+function quantityOfItem(value: unknown): { ok: true; quantidade: number | null } | { ok: false } {
+  const text = textNormalized(value);
+  if (text === "") return { ok: true, quantidade: null };
+  if (!/^(?:\d+|\d{1,3}([., \u00a0])\d{3}(?:\1\d{3})*)$/.test(text)) return { ok: false };
+  const number = Number(text.replace(/[., \u00a0]/g, ""));
+  if (!Number.isInteger(number) || number < 0 || number > 2_147_483_647) return { ok: false };
+  return { ok: true, quantidade: number };
 }
 
 export type LeituraDoFeed =
   | { ok: true; registros: Record<string, unknown>[]; formato: FormatoDoFeed }
   | { ok: false; motivo: string };
 
-/** As chaves do envelope que os feeds usam quando o topo não é a lista. */
+
 const ENVELOPES = ["itens", "items", "produtos", "products", "data"];
 
-/** O TEXTO do feed vira registros — e nada mais. */
-export function lerFeed(conteudo: string, formato: FormatoDoFeed): LeituraDoFeed {
-  const texto = conteudo.replace(/^\uFEFF/, "").trim();
-  if (texto === "") return { ok: false, motivo: "The feed is empty." };
 
-  if (formato === "json") {
-    let corpo: unknown;
+export function lerFeed(content: string, format: FormatoDoFeed): LeituraDoFeed {
+  const text = content.replace(/^\uFEFF/, "").trim();
+  if (text === "") return { ok: false, motivo: "The feed is empty." };
+
+  if (format === "json") {
+    let body: unknown;
     try {
-      corpo = JSON.parse(texto);
+      body = JSON.parse(text);
     } catch {
       return { ok: false, motivo: "The feed isn't valid JSON." };
     }
-    if (Array.isArray(corpo)) return { ok: true, registros: corpo as Record<string, unknown>[], formato };
-    if (corpo !== null && typeof corpo === "object") {
-      const envelope = corpo as Record<string, unknown>;
-      for (const chave of ENVELOPES) {
-        const lista = envelope[chave];
-        if (Array.isArray(lista)) {
-          return { ok: true, registros: lista as Record<string, unknown>[], formato };
+    if (Array.isArray(body)) return { ok: true, registros: body as Record<string, unknown>[], formato: format };
+    if (body !== null && typeof body === "object") {
+      const envelope = body as Record<string, unknown>;
+      for (const key of ENVELOPES) {
+        const list = envelope[key];
+        if (Array.isArray(list)) {
+          return { ok: true, registros: list as Record<string, unknown>[], formato: format };
         }
       }
     }
@@ -299,219 +287,216 @@ export function lerFeed(conteudo: string, formato: FormatoDoFeed): LeituraDoFeed
     };
   }
 
-  const linhas = parseCsv(texto).filter((linha) => linha.some((celula) => celula.trim() !== ""));
-  if (linhas.length === 0) return { ok: false, motivo: "The feed is empty." };
-  if (linhas.length === 1) return { ok: false, motivo: "The feed's CSV only has the header." };
+  const rows = parseCsv(text).filter((row) => row.some((cell) => cell.trim() !== ""));
+  if (rows.length === 0) return { ok: false, motivo: "The feed is empty." };
+  if (rows.length === 1) return { ok: false, motivo: "The feed's CSV only has the header." };
 
-  const cabecalho = linhas[0]!;
-  const registros: Record<string, unknown>[] = [];
-  for (let i = 1; i < linhas.length; i += 1) {
-    const linha = linhas[i]!;
-    const registro: Record<string, unknown> = {};
-    cabecalho.forEach((titulo, coluna) => {
-      const chave = titulo.trim();
-      if (chave !== "") registro[chave] = linha[coluna] ?? "";
+  const header = rows[0]!;
+  const records: Record<string, unknown>[] = [];
+  for (let i = 1; i < rows.length; i += 1) {
+    const row = rows[i]!;
+    const record: Record<string, unknown> = {};
+    header.forEach((title, column) => {
+      const key = title.trim();
+      if (key !== "") record[key] = row[column] ?? "";
     });
-    registros.push(registro);
+    records.push(record);
   }
-  return { ok: true, registros, formato };
+  return { ok: true, registros: records, formato: format };
 }
 
-interface OpcoesDoPlano {
+interface PlanOptions {
   existentes: readonly ProdutoDoCatalogo[];
   mapeamento?: MapeamentoDoFeed;
-  t?: Tradutor;
+  t?: Translator;
 }
 
-/** REGISTROS + o que já existe ⇒ o plano da rodada. */
-export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPlano): PlanoDaRodada {
-  const t = opcoes.t ?? semTraducao;
-  const mapeamento = opcoes.mapeamento ?? {};
 
-  const porChave = new Map<string, ProdutoDoCatalogo>();
-  for (const produto of opcoes.existentes) {
-    if (produto.id_externo === null) continue;
-    porChave.set(chaveDoIdExterno(produto.id_externo), produto);
+export function planejarRodada(records: readonly unknown[], options: PlanOptions): PlanoDaRodada {
+  const t = options.t ?? withoutTranslation;
+  const mapping = options.mapeamento ?? {};
+
+  const byKey = new Map<string, ProdutoDoCatalogo>();
+  for (const product of options.existentes) {
+    if (product.id_externo === null) continue;
+    byKey.set(chaveDoIdExterno(product.id_externo), product);
   }
 
-  const plano: PlanoDaRodada = { criar: [], atualizar: [], desativar: [], inalterados: 0, errosPorItem: [], recusa: null };
-  /**
-   * Todo id que o feed TROUXE, mesmo o do item recusado por preço ilegível: o
-   * produto continua no feed, então desativá-lo seria mentir sobre o estoque.
-   */
-  const vistosNoFeed = new Set<string>();
+  const plan: PlanoDaRodada = { criar: [], atualizar: [], desativar: [], inalterados: 0, errosPorItem: [], recusa: null };
 
-  registros.forEach((registro, indice) => {
-    const posicao = `#${indice + 1}`;
-    if (registro === null || typeof registro !== "object" || Array.isArray(registro)) {
-      plano.errosPorItem.push({ referencia: posicao, motivo: t("the feed item isn't an object") });
+  const seenInFeed = new Set<string>();
+
+  records.forEach((record, index) => {
+    const position = `#${index + 1}`;
+    if (record === null || typeof record !== "object" || Array.isArray(record)) {
+      plan.errosPorItem.push({ referencia: position, motivo: t("the feed item isn't an object") });
       return;
     }
 
-    const campos = new Map<CampoDoFeed, unknown>();
-    for (const [chave, valor] of Object.entries(registro as Record<string, unknown>)) {
-      const campo = campoDaChave(chave, mapeamento);
-      // A PRIMEIRA coluna que casa vale: duas colunas no mesmo posto é feed
-      // torto, e escolher a última faria a resposta depender da ordem das chaves.
-      if (campo && !campos.has(campo)) campos.set(campo, valor);
+    const fields = new Map<CampoDoFeed, unknown>();
+    for (const [key, value] of Object.entries(record as Record<string, unknown>)) {
+      const field = fieldOfKey(key, mapping);
+
+
+      if (field && !fields.has(field)) fields.set(field, value);
     }
 
-    const idExterno = textoNormalizado(campos.get("id_externo"));
-    if (idExterno === "") {
-      plano.errosPorItem.push({
-        referencia: posicao,
+    const externalId = textNormalized(fields.get("id_externo"));
+    if (externalId === "") {
+      plan.errosPorItem.push({
+        referencia: position,
         motivo: t("item without an external id — the feed needs an identifier column"),
       });
       return;
     }
 
-    const chave = chaveDoIdExterno(idExterno);
-    if (vistosNoFeed.has(chave)) {
-      plano.errosPorItem.push({
-        referencia: idExterno,
-        motivo: t('external id repeated in the feed ("{id}") — only the first one counts').replace("{id}", () => idExterno),
+    const key = chaveDoIdExterno(externalId);
+    if (seenInFeed.has(key)) {
+      plan.errosPorItem.push({
+        referencia: externalId,
+        motivo: t('external id repeated in the feed ("{id}") — only the first one counts').replace("{id}", () => externalId),
       });
       return;
     }
-    vistosNoFeed.add(chave);
+    seenInFeed.add(key);
 
-    const nome = textoNormalizado(campos.get("nome"));
-    if (nome === "") {
-      plano.errosPorItem.push({ referencia: idExterno, motivo: t("item without a product name") });
+    const name = textNormalized(fields.get("nome"));
+    if (name === "") {
+      plan.errosPorItem.push({ referencia: externalId, motivo: t("item without a product name") });
       return;
     }
 
-    const precoBruto = textoNormalizado(campos.get("preco"));
-    const preco_cents = precoParaCentavos(precoBruto);
-    if (preco_cents === null) {
-      plano.errosPorItem.push({
-        referencia: idExterno,
-        motivo: t('price not recognized ("{valor}") — write it like this: 5.499,00').replace("{valor}", () => precoBruto),
+    const rawPrice = textNormalized(fields.get("preco"));
+    const price_cents = precoParaCentavos(rawPrice);
+    if (price_cents === null) {
+      plan.errosPorItem.push({
+        referencia: externalId,
+        motivo: t('price not recognized ("{valor}") — write it like this: 5.499,00').replace("{valor}", () => rawPrice),
       });
       return;
     }
 
-    const fotos = fotosDoItem(campos.get("fotos"), t);
-    if (!fotos.ok) {
-      plano.errosPorItem.push({ referencia: idExterno, motivo: fotos.motivo });
+    const photos = photosOfItem(fields.get("fotos"), t);
+    if (!photos.ok) {
+      plan.errosPorItem.push({ referencia: externalId, motivo: photos.motivo });
       return;
     }
 
-    const quantidade = quantidadeDoItem(campos.get("quantidade"));
-    if (!quantidade.ok) {
-      plano.errosPorItem.push({
-        referencia: idExterno,
+    const quantity = quantityOfItem(fields.get("quantidade"));
+    if (!quantity.ok) {
+      plan.errosPorItem.push({
+        referencia: externalId,
         motivo: t('invalid quantity ("{valor}") — use a whole number').replace(
           "{valor}",
-          () => textoNormalizado(campos.get("quantidade")),
+          () => textNormalized(fields.get("quantidade")),
         ),
       });
       return;
     }
 
-    const descricao = textoNormalizado(campos.get("descricao"));
-    const atual = porChave.get(chave);
+    const description = textNormalized(fields.get("descricao"));
+    const current = byKey.get(key);
 
-    if (!atual) {
-      plano.criar.push({
-        id_externo: idExterno,
-        codigo: codigoDoIdExterno(idExterno),
-        nome,
-        descricao: descricao === "" ? null : descricao,
-        preco_cents,
-        fotos: fotos.fotos,
-        quantidade: quantidade.quantidade,
+    if (!current) {
+      plan.criar.push({
+        id_externo: externalId,
+        codigo: codigoDoIdExterno(externalId),
+        nome: name,
+        descricao: description === "" ? null : description,
+        preco_cents: price_cents,
+        fotos: photos.fotos,
+        quantidade: quantity.quantidade,
       });
       return;
     }
 
-    // Preço já está em centavos; foto é comparada com a ordem (a primeira é a
-    // capa); descrição vazia no feed não apaga a que a tela escreveu.
-    const camposNovos: CamposDoProduto = {};
-    const mudou: string[] = [];
 
-    if (atual.nome !== nome) {
-      camposNovos.nome = nome;
-      mudou.push("nome");
+
+    const fieldsNew: CamposDoProduto = {};
+    const changed: string[] = [];
+
+    if (current.nome !== name) {
+      fieldsNew.nome = name;
+      changed.push("nome");
     }
-    if (descricao !== "" && (atual.descricao ?? "") !== descricao) {
-      camposNovos.descricao = descricao;
-      mudou.push("descricao");
+    if (description !== "" && (current.descricao ?? "") !== description) {
+      fieldsNew.descricao = description;
+      changed.push("descricao");
     }
-    if (atual.preco_cents !== preco_cents) {
-      camposNovos.preco_cents = preco_cents;
-      mudou.push("preco_cents");
+    if (current.preco_cents !== price_cents) {
+      fieldsNew.preco_cents = price_cents;
+      changed.push("preco_cents");
     }
-    if (fotos.fotos !== null) {
-      const atuais = atual.fotos ?? [];
-      const iguais = atuais.length === fotos.fotos.length && atuais.every((foto, i) => foto === fotos.fotos![i]);
-      if (!iguais) {
-        camposNovos.fotos = fotos.fotos;
-        mudou.push("fotos");
+    if (photos.fotos !== null) {
+      const currentLocal = current.fotos ?? [];
+      const equal = currentLocal.length === photos.fotos.length && currentLocal.every((photo, i) => photo === photos.fotos![i]);
+      if (!equal) {
+        fieldsNew.fotos = photos.fotos;
+        changed.push("fotos");
       }
     }
-    if (quantidade.quantidade !== null && atual.quantidade !== quantidade.quantidade) {
-      camposNovos.quantidade = quantidade.quantidade;
-      mudou.push("quantidade");
+    if (quantity.quantidade !== null && current.quantidade !== quantity.quantidade) {
+      fieldsNew.quantidade = quantity.quantidade;
+      changed.push("quantidade");
     }
 
-    /** Produto que VOLTOU ao feed: reativar é parte de "atualizar". */
-    const reativar = atual.ativo === false;
-    if (reativar) mudou.push("ativo");
 
-    if (mudou.length === 0) {
-      plano.inalterados += 1;
+    const reactivate = current.ativo === false;
+    if (reactivate) changed.push("ativo");
+
+    if (changed.length === 0) {
+      plan.inalterados += 1;
       return;
     }
 
-    plano.atualizar.push({
-      id: atual.id,
-      id_externo: idExterno,
-      campos: camposNovos,
-      mudou,
+    plan.atualizar.push({
+      id: current.id,
+      id_externo: externalId,
+      campos: fieldsNew,
+      mudou: changed,
     });
 
   });
 
-  // Só o que é DESTA fonte e está ATIVO: produto manual (`id_externo` nulo) não
-  // é do feed, e o que já está desativado não tem o que desativar de novo.
-  const ativos = [...porChave.values()].filter((produto) => produto.ativo);
-  if (vistosNoFeed.size === 0) {
-    if (ativos.length > 0) {
-      plano.recusa = t("the feed didn't bring any recognizable item — no product was deactivated");
+
+
+  const active = [...byKey.values()].filter((product) => product.ativo);
+  if (seenInFeed.size === 0) {
+    if (active.length > 0) {
+      plan.recusa = t("the feed didn't bring any recognizable item — no product was deactivated");
     }
-    return plano;
+    return plan;
   }
-  for (const produto of ativos) {
-    if (vistosNoFeed.has(chaveDoIdExterno(produto.id_externo!))) continue;
-    plano.desativar.push({ id: produto.id, id_externo: produto.id_externo!, nome: produto.nome });
+  for (const product of active) {
+    if (seenInFeed.has(chaveDoIdExterno(product.id_externo!))) continue;
+    plan.desativar.push({ id: product.id, id_externo: product.id_externo!, nome: product.nome });
   }
-  if (ativos.length >= MINIMO_PARA_O_TETO && plano.desativar.length * 2 > ativos.length) {
-    plano.recusa = t(
+  if (active.length >= MINIMO_PARA_O_TETO && plan.desativar.length * 2 > active.length) {
+    plan.recusa = t(
       "the feed would deactivate {quantidade} of {total} active products, more than half — nothing was applied. Check the feed; to discontinue those products, deactivate them on the Products screen",
     )
-      .replace("{quantidade}", String(plano.desativar.length))
-      .replace("{total}", String(ativos.length));
-    plano.desativar = [];
+      .replace("{quantidade}", String(plan.desativar.length))
+      .replace("{total}", String(active.length));
+    plan.desativar = [];
   }
 
-  return plano;
+  return plan;
 }
 
 export type ResultadoDoPlanejamento = { ok: true; plano: PlanoDaRodada } | { ok: false; motivo: string };
 
-/** O atalho da rota e do cron: texto do feed direto para o plano. */
+
 export function planejarFeed(
-  entrada: { conteudo: string; formato: FormatoDoFeed } & OpcoesDoPlano,
+  entry: { conteudo: string; formato: FormatoDoFeed } & PlanOptions,
 ): ResultadoDoPlanejamento {
-  const leitura = lerFeed(entrada.conteudo, entrada.formato);
-  if (!leitura.ok) return { ok: false, motivo: leitura.motivo };
+  const reading = lerFeed(entry.conteudo, entry.formato);
+  if (!reading.ok) return { ok: false, motivo: reading.motivo };
   return {
     ok: true,
-    plano: planejarRodada(leitura.registros, {
-      existentes: entrada.existentes,
-      mapeamento: entrada.mapeamento,
-      t: entrada.t,
+    plano: planejarRodada(reading.registros, {
+      existentes: entry.existentes,
+      mapeamento: entry.mapeamento,
+      t: entry.t,
     }),
   };
 }

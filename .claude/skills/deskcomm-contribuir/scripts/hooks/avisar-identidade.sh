@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# avisar-identidade.sh — o crédito do commit é da pessoa, não da máquina.
+# avisar-identidade.sh — the credit for the commit goes to the person, not the machine.
 #
-# Commits feitos direto numa VPS saem assinados como `root@vps-…`, e o GitHub não
-# associa isso a conta nenhuma: o trabalho não aparece no perfil de quem fez, e o
-# .mailmap do repo só corrige com prova. Aviso, não bloqueio — o commit é válido;
-# só o crédito é que se perde. Sai sempre com 0.
+# Commits made directly on a VPS are attributed to `root@vps-…`, which GitHub
+# cannot associate with an account: the work is missing from the author's profile,
+# and the repository's .mailmap only corrects attribution with evidence. A
+# warning, not a blocker — the commit is valid; only credit is lost. Always exits with 0.
 set -uo pipefail
 
 nome="$(git config user.name 2>/dev/null || true)"

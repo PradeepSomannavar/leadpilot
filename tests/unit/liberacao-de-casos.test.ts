@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const erroDeLog = vi.fn();
-vi.mock("@/lib/logger", () => ({ logger: { error: (...args: unknown[]) => erroDeLog(...args) } }));
+const errorOfLog = vi.fn();
+vi.mock("@/lib/logger", () => ({ logger: { error: (...args: unknown[]) => errorOfLog(...args) } }));
 
 import {
   avisoDeVazioDeCasos,
@@ -10,69 +10,69 @@ import {
   LIBERACAO_INDEFINIDA,
 } from "@/lib/ai/cases/liberacao-de-casos";
 
-function clienteFalso(tabelas: Record<string, { data: unknown; error: { message: string } | null }>) {
+function customerFalse(tables: Record<string, { data: unknown; error: { message: string } | null }>) {
   return {
-    from(tabela: string) {
-      let resposta = tabelas[tabela] ?? { data: [], error: null };
-      const cadeia = {
-        select: () => cadeia,
-        eq: () => cadeia,
-        is: (coluna: string, valor: unknown) => {
-          if (Array.isArray(resposta.data)) {
-            resposta = {
-              ...resposta,
-              data: resposta.data.filter((linha) => (linha as Record<string, unknown>)[coluna] === valor),
+    from(table: string) {
+      let answer = tables[table] ?? { data: [], error: null };
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        is: (column: string, value: unknown) => {
+          if (Array.isArray(answer.data)) {
+            answer = {
+              ...answer,
+              data: answer.data.filter((row) => (row as Record<string, unknown>)[column] === value),
             };
           }
-          return cadeia;
+          return chain;
         },
-        then: (resolve: (valor: unknown) => void) => resolve(resposta),
+        then: (resolve: (value: unknown) => void) => resolve(answer),
       };
-      return cadeia;
+      return chain;
     },
   } as unknown as SupabaseClient;
 }
 
-function agente(id: string, publicado: string | null = null, arquivado = false) {
-  return { id, published_version_id: publicado, archived_at: arquivado ? "2026-01-01T00:00:00Z" : null };
+function agent(id: string, published: string | null = null, archived = false) {
+  return { id, published_version_id: published, archived_at: archived ? "2026-01-01T00:00:00Z" : null };
 }
 
-function versao(id: string, agentId: string, status: string, ligada: boolean) {
-  return { id, agent_id: agentId, status, cases_enabled: ligada };
+function version(id: string, agentId: string, status: string, enabled: boolean) {
+  return { id, agent_id: agentId, status, cases_enabled: enabled };
 }
 
 const ADMIN = { podeVerAgente: true, podeEditar: true };
-const GESTOR = { podeVerAgente: true, podeEditar: false };
-const ATENDENTE = { podeVerAgente: false, podeEditar: false };
+const MANAGER = { podeVerAgente: true, podeEditar: false };
+const ATTENDANT = { podeVerAgente: false, podeEditar: false };
 
-describe("lerLiberacaoDeCasos — quem consegue abrir caso nesta organização", () => {
-  it("um agente publicado com a chave ligada basta: a fila pode receber caso", async () => {
-    const client = clienteFalso({
-      ai_agents: { data: [agente("a1", "v1"), agente("a2", "v2")], error: null },
+describe("readLiberacaoDeCasos — who can open a case in this organization", () => {
+  it("a published agent with the key turned on is enough: the queue can receive if", async () => {
+    const client = customerFalse({
+      ai_agents: { data: [agent("a1", "v1"), agent("a2", "v2")], error: null },
       ai_agent_versions: {
-        data: [versao("v1", "a1", "published", false), versao("v2", "a2", "published", true)],
+        data: [version("v1", "a1", "published", false), version("v2", "a2", "published", true)],
         error: null,
       },
     });
 
-    const liberacao = await lerLiberacaoDeCasos(client, "org-1");
+    const release = await lerLiberacaoDeCasos(client, "org-1");
 
-    expect(liberacao.estado).toBe("ligada");
-    // E isso vira AUSÊNCIA de aviso: não se manda ligar o que já está ligado.
-    expect(avisoDeVazioDeCasos(liberacao, ADMIN)).toBeNull();
+    expect(release.estado).toBe("ligada");
+
+    expect(avisoDeVazioDeCasos(release, ADMIN)).toBeNull();
   });
 
-  it("todos desligados: desligada, com o agente único como alvo do link direto", async () => {
-    const client = clienteFalso({
-      ai_agents: { data: [agente("a1", "v1")], error: null },
-      ai_agent_versions: { data: [versao("v1", "a1", "published", false)], error: null },
+  it("all off: Off, with the single agent as the direct link target", async () => {
+    const client = customerFalse({
+      ai_agents: { data: [agent("a1", "v1")], error: null },
+      ai_agent_versions: { data: [version("v1", "a1", "published", false)], error: null },
     });
 
-    const liberacao = await lerLiberacaoDeCasos(client, "org-1");
-    const aviso = avisoDeVazioDeCasos(liberacao, ADMIN);
+    const release = await lerLiberacaoDeCasos(client, "org-1");
+    const notice = avisoDeVazioDeCasos(release, ADMIN);
 
-    expect(liberacao).toMatchObject({ estado: "desligada", rascunhoLigado: false, agenteUnicoId: "a1", agentes: 1 });
-    expect(aviso).toEqual({
+    expect(release).toMatchObject({ estado: "desligada", rascunhoLigado: false, agenteUnicoId: "a1", agentes: 1 });
+    expect(notice).toEqual({
       motivo: "chave_desligada",
       href: "/app/ai/agents/a1#cases_enabled",
       alvo: "agente",
@@ -80,85 +80,85 @@ describe("lerLiberacaoDeCasos — quem consegue abrir caso nesta organização",
     });
   });
 
-  it("vários agentes desligados: o link vai para a lista, não para um escolhido a dedo", async () => {
-    const client = clienteFalso({
-      ai_agents: { data: [agente("a1", "v1"), agente("a2", "v2")], error: null },
+  it("multiple agents disconnected: link goes to the list, not a handpicked one", async () => {
+    const client = customerFalse({
+      ai_agents: { data: [agent("a1", "v1"), agent("a2", "v2")], error: null },
       ai_agent_versions: {
-        data: [versao("v1", "a1", "published", false), versao("v2", "a2", "published", false)],
+        data: [version("v1", "a1", "published", false), version("v2", "a2", "published", false)],
         error: null,
       },
     });
 
-    const aviso = avisoDeVazioDeCasos(await lerLiberacaoDeCasos(client, "org-1"), ADMIN);
+    const notice = avisoDeVazioDeCasos(await lerLiberacaoDeCasos(client, "org-1"), ADMIN);
 
-    expect(aviso).toMatchObject({ motivo: "chave_desligada", alvo: "lista", href: "/app/ai/agents" });
+    expect(notice).toMatchObject({ motivo: "chave_desligada", alvo: "lista", href: "/app/ai/agents" });
   });
 
-  it("ligada só no RASCUNHO: falta publicar (conselho diferente de 'ligue a chave')", async () => {
-    const client = clienteFalso({
-      ai_agents: { data: [agente("a1", "v1")], error: null },
+  it("only connected in the DRAFT: it remains to be published (advice other than 'turn on the key')", async () => {
+    const client = customerFalse({
+      ai_agents: { data: [agent("a1", "v1")], error: null },
       ai_agent_versions: {
-        data: [versao("v1", "a1", "published", false), versao("v2", "a1", "draft", true)],
+        data: [version("v1", "a1", "published", false), version("v2", "a1", "draft", true)],
         error: null,
       },
     });
 
-    const liberacao = await lerLiberacaoDeCasos(client, "org-1");
+    const release = await lerLiberacaoDeCasos(client, "org-1");
 
-    expect(liberacao.estado).toBe("desligada");
-    expect(liberacao.rascunhoLigado).toBe(true);
-    expect(avisoDeVazioDeCasos(liberacao, ADMIN)?.motivo).toBe("falta_publicar");
+    expect(release.estado).toBe("desligada");
+    expect(release.rascunhoLigado).toBe(true);
+    expect(avisoDeVazioDeCasos(release, ADMIN)?.motivo).toBe("falta_publicar");
   });
 
-  it("agente arquivado não conta: nem o publicado dele, nem o rascunho dele", async () => {
-    const client = clienteFalso({
-      ai_agents: { data: [agente("a1", "v1", true), agente("a2", "v2")], error: null },
+  it("archived agent does not count: neither his published nor his draft", async () => {
+    const client = customerFalse({
+      ai_agents: { data: [agent("a1", "v1", true), agent("a2", "v2")], error: null },
       ai_agent_versions: {
-        data: [versao("v1", "a1", "published", true), versao("v2", "a2", "published", false)],
+        data: [version("v1", "a1", "published", true), version("v2", "a2", "published", false)],
         error: null,
       },
     });
 
-    const liberacao = await lerLiberacaoDeCasos(client, "org-1");
+    const release = await lerLiberacaoDeCasos(client, "org-1");
 
-    expect(liberacao.estado).toBe("desligada");
-    expect(liberacao.agenteUnicoId).toBe("a2");
+    expect(release.estado).toBe("desligada");
+    expect(release.agenteUnicoId).toBe("a2");
   });
 
-  it("organização sem agente: motivo próprio, em vez de acusar uma chave que não existe", async () => {
-    const client = clienteFalso({
+  it("agentless organization: own motive, instead of accusing a key that doesn't exist", async () => {
+    const client = customerFalse({
       ai_agents: { data: [], error: null },
       ai_agent_versions: { data: [], error: null },
     });
 
-    const aviso = avisoDeVazioDeCasos(await lerLiberacaoDeCasos(client, "org-1"), ADMIN);
+    const notice = avisoDeVazioDeCasos(await lerLiberacaoDeCasos(client, "org-1"), ADMIN);
 
-    expect(aviso?.motivo).toBe("sem_agente");
+    expect(notice?.motivo).toBe("sem_agente");
   });
 
-  it("erro de leitura não vira acusação: indefinida, nenhum aviso e rastro no log", async () => {
-    erroDeLog.mockClear();
-    const client = clienteFalso({
+  it("reading error does not become an accusation: undefined, no warning and trace in the log", async () => {
+    errorOfLog.mockClear();
+    const client = customerFalse({
       ai_agents: { data: null, error: { message: "relation does not exist" } },
     });
 
-    const liberacao = await lerLiberacaoDeCasos(client, "org-1");
+    const release = await lerLiberacaoDeCasos(client, "org-1");
 
-    expect(liberacao).toEqual(LIBERACAO_INDEFINIDA);
-    expect(avisoDeVazioDeCasos(liberacao, ADMIN)).toBeNull();
-    expect(erroDeLog).toHaveBeenCalledTimes(1);
+    expect(release).toEqual(LIBERACAO_INDEFINIDA);
+    expect(avisoDeVazioDeCasos(release, ADMIN)).toBeNull();
+    expect(errorOfLog).toHaveBeenCalledTimes(1);
   });
 
-  it("papel sem acesso à tela do agente não recebe link (seria 403 disfarçado de ajuda)", async () => {
-    const client = clienteFalso({
-      ai_agents: { data: [agente("a1", "v1")], error: null },
-      ai_agent_versions: { data: [versao("v1", "a1", "published", false)], error: null },
+  it("paper without access to the agent's screen does not receive a link (it would be 403 disguised as help)", async () => {
+    const client = customerFalse({
+      ai_agents: { data: [agent("a1", "v1")], error: null },
+      ai_agent_versions: { data: [version("v1", "a1", "published", false)], error: null },
     });
 
-    const liberacao = await lerLiberacaoDeCasos(client, "org-1");
+    const release = await lerLiberacaoDeCasos(client, "org-1");
 
-    expect(avisoDeVazioDeCasos(liberacao, ATENDENTE)).toMatchObject({ href: null, podeEditar: false });
-    expect(avisoDeVazioDeCasos(liberacao, GESTOR)).toMatchObject({
+    expect(avisoDeVazioDeCasos(release, ATTENDANT)).toMatchObject({ href: null, podeEditar: false });
+    expect(avisoDeVazioDeCasos(release, MANAGER)).toMatchObject({
       href: "/app/ai/agents/a1#cases_enabled",
       podeEditar: false,
     });

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-/** O `audit()` real fala com o Supabase do ambiente; aqui as deps o substituem. */
+
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 import type { ContatoDoAparelho } from "@/lib/channels";
@@ -18,40 +18,40 @@ const pool = new pg.Pool({
 });
 
 const ORG = "3432a000-0000-4000-8000-00000000000a";
-const CONTATO_APAGADO = "3432a000-2222-4000-8000-000000000001";
-const MEMBRO = "3432a000-1111-4000-8000-000000000001";
-const SESSAO = "3432a000-3333-4000-8000-000000000001";
-/** Como o número está GRAVADO na ficha antes da anonimização. */
-const TELEFONE = "5531988887777";
-const TELEFONE_ENTREGUE = "553188887777";
+const CONTACTAPAGADO = "3432a000-2222-4000-8000-000000000001";
+const MEMBER = "3432a000-1111-4000-8000-000000000001";
+const SESSION = "3432a000-3333-4000-8000-000000000001";
+
+const PHONE = "5531988887777";
+const PHONE_DELIVERED = "553188887777";
 
 const { client } = meetPgSupabase(pool);
 
-/** Todas as grafias do número — a pergunta e a contagem usam a mesma lista. */
-const VARIANTES = [...new Set([...phoneLookupVariants(TELEFONE_ENTREGUE), `+${TELEFONE}`])];
 
-async function contarFichasComONumero(): Promise<number> {
+const VARIANTS = [...new Set([...phoneLookupVariants(PHONE_DELIVERED), `+${PHONE}`])];
+
+async function countRecordsWithNumber(): Promise<number> {
   const r = await pool.query(
     `select count(*)::int as n from public.contacts
       where organization_id = $1 and phone_number = any($2::text[])`,
-    [ORG, VARIANTES],
+    [ORG, VARIANTS],
   );
   return (r.rows[0] as { n: number }).n;
 }
 
-/** A ficha do titular continua no acervo, anonimizada e sem telefone. */
-async function fichaAnonimizadaEstaLa(): Promise<boolean> {
+
+async function recordAnonymizedIsLa(): Promise<boolean> {
   const r = await pool.query(
     `select (is_anonymized and phone_number is null) as ok
        from public.contacts where id = $1`,
-    [CONTATO_APAGADO],
+    [CONTACTAPAGADO],
   );
   return (r.rows[0] as { ok: boolean } | undefined)?.ok === true;
 }
 
-async function nenhumaFichaComONumero(): Promise<void> {
-  expect(await contarFichasComONumero()).toBe(0);
-  expect(await fichaAnonimizadaEstaLa()).toBe(true);
+async function noneRecordWithNumber(): Promise<void> {
+  expect(await countRecordsWithNumber()).toBe(0);
+  expect(await recordAnonymizedIsLa()).toBe(true);
 }
 
 beforeAll(async () => {
@@ -65,13 +65,13 @@ beforeAll(async () => {
     `insert into public.contacts (id, organization_id, name, phone_number)
      values ($1, $2, 'Titular Apagado', $3)
      on conflict (id) do nothing`,
-    [CONTATO_APAGADO, ORG, `+${TELEFONE}`],
+    [CONTACTAPAGADO, ORG, `+${PHONE}`],
   );
-  // O gesto do titular: a cascata zera o telefone, apaga os extras e grava a
-  // marca de apagamento (que é o que as duas portas perguntam).
+
+
   await pool.query(`select public.fn_lgpd_cascade_redact_contact($1, $2, gen_random_uuid());`, [
     ORG,
-    CONTATO_APAGADO,
+    CONTACTAPAGADO,
   ]);
 });
 
@@ -79,103 +79,103 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("o número apagado a pedido não volta por nenhuma das duas portas", () => {
-  it("ponto de partida: o número não existe em ficha viva e a ficha anonimizada ficou", async () => {
-    await nenhumaFichaComONumero();
-    // A pré-leitura da agenda não tem o que achar — é por isso que ela precisa
-    // da pergunta: sem ela, o upsert insere.
-    const sobrou = await pool.query(
+describe("the number erased upon request does not return through either door", () => {
+  it("starting point: the number does not exist in a live record and the anonymized record was", async () => {
+    await noneRecordWithNumber();
+
+
+    const remained = await pool.query(
       `select count(*)::int as n from public.contact_phones
         where organization_id = $1 and phone_number = any($2::text[])`,
-      [ORG, VARIANTES],
+      [ORG, VARIANTS],
     );
-    expect((sobrou.rows[0] as { n: number }).n).toBe(0);
+    expect((remained.rows[0] as { n: number }).n).toBe(0);
   });
 
-  it("sem a pergunta, o upsert RECRIA a ficha — é a pergunta que fecha a porta", async () => {
-    const criado = await pool.query(
+  it("without the question, the upsert RECREATES the form — it is the question that closes the door", async () => {
+    const created = await pool.query(
       `select public.fn_upsert_wa_contact(
          p_org => $1, p_kind => 'phone', p_phone => $2, p_lid => null,
          p_chat_id => $3, p_notify => null) as id`,
-      [ORG, `+${TELEFONE_ENTREGUE}`, `${TELEFONE_ENTREGUE}@c.us`],
+      [ORG, `+${PHONE_DELIVERED}`, `${PHONE_DELIVERED}@c.us`],
     );
-    expect((criado.rows[0] as { id: string }).id).toBeTruthy();
-    expect(await contarFichasComONumero()).toBe(1);
-    // Volta ao ponto de partida: o resto do arquivo mede as portas, não a RPC solta.
+    expect((created.rows[0] as { id: string }).id).toBeTruthy();
+    expect(await countRecordsWithNumber()).toBe(1);
+
     await pool.query(
       `delete from public.contacts where organization_id = $1 and phone_number = any($2::text[])`,
-      [ORG, VARIANTES],
+      [ORG, VARIANTS],
     );
-    await nenhumaFichaComONumero();
+    await noneRecordWithNumber();
   });
 
-  it("porta da coexistência (smb_app_state_sync): ignora, e não cria ficha", async () => {
-    const evento: AppContactSyncEvent = {
+  it("coexistence port (smb_app_state_sync): ignores, and does not create token", async () => {
+    const event: AppContactSyncEvent = {
       kind: "app_contact_sync",
       wabaId: "waba-3432",
       phoneNumberId: "phone-3432",
-      phone: TELEFONE_ENTREGUE,
+      phone: PHONE_DELIVERED,
       name: "Ana Souza",
       action: "add",
     };
 
-    const r = await ingestMetaAppContactSync(client, evento, {
+    const r = await ingestMetaAppContactSync(client, event, {
       organizationId: ORG,
-      channelSessionId: SESSAO,
+      channelSessionId: SESSION,
     });
 
     expect(r).toEqual({ status: "ignored", reason: "titular_apagado_a_pedido" });
-    await nenhumaFichaComONumero();
+    await noneRecordWithNumber();
   });
 
-  it("porta da agenda do celular: ignora, e não cria ficha", async () => {
-    const contatoDoAparelho: ContatoDoAparelho = {
-      id: `${TELEFONE_ENTREGUE}@c.us`,
+  it("cell phone calendar port: ignores, and does not create record", async () => {
+    const contactOfDevice: ContatoDoAparelho = {
+      id: `${PHONE_DELIVERED}@c.us`,
       name: "Ana Souza",
       pushname: null,
       isMyContact: true,
       isWAContact: true,
       isMe: false,
     };
-    const deps = criarDepsDeAgenda(client, async () => [contatoDoAparelho]);
+    const deps = criarDepsDeAgenda(client, async () => [contactOfDevice]);
 
-    const resumo = await sincronizarAgendaDoCelular(
+    const summary = await sincronizarAgendaDoCelular(
       {
         ...deps,
-        // O `audit()` real escreve pelo client de serviço do ambiente; o que
-        // interessa aqui é o resumo, e ele é o mesmo objeto.
+
+
         audit: async () => undefined,
       },
       {
         organizationId: ORG,
         session: "sessao-3432",
-        actorUserId: MEMBRO,
+        actorUserId: MEMBER,
         requestId: randomUUID(),
       },
     );
 
-    expect(resumo.importados).toBe(0);
-    expect(resumo.ignorados).toBe(1);
-    // A pergunta foi feita ANTES de qualquer escrita: nada foi para a fila do upsert.
-    expect(resumo.erros).toBe(0);
-    await nenhumaFichaComONumero();
+    expect(summary.importados).toBe(0);
+    expect(summary.ignorados).toBe(1);
+
+    expect(summary.erros).toBe(0);
+    await noneRecordWithNumber();
   });
 
-  it("as duas portas fazem a MESMA pergunta, e ela responde sim nas duas grafias", async () => {
-    // Porta fechada: a pergunta unitária.
+  it("both doors ask the SAME question, and she answers yes in both spellings", async () => {
+
     const unitaria = await pool.query(
       `select public.fn_titular_apagado_a_pedido($1, $2, null) as apagado`,
-      [ORG, `+${TELEFONE_ENTREGUE}`],
+      [ORG, `+${PHONE_DELIVERED}`],
     );
     expect((unitaria.rows[0] as { apagado: boolean }).apagado).toBe(true);
-    // Porta nova: a pergunta em lote, com as duas grafias do mesmo número.
-    const lote = await pool.query(
+
+    const batch = await pool.query(
       `select public.fn_titulares_apagados_a_pedido($1, $2::text[]) as apagados`,
-      [ORG, VARIANTES],
+      [ORG, VARIANTS],
     );
-    expect([...(lote.rows[0] as { apagados: string[] }).apagados].sort()).toEqual(
-      [...VARIANTES].sort(),
+    expect([...(batch.rows[0] as { apagados: string[] }).apagados].sort()).toEqual(
+      [...VARIANTS].sort(),
     );
-    expect(canonicalPhoneBR(`+${TELEFONE_ENTREGUE}`)).toBe(`+${TELEFONE}`);
+    expect(canonicalPhoneBR(`+${PHONE_DELIVERED}`)).toBe(`+${PHONE}`);
   });
 });

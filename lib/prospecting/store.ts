@@ -67,10 +67,8 @@ export interface Campaign {
   next_send_at: Date;
   created_at: Date;
   error: string | null;
-  /** O NÚMERO DE WHATSAPP DESTA CAMPANHA (issue #3896). */
   channel_session_id: string | null;
 
-  /** DESDE QUANDO ESTA CAMPANHA ESPERA O CANAL VOLTAR AO `WORKING` (issue #3073). */
   channel_down_since: Date | null;
 }
 export interface Candidate {
@@ -94,9 +92,7 @@ export async function withProspectingLock<T>(
   fn: (db: pg.PoolClient) => Promise<T>,
 ): Promise<T> {
   const db = await pool.connect();
-  // #2624: um cliente que falhou aqui NÃO pode voltar ao pool — sem erro, o
-  // pg-pool o reempresta com o pg_advisory_unlock pendente e o lock fica preso …
-  let erroNaTransacao: Error | undefined;
+  let errorInTransaction: Error | undefined;
   let locked = false;
   try {
     locked =
@@ -113,19 +109,17 @@ export async function withProspectingLock<T>(
       );
     return await fn(db);
   } catch (err) {
-    erroNaTransacao = err instanceof Error ? err : new Error(String(err));
+    errorInTransaction = err instanceof Error ? err : new Error(String(err));
     throw err;
   } finally {
-    let erroNoUnlock: Error | undefined;
+    let errorInUnlock: Error | undefined;
     try {
       if (locked)
         await db.query("select pg_advisory_unlock(hashtextextended($1,0))", [`prospecting:${org}`]);
     } catch (unlockErr) {
-      // #2624: o unlock falhou. O lock de sessão só morre junto com a conexão,
-      // então o cliente é liberado COM erro — o pg-pool chama _remove e o …
-      erroNoUnlock = unlockErr instanceof Error ? unlockErr : new Error(String(unlockErr));
+      errorInUnlock = unlockErr instanceof Error ? unlockErr : new Error(String(unlockErr));
     }
-    db.release(erroNaTransacao ?? erroNoUnlock);
+    db.release(errorInTransaction ?? errorInUnlock);
   }
 }
 export async function credential(db: pg.Pool | pg.PoolClient, admin: SupabaseClient, org: string) {
@@ -149,11 +143,9 @@ export async function configureCredential(
   org: string,
   key: string,
 ) {
-  // A régua é a DO PROVEDOR ESCOLHIDO (#1758). Sem escolha nenhuma, `apify`
-  // responde com a MESMA validação de sempre — `users/me`, mesma URL, mesmo …
   await validarCredencialDaOrganizacao(pool, org, key);
-  // #2942: o `local-http` NÃO tem segredo por organização — a URL do engine
-  // vem da INSTALAÇÃO (`PROSPECTING_LOCAL_HTTP_URL`).
+  // #2942: `local-http` has NO organization secret — the engine URL
+  // comes from the INSTALLATION (`PROSPECTING_LOCAL_HTTP_URL`).
   if (!(await provedorExigeCredencialDaOrganizacao(pool, org))) return;
   const encrypted = await encryptWebhookSecret(admin, key);
   if (!encrypted)
@@ -176,10 +168,8 @@ export async function createSearch(
       [org, requestId],
     );
     if (prior.rows[0]) return prior.rows[0];
-    // O provedor é ESCOLHA desta organização (#1758) e resolve-se ANTES de
-    // qualquer escrita:
-    const provedor = await provedorDaOrganizacao(db, org);
-    // A credencial só é exigida de quem tem segredo POR ORGANIZAÇÃO:
+    const providerLocal = await provedorDaOrganizacao(db, org);
+    // A credential is required only for providers with an ORGANIZATION secret:
     const key = (await provedorExigeCredencialDaOrganizacao(db, org))
       ? await credential(db, admin, org)
       : "";
@@ -189,8 +179,7 @@ export async function createSearch(
     );
     const campaign = rows[0]!;
     try {
-      // O idioma da organização: o rubro e o endereço voltam na língua de quem vai abordar.
-      const run = await provedor.startSearch(key, search, {
+      const run = await providerLocal.startSearch(key, search, {
         idioma: await idiomaDaOrganizacao(db, org),
       });
       await db.query(
@@ -217,48 +206,40 @@ export async function createSearch(
     ).rows[0]!;
   });
 }
-/**
- * O ÚNICO lugar onde um candidato entra na base — a busca do provedor e a planilha passam
- * por aqui, para não nascer a segunda verdade sobre "como um candidato é gravado".
- */
 export async function gravarCandidatos(
   db: pg.PoolClient,
   org: string,
   campaignId: string,
   prospects: Prospect[],
 ): Promise<{ inseridos: number; classesPuras: Record<string, number> }> {
-  let inseridos = 0;
-  const classesPuras: Record<string, number> = {};
-  const agoraIso = new Date().toISOString();
+  let insertedItems = 0;
+  const pureClasses: Record<string, number> = {};
+  const nowIso = new Date().toISOString();
   for (const p of prospects) {
-    const puro = vereditoPuro(p.website, agoraIso);
-    const data = puro ? { ...p, site: puro } : p;
+    const pure = vereditoPuro(p.website, nowIso);
+    const data = pure ? { ...p, site: pure } : p;
     const result = await db.query(
       "insert into prospecting_candidates(organization_id,campaign_id,place_id,phone,data) values($1,$2,$3,$4,$5) on conflict do nothing",
       [org, campaignId, p.key, p.phone, data],
     );
-    const gravou = result.rowCount ?? 0;
-    inseridos += gravou;
-    if (gravou > 0 && puro) {
-      classesPuras[puro.classe] = (classesPuras[puro.classe] ?? 0) + 1;
+    const saved = result.rowCount ?? 0;
+    insertedItems += saved;
+    if (saved > 0 && pure) {
+      pureClasses[pure.classe] = (pureClasses[pure.classe] ?? 0) + 1;
     }
   }
-  return { inseridos, classesPuras };
+  return { inseridos: insertedItems, classesPuras: pureClasses };
 }
 export async function synchronizeSearch(db: pg.PoolClient, admin: SupabaseClient, c: Campaign) {
   if (!c.run_id) return;
-  // Campanha importada de planilha nasce `succeeded` e sem `run_id`; este ponto não a alcança,
-  // mas o tipo da união exige o guard para ler `limit`.
   if ("origem" in c.search) return;
-  // A escolha ATUAL desta organização (#1758), relida a cada tick — e não
-  // necessariamente o provedor que lançou esta execução:
-  const provedor = await provedorDaOrganizacao(db, c.organization_id);
-  // Como em `createSearch`: só quem tem segredo POR ORGANIZAÇÃO busca a
-  // credencial aqui (#2942, `local-http` lê a URL da instalação).
+  const providerLocal2 = await provedorDaOrganizacao(db, c.organization_id);
+  // As in `createSearch`: only providers with an ORGANIZATION secret look up the
+  // credential here (#2942, `local-http` reads the installation URL).
   const key = (await provedorExigeCredencialDaOrganizacao(db, c.organization_id))
     ? await credential(db, admin, c.organization_id)
     : "";
-  const run = await provedor.readSearch(key, c.run_id);
+  const run = await providerLocal2.readSearch(key, c.run_id);
   if (["FAILED", "ABORTED", "TIMED-OUT"].includes(run.status)) {
     await db.query(
       "update prospecting_campaigns set search_status='failed',error=$3,updated_at=now() where organization_id=$1 and id=$2",
@@ -269,23 +250,23 @@ export async function synchronizeSearch(db: pg.PoolClient, admin: SupabaseClient
   if (run.status !== "SUCCEEDED") return;
   const dataset = run.defaultDatasetId ?? c.dataset_id;
   if (!dataset) throw new ProspectingError("Search completed with no result available.");
-  const items = await provedor.readResults(key, dataset, c.search.limit);
-  let invalidos = 0;
-  const validos: Prospect[] = [];
+  const items = await providerLocal2.readResults(key, dataset, c.search.limit);
+  let invalidItems = 0;
+  const validItems: Prospect[] = [];
   for (const item of items) {
     const p = normalizeProspect(item);
-    if (!p) invalidos++;
-    else validos.push(p);
+    if (!p) invalidItems++;
+    else validItems.push(p);
   }
   let inserted = 0;
-  let classesPuras: Record<string, number> = {};
+  let pureClassesLocal: Record<string, number> = {};
   await db.query("begin");
   try {
-    ({ inseridos: inserted, classesPuras } = await gravarCandidatos(
+    ({ inseridos: inserted, classesPuras: pureClassesLocal } = await gravarCandidatos(
       db,
       c.organization_id,
       c.id,
-      validos,
+      validItems,
     ));
     await db.query(
       "update prospecting_campaigns set search_status='succeeded',dataset_id=$3,cost_usd=$4,result_count=$5,skipped_count=$6,error=null,updated_at=now() where organization_id=$1 and id=$2",
@@ -303,8 +284,6 @@ export async function synchronizeSearch(db: pg.PoolClient, admin: SupabaseClient
     await db.query("rollback");
     throw error;
   }
-  // Funil de descarte (spec 24): inválidos + duplicados (já na base) + classes
-  // puras do enriquecimento.
   if (items.length > 0) {
     void audit({
       action: "prospecting.search_completed",
@@ -316,15 +295,14 @@ export async function synchronizeSearch(db: pg.PoolClient, admin: SupabaseClient
         campaign_id: c.id,
         total: items.length,
         inseridos: inserted,
-        duplicados: items.length - invalidos - inserted,
-        invalidos,
-        classes_puras: classesPuras,
+        duplicados: items.length - invalidItems - inserted,
+        invalidos: invalidItems,
+        classes_puras: pureClassesLocal,
       },
       requestId: `prospecting:search:${c.id}`,
     });
   }
 }
-/** O que o operador informa ao importar; o resto da `BuscaDaPlanilha` é fixo (`origem`). */
 export type CamposDaImportacao = Omit<BuscaDaPlanilha, "origem">;
 
 export interface ResultadoDaImportacao {
@@ -333,28 +311,25 @@ export interface ResultadoDaImportacao {
   ja_na_base: number;
   classesPuras: Record<string, number>;
   repetida: boolean;
-  /** Quem ficou de fora, com o motivo — a mesma lista da prévia. */
   fora: LinhaExcluida[];
   resumo: Record<MotivoDeExclusao, number>;
   total_linhas: number;
 }
 
-/** O mínimo do `pg` que a prévia usa: serve o `Pool` (rota) e o `PoolClient` (dentro do lock). */
-type Consulta = {
+type Query = {
   query<R extends pg.QueryResultRow = pg.QueryResultRow>(
     sql: string,
     params?: unknown[],
   ): Promise<pg.QueryResult<R>>;
 };
 
-/** OS TELEFONES DA PLANILHA QUE JÁ SÃO CONTATO DO CRM — nas duas tabelas e nas duas grafias. */
-async function telefonesQueSaoContato(
-  db: Consulta,
+async function phonesThatAreContact(
+  db: Query,
   org: string,
   phones: string[],
 ): Promise<Set<string>> {
-  const variantes = [...new Set(phones.flatMap((p) => phoneLookupVariants(p)))];
-  if (variantes.length === 0) return new Set();
+  const variants = [...new Set(phones.flatMap((p) => phoneLookupVariants(p)))];
+  if (variants.length === 0) return new Set();
   const { rows } = await db.query<{ phone: string }>(
     `select c.phone_number as phone
        from contacts c
@@ -366,15 +341,14 @@ async function telefonesQueSaoContato(
        join contacts c on c.id = cp.contact_id and c.organization_id = cp.organization_id
       where cp.organization_id = $1 and cp.phone_number = any($2::text[])
         and c.is_merged_into is null`,
-    [org, variantes],
+    [org, variants],
   );
-  const conhecidos = new Set(rows.map((r) => r.phone));
-  return new Set(phones.filter((p) => phoneLookupVariants(p).some((v) => conhecidos.has(v))));
+  const knownLocal = new Set(rows.map((r) => r.phone));
+  return new Set(phones.filter((p) => phoneLookupVariants(p).some((v) => knownLocal.has(v))));
 }
 
-/** OS TELEFONES QUE FORAM APAGADOS A PEDIDO DO TITULAR (supressão da LGPD). */
-async function telefonesSuprimidos(
-  db: Consulta,
+async function phonesSuppressedItems(
+  db: Query,
   org: string,
   phones: string[],
 ): Promise<Set<string>> {
@@ -393,78 +367,74 @@ async function telefonesSuprimidos(
   return new Set(rows.map((r) => r.phone));
 }
 
-/** A PRÉVIA: o que entra e o que fica de fora, com o motivo de cada exclusão. */
 export async function previaDaPlanilha(
-  db: Consulta,
+  db: Query,
   org: string,
-  planilha: LeituraComMotivos,
+  spreadsheet: LeituraComMotivos,
 ): Promise<PreviaDaImportacao> {
-  const phones = planilha.candidatos.map((c) => c.prospect.phone);
-  const [contatos, suprimidos] = await Promise.all([
-    telefonesQueSaoContato(db, org, phones),
-    telefonesSuprimidos(db, org, phones),
+  const phones = spreadsheet.candidatos.map((c) => c.prospect.phone);
+  const [contacts, suppressedItems] = await Promise.all([
+    phonesThatAreContact(db, org, phones),
+    phonesSuppressedItems(db, org, phones),
   ]);
-  return montarPrevia(planilha, { contatos, suprimidos });
+  return montarPrevia(spreadsheet, { contatos: contacts, suprimidos: suppressedItems });
 }
 
-/** Cria a campanha a partir da planilha já lida e validada (`lerPlanilhaDeProspeccao`). */
 export async function importarPlanilha(
   pool: pg.Pool,
   org: string,
   requestId: string,
-  campos: CamposDaImportacao,
-  planilha: LeituraComMotivos,
+  fields: CamposDaImportacao,
+  spreadsheetLocal: LeituraComMotivos,
 ): Promise<ResultadoDaImportacao> {
   return withProspectingLock(pool, org, async (db) => {
     const prior = await db.query<Campaign & { result_count: number | null; skipped_count: number | null }>(
       "select * from prospecting_campaigns where organization_id=$1 and request_id=$2",
       [org, requestId],
     );
-    const existente = prior.rows[0];
-    if (existente) {
+    const existingLocal = prior.rows[0];
+    if (existingLocal) {
       return {
-        campaign: existente,
-        inseridos: existente.result_count ?? 0,
-        ja_na_base: existente.skipped_count ?? 0,
+        campaign: existingLocal,
+        inseridos: existingLocal.result_count ?? 0,
+        ja_na_base: existingLocal.skipped_count ?? 0,
         classesPuras: {},
         repetida: true,
         fora: [],
         resumo: resumoVazio(),
-        total_linhas: (existente.result_count ?? 0) + (existente.skipped_count ?? 0),
+        total_linhas: (existingLocal.result_count ?? 0) + (existingLocal.skipped_count ?? 0),
       };
     }
-    const previa = await previaDaPlanilha(db, org, planilha);
-    const search: BuscaDaPlanilha = { origem: "importacao", ...campos };
+    const preview = await previaDaPlanilha(db, org, spreadsheetLocal);
+    const search: BuscaDaPlanilha = { origem: "importacao", ...fields };
     await db.query("begin");
     try {
       const { rows } = await db.query<Campaign>(
         "insert into prospecting_campaigns(organization_id,request_id,name,search,search_status) values($1,$2,$3,$4,'succeeded') returning *",
-        [org, requestId, campos.name, search],
+        [org, requestId, fields.name, search],
       );
       const campaign = rows[0]!;
-      const { inseridos, classesPuras } = await gravarCandidatos(
+      const { inseridos: insertedItemsLocal, classesPuras: pureClassesLocal2 } = await gravarCandidatos(
         db,
         org,
         campaign.id,
-        previa.entram.map((c) => c.prospect),
+        preview.entram.map((c) => c.prospect),
       );
-      // `skipped_count` é toda linha lida que não entrou: as que a prévia já explicava e a que
-      // o `unique` de telefone/identificador barrou (reimportação da mesma lista).
-      const foraDaBase = previa.total_linhas - inseridos;
+      const outsideOfBase = preview.total_linhas - insertedItemsLocal;
       await db.query(
         "update prospecting_campaigns set result_count=$3,skipped_count=$4,updated_at=now() where organization_id=$1 and id=$2",
-        [org, campaign.id, inseridos, foraDaBase],
+        [org, campaign.id, insertedItemsLocal, outsideOfBase],
       );
       await db.query("commit");
       return {
         campaign,
-        inseridos,
-        ja_na_base: foraDaBase,
-        classesPuras,
+        inseridos: insertedItemsLocal,
+        ja_na_base: outsideOfBase,
+        classesPuras: pureClassesLocal2,
         repetida: false,
-        fora: previa.fora,
-        resumo: motivosDe(previa.fora),
-        total_linhas: previa.total_linhas,
+        fora: preview.fora,
+        resumo: motivosDe(preview.fora),
+        total_linhas: preview.total_linhas,
       };
     } catch (error) {
       await db.query("rollback");
@@ -472,76 +442,68 @@ export async function importarPlanilha(
     }
   });
 }
-/** A SESSÃO VAI VOLTAR SOZINHA? */
-function canalReconectando(status: string): boolean {
+function channelReconnecting(status: string): boolean {
   return status === "STARTING" || status === "STOPPED";
 }
 
-/** A FRASE DA ATIVAÇÃO E DA RETOMADA — UMA SÓ, porque a origem é uma só (issue #3073). */
 export const MSG_CANAL_RECONECTANDO =
   "The outgoing connection is reconnecting. Try again in a moment.";
 
-/** A RECUSA DO CANAL QUE NÃO VOLTA SOZINHO — e o motivo do TETO do adiamento. */
 export const MSG_CANAL_DESCONECTADO =
   "The outgoing connection is disconnected and needs to be reconnected before the campaign continues.";
 
-/** AS DUAS CAUSAS DO "O AGENTE AINDA NÃO SERVE" — SEPARADAS (issue #4118). */
 export type FaltaDoAgentePublicado = { causa: "ferramenta" | "funil"; frase: string };
 
-/** O id da ferramenta que a campanha precisa para mover o negócio de etapa. */
 export const FERRAMENTA_DE_MOVER_NEGOCIO = "crm_move_lead_stage";
 
 export function faltasDoAgentePublicado(
   agent: { tool_ids?: string[] | null; pipeline_ids?: string[] | null },
-  funil: { id: string; name: string | null },
+  pipeline: { id: string; name: string | null },
 ): FaltaDoAgentePublicado[] {
-  const faltas: FaltaDoAgentePublicado[] = [];
+  const absences: FaltaDoAgentePublicado[] = [];
   if (!agent.tool_ids?.includes(FERRAMENTA_DE_MOVER_NEGOCIO))
-    faltas.push({
+    absences.push({
       causa: "ferramenta",
       frase:
         'The published agent can\'t move opportunities between stages. Turn on "Move opportunity between stages" in the agent\'s "Organizes the system" tab.',
     });
-  if (!agent.pipeline_ids?.includes(funil.id))
-    faltas.push({
+  if (!agent.pipeline_ids?.includes(pipeline.id))
+    absences.push({
       causa: "funil",
-      frase: funil.name
-        ? `The published agent doesn't have access to the pipeline "${funil.name}". Check that pipeline in "Organizes the system" › "Which deals it can work on".`
+      frase: pipeline.name
+        ? `The published agent doesn't have access to the pipeline "${pipeline.name}". Check that pipeline in "Organizes the system" › "Which deals it can work on".`
         : 'The published agent doesn\'t have access to this campaign\'s pipeline. Check that pipeline in "Organizes the system" › "Which deals it can work on".',
     });
-  return faltas;
+  return absences;
 }
 
-/** O FECHO QUE FALA DA VERSÃO PUBLICADA — uma vez, depois das faltas. */
 export const FECHO_DA_VERSAO_PUBLICADA =
   "The campaign uses the agent's published version: the adjustment only applies after publishing.";
 
 export function mensagemDoAgenteIncompleto(
-  faltas: readonly FaltaDoAgentePublicado[],
+  absencesLocal: readonly FaltaDoAgentePublicado[],
 ): string {
-  return [...faltas.map((f) => f.frase), FECHO_DA_VERSAO_PUBLICADA].join(" ");
+  return [...absencesLocal.map((f) => f.frase), FECHO_DA_VERSAO_PUBLICADA].join(" ");
 }
 
-/** O TEXTO DA SAÍDA NO IDIOMA DA INSTALAÇÃO (#4370). */
-async function validarTextoDaSaidaNoIdioma(
+async function validateTextOfOutputInLanguage(
   db: pg.PoolClient,
   org: string,
-  texto: string | undefined,
+  text: string | undefined,
 ): Promise<void> {
-  const proprio = (texto ?? "").trim();
-  // Vazio é o contrato: usa a frase padrão, e nada há para recusar.
-  if (proprio === "") return;
-  const idioma = await idiomaDaOrganizacao(db, org);
-  const problema = problemaNoTextoDaSaidaNoIdioma(proprio, idioma);
-  if (problema === null) return;
-  if (problema === "sem_palavra")
+  const own = (text ?? "").trim();
+  if (own === "") return;
+  const language = await idiomaDaOrganizacao(db, org);
+  const problem = problemaNoTextoDaSaidaNoIdioma(own, language);
+  if (problem === null) return;
+  if (problem === "sem_palavra")
     throw new ProspectingError(
-      `The stop option's text must contain "${palavraDeSaida(idioma)}", the word the person replies with to opt out on this installation.`,
+      `The stop option's text must contain "${palavraDeSaida(language)}", the word the person replies with to opt out on this installation.`,
       422,
       "campanha",
     );
   throw new ProspectingError(
-    problema === "longo"
+    problem === "longo"
       ? `The stop option's text has up to ${TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA} characters.`
       : "The stop option's text can't have a link.",
     422,
@@ -551,11 +513,9 @@ async function validarTextoDaSaidaNoIdioma(
 
 export async function validateConfig(db: pg.PoolClient, org: string, input: CampaignConfig) {
   const config = campaignConfigSchema.parse(input);
-  await validarTextoDaSaidaNoIdioma(db, org, config.texto_da_saida);
-  // A MÍDIA DA ABORDAGEM (#4581) é um arquivo que JÁ EXISTE — e tem de ser DESTA
-  // organização.
-  const midia = config.midia_da_abordagem;
-  if (midia && !isMediaPathInOrganization(midia.storage_path, org))
+  await validateTextOfOutputInLanguage(db, org, config.texto_da_saida);
+  const media = config.midia_da_abordagem;
+  if (media && !isMediaPathInOrganization(media.storage_path, org))
     throw new ProspectingError(
       "The outreach media must be a file from this organization. Choose the file again.",
       422,
@@ -568,9 +528,7 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
     )
   ).rows[0];
   if (!agent) throw new ProspectingError("Choose a published agent in automatic operation.");
-  // O NOME do funil só é buscado quando ele é a causa: o operador lê "Clínicas de
-  // Sorocaba", não um uuid — e a frase é a única coisa que ele tem para achar a …
-  const funilDaCampanha = agent.pipeline_ids?.includes(config.pipeline_id)
+  const pipelineOfCampaign = agent.pipeline_ids?.includes(config.pipeline_id)
     ? null
     : ((
         await db.query<{ name: string }>(
@@ -578,22 +536,20 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
           [org, config.pipeline_id],
         )
       ).rows[0] ?? null);
-  const faltas = faltasDoAgentePublicado(agent, {
+  const absencesLocal2 = faltasDoAgentePublicado(agent, {
     id: config.pipeline_id,
-    name: funilDaCampanha?.name ?? null,
+    name: pipelineOfCampaign?.name ?? null,
   });
-  if (faltas.length)
+  if (absencesLocal2.length)
     throw new ProspectingError(
-      mensagemDoAgenteIncompleto(faltas),
+      mensagemDoAgenteIncompleto(absencesLocal2),
       422,
       "campanha",
-      // O código de wire: a tela usa `details.agent_id` para oferecer o link
-      // direto do agente.
       "prospecting_agent_incompleto",
       {
         agent_id: config.agent_id,
         pipeline_id: config.pipeline_id,
-        faltando: faltas.map((f) => f.causa),
+        faltando: absencesLocal2.map((f) => f.causa),
       },
     );
   const channel = (
@@ -602,8 +558,6 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
       [org, config.channel_session_id],
     )
   ).rows[0];
-  // TRÊS MOTIVOS MUITO DIFERENTES, TRÊS RECUSAS DIFERENTES. Antes os três caíam
-  // na MESMA mensagem e no MESMO escopo `campanha` — que é o escopo que o tick …
   if (!channel)
     throw new ProspectingError(
       "The chosen connection doesn't exist in this organization or was archived. Choose an active connection for this campaign.",
@@ -612,12 +566,9 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
     throw new ProspectingError(
       "This connection requires an approved template and isn't part of this campaign yet. Choose a connection that allows starting text conversations.",
     );
-  // O ÚNICO dos três que NÃO é defeito: a sessão está voltando sozinha.
-  if (canalReconectando(channel.status))
+  if (channelReconnecting(channel.status))
     throw new CanalReconectandoError(MSG_CANAL_RECONECTANDO);
   if (channel.status !== "WORKING")
-    // Fora dos estados que voltam sozinhos (reconexão em curso / sessão parada
-    // que o vigia religa) e fora das escaladas:
     throw new ProspectingError(MSG_CANAL_DESCONECTADO);
   const router = await loadActiveRouter(db as unknown as pg.Pool, org, config.channel_session_id);
   if (router) {
@@ -648,7 +599,6 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
     );
   return config;
 }
-/** TRIAGEM DE UMA EMPRESA: ela merece virar contato? Decide só olhando; não escreve nada. */
 export async function triarCandidato(
   db: pg.PoolClient,
   org: string,
@@ -656,16 +606,12 @@ export async function triarCandidato(
   p: Candidate,
 ): Promise<{ motivo: string } | { contatoDaCampanha: string | null }> {
   if (!p.phone) return { motivo: "No valid Brazilian phone number." };
-  // O WhatsApp já respondeu que este número não existe lá (`whatsapp.ts`): abordar
-  // seria escrever (e pagar) uma mensagem que ninguém recebe.
-  const semWhatsapp = motivoSemWhatsapp(p.data);
-  if (semWhatsapp) return { motivo: semWhatsapp };
+  const withoutWhatsapp = motivoSemWhatsapp(p.data);
+  if (withoutWhatsapp) return { motivo: withoutWhatsapp };
   let known = await db.query(
     "select id from contacts where organization_id=$1 and phone_number=any($2::text[])",
     [org, phoneLookupVariants(p.phone)],
   );
-  // Sem principal com o número, conta como existente a ficha que o tem como EXTRA
-  // (`contact_phones`, forma canônica).
   if (known.rows.length === 0) {
     known = await db.query(
       "select cp.contact_id as id from contact_phones cp join contacts c on c.id = cp.contact_id and c.organization_id = cp.organization_id where cp.organization_id=$1 and cp.phone_number=$2 and c.is_merged_into is null limit 1",
@@ -682,74 +628,62 @@ export async function triarCandidato(
   }
   if (known.rows.length && !contactId)
     return { motivo: "Contact already exists in the CRM; conversation kept." };
-  // `p.contact_id` preenchido não é passe livre: ele precisa ser o MESMO contato
-  // que o telefone acha.
   if (contactId && known.rows.some((r: { id: string }) => r.id !== contactId))
     return { motivo: "Contact already exists in the CRM; conversation kept." };
   return { contatoDaCampanha: contactId };
 }
 
-/**
- * Põe as etiquetas da campanha no contato, pela MESMA junção atômica que a ação `add_tag`
- * usa (`fn_contato_adicionar_etiquetas`, migration 0682), e anuncia `contact.tag_added` só …
- */
 export async function marcarEtiquetasDaCampanha(
   admin: SupabaseClient,
   org: string,
   campaignId: string,
-  contato: string,
-  etiquetas: readonly string[],
+  contactLocal: string,
+  tagsLocal: readonly string[],
 ): Promise<void> {
   try {
     const { data, error } = await admin.rpc("fn_contato_adicionar_etiquetas", {
       p_org: org,
-      p_contato: contato,
-      p_etiquetas: [...etiquetas],
+      p_contato: contactLocal,
+      p_etiquetas: [...tagsLocal],
     });
     if (error) throw new Error(error.message);
-    const retorno = (data ?? {}) as { tags?: unknown; adicionadas?: unknown };
-    const adicionadas = Array.isArray(retorno.adicionadas) ? retorno.adicionadas.map(String) : [];
-    if (!adicionadas.length) return;
-    const tags = Array.isArray(retorno.tags) ? retorno.tags.map(String) : [];
-    // `service_origin: null` DE PROPÓSITO. A ação add_tag preenche esta chave com
-    // `originFromAutomationEvent(ctx, contactId)` (lib/atendimento/origem-automacao.ts), que …
-    const { error: erroDoEvento } = await admin.rpc("emit_event", {
+    const returnValue = (data ?? {}) as { tags?: unknown; adicionadas?: unknown };
+    const addedItems = Array.isArray(returnValue.adicionadas) ? returnValue.adicionadas.map(String) : [];
+    if (!addedItems.length) return;
+    const tags = Array.isArray(returnValue.tags) ? returnValue.tags.map(String) : [];
+    const { error: errorOfEvent } = await admin.rpc("emit_event", {
       p_event_type: "contact.tag_added",
       p_entity_kind: "contact",
-      p_entity_id: contato,
-      p_payload: { added_tags: adicionadas, tags, service_origin: null },
+      p_entity_id: contactLocal,
+      p_payload: { added_tags: addedItems, tags, service_origin: null },
       p_metadata: { caused_by_rule: null, campaign_id: campaignId },
       p_organization_id: org,
     });
-    if (erroDoEvento) throw new Error(erroDoEvento.message);
-  } catch (erro) {
+    if (errorOfEvent) throw new Error(errorOfEvent.message);
+  } catch (errorLocal) {
     logger.warn("etiquetas da campanha não gravadas no contato — a abordagem segue", {
       organization_id: org,
       campaign_id: campaignId,
-      contact_id: contato,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      contact_id: contactLocal,
+      erro: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     });
   }
 }
 
-/**
- * Os `link_<tipo>` que o contato NOVO já nasce carregando (Spec 26 §3.2), mais o
- * `segmento` do diagnóstico da ficha, copiado da categoria da busca …
- */
-async function camposDoContatoNovo(
+async function fieldsOfContactNew(
   admin: SupabaseClient,
   org: string,
   p: Candidate,
 ): Promise<Record<string, unknown> | undefined> {
   try {
-    const chavesDaOrganizacao = p.data.category?.trim()
+    const keysOfOrganization = p.data.category?.trim()
       ? (await defsDoPadraoDaOrg(admin, org, "contato")).map((def) => def.key)
       : [];
-    const campos = {
+    const fieldsLocal = {
       ...aplicarLinks({}, linksDoCandidato(p.data)),
-      ...segmentoDoContatoNovo(p.data.category, chavesDaOrganizacao),
+      ...segmentoDoContatoNovo(p.data.category, keysOfOrganization),
     };
-    return Object.keys(campos).length > 0 ? campos : undefined;
+    return Object.keys(fieldsLocal).length > 0 ? fieldsLocal : undefined;
   } catch (error) {
     logger.warn("[prospecting] mapeador de links falhou; o contato nasce sem links", {
       candidate_id: p.id,
@@ -759,7 +693,6 @@ async function camposDoContatoNovo(
   }
 }
 
-/** A PEGADA DE UMA EMPRESA NO CRM: contato, negócio no funil e conversa. */
 export async function criarPegadaDoCandidato(
   db: pg.PoolClient,
   admin: SupabaseClient,
@@ -767,35 +700,27 @@ export async function criarPegadaDoCandidato(
   c: Pick<Campaign, "id" | "name">,
   config: CampaignConfig,
   p: Candidate,
-  contatoDaCampanha: string | null,
+  contactOfCampaign: string | null,
 ): Promise<Candidate> {
-  // A triagem já recusou quem não tem telefone; esta guarda só diz isso ao compilador,
-  // que não enxerga a triagem daqui (no laço original o `continue` já estreitava o tipo).
   if (!p.phone) throw new ProspectingError("No valid Brazilian phone number.", 422, "candidato");
-  // Este `requestId` vai parar em `metadata.request_id` do `lead.created` que o
-  // `createLeadHandler` emite (`app/api/v1/leads/_handler.ts`).
   const ctx = {
     organization_id: org,
     actor: { type: "webhook_source" as const, id: c.id },
     requestId: pedidoDaProspeccao(c.id),
   };
-  // O negócio é VALIDADO antes de qualquer escrita: `normalizeProspect` aceita um nome de
-  // uma letra, e o negócio exige duas.
-  const negocioBase = createLeadSchema.parse({
+  const dealBase = createLeadSchema.parse({
     pipeline_id: config.pipeline_id,
     stage_id: config.stage_id,
     title: p.data.name,
     owner_agent_id: config.agent_id,
     source: "prospecting",
-    // #4586 — AS MESMAS ETIQUETAS DO CONTATO VÃO PARA O CARD.
     tags: [...(config.contact_tags ?? [])],
     description: `Campaign: ${c.name}
 Qualification: ${config.qualification}`.slice(0, 2000),
   });
-  let contactId = contatoDaCampanha ?? p.contact_id;
+  let contactId = contactOfCampaign ?? p.contact_id;
   if (!contactId) {
-    const linksDoNovo = await camposDoContatoNovo(admin, org, p);
-    // Porta `prospeccao`: a conversa abre logo abaixo, no canal da CAMPANHA.
+    const linksOfNew = await fieldsOfContactNew(admin, org, p);
     const contact = await createContactHandler(
       admin,
       ctx,
@@ -806,7 +731,7 @@ Qualification: ${config.qualification}`.slice(0, 2000),
         source: "prospecting",
         source_metadata: { campaign_id: c.id, place_id: p.data.key, maps_url: p.data.maps_url },
         consent: { legitimate_interest: { ref: config.legal_basis_ref } },
-        ...(linksDoNovo ? { custom_fields: linksDoNovo } : {}),
+        ...(linksOfNew ? { custom_fields: linksOfNew } : {}),
       },
       undefined,
       { porta: "prospeccao" },
@@ -817,8 +742,6 @@ Qualification: ${config.qualification}`.slice(0, 2000),
       [org, p.id, contactId],
     );
   }
-  // Contato que já existe (criado antes, ou reaproveitado da campanha) NÃO é tocado aqui.
-  // Decisão do dono (spec 26 §7.1):
   if (config.contact_tags?.length)
     await marcarEtiquetasDaCampanha(admin, org, c.id, contactId, config.contact_tags);
   let leadId = p.lead_id;
@@ -831,7 +754,7 @@ Qualification: ${config.qualification}`.slice(0, 2000),
   }
   if (!leadId) {
     const lead = await createLeadHandler(admin, ctx, {
-      ...negocioBase,
+      ...dealBase,
       contact_id: contactId,
       external_id: p.id,
     });
@@ -857,10 +780,6 @@ Qualification: ${config.qualification}`.slice(0, 2000),
   return rows[0] as Candidate;
 }
 
-/**
- * Modo `on_send`: prepara a empresa NA HORA de abordá-la. Devolve a linha pronta, ou
- * `null` quando ela saiu da fila (pulada ou falhada) e o envio deve passar à próxima.
- */
 export async function prepararCandidatoNoEnvio(
   db: pg.PoolClient,
   admin: SupabaseClient,
@@ -869,20 +788,18 @@ export async function prepararCandidatoNoEnvio(
   p: Candidate,
 ): Promise<Candidate | null> {
   const org = c.organization_id;
-  const triagem = await triarCandidato(db, org, c.id, p);
-  if ("motivo" in triagem) {
+  const triage = await triarCandidato(db, org, c.id, p);
+  if ("motivo" in triage) {
     await db.query(
       "update prospecting_candidates set status='skipped',error=$3,updated_at=now() where organization_id=$1 and id=$2 and status='queued'",
-      [org, p.id, triagem.motivo],
+      [org, p.id, triage.motivo],
     );
     return null;
   }
   try {
-    return await criarPegadaDoCandidato(db, admin, org, c, config, p, triagem.contatoDaCampanha);
+    return await criarPegadaDoCandidato(db, admin, org, c, config, p, triage.contatoDaCampanha);
   } catch (error) {
     if (error instanceof ZodError) {
-      // Dados da empresa que o cadastro não aceita (nome curto demais, por exemplo). A
-      // validação roda ANTES de qualquer escrita, então não sobra contato órfão.
       await db.query(
         "update prospecting_candidates set status='failed',error=$3,updated_at=now() where organization_id=$1 and id=$2 and status='queued'",
         [
@@ -895,15 +812,14 @@ export async function prepararCandidatoNoEnvio(
     }
     const status = (error as { status?: unknown } | null)?.status;
     if (typeof status !== "number" || status < 400 || status >= 500) throw error;
-    const detalhe = error instanceof Error ? error.message.slice(0, 300) : "";
+    const detail = error instanceof Error ? error.message.slice(0, 300) : "";
     await db.query(
       "update prospecting_candidates set status='failed',error=$3,updated_at=now() where organization_id=$1 and id=$2 and status='queued'",
-      [org, p.id, `Couldn't put this company in the pipeline.${detalhe ? ` ${detalhe}` : ""}`],
+      [org, p.id, `Couldn't put this company in the pipeline.${detail ? ` ${detail}` : ""}`],
     );
     return null;
   }
 }
-/** Põe na fila as empresas que sobraram da busca, no instante de iniciar. */
 export async function enfileirarCandidatos(
   db: pg.PoolClient,
   admin: SupabaseClient,
@@ -914,8 +830,6 @@ export async function enfileirarCandidatos(
 ) {
   const id = c.id;
   for (const p of candidates) {
-    // Quem saiu da seleção por NÃO TER WHATSAPP leva esse motivo, e não "não
-    // selecionada pelo operador": quem tirou foi o produto, e a tela não a devolve.
     const selectionReason = motivoSemWhatsapp(p.data) ?? razaoDeAbordarSelecionado(p.selected);
     if (selectionReason) {
       await db.query(
@@ -924,27 +838,24 @@ export async function enfileirarCandidatos(
       );
       continue;
     }
-    const triagem = await triarCandidato(db, org, id, p);
-    if ("motivo" in triagem) {
+    const triageLocal = await triarCandidato(db, org, id, p);
+    if ("motivo" in triageLocal) {
       await db.query(
         "update prospecting_candidates set status='skipped',error=$3 where organization_id=$1 and id=$2",
-        [org, p.id, triagem.motivo],
+        [org, p.id, triageLocal.motivo],
       );
       continue;
     }
     if (config.funnel_entry === "on_send") {
-      // O contato, o negócio e a conversa NASCEM NO ENVIO (`prepararCandidatoNoEnvio`):
-      // aqui a empresa só entra na fila.
       await db.query(
         "update prospecting_candidates set status='queued',error=null,updated_at=now() where organization_id=$1 and id=$2",
         [org, p.id],
       );
       continue;
     }
-    await criarPegadaDoCandidato(db, admin, org, c, config, p, triagem.contatoDaCampanha);
+    await criarPegadaDoCandidato(db, admin, org, c, config, p, triageLocal.contatoDaCampanha);
   }
 }
-/** O NÚMERO DE UMA CAMPANHA e a TRAVA "uma campanha running por número". */
 import { assertCanalLivre, canalDaCampanha } from "./canal-da-campanha";
 export { assertCanalLivre, canalDaCampanha };
 
@@ -964,8 +875,6 @@ export async function activateCampaign(
       )
     ).rows[0];
     if (!c) throw new ProspectingError("Campaign not found.", 404);
-    // A MESMA recusa da retomada (#4359): rascunho arquivado que inicia fica
-    // invisível na lista e enviando. Desarquivar primeiro.
     if (arquivadaEm(c.config))
       throw new ProspectingError("Unarchive the campaign before starting.", 409);
     if (c.status !== "draft" || c.search_status !== "succeeded")
@@ -973,13 +882,10 @@ export async function activateCampaign(
         "Wait for the search to finish; a campaign already started should be resumed.",
         409,
       );
-    // A TRAVA É DO NÚMERO, não da organização (#3896). Duas campanhas em
-    // números diferentes convivem;
     await assertCanalLivre(db, org, id, config.channel_session_id);
     if (c.config) {
-      // Config PARCIAL salva pelo meio (sem `agent_id`) não pode ser comparada:
-      const salva = campaignConfigSchema.safeParse(c.config);
-      if (salva.success && JSON.stringify(salva.data) !== JSON.stringify(config))
+      const saves = campaignConfigSchema.safeParse(c.config);
+      if (saves.success && JSON.stringify(saves.data) !== JSON.stringify(config))
         throw new ProspectingError(
           "The preparation has already started. Resume it with the same campaign settings.",
           409,
@@ -1004,8 +910,6 @@ export async function activateCampaign(
         [org, id, config, config.channel_session_id],
       );
     } catch (error) {
-      // O ÍNDICE ÚNICO PARCIAL é a última linha de defesa: quem chegar aqui sem
-      // o bloqueio da organização (processo antigo, escrita fora da rota) bate …
       if ((error as { code?: string }).code === "23505") {
         await assertCanalLivre(db, org, id, config.channel_session_id);
       }
@@ -1015,17 +919,9 @@ export async function activateCampaign(
   });
 }
 
-/**
- * DESMARCAR UMA EMPRESA QUE JÁ ESTÁ NA FILA: ela vira "Não abordado", com o motivo do
- * operador, e o envio (que só pega `queued`) nunca mais a alcança.
- */
 export const FILA_DESMARCAR_SQL =
   "update prospecting_candidates set selected=false,status='skipped',error=$4,updated_at=now() where organization_id=$1 and campaign_id=$2 and id=any($3::uuid[]) and status='queued' returning id";
 
-/**
- * MARCAR DE NOVO: só devolve à fila quem o OPERADOR tirou (`selected=false`, `skipped` e o
- * motivo exato dele).
- */
 export const FILA_REMARCAR_SQL =
   "update prospecting_candidates set selected=true,status='queued',error=null,updated_at=now() where organization_id=$1 and campaign_id=$2 and id=any($3::uuid[]) and status='skipped' and selected=false and error=$4 and ($5::boolean or conversation_id is not null) returning id";
 
@@ -1044,17 +940,16 @@ export async function selecionarNaFila(
       )
     ).rows[0];
     if (!c) throw new ProspectingError("Campaign not found.", 404);
-    // Pausada: o envio só roda em `running`, então ninguém está no meio de uma abordagem.
     if (c.status !== "paused" || !c.config)
       throw new ProspectingError("Pause the campaign before changing who's in the queue.", 409);
-    const soNoEnvio = c.config.funnel_entry === "on_send";
+    const onlyInSending = c.config.funnel_entry === "on_send";
     const { rows } = selected
       ? await db.query<{ id: string }>(FILA_REMARCAR_SQL, [
           org,
           campaignId,
           candidateIds,
           RAZAO_NAO_SELECIONADA,
-          soNoEnvio,
+          onlyInSending,
         ])
       : await db.query<{ id: string }>(FILA_DESMARCAR_SQL, [
           org,
@@ -1066,10 +961,6 @@ export async function selecionarNaFila(
   });
 }
 
-/**
- * EXCLUIR AS DESMARCADAS: apaga a LINHA DA BUSCA de quem o operador tirou, para a lista não
- * crescer com quem ele nunca vai abordar.
- */
 export const DESCARTAR_DESMARCADAS_SQL =
   "delete from prospecting_candidates where organization_id=$1 and campaign_id=$2 and selected=false and (status='new' or (status='skipped' and error=$3)) and contact_id is null and lead_id is null and conversation_id is null and suppression_salt is null returning id";
 
@@ -1093,14 +984,9 @@ export async function descartarDesmarcadas(pool: pg.Pool, org: string, campaignI
   });
 }
 
-/**
- * O ajuste do ritmo é UM `update`, e as três guardas moram na própria cláusula
- * `where`, não só no `if` que vem antes dela:
- */
 export const AJUSTE_DE_RITMO_SQL =
   "update prospecting_campaigns set config = config || jsonb_build_object('daily_limit', $3::int, 'interval_minutes', $4::int), next_send_at = least(next_send_at, now()), updated_at = now() where organization_id = $1 and id = $2 and status = 'paused' and config is not null returning id";
 
-/** Troca o limite por dia e o intervalo de uma campanha PAUSADA. */
 export async function adjustPace(pool: pg.Pool, org: string, id: string, pace: CampaignPace) {
   return withProspectingLock(pool, org, async (db) => {
     const c = (
@@ -1118,7 +1004,6 @@ export async function adjustPace(pool: pg.Pool, org: string, id: string, pace: C
       pace.daily_limit,
       pace.interval_minutes,
     ]);
-    // Alguém retomou entre o select e o update: o `where` recusou, e é isso que vale.
     if (!changed.rows.length)
       throw new ProspectingError("Pause the campaign before adjusting the pace.", 409);
     return {
@@ -1131,15 +1016,10 @@ export async function adjustPace(pool: pg.Pool, org: string, id: string, pace: C
   });
 }
 
-/**
- * Troca as etiquetas de contato de uma campanha PAUSADA (spec 27). A nova lista vale para os
- * próximos envios:
- */
 export const AJUSTE_DE_ETIQUETAS_SQL =
   "update prospecting_campaigns set config = config || jsonb_build_object('contact_tags', $3::jsonb), updated_at = now() where organization_id = $1 and id = $2 and status = 'paused' and config is not null returning id";
 
-/** Devolve a lista anterior (cruda, como `adjustPace` faz com o ritmo) e a nova para a auditoria. */
-export async function adjustTags(pool: pg.Pool, org: string, id: string, etiquetas: string[]) {
+export async function adjustTags(pool: pg.Pool, org: string, id: string, tagsLocal2: string[]) {
   return withProspectingLock(pool, org, async (db) => {
     const c = (
       await db.query<{ status: string; config: Record<string, unknown> | null }>(
@@ -1153,27 +1033,23 @@ export async function adjustTags(pool: pg.Pool, org: string, id: string, etiquet
     const changed = await db.query(AJUSTE_DE_ETIQUETAS_SQL, [
       org,
       id,
-      JSON.stringify(etiquetas),
+      JSON.stringify(tagsLocal2),
     ]);
-    // Alguém retomou entre o select e o update: o `where` recusou, e é isso que vale.
     if (!changed.rows.length)
       throw new ProspectingError("Pause the campaign before adjusting the tags.", 409);
     return {
       previous: { contact_tags: c.config.contact_tags ?? null },
-      next: { contact_tags: etiquetas },
+      next: { contact_tags: tagsLocal2 },
     };
   });
 }
 
-/** Troca a INSTRUÇÃO, os CRITÉRIOS e as OFERTAS de uma campanha PAUSADA (#4570). */
 export const EDICAO_DO_BRIEFING_SQL =
   "update prospecting_campaigns set config = config || jsonb_build_object('instruction', $3::text, 'qualification', $4::text, 'ofertas', $5::jsonb, 'briefing_editado_em', $6::text), updated_at = now() where organization_id = $1 and id = $2 and status = 'paused' and config is not null returning id";
 
-/** Passo 1: o texto anterior fica com quem já foi abordado. `jsonb_strip_nulls`: chave ausente na config antiga não vira `null` no congelado. */
 export const CONGELA_BRIEFING_DOS_ABORDADOS_SQL =
   "update prospecting_candidates set data = data || jsonb_build_object('briefing', jsonb_strip_nulls($3::jsonb)), updated_at = now() where organization_id = $1 and campaign_id = $2 and status in ('sending','sent') and not (data ? 'briefing')";
 
-/** Passo 2: a prévia escrita com o texto velho não sai para quem ainda está na fila. */
 export const DESCARTA_PREVIAS_DA_FILA_SQL =
   "update prospecting_candidates set data = data - 'previa', updated_at = now() where organization_id = $1 and campaign_id = $2 and status in ('new','queued') and data ? 'previa'";
 
@@ -1196,7 +1072,7 @@ export async function editBriefing(
     if (!c) throw new ProspectingError("Campaign not found.", 404);
     if (c.status !== "paused" || !c.config)
       throw new ProspectingError(MENSAGEM_DE_CAMPANHA_PAUSADA_PARA_EDITAR, 409);
-    const anterior = {
+    const previousLocal = {
       instruction: c.config.instruction ?? null,
       qualification: c.config.qualification ?? null,
       ofertas: c.config.ofertas ?? null,
@@ -1211,10 +1087,9 @@ export async function editBriefing(
         JSON.stringify(briefing.ofertas),
         new Date().toISOString(),
       ]);
-      // Alguém retomou entre o select e o update: o `where` recusou, e é isso que vale.
       if (!changed.rows.length)
         throw new ProspectingError(MENSAGEM_DE_CAMPANHA_PAUSADA_PARA_EDITAR, 409);
-      await db.query(CONGELA_BRIEFING_DOS_ABORDADOS_SQL, [org, id, JSON.stringify(anterior)]);
+      await db.query(CONGELA_BRIEFING_DOS_ABORDADOS_SQL, [org, id, JSON.stringify(previousLocal)]);
       await db.query(DESCARTA_PREVIAS_DA_FILA_SQL, [org, id]);
       await db.query("commit");
     } catch (error) {
@@ -1222,7 +1097,7 @@ export async function editBriefing(
       throw error;
     }
     return {
-      previous: anterior,
+      previous: previousLocal,
       next: {
         instruction: briefing.instruction,
         qualification: briefing.qualification,
@@ -1232,42 +1107,31 @@ export async function editBriefing(
   });
 }
 
-/** ARQUIVAR UMA CAMPANHA (#4359) — some da lista, NADA é apagado. */
 export const ARQUIVAR_CAMPANHA_SQL =
   "update prospecting_campaigns set config = coalesce(config, '{}'::jsonb) || jsonb_build_object('arquivada_em', $3::text), status = case when status='running' then 'paused' else status end, updated_at=now() where organization_id=$1 and id=$2 and coalesce(config->>'arquivada_em','') = '' returning id,status";
 
-/**
- * DESARQUIVAR (#4359): tira o marcador e a campanha volta para a lista — PAUSADA,
- * como estava quando foi arquivada. Retomar é outro clique, de propósito:
- */
-// O `nullif` devolve `null` ao rascunho que não tinha configuração:
 export const DESARQUIVAR_CAMPANHA_SQL =
   "update prospecting_campaigns set config = nullif(coalesce(config, '{}'::jsonb) - 'arquivada_em', '{}'::jsonb), updated_at=now() where organization_id=$1 and id=$2 and coalesce(config->>'arquivada_em','') <> '' returning id,status";
 
 export interface ResultadoDoArquivamento {
   arquivada: boolean;
-  /** A campanha já estava no estado pedido: nada foi escrito. */
   ja_estava: boolean;
-  /** Estado DEPOIS do gesto. Arquivar campanha rodando devolve `paused`. */
   status: string;
   arquivada_em: string | null;
 }
 
-/** Lê o estado para o caminho idempotente — e é ele que transforma "outra organização" em 404. */
-const LER_ARQUIVAMENTO_SQL =
+const READ_ARCHIVAL_SQL =
   "select status, config->>'arquivada_em' as arquivada_em from prospecting_campaigns where organization_id=$1 and id=$2";
 
-async function lerArquivamento(
+async function readArchival(
   db: pg.PoolClient,
   org: string,
   id: string,
 ): Promise<{ status: string; arquivada_em: string | null }> {
   const { rows } = await db.query<{ status: string; arquivada_em: string | null }>(
-    LER_ARQUIVAMENTO_SQL,
+    READ_ARCHIVAL_SQL,
     [org, id],
   );
-  // Sem linha = não é desta organização (o filtro é sempre `organization_id`): 404,
-  // nunca "arquivei a campanha de outro cliente".
   if (!rows[0]) throw new ProspectingError("Campaign not found.", 404);
   return rows[0];
 }
@@ -1278,16 +1142,16 @@ export async function arquivarCampanha(
   id: string,
 ): Promise<ResultadoDoArquivamento> {
   return withProspectingLock(pool, org, async (db) => {
-    const agora = new Date().toISOString();
-    const mudou = await db.query<{ status: string }>(ARQUIVAR_CAMPANHA_SQL, [org, id, agora]);
-    if (mudou.rows.length)
-      return { arquivada: true, ja_estava: false, status: mudou.rows[0]!.status, arquivada_em: agora };
-    const atual = await lerArquivamento(db, org, id);
+    const now = new Date().toISOString();
+    const changedLocal = await db.query<{ status: string }>(ARQUIVAR_CAMPANHA_SQL, [org, id, now]);
+    if (changedLocal.rows.length)
+      return { arquivada: true, ja_estava: false, status: changedLocal.rows[0]!.status, arquivada_em: now };
+    const current = await readArchival(db, org, id);
     return {
       arquivada: true,
       ja_estava: true,
-      status: atual.status,
-      arquivada_em: atual.arquivada_em,
+      status: current.status,
+      arquivada_em: current.arquivada_em,
     };
   });
 }
@@ -1298,20 +1162,20 @@ export async function desarquivarCampanha(
   id: string,
 ): Promise<ResultadoDoArquivamento> {
   return withProspectingLock(pool, org, async (db) => {
-    const mudou = await db.query<{ status: string }>(DESARQUIVAR_CAMPANHA_SQL, [org, id]);
-    if (mudou.rows.length)
+    const changedLocal2 = await db.query<{ status: string }>(DESARQUIVAR_CAMPANHA_SQL, [org, id]);
+    if (changedLocal2.rows.length)
       return {
         arquivada: false,
         ja_estava: false,
-        status: mudou.rows[0]!.status,
+        status: changedLocal2.rows[0]!.status,
         arquivada_em: null,
       };
-    const atual = await lerArquivamento(db, org, id);
+    const currentLocal = await readArchival(db, org, id);
     return {
       arquivada: false,
       ja_estava: true,
-      status: atual.status,
-      arquivada_em: atual.arquivada_em,
+      status: currentLocal.status,
+      arquivada_em: currentLocal.arquivada_em,
     };
   });
 }

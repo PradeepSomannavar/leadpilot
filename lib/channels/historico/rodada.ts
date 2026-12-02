@@ -1,4 +1,3 @@
-/** Uma RODADA da importação do histórico do WhatsApp (#999). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
@@ -40,99 +39,61 @@ import {
 export interface TetoDaRodada {
   conversas: number;
   mensagens: number;
-  /** Chamadas ao canal por rodada (páginas de conversas + páginas de mensagens). */
   chamadas?: number;
 }
 
-/** 3 conversas OU 300 mensagens OU 20 chamadas ao canal por rodada, o que vier primeiro. */
 export const TETO_PADRAO: Required<TetoDaRodada> = { conversas: 3, mensagens: 300, chamadas: 20 };
 
 export interface CursorDaImportacao {
   indiceConversa: number;
   offsetMensagens: number;
-  /** Epoch em segundos; fixado na primeira rodada. */
   desde?: number;
-  /**
-   * A conversa de `indiceConversa` já passou inteira pela trava de apagamento
-   * a pedido: `offsetMensagens` é da passada de gravação.
-   */
   conferida?: boolean;
-  /** Escopo `so_crm`: a ficha que a conversa de `indiceConversa` já casou. */
   fichaContactId?: string | null;
   fichaChatId?: string | null;
-  /**
-   * Só da importação da queda (Spec 32 §2): por conversa que recebeu mensagem
-   * recuperada, quem é o contato e de quem foi a última mensagem gravada.
-   */
   tocadas?: Record<string, TocadaDaRecuperacao>;
 }
 
 export interface TocadaDaRecuperacao {
   contactId: string;
-  /** Lado da mensagem mais nova recuperada nessa conversa. */
   ultima: "in" | "out";
-  /** ISO da mensagem de `ultima` (a mais nova vence). */
   em: string;
 }
 
-/** O cursor de posição: o que a rodada firma e refaz. `tocadas` tem vida própria. */
-type CursorDePosicao = Required<Omit<CursorDaImportacao, "tocadas">>;
+type CursorOfPosition = Required<Omit<CursorDaImportacao, "tocadas">>;
 
-/** Uma mensagem que esta rodada acabou de gravar (não as que já existiam). */
 export interface MensagemGravadaDaRodada {
   linha: LinhaDeMensagemImportada;
   texto: string | null;
-  /** A prévia que a conversa mostra na caixa (mesma regra do ao vivo). */
   previa: string;
-  /** O nome que o canal deu ao remetente, só de mensagem recebida. */
   nome: string | null;
 }
 
 export interface OpcoesDaRodada {
-  /**
-   * Epoch em ms. A rodada não começa chamada ao canal sem `MARGEM_PARA_CHAMADA_MS`
-   * pela frente: para com o cursor firme e a próxima segue. Sem ele, sem prazo.
-   */
   prazo?: number;
-  /** Relógio (epoch em ms); os testes passam um de mentira. */
   relogio?: () => number;
 }
 
-/** `aguardando`: a importação da queda espera o número voltar a ler (Spec 32 §2); a rodada não a roda. */
 export type StatusDaImportacao = "previa" | "aguardando" | "rodando" | "concluida" | "erro" | "cancelada";
 
 export interface ResultadoDaRodada {
-  /**
-   * `rodando`/`concluida`/`erro` vêm desta rodada. Outro valor (`cancelada`,
-   * por exemplo) é o que a linha tinha quando a rodada foi gravar e encontrou …
-   */
   status: StatusDaImportacao;
   gravadas: number;
   existentes: number;
 }
 
-/** Página de mensagens pedida ao canal; menor quando o teto está perto. */
-const PAGINA_DE_MENSAGENS = 100;
-/** Página de conversas: processada inteira em memória (grupo, status e conversa
- * antiga são pulados sem nova chamada). */
-const PAGINA_DE_CONVERSAS = 50;
-const SEGUNDOS_POR_DIA = 86_400;
-/** Falhas de transporte do canal na mesma mídia antes de marcá-la indisponível. */
-const LIMITE_DE_TENTATIVAS_DE_MIDIA = 3;
-/**
- * Orçamento, em bytes codificados, dos `external_id` de UMA consulta de
- * deduplicação.
- */
-const BYTES_DE_CANDIDATOS_POR_CONSULTA = 4096;
+const PAGE_OF_MESSAGES = 100;
+const PAGE_OF_CONVERSATIONS = 50;
+const SECONDS_BY_DAY = 86_400;
+const LIMIT_OF_ATTEMPTS_OF_MEDIA = 3;
+const BYTES_OF_CANDIDATES_BY_QUERY = 4096;
 
-interface Importacao {
+interface Import {
   id: string;
   organization_id: string;
   channel_session_id: string;
   status: string;
-  /** `null` quando a janela é `desde`/`ate` (importação da queda). */
   dias: number | null;
-  /** Ausentes nas linhas antigas (e nos dublês de teste): valem os padrões. */
   escopo?: EscopoDaImportacao | null;
   origem?: "manual" | "queda" | null;
   desde?: string | null;
@@ -146,7 +107,7 @@ interface Importacao {
   midias_indisponiveis: number | null;
 }
 
-function mensagemDeErro(err: unknown): string {
+function messageOfError(err: unknown): string {
   if (err instanceof Error) return err.message;
   if (err && typeof err === "object" && typeof (err as { message?: unknown }).message === "string") {
     return (err as { message: string }).message;
@@ -156,133 +117,113 @@ function mensagemDeErro(err: unknown): string {
 
 export async function rodarUmaRodada(
   admin: SupabaseClient,
-  importacaoId: string,
-  teto: TetoDaRodada = TETO_PADRAO,
-  opcoes: OpcoesDaRodada = {},
+  importId: string,
+  limitLocal: TetoDaRodada = TETO_PADRAO,
+  options: OpcoesDaRodada = {},
 ): Promise<ResultadoDaRodada> {
-  const { data: lida, error: erroDeLeitura } = await admin
+  const { data: read, error: errorOfRead } = await admin
     .from("importacoes_de_historico")
     .select("*")
-    .eq("id", importacaoId)
+    .eq("id", importId)
     .maybeSingle();
-  if (erroDeLeitura) throw new Error(`importacao_leitura: ${mensagemDeErro(erroDeLeitura)}`);
-  const imp = lida as Importacao | null;
+  if (errorOfRead) throw new Error(`importacao_leitura: ${messageOfError(errorOfRead)}`);
+  const imp = read as Import | null;
   if (!imp) throw new Error("importacao_nao_encontrada");
   if (imp.status === "concluida") return { status: "concluida", gravadas: 0, existentes: 0 };
   if (imp.status !== "rodando") throw new Error("importacao_nao_esta_rodando");
 
-  const cursorSalvo = imp.cursor ?? {};
-  const escopo: EscopoDaImportacao = imp.escopo ?? "todos";
-  const origemDaQueda = imp.origem === "queda";
-  // Janela com fim (Spec 32 §1): `desde` manda sobre `dias`; `ate` é exclusivo e
-  // filtra LOCAL, na rodada (o canal só filtra o início).
-  const desdeDaLinha = imp.desde ? Math.floor(Date.parse(imp.desde) / 1000) : null;
-  const ateSegundos = imp.ate ? Math.floor(Date.parse(imp.ate) / 1000) : null;
-  const dentroDoFim = (p: WahaPayload) =>
-    // Sem instante numérico não há como provar que está antes do fim: com `ate`
-    // definido fica fora (o mapeador gravaria 1970 e ela viraria a "última" da conversa).
-    ateSegundos === null || (typeof p.timestamp === "number" && p.timestamp < ateSegundos);
-  const cursor: CursorDePosicao = {
-    indiceConversa: cursorSalvo.indiceConversa ?? 0,
-    offsetMensagens: cursorSalvo.offsetMensagens ?? 0,
+  const cursorSaved = imp.cursor ?? {};
+  const scope: EscopoDaImportacao = imp.escopo ?? "todos";
+  const sourceOfDrop = imp.origem === "queda";
+  const sinceOfRow = imp.desde ? Math.floor(Date.parse(imp.desde) / 1000) : null;
+  const untilSeconds = imp.ate ? Math.floor(Date.parse(imp.ate) / 1000) : null;
+  const insideOfEnd = (p: WahaPayload) =>
+    untilSeconds === null || (typeof p.timestamp === "number" && p.timestamp < untilSeconds);
+  const cursor: CursorOfPosition = {
+    indiceConversa: cursorSaved.indiceConversa ?? 0,
+    offsetMensagens: cursorSaved.offsetMensagens ?? 0,
     desde:
-      cursorSalvo.desde ??
-      desdeDaLinha ??
-      Math.floor(Date.now() / 1000) - (imp.dias ?? 0) * SEGUNDOS_POR_DIA,
-    conferida: cursorSalvo.conferida ?? false,
-    fichaContactId: cursorSalvo.fichaContactId ?? null,
-    fichaChatId: cursorSalvo.fichaChatId ?? null,
+      cursorSaved.desde ??
+      sinceOfRow ??
+      Math.floor(Date.now() / 1000) - (imp.dias ?? 0) * SECONDS_BY_DAY,
+    conferida: cursorSaved.conferida ?? false,
+    fichaContactId: cursorSaved.fichaContactId ?? null,
+    fichaChatId: cursorSaved.fichaChatId ?? null,
   };
-  // Só da queda; mudar `tocadas` não mexe no cursor de posição (não é refeito).
-  let tocadas: Record<string, TocadaDaRecuperacao> = origemDaQueda ? { ...(cursorSalvo.tocadas ?? {}) } : {};
-  /** Manual grava o cursor como sempre; a queda leva também as conversas tocadas. */
-  const cursorParaGravar = (): CursorDaImportacao => {
-    // `fichaContactId` só vai ao banco quando há ficha decidida: o cursor da
-    // importação manual (`todos`) fica exatamente como sempre foi.
-    const { fichaContactId, fichaChatId, ...posicao } = cursor;
+  let touchedItems: Record<string, TocadaDaRecuperacao> = sourceOfDrop ? { ...(cursorSaved.tocadas ?? {}) } : {};
+  const cursorToSave = (): CursorDaImportacao => {
+    const { fichaContactId: recordContactId, fichaChatId: recordChatId, ...position } = cursor;
     const base: CursorDaImportacao =
-      fichaContactId && fichaChatId ? { ...posicao, fichaContactId, fichaChatId } : posicao;
-    return origemDaQueda ? { ...base, tocadas } : base;
+      recordContactId && recordChatId ? { ...position, fichaContactId: recordContactId, fichaChatId: recordChatId } : position;
+    return sourceOfDrop ? { ...base, tocadas: touchedItems } : base;
   };
-  const irParaConversa = (posicao: number) => {
-    cursor.indiceConversa = posicao;
+  const goToConversation = (positionLocal: number) => {
+    cursor.indiceConversa = positionLocal;
     cursor.offsetMensagens = 0;
     cursor.conferida = false;
     cursor.fichaContactId = null;
     cursor.fichaChatId = null;
   };
-  const desta = { conversas: 0, gravadas: 0, existentes: 0, ignoradas: 0 };
-  // Fora de `desta` de propósito: mídia resolvida não volta a `pendente` quando a
-  // rodada recua o cursor, então o contador não pode recuar junto.
-  const midias = { baixadas: 0, indisponiveis: 0 };
+  const thisLocal = { conversas: 0, gravadas: 0, existentes: 0, ignoradas: 0 };
+  const media = { baixadas: 0, indisponiveis: 0 };
 
-  /**
-   * Grava SÓ se a importação ainda está `rodando`: um cancelamento feito
-   * durante a rodada não vira `concluida`.
-   */
-  const salvar = async (extra: Record<string, unknown>): Promise<StatusDaImportacao | null> => {
+  const save = async (extra: Record<string, unknown>): Promise<StatusDaImportacao | null> => {
     const { data, error } = await admin
       .from("importacoes_de_historico")
       .update({
-        cursor: cursorParaGravar(),
-        conversas_feitas: (imp.conversas_feitas ?? 0) + desta.conversas,
-        mensagens_gravadas: (imp.mensagens_gravadas ?? 0) + desta.gravadas,
-        mensagens_existentes: (imp.mensagens_existentes ?? 0) + desta.existentes,
-        mensagens_ignoradas: (imp.mensagens_ignoradas ?? 0) + desta.ignoradas,
-        midias_baixadas: (imp.midias_baixadas ?? 0) + midias.baixadas,
-        midias_indisponiveis: (imp.midias_indisponiveis ?? 0) + midias.indisponiveis,
+        cursor: cursorToSave(),
+        conversas_feitas: (imp.conversas_feitas ?? 0) + thisLocal.conversas,
+        mensagens_gravadas: (imp.mensagens_gravadas ?? 0) + thisLocal.gravadas,
+        mensagens_existentes: (imp.mensagens_existentes ?? 0) + thisLocal.existentes,
+        mensagens_ignoradas: (imp.mensagens_ignoradas ?? 0) + thisLocal.ignoradas,
+        midias_baixadas: (imp.midias_baixadas ?? 0) + media.baixadas,
+        midias_indisponiveis: (imp.midias_indisponiveis ?? 0) + media.indisponiveis,
         updated_at: new Date().toISOString(),
         ...extra,
       } as never)
-      .eq("id", importacaoId)
+      .eq("id", importId)
       .eq("status", "rodando")
       .select("id");
-    if (error) throw new Error(`importacao_gravacao: ${mensagemDeErro(error)}`);
+    if (error) throw new Error(`importacao_gravacao: ${messageOfError(error)}`);
     if ((data ?? []).length > 0) return null;
-    const { data: atual, error: erroDoAtual } = await admin
+    const { data: current, error: errorOfCurrent } = await admin
       .from("importacoes_de_historico")
       .select("*")
-      .eq("id", importacaoId)
+      .eq("id", importId)
       .maybeSingle();
-    if (erroDoAtual) throw new Error(`importacao_leitura: ${mensagemDeErro(erroDoAtual)}`);
-    return (atual as { status?: StatusDaImportacao } | null)?.status ?? "cancelada";
+    if (errorOfCurrent) throw new Error(`importacao_leitura: ${messageOfError(errorOfCurrent)}`);
+    return (current as { status?: StatusDaImportacao } | null)?.status ?? "cancelada";
   };
 
-  /**
-   * Por mensagem NOVA da queda (Spec 32 §3): a recebida chama só os efeitos de "o
-   * cliente respondeu"; a enviada pelo aparelho não tem efeito.
-   */
-  const registrarRecuperadas = async (
-    alvo: { contactId: string; conversationId: string },
-    gravadas: MensagemGravadaDaRodada[],
+  const registerRecovered = async (
+    target: { contactId: string; conversationId: string },
+    storedItems: MensagemGravadaDaRodada[],
   ) => {
-    for (const g of gravadas) {
-      const recebida = g.linha.direction === "inbound";
-      if (recebida) {
-        const entrada: EntradaDaRecuperacao = {
+    for (const g of storedItems) {
+      const received = g.linha.direction === "inbound";
+      if (received) {
+        const entry: EntradaDaRecuperacao = {
           organizationId: imp.organization_id,
-          contactId: alvo.contactId,
-          conversationId: alvo.conversationId,
-          // Sem id de linha: a rodada não o devolve, e nenhum efeito desta trilha o usa.
+          contactId: target.contactId,
+          conversationId: target.conversationId,
           messageId: null,
           channelSessionId: imp.channel_session_id,
           texto: g.texto,
           nomeDoContato: g.nome,
-          // Identifica a mensagem: é o id do evento em memória do follow-up (idempotência).
           requestId: `recuperacao:${imp.id}:${g.linha.external_id}`,
           origem: "historico_queda",
           enviadaEm: g.linha.sent_at,
           previa: g.previa,
         };
-        await aplicarEfeitosDaRecuperacao(admin, entrada);
+        await aplicarEfeitosDaRecuperacao(admin, entry);
       }
-      const atual = tocadas[alvo.conversationId];
-      if (!atual || g.linha.sent_at >= atual.em) {
-        tocadas = {
-          ...tocadas,
-          [alvo.conversationId]: {
-            contactId: alvo.contactId,
-            ultima: recebida ? "in" : "out",
+      const currentLocal = touchedItems[target.conversationId];
+      if (!currentLocal || g.linha.sent_at >= currentLocal.em) {
+        touchedItems = {
+          ...touchedItems,
+          [target.conversationId]: {
+            contactId: target.contactId,
+            ultima: received ? "in" : "out",
             em: g.linha.sent_at,
           },
         };
@@ -290,12 +231,8 @@ export async function rodarUmaRodada(
     }
   };
 
-  /**
-   * Fim da importação da queda (Spec 32 §2). Só roda quando ESTA rodada de fato
-   * trocou o status (`salvar` devolveu `null`):
-   */
-  const avisarFimDaQueda = async (status: "concluida" | "erro", erro?: string) => {
-    if (!origemDaQueda) return;
+  const notifyEndOfDrop = async (status: "concluida" | "erro", errorLocal?: string) => {
+    if (!sourceOfDrop) return;
     const organizationId = imp.organization_id;
     const channelSessionId = imp.channel_session_id;
     if (status === "erro") {
@@ -303,33 +240,31 @@ export async function rodarUmaRodada(
         organizationId,
         channelSessionId,
         motivo: "erro",
-        erro: resumirErroDaImportacao(erro ?? ""),
+        erro: resumirErroDaImportacao(errorLocal ?? ""),
       });
       return;
     }
-    for (const [conversationId, tocada] of Object.entries(tocadas)) {
-      if (tocada.ultima !== "in") continue;
-      // A importação termina minutos depois da volta: a equipe pode já ter
-      // respondido AO VIVO.
-      const { data: conversa, error: erroDaConversa } = await admin
+    for (const [conversationId, touched] of Object.entries(touchedItems)) {
+      if (touched.ultima !== "in") continue;
+      const { data: conversation, error: errorOfConversation } = await admin
         .from("conversations")
         .select("last_outbound_at")
         .eq("organization_id", organizationId)
         .eq("id", conversationId)
         .maybeSingle();
-      if (erroDaConversa) continue;
-      const ultimaSaida = (conversa as { last_outbound_at: string | null } | null)?.last_outbound_at ?? null;
-      if (ultimaSaida && Date.parse(ultimaSaida) >= Date.parse(tocada.em)) continue;
-      await avisarClienteSemResposta(admin, { organizationId, conversationId, contactId: tocada.contactId });
+      if (errorOfConversation) continue;
+      const lastOutput = (conversation as { last_outbound_at: string | null } | null)?.last_outbound_at ?? null;
+      if (lastOutput && Date.parse(lastOutput) >= Date.parse(touched.em)) continue;
+      await avisarClienteSemResposta(admin, { organizationId, conversationId, contactId: touched.contactId });
     }
-    const mensagens = (imp.mensagens_gravadas ?? 0) + desta.gravadas;
-    if (mensagens > 0) {
+    const messages = (imp.mensagens_gravadas ?? 0) + thisLocal.gravadas;
+    if (messages > 0) {
       await avisarResumoDaRecuperacao(admin, {
         organizationId,
         channelSessionId,
         motivo: "concluida",
-        mensagens,
-        conversas: Object.keys(tocadas).length,
+        mensagens: messages,
+        conversas: Object.keys(touchedItems).length,
         desde: imp.desde ?? undefined,
         ate: imp.ate ?? undefined,
       });
@@ -338,437 +273,381 @@ export async function rodarUmaRodada(
     }
   };
 
-  const encerrar = async (
+  const close = async (
     status: "rodando" | "concluida" | "erro",
     extra: Record<string, unknown> = {},
   ): Promise<ResultadoDaRodada> => {
-    const outro = await salvar(status === "rodando" ? extra : { status, ...extra });
-    if (outro === null && status !== "rodando") {
-      await avisarFimDaQueda(status, typeof extra.erro === "string" ? extra.erro : undefined);
+    const other = await save(status === "rodando" ? extra : { status, ...extra });
+    if (other === null && status !== "rodando") {
+      await notifyEndOfDrop(status, typeof extra.erro === "string" ? extra.erro : undefined);
     }
-    return { status: outro ?? status, gravadas: desta.gravadas, existentes: desta.existentes };
+    return { status: other ?? status, gravadas: thisLocal.gravadas, existentes: thisLocal.existentes };
   };
 
-  // O cursor que vale ao parar por erro é o do último ponto inteiro: o pedaço em
-  // andamento é refeito na próxima (a deduplicação absorve a repetição).
-  let cursorFirme: CursorDePosicao = { ...cursor };
-  let firmes = { ...desta };
-  const firmar = () => {
-    cursorFirme = { ...cursor };
-    firmes = { ...desta };
+  let cursorStable: CursorOfPosition = { ...cursor };
+  let stable = { ...thisLocal };
+  const settle = () => {
+    cursorStable = { ...cursor };
+    stable = { ...thisLocal };
   };
 
-  const tetoDeChamadas = teto.chamadas ?? TETO_PADRAO.chamadas;
-  let chamadas = 0;
-  let processadas = 0;
-  const relogio = opcoes.relogio ?? Date.now;
-  const semTempo = () => opcoes.prazo !== undefined && opcoes.prazo - relogio() < MARGEM_PARA_CHAMADA_MS;
-  // O teto e o prazo valem antes de TODA chamada ao canal (página ou download).
-  const noTeto = () =>
-    desta.conversas >= teto.conversas ||
-    processadas >= teto.mensagens ||
-    chamadas >= tetoDeChamadas ||
-    semTempo();
+  const limitOfCalls = limitLocal.chamadas ?? TETO_PADRAO.chamadas;
+  let calls = 0;
+  let processed = 0;
+  const clock = options.relogio ?? Date.now;
+  const withoutTime = () => options.prazo !== undefined && options.prazo - clock() < MARGEM_PARA_CHAMADA_MS;
+  const inLimit = () =>
+    thisLocal.conversas >= limitLocal.conversas ||
+    processed >= limitLocal.mensagens ||
+    calls >= limitOfCalls ||
+    withoutTime();
 
   try {
-    const canal = getWahaClient();
-    if (!canal) throw new Error("canal_nao_configurado");
-    const { data: sessao, error: erroDaSessao } = await admin
+    const channel = getWahaClient();
+    if (!channel) throw new Error("canal_nao_configurado");
+    const { data: sessionLocal, error: errorOfSession } = await admin
       .from("channel_sessions")
       .select("waha_session_name")
       .eq("id", imp.channel_session_id)
       .eq("organization_id", imp.organization_id)
       .maybeSingle();
-    if (erroDaSessao) throw new Error(`sessao_leitura: ${mensagemDeErro(erroDaSessao)}`);
-    const nomeNoCanal = (sessao as { waha_session_name?: string } | null)?.waha_session_name;
-    if (!nomeNoCanal) throw new Error("sessao_nao_encontrada");
+    if (errorOfSession) throw new Error(`sessao_leitura: ${messageOfError(errorOfSession)}`);
+    const nameInChannel = (sessionLocal as { waha_session_name?: string } | null)?.waha_session_name;
+    if (!nameInChannel) throw new Error("sessao_nao_encontrada");
 
     for (;;) {
-      if (noTeto()) return await encerrar("rodando");
+      if (inLimit()) return await close("rodando");
 
-      const offsetDaPagina = cursor.indiceConversa;
-      chamadas += 1;
-      const pagina = await canal.paginaDeConversas(nomeNoCanal, {
-        limit: PAGINA_DE_CONVERSAS,
-        offset: offsetDaPagina,
+      const offsetOfPage = cursor.indiceConversa;
+      calls += 1;
+      const page = await channel.paginaDeConversas(nameInChannel, {
+        limit: PAGE_OF_CONVERSATIONS,
+        offset: offsetOfPage,
       });
-      if (pagina.lidas === 0) return await encerrar("concluida", { erro: null });
+      if (page.lidas === 0) return await close("concluida", { erro: null });
 
-      for (const conversa of pagina.conversas) {
-        if (conversa.posicao < cursor.indiceConversa) continue;
-        if (conversa.posicao > cursor.indiceConversa) irParaConversa(conversa.posicao);
+      for (const conversationLocal of page.conversas) {
+        if (conversationLocal.posicao < cursor.indiceConversa) continue;
+        if (conversationLocal.posicao > cursor.indiceConversa) goToConversation(conversationLocal.posicao);
 
-        // Conversa sem nada dentro da janela: o canal já diz pela última
-        // mensagem, e a página já está em memória (sem nova chamada).
-        if (conversa.ultimaEm !== null && conversa.ultimaEm < cursor.desde) {
-          irParaConversa(cursor.indiceConversa + 1);
-          firmar();
+        if (conversationLocal.ultimaEm !== null && conversationLocal.ultimaEm < cursor.desde) {
+          goToConversation(cursor.indiceConversa + 1);
+          settle();
           continue;
         }
 
-        let alvo: { contactId: string; conversationId: string } | null = null;
-        // Escopo `so_crm`: a ficha do chat, decidida na 1ª página lida (`undefined` = ainda não).
-        // `null` = o chat não tem ficha viva: sai da importação e não gasta o teto de conversas.
-        let fichaDaConversa: FichaDoCrm | null | undefined;
-        let ignorada = false;
-        // Identidades desta conversa já conferidas na trava de apagamento (por rodada).
-        const conferidas = new Set<string>();
-        // Chat @lid: o telefone pode não vir em mensagem nenhuma do acervo, e quem
-        // foi apagado só com telefone voltaria pelo lid.
-        let telefoneDoChat: string | null | undefined;
+        let targetLocal: { contactId: string; conversationId: string } | null = null;
+        let recordOfConversation: FichaDoCrm | null | undefined;
+        let ignored = false;
+        const checked = new Set<string>();
+        let phoneOfChat: string | null | undefined;
         for (;;) {
-          if (noTeto()) return await encerrar("rodando");
-          if (telefoneDoChat === undefined) {
-            const lidDoChat = parseChatId(conversa.chatId).lid;
-            telefoneDoChat = null;
-            if (lidDoChat) {
-              chamadas += 1;
-              telefoneDoChat = await canal.resolvePhoneForLid(nomeNoCanal, lidDoChat, { falhaLanca: true });
+          if (inLimit()) return await close("rodando");
+          if (phoneOfChat === undefined) {
+            const lidOfChat = parseChatId(conversationLocal.chatId).lid;
+            phoneOfChat = null;
+            if (lidOfChat) {
+              calls += 1;
+              phoneOfChat = await channel.resolvePhoneForLid(nameInChannel, lidOfChat, { falhaLanca: true });
               continue;
             }
           }
-          const limite = Math.min(PAGINA_DE_MENSAGENS, teto.mensagens - processadas);
-          chamadas += 1;
-          const { mensagens, lidas } = await canal.paginaDeMensagens(nomeNoCanal, conversa.chatId, {
-            limit: limite,
+          const limitLocal2 = Math.min(PAGE_OF_MESSAGES, limitLocal.mensagens - processed);
+          calls += 1;
+          const { mensagens: messagesLocal, lidas: readItems } = await channel.paginaDeMensagens(nameInChannel, conversationLocal.chatId, {
+            limit: limitLocal2,
             offset: cursor.offsetMensagens,
             desde: cursor.desde,
           });
-          // Escopo `so_crm` (Spec 32 §1): a ficha é decidida na 1ª página, antes de
-          // qualquer gravação. Erro na consulta LANÇA (falha fechada) e a rodada para em erro.
           if (
-            escopo === "so_crm" &&
-            fichaDaConversa === undefined &&
+            scope === "so_crm" &&
+            recordOfConversation === undefined &&
             cursor.fichaContactId &&
-            cursor.fichaChatId === conversa.chatId
+            cursor.fichaChatId === conversationLocal.chatId
           ) {
-            // Retomada no meio da MESMA conversa: a ficha já foi decidida numa rodada anterior.
-            fichaDaConversa = { contactId: cursor.fichaContactId };
+            recordOfConversation = { contactId: cursor.fichaContactId };
           }
-          if (escopo === "so_crm" && fichaDaConversa === undefined) {
-            fichaDaConversa = await fichaDoCrmParaOChat(admin, {
+          if (scope === "so_crm" && recordOfConversation === undefined) {
+            recordOfConversation = await fichaDoCrmParaOChat(admin, {
               organizationId: imp.organization_id,
-              telefones: telefonesDoChatParaFicha(conversa.chatId, telefoneDoChat ?? null, mensagens),
-              lid: parseChatId(conversa.chatId).lid,
+              telefones: telefonesDoChatParaFicha(conversationLocal.chatId, phoneOfChat ?? null, messagesLocal),
+              lid: parseChatId(conversationLocal.chatId).lid,
             });
-            if (fichaDaConversa) {
-              cursor.fichaContactId = fichaDaConversa.contactId;
-              cursor.fichaChatId = conversa.chatId;
+            if (recordOfConversation) {
+              cursor.fichaContactId = recordOfConversation.contactId;
+              cursor.fichaChatId = conversationLocal.chatId;
             }
-            if (fichaDaConversa === null) {
-              // Sem ficha: a página lida conta em `ignoradas` (só a 1ª página; o resto do
-              // chat não é lido) e o chat não entra no teto de conversas.
-              desta.ignoradas += lidas;
-              ignorada = true;
+            if (recordOfConversation === null) {
+              thisLocal.ignoradas += readItems;
+              ignored = true;
               break;
             }
           }
-          // Só `lidas === 0` é fim: página inteira recusada pelo schema não é.
-          if (lidas === 0) {
+          if (readItems === 0) {
             if (cursor.conferida || cursor.offsetMensagens === 0) break;
-            // Conferida inteira e sem marca: a passada de gravação começa do zero.
             cursor.conferida = true;
             cursor.offsetMensagens = 0;
-            firmar();
+            settle();
             continue;
           }
 
           if (!cursor.conferida) {
-            const aConferir = mensagens.filter((p) => p.id && !ehReacao(p));
-            if (aConferir.length > 0 && (await titularApagadoNaPagina(admin, imp, conversa.chatId, telefoneDoChat, aConferir, conferidas))) {
-              // Apagado a pedido: nada da conversa foi gravado; tudo o que se leu dela fica de fora.
-              desta.ignoradas += cursor.offsetMensagens + lidas;
+            const pendingCheck = messagesLocal.filter((p) => p.id && !ehReacao(p));
+            if (pendingCheck.length > 0 && (await holderDeletedInPage(admin, imp, conversationLocal.chatId, phoneOfChat, pendingCheck, checked))) {
+              thisLocal.ignoradas += cursor.offsetMensagens + readItems;
               break;
             }
-            processadas += lidas;
-            cursor.offsetMensagens += lidas;
-            firmar();
+            processed += readItems;
+            cursor.offsetMensagens += readItems;
+            settle();
             continue;
           }
 
-          // O que o schema recusou também foi lido e não vira linha. Os dois
-          // contadores voltam a este ponto se a página for largada para ser refeita.
-          const ignoradasAntes = desta.ignoradas;
-          const existentesAntes = desta.existentes;
-          desta.ignoradas += lidas - mensagens.length;
-          const validas: WahaPayload[] = [];
-          for (const p of mensagens) {
-            if (!p.id || ehReacao(p)) desta.ignoradas += 1;
-            // Janela com fim: `ate` é exclusivo. A mensagem cortada não é gravada, mas
-            // conta no offset (o `lidas` abaixo), senão a próxima página repetiria.
-            else if (!dentroDoFim(p)) desta.ignoradas += 1;
-            else validas.push(p);
+          const ignoredBefore = thisLocal.ignoradas;
+          const existingBefore = thisLocal.existentes;
+          thisLocal.ignoradas += readItems - messagesLocal.length;
+          const validItems: WahaPayload[] = [];
+          for (const p of messagesLocal) {
+            if (!p.id || ehReacao(p)) thisLocal.ignoradas += 1;
+            else if (!insideOfEnd(p)) thisLocal.ignoradas += 1;
+            else validItems.push(p);
           }
-          if (validas.length > 0 && (await titularApagadoNaPagina(admin, imp, conversa.chatId, telefoneDoChat, validas, conferidas))) {
-            // Marca criada depois da passada de conferência: daqui em diante, nada.
-            desta.ignoradas += validas.length;
+          if (validItems.length > 0 && (await holderDeletedInPage(admin, imp, conversationLocal.chatId, phoneOfChat, validItems, checked))) {
+            thisLocal.ignoradas += validItems.length;
             break;
           }
-          if (validas.length > 0) {
-            // `so_crm` nunca cria ficha (quem cria é `fn_upsert_wa_contact`, no `todos`):
-            // acha só a conversa do contato que já tem ficha.
-            const ficha = fichaDaConversa;
-            alvo ??=
-              escopo === "so_crm"
-                ? ficha
-                  ? { contactId: ficha.contactId, conversationId: await garantirConversaDoContato(admin, imp, ficha.contactId, conversa.ultimaEm) }
+          if (validItems.length > 0) {
+            const record = recordOfConversation;
+            targetLocal ??=
+              scope === "so_crm"
+                ? record
+                  ? { contactId: record.contactId, conversationId: await ensureConversationOfContact(admin, imp, record.contactId, conversationLocal.ultimaEm) }
                   : null
-                : await garantirContatoEConversa(admin, imp, conversa.chatId, conversa.ultimaEm, validas);
-            if (!alvo) {
-              // Chat que não é endereçável (nem telefone nem @lid): nada a gravar nele.
-              desta.ignoradas += validas.length;
+                : await ensureContactAndConversation(admin, imp, conversationLocal.chatId, conversationLocal.ultimaEm, validItems);
+            if (!targetLocal) {
+              thisLocal.ignoradas += validItems.length;
             } else {
-              // Soma direto em `desta`: um erro no meio do linha a linha não perde
-              // do contador as linhas que já entraram.
-              const gravadasAgora = await gravarMensagens(admin, imp, alvo, validas, desta);
-              if (origemDaQueda) {
-                await registrarRecuperadas(alvo, gravadasAgora);
+              const storedItemsNow = await saveMessages(admin, imp, targetLocal, validItems, thisLocal);
+              if (sourceOfDrop) {
+                await registerRecovered(targetLocal, storedItemsNow);
               }
-              const completa = await resolverMidias(admin, imp, canal, nomeNoCanal, conversa.chatId, alvo.conversationId, validas, {
-                noTeto,
+              const complete = await resolveMedia(admin, imp, channel, nameInChannel, conversationLocal.chatId, targetLocal.conversationId, validItems, {
+                noTeto: inLimit,
                 contarChamada: () => {
-                  chamadas += 1;
+                  calls += 1;
                 },
-                midias,
+                midias: media,
               });
-              if (!completa) {
-                // Teto (ou prazo) no meio das mídias: a página inteira é refeita
-                // na próxima rodada, então o cursor fica no último ponto firme.
-                Object.assign(cursor, cursorFirme);
-                desta.ignoradas = ignoradasAntes;
-                desta.existentes = existentesAntes;
-                return await encerrar("rodando");
+              if (!complete) {
+                Object.assign(cursor, cursorStable);
+                thisLocal.ignoradas = ignoredBefore;
+                thisLocal.existentes = existingBefore;
+                return await close("rodando");
               }
             }
           }
-          processadas += lidas;
-          // Avança pelo que o canal DEVOLVEU, não pelo que foi pedido.
-          cursor.offsetMensagens += lidas;
-          firmar();
+          processed += readItems;
+          cursor.offsetMensagens += readItems;
+          settle();
         }
 
-        if (ignorada) {
-          // Chat fora do escopo: não conta como conversa feita, e não gasta o teto.
-          irParaConversa(cursor.indiceConversa + 1);
-          firmar();
+        if (ignored) {
+          goToConversation(cursor.indiceConversa + 1);
+          settle();
           continue;
         }
-        desta.conversas += 1;
-        irParaConversa(cursor.indiceConversa + 1);
-        firmar();
-        if (noTeto()) return await encerrar("rodando");
+        thisLocal.conversas += 1;
+        goToConversation(cursor.indiceConversa + 1);
+        settle();
+        if (inLimit()) return await close("rodando");
       }
 
-      // Página esgotada: o que sobrou depois da última conversa 1:1 era grupo ou status.
-      if (offsetDaPagina + pagina.lidas > cursor.indiceConversa) irParaConversa(offsetDaPagina + pagina.lidas);
-      firmar();
+      if (offsetOfPage + page.lidas > cursor.indiceConversa) goToConversation(offsetOfPage + page.lidas);
+      settle();
     }
   } catch (err) {
-    Object.assign(cursor, cursorFirme);
-    // `gravadas` fica: o insert aconteceu, e a refeita não o conta de novo.
-    Object.assign(desta, { ...firmes, gravadas: desta.gravadas });
-    return await encerrar("erro", { erro: mensagemDeErro(err).slice(0, 500) });
+    Object.assign(cursor, cursorStable);
+    Object.assign(thisLocal, { ...stable, gravadas: thisLocal.gravadas });
+    return await close("erro", { erro: messageOfError(err).slice(0, 500) });
   }
 }
 
-/**
- * QUEM FOI APAGADO A PEDIDO NÃO VOLTA PELO HISTÓRICO (LGPD; doc 186, B). O
- * celular ainda guarda as conversas de quem pediu para ser apagado;
- */
-async function titularApagadoNaPagina(
+async function holderDeletedInPage(
   admin: SupabaseClient,
-  imp: Importacao,
+  imp: Import,
   chatId: string,
-  telefoneDoChat: string | null,
-  mensagens: WahaPayload[],
-  conferidas: Set<string>,
+  phoneOfChatLocal: string | null,
+  messagesLocal2: WahaPayload[],
+  checkedLocal: Set<string>,
 ): Promise<boolean> {
-  const telefones = new Set<string>();
+  const phones = new Set<string>();
   const lids = new Set<string>();
-  const anotar = (phone: string | null, lid: string | null) => {
-    if (phone) telefones.add(canonicalPhoneBR(phone));
+  const note = (phone: string | null, lid: string | null) => {
+    if (phone) phones.add(canonicalPhoneBR(phone));
     if (lid) lids.add(lid);
   };
-  const anotarJid = (jid: string | null | undefined) => {
+  const noteJid = (jid: string | null | undefined) => {
     if (!jid) return;
     const p = parseChatId(jid);
-    anotar(p.phone, p.lid);
+    note(p.phone, p.lid);
   };
-  anotarJid(chatId);
-  anotar(telefoneDoChat, null);
-  for (const p of mensagens) {
+  noteJid(chatId);
+  note(phoneOfChatLocal, null);
+  for (const p of messagesLocal2) {
     const id = identidadeDoChat(p);
-    anotar(id.phone, id.lid);
-    anotarJid(id.chatId);
-    anotarJid(p._data?.key?.remoteJidAlt);
-    anotarJid(p._data?.key?.participantAlt);
+    note(id.phone, id.lid);
+    noteJid(id.chatId);
+    noteJid(p._data?.key?.remoteJidAlt);
+    noteJid(p._data?.key?.participantAlt);
   }
-  const perguntas = [
-    ...[...telefones].map((t) => ({ chave: `t:${t}`, p_telefone: t, p_lid: null })),
+  const questions = [
+    ...[...phones].map((t) => ({ chave: `t:${t}`, p_telefone: t, p_lid: null })),
     ...[...lids].map((l) => ({ chave: `l:${l}`, p_telefone: null, p_lid: l })),
-  ].filter((q) => !conferidas.has(q.chave));
-  for (const { chave, p_telefone, p_lid } of perguntas) {
-    const { data: apagado, error } = await admin.rpc("fn_titular_apagado_a_pedido" as never, {
+  ].filter((q) => !checkedLocal.has(q.chave));
+  for (const { chave: keyLocal, p_telefone: pPhone, p_lid } of questions) {
+    const { data: deleted, error } = await admin.rpc("fn_titular_apagado_a_pedido" as never, {
       p_org: imp.organization_id,
-      p_telefone,
+      p_telefone: pPhone,
       p_lid,
     } as never);
-    if (error) throw new Error(`fn_titular_apagado_a_pedido: ${mensagemDeErro(error)}`);
-    // Resposta que não é sim/não também para a rodada: na dúvida, não importa.
-    if (typeof apagado !== "boolean") throw new Error("fn_titular_apagado_a_pedido: response without a boolean");
-    if (apagado) return true;
-    conferidas.add(chave);
+    if (error) throw new Error(`fn_titular_apagado_a_pedido: ${messageOfError(error)}`);
+    if (typeof deleted !== "boolean") throw new Error("fn_titular_apagado_a_pedido: response without a boolean");
+    if (deleted) return true;
+    checkedLocal.add(keyLocal);
   }
   return false;
 }
 
-/**
- * Contato pela MESMA RPC e com o MESMO telefone canônico do ingest ao vivo, e
- * conversa pela irmã que não reabre nem distribui.
- */
-async function garantirContatoEConversa(
+async function ensureContactAndConversation(
   admin: SupabaseClient,
-  imp: Importacao,
+  imp: Import,
   chatId: string,
-  ultimaEm: number | null,
-  mensagens: WahaPayload[],
+  lastIn: number | null,
+  messagesLocal3: WahaPayload[],
 ): Promise<{ contactId: string; conversationId: string } | null> {
-  const identidades = mensagens.map(identidadeDoChat);
-  const id = identidades.find((x) => x.phone) ?? identidades[0];
+  const identities = messagesLocal3.map(identidadeDoChat);
+  const id = identities.find((x) => x.phone) ?? identities[0];
   if (!id || (id.kind !== "phone" && id.kind !== "lid")) return null;
-  const nome = mensagens
+  const name = messagesLocal3
     .filter((p) => p.fromMe !== true)
     .map((p) => notifyNameOf(p)?.trim().slice(0, 200) || null)
     .find((n) => n) ?? null;
 
-  const { data: contactId, error: erroDoContato } = await admin.rpc("fn_upsert_wa_contact" as never, {
+  const { data: contactId, error: errorOfContact } = await admin.rpc("fn_upsert_wa_contact" as never, {
     p_org: imp.organization_id,
     p_kind: id.kind,
     p_phone: id.phone ? canonicalPhoneBR(id.phone) : null,
     p_lid: id.kind === "lid" ? id.lid : null,
     p_chat_id: chatId,
-    p_notify: nome,
+    p_notify: name,
   } as never);
-  if (erroDoContato) throw new Error(`fn_upsert_wa_contact: ${mensagemDeErro(erroDoContato)}`);
+  if (errorOfContact) throw new Error(`fn_upsert_wa_contact: ${messageOfError(errorOfContact)}`);
   if (!contactId) return null;
 
-  const conversationId = await garantirConversaDoContato(admin, imp, contactId as string, ultimaEm);
+  const conversationId = await ensureConversationOfContact(admin, imp, contactId as string, lastIn);
   return { contactId: contactId as string, conversationId };
 }
 
-/**
- * A conversa do contato, pela irmã que não reabre nem distribui (a mesma do `todos`).
- * Usada sozinha no escopo `so_crm`:
- */
-async function garantirConversaDoContato(
+async function ensureConversationOfContact(
   admin: SupabaseClient,
-  imp: Importacao,
+  imp: Import,
   contactId: string,
-  ultimaEm: number | null,
+  lastInLocal: number | null,
 ): Promise<string> {
-  const { data: conversationId, error: erroDaConversa } = await admin.rpc(
+  const { data: conversationId, error: errorOfConversationLocal } = await admin.rpc(
     "fn_upsert_wa_conversation_importada" as never,
     {
       p_org: imp.organization_id,
       p_contact: contactId,
       p_session: imp.channel_session_id,
-      p_last_message_at: ultimaEm !== null ? new Date(ultimaEm * 1000).toISOString() : null,
+      p_last_message_at: lastInLocal !== null ? new Date(lastInLocal * 1000).toISOString() : null,
     } as never,
   );
-  if (erroDaConversa) throw new Error(`fn_upsert_wa_conversation_importada: ${mensagemDeErro(erroDaConversa)}`);
+  if (errorOfConversationLocal) throw new Error(`fn_upsert_wa_conversation_importada: ${messageOfError(errorOfConversationLocal)}`);
   if (!conversationId) throw new Error("fn_upsert_wa_conversation_importada: no id");
   return conversationId as string;
 }
 
-/**
- * Consulta antes (por TODOS os candidatos de `external_id`, porque o sufixo do
- * chat muda entre o acervo e o webhook) e insere o resto em lote.
- */
-async function gravarMensagens(
+async function saveMessages(
   admin: SupabaseClient,
-  imp: Importacao,
-  alvo: { contactId: string; conversationId: string },
-  mensagens: WahaPayload[],
-  conta: { gravadas: number; existentes: number },
+  imp: Import,
+  targetLocal2: { contactId: string; conversationId: string },
+  messagesLocal4: WahaPayload[],
+  account: { gravadas: number; existentes: number },
 ): Promise<MensagemGravadaDaRodada[]> {
-  const candidatos = mensagens.map(candidatosDeExternalId);
-  const { data: achadas, error: erroDaConsulta } = await buscaEmLotes(
-    [...new Set(candidatos.flat())],
-    (lote) =>
+  const candidates = messagesLocal4.map(candidatosDeExternalId);
+  const { data: found, error: errorOfQuery } = await buscaEmLotes(
+    [...new Set(candidates.flat())],
+    (batch) =>
       admin
         .from("messages")
         .select("external_id, metadata")
         .eq("organization_id", imp.organization_id)
-        .in("external_id", lote),
-    { bytesPorLote: BYTES_DE_CANDIDATOS_POR_CONSULTA },
+        .in("external_id", batch),
+    { bytesPorLote: BYTES_OF_CANDIDATES_BY_QUERY },
   );
-  if (erroDaConsulta) throw new Error(`messages_consulta: ${mensagemDeErro(erroDaConsulta)}`);
-  const linhasAchadas = (achadas ?? []) as Array<{ external_id: string | null; metadata?: Record<string, unknown> | null }>;
-  const ja = new Set(linhasAchadas.map((m) => m.external_id));
-  // Gravadas por ESTA importação numa rodada anterior (página refeita): não contam.
-  const proprias = new Set(
-    linhasAchadas.filter((m) => m.metadata?.importacao_id === imp.id).map((m) => m.external_id),
+  if (errorOfQuery) throw new Error(`messages_consulta: ${messageOfError(errorOfQuery)}`);
+  const rowsFound = (found ?? []) as Array<{ external_id: string | null; metadata?: Record<string, unknown> | null }>;
+  const already = new Set(rowsFound.map((m) => m.external_id));
+  const own = new Set(
+    rowsFound.filter((m) => m.metadata?.importacao_id === imp.id).map((m) => m.external_id),
   );
 
-  const novas: Array<{ linha: LinhaDeMensagemImportada; p: WahaPayload }> = [];
-  const vistos = new Set<string>();
-  mensagens.forEach((p, i) => {
-    const mapeada = mapearMensagemDoAcervo(p, {
+  const newLocal: Array<{ linha: LinhaDeMensagemImportada; p: WahaPayload }> = [];
+  const seenItems = new Set<string>();
+  messagesLocal4.forEach((p, i) => {
+    const mapped = mapearMensagemDoAcervo(p, {
       orgId: imp.organization_id,
       sessionId: imp.channel_session_id,
-      contactId: alvo.contactId,
-      conversationId: alvo.conversationId,
+      contactId: targetLocal2.contactId,
+      conversationId: targetLocal2.conversationId,
     });
-    const linha = { ...mapeada, metadata: { ...mapeada.metadata, importacao_id: imp.id } };
-    const doCandidato = candidatos[i] ?? [];
-    if (doCandidato.some((c) => proprias.has(c))) return;
-    // Repetida na própria página também é existente: o lote não pode colidir consigo.
-    if (doCandidato.some((c) => ja.has(c)) || vistos.has(linha.external_id)) {
-      conta.existentes += 1;
+    const row = { ...mapped, metadata: { ...mapped.metadata, importacao_id: imp.id } };
+    const ofCandidate = candidates[i] ?? [];
+    if (ofCandidate.some((c) => own.has(c))) return;
+    if (ofCandidate.some((c) => already.has(c)) || seenItems.has(row.external_id)) {
+      account.existentes += 1;
       return;
     }
-    vistos.add(linha.external_id);
-    novas.push({ linha, p });
+    seenItems.add(row.external_id);
+    newLocal.push({ linha: row, p });
   });
-  if (novas.length === 0) return [];
+  if (newLocal.length === 0) return [];
 
-  const { error: erroDoLote } = await admin
+  const { error: errorOfBatch } = await admin
     .from("messages")
-    .insert(novas.map((n) => n.linha) as never);
-  if (!erroDoLote) {
-    conta.gravadas += novas.length;
-    return novas.map(comoGravada);
+    .insert(newLocal.map((n) => n.linha) as never);
+  if (!errorOfBatch) {
+    account.gravadas += newLocal.length;
+    return newLocal.map(asStored);
   }
-  if ((erroDoLote as { code?: string }).code !== "23505") {
-    throw new Error(`messages_insert: ${mensagemDeErro(erroDoLote)}`);
+  if ((errorOfBatch as { code?: string }).code !== "23505") {
+    throw new Error(`messages_insert: ${messageOfError(errorOfBatch)}`);
   }
 
-  // Só o que entrou de fato volta: o efeito da queda é por mensagem nova.
-  const gravadas: Array<{ linha: LinhaDeMensagemImportada; p: WahaPayload }> = [];
-  for (const n of novas) {
+  const storedItemsLocal: Array<{ linha: LinhaDeMensagemImportada; p: WahaPayload }> = [];
+  for (const n of newLocal) {
     const { error } = await admin.from("messages").insert(n.linha as never);
     if (!error) {
-      conta.gravadas += 1;
-      gravadas.push(n);
-    } else if ((error as { code?: string }).code === "23505") conta.existentes += 1;
-    else throw new Error(`messages_insert: ${mensagemDeErro(error)}`);
+      account.gravadas += 1;
+      storedItemsLocal.push(n);
+    } else if ((error as { code?: string }).code === "23505") account.existentes += 1;
+    else throw new Error(`messages_insert: ${messageOfError(error)}`);
   }
-  return gravadas.map(comoGravada);
+  return storedItemsLocal.map(asStored);
 }
 
-/** Texto, prévia e nome de uma mensagem que entrou: o que o efeito da queda e o resumo leem. */
-function comoGravada(n: { linha: LinhaDeMensagemImportada; p: WahaPayload }): MensagemGravadaDaRodada {
-  const texto = bodyOf(n.p);
+function asStored(n: { linha: LinhaDeMensagemImportada; p: WahaPayload }): MensagemGravadaDaRodada {
+  const text = bodyOf(n.p);
   return {
     linha: n.linha,
-    texto,
-    previa: previaDaMensagem(texto, resolveMessageType(n.p)),
+    texto: text,
+    previa: previaDaMensagem(text, resolveMessageType(n.p)),
     nome: n.p.fromMe === true ? null : (notifyNameOf(n.p)?.trim().slice(0, 200) || null),
   };
 }
 
-/** Cliente do canal, só com o que `resolverMidias` usa. */
-type CanalDeMidia = {
+type ChannelOfMedia = {
   baixarMidiaDaMensagem(
     session: string,
     chatId: string,
@@ -777,133 +656,118 @@ type CanalDeMidia = {
   ): Promise<{ url: string | null; erro: boolean }>;
 };
 
-/**
- * Resolve a mídia (imagem e áudio) das mensagens DESTA página, as recém-gravadas
- * e as que já existiam como `pendente` (página refeita).
- */
-async function resolverMidias(
+async function resolveMedia(
   admin: SupabaseClient,
-  imp: Importacao,
-  canal: CanalDeMidia,
-  nomeNoCanal: string,
+  imp: Import,
+  channelLocal: ChannelOfMedia,
+  nameInChannelLocal: string,
   chatId: string,
   conversationId: string,
-  mensagens: WahaPayload[],
+  messagesLocal5: WahaPayload[],
   ctl: {
     noTeto: () => boolean;
     contarChamada: () => void;
     midias: { baixadas: number; indisponiveis: number };
   },
 ): Promise<boolean> {
-  // external_id candidato -> id da mensagem no canal, só das que o mapeador marca `pendente`.
-  const idNoCanal = new Map<string, string>();
-  for (const p of mensagens) {
-    const linha = mapearMensagemDoAcervo(p, {
+  const idInChannel = new Map<string, string>();
+  for (const p of messagesLocal5) {
+    const rowLocal = mapearMensagemDoAcervo(p, {
       orgId: imp.organization_id,
       sessionId: imp.channel_session_id,
       contactId: "",
       conversationId,
     });
-    if (linha.metadata.media_status !== "pendente" || !p.id) continue;
-    for (const c of candidatosDeExternalId(p)) idNoCanal.set(c, p.id);
+    if (rowLocal.metadata.media_status !== "pendente" || !p.id) continue;
+    for (const c of candidatosDeExternalId(p)) idInChannel.set(c, p.id);
   }
-  if (idNoCanal.size === 0) return true;
+  if (idInChannel.size === 0) return true;
 
   const { data, error } = await buscaEmLotes(
-    [...idNoCanal.keys()],
-    (lote) =>
+    [...idInChannel.keys()],
+    (batchLocal) =>
       admin
         .from("messages")
         .select("id, external_id, metadata")
         .eq("organization_id", imp.organization_id)
-        .in("external_id", lote),
-    { bytesPorLote: BYTES_DE_CANDIDATOS_POR_CONSULTA },
+        .in("external_id", batchLocal),
+    { bytesPorLote: BYTES_OF_CANDIDATES_BY_QUERY },
   );
-  if (error) throw new Error(`messages_consulta_midia: ${mensagemDeErro(error)}`);
+  if (error) throw new Error(`messages_consulta_midia: ${messageOfError(error)}`);
 
-  const linhas = (data ?? []) as Array<{ id: string; external_id: string; metadata: Record<string, unknown> | null }>;
-  let restouPendente = false;
-  /** Tentativa sem veredito: conta e, na 3ª, desiste da mídia. */
-  const contarTentativa = async (id: string, meta: Record<string, unknown>) => {
-    const tentativas = (typeof meta.tentativas_midia === "number" ? meta.tentativas_midia : 0) + 1;
-    if (tentativas < LIMITE_DE_TENTATIVAS_DE_MIDIA) {
-      await atualizarMensagem(admin, imp, id, { metadata: { ...meta, tentativas_midia: tentativas } });
-      restouPendente = true;
-      return { tentativas, desistiu: false };
+  const rows = (data ?? []) as Array<{ id: string; external_id: string; metadata: Record<string, unknown> | null }>;
+  let remainedPending = false;
+  const countAttempt = async (id: string, meta: Record<string, unknown>) => {
+    const attempts = (typeof meta.tentativas_midia === "number" ? meta.tentativas_midia : 0) + 1;
+    if (attempts < LIMIT_OF_ATTEMPTS_OF_MEDIA) {
+      await updateMessage(admin, imp, id, { metadata: { ...meta, tentativas_midia: attempts } });
+      remainedPending = true;
+      return { tentativas: attempts, desistiu: false };
     }
-    await atualizarMensagem(admin, imp, id, {
-      metadata: { ...meta, tentativas_midia: tentativas, media_status: "indisponivel" },
+    await updateMessage(admin, imp, id, {
+      metadata: { ...meta, tentativas_midia: attempts, media_status: "indisponivel" },
     });
     ctl.midias.indisponiveis += 1;
-    return { tentativas, desistiu: true };
+    return { tentativas: attempts, desistiu: true };
   };
-  for (const linha of linhas) {
-    const meta = linha.metadata ?? {};
-    // Só o que o importador marcou e ainda ninguém resolveu.
+  for (const rowLocal2 of rows) {
+    const meta = rowLocal2.metadata ?? {};
     if (meta.historico_importado !== "true" || meta.media_status !== "pendente") continue;
-    const messageIdNoCanal = idNoCanal.get(linha.external_id);
-    if (!messageIdNoCanal) continue;
+    const messageIdInChannel = idInChannel.get(rowLocal2.external_id);
+    if (!messageIdInChannel) continue;
 
     if (ctl.noTeto()) return false;
     ctl.contarChamada();
-    let resposta: { url: string | null; erro: boolean };
+    let response: { url: string | null; erro: boolean };
     try {
-      resposta = await canal.baixarMidiaDaMensagem(nomeNoCanal, chatId, messageIdNoCanal, {
+      response = await channelLocal.baixarMidiaDaMensagem(nameInChannelLocal, chatId, messageIdInChannel, {
         tetoMs: TETO_DO_DOWNLOAD_MS,
       });
     } catch (err) {
-      // Limite de 3 tentativas por mensagem: sem ele, uma mídia que o canal
-      // recusa SEMPRE (ex.:
-      const { desistiu } = await contarTentativa(linha.id, meta);
-      if (!desistiu && !ehTempoEsgotado(err)) throw err;
+      const { desistiu: withdrew } = await countAttempt(rowLocal2.id, meta);
+      if (!withdrew && !isTimeExhausted(err)) throw err;
       continue;
     }
-    const { url, erro } = resposta;
+    const { url, erro: errorLocal2 } = response;
 
     if (!url) {
-      // `erro: true` é "indisponível, não tente de novo". Sem URL e sem erro o
-      // canal não devolveu o arquivo agora (não é veredito):
-      if (erro) {
-        await atualizarMensagem(admin, imp, linha.id, { metadata: { ...meta, media_status: "indisponivel" } });
+      if (errorLocal2) {
+        await updateMessage(admin, imp, rowLocal2.id, { metadata: { ...meta, media_status: "indisponivel" } });
         ctl.midias.indisponiveis += 1;
       } else {
-        await contarTentativa(linha.id, meta);
+        await countAttempt(rowLocal2.id, meta);
       }
       continue;
     }
 
-    // `solicitada` (e não `pendente`) para uma página refeita não pedir de novo; o
-    // worker troca por `stored`. Leia-modifique-escreva: `historico_importado` fica.
-    await atualizarMensagem(admin, imp, linha.id, {
+    await updateMessage(admin, imp, rowLocal2.id, {
       media_url: url,
       metadata: { ...meta, media_status: "solicitada" },
     });
-    const { error: erroDoEmit } = await admin.rpc("emit_event" as never, {
+    const { error: errorOfEmit } = await admin.rpc("emit_event" as never, {
       p_event_type: "media.persist_requested",
       p_entity_kind: "message",
-      p_entity_id: linha.id,
-      p_payload: { message_id: linha.id, conversation_id: conversationId },
+      p_entity_id: rowLocal2.id,
+      p_payload: { message_id: rowLocal2.id, conversation_id: conversationId },
       p_metadata: { source: "historico_importado" },
       p_organization_id: imp.organization_id,
     } as never);
-    if (erroDoEmit) {
-      // Desfaz para a próxima rodada tentar de novo; o pedido não saiu.
-      await atualizarMensagem(admin, imp, linha.id, { media_url: null, metadata: meta });
-      throw new Error(`emit_event: ${mensagemDeErro(erroDoEmit)}`);
+    if (errorOfEmit) {
+      await updateMessage(admin, imp, rowLocal2.id, { media_url: null, metadata: meta });
+      throw new Error(`emit_event: ${messageOfError(errorOfEmit)}`);
     }
     ctl.midias.baixadas += 1;
   }
-  return !restouPendente;
+  return !remainedPending;
 }
 
-/** O teto de tempo do pedido estourou (o cliente do WAHA diz `waha_timeout`). */
-function ehTempoEsgotado(err: unknown): boolean {
+function isTimeExhausted(err: unknown): boolean {
   return err instanceof Error && err.message.startsWith("waha_timeout");
 }
 
-async function atualizarMensagem(
+async function updateMessage(
   admin: SupabaseClient,
-  imp: Importacao,
+  imp: Import,
   id: string,
   patch: Record<string, unknown>,
 ): Promise<void> {
@@ -912,5 +776,5 @@ async function atualizarMensagem(
     .update(patch as never)
     .eq("id", id)
     .eq("organization_id", imp.organization_id);
-  if (error) throw new Error(`messages_update_midia: ${mensagemDeErro(error)}`);
+  if (error) throw new Error(`messages_update_midia: ${messageOfError(error)}`);
 }

@@ -11,7 +11,6 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { rotuloDoStatus, tomDoStatus } from "@/lib/followup/eventos-legiveis";
 
-/** O enrollment vivo, como `ENROLLMENT_LIST_COLUMNS` o devolve. */
 type EnrollmentRow = {
   id: string;
   pointer_id: string;
@@ -21,10 +20,6 @@ type EnrollmentRow = {
   updated_at: string;
 };
 
-/**
- * O ponteiro de um fluxo de follow-up publicado — a fonte do `pointer_id` que
- * o POST de inscrição cobra.
- */
 type FlowRow = {
   id: string;
   name: string;
@@ -32,197 +27,154 @@ type FlowRow = {
   active_version_id: string | null;
 };
 
-/**
- * Os status que OCUPAM A VAGA do contato: a lista do índice único
- * `idx_followup_enrollments_one_live` (`baseline.sql`) — a mesma de …
- */
-const STATUS_QUE_OCUPAM_A_VAGA = ["active", "waiting_reply", "paused_handoff", "paused_manual"];
+const STATUS_THAT_OCCUPY_A_SLOT = ["active", "waiting_reply", "paused_handoff", "paused_manual"];
 
-/**
- * A espera longa (migration 0308): a fila a mostra como viva, mas ela NÃO ocupa
- * a vaga — Iniciar segue oferecido ao lado do Parar.
- */
-const STATUS_DORMENTE = "dormente";
+const STATUS_DORMANT = "dormente";
 
 interface Props {
   contactId: string;
-  /** A conversa em que a seção está montada. Vai no POST de inscrição (#3746): */
   conversationId?: string | null;
-  /**
-   * Sessão de acompanhamento (suporte), em que NADA é escrito: `requireSupportWrite`
-   * recusa o POST e o cancel.
-   */
   somenteLeitura: boolean;
-  /**
-   * Parar continua `manager`+ (o cancel ficou fora do recorte do #3746). A
-   * leitura não depende disto: quem não pode parar ainda vê o que está rodando.
-   */
   podeParar: boolean;
 }
 
-/**
- * A lista, ou vazio. Se o formato vier diferente do contrato da rota, a seção
- * se oculta em vez de derrubar o painel inteiro — o mesmo princípio do estado …
- */
-function listaDe<T>(valor: unknown): T[] {
-  return Array.isArray(valor) ? (valor as T[]) : [];
+function listOf<T>(valueLocal: unknown): T[] {
+  return Array.isArray(valueLocal) ? (valueLocal as T[]) : [];
 }
 
-/** A PORTA DE FOLLOW-UP no painel da conversa (#3178). */
 export function FollowupDoContato({
   contactId,
   conversationId = null,
-  somenteLeitura,
-  podeParar,
+  somenteLeitura: onlyRead,
+  podeParar: canStop,
 }: Props) {
   const t = useT();
-  const [doContato, setDoContato] = useState<EnrollmentRow[] | null>(null);
-  /**
-   * A capacidade de INSCREVER, respondida pelo servidor (#3746): a MESMA régua
-   * do POST (`lib/carteira/posse.ts`).
-   */
-  const [podeInscrever, setPodeInscrever] = useState(false);
-  const [fluxos, setFluxos] = useState<FlowRow[] | null>(null);
-  const [erro, setErro] = useState(false);
-  const [tentativa, setTentativa] = useState(0);
-  const [escolhido, setEscolhido] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const [ofContact, setOfContact] = useState<EnrollmentRow[] | null>(null);
+  const [canEnroll, setCanEnroll] = useState(false);
+  const [flows, setFlows] = useState<FlowRow[] | null>(null);
+  const [errorLocal, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [chosen, setChosen] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!contactId) return;
-    let cancelado = false;
-    setErro(false);
-    async function carregar() {
+    let canceled = false;
+    setError(false);
+    async function load() {
       try {
-        // O recorte por contato é do servidor (`?contact_id=`); sem `status`,
-        // porque "vivo" aqui é mais de um estado (ver STATUS_QUE_OCUPAM_A_VAGA).
-        const [rEnroll, rFluxos] = await Promise.all([
+        const [rEnroll, rFlows] = await Promise.all([
           apiClient.get<{ data: EnrollmentRow[]; meta?: { pode_inscrever?: boolean } }>(
             `/api/v1/ai/followups/enrollments?contact_id=${encodeURIComponent(contactId)}`,
           ),
           apiClient.get<{ data: FlowRow[] }>("/api/v1/ai/followup-flows"),
         ]);
-        if (cancelado) return;
-        setDoContato(listaDe<EnrollmentRow>(rEnroll.data).filter((e) => e.contact_id === contactId));
-        // Ausente = não pode: a tela não inventa capacidade que o servidor não
-        // afirmou, e o POST recusaria de qualquer jeito.
-        setPodeInscrever(rEnroll.meta?.pode_inscrever === true);
-        setFluxos(listaDe(rFluxos.data));
+        if (canceled) return;
+        setOfContact(listOf<EnrollmentRow>(rEnroll.data).filter((e) => e.contact_id === contactId));
+        setCanEnroll(rEnroll.meta?.pode_inscrever === true);
+        setFlows(listOf(rFlows.data));
       } catch {
-        if (cancelado) return;
-        // Falha de leitura NÃO vira "nada rodando": os dados ficam nulos e a
-        // seção some (não afirma nada sobre o negócio em cima de um erro).
-        setErro(true);
-        setDoContato(null);
-        setFluxos(null);
-        setPodeInscrever(false);
+        if (canceled) return;
+        setError(true);
+        setOfContact(null);
+        setFlows(null);
+        setCanEnroll(false);
       }
     }
-    void carregar();
+    void load();
     return () => {
-      cancelado = true;
+      canceled = true;
     };
-  }, [contactId, tentativa]);
+  }, [contactId, attempt]);
 
-  const recarregar = useCallback(() => setTentativa((n) => n + 1), []);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
-  // A rota ordena por `updated_at` desc: o primeiro achado é o mais recente.
-  const vivo = (doContato ?? []).find((e) => STATUS_QUE_OCUPAM_A_VAGA.includes(e.status)) ?? null;
-  const dormente = vivo ? null : ((doContato ?? []).find((e) => e.status === STATUS_DORMENTE) ?? null);
-  const exibido = vivo ?? dormente;
-  const fluxosAtivos = (fluxos ?? []).filter((f) => f.status === "active" && f.active_version_id);
-  const nomeDoFluxo = (pointerId: string) => (fluxos ?? []).find((f) => f.id === pointerId)?.name ?? null;
+  const live = (ofContact ?? []).find((e) => STATUS_THAT_OCCUPY_A_SLOT.includes(e.status)) ?? null;
+  const dormant = live ? null : ((ofContact ?? []).find((e) => e.status === STATUS_DORMANT) ?? null);
+  const displayed = live ?? dormant;
+  const flowsActiveItems = (flows ?? []).filter((f) => f.status === "active" && f.active_version_id);
+  const nameOfFlow = (pointerId: string) => (flows ?? []).find((f) => f.id === pointerId)?.name ?? null;
 
-  const iniciar = useCallback(async () => {
-    if (!escolhido) return;
-    setSalvando(true);
+  const start = useCallback(async () => {
+    if (!chosen) return;
+    setSaving(true);
     try {
       await apiClient.post("/api/v1/ai/followups/enrollments", {
-        pointer_id: escolhido,
+        pointer_id: chosen,
         contact_id: contactId,
-        // A conversa vai junto (#3746): é por ela que o servidor confere se o
-        // cliente está com quem está inscrevendo.
         ...(conversationId ? { conversation_id: conversationId } : {}),
       });
       toast.success(t("Follow-up started."));
-      setEscolhido("");
-      recarregar();
-    } catch (erro) {
-      // #3923 — a instalação não tem número conectado. O servidor manda 409 com
-      // o código estável `service_channel_not_found`;
+      setChosen("");
+      reload();
+    } catch (errorLocal2) {
       toast.error(
-        erro instanceof ApiError && erro.code === "service_channel_not_found"
+        errorLocal2 instanceof ApiError && errorLocal2.code === "service_channel_not_found"
           ? t("Connect a WhatsApp number before starting the follow-up.")
           : t("We couldn't start the follow-up."),
       );
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
-  }, [escolhido, contactId, conversationId, t, recarregar]);
+  }, [chosen, contactId, conversationId, t, reload]);
 
-  const parar = useCallback(async () => {
-    if (!exibido) return;
-    setSalvando(true);
+  const stop = useCallback(async () => {
+    if (!displayed) return;
+    setSaving(true);
     try {
-      await apiClient.post(`/api/v1/ai/followups/enrollments/${exibido.id}/cancel`, {});
+      await apiClient.post(`/api/v1/ai/followups/enrollments/${displayed.id}/cancel`, {});
       toast.success(t("Follow-up ended."));
-      recarregar();
+      reload();
     } catch {
       toast.error(t("We couldn't end the follow-up."));
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
-  }, [exibido, t, recarregar]);
+  }, [displayed, t, reload]);
 
   if (!contactId) return null;
-  const carregando = !erro && (doContato === null || fluxos === null);
-  if (carregando) return <Skeleton className="h-14 w-full" data-testid="inbox-followup-carregando" />;
-  if (erro) return null;
-  // Iniciar: a capacidade é do servidor (#3746) e a sessão de suporte não
-  // escreve. Parar: régua própria, dita pelo painel (o cancel continua manager+).
-  const podeIniciar = !vivo && !somenteLeitura && podeInscrever && fluxosAtivos.length > 0;
-  // Nada a mostrar e nada a iniciar: a seção não existe (contrato de RoteirosDoContato).
-  if (!exibido && !podeIniciar) return null;
+  const loading = !errorLocal && (ofContact === null || flows === null);
+  if (loading) return <Skeleton className="h-14 w-full" data-testid="inbox-followup-carregando" />;
+  if (errorLocal) return null;
+  const canStart = !live && !onlyRead && canEnroll && flowsActiveItems.length > 0;
+  if (!displayed && !canStart) return null;
 
   return (
     <section data-testid="inbox-followup">
       <h3 className="text-xs font-semibold text-text">{t("Follow-up")}</h3>
-      {exibido && (
+      {displayed && (
         <div className="mt-2 rounded-md border border-border p-2 text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-medium">
-              {nomeDoFluxo(exibido.pointer_id) ?? t("Follow-up flow")}
+              {nameOfFlow(displayed.pointer_id) ?? t("Follow-up flow")}
             </span>
-            <Badge variant={tomDoStatus(exibido.status)}>{rotuloDoStatus(exibido.status, t)}</Badge>
+            <Badge variant={tomDoStatus(displayed.status)}>{rotuloDoStatus(displayed.status, t)}</Badge>
           </div>
-          {/* Parar para tudo que a seção mostra: o cancel aceita os vivos e o dormente (#3292). */}
-          {exibido && podeParar && (
+          {displayed && canStop && (
             <Button
               variant="outline"
               size="sm"
               className="mt-2"
               data-testid="parar-followup"
-              disabled={salvando}
-              onClick={parar}
+              disabled={saving}
+              onClick={stop}
             >
               {t("Stop follow-up")}
             </Button>
           )}
         </div>
       )}
-      {podeIniciar && (
+      {canStart && (
         <div className="mt-2 space-y-2">
-          {/* Select nativo (o mesmo idioma do "Desfecho da demanda"): o teste o
-              aciona por selectOptions, sem portal. */}
           <select
             aria-label={t("Follow-up flow")}
             data-testid="escolher-fluxo-followup"
             className="h-11 w-full rounded-md border bg-background p-2 text-xs lg:h-auto"
-            value={escolhido}
-            onChange={(e) => setEscolhido(e.target.value)}
+            value={chosen}
+            onChange={(e) => setChosen(e.target.value)}
           >
             <option value="">{t("Choose the flow")}</option>
-            {fluxosAtivos.map((f) => (
+            {flowsActiveItems.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
               </option>
@@ -231,8 +183,8 @@ export function FollowupDoContato({
           <Button
             size="sm"
             data-testid="iniciar-followup"
-            disabled={salvando || !escolhido}
-            onClick={iniciar}
+            disabled={saving || !chosen}
+            onClick={start}
           >
             {t("Start follow-up")}
           </Button>

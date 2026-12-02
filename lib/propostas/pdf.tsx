@@ -35,7 +35,7 @@ export interface PropostaPdfInput {
   destinatario: { nome: string; email: string | null; telefone: string | null };
 }
 
-function PropostaPdfDoc({ d }: { d: PropostaPdfInput }): React.ReactElement {
+function ProposalPdfDoc({ d }: { d: PropostaPdfInput }): React.ReactElement {
   const accent = d.marca.accent_hex ?? undefined;
   return (
     <Document>
@@ -84,6 +84,6 @@ function PropostaPdfDoc({ d }: { d: PropostaPdfInput }): React.ReactElement {
 }
 
 export async function renderPropostaPdf(input: PropostaPdfInput): Promise<Buffer> {
-  const buf = await renderToBuffer(<PropostaPdfDoc d={input} />);
+  const buf = await renderToBuffer(<ProposalPdfDoc d={input} />);
   return buf as Buffer;
 }

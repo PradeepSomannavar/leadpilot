@@ -1,10 +1,7 @@
-/** LEMBRETES DO TIPO DE AGENDAMENTO — a lista que a tela edita. */
 
-/** Piso/teto que a rota cobra. Abaixo de 15 o cron nunca dispara; acima de 7 dias não é lembrete. */
 export const LEMBRETE_MIN_MINUTOS = 15;
 export const LEMBRETE_MAX_MINUTOS = 10_080;
 
-/** Teto de degraus ADICIONAIS. O principal não conta. Tem de bater com `fn_degraus_de_lembrete_validos`. */
 export const TETO_DE_LEMBRETES_EXTRAS = 20;
 
 export interface PassoDeLembrete {
@@ -19,10 +16,10 @@ export interface LembretesEmpacotados {
   corposExtras: Record<string, string>;
 }
 
-export function lerCorposDoLembrete(bruto: unknown): Record<string, string> {
-  if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) return {};
+export function lerCorposDoLembrete(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(bruto as Record<string, unknown>)) {
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (!/^\d+$/.test(k) || typeof v !== "string") continue;
     const t = v.trim();
     if (t) out[k] = t.slice(0, 1000);
@@ -30,63 +27,60 @@ export function lerCorposDoLembrete(bruto: unknown): Record<string, string> {
   return out;
 }
 
-/** A lista da tela → o que o PATCH grava. */
-export function empacotarLembretes(linhas: PassoDeLembrete[]): LembretesEmpacotados {
-  const vistos = new Set<number>();
-  const limpos: PassoDeLembrete[] = [];
-  for (const l of linhas) {
+export function empacotarLembretes(rows: PassoDeLembrete[]): LembretesEmpacotados {
+  const seen = new Set<number>();
+  const clean: PassoDeLembrete[] = [];
+  for (const l of rows) {
     const m = Number(l.minutes);
     if (!Number.isInteger(m) || m < LEMBRETE_MIN_MINUTOS || m > LEMBRETE_MAX_MINUTOS) continue;
-    if (vistos.has(m)) continue;
-    vistos.add(m);
-    limpos.push({ minutes: m, body: (l.body ?? "").trim().slice(0, 1000) });
+    if (seen.has(m)) continue;
+    seen.add(m);
+    clean.push({ minutes: m, body: (l.body ?? "").trim().slice(0, 1000) });
   }
-  limpos.sort((a, b) => b.minutes - a.minutes);
-  const primeiro = limpos[0] ?? { minutes: 1440, body: "" };
-  const extras = limpos.slice(1);
-  const corposExtras: Record<string, string> = {};
+  clean.sort((a, b) => b.minutes - a.minutes);
+  const first = clean[0] ?? { minutes: 1440, body: "" };
+  const extras = clean.slice(1);
+  const extraBodies: Record<string, string> = {};
   for (const e of extras) {
-    if (e.body) corposExtras[String(e.minutes)] = e.body;
+    if (e.body) extraBodies[String(e.minutes)] = e.body;
   }
   return {
-    principal: primeiro.minutes,
+    principal: first.minutes,
     extras: extras.map((e) => e.minutes),
-    corpoPrincipal: primeiro.body,
-    corposExtras,
+    corpoPrincipal: first.body,
+    corposExtras: extraBodies,
   };
 }
 
-/** O que o banco devolve → a lista da tela. Sempre tem pelo menos o principal. */
-export function desempacotarLembretes(tipo: {
+export function desempacotarLembretes(type: {
   reminder_minutes_before: number;
   reminder_extra_offsets_minutes: number[] | null;
   reminder_body: string | null;
   reminder_bodies: unknown;
 }): PassoDeLembrete[] {
-  const corpos = lerCorposDoLembrete(tipo.reminder_bodies);
-  const extras = (tipo.reminder_extra_offsets_minutes ?? []).filter(
-    (m) => m !== tipo.reminder_minutes_before,
+  const bodies = lerCorposDoLembrete(type.reminder_bodies);
+  const extras = (type.reminder_extra_offsets_minutes ?? []).filter(
+    (m) => m !== type.reminder_minutes_before,
   );
   return [
-    { minutes: tipo.reminder_minutes_before, body: (tipo.reminder_body ?? "").trim() },
-    ...extras.map((m) => ({ minutes: m, body: corpos[String(m)] ?? "" })),
+    { minutes: type.reminder_minutes_before, body: (type.reminder_body ?? "").trim() },
+    ...extras.map((m) => ({ minutes: m, body: bodies[String(m)] ?? "" })),
   ].sort((a, b) => b.minutes - a.minutes);
 }
 
-/** O molde DESTE degrau. */
 export function moldeDoDegrau(
-  tipo: {
+  type: {
     reminder_minutes_before: number;
     reminder_body: string | null;
     reminder_bodies: unknown;
   },
-  degrau: number,
+  step: number,
 ): string | null {
-  const corpos = lerCorposDoLembrete(tipo.reminder_bodies);
-  const proprio = corpos[String(degrau)];
-  if (proprio) return proprio;
-  if (degrau === tipo.reminder_minutes_before) {
-    const p = tipo.reminder_body?.trim();
+  const bodies = lerCorposDoLembrete(type.reminder_bodies);
+  const own = bodies[String(step)];
+  if (own) return own;
+  if (step === type.reminder_minutes_before) {
+    const p = type.reminder_body?.trim();
     return p ? p : null;
   }
   return null;
@@ -94,21 +88,20 @@ export function moldeDoDegrau(
 
 export type UnidadeDeAntecedencia = "minutos" | "horas" | "dias";
 
-export function paraMinutos(quantidade: number, unidade: UnidadeDeAntecedencia): number {
-  if (unidade === "dias") return quantidade * 1440;
-  if (unidade === "horas") return quantidade * 60;
-  return quantidade;
+export function paraMinutos(quantity: number, unit: UnidadeDeAntecedencia): number {
+  if (unit === "dias") return quantity * 1440;
+  if (unit === "horas") return quantity * 60;
+  return quantity;
 }
 
-export function deMinutos(minutos: number): { quantidade: number; unidade: UnidadeDeAntecedencia } {
-  if (minutos >= 1440 && minutos % 1440 === 0) return { quantidade: minutos / 1440, unidade: "dias" };
-  if (minutos >= 60 && minutos % 60 === 0) return { quantidade: minutos / 60, unidade: "horas" };
-  return { quantidade: minutos, unidade: "minutos" };
+export function deMinutos(minutesLocal: number): { quantidade: number; unidade: UnidadeDeAntecedencia } {
+  if (minutesLocal >= 1440 && minutesLocal % 1440 === 0) return { quantidade: minutesLocal / 1440, unidade: "dias" };
+  if (minutesLocal >= 60 && minutesLocal % 60 === 0) return { quantidade: minutesLocal / 60, unidade: "horas" };
+  return { quantidade: minutesLocal, unidade: "minutos" };
 }
 
-/** Primeiro horário ainda livre, para o botão "adicionar" não nascer duplicado. */
-export function minutosLivres(usados: Iterable<number>): number {
-  const set = new Set(usados);
+export function minutosLivres(used: Iterable<number>): number {
+  const set = new Set(used);
   for (const c of [180, 60, 30, 1440, 120, 90, 15]) {
     if (!set.has(c)) return c;
   }
@@ -118,14 +111,10 @@ export function minutosLivres(usados: Iterable<number>): number {
   return LEMBRETE_MIN_MINUTOS;
 }
 
-/**
- * JSON do campo escondido do formulário. Lixo vira lista vazia: a rota recusa
- * faixa e quantidade; daqui só não pode sair NaN.
- */
-export function lerPassosDoFormulario(bruto: string | null): PassoDeLembrete[] {
-  if (!bruto) return [];
+export function lerPassosDoFormulario(raw: string | null): PassoDeLembrete[] {
+  if (!raw) return [];
   try {
-    const v = JSON.parse(bruto) as unknown;
+    const v = JSON.parse(raw) as unknown;
     if (!Array.isArray(v)) return [];
     return v.flatMap((item) => {
       if (!item || typeof item !== "object") return [];

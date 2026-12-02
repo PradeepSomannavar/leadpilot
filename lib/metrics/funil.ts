@@ -1,4 +1,4 @@
-/** ANÁLISE DO FUNIL (issue #1750) — a conta, sem rota nem tela. */
+
 
 import { SEM_MOEDA } from "@/lib/metrics/perdas";
 
@@ -7,7 +7,7 @@ export interface Janela {
   to: string;
 }
 
-/** Uma linha de `crm_lead_activities` com `type = 'stage_changed'`. */
+
 export interface AtividadeDeEtapa {
   lead_id: string;
   de: string | null;
@@ -15,7 +15,7 @@ export interface AtividadeDeEtapa {
   quando: string;
 }
 
-/** Negócio lido na janela (criado nela OU encerrado nela). */
+
 export interface LeadDaJanela {
   id: string;
   pipeline_id: string;
@@ -51,21 +51,18 @@ export interface LinhaDeConversao {
   pipeline_id: string;
   funil: string;
   etapa: RefDeEtapa;
-  /** A etapa imediatamente seguinte por posição, ou `null` na última. */
+
   proxima: RefDeEtapa | null;
-  /** Amostra: quem ENTROU na etapa dentro da janela. */
+
   entraram: number;
-  /** Dos que entraram, quantos passaram para a etapa seguinte. */
+
   passaram: number;
-  /** `passaram / entraram`, de 0 a 1 — `null` quando a amostra é 0. */
+
   taxa: number | null;
   amostra: number;
-  /**
-   * Saídas de quem já estava na etapa ANTES da janela (então não entram na
-   * taxa): sem isto, o leitor veria "entraram 1, passaram 3".
-   */
+
   saidas_sem_entrada_na_janela: number;
-  /** Saídas para etapas que não são a seguinte (salto, retrocesso). */
+
   desvios: number;
 }
 
@@ -76,7 +73,7 @@ export interface DiasAteFechar {
   p25: number | null;
   p75: number | null;
   amostra: number;
-  /** Fechamentos com data de criação ilegível ou anterior ao fechamento. */
+
   ignorados: number;
   exclui: string;
   por_funil: Array<{
@@ -104,344 +101,341 @@ export interface LinhaDeOrigem {
 
 export interface RelatorioDeFunil {
   janela: Janela;
-  /** De que universo saem os números — viaja junto para não virar mentira. */
+
   base: string;
   conversao: {
     etapas: LinhaDeConversao[];
-    /** Total de entradas medidas na janela (soma dos denominadores). */
+
     amostra: number;
     notas: string[];
   };
   dias_ate_fechar: DiasAteFechar;
   origem: {
     linhas: LinhaDeOrigem[];
-    /** Régua 3: valor só por moeda. Este campo é a declaração dela. */
+
     valor_por_moeda: true;
   };
   vazio: { motivo: string } | null;
 }
 
 export const SEM_ORIGEM = "no source";
-/** Ordem de leitura da matriz origem × status: o que interessa primeiro. */
-const ORDEM_DO_STATUS: ReadonlyArray<LeadDaJanela["status"]> = ["won", "lost", "open"];
 
-function dentro(momento: string | null | undefined, janela: Janela): boolean {
-  if (!momento) return false;
-  const t = Date.parse(momento);
+const STATUS_ORDER: ReadonlyArray<LeadDaJanela["status"]> = ["won", "lost", "open"];
+
+function inside(moment: string | null | undefined, window: Janela): boolean {
+  if (!moment) return false;
+  const t = Date.parse(moment);
   if (!Number.isFinite(t)) return false;
-  const ini = Date.parse(janela.from);
-  const fim = Date.parse(janela.to);
-  if (!Number.isFinite(ini) || !Number.isFinite(fim)) return false;
-  return t >= ini && t < fim;
+  const start = Date.parse(window.from);
+  const end = Date.parse(window.to);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return false;
+  return t >= start && t < end;
 }
 
-function conta(mapa: Map<string, Set<string>>, chave: string, leadId: string): void {
-  const conjunto = mapa.get(chave);
-  if (conjunto) conjunto.add(leadId);
-  else mapa.set(chave, new Set([leadId]));
+function account(map: Map<string, Set<string>>, key: string, leadId: string): void {
+  const set = map.get(key);
+  if (set) set.add(leadId);
+  else map.set(key, new Set([leadId]));
 }
 
-function redondo(valor: number): number {
-  // Dias viram número legível sem virar 2.0000000000000004 no painel.
-  return Math.round(valor * 10) / 10;
+function round(value: number): number {
+
+  return Math.round(value * 10) / 10;
 }
 
-/** Percentil por interpolação linear sobre a lista JÁ ordenada. */
-function percentil(ordenados: readonly number[], p: number): number | null {
-  const primeiro = ordenados[0];
-  if (ordenados.length === 0 || primeiro === undefined) return null;
-  if (ordenados.length === 1) return redondo(primeiro);
-  const pos = (ordenados.length - 1) * p;
-  const base = Math.floor(pos);
-  const resto = pos - base;
-  const atual = ordenados[base];
-  const proximo = ordenados[base + 1];
-  if (atual === undefined) return null;
-  if (proximo === undefined) return redondo(atual);
-  return redondo(atual + resto * (proximo - atual));
+
+function percentile(sorted: readonly number[], p: number): number | null {
+  const first = sorted[0];
+  if (sorted.length === 0 || first === undefined) return null;
+  if (sorted.length === 1) return round(first);
+  const post = (sorted.length - 1) * p;
+  const base = Math.floor(post);
+  const rest = post - base;
+  const current = sorted[base];
+  const next = sorted[base + 1];
+  if (current === undefined) return null;
+  if (next === undefined) return round(current);
+  return round(current + rest * (next - current));
 }
 
-/** Conversão etapa a etapa, reconstruída das atividades `stage_changed`. */
+
 export function calcularConversao(
-  atividades: readonly AtividadeDeEtapa[],
+  activities: readonly AtividadeDeEtapa[],
   leads: readonly LeadDaJanela[],
-  etapas: readonly EtapaReferencia[],
-  janela: Janela,
+  stages: readonly EtapaReferencia[],
+  window: Janela,
 ): { etapas: LinhaDeConversao[]; amostra: number; notas: string[] } {
-  const transicoesPorLead = new Map<string, AtividadeDeEtapa[]>();
-  for (const a of atividades) {
+  const transitionsByLead = new Map<string, AtividadeDeEtapa[]>();
+  for (const a of activities) {
     if (!a.lead_id || !a.para) continue;
-    const lista = transicoesPorLead.get(a.lead_id);
-    if (lista) lista.push(a);
-    else transicoesPorLead.set(a.lead_id, [a]);
+    const list = transitionsByLead.get(a.lead_id);
+    if (list) list.push(a);
+    else transitionsByLead.set(a.lead_id, [a]);
   }
-  for (const lista of transicoesPorLead.values()) {
-    lista.sort(
+  for (const list of transitionsByLead.values()) {
+    list.sort(
       (x, y) =>
         (Number.isFinite(Date.parse(x.quando)) ? Date.parse(x.quando) : 0) -
         (Number.isFinite(Date.parse(y.quando)) ? Date.parse(y.quando) : 0),
     );
   }
 
-  const leadPorId = new Map<string, LeadDaJanela>();
-  for (const l of leads) leadPorId.set(l.id, l);
+  const leadById = new Map<string, LeadDaJanela>();
+  for (const l of leads) leadById.set(l.id, l);
 
-  // Negócio com passagem mas sem linha na leitura (janela truncada, ou aberto
-  // antigo que só se movimentou) também conta: ele existe no funil.
-  const ids = new Set<string>([...leadPorId.keys(), ...transicoesPorLead.keys()]);
 
-  const entradas = new Map<string, Set<string>>();
-  const passagens = new Map<string, Set<string>>(); // `${de}>${para}` -> leads
-  const semEntrada = new Map<string, Set<string>>();
+
+  const ids = new Set<string>([...leadById.keys(), ...transitionsByLead.keys()]);
+
+  const entries = new Map<string, Set<string>>();
+  const handoffs = new Map<string, Set<string>>();
+  const withoutEntry = new Map<string, Set<string>>();
 
   for (const id of ids) {
-    const lead = leadPorId.get(id);
-    const transicoes = transicoesPorLead.get(id) ?? [];
-    const nasceuNaJanela = lead ? dentro(lead.created_at, janela) : false;
-    const sequencia: string[] = [];
+    const lead = leadById.get(id);
+    const transitions = transitionsByLead.get(id) ?? [];
+    const createdInWindow = lead ? inside(lead.created_at, window) : false;
+    const sequence: string[] = [];
 
-    if (nasceuNaJanela && lead) {
-      // Etapa de nascimento = `de` da primeira passagem (nada mudou antes
-      // dela), ou a etapa atual quando ele não se moveu.
-      const nascimento = transicoes[0]?.de ?? lead.stage_id;
-      if (nascimento) sequencia.push(nascimento);
-    }
-    for (const t of transicoes) sequencia.push(t.para);
+    if (createdInWindow && lead) {
 
-    for (const etapa of new Set(sequencia)) conta(entradas, etapa, id);
-    for (let i = 0; i + 1 < sequencia.length; i += 1) {
-      const de = sequencia[i];
-      const para = sequencia[i + 1];
-      if (de !== undefined && para !== undefined) conta(passagens, `${de}>${para}`, id);
+
+      const birth = transitions[0]?.de ?? lead.stage_id;
+      if (birth) sequence.push(birth);
     }
-    // O primeiro salto de quem já estava aqui antes da janela: a origem dele
+    for (const t of transitions) sequence.push(t.para);
+
+    for (const stage of new Set(sequence)) account(entries, stage, id);
+    for (let i = 0; i + 1 < sequence.length; i += 1) {
+      const from = sequence[i];
+      const to = sequence[i + 1];
+      if (from !== undefined && to !== undefined) account(handoffs, `${from}>${to}`, id);
+    }
+
     // nunca entrou na sequência, então não pode entrar na taxa.
-    const primeira = transicoes[0];
-    if (!nasceuNaJanela && primeira?.de) conta(semEntrada, primeira.de, id);
+    const firstLocal = transitions[0];
+    if (!createdInWindow && firstLocal?.de) account(withoutEntry, firstLocal.de, id);
   }
 
-  const porPipeline = new Map<string, EtapaReferencia[]>();
-  for (const e of etapas) {
-    const lista = porPipeline.get(e.pipeline_id);
-    if (lista) lista.push(e);
-    else porPipeline.set(e.pipeline_id, [e]);
+  const byPipeline = new Map<string, EtapaReferencia[]>();
+  for (const e of stages) {
+    const list = byPipeline.get(e.pipeline_id);
+    if (list) list.push(e);
+    else byPipeline.set(e.pipeline_id, [e]);
   }
 
-  // Só os funis que têm vida na janela: lead lido ou passagem registrada.
-  const funisVivos = new Set<string>();
-  for (const l of leadPorId.values()) funisVivos.add(l.pipeline_id);
-  const pipelineDaEtapa = new Map<string, string>();
-  for (const [pipeline, lista] of porPipeline) {
-    for (const e of lista) {
-      pipelineDaEtapa.set(e.id, pipeline);
-      if (entradas.has(e.id) || semEntrada.has(e.id)) funisVivos.add(pipeline);
+
+  const pipelinesLive = new Set<string>();
+  for (const l of leadById.values()) pipelinesLive.add(l.pipeline_id);
+  const pipelineOfStage = new Map<string, string>();
+  for (const [pipeline, list] of byPipeline) {
+    for (const e of list) {
+      pipelineOfStage.set(e.id, pipeline);
+      if (entries.has(e.id) || withoutEntry.has(e.id)) pipelinesLive.add(pipeline);
     }
   }
-  for (const chave of passagens.keys()) {
-    const [de] = chave.split(">");
-    const pipeline = de ? pipelineDaEtapa.get(de) : undefined;
-    if (pipeline) funisVivos.add(pipeline);
+  for (const key of handoffs.keys()) {
+    const [from] = key.split(">");
+    const pipeline = from ? pipelineOfStage.get(from) : undefined;
+    if (pipeline) pipelinesLive.add(pipeline);
   }
 
-  const linhas: LinhaDeConversao[] = [];
-  let amostra = 0;
-  for (const [pipeline, lista] of porPipeline) {
-    if (!funisVivos.has(pipeline)) continue;
-    const ordenadas = [...lista].sort((a, b) => Number(a.posicao) - Number(b.posicao));
-    for (let i = 0; i < ordenadas.length; i += 1) {
-      const etapa = ordenadas[i];
-      const proxima = ordenadas[i + 1];
-      if (!etapa) continue;
-      const entraram = entradas.get(etapa.id)?.size ?? 0;
-      const passaram = proxima ? (passagens.get(`${etapa.id}>${proxima.id}`)?.size ?? 0) : 0;
-      // Sem etapa seguinte, toda saída é desvio: não há destino "o esperado".
-      const desvios = desviosDo(etapa.id, passagens, proxima?.id ?? null);
-      const taxa = entraram > 0 && proxima ? passaram / entraram : null;
-      amostra += entraram;
-      linhas.push({
+  const rows: LinhaDeConversao[] = [];
+  let sample = 0;
+  for (const [pipeline, list] of byPipeline) {
+    if (!pipelinesLive.has(pipeline)) continue;
+    const sortedLocal = [...list].sort((a, b) => Number(a.posicao) - Number(b.posicao));
+    for (let i = 0; i < sortedLocal.length; i += 1) {
+      const stage = sortedLocal[i];
+      const nextLocal = sortedLocal[i + 1];
+      if (!stage) continue;
+      const entered = entries.get(stage.id)?.size ?? 0;
+      const passed = nextLocal ? (handoffs.get(`${stage.id}>${nextLocal.id}`)?.size ?? 0) : 0;
+
+      const deviations = deviationsOf(stage.id, handoffs, nextLocal?.id ?? null);
+      const rate = entered > 0 && nextLocal ? passed / entered : null;
+      sample += entered;
+      rows.push({
         pipeline_id: pipeline,
         funil: "",
-        etapa: { id: etapa.id, nome: etapa.nome, posicao: Number(etapa.posicao) },
-        proxima: proxima
-          ? { id: proxima.id, nome: proxima.nome, posicao: Number(proxima.posicao) }
+        etapa: { id: stage.id, nome: stage.nome, posicao: Number(stage.posicao) },
+        proxima: nextLocal
+          ? { id: nextLocal.id, nome: nextLocal.nome, posicao: Number(nextLocal.posicao) }
           : null,
-        entraram,
-        passaram,
-        taxa,
-        amostra: entraram,
-        saidas_sem_entrada_na_janela: semEntrada.get(etapa.id)?.size ?? 0,
-        desvios,
+        entraram: entered,
+        passaram: passed,
+        taxa: rate,
+        amostra: entered,
+        saidas_sem_entrada_na_janela: withoutEntry.get(stage.id)?.size ?? 0,
+        desvios: deviations,
       });
     }
   }
 
-  const notas = [
+  const notes = [
     "Count by distinct lead in each column; the rate is passed ÷ entered, with the row's own sample.",
     "Entered = created in the stage or moved into it WITHIN the window; exits by those who were already there before go in saidas_sem_entrada_na_janela.",
     "Only counts moving to the immediately following stage by position; skips and step-backs go in desvios.",
   ];
-  return { etapas: linhas, amostra, notas };
+  return { etapas: rows, amostra: sample, notas: notes };
 }
 
-function desviosDo(
-  etapaId: string,
-  passagens: Map<string, Set<string>>,
-  proximaId: string | null,
+function deviationsOf(
+  stageId: string,
+  handoffs: Map<string, Set<string>>,
+  nextId: string | null,
 ): number {
   let total = 0;
-  const prefixo = `${etapaId}>`;
-  for (const [chave, conjunto] of passagens) {
-    if (!chave.startsWith(prefixo)) continue;
-    const destino = chave.slice(prefixo.length);
-    if (proximaId !== null && destino === proximaId) continue;
-    total += conjunto.size;
+  const prefix = `${stageId}>`;
+  for (const [key, set] of handoffs) {
+    if (!key.startsWith(prefix)) continue;
+    const destination = key.slice(prefix.length);
+    if (nextId !== null && destination === nextId) continue;
+    total += set.size;
   }
   return total;
 }
 
-/** Mediana e quartis de `closed_at − created_at` dos GANHOS da janela. */
+
 export function calcularDiasAteFechar(
   leads: readonly LeadDaJanela[],
-  janela: Janela,
-  funis: readonly FunilReferencia[] = [],
+  window: Janela,
+  pipelines: readonly FunilReferencia[] = [],
 ): DiasAteFechar {
-  const nomes = new Map(funis.map((f) => [f.id, f.nome]));
-  const exclui = "Only wins closed in the window: open and lost ones are left out.";
+  const names = new Map(pipelines.map((f) => [f.id, f.nome]));
+  const exclude = "Only wins closed in the window: open and lost ones are left out.";
 
-  const amostras: number[] = [];
-  const porPipeline = new Map<string, number[]>();
-  let ignorados = 0;
+  const samples: number[] = [];
+  const byPipeline = new Map<string, number[]>();
+  let ignored = 0;
 
   for (const lead of leads) {
-    if (lead.status !== "won" || !dentro(lead.closed_at, janela)) continue;
-    const inicio = Date.parse(lead.created_at);
-    const fim = Date.parse(lead.closed_at ?? "");
-    if (!Number.isFinite(inicio) || !Number.isFinite(fim)) {
-      ignorados += 1;
+    if (lead.status !== "won" || !inside(lead.closed_at, window)) continue;
+    const startLocal = Date.parse(lead.created_at);
+    const end = Date.parse(lead.closed_at ?? "");
+    if (!Number.isFinite(startLocal) || !Number.isFinite(end)) {
+      ignored += 1;
       continue;
     }
-    const dias = (fim - inicio) / 86_400_000;
-    // Negativo é dado corrompido (fechado antes de nascer), não é "zero dias".
-    if (dias < 0) {
-      ignorados += 1;
+    const days = (end - startLocal) / 86_400_000;
+
+    if (days < 0) {
+      ignored += 1;
       continue;
     }
-    const arredondado = redondo(dias);
-    amostras.push(arredondado);
-    const lista = porPipeline.get(lead.pipeline_id);
-    if (lista) lista.push(arredondado);
-    else porPipeline.set(lead.pipeline_id, [arredondado]);
+    const roundedDays = round(days);
+    samples.push(roundedDays);
+    const list = byPipeline.get(lead.pipeline_id);
+    if (list) list.push(roundedDays);
+    else byPipeline.set(lead.pipeline_id, [roundedDays]);
   }
 
-  amostras.sort((a, b) => a - b);
-  const ordena = (l: number[]) => [...l].sort((a, b) => a - b);
+  samples.sort((a, b) => a - b);
+  const sort = (l: number[]) => [...l].sort((a, b) => a - b);
 
   return {
     medida: "mediana",
-    mediana: percentil(amostras, 0.5),
-    p25: percentil(amostras, 0.25),
-    p75: percentil(amostras, 0.75),
-    amostra: amostras.length,
-    ignorados,
-    exclui,
-    por_funil: [...porPipeline.entries()]
-      .map(([pipeline_id, lista]) => {
-        const ordenada = ordena(lista);
+    mediana: percentile(samples, 0.5),
+    p25: percentile(samples, 0.25),
+    p75: percentile(samples, 0.75),
+    amostra: samples.length,
+    ignorados: ignored,
+    exclui: exclude,
+    por_funil: [...byPipeline.entries()]
+      .map(([pipeline_id, list]) => {
+        const sortedLocal1 = sort(list);
         return {
           pipeline_id,
-          funil: nomes.get(pipeline_id) ?? pipeline_id,
-          mediana: percentil(ordenada, 0.5),
-          p25: percentil(ordenada, 0.25),
-          p75: percentil(ordenada, 0.75),
-          amostra: ordenada.length,
+          funil: names.get(pipeline_id) ?? pipeline_id,
+          mediana: percentile(sortedLocal1, 0.5),
+          p25: percentile(sortedLocal1, 0.25),
+          p75: percentile(sortedLocal1, 0.75),
+          amostra: sortedLocal1.length,
         };
       })
       .sort((a, b) => a.funil.localeCompare(b.funil, "pt-BR")),
   };
 }
 
-/** Matriz `source × status`, com valor agregado POR MOEDA. */
+
 export function calcularOrigem(
   leads: readonly LeadDaJanela[],
-  janela: Janela,
+  window: Janela,
 ): LinhaDeOrigem[] {
-  const naJanela = leads.filter(
-    (l) => dentro(l.created_at, janela) || dentro(l.closed_at, janela),
+  const inWindow = leads.filter(
+    (l) => inside(l.created_at, window) || inside(l.closed_at, window),
   );
 
-  const quantidade = new Map<string, Map<LeadDaJanela["status"], number>>();
-  const moedas = new Map<string, Map<LeadDaJanela["status"], Map<string, BaldePorMoeda>>>();
+  const quantity = new Map<string, Map<LeadDaJanela["status"], number>>();
+  const currencies = new Map<string, Map<LeadDaJanela["status"], Map<string, BaldePorMoeda>>>();
 
-  for (const lead of naJanela) {
-    const origem = lead.source?.trim() || SEM_ORIGEM;
-    const porStatus = quantidade.get(origem) ?? new Map<LeadDaJanela["status"], number>();
-    porStatus.set(lead.status, (porStatus.get(lead.status) ?? 0) + 1);
-    quantidade.set(origem, porStatus);
+  for (const lead of inWindow) {
+    const origin = lead.source?.trim() || SEM_ORIGEM;
+    const byStatus = quantity.get(origin) ?? new Map<LeadDaJanela["status"], number>();
+    byStatus.set(lead.status, (byStatus.get(lead.status) ?? 0) + 1);
+    quantity.set(origin, byStatus);
 
     const statusMap =
-      moedas.get(origem) ??
+      currencies.get(origin) ??
       new Map<LeadDaJanela["status"], Map<string, BaldePorMoeda>>();
-    const baldeStatus = statusMap.get(lead.status) ?? new Map<string, BaldePorMoeda>();
-    const moeda = lead.currency?.trim() || SEM_MOEDA;
-    const balde = baldeStatus.get(moeda) ?? { moeda, quantidade: 0, valor_cents: 0 };
-    balde.quantidade += 1;
-    balde.valor_cents += lead.value_cents ?? 0;
-    baldeStatus.set(moeda, balde);
-    statusMap.set(lead.status, baldeStatus);
-    moedas.set(origem, statusMap);
+    const bucketStatus = statusMap.get(lead.status) ?? new Map<string, BaldePorMoeda>();
+    const currency = lead.currency?.trim() || SEM_MOEDA;
+    const bucket = bucketStatus.get(currency) ?? { moeda: currency, quantidade: 0, valor_cents: 0 };
+    bucket.quantidade += 1;
+    bucket.valor_cents += lead.value_cents ?? 0;
+    bucketStatus.set(currency, bucket);
+    statusMap.set(lead.status, bucketStatus);
+    currencies.set(origin, statusMap);
   }
 
-  const linhas: LinhaDeOrigem[] = [];
-  for (const origem of [...quantidade.keys()].sort((a, b) => a.localeCompare(b, "pt-BR"))) {
-    const porStatus = quantidade.get(origem);
-    if (!porStatus) continue;
-    const statusVistos = ORDEM_DO_STATUS.filter((s) => porStatus.has(s));
-    for (const status of statusVistos) {
-      const baldeStatus = moedas.get(origem)?.get(status);
-      const porMoeda = [...(baldeStatus?.values() ?? [])].sort((a, b) => {
-        // O balde sem moeda é ausência, não é código ISO: fica por último.
-        const semA = Number(a.moeda === SEM_MOEDA);
-        const semB = Number(b.moeda === SEM_MOEDA);
-        if (semA !== semB) return semA - semB;
+  const rows: LinhaDeOrigem[] = [];
+  for (const origin of [...quantity.keys()].sort((a, b) => a.localeCompare(b, "pt-BR"))) {
+    const byStatus = quantity.get(origin);
+    if (!byStatus) continue;
+    const statusSeen = STATUS_ORDER.filter((s) => byStatus.has(s));
+    for (const status of statusSeen) {
+      const bucketStatus = currencies.get(origin)?.get(status);
+      const byCurrency = [...(bucketStatus?.values() ?? [])].sort((a, b) => {
+
+        const withoutA = Number(a.moeda === SEM_MOEDA);
+        const withoutB = Number(b.moeda === SEM_MOEDA);
+        if (withoutA !== withoutB) return withoutA - withoutB;
         return a.moeda.localeCompare(b.moeda, "pt-BR");
       });
-      linhas.push({
-        origem,
+      rows.push({
+        origem: origin,
         status,
-        quantidade: porStatus.get(status) ?? 0,
-        por_moeda: porMoeda,
+        quantidade: byStatus.get(status) ?? 0,
+        por_moeda: byCurrency,
       });
     }
   }
-  return linhas;
+  return rows;
 }
 
-/**
- * O relatório inteiro, pronto para a rota devolver. É esta função que o teste
- * fixa: entrada pequena e determinística, saída com as três respostas.
- */
-export function montarRelatorioDeFunil(entrada: {
+
+export function montarRelatorioDeFunil(entry: {
   janela: Janela;
   atividades: readonly AtividadeDeEtapa[];
   leads: readonly LeadDaJanela[];
   etapas: readonly EtapaReferencia[];
   funis?: readonly FunilReferencia[];
 }): RelatorioDeFunil {
-  const { janela, atividades, leads, etapas } = entrada;
-  const funis = entrada.funis ?? [];
-  const conversao = calcularConversao(atividades, leads, etapas, janela);
-  const nomes = new Map(funis.map((f) => [f.id, f.nome]));
-  for (const linha of conversao.etapas) linha.funil = nomes.get(linha.pipeline_id) ?? linha.pipeline_id;
+  const { janela: window, atividades: activities, leads, etapas: stages } = entry;
+  const pipelines = entry.funis ?? [];
+  const conversion = calcularConversao(activities, leads, stages, window);
+  const names = new Map(pipelines.map((f) => [f.id, f.nome]));
+  for (const row of conversion.etapas) row.funil = names.get(row.pipeline_id) ?? row.pipeline_id;
 
-  const semDado = leads.length === 0 && atividades.length === 0;
+  const withoutValue = leads.length === 0 && activities.length === 0;
 
   return {
-    janela,
+    janela: window,
     base: "Deals created OR closed in the window; stage moves recorded in the window.",
-    conversao,
-    dias_ate_fechar: calcularDiasAteFechar(leads, janela, funis),
-    origem: { linhas: calcularOrigem(leads, janela), valor_por_moeda: true },
-    vazio: semDado
+    conversao: conversion,
+    dias_ate_fechar: calcularDiasAteFechar(leads, window, pipelines),
+    origem: { linhas: calcularOrigem(leads, window), valor_por_moeda: true },
+    vazio: withoutValue
       ? {
           motivo:
             "No deal read in the window: no stage move, no win, loss or open deal in the period. This is 'no data', not 'zero conversion' — the rate stays null until a sample arrives.",
@@ -450,15 +444,15 @@ export function montarRelatorioDeFunil(entrada: {
   };
 }
 
-/** Torna legível o que a rota devolve quando não há nada a meder. */
-export function relatorioVazio(janela: Janela): RelatorioDeFunil {
-  return montarRelatorioDeFunil({ janela, atividades: [], leads: [], etapas: [], funis: [] });
+
+export function relatorioVazio(window: Janela): RelatorioDeFunil {
+  return montarRelatorioDeFunil({ janela: window, atividades: [], leads: [], etapas: [], funis: [] });
 }
 
 /** Guarda de sanidade: nenhum número não-finite vaza para a tela. */
-export function temNaN(valor: unknown): boolean {
-  if (typeof valor === "number") return !Number.isFinite(valor);
-  if (Array.isArray(valor)) return valor.some(temNaN);
-  if (valor && typeof valor === "object") return Object.values(valor).some(temNaN);
+export function temNaN(value: unknown): boolean {
+  if (typeof value === "number") return !Number.isFinite(value);
+  if (Array.isArray(value)) return value.some(temNaN);
+  if (value && typeof value === "object") return Object.values(value).some(temNaN);
   return false;
 }

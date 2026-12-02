@@ -8,14 +8,14 @@ const pool = new pg.Pool({
   max: 4,
 });
 
-const ORG_A = "0a120000-0000-4000-8000-000000000001";
+const ORG = "0a120000-0000-4000-8000-000000000001";
 const ORG_B = "0a120000-0000-4000-8000-000000000002";
-const PAUSADA = "0a120000-1111-4000-8000-000000000001";
-const RODANDO = "0a120000-1111-4000-8000-000000000002";
-const RASCUNHO = "0a120000-1111-4000-8000-000000000003";
-const OUTRA_ORG = "0a120000-1111-4000-8000-000000000004";
-const PAUSADA_COM_HORARIO_FUTURO = "0a120000-1111-4000-8000-000000000005";
-const PAUSADA_SEM_CONFIG = "0a120000-1111-4000-8000-000000000006";
+const PAUSED = "0a120000-1111-4000-8000-000000000001";
+const RUNNING = "0a120000-1111-4000-8000-000000000002";
+const DRAFT = "0a120000-1111-4000-8000-000000000003";
+const OTHER_ORG = "0a120000-1111-4000-8000-000000000004";
+const PAUSED_WITH_SCHEDULE_FUTURE = "0a120000-1111-4000-8000-000000000005";
+const PAUSED_WITHOUT_CONFIG = "0a120000-1111-4000-8000-000000000006";
 
 const CONFIG = {
   agent_id: "0a120000-2222-4000-8000-000000000001",
@@ -30,7 +30,7 @@ const CONFIG = {
   legal_basis_ref: "LIA-teste",
 };
 
-async function configDe(id: string): Promise<Record<string, unknown> | null> {
+async function configOf(id: string): Promise<Record<string, unknown> | null> {
   const { rows } = await pool.query("select config from prospecting_campaigns where id = $1", [id]);
   return rows[0]?.config ?? null;
 }
@@ -39,53 +39,53 @@ beforeAll(async () => {
   await pool.query(
     `insert into organizations(id,slug,legal_name,display_name) values
        ($1,'ritmo-a','A','A'), ($2,'ritmo-b','B','B')`,
-    [ORG_A, ORG_B],
+    [ORG, ORG_B],
   );
-  const insere = (id: string, org: string, nome: string, status: string, config: unknown) =>
+  const inserts = (id: string, org: string, name: string, status: string, config: unknown) =>
     pool.query(
-      // `channel_session_id` sai do `config`, como o `start` grava: campanha
-      // `running` sem número viola o CHECK da 9221 (#3896).
+
+
       `insert into prospecting_campaigns(id,organization_id,request_id,name,search,status,config,channel_session_id)
        values ($1,$2,gen_random_uuid(),$3,'{}',$4,$5::jsonb,($5::jsonb->>'channel_session_id')::uuid)`,
-      [id, org, nome, status, config === null ? null : JSON.stringify(config)],
+      [id, org, name, status, config === null ? null : JSON.stringify(config)],
     );
-  await insere(PAUSADA, ORG_A, "pausada", "paused", CONFIG);
-  await insere(RODANDO, ORG_A, "rodando", "running", CONFIG);
-  await insere(RASCUNHO, ORG_A, "rascunho", "draft", null);
-  await insere(OUTRA_ORG, ORG_B, "da outra org", "paused", { ...CONFIG, interval_minutes: 9 });
-  await insere(PAUSADA_COM_HORARIO_FUTURO, ORG_A, "pausada com envio agendado", "paused", {
+  await inserts(PAUSED, ORG, "pausada", "paused", CONFIG);
+  await inserts(RUNNING, ORG, "rodando", "running", CONFIG);
+  await inserts(DRAFT, ORG, "rascunho", "draft", null);
+  await inserts(OTHER_ORG, ORG_B, "da outra org", "paused", { ...CONFIG, interval_minutes: 9 });
+  await inserts(PAUSED_WITH_SCHEDULE_FUTURE, ORG, "pausada com envio agendado", "paused", {
     ...CONFIG,
     interval_minutes: 120,
   });
   await pool.query(
     "update prospecting_campaigns set next_send_at = now() + interval '2 hours' where id = $1",
-    [PAUSADA_COM_HORARIO_FUTURO],
+    [PAUSED_WITH_SCHEDULE_FUTURE],
   );
-  await insere(PAUSADA_SEM_CONFIG, ORG_A, "pausada sem configuração", "paused", null);
+  await inserts(PAUSED_WITHOUT_CONFIG, ORG, "pausada sem configuração", "paused", null);
 });
 afterAll(() => pool.end());
 
-describe("ajustar o ritmo de uma campanha pausada", () => {
-  it("troca só o limite e o intervalo, e preserva todo o resto da configuração", async () => {
-    const resultado = await adjustPace(pool as unknown as pg.Pool, ORG_A, PAUSADA, {
+describe("adjust the pacing of a paused campaign", () => {
+  it("only changes the limit and range, and preserves everything else in the configuration", async () => {
+    const result = await adjustPace(pool as unknown as pg.Pool, ORG, PAUSED, {
       daily_limit: 7,
       interval_minutes: 20,
     });
-    expect(resultado.previous).toEqual({ daily_limit: 10, interval_minutes: 5 });
-    expect(resultado.next).toEqual({ daily_limit: 7, interval_minutes: 20 });
-    expect(await configDe(PAUSADA)).toEqual({ ...CONFIG, daily_limit: 7, interval_minutes: 20 });
+    expect(result.previous).toEqual({ daily_limit: 10, interval_minutes: 5 });
+    expect(result.next).toEqual({ daily_limit: 7, interval_minutes: 20 });
+    expect(await configOf(PAUSED)).toEqual({ ...CONFIG, daily_limit: 7, interval_minutes: 20 });
   });
 
-  it("a campanha segue pausada depois do ajuste", async () => {
+  it("the campaign remains paused after the adjustment", async () => {
     const { rows } = await pool.query("select status from prospecting_campaigns where id = $1", [
-      PAUSADA,
+      PAUSED,
     ]);
     expect(rows[0]?.status).toBe("paused");
   });
 });
 
-describe("a hora do próximo envio acompanha o ritmo novo", () => {
-  const proximoEnvioJaVenceu = async (id: string) =>
+describe("the time of the next sending follows the new rhythm", () => {
+  const nextSendAlreadyWon = async (id: string) =>
     (
       await pool.query<{ venceu: boolean }>(
         "select next_send_at <= now() as venceu from prospecting_campaigns where id = $1",
@@ -93,90 +93,90 @@ describe("a hora do próximo envio acompanha o ritmo novo", () => {
       )
     ).rows[0]?.venceu;
 
-  it("baixar o intervalo antecipa o envio que estava agendado com o ritmo velho", async () => {
-    expect(await proximoEnvioJaVenceu(PAUSADA_COM_HORARIO_FUTURO)).toBe(false);
-    await adjustPace(pool as unknown as pg.Pool, ORG_A, PAUSADA_COM_HORARIO_FUTURO, {
+  it("lowering the interval anticipates the sending that was scheduled with the old rhythm", async () => {
+    expect(await nextSendAlreadyWon(PAUSED_WITH_SCHEDULE_FUTURE)).toBe(false);
+    await adjustPace(pool as unknown as pg.Pool, ORG, PAUSED_WITH_SCHEDULE_FUTURE, {
       daily_limit: 10,
       interval_minutes: 15,
     });
-    expect(await proximoEnvioJaVenceu(PAUSADA_COM_HORARIO_FUTURO)).toBe(true);
+    expect(await nextSendAlreadyWon(PAUSED_WITH_SCHEDULE_FUTURE)).toBe(true);
   });
 
-  it("nunca ADIA um envio que já venceu", async () => {
-    const antes = (
+  it("Never POSTPON a shipment that has already expired", async () => {
+    const before = (
       await pool.query<{ t: string }>(
         "select next_send_at::text as t from prospecting_campaigns where id = $1",
-        [PAUSADA],
+        [PAUSED],
       )
     ).rows[0]?.t;
-    await adjustPace(pool as unknown as pg.Pool, ORG_A, PAUSADA, {
+    await adjustPace(pool as unknown as pg.Pool, ORG, PAUSED, {
       daily_limit: 7,
       interval_minutes: 1440,
     });
-    const depois = (
+    const after = (
       await pool.query<{ t: string }>(
         "select next_send_at::text as t from prospecting_campaigns where id = $1",
-        [PAUSADA],
+        [PAUSED],
       )
     ).rows[0]?.t;
-    expect(antes).toBeDefined();
-    expect(depois).toBeDefined();
-    expect((depois ?? "") <= (antes ?? "")).toBe(true);
+    expect(before).toBeDefined();
+    expect(after).toBeDefined();
+    expect((after ?? "") <= (before ?? "")).toBe(true);
   });
 });
 
-describe("quem não pode ajustar não altera nada", () => {
-  it("outra organização, com o id certo da campanha, recebe 404 e a linha não muda", async () => {
-    const antes = await configDe(PAUSADA);
+describe("those who cannot adjust do not change anything", () => {
+  it("another organization, with the right campaign id, receives 404 and the line does not change", async () => {
+    const before = await configOf(PAUSED);
     await expect(
-      adjustPace(pool as unknown as pg.Pool, ORG_B, PAUSADA, {
+      adjustPace(pool as unknown as pg.Pool, ORG_B, PAUSED, {
         daily_limit: 1,
         interval_minutes: 1440,
       }),
     ).rejects.toMatchObject({ status: 404 });
-    expect(await configDe(PAUSADA)).toEqual(antes);
+    expect(await configOf(PAUSED)).toEqual(before);
   });
 
-  it("o update cru também recusa a organização errada — a guarda não mora só na leitura de antes", async () => {
-    const antes = await configDe(PAUSADA);
-    const { rows } = await pool.query(AJUSTE_DE_RITMO_SQL, [ORG_B, PAUSADA, 1, 1440]);
+  it("the raw update also refuses the wrong organization — the guard does not just reside in the previous reading", async () => {
+    const before = await configOf(PAUSED);
+    const { rows } = await pool.query(AJUSTE_DE_RITMO_SQL, [ORG_B, PAUSED, 1, 1440]);
     expect(rows).toHaveLength(0);
-    expect(await configDe(PAUSADA)).toEqual(antes);
+    expect(await configOf(PAUSED)).toEqual(before);
   });
 
-  it("campanha rodando: 409 e a linha não muda", async () => {
+  it("campaign running: 409 and the line does not change", async () => {
     await expect(
-      adjustPace(pool as unknown as pg.Pool, ORG_A, RODANDO, {
+      adjustPace(pool as unknown as pg.Pool, ORG, RUNNING, {
         daily_limit: 1,
         interval_minutes: 1440,
       }),
     ).rejects.toMatchObject({ status: 409 });
-    expect(await configDe(RODANDO)).toEqual(CONFIG);
+    expect(await configOf(RUNNING)).toEqual(CONFIG);
   });
 
-  it("o update cru também recusa campanha que não está pausada", async () => {
-    const { rows } = await pool.query(AJUSTE_DE_RITMO_SQL, [ORG_A, RODANDO, 1, 1440]);
+  it("the raw update also rejects campaigns that are not paused", async () => {
+    const { rows } = await pool.query(AJUSTE_DE_RITMO_SQL, [ORG, RUNNING, 1, 1440]);
     expect(rows).toHaveLength(0);
-    expect(await configDe(RODANDO)).toEqual(CONFIG);
+    expect(await configOf(RUNNING)).toEqual(CONFIG);
   });
 
-  it("rascunho sem configuração: 409 e a configuração continua nula", async () => {
+  it("draft without configuration: 409 and the configuration remains null", async () => {
     await expect(
-      adjustPace(pool as unknown as pg.Pool, ORG_A, RASCUNHO, {
+      adjustPace(pool as unknown as pg.Pool, ORG, DRAFT, {
         daily_limit: 5,
         interval_minutes: 30,
       }),
     ).rejects.toMatchObject({ status: 409 });
-    expect(await configDe(RASCUNHO)).toBeNull();
+    expect(await configOf(DRAFT)).toBeNull();
   });
 
-  it("o update cru recusa campanha pausada SEM configuração — `null || jsonb` apagaria tudo", async () => {
-    const { rows } = await pool.query(AJUSTE_DE_RITMO_SQL, [ORG_A, PAUSADA_SEM_CONFIG, 5, 30]);
+  it("raw update refuses paused campaign WITHOUT configuration — `null || jsonb` would delete everything", async () => {
+    const { rows } = await pool.query(AJUSTE_DE_RITMO_SQL, [ORG, PAUSED_WITHOUT_CONFIG, 5, 30]);
     expect(rows).toHaveLength(0);
-    expect(await configDe(PAUSADA_SEM_CONFIG)).toBeNull();
+    expect(await configOf(PAUSED_WITHOUT_CONFIG)).toBeNull();
   });
 
-  it("a campanha da outra organização continua com o ritmo dela", async () => {
-    expect((await configDe(OUTRA_ORG))?.interval_minutes).toBe(9);
+  it("the other organization's campaign continues at its own pace", async () => {
+    expect((await configOf(OTHER_ORG))?.interval_minutes).toBe(9);
   });
 });

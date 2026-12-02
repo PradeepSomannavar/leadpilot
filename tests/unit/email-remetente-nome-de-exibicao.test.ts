@@ -6,35 +6,35 @@ import type { SmtpConfig } from "@/lib/email/config";
 import { fromAddress } from "@/lib/email/resend";
 import { formatFromAddress } from "@/lib/email/smtp";
 
-const ENDERECO = "nao-responda@revenda.com.br";
+const ADDRESS = "nao-responda@revenda.com.br";
 
 const CONFIG: SmtpConfig = {
   host: "smtp.revenda.com.br",
   port: 465,
   security: "tls",
-  username: ENDERECO,
+  username: ADDRESS,
   password: "segredo",
-  fromEmail: ENDERECO,
+  fromEmail: ADDRESS,
   fromName: "",
   source: "environment",
 };
 
-const transporte = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "\n" });
+const transport = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "\n" });
 
-async function noFio(from: string) {
-  const info = await transporte.sendMail({ from, to: "cliente@exemplo.com", subject: "s", text: "t" });
-  // Desdobra o cabeçalho (RFC 5322 §2.2.3) antes de ler linha a linha.
-  const linhas = String(info.message).replace(/\n[ \t]+/g, " ").split("\n");
-  const cabecalho = linhas.find((linha) => linha.startsWith("From:"));
+async function inWire(from: string) {
+  const info = await transport.sendMail({ from, to: "cliente@exemplo.com", subject: "s", text: "t" });
+
+  const rows = String(info.message).replace(/\n[ \t]+/g, " ").split("\n");
+  const header = rows.find((row) => row.startsWith("From:"));
   return {
     envelope: info.envelope.from,
-    cabecalho,
-    linhas,
-    caixas: addressparser((cabecalho ?? "").slice("From:".length)),
+    cabecalho: header,
+    linhas: rows,
+    caixas: addressparser((header ?? "").slice("From:".length)),
   };
 }
 
-const NOMES_COM_ESPECIAIS = [
+const NAMES_WITH_ESPECIAIS = [
   "Silva, Lima Advogados",
   "contato@loja.com.br, Loja da Ana",
   "Ana (Loja)",
@@ -46,45 +46,45 @@ const NOMES_COM_ESPECIAIS = [
 ];
 
 describe.each([
-  ["Resend", (nome?: string) => fromAddress(ENDERECO, nome)],
-  ["SMTP", (nome?: string) => formatFromAddress(CONFIG, nome)],
-])("remetente pelo %s", (_, montar) => {
-  it.each(NOMES_COM_ESPECIAIS)("%j continua sendo UM remetente, com o endereço configurado", async (nome) => {
-    const from = montar(nome);
+  ["Resend", (name?: string) => fromAddress(ADDRESS, name)],
+  ["SMTP", (name?: string) => formatFromAddress(CONFIG, name)],
+])("sender by %s", (_, build) => {
+  it.each(NAMES_WITH_ESPECIAIS)("%j continues to be ONE sender, with the address configured", async (name) => {
+    const from = build(name);
     expect(from).not.toBeNull();
-    const fio = await noFio(from as string);
+    const wire = await inWire(from as string);
 
-    expect(fio.envelope).toBe(ENDERECO);
-    expect(fio.caixas).toHaveLength(1);
-    expect(fio.caixas[0]).not.toHaveProperty("group");
-    expect(fio.caixas[0]).toMatchObject({ address: ENDERECO });
-    expect(fio.linhas.filter((linha) => /^reply-to:/i.test(linha))).toEqual([]);
+    expect(wire.envelope).toBe(ADDRESS);
+    expect(wire.caixas).toHaveLength(1);
+    expect(wire.caixas[0]).not.toHaveProperty("group");
+    expect(wire.caixas[0]).toMatchObject({ address: ADDRESS });
+    expect(wire.linhas.filter((row) => /^reply-to:/i.test(row))).toEqual([]);
   });
 
-  it("nome comum sai igual a antes, sem aspas", async () => {
-    expect(montar("Loja da Ana")).toBe(`Loja da Ana <${ENDERECO}>`);
-    const fio = await noFio(montar("Loja da Ana") as string);
-    expect(fio.caixas).toEqual([{ name: "Loja da Ana", address: ENDERECO }]);
+  it("common name comes out the same as before, without quotation marks", async () => {
+    expect(build("Loja da Ana")).toBe(`Loja da Ana <${ADDRESS}>`);
+    const wire = await inWire(build("Loja da Ana") as string);
+    expect(wire.caixas).toEqual([{ name: "Loja da Ana", address: ADDRESS }]);
   });
 
-  it("acento fica no nome; quem codifica é o transporte", async () => {
-    expect(montar("Clínica São José")).toBe(`Clínica São José <${ENDERECO}>`);
-    const fio = await noFio(montar("Clínica São José") as string);
-    expect(fio.cabecalho).toBe(`From: =?UTF-8?Q?Cl=C3=ADnica_S=C3=A3o_Jos=C3=A9?= <${ENDERECO}>`);
+  it("accent is in the name; whoever codes is the transport", async () => {
+    expect(build("Clínica São José")).toBe(`Clínica São José <${ADDRESS}>`);
+    const wire = await inWire(build("Clínica São José") as string);
+    expect(wire.cabecalho).toBe(`From: =?UTF-8?Q?Cl=C3=ADnica_S=C3=A3o_Jos=C3=A9?= <${ADDRESS}>`);
   });
 
-  it("vírgula no nome é preservada, entre aspas", () => {
-    expect(montar("Silva, Lima Advogados")).toBe(`"Silva, Lima Advogados" <${ENDERECO}>`);
+  it("comma in the name is preserved, in quotation marks", () => {
+    expect(build("Silva, Lima Advogados")).toBe(`"Silva, Lima Advogados" <${ADDRESS}>`);
   });
 
-  it("nome que esvazia na limpeza vira o endereço puro, sem lançar", () => {
-    expect(montar("  \r\n ")).toBe(ENDERECO);
-    expect(montar('<>"\\')).toBe(ENDERECO);
-    expect(montar()).toBe(ENDERECO);
+  it("name that is emptied during cleaning becomes the pure address, without launching", () => {
+    expect(build("  \r\n ")).toBe(ADDRESS);
+    expect(build('<>"\\')).toBe(ADDRESS);
+    expect(build()).toBe(ADDRESS);
   });
 
-  it("nome longo é cortado em 78 caracteres", () => {
-    const from = montar("A".repeat(200)) as string;
-    expect(from).toBe(`${"A".repeat(78)} <${ENDERECO}>`);
+  it("long name is cut to 78 characters", () => {
+    const from = build("A".repeat(200)) as string;
+    expect(from).toBe(`${"A".repeat(78)} <${ADDRESS}>`);
   });
 });

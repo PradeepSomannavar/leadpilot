@@ -35,8 +35,7 @@ import {
 } from "@/hooks/telefonia/usePhoneNumbers";
 import type { RoutingMode } from "@/lib/schemas/phone-numbers";
 
-/** Sentinela do Select — Radix rejeita `value=""` num SelectItem. */
-const SEM_AGENTE = "__none__";
+const WITHOUT_AGENT = "__none__";
 
 interface VoiceAgentOption {
   agent_id: string;
@@ -61,13 +60,9 @@ const ROUTING_LABELS: Record<RoutingMode, string> = {
   ai_then_human: "AI, then human team",
 };
 
-/**
- * Cadastro de números de voz (DID) da organização — a contraparte de
- * ConnectionsClient (QR) e CanalOficialClient (Meta), mesmo padrão:
- */
 export function TelefoniaClient() {
   const t = useT();
-  const telefoneExemplo = useTelefoneExemplo();
+  const phoneExample = useTelefoneExemplo();
   const { data: numbers, isLoading } = usePhoneNumbers();
   const { data: voiceAgents } = useVoiceAgents();
   const createMut = useCreatePhoneNumber();
@@ -78,7 +73,7 @@ export function TelefoniaClient() {
     number: "",
     label: "",
     routing_mode: "ai" as RoutingMode,
-    default_ai_agent_id: SEM_AGENTE,
+    default_ai_agent_id: WITHOUT_AGENT,
   });
 
   async function handleCreate() {
@@ -88,11 +83,11 @@ export function TelefoniaClient() {
       number,
       label: form.label.trim() === "" ? null : form.label.trim(),
       routing_mode: form.routing_mode,
-      default_ai_agent_id: form.default_ai_agent_id === SEM_AGENTE ? null : form.default_ai_agent_id,
+      default_ai_agent_id: form.default_ai_agent_id === WITHOUT_AGENT ? null : form.default_ai_agent_id,
       is_active: true,
     });
     setDialogOpen(false);
-    setForm({ number: "", label: "", routing_mode: "ai", default_ai_agent_id: SEM_AGENTE });
+    setForm({ number: "", label: "", routing_mode: "ai", default_ai_agent_id: WITHOUT_AGENT });
   }
 
   return (
@@ -143,7 +138,7 @@ export function TelefoniaClient() {
             <div className="space-y-1">
               <Label>{t("Number (E.164)")}</Label>
               <Input
-                placeholder={telefoneExemplo}
+                placeholder={phoneExample}
                 value={form.number}
                 onChange={(e) => setForm((f) => ({ ...f, number: e.target.value }))}
               />
@@ -184,7 +179,7 @@ export function TelefoniaClient() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={SEM_AGENTE}>{t("No agent")}</SelectItem>
+                  <SelectItem value={WITHOUT_AGENT}>{t("No agent")}</SelectItem>
                   {(voiceAgents ?? []).map((a) => (
                     <SelectItem key={a.agent_id} value={a.agent_id}>
                       {a.name}
@@ -261,14 +256,14 @@ function PhoneNumberCard({
         </Select>
 
         <Select
-          value={row.default_ai_agent_id ?? SEM_AGENTE}
-          onValueChange={(v) => onUpdate({ default_ai_agent_id: v === SEM_AGENTE ? null : v })}
+          value={row.default_ai_agent_id ?? WITHOUT_AGENT}
+          onValueChange={(v) => onUpdate({ default_ai_agent_id: v === WITHOUT_AGENT ? null : v })}
         >
           <SelectTrigger className="w-56">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={SEM_AGENTE}>{t("No agent")}</SelectItem>
+            <SelectItem value={WITHOUT_AGENT}>{t("No agent")}</SelectItem>
             {voiceAgents.map((a) => (
               <SelectItem key={a.agent_id} value={a.agent_id}>
                 {a.name}

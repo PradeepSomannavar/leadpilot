@@ -5,116 +5,116 @@ import { abrirAcesso } from "@/lib/external-db/acesso";
 
 import { CHAVE_DO_MODULO, esquecerMemoDosModulos, MEMO_DO_MODULO_MS, moduloLigadoComMemo, modulosLigados } from "./modulos";
 
-type Resposta = { data?: unknown; error?: unknown } | Error;
+type Response = { data?: unknown; error?: unknown } | Error;
 
-function banco(porTabela: Record<string, Resposta> = {}) {
+function database(byTable: Record<string, Response> = {}) {
   const from = vi.fn((table: string) => {
-    const resposta = porTabela[table] ?? { data: [], error: null };
-    const resolver = () =>
-      resposta instanceof Error
-        ? Promise.reject(resposta)
-        : Promise.resolve({ data: resposta.data ?? null, error: resposta.error ?? null });
+    const response = byTable[table] ?? { data: [], error: null };
+    const resolve = () =>
+      response instanceof Error
+        ? Promise.reject(response)
+        : Promise.resolve({ data: response.data ?? null, error: response.error ?? null });
     const builder = {
       select: () => builder,
       in: () => builder,
       eq: () => builder,
       then: (onFulfilled: (v: unknown) => unknown, onRejected?: (e: unknown) => unknown) =>
-        resolver().then(onFulfilled, onRejected),
+        resolve().then(onFulfilled, onRejected),
     };
     return builder;
   });
   return { db: { from } as unknown as SupabaseClient, from };
 }
 
-describe("modulosLigados — banco_externo (flag em platform_config)", () => {
-  it("sem linha, o banco externo está desligado", async () => {
-    expect(await modulosLigados(banco().db)).toEqual([]);
+describe("modulosLigados — banco_externo (platform_config flag)", () => {
+  it("without row, external database is disabled", async () => {
+    expect(await modulosLigados(database().db)).toEqual([]);
   });
 
-  it("só `ligado` liga — `desligado` e lixo não", async () => {
-    const ligado = [{ chave: "MODULO_BANCO_EXTERNO", valor: "ligado" }];
-    expect(await modulosLigados(banco({ platform_config: { data: ligado } }).db)).toEqual([
+  it("only `ligado` enables: neither `desligado` nor garbage", async () => {
+    const enabled = [{ chave: "MODULO_BANCO_EXTERNO", valor: "ligado" }];
+    expect(await modulosLigados(database({ platform_config: { data: enabled } }).db)).toEqual([
       "banco_externo",
     ]);
-    const desligado = [{ chave: "MODULO_BANCO_EXTERNO", valor: "desligado" }];
-    expect(await modulosLigados(banco({ platform_config: { data: desligado } }).db)).toEqual([]);
-    const lixo = [{ chave: "MODULO_BANCO_EXTERNO", valor: "true" }];
-    expect(await modulosLigados(banco({ platform_config: { data: lixo } }).db)).toEqual([]);
+    const disabled = [{ chave: "MODULO_BANCO_EXTERNO", valor: "desligado" }];
+    expect(await modulosLigados(database({ platform_config: { data: disabled } }).db)).toEqual([]);
+    const garbage = [{ chave: "MODULO_BANCO_EXTERNO", valor: "true" }];
+    expect(await modulosLigados(database({ platform_config: { data: garbage } }).db)).toEqual([]);
   });
 
-  it("cada módulo tem a sua linha — ligar um não liga o outro", async () => {
-    const soFluxos = [{ chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado" }];
-    expect(await modulosLigados(banco({ platform_config: { data: soFluxos } }).db)).toEqual([
+  it("each module has its own row: enabling one does not enable another", async () => {
+    const onlyFlows = [{ chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado" }];
+    expect(await modulosLigados(database({ platform_config: { data: onlyFlows } }).db)).toEqual([
       "fluxos_atendimento",
     ]);
-    const osDois = [
+    const both = [
       { chave: "MODULO_BANCO_EXTERNO", valor: "ligado" },
       { chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado" },
     ];
-    expect(await modulosLigados(banco({ platform_config: { data: osDois } }).db)).toEqual([
+    expect(await modulosLigados(database({ platform_config: { data: both } }).db)).toEqual([
       "banco_externo",
       "fluxos_atendimento",
     ]);
   });
 
-  it("banco que recusa ou lança = desligado, sem lançar", async () => {
+  it("database rejection or exception means disabled, without throwing", async () => {
     expect(
-      await modulosLigados(banco({ platform_config: { error: { code: "42P01" } } }).db),
+      await modulosLigados(database({ platform_config: { error: { code: "42P01" } } }).db),
     ).toEqual([]);
-    expect(await modulosLigados(banco({ platform_config: new Error("rede") }).db)).toEqual([]);
+    expect(await modulosLigados(database({ platform_config: new Error("rede") }).db)).toEqual([]);
   });
 });
 
-describe("modulosLigados — honorarios (módulo de tabela, ADR-0002)", () => {
-  it("sem linha em modulos_instalados, honorarios está desligado", async () => {
-    expect(await modulosLigados(banco().db)).toEqual([]);
+describe("modulosLigados — honorarios (table module, ADR-0002)", () => {
+  it("without modulos_instalados row, honorarios is disabled", async () => {
+    expect(await modulosLigados(database().db)).toEqual([]);
   });
 
-  it("estado 'ativo' liga; 'suspenso' NÃO liga — D6 (falha alto na reaplicação)", async () => {
-    const ativo = [{ modulo: "honorarios", estado: "ativo" }];
-    expect(await modulosLigados(banco({ modulos_instalados: { data: ativo } }).db)).toEqual([
+  it("'ativo' enables; 'suspenso' does NOT — D6 (loud failure on reapplication)", async () => {
+    const active = [{ modulo: "honorarios", estado: "ativo" }];
+    expect(await modulosLigados(database({ modulos_instalados: { data: active } }).db)).toEqual([
       "honorarios",
     ]);
-    // O `.eq('estado','ativo')' da query real já filtra suspenso no servidor — o fake
-    // simula exatamente o que o Postgrest devolveria: nenhuma linha.
-    expect(await modulosLigados(banco({ modulos_instalados: { data: [] } }).db)).toEqual([]);
+
+
+    expect(await modulosLigados(database({ modulos_instalados: { data: [] } }).db)).toEqual([]);
   });
 
-  it("banco que recusa ou lança = desligado, sem lançar (o outro mecanismo segue funcionando)", async () => {
+  it("database rejection or exception means disabled without throwing; other mechanism still works", async () => {
     expect(
-      await modulosLigados(banco({ modulos_instalados: { error: { code: "42P01" } } }).db),
+      await modulosLigados(database({ modulos_instalados: { error: { code: "42P01" } } }).db),
     ).toEqual([]);
-    expect(await modulosLigados(banco({ modulos_instalados: new Error("rede") }).db)).toEqual([]);
+    expect(await modulosLigados(database({ modulos_instalados: new Error("rede") }).db)).toEqual([]);
   });
 
-  it("os dois mecanismos somam quando ambos estão ligados", async () => {
-    const resultado = await modulosLigados(
-      banco({
+  it("both mechanisms add up when enabled", async () => {
+    const result = await modulosLigados(
+      database({
         platform_config: { data: [{ chave: "MODULO_BANCO_EXTERNO", valor: "ligado" }] },
         modulos_instalados: { data: [{ modulo: "honorarios", estado: "ativo" }] },
       }).db,
     );
-    expect(resultado.sort()).toEqual(["banco_externo", "honorarios"]);
+    expect(result.sort()).toEqual(["banco_externo", "honorarios"]);
   });
 });
 
-describe("abrirAcesso com o módulo desligado", () => {
-  it("recusa antes de carregar a conexão — nenhuma credencial é lida", async () => {
-    const { db, from } = banco();
-    const acesso = await abrirAcesso(db, "org", "conexao");
-    expect(acesso).toEqual({ ok: false, motivo: "modulo_desligado" });
-    // As DUAS consultas de `modulosLigados` (flag + módulo de tabela) — e mais nenhuma:
-    // a tabela de conexões nem é tocada quando o módulo já está desligado.
+describe("abrirAcesso with module disabled", () => {
+  it("rejects before loading connection: reads no credentials", async () => {
+    const { db, from } = database();
+    const access = await abrirAcesso(db, "org", "conexao");
+    expect(access).toEqual({ ok: false, motivo: "modulo_desligado" });
+
+
     expect(from).toHaveBeenCalledTimes(2);
     expect(from).toHaveBeenCalledWith("platform_config");
     expect(from).toHaveBeenCalledWith("modulos_instalados");
   });
 });
 
-describe("moduloLigadoComMemo (turno do agente)", () => {
-  it("dentro do prazo do memo, uma leitura só; vencido, lê de novo", async () => {
+describe("moduloLigadoComMemo (agent turn)", () => {
+  it("one read within memo lifetime; rereads after expiry", async () => {
     esquecerMemoDosModulos();
-    const { db, from } = banco({
+    const { db, from } = database({
       platform_config: { data: [{ chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado" }] },
     });
     expect(await moduloLigadoComMemo(db, "fluxos_atendimento", 1_000)).toBe(true);
@@ -126,12 +126,12 @@ describe("moduloLigadoComMemo (turno do agente)", () => {
 });
 
 
-describe("a chave da cobrança do revendedor (spec 2026-09-29, PR 2)", () => {
-  it("mora em MODULO_COBRANCA, e só `ligado` liga", async () => {
+describe("reseller billing key (spec 2026-09-29, PR 2)", () => {
+  it("lives in MODULO_COBRANCA and only `ligado` enables", async () => {
     expect(CHAVE_DO_MODULO.cobranca).toBe("MODULO_COBRANCA");
-    const ligada = [{ chave: "MODULO_COBRANCA", valor: "ligado" }];
-    expect(await modulosLigados(banco({ platform_config: { data: ligada } }).db)).toEqual(["cobranca"]);
-    const lixo = [{ chave: "MODULO_COBRANCA", valor: "sim" }];
-    expect(await modulosLigados(banco({ platform_config: { data: lixo } }).db)).toEqual([]);
+    const enabled = [{ chave: "MODULO_COBRANCA", valor: "ligado" }];
+    expect(await modulosLigados(database({ platform_config: { data: enabled } }).db)).toEqual(["cobranca"]);
+    const garbage = [{ chave: "MODULO_COBRANCA", valor: "sim" }];
+    expect(await modulosLigados(database({ platform_config: { data: garbage } }).db)).toEqual([]);
   });
 });

@@ -2,17 +2,17 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const montagens: Array<{ apiKey?: string; baseURL?: string }> = [];
 vi.mock("@ai-sdk/openai", () => ({
-  createOpenAI: (opcoes: { apiKey?: string; baseURL?: string }) => {
-    montagens.push({ apiKey: opcoes.apiKey, baseURL: opcoes.baseURL });
+  createOpenAI: (options: { apiKey?: string; baseURL?: string }) => {
+    montagens.push({ apiKey: options.apiKey, baseURL: options.baseURL });
     return () => {
       throw new Error("parou_no_modelo");
     };
   },
 }));
 
-const lerLogin = vi.fn(async (): Promise<unknown> => null);
+const readLogin = vi.fn(async (): Promise<unknown> => null);
 vi.mock("@/lib/ai/credenciais/login-codex", () => ({
-  lerLoginCodexRenovandoSeProxima: lerLogin,
+  lerLoginCodexRenovandoSeProxima: readLogin,
 }));
 
 vi.mock("@/lib/ai/runtime/tools", () => ({ pickToolsFromMcp: vi.fn(() => ({})) }));
@@ -33,10 +33,10 @@ vi.mock("@/lib/ai/credentials", () => ({
 }));
 vi.mock("@/lib/ai/runtime/finalize", () => ({ finalizeRun: vi.fn(async () => {}), sendFinalResponse: vi.fn() }));
 
-let linhas: Record<string, unknown> = {};
+let rows: Record<string, unknown> = {};
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
+    from: (table: string) => {
       const chain: Record<string, unknown> = {
         select: () => chain,
         update: () => chain,
@@ -44,7 +44,7 @@ vi.mock("@/lib/supabase/admin", () => ({
         not: () => chain,
         order: () => chain,
         limit: () => chain,
-        maybeSingle: async () => ({ data: linhas[tabela] ?? null, error: null }),
+        maybeSingle: async () => ({ data: rows[table] ?? null, error: null }),
         then: (ok: (v: unknown) => unknown) => ok({ error: null }),
       };
       return chain;
@@ -59,9 +59,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   montagens.length = 0;
-  lerLogin.mockReset();
-  lerLogin.mockImplementation(async () => null);
-  linhas = {
+  readLogin.mockReset();
+  readLogin.mockImplementation(async () => null);
+  rows = {
     ai_agent_runs: {
       id: "run-1",
       organization_id: "org-1",
@@ -87,27 +87,27 @@ beforeEach(() => {
       handoff_tool_enabled: false,
     },
     ai_agents: { id: "agente-1", organization_id: "org-1", created_by: null },
-    // A chave `openai` da empresa — a reserva.
+
     ai_provider_credentials: { id: "cred-openai" },
   };
 });
 
-async function rodar() {
+async function run() {
   const { runAgent } = await import("@/lib/ai/runtime/agent");
   await runAgent({ runId: "run-1", override: { sampleMessage: "oi" } });
 }
 
-describe("runAgent: a reserva da assinatura fala pelo provider da reserva", () => {
-  it("sem login utilizável, a chave openai da empresa vai ao endpoint da OpenAI, não ao do Codex", async () => {
-    await rodar();
+describe("runAgent: the subscription reservation speaks through the reservation provider", () => {
+  it("without usable login, the company's openai key goes to the OpenAI endpoint, not the Codex one", async () => {
+    await run();
     expect(montagens).toHaveLength(1);
     expect(montagens[0]!.apiKey).toBe("sk-reserva-da-empresa");
     expect(montagens[0]!.baseURL, "chave de API mandada ao endpoint do Codex").toBeUndefined();
   });
 
-  it("controle: com login utilizável, o access_token vai ao endpoint do Codex", async () => {
-    lerLogin.mockImplementation(async () => ({ access_token: "at-da-assinatura", refresh_token: "rt", expires_at: null }));
-    await rodar();
+  it("control: with usable login, the access_token goes to the Codex endpoint", async () => {
+    readLogin.mockImplementation(async () => ({ access_token: "at-da-assinatura", refresh_token: "rt", expires_at: null }));
+    await run();
     expect(montagens).toHaveLength(1);
     expect(montagens[0]!.apiKey).toBe("at-da-assinatura");
     expect(montagens[0]!.baseURL).toContain("api.openai.com/v1");

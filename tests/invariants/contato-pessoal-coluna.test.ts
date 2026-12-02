@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { columnExists, indexExists, seedGov, sql, GOV_ORG } from "./gov-helpers";
 
-const CONTATO_PROVA = "dddd1111-1111-4111-8111-111111111111";
+const CONTACTPROVA = "dddd1111-1111-4111-8111-111111111111";
 
-describe("contato pessoal: coluna, default, índice e saída de campanha", () => {
-  it("a coluna existe", () => {
+describe("personal contact: column, default, index and campaign output", () => {
+  it("the column exists", () => {
     expect(columnExists("contacts", "is_personal")).toBe(true);
   });
 
-  it("nasce desligado — default false NOT NULL", () => {
+  it("born turned off — default false NOT NULL", () => {
     const def = sql(
       `select column_default || '|' || is_nullable from information_schema.columns
         where table_schema = 'public' and table_name = 'contacts' and column_name = 'is_personal';`,
@@ -17,20 +17,20 @@ describe("contato pessoal: coluna, default, índice e saída de campanha", () =>
     expect(def).toBe("false|NO");
   });
 
-  it("contato novo nasce operacional (sem precisar dizer)", () => {
+  it("new contact is operational (without needing to say)", () => {
     seedGov();
     sql(
       `insert into public.contacts (id, organization_id, display_name)
-         values ('${CONTATO_PROVA}', '${GOV_ORG}', 'Prova pessoal')
+         values ('${CONTACTPROVA}', '${GOV_ORG}', 'Prova pessoal')
          on conflict (id) do nothing;`,
     );
-    const valor = sql(
-      `select is_personal::text from public.contacts where id = '${CONTATO_PROVA}';`,
+    const value = sql(
+      `select is_personal::text from public.contacts where id = '${CONTACTPROVA}';`,
     );
-    expect(valor).toBe("false");
+    expect(value).toBe("false");
   });
 
-  it("índice parcial existe, só para os marcados", () => {
+  it("partial index exists, only for those marked", () => {
     expect(indexExists("idx_contacts_org_personal")).toBe(true);
     const def = sql(
       `select pg_get_indexdef(oid) from pg_class where relname = 'idx_contacts_org_personal';`,
@@ -38,7 +38,7 @@ describe("contato pessoal: coluna, default, índice e saída de campanha", () =>
     expect(def).toContain("is_personal");
   });
 
-  it("CHECK de destinatário de campanha aceita `personal`", () => {
+  it("Campaign recipient CHECK accepted `personal`", () => {
     const def = sql(
       `select pg_get_constraintdef(oid) from pg_constraint where conname = 'campaign_recipients_status_check';`,
     );

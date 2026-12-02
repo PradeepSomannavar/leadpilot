@@ -1,4 +1,3 @@
-/** Contagem e reserva da saída ("responda PARAR") na prospecção. */
 import { audit } from "@/lib/audit";
 import type { ChannelSendResult } from "@/lib/agent-engine/channel-adapter";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
@@ -13,19 +12,13 @@ export interface ContagemSaida {
   candidatoId: string;
   campanhaId: string;
   levaASaida: boolean;
-  /** Só preenchido quando ESTE envio reservou (levaASaida === true). */
   reservadaEm: string | null;
   locale: string | null;
-  /**
-   * O texto de saída PRÓPRIO da campanha (`config.texto_da_saida`, #4370), ou
-   * null. Opcional: vazio = a frase padrão de `rodape-de-saida.ts`.
-   */
   textoDaSaida: string | null;
-  /** Número automático desta mensagem para o candidato (após o incremento). */
   numeroDaMensagem: number;
 }
 
-interface LinhaContagem {
+interface RowCount {
   candidato_id: string;
   campanha_id: string;
   exit_offered_at: Date | null;
@@ -36,7 +29,6 @@ interface LinhaContagem {
   texto_da_saida: string | null;
 }
 
-/** Texto do `update` atômico que conta a mensagem e, se for a vez, reserva a saída. Params: ($1 = organization_id, $2 = conversation_id). */
 export const SQL_CONTAR_ENVIO_AUTOMATICO = `
     with antes as (
       select id, campaign_id, exit_offered_at
@@ -74,7 +66,6 @@ export const SQL_CONTAR_ENVIO_AUTOMATICO = `
               c.config->>'texto_da_saida' as texto_da_saida
 `;
 
-/** Texto do `update` que desfaz a contagem e a reserva de um envio falhado. Params: ($1 = organization_id, $2 = candidato_id, $3 = reservadaEm). */
 export const SQL_DESFAZER_CONTAGEM = `
     update public.prospecting_candidates
        set automatic_sends = greatest(automatic_sends - 1, 0),
@@ -83,10 +74,6 @@ export const SQL_DESFAZER_CONTAGEM = `
      where organization_id = $1 and id = $2
 `;
 
-/**
- * Amarra a reserva à MENSAGEM que leva o rodapé (a última física deste envio
- * cujo corpo o contém).
- */
 export const SQL_AMARRAR_RESERVA_A_MENSAGEM = `
     with alvo as (
       select m.id, m.status
@@ -107,10 +94,6 @@ export const SQL_AMARRAR_RESERVA_A_MENSAGEM = `
     returning p.id
 `;
 
-/**
- * A mensagem desta intenção (job, seq) já foi guardada por uma tentativa
- * anterior:
- */
 export const SQL_MENSAGEM_GUARDADA = `
     select m.body, o.locale,
            -- O texto PRÓPRIO da campanha (#4370) vem junto: o reprocesso tem de
@@ -131,126 +114,104 @@ export const SQL_MENSAGEM_GUARDADA = `
        and l.status in ('queued', 'accepted')
 `;
 
-/** Conta este envio automático e, se for a vez, reserva a saída. */
 export async function contarEnvioAutomatico(
   db: Queryable,
   org: string,
   conversationId: string,
 ): Promise<ContagemSaida | null> {
-  const { rows } = await db.query<LinhaContagem>(SQL_CONTAR_ENVIO_AUTOMATICO, [org, conversationId]);
-  const linha = rows[0];
-  if (!linha) return null;
+  const { rows } = await db.query<RowCount>(SQL_CONTAR_ENVIO_AUTOMATICO, [org, conversationId]);
+  const row = rows[0];
+  if (!row) return null;
   return {
-    candidatoId: linha.candidato_id,
-    campanhaId: linha.campanha_id,
-    levaASaida: !!linha.leva_a_saida,
-    // A reserva só existe se este envio foi quem a fez. Usa o texto do Postgres
-    // (com microssegundos) para que a comparação exata no desfazer não falhe.
-    reservadaEm: linha.leva_a_saida ? linha.reservada_em_texto ?? null : null,
-    locale: linha.locale ?? null,
-    textoDaSaida: linha.texto_da_saida ?? null,
-    numeroDaMensagem: linha.numero_da_mensagem,
+    candidatoId: row.candidato_id,
+    campanhaId: row.campanha_id,
+    levaASaida: !!row.leva_a_saida,
+    reservadaEm: row.leva_a_saida ? row.reservada_em_texto ?? null : null,
+    locale: row.locale ?? null,
+    textoDaSaida: row.texto_da_saida ?? null,
+    numeroDaMensagem: row.numero_da_mensagem,
   };
 }
 
-/** Desfaz a contagem e a reserva de um envio automático que falhou. */
 export async function desfazerContagem(
   db: Queryable,
   org: string,
-  candidatoId: string,
-  reservadaEm: string | null,
+  candidateId: string,
+  reservedIn: string | null,
 ): Promise<void> {
-  await db.query(SQL_DESFAZER_CONTAGEM, [org, candidatoId, reservadaEm]);
+  await db.query(SQL_DESFAZER_CONTAGEM, [org, candidateId, reservedIn]);
 }
 
 export interface OpcoesDaSaida {
   db: Queryable;
   organizationId: string;
-  /** null/undefined = não conta (prévia, template, conversa ausente): envia o corpo como veio. */
   conversationId: string | null | undefined;
   via: "inbound_turn" | "followup";
-  /**
-   * A intenção do envio no ledger: o job e o `seq` da 1ª mensagem física. É a
-   * chave que faz a contagem valer uma vez por MENSAGEM e não por tentativa.
-   */
   mensagem: { jobId: string; seq: number };
-  avisar: (mensagem: string, contexto: Record<string, unknown>) => void;
+  avisar: (message: string, context: Record<string, unknown>) => void;
 }
 
-/**
- * Envolve UM envio automático com a saída configurável: conta a mensagem e, se
- * for a vez, cola a saída no corpo;
- */
 export async function enviarComSaidaConfiguravel(
-  opcoes: OpcoesDaSaida,
-  corpo: string,
-  enviar: (corpo: string) => Promise<ChannelSendResult>,
+  options: OpcoesDaSaida,
+  bodyLocal: string,
+  send: (bodyLocal2: string) => Promise<ChannelSendResult>,
 ): Promise<ChannelSendResult> {
-  const { db, organizationId, conversationId, via, mensagem } = opcoes;
+  const { db, organizationId, conversationId, via, mensagem: message } = options;
   let r: ContagemSaida | null = null;
   if (conversationId) {
     try {
-      const { rows: guardada } = await db.query<{
+      const { rows: stored } = await db.query<{
         body: string | null;
         locale: string | null;
         texto_da_saida: string | null;
       }>(SQL_MENSAGEM_GUARDADA, [
         organizationId,
-        mensagem.jobId,
-        mensagem.seq,
-        // A conversa é o que liga o ledger ao candidato e, por ele, à campanha
-        // que tem o texto próprio da saída.
+        message.jobId,
+        message.seq,
         conversationId,
       ]);
-      if (guardada[0]) {
-        // Reprocesso da mesma mensagem (no follow-up, o `queued` LANÇA em
-        // `sendFixedOutbound` e o job cai no retry genérico da fila, que gasta …
-        const { body, locale, texto_da_saida } = guardada[0];
-        if (body !== null && temSaidaGravada(body, locale, texto_da_saida))
-          corpo = comSaida(corpo, locale, texto_da_saida);
+      if (stored[0]) {
+        const { body, locale, texto_da_saida: textOfOutput } = stored[0];
+        if (body !== null && temSaidaGravada(body, locale, textOfOutput))
+          bodyLocal = comSaida(bodyLocal, locale, textOfOutput);
       } else {
         r = await contarEnvioAutomatico(db, organizationId, conversationId);
-        if (r?.levaASaida) corpo = comSaida(corpo, r.locale, r.textoDaSaida);
+        if (r?.levaASaida) bodyLocal = comSaida(bodyLocal, r.locale, r.textoDaSaida);
       }
-    } catch (erroContagem) {
-      opcoes.avisar("automatic opt-out count failed; continuing without the opt-out", {
-        error: erroContagem instanceof Error ? erroContagem.message.slice(0, 200) : String(erroContagem),
+    } catch (errorCount) {
+      options.avisar("automatic opt-out count failed; continuing without the opt-out", {
+        error: errorCount instanceof Error ? errorCount.message.slice(0, 200) : String(errorCount),
       });
     }
   }
-  let resultado: ChannelSendResult;
+  let result: ChannelSendResult;
   try {
-    resultado = await enviar(corpo);
-  } catch (erroEnvio) {
+    result = await send(bodyLocal);
+  } catch (errorSending) {
     if (r) await desfazerContagem(db, organizationId, r.candidatoId, r.reservadaEm).catch(() => {});
-    throw erroEnvio;
+    throw errorSending;
   }
   if (r) {
-    // A contagem vale uma vez por MENSAGEM que vai sair, não por tentativa.
-    let fica = resultado.kind === "sent" || resultado.kind === "queued";
-    if (fica && r.levaASaida) {
+    let stays = result.kind === "sent" || result.kind === "queued";
+    if (stays && r.levaASaida) {
       const { rows } = await db
         .query(SQL_AMARRAR_RESERVA_A_MENSAGEM, [
           organizationId,
-          mensagem.jobId,
-          mensagem.seq,
-          // A MESMA redação que foi para o corpo: o `strpos` acha a saída na
-          // mensagem e a reserva fica amarrada a ela.
+          message.jobId,
+          message.seq,
           textoDaSaidaEfetivo(r.textoDaSaida, r.locale),
           r.candidatoId,
           r.reservadaEm,
         ])
-        .catch((erroAmarrar: unknown) => {
-          // Reserva sem ponteiro ninguém desfaz se a mensagem falhar: o contato
-          // ficaria sem saída. Desfazer erra para o lado seguro (oferecer de novo).
-          opcoes.avisar("couldn't tie the opt-out to the message; the reservation is undone", {
-            error: erroAmarrar instanceof Error ? erroAmarrar.message.slice(0, 200) : String(erroAmarrar),
+        .catch((errorBind: unknown) => {
+          options.avisar("couldn't tie the opt-out to the message; the reservation is undone", {
+            error: errorBind instanceof Error ? errorBind.message.slice(0, 200) : String(errorBind),
           });
           return { rows: [] };
         });
-      fica = rows.length > 0;
+      stays = rows.length > 0;
     }
-    if (!fica) {
+    if (!stays) {
       await desfazerContagem(db, organizationId, r.candidatoId, r.reservadaEm).catch(() => {});
     } else if (r.levaASaida) {
       void audit({
@@ -264,13 +225,11 @@ export async function enviarComSaidaConfiguravel(
           conversation_id: conversationId,
           message_number: r.numeroDaMensagem,
           via,
-          // A auditoria diz se a saída foi escrita pelo DONO (#4370): a pergunta
-          // "por que o texto é este?" tem de ter resposta no registro.
           texto_personalizado:
             textoDaSaidaEfetivo(r.textoDaSaida, r.locale) !== rodapeDeSaida(r.locale),
         },
       });
     }
   }
-  return resultado;
+  return result;
 }

@@ -12,17 +12,17 @@ import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { folgaDepoisDoRetorno, reavaliarDepoisDoRetorno } from "@/lib/followup/retorno-segura-o-fluxo";
 import { createSupabaseSilenceSweepDb, runSilenceSweep, type SilenceSweepDb } from "@/lib/followup/silence-sweep";
 
-const AGORA = new Date("2026-09-25T15:00:00.000Z");
-const RETORNO = "2026-09-30T12:00:00.000Z";
+const NOW = new Date("2026-09-25T15:00:00.000Z");
+const RETURN = "2026-09-30T12:00:00.000Z";
 
-function adminDeCronJobs(respostas: Array<Array<Record<string, unknown>>>) {
-  let consultas = 0;
+function adminOfCronJobs(responses: Array<Array<Record<string, unknown>>>) {
+  let queries = 0;
   const chain: Record<string, unknown> = new Proxy(
     {},
     {
-      get(_target, prop) {
+      get(target, prop) {
         if (prop === "then") {
-          const rows = respostas[consultas++] ?? [];
+          const rows = responses[queries++] ?? [];
           return (resolve: (value: unknown) => unknown) => resolve({ data: rows, error: null });
         }
         return () => chain;
@@ -32,15 +32,15 @@ function adminDeCronJobs(respostas: Array<Array<Record<string, unknown>>>) {
   return { admin: { from: () => chain } as unknown as SupabaseClient };
 }
 
-describe("varredura de silêncio", () => {
-  function sweepDb(comRetorno: Set<string>) {
+describe("silence sweep", () => {
+  function sweepDb(withReturn: Set<string>) {
     const insert = vi.fn(async () => ({ inserted: true }));
     const db: SilenceSweepDb = {
       loadActiveSilencePointers: async () => [
         { id: "ptr", organization_id: "org", active_version_id: "v1", threshold_minutes: 60, segments: [] },
       ],
       loadSilentContactIds: async () => ["contato-com-retorno", "outro"],
-      loadContatosComRetornoVivo: async () => comRetorno,
+      loadContatosComRetornoVivo: async () => withReturn,
       loadEncerramentosDoFluxo: async () => new Map(),
       loadContatosComPessoaNoComando: async () => new Set<string>(),
       loadContatosComInscricaoViva: async () => new Set<string>(),
@@ -52,58 +52,58 @@ describe("varredura de silêncio", () => {
   }
   const gateDb = { loadEnabledPublishedFollowupAgents: async () => [] };
 
-  it("⭐ quem tem retorno agendado fica de fora; os demais silenciosos entram", async () => {
+  it("⭐ those who have a scheduled return are left out; the rest of the silent ones enter", async () => {
     const { db, insert } = sweepDb(new Set(["contato-com-retorno"]));
-    const resumo = await runSilenceSweep({ db, gateDb, clock: () => AGORA });
+    const summary = await runSilenceSweep({ db, gateDb, clock: () => NOW });
 
     expect(insert).toHaveBeenCalledTimes(1);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ contact_id: "outro" }));
-    expect(resumo.skipped_pending_return).toBe(1);
-    expect(resumo.enrolled).toBe(1);
+    expect(summary.skipped_pending_return).toBe(1);
+    expect(summary.enrolled).toBe(1);
   });
 
-  it("⭐ cada fluxo pergunta com a própria folga: 40 min → 4 h, 3 dias → 3 dias", async () => {
-    for (const [gatilho, folga] of [
+  it("⭐ each flow asks with its own slack: 40 min → 4 h, 3 days → 3 days", async () => {
+    for (const [trigger, slack] of [
       [40, 4 * 3_600_000],
       [3 * 24 * 60, 72 * 3_600_000],
     ] as const) {
       const { db } = sweepDb(new Set());
-      const pergunta = vi.fn(async (_org: string, _folgaMs: number) => new Set<string>());
+      const question = vi.fn(async (org: string, slack_Ms: number) => new Set<string>());
       db.loadActiveSilencePointers = async () => [
-        { id: "ptr", organization_id: "org", active_version_id: "v1", threshold_minutes: gatilho, segments: [] },
+        { id: "ptr", organization_id: "org", active_version_id: "v1", threshold_minutes: trigger, segments: [] },
       ];
-      db.loadContatosComRetornoVivo = pergunta;
-      await runSilenceSweep({ db, gateDb, clock: () => AGORA });
-      expect(pergunta).toHaveBeenCalledWith("org", folga);
+      db.loadContatosComRetornoVivo = question;
+      await runSilenceSweep({ db, gateDb, clock: () => NOW });
+      expect(question).toHaveBeenCalledWith("org", slack);
     }
   });
 
-  it("controle: sem retorno nenhum, os dois entram", async () => {
+  it("control: no return, both enter", async () => {
     const { db, insert } = sweepDb(new Set());
-    await runSilenceSweep({ db, gateDb, clock: () => AGORA });
+    await runSilenceSweep({ db, gateDb, clock: () => NOW });
     expect(insert).toHaveBeenCalledTimes(2);
   });
 
-  it("⭐ #2907: retorno JÁ EXECUTADO há 2 h também segura — a varredura não inscreve por cima", async () => {
-    const { admin } = adminDeCronJobs([
-      [], // nenhum retorno agendado (vivo)
+  it("⭐ #2907: return ALREADY EXECUTED 2 hours ago also safe — the scan does not overwrite", async () => {
+    const { admin } = adminOfCronJobs([
+      [],
       [{ contact_id: "contato-com-retorno", next_run_at: new Date(Date.now() - 2 * 3_600_000).toISOString() }],
     ]);
-    const comRetorno = await createSupabaseSilenceSweepDb(admin).loadContatosComRetornoVivo("org", folgaDepoisDoRetorno(60));
-    expect(comRetorno.has("contato-com-retorno")).toBe(true);
+    const withReturn = await createSupabaseSilenceSweepDb(admin).loadContatosComRetornoVivo("org", folgaDepoisDoRetorno(60));
+    expect(withReturn.has("contato-com-retorno")).toBe(true);
 
-    const { db, insert } = sweepDb(comRetorno);
-    const resumo = await runSilenceSweep({ db, gateDb, clock: () => AGORA });
+    const { db, insert } = sweepDb(withReturn);
+    const summary = await runSilenceSweep({ db, gateDb, clock: () => NOW });
 
     expect(insert).toHaveBeenCalledTimes(1);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ contact_id: "outro" }));
-    expect(resumo.skipped_pending_return).toBe(1);
-    expect(resumo.enrolled).toBe(1);
+    expect(summary.skipped_pending_return).toBe(1);
+    expect(summary.enrolled).toBe(1);
   });
 });
 
-describe("inscrição que já andava", () => {
-  const GRAFO: FlowGraph = {
+describe("registration that was already underway", () => {
+  const GRAPH: FlowGraph = {
     nodes: [
       { id: "oferta", type: "action", label: "Oferta", position: { x: 0, y: 0 }, config: { mode: "text", body: "oi" } },
       { id: "fim", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
@@ -111,7 +111,7 @@ describe("inscrição que já andava", () => {
     edges: [{ id: "oferta-fim", source: "oferta", target: "fim", priority: 0, condition: { type: "always" } }],
   };
 
-  function loja(seguraAte: string | null) {
+  function store(safeUntil: string | null) {
     const enrollment: EnrollmentRow = {
       id: "enr-1",
       organization_id: "org",
@@ -121,7 +121,7 @@ describe("inscrição que já andava", () => {
       conversation_id: null,
       current_node_id: "oferta",
       status: "active",
-      next_eval_at: AGORA.toISOString(),
+      next_eval_at: NOW.toISOString(),
       claimed_until: null,
       attempts: 0,
       max_attempts: 5,
@@ -129,78 +129,78 @@ describe("inscrição que já andava", () => {
       steps_taken: 3,
       outcome: null,
       cancel_reason: null,
-      started_at: AGORA.toISOString(),
+      started_at: NOW.toISOString(),
       completed_at: null,
-      updated_at: AGORA.toISOString(),
+      updated_at: NOW.toISOString(),
     };
-    const eventos: Array<{ event_type: string; payload: Record<string, unknown> }> = [];
+    const events: Array<{ event_type: string; payload: Record<string, unknown> }> = [];
     const jobs: FollowupJobRequest[] = [];
     const db: AdminClient = {
-      retornoQueSeguraOFluxo: async () => seguraAte,
+      retornoQueSeguraOFluxo: async () => safeUntil,
       async claimDueEnrollments() {
-        return enrollment.next_eval_at !== null && Date.parse(enrollment.next_eval_at) <= AGORA.getTime()
+        return enrollment.next_eval_at !== null && Date.parse(enrollment.next_eval_at) <= NOW.getTime()
           ? [{ ...enrollment }]
           : [];
       },
-      loadFlowGraph: async () => GRAFO,
+      loadFlowGraph: async () => GRAPH,
       loadLeadFacts: async () => ({ lead_stage: null, tags: [] }),
       loadEnrollmentEvents: async () => [],
       loadLastInboundBody: async () => null,
       async insertEnrollmentEvent(e) {
-        eventos.push({ event_type: e.event_type, payload: e.payload });
+        events.push({ event_type: e.event_type, payload: e.payload });
         return { inserted: true };
       },
-      async updateEnrollment(_id, _org, patch) {
+      async updateEnrollment(id, org, patch) {
         Object.assign(enrollment, patch);
       },
       loadFlowPointerName: async () => "Remarketing",
       insertDeadInboxItem: async () => undefined,
       persistirRespostaFollowup: async () => undefined,
     };
-    const tick = () => runFollowupTick({ db, clock: () => AGORA, enqueueJob: async (j) => void jobs.push(j) });
-    return { enrollment, eventos, jobs, tick };
+    const tick = () => runFollowupTick({ db, clock: () => NOW, enqueueJob: async (j) => void jobs.push(j) });
+    return { enrollment, eventos: events, jobs, tick };
   }
 
-  it("⭐ fica segurada até a data da regra: nada vai para a fila e o dossiê diz por quê", async () => {
-    const ate = reavaliarDepoisDoRetorno(RETORNO, 60);
-    const l = loja(ate);
+  it("⭐ is insured until the date of the rule: nothing goes into the queue and the dossier says why", async () => {
+    const until = reavaliarDepoisDoRetorno(RETURN, 60);
+    const l = store(until);
     await l.tick();
 
     expect(l.jobs).toHaveLength(0);
-    expect(l.enrollment.next_eval_at).toBe(ate);
+    expect(l.enrollment.next_eval_at).toBe(until);
     expect(l.enrollment.current_node_id).toBe("oferta");
     expect(l.eventos.map((e) => e.event_type)).toEqual(["held_by_return"]);
   });
 
-  it("controle: sem retorno, o mesmo passo enfileira o envio", async () => {
-    const l = loja(null);
+  it("control: no return, the same step queues the sending", async () => {
+    const l = store(null);
     await l.tick();
     expect(l.jobs).toHaveLength(1);
     expect(l.eventos.map((e) => e.event_type)).not.toContain("held_by_return");
   });
 
-  it("a regra devolve o gatilho do fluxo depois do retorno, nunca menos que 4 h", () => {
-    const HORA = 3_600_000;
-    const espera = (gatilhoMinutos: number) =>
-      Date.parse(reavaliarDepoisDoRetorno(RETORNO, gatilhoMinutos)) - Date.parse(RETORNO);
-    expect(espera(40)).toBe(4 * HORA); // o fluxo da #2907
-    expect(espera(60)).toBe(4 * HORA);
-    expect(espera(3 * 24 * 60)).toBe(72 * HORA);
+  it("the rule returns the flow trigger after return, never less than 4 h", () => {
+    const HOUR = 3_600_000;
+    const wait = (triggerMinutes: number) =>
+      Date.parse(reavaliarDepoisDoRetorno(RETURN, triggerMinutes)) - Date.parse(RETURN);
+    expect(wait(40)).toBe(4 * HOUR);
+    expect(wait(60)).toBe(4 * HOUR);
+    expect(wait(3 * 24 * 60)).toBe(72 * HOUR);
   });
 
-  it("⭐ o adaptador de produção lê o gatilho do fluxo da inscrição: fluxo de 3 dias segura 3 dias", async () => {
-    // 1ª consulta: o retorno vivo mais tardio (cron_jobs); 2ª: o pointer da inscrição.
-    const respostas: unknown[] = [
-      [{ next_run_at: RETORNO }],
+  it("⭐ production adapter reads subscription flow trigger: 3 day flow holds 3 days", async () => {
+
+    const responses: unknown[] = [
+      [{ next_run_at: RETURN }],
       { trigger_config: { kind: "silence", params: { threshold_minutes: 3 * 24 * 60 } } },
     ];
     let i = 0;
     const from = () => {
-      const data = respostas[i++];
+      const data = responses[i++];
       const chain: Record<string, unknown> = new Proxy(
         {},
         {
-          get(_t, prop) {
+          get(t, prop) {
             if (prop === "then") return (resolve: (v: unknown) => unknown) => resolve({ data, error: null });
             return () => chain;
           },
@@ -209,7 +209,7 @@ describe("inscrição que já andava", () => {
       return chain;
     };
     const db = createSupabaseAdminClient({ from } as unknown as SupabaseClient);
-    const { enrollment } = loja(null);
+    const { enrollment } = store(null);
     expect(await db.retornoQueSeguraOFluxo!(enrollment)).toBe("2026-10-03T12:00:00.000Z");
   });
 });

@@ -3,38 +3,38 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const turno = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
+const shift = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
 
-describe("present_catalog_items no turno", () => {
-  it("só é registrada depois de perguntar pela capacidade e pela apresentação ativa", () => {
-    const registro = turno.indexOf("rawTools.present_catalog_items = tool({");
-    expect(registro).toBeGreaterThan(-1);
-    const guarda = turno.slice(turno.lastIndexOf("if (", registro), registro);
-    expect(guarda).toContain("await apresentacaoOferecidaNoTurno(deps.crmCfg.supabase, pool, tenantId, runLog)");
+describe("present_catalog_items in turn", () => {
+  it("is only registered after asking for capacity and active presentation", () => {
+    const record = shift.indexOf("rawTools.present_catalog_items = tool({");
+    expect(record).toBeGreaterThan(-1);
+    const stores = shift.slice(shift.lastIndexOf("if (", record), record);
+    expect(stores).toContain("await apresentacaoOferecidaNoTurno(deps.crmCfg.supabase, pool, tenantId, runLog)");
   });
 
-  it("a apresentação feita na correção do turno mudo encerra antes do desfecho de turno mudo", () => {
-    const correcao = turno.indexOf("const correcao = await runModelCall(");
-    const medida = turno.indexOf("correcaoTruncou = correcao.result.finishReason === 'length';");
-    expect(correcao).toBeGreaterThan(-1);
-    expect(medida).toBeGreaterThan(correcao);
-    expect(turno.slice(correcao, medida)).toContain("if (apresentacaoEncerrouOTurno()) return;");
+  it("the presentation made in the correction of the silent shift ends before the silent shift outcome", () => {
+    const correction = shift.indexOf("const correcao = await runModelCall(");
+    const measurement = shift.indexOf("correcaoTruncou = correcao.result.finishReason === 'length';");
+    expect(correction).toBeGreaterThan(-1);
+    expect(measurement).toBeGreaterThan(correction);
+    expect(shift.slice(correction, measurement)).toContain("if (apresentacaoEncerrouOTurno()) return;");
   });
 
-  it("veto do gate não lança: devolve ao modelo, e o envio dele começa na seq vetada", () => {
-    const veto = turno.indexOf("if (resumed.disposition === 'vetoed') {");
-    const disposicao = turno.indexOf("disposicaoDaApresentacao = resumed.disposition;");
+  it("gate veto does not launch: returns it to the model, and its sending starts in the vetoed sequence", () => {
+    const veto = shift.indexOf("if (resumed.disposition === 'vetoed') {");
+    const layout = shift.indexOf("disposicaoDaApresentacao = resumed.disposition;");
     expect(veto).toBeGreaterThan(-1);
-    expect(disposicao).toBeGreaterThan(veto);
-    const ramo = turno.slice(veto, disposicao);
-    expect(ramo).toContain("seq = Math.max(seq, resumed.nextSeq - 1);");
-    expect(ramo).toContain("vetoDaApresentacao = { code: resumed.code, message: resumed.message };");
-    expect(ramo).toContain("return respostaAoVetoDaApresentacao(resumed.sent, vetoDaApresentacao);");
-    expect(ramo).not.toContain("throw");
+    expect(layout).toBeGreaterThan(veto);
+    const branch = shift.slice(veto, layout);
+    expect(branch).toContain("seq = Math.max(seq, resumed.nextSeq - 1);");
+    expect(branch).toContain("vetoDaApresentacao = { code: resumed.code, message: resumed.message };");
+    expect(branch).toContain("return respostaAoVetoDaApresentacao(resumed.sent, vetoDaApresentacao);");
+    expect(branch).not.toContain("throw");
   });
 
-  it("a chamada principal e a correção usam a mesma parada, composta com o envio final", () => {
-    expect(turno.split("...paradaDoLaco,").length - 1).toBe(2);
-    expect(turno).toContain("apresentacaoAcionada || (paradaAposEnvio?.(estado) ?? false)");
+  it("the main call and correction use the same stop, compounded with the final send", () => {
+    expect(shift.split("...paradaDoLaco,").length - 1).toBe(2);
+    expect(shift).toContain("apresentacaoAcionada || (paradaAposEnvio?.(estado) ?? false)");
   });
 });

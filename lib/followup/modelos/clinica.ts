@@ -1,12 +1,12 @@
-/** OS QUATRO FOLLOW-UPS DE UMA CLÍNICA — consulta, exame, cirurgia e falta. */
+
 import type { ModeloDeFollowup } from "./tipos";
 import { montarEscada } from "./escada";
 
 const MIN_MS = 60_000;
-const DIA_MS = 86_400_000;
+const DAY_MS = 86_400_000;
 
-/** Quem responde um follow-up está falando com o atendimento, não com o fluxo. */
-const O_ATENDIMENTO_ASSUME = "The patient replied — the conversation is now with the support team.";
+
+const O_CUSTOMER_SERVICE_TAKES_OVER = "The patient replied — the conversation is now with the support team.";
 
 export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
   {
@@ -18,8 +18,8 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
       "The patient asked about a consultation, the conversation stopped before scheduling, and no one followed up.",
     oQueDispara: "A full day without the patient replying, with the appointment still open.",
     pedeEtapa: false,
-    // `pause`: atendente assumiu a conversa, o follow-up espera. Não cancela —
-    // se o atendimento não fechar a marcação, a escada continua de onde parou.
+
+
     handoffPolicy: "pause",
     gatilho: () => ({
       kind: "silence",
@@ -27,9 +27,9 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
       cancel_on_reply: true,
     }),
     grafo: montarEscada({
-      prazoDeRespostaMs: 2 * DIA_MS,
+      prazoDeRespostaMs: 2 * DAY_MS,
       sim: { rotulo: "Wants to book", padrao: "quero" },
-      notaDeResposta: O_ATENDIMENTO_ASSUME,
+      notaDeResposta: O_CUSTOMER_SERVICE_TAKES_OVER,
       toques: [
         {
           rotulo: "Resumes the booking",
@@ -37,13 +37,13 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
             "Hi! We were going to sort out the time of your appointment and the conversation stopped here. Want me to check what's still available?",
         },
         {
-          esperaAntesMs: 2 * DIA_MS,
+          esperaAntesMs: 2 * DAY_MS,
           rotulo: "Asks for the time of day",
           texto:
             "Just checking in again 🙂 If you still want to book, just tell me the best time of day for you — morning or afternoon — and I'll look for a slot.",
         },
         {
-          esperaAntesMs: 4 * DIA_MS,
+          esperaAntesMs: 4 * DAY_MS,
           rotulo: "Last touch",
           texto:
             "This is the last time I'll bring this up. If you want to pick up the booking, just reply anytime. If you'd rather leave it for later, that's fine too.",
@@ -68,26 +68,26 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
       cancel_on_reply: true,
     }),
     grafo: montarEscada({
-      prazoDeRespostaMs: 3 * DIA_MS,
+      prazoDeRespostaMs: 3 * DAY_MS,
       sim: { rotulo: "Wants to book", padrao: "quero" },
-      notaDeResposta: O_ATENDIMENTO_ASSUME,
+      notaDeResposta: O_CUSTOMER_SERVICE_TAKES_OVER,
       toques: [
         {
-          // Um dia de espera, e não zero: a etapa quase sempre muda DURANTE a
-          // conversa, e mandar na mesma hora é falar por cima de quem atende.
-          esperaAntesMs: DIA_MS,
+
+
+          esperaAntesMs: DAY_MS,
           rotulo: "Offers to book",
           texto:
             "Hi! About the test that was requested: want me to check the available times for you? Reply here and I'll arrange it.",
         },
         {
-          esperaAntesMs: 3 * DIA_MS,
+          esperaAntesMs: 3 * DAY_MS,
           rotulo: "Asks for the time of day",
           texto:
             "You can still book your test. Tell me the time of day that works best — morning or afternoon — and I'll look for a date.",
         },
         {
-          esperaAntesMs: 5 * DIA_MS,
+          esperaAntesMs: 5 * DAY_MS,
           rotulo: "Closes and releases",
           texto:
             "Last reminder about the test 🙂 If you want to book, reply and I'll find a date. And if you've already done it elsewhere, let me know and I'll close this here.",
@@ -105,8 +105,8 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
       "Whoever was evaluated and didn't schedule hasn't given up: they're deciding. The flow follows up for nearly three months, without pressuring.",
     oQueDispara: "The deal enters the pipeline stage you choose.",
     pedeEtapa: true,
-    // `pause` também aqui: a decisão de uma cirurgia passa por conversa com
-    // médico e família, e essa conversa é sempre humana. O fluxo espera.
+
+
     handoffPolicy: "pause",
     gatilho: ({ stageId }) => ({
       kind: "stage_change",
@@ -114,30 +114,30 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
       cancel_on_reply: true,
     }),
     grafo: montarEscada({
-      prazoDeRespostaMs: 5 * DIA_MS,
+      prazoDeRespostaMs: 5 * DAY_MS,
       sim: { rotulo: "Quer retomar", padrao: "quero" },
-      notaDeResposta: O_ATENDIMENTO_ASSUME,
+      notaDeResposta: O_CUSTOMER_SERVICE_TAKES_OVER,
       toques: [
         {
-          esperaAntesMs: 3 * DIA_MS,
+          esperaAntesMs: 3 * DAY_MS,
           rotulo: "Opens up for questions",
           texto:
             "Hi! I know this decision isn't simple and there's no rush at all on our side. Do you have any questions about what was discussed at the appointment? You can ask here.",
         },
         {
-          esperaAntesMs: 10 * DIA_MS,
+          esperaAntesMs: 10 * DAY_MS,
           rotulo: "Offers to review the terms",
           texto:
             "Checking in to see how you're thinking about it. If you want to go over the terms, the preparation or the possible dates again, message me and I'll explain everything calmly.",
         },
         {
-          esperaAntesMs: 21 * DIA_MS,
+          esperaAntesMs: 21 * DAY_MS,
           rotulo: "Convida a retomar",
           texto:
             "It's been a while since we talked about your case. If you want to pick it up again, reply here and I'll find a date with the team.",
         },
         {
-          esperaAntesMs: 30 * DIA_MS,
+          esperaAntesMs: 30 * DAY_MS,
           rotulo: "Leaves the door open",
           texto:
             "This is my last message about this — I don't want to bother you. If at any point you want to pick it up again, just write to me: your history stays with us.",
@@ -158,26 +158,26 @@ export const MODELOS_DE_CLINICA: readonly ModeloDeFollowup[] = [
     handoffPolicy: "pause",
     gatilho: () => ({ kind: "appointment_no_show", cancel_on_reply: true }),
     grafo: montarEscada({
-      prazoDeRespostaMs: 2 * DIA_MS,
+      prazoDeRespostaMs: 2 * DAY_MS,
       sim: { rotulo: "Wants to reschedule", padrao: "remarcar" },
-      notaDeResposta: O_ATENDIMENTO_ASSUME,
+      notaDeResposta: O_CUSTOMER_SERVICE_TAKES_OVER,
       toques: [
         {
-          // Duas horas, não na mesma hora: a confirmação da falta costuma ser
-          // registrada logo depois do horário, e o paciente pode estar a …
+
+
           esperaAntesMs: 120 * MIN_MS,
           rotulo: "Offers another date",
           texto:
             "Hi! I saw we didn't manage to meet at today's time. It happens 🙂 Want me to find another date for you?",
         },
         {
-          esperaAntesMs: 2 * DIA_MS,
+          esperaAntesMs: 2 * DAY_MS,
           rotulo: "Asks for day and time of day",
           texto:
             "I can fit you in at another time. Tell me the day of the week and the time of day that work best for you.",
         },
         {
-          esperaAntesMs: 5 * DIA_MS,
+          esperaAntesMs: 5 * DAY_MS,
           rotulo: "Closes the subject",
           texto:
             "If you still want to reschedule, just reply. After this one I'll stop reminding you, so I don't flood your inbox 🙂",

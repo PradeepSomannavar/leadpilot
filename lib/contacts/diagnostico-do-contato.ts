@@ -1,7 +1,3 @@
-/**
- * O DIAGNÓSTICO DA EMPRESA na ficha do contato: segmento, CNPJ, o que a equipe
- * (ou a IA) levantou e a oferta sugerida.
- */
 import { z } from "zod";
 
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
@@ -18,15 +14,10 @@ export const CHAVES_DO_DIAGNOSTICO = {
   em: "diag_em",
 } as const;
 
-/** Os campos de texto que a tela edita. Autoria e data não são digitadas. */
 export const CAMPOS_DE_TEXTO = ["segmento", "cnpj", "resumo", "oferta", "observacoes"] as const;
 export type CampoDeTexto = (typeof CAMPOS_DE_TEXTO)[number];
 
-/**
- * Só o diagnóstico propriamente dito muda a AUTORIA. A observação é recado da
- * equipe:
- */
-const CAMPOS_QUE_DEFINEM_A_AUTORIA: readonly CampoDeTexto[] = ["resumo", "oferta"];
+const FIELDS_THAT_DEFINE_A_AUTHORSHIP: readonly CampoDeTexto[] = ["resumo", "oferta"];
 
 export const TETO_DO_DIAGNOSTICO = {
   segmento: 120,
@@ -36,7 +27,6 @@ export const TETO_DO_DIAGNOSTICO = {
   observacoes: 4000,
 } as const satisfies Record<CampoDeTexto, number>;
 
-/** Quem escreveu o diagnóstico: `agente:<uuid>` ou `usuario:<uuid>`. */
 export const TIPOS_DE_AUTOR = ["agente", "usuario"] as const;
 export type TipoDeAutor = (typeof TIPOS_DE_AUTOR)[number];
 
@@ -46,92 +36,79 @@ export const autoriaSchema = z
   .string()
   .max(80)
   .refine((v) => {
-    const [tipo, id, ...resto] = v.split(":");
+    const [typeLocal, id, ...rest] = v.split(":");
     return (
-      resto.length === 0 &&
-      (TIPOS_DE_AUTOR as readonly string[]).includes(tipo ?? "") &&
+      rest.length === 0 &&
+      (TIPOS_DE_AUTOR as readonly string[]).includes(typeLocal ?? "") &&
       UUID.test(id ?? "")
     );
   });
 
-function texto(teto: number) {
+function text(limit: number) {
   return z
     .string()
     .transform((v) => v.trim())
-    .pipe(z.string().min(1).max(teto));
+    .pipe(z.string().min(1).max(limit));
 }
 
-/** CNPJ com ou sem máscara, numérico ou alfanumérico; guardado sem máscara. */
 export const cnpjSchema = z
   .string()
   .max(TETO_DO_DIAGNOSTICO.cnpj)
   .transform((v, ctx) => {
-    const normalizado = normalizeCnpj(v.trim());
-    if (!normalizado) {
+    const normalized = normalizeCnpj(v.trim());
+    if (!normalized) {
       ctx.addIssue({ code: "custom", message: "Invalid tax ID (CNPJ)." });
       return z.NEVER;
     }
-    return normalizado;
+    return normalized;
   });
 
-/**
- * O formato de cada chave. É o que a leitura aceita e o que uma escrita por
- * outro caminho (a ferramenta do agente) precisa validar antes de gravar.
- */
 export const diagnosticoSchema = z.object({
-  segmento: texto(TETO_DO_DIAGNOSTICO.segmento).optional(),
+  segmento: text(TETO_DO_DIAGNOSTICO.segmento).optional(),
   cnpj: cnpjSchema.optional(),
-  resumo: texto(TETO_DO_DIAGNOSTICO.resumo).optional(),
-  oferta: texto(TETO_DO_DIAGNOSTICO.oferta).optional(),
-  observacoes: texto(TETO_DO_DIAGNOSTICO.observacoes).optional(),
+  resumo: text(TETO_DO_DIAGNOSTICO.resumo).optional(),
+  oferta: text(TETO_DO_DIAGNOSTICO.oferta).optional(),
+  observacoes: text(TETO_DO_DIAGNOSTICO.observacoes).optional(),
   por: autoriaSchema.optional(),
   em: z.iso.datetime({ offset: true }).optional(),
 });
 export type Diagnostico = z.infer<typeof diagnosticoSchema>;
 
-/** O que a tela edita: um texto por campo, vazio quando não há valor legível. */
 export type TextosDoDiagnostico = Record<CampoDeTexto, string>;
 
-/**
- * Lê o diagnóstico de um `custom_fields`. Nunca lança: cada chave é conferida
- * sozinha, e o valor fora do formato (de um campo homônimo da organização, ou …
- */
 export function lerDiagnostico(
   customFields: Record<string, unknown> | null | undefined,
 ): Diagnostico {
-  const saida: Diagnostico = {};
-  const forma = diagnosticoSchema.shape;
-  for (const campo of Object.keys(CHAVES_DO_DIAGNOSTICO) as (keyof typeof CHAVES_DO_DIAGNOSTICO)[]) {
-    const bruto = customFields?.[CHAVES_DO_DIAGNOSTICO[campo]];
-    if (bruto === undefined || bruto === null) continue;
-    const lido = forma[campo].safeParse(bruto);
-    if (lido.success && lido.data !== undefined) {
-      (saida as Record<string, unknown>)[campo] = lido.data;
+  const output: Diagnostico = {};
+  const shapeLocal = diagnosticoSchema.shape;
+  for (const field of Object.keys(CHAVES_DO_DIAGNOSTICO) as (keyof typeof CHAVES_DO_DIAGNOSTICO)[]) {
+    const raw = customFields?.[CHAVES_DO_DIAGNOSTICO[field]];
+    if (raw === undefined || raw === null) continue;
+    const read = shapeLocal[field].safeParse(raw);
+    if (read.success && read.data !== undefined) {
+      (output as Record<string, unknown>)[field] = read.data;
     }
   }
-  return saida;
+  return output;
 }
 
-/** Os textos que o formulário começa mostrando. O CNPJ vem com máscara. */
-export function textosDoDiagnostico(diagnostico: Diagnostico): TextosDoDiagnostico {
+export function textosDoDiagnostico(diagnosis: Diagnostico): TextosDoDiagnostico {
   return {
-    segmento: diagnostico.segmento ?? "",
-    cnpj: diagnostico.cnpj ? formatCnpj(diagnostico.cnpj) : "",
-    resumo: diagnostico.resumo ?? "",
-    oferta: diagnostico.oferta ?? "",
-    observacoes: diagnostico.observacoes ?? "",
+    segmento: diagnosis.segmento ?? "",
+    cnpj: diagnosis.cnpj ? formatCnpj(diagnosis.cnpj) : "",
+    resumo: diagnosis.resumo ?? "",
+    oferta: diagnosis.oferta ?? "",
+    observacoes: diagnosis.observacoes ?? "",
   };
 }
 
-/** O CNPJ digitado é recusado? Vazio não é erro: é "sem CNPJ". */
-export function cnpjInvalido(valor: string): boolean {
-  const limpo = valor.trim();
-  return limpo !== "" && normalizeCnpj(limpo) === null;
+export function cnpjInvalido(value: string): boolean {
+  const clean = value.trim();
+  return clean !== "" && normalizeCnpj(clean) === null;
 }
 
-/** O diagnóstico tem algum conteúdo para mostrar? */
-export function diagnosticoVazio(diagnostico: Diagnostico): boolean {
-  return CAMPOS_DE_TEXTO.every((campo) => !diagnostico[campo]);
+export function diagnosticoVazio(diagnosisLocal: Diagnostico): boolean {
+  return CAMPOS_DE_TEXTO.every((fieldLocal) => !diagnosisLocal[fieldLocal]);
 }
 
 export interface Autoria {
@@ -139,15 +116,14 @@ export interface Autoria {
   id: string;
 }
 
-export function autoriaDoDiagnostico(diagnostico: Diagnostico): Autoria | null {
-  if (!diagnostico.por) return null;
-  const [tipo, id] = diagnostico.por.split(":") as [TipoDeAutor, string];
-  return { tipo, id };
+export function autoriaDoDiagnostico(diagnosisLocal2: Diagnostico): Autoria | null {
+  if (!diagnosisLocal2.por) return null;
+  const [typeLocal2, id] = diagnosisLocal2.por.split(":") as [TipoDeAutor, string];
+  return { tipo: typeLocal2, id };
 }
 
-/** O selo "Escrito pela IA": o diagnóstico foi gravado por um agente. */
-export function escritoPelaIA(diagnostico: Diagnostico): boolean {
-  return autoriaDoDiagnostico(diagnostico)?.tipo === "agente";
+export function escritoPelaIA(diagnosisLocal3: Diagnostico): boolean {
+  return autoriaDoDiagnostico(diagnosisLocal3)?.tipo === "agente";
 }
 
 export function autoriaDoAgente(agentId: string): string {
@@ -158,78 +134,68 @@ export function autoriaDoUsuario(userId: string): string {
   return `usuario:${userId}`;
 }
 
-function valorParaGravar(campo: CampoDeTexto, textoDigitado: string): string | null {
-  const limpo = textoDigitado.trim();
-  if (!limpo) return null;
-  if (campo === "cnpj") return normalizeCnpj(limpo);
-  return limpo.slice(0, TETO_DO_DIAGNOSTICO[campo]);
+function valueToSave(fieldLocal2: CampoDeTexto, textTyped: string): string | null {
+  const cleanLocal = textTyped.trim();
+  if (!cleanLocal) return null;
+  if (fieldLocal2 === "cnpj") return normalizeCnpj(cleanLocal);
+  return cleanLocal.slice(0, TETO_DO_DIAGNOSTICO[fieldLocal2]);
 }
 
-/** O `custom_fields` NOVO, para o PATCH que substitui o objeto inteiro. */
 export function aplicarDiagnostico(
   customFields: Record<string, unknown> | null | undefined,
-  inicial: TextosDoDiagnostico,
-  editado: TextosDoDiagnostico,
-  autor: string,
-  agora: Date = new Date(),
+  initial: TextosDoDiagnostico,
+  edited: TextosDoDiagnostico,
+  author: string,
+  now: Date = new Date(),
 ): Record<string, unknown> {
-  const saida: Record<string, unknown> = { ...(customFields ?? {}) };
-  let mudouAutoria = false;
+  const outputLocal: Record<string, unknown> = { ...(customFields ?? {}) };
+  let changedAuthorship = false;
 
-  for (const campo of CAMPOS_DE_TEXTO) {
-    if (editado[campo].trim() === inicial[campo].trim()) continue;
-    const chave = CHAVES_DO_DIAGNOSTICO[campo];
-    if (campo === "cnpj" && cnpjInvalido(editado.cnpj)) continue;
-    const valor = valorParaGravar(campo, editado[campo]);
-    if (valor === null) delete saida[chave];
-    else saida[chave] = valor;
-    if (CAMPOS_QUE_DEFINEM_A_AUTORIA.includes(campo)) mudouAutoria = true;
+  for (const fieldLocal3 of CAMPOS_DE_TEXTO) {
+    if (edited[fieldLocal3].trim() === initial[fieldLocal3].trim()) continue;
+    const key = CHAVES_DO_DIAGNOSTICO[fieldLocal3];
+    if (fieldLocal3 === "cnpj" && cnpjInvalido(edited.cnpj)) continue;
+    const valueLocal = valueToSave(fieldLocal3, edited[fieldLocal3]);
+    if (valueLocal === null) delete outputLocal[key];
+    else outputLocal[key] = valueLocal;
+    if (FIELDS_THAT_DEFINE_A_AUTHORSHIP.includes(fieldLocal3)) changedAuthorship = true;
   }
 
-  if (mudouAutoria) {
-    const temDiagnostico = CAMPOS_QUE_DEFINEM_A_AUTORIA.some(
-      (campo) => typeof saida[CHAVES_DO_DIAGNOSTICO[campo]] === "string",
+  if (changedAuthorship) {
+    const hasDiagnosis = FIELDS_THAT_DEFINE_A_AUTHORSHIP.some(
+      (fieldLocal4) => typeof outputLocal[CHAVES_DO_DIAGNOSTICO[fieldLocal4]] === "string",
     );
-    if (temDiagnostico) {
-      saida[CHAVES_DO_DIAGNOSTICO.por] = autor;
-      saida[CHAVES_DO_DIAGNOSTICO.em] = agora.toISOString();
+    if (hasDiagnosis) {
+      outputLocal[CHAVES_DO_DIAGNOSTICO.por] = author;
+      outputLocal[CHAVES_DO_DIAGNOSTICO.em] = now.toISOString();
     } else {
-      delete saida[CHAVES_DO_DIAGNOSTICO.por];
-      delete saida[CHAVES_DO_DIAGNOSTICO.em];
+      delete outputLocal[CHAVES_DO_DIAGNOSTICO.por];
+      delete outputLocal[CHAVES_DO_DIAGNOSTICO.em];
     }
   }
-  return saida;
+  return outputLocal;
 }
 
-/**
- * O segmento com que o contato NASCE pela prospecção: a categoria do Google
- * Maps (ou da planilha).
- */
 export function segmentoDoContatoNovo(
-  categoria: string | null | undefined,
-  chavesDaOrganizacao: Iterable<string> = [],
+  category: string | null | undefined,
+  keysOfOrganization: Iterable<string> = [],
 ): Record<string, string> {
-  for (const chave of chavesDaOrganizacao) {
-    if (chave === CHAVES_DO_DIAGNOSTICO.segmento) return {};
+  for (const keyLocal of keysOfOrganization) {
+    if (keyLocal === CHAVES_DO_DIAGNOSTICO.segmento) return {};
   }
-  // A categoria vem de terceiro e pode passar do teto: cortar é melhor que perder.
-  const cortada = (categoria ?? "").trim().slice(0, TETO_DO_DIAGNOSTICO.segmento);
-  const lido = diagnosticoSchema.shape.segmento.safeParse(cortada);
-  return lido.success && lido.data ? { [CHAVES_DO_DIAGNOSTICO.segmento]: lido.data } : {};
+  const truncated = (category ?? "").trim().slice(0, TETO_DO_DIAGNOSTICO.segmento);
+  const readLocal = diagnosticoSchema.shape.segmento.safeParse(truncated);
+  return readLocal.success && readLocal.data ? { [CHAVES_DO_DIAGNOSTICO.segmento]: readLocal.data } : {};
 }
 
-/**
- * Quem EDITA a aba Diagnóstico; os demais só leem. Atendente (`agent`) ou
- * acima, fora do suporte só-leitura e com o contato não anonimizado — o mesmo …
- */
 export function podeEditarDiagnostico(
-  contato: { is_anonymized?: boolean | null },
-  usuario: { support?: { access_mode?: string | null } | null },
-  papel: string | null | undefined,
+  contact: { is_anonymized?: boolean | null },
+  user: { support?: { access_mode?: string | null } | null },
+  role: string | null | undefined,
 ): boolean {
-  if (contato.is_anonymized) return false;
-  if (usuario.support?.access_mode === "support_readonly") return false;
-  const rank = papel ? (ROLE_RANK[papel as Role] ?? 0) : 0;
+  if (contact.is_anonymized) return false;
+  if (user.support?.access_mode === "support_readonly") return false;
+  const rank = role ? (ROLE_RANK[role as Role] ?? 0) : 0;
   return rank >= ROLE_RANK.agent;
 }
 
@@ -242,14 +208,10 @@ export interface EdicaoDaAba {
   agora?: Date;
 }
 
-/**
- * O corpo do PATCH da aba: a DIFERENÇA entre o que a tela leu e o que a pessoa
- * deixou no formulário, aplicada sobre o `custom_fields` RELIDO na hora de …
- */
 export function gravacaoDaAba(
-  relido: Record<string, unknown> | null | undefined,
-  edicao: EdicaoDaAba,
+  reread: Record<string, unknown> | null | undefined,
+  editing: EdicaoDaAba,
 ): Record<string, unknown> {
-  const comLinks = aplicarLinksAlterados(relido, edicao.linksIniciais, edicao.linksEditados);
-  return aplicarDiagnostico(comLinks, edicao.inicial, edicao.editado, edicao.autor, edicao.agora);
+  const withLinks = aplicarLinksAlterados(reread, editing.linksIniciais, editing.linksEditados);
+  return aplicarDiagnostico(withLinks, editing.inicial, editing.editado, editing.autor, editing.agora);
 }

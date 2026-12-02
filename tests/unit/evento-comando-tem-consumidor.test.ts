@@ -8,7 +8,7 @@ import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 const RAIZES = ["app", "lib", "workers"];
 const EMISSAO = /p_event_type:\s*"([a-z0-9_.]+)"/g;
 
-const CONSUMIDORES_FORA_DO_REGISTRY: Record<string, string> = {
+const CONSUMIDORES_OUT_DO_REGISTRY: Record<string, string> = {
   "ai_agent.dispatch_requested":
     "lib/agent-engine/edge/crm/drain.ts — o agent-engine roda em processo próprio " +
     "(serviço `worker` do docker-compose.prod.yml) e drena direto do event_log. " +
@@ -17,7 +17,7 @@ const CONSUMIDORES_FORA_DO_REGISTRY: Record<string, string> = {
     "que nunca são os dois.",
 };
 
-const SEM_CONSUMIDOR_CONHECIDO: Record<string, string> = {
+const WITHOUT_CONSUMER_KNOWN: Record<string, string> = {
   "message.send_requested":
     "Emitido por workers/ai-response-worker.ts para um worker de despacho que " +
     "nunca foi construído (S-06.x do EPIC-03). Hoje quem de fato responde o " +
@@ -30,43 +30,43 @@ const SEM_CONSUMIDOR_CONHECIDO: Record<string, string> = {
     "falha e abre aviso na Central.",
 };
 
-function arquivos(dir: string): string[] {
+function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
-    if (e.isDirectory()) return e.name === "node_modules" ? [] : arquivos(p);
+    if (e.isDirectory()) return e.name === "node_modules" ? [] : files(p);
     return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [p] : [];
   });
 }
 
-function tiposEmitidos(): string[] {
+function typesEmitidos(): string[] {
   const achados = new Set<string>();
-  for (const f of RAIZES.flatMap(arquivos)) {
+  for (const f of RAIZES.flatMap(files)) {
     for (const m of readFileSync(f, "utf8").matchAll(EMISSAO)) achados.add(m[1]!);
   }
   return [...achados].sort();
 }
 
-function tiposConsumidos(): Set<string> {
+function typesConsumidos(): Set<string> {
   ensureHandlersRegistered();
   return new Set(getRegisteredHandlers().flatMap((h) => h.events));
 }
 
-describe("evento-comando (*_requested) tem consumidor", () => {
-  it("a varredura acha emissões (guarda de vacuidade)", () => {
-    expect(tiposEmitidos().length).toBeGreaterThanOrEqual(20);
+describe("command-event (*_requested) has consumer", () => {
+  it("scan finds emissions (void guard)", () => {
+    expect(typesEmitidos().length).toBeGreaterThanOrEqual(20);
   });
 
-  it("o registry de handlers não vem vazio (guarda de vacuidade)", () => {
-    expect(tiposConsumidos().size).toBeGreaterThanOrEqual(5);
+  it("the handler registry is not empty (empty guard)", () => {
+    expect(typesConsumidos().size).toBeGreaterThanOrEqual(5);
   });
 
-  it("todo comando emitido é consumido por alguém", () => {
-    const consumidos = tiposConsumidos();
-    const orfaos = tiposEmitidos()
+  it("every command issued is consumed by someone", () => {
+    const consumidos = typesConsumidos();
+    const orfaos = typesEmitidos()
       .filter((t) => t.endsWith("_requested"))
       .filter((t) => !consumidos.has(t))
-      .filter((t) => !(t in CONSUMIDORES_FORA_DO_REGISTRY))
-      .filter((t) => !(t in SEM_CONSUMIDOR_CONHECIDO));
+      .filter((t) => !(t in CONSUMIDORES_OUT_DO_REGISTRY))
+      .filter((t) => !(t in WITHOUT_CONSUMER_KNOWN));
     expect(
       orfaos,
       "evento-comando sem consumidor — anti-pattern nº 3 do CLAUDE.md. A linha " +
@@ -76,26 +76,26 @@ describe("evento-comando (*_requested) tem consumidor", () => {
     ).toEqual([]);
   });
 
-  it("as duas listas de exceção não envelhecem", () => {
-    // Exceção resolvida e esquecida aqui mente para a próxima pessoa: ela lê
-    // "isto é conhecido e aceito" sobre algo que já tem dono.
-    const emitidos = new Set(tiposEmitidos());
-    const consumidos = tiposConsumidos();
+  it("the two exception lists do not age", () => {
 
-    for (const tipo of Object.keys(SEM_CONSUMIDOR_CONHECIDO)) {
-      expect(emitidos.has(tipo), `${tipo} já não é emitido — remova de SEM_CONSUMIDOR_CONHECIDO`).toBe(
+
+    const emitidos = new Set(typesEmitidos());
+    const consumidos = typesConsumidos();
+
+    for (const type of Object.keys(WITHOUT_CONSUMER_KNOWN)) {
+      expect(emitidos.has(type), `${type} já não é emitido — remova de SEM_CONSUMIDOR_CONHECIDO`).toBe(
         true,
       );
       expect(
-        consumidos.has(tipo),
-        `${tipo} ganhou consumidor — remova de SEM_CONSUMIDOR_CONHECIDO`,
+        consumidos.has(type),
+        `${type} ganhou consumidor — remova de SEM_CONSUMIDOR_CONHECIDO`,
       ).toBe(false);
     }
 
-    for (const tipo of Object.keys(CONSUMIDORES_FORA_DO_REGISTRY)) {
+    for (const type of Object.keys(CONSUMIDORES_OUT_DO_REGISTRY)) {
       expect(
-        emitidos.has(tipo),
-        `${tipo} já não é emitido — remova de CONSUMIDORES_FORA_DO_REGISTRY`,
+        emitidos.has(type),
+        `${type} já não é emitido — remova de CONSUMIDORES_FORA_DO_REGISTRY`,
       ).toBe(true);
     }
   });

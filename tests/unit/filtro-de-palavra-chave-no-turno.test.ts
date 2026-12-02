@@ -29,19 +29,19 @@ vi.mock("@/lib/agent-engine/cron/scheduler", async (importOriginal) => ({
 import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
-const CANAL = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const CHANNEL = "44444444-4444-4444-8444-444444444444";
 const JOB = "55555555-5555-4555-8555-555555555555";
-const MENSAGEM = "66666666-6666-4666-8666-666666666666";
+const MESSAGE = "66666666-6666-4666-8666-666666666666";
 
-/** O filtro que a tela grava — a mesma leitura da versão publicada. */
-const FILTRO = lerFiltroDePalavraChave({
+
+const FILTER = lerFiltroDePalavraChave({
   events: ["message"],
   filters: { ignore_groups: true, ignore_self: true, keyword_regex: "orçamento|pedido" },
 })!;
 
-interface Linha {
+interface Row {
   direction: "inbound" | "outbound";
   type: string;
   body: string | null;
@@ -55,12 +55,12 @@ interface Linha {
   status?: string;
 }
 
-function texto(
-  direction: Linha["direction"],
+function text(
+  direction: Row["direction"],
   body: string,
-  minutos: number,
-  autor?: { sent_via: string; ai_actor_id?: string | null; status?: string },
-): Linha {
+  minutes: number,
+  author?: { sent_via: string; ai_actor_id?: string | null; status?: string },
+): Row {
   return {
     direction,
     type: "text",
@@ -69,19 +69,19 @@ function texto(
     media_storage_path: null,
     media_mime: null,
     media_derived_text: null,
-    sent_at: new Date(Date.UTC(2026, 9, 6, 15, minutos)),
-    ...(autor === undefined
+    sent_at: new Date(Date.UTC(2026, 9, 6, 15, minutes)),
+    ...(author === undefined
       ? {}
       : {
-          sent_via: autor.sent_via,
-          ai_actor_id: autor.ai_actor_id ?? null,
-          status: autor.status ?? "delivered",
+          sent_via: author.sent_via,
+          ai_actor_id: author.ai_actor_id ?? null,
+          status: author.status ?? "delivered",
         }),
   };
 }
 
-/** Áudio SEM transcrição: `body` NULL, conteúdo só no derivado (que ainda não veio). */
-function audioSemTranscricao(minutos: number): Linha {
+
+function audioWithoutTranscription(minutes: number): Row {
   return {
     direction: "inbound",
     type: "audio",
@@ -90,11 +90,11 @@ function audioSemTranscricao(minutos: number): Linha {
     media_storage_path: null,
     media_mime: "audio/ogg",
     media_derived_text: null,
-    sent_at: new Date(Date.UTC(2026, 9, 6, 15, minutos)),
+    sent_at: new Date(Date.UTC(2026, 9, 6, 15, minutes)),
   };
 }
 
-const LINHA_DO_CONTATO = {
+const ROW_CONTACT = {
   name: "Client",
   display_name: null,
   email: null,
@@ -107,38 +107,38 @@ const LINHA_DO_CONTATO = {
   is_anonymized: false,
 };
 
-function poolCom(
-  historico: Linha[],
-  fixada: Linha | null,
+function poolWith(
+  history: Row[],
+  fixada: Row | null,
   opts: {
-    /** `conversations.service_started_at`: a fronteira do atendimento corrente. */
+
     atendimentoDesde?: Date | null;
   } = {},
 ) {
-  const desde = opts.atendimentoDesde ?? null;
+  const since = opts.atendimentoDesde ?? null;
   return {
     query: vi.fn(async (sql: string, params?: unknown[]) => {
       if (sql.includes("m.metadata->>'ai_actor_id'")) {
-        const agente = String(params?.[2] ?? "");
-        const respondeu = historico.some(
+        const agent = String(params?.[2] ?? "");
+        const answered = history.some(
           (l) =>
             l.direction === "outbound" &&
             l.sent_via === "ai" &&
-            (l.ai_actor_id ?? null) === agente &&
+            (l.ai_actor_id ?? null) === agent &&
             l.status !== "failed" &&
-            (desde === null || l.sent_at >= desde),
+            (since === null || l.sent_at >= since),
         );
-        return { rows: [{ respondeu }] };
+        return { rows: [{ respondeu: answered }] };
       }
       if (/from contacts where organization_id = \$1 and id = \$2/.test(sql)) {
-        return { rows: [LINHA_DO_CONTATO] };
+        return { rows: [ROW_CONTACT] };
       }
       if (sql.includes("from messages") && /and id = \$3/.test(sql)) {
         return { rows: fixada === null ? [] : [fixada] };
       }
       if (sql.includes("from messages") && sql.includes("media_mime")) {
-        // O produtor pede DESC e inverte — devolve DESC, como o banco.
-        return { rows: [...historico].reverse() };
+
+        return { rows: [...history].reverse() };
       }
       if (sql.includes("playbook_pointers")) {
         return { rows: [{ layer: "platform", version_id: "v1", content: "plataforma" }] };
@@ -148,22 +148,22 @@ function poolCom(
   } as never;
 }
 
-function logFalso() {
+function logFalse() {
   const info = vi.fn();
   return { info, warn: vi.fn(), error: vi.fn(), debug: vi.fn(), infoChamado: info };
 }
 
-async function turno(
+async function shift(
   pool: never,
-  filtro: RegExp | null,
-  log: ReturnType<typeof logFalso>,
+  filter: RegExp | null,
+  log: ReturnType<typeof logFalse>,
   modo: "sem-roteador" | "com-roteador" = "sem-roteador",
-  agente = "agente-1",
+  agent = "agente-1",
 ): Promise<void> {
   const job = {
     id: JOB,
     organization_id: ORG,
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     kind: "inbound_turn",
     payload: {},
     attempts: 1,
@@ -176,13 +176,13 @@ async function turno(
     crmCfg: {},
     knobs: { maxSteps: 1 },
     clock: () => new Date("2026-10-06T15:00:00Z"),
-    // Seam de canal: nenhum adapter real, e o aviso de escalação é dublado.
+
     channel: () => ({ send: vi.fn(async () => ({ kind: "sent" })) }),
   };
   await runAgentTurn(deps as never, job as never, pool, { workerId: "w" }, {
     resolvedAgent: {
       config: {
-        agentId: agente,
+        agentId: agent,
         versionId: "v1",
         operationMode: "automatic",
         pausedAt: null,
@@ -192,24 +192,24 @@ async function turno(
         historyMessageWindow: 20,
         historyTokenWindow: 1000,
         handoffKeywords: [],
-        filtroDePalavraChave: filtro,
+        filtroDePalavraChave: filter,
       },
-      // #3142 — a resolução NÃO carrega mais sinal de engajamento: ela roda
-      // antes de o agente ser escolhido e não tem como responder a pergunta.
+
+
       routerId: modo === "com-roteador" ? "router-1" : null,
       intentName: modo === "com-roteador" ? "vendas" : null,
       confidence: modo === "com-roteador" ? 0.9 : null,
       outcome: modo === "com-roteador" ? "reclassified" : "fallback",
     },
-    channelSessionId: CANAL,
-    conversationId: CONVERSA,
-    inboundMessageId: MENSAGEM,
+    channelSessionId: CHANNEL,
+    conversationId: CONVERSATION,
+    inboundMessageId: MESSAGE,
     buildOpening: () => "",
   } as never);
 }
 
 
-const mensagensDeLog = (log: ReturnType<typeof logFalso>): string[] =>
+const messagesOfLog = (log: ReturnType<typeof logFalse>): string[] =>
   log.infoChamado.mock.calls.map((c) => String(c[0]));
 
 beforeEach(() => {
@@ -220,108 +220,108 @@ beforeEach(() => {
   mocks.cancel.mockResolvedValue(0);
 });
 
-describe("turno REAL — o filtro que PARA e o que SEGUE", () => {
-  it("mensagem fora do filtro: o turno encerra, sem chegar ao modelo", async () => {
-    const log = logFalso();
-    const pool = poolCom(
-      [texto("outbound", "Oi! Como posso ajudar?", 0), texto("inbound", "camiseta azul, tamanho M", 3)],
-      texto("inbound", "camiseta azul, tamanho M", 3),
+describe("REAL shift — the filter that STOPS and what FOLLOWS", () => {
+  it("message outside the filter: the shift ends, without reaching the model", async () => {
+    const log = logFalse();
+    const pool = poolWith(
+      [text("outbound", "Oi! Como posso ajudar?", 0), text("inbound", "camiseta azul, tamanho M", 3)],
+      text("inbound", "camiseta azul, tamanho M", 3),
     );
 
-    // Resolve (não chega a `/LLM config/`): o portão encerrou o turno.
-    await expect(turno(pool, FILTRO, log)).resolves.toBeUndefined();
-    expect(mensagensDeLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
+
+    await expect(shift(pool, FILTER, log)).resolves.toBeUndefined();
+    expect(messagesOfLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
     expect(mocks.passagem, "nada aqui pede humano").not.toHaveBeenCalled();
   });
 
-  it("mensagem COM a palavra: o turno segue até o modelo (o portão não cala)", async () => {
-    const pool = poolCom(
-      [texto("outbound", "Oi! Como posso ajudar?", 0), texto("inbound", "quero um orçamento de camiseta", 3)],
-      texto("inbound", "quero um orçamento de camiseta", 3),
+  it("message WITH the word: the shift continues to the model (the gate does not shut down)", async () => {
+    const pool = poolWith(
+      [text("outbound", "Oi! Como posso ajudar?", 0), text("inbound", "quero um orçamento de camiseta", 3)],
+      text("inbound", "quero um orçamento de camiseta", 3),
     );
 
-    // O ponto de parada é a primeira chamada de modelo, sem config de LLM na
-    // org: chegar aqui é a prova de que o turno atravessou o portão.
-    await expect(turno(pool, FILTRO, logFalso())).rejects.toThrow(/LLM config/);
+
+
+    await expect(shift(pool, FILTER, logFalse())).rejects.toThrow(/LLM config/);
   });
 
-  it("CONTROLE — sem filtro nenhum a mesma mensagem segue (o portão não é o turno)", async () => {
-    const pool = poolCom(
-      [texto("outbound", "Hi!", 0), texto("inbound", "camiseta azul, tamanho M", 3)],
-      texto("inbound", "camiseta azul, tamanho M", 3),
+  it("CONTROL — without any filter the same message continues (the gate is not the shift)", async () => {
+    const pool = poolWith(
+      [text("outbound", "Hi!", 0), text("inbound", "camiseta azul, tamanho M", 3)],
+      text("inbound", "camiseta azul, tamanho M", 3),
     );
-    await expect(turno(pool, null, logFalso())).rejects.toThrow(/LLM config/);
+    await expect(shift(pool, null, logFalse())).rejects.toThrow(/LLM config/);
   });
 });
 
-describe("ponto 3 do CR — a RAJADA é julgada pelo conjunto", () => {
-  it("'oi' (a mensagem do job) + 'quero um orçamento' (coalescida) ENTRA", async () => {
-    // O drain coalesce a segunda mensagem no job da primeira: a fixada é "oi".
-    const pool = poolCom(
+describe("point 3 of the CR — the RAJADA is judged by the total", () => {
+  it("'hi' (the job message) + 'I want a quote' (coalesced) ENTER", async () => {
+
+    const pool = poolWith(
       [
-        texto("outbound", "Oi! Como posso ajudar?", 0),
-        texto("inbound", "oi", 3),
-        texto("inbound", "quero um orçamento", 4),
+        text("outbound", "Oi! Como posso ajudar?", 0),
+        text("inbound", "oi", 3),
+        text("inbound", "quero um orçamento", 4),
       ],
-      texto("inbound", "oi", 3),
+      text("inbound", "oi", 3),
     );
 
-    // Lendo só a mensagem fixada ("oi"), o turno morria no portão.
-    await expect(turno(pool, FILTRO, logFalso())).rejects.toThrow(/LLM config/);
+
+    await expect(shift(pool, FILTER, logFalse())).rejects.toThrow(/LLM config/);
   });
 
-  it("rajada em que nenhuma mensagem casa continua parando", async () => {
-    const log = logFalso();
-    const pool = poolCom(
+  it("burst in which no message home keeps stopping", async () => {
+    const log = logFalse();
+    const pool = poolWith(
       [
-        texto("outbound", "Hi!", 0),
-        texto("inbound", "oi", 3),
-        texto("inbound", "camiseta azul, tamanho M", 4),
+        text("outbound", "Hi!", 0),
+        text("inbound", "oi", 3),
+        text("inbound", "camiseta azul, tamanho M", 4),
       ],
-      texto("inbound", "oi", 3),
+      text("inbound", "oi", 3),
     );
-    await expect(turno(pool, FILTRO, log)).resolves.toBeUndefined();
-    expect(mensagensDeLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
+    await expect(shift(pool, FILTER, log)).resolves.toBeUndefined();
+    expect(messagesOfLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
   });
 });
 
-describe("ponto 2 do CR — mídia chega como [audio], não como null", () => {
-  it("áudio sem transcrição atravessa o filtro (falha ABERTA da mídia roda)", async () => {
-    const fixada = audioSemTranscricao(3);
-    const pool = poolCom([texto("outbound", "Hi!", 0), fixada], fixada);
+describe("point 2 of the CR — media arrives as [audio], not as null", () => {
+  it("audio without transcription goes through the filter (OPEN failure of media runs)", async () => {
+    const fixada = audioWithoutTranscription(3);
+    const pool = poolWith([text("outbound", "Hi!", 0), fixada], fixada);
 
-    // `corpoDaMensagem` compõe `[audio]`; se o portão testasse `corpo === null`,
-    // este turno seria calado (era o defeito medido pelo mantenedor).
-    await expect(turno(pool, FILTRO, logFalso())).rejects.toThrow(/LLM config/);
+
+
+    await expect(shift(pool, FILTER, logFalse())).rejects.toThrow(/LLM config/);
   });
 });
 
-describe("ponto 1 do CR — as detecções rodam ANTES do portão", () => {
-  it("pedido de atendente sem a palavra do filtro: handoff acontece", async () => {
-    const log = logFalso();
-    const pool = poolCom(
-      [texto("outbound", "Hi!", 0), texto("inbound", "quero falar com um atendente", 3)],
-      texto("inbound", "quero falar com um atendente", 3),
+describe("CR point 1 — detections run BEFORE the gate", () => {
+  it("attendant request without filter word: handoff happens", async () => {
+    const log = logFalse();
+    const pool = poolWith(
+      [text("outbound", "Hi!", 0), text("inbound", "quero falar com um atendente", 3)],
+      text("inbound", "quero falar com um atendente", 3),
     );
 
-    // Antes do conserto o portão retornava primeiro: sem resposta, sem
-    // passagem para humano e sem item na Central.
-    await expect(turno(pool, FILTRO, log)).resolves.toBeUndefined();
+
+
+    await expect(shift(pool, FILTER, log)).resolves.toBeUndefined();
     expect(mocks.passagem).toHaveBeenCalledTimes(1);
     expect(mocks.passagem.mock.calls[0]?.[2]).toEqual(
       expect.objectContaining({ reason: "requested_human" }),
     );
     expect(mocks.aviso, "o lead tem de ser avisado da passagem").toHaveBeenCalledTimes(1);
-    expect(mensagensDeLog(log).some((m) => m.includes("handoff humano acionado"))).toBe(true);
+    expect(messagesOfLog(log).some((m) => m.includes("handoff humano acionado"))).toBe(true);
   });
 
-  it("opt-out ambíguo sem a palavra do filtro: silencia e escala na Central", async () => {
-    const pool = poolCom(
-      [texto("outbound", "Hi!", 0), texto("inbound", "me deixa em paz", 3)],
-      texto("inbound", "me deixa em paz", 3),
+  it("Ambiguous opt-out without filter word: mute and escalate in Central", async () => {
+    const pool = poolWith(
+      [text("outbound", "Hi!", 0), text("inbound", "me deixa em paz", 3)],
+      text("inbound", "me deixa em paz", 3),
     );
 
-    await expect(turno(pool, FILTRO, logFalso())).resolves.toBeUndefined();
+    await expect(shift(pool, FILTER, logFalse())).resolves.toBeUndefined();
     expect(mocks.passagem).toHaveBeenCalledTimes(1);
     expect(mocks.passagem.mock.calls[0]?.[2]).toEqual(
       expect.objectContaining({ reason: "suspected_optout" }),
@@ -329,251 +329,251 @@ describe("ponto 1 do CR — as detecções rodam ANTES do portão", () => {
     expect(mocks.aviso).toHaveBeenCalledTimes(1);
   });
 
-  it("pedido de humano na RAJADA (2ª mensagem) também passa pelo portão", async () => {
-    // A mesma fonte que o handoff usa — `inboundsPendentes` — é a que o filtro
-    // lê: as duas perguntas não podem divergir.
-    const pool = poolCom(
+  it("human request in RAJADA (2nd message) also passes through the gate", async () => {
+
+
+    const pool = poolWith(
       [
-        texto("outbound", "Hi!", 0),
-        texto("inbound", "oi", 3),
-        texto("inbound", "quero falar com uma pessoa", 4),
+        text("outbound", "Hi!", 0),
+        text("inbound", "oi", 3),
+        text("inbound", "quero falar com uma pessoa", 4),
       ],
-      texto("inbound", "oi", 3),
+      text("inbound", "oi", 3),
     );
 
-    await expect(turno(pool, FILTRO, logFalso())).resolves.toBeUndefined();
+    await expect(shift(pool, FILTER, logFalse())).resolves.toBeUndefined();
     expect(mocks.passagem.mock.calls[0]?.[2]).toEqual(
       expect.objectContaining({ reason: "requested_human" }),
     );
   });
 });
 
-describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
-  /** A fala do agente que vai responder, como o caminho de envio a grava. */
-  const doAgente = { sent_via: "ai", ai_actor_id: "agente-1" };
+describe("#3142 — filter decides INPUT, not each message", () => {
 
-  const COMPRA_AZUL = texto("inbound", "camiseta azul, tamanho M", 3);
+  const doAgent = { sent_via: "ai", ai_actor_id: "agente-1" };
 
-  it("SEM roteador — o MESMO agente já respondeu neste atendimento: o filtro não cala", async () => {
-    const log = logFalso();
-    const pool = poolCom(
+  const PURCHASE_BLUE = text("inbound", "camiseta azul, tamanho M", 3);
+
+  it("NO router — the SAME agent already responded to this service: the filter won't shut down", async () => {
+    const log = logFalse();
+    const pool = poolWith(
       [
-        texto("inbound", "quero um orçamento", 1),
-        texto("outbound", "Qual o produto?", 2, doAgente),
-        COMPRA_AZUL,
+        text("inbound", "quero um orçamento", 1),
+        text("outbound", "Qual o produto?", 2, doAgent),
+        PURCHASE_BLUE,
       ],
-      COMPRA_AZUL,
+      PURCHASE_BLUE,
     );
 
-    // O ponto de parada é a primeira chamada de modelo (sem config de LLM na
-    // org): chegar aqui é a prova de que o turno atravessou o portão.
-    await expect(turno(pool, FILTRO, log, "sem-roteador")).rejects.toThrow(/LLM config/);
+
+
+    await expect(shift(pool, FILTER, log, "sem-roteador")).rejects.toThrow(/LLM config/);
     expect(
-      mensagensDeLog(log).some((m) => m.includes("turno pulado")),
+      messagesOfLog(log).some((m) => m.includes("turno pulado")),
       "o turno de quem já respondeu não pode ser calado pelo filtro",
     ).toBe(false);
   });
 
-  it("COM roteador (reclassified) — a MESMA âncora vale: não cala", async () => {
-    const log = logFalso();
-    const pool = poolCom(
+  it("WITH router (reclassified) — the SAME anchor applies: it doesn’t shut up", async () => {
+    const log = logFalse();
+    const pool = poolWith(
       [
-        texto("inbound", "quero um orçamento", 1),
-        texto("outbound", "Qual o produto?", 2, doAgente),
-        COMPRA_AZUL,
+        text("inbound", "quero um orçamento", 1),
+        text("outbound", "Qual o produto?", 2, doAgent),
+        PURCHASE_BLUE,
       ],
-      COMPRA_AZUL,
+      PURCHASE_BLUE,
     );
 
-    await expect(turno(pool, FILTRO, log, "com-roteador")).rejects.toThrow(/LLM config/);
-    expect(mensagensDeLog(log).some((m) => m.includes("turno pulado"))).toBe(false);
+    await expect(shift(pool, FILTER, log, "com-roteador")).rejects.toThrow(/LLM config/);
+    expect(messagesOfLog(log).some((m) => m.includes("turno pulado"))).toBe(false);
   });
 
-  it("CONTROLE DA ENTRADA, SEM roteador — nenhuma resposta deste agente: continua calando", async () => {
-    const log = logFalso();
-    const pool = poolCom(
-      [texto("outbound", "Oi! Como posso ajudar?", 0), COMPRA_AZUL],
-      COMPRA_AZUL,
+  it("INPUT CONTROL, NO router — no response from this agent: continues to remain silent", async () => {
+    const log = logFalse();
+    const pool = poolWith(
+      [text("outbound", "Oi! Como posso ajudar?", 0), PURCHASE_BLUE],
+      PURCHASE_BLUE,
     );
-    await expect(turno(pool, FILTRO, log, "sem-roteador")).resolves.toBeUndefined();
-    expect(mensagensDeLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
+    await expect(shift(pool, FILTER, log, "sem-roteador")).resolves.toBeUndefined();
+    expect(messagesOfLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
   });
 
-  it("CONTROLE DA ENTRADA, COM roteador — uma mensagem calada não engaja por si", async () => {
-    const log = logFalso();
-    const pool = poolCom(
-      [texto("inbound", "oi", 1), COMPRA_AZUL],
-      COMPRA_AZUL,
+  it("INPUT CONTROL, WITH router — a silent message does not engage on its own", async () => {
+    const log = logFalse();
+    const pool = poolWith(
+      [text("inbound", "oi", 1), PURCHASE_BLUE],
+      PURCHASE_BLUE,
     );
-    await expect(turno(pool, FILTRO, log, "com-roteador")).resolves.toBeUndefined();
-    expect(mensagensDeLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
+    await expect(shift(pool, FILTER, log, "com-roteador")).resolves.toBeUndefined();
+    expect(messagesOfLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
   });
 
-  it("PONTO 2 — fala de OUTRO agente não engaja o agente que vai responder", async () => {
-    const log = logFalso();
-    const pool = poolCom(
+  it("POINT 2 — talking about ANOTHER agent does not engage the agent who will respond", async () => {
+    const log = logFalse();
+    const pool = poolWith(
       [
-        texto("outbound", "Sou do suporte, em que posso ajudar?", 1, {
+        text("outbound", "Sou do suporte, em que posso ajudar?", 1, {
           sent_via: "ai",
           ai_actor_id: "agente-suporte",
         }),
-        COMPRA_AZUL,
+        PURCHASE_BLUE,
       ],
-      COMPRA_AZUL,
+      PURCHASE_BLUE,
     );
-    await expect(turno(pool, FILTRO, log, "com-roteador")).resolves.toBeUndefined();
-    expect(mensagensDeLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
+    await expect(shift(pool, FILTER, log, "com-roteador")).resolves.toBeUndefined();
+    expect(messagesOfLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
   });
 
-  it("PONTO 2, o outro lado — a resposta do PRÓPRIO agente engaja, com roteador", async () => {
-    const pool = poolCom(
+  it("POINT 2, the other side — the agent's OWN response engages, with router", async () => {
+    const pool = poolWith(
       [
-        texto("outbound", "Sou de vendas, qual o produto?", 1, {
+        text("outbound", "Sou de vendas, qual o produto?", 1, {
           sent_via: "ai",
           ai_actor_id: "agente-vendas",
         }),
-        COMPRA_AZUL,
+        PURCHASE_BLUE,
       ],
-      COMPRA_AZUL,
+      PURCHASE_BLUE,
     );
-    await expect(turno(pool, FILTRO, logFalso(), "com-roteador", "agente-vendas")).rejects.toThrow(
+    await expect(shift(pool, FILTER, logFalse(), "com-roteador", "agente-vendas")).rejects.toThrow(
       /LLM config/,
     );
   });
 
-  it("CONTROLE — envio que FALHOU não é resposta: o filtro segue valendo", async () => {
-    const log = logFalso();
-    const pool = poolCom(
+  it("CONTROL — FAILED sending is not a response: the filter is still valid", async () => {
+    const log = logFalse();
+    const pool = poolWith(
       [
-        texto("outbound", "Qual o produto?", 1, { ...doAgente, status: "failed" }),
-        COMPRA_AZUL,
+        text("outbound", "Qual o produto?", 1, { ...doAgent, status: "failed" }),
+        PURCHASE_BLUE,
       ],
-      COMPRA_AZUL,
+      PURCHASE_BLUE,
     );
-    await expect(turno(pool, FILTRO, log)).resolves.toBeUndefined();
-    expect(mensagensDeLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
+    await expect(shift(pool, FILTER, log)).resolves.toBeUndefined();
+    expect(messagesOfLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
   });
 
-  it("CONTROLE — resposta do agente no atendimento ANTERIOR não engaja este", async () => {
-    const log = logFalso();
-    const pool = poolCom(
+  it("CONTROL — agent response in the PREVIOUS service does not engage this", async () => {
+    const log = logFalse();
+    const pool = poolWith(
       [
-        texto("outbound", "Qual o produto?", 1, doAgente),
-        texto("inbound", "camiseta azul, tamanho M", 9),
+        text("outbound", "Qual o produto?", 1, doAgent),
+        text("inbound", "camiseta azul, tamanho M", 9),
       ],
-      texto("inbound", "camiseta azul, tamanho M", 9),
+      text("inbound", "camiseta azul, tamanho M", 9),
       { atendimentoDesde: new Date(Date.UTC(2026, 9, 6, 15, 5)) },
     );
-    await expect(turno(pool, FILTRO, log)).resolves.toBeUndefined();
-    expect(mensagensDeLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
+    await expect(shift(pool, FILTER, log)).resolves.toBeUndefined();
+    expect(messagesOfLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
   });
 
-  it("CONTROLE — fala do OPERADOR não engaja o agente (sent_via='user')", async () => {
-    const log = logFalso();
-    const pool = poolCom(
-      [texto("outbound", "Já te respondo!", 1, { sent_via: "user" }), COMPRA_AZUL],
-      COMPRA_AZUL,
+  it("CONTROL — OPERATOR speech does not engage the agent (sent_via='user')", async () => {
+    const log = logFalse();
+    const pool = poolWith(
+      [text("outbound", "Já te respondo!", 1, { sent_via: "user" }), PURCHASE_BLUE],
+      PURCHASE_BLUE,
     );
-    await expect(turno(pool, FILTRO, log)).resolves.toBeUndefined();
-    expect(mensagensDeLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
+    await expect(shift(pool, FILTER, log)).resolves.toBeUndefined();
+    expect(messagesOfLog(log).some((m) => m.includes("turno pulado"))).toBe(true);
   });
 
-  it("CONTROLE — sem filtro configurado o turno segue idêntico (com ou sem âncora)", async () => {
-    const pool = poolCom([texto("outbound", "Hi!", 0), COMPRA_AZUL], COMPRA_AZUL);
-    await expect(turno(pool, null, logFalso(), "com-roteador")).rejects.toThrow(/LLM config/);
+  it("CONTROL — without a filter configured, the shift remains identical (with or without an anchor)", async () => {
+    const pool = poolWith([text("outbound", "Hi!", 0), PURCHASE_BLUE], PURCHASE_BLUE);
+    await expect(shift(pool, null, logFalse(), "com-roteador")).rejects.toThrow(/LLM config/);
   });
 
-  it("CONTROLE — o engajamento NÃO vence o pedido de humano (a ordem do início do turno fica)", async () => {
-    const log = logFalso();
-    const pedido = texto("inbound", "quero falar com um atendente", 3);
-    const pool = poolCom([texto("outbound", "Qual o produto?", 1, doAgente), pedido], pedido);
-    await expect(turno(pool, FILTRO, log, "com-roteador")).resolves.toBeUndefined();
+  it("CONTROL — engagement does NOT beat human request (turn start order remains)", async () => {
+    const log = logFalse();
+    const order = text("inbound", "quero falar com um atendente", 3);
+    const pool = poolWith([text("outbound", "Qual o produto?", 1, doAgent), order], order);
+    await expect(shift(pool, FILTER, log, "com-roteador")).resolves.toBeUndefined();
     expect(mocks.passagem).toHaveBeenCalledTimes(1);
     expect(mocks.passagem.mock.calls[0]?.[2]).toEqual(
       expect.objectContaining({ reason: "requested_human" }),
     );
   });
 
-  it("CONTROLE — o engajamento NÃO vence o opt-out ambíguo", async () => {
-    const optOut = texto("inbound", "me deixa em paz", 3);
-    const pool = poolCom([texto("outbound", "Qual o produto?", 1, doAgente), optOut], optOut);
-    await expect(turno(pool, FILTRO, logFalso(), "com-roteador")).resolves.toBeUndefined();
+  it("CONTROL — engagement does NOT beat ambiguous opt-out", async () => {
+    const optOut = text("inbound", "me deixa em paz", 3);
+    const pool = poolWith([text("outbound", "Qual o produto?", 1, doAgent), optOut], optOut);
+    await expect(shift(pool, FILTER, logFalse(), "com-roteador")).resolves.toBeUndefined();
     expect(mocks.passagem.mock.calls[0]?.[2]).toEqual(
       expect.objectContaining({ reason: "suspected_optout" }),
     );
   });
 
-  it("CONTROLE — falha aberta segue aberta: regex quebrada não vira mordaça", async () => {
-    // O filtro que a tela grava torto NÃO é filtro: `lerFiltroDePalavraChave`
-    // devolve null (falha aberta), e o turno segue, com ou sem âncora.
-    const quebrado = lerFiltroDePalavraChave({ filters: { keyword_regex: "(orçamento" } });
-    expect(quebrado).toBeNull();
-    const pool = poolCom([texto("outbound", "Hi!", 0), COMPRA_AZUL], COMPRA_AZUL);
-    await expect(turno(pool, quebrado, logFalso())).rejects.toThrow(/LLM config/);
+  it("CONTROL — open failure remains open: broken regex does not become a gag", async () => {
+
+
+    const broken = lerFiltroDePalavraChave({ filters: { keyword_regex: "(orçamento" } });
+    expect(broken).toBeNull();
+    const pool = poolWith([text("outbound", "Hi!", 0), PURCHASE_BLUE], PURCHASE_BLUE);
+    await expect(shift(pool, broken, logFalse())).rejects.toThrow(/LLM config/);
   });
 });
 
-describe("fiação — o portão vem DEPOIS das duas detecções", () => {
-  const FONTE = readFileSync(
+describe("wiring — the gate comes AFTER the two detections", () => {
+  const SOURCE = readFileSync(
     join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
     "utf8",
   );
 
-  it("executarTurnoDoAgente: detecções, depois o filtro, depois a janela", () => {
-    const i = FONTE.indexOf("async function executarTurnoDoAgente(");
+  it("runTurnoDoAgente: detections, then the filter, then the window", () => {
+    const i = SOURCE.indexOf("async function executarTurnoDoAgente(");
     expect(i, "executarTurnoDoAgente sumiu do fonte").toBeGreaterThan(-1);
-    const t = FONTE.slice(i);
+    const t = SOURCE.slice(i);
     const handoff = t.indexOf("detectHumanHandoffRequest(texto)");
     const optOut = t.indexOf("detectAmbiguousOptOut(texto)");
-    const filtro = t.indexOf("turnoDisparaNasMensagens(");
-    const janela = t.indexOf("msAteAJanelaAbrir(agentConfig.janelaDeAtendimento");
+    const filter = t.indexOf("turnoDisparaNasMensagens(");
+    const window = t.indexOf("msAteAJanelaAbrir(agentConfig.janelaDeAtendimento");
     expect(handoff, "a detecção de pedido de humano não está no turno").toBeGreaterThan(-1);
     expect(optOut, "a detecção de opt-out não está no turno").toBeGreaterThan(-1);
-    expect(filtro, "o portão do filtro sumiu do turno").toBeGreaterThan(-1);
-    expect(filtro, "o portão voltou para cima do handoff").toBeGreaterThan(handoff);
-    expect(filtro, "o portão voltou para cima do opt-out").toBeGreaterThan(optOut);
-    // E o filtro antes da janela: miss não pode receber aviso de fora do horário.
-    expect(janela).toBeGreaterThan(filtro);
+    expect(filter, "o portão do filtro sumiu do turno").toBeGreaterThan(-1);
+    expect(filter, "o portão voltou para cima do handoff").toBeGreaterThan(handoff);
+    expect(filter, "o portão voltou para cima do opt-out").toBeGreaterThan(optOut);
+
+    expect(window).toBeGreaterThan(filter);
   });
 
-  it("o portão julga `inboundsPendentes` (a rajada), não só a mensagem fixada", () => {
-    const i = FONTE.indexOf("async function executarTurnoDoAgente(");
-    const t = FONTE.slice(i);
+  it("the gate judges `inboundsPendentes` (the burst), not just the message set", () => {
+    const i = SOURCE.indexOf("async function executarTurnoDoAgente(");
+    const t = SOURCE.slice(i);
     expect(t).toMatch(
       /inboundsPendentes\.length > 0\s*\?\s*inboundsPendentes\s*:\s*mensagemDoJob/,
     );
   });
 
-  it("o portão lê a âncora do agente que vai responder, ANTES de julgar a mensagem", () => {
-    const i = FONTE.indexOf("async function executarTurnoDoAgente(");
-    const t = FONTE.slice(i);
-    const leitura = t.indexOf("agenteJaRespondeuNoAtendimento(pool");
-    expect(leitura, "a leitura da âncora sumiu do turno").toBeGreaterThan(-1);
+  it("the gate reads the anchor of the agent that will respond, BEFORE judging the message", () => {
+    const i = SOURCE.indexOf("async function executarTurnoDoAgente(");
+    const t = SOURCE.slice(i);
+    const reading = t.indexOf("agenteJaRespondeuNoAtendimento(pool");
+    expect(reading, "a leitura da âncora sumiu do turno").toBeGreaterThan(-1);
     expect(t, "a âncora precisa ser do agente que vai responder").toMatch(
       /agentId: agentConfig\.agentId/,
     );
     expect(t, "o portão parou de consultar a âncora").toMatch(/!agenteJaEngajado/);
-    // A leitura vem antes do julgamento da mensagem e o portão segue depois das
-    // duas detecções (acima).
-    expect(leitura).toBeLessThan(t.indexOf("turnoDisparaNasMensagens("));
+
+
+    expect(reading).toBeLessThan(t.indexOf("turnoDisparaNasMensagens("));
   });
 
-  it("o sticky do roteador NÃO é mais a âncora", () => {
-    const i = FONTE.indexOf("async function executarTurnoDoAgente(");
-    const t = FONTE.slice(i);
+  it("the router sticky is NOT the anchor anymore", () => {
+    const i = SOURCE.indexOf("async function executarTurnoDoAgente(");
+    const t = SOURCE.slice(i);
     expect(t, "o turno voltou a ler o engajamento da resolução").not.toMatch(
       /'agenteJaEngajado' in routed/,
     );
-    const RESOLUCAO = readFileSync(
+    const RESOLUTION = readFileSync(
       join(process.cwd(), "lib/agent-engine/agent/resolve-turn-agent.ts"),
       "utf8",
     );
-    expect(RESOLUCAO, "a resolução voltou a carregar sinal de engajamento").not.toMatch(
+    expect(RESOLUTION, "a resolução voltou a carregar sinal de engajamento").not.toMatch(
       /agenteJaEngajado/,
     );
   });
 
-  it("a âncora é a outbound do agente (sent_via='ai' + metadata.ai_actor_id), não o sticky", () => {
+  it("the anchor is the agent's outbound anchor (sent_via='ai' + metadata.ai_actor_id), not the sticky", () => {
     const ANCORA = readFileSync(
       join(process.cwd(), "lib/agent-engine/agent/agente-ja-respondeu.ts"),
       "utf8",
@@ -581,9 +581,9 @@ describe("fiação — o portão vem DEPOIS das duas detecções", () => {
     expect(ANCORA).toMatch(/m\.sent_via = 'ai'/);
     expect(ANCORA).toMatch(/m\.metadata->>'ai_actor_id' = \$3/);
     expect(ANCORA).toMatch(/m\.status <> 'failed'/);
-    // A fronteira do atendimento: a MESMA régua do histórico do turno.
+
     expect(ANCORA).toMatch(/m\.sent_at >= c\.service_started_at/);
-    // A CONSULTA não lê o sticky — o cabeçalho do módulo explica por quê.
+
     expect(ANCORA.slice(ANCORA.indexOf("select exists"))).not.toMatch(/active_ai_agent_id/);
   });
 });

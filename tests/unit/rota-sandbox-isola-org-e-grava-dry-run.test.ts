@@ -11,8 +11,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: mocks.support }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.requireRole }));
-// #2052: a rota passa pelo `resolveAuthDual`, que no ramo de sessão cria o
-// cliente de servidor (`cookies()`), e este teste não tem escopo de request.
+
+
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.admin }));
 vi.mock("@/lib/agent-engine/agent/sandbox", () => ({ testAgentVersion: mocks.preview }));
@@ -23,55 +23,55 @@ vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 import { POST } from "@/app/api/v1/ai/agents/[id]/versions/[vid]/test/route";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const OUTRA_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const OTHER_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const AGENT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const VERSION = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const RUN = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 
-/** Dublê fechado: qualquer escrita fora de ai_agent_runs lança erro. */
-function bancoDaRota(orgDaVersao: string) {
+
+function databaseOfRoute(orgOfVersion: string) {
   const inserts: Array<Record<string, unknown>> = [];
   const updates: Array<{ dados: Record<string, unknown>; filtros: Record<string, unknown> }> = [];
-  const leituras: Array<Record<string, unknown>> = [];
+  const readings: Array<Record<string, unknown>> = [];
   const admin = {
     from(table: string) {
       if (table === "ai_agent_versions") {
-        const filtros: Record<string, unknown> = {};
-        const consulta = {
-          select: () => consulta,
-          eq(coluna: string, valor: unknown) { filtros[coluna] = valor; return consulta; },
+        const filters: Record<string, unknown> = {};
+        const query = {
+          select: () => query,
+          eq(column: string, value: unknown) { filters[column] = value; return query; },
           async maybeSingle() {
-            leituras.push({ ...filtros });
-            const achou = filtros.id === VERSION && filtros.agent_id === AGENT && filtros.organization_id === orgDaVersao;
-            return { data: achou ? { id: VERSION, agent_id: AGENT, organization_id: orgDaVersao, channel_session_id: null } : null, error: null };
+            readings.push({ ...filters });
+            const found = filters.id === VERSION && filters.agent_id === AGENT && filters.organization_id === orgOfVersion;
+            return { data: found ? { id: VERSION, agent_id: AGENT, organization_id: orgOfVersion, channel_session_id: null } : null, error: null };
           },
         };
-        return consulta;
+        return query;
       }
       if (table !== "ai_agent_runs") throw new Error(`Escrita ou leitura inesperada: ${table}`);
       return {
-        insert(dados: Record<string, unknown>) {
-          inserts.push(dados);
+        insert(dataLocal: Record<string, unknown>) {
+          inserts.push(dataLocal);
           return { select: () => ({ single: async () => ({ data: { id: RUN }, error: null }) }) };
         },
-        update(dados: Record<string, unknown>) {
-          const filtros: Record<string, unknown> = {};
-          const consulta = {
-            eq(coluna: string, valor: unknown) { filtros[coluna] = valor; return consulta; },
+        update(dataLocal: Record<string, unknown>) {
+          const filters: Record<string, unknown> = {};
+          const query = {
+            eq(column: string, value: unknown) { filters[column] = value; return query; },
             then(resolve: (v: { error: null }) => void) {
-              updates.push({ dados, filtros: { ...filtros } });
+              updates.push({ dados: dataLocal, filtros: { ...filters } });
               resolve({ error: null });
             },
           };
-          return consulta;
+          return query;
         },
       };
     },
   };
-  return { admin, inserts, updates, leituras };
+  return { admin, inserts, updates, leituras: readings };
 }
 
-function requisicao() {
+function request() {
   return new NextRequest("http://localhost/api/v1/ai/agents/test", {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ sample_message: "Mensagem de teste" }),
@@ -79,7 +79,7 @@ function requisicao() {
 }
 const ctx = { params: Promise.resolve({ id: AGENT, vid: VERSION }) };
 
-describe("POST de teste do agente: isolamento e efeitos explícitos", () => {
+describe("Agent Test POST: Isolation and Explicit Effects", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.requireRole.mockResolvedValue({
@@ -95,22 +95,22 @@ describe("POST de teste do agente: isolamento e efeitos explícitos", () => {
     });
   });
 
-  it("recusa versão de outra organização antes de criar run ou chamar modelo", async () => {
-    const db = bancoDaRota(OUTRA_ORG);
+  it("refuse another organization's version before creating run or calling model", async () => {
+    const db = databaseOfRoute(OTHER_ORG);
     mocks.admin.mockReturnValue(db.admin);
-    const resposta = await POST(requisicao(), ctx);
-    expect(resposta.status).toBe(404);
+    const answer = await POST(request(), ctx);
+    expect(answer.status).toBe(404);
     expect(db.leituras).toEqual([{ id: VERSION, organization_id: ORG, agent_id: AGENT }]);
     expect(db.inserts).toHaveLength(0);
     expect(db.updates).toHaveLength(0);
     expect(mocks.preview).not.toHaveBeenCalled();
   });
 
-  it("grava somente run dry-run sem contato ou mensagem e passa a org ao motor", async () => {
-    const db = bancoDaRota(ORG);
+  it("writes only run dry-run without contact or message and passes the org to the engine", async () => {
+    const db = databaseOfRoute(ORG);
     mocks.admin.mockReturnValue(db.admin);
-    const resposta = await POST(requisicao(), ctx);
-    expect(resposta.status).toBe(200);
+    const answer = await POST(request(), ctx);
+    expect(answer.status).toBe(200);
     expect(db.leituras).toEqual([{ id: VERSION, organization_id: ORG, agent_id: AGENT }]);
     expect(db.inserts).toEqual([expect.objectContaining({
       organization_id: ORG, agent_id: AGENT, agent_version_id: VERSION,
@@ -125,9 +125,9 @@ describe("POST de teste do agente: isolamento e efeitos explícitos", () => {
     }));
   });
 
-  it("candidato com a mídia pendente sai como teste BLOQUEADO (#2490)", async () => {
-    // Um send_message que falhou a foto e outro, sem produto_codigo, que gerou
-    // candidato: a tela não pode aprovar o teste com a foto por preparar.
+  it("candidate with pending media exits as BLOCKED test (#2490)", async () => {
+
+
     mocks.preview.mockResolvedValue({
       candidates: [{ body: "Segue a foto" }],
       proposals: [],
@@ -138,18 +138,18 @@ describe("POST de teste do agente: isolamento e efeitos explícitos", () => {
       }],
       materiais: [],
     });
-    const db = bancoDaRota(ORG);
+    const db = databaseOfRoute(ORG);
     mocks.admin.mockReturnValue(db.admin);
-    const resposta = await POST(requisicao(), ctx);
-    expect(resposta.status).toBe(200);
-    const { data } = (await resposta.json()) as { data: { status: string; guardrails: { passou: boolean } } };
+    const answer = await POST(request(), ctx);
+    expect(answer.status).toBe(200);
+    const { data } = (await answer.json()) as { data: { status: string; guardrails: { passou: boolean } } };
     expect(data.status).toBe("blocked");
     expect(data.guardrails.passou).toBe(false);
   });
 
-  it("candidato com o MATERIAL da empresa pendente também sai BLOQUEADO (#4129)", async () => {
-    // A mesma régua do #2490 para o arquivo da empresa: `material_id` que o
-    // dry-run não conseguiu preparar não pode sair da tela como teste aprovado.
+  it("candidate with pending company MATERIAL is also BLOCKED (#4129)", async () => {
+
+
     mocks.preview.mockResolvedValue({
       candidates: [{ body: "Segue o catálogo" }],
       proposals: [],
@@ -162,11 +162,11 @@ describe("POST de teste do agente: isolamento e efeitos explícitos", () => {
         falha: { code: "material_nao_copiado", message: "x" },
       }],
     });
-    const db = bancoDaRota(ORG);
+    const db = databaseOfRoute(ORG);
     mocks.admin.mockReturnValue(db.admin);
-    const resposta = await POST(requisicao(), ctx);
-    expect(resposta.status).toBe(200);
-    const { data } = (await resposta.json()) as {
+    const answer = await POST(request(), ctx);
+    expect(answer.status).toBe(200);
+    const { data } = (await answer.json()) as {
       data: { status: string; materiais: Array<{ falha?: { code: string } }> };
     };
     expect(data.status).toBe("blocked");

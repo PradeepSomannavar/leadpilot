@@ -16,14 +16,12 @@ import {
 
 const SP = "America/Sao_Paulo";
 
-/** Segunda-feira, 09:00–12:00. Uma janela só, para a conta ficar legível. */
-const MANHA: JornadaDaAgenda = {
+const MORNING: JornadaDaAgenda = {
   timezone: SP,
   windows: [{ dow: 1, start: "09:00", end: "12:00" }],
 };
 
-/** O molde do serviço: 30 minutos, grade de meia em meia hora. */
-const CONSULTA_DE_30: TipoDeAgendamento = {
+const THIRTY_MINUTE_APPOINTMENT: TipoDeAgendamento = {
   duracaoMin: 30,
   bufferAntesMin: 0,
   bufferDepoisMin: 0,
@@ -31,116 +29,103 @@ const CONSULTA_DE_30: TipoDeAgendamento = {
   janelaDias: 60,
 };
 
-/** 2026-03-09 é segunda-feira. O dia inteiro, como intervalo de consulta. */
-const DIA = { de: new Date("2026-03-09T00:00:00Z"), ate: new Date("2026-03-09T23:59:59Z") };
-const AGORA = new Date("2026-03-01T12:00:00Z");
+const DAY = { de: new Date("2026-03-09T00:00:00Z"), ate: new Date("2026-03-09T23:59:59Z") };
+const NOW = new Date("2026-03-01T12:00:00Z");
 
-function horas(slots: Slot[]): string[] {
+function hours(slots: Slot[]): string[] {
   return slots.map((s) => {
     const p = partesNoFuso(s.inicio, SP);
     return `${String(p.hora).padStart(2, "0")}:${String(p.minuto).padStart(2, "0")}`;
   });
 }
 
-/** Comprimento de cada slot, em minutos — o número que a issue pede. */
-function minutosDeCada(slots: Slot[]): number[] {
+function minutesEach(slots: Slot[]): number[] {
   return slots.map((s) => (s.fim.getTime() - s.inicio.getTime()) / 60_000);
 }
 
-function grade(extra: { duracaoMin?: number | null; ocupados?: Ocupado[]; tipo?: TipoDeAgendamento } = {}) {
+function grid(extra: { duracaoMin?: number | null; ocupados?: Ocupado[]; tipo?: TipoDeAgendamento } = {}) {
   return horariosLivres({
-    jornada: MANHA,
+    jornada: MORNING,
     excecoes: [],
     ocupados: extra.ocupados ?? [],
-    tipo: extra.tipo ?? CONSULTA_DE_30,
-    ...DIA,
-    agora: AGORA,
-    // `duracaoMin` só entra quando o caso pede: é assim que o chamador antigo
-    // (sem escolha) continua idêntico ao que era antes desta entrega.
+    tipo: extra.tipo ?? THIRTY_MINUTE_APPOINTMENT,
+    ...DAY,
+    agora: NOW,
     ...(extra.duracaoMin !== undefined ? { duracaoMin: extra.duracaoMin } : {}),
   });
 }
 
-describe("a duração escolhida é o comprimento do slot", () => {
-  it("90 minutos geram slots de 90 minutos, e não de 30", () => {
-    const slots = grade({ duracaoMin: 90 });
-    expect(minutosDeCada(slots)).toEqual([90, 90, 90, 90]);
-    // 09:00, 09:30, 10:00 e 10:30: o de 11:00 terminaria 12:30, fora da janela.
-    expect(horas(slots)).toEqual(["09:00", "09:30", "10:00", "10:30"]);
+describe("the chosen duration is the slot length", () => {
+  it("90 minutes generates 90-minute slots, not 30-minute slots", () => {
+    const slots = grid({ duracaoMin: 90 });
+    expect(minutesEach(slots)).toEqual([90, 90, 90, 90]);
+    expect(hours(slots)).toEqual(["09:00", "09:30", "10:00", "10:30"]);
   });
 
-  it("sem escolha, vale a duração do serviço — o padrão não mudou", () => {
-    expect(minutosDeCada(grade())).toEqual([30, 30, 30, 30, 30, 30]);
-    expect(horas(grade())).toEqual(["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"]);
+  it("without a choice the service duration applies — the default is unchanged", () => {
+    expect(minutesEach(grid())).toEqual([30, 30, 30, 30, 30, 30]);
+    expect(hours(grid())).toEqual(["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"]);
   });
 
-  it("o PASSO da grade não anda com a duração escolhida — só o que ela exige", () => {
-    const com90 = horas(grade({ duracaoMin: 90 }));
-    expect(com90.slice(0, 2)).toEqual(["09:00", "09:30"]);
+  it("the grid STEP does not change with the chosen duration — only its requirements do", () => {
+    const with90 = hours(grid({ duracaoMin: 90 }));
+    expect(with90.slice(0, 2)).toEqual(["09:00", "09:30"]);
   });
 
-  it("o intervalo explícito do tipo continua mandando no passo", () => {
-    const slots = grade({ duracaoMin: 60, tipo: { ...CONSULTA_DE_30, intervaloMin: 15 } });
-    expect(horas(slots)).toEqual([
+  it("the type's explicit interval still controls the step", () => {
+    const slots = grid({ duracaoMin: 60, tipo: { ...THIRTY_MINUTE_APPOINTMENT, intervaloMin: 15 } });
+    expect(hours(slots)).toEqual([
       "09:00", "09:15", "09:30", "09:45", "10:00", "10:15", "10:30", "10:45", "11:00",
     ]);
-    expect(minutosDeCada(slots).every((m) => m === 60)).toBe(true);
+    expect(minutesEach(slots).every((m) => m === 60)).toBe(true);
   });
 });
 
-describe("a duração escolhida não pode encavalar outro compromisso", () => {
-  /** Consulta das 10:00 às 10:30 — 30 minutos ocupados no meio da manhã. */
-  const OCUPADO_10H: Ocupado[] = [
+describe("the chosen duration cannot overlap another appointment", () => {
+  const BUSY_10H: Ocupado[] = [
     { inicio: new Date("2026-03-09T13:00:00Z"), fim: new Date("2026-03-09T13:30:00Z") },
   ];
 
-  it("para 30 minutos o compromisso não atrapalha nada além do próprio horário", () => {
-    expect(horas(grade({ ocupados: OCUPADO_10H }))).toEqual([
+  it("for 30 minutes the appointment blocks only its own time", () => {
+    expect(hours(grid({ ocupados: BUSY_10H }))).toEqual([
       "09:00", "09:30", "10:30", "11:00", "11:30",
     ]);
   });
 
-  it("para 90 minutos, o 09:00 e o 09:30 somem — eles invadiriam o compromisso", () => {
-    expect(horas(grade({ duracaoMin: 90, ocupados: OCUPADO_10H }))).toEqual(["10:30"]);
+  it("for 90 minutes, 09:00 and 09:30 disappear — they would overlap the appointment", () => {
+    expect(hours(grid({ duracaoMin: 90, ocupados: BUSY_10H }))).toEqual(["10:30"]);
   });
 
-  it("o buraco livre de 60 minutos não oferece nada para 90 e oferece para 60", () => {
-    // Dois compromissos deixam SÓ 10:00–11:00 vago. Cabe um atendimento de 60
-    // minutos; um de 90 não cabe em lugar nenhum da manhã.
-    const doisOcupados: Ocupado[] = [
+  it("a free 60-minute gap offers nothing for 90 but offers a 60-minute slot", () => {
+    const twoBusy: Ocupado[] = [
       { inicio: new Date("2026-03-09T12:00:00Z"), fim: new Date("2026-03-09T13:00:00Z") }, // 09:00–10:00
       { inicio: new Date("2026-03-09T14:00:00Z"), fim: new Date("2026-03-09T15:00:00Z") }, // 11:00–12:00
     ];
-    expect(horas(grade({ duracaoMin: 60, ocupados: doisOcupados }))).toEqual(["10:00"]);
-    expect(grade({ duracaoMin: 90, ocupados: doisOcupados })).toEqual([]);
+    expect(hours(grid({ duracaoMin: 60, ocupados: twoBusy }))).toEqual(["10:00"]);
+    expect(grid({ duracaoMin: 90, ocupados: twoBusy })).toEqual([]);
   });
 
-  it("o buffer do tipo infla o slot do tamanho escolhido, não o do molde", () => {
-    // Compromisso vizinho às 11:30. Com 15 minutos de folga DEPOIS do
-    // atendimento, um bloco de 90 que termina 11:30 já não serve.
-    const vizinho: Ocupado[] = [
+  it("the type buffer inflates the chosen-length slot, not the default template", () => {
+    const neighbor: Ocupado[] = [
       { inicio: new Date("2026-03-09T14:30:00Z"), fim: new Date("2026-03-09T15:00:00Z") }, // 11:30–12:00
     ];
-    const slots = grade({
+    const slots = grid({
       duracaoMin: 90,
-      ocupados: vizinho,
-      tipo: { ...CONSULTA_DE_30, bufferDepoisMin: 15 },
+      ocupados: neighbor,
+      tipo: { ...THIRTY_MINUTE_APPOINTMENT, bufferDepoisMin: 15 },
     });
-    // 09:00→10:30 e 09:30→11:00 cabem; 10:00→11:30 + 15 = 11:45 já toca o vizinho.
-    expect(horas(slots)).toEqual(["09:00", "09:30"]);
+    expect(hours(slots)).toEqual(["09:00", "09:30"]);
   });
 });
 
-describe("a faixa de 5 a 1440 minutos é uma régua só", () => {
-  it("aceita as pontas e o meio", () => {
+describe("the 5–1440-minute range is defined by one rule", () => {
+  it("accepts both endpoints and the middle", () => {
     expect(duracaoEscolhidaValida(DURACAO_MINIMA_MIN)).toBe(true);
     expect(duracaoEscolhidaValida(90)).toBe(true);
     expect(duracaoEscolhidaValida(DURACAO_MAXIMA_MIN)).toBe(true);
   });
 
-  it("recusa fora da faixa, fracionário e o que não é número", () => {
-    // O `check` do banco recusa os mesmos valores: a tela não pode ser a única
-    // a saber, nem a última.
+  it("rejects out-of-range values, fractions, and non-numbers", () => {
     expect(duracaoEscolhidaValida(4)).toBe(false);
     expect(duracaoEscolhidaValida(1441)).toBe(false);
     expect(duracaoEscolhidaValida(0)).toBe(false);
@@ -153,40 +138,36 @@ describe("a faixa de 5 a 1440 minutos é uma régua só", () => {
     expect(duracaoEscolhidaValida(undefined)).toBe(false);
   });
 
-  it("um valor inválido que escape do chamador NÃO vira slot absurdo", () => {
-    // Cinto do motor: `0` e `NaN` não podem gerar slot de duração zero (que
-    // colidiria com nada e ofereceria o dia inteiro). Cai no molde.
-    expect(minutosDeCada(grade({ duracaoMin: 0 }))).toEqual([30, 30, 30, 30, 30, 30]);
-    expect(minutosDeCada(grade({ duracaoMin: 3 }))).toEqual([30, 30, 30, 30, 30, 30]);
-    expect(minutosDeCada(grade({ duracaoMin: null }))).toEqual([30, 30, 30, 30, 30, 30]);
+  it("an invalid value escaping the caller does NOT become an absurd slot", () => {
+    expect(minutesEach(grid({ duracaoMin: 0 }))).toEqual([30, 30, 30, 30, 30, 30]);
+    expect(minutesEach(grid({ duracaoMin: 3 }))).toEqual([30, 30, 30, 30, 30, 30]);
+    expect(minutesEach(grid({ duracaoMin: null }))).toEqual([30, 30, 30, 30, 30, 30]);
   });
 });
 
-describe("a janela do pedido continua sendo respeitada com a duração escolhida", () => {
-  it("o slot não passa do fim da janela publicada", () => {
-    // 10:00 + 90 = 11:30 (cabe); 10:30 + 90 = 12:00 (cabe, encosta); 11:00 não
-    // é gerado porque já passou do fim.
-    const slots = grade({ duracaoMin: 90 });
-    const ultimo = slots[slots.length - 1]!;
-    const fim = partesNoFuso(ultimo.fim, SP);
-    expect(`${String(fim.hora).padStart(2, "0")}:${String(fim.minuto).padStart(2, "0")}`).toBe("12:00");
+describe("the request window remains respected with the chosen duration", () => {
+  it("the slot does not extend past the published window", () => {
+    const slots = grid({ duracaoMin: 90 });
+    const last = slots[slots.length - 1]!;
+    const end = partesNoFuso(last.fim, SP);
+    expect(`${String(end.hora).padStart(2, "0")}:${String(end.minuto).padStart(2, "0")}`).toBe("12:00");
   });
 
-  it("um horário que só cabe em 30 minutos não é oferecido quando a janela é de 45", () => {
-    const curta: JornadaDaAgenda = {
+  it("a time fitting only 30 minutes is not offered when the requested window is 45", () => {
+    const short: JornadaDaAgenda = {
       timezone: SP,
       windows: [{ dow: 1, start: "09:00", end: "09:45" }],
     };
     const slots = horariosLivres({
-      jornada: curta,
+      jornada: short,
       excecoes: [],
       ocupados: [],
-      tipo: CONSULTA_DE_30,
-      ...DIA,
-      agora: AGORA,
+      tipo: THIRTY_MINUTE_APPOINTMENT,
+      ...DAY,
+      agora: NOW,
       duracaoMin: 45,
     });
-    expect(horas(slots)).toEqual(["09:00"]);
-    expect(minutosDeCada(slots)).toEqual([45]);
+    expect(hours(slots)).toEqual(["09:00"]);
+    expect(minutesEach(slots)).toEqual([45]);
   });
 });

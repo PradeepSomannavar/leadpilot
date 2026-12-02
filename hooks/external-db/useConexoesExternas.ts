@@ -6,7 +6,6 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 import type { TipoDeIdentificador } from "@/lib/external-db/schemas";
 
-/** Espelha a `_safe` view: sem as três colunas cifradas, jamais. */
 export interface ConexaoExternaRow {
   id: string;
   organization_id: string;
@@ -25,9 +24,7 @@ export interface ConexaoExternaRow {
   last_tested_at: string | null;
   last_test_ok: boolean | null;
   last_test_error: string | null;
-  /** `all` = o assistente enxerga tudo que o usuário do banco enxerga; `list` = só o marcado. */
   source_mode: "all" | "list";
-  /** Quantas fontes estão marcadas (a lista inteira NÃO vem na `_safe`). */
   sources_count: number;
   db_type: "postgres" | "mysql";
   last_test_aviso: string | null;

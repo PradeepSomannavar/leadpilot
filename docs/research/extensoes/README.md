@@ -1,53 +1,53 @@
-# Plataforma de extensões — pesquisa de arquitetura
+# Extensions platform — architecture search
 
-**14/set/2026. Arquitetura aprovada; bancada experimental executada, corrigida e revisada. Jornada integrada de extensões no CRM ainda pendente.**
+**14/Sep/2026. Approved architecture; experimental bench executed, corrected and revised. Integrated CRM extension journey still pending.**
 
-Referência de código: `25edc35b05c8d522e2bfe313863e6003f47b8f56`, obtida de `origin/main` para esta pesquisa. Os caminhos e as linhas dos relatórios descrevem essa fotografia; outras branches ou commits podem ter comportamento diferente.
+Code reference: `25edc35b05c8d522e2bfe313863e6003f47b8f56`, obtained from `origin/main` for this research. The paths and lines in the reports describe this photograph; other branches or commits may behave differently.
 
-## Entrada para acompanhar e decidir
+## Input to monitor and decide
 
-| Documento | Conteúdo |
+| Document | Content |
 |---|---|
-| PROG-016 — Plano e andamento *(documento interno de decisão)* | Contexto, achados, estado da entrega e próximos passos |
-| PROG-017 — Arquitetura e contratos *(documento interno de decisão)* | Síntese das alternativas e desenho recomendado |
-| PROG-018 — Provas e sequência de entrega *(documento interno de decisão)* | Experimentos de viabilidade e jornadas planejadas em tela |
-| DEC-004 — Publicação, incidentes e métricas *(documento interno de decisão)* | Escolhas de produto com alternativas, recomendação e espaço de resposta |
+| PROG-016 — Plan and progress *(internal decision document)* | Context, findings, delivery status and next steps |
+| PROG-017 — Architecture and contracts *(internal decision document)* | Summary of alternatives and recommended design |
+| PROG-018 — Tests and delivery sequence *(internal decision document)* | Feasibility experiments and planned journeys on screen |
+| DEC-004 — Publication, incidents and metrics *(internal decision document)* | Product choices with alternatives, recommendation and answer space |
 
-## Três investigações distintas e paralelas
+## Three distinct and parallel investigations
 
-| Frente | Responsabilidade |
+| Front | Responsibility |
 |---|---|
-| [1 — O que impacta](01-o-que-impacta.md) | Bases existentes que condicionam a nova plataforma: dados, acesso, eventos, agentes, navegação e distribuição |
-| [2 — O que será impactado](02-o-que-sera-impactado.md) | Jornadas, componentes e compromissos que precisam continuar funcionando quando uma extensão entra, muda ou sai |
-| [3 — O que pode impactar](03-o-que-pode-impactar.md) | Falhas futuras, dependências externas, alternativas de execução, compatibilidade, autenticidade e custo operacional |
+| [1 — What impacts](01-o-que-impacta.md) | Existing bases that condition the new platform: data, access, events, agents, navigation and distribution |
+| [2 — What will be impacted](02-o-que-sera-impactado.md) | Journeys, components, and appointments that need to continue functioning when an extension joins, changes, or leaves |
+| [3 — What could impact](03-o-que-pode-impactar.md) | Future failures, external dependencies, execution alternatives, compatibility, authenticity and operational cost |
 
-Os relatórios foram produzidos por agentes distintos e reconciliados na síntese. Duas frentes também revisaram a proposta consolidada; as correções estão registradas na linha do tempo do PROG-016. Evidência de leitura não é prova de execução: **CONFIRMADO**, **INFERIDO** e **PROPOSTO** têm significados separados nos documentos.
+The reports were produced by different agents and reconciled in the synthesis. Two fronts also reviewed the consolidated proposal; corrections are recorded in the PROG-016 timeline. Evidence of reading is not proof of execution: **CONFIRMED**, **INFERRED** and **PROPOSED** have separate meanings in the documents.
 
-## Escopo e preservação do trabalho existente
+## Scope and preservation of existing work
 
-A pesquisa foi feita numa worktree própria, sem incorporar nem reverter alterações de outras sessões. As decisões que ela alimentou são documentos internos, fora deste repositório; o que vale para PR está na [doutrina de extensões](../../doctrine/extensoes.md) e na [ADR-0002](../../adr/0002-tabelas-de-modulo-num-banco-so.md).
+The search was carried out in its own worktree, without incorporating or reversing changes from other sessions. The decisions it fed into are internal documents, outside this repository; what is valid for PR is in the [extensions doctrine](../../doctrine/extensoes.md) and [ADR-0002](../../adr/0002-tabelas-de-modulo-num-banco-so.md).
 
-O diagrama da proposta descreve responsabilidades futuras. Ele não foi publicado como mapa de componentes já operacionais, nem autoriza declarar a arquitetura implantada. Escolhas técnicas que dependem de medição permanecem explícitas no plano de provas.
+The proposal diagram describes future responsibilities. It was not published as a map of already operational components, nor does it authorize declaring the implemented architecture. Technical choices that depend on measurement remain explicit in the test plan.
 
-## Experimentos implementados
+## Experiments implemented
 
-| Relatório | Alcance |
+| Report | Reach |
 |---|---|
-| [04 — Executor](04-bancada-executor.md) | Wasmtime concreto, capacidades sintéticas, limites e caminhos próprios |
-| [05 — Eventos](05-bancada-eventos.md) | Captura/entregas, concorrência, retomada e efeito HTTP incerto |
-| [06 — Estado e dados](06-bancada-estado-e-dados.md) | Compatibilidade real de tarefa antiga, RLS da fixture, desativação e anonimização |
-| [07 — Perfil de contêiner](07-perfil-comparacao-executor.md) | Imagem fixa, rodada Docker real, limites exercitados e comparação delimitada |
+| [04 — Executor](04-bancada-executor.md) | Concrete Wasmtime, synthetic capabilities, limits and proper paths |
+| [05 — Events](05-bancada-eventos.md) | Capture/deliveries, concurrency, resumption and uncertain HTTP effect |
+| [06 — Status and data](06-bancada-estado-e-dados.md) | True legacy task compatibility, fixture RLS, deactivation and anonymization |
+| [07 — Container profile](07-perfil-comparacao-executor.md) | Still image, real Docker round, exercised limits and bounded comparison |
 
-O [runbook da bancada](../../../experiments/extensoes/README.md) permite repetir os experimentos em ambiente próprio. O PROG-020 *(documento interno de decisão)* é a síntese para acompanhar a execução sem ler o código.
+The [bench runbook](../../../experiments/extensoes/README.md) allows you to repeat experiments in your own environment. PROG-020 *(internal decision document)* is the synthesis to monitor the execution without reading the code.
 
-## Primeira integração ao CRM
+## First CRM integration
 
-A bancada foi preservada na branch deste PR, que incorpora `origin/main`. O PROG-021 *(documento interno de decisão)* acompanha implementação e provas do marco 2. O [contrato v1](../../specs/extensoes-declarativas-v1.md) define o pacote declarativo, admissão e jornada.
+The bench has been preserved in the branch of this PR, which incorporates `origin/main`. PROG-021 *(internal decision document)* accompanies implementation and evidence of milestone 2. [Contract v1](../../specs/extensoes-declarativas-v1.md) defines the declarative package, admission and journey.
 
-| Investigação | Foco desta integração |
+| Research | Focus of this integration |
 |---|---|
-| [08 — Bases](08-integracao-bases.md) | Skills, download, confiança e operações existentes |
-| [09 — Impactos](09-integracao-impactos.md) | RLS, navegação, auditoria e consumidor em Tarefas |
-| [10 — Riscos](10-integracao-riscos.md) | Parser, compatibilidade, rede e recuperação |
+| [08 — Bases](08-integracao-bases.md) | Skills, download, trust and existing operations |
+| [09 — Impacts](09-integracao-impactos.md) | RLS, navigation, audit and consumer in Tasks |
+| [10 — Risks](10-integracao-riscos.md) | Parser, compatibility, networking and recovery |
 
-A persistência foi implementada e revisada; a jornada integrada em tela continua pendente de execução. O catálogo público e o perfil de código externo continuam fora desta entrega.
+Persistence has been implemented and reviewed; the integrated journey on screen remains pending execution. The public catalog and external code profile remain outside this delivery.

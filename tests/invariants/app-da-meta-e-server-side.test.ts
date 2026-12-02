@@ -2,36 +2,36 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-const TABELA = "platform_meta_app";
+const TABLE = "platform_meta_app";
 
-/** Roda um comando sob outro papel e devolve o erro do Postgres, ou `null`. */
-function erroSob(papel: string, comando: string): string | null {
+
+function errorUnder(role: string, command: string): string | null {
   try {
-    sql(`set role ${papel};\n${comando};\nreset role;`);
+    sql(`set role ${role};\n${command};\nreset role;`);
     return null;
   } catch (err) {
     return motivoDoErro(err);
   }
 }
 
-function esperaBarrado(papel: string, comando: string): void {
-  const erro = erroSob(papel, comando);
-  expect(erro, `\`${papel}\` executou "${comando}" SEM erro — a tabela está exposta`).not.toBeNull();
-  expect(erro).toContain("permission denied");
+function waitBlocked(role: string, command: string): void {
+  const error = errorUnder(role, command);
+  expect(error, `\`${role}\` executou "${command}" SEM erro — a tabela está exposta`).not.toBeNull();
+  expect(error).toContain("permission denied");
 }
 
-function privilegiosDe(papel: string): string {
+function privilegesOf(role: string): string {
   return sql(`
     select coalesce(string_agg(distinct privilege_type, ',' order by privilege_type), 'NENHUM')
       from information_schema.role_table_grants
      where table_schema = 'public'
-       and table_name = '${TABELA}'
-       and grantee = '${papel}';
+       and table_name = '${TABLE}'
+       and grantee = '${role}';
   `).trim();
 }
 
 beforeAll(() => {
-  sql(`delete from public.${TABELA};`);
+  sql(`delete from public.${TABLE};`);
 
   sql(`
     insert into private.app_secrets (name, value)
@@ -41,71 +41,71 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  sql(`delete from public.${TABELA};`);
+  sql(`delete from public.${TABLE};`);
 });
 
-describe("o PostgREST não serve o app da Meta da instalação", () => {
-  it("`anon` não tem privilégio NENHUM", () => {
-    expect(privilegiosDe("anon")).toBe("NENHUM");
+describe("PostgREST does not serve the installation Meta app", () => {
+  it("`anon` has NO privileges", () => {
+    expect(privilegesOf("anon")).toBe("NENHUM");
   });
 
-  it("`authenticated` também não tem — nenhuma tela lê isto pelo client de sessão", () => {
-    // Quem lê é `lib/channels/meta/app.ts`, no servidor, com o admin client.
-    expect(privilegiosDe("authenticated")).toBe("NENHUM");
+  it("`authenticated` doesn't have it either — no screen reads this from the session client", () => {
+
+    expect(privilegesOf("authenticated")).toBe("NENHUM");
   });
 
-  it("`service_role` CONTINUA com privilégio — controle positivo da sonda", () => {
-    const privilegios = privilegiosDe("service_role");
-    expect(privilegios).toContain("SELECT");
-    expect(privilegios).toContain("INSERT");
-    expect(privilegios).toContain("UPDATE");
+  it("`service_role` CONTINUES with privilege — positive probe control", () => {
+    const privileges = privilegesOf("service_role");
+    expect(privileges).toContain("SELECT");
+    expect(privileges).toContain("INSERT");
+    expect(privileges).toContain("UPDATE");
   });
 
-  it("`anon` é BARRADO ao ler — permission denied, não zero linhas", () => {
-    esperaBarrado("anon", `select id from public.${TABELA}`);
+  it("`anon` is BARRED from reading — permission denied, not zero lines", () => {
+    waitBlocked("anon", `select id from public.${TABLE}`);
   });
 
-  it("`authenticated` é BARRADO ao ler", () => {
-    esperaBarrado("authenticated", `select id from public.${TABELA}`);
+  it("`authenticated` is BARRED when reading", () => {
+    waitBlocked("authenticated", `select id from public.${TABLE}`);
   });
 
-  it("`authenticated` é BARRADO ao escrever", () => {
-    esperaBarrado(
+  it("`authenticated` is BARRED when writing", () => {
+    waitBlocked(
       "authenticated",
-      `insert into public.${TABELA} (id) values (1)`,
+      `insert into public.${TABLE} (id) values (1)`,
     );
   });
 
-  it("a RLS está LIGADA — o segundo degrau, para o dia em que o grant voltar", () => {
-    const ligada = sql(`
+  it("RLS is ON — the second step, for the day the grant returns", () => {
+    const enabled = sql(`
       select relrowsecurity from pg_class
-       where oid = 'public.${TABELA}'::regclass;
+       where oid = 'public.${TABLE}'::regclass;
     `).trim();
-    expect(ligada, "RLS desligada: o revoke vira a única defesa").toBe("t");
+    expect(enabled, "RLS desligada: o revoke vira a única defesa").toBe("t");
   });
 
-  it("não há policy nenhuma — servir esta tabela nunca foi a intenção", () => {
-    const quantas = sql(`
+  it("there is no policy — serving this table was never the intention", () => {
+    const howmany = sql(`
       select count(*) from pg_policies
-       where schemaname = 'public' and tablename = '${TABELA}';
+       where schemaname = 'public' and tablename = '${TABLE}';
     `).trim();
     expect(
-      quantas,
+      howmany,
       "alguém criou policy: a tabela passa a ser SERVIDA, e o App Secret que assina " +
         "a entrega do webhook fica atrás de uma regra em vez de atrás da ausência de privilégio",
     ).toBe("0");
   });
 });
 
-describe("os dois segredos são gravados cifrados, e voltam pela decifra", () => {
-  it("as colunas são bytea e o que se grava NÃO se lê em claro", () => {
-    const segredo = "segredo-de-app-de-teste-0255";
+describe("the two secrets are recorded encrypted, and returned by decryption", () => {
+  it("the columns are bytea and what is written is NOT read in clear", () => {
+    const secret = "segredo-de-app-de-teste-0255";
     const token = "token-de-verificacao-de-teste-0255";
     sql(`
-      insert into public.${TABELA} (id, app_secret_encrypted, verify_token_encrypted)
+      insert into public.${TABLE} (id, app_secret_encrypted, verify_token_encrypted)
       values (
         1,
-        public.fn_encrypt_oauth('${segredo}'),
+        public.fn_encrypt_oauth('${secret}'),
         public.fn_encrypt_oauth('${token}')
       )
       on conflict (id) do update set
@@ -113,35 +113,35 @@ describe("os dois segredos são gravados cifrados, e voltam pela decifra", () =>
         verify_token_encrypted = excluded.verify_token_encrypted;
     `);
 
-    const cru = sql(
+    const raw = sql(
       `select encode(app_secret_encrypted, 'escape') || '\\n' || encode(verify_token_encrypted, 'escape')
-         from public.${TABELA} where id = 1;`,
+         from public.${TABLE} where id = 1;`,
     );
-    expect(cru.includes(segredo), "o App Secret está legível na coluna — fn_encrypt_oauth não foi aplicada").toBe(
+    expect(raw.includes(secret), "o App Secret está legível na coluna — fn_encrypt_oauth não foi aplicada").toBe(
       false,
     );
     expect(
-      cru.includes(token),
+      raw.includes(token),
       "o verify token está legível na coluna — quem lê a tabela copia a credencial do webhook",
     ).toBe(false);
 
     const decifrado = sql(
       `select public.fn_decrypt_oauth(app_secret_encrypted) || '|' ||
               public.fn_decrypt_oauth(verify_token_encrypted)
-         from public.${TABELA} where id = 1;`,
+         from public.${TABLE} where id = 1;`,
     ).trim();
-    expect(decifrado, "a decifra não devolveu o que foi gravado — o par não fecha").toBe(`${segredo}|${token}`);
+    expect(decifrado, "a decifra não devolveu o que foi gravado — o par não fecha").toBe(`${secret}|${token}`);
   });
 
-  it("o singleton é singleton — não dá para ter dois apps da Meta na mesma instalação", () => {
-    const erro = (() => {
+  it("the singleton is a singleton — you can't have two Meta apps in the same installation", () => {
+    const error = (() => {
       try {
-        sql(`insert into public.${TABELA} (id) values (2);`);
+        sql(`insert into public.${TABLE} (id) values (2);`);
         return null;
       } catch (err) {
         return motivoDoErro(err);
       }
     })();
-    expect(erro, "aceitou uma segunda linha: o CHECK do singleton não está no baseline").not.toBeNull();
+    expect(error, "aceitou uma segunda linha: o CHECK do singleton não está no baseline").not.toBeNull();
   });
 });

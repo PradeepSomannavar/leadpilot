@@ -8,15 +8,15 @@ import { recordSkillMissCandidates } from '@/lib/agent-engine/agent/skills';
 import type { Logger } from '@/lib/agent-engine/obs/logger';
 import type { Queryable } from '@/lib/agent-engine/queue/queue';
 
-/** Texto de cliente INVENTADO, com os três dados que o redator tira. */
-const TEXTO_DO_CLIENTE =
+
+const TEXT_OF_CUSTOMER =
   'Bom dia! Vocês fazem clareamento? Quanto custa? Me chama no (11) 98765-4321 ' +
   'ou no ana.souza@exemplo.com, meu cpf é 123.456.789-09.';
 
 const CPF = '123.456.789-09';
-const TELEFONE = '98765-4321';
+const PHONE = '98765-4321';
 const EMAIL = 'ana.souza@exemplo.com';
-const CORPO = 'clareamento';
+const BODY = 'clareamento';
 
 const ORG = '0b1f7a2e-0000-4000-8000-000000000002';
 const LEAD = '0b1f7a2e-0000-4000-8000-000000000003';
@@ -25,35 +25,35 @@ const JOB = '9f1b0c2e-0000-4000-8000-000000000001';
 const silencioso = (): Logger =>
   ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }) as unknown as Logger;
 
-/** Um "banco" que só anota o que recebeu — e pode ser mandado a falhar. */
-function banco(opcoes: { falha?: Error } = {}): {
+
+function database(options: { falha?: Error } = {}): {
   db: Queryable;
   linhas: Array<{ sql: string; params: unknown[] }>;
 } {
-  const linhas: Array<{ sql: string; params: unknown[] }> = [];
+  const rows: Array<{ sql: string; params: unknown[] }> = [];
   const db = {
     async query(sql: string, values?: unknown[]) {
-      if (opcoes.falha) throw opcoes.falha;
-      linhas.push({ sql, params: values ?? [] });
+      if (options.falha) throw options.falha;
+      rows.push({ sql, params: values ?? [] });
       return { rows: [], rowCount: 0 };
     },
   } as unknown as Queryable;
-  return { db, linhas };
+  return { db, linhas: rows };
 }
 
-/** O que NENHUMA linha pode carregar: o texto do cliente, nem mesmo redigido. */
-function semTextoDoCliente(...pedacos: unknown[]): void {
-  const tudo = JSON.stringify(pedacos);
-  expect(tudo).not.toContain(CPF);
-  expect(tudo).not.toContain(TELEFONE);
-  expect(tudo).not.toContain(EMAIL);
-  expect(tudo).not.toContain(CORPO);
-  expect(tudo).not.toContain(TEXTO_DO_CLIENTE);
+
+function withoutTextOfCustomer(...pieces: unknown[]): void {
+  const everything = JSON.stringify(pieces);
+  expect(everything).not.toContain(CPF);
+  expect(everything).not.toContain(PHONE);
+  expect(everything).not.toContain(EMAIL);
+  expect(everything).not.toContain(BODY);
+  expect(everything).not.toContain(TEXT_OF_CUSTOMER);
 }
 
-describe('candidato ao golden set vira linha de rótulo', () => {
-  it('near-miss de skill: uma linha por candidato, com ponteiros e rótulo', async () => {
-    const { db, linhas } = banco();
+describe('candidate for the golden set becomes a label line', () => {
+  it('skill near-miss: one line per candidate, with pointers and label', async () => {
+    const { db, linhas: rows } = database();
     const log = silencioso();
 
     await recordSkillMissCandidates(
@@ -70,35 +70,35 @@ describe('candidato ao golden set vira linha de rótulo', () => {
       log,
     );
 
-    expect(linhas).toHaveLength(2);
-    for (const linha of linhas) {
-      expect(linha.sql).toMatch(/insert into public\.golden_candidates/);
-      expect(linha.sql).toContain("'skill_match_miss'");
-      expect(linha.sql).toContain('on conflict do nothing');
-      expect(linha.params.slice(0, 3)).toEqual([ORG, LEAD, JOB]);
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.sql).toMatch(/insert into public\.golden_candidates/);
+      expect(row.sql).toContain("'skill_match_miss'");
+      expect(row.sql).toContain('on conflict do nothing');
+      expect(row.params.slice(0, 3)).toEqual([ORG, LEAD, JOB]);
     }
-    expect(linhas[0]!.params.slice(3)).toEqual([
+    expect(rows[0]!.params.slice(3)).toEqual([
       'objecao-preco',
       'probe_matched_without_hard_match',
     ]);
-    expect(linhas[1]!.params.slice(3)).toEqual([
+    expect(rows[1]!.params.slice(3)).toEqual([
       'reativacao-d30',
       'probe_matched_without_hard_match',
     ]);
-    // o texto do turno nem entra na chamada — o sinal saiu da assinatura
-    semTextoDoCliente(linhas);
-    // e o log segue sem ele (regra dura 8): só contagem e nomes de skill
+
+    withoutTextOfCustomer(rows);
+
     expect(log.info).toHaveBeenCalledWith(
       'candidatos ao golden set registrados (skill match miss)',
       expect.objectContaining({ count: 2 }),
     );
     for (const [, args] of (log.info as ReturnType<typeof vi.fn>).mock.calls) {
-      semTextoDoCliente(args);
+      withoutTextOfCustomer(args);
     }
   });
 
-  it('divergência de estágio: uma linha com os dois rótulos e os ponteiros', async () => {
-    const { db, linhas } = banco();
+  it('stage divergence: a line with the two labels and the pointers', async () => {
+    const { db, linhas: rows } = database();
     const log = silencioso();
 
     await recordStageDivergenceCandidate(
@@ -112,37 +112,37 @@ describe('candidato ao golden set vira linha de rótulo', () => {
       log,
     );
 
-    expect(linhas).toHaveLength(1);
-    const [linha] = linhas;
-    expect(linha!.sql).toMatch(/insert into public\.golden_candidates/);
-    expect(linha!.sql).toContain("'stage_classifier_divergence'");
-    expect(linha!.sql).toContain('on conflict do nothing');
-    expect(linha!.params).toEqual([
+    expect(rows).toHaveLength(1);
+    const [row] = rows;
+    expect(row!.sql).toMatch(/insert into public\.golden_candidates/);
+    expect(row!.sql).toContain("'stage_classifier_divergence'");
+    expect(row!.sql).toContain('on conflict do nothing');
+    expect(row!.params).toEqual([
       ORG,
       LEAD,
       JOB,
       'qualifying',
       'contacted',
     ]);
-    semTextoDoCliente(linha!.sql, linha!.params);
+    withoutTextOfCustomer(row!.sql, row!.params);
     expect(log.info).toHaveBeenCalledWith(
       'candidato ao golden set registrado (divergência de estágio classificador×modelo)',
       { suggested: 'qualifying', confirmed: 'contacted' },
     );
   });
 
-  it('sem candidato não há linha nenhuma (nenhuma ida ao banco)', async () => {
-    const { db, linhas } = banco();
+  it('without a candidate there is no line (no trip to the bank)', async () => {
+    const { db, linhas: rows } = database();
     await recordSkillMissCandidates(
       db,
       { tenantId: ORG, leadId: LEAD, jobId: JOB, candidates: [] },
       silencioso(),
     );
-    expect(linhas).toHaveLength(0);
+    expect(rows).toHaveLength(0);
   });
 
-  it('banco fora do ar: o candidato se perde, o turno não', async () => {
-    const { db } = banco({ falha: new Error('connection refused') });
+  it('bank down: the candidate is lost, the shift is not', async () => {
+    const { db } = database({ falha: new Error('connection refused') });
     const log = silencioso();
 
     await expect(
@@ -173,27 +173,27 @@ describe('candidato ao golden set vira linha de rótulo', () => {
     expect(log.warn).toHaveBeenCalledTimes(2);
     expect(log.error).not.toHaveBeenCalled();
     for (const [, args] of (log.warn as ReturnType<typeof vi.fn>).mock.calls) {
-      semTextoDoCliente(args);
+      withoutTextOfCustomer(args);
     }
   });
 
-  it('o sinal do turno saiu da assinatura dos DOIS gravadores', () => {
-    // Varredura de fonte: re-adicionar `signal`/`scrubMessage` aqui seria voltar
-    // a copiar texto de cliente para fora da cascata — o defeito da #1695.
-    const raiz = process.cwd();
-    const fontes = [
-      path.join(raiz, 'lib/agent-engine/agent/skills.ts'),
-      path.join(raiz, 'lib/agent-engine/agent/stage-classifier.ts'),
+  it('the shift signal came from the signature of the TWO recorders', () => {
+
+
+    const root = process.cwd();
+    const sources = [
+      path.join(root, 'lib/agent-engine/agent/skills.ts'),
+      path.join(root, 'lib/agent-engine/agent/stage-classifier.ts'),
     ];
-    for (const arquivo of fontes) {
-      const codigo = readFileSync(arquivo, 'utf8');
-      const inicio = codigo.indexOf('export async function record');
-      expect(inicio, `gravador não encontrado em ${arquivo}`).toBeGreaterThan(0);
-      const corpo = codigo.slice(inicio);
-      expect(corpo).not.toMatch(/\bsignal\b/);
-      expect(corpo).not.toMatch(/scrubMessage\(/);
-      expect(corpo).not.toMatch(/writeFile|mkdir\(/);
-      expect(corpo).toContain('golden_candidates');
+    for (const file of sources) {
+      const code = readFileSync(file, 'utf8');
+      const start = code.indexOf('export async function record');
+      expect(start, `gravador não encontrado em ${file}`).toBeGreaterThan(0);
+      const body = code.slice(start);
+      expect(body).not.toMatch(/\bsignal\b/);
+      expect(body).not.toMatch(/scrubMessage\(/);
+      expect(body).not.toMatch(/writeFile|mkdir\(/);
+      expect(body).toContain('golden_candidates');
     }
   });
 });

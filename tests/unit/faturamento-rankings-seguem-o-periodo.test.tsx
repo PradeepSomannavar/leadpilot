@@ -12,8 +12,8 @@ import { Faturamento } from "@/app/app/faturamento/_client";
 import { apiClient } from "@/lib/api/client";
 import type { RespostaDoRelatorioComercial } from "@/lib/relatorios/comercial";
 
-const FINANCEIRO = "/api/v1/reports/financeiro";
-const COMERCIAL = "/api/v1/reports/comercial";
+const FINANCIAL = "/api/v1/reports/financeiro";
+const SALES = "/api/v1/reports/comercial";
 
 const RANKINGS: RespostaDoRelatorioComercial = {
   janela: {
@@ -39,7 +39,7 @@ const RANKINGS: RespostaDoRelatorioComercial = {
   contatos: { c1: { id: "c1", display_name: "Ana", name: "Ana", phone_number: null } },
 };
 
-const FINANCEIRO_VAZIO = {
+const FINANCIAL_EMPTY = {
   de: "2026-01-01",
   ate: "2026-01-31",
   entradas_cents: 0,
@@ -55,26 +55,26 @@ const FINANCEIRO_VAZIO = {
   por_cliente: [],
 };
 
-/** O período (`de=…&ate=…`) do último pedido feito a esta rota. */
-function ultimoPeriodoPedido(rota: string): string | undefined {
-  const pedidos = vi
+
+function lastPeriodOrder(route: string): string | undefined {
+  const orders = vi
     .mocked(apiClient.get)
-    .mock.calls.map((chamada) => String(chamada[0]))
-    .filter((url) => url.startsWith(`${rota}?`));
-  return pedidos[pedidos.length - 1]?.slice(rota.length + 1);
+    .mock.calls.map((call) => String(call[0]))
+    .filter((url) => url.startsWith(`${route}?`));
+  return orders[orders.length - 1]?.slice(route.length + 1);
 }
 
 beforeEach(() => {
   vi.mocked(apiClient.get).mockReset();
   vi.mocked(apiClient.get).mockImplementation(async (url: string) => {
-    if (url.startsWith(COMERCIAL)) return { data: RANKINGS };
-    if (url.startsWith(FINANCEIRO)) return { data: FINANCEIRO_VAZIO };
+    if (url.startsWith(SALES)) return { data: RANKINGS };
+    if (url.startsWith(FINANCIAL)) return { data: FINANCIAL_EMPTY };
     return { data: [] };
   });
 });
 
-describe("faturamento — os rankings de negócios ganhos seguem o período da tela", () => {
-  it("os dois blocos aparecem na tela de Faturamento, pedidos com o mesmo período do relatório", async () => {
+describe("revenue — won business rankings follow the screen period", () => {
+  it("both blocks appear on the Billing screen, orders with the same reporting period", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
@@ -85,22 +85,22 @@ describe("faturamento — os rankings de negócios ganhos seguem o período da t
     expect(await screen.findByText("Top-selling tags")).toBeTruthy();
     expect(screen.getByText("Top-buying customers")).toBeTruthy();
     expect(screen.getByText("plano")).toBeTruthy();
-    // Um número de faturamento só: o da tela. O bloco não traz o dele.
+
     expect(screen.queryByText("Faturamento do período")).toBeNull();
 
-    // Período inicial: o mês corrente da tela — o MESMO nas duas rotas.
-    expect(ultimoPeriodoPedido(COMERCIAL)).toBeTruthy();
-    expect(ultimoPeriodoPedido(COMERCIAL)).toBe(ultimoPeriodoPedido(FINANCEIRO));
 
-    // Mudou o período na tela: os rankings vão junto.
+    expect(lastPeriodOrder(SALES)).toBeTruthy();
+    expect(lastPeriodOrder(SALES)).toBe(lastPeriodOrder(FINANCIAL));
+
+
     fireEvent.change(screen.getByTestId("periodo-de"), { target: { value: "2026-01-05" } });
     fireEvent.change(screen.getByTestId("periodo-ate"), { target: { value: "2026-01-20" } });
 
     await waitFor(() =>
-      expect(ultimoPeriodoPedido(COMERCIAL)).toBe("de=2026-01-05&ate=2026-01-20"),
+      expect(lastPeriodOrder(SALES)).toBe("de=2026-01-05&ate=2026-01-20"),
     );
     await waitFor(() =>
-      expect(ultimoPeriodoPedido(FINANCEIRO)).toBe("de=2026-01-05&ate=2026-01-20"),
+      expect(lastPeriodOrder(FINANCIAL)).toBe("de=2026-01-05&ate=2026-01-20"),
     );
   });
 });

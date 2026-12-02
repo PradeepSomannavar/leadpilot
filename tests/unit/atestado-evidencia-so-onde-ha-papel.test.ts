@@ -3,24 +3,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const h = vi.hoisted(() => {
-  const estado = {
+  const state = {
     pais: "PT",
     tipo: "redact",
-    /** Os `update` em `lgpd_requests` — é neles que `request_payload` aparece ou não. */
+
     atualizacoes: [] as Array<Record<string, unknown>>,
   };
 
-  function criar() {
+  function create() {
     return {
-      from(tabela: string) {
-        const resposta = () => {
-          if (tabela === "organizations") return { data: { country: estado.pais }, error: null };
-          if (tabela === "lgpd_requests") {
+      from(table: string) {
+        const answer = () => {
+          if (table === "organizations") return { data: { country: state.pais }, error: null };
+          if (table === "lgpd_requests") {
             return {
               data: {
                 id: "pedido-1",
                 organization_id: "org-1",
-                request_type: estado.tipo,
+                request_type: state.tipo,
                 status: "received",
                 contact_id: "contato-1",
                 external_customer_id: null,
@@ -32,26 +32,26 @@ const h = vi.hoisted(() => {
           }
           return { data: null, error: null };
         };
-        const cadeia: Record<string, unknown> = {
-          select: () => cadeia,
-          eq: () => cadeia,
-          insert: () => cadeia,
+        const chain: Record<string, unknown> = {
+          select: () => chain,
+          eq: () => chain,
+          insert: () => chain,
           update: (payload: Record<string, unknown>) => {
-            if (tabela === "lgpd_requests") estado.atualizacoes.push(payload);
-            return cadeia;
+            if (table === "lgpd_requests") state.atualizacoes.push(payload);
+            return chain;
           },
-          maybeSingle: async () => resposta(),
+          maybeSingle: async () => answer(),
           single: async () => ({ data: { id: "k1" }, error: null }),
           then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
             Promise.resolve({ data: null, error: null }).then(res, rej),
         };
-        return cadeia;
+        return chain;
       },
       rpc: async () => ({ data: null, error: null }),
     };
   }
 
-  return { estado, criar };
+  return { estado: state, criar: create };
 });
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
@@ -67,7 +67,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.criar() }));
 
 import { POST } from "@/app/api/v1/lgpd/requests/[id]/approve/route";
 
-async function aprovar(): Promise<Record<string, unknown>> {
+async function approve(): Promise<Record<string, unknown>> {
   const req = new NextRequest("http://localhost/api/v1/lgpd/requests/pedido-1/approve", {
     method: "POST",
     headers: {
@@ -90,15 +90,15 @@ beforeEach(() => {
   h.estado.atualizacoes.length = 0;
 });
 
-describe("a rota de aprovação grava quem aprovou só quando vai virar atestado", () => {
-  it("exclusão em Portugal: grava a evidência do ato, sem o user-agent", async () => {
+describe("the approval route records who approved only when it becomes certified", () => {
+  it("exclusion in Portugal: records evidence of the act, without the user-agent", async () => {
     h.estado.pais = "PT";
     h.estado.tipo = "redact";
 
-    const update = await aprovar();
+    const update = await approve();
 
     const payload = update.request_payload as Record<string, unknown>;
-    // O que o pedido já tinha é preservado; a evidência entra ao lado.
+
     expect(payload.origem).toBe("painel");
     expect(payload.execucao).toMatchObject({
       origem: "aprovacao_manual",
@@ -108,20 +108,20 @@ describe("a rota de aprovação grava quem aprovou só quando vai virar atestado
     expect(Object.prototype.hasOwnProperty.call(payload.execucao, "user_agent")).toBe(false);
   });
 
-  it("exclusão no Brasil: não grava quem aprovou nem de qual IP", async () => {
+  it("exclusion in Brazil: does not record who approved or from which IP", async () => {
     h.estado.pais = "BR";
     h.estado.tipo = "redact";
 
-    const update = await aprovar();
+    const update = await approve();
 
     expect(Object.prototype.hasOwnProperty.call(update, "request_payload")).toBe(false);
   });
 
-  it("pedido de dados em Portugal: nunca gera atestado, então também não grava", async () => {
+  it("data request in Portugal: it never generates a certificate, so it doesn’t record it either", async () => {
     h.estado.pais = "PT";
     h.estado.tipo = "data_request";
 
-    const update = await aprovar();
+    const update = await approve();
 
     expect(Object.prototype.hasOwnProperty.call(update, "request_payload")).toBe(false);
   });

@@ -6,12 +6,12 @@ import {
   type MovimentoRegistrado,
 } from "@/lib/leads/correcao-humana";
 
-const ETAPA_A = "aaaaaaaa-0000-4000-8000-00000000000a";
-const ETAPA_B = "bbbbbbbb-0000-4000-8000-00000000000b";
-const ETAPA_C = "cccccccc-0000-4000-8000-00000000000c";
-const AGENTE = "a9e07e00-0000-4000-8000-000000000001";
+const STAGE = "aaaaaaaa-0000-4000-8000-00000000000a";
+const STAGE_B = "bbbbbbbb-0000-4000-8000-00000000000b";
+const STAGE_C = "cccccccc-0000-4000-8000-00000000000c";
+const AGENT = "a9e07e00-0000-4000-8000-000000000001";
 
-function movimento(
+function movement(
   actorKind: string,
   from: string | null,
   to: string,
@@ -20,109 +20,109 @@ function movimento(
   return { actorKind, fromStageId: from, toStageId: to, performedAt: "2026-08-07T10:00:00Z", agentId };
 }
 
-describe("o que CONTA como correção", () => {
-  it("humano devolve o card para de onde a IA o tirou — o sinal mais forte", () => {
+describe("what COUNTS as correction", () => {
+  it("human returns the card to where the AI took it from — the strongest signal", () => {
     const v = ehCorrecaoDeMovimentoDaIa({
-      anteriores: [movimento("ai", ETAPA_A, ETAPA_B, AGENTE)],
-      deEtapa: ETAPA_B,
-      paraEtapa: ETAPA_A,
+      anteriores: [movement("ai", STAGE, STAGE_B, AGENT)],
+      deEtapa: STAGE_B,
+      paraEtapa: STAGE,
     });
     expect(v.ehCorrecao).toBe(true);
     if (!v.ehCorrecao) return;
     expect(v.tipo).toBe("devolucao");
-    // A etapa que a IA ESCOLHEU é o dado do agregado: é ela que aparece em "o
-    // assistente está mandando gente para X cedo demais".
-    expect(v.etapaDaIa).toBe(ETAPA_B);
-    expect(v.agentId).toBe(AGENTE);
+
+
+    expect(v.etapaDaIa).toBe(STAGE_B);
+    expect(v.agentId).toBe(AGENT);
   });
 
-  it("humano manda para OUTRA etapa também é correção — ignorá-la perderia metade do sinal", () => {
-    // "Não era ali" é tão informativo quanto "estava errado".
+  it("human sends it to ANOTHER step is also a correction — ignoring it would lose half the signal", () => {
+
     const v = ehCorrecaoDeMovimentoDaIa({
-      anteriores: [movimento("ai", ETAPA_A, ETAPA_B, AGENTE)],
-      deEtapa: ETAPA_B,
-      paraEtapa: ETAPA_C,
+      anteriores: [movement("ai", STAGE, STAGE_B, AGENT)],
+      deEtapa: STAGE_B,
+      paraEtapa: STAGE_C,
     });
     expect(v.ehCorrecao).toBe(true);
     if (!v.ehCorrecao) return;
     expect(v.tipo).toBe("redirecionamento");
-    expect(v.etapaDaIa).toBe(ETAPA_B);
+    expect(v.etapaDaIa).toBe(STAGE_B);
   });
 });
 
-describe("o que NÃO conta — e cada caso evita um falso sinal", () => {
-  it("último movimento foi de OUTRO HUMANO: é trabalho normal de equipe", () => {
-    // Se a IA moveu, um humano ajustou e outro humano ajusta de novo, o segundo
-    // ajuste é sobre o trabalho do PRIMEIRO HUMANO — não sobre o da IA.
+describe("what DOESN’T count — and each case avoids a false signal", () => {
+  it("last move was from ANOTHER HUMAN: it's normal team work", () => {
+
+
     const v = ehCorrecaoDeMovimentoDaIa({
-      anteriores: [movimento("user", ETAPA_B, ETAPA_C), movimento("ai", ETAPA_A, ETAPA_B, AGENTE)],
-      deEtapa: ETAPA_C,
-      paraEtapa: ETAPA_A,
+      anteriores: [movement("user", STAGE_B, STAGE_C), movement("ai", STAGE, STAGE_B, AGENT)],
+      deEtapa: STAGE_C,
+      paraEtapa: STAGE,
     });
     expect(v.ehCorrecao).toBe(false);
     if (v.ehCorrecao) return;
     expect(v.motivo).toBe("anterior_nao_foi_a_ia");
   });
 
-  it("movimento do SISTEMA antes não conta — o nascimento do card não é decisão da IA", () => {
+  it("movement of the SYSTEM before does not count — the birth of the card is not the decision of the AI", () => {
     const v = ehCorrecaoDeMovimentoDaIa({
-      anteriores: [movimento("system", null, ETAPA_A)],
-      deEtapa: ETAPA_A,
-      paraEtapa: ETAPA_B,
+      anteriores: [movement("system", null, STAGE)],
+      deEtapa: STAGE,
+      paraEtapa: STAGE_B,
     });
     expect(v.ehCorrecao).toBe(false);
   });
 
-  it("card sem histórico: primeira movimentação não corrige nada", () => {
-    const v = ehCorrecaoDeMovimentoDaIa({ anteriores: [], deEtapa: ETAPA_A, paraEtapa: ETAPA_B });
+  it("card without history: first move doesn't fix anything", () => {
+    const v = ehCorrecaoDeMovimentoDaIa({ anteriores: [], deEtapa: STAGE, paraEtapa: STAGE_B });
     expect(v.ehCorrecao).toBe(false);
     if (v.ehCorrecao) return;
     expect(v.motivo).toBe("sem_movimento_anterior");
   });
 
-  it("mover para a MESMA etapa não é correção", () => {
+  it("moving to the SAME step is not a fix", () => {
     const v = ehCorrecaoDeMovimentoDaIa({
-      anteriores: [movimento("ai", ETAPA_A, ETAPA_B, AGENTE)],
-      deEtapa: ETAPA_B,
-      paraEtapa: ETAPA_B,
+      anteriores: [movement("ai", STAGE, STAGE_B, AGENT)],
+      deEtapa: STAGE_B,
+      paraEtapa: STAGE_B,
     });
     expect(v.ehCorrecao).toBe(false);
     if (v.ehCorrecao) return;
     expect(v.motivo).toBe("mesmo_destino");
   });
 
-  it("só o ÚLTIMO movimento importa, não qualquer movimento da IA no histórico", () => {
-    // Um card com 10 movimentos da IA lá atrás e trabalho humano recente não é
-    // correção de nada — senão todo card antigo viraria sinal permanente.
+  it("only the LAST move matters, not any AI move in history", () => {
+
+
     const v = ehCorrecaoDeMovimentoDaIa({
       anteriores: [
-        movimento("user", ETAPA_A, ETAPA_C),
-        movimento("ai", ETAPA_B, ETAPA_A, AGENTE),
-        movimento("ai", ETAPA_A, ETAPA_B, AGENTE),
+        movement("user", STAGE, STAGE_C),
+        movement("ai", STAGE_B, STAGE, AGENT),
+        movement("ai", STAGE, STAGE_B, AGENT),
       ],
-      deEtapa: ETAPA_C,
-      paraEtapa: ETAPA_B,
+      deEtapa: STAGE_C,
+      paraEtapa: STAGE_B,
     });
     expect(v.ehCorrecao).toBe(false);
   });
 });
 
-describe("o agregado — o sinal só vira decisão quando alguém consegue LER", () => {
-  const nome = (id: string) => (id === ETAPA_B ? "Qualificando" : id === ETAPA_C ? "Negociando" : "New");
-  const correcao = (etapa: string, tipo: "devolucao" | "redirecionamento") => ({
-    etapaDaIa: etapa,
-    etapaDaIaNome: nome(etapa),
-    tipo,
+describe("the aggregate — the signal only becomes a decision when someone can READ", () => {
+  const name = (id: string) => (id === STAGE_B ? "Qualificando" : id === STAGE_C ? "Negociando" : "New");
+  const correction = (stage: string, type: "devolucao" | "redirecionamento") => ({
+    etapaDaIa: stage,
+    etapaDaIaNome: name(stage),
+    tipo: type,
   });
 
-  it("agrupa por etapa e ordena pela mais corrigida", () => {
-    // "12 correções" não muda nada; "12 em Qualificando, 11 delas devoluções"
-    // diz que o assistente qualifica cedo demais, e o dono sabe o que ajustar.
+  it("groups by stage and orders by the most corrected", () => {
+
+
     const r = ondeAIaMaisErra([
-      correcao(ETAPA_B, "devolucao"),
-      correcao(ETAPA_B, "devolucao"),
-      correcao(ETAPA_C, "redirecionamento"),
-      correcao(ETAPA_B, "redirecionamento"),
+      correction(STAGE_B, "devolucao"),
+      correction(STAGE_B, "devolucao"),
+      correction(STAGE_C, "redirecionamento"),
+      correction(STAGE_B, "redirecionamento"),
     ]);
     expect(r[0]!.nome).toBe("Qualificando");
     expect(r[0]!.correcoes).toBe(3);
@@ -131,12 +131,12 @@ describe("o agregado — o sinal só vira decisão quando alguém consegue LER",
     expect(r[1]!.nome).toBe("Negociando");
   });
 
-  it("empate desempata por nome — ordem estável numa tela que se compara entre dias", () => {
-    const r = ondeAIaMaisErra([correcao(ETAPA_C, "devolucao"), correcao(ETAPA_B, "devolucao")]);
+  it("tie breaks by name — stable order on a screen that compares between days", () => {
+    const r = ondeAIaMaisErra([correction(STAGE_C, "devolucao"), correction(STAGE_B, "devolucao")]);
     expect(r.map((x) => x.nome)).toEqual(["Negociando", "Qualificando"]);
   });
 
-  it("sem correções, lista vazia — não zero disfarçado de dado", () => {
+  it("no corrections, empty list — non-zero disguised as data", () => {
     expect(ondeAIaMaisErra([])).toEqual([]);
   });
 });

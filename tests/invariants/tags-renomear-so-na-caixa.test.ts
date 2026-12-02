@@ -42,34 +42,34 @@ async function actor(user: string | null, sql: string, args: unknown[] = []) {
   }
 }
 
-function operar(org: string, acao: string, tag: string, destino: string | null, cor: string | null) {
+function operate(org: string, action: string, tag: string, destination: string | null, color: string | null) {
   return actor(
     GOV_MANAGER,
     "select public.fn_vocabulario_de_tags_operar($1,$2,$3,$4,$5) as r",
-    [org, acao, tag, destino, cor],
+    [org, action, tag, destination, color],
   );
 }
 
-type Retorno = { alterou: boolean; juntou: boolean; contatos: number; conversas: number };
+type Return = { alterou: boolean; juntou: boolean; contatos: number; conversas: number };
 
-/** As etiquetas COMO ESTÃO GRAVADAS — não como a leitura as normaliza. */
-async function tagsDe(
-  tabela: "contacts" | "crm_leads" | "conversations",
+
+async function tagsOf(
+  table: "contacts" | "crm_leads" | "conversations",
   id: string,
 ): Promise<string[]> {
-  const r = await pool.query(`select tags from public.${tabela} where id = $1`, [id]);
+  const r = await pool.query(`select tags from public.${table} where id = $1`, [id]);
   return (r.rows[0]?.tags ?? []) as string[];
 }
 
-/** O vocabulário curado como está gravado — nome de exibição, com a caixa. */
-async function vocabulario(): Promise<{ tag: string; cor?: string }[]> {
+
+async function vocabulary(): Promise<{ tag: string; cor?: string }[]> {
   const r = await pool.query("select settings -> 'tags' as tags from public.organizations where id = $1", [
     GOV_ORG,
   ]);
   return (r.rows[0]?.tags ?? []) as { tag: string; cor?: string }[];
 }
 
-async function semear() {
+async function seed() {
   await pool.query(
     "update public.organizations set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{tags}', $2::jsonb) where id = $1",
     [GOV_ORG, JSON.stringify([{ tag: "prospecção", cor: "#ab4aba" }])],
@@ -81,8 +81,8 @@ async function semear() {
   await pool.query("update public.crm_leads set tags = array['prospecção'] where id = $1", [GOV_LEAD]);
 }
 
-/** O filtro de contatos (`?tag=prospecção` -> `tags @> '{prospecção}'`). */
-async function contatosNoFiltro(tag: string): Promise<number> {
+
+async function contactsInFilter(tag: string): Promise<number> {
   const r = await pool.query(
     "select count(*)::int as n from public.contacts where organization_id = $1 and tags @> array[$2]::text[]",
     [GOV_ORG, tag],
@@ -90,77 +90,77 @@ async function contatosNoFiltro(tag: string): Promise<number> {
   return r.rows[0].n as number;
 }
 
-/** As grafias que o seletor de conversa do Inbox recebe (RPC da tela). */
-async function grafiasEmUso(chave: string): Promise<string[]> {
+
+async function spellingsInUse(key: string): Promise<string[]> {
   const r = await pool.query(
     "select tag from public.fn_tags_de_conversa_em_uso($1) where lower(tag) = $2",
-    [GOV_ORG, chave],
+    [GOV_ORG, key],
   );
   return r.rows.map((l: { tag: string }) => l.tag as string);
 }
 
-describe("renomear só na caixa: prospecção -> Prospecção (issue #3507)", () => {
-  it("contato e conversa continuam em minúscula, o filtro acha os dois contatos e só há UMA grafia em uso", async () => {
-    await semear();
+describe("rename only in the box: prospecting -> Prospecting (issue #3507)", () => {
+  it("contact and conversation remain in lowercase, the filter finds both contacts and there is only ONE spelling in use", async () => {
+    await seed();
 
-    const r = await operar(GOV_ORG, "renomear", "prospecção", "Prospecting", null);
-    expect((r.rows[0].r as Retorno).alterou).toBe(true);
+    const r = await operate(GOV_ORG, "renomear", "prospecção", "Prospecting", null);
+    expect((r.rows[0].r as Return).alterou).toBe(true);
 
-    // (a) As DUAS colunas minúsculas por contrato não ganham a caixa digitada.
-    expect(await tagsDe("contacts", GOV_CONTACT_1)).toEqual(["prospecção", "vip"]);
-    expect(await tagsDe("contacts", GOV_CONTACT_2)).toEqual(["prospecção"]);
-    expect(await tagsDe("conversations", GOV_CONV_CLAIM)).toEqual(["prospecção", "urgente"]);
-    expect(await tagsDe("conversations", GOV_CONV_UNASSIGNED)).toEqual(["prospecção"]);
 
-    // (b) O filtro `?tag=prospecção` continua achando os dois contatos.
-    expect(await contatosNoFiltro("prospecção")).toBe(2);
+    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["prospecção", "vip"]);
+    expect(await tagsOf("contacts", GOV_CONTACT_2)).toEqual(["prospecção"]);
+    expect(await tagsOf("conversations", GOV_CONV_CLAIM)).toEqual(["prospecção", "urgente"]);
+    expect(await tagsOf("conversations", GOV_CONV_UNASSIGNED)).toEqual(["prospecção"]);
 
-    // (c) A lista de etiquetas em uso devolve UMA grafia, não duas.
-    expect(await grafiasEmUso("prospecção")).toEqual(["prospecção"]);
 
-    // (d) O NOME DE EXIBIÇÃO guarda o que foi digitado, com a cor de antes.
-    expect(await vocabulario()).toEqual([{ tag: "Prospecting", cor: "#ab4aba" }]);
+    expect(await contactsInFilter("prospecção")).toBe(2);
 
-    // (e) O negócio aceita caixa mista: recebe o nome como foi digitado.
-    expect(await tagsDe("crm_leads", GOV_LEAD)).toEqual(["Prospecting"]);
 
-    const pagina = await pool.query("select public.fn_vocabulario_de_tags_pagina($1,'',0,50) as r", [GOV_ORG]);
-    const linhas = (
-      pagina.rows[0].r as { items: { tag: string; uso_em_contatos: number; uso_em_conversas: number }[] }
+    expect(await spellingsInUse("prospecção")).toEqual(["prospecção"]);
+
+
+    expect(await vocabulary()).toEqual([{ tag: "Prospecting", cor: "#ab4aba" }]);
+
+
+    expect(await tagsOf("crm_leads", GOV_LEAD)).toEqual(["Prospecting"]);
+
+    const page = await pool.query("select public.fn_vocabulario_de_tags_pagina($1,'',0,50) as r", [GOV_ORG]);
+    const rows = (
+      page.rows[0].r as { items: { tag: string; uso_em_contatos: number; uso_em_conversas: number }[] }
     ).items.filter((l) => l.tag.toLowerCase() === "prospecção");
-    expect(linhas).toHaveLength(1);
-    const [linha] = linhas;
-    expect(linha?.uso_em_contatos).toBe(2);
-    expect(linha?.uso_em_conversas).toBe(2);
-    expect(linha?.tag).toBe("Prospecting");
+    expect(rows).toHaveLength(1);
+    const [row] = rows;
+    expect(row?.uso_em_contatos).toBe(2);
+    expect(row?.uso_em_conversas).toBe(2);
+    expect(row?.tag).toBe("Prospecting");
   });
 
-  it("CONTROLE POSITIVO: destino realmente diferente e em minúscula troca nas três tabelas", async () => {
-    await semear();
+  it("POSITIVE CONTROL: really different destiny and in tiny change in the three tables", async () => {
+    await seed();
 
-    await operar(GOV_ORG, "renomear", "prospecção", "qualificado", null);
+    await operate(GOV_ORG, "renomear", "prospecção", "qualificado", null);
 
-    expect(await tagsDe("contacts", GOV_CONTACT_1)).toEqual(["qualificado", "vip"]);
-    expect(await tagsDe("conversations", GOV_CONV_CLAIM)).toEqual(["qualificado", "urgente"]);
-    expect(await tagsDe("crm_leads", GOV_LEAD)).toEqual(["qualificado"]);
-    expect(await contatosNoFiltro("qualificado")).toBe(2);
-    expect(await vocabulario()).toEqual([{ tag: "qualificado", cor: "#ab4aba" }]);
+    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["qualificado", "vip"]);
+    expect(await tagsOf("conversations", GOV_CONV_CLAIM)).toEqual(["qualificado", "urgente"]);
+    expect(await tagsOf("crm_leads", GOV_LEAD)).toEqual(["qualificado"]);
+    expect(await contactsInFilter("qualificado")).toBe(2);
+    expect(await vocabulary()).toEqual([{ tag: "qualificado", cor: "#ab4aba" }]);
   });
 
-  it("o MESMO defeito com outro nome: destino 'Qualificado' grava minúscula em contato e conversa, e a caixa no negócio", async () => {
-    await semear();
+  it("the SAME defect with another name: 'Qualified' destination writes lower case in contact and conversation, and the box in business", async () => {
+    await seed();
 
-    await operar(GOV_ORG, "renomear", "prospecção", "Qualified", null);
+    await operate(GOV_ORG, "renomear", "prospecção", "Qualified", null);
 
-    expect(await tagsDe("contacts", GOV_CONTACT_1)).toEqual(["qualificado", "vip"]);
-    expect(await tagsDe("conversations", GOV_CONV_CLAIM)).toEqual(["qualificado", "urgente"]);
-    expect(await contatosNoFiltro("qualificado")).toBe(2);
-    expect(await tagsDe("crm_leads", GOV_LEAD)).toEqual(["Qualified"]);
-    expect(await vocabulario()).toEqual([{ tag: "Qualified", cor: "#ab4aba" }]);
+    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["qualificado", "vip"]);
+    expect(await tagsOf("conversations", GOV_CONV_CLAIM)).toEqual(["qualificado", "urgente"]);
+    expect(await contactsInFilter("qualificado")).toBe(2);
+    expect(await tagsOf("crm_leads", GOV_LEAD)).toEqual(["Qualified"]);
+    expect(await vocabulary()).toEqual([{ tag: "Qualified", cor: "#ab4aba" }]);
   });
 
-  it("fora do vocabulário, a tela de Tags mostra a grafia DIGITADA, não a minúscula do contato", async () => {
-    await semear();
+  it("outside of vocabulary, the Tags screen shows the TYPED spelling, not the lower case of the contact", async () => {
+    await seed();
     await pool.query(
       "update public.organizations set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{tags}', '[]'::jsonb) where id = $1",
       [GOV_ORG],
@@ -168,34 +168,34 @@ describe("renomear só na caixa: prospecção -> Prospecção (issue #3507)", ()
     await pool.query("update public.contacts set tags = array['obra-norte'] where id = $1", [GOV_CONTACT_1]);
     await pool.query("update public.crm_leads set tags = array['obra-norte'] where id = $1", [GOV_LEAD]);
 
-    const r = await operar(GOV_ORG, "renomear", "obra-norte", "OBRA-NORTE", null);
-    expect((r.rows[0].r as Retorno).alterou).toBe(true);
-    expect(await tagsDe("contacts", GOV_CONTACT_1)).toEqual(["obra-norte"]);
-    expect(await tagsDe("crm_leads", GOV_LEAD)).toEqual(["OBRA-NORTE"]);
+    const r = await operate(GOV_ORG, "renomear", "obra-norte", "OBRA-NORTE", null);
+    expect((r.rows[0].r as Return).alterou).toBe(true);
+    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["obra-norte"]);
+    expect(await tagsOf("crm_leads", GOV_LEAD)).toEqual(["OBRA-NORTE"]);
 
-    const pagina = await pool.query("select public.fn_vocabulario_de_tags_pagina($1,'obra-norte',0,50) as r", [GOV_ORG]);
-    const linhas = (
-      pagina.rows[0].r as { items: { tag: string; no_vocabulario: boolean; uso_em_contatos: number }[] }
+    const page = await pool.query("select public.fn_vocabulario_de_tags_pagina($1,'obra-norte',0,50) as r", [GOV_ORG]);
+    const rows = (
+      page.rows[0].r as { items: { tag: string; no_vocabulario: boolean; uso_em_contatos: number }[] }
     ).items;
-    expect(linhas).toHaveLength(1);
-    expect(linhas[0]?.no_vocabulario).toBe(false);
-    expect(linhas[0]?.uso_em_contatos).toBe(1);
-    expect(linhas[0]?.tag).toBe("OBRA-NORTE");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.no_vocabulario).toBe(false);
+    expect(rows[0]?.uso_em_contatos).toBe(1);
+    expect(rows[0]?.tag).toBe("OBRA-NORTE");
   });
 
-  it("renomear para um nome que já existe continua juntando as entradas do vocabulário e avisando (`juntou`)", async () => {
-    await semear();
+  it("renaming to a name that already exists continues to join the vocabulary entries and prompt (`juntou`)", async () => {
+    await seed();
     await pool.query(
       "update public.organizations set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{tags}', $2::jsonb) where id = $1",
       [GOV_ORG, JSON.stringify([{ tag: "prospecção", cor: "#ab4aba" }, { tag: "vip" }])],
     );
 
-    const r = await operar(GOV_ORG, "renomear", "prospecção", "vip", null);
-    const retorno = r.rows[0].r as Retorno;
+    const r = await operate(GOV_ORG, "renomear", "prospecção", "vip", null);
+    const returnValue = r.rows[0].r as Return;
 
-    expect(retorno.juntou).toBe(true);
-    expect(await vocabulario()).toEqual([{ tag: "vip", cor: "#ab4aba" }]);
-    expect(await tagsDe("contacts", GOV_CONTACT_1)).toEqual(["vip"]);
-    expect(await tagsDe("conversations", GOV_CONV_CLAIM)).toEqual(["vip", "urgente"]);
+    expect(returnValue.juntou).toBe(true);
+    expect(await vocabulary()).toEqual([{ tag: "vip", cor: "#ab4aba" }]);
+    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["vip"]);
+    expect(await tagsOf("conversations", GOV_CONV_CLAIM)).toEqual(["vip", "urgente"]);
   });
 });

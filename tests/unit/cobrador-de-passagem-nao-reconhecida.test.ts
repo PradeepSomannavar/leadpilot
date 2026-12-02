@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const SEGREDO = "segredo-de-cron-do-teste";
+const SECRET = "segredo-de-cron-do-teste";
 
 vi.mock("@/lib/env", () => ({
-  env: { INTERNAL_CRON_SECRET: SEGREDO, INTERNAL_SECRET: "" },
+  env: { INTERNAL_CRON_SECRET: SECRET, INTERNAL_SECRET: "" },
 }));
 
 const auditou = vi.fn();
@@ -12,241 +12,241 @@ vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface Banco {
-  agent_cases: Linha[];
-  agent_inbox_items: Linha[];
-  passagens_de_atendimento: Linha[];
+interface Database {
+  agent_cases: Row[];
+  agent_inbox_items: Row[];
+  passagens_de_atendimento: Row[];
 }
 
-interface Registro {
-  inserts: Array<{ tabela: string; linha: Linha }>;
-  updates: Array<{ tabela: string; patch: Linha; filtros: Array<[string, unknown]> }>;
+interface RecordLocal {
+  inserts: Array<{ tabela: string; linha: Row }>;
+  updates: Array<{ tabela: string; patch: Row; filtros: Array<[string, unknown]> }>;
   consultas: Array<{ tabela: string; filtros: Array<[string, unknown]> }>;
 }
 
-const banco: Banco = { agent_cases: [], agent_inbox_items: [], passagens_de_atendimento: [] };
-const registro: Registro = { inserts: [], updates: [], consultas: [] };
+const database: Database = { agent_cases: [], agent_inbox_items: [], passagens_de_atendimento: [] };
+const record: RecordLocal = { inserts: [], updates: [], consultas: [] };
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    rpc: (nome: string) =>
+    rpc: (name: string) =>
       Promise.resolve(
-        nome === "fn_casos_parados_para_lembrar"
-          ? { data: banco.agent_cases.filter((c) => c.status === "awaiting_human"), error: null }
-          : { data: null, error: { message: `rpc inesperada: ${nome}` } },
+        name === "fn_casos_parados_para_lembrar"
+          ? { data: database.agent_cases.filter((c) => c.status === "awaiting_human"), error: null }
+          : { data: null, error: { message: `rpc inesperada: ${name}` } },
       ),
-    from: (tabela: keyof Banco) => {
-      let linhas = [...(banco[tabela] ?? [])];
-      let limite = Infinity;
-      const filtros: Array<[string, unknown]> = [];
+    from: (table: keyof Database) => {
+      let rows = [...(database[table] ?? [])];
+      let limit = Infinity;
+      const filters: Array<[string, unknown]> = [];
       let modo: "select" | "insert" | "update" = "select";
-      let patch: Linha = {};
+      let patch: Row = {};
 
-      const cadeia: Record<string, unknown> = {
+      const chain: Record<string, unknown> = {
         select: () => {
-          registro.consultas.push({ tabela, filtros });
-          return cadeia;
+          record.consultas.push({ tabela: table, filtros: filters });
+          return chain;
         },
-        insert: (linha: Linha) => {
+        insert: (row: Row) => {
           modo = "insert";
-          registro.inserts.push({ tabela, linha });
-          banco[tabela].push({ id: `novo-${banco[tabela].length}`, status: "open", ...linha });
-          return cadeia;
+          record.inserts.push({ tabela: table, linha: row });
+          database[table].push({ id: `novo-${database[table].length}`, status: "open", ...row });
+          return chain;
         },
-        update: (p: Linha) => {
+        update: (p: Row) => {
           modo = "update";
           patch = p;
-          return cadeia;
+          return chain;
         },
         eq: (col: string, val: unknown) => {
-          filtros.push([col, val]);
-          linhas = linhas.filter((l) => l[col] === val);
-          return cadeia;
+          filters.push([col, val]);
+          rows = rows.filter((l) => l[col] === val);
+          return chain;
         },
         is: (col: string, val: unknown) => {
-          filtros.push([`is:${col}`, val]);
-          linhas = linhas.filter((l) => (l[col] ?? null) === val);
-          return cadeia;
+          filters.push([`is:${col}`, val]);
+          rows = rows.filter((l) => (l[col] ?? null) === val);
+          return chain;
         },
         lt: (col: string, val: unknown) => {
-          filtros.push([`lt:${col}`, val]);
-          linhas = linhas.filter((l) => (l[col] as number | string) < (val as number | string));
-          return cadeia;
+          filters.push([`lt:${col}`, val]);
+          rows = rows.filter((l) => (l[col] as number | string) < (val as number | string));
+          return chain;
         },
         order: (col: string, o: { ascending: boolean }) => {
-          linhas = [...linhas].sort(
+          rows = [...rows].sort(
             (x, y) => String(x[col]).localeCompare(String(y[col])) * (o.ascending ? 1 : -1),
           );
-          return cadeia;
+          return chain;
         },
         limit: (n: number) => {
-          limite = n;
-          return cadeia;
+          limit = n;
+          return chain;
         },
-        maybeSingle: () => Promise.resolve({ data: linhas[0] ?? null, error: null }),
-        then: (res: (v: unknown) => unknown) => {
+        maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
+        then: (response: (v: unknown) => unknown) => {
           if (modo === "update") {
-            registro.updates.push({ tabela, patch, filtros });
-            for (const l of linhas) Object.assign(l, patch);
+            record.updates.push({ tabela: table, patch, filtros: filters });
+            for (const l of rows) Object.assign(l, patch);
           }
-          return Promise.resolve({ data: linhas.slice(0, limite), error: null }).then(res);
+          return Promise.resolve({ data: rows.slice(0, limit), error: null }).then(response);
         },
       };
-      return cadeia;
+      return chain;
     },
   }),
 }));
 
 const ORG = "org-1";
-const CONVERSA = "conv-1";
-const ONTEM = new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString();
-const AGORA = new Date().toISOString();
+const CONVERSATION = "conv-1";
+const YESTERDAY = new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString();
+const NOW = new Date().toISOString();
 
-function passagem(over: Linha = {}): Linha {
+function handoff(over: Row = {}): Row {
   return {
     id: "p1",
     organization_id: ORG,
-    conversation_id: CONVERSA,
-    criado_em: ONTEM,
+    conversation_id: CONVERSATION,
+    criado_em: YESTERDAY,
     reconhecido_em: null,
     cobrancas: 0,
     ...over,
   };
 }
 
-async function rodar() {
+async function run() {
   const { GET } = await import("@/app/api/v1/cron/case-stale-watcher/route");
-  const res = await GET({ headers: new Headers({ authorization: `Bearer ${SEGREDO}` }) } as never);
-  return { status: res.status, body: (await res.json()) as { data?: Record<string, number> } };
+  const response = await GET({ headers: new Headers({ authorization: `Bearer ${SECRET}` }) } as never);
+  return { status: response.status, body: (await response.json()) as { data?: Record<string, number> } };
 }
 
 beforeEach(() => {
   auditou.mockClear();
-  banco.agent_cases = [];
-  banco.agent_inbox_items = [];
-  banco.passagens_de_atendimento = [];
-  registro.inserts = [];
-  registro.updates = [];
-  registro.consultas = [];
+  database.agent_cases = [];
+  database.agent_inbox_items = [];
+  database.passagens_de_atendimento = [];
+  record.inserts = [];
+  record.updates = [];
+  record.consultas = [];
 });
 
-describe("o vigia cobra a passagem que ninguém assumiu", () => {
-  it("passagem parada há mais de um dia vira aviso na Central, apontando para a CONVERSA", async () => {
-    banco.passagens_de_atendimento = [passagem()];
+describe("the watchman charges the ticket that no one assumed", () => {
+  it("passage stopped for more than a day becomes a notice at Central, pointing to CONVERSA", async () => {
+    database.passagens_de_atendimento = [handoff()];
 
-    const { status, body } = await rodar();
+    const { status, body } = await run();
 
     expect(status).toBe(200);
     expect(body.data?.passagens_cobradas).toBe(1);
-    const inserido = registro.inserts.find((i) => i.tabela === "agent_inbox_items");
+    const inserido = record.inserts.find((i) => i.tabela === "agent_inbox_items");
     expect(inserido?.linha).toMatchObject({
       organization_id: ORG,
       kind: "handoff",
       ref_kind: "conversation",
-      ref_id: CONVERSA,
+      ref_id: CONVERSATION,
     });
   });
 
-  it("passagem JÁ reconhecida não é cobrada — alguém assumiu", async () => {
-    banco.passagens_de_atendimento = [passagem({ reconhecido_em: AGORA })];
+  it("ALREADY recognized ticket is not charged - someone assumed", async () => {
+    database.passagens_de_atendimento = [handoff({ reconhecido_em: NOW })];
 
-    const { body } = await rodar();
-
-    expect(body.data?.passagens_cobradas).toBe(0);
-    expect(registro.inserts.filter((i) => i.tabela === "agent_inbox_items")).toEqual([]);
-  });
-
-  it("passagem RECENTE não é cobrada — o silêncio de uma hora não é abandono", async () => {
-    banco.passagens_de_atendimento = [passagem({ criado_em: AGORA })];
-
-    const { body } = await rodar();
+    const { body } = await run();
 
     expect(body.data?.passagens_cobradas).toBe(0);
+    expect(record.inserts.filter((i) => i.tabela === "agent_inbox_items")).toEqual([]);
   });
 
-  it("no terceiro aviso ele para — alarme que nunca cala ensina a ignorar o alarme certo", async () => {
-    banco.passagens_de_atendimento = [passagem({ cobrancas: 3 })];
+  it("RECENT ticket is not charged — silence for an hour is not abandonment", async () => {
+    database.passagens_de_atendimento = [handoff({ criado_em: NOW })];
 
-    const { body } = await rodar();
+    const { body } = await run();
 
     expect(body.data?.passagens_cobradas).toBe(0);
   });
 
-  it("cada cobrança sobe o contador DAQUELA passagem", async () => {
-    banco.passagens_de_atendimento = [passagem({ cobrancas: 1 })];
+  it("on the third warning it stops — alarm that never shuts up teaches you to ignore the right alarm", async () => {
+    database.passagens_de_atendimento = [handoff({ cobrancas: 3 })];
 
-    await rodar();
+    const { body } = await run();
 
-    const contador = registro.updates.find(
+    expect(body.data?.passagens_cobradas).toBe(0);
+  });
+
+  it("each charge increases the counter for THAT ticket", async () => {
+    database.passagens_de_atendimento = [handoff({ cobrancas: 1 })];
+
+    await run();
+
+    const counter = record.updates.find(
       (u) => u.tabela === "passagens_de_atendimento" && "cobrancas" in u.patch,
     );
-    expect(contador?.patch.cobrancas).toBe(2);
-    // O filtro por organização é o que impede o contador de subir na linha de
-    // outra instalação num banco compartilhado.
-    expect(contador?.filtros).toContainEqual(["organization_id", ORG]);
+    expect(counter?.patch.cobrancas).toBe(2);
+
+
+    expect(counter?.filtros).toContainEqual(["organization_id", ORG]);
   });
 
-  it("aviso JÁ ABERTO daquela conversa é REUSADO, não duplicado", async () => {
-    // Dois avisos sobre o mesmo atendimento na Central fazem a pessoa resolver
-    // um e continuar vendo o outro — e é o que o dedup do produtor já evita.
-    banco.agent_inbox_items = [
+  it("ALREADY OPEN notice of that conversation is REUSED, not duplicated", async () => {
+
+
+    database.agent_inbox_items = [
       {
         id: "i1",
         organization_id: ORG,
         kind: "handoff",
         ref_kind: "conversation",
-        ref_id: CONVERSA,
+        ref_id: CONVERSATION,
         status: "open",
-        created_at: ONTEM,
+        created_at: YESTERDAY,
       },
     ];
-    banco.passagens_de_atendimento = [passagem()];
+    database.passagens_de_atendimento = [handoff()];
 
-    const { body } = await rodar();
+    const { body } = await run();
 
     expect(body.data?.passagens_cobradas).toBe(1);
-    expect(registro.inserts.filter((i) => i.tabela === "agent_inbox_items")).toEqual([]);
+    expect(record.inserts.filter((i) => i.tabela === "agent_inbox_items")).toEqual([]);
     expect(
-      registro.updates.some((u) => u.tabela === "agent_inbox_items"),
+      record.updates.some((u) => u.tabela === "agent_inbox_items"),
       "o aviso aberto não foi atualizado — a cobrança não diria nada de novo",
     ).toBe(true);
   });
 
-  it("aviso RESOLVIDO sem ninguém ter assumido é REABERTO", async () => {
-    banco.agent_inbox_items = [
+  it("notice RESOLVED without anyone assuming it is REOPENED", async () => {
+    database.agent_inbox_items = [
       {
         id: "i1",
         organization_id: ORG,
         kind: "handoff",
         ref_kind: "conversation",
-        ref_id: CONVERSA,
+        ref_id: CONVERSATION,
         status: "resolved",
-        resolved_at: AGORA,
-        created_at: ONTEM,
+        resolved_at: NOW,
+        created_at: YESTERDAY,
       },
     ];
-    banco.passagens_de_atendimento = [passagem()];
+    database.passagens_de_atendimento = [handoff()];
 
-    await rodar();
+    await run();
 
-    const reabertura = registro.updates.find((u) => u.tabela === "agent_inbox_items");
+    const reabertura = record.updates.find((u) => u.tabela === "agent_inbox_items");
     expect(reabertura?.patch).toMatchObject({ status: "open", resolved_at: null });
   });
 
-  it("a rodada que não cobrou ninguém NÃO audita", async () => {
-    banco.passagens_de_atendimento = [passagem({ reconhecido_em: AGORA })];
+  it("the round that didn't charge anyone DOES NOT audit", async () => {
+    database.passagens_de_atendimento = [handoff({ reconhecido_em: NOW })];
 
-    await rodar();
+    await run();
 
     expect(auditou).not.toHaveBeenCalled();
   });
 
-  it("a rodada que cobrou AUDITA, com código próprio e a contagem", async () => {
-    banco.passagens_de_atendimento = [passagem()];
+  it("the round that charged AUDITA, with its own code and count", async () => {
+    database.passagens_de_atendimento = [handoff()];
 
-    await rodar();
+    await run();
 
     expect(auditou).toHaveBeenCalledTimes(1);
     expect(auditou.mock.calls[0]?.[0]).toMatchObject({
@@ -255,13 +255,13 @@ describe("o vigia cobra a passagem que ninguém assumiu", () => {
     });
   });
 
-  it("o braço dos CASOS continua de pé — o segundo não substituiu o primeiro", async () => {
-    banco.agent_cases = [
+  it("the CASOS arm is still standing — the second did not replace the first", async () => {
+    database.agent_cases = [
       {
         id: "c1",
         organization_id: ORG,
         title: "Cliente quer trocar o produto",
-        opened_at: ONTEM,
+        opened_at: YESTERDAY,
         followup_attempts: 0,
         cobrancas_na_espera: 0,
         teto: 3,
@@ -269,11 +269,11 @@ describe("o vigia cobra a passagem que ninguém assumiu", () => {
       },
     ];
 
-    const { body } = await rodar();
+    const { body } = await run();
 
     expect(body.data?.avisados).toBe(1);
     expect(
-      registro.inserts.find((i) => i.tabela === "agent_inbox_items")?.linha,
+      record.inserts.find((i) => i.tabela === "agent_inbox_items")?.linha,
     ).toMatchObject({ kind: "case_stale", ref_kind: "agent_case" });
   });
 });

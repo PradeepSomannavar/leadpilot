@@ -18,15 +18,15 @@ vi.mock("@/lib/atendimento/fronteira-server", () => ({
 }));
 
 const { buildMcpTurnTools } = await import("@/lib/agent-engine/edge/crm/mcp-tools");
-const { COBERTA_PELA_NATIVA } = await import("@/lib/mcp/tools/ferramentas-do-harness");
-const { EQUIVALENTE_NO_OPERADOR } = await import("@/lib/agent-engine/agent/entrega-de-capacidade");
-const { turnoProjeta } = await import("@/lib/agent-engine/agent/projecao");
-const { idsDoCatalogoQueContamParaAProjecao } = await import("@/lib/agent-engine/edge/crm/mcp-tools");
+const { COBERTA_PELA_NATIVA: COBERTA_BY_NATIVE } = await import("@/lib/mcp/tools/ferramentas-do-harness");
+const { EQUIVALENTE_NO_OPERADOR: EQUIVALENT_IN_OPERATOR } = await import("@/lib/agent-engine/agent/entrega-de-capacidade");
+const { turnoProjeta: shiftProjeta } = await import("@/lib/agent-engine/agent/projecao");
+const { idsDoCatalogoQueContamParaAProjecao: idsCatalogThatCountToProjection } = await import("@/lib/agent-engine/edge/crm/mcp-tools");
 
 const TOOLS = ["crm_search_knowledge", "crm_schedule_followup", "crm_list_tags"];
 
-/** Mesmo falso de callback-desligado-some-do-turno-mcp: sem servidor MCP externo. */
-const supabaseSemServidorExterno = {
+
+const supabaseWithoutServerExterno = {
   from: () => ({
     select: () => ({
       eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
@@ -34,20 +34,20 @@ const supabaseSemServidorExterno = {
   }),
 };
 
-async function montar(toolIds: string[], nativasDoTurno?: string[]) {
+async function build(toolIds: string[], nativasShift?: string[]) {
   const agentConfig = {
     agentId: "agente-1",
     toolIds,
     pipelineIds: [],
-    // retorno automático ligado: a do catálogo não sai pelo callback
+
     followup: { enabled: true, callback_enabled: true },
   };
   const out = await buildMcpTurnTools(
-    { supabase: supabaseSemServidorExterno as never },
+    { supabase: supabaseWithoutServerExterno as never },
     { organizationId: "org-1", jobId: "job-1", contactId: null },
     agentConfig as never,
     { warn: vi.fn(), info: vi.fn() } as never,
-    nativasDoTurno === undefined ? undefined : { readOnly: false, nativasDoTurno },
+    nativasShift === undefined ? undefined : { readOnly: false, nativasDoTurno: nativasShift },
   );
   expect(pickToolsFromMcp).toHaveBeenCalledTimes(1);
   return { out, entregues: pickToolsFromMcp.mock.calls[0]![0].toolIds };
@@ -57,83 +57,83 @@ beforeEach(() => {
   pickToolsFromMcp.mockClear();
 });
 
-describe("a do catálogo coberta pela nativa do turno não é montada", () => {
-  it("⭐ com as duas nativas no turno, só o que não é duplicata chega ao modelo", async () => {
-    const { out, entregues } = await montar(TOOLS, ["search_knowledge", "schedule_followup"]);
-    expect(entregues).toEqual(["crm_list_tags"]);
+describe("the one in the catalog covered by the shift native is not mounted", () => {
+  it("⭐ with both natives in turn, only what is not a duplicate reaches the model", async () => {
+    const { out, entregues: delivered } = await build(TOOLS, ["search_knowledge", "schedule_followup"]);
+    expect(delivered).toEqual(["crm_list_tags"]);
     expect(out?.toolIds).toEqual(["crm_list_tags"]);
     expect(out?.cobertasPelaNativa).toEqual(["crm_search_knowledge", "crm_schedule_followup"]);
   });
 
-  it("só a busca nativa no turno: sai só a busca do catálogo", async () => {
-    const { out, entregues } = await montar(TOOLS, ["search_knowledge"]);
-    expect(entregues).toEqual(["crm_schedule_followup", "crm_list_tags"]);
+  it("only the native search in turn: only the catalog search comes out", async () => {
+    const { out, entregues: delivered } = await build(TOOLS, ["search_knowledge"]);
+    expect(delivered).toEqual(["crm_schedule_followup", "crm_list_tags"]);
     expect(out?.cobertasPelaNativa).toEqual(["crm_search_knowledge"]);
   });
 
-  it("controle: sem a opção (Operador, chamador antigo) as três passam", async () => {
-    const { out, entregues } = await montar(TOOLS);
-    expect(entregues).toEqual(TOOLS);
+  it("control: without the option (Operator, previous caller) the three pass", async () => {
+    const { out, entregues: delivered } = await build(TOOLS);
+    expect(delivered).toEqual(TOOLS);
     expect(out?.cobertasPelaNativa).toEqual([]);
   });
 
-  it("controle: nativa que não cobre nada não tira ninguém", async () => {
-    const { entregues } = await montar(TOOLS, ["send_message", "get_lead_context"]);
-    expect(entregues).toEqual(TOOLS);
+  it("control: native who covers nothing takes no one away", async () => {
+    const { entregues: delivered } = await build(TOOLS, ["send_message", "get_lead_context"]);
+    expect(delivered).toEqual(TOOLS);
   });
 
-  it("a única do catálogo coberta: a ponte ainda é chamada (vazia) e a projeção não muda", async () => {
-    const { out, entregues } = await montar(["crm_search_knowledge"], ["search_knowledge"]);
+  it("the only one in the catalog covered: the bridge is still named (empty) and the projection does not change", async () => {
+    const { out, entregues: delivered } = await build(["crm_search_knowledge"], ["search_knowledge"]);
     expect(out).not.toBeNull();
-    expect(entregues).toEqual([]);
+    expect(delivered).toEqual([]);
     expect(out?.toolIds).toEqual([]);
     expect(out?.cobertasPelaNativa).toEqual(["crm_search_knowledge"]);
-    expect(turnoProjeta(idsDoCatalogoQueContamParaAProjecao(out!))).toBe(false);
-    // controle: sem as cobertas, a projeção ARMARIA — é o que a soma impede.
-    expect(turnoProjeta(out!.toolIds)).toBe(true);
+    expect(shiftProjeta(idsCatalogThatCountToProjection(out!))).toBe(false);
+
+    expect(shiftProjeta(out!.toolIds)).toBe(true);
   });
 });
 
-describe("a ligação em runAgentTurn (guarda de fonte)", () => {
-  const FONTE = readFileSync("lib/agent-engine/agent/inbound-turn.ts", "utf8");
-  const chamadaDaPonte = (() => {
-    const i = FONTE.indexOf("await buildMcpTurnTools(");
+describe("the binding in runAgentTurn (source guard)", () => {
+  const SOURCE = readFileSync("lib/agent-engine/agent/inbound-turn.ts", "utf8");
+  const callOfBridge = (() => {
+    const i = SOURCE.indexOf("await buildMcpTurnTools(");
     expect(i, "âncora `await buildMcpTurnTools(` sumiu do turno").toBeGreaterThan(-1);
-    return FONTE.slice(i, FONTE.indexOf(");", FONTE.indexOf("efeitosDoTurno", i)) + 2);
+    return SOURCE.slice(i, SOURCE.indexOf(");", SOURCE.indexOf("efeitosDoTurno", i)) + 2);
   })();
 
-  it("⭐ as nativas passadas à ponte excluem as entregues ao Operador, e são calculadas ANTES dela", () => {
-    // Sem a exclusão, a nativa que o Operador assumiu (e que sai do Conversador)
-    // tiraria a do catálogo também: o Conversador perderia as duas.
-    const def = FONTE.match(/const nativasDoTurno = Object\.keys\(rawTools\)\.filter\(\(n\) => !entregues\.includes\(n\)\);/);
+  it("⭐ the natives passed to the bridge exclude those delivered to the Operator, and are calculated BEFORE it", () => {
+
+
+    const def = SOURCE.match(/const nativasDoTurno = Object\.keys\(rawTools\)\.filter\(\(n\) => !entregues\.includes\(n\)\);/);
     expect(def, "definição de nativasDoTurno mudou").not.toBeNull();
-    expect(FONTE.indexOf(def![0])).toBeLessThan(FONTE.indexOf("await buildMcpTurnTools("));
+    expect(SOURCE.indexOf(def![0])).toBeLessThan(SOURCE.indexOf("await buildMcpTurnTools("));
   });
 
-  it("⭐ os DOIS ramos (Testar e atendimento) passam nativasDoTurno à ponte", () => {
-    expect(chamadaDaPonte).toMatch(/readOnly: true,[^}]*nativasDoTurno/);
-    expect(chamadaDaPonte).toMatch(/readOnly: false,[^}]*nativasDoTurno/);
+  it("⭐ BOTH branches (Test and service) pass nativeDoTurno to the bridge", () => {
+    expect(callOfBridge).toMatch(/readOnly: true,[^}]*nativasDoTurno/);
+    expect(callOfBridge).toMatch(/readOnly: false,[^}]*nativasDoTurno/);
   });
 
-  it("⭐ o que conta para a projeção soma as cobertas (pelo mesmo helper testado acima)", () => {
-    expect(FONTE).toMatch(/mcpToolIdsDoTurno\.push\(\.\.\.idsDoCatalogoQueContamParaAProjecao\(mcp\)\);/);
-    expect(FONTE).not.toMatch(/mcpToolIdsDoTurno\.push\(\.\.\.mcp\.toolIds\)/);
+  it("⭐ what counts for the projection adds up to the coverage (by the same helper tested above)", () => {
+    expect(SOURCE).toMatch(/mcpToolIdsDoTurno\.push\(\.\.\.idsDoCatalogoQueContamParaAProjecao\(mcp\)\);/);
+    expect(SOURCE).not.toMatch(/mcpToolIdsDoTurno\.push\(\.\.\.mcp\.toolIds\)/);
   });
 });
 
-describe("COBERTA_PELA_NATIVA e EQUIVALENTE_NO_OPERADOR não se contradizem", () => {
-  it("a nativa que tem equivalente no Operador lista a do catálogo que a cobre", () => {
-    for (const [catalogo, { nativa }] of Object.entries(COBERTA_PELA_NATIVA)) {
-      const equivalentes = EQUIVALENTE_NO_OPERADOR[nativa];
-      if (equivalentes !== undefined) expect(equivalentes, nativa).toContain(catalogo);
+describe("COVERAGE_BY_NATIVA and EQUIVALENT_IN_OPERATOR do not contradict each other", () => {
+  it("the native that has an equivalent in the Operator lists the one in the catalog that covers it", () => {
+    for (const [catalog, { nativa: native }] of Object.entries(COBERTA_BY_NATIVE)) {
+      const equivalentes = EQUIVALENT_IN_OPERATOR[native];
+      if (equivalentes !== undefined) expect(equivalentes, native).toContain(catalog);
     }
   });
 
-  it("o equivalente no Operador que está em COBERTA aponta de volta para a mesma nativa", () => {
-    for (const [nativa, equivalentes] of Object.entries(EQUIVALENTE_NO_OPERADOR)) {
+  it("the equivalent in the Operator that is in COVERAGE points back to the same native", () => {
+    for (const [native, equivalentes] of Object.entries(EQUIVALENT_IN_OPERATOR)) {
       for (const e of equivalentes) {
-        const c = COBERTA_PELA_NATIVA[e];
-        if (c !== undefined) expect(c.nativa, e).toBe(nativa);
+        const c = COBERTA_BY_NATIVE[e];
+        if (c !== undefined) expect(c.nativa, e).toBe(native);
       }
     }
   });

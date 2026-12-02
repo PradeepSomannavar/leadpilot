@@ -1,7 +1,4 @@
-/**
- * O WHATSAPP DE CADA MEMBRO DA EQUIPE — de onde o aviso tira o telefone do
- * responsável (#3803).
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -9,44 +6,44 @@ import { logger } from "@/lib/logger";
 import { idsDaCadeiaDoAviso, modoDoDestinoDoAviso, resolverDestinoDoAviso } from "./destino-do-aviso";
 import { normalizarTelefoneDeAviso, telefoneDeAvisoValido } from "./estado-do-aviso";
 
-/** A linha da conversa, reduzida ao que a cadeia lê. */
+
 export type ConversaDoMundoDoAviso = {
   assigned_to_user_id: string | null;
   assignee_kind: string | null;
 };
-/** A linha do negócio aberto do contato. */
+
 export type NegocioDoMundoDoAviso = { owner_user_id: string | null; owner_kind: string | null };
-/** A linha do contato. */
+
 export type ContatoDoMundoDoAviso = { carteira_user_id: string | null };
 
-/** O mundo que a resolução precisa, já lido. */
+
 export interface MundoDoAviso {
   conversa: ConversaDoMundoDoAviso | null;
   negocio: NegocioDoMundoDoAviso | null;
   contato: ContatoDoMundoDoAviso | null;
-  /** `user_id` → WhatsApp do perfil do membro (ou `null` quando não cadastrou). */
+
   whatsapps: Map<string, string | null>;
 }
 
-/** O que o membro digitou, na forma que o banco aceita. */
-export function normalizarWhatsappDoMembro(bruto: string): string {
-  return normalizarTelefoneDeAviso(bruto);
+
+export function normalizarWhatsappDoMembro(raw: string): string {
+  return normalizarTelefoneDeAviso(raw);
 }
 
-/** O WhatsApp de um membro é usável? */
-export function whatsappDoMembroValido(bruto: string | null | undefined): boolean {
-  return telefoneDeAvisoValido(bruto);
+
+export function whatsappDoMembroValido(rawLocal: string | null | undefined): boolean {
+  return telefoneDeAvisoValido(rawLocal);
 }
 
-/** Os telefones dos membros pedidos, em UMA consulta. */
+
 export async function carregaWhatsappsDosMembros(
   admin: SupabaseClient,
   organizationId: string,
   userIds: readonly string[],
 ): Promise<Map<string, string | null>> {
-  const mapa = new Map<string, string | null>();
+  const map = new Map<string, string | null>();
   const ids = [...new Set(userIds)];
-  if (ids.length === 0) return mapa;
+  if (ids.length === 0) return map;
   // ⚠️ `organization_id` filtrado À MÃO: service role bypassa a RLS.
   const { data, error } = await admin
     .from("user_organizations")
@@ -55,23 +52,20 @@ export async function carregaWhatsappsDosMembros(
     .is("revoked_at", null)
     .in("user_id", ids);
   if (error) throw new Error(error.message);
-  for (const linha of (data ?? []) as Array<{ user_id: string; whatsapp_e164: string | null }>) {
-    mapa.set(linha.user_id, whatsappDoMembroValido(linha.whatsapp_e164) ? linha.whatsapp_e164 : null);
+  for (const row of (data ?? []) as Array<{ user_id: string; whatsapp_e164: string | null }>) {
+    map.set(row.user_id, whatsappDoMembroValido(row.whatsapp_e164) ? row.whatsapp_e164 : null);
   }
-  return mapa;
+  return map;
 }
 
-/**
- * Lê o mundo do aviso: conversa, negócio ABERTO do contato, carteira dele e o
- * WhatsApp dos três elos.
- */
+
 export async function carregaMundoDoAviso(
   admin: SupabaseClient,
-  entrada: { organizationId: string; conversationId: string | null; contactId: string | null },
+  input: { organizationId: string; conversationId: string | null; contactId: string | null },
 ): Promise<MundoDoAviso> {
-  const { organizationId, conversationId, contactId } = entrada;
+  const { organizationId, conversationId, contactId } = input;
 
-  const [conversa, contato, negocio] = await Promise.all([
+  const [conversation, contact, deal] = await Promise.all([
     conversationId
       ? admin
           .from("conversations")
@@ -101,69 +95,66 @@ export async function carregaMundoDoAviso(
       : Promise.resolve({ data: null, error: null }),
   ]);
 
-  // Falha de leitura NÃO derruba o aviso: quem chama trata cada linha ausente
-  // como "este elo não existe", e a cadeia cai no número da empresa.
-  if (conversa.error || contato.error || negocio.error) {
-    const linhaConversa = conversa.error ? null : (conversa.data as ConversaDoMundoDoAviso | null);
-    const linhaContato = contato.error ? null : (contato.data as ContatoDoMundoDoAviso | null);
-    const linhaNegocio = negocio.error ? null : (negocio.data as NegocioDoMundoDoAviso | null);
+
+
+  if (conversation.error || contact.error || deal.error) {
+    const rowConversation = conversation.error ? null : (conversation.data as ConversaDoMundoDoAviso | null);
+    const rowContact = contact.error ? null : (contact.data as ContatoDoMundoDoAviso | null);
+    const rowDeal = deal.error ? null : (deal.data as NegocioDoMundoDoAviso | null);
     return {
-      conversa: linhaConversa,
-      negocio: linhaNegocio,
-      contato: linhaContato,
+      conversa: rowConversation,
+      negocio: rowDeal,
+      contato: rowContact,
       whatsapps: new Map(),
     };
   }
 
-  const mundo: MundoDoAviso = {
-    conversa: (conversa.data as ConversaDoMundoDoAviso | null) ?? null,
-    negocio: (negocio.data as NegocioDoMundoDoAviso | null) ?? null,
-    contato: (contato.data as ContatoDoMundoDoAviso | null) ?? null,
+  const world: MundoDoAviso = {
+    conversa: (conversation.data as ConversaDoMundoDoAviso | null) ?? null,
+    negocio: (deal.data as NegocioDoMundoDoAviso | null) ?? null,
+    contato: (contact.data as ContatoDoMundoDoAviso | null) ?? null,
     whatsapps: new Map(),
   };
-  const ids = idsDaCadeiaDoAviso(mundo);
-  mundo.whatsapps = await carregaWhatsappsDosMembros(admin, organizationId, ids);
-  return mundo;
+  const ids = idsDaCadeiaDoAviso(world);
+  world.whatsapps = await carregaWhatsappsDosMembros(admin, organizationId, ids);
+  return world;
 }
 
-/** A resolução com o mundo já lido — o atalho que os dois adapters usam. */
+
 export function destinoDoAvisoComMundo(
   config: Record<string, unknown> | null | undefined,
-  mundo: MundoDoAviso,
+  worldLocal: MundoDoAviso,
 ) {
   return resolverDestinoDoAviso({
     config,
-    conversa: mundo.conversa,
-    negocio: mundo.negocio,
-    contato: mundo.contato,
-    whatsapps: mundo.whatsapps,
+    conversa: worldLocal.conversa,
+    negocio: worldLocal.negocio,
+    contato: worldLocal.contato,
+    whatsapps: worldLocal.whatsapps,
   });
 }
 
-/**
- * A DECISÃO de quem recebe, com o mundo lido só quando ele é necessário — o
- * ponto único dos DOIS avisos (caso e proposta).
- */
-export async function resolveDestinoDoEnvio(entrada: {
+
+export async function resolveDestinoDoEnvio(inputLocal: {
   config: Record<string, unknown> | null | undefined;
   organizationId: string;
   conversationId: string | null;
   contactId: string | null;
-  carregaMundo?: (pedido: {
+  carregaMundo?: (request: {
     organizationId: string;
     conversationId: string | null;
     contactId: string | null;
   }) => Promise<MundoDoAviso>;
-  /** Rótulo do log. `"caso"` ou `"proposta"`. */
+
   aviso: "caso" | "proposta";
 }): Promise<ReturnType<typeof resolverDestinoDoAviso>> {
-  const { config, organizationId, conversationId, contactId, carregaMundo, aviso } = entrada;
-  if (modoDoDestinoDoAviso(config) === "responsavel" && carregaMundo) {
+  const { config, organizationId, conversationId, contactId, carregaMundo: loadsWorld, aviso: notice } = inputLocal;
+  if (modoDoDestinoDoAviso(config) === "responsavel" && loadsWorld) {
     try {
-      const mundo = await carregaMundo({ organizationId, conversationId, contactId });
-      return destinoDoAvisoComMundo(config, mundo);
+      const worldLocal2 = await loadsWorld({ organizationId, conversationId, contactId });
+      return destinoDoAvisoComMundo(config, worldLocal2);
     } catch (err) {
-      logger.warn(`[aviso-de-${aviso}] destino do responsável não pôde ser lido; usando o número da empresa`, {
+      logger.warn(`[aviso-de-${notice}] destino do responsável não pôde ser lido; usando o número da empresa`, {
         organizationId,
         causa: err instanceof Error ? err.message : String(err),
       });

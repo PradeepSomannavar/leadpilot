@@ -1,4 +1,4 @@
-/** O PDF do atestado de anonimização. */
+
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import React from "react";
 
@@ -12,7 +12,7 @@ import {
 
 export interface PropsDoAtestado {
   dados: DadosDoAtestado;
-  /** O código já calculado (16 hex citáveis) e o que de fato o produziu. */
+
   codigo: string;
   algoritmo: AlgoritmoDoCodigo;
 }
@@ -36,8 +36,8 @@ const styles = StyleSheet.create({
   footer: { position: "absolute", bottom: 22, left: 44, right: 44, fontSize: 7, color: "#666666" },
 });
 
-export function AtestadoDeAnonimizacaoPdf({ dados, codigo, algoritmo }: PropsDoAtestado): React.ReactElement {
-  const e = dados.evidencia;
+export function AtestadoDeAnonimizacaoPdf({ dados: data, codigo: code, algoritmo: algorithm }: PropsDoAtestado): React.ReactElement {
+  const e = data.evidencia;
   const executor = e.executor
     ? `${e.executor.nome}${e.executor.papel ? ` — ${e.executor.papel}` : ""}${e.executor.email ? ` <${e.executor.email}>` : ""}`
     : "automatic system execution";
@@ -46,22 +46,22 @@ export function AtestadoDeAnonimizacaoPdf({ dados, codigo, algoritmo }: PropsDoA
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
           <Text style={styles.title}>Personal Data Anonymization Certificate</Text>
-          <Text style={styles.subtitle}>{`Protocolo #${dados.request_id.slice(0, 8)}`}</Text>
+          <Text style={styles.subtitle}>{`Protocolo #${data.request_id.slice(0, 8)}`}</Text>
         </View>
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Controlador</Text>
           <View style={styles.row}>
             <Text style={styles.label}>Legal name:</Text>
-            <Text style={styles.value}>{dados.organization_name}</Text>
+            <Text style={styles.value}>{data.organization_name}</Text>
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>CNPJ:</Text>
-            <Text style={styles.value}>{dados.organization_document ?? "not registered"}</Text>
+            <Text style={styles.value}>{data.organization_document ?? "not registered"}</Text>
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>Encarregado (DPO):</Text>
-            <Text style={styles.value}>{dados.organization_email ?? "not registered"}</Text>
+            <Text style={styles.value}>{data.organization_email ?? "not registered"}</Text>
           </View>
         </View>
 
@@ -74,7 +74,7 @@ export function AtestadoDeAnonimizacaoPdf({ dados, codigo, algoritmo }: PropsDoA
           <Text style={styles.sectionTitle}>Requerente</Text>
           <View style={styles.row}>
             <Text style={styles.label}>Protocolo:</Text>
-            <Text style={styles.value}>{dados.request_id}</Text>
+            <Text style={styles.value}>{data.request_id}</Text>
           </View>
           <Text style={styles.notaFina}>
             The requester is identified only by the request's reference number: this document doesn't reproduce the data subject's name, document or contact — not even masked. It's the audit trail that keeps the link to the request.
@@ -83,14 +83,14 @@ export function AtestadoDeAnonimizacaoPdf({ dados, codigo, algoritmo }: PropsDoA
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Declaration</Text>
-          <Text style={styles.declaracao}>{textoDaDeclaracao(dados)}</Text>
+          <Text style={styles.declaracao}>{textoDaDeclaracao(data)}</Text>
         </View>
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Execution</Text>
           <View style={styles.row}>
             <Text style={styles.label}>Data e hora:</Text>
-            <Text style={styles.value}>{dataHoraNoFuso(e.em, dados.fuso)}</Text>
+            <Text style={styles.value}>{dataHoraNoFuso(e.em, data.fuso)}</Text>
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>Executado por:</Text>
@@ -107,20 +107,20 @@ export function AtestadoDeAnonimizacaoPdf({ dados, codigo, algoritmo }: PropsDoA
           <View style={styles.row}>
             <Text style={styles.label}>Escopo:</Text>
             <Text style={styles.value}>
-              {dados.escopo === "tenant" ? "organization's complete base" : "data subject's data"}
+              {data.escopo === "tenant" ? "organization's complete base" : "data subject's data"}
             </Text>
           </View>
         </View>
 
         <View style={styles.caixa}>
           <Text style={styles.caixaTitulo}>
-            {algoritmo === "hmac-sha256"
+            {algorithm === "hmac-sha256"
               ? "Authenticity code (HMAC-SHA256)"
               : "Integrity code (SHA-256 — installation without a signing key)"}
           </Text>
-          <Text style={styles.codigo}>{codigo}</Text>
+          <Text style={styles.codigo}>{code}</Text>
           <Text style={styles.notaFina}>
-            {algoritmo === "hmac-sha256"
+            {algorithm === "hmac-sha256"
               ? "Produced with this installation's signing key over the fields declared in this document: only whoever has the key can reproduce the code, and any edit to any field invalidates it."
               : "This installation has no signing key set up: the code proves the declared fields weren't edited, but doesn't prove the document's origin."}
             {` Format ${VERSAO_DO_ATESTADO}. The code can be cited and rechecked by the controller.`}

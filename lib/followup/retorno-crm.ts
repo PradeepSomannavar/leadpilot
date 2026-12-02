@@ -1,8 +1,5 @@
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
-/**
- * O retorno agendado do lado do CRM — adaptador de banco + as operações que a
- * capacidade da IA e a tela do humano compartilham.
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
@@ -24,11 +21,11 @@ import {
   type RetornoDb,
 } from "./retorno";
 
-/** As colunas que descrevem um retorno. Uma lista só — leitura e escrita. */
-const COLUNAS =
+
+const COLUMNS =
   "id, contact_id, next_run_at, enabled, payload, cancelled_at, cancel_reason, last_error";
 
-interface LinhaDeCron {
+interface CronRow {
   id: string;
   contact_id: string;
   next_run_at: string;
@@ -39,33 +36,33 @@ interface LinhaDeCron {
   last_error: string | null;
 }
 
-function texto(v: unknown): string | null {
+function text(v: unknown): string | null {
   return typeof v === "string" && v.trim() !== "" ? v : null;
 }
 
-function paraRetorno(row: LinhaDeCron): RetornoAgendado {
+function forReturn(row: CronRow): RetornoAgendado {
   const payload = row.payload ?? {};
   return {
     id: row.id,
     contactId: row.contact_id,
     quando: row.next_run_at,
-    prometidoPara: texto(payload.promised_at),
+    prometidoPara: text(payload.promised_at),
     situacao: situacaoDoRetorno({
       enabled: row.enabled,
       cancelled_at: row.cancelled_at,
       last_error: row.last_error,
     }),
-    motivo: texto(payload.reason) ?? "Follow-up scheduled",
-    promessa: texto(payload.promise),
+    motivo: text(payload.reason) ?? "Follow-up scheduled",
+    promessa: text(payload.promise),
     canceladoEm: row.cancelled_at,
     motivoDoCancelamento: row.cancel_reason,
   };
 }
 
-/** Adaptador do `RetornoDb` sobre o Supabase. */
+
 export function criaRetornoDbSupabase(admin: SupabaseClient): RetornoDb {
   const base = () =>
-    admin.from("cron_jobs").select(COLUNAS).eq("kind", "at").eq("job_kind", "followup_turn");
+    admin.from("cron_jobs").select(COLUMNS).eq("kind", "at").eq("job_kind", "followup_turn");
 
   return {
     async buscaRetornoVivo(orgId, contactId) {
@@ -76,8 +73,8 @@ export function criaRetornoDbSupabase(admin: SupabaseClient): RetornoDb {
         .order("next_run_at", { ascending: true })
         .limit(1);
       if (error) throw new Error(`retorno_vivo_query_failed: ${error.message}`);
-      const row = (data ?? [])[0] as LinhaDeCron | undefined;
-      return row ? paraRetorno(row) : null;
+      const row = (data ?? [])[0] as CronRow | undefined;
+      return row ? forReturn(row) : null;
     },
 
     async insere(orgId, input) {
@@ -92,63 +89,60 @@ export function criaRetornoDbSupabase(admin: SupabaseClient): RetornoDb {
           next_run_at: input.quando.toISOString(),
           payload: { ...input.payload, conversation_id: boundary.conversation_id, service_boundary: boundary },
         })
-        .select(COLUNAS)
+        .select(COLUMNS)
         .single();
       if (error || !data) {
         throw new Error(`retorno_insert_failed: ${error?.message ?? "no row"}`);
       }
-      return paraRetorno(data as unknown as LinhaDeCron);
+      return forReturn(data as unknown as CronRow);
     },
 
-    async buscaPorId(orgId, retornoId) {
+    async buscaPorId(orgId, returnId) {
       const { data, error } = await base()
         .eq("organization_id", orgId)
-        .eq("id", retornoId)
+        .eq("id", returnId)
         .maybeSingle();
       if (error) throw new Error(`retorno_query_failed: ${error.message}`);
-      return data ? paraRetorno(data as unknown as LinhaDeCron) : null;
+      return data ? forReturn(data as unknown as CronRow) : null;
     },
 
-    async marcaCancelado(orgId, retornoId, quando, motivo) {
-      // `enabled = true` no WHERE É a trava: entre a leitura e a escrita o cron
-      // pode ter disparado.
+    async marcaCancelado(orgId, returnIdLocal, when, reasonLocal) {
+
+
       const { data, error } = await admin
         .from("cron_jobs")
         .update({
           enabled: false,
-          cancelled_at: quando.toISOString(),
-          cancel_reason: motivo.slice(0, 200),
-          updated_at: quando.toISOString(),
+          cancelled_at: when.toISOString(),
+          cancel_reason: reasonLocal.slice(0, 200),
+          updated_at: when.toISOString(),
         })
         .eq("organization_id", orgId)
-        .eq("id", retornoId)
+        .eq("id", returnIdLocal)
         .eq("enabled", true)
         .select("id");
       if (error) throw new Error(`retorno_cancel_failed: ${error.message}`);
       return (data ?? []).length > 0;
     },
 
-    async lista(orgId, contactId, limite) {
+    async lista(orgId, contactId, limitLocal) {
       const { data, error } = await base()
         .eq("organization_id", orgId)
         .eq("contact_id", contactId)
         .order("next_run_at", { ascending: false })
-        .limit(limite);
+        .limit(limitLocal);
       if (error) throw new Error(`retorno_lista_failed: ${error.message}`);
-      return ((data ?? []) as unknown as LinhaDeCron[]).map(paraRetorno);
+      return ((data ?? []) as unknown as CronRow[]).map(forReturn);
     },
   };
 }
 
-// A quem o retorno pertence
 
-/**
- * O retorno viaja por CONTATO (`cron_jobs.contact_id`) e a timeline pertence a um
- * NEGÓCIO (`crm_lead_activities.lead_id`, NOT NULL).
- */
+
+
 export interface AlvoDoRetorno {
   contactId: string;
-  /** `null` = a pessoa não tem negócio aberto, ou tem mais de um empatado. */
+
   leadId: string | null;
 }
 
@@ -156,7 +150,7 @@ export type ResolucaoDoAlvo =
   | { ok: true; alvo: AlvoDoRetorno }
   | { ok: false; codigo: "negocio_nao_encontrado" | "negocio_sem_contato" | "cliente_nao_encontrado" };
 
-/** De qual pessoa e de qual negócio é este retorno. */
+
 export async function resolveAlvoDoRetorno(
   admin: SupabaseClient,
   orgId: string,
@@ -172,33 +166,33 @@ export async function resolveAlvoDoRetorno(
     if (error) throw new Error(`alvo_query_failed: ${error.message}`);
     if (data) {
       const contactId = (data as { contact_id: string | null }).contact_id;
-      // Sem contato não há para quem voltar a falar: o retorno nasceria com um
-      // horário e nenhum destinatário, e dispararia um turno que não tem canal.
+
+
       if (!contactId) return { ok: false, codigo: "negocio_sem_contato" };
       return { ok: true, alvo: { contactId, leadId: ref.leadId } };
     }
-    // ⚠️ NÃO EXISTIR NÃO PODE MATAR A DEMANDA QUANDO O CLIENTE VEIO JUNTO.
+
     if (!ref.contactId) return { ok: false, codigo: "negocio_nao_encontrado" };
   }
 
   if (!ref.contactId) return { ok: false, codigo: "cliente_nao_encontrado" };
 
-  const { data: contato, error: contatoErr } = await admin
+  const { data: contact, error: contactErr } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", orgId)
     .eq("id", ref.contactId)
     .maybeSingle();
-  if (contatoErr) throw new Error(`alvo_query_failed: ${contatoErr.message}`);
-  if (!contato) return { ok: false, codigo: "cliente_nao_encontrado" };
+  if (contactErr) throw new Error(`alvo_query_failed: ${contactErr.message}`);
+  if (!contact) return { ok: false, codigo: "cliente_nao_encontrado" };
 
-  const { data: candidatos } = await admin
+  const { data: candidates } = await admin
     .from("crm_leads")
     .select("id, organization_id, pipeline_id, status, last_activity_at, created_at")
     .eq("organization_id", orgId)
     .eq("contact_id", ref.contactId);
 
-  const { data: padrao } = await admin
+  const { data: defaultValue } = await admin
     .from("crm_pipelines")
     .select("id")
     .eq("organization_id", orgId)
@@ -207,19 +201,19 @@ export async function resolveAlvoDoRetorno(
     .limit(1)
     .maybeSingle();
 
-  const rota = resolveActiveLeadForContact((candidatos ?? []) as LeadCandidate[], {
-    defaultPipelineId: (padrao as { id: string } | null)?.id ?? null,
+  const route = resolveActiveLeadForContact((candidates ?? []) as LeadCandidate[], {
+    defaultPipelineId: (defaultValue as { id: string } | null)?.id ?? null,
   });
 
   return {
     ok: true,
-    alvo: { contactId: ref.contactId, leadId: rota.routed ? rota.leadId : null },
+    alvo: { contactId: ref.contactId, leadId: route.routed ? route.leadId : null },
   };
 }
 
 // Atividade
 
-interface AtividadeDoRetorno {
+interface ReturnActivity {
   orgId: string;
   alvo: AlvoDoRetorno;
   tipo: ActivityType;
@@ -230,16 +224,16 @@ interface AtividadeDoRetorno {
   requestId?: string;
 }
 
-/** A linha na timeline — falha BAIXO, mas falha CONTADA. */
-async function registraAtividade(
+
+async function recordsActivity(
   admin: SupabaseClient,
-  input: AtividadeDoRetorno,
+  input: ReturnActivity,
 ): Promise<void> {
   if (!input.alvo.leadId) {
     await registraFalhaDeAtividade(admin, {
       organizationId: input.orgId,
-      // Sem lead não há âncora; o contato é o que se sabe, e vai no lugar do id
-      // para o alerta não sair mudo sobre QUEM ficou sem rastro.
+
+
       leadId: input.alvo.contactId,
       tipo: input.tipo,
       origem: `${input.origem} (no open deal to anchor it)`,
@@ -249,7 +243,7 @@ async function registraAtividade(
     return;
   }
 
-  const resultado = await emitLeadActivity(admin, {
+  const result = await emitLeadActivity(admin, {
     organizationId: input.orgId,
     leadId: input.alvo.leadId,
     contactId: input.alvo.contactId,
@@ -260,118 +254,118 @@ async function registraAtividade(
     reason: input.reason,
     payload: input.payload,
   });
-  if (!resultado.ok) {
+  if (!result.ok) {
     await registraFalhaDeAtividade(admin, {
       organizationId: input.orgId,
       leadId: input.alvo.leadId,
       tipo: input.tipo,
       origem: input.origem,
-      erro: resultado.error,
+      erro: result.error,
       ...(input.requestId ? { requestId: input.requestId } : {}),
     });
   }
 }
 
-// Operações de CRM
+
 
 export interface DepsDoRetorno {
   admin: SupabaseClient;
   orgId: string;
   actor: Actor;
   requestId?: string;
-  /** Injetável nos testes; produção usa o relógio do processo. */
+
   agora?: Date;
-  /** Injetável nos testes; produção lê os knobs do ambiente. */
+
   janela?: JanelaDeRetorno;
 }
 
-function janelaDe(deps: DepsDoRetorno): JanelaDeRetorno {
+function windowOf(deps: DepsDoRetorno): JanelaDeRetorno {
   return deps.janela ?? resolveJanelaDeRetorno(process.env);
 }
 
-/** Quando nem o cliente nem o negócio existem, não há retorno a falar de quem. */
+
 export type FalhaDeAlvo = Extract<ResolucaoDoAlvo, { ok: false }>;
 
-/** O `reason` NÃO REPETE O RÓTULO — descoberto olhando a tela, não o teste. */
-function motivoLegivel(texto: string): string {
-  const limpo = texto.trim();
-  if (limpo === "") return "No reason given";
-  return limpo.charAt(0).toUpperCase() + limpo.slice(1);
+
+function reasonReadable(textLocal: string): string {
+  const clean = textLocal.trim();
+  if (clean === "") return "No reason given";
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
 }
 
-/** Agenda o retorno e registra o acontecimento. */
+
 export async function agendaRetornoNoCrm(
   deps: DepsDoRetorno,
   ref: { leadId?: string | null; contactId?: string | null },
   input: AgendaRetornoInput,
 ): Promise<(ResultadoDoAgendamento & { alvo?: AlvoDoRetorno }) | FalhaDeAlvo> {
-  const alvo = await resolveAlvoDoRetorno(deps.admin, deps.orgId, ref);
-  if (!alvo.ok) return { ok: false, codigo: alvo.codigo };
+  const target = await resolveAlvoDoRetorno(deps.admin, deps.orgId, ref);
+  if (!target.ok) return { ok: false, codigo: target.codigo };
 
-  const agora = deps.agora ?? new Date();
-  const resultado = await agendaRetorno(
+  const now = deps.agora ?? new Date();
+  const resultLocal = await agendaRetorno(
     criaRetornoDbSupabase(deps.admin),
-    { agora, janela: janelaDe(deps) },
-    { orgId: deps.orgId, contactId: alvo.alvo.contactId },
+    { agora: now, janela: windowOf(deps) },
+    { orgId: deps.orgId, contactId: target.alvo.contactId },
     input,
   );
-  if (!resultado.ok) return { ...resultado, alvo: alvo.alvo };
+  if (!resultLocal.ok) return { ...resultLocal, alvo: target.alvo };
 
-  await registraAtividade(deps.admin, {
+  await recordsActivity(deps.admin, {
     orgId: deps.orgId,
-    alvo: alvo.alvo,
+    alvo: target.alvo,
     tipo: "followup_scheduled",
     actor: deps.actor,
-    reason: motivoLegivel(input.motivo),
+    reason: reasonReadable(input.motivo),
     payload: {
-      retorno_id: resultado.retorno.id,
-      quando: resultado.retorno.quando,
-      prometido_para: resultado.retorno.prometidoPara,
+      retorno_id: resultLocal.retorno.id,
+      quando: resultLocal.retorno.quando,
+      prometido_para: resultLocal.retorno.prometidoPara,
     },
     origem: "lib/followup/retorno-crm.agendaRetornoNoCrm",
     ...(deps.requestId ? { requestId: deps.requestId } : {}),
   });
 
-  return { ...resultado, alvo: alvo.alvo };
+  return { ...resultLocal, alvo: target.alvo };
 }
 
-/** Cancela o retorno e registra a decisão. */
+
 export async function cancelaRetornoNoCrm(
   deps: DepsDoRetorno,
-  retornoId: string,
+  returnIdLocal2: string,
   input: { motivo: string },
 ): Promise<ResultadoDoCancelamento & { alvo?: AlvoDoRetorno }> {
-  const agora = deps.agora ?? new Date();
-  const resultado = await cancelaRetorno(
+  const nowLocal = deps.agora ?? new Date();
+  const resultLocal2 = await cancelaRetorno(
     criaRetornoDbSupabase(deps.admin),
-    { agora },
-    { orgId: deps.orgId, retornoId },
+    { agora: nowLocal },
+    { orgId: deps.orgId, retornoId: returnIdLocal2 },
     input,
   );
-  if (!resultado.ok) return resultado;
+  if (!resultLocal2.ok) return resultLocal2;
 
-  const alvo = await resolveAlvoDoRetorno(deps.admin, deps.orgId, {
-    contactId: resultado.retorno.contactId,
+  const targetLocal = await resolveAlvoDoRetorno(deps.admin, deps.orgId, {
+    contactId: resultLocal2.retorno.contactId,
   });
-  const alvoResolvido: AlvoDoRetorno = alvo.ok
-    ? alvo.alvo
-    : { contactId: resultado.retorno.contactId, leadId: null };
+  const targetResolved: AlvoDoRetorno = targetLocal.ok
+    ? targetLocal.alvo
+    : { contactId: resultLocal2.retorno.contactId, leadId: null };
 
-  await registraAtividade(deps.admin, {
+  await recordsActivity(deps.admin, {
     orgId: deps.orgId,
-    alvo: alvoResolvido,
+    alvo: targetResolved,
     tipo: "followup_cancelled",
     actor: deps.actor,
-    reason: motivoLegivel(input.motivo),
+    reason: reasonReadable(input.motivo),
     payload: {
-      retorno_id: resultado.retorno.id,
-      quando: resultado.retorno.quando,
+      retorno_id: resultLocal2.retorno.id,
+      quando: resultLocal2.retorno.quando,
     },
     origem: "lib/followup/retorno-crm.cancelaRetornoNoCrm",
     ...(deps.requestId ? { requestId: deps.requestId } : {}),
   });
 
-  return { ...resultado, alvo: alvoResolvido };
+  return { ...resultLocal2, alvo: targetResolved };
 }
 
 export async function listaRetornosNoCrm(
@@ -379,13 +373,13 @@ export async function listaRetornosNoCrm(
   ref: { leadId?: string | null; contactId?: string | null },
   opts: { limite?: number } = {},
 ): Promise<{ ok: true; alvo: AlvoDoRetorno; retornos: RetornoAgendado[] } | FalhaDeAlvo> {
-  const alvo = await resolveAlvoDoRetorno(deps.admin, deps.orgId, ref);
-  if (!alvo.ok) return { ok: false, codigo: alvo.codigo };
+  const targetLocal2 = await resolveAlvoDoRetorno(deps.admin, deps.orgId, ref);
+  if (!targetLocal2.ok) return { ok: false, codigo: targetLocal2.codigo };
 
-  const retornos = await listaRetornos(
+  const returns = await listaRetornos(
     criaRetornoDbSupabase(deps.admin),
-    { orgId: deps.orgId, contactId: alvo.alvo.contactId },
+    { orgId: deps.orgId, contactId: targetLocal2.alvo.contactId },
     opts,
   );
-  return { ok: true, alvo: alvo.alvo, retornos };
+  return { ok: true, alvo: targetLocal2.alvo, retornos: returns };
 }

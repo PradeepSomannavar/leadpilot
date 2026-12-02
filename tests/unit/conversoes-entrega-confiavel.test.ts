@@ -24,7 +24,7 @@ vi.mock("@/lib/plataformas-de-anuncio/google/token", () => ({
   renovarToken: async () => ({ ok: true, token: { access_token: "token-teste" } }),
 }));
 
-const credencial: CredencialDeConversao = {
+const credential: CredencialDeConversao = {
   datasetId: "1234567890",
   accessToken: "meta-teste",
   testEventCode: null,
@@ -36,7 +36,7 @@ const credencial: CredencialDeConversao = {
     conversionActionId: "42",
   },
 };
-const conversao: ConversaoOffline = {
+const conversion: ConversaoOffline = {
   organizationId: "org",
   leadId: "lead",
   evento: "Purchase",
@@ -47,19 +47,19 @@ const conversao: ConversaoOffline = {
   valorCentavos: 12990,
   moeda: "BRL",
 };
-const resposta = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status });
-const destino = { operatingAccount: { accountId: "1234567890" }, productDestinationId: "42" };
+const answer = (bodyLocal: unknown, status = 200) => new Response(JSON.stringify(bodyLocal), { status });
+const destination = { operatingAccount: { accountId: "1234567890" }, productDestinationId: "42" };
 const status = (requestStatus: string) => ({
-  requestStatusPerDestination: [{ requestStatus, destination: destino }],
+  requestStatusPerDestination: [{ requestStatus, destination: destination }],
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("entrega de conversões", () => {
-  it("envia ao Data Manager com valor e ID estável, sem developer-token e sem consentimento inventado", async () => {
+describe("delivery of conversions", () => {
+  it("sends to Data Manager with stable value and ID, without developer-token and without invented consent", async () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(resposta({ requestId: "protocolo" }));
-    expect(await transporteGoogle.enviar(credencial, conversao)).toMatchObject({
+      .mockResolvedValue(answer({ requestId: "protocolo" }));
+    expect(await transporteGoogle.enviar(credential, conversion)).toMatchObject({
       tipo: "processando",
       protocolo: "protocolo",
     });
@@ -80,51 +80,51 @@ describe("entrega de conversões", () => {
     expect(body).not.toHaveProperty("consent");
     expect(init?.headers).not.toHaveProperty("developer-token");
   });
-  it("HTTP 200 sem protocolo não é sucesso", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(resposta({}));
-    expect(await enviarDataManager(credencial, conversao)).toMatchObject({ tipo: "transitorio" });
+  it("HTTP 200 without protocol is not a success", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(answer({}));
+    expect(await enviarDataManager(credential, conversion)).toMatchObject({ tipo: "transitorio" });
   });
   it.each([
     [429, "transitorio"],
     [503, "transitorio"],
     [403, "permanente"],
-  ])("HTTP %s recebe classificação %s", async (http, tipo) => {
+  ])("HTTP %s receives classification %s", async (http, type) => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      resposta({ error: "dado que não deve vazar" }, Number(http)),
+      answer({ error: "dado que não deve vazar" }, Number(http)),
     );
-    const resultado = await enviarDataManager(credencial, conversao);
-    expect(resultado.tipo).toBe(tipo);
-    expect(JSON.stringify(resultado)).not.toContain("dado que não deve vazar");
+    const result = await enviarDataManager(credential, conversion);
+    expect(result.tipo).toBe(type);
+    expect(JSON.stringify(result)).not.toContain("dado que não deve vazar");
   });
-  it("consulta o protocolo sem outro POST e só conclui após SUCCESS", async () => {
+  it("consults the protocol without another POST and only completes after SUCCESS", async () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(resposta(status("PROCESSING")))
-      .mockResolvedValueOnce(resposta(status("SUCCESS")));
-    expect(await consultarDataManager(credencial, "p/1")).toMatchObject({ tipo: "processando" });
-    expect(await consultarDataManager(credencial, "p/1")).toMatchObject({ tipo: "ok" });
+      .mockResolvedValueOnce(answer(status("PROCESSING")))
+      .mockResolvedValueOnce(answer(status("SUCCESS")));
+    expect(await consultarDataManager(credential, "p/1")).toMatchObject({ tipo: "processando" });
+    expect(await consultarDataManager(credential, "p/1")).toMatchObject({ tipo: "ok" });
     expect(fetch.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
     expect(String(fetch.mock.calls[0]![0])).toContain("requestId=p%2F1");
   });
-  it("rejeição assíncrona não vira sucesso e libera uma nova tentativa corrigida", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(resposta(status("FAILED")));
-    expect(await consultarDataManager(credencial, "p")).toMatchObject({
+  it("asynchronous rejection does not turn into success and releases a new corrected attempt", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(answer(status("FAILED")));
+    expect(await consultarDataManager(credential, "p")).toMatchObject({
       tipo: "permanente",
       rejeicaoConfirmada: true,
     });
   });
-  it("não aceita diagnóstico de outra conta", async () => {
+  it("does not accept diagnosis from another account", async () => {
     const r = status("SUCCESS");
     r.requestStatusPerDestination[0]!.destination = {
-      ...destino,
+      ...destination,
       operatingAccount: { accountId: "outra" },
     };
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(resposta(r));
-    expect(await consultarDataManager(credencial, "p")).toMatchObject({ tipo: "permanente" });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(answer(r));
+    expect(await consultarDataManager(credential, "p")).toMatchObject({ tipo: "permanente" });
   });
-  it("legado pede falha parcial e lê a rejeição mesmo com HTTP 200", async () => {
+  it("legacy requests partial failure and reads rejection even with HTTP 200", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      resposta({
+      answer({
         partialFailureError: {
           code: 3,
           details: [{ errors: [{ errorCode: { conversionUploadError: "INVALID_GCLID" } }] }],
@@ -132,15 +132,15 @@ describe("entrega de conversões", () => {
         results: [{}],
       }),
     );
-    const resultado = await transporteGoogle.enviar(
-      { ...credencial, google: { ...credencial.google!, api: "google_ads" } },
-      conversao,
+    const result = await transporteGoogle.enviar(
+      { ...credential, google: { ...credential.google!, api: "google_ads" } },
+      conversion,
     );
     expect(JSON.parse(String(fetch.mock.calls[0]![1]?.body)).partialFailure).toBe(true);
-    expect(resultado).toMatchObject({ tipo: "permanente" });
-    expect(JSON.stringify(resultado)).toContain("INVALID_GCLID");
+    expect(result).toMatchObject({ tipo: "permanente" });
+    expect(JSON.stringify(result)).toContain("INVALID_GCLID");
   });
-  it("só confirma upload legado com resultado explícito", () => {
+  it("only confirms legacy upload with explicit result", () => {
     expect(lerResultadoDoUpload({}).tipo).toBe("transitorio");
     expect(
       lerResultadoDoUpload({
@@ -148,25 +148,25 @@ describe("entrega de conversões", () => {
       }).tipo,
     ).toBe("ok");
   });
-  it("Meta exige o recibo de um evento, não apenas HTTP 200", async () => {
+  it("Meta requires receipt of an event, not just HTTP 200", async () => {
     vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(resposta({}))
-      .mockResolvedValueOnce(resposta({ events_received: 1 }));
-    expect((await transporteMeta.enviar(credencial, conversao)).tipo).toBe("transitorio");
-    expect((await transporteMeta.enviar(credencial, conversao)).tipo).toBe("ok");
+      .mockResolvedValueOnce(answer({}))
+      .mockResolvedValueOnce(answer({ events_received: 1 }));
+    expect((await transporteMeta.enviar(credential, conversion)).tipo).toBe("transitorio");
+    expect((await transporteMeta.enviar(credential, conversion)).tipo).toBe("ok");
   });
 });
 
-describe("consentimento para a API escolhida", () => {
+describe("consent to the chosen API", () => {
   beforeEach(() => vi.restoreAllMocks());
-  it("pede o escopo Data Manager e mantém a escolha assinada no retorno", () => {
-    const agora = new Date();
-    const segredo = "segredo-local-longo-de-teste";
+  it("asks for the Data Manager scope and keeps the signed choice in return", () => {
+    const now = new Date();
+    const secret = "segredo-local-longo-de-teste";
     const state = emitirEstado(
       { organizationId: "org", userId: "user", api: "data_manager" },
-      { agora, segredo },
+      { agora: now, segredo: secret },
     );
-    expect(verificarEstado(state, { agora, segredo })?.api).toBe("data_manager");
+    expect(verificarEstado(state, { agora: now, segredo: secret })?.api).toBe("data_manager");
     const url = montarUrlDeConsentimento(
       { clientId: "cid", redirectUri: "https://example.test/cb" },
       { state, api: "data_manager" },

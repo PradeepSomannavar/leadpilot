@@ -1,10 +1,10 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const pickToolsFromMcp = vi.fn((_input: Record<string, unknown>): Record<string, unknown> => {
+const pickToolsFromMcp = vi.fn((input: Record<string, unknown>): Record<string, unknown> => {
   throw new Error("parou_na_montagem");
 });
 
-const carregarServidorMcpExternoDoTurno = vi.fn(async (..._argumentos: unknown[]) => null);
+const loadServerMcpExternoShift = vi.fn(async (...args: unknown[]) => null);
 
 vi.mock("@/lib/ai/runtime/tools", () => ({ pickToolsFromMcp }));
 vi.mock("@/lib/ai/runtime/mcp_token", () => ({
@@ -22,19 +22,19 @@ vi.mock("@/lib/ai/credentials", () => ({
   CredentialUnavailableError: class extends Error {},
   loadCredential: vi.fn(async () => ({ apiKey: "chave", baseUrl: null })),
 }));
-vi.mock("@/lib/mcp/servidor-externo/carregar", () => ({ carregarServidorMcpExternoDoTurno }));
-const finalizeRun = vi.fn(async (_args: Record<string, unknown>) => {});
+vi.mock("@/lib/mcp/servidor-externo/carregar", () => ({ carregarServidorMcpExternoDoTurno: loadServerMcpExternoShift }));
+const finalizeRun = vi.fn(async (args: Record<string, unknown>) => {});
 vi.mock("@/lib/ai/runtime/finalize", () => ({ finalizeRun, sendFinalResponse: vi.fn() }));
 
-let linhas: Record<string, unknown> = {};
+let rows: Record<string, unknown> = {};
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
+    from: (table: string) => {
       const chain: Record<string, unknown> = {
         select: () => chain,
         update: () => chain,
         eq: () => chain,
-        maybeSingle: async () => ({ data: linhas[tabela] ?? null, error: null }),
+        maybeSingle: async () => ({ data: rows[table] ?? null, error: null }),
         then: (ok: (v: unknown) => unknown) => ok({ error: null }),
       };
       return chain;
@@ -43,33 +43,33 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const CONTATO = "11111111-1111-4111-8111-111111111111";
-const DONO_DA_CONVERSA = "22222222-2222-4222-8222-222222222222";
+const CONTACT = "11111111-1111-4111-8111-111111111111";
+const OWNER_OF_CONVERSATION = "22222222-2222-4222-8222-222222222222";
 
-function entregue(): Record<string, unknown> {
+function delivered(): Record<string, unknown> {
   expect(pickToolsFromMcp).toHaveBeenCalledTimes(1);
   return pickToolsFromMcp.mock.calls[0]![0];
 }
 
 beforeEach(() => {
   pickToolsFromMcp.mockClear();
-  carregarServidorMcpExternoDoTurno.mockClear();
+  loadServerMcpExternoShift.mockClear();
   finalizeRun.mockClear();
 });
 
-/** O 4º argumento de `carregarServidorMcpExternoDoTurno` — é ele que carrega o contato. */
-function opcoesDaCarga() {
-  expect(carregarServidorMcpExternoDoTurno, "o servidor externo nem foi consultado").toHaveBeenCalled();
-  return carregarServidorMcpExternoDoTurno.mock.calls.at(-1)![3] as Record<string, unknown> | undefined;
+
+function optionsOfLoad() {
+  expect(loadServerMcpExternoShift, "o servidor externo nem foi consultado").toHaveBeenCalled();
+  return loadServerMcpExternoShift.mock.calls.at(-1)![3] as Record<string, unknown> | undefined;
 }
 
-function toolIdsDaCarga() {
-  expect(carregarServidorMcpExternoDoTurno, "o servidor externo nem foi consultado").toHaveBeenCalled();
-  return carregarServidorMcpExternoDoTurno.mock.calls.at(-1)![2];
+function toolIdsOfLoad() {
+  expect(loadServerMcpExternoShift, "o servidor externo nem foi consultado").toHaveBeenCalled();
+  return loadServerMcpExternoShift.mock.calls.at(-1)![2];
 }
 
-describe("motor: buildMcpTurnTools repassa o contato do turno", () => {
-  async function montar(contactId: string | null, mcpExternoNoAtendimento?: boolean) {
+describe("engine: buildMcpTurnTools passes on the turn contact", () => {
+  async function build(contactId: string | null, mcpExternoInService?: boolean) {
     pickToolsFromMcp.mockImplementationOnce(() => ({}));
     const { buildMcpTurnTools } = await import("@/lib/agent-engine/edge/crm/mcp-tools");
     await buildMcpTurnTools(
@@ -79,61 +79,61 @@ describe("motor: buildMcpTurnTools repassa o contato do turno", () => {
         agentId: "agente-1",
         toolIds: ["crm_query_external_data"],
         pipelineIds: [],
-        ...(mcpExternoNoAtendimento !== undefined ? { mcpExternoNoAtendimento } : {}),
+        ...(mcpExternoInService !== undefined ? { mcpExternoNoAtendimento: mcpExternoInService } : {}),
       } as never,
       { warn: vi.fn() } as never,
     );
-    return entregue();
+    return delivered();
   }
 
-  it("turno com cliente: o contato chega como contatoDoTurno", async () => {
-    expect((await montar(CONTATO)).contatoDoTurno).toBe(CONTATO);
+  it("shift with customer: the contact arrives as shiftcontact", async () => {
+    expect((await build(CONTACT)).contatoDoTurno).toBe(CONTACT);
   });
 
-  // `toEqual`, não `toMatchObject`: um `noAtendimento: true` a mais é a opção
-  // desligada de fábrica ligando sozinha em todo agente (#2147).
+
+
   it.each([undefined, false])(
-    "turno com cliente, opção do agente %s: a carga recebe SÓ o contato e não carrega nada (item 8)",
-    async (opcao) => {
-      await montar(CONTATO, opcao);
-      expect(opcoesDaCarga()).toEqual({ contatoDoTurno: CONTATO });
+    "shift with customer, agent option %s: the load receives ONLY the contact and does not carry anything (item 8)",
+    async (option) => {
+      await build(CONTACT, option);
+      expect(optionsOfLoad()).toEqual({ contatoDoTurno: CONTACT });
     },
   );
 
-  it("turno com cliente e opção LIGADA: a carga recebe o contato, a opção e a conversa", async () => {
-    await montar(CONTATO, true);
-    expect(opcoesDaCarga()).toEqual({ contatoDoTurno: CONTATO, noAtendimento: true, conversaDoTurno: "conv-1" });
+  it("shift with customer and option ON: the load receives the contact, the option and the conversation", async () => {
+    await build(CONTACT, true);
+    expect(optionsOfLoad()).toEqual({ contatoDoTurno: CONTACT, noAtendimento: true, conversaDoTurno: "conv-1" });
   });
 
-  it("ensaio sem cliente: nada é inventado, nem o contato na carga externa", async () => {
-    expect(await montar(null)).not.toHaveProperty("contatoDoTurno");
-    expect(opcoesDaCarga()).toEqual({});
+  it("test without a client: nothing is invented, not even contact with the external load", async () => {
+    expect(await build(null)).not.toHaveProperty("contatoDoTurno");
+    expect(optionsOfLoad()).toEqual({});
   });
 
-  it("ensaio sem cliente com a opção ligada: segue sem nada na carga (turno sem contato inalterado)", async () => {
-    await montar(null, true);
-    expect(opcoesDaCarga()).toEqual({});
+  it("test without client with the option turned on: continues with nothing in the load (shift without contact unchanged)", async () => {
+    await build(null, true);
+    expect(optionsOfLoad()).toEqual({});
   });
 
-  it("a carga recebe o tool_ids do agente — é ele que decide se abre rede (item 7)", async () => {
-    await montar(null);
-    expect(toolIdsDaCarga()).toEqual(["crm_query_external_data"]);
+  it("the load receives the tool_ids from the agent — it is he who decides whether to open the network (item 7)", async () => {
+    await build(null);
+    expect(toolIdsOfLoad()).toEqual(["crm_query_external_data"]);
   });
 });
 
-describe("runtime antigo: runAgent repassa o contato do turno", () => {
-  // A primeira importação de `lib/ai/runtime/agent` transforma um grafo grande;
-  // paga-se aqui com prazo próprio (ver `openrouter-base-url-em-todo-caminho`).
+describe("old runtime: runAgent forwards shift contact", () => {
+
+
   beforeAll(async () => {
     await import("@/lib/ai/runtime/agent");
   }, 120_000);
 
-  async function rodar(
+  async function runLocal(
     run: { contact_id: string | null; conversation_id: string | null },
-    conversa?: unknown,
-    configDoAgente?: unknown,
+    conversation?: unknown,
+    configDoAgent?: unknown,
   ) {
-    linhas = {
+    rows = {
       ai_agent_runs: {
         id: "run-1",
         organization_id: "org-1",
@@ -161,56 +161,56 @@ describe("runtime antigo: runAgent repassa o contato do turno", () => {
         id: "agente-1",
         organization_id: "org-1",
         created_by: null,
-        ...(configDoAgente !== undefined ? { config: configDoAgente } : {}),
+        ...(configDoAgent !== undefined ? { config: configDoAgent } : {}),
       },
-      ...(conversa !== undefined ? { conversations: conversa } : {}),
+      ...(conversation !== undefined ? { conversations: conversation } : {}),
     };
     const { runAgent } = await import("@/lib/ai/runtime/agent");
     return runAgent({ runId: "run-1", override: { sampleMessage: "oi" } });
   }
 
-  it("o contato da linha do run chega como contatoDoTurno", async () => {
-    await rodar({ contact_id: CONTATO, conversation_id: "conv-1" });
-    expect(entregue().contatoDoTurno).toBe(CONTATO);
+  it("the run line contact arrives as Shiftcontact", async () => {
+    await runLocal({ contact_id: CONTACT, conversation_id: "conv-1" });
+    expect(delivered().contatoDoTurno).toBe(CONTACT);
   });
 
-  // `toEqual`: só o valor booleano `true` em `ai_agents.config` liga a opção.
+
   it.each([
     ["sem config", undefined],
     ["config null", null],
     ["opção false", { mcp_externo_no_atendimento: false }],
     ["opção 'true' em texto", { mcp_externo_no_atendimento: "true" }],
     ["opção 1", { mcp_externo_no_atendimento: 1 }],
-  ])("turno de conversa sem a opção do agente (%s): a carga recebe SÓ o contato (item 8)", async (_c, config) => {
-    await rodar({ contact_id: CONTATO, conversation_id: "conv-1" }, undefined, config);
-    expect(opcoesDaCarga()).toEqual({ contatoDoTurno: CONTATO });
+  ])("conversation shift without the agent's option (%s): the load receives ONLY the contact (item 8)", async (c, config) => {
+    await runLocal({ contact_id: CONTACT, conversation_id: "conv-1" }, undefined, config);
+    expect(optionsOfLoad()).toEqual({ contatoDoTurno: CONTACT });
   });
 
-  it("turno de conversa com a opção LIGADA: a carga recebe o contato, a opção e a conversa", async () => {
-    await rodar({ contact_id: CONTATO, conversation_id: "conv-1" }, undefined, { mcp_externo_no_atendimento: true });
-    expect(opcoesDaCarga()).toEqual({ contatoDoTurno: CONTATO, noAtendimento: true, conversaDoTurno: "conv-1" });
+  it("talk shift with option ON: the payload receives the contact, the option and the conversation", async () => {
+    await runLocal({ contact_id: CONTACT, conversation_id: "conv-1" }, undefined, { mcp_externo_no_atendimento: true });
+    expect(optionsOfLoad()).toEqual({ contatoDoTurno: CONTACT, noAtendimento: true, conversaDoTurno: "conv-1" });
   });
 
-  it("linha sem contato: vale o dono da conversa", async () => {
-    await rodar({ contact_id: null, conversation_id: "conv-1" }, { contact_id: DONO_DA_CONVERSA });
-    expect(entregue().contatoDoTurno).toBe(DONO_DA_CONVERSA);
+  it("contactless line: the owner of the conversation counts", async () => {
+    await runLocal({ contact_id: null, conversation_id: "conv-1" }, { contact_id: OWNER_OF_CONVERSATION });
+    expect(delivered().contatoDoTurno).toBe(OWNER_OF_CONVERSATION);
   });
 
-  it("conversa sem contato nenhum: o turno não roda e nenhuma ferramenta é montada", async () => {
-    const r = await rodar({ contact_id: null, conversation_id: "conv-1" }, { contact_id: null });
+  it("conversation without any contact: the shift does not run and no tools are assembled", async () => {
+    const r = await runLocal({ contact_id: null, conversation_id: "conv-1" }, { contact_id: null });
     expect(r.status).toBe("failed");
     expect(r.error_code).toBe("turn_without_contact");
     expect(pickToolsFromMcp).not.toHaveBeenCalled();
   });
 
-  it("controle: ensaio sem conversa monta sem contatoDoTurno", async () => {
-    await rodar({ contact_id: null, conversation_id: null });
-    expect(entregue()).not.toHaveProperty("contatoDoTurno");
-    expect(opcoesDaCarga()).toEqual({});
+  it("control: rehearsal without conversation assembles without contactDoTurno", async () => {
+    await runLocal({ contact_id: null, conversation_id: null });
+    expect(delivered()).not.toHaveProperty("contatoDoTurno");
+    expect(optionsOfLoad()).toEqual({});
   });
 
-  it("a carga recebe o tool_ids da versão — é ele que decide se abre rede (item 7)", async () => {
-    await rodar({ contact_id: null, conversation_id: null });
-    expect(toolIdsDaCarga()).toEqual(["crm_query_external_data"]);
+  it("the load receives the tool_ids of the version — this is what decides whether to open the network (item 7)", async () => {
+    await runLocal({ contact_id: null, conversation_id: null });
+    expect(toolIdsOfLoad()).toEqual(["crm_query_external_data"]);
   });
 });

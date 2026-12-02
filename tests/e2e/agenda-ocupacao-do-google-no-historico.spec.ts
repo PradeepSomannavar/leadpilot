@@ -8,18 +8,18 @@ import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
 import { irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
 
-const RAIZ = path.resolve(__dirname, "../..");
-const TITULO_SIGILOSO = "Sessao de terapia QUARTA 15h consultorio";
-const EMAIL_DA_CONTA = "agenda-pessoal-qa@gmail.com";
+const root = path.resolve(__dirname, "../..");
+const TITULOSIGILOSO = "Sessao de terapia QUARTA 15h consultorio";
+const EMAILDAaccount = "agenda-pessoal-qa@gmail.com";
 
-interface Creds {
+interface credentials {
   password: string;
   org_id: string;
   users: Record<string, { id: string; email: string } | undefined>;
 }
 
-function lerCreds(): Creds {
-  return JSON.parse(fs.readFileSync(path.join(RAIZ, ".e2e-creds.json"), "utf8")) as Creds;
+function readcredentials(): credentials {
+  return JSON.parse(fs.readFileSync(path.join(root, ".e2e-creds.json"), "utf8")) as credentials;
 }
 
 function admin() {
@@ -27,56 +27,54 @@ function admin() {
   return createClient(c.url, c.serviceRole, { auth: { persistSession: false } });
 }
 
-async function entrar(page: Page, creds: Creds) {
-  const usuario = creds.users.manager!;
+async function signIn(page: Page, credentialsLocal1: credentials) {
+  const user = credentialsLocal1.users.manager!;
   await page.goto("/login");
-  await page.getByLabel(/e-?mail/i).fill(usuario.email);
-  await page.getByLabel(/senha/i).fill(creds.password);
+  await page.getByLabel(/e-?mail/i).fill(user.email);
+  await page.getByLabel(/senha/i).fill(credentialsLocal1.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
   await page.goto("/app/agenda");
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 25_000 });
 }
 
-async function instanteNoDia(page: Page, dia: string, hora: number): Promise<string> {
+async function instanteNoday(page: Page, day: string, hour: number): Promise<string> {
   return page.evaluate(
     ([d, h]) => {
-      const [ano, mes, diaDoMes] = (d as string).split("-").map(Number);
-      return new Date(ano!, mes! - 1, diaDoMes!, h as number, 0, 0, 0).toISOString();
+      const [year, month, dayDomonth] = (d as string).split("-").map(Number);
+      return new Date(year!, month! - 1, dayDomonth!, h as number, 0, 0, 0).toISOString();
     },
-    [dia, hora] as [string, number],
+    [day, hour] as [string, number],
   );
 }
 
-test("a ocupação do Google não oferece Remarcar nem Cancelar no histórico", async ({ page }) => {
-  // Duas cargas de página + duas navegações de semana + escrita no banco não
-  // cabem nos 30s do default quando a máquina está carregada.
+test("Google occupation does not offer Redial or Cancel in history", async ({ page }) => {
   test.setTimeout(120_000);
-  const creds = lerCreds();
-  const dono = creds.users.agent!;
+  const credentialsLocal1 = readcredentials();
+  const owner = credentialsLocal1.users.agent!;
   const db = admin();
-  await entrar(page, creds);
+  await signIn(page, credentialsLocal1);
 
-  const dias = await irParaASemanaSeguinte(page);
-  const alvo = dias[3]!;
+  const days = await irParaASemanaSeguinte(page);
+  const target = days[3]!;
 
-  const { data: conexao } = await db
+  const { data: connection } = await db
     .from("calendar_connections")
     .select("id")
-    .eq("organization_id", creds.org_id)
-    .eq("user_id", dono.id)
-    .eq("account_email", EMAIL_DA_CONTA)
+    .eq("organization_id", credentialsLocal1.org_id)
+    .eq("user_id", owner.id)
+    .eq("account_email", EMAILDAaccount)
     .maybeSingle();
-  const conexaoId =
-    (conexao as { id: string } | null)?.id ??
+  const connectionId =
+    (connection as { id: string } | null)?.id ??
     ((
       await db
         .from("calendar_connections")
         .insert({
-          organization_id: creds.org_id,
-          user_id: dono.id,
+          organization_id: credentialsLocal1.org_id,
+          user_id: owner.id,
           provider: "google_calendar",
-          account_email: EMAIL_DA_CONTA,
+          account_email: EMAILDAaccount,
           status: "healthy",
         } as never)
         .select("id")
@@ -86,69 +84,69 @@ test("a ocupação do Google não oferece Remarcar nem Cancelar no histórico", 
   await db
     .from("calendar_external_events")
     .delete()
-    .eq("organization_id", creds.org_id)
+    .eq("organization_id", credentialsLocal1.org_id)
     .eq("external_event_id", "qa-visual-historico");
-  const { data: evento, error } = await db
+  const { data: event, error: errorr } = await db
     .from("calendar_external_events")
     .insert({
-      organization_id: creds.org_id,
-      connection_id: conexaoId,
+      organization_id: credentialsLocal1.org_id,
+      connection_id: connectionId,
       external_calendar_id: "primary",
       external_event_id: "qa-visual-historico",
-      title: TITULO_SIGILOSO,
-      starts_at: await instanteNoDia(page, alvo, 15),
-      ends_at: await instanteNoDia(page, alvo, 16),
+      title: TITULOSIGILOSO,
+      starts_at: await instanteNoday(page, target, 15),
+      ends_at: await instanteNoday(page, target, 16),
       status: "confirmed",
       transparency: "opaque",
     } as never)
     .select("id")
     .single();
-  if (error) throw new Error(`calendar_external_events: ${error.message}`);
-  const eventoId = (evento as { id: string }).id;
+  if (errorr) throw new Error(`calendar_external_events: ${errorr.message}`);
+  const eventId = (event as { id: string }).id;
 
   await page.reload();
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 25_000 });
   await irParaASemanaSeguinte(page);
 
-  const linha = page.getByTestId(`linha-${eventoId}`);
-  const apareceNoHistorico = await linha.isVisible().catch(() => false);
+  const line = page.getByTestId(`linha-${eventId}`);
+  const appearsInHistory = await line.isVisible().catch(() => false);
 
   await page.screenshot({
-    path: path.join(RAIZ, "evidence/agenda-historico-nao-oferece-acao.png"),
+    path: path.join(root, "evidence/agenda-historico-nao-oferece-acao.png"),
   });
 
-  if (apareceNoHistorico) {
+  if (appearsInHistory) {
     await expect(
-      page.getByTestId(`cancelar-${eventoId}`),
+      page.getByTestId(`cancelar-${eventId}`),
       "«Cancelar» está habilitado numa ocupação do Google: o id é de " +
         "calendar_external_events e a rota DELETE procura em calendar_appointments",
     ).toBeDisabled();
     await expect(
-      page.getByTestId(`remarcar-${eventoId}`),
+      page.getByTestId(`remarcar-${eventId}`),
       "«Remarcar» está habilitado numa ocupação do Google — espelho somente-leitura",
     ).toBeDisabled();
   }
 
-  const { data: nosso } = await db
+  const { data: our } = await db
     .from("calendar_appointments")
     .select("id")
-    .eq("organization_id", creds.org_id)
+    .eq("organization_id", credentialsLocal1.org_id)
     .gte("starts_at", new Date().toISOString())
     .order("starts_at")
     .limit(1)
     .maybeSingle();
 
-  if (nosso) {
-    const idNosso = (nosso as { id: string }).id;
-    const linhaNossa = page.getByTestId(`linha-${idNosso}`);
-    if (await linhaNossa.isVisible().catch(() => false)) {
+  if (our) {
+    const idour = (our as { id: string }).id;
+    const lineour = page.getByTestId(`linha-${idour}`);
+    if (await lineour.isVisible().catch(() => false)) {
       await expect(
-        page.getByTestId(`cancelar-${idNosso}`),
+        page.getByTestId(`cancelar-${idour}`),
         "«Cancelar» ficou desabilitado num agendamento NOSSO — o conserto da " +
           "ocupação do Google não pode desligar a ação de quem tem ação",
       ).toBeEnabled();
       await expect(
-        page.getByTestId(`remarcar-${idNosso}`),
+        page.getByTestId(`remarcar-${idour}`),
         "«Remarcar» ficou desabilitado num agendamento NOSSO",
       ).toBeEnabled();
     }

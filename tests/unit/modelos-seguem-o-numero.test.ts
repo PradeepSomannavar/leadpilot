@@ -6,7 +6,7 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: log.warn, info: vi.fn(), error:
 import { savePartnerSession } from "@/lib/channels/connect";
 import { AVISO_MODELOS_FICARAM, AVISO_MODELOS_SAIRAM } from "@/lib/channels/modelos-de-outra-conta";
 
-interface Chamada {
+interface Call {
   tabela: string;
   op: "delete" | "update" | "insert";
   filtros: Array<[string, string, unknown]>;
@@ -14,59 +14,59 @@ interface Chamada {
   opcoes?: unknown;
 }
 
-let chamadas: Chamada[] = [];
-let erroDaLimpeza: { message: string } | null = null;
-let limpezaLanca = false;
-let erroDaGravacao: { message: string } | null = null;
-let apagadas = 0;
-let avisoJaAberto = false;
+let calls: Call[] = [];
+let errorOfCleanup: { message: string } | null = null;
+let cleanupLanca = false;
+let errorOfRecording: { message: string } | null = null;
+let deleted = 0;
+let noticeAlreadyOpen = false;
 let centralLanca = false;
 
-function adminDuble() {
+function adminDouble() {
   return {
-    from(tabela: string) {
-      const registrar = (op: Chamada["op"], extra: Partial<Chamada> = {}) => {
-        const c: Chamada = { tabela, op, filtros: [], ...extra };
-        chamadas.push(c);
-        const resultado = () => {
-          if (tabela === "meta_templates" && limpezaLanca) throw new Error("rede caiu");
-          if (tabela === "agent_inbox_items" && centralLanca) throw new Error("central fora");
-          if (tabela === "meta_templates") {
-            return { error: erroDaLimpeza, count: erroDaLimpeza ? null : apagadas };
+    from(table: string) {
+      const record = (op: Call["op"], extra: Partial<Call> = {}) => {
+        const c: Call = { tabela: table, op, filtros: [], ...extra };
+        calls.push(c);
+        const result = () => {
+          if (table === "meta_templates" && cleanupLanca) throw new Error("rede caiu");
+          if (table === "agent_inbox_items" && centralLanca) throw new Error("central fora");
+          if (table === "meta_templates") {
+            return { error: errorOfCleanup, count: errorOfCleanup ? null : deleted };
           }
-          return { error: tabela === "channel_sessions" ? erroDaGravacao : null };
+          return { error: table === "channel_sessions" ? errorOfRecording : null };
         };
-        const cadeia: Record<string, unknown> = {};
-        // `insert(...).select("id").single()`: a conexão nova devolve o id.
-        cadeia.select = () => cadeia;
-        cadeia.single = async () => ({ data: { id: "sessao-nova" }, error: null });
+        const chain: Record<string, unknown> = {};
+
+        chain.select = () => chain;
+        chain.single = async () => ({ data: { id: "sessao-nova" }, error: null });
         for (const m of ["eq", "neq"]) {
-          cadeia[m] = (coluna: string, valor: unknown) => {
-            c.filtros.push([m, coluna, valor]);
-            return cadeia;
+          chain[m] = (column: string, value: unknown) => {
+            c.filtros.push([m, column, value]);
+            return chain;
           };
         }
-        cadeia.then = (ok: (r: unknown) => unknown, falha: (e: unknown) => unknown) => {
+        chain.then = (ok: (r: unknown) => unknown, failure: (e: unknown) => unknown) => {
           try {
-            return Promise.resolve(resultado()).then(ok, falha);
+            return Promise.resolve(result()).then(ok, failure);
           } catch (e) {
-            return Promise.reject(e).then(ok, falha);
+            return Promise.reject(e).then(ok, failure);
           }
         };
-        return cadeia;
+        return chain;
       };
       return {
-        delete: (opcoes?: unknown) => registrar("delete", { opcoes }),
-        update: (linha: Record<string, unknown>) => registrar("update", { linha }),
-        insert: (linha: Record<string, unknown>) => registrar("insert", { linha }),
-        // `registrarAviso`: procura o aviso aberto antes de inserir.
+        delete: (options?: unknown) => record("delete", { opcoes: options }),
+        update: (row: Record<string, unknown>) => record("update", { linha: row }),
+        insert: (row: Record<string, unknown>) => record("insert", { linha: row }),
+
         select: () => {
-          const leitura: Record<string, unknown> = {
-            eq: () => leitura,
-            limit: () => leitura,
-            maybeSingle: async () => ({ data: avisoJaAberto ? { id: "aviso-1" } : null, error: null }),
+          const reading: Record<string, unknown> = {
+            eq: () => reading,
+            limit: () => reading,
+            maybeSingle: async () => ({ data: noticeAlreadyOpen ? { id: "aviso-1" } : null, error: null }),
           };
-          return leitura;
+          return reading;
         },
       };
     },
@@ -84,123 +84,123 @@ const BASE = {
 };
 
 beforeEach(() => {
-  chamadas = [];
-  erroDaLimpeza = null;
-  limpezaLanca = false;
-  erroDaGravacao = null;
-  apagadas = 0;
-  avisoJaAberto = false;
+  calls = [];
+  errorOfCleanup = null;
+  cleanupLanca = false;
+  errorOfRecording = null;
+  deleted = 0;
+  noticeAlreadyOpen = false;
   centralLanca = false;
   log.warn.mockClear();
 });
 
-const opsDe = (tabela: string) =>
-  chamadas.filter((c) => c.tabela === tabela).map((c) => c.op);
-const avisosInseridos = () =>
-  chamadas.filter((c) => c.tabela === "agent_inbox_items" && c.op === "insert").map((c) => c.linha);
+const opsOf = (table: string) =>
+  calls.filter((c) => c.tabela === table).map((c) => c.op);
+const noticesInserted = () =>
+  calls.filter((c) => c.tabela === "agent_inbox_items" && c.op === "insert").map((c) => c.linha);
 
-describe("conectar: os modelos seguem a conta, não a linha da conexão", () => {
-  it("⭐ reapontar a conexão existente apaga, DEPOIS de gravar, só os modelos de OUTRA conta desta conexão", async () => {
-    const r = await savePartnerSession(adminDuble(), { ...BASE, existingId: "sessao-1" });
+describe("connect: models follow the account, not the connection line", () => {
+  it("⭐ repointing the existing connection deletes, AFTER recording, only the models from ANOTHER account of this connection", async () => {
+    const r = await savePartnerSession(adminDouble(), { ...BASE, existingId: "sessao-1" });
 
     expect(r).toEqual({ error: null, id: "sessao-1" });
-    expect(chamadas.slice(0, 2).map((c) => `${c.op}:${c.tabela}`)).toEqual([
+    expect(calls.slice(0, 2).map((c) => `${c.op}:${c.tabela}`)).toEqual([
       "update:channel_sessions",
       "delete:meta_templates",
     ]);
-    expect(chamadas[1]?.filtros).toEqual([
+    expect(calls[1]?.filtros).toEqual([
       ["eq", "organization_id", "org-1"],
       ["eq", "channel_session_id", "sessao-1"],
       ["neq", "waba_id", "conta-nova"],
     ]);
   });
 
-  it("troca recusada (conta já ligada a outra conexão, limite do plano) não apaga nada: a conexão ficou onde estava", async () => {
-    erroDaGravacao = { message: "duplicate key value" };
-    const r = await savePartnerSession(adminDuble(), { ...BASE, existingId: "sessao-1" });
+  it("Refused exchange (account already linked to another connection, plan limit) does not delete anything: the connection stayed where it was", async () => {
+    errorOfRecording = { message: "duplicate key value" };
+    const r = await savePartnerSession(adminDouble(), { ...BASE, existingId: "sessao-1" });
 
     expect(r).toEqual({ error: "duplicate key value", id: null });
-    expect(chamadas.map((c) => `${c.op}:${c.tabela}`)).toEqual(["update:channel_sessions"]);
+    expect(calls.map((c) => `${c.op}:${c.tabela}`)).toEqual(["update:channel_sessions"]);
   });
 
-  it("conexão nova (sem linha anterior) não apaga nada — não há modelo de outra conta para tirar", async () => {
-    const r = await savePartnerSession(adminDuble(), { ...BASE, existingId: null });
+  it("new connection (without previous line) does not delete anything — there is no template for another account to remove", async () => {
+    const r = await savePartnerSession(adminDouble(), { ...BASE, existingId: null });
     expect(r).toEqual({ error: null, id: "sessao-nova" });
-    expect(chamadas.map((c) => `${c.op}:${c.tabela}`)).toEqual(["insert:channel_sessions"]);
+    expect(calls.map((c) => `${c.op}:${c.tabela}`)).toEqual(["insert:channel_sessions"]);
   });
 
-  it("vale também para a conexão pela conta da instalação (um clique)", async () => {
-    await savePartnerSession(adminDuble(), {
+  it("It also applies to connecting via the installation account (one click)", async () => {
+    await savePartnerSession(adminDouble(), {
       ...BASE,
       credencial: { tipo: "instalacao", profileId: "perfil-1" },
       existingId: "sessao-1",
     });
-    expect(chamadas[1]?.filtros).toContainEqual(["neq", "waba_id", "conta-nova"]);
+    expect(calls[1]?.filtros).toContainEqual(["neq", "waba_id", "conta-nova"]);
   });
 
-  it("a limpeza que falha (erro devolvido ou lançado) não impede a conexão — fica no log", async () => {
-    erroDaLimpeza = { message: "permission denied" };
-    const devolvido = await savePartnerSession(adminDuble(), { ...BASE, existingId: "sessao-1" });
-    expect(devolvido.error).toBeNull();
+  it("the cleanup that fails (error returned or thrown) does not prevent the connection — it stays in the log", async () => {
+    errorOfCleanup = { message: "permission denied" };
+    const returned = await savePartnerSession(adminDouble(), { ...BASE, existingId: "sessao-1" });
+    expect(returned.error).toBeNull();
 
-    erroDaLimpeza = null;
-    limpezaLanca = true;
-    const lancado = await savePartnerSession(adminDuble(), { ...BASE, existingId: "sessao-1" });
+    errorOfCleanup = null;
+    cleanupLanca = true;
+    const lancado = await savePartnerSession(adminDouble(), { ...BASE, existingId: "sessao-1" });
     expect(lancado.error).toBeNull();
 
-    expect(chamadas.filter((c) => c.op === "update")).toHaveLength(2);
+    expect(calls.filter((c) => c.op === "update")).toHaveLength(2);
     expect(log.warn).toHaveBeenCalledTimes(2);
   });
 
-  it("⭐ a limpeza que APAGOU linhas abre um aviso na Central, com a contagem, no momento da troca", async () => {
-    apagadas = 3;
-    await savePartnerSession(adminDuble(), { ...BASE, existingId: "sessao-1" });
+  it("⭐ cleaning that DELETED lines opens a notice in the Central, with the count, at the time of the change", async () => {
+    deleted = 3;
+    await savePartnerSession(adminDouble(), { ...BASE, existingId: "sessao-1" });
 
-    expect(chamadas.find((c) => c.op === "delete")?.opcoes).toEqual({ count: "exact" });
-    const avisos = avisosInseridos();
-    expect(avisos).toHaveLength(1);
-    expect(avisos[0]).toMatchObject({
+    expect(calls.find((c) => c.op === "delete")?.opcoes).toEqual({ count: "exact" });
+    const notices = noticesInserted();
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({
       organization_id: "org-1",
       kind: "channel_template_review",
       severity: "warn",
       title: AVISO_MODELOS_SAIRAM,
     });
-    expect(avisos[0]?.body).toContain("3 templates from the previous account left");
-    expect(avisos[0]?.body).toContain("Sync the current account's templates and choose again in the team notification, the Calendar reminder and the follow-up steps.");
+    expect(notices[0]?.body).toContain("3 templates from the previous account left");
+    expect(notices[0]?.body).toContain("Sync the current account's templates and choose again in the team notification, the Calendar reminder and the follow-up steps.");
   });
 
-  it("reconectar na mesma conta (zero linhas apagadas) não abre aviso nenhum", async () => {
-    apagadas = 0;
-    await savePartnerSession(adminDuble(), { ...BASE, existingId: "sessao-1" });
-    expect(avisosInseridos()).toEqual([]);
+  it("reconnecting to the same account (zero deleted lines) does not generate any warning", async () => {
+    deleted = 0;
+    await savePartnerSession(adminDouble(), { ...BASE, existingId: "sessao-1" });
+    expect(noticesInserted()).toEqual([]);
   });
 
-  it("com o aviso ainda aberto, a segunda troca não abre outro: é UM item", async () => {
-    apagadas = 2;
-    avisoJaAberto = true;
-    await savePartnerSession(adminDuble(), { ...BASE, existingId: "sessao-1" });
-    expect(avisosInseridos()).toEqual([]);
+  it("with the notice still open, the second exchange does not open another one: it is ONE item", async () => {
+    deleted = 2;
+    noticeAlreadyOpen = true;
+    await savePartnerSession(adminDouble(), { ...BASE, existingId: "sessao-1" });
+    expect(noticesInserted()).toEqual([]);
   });
 
-  it("⭐ a limpeza que falhou também avisa na Central: não fica só no log", async () => {
-    // A mensagem é a do gatilho da Agenda, medida em
+  it("⭐ failed cleaning also notifies you in the Central: it doesn’t just stay in the log", async () => {
+
     // tests/invariants/modelo-de-outra-conta-e-o-servico-da-agenda.test.ts.
-    erroDaLimpeza = { message: "service_configuration_invalid" };
-    const r = await savePartnerSession(adminDuble(), { ...BASE, existingId: "sessao-1" });
+    errorOfCleanup = { message: "service_configuration_invalid" };
+    const r = await savePartnerSession(adminDouble(), { ...BASE, existingId: "sessao-1" });
 
     expect(r.error).toBeNull();
-    const avisos = avisosInseridos();
-    expect(avisos).toHaveLength(1);
-    expect(avisos[0]).toMatchObject({ title: AVISO_MODELOS_FICARAM, severity: "warn" });
-    expect(avisos[0]?.body).toContain("If there's an active Calendar service without hours or without a valid professional, fix it first:");
+    const notices = noticesInserted();
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({ title: AVISO_MODELOS_FICARAM, severity: "warn" });
+    expect(notices[0]?.body).toContain("If there's an active Calendar service without hours or without a valid professional, fix it first:");
   });
 
-  it("a limpeza que passou fecha o aviso de falha daquela organização", async () => {
-    await savePartnerSession(adminDuble(), { ...BASE, existingId: "sessao-1" });
+  it("the cleanup that passed closes the failure warning for that organization", async () => {
+    await savePartnerSession(adminDouble(), { ...BASE, existingId: "sessao-1" });
 
-    const fechamento = chamadas.find((c) => c.tabela === "agent_inbox_items" && c.op === "update");
-    expect(fechamento?.linha).toMatchObject({ status: "resolved" });
-    expect(fechamento?.filtros).toEqual([
+    const closing = calls.find((c) => c.tabela === "agent_inbox_items" && c.op === "update");
+    expect(closing?.linha).toMatchObject({ status: "resolved" });
+    expect(closing?.filtros).toEqual([
       ["eq", "organization_id", "org-1"],
       ["eq", "kind", "channel_template_review"],
       ["eq", "title", AVISO_MODELOS_FICARAM],
@@ -208,19 +208,19 @@ describe("conectar: os modelos seguem a conta, não a linha da conexão", () => 
     ]);
   });
 
-  it("a limpeza que falhou não fecha aviso nenhum", async () => {
-    erroDaLimpeza = { message: "service_configuration_invalid" };
-    await savePartnerSession(adminDuble(), { ...BASE, existingId: "sessao-1" });
-    expect(opsDe("agent_inbox_items")).toEqual(["insert"]);
+  it("the failed cleaning does not close any warning", async () => {
+    errorOfCleanup = { message: "service_configuration_invalid" };
+    await savePartnerSession(adminDouble(), { ...BASE, existingId: "sessao-1" });
+    expect(opsOf("agent_inbox_items")).toEqual(["insert"]);
   });
 
-  it("Central fora do ar depois da limpeza não vira aviso de limpeza falha nem derruba a conexão", async () => {
-    apagadas = 2;
+  it("Central down after cleaning does not become a cleaning failure warning or disconnects the connection", async () => {
+    deleted = 2;
     centralLanca = true;
-    const r = await savePartnerSession(adminDuble(), { ...BASE, existingId: "sessao-1" });
+    const r = await savePartnerSession(adminDouble(), { ...BASE, existingId: "sessao-1" });
 
     expect(r).toEqual({ error: null, id: "sessao-1" });
-    expect(avisosInseridos().filter((a) => a?.title === AVISO_MODELOS_FICARAM)).toEqual([]);
+    expect(noticesInserted().filter((a) => a?.title === AVISO_MODELOS_FICARAM)).toEqual([]);
     expect(log.warn).toHaveBeenCalled();
   });
 });

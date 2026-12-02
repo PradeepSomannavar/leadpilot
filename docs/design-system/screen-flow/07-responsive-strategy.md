@@ -8,189 +8,189 @@ date: 2026-04-28
 
 # 07 — Responsive Strategy
 
-> Como cada superfície responde a cada breakpoint. **O atendente no celular é superfície de primeira classe**: o app instalado é a PWA do mesmo Next.js, nas mesmas rotas `/app` ([ADR-0006](../../adr/0006-app-no-celular-e-a-pwa-do-mesmo-next.md)). Configuração pesada continua desenhada para tela grande, mas nunca bloqueada no celular.
+> How each surface responds to each breakpoint. **The attendant on the cell phone is a first class surface**: the app installed is the PWA of the same Next.js, on the same routes `/app` ([ADR-0006](../../adr/0006-app-no-celular-e-a-pwa-do-mesmo-next.md)). Heavy configuration remains designed for the large screen, but never locked on the cell phone.
 >
-> *Até 20/10/2026 esta linha dizia que mobile não era foco e que o celular seria só leitura/resposta rápida em algumas telas. A ADR-0006 trocou essa premissa; os princípios abaixo continuam valendo.*
+> *Until 10/20/2026 this line said that mobile was not the focus and that the cell phone would only be read/quick response on some screens. ADR-0006 changed this premise; The principles below continue to apply.*
 
-## Breakpoints canônicos
+## Canonical breakpoints
 
-| Token     | Largura     | Uso primário                                                                                                 |
+| Token | Width | Primary use |
 | --------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `desktop` | ≥1280px     | **default** — design otimizado                                                                               |
-| `laptop`  | 1024–1279px | aceito sem degradação grave                                                                                  |
-| `tablet`  | 768–1023px  | "stacked" — layouts mudam                                                                                    |
-| `mobile`  | 360–767px   | atendente no celular (app instalado): atende de ponta a ponta; configuração pesada adaptada, nunca bloqueada |
+| `desktop` | ≥1280px | **default** — optimized design |
+| `laptop` | 1024–1279px | accepted without serious degradation |
+| `tablet` | 768–1023px | "stacked" — layouts change |
+| `mobile` | 360–767px | cell phone attendant (app installed): provides end-to-end service; adapted heavy configuration, never blocked |
 
-Tailwind: `lg:` ≥1024, `xl:` ≥1280, `2xl:` ≥1536. Para um ponto de corte próprio
-de tablet, declare `--breakpoint-<nome>` no `@theme inline` de `app/globals.css`
-(no Tailwind 4 não há mais `screens` em config JS).
+Tailwind: `lg:` ≥1024, `xl:` ≥1280, `2xl:` ≥1536. For your own cutoff point
+tablet, declare `--breakpoint-<nome>` on `@theme inline` of `app/globals.css`
+(in Tailwind 4 there is no longer `screens` in JS config).
 
-## Princípios
+## Principles
 
-1. **Desktop-first** no Tailwind (classes default são desktop; sobreescritas via `max-md:` etc) — invertido do default Tailwind por convicção; reflete uso real.
-2. **`100dvh` em vez de `100vh`** sempre que altura cheia (Safari iOS — Sub-PRD 04 §3.10).
-3. **`safe-area-inset-bottom`** em qualquer composer ou bottom-bar (notch).
-4. **Tap targets ≥44×44px** em mobile (Apple HIG); ≥40px em touch laptop.
-5. **Drag-drop não suportado em mobile** no MVP — Kanban vira read-only com tap-menu pra mover.
-6. **Cross-tenant features (super-admin) não otimizam pra mobile** — operação BPO assume desktop sempre.
+1. **Desktop-first** in Tailwind (default classes are desktop; overwritten via `max-md:` etc) — inverted from default Tailwind by conviction; reflects actual usage.
+2. **`100dvh` instead of `100vh`** whenever full height (Safari iOS — Sub-PRD 04 §3.10).
+3. **`safe-area-inset-bottom`** in any composer or bottom-bar (notch).
+4. **Tap targets ≥44×44px** on mobile (Apple HIG); ≥40px on touch laptop.
+5. **Drag-drop not supported on mobile** in MVP — Kanban becomes read-only with tap-menu to move.
+6. **Cross-tenant features (super-admin) do not optimize for mobile** — BPO operation always assumes desktop.
 
-### O que destes princípios está EM CÓDIGO
+### What of these principles is IN CODE
 
-Este documento é de 28/04/2026 e passou a maior parte da vida sendo intenção: em
-05/10/2026 os princípios 2 e 3 tinham **zero** ocorrências no repositório. A
-entrega daquela data os implementou. Como número em documento envelhece e
-comando não, cada linha abaixo vem com o jeito de reconferir:
+This document is dated 04/28/2026 and has spent most of its life being intended: in
+10/05/2026 principles 2 and 3 had **zero** occurrences in the repository. A
+delivery of that date implemented them. As a document number ages and
+command no, each line below comes with the way to reconfirm:
 
-| #   | Estado                                                                                                                                                                                                | Como reconferir                                                                                           |
+| # | Status | How to reconfirm |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 1   | **Não cumprido, e o código discorda do papel.** O padrão real é mobile-first (`sm:`/`md:` sobrescrevendo o default); `max-md:` aparece em um punhado de lugares                                       | `grep -rlE '\b(sm\|md\|lg):' app components \| wc -l` contra `grep -rl 'max-md:' app components \| wc -l` |
-| 2   | Cumprido na CASCA (`<body>`, `AppShell`, `Sidebar`) e nas telas de altura fixa. Telas soltas ainda usam `vh`                                                                                          | `grep -rn 'h-screen\|100vh' app components --include='*.tsx'`                                             |
-| 3   | Cumprido pelo contrato de `lib/ui/rodape-ocupado.tsx` e pelo `viewportFit: "cover"` de `app/layout.tsx` — **sem aquela chave, `env(safe-area-inset-*)` devolve zero e o CSS fica escrito sem efeito** | `grep -rn 'safe-area-inset' app components lib`                                                           |
-| 4   | Cumprido na casca e nas quatro superfícies de celular. Medição por tela, com a lista do que sobra e por quê, em `evidence/celular-quase-nativo-20261005/LEIA.md`                                      | `pnpm playwright test tests/e2e/celular-cabe-na-tela.spec.ts`                                             |
-| 5   | **NÃO cumprido, por decisão** — ver abaixo                                                                                                                                                            | `grep -rn 'hello-pangea' components/kanban`                                                               |
-| 6   | Cumprido: `/admin/**` ficou fora do escopo da entrega                                                                                                                                                 | —                                                                                                         |
+| 1 | **Not met, and the code disagrees with the paper.** The actual default is mobile-first (`sm:`/`md:` overriding the default); `max-md:` appears in a handful of places | `grep -rlE '\b(sm\|md\|lg):' app components \| wc -l` vs `grep -rl 'max-md:' app components \| wc -l` |
+| 2 | Complied with CASCA (`<body>`, `AppShell`, `Sidebar`) and fixed height screens. Loose screens still use `vh` | `grep -rn 'h-screen\|100vh' app components --include='*.tsx'` |
+| 3 | Fulfilled by the contract of `lib/ui/rodape-ocupado.tsx` and the `viewportFit: "cover"` of `app/layout.tsx` — **without that key, `env(safe-area-inset-*)` returns zero and the CSS is written without effect** | `grep -rn 'safe-area-inset' app components lib` |
+| 4 | Fulfilled on the shell and on the four cell surfaces. Measurement per screen, with a list of what is left and why, at `evidence/celular-quase-nativo-20261005/LEIA.md` | `pnpm playwright test tests/e2e/celular-cabe-na-tela.spec.ts` |
+| 5 | **NOT fulfilled, by decision** — see below | `grep -rn 'hello-pangea' components/kanban` |
+| 6 | Fulfilled: `/admin/**` was outside the scope of delivery | — |
 
-**Por que o princípio 5 não foi cumprido.** Ele manda desligar o arraste no
-celular e pôr um "Mover para…" no lugar. O menu existe (`BulkActionBar`), mas
-chegava a ele pela caixa de seleção do card — que era `opacity-0
-group-hover:opacity-100`, e **no toque o hover nunca acontece**. Desligar o
-arraste antes de consertar isso fecharia a única forma de mover um card no
-celular. A caixa passou a aparecer em `pointer-coarse`, e o arraste continua
-ligado: a biblioteca já exige toque longo para iniciá-lo, então ele não disputa
-o gesto de rolagem. Desligá-lo agora é escolha disponível, não mais obrigatória.
+**Because principle 5 was not fulfilled.** He orders the drag to be turned off in the
+cell phone and put a "Move to…" in place. The menu exists (`BulkActionBar`), but
+it reached him through the card's selection box — which was `opacity-0
+group-hover:opacity-100`, and **on touch the hover never happens**. Turn off the
+drag before fixing this would close the only way to move a card in the
+cell phone. The box now appears at `pointer-coarse`, and the dragging continues
+ligado: the library already requires a long press to start it, so it doesn't compete
+the scroll gesture. Turning it off is now an available choice, no longer mandatory.
 
-**O princípio 4 das Regras universais (`@media (hover: hover)`) é cumprido pelo
-framework, não por nós.** O Tailwind 4 define o variant `hover` como `&:hover`
-dentro de `@media (hover: hover)` — conferido na fonte do pacote. Escrever a
-guarda à mão seria repetir o que já acontece.
+**Principle 4 of the Universal Rules (`@media (hover: hover)`) is fulfilled by
+framework, not by us.** Tailwind 4 defines variant `hover` as `&:hover`
+inside `@media (hover: hover)` — checked from the package source. Write to
+Keeping it handy would be repeating what already happens.
 
-## Por superfície
+## Per surface
 
 ### Inbox (Sub-PRD 04 §3.6)
 
-| Breakpoint | Layout                                                                         | Comportamento                                                                                                                |
+| Breakpoint | Layout | Behavior |
 | ---------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| desktop    | 3 colunas: 320px / fluida / 360px                                              | divisor arrastável; tudo visível simultaneamente                                                                             |
-| laptop     | 3 colunas: 280px / fluida / 320px                                              | leve compressão; sem perder feature                                                                                          |
-| tablet     | 2 rotas: `/app/inbox` (lista) e `/app/inbox/[id]` (thread + drawer side panel) | clique na conversation navega; back arrow volta pra lista                                                                    |
-| mobile     | 2 rotas idênticas ao tablet                                                    | side panel vira **bottom sheet** (decisão preferida pelo Sub-PRD 04 §9 entry 7); `<CRMSidePanel>` aberto via FAB ou swipe-up |
+| desktop | 3 columns: 320px / fluid / 360px | draggable divider; everything visible simultaneously |
+| laptop | 3 columns: 280px / fluid / 320px | light compression; without losing feature |
+| tablet | 2 routes: `/app/inbox` (list) and `/app/inbox/[id]` (thread + drawer side panel) | click on the conversation navigate; back arrow back to list |
+| mobile | 2 routes identical to the tablet | side panel becomes **bottom sheet** (preferred decision by Sub-PRD 04 §9 entry 7); `<CRMSidePanel>` opened via FAB or swipe-up |
 
-**Decisão UX**: side panel em mobile vira **bottom sheet** com 3 stops (peek 80px / metade 50% / cheio 100dvh) — melhor que drawer lateral pra preservar contexto da thread.
+**UX decision**: side panel on mobile becomes **bottom sheet** with 3 stops (peek 80px / half 50% / full 100dvh) — better than a side drawer to preserve thread context.
 
 ### Kanban (Sub-PRD 04 §3.1)
 
-| Breakpoint | Layout                                                              | Comportamento                                                                              |
+| Breakpoint | Layout | Behavior |
 | ---------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| desktop    | colunas lado-a-lado, scroll horizontal se >5 stages                 | drag-drop fluido                                                                           |
-| laptop     | idem, possivelmente 1 coluna a menos visível                        | scroll horizontal natural                                                                  |
-| tablet     | scroll horizontal com snap por coluna                               | tap em card abre detail; long-press → menu "Mover pra…"                                    |
-| mobile     | **swipe horizontal com snap** — a segunda das duas opções previstas | drag-drop continua ligado (ver o princípio 5 acima); mover também pelo tap-menu da seleção |
+| desktop | side-by-side columns, horizontal scroll if >5 stages | fluid drag-drop |
+| laptop | ditto, possibly 1 less visible column | natural horizontal scroll |
+| tablet | horizontal scroll with column snap | tap on card opens detail; long-press → menu "Move to…" |
+| mobile | **horizontal swipe with snap** — the second of the two options provided | drag-drop remains on (see principle 5 above); also move via the selection tap-menu |
 
-> **Construído em 05/10/2026, e foi a segunda opção da linha acima.** A coluna
-> passa a `85vw` com `snap-center`, e o quadro ganha `snap-x snap-mandatory`
-> abaixo de `md`. Com os 320px fixos de antes, numa tela de 360px a coluna
-> ocupava 89% da largura e a seguinte aparecia como uma fatia de poucos pixels:
-> o quadro parecia cortado em vez de rolável. A lista vertical empilhada foi
-> descartada porque ela apaga a metáfora do funil — etapas lado a lado é o que
-> faz um quadro ser quadro.
+> **Built on 10/05/2026, and was the second option in the line above.** The column
+> becomes `85vw` with `snap-center`, and the board gains `snap-x snap-mandatory`
+> below `md`. With the fixed 320px from before, on a 360px screen the column
+> occupied 89% of the width and the following appeared as a slice of a few pixels:
+> the frame looked cropped instead of scrollable. The vertical stacked list was
+> discarded because it erases the pipeline metaphor — steps side by side is what
+> makes a painting a painting.
 
 ### Customer 360 (`/app/contacts/[id]`)
 
-| Breakpoint | Layout                                                                                                                       |
+| Breakpoint | Layout |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| desktop    | 2 colunas: header full-width; depois 60% timeline + 40% sidebar (orders, conversations, consent)                             |
-| laptop     | idem                                                                                                                         |
-| tablet     | 1 coluna empilhada; sidebar vira accordion abaixo da timeline                                                                |
-| mobile     | bottom sheet pro Customer 360 quando aberto a partir da inbox; rota dedicada `/app/contacts/[id]` é página inteira empilhada |
+| desktop | 2 columns: full-width header; then 60% timeline + 40% sidebar (orders, conversations, consent) |
+| laptop | ditto |
+| tablet | 1 stacked column; sidebar becomes an accordion below the timeline |
+| mobile | bottom sheet for Customer 360 when opened from inbox; dedicated route `/app/contacts/[id]` is full page stacked |
 
 ### Pipelines list / settings
 
-| Breakpoint       | Layout                                                                |
+| Breakpoint | Layout |
 | ---------------- | --------------------------------------------------------------------- |
-| desktop / laptop | tabela cheia com todas as colunas                                     |
-| tablet           | colunas críticas (nome, vocabulary, leads count); resto em expand row |
-| mobile           | cards empilhados (1 pipeline por card)                                |
+| desktop/laptop | full table with all columns |
+| tablet | critical columns (name, vocabulary, leads count); remainder in expand row |
+| mobile | stacked cards (1 pipeline per card) |
 
 ### Audit log
 
-| Breakpoint       | Layout                                                          |
+| Breakpoint | Layout |
 | ---------------- | --------------------------------------------------------------- |
-| desktop / laptop | tabela com filtros laterais                                     |
-| tablet           | filtros viram top-bar collapsible; tabela com scroll horizontal |
-| mobile           | lista de cards (1 entrada por card); detail full-screen         |
+| desktop/laptop | table with side filters |
+| tablet | filters become collapsible top-bar; table with horizontal scroll |
+| mobile | card list (1 entry per card); detail full-screen |
 
 ### LGPD requests
 
-| Breakpoint       | Layout                                            |
+| Breakpoint | Layout |
 | ---------------- | ------------------------------------------------- |
-| desktop / laptop | lista + detail side-by-side opcional (split view) |
-| tablet / mobile  | navegação rota-a-rota; detail full screen         |
+| desktop/laptop | list + optional detail side-by-side (split view) |
+| tablet/mobile | route-by-route navigation; detail full screen |
 
 ### Super-admin (`/admin/*`)
 
-**Mobile**: degradado intencionalmente. Mostra banner amber: "Plataforma otimizada pra desktop. Algumas ações estão desabilitadas." — operadora sabe que precisa de laptop pra triagem séria.
+**Mobile**: Intentionally degraded. Shows amber banner: "Platform optimized for desktop. Some actions are disabled." — operator knows he needs a laptop for serious screening.
 
-| Breakpoint       | Comportamento                                                                                                                                                         |
+| Breakpoint | Behavior |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| desktop / laptop | full feature                                                                                                                                                          |
-| tablet           | layouts colapsam mas operação possível                                                                                                                                |
-| mobile           | **read-only**: dashboard, alerts, listas; bloqueio em mutações destrutivas (criar tenant, impersonate, reassign batch); inbox cross-tenant funciona como inbox normal |
+| desktop/laptop | full feature |
+| tablet | layouts collapse but operation possible |
+| mobile | **read-only**: dashboard, alerts, lists; blocking destructive mutations (create tenant, impersonate, reassign batch); cross-tenant inbox works like normal inbox |
 
 ### Onboarding
 
-| Breakpoint       | Comportamento                                        |
+| Breakpoint | Behavior |
 | ---------------- | ---------------------------------------------------- |
-| desktop / laptop | wizard 50% width centrado; sidebar com stepper       |
-| tablet           | wizard 80% width; stepper top bar                    |
-| mobile           | wizard full-width; stepper colapsa em "Passo 2 de 5" |
+| desktop/laptop | wizard 50% width centered; sidebar with stepper |
+| tablet | wizard 80% width; stepper top bar |
+| mobile | full-width wizard; stepper collapses in "Step 2 of 5" |
 
-QR code pra connect-whatsapp em mobile: tamanho fixo 280×280 e instrução "abra WhatsApp em outro celular" — não se conecta consigo mesmo.
+QR code to connect-whatsapp on mobile: fixed size 280×280 and instruction "open WhatsApp on another cell phone" — does not connect to itself.
 
-## Componentes específicos
+## Specific components
 
 ### `<ComposerBar>` (Sub-PRD 04 §3.6)
 
-- Desktop: textarea auto-resize 1–6 linhas; toolbar inline (paperclip, emoji, send, quick-replies)
-- Tablet/Mobile: textarea 1–4 linhas; toolbar reduzida; emoji picker em bottom sheet
-- `safe-area-inset-bottom` sempre
-- Não coberto por teclado virtual: usar `position: sticky` + scroll manual da thread
+- Desktop: textarea auto-resize 1–6 lines; inline toolbar (paperclip, emoji, send, quick-replies)
+- Tablet/Mobile: textarea 1–4 lines; reduced toolbar; emoji picker in bottom sheet
+- `safe-area-inset-bottom` always
+- Not covered by virtual keyboard: use `position: sticky` + manual thread scroll
 
 ### `<KanbanCard>`
 
-- Desktop: 280–320px de largura, todas as info visíveis
+- Desktop: 280–320px wide, all info visible
 - Tablet: 240px
-- Mobile: 100% width na lista vertical OU 85vw com snap no swipe horizontal
+- Mobile: 100% width in vertical list OR 85vw with snap in horizontal swipe
 
 ### `<CRMSidePanel>`
 
-- Desktop: 360px fixa
-- Tablet: drawer lateral 70vw
+- Desktop: 360px fixed
+- Tablet: 70vw side drawer
 - Mobile: bottom sheet 3-stops
 
 ### Toasts/Notifications
 
-- Desktop: bottom-right, max 3 visíveis
-- Mobile: bottom-center, full-width com `safe-area-inset-bottom`
+- Desktop: bottom-right, max 3 visible
+- Mobile: bottom-center, full-width with `safe-area-inset-bottom`
 
 ### Modal/Dialog
 
 - Desktop: centered, max-width 560px
-- Tablet/Mobile: full-screen modal com header back arrow
+- Tablet/Mobile: full-screen modal with header back arrow
 
-## Regras universais
+## Universal rules
 
-1. **Imagens em mensagens** sempre `max-width: 100%`, mantendo aspect ratio
-2. **Mídia preview** clicável → lightbox full-screen
-3. **Foco visível** sempre (`focus-visible:ring-2 ring-sage-500`)
-4. **Hover states** apenas com `@media (hover: hover)` (não em touch)
-5. **Atalhos de teclado** invisíveis em mobile (não confunde)
+1. **Images in messages** always `max-width: 100%`, maintaining aspect ratio
+2. **Media preview** clickable → full-screen lightbox
+3. **Focus visible** always (`focus-visible:ring-2 ring-sage-500`)
+4. **Hover states** only with `@media (hover: hover)` (not on touch)
+5. **Keyboard shortcuts** invisible on mobile (not confusing)
 
-## Testes visuais obrigatórios
+## Mandatory visual tests
 
-- iPhone 14 Safari (mobile referência)
-- iPad Air Safari (tablet referência)
-- MacBook Air 13" Chrome (laptop referência)
-- 27" desktop Chrome (desktop referência)
-- Pixel 7 Chrome (Android touch referência)
+- iPhone 14 Safari (mobile reference)
+- iPad Air Safari (reference tablet)
+- MacBook Air 13" Chrome (reference laptop)
+- 27" Chrome desktop (reference desktop)
+- Pixel 7 Chrome (Android touch reference)
 
-Capturas de cada superfície em cada breakpoint vão pra Storybook (Fase 1.5).
+Captures of each surface at each breakpoint go to Storybook (Phase 1.5).

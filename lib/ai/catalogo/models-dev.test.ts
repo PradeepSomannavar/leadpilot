@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { sincronizarModelosNativos, traduzirCatalogoNativo } from "./models-dev";
 
-function modelo(id: string) {
+function model(id: string) {
   return {
     id,
     name: id,
@@ -13,18 +13,18 @@ function modelo(id: string) {
   };
 }
 
-function resposta() {
+function response() {
   return {
-    openai: { models: { "gpt-6.1-terra": modelo("gpt-6.1-terra") } },
-    anthropic: { models: { "claude-opus-5-5": modelo("claude-opus-5-5") } },
+    openai: { models: { "gpt-6.1-terra": model("gpt-6.1-terra") } },
+    anthropic: { models: { "claude-opus-5-5": model("claude-opus-5-5") } },
   };
 }
 
-describe("descoberta de modelos nativos", () => {
-  it("preserva IDs nativos e traduz preço por milhão, ferramentas e visão", () => {
-    const linhas = traduzirCatalogoNativo(resposta());
-    expect(linhas).toHaveLength(2);
-    expect(linhas[0]).toMatchObject({
+describe("native model discovery", () => {
+  it("preserves native IDs and translates per-million pricing, tools and vision", () => {
+    const rows = traduzirCatalogoNativo(response());
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
       provider: "openai",
       model_id: "gpt-6.1-terra",
       source: "models.dev",
@@ -34,39 +34,39 @@ describe("descoberta de modelos nativos", () => {
       supports_tools: true,
       supports_vision: true,
     });
-    expect(linhas[1]).toMatchObject({ provider: "anthropic", model_id: "claude-opus-5-5" });
+    expect(rows[1]).toMatchObject({ provider: "anthropic", model_id: "claude-opus-5-5" });
   });
 
-  it("não publica aposentados, modelos sem ferramentas nem saídas de imagem/áudio", () => {
-    const r = resposta();
+  it("does not publish retired models, models without tools, or image/audio outputs", () => {
+    const r = response();
     r.openai.models["gpt-6.1-terra"].tool_call = false;
     r.anthropic.models["claude-opus-5-5"].modalities.output = ["audio"];
     expect(traduzirCatalogoNativo(r)).toEqual([]);
     expect(
       traduzirCatalogoNativo({
-        ...resposta(),
-        openai: { models: { aposentado: { ...modelo("aposentado"), status: "deprecated" } } },
+        ...response(),
+        openai: { models: { aposentado: { ...model("aposentado"), status: "deprecated" } } },
       }).map((m) => m.provider),
     ).toEqual(["anthropic"]);
   });
 
-  it("modelo de tempo real (voz) não entra, mesmo com texto e ferramentas", () => {
-    const r = resposta();
+  it("realtime voice models are excluded even with text and tools", () => {
+    const r = response();
     expect(
       traduzirCatalogoNativo({
         ...r,
         openai: {
           models: {
             ...r.openai.models,
-            "gpt-realtime-2.1": { ...modelo("gpt-realtime-2.1"), type: "realtime" },
+            "gpt-realtime-2.1": { ...model("gpt-realtime-2.1"), type: "realtime" },
           },
         },
       }).map((m) => m.model_id),
     ).toEqual(["gpt-6.1-terra", "claude-opus-5-5"]);
   });
 
-  it("modelo de imagem com contexto zero não impede descobrir modelos de conversa", () => {
-    const r = resposta();
+  it("a zero-context image model does not prevent conversation-model discovery", () => {
+    const r = response();
     expect(
       traduzirCatalogoNativo({
         ...r,
@@ -74,7 +74,7 @@ describe("descoberta de modelos nativos", () => {
           models: {
             ...r.openai.models,
             imagem: {
-              ...modelo("imagem"),
+              ...model("imagem"),
               tool_call: false,
               modalities: { input: ["text"], output: ["image"] },
               limit: { context: 0 },
@@ -85,12 +85,12 @@ describe("descoberta de modelos nativos", () => {
     ).toHaveLength(2);
   });
 
-  it("preço ausente é desconhecido; preço zero permanece zero", () => {
-    const r = resposta();
+  it("absent price is unknown; zero price remains zero", () => {
+    const r = response();
     expect(
       traduzirCatalogoNativo({
         ...r,
-        openai: { models: { novo: { ...modelo("novo"), cost: undefined } } },
+        openai: { models: { novo: { ...model("novo"), cost: undefined } } },
       })[0]?.input_price_per_million_cents,
     ).toBeNull();
     r.openai.models["gpt-6.1-terra"].cost.input = 0;
@@ -99,27 +99,27 @@ describe("descoberta de modelos nativos", () => {
 
   it.each([
     {},
-    { ...resposta(), anthropic: undefined },
-    { ...resposta(), openai: { models: { trocado: modelo("outro") } } },
-    { ...resposta(), openai: { models: { novo: { ...modelo("novo"), cost: { input: -1 } } } } },
-  ])("recusa resposta inválida inteira antes de gravar (%#)", async (r) => {
+    { ...response(), anthropic: undefined },
+    { ...response(), openai: { models: { trocado: model("outro") } } },
+    { ...response(), openai: { models: { novo: { ...model("novo"), cost: { input: -1 } } } } },
+  ])("rejects the entire invalid response before writing (%#)", async (r) => {
     const from = vi.fn();
     await expect(sincronizarModelosNativos({ from } as never, async () => r)).rejects.toThrow();
     expect(from).not.toHaveBeenCalled();
   });
 
-  it("recusa fonte vazia ou sem modelos utilizáveis de um dos fabricantes", async () => {
+  it("rejects an empty source or a vendor without usable models", async () => {
     const from = vi.fn();
     await expect(
       sincronizarModelosNativos({ from } as never, async () => ({
-        ...resposta(),
+        ...response(),
         openai: { models: {} },
       })),
     ).rejects.toThrow("catalogo_nativo_vazio");
     expect(from).not.toHaveBeenCalled();
   });
 
-  it("adiciona sem sobrescrever curadoria, não ressuscita depreciados e repetir não duplica", async () => {
+  it("adds without overwriting curation or resurrecting deprecated models; retries do not duplicate", async () => {
     const manual = {
       provider: "openai",
       model_id: "gpt-6.1-terra",
@@ -127,36 +127,36 @@ describe("descoberta de modelos nativos", () => {
       deprecated_at: "2026-01-01",
       display_name: "Escolha manual",
     };
-    const linhas = new Map([[`${manual.provider}/${manual.model_id}`, manual]]);
-    const upsert = vi.fn((novas, opcoes) => ({
+    const rows = new Map([[`${manual.provider}/${manual.model_id}`, manual]]);
+    const upsert = vi.fn((newItems, options) => ({
       select: async () => {
-        expect(opcoes).toEqual({ onConflict: "provider,model_id", ignoreDuplicates: true });
-        const inseridas: (typeof manual)[] = [];
-        for (const nova of novas) {
-          const chave = `${nova.provider}/${nova.model_id}`;
-          if (!linhas.has(chave)) {
-            linhas.set(chave, nova);
-            inseridas.push(nova);
+        expect(options).toEqual({ onConflict: "provider,model_id", ignoreDuplicates: true });
+        const insertedItems: (typeof manual)[] = [];
+        for (const newItem of newItems) {
+          const key = `${newItem.provider}/${newItem.model_id}`;
+          if (!rows.has(key)) {
+            rows.set(key, newItem);
+            insertedItems.push(newItem);
           }
         }
-        return { data: inseridas, error: null };
+        return { data: insertedItems, error: null };
       },
     }));
     const from = vi.fn(() => ({ upsert }));
     const db = { from } as never;
-    expect(await sincronizarModelosNativos(db, async () => resposta())).toMatchObject({
+    expect(await sincronizarModelosNativos(db, async () => response())).toMatchObject({
       recebidos: 2,
       gravados: 1,
     });
-    expect(await sincronizarModelosNativos(db, async () => resposta())).toMatchObject({
+    expect(await sincronizarModelosNativos(db, async () => response())).toMatchObject({
       gravados: 0,
     });
-    expect(linhas.size).toBe(2);
-    expect(linhas.get("openai/gpt-6.1-terra")).toEqual(manual);
+    expect(rows.size).toBe(2);
+    expect(rows.get("openai/gpt-6.1-terra")).toEqual(manual);
     expect(from).toHaveBeenCalledWith("ai_models");
   });
 
-  it("propaga erro de gravação; não declara sincronizado", async () => {
+  it("propagates write errors without claiming synchronization", async () => {
     const db = {
       from: () => ({
         upsert: () => ({
@@ -164,20 +164,20 @@ describe("descoberta de modelos nativos", () => {
         }),
       }),
     };
-    await expect(sincronizarModelosNativos(db as never, async () => resposta())).rejects.toThrow(
+    await expect(sincronizarModelosNativos(db as never, async () => response())).rejects.toThrow(
       "catalogo_nativo_gravacao_falhou",
     );
   });
 
-  it("consulta fonte pública com timeout e falha HTTP não grava nada", async () => {
-    const buscar = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
-    vi.stubGlobal("fetch", buscar);
+  it("queries the public source with a timeout; HTTP failure writes nothing", async () => {
+    const searchFor = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", searchFor);
     try {
       const from = vi.fn();
       await expect(sincronizarModelosNativos({ from } as never)).rejects.toThrow(
         "catalogo_nativo_status_503",
       );
-      expect(buscar).toHaveBeenCalledWith(
+      expect(searchFor).toHaveBeenCalledWith(
         "https://models.dev/api.json",
         expect.objectContaining({ cache: "no-store", signal: expect.any(AbortSignal) }),
       );

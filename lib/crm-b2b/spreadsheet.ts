@@ -1,4 +1,3 @@
-/** Mapeamento de colunas do import B2B (empresas e pessoas). */
 export {
   IMPORT_MAX_BYTES,
   IMPORT_MAX_DATA_ROWS,
@@ -8,7 +7,6 @@ export {
 } from "@/lib/planilha/ler-arquivo";
 export type { SheetMatrix } from "@/lib/planilha/ler-arquivo";
 
-/** Sugere mapeamento por apelidos comuns de coluna. */
 const ALIASES: Record<string, string[]> = {
   company_name: ["empresa", "business", "company", "company_name", "nome da empresa", "company name", "razao", "razão social"],
   legal_name: ["razao social", "razão social", "legal name", "legal_name", "razao_social"],

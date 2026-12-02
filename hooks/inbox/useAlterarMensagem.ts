@@ -8,11 +8,10 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { motivoDaFalhaDaMensagem } from "@/lib/inbox/motivo-da-falha";
 
-/** Recarrega o fio após o canal confirmar, sem fingir sucesso antes da resposta. */
 export function useAlterarMensagem(conversationId: string | null) {
   const qc = useQueryClient();
   const t = useT();
-  const editar = useMutation({
+  const edit = useMutation({
     mutationFn: ({ id, text }: { id: string; text: string }) =>
       apiClient.patch(`/api/v1/messages/${id}`, { text }),
     onSuccess: () => {
@@ -22,7 +21,7 @@ export function useAlterarMensagem(conversationId: string | null) {
     },
     onError: showApiError,
   });
-  const apagar = useMutation({
+  const remove = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/api/v1/messages/${id}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["messages", conversationId] });
@@ -31,7 +30,7 @@ export function useAlterarMensagem(conversationId: string | null) {
     },
     onError: showApiError,
   });
-  const ocultar = useMutation({
+  const hide = useMutation({
     mutationFn: (id: string) => apiClient.post(`/api/v1/messages/${id}/hide`, {}),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["messages", conversationId] });
@@ -40,7 +39,7 @@ export function useAlterarMensagem(conversationId: string | null) {
     },
     onError: showApiError,
   });
-  const restaurar = useMutation({
+  const restore = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/api/v1/messages/${id}/hide`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["messages", conversationId] });
@@ -49,7 +48,7 @@ export function useAlterarMensagem(conversationId: string | null) {
     },
     onError: showApiError,
   });
-  const reagir = useMutation({
+  const react = useMutation({
     mutationFn: ({ id, emoji }: { id: string; emoji: string }) =>
       apiClient.post(`/api/v1/messages/${id}/reactions`, { emoji }),
     onSuccess: () => {
@@ -57,16 +56,12 @@ export function useAlterarMensagem(conversationId: string | null) {
     },
     onError: showApiError,
   });
-  // Reenvio da mensagem que falhou, na mesma linha. Sem toast: a própria bolha
-  // muda (sai de "Falhou").
-  const reenviar = useMutation({
-    mutationFn: ({ id, confirmado }: { id: string; confirmado: boolean }) =>
+  const resend = useMutation({
+    mutationFn: ({ id, confirmado: confirmed }: { id: string; confirmado: boolean }) =>
       apiClient.post<{ data: { status: string; error_code: string | null; error_message: string | null } }>(
         `/api/v1/messages/${id}/retry`,
-        confirmado ? { confirmado: true } : {},
+        confirmed ? { confirmado: true } : {},
       ),
-    // O canal recusou de novo: a rota responde 200 (`ok(message)`, o corpo vem
-    // em `{ data }`) com a linha em `failed`, e sem este aviso o toque parece …
     onSuccess: (res) => {
       const msg = res?.data;
       if (msg?.status !== "failed") return;
@@ -76,11 +71,10 @@ export function useAlterarMensagem(conversationId: string | null) {
       qc.invalidateQueries({ queryKey: ["messages", conversationId] });
       qc.invalidateQueries({ queryKey: ["conversations"] });
     },
-    // "Confirme antes" não é erro para a pessoa: a bolha abre a confirmação.
     onError: (err) => {
       if (err instanceof ApiError && err.code === "confirmacao_necessaria") return;
       showApiError(err);
     },
   });
-  return { editar, apagar, ocultar, restaurar, reenviar, reagir };
+  return { editar: edit, apagar: remove, ocultar: hide, restaurar: restore, reenviar: resend, reagir: react };
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Roda os turnos UM POR VEZ (a corrida com todos na mesma sessão derruba o admin
-# com 401 — lição registrada no cabeçalho do spec). Re-semeia a credencial antes
-# de cada corrida porque o seed rotaciona o factor TOTP.
+# Run turns ONE AT A TIME (running with everyone in the same session
+# knocks the admin out with 401 — lesson recorded in the spec header).
+# Reseed the credential before each race because the seed rotates the TOTP factor.
 set -uo pipefail
 cd "$(dirname "$0")/../../.."
 
@@ -11,7 +11,7 @@ export QA_LLM_PROVIDER=openai
 export QA_LLM_MODEL=gpt-5.6-terra
 export E2E_PORT=3031
 
-rodar() { # $1 = QA_PROMPT ("" p/ operador), $2 = prefixo do cenário
+rodar() { # $1 = QA_PROMPT ("" for operator), $2 = scenario prefix
   local prompt="$1" cen="$2"
   echo "=================== ${prompt:-operador} :: ${cen} ==================="
   npx tsx scripts/seed-e2e-credentials.ts > /dev/null 2>&1 || { echo "SEED FALHOU"; return 1; }

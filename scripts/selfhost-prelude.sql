@@ -1,17 +1,17 @@
--- selfhost-prelude.sql — stubs de compatibilidade para rodar o baseline num
--- POSTGRES PURO (sem Supabase): roles anon/authenticated/service_role, schemas
--- auth/extensions/storage com stubs mínimos, e as extensões que o dump supõe
+-- selfhost-prelude.sql — compatibility stubs to run the baseline on
+-- PLAIN POSTGRES (without Supabase): anon/authenticated/service_role roles,
+-- auth/extensions/storage schemas with minimal stubs, and extensions assumed by the dump
 -- (uuid-ossp, pgcrypto, vector, citext, pg_trgm).
 --
--- QUANDO USAR: só no caminho "Postgres próprio" do self-host. Com um projeto
--- Supabase (o caminho recomendado do README), NADA disto é necessário — o
--- Supabase já fornece tudo nativo (e com Auth/Storage REAIS, não stubs).
--- LIMITE HONESTO: auth.users/storage aqui são STUBS — login e upload de mídia
--- do app exigem Supabase real; o worker/agente funcionam integralmente.
+-- WHEN TO USE: only for the self-host "own Postgres" path. With a
+-- Supabase project (the recommended README path), NONE of this is needed —
+-- Supabase already provides everything natively (with REAL Auth/Storage, not stubs).
+-- HONEST LIMIT: auth.users/storage here are STUBS — app login and media uploads
+-- require real Supabase; the worker/agent function fully.
 --
--- Fonte: o mesmo prelude do gate de CI (scripts/test-db.sh) — se editar um,
--- edite o outro. O invariante `selfhost-prelude-aplica-o-baseline` aplica este
--- arquivo + o baseline num banco vazio e reprova quando eles se separam.
+-- Source: the same prelude as the CI gate (scripts/test-db.sh) — if you edit one,
+-- edit the other. The `selfhost-prelude-aplica-o-baseline` invariant applies this
+-- file + the baseline to an empty database and fails when they diverge.
 
 do $$
 begin
@@ -30,15 +30,15 @@ $$;
 create schema if not exists auth;
 create schema if not exists extensions;
 
--- O baseline referencia extensions.uuid_generate_v4/gen_random_bytes e os tipos
--- public.vector/public.citext + gin_trgm_ops, mas não cria as extensões (pg_dump).
+-- The baseline references extensions.uuid_generate_v4/gen_random_bytes and the
+-- public.vector/public.citext types + gin_trgm_ops, but does not create extensions (pg_dump).
 create extension if not exists "uuid-ossp" with schema extensions;
 create extension if not exists pgcrypto with schema extensions;
 create extension if not exists vector with schema public;
 create extension if not exists citext with schema public;
 create extension if not exists pg_trgm with schema public;
 
--- Stubs de storage (o apêndice do baseline cria buckets + policies em storage.objects).
+-- Storage stubs (the baseline appendix creates buckets + policies in storage.objects).
 create schema if not exists storage;
 create table if not exists storage.buckets (
   id text primary key,
@@ -57,11 +57,11 @@ create table if not exists storage.objects (
   created_at timestamptz not null default now()
 );
 
--- Stub de auth.users (FKs do baseline apontam pra cá).
+-- auth.users stub (baseline FKs point here).
 --
--- `raw_user_meta_data` é o nome real da coluna no GoTrue; o baseline a lê
--- (fn_conversation_assign, backfill de conversations.assigned_to_user_name).
--- O `alter` alcança quem aplicou uma versão anterior deste prelude.
+-- `raw_user_meta_data` is the actual GoTrue column name; the baseline reads it
+-- (fn_conversation_assign, backfill of conversations.assigned_to_user_name).
+-- The `alter` reaches those who applied an earlier version of this prelude.
 create table if not exists auth.users (
   id uuid primary key default gen_random_uuid(),
   email text unique,
@@ -70,7 +70,7 @@ create table if not exists auth.users (
 );
 alter table auth.users add column if not exists raw_user_meta_data jsonb not null default '{}'::jsonb;
 
--- Contrato Supabase usado pelo suporte: sessão é do Auth, nunca do produto.
+-- Supabase contract used by support: the session belongs to Auth, never to the product.
 create table if not exists auth.sessions (
  id uuid primary key, user_id uuid not null references auth.users(id),
  aal text, not_after timestamptz
@@ -82,8 +82,8 @@ create or replace function auth.jwt() returns jsonb language sql stable as $$
  select coalesce(nullif(current_setting('request.jwt.claim',true),''),nullif(current_setting('request.jwt.claims',true),''))::jsonb;
 $$;
 
--- Stub de auth.uid() — mesmo corpo do Supabase (o `nullif` protege o CAST:
--- GUC já tocado na sessão vale '' e não NULL).
+-- auth.uid() stub — same body as Supabase (the `nullif` protects the CAST:
+-- a GUC already touched in the session is '' rather than NULL).
 create or replace function auth.uid() returns uuid
   language sql stable
   as $fn$

@@ -18,14 +18,14 @@ vi.mock('./agent-config', () => ({
 }));
 
 const ORG = '11111111-1111-4111-8111-111111111111';
-const CONVERSA = '33333333-3333-4333-8333-333333333333';
-const CANAL = '44444444-4444-4444-8444-444444444444';
-const ROTEADOR = '77777777-7777-4777-8777-777777777777';
-const USUARIO = '99999999-9999-4999-8999-999999999999';
-const AGENTE_VENDAS = 'aaaaaaaa-2222-4000-8000-000000000001';
-const AGENTE_AUTOMACAO = 'aaaaaaaa-2222-4000-8000-000000000002';
+const CONVERSATION = '33333333-3333-4333-8333-333333333333';
+const CHANNEL = '44444444-4444-4444-8444-444444444444';
+const ROUTER = '77777777-7777-4777-8777-777777777777';
+const USER = '99999999-9999-4999-8999-999999999999';
+const AGENT_SALES = 'aaaaaaaa-2222-4000-8000-000000000001';
+const AGENT_AUTOMATION = 'aaaaaaaa-2222-4000-8000-000000000002';
 
-function publicado(agentId: string, extra: Partial<PublishedAgentConfig> = {}): PublishedAgentConfig {
+function published(agentId: string, extra: Partial<PublishedAgentConfig> = {}): PublishedAgentConfig {
   return {
     agentId,
     versionId: `v-${agentId}`,
@@ -66,9 +66,9 @@ function publicado(agentId: string, extra: Partial<PublishedAgentConfig> = {}): 
   } as PublishedAgentConfig;
 }
 
-function roteador(extra: Partial<LoadedRouter> = {}): LoadedRouter {
+function router(extra: Partial<LoadedRouter> = {}): LoadedRouter {
   return {
-    id: ROTEADOR,
+    id: ROUTER,
     name: 'Roteador do número',
     classifierModel: 'claude-haiku-4-5',
     classifierProvider: null,
@@ -76,8 +76,8 @@ function roteador(extra: Partial<LoadedRouter> = {}): LoadedRouter {
     minConfidence: 0.6,
     fallbackAgentId: null,
     members: [
-      { agentId: AGENTE_VENDAS, intentName: 'vendas', intentDescription: 'quer comprar', examples: [] },
-      { agentId: AGENTE_AUTOMACAO, intentName: 'automacao', intentDescription: 'quer automatizar', examples: [] },
+      { agentId: AGENT_SALES, intentName: 'vendas', intentDescription: 'quer comprar', examples: [] },
+      { agentId: AGENT_AUTOMATION, intentName: 'automacao', intentDescription: 'quer automatizar', examples: [] },
     ],
     ...extra,
   };
@@ -92,61 +92,61 @@ interface Conversa {
   active_agent_transfer_at: string | null;
 }
 
-function bancoFingido(opcoes: { status?: string } = {}) {
-  let relogio = Date.UTC(2026, 10, 12, 13, 0, 0);
-  const agora = () => {
-    relogio += 1_000;
-    return new Date(relogio).toISOString();
+function databaseFake(options: { status?: string } = {}) {
+  let clock = Date.UTC(2026, 10, 12, 13, 0, 0);
+  const now = () => {
+    clock += 1_000;
+    return new Date(clock).toISOString();
   };
-  const conversa: Conversa = {
-    channel_session_id: CANAL,
-    status: opcoes.status ?? 'open',
+  const conversation: Conversa = {
+    channel_session_id: CHANNEL,
+    status: options.status ?? 'open',
     active_ai_agent_id: null,
     active_intent: null,
     active_agent_set_at: null,
     active_agent_transfer_at: null,
   };
-  const decisoes: { outcome: string; intent: string | null; agent: string | null; origem: string | null }[] = [];
-  const consultas: string[] = [];
+  const decisions: { outcome: string; intent: string | null; agent: string | null; origem: string | null }[] = [];
+  const queries: string[] = [];
 
   const pool = {
     query: vi.fn(async (sql: string, params: unknown[] = []) => {
-      consultas.push(sql);
-      // A passagem explícita: uma CTE que atualiza a conversa e insere a trilha.
+      queries.push(sql);
+
       if (/with destino as \(\s*update conversations/i.test(sql)) {
-        conversa.active_ai_agent_id = params[2] as string;
-        conversa.active_intent = params[3] as string;
-        const carimbo = agora();
-        conversa.active_agent_set_at = carimbo;
-        conversa.active_agent_transfer_at = carimbo;
-        decisoes.push({ outcome: 'transferred', intent: params[3] as string, agent: params[2] as string, origem: 'acao' });
+        conversation.active_ai_agent_id = params[2] as string;
+        conversation.active_intent = params[3] as string;
+        const stamp = now();
+        conversation.active_agent_set_at = stamp;
+        conversation.active_agent_transfer_at = stamp;
+        decisions.push({ outcome: 'transferred', intent: params[3] as string, agent: params[2] as string, origem: 'acao' });
         return { rows: [], rowCount: 1 };
       }
-      // A leitura que a própria passagem faz antes de escrever.
+
       if (/select channel_session_id, active_ai_agent_id\s+from conversations/i.test(sql)) {
-        return { rows: [{ channel_session_id: conversa.channel_session_id, active_ai_agent_id: conversa.active_ai_agent_id }] };
+        return { rows: [{ channel_session_id: conversation.channel_session_id, active_ai_agent_id: conversation.active_ai_agent_id }] };
       }
-      // A leitura do turno (sticky + marca da passagem).
+
       if (sql.includes('from conversations where organization_id=$1 and id=$2')) {
         return {
           rows: [{
-            active_ai_agent_id: conversa.active_ai_agent_id,
-            active_intent: conversa.active_intent,
-            active_agent_set_at: conversa.active_agent_set_at,
-            active_agent_transfer_at: conversa.active_agent_transfer_at,
+            active_ai_agent_id: conversation.active_ai_agent_id,
+            active_intent: conversation.active_intent,
+            active_agent_set_at: conversation.active_agent_set_at,
+            active_agent_transfer_at: conversation.active_agent_transfer_at,
           }],
         };
       }
-      // A aderência da conversa ao agente, gravada pelo turno (`inbound-turn.ts`).
+
       if (/update conversations\s+set active_ai_agent_id = \$3, active_intent = \$4, active_agent_set_at = now\(\)/i.test(sql)) {
-        conversa.active_ai_agent_id = params[2] as string;
-        conversa.active_intent = params[3] as string;
-        conversa.active_agent_set_at = agora();
+        conversation.active_ai_agent_id = params[2] as string;
+        conversation.active_intent = params[3] as string;
+        conversation.active_agent_set_at = now();
         return { rows: [] };
       }
-      // O contexto curto do classificador.
+
       if (sql.includes('id<>$3')) return { rows: [] };
-      // A última mensagem inbound — o sinal do turno.
+
       if (sql.includes("direction='inbound'")) {
         return { rows: [{ id: 'msg-1', body: 'quero automatizar meus atendimentos', type: 'text', media_url: null, media_storage_path: null, media_derived_text: null }] };
       }
@@ -154,19 +154,19 @@ function bancoFingido(opcoes: { status?: string } = {}) {
     }),
   } as unknown as pg.Pool;
 
-  const persistirStickyDoTurno = async (agentId: string, intentName: string | null) => {
+  const persistStickyOfTurn = async (agentId: string, intentName: string | null) => {
     await pool.query(
       `update conversations
            set active_ai_agent_id = $3, active_intent = $4, active_agent_set_at = now()
            where organization_id = $1 and id = $2`,
-      [ORG, CONVERSA, agentId, intentName],
+      [ORG, CONVERSATION, agentId, intentName],
     );
   };
 
-  return { pool, conversa, decisoes, consultas, persistirStickyDoTurno };
+  return { pool, conversa: conversation, decisoes: decisions, consultas: queries, persistirStickyDoTurno: persistStickyOfTurn };
 }
 
-function jevDesligado() {
+function jevDisabled() {
   const jev = {
     estado: Promise.resolve('desligada' as const),
     escolha: Promise.resolve(null),
@@ -176,8 +176,8 @@ function jevDesligado() {
   return vi.fn(() => jev);
 }
 
-/** As deps do turno, com o classificador que o caso controla. */
-function depsDoTurno(classifyIntent: ReturnType<typeof vi.fn>, log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }) {
+
+function depsOfTurn(classifyIntent: ReturnType<typeof vi.fn>, log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }) {
   return {
     log,
     classifyIntent,
@@ -185,184 +185,184 @@ function depsDoTurno(classifyIntent: ReturnType<typeof vi.fn>, log = { info: vi.
     carregarFatosDoCrmDoContato: vi.fn().mockResolvedValue({
       fatos: { funis: [], etiquetas: [], funisOmitidos: 0, etiquetasOmitidas: 0 }, motivo: null,
     }),
-    consultarJev: jevDesligado(),
+    consultarJev: jevDisabled(),
     temIaDeSempre: vi.fn().mockResolvedValue(true),
     agenteDaCampanha: vi.fn().mockResolvedValue(null),
   } as never;
 }
 
-const entradaDoTurno = {
+const inputOfTurn = {
   tenantId: ORG,
   leadId: '22222222-2222-4222-8222-222222222222',
   jobId: '55555555-5555-4555-8555-555555555555',
-  conversationId: CONVERSA,
-  channelSessionId: CANAL,
+  conversationId: CONVERSATION,
+  channelSessionId: CHANNEL,
   inbound: true,
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(loadActiveRouter).mockResolvedValue(roteador());
+  vi.mocked(loadActiveRouter).mockResolvedValue(router());
   vi.mocked(agenteDaCampanhaDaConversa).mockResolvedValue(null);
-  vi.mocked(loadPublishedAgentConfigById).mockImplementation(async (_db, _org, id) => publicado(id));
+  vi.mocked(loadPublishedAgentConfigById).mockImplementation(async (_db, _org, id) => published(id));
 });
 
-describe('#4318 — a passagem explícita sobrevive ao turno seguinte', () => {
-  it('turno 1 passa a conversa, turno 2 traz outro assunto com confiança alta: quem atende é o agente PASSADO', async () => {
-    const banco = bancoFingido();
+describe('#4318 — explicit handoff survives the next turn', () => {
+  it('turn 1 hands off; turn 2 changes subject with high confidence: the ASSIGNED agent serves', async () => {
+    const database = databaseFake();
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-    // ── turno 1: a passagem explícita, pela ação de produção ──
-    await transferirAgenteDaConversa(banco.pool, {
-      organizationId: ORG,
-      conversationId: CONVERSA,
-      agenteDestinoId: AGENTE_AUTOMACAO,
-      motivo: 'pedido_do_operador',
-      solicitadoPor: USUARIO,
-    });
-    expect(banco.conversa.active_ai_agent_id).toBe(AGENTE_AUTOMACAO);
-    expect(banco.conversa.active_intent).toBe('automacao');
-    // A marca: os dois carimbos no MESMO instante = passagem pendente.
-    expect(banco.conversa.active_agent_transfer_at).toBe(banco.conversa.active_agent_set_at);
-    expect(passagemExplicitaPendente(banco.conversa.active_agent_set_at, banco.conversa.active_agent_transfer_at)).toBe(true);
 
-    // ── turno 2: o cliente fala de OUTRO assunto, e o classificador concorda ──
+    await transferirAgenteDaConversa(database.pool, {
+      organizationId: ORG,
+      conversationId: CONVERSATION,
+      agenteDestinoId: AGENT_AUTOMATION,
+      motivo: 'pedido_do_operador',
+      solicitadoPor: USER,
+    });
+    expect(database.conversa.active_ai_agent_id).toBe(AGENT_AUTOMATION);
+    expect(database.conversa.active_intent).toBe('automacao');
+
+    expect(database.conversa.active_agent_transfer_at).toBe(database.conversa.active_agent_set_at);
+    expect(passagemExplicitaPendente(database.conversa.active_agent_set_at, database.conversa.active_agent_transfer_at)).toBe(true);
+
+
     const classifyIntent = vi.fn().mockResolvedValue({ intentName: 'vendas', confidence: 0.93 });
-    const turno2 = await resolveConversationTurn(banco.pool, {} as never, entradaDoTurno, depsDoTurno(classifyIntent, log));
+    const turn2 = await resolveConversationTurn(database.pool, {} as never, inputOfTurn, depsOfTurn(classifyIntent, log));
 
     expect(classifyIntent).toHaveBeenCalled();
-    // O defeito da issue: aqui saía `reclassified` com o agente de vendas.
-    expect(turno2.outcome).toBe('sticky');
-    expect(turno2.config?.agentId).toBe(AGENTE_AUTOMACAO);
+
+    expect(turn2.outcome).toBe('sticky');
+    expect(turn2.config?.agentId).toBe(AGENT_AUTOMATION);
     expect(log.info).toHaveBeenCalledWith(
       expect.stringContaining('passagem explícita segurou o agente'),
-      expect.objectContaining({ agentePassadoId: AGENTE_AUTOMACAO, intentDoClassificador: 'vendas' }),
+      expect.objectContaining({ agentePassadoId: AGENT_AUTOMATION, intentDoClassificador: 'vendas' }),
     );
   });
 
-  it('turno 3 (o agente passado já atendeu): o classificador volta a mandar — o roteador não vira inerte', async () => {
-    const banco = bancoFingido();
-    await transferirAgenteDaConversa(banco.pool, {
-      organizationId: ORG, conversationId: CONVERSA, agenteDestinoId: AGENTE_AUTOMACAO,
-      motivo: 'pedido_do_operador', solicitadoPor: USUARIO,
+  it('turn 3 after assigned-agent service: classifier resumes control; router does not become inert', async () => {
+    const databaseLocal = databaseFake();
+    await transferirAgenteDaConversa(databaseLocal.pool, {
+      organizationId: ORG, conversationId: CONVERSATION, agenteDestinoId: AGENT_AUTOMATION,
+      motivo: 'pedido_do_operador', solicitadoPor: USER,
     });
     const classifyIntent = vi.fn().mockResolvedValue({ intentName: 'vendas', confidence: 0.93 });
 
-    const turno2 = await resolveConversationTurn(banco.pool, {} as never, entradaDoTurno, depsDoTurno(classifyIntent));
-    expect(turno2.config?.agentId).toBe(AGENTE_AUTOMACAO);
-    // O turno 2 atende de verdade: a aderência é regravada (o SQL de produção).
-    await banco.persistirStickyDoTurno(turno2.config!.agentId, turno2.intentName);
-    expect(passagemExplicitaPendente(banco.conversa.active_agent_set_at, banco.conversa.active_agent_transfer_at)).toBe(false);
+    const turn2 = await resolveConversationTurn(databaseLocal.pool, {} as never, inputOfTurn, depsOfTurn(classifyIntent));
+    expect(turn2.config?.agentId).toBe(AGENT_AUTOMATION);
 
-    // ── turno 3: a marca foi consumida, vale a regra 2 de sempre ──
-    const turno3 = await resolveConversationTurn(banco.pool, {} as never, entradaDoTurno, depsDoTurno(classifyIntent));
-    expect(turno3.outcome).toBe('reclassified');
-    expect(turno3.config?.agentId).toBe(AGENTE_VENDAS);
+    await databaseLocal.persistirStickyDoTurno(turn2.config!.agentId, turn2.intentName);
+    expect(passagemExplicitaPendente(databaseLocal.conversa.active_agent_set_at, databaseLocal.conversa.active_agent_transfer_at)).toBe(false);
+
+
+    const turn3 = await resolveConversationTurn(databaseLocal.pool, {} as never, inputOfTurn, depsOfTurn(classifyIntent));
+    expect(turn3.outcome).toBe('reclassified');
+    expect(turn3.config?.agentId).toBe(AGENT_SALES);
   });
 
-  it('controle: SEM passagem explícita, o turno seguinte reclassifica como sempre (a régua do classificador continua viva)', async () => {
-    const banco = bancoFingido();
-    // Sticky comum: o turno anterior escolheu o agente, não uma pessoa.
-    banco.conversa.active_ai_agent_id = AGENTE_AUTOMACAO;
-    banco.conversa.active_intent = 'automacao';
-    banco.conversa.active_agent_set_at = new Date(Date.UTC(2026, 10, 12, 12, 0, 0)).toISOString();
-    expect(passagemExplicitaPendente(banco.conversa.active_agent_set_at, banco.conversa.active_agent_transfer_at)).toBe(false);
+  it('control: WITHOUT explicit handoff, next turn reclassifies normally', async () => {
+    const databaseLocal2 = databaseFake();
+
+    databaseLocal2.conversa.active_ai_agent_id = AGENT_AUTOMATION;
+    databaseLocal2.conversa.active_intent = 'automacao';
+    databaseLocal2.conversa.active_agent_set_at = new Date(Date.UTC(2026, 10, 12, 12, 0, 0)).toISOString();
+    expect(passagemExplicitaPendente(databaseLocal2.conversa.active_agent_set_at, databaseLocal2.conversa.active_agent_transfer_at)).toBe(false);
 
     const classifyIntent = vi.fn().mockResolvedValue({ intentName: 'vendas', confidence: 0.93 });
-    const turno = await resolveConversationTurn(banco.pool, {} as never, entradaDoTurno, depsDoTurno(classifyIntent));
-    expect(turno.outcome).toBe('reclassified');
-    expect(turno.config?.agentId).toBe(AGENTE_VENDAS);
+    const turn = await resolveConversationTurn(databaseLocal2.pool, {} as never, inputOfTurn, depsOfTurn(classifyIntent));
+    expect(turn.outcome).toBe('reclassified');
+    expect(turn.config?.agentId).toBe(AGENT_SALES);
   });
 
-  it('conversa ARQUIVADA: a passagem sobrevive — o turno não lê `status`, e nada a desfaz', async () => {
-    const banco = bancoFingido({ status: 'archived' });
-    await transferirAgenteDaConversa(banco.pool, {
-      organizationId: ORG, conversationId: CONVERSA, agenteDestinoId: AGENTE_AUTOMACAO,
-      motivo: 'pedido_do_operador', solicitadoPor: USUARIO,
+  it('ARCHIVED conversation: handoff survives; the turn never reads `status` to undo it', async () => {
+    const databaseLocal3 = databaseFake({ status: 'archived' });
+    await transferirAgenteDaConversa(databaseLocal3.pool, {
+      organizationId: ORG, conversationId: CONVERSATION, agenteDestinoId: AGENT_AUTOMATION,
+      motivo: 'pedido_do_operador', solicitadoPor: USER,
     });
     const classifyIntent = vi.fn().mockResolvedValue({ intentName: 'vendas', confidence: 0.93 });
 
-    const turno = await resolveConversationTurn(banco.pool, {} as never, entradaDoTurno, depsDoTurno(classifyIntent));
-    expect(banco.conversa.status).toBe('archived');
-    expect(turno.outcome).toBe('sticky');
-    expect(turno.config?.agentId).toBe(AGENTE_AUTOMACAO);
+    const turnLocal = await resolveConversationTurn(databaseLocal3.pool, {} as never, inputOfTurn, depsOfTurn(classifyIntent));
+    expect(databaseLocal3.conversa.status).toBe('archived');
+    expect(turnLocal.outcome).toBe('sticky');
+    expect(turnLocal.config?.agentId).toBe(AGENT_AUTOMATION);
   });
 
-  it('agente de destino DESATIVADO (saiu do roteador): não há passagem a segurar — vale a régua normal', async () => {
-    const banco = bancoFingido();
-    await transferirAgenteDaConversa(banco.pool, {
-      organizationId: ORG, conversationId: CONVERSA, agenteDestinoId: AGENTE_AUTOMACAO,
-      motivo: 'pedido_do_operador', solicitadoPor: USUARIO,
+  it('destination agent DISABLED and removed from router: no handoff to retain; normal rules apply', async () => {
+    const databaseLocal4 = databaseFake();
+    await transferirAgenteDaConversa(databaseLocal4.pool, {
+      organizationId: ORG, conversationId: CONVERSATION, agenteDestinoId: AGENT_AUTOMATION,
+      motivo: 'pedido_do_operador', solicitadoPor: USER,
     });
-    // `router-config` junta `ai_agents` com `archived_at is null`: agente
-    // desativado não é mais membro, e o turno não tem o que segurar.
-    vi.mocked(loadActiveRouter).mockResolvedValue(roteador({
-      members: [{ agentId: AGENTE_VENDAS, intentName: 'vendas', intentDescription: 'quer comprar', examples: [] }],
+
+
+    vi.mocked(loadActiveRouter).mockResolvedValue(router({
+      members: [{ agentId: AGENT_SALES, intentName: 'vendas', intentDescription: 'quer comprar', examples: [] }],
     }));
     const classifyIntent = vi.fn().mockResolvedValue({ intentName: 'vendas', confidence: 0.93 });
 
-    const turno = await resolveConversationTurn(banco.pool, {} as never, entradaDoTurno, depsDoTurno(classifyIntent));
-    expect(turno.outcome).toBe('classified');
-    expect(turno.config?.agentId).toBe(AGENTE_VENDAS);
+    const turnLocal2 = await resolveConversationTurn(databaseLocal4.pool, {} as never, inputOfTurn, depsOfTurn(classifyIntent));
+    expect(turnLocal2.outcome).toBe('classified');
+    expect(turnLocal2.config?.agentId).toBe(AGENT_SALES);
   });
 
-  it('agente de destino PAUSADO depois da passagem: a passagem não cala a conversa — vale o classificador', async () => {
-    const banco = bancoFingido();
-    await transferirAgenteDaConversa(banco.pool, {
-      organizationId: ORG, conversationId: CONVERSA, agenteDestinoId: AGENTE_AUTOMACAO,
-      motivo: 'pedido_do_operador', solicitadoPor: USUARIO,
+  it('destination agent PAUSED after handoff: classifier applies instead of silencing the conversation', async () => {
+    const databaseLocal5 = databaseFake();
+    await transferirAgenteDaConversa(databaseLocal5.pool, {
+      organizationId: ORG, conversationId: CONVERSATION, agenteDestinoId: AGENT_AUTOMATION,
+      motivo: 'pedido_do_operador', solicitadoPor: USER,
     });
     vi.mocked(loadPublishedAgentConfigById).mockImplementation(async (_db, _org, id) =>
-      publicado(id, id === AGENTE_AUTOMACAO ? { pausedAt: '2026-11-12T12:30:00.000Z' } : {}),
+      published(id, id === AGENT_AUTOMATION ? { pausedAt: '2026-11-12T12:30:00.000Z' } : {}),
     );
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const classifyIntent = vi.fn().mockResolvedValue({ intentName: 'vendas', confidence: 0.93 });
 
-    const turno = await resolveConversationTurn(banco.pool, {} as never, entradaDoTurno, depsDoTurno(classifyIntent, log));
-    expect(turno.outcome).toBe('reclassified');
-    expect(turno.config?.agentId).toBe(AGENTE_VENDAS);
+    const turnLocal3 = await resolveConversationTurn(databaseLocal5.pool, {} as never, inputOfTurn, depsOfTurn(classifyIntent, log));
+    expect(turnLocal3.outcome).toBe('reclassified');
+    expect(turnLocal3.config?.agentId).toBe(AGENT_SALES);
     expect(log.warn).toHaveBeenCalledWith(
       expect.stringContaining('a passagem explícita não segura o agente'),
-      expect.objectContaining({ agentePassadoId: AGENTE_AUTOMACAO, motivo: 'pausado' }),
+      expect.objectContaining({ agentePassadoId: AGENT_AUTOMATION, motivo: 'pausado' }),
     );
   });
 
-  it('veredito de confiança BAIXA: já era sticky pela regra 2 — não é a passagem que segura', async () => {
-    const banco = bancoFingido();
-    await transferirAgenteDaConversa(banco.pool, {
-      organizationId: ORG, conversationId: CONVERSA, agenteDestinoId: AGENTE_AUTOMACAO,
-      motivo: 'pedido_do_operador', solicitadoPor: USUARIO,
+  it('LOW-confidence verdict: already sticky under rule 2, not retained by handoff', async () => {
+    const databaseLocal6 = databaseFake();
+    await transferirAgenteDaConversa(databaseLocal6.pool, {
+      organizationId: ORG, conversationId: CONVERSATION, agenteDestinoId: AGENT_AUTOMATION,
+      motivo: 'pedido_do_operador', solicitadoPor: USER,
     });
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const classifyIntent = vi.fn().mockResolvedValue({ intentName: 'vendas', confidence: 0.4 });
 
-    const turno = await resolveConversationTurn(banco.pool, {} as never, entradaDoTurno, depsDoTurno(classifyIntent, log));
-    expect(turno.outcome).toBe('sticky');
-    expect(turno.config?.agentId).toBe(AGENTE_AUTOMACAO);
-    // O log da passagem NÃO sai: abaixo do mínimo o classificador não casou
-    // ninguém, então não houve reclassificação a segurar.
+    const turnLocal4 = await resolveConversationTurn(databaseLocal6.pool, {} as never, inputOfTurn, depsOfTurn(classifyIntent, log));
+    expect(turnLocal4.outcome).toBe('sticky');
+    expect(turnLocal4.config?.agentId).toBe(AGENT_AUTOMATION);
+
+
     expect(log.info).not.toHaveBeenCalledWith(
       expect.stringContaining('passagem explícita segurou o agente'),
       expect.anything(),
     );
   });
 
-  it('a régua pura: `destinoDoVeredito` com a passagem pendente mantém o membro; sem ela, reclassifica', () => {
-    const r = roteador();
-    const membroPassado = r.members.find((m) => m.agentId === AGENTE_AUTOMACAO)!;
-    const veredito = { intentName: 'vendas', confidence: 0.93 };
+  it('pure rule: `destinoDoVeredito` retains the member for pending handoff, otherwise reclassifies', () => {
+    const r = router();
+    const memberPast = r.members.find((m) => m.agentId === AGENT_AUTOMATION)!;
+    const verdict = { intentName: 'vendas', confidence: 0.93 };
 
-    const semPassagem = destinoDoVeredito(r, membroPassado, 'automacao', veredito);
-    expect(semPassagem.outcome).toBe('reclassified');
-    expect(semPassagem.membro?.agentId).toBe(AGENTE_VENDAS);
+    const withoutHandoff = destinoDoVeredito(r, memberPast, 'automacao', verdict);
+    expect(withoutHandoff.outcome).toBe('reclassified');
+    expect(withoutHandoff.membro?.agentId).toBe(AGENT_SALES);
 
-    const comPassagem = destinoDoVeredito(r, membroPassado, 'automacao', veredito, true);
-    expect(comPassagem.outcome).toBe('sticky');
-    expect(comPassagem.membro?.agentId).toBe(AGENTE_AUTOMACAO);
-    expect(comPassagem).toMatchObject({ intentName: 'automacao', confidence: 0.93 });
+    const withHandoff = destinoDoVeredito(r, memberPast, 'automacao', verdict, true);
+    expect(withHandoff.outcome).toBe('sticky');
+    expect(withHandoff.membro?.agentId).toBe(AGENT_AUTOMATION);
+    expect(withHandoff).toMatchObject({ intentName: 'automacao', confidence: 0.93 });
   });
 
-  it('a marca só vale com os DOIS carimbos no mesmo instante — e nenhum deles nulo', () => {
+  it('marker requires BOTH non-null timestamps at the same instant', () => {
     const t = '2026-11-12T13:00:01.000Z';
     expect(passagemExplicitaPendente(t, t)).toBe(true);
     expect(passagemExplicitaPendente(t, '2026-11-12T13:00:02.000Z')).toBe(false);
@@ -371,11 +371,11 @@ describe('#4318 — a passagem explícita sobrevive ao turno seguinte', () => {
     expect(passagemExplicitaPendente(null, null)).toBe(false);
   });
 
-  it('a cerca de fonte: o turno continua reescrevendo `active_agent_set_at` (é o que consome a marca)', () => {
-    const fonte = readFileSync(
+  it('source fence: turn still rewrites `active_agent_set_at`, consuming the marker', () => {
+    const source = readFileSync(
       path.join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'),
       'utf8',
     );
-    expect(fonte).toContain('set active_ai_agent_id = $3, active_intent = $4, active_agent_set_at = now()');
+    expect(source).toContain('set active_ai_agent_id = $3, active_intent = $4, active_agent_set_at = now()');
   });
 });

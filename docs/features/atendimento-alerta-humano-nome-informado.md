@@ -1,118 +1,118 @@
-# Aviso de transferência humana e nome informado no atendimento
+# Notice of human transfer and name informed in the service
 
-Esta contribuição acrescenta duas capacidades ao atendimento existente. O alerta reutiliza o
-cadastro do número interno e o barramento de eventos. O preenchimento do nome reutiliza a ferramenta
-de proposta de dados do contato. Não adiciona serviço, dependência, variável de ambiente ou migration.
+This contribution adds two capabilities to the existing service. The alert reuses the
+internal number registration and event barring. Name filling reuses tool
+contact details proposal. Does not add service, dependency, environment variable or migration.
 
-Destino: **núcleo**. São capacidades gerais de continuidade e cadastro, sem regra de nicho ou
-integração particular. Com ambas desligadas, o atendimento, a Central e a revisão de propostas
-continuam disponíveis.
+Destino: **core**. These are general continuity and registration capabilities, without niche rules or
+private integration. With both switched off, customer service, the Central and proposal review
+remain available.
 
-## Configurar o aviso interno
+## Configure internal warning
 
-1. Abra **Central de alertas → Aviso no WhatsApp** (`/app/ai/cases/avisos`).
-2. Configure uma conexão que aceite mensagens livres e o número da equipe, e ligue o aviso.
-3. O mesmo cadastro passa a valer para novas transferências humanas. Se já estava ligado, as
-   transferências também passam a avisar esse destinatário. Logo abaixo do formulário, a opção
-   **Avisar também nas transferências para atendimento humano** (ligada por padrão, como o aviso de
-   Propostas) tira as transferências do número sem desligar os avisos de casos. Ela mora em
-   `settings.crm.avisar_transferencia_no_whatsapp`; só o booleano `false` desliga.
-4. Consulte o resultado no item da transferência na Central. Abra a conversa pelo link do aviso
-   e responda pelo CRM; responder ao aviso interno não envia uma resposta ao cliente.
+1. Open **Alert Center → Notice on WhatsApp** (`/app/ai/cases/avisos`).
+2. Set up a connection that accepts free messages and the team number, and turn on the announcement.
+3. The same registration is now valid for new human transfers. If it was already connected, the
+   transfers also notify this recipient. Just below the form, the option
+   **Also warn when transferring to human service** (on by default, like the notification of
+   Proposals) removes transfers from the number without turning off case warnings. She lives in
+   `settings.crm.avisar_transferencia_no_whatsapp`; only the boolean `false` turns it off.
+4. Consult the result in the transfer item in the Center. Open the conversation using the notice link
+   and respond via CRM; Responding to the internal notice does not send a response to the customer.
 
-O texto externo é genérico: informa que um atendimento precisa de uma pessoa e inclui o link
-autenticado para a conversa. Não inclui nome, motivo livre, resumo nem transcrição. A origem do
-link vem da URL pública da instalação, exige HTTPS e descarta caminho, query e fragmento.
+The external text is generic: it informs that a service needs a person and includes the link
+authenticated for the conversation. Does not include name, free reason, summary or transcription. The origin of
+link comes from the installation's public URL, requires HTTPS and discards path, query and fragment.
 
-CONFIRMADO pelo código:
+CONFIRMED by code:
 
-- `performHumanHandoff` preserva um UUID enquanto a conversa permanece silenciada. A Central e
-  o evento `ai.handoff_aviso_solicitado` são gravados no mesmo statement; sem opt-in, ou com as
-  transferências desligadas, só a Central.
-- O marcador na conversa evita solicitar novamente o mesmo episódio mesmo após a poda do evento.
-  Após devolver ao automático, uma nova transferência pode iniciar outro episódio.
-- O consumidor `escalacao-aviso-handoff.v1` roda pelo worker. Na requisição HTTP ele adia; na
-  organização suspensa ou inoperante ele pula, conforme o contrato do dispatcher.
-- Antes do transporte, relê a configuração, a opção das transferências (desligada no meio do
-  caminho cancela com `desligado_em_transferencias`) e o episódio; confere organização, contato,
-  anonimização, canal, capacidade, destino circular e pacing existentes. Canal offline e pacing
-  adiam sem reservar uma tentativa. Evento com mais de 24 horas é cancelado.
-- Uma reserva persistida por compare-and-set permite uma única tentativa externa. Timeout,
-  falta de recibo e reserva interrompida viram resultado incerto, sem repetição automática.
-  A reserva antiga não libera outra chamada. Falha ao persistir um resultado não permite repetir
-  a tentativa. Um aceite tardio pode esclarecer incerteza; o inverso não rebaixa o aceite.
-- O recibo é acrescentado ao corpo da Central preservando adendos concorrentes. “Aceito pelo
-  canal” não afirma que a equipe recebeu ou leu. O histórico de entregas de **casos** continua
-  separado: o recibo da transferência aparece no próprio item da Central.
-- A revalidação ocorre antes da reserva; uma chamada já iniciada pode concluir depois de um
-  desligamento. A equipe continua responsável por acompanhar a Central se o aviso não sair.
+- `performHumanHandoff` preserves a UUID while the conversation remains muted. The Center and
+  the event `ai.handoff_aviso_solicitado` are recorded in the same statement; without opt-in, or with the
+  transfers offline, only Central.
+- The marker in the conversation avoids requesting the same episode again even after the event has been pruned.
+  After returning to automatic, a new transfer may start another episode.
+- The consumer `escalacao-aviso-handoff.v1` runs through the worker. In the HTTP request it postpones; in
+  suspended or inoperative organization he skips, according to the dispatcher contract.
+- Before transport, re-read the configuration, the transfer option (turned off in the middle of the
+  path cancels with `desligado_em_transferencias`) and the episode; provides organization, contact,
+  existing anonymization, channel, capacity, circular destination and pacing. Offline channel and pacing
+  they postpone without reserving an attempt. Event older than 24 hours is cancelled.
+- A reservation persisted by compare-and-set allows a single external attempt. Timeout,
+  lack of receipt and interrupted reservation resulted in uncertain results, without automatic repetition.
+  The old reservation does not release another call. Failure to persist a result does not allow repeating
+  the attempt. A late acceptance may clarify uncertainty; the opposite does not lower the acceptance.
+- The receipt is added to the Central body preserving competing addendums. “Accepted by
+  channel” does not state that the team received or read it. The delivery history of **cases** continues
+  separado: the transfer receipt appears in the Central item itself.
+- Revalidation takes place before booking; a call that has already started may end after a
+  shutdown. The team remains responsible for monitoring the Center if the warning does not go out.
 
-## Configurar o nome informado
+## Configure the name entered
 
-1. Com uma conta autorizada a administrar a empresa, abra **Configurações → Distribuição de
+1. With an account authorized to administer the company, open **Settings → Distribution
    atendimento** (`/app/settings/atendimento`).
-2. Ligue **Preencher o nome que o cliente informa no atendimento**. A opção ausente é desligada.
-3. No agente que atende, habilite a capacidade **Anotar dado que o cliente informou**
-   (`crm_propose_contact_field`). Ligar apenas o interruptor não obriga o modelo a chamar a ferramenta.
-4. Confira a ficha do contato no CRM. Para voltar ao comportamento de proposta, desligue a opção;
-   isso não apaga os nomes que já entraram.
+2. Call **Fill in the name provided by the customer during customer service**. The missing option is turned off.
+3. On the agent who serves, enable the ability **Note data that the customer provided**
+(`crm_propose_contact_field`). Simply turning on the switch does not force the model to call the tool.
+4. Check the contact's record in the CRM. To return to the proposal behavior, turn off the option;
+This does not delete the names that have already been entered.
 
-CONFIRMADO pelo código:
+CONFIRMED by code:
 
-- A seleção semântica continua no assistente: ele deve identificar o nome do próprio cliente na
-  mensagem atual. O servidor não extrai nome por substring nem usa um trecho inventado pelo modelo.
-- A exceção exige um `inbound_turn` real, com organização, contato, job, mensagem, conversa e
-  revisão amarrados pelo contexto do runtime. MCP externo, preview sem job, Operador e follow-up
-  continuam no caminho de proposta.
-- O servidor relê a mensagem inbound de texto e compara o valor ao corpo inteiro ou a uma
-  apresentação ancorada, como “Meu nome é Maria Silva”. Exige pelo menos duas partes, limita
-  tamanho e caracteres, e recusa conteúdo misto e nomes de terceiros dentro de frases.
-- A escrita exige nome vazio, mesma mensagem e revisão, opção ainda ligada e contato elegível.
-  Conversa terminal, grupo, anonimização, bloqueio, mescla, contato pessoal, responsável humano,
-  `force_human` e pausa humana impedem essa aplicação automática. `guardServiceEffect` é chamado
-  antes de escrever, e o SQL revalida o escopo e o estado na própria escrita.
-- Atualização e `contact.field_auto_applied` em `api_audit_log` ficam no mesmo statement. Duas
-  chamadas concorrentes não substituem um nome confirmado pela equipe. O ajuste da opção gera
-  `crm.nome_informado_alterado`, com suporte somente leitura, autorização, MFA e CAS de settings.
-- Nome já preenchido, e-mail e nascimento continuam exigindo revisão. O apelido do WhatsApp é
-  separado. As regras anteriores para telefone vazio são preservadas. Só o retorno
-  `aplicado_automaticamente` autoriza o modelo a dizer que o dado foi salvo.
+- Semantic selection continues in the assistant: he must identify the customer's own name in the
+current message. The server does not extract the name by substring or use a part invented by the model.
+- The exception requires a real `inbound_turn`, with organization, contact, job, message, conversation and
+revision tied by runtime context. MCP external, preview without job, Operator and follow-up
+continue on the proposal path.
+- The server rereads the inbound text message and compares the value to the entire body or a
+anchored presentation, such as “My name is Maria Silva”. Requires at least two parts, limits
+size and characters, and refuses mixed content and third-party names within sentences.
+- Writing requires an empty name, same message and revision, option still turned on and eligible contact.
+Terminal conversation, group, anonymization, blocking, merge, personal contact, human responsible,
+`force_human` and human pause prevent this automatic application. `guardServiceEffect` is called
+before writing, and SQL revalidates the scope and state on the write itself.
+- Update and `contact.field_auto_applied` in `api_audit_log` are in the same statement. Two
+Competing calls do not replace a team-confirmed name. Option adjustment generates
+`crm.nome_informado_alterado`, with support for read-only, authorization, MFA and CAS settings.
+- Name already filled in, email and birth still require review. WhatsApp's nickname is
+separate. The previous rules for empty phone are preserved. Just the return
+`aplicado_automaticamente` authorizes the model to say that the data has been saved.
 
-Limites: correspondência literal **não autentica identidade e não prova que o texto é um nome**.
-Se o modelo selecionar incorretamente “Tudo bem” como nome, a igualdade por si só não o rejeita;
-há um caso explícito para esse limite na suíte. A gravação muda a ficha, emite auditoria e
-deixa a linha `contact_field_auto_applied` (campo `name`) na timeline do contato, como o telefone
-aplicado — quando o contato tem um negócio aberto; sem negócio, só a auditoria registra.
+Limites: literal correspondence **does not authenticate identity and does not prove that the text is a name**.
+If the model incorrectly selects “Alright” as the name, equality alone does not reject it;
+there is an explicit case for this limit in the suite. The recording changes the record, issues an audit and
+Leave the line `contact_field_auto_applied` (field `name`) on the contact's timeline, like the phone number
+applied — when the contact has an open business; without business, only the audit records it.
 
-## Ligações do sistema
+## System connections
 
 | Pergunta | Artefato concreto |
 | --- | --- |
 | Entrada | `human-handoff.ts` e o contexto inbound de `crm_propose_contact_field` |
-| Saída | Transporte do aviso interno; `contacts.name`; revisão em `proporDadoDoContato` |
-| Registro | Evento e metadata da reserva, recibo em `agent_inbox_items`, `api_audit_log` |
-| Tela | Central de alertas e link para o Inbox; ficha do contato e linha na timeline do nome aplicado |
-| Porta | Destinos existentes `/app/ai/cases/avisos` e `/app/settings/atendimento` no catálogo de navegação |
-| Anti-morte | Central persiste mesmo sem aviso; resultado incerto exige conferência humana; proposta continua no fluxo existente |
-| Configuração | `AvisoNoWhatsApp`, `AvisoDeTransferencia`, `NomeInformado` e ações `definirNomeInformado` e `definirAvisoDeTransferencia` |
-| Continuidade | Handoff conserva o contexto existente; o aviso só leva à conversa; retorno ao automático delimita novo episódio |
-| Retorno | Recibo incerto muda a ação da equipe; ficha pode ser corrigida e opção desligada. Não há aprendizado automático novo |
+| Output | Transport of internal notice; `contacts.name`; review at `proporDadoDoContato` |
+| Registration | Booking event and metadata, receipt at `agent_inbox_items`, `api_audit_log` |
+| Screen | Alert center and link to Inbox; contact form and line in the timeline of the applied name |
+| Door | Existing destinations `/app/ai/cases/avisos` and `/app/settings/atendimento` in the navigation catalog |
+| Anti-death | Central persists even without warning; uncertain outcome requires human conference; proposal continues in the existing flow |
+| Configuration | `AvisoNoWhatsApp`, `AvisoDeTransferencia`, `NomeInformado` and actions `definirNomeInformado` and `definirAvisoDeTransferencia` |
+| Continuity | Handoff preserves the existing context; the warning only leads to conversation; return to automatic delimits new episode |
+| Return | Uncertain receipt changes the team's action; plug can be corrected and option turned off. There is no new automatic learning |
 | Mapa | `docs/architecture/atendimento-alerta-humano-nome-informado.architecture.json` |
 
-## Verificação e fronteira da prova
+## Verification and proof boundary
 
-As suites `lib/escalacao/aviso-de-handoff.test.ts` e `lib/contacts/nome-informado.test.ts`
-rodam no Vitest padrão (`pnpm test:unit`). Cobrem reserva, concorrência, replay, timeout,
-interrupção simulada, recibo concorrente, escopo, opt-in, mensagem original e CAS. As fixtures
-de banco e transporte são sintéticas: não comprovam SQL executado, RLS, múltiplos processos,
-queda real, entrega WhatsApp nem classificação por um modelo real.
+The suites `lib/escalacao/aviso-de-handoff.test.ts` and `lib/contacts/nome-informado.test.ts`
+run on the Vitest pattern (`pnpm test:unit`). Covers reservation, competition, replay, timeout,
+simulated interruption, concurrent receipt, scope, opt-in, original message and CAS. The fixtures
+database and transport are synthetic: they do not prove executed SQL, RLS, multiple processes,
+real drop, delivery WhatsApp nor rating by a real model.
 
-`tests/invariants/nome-informado-e-aviso-de-handoff.test.ts` (`pnpm test:db`) executa o SQL novo
-em Postgres real: nome preenchido nunca sobrescrito, id de outra organização sem efeito, gravação
-única com uma auditoria, um evento por episódio mesmo depois da poda do `event_log`, novo episódio
-após retomar o automático, e nenhum evento com as transferências desligadas.
+`tests/invariants/nome-informado-e-aviso-de-handoff.test.ts` (`pnpm test:db`) executes new SQL
+in Postgres real: name filled never overwritten, id of another organization without effect, recording
+unique with an audit, one event per episode even after `event_log` pruning, new episode
+after resuming automatic, and no event with transfers turned off.
 
-`tests/unit/aviso-de-caso-tela.test.tsx` monta o componente real com hooks simulados e mede o
-texto explicativo. `tests/unit/dispatcher-org-parada.test.ts` mede o registro e a classificação
-do consumidor. Isso não substitui a jornada pela tela em instalação fresca, a prova em par do
-agente e ferramenta ou os invariantes de banco; o corpo do PR registra o que foi executado.
+`tests/unit/aviso-de-caso-tela.test.tsx` assembles the real component with simulated hooks and measures the
+explanatory text. `tests/unit/dispatcher-org-parada.test.ts` measures registration and rank
+of the consumer. This does not replace the journey across the screen in fresh installation, the proof of the
+agent and tool or bank invariants; the body of the PR records what was performed.

@@ -1,18 +1,18 @@
-/** Seed E2E da atualização self-service (task 9). Garante: */
+
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-system-update", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-system-update", credentials);
 const env = {
-  NEXT_PUBLIC_SUPABASE_URL: credenciais.url,
-  SUPABASE_SERVICE_ROLE_KEY: credenciais.serviceRole,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: credenciais.anonKey,
-  NEXT_PUBLIC_APP_URL: credenciais.appUrl,
-  SUPABASE_DB_URL: credenciais.dbUrl,
+  NEXT_PUBLIC_SUPABASE_URL: credentials.url,
+  SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
+  NEXT_PUBLIC_APP_URL: credentials.appUrl,
+  SUPABASE_DB_URL: credentials.dbUrl,
 } as Record<string, string>;
 
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -58,25 +58,25 @@ async function ensurePlatformAdmin(userId: string): Promise<void> {
   console.log(`[seed] platform_admin criado: ${userId}`);
 }
 
-/**
- * Devolve o `e2e-admin` ao que ele deve ser: admin de TENANT, sem escape de
- * plataforma.
- */
-async function revogarPlatformAdmin(userId: string, razao: string): Promise<void> {
-  // O `error` é checado de propósito: sem isso, um select que falha devolve
-  // `data:
-  const { data: existing, error: erroLeitura } = await admin
+
+
+
+
+async function revogarPlatformAdmin(userId: string, reasonLocal: string): Promise<void> {
+
+
+  const { data: existing, error: errorRead } = await admin
     .from("platform_admins")
     .select("user_id, revoked_at")
     .eq("user_id", userId)
     .maybeSingle();
-  if (erroLeitura) {
+  if (errorRead) {
     throw new Error(
-      `nao deu para ler platform_admins de ${userId}: ${erroLeitura.message}. ` +
+      `nao deu para ler platform_admins de ${userId}: ${errorRead.message}. ` +
         "A revogacao NAO aconteceu — nao trate este seed como auto-cura.",
     );
   }
-  if (!existing) return; // nunca foi promovido — nada a curar
+  if (!existing) return;
   if ((existing as { revoked_at: string | null }).revoked_at !== null) {
     console.log(`[seed] platform_admin já revogado: ${userId}`);
     return;
@@ -86,11 +86,11 @@ async function revogarPlatformAdmin(userId: string, razao: string): Promise<void
     .update({
       revoked_at: new Date().toISOString(),
       revoked_by: userId,
-      revoke_reason: razao,
+      revoke_reason: reasonLocal,
     } as never)
     .eq("user_id", userId);
   if (error) throw new Error(`revoke platform_admins: ${error.message}`);
-  console.log(`[seed] platform_admin REVOGADO: ${userId} — ${razao}`);
+  console.log(`[seed] platform_admin REVOGADO: ${userId} — ${reasonLocal}`);
 }
 
 async function resetSystemVersion(): Promise<void> {
@@ -105,7 +105,7 @@ async function resetSystemVersion(): Promise<void> {
     .update({
       current_version: "1.0.0",
       current_sha: "abc1234",
-      // Estado legado limpo: não herdar confirmação/capacidade de outro caso.
+
       runtime_confirmation: null,
       off_release: false,
       latest_version: "",
@@ -121,9 +121,9 @@ async function resetSystemVersion(): Promise<void> {
 
 async function main(): Promise<void> {
   const creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-  const donoUser = creds.users.dono;
+  const ownerUser = creds.users.dono;
   const adminUser = creds.users.admin;
-  if (!donoUser)
+  if (!ownerUser)
     throw new Error(
       "creds.users.dono ausente — rode `pnpm exec tsx scripts/seed-e2e-credentials.ts` primeiro " +
         "(o quinto usuário do seed base é quem vira dono do servidor)",
@@ -131,7 +131,7 @@ async function main(): Promise<void> {
   if (!adminUser)
     throw new Error("creds.users.admin ausente — rode seed-e2e-credentials.ts primeiro");
 
-  await ensurePlatformAdmin(donoUser.id);
+  await ensurePlatformAdmin(ownerUser.id);
   await revogarPlatformAdmin(
     adminUser.id,
     "seed e2e — o admin de tenant compartilhado nunca é dono do servidor; " +

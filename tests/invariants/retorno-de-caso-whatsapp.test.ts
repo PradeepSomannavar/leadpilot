@@ -107,18 +107,18 @@ async function provide(requestEventId = askId) {
     { caseId, info: "Primeira opção", requestEventId },
   );
 }
-/** O segundo caminho do pedido até um modelo: a continuidade do contexto do atendimento. */
-async function pedidoNoContexto() {
-  const contexto = await carregarContextoDoAtendimento(pool, {
+
+async function orderInContext() {
+  const context = await carregarContextoDoAtendimento(pool, {
     tenantId: org,
     leadId: contact,
     conversationId: conv,
   });
-  const caso = contexto.continuidade.find((f) => f.origem === "caso_humano");
-  if (!caso) throw new Error("o caso sumiu do contexto do atendimento");
-  return caso.dados.pergunta_humana;
+  const caseValue = context.continuidade.find((f) => f.origem === "caso_humano");
+  if (!caseValue) throw new Error("o caso sumiu do contexto do atendimento");
+  return caseValue.dados.pergunta_humana;
 }
-async function marcaDaResposta(eventId: string) {
+async function brandOfResponse(eventId: string) {
   return (
     await pool.query("select metadata->'fora_da_fronteira' v from agent_case_events where id=$1", [
       eventId,
@@ -168,15 +168,15 @@ async function reply(id: string | null, key = randomUUID(), action = "resolved",
     db.release();
   }
 }
-it("persiste a transição, o fato e a outbox, sem recriar abertura", async () => {
-  // Controle da fronteira: dentro dela o pedido vai ao modelo pelos dois caminhos.
-  const caso = await getCaseAwaitingLead(pool, org, conv);
-  expect(caso).toMatchObject({ id: caseId, eventId: askId, ask: "Qual opção?" });
-  expect(blocoDoCasoAguardandoCliente(caso)).toContain("Qual opção?");
-  expect(await pedidoNoContexto()).toBe("Qual opção?");
+it("the transition, the fact and the outbox persists, without recreating openness", async () => {
+
+  const caseValue = await getCaseAwaitingLead(pool, org, conv);
+  expect(caseValue).toMatchObject({ id: caseId, eventId: askId, ask: "Qual opção?" });
+  expect(blocoDoCasoAguardandoCliente(caseValue)).toContain("Qual opção?");
+  expect(await orderInContext()).toBe("Qual opção?");
   expect(await provide()).toEqual({ ok: true, foraDaFronteira: false });
   const e = await event();
-  expect(await marcaDaResposta(e.payload.case_event_id)).toBe(false);
+  expect(await brandOfResponse(e.payload.case_event_id)).toBe(false);
   expect(e.payload).toMatchObject({ case_id: caseId, conversation_id: conv, contact_id: contact });
   expect(await current(e)).toEqual({
     info: "Primeira opção",
@@ -203,7 +203,7 @@ it("persiste a transição, o fato e a outbox, sem recriar abertura", async () =
     ).rowCount,
   ).toBe(1);
 });
-it("a falha na outbox reverte também informação e transição", async () => {
+it("the failure in the outbox also reverses information and transition", async () => {
   await pool.query(
     "create function public.test_recusa_retorno() returns trigger language plpgsql as $$ begin if new.event_type='ai.case_updated' then raise exception 'outbox_indisponivel';end if;return new;end $$;create trigger test_recusa_retorno before insert on event_log for each row execute function public.test_recusa_retorno()",
   );
@@ -226,7 +226,7 @@ it("a falha na outbox reverte também informação e transição", async () => {
     );
   }
 });
-it("concorrência e retry mantêm uma atualização lógica", async () => {
+it("concurrency and retry maintain a logical update", async () => {
   const results = await Promise.all([provide(), provide()]);
   expect(results.filter((r) => r.ok)).toHaveLength(1);
   expect((await provide()).ok).toBe(false);
@@ -239,7 +239,7 @@ it("concorrência e retry mantêm uma atualização lógica", async () => {
     ).rowCount,
   ).toBe(1);
 });
-it("a entrega inicial não autoriza o novo ciclo; o comando certo mantém evento e job canônicos", async () => {
+it("the initial delivery does not authorize the new cycle; the right command maintains canonical event and job", async () => {
   await provide();
   const e = await event();
   expect(await reply(null)).toBe("case_unavailable");
@@ -272,7 +272,7 @@ it("a entrega inicial não autoriza o novo ciclo; o comando certo mantém evento
   ).toMatchObject({case_id:caseId,action:"resolved",body:"Autorizado somente neste pedido"});
   expect(await current(e)).toBeNull();
 });
-it("o segundo ciclo do mesmo Caso tem identidade própria e recusa comando/turno antigos", async () => {
+it("the second cycle of the same Case has its own identity and refuses old command/shift", async () => {
   await provide();
   const first = await event();
   await sent(first.payload.case_event_id);
@@ -297,7 +297,7 @@ it("o segundo ciclo do mesmo Caso tem identidade própria e recusa comando/turno
       .rowCount,
   ).toBe(3);
 });
-it("isolamento, alteração do destino e nova fronteira impedem reaproveitamento", async () => {
+it("isolation, change of destination and new border prevent reuse", async () => {
   expect(
     (
       await provideCaseUpdate(
@@ -330,12 +330,12 @@ it("isolamento, alteração do destino e nova fronteira impedem reaproveitamento
   expect(await current(e)).toBeNull();
 });
 
-async function cobraFronteiraVencida() {
-  const caso = await getCaseAwaitingLead(pool, org, conv);
-  expect(caso).toMatchObject({ id: caseId, eventId: askId, title: "Choose", ask: null });
-  const bloco = blocoDoCasoAguardandoCliente(caso);
-  expect(bloco).toContain(caseId);
-  expect(bloco).not.toContain("Qual opção?");
+async function coversBoundaryExpired() {
+  const caseValue = await getCaseAwaitingLead(pool, org, conv);
+  expect(caseValue).toMatchObject({ id: caseId, eventId: askId, title: "Choose", ask: null });
+  const block = blocoDoCasoAguardandoCliente(caseValue);
+  expect(block).toContain(caseId);
+  expect(block).not.toContain("Qual opção?");
   expect(await provide()).toEqual({ ok: true, foraDaFronteira: true });
   expect(
     (await pool.query("select status from agent_cases where id=$1", [caseId])).rows[0].status,
@@ -347,7 +347,7 @@ async function cobraFronteiraVencida() {
   expect(provided.rowCount).toBeGreaterThan(0);
   const e = await event();
   expect(e.payload.case_event_id).toBe(provided.rows[0].id);
-  expect(await marcaDaResposta(e.payload.case_event_id)).toBe(true);
+  expect(await brandOfResponse(e.payload.case_event_id)).toBe(true);
   expect((await lerEventosDoCaso(pool, org, caseId)).at(-1)).toMatchObject({
     rotulo: "The customer replied outside the current service (no WhatsApp notice)",
     corpo: "Primeira opção",
@@ -357,7 +357,7 @@ async function cobraFronteiraVencida() {
   await sent(e.payload.case_event_id);
   expect(await reply(e.payload.case_event_id)).toBe("case_unavailable");
 }
-it("conversa fechada e reaberta: a resposta fica no caso e só o aviso e o comando caem", async () => {
+it("closed and reopened conversation: the answer remains in the case and only the warning and command fall", async () => {
   await pool.query("update conversations set status='closed' where id=$1", [conv]);
   await pool.query("update conversations set status='ai_handling' where id=$1", [conv]);
   expect(
@@ -366,40 +366,40 @@ it("conversa fechada e reaberta: a resposta fica no caso e só o aviso e o coman
         .service_revision,
     ),
   ).toBeGreaterThan(1);
-  expect(await pedidoNoContexto()).toBeNull();
-  await cobraFronteiraVencida();
+  expect(await orderInContext()).toBeNull();
+  await coversBoundaryExpired();
 });
-it("próximo passo da demanda alterado: a resposta fica no caso e só o aviso e o comando caem", async () => {
-  const demanda = (
+it("next step of the demand changed: the response remains in the case and only the warning and command fall", async () => {
+  const request = (
     await pool.query(
       "insert into demandas(organization_id,contact_id,agent_case_id) values($1,$2,$3) returning id,revision",
       [org, contact, caseId],
     )
   ).rows[0];
-  await pool.query("update conversations set current_demanda_id=$2 where id=$1", [conv, demanda.id]);
+  await pool.query("update conversations set current_demanda_id=$2 where id=$1", [conv, request.id]);
   await pool.query(
     "update agent_cases set context_snapshot=jsonb_set(jsonb_set(context_snapshot,'{service_boundary,demanda_id}',to_jsonb($2::text)),'{service_boundary,demanda_revision}',to_jsonb($3::int)) where id=$1",
-    [caseId, demanda.id, demanda.revision],
+    [caseId, request.id, request.revision],
   );
-  // Controle: com a demanda intacta, a mesma resposta gera aviso.
+
   expect(await provide()).toEqual({ ok: true, foraDaFronteira: false });
   expect(await current(await event())).not.toBeNull();
   await ask();
   expect((await getCaseAwaitingLead(pool, org, conv))?.ask).toBe("Qual opção?");
   await pool.query("update demandas set proximo_passo='Conferir a segunda opção' where id=$1", [
-    demanda.id,
+    request.id,
   ]);
   expect(
-    Number((await pool.query("select revision from demandas where id=$1", [demanda.id])).rows[0].revision),
-  ).toBeGreaterThan(Number(demanda.revision));
-  expect(await pedidoNoContexto()).toBeNull();
-  await cobraFronteiraVencida();
+    Number((await pool.query("select revision from demandas where id=$1", [request.id])).rows[0].revision),
+  ).toBeGreaterThan(Number(request.revision));
+  expect(await orderInContext()).toBeNull();
+  await coversBoundaryExpired();
 });
-it("caso de grupo: a resposta fica no caso e só o aviso e o comando caem", async () => {
+it("group case: the answer stays in the case and only the warning and command fall", async () => {
   await pool.query("update conversations set is_group=true where id=$1", [conv]);
-  await cobraFronteiraVencida();
+  await coversBoundaryExpired();
 });
-it("caso legado sem fronteira ainda gera aviso", async () => {
+it("legacy case without border still generates warning", async () => {
   await pool.query(
     "update agent_cases set context_snapshot=context_snapshot-'service_boundary' where id=$1",
     [caseId],
@@ -409,16 +409,16 @@ it("caso legado sem fronteira ainda gera aviso", async () => {
   expect(await provide()).toEqual({ ok: true, foraDaFronteira: false });
   expect(await current(await event())).toMatchObject({ info: "Primeira opção", ask: "Qual opção?" });
 });
-it("modo responsavel: o celular pessoal não comanda; o recuo ao número da empresa comanda", async () => {
+it("responsible mode: personal cell phone does not control; the indentation to the company number commands", async () => {
   await pool.query("update config_aviso_de_caso set destino_modo='responsavel' where organization_id=$1", [org]);
   await provide();
   const e = await event();
-  const celular = "+5511990000104";
+  const phoneLocal = "+5511990000104";
   await pool.query(
     "insert into entregas_de_aviso_de_caso(organization_id,case_id,destino,channel_session_id,status,enviado_em,update_event_id) values($1,$2,$3,$4,'enviado',now(),$5)",
-    [org, caseId, celular, session, e.payload.case_event_id],
+    [org, caseId, phoneLocal, session, e.payload.case_event_id],
   );
-  expect(await reply(e.payload.case_event_id, randomUUID(), "resolved", celular)).toBe("unauthorized");
+  expect(await reply(e.payload.case_event_id, randomUUID(), "resolved", phoneLocal)).toBe("unauthorized");
   expect(await reply(e.payload.case_event_id)).toBe("case_unavailable");
   await sent(e.payload.case_event_id);
   expect(await reply(e.payload.case_event_id)).toBe("accepted");

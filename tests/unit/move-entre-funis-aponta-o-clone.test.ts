@@ -19,23 +19,23 @@ import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
-const FUNIL_DA_ORIGEM = "44444444-4444-4444-8444-444444444444";
-const OUTRO_FUNIL = "55555555-5555-4555-8555-555555555555";
-const ETAPA_DO_OUTRO_FUNIL = "66666666-6666-4666-8666-666666666666";
+const PIPELINE_OF_ORIGIN = "44444444-4444-4444-8444-444444444444";
+const OTHER_PIPELINE = "55555555-5555-4555-8555-555555555555";
+const STAGE_OTHER_PIPELINE = "66666666-6666-4666-8666-666666666666";
 
-/** O mínimo que o handler lê antes de recusar: o negócio e a etapa de destino. */
-function clienteStub() {
+
+function customerStub() {
   return {
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       select: () => ({
         eq: () => ({
           maybeSingle: async () =>
-            tabela === "crm_leads"
+            table === "crm_leads"
               ? {
                   data: {
                     id: LEAD,
                     organization_id: ORG,
-                    pipeline_id: FUNIL_DA_ORIGEM,
+                    pipeline_id: PIPELINE_OF_ORIGIN,
                     stage_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
                     status: "open",
                     updated_at: "2026-09-15T10:00:00.000Z",
@@ -44,9 +44,9 @@ function clienteStub() {
                 }
               : {
                   data: {
-                    id: ETAPA_DO_OUTRO_FUNIL,
+                    id: STAGE_OTHER_PIPELINE,
                     organization_id: ORG,
-                    pipeline_id: OUTRO_FUNIL,
+                    pipeline_id: OTHER_PIPELINE,
                     name: "Triagem",
                     is_lost: false,
                   },
@@ -65,10 +65,10 @@ const ctx: HandlerCtx = {
   idioma: "en",
 };
 
-async function moverParaOutroFunil(): Promise<ApiError> {
+async function moveToOtherPipeline(): Promise<ApiError> {
   try {
-    await moveLeadHandler(clienteStub() as never, ctx, LEAD, {
-      to_stage_id: ETAPA_DO_OUTRO_FUNIL,
+    await moveLeadHandler(customerStub() as never, ctx, LEAD, {
+      to_stage_id: STAGE_OTHER_PIPELINE,
     });
   } catch (err) {
     if (err instanceof ApiError) return err;
@@ -77,20 +77,20 @@ async function moverParaOutroFunil(): Promise<ApiError> {
   throw new Error("esperava a recusa de fronteira de funil, e o handler não recusou");
 }
 
-describe("mover um negócio para etapa de OUTRO funil, pelo handler", () => {
-  it("recusa com 422 `pipeline_immutable_use_clone`", async () => {
-    const err = await moverParaOutroFunil();
+describe("move a deal to ANOTHER funnel stage, using the handler", () => {
+  it("refuses with 422 `pipeline_immutable_use_clone`", async () => {
+    const err = await moveToOtherPipeline();
     expect(err.status).toBe(422);
     expect(err.code).toBe("pipeline_immutable_use_clone");
   });
 
-  it("e APONTA o caminho: o endpoint do clone vai no `details`", async () => {
-    const err = await moverParaOutroFunil();
+  it("and POINTS the path: the clone endpoint goes to `details`", async () => {
+    const err = await moveToOtherPipeline();
     expect(err.details).toMatchObject({ use: "/api/v1/leads/{id}/clone" });
   });
 
-  it("a mensagem nomeia o endpoint, e não só a proibição", async () => {
-    const err = await moverParaOutroFunil();
+  it("the message names the endpoint, not just the ban", async () => {
+    const err = await moveToOtherPipeline();
     expect(err.message).toContain("/api/v1/leads/[id]/clone");
   });
 });

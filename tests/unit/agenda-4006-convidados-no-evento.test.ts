@@ -9,18 +9,18 @@ import {
 import { delta, localProjection } from "@/lib/agenda/google/sync-model";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const AGENDAMENTO = "22222222-2222-4222-8222-222222222222";
+const APPOINTMENT = "22222222-2222-4222-8222-222222222222";
 const SDR = "33333333-3333-4333-8333-333333333333";
 const CLOSER = "44444444-4444-4444-8444-444444444444";
 
-const EQUIPE = [
+const TEAM = [
   { email: "sdr@deskcomm.test", nome: "SDR" },
   { email: "closer@deskcomm.test", nome: null },
 ];
 
-function agendamento(sobrescreve: Partial<AgendamentoParaGoogle> = {}): AgendamentoParaGoogle {
+function appointment(overwrites: Partial<AgendamentoParaGoogle> = {}): AgendamentoParaGoogle {
   return {
-    id: AGENDAMENTO,
+    id: APPOINTMENT,
     organization_id: ORG,
     title: "Reunião Estratégica",
     description: "Alinhar proposta",
@@ -30,109 +30,109 @@ function agendamento(sobrescreve: Partial<AgendamentoParaGoogle> = {}): Agendame
     status: "confirmed",
     location_kind: "in_person",
     location_details: "Rua das Acácias, 120",
-    ...sobrescreve,
+    ...overwrites,
   };
 }
 
-const BLOCO_DO_NEGOCIO =
+const BLOCK_OF_DEAL =
   "<b>Negócio:</b> Plano Anual – Clínica Rosa<br>\n<b>Telefone:</b> (11) 98765-4321";
 
-describe("#4006 · convidados da equipe no evento", () => {
-  it("os DOIS convidados da equipe entram no evento, além da ficha e do e-mail digitado", () => {
-    const participantes = participantesDoAgendamento({
+describe("#4006 · team guests at the event", () => {
+  it("the team's TWO guests enter the event, in addition to the form and email entered", () => {
+    const participants = participantesDoAgendamento({
       contactEmail: "rosa@clinica.test",
       contactName: "Rosa",
       guestEmail: "acompanhante@clinica.test",
-      teamGuests: EQUIPE,
+      teamGuests: TEAM,
     });
-    expect(participantes.map((p) => p.email)).toEqual([
+    expect(participants.map((p) => p.email)).toEqual([
       "rosa@clinica.test",
       "acompanhante@clinica.test",
       "sdr@deskcomm.test",
       "closer@deskcomm.test",
     ]);
 
-    const corpo = paraEventoDoGoogle(agendamento({ participantes }));
-    expect((corpo.attendees ?? []).map((p) => p.email)).toEqual([
+    const body = paraEventoDoGoogle(appointment({ participantes: participants }));
+    expect((body.attendees ?? []).map((p) => p.email)).toEqual([
       "rosa@clinica.test",
       "acompanhante@clinica.test",
       "sdr@deskcomm.test",
       "closer@deskcomm.test",
     ]);
-    // Todo convidado pede resposta: o convite existe para a pessoa aceitar.
-    expect((corpo.attendees ?? []).every((p) => p.responseStatus === "needsAction")).toBe(true);
+
+    expect((body.attendees ?? []).every((p) => p.responseStatus === "needsAction")).toBe(true);
   });
 
-  it("o e-mail manual continua entrando, e o mesmo endereço duas vezes não duplica attendee", () => {
-    const participantes = participantesDoAgendamento({
+  it("manual email keeps coming in, and the same address twice doesn't duplicate attendee", () => {
+    const participants = participantesDoAgendamento({
       contactEmail: null,
       guestEmail: "closer@deskcomm.test",
-      // O closer está na equipe E foi digitado à mão: é o caso comum, não o
-      // exótico — e o Google recusa o evento INTEIRO com e-mail repetido.
-      teamGuests: EQUIPE,
+
+
+      teamGuests: TEAM,
     });
-    expect(participantes.map((p) => p.email)).toEqual([
+    expect(participants.map((p) => p.email)).toEqual([
       "closer@deskcomm.test",
       "sdr@deskcomm.test",
     ]);
   });
 
-  it("e-mail vazio ou só espaço não vira attendee (não é convidado, é campo limpo)", () => {
-    const participantes = participantesDoAgendamento({
+  it("Empty email or just space does not become an attendee (it is not invited, it is a clean field)", () => {
+    const participants = participantesDoAgendamento({
       contactEmail: null,
       guestEmail: "   ",
       teamGuests: [{ email: "  ", nome: null }, { email: "sdr@deskcomm.test" }],
     });
-    expect(participantes.map((p) => p.email)).toEqual(["sdr@deskcomm.test"]);
+    expect(participants.map((p) => p.email)).toEqual(["sdr@deskcomm.test"]);
   });
 
-  it("a descrição leva o bloco do negócio DEPOIS do texto que a pessoa escreveu", () => {
-    const corpo = paraEventoDoGoogle(agendamento({ contexto_do_negocio: BLOCO_DO_NEGOCIO }));
-    expect(corpo.description).toBe(`Alinhar proposta\n\n${BLOCO_DO_NEGOCIO}`);
+  it("the description takes the business block AFTER the text the person wrote", () => {
+    const body = paraEventoDoGoogle(appointment({ contexto_do_negocio: BLOCK_OF_DEAL }));
+    expect(body.description).toBe(`Alinhar proposta\n\n${BLOCK_OF_DEAL}`);
   });
 
-  it("compromisso sem negócio vinculado NÃO inventa bloco", () => {
-    const corpo = paraEventoDoGoogle(agendamento({ contexto_do_negocio: "" }));
-    expect(corpo.description).toBe("Alinhar proposta");
+  it("commitment without linked deal DOES NOT invent block", () => {
+    const body = paraEventoDoGoogle(appointment({ contexto_do_negocio: "" }));
+    expect(body.description).toBe("Alinhar proposta");
   });
 
-  it("mudar a equipe muda o hash publicado — senão o worker nunca mandaria o PATCH", () => {
-    const semEquipe = localProjection(agendamento());
-    const comEquipe = localProjection(
-      agendamento({
-        convidados_da_equipe: EQUIPE,
+  it("changing the team changes the published hash — otherwise the worker would never send the PATCH", () => {
+    const withoutTeam = localProjection(appointment());
+    const withTeam = localProjection(
+      appointment({
+        convidados_da_equipe: TEAM,
         convidados_equipe_ids: [SDR, CLOSER],
         team_guest_user_ids: [SDR, CLOSER],
       } as Partial<AgendamentoParaGoogle>),
     );
-    expect(comEquipe.outbound.guest).not.toBe(semEquipe.outbound.guest);
+    expect(withTeam.outbound.guest).not.toBe(withoutTeam.outbound.guest);
   });
 
-  it("a lista publicada em deskcomm_guests é o que permite desconvidar depois", () => {
-    const corpo = paraEventoDoGoogle(
-      agendamento({
+  it("the list published in deskcomm_guests is what allows you to uninvite later", () => {
+    const body = paraEventoDoGoogle(
+      appointment({
         convidados_equipe_ids: [SDR, CLOSER],
       } as Partial<AgendamentoParaGoogle>),
     );
-    expect(corpo.extendedProperties?.private?.deskcomm_guests).toBe(`${SDR},${CLOSER}`);
-    // As chaves de identidade continuam lá: sem elas o evento deixa de ser nosso.
-    expect(corpo.extendedProperties?.private?.deskcomm_appointment).toBe(AGENDAMENTO);
+    expect(body.extendedProperties?.private?.deskcomm_guests).toBe(`${SDR},${CLOSER}`);
+
+    expect(body.extendedProperties?.private?.deskcomm_appointment).toBe(APPOINTMENT);
   });
 });
 
-describe("#4006 · editar o compromisso mexe em attendees sem estragar o resto", () => {
-  const evento = {
+describe("#4006 · editing the appointment changes attendees without ruining the rest", () => {
+  const event = {
     attendees: [
       { email: "sdr@deskcomm.test", responseStatus: "accepted" },
       { email: "especialista@deskcomm.test", responseStatus: "needsAction" },
       { email: "acompanhante@clinica.test", responseStatus: "declined" },
-      // Posto direto no Google por uma pessoa: NÃO é nosso, não se toca.
+
       { email: "convidado-do-google@externo.test" },
     ],
   } as unknown as EventoDoGoogle;
 
-  const comEquipeRemovida = (): AgendamentoParaGoogle =>
-    agendamento({
+  const withTeamRemoved = (): AgendamentoParaGoogle =>
+    appointment({
       contact_email: null,
       contact_nome: null,
       guest_email: "acompanhante@clinica.test",
@@ -141,10 +141,10 @@ describe("#4006 · editar o compromisso mexe em attendees sem estragar o resto",
       team_guest_user_ids: [SDR],
     } as Partial<AgendamentoParaGoogle>);
 
-  it("quem saiu da equipe é DESconvidado; quem ficou conserva o RSVP", () => {
+  it("whoever left the team is UNinvited; whoever stayed keeps the RSVP", () => {
     const patch = delta(
-      comEquipeRemovida() as never,
-      evento,
+      withTeamRemoved() as never,
+      event,
       null,
       ["guest"],
       false,
@@ -156,37 +156,37 @@ describe("#4006 · editar o compromisso mexe em attendees sem estragar o resto",
       "acompanhante@clinica.test",
       "convidado-do-google@externo.test",
     ]);
-    // O "aceito" de quem já respondeu não é apagado por uma edição de lista.
+
     expect(patch.attendees?.[0]?.responseStatus).toBe("accepted");
     expect(patch.attendees?.[1]?.responseStatus).toBe("declined");
   });
 
-  it("rodar o MESMO update duas vezes não duplica ninguém (idempotência)", () => {
-    const primeiro = delta(
-      comEquipeRemovida() as never,
-      evento,
+  it("Running the SAME update twice does not duplicate anyone (idempotency)", () => {
+    const first = delta(
+      withTeamRemoved() as never,
+      event,
       null,
       ["guest"],
       false,
       { convidadosAnteriores: ["especialista@deskcomm.test"] },
     ) as { attendees?: Array<{ email: string; responseStatus?: string }> };
 
-    const segundo = delta(
-      comEquipeRemovida() as never,
-      { ...evento, attendees: primeiro.attendees } as unknown as EventoDoGoogle,
+    const second = delta(
+      withTeamRemoved() as never,
+      { ...event, attendees: first.attendees } as unknown as EventoDoGoogle,
       null,
       ["guest"],
       false,
       { convidadosAnteriores: [] },
     ) as { attendees?: Array<{ email: string; responseStatus?: string }> };
 
-    expect(segundo.attendees).toEqual(primeiro.attendees);
+    expect(second.attendees).toEqual(first.attendees);
   });
 
-  it("o PATCH de convidado reenvia as chaves de identidade do evento", () => {
+  it("guest PATCH resends event identity keys", () => {
     const patch = delta(
-      comEquipeRemovida() as never,
-      evento,
+      withTeamRemoved() as never,
+      event,
       null,
       ["guest"],
       false,
@@ -194,38 +194,38 @@ describe("#4006 · editar o compromisso mexe em attendees sem estragar o resto",
     ) as { extendedProperties?: { private?: Record<string, string> } };
 
     expect(patch.extendedProperties?.private?.deskcomm_org).toBe(ORG);
-    expect(patch.extendedProperties?.private?.deskcomm_appointment).toBe(AGENDAMENTO);
+    expect(patch.extendedProperties?.private?.deskcomm_appointment).toBe(APPOINTMENT);
   });
 
-  const eventoPublicado = (privadas: Record<string, string>) =>
+  const eventPublished = (privateValue: Record<string, string>) =>
     ({
-      ...evento,
+      ...event,
       extendedProperties: {
-        private: { deskcomm_org: ORG, deskcomm_appointment: AGENDAMENTO, ...privadas },
+        private: { deskcomm_org: ORG, deskcomm_appointment: APPOINTMENT, ...privateValue },
       },
     }) as unknown as EventoDoGoogle;
 
-  const semEquipe = (): AgendamentoParaGoogle =>
-    agendamento({
+  const withoutTeam = (): AgendamentoParaGoogle =>
+    appointment({
       contact_email: null,
       contact_nome: null,
       guest_email: "acompanhante@clinica.test",
     } as Partial<AgendamentoParaGoogle>);
 
-  it("evento já publicado e compromisso sem equipe: troca o convidado sem lançar", () => {
-    const patch = delta(semEquipe() as never, eventoPublicado({}), null, ["guest"], false, {
+  it("event already published and appointment without team: change the guest without launching", () => {
+    const patch = delta(withoutTeam() as never, eventPublished({}), null, ["guest"], false, {
       convidadosAnteriores: [],
     }) as { attendees?: Array<{ email: string }>; extendedProperties?: unknown };
 
     expect(patch.attendees?.map((p) => p.email)).toContain("acompanhante@clinica.test");
-    // Sem lista nossa a registrar nem a apagar, o PATCH segue o de antes.
+
     expect(patch.extendedProperties).toBeUndefined();
   });
 
-  it("evento com lista publicada e equipe esvaziada: apaga a lista no Google", () => {
+  it("event with published list and emptied team: delete the list on Google", () => {
     const patch = delta(
-      semEquipe() as never,
-      eventoPublicado({ deskcomm_guests: SDR }),
+      withoutTeam() as never,
+      eventPublished({ deskcomm_guests: SDR }),
       null,
       ["guest"],
       false,

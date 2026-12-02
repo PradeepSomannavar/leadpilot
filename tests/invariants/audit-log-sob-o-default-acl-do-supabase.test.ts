@@ -7,54 +7,54 @@ import { motivoDoErro, sql } from "./psql-transporte";
 
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
-const ROTULO_0258 =
+const LABEL_0258 =
   "-- ---- o audit log perde UPDATE, DELETE e TRUNCATE nos papéis do PostgREST (migration 0258) ----";
 
-/** O bloco rotulado da 0258, do rótulo até o próximo rótulo de apêndice. */
-function blocoDa0258(): string {
-  const inicio = BASELINE.indexOf(ROTULO_0258);
-  if (inicio === -1) throw new Error("rótulo da 0258 não encontrado no baseline");
-  if (BASELINE.indexOf(ROTULO_0258, inicio + 1) !== -1) throw new Error("rótulo da 0258 repetido no baseline");
-  const fim = BASELINE.indexOf("\n-- ---- ", inicio + ROTULO_0258.length);
-  if (fim === -1) throw new Error("fim do bloco da 0258 não encontrado");
-  return BASELINE.slice(inicio, fim);
+
+function blockOf0258(): string {
+  const start = BASELINE.indexOf(LABEL_0258);
+  if (start === -1) throw new Error("rótulo da 0258 não encontrado no baseline");
+  if (BASELINE.indexOf(LABEL_0258, start + 1) !== -1) throw new Error("rótulo da 0258 repetido no baseline");
+  const end = BASELINE.indexOf("\n-- ---- ", start + LABEL_0258.length);
+  if (end === -1) throw new Error("fim do bloco da 0258 não encontrado");
+  return BASELINE.slice(start, end);
 }
 
-/** O que o default ACL de tabelas do Supabase concede a `api_audit_log` ao criá-la. */
-const DEFAULT_ACL_DO_SUPABASE =
+
+const DEFAULT_ACL_OF_SUPABASE =
   "grant all on table public.api_audit_log to anon, authenticated, service_role;";
 
-const PAPEIS = ["anon", "authenticated", "service_role"] as const;
+const ROLES = ["anon", "authenticated", "service_role"] as const;
 
-/** Marcador das linhas de resultado: a saída do psql traz também BEGIN, GRANT, REVOKE… */
-const MARCA = "SONDA|";
 
-function sondasDesfeitas(corpo: string): string[] {
-  return sql(`begin;\n${corpo}\nrollback;`)
+const BRAND = "SONDA|";
+
+function sondasDesfeitas(body: string): string[] {
+  return sql(`begin;\n${body}\nrollback;`)
     .split("\n")
-    .filter((linha) => linha.startsWith(MARCA))
-    .map((linha) => linha.slice(MARCA.length));
+    .filter((row) => row.startsWith(BRAND))
+    .map((row) => row.slice(BRAND.length));
 }
 
-/** UPDATE/DELETE/TRUNCATE concedidos DIRETAMENTE aos papéis do PostgREST (ou a PUBLIC). */
-const SONDA_GRANTS = `
-  select '${MARCA}' || coalesce(string_agg(grantee || ':' || privilege_type, ',' order by grantee, privilege_type), '')
+
+const PROBE_GRANTS = `
+  select '${BRAND}' || coalesce(string_agg(grantee || ':' || privilege_type, ',' order by grantee, privilege_type), '')
     from information_schema.role_table_grants
    where table_schema = 'public' and table_name = 'api_audit_log'
      and privilege_type in ('DELETE', 'UPDATE', 'TRUNCATE')
      and grantee in ('anon', 'authenticated', 'service_role', 'PUBLIC');`;
 
-const SONDA_EFETIVA = `
-  select '${MARCA}' || coalesce(string_agg(p.papel || ':' || p.priv, ',' order by p.papel, p.priv), '')
+const PROBE_EFETIVA = `
+  select '${BRAND}' || coalesce(string_agg(p.papel || ':' || p.priv, ',' order by p.papel, p.priv), '')
     from (select papel, priv
             from unnest(array['anon', 'authenticated', 'service_role']) papel,
                  unnest(array['UPDATE', 'DELETE', 'TRUNCATE']) priv) p
    where has_table_privilege(p.papel, 'public.api_audit_log', p.priv);`;
 
-const LINHA = "25800000-0000-4000-8000-0000000000c1";
+const ROW = "25800000-0000-4000-8000-0000000000c1";
 
-/** Roda o script e devolve o erro do Postgres, ou `null` se ele passou. */
-function erroDo(script: string): string | null {
+
+function errorOf(script: string): string | null {
   try {
     sql(script);
     return null;
@@ -63,73 +63,73 @@ function erroDo(script: string): string | null {
   }
 }
 
-describe("migration 0258 sob o default ACL de tabelas do Supabase", () => {
-  it("controle: SEM o bloco da 0258, a simulação reproduz o defeito (grants e DELETE 1)", () => {
-    const [grants, efetiva, apagadas] = sondasDesfeitas(`
-      ${DEFAULT_ACL_DO_SUPABASE}
-      ${SONDA_GRANTS}
-      ${SONDA_EFETIVA}
-      insert into public.api_audit_log (id, action) values ('${LINHA}', 'inv.0258.controle');
+describe("migration 0258 under default Supabase table ACL", () => {
+  it("control: WITHOUT the 0258 block, the simulation reproduces the defect (grants and DELETE 1)", () => {
+    const [grants, efetiva, deleted] = sondasDesfeitas(`
+      ${DEFAULT_ACL_OF_SUPABASE}
+      ${PROBE_GRANTS}
+      ${PROBE_EFETIVA}
+      insert into public.api_audit_log (id, action) values ('${ROW}', 'inv.0258.controle');
       set local role service_role;
-      with d as (delete from public.api_audit_log where id = '${LINHA}' returning 1)
-      select '${MARCA}' || count(*) from d;
+      with d as (delete from public.api_audit_log where id = '${ROW}' returning 1)
+      select '${BRAND}' || count(*) from d;
     `);
 
-    for (const papel of PAPEIS) {
-      expect(grants, `a simulação não deu DELETE a ${papel}`).toContain(`${papel}:DELETE`);
-      expect(grants, `a simulação não deu UPDATE a ${papel}`).toContain(`${papel}:UPDATE`);
+    for (const role of ROLES) {
+      expect(grants, `a simulação não deu DELETE a ${role}`).toContain(`${role}:DELETE`);
+      expect(grants, `a simulação não deu UPDATE a ${role}`).toContain(`${role}:UPDATE`);
     }
     expect(efetiva).toContain("service_role:DELETE");
-    expect(apagadas, "service_role não apagou a linha — a simulação não reproduz o Supabase").toBe("1");
+    expect(deleted, "service_role não apagou a linha — a simulação não reproduz o Supabase").toBe("1");
   });
 
-  it("COM o bloco da 0258, nenhum dos três papéis tem UPDATE/DELETE/TRUNCATE — nem direto, nem herdado", () => {
+  it("WITH the 0258 block, none of the three roles have UPDATE/DELETE/TRUNCATE — neither direct nor inherited", () => {
     const [grants, efetiva] = sondasDesfeitas(`
-      ${DEFAULT_ACL_DO_SUPABASE}
-      ${blocoDa0258()}
-      ${SONDA_GRANTS}
-      ${SONDA_EFETIVA}
+      ${DEFAULT_ACL_OF_SUPABASE}
+      ${blockOf0258()}
+      ${PROBE_GRANTS}
+      ${PROBE_EFETIVA}
     `);
     expect(grants, "grant concedido sobreviveu ao bloco da 0258").toBe("");
     expect(efetiva, "privilégio efetivo sobreviveu ao bloco da 0258").toBe("");
   });
 
-  for (const [comando, dml] of [
-    ["DELETE", `delete from public.api_audit_log where id = '${LINHA}'`],
-    ["UPDATE", `update public.api_audit_log set action = 'adulterado' where id = '${LINHA}'`],
+  for (const [command, dml] of [
+    ["DELETE", `delete from public.api_audit_log where id = '${ROW}'`],
+    ["UPDATE", `update public.api_audit_log set action = 'adulterado' where id = '${ROW}'`],
     ["TRUNCATE", "truncate public.api_audit_log"],
   ] as const) {
-    it(`service_role recebe permission denied no ${comando} — o erro, não zero linhas`, () => {
-      // service_role ignora RLS: sem o GRANT negado, nada mais o segura. Por isso
-      // a asserção é sobre o ERRO, e não sobre a contagem de linhas afetadas.
-      const erro = erroDo(`
+    it(`service_role receives permission denied on ${command} — the error, not zero lines`, () => {
+
+
+      const error = errorOf(`
         begin;
-        ${DEFAULT_ACL_DO_SUPABASE}
-        ${blocoDa0258()}
-        insert into public.api_audit_log (id, action) values ('${LINHA}', 'inv.0258.alvo');
+        ${DEFAULT_ACL_OF_SUPABASE}
+        ${blockOf0258()}
+        insert into public.api_audit_log (id, action) values ('${ROW}', 'inv.0258.alvo');
         set local role service_role;
         ${dml};
         rollback;
       `);
-      expect(erro, `service_role executou ${comando} em api_audit_log SEM erro`).not.toBeNull();
-      expect(erro).toContain("permission denied for table api_audit_log");
+      expect(error, `service_role executou ${command} em api_audit_log SEM erro`).not.toBeNull();
+      expect(error).toContain("permission denied for table api_audit_log");
     });
   }
 
-  it("INSERT e SELECT seguem de pé para os três (o revoke não é largo demais)", () => {
-    // Um `revoke all` deixaria os casos acima verdes e a auditoria MORTA:
-    // ninguém mais gravaria linha.
+  it("INSERT and SELECT remain standing for all three (the revoke is not too wide)", () => {
+
+
     const [efetiva, inseridas] = sondasDesfeitas(`
-      ${DEFAULT_ACL_DO_SUPABASE}
-      ${blocoDa0258()}
-      select '${MARCA}' || string_agg(p.papel || ':' || p.priv, ',' order by p.papel, p.priv)
+      ${DEFAULT_ACL_OF_SUPABASE}
+      ${blockOf0258()}
+      select '${BRAND}' || string_agg(p.papel || ':' || p.priv, ',' order by p.papel, p.priv)
         from (select papel, priv
                 from unnest(array['anon', 'authenticated', 'service_role']) papel,
                      unnest(array['INSERT', 'SELECT']) priv) p
        where has_table_privilege(p.papel, 'public.api_audit_log', p.priv);
       set local role service_role;
-      insert into public.api_audit_log (id, action) values ('${LINHA}', 'inv.0258.insert');
-      select '${MARCA}' || count(*) from public.api_audit_log where id = '${LINHA}';
+      insert into public.api_audit_log (id, action) values ('${ROW}', 'inv.0258.insert');
+      select '${BRAND}' || count(*) from public.api_audit_log where id = '${ROW}';
     `);
     expect(efetiva).toBe(
       "anon:INSERT,anon:SELECT,authenticated:INSERT,authenticated:SELECT,service_role:INSERT,service_role:SELECT",
@@ -137,26 +137,26 @@ describe("migration 0258 sob o default ACL de tabelas do Supabase", () => {
     expect(inseridas).toBe("1");
   });
 
-  it("o expurgo legítimo continua apagando quando chamado por service_role", () => {
-    // `fn_expurgar_auditoria_vencida` é security definer de dono `postgres`:
-    // o DELETE de dentro dela não depende do grant que a 0258 tirou.
-    const [apagadas, sobrou] = sondasDesfeitas(`
-      ${DEFAULT_ACL_DO_SUPABASE}
-      ${blocoDa0258()}
+  it("legitimate purge keeps deleting when called by service_role", () => {
+
+
+    const [deleted, remained] = sondasDesfeitas(`
+      ${DEFAULT_ACL_OF_SUPABASE}
+      ${blockOf0258()}
       insert into public.api_audit_log (id, action, created_at)
-        values ('${LINHA}', 'inv.0258.vencida', now() - interval '400 days');
+        values ('${ROW}', 'inv.0258.vencida', now() - interval '400 days');
       set local role service_role;
-      select '${MARCA}' || public.fn_expurgar_auditoria_vencida(90, 10000);
-      select '${MARCA}' || count(*) from public.api_audit_log where id = '${LINHA}';
+      select '${BRAND}' || public.fn_expurgar_auditoria_vencida(90, 10000);
+      select '${BRAND}' || count(*) from public.api_audit_log where id = '${ROW}';
     `);
-    expect(Number(apagadas), "o expurgo não apagou nada").toBeGreaterThanOrEqual(1);
-    expect(sobrou, "a linha vencida sobreviveu ao expurgo").toBe("0");
+    expect(Number(deleted), "o expurgo não apagou nada").toBeGreaterThanOrEqual(1);
+    expect(remained, "a linha vencida sobreviveu ao expurgo").toBe("0");
   });
 
-  it("as FKs `on delete set null` seguem funcionando quando service_role apaga org, usuário e token", () => {
-    const [depois] = sondasDesfeitas(`
-      ${DEFAULT_ACL_DO_SUPABASE}
-      ${blocoDa0258()}
+  it("`on delete set null` FKs continue to work when service_role deletes org, user and token", () => {
+    const [after] = sondasDesfeitas(`
+      ${DEFAULT_ACL_OF_SUPABASE}
+      ${blockOf0258()}
       insert into auth.users (id, email) values ('25800000-0000-4000-8000-000000000001', 'fk-0258@invariant.test');
       insert into public.organizations (id, slug, legal_name, display_name)
         values ('25800000-0000-4000-8000-0000000000a1', 'inv-0258-fk', 'Inv 0258', 'Inv 0258');
@@ -164,7 +164,7 @@ describe("migration 0258 sob o default ACL de tabelas do Supabase", () => {
         values ('25800000-0000-4000-8000-0000000000b1', '25800000-0000-4000-8000-0000000000a1',
                 '25800000-0000-4000-8000-000000000001', 'inv', 'tok_inv0258', '\\x00');
       insert into public.api_audit_log (id, organization_id, actor_user_id, actor_api_token_id, action)
-        values ('${LINHA}', '25800000-0000-4000-8000-0000000000a1', '25800000-0000-4000-8000-000000000001',
+        values ('${ROW}', '25800000-0000-4000-8000-0000000000a1', '25800000-0000-4000-8000-000000000001',
                 '25800000-0000-4000-8000-0000000000b1', 'inv.0258.fk');
       -- no Supabase quem apaga auth.users é o GoTrue, que também não é dono do audit
       grant delete on auth.users to service_role;
@@ -173,10 +173,10 @@ describe("migration 0258 sob o default ACL de tabelas do Supabase", () => {
       delete from public.api_tokens where id = '25800000-0000-4000-8000-0000000000b1';
       delete from public.organizations where id = '25800000-0000-4000-8000-0000000000a1';
       delete from auth.users where id = '25800000-0000-4000-8000-000000000001';
-      select '${MARCA}' || coalesce(organization_id::text, 'null') || ',' || coalesce(actor_user_id::text, 'null')
+      select '${BRAND}' || coalesce(organization_id::text, 'null') || ',' || coalesce(actor_user_id::text, 'null')
              || ',' || coalesce(actor_api_token_id::text, 'null')
-        from public.api_audit_log where id = '${LINHA}';
+        from public.api_audit_log where id = '${ROW}';
     `);
-    expect(depois, "a linha de auditoria sumiu ou não perdeu as referências").toBe("null,null,null");
+    expect(after, "a linha de auditoria sumiu ou não perdeu as referências").toBe("null,null,null");
   });
 });

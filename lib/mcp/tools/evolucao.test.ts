@@ -6,14 +6,14 @@ import { crmGetOrgMemory, crmSaveOrgMemory } from "./evolucao";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-interface Chamadas {
+interface Calls {
   select: string[];
   or: string[];
   insert: Record<string, unknown> | null;
 }
 
-function mundoDaMemoria(opts: { timezone?: string | null; linhas?: unknown[] } = {}) {
-  const chamadas: Chamadas = { select: [], or: [], insert: null };
+function worldOfMemory(opts: { timezone?: string | null; linhas?: unknown[] } = {}) {
+  const calls: Calls = { select: [], or: [], insert: null };
 
   const supabase: any = {
     from(table: string) {
@@ -29,18 +29,18 @@ function mundoDaMemoria(opts: { timezone?: string | null; linhas?: unknown[] } =
       if (table !== "org_memory_entries") throw new Error(`tabela inesperada: ${table}`);
       const b: any = {
         select(cols: string) {
-          chamadas.select.push(cols);
+          calls.select.push(cols);
           return b;
         },
         insert(payload: Record<string, unknown>) {
-          chamadas.insert = payload;
+          calls.insert = payload;
           return b;
         },
         eq() {
           return b;
         },
         or(expr: string) {
-          chamadas.or.push(expr);
+          calls.or.push(expr);
           return b;
         },
         order() {
@@ -61,13 +61,13 @@ function mundoDaMemoria(opts: { timezone?: string | null; linhas?: unknown[] } =
   };
 
   const ctx = { organizationId: ORG_ID, supabase } as unknown as McpContext;
-  return { ctx, chamadas };
+  return { ctx, chamadas: calls };
 }
 
 beforeEach(() => {
   vi.useFakeTimers();
-  // 02:00 UTC de 27/10 = 23:00 de 26/10 em São Paulo. Ler UTC aqui devolveria
-  // 27/10 e derrubaria a programação de domingo três horas antes da hora.
+
+
   vi.setSystemTime(new Date("2026-10-27T02:00:00.000Z"));
 });
 
@@ -75,49 +75,49 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("crm_get_org_memory e o prazo do aprendizado", () => {
-  it("filtra pela data de HOJE no fuso da organização, não em UTC", async () => {
-    const { ctx, chamadas } = mundoDaMemoria({ timezone: "America/Sao_Paulo" });
+describe("crm_get_org_memory and the prazo of the aprendizado", () => {
+  it("filtra by the data of HOJE in the fuso of the organizaçãthe, nãthe in UTC", async () => {
+    const { ctx, chamadas: calls } = worldOfMemory({ timezone: "America/Sao_Paulo" });
 
     await crmGetOrgMemory.handler({ limite: 20 }, ctx);
 
-    expect(chamadas.or).toEqual(["valid_until.is.null,valid_until.gte.2026-10-26"]);
+    expect(calls.or).toEqual(["valid_until.is.null,valid_until.gte.2026-10-26"]);
   });
 
-  it("organização sem fuso configurado cai no padrão do produto", async () => {
-    const { ctx, chamadas } = mundoDaMemoria({ timezone: null });
+  it("organizaçãthe without fuso configurado cai in the padrãthe of the produto", async () => {
+    const { ctx, chamadas: calls } = worldOfMemory({ timezone: null });
 
     await crmGetOrgMemory.handler({ limite: 20 }, ctx);
 
-    expect(chamadas.or).toEqual(["valid_until.is.null,valid_until.gte.2026-10-26"]);
+    expect(calls.or).toEqual(["valid_until.is.null,valid_until.gte.2026-10-26"]);
   });
 
-  it("traz a data para o agente saber até quando a anotação vale", async () => {
-    const { ctx, chamadas } = mundoDaMemoria({ linhas: [] });
+  it("traz the data for the agent saber até when the anotaçãthe counts", async () => {
+    const { ctx, chamadas: calls } = worldOfMemory({ linhas: [] });
 
     await crmGetOrgMemory.handler({ limite: 20 }, ctx);
 
-    expect(chamadas.select[0]).toContain("valid_until");
+    expect(calls.select[0]).toContain("valid_until");
   });
 });
 
-describe("crm_save_org_memory e o prazo do aprendizado", () => {
-  it("grava o prazo quando a IA informa o último dia", async () => {
-    const { ctx, chamadas } = mundoDaMemoria();
+describe("crm_save_org_memory and the prazo of the aprendizado", () => {
+  it("writes the prazo when the IA informa the último day", async () => {
+    const { ctx, chamadas: calls } = worldOfMemory();
 
     await crmSaveOrgMemory.handler(
       { titulo: "Programação da semana", corpo: "Sexta: Fulano. Sábado: Beltrano.", valido_ate: "2026-11-01" },
       ctx,
     );
 
-    expect(chamadas.insert).toMatchObject({ valid_until: "2026-11-01", source: "agent", status: "active" });
+    expect(calls.insert).toMatchObject({ valid_until: "2026-11-01", source: "agent", status: "active" });
   });
 
-  it("sem prazo, grava null — o comportamento de antes continua igual", async () => {
-    const { ctx, chamadas } = mundoDaMemoria();
+  it("without prazo, writes null — the comportamento of before continues igual", async () => {
+    const { ctx, chamadas: calls } = worldOfMemory();
 
     await crmSaveOrgMemory.handler({ titulo: "Regra da casa", corpo: "Nunca prometa desconto sem confirmar." }, ctx);
 
-    expect(chamadas.insert).toHaveProperty("valid_until", null);
+    expect(calls.insert).toHaveProperty("valid_until", null);
   });
 });

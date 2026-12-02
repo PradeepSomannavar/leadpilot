@@ -2,15 +2,15 @@ import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 const BASE = process.env.E2E_PORT ? `http://127.0.0.1:${process.env.E2E_PORT}` : "http://127.0.0.1:3100";
-const AGENTE = "36ed74d7-3505-46ab-bc2b-9656626e118c"; // kind=mcp_agent — o rag_bot cai no editor legado, sem ToolPicker
+const AGENT = "36ed74d7-3505-46ab-bc2b-9656626e118c";
 const c = JSON.parse(readFileSync("/Users/rafaelmelgaco/DeskcommCRM/.e2e-creds.json", "utf8"));
 
 async function main(): Promise<void> {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
-  const erros: string[] = [];
+  const errors: string[] = [];
   p.on("console", (m) => {
-    if (m.type() === "error") erros.push(m.text());
+    if (m.type() === "error") errors.push(m.text());
   });
 
   await p.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
@@ -21,18 +21,18 @@ async function main(): Promise<void> {
   await p.click('button[type="submit"]');
   await p.waitForURL(/\/app/, { timeout: 30000 });
 
-  await p.goto(`${BASE}/app/ai/agents/${AGENTE}`, { waitUntil: "networkidle" });
+  await p.goto(`${BASE}/app/ai/agents/${AGENT}`, { waitUntil: "networkidle" });
   await p.waitForTimeout(1500);
 
-  // A lista completa de capacidades vive atrás do modo avançado.
+
   const toggle = p.locator('[data-testid="toggle-avancado"]');
   if (await toggle.count()) {
     await toggle.first().click();
     await p.waitForTimeout(800);
   }
 
-  const alvo = p.locator('[data-testid="capacidade-crm_list_at_risk_leads"]');
-  await alvo.first().scrollIntoViewIfNeeded().catch(() => {});
+  const target = p.locator('[data-testid="capacidade-crm_list_at_risk_leads"]');
+  await target.first().scrollIntoViewIfNeeded().catch(() => {});
   await p.waitForTimeout(300);
 
   const m = (await p.evaluate(`(() => {
@@ -56,27 +56,27 @@ async function main(): Promise<void> {
     };
   })()`)) as Record<string, unknown>;
 
-  console.log(JSON.stringify({ ...m, erros_de_console: erros }, null, 2));
+  console.log(JSON.stringify({ ...m, erros_de_console: errors }, null, 2));
 
   await p.screenshot({ path: "evidence/passo4-capacidade-radar.png", fullPage: false });
   await b.close();
 
-  const texto = String(m.texto ?? "");
-  const casos: Array<[string, boolean]> = [
+  const text = String(m.texto ?? "");
+  const cases: Array<[string, boolean]> = [
     ["a capacidade está na tela", m.presente === true],
-    ["o rótulo novo apareceu", texto.includes("ficou sem próximo passo")],
-    ["a explicação cita quem está esperando", texto.includes("esperando sem que nada")],
+    ["o rótulo novo apareceu", text.includes("ficou sem próximo passo")],
+    ["a explicação cita quem está esperando", text.includes("esperando sem que nada")],
     ["sem jargão para quem configura", (m.jargao as string[]).length === 0],
     ["sem scroll horizontal", m.scroll_horizontal === false],
-    ["sem erro de console", erros.length === 0],
+    ["sem erro de console", errors.length === 0],
   ];
-  let falhas = 0;
-  for (const [nome, ok] of casos) {
-    console.log(`${ok ? "  ok  " : "FALHA "} ${nome}`);
-    if (!ok) falhas += 1;
+  let failures = 0;
+  for (const [name, ok] of cases) {
+    console.log(`${ok ? "  ok  " : "FALHA "} ${name}`);
+    if (!ok) failures += 1;
   }
-  console.log(falhas === 0 ? "\nTODOS OS CASOS PASSARAM" : `\n${falhas} CASO(S) FALHARAM`);
-  process.exit(falhas === 0 ? 0 : 1);
+  console.log(failures === 0 ? "\nTODOS OS CASOS PASSARAM" : `\n${failures} CASO(S) FALHARAM`);
+  process.exit(failures === 0 ? 0 : 1);
 }
 
 main().catch((e) => {

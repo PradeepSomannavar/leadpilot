@@ -34,10 +34,10 @@ const BROWSER_OBSERVATIONS = `${EVIDENCE}/browser-observations.json`;
 test.use({ trace: "on" });
 
 let atores: AtoresDasExtensoes | undefined;
-let catalogo: CatalogoDeExtensoes | undefined;
-const contextosExtras: BrowserContext[] = [];
+let catalog: CatalogoDeExtensoes | undefined;
+const contextsExtras: BrowserContext[] = [];
 
-type ObservacoesBrowser = {
+type ObservationsBrowser = {
   pageErrors: string[];
   consoleErrors: Array<{ page: string; text: string; url: string }>;
   httpRejections: Array<{
@@ -54,17 +54,17 @@ type ObservacoesBrowser = {
   }>;
 };
 
-let observacoesAtuais: ObservacoesBrowser | undefined;
+let observationsCurrent: ObservationsBrowser | undefined;
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
-  await page.getByLabel(/senha/i).fill(senha);
+  await page.getByLabel(/senha/i).fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
-async function trocarOrganizacao(page: Page, organizationId: string): Promise<void> {
+async function switchOrganization(page: Page, organizationId: string): Promise<void> {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.getByTestId("tenant-switcher").click();
   const item = page.getByTestId(`tenant-switcher-item-${organizationId}`);
@@ -72,20 +72,20 @@ async function trocarOrganizacao(page: Page, organizationId: string): Promise<vo
     await page.keyboard.press("Escape");
     return;
   }
-  const novoDocumento = page.waitForEvent("load", { timeout: 60_000 });
+  const newDocument = page.waitForEvent("load", { timeout: 60_000 });
   await item.click({ noWaitAfter: true });
-  await novoDocumento;
+  await newDocument;
   await expect(page).toHaveURL(/\/app\/inbox(?:[?#]|$)/);
 }
 
-function observarErros(page: Page, rotulo: string, observacoes: ObservacoesBrowser): void {
+function observeErrors(page: Page, label: string, observations: ObservationsBrowser): void {
   page.on("pageerror", (error) =>
-    observacoes.pageErrors.push(`${rotulo}: pageerror: ${error.message}`),
+    observations.pageErrors.push(`${label}: pageerror: ${error.message}`),
   );
   page.on("console", (message) => {
     if (message.type() === "error") {
-      observacoes.consoleErrors.push({
-        page: rotulo,
+      observations.consoleErrors.push({
+        page: label,
         text: message.text(),
         url: message.location().url,
       });
@@ -93,8 +93,8 @@ function observarErros(page: Page, rotulo: string, observacoes: ObservacoesBrows
   });
 }
 
-async function registrarRecusaHttp(
-  observacoes: ObservacoesBrowser,
+async function recordRefusalHttp(
+  observations: ObservationsBrowser,
   step: string,
   response: Response,
   status: number,
@@ -102,7 +102,7 @@ async function registrarRecusaHttp(
 ): Promise<void> {
   expect(response.status()).toBe(status);
   expect((await response.json()) as unknown).toMatchObject({ error: { code } });
-  observacoes.httpRejections.push({
+  observations.httpRejections.push({
     step,
     method: response.request().method(),
     status,
@@ -110,14 +110,14 @@ async function registrarRecusaHttp(
   });
 }
 
-function registrarFalhaDeRede(
-  observacoes: ObservacoesBrowser,
+function recordFailureOfRede(
+  observations: ObservationsBrowser,
   step: string,
   request: Request,
 ): void {
   const errorText = request.failure()?.errorText ?? "";
   expect(errorText).toContain("net::ERR_FAILED");
-  observacoes.networkFailures.push({
+  observations.networkFailures.push({
     step,
     method: request.method(),
     errorText,
@@ -125,15 +125,15 @@ function registrarFalhaDeRede(
   });
 }
 
-function errosDeConsoleInesperados(observacoes: ObservacoesBrowser) {
-  return observacoes.consoleErrors.filter((error) => {
-    const isKnownHttpRejection = observacoes.httpRejections.some(
+function errorsOfConsoleInesperados(observations: ObservationsBrowser) {
+  return observations.consoleErrors.filter((error) => {
+    const isKnownHttpRejection = observations.httpRejections.some(
       (rejection) =>
         rejection.url === error.url &&
         error.text.includes("Failed to load resource") &&
         error.text.includes(String(rejection.status)),
     );
-    const isKnownNetworkFailure = observacoes.networkFailures.some(
+    const isKnownNetworkFailure = observations.networkFailures.some(
       (failure) =>
         failure.url === error.url &&
         error.text.includes("Failed to load resource") &&
@@ -143,23 +143,23 @@ function errosDeConsoleInesperados(observacoes: ObservacoesBrowser) {
   });
 }
 
-async function paginaAutenticada(
+async function pageAutenticada(
   browser: Browser,
   email: string,
-  senha: string,
-  rotulo: string,
-  observacoes: ObservacoesBrowser,
+  password: string,
+  label: string,
+  observations: ObservationsBrowser,
 ): Promise<Page> {
-  const contexto = await browser.newContext();
-  contexto.on("page", esperarARevelacaoNasCargas);
-  contextosExtras.push(contexto);
-  const page = await contexto.newPage();
-  observarErros(page, rotulo, observacoes);
-  await login(page, email, senha);
+  const context = await browser.newContext();
+  context.on("page", esperarARevelacaoNasCargas);
+  contextsExtras.push(context);
+  const page = await context.newPage();
+  observeErrors(page, label, observations);
+  await login(page, email, password);
   return page;
 }
 
-async function quantidadeDeOperacoes(actorId: string): Promise<number> {
+async function quantityOfOperations(actorId: string): Promise<number> {
   const { count, error } = await atores!.db
     .from("extension_operations")
     .select("id", { count: "exact", head: true })
@@ -168,15 +168,15 @@ async function quantidadeDeOperacoes(actorId: string): Promise<number> {
   return count ?? 0;
 }
 
-async function provarPapelSemGestao(
+async function proveRoleWithoutManagement(
   browser: Browser,
-  usuario: { id: string; email: string },
-  rotulo: string,
+  user: { id: string; email: string },
+  label: string,
   installationId: string,
   catalogId: string,
-  observacoes: ObservacoesBrowser,
+  observations: ObservationsBrowser,
 ): Promise<void> {
-  const page = await paginaAutenticada(browser, usuario.email, atores!.senha, rotulo, observacoes);
+  const page = await pageAutenticada(browser, user.email, atores!.senha, label, observations);
   await page.goto("/app/extensions");
   await expect(page.getByTestId("extensions-manager")).toBeVisible();
   await expect(page.getByTestId(`extension-installed-${installationId}`)).toBeVisible({
@@ -187,35 +187,35 @@ async function provarPapelSemGestao(
   await page.getByRole("tab", { name: "Catalog" }).click();
   await expect(
     page.getByTestId(
-      `extension-catalog-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
+      `extension-catalog-${catalog!.pacote.publisher}-${catalog!.pacote.name}-${catalog!.pacote.version}`,
     ),
   ).toBeVisible({ timeout: 30_000 });
   await expect(
     page.getByTestId(
-      `extension-install-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
+      `extension-install-${catalog!.pacote.publisher}-${catalog!.pacote.name}-${catalog!.pacote.version}`,
     ),
   ).toHaveCount(0);
 
-  const antes = await quantidadeDeOperacoes(usuario.id);
-  const admissao = await page.request.post("/api/v1/extensions/catalogs", {
+  const before = await quantityOfOperations(user.id);
+  const admission = await page.request.post("/api/v1/extensions/catalogs", {
     headers: {
       "content-type": "application/json",
       "Idempotency-Key": randomUUID(),
     },
-    data: catalogo!.pacote.bytes,
+    data: catalog!.pacote.bytes,
   });
-  expect(admissao.status()).toBe(403);
-  const instalacao = await page.request.post("/api/v1/extensions/install", {
+  expect(admission.status()).toBe(403);
+  const installation = await page.request.post("/api/v1/extensions/install", {
     headers: { "Idempotency-Key": randomUUID() },
     data: {
       catalog_id: catalogId,
-      publisher: catalogo!.pacote.publisher,
-      name: catalogo!.pacote.name,
-      version: catalogo!.pacote.version,
+      publisher: catalog!.pacote.publisher,
+      name: catalog!.pacote.name,
+      version: catalog!.pacote.version,
     },
   });
-  expect(instalacao.status()).toBe(403);
-  const configuracao = await page.request.put(
+  expect(installation.status()).toBe(403);
+  const configuration = await page.request.put(
     `/api/v1/extensions/${installationId}/configuration`,
     {
       headers: {
@@ -229,11 +229,11 @@ async function provarPapelSemGestao(
       },
     },
   );
-  expect(configuracao.status()).toBe(403);
-  expect(await quantidadeDeOperacoes(usuario.id)).toBe(antes);
+  expect(configuration.status()).toBe(403);
+  expect(await quantityOfOperations(user.id)).toBe(before);
 }
 
-async function semOverflowHorizontal(page: Page): Promise<void> {
+async function withoutOverflowHorizontal(page: Page): Promise<void> {
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
@@ -246,18 +246,18 @@ test.beforeAll(async () => {
   await mkdir(EVIDENCE, { recursive: true });
   await Promise.all(SCREENSHOTS.map((screenshot) => rm(screenshot.path, { force: true })));
   atores = await criarAtoresDasExtensoes();
-  catalogo = await criarCatalogoDeExtensoes(atores.db, EVIDENCE);
+  catalog = await criarCatalogoDeExtensoes(atores.db, EVIDENCE);
 });
 
 test.afterAll(async () => {
-  for (const contexto of contextosExtras) await contexto.close();
-  await catalogo?.limpar();
+  for (const context of contextsExtras) await context.close();
+  await catalog?.limpar();
   await atores?.limpar();
 });
 
 test.afterEach(async ({}, testInfo) => {
-  if (!observacoesAtuais) return;
-  await writeFile(BROWSER_OBSERVATIONS, `${JSON.stringify(observacoesAtuais, null, 2)}\n`, "utf8");
+  if (!observationsCurrent) return;
+  await writeFile(BROWSER_OBSERVATIONS, `${JSON.stringify(observationsCurrent, null, 2)}\n`, "utf8");
   await testInfo.attach("browser-observations", {
     path: BROWSER_OBSERVATIONS,
     contentType: "application/json",
@@ -276,19 +276,19 @@ test.afterEach(async ({}, testInfo) => {
   }
 });
 
-test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuperação real", async ({
+test("post-build package crosses catalog, tenants, guide and Tasks with real recovery", async ({
   page,
   browser,
 }) => {
   test.setTimeout(300_000);
-  const observacoes: ObservacoesBrowser = {
+  const observations: ObservationsBrowser = {
     pageErrors: [],
     consoleErrors: [],
     httpRejections: [],
     networkFailures: [],
   };
-  observacoesAtuais = observacoes;
-  observarErros(page, "owner", observacoes);
+  observationsCurrent = observations;
+  observeErrors(page, "owner", observations);
 
   let catalogId = "";
   let installationId = "";
@@ -296,69 +296,69 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
   let managerPage: Page | undefined;
   const taskTitle = `Retorno da extensão ${randomUUID().slice(0, 8)}`;
 
-  await test.step("admite pela UI o arquivo exportado pelo CLI", async () => {
-    expect(catalogo!.manifestoMtimeMs).toBeGreaterThan(catalogo!.buildMtimeMs);
-    expect(catalogo!.digestCatalogo).toMatch(/^[a-f0-9]{64}$/);
-    expect(catalogo!.publicadoEm).toBeTruthy();
-    expect(catalogo!.estaLigado()).toBe(true);
+  await test.step("admits the file exported by the CLI through the UI", async () => {
+    expect(catalog!.manifestoMtimeMs).toBeGreaterThan(catalog!.buildMtimeMs);
+    expect(catalog!.digestCatalogo).toMatch(/^[a-f0-9]{64}$/);
+    expect(catalog!.publicadoEm).toBeTruthy();
+    expect(catalog!.estaLigado()).toBe(true);
 
     await login(page, atores!.usuarios.owner.email, atores!.senha);
     await page.goto("/app/extensions");
-    await trocarOrganizacao(page, atores!.organizacaoA);
+    await switchOrganization(page, atores!.organizacaoA);
     await page.goto("/app/extensions");
     await expect(page.getByTestId("extension-catalog-admission")).toBeVisible({ timeout: 30_000 });
-    await page.getByTestId("extension-catalog-file").setInputFiles(catalogo!.catalogo);
+    await page.getByTestId("extension-catalog-file").setInputFiles(catalog!.catalogo);
     await expect(page.getByTestId("extension-catalog-submit")).toBeVisible();
     await page.getByTestId("extension-catalog-submit").click();
     await expect(page.getByText("Catalog admitted and available for installation.")).toBeVisible();
     await page.getByRole("tab", { name: "Catalog" }).click();
     await expect(
       page.getByTestId(
-        `extension-catalog-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
+        `extension-catalog-${catalog!.pacote.publisher}-${catalog!.pacote.name}-${catalog!.pacote.version}`,
       ),
     ).toBeVisible();
 
-    const { data, error } = await atores!.db
+    const { data: date, error } = await atores!.db
       .from("extension_catalogs")
       .select("id,digest,revision,admitted_at")
-      .eq("origin", catalogo!.origem)
+      .eq("origin", catalog!.origem)
       .single();
     if (error) throw new Error(error.message);
-    catalogId = data.id as string;
-    expect(data.digest).toBe(catalogo!.digestCatalogo);
-    expect(data.revision).toBe(catalogo!.revisao);
-    expect(new Date(data.admitted_at as string).getTime()).toBeGreaterThanOrEqual(
-      new Date(catalogo!.publicadoEm).getTime(),
+    catalogId = date.id as string;
+    expect(date.digest).toBe(catalog!.digestCatalogo);
+    expect(date.revision).toBe(catalog!.revisao);
+    expect(new Date(date.admitted_at as string).getTime()).toBeGreaterThanOrEqual(
+      new Date(catalog!.publicadoEm).getTime(),
     );
   });
 
-  await test.step("recusa pelo HTTP real um pacote cujo corpo mudou", async () => {
+  await test.step("real HTTP refuses a packet whose body has changed", async () => {
     await page
       .getByTestId(
-        `extension-install-${catalogo!.pacote.publisher}-${catalogo!.pacoteAlterado.name}-${catalogo!.pacote.version}`,
+        `extension-install-${catalog!.pacote.publisher}-${catalog!.pacoteAlterado.name}-${catalog!.pacote.version}`,
       )
       .click();
 
-    const operacao = page
+    const operation = page
       .locator('[data-testid^="extension-operation-"]')
-      .filter({ hasText: catalogo!.pacoteAlterado.name });
-    await expect(operacao).toContainText("Failed");
-    await expect(operacao).toContainText(/não corresponde|integridade/i);
+      .filter({ hasText: catalog!.pacoteAlterado.name });
+    await expect(operation).toContainText("Failed");
+    await expect(operation).toContainText(/não corresponde|integridade/i);
     await page.screenshot({ path: `${EVIDENCE}/falha.png`, fullPage: true });
 
     const { count, error } = await atores!.db
       .from("extension_installations")
       .select("id", { count: "exact", head: true })
-      .eq("publisher", catalogo!.pacote.publisher)
-      .eq("name", catalogo!.pacoteAlterado.name);
+      .eq("publisher", catalog!.pacote.publisher)
+      .eq("name", catalog!.pacoteAlterado.name);
     if (error) throw new Error(error.message);
     expect(count).toBe(0);
 
     const { data: receipt, error: receiptError } = await atores!.db
       .from("extension_operations")
       .select("status,error_code,installation_id")
-      .eq("publisher", catalogo!.pacote.publisher)
-      .eq("name", catalogo!.pacoteAlterado.name)
+      .eq("publisher", catalog!.pacote.publisher)
+      .eq("name", catalog!.pacoteAlterado.name)
       .single();
     if (receiptError) throw new Error(receiptError.message);
     expect(receipt).toMatchObject({
@@ -368,26 +368,26 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     });
   });
 
-  await test.step("armazenamento indisponível bloqueia o pedido antes do POST", async () => {
-    const chavesAntes = await page.evaluate(() =>
+  await test.step("unavailable storage blocks request before POST", async () => {
+    const keysBefore = await page.evaluate(() =>
       Object.keys(window.localStorage).filter((key) => key.startsWith("extensions:pending:v2:")),
     );
-    let postsDoPacote = 0;
-    const contarPost = (request: Request) => {
+    let postsOfPackage = 0;
+    const countPost = (request: Request) => {
       if (request.method() !== "POST" || !request.url().endsWith("/api/v1/extensions/install")) {
         return;
       }
       const body = request.postDataJSON() as { name?: string };
-      if (body.name === catalogo!.pacote.name) postsDoPacote += 1;
+      if (body.name === catalog!.pacote.name) postsOfPackage += 1;
     };
-    page.on("request", contarPost);
+    page.on("request", countPost);
     await page.evaluate(() => {
       const original = Storage.prototype.setItem;
       Object.defineProperty(window, "__extensionsOriginalStorageSetItem", {
         configurable: true,
         value: original,
       });
-      Storage.prototype.setItem = function setItemComFalhaRestrita(key, value) {
+      Storage.prototype.setItem = function setItemWithFailureRestrita(key, value) {
         if (key.startsWith("extensions:pending:v2:")) {
           throw new DOMException("Falha de armazenamento injetada pelo E2E", "QuotaExceededError");
         }
@@ -397,23 +397,23 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
 
     await page
       .getByTestId(
-        `extension-install-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
+        `extension-install-${catalog!.pacote.publisher}-${catalog!.pacote.name}-${catalog!.pacote.version}`,
       )
       .click();
     await expect(page.getByText("Requests are blocked in this browser")).toBeVisible();
     await expect(
       page.getByText(/Este navegador não conseguiu guardar o recibo/).first(),
     ).toBeVisible();
-    expect(postsDoPacote).toBe(0);
-    const chavesDepois = await page.evaluate(() =>
+    expect(postsOfPackage).toBe(0);
+    const keysAfter = await page.evaluate(() =>
       Object.keys(window.localStorage).filter((key) => key.startsWith("extensions:pending:v2:")),
     );
-    expect(chavesDepois).toEqual(chavesAntes);
+    expect(keysAfter).toEqual(keysBefore);
     const { count, error } = await atores!.db
       .from("extension_operations")
       .select("id", { count: "exact", head: true })
-      .eq("publisher", catalogo!.pacote.publisher)
-      .eq("name", catalogo!.pacote.name);
+      .eq("publisher", catalog!.pacote.publisher)
+      .eq("name", catalog!.pacote.name);
     if (error) throw new Error(error.message);
     expect(count).toBe(0);
 
@@ -426,64 +426,64 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
       Storage.prototype.setItem = original;
       delete target.__extensionsOriginalStorageSetItem;
     });
-    page.off("request", contarPost);
+    page.off("request", countPost);
     await page.reload();
     await page.getByRole("tab", { name: "Catalog" }).click();
     await expect(
       page.getByTestId(
-        `extension-install-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
+        `extension-install-${catalog!.pacote.publisher}-${catalog!.pacote.name}-${catalog!.pacote.version}`,
       ),
     ).toBeEnabled({ timeout: 30_000 });
   });
 
-  await test.step("perde a resposta do app depois do commit e reconcilia o mesmo recibo", async () => {
-    type RespostaDaInstalacao = {
+  await test.step("loses app response after commit and reconciles same receipt", async () => {
+    type ResponseOfInstallation = {
       data?: { id?: string; status?: string; installation_id?: string };
     };
-    let respostaRealJson = "";
+    let responseRealJson = "";
     let receiptId = "";
-    let postsDoPacote = 0;
-    const contarPostsDoPacote = (request: Request) => {
+    let postsOfPackage = 0;
+    const countPostsOfPackage = (request: Request) => {
       if (request.method() !== "POST" || !request.url().endsWith("/api/v1/extensions/install")) {
         return;
       }
       const body = request.postDataJSON() as { name?: string };
-      if (body.name === catalogo!.pacote.name) postsDoPacote += 1;
+      if (body.name === catalog!.pacote.name) postsOfPackage += 1;
     };
-    page.context().on("request", contarPostsDoPacote);
+    page.context().on("request", countPostsOfPackage);
     await page.route("**/api/v1/extensions/install", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
       const body = route.request().postDataJSON() as { name?: string };
-      if (body.name !== catalogo!.pacote.name) return route.continue();
+      if (body.name !== catalog!.pacote.name) return route.continue();
       receiptId = route.request().headers()["idempotency-key"] ?? "";
       const committed = await route.fetch();
       expect(committed.status()).toBe(200);
-      respostaRealJson = JSON.stringify(await committed.json());
+      responseRealJson = JSON.stringify(await committed.json());
       await route.abort("failed");
     });
 
-    const falhaEntregueAoNavegador = page.waitForEvent("requestfailed", {
+    const failureDeliveredToBrowser = page.waitForEvent("requestfailed", {
       predicate: (request) =>
         request.method() === "POST" && request.url().endsWith("/api/v1/extensions/install"),
     });
     await page
       .getByTestId(
-        `extension-install-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
+        `extension-install-${catalog!.pacote.publisher}-${catalog!.pacote.name}-${catalog!.pacote.version}`,
       )
       .click();
-    registrarFalhaDeRede(
-      observacoes,
+    recordFailureOfRede(
+      observations,
       "resposta perdida depois do commit",
-      await falhaEntregueAoNavegador,
+      await failureDeliveredToBrowser,
     );
     await expect(page.getByText(/A conexão caiu sem confirmação/)).toBeVisible();
     await expect.poll(() => receiptId).toMatch(/^[0-9a-f-]{36}$/);
-    await expect.poll(() => respostaRealJson).not.toBe("");
-    const respostaReal = JSON.parse(respostaRealJson) as RespostaDaInstalacao;
-    expect(respostaReal?.data?.status).toBe("completed");
-    expect(respostaReal?.data?.id).toBe(receiptId);
+    await expect.poll(() => responseRealJson).not.toBe("");
+    const responseReal = JSON.parse(responseRealJson) as ResponseOfInstallation;
+    expect(responseReal?.data?.status).toBe("completed");
+    expect(responseReal?.data?.id).toBe(receiptId);
     await expect(page.getByTestId(`extension-local-receipt-${receiptId}`)).toBeVisible();
-    const reciboPersistido = await page.evaluate(
+    const receiptPersistido = await page.evaluate(
       ({ actorId, organizationId, id }) => {
         const key = `extensions:pending:v2:${actorId}:${organizationId}:${id}`;
         const raw = window.localStorage.getItem(key);
@@ -495,92 +495,92 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
         id: receiptId,
       },
     );
-    expect(reciboPersistido).toMatchObject({
+    expect(receiptPersistido).toMatchObject({
       key: `extensions:pending:v2:${atores!.usuarios.owner.id}:${atores!.organizacaoA}:${receiptId}`,
       value: { id: receiptId, kind: "install" },
     });
     await page.unroute("**/api/v1/extensions/install");
 
-    const reconciliacao = await page.context().newPage();
-    observarErros(reconciliacao, "reconciliação do recibo", observacoes);
-    await reconciliacao.goto("/app/extensions");
-    await expect(reconciliacao.getByTestId(`extension-operation-${receiptId}`)).toContainText(
+    const reconciliation = await page.context().newPage();
+    observeErrors(reconciliation, "reconciliação do recibo", observations);
+    await reconciliation.goto("/app/extensions");
+    await expect(reconciliation.getByTestId(`extension-operation-${receiptId}`)).toContainText(
       "Completed",
       { timeout: 30_000 },
     );
-    await expect(reconciliacao.getByTestId(`extension-local-receipt-${receiptId}`)).toHaveCount(0);
+    await expect(reconciliation.getByTestId(`extension-local-receipt-${receiptId}`)).toHaveCount(0);
     await page.bringToFront();
     await expect(page.getByTestId(`extension-local-receipt-${receiptId}`)).toHaveCount(0);
     await expect(page.getByText(/A conexão caiu sem confirmação/)).toHaveCount(0);
-    expect(postsDoPacote).toBe(1);
-    page.context().off("request", contarPostsDoPacote);
-    await reconciliacao.close();
+    expect(postsOfPackage).toBe(1);
+    page.context().off("request", countPostsOfPackage);
+    await reconciliation.close();
 
     await expect
       .poll(async () => {
         const { count, error } = await atores!.db
           .from("extension_installations")
           .select("id", { count: "exact", head: true })
-          .eq("publisher", catalogo!.pacote.publisher)
-          .eq("name", catalogo!.pacote.name);
+          .eq("publisher", catalog!.pacote.publisher)
+          .eq("name", catalog!.pacote.name);
         if (error) throw new Error(error.message);
         return count;
       })
       .toBe(1);
 
-    const { data: instalada, error: erroInstalada } = await atores!.db
+    const { data: installed, error: errorInstalled } = await atores!.db
       .from("extension_installations")
       .select("id,artifact_id,installed_at")
-      .eq("publisher", catalogo!.pacote.publisher)
-      .eq("name", catalogo!.pacote.name)
+      .eq("publisher", catalog!.pacote.publisher)
+      .eq("name", catalog!.pacote.name)
       .single();
-    if (erroInstalada) throw new Error(erroInstalada.message);
-    installationId = instalada.id as string;
-    expect(respostaReal?.data?.installation_id).toBe(installationId);
-    expect(new Date(instalada.installed_at as string).getTime()).toBeGreaterThanOrEqual(
-      new Date(catalogo!.publicadoEm).getTime(),
+    if (errorInstalled) throw new Error(errorInstalled.message);
+    installationId = installed.id as string;
+    expect(responseReal?.data?.installation_id).toBe(installationId);
+    expect(new Date(installed.installed_at as string).getTime()).toBeGreaterThanOrEqual(
+      new Date(catalog!.publicadoEm).getTime(),
     );
 
-    const { data: artefato, error: erroArtefato } = await atores!.db
+    const { data: artefato, error: errorArtefato } = await atores!.db
       .from("extension_artifacts")
       .select("sha256,byte_length,document")
-      .eq("id", instalada.artifact_id)
+      .eq("id", installed.artifact_id)
       .single();
-    if (erroArtefato) throw new Error(erroArtefato.message);
-    expect(artefato.sha256).toBe(catalogo!.pacote.digest);
+    if (errorArtefato) throw new Error(errorArtefato.message);
+    expect(artefato.sha256).toBe(catalog!.pacote.digest);
     expect(Buffer.byteLength(artefato.document as string, "utf8")).toBe(
-      catalogo!.pacote.bytes.byteLength,
+      catalog!.pacote.bytes.byteLength,
     );
     expect(
       createHash("sha256")
         .update(artefato.document as string)
         .digest("hex"),
-    ).toBe(catalogo!.pacote.digest);
+    ).toBe(catalog!.pacote.digest);
 
     await page.getByRole("tab", { name: "Installed" }).click();
     await expect(page.getByTestId(`extension-installed-${installationId}`)).toBeVisible();
   });
 
-  await test.step("papéis sem gestão não recebem controles nem criam operação por POST", async () => {
-    await provarPapelSemGestao(
+  await test.step("Unmanaged roles do not receive controls or create POST operations", async () => {
+    await proveRoleWithoutManagement(
       browser,
       atores!.usuarios.agentA,
       "agent A",
       installationId,
       catalogId,
-      observacoes,
+      observations,
     );
-    await provarPapelSemGestao(
+    await proveRoleWithoutManagement(
       browser,
       atores!.usuarios.viewerA,
       "viewer A",
       installationId,
       catalogId,
-      observacoes,
+      observations,
     );
   });
 
-  await test.step("configura compacta, sem descrição, ativa em A e mede desktop/mobile", async () => {
+  await test.step("configures compact, without description, active in A and measures desktop/mobile", async () => {
     const enabled = page.getByTestId(`extension-enabled-${installationId}`);
     const description = page.getByTestId(`extension-description-${installationId}`);
     await expect(enabled).toHaveAttribute("data-state", "unchecked");
@@ -594,13 +594,13 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
 
     await expect
       .poll(async () => {
-        const { data } = await atores!.db
+        const { data: date } = await atores!.db
           .from("organization_extensions")
           .select("enabled,configuration,revision")
           .eq("organization_id", atores!.organizacaoA)
           .eq("installation_id", installationId)
           .maybeSingle();
-        return data;
+        return date;
       })
       .toMatchObject({
         enabled: true,
@@ -610,36 +610,36 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByTestId(`extension-save-${installationId}`)).toBeVisible();
-    await semOverflowHorizontal(page);
+    await withoutOverflowHorizontal(page);
     await page.screenshot({ path: `${EVIDENCE}/desktop.png`, fullPage: true });
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByTestId(`extension-installed-${installationId}`).scrollIntoViewIfNeeded();
     await expect(page.getByTestId(`extension-enabled-${installationId}`)).toBeVisible();
     await expect(page.getByTestId(`extension-save-${installationId}`)).toBeVisible();
-    await semOverflowHorizontal(page);
+    await withoutOverflowHorizontal(page);
     await page.screenshot({ path: `${EVIDENCE}/mobile.png`, fullPage: true });
     await page.setViewportSize({ width: 1440, height: 900 });
   });
 
-  await test.step("uma aba antiga de A não grava em B depois da troca de organização", async () => {
-    const abaTroca = await page.context().newPage();
-    observarErros(abaTroca, "troca concorrente", observacoes);
-    await abaTroca.goto("/app/extensions");
-    await expect(abaTroca.getByTestId(`extension-installed-${installationId}`)).toBeVisible({
+  await test.step("an old tab from A does not record in B after changing organization", async () => {
+    const tabSwitch = await page.context().newPage();
+    observeErrors(tabSwitch, "troca concorrente", observations);
+    await tabSwitch.goto("/app/extensions");
+    await expect(tabSwitch.getByTestId(`extension-installed-${installationId}`)).toBeVisible({
       timeout: 30_000,
     });
-    await trocarOrganizacao(abaTroca, atores!.organizacaoB);
+    await switchOrganization(tabSwitch, atores!.organizacaoB);
 
     const description = page.getByTestId(`extension-description-${installationId}`);
     await expect(description).toHaveAttribute("data-state", "unchecked");
     await description.click();
-    const respostaPendente = page.waitForResponse(
+    const responsePending = page.waitForResponse(
       (response) =>
         response.request().method() === "PUT" &&
         response.url().endsWith(`/api/v1/extensions/${installationId}/configuration`),
     );
-    const recargaDoContexto = page.waitForResponse(
+    const recargaOfContext = page.waitForResponse(
       (response) =>
         response.request().method() === "GET" &&
         response.url().endsWith("/api/v1/extensions") &&
@@ -648,18 +648,18 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
         response.status() === 200,
     );
     await page.getByTestId(`extension-save-${installationId}`).click();
-    const resposta = await respostaPendente;
-    expect(resposta.request().headers()[EXPECTED_ORGANIZATION_HEADER.toLowerCase()]).toBe(
+    const responseLocal = await responsePending;
+    expect(responseLocal.request().headers()[EXPECTED_ORGANIZATION_HEADER.toLowerCase()]).toBe(
       atores!.organizacaoA,
     );
-    await registrarRecusaHttp(
-      observacoes,
+    await recordRefusalHttp(
+      observations,
       "salvamento da aba A depois da troca para B",
-      resposta,
+      responseLocal,
       409,
       "extension_context_changed",
     );
-    await recargaDoContexto;
+    await recargaOfContext;
 
     await expect(page.getByTestId("extensions-manager")).toBeVisible({ timeout: 30_000 });
     await page.getByTestId("tenant-switcher").click();
@@ -670,29 +670,29 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     ).toBeVisible({ timeout: 30_000 });
     await page.keyboard.press("Escape");
 
-    const { count: bindingsB, error: erroBindingsB } = await atores!.db
+    const { count: bindingsB, error: errorBindingsB } = await atores!.db
       .from("organization_extensions")
       .select("installation_id", { count: "exact", head: true })
       .eq("organization_id", atores!.organizacaoB)
       .eq("installation_id", installationId);
-    if (erroBindingsB) throw new Error(erroBindingsB.message);
+    if (errorBindingsB) throw new Error(errorBindingsB.message);
     expect(bindingsB).toBe(0);
 
-    const { data: bindingA, error: erroBindingA } = await atores!.db
+    const { data: binding, error: errorBinding } = await atores!.db
       .from("organization_extensions")
       .select("enabled,configuration,revision")
       .eq("organization_id", atores!.organizacaoA)
       .eq("installation_id", installationId)
       .single();
-    if (erroBindingA) throw new Error(erroBindingA.message);
-    expect(bindingA).toMatchObject({
+    if (errorBinding) throw new Error(errorBinding.message);
+    expect(binding).toMatchObject({
       enabled: true,
       configuration: { density: "compact", show_description: false },
       revision: 1,
     });
 
-    await trocarOrganizacao(abaTroca, atores!.organizacaoA);
-    await abaTroca.close();
+    await switchOrganization(tabSwitch, atores!.organizacaoA);
+    await tabSwitch.close();
     await page.reload();
     await expect(page.getByTestId(`extension-enabled-${installationId}`)).toHaveAttribute(
       "data-state",
@@ -704,35 +704,35 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     );
   });
 
-  await test.step("B não recebe card nem acesso direto", async () => {
-    const adminB = await paginaAutenticada(
+  await test.step("B does not receive a card or direct access", async () => {
+    const adminB = await pageAutenticada(
       browser,
       atores!.usuarios.adminB.email,
       atores!.senha,
       "admin B",
-      observacoes,
+      observations,
     );
     await adminB.goto("/app/crm");
     await expect(
-      adminB.getByTestId(`extension-contribution-${installationId}-${catalogo!.pacote.cardId}`),
+      adminB.getByTestId(`extension-contribution-${installationId}-${catalog!.pacote.cardId}`),
     ).toHaveCount(0);
-    const resposta = await adminB.request.get(`/api/v1/extensions/${installationId}`, {
+    const responseLocal = await adminB.request.get(`/api/v1/extensions/${installationId}`, {
       headers: { [EXPECTED_ORGANIZATION_HEADER]: atores!.organizacaoB },
     });
-    expect(resposta.status()).toBe(404);
-    expect((await resposta.json()) as unknown).toMatchObject({ error: { code: "extension_inactive" } });
-    const recusaDoGuiaB = adminB.waitForResponse(
+    expect(responseLocal.status()).toBe(404);
+    expect((await responseLocal.json()) as unknown).toMatchObject({ error: { code: "extension_inactive" } });
+    const refusalOfGuideB = adminB.waitForResponse(
       (response) =>
         response.request().method() === "GET" &&
         response.url().endsWith(`/api/v1/extensions/${installationId}`),
     );
     await adminB.goto(
-      `/app/extensions/${installationId}?card=${encodeURIComponent(catalogo!.pacote.cardId)}`,
+      `/app/extensions/${installationId}?card=${encodeURIComponent(catalog!.pacote.cardId)}`,
     );
-    await registrarRecusaHttp(
-      observacoes,
+    await recordRefusalHttp(
+      observations,
       "guia direto sem vínculo em B",
-      await recusaDoGuiaB,
+      await refusalOfGuideB,
       404,
       "extension_inactive",
     );
@@ -744,15 +744,15 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     ).toBeVisible({ timeout: 30_000 });
     await expect(adminB.getByText(/desativada nesta organização/i)).toBeVisible();
 
-    const { data, error } = await atores!.db
+    const { data: date, error } = await atores!.db
       .from("organization_extensions")
       .select("organization_id")
       .eq("organization_id", atores!.organizacaoB)
       .eq("installation_id", installationId);
     if (error) throw new Error(error.message);
-    expect(data).toEqual([]);
+    expect(date).toEqual([]);
 
-    const { data: reciboDeA, error: erroRecibo } = await atores!.db
+    const { data: receiptOf, error: errorReceipt } = await atores!.db
       .from("extension_operations")
       .select("id")
       .eq("organization_id", atores!.organizacaoA)
@@ -760,41 +760,39 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
       .order("created_at", { ascending: false })
       .limit(1)
       .single();
-    if (erroRecibo) throw new Error(erroRecibo.message);
-    const leituraCruzada = await adminB.request.get(
-      `/api/v1/extensions/operations/${reciboDeA.id}`,
+    if (errorReceipt) throw new Error(errorReceipt.message);
+    const readingCruzada = await adminB.request.get(
+      `/api/v1/extensions/operations/${receiptOf.id}`,
       { headers: { [EXPECTED_ORGANIZATION_HEADER]: atores!.organizacaoB } },
     );
-    expect(leituraCruzada.status()).toBe(404);
-    expect((await leituraCruzada.json()) as unknown).toMatchObject({
+    expect(readingCruzada.status()).toBe(404);
+    expect((await readingCruzada.json()) as unknown).toMatchObject({
       error: { code: "extension_operation_not_found" },
     });
     await adminB.goto("/app/extensions");
-    // Espera a lista carregada (a instalação é da instância e aparece para B desativada)
-    // antes de afirmar ausência — senão a ausência seria só a tela ainda vazia.
     await expect(adminB.getByTestId(`extension-installed-${installationId}`)).toBeVisible({
       timeout: 30_000,
     });
-    await expect(adminB.getByTestId(`extension-operation-${reciboDeA.id}`)).toHaveCount(0);
+    await expect(adminB.getByTestId(`extension-operation-${receiptOf.id}`)).toHaveCount(0);
   });
 
-  await test.step("catálogo fora do ar não impede guia local e tarefa em A", async () => {
-    await catalogo!.desligar();
-    expect(catalogo!.estaLigado()).toBe(false);
+  await test.step("down catalog does not prevent local guide and task in A", async () => {
+    await catalog!.desligar();
+    expect(catalog!.estaLigado()).toBe(false);
     await expect(
-      fetch(`${catalogo!.origem}/packages/${catalogo!.pacote.digest}.json`, {
+      fetch(`${catalog!.origem}/packages/${catalog!.pacote.digest}.json`, {
         signal: AbortSignal.timeout(2_000),
       }),
     ).rejects.toThrow();
 
     await page.goto("/app/crm");
     const contribution = page.getByTestId(
-      `extension-contribution-${installationId}-${catalogo!.pacote.cardId}`,
+      `extension-contribution-${installationId}-${catalog!.pacote.cardId}`,
     );
     await expect(contribution).toBeVisible();
-    await expect(contribution.getByText(catalogo!.pacote.cardTitle, { exact: true })).toBeVisible();
+    await expect(contribution.getByText(catalog!.pacote.cardTitle, { exact: true })).toBeVisible();
     await expect(
-      contribution.getByText(catalogo!.pacote.cardDescription, { exact: true }),
+      contribution.getByText(catalog!.pacote.cardDescription, { exact: true }),
     ).toHaveCount(0);
     const padding = await contribution
       .locator(":scope > div")
@@ -805,15 +803,15 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     expect(padding).toBe("12px");
     await contribution.click();
     await expect(page.getByTestId("extension-guide")).toBeVisible();
-    await expect(page.getByTestId(`extension-guide-card-${catalogo!.pacote.cardId}`)).toBeVisible();
+    await expect(page.getByTestId(`extension-guide-card-${catalog!.pacote.cardId}`)).toBeVisible();
     await page.screenshot({ path: `${EVIDENCE}/guia.png`, fullPage: true });
 
     staleGuide = await page.context().newPage();
-    observarErros(staleGuide, "guia antigo", observacoes);
+    observeErrors(staleGuide, "guia antigo", observations);
     await staleGuide.goto(page.url());
     await expect(staleGuide.getByTestId("extension-guide")).toBeVisible();
 
-    const openTasks = page.getByTestId(`extension-open-${catalogo!.pacote.cardId}`);
+    const openTasks = page.getByTestId(`extension-open-${catalog!.pacote.cardId}`);
     await expect(openTasks).toBeVisible();
     await openTasks.focus();
     await expect(openTasks).toBeFocused();
@@ -823,37 +821,37 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
 
     await page.getByRole("button", { name: "New task", exact: true }).click();
     await page.getByLabel("What needs to be done").fill(taskTitle);
-    await page.getByLabel("Details").fill(`Criada pelo guia ${catalogo!.pacote.title}`);
+    await page.getByLabel("Details").fill(`Criada pelo guia ${catalog!.pacote.title}`);
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText(taskTitle, { exact: true })).toBeVisible();
-    const linha = page.locator("div.group", {
+    const rowLocal = page.locator("div.group", {
       has: page.getByText(taskTitle, { exact: true }),
     });
-    await linha.getByRole("checkbox", { name: "Mark as complete" }).click();
+    await rowLocal.getByRole("checkbox", { name: "Mark as complete" }).click();
     await expect(page.getByText(taskTitle, { exact: true })).toHaveCount(0);
 
     await expect
       .poll(async () => {
-        const { data } = await atores!.db
+        const { data: date } = await atores!.db
           .from("crm_tasks")
           .select("organization_id,status")
           .eq("title", taskTitle)
           .maybeSingle();
-        return data;
+        return date;
       })
       .toEqual({ organization_id: atores!.organizacaoA, status: "done" });
-    const { count: countB, error: erroB } = await atores!.db
+    const { count: countB, error: errorB } = await atores!.db
       .from("crm_tasks")
       .select("id", { count: "exact", head: true })
       .eq("organization_id", atores!.organizacaoB)
       .eq("title", taskTitle);
-    if (erroB) throw new Error(erroB.message);
+    if (errorB) throw new Error(errorB.message);
     expect(countB).toBe(0);
   });
 
-  await test.step("desativação fecha URL e aba antigas; reativação preserva configuração", async () => {
+  await test.step("deactivation closes old URL and tab; reactivation preserves configuration", async () => {
     managerPage = await page.context().newPage();
-    observarErros(managerPage, "gestão A", observacoes);
+    observeErrors(managerPage, "gestão A", observations);
     await managerPage.goto("/app/extensions");
     const enabled = managerPage.getByTestId(`extension-enabled-${installationId}`);
     await expect(enabled).toHaveAttribute("data-state", "checked");
@@ -861,33 +859,33 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     await managerPage.getByTestId(`extension-save-${installationId}`).click();
     await expect(managerPage.getByText("Configuration saved.", { exact: true })).toBeVisible();
 
-    const direta = await managerPage.request.get(`/api/v1/extensions/${installationId}`, {
+    const direct = await managerPage.request.get(`/api/v1/extensions/${installationId}`, {
       headers: { [EXPECTED_ORGANIZATION_HEADER]: atores!.organizacaoA },
     });
-    expect(direta.status()).toBe(404);
-    expect((await direta.json()) as unknown).toMatchObject({ error: { code: "extension_inactive" } });
-    const recusaDaAcaoAntiga = staleGuide!.waitForResponse(
+    expect(direct.status()).toBe(404);
+    expect((await direct.json()) as unknown).toMatchObject({ error: { code: "extension_inactive" } });
+    const refusalOfActionOld = staleGuide!.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
         response.url().endsWith(`/api/v1/extensions/${installationId}/open`),
     );
-    const recusaDaRevalidacaoAntiga = staleGuide!.waitForResponse(
+    const refusalOfRevalidationOld = staleGuide!.waitForResponse(
       (response) =>
         response.request().method() === "GET" &&
         response.url().endsWith(`/api/v1/extensions/${installationId}`),
     );
-    await staleGuide!.getByTestId(`extension-open-${catalogo!.pacote.cardId}`).click();
-    await registrarRecusaHttp(
-      observacoes,
+    await staleGuide!.getByTestId(`extension-open-${catalog!.pacote.cardId}`).click();
+    await recordRefusalHttp(
+      observations,
       "ação da aba antiga depois da desativação",
-      await recusaDaAcaoAntiga,
+      await refusalOfActionOld,
       404,
       "extension_inactive",
     );
-    await registrarRecusaHttp(
-      observacoes,
+    await recordRefusalHttp(
+      observations,
       "revalidação da aba antiga depois da desativação",
-      await recusaDaRevalidacaoAntiga,
+      await refusalOfRevalidationOld,
       404,
       "extension_inactive",
     );
@@ -913,13 +911,13 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
 
     await expect
       .poll(async () => {
-        const { data } = await atores!.db
+        const { data: date } = await atores!.db
           .from("organization_extensions")
           .select("enabled,configuration,revision")
           .eq("organization_id", atores!.organizacaoA)
           .eq("installation_id", installationId)
           .single();
-        return data;
+        return date;
       })
       .toMatchObject({
         enabled: true,
@@ -928,14 +926,14 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
       });
   });
 
-  await test.step("tenant switcher alterna A/B e o uso local continua com catálogo desligado", async () => {
+  await test.step("tenant switcher switches A/B and local use continues with catalog turned off", async () => {
     expect(managerPage).toBeTruthy();
     await managerPage!.bringToFront();
-    await trocarOrganizacao(managerPage!, atores!.organizacaoB);
+    await switchOrganization(managerPage!, atores!.organizacaoB);
     await managerPage!.goto("/app/crm");
     await expect(
       managerPage!.getByTestId(
-        `extension-contribution-${installationId}-${catalogo!.pacote.cardId}`,
+        `extension-contribution-${installationId}-${catalog!.pacote.cardId}`,
       ),
     ).toHaveCount(0);
     expect(
@@ -946,18 +944,18 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
       ).status(),
     ).toBe(404);
 
-    await trocarOrganizacao(managerPage!, atores!.organizacaoA);
+    await switchOrganization(managerPage!, atores!.organizacaoA);
     await managerPage!.goto("/app/crm");
     await expect(
       managerPage!.getByTestId(
-        `extension-contribution-${installationId}-${catalogo!.pacote.cardId}`,
+        `extension-contribution-${installationId}-${catalog!.pacote.cardId}`,
       ),
     ).toBeVisible();
-    expect(catalogo!.estaLigado()).toBe(false);
-    await semOverflowHorizontal(managerPage!);
+    expect(catalog!.estaLigado()).toBe(false);
+    await withoutOverflowHorizontal(managerPage!);
   });
 
-  await test.step("auditoria identifica ator, organização e ações no banco e no visualizador", async () => {
+  await test.step("audit identifies actor, organization and actions in the bank and viewer", async () => {
     const { data: auditRows, error: auditError } = await atores!.db
       .from("api_audit_log")
       .select("id,organization_id,actor_user_id,action,resource_id,metadata")
@@ -1009,44 +1007,43 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
 
     const auditPage = await page.context().newPage();
     auditPage.setDefaultTimeout(20_000);
-    observarErros(auditPage, "visualizador de auditoria", observacoes);
-    // O heading vem do SSR; estes GETs só partem após a hidratação do cliente.
-    const [tenantsCarregados, auditoriaCarregada] = await Promise.all([
+    observeErrors(auditPage, "visualizador de auditoria", observations);
+    const [tenantsLoaded, auditLoaded] = await Promise.all([
       auditPage.waitForResponse(response => response.request().method() === "GET" && new URL(response.url()).pathname === "/api/v1/admin/tenants", { timeout: 20_000 }),
       auditPage.waitForResponse(response => response.request().method() === "GET" && new URL(response.url()).pathname === "/api/v1/admin/audit", { timeout: 20_000 }),
       auditPage.goto("/admin/audit"),
     ]);
-    expect(tenantsCarregados.status()).toBe(200);
-    expect(auditoriaCarregada.status()).toBe(200);
+    expect(tenantsLoaded.status()).toBe(200);
+    expect(auditLoaded.status()).toBe(200);
     await expect(auditPage.getByRole("heading", { name: "Audit Log", exact: true })).toBeVisible();
 
-    const filtroTenants = auditPage.getByRole("button", { name: "Tenants", exact: true });
-    await filtroTenants.click();
-    await expect(filtroTenants).toHaveAttribute("aria-expanded", "true");
-    const dialogoTenants = auditPage.getByRole("dialog");
-    await expect(dialogoTenants).toBeVisible();
-    await expect(dialogoTenants.getByPlaceholder("Search...")).toBeVisible();
-    await dialogoTenants.getByPlaceholder("Search...").fill(organization.display_name);
-    await dialogoTenants
+    const filterTenants = auditPage.getByRole("button", { name: "Tenants", exact: true });
+    await filterTenants.click();
+    await expect(filterTenants).toHaveAttribute("aria-expanded", "true");
+    const dialogTenants = auditPage.getByRole("dialog");
+    await expect(dialogTenants).toBeVisible();
+    await expect(dialogTenants.getByPlaceholder("Search...")).toBeVisible();
+    await dialogTenants.getByPlaceholder("Search...").fill(organization.display_name);
+    await dialogTenants
       .getByRole("button", {
         name: `${organization.display_name} (${organization.slug})`,
         exact: true,
       })
       .click();
     await auditPage.keyboard.press("Escape");
-    await expect(filtroTenants).toHaveAttribute("aria-expanded", "false");
+    await expect(filterTenants).toHaveAttribute("aria-expanded", "false");
 
-    const filtroActions = auditPage.getByRole("button", { name: "Actions", exact: true });
-    await filtroActions.click();
-    await expect(filtroActions).toHaveAttribute("aria-expanded", "true");
-    const dialogoActions = auditPage.getByRole("dialog");
-    await expect(dialogoActions).toBeVisible();
-    await expect(dialogoActions.getByPlaceholder("Search...")).toBeVisible();
-    await dialogoActions.getByPlaceholder("Search...").fill("extension.configured");
-    await dialogoActions.getByRole("button", { name: "extension.configured", exact: true }).click();
+    const filterActions = auditPage.getByRole("button", { name: "Actions", exact: true });
+    await filterActions.click();
+    await expect(filterActions).toHaveAttribute("aria-expanded", "true");
+    const dialogActions = auditPage.getByRole("dialog");
+    await expect(dialogActions).toBeVisible();
+    await expect(dialogActions.getByPlaceholder("Search...")).toBeVisible();
+    await dialogActions.getByPlaceholder("Search...").fill("extension.configured");
+    await dialogActions.getByRole("button", { name: "extension.configured", exact: true }).click();
     await auditPage.keyboard.press("Escape");
-    await expect(filtroActions).toHaveAttribute("aria-expanded", "false");
-    const respostaFiltrada = auditPage.waitForResponse((response) => {
+    await expect(filterActions).toHaveAttribute("aria-expanded", "false");
+    const responseFiltered = auditPage.waitForResponse((response) => {
       const url = new URL(response.url());
       return (
         response.request().method() === "GET" &&
@@ -1058,13 +1055,13 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
       );
     });
     await auditPage.getByLabel("Filter by actor user ID").fill(atores!.usuarios.owner.id);
-    await respostaFiltrada;
+    await responseFiltered;
     await expect(auditPage.locator(`a[href="/admin/audit/${configuredAudit.id}"]`)).toBeVisible({
       timeout: 30_000,
     });
     await auditPage.close();
   });
 
-  expect(observacoes.pageErrors).toEqual([]);
-  expect(errosDeConsoleInesperados(observacoes)).toEqual([]);
+  expect(observations.pageErrors).toEqual([]);
+  expect(errorsOfConsoleInesperados(observations)).toEqual([]);
 });

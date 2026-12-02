@@ -12,38 +12,37 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-const EVIDENCIA = path.join(process.cwd(), "evidence", "contadores-no-menu");
-const ESPERA = 60_000;
+const EVIDENCE = path.join(process.cwd(), "evidence", "contadores-no-menu");
+const WAIT = 60_000;
 
-/** Nomes próprios e improváveis: a organização de teste é compartilhada. */
-const CONTATO = "Quirino Contador-do-Menu";
-const TITULO_DO_CASO = "Contador do menu — caso de teste";
-const SESSAO = "aaaaaaaa-e2e0-4000-8000-00000000ab21";
+const CONTACT = "Quirino Contador-do-Menu";
+const TITULO_OF_CASE = "Contador do menu — caso de teste";
+const SESSION = "aaaaaaaa-e2e0-4000-8000-00000000ab21";
 
 let orgId = "";
-let conversaId = "";
-let casoId = "";
+let conversationId = "";
+let caseId = "";
 
-async function limpar(): Promise<void> {
+async function clean(): Promise<void> {
   if (!orgId) return;
-  await admin.from("agent_cases").delete().eq("organization_id", orgId).eq("title", TITULO_DO_CASO);
-  const { data } = await admin
+  await admin.from("agent_cases").delete().eq("organization_id", orgId).eq("title", TITULO_OF_CASE);
+  const { data: date } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("display_name", CONTATO);
-  for (const c of data ?? []) {
+    .eq("display_name", CONTACT);
+  for (const c of date ?? []) {
     const id = (c as { id: string }).id;
     await admin.from("conversations").delete().eq("organization_id", orgId).eq("contact_id", id);
     await admin.from("contacts").delete().eq("organization_id", orgId).eq("id", id);
   }
-  await admin.from("channel_sessions").delete().eq("organization_id", orgId).eq("id", SESSAO);
+  await admin.from("channel_sessions").delete().eq("organization_id", orgId).eq("id", SESSION);
 }
 
-async function semear(): Promise<void> {
-  await limpar();
+async function seed(): Promise<void> {
+  await clean();
   const { error: eSess } = await admin.from("channel_sessions").insert({
-    id: SESSAO,
+    id: SESSION,
     organization_id: orgId,
     waha_session_name: `contadores-do-menu-${Date.now()}`,
     webhook_secret_encrypted: "\\x00",
@@ -53,226 +52,212 @@ async function semear(): Promise<void> {
 
   const { data: ct, error: eCt } = await admin
     .from("contacts")
-    .insert({ organization_id: orgId, display_name: CONTATO })
+    .insert({ organization_id: orgId, display_name: CONTACT })
     .select("id")
     .single();
   if (eCt) throw new Error(`fixture de contato falhou: ${eCt.message}`);
 
-  // Escalada: o silêncio sem fim e ninguém dono é o que põe a conversa
-  // esperando uma PESSOA — a Fila (`comandosDaFila`), com ou sem automático.
-  const agora = new Date().toISOString();
+  const now = new Date().toISOString();
   const { data: conv, error: eConv } = await admin
     .from("conversations")
     .insert({
       organization_id: orgId,
       contact_id: (ct as { id: string }).id,
-      channel_session_id: SESSAO,
+      channel_session_id: SESSION,
       status: "open",
       assigned_to_user_id: null,
       bot_silenced_until: "infinity",
-      last_inbound_at: agora,
-      last_message_at: agora,
+      last_inbound_at: now,
+      last_message_at: now,
       last_message_preview: "mensagem de teste",
     })
     .select("id")
     .single();
   if (eConv) throw new Error(`fixture de conversa falhou: ${eConv.message}`);
-  conversaId = (conv as { id: string }).id;
+  conversationId = (conv as { id: string }).id;
 }
 
-async function abrirCaso(): Promise<void> {
-  const { data, error } = await admin
+async function openCase(): Promise<void> {
+  const { data: date, error } = await admin
     .from("agent_cases")
     .insert({
       organization_id: orgId,
-      conversation_id: conversaId,
+      conversation_id: conversationId,
       status: "awaiting_human",
-      title: TITULO_DO_CASO,
+      title: TITULO_OF_CASE,
       summary: "O cliente pergunta o prazo de entrega.",
       blocker: "A IA não sabe a transportadora do pedido.",
     })
     .select("id")
     .single();
   if (error) throw new Error(`fixture de caso falhou: ${error.message}`);
-  casoId = (data as { id: string }).id;
+  caseId = (date as { id: string }).id;
 }
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main navigation" });
-const itemDoMenu = (page: Page, href: string) => sidebar(page).locator(`a[href="${href}"]`);
+const itemOfMenu = (page: Page, href: string) => sidebar(page).locator(`a[href="${href}"]`);
 
-async function captura(page: Page, nome: string): Promise<void> {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  // Captura da JANELA: `fullPage` mente sobre a posição do menu, que é fixo.
-  await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`) });
+async function capture(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`) });
 }
 
-/** Quantos itens da lista de Casos (abertos) esperam uma pessoa. */
-async function casosEsperandoNaTela(page: Page): Promise<number> {
+async function casesWaitingInScreen(page: Page): Promise<number> {
   return page.getByTestId("case-item").filter({ hasText: "Waiting for you" }).count();
 }
 
-async function abrirCasos(page: Page, casoVisivel: boolean): Promise<void> {
-  let ultimo = "";
-  for (let tentativa = 1; tentativa <= 3; tentativa++) {
+async function openCases(page: Page, caseVisible: boolean): Promise<void> {
+  let last = "";
+  for (let attempt = 1; attempt <= 3; attempt++) {
     await page.goto("/app/ai/cases");
     try {
-      // "Abertos (N)" só aparece com a lista CARREGADA — antes disso, contar
-      // itens mediria o esqueleto.
       await expect(page.getByRole("tab", { name: /^Abertos \(\d+\)$/ })).toBeVisible({ timeout: 20_000 });
-      const alvo = page.getByTestId("case-item").filter({ hasText: TITULO_DO_CASO });
-      await expect(alvo).toHaveCount(casoVisivel ? 1 : 0, { timeout: 20_000 });
+      const target = page.getByTestId("case-item").filter({ hasText: TITULO_OF_CASE });
+      await expect(target).toHaveCount(caseVisible ? 1 : 0, { timeout: 20_000 });
       return;
-    } catch (erro) {
-      ultimo = erro instanceof Error ? erro.message : String(erro);
+    } catch (errorLocal) {
+      last = errorLocal instanceof Error ? errorLocal.message : String(errorLocal);
     }
   }
-  throw new Error(`a lista de Casos não chegou ao estado esperado em 3 tentativas — ${ultimo}`);
+  throw new Error(`a lista de Casos não chegou ao estado esperado em 3 tentativas — ${last}`);
 }
 
-function gravarMedidas(nome: string, medidas: Record<string, unknown>): void {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  fs.writeFileSync(path.join(EVIDENCIA, `${nome}.json`), `${JSON.stringify(medidas, null, 2)}\n`);
+function writeMeasurements(name: string, measurements: Record<string, unknown>): void {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  fs.writeFileSync(path.join(EVIDENCE, `${name}.json`), `${JSON.stringify(measurements, null, 2)}\n`);
 }
 
-async function folgaDoMenu(page: Page): Promise<number> {
+async function slackOfMenu(page: Page): Promise<number> {
   return page.evaluate(() => {
     const nav = document.querySelector('nav[aria-label="Navegação principal"]')!;
     const cs = getComputedStyle(nav);
-    const fimDaCaixa =
+    const endOfBox =
       nav.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
-    const filhos = [...nav.children].map((c) => c.getBoundingClientRect().bottom);
-    return Math.round(fimDaCaixa - Math.max(...filhos));
+    const children = [...nav.children].map((c) => c.getBoundingClientRect().bottom);
+    return Math.round(endOfBox - Math.max(...children));
   });
 }
 
-/** Medida por ferramenta: o selo dentro do item, sem quebrar a linha. */
-async function medirSelo(page: Page, href: string, testId: string, vizinho: string) {
+async function measureBadge(page: Page, href: string, testId: string, neighbor: string) {
   return page.evaluate(
-    ({ href, testId, vizinho }) => {
+    ({ href, testId, vizinho: neighbor }) => {
       const nav = document.querySelector('nav[aria-label="Navegação principal"]')!;
       const link = nav.querySelector(`a[href="${href}"]`)!;
-      const selo = link.querySelector(`[data-testid="${testId}"]`)!;
-      const outro = nav.querySelector(`a[href="${vizinho}"]`)!;
+      const badge = link.querySelector(`[data-testid="${testId}"]`)!;
+      const other = nav.querySelector(`a[href="${neighbor}"]`)!;
       const l = link.getBoundingClientRect();
-      const s = selo.getBoundingClientRect();
-      const o = outro.getBoundingClientRect();
+      const s = badge.getBoundingClientRect();
+      const o = other.getBoundingClientRect();
       return {
         dentro: s.left >= l.left && s.right <= l.right + 0.5 && s.top >= l.top && s.bottom <= l.bottom + 0.5,
         alturaDoItem: Math.round(l.height),
         alturaDoVizinho: Math.round(o.height),
-        fundo: getComputedStyle(selo).backgroundColor,
+        fundo: getComputedStyle(badge).backgroundColor,
       };
     },
-    { href, testId, vizinho },
+    { href, testId, vizinho: neighbor },
   );
 }
 
-test.describe("contadores do menu", () => {
+test.describe("menu counters", () => {
   test.describe.configure({ mode: "serial", timeout: 240_000 });
 
   test.beforeAll(async () => {
     orgId = (lerCreds() as unknown as { org_id: string }).org_id;
-    await semear();
+    await seed();
   });
 
   test.afterAll(async () => {
-    await limpar();
+    await clean();
   });
 
-  test("Casos mostra quantos esperam uma pessoa — o mesmo número da tela, e acompanha o caso", async ({
+  test("Cases shows how many are waiting for a person — the same number as on the screen, and tracks the case", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await loginComoAdmin(page, lerCreds());
 
-    // Antes do caso: o número (se houver) é o da lista.
-    await abrirCasos(page, false);
-    const antes = await casosEsperandoNaTela(page);
-    const seloDeCasos = itemDoMenu(page, "/app/ai/cases").getByTestId("contador-de-casos");
-    if (antes === 0) await expect(seloDeCasos, "zero não desenha nada").toHaveCount(0);
-    else await expect(seloDeCasos).toHaveText(String(antes), { timeout: ESPERA });
+    await openCases(page, false);
+    const before = await casesWaitingInScreen(page);
+    const badgeOfCases = itemOfMenu(page, "/app/ai/cases").getByTestId("contador-de-casos");
+    if (before === 0) await expect(badgeOfCases, "zero não desenha nada").toHaveCount(0);
+    else await expect(badgeOfCases).toHaveText(String(before), { timeout: WAIT });
 
-    // A IA abre um caso esperando uma pessoa: o número sobe, e continua sendo o
-    // da lista.
-    await abrirCaso();
-    await abrirCasos(page, true);
-    const comOCaso = await casosEsperandoNaTela(page);
-    expect(comOCaso, "o caso semeado entra na lista como esperando uma pessoa").toBe(antes + 1);
-    await expect(seloDeCasos).toHaveText(String(comOCaso), { timeout: ESPERA });
+    await openCase();
+    await openCases(page, true);
+    const withCase = await casesWaitingInScreen(page);
+    expect(withCase, "o caso semeado entra na lista como esperando uma pessoa").toBe(before + 1);
+    await expect(badgeOfCases).toHaveText(String(withCase), { timeout: WAIT });
 
-    const m = await medirSelo(page, "/app/ai/cases", "contador-de-casos", "/app/ai/agents");
+    const m = await measureBadge(page, "/app/ai/cases", "contador-de-casos", "/app/ai/agents");
     expect(m.dentro, "o selo precisa morar dentro do item de Casos").toBe(true);
     expect(m.alturaDoItem, "o selo não pode quebrar a linha do item").toBe(m.alturaDoVizinho);
     expect(m.fundo, "o selo precisa ter fundo próprio para ser lido").not.toBe("rgba(0, 0, 0, 0)");
-    await captura(page, "01-casos-com-contador");
-    gravarMedidas("medidas-casos", {
+    await capture(page, "01-casos-com-contador");
+    writeMeasurements("medidas-casos", {
       viewport: "1280x900",
-      casos_esperando_antes: antes,
-      casos_esperando_com_o_caso: comOCaso,
+      casos_esperando_antes: before,
+      casos_esperando_com_o_caso: withCase,
       selo: m,
-      folga_do_menu_px: await folgaDoMenu(page),
+      folga_do_menu_px: await slackOfMenu(page),
       menu_rola: await page.evaluate(() => {
         const nav = document.querySelector('nav[aria-label="Navegação principal"]')!;
         return nav.scrollHeight > Math.round(nav.getBoundingClientRect().height) + 1;
       }),
     });
 
-    // O caso fecha: o número desce junto com a lista.
     const { error } = await admin
       .from("agent_cases")
       .update({ status: "resolved", closed_at: new Date().toISOString() })
       .eq("organization_id", orgId)
-      .eq("id", casoId);
+      .eq("id", caseId);
     if (error) throw new Error(`fechar o caso falhou: ${error.message}`);
-    await abrirCasos(page, false);
-    const depois = await casosEsperandoNaTela(page);
-    expect(depois).toBe(antes);
-    if (depois === 0) await expect(seloDeCasos, "zero não desenha nada").toHaveCount(0, { timeout: ESPERA });
-    else await expect(seloDeCasos).toHaveText(String(depois), { timeout: ESPERA });
-    await captura(page, "02-casos-depois-de-fechar");
+    await openCases(page, false);
+    const after = await casesWaitingInScreen(page);
+    expect(after).toBe(before);
+    if (after === 0) await expect(badgeOfCases, "zero não desenha nada").toHaveCount(0, { timeout: WAIT });
+    else await expect(badgeOfCases).toHaveText(String(after), { timeout: WAIT });
+    await capture(page, "02-casos-depois-de-fechar");
   });
 
-  test("Inbox mostra quantas conversas esperam uma pessoa — o mesmo número da aba Fila", async ({ page }) => {
+  test("Inbox shows how many conversations are waiting for a person — the same number as in the Queue tab", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await loginComoAdmin(page, lerCreds());
 
     await page.goto("/app/inbox");
-    await expect(page.getByText(CONTATO).first()).toBeVisible({ timeout: ESPERA });
+    await expect(page.getByText(CONTACT).first()).toBeVisible({ timeout: WAIT });
 
-    // O número da aba Fila entra no nome acessível ("Fila 3"); sem número, a aba
-    // é só "Fila".
-    const abaFila = page.getByRole("tab", { name: /^Fila/ }).first();
-    await expect(abaFila).toHaveText(/^Fila\s*\d+$/, { timeout: ESPERA });
-    const naAba = Number((await abaFila.textContent())!.replace(/\D/g, ""));
-    expect(naAba, "a conversa escalada semeada está na Fila").toBeGreaterThan(0);
+    const tabQueue = page.getByRole("tab", { name: /^Fila/ }).first();
+    await expect(tabQueue).toHaveText(/^Fila\s*\d+$/, { timeout: WAIT });
+    const inTab = Number((await tabQueue.textContent())!.replace(/\D/g, ""));
+    expect(inTab, "a conversa escalada semeada está na Fila").toBeGreaterThan(0);
 
-    const seloDaFila = itemDoMenu(page, "/app/inbox").getByTestId("contador-da-fila");
-    await expect(seloDaFila).toHaveText(String(naAba), { timeout: ESPERA });
+    const badgeOfQueue = itemOfMenu(page, "/app/inbox").getByTestId("contador-da-fila");
+    await expect(badgeOfQueue).toHaveText(String(inTab), { timeout: WAIT });
 
-    const m = await medirSelo(page, "/app/inbox", "contador-da-fila", "/app/radar");
+    const m = await measureBadge(page, "/app/inbox", "contador-da-fila", "/app/radar");
     expect(m.dentro, "o selo precisa morar dentro do item de Inbox").toBe(true);
     expect(m.alturaDoItem, "o selo não pode quebrar a linha do item").toBe(m.alturaDoVizinho);
-    await captura(page, "03-inbox-com-contador-da-fila");
-    gravarMedidas("medidas-fila", { viewport: "1280x900", fila_na_aba: naAba, selo: m });
+    await capture(page, "03-inbox-com-contador-da-fila");
+    writeMeasurements("medidas-fila", { viewport: "1280x900", fila_na_aba: inTab, selo: m });
 
-    // A conversa semeada deixa de existir: o número desce, igual à aba.
     const { error } = await admin
       .from("conversations")
       .delete()
       .eq("organization_id", orgId)
-      .eq("id", conversaId);
+      .eq("id", conversationId);
     if (error) throw new Error(`tirar a conversa da fila falhou: ${error.message}`);
 
     await page.reload();
-    await expect(abaFila).toBeVisible({ timeout: ESPERA });
-    const depois = naAba - 1;
-    if (depois === 0) {
-      await expect(abaFila).toHaveText(/^Fila$/, { timeout: ESPERA });
-      await expect(seloDaFila, "zero não desenha nada").toHaveCount(0, { timeout: ESPERA });
+    await expect(tabQueue).toBeVisible({ timeout: WAIT });
+    const after = inTab - 1;
+    if (after === 0) {
+      await expect(tabQueue).toHaveText(/^Fila$/, { timeout: WAIT });
+      await expect(badgeOfQueue, "zero não desenha nada").toHaveCount(0, { timeout: WAIT });
     } else {
-      await expect(abaFila).toHaveText(new RegExp(`^Fila\\s*${depois}$`), { timeout: ESPERA });
-      await expect(seloDaFila).toHaveText(String(depois), { timeout: ESPERA });
+      await expect(tabQueue).toHaveText(new RegExp(`^Fila\\s*${after}$`), { timeout: WAIT });
+      await expect(badgeOfQueue).toHaveText(String(after), { timeout: WAIT });
     }
-    await captura(page, "04-inbox-depois-de-sair-da-fila");
+    await capture(page, "04-inbox-depois-de-sair-da-fila");
   });
 });

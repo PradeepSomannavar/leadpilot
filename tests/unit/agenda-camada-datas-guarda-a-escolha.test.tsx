@@ -5,15 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CamadaDatasDosNegocios } from "@/app/app/agenda/_components/CamadaDatasDosNegocios";
 import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
 
-// Polyfills que o Radix Select exige e o jsdom não tem (mesmo padrão de
+// Polyfills that Radix Select requires and jsdom lacks (same pattern as
 // tests/unit/agenda-camada-datas-dos-negocios.test.tsx).
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
 window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
-const traduzir = Object.assign((texto: string) => texto, { t: (texto: string) => texto });
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => traduzir }));
+const translate = Object.assign((text: string) => text, { t: (text: string) => text });
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => ({
   useTagDeIdioma: () => "pt-BR",
   useLocaleDeData: async () => (await import("date-fns/locale")).ptBR,
@@ -24,7 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const FUNIS: FunilComDatas[] = [
+const PIPELINES: FunilComDatas[] = [
   {
     id: "p-viagens",
     nome: "Viagens",
@@ -40,30 +40,30 @@ const FUNIS: FunilComDatas[] = [
   },
 ];
 
-/** A escolha como ela sai do componente e volta do servidor. */
-interface Escolha {
+
+interface Choice {
   ligada: boolean;
   funilId: string | null;
   campo: string | null;
   campoFim: string | null;
 }
 
-const JANELA = { de: "2026-03-09", ate: "2026-03-15" };
+const WINDOW = { de: "2026-03-09", ate: "2026-03-15" };
 
-function respostaVazia() {
+function answerEmpty() {
   return {
     ok: true,
     json: async () => ({ data: { itens: [], truncado: false } }),
   } as unknown as Response;
 }
 
-function montar(escolhaInicial: Escolha | undefined, aoEscolher?: (escolha: Escolha) => void) {
+function build(choiceInitial: Choice | undefined, toChoose?: (choice: Choice) => void) {
   return render(
     <CamadaDatasDosNegocios
-      funis={FUNIS}
-      janela={JANELA}
-      {...(escolhaInicial ? { escolhaInicial } : {})}
-      {...(aoEscolher ? { aoEscolher } : {})}
+      funis={PIPELINES}
+      janela={WINDOW}
+      {...(choiceInitial ? { escolhaInicial: choiceInitial } : {})}
+      {...(toChoose ? { aoEscolher: toChoose } : {})}
     />,
   );
 }
@@ -71,24 +71,24 @@ function montar(escolhaInicial: Escolha | undefined, aoEscolher?: (escolha: Esco
 beforeEach(() => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => respostaVazia()),
+    vi.fn(async () => answerEmpty()),
   );
 });
 
-describe("Camada 'Datas dos negócios' — a escolha volta na visita seguinte", () => {
-  it("abre LIGADA, no funil e no campo gravados, e já busca sem clique nenhum", async () => {
-    montar({
+describe("'Business dates' layer — the choice returns on the next visit", () => {
+  it("open ON, in the recorded funnel and field, and search without any click", async () => {
+    build({
       ligada: true,
       funilId: "p-viagens",
       campo: "data_inicio",
       campoFim: "data_fim",
     });
 
-    // O interruptor volta como a pessoa deixou.
+
     expect(screen.getByTestId("camada-datas-alternar").getAttribute("aria-pressed")).toBe("true");
-    // O corpo da camada está aberto: sem isto, "ligada" seria só a cor do botão.
+
     expect(screen.getByTestId("camada-datas-itens")).toBeTruthy();
-    // Os dois seletores mostram a escolha gravada, e não "Escolha o campo".
+
     expect(
       screen.getByRole("combobox", { name: "Deal date field" }).textContent,
     ).toContain("Embarque");
@@ -97,31 +97,31 @@ describe("Camada 'Datas dos negócios' — a escolha volta na visita seguinte", 
     );
     expect(screen.queryByTestId("camada-datas-aviso")).toBeNull();
 
-    // E a busca sai sozinha, com a mesma pergunta da escolha guardada.
+
     const url = vi
       .mocked(fetch)
-      .mock.calls.map(([alvo]) => String(alvo))
-      .find((alvo) => alvo.includes("datas-dos-negocios"));
+      .mock.calls.map(([target]) => String(target))
+      .find((target) => target.includes("datas-dos-negocios"));
     expect(url).toContain("pipeline_id=p-viagens");
     expect(url).toContain("campo=data_inicio");
     expect(url).toContain("campo_fim=data_fim");
   });
 
-  it("a escolha gravada DESLIGADA volta desligada — e sem busca nenhuma", () => {
-    montar({ ligada: false, funilId: "p-viagens", campo: "data_inicio", campoFim: null });
+  it("the choice saved OFF returns off — and without any search", () => {
+    build({ ligada: false, funilId: "p-viagens", campo: "data_inicio", campoFim: null });
 
     expect(screen.getByTestId("camada-datas-alternar").getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByTestId("camada-datas-itens")).toBeNull();
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 
-  it("cada mudança é gravada INTEIRA — ligar, escolher o campo, escolher o segundo, trocar de funil", async () => {
-    const gravadas: Escolha[] = [];
-    montar(undefined, (escolha) => gravadas.push(escolha));
+  it("each change is recorded ENTIRELY — call, choose field, choose second, change funnel", async () => {
+    const gravadas: Choice[] = [];
+    build(undefined, (choice) => gravadas.push(choice));
 
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
-    // Ligar já grava o objeto completo: funil visível na tela e nenhum campo
-    // escolhido (nada de heurística de nome).
+
+
     expect(gravadas.at(-1)).toEqual({
       ligada: true,
       funilId: "p-viagens",
@@ -147,8 +147,8 @@ describe("Camada 'Datas dos negócios' — a escolha volta na visita seguinte", 
       campoFim: "data_fim",
     });
 
-    // Funil novo, campos novos: o campo do funil anterior NÃO pode ficar na
-    // escolha gravada — no outro funil ele não existe.
+
+
     await userEvent.click(screen.getByRole("combobox", { name: "Dates pipeline" }));
     await userEvent.click(await screen.findByRole("option", { name: "Frota" }));
     expect(gravadas.at(-1)).toEqual({
@@ -159,24 +159,24 @@ describe("Camada 'Datas dos negócios' — a escolha volta na visita seguinte", 
     });
   });
 
-  it("abrir a Agenda NÃO regrava por cima do que estava guardado", async () => {
-    const gravadas: Escolha[] = [];
-    montar(
+  it("opening the Agenda DOES NOT overwrite what was saved", async () => {
+    const gravadas: Choice[] = [];
+    build(
       { ligada: true, funilId: "p-viagens", campo: "data_inicio", campoFim: null },
-      (escolha) => gravadas.push(escolha),
+      (choice) => gravadas.push(choice),
     );
 
-    // A primeira pintura não é escolha de ninguém: gravar aqui reescreveria a
-    // preferência com o valor do render.
+
+
     await screen.findByTestId("camada-datas-aviso").catch(() => undefined);
     expect(gravadas).toEqual([]);
   });
 
-  it("desligar e ligar de novo volta ao MESMO funil e campo da pessoa", async () => {
-    const gravadas: Escolha[] = [];
-    montar(
+  it("turning it off and on again returns to the SAME funnel and field as the person", async () => {
+    const gravadas: Choice[] = [];
+    build(
       { ligada: true, funilId: "p-viagens", campo: "data_inicio", campoFim: "data_fim" },
-      (escolha) => gravadas.push(escolha),
+      (choice) => gravadas.push(choice),
     );
 
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
@@ -188,9 +188,9 @@ describe("Camada 'Datas dos negócios' — a escolha volta na visita seguinte", 
     });
 
     cleanup();
-    // A visita seguinte ao desligar e a remontagem com o que foi gravado: é o
-    // caminho real (a pessoa desliga, fecha, volta).
-    montar(gravadas.at(-1)!);
+
+
+    build(gravadas.at(-1)!);
     expect(screen.getByTestId("camada-datas-alternar").getAttribute("aria-pressed")).toBe("false");
 
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));

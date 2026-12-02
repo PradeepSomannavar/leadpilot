@@ -5,8 +5,8 @@ const c = JSON.parse(readFileSync("/Users/rafaelmelgaco/DeskcommCRM/.e2e-creds.j
 async function main() {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1280, height: 1200 } });
-  const erros: string[] = [];
-  p.on("console", (m) => { if (m.type() === "error") erros.push(m.text()); });
+  const errors: string[] = [];
+  p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await p.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
   await p.click('input[type="email"]');
   await p.locator('input[type="email"]').pressSequentially(c.users.manager.email, { delay: 8 });
@@ -38,7 +38,7 @@ async function main() {
     };
   })()`);
   console.log(JSON.stringify(m, null, 2));
-  console.log("erros de console:", erros.length ? erros.slice(0, 3) : "nenhum");
+  console.log("erros de console:", errors.length ? errors.slice(0, 3) : "nenhum");
   await p.screenshot({ path: "/private/tmp/claude-501/-Users-rafaelmelgaco-DeskcommCRM/10ffaf65-ac1a-4b1b-b62d-368cbdeef6c5/scratchpad/atrito-fase4.png", fullPage: true });
   await b.close();
 }

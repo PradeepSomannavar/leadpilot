@@ -4,36 +4,36 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 
-/** Subpastas reais de `evidence/` — o discriminador do caminho relativo. */
+/** Real subfolders of `evidence/` — the relative-path discriminator. */
 const SUBPASTAS = new Set(
   fs
-    .readdirSync(path.join(RAIZ, "evidence"), { withFileTypes: true })
+    .readdirSync(path.join(ROOT, "evidence"), { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name),
 );
 
-/** Tudo que o git ENTREGA — não o que o disco tem. */
-function versionados(padrao: string): string[] {
-  // NUL conserva nomes reais com acentos, espaços ou quebra de linha. Sem -z,
-  // core.quotepath pode devolver aspas/escapes que não são caminhos do disco.
-  return execFileSync("git", ["ls-files", "-z", "--", padrao], { cwd: RAIZ, encoding: "utf8" })
+
+function versionados(pattern: string): string[] {
+
+
+  return execFileSync("git", ["ls-files", "-z", "--", pattern], { cwd: ROOT, encoding: "utf8" })
     .split("\0")
     .filter(Boolean);
 }
 
 const EXT = /\.(?:png|jpe?g|gif|webp|webm|svg)$/i;
 
-function semCodigo(texto: string): string {
-  return texto.replace(/```[\s\S]*?```/g, "");
+function withoutCode(text: string): string {
+  return text.replace(/```[\s\S]*?```/g, "");
 }
 
-function referenciasBrutas(texto: string): string[] {
-  const limpo = semCodigo(texto);
+function referencesRaw(text: string): string[] {
+  const limpo = withoutCode(text);
   const achados: string[] = [];
-  // Sintaxe de link/imagem: a intenção de CITAR é explícita, então vale para
-  // qualquer caminho.
+
+
   for (const m of limpo.matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)/g)) achados.push(m[1]!);
 
   for (const m of limpo.matchAll(/`([^`\n]+)`/g)) {
@@ -51,11 +51,11 @@ function referenciasBrutas(texto: string): string[] {
 }
 
 const DOCS = versionados("*.md").filter(
-  (d) => referenciasBrutas(fs.readFileSync(path.join(RAIZ, d), "utf8")).length > 0,
+  (d) => referencesRaw(fs.readFileSync(path.join(ROOT, d), "utf8")).length > 0,
 );
 
 
-const LEGADO = new Set([
+const LEGACY = new Set([
   "docs/handoffs/HANDOFF-inbox-multimodal.md",
   "docs/handoffs/HANDOFF-operacao-visivel.md",
   "docs/handoffs/HANDOFF.md",
@@ -66,28 +66,28 @@ const LEGADO = new Set([
   "loop/checkpoints/G5-report.md",
 ]);
 
-function refsNormalizadas(doc: string): string[] {
-  const texto = fs.readFileSync(path.join(RAIZ, doc), "utf8");
+function refsStandardized(doc: string): string[] {
+  const text = fs.readFileSync(path.join(ROOT, doc), "utf8");
   const dir = path.posix.dirname(doc);
-  const refs = referenciasBrutas(texto);
+  const refs = referencesRaw(text);
   return [
     ...new Set(
       refs.map((ref) => {
-        const limpa = ref.replace(/^\.\//, "");
+        const cleans = ref.replace(/^\.\//, "");
         const base = dir === "." || dir === "docs/handoffs" ? "evidence" : dir;
-        // Sem diretório → resolve contra a pasta do documento.
-        if (!limpa.includes("/")) return path.posix.join(base, limpa);
-        if (SUBPASTAS.has(limpa.split("/")[0]!)) return path.posix.join("evidence", limpa);
-        // Caminho próprio (fora de evidence/): respeita como está.
-        return limpa;
+
+        if (!cleans.includes("/")) return path.posix.join(base, cleans);
+        if (SUBPASTAS.has(cleans.split("/")[0]!)) return path.posix.join("evidence", cleans);
+
+        return cleans;
       }),
     ),
   ];
 }
 
-describe("evidência citada", () => {
-  it("a quarentena não guarda documento que saiu da cobertura", () => {
-    const fantasmas = [...LEGADO].filter((d) => !DOCS.includes(d));
+describe("cited evidence", () => {
+  it("the quarantine does not keep documents that left the coverage", () => {
+    const fantasmas = [...LEGACY].filter((d) => !DOCS.includes(d));
     expect(
       fantasmas,
       `estes estão em LEGADO e não são mais alcançados pelo teste — REMOVA-OS:\n` +
@@ -95,8 +95,8 @@ describe("evidência citada", () => {
     ).toEqual([]);
   });
 
-  it("nenhuma imagem versionada fica sem documento que a justifique", () => {
-    const citadas = new Set(DOCS.flatMap((d) => refsNormalizadas(d)));
+  it("No versioned image is left without documentation justifying it", () => {
+    const citadas = new Set(DOCS.flatMap((d) => refsStandardized(d)));
     const orfas = versionados("evidence/")
       .filter((f) => EXT.test(f))
       .filter((f) => !citadas.has(f));
@@ -107,25 +107,25 @@ describe("evidência citada", () => {
     ).toEqual([]);
   });
 
-  it("a descoberta de documentos não pode vir vazia", () => {
-    // Sem esta guarda, um erro no `git ls-files` ou no filtro faria a suíte
-    // inteira passar sem verificar nada — verde vácuo no nível do arquivo.
+  it("document discovery cannot come empty", () => {
+
+
     expect(DOCS.length, "nenhum documento versionado citando imagem foi encontrado").toBeGreaterThan(
       0,
     );
   });
 
   for (const doc of DOCS) {
-    it(`${doc} não cita imagem fora do versionamento`, () => {
-      const caminho = path.join(RAIZ, doc);
-      expect(fs.existsSync(caminho), `${doc} está em git ls-files e não existe no disco`).toBe(true);
+    it(`${doc} does not cite image outside of versioning`, () => {
+      const pathLocal = path.join(ROOT, doc);
+      expect(fs.existsSync(pathLocal), `${doc} está em git ls-files e não existe no disco`).toBe(true);
 
-      const entregues = new Set(versionados("."));
-      const mortas = refsNormalizadas(doc).filter((ref) => !entregues.has(ref));
+      const delivered = new Set(versionados("."));
+      const mortas = refsStandardized(doc).filter((ref) => !delivered.has(ref));
 
-      if (LEGADO.has(doc)) {
-        // Quarentena auto-limpante: se este documento ficou limpo, ele PRECISA
-        // sair da lista — senão a exceção sobrevive ao motivo que a criou.
+      if (LEGACY.has(doc)) {
+
+
         expect(
           mortas.length,
           `${doc} está em LEGADO e já não tem referência morta — REMOVA-O da lista`,

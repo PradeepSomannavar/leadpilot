@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import { PACOTES, RISCOS, type ToolBundle } from "@/lib/mcp/tools/pacotes";
 
-const JARGAO_PROIBIDO = [
+const JARGAO_PROHIBITED = [
   "mcp",
   "api",
   "endpoint",
@@ -24,40 +24,40 @@ const JARGAO_PROIBIDO = [
   "crud",
 ];
 
-const PACOTES_VALIDOS = new Set<string>(PACOTES.map((p) => p.id));
-const RISCOS_VALIDOS = new Set<string>(RISCOS.map((r) => r.id));
+const PACKAGES_VALID = new Set<string>(PACOTES.map((p) => p.id));
+const RISKS_VALID = new Set<string>(RISCOS.map((r) => r.id));
 
-function contemJargao(texto: string): string[] {
-  const baixo = texto.toLowerCase();
-  return JARGAO_PROIBIDO.filter((termo) =>
-    new RegExp(`\\b${termo}s?\\b`, "i").test(baixo),
+function contemJargao(text: string): string[] {
+  const bottom = text.toLowerCase();
+  return JARGAO_PROHIBITED.filter((term) =>
+    new RegExp(`\\b${term}s?\\b`, "i").test(bottom),
   );
 }
 
-describe("catalogo de tools — linguagem de quem configura", () => {
-  it("tem pelo menos uma tool (guarda de vacuidade)", () => {
-    // Sem isto, esvaziar o catalogo faria TODOS os testes abaixo passarem
-    // vacuamente — verde por ausencia de dado, o pior falso verde que existe.
+describe("tools catalog — language of those who configure", () => {
+  it("has at least one tool (vacuity guard)", () => {
+
+
     expect(TOOL_CATALOG.length).toBeGreaterThan(0);
   });
 
   it.each(TOOL_CATALOG.map((t) => [t.name, t] as const))(
-    "%s tem rotulo em portugues de gente",
-    (_name, tool) => {
+    "%s has a label in Portuguese",
+    (name, tool) => {
       expect(tool.rotulo.trim()).not.toBe("");
       expect(tool.rotulo.length).toBeLessThanOrEqual(60);
-      // Identificador tecnico vazado no rotulo.
+
       expect(tool.rotulo).not.toContain("_");
       expect(tool.rotulo.toLowerCase()).not.toContain(tool.name.toLowerCase());
       expect(contemJargao(tool.rotulo)).toEqual([]);
-      // Rotulo e frase, comeca com maiuscula.
+
       expect(tool.rotulo[0]).toBe(tool.rotulo[0]?.toUpperCase());
     },
   );
 
   it.each(TOOL_CATALOG.map((t) => [t.name, t] as const))(
-    "%s explica o efeito, nao o codigo",
-    (_name, tool) => {
+    "%s explains the effect, not the code",
+    (name, tool) => {
       expect(tool.explicacao.trim().length).toBeGreaterThanOrEqual(40);
       expect(tool.explicacao.trim().endsWith(".")).toBe(true);
       expect(tool.explicacao).not.toContain("_");
@@ -66,19 +66,19 @@ describe("catalogo de tools — linguagem de quem configura", () => {
   );
 
   it.each(TOOL_CATALOG.map((t) => [t.name, t] as const))(
-    "%s declara o que toca, o risco e ao menos um pacote",
-    (_name, tool) => {
+    "%s declares what it touches, the risk and at least one package",
+    (name, tool) => {
       expect(tool.oQueToca.trim()).not.toBe("");
       expect(contemJargao(tool.oQueToca)).toEqual([]);
-      expect(RISCOS_VALIDOS.has(tool.risco)).toBe(true);
+      expect(RISKS_VALID.has(tool.risco)).toBe(true);
       expect(tool.pacotes.length).toBeGreaterThanOrEqual(1);
       for (const p of tool.pacotes) {
-        expect(PACOTES_VALIDOS.has(p)).toBe(true);
+        expect(PACKAGES_VALID.has(p)).toBe(true);
       }
     },
   );
 
-  it("o risco anunciado ao humano bate com a categoria tecnica", () => {
+  it("the announced risk to humans matches the technical category", () => {
     const mentiras: string[] = [];
     for (const tool of TOOL_CATALOG) {
       if (tool.category === "read" && tool.risco !== "seguro") {
@@ -91,41 +91,41 @@ describe("catalogo de tools — linguagem de quem configura", () => {
     expect(mentiras).toEqual([]);
   });
 
-  it("nao ha dois dominios declarando o mesmo name", () => {
-    const vistos = new Set<string>();
-    const duplicados: string[] = [];
+  it("no two domains declare the same name", () => {
+    const seen = new Set<string>();
+    const duplicates: string[] = [];
     for (const tool of TOOL_CATALOG) {
-      if (vistos.has(tool.name)) duplicados.push(tool.name);
-      vistos.add(tool.name);
+      if (seen.has(tool.name)) duplicates.push(tool.name);
+      seen.add(tool.name);
     }
-    expect(duplicados).toEqual([]);
+    expect(duplicates).toEqual([]);
   });
 
-  it("nao ha dois rotulos iguais (o humano nao consegue distinguir)", () => {
-    const vistos = new Map<string, string>();
+  it("no two labels are the same (humans cannot distinguish)", () => {
+    const seen = new Map<string, string>();
     const colisoes: string[] = [];
     for (const tool of TOOL_CATALOG) {
-      const chave = tool.rotulo.toLowerCase();
-      const anterior = vistos.get(chave);
-      if (anterior) colisoes.push(`"${tool.rotulo}": ${anterior} e ${tool.name}`);
-      else vistos.set(chave, tool.name);
+      const key = tool.rotulo.toLowerCase();
+      const previous = seen.get(key);
+      if (previous) colisoes.push(`"${tool.rotulo}": ${previous} e ${tool.name}`);
+      else seen.set(key, tool.name);
     }
     expect(colisoes).toEqual([]);
   });
 
-  const PACOTES_VAZIOS_CONHECIDOS: ReadonlyArray<ToolBundle> = [];
+  const PACKAGES_EMPTY_KNOWN: ReadonlyArray<ToolBundle> = [];
 
-  it("todo pacote oferecido na tela tem ao menos uma capacidade dentro", () => {
+  it("every package offered on the screen has at least one capacity within", () => {
     const usados = new Set<ToolBundle>(TOOL_CATALOG.flatMap((t) => [...t.pacotes]));
-    const vazios = PACOTES.filter((p) => !usados.has(p.id)).map((p) => p.id);
-    expect(vazios).toEqual([...PACOTES_VAZIOS_CONHECIDOS]);
+    const empty = PACOTES.filter((p) => !usados.has(p.id)).map((p) => p.id);
+    expect(empty).toEqual([...PACKAGES_EMPTY_KNOWN]);
   });
 
-  it("divida declarada nao esconde pacote ja preenchido", () => {
-    // Guarda contra a lista acima envelhecer: se a wave entregou as tools mas
-    // ninguem tirou o pacote da divida, este teste reprova.
+  it("Declared debt does not hide package already completed", () => {
+
+
     const usados = new Set<ToolBundle>(TOOL_CATALOG.flatMap((t) => [...t.pacotes]));
-    const jaPreenchidos = PACOTES_VAZIOS_CONHECIDOS.filter((p) => usados.has(p));
-    expect(jaPreenchidos).toEqual([]);
+    const alreadyFilled = PACKAGES_EMPTY_KNOWN.filter((p) => usados.has(p));
+    expect(alreadyFilled).toEqual([]);
   });
 });

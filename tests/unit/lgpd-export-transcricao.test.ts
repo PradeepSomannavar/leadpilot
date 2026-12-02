@@ -105,8 +105,8 @@ beforeEach(() => {
   mock.admin.mockReturnValue({ from: (table: string) => new ReadQuery(table) });
 });
 
-describe("LGPD: export do titular traz a transcrição da mídia (#1990)", () => {
-  it("entrega media_derived_text nas mensagens recentes do titular", async () => {
+describe("LGPD: export from the holder brings the media transcription (#1990)", () => {
+  it("delivers media_derived_text in the subject's recent messages", async () => {
     const payload = await collectExportData(request);
     expect(payload.messages_recent).toEqual([
       expect.objectContaining({
@@ -117,7 +117,7 @@ describe("LGPD: export do titular traz a transcrição da mídia (#1990)", () =>
     ]);
   });
 
-  it("mensagem de OUTRO contato não vaza a transcrição no export", async () => {
+  it("message from ANOTHER contact does not leak the transcription in export", async () => {
     rows.messages!.push({
       id: "msg-outro",
       organization_id: ORG,
@@ -144,9 +144,9 @@ describe("LGPD: export do titular traz a transcrição da mídia (#1990)", () =>
     ).toBe(false);
   });
 
-  it("mensagem com mídia sem transcrição sai com media_derived_text nulo", async () => {
-    const semTranscricao: Row = { ...rows.messages![0], media_derived_text: null };
-    rows.messages = [semTranscricao];
+  it("message with media without transcription leaves with null media_derived_text", async () => {
+    const withoutTranscription: Row = { ...rows.messages![0], media_derived_text: null };
+    rows.messages = [withoutTranscription];
     const payload = await collectExportData(request);
     expect(payload.messages_recent).toEqual([
       expect.objectContaining({
@@ -157,7 +157,7 @@ describe("LGPD: export do titular traz a transcrição da mídia (#1990)", () =>
     ]);
   });
 
-  it("entrega media_derived_text nas mensagens de grupo que o titular escreveu", async () => {
+  it("delivers media_derived_text in group messages that the holder wrote", async () => {
     rows.contacts![0] = { ...rows.contacts![0], wa_lid: "lid-titular" };
     rows.messages!.push({
       id: "msg-grupo",

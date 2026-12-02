@@ -13,8 +13,8 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-// O Link real precisa de contexto de roteador para prefetch; aqui ele é só
-// âncora — o que está sob teste é o selo, não a navegação.
+
+
 vi.mock("next/link", () => ({
   default: ({ children, href }: { children: ReactNode; href: string }) => (
     <a href={href}>{children}</a>
@@ -25,12 +25,12 @@ vi.mock("@/hooks/contacts/useDeleteContact", () => ({
   mensagemDeBloqueioPorVinculo: () => null,
 }));
 
-function contato(pessoal: boolean, tags: string[]): Contact {
+function contact(personal: boolean, tags: string[]): Contact {
   return {
-    id: pessoal ? "ct-pessoal" : "ct-livre",
+    id: personal ? "ct-pessoal" : "ct-livre",
     organization_id: "org-1",
     name: null,
-    display_name: pessoal ? "Mãe" : "Client",
+    display_name: personal ? "Mãe" : "Client",
     email: null,
     email_normalized: null,
     phone_number: "+5511999999999",
@@ -38,7 +38,7 @@ function contato(pessoal: boolean, tags: string[]): Contact {
     birthdate: null,
     is_blocked: false,
     blocked_reason: null,
-    is_personal: pessoal,
+    is_personal: personal,
     is_anonymized: false,
     anonymized_at: null,
     is_merged_into: null,
@@ -56,33 +56,33 @@ function contato(pessoal: boolean, tags: string[]): Contact {
   };
 }
 
-function tabela(contatos: Contact[]) {
+function table(contacts: Contact[]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui: ReactNode = (
     <QueryClientProvider client={qc}>
-      <ContactsTable contacts={contatos} orderBy="last_activity_at" orderDir="desc" onSort={() => {}} />
+      <ContactsTable contacts={contacts} orderBy="last_activity_at" orderDir="desc" onSort={() => {}} />
     </QueryClientProvider>
   );
   return render(ui);
 }
 
-describe("selo Pessoal é de coluna (critério 5)", () => {
-  it("pessoal com etiquetas: selo Pessoal visível, Ativo ausente", () => {
-    const { unmount } = tabela([contato(true, ["vip"])]);
+describe("Personal seal is column (criterion 5)", () => {
+  it("personnel with tags: Personal badge visible, Active missing", () => {
+    const { unmount } = table([contact(true, ["vip"])]);
     expect(screen.getByText("Personal")).toBeTruthy();
     expect(screen.queryByText("Active")).toBeNull();
-    // As etiquetas continuam lá — o selo convive com elas, não sai delas.
+
     expect(screen.getByText("vip")).toBeTruthy();
     unmount();
   });
 
-  it("edita as etiquetas (some tudo): o selo fica", () => {
-    const { unmount, rerender } = tabela([contato(true, ["vip"])]);
+  it("edit the labels (add everything up): the seal stays", () => {
+    const { unmount, rerender } = table([contact(true, ["vip"])]);
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     rerender(
       <QueryClientProvider client={qc}>
         <ContactsTable
-          contacts={[contato(true, [])]}
+          contacts={[contact(true, [])]}
           orderBy="last_activity_at"
           orderDir="desc"
           onSort={() => {}}
@@ -94,8 +94,8 @@ describe("selo Pessoal é de coluna (critério 5)", () => {
     unmount();
   });
 
-  it("contato normal: Ativo visível, Pessoal ausente", () => {
-    const { unmount } = tabela([contato(false, [])]);
+  it("normal contact: Active visible, Staff absent", () => {
+    const { unmount } = table([contact(false, [])]);
     expect(screen.getByText("Active")).toBeTruthy();
     expect(screen.queryByText("Personal")).toBeNull();
     unmount();

@@ -12,165 +12,165 @@ import {
   orfasNoEspelho,
 } from "../../scripts/skills-embutidas/espelho";
 
-const RAIZ = process.cwd();
-const SKILLS = listarSkills(RAIZ);
+const ROOT = process.cwd();
+const SKILLS = listarSkills(ROOT);
 
-/** Regras do padrão aberto Agent Skills (agentskills.io/specification). */
-const NOME_VALIDO = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const NOME_MAX = 64;
-const DESCRICAO_MAX = 1024;
-const CORPO_MAX_LINHAS = 500;
-const ORCAMENTO_DESCRICOES = 6000;
 
-function lerSkill(nome: string) {
-  const texto = readFileSync(join(RAIZ, FONTE, nome, "SKILL.md"), "utf8");
-  const linhas = texto.split("\n");
-  expect(linhas[0], `${nome}: SKILL.md não abre com '---'`).toBe("---");
-  const fim = linhas.indexOf("---", 1);
-  expect(fim, `${nome}: frontmatter sem '---' de fechamento`).toBeGreaterThan(0);
-  const cabecalho = linhas.slice(1, fim);
-  const campo = (chave: string) => desaspar(
-    cabecalho.find((l) => l.startsWith(`${chave}:`))?.slice(chave.length + 1).trim() ?? "",
+const NAME_VALIDO = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const NAME_MAX = 64;
+const DESCRIPTION_MAX = 1024;
+const BODY_MAX_ROWS = 500;
+const BUDGET_DESCRIPTIONS = 6000;
+
+function readSkill(nameLocal: string) {
+  const text = readFileSync(join(ROOT, FONTE, nameLocal, "SKILL.md"), "utf8");
+  const rows = text.split("\n");
+  expect(rows[0], `${nameLocal}: SKILL.md não abre com '---'`).toBe("---");
+  const end = rows.indexOf("---", 1);
+  expect(end, `${nameLocal}: frontmatter sem '---' de fechamento`).toBeGreaterThan(0);
+  const header = rows.slice(1, end);
+  const field = (key: string) => desaspar(
+    header.find((l) => l.startsWith(`${key}:`))?.slice(key.length + 1).trim() ?? "",
   );
-  return { name: campo("name"), description: campo("description"), cabecalho, corpo: linhas.slice(fim + 1) };
+  return { name: field("name"), description: field("description"), cabecalho: header, corpo: rows.slice(end + 1) };
 }
 
-/** `'texto'` → `texto` (e `''` interno → `'`), `"texto"` → `texto`; valor sem aspas volta igual. */
-function desaspar(valor: string): string {
-  if (valor.length >= 2 && valor.startsWith("'") && valor.endsWith("'")) return valor.slice(1, -1).replaceAll("''", "'");
-  if (valor.length >= 2 && valor.startsWith('"') && valor.endsWith('"')) return valor.slice(1, -1);
-  return valor;
+
+function desaspar(value: string): string {
+  if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) return value.slice(1, -1).replaceAll("''", "'");
+  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) return value.slice(1, -1);
+  return value;
 }
 
-function problemaDeYaml(linha: string): string | null {
-  const m = /^(\s*)([A-Za-z0-9_-]+):(?: (.*))?$/.exec(linha);
-  if (!m) return linha.trim() === "" ? null : `linha que não é "chave: valor": ${linha}`;
-  const valor = (m[3] ?? "").trim();
-  if (valor === "") return null; // chave de mapa aninhado (ex.: `metadata:`)
-  if (valor.startsWith("'")) {
-    const miolo = valor.slice(1, -1);
-    return valor.endsWith("'") && !/(^|[^'])'([^']|$)/.test(miolo) ? null : `aspas simples desbalanceadas em ${m[2]}`;
+function problemOfYaml(row: string): string | null {
+  const m = /^(\s*)([A-Za-z0-9_-]+):(?: (.*))?$/.exec(row);
+  if (!m) return row.trim() === "" ? null : `linha que não é "chave: valor": ${row}`;
+  const value = (m[3] ?? "").trim();
+  if (value === "") return null;
+  if (value.startsWith("'")) {
+    const miolo = value.slice(1, -1);
+    return value.endsWith("'") && !/(^|[^'])'([^']|$)/.test(miolo) ? null : `aspas simples desbalanceadas em ${m[2]}`;
   }
-  if (valor.startsWith('"')) return valor.endsWith('"') ? null : `aspas duplas desbalanceadas em ${m[2]}`;
-  if (/^[&*!|>%@`{\[]/.test(valor)) return `${m[2]} começa com caractere reservado do YAML — use aspas`;
-  if (/: /.test(valor) || valor.endsWith(":")) return `${m[2]} tem ": " sem aspas — um parser estrito recusa; use aspas simples`;
-  if (/ #/.test(valor)) return `${m[2]} tem " #" sem aspas — o resto vira comentário; use aspas`;
+  if (value.startsWith('"')) return value.endsWith('"') ? null : `aspas duplas desbalanceadas em ${m[2]}`;
+  if (/^[&*!|>%@`{\[]/.test(value)) return `${m[2]} começa com caractere reservado do YAML — use aspas`;
+  if (/: /.test(value) || value.endsWith(":")) return `${m[2]} tem ": " sem aspas — um parser estrito recusa; use aspas simples`;
+  if (/ #/.test(value)) return `${m[2]} tem " #" sem aspas — o resto vira comentário; use aspas`;
   return null;
 }
 
-function rastreado(caminho: string): boolean {
-  const saida = execFileSync("git", ["ls-files", "--", caminho], { cwd: RAIZ, encoding: "utf8" });
-  return saida.trim().length > 0;
+function rastreado(path: string): boolean {
+  const output = execFileSync("git", ["ls-files", "--", path], { cwd: ROOT, encoding: "utf8" });
+  return output.trim().length > 0;
 }
 
-describe("skills embutidas — cabeçalho no padrão que os cinco CLIs aceitam", () => {
-  it("a fonte não vem vazia (guarda de vacuidade)", () => {
+describe("built-in skills — header in the standard that the five CLIs accept", () => {
+  it("the source is not empty (empty guard)", () => {
     expect(SKILLS.length, "nenhuma skill em .agents/skills").toBeGreaterThanOrEqual(2);
   });
 
-  it.each(SKILLS)("%s: name igual ao diretório, minúsculas e hífen", (nome) => {
-    const { name } = lerSkill(nome);
-    expect(name).toBe(nome);
-    expect(name).toMatch(NOME_VALIDO);
-    expect(name.length).toBeLessThanOrEqual(NOME_MAX);
+  it.each(SKILLS)("%s: name equal to directory, lowercase and hyphen", (nameLocal) => {
+    const { name } = readSkill(nameLocal);
+    expect(name).toBe(nameLocal);
+    expect(name).toMatch(NAME_VALIDO);
+    expect(name.length).toBeLessThanOrEqual(NAME_MAX);
   });
 
-  it.each(SKILLS)("%s: o cabeçalho é YAML que um parser estrito aceita", (nome) => {
-    const { cabecalho } = lerSkill(nome);
-    const problemas = cabecalho.map(problemaDeYaml).filter((p): p is string => p !== null);
-    expect(problemas, `${nome}: cabeçalho que um CLI estrito descarta`).toEqual([]);
+  it.each(SKILLS)("%s: header is YAML that a strict parser accepts", (nameLocal) => {
+    const { cabecalho: header } = readSkill(nameLocal);
+    const problems = header.map(problemOfYaml).filter((p): p is string => p !== null);
+    expect(problems, `${nameLocal}: cabeçalho que um CLI estrito descarta`).toEqual([]);
   });
 
-  it.each(SKILLS)("%s: description numa linha, de 1 a 1024 caracteres", (nome) => {
-    const { description } = lerSkill(nome);
-    expect(description.length, `${nome}: description vazia`).toBeGreaterThan(0);
-    expect(description.length).toBeLessThanOrEqual(DESCRICAO_MAX);
+  it.each(SKILLS)("%s: description on one line, from 1 to 1024 characters", (nameLocal) => {
+    const { description } = readSkill(nameLocal);
+    expect(description.length, `${nameLocal}: description vazia`).toBeGreaterThan(0);
+    expect(description.length).toBeLessThanOrEqual(DESCRIPTION_MAX);
   });
 
-  it.each(SKILLS)("%s: corpo cabe em 500 linhas (o resto vai para references/)", (nome) => {
-    const { corpo } = lerSkill(nome);
-    expect(corpo.length).toBeLessThanOrEqual(CORPO_MAX_LINHAS);
+  it.each(SKILLS)("%s: body fits in 500 lines (the rest goes to references/)", (nameLocal) => {
+    const { corpo: body } = readSkill(nameLocal);
+    expect(body.length).toBeLessThanOrEqual(BODY_MAX_ROWS);
   });
 
-  it("as descrições, somadas, cabem no orçamento que o Codex dá à lista de skills", () => {
-    const total = SKILLS.reduce((soma, n) => soma + lerSkill(n).description.length, 0);
+  it("the descriptions, added together, fit into the budget that the Codex gives to the list of skills", () => {
+    const total = SKILLS.reduce((sum, n) => sum + readSkill(n).description.length, 0);
     expect(
       total,
       `${total} caracteres de description — acima disso o Codex encurta e depois remove as descrições, e nenhuma skill aciona sozinha`,
-    ).toBeLessThanOrEqual(ORCAMENTO_DESCRICOES);
+    ).toBeLessThanOrEqual(BUDGET_DESCRIPTIONS);
   });
 
-  it.each(SKILLS)("%s: agents/openai.yaml (metadado do Codex) presente e com invocação implícita", (nome) => {
-    const caminho = join(RAIZ, FONTE, nome, "agents", "openai.yaml");
-    expect(existsSync(caminho), `${nome}: falta agents/openai.yaml`).toBe(true);
-    const yaml = readFileSync(caminho, "utf8");
+  it.each(SKILLS)("%s: agents/openai.yaml (Codex metadata) present and with implicit invocation", (nameLocal) => {
+    const path = join(ROOT, FONTE, nameLocal, "agents", "openai.yaml");
+    expect(existsSync(path), `${nameLocal}: falta agents/openai.yaml`).toBe(true);
+    const yaml = readFileSync(path, "utf8");
     expect(yaml).toMatch(/^\s*display_name:/m);
     expect(yaml).toMatch(/^\s*short_description:/m);
-    // `false` aqui desligaria o acionamento automático no Codex — que é o
-    // ponto inteiro de embutir a skill para quem não sabe que ela existe.
+
+
     expect(yaml).not.toMatch(/allow_implicit_invocation:\s*false/);
   });
 
-  it.each(SKILLS)("%s: todo references/, scripts/ e assets/ citado no SKILL.md existe", (nome) => {
-    const texto = readFileSync(join(RAIZ, FONTE, nome, "SKILL.md"), "utf8");
-    const citados = [...texto.matchAll(/(?:references|scripts|assets)\/[A-Za-z0-9_./-]+/g)]
+  it.each(SKILLS)("%s: all references/, scripts/ and assets/ mentioned in SKILL.md exist", (nameLocal) => {
+    const text = readFileSync(join(ROOT, FONTE, nameLocal, "SKILL.md"), "utf8");
+    const cited = [...text.matchAll(/(?:references|scripts|assets)\/[A-Za-z0-9_./-]+/g)]
       .map((m) => m[0].replace(/[.,;:)]+$/, ""))
       .filter((c) => !c.endsWith("/"));
-    const mortos = [...new Set(citados)].filter((c) => !existsSync(join(RAIZ, FONTE, nome, c)));
-    expect(mortos, `${nome} cita arquivo que não existe`).toEqual([]);
+    const mortos = [...new Set(cited)].filter((c) => !existsSync(join(ROOT, FONTE, nameLocal, c)));
+    expect(mortos, `${nameLocal} cita arquivo que não existe`).toEqual([]);
   });
 });
 
-describe("skills embutidas — o espelho de Claude é fiel à fonte", () => {
-  it.each(SKILLS)("%s: .claude/skills é byte a byte igual a .agents/skills", (nome) => {
+describe("built-in skills — Claude's mirror is true to the source", () => {
+  it.each(SKILLS)("%s: .claude/skills is byte-for-byte the same as .agents/skills", (nameLocal) => {
     expect(
-      divergencias(RAIZ, nome),
+      divergencias(ROOT, nameLocal),
       `espelho desatualizado — rode: pnpm skills:sync`,
     ).toEqual([]);
   });
 
-  it("nenhuma skill rastreada em .claude/skills ficou sem fonte", () => {
-    expect(orfasNoEspelho(RAIZ), "a fonte é .agents/skills; apague ou crie a fonte").toEqual([]);
+  it("no skills tracked in .claude/skills were left without a source", () => {
+    expect(orfasNoEspelho(ROOT), "a fonte é .agents/skills; apague ou crie a fonte").toEqual([]);
   });
 
-  it.each(SKILLS)("%s: as duas cópias estão rastreadas pelo git (o .gitignore não escondeu nenhuma)", (nome) => {
-    expect(rastreado(`${FONTE}/${nome}/SKILL.md`), `${FONTE}/${nome} fora do git`).toBe(true);
+  it.each(SKILLS)("%s: both copies are tracked by git (.gitignore didn't hide either)", (nameLocal) => {
+    expect(rastreado(`${FONTE}/${nameLocal}/SKILL.md`), `${FONTE}/${nameLocal} fora do git`).toBe(true);
     expect(
-      rastreado(`${ESPELHO}/${nome}/SKILL.md`),
-      `${ESPELHO}/${nome} fora do git — o .gitignore libera .claude/skills por allowlist; acrescente o padrão`,
+      rastreado(`${ESPELHO}/${nameLocal}/SKILL.md`),
+      `${ESPELHO}/${nameLocal} fora do git — o .gitignore libera .claude/skills por allowlist; acrescente o padrão`,
     ).toBe(true);
   });
 });
 
 describe("skills embutidas — as portas de acionamento conhecem todas as skills", () => {
   const PORTAS = ["AGENTS.md", "CLAUDE.md", ".cursor/rules/deskcomm-guias.mdc", ".agents/rules/deskcomm-guias.md"];
-  const guias = SKILLS.filter((n) => n.startsWith("deskcomm-"));
+  const guides = SKILLS.filter((n) => n.startsWith("deskcomm-"));
 
-  it.each(PORTAS)("%s cita cada guia deskcomm-*", (porta) => {
-    const texto = readFileSync(join(RAIZ, porta), "utf8");
-    const ausentes = guias.filter((n) => !texto.includes(n));
-    expect(ausentes, `${porta} não menciona: ${ausentes.join(", ")}`).toEqual([]);
+  it.each(PORTAS)("%s cites each deskcomm-* guide", (port) => {
+    const text = readFileSync(join(ROOT, port), "utf8");
+    const absent = guides.filter((n) => !text.includes(n));
+    expect(absent, `${port} não menciona: ${absent.join(", ")}`).toEqual([]);
   });
 
-  it("a regra do Cursor e a do Antigravity têm o mesmo corpo (só o cabeçalho muda)", () => {
-    const corpo = (p: string) => readFileSync(join(RAIZ, p), "utf8").split("\n---\n").slice(1).join("\n---\n").trim();
-    expect(corpo(".cursor/rules/deskcomm-guias.mdc")).toBe(corpo(".agents/rules/deskcomm-guias.md"));
+  it("the Cursor rule and the Antigravity rule have the same body (only the header changes)", () => {
+    const body = (p: string) => readFileSync(join(ROOT, p), "utf8").split("\n---\n").slice(1).join("\n---\n").trim();
+    expect(body(".cursor/rules/deskcomm-guias.mdc")).toBe(body(".agents/rules/deskcomm-guias.md"));
   });
 
-  it.each([".claude/settings.json", ".codex/hooks.json"])("%s é JSON válido e aponta para o hook de sessão", (arquivo) => {
-    const json = JSON.parse(readFileSync(join(RAIZ, arquivo), "utf8")) as { hooks?: { SessionStart?: unknown[] } };
+  it.each([".claude/settings.json", ".codex/hooks.json"])("%s is valid JSON and points to the session hook", (file) => {
+    const json = JSON.parse(readFileSync(join(ROOT, file), "utf8")) as { hooks?: { SessionStart?: unknown[] } };
     expect(json.hooks?.SessionStart?.length ?? 0).toBeGreaterThan(0);
     expect(JSON.stringify(json)).toContain("deskcomm-contribuir/scripts/hooks/sessao.sh");
   });
 });
 
-describe("skills embutidas — fora da imagem Docker", () => {
-  it(".dockerignore exclui as pastas de harness", () => {
-    const linhas = readFileSync(join(RAIZ, ".dockerignore"), "utf8")
+describe("built-in skills — outside the Docker image", () => {
+  it(".dockerignore excludes harness folders", () => {
+    const rows = readFileSync(join(ROOT, ".dockerignore"), "utf8")
       .split("\n")
       .map((l) => l.trim());
-    for (const pasta of [".claude", ".agents", ".codex", ".cursor", ".opencode"]) {
-      expect(linhas, `${pasta} entra no contexto de build`).toContain(pasta);
+    for (const folder of [".claude", ".agents", ".codex", ".cursor", ".opencode"]) {
+      expect(rows, `${folder} entra no contexto de build`).toContain(folder);
     }
   });
 });

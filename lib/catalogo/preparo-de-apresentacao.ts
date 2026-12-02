@@ -88,10 +88,7 @@ export type CatalogPresentationPreparationResult =
 
 const SUPPORTED_IMAGE_PATH = /\.(?:jpg|png)$/;
 
-/**
- * Traduz, sem reordenar, o plano canônico em payloads físicos provider-agnostic.
- * Não lê nem copia bytes: apenas resolve e valida os metadados já presentes no plano.
- */
+
 export function prepareCatalogPresentationPayloads(
   plan: CatalogPresentationPlan,
 ): CatalogPresentationPreparationResult {

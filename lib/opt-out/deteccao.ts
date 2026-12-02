@@ -1,8 +1,8 @@
 /** QUEM PEDIU PARA SAIR — a regra, num lugar só. */
 
 /** minúsculas, sem acento — a forma sobre a qual todos os padrões daqui rodam. */
-export function normalizarTexto(texto: string): string {
-  return texto
+export function normalizarTexto(text: string): string {
+  return text
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/gu, "");
@@ -36,7 +36,7 @@ export const PALAVRAS_DE_OPT_OUT: ReadonlySet<string> = new Set([
  * Verbos que revelam que o objeto do pedido é a COMUNICAÇÃO, e não o tratamento,
  * a dor, o horário ou o trabalho da pessoa.
  */
-const VERBOS_DE_COMUNICACAO =
+const VERBS_OF_COMMUNICATION =
   "mandar|manda|mande|mandem|enviar|envia|envie|enviem|receber|recebe|escrever|escreve|" +
   "chamar|chama|ligar|liga|perturbar|perturba|encher|enche|insistir|insiste|" +
   // espanhol — mesma âncora, outra língua. Sem eles "no quiero recibir mas
@@ -53,13 +53,13 @@ const VERBOS_DE_COMUNICACAO =
  * Formas da constante acima que, depois de "não me", DESCREVEM outra pessoa em
  * vez de dar uma ordem:
  */
-const FORMAS_DESCRITIVAS_DEPOIS_DE_ME = "recebe|escreve|perturba|enche|insiste|contacta";
+const SHAPES_DESCRIPTIVE_AFTER_OF_ME = "recebe|escreve|perturba|enche|insiste|contacta";
 
 /**
  * Objetos que aparecem depois de um verbo de comunicação mas NÃO são a
  * comunicação em si — pedido, fatura, orçamento, campanha publicitária. …
  */
-const OBJETOS_NAO_COMUNICATIVOS =
+const OBJECTS_NOT_COMMUNICATIVE =
   "pedido|pedidos|encomenda|encomendas|pacote|pacotes|entrega|entregas|" +
   "fatura|faturas|boleto|boletos|cobranca|cobrancas|produto|produtos|" +
   "paquete|paquetes|envio|envios|factura|facturas|boleta|boletas|" +
@@ -69,14 +69,14 @@ const OBJETOS_NAO_COMUNICATIVOS =
  * "material promocional" é a mensagem, não a compra: o freio devolve ao pedido
  * de saída o objeto de `OBJETOS_DE_COMPRA_RECEBIDOS` que vem qualificado como …
  */
-const FREIO_DE_OBJETO_PROMOCIONAL =
+const BRAKE_OF_OBJECT_PROMOTIONAL =
   "(?!\\s+(?:promocional|promocionais|publicitario|publicitarios|de\\s+(?:propaganda|divulgacao|marketing|publicidade|vendas)))";
 
 /**
  * O que se RECEBE de uma compra e não é a mensagem: o pix, o cartão, o código,
  * o comprovante, o material, o certificado (#4579).
  */
-const OBJETOS_DE_COMPRA_RECEBIDOS =
+const OBJECTS_OF_PURCHASE_RECEIVED =
   "pix|cartao|cartoes|chave|codigo|codigos|comprovante|comprovantes|recibo|recibos|" +
   "nota|notas|material|materiais|apostila|apostilas|certificado|certificados|livro|livros|" +
   "kit|kits|reembolso|estorno|parcela|parcelas";
@@ -85,7 +85,7 @@ const OBJETOS_DE_COMPRA_RECEBIDOS =
  * Determinantes que podem vir entre o verbo e o objeto não comunicativo —
  * "o pedido", "el paquete". Compartilhado pt/es, e não só por DRY:
  */
-const DETERMINANTES_DE_OBJETO =
+const DETERMINERS_OF_OBJECT =
   "o|a|os|as|el|los|la|las|meu|minha|meus|minhas|seu|sua|seus|suas|" +
   "mi|mis|tu|tus|esse|essa|esses|essas|ese|esa|esos|esas|nesse|nessa";
 
@@ -93,7 +93,7 @@ const DETERMINANTES_DE_OBJETO =
  * Listas que são a MENSAGEM em si: contatos, transmissão, mensagens, promoções.
  * É a régua do freio de "lista qualificada":
  */
-const LISTAS_DE_ENVIO =
+const LISTS_OF_SENDING =
   "contatos?|contactos?|transmissao|envios?|mensagens|disparos?|divulgacao|promocoes|" +
   "ofertas|whatsapp|zap|voces|vcs";
 
@@ -101,16 +101,16 @@ const LISTAS_DE_ENVIO =
  * O freio em si, numa forma só, porque as duas regras que o usam precisam dele
  * idêntico:
  */
-const FREIO_DE_LISTA_QUALIFICADA = `(?!\\s+de\\s+(?!(?:${LISTAS_DE_ENVIO})\\b))`;
+const BRAKE_OF_LIST_QUALIFIED = `(?!\\s+de\\s+(?!(?:${LISTS_OF_SENDING})\\b))`;
 
 /**
  * Pronomes que já são sujeito sozinhos, sem determinante: "ele não me liga
  * mais", "aquele não me manda mais nada".
  */
-const PRONOMES_DE_SUJEITO = "ele|ela|eles|elas|aquele|aquela|aqueles|aquelas";
+const PRONOUNS_OF_SUBJECT = "ele|ela|eles|elas|aquele|aquela|aqueles|aquelas";
 
 /** Determinantes que ABREM um sujeito de 3ª pessoa antes de "não me X mais". */
-const DETERMINANTES_DE_SUJEITO =
+const DETERMINERS_OF_SUBJECT =
   "o|a|os|as|meu|minha|meus|minhas|seu|sua|seus|suas|esse|essa|esses|essas|" +
   "nesse|nessa|do|da|dos|das|nosso|nossa|nossos|nossas|dele|dela|deles|delas";
 
@@ -118,7 +118,7 @@ const DETERMINANTES_DE_SUJEITO =
  * Palavras que podem ocupar a vaga de sujeito SEM SER sujeito de 3ª pessoa.
  * Duas famílias, e as duas são medidas.
  */
-const NAO_ABRIM_SUJEITO =
+const NOT_OPEN_SUBJECT =
   "de|da|do|das|dos|em|no|na|nos|nas|que|para|pra|pro|ate|desde|partir|apartir|" +
   "partindo|com|por|pelo|pela|ao|aos|e|mas|ja|quando|como|se|sem|entao|apos|logo|porque|" +
   // tratamento de 2ª pessoa, vocativo e afeto (#1825) — medido pelo
@@ -129,22 +129,22 @@ const NAO_ABRIM_SUJEITO =
  * "não me liga mais" é DUAS frases diferentes com a MESMA forma, e o verbo não
  * as separa:
  */
-const SUJEITO_EXPLICITO_DE_TERCEIRA_PESSOA =
+const SUBJECT_EXPLICIT_OF_THIRD_PERSON =
   `(?<=(?:^|[.!?,;:])\\s*(?:` +
-  `(?:${PRONOMES_DE_SUJEITO})\\b\\s*(?:(?!(?:${NAO_ABRIM_SUJEITO})\\b)[a-z]+\\s+){0,2}|` +
-  `(?:${DETERMINANTES_DE_SUJEITO})\\b\\s*(?:(?!(?:${NAO_ABRIM_SUJEITO})\\b)[a-z]+\\s+){1,2}` +
+  `(?:${PRONOUNS_OF_SUBJECT})\\b\\s*(?:(?!(?:${NOT_OPEN_SUBJECT})\\b)[a-z]+\\s+){0,2}|` +
+  `(?:${DETERMINERS_OF_SUBJECT})\\b\\s*(?:(?!(?:${NOT_OPEN_SUBJECT})\\b)[a-z]+\\s+){1,2}` +
   `)nao\\s+me\\s+)`;
 
 /**
  * Pedidos INEQUÍVOCOS de descadastro escritos por extenso. Todos exigem o objeto
  * de comunicação; nenhum casa a palavra solta.
  */
-const FRASES_DE_OPT_OUT: readonly RegExp[] = [
+const SENTENCES_OF_OPT_OUT: readonly RegExp[] = [
   // "pare de me mandar", "parar de receber", "para de mandar mensagem" — mas
   // NÃO "pare de mandar o pedido nesse endereço":
   new RegExp(
-    `\\bpar(?:ar|a|e|em)\\s+de\\s+(?:me\\s+)?(?:${VERBOS_DE_COMUNICACAO})\\b` +
-      `(?!\\s+(?:${DETERMINANTES_DE_OBJETO})?\\s*(?:${OBJETOS_NAO_COMUNICATIVOS})\\b)`,
+    `\\bpar(?:ar|a|e|em)\\s+de\\s+(?:me\\s+)?(?:${VERBS_OF_COMMUNICATION})\\b` +
+      `(?!\\s+(?:${DETERMINERS_OF_OBJECT})?\\s*(?:${OBJECTS_NOT_COMMUNICATIVE})\\b)`,
     "u",
   ),
   // "não quero (mais) receber" — mas "não quero receber ligação, só whatsapp" é
@@ -152,21 +152,21 @@ const FRASES_DE_OPT_OUT: readonly RegExp[] = [
   new RegExp(
     "\\bnao\\s+(?:quero|desejo|gostaria)\\s+(?:de\\s+)?(?:mais\\s+)?receber\\b" +
       "(?!\\s+(?:ligacao|ligacoes|chamada|chamadas|telefonema|telefonemas|telefone)\\b)" +
-      `(?!\\s+(?:mais\\s+)?(?:${DETERMINANTES_DE_OBJETO})?\\s*(?!envios?\\b)(?:${OBJETOS_NAO_COMUNICATIVOS}|${OBJETOS_DE_COMPRA_RECEBIDOS})\\b${FREIO_DE_OBJETO_PROMOCIONAL})`,
+      `(?!\\s+(?:mais\\s+)?(?:${DETERMINERS_OF_OBJECT})?\\s*(?!envios?\\b)(?:${OBJECTS_NOT_COMMUNICATIVE}|${OBJECTS_OF_PURCHASE_RECEIVED})\\b${BRAKE_OF_OBJECT_PROMOTIONAL})`,
     "u",
   ),
   new RegExp(
     "\\bnao\\s+quero\\s+receber\\s+mais\\b" +
-      `(?!\\s+(?:${DETERMINANTES_DE_OBJETO})?\\s*(?!envios?\\b)(?:${OBJETOS_NAO_COMUNICATIVOS}|${OBJETOS_DE_COMPRA_RECEBIDOS})\\b${FREIO_DE_OBJETO_PROMOCIONAL})`,
+      `(?!\\s+(?:${DETERMINERS_OF_OBJECT})?\\s*(?!envios?\\b)(?:${OBJECTS_NOT_COMMUNICATIVE}|${OBJECTS_OF_PURCHASE_RECEIVED})\\b${BRAKE_OF_OBJECT_PROMOTIONAL})`,
     "u",
   ),
   /\bnao\s+quero\s+mais\s+(?:mensagem|mensagens|contato|nada\s+de\s+voces)\b/u,
   // "não me mande mais" — mas NÃO "não me mande mais boletos":
   new RegExp(
-    `\\bnao\\s+me\\s+(?!(?:${FORMAS_DESCRITIVAS_DEPOIS_DE_ME})\\b)` +
-      `(?!(?=${SUJEITO_EXPLICITO_DE_TERCEIRA_PESSOA})(?:manda|chama|liga|envia)\\s+mais\\b)` +
-      `(?:${VERBOS_DE_COMUNICACAO})\\s+mais\\b` +
-      `(?!\\s+(?:${DETERMINANTES_DE_OBJETO})?\\s*(?:${OBJETOS_NAO_COMUNICATIVOS})\\b)`,
+    `\\bnao\\s+me\\s+(?!(?:${SHAPES_DESCRIPTIVE_AFTER_OF_ME})\\b)` +
+      `(?!(?=${SUBJECT_EXPLICIT_OF_THIRD_PERSON})(?:manda|chama|liga|envia)\\s+mais\\b)` +
+      `(?:${VERBS_OF_COMMUNICATION})\\s+mais\\b` +
+      `(?!\\s+(?:${DETERMINERS_OF_OBJECT})?\\s*(?:${OBJECTS_NOT_COMMUNICATIVE})\\b)`,
     "u",
   ),
   // "não entre (mais) em contato", "parem de entrar em contato comigo" (#1607).
@@ -181,12 +181,12 @@ const FRASES_DE_OPT_OUT: readonly RegExp[] = [
   new RegExp(
     "\\bme\\s+(?:tira|tire|tirem|tirar|remove|remova|removam|remover|retira|retire|retirar|" +
       "exclui|exclua|excluir|apaga|apague|apagar)\\s+(?:da|dessa|desta|de\\s+sua|da\\s+sua)\\s+lista\\b" +
-      FREIO_DE_LISTA_QUALIFICADA,
+      BRAKE_OF_LIST_QUALIFIED,
     "u",
   ),
   // "sair da lista" tinha EXATAMENTE o freio que o padrão de cima ganhou no
   // #1805 — só que ele não veio junto.
-  new RegExp(`\\bsair\\s+d(?:a|essa|esta)\\s+lista\\b${FREIO_DE_LISTA_QUALIFICADA}`, "u"),
+  new RegExp(`\\bsair\\s+d(?:a|essa|esta)\\s+lista\\b${BRAKE_OF_LIST_QUALIFIED}`, "u"),
   // "cancelar a assinatura/subscrição/inscrição DAS MENSAGENS" nomeia o objeto
   // de comunicação, e aí bloqueia na hora — a regra do cabeçalho.
   /\bcancelar?\s+(?:a\s+)?(?:minha\s+)?(?:assinatura|subscricao|inscricao)\s+(?:d(?:as|essas|estas)\s+(?:mensagens|notificacoes|promocoes|ofertas|novidades)|d(?:os|esses|estes)\s+(?:avisos|disparos|envios)|d(?:a|essa|esta)\s+newsletter)\b/u,
@@ -196,14 +196,14 @@ const FRASES_DE_OPT_OUT: readonly RegExp[] = [
     "\\b(?:tira|tire|tirem|tirar|remove|remova|removam|remover|retira|retire|retirem|retiram|retirar|" +
       "exclui|exclua|excluam|excluir|apaga|apague|apaguem|apagar|elimina|elimine|eliminem|eliminar)" +
       "-(?:me|nos)\\s+(?:d[ao]s?|dessa|desta|de\\s+sua|da\\s+sua)\\s+" +
-      `lista\\b${FREIO_DE_LISTA_QUALIFICADA}`,
+      `lista\\b${BRAKE_OF_LIST_QUALIFIED}`,
     "u",
   ),
   /\b(?:me\s+)?descadastr\w*\b/u,
   /\bdescadastro\b/u,
   // Mesma regra das de cima: TODAS exigem o objeto de comunicação.
   new RegExp(
-    `\\bno\\s+(?:quiero|deseo)\\s+(?:mas\\s+)?(?:${VERBOS_DE_COMUNICACAO})\\b` +
+    `\\bno\\s+(?:quiero|deseo)\\s+(?:mas\\s+)?(?:${VERBS_OF_COMMUNICATION})\\b` +
       "(?!\\s+(?:la|el|los|las|mi|mis)?\\s*(?:factura|facturas|boleta|boletas|presupuesto|" +
       "presupuestos|recibo|recibos|comprobante|comprobantes|llamada|llamadas|contrato|contratos)\\b)",
     "u",
@@ -225,15 +225,15 @@ const FRASES_DE_OPT_OUT: readonly RegExp[] = [
   // mesmo motivo:
   new RegExp(
     `\\bno\\s+me\\s+(?:escriba|escriban|escribas|mande|manden|mandes|llame|llamen|contacte|contacten|contactes)\\s+mas\\b` +
-      `(?!\\s+(?:${DETERMINANTES_DE_OBJETO})?\\s*(?:${OBJETOS_NAO_COMUNICATIVOS})\\b)`,
+      `(?!\\s+(?:${DETERMINERS_OF_OBJECT})?\\s*(?:${OBJECTS_NOT_COMMUNICATIVE})\\b)`,
     "u",
   ),
   // "deja de escribirme", "para de mandarme mensajes" — o pronome PRESO ao
   // infinitivo ("escribirme"), diferente do português, onde ele vem solto …
   new RegExp(
     `\\b(?:dej(?:ar|a|e|en)|par(?:ar|a|e|en))\\s+de\\s+` +
-      `(?:${VERBOS_DE_COMUNICACAO})(?:me|nos|le|les)?\\b` +
-      `(?!\\s+(?:${DETERMINANTES_DE_OBJETO})?\\s*(?:${OBJETOS_NAO_COMUNICATIVOS})\\b)`,
+      `(?:${VERBS_OF_COMMUNICATION})(?:me|nos|le|les)?\\b` +
+      `(?!\\s+(?:${DETERMINERS_OF_OBJECT})?\\s*(?:${OBJECTS_NOT_COMMUNICATIVE})\\b)`,
     "u",
   ),
   // "dar de baja" já É o pedido — a plantilla usa a palavra nesse sentido.
@@ -256,7 +256,7 @@ const FRASES_DE_OPT_OUT: readonly RegExp[] = [
  * Frases AMBÍGUAS: sugerem que a pessoa quer parar, sem nomear a mensagem. Não
  * autorizam bloqueio — autorizam parar de responder e chamar um humano.
  */
-const FRASES_AMBIGUAS_DE_OPT_OUT: readonly RegExp[] = [
+const SENTENCES_AMBIGUOUS_OF_OPT_OUT: readonly RegExp[] = [
   /\bme\s+deixa?\s+(?:em\s+paz|quieto|quieta)\b/u,
   /\bja\s+(?:disse|falei)\s+que\s+nao\s+(?:quero|tenho\s+interesse)\b/u,
   /\bnao\s+(?:me\s+)?interessa\s+mais\b/u,
@@ -282,9 +282,9 @@ const FRASES_AMBIGUAS_DE_OPT_OUT: readonly RegExp[] = [
 ];
 
 /** A mensagem inteira é a palavra-chave (ignorando pontuação e emoji de borda). */
-function ehPalavraIsolada(normalizado: string): boolean {
-  const somenteLetras = normalizado.replace(/[^a-z]/gu, "");
-  return PALAVRAS_DE_OPT_OUT.has(somenteLetras);
+function isWordIsolated(normalized: string): boolean {
+  const onlyLetters = normalized.replace(/[^a-z]/gu, "");
+  return PALAVRAS_DE_OPT_OUT.has(onlyLetters);
 }
 
 /**
@@ -293,79 +293,79 @@ function ehPalavraIsolada(normalizado: string): boolean {
  */
 
 /** A primeira linha é uma ASSINATURA de atendente? */
-function ehAssinaturaDaAtendente(linha: string): boolean {
-  if (linha === "") return false;
-  return /^\*[^*\n]+:\*:?$/u.test(linha) || /^\*[^*\n]+\*:$/u.test(linha);
+function isSignatureOfAttendant(row: string): boolean {
+  if (row === "") return false;
+  return /^\*[^*\n]+:\*:?$/u.test(row) || /^\*[^*\n]+\*:$/u.test(row);
 }
 
 /**
  * O texto SEM a assinatura da atendente na primeira linha — pura e pequena,
  * para rodar na ENTRADA de toda decisão que hoje olha o texto cru.
  */
-export function semAssinaturaDaAtendente(texto: string): string {
-  const quebra = texto.indexOf("\n");
-  if (quebra === -1) return texto;
-  const resto = texto.slice(quebra + 1);
-  if (resto.trim() === "") return texto;
-  return ehAssinaturaDaAtendente(texto.slice(0, quebra).trim()) ? resto : texto;
+export function semAssinaturaDaAtendente(text: string): string {
+  const breakValue = text.indexOf("\n");
+  if (breakValue === -1) return text;
+  const rest = text.slice(breakValue + 1);
+  if (rest.trim() === "") return text;
+  return isSignatureOfAttendant(text.slice(0, breakValue).trim()) ? rest : text;
 }
 
 /**
  * A régua de UM texto: a palavra sozinha ou uma frase de `FRASES_DE_OPT_OUT`.
  * É a mesma régua de sempre — não sabe nada sobre assinatura.
  */
-function ehPedidoInequivoco(texto: string): boolean {
-  const normalizado = normalizarTexto(texto.trim());
-  if (normalizado === "") return false;
-  if (ehPalavraIsolada(normalizado)) return true;
-  return FRASES_DE_OPT_OUT.some((re) => re.test(normalizado));
+function isRequestUnambiguous(text: string): boolean {
+  const normalized = normalizarTexto(text.trim());
+  if (normalized === "") return false;
+  if (isWordIsolated(normalized)) return true;
+  return SENTENCES_OF_OPT_OUT.some((re) => re.test(normalized));
 }
 
 /** A régua do AMBÍGUO sobre um texto — o irmão conservador de cima. */
-function ehSinalAmbiguo(texto: string): boolean {
-  const normalizado = normalizarTexto(texto.trim());
-  if (normalizado === "") return false;
-  return FRASES_AMBIGUAS_DE_OPT_OUT.some((re) => re.test(normalizado));
+function isSignalAmbiguous(text: string): boolean {
+  const normalized = normalizarTexto(text.trim());
+  if (normalized === "") return false;
+  return SENTENCES_AMBIGUOUS_OF_OPT_OUT.some((re) => re.test(normalized));
 }
 
 /**
  * É pedido de descadastro INEQUÍVOCO? Só este autoriza gravar `is_blocked` —
  * ver o cabeçalho deste arquivo sobre por que o ambíguo não entra aqui.
  */
-export function ehPedidoDeOptOut(texto: string | null | undefined): boolean {
-  if (!texto) return false;
-  return ehPedidoInequivoco(texto) || ehPedidoInequivoco(semAssinaturaDaAtendente(texto.trim()));
+export function ehPedidoDeOptOut(text: string | null | undefined): boolean {
+  if (!text) return false;
+  return isRequestUnambiguous(text) || isRequestUnambiguous(semAssinaturaDaAtendente(text.trim()));
 }
 
 /**
  * É pedido de descadastro INEQUÍVOCO **ou** sinal ambíguo de que a pessoa quer
  * parar? Sinal conservador do runtime: para de responder e escala;
  */
-export function ehOptOutProvavel(texto: string | null | undefined): boolean {
-  if (!texto) return false;
-  if (ehPedidoDeOptOut(texto)) return true;
-  return ehSinalAmbiguo(texto) || ehSinalAmbiguo(semAssinaturaDaAtendente(texto.trim()));
+export function ehOptOutProvavel(text: string | null | undefined): boolean {
+  if (!text) return false;
+  if (ehPedidoDeOptOut(text)) return true;
+  return isSignalAmbiguous(text) || isSignalAmbiguous(semAssinaturaDaAtendente(text.trim()));
 }
 
 /**
  * As palavras de saída que o rodapé das abordagens OFERECE ao cliente ("Responda
  * PARAR" e suas versões).
  */
-const PALAVRAS_DE_SAIDA_DO_RODAPE: ReadonlySet<string> = new Set(["parar", "pare", "stop", "baja"]);
+const WORDS_OF_OUTPUT_OF_FOOTER: ReadonlySet<string> = new Set(["parar", "pare", "stop", "baja"]);
 
 /**
  * A mensagem COMEÇA com a palavra de saída? ("Parar não é daqui", "Pare de me
  * mandar", "STOP!")
  */
-export function comecaComPalavraDeSaida(texto: string | null | undefined): boolean {
-  if (!texto) return false;
-  const normalizado = normalizarTexto(texto.trim());
-  const primeira = normalizado.match(/[a-z]+/u)?.[0];
-  if (primeira === undefined) return false;
-  if (!PALAVRAS_DE_SAIDA_DO_RODAPE.has(primeira) || !PALAVRAS_DE_OPT_OUT.has(primeira)) return false;
+export function comecaComPalavraDeSaida(text: string | null | undefined): boolean {
+  if (!text) return false;
+  const normalized = normalizarTexto(text.trim());
+  const first = normalized.match(/[a-z]+/u)?.[0];
+  if (first === undefined) return false;
+  if (!WORDS_OF_OUTPUT_OF_FOOTER.has(first) || !PALAVRAS_DE_OPT_OUT.has(first)) return false;
   // "Pare de mandar o pedido nesse endereço", "Parar de tomar o remédio faz mal?":
-  if (/^[^a-z]*[a-z]+\s+de\b/u.test(normalizado) || normalizado.includes("?")) {
-    return ehOptOutProvavel(texto);
+  if (/^[^a-z]*[a-z]+\s+de\b/u.test(normalized) || normalized.includes("?")) {
+    return ehOptOutProvavel(text);
   }
   return true;
 }

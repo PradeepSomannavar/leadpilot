@@ -14,37 +14,37 @@ import {
   type RelatorioDoLote,
 } from "@/hooks/inbox/useBulkConversations";
 
-/** O idioma da tela, trocado por teste — a mesma resolução do provider. */
-let idiomaDaTela: Idioma = "en";
+
+let idiomaOfScreen: Idioma = "en";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({
-  useT: () => (s: string) => traduzir(s, idiomaDaTela),
+  useT: () => (s: string) => traduzir(s, idiomaOfScreen),
 }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: vi.fn() } }));
 
-function relatorio(feitos: number, recusados: number, acao: AcaoEmLote): { data: RelatorioDoLote } {
-  const resultados = [
+function report(feitos: number, refused: number, action: AcaoEmLote): { data: RelatorioDoLote } {
+  const results = [
     ...Array.from({ length: feitos }, (_, i) => ({ id: `f-${i}`, feito: true })),
-    ...Array.from({ length: recusados }, (_, i) => ({
+    ...Array.from({ length: refused }, (_, i) => ({
       id: `r-${i}`,
       feito: false,
       motivo: "Fora.",
     })),
   ];
   return {
-    data: { acao, teto: 100, total: feitos + recusados, feitos, recusados, resultados },
+    data: { acao: action, teto: 100, total: feitos + refused, feitos, recusados: refused, resultados: results },
   };
 }
 
-/** Roda o lote e devolve o texto que chegou à tela (sucesso ou aviso). */
-async function rodar(
+
+async function run(
   feitos: number,
-  recusados: number,
-  acao: AcaoEmLote = "close",
+  refused: number,
+  action: AcaoEmLote = "close",
 ): Promise<string | undefined> {
-  vi.mocked(apiClient.post).mockResolvedValueOnce(relatorio(feitos, recusados, acao));
+  vi.mocked(apiClient.post).mockResolvedValueOnce(report(feitos, refused, action));
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
@@ -52,54 +52,54 @@ async function rodar(
   const { result } = renderHook(() => useBulkConversations(), { wrapper });
   result.current.mutate({
     ids: ["x"],
-    action: acao,
-    ...(acao === "transfer" ? { to_user_id: "u" } : {}),
+    action: action,
+    ...(action === "transfer" ? { to_user_id: "u" } : {}),
   });
   await waitFor(() =>
     expect(
       vi.mocked(toast.success).mock.calls.length + vi.mocked(toast.warning).mock.calls.length,
     ).toBeGreaterThan(0),
   );
-  if (recusados === 0) return vi.mocked(toast.success).mock.calls[0]?.[0] as string | undefined;
+  if (refused === 0) return vi.mocked(toast.success).mock.calls[0]?.[0] as string | undefined;
   return vi.mocked(toast.warning).mock.calls[0]?.[0] as string | undefined;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  idiomaDaTela = "en";
+  idiomaOfScreen = "en";
 });
 
-describe("lote da Inbox em PT-BR — a chave é o próprio texto", () => {
-  it("fechar UMA: sucesso no singular, sem contar conversas no plural", async () => {
-    expect(await rodar(1, 0, "close")).toBe("1 conversation closed.");
+describe("Inbox batch in PT-BR — the key is the text itself", () => {
+  it("close A: success in the singular, not counting conversations in the plural", async () => {
+    expect(await run(1, 0, "close")).toBe("1 conversation closed.");
   });
 
-  it("fechar 3: plural dos dois lados", async () => {
-    expect(await rodar(3, 0, "close")).toBe("3 conversations closed.");
+  it("close 3: plural of both sides", async () => {
+    expect(await run(3, 0, "close")).toBe("3 conversations closed.");
   });
 
-  it("lote parcial de 1: singular dos DOIS lados — era '1 fechadas, 1 recusadas'", async () => {
-    expect(await rodar(1, 1, "close")).toBe("1 closed, 1 rejected.");
+  it("partial lot of 1: singular on BOTH sides — it was '1 closed, 1 refused'", async () => {
+    expect(await run(1, 1, "close")).toBe("1 closed, 1 rejected.");
   });
 
-  it("lote parcial de 2 e 3: plural dos dois lados", async () => {
-    expect(await rodar(2, 3, "close")).toBe("2 closed, 3 rejected.");
+  it("partial lot of 2 and 3: plural on both sides", async () => {
+    expect(await run(2, 3, "close")).toBe("2 closed, 3 rejected.");
   });
 
-  it("marcar como lida UMA: o verbo de então é 'atualizada', no singular", async () => {
-    expect(await rodar(1, 0, "mark-read")).toBe("1 conversation updated.");
+  it("mark as read A: the verb of then is 'updated', in the singular", async () => {
+    expect(await run(1, 0, "mark-read")).toBe("1 conversation updated.");
   });
 
-  it("arquivar 4: plural", async () => {
-    expect(await rodar(4, 0, "archive")).toBe("4 conversations updated.");
+  it("file 4: plural", async () => {
+    expect(await run(4, 0, "archive")).toBe("4 conversations updated.");
   });
 
-  it("lote parcial de 1 em 'atualizadas': '1 atualizada, 1 recusada'", async () => {
-    expect(await rodar(1, 1, "pause-ai")).toBe("1 updated, 1 rejected.");
+  it("partial batch of 1 in 'updated': '1 updated, 1 rejected'", async () => {
+    expect(await run(1, 1, "pause-ai")).toBe("1 updated, 1 rejected.");
   });
 
-  it("zero feito leva o plural, como em Contatos", async () => {
-    expect(await rodar(0, 1, "reactivate-bot")).toBe("0 updated, 1 rejected.");
+  it("zero done takes the plural, as in Contacts", async () => {
+    expect(await run(0, 1, "reactivate-bot")).toBe("0 updated, 1 rejected.");
   });
 });
 

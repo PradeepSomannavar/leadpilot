@@ -7,32 +7,32 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: mocks.warn, info: vi.fn(), erro
 import { resolveWahaChatId } from "./send";
 import { chatIdDaUltimaRecebida, chatIndividualDaMensagem } from "./ultima-recebida";
 
-let respostas: Record<string, { data: unknown; error: unknown }>;
-let filtros: Record<string, string[]>;
-let consultadas: string[];
+let responses: Record<string, { data: unknown; error: unknown }>;
+let filters: Record<string, string[]>;
+let queriedItems: string[];
 
-function adminDeTeste(): SupabaseClient {
+function adminOfTest(): SupabaseClient {
   return {
-    from(tabela: string) {
-      consultadas.push(tabela);
-      filtros[tabela] ??= [];
+    from(table: string) {
+      queriedItems.push(table);
+      filters[table] ??= [];
       const chain = {
         select: () => chain,
         eq: (col: string, val: unknown) => {
-          filtros[tabela]!.push(`${col}=${String(val)}`);
+          filters[table]!.push(`${col}=${String(val)}`);
           return chain;
         },
         not: (col: string, op: string) => {
-          filtros[tabela]!.push(`not:${col}:${op}`);
+          filters[table]!.push(`not:${col}:${op}`);
           return chain;
         },
         order: (col: string, opts: { ascending: boolean }) => {
-          filtros[tabela]!.push(`order:${col}:${opts.ascending ? "asc" : "desc"}`);
+          filters[table]!.push(`order:${col}:${opts.ascending ? "asc" : "desc"}`);
           return chain;
         },
         limit: () => chain,
-        then: (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
-          Promise.resolve(respostas[tabela] ?? { data: [], error: null }).then(ok, falha),
+        then: (ok: (v: unknown) => unknown, failure?: (e: unknown) => unknown) =>
+          Promise.resolve(responses[table] ?? { data: [], error: null }).then(ok, failure),
       };
       return chain;
     },
@@ -42,161 +42,150 @@ function adminDeTeste(): SupabaseClient {
 const ARGS = { organizationId: "org-A", conversationId: "conv-1", contactId: "ficha-1" };
 
 beforeEach(() => {
-  respostas = {};
-  filtros = {};
-  consultadas = [];
+  responses = {};
+  filters = {};
+  queriedItems = [];
   mocks.warn.mockClear();
 });
 
-describe("chatIdDaUltimaRecebida — o número que a pessoa escreveu", () => {
-  it("ficha SEM telefone extra → null, e nem consulta as mensagens", async () => {
-    respostas = {
+describe("Latest inbound chat ID — the number the person used", () => {
+  it("Record WITHOUT extra phone returns null without message queries", async () => {
+    responses = {
       contact_phones: { data: [], error: null },
       messages: { data: [{ external_id: "false_5515999998888@c.us_3EB0AAA" }], error: null },
     };
-    expect(await chatIdDaUltimaRecebida(adminDeTeste(), ARGS)).toBeNull();
-    expect(consultadas).not.toContain("messages");
-    // Sabotagem: tirar a 1ª consulta (a da ficha com extra) faz a ficha sem extra
-    // consultar as mensagens e responder pelo chat delas — muda o envio de quem não
-    // tem telefone extra, e este teste fica vermelho.
+    expect(await chatIdDaUltimaRecebida(adminOfTest(), ARGS)).toBeNull();
+    expect(queriedItems).not.toContain("messages");
   });
 
-  it("ficha COM extra e última mensagem recebida em @c.us → devolve esse chat", async () => {
-    respostas = {
+  it("Record WITH extra and latest inbound @c.us returns that chat", async () => {
+    responses = {
       contact_phones: { data: [{ phone_number: "+5515999998888" }], error: null },
       messages: { data: [{ external_id: "false_5515999998888@c.us_3EB0AAA" }], error: null },
     };
-    expect(await chatIdDaUltimaRecebida(adminDeTeste(), ARGS)).toBe("5515999998888@c.us");
-    // Sabotagem: devolver `null` sempre (sem ler a última recebida) deixa vermelho.
+    expect(await chatIdDaUltimaRecebida(adminOfTest(), ARGS)).toBe("5515999998888@c.us");
   });
 
-  it("a última recebida em @lid também vale (é o endereço que o WhatsApp deu)", async () => {
-    respostas = {
+  it("Latest inbound @lid is also valid because WhatsApp supplied it", async () => {
+    responses = {
       contact_phones: { data: [{ phone_number: "+5515999998888" }], error: null },
       messages: { data: [{ external_id: "false_100000000000001@lid_3A60443E83484256AF03" }], error: null },
     };
-    expect(await chatIdDaUltimaRecebida(adminDeTeste(), ARGS)).toBe("100000000000001@lid");
-    // Sabotagem: filtrar só `@c.us` faz o @lid sumir e a resposta cair no principal.
+    expect(await chatIdDaUltimaRecebida(adminOfTest(), ARGS)).toBe("100000000000001@lid");
   });
 
-  it("última recebida de GRUPO → null (quem chama cai na regra de sempre)", async () => {
-    respostas = {
+  it("Latest inbound GROUP returns null for normal caller fallback", async () => {
+    responses = {
       contact_phones: { data: [{ phone_number: "+5515999998888" }], error: null },
       messages: { data: [{ external_id: "false_1203630@g.us_3EB0AAA" }], error: null },
     };
-    expect(await chatIdDaUltimaRecebida(adminDeTeste(), ARGS)).toBeNull();
-    // Sabotagem: aceitar qualquer sufixo (sem o filtro de conversa individual) faz
-    // a resposta de um grupo ir para o chat do grupo por este caminho, e deixa vermelho.
+    expect(await chatIdDaUltimaRecebida(adminOfTest(), ARGS)).toBeNull();
   });
 
-  it("id de mensagem sem chat (a forma bare) → null", async () => {
-    respostas = {
+  it("Bare message IDs without chat return null", async () => {
+    responses = {
       contact_phones: { data: [{ phone_number: "+5515999998888" }], error: null },
       messages: { data: [{ external_id: "3EB0AAA" }], error: null },
     };
-    expect(await chatIdDaUltimaRecebida(adminDeTeste(), ARGS)).toBeNull();
-    // Sabotagem: trocar `chatIdFromWaMessageId` por `(id) => id` e tirar o filtro
-    // individual devolve "3EB0AAA" como endereço, e deixa vermelho.
+    expect(await chatIdDaUltimaRecebida(adminOfTest(), ARGS)).toBeNull();
   });
 
-  it("erro na consulta de extras → null, sem lançar, com warn só com a organização", async () => {
-    respostas = { contact_phones: { data: null, error: { message: "banco caiu" } } };
-    await expect(chatIdDaUltimaRecebida(adminDeTeste(), ARGS)).resolves.toBeNull();
+  it("Extra-phone query errors return null without throwing and warn only with organization", async () => {
+    responses = { contact_phones: { data: null, error: { message: "banco caiu" } } };
+    await expect(chatIdDaUltimaRecebida(adminOfTest(), ARGS)).resolves.toBeNull();
     expect(mocks.warn).toHaveBeenCalledTimes(1);
     expect(mocks.warn.mock.calls[0]![1]).toMatchObject({ organization_id: "org-A" });
-    // Sabotagem: deixar o erro subir (sem try/catch) faz o envio cair — este teste fica vermelho.
   });
 
-  it("erro na consulta de mensagens → null, sem lançar", async () => {
-    respostas = {
+  it("Message-query errors return null without throwing", async () => {
+    responses = {
       contact_phones: { data: [{ phone_number: "+5515999998888" }], error: null },
       messages: { data: null, error: { message: "timeout" } },
     };
-    await expect(chatIdDaUltimaRecebida(adminDeTeste(), ARGS)).resolves.toBeNull();
+    await expect(chatIdDaUltimaRecebida(adminOfTest(), ARGS)).resolves.toBeNull();
     expect(mocks.warn).toHaveBeenCalledTimes(1);
   });
 
-  it("contato nulo → null, sem consulta nenhuma", async () => {
-    expect(await chatIdDaUltimaRecebida(adminDeTeste(), { ...ARGS, contactId: null })).toBeNull();
-    expect(consultadas).toEqual([]);
-    // Sabotagem: consultar sem checar o contato deixa vermelho (o teste vê a consulta).
+  it("Null contacts return null without queries", async () => {
+    expect(await chatIdDaUltimaRecebida(adminOfTest(), { ...ARGS, contactId: null })).toBeNull();
+    expect(queriedItems).toEqual([]);
   });
 
-  it("as DUAS consultas filtram pela organização da fonte confiável (multi-tenancy)", async () => {
-    respostas = {
+  it("BOTH queries filter by trusted-source organization for multi-tenancy", async () => {
+    responses = {
       contact_phones: { data: [{ phone_number: "+5515999998888" }], error: null },
       messages: { data: [{ external_id: "false_5515999998888@c.us_3EB0AAA" }], error: null },
     };
-    await chatIdDaUltimaRecebida(adminDeTeste(), ARGS);
-    expect(filtros.contact_phones).toContain("organization_id=org-A");
-    expect(filtros.contact_phones).toContain("contact_id=ficha-1");
-    expect(filtros.messages).toContain("organization_id=org-A");
-    expect(filtros.messages).toContain("conversation_id=conv-1");
-    expect(filtros.messages).toContain("direction=inbound");
+    await chatIdDaUltimaRecebida(adminOfTest(), ARGS);
+    expect(filters.contact_phones).toContain("organization_id=org-A");
+    expect(filters.contact_phones).toContain("contact_id=ficha-1");
+    expect(filters.messages).toContain("organization_id=org-A");
+    expect(filters.messages).toContain("conversation_id=conv-1");
+    expect(filters.messages).toContain("direction=inbound");
     // Sabotagem: tirar `.eq("organization_id", ...)` de qualquer das duas consultas
     // deixa vermelho (a RLS não protege o cliente administrador).
   });
 });
 
-describe("chatIdDaUltimaRecebida — o número tem de seguir na ficha", () => {
-  type Linha = Record<string, unknown>;
+describe("Latest inbound chat ID — number must remain on the record", () => {
+  type Row = Record<string, unknown>;
   const ORG_A = "org-A";
   const ORG_B = "org-B";
-  const PRINCIPAL = "+5511999990020";
+  const PRIMARY = "+5511999990020";
   const EXTRA = "+5511999990022";
-  const recebidaPor = (chat: string): Linha => ({
+  const receivedBy = (chat: string): Row => ({
     organization_id: ORG_A,
     conversation_id: "conv-1",
     direction: "inbound",
     external_id: `false_${chat}_3EB0AAA`,
   });
-  const contato = (phone_number: string | null, organization_id = ORG_A): Linha => ({
+  const contact = (phone_number: string | null, organization_id = ORG_A): Row => ({
     id: "ficha-1",
     organization_id,
     phone_number,
   });
-  const extra = (phone_number: string, organization_id = ORG_A): Linha => ({
+  const extra = (phone_number: string, organization_id = ORG_A): Row => ({
     contact_id: "ficha-1",
     organization_id,
     phone_number,
   });
 
-  function cliente(
-    tabelas: { contacts?: Linha[]; contact_phones?: Linha[]; messages?: Linha[] },
-    opcoes: { rlsOrg?: string; erroEm?: string } = {},
+  function customer(
+    tables: { contacts?: Row[]; contact_phones?: Row[]; messages?: Row[] },
+    options: { rlsOrg?: string; erroEm?: string } = {},
   ): SupabaseClient {
     return {
-      from(tabela: keyof typeof tabelas) {
-        consultadas.push(tabela);
-        let linhas = (tabelas[tabela] ?? []).filter(
-          (l) => !opcoes.rlsOrg || l.organization_id === opcoes.rlsOrg,
+      from(tableLocal: keyof typeof tables) {
+        queriedItems.push(tableLocal);
+        let rows = (tables[tableLocal] ?? []).filter(
+          (l) => !options.rlsOrg || l.organization_id === options.rlsOrg,
         );
-        const resposta = (data: unknown) =>
-          opcoes.erroEm === tabela ? { data: null, error: { message: "banco caiu" } } : { data, error: null };
+        const response = (data: unknown) =>
+          options.erroEm === tableLocal ? { data: null, error: { message: "banco caiu" } } : { data, error: null };
         const chain = {
           select: () => chain,
           eq: (col: string, val: unknown) => {
-            linhas = linhas.filter((l) => l[col] === val);
+            rows = rows.filter((l) => l[col] === val);
             return chain;
           },
           not: () => chain,
           order: () => chain,
           limit: () => chain,
-          maybeSingle: async () => resposta(linhas[0] ?? null),
-          then: (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
-            Promise.resolve(resposta(linhas)).then(ok, falha),
+          maybeSingle: async () => response(rows[0] ?? null),
+          then: (ok: (v: unknown) => unknown, failureLocal?: (e: unknown) => unknown) =>
+            Promise.resolve(response(rows)).then(ok, failureLocal),
         };
         return chain;
       },
     } as unknown as SupabaseClient;
   }
 
-  it("número que saiu da ficha → null, e a resposta cai no principal", async () => {
+  it("Removed record phones return null and fall back to primary", async () => {
     const chat = await chatIdDaUltimaRecebida(
-      cliente({
-        contacts: [contato(PRINCIPAL)],
-        contact_phones: [extra(EXTRA)], // o outro extra saiu da ficha
-        messages: [recebidaPor("5511999990021@c.us")],
+      customer({
+        contacts: [contact(PRIMARY)],
+        contact_phones: [extra(EXTRA)],
+        messages: [receivedBy("5511999990021@c.us")],
       }),
       ARGS,
     );
@@ -205,96 +194,91 @@ describe("chatIdDaUltimaRecebida — o número tem de seguir na ficha", () => {
       resolveWahaChatId({
         isGroup: false,
         groupChatId: null,
-        phoneNumber: PRINCIPAL,
+        phoneNumber: PRIMARY,
         waIdentity: null,
         ultimoRecebidoChatId: chat,
       }),
     ).toBe("5511999990020@c.us");
-    // Sabotagem: tirar a conferência da ficha devolve 5511999990021@c.us e deixa vermelho.
   });
 
-  it("número que segue como extra → devolve o chat, sem gastar a leitura do principal", async () => {
+  it("Remaining extra phones return the chat without primary-phone reads", async () => {
     const chat = await chatIdDaUltimaRecebida(
-      cliente({
+      customer({
         contact_phones: [extra(EXTRA)],
-        messages: [recebidaPor("5511999990022@c.us")],
+        messages: [receivedBy("5511999990022@c.us")],
       }),
       ARGS,
     );
     expect(chat).toBe("5511999990022@c.us");
-    expect(consultadas).not.toContain("contacts");
+    expect(queriedItems).not.toContain("contacts");
   });
 
-  it("a última recebida pelo principal, com extra na ficha → devolve o chat", async () => {
+  it("Latest inbound primary phone remains valid even with record extras", async () => {
     expect(
       await chatIdDaUltimaRecebida(
-        cliente({
-          contacts: [contato(PRINCIPAL)],
+        customer({
+          contacts: [contact(PRIMARY)],
           contact_phones: [extra(EXTRA)],
-          messages: [recebidaPor("5511999990020@c.us")],
+          messages: [receivedBy("5511999990020@c.us")],
         }),
         ARGS,
       ),
     ).toBe("5511999990020@c.us");
-    // Sabotagem: comparar só com os extras faz o principal perder o endereço e deixa vermelho.
   });
 
-  it("nono dígito: o chat sem o 9 casa com a ficha com o 9, e o endereço não muda", async () => {
+  it("Ninth-digit variants match without changing the address", async () => {
     expect(
       await chatIdDaUltimaRecebida(
-        cliente({
-          contacts: [contato(PRINCIPAL)],
+        customer({
+          contacts: [contact(PRIMARY)],
           contact_phones: [extra("+5531988887777")],
-          messages: [recebidaPor("553188887777@c.us")],
+          messages: [receivedBy("553188887777@c.us")],
         }),
         ARGS,
       ),
     ).toBe("553188887777@c.us");
-    // Sabotagem: comparar por igualdade de string em vez de `samePhone` deixa vermelho.
   });
 
-  it("@s.whatsapp.net passa pela mesma conferência", async () => {
-    const tabelas = (numero: string) => ({
-      contacts: [contato(PRINCIPAL)],
-      contact_phones: [extra(numero)],
-      messages: [recebidaPor("5511999990022@s.whatsapp.net")],
+  it("@s.whatsapp.net uses the same verification", async () => {
+    const tablesLocal = (number: string) => ({
+      contacts: [contact(PRIMARY)],
+      contact_phones: [extra(number)],
+      messages: [receivedBy("5511999990022@s.whatsapp.net")],
     });
-    expect(await chatIdDaUltimaRecebida(cliente(tabelas(EXTRA)), ARGS)).toBe("5511999990022@s.whatsapp.net");
-    expect(await chatIdDaUltimaRecebida(cliente(tabelas("+5511999990099")), ARGS)).toBeNull();
+    expect(await chatIdDaUltimaRecebida(customer(tablesLocal(EXTRA)), ARGS)).toBe("5511999990022@s.whatsapp.net");
+    expect(await chatIdDaUltimaRecebida(customer(tablesLocal("+5511999990099")), ARGS)).toBeNull();
   });
 
-  it("@lid não tem número para comparar: segue valendo, sem ler o principal", async () => {
+  it("@lid has no comparable phone and remains valid without primary reads", async () => {
     expect(
       await chatIdDaUltimaRecebida(
-        cliente(
-          { contact_phones: [extra(EXTRA)], messages: [recebidaPor("100000000000001@lid")] },
+        customer(
+          { contact_phones: [extra(EXTRA)], messages: [receivedBy("100000000000001@lid")] },
           { erroEm: "contacts" },
         ),
         ARGS,
       ),
     ).toBe("100000000000001@lid");
-    expect(consultadas).not.toContain("contacts");
-    // Sabotagem: tratar @lid como número (sem o desvio) faz o endereço sumir e deixa vermelho.
+    expect(queriedItems).not.toContain("contacts");
   });
 
-  it("falha na leitura do principal → null com warn: endereço não conferido não é usado", async () => {
+  it("Failed primary reading returns null with warning; unverified addresses are unused", async () => {
     await expect(
       chatIdDaUltimaRecebida(
-        cliente(
-          { contact_phones: [extra(EXTRA)], messages: [recebidaPor("5511999990021@c.us")] },
+        customer(
+          { contact_phones: [extra(EXTRA)], messages: [receivedBy("5511999990021@c.us")] },
           { erroEm: "contacts" },
         ),
         ARGS,
       ),
     ).resolves.toBeNull();
     expect(mocks.warn).toHaveBeenCalledTimes(1);
-    // Sabotagem: devolver o chat quando a leitura falha deixa vermelho.
   });
 
-  it("ficha que não voltou do banco, sem erro → null", async () => {
+  it("Database-missing records without errors return null", async () => {
     expect(
       await chatIdDaUltimaRecebida(
-        cliente({ contact_phones: [extra(EXTRA)], messages: [recebidaPor("5511999990021@c.us")] }),
+        customer({ contact_phones: [extra(EXTRA)], messages: [receivedBy("5511999990021@c.us")] }),
         ARGS,
       ),
     ).toBeNull();
@@ -305,15 +289,14 @@ describe("chatIdDaUltimaRecebida — o número tem de seguir na ficha", () => {
   it.each([
     ["administrador", undefined],
     ["sessão", ORG_A],
-  ])("outra organização não confere o número: cliente %s", async (_nome, rlsOrg) => {
+  ])("Another organization cannot verify the phone: client %s", async (_name, rlsOrg) => {
     expect(
       await chatIdDaUltimaRecebida(
-        cliente(
+        customer(
           {
-            // A linha da outra organização vem PRIMEIRO: sem o filtro, é ela que volta.
-            contacts: [contato("+5511999990021", ORG_B), contato(PRINCIPAL)],
+            contacts: [contact("+5511999990021", ORG_B), contact(PRIMARY)],
             contact_phones: [extra("+5511999990021", ORG_B), extra(EXTRA)],
-            messages: [recebidaPor("5511999990021@c.us")],
+            messages: [receivedBy("5511999990021@c.us")],
           },
           { rlsOrg },
         ),
@@ -327,14 +310,14 @@ describe("chatIdDaUltimaRecebida — o número tem de seguir na ficha", () => {
   it.each([
     ["administrador", undefined],
     ["sessão", ORG_A],
-  ])("número na ficha da própria organização vale: cliente %s", async (_nome, rlsOrg) => {
+  ])("Phones on the same organization's record are valid: client %s", async (_nameLocal, rlsOrg) => {
     expect(
       await chatIdDaUltimaRecebida(
-        cliente(
+        customer(
           {
-            contacts: [contato(PRINCIPAL)],
+            contacts: [contact(PRIMARY)],
             contact_phones: [extra(EXTRA)],
-            messages: [recebidaPor("5511999990020@c.us")],
+            messages: [receivedBy("5511999990020@c.us")],
           },
           { rlsOrg },
         ),
@@ -343,29 +326,28 @@ describe("chatIdDaUltimaRecebida — o número tem de seguir na ficha", () => {
     ).toBe("5511999990020@c.us");
   });
 
-  it("contato só com o principal, sem linha em contact_phones → null, a regra de sempre", async () => {
+  it("Primary-only contacts without contact_phones rows return null for normal rules", async () => {
     expect(
       await chatIdDaUltimaRecebida(
-        cliente({ contacts: [contato(PRINCIPAL)], messages: [recebidaPor("5511999990020@c.us")] }),
+        customer({ contacts: [contact(PRIMARY)], messages: [receivedBy("5511999990020@c.us")] }),
         ARGS,
       ),
     ).toBeNull();
-    expect(consultadas).toEqual(["contact_phones"]);
+    expect(queriedItems).toEqual(["contact_phones"]);
   });
 });
 
-describe("chatIndividualDaMensagem — só conversa individual", () => {
-  it("aceita @c.us, @s.whatsapp.net e @lid com dígitos na frente", () => {
+describe("Individual message chat — no groups", () => {
+  it("Accepts @c.us, @s.whatsapp.net and @lid preceded by digits", () => {
     expect(chatIndividualDaMensagem("5515999998888@c.us")).toBe("5515999998888@c.us");
     expect(chatIndividualDaMensagem("5515999998888@s.whatsapp.net")).toBe("5515999998888@s.whatsapp.net");
     expect(chatIndividualDaMensagem("100000000000001@lid")).toBe("100000000000001@lid");
   });
 
-  it("recusa grupo, nulo, vazio e sufixo sem dígitos", () => {
+  it("Rejects groups, null, empty and digitless suffixes", () => {
     expect(chatIndividualDaMensagem("1203630@g.us")).toBeNull();
     expect(chatIndividualDaMensagem(null)).toBeNull();
     expect(chatIndividualDaMensagem("@c.us")).toBeNull();
     expect(chatIndividualDaMensagem("abc@lid")).toBeNull();
-    // Sabotagem: aceitar qualquer sufixo (sem checagem) faz o grupo passar e deixa vermelho.
   });
 });

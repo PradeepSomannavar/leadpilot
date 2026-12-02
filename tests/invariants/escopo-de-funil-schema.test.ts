@@ -13,9 +13,9 @@ const pool = new pg.Pool({
 });
 
 const ORG = "e5c07e00-0000-4000-8000-000000000001";
-let agente = "";
-let versaoPublicada = "";
-let canal = "";
+let agent = "";
+let versionPublished = "";
+let channel = "";
 
 beforeAll(async () => {
   await pool.query(
@@ -28,9 +28,9 @@ beforeAll(async () => {
      values ($1, 'Agente do escopo', 'mcp_agent', 'oi', 'claude-sonnet-4-6') returning id`,
     [ORG],
   );
-  agente = a[0]!.id;
+  agent = a[0]!.id;
 
-  // `channel_session_id` é NOT NULL — a versão precisa de um canal.
+
   const { rows: cs } = await pool.query<{ id: string }>(
     `insert into channel_sessions (organization_id, waha_session_name, display_name, webhook_secret_encrypted)
      values ($1, 'escopo-funil-session', 'Canal do escopo', decode('00','hex')) returning id`,
@@ -40,10 +40,10 @@ beforeAll(async () => {
     `insert into ai_agent_versions
        (organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status, published_at)
      values ($1, $2, 1, 'oi', 'anthropic', 'claude-sonnet-4-6', $3, 'published', now()) returning id`,
-    [ORG, agente, cs[0]!.id],
+    [ORG, agent, cs[0]!.id],
   );
-  versaoPublicada = v[0]!.id;
-  canal = cs[0]!.id;
+  versionPublished = v[0]!.id;
+  channel = cs[0]!.id;
 });
 
 afterAll(async () => {
@@ -51,8 +51,8 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("a coluna", () => {
-  it("existe no baseline aplicado — é o que o self-hoster recebe", async () => {
+describe("the column", () => {
+  it("exists in the applied baseline — this is what the self-hoster receives", async () => {
     const { rows } = await pool.query<{ data_type: string; column_default: string | null }>(
       `select data_type, column_default from information_schema.columns
         where table_name = 'ai_agent_versions' and column_name = 'pipeline_ids'`,
@@ -61,56 +61,56 @@ describe("a coluna", () => {
     expect(rows[0]!.data_type).toBe("ARRAY");
   });
 
-  it("nasce VAZIA — falha fechada pelo DEFAULT do banco, não por código", async () => {
-    // Duas origens de falha fechada, como o repo já faz: o default cobre o
-    // agente novo; o `?? []` no runtime cobre o clone sem a migration.
+  it("is born EMPTY — failure closed by the bank's DEFAULT, not by code", async () => {
+
+
     const { rows } = await pool.query<{ pipeline_ids: string[] }>(
       "select pipeline_ids from ai_agent_versions where id = $1",
-      [versaoPublicada],
+      [versionPublished],
     );
     expect(rows[0]!.pipeline_ids).toEqual([]);
   });
 });
 
 describe("o trigger de imutabilidade", () => {
-  it("COBRE o escopo — permissão não muda em versão publicada sem virar versão nova", async () => {
-    // É o caso que justifica o conserto ter entrado na MESMA migration:
-    // acrescentar `pipeline_ids` sem isto seria pior que não acrescentar.
+  it("COVERS the scope — permission does not change in a published version without becoming a new version", async () => {
+
+
     await expect(
       pool.query("update ai_agent_versions set pipeline_ids = $2 where id = $1", [
-        versaoPublicada,
+        versionPublished,
         ["aaaaaaaa-0000-4000-8000-000000000001"],
       ]),
     ).rejects.toThrow(/imutável|imutavel/i);
   });
 
-  it("cobre também as NOVE colunas que ele ignorava — o conserto de brinde", async () => {
-    const casos: Array<[string, unknown]> = [
-      ["operator_enabled", true], // default false
-      ["operator_model", "claude-opus-4-7"], // default null
-      ["operator_tool_ids", ["crm_update_lead"]], // default {}
-      ["cases_enabled", true], // default false
-      ["split_messages", true], // default false
-      ["split_max_chars", 500], // default 600
-      ["multimodal_input", false], // default TRUE — invertido de propósito
-      ["video_frames_enabled", true], // default false
+  it("also covers the NINE columns he ignored — the freebie repair", async () => {
+    const cases: Array<[string, unknown]> = [
+      ["operator_enabled", true],
+      ["operator_model", "claude-opus-4-7"],
+      ["operator_tool_ids", ["crm_update_lead"]],
+      ["cases_enabled", true],
+      ["split_messages", true],
+      ["split_max_chars", 500],
+      ["multimodal_input", false],
+      ["video_frames_enabled", true],
     ];
-    for (const [coluna, valor] of casos) {
+    for (const [column, value] of cases) {
       await expect(
-        pool.query(`update ai_agent_versions set ${coluna} = $2 where id = $1`, [versaoPublicada, valor]),
-        `a coluna ${coluna} continua editável em versão publicada`,
+        pool.query(`update ai_agent_versions set ${column} = $2 where id = $1`, [versionPublished, value]),
+        `a coluna ${column} continua editável em versão publicada`,
       ).rejects.toThrow(/imutável|imutavel/i);
     }
   });
 
-  it("RASCUNHO continua editável — senão ninguém configura nada", async () => {
-    // Controle do outro lado: um trigger que travasse o draft tornaria a tela
-    // de configuração inútil, e o teste acima passaria igual.
+  it("DRAFT remains editable — otherwise no one configures anything", async () => {
+
+
     const { rows } = await pool.query<{ id: string }>(
       `insert into ai_agent_versions
          (organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status)
        values ($1, $2, 2, 'oi', 'anthropic', 'claude-sonnet-4-6', $3, 'draft') returning id`,
-      [ORG, agente, canal],
+      [ORG, agent, channel],
     );
     await expect(
       pool.query("update ai_agent_versions set pipeline_ids = $2 where id = $1", [

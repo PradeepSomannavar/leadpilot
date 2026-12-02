@@ -5,27 +5,26 @@ import { test, expect, type Page } from "./helpers/test";
 
 import { loginComoAdmin, lerCreds, type CredsE2E } from "./helpers/login-admin";
 
-const EVIDENCIA = path.join(process.cwd(), "evidence", "ia-360-w1");
+const EVIDENCE = path.join(process.cwd(), "evidence", "ia-360-w1");
 
-let creds: CredsE2E = lerCreds();
+let credentials: CredsE2E = lerCreds();
 
 test.use({ locale: "pt-BR" });
 
 test.describe.configure({ timeout: 240_000 });
 
 test.beforeEach(async ({ page }) => {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  creds = await loginComoAdmin(page, creds);
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  credentials = await loginComoAdmin(page, credentials);
 });
 
-test.describe("Criar um agente pela tela", () => {
-  test("o formulário abre e diz o que falta antes de deixar criar", async ({ page }) => {
+test.describe("Create an agent from the screen", () => {
+  test("the form opens and says what is missing before letting it be created", async ({ page }) => {
     await page.goto("/app/ai/agents/new");
     await expect(page.getByRole("heading", { name: /novo agent/i })).toBeVisible();
 
-    // O botão nasce bloqueado: a tela não deixa criar um agente pela metade.
-    const criar = page.getByRole("button", { name: /criar agent/i });
-    await expect(criar).toBeDisabled();
+    const create = page.getByRole("button", { name: /criar agent/i });
+    await expect(create).toBeDisabled();
 
     for (const exigencia of [/escolha o modelo/i, /escolha a chave de acesso/i]) {
       await expect(page.getByText(exigencia).first()).toBeVisible();
@@ -36,18 +35,18 @@ test.describe("Criar um agente pela tela", () => {
     ).toBeVisible();
 
     await page.screenshot({
-      path: path.join(EVIDENCIA, "w1-nova-01-tela-de-criar.png"),
+      path: path.join(EVIDENCE, "w1-nova-01-tela-de-criar.png"),
       fullPage: true,
     });
   });
 
-  test("preencho como uma pessoa faria e o agente nasce, com as capacidades que liguei", async ({
+  test("I fill it in as a person would and the agent is born, with the capabilities that I linked", async ({
     page,
   }) => {
     await page.goto("/app/ai/agents/new");
-    const nome = `Recepção da Clínica ${Date.now()}`;
+    const name = `Recepção da Clínica ${Date.now()}`;
 
-    await page.locator("#name").fill(nome);
+    await page.locator("#name").fill(name);
     await page
       .locator("textarea")
       .first()
@@ -56,89 +55,82 @@ test.describe("Criar um agente pela tela", () => {
       );
 
     for (const id of ["model", "credential_id", "channel_session_id"]) {
-      const gatilho = page.locator(`#${id}`);
-      if ((await gatilho.count()) === 0) continue;
-      await gatilho.click();
-      const opcoes = page.getByRole("option");
-      const quantas = await opcoes.count();
+      const trigger = page.locator(`#${id}`);
+      if ((await trigger.count()) === 0) continue;
+      await trigger.click();
+      const options = page.getByRole("option");
+      const quantas = await options.count();
       expect(quantas, `o campo "${id}" abriu sem nenhuma opção para escolher`).toBeGreaterThan(0);
-      await opcoes.first().click();
-      await expect(gatilho).not.toContainText(/^Selecione/);
+      await options.first().click();
+      await expect(trigger).not.toContainText(/^Selecione/);
     }
 
-    // Liga uma jornada de trabalho — o caminho que a W1 entregou.
     await page.getByTestId("switch-pacote-atender").click();
     await expect(page.getByTestId("pacote-atender")).toHaveAttribute("data-estado", "ligado");
-    const ligadas = await page.getByTestId("consumo-teto").textContent();
+    const connected = await page.getByTestId("consumo-teto").textContent();
 
     await page.screenshot({
-      path: path.join(EVIDENCIA, "w1-nova-02-preenchido.png"),
+      path: path.join(EVIDENCE, "w1-nova-02-preenchido.png"),
       fullPage: true,
     });
 
-    const criar = page.getByRole("button", { name: /criar agent/i });
-    await expect(criar).toBeEnabled();
-    await criar.click();
+    const create = page.getByRole("button", { name: /criar agent/i });
+    await expect(create).toBeEnabled();
+    await create.click();
 
-    // Nasceu: a tela navega para o agente criado.
     await page.waitForURL(/\/app\/ai\/agents\/[0-9a-f-]{36}/, { timeout: 30_000 });
-    await expect(page.getByText(nome).first()).toBeVisible();
+    await expect(page.getByText(name).first()).toBeVisible();
 
-    // E as capacidades que liguei ANTES de criar sobreviveram ao nascimento —
-    // é aqui que uma tela de criação costuma perder metade do formulário.
     await page.getByTestId("tool-picker").waitFor({ state: "visible", timeout: 60_000 });
-    await expect(page.getByTestId("consumo-teto")).toHaveText(ligadas!.trim());
+    await expect(page.getByTestId("consumo-teto")).toHaveText(connected!.trim());
     await expect(page.getByTestId("pacote-atender")).toHaveAttribute("data-estado", "ligado");
 
     await page.screenshot({
-      path: path.join(EVIDENCIA, "w1-nova-03-agente-criado.png"),
+      path: path.join(EVIDENCE, "w1-nova-03-agente-criado.png"),
       fullPage: true,
     });
 
-    // Aparece na lista, que é onde a pessoa vai procurar depois.
     await page.goto("/app/ai/agents");
-    await expect(page.getByText(nome).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(name).first()).toBeVisible({ timeout: 30_000 });
   });
 
-  test("a tela oferece caminho para o que ela exige, sem exigir que o usuário adivinhe", async ({
+  test("the screen provides a path to what it requires, without requiring the user to guess", async ({
     page,
   }) => {
     await page.goto("/app/ai/agents/new");
     await expect(page.getByRole("heading", { name: /novo agent/i })).toBeVisible();
 
-    const caminhos = await page.evaluate(() =>
+    const paths = await page.evaluate(() =>
       [...document.querySelectorAll("a[href]")]
         .map((a) => `${(a.textContent ?? "").trim()} -> ${a.getAttribute("href")}`)
         .filter((t) => /credencial|conex|whatsapp|numero|número|canal/i.test(t)),
     );
 
     expect(
-      caminhos.length,
+      paths.length,
       "a tela exige credencial e número de WhatsApp e não oferece nenhum link para conseguir os dois",
     ).toBeGreaterThan(0);
   });
 });
 
-test.describe("Olhar o consumo de IA", () => {
-  test("a tela mostra os números do período e nomeia o que eles são", async ({ page }) => {
+test.describe("Look at AI consumption", () => {
+  test("the screen shows the period numbers and names what they are", async ({ page }) => {
     await page.goto("/app/ai/usage");
     await expect(page.getByRole("heading", { name: /uso de ia/i })).toBeVisible();
 
-    for (const rotulo of [
+    for (const label of [
       /custo no período/i,
       /chamadas de ia/i,
       /turnos do agente/i,
       /taxa de cache/i,
       /tempo de uma chamada à ia/i,
     ]) {
-      await expect(page.getByText(rotulo).first()).toBeVisible();
+      await expect(page.getByText(label).first()).toBeVisible();
     }
-    for (const antigo of [/atendimentos com ia/i, /^tempo de resposta$/i]) {
-      await expect(page.getByText(antigo)).toHaveCount(0);
+    for (const old of [/atendimentos com ia/i, /^tempo de resposta$/i]) {
+      await expect(page.getByText(old)).toHaveCount(0);
     }
 
-    // Nada de NaN/undefined vazando para a tela — o defeito clássico de
-    // dashboard quando a agregação recebe zero linhas.
     const lixo = await page.evaluate(() =>
       [...document.querySelectorAll("main *")]
         .filter((el) => el.children.length === 0)
@@ -148,30 +140,29 @@ test.describe("Olhar o consumo de IA", () => {
     expect(lixo, `a tela mostrou valor inválido: ${JSON.stringify(lixo)}`).toEqual([]);
 
     await page.screenshot({
-      path: path.join(EVIDENCIA, "w1-uso-01-tela.png"),
+      path: path.join(EVIDENCE, "w1-uso-01-tela.png"),
       fullPage: true,
     });
   });
 
-  test("um período sem nenhum dado é explicado, não fica em branco", async ({ page }) => {
+  test("a period without any data is explained, it is not left blank", async ({ page }) => {
     await page.goto("/app/ai/usage");
     await expect(page.getByRole("heading", { name: /uso de ia/i })).toBeVisible();
 
-    // Uma janela no passado onde não houve uso nenhum.
-    const de = page.locator('input[type="date"]').first();
-    const ate = page.locator('input[type="date"]').nth(1);
-    await de.fill("2020-01-01");
-    await ate.fill("2020-01-31");
+    const of = page.locator('input[type="date"]').first();
+    const until = page.locator('input[type="date"]').nth(1);
+    await of.fill("2020-01-01");
+    await until.fill("2020-01-31");
     await page.waitForTimeout(2500);
 
-    const corpo = await page.locator("main").innerText();
+    const body = await page.locator("main").innerText();
     expect(
-      /sem dados|nenhum|0/i.test(corpo),
+      /sem dados|nenhum|0/i.test(body),
       "período vazio não disse nada ao usuário",
     ).toBe(true);
 
     await page.screenshot({
-      path: path.join(EVIDENCIA, "w1-uso-02-periodo-vazio.png"),
+      path: path.join(EVIDENCE, "w1-uso-02-periodo-vazio.png"),
       fullPage: true,
     });
   });

@@ -1,5 +1,5 @@
 ---
-title: Spec Técnica 11 — Internal MCP Server (Tool Catalog)
+title: Technical Spec 11 — Internal MCP Server (Tool Catalog)
 parent: docs/research/pre-development/ai-agent-framework-deskcomm-whatsapp/09-handoff.md
 depends_on: 01-spec-platform-base.md, 02-spec-customer-360.md, 03-spec-whatsapp-waha.md, 04-spec-pipeline-attendance.md, 10-spec-ai-agents-runtime.md
 related: 12-spec-ai-agents-ui.md
@@ -11,71 +11,71 @@ owner: Rafael Melgaço
 
 # Spec 11 — Internal MCP Server (Tool Catalog)
 
-> Servidor MCP interno que expõe **as operações já existentes do CRM** como tools consumíveis por agentes (Spec 10) e, futuramente, por clientes externos MCP (Cursor, Claude Desktop). Este spec descreve **somente as tools que mapeiam endpoints já existentes em `app/api/v1/`** — não cria CRUD novo, apenas reembala.
+> Internal server MCP that exposes **existing CRM operations** as consumable tools for agents (Spec 10) and, in the future, for external customers MCP (Cursor, Claude Desktop). This spec describes **only tools that map existing endpoints to `app/api/v1/`** — it does not create new CRUD, just repackages it.
 
 ---
 
-## 1. Visão Geral
+## 1. Overview
 
-### 1.1 Propósito
+### 1.1 Purpose
 
-- **Para agentes internos (Spec 10)**: ToolLoopAgent consome via `createMCPClient` HTTP/SSE, executa tools no loop conforme system prompt instrui.
-- **Para clientes externos (futuro)**: lojista pode plugar Cursor/Claude Desktop ao próprio CRM via API key. Out of MVP, mas o design não fecha porta.
+- **For internal agents (Spec 10)**: ToolLoopAgent consumes via `createMCPClient` HTTP/SSE, executes tools in the loop as instructed by the system prompt.
+- **For external customers (future)**: retailers can plug Cursor/Claude Desktop into their own CRM via API key. Out of MVP, but the design doesn't close the door.
 
 ### 1.2 Stack
 
 - `@modelcontextprotocol/sdk` server (TypeScript)
-- Hospedado em `app/api/mcp/route.ts` (Next.js Route Handler com Streamable HTTP transport)
+- Hosted at `app/api/mcp/route.ts` (Next.js Route Handler with Streamable HTTP transport)
 - Auth: Bearer token (`dsk_...`) — mesma API key do REST `/api/v1/` (Spec 01 §api-tokens). Tabela `api_tokens` reutilizada
-- RLS: tools executam via Supabase client autenticado, **mesma policy** do REST. Zero código de autorização ad-hoc dentro das tools
+- RLS: tools run via Supabase authenticated client, **same policy** as REST. Zero ad-hoc authorization code within tools
 
-### 1.3 Princípios
+### 1.3 Principles
 
-1. **Cada tool = 1 endpoint REST existente**. Nada de tool que faça query SQL custom — sempre via mesmo handler/RPC do REST. Garante que regras (audit, rate limit, RLS) já testadas se aplicam.
-2. **Zod schemas são o contrato.** Mesmas schemas usadas no REST. DRY.
-3. **Mutações registram audit log idêntico ao REST**. `actor_type='ai_agent'`, `actor_id=run.id` em vez do user.
-4. **Idempotência nas criações**: clientes MCP externos podem enviar `Idempotency-Key`; o runtime interno deriva a chave de `sourceJobId` e do hash do input validado. A escrita usa o recibo compartilhado do handler, sem usar `claim` como identidade da operação.
-5. **Handoff é uma tool nativa (não um endpoint REST)** — única exceção: `crm_request_human_handoff` é específica de runtime de agente, não tem espelho REST.
+1. **Each tool = 1 existing REST endpoint**. No tool that does custom SQL query — always via the same REST handler/RPC. Ensures that previously tested rules (audit, rate limit, RLS) apply.
+2. **Zod schemas are the contract.** Same schemas used in REST. DRY.
+3. **Mutations record audit log identical to REST**. `actor_type='ai_agent'`, `actor_id=run.id` instead of the user.
+4. **Idempotence in creations**: MCP external clients can send `Idempotency-Key`; the internal runtime derives the key from `sourceJobId` and the hash of the validated input. The writing uses the handler's shared receipt, without using `claim` as the operation identity.
+5. **Handoff is a native tool (not a REST endpoint)** — only exception: `crm_request_human_handoff` is specific to the agent runtime, it does not have a REST mirror.
 
 ---
 
 ## 2. Transport & Auth
 
-### Execução no turno interno
+### Internal shift execution
 
-`lib/ai/runtime/tools.ts` monta a ponte em processo usada pelo atendimento e pelo
-Operador. Dentro de cada montagem, escritas que recebem `lead_id` e
-`crm_manage_tags` com `target_kind='lead'` aguardam a conclusão do handler
-anterior para o mesmo par organização/negócio, incluindo suas atividades e
-eventos. A chave usa o negócio efetivo após a tradução do contato do turno.
-Leituras e negócios diferentes continuam em paralelo. Papel, escopo, auditoria
-e o filtro otimista de `moveLeadHandler` continuam nativos.
-Ao começar um handler de escrita, a ponte revalida a fronteira de atendimento
-com `guardServiceEffect`, depois de qualquer espera na fila. A autoridade que
-valia quando a chamada chegou não é reutilizada como permissão para executá-la.
+`lib/ai/runtime/tools.ts` assembles the in-process bridge used by customer service and
+Operator. Within each assembly, writings that receive `lead_id` and
+`crm_manage_tags` with `target_kind='lead'` wait for the handler to complete
+for the same organization/business pair, including its activities and
+events. The key uses the effective deal after the shift contact translation.
+Different readings and businesses continue in parallel. Role, scope, audit
+and the `moveLeadHandler` optimistic filter remain native.
+When starting a write handler, the bridge revalidates the service boundary
+with `guardServiceEffect`, after any queue waiting. The authority that
+value when the call arrived is not reused as permission to execute it.
 
-A fila é local ao turno: não ordena requisições HTTP/MCP externas, turnos
-distintos, ações humanas nem ferramentas que resolvem o negócio indiretamente
-pela agenda. Não substitui proteção no banco e não repete conflitos. Um handler
-que assenta com falha libera a próxima chamada, conservando a recusa e sua
-auditoria para o modelo.
-Uma chamada da fila tem teto de retorno igual à janela padrão do token MCP
-(`EPHEMERAL_TOKEN_TTL_SEC`, atualmente 300 segundos), contado da entrada na
-fila, incluindo a espera. Não é o prazo restante da credencial. Ao excedê-lo,
-o modelo recebe `lead_write_outcome_unknown` e `resultado_incerto`, com
-orientação para não confirmar nem repetir a escrita e pedir conferência humana.
-A recusa continua em `mcp.tool_called` e no log estruturado da ponte.
+The queue is local to the shift: it does not order external HTTP/MCP requests, shifts
+distinct, human actions or tools that solve the business indirectly
+by the agenda. It does not replace protection at the bank and does not repeat conflicts. A handler
+which settles with failure releases the next call, preserving the refusal and its
+audit for the model.
+A queue call has a return ceiling equal to the default token window MCP
+(`EPHEMERAL_TOKEN_TTL_SEC`, currently 300 seconds), counted from entry into the
+queue, including waiting. It is not the remaining term of the credential. When exceeding it,
+the model receives `lead_write_outcome_unknown` and `resultado_incerto`, with
+guidance not to confirm or repeat the writing and ask for human conference.
+The refusal continues in `mcp.tool_called` and in the bridge's structured log.
 
-Esse teto **não cancela** o handler nem libera o próximo: a chave fica recusada
-na montagem vencida. Um registro compartilhado em processo impede novas
-montagens/turnos de iniciar escrita nesse par organização/negócio até todos os
-handlers vencidos assentarem realmente; a liquidação retira esse impedimento
-automaticamente. Outros negócios, organizações e leituras continuam livres.
-Um efeito já iniciado pode completar tarde. O registro não coordena processos
-distintos ou escritas fora da ponte; um handler que nunca assenta conserva o
-impedimento até a recuperação/reinício do processo. Não há retry automático.
-Regressão: `tests/unit/escritas-do-negocio-no-turno.test.ts` reproduz a colisão
-com handlers nativos e adaptador em memória, sem banco ou modelo externo.
+This ceiling **does not cancel** the handler or release the next one: the key is refused
+in the expired assembly. A shared record in process prevents new
+assemblies/shifts of starting writing in this organization/business pair until all
+expired handlers actually settle; liquidation removes this impediment
+automatically. Other businesses, organizations and reading remain free.
+An effect that has already started may complete late. The registry does not coordinate processes
+distinct or written outside the bridge; a handler that never seats keeps the
+impediment until recovery/restart of the process. There is no automatic retry.
+Regression: `tests/unit/escritas-do-negocio-no-turno.test.ts` reproduces the collision
+with native handlers and in-memory adapter, without external database or model.
 
 ### 2.1 Endpoint
 
@@ -84,7 +84,7 @@ POST /api/mcp                          (Streamable HTTP / SSE)
 GET  /api/mcp                          (SSE stream initiation; AI SDK MCP client default)
 ```
 
-Transport conforme MCP spec 2025-06: Streamable HTTP recomendado, fallback SSE legacy.
+Transport according to MCP spec 2025-06: Streamable HTTP recommended, legacy SSE fallback.
 
 ### 2.2 Auth
 
@@ -94,8 +94,8 @@ Authorization: Bearer dsk_xxxxxxxxxxxxxxxxxxxx
 
 - Token plain prefix `dsk_`. Validado via SHA256 hash em `api_tokens` (Spec 01).
 - Token resolve `organization_id` + `role` + `actor_type` (`user` ou `system`).
-- Para agentes (Spec 10), o runner mints um token efêmero (TTL 5min) escopado: `actor_type='ai_agent'`, `agent_run_id=run.id`. Não aparece na UI; é interno.
-- Token escopo: tools podem checar `tok.role >= manager` para mutations sensíveis (mesmas regras do REST).
+- For agents (Spec 10), the runner mints an ephemeral token (TTL 5min) scoped: `actor_type='ai_agent'`, `agent_run_id=run.id`. Does not appear in the UI; It's internal.
+- Token scope: tools can check `tok.role >= manager` for sensitive mutations (same rules as REST).
 
 ### 2.3 Erros
 
@@ -112,11 +112,11 @@ MCP error codes mapeados:
 
 ---
 
-## 3. Catálogo de Tools (MVP)
+## 3. Tools Catalog (MVP)
 
-Apenas tools que mapeiam endpoints existentes em `app/api/v1/`. Verificado contra `app/api/v1/` em 2026-05-05.
+Only tools that map existing endpoints to `app/api/v1/`. Checked against `app/api/v1/` on 2026-05-05.
 
-### 3.1 Read tools (sempre seguras)
+### 3.1 Read tools (always safe)
 
 #### `crm_search_contacts`
 **Maps to**: `GET /api/v1/contacts?query=...&limit=...`
@@ -188,7 +188,7 @@ outputSchema: z.object({
 })
 ```
 
-> **Importante**: agente carrega histórico via esta tool, NÃO via parâmetro do system prompt. Mantém o system prompt enxuto e cobra apenas tokens de histórico relevante quando necessário.
+> **Important**: agent loads history via this tool, NOT via system prompt parameter. Keeps the system prompt lean and only charges relevant history tokens when necessary.
 
 #### `crm_list_leads`
 **Maps to**: `GET /api/v1/leads?contact_id=...&pipeline_id=...&stage_id=...`
@@ -221,7 +221,7 @@ outputSchema: z.object({
 ### 3.2 Write tools (mutations, role >= manager)
 
 #### `crm_send_whatsapp_message`
-**Maps to**: `POST /api/v1/messages` (envio outbound) — handler já existente
+**Maps to**: `POST /api/v1/messages` (outbound sending) — existing handler
 
 ```ts
 inputSchema: z.object({
@@ -237,7 +237,7 @@ outputSchema: z.object({
 })
 ```
 
-**Nota**: agente NÃO chama esta tool no fluxo normal — o runner Spec 10 §6 já envia o `result.text` final via `sendWAHA`. Esta tool existe para casos onde o agente precisa enviar **mais de uma mensagem** (ex: lista de produtos em mensagens separadas).
+**Note**: agent does NOT call this tool in the normal flow — the Spec 10 §6 runner already sends the final `result.text` via `sendWAHA`. This tool exists for cases where the agent needs to send **more than one message** (e.g. list of products in separate messages).
 
 #### `crm_create_lead`
 **Maps to**: `POST /api/v1/leads`
@@ -278,12 +278,12 @@ inputSchema: z.object({
 })
 ```
 
-Audit log entry com `change.from_stage_id`, `change.to_stage_id`, `reason`.
+Audit log entry with `change.from_stage_id`, `change.to_stage_id`, `reason`.
 
-### 3.3 Tool especial (sem espelho REST)
+### 3.3 Special tool (no REST counterpart)
 
 #### `crm_request_human_handoff`
-**No REST mirror** — específica de runtime.
+**No REST mirror** — runtime specific.
 
 ```ts
 inputSchema: z.object({
@@ -300,18 +300,18 @@ outputSchema: z.object({
 ```
 
 **Side effects**:
-1. Update `conversations.assigned_user_id` para o atendente disponível (round-robin entre users com role >= `suggested_assignee_role` e `presence='online'`)
-2. Insert `crm_lead_activities` com `type='handoff'`, `metadata: { reason, urgency, source: 'ai_agent', run_id }`
+1. Update `conversations.assigned_user_id` for the available attendant (round-robin between users with role >= `suggested_assignee_role` and `presence='online'`)
+2. Insert `crm_lead_activities` with `type='handoff'`, `metadata: { reason, urgency, source: 'ai_agent', run_id }`
 3. Insert `event_log` `ai_agent.handoff_triggered`
-4. Audit log entry `conversation.handoff` com `actor_type='ai_agent'`
-5. **Marcar o run com `status='handoff'`** (em vez de 'completed') — runtime do Spec 10 §6.2 detecta e finaliza apropriadamente
-6. Resposta `next_action` é uma string sugerindo ao agente o que dizer ao usuário ("Vou conectar você com um atendente humano agora") — agente integra na resposta final
+4. Audit log entry `conversation.handoff` with `actor_type='ai_agent'`
+5. **Mark the run with `status='handoff'`** (instead of 'completed') — Spec 10 §6.2 runtime detects and terminates appropriately
+6. Response `next_action` is a string suggesting to the agent what to say to the user ("I'll connect you with a human agent now") — agent integrates it into the final response
 
 ---
 
 ## 4. Tool selection (per agent)
 
-A versão do agente armazena `tool_ids text[]` (Spec 10 §3.2). Validação no publish:
+The agent version stores `tool_ids text[]` (Spec 10 §3.2). Validation on publish:
 
 ```ts
 const VALID_TOOL_IDS = [
@@ -327,20 +327,20 @@ validateToolIds(version.tool_ids).forEach(t => {
 })
 ```
 
-Endpoint `GET /api/v1/mcp/tools` (admin+) retorna o catálogo completo com schemas para a UI Spec 12 §3 popular o checklist.
+Endpoint `GET /api/v1/mcp/tools` (admin+) returns the complete catalog with schemas for UI Spec 12 §3 populating the checklist.
 
-No runtime interno dos agentes, `ai_agent_versions.followup.callback_enabled=false`
-remove `crm_schedule_followup` depois da seleção por `tool_ids`, para o
-Conversador e para o Operador. O filtro mantém `crm_list_followups`,
+In the agents' internal runtime, `ai_agent_versions.followup.callback_enabled=false`
+removes `crm_schedule_followup` after selection by `tool_ids`, to
+Conversationalist and for the Operator. The filter keeps `crm_list_followups`,
 `crm_cancel_followup`, `crm_enroll_followup_flow` e ferramentas de agendamento
-de compromisso. A superfície pública genérica `/api/mcp` não recebe política
-por-agente: ela continua obedecendo ao token e às permissões do seu chamador.
+of commitment. Generic public surface `/api/mcp` receives no policy
+per-agent: it continues to obey the caller's token and permissions.
 
 ---
 
-## 5. Implementação (esqueleto)
+## 5. Implementation (skeleton)
 
-### 5.1 Estrutura de arquivos
+### 5.1 File structure
 
 ```
 app/api/mcp/
@@ -389,7 +389,7 @@ export const crmSearchContacts: McpToolHandler = {
 }
 ```
 
-**Refactor exigido**: extrair handler core de cada Route Handler `app/api/v1/<resource>/route.ts` para `app/api/v1/<resource>/_handler.ts` para que (a) Route Handler chame e (b) MCP tool chame. Mantém audit, RLS, validação centralizados. Já é boa prática que estava por fazer.
+**Refactor required**: extract handler core from each Route Handler `app/api/v1/<resource>/route.ts` to `app/api/v1/<resource>/_handler.ts` so that (a) Route Handler calls and (b) MCP tool calls. Maintains centralized audit, RLS, validation. It is already a good practice that was about to be done.
 
 ### 5.3 Server core (`lib/mcp/server.ts`)
 
@@ -448,7 +448,7 @@ export const GET = POST   // SSE stream initiation
 
 ## 6. Audit log
 
-Cada tool call (success ou failure) gera entrada em `api_audit_log`:
+Each tool call (success or failure) generates an entry in `api_audit_log`:
 
 ```sql
 insert into api_audit_log (
@@ -464,7 +464,7 @@ insert into api_audit_log (
 )
 ```
 
-`actor_type='ai_agent'` permite filtrar audit por origem (humana vs automática) — útil pra LGPD e investigações.
+`actor_type='ai_agent'` allows you to filter audit by source (human vs automatic) — useful for LGPD and investigations.
 
 ---
 
@@ -472,15 +472,15 @@ insert into api_audit_log (
 
 - Per token: 60 calls/min (sliding window Upstash)
 - Per organization: 600 calls/min agregado
-- Por tool: write tools (`*_create*`, `*_update*`, `*_send*`) limitadas a 30/min per token
+- Per tool: write tools (`*_create*`, `*_update*`, `*_send*`) limited to 30/min per token
 
-Excedeu → MCP error `-32004` Rate Limited. Agente pode tentar continuar com tools restantes ou abortar.
+Exceeded → MCP error `-32004` Rate Limited. Agent may attempt to continue with remaining tools or abort.
 
 ---
 
 ## 8. Observability
 
-Métrica adicional em `ai_agent_runs.tool_calls` jsonb (Spec 10 §3.4):
+Additional metric in `ai_agent_runs.tool_calls` jsonb (Spec 10 §3.4):
 
 ```jsonb
 [
@@ -498,37 +498,37 @@ Métrica adicional em `ai_agent_runs.tool_calls` jsonb (Spec 10 §3.4):
 ]
 ```
 
-Sentry breadcrumbs: 1 por tool call, com `tool_name`, `duration_ms`, `error_code` (sem args completos para evitar leak de PII).
+Sentry breadcrumbs: 1 per tool call, with `tool_name`, `duration_ms`, `error_code` (without complete args to avoid PII leak).
 
 ---
 
-## 9. Testes
+## 9. Tests
 
-- Unit por tool: input validation, output shape, RLS escope (org A vê só de org A)
-- Integration: bearer token inválido → 401; role insuficiente → 403; rate limit → 429
-- Concurrent calls: 10 calls paralelas mesma tool, mesma org → todas passam, audit registra 10
-- Adversarial: tool tenta acessar `organization_id` do body em vez de ctx → teste fail garante uso do ctx
+- Unit by tool: input validation, output shape, RLS scope (org A only sees org A)
+- Integration: invalid bearer token → 401; insufficient roll → 403; rate limit → 429
+- Concurrent calls: 10 parallel calls same tool, same org → all pass, audit registers 10
+- Adversarial: tool tries to access `organization_id` from the body instead of ctx → fail test guarantees use of ctx
 
 ---
 
 ## 10. Definition of Done
 
 1. `app/api/mcp/route.ts` deployado, GET+POST handlers funcionando
-2. 13 tools registradas (10 que mapeiam REST + 3 utilitários: handoff, list_pipelines, get_conversation_history)
-3. Endpoint `GET /api/v1/mcp/tools` retornando catálogo com schemas
-4. Refactor: cada Route Handler `/api/v1/<resource>/route.ts` tem `_handler.ts` extraído
+2. 13 registered tools (10 that map REST + 3 utilities: handoff, list_pipelines, get_conversation_history)
+3. Endpoint `GET /api/v1/mcp/tools` returning catalog with schemas
+4. Refactor: each Route Handler `/api/v1/<resource>/route.ts` has `_handler.ts` extracted
 5. Audit log entries `mcp.tool_called` aparecendo
 6. Rate limit aplicado (Upstash)
-7. Token mint efêmero para `actor_type='ai_agent'` implementado
-8. Bearer plaintext nunca em log/Sentry (smoke test no CI)
-9. Documentação tenant-facing: como conectar Cursor/Claude Desktop ao MCP (preview-only, no MVP exposto apenas internamente)
-10. Cliente MCP do Spec 10 conecta com sucesso e lista tools
+7. Ephemeral mint token for `actor_type='ai_agent'` implemented
+8. Bearer plaintext never in log/Sentry (smoke test on CI)
+9. Tenant-facing documentation: how to connect Cursor/Claude Desktop to MCP (preview-only, in MVP exposed only internally)
+10. Spec 10 client MCP connects successfully and lists tools
 
 ---
 
 ## 11. Cross-references
 
-- Spec 10 — runtime que consome este MCP via `createMCPClient`
-- Spec 01 — `api_tokens` table reusada para auth bearer
-- Spec 02/03/04 — handlers REST que as tools encapsulam
-- Spec 12 — UI mostra catálogo de tools para tenant escolher por agente
+- Spec 10 — runtime that consumes this MCP via `createMCPClient`
+- Spec 01 — `api_tokens` table reused for bearer auth
+- Spec 02/03/04 — REST handlers that tools encapsulate
+- Spec 12 — UI shows catalog of tools for tenant to choose per agent

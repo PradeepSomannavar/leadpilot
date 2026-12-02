@@ -24,7 +24,7 @@ const LEAD = {
   tags: [], expected_close_date: null, custom_fields: {},
 } as never;
 
-function montar(ui: React.ReactElement) {
+function build(ui: React.ReactElement) {
   const c = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<QueryClientProvider client={c}>{ui}</QueryClientProvider>);
 }
@@ -32,10 +32,10 @@ afterEach(() => { cleanup(); api.patch.mockClear(); });
 
 const corpos = () => api.patch.mock.calls.map((c) => (c as unknown[])[1]);
 
-describe("o + do editor de etiquetas dentro do formulario do negocio (#3021)", () => {
-  it("EditLeadDialog: clicar + grava so a etiqueta; nao salva nem fecha o formulario", async () => {
+describe("+ of the label editor inside the business form (#3021)", () => {
+  it("EditLeadDialog: click + saves just the label; does not save or close the form", async () => {
     const onOpenChange = vi.fn();
-    montar(<EditLeadDialog open onOpenChange={onOpenChange} lead={LEAD} pipelineId="p-1" />);
+    build(<EditLeadDialog open onOpenChange={onOpenChange} lead={LEAD} pipelineId="p-1" />);
     const u = userEvent.setup();
     await u.type(screen.getByLabelText("Add tag to the deal"), "vip");
     await u.click(screen.getByRole("button", { name: "Add tag" }));
@@ -45,9 +45,9 @@ describe("o + do editor de etiquetas dentro do formulario do negocio (#3021)", (
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
-  it("LeadFieldsForm (dossie): clicar + grava so a etiqueta; nao dispara o Salvar", async () => {
+  it("LeadFieldsForm (dossier): click + saves only the label; does not trigger Save", async () => {
     const onSaved = vi.fn();
-    montar(<LeadFieldsForm lead={LEAD} pipelineId="p-1" onSaved={onSaved} />);
+    build(<LeadFieldsForm lead={LEAD} pipelineId="p-1" onSaved={onSaved} />);
     const u = userEvent.setup();
     await u.type(screen.getByLabelText("Add tag to the deal"), "vip");
     await u.click(screen.getByRole("button", { name: "Add tag" }));
@@ -57,8 +57,8 @@ describe("o + do editor de etiquetas dentro do formulario do negocio (#3021)", (
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it("EditLeadDialog: Enter no titulo continua salvando o formulario", async () => {
-    montar(<EditLeadDialog open onOpenChange={vi.fn()} lead={LEAD} pipelineId="p-1" />);
+  it("EditLeadDialog: Entering the title continues saving the form", async () => {
+    build(<EditLeadDialog open onOpenChange={vi.fn()} lead={LEAD} pipelineId="p-1" />);
     const u = userEvent.setup();
     const titulo = screen.getByLabelText("Title");
     await u.clear(titulo);

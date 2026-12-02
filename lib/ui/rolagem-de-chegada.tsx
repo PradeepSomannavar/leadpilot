@@ -3,31 +3,30 @@ import { useEffect } from "react";
 
 export type Chegada = { ancora: string; scrollY: number };
 
-/** LEVA ATÉ A SEÇÃO DA ÂNCORA, QUANDO ELA PASSA A EXISTIR E PARA DE ANDAR (#4083, #3975). */
 export function RolagemDeChegada({
-  ancora,
+  ancora: anchor,
   scrollY,
-  esperando,
-  aoTerminar,
+  esperando: waiting,
+  aoTerminar: onFinish,
 }: Chegada & { esperando: boolean; aoTerminar: () => void }) {
   useEffect(() => {
-    if (esperando) return;
-    const levar = () => {
-      const secao = document.getElementById(ancora);
-      if (!secao) return false;
-      aoTerminar();
+    if (waiting) return;
+    const move = () => {
+      const section = document.getElementById(anchor);
+      if (!section) return false;
+      onFinish();
       if (window.scrollY === scrollY) {
-        const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        secao.scrollIntoView({ behavior: reduzido ? "auto" : "smooth", block: "start" });
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        section.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
       }
       return true;
     };
-    if (levar()) return;
-    const observador = new MutationObserver(() => {
-      if (levar()) observador.disconnect();
+    if (move()) return;
+    const observer = new MutationObserver(() => {
+      if (move()) observer.disconnect();
     });
-    observador.observe(document.body, { childList: true, subtree: true });
-    return () => observador.disconnect();
-  }, [ancora, scrollY, esperando, aoTerminar]);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [anchor, scrollY, waiting, onFinish]);
   return null;
 }

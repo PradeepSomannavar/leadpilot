@@ -15,22 +15,19 @@ import {
   TTL_DO_RETRATO_MS,
 } from "./piso-ocioso";
 
-type ConsultaDublada = (sql: string) => Promise<{ rows: unknown[]; rowCount: number }>;
+type QueryDubbed = (sql: string) => Promise<{ rows: unknown[]; rowCount: number }>;
 
-/** Pool de mentira: conta consultas e devolve a linha que o teste mandar. */
-function banco(linha: Record<string, unknown> = {}) {
-  const consultas: string[] = [];
-  const query = vi.fn<ConsultaDublada>(async (sql: string) => {
-    consultas.push(sql);
-    return { rows: [linha], rowCount: 1 };
+function database(row: Record<string, unknown> = {}) {
+  const queries: string[] = [];
+  const query = vi.fn<QueryDubbed>(async (sql: string) => {
+    queries.push(sql);
+    return { rows: [row], rowCount: 1 };
   });
-  // O `Pool["query"]` do pg é sobrecarregado (callback/evento); o portão só usa a
-  // forma que devolve promessa, então o dublê entra como banco por este tipo.
-  const portao = { query } as unknown as BancoDoPortao;
-  return { consultas, query, portao };
+  const gate = { query } as unknown as BancoDoPortao;
+  return { consultas: queries, query, portao: gate };
 }
 
-const TUDO_VAZIO = {
+const ALL_EMPTY = {
   prospeccao: false,
   campanhas: false,
   historico: false,
@@ -43,11 +40,9 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("portão do piso ocioso", () => {
-  it("o sinal do histórico também olha a recuperação de queda (Spec 32), não só a importação rodando", async () => {
-    // Sem isto a rota sairia antes de abrir a recuperação: uma queda do número numa
-    // instalação sem importação alguma nunca recuperaria nada.
-    const db = banco(TUDO_VAZIO);
+describe("Idle-threshold gate", () => {
+  it("History signal checks outage recovery (Spec 32), not only a running import", async () => {
+    const db = database(ALL_EMPTY);
     await recursoTemTrabalho("historico", 1_000, db.portao);
     const sql = (db.consultas[0] ?? "").replace(/\s+/g, " ");
     expect(sql).toContain("importacoes_de_historico where status in ('rodando', 'aguardando')");
@@ -56,34 +51,32 @@ describe("portão do piso ocioso", () => {
     expect(sql).toContain("kind in ('recuperacao_da_queda', 'cliente_sem_resposta_na_queda')");
   });
 
-  it("o sinal do replay também olha a entrada aceita que respondeu antes de processar — só dos canais dela", async () => {
-    const parametros: unknown[] = [];
+  it("Replay signal also checks accepted input acknowledged before processing, only for its channels", async () => {
+    const parameters: unknown[] = [];
     const query = vi.fn(async (sql: string, p?: unknown[]) => {
-      parametros.push(sql, p);
-      return { rows: [TUDO_VAZIO], rowCount: 1 };
+      parameters.push(sql, p);
+      return { rows: [ALL_EMPTY], rowCount: 1 };
     });
     await recursoTemTrabalho("webhook_replay", 1_000, { query } as unknown as BancoDoPortao);
-    const sql = String(parametros[0] ?? "").replace(/\s+/g, " ");
+    const sql = String(parameters[0] ?? "").replace(/\s+/g, " ");
     expect(sql).toContain("status = 'error' and error_message like 'transitoria:%'");
     expect(sql).toContain("status = 'received' and valid_signature and provider = any($1::text[])");
-    // Sem corte de idade: a linha que passou da janela de reprocessamento ainda
-    // precisa acordar o cron, que é quem a marca `dead` e avisa.
     expect(sql).not.toContain("interval '6 hours'");
-    expect(parametros[1]).toEqual([[...CANAIS_QUE_RESPONDEM_ANTES]]);
+    expect(parameters[1]).toEqual([[...CANAIS_QUE_RESPONDEM_ANTES]]);
     expect(CANAIS_QUE_RESPONDEM_ANTES.length).toBeGreaterThan(0);
   });
 
-  it("uma consulta responde por todos os recursos", async () => {
-    const db = banco(TUDO_VAZIO);
-    const respostas = await Promise.all(
-      RECURSOS_DO_CRON.map((recurso) => recursoTemTrabalho(recurso, 1_000, db.portao)),
+  it("One query covers all resources", async () => {
+    const db = database(ALL_EMPTY);
+    const responses = await Promise.all(
+      RECURSOS_DO_CRON.map((feature) => recursoTemTrabalho(feature, 1_000, db.portao)),
     );
-    expect(respostas).toEqual(RECURSOS_DO_CRON.map(() => false));
+    expect(responses).toEqual(RECURSOS_DO_CRON.map(() => false));
     expect(db.query).toHaveBeenCalledOnce();
   });
 
-  it("cada coluna vira o recurso dela (controle positivo: nem tudo é falso)", async () => {
-    const db = banco({
+  it("Each column maps to its resource — positive control that not everything is false", async () => {
+    const db = database({
       prospeccao: true,
       campanhas: false,
       historico: true,
@@ -98,106 +91,100 @@ describe("portão do piso ocioso", () => {
     expect(db.query).toHaveBeenCalledOnce();
   });
 
-  it("⭐ 100 ticks dentro da janela = 1 consulta (não é uma por minuto)", async () => {
-    const db = banco(TUDO_VAZIO);
-    // 100 ticks do cron de minuto a minuto, todos dentro do mesmo retrato.
+  it("⭐ 100 ticks within the window = 1 query, not one per minute", async () => {
+    const db = database(ALL_EMPTY);
     for (let tick = 0; tick < 100; tick++) {
       expect(await recursoOcioso("prospeccao", 1_000, db.portao)).toBe(true);
     }
     expect(db.query).toHaveBeenCalledOnce();
 
-    // Passada a janela, o retrato é refeito UMA vez.
     await recursoTemTrabalho("prospeccao", 1_000 + TTL_DO_RETRATO_MS + 1, db.portao);
     expect(db.query).toHaveBeenCalledTimes(2);
   });
 
-  it("leitura que falha = 'tem trabalho', e a falha fica em cache", async () => {
-    const query = vi.fn<ConsultaDublada>(async () => {
+  it("A failed read means work exists and caches the failure", async () => {
+    const query = vi.fn<QueryDubbed>(async () => {
       throw new Error("relation does not exist");
     });
-    const portao = { query } as unknown as BancoDoPortao;
+    const gateLocal = { query } as unknown as BancoDoPortao;
     for (let tick = 0; tick < 100; tick++) {
-      expect(await recursoTemTrabalho("prospeccao", 1_000, portao)).toBe(true);
+      expect(await recursoTemTrabalho("prospeccao", 1_000, gateLocal)).toBe(true);
     }
     expect(query).toHaveBeenCalledOnce();
   });
 
-  it("pool indisponível (sem SUPABASE_DB_URL) não derruba a rota: ela roda", async () => {
-    // Sem `db`, o portão chama getRequestPool(), que lança sem a variável — o
-    // caso do ambiente de teste. A rota tem de seguir o caminho normal.
+  it("Unavailable pool without SUPABASE_DB_URL does not crash the route; it runs", async () => {
     expect(await recursoTemTrabalho("historico")).toBe(true);
   });
 
-  it("retrato velho não vale: quem ligou o recurso é atendido no tick seguinte à janela", async () => {
-    const vazio = banco(TUDO_VAZIO);
-    expect(await recursoTemTrabalho("campanhas", 1_000, vazio.portao)).toBe(false);
+  it("A stale snapshot is invalid: newly enabled features run on the first tick after the window", async () => {
+    const empty = database(ALL_EMPTY);
+    expect(await recursoTemTrabalho("campanhas", 1_000, empty.portao)).toBe(false);
 
-    const comCampanha = banco({ ...TUDO_VAZIO, campanhas: true });
+    const withCampaign = database({ ...ALL_EMPTY, campanhas: true });
     expect(
-      await recursoTemTrabalho("campanhas", 1_000 + TTL_DO_RETRATO_MS + 1, comCampanha.portao),
+      await recursoTemTrabalho("campanhas", 1_000 + TTL_DO_RETRATO_MS + 1, withCampaign.portao),
     ).toBe(true);
   });
 
-  it("⭐ campanha ligada logo depois de um retrato vazio: a batida do minuto seguinte já roda", async () => {
-    const vazio = banco(TUDO_VAZIO);
-    expect(await recursoOcioso("campanhas", 0, vazio.portao)).toBe(true);
+  it("⭐ A campaign enabled immediately after an empty snapshot runs on the next minute tick", async () => {
+    const emptyLocal = database(ALL_EMPTY);
+    expect(await recursoOcioso("campanhas", 0, emptyLocal.portao)).toBe(true);
 
-    const comCampanha = banco({ ...TUDO_VAZIO, campanhas: true });
-    expect(await recursoOcioso("campanhas", 60_000, comCampanha.portao)).toBe(false);
-    expect(comCampanha.query).toHaveBeenCalledOnce();
+    const withCampaignLocal = database({ ...ALL_EMPTY, campanhas: true });
+    expect(await recursoOcioso("campanhas", 60_000, withCampaignLocal.portao)).toBe(false);
+    expect(withCampaignLocal.query).toHaveBeenCalledOnce();
   });
 
-  it("cada recurso tem a sua coluna na consulta (sem coluna, o recurso viveria desligado)", async () => {
-    const db = banco(TUDO_VAZIO);
+  it("Every resource has a query column because an omitted column would keep it disabled", async () => {
+    const db = database(ALL_EMPTY);
     await recursoTemTrabalho("followup", 1_000, db.portao);
-    for (const recurso of RECURSOS_DO_CRON) {
-      expect(db.consultas[0], `coluna '${recurso}' ausente do retrato`).toMatch(new RegExp(`\\) as ${recurso}\\b`));
+    for (const featureLocal of RECURSOS_DO_CRON) {
+      expect(db.consultas[0], `coluna '${featureLocal}' ausente do retrato`).toMatch(new RegExp(`\\) as ${featureLocal}\\b`));
     }
   });
 
-  it("⭐ invalidar faz a batida seguinte reler, dentro da mesma janela (#3694)", async () => {
-    const vazio = banco(TUDO_VAZIO);
-    expect(await recursoTemTrabalho("followup", 1_000, vazio.portao)).toBe(false);
+  it("⭐ Invalidating triggers a reread on the next tick within the same window (#3694)", async () => {
+    const emptyLocal2 = database(ALL_EMPTY);
+    expect(await recursoTemTrabalho("followup", 1_000, emptyLocal2.portao)).toBe(false);
 
     invalidarRetrato();
-    const comInscricao = banco({ ...TUDO_VAZIO, followup: true });
-    expect(await recursoTemTrabalho("followup", 1_001, comInscricao.portao)).toBe(true);
-    expect(comInscricao.query).toHaveBeenCalledOnce();
+    const withEnrollment = database({ ...ALL_EMPTY, followup: true });
+    expect(await recursoTemTrabalho("followup", 1_001, withEnrollment.portao)).toBe(true);
+    expect(withEnrollment.query).toHaveBeenCalledOnce();
   });
 
-  it("a leitura que estava em voo quando alguém invalidou não grava o retrato velho", async () => {
-    let soltar: (v: { rows: unknown[]; rowCount: number }) => void = () => {};
-    const lenta = { query: () => new Promise((r) => (soltar = r)) } as unknown as BancoDoPortao;
-    const emVoo = recursoTemTrabalho("followup", 1_000, lenta);
+  it("A read in flight during invalidation does not save the stale snapshot", async () => {
+    let drop: (v: { rows: unknown[]; rowCount: number }) => void = () => {};
+    const slow = { query: () => new Promise((r) => (drop = r)) } as unknown as BancoDoPortao;
+    const inFlight = recursoTemTrabalho("followup", 1_000, slow);
 
     invalidarRetrato();
-    soltar({ rows: [TUDO_VAZIO], rowCount: 1 });
-    expect(await emVoo).toBe(false);
+    drop({ rows: [ALL_EMPTY], rowCount: 1 });
+    expect(await inFlight).toBe(false);
 
-    const comInscricao = banco({ ...TUDO_VAZIO, followup: true });
-    expect(await recursoTemTrabalho("followup", 1_001, comInscricao.portao)).toBe(true);
+    const withEnrollmentLocal = database({ ...ALL_EMPTY, followup: true });
+    expect(await recursoTemTrabalho("followup", 1_001, withEnrollmentLocal.portao)).toBe(true);
   });
 
-  it("o sinal do follow-up anda junto com o claim que ele poupa (sinal mais estreito cala o motor)", async () => {
-    // Mais LARGO é inofensivo: só paga a consulta que já se pagava. Mais ESTREITO
-    // para de reclamar inscrição vencida sem erro nenhum — a rota devolve 200.
-    const db = banco(TUDO_VAZIO);
+  it("Follow-up signal stays aligned with the claim it saves; a narrower signal would silence the engine", async () => {
+    const db = database(ALL_EMPTY);
     await recursoTemTrabalho("followup", 1_000, db.portao);
     const sql = db.consultas[0] ?? "";
-    const sinal = sql.slice(sql.indexOf("from followup_enrollments"), sql.indexOf(") as followup,"));
+    const signal = sql.slice(sql.indexOf("from followup_enrollments"), sql.indexOf(") as followup,"));
 
     const baseline = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
-    const inicio = baseline.lastIndexOf("create or replace function fn_claim_due_followup_enrollments");
-    expect(inicio).toBeGreaterThan(0);
-    const claim = baseline.slice(inicio, baseline.indexOf("$$;", inicio));
+    const start = baseline.lastIndexOf("create or replace function fn_claim_due_followup_enrollments");
+    expect(start).toBeGreaterThan(0);
+    const claim = baseline.slice(start, baseline.indexOf("$$;", start));
 
-    expect(/organizations/.test(sinal), "sinal e claim discordam sobre a organização operante").toBe(
+    expect(/organizations/.test(signal), "sinal e claim discordam sobre a organização operante").toBe(
       /organizations/.test(claim),
     );
-    const semEspaco = (texto: string) => texto.replace(/\s+/g, "");
-    for (const condicao of ["'active','waiting_reply','dormente'", "next_eval_at<=now()", "claimed_until"]) {
-      expect(semEspaco(claim)).toContain(condicao);
-      expect(semEspaco(sinal)).toContain(condicao);
+    const withoutSpace = (text: string) => text.replace(/\s+/g, "");
+    for (const condition of ["'active','waiting_reply','dormente'", "next_eval_at<=now()", "claimed_until"]) {
+      expect(withoutSpace(claim)).toContain(condition);
+      expect(withoutSpace(signal)).toContain(condition);
     }
   });
 });

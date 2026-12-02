@@ -4,27 +4,21 @@ import { ESCOPO_DA_INSTALACAO } from "@/lib/extensions/tema";
 import { valorDaInstalacao } from "@/lib/instalacao/config";
 
 export const CHAVE_CSS_PERSONALIZADO = "APP_CUSTOM_CSS";
-/**
- * A folha do tema escuro é uma chave SEPARADA, e não uma marcação dentro do
- * mesmo texto (#4463):
- */
+
 export const CHAVE_CSS_PERSONALIZADO_ESCURO = "APP_CUSTOM_CSS_DARK";
 export const CSS_PERSONALIZADO_MAX_BYTES = 16 * 1024;
 
-/** Os dois temas em que a folha pode ser escopada. */
+
 export type EscopoDoCssPersonalizado = "claro" | "escuro";
 
-/**
- * O prefixo de cada escopo vem do MESMO par que o tema da instalação já usa
- * (`ESCOPO_DA_INSTALACAO`, `lib/extensions/tema.ts`):
- */
-const PREFIXO_DO_ESCOPO: Record<EscopoDoCssPersonalizado, string> = {
+
+const SCOPE_PREFIX: Record<EscopoDoCssPersonalizado, string> = {
   claro: ESCOPO_DA_INSTALACAO[0][0],
   escuro: ESCOPO_DA_INSTALACAO[1][0],
 };
 
 const TTL_MEMO_MS = 30_000;
-/** O que FECHA a exfiltração por CSS é esta lista, e não o filtro de funções: */
+
 export const PROPRIEDADES_VISUAIS: ReadonlySet<string> = new Set([
   "color",
   "background-color",
@@ -59,194 +53,185 @@ export const PROPRIEDADES_VISUAIS: ReadonlySet<string> = new Set([
   "text-underline-offset",
 ]);
 
-const PARTE_DO_SELETOR = String.raw`(?:\.[A-Za-z_][A-Za-z0-9_-]*)+(?::(?:hover|focus|focus-visible|active|disabled|checked|first-child|last-child))*`;
-const SELETOR_VISUAL = new RegExp(
-  `^${PARTE_DO_SELETOR}(?:(?:\\s+|\\s*>\\s*)${PARTE_DO_SELETOR})*$`,
+const PART_OF_SELECTOR = String.raw`(?:\.[A-Za-z_][A-Za-z0-9_-]*)+(?::(?:hover|focus|focus-visible|active|disabled|checked|first-child|last-child))*`;
+const SELECTOR_VISUAL = new RegExp(
+  `^${PART_OF_SELECTOR}(?:(?:\\s+|\\s*>\\s*)${PART_OF_SELECTOR})*$`,
 );
-const VALOR_CSS_SEGURO = /^[#A-Za-z0-9_.,%() "'/+\-]+$/;
-/**
- * Lista do que PODE, e não do que não pode: uma lista de bloqueio deixava passar
- * `src()`, `paint()` e `-moz-element()`, que carregam recurso.
- */
-const FUNCOES_PERMITIDAS = new Set(["rgb", "rgba", "hsl", "hsla", "var", "calc", "min", "max", "clamp"]);
-const CHAMADA_DE_FUNCAO = /([A-Za-z0-9_-]*)\s*\(/g;
-const CARACTERES_NAO_PERMITIDOS = /[\\<\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+const SAFE_CSS_VALUE = /^[#A-Za-z0-9_.,%() "'/+\-]+$/;
 
-type ResultadoCss = {
+const FUNCTIONS_ALLOWED = new Set(["rgb", "rgba", "hsl", "hsla", "var", "calc", "min", "max", "clamp"]);
+const FUNCTION_CALL = /([A-Za-z0-9_-]*)\s*\(/g;
+const CHARACTERS_NOT_ALLOWED = /[\\<\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+
+type CssResult = {
   readonly css: string | null;
   readonly erro: string | null;
   readonly regras: number;
   readonly declaracoes: number;
 };
 
-export type ValidacaoCssPersonalizado = ResultadoCss;
+export type ValidacaoCssPersonalizado = CssResult;
 
-function soFuncoesPermitidas(valor: string): boolean {
-  for (const [, nome = ""] of valor.matchAll(CHAMADA_DE_FUNCAO)) {
-    if (nome !== "" && !FUNCOES_PERMITIDAS.has(nome.toLowerCase())) return false;
+function onlyFunctionsAllowed(value: string): boolean {
+  for (const [, name = ""] of value.matchAll(FUNCTION_CALL)) {
+    if (name !== "" && !FUNCTIONS_ALLOWED.has(name.toLowerCase())) return false;
   }
   return true;
 }
 
-function recusar(erro: string): ResultadoCss {
-  return { css: null, erro, regras: 0, declaracoes: 0 };
+function refuse(error: string): CssResult {
+  return { css: null, erro: error, regras: 0, declaracoes: 0 };
 }
 
-/**
- * CSS de marca deliberadamente limitado a seletores de classes e propriedades
- * visuais.
- */
+
 export function validarCssPersonalizado(
-  entrada: string,
-  escopo: EscopoDoCssPersonalizado = "claro",
-): ResultadoCss {
-  const fonte = entrada.trim();
-  if (!fonte) return { css: null, erro: null, regras: 0, declaracoes: 0 };
-  if (new TextEncoder().encode(fonte).byteLength > CSS_PERSONALIZADO_MAX_BYTES) {
-    return recusar("The CSS exceeded the 16 KB limit.");
+  entry: string,
+  scope: EscopoDoCssPersonalizado = "claro",
+): CssResult {
+  const source = entry.trim();
+  if (!source) return { css: null, erro: null, regras: 0, declaracoes: 0 };
+  if (new TextEncoder().encode(source).byteLength > CSS_PERSONALIZADO_MAX_BYTES) {
+    return refuse("The CSS exceeded the 16 KB limit.");
   }
-  if (CARACTERES_NAO_PERMITIDOS.test(fonte)) {
-    return recusar("Remove escapes, control characters and HTML signs (< or >).");
-  }
-
-  // Antes do parse, e no texto inteiro: dentro do valor ou do seletor o PostCSS
-  // não cria nó de comentário — esconde o texto cru em `raws`, e é o cru que …
-  if (fonte.includes("/*")) {
-    return recusar("Use only simple CSS rules; comments and @ directives aren't accepted.");
+  if (CHARACTERS_NOT_ALLOWED.test(source)) {
+    return refuse("Remove escapes, control characters and HTML signs (< or >).");
   }
 
-  let raiz: Root;
+
+
+  if (source.includes("/*")) {
+    return refuse("Use only simple CSS rules; comments and @ directives aren't accepted.");
+  }
+
+  let root: Root;
   try {
-    raiz = postcss.parse(fonte, { from: undefined });
+    root = postcss.parse(source, { from: undefined });
   } catch {
-    return recusar("The CSS has invalid syntax. Check braces, selectors and declarations.");
+    return refuse("The CSS has invalid syntax. Check braces, selectors and declarations.");
   }
 
-  let regras = 0;
-  let declaracoes = 0;
-  let erro: string | null = null;
+  let rules = 0;
+  let declarations = 0;
+  let error: string | null = null;
 
-  raiz.each((no) => {
-    if (no.type !== "rule") {
-      erro = "Use only simple CSS rules; comments and @ directives aren't accepted.";
+  root.each((inValue) => {
+    if (inValue.type !== "rule") {
+      error = "Use only simple CSS rules; comments and @ directives aren't accepted.";
       return false;
     }
-    regras += 1;
-    if (regras > 100) {
-      erro = "The CSS can have at most 100 rules.";
+    rules += 1;
+    if (rules > 100) {
+      error = "The CSS can have at most 100 rules.";
       return false;
     }
 
-    const seletores = no.selector.split(",").map((seletor) => seletor.trim());
-    if (seletores.length === 0 || seletores.some((seletor) => !SELETOR_VISUAL.test(seletor))) {
-      erro =
+    const selectors = inValue.selector.split(",").map((selector) => selector.trim());
+    if (selectors.length === 0 || selectors.some((selector) => !SELECTOR_VISUAL.test(selector))) {
+      error =
         "Use selectors made of classes, like .text-muted-foreground or .rounded-md:hover.";
       return false;
     }
 
-    if (no.nodes.length === 0) {
-      erro = "Each rule needs at least one visual declaration.";
+    if (inValue.nodes.length === 0) {
+      error = "Each rule needs at least one visual declaration.";
       return false;
     }
-    for (const filho of no.nodes) {
-      if (filho.type !== "decl") {
-        erro = "Nested rules and comments aren't accepted.";
+    for (const child of inValue.nodes) {
+      if (child.type !== "decl") {
+        error = "Nested rules and comments aren't accepted.";
         return false;
       }
-      declaracoes += 1;
-      if (declaracoes > 500) {
-        erro = "The CSS can have at most 500 declarations.";
+      declarations += 1;
+      if (declarations > 500) {
+        error = "The CSS can have at most 500 declarations.";
         return false;
       }
-      if (!PROPRIEDADES_VISUAIS.has(filho.prop.toLowerCase())) {
-        erro = "That property isn't allowed; use only visual properties.";
+      if (!PROPRIEDADES_VISUAIS.has(child.prop.toLowerCase())) {
+        error = "That property isn't allowed; use only visual properties.";
         return false;
       }
       if (
-        filho.important ||
-        !VALOR_CSS_SEGURO.test(filho.value) ||
-        !soFuncoesPermitidas(filho.value)
+        child.important ||
+        !SAFE_CSS_VALUE.test(child.value) ||
+        !onlyFunctionsAllowed(child.value)
       ) {
-        erro = "CSS value rejected. URLs, dynamic functions and !important aren't allowed.";
+        error = "CSS value rejected. URLs, dynamic functions and !important aren't allowed.";
         return false;
       }
-      if (filho.value.length > 256) {
-        erro = "Each CSS value can have at most 256 characters.";
+      if (child.value.length > 256) {
+        error = "Each CSS value can have at most 256 characters.";
         return false;
       }
     }
-    if (erro !== null) return false;
+    if (error !== null) return false;
   });
 
-  if (erro) return recusar(erro);
-  if (regras === 0) return recusar("Enter at least one CSS rule.");
+  if (error) return refuse(error);
+  if (rules === 0) return refuse("Enter at least one CSS rule.");
 
-  // A especificidade reforçada deixa os ajustes visuais da instalação vencerem
-  // utilitários de tema sem depender da ordem dos estilos emitidos pelo Next. …
-  raiz.walkRules((regra) => {
-    regra.selector = regra.selector
+
+
+  root.walkRules((rule) => {
+    rule.selector = rule.selector
       .split(",")
-      .map((seletor) => `${PREFIXO_DO_ESCOPO[escopo]} ${seletor.trim()}`)
+      .map((selector) => `${SCOPE_PREFIX[scope]} ${selector.trim()}`)
       .join(", ");
   });
 
-  return { css: raiz.toString(), erro: null, regras, declaracoes };
+  return { css: root.toString(), erro: null, regras: rules, declaracoes: declarations };
 }
 
 type CacheCss = {
   readonly valor: string;
-  readonly validacao: ResultadoCss;
+  readonly validacao: CssResult;
   readonly expiraEm: number;
 };
-type EstadoGlobal = typeof globalThis & {
+type GlobalState = typeof globalThis & {
   __cssPersonalizadoDaInstalacao?: CacheCss;
   __cssPersonalizadoEscuroDaInstalacao?: CacheCss;
   __geracaoCssPersonalizadoDaInstalacao?: number;
 };
 
-/**
- * Leitura memoizada: a folha é aplicada em toda rota, mas lida do banco poucas
- * vezes.
- */
-async function lerDaInstalacao(
-  chave: string,
-  escopo: EscopoDoCssPersonalizado,
+
+async function readOfInstallation(
+  key: string,
+  scope: EscopoDoCssPersonalizado,
   slot: "__cssPersonalizadoDaInstalacao" | "__cssPersonalizadoEscuroDaInstalacao",
 ): Promise<CacheCss> {
-  const global = globalThis as EstadoGlobal;
-  const atual = global[slot];
-  if (atual && atual.expiraEm > Date.now()) return atual;
+  const global = globalThis as GlobalState;
+  const current = global[slot];
+  if (current && current.expiraEm > Date.now()) return current;
 
-  const geracao = global.__geracaoCssPersonalizadoDaInstalacao ?? 0;
-  const { valor } = await valorDaInstalacao(chave);
-  const css = valor ?? "";
-  const lido: CacheCss = {
+  const generation = global.__geracaoCssPersonalizadoDaInstalacao ?? 0;
+  const { valor: value } = await valorDaInstalacao(key);
+  const css = value ?? "";
+  const read: CacheCss = {
     valor: css,
-    validacao: validarCssPersonalizado(css, escopo),
+    validacao: validarCssPersonalizado(css, scope),
     expiraEm: Date.now() + TTL_MEMO_MS,
   };
-  if ((global.__geracaoCssPersonalizadoDaInstalacao ?? 0) === geracao) {
-    global[slot] = lido;
+  if ((global.__geracaoCssPersonalizadoDaInstalacao ?? 0) === generation) {
+    global[slot] = read;
   }
-  return lido;
+  return read;
 }
 
-/** O texto gravado, como o administrador escreveu (o editor de `/admin/marca`). */
+
 export async function cssPersonalizadoDaInstalacao(): Promise<string> {
-  return (await lerDaInstalacao(CHAVE_CSS_PERSONALIZADO, "claro", "__cssPersonalizadoDaInstalacao"))
+  return (await readOfInstallation(CHAVE_CSS_PERSONALIZADO, "claro", "__cssPersonalizadoDaInstalacao"))
     .valor;
 }
 
-/** A folha gravada, já validada e escopada — o que o layout raiz aplica. */
-export async function validacaoDoCssDaInstalacao(): Promise<ResultadoCss> {
-  return (await lerDaInstalacao(CHAVE_CSS_PERSONALIZADO, "claro", "__cssPersonalizadoDaInstalacao"))
+
+export async function validacaoDoCssDaInstalacao(): Promise<CssResult> {
+  return (await readOfInstallation(CHAVE_CSS_PERSONALIZADO, "claro", "__cssPersonalizadoDaInstalacao"))
     .validacao;
 }
 
-/** O texto do tema escuro, separado do claro: o editor mostra os dois campos. */
+
 export async function cssPersonalizadoEscuroDaInstalacao(): Promise<string> {
   return (
-    await lerDaInstalacao(
+    await readOfInstallation(
       CHAVE_CSS_PERSONALIZADO_ESCURO,
       "escuro",
       "__cssPersonalizadoEscuroDaInstalacao",
@@ -254,10 +239,10 @@ export async function cssPersonalizadoEscuroDaInstalacao(): Promise<string> {
   ).valor;
 }
 
-/** A folha do escuro, validada e prefixada com `[data-theme="dark"]`. */
-export async function validacaoDoCssEscuroDaInstalacao(): Promise<ResultadoCss> {
+
+export async function validacaoDoCssEscuroDaInstalacao(): Promise<CssResult> {
   return (
-    await lerDaInstalacao(
+    await readOfInstallation(
       CHAVE_CSS_PERSONALIZADO_ESCURO,
       "escuro",
       "__cssPersonalizadoEscuroDaInstalacao",
@@ -266,7 +251,7 @@ export async function validacaoDoCssEscuroDaInstalacao(): Promise<ResultadoCss> 
 }
 
 export function invalidarCssPersonalizadoDaInstalacao(): void {
-  const global = globalThis as EstadoGlobal;
+  const global = globalThis as GlobalState;
   global.__geracaoCssPersonalizadoDaInstalacao =
     (global.__geracaoCssPersonalizadoDaInstalacao ?? 0) + 1;
   delete global.__cssPersonalizadoDaInstalacao;

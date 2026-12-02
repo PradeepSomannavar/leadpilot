@@ -27,7 +27,7 @@ beforeEach(() => {
 });
 
 describe("ContactTagsEditor", () => {
-  it("oferece as tags existentes que o contato ainda não tem, e clicar grava", async () => {
+  it("offers existing tags that the contact does not yet have, and clicking saves", async () => {
     get.mockResolvedValue({ data: ["google", "vip"] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -36,16 +36,16 @@ describe("ContactTagsEditor", () => {
       </QueryClientProvider>,
     );
 
-    const sugestao = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
+    const suggestion = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
     expect(get).toHaveBeenCalledWith("/api/v1/contact-tags");
     expect(screen.queryByRole("button", { name: "+ vip" })).toBeNull();
 
-    await userEvent.click(sugestao);
+    await userEvent.click(suggestion);
 
     expect(mutate).toHaveBeenCalledWith({ tags: ["vip", "google"] });
   });
 
-  it("tag do vocabulário em caixa mista não vira chip para quem já a tem", async () => {
+  it("Vocabulary tag in mixed case does not become a chip for those who already have it", async () => {
     get.mockResolvedValue({ data: ["VIP", "google"] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -58,7 +58,7 @@ describe("ContactTagsEditor", () => {
     expect(screen.queryByRole("button", { name: /\+ ?VIP/i })).toBeNull();
   });
 
-  it("digitar a variante de uma tag que o contato já tem não grava a segunda", async () => {
+  it("typing the variant of a tag that the contact already has does not save the second one", async () => {
     get.mockResolvedValue({ data: [] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -73,7 +73,7 @@ describe("ContactTagsEditor", () => {
     expect(mutate).not.toHaveBeenCalled();
   });
 
-  it("contato com a tag em caixa mista não recebe o chip da versão minúscula", async () => {
+  it("contact with the tag in mixed case does not receive the tiny version chip", async () => {
     get.mockResolvedValue({ data: ["vip", "google"] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -86,7 +86,7 @@ describe("ContactTagsEditor", () => {
     expect(screen.queryByRole("button", { name: /\+ ?vip/i })).toBeNull();
   });
 
-  it("lista crua da fonte: o chip já mostra a forma que o clique grava, uma vez só", async () => {
+  it("raw source list: the chip already shows the way the click records, just once", async () => {
     get.mockResolvedValue({ data: ["VIP", "vip", "Google "] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -104,7 +104,7 @@ describe("ContactTagsEditor", () => {
     expect(mutate).toHaveBeenCalledWith({ tags: ["cliente", "google"] });
   });
 
-  it("a sugestão mostra a cor da etiqueta, e não desenha nada quando ela não tem cor", async () => {
+  it("the suggestion shows the color of the label, and does not draw anything when it has no color", async () => {
     get.mockImplementation(async (url: string) =>
       url === "/api/v1/tags/cores"
         ? { data: [{ tag: "google", cor: "#e35537" }] }
@@ -120,12 +120,12 @@ describe("ContactTagsEditor", () => {
     );
 
     const google = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
-    const ponto = google.querySelector('[data-ponto-da-etiqueta="google"]');
-    expect(ponto).not.toBeNull();
-    expect(ponto?.getAttribute("style") ?? "").toMatch(/rgb\(227,\s*85,\s*55\)|#e35537/i);
+    const point = google.querySelector('[data-ponto-da-etiqueta="google"]');
+    expect(point).not.toBeNull();
+    expect(point?.getAttribute("style") ?? "").toMatch(/rgb\(227,\s*85,\s*55\)|#e35537/i);
 
-    // A que não tem cor continua sem ponto: um ponto cinza ao lado de cada
-    // etiqueta transformaria "não escolhi" em "escolhi cinza".
+
+
     const vip = screen.getByRole("button", { name: "+ vip" });
     expect(vip.querySelector("[data-ponto-da-etiqueta]")).toBeNull();
   });

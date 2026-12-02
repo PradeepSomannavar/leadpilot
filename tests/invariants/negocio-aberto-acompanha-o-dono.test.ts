@@ -3,22 +3,22 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { lastLine, sql } from "./gov-helpers";
 
 const ORG = "dddddddd-0000-4000-8000-000000000001";
-const OUTRA_ORG = "dddddddd-0000-4000-8000-000000000002";
+const OTHER_ORG = "dddddddd-0000-4000-8000-000000000002";
 
-const A = "dddddddd-1111-4000-8000-000000000001"; // atendente que transfere
-const B = "dddddddd-1111-4000-8000-000000000002"; // atendente que recebe
-const C = "dddddddd-1111-4000-8000-000000000003"; // terceiro (não enxerga card de A)
-const GESTOR = "dddddddd-1111-4000-8000-000000000004";
-const FORA = "dddddddd-1111-4000-8000-000000000005"; // membro da OUTRA organização
+const A = "dddddddd-1111-4000-8000-000000000001";
+const B = "dddddddd-1111-4000-8000-000000000002";
+const C = "dddddddd-1111-4000-8000-000000000003";
+const MANAGER = "dddddddd-1111-4000-8000-000000000004";
+const OUT = "dddddddd-1111-4000-8000-000000000005";
 
-const SESSAO = "dddddddd-2222-4000-8000-000000000001";
-const SESSAO_OUTRA = "dddddddd-2222-4000-8000-000000000002";
+const SESSION = "dddddddd-2222-4000-8000-000000000001";
+const SESSIONOTHER = "dddddddd-2222-4000-8000-000000000002";
 const PIPELINE = "dddddddd-5555-4000-8000-000000000001";
-const ETAPA = "dddddddd-5555-4000-8000-000000000002";
-const PIPELINE_OUTRA = "dddddddd-5555-4000-8000-000000000003";
-const ETAPA_OUTRA = "dddddddd-5555-4000-8000-000000000004";
+const STAGE = "dddddddd-5555-4000-8000-000000000002";
+const PIPELINEOTHER = "dddddddd-5555-4000-8000-000000000003";
+const STAGEOTHER = "dddddddd-5555-4000-8000-000000000004";
 
-/** Um contato por caso: um caso não contamina o outro (1 conversa por par). */
+
 const CT = {
   atendenteTransfere: "dddddddd-3333-4000-8000-000000000001",
   foraDaTela: "dddddddd-3333-4000-8000-000000000002",
@@ -41,7 +41,7 @@ const CT = {
   carteira: "dddddddd-3333-4000-8000-000000000013",
   passagem: "dddddddd-3333-4000-8000-000000000014",
   passagemLivre: "dddddddd-3333-4000-8000-000000000015",
-  /** #4371 controle: a conversa é do COLEGA, e o card é do A. */
+
   conversaDoColega: "dddddddd-3333-4000-8000-000000000016",
 } as const;
 
@@ -62,15 +62,15 @@ const CONV = {
   filaComDono: "dddddddd-4444-4000-8000-00000000000e",
   filaLivre: "dddddddd-4444-4000-8000-00000000000f",
   transfereSemDono: "dddddddd-4444-4000-8000-000000000010",
-  /** A conversa que entra na fila, no número de A. */
+
   continuaNoNumeroDeA: "dddddddd-4444-4000-8000-000000000011",
-  /** A conversa do MESMO contato que já existe no número de B (#3732). */
+
   continuaNoNumeroDeB: "dddddddd-4444-4000-8000-000000000012",
   daIa: "dddddddd-4444-4000-8000-000000000013",
   carteira: "dddddddd-4444-4000-8000-000000000014",
   passagem: "dddddddd-4444-4000-8000-000000000015",
   passagemLivre: "dddddddd-4444-4000-8000-000000000016",
-  /** #4371 controle: conversa do colega B, card do A. */
+
   conversaDoColega: "dddddddd-4444-4000-8000-000000000017",
 } as const;
 
@@ -96,55 +96,55 @@ const NEG = {
   carteira: "dddddddd-6666-4000-8000-000000000013",
   passagem: "dddddddd-6666-4000-8000-000000000014",
   passagemLivre: "dddddddd-6666-4000-8000-000000000015",
-  /** #4371 controle: card do A (dono), na conversa que é do B. */
+
   conversaDoColega: "dddddddd-6666-4000-8000-000000000016",
 } as const;
 
-/** Agente de IA dono de um card: "sem responsável" exige também owner_agent_id nulo. */
-const AGENTE_IA = "dddddddd-8888-4000-8000-000000000001";
 
-/** Dois números com dono (política de roteamento), para a conversa que continua. */
-const SESSAO_DE_A = "dddddddd-2222-4000-8000-000000000003";
-const SESSAO_DE_B = "dddddddd-2222-4000-8000-000000000004";
-const POLITICA_DE_A = "dddddddd-7777-4000-8000-000000000001";
-const POLITICA_DE_B = "dddddddd-7777-4000-8000-000000000002";
+const AGENT_IA = "dddddddd-8888-4000-8000-000000000001";
 
-/** Os dois donos, literais: conversa e negócio. */
-function donoDaConversa(conversa: string): string {
+
+const SESSIONDEA = "dddddddd-2222-4000-8000-000000000003";
+const SESSIONDEB = "dddddddd-2222-4000-8000-000000000004";
+const POLICY_OF = "dddddddd-7777-4000-8000-000000000001";
+const POLICY_OF_B = "dddddddd-7777-4000-8000-000000000002";
+
+
+function ownerOfConversation(conversation: string): string {
   return lastLine(
-    sql(`select coalesce(assigned_to_user_id::text, 'SEM_DONO') from public.conversations where id = '${conversa}';`),
+    sql(`select coalesce(assigned_to_user_id::text, 'SEM_DONO') from public.conversations where id = '${conversation}';`),
   );
 }
 
-function donoDoNegocio(negocio: string): string {
+function ownerOfDeal(deal: string): string {
   return lastLine(
-    sql(`select coalesce(owner_user_id::text, 'SEM_DONO') from public.crm_leads where id = '${negocio}';`),
+    sql(`select coalesce(owner_user_id::text, 'SEM_DONO') from public.crm_leads where id = '${deal}';`),
   );
 }
 
-function quantosNegocios(contato: string): number {
+function howManyDeals(contact: string): number {
   return Number(
     lastLine(
-      sql(`select count(*) from public.crm_leads where organization_id = '${ORG}' and contact_id = '${contato}';`),
+      sql(`select count(*) from public.crm_leads where organization_id = '${ORG}' and contact_id = '${contact}';`),
     ),
   );
 }
 
-/** Quantos cards o usuário ENXERGA pela RLS de crm_leads (a visibilidade real). */
-function quantosEnxerga(usuario: string, negocio: string): number {
+
+function howManySees(user: string, deal: string): number {
   return Number(
     lastLine(
       sql(`
         set role authenticated;
-        select set_config('request.jwt.claims', '{"sub":"${usuario}"}', false);
-        select count(*) from public.crm_leads where id = '${negocio}';
+        select set_config('request.jwt.claims', '{"sub":"${user}"}', false);
+        select count(*) from public.crm_leads where id = '${deal}';
       `),
     ),
   );
 }
 
-function atribui(p: {
-  como: string | null; // null = service role (MCP / automação)
+function assign(p: {
+  como: string | null;
   organizacao?: string;
   conversa: string;
   para: string | null;
@@ -161,38 +161,38 @@ function atribui(p: {
     p.esperado === undefined || p.esperado === null ? "null" : `'${p.esperado}'`,
     p.trava ? "true" : "false",
   ];
-  // O 8º argumento mora DEPOIS do `p_source_job_id` (7º) — o slot do turno
-  // autônomo, que aqui é sempre nulo.
+
+
   if (p.soSemDono !== undefined) args.push("null", p.soSemDono ? "true" : "false");
 
-  const sessao =
+  const session =
     p.como === null
       ? "set role service_role;"
       : `set role authenticated;\n select set_config('request.jwt.claims', '{"sub":"${p.como}"}', false);`;
-  sql(`${sessao}
+  sql(`${session}
     select public.fn_conversation_assign(${args.join(", ")});`);
 }
 
-function eventosDeAtribuicao(negocio: string): number {
+function eventsOfAssignment(deal: string): number {
   return Number(
     lastLine(
       sql(`select count(*) from public.event_log
             where organization_id = '${ORG}' and event_type = 'lead.assigned'
-              and payload ->> 'lead_id' = '${negocio}';`),
+              and payload ->> 'lead_id' = '${deal}';`),
     ),
   );
 }
 
-function conversaNova(id: string, contato: string, dono: string | null, sessao: string = SESSAO): void {
+function conversationNew(id: string, contact: string, owner: string | null, session: string = SESSION): void {
   sql(`
     insert into public.conversations
       (id, organization_id, contact_id, channel_session_id, status, assigned_to_user_id, assigned_at)
-    values ('${id}', '${ORG}', '${contato}', '${sessao}', '${dono ? "claimed" : "open"}',
-            ${dono ? `'${dono}'` : "null"}, ${dono ? "now()" : "null"});
+    values ('${id}', '${ORG}', '${contact}', '${session}', '${owner ? "claimed" : "open"}',
+            ${owner ? `'${owner}'` : "null"}, ${owner ? "now()" : "null"});
   `);
 }
 
-function negocioNovo(p: {
+function dealNew(p: {
   id: string;
   contato: string;
   dono: string | null;
@@ -207,7 +207,7 @@ function negocioNovo(p: {
     insert into public.crm_leads
       (id, organization_id, pipeline_id, stage_id, title, contact_id, status, lost_reason,
        closed_at, owner_user_id, owner_kind)
-    values ('${p.id}', '${p.organizacao ?? ORG}', '${p.pipeline ?? PIPELINE}', '${p.etapa ?? ETAPA}',
+    values ('${p.id}', '${p.organizacao ?? ORG}', '${p.pipeline ?? PIPELINE}', '${p.etapa ?? STAGE}',
             'Negócio do caso', '${p.contato}', '${status}',
             ${p.motivoDaPerda ? `'${p.motivoDaPerda}'` : "null"},
             ${status === "open" ? "null" : "now()"},
@@ -221,48 +221,48 @@ beforeAll(() => {
       ('${A}', 'acompanha-a@invariant.test'),
       ('${B}', 'acompanha-b@invariant.test'),
       ('${C}', 'acompanha-c@invariant.test'),
-      ('${GESTOR}', 'acompanha-gestor@invariant.test'),
-      ('${FORA}', 'acompanha-fora@invariant.test')
+      ('${MANAGER}', 'acompanha-gestor@invariant.test'),
+      ('${OUT}', 'acompanha-fora@invariant.test')
     on conflict (id) do nothing;
 
     insert into public.organizations (id, slug, legal_name, display_name, settings) values
       ('${ORG}', 'acompanha-o-dono-inv', 'Acompanha Invariant Org', 'Acompanha Inv',
        '{"visibility_mode":"own_and_unassigned"}'::jsonb),
-      ('${OUTRA_ORG}', 'acompanha-o-dono-outra', 'Acompanha Outra Org', 'Acompanha Outra',
+      ('${OTHER_ORG}', 'acompanha-o-dono-outra', 'Acompanha Outra Org', 'Acompanha Outra',
        '{"visibility_mode":"own_and_unassigned"}'::jsonb)
     on conflict (id) do nothing;
 
     update public.organizations
        set settings = coalesce(settings, '{}'::jsonb) || '{"visibility_mode":"own_and_unassigned"}'::jsonb
-     where id in ('${ORG}', '${OUTRA_ORG}');
+     where id in ('${ORG}', '${OTHER_ORG}');
 
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
       ('${A}', '${ORG}', 'agent', now()),
       ('${B}', '${ORG}', 'agent', now()),
       ('${C}', '${ORG}', 'agent', now()),
-      ('${GESTOR}', '${ORG}', 'manager', now()),
-      ('${FORA}', '${OUTRA_ORG}', 'agent', now())
+      ('${MANAGER}', '${ORG}', 'manager', now()),
+      ('${OUT}', '${OTHER_ORG}', 'agent', now())
     on conflict (user_id, organization_id) do update
       set role = excluded.role, revoked_at = null, accepted_at = now();
 
     do $org$ begin
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-        values ('${SESSAO}', '${ORG}', 'acompanha-o-dono-inv', '\\x00'::bytea);
+        values ('${SESSION}', '${ORG}', 'acompanha-o-dono-inv', '\\x00'::bytea);
     exception when unique_violation then null; end $org$;
 
     do $org$ begin
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-        values ('${SESSAO_OUTRA}', '${OUTRA_ORG}', 'acompanha-o-dono-outra', '\\x00'::bytea);
+        values ('${SESSIONOTHER}', '${OTHER_ORG}', 'acompanha-o-dono-outra', '\\x00'::bytea);
     exception when unique_violation then null; end $org$;
 
     insert into public.crm_pipelines (id, organization_id, name, slug) values
       ('${PIPELINE}', '${ORG}', 'Acompanha Invariant', 'acompanha-o-dono-inv'),
-      ('${PIPELINE_OUTRA}', '${OUTRA_ORG}', 'Acompanha Outra', 'acompanha-o-dono-outra')
+      ('${PIPELINEOTHER}', '${OTHER_ORG}', 'Acompanha Outra', 'acompanha-o-dono-outra')
     on conflict (id) do nothing;
 
     insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position) values
-      ('${ETAPA}', '${ORG}', '${PIPELINE}', 'Novo', 'novo-acompanha', 1000),
-      ('${ETAPA_OUTRA}', '${OUTRA_ORG}', '${PIPELINE_OUTRA}', 'Novo', 'novo-acompanha-outra', 1000)
+      ('${STAGE}', '${ORG}', '${PIPELINE}', 'Novo', 'novo-acompanha', 1000),
+      ('${STAGEOTHER}', '${OTHER_ORG}', '${PIPELINEOTHER}', 'Novo', 'novo-acompanha-outra', 1000)
     on conflict (id) do nothing;
 
     insert into public.contacts (id, organization_id, display_name) values
@@ -277,7 +277,7 @@ beforeAll(() => {
       ('${CT.escada}', '${ORG}', 'Contato Escada'),
       ('${CT.cardInvisivel}', '${ORG}', 'Contato Card Invisivel'),
       ('${CT.doisAbertos}', '${ORG}', 'Contato Dois Abertos'),
-      ('${CT.outraOrganizacao}', '${OUTRA_ORG}', 'Contato Outra Organizacao'),
+      ('${CT.outraOrganizacao}', '${OTHER_ORG}', 'Contato Outra Organizacao'),
       ('${CT.gestorTransfere}', '${ORG}', 'Contato Gestor Transfere'),
       ('${CT.filaComDono}', '${ORG}', 'Contato Fila Com Dono'),
       ('${CT.filaLivre}', '${ORG}', 'Contato Fila Livre'),
@@ -291,47 +291,47 @@ beforeAll(() => {
     on conflict (id) do nothing;
 
     insert into public.ai_agents (id, organization_id, name, system_prompt) values
-      ('${AGENTE_IA}', '${ORG}', 'Agente Acompanha O Dono Inv', 'invariante')
+      ('${AGENT_IA}', '${ORG}', 'Agente Acompanha O Dono Inv', 'invariante')
     on conflict (id) do nothing;
 
     insert into public.channel_sessions
       (id, organization_id, provider, waha_session_name, webhook_secret_encrypted, status)
     values
-      ('${SESSAO_DE_A}', '${ORG}', 'waha', 'acompanha-o-dono-numero-a', '\\x00'::bytea, 'WORKING'),
-      ('${SESSAO_DE_B}', '${ORG}', 'waha', 'acompanha-o-dono-numero-b', '\\x00'::bytea, 'WORKING')
+      ('${SESSIONDEA}', '${ORG}', 'waha', 'acompanha-o-dono-numero-a', '\\x00'::bytea, 'WORKING'),
+      ('${SESSIONDEB}', '${ORG}', 'waha', 'acompanha-o-dono-numero-b', '\\x00'::bytea, 'WORKING')
     on conflict (id) do update set status = 'WORKING', archived_at = null, metadata = '{}'::jsonb;
 
     insert into public.channel_routing_policies (id, organization_id, channel_session_id) values
-      ('${POLITICA_DE_A}', '${ORG}', '${SESSAO_DE_A}'),
-      ('${POLITICA_DE_B}', '${ORG}', '${SESSAO_DE_B}')
+      ('${POLICY_OF}', '${ORG}', '${SESSIONDEA}'),
+      ('${POLICY_OF_B}', '${ORG}', '${SESSIONDEB}')
     on conflict (id) do nothing;
 
     insert into public.channel_routing_responsibles (organization_id, policy_id, user_id) values
-      ('${ORG}', '${POLITICA_DE_A}', '${A}'),
-      ('${ORG}', '${POLITICA_DE_B}', '${B}')
+      ('${ORG}', '${POLICY_OF}', '${A}'),
+      ('${ORG}', '${POLICY_OF_B}', '${B}')
     on conflict do nothing;
   `);
 
-  // Caminho 1 — Atendente transfere com `own_and_unassigned`.
-  conversaNova(CONV.atendenteTransfere, CT.atendenteTransfere, A);
-  negocioNovo({ id: NEG.atendenteTransfere, contato: CT.atendenteTransfere, dono: A });
 
-  // Caminho 2 — transferência fora da tela (MCP / chamada direta).
-  conversaNova(CONV.foraDaTela, CT.foraDaTela, A);
-  negocioNovo({ id: NEG.foraDaTela, contato: CT.foraDaTela, dono: A });
+  conversationNew(CONV.atendenteTransfere, CT.atendenteTransfere, A);
+  dealNew({ id: NEG.atendenteTransfere, contato: CT.atendenteTransfere, dono: A });
 
-  // Caminho 3 — Assumir do Inbox: conversa livre, card com quem não atende mais.
-  conversaNova(CONV.assumir, CT.assumir, null);
-  negocioNovo({ id: NEG.assumir, contato: CT.assumir, dono: A });
 
-  // Lado oposto (a) — contato sem negócio aberto: conversa, e nada de card.
-  conversaNova(CONV.semNegocio, CT.semNegocio, A);
+  conversationNew(CONV.foraDaTela, CT.foraDaTela, A);
+  dealNew({ id: NEG.foraDaTela, contato: CT.foraDaTela, dono: A });
 
-  // Lado oposto (b) — negócio GANHO e negócio PERDIDO não são tocados.
-  conversaNova(CONV.ganho, CT.ganho, A);
-  negocioNovo({ id: NEG.ganho, contato: CT.ganho, dono: A, status: "won" });
-  conversaNova(CONV.perdido, CT.perdido, A);
-  negocioNovo({
+
+  conversationNew(CONV.assumir, CT.assumir, null);
+  dealNew({ id: NEG.assumir, contato: CT.assumir, dono: A });
+
+
+  conversationNew(CONV.semNegocio, CT.semNegocio, A);
+
+
+  conversationNew(CONV.ganho, CT.ganho, A);
+  dealNew({ id: NEG.ganho, contato: CT.ganho, dono: A, status: "won" });
+  conversationNew(CONV.perdido, CT.perdido, A);
+  dealNew({
     id: NEG.perdido,
     contato: CT.perdido,
     dono: A,
@@ -339,311 +339,311 @@ beforeAll(() => {
     motivoDaPerda: "requested_by_customer",
   });
 
-  // Lado oposto (d) — "Iniciar conversa": um card com dono e um sem dono.
-  conversaNova(CONV.iniciarComDono, CT.iniciarComDono, null);
-  negocioNovo({ id: NEG.presoNoDono, contato: CT.iniciarComDono, dono: A });
-  conversaNova(CONV.iniciarLivre, CT.iniciarLivre, null);
-  negocioNovo({ id: NEG.livre, contato: CT.iniciarLivre, dono: null });
 
-  // Lado oposto (e) — o card é do C, e A (own_and_unassigned) não o enxerga.
-  conversaNova(CONV.cardInvisivel, CT.cardInvisivel, A);
-  negocioNovo({ id: NEG.doColega, contato: CT.cardInvisivel, dono: C });
+  conversationNew(CONV.iniciarComDono, CT.iniciarComDono, null);
+  dealNew({ id: NEG.presoNoDono, contato: CT.iniciarComDono, dono: A });
+  conversationNew(CONV.iniciarLivre, CT.iniciarLivre, null);
+  dealNew({ id: NEG.livre, contato: CT.iniciarLivre, dono: null });
 
-  // Caminho 4 da issue (decisão de produto) — dois abertos: nada é tocado.
-  conversaNova(CONV.doisAbertos, CT.doisAbertos, A);
-  negocioNovo({ id: NEG.doisAbertosA, contato: CT.doisAbertos, dono: A });
-  negocioNovo({ id: NEG.doisAbertosB, contato: CT.doisAbertos, dono: null });
 
-  // Lado oposto (c) — a outra organização, com o MESMO cenário.
+  conversationNew(CONV.cardInvisivel, CT.cardInvisivel, A);
+  dealNew({ id: NEG.doColega, contato: CT.cardInvisivel, dono: C });
+
+
+  conversationNew(CONV.doisAbertos, CT.doisAbertos, A);
+  dealNew({ id: NEG.doisAbertosA, contato: CT.doisAbertos, dono: A });
+  dealNew({ id: NEG.doisAbertosB, contato: CT.doisAbertos, dono: null });
+
+
   sql(`
     insert into public.conversations
       (id, organization_id, contact_id, channel_session_id, status, assigned_to_user_id, assigned_at)
-    values ('${CONV.outraOrganizacao}', '${OUTRA_ORG}', '${CT.outraOrganizacao}', '${SESSAO_OUTRA}',
-            'claimed', '${FORA}', now());
+    values ('${CONV.outraOrganizacao}', '${OTHER_ORG}', '${CT.outraOrganizacao}', '${SESSIONOTHER}',
+            'claimed', '${OUT}', now());
 
     insert into public.crm_leads
       (id, organization_id, pipeline_id, stage_id, title, contact_id, status, owner_user_id, owner_kind)
-    values ('${NEG.outraOrganizacao}', '${OUTRA_ORG}', '${PIPELINE_OUTRA}', '${ETAPA_OUTRA}',
-            'Negócio da outra organização', '${CT.outraOrganizacao}', 'open', '${FORA}', 'user');
+    values ('${NEG.outraOrganizacao}', '${OTHER_ORG}', '${PIPELINEOTHER}', '${STAGEOTHER}',
+            'Negócio da outra organização', '${CT.outraOrganizacao}', 'open', '${OUT}', 'user');
   `);
 
-  // Gestor transfere: o card de A vai para B.
-  conversaNova(CONV.gestorTransfere, CT.gestorTransfere, A);
-  negocioNovo({ id: NEG.gestorTransfere, contato: CT.gestorTransfere, dono: A });
 
-  // Fila automática: um card com dono e um sem dono.
-  conversaNova(CONV.filaComDono, CT.filaComDono, null);
-  negocioNovo({ id: NEG.filaComDono, contato: CT.filaComDono, dono: A });
-  conversaNova(CONV.filaLivre, CT.filaLivre, null);
-  negocioNovo({ id: NEG.filaLivre, contato: CT.filaLivre, dono: null });
+  conversationNew(CONV.gestorTransfere, CT.gestorTransfere, A);
+  dealNew({ id: NEG.gestorTransfere, contato: CT.gestorTransfere, dono: A });
 
-  // Transferir conversa SEM dono: o card do C, que A não enxerga, fica.
-  conversaNova(CONV.transfereSemDono, CT.transfereSemDono, null);
-  negocioNovo({ id: NEG.transfereSemDono, contato: CT.transfereSemDono, dono: C });
 
-  // A conversa que continua (#3732): o contato está no número de A e já tem
-  // conversa no número de B, parada (IA silenciada, para ser adotada).
-  conversaNova(CONV.continuaNoNumeroDeA, CT.continua, null, SESSAO_DE_A);
-  conversaNova(CONV.continuaNoNumeroDeB, CT.continua, null, SESSAO_DE_B);
+  conversationNew(CONV.filaComDono, CT.filaComDono, null);
+  dealNew({ id: NEG.filaComDono, contato: CT.filaComDono, dono: A });
+  conversationNew(CONV.filaLivre, CT.filaLivre, null);
+  dealNew({ id: NEG.filaLivre, contato: CT.filaLivre, dono: null });
+
+
+  conversationNew(CONV.transfereSemDono, CT.transfereSemDono, null);
+  dealNew({ id: NEG.transfereSemDono, contato: CT.transfereSemDono, dono: C });
+
+
+
+  conversationNew(CONV.continuaNoNumeroDeA, CT.continua, null, SESSIONDEA);
+  conversationNew(CONV.continuaNoNumeroDeB, CT.continua, null, SESSIONDEB);
   sql(`update public.conversations set bot_silenced_until = now() + interval '1 day'
         where id = '${CONV.continuaNoNumeroDeB}';`);
-  negocioNovo({ id: NEG.continua, contato: CT.continua, dono: A });
+  dealNew({ id: NEG.continua, contato: CT.continua, dono: A });
 
-  // O card de um agente de IA: tem responsável, ainda que não seja pessoa.
-  conversaNova(CONV.daIa, CT.daIa, null);
+
+  conversationNew(CONV.daIa, CT.daIa, null);
   sql(`
     insert into public.crm_leads
       (id, organization_id, pipeline_id, stage_id, title, contact_id, status, owner_agent_id, owner_kind)
-    values ('${NEG.daIa}', '${ORG}', '${PIPELINE}', '${ETAPA}', 'Negócio da IA', '${CT.daIa}', 'open',
-            '${AGENTE_IA}', 'ai');
+    values ('${NEG.daIa}', '${ORG}', '${PIPELINE}', '${STAGE}', 'Negócio da IA', '${CT.daIa}', 'open',
+            '${AGENT_IA}', 'ai');
   `);
 
-  // A carteira de A, com a conversa e o negócio de A: a troca de carteira
-  // para C passa a conversa (porta única, 'transfer', sem sessão).
-  conversaNova(CONV.carteira, CT.carteira, A);
-  negocioNovo({ id: NEG.carteira, contato: CT.carteira, dono: A });
+
+
+  conversationNew(CONV.carteira, CT.carteira, A);
+  dealNew({ id: NEG.carteira, contato: CT.carteira, dono: A });
   sql(`set role service_role;
     select public.fn_definir_carteira_do_cliente('${ORG}', null, '${CT.carteira}', '${A}', 'automacao');`);
 
-  // A passagem de conversas: a conversa e o negócio são de B.
-  conversaNova(CONV.passagem, CT.passagem, B);
-  negocioNovo({ id: NEG.passagem, contato: CT.passagem, dono: B });
 
-  // A mesma passagem, com o único negócio aberto do contato sem responsável.
-  conversaNova(CONV.passagemLivre, CT.passagemLivre, B);
-  negocioNovo({ id: NEG.passagemLivre, contato: CT.passagemLivre, dono: null });
+  conversationNew(CONV.passagem, CT.passagem, B);
+  dealNew({ id: NEG.passagem, contato: CT.passagem, dono: B });
 
-  // A escada A→B→C.
-  conversaNova(CONV.escada, CT.escada, A);
-  negocioNovo({ id: NEG.escada, contato: CT.escada, dono: A });
 
-  // #4371 controle — o A é dono do CARD, mas a conversa é do B.
-  conversaNova(CONV.conversaDoColega, CT.conversaDoColega, B);
-  negocioNovo({ id: NEG.conversaDoColega, contato: CT.conversaDoColega, dono: A });
+  conversationNew(CONV.passagemLivre, CT.passagemLivre, B);
+  dealNew({ id: NEG.passagemLivre, contato: CT.passagemLivre, dono: null });
+
+
+  conversationNew(CONV.escada, CT.escada, A);
+  dealNew({ id: NEG.escada, contato: CT.escada, dono: A });
+
+
+  conversationNew(CONV.conversaDoColega, CT.conversaDoColega, B);
+  dealNew({ id: NEG.conversaDoColega, contato: CT.conversaDoColega, dono: A });
 });
 
 afterAll(() => {
   sql(`
-    delete from public.event_log where organization_id in ('${ORG}', '${OUTRA_ORG}');
-    delete from public.conversation_assignment_events where organization_id in ('${ORG}', '${OUTRA_ORG}');
-    delete from public.conversations where organization_id in ('${ORG}', '${OUTRA_ORG}');
-    delete from public.crm_leads where organization_id in ('${ORG}', '${OUTRA_ORG}');
+    delete from public.event_log where organization_id in ('${ORG}', '${OTHER_ORG}');
+    delete from public.conversation_assignment_events where organization_id in ('${ORG}', '${OTHER_ORG}');
+    delete from public.conversations where organization_id in ('${ORG}', '${OTHER_ORG}');
+    delete from public.crm_leads where organization_id in ('${ORG}', '${OTHER_ORG}');
     delete from public.ai_agents where organization_id = '${ORG}';
     delete from public.channel_routing_responsibles where organization_id = '${ORG}';
     delete from public.channel_routing_policies where organization_id = '${ORG}';
-    delete from public.channel_sessions where organization_id in ('${ORG}', '${OUTRA_ORG}');
-    delete from public.crm_stages where organization_id in ('${ORG}', '${OUTRA_ORG}');
-    delete from public.crm_pipelines where organization_id in ('${ORG}', '${OUTRA_ORG}');
-    delete from public.contacts where organization_id in ('${ORG}', '${OUTRA_ORG}');
-    delete from public.user_organizations where organization_id in ('${ORG}', '${OUTRA_ORG}');
-    delete from public.organizations where id in ('${ORG}', '${OUTRA_ORG}');
-    delete from auth.users where id in ('${A}', '${B}', '${C}', '${GESTOR}', '${FORA}');
+    delete from public.channel_sessions where organization_id in ('${ORG}', '${OTHER_ORG}');
+    delete from public.crm_stages where organization_id in ('${ORG}', '${OTHER_ORG}');
+    delete from public.crm_pipelines where organization_id in ('${ORG}', '${OTHER_ORG}');
+    delete from public.contacts where organization_id in ('${ORG}', '${OTHER_ORG}');
+    delete from public.user_organizations where organization_id in ('${ORG}', '${OTHER_ORG}');
+    delete from public.organizations where id in ('${ORG}', '${OTHER_ORG}');
+    delete from auth.users where id in ('${A}', '${B}', '${C}', '${MANAGER}', '${OUT}');
   `);
 });
 
-describe("#4019 — o negócio aberto acompanha o dono da conversa", () => {
+describe("#4019 — the open deal follows the owner of the conversation", () => {
   it("caminho 1: atendente transfere em own_and_unassigned — #4371/#4312: o DONO do card transfere e o card vai junto", () => {
-    expect(donoDaConversa(CONV.atendenteTransfere)).toBe(A);
-    expect(donoDoNegocio(NEG.atendenteTransfere)).toBe(A);
+    expect(ownerOfConversation(CONV.atendenteTransfere)).toBe(A);
+    expect(ownerOfDeal(NEG.atendenteTransfere)).toBe(A);
 
-    atribui({ como: A, conversa: CONV.atendenteTransfere, para: B });
+    assign({ como: A, conversa: CONV.atendenteTransfere, para: B });
 
-    const evento = lastLine(
+    const event = lastLine(
       sql(`select from_user_id::text || '>' || to_user_id::text
              from public.conversation_assignment_events
             where conversation_id = '${CONV.atendenteTransfere}' and reason = 'transfer'
             order by created_at desc limit 1;`),
     );
-    expect(evento).toBe(`${A}>${B}`);
-    expect(donoDaConversa(CONV.atendenteTransfere)).toBe(B);
-    expect(donoDoNegocio(NEG.atendenteTransfere)).toBe(B);
+    expect(event).toBe(`${A}>${B}`);
+    expect(ownerOfConversation(CONV.atendenteTransfere)).toBe(B);
+    expect(ownerOfDeal(NEG.atendenteTransfere)).toBe(B);
   });
 
-  it("#4371 controle: ser dono do CARD não abre a conversa de um colega", () => {
-    expect(quantosEnxerga(A, NEG.conversaDoColega)).toBe(1);
+  it("#4371 control: being a CARD owner does not open a colleague's conversation", () => {
+    expect(howManySees(A, NEG.conversaDoColega)).toBe(1);
 
-    atribui({ como: A, conversa: CONV.conversaDoColega, para: C });
+    assign({ como: A, conversa: CONV.conversaDoColega, para: C });
 
-    expect(donoDaConversa(CONV.conversaDoColega)).toBe(B);
-    expect(donoDoNegocio(NEG.conversaDoColega)).toBe(A);
+    expect(ownerOfConversation(CONV.conversaDoColega)).toBe(B);
+    expect(ownerOfDeal(NEG.conversaDoColega)).toBe(A);
   });
 
-  it("caminho 1, gestor: quem pode entregar o card transfere e o card vai junto", () => {
-    expect(donoDoNegocio(NEG.gestorTransfere)).toBe(A);
+  it("path 1, manager: whoever can deliver the card transfers it and the card goes with it", () => {
+    expect(ownerOfDeal(NEG.gestorTransfere)).toBe(A);
 
-    atribui({ como: GESTOR, conversa: CONV.gestorTransfere, para: B });
+    assign({ como: MANAGER, conversa: CONV.gestorTransfere, para: B });
 
-    expect(donoDaConversa(CONV.gestorTransfere)).toBe(B);
-    expect(donoDoNegocio(NEG.gestorTransfere)).toBe(B);
+    expect(ownerOfConversation(CONV.gestorTransfere)).toBe(B);
+    expect(ownerOfDeal(NEG.gestorTransfere)).toBe(B);
   });
 
-  it("caminho 2: transferência fora da tela (service role, como o MCP) leva o card", () => {
-    expect(donoDoNegocio(NEG.foraDaTela)).toBe(A);
+  it("path 2: off-screen transfer (service role, like MCP) takes the card", () => {
+    expect(ownerOfDeal(NEG.foraDaTela)).toBe(A);
 
-    atribui({ como: null, conversa: CONV.foraDaTela, para: B });
+    assign({ como: null, conversa: CONV.foraDaTela, para: B });
 
-    expect(donoDaConversa(CONV.foraDaTela)).toBe(B);
-    expect(donoDoNegocio(NEG.foraDaTela)).toBe(B);
+    expect(ownerOfConversation(CONV.foraDaTela)).toBe(B);
+    expect(ownerOfDeal(NEG.foraDaTela)).toBe(B);
   });
 
-  it("caminho 3: Assumir do Inbox não tira o card de um colega", () => {
-    expect(donoDaConversa(CONV.assumir)).toBe("SEM_DONO");
-    expect(donoDoNegocio(NEG.assumir)).toBe(A);
+  it("Path 3: Taking over from Inbox does not remove a colleague's card", () => {
+    expect(ownerOfConversation(CONV.assumir)).toBe("SEM_DONO");
+    expect(ownerOfDeal(NEG.assumir)).toBe(A);
 
-    atribui({ como: B, conversa: CONV.assumir, para: B, motivo: "claim", esperado: null, trava: true });
+    assign({ como: B, conversa: CONV.assumir, para: B, motivo: "claim", esperado: null, trava: true });
 
-    expect(donoDaConversa(CONV.assumir)).toBe(B);
-    // Doc 178 (B): Assumir só dá dono a negócio SEM responsável.
-    expect(donoDoNegocio(NEG.assumir)).toBe(A);
+    expect(ownerOfConversation(CONV.assumir)).toBe(B);
+
+    expect(ownerOfDeal(NEG.assumir)).toBe(A);
   });
 
-  it("fila automática (servidor, 'routing'): só preenche card sem dono, nunca tira de colega", () => {
-    atribui({ como: null, conversa: CONV.filaComDono, para: B, motivo: "routing" });
-    atribui({ como: null, conversa: CONV.filaLivre, para: B, motivo: "routing" });
+  it("automatic queue (server, 'routing'): only fills card without owner, never takes from colleague", () => {
+    assign({ como: null, conversa: CONV.filaComDono, para: B, motivo: "routing" });
+    assign({ como: null, conversa: CONV.filaLivre, para: B, motivo: "routing" });
 
-    expect(donoDaConversa(CONV.filaComDono)).toBe(B);
-    expect(donoDoNegocio(NEG.filaComDono)).toBe(A);
-    expect(donoDaConversa(CONV.filaLivre)).toBe(B);
-    expect(donoDoNegocio(NEG.filaLivre)).toBe(B);
+    expect(ownerOfConversation(CONV.filaComDono)).toBe(B);
+    expect(ownerOfDeal(NEG.filaComDono)).toBe(A);
+    expect(ownerOfConversation(CONV.filaLivre)).toBe(B);
+    expect(ownerOfDeal(NEG.filaLivre)).toBe(B);
 
-    // Card de agente de IA também tem responsável: a fila não o toma.
-    atribui({ como: null, conversa: CONV.daIa, para: B, motivo: "routing" });
-    expect(donoDaConversa(CONV.daIa)).toBe(B);
+
+    assign({ como: null, conversa: CONV.daIa, para: B, motivo: "routing" });
+    expect(ownerOfConversation(CONV.daIa)).toBe(B);
     expect(
       lastLine(sql(`select coalesce(owner_agent_id::text, 'SEM_DONO') || '|' || coalesce(owner_user_id::text, 'SEM_DONO')
                       from public.crm_leads where id = '${NEG.daIa}';`)),
-    ).toBe(`${AGENTE_IA}|SEM_DONO`);
+    ).toBe(`${AGENT_IA}|SEM_DONO`);
   });
 
-  it("a conversa que continua no número do dono novo não leva o card que a fila não levaria", () => {
-    atribui({ como: null, conversa: CONV.continuaNoNumeroDeA, para: B, motivo: "routing" });
+  it("the conversation that continues on the new owner's number does not take the card that the queue would not take", () => {
+    assign({ como: null, conversa: CONV.continuaNoNumeroDeA, para: B, motivo: "routing" });
 
-    // A conversa do número de B foi adotada pela chamada interna ('transfer')…
-    expect(donoDaConversa(CONV.continuaNoNumeroDeB)).toBe(B);
-    expect(donoDaConversa(CONV.continuaNoNumeroDeA)).toBe(B);
-    // …e o card do colega ficou: a chamada interna herda a régua da de fora.
-    expect(donoDoNegocio(NEG.continua)).toBe(A);
+
+    expect(ownerOfConversation(CONV.continuaNoNumeroDeB)).toBe(B);
+    expect(ownerOfConversation(CONV.continuaNoNumeroDeA)).toBe(B);
+
+    expect(ownerOfDeal(NEG.continua)).toBe(A);
   });
 
-  it("lado oposto (a): contato sem negócio aberto não ganha card criado", () => {
-    atribui({ como: A, conversa: CONV.semNegocio, para: B });
+  it("opposite side: contact without an open deal does not gain a created card", () => {
+    assign({ como: A, conversa: CONV.semNegocio, para: B });
 
-    expect(donoDaConversa(CONV.semNegocio)).toBe(B);
-    expect(quantosNegocios(CT.semNegocio)).toBe(0);
+    expect(ownerOfConversation(CONV.semNegocio)).toBe(B);
+    expect(howManyDeals(CT.semNegocio)).toBe(0);
   });
 
-  it("lado oposto (b): negócio GANHO e PERDIDO não são tocados", () => {
-    atribui({ como: A, conversa: CONV.ganho, para: B });
-    atribui({ como: A, conversa: CONV.perdido, para: B });
+  it("opposite side (b): WON and LOST deals are not touched", () => {
+    assign({ como: A, conversa: CONV.ganho, para: B });
+    assign({ como: A, conversa: CONV.perdido, para: B });
 
-    expect(donoDaConversa(CONV.ganho)).toBe(B);
-    expect(donoDaConversa(CONV.perdido)).toBe(B);
-    expect(donoDoNegocio(NEG.ganho)).toBe(A);
-    expect(donoDoNegocio(NEG.perdido)).toBe(A);
+    expect(ownerOfConversation(CONV.ganho)).toBe(B);
+    expect(ownerOfConversation(CONV.perdido)).toBe(B);
+    expect(ownerOfDeal(NEG.ganho)).toBe(A);
+    expect(ownerOfDeal(NEG.perdido)).toBe(A);
     expect(lastLine(sql(`select status from public.crm_leads where id = '${NEG.ganho}';`))).toBe("won");
     expect(lastLine(sql(`select status from public.crm_leads where id = '${NEG.perdido}';`))).toBe("lost");
   });
 
-  it("lado oposto (d): Iniciar conversa só preenche card SEM responsável", () => {
-    // Um único negócio aberto, COM dono: nada é escrito.
-    atribui({ como: B, conversa: CONV.iniciarComDono, para: B, motivo: "claim", esperado: null, trava: true, soSemDono: true });
-    expect(donoDaConversa(CONV.iniciarComDono)).toBe(B);
-    expect(donoDoNegocio(NEG.presoNoDono)).toBe(A);
+  it("opposite side (d): Starting a conversation only fills the card WITHOUT the person responsible", () => {
 
-    // Um único negócio aberto, SEM dono: o dono é preenchido.
-    atribui({ como: B, conversa: CONV.iniciarLivre, para: B, motivo: "claim", esperado: null, trava: true, soSemDono: true });
-    expect(donoDaConversa(CONV.iniciarLivre)).toBe(B);
-    expect(donoDoNegocio(NEG.livre)).toBe(B);
+    assign({ como: B, conversa: CONV.iniciarComDono, para: B, motivo: "claim", esperado: null, trava: true, soSemDono: true });
+    expect(ownerOfConversation(CONV.iniciarComDono)).toBe(B);
+    expect(ownerOfDeal(NEG.presoNoDono)).toBe(A);
+
+
+    assign({ como: B, conversa: CONV.iniciarLivre, para: B, motivo: "claim", esperado: null, trava: true, soSemDono: true });
+    expect(ownerOfConversation(CONV.iniciarLivre)).toBe(B);
+    expect(ownerOfDeal(NEG.livre)).toBe(B);
   });
 
-  it("lado oposto (e): quem recebe passa a ver o card; o terceiro continua sem vê-lo", () => {
-    // Depois do caminho 1 do gestor (B é o dono): B enxerga, C não.
-    expect(donoDoNegocio(NEG.gestorTransfere)).toBe(B);
-    expect(quantosEnxerga(B, NEG.gestorTransfere)).toBe(1);
-    expect(quantosEnxerga(C, NEG.gestorTransfere)).toBe(0);
+  it("opposite side (e): whoever receives it now sees the card; the third still doesn't see him", () => {
 
-    // #4371 controle: o card de um COLEGA que o chamador não enxerga continua
-    // sem se mover — a exceção do dono do card não vale para quem não é dono.
-    expect(quantosEnxerga(A, NEG.doColega)).toBe(0);
-    atribui({ como: A, conversa: CONV.cardInvisivel, para: B });
+    expect(ownerOfDeal(NEG.gestorTransfere)).toBe(B);
+    expect(howManySees(B, NEG.gestorTransfere)).toBe(1);
+    expect(howManySees(C, NEG.gestorTransfere)).toBe(0);
 
-    expect(donoDaConversa(CONV.cardInvisivel)).toBe(B);
-    expect(donoDoNegocio(NEG.doColega)).toBe(C);
 
-    // A mesma conta vale para a conversa que estava SEM dono.
-    expect(quantosEnxerga(A, NEG.transfereSemDono)).toBe(0);
-    atribui({ como: A, conversa: CONV.transfereSemDono, para: B });
 
-    expect(donoDaConversa(CONV.transfereSemDono)).toBe(B);
-    expect(donoDoNegocio(NEG.transfereSemDono)).toBe(C);
+    expect(howManySees(A, NEG.doColega)).toBe(0);
+    assign({ como: A, conversa: CONV.cardInvisivel, para: B });
+
+    expect(ownerOfConversation(CONV.cardInvisivel)).toBe(B);
+    expect(ownerOfDeal(NEG.doColega)).toBe(C);
+
+
+    expect(howManySees(A, NEG.transfereSemDono)).toBe(0);
+    assign({ como: A, conversa: CONV.transfereSemDono, para: B });
+
+    expect(ownerOfConversation(CONV.transfereSemDono)).toBe(B);
+    expect(ownerOfDeal(NEG.transfereSemDono)).toBe(C);
   });
 
-  it("lado oposto (c): outra organização não é tocada", () => {
-    expect(donoDoNegocio(NEG.outraOrganizacao)).toBe(FORA);
+  it("opposite side (c): other organization is not touched", () => {
+    expect(ownerOfDeal(NEG.outraOrganizacao)).toBe(OUT);
 
-    atribui({ como: null, organizacao: OUTRA_ORG, conversa: CONV.atendenteTransfere, para: FORA });
+    assign({ como: null, organizacao: OTHER_ORG, conversa: CONV.atendenteTransfere, para: OUT });
 
-    expect(donoDoNegocio(NEG.outraOrganizacao)).toBe(FORA);
-    expect(donoDaConversa(CONV.atendenteTransfere)).toBe(B);
+    expect(ownerOfDeal(NEG.outraOrganizacao)).toBe(OUT);
+    expect(ownerOfConversation(CONV.atendenteTransfere)).toBe(B);
     expect(
-      Number(lastLine(sql(`select count(*) from public.conversation_assignment_events where organization_id = '${OUTRA_ORG}';`))),
+      Number(lastLine(sql(`select count(*) from public.conversation_assignment_events where organization_id = '${OTHER_ORG}';`))),
     ).toBe(0);
   });
 
-  it("A→B→C: o card termina em C, sozinho, e sem lead.assigned a mais", () => {
-    atribui({ como: null, conversa: CONV.escada, para: B });
-    expect(donoDoNegocio(NEG.escada)).toBe(B);
+  it("A→B→C: the card ends in C, alone, and without an additional lead.assigned", () => {
+    assign({ como: null, conversa: CONV.escada, para: B });
+    expect(ownerOfDeal(NEG.escada)).toBe(B);
 
-    atribui({ como: null, conversa: CONV.escada, para: C });
-    expect(donoDoNegocio(NEG.escada)).toBe(C);
-    expect(donoDaConversa(CONV.escada)).toBe(C);
-    expect(quantosNegocios(CT.escada)).toBe(1);
+    assign({ como: null, conversa: CONV.escada, para: C });
+    expect(ownerOfDeal(NEG.escada)).toBe(C);
+    expect(ownerOfConversation(CONV.escada)).toBe(C);
+    expect(howManyDeals(CT.escada)).toBe(1);
 
-    const eventos = eventosDeAtribuicao(NEG.escada);
-    expect(eventos).toBe(2); // A→B e B→C
+    const events = eventsOfAssignment(NEG.escada);
+    expect(events).toBe(2);
 
-    // Repetir o dono atual não escreve no card: nenhum fato novo.
-    atribui({ como: null, conversa: CONV.escada, para: C });
-    expect(eventosDeAtribuicao(NEG.escada)).toBe(eventos);
-    expect(donoDoNegocio(NEG.escada)).toBe(C);
+
+    assign({ como: null, conversa: CONV.escada, para: C });
+    expect(eventsOfAssignment(NEG.escada)).toBe(events);
+    expect(ownerOfDeal(NEG.escada)).toBe(C);
   });
 
-  it("a troca de carteira passa a conversa e NÃO leva o negócio que já tem dono (#2591)", () => {
-    expect(donoDaConversa(CONV.carteira)).toBe(A);
+  it("changing wallets passes the conversation and DOES NOT take the business that already has an owner (#2591)", () => {
+    expect(ownerOfConversation(CONV.carteira)).toBe(A);
 
     sql(`set role service_role;
       select public.fn_definir_carteira_do_cliente('${ORG}', null, '${CT.carteira}', '${C}', 'automacao');`);
 
-    expect(donoDaConversa(CONV.carteira)).toBe(C);
-    expect(donoDoNegocio(NEG.carteira)).toBe(A);
+    expect(ownerOfConversation(CONV.carteira)).toBe(C);
+    expect(ownerOfDeal(NEG.carteira)).toBe(A);
   });
 
-  it("a passagem das conversas do contato NÃO leva o negócio que já tem dono", () => {
+  it("the passage of the contact's conversations DOES NOT take the business that already has an owner", () => {
     const movidas = lastLine(
       sql(`set role service_role;
         select public.fn_passar_conversas_do_contato('${ORG}', '${CT.passagem}', '${C}');`),
     );
 
     expect(movidas).toBe("1");
-    expect(donoDaConversa(CONV.passagem)).toBe(C);
-    expect(donoDoNegocio(NEG.passagem)).toBe(B);
+    expect(ownerOfConversation(CONV.passagem)).toBe(C);
+    expect(ownerOfDeal(NEG.passagem)).toBe(B);
   });
 
-  it("a passagem das conversas do contato preenche o único negócio aberto sem responsável", () => {
-    expect(donoDoNegocio(NEG.passagemLivre)).toBe("SEM_DONO");
+  it("the passage of the contact's conversations fills the only open business without responsible", () => {
+    expect(ownerOfDeal(NEG.passagemLivre)).toBe("SEM_DONO");
 
     sql(`set role service_role;
       select public.fn_passar_conversas_do_contato('${ORG}', '${CT.passagemLivre}', '${C}');`);
 
-    expect(donoDaConversa(CONV.passagemLivre)).toBe(C);
-    expect(donoDoNegocio(NEG.passagemLivre)).toBe(C);
+    expect(ownerOfConversation(CONV.passagemLivre)).toBe(C);
+    expect(ownerOfDeal(NEG.passagemLivre)).toBe(C);
   });
 
-  it("caminho 4 (decisão de produto): com DOIS negócios abertos, nada é tocado", () => {
-    atribui({ como: A, conversa: CONV.doisAbertos, para: B });
+  it("path 4 (product decision): with TWO deals open, nothing is touched", () => {
+    assign({ como: A, conversa: CONV.doisAbertos, para: B });
 
-    expect(donoDaConversa(CONV.doisAbertos)).toBe(B);
-    expect(donoDoNegocio(NEG.doisAbertosA)).toBe(A);
-    expect(donoDoNegocio(NEG.doisAbertosB)).toBe("SEM_DONO");
+    expect(ownerOfConversation(CONV.doisAbertos)).toBe(B);
+    expect(ownerOfDeal(NEG.doisAbertosA)).toBe(A);
+    expect(ownerOfDeal(NEG.doisAbertosB)).toBe("SEM_DONO");
   });
 });

@@ -5,56 +5,56 @@ import { describe, expect, it } from "vitest";
 
 import { soChavesAlteradas } from "@/lib/leads/custom-fields-so-diff";
 
-const CARREGADO = { orcamento: "3000", prazo: "15 dias" };
+const LOADED = { orcamento: "3000", prazo: "15 dias" };
 
-describe("soChavesAlteradas — só o que a pessoa alterou", () => {
-  it("a chave alterada vai no payload, com o valor novo", () => {
-    const payload = soChavesAlteradas(CARREGADO, { ...CARREGADO, orcamento: "5000" });
+describe("soChavesAlteradas — only what the person changed", () => {
+  it("the changed key goes in the payload, with the new value", () => {
+    const payload = soChavesAlteradas(LOADED, { ...LOADED, orcamento: "5000" });
     expect(payload.orcamento).toBe("5000");
   });
 
-  it("a chave intocada fica FORA do payload", () => {
-    // Hoje (sem o conserto) o payload é o objeto inteiro: `orcamento` viaja
-    // sem ninguém tê-lo mexido e devolve ao valor velho quem mudou por fora.
-    const payload = soChavesAlteradas(CARREGADO, { ...CARREGADO, prazo: "30 days" });
+  it("the untouched key is OUTSIDE the payload", () => {
+
+
+    const payload = soChavesAlteradas(LOADED, { ...LOADED, prazo: "30 days" });
     expect(payload).toEqual({ prazo: "30 days" });
   });
 
-  it("limpar um valor preenchido é transmitido: chave presente com string vazia", () => {
-    const payload = soChavesAlteradas(CARREGADO, { ...CARREGADO, prazo: "" });
+  it("clear a filled value is passed: key present with empty string", () => {
+    const payload = soChavesAlteradas(LOADED, { ...LOADED, prazo: "" });
     expect(payload).toHaveProperty("prazo", "");
   });
 
-  it("campo que ainda não existia é transmitido", () => {
-    const payload = soChavesAlteradas(CARREGADO, { ...CARREGADO, entrega: "15 dias" });
+  it("field that did not yet exist is transmitted", () => {
+    const payload = soChavesAlteradas(LOADED, { ...LOADED, entrega: "15 dias" });
     expect(payload).toHaveProperty("entrega", "15 dias");
   });
 
-  it("sem nenhuma alteração o payload é vazio", () => {
-    expect(soChavesAlteradas(CARREGADO, { ...CARREGADO })).toEqual({});
+  it("without any changes the payload is empty", () => {
+    expect(soChavesAlteradas(LOADED, { ...LOADED })).toEqual({});
     expect(soChavesAlteradas(undefined, undefined)).toEqual({});
   });
 
-  it("dois salvos concorrentes sobre chaves diferentes não se apagam", () => {
-    const payloadA = soChavesAlteradas(CARREGADO, { ...CARREGADO, orcamento: "5000" });
-    const payloadB = soChavesAlteradas(CARREGADO, { ...CARREGADO, prazo: "30 days" });
-    const gravado = { ...CARREGADO, ...payloadA, ...payloadB };
-    expect(gravado).toEqual({ orcamento: "5000", prazo: "30 days" });
+  it("two competing salvos on different keys do not erase each other", () => {
+    const payloadLocal = soChavesAlteradas(LOADED, { ...LOADED, orcamento: "5000" });
+    const payloadB = soChavesAlteradas(LOADED, { ...LOADED, prazo: "30 days" });
+    const recorded = { ...LOADED, ...payloadLocal, ...payloadB };
+    expect(recorded).toEqual({ orcamento: "5000", prazo: "30 days" });
   });
 });
 
-describe("fiação — os dois componentes montam o patch pelo diff", () => {
-  const ARQUIVOS = [
+describe("wiring — the two components assemble the patch via diff", () => {
+  const FILES = [
     "components/kanban/LeadFieldsForm.tsx",
     "components/inbox/CRMSidePanel.tsx",
   ];
 
-  for (const arquivo of ARQUIVOS) {
-    it(`${arquivo} passa o custom_fields pelo diff`, () => {
-      const fonte = readFileSync(join(process.cwd(), arquivo), "utf8");
-      expect(fonte, `${arquivo} não chama soChavesAlteradas`).toMatch(/soChavesAlteradas\(/);
-      // O corpo do defeito: o objeto carregado indo para o patch inteiro.
-      expect(fonte, `${arquivo} ainda envia o objeto carregado`).not.toMatch(
+  for (const file of FILES) {
+    it(`${file} passes custom_fields through diff`, () => {
+      const source = readFileSync(join(process.cwd(), file), "utf8");
+      expect(source, `${file} não chama soChavesAlteradas`).toMatch(/soChavesAlteradas\(/);
+
+      expect(source, `${file} ainda envia o objeto carregado`).not.toMatch(
         /custom_fields:\s*customFields\b/,
       );
     });

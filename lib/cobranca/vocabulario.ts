@@ -1,7 +1,3 @@
-/**
- * O VOCABULÁRIO DA COBRANÇA DO REVENDEDOR: o lado TypeScript dos CHECKs de
- * `cobranca_planos` e `cobranca_assinaturas` (migration 0583;
- */
 
 export const ESTADOS_DA_ASSINATURA = ["trial", "ativa", "em_atraso", "cancelada"] as const;
 export type EstadoDaAssinatura = (typeof ESTADOS_DA_ASSINATURA)[number];
@@ -15,12 +11,7 @@ export type Modo = (typeof MODOS)[number];
 export const INTERVALOS = ["mes", "ano"] as const;
 export type Intervalo = (typeof INTERVALOS)[number];
 
-/**
- * A moeda do plano (migration 9332). A Stripe cobra em qualquer uma; o Asaas
- * não tem moeda e só serve BRL, e o boleto da Stripe também é só BRL.
- */
 export const MOEDAS = ["BRL", "USD", "EUR"] as const;
-/** As moedas que o Asaas cobra: plano fora delas é recusado na rota e no adaptador. */
 export const MOEDAS_DO_ASAAS: readonly Moeda[] = ["BRL"];
 export type Moeda = (typeof MOEDAS)[number];
 
@@ -35,16 +26,9 @@ export const ERROS_DE_LEITURA = [
 ] as const;
 export type ErroDeLeitura = (typeof ERROS_DE_LEITURA)[number];
 
-/**
- * O RECURSO DO PLANO é uma DECLARAÇÃO, não um nome solto: ela diz onde o teto é
- * guardado (`cobranca_planos.<coluna>`), qual é o piso do CHECK (`minimo`) e …
- */
 export interface DeclaracaoDeRecurso {
-  /** Coluna de `cobranca_planos` que guarda o teto; `null` na linha = sem limite. */
   readonly coluna: string;
-  /** Piso do CHECK do banco — o schema zod usa o MESMO número, não uma cópia. */
   readonly minimo: number;
-  /** Como a tela de planos chama o recurso. */
   readonly rotulo: string;
 }
 
@@ -54,10 +38,6 @@ export const RECURSOS = {
   ia_usd_cents: { coluna: "teto_ia_usd_cents", minimo: 100, rotulo: "AI" },
 } as const satisfies Record<string, DeclaracaoDeRecurso>;
 
-/**
- * O que `public.fn_limite_do_plano` aceita. Derivado de `RECURSOS` para não
- * existir uma segunda lista:
- */
 export type RecursoDoPlano = keyof typeof RECURSOS;
 
 export const RECURSOS_DO_PLANO = Object.keys(RECURSOS) as readonly RecursoDoPlano[];

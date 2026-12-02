@@ -13,10 +13,7 @@ import {
   validaCamposExigidos,
 } from "@/lib/leads/campos-exigidos";
 
-/**
- * Move o card do lead para a etapa do funil que o tenant marcou como destino
- * de handoff, sempre que o orquestrador (`lib/ai/handoff/orchestrator.ts`) …
- */
+
 export const SLUG_ETAPA_HANDOFF = "chamar-humano";
 
 export interface ResultadoDoMovimentoDeHandoff {
@@ -28,18 +25,11 @@ export interface ResultadoDoMovimentoDeHandoff {
     | "lead_nao_encontrado"
     | "lead_fechado"
     | "conflito_humano"
-    /**
-     * A etapa de handoff exige CAMPOS que o negócio não tem (issue #1536).
-     *
-     * A MESMA régua do arrasto e do agente (`validaCamposExigidos`), e o mesmo
-     * desenho da recusa: o card não anda, nada quebrou, e `detalhe` traz a
-     * frase com o que falta — é o que o chamador registra no log (aqui não há
-     * quadro aberto nem inbox: o handoff é best-effort e o rastro é o warn).
-     */
+
     | "campos_obrigatorios"
     | "falha_de_escrita"
     | "indisponivel";
-  /** Só quando `motivo` é `campos_obrigatorios` — o que falta, em frase. */
+
   detalhe?: string;
 }
 
@@ -48,24 +38,24 @@ export async function moverLeadParaEtapaDeHandoff(
   input: {
     organizationId: string;
     leadId: string;
-    /** `HandoffReason` de `lib/ai/handoff/orchestrator.ts` — string aqui para não acoplar os dois módulos. */
+
     reason: string;
     serviceBoundary?: ServiceBoundary;
   },
 ): Promise<ResultadoDoMovimentoDeHandoff> {
-  const { data: lead, error: erroLead } = await admin
+  const { data: lead, error: errorLead } = await admin
     .from("crm_leads")
-    // `custom_fields` e `won_reason` são lidos POR CAUSA da régua de campos
-    // obrigatórios (#1536): sem eles, `validaCamposExigidos` só veria ausência.
+
+
     .select("id, pipeline_id, stage_id, contact_id, status, custom_fields, won_reason")
     .eq("id", input.leadId)
     .eq("organization_id", input.organizationId)
     .maybeSingle();
-  if (erroLead) {
+  if (errorLead) {
     logger.warn("[handoff-stage-move] leitura do lead falhou", {
       lead_id: input.leadId,
       organization_id: input.organizationId,
-      error: erroLead.message,
+      error: errorLead.message,
     });
     return { moveu: false, motivo: "indisponivel" };
   }
@@ -82,88 +72,88 @@ export async function moverLeadParaEtapaDeHandoff(
     won_reason: string | null;
   };
 
-  // Negócio já fechado (ganho/perdido) não volta a se mexer por causa de um
-  // handoff — moveria um card que a organização já considera encerrado.
+
+
   if (leadRow.status !== "open") {
     return { moveu: false, motivo: "lead_fechado" };
   }
 
-  const { data: etapaData, error: erroEtapa } = await admin
+  const { data: stageData, error: errorStage } = await admin
     .from("crm_stages")
     .select("id, name, is_won, is_lost")
     .eq("pipeline_id", leadRow.pipeline_id)
     .eq("slug", SLUG_ETAPA_HANDOFF)
     .eq("is_archived", false)
     .maybeSingle();
-  if (erroEtapa) {
+  if (errorStage) {
     logger.warn("[handoff-stage-move] leitura da etapa de handoff falhou", {
       lead_id: leadRow.id,
       organization_id: input.organizationId,
-      error: erroEtapa.message,
+      error: errorStage.message,
     });
     return { moveu: false, motivo: "indisponivel" };
   }
-  let etapa = etapaData;
-  if (!etapa && SLUG_ETAPA_HANDOFF.includes("-")) {
-    const { data: etapaLegada, error: erroLegada } = await admin
+  let stage = stageData;
+  if (!stage && SLUG_ETAPA_HANDOFF.includes("-")) {
+    const { data: stageLegacy, error: errorLegacy } = await admin
       .from("crm_stages")
       .select("id, name, is_won, is_lost")
       .eq("pipeline_id", leadRow.pipeline_id)
       .eq("slug", SLUG_ETAPA_HANDOFF.replace(/-/g, "_"))
       .eq("is_archived", false)
       .maybeSingle();
-    if (erroLegada) {
+    if (errorLegacy) {
       logger.warn("[handoff-stage-move] leitura da etapa de handoff (slug legado) falhou", {
         lead_id: leadRow.id,
         organization_id: input.organizationId,
-        error: erroLegada.message,
+        error: errorLegacy.message,
       });
       return { moveu: false, motivo: "indisponivel" };
     }
-    if (etapaLegada) {
-      etapa = etapaLegada;
+    if (stageLegacy) {
+      stage = stageLegacy;
     }
   }
-  if (!etapa) {
+  if (!stage) {
     return { moveu: false, motivo: "sem_etapa_de_handoff" };
   }
-  const etapaRow = etapa as {
+  const stageRow = stage as {
     id: string;
     name: string;
     is_won?: boolean | null;
     is_lost?: boolean | null;
   };
 
-  if (leadRow.stage_id === etapaRow.id) {
+  if (leadRow.stage_id === stageRow.id) {
     return { moveu: false, motivo: "ja_esta_la" };
   }
 
-  // O handoff também grava `stage_id`, então também passa pela régua — sem ela,
-  // este seria um dos caminhos que movem sem exigir nada e "uma rota exige …
+
+
   const settings = await settingsDoFunil(admin, leadRow.pipeline_id);
-  const vereditoDeCampos = validaCamposExigidos({
+  const verdictOfFields = validaCamposExigidos({
     lead: leadRow as unknown as Record<string, unknown>,
     settingsDoFunil: settings,
     camposComAnexo: await camposComAnexo(admin, settings, input.organizationId, leadRow.id),
     destino: {
-      stageId: etapaRow.id,
-      desfecho: etapaRow.is_won ? "won" : etapaRow.is_lost ? "lost" : null,
+      stageId: stageRow.id,
+      desfecho: stageRow.is_won ? "won" : stageRow.is_lost ? "lost" : null,
     },
   });
-  if (vereditoDeCampos.faltando.length > 0) {
-    const detalhe = recusaDeCamposObrigatorios(vereditoDeCampos.faltando, null).mensagem;
-    // Nenhum chamador lê o retorno (só tratam exceção): este warn é o único rastro.
+  if (verdictOfFields.faltando.length > 0) {
+    const detail = recusaDeCamposObrigatorios(verdictOfFields.faltando, null).mensagem;
+
     logger.warn("[handoff-stage-move] etapa exige campos; card não movido", {
       lead_id: leadRow.id,
       organization_id: input.organizationId,
-      detalhe,
+      detalhe: detail,
     });
-    return { moveu: false, motivo: "campos_obrigatorios", detalhe };
+    return { moveu: false, motivo: "campos_obrigatorios", detalhe: detail };
   }
 
-  // Nome da origem só enfeita o texto da timeline — erro descartado de
-  // propósito, mesmo raciocínio de `agent-stage-sync.ts`.
-  const { data: origem } = await admin
+
+
+  const { data: source } = await admin
     .from("crm_stages")
     .select("name")
     .eq("id", leadRow.stage_id)
@@ -176,28 +166,28 @@ export async function moverLeadParaEtapaDeHandoff(
   const serviceOrigin = input.serviceBoundary
     ? { kind: "continuation" as const, boundary: input.serviceBoundary }
     : await observeServiceOrigin(admin, input.organizationId, leadRow.contact_id);
-  const posicao = await lerPosicaoDeEntrada(admin, input.organizationId, etapaRow.id);
-  const { data: atualizadas, error: erroUpdate } = await admin
+  const position = await lerPosicaoDeEntrada(admin, input.organizationId, stageRow.id);
+  const { data: updated, error: errorUpdate } = await admin
     .from("crm_leads")
-    .update({ stage_id: etapaRow.id, ...(posicao === null ? {} : { position_in_stage: posicao }) })
+    .update({ stage_id: stageRow.id, ...(position === null ? {} : { position_in_stage: position }) })
     .eq("id", leadRow.id)
     // Trava otimista pelo estágio de ORIGEM: se um humano moveu o card entre a
     // leitura e a escrita, a decisão dele vence.
     .eq("stage_id", leadRow.stage_id)
     .select("id");
-  if (erroUpdate) {
+  if (errorUpdate) {
     logger.warn("[handoff-stage-move] update de stage_id falhou", {
       lead_id: leadRow.id,
       organization_id: input.organizationId,
-      error: erroUpdate.message,
+      error: errorUpdate.message,
     });
     return { moveu: false, motivo: "falha_de_escrita" };
   }
-  if ((atualizadas ?? []).length === 0) {
+  if ((updated ?? []).length === 0) {
     return { moveu: false, motivo: "conflito_humano" };
   }
 
-  const atividade = await emitLeadActivity(admin, {
+  const activity = await emitLeadActivity(admin, {
     organizationId: input.organizationId,
     leadId: leadRow.id,
     contactId: leadRow.contact_id,
@@ -205,22 +195,22 @@ export async function moverLeadParaEtapaDeHandoff(
     sourceModule: "ai",
     sourceId: leadRow.id,
     actor: { type: "webhook_source", id: "handoff-orchestrator" },
-    reason: stageChangeReason((origem as { name: string } | null)?.name ?? null, etapaRow.name),
-    payload: { motivo_do_handoff: input.reason, de: leadRow.stage_id, para: etapaRow.id },
+    reason: stageChangeReason((source as { name: string } | null)?.name ?? null, stageRow.name),
+    payload: { motivo_do_handoff: input.reason, de: leadRow.stage_id, para: stageRow.id },
   });
-  if (!atividade.ok) {
+  if (!activity.ok) {
     await registraFalhaDeAtividade(admin, {
       organizationId: input.organizationId,
       leadId: leadRow.id,
       tipo: "stage_changed",
       origem: "lib/leads/handoff-stage-move",
-      erro: atividade.error,
+      erro: activity.error,
     });
   }
 
-  // Mesmo evento que `agent-stage-sync.ts` emite ao mover pelo agente — para
-  // que regras de automação e follow-up que escutam `lead.stage_changed` …
-  const { error: erroEvento } = await admin.rpc("emit_event" as never, {
+
+
+  const { error: errorEvent } = await admin.rpc("emit_event" as never, {
     p_event_type: "lead.stage_changed",
     p_entity_kind: "crm_lead",
     p_entity_id: leadRow.id,
@@ -228,17 +218,17 @@ export async function moverLeadParaEtapaDeHandoff(
       service_origin: serviceOrigin,
       pipeline_id: leadRow.pipeline_id,
       from_stage_id: leadRow.stage_id,
-      to_stage_id: etapaRow.id,
+      to_stage_id: stageRow.id,
       status: leadRow.status,
     },
     p_metadata: { actor_kind: "system", source: "handoff-stage-move", motivo_do_handoff: input.reason },
     p_organization_id: input.organizationId,
   } as never);
-  if (erroEvento) {
+  if (errorEvent) {
     logger.error("[handoff-stage-move] emit_event lead.stage_changed falhou", {
       lead_id: leadRow.id,
       organization_id: input.organizationId,
-      error: (erroEvento as { message?: string }).message ?? String(erroEvento),
+      error: (errorEvent as { message?: string }).message ?? String(errorEvent),
     });
   }
 

@@ -3,28 +3,28 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { partesNoFuso } from "@/lib/agenda/fuso";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 
-const doisDigitos = (n: number): string => String(n).padStart(2, "0");
+const twoDigits = (n: number): string => String(n).padStart(2, "0");
 
 /**
  * D8 — toda data de proposta (ano da numeração, "hoje" do vencimento,
  * validade padrão) passa por aqui, nunca por `new Date().toISOString()` …
  */
-export function dataIsoNoFuso(instante: Date, fuso: string): string {
-  const fusoEmVigor = fusoUtilizavel(fuso);
-  const p = partesNoFuso(instante, fusoEmVigor);
-  return `${p.ano}-${doisDigitos(p.mes)}-${doisDigitos(p.dia)}`;
+export function dataIsoNoFuso(instant: Date, timezone: string): string {
+  const timezoneAtEffect = fusoUtilizavel(timezone);
+  const p = partesNoFuso(instant, timezoneAtEffect);
+  return `${p.ano}-${twoDigits(p.mes)}-${twoDigits(p.dia)}`;
 }
 
-export function anoNoFuso(instante: Date, fuso: string): number {
-  return partesNoFuso(instante, fusoUtilizavel(fuso)).ano;
+export function anoNoFuso(instant: Date, timezone: string): number {
+  return partesNoFuso(instant, fusoUtilizavel(timezone)).ano;
 }
 
-export function somarDiasNoFuso(instante: Date, dias: number, fuso: string): string {
-  // A validade conta dias de calendário, não blocos de 24h: em Lisboa,
-  // atravessar o horário de verão perto da meia-noite mudava o prazo em um dia. …
-  const futuro = new Date(`${dataIsoNoFuso(instante, fuso)}T00:00:00.000Z`);
-  futuro.setUTCDate(futuro.getUTCDate() + dias);
-  return futuro.toISOString().slice(0, 10);
+export function somarDiasNoFuso(instant: Date, days: number, timezone: string): string {
+
+
+  const future = new Date(`${dataIsoNoFuso(instant, timezone)}T00:00:00.000Z`);
+  future.setUTCDate(future.getUTCDate() + days);
+  return future.toISOString().slice(0, 10);
 }
 
 /** `organizations.timezone` não tem CHECK — nunca lança, degrada para o padrão. */

@@ -1,65 +1,65 @@
-# Atualizar o DeskcommCRM pela própria tela
+# Update DeskcommCRM from the screen itself
 
-**Data:** 2026-07-28
+**Date:** 2026-07-28
 **Branch:** `feat/atualizar-pela-ui`
-**Estado:** desenho aprovado, pronto para plano de implementação
+**Status:** approved design, ready for implementation plan
 
 ---
 
-## 1. Problema
+## 1. Problem
 
-Quem hospeda o DeskcommCRM numa VPS atualiza hoje assim: abre um terminal, conecta por SSH
-(`ssh -p 22022 root@IP`), entra na pasta do projeto e roda `bash hostgator-setup-kit/update.sh`.
+Whoever hosts DeskcommCRM on a VPS updates today like this: open a terminal, connect via SSH
+(`ssh -p 22022 root@IP`), go to the project folder and run `bash hostgator-setup-kit/update.sh`.
 
-O produto é distribuído para pessoas que não programam. A maioria não sabe fazer isso — e não
-saber significa rodar para sempre uma versão antiga, sem as correções de segurança e sem as
-funcionalidades novas. A atualização precisa caber num clique dentro do próprio CRM.
+The product is distributed to people who do not program. Most people don’t know how to do this — and they don’t
+knowing means running an old version forever, without security fixes and without
+new features. The update must be made in one click within the CRM itself.
 
-O `update.sh` já faz a parte difícil e faz bem: confere se há versão nova, faz backup do banco
-antes de tocar em qualquer coisa, atualiza o código, re-aplica o `baseline.sql` (idempotente e
-auto-curativo), sobe a imagem nova e confere a saúde no fim. **Este trabalho não reescreve a
-atualização — dá a ela um gatilho na tela.**
+`update.sh` already does the hard part and does it well: checks if there is a new version, backs up the database
+before touching anything, update the code, re-apply `baseline.sql` (idempotent and
+self-healing), raises the new image and confers health in the end. **This work does not rewrite the
+update — gives her an on-screen trigger.**
 
-## 2. A restrição que define o desenho
+## 2. The constraint that defines the design
 
-O app roda dentro de um container (`ghcr.io/melgarafael/deskcommcrm`) sem nenhum volume do host.
-Um container não roda `git` no host nem `docker compose up -d`. Dar a ele o socket do Docker
-resolveria — e transformaria qualquer falha de segurança no CRM em acesso root à VPS inteira.
-Descartado.
+The app runs inside a container (`ghcr.io/melgarafael/deskcommcrm`) without any host volumes.
+A container does not run `git` on the host nor `docker compose up -d`. Give him the Docker socket
+would solve it — and turn any security flaw in the CRM into root access to the entire VPS.
+Discarded.
 
-A saída é inverter a direção: **o app publica uma intenção; um agente que já vive no host lê a
-intenção e roda um script versionado no repositório.** O host já faz exatamente isso a cada
-minuto para o `event-log-drain` (cron instalado pelo `install.sh`, autenticado com
-`Authorization: Bearer $INTERNAL_SECRET`). Reusamos o mecanismo — sem porta nova, sem socket,
-sem volume, sem alterar o `docker-compose.prod.yml`.
+The solution is to reverse the direction: **the app publishes an intention; an agent already living on the host reads the
+intention and runs a versioned script in the repository.** The host already does exactly this every
+minute for `event-log-drain` (cron installed by `install.sh`, authenticated with
+`Authorization: Bearer $INTERNAL_SECRET`). We reuse the mechanism — no new port, no socket,
+without volume, without changing the `docker-compose.prod.yml`.
 
-O que atravessa a fronteira é um booleano, não um comando. Mesmo com o app comprometido, o
-atacante não escolhe *o que* roda no host — só *quando* o `update.sh` da tag assinada roda.
+What crosses the boundary is a boolean, not a command. Even with the app compromised, the
+attacker does not choose *what* runs on the host — only *when* the `update.sh` of the signed tag runs.
 
-### Alternativas descartadas
+### Alternatives discarded
 
-| Alternativa | Por que não |
+| Alternative | Why not |
 |---|---|
-| Socket do Docker montado no container | Falha de segurança no CRM vira root no host. |
-| Watchtower (auto-update de imagem) | Troca a imagem mas não faz o `git` do `baseline.sql` → app novo sobre banco velho. E atualizar sem gate humano assusta quem depende do CRM para trabalhar. |
-| Botão que só ensina o comando | Não resolve o problema declarado ("poucos sabem fazer"). Vira o estado de fallback, não a solução. |
+| Docker socket mounted on the container | Security flaw in CRM turns into root on the host. |
+| Watchtower (image auto-update) | Changes the image but doesn't make `git` of `baseline.sql` → new app on old bench. And updating without a human gate scares those who depend on CRM to work. |
+| Button that only teaches the command | It doesn't solve the declared problem ("few know how to do it"). It becomes the fallback state, not the solution. |
 
-## 3. Decisões tomadas
+## 3. Decisions made
 
-1. **O alvo da atualização é a última tag SemVer, não o topo da `main`.** O CHANGELOG.md do
-   repositório já é Keep a Changelog em pt-BR, com seção "⚠️ Requer atenção" escrita para o
-   self-hoster ler antes de atualizar. Seguir tags dá a você controle sobre o que chega no
-   cliente e dá à tela um texto curado para exibir. Consequência: o `update.sh` passa a fazer
-   checkout de tag e a puxar imagem versionada.
-2. **O aviso vive só no rodapé da sidebar.** Sem faixa no topo. Discreto, sempre ao alcance,
-   zero ruído no trabalho diário.
-3. **Quem pode atualizar é `is_platform_admin`**, não role de organização. O `install.sh` já
-   promove o primeiro dono a `platform_admins` — é literalmente "o dono do servidor". Num CRM
-   com várias organizações, admin da org B não reinicia o servidor de todo mundo.
-4. **Quem não pode agir não é avisado.** Usuário comum vê a versão em cinza, nunca o alerta.
-   Aviso sem ação disponível é só ansiedade.
+1. **The update target is the last SemVer tag, not the top of `main`.** The CHANGELOG.md of
+repository is already Keep a Changelog in pt-BR, with section "⚠️ Requires attention" written for the
+self-hoster read before updating. Following tags gives you control over what comes into your
+client and gives the screen a curated text to display. Consequence: `update.sh` starts doing
+tag checkout and pulling versioned image.
+2. **The warning only lives at the footer of the sidebar.** No banner at the top. Discreet, always within reach,
+zero noise in daily work.
+3. **The person who can update is `is_platform_admin`**, do not have an organization role. The `install.sh` already
+promotes the first owner to `platform_admins` — literally "the owner of the server". In a CRM
+with multiple orgs, org B's admin doesn't restart everyone's server.
+4. **Those who cannot act are not warned.** Ordinary users see the version in gray, it never alerts them.
+Warning without available action is just anxiety.
 
-## 4. Arquitetura
+## 4. Architecture
 
 ```
 VPS (host)                                  container do app
@@ -75,40 +75,40 @@ VPS (host)                                  container do app
                                             └──────────────────────────┘
 ```
 
-Uma única direção de chamada: host → app. O app nunca alcança o host.
+A single call direction: host → app. The app never reaches the host.
 
 ### 4.1 `hostgator-setup-kit/agent.sh` (novo)
 
-Rodado por cron a cada 5 minutos, instalado pelo `install.sh` **e** pelo `update.sh` (mesma
-função em `_common.sh` que hoje instala o cron do drain).
+Run by cron every 5 minutes, installed by `install.sh` **and** by `update.sh` (same
+function in `_common.sh` which today installs the drain cron).
 
 1. `git fetch --tags --quiet`
-2. Resolve **versão atual**: `git describe --tags --exact-match HEAD`; se o HEAD não estiver
-   numa tag (instalação fora de release), reporta o SHA curto e marca `off_release: true`.
-3. Resolve **última disponível**: `git tag -l 'v*' --sort=-v:refname | head -1`.
-4. Se há versão nova, lê o CHANGELOG **da tag nova**: `git show <tag>:CHANGELOG.md`. Se não há,
-   o campo vai vazio.
+2. Resolve **current version**: `git describe --tags --exact-match HEAD`; if the HEAD is not
+in a tag (non-release installation), report the short SHA and mark `off_release: true`.
+3. Resolve **last available**: `git tag -l 'v*' --sort=-v:refname | head -1`.
+4. If there is a new version, read the CHANGELOG **of the new tag**: `git show <tag>:CHANGELOG.md`. If there is not,
+the field is empty.
 5. `POST /api/v1/system/agent` com `kind: "heartbeat"`.
-6. Se a resposta trouxer `update_requested: true`, roda sob `flock`:
-   `bash update.sh --to <tag>`, capturando a saída num arquivo de log.
-7. **Reporta cada passo concluído** (`kind: "run_progress"`) enquanto o app ainda está de pé:
-   `backup`, `codigo`, `banco`. A partir de `app` o container reinicia e os `POST` deixam de
-   passar — é esperado, e a tela cobre esse intervalo com "reiniciando…".
-8. Ao terminar, `POST` com `kind: "run_result"` — com retry (backoff até ~2 min), porque o app
-   acabou de voltar e pode ainda não estar respondendo.
+6. If the answer brings `update_requested: true`, run under `flock`:
+`bash update.sh --to <tag>`, capturing the output in a log file.
+7. **Reports each completed step** (`kind: "run_progress"`) while the app is still up:
+`backup`, `codigo`, `banco`. From `app` the container restarts and the `POST` stops
+pass — is expected, and the screen covers this interval with "restarting…".
+8. When finished, `POST` with `kind: "run_result"` — with retry (backoff until ~2 min), because the app
+Just got back and may still not be responding.
 
-O agente não decide nada além de "há tag nova?". Como os passos lentos (backup do banco e
-re-aplicação do `baseline.sql`) acontecem **antes** do reinício, o progresso que a tela mostra é
-real durante quase todo o tempo de espera — não é barra de progresso decorativa.
+The agent doesn't decide anything other than "is there a new tag?". Like the slow steps (bank backup and
+re-application of `baseline.sql`) happen **before** the restart, the progress that the screen shows is
+real during almost the entire waiting time — it is not a decorative progress bar.
 
-O agente não decide nada além de "há tag nova?" — quem interpreta o CHANGELOG e quem autoriza é
+The agent doesn't decide anything other than "is there a new tag?" — whoever interprets the CHANGELOG and who authorizes it is
 o app.
 
-### 4.2 Rotas
+### 4.2 Routes
 
-**`POST /api/v1/system/agent`** — autenticação por `Authorization: Bearer <INTERNAL_SECRET>`
-(ou `INTERNAL_CRON_SECRET`), comparação em tempo constante, igual às rotas de cron existentes.
-Corpo validado por união discriminada em Zod:
+**`POST /api/v1/system/agent`** — authentication by `Authorization: Bearer <INTERNAL_SECRET>`
+(or `INTERNAL_CRON_SECRET`), constant-time comparison, same as existing cron routes.
+Body validated by discriminated union in Zod:
 
 ```ts
 { kind: "heartbeat",
@@ -128,38 +128,38 @@ Corpo validado por união discriminada em Zod:
   log_tail: string }            // últimas ~40 linhas, teto de 16 KB
 ```
 
-Resposta nos três casos: `{ data: { update_requested: boolean, run_id: uuid | null } }`.
+Response in all three cases: `{ data: { update_requested: boolean, run_id: uuid | null } }`.
 
-**`GET /api/v1/system/version`** — sessão + `is_platform_admin`. Devolve o estado para a UI:
-versão atual, disponível, seção do CHANGELOG já extraída, saúde do agente e o run em andamento,
-se houver.
+**`GET /api/v1/system/version`** — session + `is_platform_admin`. Returns state to the UI:
+current version available, CHANGELOG section already extracted, agent health and run in progress,
+if there is.
 
-**`POST /api/v1/system/update`** — sessão + `is_platform_admin`. Cria o run em `dispatched` e
-marca `update_requested_at/by`. Recusa com `update_already_running` se já existe run ativo.
+**`POST /api/v1/system/update`** — session + `is_platform_admin`. Create the run at `dispatched` and
+mark `update_requested_at/by`. Reject with `update_already_running` if there is already an active run.
 Emite `system.update_requested` no `api_audit_log`.
 
-O CHANGELOG é interpretado no app, em TypeScript (não em `awk` no bash), justamente para que o
-extrator seja uma função pura testável no Vitest.
+CHANGELOG is interpreted in the app, in TypeScript (not in `awk` in bash), precisely so that the
+extractor is a pure function testable on Vitest.
 
-### 4.3 Banco
+### 4.3 Bank
 
-Migration versionada em `supabase/migrations/` + apêndice idempotente no `supabase/baseline.sql`
-+ linha no `MANIFEST.md`, conforme a doutrina de migrations.
+Migration versioned in `supabase/migrations/` + idempotent appendix in `supabase/baseline.sql`
++ line in `MANIFEST.md`, according to the doctrine of migrations.
 
-**`system_version`** — singleton (uma linha, `check (id = 1)`):
+**`system_version`** — singleton (one line, `check (id = 1)`):
 `current_version`, `current_sha`, `off_release`, `latest_version`, `changelog_raw`,
 `agent_last_seen_at`, `update_requested_at`, `update_requested_by`.
 
-**`system_update_runs`** — histórico append:
+**`system_update_runs`** — append history:
 `id`, `from_version`, `to_version`, `status`, `last_step`, `requested_by`, `dispatched_at`,
 `finished_at`, `log_tail`.
 
-Nenhuma das duas tem `organization_id`: são estado da instância, não do inquilino. **Nenhuma
-policy de RLS é criada**, o que significa que `authenticated` e `anon` não leem nada pelo
-PostgREST; todo acesso passa pelas rotas com service role, que checam `is_platform_admin`.
-Mesmo padrão de `platform_admins`.
+Neither has `organization_id`: they are state of the instance, not the tenant. **None
+RLS policy is created**, which means that `authenticated` and `anon` do not read anything from the
+PostgREST; all access goes through routes with service role, which check `is_platform_admin`.
+Same pattern as `platform_admins`.
 
-### 4.4 Máquina de estados do run
+### 4.4 Run state machine
 
 ```
 (sem run) ──POST /update──▶ dispatched ──run_progress──▶ (mesmo estado, last_step avança)
@@ -169,31 +169,31 @@ Mesmo padrão de `platform_admins`.
                                  └──sem notícia por 15 min──▶ unknown (derivado, não gravado)
 ```
 
-`unknown` não é reportado por ninguém: é derivado na leitura, comparando `dispatched_at` com o
-relógio. Um agente morto não consegue anunciar a própria morte.
+`unknown` is not reported by anyone: it is derived on reading, comparing `dispatched_at` with the
+clock. A dead agent cannot announce his own death.
 
-O app escreve **apenas** a transição para `dispatched` — é o único instante em que ele sabe com
-certeza que a ordem saiu (ele mesmo acabou de respondê-la). Dali em diante quem escreve é o
-agente. Isso fecha o buraco clássico: o app cai no meio da atualização e ninguém sabe se ela
-começou. Transição inválida (ex.: `success` → `failed`) é rejeitada pela rota.
+The app writes **only** the transition to `dispatched` — that's the only time it knows how
+I'm sure the order came out (he just answered it himself). From then on, the person writing is the
+agent. This closes the classic hole: the app crashes in the middle of the update and no one knows if it
+it started. Invalid transition (e.g. `success` → `failed`) is rejected by the route.
 
-### 4.5 Mudanças no `update.sh`
+### 4.5 Changes to `update.sh`
 
-- Aceita `--to <tag>`. Sem argumento, resolve a última tag sozinho — o uso pelo terminal
-  continua idêntico ao de hoje.
-- Troca `git pull --ff-only` por checkout da tag. O repositório do host passa a viver em HEAD
-  destacado, o que é correto para uma instalação: ela acompanha releases, não desenvolve.
-  Instalação que hoje está no topo da `main` (`off_release`) é levada para a última tag no
-  primeiro update — a tela explica isso antes do clique.
-- Sobe `APP_IMAGE=ghcr.io/melgarafael/deskcommcrm:<versão>` em vez de `latest`.
-- Antes do `docker compose pull`, guarda o digest da imagem em execução
+- Accept `--to <tag>`. No argument, resolves last tag alone — terminal use
+remains identical to today.
+- Exchange `git pull --ff-only` for tag checkout. The host repository lives in HEAD
+highlighted, which is correct for an installation: it follows releases, not development.
+Installation that is currently at the top of `main` (`off_release`) is taken to the last tag in the
+first update — the screen explains this before clicking.
+- Goes up `APP_IMAGE=ghcr.io/melgarafael/deskcommcrm:<versão>` instead of `latest`.
+- Before `docker compose pull`, saves the digest of the running image
   (`docker inspect --format '{{.Image}}'`) para permitir a volta.
 
-## 5. A tela
+## 5. The screen
 
-### 5.1 Rodapé da sidebar
+### 5.1 Sidebar footer
 
-Acima do botão "Recolher", sempre presente:
+Above the "Collapse" button, always present:
 
 ```
 ┌─ sidebar ───────────┐
@@ -208,86 +208,86 @@ Acima do botão "Recolher", sempre presente:
 └─────────────────────┘
 ```
 
-Sem novidade — ou para quem não é dono: `versão 1.0.0` em cinza, texto pequeno, não clicável.
-Com a sidebar recolhida: só o ponto sobre o número, com `title`.
+Nothing new — or for those who don't own it: `versão 1.0.0` in gray, small text, not clickable.
+With the sidebar collapsed: just the dot over the number, with `title`.
 
 ### 5.2 `/app/settings/atualizacao`
 
-Página, não modal: um progresso de dois minutos com reinício do servidor no meio não cabe num
+Page, non-modal: a two-minute progress with a server restart in between does not fit into a
 modal.
 
-**Estado "em dia"** — "Você está na versão 1.0.0, a mais recente." + data da última checagem.
+**Status "up to date"** — "You are on version 1.0.0, the most recent." + date of last check.
 
-**Estado "tem novidade"** — versão nova em destaque; **o que muda** renderizado da seção do
-CHANGELOG daquela versão (o texto curado em pt-BR, nunca mensagem de commit); se a seção contém
-**⚠️ Requer atenção**, esse bloco aparece acima do botão, em destaque. Botão `Atualizar agora`
-acompanhado da frase honesta: *"o sistema sai do ar por cerca de 2 minutos e volta sozinho. Faço
-um backup do banco antes."*
+**"New" status** — new version highlighted; **what changes** rendered from the
+CHANGELOG of that version (the curated text in pt-BR, never a commit message); if the section contains
+**⚠️ Requires attention**, this block appears above the button, highlighted. `Atualizar agora` button
+accompanied by the honest phrase: *"the system goes offline for about 2 minutes and comes back on its own. I do
+a backup of the bank before."*
 
-**Estado "atualizando"** — passos com estado (backup → código → banco → app → conferindo saúde),
-alimentados por polling. Quando o app cai, o polling falha: a tela mostra "reiniciando…", não
-erro. É comportamento esperado, e a tela reconecta sozinha.
+**"Updating" status** — steps with status (backup → code → bank → app → checking health),
+powered by polling. When the app crashes, polling fails: the screen shows "restarting…", no
+error. This is expected behavior, and the screen reconnects on its own.
 
-**Estado "sem agente"** — nenhum heartbeat, ou o último com mais de 24h: *"não estou conseguindo
-falar com o servidor. Enquanto isso, quem tem acesso pode rodar:"* + comando com botão de copiar.
+**"No agent" status** — no heartbeat, or the last one is more than 24 hours old: *"I can't get it
+talk to the server. Meanwhile, anyone who has access can run:"* + command with copy button.
 
-Esse quarto estado não é um erro tratado: é a peça anti-morte exigida pela doutrina do Sistema
-Vivo. Uma feature que depende de um cron no host morre em silêncio se o cron sumir. Transformar
-a ausência de sinal numa tela que ensina o caminho manual faz a falha degradar para o
-comportamento de hoje — nunca para um botão que não faz nada. É também o estado de toda
-instalação existente antes do primeiro update manual, ou seja, ele **é** a instrução de
+This fourth state is not a treated error: it is the anti-death piece required by System doctrine.
+Alive. A feature that depends on a cron on the host dies silently if the cron disappears. Transform
+the absence of signal on a screen that teaches the manual path causes the failure to degrade to the
+Today's behavior — never stop a button that does nothing. It is also the state of all
+existing installation before the first manual update, that is, it **is** the installation instruction
 bootstrap.
 
-## 6. Falhas e como o sistema responde
+## 6. Failures and how the system responds
 
-| Falha | Resposta |
+| Failure | Answer |
 |---|---|
-| App novo não sobe | O agente re-sobe o digest guardado antes do `pull` e reporta `failed_rolled_back`. A tela: *"a atualização não deu certo e eu voltei para a versão anterior. Seus dados estão intactos."* |
-| Banco já migrado, app revertido | O `baseline.sql` é aditivo e idempotente: o app anterior roda sobre o schema novo. A tela **diz** que o banco não voltou e aponta o backup + `restore.sh`. Prometer rollback de schema seria mentira. |
-| Dois cliques, ou dois crons concorrentes | `flock` no host (a segunda invocação sai na hora) **e** recusa na rota se já há run ativo. |
-| Alteração local na VPS impede o checkout | Aborta **antes** de tocar no banco e reporta em português — comportamento que o `update.sh` já tem. |
-| Agente some no meio | Run vira `unknown` após 15 min sem notícia; a tela pede para conferir o log e oferece o comando manual. |
-| Segredo vazado em log | Bearer só em header, nunca em query string; comparação em tempo constante. |
+| New app doesn't go up | The agent re-uploads the digest saved before `pull` and reports `failed_rolled_back`. The screen: *"the update didn't work and I went back to the previous version. Your data is intact."* |
+| Bank already migrated, app reverted | `baseline.sql` is additive and idempotent: the previous app runs on the new schema. The screen **says** that the bank did not return and indicates the backup + `restore.sh`. Promising schema rollback would be a lie. |
+| Two clicks, or two competing crons | `flock` on the host (the second invocation leaves immediately) **and** refuses the route if there is already an active run. |
+| Local change on VPS prevents checkout | Aborts **before** touching the bank and reports in Portuguese — behavior that `update.sh` already has. |
+| Agent disappears in the middle | Run becomes `unknown` after 15 minutes without news; the screen asks to check the log and offers manual command. |
+| Secret leaked in log | Bearer only in header, never in query string; comparison in constant time. |
 
-Auditoria: `system.update_requested` (quem clicou, de qual versão para qual) e
+Auditoria: `system.update_requested` (who clicked, from which version to which) and
 `system.update_finished` (desfecho) no `api_audit_log`.
 
-## 7. Bootstrap — a primeira vez ainda é pelo terminal
+## 7. Bootstrap — the first time is still through the terminal
 
-O agente que atende o botão precisa ser instalado por uma atualização. Quem já tem o CRM rodando
-precisa executar **uma vez** `bash hostgator-setup-kit/update.sh`; a partir daí o cron está
-instalado e nunca mais é preciso o terminal. Instalações novas já saem com o agente. Isso é
-inerente ao problema, não uma limitação do desenho, e a tela no estado "sem agente" mostra
-exatamente esse comando.
+The agent that serves the button needs to be installed by an update. Who already has CRM running
+need to execute **once** `bash hostgator-setup-kit/update.sh`; from then on the cron is
+installed and you never need the terminal again. New installations are already shipped with the agent. That's it
+inherent to the problem, not a limitation of the design, and the screen in the "no agent" state shows
+exactly this command.
 
-## 8. Verificação
+## 8. Verification
 
-- **Unit (Vitest):** extrator da seção do CHANGELOG — versão presente, versão ausente, com e sem
-  "⚠️ Requer atenção", arquivo malformado, arquivo acima do teto; máquina de estados do run —
-  toda transição inválida rejeitada.
-- **Invariantes (`pnpm test:db`):** `system_version` e `system_update_runs` não são legíveis por
-  `authenticated`; `baseline.sql` aplica em banco novo (`ON_ERROR_STOP=1`) e re-aplica em banco
+- **Unit (Vitest):** CHANGELOG section extractor — version present, version absent, with and without
+"⚠️ Requires attention", malformed file, file above ceiling; run state machine —
+every invalid transition rejected.
+- **Invariants (`pnpm test:db`):** `system_version` and `system_update_runs` are not readable by
+`authenticated`; `baseline.sql` applies to a new bank (`ON_ERROR_STOP=1`) and re-applies to a bank
   existente.
-- **E2E Playwright, dirigindo a tela** (DoD 12): dono vê a versão no rodapé; um `curl` assinado
-  simula o agente anunciando 1.1.0; a sidebar acende; a tela mostra o texto do CHANGELOG; o
-  clique em `Atualizar agora` cria o run; um segundo `curl` do agente confirma o recebimento e
-  devolve sucesso; a tela chega em "Você está na 1.1.0". Caso espelhado: usuário `agent` não vê
-  o botão. Evidência visual em `evidence/`.
-- **Prova real na VPS** (203.0.113.10): o ciclo completo com uma tag de teste, ponta a ponta.
-  Sem isso a feature não é declarada pronta — o E2E prova a tela, não prova o host.
+- **E2E Playwright, driving the screen** (DoD 12): owner sees the version in the footer; a signed `curl`
+simulates the agent advertising 1.1.0; the sidebar lights up; the screen shows the CHANGELOG text; the
+click `Atualizar agora` creates the run; a second `curl` from the agent confirms receipt and
+returns success; the screen arrives at "You are on 1.1.0". Mirrored case: user `agent` does not see
+the button. Visual evidence at `evidence/`.
+- **Real test on VPS** (203.0.113.10): the complete cycle with a test tag, end to end.
+Without this, the feature is not declared ready — E2E tests the screen, not the host.
 
 ## 9. Living System Checklist
 
-- **Entrada:** heartbeat do agente (a cada 5 min) e o clique do dono.
-- **Saída:** `update.sh` executado no host, run gravado, entradas no audit log.
-- **Aparece na tela:** rodapé da sidebar + página de atualização, com progresso ao vivo.
-- **Anti-morte:** ausência de heartbeat vira o estado "sem agente", que ensina o caminho manual
-  em vez de falhar em silêncio.
-- **Mapa vivo:** `docs/architecture/` ganha a peça "atualização self-service" com arestas para o
-  agente do host, o `api_audit_log` e a sidebar.
+- **Input:** agent's heartbeat (every 5 min) and owner's click.
+- **Output:** `update.sh` executed on host, run recorded, entries in audit log.
+- **Appears on the screen:** sidebar footer + update page, with live progress.
+- **Anti-death:** absence of heartbeat turns into the "agentless" state, which teaches the manual path
+instead of failing silently.
+- **Live map:** `docs/architecture/` wins the "self-service update" piece with edges for the
+host agent, the `api_audit_log` and the sidebar.
 
-## 10. Fora de escopo
+## 10. Out of scope
 
-Agendamento de atualização, atualização automática sem clique, canal beta e notificação por
-e-mail. Nenhum é necessário para "o leigo consegue atualizar sozinho"; todos custam superfície de
-manutenção. Entram depois, se houver demanda real.
+Update scheduling, zero-click auto-update, beta channel, and email notification
+e-mail. None are necessary for "the layman can update himself"; all cost surface area
+maintenance. They come in later, if there is real demand.

@@ -3,7 +3,7 @@ title: Sub-PRD 02 — Customer 360° + Identity Resolution
 parent: 00-prd-master.md
 depends_on: 01-prd-platform-base.md
 version: 0.1
-status: em revisão
+status: under review
 date: 2026-04-28
 owner: Rafael Melgaço
 referencia_arquitetural: docs/research/reference-synthesis.md
@@ -11,365 +11,365 @@ referencia_arquitetural: docs/research/reference-synthesis.md
 
 # Sub-PRD 02 — Customer 360° + Identity Resolution
 
-> O coração do DeskcommCRM. Define como o sistema enxerga uma pessoa, como reconcilia identidades vindas de fontes diferentes (WhatsApp, Nuvemshop, manual) e como acumula histórico cross-canal numa timeline única. Toda outra capacidade do produto (atendimento, IA, pipeline) opera sobre as estruturas definidas aqui.
+> The heart of DeskcommCRM. Defines how the system sees a person, how it reconciles identities coming from different sources (WhatsApp, Nuvemshop, manual) and how it accumulates cross-channel history in a single timeline. All other product capabilities (service, AI, pipeline) operate on the structures defined here.
 
 ---
 
-## 1. Contexto & Posicionamento
+## 1. Context & Positioning
 
-Cliente que chega pelo WhatsApp tem telefone. Cliente que comprou no e-commerce tem email + CPF. Cliente que mandou DM pode ser o mesmo. **Sem identity resolution, o atendente vê 3 perfis fragmentados de uma só pessoa**, repete perguntas que o sistema já tem resposta, perde contexto histórico, falha em LGPD (data_request retorna parcial).
+Customers who arrive at WhatsApp have a telephone. Customer who purchased on e-commerce has email + CPF. Customer who sent DM may be the same. **Without identity resolution, the attendant sees 3 fragmented profiles of a single person**, repeats questions that the system already has an answer to, loses historical context, fails at LGPD (data_request returns partial).
 
-Customer 360° resolve isso unificando os pontos de contato numa **representação única**, com **timeline imutável** que cresce com cada evento (mensagem, pedido, ticket, ação do atendente, evento da IA), e **custom fields configuráveis por tenant** pra capturar o que importa pro negócio dele (tamanho preferido, data de aniversário, programa de fidelidade).
+Customer 360° solves this by unifying touchpoints into a **single representation**, with **immutable timeline** that grows with each event (message, order, ticket, agent action, AI event), and **custom fields configurable per tenant** to capture what matters to their business (preferred size, anniversary date, loyalty program).
 
-Esta camada também define o **vocabulary** — como cada tenant chama seu "lead" (Cliente / Aluno / Paciente) e seu "deal" (Pedido / Matrícula / Consulta) — sem isso, o produto vira CRM B2B genérico.
+This layer also defines the **vocabulary** — what each tenant calls their "lead" (Customer / Student / Patient) and their "deal" (Order / Enrollment / Consultation) — without this, the product becomes a generic B2B CRM.
 
 ---
 
-## 2. Escopo
+## 2. Scope
 
-### Dentro do escopo deste sub-PRD
+### Within the scope of this sub-PRD
 
-1. Modelo de **Contact** (pessoa física, fonte canônica de identidade)
-2. Modelo de **Lead** (card no funil; ligado a Contact; 1 contact pode ter N leads em pipelines diferentes)
-3. **Identity resolution determinística** (email, telefone E.164, CPF) com regras configuráveis por tenant
-4. **Merge de perfis duplicados** (manual e automático com confiança alta)
-5. **Timeline event-sourced** (`crm_lead_activities` polimórfica) — append-only
-6. **Custom fields declarativos** por pipeline (schema → Zod dinâmico)
-7. **Vocabulary customizável** por pipeline (lead/deal/won/lost renomeáveis)
-8. **Lead status e transições** (open → won / lost; reabertura)
-9. **Tags e segmentação básica**
-10. **Search e filters** sobre leads e contacts
+1. **Contact** model (natural person, canonical source of identity)
+2. **Lead** model (card in the pipeline; linked to Contact; 1 contact can have N leads in different pipelines)
+3. **Deterministic identity resolution** (email, E.164 phone, CPF) with configurable rules per tenant
+4. **Merge of duplicate profiles** (manual and automatic with high confidence)
+5. **Timeline event-sourced** (`crm_lead_activities` polymorphic) — append-only
+6. **Custom declarative fields** by pipeline (schema → dynamic Zod)
+7. **Customizable vocabulary** by pipeline (renamable lead/deal/won/lost)
+8. **Lead status and transitions** (open → won / lost; reopening)
+9. **Tags and basic targeting**
+10. **Search and filters** on leads and contacts
 
-### Fora do escopo deste sub-PRD
+### Outside the scope of this sub-PRD
 
-- Identity resolution probabilística (device fingerprint, comportamento) → Fase 3 do roadmap
-- Sync inicial e webhooks Nuvemshop que populam contacts/orders → Sub-PRD 06
-- Captura de conversas WhatsApp que populam timeline → Sub-PRD 03
+- Probabilistic Identity resolution (device fingerprint, behavior) → Phase 3 of the roadmap
+- Initial sync and Nuvemshop webhooks populating contacts/orders → Sub-PRD 06
+- Capture of WhatsApp conversations that populate the timeline → Sub-PRD 03
 - Pipeline UI Kanban (drag-drop, board) → Sub-PRD 04
-- IA que lê o Customer 360 pra contextualizar resposta → Sub-PRD 05
-- Analytics, segmentação avançada, NPS automatizado → pós-MVP
+- IA that reads Customer 360 to contextualize response → Sub-PRD 05
+- Analytics, advanced targeting, automated NPS → post-MVP
 
 ---
 
 ## 3. Capacidades Funcionais
 
-### 3.1 Modelo de Contact (pessoa física)
+### 3.1 Contact Model (individual)
 
-**O que provê.** Representação única de uma pessoa real no escopo de um tenant. É a fonte de identidade canônica — todo lead aponta pra um contact (ou explicitamente declara `contact_id=null` em casos raros).
+**What it provides.** Unique representation of a real person within the scope of a tenant. It is the source of canonical identity — every lead points to a contact (or explicitly declares `contact_id=null` in rare cases).
 
-**Princípios.**
-- 1 contact por pessoa por tenant (chave primária de unicidade: `(organization_id, phone_number)` quando há telefone; `(organization_id, email)` como fallback; `(organization_id, cpf)` como override forte)
-- Telefones armazenados em **E.164** (ex: `+5511999998888`); validação na entrada
-- Email em lowercase normalizado
-- CPF armazenado apenas com dígitos (sem formatação), validado contra dígito verificador
-- Campo `name` separado de `display_name` (display permite apelido/empresa)
-- Estado: `is_blocked` (true se cliente respondeu STOP ou foi bloqueado manualmente), `is_anonymized` (true após redact LGPD)
-- Custom fields **NÃO** vivem no contact — vivem no lead (porque variam por pipeline)
-- `consent` jsonb com chaves `marketing | transactional | profiling` (governado pelo Sub-PRD 01)
+**Principles.**
+- 1 contact per person per tenant (unique primary key: `(organization_id, phone_number)` when there is a telephone; `(organization_id, email)` as fallback; `(organization_id, cpf)` as strong override)
+- Telephones stored in **E.164** (ex: `+5511999998888`); validation on entry
+- Email in normalized lowercase
+- CPF stored with digits only (without formatting), validated against check digit
+- Field `name` separate from `display_name` (display allows nickname/company)
+- Status: `is_blocked` (true if client responded STOP or was blocked manually), `is_anonymized` (true after redact LGPD)
+- Custom fields **DO NOT** live in the contact — they live in the lead (because they vary by pipeline)
+- `consent` jsonb with keys `marketing | transactional | profiling` (governed by Sub-PRD 01)
 
-**ACs principais.**
-- Importação de pedido Nuvemshop com email já existente em outro contact dispara fluxo de identity resolution (vide §3.3)
-- Telefone novo cria contact novo se não existir; reusa se mesmo `(org, phone_number)`
-- Tentativa de criar contact com email duplicado no mesmo tenant retorna 409 com `error.code='contact_email_exists'` e `details.existing_contact_id=...`
-- Contact com `is_anonymized=true` retorna apenas o ID + tokens de anonimização em qualquer GET; nunca dados pessoais
+**ACs main.**
+- Import of request Nuvemshop with email already existing in another contact triggers identity resolution flow (see §3.3)
+- New phone creates new contact if it does not exist; reuse if even `(org, phone_number)`
+- Attempt to create contact with duplicate email in the same tenant returns 409 with `error.code='contact_email_exists'` and `details.existing_contact_id=...`
+- Contact with `is_anonymized=true` returns only the ID + anonymization tokens in any GET; never personal data
 
-### 3.2 Modelo de Lead (card no funil)
+### 3.2 Lead Model (card in the pipeline)
 
-**O que provê.** Instância de oportunidade comercial dentro de um pipeline específico. Em e-commerce: 1 pedido = 1 lead (no pipeline "Pedidos"). 1 ticket de suporte = 1 lead (no pipeline "Suporte", se existir). 1 cliente pode ter N leads simultaneamente em pipelines distintos.
+**What it provides.** Instance of commercial opportunity within a specific pipeline. In e-commerce: 1 order = 1 lead (in the "Orders" pipeline). 1 support ticket = 1 lead (in the "Support" pipeline, if it exists). 1 client can have N leads simultaneously in different pipelines.
 
-**Princípios.**
-- Tabela canônica `crm_leads` (não `crm_deals` — vide decisão arquitetural na referência)
-- `contact_id` é FK opcional (`on delete set null`); permite anonimização do contact sem perder o histórico do lead
-- `pipeline_id` é FK obrigatória (RESTRICT); lead vive em UM pipeline específico
-- `stage_id` é FK obrigatória (RESTRICT); muda à medida que o lead avança
-- `position_in_stage` é `numeric` com fractional indexing (`midpoint(prev, next)`) — **NUNCA `int`**
-- `value_cents` em bigint + `currency` ISO-4217
+**Principles.**
+- Canonical table `crm_leads` (not `crm_deals` — see architectural decision in reference)
+- `contact_id` is optional FK (`on delete set null`); allows contact anonymization without losing the lead history
+- `pipeline_id` is mandatory FK (RESTRICT); lead lives in ONE specific pipeline
+- `stage_id` is mandatory FK (RESTRICT); changes as the lead progresses
+- `position_in_stage` is `numeric` with fractional indexing (`midpoint(prev, next)`) — **NEVER `int`**
+- `value_cents` in bigint + `currency` ISO-4217
 - `status` enum text: `open | won | lost`
-- `owner_user_id` (soft FK pra `auth.users`) define o atendente responsável
+- `owner_user_id` (soft FK for `auth.users`) defines the responsible attendant
 - `source` text: `whatsapp_inbound | nuvemshop_order | web_form | manual | api`
-- `source_metadata` jsonb pra payload original da fonte
-- `custom_fields` jsonb governado pelo schema declarativo do pipeline (vide §3.4)
-- `tags` text[] indexado com GIN
-- `last_activity_at` denormalizado por trigger (caminho **I**ntegrar do DIRC)
+- `source_metadata` jsonb for original source payload
+- `custom_fields` jsonb governed by the pipeline's declarative schema (see §3.4)
+- `tags` text[] indexed with GIN
+- `last_activity_at` denormalized by trigger (DIRC **Integrate path)
+
+**ACs main.**
+- Create lead via `POST /api/v1/leads` with `pipeline_id` mandatory and `stage_id` optional (default = first stage of the pipeline)
+- Lead created from order Nuvemshop has `source='nuvemshop_order'` and `source_metadata.order_id` filled in
+- Lead with `position_in_stage=2.5` dragged up/down receives new value calculated by `midpoint()`, without mass rewriting
+- Attempt to move lead to another pipeline stage returns 422 `stage_pipeline_mismatch`
+
+### 3.3 Deterministic Identity resolution
+
+**What it provides.** Mechanism that, given a set of contact points (phone, email, CPF), finds existing contact OR creates a new one, OR signals ambiguity for manual resolution.
+
+**Algorithm (MVP version, sequential):**
+1. If `cpf` present AND `cpf` unique in tenant → contact resolved (high confidence)
+2. Otherwise, if `phone_e164` present AND unique in the tenant → contact resolved (high confidence)
+3. Otherwise, if `email` present AND unique in the tenant → contact resolved (medium confidence)
+4. Otherwise, create new contact
+5. If a match finds **more than one contact** in the tenant → create with `merge_pending=true`, generate entry in `merge_queue` for manual resolution
+
+**Principles.**
+- Configurable rules per tenant: some tenants do not collect CPF — settings `identity_resolution.fields_in_priority_order = ['cpf', 'phone_e164', 'email']`
+- Match is **case-insensitive** (`LOWER(email)`)
+- Phone standardized to E.164 before matching
+- CPF: digits only, check digit validation
+- Conflicts go to `merge_queue` (table with `tenant_id, candidates uuid[], status, resolved_by, resolved_at`)
+- Manual resolution can: (a) choose an existing one, (b) create separate new one, (c) merge all into one (flow §3.4 below)
 
 **ACs principais.**
-- Criar lead via `POST /api/v1/leads` com `pipeline_id` obrigatório e `stage_id` opcional (default = primeiro stage do pipeline)
-- Lead criado a partir de pedido Nuvemshop tem `source='nuvemshop_order'` e `source_metadata.order_id` preenchido
-- Lead com `position_in_stage=2.5` arrastado pra cima/baixo recebe novo valor calculado por `midpoint()`, sem reescrita em massa
-- Tentativa de mover lead pra stage de outro pipeline retorna 422 `stage_pipeline_mismatch`
+- Request Nuvemshop with email = `joao@x.com` (existing) and telephone = `+551199` (existing in another contact) → enter `merge_queue` with 2 candidates
+- Message WhatsApp with existing phone number (high confidence) generates activity in the existing contact, without queuing
+- Attempt to create contact with `phone='11999998888'` (without +55, local format) returns 422 `phone_must_be_e164`
+- A tenant that disables CPF in the rules (`fields_in_priority_order` without 'cpf') skips step 1 of the algorithm
 
-### 3.3 Identity resolution determinística
+### 3.4 Merge duplicate profiles
 
-**O que provê.** Mecanismo que, dado um conjunto de pontos de contato (telefone, email, CPF), encontra contact existente OU cria um novo, OU sinaliza ambiguidade pra resolução manual.
+**What it provides.** UI + API to merge 2+ duplicate contacts into a single one, preserving the entire history.
 
-**Algoritmo (versão MVP, sequencial):**
-1. Se `cpf` presente E `cpf` único no tenant → contact resolvido (alta confiança)
-2. Senão, se `phone_e164` presente E único no tenant → contact resolvido (alta confiança)
-3. Senão, se `email` presente E único no tenant → contact resolvido (média confiança)
-4. Senão, criar contact novo
-5. Se algum match encontra **mais de um contact** no tenant → criar com `merge_pending=true`, gerar entrada em `merge_queue` pra resolução manual
-
-**Princípios.**
-- Regras configuráveis por tenant: alguns tenants não coletam CPF — settings `identity_resolution.fields_in_priority_order = ['cpf', 'phone_e164', 'email']`
-- Match é **case-insensitive** (`LOWER(email)`)
-- Telefone normalizado pra E.164 antes de matching
-- CPF: apenas dígitos, validação de dígito verificador
-- Conflitos vão pra `merge_queue` (tabela com `tenant_id, candidates uuid[], status, resolved_by, resolved_at`)
-- Resolução manual pode: (a) escolher um existente, (b) criar novo separado, (c) mesclar todos em um (fluxo §3.4 abaixo)
-
-**ACs principais.**
-- Pedido Nuvemshop com email = `joao@x.com` (existente) e telefone = `+551199` (existente noutro contact) → entra em `merge_queue` com 2 candidatos
-- Mensagem WhatsApp com telefone existente (alta confiança) gera atividade no contact existente, sem fila
-- Tentativa de criar contact com `phone='11999998888'` (sem +55, formato local) retorna 422 `phone_must_be_e164`
-- Tenant que desativa CPF nas regras (`fields_in_priority_order` sem 'cpf') pula step 1 do algoritmo
-
-### 3.4 Merge de perfis duplicados
-
-**O que provê.** UI + API pra mesclar 2+ contacts duplicados num único, preservando todo o histórico.
-
-**Princípios.**
-- Operação **destrutiva** (irreversível) — exige role `manager` ou superior + audit log obrigatório
-- Merge escolhe um contact "vencedor" (primary) e move tudo dos perdedores pra ele:
+**Principles.**
+- **Destructive** operation (irreversible) — requires role `manager` or higher + mandatory audit log
+- Merge chooses a "winning" contact (primary) and moves everything from the losers to it:
   - `crm_leads` → reaponta `contact_id` pro primary
-  - `crm_lead_activities` → reaponta (via `source_id` quando aplicável) pro primary
+  - `crm_lead_activities` → repoints (via `source_id` when applicable) to primary
   - `conversations` → reaponta `contact_id` pro primary
   - `messages` → indireto via `conversations`
-- Contacts perdedores recebem `is_merged_into=<primary_id>` e `is_anonymized=true`; ficam na tabela como tombstone (não deleta pra manter integridade do audit)
+- Losing Contacts receive `is_merged_into=<primary_id>` and `is_anonymized=true`; they remain in the table as tombstone (do not delete to maintain audit integrity)
 - Conflito de `custom_fields`: primary vence; perdedores guardam diff no audit
-- Operation atômica em transação (com SAVEPOINT por tabela afetada)
+- Atomic operation in transaction (with SAVEPOINT per affected table)
 
 **ACs principais.**
-- UI mostra "merge candidates" com diff lado-a-lado (campo a campo) e botão "manter X / manter Y / manual"
-- Merge bem-sucedido emite evento `contact.merged` no `event_log` pra workers atualizarem caches/RAG
-- Tentativa de merge com role `agent` retorna 403
-- Merge desfeito (não suportado) retorna 405 `merge_irreversible`
+- UI shows "merge candidates" with side-by-side diff (field by field) and "keep X / keep Y / manual" button
+- Successful merge emits `contact.merged` in `event_log` so workers can update caches/RAG
+- Attempt to merge with role `agent` returns 403
+- Merge undone (not supported) returns 405 `merge_irreversible`
 
 ### 3.5 Timeline event-sourced
 
-**O que provê.** Histórico imutável e cronológico de tudo que aconteceu com um lead — todo input do canal, ação do atendente, transição de status, evento de IA, integração externa. É **append-only**, ordenado por `performed_at`.
+**What it provides.** Immutable, chronological history of everything that happened to a lead — every channel input, agent action, status transition, AI event, external integration. It is **append-only**, ordered by `performed_at`.
 
-**Princípios.**
-- Tabela canônica `crm_lead_activities` polimórfica com `(source_module text, source_id uuid)`
-- `type` text canônico (não enum — evolui sem migration). Tipos canônicos pro MVP:
+**Principles.**
+- Canonical table `crm_lead_activities` polymorphic with `(source_module text, source_id uuid)`
+- `type` canonical text (not enum — evolves without migration). Canonical types for MVP:
   - `whatsapp_inbound`, `whatsapp_outbound`, `whatsapp_call_started`
-  - `system` (notas do sistema), `note` (nota do atendente)
+  - `system` (system notes), `note` (attendant note)
   - `stage_changed`, `assigned`, `unassigned`
   - `won`, `lost`, `reopened`
   - `nuvemshop_order_created`, `nuvemshop_order_paid`, `nuvemshop_order_fulfilled`, `nuvemshop_cart_abandoned`
   - `ai_responded`, `handoff_triggered`, `sentiment_alert`
   - `lgpd_consent_changed`, `lgpd_redact_applied`
-- `payload` jsonb com dados do evento (mensagem, mudança, score sentiment, etc.)
-- `metadata` jsonb com contexto (user_id que executou, fonte externa, request_id)
-- `performed_at timestamptz` (ordenação canônica) — **diferente de** `created_at` (quando entrou no DB)
-- Activities **NÃO** disparam HTTP de trigger Postgres; emitem linha em `event_log` consumida por workers (Sub-PRD da Plataforma Base já governa isso)
+- `payload` jsonb with event data (message, change, score sentiment, etc.)
+- `metadata` jsonb with context (user_id that executed, external source, request_id)
+- `performed_at timestamptz` (canonical ordering) — **different from** `created_at` (when it entered the DB)
+- Activities **DO NOT** trigger HTTP trigger Postgres; emit line at `event_log` consumed by workers (Sub-PRD of the Base Platform already governs this)
 
-**ACs principais.**
-- Mensagem WhatsApp recebida cria 1 atividade `whatsapp_inbound` na timeline do lead vinculado em <2s
-- Pedido Nuvemshop pago cria atividade `nuvemshop_order_paid` com `payload.order_id` e `payload.value_cents`
-- Mudança manual de stage cria atividade `stage_changed` com `metadata.from_stage_id` e `metadata.to_stage_id`
-- Activity criada **não pode ser editada nem deletada** via API (retorna 405)
+**ACs main.**
+- Message WhatsApp received creates 1 activity `whatsapp_inbound` on the linked lead's timeline in <2s
+- Paid order Nuvemshop creates activity `nuvemshop_order_paid` with `payload.order_id` and `payload.value_cents`
+- Manual stage change creates activity `stage_changed` with `metadata.from_stage_id` and `metadata.to_stage_id`
+- Activity created **cannot be edited or deleted** via API (returns 405)
 
-### 3.6 Custom fields declarativos
+### 3.6 Declarative custom fields
 
-**O que provê.** Cada pipeline define um schema de campos custom que aparecem nos seus leads. Tenant configura sem deploy. UI gera form dinâmico, validação roda Zod gerado a partir do schema.
+**What it provides.** Each pipeline defines a schema of custom fields that appear in your leads. Tenant configures without deploying. UI generates dynamic form, validation runs Zod generated from the schema.
 
-**Princípios.**
-- Schema vive em `pipelines.settings.fields` jsonb como array de `{ key, label, type, required, options?, ... }`
-- Tipos suportados no MVP: `text`, `textarea`, `number`, `date`, `boolean`, `select` (com `options`), `multiselect`, `currency` (em cents), `url`, `email`
-- Valor armazenado em `crm_leads.custom_fields` jsonb com chave igual a `field.key`
-- Indexação: GIN em `custom_fields` pra filter; campos hot promovidos a coluna gerada (`generated always as (...) stored`) **só** quando viram filtro frequente (decisão na Spec)
-- **Renomear key** quebra leads existentes — UI exige confirmação dupla; alternativa preferida = `deprecated=true` no field
-- **Adicionar/remover field** é operação `manager`+; auditada
+**Principles.**
+- Schema lives in `pipelines.settings.fields` jsonb as array of `{ key, label, type, required, options?, ... }`
+- Types supported in MVP: `text`, `textarea`, `number`, `date`, `boolean`, `select` (with `options`), `multiselect`, `currency` (in cents), `url`, `email`
+- Value stored in `crm_leads.custom_fields` jsonb with key equal to `field.key`
+- Indexation: GIN in `custom_fields` for filter; hot fields promoted to generated column (`generated always as (...) stored`) **only** when they see a frequent filter (decision in Spec)
+- **Rename key** breaks existing leads — UI requires double confirmation; preferred alternative = `deprecated=true` in field
+- **Add/remove field** is `manager`+ operation; audited
 
-**Casos de uso pro MVP de e-commerce:**
+**Use cases for e-commerce MVP:**
 - `tamanho_preferido` (select)
 - `data_aniversario` (date)
-- `ltv_cents` (currency, calculado por trigger)
+- `ltv_cents` (currency, calculated by trigger)
 - `categoria_preferida` (multiselect)
 - `programa_fidelidade_pontos` (number)
 - `nps_ultima_avaliacao` (number 0-10)
 
-**ACs principais.**
-- Manager adiciona field "data_aniversario" via UI; novos leads do pipeline mostram campo no form; leads antigos têm `null`
-- Tentativa de salvar lead com `custom_fields.tamanho_preferido='XXXL'` quando schema lista opções `['P','M','G','GG']` retorna 422 `field_value_not_in_options`
-- Field marcado `deprecated=true` desaparece de forms novos mas mantém valores em leads antigos
-- API filter `?custom_field[tamanho_preferido]=GG` retorna leads correspondentes via JSONB `@>`
+**ACs main.**
+- Manager adds field "data_aniversario" via UI; new pipeline leads show field on the form; old leads have `null`
+- Attempt to save lead with `custom_fields.tamanho_preferido='XXXL'` when schema lists options `['P','M','G','GG']` returns 422 `field_value_not_in_options`
+- Field marked `deprecated=true` disappears from new forms but maintains values in old leads
+- API filter `?custom_field[tamanho_preferido]=GG` returns matching leads via JSONB `@>`
 
-### 3.7 Vocabulary customizável por pipeline
+### 3.7 Vocabulary customizable per pipeline
 
-**O que provê.** Cada pipeline pode renomear os termos canônicos pra refletir o negócio do tenant. UI lê o vocabulary; banco mantém schema invariante.
+**What it provides.** Each pipeline can rename the canonical terms to reflect the tenant's business. UI reads vocabulary; bank maintains invariant schema.
 
-**Princípios.**
-- `pipelines.vocabulary` jsonb: `{ lead, deal, won, lost, stage }` (e variações de pluralização: `lead_plural`, etc.)
-- Defaults pro pipeline e-commerce: `lead='Cliente'`, `deal='Pedido'`, `won='Pago'`, `lost='Cancelado'`
-- Outros nichos (futuro): saúde (`Paciente / Consulta / Agendado / Cancelado`), educação (`Aluno / Matrícula / Matriculado / Desistente`)
-- Mudança de vocabulary é evento auditado, **não** muda dados, apenas labels da UI/exports
-- Vocabulary é referenciado por todo componente de UI via hook `usePipelineVocabulary(pipelineId)`
+**Principles.**
+- `pipelines.vocabulary` jsonb: `{ lead, deal, won, lost, stage }` (and pluralization variations: `lead_plural`, etc.)
+- Defaults for the e-commerce pipeline: `lead='Cliente'`, `deal='Pedido'`, `won='Pago'`, `lost='Cancelado'`
+- Other niches (future): health (`Paciente / Consulta / Agendado / Cancelado`), education (`Aluno / Matrícula / Matriculado / Desistente`)
+- Change of vocabulary is an audited event, **does not** change data, only UI/export labels
+- Vocabulary is referenced by every UI component via hook `usePipelineVocabulary(pipelineId)`
 
-**ACs principais.**
-- Pipeline criado com vocabulary default (e-commerce) mostra "Cliente" / "Pedido" / "Pago" / "Cancelado" na UI
-- Manager edita vocabulary pra `lead='Comprador'`; UI atualiza em <5s sem refresh manual
-- Export de relatório usa o vocabulary do pipeline (não o canônico)
+**ACs main.**
+- Pipeline created with default vocabulary (e-commerce) shows "Customer" / "Order" / "Paid" / "Cancelled" in the UI
+- Manager edits vocabulary for `lead='Comprador'`; UI updates in <5s without manual refresh
+- Report export uses pipeline vocabulary (not canonical)
 
-### 3.8 Lead status e ciclo de vida
+### 3.8 Lead status and life cycle
 
-**O que provê.** Transições explícitas e auditadas entre os estados `open`, `won`, `lost`, e reabertura controlada.
+**What it provides.** Explicit and audited transitions between states `open`, `won`, `lost`, and controlled reopening.
 
-**Princípios.**
-- Status `open` é o default
-- Mudança pra `won` ou `lost` exige stage marcado `is_won=true` ou `is_lost=true` correspondente. Trigger automático `fn_crm_lead_close_on_stage` aplica (vide referência)
-- `closed_at` preenchido automaticamente quando vai pra won/lost; `null` quando reaberto
-- Reabertura permitida (status volta pra `open`) com auditoria explícita; pode estar restrita por role (manager+)
-- `lost_reason` campo text obrigatório quando vai pra `lost` (`reason='requested_by_customer'`, `'price'`, `'no_response'`, `'product_unavailable'`, `'other'`)
+**Principles.**
+- Status `open` is the default
+- Change to `won` or `lost` requires corresponding stage marked `is_won=true` or `is_lost=true`. Automatic trigger `fn_crm_lead_close_on_stage` applies (see reference)
+- `closed_at` automatically filled in when going to won/lost; `null` when reopened
+- Reopening allowed (status returns to `open`) with explicit audit; may be restricted by role (manager+)
+- `lost_reason` mandatory text field when going to `lost` (`reason='requested_by_customer'`, `'price'`, `'no_response'`, `'product_unavailable'`, `'other'`)
 
-**ACs principais.**
-- Mover lead pra stage com `is_won=true` muda status pra `won` automaticamente
-- Tentativa de marcar lead `won` sem ir por um stage `is_won` retorna 422 `must_transition_via_stage`
-- Reabrir lead `won` registra atividade `reopened` com `metadata.previous_status='won'` e `metadata.reason`
+**ACs main.**
+- Moving lead to stage with `is_won=true` changes status to `won` automatically
+- Attempt to mark lead `won` without going through a stage `is_won` returns 422 `must_transition_via_stage`
+- Reopen lead `won` records activity `reopened` with `metadata.previous_status='won'` and `metadata.reason`
 
-### 3.9 Tags e segmentação básica
+### 3.9 Tags and basic segmentation
 
-**O que provê.** Marcadores livres em leads e contacts pra agrupar/filtrar. No MVP: text[] simples.
+**What it provides.** Free markers in leads and contacts to group/filter. In MVP: simple text[].
 
-**Princípios.**
-- Coluna `tags text[] not null default '{}'` em `crm_leads` e em `contacts`
-- Indexação GIN
-- Tag promovida a "tag oficial" do tenant via `pipelines.settings.canonical_tags` (lista whitelist) — opcional; sem isso vira free-form
-- API: `POST /api/v1/leads/:id/tags/add { tags: ['vip', 'recompra'] }` e `.../tags/remove`
-- Operação **idempotente** (adicionar tag já existente é no-op)
+**Principles.**
+- Column `tags text[] not null default '{}'` in `crm_leads` and in `contacts`
+- GIN Indexing
+- Tag promoted to tenant's "official tag" via `pipelines.settings.canonical_tags` (whitelist) — optional; without it it becomes free-form
+- API: `POST /api/v1/leads/:id/tags/add { tags: ['vip', 'recompra'] }` and `.../tags/remove`
+- **idempotent** operation (adding an existing tag is no-op)
 
-**ACs principais.**
-- Lead recebe tag `'vip'`; filter `?tag=vip` retorna ele
-- Tag `'VIP'` (maiúscula) e `'vip'` são tratadas como **diferentes** no MVP (case-sensitive); decisão de normalizar deferida
-- Adicionar 100 tags simultâneas em 1 request retorna 422 `tags_max_per_request_exceeded`
+**ACs main.**
+- Lead receives tag `'vip'`; filter `?tag=vip` returns it
+- Tag `'VIP'` (capital letter) and `'vip'` are treated as **different** in MVP (case-sensitive); decision to normalize granted
+- Adding 100 simultaneous tags in 1 request returns 422 `tags_max_per_request_exceeded`
 
-### 3.10 Search e filters
+### 3.10 Search and filters
 
-**O que provê.** API para buscar leads e contacts com filtros combinados, paginação cursor, ordenação configurável.
+**What it provides.** API to search for leads and contacts with combined filters, cursor pagination, configurable ordering.
 
-**Filtros suportados no MVP** (em `GET /api/v1/leads`):
+**Filters supported in MVP** (in `GET /api/v1/leads`):
 - `pipeline_id`, `stage_id`, `owner_user_id`, `contact_id`, `status`
 - `source` (whatsapp_inbound, nuvemshop_order, etc.)
-- `tag` (uma tag)
-- `search` (ILIKE em `title`)
+- `tag` (one tag)
+- `search` (ILIKE in `title`)
 - `value_min` / `value_max`
 - `created_after` / `created_before`
 - `last_activity_after` / `last_activity_before`
 - `expected_close_after` / `expected_close_before`
 - `custom_field[KEY]=value` (JSONB containment)
-- `is_overdue` (computado: lead `open` com `expected_close_date < today`)
+- `is_overdue` (computed: lead `open` with `expected_close_date < today`)
 - `order_by`: `created_at | last_activity_at | value_cents | position_in_stage`
 - `order_dir`: `asc | desc`
 
-**Princípios.**
-- Paginação cursor por default (HMAC-protegido pra prevenir tampering)
-- Limit padrão 50; máx 200 por request
-- Search ILIKE em `title` (sem full-text no MVP; entra em fase pós-MVP se necessário)
-- Filtros ANDed (todos devem matchar)
-- Notação `?campo[op]=valor` opcional (gt/lt/gte/lte/in/contains/ilike) — decisão na Spec
+**Principles.**
+- Cursor pagination by default (HMAC-protected to prevent tampering)
+- Default limit 50; max 200 per request
+- Search ILIKE at `title` (no full-text in MVP; enters post-MVP phase if necessary)
+- Filters ANDed (all must match)
+- Notation `?campo[op]=valor` optional (gt/lt/gte/lte/in/contains/ilike) — decision in Spec
 
-**ACs principais.**
-- `GET /api/v1/leads?pipeline_id=X&status=open&owner_user_id=ME&order_by=last_activity_at&order_dir=desc` retorna leads filtrados, ordenados, com cursor pra próxima página
-- Cursor manipulado retorna 400 `cursor_invalid_signature`
-- Filter inválido (campo desconhecido) retorna 422 `unknown_filter`
+**ACs main.**
+- `GET /api/v1/leads?pipeline_id=X&status=open&owner_user_id=ME&order_by=last_activity_at&order_dir=desc` returns filtered, ordered leads, with cursor to the next page
+- Cursor manipulated returns 400 `cursor_invalid_signature`
+- Invalid filter (unknown field) returns 422 `unknown_filter`
 
 ---
 
-## 4. Requisitos Não-Funcionais
+## 4. Non-Functional Requirements
 
 ### 4.1 Performance
-- p95 de criação de lead via API: <300ms
-- p95 de identity resolution determinística (3 fields): <100ms (queries indexadas)
-- p95 de listagem de leads com 5 filters + cursor: <500ms até 1M leads/tenant
-- p95 de inserção de timeline activity: <150ms
-- Particionamento de `crm_lead_activities` por `(organization_id, performed_at)` quando tenant ultrapassar 5M activities (decisão na Spec)
+- p95 lead creation via API: <300ms
+- p95 deterministic identity resolution (3 fields): <100ms (indexed queries)
+- p95 lead listing with 5 filters + cursor: <500ms up to 1M leads/tenant
+- p95 of activity timeline insertion: <150ms
+- Partitioning of `crm_lead_activities` by `(organization_id, performed_at)` when tenant exceeds 5M activities (decision in Spec)
 
-### 4.2 Consistência
-- Identity resolution e merge são operações com transação (consistência forte)
-- Timeline é eventually consistent com event_log → workers (latência alvo <2s p95)
-- Custom fields validados em nível de aplicação (Zod gerado dinamicamente); banco aceita qualquer jsonb (validação dupla é overkill no MVP)
+### 4.2 Consistency
+- Identity resolution and merge are transaction operations (strong consistency)
+- Timeline is eventually consistent with event_log → workers (target latency <2s p95)
+- Custom fields validated at application level (Zod dynamically generated); bank accepts any jsonb (double validation is overkill in MVP)
 
-### 4.3 Escalabilidade
-- Tenant alvo MVP: ~5k pedidos/mês × 12 meses × 5 anos = ~300k leads no longo prazo (pequeno pra Postgres)
-- Activities: ~5M/ano por tenant médio (vide sizing no Sub-PRD 03)
-- Indexes essenciais: `(org, contact_id)`, `(org, pipeline_id, status)`, `(org, owner_user_id, status)`, `(org, last_activity_at desc)`, GIN em `custom_fields` e `tags`
-
----
-
-## 5. Acceptance Criteria do sub-PRD
-
-Customer 360° é considerado **MVP-completo** quando:
-
-1. ✅ Pedido Nuvemshop sincroniza pra `crm_leads` no pipeline "Pedidos" com contact resolvido (existente ou criado) corretamente
-2. ✅ Mensagem WhatsApp inbound de telefone novo cria contact + lead default; de telefone existente reusa contact e cria activity
-3. ✅ Identity resolution determinística passa em ≥95% dos casos sem precisar `merge_queue`; remaining 5% caem na fila com 2+ candidatos visíveis
-4. ✅ Merge manual de 2 contacts duplicados move 100% das references (leads, conversations, activities) pro primary; perdedores ficam como tombstone
-5. ✅ Timeline de um lead com pedido + 5 mensagens + 2 mudanças de stage mostra 8 activities ordenadas por `performed_at`
-6. ✅ Custom field `data_aniversario` adicionado no pipeline aparece no form de novo lead em <5s; valor é validado e persistido
-7. ✅ Vocabulary do pipeline "Pedidos" mostra "Cliente / Pedido / Pago / Cancelado" na UI; mudança propaga em <5s
-8. ✅ Lead movido pra stage marcada `is_won=true` vira automaticamente `status='won'` com `closed_at` preenchido
-9. ✅ Filter combinado de 5 critérios (`pipeline_id`, `status`, `owner`, `tag`, `last_activity_after`) retorna resultado correto em <500ms
-10. ✅ Audit log captura: `contact.created`, `contact.merged`, `lead.created`, `lead.stage_changed`, `lead.won`, `lead.lost`, `custom_field.added`, `vocabulary.changed`
+### 4.3 Scalability
+- Tenant target MVP: ~5k orders/month × 12 months × 5 years = ~300k leads in the long term (small to Postgres)
+- Activities: ~5M/year per average tenant (see sizing in Sub-PRD 03)
+- Essential indexes: `(org, contact_id)`, `(org, pipeline_id, status)`, `(org, owner_user_id, status)`, `(org, last_activity_at desc)`, GIN at `custom_fields` and `tags`
 
 ---
 
-## 6. Dependências
+## 5. Sub-PRD Acceptance Criteria
 
-### Internas
-- **Sub-PRD 01 (Plataforma Base)** — auth, RLS, audit log, event_log, convenções de API. Bloqueante.
+Customer 360° is considered **MVP-complete** when:
 
-### Externas
-- Nenhuma direta. Identity resolution e timeline são camadas internas.
-
-### Decisões deferidas pra Spec
-- Particionamento de `crm_lead_activities` (estratégia exata de partition por mês ou por tenant)
-- Estratégia de coluna gerada vs índice JSONB pra custom fields hot
-- Algoritmo exato de "qual contact vence no merge automático" (timestamp mais antigo? mais completo?)
-- Política de deduplicação de tags (case-insensitive normalize? canonical_tags whitelist?)
-- Suporte futuro a full-text search (Postgres `tsvector` ou serviço externo tipo Algolia/Meilisearch)
+1. ✅ Request Nuvemshop synchronizes to `crm_leads` in the "Orders" pipeline with correctly resolved contact (existing or created)
+2. ✅ Message WhatsApp inbound from new phone creates contact + default lead; existing phone number reuses contact and creates activity
+3. ✅ Deterministic Identity resolution passes in ≥95% of cases without needing `merge_queue`; remaining 5% fall in line with 2+ candidates visible
+4. ✅ Manual merge of 2 duplicate contacts moves 100% of references (leads, conversations, activities) to primary; losers stay like tombstone
+5. ✅ Timeline of a lead with request + 5 messages + 2 stage changes shows 8 activities ordered by `performed_at`
+6. ✅ Custom field `data_aniversario` added to the pipeline appears in the new lead form in <5s; value is validated and persisted
+7. ✅ Vocabulary of the "Orders" pipeline shows "Customer / Order / Paid / Canceled" in the UI; change propagates in <5s
+8. ✅ Lead moved to stage marked `is_won=true` automatically becomes `status='won'` with `closed_at` filled in
+9. ✅ 5 criteria combined filter (`pipeline_id`, `status`, `owner`, `tag`, `last_activity_after`) returns correct result in <500ms
+10. ✅ Audit log capture: `contact.created`, `contact.merged`, `lead.created`, `lead.stage_changed`, `lead.won`, `lead.lost`, `custom_field.added`, `vocabulary.changed`
 
 ---
 
-## 7. Riscos Específicos do sub-PRD
+## 6. Dependencies
 
-| # | Risco | Mitigação |
+### Internal
+- **Sub-PRD 01 (Base Platform)** — auth, RLS, audit log, event_log, API conventions. Blocking.
+
+### External
+- No direct. Identity resolution and timeline are internal layers.
+
+### Decisions granted to Spec
+- Partitioning of `crm_lead_activities` (exact partition strategy per month or per tenant)
+- Generated column strategy vs JSONB index for custom fields hot
+- Exact algorithm for "which contact wins in automatic merge" (oldest timestamp? most complete?)
+- Tag deduplication policy (case-insensitive normalize? canonical_tags whitelist?)
+- Future support for full-text search (Postgres `tsvector` or external service like Algolia/Meilisearch)
+
+---
+
+## 7. Sub-PRD Specific Risks
+
+| # | Risk | Mitigation |
 |---|---|---|
-| C1 | **Identity resolution erra match** (cria duplicado quando devia mesclar, ou mescla quando devia separar) | Algoritmo conservador no MVP (preferir criar e deixar em `merge_queue` que mesclar errado); UI clara de revisão manual; teste com dataset realístico antes de produção |
-| C2 | **Merge de contacts perde dado** | Operação atômica + savepoint por tabela; merge gera snapshot do estado anterior em audit `metadata.before_state`; processo de revisão pós-merge na primeira semana |
-| C3 | **Timeline em volumes muito altos fica lenta** | Particionamento por `(org, performed_at)`; índice composto; cleanup de events `system` muito antigos (>2 anos) com archive em cold storage |
-| C4 | **Custom fields explodem schema** (tenant adiciona 50 fields, performance degrada) | Limite no MVP de 30 fields ativos por pipeline; aviso UX em 20+; campos `deprecated=true` não contam |
-| C5 | **Vocabulary causa confusão em UI** (atendente em modo BPO troca de tenant e vê vocabulários diferentes) | Hook `usePipelineVocabulary` injeta sempre; nunca strings hardcoded em UI; testes visuais cross-vocabulary |
-| C6 | **Tags free-form viram caos semântico** ("vip" vs "VIP" vs "Vip" vs "cliente_vip") | Documentação de convenção; canonical_tags whitelist como feature opcional; possível normalização case-insensitive em fase pós-MVP |
-| C7 | **CPF capturado mas LGPD-protegido não criptografado at-rest** | CPF em coluna com pgcrypto encrypted-at-rest; consulta sempre via função `decrypt_cpf()` que valida acesso; nunca log de CPF mesmo em debug |
+| C1 | **Identity resolution mismatch** (creates a duplicate when it should merge, or merges when it should separate) | Conservative algorithm in MVP (rather create and leave at `merge_queue` than merge wrong); Clear manual review UI; test with realistic dataset before production |
+| C2 | **Merge of contacts loses data** | Atomic operation + savepoint per table; merge generates snapshot of the previous state in audit `metadata.before_state`; post-merge review process in the first week |
+| C3 | **Timeline at very high volumes becomes slow** | Partitioning by `(org, performed_at)`; composite index; cleanup of very old `system` events (>2 years) with cold storage archive |
+| C4 | **Custom fields explode schema** (tenant adds 50 fields, performance degrades) | MVP limit of 30 active fields per pipeline; UX warning at 20+; `deprecated=true` fields do not count |
+| C5 | **Vocabulary causes confusion in UI** (attendant in BPO mode changes tenant and sees different vocabularies) | Hook `usePipelineVocabulary` always injects; never hardcoded strings in UI; visual cross-vocabulary tests |
+| C6 | **Free-form tags turn into semantic chaos** ("vip" vs "VIP" vs "Vip" vs "cliente_vip") | Convention documentation; canonical_tags whitelist as optional feature; possible case-insensitive normalization in the post-MVP phase |
+| C7 | **CPF captured but LGPD-protected not encrypted at-rest** | CPF in column with pgcrypto encrypted-at-rest; always query via function `decrypt_cpf()` that validates access; never log from CPF even in debug |
 
 ---
 
-## 8. Fora de Escopo (deste sub-PRD)
+## 8. Out of Scope (of this sub-PRD)
 
-- Identity resolution probabilística (Fase 3)
-- Merge automático com confiança alta sem revisão (deferido pra pós-MVP)
-- Full-text search com ranking semântico (pós-MVP)
-- Segmentos salvos / smart lists (pós-MVP)
-- Programa de fidelidade integrado nativo (pós-MVP)
-- NPS automatizado pós-conversa (Sub-PRD 05 cobre o trigger; cálculo agregado é pós-MVP)
-- Calculadora de LTV em tempo real (computado por trigger no MVP, mas dashboard analytics é pós-MVP)
+- Probabilistic Identity resolution (Phase 3)
+- Automatic merge with high confidence without review (deferred for post-MVP)
+- Full-text search with semantic ranking (post-MVP)
+- Saved segments / smart lists (post-MVP)
+- Native integrated loyalty program (post-MVP)
+- Automated post-conversation NPS (Sub-PRD 05 covers trigger; aggregate calculation is post-MVP)
+- LTV calculator in real time (computed by trigger in MVP, but dashboard analytics is post-MVP)
 
 ---
 
-## 9. Decisões deferidas pra Spec (Fase 3)
+## 9. Decisions granted for Spec (Phase 3)
 
 A serem decididas no spec correspondente (`docs/specs/02-spec-customer-360.md`):
 
 1. Schema SQL completo: `contacts`, `crm_pipelines`, `crm_stages`, `crm_leads`, `crm_lead_activities`, `crm_lead_links`, `merge_queue`
-2. RLS policies por tabela
+2. RLS policies per table
 3. Triggers: `fn_crm_lead_close_on_stage`, `fn_update_last_activity_at`, `fn_emit_event_on_lead_change`
-4. Algoritmo exato de identity resolution (incluindo critérios de desempate quando >1 candidato com mesma confiança)
-5. Esquema do schema declarativo de custom fields (incluindo todos os tipos suportados e suas validações)
-6. Layout exato da UI de merge (mockups)
-7. Particionamento e estratégia de archive de `crm_lead_activities`
-8. Catálogo final de `type` canônico de activity (nomes definitivos)
-9. Política de canonical_tags vs free-form
-10. Lista canônica de `lost_reason` permitidos (com extensibilidade por tenant?)
+4. Exact identity resolution algorithm (including tiebreaker criteria when >1 candidate with the same confidence)
+5. Schematic of the declarative custom fields schema (including all supported types and their validations)
+6. Exact layout of the merge UI (mockups)
+7. Partitioning and archive strategy for `crm_lead_activities`
+8. Final catalog of activity canonical `type` (definitive names)
+9. Policy of canonical_tags vs free-form
+10. Canonical list of `lost_reason` allowed (with tenant extensibility?)
 
 ---
 

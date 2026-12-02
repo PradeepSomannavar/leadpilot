@@ -6,82 +6,82 @@ import {
   validarParProvedorModelo,
 } from "@/lib/ai/par-provedor-modelo";
 
-function motivoDe(provider: string, model: string): string {
+function reasonOf(provider: string, model: string): string {
   const r = validarParProvedorModelo(provider, model);
   expect(r.valido).toBe(false);
   return r.valido ? "" : r.motivo;
 }
 
-describe("par provedor+modelo: o que é RECUSADO", () => {
-  it("[a] openai + claude-sonnet-5 — o default silencioso da Anthropic no provedor errado", () => {
-    // É literalmente o par da issue: id BARE da Anthropic, endereço da OpenAI.
-    const motivo = motivoDe("openai", "claude-sonnet-5");
-    expect(motivo).toContain('"anthropic"');
-    expect(motivo).toContain('"openai"');
-    // O motivo é mensagem de erro do usuário final da tela — em PT-BR.
-    expect(motivo).toMatch(/provider/);
-    expect(motivo).not.toMatch(/[a-z]+_[a-z]+_[a-z]+/);
+describe("provider+model pair: what is REFUSED", () => {
+  it("[a] openai + claude-sonnet-5 — Anthropic's silent default on the wrong provider", () => {
+
+    const reason = reasonOf("openai", "claude-sonnet-5");
+    expect(reason).toContain('"anthropic"');
+    expect(reason).toContain('"openai"');
+
+    expect(reason).toMatch(/provider/);
+    expect(reason).not.toMatch(/[a-z]+_[a-z]+_[a-z]+/);
   });
 
-  it("[a] openai + anthropic/claude-haiku-4-5 — a rota do id denuncia o dono", () => {
-    const motivo = motivoDe("openai", "anthropic/claude-haiku-4-5");
-    expect(motivo).toContain("anthropic");
-    expect(motivo).toContain("openai");
+  it("[a] openai + anthropic/claude-haiku-4-5 — the id route reports the owner", () => {
+    const reason = reasonOf("openai", "anthropic/claude-haiku-4-5");
+    expect(reason).toContain("anthropic");
+    expect(reason).toContain("openai");
   });
 
-  it("[a] openai + openai/claude-sonnet-5 — a rota bate, o NOME não: é o par legado", () => {
-    // O degrau `oGravado` de `padraoDaOrganizacao` montava exatamente isto
-    // quando o catálogo não conseguia consertar o par lido.
+  it("[a] openai + openai/claude-sonnet-5 — the route matches, the NAME does not: it is the legacy pair", () => {
+
+
     const r = validarParProvedorModelo("openai", "openai/claude-sonnet-5");
     expect(r.valido).toBe(false);
     if (!r.valido) expect(r.motivo).toContain("the route \"openai\" announces the model \"claude-sonnet-5\", but the name belongs to the \"anthropic\" family");
   });
 
-  it("[a] google e anthropic recusam um id da família trocada", () => {
+  it("[a] google and anthropic refuse a swapped family id", () => {
     expect(validarParProvedorModelo("google", "claude-sonnet-5").valido).toBe(false);
     expect(validarParProvedorModelo("anthropic", "gpt-5-mini").valido).toBe(false);
     expect(validarParProvedorModelo("anthropic", "openai/gpt-5-mini").valido).toBe(false);
     expect(validarParProvedorModelo("deepseek", "gemini-2.5-flash").valido).toBe(false);
   });
 
-  it("[b] sem provedor ou sem modelo não há endereço — recusa explícita, não fallback", () => {
-    const semProvedor = motivoDe("", "claude-sonnet-5");
-    expect(semProvedor).toContain("empty");
-    const semModelo = motivoDe("openai", "");
-    expect(semModelo).toContain("the provider \"openai\" received no model");
-    // Antes disto, `createOpenAI({apiKey})(\"\")` virava um 400 do provedor.
+  it("[b] without provider or model there is no address — explicit refusal, no fallback", () => {
+    const withoutProvider = reasonOf("", "claude-sonnet-5");
+    expect(withoutProvider).toContain("empty");
+    const withoutTemplate = reasonOf("openai", "");
+    expect(withoutTemplate).toContain("the provider \"openai\" received no model");
+
     expect(validarParProvedorModelo(null, null).valido).toBe(false);
   });
 
-  it("o nome da recusa carrega os dois lados do par", () => {
-    const motivo = motivoDe("openai", "claude-sonnet-5");
-    expect(motivo).toContain("claude-sonnet-5");
-    expect(motivo).toContain("anthropic");
-    expect(motivo).toContain("openai");
+  it("the refusal name carries both sides of the pair", () => {
+    const reason = reasonOf("openai", "claude-sonnet-5");
+    expect(reason).toContain("claude-sonnet-5");
+    expect(reason).toContain("anthropic");
+    expect(reason).toContain("openai");
   });
 });
 
-describe("par provedor+modelo: o que NÃO é recusado (recusa errada calaria produto)", () => {
-  it("[c] openrouter serve qualquer fabricante — o prefixo É a rota lá", () => {
+describe("provider+model pair: what is NOT refused (wrong refusal would shut down the product)", () => {
+  it("[c] openrouter serves any manufacturer — the prefix IS the route there", () => {
     expect(validarParProvedorModelo("openrouter", "anthropic/claude-sonnet-5").valido).toBe(true);
     expect(validarParProvedorModelo("openrouter", "openai/gpt-5-mini").valido).toBe(true);
     expect(validarParProvedorModelo("openrouter", "meta-llama/llama-3.3-70b-instruct").valido).toBe(true);
     expect(validarParProvedorModelo("openrouter", "claude-sonnet-5").valido).toBe(true);
   });
 
-  it("[c] requesty e provedor personalizado são agregadores pelo mesmo motivo", () => {
+  it("[c] requesty and custom provider are aggregators for the same reason", () => {
     expect(validarParProvedorModelo("requesty", "anthropic/claude-haiku-4-5").valido).toBe(true);
     expect(validarParProvedorModelo("custom", "openai/gpt-5-mini").valido).toBe(true);
   });
 
-  it("o id com rota própria executa naquele provedor mesmo com outra org", () => {
-    // A issue diz para validar o par que SAI, não a preferência do painel.
+  it("the id with its own route runs on that provider even with another org", () => {
+
     expect(validarParProvedorModelo("anthropic", "openai/gpt-5-mini").valido).toBe(false);
-    // …mas este par, com a OpenAI no endereço, é coerente:
+
     expect(validarParProvedorModelo("openai", "openai/gpt-5-mini").valido).toBe(true);
   });
 
-  it("cada provedor direto executa os próprios ids, com e sem prefixo", () => {
+  it("each direct provider runs its own ids, with and without prefix", () => {
     expect(validarParProvedorModelo("anthropic", "anthropic/claude-haiku-4-5").valido).toBe(true);
     expect(validarParProvedorModelo("anthropic", "claude-haiku-4-5").valido).toBe(true);
     expect(validarParProvedorModelo("openai", "gpt-5.6-terra").valido).toBe(true);
@@ -90,69 +90,69 @@ describe("par provedor+modelo: o que NÃO é recusado (recusa errada calaria pro
     expect(validarParProvedorModelo("deepseek", "deepseek-chat").valido).toBe(true);
   });
 
-  it("a assinatura (#1672) executa os ids da OpenAI e recusa os de outro fabricante", () => {
+  it("signature (#1672) runs OpenAI ids and refuses other vendor's", () => {
     expect(validarParProvedorModelo("openai-assinatura", "gpt-5").valido).toBe(true);
     expect(validarParProvedorModelo("openai-assinatura", "openai/gpt-5").valido).toBe(true);
     expect(validarParProvedorModelo("openai-assinatura", "claude-sonnet-5").valido).toBe(false);
   });
 
-  it("id de família que a régua não conhece passa — sem prova, não se recusa", () => {
-    // Whisper, embeddings do Google, modelos futuros de terceiros: ninguém aqui
-    // pode afirmar que `whisper-1` não é da OpenAI.
+  it("family ID that the ruler does not know passes — without proof, does not refuse", () => {
+
+
     expect(validarParProvedorModelo("openai", "whisper-1").valido).toBe(true);
     expect(validarParProvedorModelo("google", "text-embedding-004").valido).toBe(true);
     expect(validarParProvedorModelo("openai", "4o-mini-transcribe").valido).toBe(true);
   });
 
-  it("provedor que o produto não conhece passa — quem o cadastrou é que sabe", () => {
+  it("provider that the product does not know passes through — whoever registered it is the one who knows", () => {
     expect(validarParProvedorModelo("provedor-que-nao-existe", "claude-sonnet-5").valido).toBe(true);
     expect(validarParProvedorModelo("gateway", "anthropic/claude-sonnet-5").valido).toBe(true);
     expect(validarParProvedorModelo("proxy-antigo", "qualquer/coisa").valido).toBe(true);
   });
 });
 
-describe("provedorNaturalDoModelo — o que a régua AFIRMA sobre um id", () => {
-  it("prefixo de fabricante conhecido", () => {
+describe("ProviderNaturalDoModelo — what the ruler STATES about an id", () => {
+  it("known manufacturer prefix", () => {
     expect(provedorNaturalDoModelo("anthropic/claude-haiku-4-5")).toBe("anthropic");
     expect(provedorNaturalDoModelo("openai/gpt-5-mini")).toBe("openai");
     expect(provedorNaturalDoModelo("google/gemini-2.5-flash")).toBe("google");
   });
 
-  it("nome BARE pela família", () => {
+  it("name BARE by family", () => {
     expect(provedorNaturalDoModelo("claude-sonnet-5")).toBe("anthropic");
     expect(provedorNaturalDoModelo("gpt-5.6-terra")).toBe("openai");
     expect(provedorNaturalDoModelo("deepseek-chat")).toBe("deepseek");
     expect(provedorNaturalDoModelo("gemini-2.5-pro")).toBe("google");
   });
 
-  it("sem provas, devolve null em vez de chutar", () => {
+  it("without proof, returns null instead of guessing", () => {
     expect(provedorNaturalDoModelo("meta-llama/llama-3.3-70b-instruct")).toBeNull();
     expect(provedorNaturalDoModelo("whisper-1")).toBeNull();
     expect(provedorNaturalDoModelo("")).toBeNull();
   });
 });
 
-describe("ParProvedorModeloInvalidoError — a mensagem que chega à tela", () => {
-  it("carrega provedor, modelo, propósito e o motivo pronto", () => {
-    const erro = new ParProvedorModeloInvalidoError(
+describe("ParProvedorModeloInvalidoError — the message that arrives on the screen", () => {
+  it("loads provider, model, purpose and reason ready", () => {
+    const error = new ParProvedorModeloInvalidoError(
       "openai",
       "claude-sonnet-5",
       "o modelo pertence ao provedor anthropic",
       "sentiment_classify",
     );
-    expect(erro.name).toBe("ParProvedorModeloInvalidoError");
-    expect(erro.provider).toBe("openai");
-    expect(erro.model).toBe("claude-sonnet-5");
-    expect(erro.message).toContain("sentiment_classify");
-    expect(erro.message).toContain("No call was made.");
-    // Diz o que o operador faz em seguida, não só o que deu errado.
-    expect(erro.message).toContain("AI Agent");
-    expect(erro.message).toContain("the pair has to be from the same provider");
+    expect(error.name).toBe("ParProvedorModeloInvalidoError");
+    expect(error.provider).toBe("openai");
+    expect(error.model).toBe("claude-sonnet-5");
+    expect(error.message).toContain("sentiment_classify");
+    expect(error.message).toContain("No call was made.");
+
+    expect(error.message).toContain("AI Agent");
+    expect(error.message).toContain("the pair has to be from the same provider");
   });
 
-  it("sem propósito nomeado, a mensagem continua coerente", () => {
-    const erro = new ParProvedorModeloInvalidoError("openai", "claude-sonnet-5", "motivo aqui");
-    expect(erro.message).not.toContain("no ponto");
-    expect(erro.message).toContain("motivo aqui");
+  it("without a named purpose, the message remains coherent", () => {
+    const error = new ParProvedorModeloInvalidoError("openai", "claude-sonnet-5", "motivo aqui");
+    expect(error.message).not.toContain("no ponto");
+    expect(error.message).toContain("motivo aqui");
   });
 });

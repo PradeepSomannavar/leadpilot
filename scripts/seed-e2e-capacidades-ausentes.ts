@@ -1,4 +1,4 @@
-/** Semeia o aviso de capacidades ausentes CHAMANDO O EMISSOR REAL. */
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -8,23 +8,23 @@ import { avisarCapacidadesAusentes } from "../lib/agent-engine/agent/inbound-tur
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-capacidades-ausentes", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-capacidades-ausentes", credentials);
 const env = {
-  NEXT_PUBLIC_SUPABASE_URL: credenciais.url,
-  SUPABASE_SERVICE_ROLE_KEY: credenciais.serviceRole,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: credenciais.anonKey,
-  NEXT_PUBLIC_APP_URL: credenciais.appUrl,
-  SUPABASE_DB_URL: credenciais.dbUrl,
+  NEXT_PUBLIC_SUPABASE_URL: credentials.url,
+  SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
+  NEXT_PUBLIC_APP_URL: credentials.appUrl,
+  SUPABASE_DB_URL: credentials.dbUrl,
 } as Record<string, string>;
 
 const pool = new pg.Pool({ connectionString: env.SUPABASE_DB_URL! });
 
-/** O erro EXATO que apareceu no turno real que originou o ACH-04. */
-const MOTIVO_REAL =
+
+const REASON_REAL =
   'ephemeral_token_insert_failed: duplicate key value violates unique constraint "api_tokens_organization_id_prefix_key"';
 
-const logMudo = {
+const logSilent = {
   debug: () => undefined,
   info: () => undefined,
   warn: () => undefined,
@@ -37,8 +37,8 @@ async function main(): Promise<void> {
   ) as { org_id: string; escalacao?: { conversation_id: string } };
   const orgId = creds.org_id;
 
-  // Reset do episódio: o aviso deduplica por item ABERTO, então uma corrida
-  // anterior deixaria a nova sem efeito e o spec passaria com dado velho.
+
+
   await pool.query(
     `delete from agent_inbox_items where organization_id = $1 and kind = 'capabilities_missing'`,
     [orgId],
@@ -51,7 +51,7 @@ async function main(): Promise<void> {
   const conversationId = creds.escalacao?.conversation_id ?? conv[0]?.id;
   if (!conversationId) throw new Error("nenhuma conversa na org para referenciar o aviso");
 
-  await avisarCapacidadesAusentes(pool, orgId, conversationId, MOTIVO_REAL, logMudo);
+  await avisarCapacidadesAusentes(pool, orgId, conversationId, REASON_REAL, logSilent);
 
   const { rows } = await pool.query<{ kind: string; severity: string; title: string }>(
     `select kind, severity, title from agent_inbox_items

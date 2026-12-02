@@ -33,8 +33,8 @@ const CONV_ID = "44444444-4444-4444-8444-444444444444";
 const MSG_ID = "55555555-5555-4555-8555-555555555555";
 const CONTACT_ID = "66666666-6666-4666-8666-666666666666";
 
-/** `rag_bot` ativo sem versão publicada: o candidato que faz o worker legado olhar a conversa. */
-const AGENTE_LEGADO = {
+
+const AGENT_LEGACY = {
   id: "88888888-8888-4888-8888-888888888888",
   organization_id: ORG_ID,
   kind: "rag_bot",
@@ -80,7 +80,7 @@ function makeAdminStub(opts: ConvOpts, queried: string[]) {
         : table === "messages"
           ? { id: MSG_ID, body: "oi", direction: "inbound", organization_id: ORG_ID }
           : table === "ai_agents"
-            ? AGENTE_LEGADO
+            ? AGENT_LEGACY
             : null;
     let selectCols = "";
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -96,11 +96,11 @@ function makeAdminStub(opts: ConvOpts, queried: string[]) {
       order: () => chain,
       limit: () => chain,
       maybeSingle: () => {
-        // O erro só na consulta de ELEGIBILIDADE (embed de channel_sessions),
-        // não na leitura própria do buildContext.
-        const ehConsultaElegibilidade =
+
+
+        const isQueryEligibility =
           table === "conversations" && selectCols.includes("channel_sessions:channel_session_id");
-        if (ehConsultaElegibilidade && opts.convError) {
+        if (isQueryEligibility && opts.convError) {
           return Promise.resolve({ data: null, error: { message: opts.convError } });
         }
         return Promise.resolve({ data: result, error: null });
@@ -121,8 +121,8 @@ const eventRow = {
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("ai-response-worker (legado) · gate de elegibilidade", () => {
-  it("gate 'allowlist' + contato NÃO autorizado → skip 'nao_elegivel_para_ia'", async () => {
+describe("ai-response-worker (legacy) eligibility gate", () => {
+  it("gate 'allowlist' + NOT authorized contact → skip 'nao_egivel_para_ia'", async () => {
     const queried: string[] = [];
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({ aiGate: "allowlist", aiAuthorizedAt: null }, queried),
@@ -130,11 +130,11 @@ describe("ai-response-worker (legado) · gate de elegibilidade", () => {
     const result = await processMessageReceived(eventRow);
     expect(result).toMatchObject({ status: "skipped", reason: "nao_elegivel_para_ia" });
     expect(queried).not.toContain("messages");
-    // Só a leitura dos candidatos: a checagem de "há versão publicada" fica depois do gate.
+
     expect(queried.filter((t) => t === "ai_agents")).toHaveLength(1);
   });
 
-  it("gate 'allowlist' + contato autorizado → o guard não veta (avança no pipeline)", async () => {
+  it("gate 'allowlist' + authorized contact → guard does not veto (advances in the pipeline)", async () => {
     const queried: string[] = [];
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub(
@@ -147,7 +147,7 @@ describe("ai-response-worker (legado) · gate de elegibilidade", () => {
     expect(queried).toContain("messages");
   });
 
-  it("gate 'open' (default) → o guard não veta", async () => {
+  it("gate 'open' (default) → guard does not veto", async () => {
     const queried: string[] = [];
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({ aiGate: null, aiAuthorizedAt: null }, queried),
@@ -157,7 +157,7 @@ describe("ai-response-worker (legado) · gate de elegibilidade", () => {
     expect(queried).toContain("messages");
   });
 
-  it("erro ao ler elegibilidade → skip 'nao_elegivel_para_ia' (fail-closed)", async () => {
+  it("error reading eligibility → skip 'nao_egivel_para_ia' (fail-closed)", async () => {
     const queried: string[] = [];
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub(

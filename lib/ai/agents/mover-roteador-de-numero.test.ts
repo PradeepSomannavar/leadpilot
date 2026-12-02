@@ -8,54 +8,54 @@ import { moverRoteadorParaNumero } from "./mover-roteador-de-numero";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ROUTER = "22222222-2222-4222-8222-222222222222";
-const NUMERO_ANTIGO = "33333333-3333-4333-8333-333333333333";
-const NUMERO_NOVO = "44444444-4444-4444-8444-444444444444";
-const OUTRO_NUMERO = "55555555-5555-4555-8555-555555555555";
+const OLD_NUMBER = "33333333-3333-4333-8333-333333333333";
+const NEW_NUMBER = "44444444-4444-4444-8444-444444444444";
+const OTHER_NUMBER = "55555555-5555-4555-8555-555555555555";
 
-interface Canal {
+interface Channel {
   id: string;
   archived_at: string | null;
 }
 
-interface Estado {
+interface State {
   router: { id: string; name: string; channel_session_id: string } | null;
-  canais: Canal[];
-  /** Sessões que já têm roteador (qualquer `is_active`). */
+  canais: Channel[];
+
   ocupantes: { channel_session_id: string }[];
-  /** Banco sem a migration 0106 (sem `channel_sessions.archived_at`). */
+
   semColunaArquivado?: boolean;
   erroNoUpdate?: { code?: string; message: string } | null;
 }
 
-function bancoFingido(inicial: Partial<Estado> = {}) {
-  const estado: Estado = {
-    router: { id: ROUTER, name: "Roteador do atendimento", channel_session_id: NUMERO_ANTIGO },
+function mockDatabase(initial: Partial<State> = {}) {
+  const state: State = {
+    router: { id: ROUTER, name: "Roteador do atendimento", channel_session_id: OLD_NUMBER },
     canais: [
-      { id: NUMERO_ANTIGO, archived_at: "2026-11-01T12:00:00.000Z" },
-      { id: NUMERO_NOVO, archived_at: null },
-      { id: OUTRO_NUMERO, archived_at: null },
+      { id: OLD_NUMBER, archived_at: "2026-11-01T12:00:00.000Z" },
+      { id: NEW_NUMBER, archived_at: null },
+      { id: OTHER_NUMBER, archived_at: null },
     ],
     ocupantes: [],
-    ...inicial,
+    ...initial,
   };
   const updates: Record<string, unknown>[] = [];
-  const pedidos: string[] = [];
+  const requests: string[] = [];
 
   const db = {
-    from(tabela: string) {
-      let pediuArquivado = false;
-      let pediuSomenteId = false;
-      const filtros: Array<[string, unknown]> = [];
+    from(table: string) {
+      let requestedArchived = false;
+      let requestedOnlyId = false;
+      const filters: Array<[string, unknown]> = [];
 
-      function resolver() {
-        if (tabela === "ai_routers") {
-          // `select("id")` é a checagem de ocupante; o detalhe pede mais colunas.
-          return pediuSomenteId
-            ? { data: estado.ocupantes, error: null }
-            : { data: estado.router, error: null };
+      function resolveValue() {
+        if (table === "ai_routers") {
+
+          return requestedOnlyId
+            ? { data: state.ocupantes, error: null }
+            : { data: state.router, error: null };
         }
-        if (tabela === "channel_sessions") {
-          if (estado.semColunaArquivado && pediuArquivado) {
+        if (table === "channel_sessions") {
+          if (state.semColunaArquivado && requestedArchived) {
             return {
               data: null,
               error: {
@@ -64,42 +64,42 @@ function bancoFingido(inicial: Partial<Estado> = {}) {
               },
             };
           }
-          const id = filtros.find(([c]) => c === "id")?.[1];
-          const canal = estado.canais.find((c) => c.id === id) ?? null;
-          if (!canal) return { data: null, error: null };
-          // O fallback sem a coluna devolve só o id.
-          return { data: pediuArquivado ? canal : { id: canal.id }, error: null };
+          const id = filters.find(([c]) => c === "id")?.[1];
+          const channel = state.canais.find((c) => c.id === id) ?? null;
+          if (!channel) return { data: null, error: null };
+
+          return { data: requestedArchived ? channel : { id: channel.id }, error: null };
         }
         return { data: null, error: null };
       }
 
       const q = {
-        select(colunas: string) {
-          pedidos.push(`${tabela}:${colunas}`);
-          pediuArquivado = colunas.includes("archived_at");
-          pediuSomenteId = colunas.trim() === "id";
+        select(columns: string) {
+          requests.push(`${table}:${columns}`);
+          requestedArchived = columns.includes("archived_at");
+          requestedOnlyId = columns.trim() === "id";
           return q;
         },
-        eq(coluna: string, valor: unknown) {
-          filtros.push([coluna, valor]);
+        eq(column: string, value: unknown) {
+          filters.push([column, value]);
           return q;
         },
         is: () => q,
         order: () => q,
-        limit: () => Promise.resolve(resolver()),
-        maybeSingle: () => Promise.resolve(resolver()),
-        update(valores: Record<string, unknown>) {
-          updates.push(valores);
-          const erro = estado.erroNoUpdate ?? null;
-          if (!erro && estado.router) {
-            estado.router = { ...estado.router, ...valores } as Estado["router"];
+        limit: () => Promise.resolve(resolveValue()),
+        maybeSingle: () => Promise.resolve(resolveValue()),
+        update(values: Record<string, unknown>) {
+          updates.push(values);
+          const error = state.erroNoUpdate ?? null;
+          if (!error && state.router) {
+            state.router = { ...state.router, ...values } as State["router"];
           }
           return {
             eq() {
               return this;
             },
             then(resolve: (v: unknown) => unknown) {
-              return Promise.resolve({ data: null, error: erro }).then(resolve);
+              return Promise.resolve({ data: null, error: error }).then(resolve);
             },
           };
         },
@@ -108,14 +108,14 @@ function bancoFingido(inicial: Partial<Estado> = {}) {
     },
   };
 
-  return { db: db as never, estado, updates, pedidos };
+  return { db: db as never, estado: state, updates, pedidos: requests };
 }
 
-function mover(db: unknown, para: string = NUMERO_NOVO) {
+function move(db: unknown, toValue: string = NEW_NUMBER) {
   return moverRoteadorParaNumero(db as never, {
     organizationId: ORG,
     routerId: ROUTER,
-    novoChannelSessionId: para,
+    novoChannelSessionId: toValue,
     quemMoveu: {
       userId: "99999999-9999-4999-8999-999999999999",
       apiTokenId: null,
@@ -128,22 +128,22 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("#4340 — mover o roteador para o número novo", () => {
-  it("move a linha do número arquivado para o número novo e audita o 'de X para Y'", async () => {
-    const banco = bancoFingido();
+describe("#4340 — moving the router to the new number", () => {
+  it("moves the archived-number row to the new number and audits the old/new pair", async () => {
+    const database = mockDatabase();
 
-    const resultado = await mover(banco.db);
+    const result = await move(database.db);
 
-    expect(resultado, "o roteador não foi movido para o número novo").toMatchObject({
+    expect(result, "o roteador não foi movido para o número novo").toMatchObject({
       ok: true,
-      de: NUMERO_ANTIGO,
-      para: NUMERO_NOVO,
+      de: OLD_NUMBER,
+      para: NEW_NUMBER,
       movido: true,
     });
     expect(
-      banco.estado.router?.channel_session_id,
+      database.estado.router?.channel_session_id,
       "a linha de ai_routers continuou no número antigo",
-    ).toBe(NUMERO_NOVO);
+    ).toBe(NEW_NUMBER);
 
     expect(audit, "a mudança não deixou rastro de auditoria").toHaveBeenCalledTimes(1);
     expect(vi.mocked(audit).mock.calls[0]?.[0]).toMatchObject({
@@ -151,89 +151,89 @@ describe("#4340 — mover o roteador para o número novo", () => {
       organizationId: ORG,
       resourceType: "ai_router",
       resourceId: ROUTER,
-      metadata: { de: NUMERO_ANTIGO, para: NUMERO_NOVO },
+      metadata: { de: OLD_NUMBER, para: NEW_NUMBER },
     });
   });
 
-  it("número atual AINDA vivo não se move por esta porta, e não audita", async () => {
-    const banco = bancoFingido({
+  it("a current number STILL alive cannot move through this entry point and is not audited", async () => {
+    const database = mockDatabase({
       canais: [
-        { id: NUMERO_ANTIGO, archived_at: null },
-        { id: NUMERO_NOVO, archived_at: null },
+        { id: OLD_NUMBER, archived_at: null },
+        { id: NEW_NUMBER, archived_at: null },
       ],
     });
 
-    const resultado = await mover(banco.db);
+    const result = await move(database.db);
 
-    expect(resultado).toMatchObject({ ok: false, code: "numero_atual_ainda_ativo" });
-    expect(banco.estado.router?.channel_session_id).toBe(NUMERO_ANTIGO);
+    expect(result).toMatchObject({ ok: false, code: "numero_atual_ainda_ativo" });
+    expect(database.estado.router?.channel_session_id).toBe(OLD_NUMBER);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("número novo que já tem roteador não recebe outro, e nada muda", async () => {
-    const banco = bancoFingido({ ocupantes: [{ channel_session_id: NUMERO_NOVO }] });
+  it("a new number already holding a router cannot receive another; nothing changes", async () => {
+    const database = mockDatabase({ ocupantes: [{ channel_session_id: NEW_NUMBER }] });
 
-    const resultado = await mover(banco.db);
+    const result = await move(database.db);
 
-    expect(resultado).toMatchObject({ ok: false, code: "numero_novo_ja_tem_roteador" });
-    expect(banco.estado.router?.channel_session_id).toBe(NUMERO_ANTIGO);
+    expect(result).toMatchObject({ ok: false, code: "numero_novo_ja_tem_roteador" });
+    expect(database.estado.router?.channel_session_id).toBe(OLD_NUMBER);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("número novo arquivado é recusado — mover para um número morto trocaria um problema por outro", async () => {
-    const banco = bancoFingido({
+  it("rejects an archived new number: moving to a dead number only swaps problems", async () => {
+    const database = mockDatabase({
       canais: [
-        { id: NUMERO_ANTIGO, archived_at: "2026-11-01T12:00:00.000Z" },
-        { id: NUMERO_NOVO, archived_at: "2026-11-02T12:00:00.000Z" },
+        { id: OLD_NUMBER, archived_at: "2026-11-01T12:00:00.000Z" },
+        { id: NEW_NUMBER, archived_at: "2026-11-02T12:00:00.000Z" },
       ],
     });
 
-    const resultado = await mover(banco.db);
+    const result = await move(database.db);
 
-    expect(resultado).toMatchObject({ ok: false, code: "numero_novo_invalido" });
+    expect(result).toMatchObject({ ok: false, code: "numero_novo_invalido" });
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("número novo que não existe nesta organização é recusado", async () => {
-    const banco = bancoFingido({
-      canais: [{ id: NUMERO_ANTIGO, archived_at: "2026-11-01T12:00:00.000Z" }],
+  it("rejects a new number absent from this organization", async () => {
+    const database = mockDatabase({
+      canais: [{ id: OLD_NUMBER, archived_at: "2026-11-01T12:00:00.000Z" }],
     });
 
-    const resultado = await mover(banco.db, OUTRO_NUMERO);
+    const result = await move(database.db, OTHER_NUMBER);
 
-    expect(resultado).toMatchObject({ ok: false, code: "numero_novo_invalido" });
+    expect(result).toMatchObject({ ok: false, code: "numero_novo_invalido" });
   });
 
-  it("mesmo número (duplo clique/retry) é no-op idempotente, sem segundo audit", async () => {
-    const banco = bancoFingido();
+  it("the same number (double click/retry) is an idempotent no-op without a second audit", async () => {
+    const database = mockDatabase();
 
-    const resultado = await mover(banco.db, NUMERO_ANTIGO);
+    const result = await move(database.db, OLD_NUMBER);
 
-    expect(resultado).toMatchObject({
+    expect(result).toMatchObject({
       ok: true,
-      de: NUMERO_ANTIGO,
-      para: NUMERO_ANTIGO,
+      de: OLD_NUMBER,
+      para: OLD_NUMBER,
       movido: false,
     });
-    expect(banco.updates, "o no-op não pode regravar a linha").toHaveLength(0);
+    expect(database.updates, "o no-op não pode regravar a linha").toHaveLength(0);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("banco sem a coluna archived_at: nada está arquivado, então o número atual conta como vivo", async () => {
-    const banco = bancoFingido({ semColunaArquivado: true });
+  it("without archived_at in the database, nothing is archived and the current number counts as alive", async () => {
+    const database = mockDatabase({ semColunaArquivado: true });
 
-    const resultado = await mover(banco.db);
+    const result = await move(database.db);
 
-    expect(resultado).toMatchObject({ ok: false, code: "numero_atual_ainda_ativo" });
-    expect(banco.estado.router?.channel_session_id).toBe(NUMERO_ANTIGO);
+    expect(result).toMatchObject({ ok: false, code: "numero_atual_ainda_ativo" });
+    expect(database.estado.router?.channel_session_id).toBe(OLD_NUMBER);
   });
 
-  it("falha do UPDATE não mente: devolve erro e não audita a mudança", async () => {
-    const banco = bancoFingido({ erroNoUpdate: { message: "boom" } });
+  it("a failed UPDATE does not lie: returns an error without auditing a change", async () => {
+    const database = mockDatabase({ erroNoUpdate: { message: "boom" } });
 
-    const resultado = await mover(banco.db);
+    const result = await move(database.db);
 
-    expect(resultado).toMatchObject({ ok: false, code: "update_failed" });
+    expect(result).toMatchObject({ ok: false, code: "update_failed" });
     expect(audit).not.toHaveBeenCalled();
   });
 });

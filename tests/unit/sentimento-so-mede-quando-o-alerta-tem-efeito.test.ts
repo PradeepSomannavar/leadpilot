@@ -27,36 +27,36 @@ import { processSentiment } from "@/workers/ai-sentiment-worker";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const MSG = "22222222-2222-4222-8222-222222222222";
 const CONV = "33333333-3333-4333-8333-333333333333";
-const SESSAO = "44444444-4444-4444-8444-444444444444";
-const AGENTE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const VERSAO = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const SESSION = "44444444-4444-4444-8444-444444444444";
+const AGENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const VERSION = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
-/** Abaixo do limiar padrão (0.3): numa conversa elegível, o alerta sai. */
-const NOTA_IRRITADA = 0.1;
 
-type Linha = Record<string, unknown>;
+const NOTE_IRRITADA = 0.1;
 
-/** Mini-banco: aplica `eq`/`is`, e anota cada tabela lida. */
-function fazerAdmin(banco: Record<string, Linha[]>, lidas: string[], rpcs: Linha[]) {
-  const from = (tabela: string) => {
-    lidas.push(tabela);
-    const filtros: Array<(l: Linha) => boolean> = [];
-    const linhas = () => (banco[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
+type Row = Record<string, unknown>;
+
+
+function doAdmin(database: Record<string, Row[]>, read: string[], rpcs: Row[]) {
+  const from = (table: string) => {
+    read.push(table);
+    const filters: Array<(l: Row) => boolean> = [];
+    const rows = () => (database[table] ?? []).filter((l) => filters.every((f) => f(l)));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = new Proxy(
       {},
       {
-        get: (_alvo, prop: string) => {
+        get: (target, prop: string) => {
           if (prop === "maybeSingle" || prop === "single") {
-            return () => Promise.resolve({ data: linhas()[0] ?? null, error: null });
+            return () => Promise.resolve({ data: rows()[0] ?? null, error: null });
           }
           if (prop === "then") {
-            return (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
-              Promise.resolve({ data: linhas(), error: null }).then(ok, falha);
+            return (ok: (v: unknown) => unknown, failure?: (e: unknown) => unknown) =>
+              Promise.resolve({ data: rows(), error: null }).then(ok, failure);
           }
           return (...args: unknown[]) => {
-            if (prop === "eq") filtros.push((l) => l[args[0] as string] === args[1]);
-            if (prop === "is") filtros.push((l) => (l[args[0] as string] ?? null) === args[1]);
+            if (prop === "eq") filters.push((l) => l[args[0] as string] === args[1]);
+            if (prop === "is") filters.push((l) => (l[args[0] as string] ?? null) === args[1]);
             return chain;
           };
         },
@@ -66,19 +66,19 @@ function fazerAdmin(banco: Record<string, Linha[]>, lidas: string[], rpcs: Linha
   };
   return {
     from,
-    rpc: (nome: string, args: Linha) => {
-      rpcs.push({ nome, ...args });
+    rpc: (name: string, args: Row) => {
+      rpcs.push({ nome: name, ...args });
       return Promise.resolve({ data: null, error: null });
     },
   };
 }
 
-interface Cenario {
-  conversa?: Linha;
+interface Scenario {
+  conversa?: Row;
   corpo?: string;
 }
 
-function montarBanco(c: Cenario): Record<string, Linha[]> {
+function buildDatabase(c: Scenario): Record<string, Row[]> {
   return {
     organizations: [{ id: ORG, settings: {}, locale: "pt-BR" }],
     messages: [
@@ -95,13 +95,13 @@ function montarBanco(c: Cenario): Record<string, Linha[]> {
       {
         id: CONV,
         organization_id: ORG,
-        channel_session_id: SESSAO,
+        channel_session_id: SESSION,
         active_ai_agent_id: null,
         contact_id: "55555555-5555-4555-8555-555555555555",
         is_group: false,
         assignee_kind: "ai",
         bot_silenced_until: null,
-        // Os embeds que a régua de elegibilidade lê.
+
         organizations: { status: "active" },
         contacts: { force_human: false, ai_authorized_at: null, phone_number: null },
         channel_sessions: { metadata: {} },
@@ -110,41 +110,41 @@ function montarBanco(c: Cenario): Record<string, Linha[]> {
     ],
     ai_agents: [
       {
-        id: AGENTE,
+        id: AGENT,
         organization_id: ORG,
         config: {},
         kind: "mcp_agent",
         is_active: true,
         priority: 0,
         created_at: "2026-01-01T00:00:00.000Z",
-        published_version_id: VERSAO,
+        published_version_id: VERSION,
         archived_at: null,
         paused_at: null,
       },
     ],
     ai_agent_versions: [
-      { id: VERSAO, organization_id: ORG, agent_id: AGENTE, channel_session_id: SESSAO, status: "published" },
+      { id: VERSION, organization_id: ORG, agent_id: AGENT, channel_session_id: SESSION, status: "published" },
     ],
   };
 }
 
-const evento = {
+const event = {
   id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
   organization_id: ORG,
   entity_id: MSG,
   payload: { message_id: MSG, conversation_id: CONV },
 } as unknown as EventRow;
 
-async function rodar(c: Cenario) {
-  const lidas: string[] = [];
-  const rpcs: Linha[] = [];
+async function run(c: Scenario) {
+  const read: string[] = [];
+  const rpcs: Row[] = [];
   vi.mocked(createAdminClient).mockReturnValue(
-    fazerAdmin(montarBanco(c), lidas, rpcs) as unknown as ReturnType<typeof createAdminClient>,
+    doAdmin(buildDatabase(c), read, rpcs) as unknown as ReturnType<typeof createAdminClient>,
   );
-  const resultado = await processSentiment(evento);
+  const result = await processSentiment(event);
   return {
-    resultado,
-    lidas,
+    resultado: result,
+    lidas: read,
     alertas: rpcs.filter((r) => r["p_event_type"] === "ai.sentiment_alert"),
   };
 }
@@ -156,15 +156,15 @@ beforeEach(() => {
     modelId: "anthropic/claude-haiku-4-5",
   } as unknown as Awaited<ReturnType<typeof resolverModeloDoPonto>>);
   vi.mocked(generateObject).mockResolvedValue({
-    object: { sentiment_score: NOTA_IRRITADA, reasoning_short: "cliente irritado" },
+    object: { sentiment_score: NOTE_IRRITADA, reasoning_short: "cliente irritado" },
     usage: { inputTokens: 10, outputTokens: 5 },
   } as unknown as Awaited<ReturnType<typeof generateObject>>);
 });
 
-describe("sentimento — só mede quando o alerta teria efeito", () => {
-  it("conversa elegível continua medindo e disparando o alerta (controle positivo)", async () => {
-    const r = await rodar({});
-    expect(r.resultado).toMatchObject({ skipped: false, sentiment_score: NOTA_IRRITADA });
+describe("sentiment — only measures when the alert would take effect", () => {
+  it("eligible conversation continues measuring and triggering the alert (positive control)", async () => {
+    const r = await run({});
+    expect(r.resultado).toMatchObject({ skipped: false, sentiment_score: NOTE_IRRITADA });
     expect(generateObject).toHaveBeenCalledTimes(1);
     expect(r.alertas, "o cliente irritado deixou de chamar uma pessoa").toHaveLength(1);
   });
@@ -182,18 +182,18 @@ describe("sentimento — só mede quando o alerta teria efeito", () => {
       { contacts: { force_human: true, ai_authorized_at: null, phone_number: null } },
       "force_human",
     ],
-  ])("%s: não chama o modelo, nem o resolvedor, nem lê os agentes", async (_caso, conversa, motivo) => {
-    const r = await rodar({ conversa });
+  ])("%s: does not call the model, nor the resolver, nor read the agents", async (caseValue, conversation, reason) => {
+    const r = await run({ conversa: conversation });
 
-    expect(r.resultado).toEqual({ skipped: true, reason: `nao_elegivel_para_ia:${motivo}` });
+    expect(r.resultado).toEqual({ skipped: true, reason: `nao_elegivel_para_ia:${reason}` });
     expect(generateObject, "pagou o modelo por um alerta que o handoff recusaria").not.toHaveBeenCalled();
     expect(resolverModeloDoPonto).not.toHaveBeenCalled();
     expect(r.lidas).not.toContain("ai_agents");
     expect(r.alertas).toHaveLength(0);
   });
 
-  it("mensagem sem texto pula antes de resolver o modelo", async () => {
-    const r = await rodar({ corpo: "   " });
+  it("message without text skips before solving the model", async () => {
+    const r = await run({ corpo: "   " });
     expect(r.resultado).toEqual({ skipped: true, reason: "empty_body" });
     expect(resolverModeloDoPonto, "três leituras e uma decifragem antes de uma guarda que não precisa delas").not.toHaveBeenCalled();
   });

@@ -11,289 +11,289 @@ import {
 } from "@/lib/agent-engine/agent/aviso-fora-do-horario";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
-const SESSAO = "55555555-5555-4555-8555-555555555555";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
+const SESSION = "55555555-5555-4555-8555-555555555555";
 
-/** Janela do relato: segunda a sexta, 8h–18h, no fuso da organização. */
-const JANELA = {
+
+const WINDOW = {
   timezone: "America/Sao_Paulo",
   start: "08:00",
   end: "18:00",
   weekdays: [1, 2, 3, 4, 5],
 };
 
-/** 02/11/2026 (Finados), segunda, 10:00 em São Paulo — DENTRO da janela semanal. */
-const FINADOS_10H = new Date("2026-11-02T13:00:00.000Z");
-/** 02/11/2026 (Finados), segunda, 20:00 em São Paulo — fora da janela. */
-const FINADOS_20H = new Date("2026-11-02T23:00:00.000Z");
-/** 03/11/2026, terça, 20:00 em São Paulo — dia útil, fora da janela. */
-const DIA_UTIL_20H = new Date("2026-11-03T23:00:00.000Z");
+
+const ALL_SOULS_DAY_10_H = new Date("2026-11-02T13:00:00.000Z");
+
+const ALL_SOULS_DAY_20_H = new Date("2026-11-02T23:00:00.000Z");
+
+const DAY_BUSINESS_20_H = new Date("2026-11-03T23:00:00.000Z");
 
 const NOTICE =
   "Nosso atendimento funciona de segunda a sexta, das 8h às 18h. Recebemos sua mensagem e respondemos no próximo horário de atendimento.";
-const NOTICE_FERIADO =
+const NOTICE_HOLIDAY =
   "Hoje é feriado nacional e não estamos atendendo. Recebemos sua mensagem e respondemos no próximo dia útil.";
 
 interface Cenario {
   contato?: Partial<ContatoDoAviso>;
-  /** O fato do dia, injetado: a porta de produção lê `organizations.country`. */
+
   feriadoHoje?: boolean;
   jaAvisado?: boolean;
   pacing?: { liberado: boolean; motivo?: string };
 }
 
-function cenario(opcoes: Cenario = {}) {
-  const enviados: { body: string; chave: string }[] = [];
-  const portas: PortasDoAviso = {
+function scenario(options: Cenario = {}) {
+  const sent: { body: string; chave: string }[] = [];
+  const ports: PortasDoAviso = {
     async leContato() {
       return {
         isBlocked: false,
         forceHuman: false,
         isAnonymized: false,
         phoneNumber: "+5511988887777",
-        ...opcoes.contato,
+        ...options.contato,
       };
     },
     async ehNumeroInterno() {
       return false;
     },
     async jaAvisado() {
-      return opcoes.jaAvisado ?? false;
+      return options.jaAvisado ?? false;
     },
-    // A PORTA NOVA: hoje é feriado nacional NA ORGANIZAÇÃO (fuso + país).
+
     async ehFeriadoNacionalHoje() {
-      return opcoes.feriadoHoje ?? false;
+      return options.feriadoHoje ?? false;
     },
     pacing: {
       async decide() {
-        return opcoes.pacing ?? { liberado: true };
+        return options.pacing ?? { liberado: true };
       },
       async registraEnvio() {},
     },
-    async envia(entrada) {
-      enviados.push({ body: entrada.body, chave: entrada.chave });
+    async envia(input) {
+      sent.push({ body: input.body, chave: input.chave });
     },
   };
-  return { portas, enviados };
+  return { portas: ports, enviados: sent };
 }
 
-async function dispara(entrada: {
+async function triggers(inputLocal: {
   agora: Date;
   texto: string | null;
   textoDeFeriado?: string | null;
-  /** O fato do dia decidido pelo turno (opção "não atender em feriado nacional"). */
+
   ehFeriadoNacional?: boolean;
   cenario?: Cenario;
 }) {
-  const c = cenario(entrada.cenario);
-  const decisao = await enviaAvisoForaDoHorario(c.portas, {
+  const c = scenario(inputLocal.cenario);
+  const decision = await enviaAvisoForaDoHorario(c.portas, {
     organizationId: ORG,
-    conversationId: CONVERSA,
-    contactId: CONTATO,
-    channelSessionId: SESSAO,
-    texto: entrada.texto,
-    textoDeFeriado: entrada.textoDeFeriado ?? null,
-    janela: JANELA,
-    agora: entrada.agora,
-    ehFeriadoNacional: entrada.ehFeriadoNacional,
+    conversationId: CONVERSATION,
+    contactId: CONTACT,
+    channelSessionId: SESSION,
+    texto: inputLocal.texto,
+    textoDeFeriado: inputLocal.textoDeFeriado ?? null,
+    janela: WINDOW,
+    agora: inputLocal.agora,
+    ehFeriadoNacional: inputLocal.ehFeriadoNacional,
   });
-  return { decisao, enviados: c.enviados };
+  return { decisao: decision, enviados: c.enviados };
 }
 
-function esperaCampo(recebido: string | undefined, campo: string, esperado: string) {
-  expect({ campo, corpo: recebido }).toEqual({ campo, corpo: esperado });
+function waitField(received: string | undefined, field: string, expected: string) {
+  expect({ campo: field, corpo: received }).toEqual({ campo: field, corpo: expected });
 }
 
-describe("aviso de fora do horário no feriado nacional (#3877)", () => {
-  it("feriado nacional com texto próprio: envia o texto de feriado, não o notice", async () => {
-    const { decisao, enviados } = await dispara({
-      agora: FINADOS_10H,
+describe("out-of-hours notice on a national holiday (#3877)", () => {
+  it("national holiday with custom text: sends holiday text, not notice", async () => {
+    const { decisao: decisionLocal, enviados: sentLocal } = await triggers({
+      agora: ALL_SOULS_DAY_10_H,
       texto: NOTICE,
-      textoDeFeriado: NOTICE_FERIADO,
+      textoDeFeriado: NOTICE_HOLIDAY,
       cenario: { feriadoHoje: true },
     });
 
-    expect(decisao).toEqual({ enviar: true, texto: NOTICE_FERIADO });
-    expect(enviados).toHaveLength(1);
-    esperaCampo(enviados[0]?.body, "notice_feriado", NOTICE_FERIADO);
+    expect(decisionLocal).toEqual({ enviar: true, texto: NOTICE_HOLIDAY });
+    expect(sentLocal).toHaveLength(1);
+    waitField(sentLocal[0]?.body, "notice_feriado", NOTICE_HOLIDAY);
   });
 
-  it("feriado nacional DEPOIS do expediente: o texto também é o de feriado", async () => {
-    const { enviados } = await dispara({
-      agora: FINADOS_20H,
+  it("national holiday AFTER business hours: still sends holiday text", async () => {
+    const { enviados: sentLocal2 } = await triggers({
+      agora: ALL_SOULS_DAY_20_H,
       texto: NOTICE,
-      textoDeFeriado: NOTICE_FERIADO,
+      textoDeFeriado: NOTICE_HOLIDAY,
       cenario: { feriadoHoje: true },
     });
 
-    esperaCampo(enviados[0]?.body, "notice_feriado", NOTICE_FERIADO);
+    waitField(sentLocal2[0]?.body, "notice_feriado", NOTICE_HOLIDAY);
   });
 
-  it("feriado nacional SEM texto próprio: o notice de hoje, byte a byte", async () => {
-    const triggerConfig = { filters: { business_hours: { ...JANELA, notice: NOTICE } } };
-    const doConfig = lerTextoDoAvisoForaDoHorario(triggerConfig);
-    expect(doConfig).toBe(NOTICE);
+  it("national holiday WITHOUT custom text: today's notice, byte for byte", async () => {
+    const triggerConfig = { filters: { business_hours: { ...WINDOW, notice: NOTICE } } };
+    const ofConfig = lerTextoDoAvisoForaDoHorario(triggerConfig);
+    expect(ofConfig).toBe(NOTICE);
 
-    const { decisao, enviados } = await dispara({
-      agora: FINADOS_10H,
-      texto: doConfig,
+    const { decisao: decisionLocal2, enviados: sentLocal3 } = await triggers({
+      agora: ALL_SOULS_DAY_10_H,
+      texto: ofConfig,
       textoDeFeriado: null,
       cenario: { feriadoHoje: true },
     });
 
-    expect(decisao).toEqual({ enviar: true, texto: NOTICE });
-    expect(enviados).toHaveLength(1);
-    // Byte a byte: mesmo comprimento, mesmo conteúdo — nada reescrito no feriado.
-    expect(enviados[0]?.body).toBe(NOTICE);
-    expect(enviados[0]?.body).toHaveLength(NOTICE.length);
+    expect(decisionLocal2).toEqual({ enviar: true, texto: NOTICE });
+    expect(sentLocal3).toHaveLength(1);
+
+    expect(sentLocal3[0]?.body).toBe(NOTICE);
+    expect(sentLocal3[0]?.body).toHaveLength(NOTICE.length);
   });
 
-  it("dia útil com texto de feriado configurado: o feriado não vaza", async () => {
-    const { enviados } = await dispara({
-      agora: DIA_UTIL_20H,
+  it("business day with configured holiday text: does not leak holiday text", async () => {
+    const { enviados: sentLocal4 } = await triggers({
+      agora: DAY_BUSINESS_20_H,
       texto: NOTICE,
-      textoDeFeriado: NOTICE_FERIADO,
+      textoDeFeriado: NOTICE_HOLIDAY,
       cenario: { feriadoHoje: false },
     });
 
-    expect(enviados).toHaveLength(1);
-    esperaCampo(enviados[0]?.body, "notice", NOTICE);
+    expect(sentLocal4).toHaveLength(1);
+    waitField(sentLocal4[0]?.body, "notice", NOTICE);
   });
 
-  it("feriado + contato com opt-out: nada é enviado", async () => {
-    const { decisao, enviados } = await dispara({
-      agora: FINADOS_10H,
+  it("holiday + opted-out contact: sends nothing", async () => {
+    const { decisao: decisionLocal3, enviados: sentLocal5 } = await triggers({
+      agora: ALL_SOULS_DAY_10_H,
       texto: NOTICE,
-      textoDeFeriado: NOTICE_FERIADO,
+      textoDeFeriado: NOTICE_HOLIDAY,
       cenario: { feriadoHoje: true, contato: { isBlocked: true } },
     });
 
-    expect(decisao).toEqual({ enviar: false, motivo: "opt_out" });
-    expect(enviados).toHaveLength(0);
+    expect(decisionLocal3).toEqual({ enviar: false, motivo: "opt_out" });
+    expect(sentLocal5).toHaveLength(0);
   });
 
-  it("feriado + titular anonimizado (LGPD): nada é enviado", async () => {
-    const { decisao, enviados } = await dispara({
-      agora: FINADOS_10H,
+  it("holiday + anonymized data subject (LGPD): sends nothing", async () => {
+    const { decisao: decisionLocal4, enviados: sentLocal6 } = await triggers({
+      agora: ALL_SOULS_DAY_10_H,
       texto: NOTICE,
-      textoDeFeriado: NOTICE_FERIADO,
+      textoDeFeriado: NOTICE_HOLIDAY,
       cenario: { feriadoHoje: true, contato: { isAnonymized: true } },
     });
 
-    expect(decisao).toEqual({ enviar: false, motivo: "titular_anonimizado" });
-    expect(enviados).toHaveLength(0);
+    expect(decisionLocal4).toEqual({ enviar: false, motivo: "titular_anonimizado" });
+    expect(sentLocal6).toHaveLength(0);
   });
 
-  it("feriado + já avisado no período fechado: nada é enviado", async () => {
-    const { decisao, enviados } = await dispara({
-      agora: FINADOS_10H,
+  it("holiday + already notified in the closed period: sends nothing", async () => {
+    const { decisao: decisionLocal5, enviados: sentLocal7 } = await triggers({
+      agora: ALL_SOULS_DAY_10_H,
       texto: NOTICE,
-      textoDeFeriado: NOTICE_FERIADO,
+      textoDeFeriado: NOTICE_HOLIDAY,
       cenario: { feriadoHoje: true, jaAvisado: true },
     });
 
-    expect(decisao).toEqual({ enviar: false, motivo: "ja_avisado_no_periodo" });
-    expect(enviados).toHaveLength(0);
+    expect(decisionLocal5).toEqual({ enviar: false, motivo: "ja_avisado_no_periodo" });
+    expect(sentLocal7).toHaveLength(0);
   });
 
-  it("feriado + pacing vetado: nada é enviado (o feriado não fura o anti-ban)", async () => {
-    const { decisao, enviados } = await dispara({
-      agora: FINADOS_10H,
+  it("holiday + pacing veto: sends nothing; holidays do not bypass anti-ban", async () => {
+    const { decisao: decisionLocal6, enviados: sentLocal8 } = await triggers({
+      agora: ALL_SOULS_DAY_10_H,
       texto: NOTICE,
-      textoDeFeriado: NOTICE_FERIADO,
+      textoDeFeriado: NOTICE_HOLIDAY,
       cenario: { feriadoHoje: true, pacing: { liberado: false, motivo: "cap_diario" } },
     });
 
-    expect(decisao).toEqual({ enviar: false, motivo: "pacing:cap_diario" });
-    expect(enviados).toHaveLength(0);
+    expect(decisionLocal6).toEqual({ enviar: false, motivo: "pacing:cap_diario" });
+    expect(sentLocal8).toHaveLength(0);
   });
 
-  it("só o texto de feriado configurado: em dia útil não sai nada (sem texto de hoje)", async () => {
-    const { decisao, enviados } = await dispara({
-      agora: DIA_UTIL_20H,
+  it("only holiday text configured: sends nothing on a business day without today's text", async () => {
+    const { decisao: decisionLocal7, enviados: sentLocal9 } = await triggers({
+      agora: DAY_BUSINESS_20_H,
       texto: null,
-      textoDeFeriado: NOTICE_FERIADO,
+      textoDeFeriado: NOTICE_HOLIDAY,
       cenario: { feriadoHoje: false },
     });
 
-    expect(decisao).toEqual({ enviar: false, motivo: "sem_configuracao" });
-    expect(enviados).toHaveLength(0);
+    expect(decisionLocal7).toEqual({ enviar: false, motivo: "sem_configuracao" });
+    expect(sentLocal9).toHaveLength(0);
   });
 
-  it("o fato do dia vindo do turno vence a porta: feriado decidido ⇒ o aviso sai dentro da janela", async () => {
-    const { decisao, enviados } = await dispara({
-      agora: FINADOS_10H,
+  it("turn's day fact overrides the reader: confirmed holiday sends a notice inside the window", async () => {
+    const { decisao: decisionLocal8, enviados: sentLocal10 } = await triggers({
+      agora: ALL_SOULS_DAY_10_H,
       texto: NOTICE,
-      textoDeFeriado: NOTICE_FERIADO,
+      textoDeFeriado: NOTICE_HOLIDAY,
       ehFeriadoNacional: true,
       cenario: { feriadoHoje: false },
     });
 
-    expect(decisao).toEqual({ enviar: true, texto: NOTICE_FERIADO });
-    expect(enviados).toHaveLength(1);
+    expect(decisionLocal8).toEqual({ enviar: true, texto: NOTICE_HOLIDAY });
+    expect(sentLocal10).toHaveLength(1);
   });
 
-  it("o fato do dia vindo do turno vence a porta: dia comum decidido ⇒ dentro da janela não avisa", async () => {
-    const { decisao, enviados } = await dispara({
-      agora: FINADOS_10H,
+  it("turn's day fact overrides the reader: confirmed ordinary day sends no notice inside the window", async () => {
+    const { decisao: decisionLocal9, enviados: sentLocal11 } = await triggers({
+      agora: ALL_SOULS_DAY_10_H,
       texto: NOTICE,
-      textoDeFeriado: NOTICE_FERIADO,
+      textoDeFeriado: NOTICE_HOLIDAY,
       ehFeriadoNacional: false,
       cenario: { feriadoHoje: true },
     });
 
-    expect(decisao).toEqual({ enviar: false, motivo: "dentro_da_janela" });
-    expect(enviados).toHaveLength(0);
+    expect(decisionLocal9).toEqual({ enviar: false, motivo: "dentro_da_janela" });
+    expect(sentLocal11).toHaveLength(0);
   });
 
-  it("sem aviso configurado: nada é enviado, nem no feriado", async () => {
-    const { decisao, enviados } = await dispara({
-      agora: FINADOS_10H,
+  it("no notice configured: sends nothing, even on holidays", async () => {
+    const { decisao: decisionLocal10, enviados: sentLocal12 } = await triggers({
+      agora: ALL_SOULS_DAY_10_H,
       texto: null,
       textoDeFeriado: null,
       cenario: { feriadoHoje: true },
     });
 
-    expect(decisao.enviar).toBe(false);
-    expect(enviados).toHaveLength(0);
+    expect(decisionLocal10.enviar).toBe(false);
+    expect(sentLocal12).toHaveLength(0);
   });
 });
 
-describe("notice_feriado no trigger_config (#3877)", () => {
+describe("notice_feriado in trigger_config (#3877)", () => {
   const config = (bh: Record<string, unknown>) => ({ filters: { business_hours: bh } });
 
-  it("lê a chave irmã do notice, e só ela", () => {
-    const cfg = config({ ...JANELA, notice: NOTICE, notice_feriado: NOTICE_FERIADO });
+  it("reads only the notice's sibling key", () => {
+    const cfg = config({ ...WINDOW, notice: NOTICE, notice_feriado: NOTICE_HOLIDAY });
 
     expect(lerTextoDoAvisoForaDoHorario(cfg)).toBe(NOTICE);
-    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(cfg)).toBe(NOTICE_FERIADO);
+    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(cfg)).toBe(NOTICE_HOLIDAY);
   });
 
-  it("ausente, vazia, só espaços ou de outro tipo: null (nada inventado)", () => {
-    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...JANELA, notice: NOTICE }))).toBeNull();
-    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...JANELA, notice_feriado: "" }))).toBeNull();
-    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...JANELA, notice_feriado: "   " }))).toBeNull();
-    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...JANELA, notice_feriado: 42 }))).toBeNull();
+  it("missing, empty, whitespace-only or wrong type: null, with nothing invented", () => {
+    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...WINDOW, notice: NOTICE }))).toBeNull();
+    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...WINDOW, notice_feriado: "" }))).toBeNull();
+    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...WINDOW, notice_feriado: "   " }))).toBeNull();
+    expect(lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...WINDOW, notice_feriado: 42 }))).toBeNull();
     expect(lerTextoDoAvisoDeFeriadoForaDoHorario(null)).toBeNull();
   });
 
-  it("respeita o mesmo teto de 1000 do notice", () => {
-    const gigante = "x".repeat(TAMANHO_MAXIMO_DO_TEXTO + 500);
-    const lido = lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...JANELA, notice_feriado: gigante }));
+  it("respects the notice's same 1000-character cap", () => {
+    const huge = "x".repeat(TAMANHO_MAXIMO_DO_TEXTO + 500);
+    const read = lerTextoDoAvisoDeFeriadoForaDoHorario(config({ ...WINDOW, notice_feriado: huge }));
 
-    expect(lido).toHaveLength(TAMANHO_MAXIMO_DO_TEXTO);
+    expect(read).toHaveLength(TAMANHO_MAXIMO_DO_TEXTO);
   });
 
-  it("textoDoAvisoHoje escolhe pelo fato do dia, sem reescrever", () => {
-    expect(textoDoAvisoHoje({ texto: NOTICE, textoDeFeriado: NOTICE_FERIADO, ehFeriadoNacional: true })).toBe(
-      NOTICE_FERIADO,
+  it("textoDoAvisoHoje selects by the day's fact without rewriting", () => {
+    expect(textoDoAvisoHoje({ texto: NOTICE, textoDeFeriado: NOTICE_HOLIDAY, ehFeriadoNacional: true })).toBe(
+      NOTICE_HOLIDAY,
     );
-    expect(textoDoAvisoHoje({ texto: NOTICE, textoDeFeriado: NOTICE_FERIADO, ehFeriadoNacional: false })).toBe(NOTICE);
+    expect(textoDoAvisoHoje({ texto: NOTICE, textoDeFeriado: NOTICE_HOLIDAY, ehFeriadoNacional: false })).toBe(NOTICE);
     expect(textoDoAvisoHoje({ texto: NOTICE, textoDeFeriado: null, ehFeriadoNacional: true })).toBe(NOTICE);
     expect(textoDoAvisoHoje({ texto: NOTICE, textoDeFeriado: "  ", ehFeriadoNacional: true })).toBe(NOTICE);
-    expect(textoDoAvisoHoje({ texto: null, textoDeFeriado: NOTICE_FERIADO, ehFeriadoNacional: true })).toBe(
-      NOTICE_FERIADO,
+    expect(textoDoAvisoHoje({ texto: null, textoDeFeriado: NOTICE_HOLIDAY, ehFeriadoNacional: true })).toBe(
+      NOTICE_HOLIDAY,
     );
   });
 });

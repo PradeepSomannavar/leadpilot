@@ -5,21 +5,21 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 
 const BOT = "deskcomm-release[bot]";
 
-/** O login com que a API apresenta o App — o e-mail do corte real confirma o slug. */
-const LOGIN_DO_APP = "deskcommcrm-release[bot]";
-const REPO_DE_CIMA = "melgarafael/DeskcommCRM";
 
-/** Uma linha no formato que o `--jq` da guarda produz: cinco campos por TAB. */
-function linhaDaApi(login: string, tipo: string, ref: string, repo: string, numero: number): string {
-  return [login, tipo, ref, repo, String(numero)].join("\t");
+const LOGIN_DO_APP = "deskcommcrm-release[bot]";
+const REPO_OF_TOP = "melgarafael/DeskcommCRM";
+
+
+function rowOfApi(login: string, type: string, ref: string, repo: string, number: number): string {
+  return [login, type, ref, repo, String(number)].join("\t");
 }
 
-const RESPOSTA_DO_APP = linhaDaApi(LOGIN_DO_APP, "Bot", "release/9.9.9", REPO_DE_CIMA, 1160);
-const RESPOSTA_DE_GENTE = linhaDaApi(
+const ANSWER_APP = rowOfApi(LOGIN_DO_APP, "Bot", "release/9.9.9", REPO_OF_TOP, 1160);
+const ANSWER_OF_PEOPLE = rowOfApi(
   "deskcommopp4s-cmd",
   "User",
   "fix/EPIC-13-credencial-editavel",
@@ -27,34 +27,34 @@ const RESPOSTA_DE_GENTE = linhaDaApi(
   1112,
 );
 
-/** O bloco `run:` do passo que decide se este push foi um corte. */
-function bashDaGuarda(): string {
-  const yml = readFileSync(join(RAIZ, ".github/workflows/release.yml"), "utf8");
-  const inicio = yml.indexOf("Este push foi um corte de release?");
-  expect(inicio, "o passo da guarda sumiu do release.yml").toBeGreaterThan(-1);
-  const run = yml.indexOf("run: |", inicio);
+
+function bashOfStores(): string {
+  const yml = readFileSync(join(ROOT, ".github/workflows/release.yml"), "utf8");
+  const start = yml.indexOf("Este push foi um corte de release?");
+  expect(start, "o passo da guarda sumiu do release.yml").toBeGreaterThan(-1);
+  const run = yml.indexOf("run: |", start);
   expect(run, "o passo da guarda não tem bloco run").toBeGreaterThan(-1);
 
-  const linhas = yml.slice(run + "run: |".length).split("\n").slice(1);
-  const corpo: string[] = [];
-  for (const l of linhas) {
-    // O bloco acaba na primeira linha não-vazia com indentação menor que a dele.
+  const rows = yml.slice(run + "run: |".length).split("\n").slice(1);
+  const body: string[] = [];
+  for (const l of rows) {
+
     if (l.trim() !== "" && !l.startsWith("          ")) break;
-    corpo.push(l.slice(10));
+    body.push(l.slice(10));
   }
-  return corpo.join("\n");
+  return body.join("\n");
 }
 
 let repo: string;
 let stub: string;
 
-function montarStub(dir: string) {
-  const caminho = join(dir, "gh");
+function buildStub(dir: string) {
+  const path = join(dir, "gh");
   writeFileSync(
-    caminho,
+    path,
     ['#!/usr/bin/env bash', '[ -n "${GH_RESPOSTA}" ] && printf \'%s\\n\' "${GH_RESPOSTA}"', "exit 0", ""].join("\n"),
   );
-  chmodSync(caminho, 0o755);
+  chmodSync(path, 0o755);
 }
 
 function git(args: string[], opts: { autor?: string } = {}): string {
@@ -70,22 +70,22 @@ function git(args: string[], opts: { autor?: string } = {}): string {
   return execFileSync("git", args, { cwd: repo, encoding: "utf8", env }).trim();
 }
 
-function fragmento(nome: string, impacto = "nada_mudou") {
+function fragment(name: string, impacto = "nada_mudou") {
   mkdirSync(join(repo, ".changes"), { recursive: true });
   writeFileSync(
-    join(repo, ".changes", nome),
-    `---\nimpacto: ${impacto}\nsecao: corrigido\ntitulo: ${nome}\n---\n\ncorpo.\n`,
+    join(repo, ".changes", name),
+    `---\nimpacto: ${impacto}\nsecao: corrigido\ntitulo: ${name}\n---\n\ncorpo.\n`,
   );
 }
 
-function commit(mensagem: string, autor = "Alguém do time") {
+function commit(message: string, author = "Alguém do time") {
   git(["add", "-A"]);
-  git(["commit", "-q", "-m", mensagem], { autor });
+  git(["commit", "-q", "-m", message], { autor: author });
   return git(["rev-parse", "HEAD"]);
 }
 
-function decisaoPara(sha: string, respostaDaApi: string = RESPOSTA_DO_APP): string {
-  const original = bashDaGuarda();
+function decisionTo(sha: string, answerOfApi: string = ANSWER_APP): string {
+  const original = bashOfStores();
 
   const script = original
     .replace(/^[ \t]*versao=\$\([^\n]*\)[ \t\r]*$/m, 'versao="999.999.999"')
@@ -93,46 +93,46 @@ function decisaoPara(sha: string, respostaDaApi: string = RESPOSTA_DO_APP): stri
     .replace(/HEAD\^/g, `${sha}^`)
     .replace(/\bHEAD\b/g, sha);
 
-  // A substituição que não acontece tem de gritar, não sumir.
+
   expect(script, "a linha `versao=$(...)` não foi substituída — o script rodaria o cortar-release de verdade")
     .not.toMatch(/cortar-release\.ts/);
 
-  const saidaDoGithub = join(repo, `.github-output-${process.pid}`);
-  writeFileSync(saidaDoGithub, "");
+  const outputDoGithub = join(repo, `.github-output-${process.pid}`);
+  writeFileSync(outputDoGithub, "");
 
   try {
-    const saida = execFileSync("bash", ["-c", script], {
+    const output = execFileSync("bash", ["-c", script], {
       cwd: repo,
       encoding: "utf8",
-      // `PATH` com o stub na frente é o que impede a pergunta à API de sair
-      // para a rede; o resto é o ambiente que o passo do workflow tem.
+
+
       env: {
         ...process.env,
         PATH: `${stub}:${process.env.PATH}`,
-        GH_RESPOSTA: respostaDaApi,
-        GITHUB_OUTPUT: saidaDoGithub,
-        GITHUB_REPOSITORY: REPO_DE_CIMA,
+        GH_RESPOSTA: answerOfApi,
+        GITHUB_OUTPUT: outputDoGithub,
+        GITHUB_REPOSITORY: REPO_OF_TOP,
         GITHUB_SHA: sha,
         APP_SLUG: "deskcommcrm-release",
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
-    const escrito = readFileSync(saidaDoGithub, "utf8");
-    return /cortar=(\w+)/.exec(`${escrito}\n${saida}`)?.[1] ?? "(nenhuma decisão)";
+    const written = readFileSync(outputDoGithub, "utf8");
+    return /cortar=(\w+)/.exec(`${written}\n${output}`)?.[1] ?? "(nenhuma decisão)";
   } catch (err) {
     const e = err as { stderr?: Buffer | string; stdout?: Buffer | string; status?: number };
-    const detalhe = [
+    const detail = [
       `exit=${e.status ?? "?"}`,
       `stderr: ${String(e.stderr ?? "").trim() || "(vazio)"}`,
       `stdout: ${String(e.stdout ?? "").trim() || "(vazio)"}`,
     ].join("\n");
-    throw new Error(`a guarda derrubou o passo para ${sha}\n${detalhe}`);
+    throw new Error(`a guarda derrubou o passo para ${sha}\n${detail}`);
   }
 }
 
-function recusaPara(sha: string, respostaDaApi: string = RESPOSTA_DO_APP): { status: number; saida: string } {
+function refusalTo(sha: string, answerOfApi: string = ANSWER_APP): { status: number; saida: string } {
   try {
-    decisaoPara(sha, respostaDaApi);
+    decisionTo(sha, answerOfApi);
   } catch (err) {
     const m = /exit=(\d+)/.exec(String((err as Error).message));
     return { status: Number(m?.[1] ?? -1), saida: String((err as Error).message) };
@@ -140,13 +140,13 @@ function recusaPara(sha: string, respostaDaApi: string = RESPOSTA_DO_APP): { sta
   throw new Error(`a guarda NÃO recusou ${sha} — ela decidiu, quando devia ter derrubado o passo`);
 }
 
-let mergeDaReleaseComCorrida = "";
-let mergeDePrComum = "";
-let commitDeFeature = "";
+let mergeOfReleaseWithRace = "";
+let mergeOfPrCommon = "";
+let commitOfFeature = "";
 
 beforeAll(() => {
   stub = mkdtempSync(join(tmpdir(), "gh-de-mentira-"));
-  montarStub(stub);
+  buildStub(stub);
   repo = mkdtempSync(join(tmpdir(), "guarda-release-"));
   git(["init", "-q", "-b", "main"]);
   git(["config", "user.name", "Alguém do time"]);
@@ -158,32 +158,32 @@ beforeAll(() => {
   writeFileSync(join(repo, ".changes/.gitkeep"), "");
   commit("chore: raiz");
 
-  // ── Estado antes do corte: dois fragmentos declarados ────────────────────
-  fragmento("a.md");
-  fragmento("b.md");
-  const antesDoCorte = commit("feat: dois fragmentos");
 
-  // ── O branch de release: apaga o que consumiu, assinado pelo App ─────────
-  git(["checkout", "-q", "-b", "release/9.9.9", antesDoCorte]);
+  fragment("a.md");
+  fragment("b.md");
+  const beforeDoCut = commit("feat: dois fragmentos");
+
+
+  git(["checkout", "-q", "-b", "release/9.9.9", beforeDoCut]);
   rmSync(join(repo, ".changes/a.md"));
   rmSync(join(repo, ".changes/b.md"));
   writeFileSync(join(repo, "CHANGELOG.md"), "# Changelog\n\n## [9.9.9]\n");
-  const pontaDaRelease = commit("release(9.9.9): a versão montada a partir dos fragmentos", BOT);
+  const pontaOfRelease = commit("release(9.9.9): a versão montada a partir dos fragmentos", BOT);
 
-  // ── A CORRIDA: um PR comum mergeia na main enquanto a release espera ─────
+
   git(["checkout", "-q", "main"]);
-  fragmento("c.md");
-  const prConcorrente = commit("feat: o PR que chegou no meio");
-  git(["merge", "-q", "--no-ff", "-m", "Merge PR #460", prConcorrente]);
-  mergeDePrComum = git(["rev-parse", "HEAD"]);
+  fragment("c.md");
+  const prCompetitor = commit("feat: o PR que chegou no meio");
+  git(["merge", "-q", "--no-ff", "-m", "Merge PR #460", prCompetitor]);
+  mergeOfPrCommon = git(["rev-parse", "HEAD"]);
 
-  // ── O merge da release, com o fragmento do concorrente ainda vivo ────────
-  git(["merge", "-q", "--no-ff", "-m", "Merge pull request #461 from release/9.9.9", pontaDaRelease]);
-  mergeDaReleaseComCorrida = git(["rev-parse", "HEAD"]);
 
-  // ── Um commit qualquer de feature, que não encosta em .changes/ ──────────
+  git(["merge", "-q", "--no-ff", "-m", "Merge pull request #461 from release/9.9.9", pontaOfRelease]);
+  mergeOfReleaseWithRace = git(["rev-parse", "HEAD"]);
+
+
   writeFileSync(join(repo, "README.md"), "nada a ver com release\n");
-  commitDeFeature = commit("fix: coisa nenhuma");
+  commitOfFeature = commit("fix: coisa nenhuma");
 });
 
 afterAll(() => {
@@ -191,97 +191,97 @@ afterAll(() => {
   if (stub) rmSync(stub, { recursive: true, force: true });
 });
 
-describe("a guarda reconhece o corte pela forma dele", () => {
-  it("CORTA o merge de release que correu junto com um PR comum — a forma exata da #472", () => {
-    // A guarda antiga via `depois=1` aqui (o fragmento do concorrente) e
-    // desistia. É o caso que a v1.11.1 encontrou, e o único que muda.
-    expect(decisaoPara(mergeDaReleaseComCorrida)).toBe("sim");
+describe("the guard recognizes the cut by its shape", () => {
+  it("CUT the release merge that ran together with a common PR — the exact form of #472", () => {
+
+
+    expect(decisionTo(mergeOfReleaseWithRace)).toBe("sim");
   });
 
-  it("o diretório NÃO fica vazio nesse merge — é o que enganava a guarda antiga", () => {
-    // Sem este caso, o anterior poderia estar passando por um cenário onde a
-    // regra velha também funcionaria, e o teste não provaria nada.
-    const sobraram = git([
-      "ls-tree", "-r", "--name-only", mergeDaReleaseComCorrida, "--", ".changes/",
+  it("the directory is NOT empty in this merge — that's what fooled the old guard", () => {
+
+
+    const remained = git([
+      "ls-tree", "-r", "--name-only", mergeOfReleaseWithRace, "--", ".changes/",
     ])
       .split("\n")
       .filter((l) => l.endsWith(".md"));
-    expect(sobraram).toEqual([".changes/c.md"]);
+    expect(remained).toEqual([".changes/c.md"]);
   });
 
-  it("NÃO corta um merge de PR comum, que só acrescenta fragmento", () => {
-    expect(decisaoPara(mergeDePrComum)).toBe("nao");
+  it("DOES NOT cut a common PR merge, which only adds a fragment", () => {
+    expect(decisionTo(mergeOfPrCommon)).toBe("nao");
   });
 
-  it("NÃO corta um commit que nem toca em .changes/", () => {
-    expect(decisaoPara(commitDeFeature)).toBe("nao");
+  it("DO NOT cut a commit that doesn't even touch .changes/", () => {
+    expect(decisionTo(commitOfFeature)).toBe("nao");
   });
 });
 
-describe("o que SOBRA da release também decide — e foi um cético que achou isto", () => {
-  it("RECUSA ALTO quando sobra fragmento que exige ação do operador", () => {
+describe("what LEFT of the release also decides — and it was a skeptic who thought this", () => {
+  it("HIGH REFUSE when fragment remains that requires operator action", () => {
     git(["checkout", "-q", "main"]);
-    fragmento("e-obrigatorio.md", "exige_acao");
-    const concorrenteQueQuebra = commit("feat: agora o Redis é obrigatório");
-    git(["merge", "-q", "--no-ff", "-m", "Merge PR #999", concorrenteQueQuebra]);
+    fragment("e-obrigatorio.md", "exige_acao");
+    const competitorThatBreaks = commit("feat: agora o Redis é obrigatório");
+    git(["merge", "-q", "--no-ff", "-m", "Merge PR #999", competitorThatBreaks]);
 
-    fragmento("f.md");
-    const antes = commit("feat: mais um fragmento para a release consumir");
-    git(["checkout", "-q", "-b", "release/8.8.8", antes]);
+    fragment("f.md");
+    const before = commit("feat: mais um fragmento para a release consumir");
+    git(["checkout", "-q", "-b", "release/8.8.8", before]);
     rmSync(join(repo, ".changes/f.md"));
     const ponta = commit("release(8.8.8): montada dos fragmentos", BOT);
     git(["checkout", "-q", "main"]);
     git(["merge", "-q", "--no-ff", "-m", "Merge pull request #1000 from release/8.8.8", ponta]);
 
-    const r = recusaPara(git(["rev-parse", "HEAD"]));
+    const r = refusalTo(git(["rev-parse", "HEAD"]));
     expect(r.status, "a guarda tem de sair com 1, e não morrer por outro motivo").toBe(1);
     expect(r.saida).toMatch(/exige_acao/);
     expect(r.saida).toMatch(/e-obrigatorio\.md/);
   });
 
-  it("CORTA quando o que sobra é inofensivo (controle positivo)", () => {
-    // Sem este caso, "recusa sempre que sobra alguma coisa" satisfaria o
-    // anterior — e seria a guarda antiga de volta, com outro nome.
+  it("CUT when what remains is harmless (positive control)", () => {
+
+
     git(["checkout", "-q", "main"]);
     rmSync(join(repo, ".changes/e-obrigatorio.md"));
     commit("chore: some com o fragmento que exige ação");
 
-    fragmento("g.md", "capacidade_nova");
-    fragmento("h.md");
-    const antes = commit("feat: dois fragmentos, nenhum exige ação");
-    git(["checkout", "-q", "-b", "release/7.7.7", antes]);
+    fragment("g.md", "capacidade_nova");
+    fragment("h.md");
+    const before = commit("feat: dois fragmentos, nenhum exige ação");
+    git(["checkout", "-q", "-b", "release/7.7.7", before]);
     rmSync(join(repo, ".changes/g.md"));
     const ponta = commit("release(7.7.7): montada dos fragmentos", BOT);
     git(["checkout", "-q", "main"]);
     git(["merge", "-q", "--no-ff", "-m", "Merge pull request #1001 from release/7.7.7", ponta]);
 
-    expect(decisaoPara(git(["rev-parse", "HEAD"]))).toBe("sim");
+    expect(decisionTo(git(["rev-parse", "HEAD"]))).toBe("sim");
   });
 });
 
-describe("a guarda recusa ALTO, e não em silêncio, quem apaga fragmento sem ser o App", () => {
-  it("apagar fragmento à mão, num PR que não é do App, derruba o passo", () => {
+describe("the guard refuses LOUDLY, and not silently, whoever deletes a fragment other than the App", () => {
+  it("deleting a fragment by hand, in a PR that is not from the App, takes the step down", () => {
     git(["checkout", "-q", "main"]);
     rmSync(join(repo, ".changes/c.md"));
     writeFileSync(join(repo, "CHANGELOG.md"), "# Changelog\n\n## [999.999.999]\n");
     const manual = commit("feat: parece uma release e não é", "Fulano de Tal");
 
-    const r = recusaPara(manual, RESPOSTA_DE_GENTE);
+    const r = refusalTo(manual, ANSWER_OF_PEOPLE);
     expect(r.status, "a guarda tem de sair com 1, e não morrer por outro motivo").toBe(1);
     expect(r.saida).toMatch(/não foi aberto pelo App da release/);
-    // O dado de fora do git aparece na recusa…
+
     expect(r.saida).toMatch(/deskcommopp4s-cmd/);
-    // …e o nome de autor não aparece em lugar nenhum dela.
+
     expect(r.saida).not.toMatch(/Fulano de Tal/);
   });
 
-  it("o mesmo apagar, com o PR de origem do App, corta (controle positivo)", () => {
-    // Sem este, "derruba sempre" satisfaria o caso acima.
-    fragmento("d.md");
+  it("the same delete, with the App's origin PR, cuts (positive control)", () => {
+
+    fragment("d.md");
     commit("feat: mais um fragmento");
     rmSync(join(repo, ".changes/d.md"));
-    const legitimo = commit("release(999.999.999): montada dos fragmentos", BOT);
+    const legitimate = commit("release(999.999.999): montada dos fragmentos", BOT);
 
-    expect(decisaoPara(legitimo)).toBe("sim");
+    expect(decisionTo(legitimate)).toBe("sim");
   });
 });

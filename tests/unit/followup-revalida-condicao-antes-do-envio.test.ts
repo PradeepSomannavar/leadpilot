@@ -5,12 +5,12 @@ import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "../../l
 import type { EnrollmentRow, LeadFacts } from "../../lib/followup/node-handlers";
 import type { FlowEdge, FlowGraph, FlowNode } from "../../lib/followup/graph-schema";
 
-/** Identificadores SINTÉTICOS. Fixture nunca copia id do banco — ver `tests/unit/sem-identificador-de-producao.test.ts`. */
-const ETAPA = "44444444-4444-4444-8444-444444444444";
-const OUTRA = "55555555-5555-4555-8555-555555555555";
+
+const STAGE = "44444444-4444-4444-8444-444444444444";
+const OTHER = "55555555-5555-4555-8555-555555555555";
 const NOW = new Date("2026-10-15T12:00:00.000Z");
 
-function condicao(id = "cond-1", branching?: "per_check"): FlowNode {
+function conditionLocal(id = "cond-1", branching?: "per_check"): FlowNode {
   return {
     id,
     type: "condition",
@@ -19,12 +19,12 @@ function condicao(id = "cond-1", branching?: "per_check"): FlowNode {
     config: {
       combinator: "and",
       ...(branching ? { branching } : {}),
-      checks: [{ id: "r1", label: "etapa", field: "lead_stage", op: "eq", value: ETAPA }],
+      checks: [{ id: "r1", label: "etapa", field: "lead_stage", op: "eq", value: STAGE }],
     },
   } as unknown as FlowNode;
 }
 
-const ESPERA = {
+const WAIT = {
   id: "wait-1",
   type: "wait",
   label: "48 h",
@@ -32,7 +32,7 @@ const ESPERA = {
   config: { mode: "fixed", duration_ms: 172_800_000 },
 } as unknown as FlowNode;
 
-const ENVIO = {
+const SEND = {
   id: "act-1",
   type: "action",
   label: "Cobra",
@@ -40,7 +40,7 @@ const ENVIO = {
   config: { mode: "text", body: "Ainda tem interesse?" },
 } as unknown as FlowNode;
 
-const FIM = {
+const END = {
   id: "fim",
   type: "end",
   label: "End",
@@ -48,40 +48,40 @@ const FIM = {
   config: { outcome: "exhausted" },
 } as unknown as FlowNode;
 
-function aresta(source: string, target: string, condition: FlowEdge["condition"]): FlowEdge {
+function edge(source: string, target: string, condition: FlowEdge["condition"]): FlowEdge {
   return { id: `${source}->${target}`, source, target, priority: 0, condition };
 }
 
-/** O grafo do caso real: condição -> espera -> envio, com o ramo do Não indo ao fim. */
-const NODES = [condicao(), ESPERA, ENVIO, FIM];
+
+const NODES = [conditionLocal(), WAIT, SEND, END];
 const EDGES = [
-  aresta("cond-1", "wait-1", { type: "cond_result", value: true }),
-  aresta("cond-1", "fim", { type: "cond_result", value: false }),
-  aresta("wait-1", "act-1", { type: "always" }),
+  edge("cond-1", "wait-1", { type: "cond_result", value: true }),
+  edge("cond-1", "fim", { type: "cond_result", value: false }),
+  edge("wait-1", "act-1", { type: "always" }),
 ];
 
 function lead(stage: string | null): LeadFacts {
   return { lead_stage: stage, tags: [], steps_taken: 2, last_outcome: null };
 }
 
-describe("condicaoQueGoverna — sobe pelas arestas atravessando esperas", () => {
-  it("acha a condição através da espera, e sabe que o caminho foi o Sim", () => {
+describe("condicaoQueGoverna — climbs the edges, crossing waits", () => {
+  it("finds the condition through waiting, and knows that the path was Yes", () => {
     const governa = condicaoQueGoverna(NODES, EDGES, "act-1");
     expect(governa?.condicao.id).toBe("cond-1");
     expect(governa?.esperado).toBe(true);
   });
 
-  it("condição ligada direto ao envio também é achada", () => {
-    const edges = [aresta("cond-1", "act-1", { type: "cond_result", value: true })];
-    expect(condicaoQueGoverna([condicao(), ENVIO], edges, "act-1")?.esperado).toBe(true);
+  it("condition directly linked to shipping is also found", () => {
+    const edges = [edge("cond-1", "act-1", { type: "cond_result", value: true })];
+    expect(condicaoQueGoverna([conditionLocal(), SEND], edges, "act-1")?.esperado).toBe(true);
   });
 
-  it("envio alcançado por DOIS caminhos devolve null (nao ha uma condicao que o governe)", () => {
-    const edges = [...EDGES, aresta("fim", "act-1", { type: "always" })];
+  it("sending reached by TWO paths returns null (there is no condition that governs it)", () => {
+    const edges = [...EDGES, edge("fim", "act-1", { type: "always" })];
     expect(condicaoQueGoverna(NODES, edges, "act-1")).toBeNull();
   });
 
-  it("classificacao no caminho devolve null (decisao propria e mais recente)", () => {
+  it("classification on path returns null (own and most recent decision)", () => {
     const classify = {
       id: "cls",
       type: "ai_classify",
@@ -90,47 +90,47 @@ describe("condicaoQueGoverna — sobe pelas arestas atravessando esperas", () =>
       config: { classes: ["a"], grace_timeout_ms: 900_000, target: "last_reply" },
     } as unknown as FlowNode;
     const edges = [
-      aresta("cond-1", "cls", { type: "cond_result", value: true }),
-      aresta("cls", "act-1", { type: "always" }),
+      edge("cond-1", "cls", { type: "cond_result", value: true }),
+      edge("cls", "act-1", { type: "always" }),
     ];
-    expect(condicaoQueGoverna([condicao(), classify, ENVIO], edges, "act-1")).toBeNull();
+    expect(condicaoQueGoverna([conditionLocal(), classify, SEND], edges, "act-1")).toBeNull();
   });
 
-  it("modo per_check devolve null (a aresta roteia por regra, nao por booleano)", () => {
-    const edges = [aresta("cond-1", "act-1", { type: "cond_result", value: true })];
-    expect(condicaoQueGoverna([condicao("cond-1", "per_check"), ENVIO], edges, "act-1")).toBeNull();
+  it("per_check mode returns null (the edge routes by rule, not by boolean)", () => {
+    const edges = [edge("cond-1", "act-1", { type: "cond_result", value: true })];
+    expect(condicaoQueGoverna([conditionLocal("cond-1", "per_check"), SEND], edges, "act-1")).toBeNull();
   });
 
-  it("saida de escape (always) da condicao nao e promessa de nada: null", () => {
-    const edges = [aresta("cond-1", "act-1", { type: "always" })];
-    expect(condicaoQueGoverna([condicao(), ENVIO], edges, "act-1")).toBeNull();
+  it("escape (always) of the condition is not a promise of anything: null", () => {
+    const edges = [edge("cond-1", "act-1", { type: "always" })];
+    expect(condicaoQueGoverna([conditionLocal(), SEND], edges, "act-1")).toBeNull();
   });
 });
 
 describe("desvioAntesDoEnvio", () => {
-  it("lead continua na etapa devolve null (envia)", () => {
-    expect(desvioAntesDoEnvio(NODES, EDGES, "act-1", lead(ETAPA), NOW)).toBeNull();
+  it("lead continues in the step returns null (sends)", () => {
+    expect(desvioAntesDoEnvio(NODES, EDGES, "act-1", lead(STAGE), NOW)).toBeNull();
   });
 
-  it("lead saiu da etapa durante a espera: desvia para o ramo do Nao", () => {
-    const desvio = desvioAntesDoEnvio(NODES, EDGES, "act-1", lead(OUTRA), NOW);
+  it("lead left the stage during the wait: diverts to the Nao branch", () => {
+    const desvio = desvioAntesDoEnvio(NODES, EDGES, "act-1", lead(OTHER), NOW);
     expect(desvio).toEqual({ proximo: "fim", esperado: true, agora: false });
   });
 
-  it("lead sem oportunidade nenhuma tambem desvia (ausencia nao autoriza envio)", () => {
+  it("lead without any opportunity also diverts (absence does not authorize sending)", () => {
     expect(desvioAntesDoEnvio(NODES, EDGES, "act-1", lead(null), NOW)?.proximo).toBe("fim");
   });
 
-  it("sem aresta desenhada para o novo resultado, volta a condicao e NAO envia", () => {
+  it("without an edge drawn for the new result, returns to the condition and DOES NOT send", () => {
     const edges = [
-      aresta("cond-1", "wait-1", { type: "cond_result", value: true }),
-      aresta("wait-1", "act-1", { type: "always" }),
+      edge("cond-1", "wait-1", { type: "cond_result", value: true }),
+      edge("wait-1", "act-1", { type: "always" }),
     ];
-    expect(desvioAntesDoEnvio(NODES, edges, "act-1", lead(OUTRA), NOW)?.proximo).toBe("cond-1");
+    expect(desvioAntesDoEnvio(NODES, edges, "act-1", lead(OTHER), NOW)?.proximo).toBe("cond-1");
   });
 });
 
-/* ─── O motor: o envio nao e enfileirado quando a condicao deixou de valer ─── */
+
 
 function enrollment(): EnrollmentRow {
   return {
@@ -156,14 +156,14 @@ function enrollment(): EnrollmentRow {
   };
 }
 
-function bancoFalso(stage: string | null) {
-  const eventos: Array<Record<string, unknown>> = [];
+function databaseFalse(stage: string | null) {
+  const events: Array<Record<string, unknown>> = [];
   const patches: Array<Record<string, unknown>> = [];
   const db: Record<string, unknown> = {
     loadFlowGraph: async () => ({ nodes: NODES, edges: EDGES }) as unknown as FlowGraph,
     loadLeadFacts: async () => ({ lead_stage: stage, tags: [] }),
-    // A espera deste passo já venceu: sem o marcador o nó de ação nem chega a
-    // enfileirar, e o caso não mediria nada.
+
+
     loadEnrollmentEvents: async () => [
       {
         node_id: "act-1",
@@ -176,11 +176,11 @@ function bancoFalso(stage: string | null) {
     loadFlowPointerName: async () => null,
     loadRenderContext: async () => null,
     insertEnrollmentEvent: async (e: Record<string, unknown>) => {
-      eventos.push(e);
+      events.push(e);
       return { inserted: true };
     },
-    updateEnrollment: async (_i: string, _o: string, p: Record<string, unknown>) => void patches.push(p),
-    applyEnrollmentStep: async (_i: string, _o: string, p: Record<string, unknown>) => void patches.push(p),
+    updateEnrollment: async (i: string, _o: string, p: Record<string, unknown>) => void patches.push(p),
+    applyEnrollmentStep: async (i: string, _o: string, p: Record<string, unknown>) => void patches.push(p),
     assertServiceBoundary: async () => {},
     assertAgenda: async () => {},
     retornoQueSeguraOFluxo: async () => null,
@@ -188,34 +188,34 @@ function bancoFalso(stage: string | null) {
   const enqueueJob = vi.fn(async () => {});
   return {
     deps: { db: db as unknown as AdminClient, clock: () => NOW, enqueueJob } as TickDeps,
-    eventos,
+    eventos: events,
     patches,
     enqueueJob,
   };
 }
 
-describe("o motor nao envia quando a condicao deixou de valer", () => {
-  it("lead saiu da etapa: nenhum turno enfileirado, evento gravado e fluxo desviado", async () => {
-    const { deps, eventos, patches, enqueueJob } = bancoFalso(OUTRA);
+describe("the engine does not start when the condition is no longer valid", () => {
+  it("lead left the stage: no shift queued, event recorded and flow diverted", async () => {
+    const { deps, eventos: events, patches, enqueueJob } = databaseFalse(OTHER);
 
     await avancarEnrollmentAtivo(deps, enrollment());
 
     expect(enqueueJob).not.toHaveBeenCalled();
-    expect(eventos.some((e) => e.event_type === "condition_revalidated")).toBe(true);
+    expect(events.some((e) => e.event_type === "condition_revalidated")).toBe(true);
     expect(patches.some((p) => p.current_node_id === "fim")).toBe(true);
   });
 
-  it("lead continua na etapa: o envio segue normalmente", async () => {
-    const { deps, eventos, enqueueJob } = bancoFalso(ETAPA);
+  it("lead continues in the stage: shipping continues normally", async () => {
+    const { deps, eventos: events, enqueueJob } = databaseFalse(STAGE);
 
     await avancarEnrollmentAtivo(deps, enrollment());
 
     expect(enqueueJob).toHaveBeenCalled();
-    expect(eventos.some((e) => e.event_type === "condition_revalidated")).toBe(false);
+    expect(events.some((e) => e.event_type === "condition_revalidated")).toBe(false);
   });
 });
 
-function condicaoSobre(check: Record<string, unknown>): FlowNode {
+function conditionAbout(check: Record<string, unknown>): FlowNode {
   return {
     id: "cond-1",
     type: "condition",
@@ -225,17 +225,17 @@ function condicaoSobre(check: Record<string, unknown>): FlowNode {
   } as unknown as FlowNode;
 }
 
-function motorCom(opts: {
+function engineWith(opts: {
   nodes: FlowNode[];
   edges: FlowEdge[];
   steps: number;
   eventosExtras?: Array<Record<string, unknown>>;
   custom_fields?: Record<string, unknown>;
 }) {
-  const eventos: Array<Record<string, unknown>> = [];
+  const events: Array<Record<string, unknown>> = [];
   const db: Record<string, unknown> = {
     loadFlowGraph: async () => ({ nodes: opts.nodes, edges: opts.edges }) as unknown as FlowGraph,
-    loadLeadFacts: async () => ({ lead_stage: ETAPA, tags: [], custom_fields: opts.custom_fields }),
+    loadLeadFacts: async () => ({ lead_stage: STAGE, tags: [], custom_fields: opts.custom_fields }),
     loadEnrollmentEvents: async () => [
       ...(opts.eventosExtras ?? []),
       {
@@ -249,7 +249,7 @@ function motorCom(opts: {
     loadFlowPointerName: async () => null,
     loadRenderContext: async () => null,
     insertEnrollmentEvent: async (e: Record<string, unknown>) => {
-      eventos.push(e);
+      events.push(e);
       return { inserted: true };
     },
     updateEnrollment: async () => {},
@@ -260,53 +260,53 @@ function motorCom(opts: {
   };
   const enqueueJob = vi.fn(async () => {});
   const deps = { db: db as unknown as AdminClient, clock: () => NOW, enqueueJob } as TickDeps;
-  return { run: () => avancarEnrollmentAtivo(deps, { ...enrollment(), steps_taken: opts.steps }), eventos, enqueueJob };
+  return { run: () => avancarEnrollmentAtivo(deps, { ...enrollment(), steps_taken: opts.steps }), eventos: events, enqueueJob };
 }
 
-const SIM_ESPERA_ENVIO = [
-  aresta("cond-1", "wait-1", { type: "cond_result", value: true }),
-  aresta("cond-1", "fim", { type: "cond_result", value: false }),
-  aresta("wait-1", "act-1", { type: "always" }),
+const YES_WAIT_SEND = [
+  edge("cond-1", "wait-1", { type: "cond_result", value: true }),
+  edge("cond-1", "fim", { type: "cond_result", value: false }),
+  edge("wait-1", "act-1", { type: "always" }),
 ];
-const CLASSIFICOU_INTERESSADO = {
+const CLASSIFIED_INTERESTED = {
   node_id: "cls",
   idempotency_key: "cls:0:ai_classified",
   event_type: "ai_classified",
   payload: { class: "interessado" },
 };
 
-describe("campos que o fluxo ou o relógio mudam não desviam o envio", () => {
-  it("last_outcome eq interessado → espera → envio: enfileira", async () => {
-    const m = motorCom({
-      nodes: [condicaoSobre({ field: "last_outcome", op: "eq", value: "interessado" }), ESPERA, ENVIO, FIM],
-      edges: SIM_ESPERA_ENVIO,
+describe("fields that the stream or clock changes do not divert sending", () => {
+  it("last_outcome eq interested → wait → send: enqueue", async () => {
+    const m = engineWith({
+      nodes: [conditionAbout({ field: "last_outcome", op: "eq", value: "interessado" }), WAIT, SEND, END],
+      edges: YES_WAIT_SEND,
       steps: 2,
-      eventosExtras: [CLASSIFICOU_INTERESSADO],
+      eventosExtras: [CLASSIFIED_INTERESTED],
     });
     await m.run();
     expect(m.enqueueJob).toHaveBeenCalled();
     expect(m.eventos.some((e) => e.event_type === "condition_revalidated")).toBe(false);
   });
 
-  it("last_outcome eq interessado → envio direto, sem espera: enfileira", async () => {
-    const m = motorCom({
-      nodes: [condicaoSobre({ field: "last_outcome", op: "eq", value: "interessado" }), ENVIO, FIM],
+  it("last_outcome eq interested → direct shipping, no waiting: queue", async () => {
+    const m = engineWith({
+      nodes: [conditionAbout({ field: "last_outcome", op: "eq", value: "interessado" }), SEND, END],
       edges: [
-        aresta("cond-1", "act-1", { type: "cond_result", value: true }),
-        aresta("cond-1", "fim", { type: "cond_result", value: false }),
+        edge("cond-1", "act-1", { type: "cond_result", value: true }),
+        edge("cond-1", "fim", { type: "cond_result", value: false }),
       ],
       steps: 2,
-      eventosExtras: [CLASSIFICOU_INTERESSADO],
+      eventosExtras: [CLASSIFIED_INTERESTED],
     });
     await m.run();
     expect(m.enqueueJob).toHaveBeenCalled();
     expect(m.eventos.some((e) => e.event_type === "condition_revalidated")).toBe(false);
   });
 
-  it("steps_taken lte 1 → espera → envio com steps=3: enfileira", async () => {
-    const m = motorCom({
-      nodes: [condicaoSobre({ field: "steps_taken", op: "lte", value: 1 }), ESPERA, ENVIO, FIM],
-      edges: SIM_ESPERA_ENVIO,
+  it("steps_taken lte 1 → wait → send with steps=3: queue", async () => {
+    const m = engineWith({
+      nodes: [conditionAbout({ field: "steps_taken", op: "lte", value: 1 }), WAIT, SEND, END],
+      edges: YES_WAIT_SEND,
       steps: 3,
     });
     await m.run();
@@ -314,11 +314,11 @@ describe("campos que o fluxo ou o relógio mudam não desviam o envio", () => {
     expect(m.eventos.some((e) => e.event_type === "condition_revalidated")).toBe(false);
   });
 
-  it("lead_date falta_para 3 → espera que atravessa o limiar → envio: enfileira", async () => {
-    // No envio faltam 2 dias (era ≥3 quando passou pela condição).
-    const m = motorCom({
-      nodes: [condicaoSobre({ field: "lead_date", op: "falta_para", value: 3, key: "fim_teste" }), ESPERA, ENVIO, FIM],
-      edges: SIM_ESPERA_ENVIO,
+  it("lead_date missing_for 3 → wait that crosses threshold → send: enqueue", async () => {
+
+    const m = engineWith({
+      nodes: [conditionAbout({ field: "lead_date", op: "falta_para", value: 3, key: "fim_teste" }), WAIT, SEND, END],
+      edges: YES_WAIT_SEND,
       steps: 2,
       custom_fields: { fim_teste: "2026-10-17" },
     });

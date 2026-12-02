@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { PainelDeTags } from "@/app/app/settings/tags/_painel";
 
-const linha = (tag: string): LinhaDeVocabulario => ({
+const row = (tag: string): LinhaDeVocabulario => ({
   tag,
   uso_em_contatos: 1,
   uso_em_leads: 0,
@@ -20,15 +20,15 @@ const linha = (tag: string): LinhaDeVocabulario => ({
   no_vocabulario: true,
 });
 
-/** O que existe nas OUTRAS páginas — só o servidor sabe. */
-const NO_SERVIDOR = ["zeta-em-outra-pagina"];
+
+const IN_SERVER = ["zeta-em-outra-pagina"];
 
 beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
-      const busca = new URL(url, "http://x").searchParams.get("busca") ?? "";
-      const achadas = NO_SERVIDOR.filter((t) => t.includes(busca.toLowerCase())).map(linha);
+      const search = new URL(url, "http://x").searchParams.get("busca") ?? "";
+      const achadas = IN_SERVER.filter((t) => t.includes(search.toLowerCase())).map(row);
       return new Response(JSON.stringify({ data: achadas }), { status: 200 });
     }),
   );
@@ -39,34 +39,34 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function montar() {
+function build() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <PainelDeTags tags={[linha("alfa"), linha("beta")]} idioma="en" paginado />
+      <PainelDeTags tags={[row("alfa"), row("beta")]} idioma="en" paginado />
     </QueryClientProvider>,
   );
 }
 
-function abrir(acao: "Merge" | "Rename") {
-  fireEvent.click(screen.getAllByRole("button", { name: acao })[0]!);
+function open(action: "Merge" | "Rename") {
+  fireEvent.click(screen.getAllByRole("button", { name: action })[0]!);
 }
 
-const AVISO_INEXISTENTE = /That tag doesn't exist/;
-const AVISO_JUNTA = /This name already exists in the vocabulary/;
+const NOTICE_NONEXISTENT = /That tag doesn't exist/;
+const NOTICE_JUNTA = /This name already exists in the vocabulary/;
 
-describe("juntar na tela paginada", () => {
-  it("⭐ destino que não existe em página nenhuma: avisa e trava o Confirmar", async () => {
-    montar();
-    abrir("Merge");
+describe("join on paginated screen", () => {
+  it("⭐ destination that does not exist on any page: warns and stops Confirm", async () => {
+    build();
+    open("Merge");
     fireEvent.change(screen.getByLabelText("Target tag"), { target: { value: "nao-existe" } });
-    expect(await screen.findByText(AVISO_INEXISTENTE)).toBeTruthy();
+    expect(await screen.findByText(NOTICE_NONEXISTENT)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Confirm" })).toHaveProperty("disabled", true);
   });
 
-  it("destino que existe em OUTRA página: sem aviso, Confirmar livre", async () => {
-    montar();
-    abrir("Merge");
+  it("destination that exists on ANOTHER page: without warning, Confirm free", async () => {
+    build();
+    open("Merge");
     fireEvent.change(screen.getByLabelText("Target tag"), {
       target: { value: "Zeta-em-outra-pagina" },
     });
@@ -74,33 +74,33 @@ describe("juntar na tela paginada", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Confirm" })).toHaveProperty("disabled", false),
     );
-    expect(screen.queryByText(AVISO_INEXISTENTE)).toBeNull();
+    expect(screen.queryByText(NOTICE_NONEXISTENT)).toBeNull();
   });
 
-  it("destino que está NESTA página: sem aviso", async () => {
-    montar();
-    abrir("Merge");
+  it("destination that is ON THIS page: without warning", async () => {
+    build();
+    open("Merge");
     fireEvent.change(screen.getByLabelText("Target tag"), { target: { value: "beta" } });
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.queryByText(AVISO_INEXISTENTE)).toBeNull();
+    expect(screen.queryByText(NOTICE_NONEXISTENT)).toBeNull();
   });
 });
 
-describe("renomear na tela paginada (#2801)", () => {
-  it("⭐ o aviso de junção aparece quando o nome existe em OUTRA página", async () => {
-    montar();
-    abrir("Rename");
+describe("rename on paged screen (#2801)", () => {
+  it("⭐ merge warning appears when name exists on ANOTHER page", async () => {
+    build();
+    open("Rename");
     fireEvent.change(screen.getByLabelText("New name"), { target: { value: "zeta-em-outra-pagina" } });
-    expect(await screen.findByText(AVISO_JUNTA)).toBeTruthy();
+    expect(await screen.findByText(NOTICE_JUNTA)).toBeTruthy();
   });
 
-  it("nome novo de verdade: sem aviso", async () => {
-    montar();
-    abrir("Rename");
+  it("real new name: no warning", async () => {
+    build();
+    open("Rename");
     fireEvent.change(screen.getByLabelText("New name"), { target: { value: "gama-nova" } });
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.queryByText(AVISO_JUNTA)).toBeNull();
+    expect(screen.queryByText(NOTICE_JUNTA)).toBeNull();
   });
 });

@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const id = "12345678-1234-4234-8234-123456789012";
 const rpc = vi.fn();
-const chamar = () =>
+const call = () =>
   POST(
     new Request("https://example.test", {
       method: "POST",
@@ -30,9 +30,9 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReturnValue({ rpc } as never);
   rpc.mockResolvedValue({ data: true, error: null });
 });
-describe("reprocessamento autorizado", () => {
-  it("usa a organização da sessão, exige admin e audita o agendamento", async () => {
-    expect((await chamar()).status).toBe(200);
+describe("authorized reprocessing", () => {
+  it("uses session organization, requires admin and audits scheduling", async () => {
+    expect((await call()).status).toBe(200);
     expect(requireRole).toHaveBeenCalledWith("admin", expect.anything());
     expect(rpc).toHaveBeenCalledWith("fn_solicitar_reenvio_conversao", {
       p_org: "org-da-sessao",
@@ -40,34 +40,34 @@ describe("reprocessamento autorizado", () => {
     });
     expect(audit).toHaveBeenCalledOnce();
   });
-  it("seleciona qualificação sem repetir o evento de compra", async () => {
-    const resposta = await POST(
+  it("select qualification without repeating the purchase event", async () => {
+    const answer = await POST(
       new Request("https://example.test?event_name=QualifiedLead", { method: "POST" }),
       { params: Promise.resolve({ id }) },
     );
-    expect(resposta.status).toBe(200);
+    expect(answer.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith("fn_solicitar_reenvio_conversao", {
       p_org: "org-da-sessao",
       p_lead: id,
       p_event: "QualifiedLead",
     });
   });
-  it("aceita o evento de uma etapa configurada (0436)", async () => {
-    const etapa = "Etapa:11111111-1111-4111-8111-111111111111";
-    const resposta = await POST(
-      new Request(`https://example.test?event_name=${encodeURIComponent(etapa)}`, {
+  it("accepts event from a configured step (0436)", async () => {
+    const stage = "Etapa:11111111-1111-4111-8111-111111111111";
+    const answer = await POST(
+      new Request(`https://example.test?event_name=${encodeURIComponent(stage)}`, {
         method: "POST",
       }),
       { params: Promise.resolve({ id }) },
     );
-    expect(resposta.status).toBe(200);
+    expect(answer.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith("fn_solicitar_reenvio_conversao", {
       p_org: "org-da-sessao",
       p_lead: id,
-      p_event: etapa,
+      p_event: stage,
     });
   });
-  it("recusa etapa com identificador malformado", async () => {
+  it("refuses step with malformed identifier", async () => {
     expect(
       (
         await POST(new Request("https://example.test?event_name=Etapa:1%27%3B--", { method: "POST" }), {
@@ -77,7 +77,7 @@ describe("reprocessamento autorizado", () => {
     ).toBe(400);
     expect(rpc).not.toHaveBeenCalled();
   });
-  it("recusa evento arbitrário antes de acessar o banco", async () => {
+  it("refuses arbitrary event before accessing the bank", async () => {
     expect(
       (
         await POST(new Request("https://example.test?event_name=Inventado", { method: "POST" }), {
@@ -87,27 +87,27 @@ describe("reprocessamento autorizado", () => {
     ).toBe(400);
     expect(rpc).not.toHaveBeenCalled();
   });
-  it("repetição sem efeito não gera auditoria", async () => {
+  it("repetition without effect does not generate audit", async () => {
     rpc.mockResolvedValue({ data: false, error: null });
-    expect((await chamar()).status).toBe(200);
+    expect((await call()).status).toBe(200);
     expect(audit).not.toHaveBeenCalled();
   });
-  it("suporte somente leitura não escreve", async () => {
+  it("read-only support does not write", async () => {
     vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden_role", "Sem permissão", 403));
-    expect((await chamar()).status).toBe(403);
+    expect((await call()).status).toBe(403);
     expect(rpc).not.toHaveBeenCalled();
   });
-  it("papel insuficiente não alcança a RPC", async () => {
+  it("insufficient paper does not reach PRC", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("forbidden_role", "Sem permissão", 403),
     });
-    expect((await chamar()).status).toBe(403);
+    expect((await call()).status).toBe(403);
     expect(rpc).not.toHaveBeenCalled();
   });
-  it("erro de persistência não informa agendamento", async () => {
+  it("persistence error does not inform scheduling", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "erro privado" } });
-    const response = await chamar();
+    const response = await call();
     expect(response.status).toBe(500);
     expect(await response.text()).not.toContain("erro privado");
   });

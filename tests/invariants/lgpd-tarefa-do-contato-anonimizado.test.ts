@@ -15,66 +15,66 @@ function sql(script: string): string {
 }
 
 const ORG = "7a5f0000-0000-4000-8000-00000000000a";
-const DONO = "7a5f0000-1111-4000-8000-000000000001";
-const ALVO = "7a5f0000-2222-4000-8000-000000000001";
-const VIZINHO = "7a5f0000-2222-4000-8000-000000000002";
+const OWNER = "7a5f0000-1111-4000-8000-000000000001";
+const TARGET = "7a5f0000-2222-4000-8000-000000000001";
+const NEIGHBOR = "7a5f0000-2222-4000-8000-000000000002";
 
 beforeAll(() => {
   sql(`
-    insert into auth.users (id, email) values ('${DONO}', 'lgpd-tarefa@invariant.test')
+    insert into auth.users (id, email) values ('${OWNER}', 'lgpd-tarefa@invariant.test')
       on conflict (id) do nothing;
     insert into public.organizations (id, slug, legal_name, display_name)
       values ('${ORG}', 'tarefa-lgpd', 'Tarefa LGPD', 'Tarefa LGPD') on conflict (id) do nothing;
     insert into public.contacts (id, organization_id, name) values
-      ('${ALVO}',    '${ORG}', 'Maria Silva'),
-      ('${VIZINHO}', '${ORG}', 'Joao Pereira')
+      ('${TARGET}',    '${ORG}', 'Maria Silva'),
+      ('${NEIGHBOR}', '${ORG}', 'Joao Pereira')
       on conflict (id) do nothing;
   `);
 
-  for (const contato of [ALVO, VIZINHO]) {
+  for (const contact of [TARGET, NEIGHBOR]) {
     sql(`
       insert into public.crm_tasks
         (organization_id, contact_id, created_by, title, description, due_date, priority, status)
-      select '${ORG}', '${contato}', '${DONO}',
+      select '${ORG}', '${contact}', '${OWNER}',
              'Ligar para ' || c.name || ' confirmar o orcamento',
              'telefone do trabalho, falar com a irma dela',
              '2026-03-10 14:00:00+00', 'high', 'done'
         from public.contacts c
-       where c.id = '${contato}'
+       where c.id = '${contact}'
          and not exists (
-           select 1 from public.crm_tasks t where t.contact_id = '${contato}'
+           select 1 from public.crm_tasks t where t.contact_id = '${contact}'
          );
     `);
   }
 });
 
-function campo(contato: string, coluna: string): string {
-  return sql(`select coalesce(${coluna}::text, '<null>') from public.crm_tasks
-               where contact_id = '${contato}' limit 1;`);
+function field(contact: string, column: string): string {
+  return sql(`select coalesce(${column}::text, '<null>') from public.crm_tasks
+               where contact_id = '${contact}' limit 1;`);
 }
 
-describe("a anonimização de LGPD alcança as tarefas do contato", () => {
-  it("ANTES: o nome está legível na tarefa (controle positivo)", () => {
-    // Sem este caso, um seed que falhasse em silêncio deixaria as asserções de
-    // baixo verdes por ausência de linha — verde por não medir nada.
-    expect(campo(ALVO, "title")).toContain("Maria");
-    expect(campo(ALVO, "description")).toContain("irma dela");
+describe("LGPD anonymization achieves contact tasks", () => {
+  it("BEFORE: the name is legible on the task (positive control)", () => {
+
+
+    expect(field(TARGET, "title")).toContain("Maria");
+    expect(field(TARGET, "description")).toContain("irma dela");
   });
 
-  it("anonimizar o contato apaga o texto livre da tarefa", () => {
-    sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${ALVO}', gen_random_uuid());`);
-    expect(campo(ALVO, "title")).toBe("Tarefa anonimizada");
-    expect(campo(ALVO, "description")).toBe("<null>");
+  it("anonymizing the contact erases the free text of the task", () => {
+    sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${TARGET}', gen_random_uuid());`);
+    expect(field(TARGET, "title")).toBe("Tarefa anonimizada");
+    expect(field(TARGET, "description")).toBe("<null>");
   });
 
-  it("...e PRESERVA o que é operação: prazo, situação e prioridade", () => {
-    expect(campo(ALVO, "due_date")).toContain("2026-03-10");
-    expect(campo(ALVO, "status")).toBe("done");
-    expect(campo(ALVO, "priority")).toBe("high");
+  it("...and PRESERVES what an operation is: deadline, status and priority", () => {
+    expect(field(TARGET, "due_date")).toContain("2026-03-10");
+    expect(field(TARGET, "status")).toBe("done");
+    expect(field(TARGET, "priority")).toBe("high");
   });
 
-  it("a tarefa de OUTRO contato não é tocada", () => {
-    expect(campo(VIZINHO, "title")).toContain("Joao");
-    expect(campo(VIZINHO, "description")).toContain("irma dela");
+  it("the task of OTHER contact is not touched", () => {
+    expect(field(NEIGHBOR, "title")).toContain("Joao");
+    expect(field(NEIGHBOR, "description")).toContain("irma dela");
   });
 });

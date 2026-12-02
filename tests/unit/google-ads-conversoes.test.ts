@@ -9,18 +9,18 @@ import { emitirEstado, verificarEstado } from "@/lib/plataformas-de-anuncio/goog
 import { INTERNOS } from "@/lib/plataformas-de-anuncio/google/conversions";
 import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
 
-const SEGREDO = "0123456789abcdef0123456789abcdef";
+const SECRET = "0123456789abcdef0123456789abcdef";
 const ORG = "11111111-1111-1111-1111-111111111111";
 const USER = "22222222-2222-2222-2222-222222222222";
 
 describe("montarUrlDeConsentimento", () => {
-  it("lança sem clientId", () => {
+  it("launches without clientId", () => {
     expect(() =>
       montarUrlDeConsentimento({ clientId: "", redirectUri: "https://x/cb" }, { state: "s" }),
     ).toThrow(/GOOGLE_ADS_OAUTH_CLIENT_ID/);
   });
 
-  it("monta a URL com access_type=offline e prompt=consent — sem os dois não vem refresh_token", () => {
+  it("assemble the URL with access_type=offline and prompt=consent — without both, refresh_token does not come", () => {
     const url = montarUrlDeConsentimento(
       { clientId: "cid", redirectUri: "https://x/cb" },
       { state: "abc" },
@@ -34,30 +34,30 @@ describe("montarUrlDeConsentimento", () => {
 });
 
 describe("lerRespostaDeToken", () => {
-  const agora = new Date("2026-01-01T00:00:00Z");
+  const now = new Date("2026-01-01T00:00:00Z");
 
-  it("lê sucesso e converte expires_in relativo em instante absoluto", () => {
+  it("reads success and converts relative expires_in to absolute instant", () => {
     const r = lerRespostaDeToken(
       { access_token: "tok", refresh_token: "ref", expires_in: 3600, token_type: "Bearer" },
-      { agora },
+      { agora: now },
     );
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.token.access_token).toBe("tok");
-      expect(r.token.expira_em).toBe(new Date(agora.getTime() + 3600_000).toISOString());
+      expect(r.token.expira_em).toBe(new Date(now.getTime() + 3600_000).toISOString());
     }
   });
 
-  it("aceita expires_in como STRING (alguns proxies serializam assim)", () => {
-    const r = lerRespostaDeToken({ access_token: "tok", expires_in: "3600" }, { agora });
+  it("accepts expires_in as STRING (some proxies serialize like this)", () => {
+    const r = lerRespostaDeToken({ access_token: "tok", expires_in: "3600" }, { agora: now });
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.token.expira_em).toBe(new Date(agora.getTime() + 3600_000).toISOString());
+    if (r.ok) expect(r.token.expira_em).toBe(new Date(now.getTime() + 3600_000).toISOString());
   });
 
-  it("erro do Google vira erro_do_google, com a descrição junto", () => {
+  it("Google error becomes google_error, with the description attached", () => {
     const r = lerRespostaDeToken(
       { error: "invalid_grant", error_description: "Token has been expired or revoked." },
-      { agora },
+      { agora: now },
     );
     expect(r.ok).toBe(false);
     if (!r.ok) {
@@ -66,91 +66,91 @@ describe("lerRespostaDeToken", () => {
     }
   });
 
-  it("resposta sem access_token não passa por sucesso silencioso", () => {
-    const r = lerRespostaDeToken({ token_type: "Bearer" }, { agora });
+  it("response without access_token does not pass silent success", () => {
+    const r = lerRespostaDeToken({ token_type: "Bearer" }, { agora: now });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.motivo).toBe("sem_access_token");
   });
 
-  it("resposta que não é objeto não lança", () => {
-    const r = lerRespostaDeToken("string qualquer", { agora });
+  it("response that is not an object does not throw", () => {
+    const r = lerRespostaDeToken("string qualquer", { agora: now });
     expect(r.ok).toBe(false);
   });
 });
 
 describe("fundirTokens", () => {
-  it("preserva o refresh_token do token ATUAL quando a renovação não traz um novo", () => {
-    const atual = {
+  it("preserves the refresh_token of the CURRENT token when renewal does not bring a new one", () => {
+    const current = {
       access_token: "velho",
       refresh_token: "ref-original",
       token_type: "Bearer",
       expira_em: "2026-01-01T00:00:00.000Z",
     };
-    const renovado = {
+    const renewed = {
       access_token: "novo",
       refresh_token: null,
       token_type: "Bearer",
       expira_em: "2026-01-01T01:00:00.000Z",
     };
-    const fundido = fundirTokens(atual, renovado);
-    expect(fundido.access_token).toBe("novo");
-    expect(fundido.refresh_token).toBe("ref-original");
+    const merged = fundirTokens(current, renewed);
+    expect(merged.access_token).toBe("novo");
+    expect(merged.refresh_token).toBe("ref-original");
   });
 });
 
 function adulterar(state: string): string {
-  const ultimo = state.slice(-1);
-  return state.slice(0, -1) + (ultimo === "0" ? "1" : "0");
+  const last = state.slice(-1);
+  return state.slice(0, -1) + (last === "0" ? "1" : "0");
 }
 
-describe("estado (state assinado)", () => {
-  it("emite e verifica — vai e volta", () => {
-    const agora = new Date("2026-01-01T00:00:00Z");
-    const state = emitirEstado({ organizationId: ORG, userId: USER }, { segredo: SEGREDO, agora });
-    const lido = verificarEstado(state, { segredo: SEGREDO, agora });
-    expect(lido).toMatchObject({ organizationId: ORG, userId: USER });
+describe("state (signed state)", () => {
+  it("issues and verifies — back and forth", () => {
+    const now = new Date("2026-01-01T00:00:00Z");
+    const state = emitirEstado({ organizationId: ORG, userId: USER }, { segredo: SECRET, agora: now });
+    const read = verificarEstado(state, { segredo: SECRET, agora: now });
+    expect(read).toMatchObject({ organizationId: ORG, userId: USER });
   });
 
-  it("recusa depois do prazo", () => {
-    const agora = new Date("2026-01-01T00:00:00Z");
+  it("refusal after the deadline", () => {
+    const now = new Date("2026-01-01T00:00:00Z");
     const state = emitirEstado(
       { organizationId: ORG, userId: USER },
-      { segredo: SEGREDO, agora, validadeMs: 1000 },
+      { segredo: SECRET, agora: now, validadeMs: 1000 },
     );
-    const depois = new Date(agora.getTime() + 2000);
-    expect(verificarEstado(state, { segredo: SEGREDO, agora: depois })).toBeNull();
+    const after = new Date(now.getTime() + 2000);
+    expect(verificarEstado(state, { segredo: SECRET, agora: after })).toBeNull();
   });
 
-  it("recusa assinatura adulterada", () => {
-    const agora = new Date("2026-01-01T00:00:00Z");
-    const state = emitirEstado({ organizationId: ORG, userId: USER }, { segredo: SEGREDO, agora });
+  it("refuses adulterated signature", () => {
+    const now = new Date("2026-01-01T00:00:00Z");
+    const state = emitirEstado({ organizationId: ORG, userId: USER }, { segredo: SECRET, agora: now });
     const adulterado = adulterar(state);
-    expect(verificarEstado(adulterado, { segredo: SEGREDO, agora })).toBeNull();
+    expect(verificarEstado(adulterado, { segredo: SECRET, agora: now })).toBeNull();
   });
 
-  it("recusa assinatura adulterada mesmo quando ela já termina no que a adulteração escreveria", () => {
-    const agora = new Date("2026-01-01T00:00:00Z");
+  it("refuses adulterated signature even when it already ends in what the adulteration would write", () => {
+    const now = new Date("2026-01-01T00:00:00Z");
     let state = "";
     for (let i = 0; i < 10_000 && !state.endsWith("00"); i++) {
       state = emitirEstado(
         { organizationId: ORG, userId: USER },
-        { segredo: SEGREDO, agora, nonce: `n${i}` },
+        { segredo: SECRET, agora: now, nonce: `n${i}` },
       );
     }
     expect(state.endsWith("00"), "nenhum nonce produziu assinatura terminada em 00").toBe(true);
     const adulterado = adulterar(state);
-    expect(verificarEstado(adulterado, { segredo: SEGREDO, agora })).toBeNull();
+    expect(verificarEstado(adulterado, { segredo: SECRET, agora: now })).toBeNull();
   });
 
-  it("recusa quando assinado com OUTRO segredo", () => {
-    const agora = new Date("2026-01-01T00:00:00Z");
-    const state = emitirEstado({ organizationId: ORG, userId: USER }, { segredo: SEGREDO, agora });
+  it("refusal when signed with ANOTHER secret", () => {
+    const now = new Date("2026-01-01T00:00:00Z");
+    const state = emitirEstado({ organizationId: ORG, userId: USER }, { segredo: SECRET, agora: now });
     expect(
-      verificarEstado(state, { segredo: "outro-segredo-bem-diferente-0000", agora }),
+      verificarEstado(state, { segredo: "outro-segredo-bem-diferente-0000", agora: now }),
     ).toBeNull();
   });
 
-  it("lança com segredo curto demais", () => {
+  it("spear with secret too short", () => {
     expect(() =>
       emitirEstado({ organizationId: ORG, userId: USER }, { segredo: "curto", agora: new Date() }),
     ).toThrow(/missing or too short/i);
@@ -158,28 +158,28 @@ describe("estado (state assinado)", () => {
 });
 
 describe("formatarDataDeConversao", () => {
-  it("formata em UTC no formato exato que a API exige", () => {
+  it("formats in UTC in the exact format that the API requires", () => {
     const data = new Date(Date.UTC(2026, 8, 15, 10, 30, 5));
     expect(INTERNOS.formatarDataDeConversao(data)).toBe("2026-09-15 10:30:05+00:00");
   });
 });
 
 describe("soDigitos", () => {
-  it("remove hífens do customer id", () => {
+  it("remove hyphens from customer id", () => {
     expect(INTERNOS.soDigitos("123-456-7890")).toBe("1234567890");
   });
 });
 
 describe("classificaErro", () => {
-  it("5xx é transitório", () => {
+  it("5xx is transient", () => {
     expect(INTERNOS.classificaErro(503, {}).tipo).toBe("transitorio");
   });
 
-  it("RESOURCE_EXHAUSTED é transitório mesmo com status HTTP 400", () => {
+  it("RESOURCE_EXHAUSTED is transient even with HTTP status 400", () => {
     expect(INTERNOS.classificaErro(400, { status: "RESOURCE_EXHAUSTED" }).tipo).toBe("transitorio");
   });
 
-  it("token/argumento inválido é permanente — precisa de alguém mexer na configuração", () => {
+  it("Invalid token/argument is permanent — someone needs to change the configuration", () => {
     const r = INTERNOS.classificaErro(401, {
       status: "UNAUTHENTICATED",
       message: "token inválido",
@@ -188,14 +188,14 @@ describe("classificaErro", () => {
   });
 });
 
-describe("lerCredencial — ramo google_ads", () => {
-  function fakeAdmin(linha: Record<string, unknown> | null) {
+describe("readCredential — google_ads branch", () => {
+  function fakeAdmin(row: Record<string, unknown> | null) {
     return {
       from: () => ({
         select: () => ({
           eq: () => ({
             eq: () => ({
-              maybeSingle: async () => ({ data: linha, error: null }),
+              maybeSingle: async () => ({ data: row, error: null }),
             }),
           }),
         }),
@@ -204,7 +204,7 @@ describe("lerCredencial — ramo google_ads", () => {
     };
   }
 
-  it("credencial_incompleta sem os três identificadores", async () => {
+  it("incomplete_credential without the three identifiers", async () => {
     const admin = fakeAdmin({
       enabled: true,
       google_refresh_token_encrypted: null,
@@ -219,7 +219,7 @@ describe("lerCredencial — ramo google_ads", () => {
     expect(r).toEqual({ ok: false, motivo: "credencial_incompleta" });
   });
 
-  it("conexao_desabilitada quando enabled=false, mesmo com tudo preenchido", async () => {
+  it("connection_disabled when enabled=false, even with everything filled in", async () => {
     const admin = fakeAdmin({
       enabled: false,
       google_refresh_token_encrypted: "\\xdeadbeef",
@@ -234,7 +234,7 @@ describe("lerCredencial — ramo google_ads", () => {
     expect(r).toEqual({ ok: false, motivo: "conexao_desabilitada" });
   });
 
-  it("completa: decifra o refresh token e devolve os identificadores, accessToken vazio", async () => {
+  it("complete: decrypts the refresh token and returns the identifiers, empty accessToken", async () => {
     const admin = fakeAdmin({
       enabled: true,
       google_refresh_token_encrypted: "\\xdeadbeef",

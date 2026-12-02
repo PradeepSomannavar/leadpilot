@@ -9,31 +9,31 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post, patch: h.patch }
 
 import { PlanosDaInstalacao, type PlanoDaTela } from "@/app/admin/(protected)/cobranca/_planos";
 
-const PLANO: PlanoDaTela = {
+const PLAN: PlanoDaTela = {
   id: "cccccccc-0000-4000-8000-000000000001", nome: "Básico", preco_cents: 4990, moeda: "BRL", intervalo: "mes", trial_dias: 14,
   max_assentos: 3, max_canais: null, teto_ia_usd_cents: null, padrao_no_cadastro: false, oferecido_ao_cliente: true, arquivado_em: null,
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.post.mockResolvedValue({ data: PLANO });
-  h.patch.mockResolvedValue({ data: PLANO });
+  h.post.mockResolvedValue({ data: PLAN });
+  h.patch.mockResolvedValue({ data: PLAN });
 });
 afterEach(cleanup);
 
-async function preencher(u: ReturnType<typeof userEvent.setup>, preco: string) {
+async function fill(u: ReturnType<typeof userEvent.setup>, price: string) {
   await u.type(screen.getByLabelText("Plan name"), "Pro");
-  await u.type(screen.getByLabelText("Price (BRL)"), preco);
+  await u.type(screen.getByLabelText("Price (BRL)"), price);
   await u.clear(screen.getByLabelText("Free trial days"));
   await u.type(screen.getByLabelText("Free trial days"), "7");
   await u.type(screen.getByLabelText("Maximum people"), "5");
 }
 
-describe("Planos da instalação", () => {
-  it("criar manda centavos e limites vazios como nulos, e recarrega a tela", async () => {
+describe("Installation plans", () => {
+  it("create sends empty cents and limits as null, and reloads the screen", async () => {
     const u = userEvent.setup();
     render(<PlanosDaInstalacao planos={[]} />);
-    await preencher(u, "99,90");
+    await fill(u, "99,90");
     await u.click(screen.getByRole("button", { name: "Save plan" }));
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
     expect(h.post).toHaveBeenCalledWith("/api/v1/admin/cobranca/planos", {
@@ -43,7 +43,7 @@ describe("Planos da instalação", () => {
     expect(h.refresh).toHaveBeenCalled();
   });
 
-  it("⭐ criar em dólar (migration 9332): a moeda escolhida vai no corpo e dá nome ao campo de preço", async () => {
+  it("⭐ create in dollars (migration 9332): the chosen currency goes in the body and names the price field", async () => {
     const u = userEvent.setup();
     render(<PlanosDaInstalacao planos={[]} />);
     await u.selectOptions(screen.getByLabelText("Currency"), "USD");
@@ -54,46 +54,46 @@ describe("Planos da instalação", () => {
     expect(h.post.mock.calls[0]![1]).toMatchObject({ preco_cents: 50000, moeda: "USD" });
   });
 
-  it("preço abaixo de R$ 5 não chega à rota", async () => {
+  it("price below R$5 does not reach the route", async () => {
     const u = userEvent.setup();
     render(<PlanosDaInstalacao planos={[]} />);
-    await preencher(u, "4,99");
+    await fill(u, "4,99");
     await u.click(screen.getByRole("button", { name: "Save plan" }));
     expect(h.post).not.toHaveBeenCalled();
     expect(h.erro).toHaveBeenCalled();
   });
 
-  it("arquivar e usar no cadastro são PATCH do plano", async () => {
+  it("archive and use in registration are PATCH of the plan", async () => {
     const u = userEvent.setup();
-    render(<PlanosDaInstalacao planos={[PLANO]} />);
+    render(<PlanosDaInstalacao planos={[PLAN]} />);
     await u.click(screen.getByRole("button", { name: "Archive" }));
-    await waitFor(() => expect(h.patch).toHaveBeenCalledWith(`/api/v1/admin/cobranca/planos/${PLANO.id}`, { arquivado: true }));
+    await waitFor(() => expect(h.patch).toHaveBeenCalledWith(`/api/v1/admin/cobranca/planos/${PLAN.id}`, { arquivado: true }));
     await u.click(screen.getByRole("button", { name: "Use at sign-up" }));
-    await waitFor(() => expect(h.patch).toHaveBeenCalledWith(`/api/v1/admin/cobranca/planos/${PLANO.id}`, { padrao_no_cadastro: true }));
+    await waitFor(() => expect(h.patch).toHaveBeenCalledWith(`/api/v1/admin/cobranca/planos/${PLAN.id}`, { padrao_no_cadastro: true }));
   });
 
-  it("editar carrega o plano no formulário e salva por PATCH", async () => {
+  it("edit loads the plan into the form and saves by PATCH", async () => {
     const u = userEvent.setup();
-    render(<PlanosDaInstalacao planos={[PLANO]} />);
+    render(<PlanosDaInstalacao planos={[PLAN]} />);
     await u.click(screen.getByRole("button", { name: "Edit" }));
     expect((screen.getByLabelText("Plan name") as HTMLInputElement).value).toBe("Básico");
     expect((screen.getByLabelText("Price (BRL)") as HTMLInputElement).value).toBe("49,90");
-    // A moeda não muda depois de criado: o campo trava e a edição não a envia.
+
     expect(screen.getByLabelText("Currency")).toBeDisabled();
     await u.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(h.patch).toHaveBeenCalledTimes(1));
-    expect(h.patch.mock.calls[0]![0]).toBe(`/api/v1/admin/cobranca/planos/${PLANO.id}`);
+    expect(h.patch.mock.calls[0]![0]).toBe(`/api/v1/admin/cobranca/planos/${PLAN.id}`);
     expect(h.patch.mock.calls[0]![1]).not.toHaveProperty("moeda");
     expect(h.patch.mock.calls[0]![1]).toMatchObject({ nome: "Básico", preco_cents: 4990, max_assentos: 3 });
   });
-  it("⭐ esconder um plano das empresas é PATCH, e o plano escondido mostra que só o dono o atribui", async () => {
+  it("⭐ hiding a plan from companies is PATCH, and the hidden plan shows that only the owner assigns it", async () => {
     const u = userEvent.setup();
-    const { rerender } = render(<PlanosDaInstalacao planos={[PLANO]} />);
+    const { rerender } = render(<PlanosDaInstalacao planos={[PLAN]} />);
     await u.click(screen.getByRole("button", { name: "Hide from companies" }));
     await waitFor(() =>
-      expect(h.patch).toHaveBeenCalledWith(`/api/v1/admin/cobranca/planos/${PLANO.id}`, { oferecido_ao_cliente: false }),
+      expect(h.patch).toHaveBeenCalledWith(`/api/v1/admin/cobranca/planos/${PLAN.id}`, { oferecido_ao_cliente: false }),
     );
-    rerender(<PlanosDaInstalacao planos={[{ ...PLANO, oferecido_ao_cliente: false }]} />);
+    rerender(<PlanosDaInstalacao planos={[{ ...PLAN, oferecido_ao_cliente: false }]} />);
     expect(screen.getByText("Only you assign")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show to companies" })).toBeTruthy();
   });

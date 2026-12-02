@@ -13,13 +13,13 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 const ORG = "6e567068-fd1c-4f94-ae1f-40e0334be190";
 const PIPE = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69";
 
-/** O lead que esta rodada criou — lido pelo `finally` lá embaixo. */
-let leadCriado: string | null = null;
-let browserAberto: import("@playwright/test").Browser | null = null;
+
+let leadCreated: string | null = null;
+let browserOpen: import("@playwright/test").Browser | null = null;
 
 async function main(): Promise<void> {
   const browser = await chromium.launch();
-  browserAberto = browser;
+  browserOpen = browser;
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const page = await ctx.newPage();
   await login(page, "manager");
@@ -28,7 +28,7 @@ async function main(): Promise<void> {
   console.info(MATAR ? "modo: ENTREGA MORTA" : "modo: ENTREGA VIVA (controle)");
   if (MATAR) {
     await page.routeWebSocket(/realtime/, (ws) => {
-      // Não conecta ao servidor: o handshake do cliente completa e nada chega.
+
       void ws;
     });
   }
@@ -38,17 +38,17 @@ async function main(): Promise<void> {
   await page.waitForTimeout(4000);
 
   const board = page.locator("[data-refetch-divergencias]").first();
-  const antes = {
+  const before = {
     divergencias: await board.getAttribute("data-refetch-divergencias"),
     cards: await page.locator(`[${CARD_ATTR}]`).count(),
   };
-  console.info(`ANTES · cards=${antes.cards} · divergências=${antes.divergencias}`);
+  console.info(`ANTES · cards=${before.cards} · divergências=${before.divergencias}`);
 
-  // Um lead NOVO entra pelo banco. Com a entrega morta, o canal não avisa.
+
   const { data: st } = await admin
     .from("crm_stages").select("id").eq("pipeline_id", PIPE).order("position").limit(1).maybeSingle();
   const leadId = randomUUID();
-  leadCriado = leadId;
+  leadCreated = leadId;
   await admin.from("crm_leads").insert({
     id: leadId, organization_id: ORG, pipeline_id: PIPE,
     stage_id: (st as { id: string }).id,
@@ -61,21 +61,21 @@ async function main(): Promise<void> {
       : "· lead criado com a ENTREGA VIVA (websocket passando)",
   );
 
-  // 8s: o canal teria entregue em ~2s se estivesse vivo.
-  await page.waitForTimeout(8000);
-  const semRede = await page.locator(`[${CARD_ATTR}="${leadId}"]`).count();
-  console.info(`1. o canal trouxe? ${semRede ? "SIM" : "NÃO"} ${MATAR ? (semRede ? "← o bloqueio falhou" : "— morta, como planejado") : (semRede ? "— viva, como esperado" : "← o canal deveria ter trazido")}`);
 
-  // A REDE roda a cada 45s; volto para a aba para exercitar o outro gatilho.
+  await page.waitForTimeout(8000);
+  const withoutNetwork = await page.locator(`[${CARD_ATTR}="${leadId}"]`).count();
+  console.info(`1. o canal trouxe? ${withoutNetwork ? "SIM" : "NÃO"} ${MATAR ? (withoutNetwork ? "← o bloqueio falhou" : "— morta, como planejado") : (withoutNetwork ? "— viva, como esperado" : "← o canal deveria ter trazido")}`);
+
+
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await page.waitForTimeout(6000);
 
-  const depois = {
+  const after = {
     divergencias: await board.getAttribute("data-refetch-divergencias"),
     apareceu: await page.locator(`[${CARD_ATTR}="${leadId}"]`).count(),
   };
-  console.info(`2. a rede CUROU? ${depois.apareceu ? "SIM — o card apareceu sem reload" : "NÃO ← a tela segue congelada"}`);
-  console.info(`3. a rede DENUNCIOU? divergências ${antes.divergencias} → ${depois.divergencias}`);
+  console.info(`2. a rede CUROU? ${after.apareceu ? "SIM — o card apareceu sem reload" : "NÃO ← a tela segue congelada"}`);
+  console.info(`3. a rede DENUNCIOU? divergências ${before.divergencias} → ${after.divergencias}`);
   await page.screenshot({ path: "evidence/wave7-rede-de-seguranca.png" });
 
   await browser.close();
@@ -86,13 +86,13 @@ void main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    if (!leadCriado) return;
-    // `catch` aqui, e só aqui: se a sonda já está morrendo, a falha da limpeza
-    // não pode substituir a causa original no log.
-    await apagaExatamenteUm(admin, "crm_leads", leadCriado).catch((e: unknown) =>
-      console.error(`[limpeza] o lead ${leadCriado} ficou no banco: ${String(e)}`),
+    if (!leadCreated) return;
+
+
+    await apagaExatamenteUm(admin, "crm_leads", leadCreated).catch((e: unknown) =>
+      console.error(`[limpeza] o lead ${leadCreated} ficou no banco: ${String(e)}`),
     );
   })
   .finally(async () => {
-    await browserAberto?.close().catch(() => null);
+    await browserOpen?.close().catch(() => null);
   });

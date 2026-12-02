@@ -19,20 +19,11 @@ export interface TriggerSlaAlarmArgs {
   request: LgpdRequest;
   threshold: AlarmThreshold;
   organizationDpoEmail?: string | null;
-  /**
-   * `organizations.display_name`, quando o chamador o tem. Aqui o fallback era
-   * borda de verdade — ao contrário do irmão em `email-delivery.ts`, o cron …
-   */
+
   organizationName?: string | null;
-  /**
-   * A marca resolvida da instalação/organização. Substitui o antigo literal e
-   * pinta o botão — sem ela o alarme sairia com a cor de outro produto.
-   */
+
   marca: MarcaDeSaida;
-  /**
-   * `organizations.country`, lido na MESMA consulta do watcher que já traz o
-   * encarregado — nenhuma leitura a mais por pedido.
-   */
+
   country: string | null;
 }
 
@@ -48,9 +39,9 @@ const DEDUP_MS = 24 * 60 * 60 * 1_000; // 24 h
 export async function triggerSlaAlarm(
   args: TriggerSlaAlarmArgs,
 ): Promise<TriggerSlaAlarmResult> {
-  const { request, threshold, organizationDpoEmail, organizationName, marca } = args;
-  const perfil = perfilDoPais(args.country);
-  const noBrasil = perfil.codigo === PAIS_PADRAO;
+  const { request, threshold, organizationDpoEmail, organizationName, marca: brand } = args;
+  const profile = perfilDoPais(args.country);
+  const inBrazil = profile.codigo === PAIS_PADRAO;
 
   // 1. 24-hour dedup guard
   const lastAlarmRaw = request.request_payload?.last_alarm_at;
@@ -61,12 +52,12 @@ export async function triggerSlaAlarm(
     }
   }
 
-  // 2. Dias de atraso — contados em DIAS CIVIS, no eixo em que o prazo foi
-  // contado. Ver `lib/lgpd/sla.ts`:
-  const agora = new Date();
-  const daysOverdue = diasDeAtraso(request.due_at, agora);
 
-  const daysToDue = diasAtePrazo(request.due_at, agora); // negativo = atrasado
+
+  const now = new Date();
+  const daysOverdue = diasDeAtraso(request.due_at, now);
+
+  const daysToDue = diasAtePrazo(request.due_at, now);
 
   // 3. Sentry warning — zero PII in payload
   let sentryOk = false;
@@ -102,116 +93,116 @@ export async function triggerSlaAlarm(
   } else {
     try {
       const shortId = request.id.slice(0, 8);
-      const orgName = escapeHtml(organizationName || marca.nome);
+      const orgName = escapeHtml(organizationName || brand.nome);
       const appUrl = env.NEXT_PUBLIC_APP_URL;
-      // Porta neutra, não `/app` nem o hub: a empresa pode ser suspensa ou
-      // reativada entre o envio e o clique, e quem decide é o clique …
+
+
       const requestUrl = `${appUrl}/lgpd/pedido/${request.id}`;
 
-      // O IDIOMA do DESTINATÁRIO, não o país (issue #2347, item 2): o `lang` do
-      // HTML e as frases do alarme saem da LÍNGUA que o país fala.
-      const idioma = "en";
-      const t = (texto: string) => traduzir(texto, "en");
 
-      // O Brasil fica byte a byte igual; fora dele, o rótulo não nomeia lei.
-      const daLoja = !noBrasil && request.request_type === "store_redact";
-      // `[LGPD]` fica em duro porque só sai no BRASIL, que é sempre `pt-BR` (a
-      // coluna vazia vale Brasil).
-      const etiqueta = noBrasil
+
+      const language = "en";
+      const t = (textLocal: string) => traduzir(textLocal, "en");
+
+
+      const ofStore = !inBrazil && request.request_type === "store_redact";
+
+
+      const tag = inBrazil
         ? "[LGPD]"
-        : daLoja
+        : ofStore
           ? t("[Store erasure]")
           : t("[Data subject request]");
-      // Item 1 da #2347: passado o mês do art. 12.º, n.º 3, o rodapé não pode
-      // mais dizer que o prazo interno é "mais curto que o legal" — nesse ponto …
-      const mesLegalVencido = mesLegalDoPedidoVencido(request.received_at, agora);
-      const rodapeForaDoBrasil = daLoja
-        ? t("System internal deadline.")
-        : prazoInternoForaDoBrasil(perfil, mesLegalVencido, t);
-      // O rótulo vem do PERFIL do país (issue #2344): o art. 18 da LGPD é um
-      // DIREITO do titular, não uma base legal.
-      const rotulo = "Right exercised";
-      const rodapeHtml = noBrasil
-        ? `${rotulo}: LGPD Law No. 13,709/2018, Art. 18. Mandatory SLA under current regulations.`
-        : rodapeForaDoBrasil;
-      const rodapeTexto = noBrasil
-        ? `${rotulo}: LGPD Law No. 13,709/2018, Art. 18.`
-        : rodapeForaDoBrasil;
 
-      const subject = `${etiqueta} ${t("Request {id} close to the deadline").replace("{id}", shortId)}`;
+
+      const monthLegalExpired = monthLegalOfRequestExpired(request.received_at, now);
+      const outsideBrazilFooter = ofStore
+        ? t("System internal deadline.")
+        : outsideBrazilInternalDeadline(profile, monthLegalExpired, t);
+
+
+      const label = "Right exercised";
+      const footerHtml = inBrazil
+        ? `${label}: LGPD Law No. 13,709/2018, Art. 18. Mandatory SLA under current regulations.`
+        : outsideBrazilFooter;
+      const footerText = inBrazil
+        ? `${label}: LGPD Law No. 13,709/2018, Art. 18.`
+        : outsideBrazilFooter;
+
+      const subject = `${tag} ${t("Request {id} close to the deadline").replace("{id}", shortId)}`;
 
       const thresholdLabel =
         threshold === "data_request_d5"
           ? t("D+5 (data access)")
           : t("D+10 (anonymization/deletion)");
 
-      // A DATA vem do dia civil que a coluna guarda, não do instante com fuso:
-      // `toLocaleString` com `timeZone:
+
+
       const dueFmt = prazoEmBr(request.due_at) ?? new Date(request.due_at).toISOString().slice(0, 10);
 
-      // A frase do limiar: no Brasil ela nomeia a lei ("A solicitação LGPD") e
-      // fica em duro, byte a byte como sempre foi;
-      const origemBruta = organizationName || marca.nome;
-      const modeloDaFrase = noBrasil
+
+
+      const sourceRaw = organizationName || brand.nome;
+      const templateOfPhrase = inBrazil
         ? "The LGPD request {id} from {org} reached the threshold {limiar}."
         : t("Request {id} from {org} reached the {limiar} threshold.");
-      // O nome da organização entra por ÚLTIMO e por FUNÇÃO: é texto de quem
-      // cadastrou, e como string de substituição um `$$`/`$&`/`$'` no nome …
-      const fraseHtml = modeloDaFrase
+
+
+      const phraseHtml = templateOfPhrase
         .replace("{id}", `<strong>#${shortId}</strong>`)
         .replace("{limiar}", `<strong>${thresholdLabel}</strong>`)
         .replace("{org}", () => `<strong>${orgName}</strong>`);
-      const fraseTexto = modeloDaFrase
+      const phraseText = templateOfPhrase
         .replace("{id}", `#${shortId}`)
         .replace("{limiar}", thresholdLabel)
-        .replace("{org}", () => origemBruta);
+        .replace("{org}", () => sourceRaw);
 
-      // `#dc2626` FICA, e não vira o accent: é semântica de ALERTA, não marca.
-      const notaDeAtraso = t("This request is {n} day(s) overdue.").replace(
+
+      const noteOfDelay = t("This request is {n} day(s) overdue.").replace(
         "{n}",
         String(daysOverdue),
       );
       const overdueNote =
         daysOverdue > 0
-          ? `<p style="color:#dc2626;font-weight:600;">⚠ ${notaDeAtraso}</p>`
+          ? `<p style="color:#dc2626;font-weight:600;">⚠ ${noteOfDelay}</p>`
           : `<p>${t("The deadline is {data}.").replace("{data}", `<strong>${dueFmt}</strong>`)}</p>`;
-      // O texto puro diz o prazo curto ("Prazo: 20/10/2026."), e não "O prazo
-      // vence em" — duas frases que sempre foram diferentes.
-      const notaDePrazoTexto = daysOverdue > 0 ? notaDeAtraso : t("Deadline: {data}.").replace("{data}", dueFmt);
+
+
+      const noteOfDeadlineText = daysOverdue > 0 ? noteOfDelay : t("Deadline: {data}.").replace("{data}", dueFmt);
 
       const html = `<!doctype html>
-<html lang="${idioma}">
+<html lang="${language}">
 <body style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:${NEUTROS_DE_SAIDA.texto};line-height:1.5;max-width:560px;margin:0 auto;padding:24px;">
-  <h2 style="margin:0 0 12px;font-size:18px;">${etiqueta} ${t("SLA alert — Request {id}").replace("{id}", `#${shortId}`)}</h2>
+  <h2 style="margin:0 0 12px;font-size:18px;">${tag} ${t("SLA alert — Request {id}").replace("{id}", `#${shortId}`)}</h2>
   <p>${t("Hello,")}</p>
-  <p>${fraseHtml}</p>
+  <p>${phraseHtml}</p>
   ${overdueNote}
   <p>${t("Current status:")} <code>${request.request_type}</code> / <code>${request.status}</code></p>
   <p style="margin:24px 0;">
-    <a href="${requestUrl}" style="background:${marca.accent};color:${marca.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">${t("View request in the dashboard")}</a>
+    <a href="${requestUrl}" style="background:${brand.accent};color:${brand.accentFg};padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block;">${t("View request in the dashboard")}</a>
   </p>
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${rodapeHtml}</p>
+  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${footerHtml}</p>
 </body>
 </html>`;
 
-      // Texto puro não escapa: `&amp;` no corpo de um alarme é ruído.
-      const text = `${etiqueta} ${t("SLA alert — Request {id}").replace("{id}", `#${shortId}`)}
 
-${fraseTexto}
-${notaDePrazoTexto}
+      const text = `${tag} ${t("SLA alert — Request {id}").replace("{id}", `#${shortId}`)}
+
+${phraseText}
+${noteOfDeadlineText}
 
 ${t("Status:")} ${request.request_type} / ${request.status}
 
 ${t("Go to:")} ${requestUrl}
 
-${rodapeTexto}`;
+${footerText}`;
 
       const result = await sendEmail({
         to: recipientEmail,
         subject,
         html,
         text,
-        fromName: marca.nome,
+        fromName: brand.nome,
         tags: [
           { name: "kind", value: "lgpd_sla_alarm" },
           { name: "threshold", value: threshold },
@@ -276,53 +267,44 @@ ${rodapeTexto}`;
   return { alarmed, sentry: sentryOk, email: emailOk };
 }
 
-/** O rodapé do alarme fora do Brasil, JÁ no idioma do destinatário. */
-function prazoInternoForaDoBrasil(
-  perfil: PerfilDoPais,
-  mesLegalVencido: boolean,
-  t: (texto: string) => string,
+
+function outsideBrazilInternalDeadline(
+  profile: PerfilDoPais,
+  monthLegalExpired: boolean,
+  t: (text: string) => string,
 ): string {
-  const rgpd = perfil.lei?.nome === "RGPD" && citacaoDaLei(perfil) !== null;
+  const rgpd = profile.lei?.nome === "RGPD" && citacaoDaLei(profile) !== null;
   if (!rgpd) return t("System internal deadline, shorter than the legal deadline.");
-  if (mesLegalVencido) return t("The GDPR Art. 12(3) deadline (one month) has passed.");
+  if (monthLegalExpired) return t("The GDPR Art. 12(3) deadline (one month) has passed.");
   return t("System internal deadline, shorter than the legal deadline (GDPR: one month, Art. 12(3)).");
 }
 
-/**
- * O mês legal do art. 12.º, n.º 3 do RGPD — um mês desde o recebimento do
- * pedido — já passou? (issue #2347, item 1.)
- */
-function mesLegalDoPedidoVencido(receivedAt: string | null | undefined, agora: Date): boolean {
-  const ultimoDia = ultimoDiaDoMesLegal(receivedAt);
-  if (ultimoDia === null) return false;
-  // `diasDeAtraso` casa a unidade com a do resto do alarme e a do `due_at`:
-  // dias civis, contados a partir do dia seguinte ao do prazo.
-  return diasDeAtraso(ultimoDia, agora) > 0;
+
+function monthLegalOfRequestExpired(receivedAt: string | null | undefined, now: Date): boolean {
+  const lastDay = lastDayOfMonthLegal(receivedAt);
+  if (lastDay === null) return false;
+
+
+  return diasDeAtraso(lastDay, now) > 0;
 }
 
-/**
- * O DIA (`YYYY-MM-DD`) do último dia do mês legal — o dia em que o prazo do
- * art. 12.º, n.º 3 ainda vale inteiro. `null` quando `received_at` não é data.
- */
-function ultimoDiaDoMesLegal(receivedAt: string | null | undefined): string | null {
+
+function lastDayOfMonthLegal(receivedAt: string | null | undefined): string | null {
   if (!receivedAt) return null;
-  const recebidoMs = Date.parse(receivedAt);
-  if (!Number.isFinite(recebidoMs)) return null;
-  const recebido = new Date(recebidoMs);
-  const ultimo = new Date(recebidoMs);
-  ultimo.setUTCMonth(ultimo.getUTCMonth() + 1);
-  if (ultimo.getUTCDate() !== recebido.getUTCDate()) {
-    // O dia não existe no mês seguinte (31/01 → 03/03): o mês legal acaba no
-    // ÚLTIMO dia do mês seguinte.
-    ultimo.setUTCDate(0);
+  const receivedMs = Date.parse(receivedAt);
+  if (!Number.isFinite(receivedMs)) return null;
+  const received = new Date(receivedMs);
+  const last = new Date(receivedMs);
+  last.setUTCMonth(last.getUTCMonth() + 1);
+  if (last.getUTCDate() !== received.getUTCDate()) {
+
+
+    last.setUTCDate(0);
   }
-  return diaDoPrazo(ultimo);
+  return diaDoPrazo(last);
 }
 
-/**
- * O nome da organização e a marca passaram a vir de campos que uma pessoa
- * digita numa tela (`organizations.display_name`, `settings.branding`) — então …
- */
+
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")

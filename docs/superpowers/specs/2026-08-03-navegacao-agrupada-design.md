@@ -1,64 +1,64 @@
-# Navegação agrupada — design
+# Grouped navigation — design
 
-> Data: 2026-08-03 · Branch: `feat/navegacao-agrupada` (base `origin/main` @ `5a8f4a7`)
-> Origem: o usuário descobriu por acaso que "Funis" existia, enterrado em Configurações.
+> Date: 2026-08-03 · Branch: `feat/navegacao-agrupada` (base `origin/main` @ `5a8f4a7`)
+> Source: The user discovered by chance that "Funnels" existed, buried in Settings.
 
 ---
 
-## 1. O problema, medido
+## 1. The problem, measured
 
-O sistema tem **~30 telas navegáveis**. O sidebar mostra 17, numa lista plana sem hierarquia. As demais estão espalhadas em **três sistemas de navegação que não conversam entre si**:
+The system has **~30 navigable screens**. The sidebar shows 17, in a flat list with no hierarchy. The rest are spread across **three navigation systems that don't talk to each other**:
 
-| Superfície | Arquivo | Telas | Defeito |
+| Surface | Archive | Screens | Defect |
 |---|---|---|---|
-| Sidebar | `components/shell/Sidebar.tsx` → `NAV_ITEMS` | 17 | lista plana: "Memória da IA" tem o mesmo peso visual que "Inbox" |
-| Hub de Configurações | `app/app/settings/page.tsx` → `LINKS` | 9 | mistura conta pessoal (Perfil, Segurança) com desenho do negócio (**Funis**) |
-| Abas de IA | `app/app/ai/_components/AiSectionTabs.tsx` → `TABS` | 6 | só renderizam dentro de `/app/ai/*` — invisíveis para quem não está lá |
+| Sidebar | `components/shell/Sidebar.tsx` → `NAV_ITEMS` | 17 | flat list: "AI Memory" has the same visual weight as "Inbox" |
+| Settings Hub | `app/app/settings/page.tsx` → `LINKS` | 9 | mixes personal account (Profile, Security) with business design (**Funnels**) |
+| AI tabs | `app/app/ai/_components/AiSectionTabs.tsx` → `TABS` | 6 | only render inside `/app/ai/*` — invisible to anyone who isn't there |
 
-As três listas são **escritas à mão, em arquivos separados, sem fonte comum**. Consequências verificadas em código:
+The three lists are **handwritten, in separate files, with no common font**. Consequences verified in code:
 
-- **`/app/ai/knowledge/sources`** — a base de conhecimento do RAG, o coração dos agentes — só existe como aba dentro de Agentes IA. Não está no sidebar nem no hub.
-- **`/app/ai/credentials`**, **`/app/ai/usage`**, **`/app/ai/cases`**, **`/app/ai/inbox`** — mesma condição.
-- **`/app/integrations/nuvemshop`** — **zero links no app inteiro**. Só se chega digitando a URL.
-- **`/app/audit`** — acessível apenas por um card em Configurações.
-- **A busca ⌘K do topo não faz nada.** `components/shell/SearchTrigger.tsx:9` é um `console.info` com o comentário `"UI not yet implemented"`. A única saída de emergência para descoberta é uma promessa vazia.
+- **`/app/ai/knowledge/sources`** — the RAG knowledge base, the heart of the agents — only exists as a tab within AI Agents. It's not in the sidebar or in the hub.
+- **`/app/ai/credentials`**, **`/app/ai/usage`**, **`/app/ai/cases`**, **`/app/ai/inbox`** — same condition.
+- **`/app/integrations/nuvemshop`** — **zero links in entire app**. You can only get there by typing the URL.
+- **`/app/audit`** — only accessible via a card in Settings.
+- **The top ⌘K search does nothing.** `components/shell/SearchTrigger.tsx:9` is a `console.info` with the comment `"UI not yet implemented"`. The only escape hatch to discovery is an empty promise.
 
-A área de IA sozinha tem **11 telas** repartidas entre sidebar (6) e abas (6), com uma sobreposição e **nenhum lugar que mostre as 11 juntas**.
-
----
-
-## 2. Causa raiz
-
-O `CLAUDE.md` já traz o Living System Checklist no Definition of Done, e ele pergunta **"Onde eu apareço na tela?"**. Todas essas features responderam *"sim, tenho tela"* e passaram no gate.
-
-Nenhuma foi obrigada a responder **"e como se chega nela sem saber a URL?"**.
-
-A feature tem tela. A tela não tem porta. O checklist não pede a porta — e nada no CI cobra.
-
-`docs/doctrine/sistema-vivo.md:111` previu exatamente este momento: enforcement mecânico entraria *"só se a doutrina começar a vazar na prática"*. Onze telas sem porta é o vazamento.
+The AI area alone has **11 screens** split between sidebar (6) and tabs (6), with an overlay and **nowhere to show all 11 together**.
 
 ---
 
-## 3. Decisões tomadas
+## 2. Root cause
 
-| # | Decisão | Quem decidiu |
+`CLAUDE.md` already has the Living System Checklist in the Definition of Done, and it asks **"Where do I appear on the screen?"**. All these features responded *"yes, I have a screen"* and passed the gate.
+
+None were forced to answer **"and how do you get to it without knowing the URL?"**.
+
+The feature has a screen. The screen has no port. The checklist doesn't ask for the door — and nothing in CI asks for it.
+
+`docs/doctrine/sistema-vivo.md:111` predicted exactly this moment: mechanical enforcement would come in *"only if the doctrine starts to leak into practice"*. Eleven screens without a door is the leak.
+
+---
+
+## 3. Decisions made
+
+| # | Decision | Who decided |
 |---|---|---|
-| D1 | Sidebar **híbrido**: grupos rotulados com o uso diário + página-hub por grupo grande | usuário |
-| D2 | Base: **branch nova de `origin/main`, worktree próprio** (`~/DeskcommCRM-nav`) | usuário |
-| D3 | IA no sidebar: **Agentes → Follow-ups → Roteadores**, nessa ordem de uso | usuário |
-| D4 | **Evolução da IA sai do grupo de IA** e vai para Análise — é observabilidade do sistema, não configuração do agente | usuário |
-| D5 | Hub precisa ser **organizado por jornada**, não uma grade de cards | usuário |
-| D6 | Escopo: registro + nav + hubs + redirects + teste de enforcement + doutrina + **⌘K vivo** | usuário |
-| D7 | Hub só existe onde o grupo passa de 4 telas; grupos menores ficam 100% no sidebar | assistente |
-| D8 | `permission: string` → **`minRole`**, alinhado à guarda server-side real das páginas | assistente |
+| D1 | Sidebar **hybrid**: groups labeled with daily use + hub page per large group | user |
+| D2 | Base: **new branch from `origin/main`, own worktree** (`~/DeskcommCRM-nav`) | user |
+| D3 | AI in the sidebar: **Agents → Follow-ups → Routers**, in that order of use | user |
+| D4 | **AI evolution leaves the AI group** and goes to Analysis — it is system observability, not agent configuration | user |
+| D5 | Hub needs to be **organized by journey**, not a grid of cards | user |
+| D6 | Scope: registry + nav + hubs + redirects + enforcement test + doctrine + **⌘K vivo** | user |
+| D7 | Hub only exists where the group goes beyond 4 screens; smaller groups stay 100% in the sidebar | assistant |
+| D8 | `permission: string` → **`minRole`**, aligned to the real server-side guard of the pages | assistant |
 
-**D4 é um critério, não um item.** *Configurar o sistema* e *observar o sistema funcionando* são atividades diferentes e pertencem a grupos diferentes. Vale para toda tela futura.
+**D4 is a criterion, not an item.** *Configuring the system* and *observing the system working* are different activities and belong to different groups. This applies to all future screens.
 
 ---
 
-## 4. Arquitetura: um registro, várias projeções
+## 4. Architecture: one record, several projections
 
-Fonte única em `lib/navigation/registry.ts`. Sidebar, hubs e ⌘K deixam de manter listas próprias e passam a **derivar** dela.
+Single source at `lib/navigation/registry.ts`. Sidebar, hubs and ⌘K no longer maintain their own lists and start to **derive** from them.
 
 ```ts
 export type NavGroupId =
@@ -83,49 +83,49 @@ export interface NavGroup {
 }
 ```
 
-Três projeções puras do mesmo array:
+Three pure projections of the same array:
 
-- **Sidebar** — filtra `sidebar === true`, agrupa por `group`, injeta o link do hub quando existe.
-- **Hub** — filtra por `group`, agrupa por `section`, renderiza label + description.
-- **⌘K** — todos os destinos, busca em `label + description`.
+- **Sidebar** — filters `sidebar === true`, groups by `group`, injects hub link when exists.
+- **Hub** — filters by `group`, groups by `section`, renders label + description.
+- **⌘K** — all destinations, search `label + description`.
 
-**Sidebar e hub mostrarem a mesma tela não é a duplicação que estamos consertando.** Hoje as listas divergem porque são três arquivos escritos à mão; com o registro são duas *vistas* do mesmo dado. Tela nova aparece nas duas sem ninguém editar dois arquivos.
+**Sidebar and hub showing the same screen is not the duplication we are fixing.** Today the lists differ because there are three handwritten files; with registration there are two *views* of the same data. New screen appears in both without anyone editing two files.
 
-### 4.1 Efeito colateral: o if-chain de permissões morre
+### 4.1 Side effect: permissions if-chain dies
 
-O `Sidebar.tsx` atual chama **sete** `usePermission()` hardcoded (linhas 44-50) e um `if`-chain de sete ramos no filtro (86-94) — porque hooks não podem ser chamados em laço condicional.
+The current `Sidebar.tsx` calls **seven** `usePermission()` hardcoded (lines 44-50) and a seven-branch `if`-chain in the filter (86-94) — because hooks cannot be called in a conditional loop.
 
-Como o registro declara `minRole` (§4.2) em vez de uma string de ação, o filtro vira uma função pura no próprio registro:
+Since the registry declares `minRole` (§4.2) instead of an action string, the filter becomes a pure function in the registry itself:
 
 ```ts
 export function canSee(d: NavDestination, isPlatformAdmin: boolean, role: Role | null): boolean;
 ```
 
-Sete hooks e sete ramos saem; um `useAuth()` e um `.filter()` entram.
+Seven hooks and seven branches come out; a `useAuth()` and a `.filter()` enter.
 
-> **Decidido na implementação:** não mexer no `AuthProvider`. A versão anterior deste spec previa extrair `hasMinRole()` de lá, mas isso era o *meio*, não o fim — `canSee` no registro atinge o mesmo resultado tocando um arquivo a menos. `usePermission` segue intacto, servindo as ações granulares (`ai.agents.write` etc.), que não são navegação.
+> **Decided during implementation:** not to touch `AuthProvider`. The previous version of this spec called for extracting `hasMinRole()` from there, but that was the *means*, not the end — `canSee` in the registry achieves the same result by touching one less file. `usePermission` remains intact, serving granular actions (`ai.agents.write` etc.), which are not navigation.
 
-### 4.2 Por que `minRole` e não `permission`
+### 4.2 Why `minRole` and not `permission`
 
-As páginas guardam com `ROLE_RANK` direto no server, não via `ACTION_MIN_ROLE`. Guardas reais medidas:
+Pages are saved with `ROLE_RANK` directly on the server, not via `ACTION_MIN_ROLE`. Royal guards measurements:
 
-| Tela | Guarda na página |
+| Screen | Save to page |
 |---|---|
 | `ai/knowledge/sources` | manager |
-| `ai/usage` | manager (admin p/ orçamento) |
+| `ai/usage` | manager (admin for budget) |
 | `ai/cases`, `ai/inbox` | agent |
 | `ai/credentials` | manager (admin p/ escrever) |
 | `audit` | manager |
 | `settings/tenant/pipelines` | manager (admin p/ escrever) |
-| `integrations/nuvemshop` | **nenhuma na página**; Server Actions exigem admin |
+| `integrations/nuvemshop` | **none on page**; Server Actions require admin |
 
-`minRole` no registro espelha a guarda real e evita o pior bug de navegação: **link visível que leva a redirect**.
+`minRole` in the registry mirrors the real guard and avoids the worst navigation bug: **visible link that leads to redirect**.
 
-> **Nota sobre a Nuvemshop.** A página não filtra por role, mas `connectNuvemshop.ts:30` e `disconnectNuvemshop.ts:27` bloqueiam quem não é admin. É UI ruim, não falha de autorização — promovê-la ao sidebar não expõe nada. Registro declara `minRole: "admin"` para não mostrar a um viewer uma tela cujos botões falham.
+> **Note about Nuvemshop.** The page does not filter by role, but `connectNuvemshop.ts:30` and `disconnectNuvemshop.ts:27` block non-admin users. It's bad UI, not authorization failure — promoting it to the sidebar doesn't expose anything. Registry declares `minRole: "admin"` to not show a viewer a screen whose buttons fail.
 
 ---
 
-## 5. Os grupos
+## 5. The groups
 
 ```
 ATENDIMENTO
@@ -154,109 +154,109 @@ ORGANIZAÇÃO
    Configurações   →
 ```
 
-> **Corrigido na implementação (2026-08-03), depois de medir na tela.** Esta divisão não cabia: em 1280×768 o conteúdo dava **1019px contra 663px visíveis** — sete links e os grupos Análise e Organização fora da dobra; em 1080px, Configurações ainda ficava fora. Era trocar "17 itens sem hierarquia" por "20 itens que não cabem". Duas mudanças resolveram, ambas aplicando regras que já estavam neste spec e não foram aplicadas:
+> **Corrected in the implementation (2026-08-03), after measuring on the screen.** This division did not fit: at 1280×768 the content was **1019px against 663px visible** — seven links and the Analysis and Organization groups outside the fold; at 1080px, Settings was still off. It was to exchange "17 items without hierarchy" for "20 items that don't fit". Two changes resolved the issue, both applying rules that were already in this spec and were not applied:
 >
-> 1. **Canais (5 telas) ganhou hub** em `/app/canais` — a regra "hub a partir de 5 telas" valia e foi ignorada. Sidebar fica com Conexões e Canal oficial; Templates Meta, Nuvemshop e Webhooks vivem no hub (uso raro: configura-se uma vez). Equipe idem, no hub de Configurações.
-> 2. **Configurações saiu da área rolável para o rodapé fixo** do sidebar. É o item mais procurado por quem não achou algo; deixá-lo dependendo de scroll recriaria o problema. Constante `GRUPO_NO_RODAPE` no registro.
+> 1. **Channels (5 screens) gained hub** at `/app/canais` — the "hub from 5 screens" rule was valid and was ignored. Sidebar is with Connections and Official Channel; Templates Meta, Nuvemshop and Webhooks live in the hub (rare use: configured once). Ditto team, in the Settings hub.
+> 2. **Settings moved from the scrollable area to the fixed footer** of the sidebar. It is the most sought after item by those who have not found something; leaving it dependent on scroll would recreate the problem. Constant `GRUPO_NO_RODAPE` in the registry.
 >
-> Medido depois: **768px** → 715px de conteúdo, nenhum grupo fora da dobra; **900px e 1080px** → não rola. A medição virou teste de não-regressão em `tests/e2e/navegacao.spec.ts`.
+> Measured after: **768px** → 715px content, no groups outside the fold; **900px and 1080px** → does not scroll. The measurement became a non-regression test at `tests/e2e/navegacao.spec.ts`.
 
-**"ANÁLISE", não "Observabilidade"** — a palavra é de engenheiro, e quem instala isto numa VPS é dono de PME.
+**"ANALYSIS", not "Observability"** — the word belongs to an engineer, and whoever installs this on a VPS is an SME owner.
 
-### 5.1 A colisão de nomes em "Templates"
+### 5.1 Name collision in "Templates"
 
-`/app/templates` **não** é template do WhatsApp oficial. É *"scripts salvos para responder mais rápido, pessoais ou compartilhados com a equipe"* (`app/app/templates/page.tsx:20`), consumido pelo `components/inbox/Composer.tsx`. É ferramenta de **atendimento**.
+`/app/templates` is **not** an official WhatsApp template. It is *"scripts saved to respond faster, personal or shared with the team"* (`app/app/templates/page.tsx:20`), consumed by `components/inbox/Composer.tsx`. It's a **service** tool.
 
-O PR #105 traz um *segundo* "Templates" — esse sim o da Meta (HSM), como sub-aba de Conexões. Duas telas com o mesmo nome e propósitos opostos.
+PR #105 brings a *second* "Templates" — this one from Meta (HSM), as a Connections sub-tab. Two screens with the same name and opposite purposes.
 
-Resolução: `/app/templates` vira **"Respostas rápidas"**. O nome "Templates" fica livre para o da Meta, onde ele é o termo técnico correto.
+Resolution: `/app/templates` becomes **"Quick Responses"**. The name "Templates" is free for Meta, where it is the correct technical term.
 
 ---
 
-## 6. Os hubs, por jornada (D5)
+## 6. The hubs, per journey (D5)
 
-### `/app/ai` — Agente de IA
+### `/app/ai` — AI Agent
 
-| Etapa | Telas | Pergunta que responde |
+| Step | Screens | Question that answers |
 |---|---|---|
-| **Montar o agente** | Agentes · Roteadores · Follow-ups · Credenciais | quem atende, com que instrução, e quem pega qual conversa |
-| **Ensinar o agente** | Conhecimento · Memória · Skills | o que ele sabe e o que consegue fazer |
-| **Acompanhar o agente** | Casos · Alertas · Uso e orçamento | o que ele fez e quanto custou |
+| **Assemble the agent** | Agents · Routers · Follow-ups · Credentials | who answers, with what instructions, and who picks up what conversation |
+| **Teach the agent** | Knowledge · Memory · Skills | what he knows and what he can do |
+| **Follow the agent** | Cases · Alerts · Usage and budget | what he did and how much it cost |
 
-"Propostas" **não** entra: não é tela, é aba dentro de cada agente (`AgentTabs.tsx:76`) — já está no lugar certo.
+"Proposals" **doesn't appear: it's not a screen, it's a tab inside each agent (`AgentTabs.tsx:76`) — it's already in the right place.
 
-### `/app/settings` — Organização
+### `/app/settings` — Organization
 
-| Seção | Telas |
+| Section | Screens |
 |---|---|
-| **Sua conta** | Perfil · Segurança · Notificações |
-| **Sua empresa** | Organização · Equipe · Billing |
-| **Dados e acesso** | LGPD · API Tokens |
+| **Your account** | Profile · Security · Notifications |
+| **Your company** | Organization · Team · Billing |
+| **Data and access** | LGPD · API Tokens |
 
-Os cards duplicados de hoje (Conexões, Audit Log) saem — passaram para Canais e Análise.
+Today's duplicate cards (Connections, Audit Log) are out — moved to Channels and Analysis.
 
-`AiSectionTabs.tsx` é **removido**: o hub o substitui, e ele era a causa das seis telas invisíveis.
-
----
-
-## 7. Rotas antigas: nenhuma muda
-
-**Nenhum arquivo sai do lugar. Nenhum redirect é criado.** Só a navegação muda.
-
-`/app/settings/tenant/pipelines` continua nessa URL mesmo aparecendo no grupo CRM. O path passa a discordar do agrupamento — mas a URL não é o que o usuário estava procurando quando não achou os Funis; ele estava procurando uma **porta**. Mover arquivo e criar redirect é trabalho que não resolve nada do que foi pedido, e cada rota renomeada é um redirect a manter para sempre.
-
-Idem `/app/templates`: só o label vira "Respostas rápidas".
-
-> Se algum dia a URL confundir alguém de verdade (suporte, tutorial, link colado), aí sim: mover + redirect permanente. Não antes.
+`AiSectionTabs.tsx` is **removed**: the hub replaces it, and it was the cause of the six invisible screens.
 
 ---
 
-## 8. ⌘K — a busca que hoje não existe
+## 7. Old routes: no changes
 
-`SearchTrigger.tsx` passa a abrir uma paleta que busca em `label + description` do registro e navega no Enter.
+**No file moves out of place. No redirects are created.** Only the navigation changes.
 
-**Sem `cmdk`.** A dependência não está instalada, e `components/ui/` já tem `dialog`, `input` e `scroll-area`. Paleta = Dialog + Input + lista filtrada + ↑↓/Enter: ~60 linhas, zero dependência nova.
+`/app/settings/tenant/pipelines` remains at this URL even though it appears in the CRM group. The path now disagrees with the grouping — but the URL is not what the user was looking for when they didn't find the Funnels; he was looking for a **door**. Moving a file and creating a redirect is work that doesn't solve anything that was requested, and each renamed route is a redirect to keep forever.
 
-Escopo v1: **só navegação**. Não busca contatos, conversas nem leads — isso é outra feature, com outra fonte de dados.
+Ditto `/app/templates`: only the label becomes "Quick responses".
+
+> If the URL ever really confuses someone (support, tutorial, pasted link), then yes: move + permanent redirect. Not before.
 
 ---
 
-## 9. Enforcement — para a bagunça não voltar
+## 8. ⌘K — the search that doesn’t exist today
 
-### 9.1 O teste
+`SearchTrigger.tsx` starts to open a palette that searches `label + description` of the registry and navigates to Enter.
 
-`tests/unit/navegacao-completude.test.ts` — estático, sem Postgres, roda no job `verify` do CI:
+**Without `cmdk`.** The dependency is not installed, and `components/ui/` already has `dialog`, `input` and `scroll-area`. Palette = Dialog + Input + filtered list + ↑↓/Enter: ~60 lines, zero new dependencies.
 
-1. Varre `app/app/**/page.tsx` e deriva a rota de cada uma.
-2. Ignora segmentos dinâmicos (`[id]`) e o que estiver em `NAV_ALLOWLIST` (redirects legados, telas de detalhe).
-3. **Falha se uma rota não estiver no registro nem na allowlist** → tela sem porta.
-4. **Falha se uma entrada do registro apontar para `page.tsx` inexistente** → link morto.
+Scope v1: **navigation only**. It doesn't search for contacts, conversations or leads — that's another feature, with another data source.
 
-A allowlist é explícita e comentada: excluir uma tela vira uma decisão registrada, não um esquecimento.
+---
+
+## 9. Enforcement — so the mess doesn't come back
+
+### 9.1 The test
+
+`tests/unit/navegacao-completude.test.ts` — static, without Postgres, runs in CI job `verify`:
+
+1. Scans `app/app/**/page.tsx` and derives the route for each.
+2. Ignores dynamic segments (`[id]`) and whatever is in `NAV_ALLOWLIST` (legacy redirects, detail screens).
+3. **Fails if a route is not in the registry or allowlist** → no port screen.
+4. **Fails if a registry entry points to nonexistent `page.tsx`** → dead link.
+
+The allowlist is explicit and commented: deleting a screen becomes a recorded decision, not a forgetfulness.
 
 ### 9.2 A doutrina
 
-Uma linha nova no Living System Checklist (`docs/doctrine/sistema-vivo.md` + DoD do `CLAUDE.md`):
+A new line in the Living System Checklist (`docs/doctrine/sistema-vivo.md` + DoD from `CLAUDE.md`):
 
 ```
 [ ] Por qual porta se chega até mim?  (entrada no registro de navegação, ou allowlist justificada)
 ```
 
-E as regras que o registro materializa, para features futuras:
+And the rules that the record materializes, for future features:
 
-- **Todo destino declara seu grupo.** Sem grupo, sem merge.
-- **Configuração e observabilidade são grupos diferentes** (D4).
-- **Hub a partir de 5 telas.** Abaixo disso, o grupo cabe inteiro no sidebar — hub de 3 itens é um clique a mais para chegar onde já dava.
-- **Sidebar carrega o uso diário; o hub carrega o inventário.** Na dúvida, `sidebar: false` — o hub e o ⌘K já garantem a descoberta.
+- **Every destination declares its group.** No group, no merge.
+- **Configuration and observability are different groups** (D4).
+- **Hub from 5 screens.** Below that, the entire group fits in the sidebar — 3-item hub is one more click to get to where it already was.
+- **Sidebar carries daily use; the hub loads the inventory.** When in doubt, `sidebar: false` — the hub and ⌘K already guarantee discovery.
 
 ---
 
-## 10. Fora de escopo (YAGNI declarado)
+## 10. Out of scope (YAGNI declared)
 
-- **Busca de conteúdo no ⌘K** (contatos, conversas, leads) — outra fonte de dados, outra feature.
-- **Badge de pendência no LGPD** — some do sidebar; se virar problema real, um badge resolve melhor que uma linha morta ocupando espaço.
-- **Nav dirigida por estado** (esconder IA se não há agente) — esconder é o oposto do problema que estamos resolvendo.
-- **Verificar estaticamente `minRole` do registro contra a guarda da página** — exigiria parsear cada page. Bom rung futuro se aparecer divergência na prática.
+- **Search for content in ⌘K** (contacts, conversations, leads) — another data source, another feature.
+- **To do badge on LGPD** — disappears from the sidebar; If it becomes a real problem, a badge solves it better than a dead line taking up space.
+- **State-driven Nav** (hide AI if there is no agent) — hiding is the opposite of the problem we are solving.
+- **Statically check `minRole` of the registry against page guard** — would require parsing each page. Good future rung if divergence appears in practice.
 
 ---
 
@@ -264,20 +264,20 @@ E as regras que o registro materializa, para features futuras:
 
 | Risco | Tratamento |
 |---|---|
-| **PR #105 aberto no mesmo território** (`feat/canais-oficial`, "Conectar canal deixa de estar em três lugares") | Ele **não toca `Sidebar.tsx`** — `NAV_ITEMS` é idêntico. Colide só em `settings/page.tsx`, que eu reescrevo. Merge semântico simples: o card-ponte dele vira entrada do registro com `group: "canais"`. |
-| Usuário treinado no lugar antigo não acha mais | Nenhuma URL muda (seção 7), então todo link salvo e print de tutorial continua válido. O ⌘K vira a rede de segurança para quem procurar pelo nome. |
-| Grupo de IA ficar grande de novo | Regra "hub a partir de 5 telas" + o teste, que força a declaração de grupo |
+| **PR #105 open in the same territory** (`feat/canais-oficial`, "Connect channel is no longer in three places") | It **doesn't play `Sidebar.tsx`** — `NAV_ITEMS` is identical. It only collides in `settings/page.tsx`, which I rewrite. Simple semantic merge: his bridge card becomes a registry entry with `group: "canais"`. |
+| User trained in the old place no longer finds | No URL changes (section 7), so every saved link and tutorial screenshot remains valid. ⌘K becomes the safety net for anyone searching for the name. |
+| AI Group Gets Big Again | "hub from 5 screens" rule + the test, which forces the group declaration |
 
 ---
 
-## 12. Critérios de aceite
+## 12. Acceptance criteria
 
-1. `lib/navigation/registry.ts` é a única lista de destinos; `NAV_ITEMS`, `LINKS` e `TABS` deixam de existir.
-2. Sidebar renderiza 6 grupos rotulados na ordem da seção 5, com filtro por `minRole`.
-3. `/app/ai` e `/app/settings` renderizam hubs seccionados por jornada (seção 6).
-4. Nenhuma das telas antes invisíveis segue invisível: Conhecimento, Credenciais, Uso, Casos, Alertas, Nuvemshop e Audit Log alcançáveis pela navegação.
-5. ⌘K abre, filtra por texto e navega.
-6. `navegacao-completude.test.ts` passa — e **falha** se eu remover uma entrada do registro (prova de que o teste morde).
+1. `lib/navigation/registry.ts` is the only destination list; `NAV_ITEMS`, `LINKS` and `TABS` cease to exist.
+2. Sidebar renders 6 labeled groups in section 5 order, filtered by `minRole`.
+3. `/app/ai` and `/app/settings` render hubs sectioned by journey (section 6).
+4. None of the previously invisible screens remain invisible: Knowledge, Credentials, Usage, Cases, Alerts, Nuvemshop and Audit Log reachable through navigation.
+5. ⌘K opens, filters by text and navigates.
+6. `navegacao-completude.test.ts` passes — and **fails** if I remove an entry from the registry (proof that the test bites).
 7. `pnpm typecheck` e `pnpm lint` zerados.
-8. **Provado pela tela**, em ambiente fresco estilo VPS, com evidência visual — DoD item 12. `curl` não conta.
-9. Living System Checklist atualizado com a linha da porta.
+8. **Proved by screen**, in a cool VPS-style environment, with visual evidence — DoD item 12. `curl` does not count.
+9. Living System Checklist updated with door line.

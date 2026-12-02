@@ -10,8 +10,8 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { get } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ usePermission: () => true }));
 
-/** Dublê do canal: guarda o que foi assinado e deixa o teste entregar. */
-const canais = vi.hoisted(
+
+const channels = vi.hoisted(
   () =>
     [] as {
       name: string;
@@ -21,20 +21,20 @@ const canais = vi.hoisted(
     }[],
 );
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
-  useRealtimeChannel: (opts: (typeof canais)[number]) => {
-    canais.push(opts);
+  useRealtimeChannel: (opts: (typeof channels)[number]) => {
+    channels.push(opts);
     return { status: "subscribed", ultimaEntrega: { current: null } };
   },
 }));
 
 const { useConversationNotes } = await import("@/hooks/inbox/useConversationNotes");
 
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
 
-function nota(id: string, body: string): Note {
+function note(id: string, body: string): Note {
   return {
     id,
-    conversation_id: CONVERSA,
+    conversation_id: CONVERSATION,
     body,
     created_by_user_id: "44444444-4444-4444-8444-444444444444",
     created_by_name: "Ana",
@@ -54,77 +54,77 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 beforeEach(() => {
-  canais.length = 0;
+  channels.length = 0;
   get.mockReset();
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 
-describe("useConversationNotes — o evento do canal aplica a nota", () => {
-  it("assina conversation_notes filtrando pela conversa aberta", async () => {
-    get.mockResolvedValue({ data: [nota("n1", "primeira")] });
-    const { result } = renderHook(() => useConversationNotes(CONVERSA), { wrapper });
+describe("useConversationNotes — channel event applies the note", () => {
+  it("subscribe to conversation_notes filtering by open conversation", async () => {
+    get.mockResolvedValue({ data: [note("n1", "primeira")] });
+    const { result } = renderHook(() => useConversationNotes(CONVERSATION), { wrapper });
     await waitFor(() => expect(result.current).toHaveLength(1));
 
-    expect(canais.at(-1)?.postgresChanges).toEqual({
+    expect(channels.at(-1)?.postgresChanges).toEqual({
       event: "*",
       schema: "public",
       table: "conversation_notes",
-      filter: `conversation_id=eq.${CONVERSA}`,
+      filter: `conversation_id=eq.${CONVERSATION}`,
     });
-    expect(canais.at(-1)?.enabled).toBe(true);
+    expect(channels.at(-1)?.enabled).toBe(true);
   });
 
-  it("a nota que chega pelo canal aparece sem recarregar a página", async () => {
-    get.mockResolvedValue({ data: [nota("n1", "primeira")] });
-    const { result } = renderHook(() => useConversationNotes(CONVERSA), { wrapper });
+  it("the note that arrives through the channel appears without reloading the page", async () => {
+    get.mockResolvedValue({ data: [note("n1", "primeira")] });
+    const { result } = renderHook(() => useConversationNotes(CONVERSATION), { wrapper });
     await waitFor(() => expect(result.current).toHaveLength(1));
 
-    // O que o servidor passa a devolver depois do INSERT feito por outra pessoa.
-    get.mockResolvedValue({ data: [nota("n1", "primeira"), nota("n2", "anotação do colega")] });
 
-    const canal = canais.at(-1)!;
+    get.mockResolvedValue({ data: [note("n1", "primeira"), note("n2", "anotação do colega")] });
+
+    const channel = channels.at(-1)!;
     await act(async () => {
-      canal.onChange({
+      channel.onChange({
         eventType: "INSERT",
         schema: "public",
         table: "conversation_notes",
-        new: nota("n2", "anotação do colega"),
+        new: note("n2", "anotação do colega"),
         old: {},
       });
     });
 
     await waitFor(() => expect(result.current.map((n) => n.id)).toEqual(["n1", "n2"]));
-    // Sem F5 e sem remontar: é a MESMA instância do hook que passou a mostrar a nota.
+
     expect(result.current[1]!.body).toBe("anotação do colega");
   });
 
-  it("a nota apagada por outra pessoa some da tela", async () => {
-    get.mockResolvedValue({ data: [nota("n1", "primeira"), nota("n2", "vai sumir")] });
-    const { result } = renderHook(() => useConversationNotes(CONVERSA), { wrapper });
+  it("the note deleted by someone else disappears from the screen", async () => {
+    get.mockResolvedValue({ data: [note("n1", "primeira"), note("n2", "vai sumir")] });
+    const { result } = renderHook(() => useConversationNotes(CONVERSATION), { wrapper });
     await waitFor(() => expect(result.current).toHaveLength(2));
 
-    get.mockResolvedValue({ data: [nota("n1", "primeira")] });
+    get.mockResolvedValue({ data: [note("n1", "primeira")] });
 
-    const canal = canais.at(-1)!;
+    const channel = channels.at(-1)!;
     await act(async () => {
-      // O registro ANTIGO de um DELETE só traz `conversation_id` quando a tabela
-      // está com `replica identity full` — a razão de a migration existir.
-      canal.onChange({
+
+
+      channel.onChange({
         eventType: "DELETE",
         schema: "public",
         table: "conversation_notes",
         new: {},
-        old: { id: "n2", conversation_id: CONVERSA },
+        old: { id: "n2", conversation_id: CONVERSATION },
       });
     });
 
     await waitFor(() => expect(result.current.map((n) => n.id)).toEqual(["n1"]));
   });
 
-  it("sem conversa aberta não assina nada (o canal desligado não mente)", async () => {
+  it("without an open conversation, you don't sign anything (the off channel doesn't lie)", async () => {
     const { result } = renderHook(() => useConversationNotes(null), { wrapper });
     expect(result.current).toEqual([]);
-    expect(canais.at(-1)?.enabled).toBeFalsy();
-    expect(canais.at(-1)?.postgresChanges).toBeUndefined();
+    expect(channels.at(-1)?.enabled).toBeFalsy();
+    expect(channels.at(-1)?.postgresChanges).toBeUndefined();
   });
 });

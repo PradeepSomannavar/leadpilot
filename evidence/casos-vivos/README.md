@@ -1,107 +1,107 @@
-# Prova em tela — épico "casos vivos"
+# Proof on screen — epic "living cases"
 
-Bancada: Supabase isolado (portas próprias, sem encostar em outra sessão), `supabase/baseline.sql`
-aplicado do zero — 139 tabelas, modo install com `ON_ERROR_STOP=1` —, `scripts/seed-e2e-credentials.ts`
-e `scripts/seed-e2e-escalacao.ts`, build de produção (`next build` + `next start`) na porta 3107,
-**sem chave de IA** (o dublê `INTERNAL_AGENT_RUN_STUB`, que é como o CI roda). É o mais perto de
-uma VPS recém-instalada que esta máquina permite.
+Bancada: Supabase isolated (own ports, without touching another session), `supabase/baseline.sql`
+applied from scratch — 139 tables, install mode with `ON_ERROR_STOP=1` —, `scripts/seed-e2e-credentials.ts`
+and `scripts/seed-e2e-escalacao.ts`, production build (`next build` + `next start`) on port 3107,
+**no AI key** (the stunt `INTERNAL_AGENT_RUN_STUB`, which is how the CI runs). It's the closest to
+a newly installed VPS that this machine allows.
 
-> **O que é afirmação e o que é imagem.** Daqui para baixo, toda medida de layout foi feita
-> por `getBoundingClientRect` / `getComputedStyle` DENTRO do navegador, dirigida por
-> Playwright — as imagens ilustram, quem afirma é a medição. Captura `fullPage` mente sobre
-> posição de elemento fixo (a barra lateral aparece empilhada no meio do conteúdo); é
-> artefato de captura rolada, não defeito de layout.
+> **What is a statement and what is an image.** From now on, all layout measurements have been made
+> by `getBoundingClientRect` / `getComputedStyle` INSIDE the browser, directed by
+> Playwright — the images illustrate, it's the measurement that says it. Catch `fullPage` lies about
+> fixed element position (sidebar appears stacked in the middle of the content); is
+> rolled capture artifact, not layout defect.
 
 ---
 
-## As três specs da prova em tela (onda 12)
+## The three specs of the test on screen (wave 12)
 
-| funcionalidade | spec | onde roda |
+| functionality | spec | where it runs |
 |---|---|---|
-| conversar com a IA do caso | [`tests/e2e/conversa-do-caso.spec.ts`](../../tests/e2e/conversa-do-caso.spec.ts) | `SPECS_PARTE_2` |
-| aviso no WhatsApp — a tela de uma instalação nova | [`tests/e2e/aviso-de-caso-no-whatsapp.spec.ts`](../../tests/e2e/aviso-de-caso-no-whatsapp.spec.ts) | `SPECS_PARTE_2` |
-| aviso no WhatsApp — o envio de verdade | [`tests/e2e/aviso-de-caso-chega-no-whatsapp.spec.ts`](../../tests/e2e/aviso-de-caso-chega-no-whatsapp.spec.ts) | `FORA_DO_CI`, com o motivo escrito no workflow |
-| a passagem para humano chega com contexto | [`tests/e2e/passagem-com-contexto.spec.ts`](../../tests/e2e/passagem-com-contexto.spec.ts) | `SPECS_PARTE_3` |
+| chat with the case AI | [`tests/e2e/conversa-do-caso.spec.ts`](../../tests/e2e/conversa-do-caso.spec.ts) | `SPECS_PARTE_2` |
+| warning at WhatsApp — the screen for a new installation | [`tests/e2e/aviso-de-caso-no-whatsapp.spec.ts`](../../tests/e2e/aviso-de-caso-no-whatsapp.spec.ts) | `SPECS_PARTE_2` |
+| notice on WhatsApp — the actual sending | [`tests/e2e/aviso-de-caso-chega-no-whatsapp.spec.ts`](../../tests/e2e/aviso-de-caso-chega-no-whatsapp.spec.ts) | `FORA_DO_CI`, with the reason written in the workflow |
+| the transition to human arrives with context | [`tests/e2e/passagem-com-contexto.spec.ts`](../../tests/e2e/passagem-com-contexto.spec.ts) | `SPECS_PARTE_3` |
 
 ---
 
-## 1. Conversar com a IA que abriu o caso
+## 1. Talk to the AI that opened the case
 
-| imagem | o que ela mostra |
+| image | what it shows |
 |---|---|
-| [`evidence/casos-vivos/chat/10-caso-aberto.png`](evidence/casos-vivos/chat/10-caso-aberto.png) | o caso aberto por um `manager`: o que o cliente precisa, por que a IA travou, as decisões e o painel "Conversar sobre o caso" — com o **aviso de persona** ("A IA que abriu este caso não está mais no ar… quem responde é o assistente padrão da organização") |
-| [`evidence/casos-vivos/chat/20-pergunta-digitada.png`](evidence/casos-vivos/chat/20-pergunta-digitada.png) | a pergunta da equipe no campo, antes de enviar |
-| [`evidence/casos-vivos/chat/30-resposta-da-ia.png`](evidence/casos-vivos/chat/30-resposta-da-ia.png) | **a prova**: pergunta e resposta com autor ("Pergunta da equipe" / o nome da IA) e hora, sem tocar a conversa do cliente |
-| [`evidence/casos-vivos/chat/40-telefone.png`](evidence/casos-vivos/chat/40-telefone.png) | a mesma tela em 390px de largura — medida: **zero** rolagem horizontal |
-| [`evidence/casos-vivos/chat/50-colega-ve-a-pergunta.png`](evidence/casos-vivos/chat/50-colega-ve-a-pergunta.png) | **compartilhamento**: outra pessoa da equipe (`agent`) abre o mesmo caso e vê a pergunta de quem chegou antes |
-| [`evidence/casos-vivos/chat/60-agente-sem-visibilidade.png`](evidence/casos-vivos/chat/60-agente-sem-visibilidade.png) | com a organização em `visibility_mode='own'`, o `agent` que não é dono da conversa vê **"Nenhum caso aberto"** |
-| [`evidence/casos-vivos/chat/61-link-direto-nao-entrega.png`](evidence/casos-vivos/chat/61-link-direto-nao-entrega.png) | e o link direto para o caso **também não entrega** — a fila esconder e o detalhe abrir seria a porta dos fundos da RLS |
-| [`evidence/casos-vivos/chat/70-contato-anonimizado.png`](evidence/casos-vivos/chat/70-contato-anonimizado.png) | contato anonimizado: o campo some e entra a frase que **explica o motivo** |
+| [`evidence/casos-vivos/chat/10-caso-aberto.png`](evidence/casos-vivos/chat/10-caso-aberto.png) | the case opened by a `manager`: what the customer needs, why the AI crashed, the decisions and the "Chat about the case" panel — with the **persona warning** ("The AI that opened this case is no longer live... the person responding is the organization's default assistant") |
+| [`evidence/casos-vivos/chat/20-pergunta-digitada.png`](evidence/casos-vivos/chat/20-pergunta-digitada.png) | the team's question on the field, before sending |
+| [`evidence/casos-vivos/chat/30-resposta-da-ia.png`](evidence/casos-vivos/chat/30-resposta-da-ia.png) | **the test**: question and answer with author ("Team question" / the name of the AI) and time, without touching the customer's conversation |
+| [`evidence/casos-vivos/chat/40-telefone.png`](evidence/casos-vivos/chat/40-telefone.png) | the same screen at 390px wide — measurement: **zero** horizontal scrolling |
+| [`evidence/casos-vivos/chat/50-colega-ve-a-pergunta.png`](evidence/casos-vivos/chat/50-colega-ve-a-pergunta.png) | **sharing**: another person on the team (`agent`) opens the same case and sees the question of who arrived first |
+| [`evidence/casos-vivos/chat/60-agente-sem-visibilidade.png`](evidence/casos-vivos/chat/60-agente-sem-visibilidade.png) | with the organization at `visibility_mode='own'`, the `agent` who does not own the conversation sees **"No cases open"** |
+| [`evidence/casos-vivos/chat/61-link-direto-nao-entrega.png`](evidence/casos-vivos/chat/61-link-direto-nao-entrega.png) | and the direct link to the case **also doesn't deliver** — the hiding queue and the opening detail would be the back door of RLS |
+| [`evidence/casos-vivos/chat/70-contato-anonimizado.png`](evidence/casos-vivos/chat/70-contato-anonimizado.png) | anonymized contact: the field disappears and the sentence that **explains the reason** enters |
 
-Medido por ferramenta nesta jornada (janela 1440×1000): botão "Perguntar" visível
-(`offsetParent` não nulo), fonte `Atkinson Hyperlegible` (a do produto, não a do sistema),
-fundo com cor resolvida, painel dentro da janela, rolagem horizontal **0** em 1440px e em
-390px. O painel não contém `case_chat`, `purpose`, `llm_call`, `undefined`, `null` nem
+Measured by tool in this journey (1440×1000 window): "Ask" button visible
+(`offsetParent` not null), source `Atkinson Hyperlegible` (the product one, not the system one),
+background with resolved color, panel inside the window, horizontal scrolling **0** at 1440px and
+390px. The panel does not contain `case_chat`, `purpose`, `llm_call`, `undefined`, `null` or
 `error_code`.
 
-**O que estas imagens NÃO provam:** o estado "sem chave de IA" — o dublê
-`INTERNAL_AGENT_RUN_STUB` injeta uma chave, então `ia_configurada` é sempre verdadeiro sob
-ele. Aquele ramo é guardado por `tests/unit/`.
+**What these images DO NOT prove:** the "AI keyless" state — the stuntman
+`INTERNAL_AGENT_RUN_STUB` injects a key, so `ia_configurada` is always true under
+him. That branch is guarded by `tests/unit/`.
 
-### As três imagens antigas, que ficam como registro e não como prova
+### The three old images, which remain as a record and not as proof
 
-[`evidence/casos-vivos/chat/01-entrou.png`](evidence/casos-vivos/chat/01-entrou.png) mostra a tela de login em branco (o nome promete o contrário);
-[`evidence/casos-vivos/chat/03-detalhe-do-caso.png`](evidence/casos-vivos/chat/03-detalhe-do-caso.png) mostra a tela de Contatos carregando, não o detalhe de caso nenhum;
-[`evidence/casos-vivos/chat/02-lista-de-casos.png`](evidence/casos-vivos/chat/02-lista-de-casos.png) é a única das três que mostra o que o nome diz. O julgamento completo
-está em `docs/testing/user-journey-map.md`. As demais capturas da primeira tentativa —
+[`evidence/casos-vivos/chat/01-entrou.png`](evidence/casos-vivos/chat/01-entrou.png) shows blank login screen (the name promises otherwise);
+[`evidence/casos-vivos/chat/03-detalhe-do-caso.png`](evidence/casos-vivos/chat/03-detalhe-do-caso.png) shows the loading Contacts screen, not any case details;
+[`evidence/casos-vivos/chat/02-lista-de-casos.png`](evidence/casos-vivos/chat/02-lista-de-casos.png) is the only one of the three that shows what the name says. The complete trial
+is at `docs/testing/user-journey-map.md`. The remaining captures from the first attempt —
 [`evidence/casos-vivos/chat/10-lista.png`](evidence/casos-vivos/chat/10-lista.png), [`evidence/casos-vivos/chat/20-login-resultado.png`](evidence/casos-vivos/chat/20-login-resultado.png), [`evidence/casos-vivos/chat/30-casos.png`](evidence/casos-vivos/chat/30-casos.png),
-[`evidence/casos-vivos/chat/31-caso-aberto.png`](evidence/casos-vivos/chat/31-caso-aberto.png), [`evidence/casos-vivos/chat/32-pergunta-digitada.png`](evidence/casos-vivos/chat/32-pergunta-digitada.png), [`evidence/casos-vivos/chat/33-resposta.png`](evidence/casos-vivos/chat/33-resposta.png) e
-[`evidence/casos-vivos/chat/40-chat-com-resposta.png`](evidence/casos-vivos/chat/40-chat-com-resposta.png) — são da exploração manual que antecedeu a spec.
-A captura `evidence/casos-vivos/chat/20-login-resultado.png` guarda um achado de AMBIENTE: "Email ou senha incorretos" com a
-senha certa, porque o serviço de autenticação da bancada devolveu 500 por tempo esgotado no
-banco e o produto traduz isso para credencial inválida. É por isso que o helper de login das
-specs tenta quatro vezes.
+[`evidence/casos-vivos/chat/31-caso-aberto.png`](evidence/casos-vivos/chat/31-caso-aberto.png), [`evidence/casos-vivos/chat/32-pergunta-digitada.png`](evidence/casos-vivos/chat/32-pergunta-digitada.png), [`evidence/casos-vivos/chat/33-resposta.png`](evidence/casos-vivos/chat/33-resposta.png) and
+[`evidence/casos-vivos/chat/40-chat-com-resposta.png`](evidence/casos-vivos/chat/40-chat-com-resposta.png) — are from manual exploration that preceded the spec.
+Capture `evidence/casos-vivos/chat/20-login-resultado.png` stores an ENVIRONMENT finding: "Incorrect email or password" with the
+correct password, because the bench's authentication service returned 500 due to timeout on the
+bank and the product translates this to invalid credential. That's why the login helper
+specs tries four times.
 
 ---
 
-## 2. O aviso no WhatsApp
+## 2. The warning on WhatsApp
 
-### 2a. A tela que uma instalação NOVA encontra (roda no CI)
+### 2a. The screen that a NEW installation encounters (runs in CI)
 
-| imagem | o que ela mostra |
+| image | what it shows |
 |---|---|
-| [`evidence/casos-vivos/aviso/10-manager-nao-entra.png`](evidence/casos-vivos/aviso/10-manager-nao-entra.png) | um `manager` abre o endereço e cai em **403** — a tela escolhe um número conectado e manda dado de cliente para um celular |
-| [`evidence/casos-vivos/aviso/20-tela-do-aviso.png`](evidence/casos-vivos/aviso/20-tela-do-aviso.png) | a tela aberta pelo `admin` (com verificação em duas etapas), com o alerta **"Este sistema ainda não tem um endereço na internet"** ANTES do formulário |
-| [`evidence/casos-vivos/aviso/30-configurado-mas-recusado.png`](evidence/casos-vivos/aviso/30-configurado-mas-recusado.png) | número e conexão salvos, e o interruptor continua **travado** — o produto se recusa a ligar um aviso cujo link não abriria nada |
-| [`evidence/casos-vivos/aviso/40-teste-recusado-com-motivo.png`](evidence/casos-vivos/aviso/40-teste-recusado-com-motivo.png) | "enviar aviso de teste" **recusa dizendo o que falta e quem resolve**, não um "não deu certo" |
-| [`evidence/casos-vivos/aviso/50-telefone.png`](evidence/casos-vivos/aviso/50-telefone.png) | a mesma tela em 390px — rolagem horizontal **0** |
-| [`evidence/casos-vivos/aviso/60-entrega-recusada-na-tela.png`](evidence/casos-vivos/aviso/60-entrega-recusada-na-tela.png) | **a recusa honesta ponta a ponta**: com um caso aberto de verdade e o dreno rodado, a entrega vira linha `falhou / sem_endereco_publico` e a lista da tela explica por quê |
+| [`evidence/casos-vivos/aviso/10-manager-nao-entra.png`](evidence/casos-vivos/aviso/10-manager-nao-entra.png) | a `manager` opens the address and gets **403** — the screen chooses a connected number and sends customer data to a cell phone |
+| [`evidence/casos-vivos/aviso/20-tela-do-aviso.png`](evidence/casos-vivos/aviso/20-tela-do-aviso.png) | the screen opened by `admin` (with two-step verification), with the alert **"This system does not yet have an internet address"** BEFORE the form |
+| [`evidence/casos-vivos/aviso/30-configurado-mas-recusado.png`](evidence/casos-vivos/aviso/30-configurado-mas-recusado.png) | number and connection saved, and the switch remains **stuck** — the product refuses to turn on a warning whose link would not open anything |
+| [`evidence/casos-vivos/aviso/40-teste-recusado-com-motivo.png`](evidence/casos-vivos/aviso/40-teste-recusado-com-motivo.png) | "send test notice" **refusal saying what's missing and who can fix it**, not "it didn't work" |
+| [`evidence/casos-vivos/aviso/50-telefone.png`](evidence/casos-vivos/aviso/50-telefone.png) | the same screen at 390px — horizontal scrolling **0** |
+| [`evidence/casos-vivos/aviso/60-entrega-recusada-na-tela.png`](evidence/casos-vivos/aviso/60-entrega-recusada-na-tela.png) | **the honest refusal end to end**: with a real open case and the drain turned, the delivery becomes line `falhou / sem_endereco_publico` and the list on the screen explains why |
 
-Mais duas da exploração que antecedeu a spec: [`evidence/casos-vivos/aviso/40-tela-como-manager.png`](evidence/casos-vivos/aviso/40-tela-como-manager.png) e
+Two more from the exploration that preceded the spec: [`evidence/casos-vivos/aviso/40-tela-como-manager.png`](evidence/casos-vivos/aviso/40-tela-como-manager.png) and
 [`evidence/casos-vivos/aviso/50-tela-do-aviso.png`](evidence/casos-vivos/aviso/50-tela-do-aviso.png).
 
-Medido por ferramenta: o bloco de alertas vem ANTES do formulário no fio do DOM
-(`compareDocumentPosition`), o botão "Salvar" está alcançável, com a fonte do produto e
-dentro da janela, e o texto visível não contém `config_aviso_de_caso`,
-`channel_session_id`, `sem_endereco_publico`, `waha` nem `http://`.
+Measured by tool: the alert block comes BEFORE the form in the DOM thread
+(`compareDocumentPosition`), the "Save" button is reachable, with the product source and
+inside the window, and the visible text does not contain `config_aviso_de_caso`,
+`channel_session_id`, `sem_endereco_publico`, `waha` nor `http://`.
 
-### 2b. O envio de verdade, com um receptor HTTP no lugar do WhatsApp
+### 2b. Real sending, with an HTTP receiver instead of WhatsApp
 
-Esta é a spec de `FORA_DO_CI`: ela precisa de um `NEXT_PUBLIC_APP_URL` público, e o
-`.env.e2e` do CI aponta para `localhost` por construção. Rodada nesta bancada com
-`NEXT_PUBLIC_APP_URL=https://crm.bancada-casos-vivos.example.com` e um servidor HTTP de
-verdade na porta que o `.env.e2e` declara como transporte.
+This is the `FORA_DO_CI` spec: it needs a public `NEXT_PUBLIC_APP_URL`, and the
+CI's `.env.e2e` points to `localhost` by construction. Round on this bench with
+`NEXT_PUBLIC_APP_URL=https://crm.bancada-casos-vivos.example.com` and an HTTP server
+true on the port that `.env.e2e` declares as transport.
 
-| imagem | o que ela mostra |
+| image | what it shows |
 |---|---|
-| [`evidence/casos-vivos/aviso/70-configurado-e-ligado.png`](evidence/casos-vivos/aviso/70-configurado-e-ligado.png) | com endereço público o alerta bloqueante some e o interruptor **destrava** |
-| [`evidence/casos-vivos/aviso/71-teste-enviado.png`](evidence/casos-vivos/aviso/71-teste-enviado.png) | "Aviso de teste enviado" — e o receptor registrou **um** `POST /api/sendText` |
-| [`evidence/casos-vivos/aviso/72-entrega-enviada.png`](evidence/casos-vivos/aviso/72-entrega-enviada.png) | a lista "Últimos avisos enviados" com a situação **enviado** |
-| [`evidence/casos-vivos/aviso/73-linha-do-tempo-do-caso.png`](evidence/casos-vivos/aviso/73-linha-do-tempo-do-caso.png) | na linha do tempo do caso, **"Avisamos o suporte no WhatsApp"** — quem abre o caso sabe que a equipe já foi avisada |
+| [`evidence/casos-vivos/aviso/70-configurado-e-ligado.png`](evidence/casos-vivos/aviso/70-configurado-e-ligado.png) | with a public address, the blocking alert disappears and the switch **unlocks** |
+| [`evidence/casos-vivos/aviso/71-teste-enviado.png`](evidence/casos-vivos/aviso/71-teste-enviado.png) | "Test notice sent" — and the receiver logged **a** `POST /api/sendText` |
+| [`evidence/casos-vivos/aviso/72-entrega-enviada.png`](evidence/casos-vivos/aviso/72-entrega-enviada.png) | the "Latest sent notices" list with the status **sent** |
+| [`evidence/casos-vivos/aviso/73-linha-do-tempo-do-caso.png`](evidence/casos-vivos/aviso/73-linha-do-tempo-do-caso.png) | in the case timeline, **"We notified support at WhatsApp"** — whoever opens the case knows that the team has already been notified |
 
-**O texto que saiu de verdade** está em
-[`evidence/casos-vivos/aviso/aviso-que-saiu.txt`](evidence/casos-vivos/aviso/aviso-que-saiu.txt), gravado pela própria spec a partir do corpo
-que chegou no receptor:
+**The text that actually came out** is in
+[`evidence/casos-vivos/aviso/aviso-que-saiu.txt`](evidence/casos-vivos/aviso/aviso-que-saiu.txt), recorded by the spec itself from the body
+that arrived at the receiver:
 
 ```
 🔔 DeskcommCRM: novo caso esperando você
@@ -117,39 +117,39 @@ Abrir: https://crm.bancada-casos-vivos.example.com/app/ai/cases?caso=37cdf572-�
 Responder aqui não chega ao cliente — abra o link para responder.
 ```
 
-Asserções sobre esse corpo: **tem** o assunto, o **primeiro** nome do cliente e o link do
-caso; **não tem** o sobrenome, **não tem** o telefone do cliente (`+5531977776666` nem
-`977776666`) e **não tem** trecho de conversa; termina com a linha que impede a equipe de
-responder para o vazio. A chave do transporte vai no **cabeçalho**, nunca na URL. Drenar de
-novo duas vezes mantém **um** envio (idempotência).
+Assertions about this body: **has** the subject, the **first** name of the client and the link of the
+case; **doesn't have** the last name, **doesn't have** the customer's phone number (`+5531977776666` or
+`977776666`) and **there are** no excerpts of conversation; ends with the line that prevents the team from
+respond to the void. The transport key goes in the **header**, never in the URL. Drain from
+new twice keeps **one** sending (idempotence).
 
 ---
 
-## 3. A passagem para humano chega com contexto
+## 3. The transition to human arrives with context
 
-| imagem | o que ela mostra |
+| image | what it shows |
 |---|---|
-| [`evidence/casos-vivos/passagem/10-cartao-na-conversa.png`](evidence/casos-vivos/passagem/10-cartao-na-conversa.png) | o cartão **"Por que a IA passou para você"** dentro do fio: motivo em português, "O cliente quer", "A IA já tentou" (numerada, com o desfecho) e "Últimas palavras do cliente" entre aspas |
-| [`evidence/casos-vivos/passagem/20-cartao-no-telefone.png`](evidence/casos-vivos/passagem/20-cartao-no-telefone.png) | o mesmo cartão em 390px, inteiro e sem rolagem lateral |
-| [`evidence/casos-vivos/passagem/30-central-aponta-para-a-conversa.png`](evidence/casos-vivos/passagem/30-central-aponta-para-a-conversa.png) | a Central com "O assistente passou um atendimento para um humano" e o gesto **"Abrir conversa"** apontando para aquela conversa |
-| [`evidence/casos-vivos/passagem/40-cartao-reconhecido.png`](evidence/casos-vivos/passagem/40-cartao-reconhecido.png) | depois de "Assumir e responder": o cartão deixa de convidar e passa a dizer **quem assumiu** |
-| [`evidence/casos-vivos/passagem/50-central-sem-o-aviso.png`](evidence/casos-vivos/passagem/50-central-sem-o-aviso.png) | e o aviso saiu dos abertos da Central **sozinho** — prova do gatilho, ninguém apertou "resolver" |
+| [`evidence/casos-vivos/passagem/10-cartao-na-conversa.png`](evidence/casos-vivos/passagem/10-cartao-na-conversa.png) | the card **"Why the AI gave it to you"** inside the thread: reason in Portuguese, "The customer wants", "The AI has already tried" (numbered, with the outcome) and "Last words from the customer" in quotation marks |
+| [`evidence/casos-vivos/passagem/20-cartao-no-telefone.png`](evidence/casos-vivos/passagem/20-cartao-no-telefone.png) | the same card at 390px, entire and without side scrolling |
+| [`evidence/casos-vivos/passagem/30-central-aponta-para-a-conversa.png`](evidence/casos-vivos/passagem/30-central-aponta-para-a-conversa.png) | the Central with "The assistant passed a service to a human" and the gesture **"Open conversation"** pointing to that conversation |
+| [`evidence/casos-vivos/passagem/40-cartao-reconhecido.png`](evidence/casos-vivos/passagem/40-cartao-reconhecido.png) | after "Assume and respond": the card stops inviting and starts saying **who assumed** |
+| [`evidence/casos-vivos/passagem/50-central-sem-o-aviso.png`](evidence/casos-vivos/passagem/50-central-sem-o-aviso.png) | and the warning came out of the Central offices **alone** — proof of the trigger, no one pressed "resolve" |
 
-Medido por ferramenta: o cartão tem altura > 40px (um cartão de 0px está montado e
-invisível), cabe na janela, a conversa não rola para o lado em 1440px nem em 390px, e o
-convite "Assumir e responder" está **dentro da janela** — ver o achado abaixo. O cartão não
-contém `requested_human`, `suspected_optout`, `ferramenta_do_modelo` nem `motivo_codigo`.
+Measured by tool: card height > 40px (a 0px card is mounted and
+invisible), fits in the window, the conversation does not scroll to the side at 1440px or 390px, and the
+"Own and Respond" invitation is **inside the window** — see the find below. The card does not
+contains `requested_human`, `suspected_optout`, `ferramenta_do_modelo` nor `motivo_codigo`.
 
-**O achado que só a medição pegava.** A primeira rodada mediu o botão "Assumir e responder"
-em **y=1008 numa janela de 720px** — montado, clicável por programa e **abaixo da dobra do
-fio**. Causa: `ChatThread` decidia "a abertura já terminou" pelo contador de páginas da
-consulta de MENSAGENS, e o cartão chega de uma consulta própria, depois da primeira pintura
-— numa conversa sem mensagens (o normal logo após uma passagem) a guarda "o usuário está
-lendo o histórico" passava a valer sobre alguém que não tinha rolado nada, e o fio nunca
-descia até o cartão. Consertado na causa em `components/inbox/ChatThread.tsx`, e a medição
-do botão contra a janela é a catraca que impede a volta.
+**The finding that only measurement could take.** The first round measured the "Assume and respond" button
+at **y=1008 in a 720px window** — mounted, clickable by program and **below the fold
+wire**. Cause: `ChatThread` decided "opening has already finished" by the page counter of the
+MESSAGE consultation, and the card arrives from its own consultation, after the first painting
+— in a conversation without messages (normally after a passage) the guard "the user is
+reading the history" took effect on someone who hadn't happened anything, and the thread never
+went down to the card. Fixed the cause at `components/inbox/ChatThread.tsx`, and the measurement
+of the button against the window is the ratchet that prevents it from turning.
 
-**O que esta spec NÃO prova:** o caminho em que o próprio modelo decide passar (a ferramenta
-`request_human_handoff`) e a passagem por `suspected_optout` — a única que não pode oferecer
-"Assumir e responder". As duas são guardadas por `tests/unit/cartao-da-passagem.test.ts`
-sobre a função pura que o JSX consome.
+**What this spec does NOT prove:** the path the model itself decides to go through (the tool
+`request_human_handoff`) and the passage through `suspected_optout` — the only one that cannot offer
+"Own and respond". Both are saved by `tests/unit/cartao-da-passagem.test.ts`
+about the pure function that JSX consumes.

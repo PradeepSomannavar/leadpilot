@@ -29,10 +29,10 @@ const CONTACT = "eeb20000-0000-4000-8000-000000000002";
 const SESSION = "eeb20000-0000-4000-8000-000000000003";
 const CONV = "eeb20000-0000-4000-8000-000000000004";
 
-/** Mesmo teto do turno vizinho (`resposta-descartada-tem-quem-responda`). */
-const TETO = 120_000;
-const PERGUNTA = "Tudo bem?";
-const TRANSCRICAO = "oi, o quarto estava sujo e ninguém apareceu para limpar";
+
+const CEILING = 120_000;
+const QUESTION = "Tudo bem?";
+const TRANSCRIPTION = "oi, o quarto estava sujo e ninguém apareceu para limpar";
 
 type Modules = {
   createInboundTurnHandler: typeof InboundTurn.createInboundTurnHandler;
@@ -45,108 +45,108 @@ type Modules = {
 };
 let m: Modules;
 
-let enviados = 0;
+let sent = 0;
 
-/** Carimbos de parede do caminho real — é a medição que o arquivo reporta. */
+
 const carimbos: { leitura: number | null; anotacao: number | null; envio: number | null } = {
   leitura: null,
   anotacao: null,
   envio: null,
 };
 
-const haSegundos = (s: number): string => new Date(Date.now() - s * 1000).toISOString();
+const agoSeconds = (s: number): string => new Date(Date.now() - s * 1000).toISOString();
 
-/** Inbound de TEXTO — o que o cliente escreve. */
-async function inbound(texto: string, em: string): Promise<string> {
+
+async function inbound(text: string, inValue: string): Promise<string> {
   const id = crypto.randomUUID();
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, body, sent_via, sent_at, created_at)
      values ($1,$2,$3,$4,$5,'text','inbound','delivered',$6,'external_device',$7,$7)`,
-    [id, ORG, CONV, SESSION, CONTACT, texto, em],
+    [id, ORG, CONV, SESSION, CONTACT, text, inValue],
   );
   return id;
 }
 
-async function audio(em: string, status: string | null = null): Promise<string> {
+async function audio(inValue: string, status: string | null = null): Promise<string> {
   const id = crypto.randomUUID();
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, body, media_url, media_mime, media_derived_status, sent_via, sent_at, created_at)
      values ($1,$2,$3,$4,$5,'audio','inbound','delivered',null,$6,'audio/ogg',$7,'external_device',$8,$8)`,
-    [id, ORG, CONV, SESSION, CONTACT, `https://cdn.example/${id}.ogg`, status, em],
+    [id, ORG, CONV, SESSION, CONTACT, `https://cdn.example/${id}.ogg`, status, inValue],
   );
   return id;
 }
 
-/** O worker de derivação terminou: texto pronto, status terminal. */
+
 async function derivar(id: string): Promise<void> {
   await pool.query(
     `update messages set media_derived_status = 'ready', media_derived_text = $2 where id = $1`,
-    [id, TRANSCRICAO],
+    [id, TRANSCRIPTION],
   );
 }
 
 function poolEspiao(
   real: pg.Pool,
-  injecao: { antesDe: "sem_midia" | "anotacao"; executar: () => Promise<void> } | null,
+  injection: { antesDe: "sem_midia" | "anotacao"; executar: () => Promise<void> } | null,
 ): pg.Pool {
   let injetou = false;
-  let anotacoes = 0;
+  let notes = 0;
   const queryOriginal = real.query.bind(real) as unknown as (
     sql: unknown,
     params?: unknown,
   ) => Promise<unknown>;
   return new Proxy(real, {
-    get(alvo, prop, recv) {
+    get(target, prop, recv) {
       if (prop === "query") {
         return async (sql: unknown, params?: unknown) => {
-          const texto = typeof sql === "string" ? sql : "";
-          // `ultima_inbound_vista_em` também aparece na LEITURA da régua
-          // (`ultimaInboundJaRespondida`); a anotação é o UPDATE.
-          const ehAnotacao =
-            texto.includes("update job_queue") && texto.includes("ultima_inbound_vista_em");
-          // Só a GUARDA de resposta obsoleta: `send_ledger` também é consultado
-          // antes da leitura (resgate de envio pendente) e carimbaria cedo.
-          const ehEnvio = texto.includes("as obsoleta");
-          const ehLeitura = texto.includes("media_storage_path, media_mime");
-          const ehChecagemDeMidia =
-            texto.includes("media_derived_status") && texto.includes("media_url is not null");
-          if (ehLeitura && carimbos.leitura === null) carimbos.leitura = Date.now();
-          if (ehEnvio && carimbos.envio === null) carimbos.envio = Date.now();
-          if (ehAnotacao) {
-            anotacoes += 1;
-            if (injecao !== null && !injetou && injecao.antesDe === "anotacao" && anotacoes === 2) {
+          const text = typeof sql === "string" ? sql : "";
+
+
+          const isAnnotation =
+            text.includes("update job_queue") && text.includes("ultima_inbound_vista_em");
+
+
+          const isSend = text.includes("as obsoleta");
+          const isReading = text.includes("media_storage_path, media_mime");
+          const isCheckOfAverage =
+            text.includes("media_derived_status") && text.includes("media_url is not null");
+          if (isReading && carimbos.leitura === null) carimbos.leitura = Date.now();
+          if (isSend && carimbos.envio === null) carimbos.envio = Date.now();
+          if (isAnnotation) {
+            notes += 1;
+            if (injection !== null && !injetou && injection.antesDe === "anotacao" && notes === 2) {
               injetou = true;
-              await injecao.executar();
+              await injection.executar();
             }
             carimbos.anotacao = Date.now();
           }
-          if (injecao !== null && !injetou && injecao.antesDe === "sem_midia" && ehChecagemDeMidia) {
+          if (injection !== null && !injetou && injection.antesDe === "sem_midia" && isCheckOfAverage) {
             injetou = true;
-            await injecao.executar();
+            await injection.executar();
           }
           return queryOriginal(sql, params);
         };
       }
-      const valor = Reflect.get(alvo, prop, recv);
-      return typeof valor === "function" ? valor.bind(alvo) : valor;
+      const value = Reflect.get(target, prop, recv);
+      return typeof value === "function" ? value.bind(target) : value;
     },
   }) as pg.Pool;
 }
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-/** Modelo fake: 1ª chamada pede `send_message`; depois encerra. */
-function modelo(onPrimeiraChamada?: () => Promise<void> | void) {
-  let chamadas = 0;
+
+function template(onFirstCall?: () => Promise<void> | void) {
+  let calls = 0;
   return async () => {
-    chamadas += 1;
-    if (chamadas === 1) {
-      if (onPrimeiraChamada !== undefined) await onPrimeiraChamada();
+    calls += 1;
+    if (calls === 1) {
+      if (onFirstCall !== undefined) await onFirstCall();
       return {
         content: [
           {
@@ -157,7 +157,7 @@ function modelo(onPrimeiraChamada?: () => Promise<void> | void) {
           },
         ],
         finishReason: { unified: "tool-calls" as const, raw: undefined },
-        usage: USO,
+        usage: USE,
         warnings: [],
       };
     }
@@ -169,16 +169,16 @@ function modelo(onPrimeiraChamada?: () => Promise<void> | void) {
         },
       ],
       finishReason: { unified: "stop" as const, raw: undefined },
-      usage: USO,
+      usage: USE,
       warnings: [],
     };
   };
 }
 
-async function rodarJob(
+async function runJob(
   jobId: string,
-  fake: ReturnType<typeof modelo>,
-  opcoes: {
+  fake: ReturnType<typeof template>,
+  options: {
     injecao?: { antesDe: "sem_midia" | "anotacao"; executar: () => Promise<void> } | null;
     aoDormir?: () => Promise<void> | void;
   } = {},
@@ -194,7 +194,7 @@ async function rodarJob(
       notesIndexMaxTokens: 500,
       maxSteps: 12,
       queuedRetryDelayMs: 1000,
-      respostaObsoletaTetoMs: TETO,
+      respostaObsoletaTetoMs: CEILING,
       breaker: {
         exactFailureWarn: 2,
         exactFailureBlock: 5,
@@ -210,8 +210,8 @@ async function rodarJob(
       ({
         channel: "captura",
         send: async () => {
-          enviados += 1;
-          return { kind: "sent" as const, idempotencyKey: `k${enviados}`, messageId: `m${enviados}` };
+          sent += 1;
+          return { kind: "sent" as const, idempotencyKey: `k${sent}`, messageId: `m${sent}` };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
         capabilities: () => ({ freeform: true, media: true, audio: true }),
@@ -219,15 +219,15 @@ async function rodarJob(
       }) as never,
     clock: () => new Date("2026-07-28T18:00:00Z"),
     sleep: async () => {
-      if (opcoes.aoDormir !== undefined) await opcoes.aoDormir();
+      if (options.aoDormir !== undefined) await options.aoDormir();
     },
   });
-  await handler(claimed!, poolEspiao(pool, opcoes.injecao ?? null), { workerId: "midia-tardia" });
+  await handler(claimed!, poolEspiao(pool, options.injecao ?? null), { workerId: "midia-tardia" });
   await m.queue.completeJob(pool, claimed!.id, "midia-tardia");
 }
 
-/** A anotação do turno — o carimbo que decide se o job da mídia se cala. */
-async function anotacaoDoJob(jobId: string): Promise<Date | null> {
+
+async function annotationOfJob(jobId: string): Promise<Date | null> {
   const { rows } = await pool.query<{ em: Date | null }>(
     `select (payload->>'ultima_inbound_vista_em')::timestamptz as em
        from job_queue where organization_id = $1 and id = $2`,
@@ -236,7 +236,7 @@ async function anotacaoDoJob(jobId: string): Promise<Date | null> {
   return rows[0]?.em ?? null;
 }
 
-async function jobDoTurno(inboundMessageId: string): Promise<string> {
+async function jobOfShift(inboundMessageId: string): Promise<string> {
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "inbound_turn",
     leadId: CONTACT,
@@ -286,7 +286,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  enviados = 0;
+  sent = 0;
   carimbos.leitura = null;
   carimbos.anotacao = null;
   carimbos.envio = null;
@@ -314,10 +314,10 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("#3845 — a mídia que chega depois da última leitura do contexto", () => {
-  it("MEDIÇÃO 0: a régua da mídia pendente contra Postgres REAL vê o áudio que chegou", async () => {
+describe("#3845 — media arriving after the last context reading", () => {
+  it("MEASUREMENT 0: pending media ruler against Postgres REAL sees incoming audio", async () => {
     const id = await audio(new Date().toISOString());
-    const pendente = await m.midiaDerivavelPendente(pool, {
+    const pending = await m.midiaDerivavelPendente(pool, {
       organizationId: ORG,
       conversationId: CONV,
     });
@@ -327,84 +327,84 @@ describe("#3845 — a mídia que chega depois da última leitura do contexto", (
     );
     process.stderr.write(
       `[#3845] medição 0: midiaDerivavelPendente = ${
-        pendente === null ? "null" : JSON.stringify(pendente)
+        pending === null ? "null" : JSON.stringify(pending)
       }; created_at é ${rows[0]?.tipo}\n`,
     );
-    expect(pendente, "a régua não viu o áudio pendente que está na conversa").not.toBeNull();
+    expect(pending, "a régua não viu o áudio pendente que está na conversa").not.toBeNull();
   });
 
-  it("MEDIÇÃO 1: áudio que chega DEPOIS da leitura (na chamada do modelo) não é respondido às cegas", async () => {
-    // O cliente escreve "Oi" e "Tudo bem?"; o turno lê a conversa e o áudio
-    // chega durante o tempo do modelo — o caso literal da issue.
-    await inbound("Oi", haSegundos(20));
-    const pergunta = await inbound(PERGUNTA, haSegundos(15));
-    const job = await jobDoTurno(pergunta);
+  it("MEASUREMENT 1: audio that arrives AFTER reading (in the model call) is not responded to blindly", async () => {
 
-    let chegouEm: Date | null = null;
-    await rodarJob(job, modelo(async () => {
-      chegouEm = new Date();
+
+    await inbound("Oi", agoSeconds(20));
+    const question = await inbound(QUESTION, agoSeconds(15));
+    const job = await jobOfShift(question);
+
+    let arrivedIn: Date | null = null;
+    await runJob(job, template(async () => {
+      arrivedIn = new Date();
       await audio(new Date().toISOString());
     }));
 
-    // NADA saiu: a resposta foi descartada por `respostaFicouObsoleta`, e a
-    // mensagem nova tem turno próprio (é ele que lê a transcrição).
-    expect(enviados).toBe(0);
-    const anotacao = await anotacaoDoJob(job);
-    expect(anotacao, "o turno não anotou o que viu").not.toBeNull();
-    expect(chegouEm!.getTime(), "o áudio chegou antes da anotação — fixture errada").toBeGreaterThan(
-      anotacao!.getTime(),
+
+
+    expect(sent).toBe(0);
+    const annotation = await annotationOfJob(job);
+    expect(annotation, "o turno não anotou o que viu").not.toBeNull();
+    expect(arrivedIn!.getTime(), "o áudio chegou antes da anotação — fixture errada").toBeGreaterThan(
+      annotation!.getTime(),
     );
-    // Carimbos de parede desta rodada (bancada): leitura do contexto → tentativa
-    // de envio. É o PISO da janela: o tempo do modelo é o termo que domina.
+
+
     process.stderr.write(
       `[#3845] medição 1: leitura→tentativa de envio = ${
         carimbos.envio !== null && carimbos.leitura !== null
           ? carimbos.envio - carimbos.leitura
           : "n/a"
-      } ms (modelo fake, sem latência de provedor); anotação ${anotacao!.toISOString()} < áudio ${chegouEm!.toISOString()}\n`,
+      } ms (modelo fake, sem latência de provedor); anotação ${annotation!.toISOString()} < áudio ${arrivedIn!.toISOString()}\n`,
     );
   });
 
-  it("CASO DA JANELA: áudio entre a última checagem de derivação e a anotação não é prometido pela anotação", async () => {
-    // O cliente já mandou um áudio; o turno espera a derivação (é o #3841).
-    await inbound("Oi", haSegundos(20));
-    const pergunta = await inbound(PERGUNTA, haSegundos(15));
-    const audioEsperado = await audio(haSegundos(3));
-    const job = await jobDoTurno(pergunta);
+  it("WINDOW CASE: audio between last lead check and annotation is not promised by the annotation", async () => {
 
-    let tardioEm: Date | null = null;
+    await inbound("Oi", agoSeconds(20));
+    const question = await inbound(QUESTION, agoSeconds(15));
+    const audioExpected = await audio(agoSeconds(3));
+    const job = await jobOfShift(question);
+
+    let tardioIn: Date | null = null;
     let tardioId = "";
-    let jaDerivou = false;
-    await rodarJob(job, modelo(), {
+    let alreadyDerivou = false;
+    await runJob(job, template(), {
       injecao: {
         antesDe: "anotacao",
         executar: async () => {
-          tardioEm = new Date();
-          tardioId = await audio(tardioEm.toISOString());
+          tardioIn = new Date();
+          tardioId = await audio(tardioIn.toISOString());
         },
       },
       aoDormir: async () => {
-        if (!jaDerivou) {
-          jaDerivou = true;
-          await derivar(audioEsperado);
+        if (!alreadyDerivou) {
+          alreadyDerivou = true;
+          await derivar(audioExpected);
         }
       },
     });
 
     expect(
-      enviados,
+      sent,
       "saiu resposta escrita antes de o áudio tardio ter texto — o cliente recebe uma resposta que ignora o que acabou de mandar",
     ).toBe(0);
 
     expect(tardioId, "a injeção da bancada não rodou").not.toBe("");
-    const anotacao = await anotacaoDoJob(job);
-    expect(anotacao).not.toBeNull();
+    const annotation = await annotationOfJob(job);
+    expect(annotation).not.toBeNull();
 
-    expect(anotacao!.getTime(), "a anotação prometeu um áudio que o turno não leu").toBeLessThan(
-      tardioEm!.getTime(),
+    expect(annotation!.getTime(), "a anotação prometeu um áudio que o turno não leu").toBeLessThan(
+      tardioIn!.getTime(),
     );
 
-    // E o efeito medido: o turno que leria o tardio NÃO está calado.
+
     expect(
       await m.regua.ultimaInboundJaRespondida(pool, {
         organizationId: ORG,
@@ -420,35 +420,35 @@ describe("#3845 — a mídia que chega depois da última leitura do contexto", (
         carimbos.leitura !== null && carimbos.anotacao !== null
           ? carimbos.leitura - carimbos.anotacao
           : "n/a"
-      } ms (um round-trip ao Postgres local); áudio tardio ${tardioEm!.toISOString()} > anotação ${anotacao!.toISOString()}\n`,
+      } ms (um round-trip ao Postgres local); áudio tardio ${tardioIn!.toISOString()} > anotação ${annotation!.toISOString()}\n`,
     );
   });
 
-  it("SEM REGRESSÃO: áudio que derivou durante a espera continua prometido (sem resposta dupla)", async () => {
-    await inbound("Oi", haSegundos(20));
-    const pergunta = await inbound(PERGUNTA, haSegundos(15));
-    const audioEsperado = await audio(haSegundos(3));
-    const job = await jobDoTurno(pergunta);
+  it("NO REGRESSION: audio that drifted during the wait remains promised (no double response)", async () => {
+    await inbound("Oi", agoSeconds(20));
+    const question = await inbound(QUESTION, agoSeconds(15));
+    const audioExpected = await audio(agoSeconds(3));
+    const job = await jobOfShift(question);
 
-    let jaDerivou = false;
-    await rodarJob(job, modelo(), {
+    let alreadyDerivou = false;
+    await runJob(job, template(), {
       aoDormir: async () => {
-        if (!jaDerivou) {
-          jaDerivou = true;
-          await derivar(audioEsperado);
+        if (!alreadyDerivou) {
+          alreadyDerivou = true;
+          await derivar(audioExpected);
         }
       },
     });
 
     const { rows } = await pool.query<{ em: Date }>(
       `select created_at as em from messages where id = $1`,
-      [audioEsperado],
+      [audioExpected],
     );
-    const anotacao = await anotacaoDoJob(job);
-    // O turno leu a TRANSCRIÇÃO: prometer o áudio é correto, e é o que impede o
-    // job dele de responder de novo (resposta dupla).
-    expect(anotacao!.getTime()).toBeGreaterThanOrEqual(rows[0]!.em.getTime());
-    expect(enviados).toBe(1);
+    const annotation = await annotationOfJob(job);
+
+
+    expect(annotation!.getTime()).toBeGreaterThanOrEqual(rows[0]!.em.getTime());
+    expect(sent).toBe(1);
 
     process.stderr.write(
       `[#3845] medição 3: anotação→guarda de envio = ${

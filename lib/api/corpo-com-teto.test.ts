@@ -5,73 +5,73 @@ import { lerCorpoComTeto } from "./corpo-com-teto";
 
 const URL_ = "http://localhost/api/v1/qualquer";
 
-/** Corpo em partes: o que um envio chunked entrega, sem tamanho conhecido. */
-function emPartes(...partes: string[]): ReadableStream<Uint8Array> {
-  const codificador = new TextEncoder();
+
+function inParts(...parts: string[]): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
   return new ReadableStream({
-    start(controle) {
-      for (const parte of partes) controle.enqueue(codificador.encode(parte));
-      controle.close();
+    start(control) {
+      for (const part of parts) control.enqueue(encoder.encode(part));
+      control.close();
     },
   });
 }
 
-function pedido(corpo: BodyInit | null, headers: Record<string, string>): Request {
+function request(body: BodyInit | null, headers: Record<string, string>): Request {
   return new Request(URL_, {
     method: "POST",
-    body: corpo,
+    body: body,
     headers,
-    // Exigido pelo undici para corpo em stream.
-    ...(corpo instanceof ReadableStream ? { duplex: "half" } : {}),
+
+    ...(body instanceof ReadableStream ? { duplex: "half" } : {}),
   } as RequestInit);
 }
 
-async function codigo(res: Response): Promise<string> {
+async function code(res: Response): Promise<string> {
   return ((await res.json()) as { error: { code: string } }).error.code;
 }
 
 describe("lerCorpoComTeto", () => {
-  it("sem content-length e corpo pequeno → aceita (envio em partes, HTTP/2)", async () => {
-    const r = await lerCorpoComTeto(pedido(emPartes("o", "i"), {}), 100, { requestId: "r" });
+  it("without content-length and with a small body, accepts (chunked send, HTTP/2)", async () => {
+    const r = await lerCorpoComTeto(request(inParts("o", "i"), {}), 100, { requestId: "r" });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(await r.corpo.text()).toBe("oi");
   });
 
-  it("sem content-length e corpo acima do teto → 413 pela contagem", async () => {
+  it("without content-length and above the cap, returns 413 by counting", async () => {
     const r = await lerCorpoComTeto(
-      pedido(emPartes("a".repeat(60), "b".repeat(60)), {}),
+      request(inParts("a".repeat(60), "b".repeat(60)), {}),
       100,
       { requestId: "r" },
     );
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.response.status).toBe(413);
-    expect(await codigo(r.response)).toBe("payload_too_large");
+    expect(await code(r.response)).toBe("payload_too_large");
   });
 
-  it.each(["abc", "-1", "1.5", "1e3", ""])("content-length inválido (%j) → 400", async (valor) => {
-    const r = await lerCorpoComTeto(pedido("x", { "content-length": valor }), 100, {
+  it.each(["abc", "-1", "1.5", "1e3", ""])("invalid content-length (%j) → 400", async (value) => {
+    const r = await lerCorpoComTeto(request("x", { "content-length": value }), 100, {
       requestId: "r",
     });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.response.status).toBe(400);
-    expect(await codigo(r.response)).toBe("invalid_request");
+    expect(await code(r.response)).toBe("invalid_request");
   });
 
-  it("declarado acima do teto → 413 sem ler o corpo", async () => {
-    let lido = false;
-    // highWaterMark 0: o stream só puxa quando alguém lê.
-    const corpo = new ReadableStream<Uint8Array>(
+  it("declared size above cap → 413 without reading the body", async () => {
+    let readValue = false;
+
+    const bodyLocal = new ReadableStream<Uint8Array>(
       {
         pull() {
-          lido = true;
+          readValue = true;
         },
       },
       { highWaterMark: 0 },
     );
-    const r = await lerCorpoComTeto(pedido(corpo, { "content-length": "101" }), 100, {
+    const r = await lerCorpoComTeto(request(bodyLocal, { "content-length": "101" }), 100, {
       requestId: "r",
       acimaDoTeto: "Grande demais.",
     });
@@ -80,40 +80,40 @@ describe("lerCorpoComTeto", () => {
     expect(r.response.status).toBe(413);
     const body = (await r.response.json()) as { error: { code: string; message: string } };
     expect(body.error).toMatchObject({ code: "payload_too_large", message: "Grande demais." });
-    expect(lido).toBe(false);
+    expect(readValue).toBe(false);
   });
 
-  it("no limite exato → passa, e o texto chega inteiro", async () => {
-    const texto = "a".repeat(100);
-    const r = await lerCorpoComTeto(pedido(texto, { "content-length": "100" }), 100, {
+  it("at the exact limit, passes with intact text", async () => {
+    const text = "a".repeat(100);
+    const r = await lerCorpoComTeto(request(text, { "content-length": "100" }), 100, {
       requestId: "r",
     });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(await r.corpo.text()).toBe(texto);
+    expect(await r.corpo.text()).toBe(text);
   });
 
-  it("stream maior que o declarado → 413, mesmo abaixo do teto", async () => {
+  it("stream larger than declared → 413 even below cap", async () => {
     const r = await lerCorpoComTeto(
-      pedido(emPartes("aaaa", "bbbb", "cccc"), { "content-length": "5" }),
+      request(inParts("aaaa", "bbbb", "cccc"), { "content-length": "5" }),
       100,
       { requestId: "r", codigo: "codigo_da_rota" },
     );
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.response.status).toBe(413);
-    expect(await codigo(r.response)).toBe("codigo_da_rota");
+    expect(await code(r.response)).toBe("codigo_da_rota");
   });
 
-  it("multipart lido devolve o formData com o arquivo", async () => {
+  it("reading multipart returns formData with the file", async () => {
     const form = new FormData();
     form.append("file", new File(["conteudo"], "a.txt", { type: "text/plain" }));
     form.append("campo", "valor");
-    const serializado = new Response(form);
-    const bytes = new Uint8Array(await serializado.arrayBuffer());
+    const serialized = new Response(form);
+    const bytes = new Uint8Array(await serialized.arrayBuffer());
     const r = await lerCorpoComTeto(
-      pedido(bytes, {
-        "content-type": serializado.headers.get("content-type") ?? "",
+      request(bytes, {
+        "content-type": serialized.headers.get("content-type") ?? "",
         "content-length": String(bytes.byteLength),
       }),
       10_000,
@@ -121,11 +121,11 @@ describe("lerCorpoComTeto", () => {
     );
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    const lido = await r.corpo.formData();
-    expect(lido.get("campo")).toBe("valor");
-    const arquivo = lido.get("file");
-    expect(arquivo).toBeInstanceOf(File);
-    expect(await (arquivo as File).text()).toBe("conteudo");
+    const readValue = await r.corpo.formData();
+    expect(readValue.get("campo")).toBe("valor");
+    const file = readValue.get("file");
+    expect(file).toBeInstanceOf(File);
+    expect(await (file as File).text()).toBe("conteudo");
   });
 
 });

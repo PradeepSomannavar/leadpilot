@@ -1,7 +1,3 @@
-/**
- * Semente do módulo "Conhecimento" (Agente de IA › Ver tudo em IA › Conhecimento,
- * /app/ai/knowledge/sources):
- */
 import { createHash } from "node:crypto";
 
 import { chunkText, computeContentHash } from "../../lib/ai/rag/chunker";
@@ -9,31 +5,28 @@ import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, ha, semErro } from "../semear-demonstracao";
 
 const BUCKET = "ai-policy";
-const MODELO = "openai/text-embedding-3-small";
-const DIAS = 24 * 60;
+const TEMPLATE = "openai/text-embedding-3-small";
+const DAYS = 24 * 60;
 
-const id = (bloco: string, n: number) => `${bloco}-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const fonteId = (n: number) => id("d1160000", n);
+const id = (block: string, n: number) => `${block}-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const sourceId = (n: number) => id("d1160000", n);
 const itemId = (n: number) => id("d1160100", n);
-const versaoId = (n: number) => id("d1160200", n);
-const trechoId = (n: number) => id("d1160300", n);
-const ARQUIVO_DO_PREPARO = `${id("d1160400", 1)}.md`;
+const versionId = (n: number) => id("d1160200", n);
+const segmentId = (n: number) => id("d1160300", n);
+const PREPARATION_FILE = `${id("d1160400", 1)}.md`;
 
-/** Nomes que as lições criam pela tela: apagados aqui para cada lição partir do mesmo estado. */
-const CRIADAS_NAS_LICOES = ["Primeira consulta de nutrição"];
+const CREATED_IN_LESSONS = ["Primeira consulta de nutrição"];
 
-/** O que o indexador grava quando a organização não tem chave (workers/rag-indexer.ts). */
-const MOTIVO_SEM_CHAVE =
+const MISSING_KEY_REASON =
   "Falta uma chave de embedding para indexar. Cadastre uma chave OpenAI ou OpenRouter " +
   "em IA › Credenciais e este material entra sozinho.";
-/** A resposta da OpenAI a uma chave revogada, como o embedTexts a repassa (lote de 4 trechos). */
-const RECUSA_DA_OPENAI =
+const OPENAI_REFUSAL =
   "Incorrect API key provided: sk-proj-********************************************Xq7w. " +
   "You can find your API key at https://platform.openai.com/account/api-keys.";
 
-type Par = { q: string; a: string };
+type Pair = { q: string; a: string };
 
-const FAQ_DA_RECEPCAO: Par[] = [
+const RECEPTION_FAQ: Pair[] = [
   { q: "Qual o horário de funcionamento da clínica?", a: "De segunda a sexta, das 7h às 19h, e aos sábados, das 8h às 12h." },
   { q: "Onde fica a clínica?", a: "Na Rua das Acácias, 120 — 3º andar, Vila Mariana, São Paulo. Há estacionamento conveniado no prédio ao lado." },
   { q: "Vocês atendem por convênio?", a: "Sim, nas consultas médicas: Unimed, Bradesco Saúde e SulAmérica. Fisioterapia, nutrição e pilates são só particulares." },
@@ -41,25 +34,25 @@ const FAQ_DA_RECEPCAO: Par[] = [
   { q: "Quais as formas de pagamento?", a: "Pix, cartão de débito e cartão de crédito em até 3 vezes sem juros." },
 ];
 
-const PACOTES: Par[] = [
+const PACKAGES: Pair[] = [
   { q: "Quanto custa o pacote de fisioterapia?", a: "O pacote de 10 sessões sai por R$ 1.200, e a sessão avulsa, R$ 140." },
   { q: "As aulas de pilates são em grupo?", a: "Sim, em turmas de até 4 alunos. Também há aula individual, com horário marcado." },
   { q: "Preciso de pedido médico para a fisioterapia?", a: "Não é obrigatório, mas ajuda: traga o pedido e os exames na primeira sessão." },
   { q: "Dá para trocar o horário da aula de pilates?", a: "Sim, avisando com 12 horas de antecedência, dentro do mesmo mês." },
 ];
 
-const VALORES: Par[] = [
+const VALUES: Pair[] = [
   { q: "Quanto custa a consulta com a nutricionista?", a: "A primeira consulta custa R$ 250. O retorno, em até 30 dias, custa R$ 150." },
   { q: "Quanto custa a consulta de clínica geral?", a: "R$ 300, com retorno gratuito em até 15 dias." },
   { q: "Vocês dão recibo para reembolso do plano?", a: "Sim. O recibo sai no dia da consulta, com os dados que o plano pede." },
 ];
 
-const FIM_DE_ANO: Par[] = [
+const END_OF_YEAR: Pair[] = [
   { q: "A clínica abre entre o Natal e o Ano-Novo?", a: "Em 2025, a clínica fecha de 24/12 a 1º/1 e reabre no dia 2 de janeiro." },
   { q: "Quem atende nos plantões de fim de ano?", a: "Só a recepção, pelo WhatsApp, das 9h às 12h." },
 ];
 
-const PREPARO_PARA_EXAMES = `# Preparo para exames
+const EXAM_PREPARATION = `# Preparo para exames
 
 ## Exame de sangue
 Jejum de 8 horas. Pode beber água normalmente. Tome os remédios de uso contínuo, a não ser que o médico tenha dito o contrário.
@@ -73,213 +66,201 @@ Não precisa de jejum. Evite passar creme ou óleo no peito no dia do exame.
 ## No dia do exame
 Chegue 15 minutos antes e traga um documento com foto, o pedido médico e a carteirinha do convênio, se tiver.`;
 
-/** Vetor de 1536 posições, determinístico e normalizado: a coluna exige o vetor, e ninguém o lê na tela. */
-function vetor(texto: string): string {
+function vector(text: string): string {
   const v: number[] = [];
-  let bloco = createHash("sha256").update(texto).digest();
+  let block = createHash("sha256").update(text).digest();
   while (v.length < 1536) {
-    for (let i = 0; i + 1 < bloco.length && v.length < 1536; i += 2) v.push((bloco.readUInt16BE(i) / 65535) * 2 - 1);
-    bloco = createHash("sha256").update(bloco).digest();
+    for (let i = 0; i + 1 < block.length && v.length < 1536; i += 2) v.push((block.readUInt16BE(i) / 65535) * 2 - 1);
+    block = createHash("sha256").update(block).digest();
   }
-  const norma = Math.sqrt(v.reduce((s, x) => s + x * x, 0));
-  return `[${v.map((x) => (x / norma).toFixed(6)).join(",")}]`;
+  const standard = Math.sqrt(v.reduce((s, x) => s + x * x, 0));
+  return `[${v.map((x) => (x / standard).toFixed(6)).join(",")}]`;
 }
 
-const traduzir = (pares: Par[]) => pares.map((p) => ({ q: demo(p.q), a: demo(p.a) }));
+const translate = (pairs: Pair[]) => pairs.map((p) => ({ q: demo(p.q), a: demo(p.a) }));
 
-/**
- * A base chama antes de QUALQUER aula: um acervo que sobra apaga o aviso
- * "sem acervo" que a aula de Agentes fotografa.
- */
 export async function limpar(c: Contexto) {
   const { db, org } = c;
-  const criadas = ((await db
+  const created = ((await db
     .from("ai_knowledge_sources")
     .select("id, source_metadata")
     .eq("organization_id", org)
-    .in("name", CRIADAS_NAS_LICOES.map(demo))).data ?? []) as Array<{ id: string; source_metadata: { blob_path?: string } | null }>;
-  const arquivosCriados = criadas.map((f) => f.source_metadata?.blob_path).filter((p): p is string => typeof p === "string");
-  if (arquivosCriados.length) await db.storage.from(BUCKET).remove(arquivosCriados);
-  if (criadas.length)
-    semErro(await db.from("ai_knowledge_sources").delete().eq("organization_id", org).in("id", criadas.map((f) => f.id)), "limpar materiais das lições");
+    .in("name", CREATED_IN_LESSONS.map(demo))).data ?? []) as Array<{ id: string; source_metadata: { blob_path?: string } | null }>;
+  const createdFiles = created.map((f) => f.source_metadata?.blob_path).filter((p): p is string => typeof p === "string");
+  if (createdFiles.length) await db.storage.from(BUCKET).remove(createdFiles);
+  if (created.length)
+    semErro(await db.from("ai_knowledge_sources").delete().eq("organization_id", org).in("id", created.map((f) => f.id)), "limpar materiais das lições");
   semErro(
-    await db.from("ai_knowledge_sources").delete().eq("organization_id", org).in("id", [1, 2, 3, 4, 5].map(fonteId)),
+    await db.from("ai_knowledge_sources").delete().eq("organization_id", org).in("id", [1, 2, 3, 4, 5].map(sourceId)),
     "limpar materiais",
   );
-  await db.storage.from(BUCKET).remove([`${org}/${ARQUIVO_DO_PREPARO}`]);
+  await db.storage.from(BUCKET).remove([`${org}/${PREPARATION_FILE}`]);
 }
 
 export async function semear(c: Contexto) {
   const { db, org } = c;
   await limpar(c);
 
-  // ---------- o texto colado vira arquivo .md no Storage, como o POST grava ----------
-  const caminhoDoPreparo = `${org}/${ARQUIVO_DO_PREPARO}`;
-  const textoDoPreparo = demo(PREPARO_PARA_EXAMES);
-  const envio = await db.storage
+  const preparationPath = `${org}/${PREPARATION_FILE}`;
+  const preparationText = demo(EXAM_PREPARATION);
+  const sending = await db.storage
     .from(BUCKET)
-    .upload(caminhoDoPreparo, Buffer.from(textoDoPreparo, "utf8"), { contentType: "text/markdown", upsert: true });
-  if (envio.error) throw new Error(`guardar o texto do Preparo para exames: ${envio.error.message}`);
+    .upload(preparationPath, Buffer.from(preparationText, "utf8"), { contentType: "text/markdown", upsert: true });
+  if (sending.error) throw new Error(`guardar o texto do Preparo para exames: ${sending.error.message}`);
 
-  // ---------- os materiais ----------
-  const recepcao = traduzir(FAQ_DA_RECEPCAO);
-  const pacotes = traduzir(PACOTES);
-  const valores = traduzir(VALORES);
-  const fimDeAno = traduzir(FIM_DE_ANO);
+  const reception = translate(RECEPTION_FAQ);
+  const packages = translate(PACKAGES);
+  const values = translate(VALUES);
+  const endOfYear = translate(END_OF_YEAR);
 
-  // trechos como o indexador os monta (pedacosDeFaq / pedacosDeDocumento)
-  const trechosDeFaq = (pares: { q: string; a: string }[]) =>
-    pares.flatMap((p) =>
+  const faqSegments = (pairs: { q: string; a: string }[]) =>
+    pairs.flatMap((p) =>
       chunkText(`Pergunta: ${p.q}\nResposta: ${p.a}`).map((content) => ({ content, metadata: { source_type: "faq", pergunta: p.q } })),
     );
-  const trechosDoPreparo = chunkText(textoDoPreparo.trim(), { maxChars: 1600, overlapChars: 200 }).map((content) => ({
+  const preparationSegments = chunkText(preparationText.trim(), { maxChars: 1600, overlapChars: 200 }).map((content) => ({
     content,
-    metadata: { source_type: "documento", arquivo: ARQUIVO_DO_PREPARO, extensao: "md" },
+    metadata: { source_type: "documento", arquivo: PREPARATION_FILE, extensao: "md" },
   }));
 
-  type Pronto = { n: number; trechos: { content: string; metadata: Record<string, unknown> }[]; tipo: string; preparadoHa: number };
-  const PRONTOS: Pronto[] = [
-    { n: 1, trechos: trechosDeFaq(recepcao), tipo: "faq", preparadoHa: 9 * DIAS },
-    { n: 2, trechos: trechosDoPreparo, tipo: "documento", preparadoHa: 12 * DIAS },
-    { n: 5, trechos: trechosDeFaq(fimDeAno), tipo: "faq", preparadoHa: 300 * DIAS },
+  type Ready = { n: number; trechos: { content: string; metadata: Record<string, unknown> }[]; tipo: string; preparadoHa: number };
+  const READY: Ready[] = [
+    { n: 1, trechos: faqSegments(reception), tipo: "faq", preparadoHa: 9 * DAYS },
+    { n: 2, trechos: preparationSegments, tipo: "documento", preparadoHa: 12 * DAYS },
+    { n: 5, trechos: faqSegments(endOfYear), tipo: "faq", preparadoHa: 300 * DAYS },
   ];
-  const hashDe = (p: Pronto) => computeContentHash(p.trechos.map((t) => t.content).join("\n---\n"));
-  const pronto = (n: number) => PRONTOS.find((p) => p.n === n)!;
+  const hashOf = (p: Ready) => computeContentHash(p.trechos.map((t) => t.content).join("\n---\n"));
+  const ready = (n: number) => READY.find((p) => p.n === n)!;
 
-  const FONTES = [
+  const SOURCES = [
     {
-      n: 1, name: demo("Perguntas frequentes da recepção"), source_type: "faq", criadoHa: 9 * DIAS,
+      n: 1, name: demo("Perguntas frequentes da recepção"), source_type: "faq", criadoHa: 9 * DAYS,
       status: "ready", is_active: true, source_metadata: {},
-      last_index_status: "success", last_index_error: null, last_indexed_at: ha(9 * DIAS - 1),
-      chunks_count: pronto(1).trechos.length, content_hash: hashDe(pronto(1)),
+      last_index_status: "success", last_index_error: null, last_indexed_at: ha(9 * DAYS - 1),
+      chunks_count: ready(1).trechos.length, content_hash: hashOf(ready(1)),
     },
     {
-      n: 2, name: demo("Preparo para exames"), source_type: "documento", criadoHa: 12 * DIAS,
-      status: "ready", is_active: true, source_metadata: { blob_path: caminhoDoPreparo, ext: "md", origem: "texto_colado" },
-      last_index_status: "success", last_index_error: null, last_indexed_at: ha(12 * DIAS - 1),
-      chunks_count: pronto(2).trechos.length, content_hash: hashDe(pronto(2)),
+      n: 2, name: demo("Preparo para exames"), source_type: "documento", criadoHa: 12 * DAYS,
+      status: "ready", is_active: true, source_metadata: { blob_path: preparationPath, ext: "md", origem: "texto_colado" },
+      last_index_status: "success", last_index_error: null, last_indexed_at: ha(12 * DAYS - 1),
+      chunks_count: ready(2).trechos.length, content_hash: hashOf(ready(2)),
     },
     {
-      n: 3, name: demo("Pacotes de fisioterapia e pilates"), source_type: "faq", criadoHa: 4 * DIAS,
+      n: 3, name: demo("Pacotes de fisioterapia e pilates"), source_type: "faq", criadoHa: 4 * DAYS,
       status: "ready", is_active: true, source_metadata: {},
-      last_index_status: "failed", last_index_error: `embedding falhou no lote 0-3: ${RECUSA_DA_OPENAI}`, last_indexed_at: null,
+      last_index_status: "failed", last_index_error: `embedding falhou no lote 0-3: ${OPENAI_REFUSAL}`, last_indexed_at: null,
       chunks_count: 0, content_hash: null,
     },
     {
       n: 4, name: demo("Valores das consultas particulares"), source_type: "faq", criadoHa: 26 * 60,
       status: "ready", is_active: true, source_metadata: {},
-      last_index_status: "sem_credencial", last_index_error: MOTIVO_SEM_CHAVE, last_indexed_at: null,
+      last_index_status: "sem_credencial", last_index_error: MISSING_KEY_REASON, last_indexed_at: null,
       chunks_count: 0, content_hash: null,
     },
     {
-      n: 5, name: demo("Horários de fim de ano 2025"), source_type: "faq", criadoHa: 300 * DIAS,
+      n: 5, name: demo("Horários de fim de ano 2025"), source_type: "faq", criadoHa: 300 * DAYS,
       status: "archived", is_active: false, source_metadata: {},
-      last_index_status: "success", last_index_error: null, last_indexed_at: ha(300 * DIAS - 1),
-      chunks_count: pronto(5).trechos.length, content_hash: hashDe(pronto(5)),
+      last_index_status: "success", last_index_error: null, last_indexed_at: ha(300 * DAYS - 1),
+      chunks_count: ready(5).trechos.length, content_hash: hashOf(ready(5)),
     },
   ];
 
   semErro(
     await db.from("ai_knowledge_sources").insert(
-      FONTES.map(({ n, criadoHa, ...f }) => ({
+      SOURCES.map(({ n, criadoHa: createdAgo, ...f }) => ({
         ...f,
-        id: fonteId(n),
+        id: sourceId(n),
         organization_id: org,
-        agent_id: null, // o diálogo da tela não manda agente: o material é da organização
-        ingested_at: ha(criadoHa),
-        created_at: ha(criadoHa),
-        // o arquivado mudou depois de criado; os outros, quando o indexador os marcou
-        updated_at: n === 5 ? ha(40 * DIAS) : ha(Math.max(criadoHa - 2, 0)),
+        agent_id: null,
+        ingested_at: ha(createdAgo),
+        created_at: ha(createdAgo),
+        updated_at: n === 5 ? ha(40 * DAYS) : ha(Math.max(createdAgo - 2, 0)),
       })),
     ),
     "materiais",
   );
 
-  // ---------- pares de pergunta e resposta (ai_faq_items), na ordem cadastrada ----------
   let nItem = 0;
-  const itens = (
+  const items = (
     [
-      [1, recepcao, 9 * DIAS],
-      [3, pacotes, 4 * DIAS],
-      [4, valores, 26 * 60],
-      [5, fimDeAno, 300 * DIAS],
+      [1, reception, 9 * DAYS],
+      [3, packages, 4 * DAYS],
+      [4, values, 26 * 60],
+      [5, endOfYear, 300 * DAYS],
     ] as const
-  ).flatMap(([n, pares, criadoHa]) =>
-    pares.map((p, position) => ({
+  ).flatMap(([n, pairs, createdAgo]) =>
+    pairs.map((p, position) => ({
       id: itemId(++nItem),
       organization_id: org,
-      knowledge_source_id: fonteId(n),
+      knowledge_source_id: sourceId(n),
       question: p.q,
       answer: p.a,
       tags: [],
-      locale: "pt-BR", // o padrão do POST /api/v1/ai/knowledge/sources
+      locale: "pt-BR",
       position,
-      created_at: ha(criadoHa),
-      updated_at: ha(criadoHa),
+      created_at: ha(createdAgo),
+      updated_at: ha(createdAgo),
     })),
   );
-  semErro(await db.from("ai_faq_items").insert(itens), "perguntas e respostas");
+  semErro(await db.from("ai_faq_items").insert(items), "perguntas e respostas");
 
-  // ---------- versões de índice: as prontas ativas, a recusada como falha ----------
   semErro(
     await db.from("ai_knowledge_versions").insert([
-      ...PRONTOS.map((p) => ({
-        id: versaoId(p.n),
+      ...READY.map((p) => ({
+        id: versionId(p.n),
         organization_id: org,
         agent_id: null,
-        knowledge_source_id: fonteId(p.n),
+        knowledge_source_id: sourceId(p.n),
         version_number: 1,
         description: `Indexação de ${p.tipo}`,
         status: "ready",
         is_active: true,
         total_chunks: p.trechos.length,
-        embedding_model: MODELO,
+        embedding_model: TEMPLATE,
         embedding_dims: 1536,
         created_at: ha(p.preparadoHa),
         indexed_at: ha(p.preparadoHa - 1),
         activated_at: ha(p.preparadoHa - 1),
       })),
       {
-        id: versaoId(3),
+        id: versionId(3),
         organization_id: org,
         agent_id: null,
-        knowledge_source_id: fonteId(3),
+        knowledge_source_id: sourceId(3),
         version_number: 1,
         description: "Indexação de faq",
         status: "failed",
         is_active: false,
         total_chunks: 0,
-        embedding_model: MODELO,
+        embedding_model: TEMPLATE,
         embedding_dims: 1536,
-        error_message: `embed@lote 0-3: ${RECUSA_DA_OPENAI}`,
-        created_at: ha(4 * DIAS - 1),
+        error_message: `embed@lote 0-3: ${OPENAI_REFUSAL}`,
+        created_at: ha(4 * DAYS - 1),
       },
     ]),
     "versões de índice",
   );
 
-  // ---------- trechos (ai_chunks) das versões ativas ----------
-  let nTrecho = 0;
-  const trechos = PRONTOS.flatMap((p) =>
+  let nSegment = 0;
+  const segments = READY.flatMap((p) =>
     p.trechos.map((t, position) => ({
-      id: trechoId(++nTrecho),
+      id: segmentId(++nSegment),
       organization_id: org,
-      kb_version_id: versaoId(p.n),
-      knowledge_source_id: fonteId(p.n),
+      kb_version_id: versionId(p.n),
+      knowledge_source_id: sourceId(p.n),
       position,
       content: t.content,
       content_hash: computeContentHash(t.content),
       token_count: Math.ceil(t.content.length / 4),
-      embedding: vetor(t.content),
+      embedding: vector(t.content),
       metadata: t.metadata,
       created_at: ha(p.preparadoHa - 1),
     })),
   );
-  semErro(await db.from("ai_chunks").insert(trechos), "trechos");
+  semErro(await db.from("ai_chunks").insert(segments), "trechos");
 
-  for (const p of PRONTOS)
+  for (const p of READY)
     semErro(
-      await db.from("ai_knowledge_sources").update({ active_kb_version_id: versaoId(p.n) }).eq("organization_id", org).eq("id", fonteId(p.n)),
+      await db.from("ai_knowledge_sources").update({ active_kb_version_id: versionId(p.n) }).eq("organization_id", org).eq("id", sourceId(p.n)),
       "versão ativa",
     );
 }

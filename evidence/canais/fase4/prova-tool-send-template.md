@@ -1,6 +1,6 @@
-# A tool `send_template` fecha o ciclo — e o que nela NÃO tem cobertura
+# The `send_template` tool closes the cycle — and what is NOT covered in it
 
-Fase 4, Task 5. O caminho completo, do veto até o template saindo:
+Phase 4, Task 5. The full path, from the veto to the exiting template:
 
 ```
 gate messaging_window veta texto livre
@@ -13,41 +13,41 @@ gate messaging_window veta texto livre
               → sendTemplateForSession → sendTemplate → Graph API
 ```
 
-## Duas decisões que evitam bypass
+## Two decisions that avoid bypass
 
-1. **O `body` da cadeia é o template RENDERIZADO**, não o nome dele. Os gates de
-   promessa, spinning e disclosure avaliam exatamente o que o contato vai ler — sem
-   isso, "usar template" seria a forma de a IA prometer o que a tabela proíbe.
-2. **`isTemplate` vive dentro de `messagingWindow`**, não num campo de topo do
-   contexto. Um `ctx.isTemplate` global convidaria outros gates a consultá-lo, e o
-   bypass voltaria pela porta dos fundos. Há teste assertando que o topo do contexto
-   não tem esse campo.
+1. **The `body` in the string is the RENDERED** template, not its name. The gates of
+promise, spinning and disclosure evaluate exactly what the contact will read — without
+Therefore, "using template" would be the AI's way of promising what the table prohibits.
+2. **`isTemplate` lives within `messagingWindow`**, not in a top field of the
+context. A global `ctx.isTemplate` would invite other gates to query it, and the
+bypass would come back through the back door. There is a test asserting that the top of the context
+does not have this field.
 
-## Idempotência: a chave continua sendo o texto
+## Idempotency: the key remains the text
 
-O `body` renderizado é o que entra no hash de idempotência do ledger `(job_id, seq)`.
-Trocar a chave por "nome do template" faria dois envios com **valores diferentes**
-colidirem, e o segundo viraria `already_sent` sem ter saído — mensagem perdida em
-silêncio, no caminho que mais custa.
+The rendered `body` is what goes into the idempotency hash of the `(job_id, seq)` ledger.
+Changing the key to "template name" would make two sends with **different values**
+collide, and the second would become `already_sent` without having left — message lost in
+silence, on the path that costs the most.
 
-## ⚠️ O que NÃO tem cobertura, medido por sabotagem
+## ⚠️ What is NOT covered, measured by sabotage
 
-Removi o gating por capability (`delete rawTools.send_template`) e **nenhum teste
-vermelheceu**. O fio dentro de `lib/agent-engine/agent/inbound-turn.ts` não é
+I removed gating by capability (`delete rawTools.send_template`) and **no tests
+reddened**. The wire inside `lib/agent-engine/agent/inbound-turn.ts` is not
 coberto.
 
-O que **está** testado:
-- a decisão (`capabilitiesOf(provider).requiresTemplates`) — matriz de capabilities
-- o gate e o reconhecimento de template — 10 casos
-- a renderização — 6 casos
-- a tradução do desfecho — 6 casos
-- `sendTemplate` — 8 casos + envio real
-- o handler com `type: template` — 13 casos + 2 sabotagens
-- o adapter Meta — 12 casos + envio real
+What **is** tested:
+- a decision (`capabilitiesOf(provider).requiresTemplates`) — capabilities matrix
+- gate and template recognition — 10 cases
+- a rendering — 6 cases
+- the translation of the outcome — 6 cases
+- `sendTemplate` — 8 cases + actual shipping
+- the handler with `type: template` — 13 cases + 2 sabotages
+- o adapter Meta — 12 cases + actual shipping
 
-O que **não** está: a montagem da tool no turno e o gating. Testá-los exige um turno
-completo (pool, LLM, job), que é por que os testes daquele arquivo vivem em
-`tests/invariants/` com Postgres real.
+What **isn't**: assembling the tool in turn and gating. Testing them requires a turn
+complete (pool, LLM, job), which is why the tests in that file live in
+`tests/invariants/` with real Postgres.
 
-Declarado em vez de escondido. Sabotagem que passa verde é a única forma de descobrir
-que uma linha não tem quem a vigie — e é dívida nomeada, não lacuna anônima.
+Declared rather than hidden. Sabotage that goes green is the only way to find out
+that a line has no one watching it — and it is a named debt, not an anonymous gap.

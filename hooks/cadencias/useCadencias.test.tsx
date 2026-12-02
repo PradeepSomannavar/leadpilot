@@ -6,13 +6,13 @@ const t = (s: string) => s;
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => t }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 const row = { id: "cad-1", name: "Confirmed", status: "ativa", configuracao: configuracaoPadrao(), passos: [], versao: 1, created_at: "2026-10-26T00:00:00Z", updated_at: "2026-10-26T00:00:00Z" };
-const resposta = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status });
+const response = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status });
 const http = vi.fn<typeof fetch>();
 beforeEach(() => { http.mockReset(); vi.stubGlobal("fetch", http); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-describe("ações de cadências preservam estado confirmado", () => {
-  it("editar nome ativo não bloqueia a pausa e a resposta confirma o estado", async () => {
-    http.mockResolvedValueOnce(resposta(row)).mockResolvedValueOnce(resposta({ ...row, status: "pausada", name: "Nome do servidor" }));
+describe("cadence actions preserve confirmed state", () => {
+  it("editing an active name does not block pausing and the response confirms the state", async () => {
+    http.mockResolvedValueOnce(response(row)).mockResolvedValueOnce(response({ ...row, status: "pausada", name: "Nome do servidor" }));
     const h = renderHook(() => useCadencia(row.id));
     await waitFor(() => expect(h.result.current.cadencia).not.toBeNull());
     await act(async () => { expect(await h.result.current.salvar({ ...h.result.current.cadencia!, nome: "Inválido enquanto ativa" })).toBe(false); });
@@ -21,37 +21,37 @@ describe("ações de cadências preservam estado confirmado", () => {
     expect(JSON.parse(String(http.mock.calls[1]![1]!.body))).toEqual({ status: "pausada" });
     expect(h.result.current.cadencia).toMatchObject({ nome: "Nome do servidor", status: "pausada" });
   });
-  it("bloqueia conteúdo e dupla transição enquanto a pausa aguarda a rede", async () => {
-    let responder!: (r: Response) => void;
-    http.mockResolvedValueOnce(resposta(row)).mockImplementationOnce(() => new Promise((resolve) => { responder = resolve; }));
+  it("blocks content and duplicate transitions while pausing waits for the network", async () => {
+    let respond!: (r: Response) => void;
+    http.mockResolvedValueOnce(response(row)).mockImplementationOnce(() => new Promise((resolve) => { respond = resolve; }));
     const h = renderHook(() => useCadencia(row.id));
     await waitFor(() => expect(h.result.current.carregando).toBe(false));
-    let pausa!: Promise<boolean>;
-    act(() => { pausa = h.result.current.salvar({ ...h.result.current.cadencia!, status: "pausada" }); });
+    let pause!: Promise<boolean>;
+    act(() => { pause = h.result.current.salvar({ ...h.result.current.cadencia!, status: "pausada" }); });
     await waitFor(() => expect(h.result.current.mudandoStatus).toBe(true));
     await act(async () => { expect(await h.result.current.salvar({ ...h.result.current.cadencia!, nome: "Tardio" })).toBe(false); });
     await act(async () => { expect(await h.result.current.salvar({ ...h.result.current.cadencia!, status: "pausada" })).toBe(false); });
-    await act(async () => { responder(resposta({ ...row, status: "pausada" })); expect(await pausa).toBe(true); });
+    await act(async () => { respond(response({ ...row, status: "pausada" })); expect(await pause).toBe(true); });
     expect(http).toHaveBeenCalledTimes(2); expect(h.result.current.mudandoStatus).toBe(false);
   });
-  it("ativar espera o último conteúdo confirmado e preserva a resposta real", async () => {
-    let responder!: (r: Response) => void;
-    http.mockResolvedValueOnce(resposta({ ...row, status: "rascunho" }))
-      .mockImplementationOnce(() => new Promise((resolve) => { responder = resolve; }))
-      .mockResolvedValueOnce(resposta({ ...row, status: "ativa", name: "Editado" }));
+  it("activation waits for the last confirmed content and preserves the real response", async () => {
+    let respond!: (r: Response) => void;
+    http.mockResolvedValueOnce(response({ ...row, status: "rascunho" }))
+      .mockImplementationOnce(() => new Promise((resolve) => { respond = resolve; }))
+      .mockResolvedValueOnce(response({ ...row, status: "ativa", name: "Editado" }));
     const h = renderHook(() => useCadencia(row.id));
     await waitFor(() => expect(h.result.current.carregando).toBe(false));
     await act(async () => { await h.result.current.salvar({ ...h.result.current.cadencia!, nome: "Editado" }); });
-    let ativacao!: Promise<boolean>;
-    act(() => { ativacao = h.result.current.salvar({ ...h.result.current.cadencia!, status: "ativa" }); });
+    let activation!: Promise<boolean>;
+    act(() => { activation = h.result.current.salvar({ ...h.result.current.cadencia!, status: "ativa" }); });
     await waitFor(() => expect(http).toHaveBeenCalledTimes(2));
     expect(JSON.parse(String(http.mock.calls[1]![1]!.body))).toEqual({ name: "Editado" });
-    await act(async () => { responder(resposta({ ...row, status: "rascunho", name: "Editado" })); expect(await ativacao).toBe(true); });
+    await act(async () => { respond(response({ ...row, status: "rascunho", name: "Editado" })); expect(await activation).toBe(true); });
     expect(JSON.parse(String(http.mock.calls[2]![1]!.body))).toEqual({ status: "ativa" });
     expect(h.result.current.cadencia?.nome).toBe("Editado");
   });
 });
-it("lista consome cursor, mantém páginas anteriores no erro e permite nova tentativa", async () => {
+it("the list consumes cursors, retains previous pages on error, and allows retry", async () => {
   http.mockResolvedValueOnce(new Response(JSON.stringify({ data: [row], meta: { cursor: "pagina-2" } })))
     .mockResolvedValueOnce(new Response("falhou", { status: 500 }))
     .mockResolvedValueOnce(new Response(JSON.stringify({ data: [{ ...row, id: "cad-2" }], meta: { cursor: null } })));

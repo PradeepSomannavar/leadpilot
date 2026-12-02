@@ -20,7 +20,7 @@ const NOW = new Date("2026-11-07T12:00:00Z");
 const config = routingConfigSchema.parse({ mode: "round_robin", max_retries: 5, backoff_seconds: 60 });
 const ANA: RoutingCandidate = { userId: "ana", currentLoad: 0, lastAssignedAt: null };
 
-const conversa = (over: Partial<ConversaParaQualificar> = {}): ConversaParaQualificar => ({
+const conversation = (over: Partial<ConversaParaQualificar> = {}): ConversaParaQualificar => ({
   channel_session_id: "sessao-1",
   active_ai_agent_id: null,
   bot_silenced_until: null,
@@ -29,65 +29,65 @@ const conversa = (over: Partial<ConversaParaQualificar> = {}): ConversaParaQuali
   ...over,
 });
 
-const ATE = "2026-11-07T13:00:00.000Z";
+const UNTIL = "2026-11-07T13:00:00.000Z";
 const base = { alreadyAssigned: false, eligibles: [ANA], config, attempts: 0, now: NOW };
 
-describe("decideRouting — a espera pela IA é opção, e não vence o destino do número (#3966)", () => {
-  it("LIGADA: rodízio com elegível guarda o pedido até o prazo, sem distribuir", () => {
-    expect(decideRouting({ ...base, mode: "round_robin", esperaPelaIAAte: ATE })).toEqual({
+describe("decideRouting — waiting for the AI is an option, and does not defeat the destination of the number (#3966)", () => {
+  it("ON: eligible rotation keeps the order until the deadline, without distributing", () => {
+    expect(decideRouting({ ...base, mode: "round_robin", esperaPelaIAAte: UNTIL })).toEqual({
       kind: "wait_ai",
-      nextAttemptAt: ATE,
+      nextAttemptAt: UNTIL,
     });
   });
 
-  it("LIGADA: menor carga também espera", () => {
-    expect(decideRouting({ ...base, mode: "load", esperaPelaIAAte: ATE })).toEqual({
+  it("ON: lower load also waiting", () => {
+    expect(decideRouting({ ...base, mode: "load", esperaPelaIAAte: UNTIL })).toEqual({
       kind: "wait_ai",
-      nextAttemptAt: ATE,
+      nextAttemptAt: UNTIL,
     });
   });
 
-  it("⭐ DESLIGADA (ausente ou nula): a decisão é a de sempre, modo a modo", () => {
+  it("⭐ OFF (absent or null): the decision is as usual, mode by mode", () => {
     for (const mode of ["round_robin", "load", "manual", "telefone"]) {
       for (const defaultAssigneeUserId of [null, "bruno"]) {
-        const deSempre = decideRouting({ ...base, mode, defaultAssigneeUserId });
-        expect(decideRouting({ ...base, mode, defaultAssigneeUserId, esperaPelaIAAte: null })).toEqual(deSempre);
+        const ofAlways = decideRouting({ ...base, mode, defaultAssigneeUserId });
+        expect(decideRouting({ ...base, mode, defaultAssigneeUserId, esperaPelaIAAte: null })).toEqual(ofAlways);
       }
     }
     expect(decideRouting({ ...base, mode: "round_robin" })).toEqual({ kind: "assign", userId: "ana" });
     expect(decideRouting({ ...base, mode: "round_robin", eligibles: [] }).kind).toBe("requeue");
   });
 
-  it("⭐ o destino padrão do NÚMERO não espera: com a opção ligada, entrega como na main (#2331)", () => {
+  it("⭐ NUMBER's default destination does not wait: with the option turned on, delivery as in main (#2331)", () => {
     for (const mode of ["manual", "round_robin", "load"]) {
-      const comEspera = decideRouting({ ...base, mode, defaultAssigneeUserId: "bruno", esperaPelaIAAte: ATE });
-      expect(comEspera).toEqual({ kind: "assign", userId: "bruno" });
-      expect(comEspera).toEqual(decideRouting({ ...base, mode, defaultAssigneeUserId: "bruno" }));
+      const withWait = decideRouting({ ...base, mode, defaultAssigneeUserId: "bruno", esperaPelaIAAte: UNTIL });
+      expect(withWait).toEqual({ kind: "assign", userId: "bruno" });
+      expect(withWait).toEqual(decideRouting({ ...base, mode, defaultAssigneeUserId: "bruno" }));
     }
   });
 
-  it("modo manual não espera: onde não há distribuição automática não há o que adiar", () => {
-    expect(decideRouting({ ...base, mode: "manual", esperaPelaIAAte: ATE })).toEqual({
+  it("manual mode does not wait: where there is no automatic distribution there is nothing to postpone", () => {
+    expect(decideRouting({ ...base, mode: "manual", esperaPelaIAAte: UNTIL })).toEqual({
       kind: "skip",
       reason: "manual_mode",
     });
   });
 
-  it("o caso que não pede humano continua vencendo — é dele a palavra final", () => {
+  it("the case that doesn't ask for humans continues to win - his has the final say", () => {
     expect(
-      decideRouting({ ...base, mode: "round_robin", motivoDoCaso: "caso_aguardando_cliente", esperaPelaIAAte: ATE }),
+      decideRouting({ ...base, mode: "round_robin", motivoDoCaso: "caso_aguardando_cliente", esperaPelaIAAte: UNTIL }),
     ).toEqual({ kind: "skip", reason: "caso_aguardando_cliente" });
   });
 
-  it("conversa que já tem dono não espera nem é reatribuída", () => {
+  it("conversation that already has an owner does not wait or be reassigned", () => {
     expect(
-      decideRouting({ ...base, mode: "round_robin", alreadyAssigned: true, esperaPelaIAAte: ATE }),
+      decideRouting({ ...base, mode: "round_robin", alreadyAssigned: true, esperaPelaIAAte: UNTIL }),
     ).toEqual({ kind: "skip", reason: "already_assigned" });
   });
 });
 
-describe("prazoDaEspera — o prazo máximo, contado de quando a espera começou", () => {
-  it("primeira vez: começa agora e vence daqui a N minutos", () => {
+describe("WaitingTerm — the maximum period, counting from when the wait started", () => {
+  it("first time: start now and expire in N minutes", () => {
     expect(prazoDaEspera(null, NOW, 60)).toEqual({
       desde: "2026-11-07T12:00:00.000Z",
       ate: "2026-11-07T13:00:00.000Z",
@@ -96,20 +96,20 @@ describe("prazoDaEspera — o prazo máximo, contado de quando a espera começou
     });
   });
 
-  it("não reinicia: a marca antiga manda, e o prazo vence no minuto exato", () => {
-    const marca = { desde: "2026-11-07T11:00:00.000Z" };
-    expect(prazoDaEspera(marca, new Date("2026-11-07T11:59:59Z"), 60).vencida).toBe(false);
-    expect(prazoDaEspera(marca, NOW, 60)).toMatchObject({ ate: "2026-11-07T12:00:00.000Z", vencida: true, avisada: false });
+  it("does not restart: the old brand rules, and the deadline expires at the exact minute", () => {
+    const brand = { desde: "2026-11-07T11:00:00.000Z" };
+    expect(prazoDaEspera(brand, new Date("2026-11-07T11:59:59Z"), 60).vencida).toBe(false);
+    expect(prazoDaEspera(brand, NOW, 60)).toMatchObject({ ate: "2026-11-07T12:00:00.000Z", vencida: true, avisada: false });
   });
 
-  it("o aviso já dado é lembrado — não se repete a cada nova tentativa", () => {
+  it("the warning already given is remembered — it is not repeated with each new attempt", () => {
     expect(prazoDaEspera({ desde: "2026-11-07T10:00:00.000Z", avisada: true }, NOW, 60)).toMatchObject({
       vencida: true,
       avisada: true,
     });
   });
 
-  it("lerEsperaPelaIA não confia na forma do metadata", () => {
+  it("readWaitForAI does not trust the shape of the metadata", () => {
     expect(lerEsperaPelaIA(null)).toBeNull();
     expect(lerEsperaPelaIA({})).toBeNull();
     expect(lerEsperaPelaIA({ espera_pela_ia: null })).toBeNull();
@@ -125,48 +125,48 @@ describe("prazoDaEspera — o prazo máximo, contado de quando a espera começou
   });
 });
 
-describe("a borda: o prazo da espera no corpo da regra do número", () => {
-  const corpo = { channel_session_id: "20000000-0000-4000-8000-000000000002", user_ids: [] };
+describe("the edge: the waiting period in the body of the number rule", () => {
+  const body = { channel_session_id: "20000000-0000-4000-8000-000000000002", user_ids: [] };
 
-  it("omitido fica omitido — um cliente antigo não desliga a espera por omissão", () => {
-    expect(channelRoutingPatchSchema.parse(corpo).ai_wait_minutes).toBeUndefined();
+  it("omitted stays omitted — an old customer does not turn off wait by default", () => {
+    expect(channelRoutingPatchSchema.parse(body).ai_wait_minutes).toBeUndefined();
   });
 
-  it("nulo desliga; dentro da faixa liga; fora da faixa é recusado", () => {
-    expect(channelRoutingPatchSchema.parse({ ...corpo, ai_wait_minutes: null }).ai_wait_minutes).toBeNull();
+  it("null turns off; within the league range; out of range is refused", () => {
+    expect(channelRoutingPatchSchema.parse({ ...body, ai_wait_minutes: null }).ai_wait_minutes).toBeNull();
     for (const ok of [ESPERA_PELA_IA_MIN_MINUTOS, 1440, ESPERA_PELA_IA_MAX_MINUTOS]) {
-      expect(channelRoutingPatchSchema.parse({ ...corpo, ai_wait_minutes: ok }).ai_wait_minutes).toBe(ok);
+      expect(channelRoutingPatchSchema.parse({ ...body, ai_wait_minutes: ok }).ai_wait_minutes).toBe(ok);
     }
-    for (const ruim of [0, ESPERA_PELA_IA_MIN_MINUTOS - 1, ESPERA_PELA_IA_MAX_MINUTOS + 1, 60.5, "60"]) {
-      expect(channelRoutingPatchSchema.safeParse({ ...corpo, ai_wait_minutes: ruim }).success).toBe(false);
+    for (const bad of [0, ESPERA_PELA_IA_MIN_MINUTOS - 1, ESPERA_PELA_IA_MAX_MINUTOS + 1, 60.5, "60"]) {
+      expect(channelRoutingPatchSchema.safeParse({ ...body, ai_wait_minutes: bad }).success).toBe(false);
     }
   });
 });
 
-describe("qualificacaoEmCurso — as quatro condições", () => {
-  const fatos = { iaAtendeOCanal: true, passouParaHumano: false, agenteCalado: false, comHumano: false };
+describe("qualificationEmCurso — the four conditions", () => {
+  const facts = { iaAtendeOCanal: true, passouParaHumano: false, agenteCalado: false, comHumano: false };
 
-  it("agente no ar, sem handoff, sem silêncio ⇒ qualificando", () => {
-    expect(qualificacaoEmCurso(fatos)).toBe(true);
+  it("agent on air, no handoff, no silence ⇒ qualifying", () => {
+    expect(qualificacaoEmCurso(facts)).toBe(true);
   });
 
-  it("sem agente atendendo o número ⇒ distribui (quem nunca teve IA não espera)", () => {
-    expect(qualificacaoEmCurso({ ...fatos, iaAtendeOCanal: false })).toBe(false);
+  it("without an agent answering the number ⇒ distributes (those who have never had an AI don't wait)", () => {
+    expect(qualificacaoEmCurso({ ...facts, iaAtendeOCanal: false })).toBe(false);
   });
 
-  it("handoff gravado ⇒ a qualificação terminou e a conversa entra na fila", () => {
-    expect(qualificacaoEmCurso({ ...fatos, passouParaHumano: true })).toBe(false);
+  it("recorded handoff ⇒ qualification has ended and the conversation is queued", () => {
+    expect(qualificacaoEmCurso({ ...facts, passouParaHumano: true })).toBe(false);
   });
 
-  it("agente calado (pausa manual) não é qualificação em curso", () => {
-    expect(qualificacaoEmCurso({ ...fatos, agenteCalado: true })).toBe(false);
+  it("silent agent (manual pause) is not an ongoing qualification", () => {
+    expect(qualificacaoEmCurso({ ...facts, agenteCalado: true })).toBe(false);
   });
 
-  it("conversa com humano não é assunto da IA", () => {
-    expect(qualificacaoEmCurso({ ...fatos, comHumano: true })).toBe(false);
+  it("conversation with a human is not an AI concern", () => {
+    expect(qualificacaoEmCurso({ ...facts, comHumano: true })).toBe(false);
   });
 
-  it("silenciadoAgora: passado não cala, futuro cala, lixo não cala", () => {
+  it("silencedNow: past is not silent, future is silent, trash is not silent", () => {
     expect(silenciadoAgora(null, NOW)).toBe(false);
     expect(silenciadoAgora("2026-11-07T11:59:59Z", NOW)).toBe(false);
     expect(silenciadoAgora("2026-11-07T12:00:01Z", NOW)).toBe(true);
@@ -175,33 +175,33 @@ describe("qualificacaoEmCurso — as quatro condições", () => {
   });
 });
 
-/** Fake mínimo do client: responde por tabela e registra as leituras. */
+
 function fakeClient(
-  tabelas: Record<string, Array<Record<string, unknown>> | Error>,
-  lidas: string[] = [],
+  tables: Record<string, Array<Record<string, unknown>> | Error>,
+  read: string[] = [],
 ) {
-  const from = (tabela: string) => {
-    lidas.push(tabela);
-    const resultado = tabelas[tabela] ?? [];
-    const filtros: Array<[string, unknown]> = [];
+  const from = (table: string) => {
+    read.push(table);
+    const result = tables[table] ?? [];
+    const filters: Array<[string, unknown]> = [];
     const q = {
       select: () => q,
       eq: (k: string, v: unknown) => {
-        filtros.push([k, v]);
+        filters.push([k, v]);
         return q;
       },
       is: (k: string, v: unknown) => {
-        filtros.push([k, v]);
+        filters.push([k, v]);
         return q;
       },
       then: (resolve: (r: { data: unknown; error: unknown }) => unknown, reject?: (e: unknown) => unknown) => {
-        if (resultado instanceof Error) {
-          return Promise.resolve({ data: null, error: { message: resultado.message } }).then(resolve, reject);
+        if (result instanceof Error) {
+          return Promise.resolve({ data: null, error: { message: result.message } }).then(resolve, reject);
         }
-        const linhas = resultado.filter((linha) =>
-          filtros.every(([k, v]) => (v === null ? linha[k] === null : linha[k] === v)),
+        const rows = result.filter((row) =>
+          filters.every(([k, v]) => (v === null ? row[k] === null : row[k] === v)),
         );
-        return Promise.resolve({ data: linhas, error: null }).then(resolve, reject);
+        return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
       },
     };
     return q;
@@ -209,7 +209,7 @@ function fakeClient(
   return { from } as never;
 }
 
-const AGENTE = {
+const AGENT = {
   id: "agente-1",
   organization_id: "org-1",
   kind: "rag_bot",
@@ -220,49 +220,49 @@ const AGENTE = {
   priority: 0,
   created_at: "2026-01-01T00:00:00Z",
 };
-const VERSAO = { id: "versao-1", organization_id: "org-1", channel_session_id: "sessao-1" };
+const VERSION = { id: "versao-1", organization_id: "org-1", channel_session_id: "sessao-1" };
 
-describe("lerQualificacaoDaIA — a leitura que alimenta a decisão", () => {
-  it("agente publicado no número, conversa sem handoff ⇒ qualificando", async () => {
-    const client = fakeClient({ ai_agents: [AGENTE], ai_agent_versions: [VERSAO] });
-    await expect(lerQualificacaoDaIA(client, "org-1", conversa(), NOW)).resolves.toBe(true);
+describe("readQualificacaoDaIA — the reading that feeds the decision", () => {
+  it("agent published in the number, conversation without handoff ⇒ qualifying", async () => {
+    const client = fakeClient({ ai_agents: [AGENT], ai_agent_versions: [VERSION] });
+    await expect(lerQualificacaoDaIA(client, "org-1", conversation(), NOW)).resolves.toBe(true);
   });
 
-  it("⭐ nenhum agente na organização ⇒ distribui no nascimento", async () => {
+  it("⭐ no agent in the organization ⇒ distributes at birth", async () => {
     const client = fakeClient({ ai_agents: [], ai_agent_versions: [] });
-    await expect(lerQualificacaoDaIA(client, "org-1", conversa(), NOW)).resolves.toBe(false);
+    await expect(lerQualificacaoDaIA(client, "org-1", conversation(), NOW)).resolves.toBe(false);
   });
 
-  it("agente pausado não conta como IA atendendo", async () => {
+  it("paused agent does not count as AI answering", async () => {
     const client = fakeClient({
-      ai_agents: [{ ...AGENTE, paused_at: "2026-11-01T00:00:00Z" }],
-      ai_agent_versions: [VERSAO],
+      ai_agents: [{ ...AGENT, paused_at: "2026-11-01T00:00:00Z" }],
+      ai_agent_versions: [VERSION],
     });
-    await expect(lerQualificacaoDaIA(client, "org-1", conversa(), NOW)).resolves.toBe(false);
+    await expect(lerQualificacaoDaIA(client, "org-1", conversation(), NOW)).resolves.toBe(false);
   });
 
-  it("a conversa que já passou para humano não espera de novo", async () => {
-    const client = fakeClient({ ai_agents: [AGENTE], ai_agent_versions: [VERSAO] });
-    const c = conversa({ last_handoff_at: "2026-11-07T11:00:00Z" });
+  it("the conversation that has already passed to humans does not wait again", async () => {
+    const client = fakeClient({ ai_agents: [AGENT], ai_agent_versions: [VERSION] });
+    const c = conversation({ last_handoff_at: "2026-11-07T11:00:00Z" });
     await expect(lerQualificacaoDaIA(client, "org-1", c, NOW)).resolves.toBe(false);
   });
 
-  it("a conversa silenciada (pausa da IA) vai para a fila", async () => {
-    const client = fakeClient({ ai_agents: [AGENTE], ai_agent_versions: [VERSAO] });
-    const c = conversa({ bot_silenced_until: "2026-11-08T00:00:00Z" });
+  it("the muted conversation (AI pause) goes to the queue", async () => {
+    const client = fakeClient({ ai_agents: [AGENT], ai_agent_versions: [VERSION] });
+    const c = conversation({ bot_silenced_until: "2026-11-08T00:00:00Z" });
     await expect(lerQualificacaoDaIA(client, "org-1", c, NOW)).resolves.toBe(false);
   });
 
-  it("falha de leitura distribui (falha ABERTA) em vez de parar a fila de todos", async () => {
+  it("read failure distributes (OPEN failure) instead of stopping the queue at all", async () => {
     const client = fakeClient({ ai_agents: new Error("banco fora") });
-    await expect(lerQualificacaoDaIA(client, "org-1", conversa(), NOW)).resolves.toBe(false);
+    await expect(lerQualificacaoDaIA(client, "org-1", conversation(), NOW)).resolves.toBe(false);
   });
 
-  it("a régua do motor é a única: dois agentes sem vínculo com o número ⇒ indefinido ⇒ distribui", async () => {
+  it("the engine ruler is the only one: two agents with no link to the number ⇒ undefined ⇒ distribute", async () => {
     const client = fakeClient({
-      ai_agents: [AGENTE, { ...AGENTE, id: "agente-2", published_version_id: "versao-2" }],
+      ai_agents: [AGENT, { ...AGENT, id: "agente-2", published_version_id: "versao-2" }],
       ai_agent_versions: [],
     });
-    await expect(lerQualificacaoDaIA(client, "org-1", conversa(), NOW)).resolves.toBe(false);
+    await expect(lerQualificacaoDaIA(client, "org-1", conversation(), NOW)).resolves.toBe(false);
   });
 });

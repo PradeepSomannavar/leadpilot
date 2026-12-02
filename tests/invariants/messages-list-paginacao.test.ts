@@ -10,22 +10,22 @@ function sqlString(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
 
-/** Divide por vírgulas de TOPO, ignorando as que estão dentro de `and(...)`. */
+
 function splitTopLevel(s: string): string[] {
   const out: string[] = [];
   let depth = 0;
-  let atual = "";
+  let current = "";
   for (const ch of s) {
     if (ch === "(") depth++;
     if (ch === ")") depth--;
     if (ch === "," && depth === 0) {
-      out.push(atual);
-      atual = "";
+      out.push(current);
+      current = "";
       continue;
     }
-    atual += ch;
+    current += ch;
   }
-  if (atual) out.push(atual);
+  if (current) out.push(current);
   return out;
 }
 
@@ -41,8 +41,8 @@ function orNodeToSql(node: string): string {
   const op = n.slice(i + 1, j);
   const val = n.slice(j + 1);
   const sqlOp = { lt: "<", gt: ">", lte: "<=", gte: ">=", eq: "=" }[op];
-  // fail-closed: um operador desconhecido tem que ESTOURAR, nunca virar `true`.
-  // Duplo que "concorda" com o que não entendeu deixa o teste verde e cego.
+
+
   if (!sqlOp) throw new Error(`FakeQuery: operador .or() não suportado: ${op}`);
   return `${col} ${sqlOp} ${sqlString(val)}`;
 }
@@ -102,10 +102,10 @@ class FakeQuery implements PromiseLike<Res> {
     }
   }
 
-  then<T1 = Res, T2 = never>(
-    onfulfilled?: ((v: Res) => T1 | PromiseLike<T1>) | null,
-    onrejected?: ((r: unknown) => T2 | PromiseLike<T2>) | null,
-  ): PromiseLike<T1 | T2> {
+  then<T_1 = Res, T_2 = never>(
+    onfulfilled?: ((v: Res) => T_1 | PromiseLike<T_1>) | null,
+    onrejected?: ((r: unknown) => T_2 | PromiseLike<T_2>) | null,
+  ): PromiseLike<T_1 | T_2> {
     return this.execute().then(onfulfilled, onrejected);
   }
 }
@@ -115,21 +115,21 @@ function fakeAdminClient(): SupabaseClient {
 }
 
 const ORG = "aaaabbbb-1111-4000-8000-000000000001";
-const ORG_VIZINHA = "aaaabbbb-1111-4000-8000-0000000000ff";
+const ORGNEIGHBOR = "aaaabbbb-1111-4000-8000-0000000000ff";
 const CONTACT = "aaaabbbb-2222-4000-8000-000000000001";
-// Contato próprio: `uniq_conversations_1to1_per_contact_session` proíbe duas
-// conversas para o mesmo par (contato, sessão).
-const CONTACT_CURTA = "aaaabbbb-2222-4000-8000-0000000000ff";
+
+
+const CONTACT_SHORT = "aaaabbbb-2222-4000-8000-0000000000ff";
 const SESSION = "aaaabbbb-3333-4000-8000-000000000001";
 const CONV = "aaaabbbb-4444-4000-8000-000000000001";
-const CONV_CURTA = "aaaabbbb-4444-4000-8000-0000000000ff";
+const CONV_SHORT = "aaaabbbb-4444-4000-8000-0000000000ff";
 const USER = "aaaabbbb-5555-4000-8000-000000000001";
-const CURTA_TOTAL = 3;
+const SHORT_TOTAL = 3;
 
 const TOTAL = 64;
 const LIMIT = 50;
-/** As 4 últimas nascem com o MESMO sent_at, atravessando a borda da 1ª página. */
-const EMPATADAS = 4;
+
+const TIED = 4;
 const BASE_MS = Date.parse("2026-08-03T16:00:00.000Z");
 
 function msgId(i: number): string {
@@ -137,12 +137,12 @@ function msgId(i: number): string {
 }
 
 function sentAt(i: number): string {
-  // As EMPATADAS últimas compartilham o instante da primeira delas.
-  const idx = i >= TOTAL - EMPATADAS ? TOTAL - EMPATADAS : i;
+
+  const idx = i >= TOTAL - TIED ? TOTAL - TIED : i;
   return new Date(BASE_MS + idx * 60_000).toISOString();
 }
 
-function corpo(i: number): string {
+function body(i: number): string {
   return `msg-${String(i + 1).padStart(2, "0")}`;
 }
 
@@ -153,27 +153,27 @@ const ctx: HandlerCtx = {
 };
 
 beforeAll(() => {
-  const linhas = Array.from({ length: TOTAL }, (_, i) =>
+  const rows = Array.from({ length: TOTAL }, (_, i) =>
     `('${msgId(i)}','${ORG}','${CONV}','${SESSION}','${CONTACT}','text',` +
     `'${i % 2 === 0 ? "inbound" : "outbound"}','${i % 2 === 0 ? "received" : "sent"}',` +
-    `'${i % 2 === 0 ? "crm" : "user"}','${corpo(i)}','${sentAt(i)}')`,
+    `'${i % 2 === 0 ? "crm" : "user"}','${body(i)}','${sentAt(i)}')`,
   ).join(",\n      ");
 
-  const linhasCurta = Array.from({ length: CURTA_TOTAL }, (_, i) =>
-    `('aaaabbbb-7777-4000-8000-${String(i).padStart(12, "0")}','${ORG}','${CONV_CURTA}','${SESSION}',` +
-    `'${CONTACT_CURTA}','text','inbound','received','crm','curta-${i + 1}',` +
+  const rowsShort = Array.from({ length: SHORT_TOTAL }, (_, i) =>
+    `('aaaabbbb-7777-4000-8000-${String(i).padStart(12, "0")}','${ORG}','${CONV_SHORT}','${SESSION}',` +
+    `'${CONTACT_SHORT}','text','inbound','received','crm','curta-${i + 1}',` +
     `'${new Date(BASE_MS + i * 60_000).toISOString()}')`,
   ).join(",\n      ");
 
   sql(`
     insert into public.organizations (id, slug, legal_name, display_name) values
       ('${ORG}', 'inv-msgs-list', 'Invariante Mensagens LTDA', 'Invariante Mensagens'),
-      ('${ORG_VIZINHA}', 'inv-msgs-vizinha', 'Vizinha LTDA', 'Vizinha')
+      ('${ORGNEIGHBOR}', 'inv-msgs-vizinha', 'Vizinha LTDA', 'Vizinha')
       on conflict (id) do nothing;
 
     insert into public.contacts (id, organization_id, name, phone_number) values
       ('${CONTACT}', '${ORG}', 'Contato Invariante', '+5511900000064'),
-      ('${CONTACT_CURTA}', '${ORG}', 'Contato Conversa Curta', '+5511900000003')
+      ('${CONTACT_SHORT}', '${ORG}', 'Contato Conversa Curta', '+5511900000003')
       on conflict (id) do nothing;
 
     insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted, status)
@@ -182,27 +182,27 @@ beforeAll(() => {
 
     insert into public.conversations (id, organization_id, contact_id, channel_session_id, status) values
       ('${CONV}', '${ORG}', '${CONTACT}', '${SESSION}', 'open'),
-      ('${CONV_CURTA}', '${ORG}', '${CONTACT_CURTA}', '${SESSION}', 'open')
+      ('${CONV_SHORT}', '${ORG}', '${CONTACT_SHORT}', '${SESSION}', 'open')
       on conflict (id) do nothing;
 
-    delete from public.messages where conversation_id in ('${CONV}', '${CONV_CURTA}');
+    delete from public.messages where conversation_id in ('${CONV}', '${CONV_SHORT}');
 
     insert into public.messages
       (id, organization_id, conversation_id, channel_session_id, contact_id, type,
        direction, status, sent_via, body, sent_at)
     values
-      ${linhas};
+      ${rows};
 
     insert into public.messages
       (id, organization_id, conversation_id, channel_session_id, contact_id, type,
        direction, status, sent_via, body, sent_at)
     values
-      ${linhasCurta};
+      ${rowsShort};
   `);
 });
 
-/** Oráculo independente: a resposta esperada sai de SQL escrito à mão. */
-function maisRecentesPorSql(n: number): string[] {
+
+function moreRecentesBySql(n: number): string[] {
   const out = sql(`
     select string_agg(body, ',' order by sent_at asc, created_at asc, id asc) from (
       select body, sent_at, created_at, id from public.messages
@@ -214,22 +214,22 @@ function maisRecentesPorSql(n: number): string[] {
   return out ? out.split(",") : [];
 }
 
-describe("listMessagesHandler — paginação da thread", () => {
-  it("[DISCRIMINA] a primeira página traz as mensagens MAIS RECENTES", async () => {
+describe("listMessagesHandler — thread pagination", () => {
+  it("[DISCRIMINATE] the first page has the MOST RECENT messages", async () => {
     const r = await listMessagesHandler(fakeAdminClient(), ctx, CONV, { limit: LIMIT });
 
     expect(r.messages).toHaveLength(LIMIT);
     expect(r.has_more).toBe(true);
 
     const corpos = r.messages.map((m) => m.body);
-    expect(corpos).toContain(corpo(TOTAL - 1));
-    expect(corpos).not.toContain(corpo(0));
+    expect(corpos).toContain(body(TOTAL - 1));
+    expect(corpos).not.toContain(body(0));
 
-    // Conferido contra o oráculo (SQL à mão), não contra o próprio duplo.
-    expect(corpos).toEqual(maisRecentesPorSql(LIMIT));
+
+    expect(corpos).toEqual(moreRecentesBySql(LIMIT));
   });
 
-  it("[DISCRIMINA] o cursor anda para o PASSADO (a página seguinte é anterior no tempo)", async () => {
+  it("[DISCRIMINATE] the cursor moves to the PAST (the next page is previous in time)", async () => {
     const p1 = await listMessagesHandler(fakeAdminClient(), ctx, CONV, { limit: LIMIT });
     expect(p1.cursor).toBeTruthy();
 
@@ -240,86 +240,86 @@ describe("listMessagesHandler — paginação da thread", () => {
 
     expect(p2.messages.length).toBeGreaterThan(0);
 
-    const maisAntigaP1 = p1.messages[0]!;
+    const moreOldP1 = p1.messages[0]!;
     for (const m of p2.messages) {
-      expect(Date.parse(m.sent_at)).toBeLessThanOrEqual(Date.parse(maisAntigaP1.sent_at));
+      expect(Date.parse(m.sent_at)).toBeLessThanOrEqual(Date.parse(moreOldP1.sent_at));
     }
-    expect(p2.messages.map((m) => m.body)).toContain(corpo(0));
+    expect(p2.messages.map((m) => m.body)).toContain(body(0));
 
-    // E não há sobreposição entre as páginas.
+
     const idsP1 = new Set(p1.messages.map((m) => m.id));
     expect(p2.messages.some((m) => idsP1.has(m.id))).toBe(false);
   });
 
-  it("a resposta sai cronológica (antigo → novo), como o consumidor MCP espera", async () => {
-    // Contrato de API, não de tela: o ChatThread re-ordena, mas
-    // `crm_get_conversation_history` entrega o array cru ao agente.
+  it("the response comes out chronologically (old → new), as the MCP consumer expects", async () => {
+
+
     const r = await listMessagesHandler(fakeAdminClient(), ctx, CONV, { limit: LIMIT });
     const ts = r.messages.map((m) => Date.parse(m.sent_at));
     expect(ts).toEqual([...ts].sort((a, b) => a - b));
   });
 
-  it("paginar até o fim cobre TODAS as mensagens, sem buraco e sem duplicata", async () => {
-    const vistos: string[] = [];
+  it("paging to the end covers ALL messages, without holes and without duplicates", async () => {
+    const seen: string[] = [];
     let cursor: string | null = null;
-    let paginas = 0;
+    let pages = 0;
 
     do {
       const r = await listMessagesHandler(fakeAdminClient(), ctx, CONV, {
         limit: LIMIT,
         ...(cursor ? { cursor } : {}),
       });
-      vistos.push(...r.messages.map((m) => m.body!));
+      seen.push(...r.messages.map((m) => m.body!));
       cursor = r.cursor;
-      // guarda de laço: cursor que não converge é bug, não teste lento.
-      expect(++paginas).toBeLessThanOrEqual(5);
+
+      expect(++pages).toBeLessThanOrEqual(5);
     } while (cursor);
 
-    // Cobre a borda com sent_at EMPATADO: sem o desempate por id, uma das
-    // empatadas apareceria duas vezes ou sumiria na virada de página.
-    expect(new Set(vistos).size).toBe(TOTAL);
-    expect(vistos).toHaveLength(TOTAL);
-    expect(new Set(vistos)).toEqual(new Set(Array.from({ length: TOTAL }, (_, i) => corpo(i))));
+
+
+    expect(new Set(seen).size).toBe(TOTAL);
+    expect(seen).toHaveLength(TOTAL);
+    expect(new Set(seen)).toEqual(new Set(Array.from({ length: TOTAL }, (_, i) => body(i))));
   });
 
-  it("has_more é false e o cursor é null na última página", async () => {
+  it("has_more is false and the cursor is null on the last page", async () => {
     const p1 = await listMessagesHandler(fakeAdminClient(), ctx, CONV, { limit: LIMIT });
-    const ultima = await listMessagesHandler(fakeAdminClient(), ctx, CONV, {
+    const last = await listMessagesHandler(fakeAdminClient(), ctx, CONV, {
       limit: LIMIT,
       cursor: p1.cursor!,
     });
 
-    expect(ultima.messages).toHaveLength(TOTAL - LIMIT);
-    expect(ultima.has_more).toBe(false);
-    expect(ultima.cursor).toBeNull();
+    expect(last.messages).toHaveLength(TOTAL - LIMIT);
+    expect(last.has_more).toBe(false);
+    expect(last.cursor).toBeNull();
   });
 
-  it("cursor inválido vira ApiError 400 invalid_cursor (não 500, não página silenciosa)", async () => {
+  it("invalid cursor becomes ApiError 400 invalid_cursor (not 500, not silent page)", async () => {
     await expect(
       listMessagesHandler(fakeAdminClient(), ctx, CONV, { limit: LIMIT, cursor: "%%nao-e-base64%%" }),
     ).rejects.toMatchObject({ status: 400, code: "invalid_cursor" });
 
-    // base64url válido, mas com payload que não tem o shape do cursor.
+
     const enganoso = Buffer.from(JSON.stringify({ foo: "bar" }), "utf8").toString("base64url");
     await expect(
       listMessagesHandler(fakeAdminClient(), ctx, CONV, { limit: LIMIT, cursor: enganoso }),
     ).rejects.toBeInstanceOf(ApiError);
 
-    // Forma certa, conteúdo que reescreveria o `.or()`: vírgula e parêntese
-    // no valor. Tem de ser recusado como cursor inválido, nunca interpolado.
-    const forjado = Buffer.from(
+
+
+    const forged = Buffer.from(
       JSON.stringify({ sent_at: "2026-01-01T00:00:00Z),id.gt.0", id: "x" }),
       "utf8",
     ).toString("base64url");
     await expect(
-      listMessagesHandler(fakeAdminClient(), ctx, CONV, { limit: LIMIT, cursor: forjado }),
+      listMessagesHandler(fakeAdminClient(), ctx, CONV, { limit: LIMIT, cursor: forged }),
     ).rejects.toMatchObject({ status: 400, code: "invalid_cursor" });
   });
 
-  it("filtra por organization_id: a org vizinha não lê a thread", async () => {
+  it("filters by organization_id: the neighboring org does not read the thread", async () => {
     const r = await listMessagesHandler(
       fakeAdminClient(),
-      { ...ctx, organization_id: ORG_VIZINHA },
+      { ...ctx, organization_id: ORGNEIGHBOR },
       CONV,
       { limit: LIMIT },
     );
@@ -327,58 +327,58 @@ describe("listMessagesHandler — paginação da thread", () => {
     expect(r.has_more).toBe(false);
   });
 
-  it("conversa mais curta que o limite volta inteira, cronológica e sem cursor", async () => {
-    const r = await listMessagesHandler(fakeAdminClient(), ctx, CONV_CURTA, { limit: LIMIT });
-    expect(r.messages).toHaveLength(CURTA_TOTAL);
+  it("conversation shorter than the limit returns in full, chronological and without cursor", async () => {
+    const r = await listMessagesHandler(fakeAdminClient(), ctx, CONV_SHORT, { limit: LIMIT });
+    expect(r.messages).toHaveLength(SHORT_TOTAL);
     expect(r.has_more).toBe(false);
     expect(r.cursor).toBeNull();
-    // O `.reverse()` da correção não pode inverter a conversa curta: quem cabe
-    // numa página só tem que sair na mesma ordem de sempre (antigo → novo).
+
+
     expect(r.messages.map((m) => m.body)).toEqual(["curta-1", "curta-2", "curta-3"]);
   });
 });
 
-const CONV_RAJADA = "aaaabbbb-4444-4000-8000-0000000000aa";
-const CONTACT_RAJADA = "aaaabbbb-2222-4000-8000-0000000000aa";
-const RAJADA_SENT = "2026-11-09T17:14:30.000Z";
-const RAJADA_CHEGADA = (i: number) => `2026-11-09T17:14:31.${String(100 + i)}000Z`;
-// id DEcrescente com a chegada: Foto 1 tem o MAIOR id.
-const rajadaId = (i: number) => `aaaabbbb-8888-4000-8000-${String(9 - i).padStart(12, "0")}`;
+const CONV_BURST = "aaaabbbb-4444-4000-8000-0000000000aa";
+const CONTACT_BURST = "aaaabbbb-2222-4000-8000-0000000000aa";
+const BURST_SENT = "2026-11-09T17:14:30.000Z";
+const BURST_ARRIVAL = (i: number) => `2026-11-09T17:14:31.${String(100 + i)}000Z`;
 
-describe("listMessagesHandler — mensagens no mesmo segundo", () => {
+const burstId = (i: number) => `aaaabbbb-8888-4000-8000-${String(9 - i).padStart(12, "0")}`;
+
+describe("listMessagesHandler — messages in the same second", () => {
   beforeAll(() => {
-    const linhas = [1, 2, 3]
+    const rows = [1, 2, 3]
       .map(
         (i) =>
-          `('${rajadaId(i)}','${ORG}','${CONV_RAJADA}','${SESSION}','${CONTACT_RAJADA}','image',` +
-          `'inbound','received','crm','Foto ${i}','${RAJADA_SENT}','${RAJADA_CHEGADA(i)}')`,
+          `('${burstId(i)}','${ORG}','${CONV_BURST}','${SESSION}','${CONTACT_BURST}','image',` +
+          `'inbound','received','crm','Foto ${i}','${BURST_SENT}','${BURST_ARRIVAL(i)}')`,
       )
       .join(",\n      ");
     sql(`
       insert into public.contacts (id, organization_id, name, phone_number) values
-        ('${CONTACT_RAJADA}', '${ORG}', 'Contato Rajada', '+5511900000333')
+        ('${CONTACT_BURST}', '${ORG}', 'Contato Rajada', '+5511900000333')
         on conflict (id) do nothing;
       insert into public.conversations (id, organization_id, contact_id, channel_session_id, status) values
-        ('${CONV_RAJADA}', '${ORG}', '${CONTACT_RAJADA}', '${SESSION}', 'open')
+        ('${CONV_BURST}', '${ORG}', '${CONTACT_BURST}', '${SESSION}', 'open')
         on conflict (id) do nothing;
-      delete from public.messages where conversation_id = '${CONV_RAJADA}';
+      delete from public.messages where conversation_id = '${CONV_BURST}';
       insert into public.messages
         (id, organization_id, conversation_id, channel_session_id, contact_id, type,
          direction, status, sent_via, body, sent_at, created_at)
       values
-        ${linhas};
+        ${rows};
     `);
   });
 
-  it("[DISCRIMINA] três fotos no mesmo segundo saem na ordem em que chegaram", async () => {
-    const r = await listMessagesHandler(fakeAdminClient(), ctx, CONV_RAJADA, { limit: LIMIT });
+  it("[DISCRIMINATE] three photos in the same second are output in the order in which they arrived", async () => {
+    const r = await listMessagesHandler(fakeAdminClient(), ctx, CONV_BURST, { limit: LIMIT });
     expect(r.messages.map((m) => m.body)).toEqual(["Foto 1", "Foto 2", "Foto 3"]);
   });
 
-  it("[DISCRIMINA] a virada de página no meio da rajada não pula nem repete, e mantém a ordem", async () => {
-    const p1 = await listMessagesHandler(fakeAdminClient(), ctx, CONV_RAJADA, { limit: 2 });
+  it("[DISCRIMINATES] page turning in the middle of the burst does not skip or repeat, and maintains order", async () => {
+    const p1 = await listMessagesHandler(fakeAdminClient(), ctx, CONV_BURST, { limit: 2 });
     expect(p1.messages.map((m) => m.body)).toEqual(["Foto 2", "Foto 3"]);
-    const p2 = await listMessagesHandler(fakeAdminClient(), ctx, CONV_RAJADA, {
+    const p2 = await listMessagesHandler(fakeAdminClient(), ctx, CONV_BURST, {
       limit: 2,
       cursor: p1.cursor!,
     });
@@ -386,11 +386,11 @@ describe("listMessagesHandler — mensagens no mesmo segundo", () => {
     expect(p2.has_more).toBe(false);
   });
 
-  it("cursor antigo, sem created_at, continua paginando (aba aberta durante a atualização)", async () => {
+  it("old cursor, without created_at, keeps paging (open tab during update)", async () => {
     const p1 = await listMessagesHandler(fakeAdminClient(), ctx, CONV, { limit: LIMIT });
     const decod = JSON.parse(Buffer.from(p1.cursor!, "base64url").toString("utf8")) as Record<string, string>;
-    const antigo = Buffer.from(JSON.stringify({ sent_at: decod.sent_at, id: decod.id }), "utf8").toString("base64url");
-    const p2 = await listMessagesHandler(fakeAdminClient(), ctx, CONV, { limit: LIMIT, cursor: antigo });
+    const old = Buffer.from(JSON.stringify({ sent_at: decod.sent_at, id: decod.id }), "utf8").toString("base64url");
+    const p2 = await listMessagesHandler(fakeAdminClient(), ctx, CONV, { limit: LIMIT, cursor: old });
     expect(p2.messages).toHaveLength(TOTAL - LIMIT);
   });
 });

@@ -1,7 +1,3 @@
-/**
- * Plano de envio de mídia WAHA por tipo de mensagem (Onda 2). Puro — o
- * WahaClient executa. sendVoice: WhatsApp só aceita OGG/OPUS;
- */
 export interface OutboundMedia {
   url: string;
   mime: string;

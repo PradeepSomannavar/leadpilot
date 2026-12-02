@@ -1,7 +1,3 @@
-/**
- * Gestão das definições aprovadas pelo canal intermediado — criar, editar,
- * apagar, listar.
- */
 import type {
   ChannelTemplate,
   ChannelTemplateDraft,
@@ -12,7 +8,6 @@ import type {
 import { resolveZernioCreds } from "./credentials";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** A forma que a API devolve, traduzida para o vocabulário neutro. */
 interface RawTemplate {
   name?: string;
   language?: string;
@@ -29,8 +24,6 @@ function toNeutral(t: RawTemplate): ChannelTemplate {
   return {
     name: t.name ?? "",
     language: t.language ?? "",
-    // Vocabulário ABERTO: a plataforma cria estado novo sem avisar, e um
-    // `as const` aqui viraria erro de runtime no dia em que ela inventar um.
     status: t.status ?? "UNKNOWN",
     category: t.category ?? null,
     components: Array.isArray(t.components) ? t.components : [],
@@ -39,52 +32,40 @@ function toNeutral(t: RawTemplate): ChannelTemplate {
   };
 }
 
-/**
- * A assimetria medida na API: ela DEVOLVE `type` em maiúscula (`"BODY"`) e só
- * ACEITA em minúscula na escrita —
- */
-function paraEscrita(components: unknown[]): unknown[] {
+function toWriting(components: unknown[]): unknown[] {
   return components.map((c) => {
     if (!c || typeof c !== "object") return c;
     const obj = c as Record<string, unknown>;
-    const normalizado = typeof obj.type === "string" ? { ...obj, type: obj.type.toLowerCase() } : obj;
-    // O botão tem o MESMO discriminador, um nível abaixo: `QUICK_REPLY` volta
-    // `400 Invalid discriminator value.
-    return Array.isArray(normalizado.buttons)
-      ? { ...normalizado, buttons: normalizado.buttons.map(botaoParaEscrita) }
-      : normalizado;
+    const normalized = typeof obj.type === "string" ? { ...obj, type: obj.type.toLowerCase() } : obj;
+    return Array.isArray(normalized.buttons)
+      ? { ...normalized, buttons: normalized.buttons.map(buttonToWriting) }
+      : normalized;
   });
 }
 
-function botaoParaEscrita(b: unknown): unknown {
+function buttonToWriting(b: unknown): unknown {
   if (!b || typeof b !== "object") return b;
   const obj = b as Record<string, unknown>;
   return typeof obj.type === "string" ? { ...obj, type: obj.type.toLowerCase() } : obj;
 }
 
-/** Organização + conta: as DUAS pontas que identificam uma sessão (issue #236). */
-type EscopoDaConta = ChannelTenantScope & { sessionRef: string };
+type ScopeOfAccount = ChannelTenantScope & { sessionRef: string };
 
-/**
- * A conta é buscada DENTRO da organização: `zernio_account_id` é identificador
- * do provider e não é único por si só — ver o cabeçalho de `./credentials` …
- */
-async function creds(escopo: EscopoDaConta) {
+async function creds(scope: ScopeOfAccount) {
   const c = await resolveZernioCreds(createAdminClient(), {
-    organizationId: escopo.organizationId,
-    accountId: escopo.sessionRef,
+    organizationId: scope.organizationId,
+    accountId: scope.sessionRef,
   });
   if (!c) throw new Error("zernio_not_configured: no credential for this account.");
   return c;
 }
 
-/** Chamada autenticada, com o erro da plataforma preservado. */
 async function call<T>(
-  escopo: EscopoDaConta,
+  scopeLocal: ScopeOfAccount,
   path: string,
   init: { method: string; body?: unknown; query?: Record<string, string> },
 ): Promise<T> {
-  const c = await creds(escopo);
+  const c = await creds(scopeLocal);
   const qs = new URLSearchParams({ accountId: c.accountId, ...(init.query ?? {}) });
   const res = await fetch(`${c.baseUrl}${path}?${qs}`, {
     method: init.method,
@@ -100,8 +81,8 @@ async function call<T>(
     | null;
 
   if (!res.ok || json?.success === false) {
-    const detalhe = json?.code ? `${json.code}: ${json.error ?? ""}` : (json?.error ?? res.statusText);
-    throw new Error(`zernio_template_failed: ${res.status} ${detalhe}`.trim());
+    const detail = json?.code ? `${json.code}: ${json.error ?? ""}` : (json?.error ?? res.statusText);
+    throw new Error(`zernio_template_failed: ${res.status} ${detail}`.trim());
   }
   return json as T;
 }
@@ -117,8 +98,6 @@ export const zernioTemplateOps: ChannelTemplateOps = {
   },
 
   async create({ organizationId, sessionRef, draft }): Promise<ChannelTemplate> {
-    // O nome é validado pela plataforma (`^[a-z][a-z0-9_]*$`) e a recusa vem
-    // com código. Não duplicamos a regra aqui:
     const j = await call<{ template?: RawTemplate; data?: RawTemplate }>(
       { organizationId, sessionRef },
       "/v1/whatsapp/templates",
@@ -128,7 +107,7 @@ export const zernioTemplateOps: ChannelTemplateOps = {
           name: draft.name,
           category: draft.category,
           language: draft.language,
-          components: paraEscrita(draft.components),
+          components: toWriting(draft.components),
           ...(draft.parameterFormat ? { parameterFormat: draft.parameterFormat } : {}),
         },
       },
@@ -136,10 +115,6 @@ export const zernioTemplateOps: ChannelTemplateOps = {
     return toNeutral(j.template ?? j.data ?? (j as RawTemplate));
   },
 
-  /**
-   * Medido na plataforma: um template recém-criado está `PENDING` e **não pode
-   * ser editado** —
-   */
   async update({ organizationId, sessionRef, name, language, patch }): Promise<ChannelTemplate> {
     const j = await call<{ template?: RawTemplate; data?: RawTemplate }>(
       { organizationId, sessionRef },
@@ -147,10 +122,8 @@ export const zernioTemplateOps: ChannelTemplateOps = {
       {
         method: "PATCH",
         body: {
-          // Sempre, não só quando há variantes: o provedor exige com variantes e
-          // aceita sem — mandar sempre é o único caminho que nunca edita a …
           language,
-          ...(patch.components ? { components: paraEscrita(patch.components) } : {}),
+          ...(patch.components ? { components: toWriting(patch.components) } : {}),
           ...(patch.category ? { category: patch.category } : {}),
         },
       },
@@ -162,8 +135,6 @@ export const zernioTemplateOps: ChannelTemplateOps = {
     await call<unknown>(
       { organizationId, sessionRef },
       `/v1/whatsapp/templates/${encodeURIComponent(name)}`,
-      // `language` SEMPRE vai: desde 28/08, DELETE por nome sem idioma apaga
-      // TODAS as variantes — e a assinatura agora obriga o chamador a escolher.
       { method: "DELETE", query: { language } },
     );
   },

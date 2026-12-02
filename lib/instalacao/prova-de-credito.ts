@@ -1,4 +1,4 @@
-/** A chave funciona — e tem saldo? */
+
 import { normalizarErro } from "@/lib/agent-engine/edge/llm/run-model-call";
 import {
   cabecalhosDeAtribuicaoOpenRouter,
@@ -11,28 +11,25 @@ export type ResultadoDaProva =
   | { ok: true }
   | {
       ok: false;
-      /** Mesmos baldes da tela de Execuções — uma régua só para o mesmo erro. */
+
       codigo: string;
       mensagem: string;
       httpStatus: number | null;
     };
 
-interface Requisicao {
+interface Request {
   url: string;
   headers: Record<string, string>;
   body: unknown;
 }
 
-/**
- * A menor geração possível em cada provedor. `max_tokens: 1` porque o objetivo
- * é atravessar a cobrança, não obter texto.
- */
+
 export function montarRequisicaoDeProva(
   provider: string,
   apiKey: string,
-  modelo: string,
+  template: string,
   baseUrl?: string,
-): Requisicao | null {
+): Request | null {
   const msg = [{ role: "user", content: "oi" }];
   switch (provider) {
     case "anthropic":
@@ -43,58 +40,58 @@ export function montarRequisicaoDeProva(
           "anthropic-version": "2023-06-01",
           "content-type": "application/json",
         },
-        body: { model: modelo, max_tokens: 1, messages: msg },
+        body: { model: template, max_tokens: 1, messages: msg },
       };
     case "openai":
-      // `max_tokens` foi descontinuado pela OpenAI: os modelos de raciocínio
-      // (o1/o3, a família gpt-5) RECUSAM esse campo — "Unsupported parameter …
+
+
       return {
         url: "https://api.openai.com/v1/chat/completions",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-        body: { model: modelo, max_completion_tokens: 1, messages: msg },
+        body: { model: template, max_completion_tokens: 1, messages: msg },
       };
     case "openrouter":
       return {
         url: `${baseUrl ?? OPENROUTER_ENDPOINT}/chat/completions`,
-        // Os mesmos cabeçalhos de atribuição dos outros dois caminhos.
+
         headers: {
           authorization: `Bearer ${apiKey}`,
           "content-type": "application/json",
           ...cabecalhosDeAtribuicaoOpenRouter(),
         },
-        body: { model: modelo, max_tokens: 1, messages: msg },
+        body: { model: template, max_tokens: 1, messages: msg },
       };
     case "deepseek":
-      // OpenAI-compatível. `max_tokens: 1` atravessa a cobrança; o corpo é uma
-      // GERAÇÃO, não a listagem `GET /models` (que o validador de chave já usa).
+
+
       return {
         url: `${baseUrl ?? DEEPSEEK_ENDPOINT}/chat/completions`,
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-        body: { model: modelo, max_tokens: 1, messages: msg },
+        body: { model: template, max_tokens: 1, messages: msg },
       };
     case "requesty":
-      // OpenAI-compatível. `max_tokens: 16` e não 1: os modelos da OpenAI
-      // atrás do roteador recusam `max_tokens` abaixo de 16 (400, medido), e o …
+
+
       return {
         url: `${baseUrl ?? REQUESTY_ENDPOINT}/chat/completions`,
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-        body: { model: modelo, max_tokens: 16, messages: msg },
+        body: { model: template, max_tokens: 16, messages: msg },
       };
-    // Provedor personalizado (#1642): a instalação não coleta o endereço no
-    // install.sh, então sem `baseUrl` não há para onde provar — `null` é a …
+
+
     case "custom":
       if (!baseUrl) return null;
       return {
         url: `${baseUrl.replace(/\/+$/, "")}/chat/completions`,
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-        // `max_tokens: 16` e não 1: modelos da OpenAI atrás de um gateway
-        // recusam menos que 16 (medido na Requesty), e este é um gateway …
-        body: { model: modelo, max_tokens: 16, messages: msg },
+
+
+        body: { model: template, max_tokens: 16, messages: msg },
       };
     case "google":
       return {
         url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-          modelo,
+          template,
         )}:generateContent?key=${encodeURIComponent(apiKey)}`,
         headers: { "content-type": "application/json" },
         body: {
@@ -109,20 +106,17 @@ export function montarRequisicaoDeProva(
   }
 }
 
-/**
- * A frase que o provedor devolve ao gastar o único token da prova: um modelo de
- * raciocínio gasta-o pensando.
- */
+
 export const LIMITE_DE_SAIDA_ATINGIDO = "max_tokens or model output limit was reached";
 
-/** Traduz a resposta HTTP no mesmo vocabulário de erro do runtime. */
-export function classificarResposta(status: number, corpo: string): ResultadoDaProva {
+
+export function classificarResposta(status: number, body: string): ResultadoDaProva {
   if (status >= 200 && status < 300) return { ok: true };
-  // Ver `LIMITE_DE_SAIDA_ATINGIDO`: este 400 é a prova passando, não a chave falhando.
-  if (status === 400 && corpo.toLowerCase().includes(LIMITE_DE_SAIDA_ATINGIDO)) return { ok: true };
-  // `normalizarErro` lê `status` do objeto — é a régua canônica, compartilhada
-  // com a tela de Execuções, e ela também redige a mensagem do provedor (que …
-  const err = Object.assign(new Error(corpo), { status });
+
+  if (status === 400 && body.toLowerCase().includes(LIMITE_DE_SAIDA_ATINGIDO)) return { ok: true };
+
+
+  const err = Object.assign(new Error(body), { status });
   const n = normalizarErro(err);
   return {
     ok: false,
@@ -137,10 +131,10 @@ const TIMEOUT_MS = 8000;
 export async function provarSaldo(
   provider: string,
   apiKey: string,
-  modelo: string,
-  opcoes?: { baseUrl?: string; fetchImpl?: typeof fetch },
+  template: string,
+  options?: { baseUrl?: string; fetchImpl?: typeof fetch },
 ): Promise<ResultadoDaProva> {
-  const req = montarRequisicaoDeProva(provider, apiKey, modelo, opcoes?.baseUrl);
+  const req = montarRequisicaoDeProva(provider, apiKey, template, options?.baseUrl);
   if (!req) {
     return {
       ok: false,
@@ -150,7 +144,7 @@ export async function provarSaldo(
     };
   }
 
-  const f = opcoes?.fetchImpl ?? fetch;
+  const f = options?.fetchImpl ?? fetch;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
@@ -160,11 +154,11 @@ export async function provarSaldo(
       body: JSON.stringify(req.body),
       signal: ctrl.signal,
     });
-    const corpo = await res.text().catch(() => "");
-    return classificarResposta(res.status, corpo);
+    const body = await res.text().catch(() => "");
+    return classificarResposta(res.status, body);
   } catch (err) {
-    // Rede fora, DNS, timeout: NÃO é chave ruim, e dizer que é mandaria o
-    // operador trocar uma chave que está certa.
+
+
     const n = normalizarErro(err);
     return { ok: false, codigo: n.error_code, mensagem: n.error_message, httpStatus: n.http_status };
   } finally {

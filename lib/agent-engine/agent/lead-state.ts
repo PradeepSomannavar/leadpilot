@@ -1,4 +1,4 @@
-/** lead_state — estado do funil por lead (F2-10; migration 0008). */
+
 import { z } from 'zod';
 
 import type { Queryable } from '../queue/queue';
@@ -29,7 +29,7 @@ export function isValidTransition(from: LeadStage, to: LeadStage): boolean {
   return LEAD_STAGE_TRANSITIONS[from].includes(to);
 }
 
-/** Whitelist EXATA do que o modelo pode marcar — .strict() rejeita o resto. */
+
 export const updateLeadStateInputSchema = z.strictObject({
   stage: z.enum(LEAD_STAGES).optional(),
   qualification: z
@@ -45,10 +45,10 @@ export const updateLeadStateInputSchema = z.strictObject({
 });
 export type UpdateLeadStateInput = z.infer<typeof updateLeadStateInputSchema>;
 
-// "Responder o cliente" não é próxima ação: o agente já responde a cada
-// mensagem, e a frase ocuparia a faixa do card (a proposta, com Aprovar e …
-const VERBOS_DE_RESPOSTA = new Set(['responder', 'atender', 'retornar', 'respond', 'reply', 'answer', 'serve']);
-const SO_FIGURANTES = new Set([
+
+
+const VERBS_OF_REPLY = new Set(['responder', 'atender', 'retornar', 'respond', 'reply', 'answer', 'serve']);
+const ONLY_EXTRAS = new Set([
   'cliente',
   'lead',
   'contato',
@@ -57,7 +57,7 @@ const SO_FIGURANTES = new Set([
   'pergunta',
   'agora',
   'logo',
-  // inglês
+
   'client',
   'customer',
   'contact',
@@ -65,7 +65,7 @@ const SO_FIGURANTES = new Set([
   'question',
   'now',
 ]);
-const DE_LIGACAO = new Set([
+const OF_CALL = new Set([
   'a',
   'as',
   'o',
@@ -80,14 +80,14 @@ const DE_LIGACAO = new Set([
   'pra',
   'nova',
   'ultima',
-  // espanhol
+
   'al',
   'el',
   'la',
   'los',
   'las',
   'del',
-  // inglês
+
   'to',
   'the',
   'an',
@@ -97,16 +97,16 @@ const DE_LIGACAO = new Set([
   'latest',
 ]);
 
-/** A frase é só "responder o cliente" (ou equivalente): não é próxima ação. */
-export function proximaAcaoGenerica(texto: string): boolean {
-  const [verbo, ...resto] = texto
+
+export function proximaAcaoGenerica(text: string): boolean {
+  const [verb, ...rest] = text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((p) => p !== '' && !DE_LIGACAO.has(p));
+    .filter((p) => p !== '' && !OF_CALL.has(p));
   return (
-    verbo !== undefined && VERBOS_DE_RESPOSTA.has(verbo) && resto.every((p) => SO_FIGURANTES.has(p))
+    verb !== undefined && VERBS_OF_REPLY.has(verb) && rest.every((p) => ONLY_EXTRAS.has(p))
   );
 }
 
@@ -117,7 +117,7 @@ export interface LeadStateRow {
   stage: LeadStage;
   qualification: Record<string, string>;
   next_action: string | null;
-  /** Identidade da proposta corrente — ver migration 0073 e o upsert abaixo. */
+
   next_action_seq: number;
   updated_at: Date;
 }
@@ -126,7 +126,7 @@ export type LeadStateUpdateResult =
   | {
       ok: true;
       state: LeadStateRow;
-      /** null = update sem mudança de estágio (inclui o no-op idempotente). */
+
       transition: { from: LeadStage; to: LeadStage; reason?: string } | null;
       message: string;
     }
@@ -172,8 +172,8 @@ export function zodIssuesSummary(error: z.ZodError): string {
     .join('; ');
 }
 
-// Zod v4 DROPA chaves __proto__ silenciosamente (hardening próprio) em vez de
-// acusá-las em unrecognized_keys — aqui o acceptance exige REJEIÇÃO com ensino …
+
+
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export function findForbiddenKey(value: unknown): string | null {
@@ -204,10 +204,7 @@ export async function getLeadState(
   return rows[0] ?? null;
 }
 
-/**
- * Aplica um update marcado pelo modelo: valida whitelist + transição, faz upsert
- * do estado e (se houve avanço) grava a transição no histórico — upsert e append …
- */
+
 export async function applyLeadStateUpdate(
   db: Queryable,
   ids: { tenantId: string; leadId: string; jobId?: string | null },
@@ -223,10 +220,10 @@ export async function applyLeadStateUpdate(
   }
   const input = parsed.data;
 
-  // A frase que não diz nada não é gravada — o resto da chamada vale (a mesma
-  // chamada pode marcar avanço de estágio) e o modelo recebe o aviso na resposta …
-  const generica = typeof input.next_action === 'string' && proximaAcaoGenerica(input.next_action);
-  const novaProximaAcao = generica ? undefined : input.next_action;
+
+
+  const generic = typeof input.next_action === 'string' && proximaAcaoGenerica(input.next_action);
+  const newNextAction = generic ? undefined : input.next_action;
 
   const current = await getLeadState(db, ids.tenantId, ids.leadId);
   const currentStage: LeadStage = current?.stage ?? 'new';
@@ -245,10 +242,10 @@ export async function applyLeadStateUpdate(
   const nextStage = transition?.to ?? currentStage;
   const qualification = { ...(current?.qualification ?? {}), ...(input.qualification ?? {}) };
   const nextAction =
-    novaProximaAcao !== undefined ? novaProximaAcao : (current?.next_action ?? null);
+    newNextAction !== undefined ? newNextAction : (current?.next_action ?? null);
 
-  // `next_action_seq` só avança quando a próxima ação é REESCRITA nesta chamada
-  // ($6), e avança mesmo que o texto novo seja idêntico ao anterior:
+
+
   const upsert = `
     insert into lead_state (organization_id, contact_id, stage, qualification, next_action, next_action_seq)
     values ($1, $2, $3, $4::jsonb, $5, case when $6::boolean then 1 else 0 end)
@@ -265,7 +262,7 @@ export async function applyLeadStateUpdate(
     nextStage,
     JSON.stringify(qualification),
     nextAction,
-    novaProximaAcao !== undefined,
+    newNextAction !== undefined,
   ];
 
   let state: LeadStateRow;
@@ -290,10 +287,10 @@ export async function applyLeadStateUpdate(
     : noop
       ? `the lead is already in "${currentStage}" — nothing to change in the stage.`
       : `state updated (stage stays "${currentStage}").`;
-  // O aviso vai na `message`, que é de onde o modelo lê o desfecho da
-  // ferramenta. Recusar a chamada inteira seria pior:
-  const avisoDaGenerica = generica
+
+
+  const noticeFromGeneric = generic
     ? " The next action was NOT saved: replying to the customer is what you already do with every message. Save next_action only when there's a concrete action (what, and by when); without one, don't send the field."
     : '';
-  return { ok: true, state, transition, message: message + avisoDaGenerica };
+  return { ok: true, state, transition, message: message + noticeFromGeneric };
 }

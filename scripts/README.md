@@ -1,15 +1,15 @@
 # scripts/
 
-CLI utilities pra operação local e de produção.
+CLI utilities for local and production operations.
 
-## Lista
+## List
 
-- `seed-tenant.ts` — Cria um tenant manualmente (modo BPO). Placeholder; implementação na Spec 01.
+- `seed-tenant.ts` — Creates a tenant manually (BPO mode). Placeholder; implementation in Spec 01.
 
-## Convenções
+## Conventions
 
-- Todos em TypeScript (executar via `npx tsx scripts/<nome>.ts`)
-- Sempre validar input com Zod
-- Logar via `console.error` (stderr) pra mensagens operacionais; `console.log` (stdout) só pra output estruturado consumível por pipe
-- Operações destrutivas exigem flag `--confirm` ou prompt interativo
-- Toda mutação relevante gera entrada em `api_audit_log` com `actor=script:<nome>`
+- Everyone at TypeScript (run via `npx tsx scripts/<nome>.ts`)
+- Always validate input with Zod
+- Log via `console.error` (stderr) for operational messages; `console.log` (stdout) only for structured output consumable by pipe
+- Destructive operations require flag `--confirm` or interactive prompt
+- Every relevant mutation generates entry into `api_audit_log` with `actor=script:<nome>`

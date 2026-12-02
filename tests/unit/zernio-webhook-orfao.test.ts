@@ -17,33 +17,33 @@ import { SocialError } from "@/lib/channels/social/client";
 
 const org = "org-1";
 const account = "a".repeat(24);
-/** O token da linha — é ele que a assinatura órfã aponta. */
+
 const token = "b".repeat(48);
-const outroToken = "c".repeat(48);
-/** Ordem real dos efeitos: a assinatura tem sair ANTES da linha ser arquivada. */
-const ordem: string[] = [];
+const otherToken = "c".repeat(48);
+
+const order: string[] = [];
 
 type Update = { patch: Record<string, unknown>; filters: Record<string, unknown> };
-function fakeDb(canais: Record<string, unknown>[]) {
+function fakeDb(channels: Record<string, unknown>[]) {
   const updates: Update[] = [];
   const db = {
-    from(tabela: string) {
+    from(table: string) {
       const filters: Record<string, unknown> = {};
       let patch: Record<string, unknown> | null = null;
-      let campos: string | null = null;
+      let fields: string | null = null;
       const q = {
-        select: (c: string) => ((campos = c), q),
+        select: (c: string) => ((fields = c), q),
         update: (p: Record<string, unknown>) => ((patch = p), q),
         eq: (k: string, v: unknown) => ((filters[k] = v), q),
         is: (k: string, v: unknown) => ((filters[k] = v), q),
         maybeSingle: async () => {
-          if (tabela === "channel_integrations")
+          if (table === "channel_integrations")
             return { data: { profile_id: "p", credential_encrypted: "x" }, error: null };
-          const alvo = canais.find((c) => c.id === filters.id);
+          const target = channels.find((c) => c.id === filters.id);
           return {
             data:
-              campos === "webhook_path_token" && alvo
-                ? { webhook_path_token: alvo.webhook_path_token }
+              fields === "webhook_path_token" && target
+                ? { webhook_path_token: target.webhook_path_token }
                 : null,
             error: null,
           };
@@ -51,11 +51,11 @@ function fakeDb(canais: Record<string, unknown>[]) {
         then: (resolve: (r: unknown) => void) => {
           if (patch) {
             updates.push({ patch, filters: { ...filters } });
-            ordem.push(`db:${tabela}.update`);
+            order.push(`db:${table}.update`);
             resolve({ data: null, error: null });
             return;
           }
-          resolve({ data: tabela === "channel_sessions" ? canais : null, error: null });
+          resolve({ data: table === "channel_sessions" ? channels : null, error: null });
         },
       };
       return q;
@@ -63,8 +63,8 @@ function fakeDb(canais: Record<string, unknown>[]) {
   };
   return { db: db as never, updates };
 }
-/** O canal social que desconectou no MEIO da conexão: FAILED e sem id de webhook. */
-const canalOrfao = {
+
+const channelOrphan = {
   id: "ch-orfao",
   zernio_account_id: account,
   status: "FAILED",
@@ -72,11 +72,11 @@ const canalOrfao = {
   metadata: {},
   updated_at: "2026-10-05T00:00:00Z",
 };
-type Assinatura = { _id: string; url: string };
-function provedor(assinaturas: Assinatura[], status: Record<string, number> = {}) {
+type Signature = { _id: string; url: string };
+function provider(signatures: Signature[], status: Record<string, number> = {}) {
   h.fetch.mockImplementation(async (url: string, init: RequestInit) => {
     const key = `${init.method} ${String(url).replace("https://zernio.test/v1/", "")}`;
-    ordem.push(key);
+    order.push(key);
     if (status[key]) return new Response("{}", { status: status[key] });
     if (key.startsWith("GET accounts"))
       return new Response(
@@ -85,7 +85,7 @@ function provedor(assinaturas: Assinatura[], status: Record<string, number> = {}
         }),
       );
     if (key.startsWith("GET webhooks/settings"))
-      return new Response(JSON.stringify({ webhooks: assinaturas }));
+      return new Response(JSON.stringify({ webhooks: signatures }));
     return new Response("{}", { status: status[key] ?? 200 });
   });
 }
@@ -93,7 +93,7 @@ const deletes = () =>
   h.fetch.mock.calls
     .filter(([, init]) => (init as RequestInit).method === "DELETE")
     .map(([url]) => String(url).replace("https://zernio.test/v1/", ""));
-const listagensDeAssinatura = () =>
+const listagensOfSignature = () =>
   h.fetch.mock.calls
     .filter(
       ([url, init]) =>
@@ -103,18 +103,18 @@ const listagensDeAssinatura = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  ordem.length = 0;
+  order.length = 0;
   vi.stubGlobal("fetch", h.fetch);
   h.health.mockResolvedValue("resolvido");
 });
 
-it("a assinatura órfã é apagada pela URL do canal ANTES do arquivamento", async () => {
-  provedor([
-    // A de OUTRO canal, apontando para o token desta linha? Não: para outro.
-    { _id: "wh-de-outro-canal", url: `https://instalacao.example.com/api/v1/webhooks/channel/${outroToken}` },
+it("orphan subscription is deleted by channel URL BEFORE archiving", async () => {
+  provider([
+
+    { _id: "wh-de-outro-canal", url: `https://instalacao.example.com/api/v1/webhooks/channel/${otherToken}` },
     { _id: "wh-orfao", url: `https://instalacao.example.com/api/v1/webhooks/channel/${token}` },
   ]);
-  const { db, updates } = fakeDb([canalOrfao]);
+  const { db, updates } = fakeDb([channelOrphan]);
 
   expect(await disconnectSocialAccount(db, org, account, false)).toEqual({
     channel_id: "ch-orfao",
@@ -123,17 +123,17 @@ it("a assinatura órfã é apagada pela URL do canal ANTES do arquivamento", asy
   });
 
   expect(deletes()).toEqual(["webhooks/settings?webhookId=wh-orfao"]);
-  // A ordem importa: depois do patch o token já é outro e a assinatura fica
-  // impossível de casar — exatamente o órfão que este arquivo existe para matar.
-  expect(ordem.indexOf("DELETE webhooks/settings?webhookId=wh-orfao")).toBeLessThan(
-    ordem.indexOf("db:channel_sessions.update"),
+
+
+  expect(order.indexOf("DELETE webhooks/settings?webhookId=wh-orfao")).toBeLessThan(
+    order.indexOf("db:channel_sessions.update"),
   );
   expect(updates).toHaveLength(1);
   expect(updates[0]?.filters).toEqual({ organization_id: org, id: "ch-orfao" });
   expect(updates[0]?.patch).toMatchObject({ status: "STOPPED", archived_at: expect.any(String) });
   expect(updates[0]?.patch.webhook_path_token).toMatch(/^[a-f0-9]{48}$/);
   expect(updates[0]?.patch.webhook_path_token).not.toBe(token);
-  // Mesmo caminho das demais: o aviso de saúde fecha, audit/sem-erro.
+
   expect(h.health).toHaveBeenCalledWith(db, {
     id: "ch-orfao",
     organization_id: org,
@@ -141,66 +141,66 @@ it("a assinatura órfã é apagada pela URL do canal ANTES do arquivamento", asy
   });
 });
 
-it("quem já tem `social_webhook_id` não muda: o caminho normal nem lista assinaturas", async () => {
-  provedor([{ _id: "wh-1", url: `https://instalacao.example.com/api/v1/webhooks/channel/${token}` }]);
+it("those who already have `social_webhook_id` do not change: the normal path does not even list signatures", async () => {
+  provider([{ _id: "wh-1", url: `https://instalacao.example.com/api/v1/webhooks/channel/${token}` }]);
   const { db, updates } = fakeDb([
-    { ...canalOrfao, status: "WORKING", metadata: { social_webhook_id: "wh-1" } },
+    { ...channelOrphan, status: "WORKING", metadata: { social_webhook_id: "wh-1" } },
   ]);
 
   await disconnectSocialAccount(db, org, account, false);
 
   expect(deletes()).toEqual(["webhooks/settings?webhookId=wh-1"]);
-  expect(listagensDeAssinatura()).toEqual([]);
+  expect(listagensOfSignature()).toEqual([]);
   expect(updates).toHaveLength(1);
   expect(updates[0]?.patch).toMatchObject({ status: "STOPPED" });
 });
 
-it("a assinatura de OUTRO token não é tocada, e o canal arquiva mesmo assim", async () => {
-  provedor([{ _id: "wh-de-outro-canal", url: `https://instalacao.example.com/api/v1/webhooks/channel/${outroToken}` }]);
-  const { db, updates } = fakeDb([canalOrfao]);
+it("the signature of ANOTHER token is not touched, and the channel archives anyway", async () => {
+  provider([{ _id: "wh-de-outro-canal", url: `https://instalacao.example.com/api/v1/webhooks/channel/${otherToken}` }]);
+  const { db, updates } = fakeDb([channelOrphan]);
 
   await disconnectSocialAccount(db, org, account, false);
 
-  expect(listagensDeAssinatura()).toHaveLength(1);
+  expect(listagensOfSignature()).toHaveLength(1);
   expect(deletes()).toEqual([]);
   expect(updates).toHaveLength(1);
   expect(updates[0]?.patch).toMatchObject({ status: "STOPPED" });
 });
 
-it("provedor fora do ar segura a desconexão — nada é arquivado pela metade", async () => {
-  provedor([], { "GET webhooks/settings": 500 });
-  const { db, updates } = fakeDb([canalOrfao]);
+it("offline provider holds disconnection — nothing is archived halfway", async () => {
+  provider([], { "GET webhooks/settings": 500 });
+  const { db, updates } = fakeDb([channelOrphan]);
 
   await expect(disconnectSocialAccount(db, org, account, false)).rejects.toBeInstanceOf(SocialError);
   expect(updates).toHaveLength(0);
   expect(h.health).not.toHaveBeenCalled();
 });
 
-it("canal órfão (conta fora do perfil) sem id: o Excluir da tela também apaga a assinatura pela URL", async () => {
-  provedor([{ _id: "wh-orfao", url: `https://instalacao.example.com/api/v1/webhooks/channel/${token}` }]);
-  const fora = "d".repeat(24);
-  const { db, updates } = fakeDb([{ ...canalOrfao, zernio_account_id: fora }]);
+it("orphan channel (account outside the profile) without id: Delete from screen also deletes the subscription via URL", async () => {
+  provider([{ _id: "wh-orfao", url: `https://instalacao.example.com/api/v1/webhooks/channel/${token}` }]);
+  const out = "d".repeat(24);
+  const { db, updates } = fakeDb([{ ...channelOrphan, zernio_account_id: out }]);
 
-  expect(await disconnectSocialAccount(db, org, fora, false)).toEqual({
+  expect(await disconnectSocialAccount(db, org, out, false)).toEqual({
     channel_id: "ch-orfao",
     account_removed: false,
     avisos_fechados: "resolvido",
   });
   expect(deletes()).toEqual(["webhooks/settings?webhookId=wh-orfao"]);
-  expect(ordem.indexOf("DELETE webhooks/settings?webhookId=wh-orfao")).toBeLessThan(
-    ordem.indexOf("db:channel_sessions.update"),
+  expect(order.indexOf("DELETE webhooks/settings?webhookId=wh-orfao")).toBeLessThan(
+    order.indexOf("db:channel_sessions.update"),
   );
   expect(updates).toHaveLength(1);
   expect(updates[0]?.patch).toMatchObject({ status: "STOPPED", archived_at: expect.any(String) });
 });
 
-it("`social_webhook_id` vazio não vira DELETE por id: reconcilia pela URL, como o DELETE da Central", async () => {
-  provedor([{ _id: "wh-orfao", url: `https://instalacao.example.com/api/v1/webhooks/channel/${token}` }]);
-  const { db, updates } = fakeDb([{ ...canalOrfao, metadata: { social_webhook_id: "" } }]);
+it("`social_webhook_id` empty does not become DELETE by id: reconciles by URL, like DELETE from Central", async () => {
+  provider([{ _id: "wh-orfao", url: `https://instalacao.example.com/api/v1/webhooks/channel/${token}` }]);
+  const { db, updates } = fakeDb([{ ...channelOrphan, metadata: { social_webhook_id: "" } }]);
 
   await disconnectSocialAccount(db, org, account, false);
 
-  expect(listagensDeAssinatura()).toHaveLength(1);
+  expect(listagensOfSignature()).toHaveLength(1);
   expect(deletes()).toEqual(["webhooks/settings?webhookId=wh-orfao"]);
   expect(updates).toHaveLength(1);
 });

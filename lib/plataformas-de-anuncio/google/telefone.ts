@@ -4,13 +4,13 @@
  */
 import { createHash } from "node:crypto";
 
-export function telefoneE164(telefone: string | null | undefined): string | null {
-  const digitos = (telefone ?? "").replace(/\D/g, "");
-  if (digitos.length < 8 || digitos.length > 15) return null;
-  return `+${digitos}`;
+export function telefoneE164(phone: string | null | undefined): string | null {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (digits.length < 8 || digits.length > 15) return null;
+  return `+${digits}`;
 }
 
-export function telefoneCriptografado(telefone: string | null | undefined): string | null {
-  const e164 = telefoneE164(telefone);
+export function telefoneCriptografado(phone: string | null | undefined): string | null {
+  const e164 = telefoneE164(phone);
   return e164 ? createHash("sha256").update(e164).digest("hex") : null;
 }

@@ -50,9 +50,9 @@ beforeEach(() => {
   sql(`delete from public.job_queue where organization_id='${ORG}';
     update public.conversations set assigned_to_user_id=null, assignee_kind=null, bot_silenced_until=null, last_handoff_at=null, status='open' where id='${CONVERSATION}';`);
 });
-describe("tomada humana invalida o comando autônomo", () => {
+describe("human socket invalidates autonomous command", () => {
   it.each(["claim", "transfer"])(
-    "%s encerra inbound/case pendentes e em execução, sem ressuscitar ao devolver",
+    "%s closes pending and running inbound/case, without resurrecting when returning",
     (reason) => {
       for (const kind of ["inbound_turn", "case_reply_turn"])
         for (const status of ["pending", "running"]) {
@@ -70,7 +70,7 @@ describe("tomada humana invalida o comando autônomo", () => {
               `select count(*) from public.job_queue where organization_id='${ORG}' and status='failed' and locked_at is null and locked_by is null and last_error='conversation_command_taken';`,
             ),
           ).toBe(1);
-          // Os predicados nativos de completeJob/failJob/reaper não alcançam o lease perdido.
+
           expect(
             value(
               `with completed as (update public.job_queue set status='done' where organization_id='${ORG}' and status='running' and locked_by='worker-tomada' returning id) select count(*) from completed;`,
@@ -79,7 +79,7 @@ describe("tomada humana invalida o comando autônomo", () => {
         }
     },
   );
-  it("preserva jobs independentes, follow-up futuro e a conversa vizinha", () => {
+  it("preserves independent jobs, future follow-up and neighboring conversation", () => {
     for (const kind of ["transactional_delivery", "approved_reply", "operator_turn"])
       seedJob(kind, "pending");
     seedJob("followup_turn", "pending");
@@ -98,7 +98,7 @@ describe("tomada humana invalida o comando autônomo", () => {
     ).toBe(5);
   });
   it.each(["transactional_delivery", "approved_reply", "operator_turn"])(
-    "preserva %s em execução",
+    "preserves %s running",
     (kind) => {
       seedJob(kind);
       assign();
@@ -109,7 +109,7 @@ describe("tomada humana invalida o comando autônomo", () => {
       ).toBe(1);
     },
   );
-  it.each(["routing", "handoff"])("%s intencional não interrompe o próprio turno", (reason) => {
+  it.each(["routing", "handoff"])("%s intentional does not interrupt own turn", (reason) => {
     seedJob("inbound_turn");
     assign(reason);
     expect(
@@ -118,7 +118,7 @@ describe("tomada humana invalida o comando autônomo", () => {
       ),
     ).toBe(1);
   });
-  it("login não fabrica revogação por emit_event, fn_log_event ou escrita direta", async () => {
+  it("login does not manufacture revocation by emit_event, fn_log_event or direct write", async () => {
     seedJob("followup_turn");
     const job = await runningJob();
     const commands = [
@@ -159,7 +159,7 @@ describe("tomada humana invalida o comando autônomo", () => {
     ).toBe(0);
     await expect(requireCurrentAutonomousTurn(pool, job)).resolves.toBeUndefined();
   });
-  it("a sessão humana assume sem atravessar a proteção de follow-ups", () => {
+  it("the human session takes over without crossing the follow-ups protection", () => {
     seedJob("followup_turn");
     sql(`set role authenticated;
       select set_config('request.jwt.claims','{"sub":"${OWNER}"}',false);
@@ -170,7 +170,7 @@ describe("tomada humana invalida o comando autônomo", () => {
       ),
     ).toBe(1);
   });
-  it("revoga follow-up em execução mesmo após devolver e numa transação iniciada antes do lease", async () => {
+  it("revokes follow-up in execution even after return and in a transaction started before the lease", async () => {
     const tx = await pool.connect();
     try {
       await tx.query("begin");
@@ -212,9 +212,9 @@ describe("tomada humana invalida o comando autônomo", () => {
     }
   });
   it.each(["paused_handoff", "cancelled"])(
-    "o descarte preserva a decisão %s do fluxo e não inventa worker morto",
+    "discard preserves the flow's %s decision and does not invent dead worker",
     async (status) => {
-      const ver = (
+      const see = (
         await pool.query(
           "insert into followup_flow_versions(organization_id,graph) values($1,'{}') returning id",
           [ORG],
@@ -223,14 +223,14 @@ describe("tomada humana invalida o comando autônomo", () => {
       const ptr = (
         await pool.query(
           "insert into followup_flow_pointers(organization_id,name,handoff_policy,active_version_id) values($1,$2,$3,$4) returning id",
-          [ORG, `tomada-${status}`, status === "cancelled" ? "cancel" : "pause", ver],
+          [ORG, `tomada-${status}`, status === "cancelled" ? "cancel" : "pause", see],
         )
       ).rows[0]!.id;
       const enrollment = (
         await pool.query(
           `insert into followup_enrollments(organization_id,pointer_id,version_id,contact_id,conversation_id,current_node_id,status,next_eval_at)
       values($1,$2,$3,$4,$5,'enviar',$6,null) returning id`,
-          [ORG, ptr, ver, CONTACT, CONVERSATION, status],
+          [ORG, ptr, see, CONTACT, CONVERSATION, status],
         )
       ).rows[0]!.id;
       await pool.query(
@@ -260,7 +260,7 @@ describe("tomada humana invalida o comando autônomo", () => {
       ).toBe(1);
     },
   );
-  it("a tomada revertida não deixa cancelamento fora da transação", () => {
+  it("the reversed take does not leave cancellation outside the transaction", () => {
     seedJob("inbound_turn");
     sql(
       `begin; select public.fn_conversation_assign('${ORG}','${CONVERSATION}','${OWNER}','claim',null,false); rollback;`,
@@ -271,7 +271,7 @@ describe("tomada humana invalida o comando autônomo", () => {
       ),
     ).toBe(1);
   });
-  it("evento incoerente ou fronteira de outra organização não invalida comando", () => {
+  it("inconsistent event or boundary of another organization does not invalidate command", () => {
     seedJob("inbound_turn");
     sql(`insert into public.conversation_assignment_events (organization_id,conversation_id,to_user_id,reason)
       values ('${ORG}','${CONVERSATION}','${OWNER}','claim');`);

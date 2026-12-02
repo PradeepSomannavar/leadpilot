@@ -1,49 +1,49 @@
-# HANDOFF — Épico "Operação Visível" (telas de transparência do agente)
+# HANDOFF — Epic "Operation Visible" (agent transparency screens)
 
-> ⚠️ **INSTRUÇÃO PERMANENTE (não remover):** ler no INÍCIO de toda sessão que
-> trabalhe neste épico; ATUALIZAR + COMMITAR ao final de CADA avanço. Regra do
-> Rafael: progresso só conta com PROVA VISÍVEL (screenshot Playwright, output de
-> teste). Cada feature provada DUAS vezes: localhost (dev) E VPS após publicar.
-> Maker≠checker: cada feature reportada ao Maestro com evidência.
+> ⚠️ **PERMANENT INSTRUCTION (do not remove):** read at the BEGINNING of every session that
+> work on this epic; UPDATE + COMMIT at the end of EACH advancement. Rule of
+> Rafael: progress only counts on VISIBLE PROOF (screenshot Playwright, output
+> test). Each feature tested TWICE: localhost (dev) AND VPS after publishing.
+> Maker≠checker: each feature reported to the Maestro with evidence.
 
-## Contexto fixo
+## Fixed context
 
-- **Épico:** Operação Visível — dar tela ao que o motor do agente já faz no escuro.
-  Ordem: F2(i) transparência anti-ban → F2(ii) knobs → F1 central de avisos → F3 propostas flywheel.
-- **Dono das telas:** Terminal C (FRONTEND). **Backend:** Terminal B (knobs read/write, apply-proposal).
-- **Onde:** branch `feat/operacao-visivel` (base main pós-fusão b1003cf).
-- **VPS de prova:** http://<ip-vps-producao-removido>:18080 (compose `deskcomm-fusion`, deploy por git bundle — ver docs/vendaval-vps-deploy-comandos.md).
-- **Dados do motor:** `before_send_traces` (vetos por tentativa), `channel_knobs` (+ `channel_sessions.daily_message_limit`), `agent_inbox_items`, `flywheel_distiller_proposals`.
+- **Epic:** Operation Visible — give a screen to what the agent's engine already does in the dark.
+  Ordem: F2(i) anti-ban transparency → F2(ii) knobs → F1 notice center → F3 flywheel proposals.
+- **Screen owner:** Terminal C (FRONTEND). **Backend:** Terminal B (knobs read/write, apply-proposal).
+- **Where:** branch `feat/operacao-visivel` (base main post-merge b1003cf).
+- **Proof VPS:** http://<ip-vps-producao-removido>:18080 (compose `deskcomm-fusion`, deploy by git bundle — see docs/vendaval-vps-deploy-comandos.md).
+- **Engine data:** `before_send_traces` (attempt vetoes), `channel_knobs` (+ `channel_sessions.daily_message_limit`), `agent_inbox_items`, `flywheel_distiller_proposals`.
 
-## Estado atual
+## Current status
 
-| Feature | Status | Prova |
+| Feature | Status | Proof |
 |---|---|---|
-| F2(i) motivo da retenção na conversa | ✅ local | endpoint GET `/api/v1/conversations/[id]/retention` + `lib/inbox/retention-copy.ts` (código→pt-br leigo) + `RetentionNotice` acima do composer. Typecheck+lint zero no diff. Playwright localhost: `.superpowers/evidence/operacao-visivel-f2i-localhost.png` (veto `outside_window` seedado → "Fora da janela de envio (7h–22h, sem domingo)…"). Falta: prova VPS. |
-| F2(ii) knobs | ✅ local | backend do Terminal B (GET/PUT `/api/v1/ai/pacing`, branch `epic/op-visivel-backend` mergeada); UI = botão "Proteção de envio" no card de Conexões → `AntiBanSheet` (janela, domingo, ritmo+jitter em segundos, teto diário, fuso, escada de warm-up explicada; campo vazio = default do engine). Playwright localhost: salvou janela 8–21 → SQL `channel_knobs` = `8|21`. Evidência `operacao-visivel-f2ii-localhost.png`. Falta: prova VPS. |
-| F1 central de avisos | ✅ local | GET `/api/v1/ai/inbox` (+open_count) e PATCH `/api/v1/ai/inbox/[id]` (agent+, audit `ai.inbox_item_updated`); página `/app/ai/inbox` (abas Abertos/Resolvidos, badge severidade, marcar resolvido/reabrir); sino `AlertsBell` no TopBar com contador. Playwright localhost: `.superpowers/evidence/operacao-visivel-f1-localhost.png` (3 avisos seedados → resolve 1 → sino 3→2 ao vivo). Falta: prova VPS. |
-| F3 propostas flywheel | ✅ local | backend do B (GET `/api/v1/ai/agents/[id]/proposals` + POST apply, migration 0053 aplicada no remoto via Management API); UI = aba "Propostas" no AgentTabs (`ProposalsPanel`: badge pendente/aplicada, botão admin "Aplicar como versão nova"). Playwright localhost: apply → versão 4 published, ponteiro movido, proposta com applied_version_id (SQL provado). Caminho de veto TESTADO: sessão offline → 422 `channel_session_offline`, proposta segue pendente. Evidência `operacao-visivel-f3-localhost.png`. Falta: prova VPS. |
+| F2(i) reason for retention in the conversation | ✅ local | endpoint GET `/api/v1/conversations/[id]/retention` + `lib/inbox/retention-copy.ts` (code→pt-br layman) + `RetentionNotice` above composer. Typecheck+lint zero in diff. Playwright localhost: `.superpowers/evidence/operacao-visivel-f2i-localhost.png` (veto `outside_window` seeded → "Outside submission window (7am–10pm, no Sunday)…"). Missing: VPS test. |
+| F2(ii) knobs | ✅ local | Terminal B backend (GET/PUT `/api/v1/ai/pacing`, branch `epic/op-visivel-backend` merged); UI = "Send Protection" button on the Connections card → `AntiBanSheet` (window, Sunday, rhythm+jitter in seconds, daily ceiling, time zone, warm-up ladder explained; empty field = engine default). Playwright localhost: saved window 8–21 → SQL `channel_knobs` = `8|21`. Evidence `operacao-visivel-f2ii-localhost.png`. Missing: VPS test. |
+| F1 notice center | ✅ local | GET `/api/v1/ai/inbox` (+open_count) and PATCH `/api/v1/ai/inbox/[id]` (agent+, audit `ai.inbox_item_updated`); page `/app/ai/inbox` (Open/Resolved tabs, severity badge, mark resolved/reopen); bell `AlertsBell` on TopBar with counter. Playwright localhost: `.superpowers/evidence/operacao-visivel-f1-localhost.png` (3 seeded warnings → resolves 1 → bell 3→2 live). Missing: VPS test. |
+| F3 flywheel proposals | ✅ local | B's backend (GET `/api/v1/ai/agents/[id]/proposals` + POST apply, migration 0053 applied remotely via Management API); UI = "Proposals" tab in AgentTabs (`ProposalsPanel`: pending/applied badge, admin button "Apply as new version"). Playwright localhost: apply → version 4 published, pointer moved, proposal with applied_version_id (proved SQL). Veto path TESTED: offline session → 422 `channel_session_offline`, proposal remains pending. Evidence `operacao-visivel-f3-localhost.png`. Missing: VPS test. |
 
 ## STATUS: 4/4 FEATURES PROVADAS EM PARIDADE LOCAL↔VPS ✅
 
-Todas com screenshot Playwright local E na VPS (http://<ip-vps-producao-removido>:18080), + prova SQL onde há mutação:
-- **F2(i)** aviso do veto na conversa: local + VPS (conversa REAL do agente SDR "Gabriel", veto `outside_window` → "Fora da janela de envio (7h–22h)…").
-- **F1** central de avisos + sino: local (6→2 resolvendo) + VPS (6 avisos reais, incl. handoff genuíno do agente; resolver 6→5, sino atualizado).
-- **F2(ii)** proteção anti-ban: local (SQL `8|21`) + VPS (SQL `9|20`).
-- **F3** propostas do flywheel: local (v4 published) + VPS (12 propostas REAIS do distiller; apply → v3 published, ponteiro movido; SQL provado). Migration 0053 aplicada na VPS pelo Terminal B.
+All with screenshot Playwright local AND on VPS (http://<ip-vps-producao-removido>:18080), + SQL test where there is mutation:
+- **F2(i)** veto warning in conversation: local + VPS (REAL conversation from SDR agent "Gabriel", veto `outside_window` → "Outside the sending window (7am–10pm)…").
+- **F1** notice center + bell: local (6→2 resolving) + VPS (6 real notices, incl. genuine agent handoff; resolve 6→5, updated bell).
+- **F2(ii)** anti-ban protection: local (SQL `8|21`) + VPS (SQL `9|20`).
+- **F3** flywheel proposals: local (v4 published) + VPS (12 REAL distiller proposals; apply → v3 published, pointer moved; SQL proven). Migration 0053 applied to the VPS by Terminal B.
 
-Evidências: `.superpowers/evidence/operacao-visivel-{f1,f2i,f2ii,f3}-{localhost,vps}.png` (8 arquivos, gitignored — local).
+Evidence: `.superpowers/evidence/operacao-visivel-{f1,f2i,f2ii,f3}-{localhost,vps}.png` (8 files, gitignored — local).
 
-## Paridade VPS (2ª prova — CONCLUÍDA)
+## VPS Parity (2nd test — COMPLETED)
 
-- VPS = http://<ip-vps-producao-removido>:18080, compose `deskcomm-fusion`, banco Supabase cloud `<projeto-producao-removido>` (role `agent_worker` no `.env`).
-- Branch `feat/operacao-visivel` (commit 551ca1f) publicada por git bundle + `git reset --hard`; rebuild da imagem `app` em curso (VPS tinha 7.6G RAM sem swap → o `tsc` do build estourava e derrubava a conexão; criei swapfile 4G, build voltou a passar do tsc).
-- **Bloqueio F3 na VPS:** migration 0053 (colunas `applied_*` em `flywheel_distiller_proposals`) não está no banco da VPS (`applied_cols=0`) e o `agent_worker` não é dono da tabela; projeto está fora do meu token de Management API. Delegado ao Terminal B (dono das credenciais do deploy) aplicar o ALTER idempotente. F1/F2i/F2ii não dependem da 0053.
+- VPS = http://<ip-vps-producao-removido>:18080, compose `deskcomm-fusion`, Supabase cloud database `<projeto-producao-removido>` (role `agent_worker` in `.env`).
+- Branch `feat/operacao-visivel` (commit 551ca1f) published by git bundle + `git reset --hard`; image rebuild `app` in progress (VPS had 7.6G RAM without swap → the `tsc` of the build overflowed and dropped the connection; I created a 4G swapfile, the build passed tsc again).
+- **F3 block on VPS:** migration 0053 (columns `applied_*` in `flywheel_distiller_proposals`) is not in the VPS database (`applied_cols=0`) and `agent_worker` does not own the table; project is outside my Management API token. Delegate to Terminal B (owner of the deploy credentials) to apply the idempotent ALTER. F1/F2i/F2ii do not depend on 0053.
 
-## Decisões e problemas
+## Decisions and problems
 
-- Tradução dos vetos é módulo puro (`lib/inbox/retention-copy.ts`): 3 famílias — proteção (pacing/spinning, tom âmbar), conformidade (stop/LGPD, tom destructive), qualidade (promise/disclosure, tom neutro; o assistente corrige sozinho).
-- Endpoint de retenção é read-only via client de sessão (RLS cobre `before_send_traces`); knobs NULL resolvidos com `PACING_DEFAULTS` (import sancionado — doutrina lint-pacing).
-- Polling 30s no hook (veto nasce no worker, fora do realtime de mensagens).
-- Seed de prova local: linha `before_send_traces` com `payload.seed='operacao-visivel-f2i'` no job — limpar após o épico.
-- 401 de `crm_leads` no console do inbox é pré-existente (CRMSidePanel), não deste épico.
+- Translation of vetoes is a pure module (`lib/inbox/retention-copy.ts`): 3 families — protection (pacing/spinning, amber tone), compliance (stop/LGPD, destructive tone), quality (promise/disclosure, neutral tone; the wizard corrects it alone).
+- Retention endpoint is read-only via session client (RLS covers `before_send_traces`); NULL knobs resolved with `PACING_DEFAULTS` (import sanctioned — lint-pacing doctrine).
+- Polling 30s in the hook (veto is born in the worker, outside of message realtime).
+- Local proof seed: row `before_send_traces` with `payload.seed='operacao-visivel-f2i'` in job — clean up after epic.
+- 401 from `crm_leads` in the inbox console is pre-existing (CRMSidePanel), not from this epic.

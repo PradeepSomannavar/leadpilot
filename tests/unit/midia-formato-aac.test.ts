@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RateLimitResult } from "@/lib/ai/dispatcher/rate-limit";
 import type * as VoiceTranscode from "@/lib/messaging/media/voice-transcode";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   usuario: { id: "usuario-1" } as { id: string } | null,
   mensagem: null as Record<string, unknown> | null,
   eqs: [] as Array<[string, unknown]>,
@@ -12,7 +12,7 @@ const estado = vi.hoisted(() => ({
   baixado: Buffer.from("ogg-bytes"),
 }));
 
-const converter = vi.hoisted(() =>
+const convert = vi.hoisted(() =>
   vi.fn<typeof VoiceTranscode.paraReproducaoAac>(async () => Buffer.from("mp4-aac")),
 );
 
@@ -20,20 +20,20 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
       getUser: async () => ({
-        data: { user: estado.usuario },
-        error: estado.usuario ? null : { message: "sem sessão" },
+        data: { user: state.usuario },
+        error: state.usuario ? null : { message: "sem sessão" },
       }),
     },
     from: () => {
-      const cadeia = {
-        select: () => cadeia,
-        eq: (coluna: string, valor: unknown) => {
-          estado.eqs.push([coluna, valor]);
-          return cadeia;
+      const chain = {
+        select: () => chain,
+        eq: (column: string, value: unknown) => {
+          state.eqs.push([column, value]);
+          return chain;
         },
-        maybeSingle: async () => ({ data: estado.mensagem, error: null }),
+        maybeSingle: async () => ({ data: state.mensagem, error: null }),
       };
-      return cadeia;
+      return chain;
     },
   }),
 }));
@@ -42,16 +42,16 @@ vi.mock("@/lib/auth/require-role", () => ({
   orgAtivaDaApi: async () => ({ ok: true, org: { orgId: "org-1" } }),
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
-  checkRateLimit: async (balde: string): Promise<RateLimitResult> => {
-    estado.baldes.push(balde);
-    return estado.limite;
+  checkRateLimit: async (bucket: string): Promise<RateLimitResult> => {
+    state.baldes.push(bucket);
+    return state.limite;
   },
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     storage: {
       from: () => ({
-        download: async () => ({ data: new Blob([estado.baixado]), error: null }),
+        download: async () => ({ data: new Blob([state.baixado]), error: null }),
         createSignedUrl: async () => ({ data: { signedUrl: "https://storage/x" }, error: null }),
       }),
     },
@@ -65,7 +65,7 @@ vi.mock("@/lib/channels", () => ({
 }));
 vi.mock("@/lib/messaging/media/voice-transcode", async (original) => ({
   ...(await original<typeof VoiceTranscode>()),
-  paraReproducaoAac: converter,
+  paraReproducaoAac: convert,
 }));
 
 import { GET } from "@/app/api/v1/messages/[id]/media/route";
@@ -80,109 +80,109 @@ const audio = {
   channel_session_id: "s",
 };
 
-function pedir(formato?: string): Promise<Response> {
+function ask(formato?: string): Promise<Response> {
   const url = new URL("http://localhost/api/v1/messages/mensagem-1/media");
   if (formato !== undefined) url.searchParams.set("formato", formato);
   return GET(new Request(url) as never, { params: Promise.resolve({ id: "mensagem-1" }) });
 }
 
-async function codigo(r: Response): Promise<string | undefined> {
+async function code(r: Response): Promise<string | undefined> {
   return ((await r.json()) as { error?: { code?: string } }).error?.code;
 }
 
 beforeEach(() => {
-  estado.usuario = { id: "usuario-1" };
-  estado.mensagem = { ...audio };
-  estado.eqs = [];
-  estado.baldes = [];
-  estado.limite = { allowed: true, count: 1, limit: 30, window_sec: 60 };
-  estado.baixado = Buffer.from("ogg-bytes");
-  converter.mockReset();
-  converter.mockResolvedValue(Buffer.from("mp4-aac"));
+  state.usuario = { id: "usuario-1" };
+  state.mensagem = { ...audio };
+  state.eqs = [];
+  state.baldes = [];
+  state.limite = { allowed: true, count: 1, limit: 30, window_sec: 60 };
+  state.baixado = Buffer.from("ogg-bytes");
+  convert.mockReset();
+  convert.mockResolvedValue(Buffer.from("mp4-aac"));
 });
 
 describe("?formato=aac", () => {
-  it("200 com audio/mp4, no-store e os bytes convertidos", async () => {
-    const r = await pedir("aac");
+  it("200 with audio/mp4, no-store and converted bytes", async () => {
+    const r = await ask("aac");
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toBe("audio/mp4");
     expect(r.headers.get("cache-control")).toContain("no-store");
     expect(r.headers.get("x-request-id")).toBeTruthy();
     expect(Buffer.from(await r.arrayBuffer()).toString()).toBe("mp4-aac");
-    expect(converter.mock.calls[0]?.[0].toString()).toBe("ogg-bytes");
-    // A vaga é contada pela organização da SESSÃO, nunca por algo do pedido.
-    expect(converter.mock.calls[0]?.[1]).toBe("org-1");
+    expect(convert.mock.calls[0]?.[0].toString()).toBe("ogg-bytes");
+
+    expect(convert.mock.calls[0]?.[1]).toBe("org-1");
   });
 
-  it("a leitura da mensagem filtra a organização ativa", async () => {
-    await pedir("aac");
-    expect(estado.eqs).toContainEqual(["organization_id", "org-1"]);
-    expect(estado.eqs).toContainEqual(["id", "mensagem-1"]);
+  it("reading the message filters the active organization", async () => {
+    await ask("aac");
+    expect(state.eqs).toContainEqual(["organization_id", "org-1"]);
+    expect(state.eqs).toContainEqual(["id", "mensagem-1"]);
   });
 
-  it("422 para formato desconhecido — e sem converter nada", async () => {
-    const r = await pedir("x");
+  it("422 to unknown format — and without converting anything", async () => {
+    const r = await ask("x");
     expect(r.status).toBe(422);
-    expect(converter).not.toHaveBeenCalled();
+    expect(convert).not.toHaveBeenCalled();
   });
 
-  it("sem sessão é 401, não 422: autorização antes da validação", async () => {
-    estado.usuario = null;
-    const r = await pedir("x");
+  it("no session is 401, not 422: authorization before validation", async () => {
+    state.usuario = null;
+    const r = await ask("x");
     expect(r.status).toBe(401);
   });
 
-  it("415 para o que não é áudio convertível", async () => {
-    estado.mensagem = { ...audio, media_mime: "image/jpeg" };
-    const r = await pedir("aac");
+  it("415 for what is not convertible audio", async () => {
+    state.mensagem = { ...audio, media_mime: "image/jpeg" };
+    const r = await ask("aac");
     expect(r.status).toBe(415);
-    expect(converter).not.toHaveBeenCalled();
+    expect(convert).not.toHaveBeenCalled();
   });
 
-  it("429 com Retry-After e X-RateLimit-* quando o teto da pessoa estoura", async () => {
-    estado.limite = { allowed: false, count: 31, limit: 30, window_sec: 60 };
-    const r = await pedir("aac");
+  it("429 with Retry-After and X-RateLimit-* when person's ceiling bursts", async () => {
+    state.limite = { allowed: false, count: 31, limit: 30, window_sec: 60 };
+    const r = await ask("aac");
     expect(r.status).toBe(429);
     expect(r.headers.get("retry-after")).toBe("60");
     expect(r.headers.get("x-ratelimit-limit")).toBe("30");
     expect(r.headers.get("x-ratelimit-remaining")).toBe("0");
-    expect(estado.baldes[0]).toBe("midia-aac:usuario-1");
-    expect(converter).not.toHaveBeenCalled();
+    expect(state.baldes[0]).toBe("midia-aac:usuario-1");
+    expect(convert).not.toHaveBeenCalled();
   });
 
-  it("o teto da organização também conta, depois do da pessoa", async () => {
-    await pedir("aac");
-    expect(estado.baldes).toEqual(["midia-aac:usuario-1", "midia-aac-org:org-1"]);
+  it("the organization's ceiling also counts, after the person's", async () => {
+    await ask("aac");
+    expect(state.baldes).toEqual(["midia-aac:usuario-1", "midia-aac-org:org-1"]);
   });
 
-  it("413 quando o arquivo passa do teto — antes de baixar", async () => {
-    estado.mensagem = { ...audio, media_size_bytes: 6 * 1024 * 1024 };
-    const r = await pedir("aac");
+  it("413 when file passes ceiling — before downloading", async () => {
+    state.mensagem = { ...audio, media_size_bytes: 6 * 1024 * 1024 };
+    const r = await ask("aac");
     expect(r.status).toBe(413);
-    expect(converter).not.toHaveBeenCalled();
+    expect(convert).not.toHaveBeenCalled();
   });
 
-  it("502 conversao_indisponivel quando o ffmpeg falha", async () => {
-    converter.mockRejectedValue(new Error("ffmpeg_exit_1"));
-    const r = await pedir("aac");
+  it("502 conversion_unavailable when ffmpeg fails", async () => {
+    convert.mockRejectedValue(new Error("ffmpeg_exit_1"));
+    const r = await ask("aac");
     expect(r.status).toBe(502);
-    expect(await codigo(r)).toBe("conversao_indisponivel");
+    expect(await code(r)).toBe("conversao_indisponivel");
   });
 
-  it("503 com Retry-After quando o conversor do processo está cheio — espera, não defeito", async () => {
-    const { ConversorOcupado } = await vi.importActual<typeof VoiceTranscode>("@/lib/messaging/media/voice-transcode");
-    converter.mockRejectedValue(new ConversorOcupado());
-    const r = await pedir("aac");
+  it("503 with Retry-After when process converter is full — wait, not fault", async () => {
+    const { ConversorOcupado: ConversorBusy } = await vi.importActual<typeof VoiceTranscode>("@/lib/messaging/media/voice-transcode");
+    convert.mockRejectedValue(new ConversorBusy());
+    const r = await ask("aac");
     expect(r.status).toBe(503);
     expect(r.headers.get("retry-after")).toBe("5");
     expect(r.headers.get("x-request-id")).toBeTruthy();
-    expect(await codigo(r)).toBe("conversor_ocupado");
+    expect(await code(r)).toBe("conversor_ocupado");
   });
 
-  it("sem ?formato a rota segue como sempre: 302 para a URL assinada, sem converter", async () => {
-    const r = await pedir();
+  it("without ?format the route follows as always: 302 for the signed URL, without converting", async () => {
+    const r = await ask();
     expect(r.status).toBe(302);
-    expect(converter).not.toHaveBeenCalled();
-    expect(estado.baldes).toEqual([]);
+    expect(convert).not.toHaveBeenCalled();
+    expect(state.baldes).toEqual([]);
   });
 });

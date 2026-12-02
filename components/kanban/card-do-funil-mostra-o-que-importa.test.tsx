@@ -8,7 +8,7 @@ import type { Lead } from "@/lib/types/leads";
 
 import { KanbanCard } from "./KanbanCard";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
   useUser: () => ({ id: "u-1" }),
@@ -33,18 +33,16 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/link", () => ({
-  default: ({ href, children, ...resto }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...resto}>
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
       {children}
     </a>
   ),
 }));
 
-const AGORA = new Date("2026-11-07T12:00:00Z");
-/** 5 dias parado na etapa → o rodapé escreve "5d em Negociação". */
-const ENTRADA_NA_ETAPA = "2026-11-02T12:00:00Z";
-/** 30 minutos atrás: a última mensagem é de HOJE, então o rótulo é a HORA. */
-const ULTIMA_MENSAGEM = "2026-11-07T11:30:00Z";
+const NOW = new Date("2026-11-07T12:00:00Z");
+const ENTRY_IN_STAGE = "2026-11-02T12:00:00Z";
+const LAST_MESSAGE = "2026-11-07T11:30:00Z";
 
 const LEAD: Lead = {
   id: "l-1",
@@ -54,8 +52,8 @@ const LEAD: Lead = {
   recurring_period: null,
   currency: "BRL",
   tags: [],
-  stage_changed_at: ENTRADA_NA_ETAPA,
-  created_at: ENTRADA_NA_ETAPA,
+  stage_changed_at: ENTRY_IN_STAGE,
+  created_at: ENTRY_IN_STAGE,
   owner_kind: "user",
   owner_user_id: "u-1",
   owner_agent_id: null,
@@ -69,24 +67,24 @@ const LEAD: Lead = {
   conversa: {
     id: "conv-1",
     preview: "Quero saber o preço do plano anual",
-    last_message_at: ULTIMA_MENSAGEM,
+    last_message_at: LAST_MESSAGE,
     unread: 0,
   },
   tarefas: [],
 } as unknown as Lead;
 
-function montar(lead: Lead = LEAD) {
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function mount(lead: Lead = LEAD) {
+  const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const card = buildCardInput(lead, {
     stageName: "Negociação",
     ownerNames: new Map([["u-1", "Marcos"]]),
     coolingIds: new Set<string>(),
     reactivations: new Map(),
     canonicalTags: [],
-    now: AGORA,
+    now: NOW,
   });
   return render(
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={customer}>
       <DragDropContext onDragEnd={() => undefined}>
         <Droppable droppableId="etapa-1" type="LEAD">
           {() => (
@@ -102,56 +100,54 @@ function montar(lead: Lead = LEAD) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.useFakeTimers({ now: AGORA.getTime(), shouldAdvanceTime: true });
+  vi.useFakeTimers({ now: NOW.getTime(), shouldAdvanceTime: true });
 });
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("o card do funil mostra o que importa (#3945, fatia 1)", () => {
-  it("⭐ QUANTO VALE — o valor do negócio, e não um traço", () => {
-    montar();
+describe("The pipeline card shows what matters (#3945, slice 1)", () => {
+  it("⭐ WHAT IT IS WORTH — deal value, not a dash", () => {
+    mount();
 
-    const valor = screen.getByTestId("card-valor");
-    expect(valor).toHaveTextContent(/2\.500/);
-    expect(valor).not.toHaveTextContent("—");
+    const value = screen.getByTestId("card-valor");
+    expect(value).toHaveTextContent(/2\.500/);
+    expect(value).not.toHaveTextContent("—");
   });
 
-  it("⭐ QUANTO VALE (recorrente) — a mensalidade ao lado, nunca somada", () => {
-    montar({
+  it("⭐ WHAT IT IS WORTH, recurring — monthly fee beside it, never added", () => {
+    mount({
       ...LEAD,
       recurring_value_cents: 50_000,
       recurring_period: "monthly",
     } as Lead);
 
-    const valor = screen.getByTestId("card-valor");
-    expect(valor).toHaveTextContent(/2\.500/);
-    expect(valor).toHaveTextContent(/500/);
-    // Os dois números aparecem; a soma (3.000) NÃO é o que o card escreve.
-    expect(valor).not.toHaveTextContent(/3\.000/);
+    const valueLocal = screen.getByTestId("card-valor");
+    expect(valueLocal).toHaveTextContent(/2\.500/);
+    expect(valueLocal).toHaveTextContent(/500/);
+    expect(valueLocal).not.toHaveTextContent(/3\.000/);
   });
 
-  it("⭐ O QUE ELE DISSE — a última mensagem no card, com a hora de quando foi", () => {
-    const { container } = montar();
+  it("⭐ WHAT THEY SAID — last message on the card with its timestamp", () => {
+    const { container } = mount();
 
     expect(screen.getByText("Quero saber o preço do plano anual")).toBeInTheDocument();
-    const hora = container.querySelector("[data-hora-da-mensagem]");
-    expect(hora).toBeTruthy();
-    // É hoje, então o rótulo é a hora — e não a data.
-    expect(hora!.textContent).toMatch(/^\d{2}:\d{2}$/);
+    const time = container.querySelector("[data-hora-da-mensagem]");
+    expect(time).toBeTruthy();
+    expect(time!.textContent).toMatch(/^\d{2}:\d{2}$/);
   });
 
-  it("⭐ QUEM TOCA — o nome do responsável humano, e não 'Sem responsável'", () => {
-    const { container } = montar();
+  it("⭐ WHO HANDLES IT — human owner's name, not unassigned", () => {
+    const { container } = mount();
 
-    const cartao = container.querySelector('[data-densidade="confortavel"]') as HTMLElement;
-    expect(within(cartao).getByText(/Marcos/)).toBeInTheDocument();
-    expect(within(cartao).queryByText("No owner")).toBeNull();
+    const cardLocal = container.querySelector('[data-densidade="confortavel"]') as HTMLElement;
+    expect(within(cardLocal).getByText(/Marcos/)).toBeInTheDocument();
+    expect(within(cardLocal).queryByText("No owner")).toBeNull();
   });
 
-  it("⭐ QUEM TOCA (IA) — o agente aparece com nome e versão", () => {
-    const { container } = montar({
+  it("⭐ WHO HANDLES IT, AI — agent appears with name and version", () => {
+    const { container } = mount({
       ...LEAD,
       owner_kind: "ai",
       owner_user_id: null,
@@ -159,17 +155,15 @@ describe("o card do funil mostra o que importa (#3945, fatia 1)", () => {
       owner_agent: { id: "a-1", name: "Atendente ACME", version_number: 3 },
     } as unknown as Lead);
 
-    const cartao = container.querySelector('[data-densidade="confortavel"]') as HTMLElement;
-    expect(within(cartao).getByText(/Atendente ACME/)).toBeInTheDocument();
-    // A versão mora no rótulo acessível/title do badge (a linha visível é o
-    // nome): é a distinção entre "o bot" e "a versão do bot que atendeu".
-    expect(within(cartao).getByLabelText("Owner: Atendente ACME · v3")).toBeInTheDocument();
+    const cardLocal2 = container.querySelector('[data-densidade="confortavel"]') as HTMLElement;
+    expect(within(cardLocal2).getByText(/Atendente ACME/)).toBeInTheDocument();
+    expect(within(cardLocal2).getByLabelText("Owner: Atendente ACME · v3")).toBeInTheDocument();
   });
 
-  it("⭐ HÁ QUANTO TEMPO NA ETAPA — conta da ENTRADA na etapa", () => {
-    const { container } = montar();
+  it("⭐ TIME IN STAGE — counts from stage ENTRY", () => {
+    const { container } = mount();
 
-    const cartao = container.querySelector('[data-densidade="confortavel"]') as HTMLElement;
-    expect(within(cartao).getByText(/5d in Negociação/)).toBeInTheDocument();
+    const cardLocal3 = container.querySelector('[data-densidade="confortavel"]') as HTMLElement;
+    expect(within(cardLocal3).getByText(/5d in Negociação/)).toBeInTheDocument();
   });
 });

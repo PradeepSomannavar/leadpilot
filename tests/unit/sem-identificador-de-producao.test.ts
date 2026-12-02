@@ -12,42 +12,42 @@ const HASHES_PROIBIDOS = new Set([
 
 const AREAS = ["app", "lib", "workers", "components", "hooks", "tests", "docs"];
 
-// Rastreados E não rastreados (fora do .gitignore): a catraca pega o valor
-// antes do commit, não só depois.
-function arquivos(): string[] {
+
+
+function files(): string[] {
   return execFileSync(
     "git",
     ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...AREAS],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   )
     .split("\0")
-    .filter((f) => f && fs.existsSync(f)); // --cached lista também o apagado do disco
+    .filter((f) => f && fs.existsSync(f));
 }
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-// Sequências de dígitos isoladas (telefone, LID) e IPv4.
-const CANDIDATOS = /(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d])|(?<!\d)\d{8,16}(?!\d)/g;
 
-describe("identificadores de produção não voltam ao código", () => {
-  it("nenhum número ou IPv4 do código bate com um hash proibido", () => {
+const CANDIDATES = /(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d])|(?<!\d)\d{8,16}(?!\d)/g;
+
+describe("production identifiers do not return to the code", () => {
+  it("no number or IPv4 of the code matches a prohibited hash", () => {
     const achados: string[] = [];
-    for (const arquivo of arquivos()) {
-      const texto = fs.readFileSync(arquivo, "utf8");
-      for (const m of texto.matchAll(CANDIDATOS)) {
+    for (const file of files()) {
+      const text = fs.readFileSync(file, "utf8");
+      for (const m of text.matchAll(CANDIDATES)) {
         if (HASHES_PROIBIDOS.has(sha256(m[0]))) {
-          // Só o caminho e a linha — a mensagem de falha não pode repetir o valor.
-          achados.push(`${arquivo}:${texto.slice(0, m.index).split("\n").length}`);
+
+          achados.push(`${file}:${text.slice(0, m.index).split("\n").length}`);
         }
       }
     }
     expect(achados, "troque por um valor sintético (ver o cabeçalho)").toEqual([]);
   });
 
-  it("a sonda enxerga os formatos que precisa enxergar", () => {
-    const achar = (t: string) => [...t.matchAll(CANDIDATOS)].map((m) => m[0]);
-    expect(achar('from: "100000000000001@lid"')).toEqual(["100000000000001"]);
-    expect(achar("+5511900000001@s.whatsapp.net")).toEqual(["5511900000001"]);
-    expect(achar("http://203.0.113.10:18080/")).toEqual(["203.0.113.10"]);
+  it("the probe sees the shapes it needs to see", () => {
+    const find = (t: string) => [...t.matchAll(CANDIDATES)].map((m) => m[0]);
+    expect(find('from: "100000000000001@lid"')).toEqual(["100000000000001"]);
+    expect(find("+5511900000001@s.whatsapp.net")).toEqual(["5511900000001"]);
+    expect(find("http://203.0.113.10:18080/")).toEqual(["203.0.113.10"]);
   });
 });

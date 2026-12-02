@@ -1,8 +1,4 @@
 "use client";
-/**
- * "MOVER PARA FILA" (#3876) — o gesto humano que faltava para o
- * `PUT /api/v1/conversations/[id]/sector`.
- */
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -23,7 +19,6 @@ import { ApiError } from "@/lib/api/types";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { cn } from "@/lib/utils";
 
-/** Quem pode mover a conversa de fila — espelho das três recusas da rota. */
 export function podeMoverParaFila(args: {
   papel: Role | undefined;
   modulos: readonly string[];
@@ -36,49 +31,41 @@ export function podeMoverParaFila(args: {
   return args.papel != null && ROLE_RANK[args.papel] >= ROLE_RANK.agent;
 }
 
-/** O ponto de cor da fila (migration 9084); sem cor, não desenha nada. */
-function PontoDaFila({ cor, id }: { cor: string | null; id: string }) {
-  if (cor === null) return null;
+function PointOfQueue({ cor: colorLocal, id }: { cor: string | null; id: string }) {
+  if (colorLocal === null) return null;
   return (
     <span
       aria-hidden
       data-cor-da-fila={id}
       className="inline-block size-2 shrink-0 rounded-full"
-      style={{ backgroundColor: cor }}
+      style={{ backgroundColor: colorLocal }}
     />
   );
 }
 
 interface ItemProps {
   encerrada: boolean;
-  /** Levanta a bandeira do diálogo; o menu fecha como qualquer outro item. */
   onAbrir: () => void;
 }
 
-/**
- * O item do menu ⋯. Devolve `null` quando a rota recusaria — ver
- * `podeMoverParaFila`. Os hooks rodam ANTES do retorno, como manda a ordem.
- */
-export function ItemMoverParaFila({ onAbrir, encerrada }: ItemProps) {
+export function ItemMoverParaFila({ onAbrir: onOpen, encerrada: closed }: ItemProps) {
   const t = useT();
   const { user, activeOrg } = useAuth();
-  // Mesma fonte de `useModulosLigados` (`AuthProvider.tsx:129-131`), sem o
-  // hook:
-  const modulos = activeOrg?.modulos_ligados ?? [];
-  const pode = podeMoverParaFila({
+  const modules = activeOrg?.modulos_ligados ?? [];
+  const can = podeMoverParaFila({
     papel: activeOrg?.role,
-    modulos,
-    encerrada,
+    modulos: modules,
+    encerrada: closed,
     plataformaAdmin: user.is_platform_admin === true && !user.support,
   });
-  if (!pode) return null;
+  if (!can) return null;
   return (
     <>
       <DropdownMenuSeparator data-testid="separador-mover-para-fila" />
       <DropdownMenuItem
         data-testid="acao-mover-para-fila"
         title={t("Classifies this conversation into another support queue.")}
-        onSelect={() => onAbrir()}
+        onSelect={() => onOpen()}
       >
         <span className="inline-flex items-center gap-2">{t("Move to queue")}</span>
       </DropdownMenuItem>
@@ -86,57 +73,48 @@ export function ItemMoverParaFila({ onAbrir, encerrada }: ItemProps) {
   );
 }
 
-interface DialogoProps {
+interface DialogProps {
   conversationId: string;
-  /** A fila em que a conversa está hoje — marcada na lista, não pré-selecionada. */
   filaAtual: string | null;
   aberto: boolean;
-  onAbertoChange: (aberto: boolean) => void;
+  onAbertoChange: (openLocal: boolean) => void;
 }
 
-/**
- * O diálogo: escolhe a fila e grava. A fila ATUAL aparece com o selo, e não
- * marcada:
- */
 export function DialogoMoverParaFila({
   conversationId,
-  filaAtual,
-  aberto,
-  onAbertoChange,
-}: DialogoProps) {
+  filaAtual: queueCurrent,
+  aberto: openLocal2,
+  onAbertoChange: onOpenChangeLocal,
+}: DialogProps) {
   const t = useT();
   const { activeOrg } = useAuth();
-  const modulos = activeOrg?.modulos_ligados ?? [];
-  const { data: respostaDasFilas } = useSectors(modulos.includes("setores") && aberto);
-  const filas: Sector[] = respostaDasFilas?.data ?? [];
-  const mover = useDefinirFilaDaConversa();
-  const [escolhida, setEscolhida] = useState<string | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+  const modulesLocal = activeOrg?.modulos_ligados ?? [];
+  const { data: responseOfQueues } = useSectors(modulesLocal.includes("setores") && openLocal2);
+  const queues: Sector[] = responseOfQueues?.data ?? [];
+  const move = useDefinirFilaDaConversa();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  // Fechar limpa a escolha: reabrir no mesmo item faria a próxima conversa
-  // herdar a fila escolhida para a anterior — a tela mentindo sobre um gesto.
   useEffect(() => {
-    if (!aberto) {
-      setEscolhida(null);
-      setErro(null);
+    if (!openLocal2) {
+      setChosen(null);
+      setError(null);
     }
-  }, [aberto]);
+  }, [openLocal2]);
 
-  async function confirmar() {
-    if (escolhida === null || mover.isPending) return;
-    setErro(null);
+  async function confirm() {
+    if (chosen === null || move.isPending) return;
+    setError(null);
     try {
-      await mover.mutateAsync({ conversationId, sectorId: escolhida });
-      onAbertoChange(false);
+      await move.mutateAsync({ conversationId, sectorId: chosen });
+      onOpenChangeLocal(false);
     } catch (err) {
-      // A mensagem da rota já vem traduzida no idioma de quem clicou; o
-      // fallback cobre o que não é `ApiError` (rede, proxy).
-      setErro(err instanceof ApiError ? err.message : t("We couldn't move the conversation to another queue."));
+      setError(err instanceof ApiError ? err.message : t("We couldn't move the conversation to another queue."));
     }
   }
 
   return (
-    <Dialog open={aberto} onOpenChange={onAbertoChange}>
+    <Dialog open={openLocal2} onOpenChange={onOpenChangeLocal}>
       <DialogContent data-testid="dialogo-mover-para-fila">
         <DialogHeader>
           <DialogTitle>{t("Move to queue")}</DialogTitle>
@@ -146,45 +124,45 @@ export function DialogoMoverParaFila({
         </DialogHeader>
 
         <div className="space-y-1">
-          {filas.map((fila) => (
+          {queues.map((queue) => (
             <button
-              key={fila.id}
+              key={queue.id}
               type="button"
-              data-fila={fila.id}
-              aria-pressed={escolhida === fila.id}
-              onClick={() => setEscolhida(fila.id)}
+              data-fila={queue.id}
+              aria-pressed={chosen === queue.id}
+              onClick={() => setChosen(queue.id)}
               className={cn(
                 "flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors",
                 "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                escolhida === fila.id
+                chosen === queue.id
                   ? "border-accent bg-accent-soft text-accent"
                   : "border-border bg-transparent hover:bg-surface-elevated",
               )}
             >
-              <PontoDaFila cor={fila.color} id={fila.id} />
-              <span className="min-w-0 flex-1 truncate">{fila.name}</span>
-              {fila.id === filaAtual && (
+              <PointOfQueue cor={queue.color} id={queue.id} />
+              <span className="min-w-0 flex-1 truncate">{queue.name}</span>
+              {queue.id === queueCurrent && (
                 <span className="shrink-0 text-[10px] text-text-subtle">{t("Current queue")}</span>
               )}
             </button>
           ))}
-          {filas.length === 0 && (
+          {queues.length === 0 && (
             <p className="px-1 py-2 text-xs text-text-subtle">{t("No queues registered.")}</p>
           )}
         </div>
 
-        {erro !== null && (
+        {error !== null && (
           <p role="alert" className="text-xs text-destructive" data-testid="erro-ao-mover-de-fila">
-            {erro}
+            {error}
           </p>
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onAbertoChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChangeLocal(false)}>
             {t("Cancel")}
           </Button>
-          <Button disabled={escolhida === null || mover.isPending} onClick={() => void confirmar()}>
-            {mover.isPending ? t("Moving…") : t("Move")}
+          <Button disabled={chosen === null || move.isPending} onClick={() => void confirm()}>
+            {move.isPending ? t("Moving…") : t("Move")}
           </Button>
         </DialogFooter>
       </DialogContent>

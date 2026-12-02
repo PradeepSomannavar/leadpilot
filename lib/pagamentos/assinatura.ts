@@ -6,7 +6,7 @@ import { urlPublicaUsavel } from "@/lib/escalacao/url-publica";
 export const CABECALHO_DO_TOKEN = "x-webhook-token";
 /** O parâmetro de query que leva o segredo. Lido por NOME: a ordem muda no aviso. */
 export const PARAMETRO_DO_TOKEN_NA_URL = "t";
-/** O parâmetro de query que leva o id do recebimento. */
+
 export const PARAMETRO_DO_RECEBIMENTO_NA_URL = "r";
 
 export type VereditoDaOrigem =
@@ -26,33 +26,30 @@ export function novoTokenDoAviso(): { token: string; hash: string } {
 
 export function verificarOrigem(
   headers: Headers,
-  tokenNaUrl: string | null,
-  hashGuardado: string,
+  tokenInUrl: string | null,
+  hashSaved: string,
 ): VereditoDaOrigem {
-  const cabecalho = headers.get(CABECALHO_DO_TOKEN);
-  if (cabecalho !== null) return comparar(cabecalho, hashGuardado, "token");
-  if (tokenNaUrl !== null) return comparar(tokenNaUrl, hashGuardado, "url_token");
+  const header = headers.get(CABECALHO_DO_TOKEN);
+  if (header !== null) return compare(header, hashSaved, "token");
+  if (tokenInUrl !== null) return compare(tokenInUrl, hashSaved, "url_token");
   return { ok: false, motivo: "sem_token" };
 }
 
-function comparar(recebido: string, hashGuardado: string, modo: "token" | "url_token"): VereditoDaOrigem {
-  // Os dois lados viram 32 bytes: `timingSafeEqual` exige o mesmo tamanho, e
+function compare(received: string, hashSaved: string, mode: "token" | "url_token"): VereditoDaOrigem {
+
   // hash guardado fora da forma é recusa, nunca exceção.
-  if (!/^[0-9a-f]{64}$/.test(hashGuardado)) return { ok: false, motivo: "token_invalido" };
-  const a = Buffer.from(hashDoToken(recebido), "hex");
-  const b = Buffer.from(hashGuardado, "hex");
-  return timingSafeEqual(a, b) ? { ok: true, modo } : { ok: false, motivo: "token_invalido" };
+  if (!/^[0-9a-f]{64}$/.test(hashSaved)) return { ok: false, motivo: "token_invalido" };
+  const a = Buffer.from(hashDoToken(received), "hex");
+  const b = Buffer.from(hashSaved, "hex");
+  return timingSafeEqual(a, b) ? { ok: true, modo: mode } : { ok: false, motivo: "token_invalido" };
 }
 
-/**
- * O endereço que a atendente cola como "URL do Webhook" ao criar o link no
- * provedor.
- */
-export function urlDoAviso(base: string, provedor: string, recebimentoId: string, token: string): string | null {
-  const limpa = base.trim().replace(/\/+$/, "");
-  if (!URL.canParse(limpa) || new URL(limpa).protocol !== "https:" || !urlPublicaUsavel(limpa)) return null;
-  const url = new URL(`${limpa}/api/v1/webhooks/pagamento/${provedor}`);
-  url.searchParams.set(PARAMETRO_DO_RECEBIMENTO_NA_URL, recebimentoId);
+
+export function urlDoAviso(base: string, provider: string, receiptId: string, token: string): string | null {
+  const clean = base.trim().replace(/\/+$/, "");
+  if (!URL.canParse(clean) || new URL(clean).protocol !== "https:" || !urlPublicaUsavel(clean)) return null;
+  const url = new URL(`${clean}/api/v1/webhooks/pagamento/${provider}`);
+  url.searchParams.set(PARAMETRO_DO_RECEBIMENTO_NA_URL, receiptId);
   url.searchParams.set(PARAMETRO_DO_TOKEN_NA_URL, token);
   return url.toString();
 }

@@ -7,80 +7,80 @@ import {
   type MotivoLido,
 } from "@/lib/branding/linguagem";
 
-const JARGAO_PROIBIDO =
+const JARGAO_PROHIBITED =
   /\boklch\b|\brampa\b|\bstop\b|ΔE|\bwcag\b|\btoken\b|\bcss\b|var\(--|\baccent\b|\bhex\b|allowlist|serializ|acrom[áa]t|dicromac/i;
 
-function frases(): string[] {
+function phrases(): string[] {
   return Object.values(TRADUCOES).flatMap((t) => (t.modo === "frase" ? [t.texto] : []));
 }
 
-describe("tradução dos códigos da marca", () => {
-  it("a varredura de frases não está vazia — senão o resto não prova nada", () => {
-    expect(frases().length).toBeGreaterThanOrEqual(8);
+describe("translation of brand codes", () => {
+  it("the sentence scan is not empty — otherwise the rest proves nothing", () => {
+    expect(phrases().length).toBeGreaterThanOrEqual(8);
   });
 
-  it("nenhuma frase carrega o vocabulário interno do motor", () => {
-    const ruins = frases().filter((texto) => JARGAO_PROIBIDO.test(texto));
+  it("no sentence carries the engine's internal vocabulary", () => {
+    const ruins = phrases().filter((text) => JARGAO_PROHIBITED.test(text));
     expect(ruins, `frase com jargão:\n  ${ruins.join("\n  ")}`).toEqual([]);
   });
 
-  it("o regex de jargão de fato reprova — controle positivo", () => {
-    // Sem isto, um regex quebrado devolveria zero achados e pareceria aprovação.
-    expect(JARGAO_PROIBIDO.test("o accent andou 2 stops na rampa (ΔE alto)")).toBe(true);
+  it("jargon regex actually fails — positive control", () => {
+
+    expect(JARGAO_PROHIBITED.test("o accent andou 2 stops na rampa (ΔE alto)")).toBe(true);
   });
 
-  it("toda decisão de não mostrar algo vem com o porquê escrito", () => {
+  it("every decision not to show something comes with the reason written", () => {
     const mudas = Object.entries(TRADUCOES).filter(
       ([, t]) => t.modo !== "frase" && t.porque.trim().length < 40,
     );
-    expect(mudas.map(([codigo]) => codigo)).toEqual([]);
+    expect(mudas.map(([code]) => code)).toEqual([]);
   });
 });
 
-const DESLOCADO_NOS_DOIS_MODOS: MotivoLido[] = [
+const DESLOCADO_IN_TWO_MODES: MotivoLido[] = [
   { codigo: "accent_deslocado", tema: "claro", alvo: "--color-accent" },
   { codigo: "accent_deslocado", tema: "escuro", alvo: "--color-accent" },
 ];
 
 describe("avisosDaMarca", () => {
-  it("diz 'mais escuro' quando o botão desceu na escala e 'mais claro' quando subiu", () => {
-    const avisos = avisosDaMarca(DESLOCADO_NOS_DOIS_MODOS, { claro: 3, escuro: -1 });
-    expect(avisos.some((a) => /In light mode.*darker than your color/.test(a.texto))).toBe(true);
-    expect(avisos.some((a) => /In dark mode.*lighter than your color/.test(a.texto))).toBe(true);
-    // O fecho só aparece quando o botão de fato deixou de ser a cor da pessoa.
-    expect(avisos.some((a) => a.texto.includes("Your original color is still in the logo"))).toBe(true);
+  it("says 'darker' when the knob went down the scale and 'brighter' when it went up", () => {
+    const notices = avisosDaMarca(DESLOCADO_IN_TWO_MODES, { claro: 3, escuro: -1 });
+    expect(notices.some((a) => /In light mode.*darker than your color/.test(a.texto))).toBe(true);
+    expect(notices.some((a) => /In dark mode.*lighter than your color/.test(a.texto))).toBe(true);
+
+    expect(notices.some((a) => a.texto.includes("Your original color is still in the logo"))).toBe(true);
   });
 
-  it("distância zero: o botão É a cor da pessoa, e a frase não inventa ajuste", () => {
-    const avisos = avisosDaMarca(DESLOCADO_NOS_DOIS_MODOS, { claro: 3, escuro: 0 });
-    expect(avisos.some((a) => /In dark mode.*exactly your color/.test(a.texto))).toBe(true);
-    expect(avisos.some((a) => /In dark mode.*(darker|lighter)/.test(a.texto))).toBe(false);
+  it("zero distance: the button is the color of the person, and the sentence does not invent adjustment", () => {
+    const notices = avisosDaMarca(DESLOCADO_IN_TWO_MODES, { claro: 3, escuro: 0 });
+    expect(notices.some((a) => /In dark mode.*exactly your color/.test(a.texto))).toBe(true);
+    expect(notices.some((a) => /In dark mode.*(darker|lighter)/.test(a.texto))).toBe(false);
   });
 
-  it("sem ajuste nenhum além do que pousou na própria cor, não consola de perda que não houve", () => {
-    const avisos = avisosDaMarca(
+  it("without any adjustment other than what landed on the color itself, no consolation for the loss that there was no", () => {
+    const notices = avisosDaMarca(
       [{ codigo: "accent_deslocado", tema: "claro", alvo: "--color-accent" }],
       { claro: 0, escuro: 0 },
     );
-    expect(avisos.some((a) => a.texto.includes("continua no logo"))).toBe(false);
+    expect(notices.some((a) => a.texto.includes("continua no logo"))).toBe(false);
   });
 
-  it("marca neutra: nenhuma frase começa com 'sua cor', porque ela não pinta nada", () => {
-    const avisos = avisosDaMarca(
+  it("neutral brand: no sentence starts with 'your color', because it doesn't paint anything", () => {
+    const notices = avisosDaMarca(
       [
-        ...DESLOCADO_NOS_DOIS_MODOS,
+        ...DESLOCADO_IN_TWO_MODES,
         { codigo: "semantica_deslocada", tema: "claro", alvo: "success" },
         { codigo: "marca_acromatica", tema: null, alvo: null },
       ],
       { claro: null, escuro: null },
     );
-    expect(avisos).toHaveLength(1);
-    expect(avisos[0]?.texto).toContain("Your color is a neutral shade (gray, black, or white), and a color like that doesn't highlight anything on the screen.");
-    expect(avisos.some((a) => a.texto.startsWith("Sua cor ficou parecida"))).toBe(false);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.texto).toContain("Your color is a neutral shade (gray, black, or white), and a color like that doesn't highlight anything on the screen.");
+    expect(notices.some((a) => a.texto.startsWith("Sua cor ficou parecida"))).toBe(false);
   });
 
-  it("não promete afastar as cores de alerta — esta versão não afasta", () => {
-    const avisos = avisosDaMarca(
+  it("does not promise to remove warning colors — this version does not remove", () => {
+    const notices = avisosDaMarca(
       [
         { codigo: "semantica_deslocada", tema: "claro", alvo: "error" },
         { codigo: "semantica_deslocada", tema: "escuro", alvo: "error" },
@@ -88,13 +88,13 @@ describe("avisosDaMarca", () => {
       ],
       { claro: 0, escuro: 0 },
     );
-    expect(avisos).toHaveLength(1);
-    expect(avisos[0]?.texto).toContain("In this version it doesn't yet move those shades apart on its own — it's worth checking that warnings are still easy to tell apart.");
-    expect(avisos[0]?.texto).toContain("erro");
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.texto).toContain("In this version it doesn't yet move those shades apart on its own — it's worth checking that warnings are still easy to tell apart.");
+    expect(notices[0]?.texto).toContain("erro");
   });
 
-  it("agrupa as cores de alerta numa frase só, ordenadas", () => {
-    const avisos = avisosDaMarca(
+  it("groups the alert colors in a single sentence, ordered", () => {
+    const notices = avisosDaMarca(
       [
         { codigo: "semantica_deslocada", tema: "claro", alvo: "warning" },
         { codigo: "semantica_deslocada", tema: "claro", alvo: "error" },
@@ -102,53 +102,53 @@ describe("avisosDaMarca", () => {
       ],
       { claro: 0, escuro: 0 },
     );
-    expect(avisos).toHaveLength(1);
-    expect(avisos[0]?.texto).toContain("atenção, erro e sucesso");
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.texto).toContain("atenção, erro e sucesso");
   });
 
-  it("não repete a mesma frase quando dois temas emitem o mesmo código", () => {
-    const avisos = avisosDaMarca(
+  it("does not repeat the same sentence when two themes emit the same code", () => {
+    const notices = avisosDaMarca(
       [
         { codigo: "accent_sem_contraste_possivel", tema: "claro", alvo: null },
         { codigo: "accent_sem_contraste_possivel", tema: "escuro", alvo: null },
       ],
       { claro: 0, escuro: 0 },
     );
-    expect(avisos).toHaveLength(1);
-    expect(avisos[0]?.tom).toBe("problema");
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.tom).toBe("problema");
   });
 
-  it("fica calado no caso normal — cor que coube sem ajuste nenhum", () => {
+  it("remains silent in the normal case — color that fit without any adjustment", () => {
     expect(avisosDaMarca([], { claro: 0, escuro: 0 })).toEqual([]);
   });
 });
 
 describe("motivosDoFallback", () => {
-  it("traduz o formato gravado na coluna, com e sem alvo colado", () => {
-    // `motivoDoFallback` (lib/branding/instalacao.ts) grava
-    // "codigo, codigo@alvo" — o alvo é nome de coisa interna e não vai à tela.
-    const avisos = motivosDoFallback("semente_invalida, papel_desconhecido@--color-brand");
-    expect(avisos).toHaveLength(2);
-    expect(avisos.map((a) => a.texto).join(" ")).not.toContain("--color-brand");
-    expect(avisos.every((a) => a.tom === "problema")).toBe(true);
+  it("translates the format recorded on the column, with and without target glued", () => {
+
+
+    const notices = motivosDoFallback("semente_invalida, papel_desconhecido@--color-brand");
+    expect(notices).toHaveLength(2);
+    expect(notices.map((a) => a.texto).join(" ")).not.toContain("--color-brand");
+    expect(notices.every((a) => a.tom === "problema")).toBe(true);
   });
 
-  it("colapsa os três códigos da verificação de segurança numa linha", () => {
-    const avisos = motivosDoFallback(
+  it("collapses the three security check codes into one line", () => {
+    const notices = motivosDoFallback(
       "nome_de_token_invalido, valor_fora_da_allowlist, saida_suspeita",
     );
-    expect(avisos).toHaveLength(1);
+    expect(notices).toHaveLength(1);
   });
 
-  it("código desconhecido produz frase, nunca silêncio", () => {
-    // O alarme está aceso. Um bloco de alerta sem nenhuma linha embaixo parece
-    // defeito da tela e é onde o operador para de acreditar no alarme.
-    const avisos = motivosDoFallback("motivo_de_outra_versao");
-    expect(avisos).toHaveLength(1);
-    expect(avisos[0]?.texto).toContain("The system rejected the saved color for a reason this version can't explain.");
+  it("unknown code produces sentence, never silence", () => {
+
+
+    const notices = motivosDoFallback("motivo_de_outra_versao");
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.texto).toContain("The system rejected the saved color for a reason this version can't explain.");
   });
 
-  it("sem alarme, nenhuma linha", () => {
+  it("no alarm, no line", () => {
     expect(motivosDoFallback(null)).toEqual([]);
     expect(motivosDoFallback("")).toEqual([]);
   });

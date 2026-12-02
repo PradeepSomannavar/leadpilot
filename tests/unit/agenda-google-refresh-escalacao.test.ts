@@ -10,60 +10,60 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: vi.fn(async () => "1//refresh-guardado"),
 }));
 
-// ⚠️ `import` IÇADO, pelo mesmo motivo do worker: `process.env` escrito no corpo
-// do arquivo acontece DEPOIS de `@/lib/env` já ter lido o ambiente.
-const AMBIENTE = {
+
+
+const ENVIRONMENT = {
   GOOGLE_CALENDAR_CLIENT_ID: "123.apps.googleusercontent.com",
   GOOGLE_CALENDAR_CLIENT_SECRET: "GOCSPX-segredo",
   NEXT_PUBLIC_APP_URL: "https://crm.exemplo",
 };
 
-async function carregarRota() {
+async function loadRoute() {
   vi.resetModules();
-  for (const [k, v] of Object.entries(AMBIENTE)) process.env[k] = v;
+  for (const [k, v] of Object.entries(ENVIRONMENT)) process.env[k] = v;
   return import("@/app/api/v1/cron/agenda-google-refresh/route");
 }
 
-const AGORA = new Date("2026-08-26T12:00:00.000Z");
+const NOW = new Date("2026-08-26T12:00:00.000Z");
 
-/** A recusa real do Google, com a descrição que quebra a régua antiga. */
-const RECUSA_COM_DESCRICAO = "invalid_grant: Token has been expired or revoked.";
 
-let atualizacoes: Array<{ id: string; campos: Record<string, unknown> }> = [];
-let linhas: Array<Record<string, unknown>> = [];
-let vinculos: Record<string, unknown>[] = [{ organization_id: "org-1", user_id: "user-1", revoked_at: null }];
+const REFUSAL_WITH_DESCRIPTION = "invalid_grant: Token has been expired or revoked.";
+
+let updates: Array<{ id: string; campos: Record<string, unknown> }> = [];
+let rows: Array<Record<string, unknown>> = [];
+let links: Record<string, unknown>[] = [{ organization_id: "org-1", user_id: "user-1", revoked_at: null }];
 
 function admin() {
   return {
-    from: (tabela: string) => {
-      if (tabela === "user_organizations") {
+    from: (table: string) => {
+      if (table === "user_organizations") {
         const c: Record<string, unknown> = {
           select: () => c,
           in: () => c,
-          then: (r: (v: unknown) => void) => r({ data: vinculos, error: null }),
+          then: (r: (v: unknown) => void) => r({ data: links, error: null }),
         };
         return c;
       }
-      const consulta = {
-        select: () => consulta,
-        in: () => consulta,
-        not: () => consulta,
-        lte: () => consulta,
-        order: () => consulta,
-        limit: async () => ({ data: linhas, error: null }),
-        update: (campos: Record<string, unknown>) => ({
-          eq: async (_coluna: string, id: string) => {
-            atualizacoes.push({ id, campos });
+      const query = {
+        select: () => query,
+        in: () => query,
+        not: () => query,
+        lte: () => query,
+        order: () => query,
+        limit: async () => ({ data: rows, error: null }),
+        update: (fields: Record<string, unknown>) => ({
+          eq: async (column: string, id: string) => {
+            updates.push({ id, campos: fields });
             return { error: null };
           },
         }),
       };
-      return consulta;
+      return query;
     },
   } as never;
 }
 
-function conexao(sobrescreve: Record<string, unknown> = {}) {
+function connection(overwrites: Record<string, unknown> = {}) {
   return {
     id: "conn-1",
     organization_id: "org-1",
@@ -74,18 +74,18 @@ function conexao(sobrescreve: Record<string, unknown> = {}) {
     oauth_access_token_encrypted: "\\xVELHO",
     oauth_refresh_token_encrypted: "\\xREFRESH",
     scopes: ["https://www.googleapis.com/auth/calendar.events"],
-    ...sobrescreve,
+    ...overwrites,
   };
 }
 
-function respostaHttp(corpo: unknown, status = 200): Response {
-  return { ok: status >= 200 && status < 300, status, json: async () => corpo } as unknown as Response;
+function answerHttp(body: unknown, status = 200): Response {
+  return { ok: status >= 200 && status < 300, status, json: async () => body } as unknown as Response;
 }
 
 beforeEach(() => {
-  atualizacoes = [];
-  linhas = [];
-  vinculos = [{ organization_id: "org-1", user_id: "user-1", revoked_at: null }];
+  updates = [];
+  rows = [];
+  links = [{ organization_id: "org-1", user_id: "user-1", revoked_at: null }];
   vi.stubGlobal("fetch", vi.fn());
   vi.mocked(audit).mockClear();
   vi.mocked(decryptWebhookSecret).mockResolvedValue("1//refresh-guardado");
@@ -93,92 +93,92 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("classificarErroDoGoogle — `invalid_grant` com descrição", () => {
-  it("a recusa da renovação com `error_description` pede RECONECTAR", () => {
-    const c = classificarErroDoGoogle({ error: RECUSA_COM_DESCRICAO }, "token");
+describe("classifyErroDoGoogle — `invalid_grant` with description", () => {
+  it("refusal to renew with `error_description` requests RECONNECT", () => {
+    const c = classificarErroDoGoogle({ error: REFUSAL_WITH_DESCRIPTION }, "token");
     expect(c.desfecho).toBe("reautenticar");
-    // É a conexão que muda de estado — `transitorio` devolveria `null` e o
-    // banco continuaria `healthy`.
+
+
     expect(estadoDaConexaoApos(c.desfecho)).toBe("token_expired");
-    // A frase gravada em `last_sync_error` leva o que o Google disse.
+
     expect(c.mensagem).toContain("the Google calendar lost authorization — it needs reconnecting");
     expect(c.mensagem).toContain("invalid_grant");
   });
 
-  it("sem descrição, e com o separador sem texto, o MESMO desfecho — não regredir", () => {
-    // São as duas formas que já passavam (só o código) ou que o `oauth.ts`
-    // pode montar quando a descrição vem vazia.
+  it("without description, and with the tab without text, the SAME outcome — no regression", () => {
+
+
     expect(classificarErroDoGoogle({ error: "invalid_grant" }, "token").desfecho).toBe("reautenticar");
     expect(classificarErroDoGoogle({ error: "invalid_grant:" }, "token").desfecho).toBe("reautenticar");
     expect(classificarErroDoGoogle({ error: "invalid_grant: " }, "token").desfecho).toBe("reautenticar");
-    // O caso da própria issue, com o status HTTP que o endpoint de token usa.
-    expect(classificarErroDoGoogle({ code: 400, error: RECUSA_COM_DESCRICAO }, "token").desfecho).toBe(
+
+    expect(classificarErroDoGoogle({ code: 400, error: REFUSAL_WITH_DESCRIPTION }, "token").desfecho).toBe(
       "reautenticar",
     );
   });
 
-  it("código embutido noutra palavra NÃO casa — o prefixo tem de terminar em separador", () => {
-    // Controle negativo da régua nova: sem esta asserção, um `startsWith` puro
-    // passaria qualquer string que apenas COMEÇA pelo código.
+  it("code embedded in another word DOES NOT match — the prefix must end in a separator", () => {
+
+
     const c = classificarErroDoGoogle({ error: "invalid_grantante: texto livre" }, "token");
     expect(c.desfecho).toBe("transitorio");
     expect(c.desfecho).not.toBe("reautenticar");
   });
 
-  it("app OAuth errado com descrição continua PERMANENTE — reconectar não conserta", () => {
+  it("Wrong OAuth app with description remains PERMANENT — reconnecting doesn't fix it", () => {
     expect(classificarErroDoGoogle({ error: "invalid_client: Client secret not found." }, "token").desfecho).toBe(
       "permanente",
     );
   });
 
-  it("erro de rede continua TRANSITÓRIO — ninguém é mandado reconectar por um timeout", () => {
-    // É a outra perna do critério: o prefixo não pode transformar queda de
-    // rede em pedido de reconexão.
-    for (const erro of [
+  it("network error continues TRANSIENT — no one is told to reconnect due to a timeout", () => {
+
+
+    for (const error of [
       { code: "ECONNRESET" },
       { code: "ETIMEDOUT" },
-      // O `detalhe` que `token.ts` devolve quando o `fetch` lança.
+
       { error: "no response from Google: fetch failed" },
       { error: "HTTP 400 with unreadable body" },
     ]) {
-      const c = classificarErroDoGoogle(erro, "token");
+      const c = classificarErroDoGoogle(error, "token");
       expect(c.desfecho).toBe("transitorio");
       expect(estadoDaConexaoApos(c.desfecho)).toBeNull();
     }
   });
 
-  it("recusa SEM motivo reconhecido: o status decide — HTTP 400 é `permanente`, sem status é `transitorio` (#2393)", () => {
-    // É a mudança que acompanha o status: a régua de `transitorio` já era
-    // "status é null ou >= 500"; o que faltava era o status CHEGAR aqui.
-    const comStatus = classificarErroDoGoogle({ error: "algo_desconhecido", status: 400 }, "token");
-    expect(comStatus.desfecho).toBe("permanente");
-    expect(estadoDaConexaoApos(comStatus.desfecho)).toBe("error");
-    expect(comStatus.mensagem).toContain("HTTP 400");
+  it("refuses WITHOUT recognized reason: status decides — HTTP 400 is `permanente`, no status is `transitorio` (#2393)", () => {
 
-    const semStatus = classificarErroDoGoogle({ error: "no response from Google: fetch failed" }, "token");
-    expect(semStatus.desfecho).toBe("transitorio");
-    expect(estadoDaConexaoApos(semStatus.desfecho)).toBeNull();
-    expect(semStatus.mensagem).toContain("without a reply");
+
+    const withStatus = classificarErroDoGoogle({ error: "algo_desconhecido", status: 400 }, "token");
+    expect(withStatus.desfecho).toBe("permanente");
+    expect(estadoDaConexaoApos(withStatus.desfecho)).toBe("error");
+    expect(withStatus.mensagem).toContain("HTTP 400");
+
+    const withoutStatus = classificarErroDoGoogle({ error: "no response from Google: fetch failed" }, "token");
+    expect(withoutStatus.desfecho).toBe("transitorio");
+    expect(estadoDaConexaoApos(withoutStatus.desfecho)).toBeNull();
+    expect(withoutStatus.mensagem).toContain("without a reply");
   });
 });
 
-describe("agenda-google-refresh — a rodada que precisa ESCALAR para reconectar", () => {
-  it("`invalid_grant` com descrição grava `token_expired` e conta `reautenticar: 1`", async () => {
-    linhas = [conexao()];
+describe("agenda-google-refresh — the round that needs to ESCALE to reconnect", () => {
+  it("`invalid_grant` with description writes `token_expired` and counts `reautenticar: 1`", async () => {
+    rows = [connection()];
     vi.mocked(fetch).mockResolvedValue(
-      respostaHttp(
+      answerHttp(
         { error: "invalid_grant", error_description: "Token has been expired or revoked." },
         400,
       ),
     );
 
-    const { renovarAgendasDoGoogle } = await carregarRota();
-    const resumo = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadRoute();
+    const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
-    // O número que ficava preso em 0 em todo ciclo da auditoria (#2384).
-    expect(resumo).toMatchObject({ examinadas: 1, renovadas: 0, reautenticar: 1, falhas: 0 });
-    expect(atualizacoes[0]?.campos).toMatchObject({ status: "token_expired" });
-    expect(String(atualizacoes[0]?.campos.last_sync_error)).toContain("the Google calendar lost authorization — it needs reconnecting");
+
+    expect(summary).toMatchObject({ examinadas: 1, renovadas: 0, reautenticar: 1, falhas: 0 });
+    expect(updates[0]?.campos).toMatchObject({ status: "token_expired" });
+    expect(String(updates[0]?.campos.last_sync_error)).toContain("the Google calendar lost authorization — it needs reconnecting");
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "agenda.google.renovacao_executada",
@@ -187,48 +187,48 @@ describe("agenda-google-refresh — a rodada que precisa ESCALAR para reconectar
     );
   });
 
-  it("falha de REDE não rebaixa a conexão: só `falhas`, sem escrever nada", async () => {
-    linhas = [conexao()];
+  it("NETWORK failure does not downgrade the connection: just `falhas`, without writing anything", async () => {
+    rows = [connection()];
     vi.mocked(fetch).mockRejectedValue(new Error("fetch failed"));
 
-    const { renovarAgendasDoGoogle } = await carregarRota();
-    const resumo = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadRoute();
+    const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
-    expect(resumo).toMatchObject({ examinadas: 1, renovadas: 0, reautenticar: 0, falhas: 1 });
-    // `transitorio` não mexe no estado: a agenda segue saudável e a próxima
-    // rodada tenta de novo.
-    expect(atualizacoes).toEqual([]);
+    expect(summary).toMatchObject({ examinadas: 1, renovadas: 0, reautenticar: 0, falhas: 1 });
+
+
+    expect(updates).toEqual([]);
   });
 
-  it("a recusa SEM descrição também escala — o caso que já funcionava não regride", async () => {
-    linhas = [conexao()];
-    vi.mocked(fetch).mockResolvedValue(respostaHttp({ error: "invalid_grant" }, 400));
+  it("refusal WITHOUT description also escalates — the case that already worked does not regress", async () => {
+    rows = [connection()];
+    vi.mocked(fetch).mockResolvedValue(answerHttp({ error: "invalid_grant" }, 400));
 
-    const { renovarAgendasDoGoogle } = await carregarRota();
-    const resumo = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadRoute();
+    const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
-    expect(resumo).toMatchObject({ reautenticar: 1, falhas: 0 });
-    expect(atualizacoes[0]?.campos).toMatchObject({ status: "token_expired" });
+    expect(summary).toMatchObject({ reautenticar: 1, falhas: 0 });
+    expect(updates[0]?.campos).toMatchObject({ status: "token_expired" });
   });
 
-  it("recusa 400 SEM motivo reconhecido vira `error`, e a frase diz HTTP 400 (#2393)", async () => {
-    linhas = [conexao()];
-    vi.mocked(fetch).mockResolvedValue(respostaHttp({ error: "algo_desconhecido" }, 400));
+  it("refuse 400 WITHOUT recognized reason becomes `error`, and the sentence says HTTP 400 (#2393)", async () => {
+    rows = [connection()];
+    vi.mocked(fetch).mockResolvedValue(answerHttp({ error: "algo_desconhecido" }, 400));
 
-    const { renovarAgendasDoGoogle } = await carregarRota();
-    const resumo = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadRoute();
+    const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
-    expect(resumo).toMatchObject({ renovadas: 0, reautenticar: 0, falhas: 1 });
-    expect(atualizacoes[0]?.campos).toMatchObject({ status: "error" });
-    const frase = String(atualizacoes[0]?.campos.last_sync_error);
-    expect(frase).toContain("HTTP 400");
-    expect(frase).not.toContain("without a reply");
+    expect(summary).toMatchObject({ renovadas: 0, reautenticar: 0, falhas: 1 });
+    expect(updates[0]?.campos).toMatchObject({ status: "error" });
+    const phrase = String(updates[0]?.campos.last_sync_error);
+    expect(phrase).toContain("HTTP 400");
+    expect(phrase).not.toContain("without a reply");
   });
 });
 
-describe("agenda-google-refresh — o status certo para cada resposta do Google (#2393)", () => {
-  /** Resposta 200 cujo corpo cai no meio da leitura (timeout ou reset). */
-  const corpoCortado = {
+describe("agenda-google-refresh — the right status for every Google response (#2393)", () => {
+
+  const bodyCut = {
     ok: true,
     status: 200,
     json: async () => {
@@ -237,21 +237,21 @@ describe("agenda-google-refresh — o status certo para cada resposta do Google 
   } as unknown as Response;
 
   it.each([
-    ["400 invalid_grant pede reconectar", respostaHttp({ error: "invalid_grant" }, 400), "token_expired"],
-    ["401 sem motivo pede reconectar", respostaHttp({}, 401), "token_expired"],
-    ["429 recua", respostaHttp({}, 429), "rate_limited"],
-    ["503 é passageiro: não mexe na conexão", respostaHttp({}, 503), null],
-    ["200 com o corpo cortado é rede: não mexe na conexão", corpoCortado, null],
-    ["200 sem access_token não é recusa: não mexe na conexão", respostaHttp({}, 200), null],
-  ] as const)("%s", async (_nome, resposta, estado) => {
-    linhas = [conexao()];
-    vi.mocked(fetch).mockResolvedValue(resposta);
+    ["400 invalid_grant pede reconectar", answerHttp({ error: "invalid_grant" }, 400), "token_expired"],
+    ["401 sem motivo pede reconectar", answerHttp({}, 401), "token_expired"],
+    ["429 recua", answerHttp({}, 429), "rate_limited"],
+    ["503 é passageiro: não mexe na conexão", answerHttp({}, 503), null],
+    ["200 com o corpo cortado é rede: não mexe na conexão", bodyCut, null],
+    ["200 sem access_token não é recusa: não mexe na conexão", answerHttp({}, 200), null],
+  ] as const)("%s", async (name, answer, state) => {
+    rows = [connection()];
+    vi.mocked(fetch).mockResolvedValue(answer);
 
-    const { renovarAgendasDoGoogle } = await carregarRota();
-    const resumo = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadRoute();
+    const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
-    expect(resumo).toMatchObject({ examinadas: 1, renovadas: 0 });
-    if (estado === null) expect(atualizacoes).toEqual([]);
-    else expect(atualizacoes[0]?.campos).toMatchObject({ status: estado });
+    expect(summary).toMatchObject({ examinadas: 1, renovadas: 0 });
+    if (state === null) expect(updates).toEqual([]);
+    else expect(updates[0]?.campos).toMatchObject({ status: state });
   });
 });

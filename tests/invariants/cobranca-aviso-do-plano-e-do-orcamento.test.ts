@@ -17,23 +17,23 @@ const pool = new pg.Pool({
 
 const ORG = "c0de0552-0000-4000-8000-0000000000a1";
 
-const ROTULO_0540 =
+const LABEL_0540 =
   "-- ---- dedupe dos avisos de orçamento: índice único parcial (migration 0540) ----";
-const ROTULO_0583 =
+const LABEL_0583 =
   "-- ---- cobrança do revendedor: o aviso do teto do plano não é calado pelo do orçamento (migration 0583) ----";
 
-function bloco(rotulo: string): string {
+function block(label: string): string {
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-  const inicio = baseline.indexOf(rotulo);
-  if (inicio === -1) throw new Error(`rótulo não encontrado no baseline: ${rotulo}`);
-  if (baseline.indexOf(rotulo, inicio + 1) !== -1) throw new Error(`rótulo repetido: ${rotulo}`);
-  const fim = baseline.indexOf("\n-- ---- ", inicio + rotulo.length);
-  return baseline.slice(inicio, fim === -1 ? undefined : fim);
+  const start = baseline.indexOf(label);
+  if (start === -1) throw new Error(`rótulo não encontrado no baseline: ${label}`);
+  if (baseline.indexOf(label, start + 1) !== -1) throw new Error(`rótulo repetido: ${label}`);
+  const end = baseline.indexOf("\n-- ---- ", start + label.length);
+  return baseline.slice(start, end === -1 ? undefined : end);
 }
 
-type Cliente = Pick<pg.PoolClient, "query">;
+type Customer = Pick<pg.PoolClient, "query">;
 
-async function abrir(c: Cliente, refKind: string | null): Promise<string | null> {
+async function open(c: Customer, refKind: string | null): Promise<string | null> {
   try {
     await c.query(
       `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
@@ -46,7 +46,7 @@ async function abrir(c: Cliente, refKind: string | null): Promise<string | null>
   }
 }
 
-async function abertos(c: Cliente): Promise<Array<string | null>> {
+async function listOpen(c: Customer): Promise<Array<string | null>> {
   const { rows } = await c.query<{ ref_kind: string | null }>(
     `select ref_kind from agent_inbox_items
       where organization_id = $1 and kind = 'budget_exceeded' and status = 'open'
@@ -56,7 +56,7 @@ async function abertos(c: Cliente): Promise<Array<string | null>> {
   return rows.map((r) => r.ref_kind);
 }
 
-async function definicoes(c: Cliente): Promise<Record<string, string>> {
+async function definitions(c: Customer): Promise<Record<string, string>> {
   const { rows } = await c.query<{ indexname: string; indexdef: string }>(
     `select indexname, indexdef from pg_indexes
       where schemaname = 'public' and tablename = 'agent_inbox_items'
@@ -82,36 +82,36 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("o aviso do plano e o do orçamento", () => {
-  it("abrem juntos na mesma org, nas duas ordens", async () => {
-    expect(await abrir(pool, "ai_budget")).toBeNull();
-    expect(await abrir(pool, "plano"), "o do orçamento calou o do plano").toBeNull();
-    expect(await abertos(pool)).toEqual(["ai_budget", "plano"]);
+describe("notice of the plan and budget", () => {
+  it("open together in the same org, in both orders", async () => {
+    expect(await open(pool, "ai_budget")).toBeNull();
+    expect(await open(pool, "plano"), "o do orçamento calou o do plano").toBeNull();
+    expect(await listOpen(pool)).toEqual(["ai_budget", "plano"]);
 
     await pool.query(`delete from agent_inbox_items where organization_id = $1`, [ORG]);
-    expect(await abrir(pool, "plano")).toBeNull();
-    expect(await abrir(pool, "ai_budget"), "o do plano calou o do orçamento").toBeNull();
-    expect(await abertos(pool)).toEqual(["ai_budget", "plano"]);
+    expect(await open(pool, "plano")).toBeNull();
+    expect(await open(pool, "ai_budget"), "o do plano calou o do orçamento").toBeNull();
+    expect(await listOpen(pool)).toEqual(["ai_budget", "plano"]);
   });
 
-  it("cada família segue com um aberto por org; o nulo antigo é da família do orçamento", async () => {
-    expect(await abrir(pool, "plano")).toBeNull();
-    expect(await abrir(pool, "plano")).toBe("23505");
-    expect(await abrir(pool, null)).toBeNull();
-    expect(await abrir(pool, "ai_budget")).toBe("23505");
-    expect(await abertos(pool)).toEqual([null, "plano"]);
+  it("each family continues with one open per org; the old null is from the budget family", async () => {
+    expect(await open(pool, "plano")).toBeNull();
+    expect(await open(pool, "plano")).toBe("23505");
+    expect(await open(pool, null)).toBeNull();
+    expect(await open(pool, "ai_budget")).toBe("23505");
+    expect(await listOpen(pool)).toEqual([null, "plano"]);
   });
 });
 
-describe("os blocos que o update.sh re-aplica", () => {
-  it("o da 0540 não resolve o aviso do plano aberto ao lado do do orçamento", async () => {
-    expect(await abrir(pool, "ai_budget")).toBeNull();
-    expect(await abrir(pool, "plano")).toBeNull();
-    await pool.query(bloco(ROTULO_0540));
-    expect(await abertos(pool)).toEqual(["ai_budget", "plano"]);
+describe("the blocks that update.sh re-applies", () => {
+  it("0540 does not resolve the open plan notice next to the budget notice", async () => {
+    expect(await open(pool, "ai_budget")).toBeNull();
+    expect(await open(pool, "plano")).toBeNull();
+    await pool.query(block(LABEL_0540));
+    expect(await listOpen(pool)).toEqual(["ai_budget", "plano"]);
   });
 
-  it("o da 0583 troca o índice da forma da 0540 e, reaplicado, não mexe", async () => {
+  it("the 0583 changes the index of the 0540 form and, when reapplied, it does not change", async () => {
     const c = await pool.connect();
     try {
       await c.query("begin");
@@ -120,28 +120,28 @@ describe("os blocos que o update.sh re-aplica", () => {
       await c.query(`create unique index agent_inbox_budget_aberto_unico
         on public.agent_inbox_items (organization_id, kind)
         where status = 'open' and kind in ('budget_exceeded','budget_warning')`);
-      // Controle: na forma da 0540 o plano é calado.
-      expect(await abrir(c, "ai_budget")).toBeNull();
+
+      expect(await open(c, "ai_budget")).toBeNull();
       await c.query("savepoint s");
-      expect(await abrir(c, "plano")).toBe("23505");
+      expect(await open(c, "plano")).toBe("23505");
       await c.query("rollback to savepoint s");
 
-      await c.query(bloco(ROTULO_0583));
-      const depois = await definicoes(c);
-      expect(depois.agent_inbox_budget_aberto_unico).toContain("(organization_id, kind)");
-      expect(depois.agent_inbox_budget_aberto_unico).toContain("ref_kind is distinct from 'plano'::text");
-      expect(depois.agent_inbox_budget_do_plano_aberto_unico).toContain("(organization_id)");
-      expect(depois.agent_inbox_budget_do_plano_aberto_unico).toContain("ref_kind = 'plano'::text");
-      expect(await abrir(c, "plano")).toBeNull();
+      await c.query(block(LABEL_0583));
+      const after = await definitions(c);
+      expect(after.agent_inbox_budget_aberto_unico).toContain("(organization_id, kind)");
+      expect(after.agent_inbox_budget_aberto_unico).toContain("ref_kind is distinct from 'plano'::text");
+      expect(after.agent_inbox_budget_do_plano_aberto_unico).toContain("(organization_id)");
+      expect(after.agent_inbox_budget_do_plano_aberto_unico).toContain("ref_kind = 'plano'::text");
+      expect(await open(c, "plano")).toBeNull();
 
-      const { rows: antes } = await c.query<{ oid: string }>(
+      const { rows: before } = await c.query<{ oid: string }>(
         `select 'public.agent_inbox_budget_aberto_unico'::regclass::oid::text as oid`,
       );
-      await c.query(bloco(ROTULO_0583));
+      await c.query(block(LABEL_0583));
       const { rows: reaplicado } = await c.query<{ oid: string }>(
         `select 'public.agent_inbox_budget_aberto_unico'::regclass::oid::text as oid`,
       );
-      expect(reaplicado[0]!.oid, "reaplicar derrubou e recriou o índice").toBe(antes[0]!.oid);
+      expect(reaplicado[0]!.oid, "reaplicar derrubou e recriou o índice").toBe(before[0]!.oid);
     } finally {
       await c.query("rollback");
       c.release();

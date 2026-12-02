@@ -1,4 +1,3 @@
-/** Navegação do ADMINISTRADOR DA INSTALAÇÃO — fonte única. */
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 
 import {
@@ -29,14 +28,9 @@ export type AdminGrupoId = "operacao" | "clientes" | "canais" | "plataforma";
 
 export interface AdminGrupo {
   id: AdminGrupoId;
-  /** Texto em português: é a CHAVE do dicionário (ver `lib/i18n/dicionario.ts`). */
   label: string;
 }
 
-/**
- * Os grupos existem para a busca conseguir mostrar o catálogo inteiro sem
- * digitar nada — 20 telas numa lista corrida é a mesma rolagem que a sidebar.
- */
 export const ADMIN_GROUPS: readonly AdminGrupo[] = [
   { id: "operacao", label: "Operations" },
   { id: "clientes", label: "Clients" },
@@ -47,21 +41,14 @@ export const ADMIN_GROUPS: readonly AdminGrupo[] = [
 export interface AdminDestination {
   href: string;
   label: string;
-  /**
-   * Uma linha dizendo o que a tela resolve. Não é enfeite: é o que faz a busca
-   * achar por INTENÇÃO e não só por nome ("smtp" → E-mail, "chave" → …
-   */
   description: string;
-  /** Termos de busca legados, sem aparecer no menu. */
   termosDeBusca?: readonly string[];
   group: AdminGrupoId;
   icon: PhosphorIcon;
-  /** Só aparece com este módulo da instalação ligado (spec da cobrança §9). */
   modulo?: ModuloOpcional;
 }
 
 export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
-  // ── Operação ──────────────────────────────────────────────────────────────
   {
     href: "/admin/dashboard",
     label: "Dashboard",
@@ -98,7 +85,6 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
     icon: Scales,
   },
 
-  // ── Clientes ──────────────────────────────────────────────────────────────
   {
     href: "/admin/tenants",
     label: "Tenants",
@@ -128,7 +114,6 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
     icon: ChartBar,
   },
 
-  // ── Canais e integrações da instalação ────────────────────────────────────
   {
     href: "/admin/google",
     label: "Google Calendar",
@@ -158,7 +143,6 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
     icon: Plugs,
   },
 
-  // ── Plataforma (configuração da instalação) ───────────────────────────────
   {
     href: "/admin/marca",
     label: "Branding",
@@ -203,8 +187,6 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
     group: "plataforma",
     icon: Stack,
   },
-  // A tela só existe com a chave `cobranca` ligada — desligada,
-  // `/admin/cobranca` responde 404 e o menu do dono segue sem ela.
   {
     href: "/admin/cobranca",
     label: "Billing",
@@ -216,11 +198,10 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
   },
 ];
 
-/** O que o menu e a busca mostram: mesma lista, mesmo filtro de módulo. */
 export function destinosDoAdmin(
-  modulosLigados: readonly ModuloOpcional[] = [],
+  enabledModules: readonly ModuloOpcional[] = [],
 ): AdminDestination[] {
   return ADMIN_DESTINATIONS.filter(
-    (destino) => !destino.modulo || modulosLigados.includes(destino.modulo),
+    (destination) => !destination.modulo || enabledModules.includes(destination.modulo),
   );
 }

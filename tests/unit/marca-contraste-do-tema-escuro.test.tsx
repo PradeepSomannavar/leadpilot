@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
-// O formulário é renderizado de verdade; só o que sai do escopo desta medição
-// (navegação, toast, server action, upload de logo) fica de fora.
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
+
+
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/app/actions/settings/updateBranding", () => ({ updateBranding: vi.fn() }));
@@ -17,54 +17,54 @@ import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
 
 afterEach(cleanup);
 
-const PRINCIPAL = derivarMarca("#1c261d", REGUA_DO_PRODUTO);
-const SEGUNDA = derivarMarca("#d9ac62", REGUA_DO_PRODUTO);
+const MAIN = derivarMarca("#1c261d", REGUA_DO_PRODUTO);
+const SECOND = derivarMarca("#d9ac62", REGUA_DO_PRODUTO);
 
-function razaoExibida(tokens: TokensDoTema): string {
-  const par = tokens.pares.find((p) => p.papel === "--color-accent-fg");
-  if (!par) throw new Error("sem o par do texto do botão");
-  return `${par.razao.toFixed(1).replace(".", ",")}:1`;
+function reasonDisplayed(tokens: TokensDoTema): string {
+  const pair = tokens.pares.find((p) => p.papel === "--color-accent-fg");
+  if (!pair) throw new Error("sem o par do texto do botão");
+  return `${pair.razao.toFixed(1).replace(".", ",")}:1`;
 }
 
-function linha(rotulo: string): string {
-  const item = screen.getByText(`${rotulo}:`).closest("li");
-  if (!item) throw new Error(`sem a linha ${rotulo}`);
+function row(label: string): string {
+  const item = screen.getByText(`${label}:`).closest("li");
+  if (!item) throw new Error(`sem a linha ${label}`);
   return item.textContent ?? "";
 }
 
-function renderizar(derivadaEscura: typeof PRINCIPAL | null) {
+function renderLocal(derivadaDark: typeof MAIN | null) {
   render(
     <EstadoDaMarca
       origens={{ nome: "padrao", logoUrl: "padrao", cor: "banco" }}
       definidoNestaTela
       fallbackEm={null}
       fallbackMotivo={null}
-      derivada={PRINCIPAL}
-      derivadaEscura={derivadaEscura}
+      derivada={MAIN}
+      derivadaEscura={derivadaDark}
       avisos={[]}
       seriaAplicada
     />,
   );
 }
 
-describe("cartão de contraste da marca com a cor do tema escuro", () => {
-  it("as duas derivações dão números diferentes no escuro (senão o teste não distingue nada)", () => {
-    expect(razaoExibida(SEGUNDA.escuro)).not.toBe(razaoExibida(PRINCIPAL.escuro));
+describe("brand contrast card with dark theme color", () => {
+  it("the two derivations give different numbers in the dark (otherwise the test won't distinguish anything)", () => {
+    expect(reasonDisplayed(SECOND.escuro)).not.toBe(reasonDisplayed(MAIN.escuro));
   });
 
-  it("⭐ com a segunda cor, 'No modo escuro' mostra o contraste da segunda", () => {
-    renderizar(SEGUNDA);
-    expect(linha("In dark mode")).toContain(razaoExibida(SEGUNDA.escuro));
-    expect(linha("In light mode")).toContain(razaoExibida(PRINCIPAL.claro));
+  it("⭐ with the second color, 'In dark mode' shows the contrast of the second", () => {
+    renderLocal(SECOND);
+    expect(row("In dark mode")).toContain(reasonDisplayed(SECOND.escuro));
+    expect(row("In light mode")).toContain(reasonDisplayed(MAIN.claro));
   });
 
-  it("sem a segunda cor, o escuro segue a principal, como antes", () => {
-    renderizar(null);
-    expect(linha("In dark mode")).toContain(razaoExibida(PRINCIPAL.escuro));
+  it("without the second color, the dark follows the main one, as before", () => {
+    renderLocal(null);
+    expect(row("In dark mode")).toContain(reasonDisplayed(MAIN.escuro));
   });
 });
 
-const FORM_GRAVADA = {
+const FORM_RECORDED = {
   app_name: null,
   logo_url: null,
   logo_path: null,
@@ -73,10 +73,10 @@ const FORM_GRAVADA = {
   show_powered_by: false,
 } as const;
 
-function renderizarFormulario(corPrincipal: string, corEscura: string | null) {
+function renderForm(colorMain: string, colorDark: string | null) {
   render(
     <FormularioDaMarca
-      gravada={{ ...FORM_GRAVADA, accent_hex: corPrincipal, accent_dark_hex: corEscura }}
+      gravada={{ ...FORM_RECORDED, accent_hex: colorMain, accent_dark_hex: colorDark }}
       nomeEmVigor="DeskcommCRM"
       logoEmVigor={null}
       logoDoAmbiente={null}
@@ -88,66 +88,66 @@ function renderizarFormulario(corPrincipal: string, corEscura: string | null) {
   );
 }
 
-/** As tiras desenhadas — o `role="img"` que o próprio componente declara. */
+
 function tiras(): HTMLElement[] {
   return Array.from(
     document.querySelectorAll<HTMLElement>('[role="img"][aria-label^="Scale of"]'),
   );
 }
 
-function tonsDaTira(tira: HTMLElement): string[] {
-  return Array.from(tira.querySelectorAll<HTMLElement>("[title]")).map((celula) => celula.title);
+function tonesOfRemoves(removes: HTMLElement): string[] {
+  return Array.from(removes.querySelectorAll<HTMLElement>("[title]")).map((celula) => celula.title);
 }
 
-/** Os tons em que a marcação foi desenhada, na ordem da escala. */
-function degrausMarcados(tira: HTMLElement): string[] {
-  return Array.from(tira.querySelectorAll<HTMLElement>("[title]"))
+
+function stepsTagged(removes: HTMLElement): string[] {
+  return Array.from(removes.querySelectorAll<HTMLElement>("[title]"))
     .filter((celula) => celula.style.boxShadow !== "")
     .map((celula) => celula.title);
 }
 
-describe("tira de tons da marca: a escala desenhada é a da cor que ela marca", () => {
-  it("as duas escalas diferem no escuro (senão o teste não distingue nada)", () => {
-    expect([...SEGUNDA.rampa]).not.toEqual([...PRINCIPAL.rampa]);
-    expect(SEGUNDA.escuro.accent).not.toBe(PRINCIPAL.escuro.accent);
+describe("strip of brand tones: the scale drawn is that of the color it marks", () => {
+  it("the two scales differ in the dark (otherwise the test does not distinguish anything)", () => {
+    expect([...SECOND.rampa]).not.toEqual([...MAIN.rampa]);
+    expect(SECOND.escuro.accent).not.toBe(MAIN.escuro.accent);
   });
 
-  it("⭐ com a segunda cor, a tira do escuro desenha a escala DELA e marca o degrau dela", () => {
-    renderizarFormulario("#1c261d", "#d9ac62");
+  it("⭐ with the second color, the dark strip draws HER scale and marks its step", () => {
+    renderForm("#1c261d", "#d9ac62");
 
-    const todas = tiras();
-    // Duas escalas → duas tiras. Com o defeito de volta (escala única) esta é a
-    // primeira linha a cair.
-    expect(todas).toHaveLength(2);
+    const all = tiras();
 
-    const daPrincipal = todas.find((t) => tonsDaTira(t).join() === [...PRINCIPAL.rampa].join());
-    const daSegunda = todas.find((t) => tonsDaTira(t).join() === [...SEGUNDA.rampa].join());
-    if (!daPrincipal || !daSegunda) throw new Error("as duas escalas não foram desenhadas");
 
-    // O degrau marcado do escuro pertence à escala em que ele foi desenhado —
-    // é a asserção que o defeito (marcação sobre a escala da principal) derruba.
-    expect(degrausMarcados(daSegunda)).toEqual([SEGUNDA.escuro.accent]);
-    // E a escala da principal segue marcando a cor da pessoa (degrau K) e o
-    // botão do modo claro.
-    expect(degrausMarcados(daPrincipal)).toContain(PRINCIPAL.marca);
-    expect(degrausMarcados(daPrincipal)).toContain(PRINCIPAL.claro.accent);
+    expect(all).toHaveLength(2);
+
+    const ofMain = all.find((t) => tonesOfRemoves(t).join() === [...MAIN.rampa].join());
+    const ofSecond = all.find((t) => tonesOfRemoves(t).join() === [...SECOND.rampa].join());
+    if (!ofMain || !ofSecond) throw new Error("as duas escalas não foram desenhadas");
+
+
+
+    expect(stepsTagged(ofSecond)).toEqual([SECOND.escuro.accent]);
+
+
+    expect(stepsTagged(ofMain)).toContain(MAIN.marca);
+    expect(stepsTagged(ofMain)).toContain(MAIN.claro.accent);
   });
 
-  it("sem a segunda cor, continua uma tira só, na escala da principal", () => {
-    renderizarFormulario("#1c261d", null);
+  it("without the second color, it remains a single strip, on the scale of the main one", () => {
+    renderForm("#1c261d", null);
 
-    const [unica] = tiras();
-    if (!unica) throw new Error("a tira não foi desenhada");
+    const [single] = tiras();
+    if (!single) throw new Error("a tira não foi desenhada");
     expect(tiras()).toHaveLength(1);
-    expect(tonsDaTira(unica)).toEqual([...PRINCIPAL.rampa]);
-    expect(degrausMarcados(unica)).toContain(PRINCIPAL.escuro.accent);
+    expect(tonesOfRemoves(single)).toEqual([...MAIN.rampa]);
+    expect(stepsTagged(single)).toContain(MAIN.escuro.accent);
   });
 
-  it("a legenda e os hex não mudam: cada papel continua com o seu tom", () => {
-    renderizarFormulario("#1c261d", "#d9ac62");
+  it("the caption and hex do not change: each paper continues with its tone", () => {
+    renderForm("#1c261d", "#d9ac62");
 
-    const doEscuro = screen.getByText("Buttons in dark mode").closest("li");
-    if (!doEscuro) throw new Error("sem a linha do escuro");
-    expect(doEscuro.textContent).toContain(SEGUNDA.escuro.accent);
+    const doDark = screen.getByText("Buttons in dark mode").closest("li");
+    if (!doDark) throw new Error("sem a linha do escuro");
+    expect(doDark.textContent).toContain(SECOND.escuro.accent);
   });
 });

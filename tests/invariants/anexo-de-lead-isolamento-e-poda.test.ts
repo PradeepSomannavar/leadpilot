@@ -2,124 +2,124 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { countAs, lastLine, sql, writeCountAs } from "./gov-helpers";
 
-const ORG_A = "32290000-0000-4000-8000-00000000000a";
+const ORG = "32290000-0000-4000-8000-00000000000a";
 const ORG_B = "32290000-0000-4000-8000-00000000000b";
-const USER_A = "32290000-1111-4000-8000-00000000000a";
+const USER = "32290000-1111-4000-8000-00000000000a";
 const USER_B = "32290000-1111-4000-8000-00000000000b";
-const VIEWER_A = "32290000-1111-4000-8000-0000000000a2";
-const FUNIL_A = "32290000-2222-4000-8000-00000000000a";
-const FUNIL_B = "32290000-2222-4000-8000-00000000000b";
-const ETAPA_A = "32290000-3333-4000-8000-00000000000a";
-const ETAPA_B = "32290000-3333-4000-8000-00000000000b";
-const LEAD_A = "32290000-4444-4000-8000-00000000000a";
+const VIEWER = "32290000-1111-4000-8000-0000000000a2";
+const PIPELINEA = "32290000-2222-4000-8000-00000000000a";
+const PIPELINEB = "32290000-2222-4000-8000-00000000000b";
+const STAGEA = "32290000-3333-4000-8000-00000000000a";
+const STAGEB = "32290000-3333-4000-8000-00000000000b";
+const LEAD = "32290000-4444-4000-8000-00000000000a";
 const LEAD_B = "32290000-4444-4000-8000-00000000000b";
-const ANEXO_A = "32290000-5555-4000-8000-00000000000a";
-const ANEXO_B = "32290000-5555-4000-8000-00000000000b";
+const ATTACHMENT = "32290000-5555-4000-8000-00000000000a";
+const ATTACHMENT_B = "32290000-5555-4000-8000-00000000000b";
 
-const VIVO = `${ORG_A}/leads/${LEAD_A}/comprovante/${ANEXO_A}.pdf`;
-const DO_VIZINHO = `${ORG_B}/leads/${LEAD_B}/comprovante/${ANEXO_B}.pdf`;
-const ORFAO = `${ORG_A}/leads/${LEAD_A}/comprovante/32290000-6666-4000-8000-000000000001.pdf`;
+const ALIVE = `${ORG}/leads/${LEAD}/comprovante/${ATTACHMENT}.pdf`;
+const DONEIGHBOR = `${ORG_B}/leads/${LEAD_B}/comprovante/${ATTACHMENT_B}.pdf`;
+const ORPHAN = `${ORG}/leads/${LEAD}/comprovante/32290000-6666-4000-8000-000000000001.pdf`;
 
-const conta = (q: string) => Number(lastLine(sql(q)));
-const naFila = (caminho: string) =>
-  conta(`select count(*) from storage_redaction_queue where bucket = 'internal-media' and object_path = '${caminho}'`);
+const account = (q: string) => Number(lastLine(sql(q)));
+const inQueue = (path: string) =>
+  account(`select count(*) from storage_redaction_queue where bucket = 'internal-media' and object_path = '${path}'`);
 
-function objeto(nome: string, idadeDias: number): string {
+function object(name: string, ageDays: number): string {
   return `insert into storage.objects (bucket_id, name, metadata, created_at)
-          values ('internal-media', '${nome}', '{"size": 4}'::jsonb, now() - interval '${idadeDias} days');`;
+          values ('internal-media', '${name}', '{"size": 4}'::jsonb, now() - interval '${ageDays} days');`;
 }
 
-function organizacao(org: string, user: string, funil: string, etapa: string, lead: string, sufixo: string): string {
+function organization(org: string, user: string, pipeline: string, stage: string, lead: string, suffix: string): string {
   return `
-    insert into auth.users (id, email) values ('${user}', 'anexo-${sufixo}@invariant.test') on conflict do nothing;
+    insert into auth.users (id, email) values ('${user}', 'anexo-${suffix}@invariant.test') on conflict do nothing;
     insert into organizations (id, slug, legal_name, display_name)
-      values ('${org}', 'anexo-lead-${sufixo}', 'Anexo ${sufixo} LTDA', 'Anexo ${sufixo}') on conflict do nothing;
+      values ('${org}', 'anexo-lead-${suffix}', 'Anexo ${suffix} LTDA', 'Anexo ${suffix}') on conflict do nothing;
     insert into user_organizations (user_id, organization_id, role, accepted_at)
       values ('${user}', '${org}', 'agent', now()) on conflict do nothing;
     insert into crm_pipelines (id, organization_id, name, slug)
-      values ('${funil}', '${org}', 'Funil ${sufixo}', 'funil-${sufixo}') on conflict do nothing;
+      values ('${pipeline}', '${org}', 'Funil ${suffix}', 'funil-${suffix}') on conflict do nothing;
     insert into crm_stages (id, organization_id, pipeline_id, name, slug, position)
-      values ('${etapa}', '${org}', '${funil}', 'Novo', 'novo', 1000) on conflict do nothing;
+      values ('${stage}', '${org}', '${pipeline}', 'Novo', 'novo', 1000) on conflict do nothing;
     insert into crm_leads (id, organization_id, pipeline_id, stage_id, title)
-      values ('${lead}', '${org}', '${funil}', '${etapa}', 'Negócio ${sufixo}') on conflict do nothing;`;
+      values ('${lead}', '${org}', '${pipeline}', '${stage}', 'Negócio ${suffix}') on conflict do nothing;`;
 }
 
-function anexo(id: string, org: string, lead: string, caminho: string): string {
+function attachment(id: string, org: string, lead: string, path: string): string {
   return `insert into crm_lead_attachments (id, organization_id, lead_id, field_key, file_name, file_size, mime_type, storage_path)
-          values ('${id}', '${org}', '${lead}', 'comprovante', 'voucher.pdf', 4, 'application/pdf', '${caminho}');`;
+          values ('${id}', '${org}', '${lead}', 'comprovante', 'voucher.pdf', 4, 'application/pdf', '${path}');`;
 }
 
 beforeEach(() => {
   sql(`
     insert into storage.buckets (id, name, public) values ('internal-media', 'internal-media', false)
       on conflict (id) do nothing;
-    delete from storage_redaction_queue where organization_id in ('${ORG_A}', '${ORG_B}');
-    delete from storage.objects where name like '${ORG_A}/%' or name like '${ORG_B}/%';
-    delete from crm_lead_attachments where organization_id in ('${ORG_A}', '${ORG_B}');
-    ${organizacao(ORG_A, USER_A, FUNIL_A, ETAPA_A, LEAD_A, "a")}
-    ${organizacao(ORG_B, USER_B, FUNIL_B, ETAPA_B, LEAD_B, "b")}
-    insert into auth.users (id, email) values ('${VIEWER_A}', 'anexo-viewer-a@invariant.test') on conflict do nothing;
+    delete from storage_redaction_queue where organization_id in ('${ORG}', '${ORG_B}');
+    delete from storage.objects where name like '${ORG}/%' or name like '${ORG_B}/%';
+    delete from crm_lead_attachments where organization_id in ('${ORG}', '${ORG_B}');
+    ${organization(ORG, USER, PIPELINEA, STAGEA, LEAD, "a")}
+    ${organization(ORG_B, USER_B, PIPELINEB, STAGEB, LEAD_B, "b")}
+    insert into auth.users (id, email) values ('${VIEWER}', 'anexo-viewer-a@invariant.test') on conflict do nothing;
     insert into user_organizations (user_id, organization_id, role, accepted_at)
-      values ('${VIEWER_A}', '${ORG_A}', 'viewer', now()) on conflict do nothing;
-    ${anexo(ANEXO_A, ORG_A, LEAD_A, VIVO)}
-    ${anexo(ANEXO_B, ORG_B, LEAD_B, DO_VIZINHO)}
+      values ('${VIEWER}', '${ORG}', 'viewer', now()) on conflict do nothing;
+    ${attachment(ATTACHMENT, ORG, LEAD, ALIVE)}
+    ${attachment(ATTACHMENT_B, ORG_B, LEAD_B, DONEIGHBOR)}
   `);
 });
 
-describe("crm_lead_attachments — isolamento entre organizações", () => {
-  it("o membro lê o anexo da própria organização e zero do vizinho", () => {
-    expect(countAs(USER_A, "select count(*) from crm_lead_attachments;")).toBe(1);
-    expect(countAs(USER_A, `select count(*) from crm_lead_attachments where organization_id = '${ORG_B}';`)).toBe(0);
-    expect(countAs(USER_B, `select count(*) from crm_lead_attachments where organization_id = '${ORG_A}';`)).toBe(0);
+describe("crm_lead_attachments — isolation between organizations", () => {
+  it("the member reads the attachment from his own organization and zero from his neighbor", () => {
+    expect(countAs(USER, "select count(*) from crm_lead_attachments;")).toBe(1);
+    expect(countAs(USER, `select count(*) from crm_lead_attachments where organization_id = '${ORG_B}';`)).toBe(0);
+    expect(countAs(USER_B, `select count(*) from crm_lead_attachments where organization_id = '${ORG}';`)).toBe(0);
   });
 
-  it("o membro não grava, não altera e não apaga na linha do vizinho", () => {
+  it("the member does not record, change or delete the neighbor's line", () => {
     expect(
       writeCountAs(
-        USER_A,
+        USER,
         `insert into crm_lead_attachments (organization_id, lead_id, field_key, file_name, storage_path)
            values ('${ORG_B}', '${LEAD_B}', 'comprovante', 'intruso.pdf', '${ORG_B}/leads/${LEAD_B}/x/y.pdf')`,
       ),
     ).toBe(0);
-    expect(writeCountAs(USER_A, `update crm_lead_attachments set file_name = 'trocado' where id = '${ANEXO_B}'`)).toBe(0);
-    expect(writeCountAs(USER_A, `delete from crm_lead_attachments where id = '${ANEXO_B}'`)).toBe(0);
-    expect(lastLine(sql(`select file_name from crm_lead_attachments where id = '${ANEXO_B}';`))).toBe("voucher.pdf");
+    expect(writeCountAs(USER, `update crm_lead_attachments set file_name = 'trocado' where id = '${ATTACHMENT_B}'`)).toBe(0);
+    expect(writeCountAs(USER, `delete from crm_lead_attachments where id = '${ATTACHMENT_B}'`)).toBe(0);
+    expect(lastLine(sql(`select file_name from crm_lead_attachments where id = '${ATTACHMENT_B}';`))).toBe("voucher.pdf");
   });
 
-  it("o viewer lê, mas não anexa nem apaga na própria organização", () => {
-    expect(countAs(VIEWER_A, "select count(*) from crm_lead_attachments;")).toBe(1);
+  it("the viewer reads, but does not attach or delete in the organization itself", () => {
+    expect(countAs(VIEWER, "select count(*) from crm_lead_attachments;")).toBe(1);
     expect(
       writeCountAs(
-        VIEWER_A,
+        VIEWER,
         `insert into crm_lead_attachments (organization_id, lead_id, field_key, file_name, storage_path)
-           values ('${ORG_A}', '${LEAD_A}', 'comprovante', 'viewer.pdf', '${ORG_A}/leads/${LEAD_A}/x/v.pdf')`,
+           values ('${ORG}', '${LEAD}', 'comprovante', 'viewer.pdf', '${ORG}/leads/${LEAD}/x/v.pdf')`,
       ),
     ).toBe(0);
-    expect(writeCountAs(VIEWER_A, `delete from crm_lead_attachments where id = '${ANEXO_A}'`)).toBe(0);
-    // controle positivo do eixo: o agent da mesma organização apaga.
-    expect(writeCountAs(USER_A, `delete from crm_lead_attachments where id = '${ANEXO_A}'`)).toBe(1);
+    expect(writeCountAs(VIEWER, `delete from crm_lead_attachments where id = '${ATTACHMENT}'`)).toBe(0);
+
+    expect(writeCountAs(USER, `delete from crm_lead_attachments where id = '${ATTACHMENT}'`)).toBe(1);
   });
 
-  it("anon não tem privilégio de leitura na tabela", () => {
+  it("anon does not have read privileges on the table", () => {
     expect(lastLine(sql(`select has_table_privilege('anon', 'public.crm_lead_attachments', 'select');`))).toBe("f");
   });
 });
 
-describe("crm_lead_attachments — poda de mídia (passo 2b)", () => {
-  it("o anexo vivo fica; o órfão do prefixo de negócio entra na fila do internal-media", () => {
-    sql(`${objeto(VIVO, 5)}${objeto(ORFAO, 5)}`);
+describe("crm_lead_attachments — media pruning (step 2b)", () => {
+  it("the living attachment remains; business prefix orphan enters internal-media queue", () => {
+    sql(`${object(ALIVE, 5)}${object(ORPHAN, 5)}`);
     sql(`select public.fn_enfileirar_midia_vencida(500);`);
 
-    expect(naFila(ORFAO)).toBe(1); // controle positivo: a poda enxerga `{org}/leads/`
-    expect(naFila(VIVO)).toBe(0);
+    expect(inQueue(ORPHAN)).toBe(1);
+    expect(inQueue(ALIVE)).toBe(0);
   });
 
-  it("o negócio apagado leva a linha em cascata e o arquivo vira órfão", () => {
-    sql(`${objeto(VIVO, 5)}`);
-    sql(`delete from crm_leads where id = '${LEAD_A}';`);
-    expect(conta(`select count(*) from crm_lead_attachments where id = '${ANEXO_A}'`)).toBe(0);
+  it("the deleted business cascades the line and the file becomes an orphan", () => {
+    sql(`${object(ALIVE, 5)}`);
+    sql(`delete from crm_leads where id = '${LEAD}';`);
+    expect(account(`select count(*) from crm_lead_attachments where id = '${ATTACHMENT}'`)).toBe(0);
 
     sql(`select public.fn_enfileirar_midia_vencida(500);`);
-    expect(naFila(VIVO)).toBe(1);
+    expect(inQueue(ALIVE)).toBe(1);
   });
 });

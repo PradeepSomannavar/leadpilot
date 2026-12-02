@@ -1,19 +1,19 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-const { resolveOrgLlmConfigMock, aplicarOrcamentoMock, chaveDaTelaMock } = vi.hoisted(() => ({
+const { resolveOrgLlmConfigMock, aplicarOrcamentoMock: applyBudgetMock, chaveDaTelaMock: keyOfScreenMock } = vi.hoisted(() => ({
   resolveOrgLlmConfigMock: vi.fn(),
   aplicarOrcamentoMock: vi.fn(),
   chaveDaTelaMock: vi.fn(),
 }));
 
-vi.mock("@/lib/instalacao/comportamento", () => ({ chaveDeOrcamentoDaInstalacao: chaveDaTelaMock }));
+vi.mock("@/lib/instalacao/comportamento", () => ({ chaveDeOrcamentoDaInstalacao: keyOfScreenMock }));
 
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   resolveOrgLlmConfig: resolveOrgLlmConfigMock,
 }));
 
 vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
-  aplicarOrcamento: aplicarOrcamentoMock,
+  aplicarOrcamento: applyBudgetMock,
   LlmBudgetExceededError: class LlmBudgetExceededError extends Error {
     constructor() {
       super("llm_budget_exceeded");
@@ -34,16 +34,16 @@ const base = { pool: pool(), tenantId: "org1", cfg: {}, voiceNote: "server-conve
 
 beforeEach(() => {
   resolveOrgLlmConfigMock.mockReset();
-  aplicarOrcamentoMock.mockReset();
-  // Default: orçamento OK (não lança) — cada teste de orçamento sobrescreve.
-  aplicarOrcamentoMock.mockResolvedValue(undefined);
-  // Default: nada gravado na tela de admin — vale o piso que vem do env.
-  chaveDaTelaMock.mockReset();
-  chaveDaTelaMock.mockImplementation((piso: string) => piso);
+  applyBudgetMock.mockReset();
+
+  applyBudgetMock.mockResolvedValue(undefined);
+
+  keyOfScreenMock.mockReset();
+  keyOfScreenMock.mockImplementation((floor: string) => floor);
 });
 
 describe("resolverVozDoTurno", () => {
-  it("voz_enabled=false: nunca fala, nem consulta o banco", async () => {
+  it("voz_enabled=false: never speaks or consults the bank", async () => {
     const db = pool();
     const r = await resolverVozDoTurno({
       ...base,
@@ -56,7 +56,7 @@ describe("resolverVozDoTurno", () => {
     expect((db as { query: ReturnType<typeof vi.fn> }).query).not.toHaveBeenCalled();
   });
 
-  it("canal que só aceita opus (o oficial): FALA, e pede a síntese em ogg/opus — o mp3 chegaria como anexo", async () => {
+  it("channel that only accepts opus (the official one): FALA, and asks for the synthesis in ogg/opus — the mp3 would arrive as an attachment", async () => {
     resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk_elevenlabs" });
     const r = await resolverVozDoTurno({
       ...base,
@@ -68,7 +68,7 @@ describe("resolverVozDoTurno", () => {
     expect(r).toMatchObject({ apiKey: "sk_elevenlabs", voiceId: "v1", formato: "ogg_opus" });
   });
 
-  it("canal que não entrega nota de voz (Instagram/Facebook): texto, sem ler a voz, sem orçamento, sem síntese", async () => {
+  it("channel that does not deliver voice notes (Instagram/Facebook): text, without reading the voice, without budget, without synthesis", async () => {
     const db = pool();
     const r = await resolverVozDoTurno({
       ...base,
@@ -81,16 +81,16 @@ describe("resolverVozDoTurno", () => {
     expect(r).toBeNull();
     expect((db as { query: ReturnType<typeof vi.fn> }).query).not.toHaveBeenCalled();
     expect(resolveOrgLlmConfigMock).not.toHaveBeenCalled();
-    expect(aplicarOrcamentoMock).not.toHaveBeenCalled();
+    expect(applyBudgetMock).not.toHaveBeenCalled();
   });
 
-  it("canal que converte (o pareado) segue em mp3", async () => {
+  it("channel that converts (the paired one) remains in mp3", async () => {
     resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk_elevenlabs" });
     const r = await resolverVozDoTurno({ ...base, vozEnabled: true, vozQuando: "sempre", inboundType: "audio" });
     expect(r).toMatchObject({ formato: "mp3" });
   });
 
-  it("id que não está em catálogo nenhum: o turno usa o que está salvo, sem 'corrigir' (#4260)", async () => {
+  it("id that is not in any catalog: the shift uses what is saved, without 'correcting' (#4260)", async () => {
     resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "chave-de-teste" });
     const r = await resolverVozDoTurno({
       ...base,
@@ -102,7 +102,7 @@ describe("resolverVozDoTurno", () => {
     expect(r).toMatchObject({ voiceId: "vozPropriaDoCliente123" });
   });
 
-  it("vozQuando='nunca': não fala mesmo com voz_enabled=true", async () => {
+  it("VoiceWhen='never': does not speak even with Voice_enabled=true", async () => {
     const r = await resolverVozDoTurno({
       ...base,
       pool: pool(),
@@ -113,7 +113,7 @@ describe("resolverVozDoTurno", () => {
     expect(r).toBeNull();
   });
 
-  it("vozQuando='espelhar' e o cliente mandou TEXTO: não fala", async () => {
+  it("VoiceWhen='mirror' and the customer sent a TEXT: does not speak", async () => {
     const r = await resolverVozDoTurno({
       ...base,
       pool: pool(),
@@ -124,7 +124,7 @@ describe("resolverVozDoTurno", () => {
     expect(r).toBeNull();
   });
 
-  it("vozQuando='espelhar' e o cliente mandou ÁUDIO: resolve a voz", async () => {
+  it("VoiceWhen='mirror' and the client sent AUDIO: solves the voice", async () => {
     resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk_elevenlabs" });
     const r = await resolverVozDoTurno({
       ...base,
@@ -140,7 +140,7 @@ describe("resolverVozDoTurno", () => {
       "org1",
       { provider: "elevenlabs" },
     );
-    expect(aplicarOrcamentoMock).toHaveBeenCalledWith(
+    expect(applyBudgetMock).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: "org1",
         purpose: "sintese_de_voz",
@@ -150,7 +150,7 @@ describe("resolverVozDoTurno", () => {
     );
   });
 
-  it("vozQuando='sempre' sem mensagem inbound nenhuma (ex.: follow-up proativo): ainda fala", async () => {
+  it("vozWhen='always' without any inbound message (e.g.: proactive follow-up): still speaks", async () => {
     resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
     const r = await resolverVozDoTurno({
       ...base,
@@ -162,7 +162,7 @@ describe("resolverVozDoTurno", () => {
     expect(r).not.toBeNull();
   });
 
-  it("sem voice_id configurado (Fase 7 não existe ainda): fala em texto, não trava", async () => {
+  it("without voice_id configured (Phase 7 does not exist yet): speech to text, does not crash", async () => {
     const r = await resolverVozDoTurno({
       ...base,
       pool: pool({}),
@@ -174,7 +174,7 @@ describe("resolverVozDoTurno", () => {
     expect(resolveOrgLlmConfigMock).not.toHaveBeenCalled();
   });
 
-  it("sem credencial ElevenLabs cadastrada: fala em texto, não lança", async () => {
+  it("without registered ElevenLabs credential: speaks in text, does not launch", async () => {
     resolveOrgLlmConfigMock.mockRejectedValue(new Error("llm_not_configured"));
     const r = await resolverVozDoTurno({
       ...base,
@@ -186,7 +186,7 @@ describe("resolverVozDoTurno", () => {
     expect(r).toBeNull();
   });
 
-  it("falha de rede ao resolver credencial: fala em texto, não lança", async () => {
+  it("network failure when resolving credential: speaks to text, does not launch", async () => {
     resolveOrgLlmConfigMock.mockRejectedValue(new TypeError("fetch failed"));
     const r = await resolverVozDoTurno({
       ...base,
@@ -198,10 +198,10 @@ describe("resolverVozDoTurno", () => {
     expect(r).toBeNull();
   });
 
-  describe("gate de orçamento", () => {
-    it("orçamento esgotado: fala em texto, não lança — o aviso crítico já abriu dentro do gate", async () => {
+  describe("budget gate", () => {
+    it("budget exhausted: speaks in text, does not launch — the critical warning has already opened inside the gate", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      aplicarOrcamentoMock.mockRejectedValue(new LlmBudgetExceededError());
+      applyBudgetMock.mockRejectedValue(new LlmBudgetExceededError());
 
       const r = await resolverVozDoTurno({
         ...base,
@@ -214,7 +214,7 @@ describe("resolverVozDoTurno", () => {
       expect(r).toBeNull();
     });
 
-    it("chave de enforcement vem de cfg.budgetEnforcement, não hardcoded", async () => {
+    it("enforcement key comes from cfg.budgetEnforcement, not hardcoded", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
       await resolverVozDoTurno({
         ...base,
@@ -224,14 +224,14 @@ describe("resolverVozDoTurno", () => {
         vozQuando: "sempre",
         inboundType: null,
       });
-      expect(aplicarOrcamentoMock).toHaveBeenCalledWith(
+      expect(applyBudgetMock).toHaveBeenCalledWith(
         expect.objectContaining({ chave: "avisar" }),
       );
     });
 
-    it("o interruptor da tela de admin vence o env, como no chat", async () => {
+    it("the admin screen switch beats the env, like in chat", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      chaveDaTelaMock.mockReturnValue("off");
+      keyOfScreenMock.mockReturnValue("off");
       await resolverVozDoTurno({
         ...base,
         cfg: { budgetEnforcement: "on" },
@@ -240,11 +240,11 @@ describe("resolverVozDoTurno", () => {
         vozQuando: "sempre",
         inboundType: null,
       });
-      expect(chaveDaTelaMock).toHaveBeenCalledWith("on");
-      expect(aplicarOrcamentoMock).toHaveBeenCalledWith(expect.objectContaining({ chave: "off" }));
+      expect(keyOfScreenMock).toHaveBeenCalledWith("on");
+      expect(applyBudgetMock).toHaveBeenCalledWith(expect.objectContaining({ chave: "off" }));
     });
 
-    it("sem cfg.budgetEnforcement, usa 'on' — o kill switch só AFROUXA, nunca força desligado por omissão", async () => {
+    it("without cfg.budgetEnforcement, uses 'on' — the kill switch only LOOSES, never forces it off by default", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
       await resolverVozDoTurno({
         ...base,
@@ -254,12 +254,12 @@ describe("resolverVozDoTurno", () => {
         vozQuando: "sempre",
         inboundType: null,
       });
-      expect(aplicarOrcamentoMock).toHaveBeenCalledWith(expect.objectContaining({ chave: "on" }));
+      expect(applyBudgetMock).toHaveBeenCalledWith(expect.objectContaining({ chave: "on" }));
     });
 
-    it("erro de orçamento que NÃO é LlmBudgetExceededError ainda cai pra texto (defesa contra erro inesperado)", async () => {
+    it("budget error that is NOT LlmBudgetExceededError still appears in text (defense against unexpected error)", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      aplicarOrcamentoMock.mockRejectedValue(new Error("boom"));
+      applyBudgetMock.mockRejectedValue(new Error("boom"));
       const r = await resolverVozDoTurno({
         ...base,
         pool: pool(),
@@ -271,8 +271,8 @@ describe("resolverVozDoTurno", () => {
     });
   });
 
-  describe("vozQuando='quando_pede' (#4345)", () => {
-    it("cliente ESCREVEU pedindo áudio: fala", async () => {
+  describe("VoiceWhen='when_asking' (#4345)", () => {
+    it("customer WROTE asking for audio: speech", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
       const r = await resolverVozDoTurno({
         ...base,
@@ -285,7 +285,7 @@ describe("resolverVozDoTurno", () => {
       expect(r).toMatchObject({ voiceId: "v1" });
     });
 
-    it("cliente avisou que NÃO CONSEGUE LER, sem pedir explicitamente: fala", async () => {
+    it("client advised that he CANNOT READ, without explicitly asking: say", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
       const r = await resolverVozDoTurno({
         ...base,
@@ -298,7 +298,7 @@ describe("resolverVozDoTurno", () => {
       expect(r).toMatchObject({ voiceId: "v1" });
     });
 
-    it("cliente mandou ÁUDIO: continua falando (o modo soma espelhar + pedido)", async () => {
+    it("customer sent AUDIO: continues talking (the mode adds mirror + request)", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
       const r = await resolverVozDoTurno({
         ...base,
@@ -311,7 +311,7 @@ describe("resolverVozDoTurno", () => {
       expect(r).toMatchObject({ voiceId: "v1" });
     });
 
-    it("cliente escreveu sem pedir nada: TEXTO", async () => {
+    it("customer wrote without asking for anything: TEXT", async () => {
       const r = await resolverVozDoTurno({
         ...base,
         pool: pool(),
@@ -323,7 +323,7 @@ describe("resolverVozDoTurno", () => {
       expect(r).toBeNull();
     });
 
-    it("cliente pediu para continuar no texto: TEXTO, mesmo com 'áudio' na frase", async () => {
+    it("client asked to continue in the text: TEXT, even with 'audio' in the sentence", async () => {
       const r = await resolverVozDoTurno({
         ...base,
         pool: pool(),
@@ -335,7 +335,7 @@ describe("resolverVozDoTurno", () => {
       expect(r).toBeNull();
     });
 
-    it("cliente MANDOU ÁUDIO dizendo que prefere texto: TEXTO — o pedido vence o espelho", async () => {
+    it("customer SENT AUDIO saying he prefers text: TEXT — the order beats the mirror", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
       const r = await resolverVozDoTurno({
         ...base,
@@ -349,14 +349,14 @@ describe("resolverVozDoTurno", () => {
     });
   });
 
-  describe("vozQuando='quando_pede': a conversa, não a mensagem (#4345)", () => {
-    function conversa(mensagens: MensagemDoHistorico[], atual: string): string[] {
-      return textosDoClienteNoHistorico(mensagens, atual);
+  describe("VoiceWhen='when_pede': the conversation, not the message (#4345)", () => {
+    function conversation(messages: MensagemDoHistorico[], current: string): string[] {
+      return textosDoClienteNoHistorico(messages, current);
     }
 
-    it("pedido de áudio de duas mensagens atrás continua valendo no turno de agora", async () => {
+    it("audio request from two messages ago continues to be valid in the current shift", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      const textos = conversa(
+      const texts = conversation(
         [
           { direction: "inbound", body: "oi, boa tarde" },
           { direction: "inbound", body: "não sei ler, manda áudio" },
@@ -371,14 +371,14 @@ describe("resolverVozDoTurno", () => {
         vozEnabled: true,
         vozQuando: "quando_pede",
         inboundType: "text",
-        inboundTexts: textos,
+        inboundTexts: texts,
       });
       expect(r).toMatchObject({ voiceId: "v1" });
     });
 
-    it("'prefiro texto' depois do pedido volta ao texto", async () => {
+    it("'I prefer text' after the request returns to text", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
-      const textos = conversa(
+      const texts = conversation(
         [
           { direction: "inbound", body: "não sei ler, manda áudio" },
           { direction: "outbound", body: "Te mando por áudio." },
@@ -392,14 +392,14 @@ describe("resolverVozDoTurno", () => {
         vozEnabled: true,
         vozQuando: "quando_pede",
         inboundType: "text",
-        inboundTexts: textos,
+        inboundTexts: texts,
       });
       expect(r).toBeNull();
     });
   });
 
-  describe("controle positivo: nunca/espelhar/sempre não mudam", () => {
-    it("'espelhar' com pedido por escrito continua TEXTO (a leitura não vaza)", async () => {
+  describe("positive control: never/mirror/always do not change", () => {
+    it("'mirror' with written request continues TEXT (reading does not leak)", async () => {
       const r = await resolverVozDoTurno({
         ...base,
         pool: pool(),
@@ -411,7 +411,7 @@ describe("resolverVozDoTurno", () => {
       expect(r).toBeNull();
     });
 
-    it("'espelhar' com áudio do cliente continua falando", async () => {
+    it("'mirror' with audio of the customer continues speaking", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
       const r = await resolverVozDoTurno({
         ...base,
@@ -424,8 +424,8 @@ describe("resolverVozDoTurno", () => {
       expect(r).toMatchObject({ voiceId: "v1" });
     });
 
-    it("'nunca' continua calado com pedido por escrito E com áudio do cliente", async () => {
-      const porEscrito = await resolverVozDoTurno({
+    it("'never' remains silent with written request AND with audio from the customer", async () => {
+      const byWritten = await resolverVozDoTurno({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -433,7 +433,7 @@ describe("resolverVozDoTurno", () => {
         inboundType: "text",
         inboundText: "não consigo ler, me manda áudio",
       });
-      const comAudio = await resolverVozDoTurno({
+      const withAudio = await resolverVozDoTurno({
         ...base,
         pool: pool(),
         vozEnabled: true,
@@ -441,11 +441,11 @@ describe("resolverVozDoTurno", () => {
         inboundType: "audio",
         inboundText: null,
       });
-      expect(porEscrito).toBeNull();
-      expect(comAudio).toBeNull();
+      expect(byWritten).toBeNull();
+      expect(withAudio).toBeNull();
     });
 
-    it("'sempre' continua falando com texto sem pedido", async () => {
+    it("'always' keeps talking to text without request", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
       const r = await resolverVozDoTurno({
         ...base,

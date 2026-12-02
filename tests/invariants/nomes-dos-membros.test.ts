@@ -5,33 +5,33 @@ import { motivoDoErro, sql } from "./psql-transporte";
 const U = "93140000-0000-4000-8000";
 const u = (n: number) => `${U}-${String(n).padStart(12, "0")}`;
 
-const ORG_A = u(1);
+const ORG = u(1);
 const ORG_B = u(2);
-const ANA = u(11); // membro ativo, com full_name
-const BIA = u(12); // vínculo REVOGADO, com full_name (quem saiu)
-const CAIO = u(13); // membro só de OUTRA organização
-const DORA = u(14); // membro ativo, SEM full_name
-const FORA = u(15); // existe em auth.users, sem vínculo nenhum
+const ANA = u(11);
+const BIA = u(12);
+const CAIO = u(13);
+const DORA = u(14);
+const OUT = u(15);
 
-function chamada(org: string, ids: string[]): string {
-  const lista = ids.map((id) => `'${id}'::uuid`).join(", ");
+function call(org: string, ids: string[]): string {
+  const list = ids.map((id) => `'${id}'::uuid`).join(", ");
   return `select user_id::text || '|' || coalesce(full_name, '∅') || '|' || coalesce(email, '∅')
-            from public.fn_nomes_dos_membros('${org}'::uuid, array[${lista}]::uuid[])
+            from public.fn_nomes_dos_membros('${org}'::uuid, array[${list}]::uuid[])
            order by user_id`;
 }
 
-function linhas(script: string): string[] {
+function rows(script: string): string[] {
   return sql(script)
     .split("\n")
-    .filter((linha) => linha !== "" && linha !== "SET");
+    .filter((row) => row !== "" && row !== "SET");
 }
 
 function comoservidor(script: string): string {
-  return linhas(`set role service_role;\n${script}`).join("\n");
+  return rows(`set role service_role;\n${script}`).join("\n");
 }
 
-/** O stderr com SQLSTATE (VERBOSITY verbose), ou "" se o script passou. */
-function negado(script: string): string {
+
+function denied(script: string): string {
   try {
     sql(`\\set VERBOSITY verbose\n${script}`);
     return "";
@@ -43,7 +43,7 @@ function negado(script: string): string {
 beforeAll(() => {
   sql(`
     insert into public.organizations (id, slug, legal_name, display_name)
-      values ('${ORG_A}', 'inv-9314-a', 'Inv 9314 A', 'Inv 9314 A'),
+      values ('${ORG}', 'inv-9314-a', 'Inv 9314 A', 'Inv 9314 A'),
              ('${ORG_B}', 'inv-9314-b', 'Inv 9314 B', 'Inv 9314 B')
       on conflict (id) do nothing;
 
@@ -52,81 +52,81 @@ beforeAll(() => {
       ('${BIA}',  'bia@invariant.test',  '{"full_name":"Bia Lima"}'::jsonb),
       ('${CAIO}', 'caio@invariant.test', '{"full_name":"Caio Reis"}'::jsonb),
       ('${DORA}', 'dora@invariant.test', '{}'::jsonb),
-      ('${FORA}', 'fora@invariant.test', '{"full_name":"Fora da Equipe"}'::jsonb)
+      ('${OUT}', 'fora@invariant.test', '{"full_name":"Fora da Equipe"}'::jsonb)
       on conflict (id) do nothing;
 
     insert into public.user_organizations (user_id, organization_id, role, accepted_at, revoked_at) values
-      ('${ANA}',  '${ORG_A}', 'agent',   now(), null),
-      ('${BIA}',  '${ORG_A}', 'agent',   now() - interval '90 days', now() - interval '10 days'),
+      ('${ANA}',  '${ORG}', 'agent',   now(), null),
+      ('${BIA}',  '${ORG}', 'agent',   now() - interval '90 days', now() - interval '10 days'),
       ('${CAIO}', '${ORG_B}', 'manager', now(), null),
-      ('${DORA}', '${ORG_A}', 'agent',   now(), null)
+      ('${DORA}', '${ORG}', 'agent',   now(), null)
       on conflict do nothing;
   `);
 });
 
-describe("fn_nomes_dos_membros — a regra de vínculo, no banco", () => {
-  it("membro ativo e desligado ganham nome; sem full_name vem nulo; outra org e id solto não vêm", () => {
-    const linhas = comoservidor(chamada(ORG_A, [ANA, BIA, DORA, CAIO, FORA]));
+describe("fn_nomes_dos_members — the link rule, in the bank", () => {
+  it("active and disconnected members gain names; without full_name it is null; other org and loose id don't come", () => {
+    const rows = comoservidor(call(ORG, [ANA, BIA, DORA, CAIO, OUT]));
 
-    expect(linhas.split("\n")).toEqual([
+    expect(rows.split("\n")).toEqual([
       `${ANA}|Ana Souza|ana@invariant.test`,
       `${BIA}|Bia Lima|bia@invariant.test`,
       `${DORA}|∅|dora@invariant.test`,
     ]);
   });
 
-  it("a organização é a do argumento: o mesmo id, pedido pela outra org, volta só para quem é dela", () => {
-    expect(comoservidor(chamada(ORG_B, [ANA, BIA, CAIO, DORA])).split("\n")).toEqual([
+  it("the organization is that of the argument: the same id, requested by the other org, only returns to those who belong to it", () => {
+    expect(comoservidor(call(ORG_B, [ANA, BIA, CAIO, DORA])).split("\n")).toEqual([
       `${CAIO}|Caio Reis|caio@invariant.test`,
     ]);
   });
 
-  it("id repetido na lista não duplica linha", () => {
-    const linhas = comoservidor(chamada(ORG_A, [ANA, ANA, ANA]));
-    expect(linhas.split("\n")).toEqual([`${ANA}|Ana Souza|ana@invariant.test`]);
+  it("id repeated in the list does not duplicate a line", () => {
+    const rows = comoservidor(call(ORG, [ANA, ANA, ANA]));
+    expect(rows.split("\n")).toEqual([`${ANA}|Ana Souza|ana@invariant.test`]);
   });
 
-  it("lista vazia e lista nula devolvem zero linhas", () => {
+  it("empty list and null list return zero lines", () => {
     expect(
-      comoservidor(`select count(*) from public.fn_nomes_dos_membros('${ORG_A}'::uuid, '{}'::uuid[])`),
+      comoservidor(`select count(*) from public.fn_nomes_dos_membros('${ORG}'::uuid, '{}'::uuid[])`),
     ).toBe("0");
     expect(
-      comoservidor(`select count(*) from public.fn_nomes_dos_membros('${ORG_A}'::uuid, null)`),
+      comoservidor(`select count(*) from public.fn_nomes_dos_membros('${ORG}'::uuid, null)`),
     ).toBe("0");
   });
 
-  it("devolve SÓ as colunas previstas (user_id, full_name, email)", () => {
+  it("returns ONLY the expected columns (user_id, full_name, email)", () => {
     expect(
       comoservidor(`select pg_get_function_result('public.fn_nomes_dos_membros(uuid,uuid[])'::regprocedure)`),
     ).toBe("TABLE(user_id uuid, full_name text, email text)");
   });
 
-  it("é stable, security definer e com search_path fixo", () => {
-    const forma = comoservidor(`
+  it("is stable, security definer and with fixed search_path", () => {
+    const shape = comoservidor(`
       select p.provolatile::text || '|' || p.prosecdef::text || '|' || coalesce(array_to_string(p.proconfig, ','), '∅')
         from pg_proc p
        where p.oid = 'public.fn_nomes_dos_membros(uuid,uuid[])'::regprocedure
     `);
-    expect(forma).toBe("s|true|search_path=public");
+    expect(shape).toBe("s|true|search_path=public");
   });
 });
 
-describe("fn_nomes_dos_membros — quem pode executar", () => {
-  const alvo = "public.fn_nomes_dos_membros(uuid,uuid[])";
+describe("fn_nomes_dos_members — who can execute", () => {
+  const target = "public.fn_nomes_dos_membros(uuid,uuid[])";
 
-  it("service_role tem EXECUTE; anon e authenticated NÃO", () => {
-    expect(sql(`select has_function_privilege('service_role', '${alvo}', 'execute')::text`)).toBe("true");
-    expect(sql(`select has_function_privilege('anon', '${alvo}', 'execute')::text`)).toBe("false");
-    expect(sql(`select has_function_privilege('authenticated', '${alvo}', 'execute')::text`)).toBe("false");
+  it("service_role has EXECUTE; anon and authenticated NOT", () => {
+    expect(sql(`select has_function_privilege('service_role', '${target}', 'execute')::text`)).toBe("true");
+    expect(sql(`select has_function_privilege('anon', '${target}', 'execute')::text`)).toBe("false");
+    expect(sql(`select has_function_privilege('authenticated', '${target}', 'execute')::text`)).toBe("false");
   });
 
-  it("a sessão de usuário (authenticated) é BARBADA na execução, não só no grant", () => {
-    const erro = negado(`set role authenticated;\nselect * from public.fn_nomes_dos_membros('${ORG_A}'::uuid, array['${ANA}'::uuid]);`);
-    expect(erro).toContain("42501");
+  it("the user session (authenticated) is BARBED in execution, not only in grant", () => {
+    const error = denied(`set role authenticated;\nselect * from public.fn_nomes_dos_membros('${ORG}'::uuid, array['${ANA}'::uuid]);`);
+    expect(error).toContain("42501");
   });
 
-  it("o anon é BARBADO na execução", () => {
-    const erro = negado(`set role anon;\nselect * from public.fn_nomes_dos_membros('${ORG_A}'::uuid, array['${ANA}'::uuid]);`);
-    expect(erro).toContain("42501");
+  it("anon is BEARDED during execution", () => {
+    const error = denied(`set role anon;\nselect * from public.fn_nomes_dos_membros('${ORG}'::uuid, array['${ANA}'::uuid]);`);
+    expect(error).toContain("42501");
   });
 });

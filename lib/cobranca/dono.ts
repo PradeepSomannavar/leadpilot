@@ -1,7 +1,3 @@
-/**
- * Leituras e a reativação que as rotas do dono da cobrança compartilham
- * (`app/api/v1/admin/tenants/[id]/assinatura/**` e `app/api/v1/admin/tenants`).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { invalidarOrg } from "@/lib/auth/cache-curto";
@@ -22,14 +18,12 @@ export interface PlanoLido {
   arquivado_em: string | null;
 }
 
-/** `"erro"` = o banco não respondeu; `null` = não existe. */
 export async function lerOrgDoTenant(db: SupabaseClient, id: string): Promise<OrgDoTenant | null | "erro"> {
   const { data, error } = await db.from("organizations").select("id, status, suspended_kind").eq("id", id).maybeSingle();
   if (error) return "erro";
   return (data as OrgDoTenant | null) ?? null;
 }
 
-/** O plano, arquivado ou não: quem chama decide. `"erro"` = o banco não respondeu. */
 export async function lerPlano(db: SupabaseClient, id: string): Promise<PlanoLido | null | "erro"> {
   const { data, error } = await db
     .from("cobranca_planos")
@@ -40,22 +34,18 @@ export async function lerPlano(db: SupabaseClient, id: string): Promise<PlanoLid
   return (data as PlanoLido | null) ?? null;
 }
 
-const KIND_DE_COBRANCA: TipoDeSuspensao = "cobranca";
+const KIND_OF_BILLING: TipoDeSuspensao = "cobranca";
 
-/**
- * "Dar prazo" e "Tornar isenta" reativam na hora quem a cobrança suspendeu
- * (D-6). Só chama a função se a suspensão é de cobrança.
- */
 export async function reativarSeSuspensaPorCobranca(
   db: SupabaseClient,
   org: OrgDoTenant,
-  ator: string,
+  actor: string,
 ): Promise<{ reativada: boolean } | null> {
-  if (ehOperante(org.status) || org.suspended_kind !== KIND_DE_COBRANCA) return { reativada: false };
+  if (ehOperante(org.status) || org.suspended_kind !== KIND_OF_BILLING) return { reativada: false };
   const { data, error } = await db.rpc("fn_reativar_organizacao", {
     p_org: org.id,
-    p_kind_exigido: KIND_DE_COBRANCA,
-    p_ator: ator,
+    p_kind_exigido: KIND_OF_BILLING,
+    p_ator: actor,
   });
   if (error) {
     logger.error("cobrança: reativação da empresa falhou", { org: org.id, codigo: error.code });

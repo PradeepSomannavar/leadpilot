@@ -1,4 +1,3 @@
-/** Exporta bytes e medidas já capturados; não fotografa nem preenche procedência ausente. */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -8,120 +7,118 @@ import { Nicho } from "./jornada";
 import { Modulo, chaveDoPasso } from "./licao";
 
 const SHA = /^[a-f0-9]{40}$/i;
-const VERSAO = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
-const INSTANTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
-function dataValida(valor: string, instante = false): boolean {
-  if (!(INSTANTE.test(valor) || (!instante && /^\d{4}-\d{2}-\d{2}$/.test(valor)))) return false;
-  const data = new Date(valor);
-  return Number.isFinite(data.getTime()) && data.toISOString().slice(0, 10) === valor.slice(0, 10);
+const VERSION = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+function validDate(value: string, instant = false): boolean {
+  if (!(INSTANT.test(value) || (!instant && /^\d{4}-\d{2}-\d{2}$/.test(value)))) return false;
+  const data = new Date(value);
+  return Number.isFinite(data.getTime()) && data.toISOString().slice(0, 10) === value.slice(0, 10);
 }
-const Retangulo = z.strictObject({ x: z.number().finite(), y: z.number().finite(), w: z.number().finite().positive(), h: z.number().finite().positive() });
-const Captura = z.strictObject({
+const Rectangle = z.strictObject({ x: z.number().finite(), y: z.number().finite(), w: z.number().finite().positive(), h: z.number().finite().positive() });
+const Capture = z.strictObject({
   foto: z.string(), idioma: z.literal("es"), commit_fonte: z.string().regex(SHA),
-  versao: z.string().regex(VERSAO), capturado_em: z.string().refine((v) => dataValida(v)),
-  destaques: z.array(Retangulo.extend({ rotulo: z.string().refine((v) => Boolean(v.trim())), tipo: z.enum(["caixa", "seta", "numero"]) })),
-  clicar: Retangulo.nullable(),
+  versao: z.string().regex(VERSION), capturado_em: z.string().refine((v) => validDate(v)),
+  destaques: z.array(Rectangle.extend({ rotulo: z.string().refine((v) => Boolean(v.trim())), tipo: z.enum(["caixa", "seta", "numero"]) })),
+  clicar: Rectangle.nullable(),
 });
-const Manifesto = z.strictObject({
+const Manifest = z.strictObject({
   largura: z.number().int().positive().safe(), altura: z.number().int().positive().safe(),
-  idioma: z.literal("es"), commit_fonte: z.string().regex(SHA), versao: z.string().regex(VERSAO),
-  gerado_em: z.string().refine((v) => dataValida(v, true)), falhas: z.array(z.string()).length(0),
-  capturas: z.record(z.string().regex(/^[a-z0-9-]+$/), Captura),
+  idioma: z.literal("es"), commit_fonte: z.string().regex(SHA), versao: z.string().regex(VERSION),
+  gerado_em: z.string().refine((v) => validDate(v, true)), falhas: z.array(z.string()).length(0),
+  capturas: z.record(z.string().regex(/^[a-z0-9-]+$/), Capture),
 });
-export type ManifestoExportavel = z.infer<typeof Manifesto>;
+export type ManifestoExportavel = z.infer<typeof Manifest>;
 const hash = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
-const dentro = (raiz: string, arquivo: string) => arquivo === raiz || arquivo.startsWith(`${raiz}${path.sep}`);
+const inside = (root: string, file: string) => file === root || file.startsWith(`${root}${path.sep}`);
 
-function estatistica(arquivo: string): fs.Stats | null {
-  try { return fs.lstatSync(arquivo); } catch (erro) {
-    if ((erro as NodeJS.ErrnoException).code === "ENOENT") return null;
+function statistics(file: string): fs.Stats | null {
+  try { return fs.lstatSync(file); } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw new Error("não foi possível inspecionar um caminho da exportação");
   }
 }
 
-/** Não segue symlink nem lê arquivo especial. Diagnósticos não mostram conteúdo ou credenciais. */
-function lerRegular(arquivo: string, contexto: string): Buffer {
-  const info = estatistica(arquivo);
-  if (!info?.isFile() || !info.size) throw new Error(`${contexto}: arquivo regular não vazio esperado`);
+function readRegular(file: string, context: string): Buffer {
+  const info = statistics(file);
+  if (!info?.isFile() || !info.size) throw new Error(`${context}: arquivo regular não vazio esperado`);
   let fd: number | undefined;
   try {
-    fd = fs.openSync(arquivo, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
-    const atual = fs.fstatSync(fd);
-    if (!atual.isFile() || !atual.size) throw new Error();
+    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    const current = fs.fstatSync(fd);
+    if (!current.isFile() || !current.size) throw new Error();
     return fs.readFileSync(fd);
-  } catch { throw new Error(`${contexto}: não foi possível ler o arquivo regular`); }
+  } catch { throw new Error(`${context}: não foi possível ler o arquivo regular`); }
   finally { if (fd !== undefined) fs.closeSync(fd); }
 }
 
-function lerJson(arquivo: string, contexto: string): unknown {
-  try { return JSON.parse(lerRegular(arquivo, contexto).toString("utf8")); }
-  catch { throw new Error(`${contexto}: JSON regular ausente ou inválido`); }
+function readJson(file: string, context: string): unknown {
+  try { return JSON.parse(readRegular(file, context).toString("utf8")); }
+  catch { throw new Error(`${context}: JSON regular ausente ou inválido`); }
 }
 
-/** Todos os descendentes existentes devem ser diretórios reais, sem desvio por link. */
-function diretorios(raiz: string, relativo: string): void {
-  let atual = raiz;
-  for (const parte of relativo.split(path.sep).filter(Boolean)) {
-    atual = path.join(atual, parte);
-    const info = estatistica(atual);
+function directories(root: string, relative: string): void {
+  let current = root;
+  for (const part of relative.split(path.sep).filter(Boolean)) {
+    current = path.join(current, part);
+    const info = statistics(current);
     if (info && !info.isDirectory()) throw new Error("diretório da exportação é arquivo ou link; destino preservado");
   }
 }
 
-function raizReal(pasta: string, contexto: string): string {
+function realRoot(directory: string, context: string): string {
   try {
-    const real = fs.realpathSync(pasta);
+    const real = fs.realpathSync(directory);
     if (!fs.lstatSync(real).isDirectory()) throw new Error();
     return real;
-  } catch { throw new Error(`${contexto}: diretório local ausente ou inválido`); }
+  } catch { throw new Error(`${context}: diretório local ausente ou inválido`); }
 }
 
-function idsDosDados(dados: { modulos: Modulo[]; nichos: Nicho[] }): string[] {
-  const ids = dados.modulos.flatMap((m) => m.licoes.flatMap((l) => l.passos.map((p) => chaveDoPasso(m.id, l.id, p.id))));
-  for (const n of dados.nichos) for (const j of n.jornadas) for (const c of j.cenas) ids.push(c.captura);
+function dataIds(dataLocal: { modulos: Modulo[]; nichos: Nicho[] }): string[] {
+  const ids = dataLocal.modulos.flatMap((m) => m.licoes.flatMap((l) => l.passos.map((p) => chaveDoPasso(m.id, l.id, p.id))));
+  for (const n of dataLocal.nichos) for (const j of n.jornadas) for (const c of j.cenas) ids.push(c.captura);
   if (ids.some((id) => !/^[a-z0-9-]+$/.test(id))) throw new Error("catálogo contém ID de captura inválido");
   return [...new Set(ids)].sort();
 }
 
-export function lerIdsEsperados(pastaDoCurso: string): string[] {
-  const carregar = <T>(pasta: string, schema: z.ZodType<T>): T[] => {
-    diretorios(pastaDoCurso, pasta);
-    let nomes: string[];
-    try { nomes = fs.readdirSync(path.join(pastaDoCurso, pasta)).filter((n) => n.endsWith(".json")).sort(); }
-    catch { throw new Error(`catálogo local ausente: ${pasta}`); }
-    return nomes.map((nome) => {
-      const resultado = schema.safeParse(lerJson(path.join(pastaDoCurso, pasta, nome), `catálogo ${pasta}/${nome}`));
-      if (!resultado.success) throw new Error(`catálogo local inválido: ${pasta}/${nome}`);
-      return resultado.data;
+export function lerIdsEsperados(courseDirectory: string): string[] {
+  const load = <T>(directory: string, schema: z.ZodType<T>): T[] => {
+    directories(courseDirectory, directory);
+    let names: string[];
+    try { names = fs.readdirSync(path.join(courseDirectory, directory)).filter((n) => n.endsWith(".json")).sort(); }
+    catch { throw new Error(`catálogo local ausente: ${directory}`); }
+    return names.map((name) => {
+      const result = schema.safeParse(readJson(path.join(courseDirectory, directory, name), `catálogo ${directory}/${name}`));
+      if (!result.success) throw new Error(`catálogo local inválido: ${directory}/${name}`);
+      return result.data;
     });
   };
-  const modulos = carregar("licoes", Modulo);
-  const nichos = carregar("demonstracoes", Nicho);
-  if (!modulos.length || !nichos.length) throw new Error("catálogo local incompleto: módulos e jornadas são obrigatórios");
-  return idsDosDados({ modulos, nichos });
+  const modules = load("licoes", Modulo);
+  const niches = load("demonstracoes", Nicho);
+  if (!modules.length || !niches.length) throw new Error("catálogo local incompleto: módulos e jornadas são obrigatórios");
+  return dataIds({ modulos: modules, nichos: niches });
 }
 
-export function validarManifestoExportavel(valor: unknown, ids: string[], publicado = false): ManifestoExportavel {
-  const resultado = Manifesto.safeParse(valor);
-  if (!resultado.success) throw new Error("manifesto incompleto ou inválido: confira idioma es, procedência, dimensões, medidas e falhas vazias");
-  const manifesto = resultado.data;
-  const presentes = Object.keys(manifesto.capturas).sort();
-  if (JSON.stringify(presentes) !== JSON.stringify(ids)) throw new Error("manifesto com capturas ausentes ou extras em relação ao catálogo completo");
-  const retangulo = (r: z.infer<typeof Retangulo>) => r.x >= 0 && r.y >= 0
-    && r.x + r.w <= manifesto.largura + 0.000001 && r.y + r.h <= manifesto.altura + 0.000001;
+export function validarManifestoExportavel(value: unknown, ids: string[], published = false): ManifestoExportavel {
+  const result = Manifest.safeParse(value);
+  if (!result.success) throw new Error("manifesto incompleto ou inválido: confira idioma es, procedência, dimensões, medidas e falhas vazias");
+  const manifest = result.data;
+  const present = Object.keys(manifest.capturas).sort();
+  if (JSON.stringify(present) !== JSON.stringify(ids)) throw new Error("manifesto com capturas ausentes ou extras em relação ao catálogo completo");
+  const rectangle = (r: z.infer<typeof Rectangle>) => r.x >= 0 && r.y >= 0
+    && r.x + r.w <= manifest.largura + 0.000001 && r.y + r.h <= manifest.altura + 0.000001;
   for (const id of ids) {
-    const captura = manifesto.capturas[id]!;
-    const foto = publicado ? `/curso/capturas/es/${id}.jpg` : `capturas/${id}.jpg`;
-    if (captura.foto !== foto) throw new Error(`foto fora do caminho permitido: ${id}`);
-    if (captura.destaques.some((d) => !retangulo(d)) || (captura.clicar !== null && !retangulo(captura.clicar))) {
+    const capture = manifest.capturas[id]!;
+    const photo = published ? `/curso/capturas/es/${id}.jpg` : `capturas/${id}.jpg`;
+    if (capture.foto !== photo) throw new Error(`foto fora do caminho permitido: ${id}`);
+    if (capture.destaques.some((d) => !rectangle(d)) || (capture.clicar !== null && !rectangle(capture.clicar))) {
       throw new Error(`retângulo fora da fotografia: ${id}`);
     }
   }
-  return manifesto;
+  return manifest;
 }
 
-function lerJpeg(arquivo: string, id: string): Buffer {
-  const bytes = lerRegular(arquivo, `JPEG ${id}`);
+function readJpeg(file: string, id: string): Buffer {
+  const bytes = readRegular(file, `JPEG ${id}`);
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff
     || bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) {
     throw new Error(`fotografia não é um JPEG válido: ${id}`);
@@ -130,199 +127,190 @@ function lerJpeg(arquivo: string, id: string): Buffer {
 }
 
 const ASSETS = path.join("public", "curso", "capturas", "es");
-const ARQUIVO = path.join("conteudo", "curso", "es", "capturas.json");
-type EstadoDestino = { existe: boolean; assinatura: string };
+const FILE = path.join("conteudo", "curso", "es", "capturas.json");
+type DestinationState = { existe: boolean; assinatura: string };
 
-function lerEstadoDestino(site: string): EstadoDestino {
-  diretorios(site, path.dirname(ASSETS)); diretorios(site, path.dirname(ARQUIVO));
-  return lerEstadoDosArtefatos(path.join(site, ASSETS), path.join(site, ARQUIVO));
+function readDestinationState(site: string): DestinationState {
+  directories(site, path.dirname(ASSETS)); directories(site, path.dirname(FILE));
+  return readArtifactState(path.join(site, ASSETS), path.join(site, FILE));
 }
 
-function lerEstadoDosArtefatos(pastaFotos: string, manifesto: string): EstadoDestino {
-  const fotos = estatistica(pastaFotos);
-  const arquivo = estatistica(manifesto);
-  if (!fotos && !arquivo) return { existe: false, assinatura: "ausente" };
-  if (!fotos?.isDirectory() || !arquivo?.isFile()) throw new Error("destino parcial ou sem propriedade comprovada: fotos e manifesto anteriores precisam existir juntos");
-  const bytes = lerRegular(manifesto, "manifesto anterior do site");
-  let bruto: unknown;
-  try { bruto = JSON.parse(bytes.toString("utf8")); } catch { throw new Error("manifesto anterior do site inválido; destino preservado"); }
-  const parse = Manifesto.safeParse(bruto);
+function readArtifactState(photosDirectory: string, manifest: string): DestinationState {
+  const photos = statistics(photosDirectory);
+  const file = statistics(manifest);
+  if (!photos && !file) return { existe: false, assinatura: "ausente" };
+  if (!photos?.isDirectory() || !file?.isFile()) throw new Error("destino parcial ou sem propriedade comprovada: fotos e manifesto anteriores precisam existir juntos");
+  const bytes = readRegular(manifest, "manifesto anterior do site");
+  let raw: unknown;
+  try { raw = JSON.parse(bytes.toString("utf8")); } catch { throw new Error("manifesto anterior do site inválido; destino preservado"); }
+  const parse = Manifest.safeParse(raw);
   if (!parse.success) throw new Error("manifesto anterior do site inválido; destino preservado");
   const ids = Object.keys(parse.data.capturas).sort();
   if (!ids.length) throw new Error("manifesto anterior do site vazio; destino preservado");
-  validarManifestoExportavel(bruto, ids, true);
-  const nomes = fs.readdirSync(pastaFotos).sort();
-  if (JSON.stringify(nomes) !== JSON.stringify(ids.map((id) => `${id}.jpg`).sort())) {
+  validarManifestoExportavel(raw, ids, true);
+  const names = fs.readdirSync(photosDirectory).sort();
+  if (JSON.stringify(names) !== JSON.stringify(ids.map((id) => `${id}.jpg`).sort())) {
     throw new Error("pasta de fotos do site contém arquivos sem vínculo com o manifesto anterior; destino preservado");
   }
-  const hashes = ids.map((id) => hash(lerJpeg(path.join(pastaFotos, `${id}.jpg`), id)));
-  return { existe: true, assinatura: hash(JSON.stringify([hash(bytes), nomes, hashes])) };
+  const hashes = ids.map((id) => hash(readJpeg(path.join(photosDirectory, `${id}.jpg`), id)));
+  return { existe: true, assinatura: hash(JSON.stringify([hash(bytes), names, hashes])) };
 }
 
-const identidade = (info: fs.Stats | null) => info ? `${info.dev}:${info.ino}` : "ausente";
-function assinaturaArquivo(arquivo: string): string {
-  return `${identidade(estatistica(arquivo))}:${hash(lerRegular(arquivo, "arquivo da exportação"))}`;
+const identity = (info: fs.Stats | null) => info ? `${info.dev}:${info.ino}` : "ausente";
+function fileSignature(file: string): string {
+  return `${identity(statistics(file))}:${hash(readRegular(file, "arquivo da exportação"))}`;
 }
-function conferirPasta(pasta: string, dona: string, arquivos: Map<string, string>): boolean {
-  const info = estatistica(pasta);
-  return Boolean(info?.isDirectory()) && identidade(info) === dona
-    && JSON.stringify(fs.readdirSync(pasta).sort()) === JSON.stringify([...arquivos.keys()].sort())
-    && [...arquivos].every(([nome, assinatura]) => assinaturaArquivo(path.join(pasta, nome)) === assinatura);
+function checkDirectory(directory: string, owner: string, files: Map<string, string>): boolean {
+  const info = statistics(directory);
+  return Boolean(info?.isDirectory()) && identity(info) === owner
+    && JSON.stringify(fs.readdirSync(directory).sort()) === JSON.stringify([...files.keys()].sort())
+    && [...files].every(([name, signature]) => fileSignature(path.join(directory, name)) === signature);
 }
 
-/** Só lê os IDs do artefato PT; o conteúdo e o programa canônicos ficam intocados. */
-function validarCatalogoDoSite(site: string, ids: string[]): string {
-  diretorios(site, path.join("public", "curso"));
-  const bytes = lerRegular(path.join(site, "public", "curso", "index.html"), "curso canônico do site");
-  const bloco = /<script id="dados" type="application\/json">([\s\S]*?)<\/script>/.exec(bytes.toString("utf8"));
-  let dados: unknown;
-  try { dados = JSON.parse(bloco?.[1] ?? ""); } catch { throw new Error("curso canônico do site sem catálogo JSON válido"); }
-  const resultado = z.object({ modulos: z.array(Modulo).min(1), nichos: z.array(Nicho).min(1) }).safeParse(dados);
-  if (!resultado.success || JSON.stringify(idsDosDados(resultado.data)) !== JSON.stringify(ids)) {
+function validateCatalogOfSite(site: string, ids: string[]): string {
+  directories(site, path.join("public", "curso"));
+  const bytes = readRegular(path.join(site, "public", "curso", "index.html"), "curso canônico do site");
+  const block = /<script id="dados" type="application\/json">([\s\S]*?)<\/script>/.exec(bytes.toString("utf8"));
+  let dataLocal: unknown;
+  try { dataLocal = JSON.parse(block?.[1] ?? ""); } catch { throw new Error("curso canônico do site sem catálogo JSON válido"); }
+  const result = z.object({ modulos: z.array(Modulo).min(1), nichos: z.array(Nicho).min(1) }).safeParse(dataLocal);
+  if (!result.success || JSON.stringify(dataIds(result.data)) !== JSON.stringify(ids)) {
     throw new Error("catálogo do site difere da fonte local; sincronize o conteúdo PT antes de exportar as fotos");
   }
   return hash(bytes);
 }
 
-export function exportarCapturas(opcoes: { idioma: "es"; saida: string; site: string; curso?: string }): { idioma: "es"; capturas: number; manifesto: string; assets: string } {
-  if (opcoes.idioma !== "es") throw new Error("o exportador aceita somente --idioma es; o curso PT canônico não é alterado");
-  const saida = raizReal(opcoes.saida, "origem das capturas");
-  const site = raizReal(opcoes.site, "clone do site");
-  if (dentro(saida, site) || dentro(site, saida)) throw new Error("origem e site precisam estar em árvores separadas");
-  const curso = raizReal(opcoes.curso ?? fileURLToPath(new URL(".", import.meta.url)), "catálogo do curso");
-  const ids = lerIdsEsperados(curso);
-  diretorios(saida, "capturas");
-  const arquivoFonte = path.join(saida, "capturas.json");
-  const bytesFonte = lerRegular(arquivoFonte, "manifesto da origem");
-  let bruto: unknown;
-  try { bruto = JSON.parse(bytesFonte.toString("utf8")); } catch { throw new Error("manifesto da origem não contém JSON válido"); }
-  const fonte = validarManifestoExportavel(bruto, ids);
-  const hashes = new Map(ids.map((id) => [id, hash(lerJpeg(path.join(saida, "capturas", `${id}.jpg`), id))]));
-  const catalogoSite = validarCatalogoDoSite(site, ids);
-  const anterior = lerEstadoDestino(site);
-  const publicado = { ...fonte, capturas: Object.fromEntries(ids.map((id) => [id, { ...fonte.capturas[id]!, foto: `/curso/capturas/es/${id}.jpg` }])) };
-  validarManifestoExportavel(publicado, ids, true);
-  const json = `${JSON.stringify(publicado, null, 2)}\n`;
-  // Tudo acima é somente leitura. Stage e lock só nascem com fonte e destino válidos.
+export function exportarCapturas(options: { idioma: "es"; saida: string; site: string; curso?: string }): { idioma: "es"; capturas: number; manifesto: string; assets: string } {
+  if (options.idioma !== "es") throw new Error("o exportador aceita somente --idioma es; o curso PT canônico não é alterado");
+  const output = realRoot(options.saida, "origem das capturas");
+  const site = realRoot(options.site, "clone do site");
+  if (inside(output, site) || inside(site, output)) throw new Error("origem e site precisam estar em árvores separadas");
+  const course = realRoot(options.curso ?? fileURLToPath(new URL(".", import.meta.url)), "catálogo do curso");
+  const ids = lerIdsEsperados(course);
+  directories(output, "capturas");
+  const sourceFile = path.join(output, "capturas.json");
+  const sourceBytes = readRegular(sourceFile, "manifesto da origem");
+  let raw: unknown;
+  try { raw = JSON.parse(sourceBytes.toString("utf8")); } catch { throw new Error("manifesto da origem não contém JSON válido"); }
+  const source = validarManifestoExportavel(raw, ids);
+  const hashes = new Map(ids.map((id) => [id, hash(readJpeg(path.join(output, "capturas", `${id}.jpg`), id))]));
+  const siteCatalog = validateCatalogOfSite(site, ids);
+  const previous = readDestinationState(site);
+  const published = { ...source, capturas: Object.fromEntries(ids.map((id) => [id, { ...source.capturas[id]!, foto: `/curso/capturas/es/${id}.jpg` }])) };
+  validarManifestoExportavel(published, ids, true);
+  const json = `${JSON.stringify(published, null, 2)}\n`;
   const lock = path.join(site, ".curso-exportar-es.lock");
   try { fs.mkdirSync(lock); } catch { throw new Error("exportação ES já reservada ou clone sem permissão; confira a sessão responsável pelo lock"); }
   let stage: string | undefined;
-  let conservar = false;
-  const criados: string[] = [];
+  let preserve = false;
+  const created: string[] = [];
   try {
     stage = fs.mkdtempSync(path.join(site, ".curso-exportar-es-"));
-    const novas = path.join(stage, "novas-capturas");
-    const novoManifesto = path.join(stage, "novo-capturas.json");
-    fs.mkdirSync(novas);
+    const newValues = path.join(stage, "novas-capturas");
+    const newManifest = path.join(stage, "novo-capturas.json");
+    fs.mkdirSync(newValues);
     for (const id of ids) {
-      diretorios(saida, "capturas");
-      const bytes = lerJpeg(path.join(saida, "capturas", `${id}.jpg`), id);
+      directories(output, "capturas");
+      const bytes = readJpeg(path.join(output, "capturas", `${id}.jpg`), id);
       if (hash(bytes) !== hashes.get(id)) throw new Error("captura mudou durante a preparação; repita quando a fonte estiver estável");
-      fs.writeFileSync(path.join(novas, `${id}.jpg`), bytes, { flag: "wx" });
-      if (hash(lerJpeg(path.join(novas, `${id}.jpg`), id)) !== hashes.get(id)) throw new Error("cópia da fotografia não confere");
+      fs.writeFileSync(path.join(newValues, `${id}.jpg`), bytes, { flag: "wx" });
+      if (hash(readJpeg(path.join(newValues, `${id}.jpg`), id)) !== hashes.get(id)) throw new Error("cópia da fotografia não confere");
     }
-    fs.writeFileSync(novoManifesto, json, { flag: "wx" });
-    diretorios(saida, "capturas");
-    if (hash(lerRegular(arquivoFonte, "manifesto da origem")) !== hash(bytesFonte)
-      || JSON.stringify(lerIdsEsperados(curso)) !== JSON.stringify(ids)
-      || ids.some((id) => hash(lerJpeg(path.join(saida, "capturas", `${id}.jpg`), id)) !== hashes.get(id))
-      || validarCatalogoDoSite(site, ids) !== catalogoSite || lerEstadoDestino(site).assinatura !== anterior.assinatura) {
+    fs.writeFileSync(newManifest, json, { flag: "wx" });
+    directories(output, "capturas");
+    if (hash(readRegular(sourceFile, "manifesto da origem")) !== hash(sourceBytes)
+      || JSON.stringify(lerIdsEsperados(course)) !== JSON.stringify(ids)
+      || ids.some((id) => hash(readJpeg(path.join(output, "capturas", `${id}.jpg`), id)) !== hashes.get(id))
+      || validateCatalogOfSite(site, ids) !== siteCatalog || readDestinationState(site).assinatura !== previous.assinatura) {
       throw new Error("fonte ou destino mudou durante a preparação; trabalho concorrente preservado");
     }
-    for (const relativo of [path.dirname(ASSETS), path.dirname(ARQUIVO)]) {
-      let atual = site;
-      for (const parte of relativo.split(path.sep)) {
-        atual = path.join(atual, parte);
-        const info = estatistica(atual);
+    for (const relative of [path.dirname(ASSETS), path.dirname(FILE)]) {
+      let current = site;
+      for (const part of relative.split(path.sep)) {
+        current = path.join(current, part);
+        const info = statistics(current);
         if (info && !info.isDirectory()) throw new Error("diretório de destino mudou durante a preparação");
-        if (!info) { fs.mkdirSync(atual); criados.push(atual); }
+        if (!info) { fs.mkdirSync(current); created.push(current); }
       }
     }
-    const destinoFotos = path.join(site, ASSETS);
-    const destinoManifesto = path.join(site, ARQUIVO);
-    const antigas = path.join(stage, "capturas-anteriores");
-    const manifestoAntigo = path.join(stage, "manifesto-anterior.json");
-    let fotosGuardadas = false; let manifestoGuardado = false;
-    let fotosInstaladas = false; let manifestoInstalado = false;
-    let donaDasFotos = "";
-    const arquivosInstalados = new Map<string, string>();
-    const assinaturaManifesto = assinaturaArquivo(novoManifesto);
-    const fotosRetiradas = path.join(stage, "fotos-retiradas");
-    const manifestoRetirado = path.join(stage, "manifesto-retirado.json");
-    let retirouFotos = false; let retirouManifesto = false;
-    const recuperacao = () => {
-      conservar = true;
+    const photosDestination = path.join(site, ASSETS);
+    const manifestDestination = path.join(site, FILE);
+    const old = path.join(stage, "capturas-anteriores");
+    const oldManifest = path.join(stage, "manifesto-anterior.json");
+    let savedPhotos = false; let savedManifest = false;
+    let installedPhotos = false; let installedManifest = false;
+    let ownerOfPhotos = "";
+    const installedFiles = new Map<string, string>();
+    const manifestSignature = fileSignature(newManifest);
+    const removedPhotos = path.join(stage, "fotos-retiradas");
+    const removedManifest = path.join(stage, "manifesto-retirado.json");
+    let removedPhotosLocal = false; let removedManifestLocal = false;
+    const recovery = () => {
+      preserve = true;
       return new Error(`alteração concorrente ou falha de restauração; publicação bloqueada, recupere os arquivos preservados em ${path.basename(stage!)}`);
     };
-    const conferirAnteriores = () => !anterior.existe || lerEstadoDosArtefatos(
-      fotosGuardadas ? antigas : destinoFotos, manifestoGuardado ? manifestoAntigo : destinoManifesto,
-    ).assinatura === anterior.assinatura;
-    const conferirInstalados = () => {
-      const fotosConferem = fotosInstaladas ? conferirPasta(destinoFotos, donaDasFotos, arquivosInstalados)
-        : anterior.existe && !fotosGuardadas || !estatistica(destinoFotos);
-      const manifestoConfere = manifestoInstalado ? assinaturaArquivo(destinoManifesto) === assinaturaManifesto
-        : anterior.existe && !manifestoGuardado || !estatistica(destinoManifesto);
-      return fotosConferem && manifestoConfere;
+    const checkPrevious = () => !previous.existe || readArtifactState(
+      savedPhotos ? old : photosDestination, savedManifest ? oldManifest : manifestDestination,
+    ).assinatura === previous.assinatura;
+    const checkInstalled = () => {
+      const photosMatch = installedPhotos ? checkDirectory(photosDestination, ownerOfPhotos, installedFiles)
+        : previous.existe && !savedPhotos || !statistics(photosDestination);
+      const manifestMatches = installedManifest ? fileSignature(manifestDestination) === manifestSignature
+        : previous.existe && !savedManifest || !statistics(manifestDestination);
+      return photosMatch && manifestMatches;
     };
     try {
-      if (anterior.existe) {
-        fs.renameSync(destinoFotos, antigas); fotosGuardadas = true;
-        fs.renameSync(destinoManifesto, manifestoAntigo); manifestoGuardado = true;
-        // A última leitura não protege a janela do rename: confira o que foi tomado.
-        if (!conferirAnteriores()) throw recuperacao();
+      if (previous.existe) {
+        fs.renameSync(photosDestination, old); savedPhotos = true;
+        fs.renameSync(manifestDestination, oldManifest); savedManifest = true;
+        if (!checkPrevious()) throw recovery();
       }
-      // mkdir/link são exclusivos: EEXIST preserva um arquivo criado por editor/git,
-      // que não participam do lock dos exportadores. Nunca use rename que sobrescreva.
-      fs.mkdirSync(destinoFotos); fotosInstaladas = true;
-      donaDasFotos = identidade(estatistica(destinoFotos));
+      fs.mkdirSync(photosDestination); installedPhotos = true;
+      ownerOfPhotos = identity(statistics(photosDestination));
       for (const id of ids) {
-        const nome = `${id}.jpg`;
-        const assinatura = assinaturaArquivo(path.join(novas, nome));
-        fs.linkSync(path.join(novas, nome), path.join(destinoFotos, nome));
-        arquivosInstalados.set(nome, assinatura);
+        const name = `${id}.jpg`;
+        const signature = fileSignature(path.join(newValues, name));
+        fs.linkSync(path.join(newValues, name), path.join(photosDestination, name));
+        installedFiles.set(name, signature);
       }
-      fs.linkSync(novoManifesto, destinoManifesto); manifestoInstalado = true;
-      if (!conferirAnteriores() || !conferirInstalados()) throw recuperacao();
+      fs.linkSync(newManifest, manifestDestination); installedManifest = true;
+      if (!checkPrevious() || !checkInstalled()) throw recovery();
     } catch {
-      if (conservar) throw recuperacao();
+      if (preserve) throw recovery();
       try {
-        if (!conferirAnteriores() || !conferirInstalados()) throw recuperacao();
-        // Tome para uma pasta privada ANTES de decidir que pode descartar. Uma
-        // edição entre a checagem e a tomada precisa continuar acessível no stage.
-        if (manifestoInstalado) {
-          fs.renameSync(destinoManifesto, manifestoRetirado); retirouManifesto = true;
-          if (assinaturaArquivo(manifestoRetirado) !== assinaturaManifesto) throw recuperacao();
+        if (!checkPrevious() || !checkInstalled()) throw recovery();
+        if (installedManifest) {
+          fs.renameSync(manifestDestination, removedManifest); removedManifestLocal = true;
+          if (fileSignature(removedManifest) !== manifestSignature) throw recovery();
         }
-        if (fotosInstaladas) {
-          fs.renameSync(destinoFotos, fotosRetiradas); retirouFotos = true;
-          if (!conferirPasta(fotosRetiradas, donaDasFotos, arquivosInstalados)) throw recuperacao();
+        if (installedPhotos) {
+          fs.renameSync(photosDestination, removedPhotos); removedPhotosLocal = true;
+          if (!checkDirectory(removedPhotos, ownerOfPhotos, installedFiles)) throw recovery();
         }
-        if (!conferirAnteriores()) throw recuperacao();
-        // Restaurar também é exclusivo. Se outra sessão ocupou o caminho,
-        // conservamos seus bytes e os backups, sem renomear por cima deles.
-        if (fotosGuardadas) {
-          fs.mkdirSync(destinoFotos);
-          for (const nome of fs.readdirSync(antigas)) fs.linkSync(path.join(antigas, nome), path.join(destinoFotos, nome));
+        if (!checkPrevious()) throw recovery();
+        if (savedPhotos) {
+          fs.mkdirSync(photosDestination);
+          for (const name of fs.readdirSync(old)) fs.linkSync(path.join(old, name), path.join(photosDestination, name));
         }
-        if (manifestoGuardado) fs.linkSync(manifestoAntigo, destinoManifesto);
-        if (lerEstadoDestino(site).assinatura !== anterior.assinatura
-          || (retirouManifesto && assinaturaArquivo(manifestoRetirado) !== assinaturaManifesto)
-          || (retirouFotos && !conferirPasta(fotosRetiradas, donaDasFotos, arquivosInstalados))) throw recuperacao();
+        if (savedManifest) fs.linkSync(oldManifest, manifestDestination);
+        if (readDestinationState(site).assinatura !== previous.assinatura
+          || (removedManifestLocal && fileSignature(removedManifest) !== manifestSignature)
+          || (removedPhotosLocal && !checkDirectory(removedPhotos, ownerOfPhotos, installedFiles))) throw recovery();
       } catch {
-        throw recuperacao();
+        throw recovery();
       }
       throw new Error("falha na troca dos arquivos; destino anterior restaurado");
     }
     return { idioma: "es", capturas: ids.length, manifesto: "conteudo/curso/es/capturas.json", assets: "public/curso/capturas/es/" };
-  } catch (erro) {
-    if (erro instanceof Error && /restaurad|recupere|mudou durante/.test(erro.message)) throw erro;
+  } catch (error) {
+    if (error instanceof Error && /restaurad|recupere|mudou durante/.test(error.message)) throw error;
     throw new Error("falha ao preparar a exportação; destino anterior preservado, confira espaço e permissões");
   } finally {
-    if (!conservar) {
+    if (!preserve) {
       try {
         if (stage) fs.rmSync(stage, { recursive: true, force: true });
-        for (const pasta of criados.reverse()) {
-          try { fs.rmdirSync(pasta); } catch { /* Só remove diretórios criados pela sessão que continuem vazios. */ }
+        for (const directory of created.reverse()) {
+          try { fs.rmdirSync(directory); } catch { /* Só remove diretórios criados pela sessão que continuem vazios. */ }
         }
         fs.rmdirSync(lock);
       } catch {

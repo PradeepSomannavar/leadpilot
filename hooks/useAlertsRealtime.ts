@@ -31,7 +31,5 @@ export function useAlertsRealtime() {
     [qc],
   );
 
-  // Pelo hook compartilhado, e não por `.channel()` cru: o cookie de sessão é
-  // httpOnly, então o supabase-js do browser não enxerga a sessão e assina como …
   useRealtimeChannel({ name: "alerts-platform", broadcast: { event: "*" }, onChange });
 }

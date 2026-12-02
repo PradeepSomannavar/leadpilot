@@ -2,21 +2,21 @@ import { describe, expect, it } from "vitest";
 
 import { getLeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-interface Chamada {
+interface Call {
   sql: string;
   params: unknown[];
 }
 
-function dbFalso(decisoes: unknown[], contato = [{ name: "Carlos" }]) {
-  const chamadas: Chamada[] = [];
+function dbFalse(decisions: unknown[], contact = [{ name: "Carlos" }]) {
+  const calls: Call[] = [];
   return {
-    chamadas,
+    chamadas: calls,
     db: {
       query: async (sql: string, params: unknown[]) => {
-        chamadas.push({ sql, params });
+        calls.push({ sql, params });
         if (sql.includes("from contacts")) {
           return {
-            rows: contato.map(() => ({
+            rows: contact.map(() => ({
               name: "Carlos",
               display_name: null,
               email: null,
@@ -29,29 +29,29 @@ function dbFalso(decisoes: unknown[], contato = [{ name: "Carlos" }]) {
             })),
           };
         }
-        if (sql.includes("from crm_lead_activities")) return { rows: decisoes };
-        return { rows: [] }; // conversations / messages
+        if (sql.includes("from crm_lead_activities")) return { rows: decisions };
+        return { rows: [] };
       },
     },
   };
 }
 
 const KNOBS = { historyLimit: 20, maxTokens: 1_000 };
-const ENTRADA = { tenantId: "org-1", leadId: "contato-1", fuso: "America/Sao_Paulo" };
+const ENTRY = { tenantId: "org-1", leadId: "contato-1", fuso: "America/Sao_Paulo" };
 
-describe("last_human_decision no contexto do turno", () => {
-  it("a chave existe mesmo sem decisão nenhuma", async () => {
-    const { db } = dbFalso([]);
-    const r = await getLeadContext(db as never, {} as never, ENTRADA, KNOBS);
+describe("last_human_decision in turn context", () => {
+  it("the key exists even without any decision", async () => {
+    const { db } = dbFalse([]);
+    const r = await getLeadContext(db as never, {} as never, ENTRY, KNOBS);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    // `in`, não truthiness: ausente e null dizem coisas diferentes.
+
     expect("last_human_decision" in r.context).toBe(true);
     expect(r.context.last_human_decision).toBeNull();
   });
 
-  it("a decisão mais recente chega com ação, sentido e quando", async () => {
-    const { db } = dbFalso([
+  it("the latest decision arrives with action, meaning and when", async () => {
+    const { db } = dbFalse([
       {
         type: "next_action_dismissed",
         payload: { next_action: "ligar para o Carlos amanhã" },
@@ -59,7 +59,7 @@ describe("last_human_decision no contexto do turno", () => {
         performed_at: "2026-07-25T10:23:35Z",
       },
     ]);
-    const r = await getLeadContext(db as never, {} as never, ENTRADA, KNOBS);
+    const r = await getLeadContext(db as never, {} as never, ENTRY, KNOBS);
     if (!r.ok) throw new Error("contexto falhou");
     expect(r.context.last_human_decision).toEqual({
       action: "ligar para o Carlos amanhã",
@@ -68,10 +68,10 @@ describe("last_human_decision no contexto do turno", () => {
     });
   });
 
-  it("decisão sem o QUÊ não vira meia informação", async () => {
-    // "aprovado" sem dizer o que foi aprovado não ajuda o próximo turno — e
-    // mandar a metade seria pior que mandar nada, porque parece informação.
-    const { db } = dbFalso([
+  it("decision without WHAT does not become half information", async () => {
+
+
+    const { db } = dbFalse([
       {
         type: "next_action_approved",
         payload: {},
@@ -79,18 +79,18 @@ describe("last_human_decision no contexto do turno", () => {
         performed_at: "2026-07-25T10:23:35Z",
       },
     ]);
-    const r = await getLeadContext(db as never, {} as never, ENTRADA, KNOBS);
+    const r = await getLeadContext(db as never, {} as never, ENTRY, KNOBS);
     if (!r.ok) throw new Error("contexto falhou");
     expect(r.context.last_human_decision).toBeNull();
   });
 
-  it("a busca é escopada por org E contato — decisão de outro não vaza", async () => {
-    const { db, chamadas } = dbFalso([]);
-    await getLeadContext(db as never, {} as never, ENTRADA, KNOBS);
-    const busca = chamadas.find((c) => c.sql.includes("from crm_lead_activities"));
-    expect(busca).toBeDefined();
-    expect(busca!.params).toEqual(["org-1", "contato-1"]);
-    expect(busca!.sql).toContain("organization_id = $1");
-    expect(busca!.sql).toContain("contact_id = $2");
+  it("the search is scoped by org AND contact — someone else's decision does not leak", async () => {
+    const { db, chamadas: calls } = dbFalse([]);
+    await getLeadContext(db as never, {} as never, ENTRY, KNOBS);
+    const search = calls.find((c) => c.sql.includes("from crm_lead_activities"));
+    expect(search).toBeDefined();
+    expect(search!.params).toEqual(["org-1", "contato-1"]);
+    expect(search!.sql).toContain("organization_id = $1");
+    expect(search!.sql).toContain("contact_id = $2");
   });
 });

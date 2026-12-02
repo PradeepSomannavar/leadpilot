@@ -1,13 +1,13 @@
-/** O PREÇO DO MODELO, NA FORMA EM QUE UM LEIGO COMPARA. */
+
 export function formatarDolaresPorMilhao(
-  centavos: number | null | undefined,
-  idioma: string,
+  cents: number | null | undefined,
+  language: string,
 ): string | null {
-  if (centavos == null || !Number.isFinite(centavos) || centavos < 0) return null;
-  return new Intl.NumberFormat(idioma, {
+  if (cents == null || !Number.isFinite(cents) || cents < 0) return null;
+  return new Intl.NumberFormat(language, {
     style: "currency",
     currency: "USD",
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
-  }).format(centavos / 100);
+  }).format(cents / 100);
 }

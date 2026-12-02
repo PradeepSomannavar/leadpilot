@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
-# Lê caminhos (um por linha) na entrada e responde `sim` se ALGUM deles pode
-# mudar o que o e2e mede; `nao` só quando TODOS estão na lista abaixo. Entrada
-# vazia responde `sim`: não saber o que mudou nunca pode virar "não precisa".
+# Reads paths (one per line) in the input and responds `sim` if ANY of them
+# can change what e2e measures; `nao` only when ALL are in the list below. Empty
+# input answers `sim`: not knowing what changed can never become "não precisa".
 #
-# Usado pelo e2e.yml em pull_request. O e2e é o maior consumidor da fila do
-# Actions — 56% dos minutos de runner medidos de 15 a 18/09/2026, três partes de
-# ~23 min em todo push de PR — e um PR só de documentação, teste de unidade ou
-# workflow alheio pagava as três partes para medir o mesmo produto de antes.
+# Used by e2e.yml in pull_request. e2e is the biggest consumer of the Actions
+# queue — 56% of runner minutes measured from 15 to 18/09/2026, three parts of
+# ~23 min in every PR push — and a PR just for documentation, unit testing or
+# someone else's workflow paid all three parties to measure the same product as before.
 #
-# A lista é de quem NÃO alcança, e não de quem alcança, de propósito (mesma
-# razão do scripts/pr-mexe-na-imagem.sh): errar para "rodar" custa vaga, errar
-# para "pular" deixa passar regressão de tela com `e2e` verde.
+# The list is for those who DON'T reach it, and not for those who reach it, on
+# purpose (same reason as scripts/pr-mexe-na-imagem.sh): making a mistake for "rodar"
+# costs a place, making a mistake for "pular" allows screen regression with green `e2e`.
 #
-# Cada entrada, e por quê:
-#   - docs/, tasks/, .changes/, evidence/ e as pastas de ferramenta de agente:
-#     nenhum código do produto nem spec as lê.
+# Each entry, and why:
+#   - docs/, tasks/, .changes/, evidence/ and the agent tool folders:
+#     no product code or spec reads them.
 #   - tests/unit/, tests/invariants/, tests/cercas/, tests/shell/ e `*.test.ts(x)`
-#     em qualquer pasta: são testes de OUTRAS suítes (vitest, test:db, test:shell).
-#     Não mudam o comportamento do produto. O que eles quebram de compilação o
-#     `build-and-size` (obrigatório) reprova. `tests/e2e/`, `tests/setup/` e
-#     `tests/fixtures/` NÃO estão aqui — são do e2e ou podem ser.
-#   - `.github/workflows/*.yml`, menos o próprio e2e.yml: outro workflow não
-#     muda o que este roda. `.github/actions/` NÃO está aqui — o e2e usa
-#     `preparar-node`.
-#   - `*.md` da RAIZ e `.github/*.md`: inertes. Markdown em subdiretório fica
-#     de fora da regra: há código que lê `.md` do próprio disco
-#     (lib/agent-engine/playbooks/*.md).
-#   - infra/executor-proprio/: a máquina que RODA os jobs, não o produto.
+#     in any folder: these are tests from OTHER suites (vitest, test:db,
+#     test:shell). They do not change the behavior of the product. What they
+#     break in compilation, `build-and-size` (required) fails. `tests/e2e/`,
+#     `tests/setup/` and `tests/fixtures/` are NOT here — they are from e2e or could be.
+#   - `.github/workflows/*.yml`, except e2e.yml itself: no other workflow
+#     changes what it runs. `.github/actions/`
+#     is NOT here — e2e uses `preparar-node`.
+#   - `*.md` of the ROOT and `.github/*.md`: inert. Markdown in subdirectory is
+#     outside the rule: there is code that reads `.md`
+#     from the disk itself (lib/agent-engine/playbooks/*.md).
+#   - infra/executor-proprio/: the machine that RUN the jobs, not the product.
 set -euo pipefail
 
 algum=nao
@@ -43,12 +43,12 @@ while IFS= read -r caminho || [ -n "$caminho" ]; do
     *.test.ts | *.test.tsx) ;;
     .github/workflows/*.yml | .github/workflows/*.yaml) ;;
     .github/*.md | .github/ISSUE_TEMPLATE/*) ;;
-    # Daqui para baixo, só arquivo da RAIZ: qualquer outro caminho com `/` alcança.
+    # From here on down, only the ROOT file: any other path with `/` reaches it.
     */*) echo sim; exit 0 ;;
     *.md) ;;
     *) echo sim; exit 0 ;;
   esac
 done
 
-# Nenhuma linha lida: não sei o que mudou, então roda.
+# No lines read: I don't know what changed, so it runs.
 if [ "$algum" = nao ]; then echo sim; else echo nao; fi

@@ -15,42 +15,37 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 
-interface RetomarComoNovoNegocioDialogProps {
+interface ResumeAsNewDealDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   leadId: string;
-  /** A etapa em que o operador soltou o card — onde a nova tentativa nasce. */
   stageId: string;
   pipelineId: string;
 }
 
-/**
- * "Retomar como novo negócio" — a TELA que o 409 `reabertura_cria_novo`
- * aponta (issue #1538).
- */
 export function RetomarComoNovoNegocioDialog({
   open,
   onOpenChange,
   leadId,
   stageId,
   pipelineId,
-}: RetomarComoNovoNegocioDialogProps) {
+}: ResumeAsNewDealDialogProps) {
   const t = useT();
   const qc = useQueryClient();
-  const [criando, setCriando] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const handleSubmit = async () => {
-    if (criando) return;
-    setCriando(true);
+    if (creating) return;
+    setCreating(true);
     try {
       await apiClient.post(`/api/v1/leads/${leadId}/retomar`, { stage_id: stageId });
       await qc.invalidateQueries({ queryKey: ["board", pipelineId] });
       onOpenChange(false);
-    } catch (erro) {
-      if (erro instanceof ApiError) showApiError(erro);
-      else throw erro;
+    } catch (error) {
+      if (error instanceof ApiError) showApiError(error);
+      else throw error;
     } finally {
-      setCriando(false);
+      setCreating(false);
     }
   };
 
@@ -66,11 +61,11 @@ export function RetomarComoNovoNegocioDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={criando}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={creating}>
             {t("Cancel")}
           </Button>
-          <Button onClick={() => void handleSubmit()} disabled={criando}>
-            {criando ? t("Resuming…") : t("Resume")}
+          <Button onClick={() => void handleSubmit()} disabled={creating}>
+            {creating ? t("Resuming…") : t("Resume")}
           </Button>
         </DialogFooter>
       </DialogContent>

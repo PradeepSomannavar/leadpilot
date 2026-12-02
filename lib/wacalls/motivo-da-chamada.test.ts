@@ -2,30 +2,30 @@ import { describe, expect, it } from 'vitest';
 
 import { motivoDaChamadaEmPortugues } from '@/lib/wacalls/motivo-da-chamada';
 
-describe('motivo da chamada em português', () => {
+describe("Call reason in Portuguese", () => {
   it.each([
     ['user_ended', /caller hung up/i],
     ['timeout', /The phone rang and nobody answered\./i],
     ['do_not_disturb', /The device was in "do not disturb" mode\./i],
     ['busy', /line was busy/i],
     ['declined', /call was declined/i],
-  ])('%s vira frase de gente e não carrega o token', (cru, esperado) => {
-    const frase = motivoDaChamadaEmPortugues(cru);
-    expect(frase).toMatch(esperado);
-    expect(frase).not.toBe(cru);
+  ])("%s becomes human wording without exposing the token", (raw, expected) => {
+    const phrase = motivoDaChamadaEmPortugues(raw);
+    expect(phrase).toMatch(expected);
+    expect(phrase).not.toBe(raw);
   });
 
-  it('motivo que este build não conhece diz que não sabe E mostra o cru', () => {
-    const frase = motivoDaChamadaEmPortugues('network_congestion');
-    expect(frase).toContain('network_congestion');
-    expect(frase).toMatch(/The call ended for a reason we don't know how to translate yet \(/i);
+  it("Unknown build reasons state uncertainty AND show raw text", () => {
+    const phraseLocal = motivoDaChamadaEmPortugues('network_congestion');
+    expect(phraseLocal).toContain('network_congestion');
+    expect(phraseLocal).toMatch(/The call ended for a reason we don't know how to translate yet \(/i);
   });
 
-  it('ausência de motivo não vira frase tranquilizadora nem string vazia', () => {
-    for (const vazio of [null, undefined, '', '   ']) {
-      const frase = motivoDaChamadaEmPortugues(vazio);
-      expect(frase.length).toBeGreaterThan(10);
-      expect(frase).toMatch(/The call ended without WhatsApp reporting the reason\./i);
+  it("Absent reasons produce neither reassuring wording nor empty strings", () => {
+    for (const empty of [null, undefined, '', '   ']) {
+      const phraseLocal2 = motivoDaChamadaEmPortugues(empty);
+      expect(phraseLocal2.length).toBeGreaterThan(10);
+      expect(phraseLocal2).toMatch(/The call ended without WhatsApp reporting the reason\./i);
     }
   });
 });

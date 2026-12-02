@@ -2,17 +2,17 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-const TELA = "app/admin/(protected)/extensoes/page.tsx";
+const SCREEN = "app/admin/(protected)/extensoes/page.tsx";
 
-describe("a tela de extensões da instalação", () => {
-  const fonte = readFileSync(TELA, "utf8");
-  const semProsa = fonte.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+describe("the installation extensions screen", () => {
+  const source = readFileSync(SCREEN, "utf8");
+  const withoutProse = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
-  it("lê `organization_extensions` sem trazer a coluna que identifica a empresa", () => {
-    const select = semProsa.match(
+  it("reads `organization_extensions` without bringing the column that identifies the company", () => {
+    const select = withoutProse.match(
       /from\("organization_extensions"\)\s*\.select\(\s*"([^"]*)"/,
     )?.[1];
-    expect(select, `nenhum \`select\` sobre organization_extensions em ${TELA}`).toBeTruthy();
+    expect(select, `nenhum \`select\` sobre organization_extensions em ${SCREEN}`).toBeTruthy();
     expect(
       select!.split(",").map((c) => c.trim()),
       "a tela passou a trazer a coluna da organização. Contagem é agregado e não " +
@@ -21,20 +21,20 @@ describe("a tela de extensões da instalação", () => {
     ).toEqual(["installation_id", "enabled"]);
   });
 
-  it("não chama de instalada a extensão que o operador já removeu", () => {
-    const inicio = semProsa.indexOf('from("extension_installations")');
-    expect(inicio, `nenhuma leitura de extension_installations em ${TELA}`).toBeGreaterThan(-1);
-    const proxima = semProsa.indexOf('.from("', inicio + 1);
-    const consulta = semProsa.slice(inicio, proxima === -1 ? undefined : proxima);
+  it("does not call the extension installed that the operator has already removed", () => {
+    const start = withoutProse.indexOf('from("extension_installations")');
+    expect(start, `nenhuma leitura de extension_installations em ${SCREEN}`).toBeGreaterThan(-1);
+    const next = withoutProse.indexOf('.from("', start + 1);
+    const query = withoutProse.slice(start, next === -1 ? undefined : next);
     expect(
-      consulta,
+      query,
       "a consulta das instaladas não filtra `removed_at`. Ver o cabeçalho deste caso.",
     ).toContain('.is("removed_at", null)');
   });
 
-  it("a varredura ENCONTRA o select — um regex quebrado passaria por vacuidade", () => {
-    // Sem este caso, renomear a tabela ou trocar as aspas deixaria o caso acima
-    // verde sobre um conjunto vazio, que é o modo silencioso de uma cerca morrer.
-    expect(semProsa).toMatch(/from\("organization_extensions"\)/);
+  it("the scan FINDS the select — a broken regex would pass for emptiness", () => {
+
+
+    expect(withoutProse).toMatch(/from\("organization_extensions"\)/);
   });
 });

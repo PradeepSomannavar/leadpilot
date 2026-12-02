@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 describe("adapter datafy", () => {
-  it("endereça por E.164 em dígitos e recusa grupo", () => {
+  it("addresses by E.164 in digits and refuses group", () => {
     const base = { groupChatId: null, waIdentity: null };
     expect(datafyAdapter.resolveRecipient({ ...base, isGroup: false, phoneNumber: "+55 (31) 99999-8888" })).toBe(
       "5531999998888",
@@ -58,7 +58,7 @@ describe("adapter datafy", () => {
     expect(datafyAdapter.resolveRecipient({ ...base, isGroup: false, phoneNumber: null })).toBeNull();
   });
 
-  it("envia texto pela base do parceiro, com o token da sessão no header", async () => {
+  it("sends text through the partner's base, with the session token in the header", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ messages: [{ id: "wamid.X" }] }), { status: 200 }),
     );
@@ -75,7 +75,7 @@ describe("adapter datafy", () => {
     expect(body.text.body).toBe("olá");
   });
 
-  it("mídia sai no dialeto da Cloud API — áudio como nota de voz", async () => {
+  it("media outputs in Cloud API dialect — audio as voice note", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ messages: [{ id: "wamid.A" }] }), { status: 200 }),
     );
@@ -84,29 +84,29 @@ describe("adapter datafy", () => {
     expect(body.audio).toEqual({ link: "https://m/a.ogg", voice: true });
   });
 
-  it("sem credencial LANÇA o código de não configurado (o handler grava queued), nunca um sent sem id", async () => {
+  it("without credential LAUNCHES the unconfigured code (the handler writes queued), never a sent without id", async () => {
     vi.mocked(resolveGraphPartnerCreds).mockResolvedValue(null);
     await expect(datafyAdapter.send(envelope())).rejects.toThrow(/^datafy_not_configured/);
   });
 
-  it("com o canal DESLIGADO na instalação não envia nem consulta credencial", async () => {
+  it("with the channel OFF in the installation, it does not send or query credentials", async () => {
     process.env.DATAFY_ENABLED = "";
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     await expect(datafyAdapter.send(envelope())).rejects.toThrow(/^datafy_not_configured/);
     expect(resolveGraphPartnerCreds).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
-    const saude = await datafyAdapter.checkHealth!({ organizationId: "org-1", sessionRef: "1" });
-    expect(saude).toMatchObject({ reachable: false, status: null });
+    const health = await datafyAdapter.checkHealth!({ organizationId: "org-1", sessionRef: "1" });
+    expect(health).toMatchObject({ reachable: false, status: null });
   });
 
-  it("erro da API vira exceção com o código do provider", async () => {
+  it("API error becomes an exception with the provider code", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ error: { code: 131047, message: "window closed" } }), { status: 400 }),
     );
     await expect(datafyAdapter.send(envelope())).rejects.toThrow(/datafy_131047/);
   });
 
-  it("sendTemplate usa o transporte do parceiro (host + token), não o da Meta", async () => {
+  it("sendTemplate uses partner's transport (host + token), not Meta's", async () => {
     vi.mocked(sendTemplateForSession).mockResolvedValue("wamid.T");
 
     const r = await datafyAdapter.sendTemplate!({
@@ -119,20 +119,20 @@ describe("adapter datafy", () => {
     });
 
     expect(r.externalId).toBe("wamid.T");
-    const chamada = vi.mocked(sendTemplateForSession).mock.calls[0];
-    expect(chamada?.[1].transport).toEqual({
+    const call = vi.mocked(sendTemplateForSession).mock.calls[0];
+    expect(call?.[1].transport).toEqual({
       phoneNumberId: "106540352242922",
       token: "sk_live_abc",
       graphBase: "https://cloud.example.test/v1",
       errorPrefix: "datafy",
     });
-    expect(chamada?.[1].organizationId).toBe("org-1");
-    // O espelho é por conexão: sem o escopo, o mesmo modelo espelhado pelo
-    // canal oficial dá duas linhas e a consulta do envio falha.
-    expect(chamada?.[1].channelSessionId).toBe("sess-1");
+    expect(call?.[1].organizationId).toBe("org-1");
+
+
+    expect(call?.[1].channelSessionId).toBe("sess-1");
   });
 
-  it("sendTemplate com o canal DESLIGADO não envia nem consulta credencial", async () => {
+  it("sendTemplate with the channel OFF does not send or query credentials", async () => {
     process.env.DATAFY_ENABLED = "";
     await expect(
       datafyAdapter.sendTemplate!({
@@ -148,7 +148,7 @@ describe("adapter datafy", () => {
     expect(sendTemplateForSession).not.toHaveBeenCalled();
   });
 
-  it("checkHealth mapeia 401 para FAILED e rede para reachable=false", async () => {
+  it("checkHealth maps 401 to FAILED and network to reachable=false", async () => {
     const checkHealth = datafyAdapter.checkHealth!;
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("{}", { status: 401 }));
     expect(await checkHealth({ organizationId: "org-1", sessionRef: "1" })).toMatchObject({

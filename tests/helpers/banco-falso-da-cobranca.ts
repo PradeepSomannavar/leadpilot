@@ -13,70 +13,67 @@ export interface Resposta {
 }
 
 const ENCADEIAM = ["select", "insert", "update", "delete", "upsert", "eq", "neq", "is", "in", "or", "not", "gte", "lte", "order", "limit", "range"] as const;
-const ESCRITAS = new Set(["insert", "update", "delete", "upsert"]);
-const FILTROS = new Set(["eq", "neq", "is", "in", "or", "not"]);
+const WRITES = new Set(["insert", "update", "delete", "upsert"]);
+const FILTERS = new Set(["eq", "neq", "is", "in", "or", "not"]);
 
 export function bancoFalso(
-  responder: (cadeia: Cadeia) => Resposta = () => ({}),
-  responderRpc: (nome: string, args: Record<string, unknown>, cadeia: Cadeia) => Resposta = () => ({}),
+  responder: (chain: Cadeia) => Resposta = () => ({}),
+  responderRpc: (name: string, args: Record<string, unknown>, chain: Cadeia) => Resposta = () => ({}),
 ) {
   const cadeias: Cadeia[] = [];
   const rpcs: Array<{ nome: string; args: Record<string, unknown> }> = [];
-  const resolver = (cadeia: Cadeia) =>
-    Promise.resolve({ data: null, error: null, count: null, ...responder(cadeia) });
+  const resolves = (chain: Cadeia) =>
+    Promise.resolve({ data: null, error: null, count: null, ...responder(chain) });
 
-  const cliente = {
-    from(tabela: string) {
-      const cadeia: Cadeia = { tabela, passos: [] };
-      cadeias.push(cadeia);
+  const customer = {
+    from(table: string) {
+      const chain: Cadeia = { tabela: table, passos: [] };
+      cadeias.push(chain);
       const builder: Record<string, unknown> = {};
       for (const metodo of ENCADEIAM) {
         builder[metodo] = (...args: unknown[]) => {
-          cadeia.passos.push({ metodo, args });
+          chain.passos.push({ metodo, args });
           return builder;
         };
       }
-      for (const fim of ["maybeSingle", "single"]) {
-        builder[fim] = () => {
-          cadeia.passos.push({ metodo: fim, args: [] });
-          return resolver(cadeia);
+      for (const end of ["maybeSingle", "single"]) {
+        builder[end] = () => {
+          chain.passos.push({ metodo: end, args: [] });
+          return resolves(chain);
         };
       }
-      builder.then = (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
-        resolver(cadeia).then(ok, erro);
+      builder.then = (ok: (v: unknown) => unknown, error?: (e: unknown) => unknown) =>
+        resolves(chain).then(ok, error);
       return builder;
     },
-    rpc(nome: string, args: Record<string, unknown>) {
-      rpcs.push({ nome, args });
-      // RPC tabular também aceita filtros e modificadores antes do await.
-      const cadeia: Cadeia = { tabela: nome, passos: [] };
+    rpc(name: string, args: Record<string, unknown>) {
+      rpcs.push({ nome: name, args });
+      const chain: Cadeia = { tabela: name, passos: [] };
       const builder: Record<string, unknown> = {};
       for (const metodo of ENCADEIAM) {
-        builder[metodo] = (...valores: unknown[]) => {
-          cadeia.passos.push({ metodo, args: valores });
+        builder[metodo] = (...values: unknown[]) => {
+          chain.passos.push({ metodo, args: values });
           return builder;
         };
       }
-      builder.then = (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
-        Promise.resolve({ data: null, error: null, ...responderRpc(nome, args, cadeia) }).then(ok, erro);
+      builder.then = (ok: (v: unknown) => unknown, error?: (e: unknown) => unknown) =>
+        Promise.resolve({ data: null, error: null, ...responderRpc(name, args, chain) }).then(ok, error);
       return builder;
     },
   };
-  return { cliente, cadeias, rpcs };
+  return { cliente: customer, cadeias, rpcs };
 }
 export type BancoFalso = ReturnType<typeof bancoFalso>;
 
-/** A operação da cadeia: a escrita que ela faz, ou `select`. */
-export function operacao(cadeia: Cadeia): string {
-  return cadeia.passos.find((p) => ESCRITAS.has(p.metodo))?.metodo ?? "select";
+export function operacao(chain: Cadeia): string {
+  return chain.passos.find((p) => WRITES.has(p.metodo))?.metodo ?? "select";
 }
-export function argumentos(cadeia: Cadeia, metodo: string): unknown[] | undefined {
-  return cadeia.passos.find((p) => p.metodo === metodo)?.args;
+export function argumentos(chain: Cadeia, metodo: string): unknown[] | undefined {
+  return chain.passos.find((p) => p.metodo === metodo)?.args;
 }
-export function valorDoFiltro(cadeia: Cadeia, metodo: string, coluna: string): unknown {
-  return cadeia.passos.find((p) => p.metodo === metodo && p.args[0] === coluna)?.args[1];
+export function valorDoFiltro(chain: Cadeia, metodo: string, column: string): unknown {
+  return chain.passos.find((p) => p.metodo === metodo && p.args[0] === column)?.args[1];
 }
-/** Os filtros da cadeia, na ordem, como `[metodo, ...args]`. */
-export function filtros(cadeia: Cadeia): unknown[][] {
-  return cadeia.passos.filter((p) => FILTROS.has(p.metodo)).map((p) => [p.metodo, ...p.args]);
+export function filtros(chain: Cadeia): unknown[][] {
+  return chain.passos.filter((p) => FILTERS.has(p.metodo)).map((p) => [p.metodo, ...p.args]);
 }

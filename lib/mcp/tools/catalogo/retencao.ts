@@ -9,7 +9,7 @@ export const TOOLS_RETENCAO = declararTools([
     explicacao:
       "Sets a time for the agent to talk to the client again, so the conversation doesn't die without a reply.",
     oQueToca: "Follow-ups",
-    // `atencao` e não `critico`: agendar não fala com ninguém agora.
+
     risco: "atencao",
     pacotes: ["reter"],
   },
@@ -20,8 +20,8 @@ export const TOOLS_RETENCAO = declararTools([
     explicacao:
       "Puts the customer into a follow-up already built on the screen, which decides when to talk, what to say and when to stop.",
     oQueToca: "Follow-ups",
-    // Mesmo nível de `crm_schedule_followup`, e pelo mesmo motivo: inscrever não
-    // fala com ninguém agora.
+
+
     risco: "atencao",
     pacotes: ["reter"],
   },
@@ -62,8 +62,8 @@ export const TOOLS_RETENCAO = declararTools([
     explicacao:
       "Closes the opportunity by stating whether it was won or lost and why, so what's already over stops being chased.",
     oQueToca: "Sales funnel",
-    // `critico` porque encerrar é o desfecho: o negócio sai do quadro, some do
-    // radar e das cobranças, e voltar atrás é trabalho manual.
+
+
     risco: "critico",
     pacotes: ["reter"],
   },
@@ -74,14 +74,14 @@ export const TOOLS_RETENCAO = declararTools([
     explicacao:
       "Creates a suggestion to resume contact with a client who went cold, for a person to approve before anything is sent.",
     oQueToca: "Risk radar",
-    // Escreve uma SUGESTÃO que uma pessoa decide — nada sai para o cliente por
-    // conta dela. É `atencao`, e o `critico` mora na aprovação humana.
+
+
     risco: "atencao",
     pacotes: ["reter"],
   },
   {
-    // Fica em "reter" e não em "evoluir" de propósito: o pacote "Aprender e
-    // evoluir" já cabe no teto só com as 27 vagas que tem, e uma capacidade a …
+
+
     name: "crm_get_prospecting_site_audit",
     category: "read",
     rotulo: "Check the company's website analysis",

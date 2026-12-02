@@ -7,10 +7,7 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
-/**
- * O nome da empresa, com a MESMA régua nos dois caminhos que o aceitam: o
- * cadastro e a recuperação do primeiro acesso.
- */
+
 export const organizationNameSchema = z
   .string()
   .trim()
@@ -33,13 +30,10 @@ export const signupSchema = z
 
 export type SignupInput = z.infer<typeof signupSchema>;
 
-/**
- * Signup de quem foi CONVIDADO: a empresa já existe, então pedir o nome dela
- * seria pedir para a pessoa batizar a organização de outra gente.
- */
+
 export const signupComConviteSchema = z
   .object({
-    /** QUEM ENTRA POR CONVITE NUNCA TINHA ONDE DIZER O PRÓPRIO NOME. */
+
     full_name: z.string().trim().min(2, "Enter your name").max(120),
     email: z.string().email("Invalid email"),
     password: z.string().min(8, "Password must have at least 8 characters"),
@@ -58,15 +52,12 @@ export const forgotPasswordSchema = z.object({
 
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
-/**
- * A régua de senha do produto — UMA, usada por quem escolhe a própria senha e
- * por quem administra definindo a senha de outra pessoa (#3876).
- */
+
 export const LIMITE_DA_SENHA_EM_BYTES = 72;
 export const SENHA_LONGA_DEMAIS = "Password too long: the limit is 72 bytes";
 
-function bytesDaSenha(valor: string): number {
-  return new TextEncoder().encode(valor).byteLength;
+function passwordBytes(value: string): number {
+  return new TextEncoder().encode(value).byteLength;
 }
 
 export const senhaForteSchema = z
@@ -75,8 +66,8 @@ export const senhaForteSchema = z
   .regex(/[A-Za-zÀ-ÿ]/, "Password must have at least one letter")
   .regex(/[0-9]/, "Password must have at least one number")
   .regex(/[^A-Za-zÀ-ÿ0-9\s]/, "Password must have at least one symbol")
-  .superRefine((valor, ctx) => {
-    if (bytesDaSenha(valor) > LIMITE_DA_SENHA_EM_BYTES) {
+  .superRefine((value, ctx) => {
+    if (passwordBytes(value) > LIMITE_DA_SENHA_EM_BYTES) {
       ctx.addIssue({ code: "custom", message: SENHA_LONGA_DEMAIS });
     }
   });

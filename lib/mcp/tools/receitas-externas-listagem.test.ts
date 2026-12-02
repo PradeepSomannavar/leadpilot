@@ -5,14 +5,14 @@ vi.mock("@/lib/external-db/acesso", () => ({ abrirAcesso: vi.fn() }));
 import type { McpContext } from "@/lib/mcp/types";
 import { crmConsultarReceita } from "./receitas-externas";
 
-const CONEXAO = "11111111-1111-4111-8111-111111111111";
-const INSTANCIA = "55555555-5555-4555-8555-555555555555";
+const CONNECTION = "11111111-1111-4111-8111-111111111111";
+const INSTANCE = "55555555-5555-4555-8555-555555555555";
 
-function ctxCom(receitas: unknown[]): McpContext {
+function ctxWith(recipes: unknown[]): McpContext {
   const chain = {
     select: () => chain,
     eq: () => chain,
-    maybeSingle: async () => ({ data: { id: CONEXAO, db_type: "mysql", receitas }, error: null }),
+    maybeSingle: async () => ({ data: { id: CONNECTION, db_type: "mysql", receitas: recipes }, error: null }),
   };
   return {
     organizationId: "org-1",
@@ -21,9 +21,9 @@ function ctxCom(receitas: unknown[]): McpContext {
     apiTokenId: "t",
     requestId: "r",
     supabase: {
-      from: (tabela: string) => {
-        if (tabela !== "external_db_connections") {
-          throw new Error(`tabela inesperada: ${tabela}`);
+      from: (table: string) => {
+        if (table !== "external_db_connections") {
+          throw new Error(`tabela inesperada: ${table}`);
         }
         return chain;
       },
@@ -31,11 +31,11 @@ function ctxCom(receitas: unknown[]): McpContext {
   } as unknown as McpContext;
 }
 
-describe("crm_consultar_receita listar: tipos dos parâmetros (Zod 4)", () => {
-  it("woocommerce-produtos devolve tipos reais dos parâmetros (nunca 'desconhecido')", async () => {
-    const ctx = ctxCom([
+describe("crm_consultar_receita listar: tipos of the parâmetros (Zod 4)", () => {
+  it("woocommerce-produtos returns tipos reais of the parâmetros (NEVER 'unknown')", async () => {
+    const ctx = ctxWith([
       {
-        id: INSTANCIA,
+        id: INSTANCE,
         receita: "woocommerce-produtos",
         rotulo: "WooCommerce store products",
         descricao: "",
@@ -43,23 +43,23 @@ describe("crm_consultar_receita listar: tipos dos parâmetros (Zod 4)", () => {
         ativa: true,
       },
     ]);
-    const r = (await crmConsultarReceita.handler({ acao: "listar", connection_id: CONEXAO }, ctx)) as {
+    const r = (await crmConsultarReceita.handler({ acao: "listar", connection_id: CONNECTION }, ctx)) as {
       receitas: Array<{ parametrosDaBusca: { campos: Array<{ nome: string; tipo: string }> } }>;
     };
-    const campos = Object.fromEntries(r.receitas[0]!.parametrosDaBusca.campos.map((c) => [c.nome, c.tipo]));
-    expect(campos.termos).toBe("array");
-    expect(campos.preco_max).toBe("number");
-    expect(campos.so_em_estoque).toBe("boolean");
-    expect(campos.limite).toBe("number");
-    expect(Object.values(campos)).not.toContain("desconhecido");
+    const fields = Object.fromEntries(r.receitas[0]!.parametrosDaBusca.campos.map((c) => [c.nome, c.tipo]));
+    expect(fields.termos).toBe("array");
+    expect(fields.preco_max).toBe("number");
+    expect(fields.so_em_estoque).toBe("boolean");
+    expect(fields.limite).toBe("number");
+    expect(Object.values(fields)).not.toContain("desconhecido");
   });
 });
 
-describe("crm_consultar_receita listar: os filtros de cada instância", () => {
-  it("a instância do WordPress diz quais filtros aceita, a partir do que foi mapeado", async () => {
-    const ctx = ctxCom([
+describe("crm_consultar_receita listar: the filtros of each instância", () => {
+  it("the instância of the WordPress diz quais filtros aceita, the partir of the that foi mapeado", async () => {
+    const ctx = ctxWith([
       {
-        id: INSTANCIA,
+        id: INSTANCE,
         receita: "wordpress-conteudo",
         rotulo: "Carros",
         descricao: "",
@@ -85,24 +85,24 @@ describe("crm_consultar_receita listar: os filtros de cada instância", () => {
       },
     ]);
 
-    const r = (await crmConsultarReceita.handler({ acao: "listar", connection_id: CONEXAO }, ctx)) as {
+    const r = (await crmConsultarReceita.handler({ acao: "listar", connection_id: CONNECTION }, ctx)) as {
       receitas: Array<{ filtros?: string }>;
     };
 
-    const filtros = r.receitas[0]!.filtros ?? "";
-    expect(filtros).toContain("available filters:");
-    expect(filtros).toContain("ano (Ano, mínimo)");
-    expect(filtros).toContain("preco (Preço, máximo)");
-    expect(filtros).toContain("marca (Marca, contém)");
-    // O dado mapeado SEM filtro não entra: ele não é filtrável, e o agente
-    // não deve tentar filtrar por ele.
-    expect(filtros).not.toContain("cambio");
+    const filters = r.receitas[0]!.filtros ?? "";
+    expect(filters).toContain("available filters:");
+    expect(filters).toContain("ano (Ano, mínimo)");
+    expect(filters).toContain("preco (Preço, máximo)");
+    expect(filters).toContain("marca (Marca, contém)");
+
+
+    expect(filters).not.toContain("cambio");
   });
 
-  it("uma instância sem nenhum filtro diz isso (em vez de lista vazia)", async () => {
-    const ctx = ctxCom([
+  it("the instância without none filtro diz isso (in vez of lista vazia)", async () => {
+    const ctx = ctxWith([
       {
-        id: INSTANCIA,
+        id: INSTANCE,
         receita: "wordpress-conteudo",
         rotulo: "Content",
         descricao: "",
@@ -118,7 +118,7 @@ describe("crm_consultar_receita listar: os filtros de cada instância", () => {
       },
     ]);
 
-    const r = (await crmConsultarReceita.handler({ acao: "listar", connection_id: CONEXAO }, ctx)) as {
+    const r = (await crmConsultarReceita.handler({ acao: "listar", connection_id: CONNECTION }, ctx)) as {
       receitas: Array<{ filtros?: string }>;
     };
 

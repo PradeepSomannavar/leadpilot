@@ -21,7 +21,7 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: vi.fn(async () => null),
 }));
 vi.mock("@/lib/users/com-nome-do-atendente", () => ({
-  comNomeDoAtendente: vi.fn(async (_orgId: string, linhas: unknown[]) => linhas),
+  comNomeDoAtendente: vi.fn(async (org_Id: string, rows: unknown[]) => rows),
 }));
 
 const AGENT_ID = "11111111-1111-4111-8111-111111111111";
@@ -34,9 +34,9 @@ interface RpcCall {
 }
 
 interface StubState {
-  /** Chamadas na RPC do cliente ADMIN: é por lá que o estado de serviço passa. */
+
   rpcCalls: RpcCall[];
-  /** Erro devolvido pela RPC (ex.: { code: "40001" } do lock otimista). */
+
   erroRpc: { code: string; message: string } | null;
 }
 
@@ -49,7 +49,7 @@ const CONV_ROW = {
   service_closed_at: "2026-09-10T12:00:00.000Z",
 };
 
-/** Cadeia que aceita qualquer ordem de select/update/eq e devolve a conversa. */
+
 function makeSupabaseStub(state: StubState) {
   const chain: Record<string, unknown> = {};
   Object.assign(chain, {
@@ -76,7 +76,7 @@ function makeSupabaseStub(state: StubState) {
   };
 }
 
-/** Cliente service-role: é o único caminho por onde o status de serviço passa. */
+
 function makeAdminStub(state: StubState) {
   return {
     rpc: async (fn: string, args: Record<string, unknown>) => {
@@ -120,11 +120,11 @@ function patchReq(body: Record<string, unknown>) {
 
 const params = { params: Promise.resolve({ id: CONV_ID }) };
 
-function rpcDoStatus(state: StubState): RpcCall | undefined {
+function rpcOfStatus(state: StubState): RpcCall | undefined {
   return state.rpcCalls.find((c) => c.fn === "fn_service_status");
 }
 
-function acoesAuditadas(): string[] {
+function actionsAuditadas(): string[] {
   return vi.mocked(audit).mock.calls.map(([e]) => (e as { action: string }).action);
 }
 
@@ -135,8 +135,8 @@ beforeEach(() => {
   vi.mocked(audit).mockResolvedValue(undefined);
 });
 
-describe("PATCH /conversations/[id] — arquivar (#923)", () => {
-  it('arquiva: RPC fn_service_status com p_status="archived" e evento próprio', async () => {
+describe("PATCH /conversations/[id] — archive (#923)", () => {
+  it('archive: RPC fn_service_status with p_status="archived" and own event', async () => {
     const state = stubState();
     agentSession(state);
     const { PATCH } = await import("@/app/api/v1/conversations/[id]/route");
@@ -147,20 +147,20 @@ describe("PATCH /conversations/[id] — arquivar (#923)", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(rpcDoStatus(state)?.args).toMatchObject({
+    expect(rpcOfStatus(state)?.args).toMatchObject({
       p_org: ORG_ID,
       p_conversation: CONV_ID,
       p_status: "archived",
       p_expected: 7,
     });
-    expect(acoesAuditadas()).toContain("conversation.archived");
-    // Arquivar não é fechar: o evento de fechamento não pode aparecer aqui,
-    // senão a auditoria conta duas histórias para o mesmo clique.
-    expect(acoesAuditadas()).not.toContain("conversation.closed");
-    const evento = vi
+    expect(actionsAuditadas()).toContain("conversation.archived");
+
+
+    expect(actionsAuditadas()).not.toContain("conversation.closed");
+    const event = vi
       .mocked(audit)
       .mock.calls.find(([e]) => (e as { action: string }).action === "conversation.archived");
-    expect(evento?.[0]).toMatchObject({
+    expect(event?.[0]).toMatchObject({
       resourceType: "conversation",
       resourceId: CONV_ID,
       organizationId: ORG_ID,
@@ -168,7 +168,7 @@ describe("PATCH /conversations/[id] — arquivar (#923)", () => {
     });
   });
 
-  it("sem expected_revision usa a revisão lida da conversa (não zero)", async () => {
+  it("without expected_revision uses the revision read from the conversation (not zero)", async () => {
     const state = stubState();
     agentSession(state);
     const { PATCH } = await import("@/app/api/v1/conversations/[id]/route");
@@ -176,10 +176,10 @@ describe("PATCH /conversations/[id] — arquivar (#923)", () => {
     const res = await PATCH(patchReq({ status: "archived" }), params);
 
     expect(res.status).toBe(200);
-    expect(rpcDoStatus(state)?.args).toMatchObject({ p_expected: CONV_ROW.service_revision });
+    expect(rpcOfStatus(state)?.args).toMatchObject({ p_expected: CONV_ROW.service_revision });
   });
 
-  it("fechar continua auditando conversation.closed (regressão do ternário)", async () => {
+  it("close continues auditing conversation.closed (ternary regression)", async () => {
     const state = stubState();
     agentSession(state);
     const { PATCH } = await import("@/app/api/v1/conversations/[id]/route");
@@ -187,12 +187,12 @@ describe("PATCH /conversations/[id] — arquivar (#923)", () => {
     const res = await PATCH(patchReq({ status: "closed" }), params);
 
     expect(res.status).toBe(200);
-    expect(rpcDoStatus(state)?.args).toMatchObject({ p_status: "closed" });
-    expect(acoesAuditadas()).toContain("conversation.closed");
-    expect(acoesAuditadas()).not.toContain("conversation.archived");
+    expect(rpcOfStatus(state)?.args).toMatchObject({ p_status: "closed" });
+    expect(actionsAuditadas()).toContain("conversation.closed");
+    expect(actionsAuditadas()).not.toContain("conversation.archived");
   });
 
-  it("conflito de revisão (40001) → 409 e nenhum evento de arquivamento", async () => {
+  it("revision conflict (40001) → 409 and no archive event", async () => {
     const state = stubState({
       erroRpc: { code: "40001", message: "revision mismatch" },
     });
@@ -204,12 +204,12 @@ describe("PATCH /conversations/[id] — arquivar (#923)", () => {
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string } };
     expect(body.error.code).toBe("conflict");
-    expect(acoesAuditadas()).not.toContain("conversation.archived");
+    expect(actionsAuditadas()).not.toContain("conversation.archived");
   });
 
-  // Migration 0514: revisão obsoleta sai como PT409 (recusa permanente), não 40001.
-  // Os dois códigos têm de dar 409 — o banco e a imagem do app não sobem juntos.
-  it("revisão obsoleta (PT409) → 409 e nenhum evento de arquivamento", async () => {
+
+
+  it("obsolete revision (PT409) → 409 and no archive event", async () => {
     const state = stubState({
       erroRpc: { code: "PT409", message: "service_stale" },
     });
@@ -222,10 +222,10 @@ describe("PATCH /conversations/[id] — arquivar (#923)", () => {
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("conflict");
     expect(body.error.message).toBe("The conversation changed. Refresh and try again.");
-    expect(acoesAuditadas()).not.toContain("conversation.archived");
+    expect(actionsAuditadas()).not.toContain("conversation.archived");
   });
 
-  it("POST /close com revisão obsoleta (PT409) → 409, sem auditar o fechamento", async () => {
+  it("POST /close with obsolete revision (PT409) → 409, without auditing the close", async () => {
     const state = stubState({
       erroRpc: { code: "PT409", message: "service_stale" },
     });
@@ -244,11 +244,11 @@ describe("PATCH /conversations/[id] — arquivar (#923)", () => {
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string } };
     expect(body.error.code).toBe("conflict");
-    expect(rpcDoStatus(state)?.args).toMatchObject({ p_status: "closed", p_expected: CONV_ROW.service_revision });
-    expect(acoesAuditadas()).not.toContain("conversation.closed");
+    expect(rpcOfStatus(state)?.args).toMatchObject({ p_status: "closed", p_expected: CONV_ROW.service_revision });
+    expect(actionsAuditadas()).not.toContain("conversation.closed");
   });
 
-  it("sem escrita de suporte → 403, sem RPC e sem auditoria", async () => {
+  it("no support write → 403, no RPC and no audit", async () => {
     const state = stubState();
     agentSession(state);
     vi.mocked(requireSupportWrite).mockResolvedValue(new Response(null, { status: 403 }) as never);
@@ -261,7 +261,7 @@ describe("PATCH /conversations/[id] — arquivar (#923)", () => {
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("status fora do vocabulário gravável → 422 (não existe 'excluida')", async () => {
+  it("status outside writable vocabulary → 422 (there is no 'deleted')", async () => {
     const state = stubState();
     agentSession(state);
     const { PATCH } = await import("@/app/api/v1/conversations/[id]/route");

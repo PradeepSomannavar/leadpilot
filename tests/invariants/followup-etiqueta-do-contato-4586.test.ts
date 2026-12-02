@@ -8,7 +8,7 @@ import { createPgAdminClient } from "@/lib/followup/turn-bridge";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 import { isolarFixtureDeFollowup } from "./followup-isolamento";
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
 import { relogioAncoradoNoBanco } from "./followup-relogio";
 
 if (!process.env.TEST_DB_CONTAINER) {
@@ -32,17 +32,17 @@ beforeEach(async () => {
 const P = { x: 0, y: 0 };
 const NICHO = "dentista";
 
-/** O desenho do relato: uma condição de etiqueta, duas saídas — «tem» e «padrão». */
-function grafoDaEtiqueta(etiqueta: string): FlowGraph {
+
+function graphOfLabel(tag: string): FlowGraph {
   return {
     nodes: [
       { id: "t1", type: "trigger", label: "Start", position: P, config: {} },
       {
         id: "c1",
         type: "condition",
-        label: `É ${etiqueta}?`,
+        label: `É ${tag}?`,
         position: P,
-        config: { combinator: "and", checks: [{ field: "tag", op: "eq", value: etiqueta }] },
+        config: { combinator: "and", checks: [{ field: "tag", op: "eq", value: tag }] },
       },
       { id: "e_nicho", type: "end", label: "Texto do nicho", position: P, config: { outcome: "converted" } },
       { id: "e_padrao", type: "end", label: "Texto padrão", position: P, config: { outcome: "exhausted" } },
@@ -68,55 +68,55 @@ async function seedLeadDacampanha(params: {
   etiquetasDoCard: string[];
 }): Promise<Fixture> {
   const org = randomUUID();
-  const marca = `${Date.now()}${Math.floor(Math.random() * 10_000)}`;
+  const brand = `${Date.now()}${Math.floor(Math.random() * 10_000)}`;
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2, $3, $4)`,
-    [org, `etiqueta-4586-${org.slice(0, 8)}`, `Etiqueta 4586 ${marca}`, `Etiqueta 4586 ${marca}`],
+    [org, `etiqueta-4586-${org.slice(0, 8)}`, `Etiqueta 4586 ${brand}`, `Etiqueta 4586 ${brand}`],
   );
-  const { rows: contato } = await pool.query<{ id: string }>(
+  const { rows: contact } = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, display_name, tags) values ($1, 'Lead da campanha', $2::text[]) returning id`,
     [org, params.etiquetasDoContato],
   );
-  const { rows: funil } = await pool.query<{ id: string }>(
+  const { rows: pipeline } = await pool.query<{ id: string }>(
     `insert into crm_pipelines (organization_id, name, slug) values ($1, 'Prospecção', $2) returning id`,
-    [org, `prospeccao-${marca}`.slice(0, 40)],
+    [org, `prospeccao-${brand}`.slice(0, 40)],
   );
-  const pipelineId = funil[0]!.id;
-  const { rows: etapa } = await pool.query<{ id: string }>(
+  const pipelineId = pipeline[0]!.id;
+  const { rows: stage } = await pool.query<{ id: string }>(
     `insert into crm_stages (organization_id, pipeline_id, name, slug, position) values ($1, $2, 'Abordado', $3, 1000) returning id`,
-    [org, pipelineId, `abordado-${marca}`.slice(0, 40)],
+    [org, pipelineId, `abordado-${brand}`.slice(0, 40)],
   );
-  const stageId = etapa[0]!.id;
-  const { rows: negocio } = await pool.query<{ id: string }>(
+  const stageId = stage[0]!.id;
+  const { rows: deal } = await pool.query<{ id: string }>(
     `insert into crm_leads (organization_id, pipeline_id, stage_id, contact_id, title, source, tags)
      values ($1, $2, $3, $4, 'Negócio da campanha', 'prospecting', $5::text[]) returning id`,
-    [org, pipelineId, stageId, contato[0]!.id, params.etiquetasDoCard],
+    [org, pipelineId, stageId, contact[0]!.id, params.etiquetasDoCard],
   );
-  return { org, contactId: contato[0]!.id, leadId: negocio[0]!.id, pipelineId, stageId };
+  return { org, contactId: contact[0]!.id, leadId: deal[0]!.id, pipelineId, stageId };
 }
 
-async function seedFluxoComEtiqueta(org: string, etiqueta: string): Promise<{ pointerId: string; versionId: string }> {
-  const graph = flowGraphSchema.parse(grafoDaEtiqueta(etiqueta));
-  const { rows: versao } = await pool.query<{ id: string }>(
+async function seedFlowWithLabel(org: string, tag: string): Promise<{ pointerId: string; versionId: string }> {
+  const graph = flowGraphSchema.parse(graphOfLabel(tag));
+  const { rows: version } = await pool.query<{ id: string }>(
     `insert into followup_flow_versions (organization_id, graph) values ($1, $2) returning id`,
     [org, JSON.stringify(graph)],
   );
-  const versionId = versao[0]!.id;
-  const { rows: ponteiro } = await pool.query<{ id: string }>(
+  const versionId = version[0]!.id;
+  const { rows: pointer } = await pool.query<{ id: string }>(
     `insert into followup_flow_pointers (organization_id, name, status, active_version_id)
      values ($1, $2, 'active', $3) returning id`,
     [org, `Fluxo por nicho ${Date.now()}-${Math.random()}`, versionId],
   );
-  return { pointerId: ponteiro[0]!.id, versionId };
+  return { pointerId: pointer[0]!.id, versionId };
 }
 
-async function seedInscricao(params: {
+async function seedRegistration(params: {
   org: string;
   pointerId: string;
   versionId: string;
   contactId: string;
 }): Promise<string> {
-  const boundary = await criarOrigemDeFollowup(pool, params.org, params.contactId);
+  const boundary = await createOrigemDeFollowup(pool, params.org, params.contactId);
   const { rows } = await pool.query<{ id: string }>(
     `insert into followup_enrollments
        (organization_id, pointer_id, version_id, contact_id, current_node_id, status, next_eval_at,
@@ -128,8 +128,8 @@ async function seedInscricao(params: {
   return rows[0]!.id;
 }
 
-/** Dois ticks: trigger → condição, condição → ramo escolhido. */
-async function rodarAteORamo(): Promise<void> {
+
+async function runUntilBranch(): Promise<void> {
   const jobs: FollowupJobRequest[] = [];
   const deps: TickDeps = {
     db: createPgAdminClient(pool),
@@ -139,12 +139,12 @@ async function rodarAteORamo(): Promise<void> {
     },
   };
   for (let i = 0; i < 2; i += 1) {
-    const resumo = await runFollowupTick(deps, { limit: 5 });
-    expect(resumo.failed, "o tick falhou — ver last_error da inscrição").toBe(0);
+    const summary = await runFollowupTick(deps, { limit: 5 });
+    expect(summary.failed, "o tick falhou — ver last_error da inscrição").toBe(0);
   }
 }
 
-async function noDoEnrollment(id: string): Promise<string> {
+async function inOfEnrollment(id: string): Promise<string> {
   const { rows } = await pool.query<{ current_node_id: string }>(
     `select current_node_id from followup_enrollments where id = $1`,
     [id],
@@ -152,35 +152,35 @@ async function noDoEnrollment(id: string): Promise<string> {
   return rows[0]!.current_node_id;
 }
 
-describe("#4586 — a campanha etiqueta o CONTATO e a condição do follow-up enxerga", () => {
-  it("nicho X no contato + card sem etiqueta → o fluxo cai no ramo do nicho X", async () => {
+describe("#4586 — the campaign labels the CONTACT and the follow-up condition sees", () => {
+  it("niche", async () => {
     const f = await seedLeadDacampanha({ etiquetasDoContato: [NICHO], etiquetasDoCard: [] });
-    const { pointerId, versionId } = await seedFluxoComEtiqueta(f.org, NICHO);
-    const enrollmentId = await seedInscricao({ org: f.org, pointerId, versionId, contactId: f.contactId });
+    const { pointerId, versionId } = await seedFlowWithLabel(f.org, NICHO);
+    const enrollmentId = await seedRegistration({ org: f.org, pointerId, versionId, contactId: f.contactId });
 
-    await rodarAteORamo();
+    await runUntilBranch();
 
-    expect(await noDoEnrollment(enrollmentId)).toBe("e_nicho");
+    expect(await inOfEnrollment(enrollmentId)).toBe("e_nicho");
   });
 
-  it("etiqueta manual no CARD continua valendo (a união não troca de caixa)", async () => {
+  it("manual label on the CARD continues to be valid (the union does not change the box)", async () => {
     const f = await seedLeadDacampanha({ etiquetasDoContato: [], etiquetasDoCard: ["vip"] });
-    const { pointerId, versionId } = await seedFluxoComEtiqueta(f.org, "vip");
-    const enrollmentId = await seedInscricao({ org: f.org, pointerId, versionId, contactId: f.contactId });
+    const { pointerId, versionId } = await seedFlowWithLabel(f.org, "vip");
+    const enrollmentId = await seedRegistration({ org: f.org, pointerId, versionId, contactId: f.contactId });
 
-    await rodarAteORamo();
+    await runUntilBranch();
 
-    expect(await noDoEnrollment(enrollmentId)).toBe("e_nicho");
+    expect(await inOfEnrollment(enrollmentId)).toBe("e_nicho");
   });
 
-  it("card antigo sem etiqueta em nenhuma das caixas → ramo padrão, sem quebrar", async () => {
+  it("old card with no label on any of the boxes → standard branch, without breaking", async () => {
     const f = await seedLeadDacampanha({ etiquetasDoContato: [], etiquetasDoCard: [] });
-    const { pointerId, versionId } = await seedFluxoComEtiqueta(f.org, NICHO);
-    const enrollmentId = await seedInscricao({ org: f.org, pointerId, versionId, contactId: f.contactId });
+    const { pointerId, versionId } = await seedFlowWithLabel(f.org, NICHO);
+    const enrollmentId = await seedRegistration({ org: f.org, pointerId, versionId, contactId: f.contactId });
 
-    await rodarAteORamo();
+    await runUntilBranch();
 
-    expect(await noDoEnrollment(enrollmentId)).toBe("e_padrao");
+    expect(await inOfEnrollment(enrollmentId)).toBe("e_padrao");
     const { rows } = await pool.query<{ status: string; last_error: string | null }>(
       `select status, last_error from followup_enrollments where id = $1`,
       [enrollmentId],
@@ -189,22 +189,22 @@ describe("#4586 — a campanha etiqueta o CONTATO e a condição do follow-up en
     expect(rows[0]!.last_error).toBeNull();
   });
 
-  it("os dois adapters de produção leem as duas caixas — a régua é uma só", async () => {
+  it("the two production adapters read both boxes — the ruler is one", async () => {
     const f = await seedLeadDacampanha({ etiquetasDoContato: [NICHO], etiquetasDoCard: ["vip"] });
 
-    // Caminho do cron/REST (engine.ts → createSupabaseAdminClient).
-    const pelaREST = await createSupabaseAdminClient(pgComoSupabase(pool)).loadLeadFacts(
+
+    const byREST = await createSupabaseAdminClient(pgComoSupabase(pool)).loadLeadFacts(
       f.org,
       f.contactId,
       f.pipelineId,
     );
-    // Caminho do worker 24/7 (turn-bridge.ts → createPgAdminClient).
-    const peloPg = await createPgAdminClient(pool).loadLeadFacts(f.org, f.contactId);
 
-    for (const fatos of [pelaREST, peloPg]) {
-      expect(fatos.tags).toContain(NICHO);
-      expect(fatos.tags).toContain("vip");
-      expect(fatos.tags.filter((t) => t === NICHO)).toHaveLength(1);
+    const byPg = await createPgAdminClient(pool).loadLeadFacts(f.org, f.contactId);
+
+    for (const facts of [byREST, byPg]) {
+      expect(facts.tags).toContain(NICHO);
+      expect(facts.tags).toContain("vip");
+      expect(facts.tags.filter((t) => t === NICHO)).toHaveLength(1);
     }
   });
 });

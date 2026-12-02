@@ -1,4 +1,4 @@
-/** OS CAMPOS DO CARD NO RESUMO DA PASSAGEM PARA HUMANO (issue #4303). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { anexarCamposDoFunil, valorComRotulo } from "@/lib/automation/campos-do-render";
@@ -6,114 +6,108 @@ import { valorDoCampoDeMoeda } from "@/lib/leads/campo-de-moeda";
 import { camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
-/**
- * Os campos que o editor marcou para o resumo, na ordem em que o funil os
- * declara. Só do NEGÓCIO (é o card) e só tipos com valor no `custom_fields`.
- */
+
 export function camposMarcadosNoResumo(settings: Record<string, unknown> | null | undefined): CustomFieldDef[] {
   return camposDoFunil(settings).filter(
-    (campo) =>
-      campo.mostrar_no_resumo_da_passagem === true &&
-      escopoDoCampo(campo) === "negocio" &&
-      campo.type !== "file",
+    (field) =>
+      field.mostrar_no_resumo_da_passagem === true &&
+      escopoDoCampo(field) === "negocio" &&
+      field.type !== "file",
   );
 }
 
-/** O mínimo de `pg.Pool` que a leitura do card usa. Tipado aqui para não arrastar `pg`. */
+
 export interface LeitorDeLinhas {
   query<L extends Record<string, unknown>>(
-    texto: string,
-    valores?: readonly unknown[],
+    text: string,
+    values?: readonly unknown[],
   ): Promise<{ rows: L[] }>;
 }
 
-/** O TEXTO do valor como o card o mostra — ou `null` para "não aparece". */
-function textoDoValor(
-  campo: CustomFieldDef,
-  valor: unknown,
-  contexto: Record<string, unknown>,
-  moeda: string | null,
+
+function textOfValue(
+  field: CustomFieldDef,
+  value: unknown,
+  context: Record<string, unknown>,
+  currency: string | null,
 ): string | null {
-  if (valor === null || valor === undefined) return null;
-  if (typeof valor === "boolean") return valor ? "Yes" : "No";
-  const comRotulo = valorComRotulo(contexto, campo.key, valor);
-  if (Array.isArray(comRotulo)) return null;
-  if (typeof comRotulo === "number") {
-    if (campo.type === "currency" && moeda !== null) return valorDoCampoDeMoeda(comRotulo, moeda);
-    return String(comRotulo);
+  if (value === null || value === undefined) return null;
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  const withLabel = valorComRotulo(context, field.key, value);
+  if (Array.isArray(withLabel)) return null;
+  if (typeof withLabel === "number") {
+    if (field.type === "currency" && currency !== null) return valorDoCampoDeMoeda(withLabel, currency);
+    return String(withLabel);
   }
-  if (typeof comRotulo !== "string") return null;
-  const texto = comRotulo.trim();
-  return texto === "" ? null : texto;
+  if (typeof withLabel !== "string") return null;
+  const text = withLabel.trim();
+  return text === "" ? null : text;
 }
 
-/** Os pares `rótulo → valor` dos campos marcados que TÊM valor no card. */
+
 export function camposDoCardParaResumo(
   settings: Record<string, unknown> | null | undefined,
   customFields: unknown,
-  opcoes: { moeda?: string | null } = {},
+  options: { moeda?: string | null } = {},
 ): Record<string, string> {
-  const saida: Record<string, string> = {};
-  if (!customFields || typeof customFields !== "object" || Array.isArray(customFields)) return saida;
-  const marcados = camposMarcadosNoResumo(settings);
-  if (marcados.length === 0) return saida;
+  const output: Record<string, string> = {};
+  if (!customFields || typeof customFields !== "object" || Array.isArray(customFields)) return output;
+  const markedItems = camposMarcadosNoResumo(settings);
+  if (markedItems.length === 0) return output;
 
-  const valores = customFields as Record<string, unknown>;
-  // O contexto só carrega os campos marcados: `valorComRotulo` precisa das
-  // opções das listas, e nada além disso.
-  const contexto: Record<string, unknown> = {};
-  anexarCamposDoFunil(contexto, marcados);
-  const moeda = opcoes.moeda ?? null;
+  const values = customFields as Record<string, unknown>;
 
-  for (const campo of marcados) {
-    const texto = textoDoValor(campo, valores[campo.key], contexto, moeda);
-    if (texto === null) continue;
-    saida[campo.label] = texto;
+
+  const context: Record<string, unknown> = {};
+  anexarCamposDoFunil(context, markedItems);
+  const currency = options.moeda ?? null;
+
+  for (const field of markedItems) {
+    const text = textOfValue(field, values[field.key], context, currency);
+    if (text === null) continue;
+    output[field.label] = text;
   }
-  return saida;
+  return output;
 }
 
-/** A linha do negócio que a leitura precisa — e a definição do funil dele. */
-interface CardDoNegocio {
+
+interface DealCard {
   pipeline_id: string | null;
   custom_fields: unknown;
 }
 
-/** Compõe o resumo a partir do card já lido. Silencioso por desenho: */
-async function resumoDoCard(
+
+async function summaryOfCard(
   admin: SupabaseClient,
   organizationId: string,
-  card: CardDoNegocio,
+  card: DealCard,
 ): Promise<Record<string, string>> {
   if (typeof card.pipeline_id !== "string") return {};
   try {
-    const { data: funil } = await admin
+    const { data: pipeline } = await admin
       .from("crm_pipelines")
       .select("settings")
       .eq("organization_id", organizationId)
       .eq("id", card.pipeline_id)
       .maybeSingle();
-    const settings = (funil as { settings?: Record<string, unknown> | null } | null)?.settings ?? null;
+    const settings = (pipeline as { settings?: Record<string, unknown> | null } | null)?.settings ?? null;
     if (camposMarcadosNoResumo(settings).length === 0) return {};
 
-    // A moeda só é lida quando há campo marcado: é a formatação de `currency`.
+
     const { data: org } = await admin
       .from("organizations")
       .select("currency")
       .eq("id", organizationId)
       .maybeSingle();
-    const moeda = (org as { currency?: string | null } | null)?.currency ?? null;
+    const currency = (org as { currency?: string | null } | null)?.currency ?? null;
 
-    return camposDoCardParaResumo(settings, card.custom_fields, { moeda });
+    return camposDoCardParaResumo(settings, card.custom_fields, { moeda: currency });
   } catch {
     return {};
   }
 }
 
-/**
- * O resumo dos campos do CARD DA CONVERSA do contato — o negócio ABERTO mais
- * recente. UM card, nunca a soma de dois; ver a régua 2 no cabeçalho.
- */
+
 export async function camposDoCardDoContato(
   admin: SupabaseClient,
   organizationId: string,
@@ -131,15 +125,15 @@ export async function camposDoCardDoContato(
       .order("id", { ascending: false })
       .limit(1)
       .maybeSingle();
-    const card = data as CardDoNegocio | null;
+    const card = data as DealCard | null;
     if (!card) return {};
-    return await resumoDoCard(admin, organizationId, card);
+    return await summaryOfCard(admin, organizationId, card);
   } catch {
     return {};
   }
 }
 
-/** O resumo dos campos de UM negócio declarado pela passagem (`leadId`). */
+
 export async function camposDoCardDoLead(
   admin: SupabaseClient,
   organizationId: string,
@@ -153,26 +147,23 @@ export async function camposDoCardDoLead(
       .eq("organization_id", organizationId)
       .eq("id", leadId)
       .maybeSingle();
-    const card = data as CardDoNegocio | null;
+    const card = data as DealCard | null;
     if (!card) return {};
-    return await resumoDoCard(admin, organizationId, card);
+    return await summaryOfCard(admin, organizationId, card);
   } catch {
     return {};
   }
 }
 
-/**
- * O resumo dos campos do card do CONTATO, pela porta do `pg.Pool` — o motor de
- * conversa não fala supabase-js.
- */
+
 export async function camposDoCardDoContatoNoBanco(
-  leitor: LeitorDeLinhas,
+  reader: LeitorDeLinhas,
   organizationId: string,
   contactId: string | null | undefined,
 ): Promise<Record<string, string>> {
   if (!contactId) return {};
   try {
-    const { rows } = await leitor.query<{
+    const { rows } = await reader.query<{
       settings: Record<string, unknown> | null;
       custom_fields: unknown;
       moeda: string | null;

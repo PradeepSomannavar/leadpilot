@@ -1,7 +1,6 @@
-/** Prepara artefatos para o PR do site. Não faz commit, push, deploy nem altera o HTML PT. */
 import { exportarCapturas } from "./exportacao";
 
-const AJUDA = `Exporta o conjunto completo de capturas reais ES para um clone local do site.
+const HELP = `Exporta o conjunto completo de capturas reais ES para um clone local do site.
 
 Uso: pnpm exec tsx curso/exportar-capturas.ts --idioma es --saida <pasta> --site <clone>
   --idioma es          Idioma suportado pelo manifesto do site.
@@ -16,22 +15,22 @@ Prepara stage e restaura o destino se a troca falhar. Não publica nem toca no H
 
 try {
   const args = process.argv.slice(2);
-  if (args.includes("--help")) process.stdout.write(AJUDA);
+  if (args.includes("--help")) process.stdout.write(HELP);
   else {
-    const valores: Record<string, string> = {};
+    const values: Record<string, string> = {};
     for (let i = 0; i < args.length; i++) {
-      const chave = args[i];
-      if (!["--idioma", "--saida", "--site"].includes(chave!)) throw new Error("opção desconhecida; use --help");
-      const valor = args[++i];
-      if (!valor || valor.startsWith("--") || valores[chave!]) throw new Error("opção ausente ou repetida; use --help");
-      valores[chave!] = valor;
+      const key = args[i];
+      if (!["--idioma", "--saida", "--site"].includes(key!)) throw new Error("opção desconhecida; use --help");
+      const value = args[++i];
+      if (!value || value.startsWith("--") || values[key!]) throw new Error("opção ausente ou repetida; use --help");
+      values[key!] = value;
     }
-    if (valores["--idioma"] !== "es") throw new Error("informe --idioma es; o curso PT canônico não é alterado");
-    if (!valores["--saida"] || !valores["--site"]) throw new Error("informe --saida e --site; use --help");
-    const resultado = exportarCapturas({ idioma: "es", saida: valores["--saida"], site: valores["--site"] });
-    process.stdout.write(`${JSON.stringify(resultado, null, 2)}\n`);
+    if (values["--idioma"] !== "es") throw new Error("informe --idioma es; o curso PT canônico não é alterado");
+    if (!values["--saida"] || !values["--site"]) throw new Error("informe --saida e --site; use --help");
+    const result = exportarCapturas({ idioma: "es", saida: values["--saida"], site: values["--site"] });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   }
-} catch (erro) {
-  process.stderr.write(`${erro instanceof Error ? erro.message : "falha ao exportar as capturas"}\n`);
+} catch (error) {
+  process.stderr.write(`${error instanceof Error ? error.message : "falha ao exportar as capturas"}\n`);
   process.exitCode = 1;
 }

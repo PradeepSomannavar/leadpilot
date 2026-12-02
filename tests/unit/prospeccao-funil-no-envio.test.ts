@@ -8,8 +8,8 @@ vi.mock("@/lib/atendimento/origem", () => ({
   beginServiceAtOrigin: m.fronteira,
   assertServiceBoundarySupabase: vi.fn(),
 }));
-// A ação `add_tag` (a que o motor executa de verdade no #3072) consulta a origem
-// do atendimento; sem o mock a chamada escapa para o banco.
+
+
 vi.mock("@/lib/atendimento/origem-automacao", () => ({
   originFromAutomationEvent: vi.fn(async () => null),
 }));
@@ -22,7 +22,7 @@ import {
   triarCandidato,
   type Candidate,
 } from "@/lib/prospecting/store";
-// O CARIMBO do pedido da prospecção — a definição única do prefixo (#3072).
+
 import { pedidoDaProspeccao } from "@/lib/prospecting/pedido-da-prospeccao";
 import { AUTOMATION_CONSUMER_KEY, runAutomationForEvent } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
@@ -30,10 +30,10 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import "@/lib/automation/actions/add-tag";
 
 const ORG = "0b110000-0000-4000-8000-000000000001";
-const CAMPANHA = "0b110000-1111-4000-8000-000000000001";
-const CONTATO = "0b110000-2222-4000-8000-000000000001";
-const NEGOCIO = "0b110000-3333-4000-8000-000000000001";
-const CONVERSA = "0b110000-4444-4000-8000-000000000001";
+const CAMPAIGN = "0b110000-1111-4000-8000-000000000001";
+const CONTACT = "0b110000-2222-4000-8000-000000000001";
+const DEAL = "0b110000-3333-4000-8000-000000000001";
+const CONVERSATION = "0b110000-4444-4000-8000-000000000001";
 const uuid = (n: number) => `0b110000-5555-4000-8000-${String(n).padStart(12, "0")}`;
 
 const baseConfig = {
@@ -50,13 +50,13 @@ const baseConfig = {
 };
 const configOnSend = campaignConfigSchema.parse({ ...baseConfig, funnel_entry: "on_send" });
 const configOnStart = campaignConfigSchema.parse({ ...baseConfig, funnel_entry: "on_start" });
-const campanha = { id: CAMPANHA, name: "Clínicas de Sorocaba", organization_id: ORG };
+const campaign = { id: CAMPAIGN, name: "Clínicas de Sorocaba", organization_id: ORG };
 
-const candidato = (n: number, extra: Record<string, unknown> = {}) =>
+const candidate = (n: number, extra: Record<string, unknown> = {}) =>
   ({
     id: uuid(100 + n),
     organization_id: ORG,
-    campaign_id: CAMPANHA,
+    campaign_id: CAMPAIGN,
     data: { name: `Clínica ${n}`, key: `place-${n}`, maps_url: null, socials: [] },
     status: "new",
     selected: true,
@@ -69,16 +69,16 @@ const candidato = (n: number, extra: Record<string, unknown> = {}) =>
     ...extra,
   }) as unknown as Candidate;
 
-type Dublê = {
+type Dubl = {
   contatosConhecidos?: { id: string }[];
   contatoDaCampanha?: { id: string }[];
   negocioExistente?: { id: string } | null;
 };
-function bancoFalso(d: Dublê = {}) {
-  const chamadas: { sql: string; params: unknown[] }[] = [];
+function databaseFalse(d: Dubl = {}) {
+  const calls: { sql: string; params: unknown[] }[] = [];
   const db = {
     query: vi.fn(async (sql: string, params: unknown[] = []) => {
-      chamadas.push({ sql, params });
+      calls.push({ sql, params });
       if (sql.includes("phone_number=any")) return { rows: d.contatosConhecidos ?? [] };
       if (sql.includes("source='prospecting' and source_metadata"))
         return { rows: d.contatoDaCampanha ?? [] };
@@ -88,68 +88,68 @@ function bancoFalso(d: Dublê = {}) {
         return {
           rows: [
             {
-              ...candidato(1),
+              ...candidate(1),
               status: "queued",
-              contact_id: CONTATO,
-              lead_id: NEGOCIO,
-              conversation_id: CONVERSA,
+              contact_id: CONTACT,
+              lead_id: DEAL,
+              conversation_id: CONVERSATION,
             },
           ],
         };
       return { rows: [] };
     }),
   };
-  return { db: db as never, chamadas };
+  return { db: db as never, chamadas: calls };
 }
-const gravou = (chamadas: { sql: string }[], trecho: string) =>
-  chamadas.some((c) => c.sql.includes(trecho));
+const recorded = (calls: { sql: string }[], excerpt: string) =>
+  calls.some((c) => c.sql.includes(excerpt));
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.contato.mockResolvedValue({ contact: { id: CONTATO } });
-  m.negocio.mockResolvedValue({ id: NEGOCIO });
-  m.fronteira.mockResolvedValue({ conversation_id: CONVERSA });
+  m.contato.mockResolvedValue({ contact: { id: CONTACT } });
+  m.negocio.mockResolvedValue({ id: DEAL });
+  m.fronteira.mockResolvedValue({ conversation_id: CONVERSATION });
 });
 
-describe("a escolha mora na configuração da campanha", () => {
-  const sem = { ...baseConfig };
+describe("the choice lives in the campaign configuration", () => {
+  const without = { ...baseConfig };
 
-  it("configuração gravada ANTES da chave existir continua `on_start` — atualizar não muda ninguém", () => {
-    expect(campaignConfigSchema.parse(sem).funnel_entry).toBe("on_start");
+  it("configuration recorded BEFORE the key exists remains `on_start` — updating does not change anyone", () => {
+    expect(campaignConfigSchema.parse(without).funnel_entry).toBe("on_start");
   });
 
-  it("aceita os dois modos e recusa qualquer outro valor", () => {
-    expect(campaignConfigSchema.safeParse({ ...sem, funnel_entry: "on_send" }).success).toBe(true);
-    expect(campaignConfigSchema.safeParse({ ...sem, funnel_entry: "on_start" }).success).toBe(true);
-    expect(campaignConfigSchema.safeParse({ ...sem, funnel_entry: "depois" }).success).toBe(false);
+  it("accepts both modes and rejects any other value", () => {
+    expect(campaignConfigSchema.safeParse({ ...without, funnel_entry: "on_send" }).success).toBe(true);
+    expect(campaignConfigSchema.safeParse({ ...without, funnel_entry: "on_start" }).success).toBe(true);
+    expect(campaignConfigSchema.safeParse({ ...without, funnel_entry: "depois" }).success).toBe(false);
   });
 });
 
-describe("enfileirarCandidatos: o que acontece ao iniciar", () => {
-  const fila = () => [
-    candidato(1),
-    candidato(2, { selected: false }),
-    candidato(3, { phone: null }),
-    candidato(4),
+describe("queueCandidates: what happens when starting", () => {
+  const queue = () => [
+    candidate(1),
+    candidate(2, { selected: false }),
+    candidate(3, { phone: null }),
+    candidate(4),
   ];
 
-  it("`on_send`: NENHUM cadastro é chamado; as empresas elegíveis só entram na fila", async () => {
-    const { db, chamadas } = bancoFalso();
-    await enfileirarCandidatos(db, {} as never, ORG, campanha, configOnSend, fila());
+  it("`on_send`: NO registration is called; eligible companies only enter the queue", async () => {
+    const { db, chamadas: calls } = databaseFalse();
+    await enfileirarCandidatos(db, {} as never, ORG, campaign, configOnSend, queue());
     expect(m.contato).not.toHaveBeenCalled();
     expect(m.negocio).not.toHaveBeenCalled();
     expect(m.fronteira).not.toHaveBeenCalled();
-    const enfileiradas = chamadas.filter((c) => c.sql.includes("set status='queued'"));
+    const enfileiradas = calls.filter((c) => c.sql.includes("set status='queued'"));
     expect(enfileiradas.map((c) => c.params[1])).toEqual([uuid(101), uuid(104)]);
     expect(
-      gravou(chamadas, "set contact_id"),
+      recorded(calls, "set contact_id"),
       "no `on_send` a empresa não ganha contato ao entrar na fila",
     ).toBe(false);
   });
 
-  it("`on_start`: contato, negócio e conversa nascem para cada empresa elegível (comportamento de sempre)", async () => {
-    const { db } = bancoFalso();
-    await enfileirarCandidatos(db, {} as never, ORG, campanha, configOnStart, fila());
+  it("`on_start`: contact, business and conversation are created for each eligible company (usual behavior)", async () => {
+    const { db } = databaseFalse();
+    await enfileirarCandidatos(db, {} as never, ORG, campaign, configOnStart, queue());
     expect(m.contato).toHaveBeenCalledTimes(2);
     expect(m.negocio).toHaveBeenCalledTimes(2);
     expect(m.fronteira).toHaveBeenCalledTimes(2);
@@ -159,11 +159,11 @@ describe("enfileirarCandidatos: o que acontece ao iniciar", () => {
     { modo: "on_send", config: configOnSend },
     { modo: "on_start", config: configOnStart },
   ])(
-    "`$modo`: a desmarcada e a sem telefone viram 'Não abordado' com o motivo",
+    "`$modo`: the unmarked and the one without a phone saw 'Not approached' with the reason",
     async ({ config }) => {
-      const { db, chamadas } = bancoFalso();
-      await enfileirarCandidatos(db, {} as never, ORG, campanha, config, fila());
-      const puladas = chamadas
+      const { db, chamadas: calls } = databaseFalse();
+      await enfileirarCandidatos(db, {} as never, ORG, campaign, config, queue());
+      const puladas = calls
         .filter((c) => c.sql.includes("set status='skipped'"))
         .map((c) => [c.params[1], c.params[2]]);
       expect(puladas).toEqual([
@@ -176,130 +176,130 @@ describe("enfileirarCandidatos: o que acontece ao iniciar", () => {
   it.each([
     { modo: "on_send", config: configOnSend },
     { modo: "on_start", config: configOnStart },
-  ])("`$modo`: telefone que já é contato do CRM nunca é atropelado", async ({ config }) => {
-    const { db, chamadas } = bancoFalso({ contatosConhecidos: [{ id: "alheio" }] });
-    await enfileirarCandidatos(db, {} as never, ORG, campanha, config, [candidato(1)]);
+  ])("`$modo`: phone number that is already a CRM contact is never run over", async ({ config }) => {
+    const { db, chamadas: calls } = databaseFalse({ contatosConhecidos: [{ id: "alheio" }] });
+    await enfileirarCandidatos(db, {} as never, ORG, campaign, config, [candidate(1)]);
     expect(m.contato).not.toHaveBeenCalled();
-    expect(chamadas.find((c) => c.sql.includes("set status='skipped'"))?.params[2]).toBe(
+    expect(calls.find((c) => c.sql.includes("set status='skipped'"))?.params[2]).toBe(
       "Contact already exists in the CRM; conversation kept.",
     );
   });
 });
 
 describe("triarCandidato", () => {
-  it("telefone desconhecido: segue, sem contato da campanha", async () => {
-    const { db } = bancoFalso();
-    expect(await triarCandidato(db, ORG, CAMPANHA, candidato(1))).toEqual({
+  it("unknown phone number: follow, no contact from the campaign", async () => {
+    const { db } = databaseFalse();
+    expect(await triarCandidato(db, ORG, CAMPAIGN, candidate(1))).toEqual({
       contatoDaCampanha: null,
     });
   });
 
-  it("contato que esta MESMA campanha já criou numa execução interrompida é reaproveitado", async () => {
-    const { db } = bancoFalso({
-      contatosConhecidos: [{ id: CONTATO }],
-      contatoDaCampanha: [{ id: CONTATO }],
+  it("contact that this SAME campaign already created in an interrupted execution is reused", async () => {
+    const { db } = databaseFalse({
+      contatosConhecidos: [{ id: CONTACT }],
+      contatoDaCampanha: [{ id: CONTACT }],
     });
-    expect(await triarCandidato(db, ORG, CAMPANHA, candidato(1))).toEqual({
-      contatoDaCampanha: CONTATO,
+    expect(await triarCandidato(db, ORG, CAMPAIGN, candidate(1))).toEqual({
+      contatoDaCampanha: CONTACT,
     });
   });
 
-  it("contato de outra origem: pula, e a consulta do contato da campanha leva o id da campanha e o lugar", async () => {
-    const { db, chamadas } = bancoFalso({ contatosConhecidos: [{ id: "alheio" }] });
-    expect(await triarCandidato(db, ORG, CAMPANHA, candidato(1))).toEqual({
+  it("contact from another source: skip, and the campaign contact query takes the campaign id and location", async () => {
+    const { db, chamadas: calls } = databaseFalse({ contatosConhecidos: [{ id: "alheio" }] });
+    expect(await triarCandidato(db, ORG, CAMPAIGN, candidate(1))).toEqual({
       motivo: "Contact already exists in the CRM; conversation kept.",
     });
-    const dono = chamadas.find((c) => c.sql.includes("source='prospecting'"));
-    expect(dono?.params).toEqual([ORG, "alheio", CAMPANHA, "place-1"]);
+    const owner = calls.find((c) => c.sql.includes("source='prospecting'"));
+    expect(owner?.params).toEqual([ORG, "alheio", CAMPAIGN, "place-1"]);
   });
 
-  it("`contact_id` preenchido não é passe livre: se o telefone acha OUTRO contato, pula", async () => {
-    const { db } = bancoFalso({ contatosConhecidos: [{ id: "alheio" }] });
+  it("`contact_id` filled in is not a free pass: if the phone finds ANOTHER contact, it skips", async () => {
+    const { db } = databaseFalse({ contatosConhecidos: [{ id: "alheio" }] });
     expect(
-      await triarCandidato(db, ORG, CAMPANHA, candidato(1, { contact_id: CONTATO })),
+      await triarCandidato(db, ORG, CAMPAIGN, candidate(1, { contact_id: CONTACT })),
     ).toEqual({ motivo: "Contact already exists in the CRM; conversation kept." });
   });
 
-  it("controle: `contact_id` preenchido e o telefone acha o MESMO contato, segue com ele", async () => {
-    const { db } = bancoFalso({ contatosConhecidos: [{ id: CONTATO }] });
+  it("control: `contact_id` filled in and the phone finds the SAME contact, continues with it", async () => {
+    const { db } = databaseFalse({ contatosConhecidos: [{ id: CONTACT }] });
     expect(
-      await triarCandidato(db, ORG, CAMPANHA, candidato(1, { contact_id: CONTATO })),
-    ).toEqual({ contatoDaCampanha: CONTATO });
+      await triarCandidato(db, ORG, CAMPAIGN, candidate(1, { contact_id: CONTACT })),
+    ).toEqual({ contatoDaCampanha: CONTACT });
   });
 
-  it("sem telefone: pula, e nem consulta o CRM", async () => {
-    const { db, chamadas } = bancoFalso();
-    expect(await triarCandidato(db, ORG, CAMPANHA, candidato(1, { phone: null }))).toEqual({
+  it("without a phone: skip, and don't even consult the CRM", async () => {
+    const { db, chamadas: calls } = databaseFalse();
+    expect(await triarCandidato(db, ORG, CAMPAIGN, candidate(1, { phone: null }))).toEqual({
       motivo: "No valid Brazilian phone number.",
     });
-    expect(chamadas).toHaveLength(0);
+    expect(calls).toHaveLength(0);
   });
 });
 
 describe("criarPegadaDoCandidato", () => {
-  it("cria contato (com a base legal), negócio na etapa de entrada e conversa, e devolve a linha já na fila", async () => {
-    const { db } = bancoFalso();
-    const linha = await criarPegadaDoCandidato(
+  it("creates contact (with the legal basis), business in the entry and conversation stage, and returns the line already in the queue", async () => {
+    const { db } = databaseFalse();
+    const row = await criarPegadaDoCandidato(
       db,
       {} as never,
       ORG,
-      campanha,
+      campaign,
       configOnSend,
-      candidato(1),
+      candidate(1),
       null,
     );
     expect(m.contato.mock.calls[0]?.[2]).toMatchObject({
       source: "prospecting",
-      source_metadata: { campaign_id: CAMPANHA, place_id: "place-1" },
+      source_metadata: { campaign_id: CAMPAIGN, place_id: "place-1" },
       consent: { legitimate_interest: { ref: "LIA-teste" } },
     });
     expect(m.negocio.mock.calls[0]?.[2]).toMatchObject({
       stage_id: configOnSend.stage_id,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       external_id: uuid(101),
     });
-    expect(m.fronteira).toHaveBeenCalledWith({}, ORG, CONTATO, configOnSend.channel_session_id);
-    expect(linha).toMatchObject({ status: "queued", conversation_id: CONVERSA });
+    expect(m.fronteira).toHaveBeenCalledWith({}, ORG, CONTACT, configOnSend.channel_session_id);
+    expect(row).toMatchObject({ status: "queued", conversation_id: CONVERSATION });
   });
 
-  it("o cadastro do contato vai pela porta `prospeccao`: a ÚNICA conversa é a do canal da campanha", async () => {
-    // Pela porta `manual` o cadastro abria outra conversa no telefone mais
-    // antigo da org, antes da `beginServiceAtOrigin` abrir a da campanha.
-    const { db } = bancoFalso();
-    await criarPegadaDoCandidato(db, {} as never, ORG, campanha, configOnSend, candidato(1), null);
+  it("contact registration goes through door `prospeccao`: the ONLY conversation is on the campaign channel", async () => {
+
+
+    const { db } = databaseFalse();
+    await criarPegadaDoCandidato(db, {} as never, ORG, campaign, configOnSend, candidate(1), null);
 
     expect(m.contato.mock.calls[0]?.[4]).toEqual({ porta: "prospeccao" });
     expect(m.fronteira).toHaveBeenCalledTimes(1);
-    expect(m.fronteira).toHaveBeenCalledWith({}, ORG, CONTATO, configOnSend.channel_session_id);
+    expect(m.fronteira).toHaveBeenCalledWith({}, ORG, CONTACT, configOnSend.channel_session_id);
   });
 
-  it("idempotente: contato da campanha e negócio que já existem não são criados de novo", async () => {
-    const { db } = bancoFalso({ negocioExistente: { id: NEGOCIO } });
+  it("idempotent: campaign contact and deal that already exist are not created again", async () => {
+    const { db } = databaseFalse({ negocioExistente: { id: DEAL } });
     await criarPegadaDoCandidato(
       db,
       {} as never,
       ORG,
-      campanha,
+      campaign,
       configOnSend,
-      candidato(1),
-      CONTATO,
+      candidate(1),
+      CONTACT,
     );
     expect(m.contato).not.toHaveBeenCalled();
     expect(m.negocio).not.toHaveBeenCalled();
     expect(m.fronteira).toHaveBeenCalledTimes(1);
   });
 
-  // Spec 26 §3.2: o contato NOVO nasce com os links que a busca achou, nas chaves certas.
-  // O website do Instagram cai em `link_instagram` (e não em `link_site`).
-  it("contato novo nasce com os links do candidato nas chaves link_<tipo> (spec 26)", async () => {
-    const { db } = bancoFalso();
+
+
+  it("new contact is born with the candidate's links in the keys link_<type> (spec 26)", async () => {
+    const { db } = databaseFalse();
     await criarPegadaDoCandidato(
       db,
       {} as never,
       ORG,
-      campanha,
+      campaign,
       configOnSend,
-      candidato(1, {
+      candidate(1, {
         data: {
           name: "Clínica 1",
           key: "place-1",
@@ -317,17 +317,17 @@ describe("criarPegadaDoCandidato", () => {
     });
   });
 
-  // A aba Diagnóstico da ficha: a categoria da busca vira o `segmento` do contato NOVO,
-  // ao lado dos links, pelo esquema central (lib/contacts/diagnostico-do-contato.ts).
-  it("contato novo nasce com o segmento copiado da categoria da busca", async () => {
-    const { db } = bancoFalso();
+
+
+  it("new contact is created with the segment copied from the search category", async () => {
+    const { db } = databaseFalse();
     await criarPegadaDoCandidato(
       db,
       {} as never,
       ORG,
-      campanha,
+      campaign,
       configOnSend,
-      candidato(1, {
+      candidate(1, {
         data: {
           name: "Clínica 1",
           key: "place-1",
@@ -344,8 +344,8 @@ describe("criarPegadaDoCandidato", () => {
     });
   });
 
-  it("⭐ organização com campo de contato `segmento` próprio: a categoria não é copiada", async () => {
-    const { db } = bancoFalso();
+  it("⭐ organization with its own `segmento` contact field: the category is not copied", async () => {
+    const { db } = databaseFalse();
     const settings = {
       fields: [
         {
@@ -357,15 +357,15 @@ describe("criarPegadaDoCandidato", () => {
         },
       ],
     };
-    const ordem = vi.fn(async () => ({ data: [{ settings }], error: null }));
-    const admin = { from: vi.fn(() => ({ select: () => ({ eq: () => ({ order: ordem }) }) })) };
+    const order = vi.fn(async () => ({ data: [{ settings }], error: null }));
+    const admin = { from: vi.fn(() => ({ select: () => ({ eq: () => ({ order: order }) }) })) };
     await criarPegadaDoCandidato(
       db,
       admin as never,
       ORG,
-      campanha,
+      campaign,
       configOnSend,
-      candidato(1, {
+      candidate(1, {
         data: {
           name: "Clínica 1",
           key: "place-1",
@@ -377,23 +377,23 @@ describe("criarPegadaDoCandidato", () => {
       null,
     );
     expect(admin.from).toHaveBeenCalledWith("crm_pipelines");
-    expect(ordem).toHaveBeenCalled();
+    expect(order).toHaveBeenCalled();
     expect(m.contato.mock.calls[0]?.[2].custom_fields).toEqual({
       link_google_meu_negocio: "https://maps.app.goo.gl/clinica1",
     });
   });
 
-  // Spec 26 §3.2/§7.1: contato REAPROVEITADO não é tocado na abordagem. Não recria o contato
-  // e não recebe update de links; ficha que já existe só se completa pelo botão.
-  it("contato reaproveitado: não recria o contato e não recebe update de links na abordagem (spec 26 §7.1)", async () => {
-    const { db, chamadas } = bancoFalso();
+
+
+  it("reused contact: does not recreate the contact and does not receive link updates in the approach (spec 26 §7.1)", async () => {
+    const { db, chamadas: calls } = databaseFalse();
     await criarPegadaDoCandidato(
       db,
       {} as never,
       ORG,
-      campanha,
+      campaign,
       configOnSend,
-      candidato(1, {
+      candidate(1, {
         data: {
           name: "Clínica 1",
           key: "place-1",
@@ -402,143 +402,143 @@ describe("criarPegadaDoCandidato", () => {
           website: "https://www.clinica1.com.br/",
         },
       }),
-      CONTATO,
+      CONTACT,
     );
     expect(m.contato).not.toHaveBeenCalled();
-    expect(chamadas.some((c) => c.sql.includes("update public.contacts"))).toBe(false);
+    expect(calls.some((c) => c.sql.includes("update public.contacts"))).toBe(false);
   });
 });
 
-describe("prepararCandidatoNoEnvio: a preparação na vez da empresa", () => {
-  it("sucesso: devolve a linha pronta para o envio", async () => {
-    const { db } = bancoFalso();
-    const linha = await prepararCandidatoNoEnvio(
+describe("prepareCandidatoNoEnvio: preparation for the company’s turn", () => {
+  it("success: returns the line ready for sending", async () => {
+    const { db } = databaseFalse();
+    const row = await prepararCandidatoNoEnvio(
       db,
       {} as never,
-      campanha,
+      campaign,
       configOnSend,
-      candidato(1),
+      candidate(1),
     );
-    expect(linha).toMatchObject({ conversation_id: CONVERSA, contact_id: CONTATO });
+    expect(row).toMatchObject({ conversation_id: CONVERSATION, contact_id: CONTACT });
   });
 
-  it("telefone que virou contato no meio do caminho: sai da fila como 'Não abordado', só se ainda estava na fila", async () => {
-    const { db, chamadas } = bancoFalso({ contatosConhecidos: [{ id: "alheio" }] });
+  it("phone number that became a contact midway: leaves the queue as 'Not addressed', only if it was still in the queue", async () => {
+    const { db, chamadas: calls } = databaseFalse({ contatosConhecidos: [{ id: "alheio" }] });
     expect(
-      await prepararCandidatoNoEnvio(db, {} as never, campanha, configOnSend, candidato(1)),
+      await prepararCandidatoNoEnvio(db, {} as never, campaign, configOnSend, candidate(1)),
     ).toBeNull();
     expect(m.contato).not.toHaveBeenCalled();
-    const pulou = chamadas.find((c) => c.sql.includes("set status='skipped'"));
-    expect(pulou?.sql).toContain("and status='queued'");
-    expect(pulou?.params[2]).toBe("Contact already exists in the CRM; conversation kept.");
+    const skipped = calls.find((c) => c.sql.includes("set status='skipped'"));
+    expect(skipped?.sql).toContain("and status='queued'");
+    expect(skipped?.params[2]).toBe("Contact already exists in the CRM; conversation kept.");
   });
 
-  it("recusa 4xx do cadastro é DELA: marca só essa empresa como falhada e segue", async () => {
+  it("4xx refusal to register is HER: only mark this company as failed and continue", async () => {
     m.contato.mockRejectedValue(Object.assign(new Error("Invalid phone number."), { status: 422 }));
-    const { db, chamadas } = bancoFalso();
+    const { db, chamadas: calls } = databaseFalse();
     expect(
-      await prepararCandidatoNoEnvio(db, {} as never, campanha, configOnSend, candidato(1)),
+      await prepararCandidatoNoEnvio(db, {} as never, campaign, configOnSend, candidate(1)),
     ).toBeNull();
-    const falhou = chamadas.find((c) => c.sql.includes("set status='failed'"));
-    expect(falhou?.sql).toContain("and status='queued'");
-    expect(String(falhou?.params[2])).toContain("Invalid phone number.");
+    const failed = calls.find((c) => c.sql.includes("set status='failed'"));
+    expect(failed?.sql).toContain("and status='queued'");
+    expect(String(failed?.params[2])).toContain("Invalid phone number.");
   });
 
-  it("falha de infraestrutura NÃO marca a empresa: sobe, e quem pausa é a campanha", async () => {
+  it("infrastructure failure DOES NOT mark the company: it goes up, and the campaign is paused", async () => {
     m.contato.mockRejectedValue(Object.assign(new Error("banco fora do ar"), { status: 503 }));
-    const { db, chamadas } = bancoFalso();
+    const { db, chamadas: calls } = databaseFalse();
     await expect(
-      prepararCandidatoNoEnvio(db, {} as never, campanha, configOnSend, candidato(1)),
+      prepararCandidatoNoEnvio(db, {} as never, campaign, configOnSend, candidate(1)),
     ).rejects.toThrow("banco fora do ar");
-    expect(gravou(chamadas, "set status='failed'")).toBe(false);
+    expect(recorded(calls, "set status='failed'")).toBe(false);
   });
 
-  it("erro sem status também sobe: sem classificação, falha fechado", async () => {
+  it("error without status also goes up: unclassified, failed closed", async () => {
     m.contato.mockRejectedValue(new Error("explodiu"));
-    const { db, chamadas } = bancoFalso();
+    const { db, chamadas: calls } = databaseFalse();
     await expect(
-      prepararCandidatoNoEnvio(db, {} as never, campanha, configOnSend, candidato(1)),
+      prepararCandidatoNoEnvio(db, {} as never, campaign, configOnSend, candidate(1)),
     ).rejects.toThrow("explodiu");
-    expect(gravou(chamadas, "set status='failed'")).toBe(false);
+    expect(recorded(calls, "set status='failed'")).toBe(false);
   });
 });
 
-describe("prepararCandidatoNoEnvio: os casos de borda que o revisor cego apontou", () => {
-  it("empresa PARCIALMENTE preparada (contato já ligado, negócio ainda não): reaproveita o contato e cria só o negócio", async () => {
-    // Execução anterior caiu depois de criar o contato: o candidato guarda `contact_id`, e o
-    // telefone já aparece como contato conhecido do CRM — que é o dele, não de um terceiro.
-    const { db } = bancoFalso({ contatosConhecidos: [{ id: CONTATO }] });
-    const linha = await prepararCandidatoNoEnvio(
+describe("prepareCandidateOnSubmission: the edge cases the blind reviewer pointed out", () => {
+  it("company PARTIALLY prepared (contact already connected, deal not yet): reuse the contact and only create the business", async () => {
+
+
+    const { db } = databaseFalse({ contatosConhecidos: [{ id: CONTACT }] });
+    const row = await prepararCandidatoNoEnvio(
       db,
       {} as never,
-      campanha,
+      campaign,
       configOnSend,
-      candidato(1, { contact_id: CONTATO }),
+      candidate(1, { contact_id: CONTACT }),
     );
     expect(m.contato, "o contato já existe: não se cria outro").not.toHaveBeenCalled();
     expect(m.negocio).toHaveBeenCalledTimes(1);
-    expect(linha).toMatchObject({ status: "queued", conversation_id: CONVERSA });
+    expect(row).toMatchObject({ status: "queued", conversation_id: CONVERSATION });
   });
 
-  it("recusa 4xx do cadastro do NEGÓCIO depois de o contato existir: a empresa falha, mas o contato fica LIGADO ao candidato (rastreável pela LGPD)", async () => {
+  it("4xx refusal of BUSINESS registration after the contact exists: the company fails, but the contact remains LINKED to the candidate (traceable by LGPD)", async () => {
     m.negocio.mockRejectedValue(Object.assign(new Error("Etapa inválida."), { status: 422 }));
-    const { db, chamadas } = bancoFalso();
+    const { db, chamadas: calls } = databaseFalse();
     expect(
-      await prepararCandidatoNoEnvio(db, {} as never, campanha, configOnSend, candidato(1)),
+      await prepararCandidatoNoEnvio(db, {} as never, campaign, configOnSend, candidate(1)),
     ).toBeNull();
-    const ligou = chamadas.findIndex((c) => c.sql.includes("set contact_id=$3 where"));
-    const falhou = chamadas.findIndex((c) => c.sql.includes("set status='failed'"));
-    expect(ligou, "o vínculo é gravado assim que o contato nasce").toBeGreaterThanOrEqual(0);
-    expect(falhou).toBeGreaterThan(ligou);
+    const called = calls.findIndex((c) => c.sql.includes("set contact_id=$3 where"));
+    const failed = calls.findIndex((c) => c.sql.includes("set status='failed'"));
+    expect(called, "o vínculo é gravado assim que o contato nasce").toBeGreaterThanOrEqual(0);
+    expect(failed).toBeGreaterThan(called);
     expect(m.fronteira, "sem negócio não se abre conversa").not.toHaveBeenCalled();
   });
 
-  it("nome de UMA letra (o schema do negócio exige duas): falha só essa empresa, e NADA é criado antes", async () => {
-    const { db, chamadas } = bancoFalso();
-    const curto = candidato(1);
-    curto.data = { ...curto.data, name: "A" };
+  it("name with ONE letter (the business schema requires two): only this company fails, and NOTHING is created before", async () => {
+    const { db, chamadas: calls } = databaseFalse();
+    const short = candidate(1);
+    short.data = { ...short.data, name: "A" };
     expect(
-      await prepararCandidatoNoEnvio(db, {} as never, campanha, configOnSend, curto),
+      await prepararCandidatoNoEnvio(db, {} as never, campaign, configOnSend, short),
     ).toBeNull();
     expect(
       m.contato,
       "a validação vem ANTES de qualquer escrita: sem contato órfão",
     ).not.toHaveBeenCalled();
     expect(m.negocio).not.toHaveBeenCalled();
-    const falhou = chamadas.find((c) => c.sql.includes("set status='failed'"));
-    expect(falhou?.sql).toContain("and status='queued'");
-    expect(String(falhou?.params[2])).toContain("This company's data doesn't pass the profile validation (for example, name too short).");
+    const failed = calls.find((c) => c.sql.includes("set status='failed'"));
+    expect(failed?.sql).toContain("and status='queued'");
+    expect(String(failed?.params[2])).toContain("This company's data doesn't pass the profile validation (for example, name too short).");
   });
 });
 
-type Chamada = { table: string; data: Record<string, unknown> };
-function adminDoMotor(opcoes: { regras: unknown[]; negocio: Record<string, unknown> | null }) {
-  const registro: { inserts: Chamada[]; updates: Chamada[]; rpcs: { fn: string; args: Record<string, unknown> }[] } = {
+type Call = { table: string; data: Record<string, unknown> };
+function adminDoEngine(options: { regras: unknown[]; negocio: Record<string, unknown> | null }) {
+  const record: { inserts: Call[]; updates: Call[]; rpcs: { fn: string; args: Record<string, unknown> }[] } = {
     inserts: [],
     updates: [],
     rpcs: [],
   };
 
-  const listar = (table: string, mode: string, data: Record<string, unknown> | null) => {
-    if (table === "automation_rules" && mode === "select") return { data: opcoes.regras, error: null };
+  const list = (table: string, mode: string, data: Record<string, unknown> | null) => {
+    if (table === "automation_rules" && mode === "select") return { data: options.regras, error: null };
     if (mode === "insert") {
-      registro.inserts.push({ table, data: data ?? {} });
+      record.inserts.push({ table, data: data ?? {} });
       return { error: null };
     }
     if (mode === "update") {
-      registro.updates.push({ table, data: data ?? {} });
+      record.updates.push({ table, data: data ?? {} });
       return { error: null };
     }
     return { data: [], error: null };
   };
 
-  const unico = (table: string, mode: string, data: Record<string, unknown> | null) => {
+  const unique = (table: string, mode: string, data: Record<string, unknown> | null) => {
     if (table === "automation_rule_runs" && mode === "insert") {
-      registro.inserts.push({ table, data: data ?? {} });
+      record.inserts.push({ table, data: data ?? {} });
       return { data: { id: "run-1" }, error: null };
     }
     if (table === "automation_rules" && mode === "select") return { data: { run_count: 0 }, error: null };
-    if (table === "crm_leads" && mode === "select") return { data: opcoes.negocio, error: null };
+    if (table === "crm_leads" && mode === "select") return { data: options.negocio, error: null };
     return { data: null, error: null };
   };
 
@@ -560,139 +560,139 @@ function adminDoMotor(opcoes: { regras: unknown[]; negocio: Record<string, unkno
       };
       builder.eq = () => builder;
       builder.order = () => builder;
-      builder.maybeSingle = async () => unico(table, mode, payload);
+      builder.maybeSingle = async () => unique(table, mode, payload);
       builder.then = (onF: (v: unknown) => unknown, onR: (e: unknown) => unknown) =>
-        Promise.resolve(listar(table, mode, payload)).then(onF, onR);
+        Promise.resolve(list(table, mode, payload)).then(onF, onR);
       return builder;
     },
     rpc: async (fn: string, args: Record<string, unknown>) => {
-      registro.rpcs.push({ fn, args });
-      // A junção de etiquetas acontece na função SQL (migration 0682): o que o
-      // `RETURNING` devolveria é o que a ação usa para saber se houve escrita.
+      record.rpcs.push({ fn, args });
+
+
       if (fn === "fn_lead_adicionar_etiquetas") {
-        const antes = (opcoes.negocio?.tags as string[] | undefined) ?? [];
-        const adicionadas = [...new Set(args.p_etiquetas as string[])].filter((t) => !antes.includes(t));
-        return { data: { tags: [...antes, ...adicionadas], adicionadas }, error: null };
+        const before = (options.negocio?.tags as string[] | undefined) ?? [];
+        const added = [...new Set(args.p_etiquetas as string[])].filter((t) => !before.includes(t));
+        return { data: { tags: [...before, ...added], adicionadas: added }, error: null };
       }
       return { data: null, error: null };
     },
   } as never;
 
-  return { admin, ...registro };
+  return { admin, ...record };
 }
 
-describe("o negócio que a campanha abre: a regra de `lead.created` RODA (#3072)", () => {
-  const REGRA = "0b110000-6666-4000-8000-000000000001";
-  const REGRA_SEPARACAO = {
-    id: REGRA,
+describe("the business that the campaign opens: the rule of `lead.created` RODA (#3072)", () => {
+  const RULE = "0b110000-6666-4000-8000-000000000001";
+  const RULE_SEPARATION = {
+    id: RULE,
     name: "Separação do lead frio",
     conditions: [],
     actions: [{ type: "add_tag", config: { tags: ["lead-frio"] } }],
     trigger_config: null,
   };
 
-  /** O `EventRow` como o `event_log` grava o `lead.created` do negócio da campanha. */
-  const eventoDoNegocio = (metadata: Record<string, unknown>): EventRow => ({
+
+  const eventDeal = (metadata: Record<string, unknown>): EventRow => ({
     id: "0b110000-7777-4000-8000-000000000001",
     organization_id: ORG,
     event_type: "lead.created",
     entity_kind: "crm_lead",
-    entity_id: NEGOCIO,
+    entity_id: DEAL,
     payload: { pipeline_id: uuid(3), stage_id: uuid(4), title: "Clínica 1" },
     metadata,
     consumed_by: [],
     attempts: 0,
   });
 
-  it("caminho real: o carimbo da Prospecção chega ao motor e a regra roda com o efeito gravado", async () => {
-    const { db } = bancoFalso();
-    await criarPegadaDoCandidato(db, {} as never, ORG, campanha, configOnSend, candidato(1), null);
+  it("real path: the Prospecting stamp reaches the engine and the rule runs with the recorded effect", async () => {
+    const { db } = databaseFalse();
+    await criarPegadaDoCandidato(db, {} as never, ORG, campaign, configOnSend, candidate(1), null);
 
-    // O que o `emit_event` do cadastro de negócio grava em `metadata`: o
-    // `request_id` é o do ctx que a Prospecção montou, e o ator é a campanha.
-    const ctxDoNegocio = m.negocio.mock.calls[0]?.[1] as HandlerCtx;
+
+
+    const ctxDeal = m.negocio.mock.calls[0]?.[1] as HandlerCtx;
     const metadata = {
-      request_id: ctxDoNegocio.requestId,
-      actor_type: ctxDoNegocio.actor.type,
-      actor_id: ctxDoNegocio.actor.id,
+      request_id: ctxDeal.requestId,
+      actor_type: ctxDeal.actor.type,
+      actor_id: ctxDeal.actor.id,
     };
     expect(metadata.actor_type).toBe("webhook_source");
-    expect(metadata.actor_id).toBe(CAMPANHA);
+    expect(metadata.actor_id).toBe(CAMPAIGN);
 
-    const motor = adminDoMotor({
-      regras: [REGRA_SEPARACAO],
-      negocio: { id: NEGOCIO, contact_id: CONTATO, pipeline_id: uuid(3), tags: [] },
+    const engine = adminDoEngine({
+      regras: [RULE_SEPARATION],
+      negocio: { id: DEAL, contact_id: CONTACT, pipeline_id: uuid(3), tags: [] },
     });
-    const resultado = await runAutomationForEvent(motor.admin, eventoDoNegocio(metadata));
+    const result = await runAutomationForEvent(engine.admin, eventDeal(metadata));
 
-    expect(resultado.detail).not.toBe("caused_by_rule");
-    expect(resultado).toEqual({ consumer_key: AUTOMATION_CONSUMER_KEY, status: "ok" });
+    expect(result.detail).not.toBe("caused_by_rule");
+    expect(result).toEqual({ consumer_key: AUTOMATION_CONSUMER_KEY, status: "ok" });
 
-    // O carimbo é o da PROSPECÇÃO — nunca o `rule:` que o motor reserva à regra.
-    expect(metadata.request_id).toBe(pedidoDaProspeccao(CAMPANHA));
+
+    expect(metadata.request_id).toBe(pedidoDaProspeccao(CAMPAIGN));
     expect(String(metadata.request_id).startsWith("rule:")).toBe(false);
 
-    // O EFEITO: a etiqueta foi somada no negócio...
-    const juncao = motor.rpcs.find((r) => r.fn === "fn_lead_adicionar_etiquetas");
-    expect(juncao?.args).toMatchObject({ p_lead: NEGOCIO, p_etiquetas: ["lead-frio"] });
-    // ...o `lead.tag_added` foi anunciado com o anti-laço da REGRA...
-    const anuncio = motor.rpcs.find((r) => r.fn === "emit_event");
-    expect(anuncio?.args).toMatchObject({
+
+    const join = engine.rpcs.find((r) => r.fn === "fn_lead_adicionar_etiquetas");
+    expect(join?.args).toMatchObject({ p_lead: DEAL, p_etiquetas: ["lead-frio"] });
+
+    const ad = engine.rpcs.find((r) => r.fn === "emit_event");
+    expect(ad?.args).toMatchObject({
       p_event_type: "lead.tag_added",
-      p_metadata: { caused_by_rule: REGRA },
+      p_metadata: { caused_by_rule: RULE },
     });
-    // ...a execução ficou registrada e o `run_count` da regra subiu.
-    expect(motor.inserts).toContainEqual({
+
+    expect(engine.inserts).toContainEqual({
       table: "automation_rule_runs",
-      data: expect.objectContaining({ rule_id: REGRA, status: "success" }),
+      data: expect.objectContaining({ rule_id: RULE, status: "success" }),
     });
-    expect(motor.updates).toContainEqual({
+    expect(engine.updates).toContainEqual({
       table: "automation_rules",
       data: expect.objectContaining({ run_count: 1 }),
     });
   });
 
-  it("CONTROLE: `metadata.caused_by_rule` continua pulando (o anti-laço segue de pé)", async () => {
-    const motor = adminDoMotor({
-      regras: [REGRA_SEPARACAO],
-      negocio: { id: NEGOCIO, contact_id: CONTATO, pipeline_id: uuid(3), tags: [] },
+  it("CONTROL: `metadata.caused_by_rule` continues jumping (the anti-loop remains standing)", async () => {
+    const engine = adminDoEngine({
+      regras: [RULE_SEPARATION],
+      negocio: { id: DEAL, contact_id: CONTACT, pipeline_id: uuid(3), tags: [] },
     });
-    const resultado = await runAutomationForEvent(
-      motor.admin,
-      eventoDoNegocio({ request_id: pedidoDaProspeccao(CAMPANHA), caused_by_rule: REGRA }),
+    const result = await runAutomationForEvent(
+      engine.admin,
+      eventDeal({ request_id: pedidoDaProspeccao(CAMPAIGN), caused_by_rule: RULE }),
     );
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       consumer_key: AUTOMATION_CONSUMER_KEY,
       status: "skipped",
       detail: "caused_by_rule",
     });
-    expect(motor.rpcs, "evento pulado não grava NADA").toHaveLength(0);
-    expect(motor.inserts).toHaveLength(0);
+    expect(engine.rpcs, "evento pulado não grava NADA").toHaveLength(0);
+    expect(engine.inserts).toHaveLength(0);
   });
 
-  it("CONTROLE: `request_id` = `rule:<uuid da REGRA>` continua pulando — cadeia regra→regra segue fora (spec:70)", async () => {
-    const motor = adminDoMotor({
-      regras: [REGRA_SEPARACAO],
-      negocio: { id: NEGOCIO, contact_id: CONTATO, pipeline_id: uuid(3), tags: [] },
+  it("CONTROL: `request_id` = `rule:<uuid da REGRA>` keeps jumping — rule→rule chain goes out (spec:70)", async () => {
+    const engine = adminDoEngine({
+      regras: [RULE_SEPARATION],
+      negocio: { id: DEAL, contact_id: CONTACT, pipeline_id: uuid(3), tags: [] },
     });
-    // O carimbo EXATO que a ação de regra escreve (`create-or-move-lead.ts`,
-    // `send-ai-message.ts`, `send-whatsapp.ts`): `rule:<uuid da regra>`.
-    const resultado = await runAutomationForEvent(motor.admin, eventoDoNegocio({ request_id: `rule:${REGRA}` }));
 
-    expect(resultado).toEqual({
+
+    const result = await runAutomationForEvent(engine.admin, eventDeal({ request_id: `rule:${RULE}` }));
+
+    expect(result).toEqual({
       consumer_key: AUTOMATION_CONSUMER_KEY,
       status: "skipped",
       detail: "caused_by_rule",
     });
-    expect(motor.rpcs).toHaveLength(0);
-    expect(motor.inserts).toHaveLength(0);
+    expect(engine.rpcs).toHaveLength(0);
+    expect(engine.inserts).toHaveLength(0);
   });
 });
 
-describe("sem WhatsApp (lib/prospecting/whatsapp.ts): o produto tira, e o motivo diz isso", () => {
-  const semZap = (n: number, extra: Record<string, unknown> = {}) =>
-    candidato(n, {
+describe("without WhatsApp (lib/prospecting/whatsapp.ts): the product removes it, and the reason says so", () => {
+  const withoutZap = (n: number, extra: Record<string, unknown> = {}) =>
+    candidate(n, {
       data: {
         name: `Clínica ${n}`,
         key: `place-${n}`,
@@ -703,28 +703,28 @@ describe("sem WhatsApp (lib/prospecting/whatsapp.ts): o produto tira, e o motivo
       ...extra,
     });
 
-  it("triarCandidato: pula com o motivo, sem nem consultar o CRM", async () => {
-    const { db, chamadas } = bancoFalso();
-    expect(await triarCandidato(db, ORG, CAMPANHA, semZap(1))).toEqual({
+  it("triarCandidate: skips with the reason, without even consulting the CRM", async () => {
+    const { db, chamadas: calls } = databaseFalse();
+    expect(await triarCandidato(db, ORG, CAMPAIGN, withoutZap(1))).toEqual({
       motivo: "No WhatsApp on this number.",
     });
-    expect(chamadas).toHaveLength(0);
+    expect(calls).toHaveLength(0);
   });
 
   it.each([
     { modo: "on_send", config: configOnSend },
     { modo: "on_start", config: configOnStart },
   ])(
-    "`$modo`: a desmarcada por não ter WhatsApp vira 'Não abordado' com ESSE motivo, não 'pelo operador'",
+    "`$modo`: the one unchecked for not having WhatsApp becomes 'Not approached' with THAT reason, not 'by the operator'",
     async ({ config }) => {
-      const { db, chamadas } = bancoFalso();
-      // O preparo já a desmarcou (selected=false); mesmo marcada de volta pela API, não entra.
-      await enfileirarCandidatos(db, {} as never, ORG, campanha, config, [
-        semZap(1, { selected: false }),
-        semZap(2),
-        candidato(3),
+      const { db, chamadas: calls } = databaseFalse();
+
+      await enfileirarCandidatos(db, {} as never, ORG, campaign, config, [
+        withoutZap(1, { selected: false }),
+        withoutZap(2),
+        candidate(3),
       ]);
-      const puladas = chamadas
+      const puladas = calls
         .filter((c) => c.sql.includes("set status='skipped'"))
         .map((c) => [c.params[1], c.params[2]]);
       expect(puladas).toEqual([

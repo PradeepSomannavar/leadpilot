@@ -1,20 +1,20 @@
-# CHECKPOINT.md — protocolo de checkpoint por fase (gov-loop)
+# CHECKPOINT.md — phase checkpoint protocol (gov-loop)
 
-O loop roda autônomo DENTRO de uma fase; a passagem de fase é decisão humana.
-O checkpoint é o único ponto onde o humano entra no caminho feliz — e por isso o
-relatório tem que dar ao dono tudo que ele precisa pra decidir em 10 minutos.
+The loop runs autonomously WITHIN a phase; the phase change is a human decision.
+The checkpoint is the only point where the human enters the happy path — and that is why the
+The report has to give the owner everything he needs to make a decision in 10 minutes.
 
-## Quando o relatório é emitido
+## When the report is issued
 
-Pela própria sessão do loop (LOOP.md §5), quando:
-- **Fase completa**: toda feature da fase com `passes:true`; ou
-- **Fase travada**: nenhuma feature elegível — só restam congeladas na inbox ou
-  `human_input` pendente → relatório marcado `INCOMPLETO — bloqueado` no título.
+By the loop session itself (LOOP.md §5), when:
+- **Complete phase**: all phase features with `passes:true`; or
+- **Phase locked**: no eligible features — they are only frozen in the inbox or
+`human_input` pending → report marked `INCOMPLETO — bloqueado` in the title.
 
-Arquivo: `loop/checkpoints/<FASE>-report.md` (ex.: `G1-report.md`), commitado na
-branch da fase (`gov/G1`).
+Arquivo: `loop/checkpoints/<FASE>-report.md` (e.g. `G1-report.md`), committed to
+phase branch (`gov/G1`).
 
-## O que o relatório contém (template obrigatório)
+## What the report contains (template required)
 
 ```markdown
 # Checkpoint <FASE> — <nome da fase> — <data>
@@ -49,62 +49,62 @@ Nº de sessões (sessions.log, linhas started da fase), duração, estimativa de
 tokens se disponível.
 ```
 
-### Gates específicos por fase (de `plan/phases.md` — o relatório DEVE evidenciá-los)
+### Specific gates per phase (from `plan/phases.md` — the report MUST highlight them)
 
-| Fase | O relatório só é aprovável se provar... |
+| Phase | The report is only approvable if it proves... |
 |---|---|
-| G1 | CI verde consolidado (local + GitHub Actions) rodando typecheck+lint+test:unit; Postgres descartável valida `baseline.sql` nos modos install e update; suíte de invariantes cobre os 7 eixos, verde com `test.fails` explícito nos gaps; auditoria spec-04/05 vs código real registrada (tabela feito/não-feito com arquivo:linha); modelo de dados alvo detalhado na spec 13 (DDL rascunho + matriz role×recurso); decisões de produto do dono colhidas (G1-06). |
-| G2 | Matriz role×endpoint aplicada server-side em `/api/v1` (não só RLS, não só UI); papel de membro editável pós-convite, com audit; invariantes de RBAC de G1 todos verdes (flip dos `test.fails`); E2E de papéis passa (agent não acessa settings/billing/tokens; viewer read-only). |
-| G3 | Toda mudança de dono de conversa (claim/transfer/handoff) gera evento auditável; IA é assignee de 1ª classe (`assignee_kind`) — handoff = reassignment auditado; Kanban/lista mostram dono do lead, filtro por dono, atribuição em massa; tags de conversa com filtro. |
-| G4 | `visibility_mode` por org aplicado em RLS (conversas/mensagens deixam de ser flat para role `agent`), com teste 2-tenants + 2-atendentes; Inbox/Kanban respeitam escopo, manager+ vê tudo; métricas com filtro por responsável + performance individual. |
-| G5 | Config de roteamento por org (modo, capacidade) + disponibilidade/horário por atendente; worker de distribuição via `event_log` (trigger nunca faz HTTP); fila visível com posição; painel admin de gestão de atendentes operante. |
-| G6 | MCP tools de governança (assign/tags/queue) + `crm_request_human_handoff` ciente de fila/horário; `ai_dispatch_mode` respeitado pelo dispatcher; tools de leitura expõem assignee/tags/stage/queue; spec 14 publicada com refs `arquivo:linha` verificadas. **O `.approved` desta fase é o gatilho da fase FG do Vendaval.** |
+| G1 | Consolidated green CI (local + GitHub Actions) running typecheck+lint+test:unit; Postgres disposable validates `baseline.sql` in install and update modes; suite of invariants covers the 7 axes, green with `test.fails` explicit in the gaps; spec-04/05 audit vs real registered code (done/not done table with file:line); target data model detailed in spec 13 (draft DDL + role×resource matrix); owner product decisions collected (G1-06). |
+| G2 | Role×endpoint matrix applied server-side in `/api/v1` (not just RLS, not just UI); post-invitation editable member role, with audit; G1 RBAC invariants all green (flip of the `test.fails`); E2E of roles passes (agent does not access settings/billing/tokens; viewer read-only). |
+| G3 | Every change of conversation owner (claim/transfer/handoff) generates an auditable event; IA is a 1st class assignee (`assignee_kind`) — handoff = audited reassignment; Kanban/list shows lead owner, filter by owner, mass assignment; conversation tags with filter. |
+| G4 | `visibility_mode` per org applied in RLS (conversations/messages are no longer flat to role `agent`), with 2-tenants + 2-attendants test; Inbox/Kanban respects scope, manager+ sees everything; metrics with filter by person responsible + individual performance. |
+| G5 | Routing configuration per org (mode, capacity) + availability/schedule per attendant; distribution worker via `event_log` (trigger never does HTTP); visible queue with position; operative attendant management admin panel. |
+| G6 | MCP governance tools (assign/tags/queue) + `crm_request_human_handoff` aware of queue/schedule; `ai_dispatch_mode` respected by dispatcher; reading tools expose assignee/tags/stage/queue; spec 14 published with refs `arquivo:linha` checked. **The `.approved` of this phase is the trigger for the FG phase of Vendaval.** |
 
-## Como o dono aprova (ou não)
+## How the owner approves (or not)
 
-O dono lê o relatório e escolhe UM dos três:
+The owner reads the report and chooses ONE of the three:
 
-1. **Aprovar**: criar o arquivo de aprovação e commitá-lo —
+1. **Approve**: create the approval file and commit it —
    ```bash
    echo "approved $(date -Iseconds) by Rafael — <observação opcional>" > loop/checkpoints/<FASE>.approved
    git add loop/checkpoints/<FASE>.approved && git commit -m "chore(<FASE>): checkpoint aprovado"
    ```
-   O arquivo `.approved` é o gate físico em DOIS sentidos: destrava a fase seguinte
-   (a elegibilidade de G<n> exige G<n-1>.approved — LOOP.md §1.6) e arma o ritual
-   de virada (abaixo). (Arquivo em vez de comando interativo porque funciona
-   idêntico no headless, é auditável no git e não depende de nenhuma ferramenta.)
-2. **Aprovar com ressalvas**: mesmo arquivo + escrever as ressalvas como respostas
-   na inbox e/ou ajustar features da próxima fase (commit com `DESKCOMM_GOV_PLAN_EDIT=1`).
-3. **Recusar**: NÃO criar o `.approved`. Em vez disso:
+The file `.approved` is the physical gate in TWO directions: it unlocks the next phase
+   (G<n> eligibility requires G<n-1>.approved — LOOP.md §1.6) and sets up the ritual
+   turning point (below). (File instead of interactive command because it works
+   identical in headless, is auditable in git and does not depend on any tool.)
+2. **Approve with reservations**: same file + write reservations as answers
+   in the inbox and/or adjust features for the next phase (commit with `DESKCOMM_GOV_PLAN_EDIT=1`).
+3. **Decline**: DO NOT create `.approved`. Instead:
    ```bash
    echo "rejected $(date -Iseconds) by Rafael — <motivo em 1 linha>" > loop/checkpoints/<FASE>.rejected
    git mv loop/checkpoints/<FASE>-report.md loop/checkpoints/<FASE>-report.rejected-$(date +%F).md
    git add loop/checkpoints/<FASE>.rejected && git commit -m "chore(<FASE>): checkpoint recusado"
    ```
-   e escrever o que falta como itens/respostas na inbox (apontando QUAIS features
-   reabrir). **Enquanto o `.rejected` existir, a guarda de entrada do LOOP.md
-   bloqueia a fase** — renomear o report não desarma o gate, porque o gate real é o
-   par `.approved`/`.rejected` + a elegibilidade por G<n-1>.approved. Destravar =
-   reabrir `passes:false` nas features apontadas (via `node loop/update-feature.ts`)
-   + remover o `.rejected` — ato do HUMANO (ou de uma sessão executando a resposta
-   `answered` da inbox, LOOP.md §0.2), com o commit feito sob
-   `DESKCOMM_GOV_PLAN_EDIT=1`. O loop nunca reabre nem remove o `.rejected` por
-   conta própria. O report renomeado (`<FASE>-report.rejected-<data>.md`) preserva
-   a história; o loop reemitirá o relatório quando a fase fechar de novo.
+and write what is missing as items/answers in the inbox (pointing out WHICH features
+   reopen). **As long as `.rejected` exists, LOOP.md's entry guard
+   blocks the phase** — renaming the report does not disable the gate, because the real gate is the
+   pair `.approved`/`.rejected` + eligibility by G<n-1>.approved. Unlock =
+   reopen `passes:false` in the highlighted features (via `node loop/update-feature.ts`)
+   + remove the `.rejected` — act of the HUMAN (or of a session executing the response
+   `answered` from inbox, LOOP.md §0.2), with the commit made under
+   `DESKCOMM_GOV_PLAN_EDIT=1`. The loop never reopens or removes the `.rejected` for
+   own account. The renamed report (`<FASE>-report.rejected-<data>.md`) preserves
+   the story; the loop will reissue the report when the phase closes again.
 
-## Ritual de virada de fase (primeira sessão pós-aprovação)
+## Phase turning ritual (first post-approval session)
 
-**Detecção — determinística, por git, nunca por memória** (LOOP.md §1.5): a virada
-está pendente quando `loop/checkpoints/<FASE>.approved` existe E
-`git merge-base --is-ancestor gov/<FASE> main` FALHA (a branch da fase ainda não
-está em main).
+**Detection — deterministic, by git, never by memory** (LOOP.md §1.5): the turning point
+is pending when `loop/checkpoints/<FASE>.approved` exists AND
+`git merge-base --is-ancestor gov/<FASE> main` FAILURE (the phase branch has not yet
+is in main).
 
-A sessão que detectar executa, ANTES de escolher feature — **com a escolha de
-publicação que o dono registrou no `.approved`** (as duas opções abaixo são
-válidas; a escolha é do dono, anotada na observação do arquivo `.approved` ou na
-inbox — na dúvida, opção B, que não publica nada sozinha):
+The session that detects executes, BEFORE choosing feature — **with the choice of
+publication that the owner registered at `.approved`** (the two options below are
+valid; the choice belongs to the owner, noted in the observation of the file `.approved` or in the
+inbox — when in doubt, option B, which does not publish anything alone):
 
-**Opção A — merge + push direto:**
+**Option A — merge + direct push:**
 ```bash
 git checkout main
 git merge --no-ff gov/<FASE>
@@ -112,7 +112,7 @@ DESKCOMM_GOV_PHASE_MERGE=1 git push origin main   # o ÚNICO push que o pre-push
 git branch gov/<FASE+1> main
 ```
 
-**Opção B — Pull Request (o push é da branch da fase; o merge é humano no GitHub):**
+**Option B — Pull Request (the push is from the phase branch; the merge is human at GitHub):**
 ```bash
 DESKCOMM_GOV_PHASE_MERGE=1 git push origin gov/<FASE>
 gh pr create --base main --head gov/<FASE> \
@@ -121,9 +121,9 @@ gh pr create --base main --head gov/<FASE> \
 # após o merge do PR: git checkout main && git pull && git branch gov/<FASE+1> main
 ```
 
-Depois: registrar a virada no progress.md (2 linhas) e seguir o LOOP.md normal na
-fase nova.
+Depois: record the turn in progress.md (2 lines) and follow the normal LOOP.md in
+new phase.
 
-Racional: o merge/push pós-aprovação transforma o `.approved` num gate real de
-publicação, não só de progresso — e o hook `pre-push` (que só aceita push com
-`DESKCOMM_GOV_PHASE_MERGE=1`, exportada só aqui) torna isso física, não instrução.
+Racional: post-approval merge/push turns `.approved` into a real gate
+publication, not just progress — and the `pre-push` hook (which only accepts push with
+`DESKCOMM_GOV_PHASE_MERGE=1`, exported only here) makes this physical, not instruction.

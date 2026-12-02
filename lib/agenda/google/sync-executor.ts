@@ -38,57 +38,45 @@ import { meetAbertoLigado } from "@/lib/schemas/settings";
 import { logger } from "@/lib/logger";
 import { emitirMudancaVindaDoGoogle } from "./mudanca-vinda-do-google";
 
-/** A operação do Google que corresponde ao método HTTP usado na publicação. */
-const OPERACAO_POR_METODO: Record<PendingWrite["method"], OperacaoNoGoogle> = {
+const OPERATION_BY_METHOD: Record<PendingWrite["method"], OperacaoNoGoogle> = {
   POST: "criar",
   PATCH: "atualizar",
   DELETE: "apagar",
 };
 
-/** A frase de versão vencida — a ÚNICA em que repetir é o conserto certo. */
-const MENSAGEM_DA_VERSAO_ATUAL =
+const CURRENT_VERSION_MESSAGE =
   "The appointment changed. Sync will reread the current version.";
 
-/** A agenda de destino que o CRM marcou `available=false` (#4448). */
-const MENSAGEM_DA_AGENDA_INDISPONIVEL =
+const UNAVAILABLE_CALENDAR_MESSAGE =
   'The destination calendar no longer appears in the Google account. Sync resumes on its own if it reappears; to speed it up, use "Refresh list and sync" in the calendar settings.';
 
-/** Guarda que não é de versão: repetir não muda o resultado. */
-const MENSAGEM_DO_ERRO_PERMANENTE =
+const PERMANENT_ERROR_MESSAGE =
   "Sync stopped and won't resume on its own. Review the appointment and the connection in the settings.";
 
-/**
- * O SQLSTATE de um erro de banco, quando há um. `PT409` é versão vencida (o
- * único caso em que reler resolve);
- */
-function codigoDoBanco(erro: unknown): string | null {
-  if (!(erro instanceof Error)) return null;
-  // Falha de transporte do PostgREST chega com `code: ""`, e o `googleRpc` copia
-  // a chave mesmo quando ela é `undefined`: nenhum dos dois é SQLSTATE.
-  const codigo = (erro as { code?: unknown }).code;
-  return codigo === undefined || codigo === null || codigo === "" ? null : String(codigo);
+function databaseCode(errorLocal: unknown): string | null {
+  if (!(errorLocal instanceof Error)) return null;
+  const code = (errorLocal as { code?: unknown }).code;
+  return code === undefined || code === null || code === "" ? null : String(code);
 }
 
-/** A frase que o caminho de publicação PERSISTE quando o Google recusa (#950). */
 export function mensagemDaRecusaDePublicacao(
-  erro: unknown,
-  metodo: PendingWrite["method"],
+  errorLocal: unknown,
+  methodLocal: PendingWrite["method"],
 ): string {
-  if (erro instanceof GoogleHttpError) {
-    if (erro.status === 412) return erro.message;
-    return classificarErroDoGoogle(erro, OPERACAO_POR_METODO[metodo]).mensagem;
+  if (errorLocal instanceof GoogleHttpError) {
+    if (errorLocal.status === 412) return errorLocal.message;
+    return classificarErroDoGoogle(errorLocal, OPERATION_BY_METHOD[methodLocal]).mensagem;
   }
-  const codigo = codigoDoBanco(erro);
-  if (codigo === null)
+  const code = databaseCode(errorLocal);
+  if (code === null)
     return "Couldn't sync. Check the connection and try again.";
-  const texto = erro instanceof Error ? erro.message : "";
-  if (codigo === "PT409" || /google_stale|appointment_stale/.test(texto))
-    return MENSAGEM_DA_VERSAO_ATUAL;
-  if (texto.includes("google_connection_unavailable")) return MENSAGEM_DA_AGENDA_INDISPONIVEL;
-  return MENSAGEM_DO_ERRO_PERMANENTE;
+  const text = errorLocal instanceof Error ? errorLocal.message : "";
+  if (code === "PT409" || /google_stale|appointment_stale/.test(text))
+    return CURRENT_VERSION_MESSAGE;
+  if (text.includes("google_connection_unavailable")) return UNAVAILABLE_CALENDAR_MESSAGE;
+  return PERMANENT_ERROR_MESSAGE;
 }
 
-/** E-mail da ficha do contato, para o convite do Google. */
 export async function emailDoContato(
   db: SupabaseClient,
   org: string,
@@ -112,9 +100,9 @@ export async function emailDoContato(
   }
 }
 
-function eventoTemEmail(event: EventoDoGoogle | null | undefined, email: string): boolean {
-  const chave = email.trim().toLowerCase();
-  return (event?.attendees ?? []).some((p) => p.email?.trim().toLowerCase() === chave);
+function eventHasEmail(event: EventoDoGoogle | null | undefined, email: string): boolean {
+  const key = email.trim().toLowerCase();
+  return (event?.attendees ?? []).some((p) => p.email?.trim().toLowerCase() === key);
 }
 
 export async function tokenForConnection(db: SupabaseClient, org: string, connectionId: string) {
@@ -139,10 +127,6 @@ export async function tokenForConnection(db: SupabaseClient, org: string, connec
   return token;
 }
 
-/**
- * O gate de #2063: a reunião nasce aberta SÓ quando a organização ligou a opção
- * (off por padrão) E a conexão tem o escopo opcional.
- */
 export async function decidirEspacoAberto(
   db: SupabaseClient,
   org: string,
@@ -150,9 +134,7 @@ export async function decidirEspacoAberto(
 ): Promise<boolean> {
   if (!connectionId) return false;
   try {
-    // As DUAS leituras vêm no envelope do PostgREST (`{data, error}`), não a
-    // linha crua:
-    const [{ data: orgRow, error: erroOrg }, { data: connRow, error: erroConexao }] = await Promise.all([
+    const [{ data: orgRow, error: organizationError }, { data: connRow, error: connectionError }] = await Promise.all([
       db.from("organizations").select("settings").eq("id", org).maybeSingle(),
       db
         .from("calendar_connections")
@@ -161,10 +143,10 @@ export async function decidirEspacoAberto(
         .eq("id", connectionId)
         .maybeSingle(),
     ]);
-    if (erroOrg || erroConexao) return false;
-    const ligada = meetAbertoLigado((orgRow as { settings?: unknown } | null)?.settings);
-    const escopos = (connRow as { scopes?: string[] | null } | null)?.scopes ?? [];
-    return deveCriarEspacoAberto({ ligada }, escopos);
+    if (organizationError || connectionError) return false;
+    const enabled = meetAbertoLigado((orgRow as { settings?: unknown } | null)?.settings);
+    const scopes = (connRow as { scopes?: string[] | null } | null)?.scopes ?? [];
+    return deveCriarEspacoAberto({ ligada: enabled }, scopes);
   } catch {
     return false;
   }
@@ -193,8 +175,6 @@ export async function reconcileAppointment(
     "terminal" in raw &&
     (raw.terminal === "redacted" ||
       raw.terminal === "not_configured" ||
-      // O claim recusou porque a agenda de destino está indisponível (#4448):
-      // o compromisso já está estacionado em `infinity` e com o motivo gravado.
       raw.terminal === "calendar_unavailable")
   )
     return "terminal";
@@ -212,27 +192,20 @@ export async function reconcileAppointment(
     a = appointmentSnapshotSchema.parse(saved);
     return true;
   };
-  // Qual método estava em voo quando o Google recusou. O `catch` está FORA do
-  // `send`, então o parâmetro dele não alcança a frase persistida — e o método …
   let metodoEmVoo: PendingWrite["method"] = "PATCH";
   try {
     if (!a.google_event_id && a.status === "cancelled") {
       await commit({ ack: true });
       return "processed";
     }
-    const contato = await emailDoContato(db, org, a.contact_id);
-    /** OS DOIS ACRÉSCIMOS DO #4006, resolvidos ANTES da projeção local. */
-    const convidadosDaEquipe = await emailsDosConvidadosDaEquipe(db, org, a.team_guest_user_ids);
-    const blocoDoNegocio = await blocoDoNegocioDoEvento(db, org, a);
-    /**
-     * O compromisso com o que é resolvido aqui (não é coluna): a lista de
-     * convidados já com e-mail, os ids que vão para `deskcomm_guests` e o bloco …
-     */
-    const comEquipe = <T extends object>(x: T) => ({
+    const contact = await emailDoContato(db, org, a.contact_id);
+    const teamGuests = await emailsDosConvidadosDaEquipe(db, org, a.team_guest_user_ids);
+    const dealBlock = await blocoDoNegocioDoEvento(db, org, a);
+    const withTeam = <T extends object>(x: T) => ({
       ...x,
-      convidados_da_equipe: convidadosDaEquipe,
+      convidados_da_equipe: teamGuests,
       convidados_equipe_ids: a.team_guest_user_ids,
-      contexto_do_negocio: blocoDoNegocio,
+      contexto_do_negocio: dealBlock,
     });
     if (!a.google_connection_id || !a.google_calendar_id || !a.google_event_id)
       throw new Error("Old publication without a complete identity. Review the connection.");
@@ -248,17 +221,12 @@ export async function reconcileAppointment(
       a = appointmentSnapshotSchema.parse(await call("meet", { result: { ...observation, etag } }));
       meetingObserved = true;
     };
-    /**
-     * O espaço aberto do Meet (#2063): cria o espaço pela API do Meet e grava o
-     * link como `ready`.
-     */
-    const criarEspacoAberto = async (): Promise<boolean> => {
+    const createOpenSlot = async (): Promise<boolean> => {
       try {
         const { meetingUri } = await api.criarEspacoAberto();
         await saveMeeting({ state: "ready", received: true, url: meetingUri, error: null });
         return true;
       } catch (e) {
-        // Só o status: o corpo da recusa do Google não vai nem para o log.
         logger.warn("[meet-aberto] a API do Meet recusou; o evento nasce com o Meet do Calendar", {
           organization_id: org,
           appointment_id: id,
@@ -267,39 +235,24 @@ export async function reconcileAppointment(
         return false;
       }
     };
-    /** Se o espaço aberto nasceu nesta passada, o corpo ainda vai sair dele. */
-    let espacoAbertoAgora = false;
-    /**
-     * O marcador PERSISTENTE do espaço aberto (#2063, caminho 2 do review de
-     * 08/10): o `location` que mandamos ao Google é o link do espaço aberto.
-     */
-    const espacoAbertoPublicado = () =>
+    let openSlotNow = false;
+    const publishedOpenSlot = () =>
       Boolean(a.meeting_url?.trim() && base?.local.location === hash(a.meeting_url));
     let base = a.google_base_projection;
-    /**
-     * O outro momento do MESMO marcador: o link do espaço aberto que AINDA
-     * PRECISA ENTRAR (#2063 — o caso que o review de 09/10 mediu com um 503).
-     */
-    const espacoAbertoNaIntencao = Boolean(
+    const openSlotInIntent = Boolean(
       a.meeting_url?.trim() &&
         a.google_pending_write &&
         "operation_id" in a.google_pending_write &&
         a.google_pending_write.desired.outbound.location === hash(a.meeting_url),
     );
-    /** O marcador de leitura, único: publicado OU ainda em voo com o link. */
-    const espacoAberto = () => espacoAbertoPublicado() || espacoAbertoNaIntencao;
-    let local = localProjection(comEquipe({ ...a, meet_aberto: espacoAberto() }));
-    // Listagem é sinal de mudança, não versão para um PATCH: GET exato revalida.
+    const openSlot = () => publishedOpenSlot() || openSlotInIntent;
+    let local = localProjection(withTeam({ ...a, meet_aberto: openSlot() }));
     const event = await api.get(a.google_calendar_id, a.google_event_id);
     const linked = event?.extendedProperties?.private;
     const association =
       linked?.[`${PREFIXO_PROPRIEDADE}_org`] === org &&
       linked?.[`${PREFIXO_PROPRIEDADE}_appointment`] === id;
-    /**
-     * Quem ERA convidado da equipe e não fica (#4006). O evento guarda os ids
-     * publicados em `deskcomm_guests`;
-     */
-    const quemSaiu = association
+    const whoLeft = association
       ? await emailsDeQuemSaiuDoEvento(
           db,
           org,
@@ -307,14 +260,10 @@ export async function reconcileAppointment(
           a.team_guest_user_ids,
         )
       : [];
-    /**
-     * Os e-mails que NÓS gerenciamos no evento, a lista que o `attendees` filtra.
-     * Quem saiu entra aqui:
-     */
-    const convidadosGerenciados = () => [
+    const managedGuests = () => [
       a.guest_email,
-      ...convidadosDaEquipe.map((g) => g.email),
-      ...quemSaiu,
+      ...teamGuests.map((g) => g.email),
+      ...whoLeft,
     ];
     const wasPublished = base !== null;
     const conflict = async (
@@ -349,10 +298,8 @@ export async function reconcileAppointment(
       await conflict("series", null);
       return "processed";
     }
-    let remote = event ? remoteProjection(event, local, base, convidadosGerenciados()) : null;
+    let remote = event ? remoteProjection(event, local, base, managedGuests()) : null;
     if (a.google_conflict?.reason === "series" && event && remote) {
-      // As guardas acima provaram que o recurso é novamente único e válido.
-      // Refaça as três vias; não reconheça a intenção nem desfaça o domínio aqui.
       await commit({ conflict: null, etag: event.etag ?? null });
     }
 
@@ -375,9 +322,7 @@ export async function reconcileAppointment(
 
     if (a.google_pending_write && "operation_id" in a.google_pending_write) {
       const pending = a.google_pending_write;
-      // Observe a escrita no contexto capturado (A → B), antes de comparar
-      // a intenção atual (C). O checkpoint histórico não reconhece C.
-      const historical = event ? remoteProjection(event, pending.desired, base, convidadosGerenciados()) : null;
+      const historical = event ? remoteProjection(event, pending.desired, base, managedGuests()) : null;
       const reached =
         pending.method === "DELETE"
           ? !event || event.status === "cancelled"
@@ -405,8 +350,6 @@ export async function reconcileAppointment(
         (pending.method === "POST" && !event) ||
         (event?.etag && event.etag === pending.etag)
       ) {
-        // Não prova que a chamada antiga parou: repetir segue MESMO ID/etag.
-        // O servidor remoto cerca PATCH/DELETE; insert duplicado força GET.
         await commit({
           clear_pending: true,
           operation_id: pending.operation_id,
@@ -419,16 +362,13 @@ export async function reconcileAppointment(
         remote &&
         compare(base, local, remote).kind !== "conflict"
       ) {
-        // Mudança de etag só em grupo não tocado/RSVP: a comparação ainda
-        // permite publicar. O etag novo cerca qualquer request antigo em voo.
         await commit({ clear_pending: true, operation_id: pending.operation_id });
       } else {
         await conflict("shared", remote);
         return "processed";
       }
     }
-    // Uma escrita histórica reconhecida pode mudar quem é o convidado gerido.
-    remote = event ? remoteProjection(event, local, base, convidadosGerenciados()) : null;
+    remote = event ? remoteProjection(event, local, base, managedGuests()) : null;
     if (a.google_conflict) {
       const conflictState = a.google_conflict;
       const resolution = conflictState.resolution;
@@ -460,7 +400,7 @@ export async function reconcileAppointment(
           return "processed";
         }
         const next = checkpoint(base, local, remote, [], true);
-        const antes = a;
+        const before = a;
         const accepted = await commit({
           base: next,
           remote: remote.shared,
@@ -471,7 +411,7 @@ export async function reconcileAppointment(
           ack: groups.every((g) => next.local[g] === local.outbound[g]),
         });
         if (!accepted) await conflict("overlap", remote);
-        else await emitirMudancaVindaDoGoogle(db, org, antes, a);
+        else await emitirMudancaVindaDoGoogle(db, org, before, a);
         return "processed";
       }
       if (resolution.choice === "preserve_remote") {
@@ -492,7 +432,6 @@ export async function reconcileAppointment(
           await conflict("missing", remote);
           return "processed";
         }
-        // A decisão explícita reconhece a versão relida só para esta intenção.
         const next = structuredClone(base);
         next.shared = remote.shared;
         for (const group of conflictState.groups) {
@@ -502,7 +441,7 @@ export async function reconcileAppointment(
         await commit({ base: next, conflict: null, clear_pending: true, etag: event.etag });
       }
     }
-    local = localProjection(comEquipe({ ...a, meet_aberto: espacoAberto() }));
+    local = localProjection(withTeam({ ...a, meet_aberto: openSlot() }));
     base = a.google_base_projection;
     if (!event) {
       if (wasPublished) {
@@ -517,13 +456,13 @@ export async function reconcileAppointment(
         await send(
           "POST",
           paraEventoDoGoogle(
-            comEquipe({
+            withTeam({
               ...a,
               participantes: participantesDoAgendamento({
-                contactEmail: contato?.email,
-                contactName: contato?.nome,
+                contactEmail: contact?.email,
+                contactName: contact?.nome,
                 guestEmail: a.guest_email,
-                teamGuests: convidadosDaEquipe,
+                teamGuests: teamGuests,
               }),
             }),
           ) as unknown as Record<string, unknown>,
@@ -535,11 +474,9 @@ export async function reconcileAppointment(
       }
     }
     if (!remote) throw new Error("Event without a valid projection.");
-    // O e-mail da ficha vai junto de uma alteração, nunca sozinho — ver
-    // `comConviteDaFicha` (decisão do dono, doc 36:
     const decision = comConviteDaFicha(compare(base, local, remote), {
-      temEmail: Boolean(contato?.email),
-      eventoJaTemOEmail: Boolean(contato?.email && event && eventoTemEmail(event, contato.email)),
+      temEmail: Boolean(contact?.email),
+      eventoJaTemOEmail: Boolean(contact?.email && event && eventHasEmail(event, contact.email)),
       cancelado: event?.status === "cancelled" || a.status === "cancelled",
     });
     if (decision.kind === "conflict") {
@@ -552,7 +489,7 @@ export async function reconcileAppointment(
         return "processed";
       }
       const next = checkpoint(base, local, remote, [], true);
-      const antes = a;
+      const before = a;
       const accepted = await commit({
         base: next,
         remote: remote.shared,
@@ -561,9 +498,7 @@ export async function reconcileAppointment(
         ack: groups.every((g) => next.local[g] === local.outbound[g]),
       });
       if (!accepted) await conflict("overlap", remote);
-      // A remarcação ou o cancelamento feito NO GOOGLE vira o mesmo evento que
-      // a tela emite — sem isto, o aviso e as automações não sabiam dela.
-      else await emitirMudancaVindaDoGoogle(db, org, antes, a);
+      else await emitirMudancaVindaDoGoogle(db, org, before, a);
       return "processed";
     }
     if (
@@ -607,16 +542,16 @@ export async function reconcileAppointment(
       local.shared.cancelled
         ? undefined
         : delta(
-            comEquipe({
+            withTeam({
               ...a,
-              contact_email: contato?.email ?? null,
-              contact_nome: contato?.nome ?? null,
+              contact_email: contact?.email ?? null,
+              contact_nome: contact?.nome ?? null,
             }),
             event,
             base,
             decision.groups,
             decision.shared,
-            { convidadosAnteriores: quemSaiu },
+            { convidadosAnteriores: whoLeft },
           ),
       event.etag ?? null,
       decision.groups,
@@ -632,8 +567,7 @@ export async function reconcileAppointment(
       shared: boolean,
     ) {
       let conferenceRequestId: string | undefined;
-      // O grupo `location` pode entrar AQUI, depois da decisão:
-      let campos = fields;
+      let fieldsLocal = fields;
       if (
         method !== "DELETE" &&
         a.meeting_state === "pending" &&
@@ -649,11 +583,9 @@ export async function reconcileAppointment(
             error: a.meeting_allowed_types === null ? "unknown" : "unsupported",
           });
         } else {
-          // #2063 — o espaço aberto SÓ quando a organização ligou a opção E a
-          // conexão tem o escopo opcional;
-          espacoAbertoAgora =
-            (await decidirEspacoAberto(db, org, a.google_connection_id)) && (await criarEspacoAberto());
-          if (!espacoAbertoAgora) {
+          openSlotNow =
+            (await decidirEspacoAberto(db, org, a.google_connection_id)) && (await createOpenSlot());
+          if (!openSlotNow) {
             conferenceRequestId = a.meeting_request_id;
             body = {
               ...body,
@@ -667,45 +599,41 @@ export async function reconcileAppointment(
           }
         }
       }
-      if (method !== "DELETE" && (espacoAbertoAgora || espacoAbertoNaIntencao)) {
-        // O espaço nasceu ANTES do envio — ou a escrita que levava o link foi
-        // recusada e a intenção dela sobreviveu (`espacoAbertoNaIntencao`) …
-        local = localProjection(comEquipe({ ...a, meet_aberto: true }));
+      if (method !== "DELETE" && (openSlotNow || openSlotInIntent)) {
+        local = localProjection(withTeam({ ...a, meet_aberto: true }));
         if (method === "POST") {
           body = paraEventoDoGoogle(
-            comEquipe({
+            withTeam({
               ...a,
               meet_aberto: true,
               participantes: participantesDoAgendamento({
-                contactEmail: contato?.email,
-                contactName: contato?.nome,
+                contactEmail: contact?.email,
+                contactName: contact?.nome,
                 guestEmail: a.guest_email,
-                teamGuests: convidadosDaEquipe,
+                teamGuests: teamGuests,
               }),
             }),
           ) as unknown as Record<string, unknown>;
         } else if (method === "PATCH") {
-          campos = [...new Set([...campos, "location" as const])];
+          fieldsLocal = [...new Set([...fieldsLocal, "location" as const])];
           body = delta(
-            comEquipe({
+            withTeam({
               ...a,
               meet_aberto: true,
-              contact_email: contato?.email ?? null,
-              contact_nome: contato?.nome ?? null,
+              contact_email: contact?.email ?? null,
+              contact_nome: contact?.nome ?? null,
             }),
             event!,
             base,
-            campos,
+            fieldsLocal,
             shared,
-            { convidadosAnteriores: quemSaiu },
+            { convidadosAnteriores: whoLeft },
           );
         }
       }
-      // Se só faltava conferência e a capacidade foi recusada, nenhum PATCH vazio.
-      if (method === "PATCH" && !shared && !campos.length && !conferenceRequestId) return;
-      /** QUANDO NÃO SE MANDA E-MAIL A NINGUÉM (#4006). */
-      const soDescricao =
-        method === "PATCH" && !shared && campos.length > 0 && campos.every((c) => c === "description");
+      if (method === "PATCH" && !shared && !fieldsLocal.length && !conferenceRequestId) return;
+      const onlyDescription =
+        method === "PATCH" && !shared && fieldsLocal.length > 0 && fieldsLocal.every((c) => c === "description");
       const pending: PendingWrite = {
         ...(conferenceRequestId ? { conference_request_id: conferenceRequestId } : {}),
         operation_id: randomUUID(),
@@ -714,13 +642,11 @@ export async function reconcileAppointment(
         revision: a.revision,
         local_revision: a.google_local_revision,
         desired: local,
-        groups: campos,
+        groups: fieldsLocal,
         shared,
       };
       await call("prepare", { operation: pending });
-      // Imediatamente antes do efeito: mesma aquisição/revisão e membership.
       await call("renew");
-      // O método que está em voo — é ele que a frase da recusa vai usar.
       metodoEmVoo = method;
       const response = await api.write(
         a.google_calendar_id!,
@@ -728,17 +654,17 @@ export async function reconcileAppointment(
         method,
         body,
         etag,
-        soDescricao ? "none" : "all",
+        onlyDescription ? "none" : "all",
       );
       const observed = response
-        ? remoteProjection(response, local, base, convidadosGerenciados())
+        ? remoteProjection(response, local, base, managedGuests())
         : { ...local, shared: { ...local.shared, cancelled: true } };
       await commit({
-        base: checkpoint(base, local, observed, campos, shared),
+        base: checkpoint(base, local, observed, fieldsLocal, shared),
         etag: response?.etag ?? null,
         operation_id: pending.operation_id,
         clear_pending: true,
-        ack: shared || campos.length > 0,
+        ack: shared || fieldsLocal.length > 0,
       });
       if (conferenceRequestId && response && a.status !== "cancelled") {
         const observation = observeMeeting(response, conferenceRequestId) ?? {
@@ -751,8 +677,6 @@ export async function reconcileAppointment(
       }
     }
   } catch (e) {
-    // Nunca persistir corpo remoto, e-mail ou payload no erro exibido: a frase
-    // sai dos identificadores da recusa, nunca do texto livre do Google.
     const message = mensagemDaRecusaDePublicacao(e, metodoEmVoo);
     try {
       await call("error", { message });

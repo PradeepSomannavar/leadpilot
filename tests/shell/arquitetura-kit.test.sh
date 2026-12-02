@@ -7,24 +7,24 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/bin"
 
-# `uname` é o único sinal que a guarda lê. Os outros três são sentinelas: se o
-# `_common.sh` chamar docker, curl ou git antes de a guarda recusar, fica rastro
-# e o teste reprova mesmo que a mensagem final pareça correta.
+# `uname` is the only signal the guard reads. The other three are
+# sentinels: if `_common.sh` calls docker, curl or git before the guard refuses,
+# there is a trace and the test fails even if the final message appears correct.
 #
-# O alcance é o `_common.sh`, não o install.sh/update.sh reais. Os chamadores
-# abaixo são wrappers mínimos que só carregam o `_common.sh` com o NOME do
-# script, que é o que a guarda confere. O install.sh real já chama docker e git
-# (conferência de dependências e, se preciso, o clone) antes de carregar o
-# `_common.sh`, e isso fica fora desta prova; o que ela mede é que a recusa vem
-# antes de qualquer trabalho feito pelo próprio `_common.sh`.
+# The range is the `_common.sh`, not the actual install.sh/update.sh. The
+# callers below are minimal wrappers that just load `_common.sh` with the
+# script NAME, which is what the guard checks. The real install.sh already
+# calls docker and git (dependency check and, if necessary, the clone)
+# before loading `_common.sh`, and this is left out of this test; what it
+# measures is that the refusal comes before any work done by `_common.sh` himself.
 #
-# ⚠️ ESTE ARQUIVO MEDE A INSTALAÇÃO **NOVA** (#1042) — e nova é o diretório de
-# trabalho do teste: rodado de `$TMP`, que não tem compose nem `.env`, é
-# exatamente o estado em que o install.sh chega ao `source _common.sh` logo após
-# clonar (ele escreve o `.env` só depois). A instalação que JÁ EXISTE, em que a
-# recusa vira aviso para o script alcançar a recuperação por build local
-# (#1060/#1143), tem prova própria e de ponta a ponta em
-# `tests/shell/guarda-arm-nao-mata-a-recuperacao.test.sh` (#1266).
+# ⚠️ THIS FILE MEASURES THE **NEW** INSTALLATION (#1042) — and new is the
+# test working directory: run from `$TMP`, which has neither compose nor
+# `.env`, it is exactly the state in which install.sh arrives at `source
+# _common.sh` right after cloning (it writes `.env` only later). The
+# installation that ALREADY EXISTS, in which refusal becomes a warning for the
+# script to achieve recovery by local build (#1060/#1143), has its own
+# end-to-end proof in `tests/shell/guarda-arm-nao-mata-a-recuperacao.test.sh` (#1266).
 cat > "$TMP/bin/uname" <<'SH'
 #!/usr/bin/env bash
 if [ "${1:-}" = "-m" ]; then
@@ -56,13 +56,13 @@ printf 'DEPOIS_DA_GUARDA\n'
 SH
   chmod +x "$wrapper"
 
-  # O `cd "$TMP"` é o que mantém esta prova medindo a INSTALAÇÃO NOVA. A guarda
-  # do #1266 decide por o que existe no disco (compose + `.env`), e o
-  # diretório de onde o `pnpm test:shell` roda é o clone — que tem o
-  # `docker-compose.prod.yml`. Sem este `cd`, o teste passaria a medir a
-  # instalação existente de quem tem o clone na mão, viraria vermelho com a
-  # mudança do #1266 e, pior, o conserto poderia voltar a ser "verde" por rodar
-  # no diretório errado. `$TMP` não tem nenhum dos dois.
+  # The `cd "$TMP"` is what maintains this test by measuring the NEW INSTALLATION. The guard
+  # of #1266 decides what exists on the disk (compose + `.env`), and
+  # the directory where `pnpm test:shell` runs is the clone — which has
+  # `docker-compose.prod.yml`. Without this `cd`, the test would measure
+  # the existing installation of whoever has the clone in hand, it would
+  # turn red with the change of #1266 and, worse, the fix could return
+  # to "verde" due to running in the wrong directory. `$TMP` has neither.
   if out="$(cd "$TMP" && env FAKE_ARCH="$arch" PATH="$TMP/bin:$PATH" bash "$wrapper" 2>&1)"; then rc=0; else rc=$?; fi
   printf '%s\n' "$rc" > "$TMP/rc-$nome-$arch"
   printf '%s' "$out" > "$TMP/out-$nome-$arch"
@@ -96,8 +96,8 @@ for cmd in docker curl git; do
   fi
 done
 
-# Contrapeso: ARM64 agora atravessa a guarda sem consultar Docker nem tentar
-# construir imagem na VPS; a seleção de WAHA fica a cargo do instalador.
+# Counterweight: ARM64 now crosses the guard without consulting Docker or trying to
+# build an image on the VPS; the selection of WAHA is the responsibility of the installer.
 for arch in aarch64 arm64; do
   rodar_como install.sh "$arch"
   rc="$(cat "$TMP/rc-install.sh-$arch")"
@@ -125,7 +125,7 @@ else
   printf '✓ x86_64 mantém o WAHA NOWEB pinado atual\n'
 fi
 
-# Contrapeso: a guarda não pode transformar o requisito amd64 numa recusa geral.
+# Counterbalance: the guard cannot turn the amd64 requirement into a blanket refusal.
 rodar_como update.sh x86_64
 rc="$(cat "$TMP/rc-update.sh-x86_64")"
 out="$(cat "$TMP/out-update.sh-x86_64")"

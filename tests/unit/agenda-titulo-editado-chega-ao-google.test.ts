@@ -10,7 +10,7 @@ import {
   remoteProjection,
 } from "@/lib/agenda/google/sync-model";
 
-const AGENDAMENTO: AgendamentoParaGoogle & { guest_email: string | null } = {
+const APPOINTMENT: AgendamentoParaGoogle & { guest_email: string | null } = {
   id: "a1",
   organization_id: "o1",
   title: "Avaliação inicial",
@@ -22,48 +22,48 @@ const AGENDAMENTO: AgendamentoParaGoogle & { guest_email: string | null } = {
   guest_email: null,
 };
 
-/** O evento remoto como o Google o devolve — mesma projeção da linha acima. */
-const eventoRemoto = {
+
+const eventRemoto = {
   id: "remote-1",
-  summary: AGENDAMENTO.title,
-  start: { dateTime: AGENDAMENTO.starts_at, timeZone: AGENDAMENTO.time_zone },
-  end: { dateTime: AGENDAMENTO.ends_at },
+  summary: APPOINTMENT.title,
+  start: { dateTime: APPOINTMENT.starts_at, timeZone: APPOINTMENT.time_zone },
+  end: { dateTime: APPOINTMENT.ends_at },
 };
 
-/** O checkpoint de uma sincronização anterior, já convergida nos quatro grupos. */
-const localInicial = localProjection(AGENDAMENTO);
-const remotoInicial = remoteProjection(eventoRemoto, localInicial, null);
-const base = checkpoint(null, localInicial, remotoInicial, ["title", "description", "location", "guest"], true);
 
-describe("título editado no CRM vira `publish` do grupo `title` (#3776)", () => {
-  it("o hash do título muda quando o título muda — e o checkpoint guarda o ANTIGO", () => {
-    const editado = localProjection({ ...AGENDAMENTO, title: "Consulta de retorno" });
+const localInitial = localProjection(APPOINTMENT);
+const remotoInitial = remoteProjection(eventRemoto, localInitial, null);
+const base = checkpoint(null, localInitial, remotoInitial, ["title", "description", "location", "guest"], true);
 
-    expect(editado.outbound.title).toBe(hash("Consulta de retorno"));
-    expect(editado.outbound.title).not.toBe(base.local.title);
-    // O checkpoint é hash, não texto: o nome do compromisso não vaza para lá.
+describe("title edited in CRM becomes `publish` of group `title` (#3776)", () => {
+  it("the title hash changes when the title changes — and the checkpoint keeps the OLD", () => {
+    const edited = localProjection({ ...APPOINTMENT, title: "Consulta de retorno" });
+
+    expect(edited.outbound.title).toBe(hash("Consulta de retorno"));
+    expect(edited.outbound.title).not.toBe(base.local.title);
+
     expect(JSON.stringify(base)).not.toContain("Avaliação inicial");
   });
 
-  it("a reconciliação diz `publish` com o grupo `title` sujo", () => {
-    const editado = localProjection({ ...AGENDAMENTO, title: "Consulta de retorno" });
-    // O remoto não mudou: ele continua com o nome antigo.
-    const remoto = remoteProjection(eventoRemoto, editado, base);
+  it("reconciliation says `publish` with group `title` dirty", () => {
+    const edited = localProjection({ ...APPOINTMENT, title: "Consulta de retorno" });
 
-    const decisao = compare(base, editado, remoto);
+    const remoto = remoteProjection(eventRemoto, edited, base);
+
+    const decisao = compare(base, edited, remoto);
 
     expect(decisao.kind).toBe("publish");
     expect(decisao.groups).toContain("title");
   });
 
-  it("o PATCH que vai ao Google leva o `summary` NOVO — não um ACK vazio", () => {
-    const editado = localProjection({ ...AGENDAMENTO, title: "Consulta de retorno" });
-    const remoto = remoteProjection(eventoRemoto, editado, base);
-    const decisao = compare(base, editado, remoto);
+  it("the PATCH that goes to Google takes the NEW `summary` — not an empty ACK", () => {
+    const edited = localProjection({ ...APPOINTMENT, title: "Consulta de retorno" });
+    const remoto = remoteProjection(eventRemoto, edited, base);
+    const decisao = compare(base, edited, remoto);
 
     const patch = delta(
-      { ...AGENDAMENTO, title: "Consulta de retorno" },
-      eventoRemoto,
+      { ...APPOINTMENT, title: "Consulta de retorno" },
+      eventRemoto,
       base,
       decisao.groups,
       decisao.shared,
@@ -72,9 +72,9 @@ describe("título editado no CRM vira `publish` do grupo `title` (#3776)", () =>
     expect(patch.summary).toBe("Consulta de retorno");
   });
 
-  it("título igual ao da última sincronização não gera escrita", () => {
-    const remoto = remoteProjection(eventoRemoto, localInicial, base);
+  it("title equal to the last synchronization does not generate writing", () => {
+    const remoto = remoteProjection(eventRemoto, localInitial, base);
 
-    expect(compare(base, localInicial, remoto).kind).toBe("converged");
+    expect(compare(base, localInitial, remoto).kind).toBe("converged");
   });
 });

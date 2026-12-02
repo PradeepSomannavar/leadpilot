@@ -9,25 +9,24 @@ import { autorNaTela, mudadoPorAgente } from "@/lib/operacao/autoria";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
-/** Quem mexeu nesta configuração por último — ao lado do estado que ele mudou. */
 export function SeloDeAutoria({
   kind,
-  em,
+  em: inLocal,
   className,
 }: {
   kind: string | null;
   em: string | null;
   className?: string;
 }) {
-  const localeDaData = useLocaleDeData();
+  const localeOfData = useLocaleDeData();
   const t = useT();
-  const texto = autorNaTela(kind);
-  if (!texto) return null;
+  const text = autorNaTela(kind);
+  if (!text) return null;
 
-  const doAgente = mudadoPorAgente(kind);
-  const Icone = doAgente ? Robot : Gear;
-  const quando = em
-    ? ` ${formatDistanceToNowStrict(new Date(em), { addSuffix: true, locale: localeDaData })}`
+  const ofAgent = mudadoPorAgente(kind);
+  const Icon = ofAgent ? Robot : Gear;
+  const when = inLocal
+    ? ` ${formatDistanceToNowStrict(new Date(inLocal), { addSuffix: true, locale: localeOfData })}`
     : "";
 
   return (
@@ -35,16 +34,16 @@ export function SeloDeAutoria({
       href="/app/audit"
       className={cn(
         "inline-flex w-fit items-center gap-1 rounded-sm text-xs underline-offset-2 hover:underline",
-        doAgente ? "font-medium text-accent" : "text-muted-foreground",
+        ofAgent ? "font-medium text-accent" : "text-muted-foreground",
         className,
       )}
       data-autoria={kind ?? "desconhecida"}
       title={t("View what changed in the history")}
     >
-      <Icone className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
       <span>
-        {t(texto)}
-        {quando} {t("— view what changed")}
+        {t(text)}
+        {when} {t("— view what changed")}
       </span>
     </Link>
   );

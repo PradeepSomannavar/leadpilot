@@ -6,7 +6,7 @@ const h = vi.hoisted(() => ({
   criarLead: vi.fn(),
 }));
 
-const FONTE = {
+const SOURCE = {
   id: "fonte-1",
   name: "Formulário do site",
   organization_id: "org-1",
@@ -23,12 +23,12 @@ const FONTE = {
   authorize_ai_on_capture: false,
 };
 
-/** Cadeia do PostgREST que aceita qualquer método e resolve vazio — só a fonte é lida de verdade. */
-function cadeia(tabela: string): unknown {
-  const resultado = { data: tabela === "webhook_sources" ? FONTE : null, error: null };
+
+function chain(table: string): unknown {
+  const result = { data: table === "webhook_sources" ? SOURCE : null, error: null };
   const proxy: unknown = new Proxy(() => undefined, {
-    get(_alvo, prop) {
-      if (prop === "then") return (ok: (v: unknown) => unknown) => ok(resultado);
+    get(target, prop) {
+      if (prop === "then") return (ok: (v: unknown) => unknown) => ok(result);
       return () => proxy;
     },
   });
@@ -36,7 +36,7 @@ function cadeia(tabela: string): unknown {
 }
 
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({ from: (t: string) => cadeia(t), rpc: async () => ({ data: null, error: null }) }),
+  createAdminClient: () => ({ from: (t: string) => chain(t), rpc: async () => ({ data: null, error: null }) }),
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
@@ -51,10 +51,10 @@ import { POST } from "@/app/api/v1/webhooks/in/[token]/route";
 
 const TOKEN = "token-da-fonte-0001";
 
-async function enviar(corpo: Record<string, unknown>): Promise<Response | Error> {
+async function send(body: Record<string, unknown>): Promise<Response | Error> {
   const req = new NextRequest(`http://localhost/api/v1/webhooks/in/${TOKEN}`, {
     method: "POST",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
   return POST(req, { params: Promise.resolve({ token: TOKEN }) }).catch((e: Error) => e);
@@ -65,21 +65,21 @@ beforeEach(() => {
   h.criarLead.mockReset().mockRejectedValue(new Error("chegou à criação do negócio"));
 });
 
-describe("pergunta numérica configurada na fonte de formulário", () => {
-  it("resposta que não é número: 422, nenhum negócio e o motivo na tela", async () => {
-    const res = await enviar({ nome: "Dora", telefone: "+5511999990000", quantidade: "12x" });
+describe("numeric question configured in form source", () => {
+  it("response that is not a number: 422, no business and the reason on the screen", async () => {
+    const response = await send({ nome: "Dora", telefone: "+5511999990000", quantidade: "12x" });
 
     expect(h.criarLead, "negócio criado com número inválido").not.toHaveBeenCalled();
-    expect(res).toBeInstanceOf(Response);
-    expect((res as Response).status).toBe(422);
+    expect(response).toBeInstanceOf(Response);
+    expect((response as Response).status).toBe(422);
     expect(h.registrar).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ outcome: "recusado", rejectReason: "campo_numerico_invalido" }),
     );
   });
 
-  it("controle: número e moeda BRL válidos chegam ao negócio já convertidos", async () => {
-    await enviar({ nome: "Dora", telefone: "+5511999990000", quantidade: "3", faturamento: "R$ 1.250,00" });
+  it("control: valid BRL number and currency arrive at the business already converted", async () => {
+    await send({ nome: "Dora", telefone: "+5511999990000", quantidade: "3", faturamento: "R$ 1.250,00" });
 
     expect(h.registrar).not.toHaveBeenCalledWith(
       expect.anything(),

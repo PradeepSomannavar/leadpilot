@@ -1,79 +1,76 @@
-/** O DISJUNTOR DO JEV — para de bater num fornecedor que não está respondendo. */
+
 import type { MotivoDaAusencia } from "./cliente";
 
-/** As falhas da CONTA — ver o cabeçalho. */
-const DA_CONTA: ReadonlySet<MotivoDaAusencia> = new Set([
+
+const FROM_ACCOUNT: ReadonlySet<MotivoDaAusencia> = new Set([
   "credencial_invalida",
   "sem_credito",
   "limite_de_taxa",
   "provedor_sobrecarregado",
 ]);
 
-const FALHAS_PARA_ABRIR = 3;
-const ABERTO_POR_FALHAS_MS = 5 * 60_000;
-const ESPERA_SEM_CABECALHO_MS = 60_000;
-const TETO_DA_ESPERA_MS = 10 * 60_000;
+const FAILURES_TO_OPEN = 3;
+const FAILURE_OPEN_DURATION_MS = 5 * 60_000;
+const WAIT_WITHOUT_HEADER_MS = 60_000;
+const WAIT_CAP_MS = 10 * 60_000;
 
-interface EstadoDoDisjuntor {
+interface CircuitBreakerState {
   falhasSeguidas: number;
   abertoAte: number;
 }
 
-/** A organização, ou a organização numa tarefa. */
+
 export type AlvoDoDisjuntor = string | { organizationId: string; tarefa: string };
 
-// ponytail: um Map por processo. Chave = organização, ou organização+tarefa
-// para a pergunta recusada.
-const estados = new Map<string, EstadoDoDisjuntor>();
 
-function chaves(alvo: AlvoDoDisjuntor): { daOrganizacao: string; daTarefa: string | null } {
-  if (typeof alvo === "string") return { daOrganizacao: alvo, daTarefa: null };
-  return { daOrganizacao: alvo.organizationId, daTarefa: `${alvo.organizationId}:${alvo.tarefa}` };
+
+const states = new Map<string, CircuitBreakerState>();
+
+function keys(target: AlvoDoDisjuntor): { daOrganizacao: string; daTarefa: string | null } {
+  if (typeof target === "string") return { daOrganizacao: target, daTarefa: null };
+  return { daOrganizacao: target.organizationId, daTarefa: `${target.organizationId}:${target.tarefa}` };
 }
 
-function fechado(chave: string | null, agora: number): boolean {
-  const estado = chave === null ? undefined : estados.get(chave);
-  return estado === undefined || agora >= estado.abertoAte;
+function closed(key: string | null, now: number): boolean {
+  const state = key === null ? undefined : states.get(key);
+  return state === undefined || now >= state.abertoAte;
 }
 
-export function podeTentar(alvo: AlvoDoDisjuntor, agora: number = Date.now()): boolean {
-  const { daOrganizacao, daTarefa } = chaves(alvo);
-  return fechado(daOrganizacao, agora) && fechado(daTarefa, agora);
+export function podeTentar(target: AlvoDoDisjuntor, now: number = Date.now()): boolean {
+  const { daOrganizacao: fromOrganization, daTarefa: fromTask } = keys(target);
+  return closed(fromOrganization, now) && closed(fromTask, now);
 }
 
-/**
- * Quantas falhas seguidas o Jev acumula para quem chama — as da conta e as da
- * tarefa, que o sucesso da tarefa zera juntas.
- */
-export function falhasSeguidas(alvo: AlvoDoDisjuntor): number {
-  const { daOrganizacao, daTarefa } = chaves(alvo);
-  return (estados.get(daOrganizacao)?.falhasSeguidas ?? 0) + (daTarefa ? (estados.get(daTarefa)?.falhasSeguidas ?? 0) : 0);
+
+export function falhasSeguidas(target: AlvoDoDisjuntor): number {
+  const { daOrganizacao: fromOrganization, daTarefa: fromTask } = keys(target);
+  return (states.get(fromOrganization)?.falhasSeguidas ?? 0) + (fromTask ? (states.get(fromTask)?.falhasSeguidas ?? 0) : 0);
 }
 
 /** O sucesso prova a conta e a pergunta DESTA tarefa — nunca a de outra. */
-export function registrarSucesso(alvo: AlvoDoDisjuntor): void {
-  const { daOrganizacao, daTarefa } = chaves(alvo);
-  estados.delete(daOrganizacao);
-  if (daTarefa !== null) estados.delete(daTarefa);
+export function registrarSucesso(target: AlvoDoDisjuntor): void {
+  const { daOrganizacao: fromOrganization, daTarefa: fromTask } = keys(target);
+  states.delete(fromOrganization);
+  if (fromTask !== null) states.delete(fromTask);
 }
 
 export function registrarFalha(
-  alvo: AlvoDoDisjuntor,
-  motivo: MotivoDaAusencia,
-  agora: number = Date.now(),
+  target: AlvoDoDisjuntor,
+  reason: MotivoDaAusencia,
+  now: number = Date.now(),
   retryAfterMs?: number,
 ): void {
-  if (motivo === "sem_credencial" || motivo === "disjuntor_aberto") return;
+  if (reason === "sem_credencial" || reason === "disjuntor_aberto") return;
 
-  const { daOrganizacao, daTarefa } = chaves(alvo);
-  const chave = DA_CONTA.has(motivo) || daTarefa === null ? daOrganizacao : daTarefa;
-  const estado = estados.get(chave) ?? { falhasSeguidas: 0, abertoAte: 0 };
-  estado.falhasSeguidas += 1;
+  const { daOrganizacao: fromOrganization, daTarefa: fromTask } = keys(target);
+  const key = FROM_ACCOUNT.has(reason) || fromTask === null ? fromOrganization : fromTask;
+  const state = states.get(key) ?? { falhasSeguidas: 0, abertoAte: 0 };
+  state.falhasSeguidas += 1;
 
-  if (motivo === "limite_de_taxa" || motivo === "provedor_sobrecarregado") {
-    estado.abertoAte = agora + Math.min(retryAfterMs ?? ESPERA_SEM_CABECALHO_MS, TETO_DA_ESPERA_MS);
-  } else if (estado.falhasSeguidas >= FALHAS_PARA_ABRIR) {
-    estado.abertoAte = agora + ABERTO_POR_FALHAS_MS;
+  if (reason === "limite_de_taxa" || reason === "provedor_sobrecarregado") {
+    state.abertoAte = now + Math.min(retryAfterMs ?? WAIT_WITHOUT_HEADER_MS, WAIT_CAP_MS);
+  } else if (state.falhasSeguidas >= FAILURES_TO_OPEN) {
+    state.abertoAte = now + FAILURE_OPEN_DURATION_MS;
   }
-  estados.set(chave, estado);
+  states.set(key, state);
 }

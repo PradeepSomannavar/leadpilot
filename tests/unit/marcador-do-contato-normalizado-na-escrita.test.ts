@@ -8,19 +8,19 @@ import {
   contactPatchSchema,
 } from "@/lib/schemas/contacts";
 
-describe("normalizarTag / normalizarTags (a regra única)", () => {
-  it("caixa mista e espaço nas pontas viram caixa baixa", () => {
+describe("normalizeTag / normalizeTags (the single rule)", () => {
+  it("mixed box and space at the ends become lower case", () => {
     expect(normalizarTag("VIP")).toBe("vip");
     expect(normalizarTag("  Vip  ")).toBe("vip");
     expect(normalizarTag("São Paulo")).toBe("são paulo");
   });
 
-  it("o teto de 40 caracteres vale por marcador, e não pela lista", () => {
+  it("the 40-character ceiling applies per marker, not the list", () => {
     expect(normalizarTag("a".repeat(45))).toBe("a".repeat(40));
     expect(normalizarTags(["b".repeat(45), "curto"])).toEqual(["b".repeat(40), "curto"]);
   });
 
-  it("lista: descarta vazio, não repete e preserva a ordem da primeira aparição", () => {
+  it("list: discards empty, does not repeat and preserves the order of first appearance", () => {
     expect(normalizarTags(["VIP", " vip ", "", "   ", "Suporte", "VIP"])).toEqual([
       "vip",
       "suporte",
@@ -29,58 +29,58 @@ describe("normalizarTag / normalizarTags (a regra única)", () => {
   });
 });
 
-describe("o que a escrita grava é o que o filtro procura (#1224)", () => {
-  it("contactCreateSchema grava o marcador em caixa baixa", () => {
-    const criado = contactCreateSchema.parse({
+describe("what the writing records is what the filter looks for (#1224)", () => {
+  it("contactCreateSchema writes the marker in lower case", () => {
+    const created = contactCreateSchema.parse({
       name: "Cliente Exemplo",
       email: "cliente@exemplo.com",
       tags: ["VIP", " vip ", "Suporte"],
     });
 
-    expect(criado.tags).toEqual(["vip", "suporte"]);
+    expect(created.tags).toEqual(["vip", "suporte"]);
   });
 
-  it("contactPatchSchema grava o marcador em caixa baixa", () => {
+  it("contactPatchSchema writes the marker in lower case", () => {
     expect(contactPatchSchema.parse({ tags: ["VIP"] }).tags).toEqual(["vip"]);
   });
 
-  it("o filtro procura pelo mesmo valor que a ficha gravou", () => {
-    const criado = contactCreateSchema.parse({ tags: ["VIP"] });
-    const filtro = contactListQuerySchema.parse({ tag: "VIP" });
+  it("the filter searches for the same value that the record recorded", () => {
+    const created = contactCreateSchema.parse({ tags: ["VIP"] });
+    const filter = contactListQuerySchema.parse({ tag: "VIP" });
 
-    expect(criado.tags).toEqual([...(filtro.tag ?? [])]);
+    expect(created.tags).toEqual([...(filter.tag ?? [])]);
   });
 });
 
-describe("a importação por CSV normaliza o marcador da planilha", () => {
-  it("caixa mista, espaço nas pontas e repetido entram como um marcador só", () => {
-    const { contato, motivo } = mapLinha(
+describe("CSV import normalizes the spreadsheet marker", () => {
+  it("mixed case, space at the ends and repeated enter as a single marker", () => {
+    const { contato: contact, motivo: reason } = mapLinha(
       ["Cliente Exemplo", "cliente@exemplo.com", "VIP; Suporte |vip"],
       { name: 0, email: 1, tags: 2 },
     );
 
-    expect(motivo).toBeNull();
-    expect(contato.tags).toEqual(["vip", "suporte"]);
+    expect(reason).toBeNull();
+    expect(contact.tags).toEqual(["vip", "suporte"]);
   });
 
-  it("o teto de 20 marcadores da planilha continua valendo", () => {
-    const planilha = Array.from({ length: 25 }, (_, i) => `Marcador ${i}`).join(";");
+  it("the limit of 20 markers on the spreadsheet remains valid", () => {
+    const spreadsheet = Array.from({ length: 25 }, (_, i) => `Marcador ${i}`).join(";");
 
-    const { contato } = mapLinha(
-      ["Cliente Exemplo", "cliente@exemplo.com", planilha],
+    const { contato: contact } = mapLinha(
+      ["Cliente Exemplo", "cliente@exemplo.com", spreadsheet],
       { name: 0, email: 1, tags: 2 },
     );
 
-    expect(contato.tags).toHaveLength(20);
-    expect(contato.tags?.[0]).toBe("marcador 0");
+    expect(contact.tags).toHaveLength(20);
+    expect(contact.tags?.[0]).toBe("marcador 0");
   });
 
-  it("coluna de marcadores vazia não inventa marcador", () => {
-    const { contato } = mapLinha(
+  it("Empty marker column does not create marker", () => {
+    const { contato: contact } = mapLinha(
       ["Cliente Exemplo", "cliente@exemplo.com", "  ; | "],
       { name: 0, email: 1, tags: 2 },
     );
 
-    expect(contato.tags).toBeUndefined();
+    expect(contact.tags).toBeUndefined();
   });
 });

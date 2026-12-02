@@ -16,48 +16,48 @@ const LEAD = {
   contact_id: "contato-1",
   status: "open",
 };
-const ETAPA_HANDOFF = { id: "s-handoff", name: "Chamar Humano" };
-const ETAPA_ORIGEM = { name: "Agendado" };
+const STAGE_HANDOFF = { id: "s-handoff", name: "Chamar Humano" };
+const STAGE_ORIGIN = { name: "Agendado" };
 
-interface Resposta {
+interface Answer {
   data: unknown;
   error: { message: string } | null;
 }
-interface Cenario {
-  /** Os `update` em `crm_leads`, na ordem (#3461: a posição de entrada). */
+interface Scenario {
+
   escritas?: unknown[];
-  /** O primeiro card da etapa de destino, lido para pôr o que chega no topo. */
-  topo?: Resposta;
-  lead: Resposta;
-  etapaDestino: Resposta;
-  update: Resposta;
+
+  topo?: Answer;
+  lead: Answer;
+  etapaDestino: Answer;
+  update: Answer;
   rpcError?: { message: string } | null;
-  etapaPorSlug?: (slug: string) => Resposta;
-  /** O `crm_pipelines.settings` que a régua de campos obrigatórios lê (#1536). */
-  funil?: Resposta;
+  etapaPorSlug?: (slug: string) => Answer;
+
+  funil?: Answer;
 }
 
-function cenario(over: Partial<Cenario> = {}): Cenario {
+function scenario(over: Partial<Scenario> = {}): Scenario {
   return {
     lead: { data: LEAD, error: null },
-    etapaDestino: { data: ETAPA_HANDOFF, error: null },
+    etapaDestino: { data: STAGE_HANDOFF, error: null },
     update: { data: [{ id: LEAD.id }], error: null },
     ...over,
   };
 }
 
-interface ChamadaRpc {
+interface CallRpc {
   fn: string;
   args: Record<string, unknown>;
 }
 
-function fakeAdmin(c: Cenario, rpcs: ChamadaRpc[] = []) {
+function fakeAdmin(c: Scenario, rpcs: CallRpc[] = []) {
   return {
     rpc(fn: string, args: Record<string, unknown>) {
       rpcs.push({ fn, args });
       return Promise.resolve({ data: null, error: c.rpcError ?? null });
     },
-    from(tabela: string) {
+    from(table: string) {
       const b = {
         _update: false,
         _select: false,
@@ -70,10 +70,10 @@ function fakeAdmin(c: Cenario, rpcs: ChamadaRpc[] = []) {
         },
         update: (payload?: unknown) => {
           b._update = true;
-          if (tabela === "crm_leads") c.escritas?.push(payload);
+          if (table === "crm_leads") c.escritas?.push(payload);
           return b;
         },
-        // A leitura do topo da etapa de destino (#3461): `.order().limit()`.
+
         order: () => {
           b._topo = true;
           return b;
@@ -85,15 +85,15 @@ function fakeAdmin(c: Cenario, rpcs: ChamadaRpc[] = []) {
           return b;
         },
         maybeSingle: () => {
-          if (tabela === "crm_pipelines")
-            return Promise.resolve(c.funil ?? { data: ETAPA_ORIGEM, error: null });
-          if (tabela === "crm_leads" && b._topo) return Promise.resolve(c.topo ?? { data: null, error: null });
-          if (tabela === "crm_leads") return Promise.resolve(c.lead);
+          if (table === "crm_pipelines")
+            return Promise.resolve(c.funil ?? { data: STAGE_ORIGIN, error: null });
+          if (table === "crm_leads" && b._topo) return Promise.resolve(c.topo ?? { data: null, error: null });
+          if (table === "crm_leads") return Promise.resolve(c.lead);
           if (b._eqKeys.includes("slug")) {
             if (c.etapaPorSlug && b._slugVal) return Promise.resolve(c.etapaPorSlug(b._slugVal));
             return Promise.resolve(c.etapaDestino);
           }
-          return Promise.resolve({ data: ETAPA_ORIGEM, error: null });
+          return Promise.resolve({ data: STAGE_ORIGIN, error: null });
         },
         then(onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) {
           const r = b._update ? c.update : c.lead;
@@ -106,15 +106,15 @@ function fakeAdmin(c: Cenario, rpcs: ChamadaRpc[] = []) {
   } as any;
 }
 
-const mover = (c: Cenario) =>
+const move = (c: Scenario) =>
   moverLeadParaEtapaDeHandoff(fakeAdmin(c), {
     organizationId: ORG,
     leadId: LEAD.id,
     reason: "requested_human",
   });
 
-async function moverObservando(c: Cenario) {
-  const rpcs: ChamadaRpc[] = [];
+async function moveObserving(c: Scenario) {
+  const rpcs: CallRpc[] = [];
   const r = await moverLeadParaEtapaDeHandoff(fakeAdmin(c, rpcs), {
     organizationId: ORG,
     leadId: LEAD.id,
@@ -126,74 +126,74 @@ async function moverObservando(c: Cenario) {
 describe("moverLeadParaEtapaDeHandoff", () => {
   beforeEach(() => vi.mocked(emitLeadActivity).mockClear());
 
-  it("o card CHEGA no topo da etapa de destino (#3461)", async () => {
-    const escritas: unknown[] = [];
-    const r = await mover(cenario({ escritas, topo: { data: { position_in_stage: -3000 }, error: null } }));
+  it("the card ARRIVES at the top of the destination stage (#3461)", async () => {
+    const writes: unknown[] = [];
+    const r = await move(scenario({ escritas: writes, topo: { data: { position_in_stage: -3000 }, error: null } }));
     expect(r).toMatchObject({ moveu: true });
-    expect(escritas).toEqual([expect.objectContaining({ position_in_stage: -4000 })]);
+    expect(writes).toEqual([expect.objectContaining({ position_in_stage: -4000 })]);
   });
 
-  it("caminho feliz: move para a etapa de handoff e emite atividade + evento", async () => {
-    const { r, eventos } = await moverObservando(cenario());
+  it("happy path: moves to the handoff stage and emits activity + event", async () => {
+    const { r, eventos: events } = await moveObserving(scenario());
     expect(r).toEqual({ moveu: true, motivo: "movido" });
     expect(vi.mocked(emitLeadActivity)).toHaveBeenCalledTimes(1);
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0]?.args).toMatchObject({
+    expect(events).toHaveLength(1);
+    expect(events[0]?.args).toMatchObject({
       p_event_type: "lead.stage_changed",
-      p_payload: expect.objectContaining({ to_stage_id: ETAPA_HANDOFF.id }),
+      p_payload: expect.objectContaining({ to_stage_id: STAGE_HANDOFF.id }),
     });
   });
 
-  it("pipeline sem etapa 'chamar-humano': no-op, sem mover nem gravar atividade", async () => {
-    const r = await mover(cenario({ etapaDestino: { data: null, error: null } }));
+  it("pipeline without 'call-human' step: no-op, no moving or recording activity", async () => {
+    const r = await move(scenario({ etapaDestino: { data: null, error: null } }));
     expect(r).toEqual({ moveu: false, motivo: "sem_etapa_de_handoff" });
     expect(vi.mocked(emitLeadActivity)).not.toHaveBeenCalled();
   });
 
-  it("lead já está na etapa de handoff: não move de novo", async () => {
-    const r = await mover(
-      cenario({ lead: { data: { ...LEAD, stage_id: ETAPA_HANDOFF.id }, error: null } }),
+  it("lead is already in the handoff stage: does not move again", async () => {
+    const r = await move(
+      scenario({ lead: { data: { ...LEAD, stage_id: STAGE_HANDOFF.id }, error: null } }),
     );
     expect(r).toEqual({ moveu: false, motivo: "ja_esta_la" });
   });
 
-  it("lead fechado (won/lost) não é movido — deal encerrado não volta ao funil", async () => {
-    const r = await mover(cenario({ lead: { data: { ...LEAD, status: "won" }, error: null } }));
+  it("closed lead (won/lost) is not moved — closed deal does not return to the funnel", async () => {
+    const r = await move(scenario({ lead: { data: { ...LEAD, status: "won" }, error: null } }));
     expect(r).toEqual({ moveu: false, motivo: "lead_fechado" });
     expect(vi.mocked(emitLeadActivity)).not.toHaveBeenCalled();
   });
 
-  it("lead não encontrado (org errada ou deletado): não move, não é erro de sistema", async () => {
-    const r = await mover(cenario({ lead: { data: null, error: null } }));
+  it("lead not found (wrong or deleted org): does not move, it is not a system error", async () => {
+    const r = await move(scenario({ lead: { data: null, error: null } }));
     expect(r).toEqual({ moveu: false, motivo: "lead_nao_encontrado" });
   });
 
-  it("UPDATE sem linha afetada = humano moveu o card no meio da operação (trava otimista)", async () => {
-    const r = await mover(cenario({ update: { data: [], error: null } }));
+  it("UPDATE no line affected = human moved the card in the middle of the operation (optimistic lock)", async () => {
+    const r = await move(scenario({ update: { data: [], error: null } }));
     expect(r).toEqual({ moveu: false, motivo: "conflito_humano" });
     expect(vi.mocked(emitLeadActivity)).not.toHaveBeenCalled();
   });
 
-  it("erro no SELECT do lead é indisponibilidade, não 'lead_nao_encontrado'", async () => {
-    const r = await mover(cenario({ lead: { data: null, error: { message: "fetch failed" } } }));
+  it("lead SELECT error is unavailability, not 'lead_not_found'", async () => {
+    const r = await move(scenario({ lead: { data: null, error: { message: "fetch failed" } } }));
     expect(r).toEqual({ moveu: false, motivo: "indisponivel" });
   });
 
-  it("erro no UPDATE é falha_de_escrita", async () => {
-    const r = await mover(
-      cenario({ update: { data: null, error: { message: "constraint violation" } } }),
+  it("UPDATE error is writing_failure", async () => {
+    const r = await move(
+      scenario({ update: { data: null, error: { message: "constraint violation" } } }),
     );
     expect(r).toEqual({ moveu: false, motivo: "falha_de_escrita" });
   });
 
-  it("SLUG_ETAPA_HANDOFF é o slug estável que a tela de Provedores/Pipelines deve usar", () => {
+  it("SLUG_ETAPA_HANDOFF is the stable slug that the Providers/Pipelines screen should use", () => {
     expect(SLUG_ETAPA_HANDOFF).toBe("chamar-humano");
   });
 });
 
-it("handoff derivado mantém a continuação do canal A sem observar/iniciar B", async () => {
-  const rpcs: ChamadaRpc[] = [];
-  const admin = fakeAdmin(cenario(), rpcs);
+it("Derived handoff maintains continuation of channel A without observing/initiating B", async () => {
+  const rpcs: CallRpc[] = [];
+  const admin = fakeAdmin(scenario(), rpcs);
   const boundary = {
     organization_id: ORG,
     contact_id: LEAD.contact_id,
@@ -230,8 +230,8 @@ it("handoff derivado mantém a continuação do canal A sem observar/iniciar B",
   expect(rpcs.map((call) => call.fn)).not.toContain("fn_service_begin");
 });
 
-it("encontra etapa legada com sublinhado ('chamar_humano') se não houver etapa com hífen", async () => {
-  const c = cenario({
+it("finds legacy step with underscore ('chamar_humano') if there is no step with hyphen", async () => {
+  const c = scenario({
     etapaPorSlug: (slug: string) => {
       if (slug === "chamar_humano") {
         return { data: { id: "s-handoff-legada", name: "Chamar Humano" }, error: null };
@@ -239,30 +239,30 @@ it("encontra etapa legada com sublinhado ('chamar_humano') se não houver etapa 
       return { data: null, error: null };
     },
   });
-  const r = await mover(c);
+  const r = await move(c);
   expect(r).toEqual({ moveu: true, motivo: "movido" });
 });
 
-it("erro de banco na busca pelo slug legado é indisponibilidade, não 'sem_etapa_de_handoff'", async () => {
-  const c = cenario({
+it("database error when searching for the legacy slug is unavailability, not 'sem_etapa_de_handoff'", async () => {
+  const c = scenario({
     etapaPorSlug: (slug: string) =>
       slug === "chamar_humano"
         ? { data: null, error: { message: "fetch failed" } }
         : { data: null, error: null },
   });
-  const r = await mover(c);
+  const r = await move(c);
   expect(r).toEqual({ moveu: false, motivo: "indisponivel" });
 });
 
-/* ── A RÉGUA DE CAMPOS OBRIGATÓRIOS NO HANDOFF (CR do mantenedor, #1536) ──── */
 
-describe("moverLeadParaEtapaDeHandoff e a régua de campos obrigatórios", () => {
+
+describe("moveLeadToHandoffStep and the required fields ruler", () => {
   beforeEach(() => vi.mocked(emitLeadActivity).mockClear());
 
-  const ETAPA_UUID = "99999999-9999-4999-8999-999999999999";
-  const destinoExigente = () =>
-    cenario({
-      etapaDestino: { data: { ...ETAPA_HANDOFF, id: ETAPA_UUID }, error: null },
+  const STAGE_UUID = "99999999-9999-4999-8999-999999999999";
+  const destinationExigente = () =>
+    scenario({
+      etapaDestino: { data: { ...STAGE_HANDOFF, id: STAGE_UUID }, error: null },
       funil: {
         data: {
           settings: {
@@ -271,7 +271,7 @@ describe("moverLeadParaEtapaDeHandoff e a régua de campos obrigatórios", () =>
                 key: "concorrente",
                 label: "Concorrente",
                 type: "text",
-                obrigatorio_em: { etapas: [ETAPA_UUID] },
+                obrigatorio_em: { etapas: [STAGE_UUID] },
               },
             ],
           },
@@ -280,8 +280,8 @@ describe("moverLeadParaEtapaDeHandoff e a régua de campos obrigatórios", () =>
       },
     });
 
-  it("não move: devolve `campos_obrigatorios` com o que falta, sem gravar nada", async () => {
-    const r = await mover(destinoExigente());
+  it("does not move: returns `campos_obrigatorios` with what is missing, without recording anything", async () => {
+    const r = await move(destinationExigente());
 
     expect(r).toEqual({
       moveu: false,
@@ -291,9 +291,9 @@ describe("moverLeadParaEtapaDeHandoff e a régua de campos obrigatórios", () =>
     expect(vi.mocked(emitLeadActivity)).not.toHaveBeenCalled();
   });
 
-  it("funil SEM a exigência (ou settings ilegível = fail-open) segue movendo como sempre", async () => {
-    const r = await mover(
-      cenario({ etapaDestino: { data: { ...ETAPA_HANDOFF, id: ETAPA_UUID }, error: null } }),
+  it("funnel WITHOUT the requirement (or unreadable settings = fail-open) continues moving as always", async () => {
+    const r = await move(
+      scenario({ etapaDestino: { data: { ...STAGE_HANDOFF, id: STAGE_UUID }, error: null } }),
     );
     expect(r).toEqual({ moveu: true, motivo: "movido" });
   });

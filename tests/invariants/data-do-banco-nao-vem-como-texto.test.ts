@@ -20,37 +20,37 @@ const CONTACT = "ee390000-0000-4000-8000-000000000002";
 const SESSION = "ee390000-0000-4000-8000-000000000003";
 const CONV = "ee390000-0000-4000-8000-000000000004";
 
-/** O instante que a régua tem de enxergar, com milissegundo — é o que `Date.parse` perde. */
-const CHEGADA = "2026-11-04T09:10:00.123Z";
+
+const ARRIVAL = "2026-11-04T09:10:00.123Z";
 
 const REGUAS: ReadonlyArray<{
   nome: string;
-  exercitar: (valorCru: unknown) => Promise<boolean> | boolean;
+  exercitar: (valueRaw: unknown) => Promise<boolean> | boolean;
 }> = [
   {
     nome: "midiaDerivavelPendente",
-    // A régua real: consulta a conversa no banco e devolve a mídia pendente com
-    // o instante de chegada. Devolve `null` quando a hora é ilegível.
+
+
     exercitar: async () => {
-      const pendente = await midiaDerivavelPendente(pool, {
+      const pending = await midiaDerivavelPendente(pool, {
         organizationId: ORG,
         conversationId: CONV,
       });
-      return pendente !== null && pendente.quando === CHEGADA;
+      return pending !== null && pending.quando === ARRIVAL;
     },
   },
   {
     nome: "instanteDoBanco",
-    // A normalização de borda: string (PostgREST/jsonb) e `Date` (pg) viram o
-    // MESMO ISO. Preserva o milissegundo que `Date.parse` sobre `Date` perde.
-    exercitar: (valorCru) => instanteDoBanco(valorCru) === CHEGADA,
+
+
+    exercitar: (valueRaw) => instanteDoBanco(valueRaw) === ARRIVAL,
   },
 ];
 
-type LinhaDeData = { tipo: string; created_at: Date };
+type rowOfDate = { tipo: string; created_at: Date };
 
-async function lerCarimboDeChegada(): Promise<LinhaDeData> {
-  const { rows } = await pool.query<LinhaDeData>(
+async function readStampOfArrival(): Promise<rowOfDate> {
+  const { rows } = await pool.query<rowOfDate>(
     `select pg_typeof(created_at)::text as tipo, created_at
        from messages
       where organization_id = $1 and conversation_id = $2
@@ -58,12 +58,12 @@ async function lerCarimboDeChegada(): Promise<LinhaDeData> {
       limit 1`,
     [ORG, CONV],
   );
-  const linha = rows[0];
-  if (linha === undefined) throw new Error("fixture ausente: nenhuma mensagem na conversa");
-  return linha;
+  const row = rows[0];
+  if (row === undefined) throw new Error("fixture ausente: nenhuma mensagem na conversa");
+  return row;
 }
 
-describe("a data que o banco entrega não é string", () => {
+describe("the date the bank delivers is not a string", () => {
   beforeAll(async () => {
     await pool.query(
       `insert into organizations (id, slug, legal_name, display_name)
@@ -91,12 +91,12 @@ describe("a data que o banco entrega não é string", () => {
        values ($1,$2,$3,$4,'ai_handling',false)`,
       [CONV, ORG, CONTACT, SESSION],
     );
-    // Áudio de entrada, sem derivação e com `media_url`: pendente por definição.
+
     await pool.query(
       `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
          type, direction, status, body, media_url, media_mime, media_derived_status, sent_via, sent_at, created_at)
        values ($1,$2,$3,$4,$5,'audio','inbound','delivered',null,$6,'audio/ogg',null,'external_device',$7,$7)`,
-      [crypto.randomUUID(), ORG, CONV, SESSION, CONTACT, "https://cdn.example/audio.ogg", CHEGADA],
+      [crypto.randomUUID(), ORG, CONV, SESSION, CONTACT, "https://cdn.example/audio.ogg", ARRIVAL],
     );
   });
 
@@ -107,20 +107,20 @@ describe("a data que o banco entrega não é string", () => {
     await pool.end();
   });
 
-  it("MEDIÇÃO 0: a coluna é `timestamptz` e o driver a entrega como `Date`", async () => {
-    const linha = await lerCarimboDeChegada();
-    expect(linha.tipo).toBe("timestamp with time zone");
-    expect(linha.created_at).toBeInstanceOf(Date);
-    expect(linha.created_at.toISOString()).toBe(CHEGADA);
+  it("MEASUREMENT 0: the column is `timestamptz` and the driver delivers it as `Date`", async () => {
+    const row = await readStampOfArrival();
+    expect(row.tipo).toBe("timestamp with time zone");
+    expect(row.created_at).toBeInstanceOf(Date);
+    expect(row.created_at.toISOString()).toBe(ARRIVAL);
   });
 
   it.each(REGUAS.map((r) => [r.nome, r] as const))(
-    "a régua `%s` VÊ o instante que o driver entregou",
-    async (_nome, regua) => {
-      const { created_at } = await lerCarimboDeChegada();
-      // O valor CRU, sem `toISOString()` e sem `new Date()`: é a forma que a
-      // régua recebe em produção. Passar uma string aqui seria o dublê de novo.
-      expect(await regua.exercitar(created_at)).toBe(true);
+    "the ruler `%s` SEES the moment the driver delivered",
+    async (name, rule) => {
+      const { created_at } = await readStampOfArrival();
+
+
+      expect(await rule.exercitar(created_at)).toBe(true);
     },
   );
 });

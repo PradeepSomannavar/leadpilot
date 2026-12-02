@@ -21,20 +21,20 @@ const ORG = "ed0c0000-0000-4000-8000-00000000004c";
 const LEAD_1 = "ed0c0000-0000-4000-8000-0000000000d5";
 const LEAD_2 = "ed0c0000-0000-4000-8000-0000000000d6";
 const JEV = AVISO_DO_JEV.titulo;
-const OUTRO = "O endereço da empresa exige a chave da empresa";
-const TITULO_DO_LEAD = "Espelho de stage no CRM falhou — funil possivelmente inconsistente";
+const OTHER = "O endereço da empresa exige a chave da empresa";
+const TITULO_OF_LEAD = "Espelho de stage no CRM falhou — funil possivelmente inconsistente";
 
-const ROTULO_0539 =
+const LABEL_0539 =
   "-- ---- dedupe dos avisos other por título: índice único parcial (migration 0539) ----";
 
-function blocoDa0539(): string {
+function blockOf0539(): string {
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-  const inicio = baseline.indexOf(ROTULO_0539);
-  if (inicio === -1) throw new Error("rótulo da 0539 não encontrado no baseline");
-  if (baseline.indexOf(ROTULO_0539, inicio + 1) !== -1)
+  const start = baseline.indexOf(LABEL_0539);
+  if (start === -1) throw new Error("rótulo da 0539 não encontrado no baseline");
+  if (baseline.indexOf(LABEL_0539, start + 1) !== -1)
     throw new Error("rótulo da 0539 repetido no baseline");
-  const fim = baseline.indexOf("\n-- ---- ", inicio + ROTULO_0539.length);
-  return baseline.slice(inicio, fim === -1 ? undefined : fim);
+  const end = baseline.indexOf("\n-- ---- ", start + LABEL_0539.length);
+  return baseline.slice(start, end === -1 ? undefined : end);
 }
 
 beforeAll(async () => {
@@ -50,9 +50,9 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("a 0539 re-aplicada sobre avisos repetidos", () => {
-  it("fica o mais antigo aberto, os outros são resolvidos, e o grão de ref própria não é tocado", async () => {
-    // Tudo numa transação desfeita no fim: o índice volta mesmo se o caso falhar.
+describe("0539 re-applied on repeated warnings", () => {
+  it("The oldest one stays open, the others are resolved, and the ref grain itself is not touched", async () => {
+
     const c = await pool.connect();
     try {
       await c.query("begin");
@@ -65,24 +65,24 @@ describe("a 0539 re-aplicada sobre avisos repetidos", () => {
          returning id`,
         [ORG, JEV],
       );
-      const maisAntigo = ids[0]!.id;
-      const doOutroTitulo = (
+      const moreOld = ids[0]!.id;
+      const ofOtherTitulo = (
         await c.query<{ id: string }>(
           `insert into agent_inbox_items (organization_id, kind, severity, title, body)
            values ($1, 'other', 'warn', $2, 'Motivo: teste')
            returning id`,
-          [ORG, OUTRO],
+          [ORG, OTHER],
         )
       ).rows[0]!.id;
-      const { rows: dosLeads } = await c.query<{ id: string }>(
+      const { rows: ofLeads } = await c.query<{ id: string }>(
         `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
          values ($1, 'other', 'warn', $2, 'Motivo: teste', 'lead', $3),
                 ($1, 'other', 'warn', $2, 'Motivo: teste', 'lead', $4)
          returning id`,
-        [ORG, TITULO_DO_LEAD, LEAD_1, LEAD_2],
+        [ORG, TITULO_OF_LEAD, LEAD_1, LEAD_2],
       );
 
-      await c.query(blocoDa0539());
+      await c.query(blockOf0539());
 
       const { rows } = await c.query<{ id: string; status: string; resolved_at: Date | null }>(
         `select id, status, resolved_at from agent_inbox_items
@@ -90,20 +90,20 @@ describe("a 0539 re-aplicada sobre avisos repetidos", () => {
           order by created_at`,
         [ORG, JEV],
       );
-      expect(rows.filter((r) => r.status === "open").map((r) => r.id)).toEqual([maisAntigo]);
-      const resolvidos = rows.filter((r) => r.status === "resolved");
-      expect(resolvidos, "as cópias foram apagadas em vez de resolvidas").toHaveLength(2);
-      expect(resolvidos.every((r) => r.resolved_at !== null)).toBe(true);
+      expect(rows.filter((r) => r.status === "open").map((r) => r.id)).toEqual([moreOld]);
+      const resolved = rows.filter((r) => r.status === "resolved");
+      expect(resolved, "as cópias foram apagadas em vez de resolvidas").toHaveLength(2);
+      expect(resolved.every((r) => r.resolved_at !== null)).toBe(true);
 
-      const outro = await c.query<{ status: string }>(
+      const other = await c.query<{ status: string }>(
         `select status from agent_inbox_items where id = $1`,
-        [doOutroTitulo],
+        [ofOtherTitulo],
       );
-      expect(outro.rows[0]!.status, "a passada mexeu num aviso de outro título").toBe("open");
+      expect(other.rows[0]!.status, "a passada mexeu num aviso de outro título").toBe("open");
 
       const leads = await c.query<{ status: string }>(
         `select status from agent_inbox_items where id = any($1::uuid[])`,
-        [dosLeads.map((r) => r.id)],
+        [ofLeads.map((r) => r.id)],
       );
       expect(
         leads.rows.map((r) => r.status),

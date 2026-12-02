@@ -7,7 +7,7 @@ import { agentMcpCreateSchema, versionCreateSchema, versionPatchSchema } from "@
 
 const ROOT = process.cwd();
 
-/** Todo arquivo que carrega uma cópia da lista de colunas de versão. */
+
 const FILES_WITH_VERSION_COLUMNS = [
   "app/app/ai/agents/[id]/_actions.ts",
   "app/app/ai/agents/[id]/page.tsx",
@@ -17,7 +17,7 @@ const FILES_WITH_VERSION_COLUMNS = [
   "lib/ai/agents/duplicate.ts",
 ];
 
-/** Extrai o conteúdo da string atribuída a VERSION_COLUMNS. */
+
 function versionColumnsOf(relPath: string): string[] {
   const source = readFileSync(join(ROOT, relPath), "utf8");
   const match = /VERSION_COLUMNS\s*(?::\s*string)?\s*=\s*\n?\s*"([^"]+)"/.exec(source);
@@ -28,7 +28,7 @@ function versionColumnsOf(relPath: string): string[] {
 }
 
 describe("VERSION_COLUMNS de ai_agent_versions", () => {
-  it("é idêntico em todos os arquivos que o copiam", () => {
+  it("is identical in all files that copy it", () => {
     const [firstFile, ...restFiles] = FILES_WITH_VERSION_COLUMNS;
     if (firstFile === undefined) throw new Error("lista de arquivos vazia");
     const expected = versionColumnsOf(firstFile);
@@ -36,7 +36,7 @@ describe("VERSION_COLUMNS de ai_agent_versions", () => {
 
     for (const file of restFiles) {
       const columns = versionColumnsOf(file);
-      // Compara como conjunto ordenado: ordem no SELECT não importa, presença sim.
+
       expect({ file, columns: [...columns].sort() }).toEqual({
         file,
         columns: [...expected].sort(),
@@ -44,9 +44,9 @@ describe("VERSION_COLUMNS de ai_agent_versions", () => {
     }
   });
 
-  it("inclui as flags por-agente que a tela edita", () => {
-    // Regressão direta do bug do cases_enabled: uma flag que a tela grava mas o
-    // SELECT não devolve volta como `false` no próximo render.
+  it("includes the per-agent flags that the screen edits", () => {
+
+
     for (const file of FILES_WITH_VERSION_COLUMNS) {
       const columns = versionColumnsOf(file);
       expect(columns).toContain("handoff_tool_enabled");
@@ -57,8 +57,8 @@ describe("VERSION_COLUMNS de ai_agent_versions", () => {
   });
 });
 
-describe("versionCreateSchema aceita as flags por-agente que a tela edita", () => {
-  /** Payload mínimo que o schema aceita — fonte única para as provas deste arquivo. */
+describe("versionCreateSchema accepts the per-agent flags that the screen edits", () => {
+
   const base = {
     system_prompt: "Você é um atendente de testes.",
     provider: "anthropic" as const,
@@ -67,7 +67,7 @@ describe("versionCreateSchema aceita as flags por-agente que a tela edita", () =
     channel_session_id: "22222222-2222-4222-8222-222222222222",
   };
 
-  it("preserva split_messages/split_max_chars no parse", () => {
+  it("preserves split_messages/split_max_chars in the parse", () => {
     const parsed = versionCreateSchema.safeParse({
       ...base,
       split_messages: true,
@@ -78,13 +78,13 @@ describe("versionCreateSchema aceita as flags por-agente que a tela edita", () =
     expect(parsed.success && parsed.data.split_max_chars).toBe(240);
   });
 
-  it("cai nos defaults da migration 0059 quando omitido", () => {
+  it("falls into migration 0059 defaults when omitted", () => {
     const parsed = versionCreateSchema.safeParse(base);
     expect(parsed.success && parsed.data.split_messages).toBe(false);
     expect(parsed.success && parsed.data.split_max_chars).toBe(600);
   });
 
-  it("aceita callback_enabled como opção independente dentro de followup", () => {
+  it("accepts callback_enabled as an independent option within followup", () => {
     const parsed = versionCreateSchema.safeParse({
       ...base,
       followup: {
@@ -103,93 +103,93 @@ describe("versionCreateSchema aceita as flags por-agente que a tela edita", () =
   });
 });
 
-/** Raízes do produto: todo caminho que grava versão mora numa das duas. */
-const RAIZES_DE_CODIGO = ["app", "lib"] as const;
 
-/** Jeito 1 de gravar versão: Supabase, `.from(...).insert(...)`. */
+const RAIZES_OF_CODE = ["app", "lib"] as const;
+
+
 const INSERT_SUPABASE = /\.from\("ai_agent_versions"\)\s*\.insert\(/;
-/** Jeito 2 de gravar versão: SQL puro no caminho transacional em pg. */
+
 const INSERT_SQL = /insert\s+into\s+ai_agent_versions\s*\(/i;
 
-type Fonte = { rel: string; source: string };
+type Source = { rel: string; source: string };
 
-let cacheDeFontes: Fonte[] | null = null;
+let cacheOfSources: Source[] | null = null;
 
-/** Todas as fontes .ts/.tsx de app/ e lib/ — lidas uma vez por execução. */
-function fontesDeCodigo(): Fonte[] {
-  if (cacheDeFontes !== null) return cacheDeFontes;
-  const fontes: Fonte[] = [];
-  const andar = (dir: string): void => {
-    for (const entrada of readdirSync(dir, { withFileTypes: true })) {
-      const absoluto = join(dir, entrada.name);
-      if (entrada.isDirectory()) {
-        if (entrada.name !== "node_modules" && entrada.name !== ".next") andar(absoluto);
+
+function sourcesOfCode(): Source[] {
+  if (cacheOfSources !== null) return cacheOfSources;
+  const sources: Source[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const absoluto = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== "node_modules" && entry.name !== ".next") walk(absoluto);
         continue;
       }
-      // Spec e .d.ts não são caminho de produção: um `.insert()` de teste é
-      // fixture, não código que grava linha nenhuma.
-      if (!/\.tsx?$/.test(entrada.name)) continue;
-      if (/\.test\.tsx?$/.test(entrada.name) || entrada.name.endsWith(".d.ts")) continue;
-      fontes.push({ rel: relative(ROOT, absoluto), source: readFileSync(absoluto, "utf8") });
+
+
+      if (!/\.tsx?$/.test(entry.name)) continue;
+      if (/\.test\.tsx?$/.test(entry.name) || entry.name.endsWith(".d.ts")) continue;
+      sources.push({ rel: relative(ROOT, absoluto), source: readFileSync(absoluto, "utf8") });
     }
   };
-  for (const raiz of RAIZES_DE_CODIGO) andar(join(ROOT, raiz));
-  cacheDeFontes = fontes;
-  return fontes;
+  for (const root of RAIZES_OF_CODE) walk(join(ROOT, root));
+  cacheOfSources = sources;
+  return sources;
 }
 
-function fonte(rel: string): string {
-  const achada = fontesDeCodigo().find((f) => f.rel === rel);
-  if (!achada) throw new Error(`${rel} não está em app/ nem em lib/`);
-  return achada.source;
+function sourceLocal(rel: string): string {
+  const found = sourcesOfCode().find((f) => f.rel === rel);
+  if (!found) throw new Error(`${rel} não está em app/ nem em lib/`);
+  return found.source;
 }
 
-/** Arquivo que define `function <nome>` — é onde o corpo de um helper mora. */
-function arquivoQueDefine(nome: string): string {
-  const alvo = fontesDeCodigo().find((f) =>
-    new RegExp(`function\\s+${nome}\\s*\\(`).test(f.source),
+
+function fileThatDefine(name: string): string {
+  const target = sourcesOfCode().find((f) =>
+    new RegExp(`function\\s+${name}\\s*\\(`).test(f.source),
   );
-  if (!alvo) {
+  if (!target) {
     throw new Error(
-      `função ${nome} não foi achada em app/ nem em lib/ — a cerca precisa de um alvo para cobrar as chaves`,
+      `função ${name} não foi achada em app/ nem em lib/ — a cerca precisa de um alvo para cobrar as chaves`,
     );
   }
-  return alvo.rel;
+  return target.rel;
 }
 
-/** Texto entre as chaves que abrem em `inicio` (índice do `{`). */
-function corpoDeChaves(source: string, inicio: number): string {
-  let nivel = 1;
-  let i = inicio + 1;
-  for (; i < source.length && nivel > 0; i++) {
-    if (source[i] === "{") nivel++;
-    else if (source[i] === "}") nivel--;
+
+function bodyOfKeys(source: string, start: number): string {
+  let level = 1;
+  let i = start + 1;
+  for (; i < source.length && level > 0; i++) {
+    if (source[i] === "{") level++;
+    else if (source[i] === "}") level--;
   }
-  return source.slice(inicio, i);
+  return source.slice(start, i);
 }
 
-/** Corpo de `function <nome>(...) { ... }`. */
-function corpoDaFuncao(source: string, nome: string): string {
-  const abertura = new RegExp(`function\\s+${nome}\\s*\\([^)]*\\)[^{]*\\{`).exec(source);
-  if (!abertura) throw new Error(`corpo da função ${nome} não encontrado`);
-  return corpoDeChaves(source, abertura.index + abertura[0].length - 1);
+
+function bodyOfFunction(source: string, name: string): string {
+  const opening = new RegExp(`function\\s+${name}\\s*\\([^)]*\\)[^{]*\\{`).exec(source);
+  if (!opening) throw new Error(`corpo da função ${name} não encontrado`);
+  return bodyOfKeys(source, opening.index + opening[0].length - 1);
 }
 
-/** Corpo da propriedade `nome: { ... }` dentro de um objeto. */
-function corpoDaPropriedade(source: string, nome: string): string {
-  const casamento = new RegExp(`\\b${nome}\\s*:\\s*\\{`).exec(source);
-  if (!casamento) throw new Error(`propriedade ${nome} não encontrada`);
-  return corpoDeChaves(source, source.indexOf("{", casamento.index));
+
+function bodyOfProperty(source: string, name: string): string {
+  const matching = new RegExp(`\\b${name}\\s*:\\s*\\{`).exec(source);
+  if (!matching) throw new Error(`propriedade ${name} não encontrada`);
+  return bodyOfKeys(source, source.indexOf("{", matching.index));
 }
 
-function arquivosQueGravamVersao(): string[] {
-  return fontesDeCodigo()
+function filesThatGravamVersion(): string[] {
+  return sourcesOfCode()
     .filter((f) => INSERT_SUPABASE.test(f.source) || INSERT_SQL.test(f.source))
     .map((f) => f.rel)
     .sort();
 }
 
-const INSERTS_FORA_DA_COBRANCA: Record<string, string> = {
+const INSERTS_OUT_OF_BILLING: Record<string, string> = {
   "lib/ai/agents/first-publication.ts":
     "Cria a v1 do zero (onboarding e reconciliação de instalação legada): não existe " +
     "versão de origem de onde copiar — o payload vem de variáveis resolvidas na própria " +
@@ -200,7 +200,7 @@ const INSERTS_FORA_DA_COBRANCA: Record<string, string> = {
     "entram por construção e nenhum objeto literal é escrito à mão aqui.",
 };
 
-function sitesDeInsert(source: string): string[] {
+function spotsOfInsert(source: string): string[] {
   const alvos: string[] = [];
   const re = /\.from\("ai_agent_versions"\)\s*\.insert\(/g;
   for (let m = re.exec(source); m !== null; m = re.exec(source)) {
@@ -208,48 +208,48 @@ function sitesDeInsert(source: string): string[] {
     while (i < source.length && /\s/.test(source[i] as string)) i++;
 
     if (source[i] === "{") {
-      const fim = corpoDeChaves(source, i).length + i;
-      let alvo = source.slice(m.index, fim);
-      if (alvo.includes("...versionPayloadFrom(")) {
-        const helper = arquivoQueDefine("versionPayloadFrom");
-        alvo += `\n${corpoDaFuncao(fonte(helper), "versionPayloadFrom")}`;
+      const end = bodyOfKeys(source, i).length + i;
+      let target = source.slice(m.index, end);
+      if (target.includes("...versionPayloadFrom(")) {
+        const helper = fileThatDefine("versionPayloadFrom");
+        target += `\n${bodyOfFunction(sourceLocal(helper), "versionPayloadFrom")}`;
       }
-      alvos.push(alvo);
+      alvos.push(target);
       continue;
     }
 
-    // Argumento não-literal: achar quem monta `expr` e cobrar o corpo da
-    // propriedade que essa função devolve.
-    const inicio = i;
-    let nivel = 0;
+
+
+    const start = i;
+    let level = 0;
     for (; i < source.length; i++) {
       const c = source[i];
-      if (c === "(") nivel++;
+      if (c === "(") level++;
       else if (c === ")") {
-        if (nivel === 0) break;
-        nivel--;
+        if (level === 0) break;
+        level--;
       }
     }
-    const expr = source.slice(inicio, i).trim();
-    const ponto = expr.indexOf(".");
-    const variavel = ponto === -1 ? expr : expr.slice(0, ponto);
-    const propriedade = ponto === -1 ? null : expr.slice(ponto + 1);
-    const atribuicao = new RegExp(
-      `const\\s+${variavel}\\s*=\\s*([A-Za-z_$][\\w$]*)\\s*\\(`,
+    const expr = source.slice(start, i).trim();
+    const point = expr.indexOf(".");
+    const variable = point === -1 ? expr : expr.slice(0, point);
+    const property = point === -1 ? null : expr.slice(point + 1);
+    const assignment = new RegExp(
+      `const\\s+${variable}\\s*=\\s*([A-Za-z_$][\\w$]*)\\s*\\(`,
     ).exec(source);
-    if (!atribuicao) {
+    if (!assignment) {
       throw new Error(
         `não achei quem monta \`${expr}\` — a cerca precisa de um alvo para cobrir as chaves deste INSERT`,
       );
     }
-    const nome = atribuicao[1] as string;
-    const corpo = corpoDaFuncao(fonte(arquivoQueDefine(nome)), nome);
-    alvos.push(propriedade === null ? corpo : corpoDaPropriedade(corpo, propriedade));
+    const name = assignment[1] as string;
+    const body = bodyOfFunction(sourceLocal(fileThatDefine(name)), name);
+    alvos.push(property === null ? body : bodyOfProperty(body, property));
   }
   return alvos;
 }
 
-const VERSION_DE_PROVA = {
+const VERSION_OF_PROOF = {
   system_prompt: "Você é um atendente de testes.",
   provider: "anthropic" as const,
   model: "claude-sonnet-4-6",
@@ -257,119 +257,119 @@ const VERSION_DE_PROVA = {
   channel_session_id: "22222222-2222-4222-8222-222222222222",
 };
 
-function chavesDeVersionParseadas(): string[] {
+function keysOfVersionParseadas(): string[] {
   const input = agentMcpCreateSchema.parse({
     name: "Prova da cerca",
-    version: versionCreateSchema.parse(VERSION_DE_PROVA),
+    version: versionCreateSchema.parse(VERSION_OF_PROOF),
   });
   return Object.keys(input.version);
 }
 
-let coberturaDoEsquema: string[] | null = null;
-function chavesCobertasPeloEsquema(): string[] {
-  if (coberturaDoEsquema !== null) return coberturaDoEsquema;
-  const parseadas = new Set(chavesDeVersionParseadas());
+let coverageOfSchema: string[] | null = null;
+function keysCoveredBySchema(): string[] {
+  if (coverageOfSchema !== null) return coverageOfSchema;
+  const parseadas = new Set(keysOfVersionParseadas());
   const shape = versionCreateSchema.shape as unknown as Record<
     string,
-    { safeParse: (valor: unknown) => { success: boolean } }
+    { safeParse: (value: unknown) => { success: boolean } }
   >;
-  coberturaDoEsquema = chavesDeConteudoDaVersao().filter(
+  coverageOfSchema = keysOfContentOfVersion().filter(
     (c) => parseadas.has(c) || shape[c]?.safeParse(undefined).success === true,
   );
-  return coberturaDoEsquema;
+  return coverageOfSchema;
 }
 
-/** Chaves de conteúdo de `versionShapeSchema` (as que a versão LEVA ao gravar). */
-function chavesDeConteudoDaVersao(): string[] {
+
+function keysOfContentOfVersion(): string[] {
   return Object.keys(versionCreateSchema.shape);
 }
 
-function chavesNomeadas(bloco: string): string[] {
-  const nomes: string[] = [];
+function keysNomeadas(block: string): string[] {
+  const names: string[] = [];
   const re = /^\s+([a-z_][a-z0-9_]*):/gm;
-  for (let m = re.exec(bloco); m !== null; m = re.exec(bloco)) {
-    const nome = m[1];
-    if (nome !== undefined && !nomes.includes(nome)) nomes.push(nome);
+  for (let m = re.exec(block); m !== null; m = re.exec(block)) {
+    const name = m[1];
+    if (name !== undefined && !names.includes(name)) names.push(name);
   }
-  return nomes;
+  return names;
 }
 
-function chavesDoAlvo(alvo: string): string[] {
-  const nomes = chavesNomeadas(alvo);
-  if (/\.\.\.[\w$]+\.version\b/.test(alvo)) nomes.push(...chavesCobertasPeloEsquema());
-  return [...new Set(nomes)];
+function keysOfTarget(target: string): string[] {
+  const names = keysNomeadas(target);
+  if (/\.\.\.[\w$]+\.version\b/.test(target)) names.push(...keysCoveredBySchema());
+  return [...new Set(names)];
 }
 
-describe("todo INSERT de versão leva todas as chaves de versionShapeSchema", () => {
-  it("o extrator acusa um INSERT sem uma chave do schema (controle positivo)", () => {
-    const sem = `admin.from("ai_agent_versions").insert({ split_max_chars: 1, followup: { a: 1 } })`;
-    const alvos = sitesDeInsert(sem);
+describe("every version INSERT takes all versionShapeSchema keys", () => {
+  it("the extractor reports an INSERT without a schema key (positive control)", () => {
+    const without = `admin.from("ai_agent_versions").insert({ split_max_chars: 1, followup: { a: 1 } })`;
+    const alvos = spotsOfInsert(without);
     expect(alvos).toHaveLength(1);
-    // split_max_chars presente no objeto, mas system_prompt falta — e um comentário
-    // de fora citando a palavra não conta como chave.
+
+
     expect(alvos[0]).toContain("split_max_chars");
-    const faltando = chavesDeConteudoDaVersao().filter(
-      (c) => !chavesDoAlvo(alvos[0] ?? "").includes(c),
+    const missing = keysOfContentOfVersion().filter(
+      (c) => !keysOfTarget(alvos[0] ?? "").includes(c),
     );
-    expect(faltando.some((c) => c === "system_prompt")).toBe(true);
+    expect(missing.some((c) => c === "system_prompt")).toBe(true);
   });
 
-  it("descobre sozinho os arquivos que gravam versão", () => {
-    const descobertos = arquivosQueGravamVersao();
-    // Caminhos que já se perderam ou que a cerca passaria a cobrir agora. Uma
-    // allowlist órfã (arquivo que não é mais descoberto) também cai aqui.
-    for (const esperado of [
+  it("discovers the files that record version on its own", () => {
+    const uncovered = filesThatGravamVersion();
+
+
+    for (const expectedLocal of [
       "app/api/v1/ai/agents/route.ts",
       "app/api/v1/ai/agents/[id]/versions/route.ts",
       "app/app/ai/agents/[id]/_actions.ts",
       "lib/ai/agents/duplicate.ts",
       "lib/ai/apply-proposal.ts",
-      ...Object.keys(INSERTS_FORA_DA_COBRANCA),
+      ...Object.keys(INSERTS_OUT_OF_BILLING),
     ]) {
-      expect(descobertos, `${esperado} saiu da descoberta`).toContain(esperado);
+      expect(uncovered, `${expectedLocal} saiu da descoberta`).toContain(expectedLocal);
     }
   });
 
-  it("todos os caminhos descobertos levam todas as chaves", () => {
-    for (const file of arquivosQueGravamVersao()) {
-      if (file in INSERTS_FORA_DA_COBRANCA) continue;
-      const source = fonte(file);
-      // SQL puro a cerca não lê: ou o caminho é justificado na allowlist, ou o
-      // INSERT passa a ser objeto e entra na cobrança de chaves.
+  it("all discovered paths carry all keys", () => {
+    for (const file of filesThatGravamVersion()) {
+      if (file in INSERTS_OUT_OF_BILLING) continue;
+      const source = sourceLocal(file);
+
+
       expect(
         INSERT_SQL.test(source),
         `${file} grava versão em SQL puro sem estar em INSERTS_FORA_DA_COBRANCA`,
       ).toBe(false);
-      const alvos = sitesDeInsert(source);
+      const alvos = spotsOfInsert(source);
       expect(alvos.length, `${file} grava versão e a cerca não achou o alvo`).toBeGreaterThan(0);
-      for (const alvo of alvos) {
-        const faltando = chavesDeConteudoDaVersao().filter((c) => !chavesDoAlvo(alvo).includes(c));
-        expect({ file, faltando }).toEqual({ file, faltando: [] });
+      for (const target of alvos) {
+        const missing = keysOfContentOfVersion().filter((c) => !keysOfTarget(target).includes(c));
+        expect({ file, faltando: missing }).toEqual({ file, faltando: [] });
       }
     }
   });
 
-  it("o que a cerca aceita por construção (spread do schema estrito) cobre todas as chaves", () => {
-    expect(chavesCobertasPeloEsquema()).toEqual(
-      expect.arrayContaining(chavesDeConteudoDaVersao()),
+  it("what fence accepts by construction (strict schema spread) covers all keys", () => {
+    expect(keysCoveredBySchema()).toEqual(
+      expect.arrayContaining(keysOfContentOfVersion()),
     );
   });
 });
 
-describe("PATCH /versions/:vid grava toda chave que o schema aceita", () => {
-  const PATCH_SEM_GRAVACAO: Record<string, string> = {
+describe("PATCH /versions/:vid writes every key that the schema accepts", () => {
+  const PATCH_WITHOUT_RECORDING: Record<string, string> = {
     operator_enabled: "papel Operador (spec 16): a tela grava por saveAgentDraftAction; o PATCH nunca gravou",
     operator_model: "idem operator_enabled",
     operator_tool_ids: "idem operator_enabled",
   };
 
-  it("cada chave de versionPatchSchema tem `update.<chave>` no handler", () => {
-    const source = fonte("app/api/v1/ai/agents/[id]/versions/[vid]/route.ts");
-    const chaves = Object.keys(versionPatchSchema.shape);
-    expect(chaves, "controle: o schema tem a chave da opção de visão").toContain("image_vision_enabled");
-    const faltando = chaves.filter((c) => !(c in PATCH_SEM_GRAVACAO) && !source.includes(`update.${c} =`));
-    expect(faltando).toEqual([]);
-    const consertadas = Object.keys(PATCH_SEM_GRAVACAO).filter((c) => source.includes(`update.${c} =`));
+  it("each versionPatchSchema key has `update.<chave>` in the handler", () => {
+    const source = sourceLocal("app/api/v1/ai/agents/[id]/versions/[vid]/route.ts");
+    const keys = Object.keys(versionPatchSchema.shape);
+    expect(keys, "controle: o schema tem a chave da opção de visão").toContain("image_vision_enabled");
+    const missing = keys.filter((c) => !(c in PATCH_WITHOUT_RECORDING) && !source.includes(`update.${c} =`));
+    expect(missing).toEqual([]);
+    const consertadas = Object.keys(PATCH_WITHOUT_RECORDING).filter((c) => source.includes(`update.${c} =`));
     expect(consertadas, "chave consertada: tire-a de PATCH_SEM_GRAVACAO").toEqual([]);
   });
 });

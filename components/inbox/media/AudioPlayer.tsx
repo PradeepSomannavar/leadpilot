@@ -12,24 +12,18 @@ import { mediaSrc } from "./media-utils";
 
 const RATES = [1, 1.5, 2] as const;
 
-/** O que o Safari antigo do iPhone não toca e a rota sabe converter (`?formato=aac`). */
-const CONVERTIVEIS = new Set(["audio/ogg", "audio/webm", "audio/opus"]);
+const CONVERTIBLES = new Set(["audio/ogg", "audio/webm", "audio/opus"]);
 
-function convertivel(mime: string | null | undefined): boolean {
-  return CONVERTIVEIS.has((mime ?? "").split(";")[0]!.trim().toLowerCase());
+function convertible(mime: string | null | undefined): boolean {
+  return CONVERTIBLES.has((mime ?? "").split(";")[0]!.trim().toLowerCase());
 }
 
-/**
- * O aparelho toca este áudio COM CERTEZA? Aí um erro do `<audio>` é a mídia
- * (canal fora, Storage sem assinar), não o formato, e converter não salva. …
- */
-function tocaComCerteza(el: HTMLAudioElement, mime: string): boolean {
-  const comCodec = mime.includes("codecs") ? mime : `${mime}; codecs="opus"`;
-  return el.canPlayType(comCodec) === "probably";
+function playsWithCertainty(el: HTMLAudioElement, mime: string): boolean {
+  const withCodec = mime.includes("codecs") ? mime : `${mime}; codecs="opus"`;
+  return el.canPlayType(withCodec) === "probably";
 }
 
-/** O que o aparelho toca não muda enquanto a página vive: não há a que se inscrever. */
-const semInscricao = () => () => {};
+const withoutEnrollment = () => () => {};
 
 function fmt(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -41,16 +35,10 @@ function fmt(seconds: number): string {
 interface Props {
   messageId: string;
   isOutbound: boolean;
-  /** Fonte alternativa para mídia de NOTA interna (#1863, F3) — ver ImageMedia. */
   src?: string;
-  /**
-   * O mime gravado na mensagem. Com ele o player pergunta ao aparelho se toca
-   * (`canPlayType`) e, se não, converte sob demanda (F2).
-   */
   mime?: string | null;
 }
 
-/** Player de voz estilo WhatsApp: play/pause, progresso seekável, tempo, 1x/1.5x/2x. */
 export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
   const t = useT();
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -59,22 +47,16 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
   const [current, setCurrent] = useState(0);
   const [rateIdx, setRateIdx] = useState(0);
   const [failed, setFailed] = useState(false);
-  // Buscando a versão convertida: o botão diz que espera e ignora toques —
-  // um 2º toque pediria outra conversão e trocaria o áudio no meio.
-  const [carregando, setCarregando] = useState(false);
-  // Modo conversão (F2): o aparelho não toca este formato. O `<audio>` fica sem
-  // `src` até o toque, e o toque toca a versão AAC por `blob:` — em memória …
-  const [erroLigouConversao, setErroLigouConversao] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorEnabledConversion, setErrorEnabledConversion] = useState(false);
   const blobRef = useRef<string | null>(null);
-  const podeConverter = !src && convertivel(mime);
-  // O que o aparelho responde para este mime. `null` no servidor e na
-  // hidratação:
-  const resposta = useSyncExternalStore(
-    semInscricao,
-    () => (podeConverter && mime ? document.createElement("audio").canPlayType(mime) : "nao-se-aplica"),
+  const canConvert = !src && convertible(mime);
+  const response = useSyncExternalStore(
+    withoutEnrollment,
+    () => (canConvert && mime ? document.createElement("audio").canPlayType(mime) : "nao-se-aplica"),
     () => null,
   );
-  const conversao = erroLigouConversao || resposta === "";
+  const conversion = errorEnabledConversion || response === "";
 
   useEffect(
     () => () => {
@@ -89,11 +71,9 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
     const onTime = () => setCurrent(el.currentTime);
     const onMeta = () => setDuration(el.duration);
     const onEnded = () => setPlaying(false);
-    // O `canPlayType` pode mentir ("maybe"): o erro de decodificação liga a
-    // conversão UMA vez.
     const onError = () => {
-      const jaConvertido = blobRef.current && el.src === blobRef.current;
-      if (podeConverter && mime && !jaConvertido && !tocaComCerteza(el, mime)) setErroLigouConversao(true);
+      const alreadyConverted = blobRef.current && el.src === blobRef.current;
+      if (canConvert && mime && !alreadyConverted && !playsWithCertainty(el, mime)) setErrorEnabledConversion(true);
       else setFailed(true);
     };
     el.addEventListener("timeupdate", onTime);
@@ -108,57 +88,51 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
       el.removeEventListener("ended", onEnded);
       el.removeEventListener("error", onError);
     };
-  }, [podeConverter, mime]);
+  }, [canConvert, mime]);
 
   if (failed) return <MediaUnavailable kind="Audio" className="h-12 w-60" />;
 
   // ponytail: OGG streams report Infinity at loadedmetadata; self-heal when refined
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
 
-  // O rótulo só vira "Pausar" quando o play() RESOLVE. Se o Safari recusar
-  // (fora do gesto, depois de um await), o botão volta a "Reproduzir" e o …
-  const tocar = (el: HTMLAudioElement) =>
+  const playLocal = (el: HTMLAudioElement) =>
     el.play().then(
       () => setPlaying(true),
       () => setPlaying(false),
     );
 
-  const tocarConvertido = async (el: HTMLAudioElement) => {
-    // Chamado ainda DENTRO do gesto, antes do fetch: é o que destrava o
-    // elemento no WebKit para o play() de depois do await.
+  const playConverted = async (el: HTMLAudioElement) => {
     el.play().catch(() => {});
-    setCarregando(true);
+    setLoading(true);
     try {
-      const resposta = await fetch(`${mediaSrc(messageId)}?formato=aac`, { cache: "no-store" });
-      // Teto de conversões (429) ou conversor ocupado (503) é espera, não
-      // defeito: o botão fica, e o próximo toque tenta de novo.
-      if (resposta.status === 429 || resposta.status === 503) {
+      const responseLocal = await fetch(`${mediaSrc(messageId)}?formato=aac`, { cache: "no-store" });
+      if (responseLocal.status === 429 || responseLocal.status === 503) {
         toast.warning(t("Too many audio conversions in a row. Try again in a minute."));
         return;
       }
-      if (!resposta.ok) throw new Error(String(resposta.status));
-      blobRef.current = URL.createObjectURL(await resposta.blob());
+      if (!responseLocal.ok) throw new Error(String(responseLocal.status));
+      blobRef.current = URL.createObjectURL(await responseLocal.blob());
     } catch {
       setFailed(true);
       return;
     } finally {
-      setCarregando(false);
+      setLoading(false);
     }
     el.src = blobRef.current;
     if (RATES[rateIdx] !== 1) el.playbackRate = RATES[rateIdx]!;
-    await tocar(el);
+    await playLocal(el);
   };
 
   const toggle = () => {
     const el = audioRef.current;
-    if (!el || carregando) return;
+    if (!el || loading) return;
     if (playing) {
       el.pause();
       setPlaying(false);
-    } else if (conversao && !blobRef.current) {
-      void tocarConvertido(el);
+    } else if (conversion && !blobRef.current) {
+      void playConverted(el);
     } else {
-      void tocar(el);
+      void playLocal(el);
     }
   };
 
@@ -175,17 +149,15 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
 
   return (
     <div className="flex w-60 items-center gap-2 py-1">
-      {/* Em conversão o src sai do render e é posto à mão (blob:). Por isso o
-          React nunca mais o toca: regravar o mesmo src recarregaria o áudio. */}
       <audio
         ref={audioRef}
-        src={resposta === null || conversao ? undefined : (src ?? mediaSrc(messageId))}
+        src={response === null || conversion ? undefined : (src ?? mediaSrc(messageId))}
         preload="metadata"
       />
       <button
         type="button"
         aria-label={playing ? t("Pause audio") : t("Play audio")}
-        aria-busy={carregando || undefined}
+        aria-busy={loading || undefined}
         onClick={toggle}
         className={cn(
           "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors lg:h-9 lg:w-9",
@@ -194,7 +166,7 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
             : "bg-primary/10 text-primary hover:bg-primary/20",
         )}
       >
-        {carregando ? (
+        {loading ? (
           <CircleNotch size={16} weight="bold" className="motion-safe:animate-spin" aria-hidden />
         ) : playing ? (
           <Pause size={16} weight="fill" aria-hidden />
@@ -218,7 +190,6 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
           {fmt(current)} / {fmt(safeDuration)}
         </span>
       </div>
-      {/* O alvo tem 44px no toque; a pílula visível continua pequena, por dentro. */}
       <button
         type="button"
         aria-label={`${t("Playback speed")}: ${RATES[rateIdx]}x`}

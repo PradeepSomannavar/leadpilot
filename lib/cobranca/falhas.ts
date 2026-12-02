@@ -1,18 +1,10 @@
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { ErroDoProvedor } from "@/lib/cobranca/provedores/contrato";
 
-/**
- * A chave do provedor é UMA para a instalação: um admin de empresa com um
- * script esgotaria o limite da conta e derrubaria a leitura, o checkout e a …
- */
 export async function limiteDoProvedorPorOrg(orgId: string): Promise<boolean> {
   return (await checkRateLimit(`cobranca-provedor:${orgId}`, 10, 60)).allowed;
 }
 
-/**
- * A falha do provedor em linguagem de quem clicou (spec §7b): fora do ar é
- * "tente de novo" (503); recusa é "confira os dados" (502).
- */
 export function recusaDoProvedor(e: unknown): { status: 503 | 502; code: "provedor_indisponivel" | "provedor_recusou"; message: string } {
   if (!(e instanceof ErroDoProvedor)) throw e;
   return e.transitorio

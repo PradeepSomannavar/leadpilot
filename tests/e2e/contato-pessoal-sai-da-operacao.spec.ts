@@ -12,7 +12,7 @@ interface Creds {
   users: Record<string, { email: string }>;
 }
 
-function lerCreds(): Creds {
+function readCreds(): Creds {
   if (!fs.existsSync(CREDS_PATH)) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
@@ -24,11 +24,10 @@ function lerCreds(): Creds {
   return c;
 }
 
-const creds = lerCreds();
+const creds = readCreds();
 
-/** Único por execução: a lista é compartilhada entre execuções. */
-const sufixo = `${process.pid}`.slice(-6);
-const NOME = `Contato Pessoal ${sufixo}`;
+const suffix = `${process.pid}`.slice(-6);
+const NAME = `Contato Pessoal ${suffix}`;
 
 async function login(page: Page): Promise<void> {
   await page.goto("/login");
@@ -38,65 +37,55 @@ async function login(page: Page): Promise<void> {
   await page.waitForURL(/\/app/, { timeout: 30_000 });
 }
 
-async function criarContato(page: Page): Promise<string> {
-  const criado = await page.request.post("/api/v1/contacts", {
-    data: { display_name: NOME, source: "manual" },
+async function createContact(page: Page): Promise<string> {
+  const created = await page.request.post("/api/v1/contacts", {
+    data: { display_name: NAME, source: "manual" },
   });
-  expect(criado.status(), "não deu para criar o contato de teste").toBe(201);
-  const corpo = (await criado.json()) as { data: { contact: { id: string } } };
-  return corpo.data.contact.id;
+  expect(created.status(), "não deu para criar o contato de teste").toBe(201);
+  const body = (await created.json()) as { data: { contact: { id: string } } };
+  return body.data.contact.id;
 }
 
-test("marcar some da lista, Pessoais acha com selo, desmarcar volta sem selo", async ({ page }) => {
+test("Mark some from the list, Personal finds with seal, unmark returns without seal", async ({ page }) => {
   await login(page);
-  const contatoId = await criarContato(page);
+  const contactId = await createContact(page);
 
-  // Base: o contato novo aparece na lista.
   await page.goto("/app/contacts");
-  await expect(page.getByText(NOME).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(NAME).first()).toBeVisible({ timeout: 20_000 });
 
-  // Marca PELA TELA, na ficha — com confirmação.
-  await page.goto(`/app/contacts/${contatoId}`);
+  await page.goto(`/app/contacts/${contactId}`);
   await expect(page.getByTestId("marcar-pessoal")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("marcar-pessoal").click();
-  const dialogo = page.getByRole("alertdialog");
-  await expect(dialogo.getByText("Mark this contact as personal?")).toBeVisible();
-  await dialogo.getByRole("button", { name: "Mark as personal" }).click();
-  // Marcado: o botão virou desmarcar.
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByText("Mark this contact as personal?")).toBeVisible();
+  await dialog.getByRole("button", { name: "Mark as personal" }).click();
   await expect(page.getByTestId("desmarcar-pessoal")).toBeVisible({ timeout: 20_000 });
 
-  // Segunda régua (API): padrão não lista; ?pessoais=true lista.
   const padrao = await page.request.get("/api/v1/contacts?limit=100");
   expect(padrao.status()).toBe(200);
-  const listaPadrao = (await padrao.json()) as { data: Array<{ id: string }> };
-  expect(listaPadrao.data.map((c) => c.id)).not.toContain(contatoId);
-  const soPessoais = await page.request.get("/api/v1/contacts?limit=100&pessoais=true");
-  expect(soPessoais.status()).toBe(200);
-  const listaPessoal = (await soPessoais.json()) as { data: Array<{ id: string }> };
-  expect(listaPessoal.data.map((c) => c.id)).toContain(contatoId);
+  const listPadrao = (await padrao.json()) as { data: Array<{ id: string }> };
+  expect(listPadrao.data.map((c) => c.id)).not.toContain(contactId);
+  const onlyPessoais = await page.request.get("/api/v1/contacts?limit=100&pessoais=true");
+  expect(onlyPessoais.status()).toBe(200);
+  const listPersonal = (await onlyPessoais.json()) as { data: Array<{ id: string }> };
+  expect(listPersonal.data.map((c) => c.id)).toContain(contactId);
 
-  // Some da lista.
   await page.goto("/app/contacts");
-  await expect(page.getByText(NOME)).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByText(NAME)).toHaveCount(0, { timeout: 20_000 });
 
-  // O filtro Pessoais acha, com o selo.
   await page.getByTestId("filtro-pessoais").click();
-  await expect(page.getByText(NOME).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(NAME).first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Personal", { exact: true }).first()).toBeVisible();
   await page.screenshot({ path: "evidence/spec-21/contato-pessoal-filtro-com-selo.png", fullPage: true });
 
-  // Desmarca PELA TELA, na ficha.
-  await page.getByText(NOME).first().click();
+  await page.getByText(NAME).first().click();
   await page.waitForURL(/\/app\/contacts\//, { timeout: 20_000 });
   await expect(page.getByTestId("desmarcar-pessoal")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("desmarcar-pessoal").click();
   await expect(page.getByTestId("marcar-pessoal")).toBeVisible({ timeout: 20_000 });
 
-  // Volta à lista, sem selo e com o mesmo nome (nada apagado).
   await page.goto("/app/contacts");
-  await expect(page.getByText(NOME).first()).toBeVisible({ timeout: 20_000 });
-  // `exact: true` de propósito: o botão do filtro se chama "Pessoais" e casa
-  // com "Pessoal" por substring — sem exato, ele sozinho já quebra a contagem.
+  await expect(page.getByText(NAME).first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Personal", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: "evidence/spec-21/contato-pessoal-volta-sem-selo.png", fullPage: true });
 });

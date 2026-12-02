@@ -6,23 +6,23 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { motivoDoErro, sql } from "./psql-transporte";
 
 const ORG = "0766aa00-0000-4000-8000-000000000001";
-const ORG_CURTA = "0766aa00-0000-4000-8000-000000000002";
-const ORG_DESLIGADA = "0766aa00-0000-4000-8000-000000000003";
-const ORGS = [ORG, ORG_CURTA, ORG_DESLIGADA];
+const ORG_SHORT = "0766aa00-0000-4000-8000-000000000002";
+const ORG_DISABLED = "0766aa00-0000-4000-8000-000000000003";
+const ORGS = [ORG, ORG_SHORT, ORG_DISABLED];
 
-const SESSAO = "0766aa00-1111-4000-8000-00000000000";
-const CONTATO = "0766aa00-2222-4000-8000-00000000000";
-const CONVERSA = "0766aa00-3333-4000-8000-00000000000";
+const SESSION = "0766aa00-1111-4000-8000-00000000000";
+const CONTACT = "0766aa00-2222-4000-8000-00000000000";
+const CONVERSATION = "0766aa00-3333-4000-8000-00000000000";
 
-const CASO_NOVO = "0766aa00-4444-4000-8000-000000000001";
-const CASO_25H = "0766aa00-4444-4000-8000-000000000002";
-const CASO_1_AVISO_30H = "0766aa00-4444-4000-8000-000000000003";
-const CASO_1_AVISO_49H = "0766aa00-4444-4000-8000-000000000004";
-const CASO_NO_TETO = "0766aa00-4444-4000-8000-000000000005";
-const CASO_ORG_CURTA = "0766aa00-4444-4000-8000-000000000006";
-const CASO_ORG_DESLIGADA = "0766aa00-4444-4000-8000-000000000007";
-const CASO_QUE_VOLTA = "0766aa00-4444-4000-8000-000000000008";
-const CASO_DO_BACKFILL = "0766aa00-4444-4000-8000-000000000009";
+const CASE_NEW = "0766aa00-4444-4000-8000-000000000001";
+const CASE_25_H = "0766aa00-4444-4000-8000-000000000002";
+const CASE_1_NOTICE_30_H = "0766aa00-4444-4000-8000-000000000003";
+const CASE_1_NOTICE_49_H = "0766aa00-4444-4000-8000-000000000004";
+const CASE_IN_CEILING = "0766aa00-4444-4000-8000-000000000005";
+const CASE_ORG_SHORT = "0766aa00-4444-4000-8000-000000000006";
+const CASE_ORG_DISABLED = "0766aa00-4444-4000-8000-000000000007";
+const CASE_THAT_RETURNS = "0766aa00-4444-4000-8000-000000000008";
+const CASE_OF_BACKFILL = "0766aa00-4444-4000-8000-000000000009";
 
 const MIGRATION = join(
   process.cwd(),
@@ -31,29 +31,29 @@ const MIGRATION = join(
   "20261024085228_0766_lembretes_de_caso_parado.sql",
 );
 
-/** Última linha do psql (`-tA`). */
-function ultima(saida: string): string {
-  return saida.split("\n").at(-1)?.trim() ?? "";
+
+function last(output: string): string {
+  return output.split("\n").at(-1)?.trim() ?? "";
 }
 
-/** Os casos DESTE arquivo que a função devolve agora, em ordem. */
-function vencidos(): string[] {
-  const saida = sql(`
+
+function expired(): string[] {
+  const output = sql(`
     select id from public.fn_casos_parados_para_lembrar(1000)
      where organization_id in (${ORGS.map((o) => `'${o}'`).join(",")})
      order by id;`);
-  return saida ? saida.split("\n").map((l) => l.trim()) : [];
+  return output ? output.split("\n").map((l) => l.trim()) : [];
 }
 
-function coluna(caso: string, expr: string): string {
-  return ultima(sql(`select (${expr})::text from public.agent_cases where id = '${caso}';`));
+function column(caseItem: string, expr: string): string {
+  return last(sql(`select (${expr})::text from public.agent_cases where id = '${caseItem}';`));
 }
 
-/** Põe o relógio da espera no passado sem tocar no status (o gatilho não dispara). */
-function esperaHa(caso: string, horas: number, cobrancas: number): void {
+
+function waitAgo(caseItem: string, hours: number, charges: number): void {
   sql(`update public.agent_cases
-          set espera_desde = now() - interval '${horas} hours', cobrancas_na_espera = ${cobrancas}
-        where id = '${caso}';`);
+          set espera_desde = now() - interval '${hours} hours', cobrancas_na_espera = ${charges}
+        where id = '${caseItem}';`);
 }
 
 beforeAll(() => {
@@ -61,150 +61,150 @@ beforeAll(() => {
   sql(`
     insert into public.organizations (id, slug, legal_name, display_name) values
       ('${ORG}', 'inv-0766-a', 'Invariante 0766 A', 'Invariante 0766 A'),
-      ('${ORG_CURTA}', 'inv-0766-b', 'Invariante 0766 B', 'Invariante 0766 B'),
-      ('${ORG_DESLIGADA}', 'inv-0766-c', 'Invariante 0766 C', 'Invariante 0766 C')
+      ('${ORG_SHORT}', 'inv-0766-b', 'Invariante 0766 B', 'Invariante 0766 B'),
+      ('${ORG_DISABLED}', 'inv-0766-c', 'Invariante 0766 C', 'Invariante 0766 C')
       on conflict do nothing;
-    update public.organizations set lembrete_caso_intervalo_horas = 2, lembrete_caso_teto = 1 where id = '${ORG_CURTA}';
-    update public.organizations set lembrete_caso_ligado = false where id = '${ORG_DESLIGADA}';
+    update public.organizations set lembrete_caso_intervalo_horas = 2, lembrete_caso_teto = 1 where id = '${ORG_SHORT}';
+    update public.organizations set lembrete_caso_ligado = false where id = '${ORG_DISABLED}';
 
     ${n
       .map(
         (i) => `
     do $s$ begin
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-        values ('${SESSAO}${i}', '${ORGS[i - 1]}', 'inv-0766-${i}', '\\x00'::bytea);
+        values ('${SESSION}${i}', '${ORGS[i - 1]}', 'inv-0766-${i}', '\\x00'::bytea);
     exception when unique_violation then null; end $s$;
     insert into public.contacts (id, organization_id, display_name)
-      values ('${CONTATO}${i}', '${ORGS[i - 1]}', 'Invariante 0766 Contato ${i}') on conflict do nothing;
+      values ('${CONTACT}${i}', '${ORGS[i - 1]}', 'Invariante 0766 Contato ${i}') on conflict do nothing;
     insert into public.conversations (id, organization_id, contact_id, channel_session_id, status)
-      values ('${CONVERSA}${i}', '${ORGS[i - 1]}', '${CONTATO}${i}', '${SESSAO}${i}', 'open') on conflict do nothing;`,
+      values ('${CONVERSATION}${i}', '${ORGS[i - 1]}', '${CONTACT}${i}', '${SESSION}${i}', 'open') on conflict do nothing;`,
       )
       .join("\n")}
 
     insert into public.agent_cases (id, organization_id, conversation_id, status, source, title, summary, blocker) values
-      ('${CASO_NOVO}',          '${ORG}',           '${CONVERSA}1', 'awaiting_human', 'agent', 'novo', 'r', 'b'),
-      ('${CASO_25H}',           '${ORG}',           '${CONVERSA}1', 'awaiting_human', 'agent', '25h', 'r', 'b'),
-      ('${CASO_1_AVISO_30H}',   '${ORG}',           '${CONVERSA}1', 'awaiting_human', 'agent', '1 aviso 30h', 'r', 'b'),
-      ('${CASO_1_AVISO_49H}',   '${ORG}',           '${CONVERSA}1', 'awaiting_human', 'agent', '1 aviso 49h', 'r', 'b'),
-      ('${CASO_NO_TETO}',       '${ORG}',           '${CONVERSA}1', 'awaiting_human', 'agent', 'no teto', 'r', 'b'),
-      ('${CASO_ORG_CURTA}',     '${ORG_CURTA}',     '${CONVERSA}2', 'awaiting_human', 'agent', 'org curta', 'r', 'b'),
-      ('${CASO_ORG_DESLIGADA}', '${ORG_DESLIGADA}', '${CONVERSA}3', 'awaiting_human', 'agent', 'desligada', 'r', 'b'),
-      ('${CASO_QUE_VOLTA}',     '${ORG}',           '${CONVERSA}1', 'awaiting_human', 'agent', 'volta', 'r', 'b'),
-      ('${CASO_DO_BACKFILL}',   '${ORG}',           '${CONVERSA}1', 'awaiting_human', 'agent', 'backfill', 'r', 'b')
+      ('${CASE_NEW}',          '${ORG}',           '${CONVERSATION}1', 'awaiting_human', 'agent', 'novo', 'r', 'b'),
+      ('${CASE_25_H}',           '${ORG}',           '${CONVERSATION}1', 'awaiting_human', 'agent', '25h', 'r', 'b'),
+      ('${CASE_1_NOTICE_30_H}',   '${ORG}',           '${CONVERSATION}1', 'awaiting_human', 'agent', '1 aviso 30h', 'r', 'b'),
+      ('${CASE_1_NOTICE_49_H}',   '${ORG}',           '${CONVERSATION}1', 'awaiting_human', 'agent', '1 aviso 49h', 'r', 'b'),
+      ('${CASE_IN_CEILING}',       '${ORG}',           '${CONVERSATION}1', 'awaiting_human', 'agent', 'no teto', 'r', 'b'),
+      ('${CASE_ORG_SHORT}',     '${ORG_SHORT}',     '${CONVERSATION}2', 'awaiting_human', 'agent', 'org curta', 'r', 'b'),
+      ('${CASE_ORG_DISABLED}', '${ORG_DISABLED}', '${CONVERSATION}3', 'awaiting_human', 'agent', 'desligada', 'r', 'b'),
+      ('${CASE_THAT_RETURNS}',     '${ORG}',           '${CONVERSATION}1', 'awaiting_human', 'agent', 'volta', 'r', 'b'),
+      ('${CASE_OF_BACKFILL}',   '${ORG}',           '${CONVERSATION}1', 'awaiting_human', 'agent', 'backfill', 'r', 'b')
       on conflict do nothing;
   `);
 });
 
-describe("0766 — lembrete de caso parado, medido no Postgres real", () => {
-  it("1. o caso que nasce esperando a equipe começa a contar agora, com zero avisos", () => {
-    expect(coluna(CASO_NOVO, "espera_desde > now() - interval '5 minutes'")).toBe("true");
-    expect(coluna(CASO_NOVO, "cobrancas_na_espera")).toBe("0");
-    expect(vencidos()).not.toContain(CASO_NOVO);
+describe("0766 — stuck case reminder, measured in real Postgres", () => {
+  it("1. the case that is born waiting for the team starts counting now, with zero warnings", () => {
+    expect(column(CASE_NEW, "espera_desde > now() - interval '5 minutes'")).toBe("true");
+    expect(column(CASE_NEW, "cobrancas_na_espera")).toBe("0");
+    expect(expired()).not.toContain(CASE_NEW);
   });
 
-  it("2. o aviso N vence em espera_desde + N × intervalo, e não antes", () => {
-    esperaHa(CASO_25H, 25, 0);
-    esperaHa(CASO_1_AVISO_30H, 30, 1);
-    esperaHa(CASO_1_AVISO_49H, 49, 1);
+  it("2. warning N expires in wait_since + N × interval, not before", () => {
+    waitAgo(CASE_25_H, 25, 0);
+    waitAgo(CASE_1_NOTICE_30_H, 30, 1);
+    waitAgo(CASE_1_NOTICE_49_H, 49, 1);
 
-    const v = vencidos();
-    expect(v).toContain(CASO_25H);
-    // O segundo aviso pede 48 h desde o início da espera: 30 h ainda não basta.
-    expect(v).not.toContain(CASO_1_AVISO_30H);
-    expect(v).toContain(CASO_1_AVISO_49H);
+    const v = expired();
+    expect(v).toContain(CASE_25_H);
+
+    expect(v).not.toContain(CASE_1_NOTICE_30_H);
+    expect(v).toContain(CASE_1_NOTICE_49_H);
     expect(
-      ultima(sql(`select teto from public.fn_casos_parados_para_lembrar(1000) where id = '${CASO_25H}';`)),
+      last(sql(`select teto from public.fn_casos_parados_para_lembrar(1000) where id = '${CASE_25_H}';`)),
     ).toBe("3");
   });
 
-  it("3. teto, liga/desliga e intervalo são os da organização", () => {
-    esperaHa(CASO_NO_TETO, 500, 3);
-    esperaHa(CASO_ORG_CURTA, 3, 0);
-    esperaHa(CASO_ORG_DESLIGADA, 500, 0);
+  it("3. ceiling, on/off and interval are those of the organization", () => {
+    waitAgo(CASE_IN_CEILING, 500, 3);
+    waitAgo(CASE_ORG_SHORT, 3, 0);
+    waitAgo(CASE_ORG_DISABLED, 500, 0);
 
-    const v = vencidos();
-    expect(v).not.toContain(CASO_NO_TETO);
-    // Org com intervalo de 2 h: três horas de espera já venceram o primeiro.
-    expect(v).toContain(CASO_ORG_CURTA);
-    expect(v).not.toContain(CASO_ORG_DESLIGADA);
+    const v = expired();
+    expect(v).not.toContain(CASE_IN_CEILING);
 
-    // Teto 1 na org curta: depois do primeiro aviso, nada mais nesta espera.
-    esperaHa(CASO_ORG_CURTA, 500, 1);
-    expect(vencidos()).not.toContain(CASO_ORG_CURTA);
+    expect(v).toContain(CASE_ORG_SHORT);
+    expect(v).not.toContain(CASE_ORG_DISABLED);
+
+
+    waitAgo(CASE_ORG_SHORT, 500, 1);
+    expect(expired()).not.toContain(CASE_ORG_SHORT);
   });
 
-  it("4. o caso que vai ao cliente e volta ganha relógio e teto novos; o total da vida fica", () => {
-    sql(`update public.agent_cases set followup_attempts = 3 where id = '${CASO_QUE_VOLTA}';`);
-    esperaHa(CASO_QUE_VOLTA, 200, 3);
-    expect(vencidos()).not.toContain(CASO_QUE_VOLTA);
+  it("4. the case that goes to the customer and returns gets a new clock and roof; the total of life remains", () => {
+    sql(`update public.agent_cases set followup_attempts = 3 where id = '${CASE_THAT_RETURNS}';`);
+    waitAgo(CASE_THAT_RETURNS, 200, 3);
+    expect(expired()).not.toContain(CASE_THAT_RETURNS);
 
-    sql(`update public.agent_cases set status = 'awaiting_lead' where id = '${CASO_QUE_VOLTA}';`);
-    sql(`update public.agent_cases set status = 'awaiting_human' where id = '${CASO_QUE_VOLTA}';`);
+    sql(`update public.agent_cases set status = 'awaiting_lead' where id = '${CASE_THAT_RETURNS}';`);
+    sql(`update public.agent_cases set status = 'awaiting_human' where id = '${CASE_THAT_RETURNS}';`);
 
-    expect(coluna(CASO_QUE_VOLTA, "espera_desde > now() - interval '5 minutes'")).toBe("true");
-    expect(coluna(CASO_QUE_VOLTA, "cobrancas_na_espera")).toBe("0");
-    expect(coluna(CASO_QUE_VOLTA, "followup_attempts")).toBe("3");
+    expect(column(CASE_THAT_RETURNS, "espera_desde > now() - interval '5 minutes'")).toBe("true");
+    expect(column(CASE_THAT_RETURNS, "cobrancas_na_espera")).toBe("0");
+    expect(column(CASE_THAT_RETURNS, "followup_attempts")).toBe("3");
 
-    // E a espera nova é cobrada quando vencer, apesar dos três avisos antigos.
-    sql(`update public.agent_cases set espera_desde = now() - interval '25 hours' where id = '${CASO_QUE_VOLTA}';`);
-    expect(vencidos()).toContain(CASO_QUE_VOLTA);
+
+    sql(`update public.agent_cases set espera_desde = now() - interval '25 hours' where id = '${CASE_THAT_RETURNS}';`);
+    expect(expired()).toContain(CASE_THAT_RETURNS);
   });
 
-  it("5. a cobrança muda só os contadores e não move o relógio", () => {
-    esperaHa(CASO_25H, 25, 0);
-    const antes = coluna(CASO_25H, "espera_desde");
+  it("5. charging only changes the counters and does not move the clock", () => {
+    waitAgo(CASE_25_H, 25, 0);
+    const before = column(CASE_25_H, "espera_desde");
     sql(`update public.agent_cases
             set followup_attempts = followup_attempts + 1, cobrancas_na_espera = 1
-          where id = '${CASO_25H}' and status = 'awaiting_human';`);
-    expect(coluna(CASO_25H, "espera_desde")).toBe(antes);
-    expect(coluna(CASO_25H, "cobrancas_na_espera")).toBe("1");
+          where id = '${CASE_25_H}' and status = 'awaiting_human';`);
+    expect(column(CASE_25_H, "espera_desde")).toBe(before);
+    expect(column(CASE_25_H, "cobrancas_na_espera")).toBe("1");
 
-    // Reescrever o MESMO status também não é "voltar para a equipe".
-    sql(`update public.agent_cases set status = 'awaiting_human' where id = '${CASO_25H}';`);
-    expect(coluna(CASO_25H, "espera_desde")).toBe(antes);
+
+    sql(`update public.agent_cases set status = 'awaiting_human' where id = '${CASE_25_H}';`);
+    expect(column(CASE_25_H, "espera_desde")).toBe(before);
   });
 
-  it("6. o backfill da atualização começa em now() e herda os avisos já dados", () => {
-    // O estado de um clone antes da 0766: sem relógio, com avisos do contador antigo.
-    sql(`update public.agent_cases set espera_desde = null, cobrancas_na_espera = 0, followup_attempts = 2
-          where id = '${CASO_DO_BACKFILL}';`);
-    esperaHa(CASO_25H, 25, 1);
-    const relogioDeQuemJaTinha = coluna(CASO_25H, "espera_desde");
+  it("6. update backfill starts at now() and inherits the warnings already given", () => {
 
-    const texto = readFileSync(MIGRATION, "utf8");
-    const backfill = texto.match(/update public\.agent_cases\s+set espera_desde = now\(\),[\s\S]*?;/)?.[0];
+    sql(`update public.agent_cases set espera_desde = null, cobrancas_na_espera = 0, followup_attempts = 2
+          where id = '${CASE_OF_BACKFILL}';`);
+    waitAgo(CASE_25_H, 25, 1);
+    const clockOfWhoAlreadyHad = column(CASE_25_H, "espera_desde");
+
+    const text = readFileSync(MIGRATION, "utf8");
+    const backfill = text.match(/update public\.agent_cases\s+set espera_desde = now\(\),[\s\S]*?;/)?.[0];
     expect(backfill, "INSTRUMENTO: o backfill não foi achado na migration").toBeTruthy();
     sql(backfill as string);
 
-    expect(coluna(CASO_DO_BACKFILL, "espera_desde > now() - interval '5 minutes'")).toBe("true");
-    expect(coluna(CASO_DO_BACKFILL, "cobrancas_na_espera")).toBe("2");
-    expect(vencidos()).not.toContain(CASO_DO_BACKFILL);
-    // Re-aplicar (o update.sh re-aplica o baseline) não reinicia quem já tem relógio.
-    expect(coluna(CASO_25H, "espera_desde")).toBe(relogioDeQuemJaTinha);
+    expect(column(CASE_OF_BACKFILL, "espera_desde > now() - interval '5 minutes'")).toBe("true");
+    expect(column(CASE_OF_BACKFILL, "cobrancas_na_espera")).toBe("2");
+    expect(expired()).not.toContain(CASE_OF_BACKFILL);
+
+    expect(column(CASE_25_H, "espera_desde")).toBe(clockOfWhoAlreadyHad);
   });
 
-  it("7. a faixa da cadência é segurada pelo banco", () => {
-    for (const atribuicao of [
+  it("7. The cadence band is held by the bench", () => {
+    for (const assignment of [
       "lembrete_caso_intervalo_horas = 0",
       "lembrete_caso_intervalo_horas = 169",
       "lembrete_caso_teto = 0",
       "lembrete_caso_teto = 11",
     ]) {
-      let motivo = "";
+      let reason = "";
       try {
-        sql(`update public.organizations set ${atribuicao} where id = '${ORG}';`);
+        sql(`update public.organizations set ${assignment} where id = '${ORG}';`);
       } catch (e) {
-        motivo = motivoDoErro(e);
+        reason = motivoDoErro(e);
       }
-      expect(motivo, atribuicao).toMatch(/organizations_lembrete_caso_(intervalo|teto)_check/);
+      expect(reason, assignment).toMatch(/organizations_lembrete_caso_(intervalo|teto)_check/);
     }
   });
 
-  it("8. a função não é alcançável pela anon key nem por quem está logado", () => {
-    const linha = ultima(
+  it("8. the function cannot be accessed by the anon key or by anyone who is logged in", () => {
+    const row = last(
       sql(`select string_agg(r || '=' || has_function_privilege(r, 'public.fn_casos_parados_para_lembrar(integer)', 'execute')::text, ',' order by r)
              from unnest(array['anon','authenticated','service_role']) r;`),
     );
-    expect(linha).toBe("anon=false,authenticated=false,service_role=true");
+    expect(row).toBe("anon=false,authenticated=false,service_role=true");
   });
 });

@@ -8,29 +8,29 @@ import { loadActiveRouter } from "./router-config";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ROUTER = "22222222-2222-4222-8222-222222222222";
-const NUMERO_ANTIGO = "33333333-3333-4333-8333-333333333333";
-const NUMERO_NOVO = "44444444-4444-4444-8444-444444444444";
-const AGENTE_VENDAS = "55555555-5555-4555-8555-555555555555";
+const NUMBER_OLD = "33333333-3333-4333-8333-333333333333";
+const NUMBER_NEW = "44444444-4444-4444-8444-444444444444";
+const AGENT_SALES = "55555555-5555-4555-8555-555555555555";
 
-/** Estado do banco no recorte que a mudança e a leitura do turno usam. */
-function bancoDoTeste() {
-  const estado = {
+
+function databaseOfTest() {
+  const state = {
     router: {
       id: ROUTER,
       organization_id: ORG,
       name: "Roteador do atendimento",
-      channel_session_id: NUMERO_ANTIGO,
+      channel_session_id: NUMBER_OLD,
       is_active: true,
       config: { sticky: false, min_confidence: 0.6 },
       fallback_agent_id: null,
     },
     canais: [
-      { id: NUMERO_ANTIGO, organization_id: ORG, archived_at: "2026-11-01T12:00:00.000Z" },
-      { id: NUMERO_NOVO, organization_id: ORG, archived_at: null },
+      { id: NUMBER_OLD, organization_id: ORG, archived_at: "2026-11-01T12:00:00.000Z" },
+      { id: NUMBER_NEW, organization_id: ORG, archived_at: null },
     ],
     membros: [
       {
-        agent_id: AGENTE_VENDAS,
+        agent_id: AGENT_SALES,
         intent_name: "vendas",
         intent_description: "quer comprar",
         examples: [] as string[],
@@ -43,37 +43,37 @@ function bancoDoTeste() {
     ],
   };
 
-  /** PostgREST falso: só o que `moverRoteadorParaNumero` consulta. */
+
   const supabase = {
-    from(tabela: string) {
-      let pediuArquivado = false;
-      let pediuSomenteId = false;
-      const filtros: Array<[string, unknown]> = [];
-      const resolver = () => {
-        if (tabela === "ai_routers") {
-          return pediuSomenteId
+    from(table: string) {
+      let requestedArchived = false;
+      let requestedOnlyId = false;
+      const filters: Array<[string, unknown]> = [];
+      const resolveLocal = () => {
+        if (table === "ai_routers") {
+          return requestedOnlyId
             ? { data: [] as unknown[], error: null }
-            : { data: estado.router, error: null };
+            : { data: state.router, error: null };
         }
-        const id = filtros.find(([c]) => c === "id")?.[1];
-        const canal = estado.canais.find((c) => c.id === id) ?? null;
-        if (!canal) return { data: null, error: null };
-        return { data: pediuArquivado ? canal : { id: canal.id }, error: null };
+        const id = filters.find(([c]) => c === "id")?.[1];
+        const channel = state.canais.find((c) => c.id === id) ?? null;
+        if (!channel) return { data: null, error: null };
+        return { data: requestedArchived ? channel : { id: channel.id }, error: null };
       };
       const q = {
-        select(colunas: string) {
-          pediuArquivado = colunas.includes("archived_at");
-          pediuSomenteId = colunas.trim() === "id";
+        select(columns: string) {
+          requestedArchived = columns.includes("archived_at");
+          requestedOnlyId = columns.trim() === "id";
           return q;
         },
-        eq(coluna: string, valor: unknown) {
-          filtros.push([coluna, valor]);
+        eq(column: string, value: unknown) {
+          filters.push([column, value]);
           return q;
         },
-        limit: () => Promise.resolve(resolver()),
-        maybeSingle: () => Promise.resolve(resolver()),
-        update(valores: Record<string, unknown>) {
-          estado.router = { ...estado.router, ...valores };
+        limit: () => Promise.resolve(resolveLocal()),
+        maybeSingle: () => Promise.resolve(resolveLocal()),
+        update(values: Record<string, unknown>) {
+          state.router = { ...state.router, ...values };
           return {
             eq() {
               return this;
@@ -87,42 +87,42 @@ function bancoDoTeste() {
     },
   };
 
-  /** `pg.Pool` falso com o mesmo recorte de SQL que `loadActiveRouter` usa. */
+
   const pool = {
     query: vi.fn(async (sql: string, params?: unknown[]) => {
       if (sql.includes("from ai_routers")) {
-        const [org, sessao] = params ?? [];
+        const [org, session] = params ?? [];
         if (
-          estado.router.organization_id !== org ||
-          estado.router.channel_session_id !== sessao ||
-          !estado.router.is_active
+          state.router.organization_id !== org ||
+          state.router.channel_session_id !== session ||
+          !state.router.is_active
         ) {
           return { rows: [] };
         }
         return {
           rows: [
             {
-              id: estado.router.id,
-              name: estado.router.name,
-              config: estado.router.config,
-              fallback_agent_id: estado.router.fallback_agent_id,
+              id: state.router.id,
+              name: state.router.name,
+              config: state.router.config,
+              fallback_agent_id: state.router.fallback_agent_id,
             },
           ],
         };
       }
       if (sql.includes("from ai_router_members")) {
-        return { rows: estado.membros };
+        return { rows: state.membros };
       }
       return { rows: [] };
     }),
   };
 
-  return { estado, supabase: supabase as never, pool };
+  return { estado: state, supabase: supabase as never, pool };
 }
 
-function configDoAgente(): PublishedAgentConfig {
+function configOfAgent(): PublishedAgentConfig {
   return {
-    agentId: AGENTE_VENDAS,
+    agentId: AGENT_SALES,
     versionId: "v-vendas",
     agentName: "Sales",
     systemPrompt: "prompt",
@@ -159,8 +159,8 @@ function configDoAgente(): PublishedAgentConfig {
   };
 }
 
-/** O turno de uma mensagem que chegou no número — com o SQL real do roteador. */
-async function turnoNoNumero(pool: unknown, channelSessionId: string) {
+
+async function turnInNumber(pool: unknown, channelSessionId: string) {
   return resolveTurnAgent(
     pool as never,
     { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,
@@ -176,10 +176,10 @@ async function turnoNoNumero(pool: unknown, channelSessionId: string) {
     },
     {
       log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-      loadActiveRouter: (db: never, org: string, sessao: string) =>
-        loadActiveRouter(db, org, sessao),
-      loadPublishedAgentConfigById: vi.fn(async () => configDoAgente()),
-      loadPublishedAgentConfig: vi.fn(async () => configDoAgente()),
+      loadActiveRouter: (db: never, org: string, sessionLocal: string) =>
+        loadActiveRouter(db, org, sessionLocal),
+      loadPublishedAgentConfigById: vi.fn(async () => configOfAgent()),
+      loadPublishedAgentConfig: vi.fn(async () => configOfAgent()),
       classifyIntent: vi.fn(async () => ({ intentName: "vendas", confidence: 0.92 })),
       carregarFatosDoCrmDoContato: vi.fn(async () => ({
         fatos: { funis: [], etiquetas: [], funisOmitidos: 0, etiquetasOmitidas: 0 },
@@ -196,54 +196,54 @@ async function turnoNoNumero(pool: unknown, channelSessionId: string) {
   );
 }
 
-describe("#4340 — o turno acompanha o roteador até o número novo", () => {
-  it("controle negativo: antes da mudança, o número novo não acha roteador nenhum", async () => {
-    const banco = bancoDoTeste();
+describe("#4340 — turn follows the router to the new number", () => {
+  it("negative control: before moving, the new number finds no router", async () => {
+    const database = databaseOfTest();
 
-    const antes = await turnoNoNumero(banco.pool, NUMERO_NOVO);
+    const before = await turnInNumber(database.pool, NUMBER_NEW);
 
-    expect(antes.routerId, "o número novo achou um roteador antes de existir um").toBeNull();
-    expect(antes.outcome).toBe("no_router");
+    expect(before.routerId, "o número novo achou um roteador antes de existir um").toBeNull();
+    expect(before.outcome).toBe("no_router");
   });
 
-  it("depois de mover, o turno no número novo classifica a intenção pelo roteador movido", async () => {
-    const banco = bancoDoTeste();
+  it("after moving, turns on the new number classify using the moved router", async () => {
+    const databaseLocal = databaseOfTest();
 
-    const mudanca = await moverRoteadorParaNumero(banco.supabase, {
+    const change = await moverRoteadorParaNumero(databaseLocal.supabase, {
       organizationId: ORG,
       routerId: ROUTER,
-      novoChannelSessionId: NUMERO_NOVO,
+      novoChannelSessionId: NUMBER_NEW,
       quemMoveu: { userId: null, apiTokenId: null, requestId: "req-1" },
     });
-    expect(mudanca).toMatchObject({ ok: true, de: NUMERO_ANTIGO, para: NUMERO_NOVO });
+    expect(change).toMatchObject({ ok: true, de: NUMBER_OLD, para: NUMBER_NEW });
 
-    const depois = await turnoNoNumero(banco.pool, NUMERO_NOVO);
+    const after = await turnInNumber(databaseLocal.pool, NUMBER_NEW);
 
-    expect(depois.outcome, "o turno no número novo não foi classificado").toBe("classified");
-    expect(depois.routerId).toBe(ROUTER);
-    expect(depois.intentName).toBe("vendas");
-    expect(depois.config?.agentId, "o turno não foi para o agente da intenção").toBe(AGENTE_VENDAS);
+    expect(after.outcome, "o turno no número novo não foi classificado").toBe("classified");
+    expect(after.routerId).toBe(ROUTER);
+    expect(after.intentName).toBe("vendas");
+    expect(after.config?.agentId, "o turno não foi para o agente da intenção").toBe(AGENT_SALES);
 
-    // A leitura do turno perguntou pela sessão NOVA — não é cache nem acaso.
-    const leituras = banco.pool.query.mock.calls
+
+    const reads = databaseLocal.pool.query.mock.calls
       .filter(([sql]) => sql.includes("from ai_routers"))
       .map(([, params]) => params?.[1]);
-    expect(leituras).toContain(NUMERO_NOVO);
+    expect(reads).toContain(NUMBER_NEW);
   });
 
-  it("o número antigo, arquivado, deixa de decidir — o roteador não fica nos dois", async () => {
-    const banco = bancoDoTeste();
+  it("old archived number stops deciding; router does not remain on both", async () => {
+    const databaseLocal2 = databaseOfTest();
 
-    await moverRoteadorParaNumero(banco.supabase, {
+    await moverRoteadorParaNumero(databaseLocal2.supabase, {
       organizationId: ORG,
       routerId: ROUTER,
-      novoChannelSessionId: NUMERO_NOVO,
+      novoChannelSessionId: NUMBER_NEW,
       quemMoveu: { userId: null, apiTokenId: null, requestId: "req-1" },
     });
 
-    const antigo = await turnoNoNumero(banco.pool, NUMERO_ANTIGO);
+    const old = await turnInNumber(databaseLocal2.pool, NUMBER_OLD);
 
-    expect(antigo.outcome).toBe("no_router");
-    expect(antigo.routerId).toBeNull();
+    expect(old.outcome).toBe("no_router");
+    expect(old.routerId).toBeNull();
   });
 });

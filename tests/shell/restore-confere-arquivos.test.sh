@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# O restore não pode descobrir um arquivo corrompido depois de escrever o banco
-# ou apagar a sessão/anexos anteriores. gzip e tar são REAIS; só o Docker/psql
-# é um dublê, e as montagens são pastas descartáveis deste teste.
+# Restore cannot discover a corrupted file after writing the database or
+# deleting the previous session/attachments. gzip and tar are REAL; only
+# Docker/psql is a double, and the assemblies are throwaway folders from this test.
 set -uo pipefail
 unset COMPOSE_PROJECT_NAME PSQL_DOCKER_NETWORK REVERSE_PROXY SINGLE_SERVER
 
@@ -188,9 +188,9 @@ tar czf "$STORAGE" -C "$WORK/vazio" .
 rodar
 check 'Storage vazio mas íntegro continua sendo restaurável' igual "$RC" 0
 
-# Um tar sem entradas também é válido. O padding pode continuar depois do
-# marcador de fim: quem lista o arquivo pode parar ali, mas a conferência não
-# pode matar o gunzip com SIGPIPE e recusar um backup íntegro por causa disso.
+# A tar without entries is also valid. Padding can continue after the
+# end marker: whoever lists the file can stop there, but the check cannot
+# kill the gunzip with SIGPIPE and refuse a healthy backup because of it.
 preparar
 {
   tar cf - -T /dev/null

@@ -4,16 +4,16 @@ import type * as OrigemDeAtendimento from "@/lib/atendimento/origem";
 import type * as ProtecaoFollowup from "@/lib/agenda/protecao-followup";
 
 const sendMessageHandler = vi.fn();
-const espacarEnvio = vi.fn();
+const spaceSend = vi.fn();
 const serviceForAutomation = vi.fn();
-const reportarEnvio = vi.fn();
-const protecaoAgendaSupabase = vi.fn();
+const reportSend = vi.fn();
+const protectionCalendarSupabase = vi.fn();
 
 vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...a: unknown[]) => sendMessageHandler(...a),
 }));
 vi.mock("@/lib/automation/throttle", () => ({
-  espacarEnvio: (...a: unknown[]) => espacarEnvio(...a),
+  espacarEnvio: (...a: unknown[]) => spaceSend(...a),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
 vi.mock("@/lib/atendimento/origem-automacao", () => ({
@@ -23,14 +23,14 @@ vi.mock("@/lib/atendimento/origem", async (importOriginal) => ({
   ...(await importOriginal<typeof OrigemDeAtendimento>()),
   assertServiceBoundarySupabase: vi.fn(async () => {}),
 }));
-// A LEITURA dublada; a guarda (`assertAgendaEffectSupabase`) e o erro
-// `AgendaDeferredError` continuam os de produção.
+
+
 vi.mock("@/lib/agenda/protecao-followup", async (importOriginal) => ({
   ...(await importOriginal<typeof ProtecaoFollowup>()),
-  protecaoAgendaSupabase: (...a: unknown[]) => protecaoAgendaSupabase(...a),
+  protecaoAgendaSupabase: (...a: unknown[]) => protectionCalendarSupabase(...a),
 }));
 vi.mock("@/lib/automation/desfecho-do-envio", () => ({
-  reportarEnvio: (...a: unknown[]) => reportarEnvio(...a),
+  reportarEnvio: (...a: unknown[]) => reportSend(...a),
 }));
 vi.mock("@/lib/automation/janela-do-canal", () => ({
   adiarAteAJanelaAbrir: vi.fn(async () => null),
@@ -58,31 +58,31 @@ import "@/lib/automation/actions/send-whatsapp";
 import "@/lib/automation/actions/send-ai-message";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 
-const MOTIVO_DO_PULO = "compromisso_na_agenda";
+const REASON_OF_SKIP = "compromisso_na_agenda";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
-const AGENTE = "66666666-6666-4666-8666-666666666666";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
+const AGENT = "66666666-6666-4666-8666-666666666666";
 const REAVALIAR = "2027-01-31T12:00:00.000Z";
 
-const FRONTEIRA = {
+const BOUNDARY = {
   organization_id: ORG,
-  contact_id: CONTATO,
-  conversation_id: CONVERSA,
+  contact_id: CONTACT,
+  conversation_id: CONVERSATION,
   service_revision: 1,
   demanda_id: null,
   demanda_revision: null,
 };
 
-/** A proteção de um contato com horário marcado daqui a três meses. */
-function proteger(adiar = true) {
-  protecaoAgendaSupabase.mockResolvedValue(
+
+function protect(postpone = true) {
+  protectionCalendarSupabase.mockResolvedValue(
     new Map([
       [
-        CONTATO,
-        adiar
+        CONTACT,
+        postpone
           ? { adiar: true, motivo: "agendado", appointment_id: "appointment-1", reavaliar_em: REAVALIAR }
           : { adiar: false, motivo: "sem_compromisso", appointment_id: null, reavaliar_em: null },
       ],
@@ -98,58 +98,58 @@ function ctx(): ActionCtx {
     ruleName: "Pós-atendimento",
     event: { id: "evento-1" } as ActionCtx["event"],
     requestId: "req-1",
-    context: { contact: { id: CONTATO, phone_number: "+551****8888" } },
+    context: { contact: { id: CONTACT, phone_number: "+551****8888" } },
   };
 }
 
-function acao(tipo: "send_whatsapp_message" | "send_ai_message") {
-  const registrada = getAction(tipo);
-  if (!registrada) throw new Error(`${tipo} não está registrada`);
-  return registrada;
+function action(typeLocal: "send_whatsapp_message" | "send_ai_message") {
+  const registered = getAction(typeLocal);
+  if (!registered) throw new Error(`${typeLocal} não está registrada`);
+  return registered;
 }
 
-const CONFIG_WHATSAPP = { channel_session_id: CANAL, template: "Oi, {{primeiro_nome}}!" };
-const CONFIG_IA = { channel_session_id: CANAL, agent_id: AGENTE, instruction: "Fale do formulário." };
+const CONFIG_WHATSAPP = { channel_session_id: CHANNEL, template: "Oi, {{primeiro_nome}}!" };
+const CONFIG_IA = { channel_session_id: CHANNEL, agent_id: AGENT, instruction: "Fale do formulário." };
 
 beforeEach(() => {
   vi.clearAllMocks();
   sendMessageHandler.mockResolvedValue({ id: "mensagem-1", status: "sent" });
-  espacarEnvio.mockResolvedValue(undefined);
-  serviceForAutomation.mockResolvedValue(FRONTEIRA);
-  reportarEnvio.mockImplementation(async (_ctx: unknown, type: string) => ({
+  spaceSend.mockResolvedValue(undefined);
+  serviceForAutomation.mockResolvedValue(BOUNDARY);
+  reportSend.mockImplementation(async (ctxLocal: unknown, type: string) => ({
     type,
     status: "success" as const,
     detail: { message_id: "mensagem-1" },
   }));
-  proteger();
+  protect();
 });
 
-describe("#3813 — postponeUntil: quem escolheu não é adiado", () => {
-  it("PADRÃO (sem a chave): devolve o instante da reavaliação — o comportamento de hoje", async () => {
-    // Asserção que JÁ passa na main: é o anti-regressão do padrão.
-    await expect(acao("send_whatsapp_message").postponeUntil!(ctx(), CONFIG_WHATSAPP)).resolves.toBe(REAVALIAR);
-    await expect(acao("send_ai_message").postponeUntil!(ctx(), CONFIG_IA)).resolves.toBe(REAVALIAR);
+describe("#3813 — postponeUntil: whoever chose is not postponed", () => {
+  it("DEFAULT (without the key): returns the instant of reevaluation — today's behavior", async () => {
+
+    await expect(action("send_whatsapp_message").postponeUntil!(ctx(), CONFIG_WHATSAPP)).resolves.toBe(REAVALIAR);
+    await expect(action("send_ai_message").postponeUntil!(ctx(), CONFIG_IA)).resolves.toBe(REAVALIAR);
   });
 
-  it.each(["enviar", "nao_enviar"] as const)("escolha `%s`: NÃO adia o evento", async (escolha) => {
+  it.each(["enviar", "nao_enviar"] as const)("choose `%s`: DO NOT postpone the event", async (choice) => {
     await expect(
-      acao("send_whatsapp_message").postponeUntil!(ctx(), { ...CONFIG_WHATSAPP, quando_ha_compromisso: escolha }),
+      action("send_whatsapp_message").postponeUntil!(ctx(), { ...CONFIG_WHATSAPP, quando_ha_compromisso: choice }),
     ).resolves.toBeNull();
     await expect(
-      acao("send_ai_message").postponeUntil!(ctx(), { ...CONFIG_IA, quando_ha_compromisso: escolha }),
+      action("send_ai_message").postponeUntil!(ctx(), { ...CONFIG_IA, quando_ha_compromisso: choice }),
     ).resolves.toBeNull();
   });
 
-  it("valor desconhecido na config cai no padrão (adiar) em vez de estourar", async () => {
+  it("unknown value in config falls to default (defer) instead of overflow", async () => {
     await expect(
-      acao("send_whatsapp_message").postponeUntil!(ctx(), { ...CONFIG_WHATSAPP, quando_ha_compromisso: "mande_sempre" }),
+      action("send_whatsapp_message").postponeUntil!(ctx(), { ...CONFIG_WHATSAPP, quando_ha_compromisso: "mande_sempre" }),
     ).resolves.toBe(REAVALIAR);
   });
 });
 
-describe("#3813 — execute: enviar mesmo assim, ou pular com motivo", () => {
-  it("`enviar`: a mensagem SAI com compromisso marcado", async () => {
-    const r = await acao("send_whatsapp_message").execute(ctx(), {
+describe("#3813 — execute: send anyway, or skip with reason", () => {
+  it("`enviar`: the message LEAVES with an appointment scheduled", async () => {
+    const r = await action("send_whatsapp_message").execute(ctx(), {
       ...CONFIG_WHATSAPP,
       quando_ha_compromisso: "enviar",
     });
@@ -157,40 +157,40 @@ describe("#3813 — execute: enviar mesmo assim, ou pular com motivo", () => {
     expect(sendMessageHandler).toHaveBeenCalledTimes(1);
   });
 
-  it("`nao_enviar`: o envio é PULADO com o motivo, e o handler não é chamado", async () => {
-    const r = await acao("send_whatsapp_message").execute(ctx(), {
+  it("`nao_enviar`: sending is SKIPED with reason, and handler is not called", async () => {
+    const r = await action("send_whatsapp_message").execute(ctx(), {
       ...CONFIG_WHATSAPP,
       quando_ha_compromisso: "nao_enviar",
     });
     expect(r).toMatchObject({
       type: "send_whatsapp_message",
       status: "skipped",
-      detail: { reason: MOTIVO_DO_PULO, appointment_id: "appointment-1" },
+      detail: { reason: REASON_OF_SKIP, appointment_id: "appointment-1" },
     });
     expect(sendMessageHandler).not.toHaveBeenCalled();
   });
 
-  it("`nao_enviar` na ação de IA: pulo com motivo, sem gerar texto pago", async () => {
-    const r = await acao("send_ai_message").execute(ctx(), { ...CONFIG_IA, quando_ha_compromisso: "nao_enviar" });
-    expect(r).toMatchObject({ type: "send_ai_message", status: "skipped", detail: { reason: MOTIVO_DO_PULO } });
+  it("`nao_enviar` in AI action: jump with reason, without generating paid text", async () => {
+    const r = await action("send_ai_message").execute(ctx(), { ...CONFIG_IA, quando_ha_compromisso: "nao_enviar" });
+    expect(r).toMatchObject({ type: "send_ai_message", status: "skipped", detail: { reason: REASON_OF_SKIP } });
     expect(sendMessageHandler).not.toHaveBeenCalled();
   });
 
-  it("PADRÃO: continua adiando/falhando como hoje (nada muda para quem não configurou)", async () => {
-    const r: ActionResultDetail = await acao("send_whatsapp_message").execute(ctx(), CONFIG_WHATSAPP);
+  it("DEFAULT: continues to postpone/fail like today (nothing changes for those who didn't configure it)", async () => {
+    const r: ActionResultDetail = await action("send_whatsapp_message").execute(ctx(), CONFIG_WHATSAPP);
     expect(r.status).toBe("failed");
     expect(String(r.error)).toContain("agenda");
     expect(sendMessageHandler).not.toHaveBeenCalled();
   });
 
-  it("sem compromisso a escolha não bloqueia: as três enviariam", async () => {
-    proteger(false);
-    for (const escolha of ["adiar", "enviar", "nao_enviar"] as const) {
-      const r = await acao("send_whatsapp_message").execute(ctx(), {
+  it("without commitment, the choice does not block: all three would send", async () => {
+    protect(false);
+    for (const choice of ["adiar", "enviar", "nao_enviar"] as const) {
+      const r = await action("send_whatsapp_message").execute(ctx(), {
         ...CONFIG_WHATSAPP,
-        quando_ha_compromisso: escolha,
+        quando_ha_compromisso: choice,
       });
-      expect(r.status, escolha).toBe("success");
+      expect(r.status, choice).toBe("success");
     }
   });
 });

@@ -5,19 +5,19 @@ import { describe, expect, it } from "vitest";
 
 import { GOV_ORG, seedGov, sql } from "./gov-helpers";
 
-/** `sql` usa `ON_ERROR_STOP=1`: o `23514` derruba a sessão, e o texto volta aqui. */
-function recusaDe(script: string): string {
+
+function refusalOf(script: string): string {
   try {
     sql(script);
     return "";
   } catch (e) {
-    const erro = e as { stderr?: string; message?: string };
-    return `${erro.stderr ?? ""}${erro.message ?? ""}`;
+    const error = e as { stderr?: string; message?: string };
+    return `${error.stderr ?? ""}${error.message ?? ""}`;
   }
 }
 
-/** Grava um pedido de prova e devolve o id. */
-function gravaPedido(args: {
+
+function writesOrder(args: {
   id: string;
   externalId: string;
   provedor: string;
@@ -32,12 +32,12 @@ function gravaPedido(args: {
   `);
 }
 
-describe("pedido de plataforma sem integração nativa: origem genérica", () => {
-  it("a origem genérica grava — a ponte da Tray não perde o pedido", () => {
+describe("platform request without native integration: generic origin", () => {
+  it("generic source writes — Tray bridge does not lose the request", () => {
     seedGov();
     const id = "eeeeeeee-0000-4000-8000-000000002442";
 
-    gravaPedido({
+    writesOrder({
       id,
       externalId: "tray:10231",
       provedor: "external",
@@ -50,14 +50,14 @@ describe("pedido de plataforma sem integração nativa: origem genérica", () =>
     ).toBe("tray");
   });
 
-  it("os três conectores nativos continuam aceitos", () => {
+  it("the three native connectors continue to be accepted", () => {
     seedGov();
     const nativos = ["nuvemshop", "vtex", "shopify"];
-    for (const [i, provedor] of nativos.entries()) {
-      gravaPedido({
+    for (const [i, provider] of nativos.entries()) {
+      writesOrder({
         id: `eeeeeeee-0000-4000-8000-0000000025${i.toString().padStart(2, "0")}`,
-        externalId: `${provedor}:10231`,
-        provedor,
+        externalId: `${provider}:10231`,
+        provedor: provider,
       });
     }
     expect(
@@ -69,9 +69,9 @@ describe("pedido de plataforma sem integração nativa: origem genérica", () =>
     ).toBe("3");
   });
 
-  it("valor fora do vocabulário continua barrado — a cerca não caiu", () => {
+  it("value outside the vocabulary remains barred — the fence did not fall", () => {
     seedGov();
-    const recusa = recusaDe(`
+    const refusal = refusalOf(`
       insert into public.orders
         (id, organization_id, external_id, external_provider, status, total_cents, ordered_at)
       values
@@ -79,43 +79,43 @@ describe("pedido de plataforma sem integração nativa: origem genérica", () =>
          'paid', 100, '2026-10-01T12:00:00Z');
     `);
 
-    expect(recusa, "a restrição não barrou valor fora do vocabulário").toContain(
+    expect(refusal, "a restrição não barrou valor fora do vocabulário").toContain(
       "orders_external_provider_check",
     );
   });
 
-  it("a lista vigente é os três conectores mais a origem genérica", () => {
+  it("the current list is the three connectors plus the generic origin", () => {
     seedGov();
-    const definicao = sql(
+    const definition = sql(
       `select pg_get_constraintdef(oid)
          from pg_constraint
         where conname = 'orders_external_provider_check';`,
     );
 
-    for (const valor of ["nuvemshop", "vtex", "shopify", "external"]) {
-      expect(definicao, `lista sem ${valor}: ${definicao}`).toContain(`'${valor}'`);
+    for (const value of ["nuvemshop", "vtex", "shopify", "external"]) {
+      expect(definition, `lista sem ${value}: ${definition}`).toContain(`'${value}'`);
     }
   });
 
-  it("o clone da issue (restrição alargada à mão, pedido 'tray') re-aplica o bloco e fica com a guarda", () => {
+  it("the issue clone (hand-extended restriction, 'tray' request) re-applies the block and takes custody", () => {
     seedGov();
     const id = "eeeeeeee-0000-4000-8000-000000002670";
     const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-    const marcador = "-- ---- pedidos de plataforma sem conector próprio entram por origem genérica";
-    const inicio = baseline.indexOf(marcador);
-    expect(inicio, `marcador não encontrado no baseline.sql: ${marcador}`).toBeGreaterThan(-1);
-    const fim = baseline.indexOf("\n-- ---- ", inicio + marcador.length);
-    const bloco = fim < 0 ? baseline.slice(inicio) : baseline.slice(inicio, fim);
+    const marker = "-- ---- pedidos de plataforma sem conector próprio entram por origem genérica";
+    const start = baseline.indexOf(marker);
+    expect(start, `marcador não encontrado no baseline.sql: ${marker}`).toBeGreaterThan(-1);
+    const end = baseline.indexOf("\n-- ---- ", start + marker.length);
+    const block = end < 0 ? baseline.slice(start) : baseline.slice(start, end);
 
     sql(`
       alter table public.orders drop constraint orders_external_provider_check;
       alter table public.orders add constraint orders_external_provider_check
         check (external_provider in ('nuvemshop', 'vtex', 'shopify', 'tray')) not valid;
-    `); // not valid: as pernas anteriores deste arquivo já gravaram 'external'
+    `);
     try {
-      // id diferente do da perna 1, que já gravou (external, tray:10231) neste banco
-      gravaPedido({ id, externalId: "20462", provedor: "tray" });
-      sql(bloco);
+
+      writesOrder({ id, externalId: "20462", provedor: "tray" });
+      sql(block);
 
       expect(
         sql(
@@ -132,18 +132,18 @@ describe("pedido de plataforma sem integração nativa: origem genérica", () =>
       ).toContain("'external'");
     } finally {
       sql(`delete from public.orders where id = '${id}';`);
-      sql(bloco);
+      sql(block);
     }
   });
 
-  it("se a conversão colide, o bloco inteiro desfaz — a instalação fica com a restrição que tinha", () => {
+  it("if the conversion collides, the entire block undoes — the installation is left with the restriction it had", () => {
     seedGov();
     const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-    const marcador = "-- ---- pedidos de plataforma sem conector próprio entram por origem genérica";
-    const inicio = baseline.indexOf(marcador);
-    const fim = baseline.indexOf("\n-- ---- ", inicio + marcador.length);
-    const bloco = fim < 0 ? baseline.slice(inicio) : baseline.slice(inicio, fim);
-    const ja = "eeeeeeee-0000-4000-8000-000000002671";
+    const marker = "-- ---- pedidos de plataforma sem conector próprio entram por origem genérica";
+    const start = baseline.indexOf(marker);
+    const end = baseline.indexOf("\n-- ---- ", start + marker.length);
+    const block = end < 0 ? baseline.slice(start) : baseline.slice(start, end);
+    const already = "eeeeeeee-0000-4000-8000-000000002671";
     const tray = "eeeeeeee-0000-4000-8000-000000002672";
 
     sql(`
@@ -152,13 +152,13 @@ describe("pedido de plataforma sem integração nativa: origem genérica", () =>
         check (external_provider in ('nuvemshop', 'vtex', 'shopify', 'tray', 'external')) not valid;
     `);
     try {
-      // caso forjado: a linha 'external' com o id prefixado já existe, então a
-      // conversão da linha 'tray' recebe 23505
-      gravaPedido({ id: ja, externalId: "tray:30001", provedor: "external" });
-      gravaPedido({ id: tray, externalId: "30001", provedor: "tray" });
 
-      const erro = recusaDe(bloco);
-      expect(erro, "o bloco devia falhar na colisão").toMatch(/duplicate key|23505/);
+
+      writesOrder({ id: already, externalId: "tray:30001", provedor: "external" });
+      writesOrder({ id: tray, externalId: "30001", provedor: "tray" });
+
+      const error = refusalOf(block);
+      expect(error, "o bloco devia falhar na colisão").toMatch(/duplicate key|23505/);
 
       expect(
         sql(
@@ -172,8 +172,8 @@ describe("pedido de plataforma sem integração nativa: origem genérica", () =>
         "a falha deixou a conversão pela metade",
       ).toBe("tray|30001");
     } finally {
-      sql(`delete from public.orders where id in ('${ja}', '${tray}');`);
-      sql(bloco);
+      sql(`delete from public.orders where id in ('${already}', '${tray}');`);
+      sql(block);
     }
   });
 });

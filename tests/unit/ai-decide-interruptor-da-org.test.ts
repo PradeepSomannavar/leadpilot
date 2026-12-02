@@ -12,12 +12,12 @@ import "@/lib/automation/actions/ai-decide";
 
 import { lerMapaDeMotivos } from "./helpers/motivos-de-parada";
 
-const decidir = vi.mocked(decidirAcao);
+const decide = vi.mocked(decidirAcao);
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const REGRA = "22222222-2222-4222-8222-222222222222";
-const MOTIVO = "ai_decide_desligado_na_empresa";
-const MOTIVO_ILEGIVEL = "ai_decide_interruptor_ilegivel";
+const RULE = "22222222-2222-4222-8222-222222222222";
+const REASON = "ai_decide_desligado_na_empresa";
+const REASON_ILEGIVEL = "ai_decide_interruptor_ilegivel";
 
 const CONFIG = {
   custo_de_token: true,
@@ -36,7 +36,7 @@ const CONFIG = {
   ],
 };
 
-function adminComSettings(settings: unknown): ActionCtx["admin"] {
+function adminWithSettings(settings: unknown): ActionCtx["admin"] {
   return {
     from(table: string) {
       const b: Record<string, unknown> = {};
@@ -55,7 +55,7 @@ function ctx(admin: ActionCtx["admin"]): ActionCtx {
   return {
     admin,
     organizationId: ORG,
-    ruleId: REGRA,
+    ruleId: RULE,
     ruleName: "Regra de teste",
     requestId: "evt-1",
     event: {
@@ -75,58 +75,58 @@ function ctx(admin: ActionCtx["admin"]): ActionCtx {
 
 const executor = () => getAction("ai_decide")!;
 
-/** O settings de uma empresa que DESLIGOU o freio. */
-const SETTINGS_DESLIGADO = { automacoes: { ai_decide: false } };
+
+const SETTINGS_DISABLED = { automacoes: { ai_decide: false } };
 
 beforeEach(() => {
-  decidir.mockReset();
-  // Se o freio falhar e a chamada acontecer, é isto que o teste precisa ver.
-  decidir.mockResolvedValue({ ok: false, motivo: "resposta_vazia" });
+  decide.mockReset();
+
+  decide.mockResolvedValue({ ok: false, motivo: "resposta_vazia" });
 });
 
-describe("interruptor da empresa DESLIGADO: o modelo não é consultado", () => {
-  it("não chama o modelo nenhuma vez e o run grava o motivo do freio", async () => {
-    const resultado = await executor().execute(
-      ctx(adminComSettings(SETTINGS_DESLIGADO)),
+describe("company switch OFF: model is not queried", () => {
+  it("does not call the model once and run records the reason for the brake", async () => {
+    const result = await executor().execute(
+      ctx(adminWithSettings(SETTINGS_DISABLED)),
       structuredClone(CONFIG),
     );
 
     expect(
-      decidir,
+      decide,
       "o modelo foi consultado com o interruptor da empresa desligado",
     ).not.toHaveBeenCalled();
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       type: "ai_decide",
       status: "skipped",
-      detail: { reason: MOTIVO },
+      detail: { reason: REASON },
     });
   });
 
 });
 
-describe("interruptor da empresa LIGADO (controle positivo)", () => {
-  it("chama o modelo — sem este caso, o vermelho de cima não provaria nada", async () => {
-    const resultado = await executor().execute(
-      ctx(adminComSettings({ automacoes: { ai_decide: true } })),
+describe("company switch ON (positive control)", () => {
+  it("calls the model — without this case, the top red would prove nothing", async () => {
+    const result = await executor().execute(
+      ctx(adminWithSettings({ automacoes: { ai_decide: true } })),
       structuredClone(CONFIG),
     );
 
-    expect(decidir, "com o interruptor ligado o modelo tem de ser consultado").toHaveBeenCalledTimes(1);
-    // O mock devolveu resposta inválida de propósito: nada além da chamada é
-    // medido aqui, e a ação-alvo não roda sem escolha.
-    expect(resultado.status).toBe("failed");
-    expect(resultado.detail).toEqual({ reason: "resposta_vazia" });
+    expect(decide, "com o interruptor ligado o modelo tem de ser consultado").toHaveBeenCalledTimes(1);
+
+
+    expect(result.status).toBe("failed");
+    expect(result.detail).toEqual({ reason: "resposta_vazia" });
   });
 
-  it("sem a chave gravada, o padrão é LIGADO — regra do #2228 segue decidindo", async () => {
-    await executor().execute(ctx(adminComSettings({})), structuredClone(CONFIG));
+  it("without the key recorded, the default is ON — rule from #2228 continues to decide", async () => {
+    await executor().execute(ctx(adminWithSettings({})), structuredClone(CONFIG));
 
-    expect(decidir, "settings sem a chave tem de manter o padrão ligado").toHaveBeenCalledTimes(1);
+    expect(decide, "settings sem a chave tem de manter o padrão ligado").toHaveBeenCalledTimes(1);
   });
 });
 
-/** Leitura que devolve `error` do supabase (rede, permissão). */
-const adminComErro = {
+
+const adminWithError = {
   from() {
     const b: Record<string, unknown> = {};
     b.select = () => b;
@@ -136,39 +136,39 @@ const adminComErro = {
   },
 } as unknown as ActionCtx["admin"];
 
-/** Client sem `from`: a leitura LANÇA, e o leitor converte em "não deu para saber". */
-const adminQueLanca = {} as ActionCtx["admin"];
 
-describe("interruptor da empresa ILEGÍVEL: na dúvida sobre agir, não age", () => {
+const adminThatLanca = {} as ActionCtx["admin"];
+
+describe("company switch UNLEGIBLE: when in doubt about acting, do not act", () => {
   it.each([
-    ["erro devolvido pela leitura", adminComErro],
-    ["exceção na leitura", adminQueLanca],
-  ])("%s: não consulta o modelo e grava um motivo PRÓPRIO", async (_caso, admin) => {
-    const resultado = await executor().execute(ctx(admin), structuredClone(CONFIG));
+    ["erro devolvido pela leitura", adminWithError],
+    ["exceção na leitura", adminThatLanca],
+  ])("%s: does not consult the model and records its own reason", async (caseValue, admin) => {
+    const result = await executor().execute(ctx(admin), structuredClone(CONFIG));
 
     expect(
-      decidir,
+      decide,
       "o modelo foi consultado sem saber se o operador desligou o interruptor",
     ).not.toHaveBeenCalled();
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       type: "ai_decide",
       status: "skipped",
-      detail: { reason: MOTIVO_ILEGIVEL },
+      detail: { reason: REASON_ILEGIVEL },
     });
   });
 });
 
-describe("pré-checagem do motor (postponeUntil) com o interruptor", () => {
-  const ADIA_ATE = "2026-10-07T09:00:00.000Z";
-  const postpone = vi.fn(async () => ADIA_ATE);
-  // Tipo próprio deste arquivo: o registro é um mapa só, sem remoção, e não
-  // pode trocar o executor de uma ação real.
+describe("engine pre-check (postponeUntil) with the switch", () => {
+  const ADIA_UNTIL = "2026-10-07T09:00:00.000Z";
+  const postpone = vi.fn(async () => ADIA_UNTIL);
+
+
   registerAction({
     type: "teste_janela_do_interruptor",
     postponeUntil: postpone,
     execute: async () => ({ type: "teste_janela_do_interruptor", status: "success" }),
   });
-  const CONFIG_COM_JANELA = {
+  const CONFIG_WITH_WINDOW = {
     ...CONFIG,
     opcoes: [
       CONFIG.opcoes[0],
@@ -178,21 +178,21 @@ describe("pré-checagem do motor (postponeUntil) com o interruptor", () => {
 
   beforeEach(() => postpone.mockClear());
 
-  it("DESLIGADO: não adia o evento por um passo que não vai rodar", async () => {
-    const ate = await executor().postponeUntil!(
-      ctx(adminComSettings(SETTINGS_DESLIGADO)),
-      structuredClone(CONFIG_COM_JANELA),
+  it("OFF: does not postpone the event for a step that will not run", async () => {
+    const until = await executor().postponeUntil!(
+      ctx(adminWithSettings(SETTINGS_DISABLED)),
+      structuredClone(CONFIG_WITH_WINDOW),
     );
 
-    expect(ate).toBeNull();
+    expect(until).toBeNull();
     expect(postpone, "com o freio desligado a janela da ação-alvo nem é consultada").not.toHaveBeenCalled();
   });
 
-  it("ILEGÍVEL: as janelas seguem valendo — nunca manda fora da janela", async () => {
-    const ate = await executor().postponeUntil!(ctx(adminComErro), structuredClone(CONFIG_COM_JANELA));
+  it("UNLEGIBLE: the windows are still valid — never send outside the window", async () => {
+    const until = await executor().postponeUntil!(ctx(adminWithError), structuredClone(CONFIG_WITH_WINDOW));
 
-    expect(ate).toBe(ADIA_ATE);
+    expect(until).toBe(ADIA_UNTIL);
     expect(postpone).toHaveBeenCalledTimes(1);
-    expect(decidir, "adiado não pode gastar token").not.toHaveBeenCalled();
+    expect(decide, "adiado não pode gastar token").not.toHaveBeenCalled();
   });
 });

@@ -27,9 +27,9 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/agent-engine/agent/conversa-do-caso", () => ({
   responderSobreOCaso: vi.fn(),
 }));
-const ambiente = vi.hoisted(() => ({ llmCfg: { anthropicApiKey: "k" } as Record<string, unknown> }));
+const environment = vi.hoisted(() => ({ llmCfg: { anthropicApiKey: "k" } as Record<string, unknown> }));
 vi.mock("@/lib/agent-engine/agent/request-deps", () => ({
-  requestTurnDeps: () => ({ llmCfg: ambiente.llmCfg, log: undefined, registry: undefined }),
+  requestTurnDeps: () => ({ llmCfg: environment.llmCfg, log: undefined, registry: undefined }),
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -79,28 +79,28 @@ function session(effectiveRole: Role = "agent") {
   });
 }
 
-function sessaoComVisibilidade(visiveis: string[], mensagens: unknown[] = []) {
-  const linhas = (tabela: string) =>
-    tabela === "conversations"
-      ? visiveis.map((id) => ({ id }))
-      : tabela === "agent_cases"
+function sessionWithVisibility(visible: string[], messages: unknown[] = []) {
+  const rowsLocal = (table: string) =>
+    table === "conversations"
+      ? visible.map((id) => ({ id }))
+      : table === "agent_cases"
         ? [{ conversation_id: CONV_ID }]
-        : mensagens;
-  function cadeia(rows: unknown[]) {
+        : messages;
+  function chain(rows: unknown[]) {
     const c: Record<string, unknown> = {};
     for (const m of ["select", "eq", "in", "order", "limit", "lt"]) c[m] = () => c;
-    c.then = (aceita: (v: unknown) => unknown) =>
-      Promise.resolve({ data: rows, error: null }).then(aceita);
+    c.then = (accept: (v: unknown) => unknown) =>
+      Promise.resolve({ data: rows, error: null }).then(accept);
     return c;
   }
   vi.mocked(createClient).mockResolvedValue({
-    from: (t: string) => cadeia(linhas(t)),
+    from: (t: string) => chain(rowsLocal(t)),
   } as unknown as Awaited<ReturnType<typeof createClient>>);
 }
 
-function poolFalso(over: { caso?: Record<string, unknown> | null; contato?: Record<string, unknown>; jaPerguntou?: number; inserirLanca?: { code: string }; mensagens?: unknown[] } = {}) {
+function poolFalse(over: { caso?: Record<string, unknown> | null; contato?: Record<string, unknown>; jaPerguntou?: number; inserirLanca?: { code: string }; mensagens?: unknown[] } = {}) {
   const queries: Array<{ sql: string; params: unknown[] }> = [];
-  const caso =
+  const caseValue =
     over.caso === undefined
       ? {
           id: CASE_ID,
@@ -118,7 +118,7 @@ function poolFalso(over: { caso?: Record<string, unknown> | null; contato?: Reco
       : over.caso;
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     queries.push({ sql, params });
-    if (/from agent_cases/.test(sql)) return { rows: caso === null ? [] : [caso] };
+    if (/from agent_cases/.test(sql)) return { rows: caseValue === null ? [] : [caseValue] };
     if (/from contacts/.test(sql) && /is_blocked/.test(sql)) {
       return { rows: [over.contato ?? { is_blocked: false, is_anonymized: false }] };
     }
@@ -137,19 +137,19 @@ function poolFalso(over: { caso?: Record<string, unknown> | null; contato?: Reco
   return { queries, query };
 }
 
-function pedido(corpo: unknown): NextRequest {
+function order(body: unknown): NextRequest {
   return new NextRequest(`http://localhost/api/v1/ai/cases/${CASE_ID}/chat`, {
     method: "POST",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
 
-const CORPO_OK = { turn_id: TURN_ID, pergunta: "Why didn't the AI resolve this on its own?" };
+const BODY_OK = { turn_id: TURN_ID, pergunta: "Why didn't the AI resolve this on its own?" };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  ambiente.llmCfg = { anthropicApiKey: "k" };
+  environment.llmCfg = { anthropicApiKey: "k" };
   session("agent");
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true, count: 1, limit: 12, window_sec: 60 });
@@ -160,102 +160,102 @@ beforeEach(() => {
   });
 });
 
-describe("POST — a guarda de visibilidade", () => {
-  it("404 quando a conversa do caso NÃO é visível para quem pede", async () => {
-    // O caso que justifica a feature existir com cuidado. E é 404, nunca 403:
-    // um 403 confirmaria que o caso existe.
-    sessaoComVisibilidade([]);
-    poolFalso();
-    const r = await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
+describe("POST — the visibility guard", () => {
+  it("404 when the case conversation is NOT visible to the person requesting it", async () => {
+
+
+    sessionWithVisibility([]);
+    poolFalse();
+    const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(404);
     expect(responderSobreOCaso).not.toHaveBeenCalled();
   });
 
-  it("404 para caso de outra organização — mesma resposta, sem distinguir", async () => {
-    sessaoComVisibilidade([]);
-    poolFalso({ caso: null });
-    expect((await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) })).status).toBe(404);
+  it("404 in the case of another organization — same response, without distinguishing", async () => {
+    sessionWithVisibility([]);
+    poolFalse({ caso: null });
+    expect((await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) })).status).toBe(404);
   });
 
-  it("403 em acompanhamento somente-leitura, ANTES de tudo", async () => {
+  it("403 in read-only tracking, BEFORE everything else", async () => {
     vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "read-only", 403, {}));
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso();
-    const r = await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
+    sessionWithVisibility([CONV_ID]);
+    poolFalse();
+    const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(403);
     expect(requireRole).not.toHaveBeenCalled();
   });
 });
 
-describe("POST — o que acontece com o contato", () => {
-  it("contato ANONIMIZADO: 422, sem chamar o modelo e sem gravar linha", async () => {
-    // Responder sobre um contato anonimizado é reconstituir, num prompt, o que a
-    // cascata acabou de apagar.
-    sessaoComVisibilidade([CONV_ID]);
-    const pool = poolFalso({ contato: { is_blocked: false, is_anonymized: true } });
-    const r = await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
+describe("POST — what happens to the contact", () => {
+  it("ANONYMIZED contact: 422, without calling the model and without recording line", async () => {
+
+
+    sessionWithVisibility([CONV_ID]);
+    const pool = poolFalse({ contato: { is_blocked: false, is_anonymized: true } });
+    const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(422);
     expect(await r.json()).toMatchObject({ error: { code: "reply_context_unavailable" } });
     expect(responderSobreOCaso).not.toHaveBeenCalled();
     expect(pool.queries.filter((q) => /insert into agent_case_chat_messages/.test(q.sql))).toEqual([]);
   });
 
-  it("contato BLOQUEADO: 200 — é quando o atendente mais precisa entender", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ contato: { is_blocked: true, is_anonymized: false } });
-    const r = await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
+  it("contact BLOCKED: 200 — this is when the agent most needs to understand", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ contato: { is_blocked: true, is_anonymized: false } });
+    const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ data: { contato_bloqueado: true } });
     expect(responderSobreOCaso).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("POST — teto de perguntas", () => {
-  it("429 quando o balde do usuário estoura, com Retry-After", async () => {
+describe("POST — question ceiling", () => {
+  it("429 when user bucket overflows, with Retry-After", async () => {
     vi.mocked(checkRateLimit).mockResolvedValue({ allowed: false, count: 13, limit: 12, window_sec: 60 });
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso();
-    const r = await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
+    sessionWithVisibility([CONV_ID]);
+    poolFalse();
+    const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(429);
     expect(r.headers.get("Retry-After")).toBe("60");
     expect(responderSobreOCaso).not.toHaveBeenCalled();
   });
 
-  it("429 pelo teto POR CASO, contado no banco", async () => {
-    // O único teto que sobrevive a múltiplos processos e à ausência de Redis:
-    // sem Redis, `checkRateLimit` conta em memória, por processo.
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ jaPerguntou: 120 });
-    const r = await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
+  it("429 through the ceiling PER CASE, counted in the bank", async () => {
+
+
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ jaPerguntou: 120 });
+    const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(429);
     expect(responderSobreOCaso).not.toHaveBeenCalled();
   });
 });
 
-describe("POST — idempotência pelo `turn_id`", () => {
-  it("`turn_id` repetido devolve o turno existente SEM segunda chamada ao seam", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ inserirLanca: { code: "23505" } });
-    const r = await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
+describe("POST — idempotence by `turn_id`", () => {
+  it("`turn_id` repeated returns the existing shift WITHOUT second call to seam", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ inserirLanca: { code: "23505" } });
+    const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ data: { replay: true } });
     expect(responderSobreOCaso).not.toHaveBeenCalled();
   });
 
-  it("outro erro do INSERT NÃO vira replay — ele sobe", async () => {
-    // Tratar qualquer falha como replay devolveria 200 para uma pergunta que
-    // nunca foi gravada: o pior desfecho possível para quem espera a resposta.
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ inserirLanca: { code: "23503" } });
-    await expect(POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) })).rejects.toBeTruthy();
+  it("another INSERT error DOES NOT become a replay — it goes up", async () => {
+
+
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ inserirLanca: { code: "23503" } });
+    await expect(POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) })).rejects.toBeTruthy();
   });
 });
 
-describe("POST — o caminho feliz e a falha do modelo", () => {
-  it("chama o seam UMA vez e grava as duas linhas do turno", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    const pool = poolFalso();
-    const r = await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
+describe("POST — the happy path and the failure of the model", () => {
+  it("calls seam ONCE and records both lines of the shift", async () => {
+    sessionWithVisibility([CONV_ID]);
+    const pool = poolFalse();
+    const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(200);
     expect(responderSobreOCaso).toHaveBeenCalledTimes(1);
     const inserts = pool.queries.filter((q) => /insert into agent_case_chat_messages/.test(q.sql));
@@ -264,29 +264,29 @@ describe("POST — o caminho feliz e a falha do modelo", () => {
     expect(inserts[1]!.sql).toContain("'ai'");
   });
 
-  it("a pergunta é gravada ANTES da chamada — falha deixa rastro, não silêncio", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    const pool = poolFalso();
-    const ordem: string[] = [];
+  it("the question is recorded BEFORE the call — failure leaves a trace, not silence", async () => {
+    sessionWithVisibility([CONV_ID]);
+    const pool = poolFalse();
+    const orderLocal: string[] = [];
     vi.mocked(responderSobreOCaso).mockImplementation(async () => {
-      ordem.push("seam");
+      orderLocal.push("seam");
       return { texto: "ok", callId: null, agentId: null };
     });
-    await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
+    await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     const iHuman = pool.queries.findIndex((q) => /insert into agent_case_chat_messages/.test(q.sql));
     expect(iHuman).toBeGreaterThanOrEqual(0);
-    expect(ordem).toEqual(["seam"]);
-    // A ordem medida no ARTEFATO: o insert 'human' é a primeira escrita.
+    expect(orderLocal).toEqual(["seam"]);
+
     expect(pool.queries[iHuman]!.sql).toContain("'human'");
   });
 
-  it("falha do modelo: grava a linha `ai` com `error_code` E devolve 422", async () => {
-    // Os dois juntos de propósito: o status honra o monitoramento, a linha honra
-    // quem abrir o caso depois. E o código vem da tradução, não do genérico.
-    sessaoComVisibilidade([CONV_ID]);
-    const pool = poolFalso();
+  it("model failure: writes line `ai` with `error_code` and returns 422", async () => {
+
+
+    sessionWithVisibility([CONV_ID]);
+    const pool = poolFalse();
     vi.mocked(responderSobreOCaso).mockRejectedValue(new LlmNotConfiguredError());
-    const r = await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
+    const r = await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(r.status).toBe(422);
     expect(await r.json()).toMatchObject({ error: { code: "llm_not_configured" } });
     const insertAi = pool.queries.find((q) => /insert into agent_case_chat_messages/.test(q.sql) && /'ai'/.test(q.sql));
@@ -295,39 +295,39 @@ describe("POST — o caminho feliz e a falha do modelo", () => {
   });
 });
 
-describe("POST — a foto do cliente segue a opção do agente do caso (9108)", () => {
-  const comprovante = {
+describe("POST — customer photo follows case agent option (9108)", () => {
+  const receipt = {
     direction: "inbound", type: "image", body: null, media_url: "u", media_storage_path: "p",
     media_derived_text: "Comprovante Pix de R$ 350,00", sent_at: new Date("2026-03-11T12:00:00Z"), depois_da_abertura: true,
   };
-  const blocoEnviado = () => (vi.mocked(responderSobreOCaso).mock.calls[0]![2] as { blocoDeDados: string }).blocoDeDados;
+  const blockSent = () => (vi.mocked(responderSobreOCaso).mock.calls[0]![2] as { blocoDeDados: string }).blocoDeDados;
 
-  it("agente do caso com a opção DESLIGADA: a IA lê o aviso, nunca a descrição nem o [image] cru", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ mensagens: [comprovante] });
-    const agente = { agentId: AGENT_ID, agentName: "Ana", systemPrompt: "x", historyMessageWindow: 20, imageVisionEnabled: false };
-    vi.mocked(resolverPersona).mockResolvedValueOnce({ fonte: "agente_do_caso", agente, nome: "Ana" } as never);
-    expect((await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) })).status).toBe(200);
-    expect(blocoEnviado()).toContain(MARCADOR_IMAGEM_NAO_VISTA);
-    expect(blocoEnviado()).not.toContain("R$ 350");
+  it("case agent with OFF: AI reads the warning, never the description nor the raw [image]", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ mensagens: [receipt] });
+    const agentLocal = { agentId: AGENT_ID, agentName: "Ana", systemPrompt: "x", historyMessageWindow: 20, imageVisionEnabled: false };
+    vi.mocked(resolverPersona).mockResolvedValueOnce({ fonte: "agente_do_caso", agente: agentLocal, nome: "Ana" } as never);
+    expect((await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) })).status).toBe(200);
+    expect(blockSent()).toContain(MARCADOR_IMAGEM_NAO_VISTA);
+    expect(blockSent()).not.toContain("R$ 350");
   });
 
-  it("controle: a persona padrão da organização (agente arquivado, pausado, sem agente) vê a descrição", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ mensagens: [comprovante] });
-    expect((await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) })).status).toBe(200);
-    expect(blocoEnviado()).toContain("R$ 350");
-    expect(blocoEnviado()).not.toContain(MARCADOR_IMAGEM_NAO_VISTA);
+  it("control: the organization's default persona (agent archived, paused, no agent) sees the description", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ mensagens: [receipt] });
+    expect((await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) })).status).toBe(200);
+    expect(blockSent()).toContain("R$ 350");
+    expect(blockSent()).not.toContain(MARCADOR_IMAGEM_NAO_VISTA);
   });
 });
 
-describe("POST — o que a rota NÃO toca", () => {
+describe("POST — what the route DOES NOT touch", () => {
   it("zero escrita em `messages`, `job_queue`, `conversation_notes`, `agent_case_events` e `agent_cases`", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    const pool = poolFalso();
-    await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
-    const escritas = pool.queries.filter((q) => /^\s*(insert|update|delete)/i.test(q.sql));
-    for (const proibida of [
+    sessionWithVisibility([CONV_ID]);
+    const pool = poolFalse();
+    await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
+    const writes = pool.queries.filter((q) => /^\s*(insert|update|delete)/i.test(q.sql));
+    for (const forbidden of [
       "messages",
       "job_queue",
       "followup_enrollments",
@@ -337,43 +337,43 @@ describe("POST — o que a rota NÃO toca", () => {
       "idempotency_keys",
     ]) {
       expect(
-        escritas.filter((q) => new RegExp(`\\b(into|update)\\s+${proibida}\\b`).test(q.sql)),
-        `a rota escreveu em ${proibida}`,
+        writes.filter((q) => new RegExp(`\\b(into|update)\\s+${forbidden}\\b`).test(q.sql)),
+        `a rota escreveu em ${forbidden}`,
       ).toEqual([]);
     }
   });
 
-  it("audita com `resourceId = caseId` e SEM o texto da pergunta nem da resposta", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso();
-    await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
+  it("audit with `resourceId = caseId` and WITHOUT the text of the question or the answer", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse();
+    await POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }) });
     expect(audit).toHaveBeenCalledTimes(1);
     const arg = vi.mocked(audit).mock.calls[0]![0] as unknown as Record<string, unknown>;
     expect(arg).toMatchObject({ action: "ai.case_chat_asked", resourceType: "agent_case", resourceId: CASE_ID });
-    // `api_audit_log` é append-only sem UPDATE nem DELETE para papel nenhum: o
-    // que entra ali NÃO sai pela cascata de LGPD.
+
+
     const serializado = JSON.stringify(arg.metadata);
     expect(serializado).not.toContain("Por que a IA não resolveu");
     expect(serializado).not.toContain("Porque a política permite");
   });
 });
 
-describe("POST — validação", () => {
-  it("Zod é `.strict()`: campo desconhecido reprova", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso();
-    const r = await POST(pedido({ ...CORPO_OK, agent_id: "escolhido pelo cliente" }), {
+describe("POST — validation", () => {
+  it("Zod is `.strict()`: unknown field fails", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse();
+    const r = await POST(order({ ...BODY_OK, agent_id: "escolhido pelo cliente" }), {
       params: Promise.resolve({ id: CASE_ID }),
     });
     expect(r.status).toBe(422);
   });
 
-  it("pergunta curta demais ou longa demais reprova", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso();
-    expect((await POST(pedido({ turn_id: TURN_ID, pergunta: "e?" }), { params: Promise.resolve({ id: CASE_ID }) })).status).toBe(422);
+  it("question too short or too long fails", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse();
+    expect((await POST(order({ turn_id: TURN_ID, pergunta: "e?" }), { params: Promise.resolve({ id: CASE_ID }) })).status).toBe(422);
     expect(
-      (await POST(pedido({ turn_id: TURN_ID, pergunta: "x".repeat(1001) }), { params: Promise.resolve({ id: CASE_ID }) })).status,
+      (await POST(order({ turn_id: TURN_ID, pergunta: "x".repeat(1001) }), { params: Promise.resolve({ id: CASE_ID }) })).status,
     ).toBe(422);
   });
 });
@@ -383,95 +383,95 @@ describe("GET", () => {
     return GET(new NextRequest(url), { params: Promise.resolve({ id: CASE_ID }) });
   }
 
-  it("404 quando a conversa não é visível", async () => {
-    sessaoComVisibilidade([]);
-    poolFalso();
+  it("404 when conversation is not visible", async () => {
+    sessionWithVisibility([]);
+    poolFalse();
     expect((await get()).status).toBe(404);
   });
 
-  it("devolve as mensagens pelo cliente de SESSÃO", async () => {
-    sessaoComVisibilidade([CONV_ID], [{ id: "m-1", author_kind: "human", body: "oi" }]);
-    poolFalso();
+  it("returns messages via the SESSION client", async () => {
+    sessionWithVisibility([CONV_ID], [{ id: "m-1", author_kind: "human", body: "oi" }]);
+    poolFalse();
     const r = await get();
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ data: { mensagens: [{ id: "m-1" }] } });
   });
 
-  it("`?antes=` inválido reprova com 422", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso();
+  it("`?antes=` invalid fails with 422", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse();
     expect((await get(`http://localhost/api/v1/ai/cases/${CASE_ID}/chat?antes=ontem`)).status).toBe(422);
   });
 
-  it("DEGRADAÇÃO HONESTA: pool fora do ar devolve as mensagens e `caso_obsoleto: null`", async () => {
-    // Falhar FECHADO na ação, ABERTO na informação. Um 503 aqui esconderia a
-    // deliberação inteira por causa de uma bandeira que não pôde ser conferida.
-    sessaoComVisibilidade([CONV_ID], [{ id: "m-1" }]);
+  it("HONEST DEGRADATION: offline pool returns messages and `caso_obsoleto: null`", async () => {
+
+
+    sessionWithVisibility([CONV_ID], [{ id: "m-1" }]);
     vi.mocked(getRequestPool).mockImplementation(() => {
       throw new Error("sem conexão com o banco");
     });
     const r = await get();
     expect(r.status).toBe(200);
-    const corpo = (await r.json()) as { data: { mensagens: unknown[]; estado: Record<string, unknown> } };
-    expect(corpo.data.mensagens).toHaveLength(1);
-    expect(corpo.data.estado.caso_obsoleto).toBeNull();
+    const body = (await r.json()) as { data: { mensagens: unknown[]; estado: Record<string, unknown> } };
+    expect(body.data.mensagens).toHaveLength(1);
+    expect(body.data.estado.caso_obsoleto).toBeNull();
   });
 });
 
-describe("GET — ia_configurada pergunta ao MESMO resolvedor que o POST usa", () => {
+describe("GET — ia_configurada asks the SAME resolver that POST uses", () => {
   const get = () => GET(new NextRequest(`http://localhost/api/v1/ai/cases/${CASE_ID}/chat`), { params: Promise.resolve({ id: CASE_ID }) });
-  const estado = async () => ((await (await get()).json()) as { data: { estado: Record<string, unknown> } }).data.estado;
-  const CASO_GET = {
+  const state = async () => ((await (await get()).json()) as { data: { estado: Record<string, unknown> } }).data.estado;
+  const CASE_GET = {
     id: CASE_ID, title: "Discount", kind: "outro", summary: "20%", blocker: "10%",
     status: "awaiting_human", opened_at: "2026-03-10T12:00:00Z", agent_id: null,
     conversation_id: CONV_ID, contact_id: CONTACT_ID, context_snapshot: null,
   };
-  const agente = { agentId: AGENT_ID, agentName: "Ana", provider: "openai", credentialId: "cred-1" };
+  const agentLocal = { agentId: AGENT_ID, agentName: "Ana", provider: "openai", credentialId: "cred-1" };
 
-  it("persona do agente do caso: o resolvedor recebe o provider E a credencial do agente → true", async () => {
-    ambiente.llmCfg = {};
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ caso: { ...CASO_GET, agent_id: AGENT_ID } });
-    vi.mocked(resolverPersona).mockResolvedValueOnce({ fonte: "agente_do_caso", agente, nome: "Ana" } as never);
-    expect((await estado()).ia_configurada).toBe(true);
+  it("case agent persona: the resolver receives the provider AND the agent credential → true", async () => {
+    environment.llmCfg = {};
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ caso: { ...CASE_GET, agent_id: AGENT_ID } });
+    vi.mocked(resolverPersona).mockResolvedValueOnce({ fonte: "agente_do_caso", agente: agentLocal, nome: "Ana" } as never);
+    expect((await state()).ia_configurada).toBe(true);
     expect(vi.mocked(resolveOrgLlmConfig)).toHaveBeenCalledWith(expect.anything(), {}, ORG_ID, { provider: "openai", credentialId: "cred-1" });
   });
 
-  it("caso SEM agente e org com IA configurada: o padrão da organização responde → true (a régua paralela dizia false)", async () => {
-    ambiente.llmCfg = {};
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso();
-    expect((await estado()).ia_configurada).toBe(true);
+  it("case WITHOUT agent and org with AI configured: organization default responds → true (parallel ruler said false)", async () => {
+    environment.llmCfg = {};
+    sessionWithVisibility([CONV_ID]);
+    poolFalse();
+    expect((await state()).ia_configurada).toBe(true);
     expect(vi.mocked(resolveOrgLlmConfig)).toHaveBeenCalledWith(expect.anything(), {}, ORG_ID, undefined);
   });
 
-  it("agente PAUSADO: a credencial dele não conta — o resolvedor vê o padrão da organização, sem override", async () => {
-    ambiente.llmCfg = {};
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ caso: { ...CASO_GET, agent_id: AGENT_ID } });
+  it("agent PAUSED: his credential does not count — the resolver sees the organization's standard, without override", async () => {
+    environment.llmCfg = {};
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ caso: { ...CASE_GET, agent_id: AGENT_ID } });
     vi.mocked(resolverPersona).mockResolvedValueOnce({ fonte: "padrao_da_organizacao", motivo: "pausado" });
     vi.mocked(resolveOrgLlmConfig).mockRejectedValueOnce(new LlmNotConfiguredError());
-    expect((await estado()).ia_configurada).toBe(false);
+    expect((await state()).ia_configurada).toBe(false);
     expect(vi.mocked(resolveOrgLlmConfig)).toHaveBeenCalledWith(expect.anything(), {}, ORG_ID, undefined);
   });
 
-  it("resolvedor diz LlmNotConfiguredError → false (a tela mostra onde configurar)", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso();
+  it("resolver says LlmNotConfiguredError → false (screen shows where to configure)", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse();
     vi.mocked(resolveOrgLlmConfig).mockRejectedValueOnce(new LlmNotConfiguredError());
-    expect((await estado()).ia_configurada).toBe(false);
+    expect((await state()).ia_configurada).toBe(false);
   });
 
-  it("falha no resolvedor (banco, chave que não decifra) NÃO vira 'sem IA' e NÃO apaga o resto do estado", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    // Fronteira válida e atendimento atual ausente → `caso_obsoleto: true`: um
-    // valor que só existe se o estado foi montado, ao contrário do `null` inicial.
+  it("Resolver failure (bank, key that does not decrypt) DOES NOT become 'no AI' and DOES NOT erase the rest of the state", async () => {
+    sessionWithVisibility([CONV_ID]);
+
+
     const service_boundary = {
       organization_id: ORG_ID, contact_id: CONTACT_ID, conversation_id: CONV_ID,
       service_revision: 1, demanda_id: null, demanda_revision: null,
     };
-    poolFalso({
-      caso: { ...CASO_GET, context_snapshot: { service_boundary } },
+    poolFalse({
+      caso: { ...CASE_GET, context_snapshot: { service_boundary } },
       contato: { is_blocked: true, is_anonymized: false },
     });
     vi.mocked(resolveOrgLlmConfig).mockRejectedValueOnce(new Error("Unsupported state or unable to authenticate data"));
@@ -486,14 +486,14 @@ describe("GET — ia_configurada pergunta ao MESMO resolvedor que o POST usa", (
   });
 });
 
-describe("POST — F3 (#1869): o chat cita o acervo", () => {
-  // A rota injeta os resolvedores por `ctx.citacoes` (seam de teste, mesmo
-  // desenho do `deps` de `searchKnowledge`) — sem depender de mock de módulo.
+describe("POST — F3 (#1869): the chat cites the collection", () => {
+
+
   const t = (deps: {
     resolverAcervo?: (s: unknown, org: string, agent: string) => Promise<string[]>;
-    buscar?: (s: unknown, _p: unknown) => Promise<ResultadoDaBusca>;
-  }) => POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }), citacoes: deps });
-  const casoComAgente = {
+    buscar?: (s: unknown, p: unknown) => Promise<ResultadoDaBusca>;
+  }) => POST(order(BODY_OK), { params: Promise.resolve({ id: CASE_ID }), citacoes: deps });
+  const caseWithAgent = {
     id: CASE_ID,
     title: "Discount",
     kind: "outro",
@@ -507,14 +507,14 @@ describe("POST — F3 (#1869): o chat cita o acervo", () => {
     context_snapshot: null,
   };
 
-  it("agente com base: a resposta devolve as citações do acervo", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ caso: casoComAgente });
-    const resolverAcervo = vi.fn(async (_s: unknown, _org: string, agent: string) => {
+  it("agent based: response returns collection citations", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ caso: caseWithAgent });
+    const resolveAcervo = vi.fn(async (sLocal: unknown, orgLocal: string, agent: string) => {
       expect(agent).toBe(AGENT_ID);
       return ["src-1"];
     });
-    const buscar = vi.fn(async () => ({
+    const search = vi.fn(async () => ({
       trechos: [
         {
           chunk_id: "c-1",
@@ -527,89 +527,89 @@ describe("POST — F3 (#1869): o chat cita o acervo", () => {
       melhorSimilaridade: 0.81,
     }));
 
-    const r = await t({ resolverAcervo, buscar });
+    const r = await t({ resolverAcervo: resolveAcervo, buscar: search });
     expect(r.status).toBe(200);
-    const corpo = (await r.json()) as { data: { citacoes: Citation[] } };
-    expect(resolverAcervo).toHaveBeenCalledTimes(1);
-    expect(buscar).toHaveBeenCalledTimes(1);
-    expect(corpo.data.citacoes).toHaveLength(1);
-    expect(corpo.data.citacoes[0]!).toMatchObject({
+    const body = (await r.json()) as { data: { citacoes: Citation[] } };
+    expect(resolveAcervo).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(body.data.citacoes).toHaveLength(1);
+    expect(body.data.citacoes[0]!).toMatchObject({
       chunk_id: "c-1",
       knowledge_source_id: "src-1",
       source_anchor: "Manual de descontos",
       score: 0.81,
     });
-    expect(corpo.data.citacoes[0]!.snippet).toContain("20%");
+    expect(body.data.citacoes[0]!.snippet).toContain("20%");
   });
 
-  it("agente SEM material (acervo vazio): sem citação e sem segunda busca", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ caso: casoComAgente });
-    const resolverAcervo = vi.fn(async () => []);
-    const buscar = vi.fn(async () => ({ trechos: [], melhorSimilaridade: null }));
+  it("agent WITHOUT material (empty collection): no citation and no second search", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ caso: caseWithAgent });
+    const resolveAcervo = vi.fn(async () => []);
+    const search = vi.fn(async () => ({ trechos: [], melhorSimilaridade: null }));
 
-    const r = await t({ resolverAcervo, buscar });
+    const r = await t({ resolverAcervo: resolveAcervo, buscar: search });
     expect(r.status).toBe(200);
     expect((await r.json()) as { data: { citacoes: unknown[] } }).toMatchObject({
       data: { citacoes: [] },
     });
-    expect(buscar).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
   });
 
-  it("agente do caso ausente (agent_id null): nem resolve o acervo", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso(); // caso default tem agent_id: null
-    const resolverAcervo = vi.fn(async () => []);
-    const buscar = vi.fn(async () => ({ trechos: [], melhorSimilaridade: null }));
+  it("missing case agent (agent_id null): does not resolve the collection", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse();
+    const resolveAcervo = vi.fn(async () => []);
+    const search = vi.fn(async () => ({ trechos: [], melhorSimilaridade: null }));
 
-    const r = await t({ resolverAcervo, buscar });
+    const r = await t({ resolverAcervo: resolveAcervo, buscar: search });
     expect(r.status).toBe(200);
-    expect(resolverAcervo).not.toHaveBeenCalled();
+    expect(resolveAcervo).not.toHaveBeenCalled();
     expect((await r.json()) as { data: { citacoes: unknown[] } }).toMatchObject({
       data: { citacoes: [] },
     });
   });
 
-  it("a FALHA da busca do acervo não derruba o POST — resposta sai sem citação", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ caso: casoComAgente });
-    const resolverAcervo = vi.fn(async () => ["src-1"]);
-    const buscar = vi.fn(async () => {
+  it("FAILURE to search the collection does not take down the POST — response leaves without citation", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ caso: caseWithAgent });
+    const resolveAcervo = vi.fn(async () => ["src-1"]);
+    const search = vi.fn(async () => {
       throw new Error("embedding sem chave");
     });
 
-    const r = await t({ resolverAcervo, buscar });
-    expect(r.status).toBe(200); // nunca 500 — a resposta de IA já aconteceu
+    const r = await t({ resolverAcervo: resolveAcervo, buscar: search });
+    expect(r.status).toBe(200);
     expect((await r.json()) as { data: { citacoes: unknown[] } }).toMatchObject({
       data: { citacoes: [] },
     });
   });
 
-  it("LGPD mantida: contato ANONIMIZADO devolve 422 SEM consultar o acervo", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ contato: { is_blocked: false, is_anonymized: true } });
-    const resolverAcervo = vi.fn(async () => []);
-    const buscar = vi.fn(async () => ({ trechos: [], melhorSimilaridade: null }));
+  it("LGPD maintained: ANONYMIZED contact returns 422 WITHOUT consulting the collection", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ contato: { is_blocked: false, is_anonymized: true } });
+    const resolveAcervo = vi.fn(async () => []);
+    const search = vi.fn(async () => ({ trechos: [], melhorSimilaridade: null }));
 
-    const r = await t({ resolverAcervo, buscar });
+    const r = await t({ resolverAcervo: resolveAcervo, buscar: search });
     expect(r.status).toBe(422);
-    expect(resolverAcervo).not.toHaveBeenCalled();
-    expect(buscar).not.toHaveBeenCalled();
+    expect(resolveAcervo).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
   });
 
-  it("idempotência mantida: replay (`turn_id` repetido) devolve o turno SEM buscar o acervo", async () => {
-    sessaoComVisibilidade([CONV_ID]);
-    poolFalso({ inserirLanca: { code: "23505" }, caso: casoComAgente });
-    const resolverAcervo = vi.fn(async () => []);
-    const buscar = vi.fn(async () => ({ trechos: [], melhorSimilaridade: null }));
+  it("idempotence maintained: replay (`turn_id` repeated) returns the turn WITHOUT searching the collection", async () => {
+    sessionWithVisibility([CONV_ID]);
+    poolFalse({ inserirLanca: { code: "23505" }, caso: caseWithAgent });
+    const resolveAcervo = vi.fn(async () => []);
+    const search = vi.fn(async () => ({ trechos: [], melhorSimilaridade: null }));
 
-    const r = await t({ resolverAcervo, buscar });
+    const r = await t({ resolverAcervo: resolveAcervo, buscar: search });
     expect(r.status).toBe(200);
-    const corpo = (await r.json()) as { data: Record<string, unknown> };
-    expect(corpo).toMatchObject({ data: { replay: true } });
-    // O formato que a guarda `?.` da tela protege: o replay volta SEM `citacoes`.
-    expect(corpo.data).not.toHaveProperty("citacoes");
-    expect(resolverAcervo).not.toHaveBeenCalled();
-    expect(buscar).not.toHaveBeenCalled();
+    const body = (await r.json()) as { data: Record<string, unknown> };
+    expect(body).toMatchObject({ data: { replay: true } });
+
+    expect(body.data).not.toHaveProperty("citacoes");
+    expect(resolveAcervo).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
   });
 });

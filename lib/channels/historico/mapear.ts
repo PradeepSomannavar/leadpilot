@@ -1,7 +1,3 @@
-/**
- * Do payload do acervo (GET /chats/{id}/messages do WAHA) à linha de `messages`
- * do CRM. Função pura: não toca em banco nem em rede.
- */
 import {
   bodyOf,
   dataDoTimestamp,
@@ -27,10 +23,6 @@ export interface LinhaDeMensagemImportada {
   status: "delivered" | "sent";
   sent_via: "external_device";
   media_mime: string | null;
-  /**
-   * `importacao_id` é posto pela rodada (não por este mapeador): diz que a linha
-   * veio DESTA importação, para a página refeita não a contar como existente.
-   */
   metadata: { historico_importado: "true"; media_status?: MediaStatus; importacao_id?: string };
   organization_id: string;
   conversation_id: string;
@@ -45,12 +37,12 @@ export interface ContextoDaImportacao {
   conversationId: string;
 }
 
-const COM_MIDIA_BAIXADA = new Set(["image", "audio"]);
-const COM_MIDIA_FORA = new Set(["video", "document", "sticker"]);
+const WITH_MEDIA_DOWNLOADED = new Set(["image", "audio"]);
+const WITH_MEDIA_OUTSIDE = new Set(["video", "document", "sticker"]);
 
-function statusDeMidia(tipo: string): MediaStatus | null {
-  if (COM_MIDIA_BAIXADA.has(tipo)) return "pendente";
-  if (COM_MIDIA_FORA.has(tipo)) return "fora_do_escopo";
+function statusOfMedia(typeLocal: string): MediaStatus | null {
+  if (WITH_MEDIA_DOWNLOADED.has(typeLocal)) return "pendente";
+  if (WITH_MEDIA_OUTSIDE.has(typeLocal)) return "fora_do_escopo";
   return null;
 }
 
@@ -58,25 +50,23 @@ export function mapearMensagemDoAcervo(
   p: WahaPayload,
   ctx: ContextoDaImportacao,
 ): LinhaDeMensagemImportada {
-  const saida = p.fromMe === true;
-  const tipo = resolveMessageType(p);
-  const midia = statusDeMidia(tipo);
-  const externalId = saida ? externalIdDeSaida(p) : externalIdDeEntrada(p);
+  const output = p.fromMe === true;
+  const typeLocal2 = resolveMessageType(p);
+  const media = statusOfMedia(typeLocal2);
+  const externalId = output ? externalIdDeSaida(p) : externalIdDeEntrada(p);
   if (!externalId) throw new Error("archive message without an id");
   return {
     external_id: externalId,
-    direction: saida ? "outbound" : "inbound",
-    type: tipo,
+    direction: output ? "outbound" : "inbound",
+    type: typeLocal2,
     body: bodyOf(p),
-    // Sem timestamp válido o `agora` do helper seria inventar data: o acervo
-    // sempre traz timestamp, e o epoch deixa a falha visível em vez de plausível.
     sent_at: dataDoTimestamp(p.timestamp, new Date(0).toISOString()),
-    status: saida ? "sent" : "delivered",
+    status: output ? "sent" : "delivered",
     sent_via: "external_device",
     media_mime: mediaMimeOf(p),
     metadata: {
       historico_importado: "true",
-      ...(midia ? { media_status: midia } : {}),
+      ...(media ? { media_status: media } : {}),
     },
     organization_id: ctx.orgId,
     conversation_id: ctx.conversationId,
@@ -85,30 +75,22 @@ export function mapearMensagemDoAcervo(
   };
 }
 
-/**
- * Todas as formas em que a MESMA mensagem pode já ter sido gravada em
- * `messages.external_id` pelo caminho ao vivo.
- */
 export function candidatosDeExternalId(p: WahaPayload): string[] {
   const id = p.id;
   if (!id) return [];
   const bare = externalIdDeSaida(p) as string;
-  const lista: string[] = [];
+  const list: string[] = [];
   if (p.fromMe === true) {
-    lista.push(bare, id);
+    list.push(bare, id);
   } else {
-    lista.push(externalIdDeEntrada(p) as string);
-    if (id.includes("@s.whatsapp.net_")) lista.push(id.replace("@s.whatsapp.net_", "@c.us_"));
-    else if (id.includes("@c.us_")) lista.push(id.replace("@c.us_", "@s.whatsapp.net_"));
-    lista.push(bare);
+    list.push(externalIdDeEntrada(p) as string);
+    if (id.includes("@s.whatsapp.net_")) list.push(id.replace("@s.whatsapp.net_", "@c.us_"));
+    else if (id.includes("@c.us_")) list.push(id.replace("@c.us_", "@s.whatsapp.net_"));
+    list.push(bare);
   }
-  return [...new Set(lista)];
+  return [...new Set(list)];
 }
 
-/**
- * Com quem é o chat. O chat vem do id (`{fromMe}_{chat}_{bare}`), igual nas duas direções: na
- * saída `from` é o número do operador no acervo.
- */
 export interface IdentidadeDoChat {
   kind: ChatIdentity["kind"];
   phone: string | null;

@@ -13,140 +13,140 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-const NUMERO = "+5511988887777";
+const NUMBER = "+5511988887777";
 
-function clique(over: Partial<CliqueCandidato> = {}): CliqueCandidato {
+function click(over: Partial<CliqueCandidato> = {}): CliqueCandidato {
   return {
     id: "c-1",
     utm: { utm_source: "meta", utm_campaign: "Verão", utm_content: "banner-a" },
     createdAt: "2026-10-02T13:00:00.000Z",
-    numeroDoLink: NUMERO,
+    numeroDoLink: NUMBER,
     ...over,
   };
 }
 
-describe("escolherCliquePorHorario — a decisão", () => {
-  it("um candidato só: é dele, com todas as UTMs", () => {
-    expect(escolherCliquePorHorario([clique()], NUMERO)).toEqual({
+describe("chooseCliquePorHorario — the decision", () => {
+  it("just one candidate: it's his, with all the UTMs", () => {
+    expect(escolherCliquePorHorario([click()], NUMBER)).toEqual({
       cliqueId: "c-1",
       utm: { utm_source: "meta", utm_campaign: "Verão", utm_content: "banner-a" },
       candidatos: 1,
     });
   });
 
-  it("vários candidatos: o mais recente, e só as UTMs em que todos concordam", () => {
-    const escolha = escolherCliquePorHorario(
+  it("multiple candidates: the most recent, and only the UTMs that everyone agrees on", () => {
+    const choice = escolherCliquePorHorario(
       [
-        clique({ id: "velho", createdAt: "2026-10-02T13:00:00.000Z" }),
-        clique({
+        click({ id: "velho", createdAt: "2026-10-02T13:00:00.000Z" }),
+        click({
           id: "novo",
           createdAt: "2026-10-02T13:05:00.000Z",
           utm: { utm_source: "meta", utm_campaign: "Lançamento", utm_content: "banner-b" },
         }),
       ],
-      NUMERO,
+      NUMBER,
     );
-    expect(escolha?.cliqueId).toBe("novo");
-    // "Veio do site, pela Meta" é certo; "de qual campanha" não é.
-    expect(escolha?.utm).toEqual({ utm_source: "meta" });
-    expect(escolha?.candidatos).toBe(2);
+    expect(choice?.cliqueId).toBe("novo");
+
+    expect(choice?.utm).toEqual({ utm_source: "meta" });
+    expect(choice?.candidatos).toBe(2);
   });
 
-  it("compara o número por dígitos: a sessão guarda com e sem `+`", () => {
-    expect(escolherCliquePorHorario([clique()], "5511988887777")?.cliqueId).toBe("c-1");
+  it("compares number by digits: session saves with and without `+`", () => {
+    expect(escolherCliquePorHorario([click()], "5511988887777")?.cliqueId).toBe("c-1");
   });
 
-  it("clique para OUTRO número da organização não é de quem escreveu neste", () => {
+  it("click for ANOTHER organization number does not belong to whoever wrote this", () => {
     expect(
-      escolherCliquePorHorario([clique({ numeroDoLink: "+5531977776666" })], NUMERO),
+      escolherCliquePorHorario([click({ numeroDoLink: "+5531977776666" })], NUMBER),
     ).toBeNull();
   });
 
-  it("número da sessão desconhecido não filtra", () => {
-    expect(escolherCliquePorHorario([clique()], null)?.cliqueId).toBe("c-1");
+  it("unknown session number does not filter", () => {
+    expect(escolherCliquePorHorario([click()], null)?.cliqueId).toBe("c-1");
   });
 
-  it("sem candidatos, nada", () => {
-    expect(escolherCliquePorHorario([], NUMERO)).toBeNull();
+  it("no candidates, nothing", () => {
+    expect(escolherCliquePorHorario([], NUMBER)).toBeNull();
   });
 });
 
-// ─── O caminho com banco ─────────────────────────────────────────────────────
 
-interface Operacao {
+
+interface Operation {
   tabela: string;
   tipo: "select" | "update";
   payload?: Record<string, unknown>;
   filtros: Array<[string, string, unknown]>;
 }
 
-let operacoes: Operacao[] = [];
+let operations: Operation[] = [];
 let rpcs: Array<{ nome: string; args: Record<string, unknown> }> = [];
-let cliquesPendentes: Array<Record<string, unknown>> = [];
-let erroDosCliques: { message: string } | null = null;
-let primeiraMensagemId: string | null = "msg-1";
-let metadataDoContato: Record<string, unknown> | null = {};
-let numeroDaSessao: string | null = NUMERO;
-let reservaVolta: { id: string } | null = { id: "c-1" };
-let erroDaEstampa: { message: string } | null = null;
-let settingsDaEmpresa: unknown = { conversions: { site_origin_by_click_time: true } };
+let clicksPending: Array<Record<string, unknown>> = [];
+let errorOfClicks: { message: string } | null = null;
+let firstMessageId: string | null = "msg-1";
+let metadataContact: Record<string, unknown> | null = {};
+let numberOfSession: string | null = NUMBER;
+let reserveReturns: { id: string } | null = { id: "c-1" };
+let errorOfEstampa: { message: string } | null = null;
+let settingsOfCompany: unknown = { conversions: { site_origin_by_click_time: true } };
 
-function construtor(tabela: string, tipo: Operacao["tipo"], payload?: Record<string, unknown>) {
-  const op: Operacao = { tabela, tipo, payload, filtros: [] };
-  operacoes.push(op);
-  const resultado = (): unknown => {
-    if (tabela === "meta_ads_click_refs" && tipo === "select") {
-      return { data: cliquesPendentes, error: erroDosCliques };
+function functionObjectnativecode(table: string, type: Operation["tipo"], payload?: Record<string, unknown>) {
+  const op: Operation = { tabela: table, tipo: type, payload, filtros: [] };
+  operations.push(op);
+  const result = (): unknown => {
+    if (table === "meta_ads_click_refs" && type === "select") {
+      return { data: clicksPending, error: errorOfClicks };
     }
-    if (tabela === "meta_ads_click_refs" && tipo === "update")
-      return { data: reservaVolta, error: null };
-    if (tabela === "messages") {
+    if (table === "meta_ads_click_refs" && type === "update")
+      return { data: reserveReturns, error: null };
+    if (table === "messages") {
       return {
-        data: primeiraMensagemId ? { id: primeiraMensagemId } : null,
+        data: firstMessageId ? { id: firstMessageId } : null,
         count: 1,
         error: null,
       };
     }
-    if (tabela === "organizations") return { data: { settings: settingsDaEmpresa }, error: null };
-    if (tabela === "contacts") {
+    if (table === "organizations") return { data: { settings: settingsOfCompany }, error: null };
+    if (table === "contacts") {
       return {
-        data: metadataDoContato ? { source: "whatsapp", source_metadata: metadataDoContato } : null,
+        data: metadataContact ? { source: "whatsapp", source_metadata: metadataContact } : null,
         error: null,
       };
     }
-    if (tabela === "ad_tracking_links")
-      return { data: [{ id: "link-1", whatsapp_e164: NUMERO }], error: null };
-    if (tabela === "channel_sessions")
-      return { data: { phone_number: numeroDaSessao }, error: null };
+    if (table === "ad_tracking_links")
+      return { data: [{ id: "link-1", whatsapp_e164: NUMBER }], error: null };
+    if (table === "channel_sessions")
+      return { data: { phone_number: numberOfSession }, error: null };
     return { data: null, error: null };
   };
-  const cadeia: Record<string, unknown> = {};
+  const chain: Record<string, unknown> = {};
   for (const metodo of ["eq", "is", "gte", "in", "not"]) {
-    cadeia[metodo] = (coluna: string, a: unknown, b?: unknown) => {
-      op.filtros.push([metodo, coluna, metodo === "not" ? [a, b] : a]);
-      return cadeia;
+    chain[metodo] = (column: string, a: unknown, b?: unknown) => {
+      op.filtros.push([metodo, column, metodo === "not" ? [a, b] : a]);
+      return chain;
     };
   }
-  for (const metodo of ["select", "order", "limit"]) cadeia[metodo] = () => cadeia;
-  cadeia.maybeSingle = async () => resultado();
-  cadeia.then = (resolve: (v: unknown) => void) => Promise.resolve(resultado()).then(resolve);
-  return cadeia;
+  for (const metodo of ["select", "order", "limit"]) chain[metodo] = () => chain;
+  chain.maybeSingle = async () => result();
+  chain.then = (resolve: (v: unknown) => void) => Promise.resolve(result()).then(resolve);
+  return chain;
 }
 
 const admin = {
-  from(tabela: string) {
+  from(table: string) {
     return {
-      select: () => construtor(tabela, "select"),
-      update: (payload: Record<string, unknown>) => construtor(tabela, "update", payload),
+      select: () => functionObjectnativecode(table, "select"),
+      update: (payload: Record<string, unknown>) => functionObjectnativecode(table, "update", payload),
     };
   },
-  async rpc(nome: string, args: Record<string, unknown>) {
-    rpcs.push({ nome, args });
-    return { error: erroDaEstampa };
+  async rpc(name: string, args: Record<string, unknown>) {
+    rpcs.push({ nome: name, args });
+    return { error: errorOfEstampa };
   },
 } as never;
 
-const ENTRADA = {
+const ENTRY = {
   organizationId: "org-1",
   contactId: "contato-1",
   messageId: "msg-1",
@@ -154,13 +154,13 @@ const ENTRADA = {
 };
 
 const estampa = () => rpcs.find((r) => r.nome === "fn_estampar_atribuicao_de_anuncio");
-const updatesDeClique = () =>
-  operacoes.filter((o) => o.tabela === "meta_ads_click_refs" && o.tipo === "update");
+const updatesOfClick = () =>
+  operations.filter((o) => o.tabela === "meta_ads_click_refs" && o.tipo === "update");
 
 beforeEach(() => {
-  operacoes = [];
+  operations = [];
   rpcs = [];
-  cliquesPendentes = [
+  clicksPending = [
     {
       id: "c-1",
       utm: { utm_source: "site", utm_campaign: "Landing · Verão", utm_content: "banner-a" },
@@ -168,18 +168,18 @@ beforeEach(() => {
       tracking_link_id: "link-1",
     },
   ];
-  erroDosCliques = null;
-  primeiraMensagemId = "msg-1";
-  metadataDoContato = {};
-  numeroDaSessao = NUMERO;
-  reservaVolta = { id: "c-1" };
-  erroDaEstampa = null;
-  settingsDaEmpresa = { conversions: { site_origin_by_click_time: true } };
+  errorOfClicks = null;
+  firstMessageId = "msg-1";
+  metadataContact = {};
+  numberOfSession = NUMBER;
+  reserveReturns = { id: "c-1" };
+  errorOfEstampa = null;
+  settingsOfCompany = { conversions: { site_origin_by_click_time: true } };
   esquecerChaveDaOrigemPorHorario();
 });
 
-describe("a chave da empresa (doc 259): desligada de fábrica", () => {
-  it("ausente, nula ou não-booleana é desligada; só `true` liga", () => {
+describe("the company key (doc 259): off from the factory", () => {
+  it("absent, null or non-boolean is turned off; only `true` turns on", () => {
     expect(origemPorHorarioLigada(null)).toBe(false);
     expect(origemPorHorarioLigada({})).toBe(false);
     expect(origemPorHorarioLigada({ conversions: {} })).toBe(false);
@@ -187,27 +187,27 @@ describe("a chave da empresa (doc 259): desligada de fábrica", () => {
     expect(origemPorHorarioLigada({ conversions: { site_origin_by_click_time: true } })).toBe(true);
   });
 
-  it("desligada, não consulta clique nenhum e não estampa", async () => {
-    settingsDaEmpresa = {};
-    await casarOrigemPorHorario(admin, ENTRADA);
+  it("off, no clicks and no printing", async () => {
+    settingsOfCompany = {};
+    await casarOrigemPorHorario(admin, ENTRY);
 
-    expect(operacoes.map((o) => o.tabela)).toEqual(["organizations"]);
+    expect(operations.map((o) => o.tabela)).toEqual(["organizations"]);
     expect(estampa()).toBeUndefined();
   });
 
-  it("a chave é lida uma vez e fica no memo: a segunda mensagem não relê", async () => {
-    settingsDaEmpresa = {};
-    await casarOrigemPorHorario(admin, ENTRADA);
-    await casarOrigemPorHorario(admin, ENTRADA);
+  it("the key is read once and remains in the memo: the second message is not read again", async () => {
+    settingsOfCompany = {};
+    await casarOrigemPorHorario(admin, ENTRY);
+    await casarOrigemPorHorario(admin, ENTRY);
 
-    expect(operacoes.filter((o) => o.tabela === "organizations")).toHaveLength(1);
-    expect(operacoes.filter((o) => o.tabela === "meta_ads_click_refs")).toHaveLength(0);
+    expect(operations.filter((o) => o.tabela === "organizations")).toHaveLength(1);
+    expect(operations.filter((o) => o.tabela === "meta_ads_click_refs")).toHaveLength(0);
   });
 });
 
-describe("casarOrigemPorHorario — com banco", () => {
-  it("contato novo, sem origem, com clique pendente: estampa a origem marcada como dedução", async () => {
-    await casarOrigemPorHorario(admin, ENTRADA);
+describe("marryOrigemByHorario — with bank", () => {
+  it("new contact, without origin, with pending click: prints the origin marked as deduction", async () => {
+    await casarOrigemPorHorario(admin, ENTRY);
 
     expect(estampa()?.args).toMatchObject({
       p_org: "org-1",
@@ -216,7 +216,7 @@ describe("casarOrigemPorHorario — com banco", () => {
       p_metadata: {
         ad_platform: "site",
         origem_inferida_por: "horario",
-        // O `source` de antes, para a dedução desfeita devolver ao contato.
+
         origem_inferida_source_anterior: "whatsapp",
         utm_campaign: "Landing · Verão",
         utm_content: "banner-a",
@@ -224,12 +224,12 @@ describe("casarOrigemPorHorario — com banco", () => {
     });
   });
 
-  it("a busca de cliques: só de link rastreável, sem dono, desta organização, dentro da janela", async () => {
-    const antes = Date.now();
-    await casarOrigemPorHorario(admin, ENTRADA);
+  it("the search for clicks: only from a traceable link, without owner, from this organization, within the window", async () => {
+    const before = Date.now();
+    await casarOrigemPorHorario(admin, ENTRY);
 
-    const busca = operacoes.find((o) => o.tabela === "meta_ads_click_refs" && o.tipo === "select");
-    expect(busca?.filtros).toEqual(
+    const search = operations.find((o) => o.tabela === "meta_ads_click_refs" && o.tipo === "select");
+    expect(search?.filtros).toEqual(
       expect.arrayContaining([
         ["eq", "organization_id", "org-1"],
         ["not", "tracking_link_id", ["is", null]],
@@ -237,19 +237,19 @@ describe("casarOrigemPorHorario — com banco", () => {
         ["is", "contact_id", null],
       ]),
     );
-    const desde = busca?.filtros.find(([m, c]) => m === "gte" && c === "created_at")?.[2] as string;
-    const janelaMs = antes - Date.parse(desde);
-    expect(janelaMs).toBeGreaterThanOrEqual(JANELA_DO_CLIQUE_MINUTOS * 60_000 - 1000);
-    expect(janelaMs).toBeLessThanOrEqual(JANELA_DO_CLIQUE_MINUTOS * 60_000 + 1000);
+    const since = search?.filtros.find(([m, c]) => m === "gte" && c === "created_at")?.[2] as string;
+    const windowMs = before - Date.parse(since);
+    expect(windowMs).toBeGreaterThanOrEqual(JANELA_DO_CLIQUE_MINUTOS * 60_000 - 1000);
+    expect(windowMs).toBeLessThanOrEqual(JANELA_DO_CLIQUE_MINUTOS * 60_000 + 1000);
   });
 
-  it("a reserva grava SÓ o contato — `matched_at` fica nulo para o código ainda poder reivindicar", async () => {
-    await casarOrigemPorHorario(admin, ENTRADA);
+  it("reservation records ONLY the contact — `matched_at` is null so the code can still claim", async () => {
+    await casarOrigemPorHorario(admin, ENTRY);
 
-    const [reserva] = updatesDeClique();
-    expect(reserva?.payload).toEqual({ contact_id: "contato-1" });
-    // A mesma trava dupla da leitura: dois contatos não levam o mesmo clique.
-    expect(reserva?.filtros).toEqual(
+    const [reservation] = updatesOfClick();
+    expect(reservation?.payload).toEqual({ contact_id: "contato-1" });
+
+    expect(reservation?.filtros).toEqual(
       expect.arrayContaining([
         ["eq", "id", "c-1"],
         ["is", "matched_at", null],
@@ -258,56 +258,56 @@ describe("casarOrigemPorHorario — com banco", () => {
     );
   });
 
-  it("ligada, o caso comum — nenhum clique pendente — custa a chave e UMA consulta de cliques", async () => {
-    cliquesPendentes = [];
-    await casarOrigemPorHorario(admin, ENTRADA);
+  it("turned on, the common case — no click pending — costs the key and ONE click query", async () => {
+    clicksPending = [];
+    await casarOrigemPorHorario(admin, ENTRY);
 
-    expect(operacoes.map((o) => o.tabela)).toEqual(["organizations", "meta_ads_click_refs"]);
+    expect(operations.map((o) => o.tabela)).toEqual(["organizations", "meta_ads_click_refs"]);
     expect(estampa()).toBeUndefined();
   });
 
-  it("contato que JÁ veio de anúncio nunca recebe a origem do site", async () => {
-    metadataDoContato = { ad_platform: "meta_ads", ad_source_id: "ctwa-1" };
-    await casarOrigemPorHorario(admin, ENTRADA);
+  it("contact that ALREADY came from an ad never receives the origin of the website", async () => {
+    metadataContact = { ad_platform: "meta_ads", ad_source_id: "ctwa-1" };
+    await casarOrigemPorHorario(admin, ENTRY);
 
-    expect(updatesDeClique()).toHaveLength(0);
+    expect(updatesOfClick()).toHaveLength(0);
     expect(estampa()).toBeUndefined();
   });
 
-  it("fora da primeira mensagem, nada", async () => {
-    primeiraMensagemId = "msg-antiga";
-    await casarOrigemPorHorario(admin, ENTRADA);
+  it("outside of the first message, nothing", async () => {
+    firstMessageId = "msg-antiga";
+    await casarOrigemPorHorario(admin, ENTRY);
 
-    expect(updatesDeClique()).toHaveLength(0);
+    expect(updatesOfClick()).toHaveLength(0);
     expect(estampa()).toBeUndefined();
   });
 
-  it("reentrega (sem id de mensagem) nem consulta", async () => {
-    await casarOrigemPorHorario(admin, { ...ENTRADA, messageId: null });
-    expect(operacoes).toHaveLength(0);
+  it("redelivery (without message id) nor consultation", async () => {
+    await casarOrigemPorHorario(admin, { ...ENTRY, messageId: null });
+    expect(operations).toHaveLength(0);
   });
 
-  it("clique de link para outro número: não é deste contato", async () => {
-    numeroDaSessao = "+5531977776666";
-    await casarOrigemPorHorario(admin, ENTRADA);
+  it("click link to another number: not from this contact", async () => {
+    numberOfSession = "+5531977776666";
+    await casarOrigemPorHorario(admin, ENTRY);
 
-    expect(updatesDeClique()).toHaveLength(0);
+    expect(updatesOfClick()).toHaveLength(0);
     expect(estampa()).toBeUndefined();
   });
 
-  it("outro contato levou o clique no meio do caminho: não estampa", async () => {
-    reservaVolta = null;
-    await casarOrigemPorHorario(admin, ENTRADA);
+  it("another contact took the click halfway: it doesn't print", async () => {
+    reserveReturns = null;
+    await casarOrigemPorHorario(admin, ENTRY);
     expect(estampa()).toBeUndefined();
   });
 
-  it("se a estampa falhar, o clique volta a ser órfão", async () => {
-    erroDaEstampa = { message: "permission denied" };
-    await casarOrigemPorHorario(admin, ENTRADA);
+  it("if the print fails, the click becomes an orphan again", async () => {
+    errorOfEstampa = { message: "permission denied" };
+    await casarOrigemPorHorario(admin, ENTRY);
 
-    const [, devolucao] = updatesDeClique();
-    expect(devolucao?.payload).toEqual({ contact_id: null });
-    expect(devolucao?.filtros).toEqual(
+    const [, returnValue] = updatesOfClick();
+    expect(returnValue?.payload).toEqual({ contact_id: null });
+    expect(returnValue?.filtros).toEqual(
       expect.arrayContaining([
         ["eq", "id", "c-1"],
         ["eq", "contact_id", "contato-1"],
@@ -316,9 +316,9 @@ describe("casarOrigemPorHorario — com banco", () => {
     );
   });
 
-  it("falha de banco não derruba a ingestão", async () => {
-    erroDosCliques = { message: "timeout" };
-    await expect(casarOrigemPorHorario(admin, ENTRADA)).resolves.toBeUndefined();
+  it("bank failure does not drop intake", async () => {
+    errorOfClicks = { message: "timeout" };
+    await expect(casarOrigemPorHorario(admin, ENTRY)).resolves.toBeUndefined();
     expect(estampa()).toBeUndefined();
   });
 });

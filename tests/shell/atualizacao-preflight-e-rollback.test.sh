@@ -1,42 +1,42 @@
 #!/usr/bin/env bash
-# Prova dos critérios da issue #1955: o `update.sh` não pode deixar a
-# instalação offline quando o registro de imagens não responde.
+# Proof of issue #1955 criteria: `update.sh` cannot take
+# installation offline when image registration is unresponsive.
 #
 #   bash tests/shell/atualizacao-preflight-e-rollback.test.sh
 #
-# ## O defeito (instalação real HostGator, reproduzido 2x)
+# ## The defect (actual installation HostGator, reproduced 2x)
 #
-# Ao atualizar pela tela, o resolver do Docker saturou (`[resolver] more than
-# 1024 concurrent queries`, `dial udp 8.8.4.4:53: i/o timeout`), o `pull` e o
-# `up -d` morreram, o script caiu no fallback de CONSTRUÇÃO LOCAL (OOM no
-# `next-build`) e o app saiu sem voltar: serviços em `Created`/`Exited`, 502
-# para todo mundo, até um restart manual do Docker.
+# When updating from the screen, the Docker resolver saturated (`[resolver]
+# more than 1024 concurrent queries`, `dial udp 8.8.4.4:53: i/o timeout`),
+# `pull` and `up -d` died, the script fell into the LOCAL CONSTRUCTION
+# fallback (OOM in `next-build`) and the app exited without returning: services
+# in `Created`/`Exited`, 502 for everyone, until a manual restart from Docker.
 #
-# ## Os três casos sob prova
+# ## The three cases under test
 #
-#   1. PREFLIGHT FALHO NÃO PARA NADA — sem resposta do registro/DNS lá na
-#      frente, o update recusa (RC 3) antes do backup, do checkout e de
-#      qualquer `docker stop`: a versão atual segue no ar intocada;
-#   2. SEM REGISTRO NO MEIO DO UPDATE — o build local NÃO é disparado por
-#      padrão, o run termina com diagnóstico persistido, e NENHUM serviço
-#      encerra em `Created`/`Exited` (o rollback devolve a versão anterior);
-#   3. CONTROLE — com `DESKCOMM_BUILD_LOCAL=1` (quem quer de propósito) o
-#      build acontece e a atualização fecha no ar. Sem este controle, um
-#      código que nunca construísse passaria no caso 2 por acidente.
+#   1. FAILED PREFLIGHT STOPS NOTHING — if the registry/DNS does not respond there
+#      forward, the update refuses (RC 3) before backup, checkout
+#      and any `docker stop`: the current version remains untouched;
+#   2. NO REGISTRATION IN THE MIDDLE OF UPDATE — local build is NOT triggered by
+#      default, the run ends with persisted diagnosis, and NO service
+#      ends in `Created`/`Exited` (rollback returns the previous version);
+#   3. CONTROL — with `DESKCOMM_BUILD_LOCAL=1` (who wants it on purpose) the
+#      build happens and the update closes live. Without this
+#      control, code that never built would pass the 2 case by accident.
 #
-# Nada aqui toca a máquina de quem roda: `docker`, `crontab`, `flock`, `curl`
-# e `uname` são dublês, nenhum contêiner sobe, nenhum crontab real é escrito, e
-# o repositório git é descartável (mktemp).
+# Nothing here touches the machine of the person running it: `docker`,
+# `crontab`, `flock`, `curl` and `uname` are doubles, no containers go up,
+# no real crontab is written, and the git repository is disposable (mktemp).
 set -uo pipefail
-# Isolamento do git: um GIT_DIR herdado (suíte rodada de dentro de um hook ou
-# de um `rebase --exec`) manda por cima de todo `cd`/`git init` dos
-# repositórios descartáveis abaixo. Zera o ambiente local do git e dá a
-# identidade por ambiente: nenhum teste aqui mede o autor.
+# Git isolation: an inherited GIT_DIR (suite run from within a hook
+# or a `rebase --exec`) overrides all `cd`/`git init` from the
+# disposable repositories below. Zeroes the local git environment and
+# gives the identity per environment: no test here measures the author.
 unset $(git rev-parse --local-env-vars)
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t.t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t.t
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-# O namespace das imagens, lido da FONTE (_common.sh) em vez de repetido aqui.
+# The namespace of images, read from SOURCE (_common.sh) rather than repeated here.
 NS="$(sed -n 's/^IMG_NS="\(.*\)"$/\1/p' "$RAIZ/hostgator-setup-kit/_common.sh" | head -1)"
 [ -n "$NS" ] || { echo "não consegui ler IMG_NS de _common.sh"; exit 1; }
 export NS
@@ -47,9 +47,9 @@ nao() { printf '  ✗ %s\n     esperava: %s\n     veio:     %s\n' "$1" "$2" "$3"
 nao_contem() { ! grep -q -- "$1" "$2"; }
 
 WORK="$(mktemp -d)"
-# Guarda de raio de ação: com TMPDIR apontando para diretório inexistente o
-# `mktemp` falha e WORK fica VAZIA — aí "$WORK/bin/docker" vira /bin/docker e os
-# dublês sobrescrevem os binários da máquina de quem roda.
+# Range guard: with TMPDIR pointing to non-existent directory the
+# `mktemp` fails and WORK is EMPTY — then "$WORK/bin/docker" becomes /bin/docker and the
+# stunt drivers overwrite the binaries of the rider's machine.
 if [ -z "$WORK" ] || [ ! -d "$WORK" ] || [ "$WORK" = / ]; then
   echo "abortado: mktemp -d não devolveu um sandbox (WORK='$WORK')" >&2
   exit 1
@@ -57,23 +57,23 @@ fi
 trap 'rm -rf "$WORK"' EXIT
 REAL_UNAME="$(command -v uname)"
 
-# ── Dublês ──────────────────────────────────────────────────────────────────
+# ── test doubles ───────────────────────────────── ─────────────────────────────────
 mkdir -p "$WORK/bin"
 export DOCKER_LOG="$WORK/docker.log"
 export FAKE_CRONTAB="$WORK/crontab.txt"
 export DUB="$WORK/dub"
 mkdir -p "$DUB"
 
-# O `docker` é o teatro inteiro desta prova. Ele mantém um MODELO da
-# instalação em `$DUB`:
-#   registro        — o registro de imagens está alcançável (soma do apagão)
-#   imagens-locais  — tags que existem no disco desta "VPS"
-#   estado.txt      — "serviço estado" de cada contêiner (running/created/exited)
+# `docker` is the entire theater of this event. It
+# maintains a MODEL of the installation in `$DUB`: registry
+#   — the image registry is reachable (blackout sum)
+#   local-images — tags that exist on the disk of this "VPS"
+#   state.txt — "serviço estado" of each container (running/created/exited)
 #
-# E ele é fiel ao que aconteceu na VPS real: o `pull` morre E o registro some
-# na mesma passada (é assim que um apagão de DNS se manifesta), o `up -d` com
-# imagem que não está no disco deixa o serviço em `created` e sai 1, e o build
-# do overlay publica a tag no disco.
+# And it is faithful to what happened on the real VPS: `pull` dies And the
+# record disappears in the same pass (this is how a DNS blackout manifests
+# itself), `up -d` with an image that is not on the disk leaves the service in
+# `created` and leaves 1, and the overlay build publishes the tag on the disk.
 cat > "$WORK/bin/docker" <<'DUBLE'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$DOCKER_LOG"
@@ -155,25 +155,25 @@ fi
 exit 0
 DUBLE
 
-# `crontab` guarda a tabela num arquivo: o update.sh instala a linha do agente.
+# `crontab` saves the table in a file: update.sh installs the agent line.
 cat > "$WORK/bin/crontab" <<'STUB'
 #!/usr/bin/env bash
 [ "${1:-}" = "-l" ] && { [ -f "$FAKE_CRONTAB" ] && cat "$FAKE_CRONTAB"; exit 0; }
 [ "${1:-}" = "-" ] && { cat > "$FAKE_CRONTAB"; exit 0; }
 exit 0
 STUB
-# flock não existe no macOS e o kit depende dele; não está sob prova aqui.
+# flock does not exist on macOS and kit depends on it; is not under proof here.
 cat > "$WORK/bin/flock" <<'STUB'
 #!/usr/bin/env bash
 exit 0
 STUB
-# curl: nenhuma saída deste arquivo toca a rede.
+# curl: none of this file's output touches the network.
 cat > "$WORK/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 printf '{"tag_name":"v0.9.0"}\n'
 STUB
-# `uname -m` responde x86_64: o _common.sh recusa update.sh fora de amd64/arm64,
-# e o processador de quem roda a suíte não é o alvo de nenhuma destas provas.
+# `uname -m` responds x86_64: _common.sh refuses update.sh outside of
+# amd64/arm64, and the processor running the suite is not the target of any of these tests.
 cat > "$WORK/bin/uname" <<STUB
 #!/usr/bin/env bash
 [ "\$*" = "-m" ] && { printf 'x86_64\n'; exit 0; }
@@ -183,14 +183,14 @@ chmod +x "$WORK/bin/docker" "$WORK/bin/crontab" "$WORK/bin/flock" "$WORK/bin/cur
 export PATH="$WORK/bin:$PATH"
 
 # ── Fixture ─────────────────────────────────────────────────────────────────
-# Uma VPS que JÁ ESTÁ no ar, na 0.8.0, com as quatro imagens pinadas no .env —
-# é o estado de quem clica em "Atualizar" na tela.
-montar_instalacao() {  # montar_instalacao <raiz>
+# A VPS that IS ALREADY live, at 0.8.0, with the four images pinned in the
+# .env — this is the state of whoever clicks on "Atualizar" on the screen.
+montar_instalacao() {  # montar_instalacao <root>
   local raiz="$1" proj="$1/deskcommcrm"
   mkdir -p "$proj/supabase"
   cp -RL "$RAIZ/hostgator-setup-kit" "$proj/"
-  # O dublê do backup grava a marca SÓ se for executado — é como o caso 1 prova
-  # que o preflight abortou antes do backup.
+  # The backup double writes the mark ONLY if it is executed — this is
+  # how the 1 case proves that the preflight aborted before the backup.
   case "$proj/hostgator-setup-kit/backup.sh" in
     "$RAIZ"/*) echo "recuso plantar o dublê dentro do repo"; exit 1 ;;
   esac
@@ -201,8 +201,8 @@ STUB
   chmod +x "$proj/hostgator-setup-kit/backup.sh"
   printf 'select 1;\n' > "$proj/supabase/baseline.sql"
   printf 'services:\n  app:\n    image: \${APP_IMAGE:-x}\n' > "$proj/docker-compose.prod.yml"
-  # O overlay de build precisa EXISTIR no projeto: sem ele o `-f` morre antes
-  # de qualquer construção e o caso 3 (controle) mediria outra coisa.
+  # The build overlay needs to EXIST in the project: without it `-f` dies
+  # before any build and the 3 case (control) would measure something else.
   cp "$RAIZ/docker-compose.build.yml" "$proj/"
   cat > "$proj/.env" <<ENV
 APP_IMAGE=${NS}/deskcommcrm:0.8.0
@@ -223,8 +223,8 @@ ENV
   (
     cd "$proj" || exit 1
     git init --quiet
-    # Os casos 8* precisam de um arquivo que a versão alvo TROCA (versao.txt) e
-    # de um que ela TRAZ e o topo não tem (so-na-versao.txt).
+    # The 8* cases need a file that the target version SWITCHES (version.txt)
+    # and one that it BRINGS and the top one does not have (so-na-version.txt).
     printf 'alvo\n' > versao.txt
     printf 'nova\n' > so-na-versao.txt
     git add -A
@@ -238,20 +238,20 @@ ENV
   ) >/dev/null 2>&1
 }
 
-# O estado da "VPS" entre casos: registro alcançável, 0.8.0 no disco, tudo no ar.
+# The state of "VPS" between cases: record reachable, 0.8.0 on disk, all in the air.
 preparar_vps() {
   : > "$DOCKER_LOG"
   : > "$DUB/estado.txt"
   local s
   for s in app worker scheduler caddy; do printf '%s running\n' "$s" >> "$DUB/estado.txt"; done
   printf '0.8.0\n' > "$DUB/imagens-locais"
-  : > "$DUB/registro"                          # o registro está alcançável
-  : > "$DUB/voz-pronta"                        # e as QUATRO imagens publicadas
+  : > "$DUB/registro"                          # the record is reachable
+  : > "$DUB/voz-pronta"                        # and the FOUR images published
   rm -f "$DUB/worker-exited" "$DUB/worker-some" "$DUB/trava" "$DUB/sem-buildx"
 }
 
-# rodar_update <raiz> <saída> [VAR=valor ...] → status em RC
-# Invocação RELATIVA de propósito, e `< /dev/null` para não travar num `read -p`.
+# rodar_update <root> <output> [VAR=value ...] → status in RC RELATIVE
+# invocation on purpose, and `< /dev/null` to not get stuck in a `read -p`.
 rodar_update() {
   local raiz="$1" saida="$2"; shift 2
   RC=0
@@ -264,7 +264,7 @@ fora_do_ar() { grep -cE ' (created|exited)$' "$DUB/estado.txt" 2>/dev/null || tr
 # ════════════════════════════════════════════════════════════════════════════
 echo "── caso 1 — preflight falho: recusa ANTES de parar qualquer coisa"
 preparar_vps
-rm -f "$DUB/registro"                      # registro/DNS inacessível
+rm -f "$DUB/registro"                      # registry/DNS inaccessible
 R1="$WORK/caso1"; mkdir -p "$R1"; montar_instalacao "$R1"
 OUT1="$WORK/saida1.txt"
 rodar_update "$R1" "$OUT1"; RC1="$RC"
@@ -356,8 +356,8 @@ fi
 
 # ════════════════════════════════════════════════════════════════════════════
 echo "── caso 3 — CONTROLE: com DESKCOMM_BUILD_LOCAL=1 o build ACONTECE"
-# Sem este controle, um código que nunca construísse passaria no caso 2 por
-# acidente (o log do docker estaria vazio de build por qualquer outro motivo).
+# Without this control, code that never built would pass the 2 case by
+# accident (the docker log would be empty of build for any other reason).
 preparar_vps
 R3="$WORK/caso3"; mkdir -p "$R3"; montar_instalacao "$R3"
 OUT3="$WORK/saida3.txt"
@@ -395,8 +395,8 @@ fi
 
 # ════════════════════════════════════════════════════════════════════════════
 echo "── caso 3b — a saída de escape vale com o registro FORA desde o início"
-# A recusa do portão ensina `DESKCOMM_BUILD_LOCAL=1 … --force`. Com o registro
-# ainda fora, o preflight não pode recusar justamente esse pedido.
+# Gate refusal teaches `DESKCOMM_BUILD_LOCAL=1 … --force`. With
+# registration still out, preflight cannot rightly refuse this request.
 preparar_vps
 rm -f "$DUB/registro"
 R3B="$WORK/caso3b"; mkdir -p "$R3B"; montar_instalacao "$R3B"
@@ -410,9 +410,9 @@ fi
 
 # ════════════════════════════════════════════════════════════════════════════
 echo "── caso 5 — critério 6: app saudável com outro serviço fora do ar VOLTA a versão"
-# O app responde, mas o worker da versão nova caiu (`exited`) ou nem apareceu
-# no `ps`. A atualização não pode fechar como sucesso: tem de sair com falha e
-# devolver os pins. O controle com tudo `running` é o caso 3, que conclui.
+# The app responds, but the new version's worker crashed (`exited`) or didn't even
+# appear in `ps`. The update cannot close as a success: it has to exit with failure and
+# return the pins. The control with everything `running` is the 3 case, which concludes.
 for jeito in exited some; do
   preparar_vps
   : > "$DUB/worker-$jeito"
@@ -468,10 +468,10 @@ esac
 
 # ════════════════════════════════════════════════════════════════════════════
 echo "── caso 6 — Docker travado: a conferência e o diagnóstico têm PRAZO"
-# O diagnóstico roda no gatilho de saída, inclusive quando o preflight recusou
-# porque o Docker não respondeu: sem prazo no `ps`, a atualização nunca
-# terminaria. O `timeout` daqui encurta qualquer prazo para 2s (e existe no
-# macOS, que não tem um), para a prova não custar 30s por chamada.
+# The diagnostic runs on the exit trigger, even when the preflight refused
+# because Docker didn't respond: without a deadline on `ps`, the update would
+# never finish. The `timeout` here shortens any deadline to 2s (and it
+# exists on macOS, which doesn't have one), so the test doesn't cost 30s per call.
 mkdir -p "$WORK/bin-prazo"
 cat > "$WORK/bin-prazo/timeout" <<'STUB'
 #!/usr/bin/env bash
@@ -516,11 +516,11 @@ fi
 
 # ════════════════════════════════════════════════════════════════════════════
 echo "── caso 7b — a remediação manda instalar o pacote que ESTA VPS tem (#2754)"
-# Defeito medido: o motivo mandava instalar `docker-buildx-plugin`, que é o
-# nome do repositório oficial do Docker — numa VPS Ubuntu com Docker do
-# repositório do Ubuntu o `apt-get install` devolve "E: Não é possível
-# encontrar o pacote". O nome certo sai do cache LOCAL do apt, então os dois
-# dublês do `apt-cache` decidem qual nome a "VPS" tem, sem rede nenhuma.
+# Measured defect: the reason was to install `docker-buildx-plugin`, which
+# is the name of the official Docker repository — on an Ubuntu VPS with
+# Docker from the Ubuntu repository, `apt-get install` returns "E: Não é
+# possível encontrar o pacote". The right name comes out of the apt's LOCAL cache,
+# so the two `apt-cache` doubles decide what name "VPS" has, without any network.
 mkdir -p "$WORK/bin-apt-ubuntu" "$WORK/bin-apt-repo-docker" "$WORK/bin-apt-vazio" \
          "$WORK/bin-apt-ambos"
 cat > "$WORK/bin-apt-ubuntu/apt-cache" <<'STUB'
@@ -587,8 +587,8 @@ fi
 PATH="$WORK/bin-apt-vazio:$PATH"
 motivo7d="$(preflight_atualizacao 0.9.0)"; rc7d=$?
 PATH="$PATH_ANTES7"
-# O 'docker-buildx' tem de aparecer SOZINHO (o 'docker-buildx-plugin' já
-# o contém como prefixo — um grep solto passaria com um nome só).
+# 'docker-buildx' must appear ALONE ('docker-buildx-plugin' already
+# contains it as a prefix — a loose grep would pass with just one name).
 if [ "$rc7d" -ne 0 ] && printf '%s' "$motivo7d" | grep -qE 'docker-buildx[^-]' \
    && printf '%s' "$motivo7d" | grep -q 'docker-buildx-plugin'; then
   ok "sem os nomes no índice, cita os DOIS nomes em vez de adivinhar"
@@ -598,17 +598,17 @@ fi
 
 # ════════════════════════════════════════════════════════════════════════════
 echo "── caso 8 — árvore suja: recusa ANTES do backup, nomeando o arquivo"
-# Defeito medido numa VPS real em 15/10/2026: quem clicou em "Atualizar" na tela
-# passou o preflight, teve o backup inteiro feito (banco + sessões do WhatsApp +
-# 403 MB de anexos) e só então parou em "Your local changes to the following
-# files would be overwritten by checkout: hostgator-setup-kit/install.sh", sem
-# dizer o que fazer com o arquivo. O preflight é o lugar da pergunta "dá para
-# atualizar?" — e a resposta era não.
+# Defect measured on a real VPS in 15/10/2026: whoever clicked on "Atualizar"
+# on the screen went through the preflight, had the entire backup made
+# (database + WhatsApp sessions + 403 MB of attachments) and only then stopped at
+# "Your local changes to the following files would be overwritten by checkout:
+# hostgator-setup-kit/install.sh", without saying what to do with the file.
+# Preflight is where the "dá para atualizar?" question came from — and the answer was no.
 preparar_vps
 R8="$WORK/caso8"; mkdir -p "$R8"; montar_instalacao "$R8"
-# `topo.txt` existe no topo e NÃO existe na v0.9.0: é um dos arquivos que a troca
-# de versão mexe, e é por ele que o `git checkout` recusaria (medido: o git
-# recusa exatamente nos arquivos que `git diff HEAD <tag>` lista).
+# `topo.txt` exists at the top and does NOT exist in v0.9.0: it is one of the
+# files that the version change affects, and that is why `git checkout` would
+# refuse (measured: git rejects exactly the files that `git diff HEAD <tag>` lists).
 printf 'ajuste local de quem opera\n' >> "$R8/deskcommcrm/topo.txt"
 OUT8="$WORK/saida8.txt"
 rodar_update "$R8" "$OUT8"; RC8="$RC"
@@ -618,8 +618,8 @@ if [ "$RC8" -eq 3 ]; then
 else
   nao "recusa em árvore suja" "RC 3" "RC $RC8"
 fi
-# Na MENSAGEM DO KIT (a linha "Motivo:"), não no erro cru do git: o erro cru
-# também nomeia o arquivo, e é ele que o dono via quando a recusa vinha tarde.
+# In the KIT MESSAGE (the line "Motivo:"), not in the raw git error: the raw
+# error also names the file, and it is what the owner saw when the refusal came late.
 if grep -q 'Motivo:.*topo\.txt' "$OUT8"; then
   ok "e o motivo NOMEIA o arquivo alterado (não é um 'parece haver')"
 else
@@ -637,8 +637,8 @@ else
   ok "nenhum serviço foi parado, recriado ou removido"
 fi
 
-# A frase da moldura do update.sh ("nada foi parado") sai UMA vez: o motivo
-# repetia "Nada foi parado nem baixado" logo abaixo dela.
+# The phrase in the frame of update.sh ("nada foi parado") comes out
+# ONCE: the motif repeated "Nada foi parado nem baixado" right below it.
 n8="$(grep -ci 'nada foi parado' "$OUT8")"
 if [ "$n8" -eq 1 ]; then
   ok "'nada foi parado' aparece uma vez só na tela"
@@ -648,12 +648,12 @@ fi
 
 # ════════════════════════════════════════════════════════════════════════════
 echo "── caso 8b — CONTROLE: alteração local que a versão alvo NÃO troca não trava"
-# O par do caso 8 isola a variável: mesma instalação, mesma sujeira, arquivo
-# outro. `hostgator-setup-kit/install.sh` é IDÊNTICO na 0.8.0 (HEAD) e na 0.9.0
-# (a tag), e é isso que o git mede antes de recusar um checkout — então este
-# update tem de SEGUIR. Sem este controle, um preflight que recusasse por
-# qualquer arquivo alterado passaria no caso 8 e travaria quem só editou um
-# arquivo que a versão nova nem toca.
+# The pair in the 8 case isolates the variable: same installation, same
+# dirt, different file. `hostgator-setup-kit/install.sh` is IDENTICAL in
+# 0.8.0 (HEAD) and 0.9.0 (the tag), and that's what git measures before
+# refusing a checkout — so this update must FOLLOW. Without this control, a
+# preflight that refused to accept any changed file would pass in the 8 case
+# and stop anyone who only edited a file that the new version doesn't even touch.
 preparar_vps
 R8B="$WORK/caso8b"; mkdir -p "$R8B"; montar_instalacao "$R8B"
 printf '# ajuste local de quem opera\n' >> "$R8B/deskcommcrm/hostgator-setup-kit/install.sh"
@@ -673,11 +673,11 @@ else
 fi
 
 # ════════════════════════════════════════════════════════════════════════════
-# Casos 8c–8g: a régua do preflight é a MESMA do checkout (doc 144). A régua do
-# #2932 divergia em três casos medidos; cada um vira caso aqui, e cada um fica
-# vermelho com a régua antiga de volta (sabotagem conferida ao escrever).
+# Cases 8c–8g: the preflight rule is the SAME as the checkout rule (doc 144). The #2932
+# measurement criterion differed in three measured cases; each one becomes a case here, and
+# each one turns red with the old measurement criterion back (sabotage conferred when writing).
 #
-# segue_8 <nome> <descrição> <preparo>: o update tem de SEGUIR e fechar no ar.
+# segue_8 <name> <description> <preparation>: the update must FOLLOW and close on air.
 segue_8() {
   local nome="$1" desc="$2" preparo="$3" r out
   preparar_vps
@@ -691,8 +691,8 @@ segue_8() {
     nao "$desc" "RC 0 com 'Atualização concluída'" "RC $RC: $(grep -m1 'Motivo:' "$out" || tail -3 "$out" | tr '\n' ' ')"
   fi
 }
-# recusa_8 <nome> <descrição> <preparo> <regex...>: RC 3 antes do backup, e a
-# linha "Motivo:" do kit casa com CADA regex.
+# recusa_8 <name> <description> <preparation> <regex...>: RC 3
+# before backup, and the "Motivo:" line from the kit matches EACH regex.
 recusa_8() {
   local nome="$1" desc="$2" preparo="$3" r out padrao; shift 3
   preparar_vps

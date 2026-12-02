@@ -7,29 +7,29 @@ import { diasDoNegocio, negociosPorDia } from "@/lib/kanban/calendario-do-funil"
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 
-// Polyfills que o Radix Select exige e o jsdom não tem (mesmo padrão de
+// Polyfills that Radix Select requires and jsdom lacks (same pattern as
 // app/app/pipelines/[id]/trocar-funil.test.tsx).
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
 window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
-// O dossiê tem testes próprios; aqui só importa que o clique do calendário ABRE
-// ele, com o negócio certo.
+
+
 vi.mock("@/components/kanban/LeadDossier", () => ({
   LeadDossier: ({ lead }: { lead: Lead | null }) =>
     lead ? (
       <div data-testid="ficha-aberta">{lead.title}</div>
     ) : null,
 }));
-// Membro do time só serve para o cabeçalho da ficha — rede aqui seria ruído.
+
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [] }),
 }));
 
 afterEach(() => cleanup());
 
-const FUNIL: Pipeline = {
+const PIPELINE: Pipeline = {
   id: "p-2770",
   organization_id: "org-1",
   name: "Viagens",
@@ -47,7 +47,7 @@ const FUNIL: Pipeline = {
   },
 };
 
-const ETAPAS: Stage[] = [
+const STAGES: Stage[] = [
   {
     id: "etapa-1",
     organization_id: "org-1",
@@ -63,7 +63,7 @@ const ETAPAS: Stage[] = [
   },
 ];
 
-function negocio(id: string, title: string, custom_fields: Record<string, unknown>): Lead {
+function deal(id: string, title: string, custom_fields: Record<string, unknown>): Lead {
   return {
     id,
     organization_id: "org-1",
@@ -96,48 +96,48 @@ function negocio(id: string, title: string, custom_fields: Record<string, unknow
   };
 }
 
-/** `YYYY-MM-DD` do dia 15 do mês EM CURSO — sempre dentro do mês da grade. */
-function diaDozeDoMes(): string {
-  const agora = new Date();
-  return `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-15`;
+
+function dayDozeOfMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-15`;
 }
 
-function diaDeHoje(): string {
-  const agora = new Date();
-  return `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(
-    agora.getDate(),
+function dayOfToday(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+    now.getDate(),
   ).padStart(2, "0")}`;
 }
 
-function montar(leads: Lead[]) {
+function build(leads: Lead[]) {
   return render(
-    <CalendarioDoFunil pipelineId={FUNIL.id} pipeline={FUNIL} stages={ETAPAS} leads={leads} />,
+    <CalendarioDoFunil pipelineId={PIPELINE.id} pipeline={PIPELINE} stages={STAGES} leads={leads} />,
   );
 }
 
-describe("a visão de mês", () => {
-  it("coloca o lead com data_inicio no mês na célula do dia certo", async () => {
-    const dia = diaDozeDoMes();
-    montar([negocio("l1", "Embarque da Silva", { data_inicio: dia })]);
+describe("the month view", () => {
+  it("puts the lead with start_date in the month in the right day cell", async () => {
+    const day = dayDozeOfMonth();
+    build([deal("l1", "Embarque da Silva", { data_inicio: day })]);
 
-    const celula = screen.getByTestId(`calendario-dia-${dia}`);
+    const celula = screen.getByTestId(`calendario-dia-${day}`);
     expect(within(celula).getByText("Embarque da Silva")).toBeInTheDocument();
   });
 
-  it("não mostra o lead SEM data — ele não tem dia na grade", () => {
-    const dia = diaDozeDoMes();
-    montar([
-      negocio("l1", "Embarque da Silva", { data_inicio: dia }),
-      negocio("l2", "Sem data marcada", {}),
+  it("does not show the lead WITHOUT a date — it has no day in the grid", () => {
+    const day = dayDozeOfMonth();
+    build([
+      deal("l1", "Embarque da Silva", { data_inicio: day }),
+      deal("l2", "Sem data marcada", {}),
     ]);
 
     expect(screen.queryByText("Sem data marcada")).not.toBeInTheDocument();
     expect(screen.getByText("Embarque da Silva")).toBeInTheDocument();
   });
 
-  it("mostra um lead cuja data cai em OUTRO mês só depois de navegar até ele", async () => {
-    const dia = diaDozeDoMes();
-    montar([negocio("l1", "Embarque do mês que vem", { data_inicio: dia })]);
+  it("shows a lead whose date falls in ANOTHER month only after navigating to it", async () => {
+    const day = dayDozeOfMonth();
+    build([deal("l1", "Embarque do mês que vem", { data_inicio: day })]);
 
     await userEvent.click(screen.getByTestId("calendario-proximo"));
     expect(screen.queryByText("Embarque do mês que vem")).not.toBeInTheDocument();
@@ -147,12 +147,12 @@ describe("a visão de mês", () => {
   });
 });
 
-describe("a visão de semana", () => {
-  it("mostra o mesmo negócio e continua sem inventar o sem data", async () => {
-    const hoje = diaDeHoje();
-    montar([
-      negocio("l1", "Retorno de hoje", { data_inicio: hoje }),
-      negocio("l2", "Sem data marcada", {}),
+describe("the week's vision", () => {
+  it("shows the same thing and continues without inventing the undated", async () => {
+    const today = dayOfToday();
+    build([
+      deal("l1", "Retorno de hoje", { data_inicio: today }),
+      deal("l2", "Sem data marcada", {}),
     ]);
 
     await userEvent.click(screen.getByTestId("calendario-semana"));
@@ -164,15 +164,15 @@ describe("a visão de semana", () => {
   });
 });
 
-describe("a escolha do campo de data", () => {
-  it("trocar o campo troca os negócios que aparecem", async () => {
-    const dia = diaDozeDoMes();
-    montar([
-      negocio("l1", "Tem data de início", { data_inicio: dia }),
-      negocio("l2", "Tem data de fim", { data_fim: dia }),
+describe("choosing the date field", () => {
+  it("changing the field changes the deals that appear", async () => {
+    const day = dayDozeOfMonth();
+    build([
+      deal("l1", "Tem data de início", { data_inicio: day }),
+      deal("l2", "Tem data de fim", { data_fim: day }),
     ]);
 
-    // Padrão: primeiro campo de data do funil (`data_inicio`).
+
     expect(screen.getByText("Tem data de início")).toBeInTheDocument();
     expect(screen.queryByText("Tem data de fim")).not.toBeInTheDocument();
 
@@ -184,10 +184,10 @@ describe("a escolha do campo de data", () => {
   });
 });
 
-describe("clicar no negócio", () => {
-  it("abre a ficha dele", async () => {
-    const dia = diaDozeDoMes();
-    montar([negocio("l1", "Embarque da Silva", { data_inicio: dia })]);
+describe("click on the business", () => {
+  it("open his file", async () => {
+    const day = dayDozeOfMonth();
+    build([deal("l1", "Embarque da Silva", { data_inicio: day })]);
 
     await userEvent.click(screen.getByTestId("calendario-negocio-l1"));
 
@@ -195,24 +195,24 @@ describe("clicar no negócio", () => {
   });
 });
 
-describe("o agrupamento por dia", () => {
-  it("leva o lead para o dia da data e ignora quem não tem data", () => {
+describe("the grouping by day", () => {
+  it("takes the lead to the day of the date and ignores those who don't have a date", () => {
     const leads = [
-      negocio("l1", "Ida", { data_inicio: "2026-03-10" }),
-      negocio("l2", "Sem data", { descricao: "nada aqui" }),
-      negocio("l3", "Data inválida", { data_inicio: "2026-02-30" }),
+      deal("l1", "Ida", { data_inicio: "2026-03-10" }),
+      deal("l2", "Sem data", { descricao: "nada aqui" }),
+      deal("l3", "Data inválida", { data_inicio: "2026-02-30" }),
     ];
 
-    const porDia = negociosPorDia(leads, "data_inicio");
+    const byDay = negociosPorDia(leads, "data_inicio");
 
-    expect(porDia.get("2026-03-10")?.map((l) => l.id)).toEqual(["l1"]);
-    expect([...porDia.values()].flat().map((l) => l.id)).not.toContain("l2");
-    expect([...porDia.values()].flat().map((l) => l.id)).not.toContain("l3");
+    expect(byDay.get("2026-03-10")?.map((l) => l.id)).toEqual(["l1"]);
+    expect([...byDay.values()].flat().map((l) => l.id)).not.toContain("l2");
+    expect([...byDay.values()].flat().map((l) => l.id)).not.toContain("l3");
   });
 
-  it("com dois campos, cobre o intervalo inteiro — e não anda para trás", () => {
-    const ida = negocio("l1", "Viagem", { data_inicio: "2026-03-10", data_fim: "2026-03-12" });
-    const invertida = negocio("l2", "Volta antes da ida", {
+  it("with two fields, covers the entire range — and doesn't go backwards", () => {
+    const ida = deal("l1", "Viagem", { data_inicio: "2026-03-10", data_fim: "2026-03-12" });
+    const invertida = deal("l2", "Volta antes da ida", {
       data_inicio: "2026-03-20",
       data_fim: "2026-03-18",
     });
@@ -222,12 +222,12 @@ describe("o agrupamento por dia", () => {
       "2026-03-11",
       "2026-03-12",
     ]);
-    // Fim antes do início não é intervalo: fica só o dia do início.
+
     expect(diasDoNegocio(invertida, "data_inicio", "data_fim")).toEqual(["2026-03-20"]);
   });
 
-  it("sem o segundo campo, é um dia só", () => {
-    const l = negocio("l1", "Event", { data_inicio: "2026-03-10", data_fim: "2026-03-12" });
+  it("without the second field, it's just one day", () => {
+    const l = deal("l1", "Event", { data_inicio: "2026-03-10", data_fim: "2026-03-12" });
     expect(diasDoNegocio(l, "data_inicio")).toEqual(["2026-03-10"]);
   });
 });

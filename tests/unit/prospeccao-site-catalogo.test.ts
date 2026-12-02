@@ -6,35 +6,35 @@ import { FERRAMENTAS_DO_HARNESS } from "@/lib/mcp/tools/ferramentas-do-harness";
 import { ligarPacote } from "@/lib/mcp/tools/selecao-por-pacote";
 import { capacidadesPadraoDoOnboarding, catalogoComHandler, PACOTE_PADRAO_DO_ONBOARDING } from "@/lib/ai/agents/capacidades-padrao";
 
-const NOME = "crm_get_prospecting_site_audit";
+const NAME = "crm_get_prospecting_site_audit";
 
-describe("crm_get_prospecting_site_audit — catálogo", () => {
-  it("existe no catálogo e no agregador de handlers", () => {
-    expect(TOOL_CATALOG.some((t) => t.name === NOME)).toBe(true);
-    expect(allTools.some((t) => t.name === NOME)).toBe(true);
+describe("crm_get_prospecting_site_audit — catalog", () => {
+  it("exists in the catalog and in the handler aggregator", () => {
+    expect(TOOL_CATALOG.some((t) => t.name === NAME)).toBe(true);
+    expect(allTools.some((t) => t.name === NAME)).toBe(true);
   });
 
-  it("é só leitura: risco seguro e categoria read", () => {
-    const entrada = TOOL_CATALOG.find((t) => t.name === NOME);
-    expect(entrada?.risco).toBe("seguro");
-    expect(entrada?.category).toBe("read");
+  it("it's read only: safe risk and read category", () => {
+    const entry = TOOL_CATALOG.find((t) => t.name === NAME);
+    expect(entry?.risco).toBe("seguro");
+    expect(entry?.category).toBe("read");
   });
 
-  it("não é capacidade do harness (o motor a monta, não é descartada)", () => {
-    expect(FERRAMENTAS_DO_HARNESS.some((f) => f.id === NOME)).toBe(false);
+  it("it is not the capacity of the harness (the engine assembles it, it is not discarded)", () => {
+    expect(FERRAMENTAS_DO_HARNESS.some((f) => f.id === NAME)).toBe(false);
   });
 
-  it("o agente que nasce no onboarding NÃO a recebe", () => {
-    expect(capacidadesPadraoDoOnboarding()).not.toContain(NOME);
+  it("the agent who is born in onboarding DOES NOT receive it", () => {
+    expect(capacidadesPadraoDoOnboarding()).not.toContain(NAME);
   });
 
-  it("ligar a jornada de partida não a traz (ela não está no pacote padrão)", () => {
-    const ligadas = ligarPacote([], catalogoComHandler(), PACOTE_PADRAO_DO_ONBOARDING);
-    expect(ligadas).not.toContain(NOME);
+  it("turning on the departure journey does not bring it up (it is not in the standard package)", () => {
+    const connected = ligarPacote([], catalogoComHandler(), PACOTE_PADRAO_DO_ONBOARDING);
+    expect(connected).not.toContain(NAME);
   });
 
-  it("não entra na jornada 'atender', cuja conta de vagas é medida exata pela spec da tela", () => {
-    const ligadasAtender = ligarPacote([], catalogoComHandler(), "atender");
-    expect(ligadasAtender).not.toContain(NOME);
+  it("does not enter the 'attend' journey, whose vacancy count is measured exactly by the screen spec", () => {
+    const connectedAnswer = ligarPacote([], catalogoComHandler(), "atender");
+    expect(connectedAnswer).not.toContain(NAME);
   });
 });

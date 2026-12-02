@@ -1,7 +1,3 @@
-/**
- * Reprocessa o arquivo de webhook do canal por QR que o banco recusou por um
- * instante — a primeira metade do cron `app/api/v1/cron/webhook-replay` (a …
- */
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { avisoDeEventoMorto, MENSAGEM_QUE_NAO_ENTROU } from "@/lib/event-log/aviso-de-evento-morto";
 import { logger } from "@/lib/logger";
@@ -12,16 +8,14 @@ import { PREFIXO_TRANSITORIA } from "@/lib/waha/falha-transitoria";
 
 import { marcarArquivoDoWebhookComoMorto } from "./arquivo-de-webhook";
 
-/** Deixa a reentrega do próprio transporte acontecer antes (ela vem em segundos). */
 export const ESPERA_MS = 2 * 60 * 1000;
-/** Com o cron a cada minuto, ~20 min de banco fora antes de desistir. */
 export const MAX_TENTATIVAS = 20;
-const LOTE = 50;
-const FALHAS_SEGUIDAS_PARA_PARAR = 3;
+const BATCH = 50;
+const FAILURES_CONSECUTIVE_TO_STOP = 3;
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-interface LinhaArquivada {
+interface RowArchived {
   id: string;
   organization_id: string;
   channel_session_id: string | null;
@@ -37,61 +31,58 @@ export interface ResultadoDoReplay {
   desistidas: number;
 }
 
-async function desistir(
+async function giveUp(
   admin: Admin,
-  linha: LinhaArquivada,
+  row: RowArchived,
   r: ResultadoDoReplay,
-  desfecho: { motivo: string; tentativas: number; avisar: boolean },
+  outcome: { motivo: string; tentativas: number; avisar: boolean },
 ): Promise<void> {
-  const resultado = await marcarArquivoDoWebhookComoMorto(
+  const result = await marcarArquivoDoWebhookComoMorto(
     admin,
-    linha,
-    { status: "error", attempts: linha.attempts },
-    desfecho,
+    row,
+    { status: "error", attempts: row.attempts },
+    outcome,
   );
-  if (resultado === "falhou") r.ainda_falhando += 1;
-  if (resultado !== "gravado") return;
+  if (result === "falhou") r.ainda_falhando += 1;
+  if (result !== "gravado") return;
   r.desistidas += 1;
-  if (desfecho.avisar) await avisarMensagemPerdida(admin, linha, desfecho.tentativas);
+  if (outcome.avisar) await notifyMessageLost(admin, row, outcome.tentativas);
 }
 
-/** Um aviso aberto por organização enquanto durar — Central inundada ninguém lê. */
-async function avisarMensagemPerdida(admin: Admin, linha: LinhaArquivada, tentativas: number): Promise<void> {
+async function notifyMessageLost(admin: Admin, rowLocal: RowArchived, attemptsLocal: number): Promise<void> {
   try {
-    const { data: jaAberto } = await admin
+    const { data: alreadyOpen } = await admin
       .from("agent_inbox_items")
       .select("id")
-      .eq("organization_id", linha.organization_id)
+      .eq("organization_id", rowLocal.organization_id)
       .eq("kind", "event_dead")
       .eq("status", "open")
       .eq("title", MENSAGEM_QUE_NAO_ENTROU.titulo)
       .limit(1)
       .maybeSingle();
-    if (jaAberto) return;
+    if (alreadyOpen) return;
     const { title, body } = avisoDeEventoMorto({
       eventType: "waha.webhook",
-      tentativas,
-      motivo: linha.error_message ?? "transient database failure",
+      tentativas: attemptsLocal,
+      motivo: rowLocal.error_message ?? "transient database failure",
       efeito: MENSAGEM_QUE_NAO_ENTROU,
     });
     const { error } = await admin.from("agent_inbox_items").insert({
-      organization_id: linha.organization_id,
+      organization_id: rowLocal.organization_id,
       kind: "event_dead",
       severity: "critical",
       title,
       body,
     });
-    // `23505` é outra rodada chegando primeiro ao índice único parcial da 0491
-    // (issue #880): o aviso já está aberto, que é o desfecho que se queria.
     if (error && error.code !== "23505") {
       logger.error("[webhook-replay] aviso na Central falhou", {
-        organization_id: linha.organization_id,
+        organization_id: rowLocal.organization_id,
         detail: error.message,
       });
     }
   } catch (err) {
     logger.error("[webhook-replay] aviso na Central falhou", {
-      organization_id: linha.organization_id,
+      organization_id: rowLocal.organization_id,
       detail: err instanceof Error ? err.message : String(err),
     });
   }
@@ -102,34 +93,32 @@ export async function reprocessarArquivoDeWebhooks(
   now: Date,
   requestId: string,
 ): Promise<ResultadoDoReplay> {
-  const corte = new Date(now.getTime() - ESPERA_MS).toISOString();
+  const cutoff = new Date(now.getTime() - ESPERA_MS).toISOString();
   const { data, error } = await admin
     .from("webhook_events_log")
     .select("id, organization_id, channel_session_id, payload_parsed, attempts, error_message")
     .eq("provider", "waha")
     .eq("status", "error")
     .like("error_message", `${PREFIXO_TRANSITORIA}%`)
-    .lt("received_at", corte)
+    .lt("received_at", cutoff)
     .order("received_at", { ascending: true })
-    .limit(LOTE);
+    .limit(BATCH);
   if (error) throw new Error(`query_failed: ${error.message}`);
 
-  const linhas = (data ?? []) as LinhaArquivada[];
-  const r: ResultadoDoReplay = { lidas: linhas.length, processadas: 0, ainda_falhando: 0, desistidas: 0 };
-  let falhasSeguidas = 0;
+  const rows = (data ?? []) as RowArchived[];
+  const r: ResultadoDoReplay = { lidas: rows.length, processadas: 0, ainda_falhando: 0, desistidas: 0 };
+  let failuresConsecutive = 0;
 
-  for (const linha of linhas) {
-    if (falhasSeguidas >= FALHAS_SEGUIDAS_PARA_PARAR) break;
+  for (const rowLocal2 of rows) {
+    if (failuresConsecutive >= FAILURES_CONSECUTIVE_TO_STOP) break;
 
-    const contrato = linha.payload_parsed
-      ? conferirContratoWaha(linha.payload_parsed as WahaRoteamento)
+    const contract = rowLocal2.payload_parsed
+      ? conferirContratoWaha(rowLocal2.payload_parsed as WahaRoteamento)
       : null;
-    if (!contrato || !contrato.ok) {
-      // Sem corpo (a retenção já o limpou) ou fora do contrato: tentar de novo
-      // não muda nada. Morre, com aviso — a mensagem, se era uma, se perdeu.
-      await desistir(admin, linha, r, {
+    if (!contract || !contract.ok) {
+      await giveUp(admin, rowLocal2, r, {
         motivo: "replay: file without a readable body",
-        tentativas: linha.attempts,
+        tentativas: rowLocal2.attempts,
         avisar: true,
       });
       continue;
@@ -141,46 +130,44 @@ export async function reprocessarArquivoDeWebhooks(
         .select(
           "id, organization_id, waha_session_name, webhook_secret_encrypted, status, is_warmup_complete, warmup_started_at",
         )
-        .eq("id", linha.channel_session_id ?? "")
-        .eq("organization_id", linha.organization_id);
+        .eq("id", rowLocal2.channel_session_id ?? "")
+        .eq("organization_id", rowLocal2.organization_id);
     const { data: session, error: sessErr } = await queryTolerantToMissingArchived(
       () => base().is(ARCHIVED_AT, null).maybeSingle(),
       () => base().maybeSingle(),
     );
     if (sessErr) {
-      // A própria leitura falhou: o banco ainda não voltou. Conta e segue a regra de parada.
-      falhasSeguidas += 1;
+      failuresConsecutive += 1;
       r.ainda_falhando += 1;
       continue;
     }
     if (!session) {
-      // Canal apagado ou arquivado: a rota também não ingeriria. Sem aviso — foi decisão de alguém.
-      await desistir(admin, linha, r, {
+      await giveUp(admin, rowLocal2, r, {
         motivo: "replay: channel nonexistent or archived",
-        tentativas: linha.attempts,
+        tentativas: rowLocal2.attempts,
         avisar: false,
       });
       continue;
     }
 
-    const desfecho = await processarEventoWaha(admin, session, contrato.envelope, requestId, linha.id);
-    if (desfecho === "tentar_de_novo") {
-      falhasSeguidas += 1;
-      const tentativas = linha.attempts + 1;
-      if (tentativas >= MAX_TENTATIVAS) {
-        await desistir(admin, linha, r, {
-          motivo: linha.error_message ?? "transitoria",
-          tentativas,
+    const outcomeLocal = await processarEventoWaha(admin, session, contract.envelope, requestId, rowLocal2.id);
+    if (outcomeLocal === "tentar_de_novo") {
+      failuresConsecutive += 1;
+      const attemptsLocal2 = rowLocal2.attempts + 1;
+      if (attemptsLocal2 >= MAX_TENTATIVAS) {
+        await giveUp(admin, rowLocal2, r, {
+          motivo: rowLocal2.error_message ?? "transitoria",
+          tentativas: attemptsLocal2,
           avisar: true,
         });
       } else {
-        await admin.from("webhook_events_log").update({ attempts: tentativas }).eq("id", linha.id);
+        await admin.from("webhook_events_log").update({ attempts: attemptsLocal2 }).eq("id", rowLocal2.id);
         r.ainda_falhando += 1;
       }
       continue;
     }
-    falhasSeguidas = 0;
-    if (desfecho === "processado") r.processadas += 1;
+    failuresConsecutive = 0;
+    if (outcomeLocal === "processado") r.processadas += 1;
     else r.desistidas += 1;
   }
   return r;

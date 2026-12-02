@@ -31,18 +31,18 @@ const SERVICE = { organization_id: ORG_ID, contact_id: CONTACT_ID, conversation_
 const AGENT_ID = "88888888-8888-4888-8888-888888888888";
 const VERSION_ID = "99999999-9999-4999-8999-999999999999";
 
-/** Neutro de propósito: gatilho de handoff desviaria antes da escolha do agente. */
+
 const INBOUND_BODY = "bom dia, qual o prazo de entrega?";
 
-/** A linha de `ai_agents` do jeito que o banco a entrega ao worker. */
-interface AgenteNoBanco {
+
+interface AgentInDatabase {
   kind: string;
   is_active: boolean;
   published_version_id: string | null;
   archived_at: string | null;
 }
 
-function makeAdminStub(agente: AgenteNoBanco) {
+function makeAdminStub(agent: AgentInDatabase) {
   const from = (table: string) => {
     const single: Record<string, unknown> | null =
       table === "conversations"
@@ -58,7 +58,7 @@ function makeAdminStub(agente: AgenteNoBanco) {
             organizations: { status: "active" },
             contacts: {
               id: CONTACT_ID,
-              display_name: null, // sem PII em teste (LGPD)
+              display_name: null,
               locale: "pt-BR",
               is_blocked: false,
               force_human: false,
@@ -75,28 +75,28 @@ function makeAdminStub(agente: AgenteNoBanco) {
                 config: {},
                 guardrails: {},
                 active_kb_version_id: VERSION_ID,
-                is_active: agente.is_active,
+                is_active: agent.is_active,
                 is_default: true,
-                kind: agente.kind,
-                published_version_id: agente.published_version_id,
-                archived_at: agente.archived_at,
+                kind: agent.kind,
+                published_version_id: agent.published_version_id,
+                archived_at: agent.archived_at,
               }
             : null;
 
-    let consultaDePublicado = false;
-    let filtraNaoArquivado = false;
-    let filtraAtivo = false;
-    const filtrosDeAgente: string[] = [];
+    let queryOfPublished = false;
+    let filtersNotArchived = false;
+    let filtersActive = false;
+    const filtersOfAgent: string[] = [];
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const terminais: any = {
       maybeSingle: () => {
         if (table !== "ai_agents") return Promise.resolve({ data: single, error: null });
-        if (consultaDePublicado) {
-          const publicado = agente.published_version_id !== null && agente.archived_at === null;
-          return Promise.resolve({ data: publicado ? { id: AGENT_ID } : null, error: null });
+        if (queryOfPublished) {
+          const published = agent.published_version_id !== null && agent.archived_at === null;
+          return Promise.resolve({ data: published ? { id: AGENT_ID } : null, error: null });
         }
-        return Promise.resolve({ data: linhasDeAgente()[0] ?? null, error: null });
+        return Promise.resolve({ data: rowsOfAgent()[0] ?? null, error: null });
       },
       single: () => Promise.resolve({ data: single, error: null }),
       insert: (row: Record<string, unknown>) => {
@@ -106,11 +106,11 @@ function makeAdminStub(agente: AgenteNoBanco) {
             single: () =>
               Promise.resolve({ data: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }, error: null }),
           }),
-          then: (resolve: (v: unknown) => unknown) =>
-            Promise.resolve({ data: null, error: null }).then(resolve),
+          then: (resolves: (v: unknown) => unknown) =>
+            Promise.resolve({ data: null, error: null }).then(resolves),
         };
       },
-      then: (resolve: (v: unknown) => unknown) =>
+      then: (resolves: (v: unknown) => unknown) =>
         Promise.resolve({
           data:
             table === "messages"
@@ -124,30 +124,30 @@ function makeAdminStub(agente: AgenteNoBanco) {
                   },
                 ]
               : table === "ai_agents"
-                ? linhasDeAgente()
+                ? rowsOfAgent()
                 : [],
           error: null,
-        }).then(resolve),
+        }).then(resolves),
     };
 
-    function linhasDeAgente(): Array<Record<string, unknown>> {
+    function rowsOfAgent(): Array<Record<string, unknown>> {
       if (single === null) return [];
-      if (filtraAtivo && agente.is_active !== true) return [];
-      if (filtraNaoArquivado && agente.archived_at !== null) return [];
+      if (filtersActive && agent.is_active !== true) return [];
+      if (filtersNotArchived && agent.archived_at !== null) return [];
       return [single];
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = new Proxy(terminais, {
-      get: (alvo, prop) =>
-        prop in alvo
-          ? alvo[prop as keyof typeof alvo]
+      get: (target, prop) =>
+        prop in target
+          ? target[prop as keyof typeof target]
           : (...args: unknown[]) => {
               if (table === "ai_agents") {
-                if (prop === "not" && args[0] === "published_version_id") consultaDePublicado = true;
-                if (prop === "is" && args[0] === "archived_at") filtraNaoArquivado = true;
-                if (prop === "eq" && args[0] === "is_active") filtraAtivo = true;
-                if (typeof args[0] === "string") filtrosDeAgente.push(`${String(prop)}:${args[0]}`);
+                if (prop === "not" && args[0] === "published_version_id") queryOfPublished = true;
+                if (prop === "is" && args[0] === "archived_at") filtersNotArchived = true;
+                if (prop === "eq" && args[0] === "is_active") filtersActive = true;
+                if (typeof args[0] === "string") filtersOfAgent.push(`${String(prop)}:${args[0]}`);
               }
               return chain;
             },
@@ -167,21 +167,21 @@ const eventRow = {
 } as unknown as EventRow;
 
 let fetchOriginal: typeof globalThis.fetch;
-let destinos: string[];
+let destinations: string[];
 
-function armar(agente: AgenteNoBanco) {
-  const { stub, inserted } = makeAdminStub(agente);
+function arm(agent: AgentInDatabase) {
+  const { stub, inserted } = makeAdminStub(agent);
   vi.mocked(createAdminClient).mockReturnValue(stub as unknown as ReturnType<typeof createAdminClient>);
   return inserted;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  destinos = [];
+  destinations = [];
   fetchOriginal = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === "string" || input instanceof URL ? String(input) : input.url;
-    destinos.push(new URL(url).host);
+    destinations.push(new URL(url).host);
     return new Response(
       JSON.stringify({
         id: "msg_stub",
@@ -201,25 +201,25 @@ afterEach(() => {
   globalThis.fetch = fetchOriginal;
 });
 
-describe("worker legado — o que a tela chama de Rascunho/Arquivado não responde", () => {
-  it("mcp_agent PAUSADO (sem versão publicada) não fala com o cliente", async () => {
-    // Exatamente o estado que `pauseAgentAction` deixava para trás: o ponteiro
-    // de publicação limpo (tela mostra "Rascunho") e `is_active` intacto.
-    armar({ kind: "mcp_agent", is_active: true, published_version_id: null, archived_at: null });
+describe("legacy worker — what the screen calls Draft/Archived is unresponsive", () => {
+  it("mcp_agent PAUSED (no published version) does not talk to the client", async () => {
+
+
+    arm({ kind: "mcp_agent", is_active: true, published_version_id: null, archived_at: null });
 
     const result = await processMessageReceived(eventRow);
 
     expect(
-      destinos,
-      `o worker chamou o provider por um agente PAUSADO (destinos: ${destinos.join(", ") || "nenhum"})`,
+      destinations,
+      `o worker chamou o provider por um agente PAUSADO (destinos: ${destinations.join(", ") || "nenhum"})`,
     ).toEqual([]);
     expect(result.status).not.toBe("sent_to_dispatch");
   });
 
-  it("mcp_agent ARQUIVADO não fala com o cliente, mesmo com is_active de pé", async () => {
-    // `archiveAgentAction` tem a mesma lacuna de kind; o worker nunca filtrou
-    // `archived_at`, então o buraco existe pelos dois lados.
-    armar({
+  it("mcp_agent ARCHIVED not talking to client, even with is_active standing", async () => {
+
+
+    arm({
       kind: "mcp_agent",
       is_active: true,
       published_version_id: null,
@@ -228,23 +228,23 @@ describe("worker legado — o que a tela chama de Rascunho/Arquivado não respon
 
     const result = await processMessageReceived(eventRow);
 
-    expect(destinos, "o worker respondeu por um agente ARQUIVADO").toEqual([]);
+    expect(destinations, "o worker respondeu por um agente ARQUIVADO").toEqual([]);
     expect(result.status).not.toBe("sent_to_dispatch");
   });
 
-  it("rag_bot ativo sem versão exige recuperação e não chama o motor retirado", async () => {
-    armar({kind:"rag_bot",is_active:true,published_version_id:null,archived_at:null});
+  it("Active rag_bot without version requires recovery and does not call the retired engine", async () => {
+    arm({kind:"rag_bot",is_active:true,published_version_id:null,archived_at:null});
     const result=await processMessageReceived(eventRow);
-    expect(destinos).toEqual([]);
+    expect(destinations).toEqual([]);
     expect(result).toMatchObject({status:"skipped",reason:"agent_inactive_or_missing"});
   });
 
-  it("rag_bot DESATIVADO não fala com o cliente", async () => {
-    armar({ kind: "rag_bot", is_active: false, published_version_id: null, archived_at: null });
+  it("rag_bot DISABLED does not talk to the client", async () => {
+    arm({ kind: "rag_bot", is_active: false, published_version_id: null, archived_at: null });
 
     const result = await processMessageReceived(eventRow);
 
-    expect(destinos).toEqual([]);
+    expect(destinations).toEqual([]);
     expect(result.status).not.toBe("sent_to_dispatch");
   });
 });

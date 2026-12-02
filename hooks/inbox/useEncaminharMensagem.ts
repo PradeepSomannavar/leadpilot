@@ -12,68 +12,52 @@ import type { Message } from "@/lib/types/messaging";
 
 type Vars = { id: string; conversationIdDestino: string };
 
-/** O corpo de sucesso da rota: `ok(...)` embrulha a mensagem em `{ data }`. */
-interface RespostaDoEncaminhamento {
+interface ForwardingResponse {
   data: Message;
 }
 
-/**
- * A INTENÇÃO de encaminhar: qual mensagem, para qual conversa — e a chave de
- * idempotência que a representa no servidor.
- */
-interface Intencao {
-  /** `mensagemId:conversaDeDestino`, a identidade da intenção. */
+interface Intent {
   assinatura: string;
-  /** A chave que vai no `Idempotency-Key` desta intenção. */
   chave: string;
-  /** Já há um POST desta intenção em voo? Ver o bloqueio do segundo clique. */
   emVoo: boolean;
 }
 
-/** Encaminhar uma mensagem para outra conversa (#2835). */
 export function useEncaminharMensagem() {
   const qc = useQueryClient();
   const t = useT();
 
-  const intencao = useRef<Intencao | null>(null);
+  const intent = useRef<Intent | null>(null);
 
-  /** A intenção atual — criando-a (com chave nova) quando ela muda. */
-  const abrirIntencao = useCallback(({ id, conversationIdDestino }: Vars): Intencao => {
-    const assinatura = `${id}:${conversationIdDestino}`;
-    if (!intencao.current || intencao.current.assinatura !== assinatura) {
-      intencao.current = { assinatura, chave: randomId(), emVoo: false };
+  const openIntent = useCallback(({ id, conversationIdDestino: destinationConversationId }: Vars): Intent => {
+    const signature = `${id}:${destinationConversationId}`;
+    if (!intent.current || intent.current.assinatura !== signature) {
+      intent.current = { assinatura: signature, chave: randomId(), emVoo: false };
     }
-    return intencao.current;
+    return intent.current;
   }, []);
 
-  /** Zerar a intenção: o diálogo fechou, o próximo encaminhamento é outro. */
-  const limparIntencao = useCallback(() => {
-    intencao.current = null;
+  const clearIntent = useCallback(() => {
+    intent.current = null;
   }, []);
 
   const mutation = useMutation({
     mutationFn: (vars: Vars) =>
-      apiClient.post<RespostaDoEncaminhamento>(
+      apiClient.post<ForwardingResponse>(
         `/api/v1/messages/${vars.id}/forward`,
         { conversation_id: vars.conversationIdDestino },
-        { idempotencyKey: abrirIntencao(vars).chave },
+        { idempotencyKey: openIntent(vars).chave },
       ),
-    onSuccess: (resposta, vars) => {
-      // O fio do DESTINO ganha a mensagem; a conversa de origem não muda.
+    onSuccess: (response, vars) => {
       qc.invalidateQueries({ queryKey: ["messages", vars.conversationIdDestino] });
       qc.invalidateQueries({ queryKey: ["conversations"] });
-      // Encaminhamento concluído: a intenção morre aqui. Sem isto, encaminhar
-      // DE NOVO a mesma mensagem para a mesma conversa reusaria a chave e o …
-      intencao.current = null;
+      intent.current = null;
 
-      // A rota responde 201 nos DOIS desfechos: entregue e `failed` (canal
-      // caído, sessão expirada, número banido — o envio marca a linha e devolve …
-      const linha = resposta?.data;
-      if (linha?.status === "failed") {
+      const row = response?.data;
+      if (row?.status === "failed") {
         toast.error(
           t("Couldn't forward: {motivo}").replace(
             "{motivo}",
-            motivoDaFalhaDaMensagem(linha, t),
+            motivoDaFalhaDaMensagem(row, t),
           ),
         );
         return;
@@ -82,22 +66,19 @@ export function useEncaminharMensagem() {
     },
     onError: showApiError,
     onSettled: () => {
-      // A intenção pode ter sido zerada no `onSuccess`; o que sai de voo é a
-      // que estiver aqui.
-      if (intencao.current) intencao.current.emVoo = false;
+      if (intent.current) intent.current.emVoo = false;
     },
   });
 
-  /** O clique de encaminhar, com a barreira do segundo clique. */
   const mutate = useCallback<typeof mutation.mutate>(
-    (vars, opcoes) => {
-      const atual = abrirIntencao(vars as Vars);
-      if (atual.emVoo) return;
-      atual.emVoo = true;
-      mutation.mutate(vars, opcoes);
+    (vars, options) => {
+      const current = openIntent(vars as Vars);
+      if (current.emVoo) return;
+      current.emVoo = true;
+      mutation.mutate(vars, options);
     },
-    [mutation, abrirIntencao],
+    [mutation, openIntent],
   );
 
-  return { ...mutation, mutate, limparIntencao };
+  return { ...mutation, mutate, limparIntencao: clearIntent };
 }

@@ -1,204 +1,204 @@
-# O claim do follow-up — as duas instabilidades, fechadas em 2026-08-30
+# The follow-up claim — the two instabilities, closed on 2026-08-30
 
-Fecha `IA360-FLAKY` e `IA360-STARVATION`, os dois abertos **sem dono** por semanas. Os dois
-já estavam consertados; o que faltava era a prova, e é ela que este documento guarda.
+Closes `IA360-FLAKY` and `IA360-STARVATION`, both open **unowned** for weeks. The two
+they were already fixed; what was missing was the proof, and that is what this document contains.
 
-## Tipo de evidência — leia antes de regenerar
+## Evidence type — read before regenerating
 
-Seguindo [`evidence/README.md`](../README.md), este arquivo é **misto**, e a distinção não
-é burocracia:
+Following [`evidence/README.md`](../README.md), this file is **mixed**, and the distinction is not
+It's bureaucracy:
 
-| Seção | Tipo | Por quê |
+| Section | Type | Why |
 |---|---|---|
-| A receita do instrumento (fim do arquivo) | **REPRODUZÍVEL** | `followup-engine.test.ts` continua no repo; o `head -339` deriva dele hoje e daqui a seis meses |
-| Sabotagem do claim + previsão por nome | **REPRODUZÍVEL** | a forma antiga da função está em `supabase/baseline.sql:7414-7433`, preservada no dump |
-| Lote abortado, curva de saturação, loads do momento | **HISTÓRICA** | aquela máquina sob load 158 não volta; o estado que produziu aquilo não existe mais |
+| The instrument recipe (end of file) | **REPRODUCABLE** | `followup-engine.test.ts` remains in the repo; the `head -339` derives from it today and in six months |
+| Claim sabotage + prediction by name | **REPRODUCABLE** | the old form of the function is in `supabase/baseline.sql:7414-7433`, preserved in the dump |
+| Aborted batch, saturation curve, current loads | **HISTORY** | that machine under load 158 does not return; the state that produced that no longer exists |
 
-> ⚠️ Se alguém regenerar a receita e sobrescrever o arquivo **inteiro**, a parte histórica
-> morre junto sem deixar rastro. Não há `guardaEvidencia()` protegendo `.md` escrito à mão —
-> a proteção do README cobre os PNGs gerados por script. Aqui a guarda é esta linha.
+> ⚠️ If someone regenerates the recipe and overwrites the **entire** file, the historical part
+> dies together without leaving a trace. There is no handwritten `guardaEvidencia()` protecting `.md` —
+> README protection covers script-generated PNGs. Here the guard is this line.
 
 ---
 
-# Parte 1 — IA360-STARVATION
+# Part 1 — IA360-STARVATION
 
-**O item afirmava:** o claim é global com limite 20, então organização com mais de 20
-vencidos monopoliza cada tick e as menores nunca rodam. E `runFollowupTick` engolia a falha
-do claim devolvendo `claimed=0`, indistinguível de "nada vencido".
+**The item stated:** the claim is global with a limit of 20, so organizations with more than 20
+losers monopolize every tick and the smaller ones never run. And `runFollowupTick` swallowed the failure
+of the claim returning `claimed=0`, indistinguishable from "nothing expired".
 
-**Os dois já estavam consertados:**
+**Both were already fixed:**
 
-| O quê | Onde |
+| What | Where |
 |---|---|
-| Rodízio entre organizações | migration **0146** — `row_number()` por org, depois "posição 1 de todas as orgs, depois a 2 de todas". A forma anterior era `order by next_eval_at limit 20` **global** |
-| Guarda do rodízio | `tests/invariants/followup-claim-justo.test.ts` (`49caf201`, 2026-08-10 15:18) — chama o adapter de **produção** (`createPgAdminClient`), não SQL reescrito para teste |
-| `claimed=0` ambíguo | campo `claim_falhou` em `TickSummary` (`lib/followup/engine.ts:136`) + `logger.error` no catch; vigiado por `tests/unit/claim-falhou-nao-e-nada-vencido.test.ts` |
+| Rotation between organizations | migration **0146** — `row_number()` by org, then "position 1 of all orgs, then 2 of all". The previous form was `order by next_eval_at limit 20` **global** |
+| Rotation guard | `tests/invariants/followup-claim-justo.test.ts` (`49caf201`, 2026-08-10 15:18) — calls adapter from **production** (`createPgAdminClient`), not SQL rewritten for testing |
+| `claimed=0` ambiguous | field `claim_falhou` in `TickSummary` (`lib/followup/engine.ts:136`) + `logger.error` in catch; watched by `tests/unit/claim-falhou-nao-e-nada-vencido.test.ts` |
 
-**A prova — sabotagem com a forma ORIGINAL.** Extraí `supabase/baseline.sql:7414-7433` (a
-definição de antes da 0146, que continua no dump) e a reinstalei no banco de teste. Nada
-redigitado: a variável do experimento foi a função, e só ela.
+**The proof — sabotage in the ORIGINAL form.** I extracted `supabase/baseline.sql:7414-7433` (the
+definition from before 0146, which remains in the dump) and reinstalled it on the test bench. Nothing
+redigitado: the variable of the experiment was the function, and only it.
 
-Previsão congelada **antes** de rodar — e prevendo **quais**, não quantos, porque
-"2 falharam" não distingue a guarda que pega o defeito certo da que reprova por acaso:
+Forecast frozen **before** running — and predicting **which ones**, not how many, because
+"2 failed" does not distinguish the guard that catches the correct defect from the one that fails by chance:
 
-| caso | previsto | medido |
+| case | predicted | measured |
 |---|---|---|
-| "organização com UM vencido é atendida no MESMO tick" | REPROVA | ❌ reprovou |
-| "com UMA organização, o lote é os 20 mais antigos" | PASSA | ✅ passou |
+| "organization with ONE due date is served in the SAME tick" | FAIL | ❌ disapproved |
+| "with ONE organization, the batch is the 20 oldest" | PASS | ✅ passed |
 | "o lease continua valendo" | PASSA | ✅ passou |
-| "três organizações dividem o lote" | REPROVA | ❌ reprovou |
+| "three organizations share the lot" | FAIL | ❌ disapproved |
 
-`Tests 2 failed | 2 passed (4)` — os quatro como previsto. Números brutos, que **são** o
-defeito em aritmética:
+`Tests 2 failed | 2 passed (4)` — all four as expected. Raw numbers, which **are** the
+defect in arithmetic:
 
 ```
 expected [] to have a length of 1 but got +0        ← a org pequena recebeu ZERO
 expected [ 21 ] to deeply equal [ 7, 7, 7 ]         ← uma levou 21, as outras nada
 ```
 
-Os dois casos que **passam** são o controle: a forma antiga faz corretamente o lote único e
-o lease. Se eles tivessem caído, a sabotagem teria alcançado além da variável e a medição
-não valeria.
+The two cases that **pass** are the control: the old way correctly makes the single batch and
+the lease. If they had fallen, the sabotage would have reached beyond the variable and measurement
+it wouldn't be worth it.
 
-**NÃO MEDIDO — e o motivo não é falta de acesso, é falta de consequência.** O item usa
-"baixo hoje (single-operator), grave em SaaS multi-tenant" para calibrar prioridade, e
-saber se isso ainda vale exigiria consultar o banco de um cliente (contar `organizations`
-com enrollment ativo nos últimos 30 dias e ver se há duas de tamanhos diferentes).
+**NOT MEASURED — and the reason is not a lack of access, it is a lack of consequence.** The item uses
+"down today (single-operator), write to multi-tenant SaaS" to calibrate priority, and
+Knowing whether this still applies would require consulting a customer's bank (count `organizations`
+with active enrollment in the last 30 days and see if there are two of different sizes).
 
-A medição foi **deliberadamente recusada**: gastar acesso a produção para descobrir se um
-defeito **já consertado** seria urgente não altera nenhuma decisão. Registrado assim para
-que ninguém leia esta lacuna como pendência — ela é uma escolha, e a escolha tem dono
-(pedida ao Maestro antes de tocar em produção, e negada por este motivo).
+Measurement was **deliberately withheld**: spending access to production to find out if a
+defect **already fixed** would be urgent does not change any decision. So registered for
+Let no one read this gap as a pending issue — it is a choice, and the choice has an owner
+(requested to the Maestro before playing in production, and denied for this reason).
 
 ---
 
 # Parte 2 — IA360-FLAKY
 
 
-> **Esta análise foi PRÉ-REGISTRADA.** O texto abaixo foi escrito com o resultado ainda
-> vazio, em lacunas marcadas, e só depois preenchido com os números. Não é detalhe de
-> processo: redigir depois deixa o desfecho moldar o argumento sem que o autor perceba —
-> formular a hipótese após ver o número não parece desonestidade de dentro, parece clareza.
+> **This analysis was PRE-REGISTERED.** The text below was written with the result still
+> empty, in marked spaces, and only then filled in with numbers. It's not a detail
+> process: writing later lets the outcome shape the argument without the author noticing —
+> formulating the hypothesis after seeing the number doesn't look like dishonesty from within, it looks like clarity.
 >
-> **As duas regras usadas ao preencher**, registradas porque valem para o próximo:
+> **The two rules used when filling**, recorded because they apply to the next:
 >
-> 1. **A lacuna recebe o NÚMERO BRUTO, nunca a leitura dele.** "reclamou 0" é dado; "a
->    corrida reproduziu" é interpretação, e interpretação dentro de lacuna é narrativa por
->    outra porta. Se a frase ao redor só faz sentido com um valor específico, ela já é
->    elástica — reescreva ANTES de medir.
-> 2. **Se o resultado cair fora do previsto, NÃO apague a versão original.** Deixe a
->    previsão visível e escreva a leitura nova ao lado. Previsão errada é dado: diz o que a
->    casa acreditava e não era verdade. Análise que nunca erra é análise escrita depois.
+> 1. **The gap receives the GROSS NUMBER, never the reading of it.** "claimed 0" is given; "the
+>  race reproduced" is interpretation, and interpretation within the gap is narrative by
+>  another port. If the surrounding sentence only makes sense with a specific value, it is already
+>  elastic — rewrite BEFORE measuring.
+> 2. **If the result falls outside of expectations, DO NOT delete the original version.** Leave the
+>  visible prediction and write the new reading next to it. Wrong prediction is given: tells what the
+>  house believed it and it wasn't true. Analysis that never makes mistakes is analysis written later.
 >
-> Neste caso nenhuma previsão divergiu, então não houve versão a preservar — e a cláusula
-> que dizia "se qualquer linha divergir, a análise volta a ser hipótese" foi assinada antes
-> de haver número, quando ainda custava alguma coisa assiná-la.
+> In this case no prediction diverged, so there was no version to preserve — and the clause
+> which said "if any line diverges, the analysis reverts to hypothesis" was signed before
+> of there being a number, when it still cost something to sign it.
 >
-> Uma célula ficou **honestamente vazia** (o valor exato de `claimed` no caso ancorado, que
-> o instrumento não captura). Tabela com célula vazia é mais confiável que tabela cheia: a
-> cheia não deixa saber onde não olhar.
+> A cell was left **honestly empty** (the exact value of `claimed` in the anchored case, which
+> the instrument does not capture). Table with empty cell is more reliable than full table:
+> cheia doesn't let you know where not to look.
 
-## O que o item afirmava
+## What the item claimed
 
-Invariante de follow-up instável no `test:db`, pintando o CI de vermelho aleatoriamente.
-Caracterizado pelo Maestro sobre a base **`5e8a5478` (2026-08-04 19:21)**: 1 vermelho em 4
-rodadas sem mudança de wave; a wave 4 viu **dois testes diferentes** caindo no mesmo SHA
-(`followup-turn-bridge` e `followup-reactivity`), lido como assinatura de interferência de
+Unstable follow-up invariant on `test:db`, randomly painting the IC red.
+Characterized by the Maestro on the base **`5e8a5478` (2026-08-04 19:21)**: 1 red out of 4
+rounds without wave changes; wave 4 saw **two different tests** falling on the same SHA
+(`followup-turn-bridge` and `followup-reactivity`), read as a signal interference signature.
 estado.
 
-## O que matou — nomeado, datado, e ancestral verificado
+## What killed — named, dated, and ancestor verified
 
-| SHA | Data | O que fez |
+| SHA | Date | What did |
 |---|---|---|
-| `ff09f4b7` | 2026-08-10 13:43 | **Isolamento de fixture entre arquivos.** `fn_claim_due_followup_enrollments` é global por desenho e `tests/invariants/**` divide um Postgres não resetado entre arquivos (`fileParallelism: false`). Um enrollment devido deixado por um arquivo entrava no tick do seguinte e consumia vaga do lote. É a "interferência de estado" do item, palavra por palavra. |
-| `552ef4b2` | 2026-08-10 17:47 | **Relógio ancorado no banco.** O engine grava `next_eval_at` com o relógio do PROCESSO; o claim lê com o `now()` do POSTGRES. Medido: 5 de 25 ticks reclamaram zero, e nos 5 o instante gravado era futuro para o banco por 7,1 a 13,2 ms. `relogioAncoradoNoBanco()` desloca o relógio de teste 250 ms para trás. |
-| `c6bd41d5` | 2026-08-24 23:01 | **Guarda dedicada da janela anti-ban** — a que pega o defeito DE DIA. Outra família (gate lendo relógio de parede), citada aqui porque produz o mesmo sintoma e confundiria quem investigasse. |
+| `ff09f4b7` | 2026-08-10 13:43 | **Fixture isolation between files.** `fn_claim_due_followup_enrollments` is global by design and `tests/invariants/**` divides a non-reset Postgres between files (`fileParallelism: false`). A due enrollment left by a file entered the tick of the next one and consumed space in the batch. It's the "state interference" of the item, word for word. |
+| `552ef4b2` | 2026-08-10 17:47 | **Clock anchored to the bench.** The engine records `next_eval_at` with the PROCESS clock; the claim reads with `now()` of POSTGRES. Measured: 5 of 25 ticks claimed zero, and in the 5 the recorded instant was future to the bank for 7.1 to 13.2 ms. `relogioAncoradoNoBanco()` moves the test clock back 250 ms. |
+| `c6bd41d5` | 2026-08-24 23:01 | **Dedicated anti-ban window guard** — the one that catches the defect DURING THE DAY. Another family (gate reading wall clock), mentioned here because it produces the same symptom and would confuse anyone investigating. |
 
-`git merge-base --is-ancestor 5e8a5478 ff09f4b7` → **sim**. A caracterização é anterior aos
-três consertos: o item descreve um mundo de seis dias antes do primeiro deles.
+`git merge-base --is-ancestor 5e8a5478 ff09f4b7` → **yes**. The characterization is prior to the
+three fixes: The item describes a world six days before the first of them.
 
-## O que NÃO entra neste fechamento
+## What is NOT included in this closure
 
-- **Os 8 pontos de produção** (5 em `node-handlers.ts`, 3 em `turn-bridge.ts`) que gravam
-  `next_eval_at` pelo relógio do processo. É dependência latente de sincronia, tem dono
-  próprio e custo calculado em zero com NTP (`teto(skew / 60s)`). Juntar faria este item
-  fechado carregar dívida alheia.
-- **`followup-intervencao.test.ts:229`**, que passaria mesmo com o claim engolido (só tem
-  asserção negativa). Registrado à parte; não é causa da instabilidade.
+- **The 8 production points** (5 at `node-handlers.ts`, 3 at `turn-bridge.ts`) that record
+  `next_eval_at` by the process clock. It is latent dependence on synchrony, it has an owner
+  own and cost calculated at zero with NTP (`teto(skew / 60s)`). Joining would make this item
+  closed carrying someone else's debt.
+- **`followup-intervencao.test.ts:229`**, which would pass even with the claim swallowed (there is only
+  negative assertion). Registered separately; is not the cause of instability.
 
-## A prova de comportamento
+## The behavior test
 
-Documento não é comportamento: commit prova que alguém escreveu, só a execução prova que
-funciona. Duas medições, nesta ordem:
+Document is not behavior: commit proves that someone wrote it, only execution proves that
+works. Two measurements, in this order:
 
-**1. Instrumento determinístico** (barato, não depende de carga): mesmo cenário do caso
-`trigger → end leva 2 ticks`, variando só o relógio injetado. Previsão registrada
-**antes** de rodar:
+**1. Deterministic instrument** (cheap, does not depend on load): same scenario as the case
+`trigger → end leva 2 ticks`, varying only the injected clock. Recorded forecast
+**before** running:
 
-| condição | previsto (escrito em 2026-08-30, antes de medir) | medido | divergiu? |
+| condition | predicted (written on 2026-08-30, before measuring) | measured | diverged? |
 |---|---|---|---|
-| relógio adiantado (+5 s) | `tick2.claimed === 0` | **0** | não |
-| relógio ancorado (−250 ms) | `tick2.claimed >= 1` | **≥ 1** ¹ | não |
+| clock advanced (+5 s) | `tick2.claimed === 0` | **0** | no |
+| docked clock (−250 ms) | `tick2.claimed >= 1` | **≥ 1** ¹ | no |
 
-O papel de cada linha, escrito antes e independente do valor que vier: a primeira
-reproduz a corrida sob demanda; a segunda é o controle de vacuidade — sem ela, um motor
-que nunca reclamasse nada satisfaria a primeira.
+The role of each line, written before and regardless of the value that comes: the first
+plays the race on demand; the second is emptiness control — without it, an engine
+Never complaining about anything would satisfy the first.
 
-¹ O instrumento afirma o limiar, não captura o valor exato. É lacuna de instrumentação, não
-resultado: se alguém precisar do número, imprima `t2.claimed` antes da asserção.
+¹ The instrument states the threshold, does not capture the exact value. It's an instrumentation gap, no
+resultado: if someone needs the number, print `t2.claimed` before the assertion.
 
-Medida direta do mecanismo, pelo próprio Postgres, no caso adiantado:
-`next_eval_at está 4993.770ms no FUTURO para o banco` — adiantei 5000 ms e o banco viu
-4993,77. A corrida não é folclore: é aritmética entre dois relógios, e reproduz sob demanda.
+Direct measurement of the mechanism, by Postgres itself, in the advanced case:
+`next_eval_at está 4993.770ms no FUTURO para o banco` — I advanced 5000 ms and the bank saw
+4993.77. The race is not folklore: it is arithmetic between two clocks, and it reproduces on demand.
 
-**2. Volume: NÃO FOI NECESSÁRIO.** O instrumento determinístico provou os dois lados, então
-as dez rodadas — e os ~94 % que elas comprariam — deixaram de ser o caminho. A tabela da
-régua abaixo fica como registro do que se faria se ele tivesse falhado.
+**2. Volume: WAS NOT NECESSARY.** The deterministic instrument proved both sides, so
+the ten rounds — and the ~94% they would buy — are no longer the way to go. The table of
+The ruler below remains as a record of what would have been done if he had failed.
 
-**Se qualquer linha divergir**, a análise inteira acima ("o que matou") volta a ser
-hipótese, e esta seção passa a registrar as duas versões — a prevista e a medida.
+**If any line diverges**, the entire analysis above ("what killed") goes back to
+hypothesis, and this section now records the two versions — the predicted and the measured.
 
-## A régua, declarada — e por que não é "dez rodadas verdes"
+## The ruler, declared — and why it's not "ten green rounds"
 
-O `p` vem do **1 vermelho em 4 rodadas** registrado na própria caracterização, logo
-`p ≈ 0,25`. A chance de N rodadas verdes serem sorte é `(1−p)^N`:
+The `p` comes from the **1 red in 4 rounds** registered in the characterization itself, so
+`p ≈ 0,25`. The chance of N green spins being lucky is `(1−p)^N`:
 
-| rodadas | chance de ser sorte | confiança |
+| rounds | chance to be lucky | trust |
 |---|---|---|
 | 4 | 31,6 % | 68,4 % |
 | 10 | 5,6 % | 94,4 % |
 | 15 | 1,3 % | 98,7 % |
 | 20 | 0,3 % | 99,7 % |
 
-Dez não é número mágico: é ~94 %. Quem vier depois pode **discordar do `p`** — que é uma
-premissa medida em 4 amostras, portanto frouxa — em vez de discordar do número. Número sem
-premissa só pode ser aceito ou rejeitado; com premissa, pode ser refinado.
+Ten is not a magic number: it is ~94%. Whoever comes later can **disagree with `p`** — which is a
+premise measured in 4 samples, therefore loose — rather than disagreeing with the number. Number without
+premise can only be accepted or rejected; premised, it can be refined.
 
-## Condições do ambiente
+## Ambient conditions
 
-Registradas porque sem elas não se distingue "a causa morreu" de "o ambiente não a provocou
-desta vez". Série amostrada de 30 em 30 s.
+Registered because without them you cannot distinguish "the cause died" from "the environment did not cause it
+this time". Series sampled every 30 s.
 
-**Rodada que vale (2026-08-31 22:03 e 22:06 BRT), com a máquina liberada:**
-load 15,9 → 18,1 → 9,1 em 11 núcleos (~1,5×, uso de mesa). Nenhum processo de vídeo, nenhum
-outro container de teste. Duração do arquivo: 1,28 s (153 ms nos testes). É carga normal —
-o timing reflete o que acontece no CI e na máquina de um cliente.
+**Round valid (2026-08-31 22:03 and 22:06 BRT), with the machine released:**
+load 15.9 → 18.1 → 9.1 on 11 cores (~1.5×, desktop usage). No video process, none
+another test container. File duration: 1.28 s (153 ms in tests). It's normal load —
+timing reflects what happens on a customer's CI and machine.
 
-**Lote de 2026-08-30 21:28 abortado: ZERO rodadas úteis.** Load chegou a 158,42 em 11
-núcleos (14×) com a rodada 1 em 26 min contra ~5 típicos, e sob essa saturação o
-experimento deixa de medir a corrida de 7-13 ms e passa a medir a fila do escalonador —
-verde ali diria "nada teve chance de correr em paralelo", que não é a pergunta. A máquina
-estava renderizando vídeo do dono do produto.
+**Batch of 2026-08-30 21:28 aborted: ZERO useful rounds.** Load reached 158.42 in 11
+cores (14×) with round 1 in 26 min versus typical ~5, and under this saturation the
+experiment stops measuring the 7-13 ms run and starts measuring the scheduler queue —
+green there would say "nothing had a chance to run in parallel", which is not the question. The machine
+was rendering video of the product owner.
 
 
-## A RECEITA DO INSTRUMENTO — preservada porque o artefato se apaga
+## THE INSTRUMENT RECIPE — preserved because the artifact is erased
 
-O executor instala em `tests/invariants/`, roda e **remove no `trap`**: instrumento de
-medição não vira invariante (guarda permanente cobraria manutenção para vigiar um mundo que
-só existe no CI). O preço é que a receita morre junto — então ela fica aqui, como bloco
-literal, e não no repositório.
+The executor installs on `tests/invariants/`, runs and **removes on `trap`**:
+measurement does not become invariant (permanent guard would require maintenance to monitor a world that
+only exists in CI). The price is that the recipe dies together — so it stays here, as a block
+literal, not in the repository.
 
-**Como reconstruir (2 passos):**
+**How to rebuild (2 steps):**
 
 ```bash
 # 1. derive o setup do arquivo real — NÃO reescreva os helpers
@@ -210,10 +210,10 @@ PATH="$PWD/node_modules/.bin:$PATH" bash scripts/test-db.sh --reporter=verbose \
   tests/invariants/zzz-instrumento.test.ts 2>&1        # verbose e SEM tail
 ```
 
-O `head -339` é a fronteira antes do primeiro `describe` — derivar em vez de copiar é o que
-faz o instrumento medir **o que o arquivo real faz**, e não a minha leitura dele.
-`--reporter=verbose` e ausência de `tail` não são zelo: sem eles você tem a contagem
-("2 passed") e não o dado (quais dois, e o `console.log` do skew).
+The `head -339` is the boundary before the first `describe` — deriving rather than copying is what
+makes the instrument measure **what the actual file does**, not my reading of it.
+`--reporter=verbose` and absence of `tail` are not zeal: without them you have the count
+("2 passed") and not the data (which two, and the `console.log` of the skew).
 
 **O bloco a anexar:**
 

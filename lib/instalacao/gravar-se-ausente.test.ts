@@ -24,18 +24,18 @@ vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => {
-      let chave = "";
+      let key = "";
       const q = {
-        upsert: async (linha: Record<string, unknown>, opcoes: { ignoreDuplicates?: boolean }) => {
-          h.upserts.push({ linha, opcoes });
-          const k = String(linha.chave);
-          if (!h.linhas.has(k) || !opcoes.ignoreDuplicates) h.linhas.set(k, linha);
+        upsert: async (row: Record<string, unknown>, options: { ignoreDuplicates?: boolean }) => {
+          h.upserts.push({ linha: row, opcoes: options });
+          const k = String(row.chave);
+          if (!h.linhas.has(k) || !options.ignoreDuplicates) h.linhas.set(k, row);
           return { error: null };
         },
         select: () => q,
-        eq: (_k: string, v: string) => ((chave = v), q),
+        eq: (_k: string, v: string) => ((key = v), q),
         abortSignal: () => q,
-        maybeSingle: async () => ({ data: h.linhas.get(chave) ?? null, error: null }),
+        maybeSingle: async () => ({ data: h.linhas.get(key) ?? null, error: null }),
       };
       return q;
     },
@@ -51,21 +51,21 @@ beforeEach(() => {
 });
 
 describe("gravarSeAusente", () => {
-  it("primeira escrita: grava cifrado, sem nada em claro, e devolve o valor", async () => {
+  it("first write: encrypted, no plaintext, returns value", async () => {
     expect(await gravarSeAusente("SEGREDO_X", "valor-um", { ehSegredo: true })).toBe("valor-um");
-    const [{ linha, opcoes }] = h.upserts as [{ linha: Record<string, unknown>; opcoes: unknown }];
-    expect(opcoes).toEqual({ onConflict: "chave", ignoreDuplicates: true });
-    expect(linha).toMatchObject({ chave: "SEGREDO_X", eh_segredo: true, semeado_do_env: false });
-    expect(linha).not.toHaveProperty("valor");
-    expect(JSON.stringify(linha)).not.toContain("valor-um");
+    const [{ linha: row, opcoes: options }] = h.upserts as [{ linha: Record<string, unknown>; opcoes: unknown }];
+    expect(options).toEqual({ onConflict: "chave", ignoreDuplicates: true });
+    expect(row).toMatchObject({ chave: "SEGREDO_X", eh_segredo: true, semeado_do_env: false });
+    expect(row).not.toHaveProperty("valor");
+    expect(JSON.stringify(row)).not.toContain("valor-um");
   });
 
-  it("segunda escrita não sobrescreve: devolve o que a primeira gravou", async () => {
+  it("second write does not overwrite: returns first stored value", async () => {
     await gravarSeAusente("SEGREDO_X", "valor-um", { ehSegredo: true });
     expect(await gravarSeAusente("SEGREDO_X", "valor-dois", { ehSegredo: true })).toBe("valor-um");
   });
 
-  it("sem chave de cifra: nada é gravado", async () => {
+  it("without encryption key nothing is stored", async () => {
     h.semCifra = true;
     expect(await gravarSeAusente("SEGREDO_X", "valor-um", { ehSegredo: true })).toBeNull();
     expect(h.upserts).toEqual([]);

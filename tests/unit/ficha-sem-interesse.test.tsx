@@ -8,26 +8,26 @@ import { ContactDetailClient } from "@/app/app/contacts/[id]/_client";
 import { consentComSemInteresse } from "@/lib/lgpd/sem-interesse";
 import type { Contact } from "@/lib/types/contacts";
 
-const papel = vi.hoisted(() => ({ atual: "admin" }));
-const sessao = vi.hoisted(() => ({ support: null as null | { access_mode: string } }));
-const marcarMutate = vi.hoisted(() => vi.fn());
-const desfazerMutate = vi.hoisted(() => vi.fn());
+const role = vi.hoisted(() => ({ atual: "admin" }));
+const session = vi.hoisted(() => ({ support: null as null | { access_mode: string } }));
+const markMutate = vi.hoisted(() => vi.fn());
+const undoMutate = vi.hoisted(() => vi.fn());
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useActiveOrg: () => ({ orgId: "org-1", name: "Store", role: papel.atual, cliente_pela_agenda: false }),
+  useActiveOrg: () => ({ orgId: "org-1", name: "Store", role: role.atual, cliente_pela_agenda: false }),
   useAuth: () => ({
-    user: { id: "u-1", is_platform_admin: false, support: sessao.support },
-    activeOrg: { orgId: "org-1", name: "Store", role: papel.atual, cliente_pela_agenda: false },
+    user: { id: "u-1", is_platform_admin: false, support: session.support },
+    activeOrg: { orgId: "org-1", name: "Store", role: role.atual, cliente_pela_agenda: false },
   }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/hooks/contacts/useContact", () => ({
-  useContact: () => ({ isLoading: false, isError: false, data: { data: contato }, refetch: vi.fn() }),
+  useContact: () => ({ isLoading: false, isError: false, data: { data: contact }, refetch: vi.fn() }),
 }));
 vi.mock("@/hooks/contacts/useSemInteresse", () => ({
-  useMarcarSemInteresse: () => ({ mutate: marcarMutate, isPending: false }),
-  useDesfazerSemInteresse: () => ({ mutate: desfazerMutate, isPending: false }),
+  useMarcarSemInteresse: () => ({ mutate: markMutate, isPending: false }),
+  useDesfazerSemInteresse: () => ({ mutate: undoMutate, isPending: false }),
 }));
 vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({ useDefaultPipeline: () => ({ data: null }) }));
 vi.mock("@/components/contacts/TimelineView", () => ({ TimelineView: () => null }));
@@ -66,121 +66,121 @@ const BASE = {
   ai_opt_out: false,
 } satisfies Contact;
 
-let contato: Contact = BASE;
+let contact: Contact = BASE;
 
-function abrirFicha(consent: Record<string, unknown>, extra: Partial<Contact> = {}) {
-  contato = { ...BASE, consent, ...extra };
+function openRecord(consent: Record<string, unknown>, extra: Partial<Contact> = {}) {
+  contact = { ...BASE, consent, ...extra };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const comQuery = (ui: ReactNode) => <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
-  render(comQuery(<ContactDetailClient contactId="c-1" />));
+  const withQuery = (ui: ReactNode) => <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
+  render(withQuery(<ContactDetailClient contactId="c-1" />));
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Oficina do Zé");
 }
 
-const RECUSA = consentComSemInteresse({}, { agora: "2026-11-14T12:00:00.000Z", origem: "conversa_de_prospeccao" })!;
+const REFUSAL = consentComSemInteresse({}, { agora: "2026-11-14T12:00:00.000Z", origem: "conversa_de_prospeccao" })!;
 
 beforeEach(() => {
-  papel.atual = "admin";
-  sessao.support = null;
-  marcarMutate.mockClear();
-  desfazerMutate.mockClear();
+  role.atual = "admin";
+  session.support = null;
+  markMutate.mockClear();
+  undoMutate.mockClear();
 });
 
-describe("ficha · sem interesse", () => {
-  it("contato anonimizado não vê o botão (a rota devolveria 403)", () => {
-    papel.atual = "agent";
-    abrirFicha({}, { is_anonymized: true, anonymized_at: "2026-11-01T00:00:00.000Z" });
+describe("plug · no interest", () => {
+  it("anonymized contact does not see the button (route would return 403)", () => {
+    role.atual = "agent";
+    openRecord({}, { is_anonymized: true, anonymized_at: "2026-11-01T00:00:00.000Z" });
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
   });
 
-  it("suporte só-leitura não vê o botão", () => {
-    sessao.support = { access_mode: "support_readonly" };
-    abrirFicha({});
+  it("read-only support does not see the button", () => {
+    session.support = { access_mode: "support_readonly" };
+    openRecord({});
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
   });
 
-  it("atendente vê o botão, e marcar confirma antes de gravar", async () => {
-    papel.atual = "agent";
-    abrirFicha({});
+  it("attendant sees the button, and dial confirms before recording", async () => {
+    role.atual = "agent";
+    openRecord({});
     await userEvent.click(screen.getByTestId("marcar-sem-interesse"));
-    expect(marcarMutate).not.toHaveBeenCalled();
-    const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText(/Only an administrator can undo it, in the LGPD tab\./)).toBeInTheDocument();
-    await userEvent.click(within(dialogo).getByRole("button", { name: "Mark as not interested" }));
-    expect(marcarMutate).toHaveBeenCalledTimes(1);
+    expect(markMutate).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(/Only an administrator can undo it, in the LGPD tab\./)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mark as not interested" }));
+    expect(markMutate).toHaveBeenCalledTimes(1);
   });
 
-  it("com a recusa gravada: selo no cabeçalho, sem botão, e o desfazer na aba LGPD", async () => {
-    abrirFicha(RECUSA);
+  it("with the refusal recorded: seal in the header, without button, and the undo in the LGPD tab", async () => {
+    openRecord(REFUSAL);
     expect(screen.getByText("Not interested in offers")).toBeInTheDocument();
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
 
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
-    const cartao = await screen.findByTestId("recusa-de-ofertas");
-    expect(cartao).toHaveTextContent("in the prospecting conversation");
-    expect(cartao).toHaveTextContent("14/11/2026");
+    const card = await screen.findByTestId("recusa-de-ofertas");
+    expect(card).toHaveTextContent("in the prospecting conversation");
+    expect(card).toHaveTextContent("14/11/2026");
 
-    await userEvent.click(within(cartao).getByTestId("desfazer-sem-interesse"));
-    expect(desfazerMutate).not.toHaveBeenCalled();
-    const dialogo = await screen.findByRole("alertdialog");
-    await userEvent.click(within(dialogo).getByRole("button", { name: "Undo refusal" }));
-    expect(desfazerMutate).toHaveBeenCalledTimes(1);
+    await userEvent.click(within(card).getByTestId("desfazer-sem-interesse"));
+    expect(undoMutate).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Undo refusal" }));
+    expect(undoMutate).toHaveBeenCalledTimes(1);
   });
 
-  it("recusa vinda da captação: nem botão por cima, nem desfazer por aqui", async () => {
-    abrirFicha({ marketing: { declined_at: "2026-02-01T00:00:00Z" } });
+  it("refusal coming from capture: no button above, no undo here", async () => {
+    openRecord({ marketing: { declined_at: "2026-02-01T00:00:00Z" } });
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
     expect(screen.queryByText("Not interested in offers")).toBeNull();
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
     expect(screen.queryByTestId("recusa-de-ofertas")).toBeNull();
   });
 
-  it("gerente não chega ao desfazer: a aba LGPD é só de administrador", () => {
-    papel.atual = "manager";
-    abrirFicha(RECUSA);
+  it("manager does not reach the undo: the LGPD tab is for administrators only", () => {
+    role.atual = "manager";
+    openRecord(REFUSAL);
     expect(screen.getByText("Not interested in offers")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "LGPD" })).toBeNull();
     expect(screen.queryByTestId("desfazer-sem-interesse")).toBeNull();
   });
 
-  it("recusa marcada pelo botão (ficha ou painel da conversa): o cartão diz que foi a equipe", async () => {
-    // As duas telas gravam pela mesma rota, com `origem: "ficha"`: o cartão não pode
-    // dizer "pela ficha" para quem marcou no Inbox.
-    abrirFicha(consentComSemInteresse({}, { agora: "2026-11-14T12:00:00.000Z", origem: "ficha" })!);
+  it("refusal marked by the button (conversation card or panel): the card says it was the team", async () => {
+
+
+    openRecord(consentComSemInteresse({}, { agora: "2026-11-14T12:00:00.000Z", origem: "ficha" })!);
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
-    const cartao = await screen.findByTestId("recusa-de-ofertas");
-    expect(cartao).toHaveTextContent("by the team");
-    expect(cartao).not.toHaveTextContent("in the prospecting conversation");
+    const card = await screen.findByTestId("recusa-de-ofertas");
+    expect(card).toHaveTextContent("by the team");
+    expect(card).not.toHaveTextContent("in the prospecting conversation");
   });
 
-  it("com data, o cartão diz quando: \"Recusa registrada em 14/11/2026, pela equipe.\"", async () => {
-    abrirFicha(consentComSemInteresse({}, { agora: "2026-11-14T12:00:00.000Z", origem: "ficha" })!);
+  it("with date, the card says when: \"Refusal registered on 11/14/2026, by staff.\"", async () => {
+    openRecord(consentComSemInteresse({}, { agora: "2026-11-14T12:00:00.000Z", origem: "ficha" })!);
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
-    const cartao = await screen.findByTestId("recusa-de-ofertas");
-    expect(cartao).toHaveTextContent("Refusal recorded on 14/11/2026, by the team.");
+    const card = await screen.findByTestId("recusa-de-ofertas");
+    expect(card).toHaveTextContent("Refusal recorded on 14/11/2026, by the team.");
   });
 
-  it("sem data legível, a frase não quebra: \"Recusa registrada pela equipe.\"", async () => {
-    // `lerRecusaSemInteresse` devolve `declinedAt: null` quando a data gravada não se lê,
-    // e `recusaRegistrada` aceita `granted: false` sem data (ex.: PATCH por token de API).
-    abrirFicha({ marketing: { granted: false, motivo: "sem_interesse", origem: "ficha" } });
+  it("with no legible date, the sentence doesn't break: \"Refusal recorded by staff.\"", async () => {
+
+
+    openRecord({ marketing: { granted: false, motivo: "sem_interesse", origem: "ficha" } });
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
-    const cartao = await screen.findByTestId("recusa-de-ofertas");
-    expect(cartao).toHaveTextContent("Refusal recorded by the team.");
-    expect(cartao).not.toHaveTextContent("Refusal recorded on");
-    expect(cartao).not.toHaveTextContent(", pela equipe");
+    const card = await screen.findByTestId("recusa-de-ofertas");
+    expect(card).toHaveTextContent("Refusal recorded by the team.");
+    expect(card).not.toHaveTextContent("Refusal recorded on");
+    expect(card).not.toHaveTextContent(", pela equipe");
   });
 
-  it("sem data e vinda da prospecção: \"Recusa registrada na conversa da prospecção.\"", async () => {
-    abrirFicha({ marketing: { granted: false, declined_at: "data ruim", motivo: "sem_interesse", origem: "conversa_de_prospeccao" } });
+  it("no date and arrival of prospecting: \"Refusal registered in the prospecting conversation.\"", async () => {
+    openRecord({ marketing: { granted: false, declined_at: "data ruim", motivo: "sem_interesse", origem: "conversa_de_prospeccao" } });
     await userEvent.click(screen.getByRole("tab", { name: "LGPD" }));
-    const cartao = await screen.findByTestId("recusa-de-ofertas");
-    expect(cartao).toHaveTextContent("Refusal recorded in the prospecting conversation.");
-    expect(cartao).not.toHaveTextContent("Refusal recorded on");
+    const card = await screen.findByTestId("recusa-de-ofertas");
+    expect(card).toHaveTextContent("Refusal recorded in the prospecting conversation.");
+    expect(card).not.toHaveTextContent("Refusal recorded on");
   });
 
-  it("leitor (viewer) não vê o botão", () => {
-    papel.atual = "viewer";
-    abrirFicha({});
+  it("reader (viewer) does not see the button", () => {
+    role.atual = "viewer";
+    openRecord({});
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
   });
 });

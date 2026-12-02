@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as EmailDelivery from "@/lib/lgpd/email-delivery";
 
 type Patch = Record<string, unknown>;
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   updates: [] as Patch[],
   recusarPendingReview: false,
   pedido: {} as Record<string, unknown>,
@@ -16,7 +16,7 @@ vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: async () => ({ va
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/lgpd/repository", () => ({ findLgpdRequest: async () => estado.pedido }));
+vi.mock("@/lib/lgpd/repository", () => ({ findLgpdRequest: async () => state.pedido }));
 vi.mock("@/lib/lgpd/export-collector", () => ({
   collectExportData: async () => ({ contact: { email: null } }),
 }));
@@ -33,38 +33,38 @@ vi.mock("@/lib/lgpd/email-delivery", async (original) => {
   return {
     ...real,
     sendExportEmail: async () => {
-      if (estado.semTransporte) throw new real.EmailNotConfigured();
+      if (state.semTransporte) throw new real.EmailNotConfigured();
       return { messageId: "m1" };
     },
   };
 });
 vi.mock("@/lib/auth/require-role", () => ({
-  requireRole: async () => ({ ok: true, user: { idioma: "pt-BR" }, org: { orgId: ORG_DA_SESSAO } }),
+  requireRole: async () => ({ ok: true, user: { idioma: "pt-BR" }, org: { orgId: ORG_OF_SESSION } }),
 }));
-const ORG_DA_SESSAO = vi.hoisted(() => "11111111-1111-4111-8111-111111111111");
+const ORG_OF_SESSION = vi.hoisted(() => "11111111-1111-4111-8111-111111111111");
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => ({
-      // Leitura da rota do detalhe: a linha do pedido e um rastro de audit vazio.
+
       select: () => {
         const q: Record<string, unknown> = {
           eq: () => q,
           or: () => q,
           order: () => q,
           limit: () => q,
-          maybeSingle: async () => ({ data: estado.detalhe, error: null }),
+          maybeSingle: async () => ({ data: state.detalhe, error: null }),
           then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok),
         };
         return q;
       },
       update: (patch: Patch) => {
-        estado.updates.push(patch);
-        const recusa = estado.recusarPendingReview && patch.status === "pending_review";
-        // `data` responde à reivindicação atômica do worker (#2751: update…select("id")):
-        // uma linha devolvida = este evento reivindicou o pedido e segue exportando.
-        const resposta = {
+        state.updates.push(patch);
+        const refusal = state.recusarPendingReview && patch.status === "pending_review";
+
+
+        const answer = {
           data: [{ id: "reivindicado" }],
-          error: recusa
+          error: refusal
             ? {
                 code: "23514",
                 message: 'new row for relation "lgpd_requests" violates check constraint',
@@ -77,7 +77,7 @@ vi.mock("@/lib/supabase/admin", () => ({
           neq: () => q,
           or: () => q,
           select: () => q,
-          then: (ok: (v: unknown) => unknown) => Promise.resolve(resposta).then(ok),
+          then: (ok: (v: unknown) => unknown) => Promise.resolve(answer).then(ok),
         };
         return q;
       },
@@ -85,8 +85,8 @@ vi.mock("@/lib/supabase/admin", () => ({
     storage: {
       from: () => ({
         upload: async () => ({ error: null }),
-        createSignedUrl: async (caminho: string) => {
-          estado.assinados.push(caminho);
+        createSignedUrl: async (path: string) => {
+          state.assinados.push(path);
           return { data: { signedUrl: "https://storage.test/x" }, error: null };
         },
       }),
@@ -101,27 +101,27 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 import { processLgpdExport } from "@/workers/lgpd-export-worker";
 import { GET as detalhe } from "@/app/api/v1/lgpd/requests/[id]/route";
 
-const ORG = ORG_DA_SESSAO;
-const PEDIDO = "22222222-2222-4222-8222-222222222222";
+const ORG = ORG_OF_SESSION;
+const ORDER = "22222222-2222-4222-8222-222222222222";
 const APROVADOR = "33333333-3333-4333-8333-333333333333";
-const evento = {
+const event = {
   id: 1,
   organization_id: ORG,
-  entity_id: PEDIDO,
-  payload: { request_id: PEDIDO, manually_approved: true, approved_by: APROVADOR },
+  entity_id: ORDER,
+  payload: { request_id: ORDER, manually_approved: true, approved_by: APROVADOR },
 } as unknown as EventRow;
 
-const auditouExportado = () =>
+const auditouExported = () =>
   vi.mocked(audit).mock.calls.some(([e]) => (e as { action: string }).action === "lgpd.export_generated");
 
 beforeEach(() => {
   vi.mocked(audit).mockClear();
   vi.mocked(logger.error).mockClear();
-  estado.updates = [];
-  estado.recusarPendingReview = false;
-  estado.semTransporte = true;
-  estado.pedido = {
-    id: PEDIDO,
+  state.updates = [];
+  state.recusarPendingReview = false;
+  state.semTransporte = true;
+  state.pedido = {
+    id: ORDER,
     organization_id: ORG,
     status: "received",
     request_type: "data_request",
@@ -132,101 +132,101 @@ beforeEach(() => {
   };
 });
 
-describe("lgpd-export-worker: o desfecho pending_review é conferido", () => {
-  it("1. sem transporte e o banco recusa: não audita 'exportado', devolve error e devolve o pedido à fila", async () => {
-    estado.recusarPendingReview = true;
+describe("lgpd-export-worker: pending_review outcome is checked", () => {
+  it("1. without transport and the bank refuses: does not audit 'exported', returns error and returns the order to the queue", async () => {
+    state.recusarPendingReview = true;
 
-    const r = await processLgpdExport(evento);
+    const r = await processLgpdExport(event);
 
     expect(r.status).toBe("error");
-    expect(auditouExportado()).toBe(false);
-    const ultimo = estado.updates[estado.updates.length - 1]!;
-    expect(ultimo.status).toBe("received");
-    expect(String(ultimo.error_message)).toContain("23514");
-    // De volta à fila sem reivindicação pendurada (#2751): o retry não espera a janela de órfã.
-    expect(ultimo.export_claimed_at).toBeNull();
-    // Só o código sai do erro: o detalhe do Postgres traz a linha, e a linha traz o e-mail.
-    expect(JSON.stringify(estado.updates)).not.toContain("titular@exemplo.test");
+    expect(auditouExported()).toBe(false);
+    const last = state.updates[state.updates.length - 1]!;
+    expect(last.status).toBe("received");
+    expect(String(last.error_message)).toContain("23514");
+
+    expect(last.export_claimed_at).toBeNull();
+
+    expect(JSON.stringify(state.updates)).not.toContain("titular@exemplo.test");
     expect(logger.error).toHaveBeenCalled();
   });
 
-  it("2. controle: sem transporte e o banco aceita, o pedido fica em pending_review e audita", async () => {
-    const r = await processLgpdExport(evento);
+  it("2. control: without transport and the bank accepts, the order is in pending_review and audit", async () => {
+    const r = await processLgpdExport(event);
 
     expect(r).toMatchObject({ status: "ok", detail: "email_not_configured" });
-    expect(estado.updates.at(-1)).toMatchObject({
+    expect(state.updates.at(-1)).toMatchObject({
       status: "pending_review",
       error_message: "email_not_configured",
-      result: { pdf_path: `${ORG}/${PEDIDO}/report.pdf`, json_path: `${ORG}/${PEDIDO}/data.json` },
+      result: { pdf_path: `${ORG}/${ORDER}/report.pdf`, json_path: `${ORG}/${ORDER}/data.json` },
     });
-    expect(auditouExportado()).toBe(true);
+    expect(auditouExported()).toBe(true);
   });
 
-  it("3. titular sem endereço e o banco recusa: mesma falha fechada", async () => {
-    estado.recusarPendingReview = true;
-    estado.pedido = { ...estado.pedido, request_payload: {} };
+  it("3. holder without address and the bank refuses: same failure closed", async () => {
+    state.recusarPendingReview = true;
+    state.pedido = { ...state.pedido, request_payload: {} };
 
-    const r = await processLgpdExport(evento);
+    const r = await processLgpdExport(event);
 
     expect(r.status).toBe("error");
-    expect(auditouExportado()).toBe(false);
-    expect(estado.updates.at(-1)?.status).toBe("received");
+    expect(auditouExported()).toBe(false);
+    expect(state.updates.at(-1)?.status).toBe("received");
   });
 });
 
-describe("GET /api/v1/lgpd/requests/[id]: o pacote da revisão pendente chega ao operador", () => {
-  const pedirDetalhe = async (status: string, result: Record<string, unknown> = {
-    pdf_path: `${ORG}/${PEDIDO}/report.pdf`,
+describe("GET /api/v1/lgpd/requests/[id]: pending revision package reaches operator", () => {
+  const askDetail = async (status: string, result: Record<string, unknown> = {
+    pdf_path: `${ORG}/${ORDER}/report.pdf`,
   }) => {
-    estado.assinados = [];
-    estado.detalhe = {
-      id: PEDIDO,
+    state.assinados = [];
+    state.detalhe = {
+      id: ORDER,
       organization_id: ORG,
       status,
       result,
     };
-    const resposta = await detalhe({} as never, { params: Promise.resolve({ id: PEDIDO }) });
-    return (await resposta.json()) as {
+    const answer = await detalhe({} as never, { params: Promise.resolve({ id: ORDER }) });
+    return (await answer.json()) as {
       data: { signed_pdf_url: string | null; signed_json_url: string | null };
     };
   };
 
-  it("4. pending_review com PDF gerado devolve o link assinado", async () => {
-    const corpo = await pedirDetalhe("pending_review");
-    expect(corpo.data.signed_pdf_url).toBe("https://storage.test/x");
-    expect(estado.assinados).toEqual([`${ORG}/${PEDIDO}/report.pdf`]);
-    // Resultado anterior ao `json_path`: não há arquivo, e a rota não inventa um.
-    expect(corpo.data.signed_json_url).toBeNull();
+  it("4. pending_review with generated PDF returns signed link", async () => {
+    const body = await askDetail("pending_review");
+    expect(body.data.signed_pdf_url).toBe("https://storage.test/x");
+    expect(state.assinados).toEqual([`${ORG}/${ORDER}/report.pdf`]);
+
+    expect(body.data.signed_json_url).toBeNull();
   });
 
-  it("5. controle: processing não ganha link", async () => {
-    const corpo = await pedirDetalhe("processing");
-    expect(corpo.data.signed_pdf_url).toBeNull();
-    expect(corpo.data.signed_json_url).toBeNull();
-    expect(estado.assinados).toEqual([]);
+  it("5. control: processing does not gain link", async () => {
+    const body = await askDetail("processing");
+    expect(body.data.signed_pdf_url).toBeNull();
+    expect(body.data.signed_json_url).toBeNull();
+    expect(state.assinados).toEqual([]);
   });
 
-  it("6. ⭐ pending_review devolve as DUAS ligações: o PDF e a cópia que ele resume (#2341)", async () => {
-    const corpo = await pedirDetalhe("pending_review", {
-      pdf_path: `${ORG}/${PEDIDO}/report.pdf`,
-      json_path: `${ORG}/${PEDIDO}/data.json`,
+  it("6. ⭐ pending_review returns BOTH links: the PDF and the copy it summarizes (#2341)", async () => {
+    const body = await askDetail("pending_review", {
+      pdf_path: `${ORG}/${ORDER}/report.pdf`,
+      json_path: `${ORG}/${ORDER}/data.json`,
     });
 
-    expect(corpo.data.signed_pdf_url).toBe("https://storage.test/x");
+    expect(body.data.signed_pdf_url).toBe("https://storage.test/x");
     expect(
-      corpo.data.signed_json_url,
+      body.data.signed_json_url,
       "o operador é quem entrega à mão, e a tela não lhe dá o arquivo de dados",
     ).toBe("https://storage.test/x");
-    // As duas assinaturas, na ordem em que o pacote é entregue.
-    expect(estado.assinados).toEqual([`${ORG}/${PEDIDO}/report.pdf`, `${ORG}/${PEDIDO}/data.json`]);
+
+    expect(state.assinados).toEqual([`${ORG}/${ORDER}/report.pdf`, `${ORG}/${ORDER}/data.json`]);
   });
 
-  it("7. completed também entrega as duas (o titular que abriu o link depois)", async () => {
-    const corpo = await pedirDetalhe("completed", {
-      pdf_path: `${ORG}/${PEDIDO}/report.pdf`,
-      json_path: `${ORG}/${PEDIDO}/data.json`,
+  it("7. completed also delivers both (the holder who opened the link later)", async () => {
+    const body = await askDetail("completed", {
+      pdf_path: `${ORG}/${ORDER}/report.pdf`,
+      json_path: `${ORG}/${ORDER}/data.json`,
     });
-    expect(corpo.data.signed_pdf_url).toBe("https://storage.test/x");
-    expect(corpo.data.signed_json_url).toBe("https://storage.test/x");
+    expect(body.data.signed_pdf_url).toBe("https://storage.test/x");
+    expect(body.data.signed_json_url).toBe("https://storage.test/x");
   });
 });

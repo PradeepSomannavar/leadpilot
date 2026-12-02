@@ -6,8 +6,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgendaClient } from "@/app/app/agenda/_client";
 import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
 
-// A tela pergunta a largura da janela num efeito e o jsdom não traz
-// `matchMedia` (mesmo stub de tests/unit/agenda-viewer-nao-ganha-novo-agendamento).
+
+
 beforeAll(() => {
   Object.defineProperty(window, "matchMedia", {
     writable: true,
@@ -42,8 +42,8 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1" }, activeOrg: { id: "o1", role: "agent" } }),
 }));
 
-const traduzir = Object.assign((texto: string) => texto, { t: (texto: string) => texto });
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => traduzir }));
+const translate = Object.assign((text: string) => text, { t: (text: string) => text });
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   const { ptBR } = await import("date-fns/locale");
@@ -86,7 +86,7 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
   }),
 }));
 
-const TIPOS = [
+const TYPES = [
   {
     id: "tipo-1",
     nome: "Consultation",
@@ -97,7 +97,7 @@ const TIPOS = [
   },
 ];
 
-const FUNIS: FunilComDatas[] = [
+const PIPELINES: FunilComDatas[] = [
   {
     id: "p-viagens",
     nome: "Viagens",
@@ -108,24 +108,24 @@ const FUNIS: FunilComDatas[] = [
   },
 ];
 
-function montar(funisComDatas?: FunilComDatas[]) {
-  const cliente = new QueryClient({
+function build(pipelinesWithDates?: FunilComDatas[]) {
+  const customer = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={customer}>
       <AgendaClient
         fusoDaAgenda="America/Sao_Paulo"
         fusoDeApresentacao="America/Sao_Paulo"
-        // Data fixa: o caso não pode depender de quando roda.
+
         hojeNaOrganizacao="2026-03-11"
         googleConfigurado={false}
         faltaNoGoogle={[]}
-        tiposIniciais={TIPOS}
+        tiposIniciais={TYPES}
         agendamentosIniciais={[]}
         usuarioId="u-atendente"
         podeMarcar
-        {...(funisComDatas ? { funisComDatas } : {})}
+        {...(pipelinesWithDates ? { funisComDatas: pipelinesWithDates } : {})}
       />
     </QueryClientProvider>,
   );
@@ -135,43 +135,43 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ data: {} }) })));
 });
 
-describe("Agenda — a camada 'Datas dos negócios' desligada não muda a tela", () => {
-  it("sem funil com campo de data: a Agenda é a de antes, sem nem o interruptor", () => {
-    const { container } = montar();
+describe("Calendar — 'Business Dates' layer turned off does not change the display", () => {
+  it("without funnel with date field: the Agenda is the same as before, without even the switch", () => {
+    const { container } = build();
     expect(container.querySelector('[data-testid="camada-datas-dos-negocios"]')).toBeNull();
     expect(screen.getByTestId("tela-agenda")).toBeTruthy();
     expect(screen.getByTestId("grade-da-agenda")).toBeTruthy();
   });
 
-  it("desligada é igual a não existir: tirando o interruptor, o HTML bate byte a byte", () => {
-    const semCamada = montar().container.innerHTML;
-    const { container } = montar(FUNIS);
+  it("off is the same as not existing: removing the switch, HTML goes byte by byte", () => {
+    const withoutLayer = build().container.innerHTML;
+    const { container } = build(PIPELINES);
 
-    const bloco = container.querySelector('[data-testid="camada-datas-dos-negocios"]');
-    expect(bloco).toBeTruthy();
-    // Desligada, o bloco é SÓ o interruptor: nenhum item, nenhum seletor.
-    expect(bloco!.querySelector('[data-testid="camada-datas-itens"]')).toBeNull();
-    expect(bloco!.querySelector('[data-testid="camada-datas-campo"]')).toBeNull();
-    expect(bloco!.querySelectorAll('[data-testid^="camada-datas-dia-"]')).toHaveLength(0);
-    expect(bloco!.textContent?.trim()).toBe("Deal dates");
+    const block = container.querySelector('[data-testid="camada-datas-dos-negocios"]');
+    expect(block).toBeTruthy();
 
-    // O CONTROLE, na letra: o resto da tela é idêntico ao de antes da entrega.
-    const semBloco = container.cloneNode(true) as HTMLElement;
-    semBloco.querySelector('[data-testid="camada-datas-dos-negocios"]')!.remove();
-    expect(semBloco.innerHTML).toBe(semCamada);
+    expect(block!.querySelector('[data-testid="camada-datas-itens"]')).toBeNull();
+    expect(block!.querySelector('[data-testid="camada-datas-campo"]')).toBeNull();
+    expect(block!.querySelectorAll('[data-testid^="camada-datas-dia-"]')).toHaveLength(0);
+    expect(block!.textContent?.trim()).toBe("Deal dates");
+
+
+    const withoutBlock = container.cloneNode(true) as HTMLElement;
+    withoutBlock.querySelector('[data-testid="camada-datas-dos-negocios"]')!.remove();
+    expect(withoutBlock.innerHTML).toBe(withoutLayer);
   });
 
-  it("desligada não faz busca nenhuma — nem para saber se há o que mostrar", () => {
-    montar(FUNIS);
-    // A Agenda tem as buscas dela (as exceções da jornada, por exemplo); a
-    // promessa é que a camada desligada não acrescente nenhuma.
+  it("When turned off, it doesn't do any search - not even to see if there is anything to show", () => {
+    build(PIPELINES);
+
+
     const urls = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
     expect(urls.filter((url) => url.includes("datas-dos-negocios"))).toEqual([]);
   });
 });
 
-describe("Agenda — a janela da camada em qualquer fuso de navegador", () => {
-  // Polyfills que o Radix Select exige e o jsdom não tem.
+describe("Calendar — the layer window in any browser zone", () => {
+
   beforeAll(() => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
     window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
@@ -180,16 +180,16 @@ describe("Agenda — a janela da camada em qualquer fuso de navegador", () => {
   });
 
   it.each(["America/Sao_Paulo", "America/Los_Angeles", "Asia/Tokyo"])(
-    "navegador em %s pede os dias que a grade desenha, com a organização em São Paulo",
-    async (fuso) => {
-      const anterior = process.env.TZ;
-      process.env.TZ = fuso;
+    "browser in %s asks for the days that the grid draws, with the organization in São Paulo",
+    async (timezone) => {
+      const previous = process.env.TZ;
+      process.env.TZ = timezone;
       try {
-        // Sem isto, o caso passaria sem ter mudado de fuso nenhum.
-        expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(fuso);
 
-        montar(FUNIS);
-        // Quarta, 11/03/2026: a semana desenhada vai do domingo 08 ao sábado 14.
+        expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(timezone);
+
+        build(PIPELINES);
+
         expect(screen.getByTestId("coluna-dia-2026-03-08")).toBeTruthy();
         expect(screen.getByTestId("coluna-dia-2026-03-14")).toBeTruthy();
 
@@ -199,13 +199,13 @@ describe("Agenda — a janela da camada em qualquer fuso de navegador", () => {
 
         const url = vi
           .mocked(fetch)
-          .mock.calls.map(([alvo]) => String(alvo))
-          .find((alvo) => alvo.includes("datas-dos-negocios"));
+          .mock.calls.map(([target]) => String(target))
+          .find((target) => target.includes("datas-dos-negocios"));
         expect(url).toContain("de=2026-03-08");
         expect(url).toContain("ate=2026-03-14");
       } finally {
         cleanup();
-        process.env.TZ = anterior;
+        process.env.TZ = previous;
       }
     },
   );

@@ -20,7 +20,7 @@ function stubMatchMedia(prefersDark: boolean) {
 
 let ThemeProvider: typeof ThemeProviderType;
 let ThemeToggle: typeof ThemeToggleType;
-let ARVORE: React.ReactElement;
+let TREE: React.ReactElement;
 
 beforeEach(async () => {
   window.localStorage.clear();
@@ -28,7 +28,7 @@ beforeEach(async () => {
   vi.resetModules();
   ({ ThemeProvider } = await import("@/lib/theme"));
   ({ ThemeToggle } = await import("@/components/theme/theme-toggle"));
-  ARVORE = (
+  TREE = (
     <ThemeProvider>
       <ThemeToggle />
     </ThemeProvider>
@@ -40,55 +40,53 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** O que o servidor Node (sem `window`) produz — `renderToStaticMarkup` nunca roda efeito. */
-function renderizarComoServidor(): string {
-  const janelaReal = globalThis.window;
+function renderAsServer(): string {
+  const windowReal = globalThis.window;
   // @ts-expect-error — apagar de propósito para `typeof window === "undefined"` ser verdade.
   delete globalThis.window;
   try {
-    return renderToStaticMarkup(ARVORE);
+    return renderToStaticMarkup(TREE);
   } finally {
-    globalThis.window = janelaReal;
+    globalThis.window = windowReal;
   }
 }
 
-/** O que a PRIMEIRA renderização do cliente produz — mesma chamada, `window` de verdade. */
-function renderizarComoPrimeiraPassadaDoCliente(): string {
-  return renderToStaticMarkup(ARVORE);
+function renderAsFirstPreviousOfCustomer(): string {
+  return renderToStaticMarkup(TREE);
 }
 
-describe("o tema não diverge entre o SSR e a primeira renderização do cliente", () => {
-  it("com tema salvo 'dark', a primeira passada do cliente bate com o servidor", () => {
+describe("Theme agrees between SSR and first client render", () => {
+  it("Saved dark theme matches server on first client render", () => {
     window.localStorage.setItem(CHAVE, "dark");
 
-    const doServidor = renderizarComoServidor();
-    const doCliente = renderizarComoPrimeiraPassadaDoCliente();
+    const ofServer = renderAsServer();
+    const ofCustomer = renderAsFirstPreviousOfCustomer();
 
-    expect(doServidor).toContain("Theme: system");
+    expect(ofServer).toContain("Theme: system");
     expect(
-      doCliente,
+      ofCustomer,
       "A primeira renderização do cliente leu o localStorage direto no " +
         "inicializador do useState, produzindo 'Tema: dark' — diferente do " +
         "que o servidor mandou ('Tema: system'). É o hydration mismatch.",
     ).toContain("Theme: system");
-    expect(doCliente).toBe(doServidor);
+    expect(ofCustomer).toBe(ofServer);
   }, 30_000);
 
-  it("com tema salvo 'light', a primeira passada do cliente também bate", () => {
+  it("Saved light theme also matches server on first client render", () => {
     window.localStorage.setItem(CHAVE, "light");
 
-    const doServidor = renderizarComoServidor();
-    const doCliente = renderizarComoPrimeiraPassadaDoCliente();
+    const ofServerLocal = renderAsServer();
+    const ofCustomerLocal = renderAsFirstPreviousOfCustomer();
 
-    expect(doCliente).toBe(doServidor);
+    expect(ofCustomerLocal).toBe(ofServerLocal);
   });
 
-  it("GUARDA DE VACUIDADE: depois do efeito, o tema real aparece", () => {
+  it("VACUITY GUARD: the actual theme appears after the effect", () => {
     window.localStorage.setItem(CHAVE, "dark");
     const container = document.createElement("div");
     document.body.appendChild(container);
     act(() => {
-      createRoot(container).render(ARVORE);
+      createRoot(container).render(TREE);
     });
     expect(container.innerHTML).toContain("Theme: dark");
   });

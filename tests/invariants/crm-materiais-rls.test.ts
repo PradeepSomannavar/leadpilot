@@ -11,17 +11,17 @@ import { BUCKET_DOS_MATERIAIS, TAMANHO_MAXIMO_DO_MATERIAL } from "@/lib/materiai
 
 import { countAs, lastLine, sql } from "./gov-helpers";
 
-const ORG_A = "c4a7e012-0000-4000-8000-00000000000a";
+const ORG = "c4a7e012-0000-4000-8000-00000000000a";
 const ORG_B = "c4a7e012-0000-4000-8000-00000000000b";
-const AGENTE_A = "c4a7e012-1111-4000-8000-00000000000a";
-const AGENTE_B = "c4a7e012-1111-4000-8000-00000000000b";
-const MATERIAL_A = "c4a7e012-2222-4000-8000-00000000000a";
+const AGENT = "c4a7e012-1111-4000-8000-00000000000a";
+const AGENT_B = "c4a7e012-1111-4000-8000-00000000000b";
+const MATERIAL = "c4a7e012-2222-4000-8000-00000000000a";
 const MATERIAL_B = "c4a7e012-2222-4000-8000-00000000000b";
-const ARQUIVO_A = `${ORG_A}/11111111-2222-4333-8444-55555555555a.pdf`;
-const ARQUIVO_B = `${ORG_B}/11111111-2222-4333-8444-55555555555b.pdf`;
+const FILE = `${ORG}/11111111-2222-4333-8444-55555555555a.pdf`;
+const FILE_B = `${ORG_B}/11111111-2222-4333-8444-55555555555b.pdf`;
 
-/** Erro esperado de uma escrita recusada: RLS (42501) ou privilégio negado. */
-function recusa(script: string): string {
+
+function refusal(script: string): string {
   try {
     sql(script);
   } catch (err) {
@@ -30,7 +30,7 @@ function recusa(script: string): string {
   throw new Error("a escrita deveria ter sido recusada, e passou");
 }
 
-function objetosVisiveis(userId: string): number | "negado" {
+function objectsVisible(userId: string): number | "negado" {
   try {
     return countAs(
       userId,
@@ -55,106 +55,106 @@ sql(`
   end $t$;
 
   insert into auth.users (id, email) values
-    ('${AGENTE_A}', 'materiais-agent-a@invariant.test'),
-    ('${AGENTE_B}', 'materiais-agent-b@invariant.test')
+    ('${AGENT}', 'materiais-agent-a@invariant.test'),
+    ('${AGENT_B}', 'materiais-agent-b@invariant.test')
     on conflict (id) do nothing;
 
   insert into public.organizations (id, slug, legal_name, display_name) values
-    ('${ORG_A}', 'materiais-inv-a', 'Materiais Invariant A', 'Materiais A'),
+    ('${ORG}', 'materiais-inv-a', 'Materiais Invariant A', 'Materiais A'),
     ('${ORG_B}', 'materiais-inv-b', 'Materiais Invariant B', 'Materiais B')
     on conflict (id) do nothing;
 
   insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-    ('${AGENTE_A}', '${ORG_A}', 'agent', now()),
-    ('${AGENTE_B}', '${ORG_B}', 'agent', now())
+    ('${AGENT}', '${ORG}', 'agent', now()),
+    ('${AGENT_B}', '${ORG_B}', 'agent', now())
     on conflict do nothing;
 
   insert into public.ai_agents (id, organization_id, name, system_prompt) values
-    ('${AGENTE_A}', '${ORG_A}', 'Agente do invariante A', 'oi'),
-    ('${AGENTE_B}', '${ORG_B}', 'Agente do invariante B', 'oi')
+    ('${AGENT}', '${ORG}', 'Agente do invariante A', 'oi'),
+    ('${AGENT_B}', '${ORG_B}', 'Agente do invariante B', 'oi')
     on conflict (id) do nothing;
 
   insert into public.crm_materiais
     (id, organization_id, nome, storage_path, mime, tamanho, quando_enviar, legenda)
   values
-    ('${MATERIAL_A}', '${ORG_A}', 'Catálogo A', '${ARQUIVO_A}', 'application/pdf', 1000, 'quando pedirem o catálogo', 'Segue o catálogo'),
-    ('${MATERIAL_B}', '${ORG_B}', 'Catálogo B', '${ARQUIVO_B}', 'application/pdf', 1000, 'quando pedirem o catálogo', 'Segue o catálogo')
+    ('${MATERIAL}', '${ORG}', 'Catálogo A', '${FILE}', 'application/pdf', 1000, 'quando pedirem o catálogo', 'Segue o catálogo'),
+    ('${MATERIAL_B}', '${ORG_B}', 'Catálogo B', '${FILE_B}', 'application/pdf', 1000, 'quando pedirem o catálogo', 'Segue o catálogo')
   on conflict (id) do nothing;
 
   insert into public.crm_materiais_do_agente (organization_id, agent_id, material_id) values
-    ('${ORG_A}', '${AGENTE_A}', '${MATERIAL_A}'),
-    ('${ORG_B}', '${AGENTE_B}', '${MATERIAL_B}')
+    ('${ORG}', '${AGENT}', '${MATERIAL}'),
+    ('${ORG_B}', '${AGENT_B}', '${MATERIAL_B}')
   on conflict do nothing;
 
   insert into storage.objects (bucket_id, name) values
-    ('${BUCKET_DOS_MATERIAIS}', '${ARQUIVO_A}'),
-    ('${BUCKET_DOS_MATERIAIS}', '${ARQUIVO_B}')
+    ('${BUCKET_DOS_MATERIAIS}', '${FILE}'),
+    ('${BUCKET_DOS_MATERIAIS}', '${FILE_B}')
   on conflict do nothing;
 `);
 
-describe("crm_materiais — a linha da organização, nas duas direções", () => {
-  it("o membro da org A lê o próprio material e a própria ligação (controle positivo)", () => {
-    expect(countAs(AGENTE_A, `select count(*) from public.crm_materiais where id = '${MATERIAL_A}';`)).toBe(1);
+describe("crm_materiais — the organization line, in both directions", () => {
+  it("member of org A reads the material and the link itself (positive control)", () => {
+    expect(countAs(AGENT, `select count(*) from public.crm_materiais where id = '${MATERIAL}';`)).toBe(1);
     expect(
       countAs(
-        AGENTE_A,
-        `select count(*) from public.crm_materiais_do_agente where material_id = '${MATERIAL_A}';`,
+        AGENT,
+        `select count(*) from public.crm_materiais_do_agente where material_id = '${MATERIAL}';`,
       ),
     ).toBe(1);
   });
 
-  it("o membro da org A lê ZERO material da org B — e vice-versa", () => {
-    expect(countAs(AGENTE_A, `select count(*) from public.crm_materiais where organization_id = '${ORG_B}';`)).toBe(0);
-    expect(countAs(AGENTE_B, `select count(*) from public.crm_materiais where organization_id = '${ORG_A}';`)).toBe(0);
+  it("member of org A reads ZERO material from org B — and vice versa", () => {
+    expect(countAs(AGENT, `select count(*) from public.crm_materiais where organization_id = '${ORG_B}';`)).toBe(0);
+    expect(countAs(AGENT_B, `select count(*) from public.crm_materiais where organization_id = '${ORG}';`)).toBe(0);
   });
 
-  it("a ligação agente↔material também não atravessa", () => {
+  it("the agent↔material connection also does not cross", () => {
     expect(
       countAs(
-        AGENTE_A,
+        AGENT,
         `select count(*) from public.crm_materiais_do_agente where organization_id = '${ORG_B}';`,
       ),
     ).toBe(0);
     expect(
       countAs(
-        AGENTE_B,
-        `select count(*) from public.crm_materiais_do_agente where organization_id = '${ORG_A}';`,
+        AGENT_B,
+        `select count(*) from public.crm_materiais_do_agente where organization_id = '${ORG}';`,
       ),
     ).toBe(0);
   });
 
-  it("membro não ESCREVE: o cadastro é do servidor, não do PostgREST", () => {
-    const erro = recusa(`
+  it("member does not WRITE: the registration belongs to the server, not PostgREST", () => {
+    const error = refusal(`
       set role authenticated;
-      select set_config('request.jwt.claims', '{"sub":"${AGENTE_A}"}', false);
+      select set_config('request.jwt.claims', '{"sub":"${AGENT}"}', false);
       insert into public.crm_materiais (organization_id, nome, storage_path, mime, tamanho)
-        values ('${ORG_A}', 'Forjado', '${ORG_A}/forjado.pdf', 'application/pdf', 10);
+        values ('${ORG}', 'Forjado', '${ORG}/forjado.pdf', 'application/pdf', 10);
     `);
-    expect(erro).toMatch(/permission denied|row-level security/i);
+    expect(error).toMatch(/permission denied|row-level security/i);
   });
 });
 
-describe("storage — o arquivo só sai pela porta do servidor", () => {
-  it(`o bucket ${BUCKET_DOS_MATERIAIS} existe PRIVADO, com o teto e a allowlist do upload`, () => {
-    const linha = lastLine(
+describe("storage — the file only goes out through the server port", () => {
+  it(`bucket ${BUCKET_DOS_MATERIAIS} exists PRIVATE, with the upload ceiling and allowlist`, () => {
+    const row = lastLine(
       sql(`select public::text || '|' || file_size_limit::text
              from storage.buckets where id = '${BUCKET_DOS_MATERIAIS}';`),
     );
-    expect(linha).toBe(`false|${TAMANHO_MAXIMO_DO_MATERIAL}`);
+    expect(row).toBe(`false|${TAMANHO_MAXIMO_DO_MATERIAL}`);
 
-    const tipos = new Set(
+    const types = new Set(
       lastLine(
         sql(`select coalesce(array_to_string(allowed_mime_types, ','), 'NULO')
                from storage.buckets where id = '${BUCKET_DOS_MATERIAIS}';`),
       ).split(","),
     );
-    // O que o upload do Inbox aceita tem de poder ser cadastrado como material:
-    // duas listas divergentes fariam a tela aceitar o que o bucket recusa.
-    for (const mime of DOCUMENT_MIMES) expect(tipos.has(mime), `bucket sem ${mime}`).toBe(true);
-    for (const imagem of ["image/jpeg", "image/png"]) expect(tipos.has(imagem)).toBe(true);
+
+
+    for (const mime of DOCUMENT_MIMES) expect(types.has(mime), `bucket sem ${mime}`).toBe(true);
+    for (const image of ["image/jpeg", "image/png"]) expect(types.has(image)).toBe(true);
   });
 
-  it("NENHUMA policy de storage.objects nomeia o bucket — só o service_role lê e grava", () => {
+  it("NO storage.objects policy names the bucket — only the service_role reads and writes", () => {
     const policies = lastLine(
       sql(`select coalesce(string_agg(policyname, ',' order by policyname), 'NENHUMA')
              from pg_policies
@@ -164,50 +164,50 @@ describe("storage — o arquivo só sai pela porta do servidor", () => {
     expect(policies).toBe("NENHUMA");
   });
 
-  it("o membro de NENHUMA organização alcança os objetos direto (zero pelo cliente)", () => {
-    // Nenhuma das duas respostas pode ser um número positivo: é isso que a
-    // asserção mede. O `negado` está explicado em `objetosVisiveis`.
-    expect([0, "negado"]).toContain(objetosVisiveis(AGENTE_A));
-    expect([0, "negado"]).toContain(objetosVisiveis(AGENTE_B));
+  it("member of NO organization reaches objects directly (zero by client)", () => {
+
+
+    expect([0, "negado"]).toContain(objectsVisible(AGENT));
+    expect([0, "negado"]).toContain(objectsVisible(AGENT_B));
   });
 
-  it("os dois arquivos existem (controle positivo do instrumento)", () => {
+  it("both files exist (positive instrument control)", () => {
     const total = lastLine(
       sql(`select count(*) from storage.objects where bucket_id = '${BUCKET_DOS_MATERIAIS}'
-             and name in ('${ARQUIVO_A}', '${ARQUIVO_B}');`),
+             and name in ('${FILE}', '${FILE_B}');`),
     );
     expect(Number(total)).toBe(2);
   });
 });
 
-describe("o banco prende o que o TypeScript também confere", () => {
-  it("storage_path de OUTRA organização é recusado pelo CHECK", () => {
-    const erro = recusa(`
+describe("the bank holds what TypeScript also checks", () => {
+  it("storage_path of ANOTHER organization is refused by CHECK", () => {
+    const error = refusal(`
       insert into public.crm_materiais (organization_id, nome, storage_path, mime, tamanho)
-        values ('${ORG_A}', 'Caminho alheio', '${ARQUIVO_B}', 'application/pdf', 10);
+        values ('${ORG}', 'Caminho alheio', '${FILE_B}', 'application/pdf', 10);
     `);
-    expect(erro).toMatch(/crm_materiais_caminho_da_organizacao|check constraint/i);
+    expect(error).toMatch(/crm_materiais_caminho_da_organizacao|check constraint/i);
     expect(
       lastLine(sql(`select count(*) from public.crm_materiais where nome = 'Caminho alheio';`)),
     ).toBe("0");
   });
 
-  it("ligar o agente da org A a um material da org B é recusado pelo gatilho", () => {
-    const erro = recusa(`
+  it("linking the agent from org A to a material from org B is rejected by the trigger", () => {
+    const error = refusal(`
       insert into public.crm_materiais_do_agente (organization_id, agent_id, material_id)
-        values ('${ORG_A}', '${AGENTE_A}', '${MATERIAL_B}');
+        values ('${ORG}', '${AGENT}', '${MATERIAL_B}');
     `);
-    expect(erro).toMatch(/não é da organização/);
+    expect(error).toMatch(/não é da organização/);
     expect(
       lastLine(
         sql(`select count(*) from public.crm_materiais_do_agente
-              where organization_id = '${ORG_A}' and material_id = '${MATERIAL_B}';`),
+              where organization_id = '${ORG}' and material_id = '${MATERIAL_B}';`),
       ),
     ).toBe("0");
   });
 
-  it("nenhuma tabela nova ficou sem RLS", () => {
-    const sem = lastLine(
+  it("no new table was left without RLS", () => {
+    const without = lastLine(
       sql(`select coalesce(string_agg(c.relname, ',' order by c.relname), 'NENHUMA')
              from pg_class c
              join pg_namespace n on n.oid = c.relnamespace
@@ -215,50 +215,50 @@ describe("o banco prende o que o TypeScript também confere", () => {
               and c.relname in ('crm_materiais', 'crm_materiais_do_agente')
               and c.relrowsecurity = false;`),
     );
-    expect(sem).toBe("NENHUMA");
+    expect(without).toBe("NENHUMA");
   });
 });
 
-describe("o preparo do envio só acha material da PRÓPRIA organização", () => {
+describe("the preparation of the shipment only finds material from the organization ITSELF", () => {
   const pool = new pg.Pool({
     connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
     max: 2,
   });
   afterAll(() => pool.end());
-  const CONVERSA_A = "c4a7e012-3333-4000-8000-00000000000a";
+  const CONVERSATION = "c4a7e012-3333-4000-8000-00000000000a";
 
-  it("a lista oferecida ao agente A não contém o material da org B", async () => {
-    const lista = await listarMateriaisDoAgente(pool, { tenantId: ORG_A, agentId: AGENTE_A, canal: "whatsapp" });
-    expect(lista.map((m) => m.id)).toEqual([MATERIAL_A]);
+  it("the list offered to agent A does not contain material from org B", async () => {
+    const list = await listarMateriaisDoAgente(pool, { tenantId: ORG, agentId: AGENT, canal: "whatsapp" });
+    expect(list.map((m) => m.id)).toEqual([MATERIAL]);
   });
 
   it.each([
-    ["no turno do agente A", AGENTE_A],
+    ["no turno do agente A", AGENT],
     ["por token, sem agente", null],
-  ])("id da org B pedido em nome da org A (%s): não achado, nada copiado", async (_caso, agentId) => {
-    const copiar = vi.fn(async () => true);
-    const r = await prepararMaterialDaEmpresa(pool, copiar, {
-      tenantId: ORG_A,
+  ])("id of org B requested on behalf of org A (%s): not found, nothing copied", async (caseValue, agentId) => {
+    const copy = vi.fn(async () => true);
+    const r = await prepararMaterialDaEmpresa(pool, copy, {
+      tenantId: ORG,
       agentId,
-      conversationId: CONVERSA_A,
+      conversationId: CONVERSATION,
       materialId: MATERIAL_B,
       canal: "whatsapp",
       clientePediu: true,
     });
     expect(r).toMatchObject({ ok: false, code: "material_nao_encontrado" });
-    expect(copiar).not.toHaveBeenCalled();
+    expect(copy).not.toHaveBeenCalled();
   });
 
-  it("controle positivo: o material da própria org sai para a pasta da conversa dela", async () => {
-    const copiar = vi.fn(async () => true);
-    const r = await prepararMaterialDaEmpresa(pool, copiar, {
-      tenantId: ORG_A,
-      agentId: AGENTE_A,
-      conversationId: CONVERSA_A,
-      materialId: MATERIAL_A,
+  it("positive control: the org's own material goes to its conversation folder", async () => {
+    const copy = vi.fn(async () => true);
+    const r = await prepararMaterialDaEmpresa(pool, copy, {
+      tenantId: ORG,
+      agentId: AGENT,
+      conversationId: CONVERSATION,
+      materialId: MATERIAL,
       canal: "whatsapp",
     });
-    expect(r).toMatchObject({ ok: true, material: { id: MATERIAL_A } });
-    expect(copiar).toHaveBeenCalledWith(ARQUIVO_A, expect.stringMatching(new RegExp(`^${ORG_A}/${CONVERSA_A}/material-`)));
+    expect(r).toMatchObject({ ok: true, material: { id: MATERIAL } });
+    expect(copy).toHaveBeenCalledWith(FILE, expect.stringMatching(new RegExp(`^${ORG}/${CONVERSATION}/material-`)));
   });
 });

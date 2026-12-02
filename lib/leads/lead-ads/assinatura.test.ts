@@ -9,79 +9,79 @@ import {
   idadeDoSinal,
 } from "./assinatura";
 
-const SEGREDO = "segredo-do-app-de-teste";
+const SECRET = "segredo-do-app-de-teste";
 
-function assinar(corpo: string, segredo = SEGREDO): string {
-  return `sha256=${createHmac("sha256", segredo).update(corpo, "utf8").digest("hex")}`;
+function subscribe(body: string, secret = SECRET): string {
+  return `sha256=${createHmac("sha256", secret).update(body, "utf8").digest("hex")}`;
 }
 
 describe("assinaturaDaMetaConfere", () => {
-  it("assinatura boa confere", () => {
-    const corpo = '{"object":"page"}';
-    expect(assinaturaDaMetaConfere(corpo, assinar(corpo), SEGREDO)).toBeNull();
+  it("valid signature matches", () => {
+    const body = '{"object":"page"}';
+    expect(assinaturaDaMetaConfere(body, subscribe(body), SECRET)).toBeNull();
   });
 
-  it("cabeçalho ausente, valor sem prefixo, HEX de tamanho errado e segredo ausente têm nomes distintos", () => {
-    const corpo = '{"object":"page"}';
-    expect(assinaturaDaMetaConfere(corpo, null, SEGREDO)).toBe("assinatura_ausente");
-    expect(assinaturaDaMetaConfere(corpo, "", SEGREDO)).toBe("assinatura_ausente");
-    // Sem o segredo não há como conferir: recusar é a única resposta honesta.
-    expect(assinaturaDaMetaConfere(corpo, assinar(corpo), null)).toBe("segredo_ausente");
-    expect(assinaturaDaMetaConfere(corpo, "sha256=abc", SEGREDO)).toBe("assinatura_invalida");
-    expect(assinaturaDaMetaConfere(corpo, "sha1=deadbeef", SEGREDO)).toBe("assinatura_invalida");
+  it("missing header, unprefixed value, wrong HEX length and missing secret have distinct names", () => {
+    const body = '{"object":"page"}';
+    expect(assinaturaDaMetaConfere(body, null, SECRET)).toBe("assinatura_ausente");
+    expect(assinaturaDaMetaConfere(body, "", SECRET)).toBe("assinatura_ausente");
+
+    expect(assinaturaDaMetaConfere(body, subscribe(body), null)).toBe("segredo_ausente");
+    expect(assinaturaDaMetaConfere(body, "sha256=abc", SECRET)).toBe("assinatura_invalida");
+    expect(assinaturaDaMetaConfere(body, "sha1=deadbeef", SECRET)).toBe("assinatura_invalida");
   });
 
-  it("corpo alterado depois da assinatura não confere — a HMAC cobre o corpo CRU", () => {
+  it("body changed after signing fails: HMAC covers RAW body", () => {
     const original = '{"object":"page","n":1}';
-    expect(assinaturaDaMetaConfere('{"object":"page","n":2}', assinar(original), SEGREDO)).toBe(
+    expect(assinaturaDaMetaConfere('{"object":"page","n":2}', subscribe(original), SECRET)).toBe(
       "assinatura_invalida",
     );
   });
 
-  it("assinatura de outro segredo não confere", () => {
-    const corpo = '{"object":"page"}';
-    expect(assinaturaDaMetaConfere(corpo, assinar(corpo, "outro"), SEGREDO)).toBe("assinatura_invalida");
+  it("signature using another secret fails", () => {
+    const body = '{"object":"page"}';
+    expect(assinaturaDaMetaConfere(body, subscribe(body, "outro"), SECRET)).toBe("assinatura_invalida");
   });
 
-  it("aceita o nome do cabeçalho em caixa alta, como o HTTP entrega", () => {
+  it("accepts uppercase header name as HTTP provides", () => {
     expect(CABECALHO_DA_ASSINATURA_DA_META).toBe("x-hub-signature-256");
   });
 });
 
-describe("idadeDoSinal — carimbo, e não porteiro", () => {
-  const agora = new Date("2026-11-01T12:00:00.000Z");
-  const agoraEmSegundos = Math.floor(agora.getTime() / 1000);
+describe("idadeDoSinal — timestamp, not gatekeeper", () => {
+  const now = new Date("2026-11-01T12:00:00.000Z");
+  const nowInSeconds = Math.floor(now.getTime() / 1000);
 
-  it("sinal do agora: idade zero, não atrasado", () => {
-    expect(idadeDoSinal(agoraEmSegundos, agora)).toEqual({ segundos: 0, atrasada: false });
+  it("current signal: zero age, not delayed", () => {
+    expect(idadeDoSinal(nowInSeconds, now)).toEqual({ segundos: 0, atrasada: false });
   });
 
-  it("sinal um pouco atrás (fila, retry imediato) ainda não conta como atrasado", () => {
-    expect(idadeDoSinal(agoraEmSegundos - 120, agora)).toEqual({ segundos: 120, atrasada: false });
+  it("slightly old signal (queue, immediate retry) is not delayed", () => {
+    expect(idadeDoSinal(nowInSeconds - 120, now)).toEqual({ segundos: 120, atrasada: false });
   });
 
-  it("sinal de duas horas atrás é MARCADO — e não recusado", () => {
-    // O ponto da fatia: este sinal ENTRA. Recusar perdia o lead, porque a
-    // plataforma reentrega por horas e a próxima tentativa levaria o mesmo 401.
-    const idade = idadeDoSinal(agoraEmSegundos - 7_200, agora);
-    expect(idade).toEqual({ segundos: 7_200, atrasada: true });
+  it("two-hour-old signal is MARKED, not rejected", () => {
+
+
+    const age = idadeDoSinal(nowInSeconds - 7_200, now);
+    expect(age).toEqual({ segundos: 7_200, atrasada: true });
   });
 
-  it("sinal datado no FUTURO também é anômalo, e é marcado", () => {
-    const idade = idadeDoSinal(agoraEmSegundos + 600, agora);
-    expect(idade.segundos).toBe(-600);
-    expect(idade.atrasada).toBe(true);
+  it("FUTURE-dated signal is anomalous and marked", () => {
+    const age = idadeDoSinal(nowInSeconds + 600, now);
+    expect(age.segundos).toBe(-600);
+    expect(age.atrasada).toBe(true);
   });
 
-  it("sem instante no corpo: idade desconhecida NÃO é recusa", () => {
-    for (const instante of [null, 0, -1, Number.NaN]) {
-      expect(idadeDoSinal(instante, agora)).toEqual({ segundos: null, atrasada: false });
+  it("missing body timestamp: unknown age is NOT rejection", () => {
+    for (const instant of [null, 0, -1, Number.NaN]) {
+      expect(idadeDoSinal(instant, now)).toEqual({ segundos: null, atrasada: false });
     }
   });
 
-  it("o limiar do carimbo é cinco minutos, e é uma constante — não configuração por fonte", () => {
+  it("timestamp threshold is five minutes and constant, not source configuration", () => {
     expect(ATRASO_QUE_CONTA_SEGUNDOS).toBe(300);
-    expect(idadeDoSinal(agoraEmSegundos - 300, agora).atrasada).toBe(false);
-    expect(idadeDoSinal(agoraEmSegundos - 301, agora).atrasada).toBe(true);
+    expect(idadeDoSinal(nowInSeconds - 300, now).atrasada).toBe(false);
+    expect(idadeDoSinal(nowInSeconds - 301, now).atrasada).toBe(true);
   });
 });

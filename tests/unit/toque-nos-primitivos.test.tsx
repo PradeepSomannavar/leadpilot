@@ -28,8 +28,8 @@ function classes(el: Element): string[] {
   return (el.getAttribute("class") ?? "").split(/\s+/);
 }
 
-describe("primitivos com alvo de dedo", () => {
-  it("o interruptor ganha uma área de 44 px só com ponteiro grosso", () => {
+describe("finger target primitives", () => {
+  it("the switch gains an area of 44 px with just a thick pointer", () => {
     render(<Switch aria-label="Turn on" />);
     const c = classes(screen.getByRole("switch", { name: "Turn on" }));
     expect(c).toEqual(
@@ -38,16 +38,16 @@ describe("primitivos com alvo de dedo", () => {
         "pointer-coarse:before:absolute",
         "pointer-coarse:before:-inset-3.5",
         "pointer-coarse:before:content-['']",
-        // Passo de 44 px entre interruptores empilhados: sem a margem, o
-        // `::before` do vizinho de baixo cobre a borda deste e ganha o toque.
+
+
         "pointer-coarse:my-3",
       ]),
     );
-    // O desenho continua o mesmo: 20 px de altura.
+
     expect(c).toContain("h-5");
   });
 
-  it("todo item de menu cresce para 44 px com o dedo", () => {
+  it("every menu item grows to 44 px with your finger", () => {
     render(
       <DropdownMenu open>
         <DropdownMenuTrigger>abrir</DropdownMenuTrigger>
@@ -63,16 +63,16 @@ describe("primitivos com alvo de dedo", () => {
         </DropdownMenuContent>
       </DropdownMenu>,
     );
-    const itens = [
+    const items = [
       screen.getByRole("menuitem", { name: "Sair" }),
       screen.getByRole("menuitemcheckbox", { name: "Marcado" }),
       screen.getByRole("menuitemradio", { name: "Opção" }),
       screen.getByRole("menuitem", { name: "Mais" }),
     ];
-    for (const item of itens) expect(classes(item), item.textContent ?? "").toContain("pointer-coarse:min-h-11");
+    for (const item of items) expect(classes(item), item.textContent ?? "").toContain("pointer-coarse:min-h-11");
   });
 
-  it("a opção do seletor cresce para 44 px com o dedo", () => {
+  it("selector option grows to 44 px with finger", () => {
     render(
       <Select open value="a">
         <SelectTrigger aria-label="Fuso">
@@ -86,7 +86,7 @@ describe("primitivos com alvo de dedo", () => {
     expect(classes(screen.getByRole("option", { name: "São Paulo" }))).toContain("pointer-coarse:min-h-11");
   });
 
-  it("o diálogo de confirmação rola por dentro em vez de sair da tela", () => {
+  it("the confirmation dialog scrolls inside instead of leaving the screen", () => {
     render(
       <AlertDialog open>
         <AlertDialogContent>
@@ -99,7 +99,7 @@ describe("primitivos com alvo de dedo", () => {
     );
   });
 
-  it("a fila de abas cresce com a aba abaixo de lg e fica h-9 no computador", () => {
+  it("the tab queue grows with the tab below lg and becomes h-9 on the computer", () => {
     render(
       <Tabs defaultValue="a">
         <TabsList>
@@ -110,7 +110,7 @@ describe("primitivos com alvo de dedo", () => {
     expect(classes(screen.getByRole("tablist"))).toEqual(expect.arrayContaining(["h-9", "max-lg:h-auto"]));
   });
 
-  it("a fila que transborda começa pela primeira aba: centraliza só quando cabe", () => {
+  it("the queue that overflows starts with the first flap: it is only centralized when it fits", () => {
     render(
       <Tabs defaultValue="a">
         <TabsList>
@@ -118,14 +118,14 @@ describe("primitivos com alvo de dedo", () => {
         </TabsList>
       </Tabs>,
     );
-    // `justify-center` com `overflow-x-auto` joga a primeira aba para fora da
-    // rolagem; a geometria é medida em tests/e2e/fotos-skills-e-peso-da-memoria-pela-tela.spec.ts.
+
+
     const c = classes(screen.getByRole("tablist"));
     expect(c).toEqual(expect.arrayContaining(["overflow-x-auto", "justify-center-safe"]));
     expect(c).not.toContain("justify-center");
   });
 
-  it("quem já passa h-auto continua h-auto também no computador", () => {
+  it("Those who already pass h-auto continue h-auto on the computer as well", () => {
     render(
       <Tabs defaultValue="a">
         <TabsList className="h-auto flex-wrap">

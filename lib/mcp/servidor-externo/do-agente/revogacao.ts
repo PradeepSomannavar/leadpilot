@@ -12,10 +12,10 @@ import type { OpcoesDeRede } from "./oauth";
 import { lerServidor, type ServidorDoAgenteComSegredo } from "./registro";
 
 export const LOTE_DE_REVOGACAO = 50;
-/** Orçamento da rodada: abaixo do `curl -m60` do scheduler. */
+
 export const ORCAMENTO_DA_RODADA_MS = 40_000;
-/** Prazo de cada chamada ao `revocation_endpoint` dentro da rodada. */
-const TIMEOUT_DA_REVOGACAO_MS = 5_000;
+
+const TIMEOUT_OF_REVOCATION_MS = 5_000;
 
 export interface ResultadoDaRodada {
   revogadas: number;
@@ -25,65 +25,65 @@ export interface ResultadoDaRodada {
 
 export async function revogarVencidas(
   supabase: SupabaseClient,
-  opcoes?: OpcoesDeRede & { lote?: number; orcamentoMs?: number },
+  options?: OpcoesDeRede & { lote?: number; orcamentoMs?: number },
 ): Promise<ResultadoDaRodada> {
-  const prazo = Date.now() + (opcoes?.orcamentoMs ?? ORCAMENTO_DA_RODADA_MS);
-  const rede: OpcoesDeRede = {
-    ...(opcoes?.fetch ? { fetch: opcoes.fetch } : {}),
-    timeoutMs: opcoes?.timeoutMs ?? TIMEOUT_DA_REVOGACAO_MS,
+  const deadline = Date.now() + (options?.orcamentoMs ?? ORCAMENTO_DA_RODADA_MS);
+  const network: OpcoesDeRede = {
+    ...(options?.fetch ? { fetch: options.fetch } : {}),
+    timeoutMs: options?.timeoutMs ?? TIMEOUT_OF_REVOCATION_MS,
   };
-  const agora = new Date().toISOString();
+  const now = new Date().toISOString();
   const { data, error } = await supabase
     .from("contato_mcp_credenciais")
     .select("id, organization_id, servidor_id, contact_id, contacts(is_anonymized)")
     .is("revogado_em", null)
-    .lte("revogar_apos", agora)
+    .lte("revogar_apos", now)
     .order("revogar_apos", { ascending: true })
-    .limit(opcoes?.lote ?? LOTE_DE_REVOGACAO);
+    .limit(options?.lote ?? LOTE_DE_REVOGACAO);
   if (error) throw new Error(error.message);
 
-  let revogadas = 0;
-  let apagadas = 0;
-  for (const linha of (data ?? []) as Array<Record<string, unknown>>) {
-    if (Date.now() >= prazo) break;
-    const organizationId = String(linha.organization_id);
-    const contatoId = linha.contact_id as string;
-    const servidor = await lerServidor(supabase, organizationId, String(linha.servidor_id));
-    const anonimizado = (linha.contacts as { is_anonymized?: boolean } | null)?.is_anonymized === true;
-    if (!servidor) {
-      await supabase.from("contato_mcp_credenciais").delete().eq("organization_id", organizationId).eq("id", String(linha.id));
-      apagadas += 1;
+  let revoked = 0;
+  let deleted = 0;
+  for (const row of (data ?? []) as Array<Record<string, unknown>>) {
+    if (Date.now() >= deadline) break;
+    const organizationId = String(row.organization_id);
+    const contactId = row.contact_id as string;
+    const server = await lerServidor(supabase, organizationId, String(row.servidor_id));
+    const anonymized = (row.contacts as { is_anonymized?: boolean } | null)?.is_anonymized === true;
+    if (!server) {
+      await supabase.from("contato_mcp_credenciais").delete().eq("organization_id", organizationId).eq("id", String(row.id));
+      deleted += 1;
       continue;
     }
-    const r = await revogarCredencialPorId(supabase, servidor, String(linha.id), {
-      ...rede,
-      ...(anonimizado ? { apagar: true } : {}),
+    const r = await revogarCredencialPorId(supabase, server, String(row.id), {
+      ...network,
+      ...(anonymized ? { apagar: true } : {}),
     });
     if (!r) continue;
-    if (anonimizado) apagadas += 1;
-    else revogadas += 1;
+    if (anonymized) deleted += 1;
+    else revoked += 1;
     void audit({
       action: "contact.mcp_acesso_revogado",
       organizationId,
       resourceType: "contact",
-      resourceId: contatoId,
+      resourceId: contactId,
       metadata: {
-        servidor_id: servidor.id,
-        motivo: anonimizado ? "lgpd_anonimizacao" : "encerramento_da_conversa",
+        servidor_id: server.id,
+        motivo: anonymized ? "lgpd_anonimizacao" : "encerramento_da_conversa",
         revogada_no_terceiro: r.revogadaNoTerceiro,
       },
     });
   }
 
-  const umDiaAtras = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const poda = await supabase
+  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const prune = await supabase
     .from("mcp_oauth_pedidos")
     .delete({ count: "exact" })
-    .lt("expira_em", umDiaAtras);
-  if (poda.error) {
-    logger.warn("poda dos pedidos de autorizacao MCP falhou", { error: poda.error.message });
+    .lt("expira_em", oneDayAgo);
+  if (prune.error) {
+    logger.warn("poda dos pedidos de autorizacao MCP falhou", { error: prune.error.message });
   }
-  return { revogadas, apagadas, pedidosPodados: poda.count ?? 0 };
+  return { revogadas: revoked, apagadas: deleted, pedidosPodados: prune.count ?? 0 };
 }
 
 /**
@@ -92,29 +92,29 @@ export async function revogarVencidas(
  */
 export async function revogarAcessosDoServidor(
   supabase: SupabaseClient,
-  servidor: ServidorDoAgenteComSegredo,
-  opcoes?: OpcoesDeRede,
+  server: ServidorDoAgenteComSegredo,
+  options?: OpcoesDeRede,
 ): Promise<number> {
-  await supabase.from("mcp_oauth_pedidos").delete().eq("organization_id", servidor.organizationId).eq("servidor_id", servidor.id);
+  await supabase.from("mcp_oauth_pedidos").delete().eq("organization_id", server.organizationId).eq("servidor_id", server.id);
   const { data } = await supabase
     .from("contato_mcp_credenciais")
     .select("id")
-    .eq("organization_id", servidor.organizationId)
-    .eq("servidor_id", servidor.id)
+    .eq("organization_id", server.organizationId)
+    .eq("servidor_id", server.id)
     .is("revogado_em", null);
-  let revogadas = 0;
-  for (const linha of (data ?? []) as Array<{ id: string }>) {
-    if (await revogarCredencialPorId(supabase, servidor, linha.id, { ...opcoes, apagar: true })) revogadas += 1;
+  let revoked = 0;
+  for (const row of (data ?? []) as Array<{ id: string }>) {
+    if (await revogarCredencialPorId(supabase, server, row.id, { ...options, apagar: true })) revoked += 1;
   }
-  return revogadas;
+  return revoked;
 }
 
-/** Antes de EXCLUIR o contato: revoga no terceiro os acessos vivos dele. */
+
 export async function revogarAcessosDoContato(
   supabase: SupabaseClient,
   organizationId: string,
   contactId: string,
-  opcoes?: OpcoesDeRede,
+  options?: OpcoesDeRede,
 ): Promise<number> {
   const { data } = await supabase
     .from("contato_mcp_credenciais")
@@ -122,24 +122,24 @@ export async function revogarAcessosDoContato(
     .eq("organization_id", organizationId)
     .eq("contact_id", contactId)
     .is("revogado_em", null);
-  let revogadas = 0;
-  for (const linha of (data ?? []) as Array<{ id: string; servidor_id: string }>) {
-    const servidor = await lerServidor(supabase, organizationId, linha.servidor_id);
-    if (!servidor) continue;
-    const r = await revogarCredencialPorId(supabase, servidor, linha.id, {
-      timeoutMs: TIMEOUT_DA_REVOGACAO_MS,
-      ...opcoes,
+  let revoked = 0;
+  for (const row of (data ?? []) as Array<{ id: string; servidor_id: string }>) {
+    const server = await lerServidor(supabase, organizationId, row.servidor_id);
+    if (!server) continue;
+    const r = await revogarCredencialPorId(supabase, server, row.id, {
+      timeoutMs: TIMEOUT_OF_REVOCATION_MS,
+      ...options,
       apagar: true,
     });
     if (!r) continue;
-    revogadas += 1;
+    revoked += 1;
     void audit({
       action: "contact.mcp_acesso_revogado",
       organizationId,
       resourceType: "contact",
       resourceId: contactId,
-      metadata: { servidor_id: servidor.id, motivo: "exclusao_do_contato", revogada_no_terceiro: r.revogadaNoTerceiro },
+      metadata: { servidor_id: server.id, motivo: "exclusao_do_contato", revogada_no_terceiro: r.revogadaNoTerceiro },
     });
   }
-  return revogadas;
+  return revoked;
 }

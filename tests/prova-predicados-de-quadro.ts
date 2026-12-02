@@ -9,7 +9,7 @@ const env = carregarEnvLocal();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
-const PIPELINE_VIVO = "48c02b4a-0ca1-4bca-8ef0-206b6d240d23";
+const PIPELINE_ALIVE = "48c02b4a-0ca1-4bca-8ef0-206b6d240d23";
 const RUN = randomUUID().slice(0, 6);
 
 const PREDICADOS: { nome: string; f: (s: string) => boolean }[] = [
@@ -37,7 +37,7 @@ async function main(): Promise<void> {
   const { data: leads } = await admin
     .from("crm_leads")
     .select("id,title")
-    .eq("pipeline_id", PIPELINE_VIVO)
+    .eq("pipeline_id", PIPELINE_ALIVE)
     .order("id")
     .limit(1);
   const lead = (leads ?? [])[0] as { id: string; title: string };
@@ -51,20 +51,20 @@ async function main(): Promise<void> {
     ws.on("framereceived", (f) => quadros.push(String(f.payload)));
   });
   await login(page, "manager");
-  await page.goto(`${BASE}/app/pipelines/${PIPELINE_VIVO}`);
+  await page.goto(`${BASE}/app/pipelines/${PIPELINE_ALIVE}`);
   await page.waitForTimeout(5000);
-  const marca = `PRED${RUN}`;
-  await admin.from("crm_leads").update({ title: `${lead.title} ${marca}` }).eq("id", lead.id);
+  const brand = `PRED${RUN}`;
+  await admin.from("crm_leads").update({ title: `${lead.title} ${brand}` }).eq("id", lead.id);
   await page.waitForTimeout(7000);
   await admin.from("crm_leads").update({ title: lead.title }).eq("id", lead.id);
   await browser.close();
 
-  const entregaVerdadeira = quadros.filter((q) => q.includes(marca));
-  const recibos = quadros.filter((q) => /phx_reply/.test(q) && /postgres_changes/.test(q));
+  const deliveryTrue = quadros.filter((q) => q.includes(brand));
+  const receipts = quadros.filter((q) => /phx_reply/.test(q) && /postgres_changes/.test(q));
 
   console.info(`\n  quadros observados: ${quadros.length} · entregas de verdade (com a marca): ` +
-    `${entregaVerdadeira.length} · recibos de inscrição: ${recibos.length}`);
-  if (entregaVerdadeira.length === 0 || recibos.length === 0) {
+    `${deliveryTrue.length} · recibos de inscrição: ${receipts.length}`);
+  if (deliveryTrue.length === 0 || receipts.length === 0) {
     console.info(
       "\n==> SEM OS DOIS TIPOS DE QUADRO ESTA SESSÃO NÃO JULGA NADA. Um predicado só se prova\n" +
         "    errado onde ele tem chance de errar: sem recibo não se pega falso positivo, sem\n" +
@@ -75,11 +75,11 @@ async function main(): Promise<void> {
 
   console.info(`\n  ${"predicado".padEnd(20)} ${"acerta a ENTREGA".padEnd(18)} confunde RECIBO`);
   for (const p of PREDICADOS) {
-    const pegouEntrega = entregaVerdadeira.every((q) => p.f(q));
-    const pegouRecibo = recibos.some((q) => p.f(q));
+    const caughtDelivery = deliveryTrue.every((q) => p.f(q));
+    const caughtReceipt = receipts.some((q) => p.f(q));
     console.info(
-      `  ${p.nome.padEnd(20)} ${(pegouEntrega ? "sim" : "NÃO (falso neg.)").padEnd(18)} ` +
-        `${pegouRecibo ? "SIM (falso pos.)" : "não"}`,
+      `  ${p.nome.padEnd(20)} ${(caughtDelivery ? "sim" : "NÃO (falso neg.)").padEnd(18)} ` +
+        `${caughtReceipt ? "SIM (falso pos.)" : "não"}`,
     );
   }
   process.exit(0);

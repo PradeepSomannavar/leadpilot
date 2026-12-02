@@ -9,54 +9,54 @@ const EDITORES = [
   "components/kanban/LeadFieldsForm.tsx",
 ];
 
-function fonte(arquivo: string): string {
-  return readFileSync(join(process.cwd(), arquivo), "utf8");
+function source(file: string): string {
+  return readFileSync(join(process.cwd(), file), "utf8");
 }
 
-describe("o filtro vive no renderizador único", () => {
-  it("CustomFieldsEditor decide visibilidade com camposVisiveis, sobre a lista inteira", () => {
-    const texto = fonte("components/contacts/CustomFieldsEditor.tsx");
-    expect(texto, "CustomFieldsEditor não chama camposVisiveis").toMatch(/camposVisiveis\(/);
-    expect(texto, "o filtro precisa olhar o valor atual, não uma lista fixa").toMatch(
+describe("the filter lives in the single renderer", () => {
+  it("CustomFieldsEditor decides visibility with Visible fields, over the entire list", () => {
+    const text = source("components/contacts/CustomFieldsEditor.tsx");
+    expect(text, "CustomFieldsEditor não chama camposVisiveis").toMatch(/camposVisiveis\(/);
+    expect(text, "o filtro precisa olhar o valor atual, não uma lista fixa").toMatch(
       /camposVisiveis\(fields,\s*value\)/,
     );
   });
 
-  for (const arquivo of EDITORES) {
-    it(`${arquivo} renderiza pelo CustomFieldsEditor`, () => {
-      const texto = fonte(arquivo);
-      expect(texto, `${arquivo} não importa o CustomFieldsEditor`).toMatch(
+  for (const file of EDITORES) {
+    it(`${file} renders by CustomFieldsEditor`, () => {
+      const text = source(file);
+      expect(text, `${file} não importa o CustomFieldsEditor`).toMatch(
         /from "@\/components\/contacts\/CustomFieldsEditor"/,
       );
-      // Nenhum ponto pode mapear as definições por conta própria.
-      expect(texto, `${arquivo} mapeia fieldDefs sem passar pelo filtro`).not.toMatch(
+
+      expect(text, `${file} mapeia fieldDefs sem passar pelo filtro`).not.toMatch(
         /fieldDefs\.map\(|customFieldDefs\.map\(|fields\.map\(/,
       );
     });
   }
 
-  it("LeadDossier renderiza os campos do lead pelo LeadFieldsForm", () => {
-    const texto = fonte("components/kanban/LeadDossier.tsx");
-    expect(texto).toMatch(/<LeadFieldsForm\b/);
-    expect(texto).not.toMatch(/fieldDefs\.map\(/);
+  it("LeadDossier renders lead fields via LeadFieldsForm", () => {
+    const text = source("components/kanban/LeadDossier.tsx");
+    expect(text).toMatch(/<LeadFieldsForm\b/);
+    expect(text).not.toMatch(/fieldDefs\.map\(/);
   });
 });
 
-describe("o valor escondido segue dentro do estado de cada editor", () => {
-  const CASOS: Array<{ arquivo: string; valor: RegExp }> = [
+describe("the hidden value remains within the state of each editor", () => {
+  const CASES: Array<{ arquivo: string; valor: RegExp }> = [
     { arquivo: "components/contacts/EditContactDialog.tsx", valor: /value=\{customFields/ },
     { arquivo: "components/inbox/CRMSidePanel.tsx", valor: /value=\{customFields/ },
     { arquivo: "components/kanban/LeadFieldsForm.tsx", valor: /value=\{customFields/ },
   ];
 
-  for (const caso of CASOS) {
-    it(`${caso.arquivo} entrega o objeto de valores inteiro`, () => {
-      expect(fonte(caso.arquivo)).toMatch(caso.valor);
+  for (const caseValue of CASES) {
+    it(`${caseValue.arquivo} delivers the entire values object`, () => {
+      expect(source(caseValue.arquivo)).toMatch(caseValue.valor);
     });
   }
 
-  it("a ficha do contato grava o custom_fields completo — o campo oculto viaja no PATCH", () => {
-    const texto = fonte("components/contacts/EditContactDialog.tsx");
-    expect(texto).toMatch(/payload\.custom_fields\s*=\s*values\.custom_fields/);
+  it("the contact record records the complete custom_fields — the hidden field travels in the PATCH", () => {
+    const text = source("components/contacts/EditContactDialog.tsx");
+    expect(text).toMatch(/payload\.custom_fields\s*=\s*values\.custom_fields/);
   });
 });

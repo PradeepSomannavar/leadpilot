@@ -2,26 +2,26 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 
-interface Chamada {
+interface Call {
   tabela: string;
   metodo: string;
   args: unknown[];
 }
 
-function fakeSupabase(contatosEncontrados: Array<{ id: string }>) {
-  const chamadas: Chamada[] = [];
+function fakeSupabase(contactsFound: Array<{ id: string }>) {
+  const calls: Call[] = [];
   const client = {
-    from: (tabela: string) => {
+    from: (table: string) => {
       const proxy: Record<string, unknown> = new Proxy(
         {},
         {
-          get(_t, prop) {
+          get(t, prop) {
             if (prop === "then") {
               return (ok: (v: unknown) => unknown) =>
-                ok({ data: tabela === "contacts" ? contatosEncontrados : [], error: null });
+                ok({ data: table === "contacts" ? contactsFound : [], error: null });
             }
             return (...args: unknown[]) => {
-              chamadas.push({ tabela, metodo: String(prop), args });
+              calls.push({ tabela: table, metodo: String(prop), args });
               return proxy;
             };
           },
@@ -30,7 +30,7 @@ function fakeSupabase(contatosEncontrados: Array<{ id: string }>) {
       return proxy;
     },
   };
-  return { client: client as never, chamadas };
+  return { client: client as never, chamadas: calls };
 }
 
 const ctx = {
@@ -39,24 +39,24 @@ const ctx = {
   actor: { type: "user" as const, id: "user-1" },
 } as never;
 
-async function buscar(search: string, contatos: Array<{ id: string }> = []) {
-  const { client, chamadas } = fakeSupabase(contatos);
+async function searchLocal(search: string, contacts: Array<{ id: string }> = []) {
+  const { client, chamadas: calls } = fakeSupabase(contacts);
   await listConversationsHandler(client, ctx, { limit: 50, search } as never);
-  return chamadas;
+  return calls;
 }
 
-/** Todos os argumentos de string entregues a um método, numa tabela. */
-const args = (c: Chamada[], tabela: string, metodo: string) =>
-  c.filter((x) => x.tabela === tabela && x.metodo === metodo).flatMap((x) => x.args).join(" | ");
+
+const args = (c: Call[], table: string, metodo: string) =>
+  c.filter((x) => x.tabela === table && x.metodo === metodo).flatMap((x) => x.args).join(" | ");
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("busca do inbox — o contato entra no predicado", () => {
-  it("⭐ o nome do cliente encontra a conversa, mesmo sem aparecer em mensagem nenhuma", async () => {
-    const c = await buscar("Maria", [{ id: "contato-maria" }]);
+describe("inbox search — the contact enters the predicate", () => {
+  it("⭐ the customer's name finds the conversation, even without appearing in any message", async () => {
+    const c = await searchLocal("Maria", [{ id: "contato-maria" }]);
 
-    const nomes = args(c, "contacts", "or");
-    expect(nomes, "nenhuma consulta em contacts: a busca segue cega ao nome").toContain(
+    const names = args(c, "contacts", "or");
+    expect(names, "nenhuma consulta em contacts: a busca segue cega ao nome").toContain(
       "busca_sem_acento",
     );
     expect(
@@ -68,80 +68,80 @@ describe("busca do inbox — o contato entra no predicado", () => {
       "consulta em contacts sem teto: a lista de ids viaja na URL e uma busca por 'a' estoura a requisição",
     ).toBe(true);
 
-    // 2ª metade: os ids achados entram no predicado da lista, SEM perder o
-    // casamento por conteúdo — quem busca um trecho de mensagem continua achando.
-    const filtro = args(c, "conversations", "or");
-    expect(filtro, "os ids do contato não chegaram ao predicado da lista").toContain(
+
+
+    const filter = args(c, "conversations", "or");
+    expect(filter, "os ids do contato não chegaram ao predicado da lista").toContain(
       "contato-maria",
     );
-    expect(filtro, "a busca por conteúdo foi perdida no caminho").toContain(
+    expect(filter, "a busca por conteúdo foi perdida no caminho").toContain(
       "last_message_preview",
     );
   });
 
-  it("⭐ contato anonimizado não volta a ser encontrável pelo nome antigo", async () => {
-    // A anonimização é direito do titular. Se a busca voltasse a achá-lo pelo
-    // nome, o conserto criaria um vazamento onde não havia.
-    const c = await buscar("Maria", [{ id: "contato-maria" }]);
-    const filtros = c.filter((x) => x.tabela === "contacts");
-    const texto = JSON.stringify(filtros);
-    expect(texto, "a varredura de nome não exclui contato anonimizado").toContain(
+  it("⭐ anonymized contact can no longer be found by their old name", async () => {
+
+
+    const c = await searchLocal("Maria", [{ id: "contato-maria" }]);
+    const filters = c.filter((x) => x.tabela === "contacts");
+    const text = JSON.stringify(filters);
+    expect(text, "a varredura de nome não exclui contato anonimizado").toContain(
       "is_anonymized",
     );
   });
 
-  it("telefone com dígitos suficientes também procura o número", async () => {
-    const c = await buscar("991234567", [{ id: "contato-tel" }]);
+  it("phone with enough digits also searches for the number", async () => {
+    const c = await searchLocal("991234567", [{ id: "contato-tel" }]);
     expect(args(c, "contacts", "or")).toContain("phone_number");
   });
 
-  it("termo curto de dígitos não vira busca de telefone", async () => {
-    // "12" casaria metade da base e devolveria a lista inteira embaralhada —
-    // pior que não achar, porque parece que a busca funcionou.
-    const c = await buscar("12", []);
+  it("short digit term does not turn into phone search", async () => {
+
+
+    const c = await searchLocal("12", []);
     expect(args(c, "contacts", "or")).not.toContain("phone_number");
   });
 
-  it("sem contato casado, a busca por conteúdo continua funcionando sozinha", async () => {
-    const c = await buscar("orçamento", []);
+  it("without married contact, the search for content continues to work alone", async () => {
+    const c = await searchLocal("orçamento", []);
     const conv = c.filter((x) => x.tabela === "conversations");
-    const texto = JSON.stringify(conv);
-    expect(texto).toContain("last_message_preview");
-    // Sem ids, um `contact_id.in.()` vazio viraria SQL inválido no PostgREST.
-    expect(texto, "montou um `in` vazio, que o PostgREST recusa").not.toContain("contact_id.in.()");
+    const text = JSON.stringify(conv);
+    expect(text).toContain("last_message_preview");
+
+    expect(text, "montou um `in` vazio, que o PostgREST recusa").not.toContain("contact_id.in.()");
   });
 
-  it("sem termo de busca, contatos só é consultado para excluir pessoais", async () => {
-    const { client, chamadas } = fakeSupabase([]);
+  it("no search term, contacts are only consulted to exclude personal", async () => {
+    const { client, chamadas: calls } = fakeSupabase([]);
     await listConversationsHandler(client, ctx, { limit: 50 } as never);
-    const emContatos = chamadas.filter((x) => x.tabela === "contacts");
-    const texto = JSON.stringify(emContatos);
-    expect(texto, "busca por nome/telefone sem termo").not.toContain("display_name");
-    expect(texto, "busca por telefone sem termo").not.toContain("phone_number");
+    const inContacts = calls.filter((x) => x.tabela === "contacts");
+    const text = JSON.stringify(inContacts);
+    expect(text, "busca por nome/telefone sem termo").not.toContain("display_name");
+    expect(text, "busca por telefone sem termo").not.toContain("phone_number");
     expect(
-      args(chamadas, "contacts", "eq"),
+      args(calls, "contacts", "eq"),
       "exclusão sem filtro de organização — service role bypassa RLS",
     ).toContain("org-1");
-    expect(args(chamadas, "contacts", "eq")).toContain("is_personal");
+    expect(args(calls, "contacts", "eq")).toContain("is_personal");
     expect(
-      emContatos.some((x) => x.metodo === "limit"),
+      inContacts.some((x) => x.metodo === "limit"),
       "consulta de exclusão sem teto",
     ).toBe(true);
   });
 });
 
-describe("a tela promete o que a busca entrega", () => {
-  it("o campo não diz mais 'Buscar mensagens'", async () => {
+describe("the screen promises what the search delivers", () => {
+  it("the field no longer says 'Search messages'", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
-    const fonte = readFileSync(
+    const source = readFileSync(
       join(process.cwd(), "components/inbox/InboxFilters.tsx"),
       "utf8",
     );
-    // Controle positivo: a sonda tem de achar o placeholder onde ele está.
-    expect(fonte).toContain("placeholder=");
+
+    expect(source).toContain("placeholder=");
     expect(
-      /Buscar mensagens/.test(fonte),
+      /Buscar mensagens/.test(source),
       "o campo promete só mensagens enquanto a busca já cobre nome e telefone",
     ).toBe(false);
   });

@@ -1,4 +1,4 @@
-/** Os modelos APROVADOS do canal que um passo de fluxo consegue mandar sozinho. */
+
 import { slotKey } from "@/lib/channels/meta/build-components";
 import { renderTemplateBody } from "@/lib/channels/meta/render-template";
 import { isStatusSendable } from "@/lib/channels/meta/template-binding";
@@ -19,35 +19,35 @@ export interface ModeloAprovadoDoFluxo {
   id: string;
   name: string;
   language: string;
-  /** O texto que o cliente lê, para a pessoa escolher pelo conteúdo e não pelo nome técnico. */
+
   texto: string;
-  /** As variáveis, na ordem do modelo. Vazio = modelo sem variável. */
+
   variaveis: VariavelDoModelo[];
 }
 
 export interface VariavelDoModelo {
-  /** A chave que o passo usa no mapa (`"1"`, `"header:1"`). */
+
   chave: string;
-  /** Como aparece no modelo: `{{1}}`. */
+
   marcador: string;
-  /** O texto em volta, para a pessoa saber o que vai no lugar ("Hola", "!"). */
+
   antes: string;
   depois: string;
   noCabecalho: boolean;
 }
 
-export function modelosQueOFluxoEnvia(linhas: LinhaDeModeloDoCanal[]): ModeloAprovadoDoFluxo[] {
-  const saida: ModeloAprovadoDoFluxo[] = [];
-  for (const l of linhas) {
+export function modelosQueOFluxoEnvia(rows: LinhaDeModeloDoCanal[]): ModeloAprovadoDoFluxo[] {
+  const output: ModeloAprovadoDoFluxo[] = [];
+  for (const l of rows) {
     if (!isStatusSendable(l.status)) continue;
-    const contrato = deriveTemplateContract({
+    const contract = deriveTemplateContract({
       name: l.name,
       language: l.language,
       ...(l.parameter_format ? { parameter_format: l.parameter_format } : {}),
       components: l.components as never,
     });
-    if (contrato.slots.some((slot) => !variavelPreenchivelPeloFluxo(slot))) continue;
-    saida.push({
+    if (contract.slots.some((slot) => !variavelPreenchivelPeloFluxo(slot))) continue;
+    output.push({
       id: l.id,
       name: l.name,
       language: l.language,
@@ -56,7 +56,7 @@ export function modelosQueOFluxoEnvia(linhas: LinhaDeModeloDoCanal[]): ModeloApr
         language: l.language,
         ...(l.parameter_format ? { parameterFormat: l.parameter_format } : {}),
       }),
-      variaveis: contrato.slots.map((slot) => ({
+      variaveis: contract.slots.map((slot) => ({
         chave: slotKey(slot.address, slot.key),
         marcador: `{{${slot.key}}}`,
         antes: slot.contextBefore,
@@ -65,5 +65,5 @@ export function modelosQueOFluxoEnvia(linhas: LinhaDeModeloDoCanal[]): ModeloApr
       })),
     });
   }
-  return saida;
+  return output;
 }

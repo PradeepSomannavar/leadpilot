@@ -5,15 +5,11 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { chaveDosContatosRelacionados } from "@/hooks/leads/useContatosRelacionados";
 
-/**
- * O ESCRITOR do vínculo `crm_lead_links` com `target_kind='contact'` (#3083,
- * fatia 1) — o que faltava para a lista "Pessoas relacionadas" deixar de ser só …
- */
 export function useAdicionarParticipante(leadId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (entrada: { contact_id: string; papel?: string | null }) =>
-      apiClient.post<unknown>(`/api/v1/leads/${leadId}/contatos-relacionados`, entrada),
+    mutationFn: async (entry: { contact_id: string; papel?: string | null }) =>
+      apiClient.post<unknown>(`/api/v1/leads/${leadId}/contatos-relacionados`, entry),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: chaveDosContatosRelacionados(leadId) });
     },
@@ -21,56 +17,50 @@ export function useAdicionarParticipante(leadId: string) {
   });
 }
 
-/** O que a tela manda para ligar uma pessoa pelo número. */
 export interface EntradaPeloTelefone {
   telefone: string;
   nome?: string | null;
   papel?: string | null;
 }
 
-/** Quem foi ligado, e se o contato já existia (a mensagem da tela muda). */
 export interface ResultadoPeloTelefone {
   contact_id: string;
   jaExistia: boolean;
 }
 
-/**
- * LIGAR AO NEGÓCIO PELO TELEFONE (#3669, fatia 1) — duas rotas que já existem,
- * em ordem, e nenhuma regra nova.
- */
 export async function ligarPeloTelefone(
   leadId: string,
-  entrada: EntradaPeloTelefone,
+  entry: EntradaPeloTelefone,
   api: Pick<typeof apiClient, "post"> = apiClient,
 ): Promise<ResultadoPeloTelefone> {
   let contactId: string;
-  let jaExistia = false;
+  let alreadyExisted = false;
   try {
-    const criado = await api.post<{ data: { contact: { id: string } } }>("/api/v1/contacts", {
-      phone_number: entrada.telefone,
-      ...(entrada.nome ? { name: entrada.nome } : {}),
+    const created = await api.post<{ data: { contact: { id: string } } }>("/api/v1/contacts", {
+      phone_number: entry.telefone,
+      ...(entry.nome ? { name: entry.nome } : {}),
     });
-    contactId = criado.data.contact.id;
+    contactId = created.data.contact.id;
   } catch (err) {
-    const existente =
+    const existing =
       err instanceof ApiError && err.status === 409 && err.code === "contact_exists"
         ? err.details?.contact_id
         : undefined;
-    if (typeof existente !== "string") throw err;
-    contactId = existente;
-    jaExistia = true;
+    if (typeof existing !== "string") throw err;
+    contactId = existing;
+    alreadyExisted = true;
   }
   await api.post<unknown>(`/api/v1/leads/${leadId}/contatos-relacionados`, {
     contact_id: contactId,
-    papel: entrada.papel ?? null,
+    papel: entry.papel ?? null,
   });
-  return { contact_id: contactId, jaExistia };
+  return { contact_id: contactId, jaExistia: alreadyExisted };
 }
 
 export function useAdicionarPeloTelefone(leadId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (entrada: EntradaPeloTelefone) => ligarPeloTelefone(leadId, entrada),
+    mutationFn: (entry: EntradaPeloTelefone) => ligarPeloTelefone(leadId, entry),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: chaveDosContatosRelacionados(leadId) });
     },
@@ -78,7 +68,6 @@ export function useAdicionarPeloTelefone(leadId: string) {
   });
 }
 
-/** O alvo do DELETE viaja na query: DELETE com corpo não é portátil. */
 export function useRemoverParticipante(leadId: string) {
   const qc = useQueryClient();
   return useMutation({

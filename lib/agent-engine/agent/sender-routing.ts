@@ -3,12 +3,12 @@ import { senderRoutesSchema, telefoneDoRemetente } from "@/lib/ai/agents/sender-
 import { telefoneDoChatDaMensagem } from "@/lib/channels/telefone-da-mensagem";
 import type { LoadedRouter } from "./router-config";
 
-/** O telefone do chat que o canal gravou na entrada, ou `null`. */
+
 export function telefoneDoCanal(externalId: string | null | undefined): string | null {
   return telefoneDoRemetente(telefoneDoChatDaMensagem(externalId));
 }
 
-/** Identidade gravada pelo canal na entrada, nunca a ficha nem o texto/prompt. */
+
 export async function agentePorRemetente(
   db: Pick<pg.Pool, "query">,
   input: {

@@ -4,9 +4,9 @@ import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { montarBriefingDaPassagem } from "@/lib/escalacao/briefing-da-passagem";
 import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
 
-const inseridos: Array<{ tabela: string; linha: Record<string, unknown> }> = [];
-const atualizados: Array<{ tabela: string; valores: Record<string, unknown> }> = [];
-const abertoNaCentral: { valor: { id: string; body: string } | null } = { valor: null };
+const inserted: Array<{ tabela: string; linha: Record<string, unknown> }> = [];
+const updated: Array<{ tabela: string; valores: Record<string, unknown> }> = [];
+const openInCentral: { valor: { id: string; body: string } | null } = { valor: null };
 
 vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({
   avisarLeadDoCrm: vi.fn(async () => ({ avisado: true })),
@@ -24,16 +24,16 @@ vi.mock("@/lib/logger", () => ({
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(), isServiceRoleConfigured: () => false }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
-    const from = (tabela: string) => {
+    const from = (table: string) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const chain: any = {
         select: () => chain,
-        update: (valores: Record<string, unknown>) => {
-          atualizados.push({ tabela, valores });
+        update: (values: Record<string, unknown>) => {
+          updated.push({ tabela: table, valores: values });
           return chain;
         },
-        insert: (linha: Record<string, unknown>) => {
-          inseridos.push({ tabela, linha });
+        insert: (row: Record<string, unknown>) => {
+          inserted.push({ tabela: table, linha: row });
           return Promise.resolve({ data: null, error: null });
         },
         eq: () => chain,
@@ -41,10 +41,10 @@ vi.mock("@/lib/supabase/admin", () => ({
         order: () => chain,
         limit: () => chain,
         maybeSingle: () => {
-          if (tabela === "conversations") {
+          if (table === "conversations") {
             return Promise.resolve({
               data: {
-                id: CONVERSA,
+                id: CONVERSATION,
                 organization_id: ORG,
                 contact_id: LEAD,
                 last_handoff_at: null,
@@ -54,8 +54,8 @@ vi.mock("@/lib/supabase/admin", () => ({
               error: null,
             });
           }
-          if (tabela === "agent_inbox_items") {
-            return Promise.resolve({ data: abertoNaCentral.valor, error: null });
+          if (table === "agent_inbox_items") {
+            return Promise.resolve({ data: openInCentral.valor, error: null });
           }
           return Promise.resolve({ data: null, error: null });
         },
@@ -77,18 +77,18 @@ import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const LEAD = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
 
-function poolFalso() {
-  const chamadas: Array<{ sql: string; params: unknown[] }> = [];
+function poolFalse() {
+  const calls: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
-    chamadas.push({ sql, params });
+    calls.push({ sql, params });
     return { rows: [], rowCount: 0 };
   });
-  return { pool: { query } as never, chamadas };
+  return { pool: { query } as never, chamadas: calls };
 }
 
-function logFalso() {
+function logFalse() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 }
 
@@ -103,38 +103,38 @@ const BRIEFING = montarBriefingDaPassagem({
   motivo: { codigo: "requested_human" },
 });
 
-function passagemPadrao() {
+function handoffPattern() {
   return { origem: "pedido_explicito", motivoCodigo: "requested_human", briefing: BRIEFING } as const;
 }
 
-/** Só o statement que insere a linha da passagem. */
-function insertDaPassagem(chamadas: Array<{ sql: string; params: unknown[] }>) {
-  return chamadas.find((c) => c.sql.includes("insert into passagens_de_atendimento"));
+
+function insertOfHandoff(calls: Array<{ sql: string; params: unknown[] }>) {
+  return calls.find((c) => c.sql.includes("insert into passagens_de_atendimento"));
 }
 
-describe("o motor de conversa grava a passagem", () => {
-  it("toda passagem com origem declarada vira UMA linha", async () => {
-    const { pool, chamadas } = poolFalso();
-    const log = logFalso();
+describe("the conversation engine records the passage", () => {
+  it("every passage with a declared origin becomes ONE line", async () => {
+    const { pool, chamadas: calls } = poolFalse();
+    const log = logFalse();
 
     await performHumanHandoff(
       pool,
-      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSA },
+      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSATION },
       {
         reason: "requested_human",
         conversationSummary: BRIEFING.body,
-        passagem: passagemPadrao(),
+        passagem: handoffPattern(),
         avisoAoLead: { avisado: true },
         log: log as never,
       },
     );
 
-    const insert = insertDaPassagem(chamadas);
+    const insert = insertOfHandoff(calls);
     expect(insert, "passagem sem linha é passagem que ninguém consegue reconstruir").toBeDefined();
-    // As colunas viajam na ordem de `COLUNAS_DA_PASSAGEM`; o que importa aqui é
-    // que os fatos chegaram, não a posição de cada um.
+
+
     expect(insert?.params).toContain(ORG);
-    expect(insert?.params).toContain(CONVERSA);
+    expect(insert?.params).toContain(CONVERSATION);
     expect(insert?.params).toContain("pedido_explicito");
     expect(insert?.params).toContain("requested_human");
     expect(insert?.params).toContain("engine");
@@ -144,75 +144,75 @@ describe("o motor de conversa grava a passagem", () => {
     ).toBe(true);
   });
 
-  it("a fala LITERAL do cliente vai para a coluna dela, não só para o texto", async () => {
-    const { pool, chamadas } = poolFalso();
+  it("the client's LITERAL speech goes to her column, not just to the text", async () => {
+    const { pool, chamadas: calls } = poolFalse();
     await performHumanHandoff(
       pool,
-      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSA },
+      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSATION },
       {
         reason: "requested_human",
         conversationSummary: BRIEFING.body,
-        passagem: passagemPadrao(),
-        log: logFalso() as never,
+        passagem: handoffPattern(),
+        log: logFalse() as never,
       },
     );
-    const insert = insertDaPassagem(chamadas);
+    const insert = insertOfHandoff(calls);
     expect(insert?.params).toContain("dá pra mudar pra sexta?");
   });
 
-  it("o insert acontece DEPOIS de a trava do contato ser armada", async () => {
-    const { pool, chamadas } = poolFalso();
+  it("insertion takes place AFTER the contact lock is armed", async () => {
+    const { pool, chamadas: calls } = poolFalse();
     await performHumanHandoff(
       pool,
-      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSA },
+      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSATION },
       {
         reason: "requested_human",
         conversationSummary: BRIEFING.body,
-        passagem: passagemPadrao(),
-        log: logFalso() as never,
+        passagem: handoffPattern(),
+        log: logFalse() as never,
       },
     );
-    const iTrava = chamadas.findIndex((c) => c.sql.includes("set force_human = true"));
-    const iPassagem = chamadas.findIndex((c) =>
+    const iLock = calls.findIndex((c) => c.sql.includes("set force_human = true"));
+    const iHandoff = calls.findIndex((c) =>
       c.sql.includes("insert into passagens_de_atendimento"),
     );
-    expect(iTrava).toBeGreaterThanOrEqual(0);
-    expect(iPassagem).toBeGreaterThan(iTrava);
+    expect(iLock).toBeGreaterThanOrEqual(0);
+    expect(iHandoff).toBeGreaterThan(iLock);
   });
 
-  it("chamador sem `passagem` não grava linha — e ainda abre o aviso", async () => {
-    // GUARDA DE VACUIDADE do caso acima: se a linha nascesse sempre, o primeiro
-    // caso seria verde por construção e não mediria nada.
-    const { pool, chamadas } = poolFalso();
+  it("caller without `passagem` does not record line — and still opens notice", async () => {
+
+
+    const { pool, chamadas: calls } = poolFalse();
     await performHumanHandoff(
       pool,
-      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSA },
-      { reason: "requested_human", conversationSummary: "resumo", log: logFalso() as never },
+      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSATION },
+      { reason: "requested_human", conversationSummary: "resumo", log: logFalse() as never },
     );
-    expect(insertDaPassagem(chamadas)).toBeUndefined();
+    expect(insertOfHandoff(calls)).toBeUndefined();
     expect(
-      chamadas.some((c) => c.sql.includes("agent_inbox_items")),
+      calls.some((c) => c.sql.includes("agent_inbox_items")),
       "sem aviso, a passagem é invisível para o time",
     ).toBe(true);
   });
 });
 
-describe("o aviso da Central: adendo em vez de descarte", () => {
-  it("o statement do aviso ATUALIZA o item aberto em vez de só desistir", async () => {
-    const { pool, chamadas } = poolFalso();
+describe("the Central's warning: addendum instead of discard", () => {
+  it("the warning statement UPDATE the opened item instead of just giving up", async () => {
+    const { pool, chamadas: calls } = poolFalse();
     await performHumanHandoff(
       pool,
-      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSA },
+      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSATION },
       {
         reason: "requested_human",
         conversationSummary: BRIEFING.body,
-        passagem: passagemPadrao(),
-        log: logFalso() as never,
+        passagem: handoffPattern(),
+        log: logFalse() as never,
       },
     );
-    const aviso = chamadas.find((c) => c.sql.includes("agent_inbox_items"));
-    expect(aviso).toBeDefined();
-    const sql = (aviso?.sql ?? "").replace(/\s+/gu, " ");
+    const notice = calls.find((c) => c.sql.includes("agent_inbox_items"));
+    expect(notice).toBeDefined();
+    const sql = (notice?.sql ?? "").replace(/\s+/gu, " ");
     expect(
       sql,
       "sem o update, a segunda passagem da mesma conversa é descartada em silêncio",
@@ -220,165 +220,165 @@ describe("o aviso da Central: adendo em vez de descarte", () => {
     expect(sql).toContain("insert into agent_inbox_items");
   });
 
-  it("a chave do aviso é a CONVERSA, não o contato", async () => {
-    // Com `contact`, um cliente com duas conversas abertas rendia UM aviso só —
-    // e o destino da Central era o contato, não o lugar onde se responde.
-    const { pool, chamadas } = poolFalso();
+  it("the key to the warning is CONVERSATION, not contact", async () => {
+
+
+    const { pool, chamadas: calls } = poolFalse();
     await performHumanHandoff(
       pool,
-      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSA },
+      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSATION },
       {
         reason: "requested_human",
         conversationSummary: BRIEFING.body,
-        passagem: passagemPadrao(),
-        log: logFalso() as never,
+        passagem: handoffPattern(),
+        log: logFalse() as never,
       },
     );
-    const aviso = chamadas.find((c) => c.sql.includes("agent_inbox_items"));
-    const sql = (aviso?.sql ?? "").replace(/\s+/gu, " ");
+    const notice = calls.find((c) => c.sql.includes("agent_inbox_items"));
+    const sql = (notice?.sql ?? "").replace(/\s+/gu, " ");
     expect(sql).toContain("'conversation'");
     expect(sql).not.toContain("'contact'");
-    expect(aviso?.params, "o aviso aponta para a conversa").toContain(CONVERSA);
+    expect(notice?.params, "o aviso aponta para a conversa").toContain(CONVERSATION);
   });
 
-  it("o corpo do aviso é CURTO: motivo em português e nada da conversa", async () => {
-    const { pool, chamadas } = poolFalso();
+  it("the body of the notice is SHORT: reason in Portuguese and none of the conversation", async () => {
+    const { pool, chamadas: calls } = poolFalse();
     await performHumanHandoff(
       pool,
-      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSA },
+      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSATION },
       {
         reason: "requested_human",
         conversationSummary: BRIEFING.body,
-        passagem: passagemPadrao(),
+        passagem: handoffPattern(),
         avisoAoLead: { avisado: true },
-        log: logFalso() as never,
+        log: logFalse() as never,
       },
     );
-    const aviso = chamadas.find((c) => c.sql.includes("agent_inbox_items"));
-    const corpo = String(aviso?.params?.[2] ?? "");
-    expect(corpo).toContain("The client asked to speak with a person");
-    expect(corpo, "rótulo visível é contrato").toContain("HAS ALREADY been notified");
-    expect(corpo, "código de constraint não é texto para uma pessoa ler").not.toContain(
+    const notice = calls.find((c) => c.sql.includes("agent_inbox_items"));
+    const body = String(notice?.params?.[2] ?? "");
+    expect(body).toContain("The client asked to speak with a person");
+    expect(body, "rótulo visível é contrato").toContain("HAS ALREADY been notified");
+    expect(body, "código de constraint não é texto para uma pessoa ler").not.toContain(
       "requested_human",
     );
-    expect(corpo, "o conteúdo da conversa vazou para a Central").not.toContain("quer remarcar");
-    expect(corpo).toContain("Open the conversation to see the context.");
+    expect(body, "o conteúdo da conversa vazou para a Central").not.toContain("quer remarcar");
+    expect(body).toContain("Open the conversation to see the context.");
   });
 
-  it("aviso na fila NÃO afirma entrega — e tem frase própria", async () => {
-    const { pool, chamadas } = poolFalso();
+  it("notice in the queue does NOT state delivery — and has its own phrase", async () => {
+    const { pool, chamadas: calls } = poolFalse();
     await performHumanHandoff(
       pool,
-      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSA },
+      { tenantId: ORG, leadId: LEAD, conversationId: CONVERSATION },
       {
         reason: "requested_human",
         conversationSummary: BRIEFING.body,
-        passagem: passagemPadrao(),
+        passagem: handoffPattern(),
         avisoAoLead: {
           avisado: false,
           porque: "na_fila_canal_fora",
           motivoCodigo: "na_fila_canal_fora",
         },
-        log: logFalso() as never,
+        log: logFalse() as never,
       },
     );
-    const aviso = chamadas.find((c) => c.sql.includes("agent_inbox_items"));
-    const corpo = String(aviso?.params?.[2] ?? "");
-    expect(corpo).not.toContain("HAS ALREADY been notified");
-    expect(corpo).toContain("The alert stayed queued (the channel is down) — the client hasn't received it yet.");
+    const notice = calls.find((c) => c.sql.includes("agent_inbox_items"));
+    const body = String(notice?.params?.[2] ?? "");
+    expect(body).not.toContain("HAS ALREADY been notified");
+    expect(body).toContain("The alert stayed queued (the channel is down) — the client hasn't received it yet.");
   });
 });
 
-describe("o motor do CRM grava a passagem", () => {
+describe("the CRM engine records the passage", () => {
   beforeEach(() => {
-    inseridos.length = 0;
-    atualizados.length = 0;
-    abertoNaCentral.valor = null;
+    inserted.length = 0;
+    updated.length = 0;
+    openInCentral.valor = null;
   });
 
-  it("o segundo motor também vira linha — com `motor: crm` e a origem declarada", async () => {
+  it("the second engine also becomes a line — with `motor: crm` and the declared origin", async () => {
     const r = await triggerHandoff({
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       organizationId: ORG,
       reason: "low_sentiment",
       origem: "sentimento",
     });
 
     expect(r.triggered).toBe(true);
-    const linha = inseridos.find((i) => i.tabela === "passagens_de_atendimento");
-    expect(linha, "o motor do CRM abria o aviso sem resumo nenhum — e continua abrindo").toBeDefined();
-    expect(linha?.linha.motor).toBe("crm");
-    expect(linha?.linha.origem).toBe("sentimento");
-    expect(linha?.linha.motivo_codigo).toBe("low_sentiment");
-    expect(linha?.linha.cliente_avisado).toBe(true);
-    // A origem chega ao aviso: é ela que libera a guarda "a IA falou" quando a
-    // passagem vem de um agente externo via MCP (falas gravadas como `system`).
+    const row = inserted.find((i) => i.tabela === "passagens_de_atendimento");
+    expect(row, "o motor do CRM abria o aviso sem resumo nenhum — e continua abrindo").toBeDefined();
+    expect(row?.linha.motor).toBe("crm");
+    expect(row?.linha.origem).toBe("sentimento");
+    expect(row?.linha.motivo_codigo).toBe("low_sentiment");
+    expect(row?.linha.cliente_avisado).toBe(true);
+
+
     expect(vi.mocked(avisarLeadDoCrm)).toHaveBeenLastCalledWith(
       expect.anything(),
       expect.objectContaining({ origem: "sentimento" }),
     );
   });
 
-  it("o aviso deste motor também aponta para a CONVERSA", async () => {
+  it("This engine's warning also points to TALK", async () => {
     await triggerHandoff({
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       organizationId: ORG,
       reason: "low_sentiment",
       origem: "sentimento",
     });
-    const aviso = inseridos.find((i) => i.tabela === "agent_inbox_items");
-    expect(aviso?.linha.ref_kind).toBe("conversation");
-    expect(aviso?.linha.ref_id).toBe(CONVERSA);
-    expect(String(aviso?.linha.body)).toContain("The client showed irritation in the conversation");
-    expect(String(aviso?.linha.body), "código cru na tela de quem opera").not.toContain(
+    const notice = inserted.find((i) => i.tabela === "agent_inbox_items");
+    expect(notice?.linha.ref_kind).toBe("conversation");
+    expect(notice?.linha.ref_id).toBe(CONVERSATION);
+    expect(String(notice?.linha.body)).toContain("The client showed irritation in the conversation");
+    expect(String(notice?.linha.body), "código cru na tela de quem opera").not.toContain(
       "low_sentiment",
     );
   });
 
-  it("D11: irritação percebida pelo Jev é dita à equipe — no resumo e no aviso", async () => {
+  it("D11: Jev's perceived irritation is expressed to the team — in the summary and in the warning", async () => {
     await triggerHandoff({
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       organizationId: ORG,
       reason: "low_sentiment",
       origem: "sentimento",
       metadata: { sentiment_score: 0, sentiment_engine: "jev" },
     });
-    const passagem = inseridos.find((i) => i.tabela === "passagens_de_atendimento");
-    const aviso = inseridos.find((i) => i.tabela === "agent_inbox_items");
-    expect(String(passagem?.linha.body)).toContain("The client showed irritation in the conversation (detected by Jev)");
-    expect(String(aviso?.linha.body)).toContain("The client showed irritation in the conversation (detected by Jev)");
+    const handoff = inserted.find((i) => i.tabela === "passagens_de_atendimento");
+    const notice = inserted.find((i) => i.tabela === "agent_inbox_items");
+    expect(String(handoff?.linha.body)).toContain("The client showed irritation in the conversation (detected by Jev)");
+    expect(String(notice?.linha.body)).toContain("The client showed irritation in the conversation (detected by Jev)");
   });
 
-  it("D11: sem o Jev na medição, nenhuma marca (controle)", async () => {
+  it("D11: without Jev in the measurement, no mark (control)", async () => {
     await triggerHandoff({
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       organizationId: ORG,
       reason: "low_sentiment",
       origem: "sentimento",
       metadata: { sentiment_score: 0, sentiment_engine: "llm" },
     });
-    const aviso = inseridos.find((i) => i.tabela === "agent_inbox_items");
-    expect(String(aviso?.linha.body)).toContain("The client showed irritation in the conversation");
-    expect(String(aviso?.linha.body)).not.toContain("Jev");
+    const notice = inserted.find((i) => i.tabela === "agent_inbox_items");
+    expect(String(notice?.linha.body)).toContain("The client showed irritation in the conversation");
+    expect(String(notice?.linha.body)).not.toContain("Jev");
   });
 
-  it("com aviso JÁ aberto, a segunda passagem vira ADENDO — não é descartada", async () => {
-    abertoNaCentral.valor = { id: "aviso-1", body: "The client showed irritation in the conversation" };
+  it("with notice ALREADY opened, the second passage becomes ADDENDUM — it is not discarded", async () => {
+    openInCentral.valor = { id: "aviso-1", body: "The client showed irritation in the conversation" };
     await triggerHandoff({
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       organizationId: ORG,
       reason: "requested_human",
       origem: "legado_pedido",
     });
     expect(
-      inseridos.filter((i) => i.tabela === "agent_inbox_items"),
+      inserted.filter((i) => i.tabela === "agent_inbox_items"),
       "dois avisos abertos para a mesma conversa",
     ).toHaveLength(0);
-    const adendo = atualizados.find((u) => u.tabela === "agent_inbox_items");
+    const adendo = updated.find((u) => u.tabela === "agent_inbox_items");
     expect(adendo, "a informação MAIS RICA era justamente a que se perdia").toBeDefined();
     expect(String(adendo?.valores.body)).toContain("The client showed irritation in the conversation");
     expect(String(adendo?.valores.body)).toContain("The client asked to speak with a person");
-    // E a linha da passagem nasce assim mesmo: o aviso deduplica, o FATO não.
-    expect(inseridos.filter((i) => i.tabela === "passagens_de_atendimento")).toHaveLength(1);
+
+    expect(inserted.filter((i) => i.tabela === "passagens_de_atendimento")).toHaveLength(1);
   });
 });

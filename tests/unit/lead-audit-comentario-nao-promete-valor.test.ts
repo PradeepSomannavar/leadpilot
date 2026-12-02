@@ -2,62 +2,62 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const HANDLER = path.join(RAIZ, "app/api/v1/leads/_handler.ts");
+const ROOT = process.cwd();
+const HANDLER = path.join(ROOT, "app/api/v1/leads/_handler.ts");
 
-/** A frase que prometia o lugar inexistente — deve voltar a existir para o teste virar vermelho. */
-const PROMESSA_ANTIGA = "Quem precisa do valor anterior tem `api_audit_log`";
 
-/** A confissão que valeu enquanto NADA era guardado — hoje seria mentira. */
-const CONFESSAO_VELHA = "O valor anterior NÃO é guardado em lugar nenhum";
+const PROMISE_OLD = "Quem precisa do valor anterior tem `api_audit_log`";
 
-/** A regra medida que a #1755 passou a vigiar: lista branca, não acesso geral. */
-const REGRA_NOVA = /ANTES-E-DEPOIS SÓ DOS CAMPOS TIPADOS SEM PII|BEFORE-AND-AFTER OF ONLY THE TYPED FIELDS WITHOUT PII/;
 
-describe("o comentário da timeline não promete o valor anterior", () => {
-  it("diz a regra medida: antes-depois só dos campos tipados sem PII", () => {
-    const fonte = fs.readFileSync(HANDLER, "utf8");
-    expect(fonte).toMatch(REGRA_NOVA);
-    // CONTROLE DE VACUIDADE: a frase de quando NADA era guardado também não
-    // pode voltar — hoje ela seria mentira no sentido oposto.
-    expect(fonte).not.toContain(CONFESSAO_VELHA);
-    expect(fonte).not.toMatch(/the previous value is not stored anywhere/i);
+const CONFESSAO_OLD = "O valor anterior NÃO é guardado em lugar nenhum";
+
+
+const RULE_NEW = /ANTES-E-DEPOIS SÓ DOS CAMPOS TIPADOS SEM PII|BEFORE-AND-AFTER OF ONLY THE TYPED FIELDS WITHOUT PII/;
+
+describe("the timeline comment does not promise the previous value", () => {
+  it("The measured rule says: before-after only for fields typed without PII", () => {
+    const source = fs.readFileSync(HANDLER, "utf8");
+    expect(source).toMatch(RULE_NEW);
+
+
+    expect(source).not.toContain(CONFESSAO_OLD);
+    expect(source).not.toMatch(/the previous value is not stored anywhere/i);
   });
 
-  it("não reaparece a promessa de que 'quem precisa do valor anterior tem api_audit_log'", () => {
-    const fonte = fs.readFileSync(HANDLER, "utf8");
-    expect(fonte).not.toContain(PROMESSA_ANTIGA);
-    expect(fonte).not.toMatch(/valor anterior[^\n]{0,80}tem[^\n]{0,40}?api_audit_log/);
-    expect(fonte).not.toMatch(/tem[^\n]{0,80}api_audit_log[^\n]*(registra a|guarda a)/);
-    expect(fonte).not.toMatch(/(?:need|needs)[^\n]{0,80}previous value[^\n]{0,80}api_audit_log/i);
+  it("The promise that 'those who need the previous value have api_audit_log' does not reappear", () => {
+    const source = fs.readFileSync(HANDLER, "utf8");
+    expect(source).not.toContain(PROMISE_OLD);
+    expect(source).not.toMatch(/valor anterior[^\n]{0,80}tem[^\n]{0,40}?api_audit_log/);
+    expect(source).not.toMatch(/tem[^\n]{0,80}api_audit_log[^\n]*(registra a|guarda a)/);
+    expect(source).not.toMatch(/(?:need|needs)[^\n]{0,80}previous value[^\n]{0,80}api_audit_log/i);
   });
 
-  it("o audit de lead.updated leva os nomes e o par antes/depois da lista branca", () => {
-    const fonte = fs.readFileSync(HANDLER, "utf8");
-    // Ache o bloco `audit({ ... action: "lead.updated" ... metadata: {...} })`.
-    const inicio = fonte.indexOf('action: "lead.updated"');
-    expect(inicio, "a rota não audita lead.updated (CONTROLE POSITIVO)").toBeGreaterThan(-1);
-    // O bloco acaba no `return` do handler: uma janela fixa de chars corria
-    // para dentro do comentário da função seguinte e acusava palavra alheia.
-    const fim = fonte.indexOf("return (fresh ?? updated)", inicio);
-    const blocoAudit = fonte.slice(inicio, fim > -1 ? fim : inicio + 700);
+  it("the lead.updated audit takes the names and the before/after pair from the white list", () => {
+    const source = fs.readFileSync(HANDLER, "utf8");
 
-    // O audit leva `fields` (os nomes)… (controle positivo: sem ele, sumir o
-    // audit passaria o teste.)
-    expect(blocoAudit).toMatch(/metadata[^\n]*{?[^}]*fields/);
-    // …e o par antes/depois, que só a lista branca de
-    // lib/leads/valores-audit.ts preenche (issue #1755).
-    expect(blocoAudit).toContain("valores");
+    const start = source.indexOf('action: "lead.updated"');
+    expect(start, "a rota não audita lead.updated (CONTROLE POSITIVO)").toBeGreaterThan(-1);
 
-    // Nenhuma chave de valor fora daquela lista.
-    for (const chaveDeValor of ["before", "after", "anterior", "_antes", "old_value", "previous"]) {
-      expect(blocoAudit, `o audit de lead.updated passou a guardar o valor (chave "${chaveDeValor}")`).not.toContain(
-        chaveDeValor,
+
+    const end = source.indexOf("return (fresh ?? updated)", start);
+    const blockAudit = source.slice(start, end > -1 ? end : start + 700);
+
+
+
+    expect(blockAudit).toMatch(/metadata[^\n]*{?[^}]*fields/);
+
+    // lib/leads/valores-audit.ts fills (issue #1755).
+    expect(blockAudit).toContain("valores");
+
+
+    for (const keyOfValue of ["before", "after", "anterior", "_antes", "old_value", "previous"]) {
+      expect(blockAudit, `o audit de lead.updated passou a guardar o valor (chave "${keyOfValue}")`).not.toContain(
+        keyOfValue,
       );
     }
-    for (const colunaDeTexto of ["title:", "description:", "tags:", "custom_fields:"]) {
-      expect(blocoAudit, `a coluna de texto "${colunaDeTexto}" virou chave do audit de lead.updated`).not.toContain(
-        colunaDeTexto,
+    for (const columnOfText of ["title:", "description:", "tags:", "custom_fields:"]) {
+      expect(blockAudit, `a coluna de texto "${columnOfText}" virou chave do audit de lead.updated`).not.toContain(
+        columnOfText,
       );
     }
   });

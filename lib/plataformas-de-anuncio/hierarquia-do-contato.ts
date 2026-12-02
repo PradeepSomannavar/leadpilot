@@ -1,4 +1,4 @@
-/** A hierarquia do anúncio DE UM CONTATO — cache primeiro, plataforma depois. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -8,12 +8,12 @@ import {
   type HierarquiaDoAnuncio,
 } from "./meta/hierarquia-do-anuncio";
 
-/** Quanto tempo um nome guardado ainda vale. */
-const IDADE_MAXIMA_MS = 7 * 24 * 60 * 60 * 1000;
 
-const PLATAFORMA = "meta_ads";
+const AGE_MAXIMUM_MS = 7 * 24 * 60 * 60 * 1000;
 
-interface LinhaDoCache {
+const PLATFORM = "meta_ads";
+
+interface RowOfCache {
   ad_name: string | null;
   adset_id: string | null;
   adset_name: string | null;
@@ -22,18 +22,18 @@ interface LinhaDoCache {
   fetched_at: string;
 }
 
-function daLinha(adId: string, linha: LinhaDoCache): HierarquiaDoAnuncio {
+function ofRow(adId: string, row: RowOfCache): HierarquiaDoAnuncio {
   return {
     adId,
-    adName: linha.ad_name,
-    adsetId: linha.adset_id,
-    adsetName: linha.adset_name,
-    campaignId: linha.campaign_id,
-    campaignName: linha.campaign_name,
+    adName: row.ad_name,
+    adsetId: row.adset_id,
+    adsetName: row.adset_name,
+    campaignId: row.campaign_id,
+    campaignName: row.campaign_name,
   };
 }
 
-/** ⚠️ EXIGE O ADMIN CLIENT e SEMPRE com `organization_id` no filtro. */
+
 export async function resolverHierarquiaDoContato(
   admin: SupabaseClient,
   organizationId: string,
@@ -43,12 +43,12 @@ export async function resolverHierarquiaDoContato(
     .from("ad_hierarchy_cache")
     .select("ad_name, adset_id, adset_name, campaign_id, campaign_name, fetched_at")
     .eq("organization_id", organizationId)
-    .eq("platform", PLATAFORMA)
+    .eq("platform", PLATFORM)
     .eq("ad_id", adId)
     .maybeSingle();
 
-  // O erro NÃO é descartado: um cache que falha em silêncio vira uma chamada à
-  // plataforma por abertura de ficha, que é exatamente o que o cache existe para …
+
+
   if (error) {
     logger.error("[ads.hierarquia-do-contato] leitura do cache falhou", {
       organizationId,
@@ -57,34 +57,34 @@ export async function resolverHierarquiaDoContato(
     });
   }
 
-  const guardada = (data as LinhaDoCache | null) ?? null;
-  if (guardada) {
-    const idade = Date.now() - new Date(guardada.fetched_at).getTime();
-    if (idade < IDADE_MAXIMA_MS) return daLinha(adId, guardada);
+  const saved = (data as RowOfCache | null) ?? null;
+  if (saved) {
+    const age = Date.now() - new Date(saved.fetched_at).getTime();
+    if (age < AGE_MAXIMUM_MS) return ofRow(adId, saved);
   }
 
-  const credencial = await lerCredencialDeLeitura(admin, organizationId, PLATAFORMA);
-  // Sem conexão de leitura não há a quem perguntar. A linha vencida ainda serve:
-  // o nome de antes é melhor resposta do que nenhuma.
-  if (!credencial.ok) return guardada ? daLinha(adId, guardada) : null;
+  const credential = await lerCredencialDeLeitura(admin, organizationId, PLATFORM);
 
-  const leitura = await lerHierarquiaDoAnuncio(credencial.credencial.accessToken, adId);
-  if (!leitura.ok) {
+
+  if (!credential.ok) return saved ? ofRow(adId, saved) : null;
+
+  const reading = await lerHierarquiaDoAnuncio(credential.credencial.accessToken, adId);
+  if (!reading.ok) {
     logger.warn("[ads.hierarquia-do-contato] releitura recusada", {
       organizationId,
       ad_id: adId,
-      falha: leitura.falha,
+      falha: reading.falha,
     });
     // Inclusive em `limite_de_chamadas`: cota é espera, não ausência. Gravar um
     // vazio aqui faria a ficha mentir para sempre sobre um anúncio que está no ar.
-    return guardada ? daLinha(adId, guardada) : null;
+    return saved ? ofRow(adId, saved) : null;
   }
 
-  const h = leitura.dados;
-  const { error: erroDeEscrita } = await admin.from("ad_hierarchy_cache").upsert(
+  const h = reading.dados;
+  const { error: errorOfWrite } = await admin.from("ad_hierarchy_cache").upsert(
     {
       organization_id: organizationId,
-      platform: PLATAFORMA,
+      platform: PLATFORM,
       ad_id: adId,
       ad_name: h.adName,
       adset_id: h.adsetId,
@@ -96,13 +96,13 @@ export async function resolverHierarquiaDoContato(
     { onConflict: "organization_id,platform,ad_id" },
   );
 
-  // A escrita falhar não estraga ESTA resposta — o nome já está em mãos. Estraga
-  // a PRÓXIMA, que gastará cota de novo, e por isso o erro precisa aparecer.
-  if (erroDeEscrita) {
+
+
+  if (errorOfWrite) {
     logger.error("[ads.hierarquia-do-contato] gravação do cache falhou", {
       organizationId,
       ad_id: adId,
-      error: erroDeEscrita.message.slice(0, 200),
+      error: errorOfWrite.message.slice(0, 200),
     });
   }
 

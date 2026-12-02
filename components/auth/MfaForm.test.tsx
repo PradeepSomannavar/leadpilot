@@ -9,16 +9,16 @@ vi.mock("@/app/actions/auth/verifyMfa", () => ({ verifyMfa: vi.fn() }));
 
 const { verifyMfa } = await import("@/app/actions/auth/verifyMfa");
 
-function digitarCodigo(valor = "123456") {
-  for (let i = 0; i < valor.length; i++) {
-    const campo = screen.getByLabelText(`Digit ${i + 1}`);
+function typeCode(valueLocal = "123456") {
+  for (let i = 0; i < valueLocal.length; i++) {
+    const field = screen.getByLabelText(`Digit ${i + 1}`);
     act(() => {
-      fireEvent.change(campo, { target: { value: valor[i]! } });
+      fireEvent.change(field, { target: { value: valueLocal[i]! } });
     });
   }
 }
 
-describe("MfaForm — a espera tem teto", () => {
+describe("MfaForm — waiting has a timeout", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(verifyMfa).mockReset();
@@ -27,12 +27,11 @@ describe("MfaForm — a espera tem teto", () => {
     vi.useRealTimers();
   });
 
-  it("sai de 'Verificando' e explica, quando a verificação não responde", async () => {
-    // A ação que NUNCA assenta — é o estado que travava a tela.
+  it("Leaves the verifying state and explains when verification does not respond", async () => {
     vi.mocked(verifyMfa).mockImplementation(() => new Promise(() => {}));
 
     render(<MfaForm />);
-    digitarCodigo();
+    typeCode();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(TETO_DA_ESPERA_MS + 500);
@@ -41,19 +40,15 @@ describe("MfaForm — a espera tem teto", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "We didn't receive the server's response. Reload the page to try again.",
     );
-    // E, o que mais importa: o botão VOLTOU e o campo do código deixou de
-    // estar `disabled`. Preso em "Verificando…", não havia o que fazer.
     expect(screen.getByRole("button", { name: "Verify" })).toBeInTheDocument();
     expect(screen.getByLabelText("Digit 1")).toBeEnabled();
   });
 
-  it("o código inválido continua dizendo que é inválido, e não o texto do teto", async () => {
-    // Controle de que o teto não sequestrou o caminho normal: quando a ação
-    // RESPONDE recusando, a frase tem de ser a de sempre.
+  it("An invalid code still reports an invalid code, not a timeout", async () => {
     vi.mocked(verifyMfa).mockResolvedValue({ ok: false, error: "mfa_invalid" });
 
     render(<MfaForm />);
-    digitarCodigo();
+    typeCode();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100);
@@ -63,8 +58,8 @@ describe("MfaForm — a espera tem teto", () => {
   });
 });
 
-describe("a guarda do redirecionamento do servidor", () => {
-  it("reconhece o sinal de redirect e ignora erro comum", () => {
+describe("Server redirect guard", () => {
+  it("Recognizes the redirect signal and ignores ordinary errors", () => {
     expect(
       ehRedirecionamentoDoServidor(
         Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/app;307;" }),
@@ -72,7 +67,6 @@ describe("a guarda do redirecionamento do servidor", () => {
     ).toBe(true);
     expect(ehRedirecionamentoDoServidor(new Error("tempo_esgotado"))).toBe(false);
     expect(ehRedirecionamentoDoServidor(null)).toBe(false);
-    // `digest` que não é string não pode passar por acidente.
     expect(ehRedirecionamentoDoServidor({ digest: 123 })).toBe(false);
   });
 });

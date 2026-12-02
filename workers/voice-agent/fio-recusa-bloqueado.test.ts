@@ -17,13 +17,13 @@ const fakes = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (_tabela: string) => ({
-      insert: (linha: Record<string, unknown>) => {
-        fakes.inseridas.push(linha);
-        const resultado = { data: { id: "chamada-do-fio" }, error: null };
+    from: (table: string) => ({
+      insert: (row: Record<string, unknown>) => {
+        fakes.inseridas.push(row);
+        const result = { data: { id: "chamada-do-fio" }, error: null };
         return {
-          select: () => ({ single: async () => resultado }),
-          then: (ok: (r: unknown) => unknown) => Promise.resolve(resultado).then(ok),
+          select: () => ({ single: async () => result }),
+          then: (ok: (r: unknown) => unknown) => Promise.resolve(result).then(ok),
         };
       },
     }),
@@ -58,10 +58,10 @@ vi.mock("@/lib/organizacao/operante", () => ({ ehOperante: () => true }));
 
 import { handleStasisStart } from "./index";
 
-function eventoDeEntrada(numero: string) {
+function eventOfEntry(number: string) {
   return {
     type: "StasisStart",
-    channel: { id: "canal-do-fio", dialplan: { exten: "5511999999999" }, caller: { number: numero } },
+    channel: { id: "canal-do-fio", dialplan: { exten: "5511999999999" }, caller: { number: number } },
   };
 }
 
@@ -72,45 +72,45 @@ beforeEach(() => {
   fakes.garantir.mockResolvedValue({ criado: false, motivo: "ja_existe" });
 });
 
-describe("fio da recusa de bloqueado", () => {
-  it('bloqueado desliga UMA vez, sem negócio, sem IA, e grava como Cancelada', async () => {
+describe("wire of refusal from blocked", () => {
+  it('blocked turns off ONCE, no business, no AI, and records as Canceled', async () => {
     fakes.contato = { id: "contato-bloq", is_blocked: true };
-    await handleStasisStart(eventoDeEntrada("+5532984793302"));
+    await handleStasisStart(eventOfEntry("+5532984793302"));
     expect(fakes.hangup).toHaveBeenCalledTimes(1);
     expect(fakes.continuar).not.toHaveBeenCalled();
     expect(fakes.garantir).not.toHaveBeenCalled();
     expect(fakes.inseridas).toHaveLength(1);
-    const linha = fakes.inseridas[0]!;
-    expect(linha).toMatchObject({
+    const row = fakes.inseridas[0]!;
+    expect(row).toMatchObject({
       status: "ended",
       end_reason: "contact_blocked",
       answered_at: null,
       contact_id: "contato-bloq",
     });
-    expect(typeof linha.ended_at).toBe("string");
+    expect(typeof row.ended_at).toBe("string");
   });
 
-  it("não bloqueado segue exatamente igual a hoje", async () => {
+  it("not blocked remains exactly the same as today", async () => {
     fakes.contato = { id: "contato-ok", is_blocked: false };
-    await handleStasisStart(eventoDeEntrada("+5532984793302"));
+    await handleStasisStart(eventOfEntry("+5532984793302"));
     expect(fakes.hangup).not.toHaveBeenCalled();
     expect(fakes.continuar).toHaveBeenCalledTimes(1);
     expect(fakes.garantir).toHaveBeenCalledTimes(1);
     expect(fakes.inseridas[0]).toMatchObject({ status: "ringing", contact_id: "contato-ok" });
   });
 
-  it("falha ao resolver o contato segue + loga (fail-open, nunca recusa no escuro)", async () => {
+  it("failure to resolve contact follow + log (fail-open, never refuses in the dark)", async () => {
     fakes.contato = new Error("banco fora do ar");
-    const erro = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
-      await handleStasisStart(eventoDeEntrada("+5532984793302"));
-      // mockRestore() limpa o histórico do spy — por isso os expects vêm
-      // ANTES do finally: depois de restaurar, a contagem zera.
-      expect(erro).toHaveBeenCalledTimes(1);
+      await handleStasisStart(eventOfEntry("+5532984793302"));
+
+
+      expect(error).toHaveBeenCalledTimes(1);
       expect(fakes.hangup).not.toHaveBeenCalled();
       expect(fakes.continuar).toHaveBeenCalledTimes(1);
     } finally {
-      erro.mockRestore();
+      error.mockRestore();
     }
     expect(fakes.inseridas[0]).toMatchObject({ status: "ringing", contact_id: null });
   });

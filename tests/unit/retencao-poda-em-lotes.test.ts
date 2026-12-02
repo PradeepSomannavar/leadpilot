@@ -43,122 +43,122 @@ vi.mock("@/lib/env", () => ({
 const auditou = vi.fn();
 vi.mock("@/lib/audit", () => ({ audit: (...args: unknown[]) => auditou(...args) }));
 
-/** O que o `rpc` do admin client devolve nesta rodada (o handler HTTP usa isto). */
-let respostaRpc: { data: number | null; error: { message: string } | null } = {
+
+let answerRpc: { data: number | null; error: { message: string } | null } = {
   data: 0,
   error: null,
 };
-let contatosAnonimizados: Array<{ id: string; organization_id: string }> = [];
-let tabelasLidas: string[] = [];
-let rascunhosApagados: Array<{ id: string }> = [];
+let contactsAnonymized: Array<{ id: string; organization_id: string }> = [];
+let tablesRead: string[] = [];
+let draftsDeleted: Array<{ id: string }> = [];
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    rpc: async () => respostaRpc,
-    from: (tabela: string) => {
-      tabelasLidas.push(tabela);
+    rpc: async () => answerRpc,
+    from: (table: string) => {
+      tablesRead.push(table);
       const q: Record<string, unknown> = {
         eq: () => q,
         in: () => q,
         limit: () => q,
         then: (r: (v: unknown) => unknown) =>
-          Promise.resolve({ data: contatosAnonimizados, error: null }).then(r),
+          Promise.resolve({ data: contactsAnonymized, error: null }).then(r),
       };
-      let ordenado = false;
-      const apagando: Record<string, unknown> = {
-        lt: () => apagando,
-        select: () => apagando,
+      let ordered = false;
+      const erasing: Record<string, unknown> = {
+        lt: () => erasing,
+        select: () => erasing,
         order: () => {
-          ordenado = true;
-          return apagando;
+          ordered = true;
+          return erasing;
         },
         limit: () => {
-          if (!ordenado) throw new Error("PGRST109: A 'limit' was applied without an explicit 'order'");
-          return apagando;
+          if (!ordered) throw new Error("PGRST109: A 'limit' was applied without an explicit 'order'");
+          return erasing;
         },
         then: (r: (v: unknown) => unknown) =>
-          Promise.resolve({ data: rascunhosApagados, error: null }).then(r),
+          Promise.resolve({ data: draftsDeleted, error: null }).then(r),
       };
-      return { select: () => q, update: () => q, delete: () => apagando };
+      return { select: () => q, update: () => q, delete: () => erasing };
     },
   }),
 }));
 
-function bancoQueDevolve(sequencias: {
+function databaseThatReturns(sequences: {
   fila: number[];
   auditoria: number[];
-  /** A décima poda (issue #1686) — um lote por posição, como as irmãs. */
+
   rascunhos?: number[];
-  /** A décima segunda poda (#1534) — um lote por posição, em JSONB. */
+
   midia?: Array<{ vencidas: number; orfas?: number; expurgadas?: number }>;
   erroEm?: string[];
   falhaDepoisDe?: { nome: string; lotes: number };
-  /** A décima poda falha nesta rodada (erro do DELETE, não do rpc). */
+
   erroRascunhos?: boolean;
-  /** A poda de mídia falha nesta rodada (JSONB com erro). */
+
   erroMidia?: boolean;
 }): {
   db: PodaDb;
   chamadas: { nome: string; dias: number; limite: number }[];
-  /** Os cortes que `apagarRascunhos` recebeu, em ordem — é a régua do relógio. */
+
   cortes: string[];
-  /** O `p_limite` de CADA chamada de `enfileirarMidia`, em ordem. */
+
   lotesDeMidia: number[];
 } {
-  const chamadas: { nome: string; dias: number; limite: number }[] = [];
-  const chamadasPorNome = new Map<string, number>();
+  const calls: { nome: string; dias: number; limite: number }[] = [];
+  const callsByName = new Map<string, number>();
   const cortes: string[] = [];
-  const lotesDeMidia: number[] = [];
-  const restante = {
-    fila: [...sequencias.fila],
-    auditoria: [...sequencias.auditoria],
-    rascunhos: [...(sequencias.rascunhos ?? [0])],
-    midia: [...(sequencias.midia ?? [{ vencidas: 0, orfas: 0 }])],
+  const batchesOfMedia: number[] = [];
+  const remaining = {
+    fila: [...sequences.fila],
+    auditoria: [...sequences.auditoria],
+    rascunhos: [...(sequences.rascunhos ?? [0])],
+    midia: [...(sequences.midia ?? [{ vencidas: 0, orfas: 0 }])],
   };
   const db: PodaDb = {
-    async rpc(nome, args) {
-      const numero = (chamadasPorNome.get(nome) ?? 0) + 1;
-      chamadasPorNome.set(nome, numero);
-      chamadas.push({ nome, dias: args.p_retencao_dias, limite: args.p_limite });
-      if (sequencias.erroEm?.includes(nome)) {
-        // A mensagem do banco NÃO nomeia a função (o nome é do prefixo da poda):
-        // é o que permite medir o prefixo duplicado (#2645).
+    async rpc(name, args) {
+      const number = (callsByName.get(name) ?? 0) + 1;
+      callsByName.set(name, number);
+      calls.push({ nome: name, dias: args.p_retencao_dias, limite: args.p_limite });
+      if (sequences.erroEm?.includes(name)) {
+
+
         return { data: null, error: { message: "permission denied (dublê)" } };
       }
-      if (sequencias.falhaDepoisDe?.nome === nome && numero > sequencias.falhaDepoisDe.lotes) {
-        return { data: null, error: { message: `timeout ao drenar ${nome}` } };
+      if (sequences.falhaDepoisDe?.nome === name && number > sequences.falhaDepoisDe.lotes) {
+        return { data: null, error: { message: `timeout ao drenar ${name}` } };
       }
-      const balde = nome === "fn_podar_fila_de_jobs" ? restante.fila : restante.auditoria;
-      return { data: balde.shift() ?? 0, error: null };
+      const bucket = name === "fn_podar_fila_de_jobs" ? remaining.fila : remaining.auditoria;
+      return { data: bucket.shift() ?? 0, error: null };
     },
-    async apagarRascunhos(corte) {
-      cortes.push(corte);
-      if (sequencias.erroRascunhos) {
+    async apagarRascunhos(cut) {
+      cortes.push(cut);
+      if (sequences.erroRascunhos) {
         return { data: null, error: { message: "permission denied for table conversation_drafts" } };
       }
-      return { data: restante.rascunhos.shift() ?? 0, error: null };
+      return { data: remaining.rascunhos.shift() ?? 0, error: null };
     },
-    async enfileirarMidia(lote) {
-      lotesDeMidia.push(lote);
-      if (sequencias.erroMidia) {
+    async enfileirarMidia(batch) {
+      batchesOfMedia.push(batch);
+      if (sequences.erroMidia) {
         return { data: null, error: { message: "permission denied for function fn_enfileirar_midia_vencida" } };
       }
-      return { data: restante.midia.shift() ?? { vencidas: 0, orfas: 0 }, error: null };
+      return { data: remaining.midia.shift() ?? { vencidas: 0, orfas: 0 }, error: null };
     },
   };
-  return { db, chamadas, cortes, lotesDeMidia };
+  return { db, chamadas: calls, cortes, lotesDeMidia: batchesOfMedia };
 }
 
-describe("interpretarRetencao — o knob nunca derruba o produto", () => {
-  it("ausente ou vazio devolve o padrão, sem aviso", () => {
-    // É o caminho de toda instalação que nunca editou `.env` — a doutrina de
-    // packaging exige que ele funcione sem edição manual de arquivo.
+describe("interpretRetention — the knob never drops the product", () => {
+  it("missing or empty returns the default, without warning", () => {
+
+
     for (const bruto of [undefined, "", "   "]) {
       const r = interpretarRetencao(bruto, { chave: "K", padrao: 90, piso: 7 });
       expect(r).toEqual({ dias: 90, aviso: null });
     }
   });
 
-  it("lixo devolve o padrão COM aviso — nunca a frase tranquilizadora", () => {
+  it("garbage returns the default WITH warning — never the reassuring phrase", () => {
     for (const bruto of ["noventa", "90d", "-1", "0", "1.5", "NaN"]) {
       const r = interpretarRetencao(bruto, { chave: "K", padrao: 90, piso: 7 });
       expect(r.dias, `entrada ${bruto}`).toBe(90);
@@ -166,13 +166,13 @@ describe("interpretarRetencao — o knob nunca derruba o produto", () => {
     }
   });
 
-  it("valor abaixo do piso é ELEVADO, com aviso", () => {
+  it("value below the floor is HIGH, with warning", () => {
     const r = interpretarRetencao("2", { chave: "K", padrao: 90, piso: 7 });
     expect(r.dias).toBe(7);
     expect(r.aviso).toContain("=2 is below the floor of 7 days — using");
   });
 
-  it("valor acima do teto é REDUZIDO ao teto, com aviso no MESMO formato do piso", () => {
+  it("value above the ceiling is REDUCED to the ceiling, with a warning in the SAME format as the floor", () => {
     const r = interpretarRetencao("9999999", {
       chave: "AUDIT_LOG_RETENTION_DAYS",
       padrao: 90,
@@ -185,13 +185,13 @@ describe("interpretarRetencao — o knob nunca derruba o produto", () => {
     );
   });
 
-  it("valor NO teto passa intacto — o teto é inclusivo", () => {
+  it("value NO ceiling passes intact — the ceiling is inclusive", () => {
     expect(
       interpretarRetencao(String(RETENCAO_TETO_DIAS), { chave: "K", padrao: 90, piso: 7 }),
     ).toEqual({ dias: RETENCAO_TETO_DIAS, aviso: null });
   });
 
-  it("valor válido passa inteiro, sem aviso", () => {
+  it("valid value passes integer, without warning", () => {
     expect(interpretarRetencao("400", { chave: "K", padrao: 90, piso: 7 })).toEqual({
       dias: 400,
       aviso: null,
@@ -199,9 +199,9 @@ describe("interpretarRetencao — o knob nunca derruba o produto", () => {
   });
 });
 
-describe("podarHistorico — o laço de lotes", () => {
-  it("para no primeiro lote incompleto (não gasta uma ida a mais)", async () => {
-    const { db, chamadas } = bancoQueDevolve({
+describe("pruneHistoric — the batch loop", () => {
+  it("stops in the first incomplete batch (does not cost an extra trip)", async () => {
+    const { db, chamadas: calls } = databaseThatReturns({
       fila: [TAMANHO_DO_LOTE, 7],
       auditoria: [0],
     });
@@ -210,31 +210,31 @@ describe("podarHistorico — o laço de lotes", () => {
     expect(r.lotes_fila).toBe(2);
     expect(r.fila_tem_resto).toBe(false);
     expect(r.lotes_auditoria).toBe(1);
-    expect(chamadas.filter((c) => c.nome === "fn_podar_fila_de_jobs")).toHaveLength(2);
+    expect(calls.filter((c) => c.nome === "fn_podar_fila_de_jobs")).toHaveLength(2);
   });
 
-  it("respeita o teto por invocação e DECLARA que sobrou trabalho", async () => {
-    // Previsão feita ANTES: com todo lote cheio, são exatamente MAX_LOTES
-    // chamadas e `fila_tem_resto` verdadeiro.
-    const { db, chamadas } = bancoQueDevolve({
+  it("respects the ceiling by invocation and DECLARES that there is work left", async () => {
+
+
+    const { db, chamadas: calls } = databaseThatReturns({
       fila: Array.from({ length: MAX_LOTES + 5 }, () => TAMANHO_DO_LOTE),
       auditoria: [0],
     });
     const r = await podarHistorico(db, {});
-    expect(chamadas.filter((c) => c.nome === "fn_podar_fila_de_jobs")).toHaveLength(MAX_LOTES);
+    expect(calls.filter((c) => c.nome === "fn_podar_fila_de_jobs")).toHaveLength(MAX_LOTES);
     expect(r.jobs_apagados).toBe(MAX_LOTES * TAMANHO_DO_LOTE);
     expect(r.fila_tem_resto).toBe(true);
   });
 
-  it("pede ao banco os dias do padrão quando o .env está intocado", async () => {
-    const { db, chamadas } = bancoQueDevolve({ fila: [0], auditoria: [0] });
+  it("asks bank for default days when .env is untouched", async () => {
+    const { db, chamadas: calls } = databaseThatReturns({ fila: [0], auditoria: [0] });
     const r = await podarHistorico(db, {});
-    expect(chamadas[0]).toEqual({
+    expect(calls[0]).toEqual({
       nome: "fn_podar_fila_de_jobs",
       dias: RETENCAO_FILA_DIAS_PADRAO,
       limite: TAMANHO_DO_LOTE,
     });
-    expect(chamadas[1]).toEqual({
+    expect(calls[1]).toEqual({
       nome: "fn_expurgar_auditoria_vencida",
       dias: RETENCAO_AUDITORIA_DIAS_PADRAO,
       limite: TAMANHO_DO_LOTE,
@@ -242,50 +242,50 @@ describe("podarHistorico — o laço de lotes", () => {
     expect(r.avisos).toEqual([]);
   });
 
-  it("eleva ao piso o knob abaixo dele e devolve o aviso", async () => {
-    const { db, chamadas } = bancoQueDevolve({ fila: [0], auditoria: [0] });
+  it("raises the knob below it to the floor and returns the warning", async () => {
+    const { db, chamadas: calls } = databaseThatReturns({ fila: [0], auditoria: [0] });
     const r = await podarHistorico(db, {
       JOB_QUEUE_RETENTION_DAYS: "1",
       AUDIT_LOG_RETENTION_DAYS: "0",
     });
-    expect(chamadas[0]?.dias).toBe(RETENCAO_FILA_DIAS_PISO);
-    // "0" é lixo (não-positivo), então cai no PADRÃO, não no piso — é a
-    // diferença entre "escolheu pouco" e "escreveu bobagem".
-    expect(chamadas[1]?.dias).toBe(RETENCAO_AUDITORIA_DIAS_PADRAO);
+    expect(calls[0]?.dias).toBe(RETENCAO_FILA_DIAS_PISO);
+
+
+    expect(calls[1]?.dias).toBe(RETENCAO_AUDITORIA_DIAS_PADRAO);
     expect(r.avisos).toHaveLength(2);
   });
 
-  it("drena a prospecção com o padrão 365 e eleva o knob de 5 ao piso 90", async () => {
-    // A oitava poda entra no MESMO commit da migration (0408): o knob abaixo
-    // do piso é ELEVADO, como todas as irmãs — e o aviso acompanha.
-    const { db, chamadas } = bancoQueDevolve({ fila: [0], auditoria: [0] });
+  it("drains prospecting with standard 365 and raises the knob from 5 to floor 90", async () => {
+
+
+    const { db, chamadas: calls } = databaseThatReturns({ fila: [0], auditoria: [0] });
     const r = await podarHistorico(db, { PROSPECCAO_RETENTION_DAYS: "5" });
-    // Pelo NOME, e não pela posição: a nona poda (0421) entrou depois dela.
-    const daProspeccao = chamadas.find((c) => c.nome === "fn_expurgar_prospeccao_vencida");
-    expect(daProspeccao?.dias).toBe(RETENCAO_PROSPECCAO_DIAS_PISO);
+
+    const ofProspecting = calls.find((c) => c.nome === "fn_expurgar_prospeccao_vencida");
+    expect(ofProspecting?.dias).toBe(RETENCAO_PROSPECCAO_DIAS_PISO);
     expect(r.retencao_prospeccao_dias).toBe(RETENCAO_PROSPECCAO_DIAS_PISO);
     expect(r.avisos).toHaveLength(1);
     expect(r.avisos[0]).toContain("PROSPECCAO_RETENTION_DAYS");
   });
 
-  it("drena as observações do Jev com o padrão 90 e eleva o knob de 7 ao piso 30 (0421)", async () => {
-    const semKnob = bancoQueDevolve({ fila: [0], auditoria: [0] });
-    await podarHistorico(semKnob.db, {});
-    expect(semKnob.chamadas.find((c) => c.nome === "fn_expurgar_observacoes_do_jev")?.dias).toBe(
+  it("drains Jev's observations with default 90 and raises the knob from 7 to floor 30 (0421)", async () => {
+    const withoutKnob = databaseThatReturns({ fila: [0], auditoria: [0] });
+    await podarHistorico(withoutKnob.db, {});
+    expect(withoutKnob.chamadas.find((c) => c.nome === "fn_expurgar_observacoes_do_jev")?.dias).toBe(
       RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO,
     );
 
-    const { db, chamadas } = bancoQueDevolve({ fila: [0], auditoria: [0] });
+    const { db, chamadas: calls } = databaseThatReturns({ fila: [0], auditoria: [0] });
     const r = await podarHistorico(db, { JEV_OBSERVACOES_RETENTION_DAYS: "7" });
-    expect(chamadas.find((c) => c.nome === "fn_expurgar_observacoes_do_jev")?.dias).toBe(
+    expect(calls.find((c) => c.nome === "fn_expurgar_observacoes_do_jev")?.dias).toBe(
       RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO,
     );
     expect(r.retencao_observacoes_do_jev_dias).toBe(RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO);
     expect(r.avisos).toEqual([expect.stringContaining("JEV_OBSERVACOES_RETENTION_DAYS")]);
   });
 
-  it("um dreno que falha é NOMEADO e as irmãs seguem — a rodada não é tudo-ou-nada (#2508)", async () => {
-    const { db, chamadas } = bancoQueDevolve({
+  it("a failing drain is NAMED and the sisters follow — the round is not all-or-nothing (#2508)", async () => {
+    const { db, chamadas: calls } = databaseThatReturns({
       fila: [5],
       auditoria: [0],
       erroEm: ["fn_expurgar_auditoria_vencida"],
@@ -295,14 +295,14 @@ describe("podarHistorico — o laço de lotes", () => {
     expect(r.jobs_apagados, "a poda que rodou ANTES da falha perdeu a contagem").toBe(5);
     expect(r.auditoria_apagada).toBe(0);
     expect(r.falhas).toEqual([expect.stringContaining("fn_expurgar_auditoria_vencida")]);
-    // O dreno que vem DEPOIS do que falhou continua sendo chamado.
-    expect(chamadas.some((c) => c.nome === "fn_expurgar_espelho_da_agenda")).toBe(true);
+
+    expect(calls.some((c) => c.nome === "fn_expurgar_espelho_da_agenda")).toBe(true);
   });
 
-  it("erro em TODOS os drenos: as do rpc + mídia + rascunhos entram nomeadas, sem lançar", async () => {
+  it("error in ALL drains: rpc + media + drafts are named, without launching", async () => {
     const db: PodaDb = {
-      async rpc(nome) {
-        return { data: null, error: { message: `permission denied for function ${nome}` } };
+      async rpc(name) {
+        return { data: null, error: { message: `permission denied for function ${name}` } };
       },
       async apagarRascunhos() {
         return { data: null, error: { message: "permission denied for table conversation_drafts" } };
@@ -313,16 +313,16 @@ describe("podarHistorico — o laço de lotes", () => {
     };
     const r = await podarHistorico(db, {});
 
-    // 18 drenos: 16 pelo rpc (o 15º é o aviso de agendamento, 0753; o 16º é o
-    // traço do turno, 0778) + a mídia + a décima poda (o DELETE do admin).
+
+
     expect(r.falhas).toHaveLength(18);
     expect(r.falhas.some((f) => f.includes("conversation_drafts"))).toBe(true);
     expect(r.falhas.some((f) => f.includes("fn_enfileirar_midia_vencida"))).toBe(true);
     expect(r.jobs_apagados).toBe(0);
   });
 
-  it("⭐ dreno interrompido no meio: os lotes que JÁ passaram ficam no relatório (#2645)", async () => {
-    const { db } = bancoQueDevolve({
+  it("⭐ drain interrupted in the middle: batches that have ALREADY passed are in the report (#2645)", async () => {
+    const { db } = databaseThatReturns({
       fila: [3],
       auditoria: [TAMANHO_DO_LOTE, TAMANHO_DO_LOTE, TAMANHO_DO_LOTE],
       falhaDepoisDe: { nome: "fn_expurgar_auditoria_vencida", lotes: 2 },
@@ -334,25 +334,25 @@ describe("podarHistorico — o laço de lotes", () => {
     );
     expect(r.lotes_auditoria).toBe(2);
     expect(r.falhas).toEqual([expect.stringContaining("fn_expurgar_auditoria_vencida")]);
-    // As irmãs seguem — inclusive as que vêm depois da que falhou.
+
     expect(r.jobs_apagados).toBe(3);
     expect(r.lotes_checkpoints).toBe(1);
   });
 
-  it("o nome do dreno sai UMA vez em `falhas` — sem o prefixo duplicado (#2645)", async () => {
-    const { db } = bancoQueDevolve({
+  it("drain name comes out ONCE in `falhas` — without duplicate prefix (#2645)", async () => {
+    const { db } = databaseThatReturns({
       fila: [0],
       auditoria: [0],
       erroEm: ["fn_expurgar_auditoria_vencida"],
     });
     const r = await podarHistorico(db, {});
 
-    const linha = r.falhas.find((f) => f.includes("fn_expurgar_auditoria_vencida"))!;
-    expect(linha.startsWith("fn_expurgar_auditoria_vencida: ")).toBe(true);
-    expect(linha.match(/fn_expurgar_auditoria_vencida/g), "o nome saiu duplicado").toHaveLength(1);
+    const row = r.falhas.find((f) => f.includes("fn_expurgar_auditoria_vencida"))!;
+    expect(row.startsWith("fn_expurgar_auditoria_vencida: ")).toBe(true);
+    expect(row.match(/fn_expurgar_auditoria_vencida/g), "o nome saiu duplicado").toHaveLength(1);
   });
 
-  it("mensagem de erro comprida é cortada em 300, como no caminho antigo (#2645)", async () => {
+  it("long error message is cut off at 300, like the old way (#2645)", async () => {
     const db: PodaDb = {
       async rpc() {
         return { data: null, error: { message: "x".repeat(2000) } };
@@ -366,62 +366,62 @@ describe("podarHistorico — o laço de lotes", () => {
     };
     const r = await podarHistorico(db, {});
 
-    // Só os 16 drenos do rpc falham nesta rodada (mídia e rascunhos vão bem).
+
     expect(r.falhas).toHaveLength(16);
     for (const f of r.falhas) expect(f.length).toBeLessThanOrEqual(300);
   });
 });
 
-describe("a décima poda — o rascunho sugerido vencido (issue #1686)", () => {
-  it("sem knob, corta 30 dias atrás do VENCIMENTO e reporta o prazo", async () => {
-    const { db, cortes } = bancoQueDevolve({ fila: [0], auditoria: [0] });
-    const antes = Date.now();
+describe("the tenth pruning — the suggested draft expired (issue #1686)", () => {
+  it("without knob, cuts 30 days behind the EXPIRATION date and reports the deadline", async () => {
+    const { db, cortes } = databaseThatReturns({ fila: [0], auditoria: [0] });
+    const before = Date.now();
     const r = await podarHistorico(db, {});
 
     expect(cortes).toHaveLength(1);
-    const corte = Date.parse(cortes[0] as string);
-    const esperado = antes - RETENCAO_RASCUNHO_DIAS_PADRAO * 86_400_000;
-    expect(Math.abs(corte - esperado)).toBeLessThan(10_000);
-    expect(corte).toBeLessThan(antes - 29 * 86_400_000);
+    const cut = Date.parse(cortes[0] as string);
+    const expected = before - RETENCAO_RASCUNHO_DIAS_PADRAO * 86_400_000;
+    expect(Math.abs(cut - expected)).toBeLessThan(10_000);
+    expect(cut).toBeLessThan(before - 29 * 86_400_000);
 
     expect(r.retencao_rascunho_dias).toBe(RETENCAO_RASCUNHO_DIAS_PADRAO);
     expect(r.rascunhos_apagados).toBe(0);
     expect(r.lotes_rascunhos).toBe(1);
     expect(r.rascunhos_tem_resto).toBe(false);
-    // `.env` intocado = caminho padrão de toda instalação: sem aviso.
+
     expect(r.avisos).toEqual([]);
   });
 
-  it("knob abaixo do piso é ELEVADO para 7, com aviso; lixo cai no padrão", async () => {
-    const baixo = bancoQueDevolve({ fila: [0], auditoria: [0] });
-    const elevado = await podarHistorico(baixo.db, { DRAFT_RETENTION_DAYS: "1" });
-    const corteElevado = Date.parse(baixo.cortes[0] as string);
-    expect(Math.abs(corteElevado - (Date.now() - RETENCAO_RASCUNHO_DIAS_PISO * 86_400_000))).toBeLessThan(
+  it("knob below floor is RAISED to 7, with warning; garbage falls into pattern", async () => {
+    const bottom = databaseThatReturns({ fila: [0], auditoria: [0] });
+    const elevado = await podarHistorico(bottom.db, { DRAFT_RETENTION_DAYS: "1" });
+    const cutElevado = Date.parse(bottom.cortes[0] as string);
+    expect(Math.abs(cutElevado - (Date.now() - RETENCAO_RASCUNHO_DIAS_PISO * 86_400_000))).toBeLessThan(
       10_000,
     );
     expect(elevado.retencao_rascunho_dias).toBe(RETENCAO_RASCUNHO_DIAS_PISO);
     expect(elevado.avisos).toEqual([expect.stringContaining("DRAFT_RETENTION_DAYS")]);
 
-    // "trezentos" é lixo, não escolha: cai no PADRÃO com aviso, nunca num
-    // número que o operador não escreveu.
-    const lixo = bancoQueDevolve({ fila: [0], auditoria: [0] });
+
+
+    const lixo = databaseThatReturns({ fila: [0], auditoria: [0] });
     const r = await podarHistorico(lixo.db, { DRAFT_RETENTION_DAYS: "trezentos" });
     expect(r.retencao_rascunho_dias).toBe(RETENCAO_RASCUNHO_DIAS_PADRAO);
     expect(r.avisos).toEqual([expect.stringContaining("DRAFT_RETENTION_DAYS")]);
   });
 
-  it("para no lote incompleto e DECLARA resto quando o teto fecha", async () => {
-    const cheio = bancoQueDevolve({
+  it("stops at incomplete lot and DECLARES rest when roof closes", async () => {
+    const full = databaseThatReturns({
       fila: [0],
       auditoria: [0],
       rascunhos: Array.from({ length: MAX_LOTES + 3 }, () => TAMANHO_DO_LOTE),
     });
-    const r = await podarHistorico(cheio.db, {});
-    expect(cheio.cortes).toHaveLength(MAX_LOTES);
+    const r = await podarHistorico(full.db, {});
+    expect(full.cortes).toHaveLength(MAX_LOTES);
     expect(r.rascunhos_apagados).toBe(MAX_LOTES * TAMANHO_DO_LOTE);
     expect(r.rascunhos_tem_resto).toBe(true);
 
-    const parcial = bancoQueDevolve({
+    const parcial = databaseThatReturns({
       fila: [0],
       auditoria: [0],
       rascunhos: [TAMANHO_DO_LOTE, 12],
@@ -433,7 +433,7 @@ describe("a décima poda — o rascunho sugerido vencido (issue #1686)", () => {
     expect(r2.lotes_rascunhos).toBe(2);
   });
 
-  it("erro na décima poda é NOMEADO e as irmãs seguem (#2508)", async () => {
+  it("error in the tenth pruning is NOMINATED and the sisters follow (#2508)", async () => {
     const db: PodaDb = {
       async rpc() {
         return { data: 0, error: null };
@@ -449,12 +449,12 @@ describe("a décima poda — o rascunho sugerido vencido (issue #1686)", () => {
 
     expect(r.falhas).toEqual([expect.stringContaining("conversation_drafts")]);
     expect(r.rascunhos_apagados).toBe(0);
-    // As irmãs que vêm ANTES/DEPOIS continuam no relatório.
+
     expect(r.lotes_fila).toBe(1);
     expect(r.lotes_checkpoints).toBe(1);
   });
 
-  it("erro na poda de mídia (#1534) é NOMEADO e as irmãs seguem (#2508)", async () => {
+  it("media pruning error (#1534) is NAMED and sisters follow (#2508)", async () => {
     const db: PodaDb = {
       async rpc() {
         return { data: 0, error: null };
@@ -474,7 +474,7 @@ describe("a décima poda — o rascunho sugerido vencido (issue #1686)", () => {
   });
 });
 
-describe("houveEfeito — as duas direções", () => {
+describe("there wasEffect — both directions", () => {
   const base = {
     jobs_apagados: 0,
     auditoria_apagada: 0,
@@ -483,24 +483,24 @@ describe("houveEfeito — as duas direções", () => {
     fila_tem_resto: false,
     auditoria_tem_resto: false,
     espelho_apagado: 0,
-    // Quarta poda (migration 0190): os nonces de OAuth do Google já queimados.
+
     nonces_apagados: 0,
     lotes_espelho: 0,
     espelho_tem_resto: false,
     retencao_fila_dias: RETENCAO_FILA_DIAS_PADRAO,
     retencao_auditoria_dias: RETENCAO_AUDITORIA_DIAS_PADRAO,
     retencao_espelho_dias: RETENCAO_ESPELHO_AGENDA_DIAS_PADRAO,
-    // Quinta poda (migration 0281): a conversa da equipe com a IA sobre um caso.
+
     conversa_do_caso_apagada: 0,
     lotes_conversa_do_caso: 0,
     conversa_do_caso_tem_resto: false,
     retencao_conversa_do_caso_dias: RETENCAO_CONVERSA_DO_CASO_DIAS_PADRAO,
-    // Sexta poda (migration 0291): o registro da passagem para uma pessoa.
+
     passagens_apagadas: 0,
     lotes_passagens: 0,
     passagens_tem_resto: false,
     retencao_passagem_dias: RETENCAO_PASSAGEM_DIAS_PADRAO,
-    // Sétima poda (migration 0292): o registro de entrega do aviso de caso.
+
     avisos_de_caso_apagados: 0,
     lotes_avisos_de_caso: 0,
     avisos_de_caso_tem_resto: false,
@@ -508,34 +508,34 @@ describe("houveEfeito — as duas direções", () => {
     lotes_avisos_de_agendamento: 0,
     avisos_de_agendamento_tem_resto: false,
     retencao_aviso_de_caso_dias: RETENCAO_AVISO_DE_CASO_DIAS_PADRAO,
-    // Oitava poda (migration 0408): o candidato de prospecção vencido.
+
     prospeccao_apagada: 0,
     lotes_prospeccao: 0,
     prospeccao_tem_resto: false,
     retencao_prospeccao_dias: RETENCAO_PROSPECCAO_DIAS_PADRAO,
-    // Nona poda (migration 0421): as observações do Jev.
+
     observacoes_do_jev_apagadas: 0,
     lotes_observacoes_do_jev: 0,
     observacoes_do_jev_tem_resto: false,
     retencao_observacoes_do_jev_dias: RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO,
-    // Décima poda (issue #1686): o rascunho sugerido por integração vencido.
+
     rascunhos_apagados: 0,
     lotes_rascunhos: 0,
     rascunhos_tem_resto: false,
     retencao_rascunho_dias: RETENCAO_RASCUNHO_DIAS_PADRAO,
-    // Décima primeira poda (migration 0428, issue #1695): o candidato ao golden set.
+
     candidatos_do_golden_apagados: 0,
     lotes_candidatos_do_golden: 0,
     candidatos_do_golden_tem_resto: false,
     retencao_candidatos_do_golden_dias: RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO,
-    // Décima segunda poda (migration 0557, issue #1534): a retenção de mídia.
+
     midia_enfileirada: 0,
     midia_expurgada: 0,
     lotes_midia: 0,
     midia_tem_resto: false,
     retencao_midia_dias: RETENCAO_MIDIA_DIAS_PISO,
-    // Da décima terceira à décima sexta (migration 0587): as tabelas da IA. O
-    // que elas apagam é medido em `retencao-das-tabelas-da-ia.test.ts`.
+
+
     telemetria_de_ia_apagada: 0,
     lotes_telemetria_de_ia: 0,
     telemetria_de_ia_tem_resto: false,
@@ -552,7 +552,7 @@ describe("houveEfeito — as duas direções", () => {
     lotes_checkpoints: 0,
     checkpoints_tem_resto: false,
     retencao_checkpoints_dias: 180,
-    // Décima sétima poda (migration 0778, issue #3201): o traço do turno.
+
     tracos_apagados: 0,
     lotes_tracos: 0,
     tracos_tem_resto: false,
@@ -561,120 +561,120 @@ describe("houveEfeito — as duas direções", () => {
     falhas: [] as string[],
   };
 
-  it("rodada que não apagou nada NÃO ocupa linha de auditoria", () => {
+  it("round that did not delete anything DOES NOT occupy an audit line", () => {
     expect(houveEfeito(base)).toBe(false);
   });
 
-  it("apagou nonce → audita, pela mesma razão das outras três", () => {
+  it("deleted nonce → audita, for the same reason as the other three", () => {
     expect(houveEfeito({ ...base, nonces_apagados: 1 })).toBe(true);
   });
 
-  it("...e apagou candidato de prospecção vencido → TAMBÉM audita (0408)", () => {
+  it("...and deleted unsuccessful prospecting candidate → ALSO audit (0408)", () => {
     expect(houveEfeito({ ...base, prospeccao_apagada: 1 })).toBe(true);
   });
 
-  it("...e apagou observação do Jev vencida → TAMBÉM audita (0421)", () => {
+  it("...and deleted Jev's expired observation → ALSO audit (0421)", () => {
     expect(houveEfeito({ ...base, observacoes_do_jev_apagadas: 1 })).toBe(true);
   });
 
-  it("...e apagou rascunho vencido → TAMBÉM audita (issue #1686)", () => {
+  it("...and deleted expired draft → ALSO audit (issue #1686)", () => {
     expect(houveEfeito({ ...base, rascunhos_apagados: 1 })).toBe(true);
   });
 
-  it("...e apagou traço do turno vencido → TAMBÉM audita (0778, #3201)", () => {
+  it("...and erased trace of the expired shift → ALSO audit (0778, #3201)", () => {
     expect(houveEfeito({ ...base, tracos_apagados: 1 })).toBe(true);
   });
 
-  it("...e apagou candidato ao golden set vencido → TAMBÉM audita (0428)", () => {
+  it("...and deleted the unsuccessful golden set candidate → ALSO audit (0428)", () => {
     expect(houveEfeito({ ...base, candidatos_do_golden_apagados: 1 })).toBe(true);
   });
 
-  it("apagou job → audita; apagou auditoria → audita", () => {
-    // A segunda é a que não pode se perder: é ela que faz o expurgo do audit
-    // deixar rastro em vez de encolher a trilha em silêncio.
+  it("deleted job → audit; deleted audit → audit", () => {
+
+
     expect(houveEfeito({ ...base, jobs_apagados: 1 })).toBe(true);
     expect(houveEfeito({ ...base, auditoria_apagada: 1 })).toBe(true);
   });
 
-  it("...e apagou conversa do caso → TAMBÉM audita (migration 0281)", () => {
+  it("...and deleted the conversation about the case → ALSO audit (migration 0281)", () => {
     expect(houveEfeito({ ...base, conversa_do_caso_apagada: 1 })).toBe(true);
   });
 
-  it("...e apagou passagem vencida → TAMBÉM audita (migration 0291)", () => {
+  it("...and deleted expired ticket → ALSO audit (migration 0291)", () => {
     expect(houveEfeito({ ...base, passagens_apagadas: 1 })).toBe(true);
   });
 
-  it("...e apagou entrega de aviso vencida → TAMBÉM audita (migration 0292)", () => {
+  it("...and deleted overdue notice delivery → ALSO audit (migration 0292)", () => {
     expect(houveEfeito({ ...base, avisos_de_caso_apagados: 1 })).toBe(true);
     expect(houveEfeito({ ...base, avisos_de_agendamento_apagados: 1 })).toBe(true);
   });
 
-  it("...e apagou espelho da agenda → TAMBÉM audita (migration 0187)", () => {
+  it("...and deleted the calendar mirror → ALSO audit (migration 0187)", () => {
     expect(houveEfeito({ ...base, espelho_apagado: 1 })).toBe(true);
   });
 });
 
-describe("os pisos do TypeScript e os do SQL são os mesmos números", () => {
-  it("os quatro valores da política aparecem literalmente no baseline.sql", async () => {
+describe("TypeScript floors and SQL floors are the same numbers", () => {
+  it("the four policy values appear literally in baseline.sql", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const sql = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
-    const bloco = sql.slice(sql.indexOf("-- ---- poda da fila e expurgo do audit (migration 0167)"));
-    expect(bloco.length).toBeGreaterThan(500);
-    expect(bloco).toContain(`greatest(coalesce(p_retencao_dias, ${RETENCAO_FILA_DIAS_PADRAO}), ${RETENCAO_FILA_DIAS_PISO})`);
-    expect(bloco).toContain(
+    const block = sql.slice(sql.indexOf("-- ---- poda da fila e expurgo do audit (migration 0167)"));
+    expect(block.length).toBeGreaterThan(500);
+    expect(block).toContain(`greatest(coalesce(p_retencao_dias, ${RETENCAO_FILA_DIAS_PADRAO}), ${RETENCAO_FILA_DIAS_PISO})`);
+    expect(block).toContain(
       `greatest(coalesce(p_retencao_dias, ${RETENCAO_AUDITORIA_DIAS_PADRAO}), ${RETENCAO_AUDITORIA_DIAS_PISO})`,
     );
   });
 
-  it("...e o do espelho da agenda também (migration 0187)", async () => {
+  it("...and the one with the calendar mirror too (migration 0187)", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const sql = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
-    const bloco = sql.slice(sql.indexOf("-- ---- o espelho do Google é cache com prazo: função (migration 0187)"));
-    expect(bloco.length).toBeGreaterThan(500);
-    expect(bloco).toContain(
+    const block = sql.slice(sql.indexOf("-- ---- o espelho do Google é cache com prazo: função (migration 0187)"));
+    expect(block.length).toBeGreaterThan(500);
+    expect(block).toContain(
       `greatest(coalesce(p_retencao_dias, ${RETENCAO_ESPELHO_AGENDA_DIAS_PADRAO}), ${RETENCAO_ESPELHO_AGENDA_DIAS_PISO})`,
     );
   });
 
-  it("...e o dos candidatos ao golden set também (migration 0428)", async () => {
+  it("...and that of candidates for the golden set too (migration 0428)", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const sql = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
-    const bloco = sql.slice(
+    const block = sql.slice(
       sql.indexOf("-- ---- os candidatos ao golden set viram linha de rótulo (migration 0428) ----"),
     );
-    expect(bloco.length).toBeGreaterThan(500);
-    expect(bloco).toContain(
+    expect(block.length).toBeGreaterThan(500);
+    expect(block).toContain(
       `greatest(coalesce(p_retencao_dias, ${RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO}), ${RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO})`,
     );
   });
 });
 
-describe("o handler HTTP — a falha entra na trilha, o vazio não", () => {
-  function requisicaoAutorizada(): Parameters<typeof GET>[0] {
-    // O handler só lê `headers.get("authorization")`.
+describe("the HTTP handler — failure enters the track, void does not", () => {
+  function requestAuthorized(): Parameters<typeof GET>[0] {
+
     return { headers: new Headers({ authorization: "Bearer segredo" }) } as never;
   }
 
   beforeEach(() => {
     auditou.mockClear();
-    contatosAnonimizados = [];
-    rascunhosApagados = [];
-    tabelasLidas = [];
+    contactsAnonymized = [];
+    draftsDeleted = [];
+    tablesRead = [];
   });
 
-  it("rodada que não apagou nada responde 200 e NÃO audita", async () => {
-    respostaRpc = { data: 0, error: null };
-    const resposta = await GET(requisicaoAutorizada());
-    expect(resposta.status).toBe(200);
+  it("round that did not delete anything responds 200 and does NOT audit", async () => {
+    answerRpc = { data: 0, error: null };
+    const answer = await GET(requestAuthorized());
+    expect(answer.status).toBe(200);
     expect(auditou).not.toHaveBeenCalled();
   });
 
-  it("rodada que apagou AUDITA — o expurgo do audit deixa rastro", async () => {
-    respostaRpc = { data: 7, error: null };
-    await GET(requisicaoAutorizada());
+  it("round that erased AUDITA — the purge of the audit leaves a trace", async () => {
+    answerRpc = { data: 7, error: null };
+    await GET(requestAuthorized());
     expect(auditou).toHaveBeenCalledTimes(1);
     expect(auditou.mock.calls[0]?.[0]).toMatchObject({
       action: "retention.sweep_run",
@@ -682,11 +682,11 @@ describe("o handler HTTP — a falha entra na trilha, o vazio não", () => {
     });
   });
 
-  it("rodada que só apagou RASCUNHO vencido também AUDITA (issue #1686)", async () => {
-    respostaRpc = { data: 0, error: null };
-    rascunhosApagados = [{ id: "rascunho-1" }];
-    const resposta = await GET(requisicaoAutorizada());
-    expect(resposta.status).toBe(200);
+  it("round that only deleted DRAFT expired also AUDITA (issue #1686)", async () => {
+    answerRpc = { data: 0, error: null };
+    draftsDeleted = [{ id: "rascunho-1" }];
+    const answer = await GET(requestAuthorized());
+    expect(answer.status).toBe(200);
     expect(auditou).toHaveBeenCalledTimes(1);
     expect(auditou.mock.calls[0]?.[0]).toMatchObject({
       action: "retention.sweep_run",
@@ -694,10 +694,10 @@ describe("o handler HTTP — a falha entra na trilha, o vazio não", () => {
     });
   });
 
-  it("rodada que FALHOU responde 500 e AUDITA a falha", async () => {
-    respostaRpc = { data: null, error: { message: "permission denied for table api_audit_log" } };
-    const resposta = await GET(requisicaoAutorizada());
-    expect(resposta.status).toBe(500);
+  it("round that FAILED responds 500 and AUDITS the failure", async () => {
+    answerRpc = { data: null, error: { message: "permission denied for table api_audit_log" } };
+    const answer = await GET(requestAuthorized());
+    expect(answer.status).toBe(500);
     expect(auditou).toHaveBeenCalledTimes(1);
     expect(auditou.mock.calls[0]?.[0]).toMatchObject({
       action: "retention.sweep_run",
@@ -705,13 +705,13 @@ describe("o handler HTTP — a falha entra na trilha, o vazio não", () => {
     });
   });
 
-  it("⭐ poda parcial: a varredura de LGPD RODA mesmo assim, e a trilha leva as contagens do que foi apagado (#2508)", async () => {
-    respostaRpc = { data: null, error: { message: "permission denied for table api_audit_log" } };
-    rascunhosApagados = [{ id: "rascunho-1" }];
-    const resposta = await GET(requisicaoAutorizada());
+  it("⭐ partial pruning: the LGPD scan RUN anyway, and the trail takes the counts of what was deleted (#2508)", async () => {
+    answerRpc = { data: null, error: { message: "permission denied for table api_audit_log" } };
+    draftsDeleted = [{ id: "rascunho-1" }];
+    const answer = await GET(requestAuthorized());
 
-    expect(resposta.status, "poda parcial precisa continuar sinalizando 500").toBe(500);
-    expect(tabelasLidas, "a varredura de LGPD foi pulada por causa da poda").toContain("contacts");
+    expect(answer.status, "poda parcial precisa continuar sinalizando 500").toBe(500);
+    expect(tablesRead, "a varredura de LGPD foi pulada por causa da poda").toContain("contacts");
 
     expect(auditou).toHaveBeenCalledTimes(1);
     const metadata = (auditou.mock.calls[0]?.[0] as { metadata: Record<string, unknown> }).metadata;
@@ -719,11 +719,11 @@ describe("o handler HTTP — a falha entra na trilha, o vazio não", () => {
     expect(Array.isArray(metadata.falhas), "as falhas têm de ir NOMEADAS na trilha").toBe(true);
     expect((metadata.falhas as string[]).length).toBeGreaterThan(0);
 
-    const corpo = (await resposta.json()) as { error: { details: Record<string, unknown> } };
-    expect(corpo.error.details, "o 500 perdeu o relatório da rodada").toMatchObject({
+    const body = (await answer.json()) as { error: { details: Record<string, unknown> } };
+    expect(body.error.details, "o 500 perdeu o relatório da rodada").toMatchObject({
       rascunhos_apagados: 1,
       anonimizacoes_examinadas: 0,
     });
-    expect(Array.isArray(corpo.error.details.falhas)).toBe(true);
+    expect(Array.isArray(body.error.details.falhas)).toBe(true);
   });
 });

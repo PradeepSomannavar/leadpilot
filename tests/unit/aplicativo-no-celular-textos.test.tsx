@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const registrar = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/notifications/service_worker", () => ({ ensureNotifyServiceWorker: registrar }));
+const record = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/notifications/service_worker", () => ({ ensureNotifyServiceWorker: record }));
 
 import { AplicativoNoCelular } from "@/app/app/settings/aplicativo/_client";
 
@@ -10,12 +10,12 @@ const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KH
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
 const IPHONE_CHROME = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/128.0 Mobile/15E148 Safari/604.1";
 
-function aparelho(ua: string, plataforma: string, toques: number) {
-  registrar.mockResolvedValue({});
+function device(ua: string, platform: string, toques: number) {
+  record.mockResolvedValue({});
   vi.stubGlobal("isSecureContext", true);
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ua);
-  vi.spyOn(navigator, "platform", "get").mockReturnValue(plataforma);
-  // O jsdom não define maxTouchPoints.
+  vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
+
   Object.defineProperty(navigator, "maxTouchPoints", { value: toques, configurable: true });
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(pointer: coarse)" && toques > 0 }));
 }
@@ -25,32 +25,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("tela de instalar: o passo a passo de cada aparelho", () => {
-  it("Android pelo menu: manda abrir no Chrome se a opção não aparecer", async () => {
-    aparelho(ANDROID, "Linux armv8l", 5);
+describe("Installation screen: step by step for each device", () => {
+  it("Android via the menu: open it in Chrome if the option does not appear", async () => {
+    device(ANDROID, "Linux armv8l", 5);
     render(<AplicativoNoCelular />);
     expect(await screen.findByTestId("app-android-menu")).toHaveTextContent(/If the link was opened by another app \(like WhatsApp\), tap the menu \(⋮\), choose Open in Chrome and repeat\./);
   });
 
-  it("iPhone no Safari: manda abrir no Safari se a opção não aparecer", async () => {
-    aparelho(IPHONE, "iPhone", 5);
+  it("iPhone in Safari: open in Safari if the option does not appear", async () => {
+    device(IPHONE, "iPhone", 5);
     render(<AplicativoNoCelular />);
-    const caixa = await screen.findByTestId("app-iphone");
-    expect(caixa).toHaveTextContent(/If the link was opened by another app \(like WhatsApp\), tap Open in Safari and repeat\./);
-    expect(caixa).toHaveTextContent("Tap Share, in Safari's bar.");
+    const box = await screen.findByTestId("app-iphone");
+    expect(box).toHaveTextContent(/If the link was opened by another app \(like WhatsApp\), tap Open in Safari and repeat\./);
+    expect(box).toHaveTextContent("Tap Share, in Safari's bar.");
   });
 
-  it("Chrome do iPhone: o passo do Compartilhar não fala em Safari", async () => {
-    aparelho(IPHONE_CHROME, "iPhone", 5);
+  it("Chrome on iPhone: Share step doesn't mention Safari", async () => {
+    device(IPHONE_CHROME, "iPhone", 5);
     render(<AplicativoNoCelular />);
-    const caixa = await screen.findByTestId("app-iphone-outro-navegador");
-    expect(caixa).toHaveTextContent("Tap Share, in the menu or the browser's address bar.");
-    expect(caixa).toHaveTextContent("Choose Add to Home Screen.");
-    expect(caixa).not.toHaveTextContent("Safari");
+    const box = await screen.findByTestId("app-iphone-outro-navegador");
+    expect(box).toHaveTextContent("Tap Share, in the menu or the browser's address bar.");
+    expect(box).toHaveTextContent("Choose Add to Home Screen.");
+    expect(box).not.toHaveTextContent("Safari");
   });
-  it("SW que não registrou: além do modo privado e do certificado, admite falha passageira", async () => {
-    aparelho(ANDROID, "Linux armv8l", 5);
-    registrar.mockResolvedValue(null);
+  it("SW that did not register: in addition to private mode and certificate, admits temporary failure", async () => {
+    device(ANDROID, "Linux armv8l", 5);
+    record.mockResolvedValue(null);
     render(<AplicativoNoCelular />);
     expect(await screen.findByTestId("app-sem-sw")).toHaveTextContent(/If the system was just updated, wait a moment and reload the page\./);
   });

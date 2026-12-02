@@ -6,27 +6,27 @@ import {
   type RunBeforeSendArgs,
 } from '@/lib/agent-engine/guardrails/before-send';
 
-type Eventos = string[];
+type Events = string[];
 
-/** Relógio monotônico: em `Date.now()` os ms empatam e a ordem (o contrato aqui) se perde. */
-const relogio = (): number => performance.now();
 
-/** Pool fake: registra a ORDEM dos eventos do guardrail. */
-function poolFalso(eventos: Eventos) {
+const clock = (): number => performance.now();
+
+
+function poolFalse(events: Events) {
   const client = {
     query: vi.fn(async (sql: string): Promise<{ rows: unknown[] }> => {
       const s = String(sql).toLowerCase().trim();
-      if (s.includes('pg_advisory_xact_lock')) eventos.push('lock');
-      if (s === 'begin') eventos.push('begin');
-      if (s === 'commit') eventos.push('commit');
-      if (s === 'rollback') eventos.push('rollback');
+      if (s.includes('pg_advisory_xact_lock')) events.push('lock');
+      if (s === 'begin') events.push('begin');
+      if (s === 'commit') events.push('commit');
+      if (s === 'rollback') events.push('rollback');
       return { rows: [] };
     }),
     release: vi.fn(),
   };
   const pool = {
     connect: vi.fn(async () => {
-      eventos.push('connect');
+      events.push('connect');
       return client;
     }),
     query: vi.fn().mockResolvedValue({ rows: [{ id: 'trace-1' }] }),
@@ -34,7 +34,7 @@ function poolFalso(eventos: Eventos) {
   return { pool: pool as unknown as pg.Pool, client, cru: pool };
 }
 
-function argsDoTurno(
+function argsShift(
   pool: pg.Pool,
   extras: Partial<RunBeforeSendArgs> = {},
 ): RunBeforeSendArgs {
@@ -57,82 +57,82 @@ function argsDoTurno(
   };
 }
 
-describe('a pausa humana é paga FORA da posse do lock do número (#654)', () => {
-  it('a espera roda antes de o guardrail tomar conexão — nenhuma transação aberta', async () => {
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos);
-    const espera = vi.fn(async () => {});
+describe('human break is paid OUTSIDE number lock possession (#654)', () => {
+  it('wait runs before guardrail takes connection — no transactions open', async () => {
+    const events: Events = [];
+    const { pool } = poolFalse(events);
+    const wait = vi.fn(async () => {});
 
     const r = await runBeforeSend(
-      argsDoTurno(pool, {
-        esperaForaDoLock: espera,
+      argsShift(pool, {
+        esperaForaDoLock: wait,
         send: async () => {
-          eventos.push('send');
+          events.push('send');
           return { kind: 'sent', idempotencyKey: 'k', messageId: 'm1' };
         },
       }),
     );
 
     expect(r.status).toBe('sent');
-    // O contrato do conserto: a espera existe, é paga uma vez por turno...
-    expect(espera).toHaveBeenCalledTimes(1);
-    // ...e é paga ANTES de qualquer contato com o banco. Sem isso ela volta a
-    // acontecer com a transação aberta e o número fica em fila durante a pausa.
-    expect(eventos[0]).toBe('connect');
-    expect(eventos).toEqual(['connect', 'begin', 'lock', 'send', 'commit']);
+
+    expect(wait).toHaveBeenCalledTimes(1);
+
+
+    expect(events[0]).toBe('connect');
+    expect(events).toEqual(['connect', 'begin', 'lock', 'send', 'commit']);
   });
 
-  it('a janela begin→commit não contém a espera: a posse fica menor que a pausa', async () => {
-    const eventos: Eventos = [];
-    const { pool, client, cru } = poolFalso(eventos);
-    const ESPERA_MS = 40;
-    let posseInicio = 0;
-    let posseFim = 0;
-    let esperaTerminouEm = 0;
+  it('the begin→commit window does not contain the wait: the possession becomes less than the pause', async () => {
+    const events: Events = [];
+    const { pool, client, cru: raw } = poolFalse(events);
+    const WAIT_MS = 40;
+    let ownershipStart = 0;
+    let ownershipEnd = 0;
+    let waitFinishedIn = 0;
 
     const original = client.query;
     client.query = vi.fn(async (sql: string) => {
       const s = String(sql).toLowerCase().trim();
-      if (s === 'begin') posseInicio = relogio();
-      if (s === 'commit') posseFim = relogio();
+      if (s === 'begin') ownershipStart = clock();
+      if (s === 'commit') ownershipEnd = clock();
       return original(sql);
     }) as unknown as typeof client.query;
-    const conectado = cru.connect;
+    const connected = raw.connect;
 
     const r = await runBeforeSend(
-      argsDoTurno(pool, {
+      argsShift(pool, {
         esperaForaDoLock: async () => {
-          // Espera de verdade, curta: é o tempo que ANTES ficava em cima do lock.
-          await new Promise((resolve) => setTimeout(resolve, ESPERA_MS));
-          esperaTerminouEm = relogio();
+
+          await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
+          waitFinishedIn = clock();
         },
         send: async () => ({ kind: 'sent', idempotencyKey: 'k', messageId: 'm2' }),
       }),
     );
 
     expect(r.status).toBe('sent');
-    expect(esperaTerminouEm).toBeGreaterThan(0);
-    expect(conectado).toHaveBeenCalledTimes(1);
-    expect(posseInicio).toBeGreaterThan(0);
-    expect(posseFim).toBeGreaterThan(0);
-    expect(esperaTerminouEm).toBeLessThanOrEqual(posseInicio);
-    expect(posseFim - posseInicio).toBeLessThan(ESPERA_MS);
+    expect(waitFinishedIn).toBeGreaterThan(0);
+    expect(connected).toHaveBeenCalledTimes(1);
+    expect(ownershipStart).toBeGreaterThan(0);
+    expect(ownershipEnd).toBeGreaterThan(0);
+    expect(waitFinishedIn).toBeLessThanOrEqual(ownershipStart);
+    expect(ownershipEnd - ownershipStart).toBeLessThan(WAIT_MS);
   });
 
-  it('sem o gancho, nada muda para os outros chamadores do guardrail', async () => {
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos);
+  it('without the hook, nothing changes for the other guardrail callers', async () => {
+    const events: Events = [];
+    const { pool } = poolFalse(events);
 
     const r = await runBeforeSend(
-      argsDoTurno(pool, {
+      argsShift(pool, {
         send: async () => {
-          eventos.push('send');
+          events.push('send');
           return { kind: 'sent', idempotencyKey: 'k', messageId: 'm3' };
         },
       }),
     );
 
     expect(r.status).toBe('sent');
-    expect(eventos).toEqual(['connect', 'begin', 'lock', 'send', 'commit']);
+    expect(events).toEqual(['connect', 'begin', 'lock', 'send', 'commit']);
   });
 });

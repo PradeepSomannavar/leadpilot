@@ -11,7 +11,7 @@ const ORG = "11000000-0000-4000-8000-000000000001";
 const admin = {} as SupabaseClient;
 const log = { warn: vi.fn() };
 const query = vi.fn();
-const oferecida = () => apresentacaoOferecidaNoTurno(admin, { query } as never, ORG, log);
+const offered = () => apresentacaoOferecidaNoTurno(admin, { query } as never, ORG, log);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -19,26 +19,26 @@ beforeEach(() => {
 });
 
 describe("apresentacaoOferecidaNoTurno", () => {
-  it("capacidade desligada: não oferece e não consulta a tabela", async () => {
+  it("capability disabled: not offered and table not queried", async () => {
     vi.mocked(capacidadesDaOrganizacao).mockResolvedValue([]);
-    expect(await oferecida()).toBe(false);
+    expect(await offered()).toBe(false);
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("ligada sem apresentação ativa: não oferece", async () => {
+  it("enabled without an active presentation: not offered", async () => {
     query.mockResolvedValue({ rows: [{ ativa: false }] });
-    expect(await oferecida()).toBe(false);
+    expect(await offered()).toBe(false);
     expect(query.mock.calls[0]![1]).toEqual([ORG]);
   });
 
-  it("ligada com apresentação ativa: oferece", async () => {
+  it("enabled with an active presentation: offered", async () => {
     query.mockResolvedValue({ rows: [{ ativa: true }] });
-    expect(await oferecida()).toBe(true);
+    expect(await offered()).toBe(true);
   });
 
-  it("consulta que falha não derruba o turno: não oferece e avisa", async () => {
+  it("query failure does not crash the turn: not offered, warning emitted", async () => {
     query.mockRejectedValue(new Error("banco fora"));
-    expect(await oferecida()).toBe(false);
+    expect(await offered()).toBe(false);
     expect(log.warn).toHaveBeenCalledOnce();
   });
 });

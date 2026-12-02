@@ -21,7 +21,7 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
-/** Modelo falso que manda `corpos[n]` no n-ésimo send_message e depois encerra. */
+
 function deps(corpos: string[]) {
   const knobs = turnKnobsFromEnv(
     loadEnv({
@@ -47,7 +47,7 @@ function deps(corpos: string[]) {
       model: "text-embedding-3-small",
     }),
     registry: createFakeRegistry(async (options) => {
-      const enviados = options.prompt
+      const sent = options.prompt
         .filter((m) => m.role === "tool")
         .flatMap((m) => m.content)
         .filter((r) => "toolName" in r && r.toolName === "send_message").length;
@@ -56,21 +56,21 @@ function deps(corpos: string[]) {
         | { type: "tool-call"; toolCallId: string; toolName: string; input: string }
       >;
       if (!options.tools?.length) {
-        // Sem tools = fechamento com checkpoint, que a prévia assistida já não chama.
-        const fechamento = {
+
+        const closing = {
           rolling_summary: "End",
           commitments: [],
           objections: [],
           next_action: null,
         };
-        content = [{ type: "text", text: JSON.stringify(fechamento) }];
-      } else if (enviados < corpos.length) {
+        content = [{ type: "text", text: JSON.stringify(closing) }];
+      } else if (sent < corpos.length) {
         content = [
           {
             type: "tool-call",
-            toolCallId: `envio-${enviados}`,
+            toolCallId: `envio-${sent}`,
             toolName: "send_message",
-            input: JSON.stringify({ body: corpos[enviados] }),
+            input: JSON.stringify({ body: corpos[sent] }),
           },
         ];
       } else {
@@ -92,7 +92,7 @@ function deps(corpos: string[]) {
   };
 }
 
-it("rascunho assistido: envio VETADO volta ao modelo, e o reescrito vira o rascunho", async () => {
+it("assisted draft: VEHICED submission returns to the model, and the rewrite becomes the draft", async () => {
   const f = await replyFixture(pool);
   await pool.query(
     "insert into messages(organization_id,contact_id,conversation_id,channel_session_id,direction,type,status,body,sent_at) values($1,$2,$3,$4,'inbound','text','received','Qual o horário?','2026-09-07T14:00:00Z')",
@@ -115,7 +115,7 @@ it("rascunho assistido: envio VETADO volta ao modelo, e o reescrito vira o rascu
     "select status, original_body, error_code from ai_reply_drafts where organization_id=$1 and conversation_id=$2 order by created_at desc limit 1",
     [f.org, f.conversation],
   );
-  // O veto aconteceu (é o 1º impedimento registrado) e NÃO encerrou o turno.
+
   expect(rows[0]).toMatchObject({ status: "pending", error_code: "internal_vocabulary_leak" });
   expect(rows[0]?.original_body).toContain("nove horas");
   expect(rows[0]?.original_body).not.toContain("crm_list_leads");

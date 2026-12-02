@@ -2,132 +2,132 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CONVERSAS_IGNORADAS, WahaClient } from "@/lib/waha/client";
 
-interface Chamada {
+interface Call {
   metodo: string;
   caminho: string;
   corpo: Record<string, unknown> | null;
 }
 
-/** A sessão que o dublê "tem" do lado do canal. `null` = ainda não existe. */
-interface SessaoDoDuble {
+
+interface SessionDoDouble {
   name: string;
   status: string;
   engine: string;
   config: Record<string, unknown> | null;
 }
 
-function instrumentarWaha(inicial: SessaoDoDuble | null) {
-  let sessao = inicial;
-  const chamadas: Chamada[] = [];
+function instrumentarWaha(initial: SessionDoDouble | null) {
+  let session = initial;
+  const calls: Call[] = [];
 
-  const corpo = (init?: RequestInit): Record<string, unknown> | null =>
+  const body = (init?: RequestInit): Record<string, unknown> | null =>
     init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
 
-  const fetchFalso = vi.fn(async (url: string | URL, init?: RequestInit) => {
-    const caminho = new URL(String(url)).pathname;
+  const fetchFalse = vi.fn(async (url: string | URL, init?: RequestInit) => {
+    const path = new URL(String(url)).pathname;
     const metodo = (init?.method ?? "GET").toUpperCase();
-    const enviado = corpo(init);
-    chamadas.push({ metodo, caminho, corpo: enviado });
+    const sent = body(init);
+    calls.push({ metodo, caminho: path, corpo: sent });
 
-    const responder = (status: number, dados: unknown) =>
-      ({ ok: status >= 200 && status < 300, status, json: async () => dados }) as unknown as Response;
+    const responder = (status: number, data: unknown) =>
+      ({ ok: status >= 200 && status < 300, status, json: async () => data }) as unknown as Response;
 
-    if (metodo === "POST" && caminho === "/api/sessions") {
-      if (sessao) {
+    if (metodo === "POST" && path === "/api/sessions") {
+      if (session) {
         return responder(422, {
           statusCode: 422,
           error: "Unprocessable Entity",
-          message: `Session '${sessao.name}' already exists. Use PUT to update it.`,
+          message: `Session '${session.name}' already exists. Use PUT to update it.`,
         });
       }
-      sessao = {
-        name: String(enviado?.name ?? ""),
+      session = {
+        name: String(sent?.name ?? ""),
         status: "SCAN_QR_CODE",
         engine: "NOWEB",
-        config: (enviado?.config as Record<string, unknown> | undefined) ?? null,
+        config: (sent?.config as Record<string, unknown> | undefined) ?? null,
       };
-      return responder(201, sessao);
+      return responder(201, session);
     }
 
-    if (metodo === "GET" && caminho.startsWith("/api/sessions/")) {
-      if (!sessao) return responder(404, { statusCode: 404, error: "Not Found", message: "Session not found" });
-      return responder(200, sessao);
+    if (metodo === "GET" && path.startsWith("/api/sessions/")) {
+      if (!session) return responder(404, { statusCode: 404, error: "Not Found", message: "Session not found" });
+      return responder(200, session);
     }
 
-    if (metodo === "PUT" && caminho.startsWith("/api/sessions/")) {
-      if (!sessao) return responder(404, { statusCode: 404, error: "Not Found", message: "Session not found" });
-      sessao = { ...sessao, config: (enviado?.config as Record<string, unknown> | undefined) ?? null };
-      return responder(200, sessao);
+    if (metodo === "PUT" && path.startsWith("/api/sessions/")) {
+      if (!session) return responder(404, { statusCode: 404, error: "Not Found", message: "Session not found" });
+      session = { ...session, config: (sent?.config as Record<string, unknown> | undefined) ?? null };
+      return responder(200, session);
     }
 
-    if (metodo === "POST" && caminho.endsWith("/start")) {
-      if (!sessao) return responder(404, { statusCode: 404, error: "Not Found", message: "Session not found" });
-      sessao = { ...sessao, status: "WORKING" };
-      return responder(200, sessao);
+    if (metodo === "POST" && path.endsWith("/start")) {
+      if (!session) return responder(404, { statusCode: 404, error: "Not Found", message: "Session not found" });
+      session = { ...session, status: "WORKING" };
+      return responder(200, session);
     }
 
-    return responder(500, { erro: `rota não dublada: ${metodo} ${caminho}` });
+    return responder(500, { erro: `rota não dublada: ${metodo} ${path}` });
   });
 
-  vi.stubGlobal("fetch", fetchFalso);
-  return { chamadas, sessaoAtual: () => sessao };
+  vi.stubGlobal("fetch", fetchFalse);
+  return { chamadas: calls, sessaoAtual: () => session };
 }
 
-const CLIENTE = () => new WahaClient("http://canal.local", "chave-de-teste");
+const CUSTOMER = () => new WahaClient("http://canal.local", "chave-de-teste");
 const ACERVO = { store: { enabled: true, fullSync: true } };
-const ACERVO_DESLIGADO = { store: { enabled: false, fullSync: false } };
+const ACERVO_DISABLED = { store: { enabled: false, fullSync: false } };
 const WEBHOOKS = [{ url: "https://crm.local/webhook", events: ["message.any"] }];
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("a criação da sessão do WhatsApp", () => {
-  it("COM a opção ligada, o corpo leva o acervo do histórico junto com o filtro", async () => {
-    const { chamadas } = instrumentarWaha(null);
+describe("creating the WhatsApp session", () => {
+  it("WITH the option turned on, the body takes the history collection along with the filter", async () => {
+    const { chamadas: calls } = instrumentarWaha(null);
 
-    await CLIENTE().startSession("s1", { guardarHistorico: true });
+    await CUSTOMER().startSession("s1", { guardarHistorico: true });
 
-    const criacao = chamadas.find((c) => c.metodo === "POST" && c.caminho === "/api/sessions");
-    expect(criacao?.corpo?.config).toEqual({
+    const creation = calls.find((c) => c.metodo === "POST" && c.caminho === "/api/sessions");
+    expect(creation?.corpo?.config).toEqual({
       ignore: CONVERSAS_IGNORADAS,
       noweb: ACERVO,
     });
   });
 
-  it("SEM a opção (padrão), o corpo continua sem store nenhum — a decisão da #999", async () => {
-    const { chamadas } = instrumentarWaha(null);
+  it("WITHOUT the option (default), the body continues without any store — #999's decision", async () => {
+    const { chamadas: calls } = instrumentarWaha(null);
 
-    await CLIENTE().startSession("s1");
+    await CUSTOMER().startSession("s1");
 
-    const criacao = chamadas.find((c) => c.metodo === "POST" && c.caminho === "/api/sessions");
-    expect(criacao?.corpo?.config).toEqual({ ignore: CONVERSAS_IGNORADAS });
-    expect(JSON.stringify(criacao?.corpo)).not.toContain("noweb");
+    const creation = calls.find((c) => c.metodo === "POST" && c.caminho === "/api/sessions");
+    expect(creation?.corpo?.config).toEqual({ ignore: CONVERSAS_IGNORADAS });
+    expect(JSON.stringify(creation?.corpo)).not.toContain("noweb");
   });
 
-  it("o createSession direto também leva o acervo quando a conexão pediu", async () => {
-    const { chamadas } = instrumentarWaha(null);
+  it("direct createSession also takes the collection when the connection requested", async () => {
+    const { chamadas: calls } = instrumentarWaha(null);
 
-    await CLIENTE().createSession("s2", { guardarHistorico: true });
+    await CUSTOMER().createSession("s2", { guardarHistorico: true });
 
-    const criacao = chamadas.find((c) => c.metodo === "POST" && c.caminho === "/api/sessions");
-    expect((criacao?.corpo?.config as Record<string, unknown>)?.noweb).toEqual(ACERVO);
+    const creation = calls.find((c) => c.metodo === "POST" && c.caminho === "/api/sessions");
+    expect((creation?.corpo?.config as Record<string, unknown>)?.noweb).toEqual(ACERVO);
   });
 });
 
-describe("ligar (e desligar) depois, sem desconectar", () => {
-  it("a convergência grava o store na sessão que já existe e preserva o resto da config", async () => {
-    const { chamadas } = instrumentarWaha({
+describe("turn on (and off) later, without disconnecting", () => {
+  it("convergence writes the store to the session that already exists and preserves the rest of the config", async () => {
+    const { chamadas: calls } = instrumentarWaha({
       name: "s1",
       status: "WORKING",
       engine: "NOWEB",
       config: { ignore: CONVERSAS_IGNORADAS, webhooks: WEBHOOKS },
     });
 
-    const aplicou = await CLIENTE().convergirConfigDaSessao("s1", { guardarHistorico: true });
+    const aplicou = await CUSTOMER().convergirConfigDaSessao("s1", { guardarHistorico: true });
 
     expect(aplicou).toBe(true);
-    const put = chamadas.find((c) => c.metodo === "PUT");
+    const put = calls.find((c) => c.metodo === "PUT");
     expect(put?.corpo?.config).toEqual({
       ignore: CONVERSAS_IGNORADAS,
       noweb: ACERVO,
@@ -135,65 +135,65 @@ describe("ligar (e desligar) depois, sem desconectar", () => {
     });
   });
 
-  it("desligar depois (false EXPLÍCITO, o PATCH da tela) tira o acervo pelo mesmo caminho, sem apagar filtro nem webhook", async () => {
-    const { chamadas } = instrumentarWaha({
+  it("turning off later (false EXPLICIT, screen PATCH) removes the collection via the same path, without deleting filter or webhook", async () => {
+    const { chamadas: calls } = instrumentarWaha({
       name: "s1",
       status: "WORKING",
       engine: "NOWEB",
       config: { ignore: CONVERSAS_IGNORADAS, noweb: ACERVO, webhooks: WEBHOOKS },
     });
 
-    const aplicou = await CLIENTE().convergirConfigDaSessao("s1", { guardarHistorico: false });
+    const aplicou = await CUSTOMER().convergirConfigDaSessao("s1", { guardarHistorico: false });
 
     expect(aplicou).toBe(true);
-    const put = chamadas.find((c) => c.metodo === "PUT");
+    const put = calls.find((c) => c.metodo === "PUT");
     expect(put?.corpo?.config).toEqual({
       ignore: CONVERSAS_IGNORADAS,
-      noweb: ACERVO_DESLIGADO,
+      noweb: ACERVO_DISABLED,
       webhooks: WEBHOOKS,
     });
   });
 
-  it("quem está com o acervo ligado e reconecta NÃO leva um PUT à toa (sem restart)", async () => {
-    const { chamadas } = instrumentarWaha({
+  it("whoever has the collection connected and reconnects DOES NOT take a PUT for nothing (without restart)", async () => {
+    const { chamadas: calls } = instrumentarWaha({
       name: "s1",
       status: "STOPPED",
       engine: "NOWEB",
       config: { ignore: CONVERSAS_IGNORADAS, noweb: ACERVO },
     });
 
-    const resultado = await CLIENTE().startSession("s1", { guardarHistorico: true });
+    const result = await CUSTOMER().startSession("s1", { guardarHistorico: true });
 
-    expect(resultado.status).toBe("WORKING");
-    expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+    expect(result.status).toBe("WORKING");
+    expect(calls.some((c) => c.metodo === "PUT")).toBe(false);
   });
 
-  it("quem nunca ligou nada continua subindo sem PUT — número pareado não é afetado", async () => {
-    const { chamadas } = instrumentarWaha({
+  it("who never called, nothing continues to go up without PUT — paired number is not affected", async () => {
+    const { chamadas: calls } = instrumentarWaha({
       name: "s1",
       status: "STOPPED",
       engine: "NOWEB",
       config: { ignore: CONVERSAS_IGNORADAS },
     });
 
-    const resultado = await CLIENTE().startSession("s1");
+    const result = await CUSTOMER().startSession("s1");
 
-    expect(resultado.status).toBe("WORKING");
-    expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+    expect(result.status).toBe("WORKING");
+    expect(calls.some((c) => c.metodo === "PUT")).toBe(false);
   });
 
-  it("a opção ligada num número já pareado chega pelo start, mesmo com o filtro certo", async () => {
-    const { chamadas } = instrumentarWaha({
+  it("the option linked to an already paired number arrives at the start, even with the right filter", async () => {
+    const { chamadas: calls } = instrumentarWaha({
       name: "s1",
       status: "STOPPED",
       engine: "NOWEB",
       config: { ignore: CONVERSAS_IGNORADAS, webhooks: WEBHOOKS },
     });
 
-    const resultado = await CLIENTE().startSession("s1", { guardarHistorico: true });
+    const result = await CUSTOMER().startSession("s1", { guardarHistorico: true });
 
-    expect(resultado.status).toBe("WORKING");
-    const put = chamadas.find((c) => c.metodo === "PUT");
+    expect(result.status).toBe("WORKING");
+    const put = calls.find((c) => c.metodo === "PUT");
     expect(put?.corpo?.config).toEqual({
       ignore: CONVERSAS_IGNORADAS,
       noweb: ACERVO,
@@ -202,32 +202,32 @@ describe("ligar (e desligar) depois, sem desconectar", () => {
   });
 });
 
-describe("sem a opção, o store fica como o canal o encontrou", () => {
-  it("store ligado por fora + reconexão sem a opção = nenhum PUT", async () => {
-    const { chamadas } = instrumentarWaha({
+describe("without the option, the store remains as the channel found it", () => {
+  it("store connected from outside + reconnection without option = no PUT", async () => {
+    const { chamadas: calls } = instrumentarWaha({
       name: "s1",
       status: "STOPPED",
       engine: "NOWEB",
       config: { ignore: CONVERSAS_IGNORADAS, noweb: ACERVO },
     });
 
-    const resultado = await CLIENTE().startSession("s1");
+    const result = await CUSTOMER().startSession("s1");
 
-    expect(resultado.status).toBe("WORKING");
-    expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+    expect(result.status).toBe("WORKING");
+    expect(calls.some((c) => c.metodo === "PUT")).toBe(false);
   });
 
-  it("sessão legada sem filtro + store ligado por fora: o PUT grava o filtro e preserva o store", async () => {
-    const { chamadas } = instrumentarWaha({
+  it("legacy session without filter + store connected from outside: PUT saves the filter and preserves the store", async () => {
+    const { chamadas: calls } = instrumentarWaha({
       name: "s1",
       status: "STOPPED",
       engine: "NOWEB",
       config: { noweb: ACERVO, webhooks: WEBHOOKS },
     });
 
-    await CLIENTE().startSession("s1");
+    await CUSTOMER().startSession("s1");
 
-    const put = chamadas.find((c) => c.metodo === "PUT");
+    const put = calls.find((c) => c.metodo === "PUT");
     expect(put?.corpo?.config).toEqual({ ignore: CONVERSAS_IGNORADAS, noweb: ACERVO, webhooks: WEBHOOKS });
   });
 });

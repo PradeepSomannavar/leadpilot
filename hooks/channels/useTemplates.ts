@@ -7,13 +7,10 @@ import { apiClient } from "@/lib/api/client";
 export interface TemplateSlotView {
   key: string;
   expects: string;
-  /** Rótulo humano do endereço: "corpo", "cabeçalho", "card 2 › cabeçalho". */
   onde: string;
-  /** A chave deste valor em `template_values` e em `savedValues` (`header:1`). */
   valueKey: string;
 }
 
-/** Texto de um componente, inteiro e uma vez só — a UI marca os `{{n}}`. */
 export interface TemplatePreview {
   onde: string;
   text: string;
@@ -29,22 +26,14 @@ export interface TemplateView {
   parameterFormat: string;
   contractHash: string;
   syncedAt: string;
-  /** DERIVADOS do template pela API — nunca digitados, nunca contados à mão. */
   slots: TemplateSlotView[];
   previews: TemplatePreview[];
-  /**
-   * A definição crua, como a plataforma a devolveu. É o que o formulário de
-   * edição carrega (#3635): sem ela, editar exigiria redigitar o texto todo.
-   */
   components: unknown[];
-  /** Links de mídia salvos no modelo — o painel da janela fechada pré-preenche com eles. */
   savedValues: Record<string, string>;
-  /** Da conta oficial desta conexão: só estes têm Editar/Apagar (o espelho é da organização). */
   daConexao: boolean;
 }
 
 export interface TemplatesPayload {
-  /** `null` = canal oficial não conectado. Distinto de "conectado e sem template". */
   waba: string | null;
   templates: TemplateView[];
 }
@@ -75,7 +64,6 @@ export function useSyncTemplates() {
   });
 }
 
-/** Grava (ou esquece, com string vazia) o link de mídia do modelo. */
 export function useSaveTemplateValues() {
   const qc = useQueryClient();
   return useMutation({

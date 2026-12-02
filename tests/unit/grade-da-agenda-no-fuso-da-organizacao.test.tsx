@@ -11,10 +11,10 @@ import { partesNoFuso } from "@/lib/agenda/fuso";
 
 afterEach(cleanup);
 
-/** Quarta, 14:30Z — fixo, para a asserção não virar loteria de horário. */
-const AGORA = new Date("2026-09-16T14:30:00Z");
 
-const CANDIDATOS = [
+const NOW = new Date("2026-09-16T14:30:00Z");
+
+const CANDIDATES = [
   "America/Sao_Paulo",
   "Asia/Tokyo",
   "Pacific/Auckland",
@@ -22,102 +22,102 @@ const CANDIDATOS = [
   "Australia/Sydney",
   "UTC",
 ];
-const NA_GRADE = (f: string) => {
-  const h = partesNoFuso(AGORA, f).hora;
+const IN_GRID = (f: string) => {
+  const h = partesNoFuso(NOW, f).hora;
   return h >= JANELA_DA_GRADE.primeira && h <= JANELA_DA_GRADE.ultima;
 };
-const FUSO =
-  CANDIDATOS.find(
-    (f) => NA_GRADE(f) && partesNoFuso(AGORA, f).hora !== AGORA.getHours(),
+const TIMEZONE =
+  CANDIDATES.find(
+    (f) => IN_GRID(f) && partesNoFuso(NOW, f).hora !== NOW.getHours(),
   ) ?? "UTC";
 
-const PESSOAS: Pessoa[] = [{ id: "p1", nome: "Ana", trilha: 1 }];
+const PEOPLE: Pessoa[] = [{ id: "p1", nome: "Ana", trilha: 1 }];
 
-const COMPROMISSO: Agendamento = {
+const COMMITMENT: Agendamento = {
   id: "a1",
   titulo: "Consultation",
   responsavelId: "p1",
-  // 14:30Z — meia-noite menos uma hora em São Paulo (11:30), e 23:30 em Tóquio.
+
   comeca: "2026-09-16T14:30:00Z",
   termina: "2026-09-16T15:15:00Z",
   origem: "ui",
   situacao: "confirmed",
 };
 
-/** Minuto do topo da régua, como a grade conta — em HORA DE PAREDE do fuso. */
-function topoEsperado(instante: Date, fuso: string): string {
-  const p = partesNoFuso(instante, fuso);
-  const minutos = (p.hora - JANELA_DA_GRADE.primeira) * 60 + p.minuto;
-  return `${(minutos / 60) * ALTURA_DA_HORA_PX}px`;
+
+function topExpected(instant: Date, timezone: string): string {
+  const p = partesNoFuso(instant, timezone);
+  const minutes = (p.hora - JANELA_DA_GRADE.primeira) * 60 + p.minuto;
+  return `${(minutes / 60) * ALTURA_DA_HORA_PX}px`;
 }
 
-function relogioDoAmbiente(): string {
+function clockEnvironment(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
-function desenhar(fuso: string) {
+function desenhar(timezone: string) {
   return render(
     <GradeDaAgenda
       visao="dia"
-      // Meio-dia local do dia que o instante cai no ambiente — `ehHoje` compara
-      // em hora local, e sem isto a régua não nasceria desenhada.
+
+
       ancora={new Date(2026, 8, 16, 12)}
-      agora={AGORA}
-      fuso={fuso}
-      pessoas={PESSOAS}
-      agendamentos={[COMPROMISSO]}
+      agora={NOW}
+      fuso={timezone}
+      pessoas={PEOPLE}
+      agendamentos={[COMMITMENT]}
     />,
   );
 }
 
-function rotuloDoCard(): string {
+function labelCard(): string {
   return screen.getByTestId("agendamento-a1").textContent ?? "";
 }
 
-describe("grade no fuso da organização", () => {
-  it("escolhe um fuso que de fato difere do ambiente — sem isto nada é provado", () => {
-    expect(FUSO).not.toBe(relogioDoAmbiente());
-    expect(partesNoFuso(AGORA, FUSO).hora).not.toBe(AGORA.getHours());
+describe("grid on the organization spindle", () => {
+  it("choose a time zone that actually differs from the environment — without this nothing is proven", () => {
+    expect(TIMEZONE).not.toBe(clockEnvironment());
+    expect(partesNoFuso(NOW, TIMEZONE).hora).not.toBe(NOW.getHours());
   });
 
-  it("a régua do agora aponta para a hora da ORGANIZAÇÃO, não para a do navegador", () => {
-    desenhar(FUSO);
-    const regua = screen.getByTestId("regua-do-agora");
-    expect(regua.getAttribute("style")).toContain(topoEsperado(AGORA, FUSO));
+  it("the now ruler points to the ORGANIZATION time, not the browser time", () => {
+    desenhar(TIMEZONE);
+    const rule = screen.getByTestId("regua-do-agora");
+    expect(rule.getAttribute("style")).toContain(topExpected(NOW, TIMEZONE));
 
-    // A desigualdade é o teste: se a grade voltar a ler o relógio local, esta
-    // linha reprova mesmo que as outras continuem passando.
-    expect(topoEsperado(AGORA, FUSO)).not.toBe(topoEsperado(AGORA, relogioDoAmbiente()));
+
+
+    expect(topExpected(NOW, TIMEZONE)).not.toBe(topExpected(NOW, clockEnvironment()));
   });
 
-  it("o card mostra a hora de parede da organização", () => {
-    desenhar(FUSO);
-    const p = partesNoFuso(new Date(COMPROMISSO.comeca), FUSO);
-    const dois = (n: number) => String(n).padStart(2, "0");
-    const esperado = `${dois(p.hora)}:${dois(p.minuto)}`;
+  it("the card shows the organization's wall time", () => {
+    desenhar(TIMEZONE);
+    const p = partesNoFuso(new Date(COMMITMENT.comeca), TIMEZONE);
+    const two = (n: number) => String(n).padStart(2, "0");
+    const expected = `${two(p.hora)}:${two(p.minuto)}`;
 
-    expect(rotuloDoCard()).toContain(esperado);
-    expect(esperado).not.toBe(
-      `${String(new Date(COMPROMISSO.comeca).getHours()).padStart(2, "0")}:${String(
-        new Date(COMPROMISSO.comeca).getMinutes(),
+    expect(labelCard()).toContain(expected);
+    expect(expected).not.toBe(
+      `${String(new Date(COMMITMENT.comeca).getHours()).padStart(2, "0")}:${String(
+        new Date(COMMITMENT.comeca).getMinutes(),
       ).padStart(2, "0")}`,
     );
   });
 
-  it("fuso igual ao do ambiente: nada muda — é a identidade", () => {
-    const ambiente = relogioDoAmbiente();
-    desenhar(ambiente);
+  it("zone the same as the environment: nothing changes — it’s the identity", () => {
+    const environment = clockEnvironment();
+    desenhar(environment);
 
-    if (NA_GRADE(ambiente)) {
-      const regua = screen.getByTestId("regua-do-agora");
-      expect(regua.getAttribute("style")).toContain(topoEsperado(AGORA, ambiente));
+    if (IN_GRID(environment)) {
+      const rule = screen.getByTestId("regua-do-agora");
+      expect(rule.getAttribute("style")).toContain(topExpected(NOW, environment));
 
-      // ...e NÃO a da organização, provando que o valor não está cravado no teste.
-      expect(regua.getAttribute("style")).not.toContain(topoEsperado(AGORA, FUSO));
+
+      expect(rule.getAttribute("style")).not.toContain(topExpected(NOW, TIMEZONE));
       return;
     }
 
     expect(screen.queryByTestId("regua-do-agora")).toBeNull();
-    expect(NA_GRADE(ambiente)).toBe(false);
+    expect(IN_GRID(environment)).toBe(false);
   });
 });

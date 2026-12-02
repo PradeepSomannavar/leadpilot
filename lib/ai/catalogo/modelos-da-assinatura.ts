@@ -17,20 +17,20 @@ export interface ModeloDaAssinatura {
   deprecated_at: null;
 }
 
-/** A LISTAGEM FALHOU — E A FALHA AGORA TEM FACE (#2602). */
+
 export class FalhaAoListarModelosDaAssinatura extends Error {
   readonly motivo: string;
   readonly status: number | null;
 
-  constructor(motivo: string, opcoes?: { status?: number; cause?: unknown }) {
-    super(`listing the subscription's models failed: ${motivo}`, { cause: opcoes?.cause });
+  constructor(reason: string, options?: { status?: number; cause?: unknown }) {
+    super(`listing the subscription's models failed: ${reason}`, { cause: options?.cause });
     this.name = "FalhaAoListarModelosDaAssinatura";
-    this.motivo = motivo;
-    this.status = opcoes?.status ?? null;
+    this.motivo = reason;
+    this.status = options?.status ?? null;
   }
 }
 
-/** Busca os modelos que a conta ChatGPT autorizou a listar, sempre no tenant atual. */
+
 export async function listarModelosDaAssinatura(orgId: string): Promise<ModeloDaAssinatura[] | null> {
   const admin = createAdminClient();
   const tokens = await lerLoginCodexRenovandoSeProxima({ admin, orgId });
@@ -45,18 +45,18 @@ export async function listarModelosDaAssinatura(orgId: string): Promise<ModeloDa
       cache: "no-store",
     });
   } catch (cause) {
-    // Sem resposta não há o que interpretar — e voltar `null` daqui fazia a
-    // rota acusar a conta conectada. Erro visível, espelho intocado.
+
+
     throw new FalhaAoListarModelosDaAssinatura("sem_resposta_da_api_de_modelos", { cause });
   }
   if (!response.ok) {
-    // Erros HTTP precisam continuar visíveis; não podem virar "Conecte a
-    // assinatura" em silêncio.
+
+
     throw new FalhaAoListarModelosDaAssinatura(`http_${response.status}`, { status: response.status });
   }
 
   const body: unknown = await response.json().catch(() => null);
-  // Um 200 em formato que não conhecemos não é "a conta não tem modelos":
+
   if (!body || typeof body !== "object" || !("models" in body) || !Array.isArray(body.models)) {
     throw new FalhaAoListarModelosDaAssinatura("formato_de_resposta_desconhecido");
   }
@@ -74,8 +74,8 @@ export async function listarModelosDaAssinatura(orgId: string): Promise<ModeloDa
       context_window: null,
       input_price_per_million_cents: null,
       output_price_per_million_cents: null,
-      // O endpoint autenticado só lista modelos liberados para uso de chat; a
-      // assinatura os executa pelo mesmo runtime OpenAI com tool calling.
+
+
       supports_tools: true,
       supports_vision: true,
       is_default_for_provider: false,
@@ -83,7 +83,7 @@ export async function listarModelosDaAssinatura(orgId: string): Promise<ModeloDa
     }];
   });
 
-  // Espelho por organização para a validação SQL de publicação dos agentes.
+
   const { data: credential } = await admin
     .from("ai_provider_credentials")
     .select("id")
@@ -101,17 +101,14 @@ export async function listarModelosDaAssinatura(orgId: string): Promise<ModeloDa
   return models;
 }
 
-/**
- * A MESMA listagem para os call sites onde ela ALIMENTA uma tela, não decide
- * uma ação:
- */
+
 export async function listarModelosDaAssinaturaOuVazio(orgId: string): Promise<ModeloDaAssinatura[]> {
   try {
     return (await listarModelosDaAssinatura(orgId)) ?? [];
-  } catch (erro) {
+  } catch (error) {
     console.warn(
       "modelos-da-assinatura: listagem falhou",
-      erro instanceof FalhaAoListarModelosDaAssinatura ? erro.motivo : erro,
+      error instanceof FalhaAoListarModelosDaAssinatura ? error.motivo : error,
     );
     return [];
   }

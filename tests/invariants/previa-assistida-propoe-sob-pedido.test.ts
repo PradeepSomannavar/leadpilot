@@ -18,8 +18,8 @@ import * as queue from "@/lib/agent-engine/queue/queue";
 import { seedGov } from "./gov-helpers";
 import { replyFixture } from "../support/autonomia-fixture";
 
-// O provider só reporta estes términos; "interrupted" é do SDK (ai >= 7.0.156), não do provider.
-type TerminoDoProvider = Exclude<FinishReason, "interrupted">;
+
+type TerminoOfProvider = Exclude<FinishReason, "interrupted">;
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -34,34 +34,34 @@ const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`,
   max: 4,
 });
-const orgsCriadas: string[] = [];
+const orgsCreated: string[] = [];
 
-const MARCA_DO_PEDIDO = "pediu um texto para esta conversa";
-const TEXTO_PROPOSTO = "Bom dia! Posso ajudar com o seu pedido?";
-const FECHAMENTO = JSON.stringify({
+const BRAND_OF_ORDER = "pediu um texto para esta conversa";
+const TEXT_PROPOSED = "Bom dia! Posso ajudar com o seu pedido?";
+const CLOSING = JSON.stringify({
   commitments: [],
   objections: [],
   next_action: null,
   rolling_summary: "t",
 });
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
-const calado = (finishReason: TerminoDoProvider = "stop") => ({
+const silent = (finishReason: TerminoOfProvider = "stop") => ({
   content: [{ type: "text" as const, text: "" }],
   finishReason: { unified: finishReason, raw: undefined },
-  usage: USO,
+  usage: USE,
   warnings: [],
 });
-const texto = (t: string) => ({
+const text = (t: string) => ({
   content: [{ type: "text" as const, text: t }],
   finishReason: { unified: "stop" as const, raw: undefined },
-  usage: USO,
+  usage: USE,
   warnings: [],
 });
-const enviar = (body: string) => ({
+const send = (body: string) => ({
   content: [
     {
       type: "tool-call" as const,
@@ -71,39 +71,39 @@ const enviar = (body: string) => ({
     },
   ],
   finishReason: { unified: "tool-calls" as const, raw: undefined },
-  usage: USO,
+  usage: USE,
   warnings: [],
 });
 
-interface CenarioDoModelo {
+interface ScenarioOfTemplate {
   textoSolto?: boolean;
   antesDoSilencio?: () => Promise<void>;
   chamadasComFerramentas?: string[];
-  finishReason?: TerminoDoProvider;
+  finishReason?: TerminoOfProvider;
 }
 
-function modelo(prompts: string[], cenario: CenarioDoModelo) {
+function template(prompts: string[], scenario: ScenarioOfTemplate) {
   return createFakeRegistry(async (options) => {
     const prompt = JSON.stringify(options.prompt);
     prompts.push(prompt);
-    if (!options.tools?.length) return texto(FECHAMENTO);
-    cenario.chamadasComFerramentas?.push(prompt);
-    if (prompt.includes(MARCA_DO_PEDIDO)) return enviar(TEXTO_PROPOSTO);
-    if (cenario.antesDoSilencio) await cenario.antesDoSilencio();
-    const correcao = JSON.stringify(CORRECAO_DO_TURNO_MUDO).slice(1, -1);
-    return cenario.textoSolto && !prompt.includes(correcao)
-      ? texto(TEXTO_PROPOSTO) : calado(cenario.finishReason);
+    if (!options.tools?.length) return text(CLOSING);
+    scenario.chamadasComFerramentas?.push(prompt);
+    if (prompt.includes(BRAND_OF_ORDER)) return send(TEXT_PROPOSED);
+    if (scenario.antesDoSilencio) await scenario.antesDoSilencio();
+    const correction = JSON.stringify(CORRECAO_DO_TURNO_MUDO).slice(1, -1);
+    return scenario.textoSolto && !prompt.includes(correction)
+      ? text(TEXT_PROPOSED) : silent(scenario.finishReason);
   });
 }
 
-function deps(prompts: string[], cenario: CenarioDoModelo = {}): InboundTurnDeps {
-  const ambiente = loadEnv({
+function deps(prompts: string[], scenario: ScenarioOfTemplate = {}): InboundTurnDeps {
+  const environment = loadEnv({
       NODE_ENV: "test",
       SUPABASE_DB_URL: "postgresql://postgres:postgres@localhost/postgres",
       NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:1",
       SUPABASE_SERVICE_ROLE_KEY: "test-key",
     });
-  const knobs = turnKnobsFromEnv(ambiente);
+  const knobs = turnKnobsFromEnv(environment);
   delete knobs.stageClassifier;
   delete knobs.jailbreak;
   delete knobs.promiseSemantic;
@@ -113,17 +113,17 @@ function deps(prompts: string[], cenario: CenarioDoModelo = {}): InboundTurnDeps
       SUPABASE_URL: "http://127.0.0.1:1",
       SUPABASE_SERVICE_ROLE_KEY: "test-key",
     }),
-    llmCfg: { ...llmEdgeConfigFromEnv(ambiente), anthropicApiKey: "test-key" },
+    llmCfg: { ...llmEdgeConfigFromEnv(environment), anthropicApiKey: "test-key" },
     knobs,
     log: createLogger(),
     clock: () => new Date(),
     embed: async () => ({ embedding: Array(1536).fill(0.1), promptTokens: 0, model: "stub" }),
-    registry: modelo(prompts, cenario),
+    registry: template(prompts, scenario),
   };
 }
 
-/** A rajada de uma PESSOA, depois do aviso automático — o caso da issue. */
-async function rajadaDaPessoa(f: {
+
+async function burstOfPerson(f: {
   org: string;
   conversation: string;
   channel: string;
@@ -138,8 +138,8 @@ async function rajadaDaPessoa(f: {
     );
 }
 
-/** O rascunho mais recente da conversa — o que a tela do operador lê. */
-async function ultimoRascunho(org: string, conversation: string) {
+
+async function lastDraft(org: string, conversation: string) {
   const { rows } = await pool.query<{
     status: string;
     original_body: string | null;
@@ -152,9 +152,9 @@ async function ultimoRascunho(org: string, conversation: string) {
   return rows[0];
 }
 
-async function fixtureAutomática() {
+async function fixtureAutomTica() {
   const f = await replyFixture(pool);
-  orgsCriadas.push(f.org);
+  orgsCreated.push(f.org);
   await pool.query(`update ai_agents set operation_mode='automatic' where id=$1`, [f.agent]);
   await pool.query(
     `insert into channel_knobs (organization_id, channel_session_id, resposta_start_hour, resposta_end_hour, allow_sunday)
@@ -166,13 +166,13 @@ async function fixtureAutomática() {
   return f;
 }
 
-/** O turno AUTOMÁTICO de verdade: job na fila + handler de `inbound_turn`. */
-async function turnoAutomatico(
+
+async function shiftAutomatic(
   f: { org: string; contact: string; conversation: string; channel: string },
   prompts: string[],
-  chamadasComFerramentas: string[],
+  callsWithTools: string[],
 ) {
-  const enviados: string[] = [];
+  const sent: string[] = [];
   const msg = randomUUID();
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
@@ -192,8 +192,8 @@ async function turnoAutomatico(
     },
     maxAttempts: 1,
   });
-  // Só a aquisição é controlada pela fixture. Não tomar um job de outra
-  // organização da suíte; enqueue, handler, regras e conclusão continuam reais.
+
+
   const { rows: claimedRows } = await pool.query<queue.JobRow>(
     `update job_queue j set status='running',locked_by='pedido',locked_at=clock_timestamp(),
        attempts=attempts+1 where organization_id=$1 and id=$2 and status='pending'
@@ -203,16 +203,16 @@ async function turnoAutomatico(
   const claimed = claimedRows[0];
   expect(claimed?.id).toBe(job.id);
   const handler = createInboundTurnHandler({
-    ...deps(prompts, { chamadasComFerramentas }),
+    ...deps(prompts, { chamadasComFerramentas: callsWithTools }),
     channel: () =>
       ({
         channel: "captura",
         send: async (input: { body: string }) => {
-          enviados.push(input.body);
+          sent.push(input.body);
           return {
             kind: "sent" as const,
-            idempotencyKey: `k${enviados.length}`,
-            messageId: `m${enviados.length}`,
+            idempotencyKey: `k${sent.length}`,
+            messageId: `m${sent.length}`,
           };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING", since: null }),
@@ -224,7 +224,7 @@ async function turnoAutomatico(
   if (!claimed) throw new Error("O job próprio do cenário não foi adquirido.");
   await handler(claimed, pool, { workerId: "pedido" });
   await queue.completeJob(pool, claimed.id, "pedido");
-  return enviados;
+  return sent;
 }
 
 beforeAll(async () => {
@@ -242,24 +242,24 @@ beforeAll(async () => {
 
 afterAll(async () => {
   try {
-    if (orgsCriadas.length) await pool.query(
-      "delete from organizations where id=any($1::uuid[])", [orgsCriadas],
+    if (orgsCreated.length) await pool.query(
+      "delete from organizations where id=any($1::uuid[])", [orgsCreated],
     );
   } finally {
     await pool.end();
   }
 });
 
-describe("Sugerir resposta propõe quando o agente automático calaria (#3281)", () => {
-  it("⛔ a rajada de uma PESSOA vira proposta de texto no rascunho, e o automático segue calado", async () => {
-    const f = await fixtureAutomática();
-    await rajadaDaPessoa(f);
+describe("Suggest answer proposes when the automatic agent would shut down (#3281)", () => {
+  it("⛔ a PERSON's outburst becomes a text proposal in the draft, and the automatic remains silent", async () => {
+    const f = await fixtureAutomTica();
+    await burstOfPerson(f);
     const agent = await loadAgentVersionConfig(pool, f.org, f.agent, f.version);
     if (!agent) throw new Error("O agente publicado do cenário não foi carregado.");
 
-    // ── ponta 1: o rascunho do operador ────────────────────────────────────
-    const promptsRascunho: string[] = [];
-    await generateReplyDraft(pool, deps(promptsRascunho), {
+
+    const promptsDraft: string[] = [];
+    await generateReplyDraft(pool, deps(promptsDraft), {
       organizationId: f.org,
       conversationId: f.conversation,
       contactId: f.contact,
@@ -267,38 +267,38 @@ describe("Sugerir resposta propõe quando o agente automático calaria (#3281)",
       agent,
     });
 
-    const rascunho = await ultimoRascunho(f.org, f.conversation);
+    const draft = await lastDraft(f.org, f.conversation);
     expect(
-      rascunho?.original_body,
-      `cliquei em Sugerir resposta e continuou vazio (status=${rascunho?.status}, code=${
-        rascunho?.error_code
-      }, chamadas=${promptsRascunho.length}, instrucao_na_2a=${String(
-        promptsRascunho[1]?.includes(MARCA_DO_PEDIDO),
+      draft?.original_body,
+      `cliquei em Sugerir resposta e continuou vazio (status=${draft?.status}, code=${
+        draft?.error_code
+      }, chamadas=${promptsDraft.length}, instrucao_na_2a=${String(
+        promptsDraft[1]?.includes(BRAND_OF_ORDER),
       )})`,
-    ).toBe(TEXTO_PROPOSTO);
-    expect(rascunho?.status, "proposta pronta não pode nascer como falha").toBe("pending");
-    // A 1ª chamada é o turno como o automático o faria — sem a instrução.
-    expect(promptsRascunho[0]).not.toContain(MARCA_DO_PEDIDO);
-    // A instrução do pedido humano só aparece DEPOIS de o turno calar.
-    expect(promptsRascunho[1]).toContain(MARCA_DO_PEDIDO);
+    ).toBe(TEXT_PROPOSED);
+    expect(draft?.status, "proposta pronta não pode nascer como falha").toBe("pending");
 
-    // ── ponta 2 (controle): o MESMO cenário, pelo turno automático ─────────
-    const promptsTurno: string[] = [];
-    const chamadasAutomaticas: string[] = [];
-    const enviados = await turnoAutomatico(f, promptsTurno, chamadasAutomaticas);
-    // O controle precisa alcançar o modelo: primeiro turno + uma correção
-    // canônica. Silêncio por early-return não prova preservação do automático.
-    expect(chamadasAutomaticas).toHaveLength(2);
-    expect(enviados, "o turno automático passou a falar sozinho").toEqual([]);
+    expect(promptsDraft[0]).not.toContain(BRAND_OF_ORDER);
+
+    expect(promptsDraft[1]).toContain(BRAND_OF_ORDER);
+
+
+    const promptsShift: string[] = [];
+    const callsAutomatic: string[] = [];
+    const sent = await shiftAutomatic(f, promptsShift, callsAutomatic);
+
+
+    expect(callsAutomatic).toHaveLength(2);
+    expect(sent, "o turno automático passou a falar sozinho").toEqual([]);
     expect(
-      promptsTurno.some((p) => p.includes(MARCA_DO_PEDIDO)),
+      promptsShift.some((p) => p.includes(BRAND_OF_ORDER)),
       "a instrução do pedido humano vazou para o turno automático",
     ).toBe(false);
   });
 
-  it("CONTROLE 'nada a responder': conversa já respondida mantém a prévia vazia", async () => {
-    const f = await fixtureAutomática();
-    // Um inbound e a resposta que já o atendeu: não há o que propor.
+  it("CONTROL 'nothing to reply': conversation already answered keeps the preview empty", async () => {
+    const f = await fixtureAutomTica();
+
     await pool.query(
       `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
          type, direction, status, body, sent_via, sent_at, created_at)
@@ -323,28 +323,28 @@ describe("Sugerir resposta propõe quando o agente automático calaria (#3281)",
       agent,
     });
 
-    // Sem inbound pendente o motor NÃO pede a proposta: a instrução não é
-    // enviada, e o rascunho fica como hoje (vazio, com o motivo na tela).
+
+
     expect(
-      prompts.some((p) => p.includes(MARCA_DO_PEDIDO)),
+      prompts.some((p) => p.includes(BRAND_OF_ORDER)),
       "pediu proposta numa conversa que já foi respondida",
     ).toBe(false);
-    const rascunho = await ultimoRascunho(f.org, f.conversation);
-    expect(rascunho?.original_body ?? "").toBe("");
-    expect(rascunho?.status).toBe("failed");
-    expect(rascunho?.error_code).toBe("no_candidate");
+    const draft = await lastDraft(f.org, f.conversation);
+    expect(draft?.original_body ?? "").toBe("");
+    expect(draft?.status).toBe("failed");
+    expect(draft?.error_code).toBe("no_candidate");
   });
 
-  it("texto solto usa uma correção canônica e não ganha terceira chamada", async () => {
-    const f = await fixtureAutomática();
-    await rajadaDaPessoa(f);
+  it("loose text uses a canonical correction and does not receive a third call", async () => {
+    const f = await fixtureAutomTica();
+    await burstOfPerson(f);
     const agent = await loadAgentVersionConfig(pool, f.org, f.agent, f.version);
     if (!agent) throw new Error("O agente publicado do cenário não foi carregado.");
     const prompts: string[] = [];
-    const chamadas: string[] = [];
+    const calls: string[] = [];
     await generateReplyDraft(pool, deps(prompts, {
       textoSolto: true,
-      chamadasComFerramentas: chamadas,
+      chamadasComFerramentas: calls,
     }), {
       organizationId: f.org,
       conversationId: f.conversation,
@@ -352,25 +352,25 @@ describe("Sugerir resposta propõe quando o agente automático calaria (#3281)",
       channelId: f.channel,
       agent,
     });
-    expect(chamadas).toHaveLength(2);
-    expect(prompts.some((p) => p.includes(MARCA_DO_PEDIDO))).toBe(false);
-    expect(await ultimoRascunho(f.org, f.conversation)).toMatchObject({
+    expect(calls).toHaveLength(2);
+    expect(prompts.some((p) => p.includes(BRAND_OF_ORDER))).toBe(false);
+    expect(await lastDraft(f.org, f.conversation)).toMatchObject({
       status: "failed", original_body: "", error_code: "no_candidate",
     });
   });
 
-  it.each<TerminoDoProvider>(["content-filter", "error", "other"])(
-    "término vazio %s não recebe pedido humano nem outra chamada com ferramentas",
+  it.each<TerminoOfProvider>(["content-filter", "error", "other"])(
+    "empty termination %s receives no human request or other tool call",
     async (finishReason) => {
-      const f = await fixtureAutomática();
-      await rajadaDaPessoa(f);
+      const f = await fixtureAutomTica();
+      await burstOfPerson(f);
       const agent = await loadAgentVersionConfig(pool, f.org, f.agent, f.version);
       if (!agent) throw new Error("O agente publicado do cenário não foi carregado.");
       const prompts: string[] = [];
-      const chamadas: string[] = [];
+      const calls: string[] = [];
       await generateReplyDraft(pool, deps(prompts, {
         finishReason,
-        chamadasComFerramentas: chamadas,
+        chamadasComFerramentas: calls,
       }), {
         organizationId: f.org,
         conversationId: f.conversation,
@@ -378,26 +378,26 @@ describe("Sugerir resposta propõe quando o agente automático calaria (#3281)",
         channelId: f.channel,
         agent,
       });
-      expect(chamadas).toHaveLength(1);
-      expect(prompts.some((p) => p.includes(MARCA_DO_PEDIDO))).toBe(false);
-      expect(await ultimoRascunho(f.org, f.conversation)).toMatchObject({
+      expect(calls).toHaveLength(1);
+      expect(prompts.some((p) => p.includes(BRAND_OF_ORDER))).toBe(false);
+      expect(await lastDraft(f.org, f.conversation)).toMatchObject({
         status: "failed", original_body: "", error_code: "no_candidate",
       });
     },
   );
 
-  it("orçamento esgotado antes da recuperação impede a segunda ida ao provedor", async () => {
-    const f = await fixtureAutomática();
-    await rajadaDaPessoa(f);
+  it("Exhausted budget before recovery prevents a second visit to the provider", async () => {
+    const f = await fixtureAutomTica();
+    await burstOfPerson(f);
     const agent = await loadAgentVersionConfig(pool, f.org, f.agent, f.version);
     if (!agent) throw new Error("O agente publicado do cenário não foi carregado.");
     const prompts: string[] = [];
-    const chamadas: string[] = [];
+    const calls: string[] = [];
     await expect(generateReplyDraft(pool, deps(prompts, {
-      chamadasComFerramentas: chamadas,
+      chamadasComFerramentas: calls,
       antesDoSilencio: async () => {
-        // Estado sintético no banco próprio: a primeira geração já foi admitida.
-        // A configuração do orçamento muda antes de pedir a recuperação.
+
+
         await pool.query(`insert into ai_budgets
           (organization_id,monthly_limit_cents,enforcement_mode,enforcement_effective_at)
           values($1,1000,'bloquear',now()-interval '1 day')
@@ -418,14 +418,14 @@ describe("Sugerir resposta propõe quando o agente automático calaria (#3281)",
       channelId: f.channel,
       agent,
     })).rejects.toThrow(LlmBudgetExceededError);
-    expect(chamadas).toHaveLength(1);
-    expect(prompts.some((p) => p.includes(MARCA_DO_PEDIDO))).toBe(false);
+    expect(calls).toHaveLength(1);
+    expect(prompts.some((p) => p.includes(BRAND_OF_ORDER))).toBe(false);
     const refusal = await pool.query<{ n: number }>(
       "select count(*)::int n from llm_calls where organization_id=$1 and purpose='agent_preview' and error_code='orcamento_esgotado'",
       [f.org],
     );
     expect(refusal.rows).toEqual([{ n: 1 }]);
-    expect(await ultimoRascunho(f.org, f.conversation)).toMatchObject({
+    expect(await lastDraft(f.org, f.conversation)).toMatchObject({
       status: "failed", error_code: "generation_failed",
     });
   });

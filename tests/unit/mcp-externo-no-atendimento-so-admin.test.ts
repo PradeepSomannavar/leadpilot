@@ -18,11 +18,11 @@ vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
 const ORG = "44444444-4444-4444-8444-444444444444";
 const AGENT = "66666666-6666-4666-8666-666666666666";
 const RANK = { viewer: 1, agent: 2, manager: 3, admin: 4 } as const;
-type Papel = keyof typeof RANK;
+type Role = keyof typeof RANK;
 
-let gravado: Record<string, unknown> | null;
+let recorded: Record<string, unknown> | null;
 
-const linha = {
+const row = {
   id: AGENT,
   organization_id: ORG,
   name: "Agent",
@@ -48,10 +48,10 @@ function admin() {
       select: () => enc,
       eq: () => enc,
       is: () => enc,
-      maybeSingle: async () => ({ data: linha, error: null }),
+      maybeSingle: async () => ({ data: row, error: null }),
       single: async () => {
-        if (op === "update") gravado = patch ?? {};
-        return { data: { ...linha, ...patch }, error: null };
+        if (op === "update") recorded = patch ?? {};
+        return { data: { ...row, ...patch }, error: null };
       },
     };
     return enc;
@@ -64,13 +64,13 @@ function admin() {
   };
 }
 
-async function ligarComo(papel: Papel) {
-  vi.mocked(requireRole).mockImplementation(async (minimo) =>
-    RANK[papel] >= RANK[minimo as Papel]
+async function callHow(role: Role) {
+  vi.mocked(requireRole).mockImplementation(async (minimum) =>
+    RANK[role] >= RANK[minimum as Role]
       ? ({
           ok: true,
           user: { id: "11111111-1111-4111-8111-111111111111" },
-          org: { orgId: ORG, name: "Org", role: papel },
+          org: { orgId: ORG, name: "Org", role: role },
         } as never)
       : ({ ok: false, response: fail("forbidden", "Papel insuficiente.", 403) } as never),
   );
@@ -81,29 +81,29 @@ async function ligarComo(papel: Papel) {
     body: JSON.stringify({ config: { mcp_externo_no_atendimento: true } }),
     headers: { "content-type": "application/json" },
   });
-  const res = await PATCH(req, { params: Promise.resolve({ id: AGENT }) } as never);
-  return res.status;
+  const response = await PATCH(req, { params: Promise.resolve({ id: AGENT }) } as never);
+  return response.status;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  gravado = null;
+  recorded = null;
 });
 
-describe("opção do servidor externo no atendimento — só admin liga (#2147)", () => {
-  it("desligada de fábrica", () => {
+describe("external server option in the service — only admin calls (#2147)", () => {
+  it("factory switched off", () => {
     expect(AGENT_CONFIG_DEFAULTS.mcp_externo_no_atendimento).toBe(false);
-    // O PATCH não inventa a chave para quem não a mandou.
+
     expect(agentPatchSchema.parse({ config: { rag_top_k: 3 } }).config).toEqual({ rag_top_k: 3 });
   });
 
-  it.each(["manager", "agent", "viewer"] as const)("%s recebe 403 e nada é gravado", async (papel) => {
-    expect(await ligarComo(papel)).toBe(403);
-    expect(gravado).toBeNull();
+  it.each(["manager", "agent", "viewer"] as const)("%s receives 403 and nothing is written", async (role) => {
+    expect(await callHow(role)).toBe(403);
+    expect(recorded).toBeNull();
   });
 
-  it("admin liga, e o resto da config atravessa intacto", async () => {
-    expect(await ligarComo("admin")).toBe(200);
-    expect(gravado?.config).toMatchObject({ mcp_externo_no_atendimento: true, rag_top_k: 7 });
+  it("admin calls, and the rest of the config goes through intact", async () => {
+    expect(await callHow("admin")).toBe(200);
+    expect(recorded?.config).toMatchObject({ mcp_externo_no_atendimento: true, rag_top_k: 7 });
   });
 });

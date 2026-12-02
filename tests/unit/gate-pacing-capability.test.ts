@@ -11,14 +11,14 @@ import { PACING_DEFAULTS } from '@/lib/agent-engine/pacing/defaults';
 import { SPINNING_DEFAULTS } from '@/lib/agent-engine/spinning/defaults';
 import type { Logger } from '@/lib/agent-engine/obs/logger';
 
-const COMERCIAL = new Date('2026-07-28T13:00:00Z'); // 10h BRT, terça — dentro da janela
-const MADRUGADA = new Date('2026-07-28T06:00:00Z'); // 03h BRT — fora da janela
+const SALES = new Date('2026-07-28T13:00:00Z');
+const MADRUGADA = new Date('2026-07-28T06:00:00Z');
 
-// Espelha o baseCtx de tests/invariants/case-guardrail.test.ts:32 (o repo não tem
-// fixture compartilhada de GateContext — cada teste de gate monta a sua).
+
+
 function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   return {
-    now: COMERCIAL,
+    now: SALES,
     body: 'oi',
     optedOut: false,
     provider: 'waha',
@@ -40,38 +40,38 @@ function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   };
 }
 
-describe('gate de pacing respeita a capability do canal', () => {
-  it('em canal SEM risco de ban, o gate registra skipped — não pass silencioso', () => {
+describe('pacing gate respects the channel capability', () => {
+  it('on a channel WITHOUT ban risk, the gate registers skipped — no silent pass', () => {
     const v = pacingGate.evaluate(baseCtx({ provider: 'meta_cloud' }));
     expect(v.pass).toBe(true);
     if (!v.pass) throw new Error('inalcançável');
     expect(v.skipped).toBe('not_applicable');
   });
 
-  it('em canal COM risco de ban, o gate avalia normalmente', () => {
+  it('on a channel WITH ban risk, the gate normally evaluates', () => {
     const v = pacingGate.evaluate(baseCtx({ provider: 'waha' }));
     expect(v.pass).toBe(true);
     if (!v.pass) throw new Error('inalcançável');
     expect(v.skipped).toBeUndefined();
   });
 
-  it('sem risco de ban, o cap anti-ban desarma (o gate passa onde o WAHA vetaria)', () => {
-    const estourado = {
+  it('without risk of ban, the anti-ban cap disarms (the gate passes where WAHA would veto)', () => {
+    const exceeded = {
       knobs: PACING_DEFAULTS,
       state: { lastSentAt: null, sentToday: 999, numberActivatedAt: null },
       crmDailyLimit: null,
       rng: () => 0,
     };
-    const waha = pacingGate.evaluate(baseCtx({ provider: 'waha', pacing: estourado }));
+    const waha = pacingGate.evaluate(baseCtx({ provider: 'waha', pacing: exceeded }));
     expect(waha.pass).toBe(false);
 
-    const meta = pacingGate.evaluate(baseCtx({ provider: 'meta_cloud', pacing: estourado }));
+    const meta = pacingGate.evaluate(baseCtx({ provider: 'meta_cloud', pacing: exceeded }));
     expect(meta.pass).toBe(true);
     if (!meta.pass) throw new Error('inalcançável');
     expect(meta.skipped).toBe('not_applicable');
   });
 
-  it('invariante 3: sem risco de ban, a CORTESIA (janela) continua vetando', () => {
+  it('invariant 3: no risk of ban, COURTESY (window) continues to veto', () => {
     const v = pacingGate.evaluate(baseCtx({ provider: 'meta_cloud', now: MADRUGADA }));
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error('inalcançável');
@@ -79,9 +79,9 @@ describe('gate de pacing respeita a capability do canal', () => {
   });
 });
 
-describe('o skipped do gate chega em before_send_traces', () => {
-  it('a linha persistida traz verdict=skipped e code=not_applicable', async () => {
-    const canalSemBan: Gate = {
+describe('gate skipping arrives in before_send_traces', () => {
+  it('the persisted line has verdict=skipped and code=not_applicable', async () => {
+    const channelWithoutBan: Gate = {
       name: 'pacing',
       evaluate: (ctx) => pacingGate.evaluate({ ...ctx, provider: 'meta_cloud' }),
     };
@@ -100,9 +100,9 @@ describe('o skipped do gate chega em before_send_traces', () => {
       body: 'oi',
       optedOutThisTurn: false,
       crmDailyLimit: null,
-      now: COMERCIAL,
+      now: SALES,
       rng: () => 0,
-      gates: [canalSemBan],
+      gates: [channelWithoutBan],
       send: async () => ({ kind: 'sent', idempotencyKey: 'k', messageId: 'm' }),
     });
 
@@ -111,13 +111,13 @@ describe('o skipped do gate chega em before_send_traces', () => {
 
     const insert = persisted.mock.calls.find(([sql]) => String(sql).includes('before_send_traces'));
     expect(insert).toBeDefined();
-    // params[4] = jsonb do trace: é ESTA linha que o auditor lê depois.
+
     expect(JSON.parse(insert![1][4])).toEqual([
       { gate: 'pacing', verdict: 'skipped', code: 'not_applicable' },
     ]);
   });
 
-  async function rodaComProviderNoBanco(provider: string) {
+  async function wheelWithProviderInDatabase(provider: string) {
     const client = {
       query: vi.fn(async (sql: string) => {
         const q = String(sql);
@@ -141,7 +141,7 @@ describe('o skipped do gate chega em before_send_traces', () => {
       body: 'oi',
       optedOutThisTurn: false,
       crmDailyLimit: null,
-      now: COMERCIAL,
+      now: SALES,
       rng: () => 0,
       sleep: async () => {},
       gates: [pacingGate],
@@ -149,12 +149,12 @@ describe('o skipped do gate chega em before_send_traces', () => {
     });
   }
 
-  it('o provider do ctx sai de channel_sessions, não de literal', async () => {
-    const meta = await rodaComProviderNoBanco('meta_cloud');
+  it('the ctx provider leaves channel_sessions, not literal', async () => {
+    const meta = await wheelWithProviderInDatabase('meta_cloud');
     expect(meta.status).toBe('sent');
     expect(meta.trace).toEqual([{ gate: 'pacing', verdict: 'skipped', code: 'not_applicable' }]);
 
-    const waha = await rodaComProviderNoBanco('waha');
+    const waha = await wheelWithProviderInDatabase('waha');
     expect(waha.status).toBe('vetoed');
     expect(waha.trace[0]?.verdict).toBe('veto');
   });

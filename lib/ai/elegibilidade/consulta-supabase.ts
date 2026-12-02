@@ -1,4 +1,4 @@
-/** Ler o estado de elegibilidade de uma conversa via `supabase-js` (service role). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -7,28 +7,25 @@ import {
   type DecisaoDaConversa,
 } from "./gate";
 
-interface ConversaEmbed {
+interface EmbeddedConversation {
   bot_silenced_until: string | null;
   assignee_kind: string | null;
-  /** `conversations.metadata` — o modo "IA com o dono" (#3967) mora aqui. */
+
   metadata: unknown;
   contacts: {
     force_human: boolean | null;
-    /** A marca permanente "sempre atendimento humano" (issue 2379). */
+
     ai_opt_out: boolean | null;
     ai_authorized_at: string | null;
     phone_number: string | null;
-    /** `contacts.tags` — a régua de contato interno (#2353) e a da equipe (#3534). */
+
     tags: string[] | null;
   } | null;
   channel_sessions: { metadata: Record<string, unknown> | null } | null;
   organizations: { status: string | null; settings?: unknown } | null;
 }
 
-/**
- * Roda a query e a regra. `null` = conversa não encontrada. Lança em erro de
- * banco — o chamador (caminho secundário) trata como "não responder".
- */
+
 export async function decidirElegibilidadeDaConversaViaSupabase(
   admin: Pick<SupabaseClient, "from">,
   input: { organizationId: string; conversationId: string; agora: Date; ttlMs: number },
@@ -47,7 +44,7 @@ export async function decidirElegibilidadeDaConversaViaSupabase(
   }
   if (data == null) return null;
 
-  const row = data as unknown as ConversaEmbed;
+  const row = data as unknown as EmbeddedConversation;
   const estado = montarEstadoDeElegibilidade({
     orgStatus: row.organizations?.status ?? null,
     canalDesativado: row.channel_sessions?.metadata?.["disabled"] ?? null,
@@ -66,7 +63,7 @@ export async function decidirElegibilidadeDaConversaViaSupabase(
     agora: input.agora,
     ttlMs: input.ttlMs,
   });
-  // #3534: `contatoDaEquipe` viaja com a decisão. `contacts.tags` e
-  // `organizations.settings` já vêm no embed desta query, então a régua da …
+
+
   return { ...decidirElegibilidade(estado), contatoDaEquipe: estado.contatoDaEquipe };
 }

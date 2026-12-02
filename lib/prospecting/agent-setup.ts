@@ -36,20 +36,16 @@ export function setupAgentId(orgId: string, campaignId: string, requestId: strin
   const h = hash(["prospecting-agent", orgId, campaignId, requestId]);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
-/**
- * `idioma` é o da ORGANIZAÇÃO (`idioma.ts`): antes a linha dizia "Converse em
- * português do Brasil" para toda organização, e numa em espanhol o agente da …
- */
 export function prospectingAgentPrompt(
   input: ProspectingAgentSetupInput,
-  idioma: Idioma = "en",
+  language: Idioma = "en",
 ) {
   const tone = {
     cordial: "warm and welcoming",
     professional: "professional and consultative",
     direct: "direct and objective",
   }[input.tone];
-  return `You are ${input.name}, an AI sales assistant. Talk in ${IDIOMA_DA_CONVERSA[idioma]}, in a ${tone} tone, with short messages and one question at a time.
+  return `You are ${input.name}, an AI sales assistant. Talk in ${IDIOMA_DA_CONVERSA[language]}, in a ${tone} tone, with short messages and one question at a time.
 Identify yourself transparently. The contact comes from research into public business information; never claim a sign-up, request or consent the person didn't confirm.
 Offer and goal defined by the person in charge:
 ${input.instruction}
@@ -67,22 +63,18 @@ export interface ModelChoice {
   credential_id: string | null;
   label: string;
 }
-/**
- * `oferece` é `provedorOferecido` (#2458): o modelo escolhido aqui vira o provedor
- * GRAVADO na versão do agente de prospecção, então a assinatura do ChatGPT com o …
- */
 export async function resolveSetupModel(
   db: pg.PoolClient,
   orgId: string,
   channelId: string | null,
-  oferece: (provider: string) => boolean,
+  offers: (provider: string) => boolean,
 ): Promise<ModelChoice> {
-  let modelosDaAssinatura:
+  let templatesOfSubscription:
     | Awaited<ReturnType<typeof listarModelosDaAssinaturaOuVazio>>
     | null = null;
-  const catalogoDaAssinatura = async () => {
-    modelosDaAssinatura ??= await listarModelosDaAssinaturaOuVazio(orgId);
-    return modelosDaAssinatura;
+  const catalogOfSubscription = async () => {
+    templatesOfSubscription ??= await listarModelosDaAssinaturaOuVazio(orgId);
+    return templatesOfSubscription;
   };
   const published = await db.query(
     `select v.provider,v.model,v.credential_id,m.display_name,m.supports_tools from ai_agents a
@@ -97,20 +89,20 @@ export async function resolveSetupModel(
   for (const row of published.rows) {
     if (
       !PROVIDERS.includes(row.provider) ||
-      !oferece(row.provider) ||
+      !offers(row.provider) ||
       (!row.credential_id && !chaveDePlataforma(row.provider))
     ) {
       continue;
     }
-    const modeloDaAssinatura =
+    const templateOfSubscription =
       row.provider === "openai-assinatura"
-        ? (await catalogoDaAssinatura()).find((m) => m.model_id === row.model)
+        ? (await catalogOfSubscription()).find((m) => m.model_id === row.model)
         : null;
-    const temFerramentas =
+    const hasTools =
       row.provider === "openai-assinatura"
-        ? modeloDaAssinatura?.supports_tools === true
+        ? templateOfSubscription?.supports_tools === true
         : row.supports_tools === true;
-    if (temFerramentas) {
+    if (hasTools) {
       return {
         provider: row.provider,
         model: row.model,
@@ -129,11 +121,11 @@ export async function resolveSetupModel(
     ...new Set([preferred, ...credentials.rows.map((c) => c.provider), ...PROVIDERS]),
   ];
   for (const provider of providers) {
-    if (!PROVIDERS.includes(provider) || !oferece(provider)) continue;
+    if (!PROVIDERS.includes(provider) || !offers(provider)) continue;
     const credential = credentials.rows.find((c) => c.provider === provider);
     if (!credential && !chaveDePlataforma(provider)) continue;
     if (provider === "openai-assinatura") {
-      const models = await catalogoDaAssinatura();
+      const models = await catalogOfSubscription();
       const selected = escolherModeloDoProvedor(models);
       if (selected.escolhido) {
         const model = models.find((m) => m.model_id === selected.modelId);
@@ -233,8 +225,7 @@ interface SetupMetadata {
   proposal_hash?: string;
   prepared_only?: boolean;
 }
-// Colunas em que `null` na linha do banco é o mesmo que ausente na versão montada:
-const NULO_E_AUSENTE = new Set(["trigger_config", "inbound_debounce_ms", "reply_min_interval_ms"]);
+const NULL_VALUE_E_MISSING = new Set(["trigger_config", "inbound_debounce_ms", "reply_min_interval_ms"]);
 
 function versionHash(row: Record<string, unknown>) {
   const keys = Object.keys(versionCreateSchema.shape);
@@ -242,7 +233,7 @@ function versionHash(row: Record<string, unknown>) {
     versionCreateSchema.parse(
       Object.fromEntries(
         keys
-          .filter((key) => row[key] !== undefined && !(NULO_E_AUSENTE.has(key) && row[key] === null))
+          .filter((key) => row[key] !== undefined && !(NULL_VALUE_E_MISSING.has(key) && row[key] === null))
           .map((key) => [key, row[key]]),
       ),
     ),
@@ -260,9 +251,7 @@ export async function setupProspectingAgent(
   const agentId = setupAgentId(context.orgId, input.campaign_id, input.request_id);
   const requestHash = hash(input);
   const db = await pool.connect();
-  // #2624 — mesma marcação do #2621: o finally só libera COM erro quem falhou
-  // dentro da transação (release(err) → _remove no pg-pool, cliente descartado).
-  let erroNaTransacao: Error | undefined;
+  let errorInTransaction: Error | undefined;
   let saved = false;
   const locked: string[] = [];
   let createdNow = false;
@@ -559,9 +548,7 @@ export async function setupProspectingAgent(
       model_label: metadata.model_label,
     };
   } catch (error) {
-    // Marcado ANTES do rollback: se o próprio rollback estourar, o cliente ainda
-    // sai com erro e o pg-pool o descarta (release(err) → _remove → client.end()).
-    erroNaTransacao = error instanceof Error ? error : new Error(String(error));
+    errorInTransaction = error instanceof Error ? error : new Error(String(error));
     await db.query("rollback").catch(() => undefined);
     if (error instanceof AgentSetupError) {
       if (saved) error.agentId = agentId;
@@ -584,8 +571,6 @@ export async function setupProspectingAgent(
         break;
       }
     }
-    // #2624: quem falhou dentro da transação sai COM erro; quem só não conseguiu
-    // destravar o lock continua saindo com destroy explícito, como antes.
-    db.release(erroNaTransacao ?? destroy);
+    db.release(errorInTransaction ?? destroy);
   }
 }

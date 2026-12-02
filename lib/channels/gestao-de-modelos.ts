@@ -1,7 +1,3 @@
-/**
- * EDITAR E APAGAR uma definição aprovada, pela tela — o que o adapter já sabia
- * fazer desde que o canal entrou (`templates.update` / `templates.remove`) e a …
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -18,7 +14,6 @@ export const acaoApagarSchema = z.object({
   acao: z.literal("apagar"),
   name: z.string().trim().min(1).max(512),
   language: z.string().trim().min(2).max(15),
-  /** `true` = quem opera já viu os usos e decidiu apagar assim mesmo. */
   confirmado: z.boolean().default(false),
 });
 
@@ -28,137 +23,119 @@ export interface EscopoDaGestao {
   orgId: string;
   sessionId: string;
   sessionRef: string;
-  /**
-   * Só o canal OFICIAL: a WABA desta sessão. O sync oficial grava o espelho por
-   * `waba_id` e deixa `channel_session_id` NULO (ver `linha-do-espelho.ts`), então …
-   */
   wabaOficial?: string;
 }
 
-/**
- * As linhas do espelho deste modelo NESTA conexão. É a mesma régua que decide se
- * a conexão pode editar/apagar o modelo:
- */
 export async function linhasDoModeloNaConexao(
   admin: SupabaseClient,
-  escopo: EscopoDaGestao,
-  alvo: { name: string; language: string },
+  scope: EscopoDaGestao,
+  target: { name: string; language: string },
 ): Promise<string[]> {
   const base = admin
     .from("meta_templates")
     .select("id")
-    .eq("organization_id", escopo.orgId)
-    .eq("name", alvo.name)
-    .eq("language", alvo.language);
-  const { data, error } = await (escopo.wabaOficial
-    ? base.is("channel_session_id", null).eq("waba_id", escopo.wabaOficial)
-    : base.eq("channel_session_id", escopo.sessionId));
+    .eq("organization_id", scope.orgId)
+    .eq("name", target.name)
+    .eq("language", target.language);
+  const { data, error } = await (scope.wabaOficial
+    ? base.is("channel_session_id", null).eq("waba_id", scope.wabaOficial)
+    : base.eq("channel_session_id", scope.sessionId));
   if (error) throw new Error(`modelo_espelho: ${error.message}`);
   return ((data ?? []) as { id: string }[]).map((l) => l.id);
 }
 
-/**
- * Onde o modelo é usado, em frases para a tela (pt; a rota traduz os rótulos).
- * Lê só o que VALE hoje:
- */
 export async function usosDoModelo(
   admin: SupabaseClient,
   orgId: string,
-  alvo: { name: string; ids: string[] },
+  targetLocal: { name: string; ids: string[] },
 ): Promise<{ tipo: "fluxo" | "agente"; nome: string }[]> {
-  const usos: { tipo: "fluxo" | "agente"; nome: string }[] = [];
+  const usages: { tipo: "fluxo" | "agente"; nome: string }[] = [];
 
-  if (alvo.ids.length > 0) {
-    const { data: ponteiros, error } = await admin
+  if (targetLocal.ids.length > 0) {
+    const { data: pointers, error } = await admin
       .from("followup_flow_pointers")
       .select("name, active_version_id, draft_graph")
       .eq("organization_id", orgId);
     if (error) throw new Error(`usos_fluxos: ${error.message}`);
-    const lista = (ponteiros ?? []) as { name: string; active_version_id: string | null; draft_graph: unknown }[];
-    const ativas = lista.map((p) => p.active_version_id).filter((v): v is string => !!v);
-    const grafos = new Map<string, string>();
-    if (ativas.length > 0) {
-      const { data: versoes, error: ev } = await admin
+    const list = (pointers ?? []) as { name: string; active_version_id: string | null; draft_graph: unknown }[];
+    const activeItems = list.map((p) => p.active_version_id).filter((v): v is string => !!v);
+    const graphs = new Map<string, string>();
+    if (activeItems.length > 0) {
+      const { data: versions, error: ev } = await admin
         .from("followup_flow_versions")
         .select("id, graph")
         .eq("organization_id", orgId)
-        .in("id", ativas);
+        .in("id", activeItems);
       if (ev) throw new Error(`usos_versoes: ${ev.message}`);
-      for (const v of (versoes ?? []) as { id: string; graph: unknown }[]) grafos.set(v.id, JSON.stringify(v.graph));
+      for (const v of (versions ?? []) as { id: string; graph: unknown }[]) graphs.set(v.id, JSON.stringify(v.graph));
     }
-    for (const p of lista) {
-      const textos = [JSON.stringify(p.draft_graph ?? null), p.active_version_id ? (grafos.get(p.active_version_id) ?? "") : ""];
-      if (alvo.ids.some((id) => textos.some((t) => t.includes(id)))) usos.push({ tipo: "fluxo", nome: p.name });
+    for (const p of list) {
+      const texts = [JSON.stringify(p.draft_graph ?? null), p.active_version_id ? (graphs.get(p.active_version_id) ?? "") : ""];
+      if (targetLocal.ids.some((id) => texts.some((t) => t.includes(id)))) usages.push({ tipo: "fluxo", nome: p.name });
     }
   }
 
-  const { data: agentes, error: ea } = await admin
+  const { data: agents, error: ea } = await admin
     .from("ai_agents")
     .select("name, published_version_id")
     .eq("organization_id", orgId)
     .not("published_version_id", "is", null);
   if (ea) throw new Error(`usos_agentes: ${ea.message}`);
-  const publicados = (agentes ?? []) as { name: string; published_version_id: string }[];
-  if (publicados.length > 0) {
-    const { data: versoes, error: ev } = await admin
+  const published = (agents ?? []) as { name: string; published_version_id: string }[];
+  if (published.length > 0) {
+    const { data: versionsLocal, error: ev } = await admin
       .from("ai_agent_versions")
       .select("id, system_prompt")
       .eq("organization_id", orgId)
-      .in("id", publicados.map((a) => a.published_version_id));
+      .in("id", published.map((a) => a.published_version_id));
     if (ev) throw new Error(`usos_prompts: ${ev.message}`);
-    const prompt = new Map(((versoes ?? []) as { id: string; system_prompt: string | null }[]).map((v) => [v.id, v.system_prompt ?? ""]));
-    for (const a of publicados) {
-      if ((prompt.get(a.published_version_id) ?? "").includes(alvo.name)) usos.push({ tipo: "agente", nome: a.name });
+    const prompt = new Map(((versionsLocal ?? []) as { id: string; system_prompt: string | null }[]).map((v) => [v.id, v.system_prompt ?? ""]));
+    for (const a of published) {
+      if ((prompt.get(a.published_version_id) ?? "").includes(targetLocal.name)) usages.push({ tipo: "agente", nome: a.name });
     }
   }
-  return usos;
+  return usages;
 }
 
 export type ResultadoDaGestao =
   | { ok: true; acao: "editar" | "apagar" }
   | { ok: false; codigo: "em_uso"; usos: { tipo: "fluxo" | "agente"; nome: string }[] };
 
-/**
- * Executa a edição ou o apagamento. Erro da plataforma SOBE com o texto dela —
- * é ele que diz "editado demais nesta semana" ou "nome inválido", e a rota o …
- */
 export async function executarGestao(
   ops: ChannelTemplateOps,
   admin: SupabaseClient,
-  escopo: EscopoDaGestao,
-  corpo: AcaoDeGestao,
+  scopeLocal: EscopoDaGestao,
+  body: AcaoDeGestao,
 ): Promise<ResultadoDaGestao> {
-  if (corpo.acao === "editar") {
+  if (body.acao === "editar") {
     await ops.update({
-      organizationId: escopo.orgId,
-      sessionRef: escopo.sessionRef,
-      name: corpo.name,
-      language: corpo.language,
-      patch: { components: corpo.components },
+      organizationId: scopeLocal.orgId,
+      sessionRef: scopeLocal.sessionRef,
+      name: body.name,
+      language: body.language,
+      patch: { components: body.components },
     });
     return { ok: true, acao: "editar" };
   }
 
-  const ids = await linhasDoModeloNaConexao(admin, escopo, corpo);
+  const ids = await linhasDoModeloNaConexao(admin, scopeLocal, body);
 
-  if (!corpo.confirmado) {
-    const usos = await usosDoModelo(admin, escopo.orgId, { name: corpo.name, ids });
-    if (usos.length > 0) return { ok: false, codigo: "em_uso", usos };
+  if (!body.confirmado) {
+    const usagesLocal = await usosDoModelo(admin, scopeLocal.orgId, { name: body.name, ids });
+    if (usagesLocal.length > 0) return { ok: false, codigo: "em_uso", usos: usagesLocal };
   }
 
   await ops.remove({
-    organizationId: escopo.orgId,
-    sessionRef: escopo.sessionRef,
-    name: corpo.name,
-    language: corpo.language,
+    organizationId: scopeLocal.orgId,
+    sessionRef: scopeLocal.sessionRef,
+    name: body.name,
+    language: body.language,
   });
-  // O sincronizar só ACRESCENTA modelos desta conta (ausência na lista pode ser
-  // erro transitório);
   if (ids.length > 0) {
     const { error: ed } = await admin
       .from("meta_templates")
       .delete()
-      .eq("organization_id", escopo.orgId)
+      .eq("organization_id", scopeLocal.orgId)
       .in("id", ids);
     if (ed) throw new Error(`modelo_espelho_apagar: ${ed.message}`);
   }

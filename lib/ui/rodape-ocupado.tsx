@@ -1,6 +1,5 @@
 "use client";
 
-/** O CONTRATO DE OCUPAÇÃO DO RODAPÉ (issue #1305). */
 import {
   createContext,
   useCallback,
@@ -13,39 +12,24 @@ import {
   type RefObject,
 } from "react";
 
-/** O `p-6` do `<main>` da casca, em px: o rodapé que já existe sem peça nenhuma. */
 export const PISO_DO_RODAPE = 24;
 
-/**
- * A variável que a casca desconta, publicada no `<html>`. Peça escrita em CSS
- * puro (um `bottom-[calc(var(--rodape-ocupado,0px)+1rem)]`) também pode lê-la.
- */
 export const VARIAVEL_DA_OCUPACAO = "--rodape-ocupado";
 
-/** Uma peça FIXA do rodapé — o que ela ocupa, declarado por quem a desenha. */
 export interface PecaDoRodape {
-  /** O arquivo que desenha a peça. É o dono do número — e o que o torna rastreável. */
   dono: string;
-  /** Distância do fundo da janela até a borda de baixo da peça, em px. */
   distancia: number;
-  /** Altura declarada da peça, em px (piso: medição real só aumenta). */
   altura: number;
 }
 
-/** Quanto do rodapé a peça ocupa: a distância até o fundo mais a altura dela. */
-export function ocupacaoDaPeca(peca: PecaDoRodape, alturaMedida = 0): number {
-  return Math.round(peca.distancia + Math.max(peca.altura, alturaMedida));
+export function ocupacaoDaPeca(component: PecaDoRodape, heightMeasurement = 0): number {
+  return Math.round(component.distancia + Math.max(component.altura, heightMeasurement));
 }
 
-/** A reserva da tela: o MAIOR alcance declarado — peças no mesmo canto não se somam. */
-export function reservaDoRodape(ocupacoes: readonly number[]): number {
-  return ocupacoes.reduce((maior, ocupacao) => Math.max(maior, ocupacao), 0);
+export function reservaDoRodape(occupancies: readonly number[]): number {
+  return occupancies.reduce((largest, occupancy) => Math.max(largest, occupancy), 0);
 }
 
-/**
- * O `padding-bottom` que a casca aplica. `undefined` — nenhum estilo, a classe
- * `pb-area-segura` de sempre — quando não há peça:
- */
 export function estiloDaReserva(reserva: number): { paddingBottom: string } | undefined {
   if (reserva <= 0) return undefined;
   return {
@@ -53,39 +37,33 @@ export function estiloDaReserva(reserva: number): { paddingBottom: string } | un
   };
 }
 
-interface ContratoDoRodape {
-  /** O que as peças registradas ocupam agora. Zero quando não há nenhuma. */
+interface ContractOfFooter {
   ocupacao: number;
-  registrar: (dono: string, ocupacao: number) => () => void;
+  registrar: (owner: string, occupancyLocal: number) => () => void;
 }
 
-const ContratoCtx = createContext<ContratoDoRodape | null>(null);
+const ContractCtx = createContext<ContractOfFooter | null>(null);
 
-/** Guarda o que cada peça viva declarou e publica a reserva. */
 export function ProvedorDaOcupacaoDoRodape({ children }: { children: ReactNode }) {
-  const [ocupacoes, setOcupacoes] = useState<Record<string, number>>({});
+  const [occupanciesLocal, setOccupancies] = useState<Record<string, number>>({});
 
-  const registrar = useCallback((dono: string, ocupacao: number) => {
-    // A guarda evita re-render a cada medição que não mudou nada: `setState` com
-    // o mesmo valor já não repinta, mas o objeto novo entraria no `useMemo` da …
-    setOcupacoes((antes) => (antes[dono] === ocupacao ? antes : { ...antes, [dono]: ocupacao }));
+  const register = useCallback((ownerLocal: string, occupancyLocal2: number) => {
+    setOccupancies((before) => (before[ownerLocal] === occupancyLocal2 ? before : { ...before, [ownerLocal]: occupancyLocal2 }));
     return () => {
-      setOcupacoes((antes) => {
-        if (!(dono in antes)) return antes;
-        const depois = { ...antes };
-        delete depois[dono];
-        return depois;
+      setOccupancies((beforeLocal) => {
+        if (!(ownerLocal in beforeLocal)) return beforeLocal;
+        const after = { ...beforeLocal };
+        delete after[ownerLocal];
+        return after;
       });
     };
   }, []);
 
-  const ocupacao = useMemo(() => reservaDoRodape(Object.values(ocupacoes)), [ocupacoes]);
+  const occupancyLocal3 = useMemo(() => reservaDoRodape(Object.values(occupanciesLocal)), [occupanciesLocal]);
 
-  // A variável vive no `<html>` para alcançar QUALQUER peça fixa — inclusive as
-  // que não são filhas do `<main>` (o painel de chamada é irmão da casca) e as …
   useEffect(() => {
-    document.documentElement.style.setProperty(VARIAVEL_DA_OCUPACAO, `${ocupacao}px`);
-  }, [ocupacao]);
+    document.documentElement.style.setProperty(VARIAVEL_DA_OCUPACAO, `${occupancyLocal3}px`);
+  }, [occupancyLocal3]);
 
   useEffect(
     () => () => {
@@ -94,60 +72,52 @@ export function ProvedorDaOcupacaoDoRodape({ children }: { children: ReactNode }
     [],
   );
 
-  const valor = useMemo(() => ({ ocupacao, registrar }), [ocupacao, registrar]);
-  return <ContratoCtx.Provider value={valor}>{children}</ContratoCtx.Provider>;
+  const valueLocal = useMemo(() => ({ ocupacao: occupancyLocal3, registrar: register }), [occupancyLocal3, register]);
+  return <ContractCtx.Provider value={valueLocal}>{children}</ContractCtx.Provider>;
 }
 
-/** O que o rodapé está ocupado agora — o número que a casca desconta. */
 export function useOcupacaoDoRodape(): number {
-  const contrato = useContext(ContratoCtx);
-  if (!contrato) {
+  const contract = useContext(ContractCtx);
+  if (!contract) {
     throw new Error("useOcupacaoDoRodape must be inside <ProvedorDaOcupacaoDoRodape>");
   }
-  return contrato.ocupacao;
+  return contract.ocupacao;
 }
 
-/** A peça SAIU DE VISTA — a leitura que desempata o zero da medição (#3061). */
-function saiuDeVista(elemento: HTMLElement): boolean {
-  if (elemento.getClientRects().length > 0) return false;
-  return getComputedStyle(elemento).display === "none";
+function leftOfView(element: HTMLElement): boolean {
+  if (element.getClientRects().length > 0) return false;
+  return getComputedStyle(element).display === "none";
 }
 
-/**
- * Devolve SÓ a âncora que mede a peça — a data (distância/ocupação) fica no
- * provedor, nunca no retorno.
- */
-export function usePecaDoRodape(peca: PecaDoRodape): RefObject<HTMLDivElement | null> {
-  const contrato = useContext(ContratoCtx);
+export function usePecaDoRodape(componentLocal: PecaDoRodape): RefObject<HTMLDivElement | null> {
+  const contractLocal = useContext(ContractCtx);
   const ref = useRef<HTMLDivElement | null>(null);
-  const [alturaMedida, setAlturaMedida] = useState(0);
+  const [heightMeasurementLocal, setHeightMeasurement] = useState(0);
 
   useEffect(() => {
-    const elemento = ref.current;
-    if (!elemento) return;
-    const medir = () => {
-      const altura = elemento.getBoundingClientRect().height;
-      if (altura > 0) {
-        setAlturaMedida(Math.ceil(altura));
+    const elementLocal = ref.current;
+    if (!elementLocal) return;
+    const measure = () => {
+      const heightLocal = elementLocal.getBoundingClientRect().height;
+      if (heightLocal > 0) {
+        setHeightMeasurement(Math.ceil(heightLocal));
         return;
       }
-      // Zero é "não houve medição" no jsdom, que não faz layout;
-      if (saiuDeVista(elemento)) setAlturaMedida(0);
+      if (leftOfView(elementLocal)) setHeightMeasurement(0);
     };
-    medir();
+    measure();
     if (typeof ResizeObserver === "undefined") return;
-    // `ResizeObserver` alcança o que o layout do React não avisa:
-    const observador = new ResizeObserver(medir);
-    observador.observe(elemento);
-    return () => observador.disconnect();
+    const observer = new ResizeObserver(measure);
+    observer.observe(elementLocal);
+    return () => observer.disconnect();
   }, []);
 
-  const ocupacao = ocupacaoDaPeca(peca, alturaMedida);
-  const registrar = contrato?.registrar;
+  const occupancyLocal4 = ocupacaoDaPeca(componentLocal, heightMeasurementLocal);
+  const registerLocal = contractLocal?.registrar;
   useEffect(() => {
-    if (!registrar) return;
-    return registrar(peca.dono, ocupacao);
-  }, [registrar, peca.dono, ocupacao]);
+    if (!registerLocal) return;
+    return registerLocal(componentLocal.dono, occupancyLocal4);
+  }, [registerLocal, componentLocal.dono, occupancyLocal4]);
 
   return ref;
 }

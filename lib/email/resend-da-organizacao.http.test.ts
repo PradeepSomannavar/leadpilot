@@ -1,22 +1,21 @@
-/** SDK real → HTTP real, transporte sintético local. Não prova banco, UX ou caixa de e-mail. */
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { expect, it, vi } from "vitest";
 
 import { enviarPelaContaDaOrganizacao, verificarDominioNaResend } from "./resend-da-organizacao";
 
-it("a SDK entrega ao receiver o remetente e a chave de cada conta, sem misturar as organizações", async () => {
-  const recebidos: { metodo: string; caminho: string; authHash: string; corpo: unknown }[] = [];
+it("SDK delivers each account's sender and key to the receiver without mixing organizations", async () => {
+  const receivedItems: { metodo: string; caminho: string; authHash: string; corpo: unknown }[] = [];
   const hash = (value: string) => createHash("sha256").update(value).digest("hex");
   const receiver = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(Buffer.from(chunk));
-    const corpo = Buffer.concat(chunks).toString("utf8");
-    recebidos.push({
+    const body = Buffer.concat(chunks).toString("utf8");
+    receivedItems.push({
       metodo: req.method ?? "",
       caminho: req.url ?? "",
       authHash: hash(req.headers.authorization ?? ""),
-      corpo: corpo ? JSON.parse(corpo) : null,
+      corpo: body ? JSON.parse(body) : null,
     });
     res.setHeader("Content-Type", "application/json");
     res.end(
@@ -26,7 +25,7 @@ it("a SDK entrega ao receiver o remetente e a chave de cada conta, sem misturar 
               data: [{ id: "dominio-a", name: "empresa-a.example", status: "verified" }],
               has_more: false,
             }
-          : { id: `receiver-${recebidos.length}` },
+          : { id: `receiver-${receivedItems.length}` },
       ),
     );
   });
@@ -34,9 +33,9 @@ it("a SDK entrega ao receiver o remetente e a chave de cada conta, sem misturar 
     receiver.once("error", reject);
     receiver.listen(0, "127.0.0.1", resolve);
   });
-  const endereco = receiver.address();
-  if (!endereco || typeof endereco === "string") throw new Error("receiver sem porta TCP");
-  vi.stubEnv("RESEND_BASE_URL", `http://127.0.0.1:${endereco.port}`);
+  const addressLocal = receiver.address();
+  if (!addressLocal || typeof addressLocal === "string") throw new Error("receiver sem porta TCP");
+  vi.stubEnv("RESEND_BASE_URL", `http://127.0.0.1:${addressLocal.port}`);
   try {
     await expect(
       verificarDominioNaResend("re_sintetica_org_a", "envio@empresa-a.example"),
@@ -56,14 +55,14 @@ it("a SDK entrega ao receiver o remetente e a chave de cada conta, sem misturar 
         ),
       ).resolves.toMatchObject({ ok: true, id: expect.stringMatching(/^receiver-/) });
     }
-    expect(recebidos).toHaveLength(3);
-    expect(recebidos[0]).toMatchObject({
+    expect(receivedItems).toHaveLength(3);
+    expect(receivedItems[0]).toMatchObject({
       metodo: "GET",
       caminho: "/domains",
       authHash: hash("Bearer re_sintetica_org_a"),
     });
     for (const [index, org] of ["a", "b"].entries()) {
-      expect(recebidos[index + 1]).toMatchObject({
+      expect(receivedItems[index + 1]).toMatchObject({
         metodo: "POST",
         caminho: "/emails",
         authHash: hash(`Bearer re_sintetica_org_${org}`),

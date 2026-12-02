@@ -42,7 +42,7 @@ describe("executeStartMessageFlow", () => {
     enroll.mockReset();
   });
 
-  it("skip: sem contato no contexto", async () => {
+  it("skip: no contact in context", async () => {
     const result = await executeStartMessageFlow(baseCtx({ lead: { id: "lead-1" } }), {
       flow_pointer_id: POINTER,
     });
@@ -54,7 +54,7 @@ describe("executeStartMessageFlow", () => {
     expect(enroll).not.toHaveBeenCalled();
   });
 
-  it("skip: fluxo ainda não publicado", async () => {
+  it("skip: flow not yet published", async () => {
     enroll.mockResolvedValue({
       ok: false,
       code: "flow_not_active",
@@ -78,7 +78,7 @@ describe("executeStartMessageFlow", () => {
     );
   });
 
-  it("usa contact_id do lead quando contact não veio hidratado", async () => {
+  it("uses lead contact_id when contact was not hydrated", async () => {
     enroll.mockResolvedValue({ ok: true, enrollment: { id: "enr-1" } });
     const result = await executeStartMessageFlow(
       baseCtx({ lead: { id: "lead-1", contact_id: "c-from-lead" } }),
@@ -91,7 +91,7 @@ describe("executeStartMessageFlow", () => {
     );
   });
 
-  it("falha explícita em inscrição viva (conflict)", async () => {
+  it("explicit live-enrollment failure (conflict)", async () => {
     enroll.mockResolvedValue({
       ok: false,
       code: "conflict",
@@ -108,26 +108,26 @@ describe("executeStartMessageFlow", () => {
 });
 
 describe("executeStartMessageFlow — replace_live_flow", () => {
-  const OUTRO = "22222222-2222-4222-8222-222222222222";
-  const CONFLITO = { ok: false as const, code: "conflict", message: "já ativo", status: 409 };
+  const OTHER = "22222222-2222-4222-8222-222222222222";
+  const CONFLICT = { ok: false as const, code: "conflict", message: "já ativo", status: 409 };
 
-  type Chamada = {
+  type Call = {
     tabela: string;
     op: "select" | "update" | "insert";
     valor?: Record<string, unknown>;
     filtros: Array<[string, unknown]>;
   };
 
-  /** Supabase de mentira: a leitura devolve `viva`; o UPDATE casa `linhasDoUpdate` linhas. */
-  function adminFalso(
-    viva: { id: string; pointer_id: string; status: string; current_node_id: string | null } | null,
-    linhasDoUpdate = 1,
+
+  function adminFake(
+    live: { id: string; pointer_id: string; status: string; current_node_id: string | null } | null,
+    rowsOfUpdate = 1,
   ) {
-    const chamadas: Chamada[] = [];
+    const calls: Call[] = [];
     const admin = {
-      from(tabela: string) {
-        const c: Chamada = { tabela, op: "select", filtros: [] };
-        chamadas.push(c);
+      from(table: string) {
+        const c: Call = { tabela: table, op: "select", filtros: [] };
+        calls.push(c);
         const b = {
           select: () => b,
           eq: (k: string, v: unknown) => (c.filtros.push([k, v]), b),
@@ -138,20 +138,20 @@ describe("executeStartMessageFlow — replace_live_flow", () => {
             c.valor = v;
             return { error: null };
           },
-          maybeSingle: async () => ({ data: viva, error: null }),
+          maybeSingle: async () => ({ data: live, error: null }),
           then: (ok: (r: unknown) => unknown) =>
             ok({
-              data: Array.from({ length: linhasDoUpdate }, () => ({ id: viva?.id })),
+              data: Array.from({ length: rowsOfUpdate }, () => ({ id: live?.id })),
               error: null,
             }),
         };
         return b;
       },
     };
-    return { admin: admin as unknown as ActionCtx["admin"], chamadas };
+    return { admin: admin as unknown as ActionCtx["admin"], chamadas: calls };
   }
 
-  function ctxCom(admin: ActionCtx["admin"]): ActionCtx {
+  function ctxWith(admin: ActionCtx["admin"]): ActionCtx {
     return {
       ...baseCtx({ contact: { id: "c-1" } }),
       admin,
@@ -163,18 +163,18 @@ describe("executeStartMessageFlow — replace_live_flow", () => {
     enroll.mockReset();
   });
 
-  it("⭐ encerra a inscrição de OUTRO fluxo, registra no dossiê dela e inscreve neste", async () => {
+  it("⭐ closes enrollment in ANOTHER flow, records why in its dossier and enrolls in this one", async () => {
     enroll
-      .mockResolvedValueOnce(CONFLITO)
+      .mockResolvedValueOnce(CONFLICT)
       .mockResolvedValueOnce({ ok: true, enrollment: { id: "enr-novo" } });
-    const { admin, chamadas } = adminFalso({
+    const { admin, chamadas: calls } = adminFake({
       id: "enr-velho",
-      pointer_id: OUTRO,
+      pointer_id: OTHER,
       status: "active",
       current_node_id: "espera-1",
     });
 
-    const r = await executeStartMessageFlow(ctxCom(admin), {
+    const r = await executeStartMessageFlow(ctxWith(admin), {
       flow_pointer_id: POINTER,
       replace_live_flow: true,
     });
@@ -185,19 +185,19 @@ describe("executeStartMessageFlow — replace_live_flow", () => {
       detail: {
         enrollment_id: "enr-novo",
         replaced_enrollment_id: "enr-velho",
-        replaced_pointer_id: OUTRO,
+        replaced_pointer_id: OTHER,
       },
     });
     expect(enroll).toHaveBeenCalledTimes(2);
 
-    const update = chamadas.find((c) => c.op === "update");
+    const update = calls.find((c) => c.op === "update");
     expect(update?.tabela).toBe("followup_enrollments");
     expect(update?.valor).toMatchObject({
       status: "cancelled",
       cancel_reason: MOTIVO_SUBSTITUIDO_POR_REGRA,
       next_eval_at: null,
     });
-    // A organização vem da regra, e o UPDATE só casa estado que a regra pode encerrar.
+
     expect(update?.filtros).toEqual(
       expect.arrayContaining([
         ["organization_id", "org-1"],
@@ -206,9 +206,9 @@ describe("executeStartMessageFlow — replace_live_flow", () => {
       ]),
     );
 
-    const evento = chamadas.find((c) => c.op === "insert");
-    expect(evento?.tabela).toBe("followup_enrollment_events");
-    expect(evento?.valor).toMatchObject({
+    const event = calls.find((c) => c.op === "insert");
+    expect(event?.tabela).toBe("followup_enrollment_events");
+    expect(event?.valor).toMatchObject({
       organization_id: "org-1",
       enrollment_id: "enr-velho",
       node_id: "espera-1",
@@ -221,16 +221,16 @@ describe("executeStartMessageFlow — replace_live_flow", () => {
     });
   });
 
-  it("não recomeça o MESMO fluxo: o contato já está nele", async () => {
-    enroll.mockResolvedValue(CONFLITO);
-    const { admin, chamadas } = adminFalso({
+  it("does not restart the SAME flow: the contact is already enrolled", async () => {
+    enroll.mockResolvedValue(CONFLICT);
+    const { admin, chamadas: calls } = adminFake({
       id: "enr-velho",
       pointer_id: POINTER,
       status: "waiting_reply",
       current_node_id: "x",
     });
 
-    const r = await executeStartMessageFlow(ctxCom(admin), {
+    const r = await executeStartMessageFlow(ctxWith(admin), {
       flow_pointer_id: POINTER,
       replace_live_flow: true,
     });
@@ -240,61 +240,61 @@ describe("executeStartMessageFlow — replace_live_flow", () => {
       error: "live_enrollment_exists",
       detail: { reason: "same_flow" },
     });
-    expect(chamadas.some((c) => c.op === "update")).toBe(false);
+    expect(calls.some((c) => c.op === "update")).toBe(false);
     expect(enroll).toHaveBeenCalledTimes(1);
   });
 
   it.each(["paused_handoff", "paused_manual"])(
-    "não passa por cima de fluxo %s: uma pessoa está nele",
+    "does not override flow %s: a person is handling it",
     async (status) => {
-      enroll.mockResolvedValue(CONFLITO);
-      const { admin, chamadas } = adminFalso({
+      enroll.mockResolvedValue(CONFLICT);
+      const { admin, chamadas: calls } = adminFake({
         id: "enr-velho",
-        pointer_id: OUTRO,
+        pointer_id: OTHER,
         status,
         current_node_id: "x",
       });
 
-      const r = await executeStartMessageFlow(ctxCom(admin), {
+      const r = await executeStartMessageFlow(ctxWith(admin), {
         flow_pointer_id: POINTER,
         replace_live_flow: true,
       });
 
       expect(r).toMatchObject({ status: "failed", detail: { reason: "live_enrollment_paused" } });
-      expect(chamadas.some((c) => c.op === "update" || c.op === "insert")).toBe(false);
+      expect(calls.some((c) => c.op === "update" || c.op === "insert")).toBe(false);
       expect(enroll).toHaveBeenCalledTimes(1);
     },
   );
 
-  it("sem a opção, nada muda: a regra nem olha a inscrição viva", async () => {
-    enroll.mockResolvedValue(CONFLITO);
-    const { admin, chamadas } = adminFalso({
+  it("without the option, nothing changes: the rule never checks live enrollment", async () => {
+    enroll.mockResolvedValue(CONFLICT);
+    const { admin, chamadas: calls } = adminFake({
       id: "enr-velho",
-      pointer_id: OUTRO,
+      pointer_id: OTHER,
       status: "active",
       current_node_id: "x",
     });
 
-    const r = await executeStartMessageFlow(ctxCom(admin), { flow_pointer_id: POINTER });
+    const r = await executeStartMessageFlow(ctxWith(admin), { flow_pointer_id: POINTER });
 
     expect(r).toMatchObject({ status: "failed", error: "live_enrollment_exists" });
-    expect(chamadas).toHaveLength(0);
+    expect(calls).toHaveLength(0);
   });
 
-  it("corrida: o motor encerrou a inscrição antes do UPDATE — tenta uma vez e devolve o conflito se ainda houver", async () => {
-    enroll.mockResolvedValue(CONFLITO);
-    const { admin, chamadas } = adminFalso(
-      { id: "enr-velho", pointer_id: OUTRO, status: "active", current_node_id: "x" },
+  it("race: engine closed enrollment before UPDATE — tries once and returns any remaining conflict", async () => {
+    enroll.mockResolvedValue(CONFLICT);
+    const { admin, chamadas: calls } = adminFake(
+      { id: "enr-velho", pointer_id: OTHER, status: "active", current_node_id: "x" },
       0,
     );
 
-    const r = await executeStartMessageFlow(ctxCom(admin), {
+    const r = await executeStartMessageFlow(ctxWith(admin), {
       flow_pointer_id: POINTER,
       replace_live_flow: true,
     });
 
     expect(r).toMatchObject({ status: "failed", detail: { reason: "live_enrollment_exists" } });
-    expect(chamadas.some((c) => c.op === "insert")).toBe(false);
+    expect(calls.some((c) => c.op === "insert")).toBe(false);
     expect(enroll).toHaveBeenCalledTimes(2);
   });
 });

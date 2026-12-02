@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Gancho de SAÍDA dos runners persistentes (ACTIONS_RUNNER_HOOK_JOB_COMPLETED).
-# Roda depois de todo job, inclusive cancelado ou cortado por relógio, quando o
-# trap dos scripts pode não ter rodado. Num runner persistente o que sobra fica
-# no disco e na RAM para o próximo job.
+# Exit hook for persistent runners
+# (ACTIONS_RUNNER_HOOK_JOB_COMPLETED). Runs after every job, including canceled or cut by clock, when the
+# script trap may not have run. In a persistent runner, what is left remains
+# on disk and RAM for the next job.
 #
-# Só os contêineres DESTE job: os scripts de banco os rotulam com
-# `deskcomm.worktree=<checkout>`, e o checkout é deste runner (um job por vez
-# por runner). O rótulo por run/job não serviria: as duas pernas de uma matriz
-# têm o mesmo GITHUB_RUN_ID e o mesmo GITHUB_JOB e rodam ao mesmo tempo nos dois
-# runners — a primeira a terminar apagaria o Postgres da outra.
+# Only the containers for THIS job: the database scripts label them with
+# `deskcomm.worktree=<checkout>`, and the checkout is from this runner (one job
+# at a time per runner). The run/job label would not work: the two legs of a
+# matrix have the same GITHUB_RUN_ID and the same GITHUB_JOB and run at the same
+# time on both runners — the first to finish would delete the Postgres of the other.
 set -u
 if [ -n "${GITHUB_WORKSPACE:-}" ]; then
   for c in $(docker ps -aq --filter "label=deskcomm.worktree=${GITHUB_WORKSPACE}" 2>/dev/null); do
     docker rm -f -v "$c" >/dev/null 2>&1 || true
   done
 fi
-# Rede de segurança para o que escapou: contêiner PARADO há mais de 6 h e volume
-# sem contêiner. Nenhum dos dois alcança o que o outro runner está usando.
+# Safety net for the one that escaped: container STOPPED for more than 6 h and
+# volume without container. Neither of them reaches what the other runner is using.
 docker container prune -f --filter "until=6h" >/dev/null 2>&1 || true
 docker volume prune -f >/dev/null 2>&1 || true
 rm -rf "${RUNNER_TEMP:-/nonexistent}"/* 2>/dev/null || true

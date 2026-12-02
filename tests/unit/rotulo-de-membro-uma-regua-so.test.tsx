@@ -22,15 +22,15 @@ import { ActionConfigForm } from "@/app/app/webhooks/_components/ActionConfigFor
 import { CartaoDaCarteira } from "@/components/contacts/CartaoDaCarteira";
 import { rotuloDoMembro, sufixoDoMembro } from "@/lib/users/rotulo-do-atendente";
 
-/** O uuid do caso da issue (`4fa3917a…`): o que aparecia cortado ou inteiro. */
-const UUID = "4fa3917a-9c1e-4b6d-8f2a-5d7c1e0b3a44";
-const SEM_NOME = { user_id: UUID, role: "agent", full_name: null };
-const COM_NOME = { user_id: "u-ana", role: "agent", full_name: "Ana Lima" };
-// `pode_alterar` (#3746): o seletor só existe quando o SERVIDOR autoriza esta
-// sessão neste contato — este arquivo mede o RÓTULO da lista, então precisa dele.
-const SEM_DONO = { contact_id: "c1", dono_user_id: null, qualificado: false, pode_alterar: true };
 
-const t = (chave: string) => chave;
+const UUID = "4fa3917a-9c1e-4b6d-8f2a-5d7c1e0b3a44";
+const WITHOUT_NAME = { user_id: UUID, role: "agent", full_name: null };
+const WITH_NAME = { user_id: "u-ana", role: "agent", full_name: "Ana Lima" };
+
+
+const WITHOUT_OWNER = { contact_id: "c1", dono_user_id: null, qualificado: false, pode_alterar: true };
+
+const t = (key: string) => key;
 
 if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {};
@@ -38,139 +38,139 @@ if (!Element.prototype.scrollIntoView) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  deps.membros.mockReturnValue({ data: [COM_NOME, SEM_NOME], isLoading: false });
-  deps.carteira.mockReturnValue({ isLoading: false, data: SEM_DONO });
+  deps.membros.mockReturnValue({ data: [WITH_NAME, WITHOUT_NAME], isLoading: false });
+  deps.carteira.mockReturnValue({ isLoading: false, data: WITHOUT_OWNER });
   deps.definir.mockReturnValue({ mutate: deps.mutate, isPending: false });
 });
 afterEach(cleanup);
 
-describe("a régua do rótulo de membro (#3023)", () => {
-  it("com nome: o nome cadastrado, sem inventar nada", () => {
+describe("the member label ruler (#3023)", () => {
+  it("with name: the registered name, without inventing anything", () => {
     expect(rotuloDoMembro({ full_name: "Ana Lima", user_id: UUID }, t)).toBe("Ana Lima");
     expect(rotuloDoMembro({ full_name: "  Ana Lima  ", user_id: UUID }, t)).toBe("Ana Lima");
   });
 
-  it("com e-mail e sem nome: o e-mail", () => {
+  it("with email and without a name: email", () => {
     expect(rotuloDoMembro({ full_name: null, email: "ana@loja.test", user_id: UUID }, t)).toBe(
       "ana@loja.test",
     );
-    // Nome em branco não é nome — e o e-mail vem com espaços nas pontas.
+
     expect(rotuloDoMembro({ full_name: "   ", email: "  ana@loja.test ", user_id: UUID }, t)).toBe(
       "ana@loja.test",
     );
   });
 
-  it("sem nome e sem e-mail: `Atendente` + sufixo do hash, nunca o uuid", () => {
-    const rotulo = rotuloDoMembro({ full_name: null, email: null, user_id: UUID }, t);
-    expect(rotulo).toBe(`Agent ${sufixoDoMembro(UUID)}`);
-    // A régua da issue, em três negativas: nada de uuid inteiro, nada dos oito
-    // primeiros caracteres, nada de uuid cru.
-    expect(rotulo).not.toContain(UUID);
-    expect(rotulo).not.toContain(UUID.slice(0, 8));
-    expect(rotulo).not.toContain("4fa3917a");
+  it("no name and no email: `Atendente` + hash suffix, never the uuid", () => {
+    const label = rotuloDoMembro({ full_name: null, email: null, user_id: UUID }, t);
+    expect(label).toBe(`Agent ${sufixoDoMembro(UUID)}`);
+
+
+    expect(label).not.toContain(UUID);
+    expect(label).not.toContain(UUID.slice(0, 8));
+    expect(label).not.toContain("4fa3917a");
   });
 
-  it("sem nada (nem id): o rótulo genérico, ainda o mesmo texto", () => {
+  it("without anything (not even id): the generic label, still the same text", () => {
     expect(rotuloDoMembro({ full_name: null, email: null, user_id: null }, t)).toBe(
       "Agent with no name",
     );
     expect(rotuloDoMembro({}, t)).toBe("Agent with no name");
   });
 
-  it("o sufixo é estável e distingue dois membros sem nome", () => {
+  it("the suffix is stable and distinguishes two unnamed members", () => {
     const a = sufixoDoMembro(UUID);
     expect(sufixoDoMembro(UUID)).toBe(a);
     expect(sufixoDoMembro("outro-id-qualquer")).not.toBe(a);
     expect(a).toHaveLength(4);
-    // Determinístico entre chamadas do mesmo id — é o que permite o mesmo
-    // rótulo em duas telas e na nota salva.
+
+
     expect(rotuloDoMembro({ user_id: UUID }, t)).toBe(rotuloDoMembro({ user_id: UUID }, t));
   });
 });
 
-describe("as telas da issue mostram o rótulo do helper", () => {
-  it("carteira do contato: o seletor de dono lista o membro sem uuid", () => {
+describe("the issue screens show the helper label", () => {
+  it("contact portfolio: owner selector lists member without uuid", () => {
     render(<CartaoDaCarteira contactId="c1" />);
-    const seletor = screen.getByTestId("carteira-seletor");
-    const opcoes = within(seletor as HTMLElement)
+    const selector = screen.getByTestId("carteira-seletor");
+    const options = within(selector as HTMLElement)
       .getAllByRole("option")
       .map((o) => o.textContent ?? "");
-    expect(opcoes).toContain("Ana Lima");
-    expect(opcoes).toContain(`Agent ${sufixoDoMembro(UUID)}`);
-    for (const opcao of opcoes) expect(opcao).not.toContain("4fa3917a");
+    expect(options).toContain("Ana Lima");
+    expect(options).toContain(`Agent ${sufixoDoMembro(UUID)}`);
+    for (const option of options) expect(option).not.toContain("4fa3917a");
   });
 
-  it("tarefa interna do follow-up: «Atribuir a» usa a mesma régua", async () => {
+  it("internal follow-up task: «Assign to» uses the same ruler", async () => {
     render(
       <InternalTaskForm
         config={{ titulo: "Call back", atribuir_a: "dono_do_lead" } as never}
         onChange={() => {}}
       />,
     );
-    const gatilho = document.getElementById("internal-task-atribuir");
-    expect(gatilho).not.toBeNull();
-    fireEvent.click(gatilho as HTMLElement);
-    const lista = await screen.findByRole("listbox");
-    const rotulos = within(lista)
+    const trigger = document.getElementById("internal-task-atribuir");
+    expect(trigger).not.toBeNull();
+    fireEvent.click(trigger as HTMLElement);
+    const list = await screen.findByRole("listbox");
+    const labels = within(list)
       .getAllByRole("option")
       .map((o) => o.textContent ?? "");
-    expect(rotulos).toContain(`Agent ${sufixoDoMembro(UUID)}`);
-    expect(rotulos.some((r) => r.includes("4fa3917a"))).toBe(false);
+    expect(labels).toContain(`Agent ${sufixoDoMembro(UUID)}`);
+    expect(labels.some((r) => r.includes("4fa3917a"))).toBe(false);
   });
 
-  it("ação de webhook (atribuir dono): o seletor de membro não mostra uuid", async () => {
+  it("webhook action (assign owner): member selector does not show uuid", async () => {
     render(
       <ActionConfigForm
         action={{ type: "assign_owner", config: { user_id: "" } } as never}
         onChange={() => {}}
       />,
     );
-    // Dois comboboxes nesta ação: o do MODO ("Um atendente fixo") e o do
-    // membro — o segundo é o que a issue fotografou mostrando uuid.
-    const [, seletorDeMembro] = screen.getAllByRole("combobox");
-    fireEvent.click(seletorDeMembro as HTMLElement);
-    const lista = await screen.findByRole("listbox");
-    const rotulos = within(lista)
+
+
+    const [, selectorOfMember] = screen.getAllByRole("combobox");
+    fireEvent.click(selectorOfMember as HTMLElement);
+    const list = await screen.findByRole("listbox");
+    const labels = within(list)
       .getAllByRole("option")
       .map((o) => o.textContent ?? "");
-    expect(rotulos).toContain(`Agent ${sufixoDoMembro(UUID)}`);
-    expect(rotulos.some((r) => r.includes("4fa3917a"))).toBe(false);
+    expect(labels).toContain(`Agent ${sufixoDoMembro(UUID)}`);
+    expect(labels.some((r) => r.includes("4fa3917a"))).toBe(false);
   });
 });
 
-describe("a cerca: nenhuma tela volta a montar o rótulo por conta própria", () => {
-  const RAIZ = process.cwd();
-  const PASTAS = ["components", "app", "lib", "hooks"];
-  /** `full_name ?? …user_id` — o arranjo que a issue fotografou em seis telas. */
-  const ARRANJO_ANTIGO = /full_name[^\n]{0,40}\?\?[^\n]{0,60}user_?[iI]d/;
+describe("the fence: no screen reassembles the label on its own", () => {
+  const ROOT = process.cwd();
+  const FOLDERS = ["components", "app", "lib", "hooks"];
 
-  function arquivosFonte(dir: string, achados: string[] = []): string[] {
-    for (const entrada of fs.readdirSync(path.join(RAIZ, dir), { withFileTypes: true })) {
-      const relativo = path.join(dir, entrada.name);
-      if (entrada.isDirectory()) {
-        if (entrada.name === "node_modules" || entrada.name.startsWith(".")) continue;
-        arquivosFonte(relativo, achados);
-      } else if (/\.tsx?$/.test(entrada.name) && !/\.test\.tsx?$/.test(entrada.name)) {
+  const ARRANJO_OLD = /full_name[^\n]{0,40}\?\?[^\n]{0,60}user_?[iI]d/;
+
+  function filesSource(dir: string, achados: string[] = []): string[] {
+    for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      const relativo = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+        filesSource(relativo, achados);
+      } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
         achados.push(relativo);
       }
     }
     return achados;
   }
 
-  it("não sobrou `full_name ?? <uuid>` em tela, rota ou hook", () => {
+  it("there is no `full_name ?? <uuid>` left in screen, route or hook", () => {
     const infratores: string[] = [];
-    for (const arquivo of PASTAS.flatMap((p) => arquivosFonte(p))) {
-      const fonte = fs.readFileSync(path.join(RAIZ, arquivo), "utf8");
-      // O próprio helper é a régua: ele compara `full_name` e `user_id`, mas não
-      // monta rótulo a partir deles.
-      if (arquivo === path.join("lib", "users", "rotulo-do-atendente.ts")) continue;
-      if (ARRANJO_ANTIGO.test(fonte)) infratores.push(arquivo);
+    for (const file of FOLDERS.flatMap((p) => filesSource(p))) {
+      const source = fs.readFileSync(path.join(ROOT, file), "utf8");
+
+
+      if (file === path.join("lib", "users", "rotulo-do-atendente.ts")) continue;
+      if (ARRANJO_OLD.test(source)) infratores.push(file);
     }
     expect(infratores).toEqual([]);
   });
 
-  it("os pontos que a issue listou leem o rótulo do helper", () => {
-    const PONTOS = [
+  it("the points that the issue listed read the helper label", () => {
+    const POINTS = [
       "components/inbox/ReassignDialog.tsx",
       "components/inbox/composer/MentionMenu.tsx",
       "components/contacts/CartaoDaCarteira.tsx",
@@ -179,14 +179,14 @@ describe("a cerca: nenhuma tela volta a montar o rótulo por conta própria", ()
       "app/app/tasks/planos/_client.tsx",
       "app/app/webhooks/_components/ActionConfigForm.tsx",
       "app/app/settings/tenant/agenda/page.tsx",
-      // auditoria mostra o identificador até resolver o nome; o hash não se liga à pessoa
+
     ];
-    const semHelper = PONTOS.filter((arquivo) => {
-      const fonte = fs.readFileSync(path.join(RAIZ, arquivo), "utf8");
-      // A agenda delega por `lib/agenda/identidade-do-responsavel.ts`; os outros
-      // importam o helper direto.
-      return !/rotulo-do-atendente|identidade-do-responsavel/.test(fonte);
+    const withoutHelper = POINTS.filter((file) => {
+      const source = fs.readFileSync(path.join(ROOT, file), "utf8");
+
+
+      return !/rotulo-do-atendente|identidade-do-responsavel/.test(source);
     });
-    expect(semHelper).toEqual([]);
+    expect(withoutHelper).toEqual([]);
   });
 });

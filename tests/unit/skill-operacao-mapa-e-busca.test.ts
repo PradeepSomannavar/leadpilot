@@ -5,13 +5,13 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const SKILL = join(RAIZ, ".agents/skills/deskcomm-operacao");
-const BUSCAR = join(SKILL, "scripts/buscar.sh");
-const CONFERIR = join(SKILL, "scripts/conferir-mapa.sh");
-const CATALOGO = readFileSync(join(RAIZ, "lib/navigation/catalogo.ts"), "utf8");
+const ROOT = process.cwd();
+const SKILL = join(ROOT, ".agents/skills/deskcomm-operacao");
+const SEARCH = join(SKILL, "scripts/buscar.sh");
+const CHECK = join(SKILL, "scripts/conferir-mapa.sh");
+const CATALOG = readFileSync(join(ROOT, "lib/navigation/catalogo.ts"), "utf8");
 
-const temBash = ((): boolean => {
+const hasBash = ((): boolean => {
   try {
     execFileSync("bash", ["--version"], { stdio: "ignore" });
     return true;
@@ -20,87 +20,87 @@ const temBash = ((): boolean => {
   }
 })();
 
-function roda(script: string, args: string[], raiz: string): { saida: string; rc: number } {
+function wheel(script: string, args: string[], root: string): { saida: string; rc: number } {
   try {
-    const saida = execFileSync("bash", [script, ...args], {
-      cwd: raiz,
+    const output = execFileSync("bash", [script, ...args], {
+      cwd: root,
       encoding: "utf8",
-      env: { ...process.env, DESKCOMM_REPO: raiz },
+      env: { ...process.env, DESKCOMM_REPO: root },
     });
-    return { saida, rc: 0 };
-  } catch (erro: unknown) {
-    const status = (erro as { status?: unknown }).status;
-    const stdout = (erro as { stdout?: unknown }).stdout;
+    return { saida: output, rc: 0 };
+  } catch (error: unknown) {
+    const status = (error as { status?: unknown }).status;
+    const stdout = (error as { stdout?: unknown }).stdout;
     expect(typeof status, "bash saiu sem código").toBe("number");
     return { saida: typeof stdout === "string" ? stdout : "", rc: status as number };
   }
 }
 
-/** Monta raiz mínima: catalogo.ts com 3 telas + mapa citando as indicadas. */
-function raizFalsa(citadas: string[], nomes: Record<string, string> = {}): string {
+
+function rootFalse(citadas: string[], names: Record<string, string> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), "mapa-"));
   mkdirSync(join(dir, "lib/navigation"), { recursive: true });
   mkdirSync(join(dir, ".agents/skills/deskcomm-operacao/references"), { recursive: true });
-  const telas = [
+  const screens = [
     { href: "/app/inbox", label: "Inbox" },
     { href: "/app/radar", label: "Radar" },
     { href: "/app/agenda", label: "Calendar" },
   ];
-  const catalogo =
+  const catalog =
     "export const NAV_CATALOG = [\n" +
-    telas.map((t) => `  {\n    href: "${t.href}",\n    label: "${t.label}",\n    group: "atendimento",\n  },`).join("\n") +
+    screens.map((t) => `  {\n    href: "${t.href}",\n    label: "${t.label}",\n    group: "atendimento",\n  },`).join("\n") +
     "\n];\n";
-  writeFileSync(join(dir, "lib/navigation/catalogo.ts"), catalogo);
-  const mapa =
+  writeFileSync(join(dir, "lib/navigation/catalogo.ts"), catalog);
+  const map =
     "# Mapa\n\n" +
     citadas
-      .map((h) => `| ${nomes[h] ?? telas.find((x) => x.href === h)?.label ?? "Tela"} | Caminho \`${h}\` |\n`)
+      .map((h) => `| ${names[h] ?? screens.find((x) => x.href === h)?.label ?? "Tela"} | Caminho \`${h}\` |\n`)
       .join("") +
     "\n";
-  writeFileSync(join(dir, ".agents/skills/deskcomm-operacao/references/mapa-da-interface.md"), mapa);
+  writeFileSync(join(dir, ".agents/skills/deskcomm-operacao/references/mapa-da-interface.md"), map);
   return dir;
 }
 
-describe("skill-operacao — buscar.sh --menu conta as telas do catálogo", () => {
-  it.skipIf(!temBash)("total bate com as entradas de NAV_CATALOG (4 espaços, sem hubs)", () => {
-    const esperado = CATALOGO.split("\n").filter((l) => l.startsWith('    href: "/app')).length;
-    expect(esperado).toBeGreaterThan(0);
-    const { saida, rc } = roda(BUSCAR, ["--menu"], RAIZ);
+describe("skill-operacao — Buscar.sh --menu counts the catalog screens", () => {
+  it.skipIf(!hasBash)("total matches NAV_CATALOG entries (4 spaces, no hubs)", () => {
+    const expected = CATALOG.split("\n").filter((l) => l.startsWith('    href: "/app')).length;
+    expect(expected).toBeGreaterThan(0);
+    const { saida: output, rc } = wheel(SEARCH, ["--menu"], ROOT);
     expect(rc).toBe(0);
-    expect(saida).toContain(`total: ${esperado} telas`);
+    expect(output).toContain(`total: ${expected} telas`);
   });
 });
 
-describe("skill-operacao — conferir-mapa.sh avisa da tela que falta", () => {
-  it.skipIf(!temBash)("mapa com 2 de 3: avisa a terceira por label e href, sai com 0", () => {
-    const dir = raizFalsa(["/app/inbox", "/app/radar"]);
-    const { saida, rc } = roda(CONFERIR, [], dir);
+describe("skill-operacao — confer-mapa.sh warns of the missing screen", () => {
+  it.skipIf(!hasBash)("map with 2 of 3: warns the third by label and href, leaves with 0", () => {
+    const dir = rootFalse(["/app/inbox", "/app/radar"]);
+    const { saida: output, rc } = wheel(CHECK, [], dir);
     expect(rc).toBe(0);
-    expect(saida).toContain("Calendar (/app/agenda)");
-    expect(saida).not.toContain("Radar (/app/radar)");
-    expect(saida).toContain("1 fora do mapa");
+    expect(output).toContain("Calendar (/app/agenda)");
+    expect(output).not.toContain("Radar (/app/radar)");
+    expect(output).toContain("1 fora do mapa");
   });
 
-  it.skipIf(!temBash)("com --estrito a mesma falta sai com 1", () => {
-    const dir = raizFalsa(["/app/inbox", "/app/radar"]);
-    const { rc } = roda(CONFERIR, ["--estrito"], dir);
+  it.skipIf(!hasBash)("with --strict the same fault comes out with 1", () => {
+    const dir = rootFalse(["/app/inbox", "/app/radar"]);
+    const { rc } = wheel(CHECK, ["--estrito"], dir);
     expect(rc).toBe(1);
   });
 
-  it.skipIf(!temBash)("tela renomeada no menu e não no mapa: avisa pelo nome novo, sai com 0", () => {
-    const dir = raizFalsa(["/app/inbox", "/app/radar", "/app/agenda"], { "/app/radar": "Painel antigo" });
-    const { saida, rc } = roda(CONFERIR, [], dir);
+  it.skipIf(!hasBash)("screen renamed in the menu and not on the map: warns you of the new name, exits with 0", () => {
+    const dir = rootFalse(["/app/inbox", "/app/radar", "/app/agenda"], { "/app/radar": "Painel antigo" });
+    const { saida: output, rc } = wheel(CHECK, [], dir);
     expect(rc).toBe(0);
-    expect(saida).toContain("renomeada");
-    expect(saida).toContain("Radar (/app/radar)");
-    expect(saida).not.toContain("Inbox (/app/inbox)");
+    expect(output).toContain("renomeada");
+    expect(output).toContain("Radar (/app/radar)");
+    expect(output).not.toContain("Inbox (/app/inbox)");
   });
 
-  it.skipIf(!temBash)("mapa completo: sai com 0 e imprime a linha de cobertura", () => {
-    const dir = raizFalsa(["/app/inbox", "/app/radar", "/app/agenda"]);
-    const { saida, rc } = roda(CONFERIR, [], dir);
+  it.skipIf(!hasBash)("full map: exits with 0 and prints the coverage line", () => {
+    const dir = rootFalse(["/app/inbox", "/app/radar", "/app/agenda"]);
+    const { saida: output, rc } = wheel(CHECK, [], dir);
     expect(rc).toBe(0);
-    expect(saida).toContain("cobre as 3 telas do menu");
-    expect(saida).not.toContain("fora do mapa");
+    expect(output).toContain("cobre as 3 telas do menu");
+    expect(output).not.toContain("fora do mapa");
   });
 });

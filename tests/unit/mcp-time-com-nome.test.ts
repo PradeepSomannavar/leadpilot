@@ -8,13 +8,13 @@ import { crmListTeamMembers } from "@/lib/mcp/tools/operacao";
 import type { McpContext } from "@/lib/mcp/types";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const MEMBRO = "11111111-1111-4111-8111-111111111111";
-const NOME_ESPERADO = "Joana da Silva";
+const MEMBER = "11111111-1111-4111-8111-111111111111";
+const NAME_EXPECTED = "Joana da Silva";
 
-function fazerSupabase() {
-  const linhas = [
+function doSupabase() {
+  const rows = [
     {
-      user_id: MEMBRO,
+      user_id: MEMBER,
       role: "manager",
       accepted_at: "2026-01-01T00:00:00Z",
       created_at: "2026-01-01T00:00:00Z",
@@ -27,26 +27,26 @@ function fazerSupabase() {
     is: () => chain,
     in: () => chain,
     order: () => chain,
-    then: (res: (v: unknown) => unknown) => Promise.resolve({ data: linhas, error: null }).then(res),
+    then: (response: (v: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(response),
   };
   return {
     from: () => chain,
     rpc: (
-      funcao: string,
+      functionValue: string,
       args: { p_org: string; p_ids: string[] },
     ): Promise<{ data: unknown; error: unknown }> => {
-      if (funcao !== "fn_nomes_dos_membros") {
+      if (functionValue !== "fn_nomes_dos_membros") {
         return Promise.resolve({ data: null, error: { message: "rpc inesperado" } });
       }
       return Promise.resolve({
-        data: args.p_ids.map((id) => ({ user_id: id, full_name: NOME_ESPERADO, email: null })),
+        data: args.p_ids.map((id) => ({ user_id: id, full_name: NAME_EXPECTED, email: null })),
         error: null,
       });
     },
   };
 }
 
-function fazerCtx(supabase = fazerSupabase()): McpContext {
+function doCtx(supabase = doSupabase()): McpContext {
   return {
     organizationId: ORG,
     role: "agent",
@@ -58,43 +58,43 @@ function fazerCtx(supabase = fazerSupabase()): McpContext {
   } as McpContext;
 }
 
-interface LinhaDoTime {
+interface RowTime {
   user_id: string;
   nome: string | null;
   papel: string;
 }
 
 describe("crm_list_team_members", () => {
-  it("cada membro vem com `nome`, para a regra citar gente e não UUID (#1539)", async () => {
-    const res = (await crmListTeamMembers.handler({}, fazerCtx())) as { time: LinhaDoTime[] };
+  it("each member comes with `nome`, so the rule mentions people and not UUID (#1539)", async () => {
+    const response = (await crmListTeamMembers.handler({}, doCtx())) as { time: RowTime[] };
 
-    expect(res.time).toHaveLength(1);
-    expect(res.time[0]?.nome).toBe(NOME_ESPERADO);
-    expect(res.time[0]?.user_id).toBe(MEMBRO);
-    expect(res.time[0]?.papel).toBe("manager");
+    expect(response.time).toHaveLength(1);
+    expect(response.time[0]?.nome).toBe(NAME_EXPECTED);
+    expect(response.time[0]?.user_id).toBe(MEMBER);
+    expect(response.time[0]?.papel).toBe("manager");
   });
 
-  it("segue SEM e-mail: a identidade pessoal não entra no contexto do modelo", async () => {
-    const res = (await crmListTeamMembers.handler({}, fazerCtx())) as { time: LinhaDoTime[] };
+  it("follows WITHOUT email: personal identity does not enter the context of the model", async () => {
+    const response = (await crmListTeamMembers.handler({}, doCtx())) as { time: RowTime[] };
 
-    for (const pessoa of res.time) {
-      expect(Object.keys(pessoa)).not.toContain("email");
+    for (const person of response.time) {
+      expect(Object.keys(person)).not.toContain("email");
     }
-    expect(JSON.stringify(res.time)).not.toContain("@");
+    expect(JSON.stringify(response.time)).not.toContain("@");
   });
 
-  it("lookup de nome que falha ⇒ `nome: null`, nunca a chamada inteira quebrando", async () => {
-    const supabase = fazerSupabase();
-    // A leitura de nomes falha (org sem vínculo, função sem EXECUTE, banco fora):
-    // o campo cai no null declarado e a tool não quebra.
+  it("name lookup failing ⇒ `nome: null`, never entire call breaking", async () => {
+    const supabase = doSupabase();
+
+
     supabase.rpc = () =>
       Promise.resolve({ data: null, error: { message: "permission denied for function" } });
 
-    const res = (await crmListTeamMembers.handler({}, fazerCtx(supabase))) as {
-      time: LinhaDoTime[];
+    const response = (await crmListTeamMembers.handler({}, doCtx(supabase))) as {
+      time: RowTime[];
     };
 
-    expect(res.time[0]?.user_id).toBe(MEMBRO);
-    expect(res.time[0]?.nome).toBeNull();
+    expect(response.time[0]?.user_id).toBe(MEMBER);
+    expect(response.time[0]?.nome).toBeNull();
   });
 });

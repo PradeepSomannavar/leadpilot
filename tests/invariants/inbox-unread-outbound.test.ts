@@ -25,8 +25,8 @@ beforeAll(() => {
   `);
 });
 
-describe("fn_mark_conversation_message — unread reflete pendência real", () => {
-  it("três inbound seguidos ⇒ unread = 3", () => {
+describe("fn_mark_conversation_message — unread reflects actual pending", () => {
+  it("three inbound in a row ⇒ unread = 3", () => {
     for (let i = 0; i < 3; i++) {
       sql(
         `select public.fn_mark_conversation_message('${CONV}', 'inbound', 'msg ${i}', now());`,
@@ -35,14 +35,14 @@ describe("fn_mark_conversation_message — unread reflete pendência real", () =
     expect(unreadOf(CONV)).toBe(3);
   });
 
-  it("outbound zera o contador (resposta dada)", () => {
+  it("outbound resets the counter (answer given)", () => {
     sql(
       `select public.fn_mark_conversation_message('${CONV}', 'outbound', 'resposta', now());`,
     );
     expect(unreadOf(CONV)).toBe(0);
   });
 
-  it("novo inbound após resposta ⇒ unread = 1 (não herda acumulado anterior)", () => {
+  it("new inbound after response ⇒ unread = 1 (does not inherit previous accumulation)", () => {
     sql(
       `select public.fn_mark_conversation_message('${CONV}', 'inbound', 'obrigada', now());`,
     );
@@ -50,16 +50,16 @@ describe("fn_mark_conversation_message — unread reflete pendência real", () =
   });
 
   it("inbound carimba contacts.last_activity_at", () => {
-    const antes = sql(
+    const before = sql(
       `select last_activity_at from public.contacts where id = '${CONTACT}';`,
     );
     sql(
       `select public.fn_mark_conversation_message('${CONV}', 'inbound', 'ping', now());`,
     );
-    const depois = sql(
+    const after = sql(
       `select last_activity_at from public.contacts where id = '${CONTACT}';`,
     );
-    expect(depois).not.toBe("");
-    expect(depois).not.toBe(antes);
+    expect(after).not.toBe("");
+    expect(after).not.toBe(before);
   });
 });

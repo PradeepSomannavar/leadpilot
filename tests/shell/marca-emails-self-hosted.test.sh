@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# O aviso de token do Supabase CLOUD numa instalação com o Supabase na própria VPS.
+# The Supabase CLOUD token warning in an installation with Supabase on the VPS itself.
 #
-# O QUE ESTÁ SOB PROVA: o `marca-emails.sh`, chamado pelo install.sh numa
-# instalação single-server, NÃO manda o leigo buscar um `SUPABASE_ACCESS_TOKEN`
-# (`sbp_...`) em supabase.com. Esse token é da Management API da NUVEM; o
-# Supabase desta VPS não tem Management API, e os moldes de e-mail já foram
-# gravados direto no GoTrue pelo install-single-server.sh / update.sh
-# (gravar_modelos_do_gotrue, _common.sh — #2109).
+# UNDER TEST: `marca-emails.sh`, invoked by install.sh for a
+# single-server installation, must NOT send beginners to supabase.com
+# for `SUPABASE_ACCESS_TOKEN` (`sbp_...`). That token belongs to the
+# CLOUD Management API; this VPS's Supabase has no Management API,
+# and install-single-server.sh / update.sh already wrote email
+# templates directly to GoTrue (gravar_modelos_do_gotrue, _common.sh — #2109).
 #
-# Medido numa instalação single-server real (PR 4, 2026-10-07): o terminal
-# mostrou "⚠ sem SUPABASE_ACCESS_TOKEN — não dá para configurar os e-mails de
-# acesso sozinho." e a receita do `export SUPABASE_ACCESS_TOKEN=sbp_...`. A
-# causa é ORDEM: a checagem do token rodava antes de qualquer pergunta sobre a
-# topologia.
+# Measured on a real single-server installation (PR 4,
+# 2026-10-07): the terminal showed "⚠ sem SUPABASE_ACCESS_TOKEN —
+# não dá para configurar os e-mails de acesso sozinho." and the
+# recipe for `export SUPABASE_ACCESS_TOKEN=sbp_...`. The cause is
+# ORDER: the token check ran before any question about the topology.
 #
-# Controles: no Supabase da NUVEM (e com a URL vazia, em que não dá para saber
-# a topologia) o aviso do token continua — lá ele é o passo certo.
+# Controls: in the Supabase of the CLOUD (and with the empty URL, where it is not
+# possible to know the topology) the token warning continues — there it is the right step.
 
 set -uo pipefail
 
@@ -37,9 +37,9 @@ check() {
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# Uma árvore de projeto falsa: o `.env` do CRM, os moldes que o script
-# renderiza e, opcionalmente, o `.env` do Supabase da VPS.
-montar() {  # montar <nome> <linhas do .env do CRM>  [<linhas do .env do Supabase>]
+# A fake project tree: the CRM's `.env`, the templates that
+# the script renders, and optionally the VPS's Supabase `.env`.
+montar() {  # montar <name> <CRM .env lines> [<Supabase .env lines>]
   local raiz="$WORK/$1"
   mkdir -p "$raiz/supabase/templates"
   cp "$ROOT_DIR/supabase/templates/confirmation.html" "$ROOT_DIR/supabase/templates/recovery.html" \
@@ -51,9 +51,9 @@ montar() {  # montar <nome> <linhas do .env do CRM>  [<linhas do .env do Supabas
   fi
 }
 
-# Roda como o install.sh roda: sem token, com o arquivo de pendência pedido.
-# `env -u` porque um token ou URL no ambiente de quem roda o teste mudaria o caso.
-rodar() {  # rodar <nome>  → $WORK/<nome>.out, $WORK/<nome>.pend, $WORK/<nome>.rc
+# It runs like install.sh runs: without token, with the requested backlog file. `env -u`
+# because a token or URL in the environment of whoever runs the test would change the case.
+rodar() {  # rodar <name> → $WORK/<name>.out, $WORK/<name>.pend, $WORK/<name>.rc
   : > "$WORK/$1.pend"
   env -u SUPABASE_ACCESS_TOKEN -u NEXT_PUBLIC_SUPABASE_URL -u SINGLE_SERVER -u NEXT_PUBLIC_APP_URL \
     PENDENCIA_ARQUIVO="$WORK/$1.pend" \
@@ -76,7 +76,7 @@ GOTRUE_MAILER_TEMPLATES_RECOVERY=https://crm.exemplo.com.br/email-templates/reco
 
 echo "marca-emails.sh com o Supabase na própria VPS"
 
-# (1) O caso medido: single-server recém-instalado, moldes já no GoTrue.
+# (1) The measured case: newly installed single-server, templates already at GoTrue.
 montar single "$CRM_SINGLE" "$SB_COM_MOLDES"
 rodar single
 check "single-server: sai 0 (a instalação continua)" saiu_zero single
@@ -86,8 +86,8 @@ check "single-server: não manda ao painel da nuvem" nao_diz single 'supabase.co
 check "single-server: diz que os moldes já estão no GoTrue desta VPS" diz single 'GoTrue'
 check "single-server: não deixa pendência para a tela final" sem_pend single
 
-# (2) Single-server sem os moldes gravados (instalação anterior ao #2109 que
-#     ainda não atualizou): o passo que vale é o update.sh, não um token.
+# (2) Single-server without recorded templates (installation prior to #2109 that
+#     has not yet been updated): the step that counts is the update.sh, not a token.
 montar single-sem-moldes "$CRM_SINGLE" 'SITE_URL=https://crm.exemplo.com.br'
 rodar single-sem-moldes
 check "single-server sem moldes: sai 0" saiu_zero single-sem-moldes
@@ -95,10 +95,10 @@ check "single-server sem moldes: não manda buscar token sbp_" nao_diz single-se
 check "single-server sem moldes: aponta o update.sh" diz single-sem-moldes 'update.sh'
 check "single-server sem moldes: anota a pendência para a tela final" com_pend single-sem-moldes
 
-# (2b) #2587 — `--render-em` imprime a linha a apontar no GoTrue. No
-#      single-server o auth alcança o app pela REDE PRIVADA; o domínio público
-#      sai pelo IP da VPS e, atrás de um Traefik externo, dá timeout.
-renderizar_em() {  # renderizar_em <nome>
+# (2b) #2587 — `--render-em` prints the line to point at GoTrue. On
+#      single-server, auth reaches the app via the PRIVATE NETWORK; the public
+#      domain goes out through the VPS IP and, behind an external Traefik, times out.
+renderizar_em() {  # renderizar_em <name>
   env -u SUPABASE_ACCESS_TOKEN -u NEXT_PUBLIC_SUPABASE_URL -u SINGLE_SERVER -u NEXT_PUBLIC_APP_URL \
     bash "$SCRIPT" --projeto "$WORK/$1" --render-em "$WORK/$1-html" > "$WORK/$1.out" 2>&1
   echo $? > "$WORK/$1.rc"
@@ -116,39 +116,39 @@ renderizar_em proprio-render
 check "Supabase próprio --render-em (controle): segue sugerindo o domínio do app" \
   diz proprio-render 'GOTRUE_MAILER_TEMPLATES_RECOVERY=https://crm.meucliente.com.br/email-templates/recovery'
 
-# (3) Supabase próprio FORA do kit (não é single-server, nem nuvem): o caminho
-#     é a env do GoTrue — também não há token da nuvem a buscar.
+# (3) Supabase itself OUTSIDE the kit (not single-server, not cloud):
+#     the path is the GoTrue env — there is also no cloud token to fetch.
 montar proprio 'NEXT_PUBLIC_SUPABASE_URL=https://supabase.meucliente.com.br'
 rodar proprio
 check "Supabase próprio: sai 0" saiu_zero proprio
 check "Supabase próprio: não manda buscar token sbp_" nao_diz proprio 'sbp_'
 check "Supabase próprio: ensina o caminho do GoTrue" diz proprio 'GOTRUE_MAILER_TEMPLATES'
 
-# (4) CONTROLE: na nuvem o aviso do token é o passo certo, e continua.
+# (4) CONTROL: in the cloud, the token warning is the right step, and continues.
 montar nuvem 'NEXT_PUBLIC_SUPABASE_URL=https://abcdefghijklmnop.supabase.co'
 rodar nuvem
 check "nuvem (controle): sai 0" saiu_zero nuvem
 check "nuvem (controle): continua pedindo o SUPABASE_ACCESS_TOKEN sbp_" diz nuvem 'sbp_'
 check "nuvem (controle): anota a pendência" com_pend nuvem
 
-# (5) CONTROLE: URL vazia — não dá para saber a topologia; fica o aviso de antes.
+# (5) CONTROL: Empty URL — cannot know the topology; Here's the warning from before.
 montar vazia 'APP_NAME=Loja'
 rodar vazia
 check "URL vazia (controle): continua nomeando SUPABASE_ACCESS_TOKEN" diz vazia 'SUPABASE_ACCESS_TOKEN'
 
-# ── O MESMO defeito no update.sh ────────────────────────────────────────────
-# No primeiro `update.sh` SEM token, o aviso "CONFIRA UMA COISA, UMA VEZ SÓ"
-# saía em toda topologia (o install.sh nunca cria o marcador
-# `.deskcomm-site-url-avisado`) e mandava ao "painel do Supabase" e a
-# `export SUPABASE_ACCESS_TOKEN=sbp_...`. No single-server o Site URL é do kit
-# (install-single-server.sh grava SITE_URL e ADDITIONAL_REDIRECT_URLS desde o
-# nascimento); num Supabase próprio a conferência é no .env dele, não num painel
-# da nuvem. O texto mora em `aviso_do_site_url` (_common.sh), que o update.sh
-# relê depois do checkout.
+# ── SAME defect on update.sh ────────────────────── ──────────────────────
+# On the first `update.sh` WITHOUT a token, the "CONFIRA UMA COISA,
+# UMA VEZ SÓ" warning appeared for every topology (install.sh never
+# creates `.deskcomm-site-url-avisado`), directing users to "painel do
+# Supabase" and `export SUPABASE_ACCESS_TOKEN=sbp_...`. In
+# single-server mode, the kit owns Site URL (install-single-server.sh has
+# always written SITE_URL and ADDITIONAL_REDIRECT_URLS); with
+# independently hosted Supabase, check its .env, not the cloud dashboard. The
+# text is in `aviso_do_site_url` (_common.sh), reread by update.sh after checkout.
 echo
 echo "update.sh: o aviso do Site URL, por topologia"
 
-aviso() {  # aviso <nome> <SINGLE_SERVER> <NEXT_PUBLIC_SUPABASE_URL>
+aviso() {  # aviso <name> <SINGLE_SERVER> <NEXT_PUBLIC_SUPABASE_URL>
   env -u SUPABASE_ACCESS_TOKEN SINGLE_SERVER="$2" NEXT_PUBLIC_SUPABASE_URL="$3" NO_COLOR=1 \
     bash -c '. "$1/hostgator-setup-kit/_common.sh"; set +e; aviso_do_site_url https://crm.exemplo.com.br' \
     _ "$ROOT_DIR" > "$WORK/$1.out" 2>&1
@@ -156,7 +156,7 @@ aviso() {  # aviso <nome> <SINGLE_SERVER> <NEXT_PUBLIC_SUPABASE_URL>
 }
 
 aviso up-single 1 https://crm.exemplo.com.br
-# Sem a função, o "não diz" abaixo passaria por ausência de saída: o rc prende.
+# Without the function, the "não diz" below would experience no output: the rc stops.
 check "update.sh single-server: a função existe e sai 0" saiu_zero up-single
 check "update.sh single-server: não pede SUPABASE_ACCESS_TOKEN" nao_diz up-single 'SUPABASE_ACCESS_TOKEN'
 check "update.sh single-server: não manda ao painel do Supabase" nao_diz up-single 'Supabase dashboard'
@@ -176,30 +176,30 @@ check "update.sh nuvem (controle): receita o token sbp_" diz up-nuvem 'SUPABASE_
 aviso up-vazia 0 ''
 check "update.sh URL vazia (controle): segue com o aviso da nuvem" diz up-vazia 'SUPABASE_ACCESS_TOKEN=sbp_'
 
-# A fiação: o update.sh imprime o aviso pela função, e não mais por um texto
-# próprio que ignora a topologia.
+# The wiring: update.sh prints the warning using the function,
+# and no longer using its own text that ignores the topology.
 UP="$ROOT_DIR/hostgator-setup-kit/update.sh"
-# Ancorada na CHAMADA: o comentário que aponta a função também tem o nome.
+# Anchored in the CALL: the comment that points to the function also has the name.
 check "update.sh chama aviso_do_site_url" grep -qE '^ *aviso_do_site_url ' "$UP"
 check "update.sh não receita o token sbp_ fora da função" bash -c '! grep -qF "SUPABASE_ACCESS_TOKEN=sbp_" "$1"' _ "$UP"
 
-# ── A ORIENTAÇÃO MANUAL de `instrua_e_saia`, por topologia ──────────────────
-# `instrua_e_saia` é o desfecho de toda pendência do script: ele ensina o passo
-# manual. O texto "no painel do Supabase: Authentication → URL Configuration"
-# só existe na NUVEM — num Supabase self-host (o do kit ou um próprio) o projeto
-# não está em painel nenhum da nuvem, e mandar o operador para lá é mandá-lo a
-# um lugar onde o projeto dele não aparece. A régua é a MESMA de
-# `aviso_do_site_url` (_common.sh:585): `SINGLE_SERVER=1` → o Supabase do kit;
-# `NEXT_PUBLIC_SUPABASE_URL` em `*.supabase.co` (ou vazia, topologia
-# desconhecida) → nuvem; outra URL → Supabase próprio.
+# ── MANUAL ORIENTATION of `instrua_e_saia`, by topology ──────────────────
+# `instrua_e_saia` handles every unresolved requirement by explaining
+# the manual step. "no painel do Supabase: Authentication → URL
+# Configuration" applies only in the CLOUD — self-hosted Supabase (the
+# kit's or independently hosted) has no project in the cloud
+# dashboard, so sending operators there leads nowhere. Use the SAME
+# criterion as `aviso_do_site_url` (_common.sh:585): `SINGLE_SERVER=1` →
+# kit Supabase; `NEXT_PUBLIC_SUPABASE_URL` matching `*.supabase.co` (or
+# empty, topology unknown) → cloud; another URL → independently hosted Supabase.
 #
-# O gatilho é um só para as três topologias — os modelos ausentes no repo fazem
-# o script cair em `instrua_e_saia` no mesmo ponto (:232). Assim a diferença
-# medida é só o TEXTO, não o caminho até ele.
+# The trigger is the same for the three topologies — missing models in
+# the repo cause the script to fall into `instrua_e_saia` at the same point
+# (:232). So the difference measured is only the TEXT, not the path to it.
 echo
 echo "marca-emails.sh: a orientação manual de instrua_e_saia, por topologia"
 
-montar_sem_modelos() {  # montar_sem_modelos <nome> <linhas do .env do CRM>
+montar_sem_modelos() {  # montar_sem_modelos <name> <lines of CRM .env>
   montar "$1" "$2"
   rm -rf "$WORK/$1/supabase/templates"
 }
@@ -225,7 +225,7 @@ check "Supabase próprio: NÃO mostra o caminho de painel da nuvem" \
 check "Supabase próprio: confere o SITE_URL no .env do Supabase dele" \
   diz sem-modelos-proprio 'SITE_URL'
 
-# CONTROLE POSITIVO: na nuvem o caminho de painel é o certo, e continua igual.
+# POSITIVE CONTROL: in the cloud, the panel path is the right one, and remains the same.
 montar_sem_modelos sem-modelos-nuvem 'NEXT_PUBLIC_SUPABASE_URL=https://abcdefghijklmnop.supabase.co
 NEXT_PUBLIC_APP_URL=https://crm.exemplo.com.br'
 rodar sem-modelos-nuvem

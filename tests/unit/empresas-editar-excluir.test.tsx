@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "u-1", email: "dono@acme.com", is_platform_admin: false },
@@ -19,11 +19,11 @@ vi.mock("next/navigation", () => ({
 
 import { CompanyDetailClient } from "@/app/app/companies/[id]/_client";
 
-const EMPRESA = "22222222-2222-4222-8222-222222222222";
+const COMPANY = "22222222-2222-4222-8222-222222222222";
 const CNPJ_FORMATADO = "33.547.054/0001-20";
 
-const empresa = {
-  id: EMPRESA,
+const company = {
+  id: COMPANY,
   legal_name: "ACME LTDA",
   trade_name: "Acme",
   cnpj: CNPJ_FORMATADO,
@@ -43,26 +43,26 @@ const empresa = {
   enrichment_error: "upstream_error: BrasilAPI respondeu 403.",
 };
 
-function resposta(ok: boolean, payload: unknown) {
+function answer(ok: boolean, payload: unknown) {
   return { ok, json: async () => payload } as Response;
 }
 
-/** O que a rota DELETE deve devolver em cada teste. */
-let deleteResposta: { ok: boolean; payload: unknown } = {
+
+let deleteAnswer: { ok: boolean; payload: unknown } = {
   ok: true,
-  payload: { data: { deleted: true, id: EMPRESA } },
+  payload: { data: { deleted: true, id: COMPANY } },
 };
 const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
   const method = init?.method ?? "GET";
   if (method === "PATCH")
-    return resposta(true, { data: { ...empresa, ...JSON.parse(init!.body as string) } });
-  if (method === "DELETE") return resposta(deleteResposta.ok, deleteResposta.payload);
-  return resposta(true, { data: { company: empresa, people: [], contacts: [] } });
+    return answer(true, { data: { ...company, ...JSON.parse(init!.body as string) } });
+  if (method === "DELETE") return answer(deleteAnswer.ok, deleteAnswer.payload);
+  return answer(true, { data: { company: company, people: [], contacts: [] } });
 });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  deleteResposta = { ok: true, payload: { data: { deleted: true, id: EMPRESA } } };
+  deleteAnswer = { ok: true, payload: { data: { deleted: true, id: COMPANY } } };
   vi.stubGlobal("fetch", fetchMock);
 });
 
@@ -71,43 +71,43 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderTela() {
-  render(<CompanyDetailClient id={EMPRESA} />);
+async function renderScreen() {
+  render(<CompanyDetailClient id={COMPANY} />);
   await screen.findByText("ACME LTDA");
 }
 
-describe("editar empresa (#1937)", () => {
-  it("abre a edição já preenchida e manda o PATCH com o CNPJ COM máscara", async () => {
-    await renderTela();
+describe("edit company (#1937)", () => {
+  it("open the already completed edition and send the PATCH with the CNPJ WITH mask", async () => {
+    await renderScreen();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit company" }));
-    const razao = await screen.findByDisplayValue("ACME LTDA");
-    fireEvent.change(razao, { target: { value: "ACME COMERCIO LTDA" } });
+    const reason = await screen.findByDisplayValue("ACME LTDA");
+    fireEvent.change(reason, { target: { value: "ACME COMERCIO LTDA" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
       const patch = fetchMock.mock.calls.find((c) => (c[1]?.method ?? "GET") === "PATCH");
       expect(patch).toBeTruthy();
-      expect(patch![0]).toBe(`/api/v1/companies/${EMPRESA}`);
+      expect(patch![0]).toBe(`/api/v1/companies/${COMPANY}`);
       const body = JSON.parse(patch![1]!.body as string);
       expect(body.legal_name).toBe("ACME COMERCIO LTDA");
-      // os campos não tocados seguem junto, e o CNPJ volta formatado
+
       expect(body.cnpj).toBe(CNPJ_FORMATADO);
       expect(body.city).toBe("Fortaleza");
-      // campo vazio vira null, não "" (o schema rejeita string vazia)
+
       expect(body.email).toBeNull();
     });
 
-    // o diálogo fecha e a tela recarrega
+
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     });
   });
 });
 
-describe("excluir empresa (#1937)", () => {
-  it("recusa do servidor (409) mostra o motivo e NÃO navega", async () => {
-    deleteResposta = {
+describe("delete company (#1937)", () => {
+  it("server refusal (409) shows reason and DOES NOT browse", async () => {
+    deleteAnswer = {
       ok: false,
       payload: {
         error: {
@@ -116,19 +116,19 @@ describe("excluir empresa (#1937)", () => {
         },
       },
     };
-    await renderTela();
+    await renderScreen();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete company" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
 
     await screen.findByText(/há vínculos ativos com esta empresa/);
     expect(push).not.toHaveBeenCalled();
-    // o diálogo continua aberto: nada foi prometido como feito
+
     expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
   });
 
-  it("exclusão aceita volta para a listagem", async () => {
-    await renderTela();
+  it("deletion accepted back to the list", async () => {
+    await renderScreen();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete company" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
@@ -136,6 +136,6 @@ describe("excluir empresa (#1937)", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/app/companies"));
     const deletions = fetchMock.mock.calls.filter((c) => c[1]?.method === "DELETE");
     expect(deletions).toHaveLength(1);
-    expect(deletions[0]![0]).toBe(`/api/v1/companies/${EMPRESA}`);
+    expect(deletions[0]![0]).toBe(`/api/v1/companies/${COMPANY}`);
   });
 });

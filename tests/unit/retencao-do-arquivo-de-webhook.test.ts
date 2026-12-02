@@ -2,22 +2,22 @@ import { describe, expect, it, vi } from "vitest";
 
 import { podarArquivoDeWebhooks } from "@/lib/channels/retencao-do-arquivo";
 
-interface Chamada {
+interface Call {
   tabela: string;
   op: string;
   valores?: Record<string, unknown>;
   ids?: string[];
-  /** O teto de tempo do update — o que substituiu a lista de id. */
+
   ate?: string;
-  /** As colunas filtradas com `is(coluna, null)`. */
+
   ehNulo?: string[];
-  /** A coluna e a direção do `order` desta cadeia. */
+
   ordem?: { coluna: string; ascending?: boolean };
 }
 
-const linha = (id: string, received_at: string) => ({ id, received_at });
+const row = (id: string, received_at: string) => ({ id, received_at });
 
-/** Duble mínimo do client: registra o que foi pedido, devolve o que mandarem. */
+
 function fakeAdmin(
   opts: {
     alvos?: { id: string; received_at: string }[];
@@ -25,116 +25,116 @@ function fakeAdmin(
     esvaziadas?: { id: string }[];
   } = {},
 ) {
-  const chamadas: Chamada[] = [];
+  const calls: Call[] = [];
   const admin = {
-    from(tabela: string) {
-      const ctx: Chamada = { tabela, op: "" };
+    from(table: string) {
+      const ctx: Call = { tabela: table, op: "" };
       const q: Record<string, unknown> = {
         select() { if (!ctx.op) ctx.op = "select"; return q; },
-        is(coluna: string) { (ctx.ehNulo ??= []).push(coluna); return q; },
+        is(column: string) { (ctx.ehNulo ??= []).push(column); return q; },
         lt() { return q; },
-        lte(_c: string, valor: string) { ctx.ate = valor; return q; },
-        order(coluna: string, o?: { ascending?: boolean }) {
-          ctx.ordem = { coluna, ascending: o?.ascending };
+        lte(cLocal: string, value: string) { ctx.ate = value; return q; },
+        order(column: string, o?: { ascending?: boolean }) {
+          ctx.ordem = { coluna: column, ascending: o?.ascending };
           return q;
         },
-        in(_c: string, ids: string[]) { ctx.ids = ids; return q; },
-        update(valores: Record<string, unknown>) { ctx.op = "update"; ctx.valores = valores; return q; },
+        in(cLocal: string, ids: string[]) { ctx.ids = ids; return q; },
+        update(values: Record<string, unknown>) { ctx.op = "update"; ctx.valores = values; return q; },
         delete() { ctx.op = "delete"; return q; },
         limit() {
-          chamadas.push(ctx);
+          calls.push(ctx);
           return ctx.op === "delete"
             ? Promise.resolve({ data: opts.apagadas ?? [], error: null })
             : Promise.resolve({ data: opts.alvos ?? [], error: null });
         },
-        then(res: (v: unknown) => unknown) {
-          chamadas.push(ctx);
+        then(response: (v: unknown) => unknown) {
+          calls.push(ctx);
           return Promise.resolve({
             data: ctx.op === "update" ? (opts.esvaziadas ?? []) : null,
             error: null,
-          }).then(res);
+          }).then(response);
         },
       };
       return q;
     },
   };
-  return { admin: admin as never, chamadas };
+  return { admin: admin as never, chamadas: calls };
 }
 
-const DUAS = [linha("a", "2026-01-01T10:00:00.000Z"), linha("b", "2026-01-02T10:00:00.000Z")];
+const TWO = [row("a", "2026-01-01T10:00:00.000Z"), row("b", "2026-01-02T10:00:00.000Z")];
 
-describe("a poda esvazia, mas não apaga o que ainda serve", () => {
-  it("descarta as TRÊS colunas pesadas e nada mais", async () => {
-    const { admin, chamadas } = fakeAdmin({ alvos: DUAS });
+describe("pruning empties, but does not erase what is still useful", () => {
+  it("discard the THREE heavy columns and nothing else", async () => {
+    const { admin, chamadas: calls } = fakeAdmin({ alvos: TWO });
     await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
 
-    const update = chamadas.find((c) => c.op === "update");
+    const update = calls.find((c) => c.op === "update");
     expect(update?.valores).toMatchObject({ raw_body: null, payload_parsed: null, headers: null });
     expect(Object.keys(update?.valores ?? {}).sort()).toEqual(
       ["archived_at", "headers", "payload_parsed", "raw_body"],
     );
   });
 
-  it("carimba `archived_at` — sem ele, NULL vira ambíguo", async () => {
-    // NULL sem carimbo não distingue "a poda passou" de "o arquivo falhou ao
-    // gravar". Quem investigar depois precisa saber qual dos dois foi.
-    const { admin, chamadas } = fakeAdmin({ alvos: [linha("a", "2026-01-01T10:00:00.000Z")] });
+  it("stamps `archived_at` — without it, NULL becomes ambiguous", async () => {
+
+
+    const { admin, chamadas: calls } = fakeAdmin({ alvos: [row("a", "2026-01-01T10:00:00.000Z")] });
     await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
-    expect(chamadas.find((c) => c.op === "update")?.valores?.archived_at).toBeTypeOf("string");
+    expect(calls.find((c) => c.op === "update")?.valores?.archived_at).toBeTypeOf("string");
   });
 
-  it("não escreve nada quando não há linha velha", async () => {
-    // Rodando de minuto em minuto, o caso NORMAL é não ter trabalho. Uma poda
-    // que escreve à toa é a mesma doença do worker que perguntava 4×/s.
-    const { admin, chamadas } = fakeAdmin({ alvos: [] });
+  it("does not write anything when there is no old line", async () => {
+
+
+    const { admin, chamadas: calls } = fakeAdmin({ alvos: [] });
     const r = await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
     expect(r.esvaziadas).toBe(0);
-    expect(chamadas.some((c) => c.op === "update")).toBe(false);
+    expect(calls.some((c) => c.op === "update")).toBe(false);
   });
 });
 
-describe("o filtro do update não pode viajar na URL", () => {
-  it("NUNCA manda lista de id — era isto que devolvia 414 e travava a poda", async () => {
-    const { admin, chamadas } = fakeAdmin({ alvos: DUAS });
+describe("the update filter cannot travel in the URL", () => {
+  it("NEVER send a list of ids — this is what returned 414 and stopped pruning", async () => {
+    const { admin, chamadas: calls } = fakeAdmin({ alvos: TWO });
     await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
-    const update = chamadas.find((c) => c.op === "update");
-    // Sem esta linha o caso passaria por vacuidade: sem update, `ids` também é
-    // indefinido.
+    const update = calls.find((c) => c.op === "update");
+
+
     expect(update).toBeDefined();
     expect(update?.ids).toBeUndefined();
   });
 
-  it("corta pela data da ÚLTIMA linha do lote, como o banco a devolveu", async () => {
-    const { admin, chamadas } = fakeAdmin({
+  it("cuts by the date of the LAST line of the batch, as the bank returned it", async () => {
+    const { admin, chamadas: calls } = fakeAdmin({
       alvos: [
-        linha("a", "2026-01-01T10:00:00.123456+00:00"),
-        linha("b", "2026-01-02T10:00:00.654321+00:00"),
+        row("a", "2026-01-01T10:00:00.123456+00:00"),
+        row("b", "2026-01-02T10:00:00.654321+00:00"),
       ],
     });
     await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
-    expect(chamadas.find((c) => c.op === "update")?.ate).toBe("2026-01-02T10:00:00.654321+00:00");
+    expect(calls.find((c) => c.op === "update")?.ate).toBe("2026-01-02T10:00:00.654321+00:00");
   });
 
-  it("repete o predicado da escolha — linha já esvaziada não é escrita de novo", async () => {
-    const { admin, chamadas } = fakeAdmin({ alvos: DUAS });
+  it("repeats the choice predicate — line already emptied is not written again", async () => {
+    const { admin, chamadas: calls } = fakeAdmin({ alvos: TWO });
     await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
-    expect(chamadas.find((c) => c.op === "update")?.ehNulo).toEqual(["archived_at"]);
+    expect(calls.find((c) => c.op === "update")?.ehNulo).toEqual(["archived_at"]);
   });
 
-  it("a escolha ordena por received_at CRESCENTE — é ela que faz o teto do update ser o lote", async () => {
-    const { admin, chamadas } = fakeAdmin({ alvos: DUAS });
+  it("the choice is ordered by received_at CRESCENT — this is what makes the update ceiling the lot", async () => {
+    const { admin, chamadas: calls } = fakeAdmin({ alvos: TWO });
     await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
-    expect(chamadas.find((c) => c.op === "select")?.ordem).toEqual({
+    expect(calls.find((c) => c.op === "select")?.ordem).toEqual({
       coluna: "received_at",
       ascending: true,
     });
   });
 
-  it("conta o que VOLTOU, não o que pediu", async () => {
-    // O empate de instante pode levar uma linha a mais junto; o número relatado
-    // tem de ser o que aconteceu, senão a rodada mente no log.
+  it("count what RETURNED, not what you asked for", async () => {
+
+
     const { admin } = fakeAdmin({
-      alvos: DUAS,
+      alvos: TWO,
       esvaziadas: [{ id: "a" }, { id: "b" }, { id: "c" }],
     });
     const r = await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 });
@@ -142,26 +142,26 @@ describe("o filtro do update não pode viajar na URL", () => {
   });
 });
 
-describe("o lote é o que impede a poda de derrubar a entrada", () => {
-  it("pede no MÁXIMO o tamanho do lote", async () => {
+describe("the lot is what prevents pruning from knocking down the entrance", () => {
+  it("ask for the MAXIMUM batch size", async () => {
     const { admin } = fakeAdmin({
-      alvos: Array.from({ length: 3 }, (_, i) => linha(`x${i}`, `2026-01-0${i + 1}T10:00:00.000Z`)),
+      alvos: Array.from({ length: 3 }, (_, i) => row(`x${i}`, `2026-01-0${i + 1}T10:00:00.000Z`)),
     });
     const r = await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90, lote: 3 });
-    // Lote cheio = ainda há fila. É o sinal de que a varredura não alcançou o
-    // regime estável — no primeiro dia são dezenas de milhares atrasadas.
+
+
     expect(r.temMais).toBe(true);
   });
 
-  it("lote com folga significa fila vazia", async () => {
-    const { admin } = fakeAdmin({ alvos: [linha("x", "2026-01-01T10:00:00.000Z")] });
+  it("slack batch means empty queue", async () => {
+    const { admin } = fakeAdmin({ alvos: [row("x", "2026-01-01T10:00:00.000Z")] });
     const r = await podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90, lote: 500 });
     expect(r.temMais).toBe(false);
   });
 });
 
-describe("falha do banco na BUSCA não derruba a rodada", () => {
-  it("erro ao escolher devolve zero, não lança", async () => {
+describe("bank failure in SEARCH does not knock down the round", () => {
+  it("error when choosing returns zero, does not launch", async () => {
     const admin = {
       from: () => ({
         select: () => ({ is: () => ({ lt: () => ({ order: () => ({
@@ -169,9 +169,9 @@ describe("falha do banco na BUSCA não derruba a rodada", () => {
         }) }) }) }),
       }),
     } as never;
-    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const notice = vi.spyOn(console, "warn").mockImplementation(() => {});
     await expect(podarArquivoDeWebhooks(admin, { diasComCorpo: 7, diasParaApagar: 90 }))
       .resolves.toMatchObject({ esvaziadas: 0, apagadas: 0 });
-    aviso.mockRestore();
+    notice.mockRestore();
   });
 });

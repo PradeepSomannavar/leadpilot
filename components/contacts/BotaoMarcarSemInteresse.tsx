@@ -16,33 +16,27 @@ import { useMarcarSemInteresse } from "@/hooks/contacts/useSemInteresse";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 
-/**
- * "MARCAR SEM INTERESSE" (decisão D3) — o mesmo gesto na ficha do contato e no painel
- * da conversa, num componente só, para o texto da confirmação nunca divergir entre os …
- */
 export function BotaoMarcarSemInteresse({
   contactId,
-  compacto = false,
+  compacto: compact = false,
   className,
-  onMarcado,
+  onMarcado: onMarked,
 }: {
   contactId: string;
-  /** O tamanho dos botões do painel da conversa. */
   compacto?: boolean;
   className?: string;
-  /** Chamado depois de gravar: o painel da conversa relê os negócios. */
   onMarcado?: () => void;
 }) {
   const t = useT();
-  const marcar = useMarcarSemInteresse(contactId);
+  const mark = useMarcarSemInteresse(contactId);
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button
           variant="outline"
-          size={compacto ? "sm" : "default"}
-          disabled={marcar.isPending}
-          className={cn("shrink-0", compacto && "h-11 px-2 text-xs lg:h-7", className)}
+          size={compact ? "sm" : "default"}
+          disabled={mark.isPending}
+          className={cn("shrink-0", compact && "h-11 px-2 text-xs lg:h-7", className)}
           data-testid="marcar-sem-interesse"
         >
           <span>{t("Mark as not interested")}</span>
@@ -59,7 +53,7 @@ export function BotaoMarcarSemInteresse({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => marcar.mutate(undefined, { onSuccess: () => onMarcado?.() })}>
+          <AlertDialogAction onClick={() => mark.mutate(undefined, { onSuccess: () => onMarked?.() })}>
             {t("Mark as not interested")}
           </AlertDialogAction>
         </AlertDialogFooter>

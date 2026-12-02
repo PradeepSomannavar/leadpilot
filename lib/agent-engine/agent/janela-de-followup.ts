@@ -5,10 +5,7 @@ import {
   type JanelaDeAtendimento,
 } from "./janela-de-atendimento";
 
-/**
- * Faixa PRÓPRIA do follow-up proativo. O fuso não mora aqui: ele é sempre o da
- * organização, para não nascer um terceiro relógio ao lado do atendimento e do …
- */
+
 export interface JanelaDeFollowup {
   start: string;
   end: string;
@@ -19,10 +16,7 @@ interface FollowupComJanela {
   send_window?: unknown;
 }
 
-/**
- * Lê a configuração versionada do agente e a converte para a mesma régua de
- * calendário já usada pelo inbound.
- */
+
 export function lerJanelaDeFollowup(
   followup: unknown,
   timezone: string,
@@ -37,8 +31,8 @@ export function lerJanelaDeFollowup(
     weekdays?: unknown;
   };
 
-  // `lerJanelaDeAtendimento` é a fonte única para HH:MM, dias, fuso e a regra
-  // de não aceitar janela que cruza meia-noite.
+
+
   return lerJanelaDeAtendimento({
     filters: {
       business_hours: { timezone, start, end, weekdays },
@@ -46,7 +40,7 @@ export function lerJanelaDeFollowup(
   });
 }
 
-/** `null` = pode enviar agora. Date = instante da próxima abertura. */
+
 export function proximaAberturaDoFollowup(
   followup: unknown,
   timezone: string,
@@ -54,14 +48,11 @@ export function proximaAberturaDoFollowup(
 ): Date | null {
   const janela = lerJanelaDeFollowup(followup, timezone);
   if (janela === null) return null;
-  const espera = msAteAJanelaAbrir(janela, agora);
-  return espera === null ? null : new Date(agora.getTime() + espera);
+  const wait = msAteAJanelaAbrir(janela, agora);
+  return wait === null ? null : new Date(agora.getTime() + wait);
 }
 
-/**
- * A janela pertence ao AGENTE pinado no enrollment, mas a configuração que vale
- * é a versão PUBLICADA atual dele.
- */
+
 export async function followupPublicadoDoEnrollment(
   db: Queryable,
   organizationId: string,

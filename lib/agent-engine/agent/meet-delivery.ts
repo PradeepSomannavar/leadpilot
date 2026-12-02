@@ -82,10 +82,10 @@ export function createMeetDeliveryHandler(deps: {
         );
         const row = rows[0];
         const url = meetVideoUrl(row?.meeting_url);
-        // ⛔ A EXIGÊNCIA DE LINK VALE SÓ ONDE O LOCAL É O MEET, e a assimetria é
+
         // deliberada:
-        const ehMeet = row?.location_kind === "google_meet";
-        if (!row || row.archived_at || (ehMeet && !url)) {
+        const isMeet = row?.location_kind === "google_meet";
+        if (!row || row.archived_at || (isMeet && !url)) {
           await settle("blocked:channel");
           return;
         }
@@ -105,12 +105,12 @@ export function createMeetDeliveryHandler(deps: {
           channelSessionId: row.channel_session_id,
           crmDailyLimit: row.daily_message_limit,
           body: textoDoCompromisso({
-            // O motivo viaja no payload do job, posto por quem enfileirou.
+
             motivo: (job.payload.motivo as MotivoDaEntrega | undefined) ?? "primeiro_envio",
             startsAt: row.starts_at,
             timeZone: row.time_zone,
-            // Sem Meet não há link, e o texto não inventa um.
-            url: ehMeet ? url : null,
+
+            url: isMeet ? url : null,
             idioma: normalizarIdioma(row.contact_locale ?? row.organization_locale),
           }),
           optedOutThisTurn: false,
@@ -164,10 +164,7 @@ export function createMeetDeliveryHandler(deps: {
   };
 }
 
-/**
- * O código do veto do `runBeforeSend` no vocabulário de `fn_meet_delivery_settle`
- * (`blocked:<motivo>`). A lista do banco é FECHADA:
- */
+
 export function motivoDoBloqueioDaEntrega(code: string): string {
   if (code === "contato_bloqueado") return "opt_out";
   // #3310: a pausa por handoff não é opt-out. "opt_out" mandava quem opera a
@@ -178,12 +175,12 @@ export function motivoDoBloqueioDaEntrega(code: string): string {
   return "guardrail";
 }
 
-/** ⚠️ MANTIDA, e agora DELEGANDO. */
+
 export function meetingDeliveryBody(
   startsAt: string,
   timeZone: string,
   url: string,
-  idioma: Idioma,
+  language: Idioma,
 ): string {
-  return textoDoCompromisso({ startsAt, timeZone, url, idioma });
+  return textoDoCompromisso({ startsAt, timeZone, url, idioma: language });
 }

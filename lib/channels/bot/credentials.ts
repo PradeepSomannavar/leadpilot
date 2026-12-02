@@ -1,4 +1,3 @@
-/** Credencial do bot do Telegram — **por sessão**, como os demais canais. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
@@ -7,7 +6,6 @@ import { ARCHIVED_AT, queryTolerantToMissingArchived } from "../archived";
 import { telegramApiBase } from "./webhook";
 
 export interface TelegramCredentials {
-  /** `channel_sessions.telegram_bot_id` — o `sessionRef` deste canal. */
   botId: string;
   token: string;
 }
@@ -17,12 +15,10 @@ export interface TelegramCredsLookup {
   botId: string;
 }
 
-/** A URL de um método da Bot API. */
 export function telegramApiUrl(token: string, method: string): string {
   return `${telegramApiBase()}/bot${token}/${method}`;
 }
 
-/** Resposta crua da Bot API: `{ ok, result }` ou `{ ok: false, description, error_code }`. */
 interface TelegramEnvelope<T> {
   ok?: boolean;
   result?: T;
@@ -31,7 +27,6 @@ interface TelegramEnvelope<T> {
   parameters?: { retry_after?: number };
 }
 
-/** Chama um método da Bot API e devolve o `result`. */
 export async function telegramRequest<T>(
   token: string,
   method: string,
@@ -41,30 +36,24 @@ export async function telegramRequest<T>(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body ?? {}),
-    // Teto de espera: um provedor que pendura a conexão pendura o envio e o
-    // turno do agente junto.
     signal: AbortSignal.timeout(20_000),
   });
 
   const json = (await res.json().catch(() => null)) as TelegramEnvelope<T> | null;
 
   if (!res.ok || !json?.ok) {
-    const codigo = json?.error_code ?? res.status;
-    const motivo = json?.description ?? res.statusText;
-    const espera = json?.parameters?.retry_after;
+    const codeLocal = json?.error_code ?? res.status;
+    const reason = json?.description ?? res.statusText;
+    const wait = json?.parameters?.retry_after;
     throw new Error(
-      `telegram_${method.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}_failed: ${codigo} ${motivo}` +
-        (espera ? ` (retry_after=${espera}s)` : ""),
+      `telegram_${method.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}_failed: ${codeLocal} ${reason}` +
+        (wait ? ` (retry_after=${wait}s)` : ""),
     );
   }
 
   return json.result as T;
 }
 
-/**
- * O token gravado nesta sessão, ou `null` quando não há (canal ainda não
- * conectado, ou cifra indisponível porque a GUC da instalação não está posta).
- */
 export async function telegramCredsForBotId(
   admin: SupabaseClient,
   lookup: TelegramCredsLookup,
@@ -89,28 +78,22 @@ export async function telegramCredsForBotId(
     );
   }
 
-  const cifrado = (data as { telegram_token_encrypted?: unknown } | null)?.telegram_token_encrypted;
-  if (!data || !cifrado) return null;
+  const encrypted = (data as { telegram_token_encrypted?: unknown } | null)?.telegram_token_encrypted;
+  if (!data || !encrypted) return null;
 
-  const token = await decryptWebhookSecret(admin, cifrado as string);
+  const token = await decryptWebhookSecret(admin, encrypted as string);
   if (!token) return null;
 
   return { botId: (data as { telegram_bot_id: string }).telegram_bot_id, token };
 }
 
-/** O `getMe` do bot: prova que o token presta e devolve a identidade dele. */
 export interface TelegramBotInfo {
   id: string;
   username: string | null;
   firstName: string | null;
-  /** `true` quando o bot aceita entrar em grupo — a v1 não usa, mas a tela informa. */
   canJoinGroups: boolean;
 }
 
-/**
- * Confere o token com `getMe` ANTES de gravar — mesma decisão da conexão
- * oficial:
- */
 export async function telegramGetMe(token: string): Promise<TelegramBotInfo> {
   const me = await telegramRequest<{
     id?: number;

@@ -1,4 +1,3 @@
-/** CRIAR TAREFA — o lembrete interno que nunca vira mensagem ao cliente (#1540). */
 import type { Db } from "@/lib/db";
 
 import { audit } from "@/lib/audit";
@@ -9,21 +8,17 @@ import { enviarPushAoUsuario } from "@/lib/notifications/web_push";
 import { registraAtividadeDaTarefa } from "@/lib/tarefas/atividade";
 import { HREF_MINHAS_TAREFAS, PRIORIDADES_DA_TAREFA, type PrioridadeDaTarefa } from "@/lib/tarefas/tipos";
 
-/** Quem fica com a tarefa: o dono do negócio, ou uma pessoa escolhida na regra. */
 export type AtribuicaoDaTarefa = "dono_do_lead" | { usuario_id: string };
 
 export interface PedidoDeTarefa {
   organizationId: string;
-  /** Título com placeholders `{{lead.title}}` e `{{contact.name}}`. */
   titulo: string;
-  /** De quantos dias o prazo cai a partir de agora. `0` = vence hoje. */
   venceEmDias: number;
   atribuirA: AtribuicaoDaTarefa;
   prioridade: PrioridadeDaTarefa;
   leadId?: string | null;
   contactId?: string | null;
   descricao?: string | null;
-  /** De onde veio: `automation:create_task`, `followup:internal_task`, … */
   origem: string;
   requestId?: string;
   agora?: Date;
@@ -46,82 +41,74 @@ export type ContatoDoPedido = {
   display_name?: string | null;
 };
 
-/** Os placeholders que o título entende, na forma em que o operador os escreve. */
 export function interpolarTitulo(
-  titulo: string,
-  valores: { lead?: LeadDoPedido | null; contact?: ContatoDoPedido | null },
+  titleLocal: string,
+  values: { lead?: LeadDoPedido | null; contact?: ContatoDoPedido | null },
 ): string {
-  const leadTitle = valores.lead?.title?.trim() ?? "";
-  const contatoNome = nomeDoContato(valores.contact) ?? "";
-  return titulo
+  const leadTitle = values.lead?.title?.trim() ?? "";
+  const contactName = nomeDoContato(values.contact) ?? "";
+  return titleLocal
     .replaceAll("{{lead.title}}", leadTitle)
-    .replaceAll("{{contact.name}}", contatoNome)
+    .replaceAll("{{contact.name}}", contactName)
     .trim();
 }
 
-/** A recusa de CONFIGURAÇÃO de UM passo — sem escrever nada. */
 export function recusaDeConfiguracao(
-  atribuirA: AtribuicaoDaTarefa,
-  titulo: string,
-  valores: { lead?: LeadDoPedido | null; contact?: ContatoDoPedido | null },
+  assignA: AtribuicaoDaTarefa,
+  titleLocal2: string,
+  valuesLocal: { lead?: LeadDoPedido | null; contact?: ContatoDoPedido | null },
 ): "sem_dono" | "titulo_vazio" | null {
-  const atribuido =
-    typeof atribuirA === "object" ? atribuirA.usuario_id : (valores.lead?.owner_user_id ?? null);
-  if (!atribuido) return "sem_dono";
-  if (!interpolarTitulo(titulo, valores)) return "titulo_vazio";
+  const assigned =
+    typeof assignA === "object" ? assignA.usuario_id : (valuesLocal.lead?.owner_user_id ?? null);
+  if (!assigned) return "sem_dono";
+  if (!interpolarTitulo(titleLocal2, valuesLocal)) return "titulo_vazio";
   return null;
 }
 
-/** Leitura de UMA linha que já tolerava erro — e continua tolerando. */
-async function lerLinha<T>(
+async function readRow<T>(
   db: Db,
   sql: string,
-  parametros: readonly unknown[],
+  parameters: readonly unknown[],
 ): Promise<T | null> {
   try {
-    return await db.queryOne<T>(sql, parametros);
+    return await db.queryOne<T>(sql, parameters);
   } catch {
     return null;
   }
 }
 
-/** Mensagem crua do driver, sem SQL montado — é o que vira `erro` no resultado. */
-function mensagemDoErro(err: unknown): string {
+function messageOfError(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/**
- * Grava a tarefa, audita, registra na linha do tempo do negócio e (se houver
- * responsável) manda o push.
- */
 export async function criarTarefaInterna(
   db: Db,
-  pedido: PedidoDeTarefa,
+  request: PedidoDeTarefa,
 ): Promise<ResultadoDaTarefa> {
-  const agora = pedido.agora ?? new Date();
+  const now = request.agora ?? new Date();
 
-  const lead = pedido.leadId
-    ? await lerLinha<LeadDoPedido>(
+  const lead = request.leadId
+    ? await readRow<LeadDoPedido>(
         db,
         `select id, title, contact_id, owner_user_id
            from crm_leads
           where id = $1
             and organization_id = $2
           limit 1`,
-        [pedido.leadId, pedido.organizationId],
+        [request.leadId, request.organizationId],
       )
     : null;
 
-  const contactId = pedido.contactId ?? lead?.contact_id ?? null;
+  const contactId = request.contactId ?? lead?.contact_id ?? null;
   const contact = contactId
-    ? await lerLinha<ContatoDoPedido>(
+    ? await readRow<ContatoDoPedido>(
         db,
         `select id, name, display_name
            from contacts
           where id = $1
             and organization_id = $2
           limit 1`,
-        [contactId, pedido.organizationId],
+        [contactId, request.organizationId],
       )
     : null;
 
@@ -129,31 +116,29 @@ export async function criarTarefaInterna(
     return { ok: false, codigo: "sem_alvo" };
   }
 
-  const recusa = recusaDeConfiguracao(pedido.atribuirA, pedido.titulo, { lead, contact });
-  if (recusa) return { ok: false, codigo: recusa };
+  const rejection = recusaDeConfiguracao(request.atribuirA, request.titulo, { lead, contact });
+  if (rejection) return { ok: false, codigo: rejection };
 
   const assignedTo =
-    typeof pedido.atribuirA === "object" ? pedido.atribuirA.usuario_id : (lead?.owner_user_id ?? null);
-  const titulo = interpolarTitulo(pedido.titulo, { lead, contact });
+    typeof request.atribuirA === "object" ? request.atribuirA.usuario_id : (lead?.owner_user_id ?? null);
+  const titleLocal3 = interpolarTitulo(request.titulo, { lead, contact });
 
-  const dueDate = new Date(agora.getTime() + pedido.venceEmDias * 86_400_000).toISOString();
+  const dueDate = new Date(now.getTime() + request.venceEmDias * 86_400_000).toISOString();
 
-  // INSERT … RETURNING id: o `.insert().select("id").maybeSingle()` do
-  // PostgREST devolvia a linha criada numa segunda ida (Prefer:
-  let tarefaId: string;
+  let taskId: string;
   try {
-    const criadas = await db.query<{ id: string }>(
+    const createdItems = await db.query<{ id: string }>(
       `insert into crm_tasks
          (organization_id, title, description, due_date, priority, status,
           lead_id, contact_id, assigned_to, created_by)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        returning id`,
       [
-        pedido.organizationId,
-        titulo,
-        pedido.descricao ?? null,
+        request.organizationId,
+        titleLocal3,
+        request.descricao ?? null,
         dueDate,
-        pedido.prioridade,
+        request.prioridade,
         "pending",
         lead?.id ?? null,
         contactId,
@@ -162,75 +147,67 @@ export async function criarTarefaInterna(
       ],
     );
 
-    // `RETURNING id` devolve exatamente a linha inserida; se o driver não
-    // devolveu nada, o INSERT não aconteceu — e isso é `falha`, nunca `ok`.
-    const criada = criadas[0];
-    if (!criada) return { ok: false, codigo: "falha" };
-    tarefaId = criada.id;
+    const created = createdItems[0];
+    if (!created) return { ok: false, codigo: "falha" };
+    taskId = created.id;
   } catch (err) {
-    return { ok: false, codigo: "falha", erro: mensagemDoErro(err) };
+    return { ok: false, codigo: "falha", erro: messageOfError(err) };
   }
 
-  // Fire-and-forget quanto a erro: perder o audit ou o push não pode desfazer a
-  // tarefa que já existe (lei do CLAUDE.md §Audit log — mesma razão dos crons …
   await audit({
     action: "crm_task.created",
     resourceType: "crm_task",
-    resourceId: tarefaId,
-    organizationId: pedido.organizationId,
+    resourceId: taskId,
+    organizationId: request.organizationId,
     metadata: {
-      origem: pedido.origem,
+      origem: request.origem,
       lead_id: lead?.id ?? null,
       contact_id: contactId,
       assigned_to: assignedTo,
-      prioridade: pedido.prioridade,
-      vence_em_dias: pedido.venceEmDias,
+      prioridade: request.prioridade,
+      vence_em_dias: request.venceEmDias,
     },
-    ...(pedido.requestId ? { requestId: pedido.requestId } : {}),
+    ...(request.requestId ? { requestId: request.requestId } : {}),
   });
 
-  // O LAÇO DE RETORNO (#1540): a tarefa automática entra na linha do tempo do
-  // negócio do MESMO jeito que a criada pela tela (`POST /api/v1/tasks` → …
   await registraAtividadeDaTarefa(db, {
-    organizationId: pedido.organizationId,
+    organizationId: request.organizationId,
     tarefa: {
-      id: tarefaId,
-      title: titulo,
+      id: taskId,
+      title: titleLocal3,
       due_date: dueDate,
-      priority: pedido.prioridade,
+      priority: request.prioridade,
       lead_id: lead?.id ?? null,
       contact_id: contactId,
     },
     tipo: "task_created",
-    actor: { type: "webhook_source", id: pedido.origem },
+    actor: { type: "webhook_source", id: request.origem },
   });
 
   if (assignedTo) {
     try {
-      await enviarPushAoUsuario(pedido.organizationId, assignedTo, {
+      await enviarPushAoUsuario(request.organizationId, assignedTo, {
         title: "New task",
-        body: truncar(titulo),
-        tag: `task:${tarefaId}`,
+        body: truncar(titleLocal3),
+        tag: `task:${taskId}`,
         href: HREF_MINHAS_TAREFAS,
       });
     } catch (err) {
       logger.warn("task_push_failed", {
-        organization_id: pedido.organizationId,
-        task_id: tarefaId,
+        organization_id: request.organizationId,
+        task_id: taskId,
         error: err instanceof Error ? err.message : String(err),
       });
     }
   }
 
-  return { ok: true, tarefa_id: tarefaId, assigned_to: assignedTo };
+  return { ok: true, tarefa_id: taskId, assigned_to: assignedTo };
 }
 
-/** Rótulo do resultado para o `detail` da ação — código, nunca frase solta. */
-export function motivoDoResultado(resultado: ResultadoDaTarefa): string | null {
-  return resultado.ok ? null : resultado.codigo;
+export function motivoDoResultado(result: ResultadoDaTarefa): string | null {
+  return result.ok ? null : result.codigo;
 }
 
-/** Conferência defensiva: a prioridade vem do banco, não do operador. */
 export function prioridadeValida(v: unknown): v is PrioridadeDaTarefa {
   return typeof v === "string" && (PRIORIDADES_DA_TAREFA as readonly string[]).includes(v);
 }

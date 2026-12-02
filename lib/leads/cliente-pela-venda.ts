@@ -1,97 +1,94 @@
-/**
- * QUEM JÁ COMPROU NÃO É CAPTAÇÃO (#3644) — a regra, pura, e a leitura da última
- * venda.
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import { formatValorDoNegocio } from "@/lib/money";
 
-/** A última venda do contato, como o roteamento precisa dela. */
+
 export interface VendaAnterior {
   leadId: string;
   pipelineId: string;
-  /** Nome do funil da venda, só para o texto da timeline. Pode faltar. */
+
   pipelineNome: string | null;
-  /** `crm_leads.closed_at` — o dia em que o ganho foi marcado. */
+
   fechadaEm: string | null;
   valorCents: number | null;
   moeda: string | null;
 }
 
 export interface DecisaoPelaVenda {
-  /** Conta como cliente (o chamador soma isto ao critério da agenda). */
+
   cliente: boolean;
-  /** Dentro da janela de pós-venda: não abre negócio nenhum. */
+
   posVenda: boolean;
-  /** Dias desde a última venda; `null` quando não há venda ou data legível. */
+
   diasDesdeAVenda: number | null;
-  /** Texto para a atividade do negócio novo; `null` sem venda. */
+
   motivo: string | null;
 }
 
-const SEM_VENDA: DecisaoPelaVenda = {
+const WITHOUT_SALE: DecisaoPelaVenda = {
   cliente: false,
   posVenda: false,
   diasDesdeAVenda: null,
   motivo: null,
 };
 
-const UM_DIA_MS = 86_400_000;
+const ONE_DAY_MS = 86_400_000;
 
-/** Dias inteiros entre a venda e agora, nunca negativos. */
-export function diasDesde(fechadaEm: string | null, agora: Date = new Date()): number | null {
-  if (!fechadaEm) return null;
-  const quando = new Date(fechadaEm).getTime();
-  if (!Number.isFinite(quando)) return null;
-  return Math.max(0, Math.floor((agora.getTime() - quando) / UM_DIA_MS));
+
+export function diasDesde(closedIn: string | null, now: Date = new Date()): number | null {
+  if (!closedIn) return null;
+  const when = new Date(closedIn).getTime();
+  if (!Number.isFinite(when)) return null;
+  return Math.max(0, Math.floor((now.getTime() - when) / ONE_DAY_MS));
 }
 
 /** "today" / "1 day ago" / "12 days ago" — without awkward zero or singular. */
-function textoDoTempo(dias: number | null): string | null {
-  if (dias === null) return null;
-  if (dias === 0) return "today";
-  return `${dias} ${dias === 1 ? "day" : "days"} ago`;
+function textOfTime(days: number | null): string | null {
+  if (days === null) return null;
+  if (days === 0) return "today";
+  return `${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
-/** O texto que a timeline mostra na atividade `lead_created`: */
-export function motivoDaVolta(venda: VendaAnterior, dias: number | null): string {
-  const partes: string[] = [];
-  if (venda.pipelineNome) partes.push(venda.pipelineNome);
-  const valor =
-    typeof venda.valorCents === "number"
-      ? formatValorDoNegocio(venda.valorCents, venda.moeda || "BRL")
+
+export function motivoDaVolta(sale: VendaAnterior, days: number | null): string {
+  const parts: string[] = [];
+  if (sale.pipelineNome) parts.push(sale.pipelineNome);
+  const value =
+    typeof sale.valorCents === "number"
+      ? formatValorDoNegocio(sale.valorCents, sale.moeda || "BRL")
       : null;
-  if (valor) partes.push(valor);
+  if (value) parts.push(value);
 
-  const tempo = textoDoTempo(dias);
-  const quando = tempo ? `last sale ${tempo}` : "last sale recorded";
-  return `Customer wrote again · ${quando}${partes.length > 0 ? ` (${partes.join(", ")})` : ""}`;
+  const time = textOfTime(days);
+  const when = time ? `last sale ${time}` : "last sale recorded";
+  return `Customer wrote again · ${when}${parts.length > 0 ? ` (${parts.join(", ")})` : ""}`;
 }
 
-/** A REGRA, sem banco. Três perguntas, nesta ordem: */
-export function decidirPelaVenda(entrada: {
-  /** `settings.crm.cliente_pela_venda`. */
+
+export function decidirPelaVenda(entry: {
+
   pelaVenda: boolean;
-  /** `settings.crm.pos_venda_dias` — já saneado (0–365). */
+
   posVendaDias: number;
   venda: VendaAnterior | null;
-  /** Injetável para o teste não depender do relógio. */
+
   agora?: Date;
 }): DecisaoPelaVenda {
-  const { pelaVenda, posVendaDias, venda } = entrada;
-  if (!pelaVenda || !venda) return SEM_VENDA;
+  const { pelaVenda: bySale, posVendaDias: postSaleDays, venda: sale } = entry;
+  if (!bySale || !sale) return WITHOUT_SALE;
 
-  const dias = diasDesde(venda.fechadaEm, entrada.agora ?? new Date());
-  const motivo = motivoDaVolta(venda, dias);
+  const days = diasDesde(sale.fechadaEm, entry.agora ?? new Date());
+  const reason = motivoDaVolta(sale, days);
 
-  if (posVendaDias > 0 && dias !== null && dias <= posVendaDias) {
-    return { cliente: false, posVenda: true, diasDesdeAVenda: dias, motivo };
+  if (postSaleDays > 0 && days !== null && days <= postSaleDays) {
+    return { cliente: false, posVenda: true, diasDesdeAVenda: days, motivo: reason };
   }
-  return { cliente: true, posVenda: false, diasDesdeAVenda: dias, motivo };
+  return { cliente: true, posVenda: false, diasDesdeAVenda: days, motivo: reason };
 }
 
-/** A última venda GANHA do contato, em qualquer funil da organização. */
+
 export async function lerVendaAnterior(
   db: SupabaseClient,
   organizationId: string,
@@ -103,8 +100,8 @@ export async function lerVendaAnterior(
     .eq("organization_id", organizationId)
     .eq("contact_id", contactId)
     .eq("status", "won")
-    // Ganho sem `closed_at` (linha antiga, importada) não pode vencer a venda de
-    // ontem: os nulos vão para o fim, e a data de atualização desempata.
+
+
     .order("closed_at", { ascending: false, nullsFirst: false })
     .order("updated_at", { ascending: false })
     .limit(1)
@@ -120,7 +117,7 @@ export async function lerVendaAnterior(
   }
   if (!data) return null;
 
-  const venda = data as {
+  const sale = data as {
     id: string;
     pipeline_id: string;
     closed_at: string | null;
@@ -129,20 +126,17 @@ export async function lerVendaAnterior(
   };
 
   return {
-    leadId: venda.id,
-    pipelineId: venda.pipeline_id,
-    pipelineNome: await nomeDoFunil(db, organizationId, venda.pipeline_id),
-    fechadaEm: venda.closed_at,
-    valorCents: venda.value_cents,
-    moeda: venda.currency,
+    leadId: sale.id,
+    pipelineId: sale.pipeline_id,
+    pipelineNome: await nameOfPipeline(db, organizationId, sale.pipeline_id),
+    fechadaEm: sale.closed_at,
+    valorCents: sale.value_cents,
+    moeda: sale.currency,
   };
 }
 
-/**
- * O nome do funil da venda, só para o texto. `null` em qualquer tropeço — o
- * motivo perde o parêntese e o roteamento não depende disto.
- */
-async function nomeDoFunil(
+
+async function nameOfPipeline(
   db: SupabaseClient,
   organizationId: string,
   pipelineId: string,

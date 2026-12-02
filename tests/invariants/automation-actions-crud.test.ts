@@ -33,7 +33,7 @@ interface Filter {
   val: unknown;
 }
 
-/** Double mínimo de PostgrestQueryBuilder — select/insert/update, eq/is, order/limit, maybeSingle/single. */
+
 class FakeQuery implements PromiseLike<QResult> {
   private mode: "select" | "update" | "insert" | null = null;
   private selectCols = "*";
@@ -58,15 +58,15 @@ class FakeQuery implements PromiseLike<QResult> {
     return this;
   }
 
-  update(data: Record<string, unknown>): this {
+  update(date: Record<string, unknown>): this {
     this.mode = "update";
-    this.updateData = data;
+    this.updateData = date;
     return this;
   }
 
-  insert(data: Record<string, unknown>): this {
+  insert(date: Record<string, unknown>): this {
     this.mode = "insert";
-    this.insertData = data;
+    this.insertData = date;
     return this;
   }
 
@@ -163,16 +163,16 @@ class FakeQuery implements PromiseLike<QResult> {
   }
 
   async maybeSingle(): Promise<RowResult> {
-    const { data, error } = await this.execute();
+    const { data: date, error } = await this.execute();
     if (error) return { data: null, error };
-    const rows = (data as Array<Record<string, unknown>>) ?? [];
+    const rows = (date as Array<Record<string, unknown>>) ?? [];
     return { data: rows[0] ?? null, error: null };
   }
 
   async single(): Promise<RowResult> {
-    const { data, error } = await this.execute();
+    const { data: date, error } = await this.execute();
     if (error) return { data: null, error };
-    const rows = (data as Array<Record<string, unknown>>) ?? [];
+    const rows = (date as Array<Record<string, unknown>>) ?? [];
     if (rows.length !== 1) return { data: null, error: { message: `expected 1 row, got ${rows.length}` } };
     return { data: rows[0]!, error: null };
   }
@@ -196,15 +196,15 @@ function fakeAdminClient(): SupabaseClient {
           const p = params as unknown as { p_org: string; p_lead?: string; p_contato?: string; p_etiquetas: string[] };
           const id = String(name === "fn_lead_adicionar_etiquetas" ? p.p_lead : p.p_contato);
           try {
-            const saida = sql(
+            const output = sql(
               `select public.${name}(${sqlString(p.p_org)}::uuid, ${sqlString(id)}::uuid, ${sqlLiteral(
                 p.p_etiquetas,
               )});`,
             );
-            // Linha ausente ou de outra organização: a função devolve nulo e o
-            // psql imprime linha vazia.
-            if (!saida) return { data: null, error: null };
-            return { data: JSON.parse(saida), error: null };
+
+
+            if (!output) return { data: null, error: null };
+            return { data: JSON.parse(output), error: null };
           } catch (err) {
             return { data: null, error: { message: (err as Error).message } };
           }
@@ -243,16 +243,16 @@ function row(query: string): Record<string, unknown> {
   return found[0]!;
 }
 
-// Namespace próprio (22222222-) — reusa GOV_ORG/GOV_MANAGER/GOV_PIPELINE/GOV_STAGE
-// (já seedados por seedGov()); segunda org só pra provar isolamento de membership.
+
+
 const RULE_ID = "22222222-1111-4000-8000-000000000001";
 const OTHER_ORG = "22222222-0000-4000-8000-000000000001";
 const OTHER_ORG_USER = "22222222-1111-4000-8000-000000000002";
 const STAGE_2 = "22222222-5555-4000-8000-000000000001";
 const PIPE_2 = "22222222-5555-4000-8000-000000000002";
 const STAGE_PIPE_2 = "22222222-5555-4000-8000-000000000003";
-const LEAD_T9 = "22222222-6666-4000-8000-000000000001";
-const CONTACT_T9 = "22222222-3333-4000-8000-000000000001";
+const LEAD_T_9 = "22222222-6666-4000-8000-000000000001";
+const CONTACT_T_9 = "22222222-3333-4000-8000-000000000001";
 
 beforeAll(() => {
   seedGov();
@@ -274,10 +274,10 @@ beforeAll(() => {
       values ('${STAGE_PIPE_2}', '${GOV_ORG}', '${PIPE_2}', 'Stage', 'stage', 1000)
       on conflict do nothing;
     insert into public.contacts (id, organization_id, display_name)
-      values ('${CONTACT_T9}', '${GOV_ORG}', 'Gov Invariant Contact T9')
+      values ('${CONTACT_T_9}', '${GOV_ORG}', 'Gov Invariant Contact T9')
       on conflict do nothing;
     insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title, tags)
-      values ('${LEAD_T9}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'Gov invariant lead T9', '{}')
+      values ('${LEAD_T_9}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'Gov invariant lead T9', '{}')
       on conflict do nothing;
   `);
 });
@@ -303,25 +303,25 @@ function contactRow(id: string): Record<string, unknown> {
 }
 
 describe("add_tag (Task 9)", () => {
-  it("1. merge idempotente nas tags do lead do contexto", async () => {
+  it("1. idempotent merge into context lead tags", async () => {
     const executor = getAction("add_tag")!;
-    const ctx = baseCtx({ lead: leadRow(LEAD_T9) });
+    const ctx = baseCtx({ lead: leadRow(LEAD_T_9) });
     const result = await executor.execute(ctx, { tags: ["vip"] });
     expect(result.status).toBe("success");
-    expect(leadRow(LEAD_T9).tags).toEqual(["vip"]);
+    expect(leadRow(LEAD_T_9).tags).toEqual(["vip"]);
   });
 
-  it("2. execute de novo com tag repetida + nova — merge sem duplicar", async () => {
+  it("2. run again with repeated tag + new — merge without duplication", async () => {
     const executor = getAction("add_tag")!;
-    const ctx = baseCtx({ lead: leadRow(LEAD_T9) });
+    const ctx = baseCtx({ lead: leadRow(LEAD_T_9) });
     const result = await executor.execute(ctx, { tags: ["vip", "novo"] });
     expect(result.status).toBe("success");
-    expect(leadRow(LEAD_T9).tags).toEqual(["vip", "novo"]);
+    expect(leadRow(LEAD_T_9).tags).toEqual(["vip", "novo"]);
   });
 
-  it("3. evento lead.tag_added emitido carrega metadata.caused_by_rule = ruleId", async () => {
+  it("3. emitted lead.tag_added event carries metadata.caused_by_rule = ruleId", async () => {
     const found = rows(
-      `select metadata from public.event_log where event_type = 'lead.tag_added' and entity_id = '${LEAD_T9}' order by created_at desc limit 1`,
+      `select metadata from public.event_log where event_type = 'lead.tag_added' and entity_id = '${LEAD_T_9}' order by created_at desc limit 1`,
     );
     expect(found.length).toBe(1);
     expect((found[0]!.metadata as Record<string, unknown>).caused_by_rule).toBe(RULE_ID);
@@ -329,53 +329,53 @@ describe("add_tag (Task 9)", () => {
 });
 
 describe("assign_owner (Task 9)", () => {
-  it("4. valida membership na org e seta owner_user_id + assigned_at", async () => {
+  it("4. validates membership in the org and sets owner_user_id + assigned_at", async () => {
     const executor = getAction("assign_owner")!;
-    const ctx = baseCtx({ lead: leadRow(LEAD_T9) });
+    const ctx = baseCtx({ lead: leadRow(LEAD_T_9) });
     const result = await executor.execute(ctx, { user_id: GOV_MANAGER });
     expect(result.status).toBe("success");
-    const lead = leadRow(LEAD_T9);
+    const lead = leadRow(LEAD_T_9);
     expect(lead.owner_user_id).toBe(GOV_MANAGER);
     expect(lead.assigned_at).not.toBeNull();
   });
 
-  it("5. usuário de outra org — failed user_not_in_org, owner_user_id inalterado", async () => {
+  it("5. user from another org — failed user_not_in_org, owner_user_id unchanged", async () => {
     const executor = getAction("assign_owner")!;
-    const before = leadRow(LEAD_T9).owner_user_id;
-    const ctx = baseCtx({ lead: leadRow(LEAD_T9) });
+    const before = leadRow(LEAD_T_9).owner_user_id;
+    const ctx = baseCtx({ lead: leadRow(LEAD_T_9) });
     const result = await executor.execute(ctx, { user_id: OTHER_ORG_USER });
     expect(result.status).toBe("failed");
     expect(result.error).toBe("user_not_in_org");
-    expect(leadRow(LEAD_T9).owner_user_id).toBe(before);
+    expect(leadRow(LEAD_T_9).owner_user_id).toBe(before);
   });
 });
 
 describe("create_or_move_lead (Task 9)", () => {
-  it("6. contexto com lead + stage2 do mesmo pipeline — move, evento request_id prefixado rule:", async () => {
+  it("6. context with lead + stage2 of the same pipeline — move, event request_id prefixed rule:", async () => {
     const executor = getAction("create_or_move_lead")!;
-    const ctx = baseCtx({ lead: leadRow(LEAD_T9) });
+    const ctx = baseCtx({ lead: leadRow(LEAD_T_9) });
     const result = await executor.execute(ctx, { pipeline_id: GOV_PIPELINE, stage_id: STAGE_2 });
     expect(result.status).toBe("success");
-    expect(leadRow(LEAD_T9).stage_id).toBe(STAGE_2);
+    expect(leadRow(LEAD_T_9).stage_id).toBe(STAGE_2);
 
     const found = rows(
-      `select metadata from public.event_log where event_type = 'lead.stage_changed' and entity_id = '${LEAD_T9}' order by created_at desc limit 1`,
+      `select metadata from public.event_log where event_type = 'lead.stage_changed' and entity_id = '${LEAD_T_9}' order by created_at desc limit 1`,
     );
     expect(found.length).toBe(1);
     const metadata = found[0]!.metadata as Record<string, unknown>;
     expect(String(metadata.request_id ?? "")).toBe(`rule:${RULE_ID}`);
   });
 
-  it("7. contexto só com contact — cria lead novo, lead.created carrega request_id rule:", async () => {
+  it("7. context with contact only — creates new lead, lead.created loads request_id rule:", async () => {
     const executor = getAction("create_or_move_lead")!;
-    const ctx = baseCtx({ contact: contactRow(CONTACT_T9) });
+    const ctx = baseCtx({ contact: contactRow(CONTACT_T_9) });
     const result = await executor.execute(ctx, { pipeline_id: GOV_PIPELINE, stage_id: GOV_STAGE });
     expect(result.status).toBe("success");
     const createdId = String(result.detail?.created);
     expect(createdId).toBeTruthy();
 
     const created = leadRow(createdId);
-    expect(created.contact_id).toBe(CONTACT_T9);
+    expect(created.contact_id).toBe(CONTACT_T_9);
     expect(created.pipeline_id).toBe(GOV_PIPELINE);
     expect(created.stage_id).toBe(GOV_STAGE);
 
@@ -387,13 +387,13 @@ describe("create_or_move_lead (Task 9)", () => {
     expect(String(metadata.request_id ?? "")).toBe(`rule:${RULE_ID}`);
   });
 
-  it("8 (bonus). pipeline diferente do lead do contexto — failed cross_pipeline_move_not_allowed, stage inalterado", async () => {
+  it("8 (bonus). pipeline different from context lead — failed cross_pipeline_move_not_allowed, stage unchanged", async () => {
     const executor = getAction("create_or_move_lead")!;
-    const before = leadRow(LEAD_T9).stage_id;
-    const ctx = baseCtx({ lead: leadRow(LEAD_T9) });
+    const before = leadRow(LEAD_T_9).stage_id;
+    const ctx = baseCtx({ lead: leadRow(LEAD_T_9) });
     const result = await executor.execute(ctx, { pipeline_id: PIPE_2, stage_id: STAGE_PIPE_2 });
     expect(result.status).toBe("failed");
     expect(result.error).toBe("cross_pipeline_move_not_allowed");
-    expect(leadRow(LEAD_T9).stage_id).toBe(before);
+    expect(leadRow(LEAD_T_9).stage_id).toBe(before);
   });
 });

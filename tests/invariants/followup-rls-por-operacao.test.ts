@@ -13,127 +13,127 @@ import {
 } from "./gov-helpers";
 
 const ORG_B = "cccccccc-1913-4000-8000-00000000000b";
-const CONTATO_B = "cccccccc-1913-4000-8000-0000000000cb";
-const VERSAO = "cccccccc-1913-4000-8000-000000000001";
-const FLUXO = "cccccccc-1913-4000-8000-000000000002";
-const FLUXO_DESCARTE = "cccccccc-1913-4000-8000-000000000003";
-const VERSAO_B = "cccccccc-1913-4000-8000-00000000000c";
-const FLUXO_B = "cccccccc-1913-4000-8000-00000000000d";
-const INSCRICAO = "cccccccc-1913-4000-8000-000000000011";
-const INSCRICAO_DESCARTE = "cccccccc-1913-4000-8000-000000000012";
-const INSCRICAO_B = "cccccccc-1913-4000-8000-000000000013";
-const PREFIXO_CRIADO = "rls-1913-criado";
-// Contatos próprios: a vaga viva é UMA por contato na organização inteira
-// (`idx_followup_enrollments_one_live`), e os contatos do seedGov são de todos.
-const CONTATO_1 = "cccccccc-1913-4000-8000-0000000000c1";
-const CONTATO_2 = "cccccccc-1913-4000-8000-0000000000c2";
-const CONTATO_3 = "cccccccc-1913-4000-8000-0000000000c3";
-const CONTATO_4 = "cccccccc-1913-4000-8000-0000000000c4";
+const CONTACT_B = "cccccccc-1913-4000-8000-0000000000cb";
+const VERSION = "cccccccc-1913-4000-8000-000000000001";
+const FLOW = "cccccccc-1913-4000-8000-000000000002";
+const FLOW_DISCARD = "cccccccc-1913-4000-8000-000000000003";
+const VERSIONB = "cccccccc-1913-4000-8000-00000000000c";
+const FLOW_B = "cccccccc-1913-4000-8000-00000000000d";
+const REGISTRATION = "cccccccc-1913-4000-8000-000000000011";
+const REGISTRATION_DISCARD = "cccccccc-1913-4000-8000-000000000012";
+const REGISTRATION_B = "cccccccc-1913-4000-8000-000000000013";
+const PREFIX_CREATED = "rls-1913-criado";
 
-function existe(tabela: string, id: string): boolean {
-  return lastLine(sql(`select exists(select 1 from public.${tabela} where id = '${id}')::text;`)) === "true";
+
+const CONTACT_1 = "cccccccc-1913-4000-8000-0000000000c1";
+const CONTACT_2 = "cccccccc-1913-4000-8000-0000000000c2";
+const CONTACT_3 = "cccccccc-1913-4000-8000-0000000000c3";
+const CONTACT_4 = "cccccccc-1913-4000-8000-0000000000c4";
+
+function exists(table: string, id: string): boolean {
+  return lastLine(sql(`select exists(select 1 from public.${table} where id = '${id}')::text;`)) === "true";
 }
 
-function inscricaoNova(org: string, fluxo: string, versao: string, contato: string): string {
+function registrationNew(org: string, flow: string, version: string, contact: string): string {
   return `insert into public.followup_enrollments (organization_id, pointer_id, version_id, contact_id, current_node_id, status)
-    values ('${org}', '${fluxo}', '${versao}', '${contato}', 'start', 'paused_handoff')`;
+    values ('${org}', '${flow}', '${version}', '${contact}', 'start', 'paused_handoff')`;
 }
 
 beforeAll(() => {
   seedGov();
-  // Pausadas (sem relógio): não entram no lote de nenhum tick de outro arquivo.
+
   sql(`
-    delete from public.followup_flow_pointers where name like '${PREFIXO_CRIADO}%';
-    delete from public.followup_enrollments where contact_id in ('${CONTATO_3}', '${CONTATO_4}');
+    delete from public.followup_flow_pointers where name like '${PREFIX_CREATED}%';
+    delete from public.followup_enrollments where contact_id in ('${CONTACT_3}', '${CONTACT_4}');
 
     insert into public.organizations (id, slug, legal_name, display_name) values
       ('${ORG_B}', 'followup-rls-b', 'Followup RLS B', 'Followup RLS B')
       on conflict (id) do nothing;
     insert into public.contacts (id, organization_id, display_name) values
-      ('${CONTATO_1}', '${GOV_ORG}', 'Followup RLS contato 1'),
-      ('${CONTATO_2}', '${GOV_ORG}', 'Followup RLS contato 2'),
-      ('${CONTATO_3}', '${GOV_ORG}', 'Followup RLS contato 3'),
-      ('${CONTATO_4}', '${GOV_ORG}', 'Followup RLS contato 4'),
-      ('${CONTATO_B}', '${ORG_B}', 'Followup RLS contato B')
+      ('${CONTACT_1}', '${GOV_ORG}', 'Followup RLS contato 1'),
+      ('${CONTACT_2}', '${GOV_ORG}', 'Followup RLS contato 2'),
+      ('${CONTACT_3}', '${GOV_ORG}', 'Followup RLS contato 3'),
+      ('${CONTACT_4}', '${GOV_ORG}', 'Followup RLS contato 4'),
+      ('${CONTACT_B}', '${ORG_B}', 'Followup RLS contato B')
       on conflict (id) do nothing;
     insert into public.followup_flow_versions (id, organization_id, graph) values
-      ('${VERSAO}', '${GOV_ORG}', '{}'::jsonb),
-      ('${VERSAO_B}', '${ORG_B}', '{}'::jsonb)
+      ('${VERSION}', '${GOV_ORG}', '{}'::jsonb),
+      ('${VERSIONB}', '${ORG_B}', '{}'::jsonb)
       on conflict (id) do nothing;
     insert into public.followup_flow_pointers (id, organization_id, name, status, active_version_id) values
-      ('${FLUXO}', '${GOV_ORG}', 'rls-1913 fluxo', 'active', '${VERSAO}'),
-      ('${FLUXO_DESCARTE}', '${GOV_ORG}', 'rls-1913 descarte', 'draft', null),
-      ('${FLUXO_B}', '${ORG_B}', 'rls-1913 fluxo B', 'active', '${VERSAO_B}')
+      ('${FLOW}', '${GOV_ORG}', 'rls-1913 fluxo', 'active', '${VERSION}'),
+      ('${FLOW_DISCARD}', '${GOV_ORG}', 'rls-1913 descarte', 'draft', null),
+      ('${FLOW_B}', '${ORG_B}', 'rls-1913 fluxo B', 'active', '${VERSIONB}')
       on conflict (id) do nothing;
     insert into public.followup_enrollments (id, organization_id, pointer_id, version_id, contact_id, current_node_id, status) values
-      ('${INSCRICAO}', '${GOV_ORG}', '${FLUXO}', '${VERSAO}', '${CONTATO_1}', 'start', 'paused_handoff'),
-      ('${INSCRICAO_DESCARTE}', '${GOV_ORG}', '${FLUXO}', '${VERSAO}', '${CONTATO_2}', 'start', 'paused_handoff'),
-      ('${INSCRICAO_B}', '${ORG_B}', '${FLUXO_B}', '${VERSAO_B}', '${CONTATO_B}', 'start', 'paused_handoff')
+      ('${REGISTRATION}', '${GOV_ORG}', '${FLOW}', '${VERSION}', '${CONTACT_1}', 'start', 'paused_handoff'),
+      ('${REGISTRATION_DISCARD}', '${GOV_ORG}', '${FLOW}', '${VERSION}', '${CONTACT_2}', 'start', 'paused_handoff'),
+      ('${REGISTRATION_B}', '${ORG_B}', '${FLOW_B}', '${VERSIONB}', '${CONTACT_B}', 'start', 'paused_handoff')
       on conflict (id) do nothing;
   `);
 });
 
-describe("viewer e agent leem, mas não escrevem", () => {
-  for (const [papel, usuario] of [
+describe("viewer and agent read, but do not write", () => {
+  for (const [role, user] of [
     ["viewer", GOV_VIEWER],
     ["agent", GOV_AGENT_A],
   ] as const) {
-    it(`⭐ ${papel} não apaga a inscrição nem o fluxo`, () => {
-      expect(writeCountAs(usuario, `delete from public.followup_enrollments where id = '${INSCRICAO}'`)).toBe(0);
-      expect(writeCountAs(usuario, `delete from public.followup_flow_pointers where id = '${FLUXO}'`)).toBe(0);
-      expect(existe("followup_enrollments", INSCRICAO)).toBe(true);
-      expect(existe("followup_flow_pointers", FLUXO)).toBe(true);
+    it(`⭐ ${role} does not delete the subscription or the stream`, () => {
+      expect(writeCountAs(user, `delete from public.followup_enrollments where id = '${REGISTRATION}'`)).toBe(0);
+      expect(writeCountAs(user, `delete from public.followup_flow_pointers where id = '${FLOW}'`)).toBe(0);
+      expect(exists("followup_enrollments", REGISTRATION)).toBe(true);
+      expect(exists("followup_flow_pointers", FLOW)).toBe(true);
     });
 
-    it(`⭐ ${papel} não cancela a inscrição nem desliga o fluxo`, () => {
+    it(`⭐ ${role} does not unsubscribe or turn off the stream`, () => {
       expect(
         writeCountAs(
-          usuario,
-          `update public.followup_enrollments set status = 'cancelled', cancel_reason = 'rls-1913', completed_at = now() where id = '${INSCRICAO}'`,
+          user,
+          `update public.followup_enrollments set status = 'cancelled', cancel_reason = 'rls-1913', completed_at = now() where id = '${REGISTRATION}'`,
         ),
       ).toBe(0);
-      expect(writeCountAs(usuario, `update public.followup_flow_pointers set status = 'disabled' where id = '${FLUXO}'`)).toBe(0);
-      expect(lastLine(sql(`select status from public.followup_enrollments where id = '${INSCRICAO}';`))).toBe("paused_handoff");
-      expect(lastLine(sql(`select status from public.followup_flow_pointers where id = '${FLUXO}';`))).toBe("active");
+      expect(writeCountAs(user, `update public.followup_flow_pointers set status = 'disabled' where id = '${FLOW}'`)).toBe(0);
+      expect(lastLine(sql(`select status from public.followup_enrollments where id = '${REGISTRATION}';`))).toBe("paused_handoff");
+      expect(lastLine(sql(`select status from public.followup_flow_pointers where id = '${FLOW}';`))).toBe("active");
     });
 
-    it(`⭐ ${papel} não inscreve contato nem cria fluxo`, () => {
-      expect(writeCountAs(usuario, inscricaoNova(GOV_ORG, FLUXO, VERSAO, CONTATO_4))).toBe(0);
+    it(`⭐ ${role} does not register contact or create flow`, () => {
+      expect(writeCountAs(user, registrationNew(GOV_ORG, FLOW, VERSION, CONTACT_4))).toBe(0);
       expect(
-        writeCountAs(usuario, `insert into public.followup_flow_pointers (organization_id, name) values ('${GOV_ORG}', '${PREFIXO_CRIADO}-${papel}')`),
+        writeCountAs(user, `insert into public.followup_flow_pointers (organization_id, name) values ('${GOV_ORG}', '${PREFIX_CREATED}-${role}')`),
       ).toBe(0);
     });
 
-    it(`${papel} lê (os GETs são viewer) — controle positivo`, () => {
-      expect(countAs(usuario, `select count(*) from public.followup_enrollments where id = '${INSCRICAO}';`)).toBe(1);
-      expect(countAs(usuario, `select count(*) from public.followup_flow_pointers where id = '${FLUXO}';`)).toBe(1);
+    it(`${role} reads (GETs are viewer) — positive control`, () => {
+      expect(countAs(user, `select count(*) from public.followup_enrollments where id = '${REGISTRATION}';`)).toBe(1);
+      expect(countAs(user, `select count(*) from public.followup_flow_pointers where id = '${FLOW}';`)).toBe(1);
     });
   }
 });
 
-describe("ninguém toca outra organização", () => {
-  it("manager da org A não lê, não altera, não apaga nem inscreve na org B", () => {
-    expect(countAs(GOV_MANAGER, `select count(*) from public.followup_enrollments where id = '${INSCRICAO_B}';`)).toBe(0);
-    expect(countAs(GOV_MANAGER, `select count(*) from public.followup_flow_pointers where id = '${FLUXO_B}';`)).toBe(0);
-    expect(writeCountAs(GOV_MANAGER, `update public.followup_enrollments set cancel_reason = 'rls-1913' where id = '${INSCRICAO_B}'`)).toBe(0);
-    expect(writeCountAs(GOV_MANAGER, `delete from public.followup_enrollments where id = '${INSCRICAO_B}'`)).toBe(0);
-    expect(writeCountAs(GOV_MANAGER, `delete from public.followup_flow_pointers where id = '${FLUXO_B}'`)).toBe(0);
-    expect(writeCountAs(GOV_MANAGER, inscricaoNova(ORG_B, FLUXO_B, VERSAO_B, CONTATO_B))).toBe(0);
-    expect(existe("followup_enrollments", INSCRICAO_B)).toBe(true);
-    expect(existe("followup_flow_pointers", FLUXO_B)).toBe(true);
+describe("no one touches another organization", () => {
+  it("manager of org A does not read, change, delete or subscribe to org B", () => {
+    expect(countAs(GOV_MANAGER, `select count(*) from public.followup_enrollments where id = '${REGISTRATION_B}';`)).toBe(0);
+    expect(countAs(GOV_MANAGER, `select count(*) from public.followup_flow_pointers where id = '${FLOW_B}';`)).toBe(0);
+    expect(writeCountAs(GOV_MANAGER, `update public.followup_enrollments set cancel_reason = 'rls-1913' where id = '${REGISTRATION_B}'`)).toBe(0);
+    expect(writeCountAs(GOV_MANAGER, `delete from public.followup_enrollments where id = '${REGISTRATION_B}'`)).toBe(0);
+    expect(writeCountAs(GOV_MANAGER, `delete from public.followup_flow_pointers where id = '${FLOW_B}'`)).toBe(0);
+    expect(writeCountAs(GOV_MANAGER, registrationNew(ORG_B, FLOW_B, VERSIONB, CONTACT_B))).toBe(0);
+    expect(exists("followup_enrollments", REGISTRATION_B)).toBe(true);
+    expect(exists("followup_flow_pointers", FLOW_B)).toBe(true);
   });
 });
 
-describe("manager escreve (as rotas são manager) — controle positivo", () => {
-  it("inscreve, altera, apaga a inscrição; cria, altera e apaga o fluxo", () => {
-    expect(writeCountAs(GOV_MANAGER, inscricaoNova(GOV_ORG, FLUXO, VERSAO, CONTATO_3))).toBe(1);
-    expect(writeCountAs(GOV_MANAGER, `update public.followup_enrollments set cancel_reason = 'rls-1913' where id = '${INSCRICAO}'`)).toBe(1);
-    expect(writeCountAs(GOV_MANAGER, `delete from public.followup_enrollments where id = '${INSCRICAO_DESCARTE}'`)).toBe(1);
+describe("manager writes (routes are manager) — positive control", () => {
+  it("register, change, delete the registration; create, change and delete the flow", () => {
+    expect(writeCountAs(GOV_MANAGER, registrationNew(GOV_ORG, FLOW, VERSION, CONTACT_3))).toBe(1);
+    expect(writeCountAs(GOV_MANAGER, `update public.followup_enrollments set cancel_reason = 'rls-1913' where id = '${REGISTRATION}'`)).toBe(1);
+    expect(writeCountAs(GOV_MANAGER, `delete from public.followup_enrollments where id = '${REGISTRATION_DISCARD}'`)).toBe(1);
 
     expect(
-      writeCountAs(GOV_MANAGER, `insert into public.followup_flow_pointers (organization_id, name) values ('${GOV_ORG}', '${PREFIXO_CRIADO}-manager')`),
+      writeCountAs(GOV_MANAGER, `insert into public.followup_flow_pointers (organization_id, name) values ('${GOV_ORG}', '${PREFIX_CREATED}-manager')`),
     ).toBe(1);
-    expect(writeCountAs(GOV_MANAGER, `update public.followup_flow_pointers set name = 'rls-1913 fluxo renomeado' where id = '${FLUXO}'`)).toBe(1);
-    expect(writeCountAs(GOV_MANAGER, `delete from public.followup_flow_pointers where id = '${FLUXO_DESCARTE}'`)).toBe(1);
+    expect(writeCountAs(GOV_MANAGER, `update public.followup_flow_pointers set name = 'rls-1913 fluxo renomeado' where id = '${FLOW}'`)).toBe(1);
+    expect(writeCountAs(GOV_MANAGER, `delete from public.followup_flow_pointers where id = '${FLOW_DISCARD}'`)).toBe(1);
   });
 });

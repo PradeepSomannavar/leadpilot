@@ -24,10 +24,10 @@ const pool = new pg.Pool({
   max: 4,
 });
 
-const pointersCriados: string[] = [];
+const pointersCreated: string[] = [];
 
 afterAll(async () => {
-  if (pointersCriados.length > 0) {
+  if (pointersCreated.length > 0) {
     const { rows } = await pool.query<{ devidos: string; totais: string }>(
       `select
          count(*) filter (
@@ -38,15 +38,15 @@ afterAll(async () => {
            where status in ('active','waiting_reply','paused_handoff','paused_manual')
          ) as totais
        from followup_enrollments where pointer_id = any($1::uuid[])`,
-      [pointersCriados],
+      [pointersCreated],
     );
     process.stdout.write(
       `[followup-reenrollment] deixados para trás antes da limpeza — ` +
         `devidos: ${rows[0]!.devidos}, vivos no total: ${rows[0]!.totais}\n`,
     );
-    await pool.query(`delete from followup_flow_pointers where id = any($1::uuid[])`, [pointersCriados]);
+    await pool.query(`delete from followup_flow_pointers where id = any($1::uuid[])`, [pointersCreated]);
 
-    const { rows: sobrou } = await pool.query<{ devidos: string; totais: string }>(
+    const { rows: remained } = await pool.query<{ devidos: string; totais: string }>(
       `select
          count(*) filter (
            where status in ('active','waiting_reply')
@@ -56,11 +56,11 @@ afterAll(async () => {
            where status in ('active','waiting_reply','paused_handoff','paused_manual')
          ) as totais
        from followup_enrollments where pointer_id = any($1::uuid[])`,
-      [pointersCriados],
+      [pointersCreated],
     );
     process.stdout.write(
       `[followup-reenrollment] DEPOIS da limpeza — ` +
-        `devidos: ${sobrou[0]!.devidos}, vivos no total: ${sobrou[0]!.totais}\n`,
+        `devidos: ${remained[0]!.devidos}, vivos no total: ${remained[0]!.totais}\n`,
     );
   }
   await pool.end();
@@ -70,7 +70,7 @@ beforeEach(async () => {
   await pool.query(`delete from followup_flow_pointers where name like 'Reenroll Etapa %'`);
 });
 
-function gatilhoDb(): GatilhoEtapaDb {
+function triggerDb(): GatilhoEtapaDb {
   return {
     async carregaPointersDeEtapa(orgId) {
       const { rows } = await pool.query<{
@@ -139,19 +139,19 @@ function gatilhoDb(): GatilhoEtapaDb {
         throw err;
       }
     },
-    async insereEventoDoEnrollment(evento) {
+    async insereEventoDoEnrollment(event) {
       try {
         await pool.query(
           `insert into followup_enrollment_events
              (organization_id, enrollment_id, node_id, event_type, payload, idempotency_key)
            values ($1, $2, $3, $4, $5, $6)`,
           [
-            evento.organization_id,
-            evento.enrollment_id,
-            evento.node_id,
-            evento.event_type,
-            JSON.stringify(evento.payload),
-            evento.idempotency_key,
+            event.organization_id,
+            event.enrollment_id,
+            event.node_id,
+            event.event_type,
+            JSON.stringify(event.payload),
+            event.idempotency_key,
           ],
         );
       } catch (err) {
@@ -188,39 +188,39 @@ function nextOrgId(): string {
 }
 
 async function seedOrg(org: string): Promise<void> {
-  const nome = `followup-reenroll-${org.slice(0, 8)}`;
+  const name = `followup-reenroll-${org.slice(0, 8)}`;
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2, $3, $4) on conflict (id) do nothing`,
-    [org, nome, nome, nome],
+    [org, name, name, name],
   );
 }
 
-async function seedFunilComNegocio(
+async function seedPipelineWithDeal(
   org: string,
   contactId: string,
 ): Promise<{ etapaOrigem: string; etapaDestino: string; leadId: string }> {
-  const marca = `${Date.now()}${Math.floor(Math.random() * 10_000)}`;
+  const brand = `${Date.now()}${Math.floor(Math.random() * 10_000)}`;
   const { rows: pipe } = await pool.query<{ id: string }>(
     `insert into crm_pipelines (organization_id, name, slug) values ($1, 'Funil', $2) returning id`,
-    [org, `reenroll-${marca}`.slice(0, 40)],
+    [org, `reenroll-${brand}`.slice(0, 40)],
   );
-  const { rows: origem } = await pool.query<{ id: string }>(
+  const { rows: origin } = await pool.query<{ id: string }>(
     `insert into crm_stages (organization_id, pipeline_id, name, slug, position) values ($1, $2, 'Contato', $3, 1000) returning id`,
-    [org, pipe[0]!.id, `reo-${marca}`.slice(0, 40)],
+    [org, pipe[0]!.id, `reo-${brand}`.slice(0, 40)],
   );
-  const { rows: destino } = await pool.query<{ id: string }>(
+  const { rows: destination } = await pool.query<{ id: string }>(
     `insert into crm_stages (organization_id, pipeline_id, name, slug, position) values ($1, $2, 'Proposta enviada', $3, 2000) returning id`,
-    [org, pipe[0]!.id, `red-${marca}`.slice(0, 40)],
+    [org, pipe[0]!.id, `red-${brand}`.slice(0, 40)],
   );
   const { rows: lead } = await pool.query<{ id: string }>(
     `insert into crm_leads (organization_id, pipeline_id, stage_id, contact_id, title) values ($1, $2, $3, $4, 'Negócio') returning id`,
-    [org, pipe[0]!.id, destino[0]!.id, contactId],
+    [org, pipe[0]!.id, destination[0]!.id, contactId],
   );
-  return { etapaOrigem: origem[0]!.id, etapaDestino: destino[0]!.id, leadId: lead[0]!.id };
+  return { etapaOrigem: origin[0]!.id, etapaDestino: destination[0]!.id, leadId: lead[0]!.id };
 }
 
 let eventSeq = 0;
-function eventoDeEtapa(org: string, leadId: string, de: string, para: string): EventRow {
+function eventOfStage(org: string, leadId: string, from: string, to: string): EventRow {
   eventSeq += 1;
   return {
     id: `c0000000-0000-4000-8000-${String(eventSeq).padStart(12, "0")}`,
@@ -228,25 +228,25 @@ function eventoDeEtapa(org: string, leadId: string, de: string, para: string): E
     event_type: EVENTO_DE_ETAPA,
     entity_kind: "crm_lead",
     entity_id: leadId,
-    payload: { from_stage_id: de, to_stage_id: para },
+    payload: { from_stage_id: from, to_stage_id: to },
     metadata: {},
     consumed_by: [],
     attempts: 0,
   };
 }
 
-const deps = () => ({ db: gatilhoDb(), gateDb: pgGateDb(), clock: () => new Date() });
+const deps = () => ({ db: triggerDb(), gateDb: pgGateDb(), clock: () => new Date() });
 
-describe("re-entrada na fila depois que o follow-up terminou (comportamento congelado)", () => {
-  it("contato cujo enrollment COMPLETOU é enrollado de novo no próximo movimento — hoje não há carência", async () => {
+describe("re-entry into the queue after the follow-up has ended (frozen behavior)", () => {
+  it("contact whose enrollment COMPLETED is enrolled again in the next movement — today there is no grace period", async () => {
     const org = nextOrgId();
     await seedOrg(org);
-    const { rows: contato } = await pool.query<{ id: string }>(
+    const { rows: contact } = await pool.query<{ id: string }>(
       `insert into contacts (organization_id, display_name) values ($1, 'Contato Reenroll') returning id`,
       [org],
     );
-    const contactId = contato[0]!.id;
-    const { etapaOrigem, etapaDestino, leadId } = await seedFunilComNegocio(org, contactId);
+    const contactId = contact[0]!.id;
+    const { etapaOrigem: stageOrigin, etapaDestino: stageDestination, leadId } = await seedPipelineWithDeal(org, contactId);
 
     const graph: FlowGraph = {
       nodes: [
@@ -266,11 +266,11 @@ describe("re-entrada na fila depois que o follow-up terminou (comportamento cong
         org,
         `Reenroll Etapa ${Date.now()}-${Math.random()}`,
         version[0]!.id,
-        JSON.stringify({ kind: "stage_change", params: { stage_id: etapaDestino } }),
+        JSON.stringify({ kind: "stage_change", params: { stage_id: stageDestination } }),
       ],
     );
     const pointerId = pointer[0]!.id;
-    pointersCriados.push(pointerId);
+    pointersCreated.push(pointerId);
 
     const { rows: sess } = await pool.query<{ id: string }>(
       `insert into channel_sessions (organization_id, waha_session_name, status, webhook_secret_encrypted)
@@ -288,16 +288,16 @@ describe("re-entrada na fila depois que o follow-up terminou (comportamento cong
       [org, agent[0]!.id, sess[0]!.id, JSON.stringify({ enabled: true, flow_pointer_ids: [pointerId] })],
     );
 
-    // 1ª entrada na fila.
-    const primeira = await aplicaGatilhoDeEtapa(deps(), eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino));
-    expect(primeira.enrolled).toBe(1);
 
-    // Enquanto VIVO, o índice org-wide barra — isto é o que garante que não há laço.
-    const durante = await aplicaGatilhoDeEtapa(deps(), eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino));
-    expect(durante.enrolled).toBe(0);
-    expect(durante.skipped_existing).toBe(1);
+    const first = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    expect(first.enrolled).toBe(1);
 
-    // O follow-up chega ao fim, como chegaria em produção.
+
+    const during = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    expect(during.enrolled).toBe(0);
+    expect(during.skipped_existing).toBe(1);
+
+
     await pool.query(
       `update followup_enrollments
           set status = 'completed', outcome = 'converted', completed_at = now(), next_eval_at = null
@@ -305,13 +305,13 @@ describe("re-entrada na fila depois que o follow-up terminou (comportamento cong
       [org, contactId],
     );
 
-    const depois = await aplicaGatilhoDeEtapa(deps(), eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino));
-    expect(depois.enrolled).toBe(1);
+    const after = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
+    expect(after.enrolled).toBe(1);
 
-    const { rows: finais } = await pool.query<{ status: string }>(
+    const { rows: finals } = await pool.query<{ status: string }>(
       `select status from followup_enrollments where pointer_id = $1 and contact_id = $2 order by started_at`,
       [pointerId, contactId],
     );
-    expect(finais.map((r) => r.status)).toEqual(["completed", "active"]);
+    expect(finals.map((r) => r.status)).toEqual(["completed", "active"]);
   });
 });

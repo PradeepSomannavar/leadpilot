@@ -23,7 +23,7 @@ vi.mock("@/lib/ai/credenciais/aviso-da-assinatura", () => ({
   fecharAvisoDaAssinatura: vi.fn(async () => "resolvido"),
 }));
 vi.mock("@/lib/ai/catalogo/modelos-da-assinatura", () => ({
-  FalhaAoListarModelosDaAssinatura: class FalhaAoListarModelosDaAssinatura extends Error {
+  FalhaAoListarModelosDaAssinatura: class FailureToListTemplatesOfSignature extends Error {
     motivo = "http_401";
     status = 401;
   },
@@ -33,7 +33,7 @@ vi.mock("@/lib/ai/catalogo/modelos-da-assinatura", () => ({
 const org = "55555555-5555-4555-8555-555555555555";
 const id = "66666666-6666-4666-8666-666666666666";
 
-const linha = {
+const row = {
   id,
   organization_id: org,
   provider: PROVEDOR_POR_ASSINATURA,
@@ -44,8 +44,8 @@ const linha = {
   is_active: true,
 };
 
-/** A view segura, JÁ com os modelos — é o corpo que a tela recebe. */
-const segura = {
+
+const safe = {
   id,
   organization_id: org,
   provider: PROVEDOR_POR_ASSINATURA,
@@ -64,7 +64,7 @@ function fakeAdmin() {
   const updates: Record<string, unknown>[] = [];
   return {
     updates,
-    from(tabela: string) {
+    from(table: string) {
       let op = "select";
       const chain: Record<string, unknown> = {
         select: () => chain,
@@ -75,12 +75,12 @@ function fakeAdmin() {
           return chain;
         },
         maybeSingle: async () => {
-          if (tabela === "ai_provider_credentials" && op === "select") {
-            return { data: linha, error: null };
+          if (table === "ai_provider_credentials" && op === "select") {
+            return { data: row, error: null };
           }
           return { data: { id }, error: null };
         },
-        single: async () => ({ data: segura, error: null }),
+        single: async () => ({ data: safe, error: null }),
         then: (resolve: (v: unknown) => unknown) =>
           Promise.resolve({ data: { id }, error: null }).then(resolve),
       };
@@ -131,31 +131,31 @@ beforeEach(() => {
   ] as never);
 });
 
-describe("religar a assinatura", () => {
-  it("⭐ a listagem roda na hora — o publish não pode nascer sem modelo", async () => {
-    const res = await invocar();
+describe("reconnect subscription", () => {
+  it("⭐ the listing runs instantly — the publication cannot be created without a model", async () => {
+    const response = await invocar();
 
     expect(vi.mocked(listarModelosDaAssinatura), "religou sem listar modelos").toHaveBeenCalledTimes(1);
     expect(vi.mocked(listarModelosDaAssinatura).mock.calls[0]?.[0]).toBe(org);
-    expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data?: { models_available?: unknown } };
-    expect(corpo.data?.models_available).toEqual(["gpt-5.6-luna", "gpt-5.6-mini"]);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { data?: { models_available?: unknown } };
+    expect(body.data?.models_available).toEqual(["gpt-5.6-luna", "gpt-5.6-mini"]);
   });
 
-  it("o aviso da Central fecha sozinho quando a credencial volta", async () => {
+  it("the Central warning closes by itself when the credential returns", async () => {
     await invocar();
     expect(vi.mocked(fecharAvisoDaAssinatura)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(fecharAvisoDaAssinatura).mock.calls[0]?.[1]).toBe(org);
   });
 
-  it("listagem fora do ar NÃO transforma login bom em erro na tela", async () => {
+  it("down listing DOES NOT turn a good login into an error on the screen", async () => {
     vi.mocked(listarModelosDaAssinatura).mockRejectedValue(
       new Error("formato_de_resposta_desconhecido"),
     );
 
-    const res = await invocar();
+    const response = await invocar();
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(vi.mocked(fecharAvisoDaAssinatura)).toHaveBeenCalledTimes(1);
   });
 });

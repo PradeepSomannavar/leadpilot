@@ -6,7 +6,7 @@ import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
 const IDS = { tenantId: "org-1", leadId: "contato-1" };
 
-/** Só a frase que não diz nada. Sem acento, sem caixa, e o mesmo em espanhol. */
+
 const GENERICAS = [
   "Respond to the client",
   "responder ao cliente.",
@@ -20,8 +20,8 @@ const GENERICAS = [
   "Responder al cliente",
 ];
 
-/** Controle: o que tem conteúdo continua passando — a lista não julga o texto. */
-const COM_CONTEUDO = [
+
+const WITH_CONTENT = [
   "Enviar o orçamento do modelo X até sexta",
   "Responder ao cliente com o orçamento do modelo X",
   "Responder a objeção de preço com o plano anual",
@@ -30,12 +30,12 @@ const COM_CONTEUDO = [
   "Ligar amanhã às 10h para confirmar o endereço",
 ];
 
-function banco(atual: { stage: string; next_action: string | null } | null = null) {
+function database(current: { stage: string; next_action: string | null } | null = null) {
   const upserts: unknown[][] = [];
   const db = {
     query: vi.fn(async (sql: string, params: unknown[]) => {
       if (sql.includes("from lead_state where")) {
-        return { rows: atual ? [{ ...atual, qualification: {} }] : [] };
+        return { rows: current ? [{ ...current, qualification: {} }] : [] };
       }
       upserts.push(params);
       return {
@@ -46,18 +46,18 @@ function banco(atual: { stage: string; next_action: string | null } | null = nul
   return { db: db as unknown as Queryable, upserts };
 }
 
-describe("update_lead_state com uma frase que não diz nada", () => {
-  it("não grava a frase, não avança a identidade da proposta e avisa o modelo", async () => {
-    const { db, upserts } = banco();
+describe("update_lead_state with a sentence that says nothing", () => {
+  it("does not record the sentence, does not advance the identity of the proposal and warns the model", async () => {
+    const { db, upserts } = database();
     const r = await applyLeadStateUpdate(db, IDS, { next_action: "Respond to the client" });
 
-    expect(upserts[0]?.[4]).toBeNull(); // next_action
-    expect(upserts[0]?.[5]).toBe(false); // reescreveu a proposta?
+    expect(upserts[0]?.[4]).toBeNull();
+    expect(upserts[0]?.[5]).toBe(false);
     expect(r.ok && r.message).toContain("The next action was NOT saved:");
   });
 
-  it("o resto da chamada vale: o estágio avança mesmo com a frase vazia", async () => {
-    const { db, upserts } = banco({ stage: "new", next_action: null });
+  it("the rest of the call counts: the stage advances even with the empty sentence", async () => {
+    const { db, upserts } = database({ stage: "new", next_action: null });
     const r = await applyLeadStateUpdate(db, IDS, {
       stage: "contacted",
       reason: "cliente respondeu",
@@ -69,8 +69,8 @@ describe("update_lead_state com uma frase que não diz nada", () => {
     expect(upserts[0]?.[4]).toBeNull();
   });
 
-  it("a proposta que já estava no card fica como estava", async () => {
-    const { db, upserts } = banco({ stage: "new", next_action: "Enviar o orçamento até sexta" });
+  it("the proposal that was already on the card remains as it was", async () => {
+    const { db, upserts } = database({ stage: "new", next_action: "Enviar o orçamento até sexta" });
     await applyLeadStateUpdate(db, IDS, { next_action: "Respond to the client" });
 
     expect(upserts[0]?.[4]).toBe("Enviar o orçamento até sexta");
@@ -79,33 +79,33 @@ describe("update_lead_state com uma frase que não diz nada", () => {
 });
 
 describe("proximaAcaoGenerica", () => {
-  it.each(GENERICAS)("%s não é próxima ação", (frase) => {
-    expect(proximaAcaoGenerica(frase)).toBe(true);
+  it.each(GENERICAS)("%s is not next action", (phrase) => {
+    expect(proximaAcaoGenerica(phrase)).toBe(true);
   });
 
-  it.each(COM_CONTEUDO)("controle: %s tem conteúdo", (frase) => {
-    expect(proximaAcaoGenerica(frase)).toBe(false);
+  it.each(WITH_CONTENT)("control: %s has content", (phrase) => {
+    expect(proximaAcaoGenerica(phrase)).toBe(false);
   });
 });
 
-describe("a descrição do campo ensina o modelo", () => {
-  it("diz o que é próxima ação, nega a frase vazia e manda omitir o campo", () => {
+describe("the field description teaches the model", () => {
+  it("says what the next action is, denies the empty sentence and omits the field", () => {
     const shape = (
       AGENT_TOOL_DEFS.update_lead_state.inputSchema as unknown as {
         shape: Record<string, { description?: string }>;
       }
     ).shape;
-    const descricao = shape.next_action?.description ?? "";
+    const description = shape.next_action?.description ?? "";
 
-    expect(descricao).toContain("concrete next action agreed with the lead (what and by when; e.g.:"); // o que faz a frase ser concreta
-    expect(descricao).toContain("\"Respond to the client\" isn't a next action:");
-    expect(descricao).toContain("don't send this field");
+    expect(description).toContain("concrete next action agreed with the lead (what and by when; e.g.:");
+    expect(description).toContain("\"Respond to the client\" isn't a next action:");
+    expect(description).toContain("don't send this field");
   });
 });
 
-describe("controles: o que continua valendo", () => {
-  it("uma ação concreta continua sendo gravada, e a identidade avança", async () => {
-    const { db, upserts } = banco();
+describe("controls: what is still valid", () => {
+  it("a concrete action continues to be recorded, and the identity advances", async () => {
+    const { db, upserts } = database();
     const r = await applyLeadStateUpdate(db, IDS, {
       next_action: "Enviar o orçamento do modelo X até sexta",
     });
@@ -115,8 +115,8 @@ describe("controles: o que continua valendo", () => {
     expect(r.ok && r.message).not.toContain("NÃO foi gravada");
   });
 
-  it("null limpa a proposta, como antes", async () => {
-    const { db, upserts } = banco({ stage: "new", next_action: "Enviar o orçamento até sexta" });
+  it("null clears the proposal, as before", async () => {
+    const { db, upserts } = database({ stage: "new", next_action: "Enviar o orçamento até sexta" });
     await applyLeadStateUpdate(db, IDS, { next_action: null });
 
     expect(upserts[0]?.[4]).toBeNull();

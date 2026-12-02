@@ -8,33 +8,33 @@ import {
   END_REASON_CONTACT_PERSONAL,
 } from "@/workers/voice-agent/recusa-bloqueado";
 
-const RAIZ = process.cwd();
-const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
-const semComentarios = (src: string) =>
+const ROOT = process.cwd();
+const source = (...parts: string[]) => fs.readFileSync(path.join(ROOT, ...parts), "utf8");
+const withoutComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-describe("a decisão pura de pessoal", () => {
-  it("só true positivo recusa (fail-open: null segue como hoje)", () => {
+describe("pure personnel decision", () => {
+  it("only true positive refuses (fail-open: null continues as today)", () => {
     expect(deveRecusarChamadaPessoal(true)).toBe(true);
     expect(deveRecusarChamadaPessoal(false)).toBe(false);
     expect(deveRecusarChamadaPessoal(null)).toBe(false);
     expect(deveRecusarChamadaPessoal(undefined)).toBe(false);
   });
 
-  it("o motivo gravado é próprio, nunca o de bloqueio", () => {
+  it("the recorded motif is your own, never the blocking motif", () => {
     expect(END_REASON_CONTACT_PERSONAL).toBe("contato_pessoal");
   });
 });
 
-describe("o fio usa a decisão (não é função órfã)", () => {
-  it("o worker chama deveRecusarChamadaPessoal antes do dialplan", () => {
-    const src = semComentarios(fonte("workers", "voice-agent", "index.ts"));
+describe("the thread uses the decision (not orphan function)", () => {
+  it("the worker calls mustRefusePersonalCall before the dialplan", () => {
+    const src = withoutComments(source("workers", "voice-agent", "index.ts"));
     expect(src).toMatch(/deveRecusarChamadaPessoal\(contatoDeQuemLiga\?\.is_personal\)/);
     expect(src).toMatch(/END_REASON_CONTACT_PERSONAL/);
   });
 
-  it("o contato de quem liga carrega is_personal do lookup", () => {
-    const src = semComentarios(fonte("lib", "voip", "resolve-caller.ts"));
+  it("the caller's contact loads is_personal from the lookup", () => {
+    const src = withoutComments(source("lib", "voip", "resolve-caller.ts"));
     expect(src).toMatch(/is_personal/);
   });
 });

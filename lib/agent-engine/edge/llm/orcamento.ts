@@ -1,4 +1,4 @@
-/** O TETO DE ORÇAMENTO QUE VINCULA — a decisão, sem I/O. */
+
 
 import type pg from 'pg';
 
@@ -6,69 +6,48 @@ import type { RecursoDoPlano } from '@/lib/cobranca/vocabulario';
 
 import type { OrigemDaChaveLlm } from './credentials';
 
-/**
- * Piso do teto: US$ 1,00/mês. Abaixo disto o número não é orçamento de um agente
- * de WhatsApp, é erro de unidade — e um erro de unidade não pode calar a IA.
- */
+
 export const PISO_DE_TETO_CENTS = 100;
 
-/**
- * Chamadas que o teto NUNCA bloqueia — o custo delas continua somando no gasto
- * (excluí-las da soma faria o número mentir), mas a recusa não as alcança:
- */
+
 export const PURPOSES_ISENTOS = [
   'connection_test',
   'jailbreak_detect',
   'promise_semantic',
 ] as const;
 
-/** `ai_budgets.enforcement_mode`. Nasce `'off'` por DEFAULT do ALTER. */
+
 export type ModoDeOrcamento = 'off' | 'avisar' | 'bloquear';
 
-/**
- * A CÓPIA DOS DOIS ITENS DA CENTRAL mora aqui, e não no emissor, porque há DOIS
- * emissores:
- */
+
 export const AVISO_TITULO = 'AI spending went over the alert threshold you set';
 export const AVISO_CORPO =
   "The AI keeps replying normally — this is the warning, not the stop. See how much has been spent and adjust the limit in AI Usage › Budget.";
 export const BLOQUEIO_TITULO = 'The AI spending limit was reached';
 
-/**
- * Razão gravada em `conversations.last_handoff_reason` quando o teto de gasto
- * interrompe o atendimento.
- */
+
 export const HANDOFF_REASON_ORCAMENTO = 'orcamento_de_ia';
 
-/** Escreve dólar, porque o número É dólar (`pricing.ts` calcula em USD). */
-function emDolares(cents: number): string {
+
+function inDollars(cents: number): string {
   return `US$ ${(cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/**
- * ⚠️ ESTE TEXTO JÁ MENTIU UMA VEZ, e a mentira era exatamente do tipo que este
- * trabalho existe para matar.
- */
-export function corpoDoBloqueio(gastoCents: number, tetoCents: number): string {
-  const pct = tetoCents > 0 ? Math.round((gastoCents / tetoCents) * 100) : 0;
+
+export function corpoDoBloqueio(spentCents: number, capCents: number): string {
+  const pct = capCents > 0 ? Math.round((spentCents / capCents) * 100) : 0;
   return (
-    `This month's AI spending reached ${emDolares(gastoCents)} out of a limit of ${emDolares(tetoCents)} (${pct}%), and you chose for the AI to stop when it got there. The conversations being handled went to the HUMAN SUPPORT QUEUE — nobody was left without a next step, but someone needs to reply. Raising the limit or turning off the stop in AI Usage › Budget prevents NEW stops; each conversation already stopped goes back to automation through the "Return to automatic" button in its header.`
+    `This month's AI spending reached ${inDollars(spentCents)} out of a limit of ${inDollars(capCents)} (${pct}%), and you chose for the AI to stop when it got there. The conversations being handled went to the HUMAN SUPPORT QUEUE — nobody was left without a next step, but someone needs to reply. Raising the limit or turning off the stop in AI Usage › Budget prevents NEW stops; each conversation already stopped goes back to automation through the "Return to automatic" button in its header.`
   );
 }
 
-/**
- * Fallback do `alarm_threshold_pct` quando a coluna volta nula — o que só
- * acontece se a organização não tem linha em `ai_budgets`, porque a coluna é …
- */
+
 export const LIMIAR_PADRAO_PCT = 80;
 
-/**
- * Valor efetivo de `AI_BUDGET_ENFORCEMENT`, já normalizado. A chave só sabe
- * AFROUXAR:
- */
+
 export type ChaveDeOrcamento = 'on' | 'avisar' | 'off';
 
-/** Por que a chamada seguiu. É enum porque o log e o teste comparam este valor. */
+
 export type RazaoDeSeguir =
   /** `enforcement_mode = 'off'`: a organização nunca ligou a proteção. */
   | 'modo_desligado'
@@ -84,29 +63,23 @@ export type RazaoDeSeguir =
   | 'abaixo_do_limiar';
 
 export interface EntradaDeOrcamento {
-  /** `ai_budgets.enforcement_mode`. Linha ausente ⇒ o chamador resolve `'off'`. */
+
   modo: ModoDeOrcamento;
-  /** `ai_budgets.monthly_limit_cents` — centavo de DÓLAR (ver `pricing.ts`). */
+
   tetoCents: number;
-  /** Gasto do mês corrente, na régua única `fn_gasto_de_ia_do_mes`. */
+
   gastoCents: number;
-  /** `ai_budgets.enforcement_effective_at`. `null` = carência sem prazo ⇒ nunca bloqueia. */
+
   efetivoEm: Date | null;
-  /** Injetado, nunca `new Date()` aqui dentro: dois relógios no teste é um bug. */
+
   agora: Date;
-  /** `RunModelCallInput.purpose` já resolvido pelo seam. */
+
   purpose: string;
-  /** `AI_BUDGET_ENFORCEMENT` normalizado por `normalizarChaveDeOrcamento`. */
+
   chave: ChaveDeOrcamento;
-  /**
-   * `ai_budgets.alarm_threshold_pct` — percentual do teto em que o aviso abre.
-   * O banco restringe a 50..99 (`ai_budgets_alarm_threshold_pct_check`).
-   */
+
   limiarPct: number;
-  /**
-   * Já houve `agent_inbox_items` kind `budget_warning` NESTE MÊS. É `created_at`
-   * no mês, não `status = 'open'`:
-   */
+
   avisadoNesteMes: boolean;
 }
 
@@ -115,80 +88,74 @@ export type Veredito =
   | { acao: 'avisar_e_seguir'; porque: 'primeiro_cruzamento' | 'limiar' }
   | { acao: 'bloquear'; porque: 'teto_atingido' };
 
-function ehPurposeIsento(purpose: string): boolean {
+function isExemptPurpose(purpose: string): boolean {
   return (PURPOSES_ISENTOS as readonly string[]).includes(purpose);
 }
 
-/**
- * As SEIS condições conjuntivas do bloqueio — todas precisam valer, e qualquer
- * uma sozinha basta para a chamada seguir:
- */
-export function decidirOrcamento(entrada: EntradaDeOrcamento): Veredito {
-  // (1) Retorno mais cedo de todos. Para 100% das organizações no dia 1 o modo é
-  // 'off', e o chamador nem chega a consultar o gasto: menos trabalho que hoje.
-  if (entrada.modo === 'off') {
+
+export function decidirOrcamento(input: EntradaDeOrcamento): Veredito {
+
+
+  if (input.modo === 'off') {
     return { acao: 'seguir', porque: 'modo_desligado' };
   }
 
-  // (2) Kill switch do operador da VPS às 2h da manhã: põe `off`, reinicia, a IA
-  // volta — sem psql, sem saber SQL.
-  if (entrada.chave === 'off') {
+
+
+  if (input.chave === 'off') {
     return { acao: 'seguir', porque: 'chave_de_emergencia' };
   }
 
-  // (3) Diagnóstico e guardrail nunca são recusados por gasto.
-  if (ehPurposeIsento(entrada.purpose)) {
+
+  if (isExemptPurpose(input.purpose)) {
     return { acao: 'seguir', porque: 'purpose_isento' };
   }
 
-  // (4) e (5) — teto sem valor útil não vincula ninguém.
-  if (entrada.tetoCents <= 0) {
+
+  if (input.tetoCents <= 0) {
     return { acao: 'seguir', porque: 'sem_teto' };
   }
-  if (entrada.tetoCents < PISO_DE_TETO_CENTS) {
+  if (input.tetoCents < PISO_DE_TETO_CENTS) {
     return { acao: 'seguir', porque: 'teto_abaixo_do_piso' };
   }
 
-  const limiarCents = (entrada.tetoCents * entrada.limiarPct) / 100;
-  if (entrada.gastoCents < limiarCents) {
+  const thresholdCents = (input.tetoCents * input.limiarPct) / 100;
+  if (input.gastoCents < thresholdCents) {
     return { acao: 'seguir', porque: 'abaixo_do_limiar' };
   }
-  if (entrada.gastoCents < entrada.tetoCents) {
+  if (input.gastoCents < input.tetoCents) {
     return { acao: 'avisar_e_seguir', porque: 'limiar' };
   }
 
-  // Daqui para baixo o gasto JÁ atingiu o teto. Cada recusa restante troca o
-  // bloqueio por aviso — nenhuma delas volta a 'seguir', porque a partir do teto …
 
-  // Modo 'avisar' é o degrau do meio da escada: acompanha e avisa, nunca para.
-  if (entrada.modo !== 'bloquear') {
+
+
+
+  if (input.modo !== 'bloquear') {
     return { acao: 'avisar_e_seguir', porque: 'limiar' };
   }
 
-  // A chave só sabe afrouxar: 'avisar' rebaixa qualquer 'bloquear'.
-  if (entrada.chave === 'avisar') {
+
+  if (input.chave === 'avisar') {
     return { acao: 'avisar_e_seguir', porque: 'limiar' };
   }
 
-  // (6) Carência. `null` nasce da coluna nova e nunca vence — `null <= now()` é
-  // `null` no banco, e aqui é uma recusa explícita, não um `undefined` de sorte.
-  if (entrada.efetivoEm === null || entrada.agora.getTime() < entrada.efetivoEm.getTime()) {
+
+
+  if (input.efetivoEm === null || input.agora.getTime() < input.efetivoEm.getTime()) {
     return { acao: 'avisar_e_seguir', porque: 'limiar' };
   }
 
-  // (7) Ninguém é bloqueado sem ter sido avisado.
-  if (!entrada.avisadoNesteMes) {
+
+  if (!input.avisadoNesteMes) {
     return { acao: 'avisar_e_seguir', porque: 'primeiro_cruzamento' };
   }
 
   return { acao: 'bloquear', porque: 'teto_atingido' };
 }
 
-/**
- * Grafias que o operador escreve quando quer desligar. Case-insensitive e com
- * trim; `'não'` entra junto com `'nao'` porque o `.toLowerCase()` preserva o til.
- */
-const GRAFIAS_DE_DESLIGADO = new Set([
+
+const OFF_SPELLINGS = new Set([
   'off',
   'false',
   '0',
@@ -198,27 +165,21 @@ const GRAFIAS_DE_DESLIGADO = new Set([
   'disabled',
 ]);
 
-/**
- * `AI_BUDGET_ENFORCEMENT` cru → valor efetivo. QUALQUER outra coisa, inclusive
- * vazio e lixo, vira `'on'`.
- */
+
 export function normalizarChaveDeOrcamento(v: string | undefined): ChaveDeOrcamento {
-  const bruto = (v ?? '').trim().toLowerCase();
-  if (GRAFIAS_DE_DESLIGADO.has(bruto)) return 'off';
-  if (bruto === 'avisar' || bruto === 'warn') return 'avisar';
+  const raw = (v ?? '').trim().toLowerCase();
+  if (OFF_SPELLINGS.has(raw)) return 'off';
+  if (raw === 'avisar' || raw === 'warn') return 'avisar';
   return 'on';
 }
 
-/** `ai_budgets.enforcement_mode` cru (vindo do banco) → o tipo do domínio. */
+
 export function normalizarModoDeOrcamento(v: string | null | undefined): ModoDeOrcamento {
   if (v === 'avisar' || v === 'bloquear') return v;
   return 'off';
 }
 
-/**
- * O statement ÚNICO do gate: lê o estado, retrata alerta obsoleto e abre o aviso
- * do limiar — uma ida ao banco.
- */
+
 export const SQL_ORCAMENTO = `
 with orc as (
   select b.monthly_limit_cents            as teto,
@@ -304,12 +265,12 @@ select (select teto from orc)         as teto,
        (select ja from avisado_antes) as avisado_antes;
 `;
 
-// ═══ O TETO DE IA DO PLANO (spec da cobrança do revendedor §5) ═══
+
 
 export const TITULO_TETO_DO_PLANO = 'The plan\'s AI usage has run out';
 export const CORPO_TETO_DO_PLANO =
   'The AI usage included in the plan has run out this month. Conversations went to the team. Change plans in Settings › Plan and billing, add your own AI key or wait for next month.';
-/** Vai para `llm_calls.error_message` e para o `last_error` da fila — a instrução numa linha. */
+
 export const MOTIVO_TETO_DO_PLANO =
   'AI usage included in the company\'s plan used up this month — call refused before a single byte went to the provider; change plans in Settings › Plan and billing, add your own AI key or wait for the month to turn (agent_inbox_items kind=budget_exceeded ref_kind=plano)';
 
@@ -320,10 +281,7 @@ export type VereditoDoPlano =
     }
   | { acao: 'bloquear'; porque: 'teto_do_plano' };
 
-/**
- * A decisão do teto do plano, pura. Só `chave === 'off'` afrouxa: é o
- * interruptor único do dono (D-9).
- */
+
 export function decidirTetoDoPlano(e: {
   tetoUsdCents: number | null;
   gastoUsdCents: number;
@@ -333,15 +291,15 @@ export function decidirTetoDoPlano(e: {
 }): VereditoDoPlano {
   if (e.chave === 'off') return { acao: 'seguir', porque: 'chave_de_emergencia' };
   if (e.origemDaChave !== 'chave_da_instalacao') return { acao: 'seguir', porque: 'chave_da_organizacao' };
-  if (ehPurposeIsento(e.purpose)) return { acao: 'seguir', porque: 'purpose_isento' };
+  if (isExemptPurpose(e.purpose)) return { acao: 'seguir', porque: 'purpose_isento' };
   if (e.tetoUsdCents === null) return { acao: 'seguir', porque: 'sem_teto' };
   if (e.gastoUsdCents < e.tetoUsdCents) return { acao: 'seguir', porque: 'abaixo_do_teto' };
   return { acao: 'bloquear', porque: 'teto_do_plano' };
 }
 
-const RECURSO_TETO_DE_IA: RecursoDoPlano = 'ia_usd_cents';
+const AI_CAP_RESOURCE: RecursoDoPlano = 'ia_usd_cents';
 
-/** Lê o teto e o gasto numa ida, e fecha o item do plano que perdeu a razão. */
+
 export const SQL_TETO_DO_PLANO = `
 with plano as (
   select public.fn_limite_do_plano($1, $2) as teto
@@ -367,7 +325,7 @@ export type LeituraDoTetoDoPlano =
   | { tetoUsdCents: number | null; gastoUsdCents: number }
   | { indisponivel: string };
 
-/** Nunca lança. Erro → `indisponivel` com o SQLSTATE, e quem chama SEGUE: */
+
 export async function lerTetoDoPlano(
   db: Pick<pg.Pool, 'query'>,
   organizationId: string,
@@ -375,16 +333,16 @@ export async function lerTetoDoPlano(
   try {
     const { rows } = await db.query<{ teto: number | string | null; gasto: number | string | null }>(
       SQL_TETO_DO_PLANO,
-      [organizationId, RECURSO_TETO_DE_IA],
+      [organizationId, AI_CAP_RESOURCE],
     );
-    const linha = rows[0];
+    const row = rows[0];
     return {
-      tetoUsdCents: linha?.teto === null || linha?.teto === undefined ? null : Number(linha.teto),
-      gastoUsdCents: Number(linha?.gasto ?? 0),
+      tetoUsdCents: row?.teto === null || row?.teto === undefined ? null : Number(row.teto),
+      gastoUsdCents: Number(row?.gasto ?? 0),
     };
   } catch (err) {
-    const codigo = (err as { code?: unknown } | null)?.code;
-    const texto = err instanceof Error ? err.message : String(err);
-    return { indisponivel: `${typeof codigo === 'string' ? codigo : 'sem_sqlstate'}: ${texto}`.slice(0, 300) };
+    const code = (err as { code?: unknown } | null)?.code;
+    const text = err instanceof Error ? err.message : String(err);
+    return { indisponivel: `${typeof code === 'string' ? code : 'sem_sqlstate'}: ${text}`.slice(0, 300) };
   }
 }

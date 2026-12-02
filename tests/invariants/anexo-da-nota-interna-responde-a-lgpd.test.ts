@@ -2,35 +2,35 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { GOV_CONTACT_1, GOV_CONV_UNASSIGNED, GOV_ORG, columnExists, lastLine, seedGov, sql } from "./gov-helpers";
 
-const CONVERSA = GOV_CONV_UNASSIGNED;
-const CONTATO = GOV_CONTACT_1;
+const CONVERSATION = GOV_CONV_UNASSIGNED;
+const CONTACT = GOV_CONTACT_1;
 const ORG = GOV_ORG;
 
-const NOTA_COM_ANEXO = "43830000-0000-4000-8000-000000000001";
-const NOTA_EM_USO = "43830000-0000-4000-8000-000000000002";
-const PEDIDO = "43830000-0000-4000-8000-00000000000f";
+const NOTE_WITH_ATTACHMENT = "43830000-0000-4000-8000-000000000001";
+const NOTE_IN_USE = "43830000-0000-4000-8000-000000000002";
+const REQUEST = "43830000-0000-4000-8000-00000000000f";
 
-const ANEXO = `${ORG}/${CONVERSA}/note-print.png`;
-const ANEXO_EM_USO = `${ORG}/${CONVERSA}/note-em-uso.png`;
-const ANEXO_ORFAO = `${ORG}/${CONVERSA}/note-orfaa.png`;
-const MSG_ORFAO = `${ORG}/${CONVERSA}/msg-orfaa.png`;
+const ATTACHMENT = `${ORG}/${CONVERSATION}/note-print.png`;
+const ATTACHMENT_IN_USE = `${ORG}/${CONVERSATION}/note-em-uso.png`;
+const ATTACHMENT_ORPHAN = `${ORG}/${CONVERSATION}/note-orfaa.png`;
+const MSG_ORPHAN = `${ORG}/${CONVERSATION}/msg-orfaa.png`;
 
-const conta = (q: string) => Number(lastLine(sql(q)));
+const account = (q: string) => Number(lastLine(sql(q)));
 
-/** Linha na fila de purga, com o bucket explicitado — o detalhe que importa. */
-const naFila = (bucket: string, caminho: string) =>
-  conta(
-    `select count(*) from storage_redaction_queue where bucket = '${bucket}' and object_path = '${caminho}'`,
+
+const inQueue = (bucket: string, path: string) =>
+  account(
+    `select count(*) from storage_redaction_queue where bucket = '${bucket}' and object_path = '${path}'`,
   );
 
-function objeto(bucket: string, nome: string, idadeDias: number): string {
+function object(bucket: string, name: string, ageDays: number): string {
   return `insert into storage.objects (bucket_id, name, metadata, created_at)
-          values ('${bucket}', '${nome}', '{"size": 1000}'::jsonb, now() - interval '${idadeDias} days');`;
+          values ('${bucket}', '${name}', '{"size": 1000}'::jsonb, now() - interval '${ageDays} days');`;
 }
 
-function nota(id: string, caminho: string, texto: string): string {
+function note(id: string, path: string, text: string): string {
   return `insert into conversation_notes (id, organization_id, conversation_id, body, media_storage_path, media_mime, media_size_bytes)
-          values ('${id}', '${ORG}', '${CONVERSA}', '${texto}', '${caminho}', 'image/png', 1000);`;
+          values ('${id}', '${ORG}', '${CONVERSATION}', '${text}', '${path}', 'image/png', 1000);`;
 }
 
 beforeEach(() => {
@@ -49,112 +49,112 @@ beforeEach(() => {
     -- cascata recebe. Sem esta linha a RPC estoura em request_id_fkey —
     -- medido, é o erro que os dois casos de redação devolviam.
     insert into lgpd_requests (id, organization_id, request_type, source, scope, due_at)
-      values ('${PEDIDO}', '${ORG}', 'redact', 'manual', 'contact', now() + interval '15 days')
+      values ('${REQUEST}', '${ORG}', 'redact', 'manual', 'contact', now() + interval '15 days')
       on conflict (id) do nothing;
     -- a cascata é irreversível em contacts; sem este reset o segundo caso
     -- desta suíte encurtaria em already_anonymized e mediria nada.
     update contacts set is_anonymized = false, anonymized_at = null
-      where id = '${CONTATO}' and organization_id = '${ORG}';
+      where id = '${CONTACT}' and organization_id = '${ORG}';
   `);
 });
 
-describe("anexo da nota interna — colunas e bucket (0483)", () => {
-  it("conversation_notes tem as três colunas de mídia", () => {
+describe("internal note attachment — columns and bucket (0483)", () => {
+  it("conversation_notes has the three media columns", () => {
     expect(columnExists("conversation_notes", "media_storage_path")).toBe(true);
     expect(columnExists("conversation_notes", "media_mime")).toBe(true);
     expect(columnExists("conversation_notes", "media_size_bytes")).toBe(true);
   });
 
-  it("o bucket internal-media existe, é privado e limita 50 MB", () => {
-    // `boolean::text` devolve 'false' (não 'f') — medido no Postgres do gate.
+  it("the internal-media bucket exists, is private and limits 50 MB", () => {
+
     expect(sql(`select public::text || '|' || file_size_limit from storage.buckets where id = 'internal-media';`)).toBe(
       "false|52428800",
     );
   });
 
-  it("o whatsapp-media continua intacto ao lado dele", () => {
+  it("whatsapp-media remains intact next to it", () => {
     expect(
       lastLine(sql(`select count(*) from storage.buckets where id in ('whatsapp-media', 'internal-media');`)),
     ).toBe("2");
   });
 });
 
-describe("anexo da nota interna — cascata de redação", () => {
-  it("redige o texto, zera o ponteiro e enfileira com o bucket internal-media", () => {
-    sql(`${nota(NOTA_COM_ANEXO, ANEXO, "print do erro")}${objeto("internal-media", ANEXO, 5)}`);
+describe("internal note attachment — writing waterfall", () => {
+  it("redacts the text, resets the pointer and enqueues it with the internal-media bucket", () => {
+    sql(`${note(NOTE_WITH_ATTACHMENT, ATTACHMENT, "print do erro")}${object("internal-media", ATTACHMENT, 5)}`);
 
-    const saida = lastLine(sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${CONTATO}', '${PEDIDO}');`));
-    expect(JSON.parse(saida).already_anonymized).toBe(false);
+    const output = lastLine(sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${CONTACT}', '${REQUEST}');`));
+    expect(JSON.parse(output).already_anonymized).toBe(false);
 
-    // texto e ponteiro: os três degraus do card não podem sobrar ligados
+
     expect(
-      sql(`select body || '|' || coalesce(media_storage_path, 'NULL') from conversation_notes where id = '${NOTA_COM_ANEXO}';`),
+      sql(`select body || '|' || coalesce(media_storage_path, 'NULL') from conversation_notes where id = '${NOTE_WITH_ATTACHMENT}';`),
     ).toBe("[nota interna anonimizada]|NULL");
 
-    // o arquivo foi para a fila COM O BUCKET CERTO e sob o pedido
+
     expect(
       lastLine(sql(`select count(*) from storage_redaction_queue
-                     where bucket = 'internal-media' and object_path = '${ANEXO}'
-                       and request_id = '${PEDIDO}' and status = 'pending';`)),
+                     where bucket = 'internal-media' and object_path = '${ATTACHMENT}'
+                       and request_id = '${REQUEST}' and status = 'pending';`)),
     ).toBe("1");
 
-    // e NUNCA como mídia de whatsapp-media — enfileirar ali apontaria a
-    // remoção para um bucket onde o arquivo não está (falha medida na F3)
-    expect(naFila("whatsapp-media", ANEXO)).toBe(0);
+
+
+    expect(inQueue("whatsapp-media", ATTACHMENT)).toBe(0);
   });
 
-  it("a fila fica com o caminho da nota mesmo depois de zerado o ponteiro", () => {
-    sql(`${nota(NOTA_COM_ANEXO, ANEXO, "print do erro")}${objeto("internal-media", ANEXO, 5)}`);
-    sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${CONTATO}', '${PEDIDO}');`);
+  it("the queue remains with the note path even after the pointer is reset", () => {
+    sql(`${note(NOTE_WITH_ATTACHMENT, ATTACHMENT, "print do erro")}${object("internal-media", ATTACHMENT, 5)}`);
+    sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${CONTACT}', '${REQUEST}');`);
 
     expect(
-      lastLine(sql(`select count(*) from storage_redaction_queue where bucket = 'internal-media' and object_path = '${ANEXO}';`)),
+      lastLine(sql(`select count(*) from storage_redaction_queue where bucket = 'internal-media' and object_path = '${ATTACHMENT}';`)),
     ).toBe("1");
     expect(lastLine(sql(`select count(*) from conversation_notes where media_storage_path is not null;`))).toBe("0");
   });
 
-  it("nota sem anexo não gera fila — só texto não é arquivo", () => {
-    sql(nota(NOTA_COM_ANEXO, "ignored", "só texto"));
-    sql(`update conversation_notes set media_storage_path = null where id = '${NOTA_COM_ANEXO}';`);
-    sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${CONTATO}', '${PEDIDO}');`);
+  it("note without attachment does not generate a queue — just text is not a file", () => {
+    sql(note(NOTE_WITH_ATTACHMENT, "ignored", "só texto"));
+    sql(`update conversation_notes set media_storage_path = null where id = '${NOTE_WITH_ATTACHMENT}';`);
+    sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${CONTACT}', '${REQUEST}');`);
 
     expect(lastLine(sql(`select count(*) from storage_redaction_queue;`))).toBe("0");
     expect(
-      lastLine(sql(`select body from conversation_notes where id = '${NOTA_COM_ANEXO}';`)),
+      lastLine(sql(`select body from conversation_notes where id = '${NOTE_WITH_ATTACHMENT}';`)),
     ).toBe("[nota interna anonimizada]");
   });
 });
 
-describe("anexo da nota interna — fila de purga (0435)", () => {
-  it("órfão de internal-media sai pelo mesmo gatilho, com o bucket certo", () => {
-    // três arquivos no MESMO caminho de pasta, em DOIS buckets: um órfão de
-    // nota, um anexo ainda referenciado e um órfão de mensagem.
+describe("internal note attachment — purge queue (0435)", () => {
+  it("internal-media orphan exits via the same trigger, with the right bucket", () => {
+
+
     sql(`
-      ${nota(NOTA_EM_USO, ANEXO_EM_USO, "in use")}
-      ${objeto("internal-media", ANEXO_EM_USO, 5)}
-      ${objeto("internal-media", ANEXO_ORFAO, 5)}
-      ${objeto("whatsapp-media", MSG_ORFAO, 5)}
+      ${note(NOTE_IN_USE, ATTACHMENT_IN_USE, "in use")}
+      ${object("internal-media", ATTACHMENT_IN_USE, 5)}
+      ${object("internal-media", ATTACHMENT_ORPHAN, 5)}
+      ${object("whatsapp-media", MSG_ORPHAN, 5)}
     `);
 
     const r = JSON.parse(lastLine(sql(`select public.fn_enfileirar_midia_vencida(500);`)));
 
     expect(r.orfas, "os dois órfãos contam — é a mesma categoria de fila").toBeGreaterThanOrEqual(2);
-    expect(naFila("internal-media", ANEXO_ORFAO), "órfão de nota").toBe(1);
-    expect(naFila("whatsapp-media", MSG_ORFAO), "órfão de mensagem não mudou de lugar").toBe(1);
-    expect(naFila("whatsapp-media", ANEXO_ORFAO), "órfão de nota NÃO vira whatsapp-media").toBe(0);
-    expect(naFila("internal-media", ANEXO_EM_USO), "arquivo referenciado pela nota fica").toBe(0);
+    expect(inQueue("internal-media", ATTACHMENT_ORPHAN), "órfão de nota").toBe(1);
+    expect(inQueue("whatsapp-media", MSG_ORPHAN), "órfão de mensagem não mudou de lugar").toBe(1);
+    expect(inQueue("whatsapp-media", ATTACHMENT_ORPHAN), "órfão de nota NÃO vira whatsapp-media").toBe(0);
+    expect(inQueue("internal-media", ATTACHMENT_IN_USE), "arquivo referenciado pela nota fica").toBe(0);
     expect(
       lastLine(sql(`select count(*) from conversation_notes where media_storage_path is not null;`)),
       "o ponteiro da nota também fica",
     ).toBe("1");
   });
 
-  it("a segunda rodada não enfileira de novo (idempotência)", () => {
-    sql(`${objeto("internal-media", ANEXO_ORFAO, 5)}`);
+  it("the second round does not queue again (idempotence)", () => {
+    sql(`${object("internal-media", ATTACHMENT_ORPHAN, 5)}`);
     sql(`select public.fn_enfileirar_midia_vencida(500);`);
-    const depois = JSON.parse(lastLine(sql(`select public.fn_enfileirar_midia_vencida(500);`)));
+    const after = JSON.parse(lastLine(sql(`select public.fn_enfileirar_midia_vencida(500);`)));
 
-    expect(depois.orfas).toBe(0);
-    expect(naFila("internal-media", ANEXO_ORFAO)).toBe(1);
+    expect(after.orfas).toBe(0);
+    expect(inQueue("internal-media", ATTACHMENT_ORPHAN)).toBe(1);
   });
 });

@@ -1,67 +1,67 @@
 ---
-title: Spec Técnica 19 — Console de Agência (operação de N clientes)
+title: Technical Spec 19 — Agency Console (N client operation)
 parent: 00-prd-master.md
 depends_on: 01-spec-platform-base.md, 11-spec-mcp-server-internal.md, 12-spec-ai-agents-ui.md, 13-spec-governanca-atendimento.md
 version: 0.2
 status: rascunho
 date: 2026-09-13
 owner: Josue Tostado
-related_rules: (nenhuma regra de negócio formal ainda — as decisões de produto estão na §1.2 desta spec e na doutrina docs/doctrine/operacao-de-agentes.md)
+related_rules: (no formal business rules yet — product decisions are in §1.2 of this spec and the doctrine in docs/doctrine/operacao-de-agentes.md)
 ---
 
-# Spec Técnica 19 — Console de Agência (operação de N clientes)
+# Technical Spec 19 — Agency Console (N client operation)
 
-> Capacidade nova, fora do escopo original do MVP (`00-prd-master.md` §4). Não existe sub-PRD
-> dedicado. A lei que esta spec serve é [`operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md).
+> New capability, outside the original scope of the MVP (`00-prd-master.md` §4). There is no sub-PRD
+> dedicated. The law that this spec serves is [`operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md).
 >
-> **v0.2 — revisão depois de medir o código.** A v0.1 propunha uma API de carteira e reaproveitar
-> a duplicação de agente como pacote. As duas coisas estavam erradas: os endpoints de carteira já
-> existem, e a duplicação é escopada por organização. As correções estão nas §3, §4 e §1.2.
+> **v0.2 — review after measuring the code.** v0.1 proposed a wallet API and reuse
+> a duplication of agent as package. Both things were wrong: wallet endpoints already
+> exist, and duplication is scoped per organization. Corrections are in §3, §4 and §1.2.
 
 ---
 
-## 1. Visão Geral
+## 1. Overview
 
-### 1.1 O que é
+### 1.1 What is it
 
-Uma superfície para **um operador servir N organizações clientes** a partir de uma instalação: ver
-a carteira, saber se o agente de cada cliente está de pé, entrar no cliente com auditoria, aplicar
-um modelo de agente e registrar o aceite antes de entregar.
+One surface for **one operator to serve N client organizations** from one installation: see
+the portfolio, know if each client's agent is standing, enter the client with audit, apply
+an agent model and record acceptance before delivery.
 
-**O que esta spec NÃO é.** Não é o CRM do cliente (isso já existe), não é faturamento e não é um
-runtime de agentes novo. É a **camada de operação** que hoje só existe como procedimento manual
-descrito nas skills `deskcomm-cliente-novo` e `deskcomm-metricas`.
+**What this spec is NOT.** It is not the customer's CRM (this already exists), it is not billing and it is not a
+new agent runtime. It is the **operation layer** that today only exists as a manual procedure
+described in skills `deskcomm-cliente-novo` and `deskcomm-metricas`.
 
-### 1.2 Decisões de produto fechadas
+### 1.2 Closed product decisions
 
-1. **Unidade de cobrança: retainer por cliente operado** (dono do produto, 2026-09-13). O trabalho
-   imediato é **este console**, não um medidor de consumo — cobro por consumo exigiria construir
-   medidor → fatura antes do primeiro real, e o schema não tem tabela que fature o operador (a
-   régua está na brecha "Faturamento e planos" da doutrina, §3).
-2. **O software permanece MIT e completo.** O que se cobra é a operação (invariantes 1 e 2 da
-   doutrina). Nada aqui fica atrás de pagamento para quem opera sozinho.
-3. **A marca do cliente é do cliente.** `platform_branding` é da instalação,
-   `organizations.settings.branding` é do cliente.
-4. **Entrar no cliente é ato auditado.** Não se cria "modo deus": reusa-se a sessão de suporte de
-   `docs/support-sessions.md`, com ator real e prazo.
-5. **Pacote de agente é agente-modelo — mas a duplicação de hoje NÃO serve como está.**
-   `duplicateAgentWithVersion` resolve a versão de origem **dentro da mesma organização**
-   (`pickSourceVersion(admin, orgId, agentId)`). Copiar de uma organização-modelo para a organização
-   do cliente é uma mudança real numa função compartilhada, não reuso puro. Ver §3.
-6. **Quem hospeda — EM ABERTO, e a §1.2 anterior contradizia a doutrina do repo.** A v0.1 fechou "a
-   agência hospeda N organizações numa instalação". A referência de agência do **próprio repo** diz
-   o contrário: _"Se a agência opera vários clientes, o modelo suportado é **uma instalação por
-   cliente** (VPS + Supabase + domínio próprios). Várias organizações numa instalação só existe
-   para quem administra a plataforma inteira."_ — e dá o motivo: _"misturar clientes numa VPS
-   mistura número, marca e risco"_. Enquanto isso não for decidido, a §4 descreve a hipótese de uma
-   instalação. Divergir da doutrina é decisão do dono do produto, com o custo escrito. Ver §7.
-   Custo a considerar junto: o plano grátis do Supabase permite **2 projetos por usuário**, então o
-   modelo de uma instalação por cliente encarece a partir do terceiro cliente.
-7. **O aceite diz o que NÃO avaliou.** A avaliação existente avalia **texto**, e devolve a lista
-   explícita dos gates que dependem do turno real (§3). Veredito que parece completo e não é seria
-   pior que veredito nenhum — é a regra escrita no próprio módulo.
+1. **Billing unit: retainer per customer operated** (product owner, 2026-09-13). The work
+immediate is **this console**, not a consumption meter — charging for consumption would require building
+meter → invoice before the first real, and the schema does not have a table that invoices the operator (the
+ruler is in the "Billing and plans" loophole of the doctrine, §3).
+2. **The software remains MIT and complete.** What is charged is the operation (invariants 1 and 2 of the
+doctrine). Nothing here is second to payment for those who operate alone.
+3. **The customer's brand belongs to the customer.** `platform_branding` belongs to the installation,
+`organizations.settings.branding` belongs to the customer.
+4. **Logging into the client is an audited act.** "God mode" is not created: the support session is reused
+`docs/support-sessions.md`, with real actor and deadline.
+5. **Agent package is a model agent — but today's duplication does NOT work as is.**
+`duplicateAgentWithVersion` resolves the source version **within the same organization**
+(`pickSourceVersion(admin, orgId, agentId)`). Copy from a model organization to the organization
+from the customer is a real change to a shared function, not pure reuse. See §3.
+6. **Who hosts — OPEN, and the previous §1.2 contradicted the repo doctrine.** v0.1 closed "the
+agency hosts N organizations in one facility." **Repo's own agency reference says
+the opposite: _"If the agency operates multiple clients, the supported model is **one installation per
+client** (VPS + Supabase + own domain). Multiple organizations in one facility exist
+for those who manage the entire platform."_ — and gives the reason: _"mixing clients on a VPS
+mixture of number, mark and risk"_. While this is not decided, §4 describes the hypothesis of a
+installation. Diverging from the doctrine is the decision of the product owner, with the cost written. See §7.
+Cost to consider together: Supabase's free plan allows **2 projects per user**, so the
+The model of one installation per customer becomes more expensive from the third customer onwards.
+7. **The acceptance says what it DID NOT evaluate.** The existing evaluation evaluates **text**, and returns the list
+explicit of the gates that depend on the real shift (§3). Verdict that seems complete and is not serious
+worse than no verdict — it's the rule written in the module itself.
 
-### 1.3 Posição na arquitetura
+### 1.3 Position in architecture
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -83,180 +83,180 @@ descrito nas skills `deskcomm-cliente-novo` e `deskcomm-metricas`.
 
 ---
 
-## 2. Escopo
+## 2. Scope
 
-**Dentro:** carteira por cliente (custo do período, saúde, agente publicado e sua versão); entrada
-auditada; aplicação de pacote de agente; registro de aceite por cliente.
+**Inside:** portfolio per client (cost of the period, health, published agent and its version); Prohibited
+audited; agent package application; record of acceptance by customer.
 
-**Fora (de propósito):** faturamento/planos/cotas do operador (§1.2 decisão 1) — o console segue
-sem faturamento mesmo com a cobrança do revendedor
-([ADR-0004](../adr/0004-cobranca-do-revendedor.md)), que é o dono da instalação cobrando as empresas
-que atende e não fatura retainer; console de revenda; SOC 2, ISO
-27001, multi-região e idioma adicional (fora de escopo por decisão escrita no
+**Off (on purpose):** operator billing/plans/quotas (§1.2 decision 1) — console follows
+no billing even with reseller billing
+([ADR-0004](../adr/0004-cobranca-do-revendedor.md)), which is the owner of the installation charging companies
+that meets and does not invoice retainer; reseller console; SOC 2, ISO
+27001, multi-region and additional language (out of scope per written decision in
 `docs/prd/00-prd-master.md` §7.4); substituir `lib/agent-engine/` (proibido pela §4 da doutrina).
 
 ---
 
-## 3. O que já existe, o que falta — medido
+## 3. What already exists, what is missing — measured
 
-| Necessidade                                                                       | Estado        | Evidência                                                                                                                                                                                                                         |
+| Need | Status | Evidence |
 | --------------------------------------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lista de clientes com mensagens, invocações de IA, tokens e **custo por cliente** | **JÁ EXISTE** | `app/api/v1/admin/usage/route.ts` — `UsageTenantRow` já traz `organization_id`, `tenant_name`, `messages_count`, `ai_invocations_count`, `ai_tokens_total`, `ai_cost_cents`; aceita `range` (7d/30d/90d) e filtro por `tenant_id` |
-| Saúde por cliente, **incluindo gasto de IA contra o teto**                        | **JÁ EXISTE** | `app/api/v1/admin/tenants/[id]/health/route.ts` — computa WAHA, Nuvemshop, `aiOverallStatus(percentUsed, modo)` e atraso de auditoria                                                                                             |
-| Entrar no cliente com auditoria                                                   | **JÁ EXISTE** | `app/api/v1/admin/tenants/[id]/impersonate/route.ts` + `docs/support-sessions.md`                                                                                                                                                 |
-| KPIs de plataforma                                                                | **JÁ EXISTE** | `app/api/v1/admin/dashboard/kpis/route.ts`                                                                                                                                                                                        |
-| Suspender/reativar cliente                                                        | **JÁ EXISTE** | `app/api/v1/admin/tenants/[id]/suspend` e `.../reactivate`                                                                                                                                                                        |
-| **Qual agente está publicado em cada cliente, e em que versão**                   | **FALTA**     | Nem `usage` nem `health` trazem agente — `ai_agents.published_version_id` existe, mas não é exposto                                                                                                                               |
-| **Aplicar um pacote de agente a um cliente**                                      | **FALTA**     | `lib/ai/agents/duplicate.ts` compila, mas a origem é sempre a mesma organização                                                                                                                                                   |
-| **Registro de origem e de aceite**                                                | **FALTA**     | ver abaixo                                                                                                                                                                                                                        |
+| List of customers with messages, AI invocations, tokens and **cost per customer** | **ALREADY EXISTS** | `app/api/v1/admin/usage/route.ts` — `UsageTenantRow` already brings `organization_id`, `tenant_name`, `messages_count`, `ai_invocations_count`, `ai_tokens_total`, `ai_cost_cents`; accepts `range` (7d/30d/90d) and filters by `tenant_id` |
+| Health per customer, **including AI spend against cap** | **ALREADY EXISTS** | `app/api/v1/admin/tenants/[id]/health/route.ts` — computes WAHA, Nuvemshop, `aiOverallStatus(percentUsed, modo)` and audit delay |
+| Enter the client with audit | **ALREADY EXISTS** | `app/api/v1/admin/tenants/[id]/impersonate/route.ts` + `docs/support-sessions.md` |
+| KPIs of platform | **ALREADY EXISTS** | `app/api/v1/admin/dashboard/kpis/route.ts` |
+| Suspend/reactivate customer | **ALREADY EXISTS** | `app/api/v1/admin/tenants/[id]/suspend` and `.../reactivate` |
+| **Which agent is published on each client, and in which version** | **MISSING** | Neither `usage` nor `health` bring an agent — `ai_agents.published_version_id` exists, but is not exposed |
+| **Apply an agent package to a customer** | **MISSING** | `lib/ai/agents/duplicate.ts` compiles, but the source is always the same organization |
+| **Registration of origin and acceptance** | **MISSING** | see below |
 
-### Por que `provisioning_origin` NÃO serve como registro de origem
+### Why `provisioning_origin` does NOT serve as a source record
 
-A coluna existe (`ai_agent_versions.provisioning_origin`, criada pela migration `0227`), e é a
-primeira suspeita de quem procura "de onde este agente veio". Ela **não** serve, e o motivo é o
-domínio, não o nome:
+The column exists (`ai_agent_versions.provisioning_origin`, created by migration `0227`), and is the
+first suspicion of anyone looking for "where this agent came from". It **doesn't** fit, and the reason is
+domain, not the name:
 
 ```sql
 check (provisioning_origin in ('onboarding','legacy_reconciliation'))
 ```
 
-Dois valores fechados, ambos sobre **como a instalação provisionou a organização** — não sobre qual
-modelo gerou o agente. Acrescentar um valor mudaria o significado de um campo existente que já
-participa de uma comparação de consistência (`p_expected_provenance`). Registro de origem e aceite
-continuam sendo a única peça que provavelmente exige migration — e, se exigir, ela sai na tripla
+Two closed values, both about **how the installation provisioned the organization** — not about which
+model generated the agent. Adding a value would change the meaning of an existing field that already
+participates in a consistency comparison (`p_expected_provenance`). Registration of origin and acceptance
+continue to be the only piece that probably requires migration — and, if it does, it comes out in triple
 do repo (migrations + `supabase/baseline.sql` + `MANIFEST.md`, com `lib/database.types.ts`
-regerado e invariante de isolamento em `pnpm test:db`).
+governed and isolation invariant at `pnpm test:db`).
 
-### Restrições reais que um pacote precisa respeitar
+### Actual constraints that a package needs to respect
 
-Medidas nas duas tabelas do baseline, não estimadas — um pacote que viole qualquer uma delas
-falha no INSERT:
+Measurements in the two baseline tables, not estimated — a package that violates either of them
+INSERT failure:
 
-| Campo                | Restrição                                                                 |
+| Field | Restriction |
 | -------------------- | ------------------------------------------------------------------------- |
-| `channel_session_id` | **NOT NULL** — a versão copiada precisa da sessão de canal **do cliente** |
-| `provider`           | `anthropic` \| `openai` \| `google`                                       |
-| `kind` (`ai_agents`) | `rag_bot` \| `mcp_agent`                                                  |
-| `cost_budget_cents`  | entre 1 e 10000                                                           |
-| `token_budget`       | entre 1000 e 500000                                                       |
-| `max_steps`          | entre 1 e 25                                                              |
-| `status` da versão   | nasce `draft` — duplicar nunca publica                                    |
+| `channel_session_id` | **NOT NULL** — the copied version needs the **client** channel session |
+| `provider` | `anthropic` \| `openai` \| `google` |
+| `kind` (`ai_agents`) | `rag_bot` \| `mcp_agent` |
+| `cost_budget_cents` | between 1 and 10000 |
+| `token_budget` | between 1000 and 500000 |
+| `max_steps` | between 1 and 25 |
+| Version `status` | `draft` is born — duplicate never publishes |
 
 ---
 
-## 4. Superfície de API
+## 4. API Surface
 
-**Reuso — nada de novo:** a carteira da tela é montada com `GET /api/v1/admin/usage` +
-`GET /api/v1/admin/tenants/[id]/health`; a entrada auditada é
-`POST /api/v1/admin/tenants/[id]/impersonate`. Inventar um `/portfolio` aqui seria duplicar o que
-já existe e já tem teste.
+**Reuse — nothing new:** the screen wallet is assembled with `GET /api/v1/admin/usage` +
+`GET /api/v1/admin/tenants/[id]/health`; the audited input is
+`POST /api/v1/admin/tenants/[id]/impersonate`. To invent a `/portfolio` here would be to duplicate what
+It already exists and there is already testing.
 
-**Novo — três rotas, e só:**
+**New — three routes, and that’s it:**
 
-| Rota proposta                           | Método | O que faz                                                             |
+| Proposed route | Method | What does it do |
 | --------------------------------------- | ------ | --------------------------------------------------------------------- |
-| `/api/v1/admin/tenants/[id]/agents`     | GET    | Agente publicado do cliente, sua versão, escopo e origem registrada   |
-| `/api/v1/admin/tenants/[id]/package`    | POST   | Aplica um agente-modelo ao cliente e registra a origem                |
-| `/api/v1/admin/tenants/[id]/acceptance` | POST   | Registra o veredito de aceite (data, autor, e o que não foi avaliado) |
+| `/api/v1/admin/tenants/[id]/agents` | GET | Customer published agent, its version, scope and registered origin |
+| `/api/v1/admin/tenants/[id]/package` | POST | Applies a model agent to the client and records the source |
+| `/api/v1/admin/tenants/[id]/acceptance` | POST | Record the acceptance verdict (date, author, and what was not evaluated) |
 
-Toda rota segue o padrão do repo: Zod valida o input, `requirePlatformAdmin` como guard,
-`organization_id` de fonte confiável, `audit()` em toda mutação, resposta por `ok()`/`fail()`.
+Every route follows the repo pattern: Zod validates the input, `requirePlatformAdmin` as guard,
+`organization_id` from trusted source, `audit()` in every mutation, answer by `ok()`/`fail()`.
 
-**Nenhuma rota usa service role sem filtro explícito de organização.** O console agrega N clientes,
-e é exatamente aí que o vazamento cross-tenant nasce.
-
----
-
-## 5. Critérios de aceite
-
-Todos observáveis por terceiro. "Está implementado" não é aceite.
-
-1. **Carteira real.** Um operador abre a tela e vê **3 organizações** clientes com custo do período,
-   saúde e o agente publicado de cada uma — sem planilha paralela.
-   _Prova:_ Playwright contra o app rodando, com 3 organizações semeadas — screenshot com as três.
-2. **Saúde verdadeira.** Derrubar o agente de um cliente muda a linha daquele cliente na tela; os
-   outros dois não mudam.
-   _Prova:_ estado antes/depois na mesma sessão, sem refresh manual.
-3. **Entrada auditada.** Abrir um cliente pelo console gera registro de sessão de suporte com o ator
-   real (o operador), e o modo somente-leitura prevalece quando escolhido.
-   _Prova:_ consulta ao audit log mostrando o ator correto, não o usuário do cliente.
-4. **Pacote aplicado.** Aplicar um agente-modelo a um cliente cria o agente daquele cliente, com a
-   sessão de canal **do cliente**, nascendo `draft`, e a carteira passa a mostrar a origem.
-   _Prova:_ diff do agente criado + registro de origem visível na tela.
-5. **Isolamento mantido.** O usuário de um cliente **não** enxerga a carteira nem o agente de outro.
-   _Prova:_ invariante em `pnpm test:db`, mais uma tentativa de acesso cruzado que devolve 403/404.
-6. **Aceite honesto.** O cliente aparece "entregue" apenas com veredito registrado, com data e
-   autor, **e com a lista do que não foi avaliado**.
-   _Prova:_ os dois estados na tela, e o registro no banco.
-7. **Isso não quebrou nada.** `pnpm typecheck`, `pnpm lint`, `pnpm test:unit` e `pnpm test:db`
-   verdes.
+**No route uses service role without explicit organization filter.** The console aggregates N clients,
+and this is exactly where cross-tenant leakage is born.
 
 ---
 
-## 6. Requisitos de harness
+## 5. Acceptance criteria
 
-- **Porta de navegação:** declarar a tela em `lib/navigation/registry.ts` (ou na allowlist com
-  justificativa escrita) — `tests/unit/navegacao-completude.test.ts` reprova tela alcançável só por
-  URL digitada.
-- **Mapa de arquitetura:** representar a peça nova em `docs/architecture/` com ao menos duas
-  arestas, como o Living System Checklist exige.
-- **Marca:** nada de nome de produto em código que alcança o usuário —
-  `tests/unit/branding.test.ts` varre `app|components|lib|workers|hooks`.
-- **Sem `console.log`:** log por `lib/logger.ts`.
-- **Migrations:** tripla completa se houver tabela nova (§3).
-- **Auditoria:** toda mutação do console emite `audit()`.
+All observable by a third party. "It is implemented" is not accepted.
 
----
-
-## 7. Aberto — decisões que esta spec NÃO toma
-
-Não invente nenhuma destas:
-
-1. **Quem hospeda.** Uma instalação por cliente (o modelo que a doutrina do repo declara) ou N
-   organizações numa instalação da agência (o que a §4 descreve)? A doutrina responde a primeira e
-   dá o motivo — misturar clientes numa VPS mistura número, marca e risco. Divergir disso é decisão
-   do dono do produto, e o custo vai escrito junto: Supabase grátis = 2 projetos por usuário.
-2. **Preço e SLA.** Nenhum número existe em lugar nenhum do repo; o primeiro cliente real define.
-3. **Limite da carteira.** Quantos clientes um operador deve conseguir ver sem paginação — a tela
-   deve aguentar o número real, e esse número ainda não existe.
+1. **Real wallet.** An operator opens the screen and sees **3 organizations** customers with cost for the period,
+   health and the published agent of each one — without a parallel spreadsheet.
+   _Prova:_ Playwright against the app running, with 3 seeded organizations — screenshot with all three.
+2. **True health.** Knocking over a customer's agent changes that customer's line on the screen; the
+   other two do not change.
+   _Prova:_ before/after state in the same session, without manual refresh.
+3. **Auditized input.** Opening a client from the console generates a support session record with the actor
+   real (the operator), and read-only mode prevails when chosen.
+   _Prova:_ query the audit log showing the correct actor, not the client user.
+4. **Package applied.** Applying a template agent to a client creates that client's agent, with the
+   channel session **from the client**, creating `draft`, and the wallet starts showing the origin.
+   _Prova:_ diff of the created agent + source record visible on the screen.
+5. **Isolation maintained.** One client's user **doesn't** see another's wallet or agent.
+   _Prova:_ invariant in `pnpm test:db`, plus a cross access attempt that returns 403/404.
+6. **Honest acceptance.** The client appears "delivered" only with a registered verdict, with date and
+   author, **and with a list of what was not evaluated**.
+   _Prova:_ the two states on the screen, and the registration at the bank.
+7. **This didn't break anything.** `pnpm typecheck`, `pnpm lint`, `pnpm test:unit` and `pnpm test:db`
+   greens.
 
 ---
 
-## 8. Plano de execução
+## 6. Harness requirements
 
-**Ordem inegociável, e não é técnica:** a §5 da [`operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md)
-diz que **nada avança antes de um cliente real**. A fase A pode ser construída antes disso (é
-barata e prova valor numa demonstração); as fases B e C não — elas só se sabem certas contra uso real.
+- **Navigation port:** declare the screen in `lib/navigation/registry.ts` (or in the allowlist with
+  written justification) — `tests/unit/navegacao-completude.test.ts` fails screen reachable only by
+  Entered URL.
+- **Architecture map:** represent the new part in `docs/architecture/` with at least two
+  edges, as the Living System Checklist requires.
+- **Brand:** no product name in code that reaches the user —
+  `tests/unit/branding.test.ts` scans `app|components|lib|workers|hooks`.
+- **Without `console.log`:** log by `lib/logger.ts`.
+- **Migrations:** triple complete if there is a new table (§3).
+- **Audit:** every console mutation issues `audit()`.
 
-### Fase A — visibilidade (nenhum schema novo)
+---
 
-Montar a tela sobre `admin/usage` + `admin/tenants/[id]/health` + `admin/dashboard/kpis`, e
-acrescentar a **única leitura que falta**: o agente publicado e sua versão por cliente
+## 7. Open — decisions this spec does NOT make
+
+Don't make any of these up:
+
+1. **Who hosts.** One install per customer (the model that repo doctrine states) or N
+organizations at an agency facility (what §4 describes)? The doctrine responds to the first and
+gives the reason — mixing customers in a VPS mixes number, brand and risk. Diverging from this is a decision
+from the product owner, and the cost is written together: Supabase free = 2 projects per user.
+2. **Price and SLA.** No numbers exist anywhere in the repo; the first real customer defines.
+3. **Wallet limit.** How many customers should an operator be able to see without paging — the screen
+must hold the real number, and that number doesn't exist yet.
+
+---
+
+## 8. Execution plan
+
+**Non-negotiable order, and is not technical:** §5 of [`operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md)
+says that **nothing advances before a real customer**. Phase A can be built before that (it is
+cheap and proves value in a demonstration); phases B and C do not — they are only known to be true against actual use.
+
+### Phase A — visibility (no new schema)
+
+Mount the screen on `admin/usage` + `admin/tenants/[id]/health` + `admin/dashboard/kpis`, and
+add the **only missing reading**: the published agent and its version per client
 (`GET .../tenants/[id]/agents`).
 
-_Pronto quando:_ os critérios 1, 2, 3 e 5 da §5 passarem com 3 organizações semeadas.
-_Por que primeiro:_ não cria schema, não toca em função compartilhada, e é o que um operador usaria
-no dia 1.
+_Ready when:_ criteria 1, 2, 3 and 5 of §5 pass with 3 seeded organizations.
+_Why first:_ doesn't create schema, doesn't touch shared function, and that's what an operator would use
+on day 1.
 
-### Fase B — pacote de agente (schema novo + função compartilhada)
+### Phase B — agent package (new schema + shared function)
 
-Generalizar a resolução de origem do `duplicateAgentWithVersion` para aceitar uma organização de
-origem diferente da de destino, amarrar a `channel_session_id` do cliente, e registrar a origem.
-Respeitar os tetos da §3 — o pacote não pode carregar orçamento acima do que o CHECK aceita.
+Generalize `duplicateAgentWithVersion`'s source resolution to accept a
+origin different from the destination, tie to `channel_session_id` of the client, and register the origin.
+Respect the ceilings in §3 — the package cannot carry a budget above what CHECK accepts.
 
-_Pronto quando:_ o critério 4 da §5 passar, e `lib/ai/agents/duplicate.ts` continuar atendendo os
-dois chamadores de hoje (rota e ação da lista) sem mudança de comportamento — a duplicação
-existente é usada todo dia e não pode regredir.
+_Ready when:_ criterion 4 of §5 passes, and `lib/ai/agents/duplicate.ts` continues to meet the
+two callers today (route and list action) with no change in behavior — duplication
+existing status is used every day and cannot be regressed.
 
-### Fase C — aceite por cliente
+### Phase C — accepted by customer
 
-Construir o registro de aceite, e ser explícito sobre o alcance: a avaliação existente
-(`avaliarRespostaDeTeste`) é **de texto** e devolve a lista dos 10 gates que dependem do turno real.
-O registro guarda autor, data e essa lista.
+Build the acceptance record, and be explicit about the scope: the existing assessment
+(`avaliarRespostaDeTeste`) is **text** and returns the list of 10 gates that depend on the real shift.
+The record stores the author, date and this list.
 
-_Pronto quando:_ o critério 6 da §5 passar — e a tela disser, em voz alta, o que **não** foi avaliado.
+_Ready when:_ criterion 6 of §5 passes — and the screen says, out loud, what was **not** evaluated.
 
-### O que NÃO está nesta sequência
+### What is NOT in this sequence
 
-Cobrança e planos (decisão 1), certificações, multi-região, e qualquer paridade de funcionalidade
-com concorrente que não venha de um cliente pagante. Tudo isso é proibição escrita, não esquecimento.
+Billing and plans (decision 1), certifications, multi-region, and any functionality parity
+with a competitor that does not come from a paying customer. All this is written prohibition, not oblivion.

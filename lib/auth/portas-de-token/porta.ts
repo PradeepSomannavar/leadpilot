@@ -1,58 +1,55 @@
-/** A PORTA DE UMA ROTA QUE ACEITA TOKEN, MONTADA DO CAMINHO DA PASTA. */
 
-/** Forma de UUID: o único segmento dinâmico que uma porta de token aceita sem declaração. */
+
+
 export const FORMA_DE_UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
-/**
- * O caminho da pasta da rota, ou o mesmo caminho com a classe de cada segmento
- * que não é id e uma amostra válida dele (a amostra é o que a cerca usa para …
- */
+
 export type ModeloDePorta =
   | string
   | { caminho: string; segmentos: Record<string, string>; amostras: Record<string, string> };
 
-export function caminhoDoModelo(modelo: ModeloDePorta): string {
-  return typeof modelo === "string" ? modelo : modelo.caminho;
+export function caminhoDoModelo(model: ModeloDePorta): string {
+  return typeof model === "string" ? model : model.caminho;
 }
 
-const CLASSE_LARGA = /[/.*]|^\[\^\/\]\+$/;
+const BROAD_CLASS = /[/.*]|^\[\^\/\]\+$/;
 
-function escapar(literal: string): string {
+function escape(literal: string): string {
   return literal.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
 }
 
-export function portaDeToken(modelo: ModeloDePorta): RegExp {
-  const caminho = caminhoDoModelo(modelo);
-  const segmentos = typeof modelo === "string" ? {} : modelo.segmentos;
-  const amostras = typeof modelo === "string" ? {} : modelo.amostras;
-  if (!caminho.startsWith("/api/v1/")) throw new Error(`port outside /api/v1: ${caminho}`);
+export function portaDeToken(model: ModeloDePorta): RegExp {
+  const path = caminhoDoModelo(model);
+  const segments = typeof model === "string" ? {} : model.segmentos;
+  const samples = typeof model === "string" ? {} : model.amostras;
+  if (!path.startsWith("/api/v1/")) throw new Error(`port outside /api/v1: ${path}`);
 
-  const nomes = new Set<string>();
-  const partes = caminho
+  const names = new Set<string>();
+  const parts = path
     .slice(1)
     .split("/")
-    .map((parte) => {
-      const dinamico = /^\[(.+)\]$/.exec(parte);
-      if (!dinamico) return escapar(parte);
-      const nome = dinamico[1] ?? "";
-      if (nome.startsWith("...") || nome.startsWith("[")) throw new Error(`catch-all doesn't get an entry: ${caminho}`);
-      nomes.add(nome);
-      // Entre parênteses: uma classe com `|` não pode levar a âncora junto.
-      return `(?:${segmentos[nome] ?? FORMA_DE_UUID})`;
+    .map((part) => {
+      const dynamic = /^\[(.+)\]$/.exec(part);
+      if (!dynamic) return escape(part);
+      const name = dynamic[1] ?? "";
+      if (name.startsWith("...") || name.startsWith("[")) throw new Error(`catch-all doesn't get an entry: ${path}`);
+      names.add(name);
+
+      return `(?:${segments[name] ?? FORMA_DE_UUID})`;
     });
 
-  for (const [nome, classe] of Object.entries(segmentos)) {
-    if (!nomes.has(nome)) throw new Error(`segment ${nome} doesn't exist in ${caminho}`);
-    if (CLASSE_LARGA.test(classe)) throw new Error(`class too broad: ${nome}`);
-    const amostra = amostras[nome];
-    if (amostra === undefined) throw new Error(`the sample for ${nome} is missing`);
-    if (!new RegExp(`^(?:${classe})$`, "i").test(amostra)) {
-      throw new Error(`sample ${amostra} doesn't fit the class of ${nome}`);
+  for (const [name, classValue] of Object.entries(segments)) {
+    if (!names.has(name)) throw new Error(`segment ${name} doesn't exist in ${path}`);
+    if (BROAD_CLASS.test(classValue)) throw new Error(`class too broad: ${name}`);
+    const sample = samples[name];
+    if (sample === undefined) throw new Error(`the sample for ${name} is missing`);
+    if (!new RegExp(`^(?:${classValue})$`, "i").test(sample)) {
+      throw new Error(`sample ${sample} doesn't fit the class of ${name}`);
     }
   }
-  for (const nome of Object.keys(amostras)) {
-    if (!nomes.has(nome)) throw new Error(`segment ${nome} doesn't exist in ${caminho}`);
+  for (const name of Object.keys(samples)) {
+    if (!names.has(name)) throw new Error(`segment ${name} doesn't exist in ${path}`);
   }
 
-  return new RegExp(`^\\/${partes.join("\\/")}$`, "i");
+  return new RegExp(`^\\/${parts.join("\\/")}$`, "i");
 }

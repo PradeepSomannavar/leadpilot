@@ -11,16 +11,16 @@ function pool(rows: { body: string | null }[]) {
   return { db: { query } as unknown as Queryable, query };
 }
 
-describe("a linha canônica é lida pelo id do job", () => {
-  it("recorta por organização, conversa, id E direção — nessa ordem de parâmetros", async () => {
+describe("the canonical line is read by the job id", () => {
+  it("cuts by organization, conversation, id AND direction — in that order of parameters", async () => {
     const { db, query } = pool([{ body: "Quero marcar com a Drª Mara." }]);
-    const corpo = await loadInboundBodyForJob(db, {
+    const body = await loadInboundBodyForJob(db, {
       tenantId: "org-1",
       conversationId: "conv-1",
       inboundMessageId: "msg-1",
     });
 
-    expect(corpo).toBe("Quero marcar com a Drª Mara.");
+    expect(body).toBe("Quero marcar com a Drª Mara.");
     const [sql, params] = query.mock.calls[0]!;
     expect(sql).toMatch(/organization_id\s*=\s*\$1/);
     expect(sql).toMatch(/conversation_id\s*=\s*\$2/);
@@ -29,14 +29,14 @@ describe("a linha canônica é lida pelo id do job", () => {
     expect(params).toEqual(["org-1", "conv-1", "msg-1"]);
   });
 
-  it("linha que existe com corpo NULL é texto vazio, não ausência", async () => {
+  it("line that exists with NULL body is empty text, not absence", async () => {
     const { db } = pool([{ body: null }]);
     await expect(
       loadInboundBodyForJob(db, { tenantId: "o", conversationId: "c", inboundMessageId: "m" }),
     ).resolves.toBe("");
   });
 
-  it("sem linha nenhuma devolve null — e é isso que autoriza o fallback", async () => {
+  it("without any line returns null — and that is what authorizes the fallback", async () => {
     const { db } = pool([]);
     await expect(
       loadInboundBodyForJob(db, { tenantId: "o", conversationId: "c", inboundMessageId: "m" }),
@@ -44,25 +44,25 @@ describe("a linha canônica é lida pelo id do job", () => {
   });
 });
 
-const FONTE = fs.readFileSync(
+const SOURCE = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
   "utf8",
 );
 
-describe("fiação — o id sai do payload e chega ao sinal do turno", () => {
+describe("wiring — the id leaves the payload and arrives at the turn signal", () => {
   it("o handler de inbound_turn repassa payload.inbound_message_id", () => {
-    // Sem esta linha o campo volta a ser recebido e ignorado, que é exatamente o
-    // estado da `main` antes deste conserto: nenhum teste de função pura muda de cor.
-    expect(FONTE).toMatch(/inboundMessageId:\s*payload\.inbound_message_id/);
+
+
+    expect(SOURCE).toMatch(/inboundMessageId:\s*payload\.inbound_message_id/);
   });
 
-  it("a mensagem que o turno RESPONDE é a linha canônica, não a última do histórico", () => {
-    expect(FONTE).toMatch(
+  it("the message that the turn RESPONDS to is the canonical line, not the last one in the history", () => {
+    expect(SOURCE).toMatch(
       /const mensagemDoJob =\s*currentInboundText \?\? latestInboundSignal\(/,
     );
   });
 
-  it("a abertura recebe o texto canônico quando ele existe", () => {
-    expect(FONTE).toMatch(/\.\.\.\(currentInboundText !== null \? \{ currentInboundText \} : \{\}\)/);
+  it("the opening receives the canonical text when it exists", () => {
+    expect(SOURCE).toMatch(/\.\.\.\(currentInboundText !== null \? \{ currentInboundText \} : \{\}\)/);
   });
 });

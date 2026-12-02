@@ -2,22 +2,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { criarSinalDeTrabalho } from '@/lib/event-log/sinal-de-trabalho';
 
-const SONECA_LONGA_MS = 60_000;
+const SONECA_LONG_MS = 60_000;
 
-let sinal = criarSinalDeTrabalho();
+let sign = criarSinalDeTrabalho();
 let soneca: 'pendente' | 'prazo' | 'trabalho' | 'abortado' = 'pendente';
 
-/** Dispara a soneca e guarda o motivo sem deixar promessa flutuante. */
-function dormir(ms: number, signal: AbortSignal): Promise<void> {
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
   soneca = 'pendente';
-  return sinal.dormir(ms, signal).then((motivo) => {
-    soneca = motivo;
+  return sign.dormir(ms, signal).then((reason) => {
+    soneca = reason;
   });
 }
 
 beforeEach(() => {
   vi.useFakeTimers();
-  sinal = criarSinalDeTrabalho();
+  sign = criarSinalDeTrabalho();
   soneca = 'pendente';
 });
 
@@ -25,146 +25,146 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('dormir — o prazo, sem wake', () => {
-  it('resolve no prazo e NÃO antes', async () => {
+describe('sleep — the deadline, no wake', () => {
+  it('solve it on time and NOT before', async () => {
     const abort = new AbortController();
-    const espera = dormir(SONECA_LONGA_MS, abort.signal);
+    const wait = sleep(SONECA_LONG_MS, abort.signal);
 
-    await vi.advanceTimersByTimeAsync(SONECA_LONGA_MS - 1);
+    await vi.advanceTimersByTimeAsync(SONECA_LONG_MS - 1);
     expect(soneca).toBe('pendente');
 
     await vi.advanceTimersByTimeAsync(1);
-    await espera;
+    await wait;
     expect(soneca).toBe('prazo');
   });
 
-  it('espera mal calculada (NaN, Infinity, negativa) cai em 0 — não vira laço quente nem timer infinito', async () => {
+  it('poorly calculated wait (NaN, Infinity, negative) drops to 0 — does not become a hot loop or infinite timer', async () => {
     for (const ms of [Number.NaN, Number.POSITIVE_INFINITY, -5]) {
       const abort = new AbortController();
-      const espera = dormir(ms, abort.signal);
+      const wait = sleep(ms, abort.signal);
       await vi.advanceTimersByTimeAsync(0);
-      await espera;
+      await wait;
       expect(soneca, `ms=${ms}`).toBe('prazo');
     }
   });
 });
 
-describe('acordar — corta a soneca em curso', () => {
-  it('corta 60s de soneca no instante do acordar, não no teto do recuo', async () => {
+describe('wake up — cut the nap in progress', () => {
+  it('cuts 60s of snooze at the moment of waking up, not at the ceiling of recoil', async () => {
     const abort = new AbortController();
-    const espera = dormir(SONECA_LONGA_MS, abort.signal);
+    const wait = sleep(SONECA_LONG_MS, abort.signal);
 
     await vi.advanceTimersByTimeAsync(1_000);
     expect(soneca).toBe('pendente');
 
-    sinal.acordar();
+    sign.acordar();
     await vi.advanceTimersByTimeAsync(0);
-    await espera;
+    await wait;
 
-    // O número que importa: 1s de soneca, não 60s. Antes deste sinal o laço
-    // dormia o teto inteiro e o evento novo só era visto no fim dele.
+
+
     expect(soneca).toBe('trabalho');
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('acordar sem ninguém dormindo é CONSUMIDO pela soneca seguinte, e só uma vez', async () => {
-    sinal.acordar();
+  it('waking up with no one sleeping is CONSUMED by the next nap, and only once', async () => {
+    sign.acordar();
 
     const abort1 = new AbortController();
-    const primeira = dormir(SONECA_LONGA_MS, abort1.signal);
+    const first = sleep(SONECA_LONG_MS, abort1.signal);
     await vi.advanceTimersByTimeAsync(0);
-    await primeira;
+    await first;
     expect(soneca).toBe('trabalho');
     expect(vi.getTimerCount()).toBe(0);
 
-    // O tick pagou o pedido; a soneca seguinte volta a dormir o prazo inteiro.
-    sinal.inicioDoTick();
+
+    sign.inicioDoTick();
     const abort2 = new AbortController();
-    const segunda = dormir(SONECA_LONGA_MS, abort2.signal);
-    await vi.advanceTimersByTimeAsync(SONECA_LONGA_MS - 1);
+    const second = sleep(SONECA_LONG_MS, abort2.signal);
+    await vi.advanceTimersByTimeAsync(SONECA_LONG_MS - 1);
     expect(soneca).toBe('pendente');
     await vi.advanceTimersByTimeAsync(1);
-    await segunda;
+    await second;
     expect(soneca).toBe('prazo');
   });
 
-  it('dois acordes seguidos valem UMA soneca cortada — o sinal não acumula', async () => {
+  it('two chords in a row are worth ONE cut nap — the signal does not accumulate', async () => {
     const abort = new AbortController();
-    const espera = dormir(SONECA_LONGA_MS, abort.signal);
+    const wait = sleep(SONECA_LONG_MS, abort.signal);
     await vi.advanceTimersByTimeAsync(1_000);
 
-    sinal.acordar();
-    sinal.acordar();
+    sign.acordar();
+    sign.acordar();
     await vi.advanceTimersByTimeAsync(0);
-    await espera;
+    await wait;
     expect(soneca).toBe('trabalho');
 
-    // O segundo acordar foi absorvido: em vez de cortar a soneca de novo, o
-    // próximo tick (inicioDoTick) devolve o ritmo normal.
-    sinal.inicioDoTick();
-    const proxima = dormir(SONECA_LONGA_MS, new AbortController().signal);
+
+
+    sign.inicioDoTick();
+    const next = sleep(SONECA_LONG_MS, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(soneca, 'a segunda soneca foi cortada por um acordar já pago').toBe('pendente');
-    await vi.advanceTimersByTimeAsync(SONECA_LONGA_MS - 1_000);
-    await proxima;
+    await vi.advanceTimersByTimeAsync(SONECA_LONG_MS - 1_000);
+    await next;
     expect(soneca).toBe('prazo');
   });
 
-  it('dez acordes durante a mesma soneca continuam sendo UMA', async () => {
+  it('ten chords during the same nap are still ONE', async () => {
     const abort = new AbortController();
-    const espera = dormir(SONECA_LONGA_MS, abort.signal);
+    const wait = sleep(SONECA_LONG_MS, abort.signal);
     await vi.advanceTimersByTimeAsync(500);
 
-    for (let i = 0; i < 10; i += 1) sinal.acordar();
+    for (let i = 0; i < 10; i += 1) sign.acordar();
     await vi.advanceTimersByTimeAsync(0);
-    await espera;
+    await wait;
     expect(soneca).toBe('trabalho');
 
-    sinal.inicioDoTick();
-    const seguinte = new AbortController();
-    const proxima = dormir(SONECA_LONGA_MS, seguinte.signal);
+    sign.inicioDoTick();
+    const nextLocal = new AbortController();
+    const next = sleep(SONECA_LONG_MS, nextLocal.signal);
     await vi.advanceTimersByTimeAsync(1);
     expect(soneca).toBe('pendente');
 
-    seguinte.abort();
-    await proxima;
+    nextLocal.abort();
+    await next;
     expect(soneca).toBe('abortado');
   });
 });
 
-describe('abortar — o desligamento não pode ser engolido', () => {
-  it('abortar corta a soneca na hora e resolve "abortado" (nunca rejeita)', async () => {
+describe('abort — shutdown cannot be swallowed', () => {
+  it('aborting cuts the nap immediately and decides "aborted" (never rejects)', async () => {
     const abort = new AbortController();
-    const espera = dormir(SONECA_LONGA_MS, abort.signal);
+    const wait = sleep(SONECA_LONG_MS, abort.signal);
 
     await vi.advanceTimersByTimeAsync(1_000);
     abort.abort();
-    await espera;
+    await wait;
 
     expect(soneca).toBe('abortado');
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('sinal já abortado não agenda timer nenhum', async () => {
+  it('signal already aborted does not schedule any timer', async () => {
     const abort = new AbortController();
     abort.abort();
 
-    await sinal.dormir(SONECA_LONGA_MS, abort.signal);
+    await sign.dormir(SONECA_LONG_MS, abort.signal);
 
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('acordar NÃO deixa listener de abort pendurado — um laço de dias não pode vazar', async () => {
+  it('waking DOES NOT leave abort listener hanging — a loop of days cannot leak', async () => {
     const abort = new AbortController();
-    const remover = vi.spyOn(abort.signal, 'removeEventListener');
-    const espera = dormir(SONECA_LONGA_MS, abort.signal);
+    const remove = vi.spyOn(abort.signal, 'removeEventListener');
+    const wait = sleep(SONECA_LONG_MS, abort.signal);
     await vi.advanceTimersByTimeAsync(1);
 
-    sinal.acordar();
+    sign.acordar();
     await vi.advanceTimersByTimeAsync(0);
-    await espera;
+    await wait;
 
-    expect(remover).toHaveBeenCalledWith('abort', expect.any(Function));
+    expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
     expect(vi.getTimerCount()).toBe(0);
   });
 });

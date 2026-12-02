@@ -9,27 +9,23 @@ import { Button } from "@/components/ui/button";
 import { signInWithGoogle } from "@/app/actions/auth/signInWithGoogle";
 import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
 
-/** O botão "Entrar com Google" — o mesmo no login e no cadastro. */
-export function EntrarComGoogle({ next, convite }: { next?: string; convite?: string }) {
+export function EntrarComGoogle({ next, convite: invitation }: { next?: string; convite?: string }) {
   const t = useT();
-  const idioma = useIdioma();
-  const { pendente: isPending, semResposta, enviar } = useEnvioComTeto();
-  const [erro, setErro] = useState<string | null>(null);
-  // O navegador ainda está trocando de página: o botão não volta a ser clicável.
-  const [saindo, setSaindo] = useState(false);
+  const language = useIdioma();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
+  const [errorLocal, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
 
   const onClick = () => {
-    setErro(null);
-    // O idioma desta tela e o fuso do navegador vão junto: se a volta for um
-    // primeiro acesso, a empresa nasce com eles (`lib/auth/perfil-da-empresa-nova.ts`).
-    void enviar(() => signInWithGoogle({ next, convite, idioma, fuso: fusoDoNavegador() }), (res) => {
+    setError(null);
+    void send(() => signInWithGoogle({ next, convite: invitation, idioma: language, fuso: fusoDoNavegador() }), (res) => {
       if (res.ok) {
-        setSaindo(true);
+        setLeaving(true);
         window.location.assign(res.url);
         return;
       }
 
-      setErro(
+      setError(
         res.error === "google_indisponivel"
           ? t(
               "Google isn't enabled on this installation. Sign in with email and password, or ask your admin to enable it.",
@@ -46,23 +42,23 @@ export function EntrarComGoogle({ next, convite }: { next?: string; convite?: st
         <span className="text-xs uppercase tracking-wide text-muted-foreground">{t("or")}</span>
         <span className="h-px flex-1 bg-border" />
       </div>
-      {erro && (
+      {errorLocal && (
         <div
           className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
           role="alert"
         >
-          {erro}
+          {errorLocal}
         </div>
       )}
-      {semResposta && <AvisoSemResposta />}
+      {withoutResponse && <AvisoSemResposta />}
       <Button
         type="button"
         variant="outline"
         className="w-full"
-        disabled={isPending || saindo}
+        disabled={isPending || leaving}
         onClick={onClick}
       >
-        {isPending || saindo ? t("Opening Google...") : t("Sign in with Google")}
+        {isPending || leaving ? t("Opening Google...") : t("Sign in with Google")}
       </Button>
     </div>
   );

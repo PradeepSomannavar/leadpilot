@@ -1,36 +1,36 @@
-# Lote 12 · G2 — sabotagens com previsão escrita antes de rodar
+# Lot 12 · G2 — sabotages with prediction written before running
 
-SHA medido: ver `git log -1` do commit que traz este arquivo. Árvore limpa
-(`git status --porcelain` vazio) antes de cada sabotagem e depois de cada
-reversão — conferido nas 19 rodadas.
+Measured SHA: see `git log -1` of the commit that brings this file. clean tree
+(`git status --porcelain` empty) before each sabotage and after each
+reversal — given in the 19 rounds.
 
-**Base verde**, 13 arquivos que tocam os módulos do grupo (os 6 alterados, mais
-os 4 que importam `CRMSidePanel`/`useUpdateContact`/`crm-summary` e os 3 guardas
-de i18n, porque um dos consertos troca uma chave de tradução):
+**Green base**, 13 files that touch the group's modules (the 6 changed, plus
+the 4 that matter `CRMSidePanel`/`useUpdateContact`/`crm-summary` and the 3 guards
+from i18n, because one of the fixes changes a translation key):
 
 ```
  Test Files  13 passed (13)
       Tests  75 passed (75)
 ```
 
-A previsão de cada linha foi escrita ANTES da rodada. A coluna "medido" é o
-rodapé do vitest, que é a autoridade; os nomes vieram das linhas `FAIL`.
+The prediction for each line was written BEFORE the round. The "measured" column is the
+footer of vitest, which is the authority; the names came from the lines `FAIL`.
 
 | # | PR | mecanismo sabotado | previsto | medido | bate |
 |---|---|---|---|---|---|
-| S1 | 909 | rótulo do botão volta a `t("Lead")` | 1/6 | `1 failed \| 5 passed (6)` | sim |
-| S2 | 909 | o clique deixa de abrir o diálogo (`onClick={() => {}}`) | 1/6 | `1 failed \| 5 passed (6)` | sim |
-| **S2c** | 909 | **CONTROLE** — a MESMA sabotagem S2 sobre o estado da integração (produto e teste restaurados de `origin/integracao/triagem-15set-l12`) | **0/6** | `6 passed (6)` | sim |
+| S1 | 909 | button label returns to `t("Lead")` | 1/6 | `1 failed \| 5 passed (6)` | yes |
+| S2 | 909 | the click stops opening the dialog (`onClick={() => {}}`) | 1/6 | `1 failed \| 5 passed (6)` | yes |
+| **S2c** | 909 | **CONTROL** — SAME S2 sabotage on integration status (product and test restored from `origin/integracao/triagem-15set-l12`) | **0/6** | `6 passed (6)` | yes |
 | S3 | 944 | `crm_pipelines!inner(` → `crm_pipelines(` | 1/2 | `1 failed \| 1 passed (2)` | sim |
 | S4 | 944 | embed `crm_stages(name)` fora do `select` | 1/2 | `1 failed \| 1 passed (2)` | sim |
-| S5 | 944 | `.eq` do funil arquivado movido para DEPOIS do `.limit(3)` | 1/2 | `1 failed \| 1 passed (2)` | sim |
+| S5 | 944 | `.eq` of archived pipeline moved AFTER `.limit(3)` | 1/2 | `1 failed \| 1 passed (2)` | yes |
 | S6 | 944 | `line-clamp-2` volta a `truncate` | 1/5 | `1 failed \| 4 passed (5)` | sim |
 | S6b | 944 | `title={ondeEstaOLead(...)}` removido dos dois pontos | 1/5 | `1 failed \| 4 passed (5)` | sim |
-| S7 | 944 | a tela crava "Ganho"/"Perdido" em vez de ler o funil | 1/5 | `1 failed \| 4 passed (5)` | sim |
-| S8 | 944 | `vocabulary` fora do embed da rota | 1/2 | `1 failed \| 1 passed (2)` | sim |
-| S9 | 946 | filtro do chip volta a `!tags.includes(v)` (sem normalizar) | 2/4 | `2 failed \| 2 passed (4)` | sim |
+| S7 | 944 | the screen says "Won"/"Lost" instead of reading the pipeline | 1/5 | `1 failed \| 4 passed (5)` | yes |
+| S8 | 944 | `vocabulary` outside route embed | 1/2 | `1 failed \| 1 passed (2)` | yes |
+| S9 | 946 | chip filter returns to `!tags.includes(v)` (without normalizing) | 2/4 | `2 failed \| 2 passed (4)` | yes |
 | S10 | 946 | dedupe do `add()` volta a `tags.includes(tag)` | 1/4 | `1 failed \| 3 passed (4)` | sim |
-| S11 | 946 | a rota para de normalizar o que devolve | 1/6 | `1 failed \| 5 passed (6)` | sim |
+| S11 | 946 | the route stops normalizing what it returns | 1/6 | `1 failed \| 5 passed (6)` | yes |
 | S12 | 946 | URL do hook → `/api/v1/conversation-tags` | 1/4 | `1 failed \| 3 passed (4)` | sim |
 | S13 | 946 | `.order("updated_at", { ascending: false })` removido | 1/6 | `1 failed \| 5 passed (6)` | sim |
 | S14 | 946 | `.limit(CONTATOS_LIDOS)` removido | 1/6 | `1 failed \| 5 passed (6)` | sim |
@@ -38,28 +38,28 @@ rodapé do vitest, que é a autoridade; os nomes vieram das linhas `FAIL`.
 | S16 | 946 | volta a mandar `error.message` do Postgres ao navegador | 1/6 | `1 failed \| 5 passed (6)` | sim |
 | S17 | 946 | `invalidateQueries(["contact-tag-vocabulary"])` removido | 1/2 | `1 failed \| 1 passed (2)` | sim |
 
-**18 previsões de linha, 18 exatas.** Uma ressalva sobre o meu próprio resumo: a
-soma que escrevi na folha de previsão dizia 20 casos vermelhos no total, e o
-medido é 19 — erro de aritmética meu ao somar a coluna, não divergência de
-nenhuma linha.
+**18 line predictions, 18 exact.** One caveat about my own summary: the
+sum I wrote on the forecast sheet said 20 red cases in total, and the
+measured is 19 — my arithmetic error when adding the column, not divergence of
+no lines.
 
 ## O que o S2c comprova
 
-A revisão afirmou que o teste do #909 guardava o RÓTULO e não o PONTO DE USO, e
-que trocar o `onClick` por um no-op não reprovaria nada no repositório inteiro.
-Isso foi MEDIDO aqui, e é verdade: no estado da integração a sabotagem deixa os
-6 casos verdes. Com o caso novo — que clica no botão e espera o diálogo — a mesma
-sabotagem produz 1 vermelho (S2). O buraco existia e está fechado.
+The review stated that the #909 test saved the LABEL and not the POINT OF USE, and
+that changing `onClick` to a no-op would not fail anything in the entire repository.
+This was MEASURED here, and it is true: in the state of integration, sabotage leaves
+6 green cases. With the new case — which clicks the button and waits for the dialog — the same
+sabotage produces 1 red (S2). The hole existed and is closed.
 
-O caso novo só é possível porque o mock de `useDefaultPipeline` passou a devolver
-um funil de verdade: com `data: null` o `<NewLeadDialog>` nunca entra na árvore,
-então um teste que clicasse não teria o que encontrar.
+The new case is only possible because `useDefaultPipeline`'s mock started returning
+a real pipeline: with `data: null` the `<NewLeadDialog>` never enters the tree,
+so a test that clicked would have nothing to find.
 
-## Sabotagens que a revisão previu como inócuas e agora mordem
+## Sabotages that the review predicted as harmless and now bite
 
-- **S12** (URL do hook): a revisão previu "0 casos vermelhos em toda a suíte, e
-  `typecheck` e `eslint` também passam". Com a asserção nova sobre o argumento do
-  `get`, dá 1 vermelho.
-- **S3** (`!inner`): o dublê resolve `crm_pipelines.is_archived` por caminho
-  dentro da linha, com ou sem `!inner`. Quem reprova agora é a espionagem da
-  string do `select`.
+- **S12** (hook URL): The review predicted "0 red cases across the entire suite, and
+`typecheck` and `eslint` also pass". With the new assertion about the argument from
+`get`, gives 1 red.
+- **S3** (`!inner`): the stuntman solves `crm_pipelines.is_archived` by path
+inside the line, with or without `!inner`. Who disapproves now is the espionage of the
+`select` string.

@@ -1,9 +1,9 @@
 /** As capacidades do catálogo que o MOTOR do agente nunca monta num turno. */
 
 export interface FerramentaDoHarness {
-  /** `name` da capacidade em `lib/mcp/tools/catalogo/`. */
+
   id: string;
-  /** Por que o modelo não pode ter uma tool para isso — texto que vai à TELA. */
+
   motivo: string;
 }
 
@@ -25,20 +25,17 @@ export const FERRAMENTAS_DO_HARNESS: ReadonlyArray<FerramentaDoHarness> = [
   },
 ];
 
-/** Os ids, para quem só precisa recusar. */
+
 export const IDS_DO_HARNESS: ReadonlySet<string> = new Set(
   FERRAMENTAS_DO_HARNESS.map((f) => f.id),
 );
 
-/** O motivo que a tela mostra, ou `null` quando a capacidade é oferecível. */
+
 export function motivoDoHarness(id: string): string | null {
   return FERRAMENTAS_DO_HARNESS.find((f) => f.id === id)?.motivo ?? null;
 }
 
-/**
- * Capacidades do catálogo que a ferramenta NATIVA do agente já cobre no
- * atendimento — duas ferramentas para a mesma coisa no mesmo turno são peso …
- */
+
 export const COBERTA_PELA_NATIVA: Readonly<Record<string, { nativa: string; nota: string }>> = {
   crm_search_knowledge: {
     nativa: 'search_knowledge',

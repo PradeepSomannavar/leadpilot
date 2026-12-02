@@ -70,7 +70,7 @@ it.each([
     recorded: "Attendance recorded by the team: Aug 30, 2026, 13:45",
   },
 ])(
-  "datas em $locale usam $time_zone, inclusive o dia final e o registro",
+  "dates in $locale use $time_zone, including end day and record",
   async ({ locale, time_zone, interval, recorded }) => {
     api.get.mockResolvedValue({
       data: {
@@ -82,7 +82,7 @@ it.each([
       },
     });
     await open(locale);
-    // Calendário e relógio esperados são literais, sem usar o formatter como oráculo.
+
     expect(screen.getByTestId("compromisso-horario").textContent?.replace(/\s+/g, " ")).toBe(
       interval,
     );
@@ -91,7 +91,7 @@ it.each([
     expect(api.delete).not.toHaveBeenCalled();
   },
 );
-it("polling atualiza dados mas bloqueia rascunho iniciado na revisão anterior", async () => {
+it("polling updates data but blocks draft started in previous revision", async () => {
   const reason = await open();
   fireEvent.change(reason, { target: { value: "Não poderei atender" } });
   act(() => client.setQueryData(["agenda", "detalhe", "appointment"], { ...initial, revision: 2 }));
@@ -112,7 +112,7 @@ it("polling atualiza dados mas bloqueia rascunho iniciado na revisão anterior",
     }),
   );
 });
-it("CAS recusado mantém decisão bloqueada após refetch até revisão explícita", async () => {
+it("CAS refused keeps decision blocked after refetch until explicit review", async () => {
   const reason = await open();
   fireEvent.change(reason, { target: { value: "Rascunho antigo" } });
   api.get.mockResolvedValue({ data: { ...initial, revision: 2 } });
@@ -131,7 +131,7 @@ it("CAS recusado mantém decisão bloqueada após refetch até revisão explíci
   expect(api.delete).toHaveBeenCalledOnce();
   expect(api.delete.mock.calls[0]?.[1]).toMatchObject({ revision: 1 });
 });
-it("resultado assíncrono sem mudança de revisão conserva intenção válida", async () => {
+it("asynchronous result without revision change preserves valid intent", async () => {
   const reason = await open();
   fireEvent.change(reason, { target: { value: "Decisão atual" } });
   act(() =>

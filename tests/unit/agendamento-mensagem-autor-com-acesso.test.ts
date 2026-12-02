@@ -10,16 +10,16 @@ import {
   type AgendamentoDaLista,
 } from "@/lib/agendamento-mensagem/lista";
 
-function adminCom(vinculo: { role: string } | null, erro: { message: string } | null = null) {
-  const filtros: string[] = [];
-  const consulta = {
-    select: () => consulta,
-    eq: (c: string, v: string) => (filtros.push(`${c}=${v}`), consulta),
-    is: (c: string, v: null) => (filtros.push(`${c} is ${String(v)}`), consulta),
-    maybeSingle: async () => ({ data: vinculo, error: erro }),
+function adminWith(bond: { role: string } | null, error: { message: string } | null = null) {
+  const filters: string[] = [];
+  const query = {
+    select: () => query,
+    eq: (c: string, v: string) => (filters.push(`${c}=${v}`), query),
+    is: (c: string, v: null) => (filters.push(`${c} is ${String(v)}`), query),
+    maybeSingle: async () => ({ data: bond, error: error }),
   };
-  const admin = { from: (t: string) => (filtros.push(`from ${t}`), consulta) };
-  return { admin: admin as unknown as SupabaseClient, filtros };
+  const admin = { from: (t: string) => (filters.push(`from ${t}`), query) };
+  return { admin: admin as unknown as SupabaseClient, filtros: filters };
 }
 
 const AG: AgendamentoParaEnvio = {
@@ -32,42 +32,42 @@ const AG: AgendamentoParaEnvio = {
 };
 
 describe("autorAindaTemAcesso", () => {
-  it("pede o vínculo ATIVO desta pessoa nesta organização", async () => {
-    const { admin, filtros } = adminCom({ role: "agent" });
+  it("asks for this person's ACTIVE membership in this organization", async () => {
+    const { admin, filtros: filters } = adminWith({ role: "agent" });
     await autorAindaTemAcesso(admin, AG);
-    expect(filtros).toEqual(["from user_organizations", "organization_id=org-1", "user_id=u-1", "revoked_at is null"]);
+    expect(filters).toEqual(["from user_organizations", "organization_id=org-1", "user_id=u-1", "revoked_at is null"]);
   });
 
-  it("atendente, gestor e admin seguem enviando", async () => {
+  it("attendant, manager and admin continue sending", async () => {
     for (const role of ["agent", "manager", "admin"]) {
-      expect(await autorAindaTemAcesso(adminCom({ role }).admin, AG)).toBe(true);
+      expect(await autorAindaTemAcesso(adminWith({ role }).admin, AG)).toBe(true);
     }
   });
 
-  it("sem vínculo ativo (saiu da empresa) ou só leitura, não envia", async () => {
-    expect(await autorAindaTemAcesso(adminCom(null).admin, AG)).toBe(false);
-    expect(await autorAindaTemAcesso(adminCom({ role: "viewer" }).admin, AG)).toBe(false);
+  it("without active employment (left the company) or read-only, does not send", async () => {
+    expect(await autorAindaTemAcesso(adminWith(null).admin, AG)).toBe(false);
+    expect(await autorAindaTemAcesso(adminWith({ role: "viewer" }).admin, AG)).toBe(false);
   });
 
-  it("conta apagada (created_by nulo) não envia", async () => {
-    expect(await autorAindaTemAcesso(adminCom({ role: "admin" }).admin, { ...AG, created_by_user_id: null })).toBe(false);
+  it("deleted account (null created_by) does not send", async () => {
+    expect(await autorAindaTemAcesso(adminWith({ role: "admin" }).admin, { ...AG, created_by_user_id: null })).toBe(false);
   });
 
-  it("leitura que falhou não vira 'tem acesso' — lança e a rodada tenta de novo", async () => {
-    await expect(autorAindaTemAcesso(adminCom(null, { message: "boom" }).admin, AG)).rejects.toThrow("leitura_do_vinculo_falhou");
+  it("failed reading does not become 'has access' — launches and the round tries again", async () => {
+    await expect(autorAindaTemAcesso(adminWith(null, { message: "boom" }).admin, AG)).rejects.toThrow("leitura_do_vinculo_falhou");
   });
 });
 
-type LinhaCrua = AgendamentoDaLista & { organization_id: string; created_by_user_id: string | null };
+type RowCrua = AgendamentoDaLista & { organization_id: string; created_by_user_id: string | null };
 
-const OUTRO_ATENDENTE = "u-outro";
-const GESTOR = "u-gestor";
+const OTHER_ATTENDANT = "u-outro";
+const MANAGER = "u-gestor";
 
-const ENVIO_DO_GESTOR: LinhaCrua = {
+const SEND_OF_MANAGER: RowCrua = {
   id: "ag-do-gestor",
   organization_id: "org-1",
   conversation_id: "conv-do-gestor",
-  created_by_user_id: GESTOR,
+  created_by_user_id: MANAGER,
   contact_id: "contato-1",
   title: null,
   body: "oi do gestor",
@@ -80,142 +80,142 @@ const ENVIO_DO_GESTOR: LinhaCrua = {
   contato: { name: "Ana", phone_number: "5511999990000" },
 };
 
-/** O envio do COLEGA, numa conversa que o gestor enxerga (equipe/setor). */
-const ENVIO_DO_OUTRO: LinhaCrua = {
-  ...ENVIO_DO_GESTOR,
+
+const SEND_OF_OTHER: RowCrua = {
+  ...SEND_OF_MANAGER,
   id: "ag-do-outro",
   conversation_id: "conv-do-outro-atendente",
-  created_by_user_id: OUTRO_ATENDENTE,
+  created_by_user_id: OTHER_ATTENDANT,
   body: "oi do colega",
   scheduled_at: "2026-11-14T13:00:00.000Z",
   contato: { name: "Bruno", phone_number: "5511988887777" },
 };
 
-/** A conversa de OUTRA equipe: a RLS não entrega, e a linha não pode vazar. */
-const ENVIO_FORA_DO_ESCOPO: LinhaCrua = {
-  ...ENVIO_DO_GESTOR,
+
+const SEND_OUT_OF_SCOPE: RowCrua = {
+  ...SEND_OF_MANAGER,
   id: "ag-fora",
   conversation_id: "conv-de-outra-equipe",
-  created_by_user_id: OUTRO_ATENDENTE,
+  created_by_user_id: OTHER_ATTENDANT,
   body: "oi de outra equipe",
   scheduled_at: "2026-11-14T14:00:00.000Z",
 };
 
-function sessaoComRls(linhas: LinhaCrua[], visiveis: Set<string>) {
-  const pedidos: string[] = [];
+function sessionWithRls(rows: RowCrua[], visible: Set<string>) {
+  const orders: string[] = [];
   let org: string | null = null;
-  let autor: string | null = null;
-  let janela: [number, number] = [0, Number.MAX_SAFE_INTEGER];
-  // A direção pedida em `order(...)` vale no dublê: sem isso, o teste não vê a
-  // regressão para a ordem ascendente.
+  let author: string | null = null;
+  let window: [number, number] = [0, Number.MAX_SAFE_INTEGER];
+
+
   let descendente = false;
 
-  /** A policy: organização da sessão + conversa visível. Nada de autor aqui. */
-  const escopo = () => linhas.filter((l) => l.organization_id === org && visiveis.has(l.conversation_id));
-  const respondidas = () => {
-    const base = escopo().filter((l) => autor === null || l.created_by_user_id === autor);
-    const sinal = descendente ? -1 : 1;
+
+  const scope = () => rows.filter((l) => l.organization_id === org && visible.has(l.conversation_id));
+  const answered = () => {
+    const base = scope().filter((l) => author === null || l.created_by_user_id === author);
+    const sign = descendente ? -1 : 1;
     const ordenadas = [...base].sort(
-      (a, b) => sinal * (a.scheduled_at.localeCompare(b.scheduled_at) || a.id.localeCompare(b.id)),
+      (a, b) => sign * (a.scheduled_at.localeCompare(b.scheduled_at) || a.id.localeCompare(b.id)),
     );
-    return { data: ordenadas.slice(janela[0], janela[1] + 1), error: null, count: base.length };
+    return { data: ordenadas.slice(window[0], window[1] + 1), error: null, count: base.length };
   };
 
-  const consulta = {
-    select: (_colunas: string, opcoes?: { count?: string }) => {
-      pedidos.push(`select count=${opcoes?.count ?? "sem"}`);
-      return consulta;
+  const query = {
+    select: (columns: string, options?: { count?: string }) => {
+      orders.push(`select count=${options?.count ?? "sem"}`);
+      return query;
     },
-    eq: (coluna: string, valor: string) => {
-      if (coluna === "organization_id") org = valor;
-      if (coluna === "created_by_user_id") autor = valor;
-      pedidos.push(`${coluna}=${valor}`);
-      return consulta;
+    eq: (column: string, value: string) => {
+      if (column === "organization_id") org = value;
+      if (column === "created_by_user_id") author = value;
+      orders.push(`${column}=${value}`);
+      return query;
     },
-    order: (coluna: string, opcoes?: { ascending?: boolean }) => {
-      if (coluna === "scheduled_at") descendente = opcoes?.ascending === false;
-      pedidos.push(`order ${coluna} ${opcoes?.ascending === false ? "desc" : "asc"}`);
-      return consulta;
+    order: (column: string, options?: { ascending?: boolean }) => {
+      if (column === "scheduled_at") descendente = options?.ascending === false;
+      orders.push(`order ${column} ${options?.ascending === false ? "desc" : "asc"}`);
+      return query;
     },
-    range: (inicio: number, fim: number) => {
-      janela = [inicio, fim];
-      pedidos.push(`range ${inicio}..${fim}`);
-      return Promise.resolve(respondidas());
+    range: (start: number, end: number) => {
+      window = [start, end];
+      orders.push(`range ${start}..${end}`);
+      return Promise.resolve(answered());
     },
   };
-  const sessao = { from: (tabela: string) => (pedidos.push(`from ${tabela}`), consulta) };
-  return { sessao: sessao as unknown as SupabaseClient, pedidos };
+  const session = { from: (table: string) => (orders.push(`from ${table}`), query) };
+  return { sessao: session as unknown as SupabaseClient, pedidos: orders };
 }
 
-const VISIVEIS_DO_GESTOR = new Set(["conv-do-gestor", "conv-do-outro-atendente"]);
+const VISIBLE_OF_MANAGER = new Set(["conv-do-gestor", "conv-do-outro-atendente"]);
 
-describe("listarAgendamentosVisiveis — o 'Exibir todos' cruza a empresa pela conversa", () => {
-  it("o gestor vê o envio que OUTRO atendente agendou numa conversa da equipe", async () => {
-    const { sessao } = sessaoComRls([ENVIO_DO_GESTOR, ENVIO_DO_OUTRO], VISIVEIS_DO_GESTOR);
-    const { linhas } = await listarAgendamentosVisiveis(sessao, {
+describe("listVisible Schedules — 'Show all' crosses the company through the conversation", () => {
+  it("the manager sees the shipment that ANOTHER attendant scheduled in a team conversation", async () => {
+    const { sessao: session } = sessionWithRls([SEND_OF_MANAGER, SEND_OF_OTHER], VISIBLE_OF_MANAGER);
+    const { linhas: rows } = await listarAgendamentosVisiveis(session, {
       organizationId: "org-1",
       limite: LIMITE_PADRAO,
       deslocamento: 0,
     });
-    expect(linhas.map((l) => l.id)).toContain("ag-do-outro");
-    expect(linhas.map((l) => l.id)).toContain("ag-do-gestor");
-    // A linha do colega tem outro autor: só entrou porque o escopo é a conversa.
-    expect(linhas.find((l) => l.id === "ag-do-outro")?.contato?.name).toBe("Bruno");
+    expect(rows.map((l) => l.id)).toContain("ag-do-outro");
+    expect(rows.map((l) => l.id)).toContain("ag-do-gestor");
+
+    expect(rows.find((l) => l.id === "ag-do-outro")?.contato?.name).toBe("Bruno");
   });
 
-  it("a conversa fora do escopo do gestor NÃO aparece — nem a linha, nem na contagem", async () => {
-    const { sessao } = sessaoComRls(
-      [ENVIO_DO_GESTOR, ENVIO_DO_OUTRO, ENVIO_FORA_DO_ESCOPO],
-      VISIVEIS_DO_GESTOR,
+  it("the conversation outside the manager's scope DOES NOT appear — neither on the line nor in the count", async () => {
+    const { sessao: session } = sessionWithRls(
+      [SEND_OF_MANAGER, SEND_OF_OTHER, SEND_OUT_OF_SCOPE],
+      VISIBLE_OF_MANAGER,
     );
-    const { linhas, total } = await listarAgendamentosVisiveis(sessao, {
+    const { linhas: rows, total } = await listarAgendamentosVisiveis(session, {
       organizationId: "org-1",
       limite: LIMITE_PADRAO,
       deslocamento: 0,
     });
-    expect(linhas.map((l) => l.id)).not.toContain("ag-fora");
+    expect(rows.map((l) => l.id)).not.toContain("ag-fora");
     expect(total).toBe(2);
   });
 
-  it("não filtra por autor: é a RLS da conversa que decide, não o `created_by_user_id`", async () => {
-    const { sessao, pedidos } = sessaoComRls([ENVIO_DO_GESTOR, ENVIO_DO_OUTRO], VISIVEIS_DO_GESTOR);
-    await listarAgendamentosVisiveis(sessao, { organizationId: "org-1", limite: LIMITE_PADRAO, deslocamento: 0 });
-    expect(pedidos.some((p) => p.startsWith("created_by_user_id="))).toBe(false);
+  it("does not filter by author: it is the RLS of the conversation that decides, not the `created_by_user_id`", async () => {
+    const { sessao: session, pedidos: orders } = sessionWithRls([SEND_OF_MANAGER, SEND_OF_OTHER], VISIBLE_OF_MANAGER);
+    await listarAgendamentosVisiveis(session, { organizationId: "org-1", limite: LIMITE_PADRAO, deslocamento: 0 });
+    expect(orders.some((p) => p.startsWith("created_by_user_id="))).toBe(false);
   });
 
-  it("pagina com limite explícito e conta o total ANTES de cortar a página", async () => {
-    const { sessao, pedidos } = sessaoComRls([ENVIO_DO_GESTOR, ENVIO_DO_OUTRO], VISIVEIS_DO_GESTOR);
-    const primeira = await listarAgendamentosVisiveis(sessao, { organizationId: "org-1", limite: 1, deslocamento: 0 });
-    expect(pedidos).toContain("range 0..0");
-    expect(pedidos).toContain("select count=exact");
-    expect(primeira.total).toBe(2);
-    // O mais recente/futuro primeiro, como na lista da conversa: em ordem
-    // ascendente, o histórico resolvido enchia a página 1 e escondia o pendente.
-    expect(pedidos).toContain("order scheduled_at desc");
-    expect(primeira.linhas.map((l) => l.id)).toEqual(["ag-do-outro"]);
+  it("page with explicit limit and counts the total BEFORE cutting the page", async () => {
+    const { sessao: session, pedidos: orders } = sessionWithRls([SEND_OF_MANAGER, SEND_OF_OTHER], VISIBLE_OF_MANAGER);
+    const first = await listarAgendamentosVisiveis(session, { organizationId: "org-1", limite: 1, deslocamento: 0 });
+    expect(orders).toContain("range 0..0");
+    expect(orders).toContain("select count=exact");
+    expect(first.total).toBe(2);
 
-    const segunda = await listarAgendamentosVisiveis(sessao, { organizationId: "org-1", limite: 1, deslocamento: 1 });
-    expect(pedidos).toContain("range 1..1");
-    expect(segunda.linhas.map((l) => l.id)).toEqual(["ag-do-gestor"]);
-    expect(temMaisPagina(1, segunda.linhas.length, segunda.total, 1)).toBe(false);
+
+    expect(orders).toContain("order scheduled_at desc");
+    expect(first.linhas.map((l) => l.id)).toEqual(["ag-do-outro"]);
+
+    const second = await listarAgendamentosVisiveis(session, { organizationId: "org-1", limite: 1, deslocamento: 1 });
+    expect(orders).toContain("range 1..1");
+    expect(second.linhas.map((l) => l.id)).toEqual(["ag-do-gestor"]);
+    expect(temMaisPagina(1, second.linhas.length, second.total, 1)).toBe(false);
   });
 });
 
-describe("paginaDaConsulta — o teto do limite é do servidor", () => {
-  const params = (q: Record<string, string>) => ({ get: (nome: string) => q[nome] ?? null });
+describe("pageDaConsulta — the limit ceiling is up to the server", () => {
+  const params = (q: Record<string, string>) => ({ get: (name: string) => q[name] ?? null });
 
-  it("vale o padrão quando o pedido não traz limite", () => {
+  it("The standard applies when the order does not have a limit", () => {
     expect(paginaDaConsulta(params({}))).toEqual({ limite: LIMITE_PADRAO, deslocamento: 0 });
   });
 
-  it("o limite não passa do teto, e lixo/zero/negativo cai no padrão", () => {
+  it("the limit does not go beyond the ceiling, and garbage/zero/negative falls into the pattern", () => {
     expect(paginaDaConsulta(params({ limit: "999" })).limite).toBe(LIMITE_MAXIMO);
     expect(paginaDaConsulta(params({ limit: "0" })).limite).toBe(LIMITE_PADRAO);
     expect(paginaDaConsulta(params({ limit: "-3" })).limite).toBe(LIMITE_PADRAO);
     expect(paginaDaConsulta(params({ limit: "abc" })).limite).toBe(LIMITE_PADRAO);
   });
 
-  it("offset negativo vira 0 e offset válido passa", () => {
+  it("negative offset becomes 0 and valid offset passes", () => {
     expect(paginaDaConsulta(params({ offset: "-7" })).deslocamento).toBe(0);
     expect(paginaDaConsulta(params({ offset: "7" })).deslocamento).toBe(7);
   });

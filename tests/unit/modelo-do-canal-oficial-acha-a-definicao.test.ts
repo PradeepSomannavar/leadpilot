@@ -3,23 +3,23 @@ import { describe, expect, it } from "vitest";
 import { linhaDoEspelho } from "@/lib/channels/linha-do-espelho";
 
 const ORG = "org-1";
-const OFICIAL = "sessao-oficial";
-const PARCEIRO = "sessao-parceiro";
+const OFFICIAL = "sessao-oficial";
+const PARTNER = "sessao-parceiro";
 const WABA = "waba-oficial";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-/** Supabase mínimo que APLICA os filtros `eq`/`is`, com uma tabela por nome. */
-function banco(tabelas: Record<string, Linha[]>) {
+
+function database(tables: Record<string, Row[]>) {
   return {
-    from: (tabela: string) => {
-      const filtros: Array<(l: Linha) => boolean> = [];
+    from: (table: string) => {
+      const filters: Array<(l: Row) => boolean> = [];
       const q = {
         select: () => q,
-        eq: (col: string, val: unknown) => (filtros.push((l) => l[col] === val), q),
-        is: (col: string, val: null) => (filtros.push((l) => l[col] === val), q),
+        eq: (col: string, val: unknown) => (filters.push((l) => l[col] === val), q),
+        is: (col: string, val: null) => (filters.push((l) => l[col] === val), q),
         maybeSingle: async () => {
-          const achadas = (tabelas[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
+          const achadas = (tables[table] ?? []).filter((l) => filters.every((f) => f(l)));
           if (achadas.length > 1) return { data: null, error: { message: "multiple rows" } };
           return { data: achadas[0] ?? null, error: null };
         },
@@ -29,12 +29,12 @@ function banco(tabelas: Record<string, Linha[]>) {
   } as never;
 }
 
-const sessoes: Linha[] = [
-  { organization_id: ORG, id: OFICIAL, provider: "meta_cloud", meta_waba_id: WABA },
-  { organization_id: ORG, id: PARCEIRO, provider: "datafy", meta_waba_id: null },
+const sessions: Row[] = [
+  { organization_id: ORG, id: OFFICIAL, provider: "meta_cloud", meta_waba_id: WABA },
+  { organization_id: ORG, id: PARTNER, provider: "datafy", meta_waba_id: null },
 ];
 
-const modelo = (over: Linha): Linha => ({
+const template = (over: Row): Row => ({
   organization_id: ORG,
   name: "retomada",
   language: "pt_BR",
@@ -44,58 +44,58 @@ const modelo = (over: Linha): Linha => ({
   ...over,
 });
 
-const buscar = (db: never, channelSessionId: string | null) =>
-  linhaDoEspelho<Linha>(db, "*", { organizationId: ORG, name: "retomada", language: "pt_BR", channelSessionId });
+const search = (db: never, channelSessionId: string | null) =>
+  linhaDoEspelho<Row>(db, "*", { organizationId: ORG, name: "retomada", language: "pt_BR", channelSessionId });
 
-describe("a definição do modelo para uma conexão", () => {
-  it("canal oficial: acha a linha do sync, gravada sem conexão, na WABA da sessão", async () => {
-    const r = await buscar(banco({ channel_sessions: sessoes, meta_templates: [modelo({})] }), OFICIAL);
+describe("defining the model for a connection", () => {
+  it("official channel: find the sync line, recorded without connection, in the session's WABA", async () => {
+    const r = await search(database({ channel_sessions: sessions, meta_templates: [template({})] }), OFFICIAL);
     expect(r.error).toBeNull();
     expect(r.data?.status).toBe("APPROVED");
   });
 
-  it("oficial + parceiro com o mesmo nome: cada conexão acha a SUA linha, sem ambiguidade", async () => {
-    const db = banco({
-      channel_sessions: sessoes,
-      meta_templates: [modelo({}), modelo({ channel_session_id: PARCEIRO, waba_id: "waba-parceiro", status: "PENDING" })],
+  it("official + partner with the same name: each connection finds its own line, without ambiguity", async () => {
+    const db = database({
+      channel_sessions: sessions,
+      meta_templates: [template({}), template({ channel_session_id: PARTNER, waba_id: "waba-parceiro", status: "PENDING" })],
     });
-    expect((await buscar(db, OFICIAL)).data?.channel_session_id).toBeNull();
-    expect((await buscar(db, PARCEIRO)).data?.status).toBe("PENDING");
+    expect((await search(db, OFFICIAL)).data?.channel_session_id).toBeNull();
+    expect((await search(db, PARTNER)).data?.status).toBe("PENDING");
   });
 
-  it("parceiro SEM linha própria nunca herda a definição do canal oficial", async () => {
-    const r = await buscar(banco({ channel_sessions: sessoes, meta_templates: [modelo({})] }), PARCEIRO);
+  it("partner WITHOUT own line never inherits the definition of the official channel", async () => {
+    const r = await search(database({ channel_sessions: sessions, meta_templates: [template({})] }), PARTNER);
     expect(r.data).toBeNull();
   });
 
-  it("linha órfã sem conexão de outra conta (parceiro apagado) não serve ao canal oficial", async () => {
-    const r = await buscar(
-      banco({ channel_sessions: sessoes, meta_templates: [modelo({ waba_id: "waba-parceiro-apagado" })] }),
-      OFICIAL,
+  it("orphan line without connection from another account (partner deleted) does not serve the official channel", async () => {
+    const r = await search(
+      database({ channel_sessions: sessions, meta_templates: [template({ waba_id: "waba-parceiro-apagado" })] }),
+      OFFICIAL,
     );
     expect(r.data).toBeNull();
   });
 
-  it("duas contas oficiais com o mesmo modelo: cada sessão acha a da SUA conta, sem ambiguidade", async () => {
-    const db = banco({
-      channel_sessions: [...sessoes, { organization_id: ORG, id: "sessao-2", provider: "meta_cloud", meta_waba_id: "waba-2" }],
-      meta_templates: [modelo({}), modelo({ waba_id: "waba-2", status: "PAUSED" })],
+  it("two official accounts with the same model: each session matches YOUR account, without ambiguity", async () => {
+    const db = database({
+      channel_sessions: [...sessions, { organization_id: ORG, id: "sessao-2", provider: "meta_cloud", meta_waba_id: "waba-2" }],
+      meta_templates: [template({}), template({ waba_id: "waba-2", status: "PAUSED" })],
     });
-    expect((await buscar(db, OFICIAL)).data?.status).toBe("APPROVED");
-    expect((await buscar(db, "sessao-2")).data?.status).toBe("PAUSED");
+    expect((await search(db, OFFICIAL)).data?.status).toBe("APPROVED");
+    expect((await search(db, "sessao-2")).data?.status).toBe("PAUSED");
   });
 
-  it("linha de OUTRA organização nunca serve — nem a da conexão, nem a sem conexão", async () => {
-    const db = banco({
-      channel_sessions: sessoes,
-      meta_templates: [modelo({ organization_id: "org-2", channel_session_id: OFICIAL }), modelo({ organization_id: "org-2" })],
+  it("ANOTHER organization's line never works - neither the connected one nor the unconnected one", async () => {
+    const db = database({
+      channel_sessions: sessions,
+      meta_templates: [template({ organization_id: "org-2", channel_session_id: OFFICIAL }), template({ organization_id: "org-2" })],
     });
-    expect((await buscar(db, OFICIAL)).data).toBeNull();
-    expect((await buscar(db, null)).data).toBeNull();
+    expect((await search(db, OFFICIAL)).data).toBeNull();
+    expect((await search(db, null)).data).toBeNull();
   });
 
-  it("sem conexão (base anterior à 0144): busca como sempre buscou", async () => {
-    const r = await buscar(banco({ meta_templates: [modelo({})] }), null);
+  it("no connection (base prior to 0144): search as always", async () => {
+    const r = await search(database({ meta_templates: [template({})] }), null);
     expect(r.data?.status).toBe("APPROVED");
   });
 });

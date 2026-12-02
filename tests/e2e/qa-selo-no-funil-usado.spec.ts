@@ -14,7 +14,6 @@ interface Creds {
 }
 const creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
 
-/** Escreve no banco pelo container — é simulação de ESTADO, não de comportamento. */
 function sql(query: string): string {
   return execFileSync(
     "docker",
@@ -31,12 +30,11 @@ async function login(page: Page): Promise<void> {
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
-test.describe("QA — o selo de autoria com o funil já vivido", () => {
-  test("quantos selos o dono vê depois de algumas semanas de uso", async ({ page }) => {
+test.describe("QA — the authorship seal with the already lived funnel", () => {
+  test("how many seals the owner sees after a few weeks of use", async ({ page }) => {
     test.setTimeout(180_000);
     fs.mkdirSync(SAIDA, { recursive: true });
 
-    // Um mês de uso normal: o dono mexeu nas etapas em momentos diferentes.
     sql(`
       update crm_stages s set last_change_actor_kind='user',
              last_change_at = now() - (random()*30 || ' days')::interval
@@ -44,7 +42,6 @@ test.describe("QA — o selo de autoria com o funil já vivido", () => {
        where s.pipeline_id=p.id and p.organization_id=o.id and o.slug='e2e-test-org'
          and s.is_archived=false;
     `);
-    // E o assistente mexeu em UMA, agora há pouco. É esta que precisa saltar.
     sql(`
       update crm_stages s set last_change_actor_kind='ai', last_change_at = now()
         from crm_pipelines p, organizations o
@@ -60,24 +57,23 @@ test.describe("QA — o selo de autoria com o funil já vivido", () => {
     await page.goto(`${APP_URL}/app/settings/tenant/pipelines`);
     await page.waitForLoadState("networkidle");
 
-    const doAgente = page.locator('[data-autoria="ai"]');
-    const doHumano = page.locator('[data-autoria="user"]');
-    const nAgente = await doAgente.count();
-    const nHumano = await doHumano.count();
+    const ofAgent = page.locator('[data-autoria="ai"]');
+    const ofHuman = page.locator('[data-autoria="user"]');
+    const nAgent = await ofAgent.count();
+    const nHuman = await ofHuman.count();
 
-    console.info(`[QA] selos na tela → assistente: ${nAgente} · você/time: ${nHumano}`);
+    console.info(`[QA] selos na tela → assistente: ${nAgent} · você/time: ${nHuman}`);
     console.info(
-      `[QA] proporção do sinal que importa: ${nAgente}/${nAgente + nHumano} = ` +
-        `${Math.round((nAgente / Math.max(1, nAgente + nHumano)) * 100)}%`,
+      `[QA] proporção do sinal que importa: ${nAgent}/${nAgent + nHuman} = ` +
+        `${Math.round((nAgent / Math.max(1, nAgent + nHuman)) * 100)}%`,
     );
 
-    // Medida por ferramenta, não a olho: quanto da altura da lista é selo?
     const alturas = await page.evaluate(() => {
       const selos = [...document.querySelectorAll("[data-autoria]")];
-      const linhas = [...document.querySelectorAll('[data-testid^="etapa-"]')];
-      const soma = (els: Element[]) =>
+      const rows = [...document.querySelectorAll('[data-testid^="etapa-"]')];
+      const sum = (els: Element[]) =>
         els.reduce((t, e) => t + (e as HTMLElement).getBoundingClientRect().height, 0);
-      return { selos: soma(selos), linhas: soma(linhas) };
+      return { selos: sum(selos), linhas: sum(rows) };
     });
     const pct = Math.round((alturas.selos / Math.max(1, alturas.linhas)) * 100);
     console.info(
@@ -90,10 +86,7 @@ test.describe("QA — o selo de autoria com o funil já vivido", () => {
     });
     console.info("[QA] captura salva: qa-selo-no-funil-usado.png");
 
-    // Guarda de vacuidade: sem selo nenhum, os números acima não medem nada.
-    expect(nAgente, "o estado simulado precisa produzir o selo do assistente").toBeGreaterThan(0);
-    // Depois da correção: pessoa não gera selo. Se isto voltar a ser > 0, o ruído
-    // que a medição de 13% expôs está de volta.
-    expect(nHumano, "mudança feita por pessoa não deve gerar selo").toBe(0);
+    expect(nAgent, "o estado simulado precisa produzir o selo do assistente").toBeGreaterThan(0);
+    expect(nHuman, "mudança feita por pessoa não deve gerar selo").toBe(0);
   });
 });

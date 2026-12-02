@@ -2,112 +2,112 @@ import { describe, expect, it } from "vitest";
 
 import { vocabularioDeTagsSchema } from "@/lib/schemas/tags";
 
-/** A mensagem da primeira recusa — é ela que a rota devolve em `details`. */
-const recusa = (entrada: unknown): string | null => {
-  const r = vocabularioDeTagsSchema.safeParse(entrada);
+
+const refusal = (entry: unknown): string | null => {
+  const r = vocabularioDeTagsSchema.safeParse(entry);
   if (r.success) return null;
   return r.error.issues[0]?.message ?? "";
 };
 
-describe("vocabularioDeTagsSchema — o que a rota recusa antes de tocar o banco", () => {
-  it("renomear sem destino é recusado como destino_obrigatorio", () => {
-    expect(recusa({ acao: "renomear", tag: "a" })).toBe("destino_obrigatorio");
+describe("vocabularyDeTagsSchema — what the route refuses before touching the bank", () => {
+  it("rename without target is refused as target_required", () => {
+    expect(refusal({ acao: "renomear", tag: "a" })).toBe("destino_obrigatorio");
   });
 
-  it("juntar sem destino também — juntar em nada não é operação", () => {
-    expect(recusa({ acao: "juntar", tag: "a" })).toBe("destino_obrigatorio");
+  it("joining together without a destination too — joining together is not an operation", () => {
+    expect(refusal({ acao: "juntar", tag: "a" })).toBe("destino_obrigatorio");
   });
 
-  it("renomear para o nome exatamente igual, depois de aparar, é destino_igual_a_tag", () => {
-    expect(recusa({ acao: "renomear", tag: " VIP ", destino: "VIP" })).toBe("destino_igual_a_tag");
+  it("rename to the exact same name, after trimming, is destination_equal_to_tag", () => {
+    expect(refusal({ acao: "renomear", tag: " VIP ", destino: "VIP" })).toBe("destino_igual_a_tag");
   });
 
   it.each([
     ["vip", "VIP"],
     ["Prospecting", "prospecção"],
-  ])("renomear %s para %s preserva a grafia pedida para a operação", (tag, destino) => {
-    expect(vocabularioDeTagsSchema.parse({ acao: "renomear", tag, destino })).toEqual({
-      acao: "renomear", tag, destino,
+  ])("renaming %s to %s preserves the spelling requested for the operation", (tag, destination) => {
+    expect(vocabularioDeTagsSchema.parse({ acao: "renomear", tag, destino: destination })).toEqual({
+      acao: "renomear", tag, destino: destination,
     });
   });
 
-  it("juntar 'vip' em 'VIP' PASSA — é o caso que existe para desduplicar grafia", () => {
-    // Controle positivo do caso acima: sem ele, "recusa tudo que difere só na
-    // caixa" ficaria verde e a ação central de juntar estaria morta.
+  it("add 'vip' to 'VIP' PASS — this is the case for deduplicating spelling", () => {
+
+
     expect(vocabularioDeTagsSchema.safeParse({ acao: "juntar", tag: "vip", destino: "VIP" }).success).toBe(true);
   });
 
-  it("excluir não pede destino", () => {
+  it("delete does not ask for destination", () => {
     expect(vocabularioDeTagsSchema.safeParse({ acao: "excluir", tag: "a" }).success).toBe(true);
   });
 
-  it("ação fora das três é acao_invalida", () => {
-    expect(recusa({ acao: "apagar", tag: "a" })).toBe("acao_invalida");
+  it("action outside of the three is acao_invalida", () => {
+    expect(refusal({ acao: "apagar", tag: "a" })).toBe("acao_invalida");
   });
 
-  it("etiqueta vazia ou só de espaço é tag_obrigatoria", () => {
-    expect(recusa({ acao: "excluir", tag: "" })).toBe("tag_obrigatoria");
-    expect(recusa({ acao: "excluir", tag: "   " })).toBe("tag_obrigatoria");
+  it("empty or space-only tag is mandatory_tag", () => {
+    expect(refusal({ acao: "excluir", tag: "" })).toBe("tag_obrigatoria");
+    expect(refusal({ acao: "excluir", tag: "   " })).toBe("tag_obrigatoria");
   });
 
-  it("etiqueta acima do teto do seletor do Inbox é recusada", () => {
-    // 60 é o mesmo teto de `conversationTagSchema`: um nome que cabe no
-    // vocabulário e não cabe no seletor seria criado e nunca oferecido.
-    expect(recusa({ acao: "excluir", tag: "x".repeat(61) })).toBe("tag_longa_demais");
+  it("label above the ceiling of the Inbox selector is rejected", () => {
+
+
+    expect(refusal({ acao: "excluir", tag: "x".repeat(61) })).toBe("tag_longa_demais");
     expect(vocabularioDeTagsSchema.safeParse({ acao: "excluir", tag: "x".repeat(60) }).success).toBe(true);
   });
 });
 
-describe("vocabularioDeTagsSchema — a cor (issue #1271, fatia S6)", () => {
-  /** O que o schema devolve depois de normalizar. */
-  const normalizado = (entrada: unknown) => vocabularioDeTagsSchema.parse(entrada) as {
+describe("vocabularyDeTagsSchema — the color (issue #1271, slice S6)", () => {
+
+  const normalizado = (entry: unknown) => vocabularioDeTagsSchema.parse(entry) as {
     cor?: string | null;
   };
 
-  it("definir_cor sem o campo `cor` é cor_obrigatoria", () => {
-    // Ausente ≠ nulo: nulo é "limpe a cor". Sem o campo não dá para distinguir
-    // "limpe" de "esqueci de mandar", e a operação reportaria alteração à toa.
-    expect(recusa({ acao: "definir_cor", tag: "vip" })).toBe("cor_obrigatoria");
+  it("define_color without the `cor` field is mandatory_color", () => {
+
+
+    expect(refusal({ acao: "definir_cor", tag: "vip" })).toBe("cor_obrigatoria");
   });
 
-  it("definir_cor com `cor: null` PASSA — é o pedido de tirar a cor", () => {
+  it("define_color with `cor: null` PASS — this is the request to remove the color", () => {
     expect(vocabularioDeTagsSchema.safeParse({ acao: "definir_cor", tag: "vip", cor: null }).success).toBe(true);
   });
 
-  it("a cor entra normalizada: `#ABC`, sem cerquilha e com espaço viram `#aabbcc`", () => {
+  it("the color is normalized: `#ABC`, without hash marks and with space they become `#aabbcc`", () => {
     for (const bruto of ["#AABBCC", "aabbcc", " #aabbcc "]) {
       expect(normalizado({ acao: "definir_cor", tag: "vip", cor: bruto }).cor).toBe("#aabbcc");
     }
-    // Forma curta também: a leitura precisa tolerar o que já estiver gravado à
-    // mão em `settings.tags`, e é a MESMA função que normaliza os dois lados.
+
+
     expect(normalizado({ acao: "definir_cor", tag: "vip", cor: "#f0a" }).cor).toBe("#ff00aa");
   });
 
-  it("cor malformada é cor_invalida — nome, 5 dígitos, caractere fora de hex", () => {
-    for (const ruim of ["verde", "#12345", "#zzzzzz", "rgb(0,0,0)", "#0091ff;"]) {
-      expect(recusa({ acao: "definir_cor", tag: "vip", cor: ruim }), ruim).toBe("cor_invalida");
+  it("malformed color is invalid_color — name, 5 digits, character outside of hex", () => {
+    for (const bad of ["verde", "#12345", "#zzzzzz", "rgb(0,0,0)", "#0091ff;"]) {
+      expect(refusal({ acao: "definir_cor", tag: "vip", cor: bad }), bad).toBe("cor_invalida");
     }
   });
 
-  it("definir_cor não renomeia: destino junto é destino_invalido_para_acao", () => {
-    // Aceitar um destino aqui faria a tela prometer duas coisas e a função fazer
-    // uma — e o nome entraria no vocabulário pela porta da cor.
-    expect(recusa({ acao: "definir_cor", tag: "vip", destino: "VIP", cor: "#0091ff" })).toBe(
+  it("define_cor does not rename: destination together is destination_invalido_para_acao", () => {
+
+
+    expect(refusal({ acao: "definir_cor", tag: "vip", destino: "VIP", cor: "#0091ff" })).toBe(
       "destino_invalido_para_acao",
     );
   });
 
-  it("as ações que falam de NOME recusam cor junto (cor_invalida_para_acao)", () => {
-    // Ignorar em silêncio deixaria a tela acreditar que mandou cor na renomeação.
-    for (const acao of ["renomear", "juntar", "excluir"]) {
+  it("actions that speak of NAME refuse color together (cor_invalida_para_acao)", () => {
+
+    for (const action of ["renomear", "juntar", "excluir"]) {
       expect(
-        recusa({ acao, tag: "vip", destino: acao === "excluir" ? undefined : "VIP", cor: "#0091ff" }),
-        acao,
+        refusal({ acao: action, tag: "vip", destino: action === "excluir" ? undefined : "VIP", cor: "#0091ff" }),
+        action,
       ).toBe("cor_invalida_para_acao");
     }
   });
 
-  it("a ação nova não abriu a porta para as ações inexistentes", () => {
-    expect(recusa({ acao: "definir_corzinha", tag: "vip", cor: "#0091ff" })).toBe("acao_invalida");
+  it("the new action did not open the door to non-existent actions", () => {
+    expect(refusal({ acao: "definir_corzinha", tag: "vip", cor: "#0091ff" })).toBe("acao_invalida");
   });
 });

@@ -1,7 +1,4 @@
-/**
- * A CONFERÊNCIA DE CAMPO PERSONALIZADO DO NEGÓCIO (#2234) — a IA só grava o
- * que o CLIENTE disse.
- */
+
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { logger } from "@/lib/logger";
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -19,16 +16,16 @@ import {
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-/** Acima disso, o Jev diz que o cliente DISSE o valor. `>` — igual não passa. */
+
 export const LIMIAR_DITO = 0.7;
-/** Abaixo disso, o Jev não vê o cliente RECUSANDO o valor. `<` — igual não passa. */
+
 export const LIMIAR_CONTRARIO = 0.3;
 
-/** Um campo personalizado do funil que a IA quer gravar. */
+
 export interface CampoPersonalizado {
-  /** A chave em `custom_fields` — a que o modelo escreveu. */
+
   chave: string;
-  /** O rótulo que o dono deu ao campo no funil; sem leitura, a própria chave. */
+
   nome: string;
   valor: unknown;
 }
@@ -43,116 +40,107 @@ export interface CampoRecusado {
 }
 
 export interface ConferenciaDosCampos {
-  /**
-   * As chaves que seguem gravando: todas, exceto em `decidindo`, onde saem as
-   * que o Jev não confirmou (essas vão para `recusados`).
-   */
+
   gravaveis: string[];
   recusados: CampoRecusado[];
-  /** O estado efetivo da tarefa quando a conferência rodou. */
+
   estado: EstadoQuePergunta | "desligada" | "sem_conversa";
-  /** Se o degrau 2 foi chamado, e com quê a chamada terminou. */
+
   error_code?: string;
 }
 
-// ── Degrau 1: código, sem rede ──────────────────────────────────────────────
+
 
 const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const RE_DATA = /^\d{4}-\d{2}-\d{2}$/;
+const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/**
- * Números do texto, na régua do cliente: "2 mil" = 2000, "2.000,50" = 2000.5,
- * "2 quartos" = 2.
- */
-export function extrairNumeros(texto: string): number[] {
-  const saida: number[] = [];
-  for (const bruto of texto.match(/\d{1,3}(?:\.\d{3})+(?:,\d+)?/g) ?? []) {
-    const n = Number(bruto.replace(/\./g, "").replace(",", "."));
-    if (Number.isFinite(n)) saida.push(n);
+
+export function extrairNumeros(text: string): number[] {
+  const output: number[] = [];
+  for (const raw of text.match(/\d{1,3}(?:\.\d{3})+(?:,\d+)?/g) ?? []) {
+    const n = Number(raw.replace(/\./g, "").replace(",", "."));
+    if (Number.isFinite(n)) output.push(n);
   }
-  const resto = texto.replace(/\d{1,3}(?:\.\d{3})+(?:,\d+)?/g, " ");
-  for (const bruto of resto.match(/\d+(?:[.,]\d+)?\s*(?:mil|milhar|milhares)?/gi) ?? []) {
-    const m = /^(\d+(?:[.,]\d+)?)\s*(mil|milhar|milhares)?$/i.exec(bruto.trim());
+  const rest = text.replace(/\d{1,3}(?:\.\d{3})+(?:,\d+)?/g, " ");
+  for (const raw of rest.match(/\d+(?:[.,]\d+)?\s*(?:mil|milhar|milhares)?/gi) ?? []) {
+    const m = /^(\d+(?:[.,]\d+)?)\s*(mil|milhar|milhares)?$/i.exec(raw.trim());
     if (!m) continue;
     const n = Number((m[1] ?? "").replace(",", "."));
     if (!Number.isFinite(n)) continue;
-    saida.push(m[2] !== undefined ? n * 1000 : n);
+    output.push(m[2] !== undefined ? n * 1000 : n);
   }
-  return saida;
+  return output;
 }
 
-/** O valor como número, quando ele É número, dinheiro ou data? `null` se não. */
-export function numeroDoValor(valor: unknown): number | null {
-  if (typeof valor === "number") return Number.isFinite(valor) ? valor : null;
-  if (typeof valor !== "string") return null;
-  const t = valor.trim();
+
+export function numeroDoValor(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value !== "string") return null;
+  const t = value.trim();
   if (!/^-?\d{1,3}(?:\.\d{3})+(?:,\d+)?$|^-?\d+(?:[.,]\d+)?$/.test(t)) return null;
   const n = Number(t.replace(/\./g, "").replace(",", "."));
   return Number.isFinite(n) ? n : null;
 }
 
-/**
- * O degrau 1 cobre ESTE valor? Só número, data, e-mail e valor monetário, como
- * manda a proposta da issue — texto livre (`bairro`, `tipo_imovel`) não tem …
- */
-export function degrauUmCobre(valor: unknown): boolean {
-  if (typeof valor === "number") return true;
-  if (typeof valor !== "string") return false;
-  const t = valor.trim();
-  return RE_EMAIL.test(t) || RE_DATA.test(t) || numeroDoValor(t) !== null;
+
+export function degrauUmCobre(value: unknown): boolean {
+  if (typeof value === "number") return true;
+  if (typeof value !== "string") return false;
+  const t = value.trim();
+  return RE_EMAIL.test(t) || RE_DATE.test(t) || numeroDoValor(t) !== null;
 }
 
-/** O valor aparece LITERALMENTE (normalizado) em alguma mensagem do cliente? */
-export function valorDitoLiteralmente(valor: unknown, mensagens: readonly string[]): boolean {
-  const juntas = mensagens.join("\n");
-  if (juntas.trim() === "") return false;
-  if (typeof valor === "number") {
-    return extrairNumeros(juntas).some((n) => Math.abs(n - valor) < 1e-9);
+
+export function valorDitoLiteralmente(value: unknown, messages: readonly string[]): boolean {
+  const together = messages.join("\n");
+  if (together.trim() === "") return false;
+  if (typeof value === "number") {
+    return extrairNumeros(together).some((n) => Math.abs(n - value) < 1e-9);
   }
-  if (typeof valor !== "string") return false;
-  const t = valor.trim();
-  if (RE_EMAIL.test(t)) return juntas.toLowerCase().includes(t.toLowerCase());
-  if (RE_DATA.test(t)) {
-    const [ano, mes, dia] = t.split("-");
-    if (juntas.includes(t)) return true;
-    if (!ano || !mes || !dia) return false;
-    // O ANO tem de estar junto: "05/10" sozinho casa com 05/10/1990 e seria
-    // "dito" uma data que o cliente não disse.
-    return juntas.includes(`${dia}/${mes}/${ano}`) || juntas.includes(`${Number(dia)}/${Number(mes)}/${ano}`);
+  if (typeof value !== "string") return false;
+  const t = value.trim();
+  if (RE_EMAIL.test(t)) return together.toLowerCase().includes(t.toLowerCase());
+  if (RE_DATE.test(t)) {
+    const [year, month, day] = t.split("-");
+    if (together.includes(t)) return true;
+    if (!year || !month || !day) return false;
+
+
+    return together.includes(`${day}/${month}/${year}`) || together.includes(`${Number(day)}/${Number(month)}/${year}`);
   }
   const n = numeroDoValor(t);
   if (n === null) return false;
-  return extrairNumeros(juntas).some((x) => Math.abs(x - n) < 1e-9);
+  return extrairNumeros(together).some((x) => Math.abs(x - n) < 1e-9);
 }
 
-// ── Degrau 2: as perguntas por campo ────────────────────────────────────────
 
-/** O texto do valor como ele vai na pergunta. */
-function textoDoValor(valor: unknown): string {
-  if (typeof valor === "string") return valor.trim();
-  if (valor === null || valor === undefined) return "(vazio)";
-  return String(valor);
+
+
+function valueText(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (value === null || value === undefined) return "(vazio)";
+  return String(value);
 }
 
-/** `dito_quartos`, `contrario_bairro` — estável e sem caractere estranho. */
-export function idDaPergunta(chave: string, tipo: "dito" | "contrario", sufixo = ""): string {
+
+export function idDaPergunta(key: string, type: "dito" | "contrario", suffix = ""): string {
   const slug =
-    chave
+    key
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-zA-Z0-9]+/g, "_")
       .replace(/^_+|_+$/g, "")
       .toLowerCase() || "campo";
-  return `${tipo}_${slug}${sufixo}`;
+  return `${type}_${slug}${suffix}`;
 }
 
-/** As duas perguntas de um campo (`k`), no molde da issue. */
-export function perguntasDoCampo(nome: string, valor: unknown, ids: { dito: string; contrario: string }): Record<string, Pergunta> {
-  const alvo = textoDoValor(valor);
+
+export function perguntasDoCampo(name: string, value: unknown, ids: { dito: string; contrario: string }): Record<string, Pergunta> {
+  const target = valueText(value);
   return {
     [ids.dito]: {
       tipo: "noul",
-      instrucao: `Did the customer state, in their messages still unanswered this turn, that ${nome} is ${alvo} — in any wording or format?`,
+      instrucao: `Did the customer state, in their messages still unanswered this turn, that ${name} is ${target} — in any wording or format?`,
       criterios: {
         true: "The customer themselves wrote this value (number, date, email, money or word), in any format or paraphrase.",
         false: "The value isn't in what they wrote, or only the AI inferred it from something else.",
@@ -160,7 +148,7 @@ export function perguntasDoCampo(nome: string, valor: unknown, ids: { dito: stri
     },
     [ids.contrario]: {
       tipo: "noul",
-      instrucao: `In the same messages, did the customer say they DON'T want or AREN'T ${alvo} for ${nome}?`,
+      instrucao: `In the same messages, did the customer say they DON'T want or AREN'T ${target} for ${name}?`,
       criterios: {
         true: "They say they don't want it, want to change it, want out of it, or that the value isn't that.",
         false: "Nothing there refuses or contradicts this value.",
@@ -169,121 +157,118 @@ export function perguntasDoCampo(nome: string, valor: unknown, ids: { dito: stri
   };
 }
 
-/** A probabilidade de "sim" de uma pergunta noul, ou `null` se não for uma. */
-function probabilidade(resposta: Resposta | undefined): number | null {
-  if (resposta?.tipo !== "noul") return null;
-  return Number.isFinite(resposta.noul) && resposta.noul >= 0 && resposta.noul <= 1 ? resposta.noul : null;
+
+function probability(response: Resposta | undefined): number | null {
+  if (response?.tipo !== "noul") return null;
+  return Number.isFinite(response.noul) && response.noul >= 0 && response.noul <= 1 ? response.noul : null;
 }
 
-/** O veredito do degrau 2, ao pé da letra da issue. */
-export function gravaPeloJev(dito: number, contrario: number): boolean {
-  return dito > LIMIAR_DITO && contrario < LIMIAR_CONTRARIO;
+
+export function gravaPeloJev(said: number, opposite: number): boolean {
+  return said > LIMIAR_DITO && opposite < LIMIAR_CONTRARIO;
 }
 
-/** O erro de ensino que o modelo recebe no lugar do campo. */
-function ensino(nome: string, valor: unknown, motivo: MotivoDaRecusa): string {
-  if (motivo === "cliente_disse_o_contrario") {
-    return `This turn's messages say the opposite of ${nome} = ${textoDoValor(valor)}: don't save it — ask the customer what the right value is.`;
+
+function guidance(name: string, value: unknown, reason: MotivoDaRecusa): string {
+  if (reason === "cliente_disse_o_contrario") {
+    return `This turn's messages say the opposite of ${name} = ${valueText(value)}: don't save it — ask the customer what the right value is.`;
   }
-  return `The customer didn't say ${nome} = ${textoDoValor(valor)} in this turn's messages; don't save it on your own — if you need this data, ask them.`;
+  return `The customer didn't say ${name} = ${valueText(value)} in this turn's messages; don't save it on your own — if you need this data, ask them.`;
 }
 
-// ── A chamada ───────────────────────────────────────────────────────────────
+
 
 export interface EntradaDaConferencia {
   organizationId: string;
   conversationId: string | null;
   contactId: string | null;
-  /** O agente que atende — a linha de custo vai para a conta dele em Uso de IA. */
+
   agentId: string | null;
   campos: readonly CampoPersonalizado[];
-  /** As pendentes do turno, JÁ passadas pelo `scrubMessage`. */
+
   mensagens: readonly string[];
   config: ConfigDoJev;
 }
 
-const TODOS = (campos: readonly CampoPersonalizado[]): string[] => campos.map((c) => c.chave);
+const ALL = (fields: readonly CampoPersonalizado[]): string[] => fields.map((c) => c.chave);
 
-/**
- * Pergunta ao Jev sobre o que sobrou do degrau 1 e devolve o veredito por
- * campo. Nunca lança; falha aberto (todos `gravaveis`) com `error_code`.
- */
+
 export async function conferirCamposDoNegocio(
   admin: Admin,
   e: EntradaDaConferencia,
   deps: DependenciasDoPonto = {},
 ): Promise<ConferenciaDosCampos> {
-  const tarefa = TAREFA_DA_CONFERENCIA_DE_CAMPO;
-  const estado = estadoEfetivoDaTarefa(e.config, tarefa);
-  if (estado === "desligada") {
-    return { gravaveis: TODOS(e.campos), recusados: [], estado: "desligada" };
+  const task = TAREFA_DA_CONFERENCIA_DE_CAMPO;
+  const state = estadoEfetivoDaTarefa(e.config, task);
+  if (state === "desligada") {
+    return { gravaveis: ALL(e.campos), recusados: [], estado: "desligada" };
   }
-  // Sem fala do cliente não há o que conferir: gravar é o que já acontece hoje,
-  // e perguntar ao Jev com estado vazio devolveria "não disse" para tudo.
+
+
   if (e.mensagens.length === 0) {
-    return { gravaveis: TODOS(e.campos), recusados: [], estado, error_code: "sem_mensagens_do_turno" };
+    return { gravaveis: ALL(e.campos), recusados: [], estado: state, error_code: "sem_mensagens_do_turno" };
   }
 
-  // Degrau 1 — sem rede.
-  const restantes: CampoPersonalizado[] = [];
-  for (const campo of e.campos) {
-    const literal = degrauUmCobre(campo.valor) && valorDitoLiteralmente(campo.valor, e.mensagens);
-    if (!literal) restantes.push(campo);
+
+  const remainingItems: CampoPersonalizado[] = [];
+  for (const field of e.campos) {
+    const literal = degrauUmCobre(field.valor) && valorDitoLiteralmente(field.valor, e.mensagens);
+    if (!literal) remainingItems.push(field);
   }
-  if (restantes.length === 0) {
-    return { gravaveis: TODOS(e.campos), recusados: [], estado };
+  if (remainingItems.length === 0) {
+    return { gravaveis: ALL(e.campos), recusados: [], estado: state };
   }
 
-  const alvo = { organizationId: e.organizationId, tarefa: CONFERENCIA_DE_CAMPO.purpose };
-  if (!podeTentar(alvo)) {
-    return { gravaveis: TODOS(e.campos), recusados: [], estado, error_code: codigoDoErroDoJev("disjuntor_aberto") };
+  const target = { organizationId: e.organizationId, tarefa: CONFERENCIA_DE_CAMPO.purpose };
+  if (!podeTentar(target)) {
+    return { gravaveis: ALL(e.campos), recusados: [], estado: state, error_code: codigoDoErroDoJev("disjuntor_aberto") };
   }
 
-  const perguntas: Record<string, Pergunta> = {};
+  const questions: Record<string, Pergunta> = {};
   const ids = new Map<string, { campo: CampoPersonalizado; dito: string; contrario: string }>();
-  const usados = new Set<string>();
-  for (const campo of restantes) {
-    let base = idDaPergunta(campo.chave, "dito").slice("dito_".length);
-    while (usados.has(base)) base = `${base}_x`;
-    usados.add(base);
-    const par = { campo, dito: `dito_${base}`, contrario: `contrario_${base}` };
-    ids.set(par.dito, par);
-    Object.assign(perguntas, perguntasDoCampo(campo.nome, campo.valor, par));
+  const used = new Set<string>();
+  for (const field of remainingItems) {
+    let base = idDaPergunta(field.chave, "dito").slice("dito_".length);
+    while (used.has(base)) base = `${base}_x`;
+    used.add(base);
+    const pair = { campo: field, dito: `dito_${base}`, contrario: `contrario_${base}` };
+    ids.set(pair.dito, pair);
+    Object.assign(questions, perguntasDoCampo(field.nome, field.valor, pair));
   }
 
   const r = await decidirNoPonto(
-    { organizationId: e.organizationId, estado: e.mensagens.join("\n"), perguntas },
+    { organizationId: e.organizationId, estado: e.mensagens.join("\n"), perguntas: questions },
     {
       ...deps,
-      // A chave desta tarefa (e não a de um ponto — não há ponto no registro).
+
       ...(deps.buscarDestino || deps.buscarChave
         ? {}
-        : { buscarDestino: (org: string) => destinoDasTarefas(org, [tarefa]) }),
+        : { buscarDestino: (org: string) => destinoDasTarefas(org, [task]) }),
     },
   );
   if (!r.ok) {
-    registrarFalha(alvo, r.motivo, Date.now(), r.retryAfterMs);
+    registrarFalha(target, r.motivo, Date.now(), r.retryAfterMs);
     if (r.motivo !== "sem_credencial") {
       logger.warn("Jev não respondeu sobre os campos do negócio; o valor foi gravado como antes", {
         organization_id: e.organizationId,
         motivo: r.motivo,
       });
     }
-    await gravarFalha(admin, e, r);
-    return { gravaveis: TODOS(e.campos), recusados: [], estado, error_code: codigoDoErroDoJev(r.motivo) };
+    await saveFailure(admin, e, r);
+    return { gravaveis: ALL(e.campos), recusados: [], estado: state, error_code: codigoDoErroDoJev(r.motivo) };
   }
 
-  const pareados = [...ids.entries()].map(([ditoId, par]) => {
-    const dito = probabilidade(r.respostas[ditoId]);
-    const contrario = probabilidade(r.respostas[par.contrario]);
-    return { ...par, dito, contrario };
+  const paired = [...ids.entries()].map(([reportedId, pair]) => {
+    const said = probability(r.respostas[reportedId]);
+    const opposite = probability(r.respostas[pair.contrario]);
+    return { ...pair, dito: said, contrario: opposite };
   });
-  if (pareados.some((p) => p.dito === null || p.contrario === null)) {
-    registrarFalha(alvo, "resposta_ilegivel", Date.now());
+  if (paired.some((p) => p.dito === null || p.contrario === null)) {
+    registrarFalha(target, "resposta_ilegivel", Date.now());
     logger.warn("Jev respondeu a um campo do negócio fora de uma probabilidade", {
       organization_id: e.organizationId,
     });
-    await gravarFalha(admin, e, {
+    await saveFailure(admin, e, {
       ok: false,
       motivo: "resposta_ilegivel",
       exigeAcao: false,
@@ -291,43 +276,43 @@ export async function conferirCamposDoNegocio(
       status: 200,
       latenciaMs: r.latenciaMs,
     });
-    return { gravaveis: TODOS(e.campos), recusados: [], estado, error_code: codigoDoErroDoJev("resposta_ilegivel") };
+    return { gravaveis: ALL(e.campos), recusados: [], estado: state, error_code: codigoDoErroDoJev("resposta_ilegivel") };
   }
-  registrarSucesso(alvo);
-  await gravarCusto(admin, e, estado, r);
+  registrarSucesso(target);
+  await saveCost(admin, e, state, r);
 
-  const vereditos = pareados.map((p) => {
-    const dito = p.dito ?? 0;
-    const contrario = p.contrario ?? 0;
-    const ok = gravaPeloJev(dito, contrario);
-    const motivo: MotivoDaRecusa = contrario >= LIMIAR_CONTRARIO ? "cliente_disse_o_contrario" : "cliente_nao_disse";
-    return { ...p, dito, contrario, ok, motivo };
+  const verdicts = paired.map((p) => {
+    const said = p.dito ?? 0;
+    const opposite = p.contrario ?? 0;
+    const ok = gravaPeloJev(said, opposite);
+    const reason: MotivoDaRecusa = opposite >= LIMIAR_CONTRARIO ? "cliente_disse_o_contrario" : "cliente_nao_disse";
+    return { ...p, dito: said, contrario: opposite, ok, motivo: reason };
   });
 
-  await gravarObservacao(admin, e, estado, vereditos, r);
+  await saveObservation(admin, e, state, verdicts, r);
 
-  // Observando, GRAVA SEMPRE — a observação é a única consequência. Decidindo,
-  // o que o Jev não confirmou volta como ensino e o resto grava.
-  const vetados = estado === "decidindo" ? vereditos.filter((v) => !v.ok) : [];
-  const recusados: CampoRecusado[] = vetados.map((v) => ({
+
+
+  const vetoedValues = state === "decidindo" ? verdicts.filter((v) => !v.ok) : [];
+  const rejected: CampoRecusado[] = vetoedValues.map((v) => ({
     campo: v.campo.chave,
     motivo: v.motivo,
-    mensagem: ensino(v.campo.nome, v.campo.valor, v.motivo),
+    mensagem: guidance(v.campo.nome, v.campo.valor, v.motivo),
   }));
-  const vetadas = new Set(recusados.map((r2) => r2.campo));
+  const vetoedItems = new Set(rejected.map((r2) => r2.campo));
   return {
-    gravaveis: TODOS(e.campos).filter((chave) => !vetadas.has(chave)),
-    recusados,
-    estado,
+    gravaveis: ALL(e.campos).filter((key) => !vetoedItems.has(key)),
+    recusados: rejected,
+    estado: state,
   };
 }
 
 /** O que a observação guarda por campo: SÓ rótulos e ponteiros. */
-async function gravarObservacao(
+async function saveObservation(
   admin: Admin,
   e: EntradaDaConferencia,
-  estado: EstadoQuePergunta,
-  vereditos: ReadonlyArray<{
+  state: EstadoQuePergunta,
+  verdicts: ReadonlyArray<{
     campo: CampoPersonalizado;
     dito: number;
     ok: boolean;
@@ -335,19 +320,19 @@ async function gravarObservacao(
   }>,
   r: { modelo: string; latenciaMs: number },
 ): Promise<void> {
-  if (vereditos.length === 0) return;
+  if (verdicts.length === 0) return;
   const { error } = await admin.from("jev_observacoes").insert(
-    vereditos.map((v) => ({
+    verdicts.map((v) => ({
       organization_id: e.organizationId,
       tarefa: TAREFA_DA_CONFERENCIA_DE_CAMPO.id,
-      estado,
+      estado: state,
       conversation_id: e.conversationId,
-      // Sem `message_id`: são 1 a N mensagens do turno, e o índice único por
-      // mensagem não pode deduplicar campos diferentes entre si.
+
+
       rotulo_jev: v.ok ? "gravado" : v.motivo,
       probabilidade_jev: v.dito,
-      // O que o mecanismo de HOJE fez: gravou sempre. É o par que o cartão
-      // lê para contar quantos valores teriam sido devolvidos.
+
+
       rotulo_atual: "gravado",
       modelo: r.modelo,
       latencia_ms: r.latenciaMs,
@@ -361,11 +346,11 @@ async function gravarObservacao(
   }
 }
 
-/** A chamada que deu certo vira linha de custo — o gasto aparece em Uso de IA (molde de `./pedidos`). */
-async function gravarCusto(
+
+async function saveCost(
   admin: Admin,
   e: EntradaDaConferencia,
-  estado: EstadoQuePergunta,
+  state: EstadoQuePergunta,
   r: { modelo: string; latenciaMs: number; uso: { tokensDeEntrada: number; tokensDeSaida: number } },
 ): Promise<void> {
   const { error } = await admin.from("llm_calls").insert({
@@ -377,7 +362,7 @@ async function gravarCusto(
     model: `typesafe/${r.modelo}`,
     input_tokens: r.uso.tokensDeEntrada,
     output_tokens: r.uso.tokensDeSaida,
-    // Versão sem preço na tabela sai `null`, nunca o preço de outra.
+
     cost_cents: costCents(r.modelo, {
       inputTokens: r.uso.tokensDeEntrada,
       outputTokens: r.uso.tokensDeSaida,
@@ -386,8 +371,8 @@ async function gravarCusto(
     }),
     latency_ms: r.latenciaMs,
     status: "ok",
-    // Decidindo, a resposta dele tira o campo da escrita; observando, só fica registrada.
-    origem_da_escolha: estado === "decidindo" ? "jev" : "jev_observacao",
+
+    origem_da_escolha: state === "decidindo" ? "jev" : "jev_observacao",
   });
   if (error) {
     logger.warn("custo da conferência de campo não foi gravado", {
@@ -397,8 +382,8 @@ async function gravarCusto(
   }
 }
 
-/** A falha do degrau 2 vira linha em Execuções com `error_code` (`jev_*`). */
-async function gravarFalha(admin: Admin, e: EntradaDaConferencia, falha: FalhaDaDecisao): Promise<void> {
+
+async function saveFailure(admin: Admin, e: EntradaDaConferencia, failure: FalhaDaDecisao): Promise<void> {
   const { error } = await admin.from("llm_calls").insert({
     organization_id: e.organizationId,
     contact_id: e.contactId,
@@ -409,10 +394,10 @@ async function gravarFalha(admin: Admin, e: EntradaDaConferencia, falha: FalhaDa
     input_tokens: 0,
     output_tokens: 0,
     cost_cents: 0,
-    latency_ms: falha.latenciaMs ?? null,
+    latency_ms: failure.latenciaMs ?? null,
     status: "erro",
-    error_code: codigoDoErroDoJev(falha.motivo),
-    http_status: falha.status,
+    error_code: codigoDoErroDoJev(failure.motivo),
+    http_status: failure.status,
     origem_da_escolha: "jev_observacao",
   });
   if (error) {

@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { conviteEstaEmAberto, statusConvite } from "./convite-status";
 
-const HORA = 3_600_000;
-const agora = Date.parse("2026-09-09T12:00:00.000Z");
+const TIME = 3_600_000;
+const now = Date.parse("2026-09-09T12:00:00.000Z");
 
-describe("statusConvite", () => {
-  it("revogado ganha de tudo, mesmo com validade no futuro", () => {
+describe("Invitation status", () => {
+  it("Revocation wins even with future expiry", () => {
     expect(
       statusConvite(
         {
@@ -14,12 +14,12 @@ describe("statusConvite", () => {
           accepted_at: null,
           expires_at: "2026-09-10T12:00:00.000Z",
         },
-        agora,
+        now,
       ),
     ).toBe("revogado");
   });
 
-  it("aceito ganha de expirado (aceitou dentro do prazo, prazo passou depois)", () => {
+  it("Acceptance wins over later expiration", () => {
     expect(
       statusConvite(
         {
@@ -27,49 +27,49 @@ describe("statusConvite", () => {
           accepted_at: "2026-09-08T12:00:00.000Z",
           expires_at: "2026-09-09T00:00:00.000Z",
         },
-        agora,
+        now,
       ),
     ).toBe("aceito");
   });
 
-  it("sem aceite nem revogação, o relógio decide", () => {
+  it("Without acceptance or revocation, the clock decides", () => {
     expect(
       statusConvite(
-        { revoked_at: null, accepted_at: null, expires_at: new Date(agora + HORA).toISOString() },
-        agora,
+        { revoked_at: null, accepted_at: null, expires_at: new Date(now + TIME).toISOString() },
+        now,
       ),
     ).toBe("pendente");
     expect(
       statusConvite(
-        { revoked_at: null, accepted_at: null, expires_at: new Date(agora - HORA).toISOString() },
-        agora,
+        { revoked_at: null, accepted_at: null, expires_at: new Date(now - TIME).toISOString() },
+        now,
       ),
     ).toBe("expirado");
   });
 
-  it("no instante exato da expiração já conta como expirado", () => {
+  it("Exactly at expiry, already expired", () => {
     expect(
       statusConvite(
-        { revoked_at: null, accepted_at: null, expires_at: new Date(agora).toISOString() },
-        agora,
+        { revoked_at: null, accepted_at: null, expires_at: new Date(now).toISOString() },
+        now,
       ),
     ).toBe("expirado");
   });
 });
 
-describe("conviteEstaEmAberto", () => {
-  it("pendente e expirado estão em aberto; aceito e revogado não", () => {
+describe("Invitation remains open", () => {
+  it("Pending and expired are open; accepted and revoked are not", () => {
     const base = { revoked_at: null, accepted_at: null };
     expect(
-      conviteEstaEmAberto({ ...base, expires_at: new Date(agora + HORA).toISOString() }, agora),
+      conviteEstaEmAberto({ ...base, expires_at: new Date(now + TIME).toISOString() }, now),
     ).toBe(true);
     expect(
-      conviteEstaEmAberto({ ...base, expires_at: new Date(agora - HORA).toISOString() }, agora),
+      conviteEstaEmAberto({ ...base, expires_at: new Date(now - TIME).toISOString() }, now),
     ).toBe(true);
     expect(
       conviteEstaEmAberto(
         { revoked_at: null, accepted_at: "2026-09-08T12:00:00.000Z", expires_at: "x" },
-        agora,
+        now,
       ),
     ).toBe(false);
     expect(
@@ -77,9 +77,9 @@ describe("conviteEstaEmAberto", () => {
         {
           revoked_at: "2026-09-08T12:00:00.000Z",
           accepted_at: null,
-          expires_at: new Date(agora + HORA).toISOString(),
+          expires_at: new Date(now + TIME).toISOString(),
         },
-        agora,
+        now,
       ),
     ).toBe(false);
   });

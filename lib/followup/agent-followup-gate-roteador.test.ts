@@ -10,273 +10,273 @@ import {
 } from "./agent-followup-gate";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const ORG_VIZINHA = "22222222-2222-4222-8222-222222222222";
+const ORG_NEIGHBOR = "22222222-2222-4222-8222-222222222222";
 const POINTER = "33333333-3333-4333-8333-333333333333";
 
-const CANAL_ROTEADOR = "aaaa1111-0000-4000-8000-00000000000a";
-const CANAL_PROPRIO = "bbbb2222-0000-4000-8000-00000000000b";
-const CANAL_VIZINHO = "cccc3333-0000-4000-8000-00000000000c";
+const CHANNEL_ROUTER = "aaaa1111-0000-4000-8000-00000000000a";
+const CHANNEL_OWN = "bbbb2222-0000-4000-8000-00000000000b";
+const CHANNEL_NEIGHBOR = "cccc3333-0000-4000-8000-00000000000c";
 
-const ESPECIALISTA = "e0000000-0000-4000-8000-0000000000e1";
-const OUTRO_AGENTE = "a0000000-0000-4000-8000-0000000000a2";
-const ROTEADOR = "r0000000-0000-4000-8000-0000000000r1";
+const SPECIALIST = "e0000000-0000-4000-8000-0000000000e1";
+const OTHER_AGENT = "a0000000-0000-4000-8000-0000000000a2";
+const ROUTER = "r0000000-0000-4000-8000-0000000000r1";
 
-type Linha = Record<string, unknown>;
-type Tabelas = Record<string, Linha[]>;
+type Row = Record<string, unknown>;
+type Tables = Record<string, Row[]>;
 
-interface Consulta {
+interface Query {
   tabela: string;
   colunas: string;
   filtros: Array<[string, unknown]>;
 }
 
-function adminDeMentira(tabelas: Tabelas): { admin: SupabaseClient; consultas: Consulta[] } {
-  const consultas: Consulta[] = [];
+function adminOfFake(tables: Tables): { admin: SupabaseClient; consultas: Query[] } {
+  const queries: Query[] = [];
 
-  function construtor(tabela: string, colunas: string, filtros: Array<[string, unknown]>, registrada?: Consulta) {
-    // A consulta registrada é a MESMA referência que a cadeia vai preenchendo:
-    // assim o teste enxerga os `eq`/`in` que o adapter mandou, e não só a tabela.
-    const consulta = registrada ?? { tabela, colunas, filtros };
-    const linhas = (): Linha[] =>
-      (tabelas[tabela] ?? []).filter((linha) =>
-        consulta.filtros.every(([coluna, valor]) =>
-          Array.isArray(valor) ? valor.includes(linha[coluna]) : linha[coluna] === valor,
+  function builder(table: string, columns: string, filters: Array<[string, unknown]>, recorded?: Query) {
+
+
+    const query = recorded ?? { tabela: table, colunas: columns, filtros: filters };
+    const rows = (): Row[] =>
+      (tables[table] ?? []).filter((row) =>
+        query.filtros.every(([column, value]) =>
+          Array.isArray(value) ? value.includes(row[column]) : row[column] === value,
         ),
       );
-    const resposta = () => Promise.resolve({ data: linhas(), error: null });
-    const filtra = (coluna: string, valor: unknown) => {
-      consulta.filtros.push([coluna, valor]);
-      return construtor(tabela, colunas, consulta.filtros, consulta);
+    const reply = () => Promise.resolve({ data: rows(), error: null });
+    const filtersLocal = (columnLocal: string, valueLocal: unknown) => {
+      query.filtros.push([columnLocal, valueLocal]);
+      return builder(table, columns, query.filtros, query);
     };
     return {
-      eq: (coluna: string, valor: unknown) => filtra(coluna, valor),
-      in: (coluna: string, valor: unknown[]) => filtra(coluna, valor),
-      maybeSingle: async () => ({ data: linhas()[0] ?? null, error: null }),
-      then: (ok: (r: { data: Linha[]; error: null }) => unknown, falha?: (e: unknown) => unknown) =>
-        resposta().then(ok, falha),
+      eq: (columnLocal2: string, valueLocal2: unknown) => filtersLocal(columnLocal2, valueLocal2),
+      in: (columnLocal3: string, valueLocal3: unknown[]) => filtersLocal(columnLocal3, valueLocal3),
+      maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+      then: (ok: (r: { data: Row[]; error: null }) => unknown, failure?: (e: unknown) => unknown) =>
+        reply().then(ok, failure),
     };
   }
 
   const admin = {
-    from(tabela: string) {
+    from(tableLocal: string) {
       return {
-        select(colunas: string) {
-          const consulta: Consulta = { tabela, colunas, filtros: [] };
-          consultas.push(consulta);
-          return construtor(tabela, colunas, consulta.filtros, consulta);
+        select(columnsLocal: string) {
+          const queryLocal: Query = { tabela: tableLocal, colunas: columnsLocal, filtros: [] };
+          queries.push(queryLocal);
+          return builder(tableLocal, columnsLocal, queryLocal.filtros, queryLocal);
         },
       };
     },
   } as unknown as SupabaseClient;
 
-  return { admin, consultas };
+  return { admin, consultas: queries };
 }
 
-/** O banco do caso: um roteador ativo no `canal` com o agente que se quer testar. */
-function banco(opcoes: {
-  versoes: Linha[];
-  roteadores?: Linha[];
-  membros?: Linha[];
-}): Tabelas {
+
+function database(options: {
+  versoes: Row[];
+  roteadores?: Row[];
+  membros?: Row[];
+}): Tables {
   return {
-    ai_agent_versions: opcoes.versoes,
-    ai_routers: opcoes.roteadores ?? [],
-    ai_router_members: opcoes.membros ?? [],
+    ai_agent_versions: options.versoes,
+    ai_routers: options.roteadores ?? [],
+    ai_router_members: options.membros ?? [],
   };
 }
 
-const versaoDoEspecialista = (canal: string | null, pointer = POINTER): Linha => ({
+const versionOfSpecialist = (channel: string | null, pointer = POINTER): Row => ({
   organization_id: ORG,
-  agent_id: ESPECIALISTA,
-  channel_session_id: canal,
+  agent_id: SPECIALIST,
+  channel_session_id: channel,
   status: "published",
   followup: { enabled: true, flow_pointer_ids: [pointer] },
 });
 
-const roteadorAtivoNo = (canal: string, fallback: string | null = null): Linha => ({
-  id: ROTEADOR,
+const routerActiveIn = (channelLocal: string, fallback: string | null = null): Row => ({
+  id: ROUTER,
   organization_id: ORG,
-  channel_session_id: canal,
+  channel_session_id: channelLocal,
   is_active: true,
   fallback_agent_id: fallback,
 });
 
-const membroDoRoteador = (agente: string): Linha => ({
-  router_id: ROTEADOR,
+const memberOfRouter = (agent: string): Row => ({
+  router_id: ROUTER,
   organization_id: ORG,
-  agent_id: agente,
+  agent_id: agent,
 });
 
-function gateDe(tabelas: Tabelas): FollowupGateDb {
-  return createSupabaseFollowupGateDb(adminDeMentira(tabelas).admin);
+function gateOf(tablesLocal: Tables): FollowupGateDb {
+  return createSupabaseFollowupGateDb(adminOfFake(tablesLocal).admin);
 }
 
-describe("#3928 — especialista de roteador publicado SEM número próprio", () => {
-  it("atende pelo número do roteador ATIVO em que é membro (medição do mantenedor)", async () => {
-    const db = gateDe(
-      banco({
-        versoes: [versaoDoEspecialista(null)],
-        roteadores: [roteadorAtivoNo(CANAL_ROTEADOR)],
-        membros: [membroDoRoteador(ESPECIALISTA)],
+describe("#3928 — router specialists published WITHOUT their own number", () => {
+  it("serves through ACTIVE router membership number", async () => {
+    const db = gateOf(
+      database({
+        versoes: [versionOfSpecialist(null)],
+        roteadores: [routerActiveIn(CHANNEL_ROUTER)],
+        membros: [memberOfRouter(SPECIALIST)],
       }),
     );
 
-    // Sem o canal: a decisão de hoje, intacta (contrato do #3852).
+
     await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true)).resolves.toEqual({
-      agentId: ESPECIALISTA,
+      agentId: SPECIALIST,
       barrado: false,
     });
 
-    // Com o canal do roteador: o especialista CONCORRE. Antes do conserto:
-    // `{ agentId: null, barrado: true }` — o fluxo de IA deixava de inscrever.
-    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true, CANAL_ROTEADOR)).resolves.toEqual({
-      agentId: ESPECIALISTA,
+
+
+    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true, CHANNEL_ROUTER)).resolves.toEqual({
+      agentId: SPECIALIST,
       barrado: false,
     });
   });
 
-  it("o FALLBACK do roteador ativo também atende — não só o membro", async () => {
-    const db = gateDe(
-      banco({
-        versoes: [versaoDoEspecialista(null)],
-        roteadores: [roteadorAtivoNo(CANAL_ROTEADOR, ESPECIALISTA)],
+  it("active-router FALLBACK also serves", async () => {
+    const db = gateOf(
+      database({
+        versoes: [versionOfSpecialist(null)],
+        roteadores: [routerActiveIn(CHANNEL_ROUTER, SPECIALIST)],
         membros: [],
       }),
     );
 
-    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CANAL_ROTEADOR)).resolves.toBe(ESPECIALISTA);
+    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CHANNEL_ROUTER)).resolves.toBe(SPECIALIST);
   });
 
-  it("a lista SOMA: número próprio e número do roteador em que é membro", async () => {
-    const db = gateDe(
-      banco({
-        versoes: [versaoDoEspecialista(CANAL_PROPRIO)],
-        roteadores: [roteadorAtivoNo(CANAL_ROTEADOR)],
-        membros: [membroDoRoteador(ESPECIALISTA)],
+  it("combines own number and router membership numbers", async () => {
+    const db = gateOf(
+      database({
+        versoes: [versionOfSpecialist(CHANNEL_OWN)],
+        roteadores: [routerActiveIn(CHANNEL_ROUTER)],
+        membros: [memberOfRouter(SPECIALIST)],
       }),
     );
 
-    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CANAL_PROPRIO)).resolves.toBe(ESPECIALISTA);
-    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CANAL_ROTEADOR)).resolves.toBe(ESPECIALISTA);
+    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CHANNEL_OWN)).resolves.toBe(SPECIALIST);
+    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CHANNEL_ROUTER)).resolves.toBe(SPECIALIST);
   });
 
-  it("roteador ativo SEM número não vira canal nenhum (nada de `''` na lista)", async () => {
-    const db = gateDe(
-      banco({
-        versoes: [versaoDoEspecialista(null)],
-        roteadores: [{ ...roteadorAtivoNo(CANAL_ROTEADOR), channel_session_id: null }],
-        membros: [membroDoRoteador(ESPECIALISTA)],
+  it("active routers WITHOUT numbers add no empty channel", async () => {
+    const db = gateOf(
+      database({
+        versoes: [versionOfSpecialist(null)],
+        roteadores: [{ ...routerActiveIn(CHANNEL_ROUTER), channel_session_id: null }],
+        membros: [memberOfRouter(SPECIALIST)],
       }),
     );
 
-    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CANAL_ROTEADOR)).resolves.toBeNull();
+    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CHANNEL_ROUTER)).resolves.toBeNull();
   });
 });
 
-describe("#3928 — o lado oposto continua barrado", () => {
-  it("especialista publicado em OUTRO número, sem roteador, não atende este canal", async () => {
-    const db = gateDe(banco({ versoes: [versaoDoEspecialista(CANAL_PROPRIO)] }));
+describe("#3928 — opposite cases remain blocked", () => {
+  it("another-number specialist without router cannot serve this channel", async () => {
+    const db = gateOf(database({ versoes: [versionOfSpecialist(CHANNEL_OWN)] }));
 
-    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true, CANAL_ROTEADOR)).resolves.toEqual({
+    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true, CHANNEL_ROUTER)).resolves.toEqual({
       agentId: null,
       barrado: true,
     });
-    // e o número dele continua valendo
-    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CANAL_PROPRIO)).resolves.toBe(ESPECIALISTA);
+
+    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CHANNEL_OWN)).resolves.toBe(SPECIALIST);
   });
 
-  it("roteador INATIVO não empresta o número: continua barrado", async () => {
-    const db = gateDe(
-      banco({
-        versoes: [versaoDoEspecialista(null)],
-        roteadores: [{ ...roteadorAtivoNo(CANAL_ROTEADOR), is_active: false }],
-        membros: [membroDoRoteador(ESPECIALISTA)],
+  it("INACTIVE routers do not lend numbers", async () => {
+    const db = gateOf(
+      database({
+        versoes: [versionOfSpecialist(null)],
+        roteadores: [{ ...routerActiveIn(CHANNEL_ROUTER), is_active: false }],
+        membros: [memberOfRouter(SPECIALIST)],
       }),
     );
 
-    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true, CANAL_ROTEADOR)).resolves.toEqual({
+    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true, CHANNEL_ROUTER)).resolves.toEqual({
       agentId: null,
       barrado: true,
     });
   });
 
-  it("sem o parâmetro de canal a decisão de hoje NÃO muda (menor uuid vence)", async () => {
-    const db = gateDe(
-      banco({
+  it("absent channel parameter preserves lowest-UUID selection", async () => {
+    const db = gateOf(
+      database({
         versoes: [
-          { ...versaoDoEspecialista(CANAL_PROPRIO), agent_id: OUTRO_AGENTE },
-          versaoDoEspecialista(null),
+          { ...versionOfSpecialist(CHANNEL_OWN), agent_id: OTHER_AGENT },
+          versionOfSpecialist(null),
         ],
-        roteadores: [roteadorAtivoNo(CANAL_ROTEADOR)],
-        membros: [membroDoRoteador(ESPECIALISTA)],
+        roteadores: [routerActiveIn(CHANNEL_ROUTER)],
+        membros: [memberOfRouter(SPECIALIST)],
       }),
     );
 
-    const semCanal = await decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true);
-    expect(semCanal).toEqual({
-      agentId: ESPECIALISTA < OUTRO_AGENTE ? ESPECIALISTA : OUTRO_AGENTE,
+    const withoutChannel = await decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true);
+    expect(withoutChannel).toEqual({
+      agentId: SPECIALIST < OTHER_AGENT ? SPECIALIST : OTHER_AGENT,
       barrado: false,
     });
   });
 });
 
-describe("#3928 — organização vizinha nunca entra na lista", () => {
-  it("roteador de outra organização no MESMO número não empresta o canal", async () => {
-    const db = gateDe({
-      ai_agent_versions: [versaoDoEspecialista(null)],
-      ai_routers: [{ ...roteadorAtivoNo(CANAL_VIZINHO), organization_id: ORG_VIZINHA }],
-      ai_router_members: [{ ...membroDoRoteador(ESPECIALISTA), organization_id: ORG_VIZINHA }],
+describe("#3928 — neighboring organizations never enter selection", () => {
+  it("another organization's router on SAME number lends no channel", async () => {
+    const db = gateOf({
+      ai_agent_versions: [versionOfSpecialist(null)],
+      ai_routers: [{ ...routerActiveIn(CHANNEL_NEIGHBOR), organization_id: ORG_NEIGHBOR }],
+      ai_router_members: [{ ...memberOfRouter(SPECIALIST), organization_id: ORG_NEIGHBOR }],
     });
 
-    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true, CANAL_VIZINHO)).resolves.toEqual({
+    await expect(decidirAgenteDoEnrollmentAutomatico(db, ORG, POINTER, true, CHANNEL_NEIGHBOR)).resolves.toEqual({
       agentId: null,
       barrado: true,
     });
   });
 
-  it("toda leitura nova leva `organization_id` — version, roteador e membro", async () => {
-    const { admin, consultas } = adminDeMentira(
-      banco({
-        versoes: [versaoDoEspecialista(null)],
-        roteadores: [roteadorAtivoNo(CANAL_ROTEADOR)],
-        membros: [membroDoRoteador(ESPECIALISTA)],
+  it("every new version/router/member read includes organization_id", async () => {
+    const { admin, consultas: queriesLocal } = adminOfFake(
+      database({
+        versoes: [versionOfSpecialist(null)],
+        roteadores: [routerActiveIn(CHANNEL_ROUTER)],
+        membros: [memberOfRouter(SPECIALIST)],
       }),
     );
     await createSupabaseFollowupGateDb(admin).loadEnabledPublishedFollowupAgents(ORG);
 
-    const porTabela = new Map(consultas.map((c) => [c.tabela, c]));
-    expect([...porTabela.keys()].sort()).toEqual(["ai_agent_versions", "ai_router_members", "ai_routers"]);
-    for (const tabela of ["ai_agent_versions", "ai_routers", "ai_router_members"] as const) {
-      const filtros = new Map(porTabela.get(tabela)?.filtros ?? []);
-      expect(filtros.get("organization_id"), `${tabela} sem organization_id`).toBe(ORG);
+    const byTable = new Map(queriesLocal.map((c) => [c.tabela, c]));
+    expect([...byTable.keys()].sort()).toEqual(["ai_agent_versions", "ai_router_members", "ai_routers"]);
+    for (const tableLocal2 of ["ai_agent_versions", "ai_routers", "ai_router_members"] as const) {
+      const filtersLocal2 = new Map(byTable.get(tableLocal2)?.filtros ?? []);
+      expect(filtersLocal2.get("organization_id"), `${tableLocal2} sem organization_id`).toBe(ORG);
     }
-    // a régua do portão do dreno, coluna por coluna
-    expect(porTabela.get("ai_routers")?.colunas).toContain("channel_session_id");
-    expect(porTabela.get("ai_routers")?.colunas).toContain("fallback_agent_id");
-    expect(new Map(porTabela.get("ai_routers")?.filtros ?? []).get("is_active")).toBe(true);
-    expect(porTabela.get("ai_router_members")?.colunas).toContain("agent_id");
+
+    expect(byTable.get("ai_routers")?.colunas).toContain("channel_session_id");
+    expect(byTable.get("ai_routers")?.colunas).toContain("fallback_agent_id");
+    expect(new Map(byTable.get("ai_routers")?.filtros ?? []).get("is_active")).toBe(true);
+    expect(byTable.get("ai_router_members")?.colunas).toContain("agent_id");
   });
 });
 
-describe("#3928 — a lista no gate puro (dublês)", () => {
-  const fakeDb = (agentes: EnabledFollowupAgent[]): FollowupGateDb => ({
+describe("#3928 — pure-gate list doubles", () => {
+  const fakeDb = (agents: EnabledFollowupAgent[]): FollowupGateDb => ({
     async loadEnabledPublishedFollowupAgents(orgId) {
-      return orgId === ORG ? agentes : [];
+      return orgId === ORG ? agents : [];
     },
   });
 
-  it("um agente que atende em dois números concorre nos dois", async () => {
-    const db = fakeDb([{ agentId: ESPECIALISTA, pointerIds: [POINTER], channelSessionIds: [CANAL_PROPRIO, CANAL_ROTEADOR] }]);
+  it("agents serving two numbers compete on both", async () => {
+    const db = fakeDb([{ agentId: SPECIALIST, pointerIds: [POINTER], channelSessionIds: [CHANNEL_OWN, CHANNEL_ROUTER] }]);
 
-    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CANAL_PROPRIO)).resolves.toBe(ESPECIALISTA);
-    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CANAL_ROTEADOR)).resolves.toBe(ESPECIALISTA);
-    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CANAL_VIZINHO)).resolves.toBeNull();
+    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CHANNEL_OWN)).resolves.toBe(SPECIALIST);
+    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CHANNEL_ROUTER)).resolves.toBe(SPECIALIST);
+    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CHANNEL_NEIGHBOR)).resolves.toBeNull();
   });
 
-  it("lista VAZIA não é candidata a canal concreto, e segue concorrendo sem canal", async () => {
-    const db = fakeDb([{ agentId: ESPECIALISTA, pointerIds: [POINTER], channelSessionIds: [] }]);
+  it("EMPTY lists cannot serve concrete channels but still compete without channels", async () => {
+    const db = fakeDb([{ agentId: SPECIALIST, pointerIds: [POINTER], channelSessionIds: [] }]);
 
-    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CANAL_PROPRIO)).resolves.toBeNull();
-    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER)).resolves.toBe(ESPECIALISTA);
+    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER, CHANNEL_OWN)).resolves.toBeNull();
+    await expect(resolveAgentForAutomaticTrigger(db, ORG, POINTER)).resolves.toBe(SPECIALIST);
   });
 });

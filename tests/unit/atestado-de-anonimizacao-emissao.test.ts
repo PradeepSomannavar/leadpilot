@@ -9,7 +9,7 @@ import {
 import { renderAtestadoPdf } from "@/lib/lgpd/atestado-renderer";
 import { BUCKET_DO_ATESTADO, emitirAtestadoDeAnonimizacao } from "@/lib/lgpd/emitir-atestado";
 
-function dados(over: Partial<DadosDoAtestado> = {}): DadosDoAtestado {
+function date(over: Partial<DadosDoAtestado> = {}): DadosDoAtestado {
   return {
     request_id: "11111111-2222-3333-4444-555555555555",
     organization_id: "org-1",
@@ -28,17 +28,17 @@ function dados(over: Partial<DadosDoAtestado> = {}): DadosDoAtestado {
   };
 }
 
-function storageFalso(erro: string | null) {
-  const gravados: Array<{ bucket: string; path: string; bytes: number; corpo: Buffer; opcoes?: Record<string, unknown> }> = [];
+function storageFalse(error: string | null) {
+  const recorded: Array<{ bucket: string; path: string; bytes: number; corpo: Buffer; opcoes?: Record<string, unknown> }> = [];
   return {
-    gravados,
+    gravados: recorded,
     admin: {
       storage: {
         from(bucket: string) {
           return {
-            async upload(path: string, corpo: Buffer, opcoes?: Record<string, unknown>) {
-              gravados.push({ bucket, path, bytes: corpo.length, corpo, opcoes });
-              return { error: erro ? { message: erro } : null };
+            async upload(path: string, body: Buffer, options?: Record<string, unknown>) {
+              recorded.push({ bucket, path, bytes: body.length, corpo: body, opcoes: options });
+              return { error: error ? { message: error } : null };
             },
           };
         },
@@ -47,45 +47,45 @@ function storageFalso(erro: string | null) {
   };
 }
 
-describe("a emissão do atestado", () => {
-  it("grava o PDF no caminho do pedido, no bucket do titular, e devolve o que ficou lá", async () => {
-    const { admin, gravados } = storageFalso(null);
-    // A chave vem do ambiente do PROCESSO (`pades-signer` lê a mesma): com ela
-    // o código é HMAC; sem ela degrada (o caso de baixo).
-    const chaveAntes = process.env.LGPD_SIGNING_KEY;
+describe("issuing the certificate", () => {
+  it("saves the PDF in the order path, in the holder's bucket, and returns what was left there", async () => {
+    const { admin, gravados: recorded } = storageFalse(null);
+
+
+    const keyBefore = process.env.LGPD_SIGNING_KEY;
     process.env.LGPD_SIGNING_KEY = "chave-de-assinatura-de-teste-bem-longa";
     const r = await (async () => {
       try {
-        return await emitirAtestadoDeAnonimizacao(admin as never, dados());
+        return await emitirAtestadoDeAnonimizacao(admin as never, date());
       } finally {
-        if (chaveAntes === undefined) delete process.env.LGPD_SIGNING_KEY;
-        else process.env.LGPD_SIGNING_KEY = chaveAntes;
+        if (keyBefore === undefined) delete process.env.LGPD_SIGNING_KEY;
+        else process.env.LGPD_SIGNING_KEY = keyBefore;
       }
     })();
 
-    expect(gravados).toHaveLength(1);
-    expect(gravados[0]!.bucket).toBe(BUCKET_DO_ATESTADO);
-    expect(gravados[0]!.path).toBe("org-1/11111111-2222-3333-4444-555555555555/atestado.pdf");
-    expect(gravados[0]!.path.startsWith(`${dados().organization_id}/`)).toBe(true);
-    // `upsert` é o que torna a retomada do pedido idempotente em vez de encher o
-    // bucket de `atestado(1).pdf`.
-    expect(gravados[0]!.opcoes).toMatchObject({ contentType: "application/pdf", upsert: true });
-    expect(gravados[0]!.bytes).toBeGreaterThan(1000);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]!.bucket).toBe(BUCKET_DO_ATESTADO);
+    expect(recorded[0]!.path).toBe("org-1/11111111-2222-3333-4444-555555555555/atestado.pdf");
+    expect(recorded[0]!.path.startsWith(`${date().organization_id}/`)).toBe(true);
 
-    expect(r.path).toBe(gravados[0]!.path);
-    expect(r.bytes).toBe(gravados[0]!.bytes);
+
+    expect(recorded[0]!.opcoes).toMatchObject({ contentType: "application/pdf", upsert: true });
+    expect(recorded[0]!.bytes).toBeGreaterThan(1000);
+
+    expect(r.path).toBe(recorded[0]!.path);
+    expect(r.bytes).toBe(recorded[0]!.bytes);
     expect(r.codigo).toMatch(/^[0-9a-f]{64}$/);
     expect(r.codigo_curto).toMatch(/^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/);
     expect(r.sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(r.algoritmo).toBe("hmac-sha256");
-    // O PAdES segue degradado enquanto não há certificado provisionado
-    // (`pades-signer`): o documento diz o que é, e o metadado também.
+
+
     expect(r.pades).toBe(false);
   });
 
-  it("o arquivo emitido é um PDF de verdade, não um Buffer vazio", async () => {
+  it("the output file is a real PDF, not an empty Buffer", async () => {
     const bytes = await renderAtestadoPdf({
-      dados: dados(),
+      dados: date(),
       codigo: "AAAA-BBBB-CCCC-DDDD",
       algoritmo: "hmac-sha256",
     });
@@ -94,47 +94,47 @@ describe("a emissão do atestado", () => {
     expect(bytes.length).toBeGreaterThan(1000);
   });
 
-  it("as BYTES GRAVADAS identificam o pedido pelo protocolo e não citam lei", async () => {
-    const { admin, gravados } = storageFalso(null);
+  it("the RECORDED BYTES identify the request by the protocol and do not cite law", async () => {
+    const { admin, gravados: recorded } = storageFalse(null);
     process.env.LGPD_SIGNING_KEY = "chave-de-assinatura-de-teste-bem-longa";
     try {
-      await emitirAtestadoDeAnonimizacao(admin as never, dados());
+      await emitirAtestadoDeAnonimizacao(admin as never, date());
     } finally {
       delete process.env.LGPD_SIGNING_KEY;
     }
 
-    const texto = await extractPdfText(gravados[0]!.corpo);
+    const text = await extractPdfText(recorded[0]!.corpo);
 
-    // Controle positivo: a extração funcionou e a cópia é reconhecível pelo
-    // controlador. Sem isto, "não contém" seria indistinguível de extração morta.
-    expect(texto).toContain("11111111");
-    expect(texto).toContain("Loja Exemplo LTDA");
-    expect(texto.replace(/\s+/g, " ")).toContain("were ANONYMIZED in this organization's systems,");
-    // Item 2 do CR: nenhuma citação de lei no arquivo.
-    expect(texto).not.toMatch(/LGPD|RGPD|GDPR|art\.|artigo|Lei n/i);
+
+
+    expect(text).toContain("11111111");
+    expect(text).toContain("Loja Exemplo LTDA");
+    expect(text.replace(/\s+/g, " ")).toContain("were ANONYMIZED in this organization's systems,");
+
+    expect(text).not.toMatch(/LGPD|RGPD|GDPR|art\.|artigo|Lei n/i);
   });
 
-  it("sem chave de assinatura, o metadado diz `sha256` — e o documento impresso diz o mesmo", async () => {
-    const { admin } = storageFalso(null);
-    const antes = process.env.LGPD_SIGNING_KEY;
+  it("without signing key, the metadata says `sha256` — and the printed document says the same", async () => {
+    const { admin } = storageFalse(null);
+    const before = process.env.LGPD_SIGNING_KEY;
     delete process.env.LGPD_SIGNING_KEY;
     try {
-      const r = await emitirAtestadoDeAnonimizacao(admin as never, dados());
+      const r = await emitirAtestadoDeAnonimizacao(admin as never, date());
       expect(r.algoritmo).toBe("sha256");
       expect(r.pades).toBe(false);
     } finally {
-      if (antes !== undefined) process.env.LGPD_SIGNING_KEY = antes;
+      if (before !== undefined) process.env.LGPD_SIGNING_KEY = before;
     }
   });
 
-  it("Storage que recusa LANÇA — é o que permite ao worker registrar que não saiu", async () => {
-    const { admin } = storageFalso("bucket not found");
-    await expect(emitirAtestadoDeAnonimizacao(admin as never, dados())).rejects.toThrow(
+  it("Storage that refuses LAUNCHES — this is what allows the worker to register that it has not left", async () => {
+    const { admin } = storageFalse("bucket not found");
+    await expect(emitirAtestadoDeAnonimizacao(admin as never, date())).rejects.toThrow(
       "atestado_upload_failed: bucket not found",
     );
   });
 
-  it("o formato do documento gravado é o que o código assina (versão estável)", () => {
+  it("the format of the recorded document is what the code signs (stable version)", () => {
     expect(VERSAO_DO_ATESTADO).toBe("atestado-de-anonimizacao.v1");
   });
 });

@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const SEGREDO = "um-segredo-de-instalacao-bem-comprido";
+const SECRET = "um-segredo-de-instalacao-bem-comprido";
 const ORG = randomUUID();
 const USER = randomUUID();
-const SESSAO = randomUUID();
+const SESSION = randomUUID();
 const CALLBACK = "/api/v1/plataformas-de-anuncio/google/callback";
 
 const fake = vi.hoisted(() => ({
@@ -24,7 +24,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 vi.mock("@/lib/impersonate/support", () => ({
   requireSupportWrite: async () => null,
-  authenticatedSessionId: async () => SESSAO,
+  authenticatedSessionId: async () => SESSION,
   supportCallbackWriteAllowed: async (...args: unknown[]) => {
     fake.chamadasDeSuporte.push(args);
     return fake.suporteLibera;
@@ -39,7 +39,7 @@ vi.mock("@/lib/plataformas-de-anuncio/google/config", () => ({
   configuracaoDoGoogleAds: () => ({ clientId: "id", clientSecret: "s", redirectUri: "http://localhost:3000/cb" }),
 }));
 vi.mock("@/lib/plataformas-de-anuncio/google/oauth", () => ({
-  montarUrlDeConsentimento: (_app: unknown, { state }: { state: string }) =>
+  montarUrlDeConsentimento: (app: unknown, { state }: { state: string }) =>
     `https://consentimento.exemplo/o?state=${encodeURIComponent(state)}`,
 }));
 vi.mock("@/lib/plataformas-de-anuncio/google/token", () => ({
@@ -50,11 +50,11 @@ vi.mock("@/lib/plataformas-de-anuncio/google/token", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => ({
-      insert: async (linha: { nonce: string }) => {
-        if (tabela !== "calendar_oauth_nonces") return { error: null };
-        if (fake.nonces.has(linha.nonce)) return { error: { code: "23505", message: "duplicate key" } };
-        fake.nonces.add(linha.nonce);
+    from: (table: string) => ({
+      insert: async (row: { nonce: string }) => {
+        if (table !== "calendar_oauth_nonces") return { error: null };
+        if (fake.nonces.has(row.nonce)) return { error: { code: "23505", message: "duplicate key" } };
+        fake.nonces.add(row.nonce);
         return { error: null };
       },
       upsert: async () => ({ error: null }),
@@ -63,7 +63,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 beforeEach(() => {
-  fake.env.INTERNAL_SECRET = SEGREDO;
+  fake.env.INTERNAL_SECRET = SECRET;
   fake.nonces.clear();
   fake.trocas = 0;
   fake.suporteLibera = true;
@@ -71,64 +71,64 @@ beforeEach(() => {
   fake.erros = [];
 });
 
-/** Começa a conexão como o navegador faria e devolve o `state` e o cookie gravado. */
-async function comecar(): Promise<{ state: string; cookie: string }> {
+
+async function start(): Promise<{ state: string; cookie: string }> {
   const { GET } = await import("@/app/api/v1/plataformas-de-anuncio/google/connect/route");
-  const resposta = await GET(new NextRequest("http://localhost/api/v1/plataformas-de-anuncio/google/connect"));
-  const state = new URL(resposta.headers.get("location")!).searchParams.get("state")!;
-  const gravado = resposta.cookies.get("crm_oauth_bind");
-  expect(gravado, "o connect não gravou o cookie de vínculo").toBeDefined();
-  expect(gravado!.path).toBe(CALLBACK);
-  expect(gravado!.httpOnly).toBe(true);
-  expect(gravado!.sameSite).toBe("lax");
-  return { state, cookie: `crm_oauth_bind=${gravado!.value}` };
+  const answer = await GET(new NextRequest("http://localhost/api/v1/plataformas-de-anuncio/google/connect"));
+  const state = new URL(answer.headers.get("location")!).searchParams.get("state")!;
+  const recorded = answer.cookies.get("crm_oauth_bind");
+  expect(recorded, "o connect não gravou o cookie de vínculo").toBeDefined();
+  expect(recorded!.path).toBe(CALLBACK);
+  expect(recorded!.httpOnly).toBe(true);
+  expect(recorded!.sameSite).toBe("lax");
+  return { state, cookie: `crm_oauth_bind=${recorded!.value}` };
 }
 
-async function voltar(state: string, cookie?: string) {
+async function returnValue(state: string, cookie?: string) {
   const { GET } = await import("@/app/api/v1/plataformas-de-anuncio/google/callback/route");
-  const resposta = await GET(
+  const answer = await GET(
     new NextRequest(`http://localhost${CALLBACK}?code=c&state=${encodeURIComponent(state)}`, {
       headers: cookie ? { cookie } : {},
     }),
   );
-  const destino = new URL(resposta.headers.get("location")!);
-  return { ok: destino.searchParams.get("ok"), erro: destino.searchParams.get("erro") };
+  const destination = new URL(answer.headers.get("location")!);
+  return { ok: destination.searchParams.get("ok"), erro: destination.searchParams.get("erro") };
 }
 
-describe("a volta da conexão de anúncios confere quem começou", () => {
-  it("controle: o mesmo navegador volta e a conexão é gravada", async () => {
-    const { state, cookie } = await comecar();
-    expect(await voltar(state, cookie)).toEqual({ ok: "1", erro: null });
+describe("the return of the advertising connection checks who started it", () => {
+  it("control: the same browser comes back and the connection is recorded", async () => {
+    const { state, cookie } = await start();
+    expect(await returnValue(state, cookie)).toEqual({ ok: "1", erro: null });
     expect(fake.trocas).toBe(1);
   });
 
-  it("sem o cookie de quem começou: recusa sem queimar o nonce nem trocar o código", async () => {
-    const { state } = await comecar();
-    expect((await voltar(state)).erro).toBe("estado_invalido");
+  it("without the cookie from who started it: refuse without burning the nonce or changing the code", async () => {
+    const { state } = await start();
+    expect((await returnValue(state)).erro).toBe("estado_invalido");
     expect(fake.trocas).toBe(0);
     expect(fake.nonces.size, "a recusa veio depois da queima do nonce").toBe(0);
   });
 
-  it("com o cookie de OUTRO começo: recusa", async () => {
-    const primeiro = await comecar();
-    const segundo = await comecar();
-    expect((await voltar(primeiro.state, segundo.cookie)).erro).toBe("estado_invalido");
+  it("with the OTHER start cookie: refuse", async () => {
+    const first = await start();
+    const second = await start();
+    expect((await returnValue(first.state, second.cookie)).erro).toBe("estado_invalido");
     expect(fake.trocas).toBe(0);
   });
 
-  it("aplica a régua de sessão de suporte com quem e qual sessão começou", async () => {
-    const { state, cookie } = await comecar();
+  it("applies the support session rule with whom and what session you started with", async () => {
+    const { state, cookie } = await start();
     fake.suporteLibera = false;
-    expect((await voltar(state, cookie)).erro).toBe("estado_invalido");
+    expect((await returnValue(state, cookie)).erro).toBe("estado_invalido");
     expect(fake.trocas).toBe(0);
     expect(fake.nonces.size).toBe(0);
-    expect(fake.chamadasDeSuporte).toEqual([[ORG, USER, SESSAO]]);
+    expect(fake.chamadasDeSuporte).toEqual([[ORG, USER, SESSION]]);
   });
 
-  it("segredo curto: volta para a tela com estado_invalido e registra no log, sem 500", async () => {
-    const { state, cookie } = await comecar();
+  it("short secret: returns to the screen with invalid_status and records it in the log, without 500", async () => {
+    const { state, cookie } = await start();
     fake.env.INTERNAL_SECRET = "curto";
-    expect((await voltar(state, cookie)).erro).toBe("estado_invalido");
+    expect((await returnValue(state, cookie)).erro).toBe("estado_invalido");
     expect(fake.trocas).toBe(0);
     expect(fake.erros.some((m) => m.includes("state não verificável"))).toBe(true);
   });

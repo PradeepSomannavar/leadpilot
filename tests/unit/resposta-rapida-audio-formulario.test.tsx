@@ -16,13 +16,13 @@ vi.mock("sonner", () => ({ toast: { error: h.alerta, success: vi.fn() } }));
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
-    post: async (url: string, corpo: unknown) => {
+    post: async (url: string, body: unknown) => {
       h.ordem.push("post");
-      return h.post(url, corpo);
+      return h.post(url, body);
     },
-    patch: async (url: string, corpo: unknown) => {
+    patch: async (url: string, body: unknown) => {
       h.ordem.push("patch");
-      return h.patch(url, corpo);
+      return h.patch(url, body);
     },
     delete: async (url: string) => {
       h.ordem.push("delete");
@@ -49,9 +49,9 @@ const audio = (n: number) => ({
   media_mime: "audio/ogg",
   media_size_bytes: 3,
 });
-const arquivo = (nome: string, type: string) => new File([new Uint8Array([1, 2, 3])], nome, { type });
+const fileLocal = (name: string, type: string) => new File([new Uint8Array([1, 2, 3])], name, { type });
 
-function abrir(template: Record<string, unknown> | null) {
+function openLocal(template: Record<string, unknown> | null) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TemplateFormDialog open onOpenChange={() => {}} canShare={false} template={template as never} />
@@ -59,7 +59,7 @@ function abrir(template: Record<string, unknown> | null) {
   );
 }
 
-const escolherAudio = (file: File) =>
+const chooseAudio = (file: File) =>
   fireEvent.change(document.getElementById("tpl-audio")!, { target: { files: [file] } });
 
 beforeEach(() => {
@@ -67,18 +67,18 @@ beforeEach(() => {
   h.ordem = [];
   h.post.mockReset();
   h.patch.mockReset();
-  h.patch.mockImplementation(async (_url: string, corpo: { midias?: unknown; midias_esperadas: unknown }) => ({
-    data: { midias: corpo.midias ?? corpo.midias_esperadas },
+  h.patch.mockImplementation(async (urlLocal: string, body: { midias?: unknown; midias_esperadas: unknown }) => ({
+    data: { midias: body.midias ?? body.midias_esperadas },
   }));
   h.del.mockReset();
   h.upload.mockReset();
 });
 
-describe("resposta rápida de áudio: o formulário não cria o que a rota vai recusar (#2833)", () => {
-  it("(a) M4A é recusado na escolha: nenhum template é criado", async () => {
-    abrir(null);
+describe("quick audio response: form does not create what route will refuse (#2833)", () => {
+  it("(a) M4A is rejected when choosing: no template is created", async () => {
+    openLocal(null);
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Boas-vindas" } });
-    escolherAudio(arquivo("gravacao.m4a", "audio/mp4"));
+    chooseAudio(fileLocal("gravacao.m4a", "audio/mp4"));
     fireEvent.submit(screen.getByLabelText("Title").closest("form")!);
 
     await new Promise((r) => setTimeout(r, 20));
@@ -86,14 +86,14 @@ describe("resposta rápida de áudio: o formulário não cria o que a rota vai r
     expect(h.upload).not.toHaveBeenCalled();
   });
 
-  it("(b) o upload falha na criação: conserva a linha para conferência/edição", async () => {
-    abrir(null);
+  it("(b) the upload fails to create: keeps the line for checking/editing", async () => {
+    openLocal(null);
     h.post.mockResolvedValue({ data: { id: TPL } });
     h.upload.mockRejectedValue(new Error("unsupported_media_type"));
     h.del.mockResolvedValue(undefined);
 
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Boas-vindas" } });
-    escolherAudio(arquivo("voz.ogg", "audio/ogg"));
+    chooseAudio(fileLocal("voz.ogg", "audio/ogg"));
     fireEvent.submit(screen.getByLabelText("Title").closest("form")!);
 
     await waitFor(() => expect(h.ordem).toEqual(["post", "upload:voz.ogg"]));
@@ -101,59 +101,59 @@ describe("resposta rápida de áudio: o formulário não cria o que a rota vai r
   });
 
   it.each(["confirmação perdida", "409 com writer vencedor"])(
-    "criação com %s conserva a linha/bytes e fecha sem recriar",
-    async (resultado) => {
-      let linha: { midias: ReturnType<typeof audio>[] } | null = { midias: [] };
-      const objetos = new Map<string, string>();
+    "creation with %s saves the line/bytes and closes without recreating",
+    async (result) => {
+      let row: { midias: ReturnType<typeof audio>[] } | null = { midias: [] };
+      const objects = new Map<string, string>();
       h.post.mockResolvedValue({ data: { id: TPL, midias: [] } });
       h.upload.mockImplementation(async () => {
-        // A escrita existe, embora a Promise não entregue uma confirmação ao
-        // formulário. No 409, ela pertence ao escritor que venceu o CAS.
-        linha!.midias = [audio(2)];
-        objetos.set(audio(2).storage_path, "bytes persistidos");
-        throw new Error(resultado);
+
+
+        row!.midias = [audio(2)];
+        objects.set(audio(2).storage_path, "bytes persistidos");
+        throw new Error(result);
       });
-      h.del.mockImplementation(async () => { linha = null; objetos.clear(); });
-      function Tela() {
+      h.del.mockImplementation(async () => { row = null; objects.clear(); });
+      function Screen() {
         const [open, setOpen] = useState(true);
         return <TemplateFormDialog open={open} onOpenChange={setOpen} canShare={false} />;
       }
-      render(<QueryClientProvider client={new QueryClient()}><Tela /></QueryClientProvider>);
+      render(<QueryClientProvider client={new QueryClient()}><Screen /></QueryClientProvider>);
       fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Boas-vindas" } });
-      escolherAudio(arquivo("voz.ogg", "audio/ogg"));
+      chooseAudio(fileLocal("voz.ogg", "audio/ogg"));
       fireEvent.submit(screen.getByLabelText("Title").closest("form")!);
 
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       expect(h.del).not.toHaveBeenCalled();
-      expect(linha?.midias).toEqual([audio(2)]);
-      expect(objetos.get(audio(2).storage_path)).toBe("bytes persistidos");
+      expect(row?.midias).toEqual([audio(2)]);
+      expect(objects.get(audio(2).storage_path)).toBe("bytes persistidos");
       expect(h.post).toHaveBeenCalledTimes(1);
       expect(h.upload).toHaveBeenCalledTimes(1);
       expect(h.alerta).toHaveBeenCalledWith("The reply has already been created. Check the list before trying again.");
     },
   );
 
-  it("(c) trocar o áudio: a substituição sobe ANTES do PATCH, que usa a resposta fresca", async () => {
-    abrir({ id: TPL, title: "Voice", body: "", shortcut: null, owner_user_id: "u1", midias: [audio(1)] });
+  it("(c) swap the audio: the replacement goes up BEFORE the PATCH, which uses the fresh response", async () => {
+    openLocal({ id: TPL, title: "Voice", body: "", shortcut: null, owner_user_id: "u1", midias: [audio(1)] });
     h.upload.mockResolvedValue([audio(2)]);
 
-    escolherAudio(arquivo("nova.ogg", "audio/ogg"));
+    chooseAudio(fileLocal("nova.ogg", "audio/ogg"));
     fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 
     await waitFor(() => expect(h.ordem).toEqual(["upload:nova.ogg", "patch"]));
     expect(h.upload.mock.calls[0]![0]).toMatchObject({
       substituirAudio: audio(1).storage_path, midiasEsperadas: [audio(1)],
     });
-    const [, corpo] = h.patch.mock.calls[0]!;
-    expect(corpo).toMatchObject({ midias_esperadas: [audio(2)] });
-    expect(corpo).not.toHaveProperty("midias");
+    const [, body] = h.patch.mock.calls[0]!;
+    expect(body).toMatchObject({ midias_esperadas: [audio(2)] });
+    expect(body).not.toHaveProperty("midias");
   });
 
-  it("(c') o upload do áudio novo falha: nenhum PATCH, o áudio antigo fica", async () => {
-    abrir({ id: TPL, title: "Voice", body: "", shortcut: null, owner_user_id: "u1", midias: [audio(1)] });
+  it("(c') the new audio upload fails: no PATCH, the old audio remains", async () => {
+    openLocal({ id: TPL, title: "Voice", body: "", shortcut: null, owner_user_id: "u1", midias: [audio(1)] });
     h.upload.mockRejectedValue(new Error("unsupported_media_type"));
 
-    escolherAudio(arquivo("nova.ogg", "audio/ogg"));
+    chooseAudio(fileLocal("nova.ogg", "audio/ogg"));
     fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 
     await waitFor(() => expect(h.ordem).toEqual(["upload:nova.ogg"]));

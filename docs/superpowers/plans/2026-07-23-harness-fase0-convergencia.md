@@ -1,38 +1,38 @@
-# Fase 0 — Convergência (runtime único) Implementation Plan
+# Phase 0 — Convergence (single runtime) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** agent-engine vira o runtime único de agentes: ganha a tool `search_knowledge` (RAG pgvector com citações) e o caminho de dispatch nativo (`lib/ai/dispatcher` + cron `agent-dispatcher`) é aposentado do caminho quente.
+**Goal:** agent-engine becomes the single agent runtime: it gains the `search_knowledge` tool (RAG pgvector with quotes) and the native dispatch path (`lib/ai/dispatcher` + cron `agent-dispatcher`) is retired from the hot path.
 
-**Architecture:** O RAG entra como tool read-only no turno do engine (o agente decide quando buscar; o prefixo estável de cache não é poluído). A config do agente publicado passa a expor `active_kb_version_id` + knobs de RAG. O drain do engine ganha guard para orgs em modo `external` (spec 14) e passa a ser o único consumidor de `ai_agent.dispatch_requested`.
+**Architecture:** RAG is used as a read-only tool in the engine's turn (the agent decides when to fetch; the stable cache prefix is not polluted). The published agent config now exposes `active_kb_version_id` + RAG knobs. The engine drain gains guard for orgs in `external` mode (spec 14) and becomes the only consumer of `ai_agent.dispatch_requested`.
 
-**Tech Stack:** TypeScript estrito, `ai@^7` (`tool()`, `embed`), zod v3, pg Pool direto (padrão do engine), Vitest.
+**Tech Stack:** TypeScript strict, `ai@^7` (`tool()`, `embed`), zod v3, pg Pool direct (engine default), Vitest.
 
 ## Global Constraints
 
-- **Sem mudança de schema nesta fase** — se alguma surgir, doutrina completa de migrations (arquivo + apêndice `baseline.sql` + MANIFEST).
-- **Teste imediato por peça** (protocolo do épico): cada task fecha com seu teste rodado e verde ANTES da próxima; quebrou → arruma na hora.
-- **Handoff doc vivo**: `HANDOFF-harness-evolution.md` na raiz, atualizado ao fim de CADA task (progresso, testes, bugs, estado atual).
-- **Nunca validar via `cmd | tail`** — exit code vira o do tail (falso verde). Rode `npm run typecheck` e `npm run lint` diretos.
-- **graphify antes de ler código** (hook obrigatório do repo): `graphify query "<pergunta>"` antes de abrir arquivos que você ainda não conhece.
-- Convenção de tool do engine: resultado sempre `{ ok: boolean, ... }`; erro é ENSINO ao modelo (`{ ok:false, error:{ code, message } }`), nunca exceção do SDK.
-- Copy/strings do agente em pt-br.
+- **No schema changes at this stage** — if any arise, complete migrations doctrine (file + appendix `baseline.sql` + MANIFEST).
+- **Immediate test per piece** (epic protocol): each task closes with its test run and green BEFORE the next one; broke → fix it immediately.
+- **Handoff live doc**: `HANDOFF-harness-evolution.md` at the root, updated at the end of EACH task (progress, tests, bugs, current status).
+- **Never validate via `cmd | tail`** — the exit code becomes tail's (false green). Run `npm run typecheck` and `npm run lint` directly.
+- **graphify before reading code** (repo required hook): `graphify query "<pergunta>"` before opening files you don't know yet.
+- Engine tool convention: result always `{ ok: boolean, ... }`; error is TEACHING the model (`{ ok:false, error:{ code, message } }`), never SDK exception.
+- Copy/strings of the agent in pt-br.
 - Commits frequentes, mensagens `feat(harness-f0): ...` / `test(harness-f0): ...`.
 
 ---
 
-### Task 1: Handoff doc + campos de RAG no `PublishedAgentConfig`
+### Task 1: Handoff doc + RAG fields in `PublishedAgentConfig`
 
 **Files:**
 - Create: `HANDOFF-harness-evolution.md`
 - Modify: `lib/agent-engine/agent/agent-config.ts`
-- Test: `lib/agent-engine/agent/agent-config.test.ts` (novo)
+- Test: `lib/agent-engine/agent/agent-config.test.ts` (new)
 
 **Interfaces:**
-- Consumes: tabelas `ai_agents` (`active_kb_version_id uuid null`, `config jsonb`) e `ai_agent_versions` (já existem; knobs validados por `lib/ai/guardrails-schema.ts`: `rag_top_k` default 5, `rag_similarity_threshold` default 0.72).
+- Consumes: tables `ai_agents` (`active_kb_version_id uuid null`, `config jsonb`) and `ai_agent_versions` (already exist; knobs validated by `lib/ai/guardrails-schema.ts`: `rag_top_k` default 5, `rag_similarity_threshold` default 0.72).
 - Produces: `PublishedAgentConfig` ganha `activeKbVersionId: string | null`, `ragTopK: number`, `ragSimilarityThreshold: number` — consumidos na Task 3.
 
-- [ ] **Step 1: Criar o handoff doc**
+- [ ] **Step 1: Create the handoff doc**
 
 ```markdown
 <!-- HANDOFF-harness-evolution.md -->
@@ -50,7 +50,7 @@
 - (data) — (o que foi feito, prova, pendências)
 ```
 
-- [ ] **Step 2: Escrever o teste que falha (campos novos do config)**
+- [ ] **Step 2: Write the test that fails (new config fields)**
 
 ```ts
 // lib/agent-engine/agent/agent-config.test.ts
@@ -97,16 +97,16 @@ describe('loadPublishedAgentConfig — campos de RAG', () => {
 });
 ```
 
-- [ ] **Step 3: Rodar e ver falhar**
+- [ ] **Step 3: Run and watch fail**
 
 Run: `npx vitest run lib/agent-engine/agent/agent-config.test.ts`
-Expected: FAIL (propriedades `activeKbVersionId`/`ragTopK` não existem no tipo/retorno).
+Expected: FAIL (properties `activeKbVersionId`/`ragTopK` do not exist in the type/return).
 
 - [ ] **Step 4: Implementar**
 
 Em `lib/agent-engine/agent/agent-config.ts`:
 
-1. Interface `PublishedAgentConfig` — adicionar após `toolIds`:
+1. Interface `PublishedAgentConfig` — add after `toolIds`:
 
 ```ts
   /** KB ativa do agente (ai_agents.active_kb_version_id) — null = sem RAG. */
@@ -116,21 +116,21 @@ Em `lib/agent-engine/agent/agent-config.ts`:
   ragSimilarityThreshold: number;
 ```
 
-2. Interface `Row` — adicionar:
+2. Interface `Row` — add:
 
 ```ts
   active_kb_version_id: string | null;
   config: Record<string, unknown> | null;
 ```
 
-3. Query — adicionar ao SELECT (junto dos campos de `a.`):
+3. Query — add to SELECT (next to the `a.` fields):
 
 ```sql
             a.active_kb_version_id,
             a.config,
 ```
 
-4. Mapeamento no retorno — antes do `return`, e os campos no objeto:
+4. Mapping in the return — before `return`, and the fields in the object:
 
 ```ts
   const cfg = (r.config ?? {}) as { rag_top_k?: unknown; rag_similarity_threshold?: unknown };
@@ -150,10 +150,10 @@ Em `lib/agent-engine/agent/agent-config.ts`:
     ragSimilarityThreshold,
 ```
 
-- [ ] **Step 5: Rodar teste (verde) + typecheck**
+- [ ] **Step 5: Run test (green) + typecheck**
 
 Run: `npx vitest run lib/agent-engine/agent/agent-config.test.ts` → PASS
-Run: `npm run typecheck` → exit 0 (vai acusar os pontos que constroem `PublishedAgentConfig` em teste/mocks, se houver — corrigir adicionando os campos).
+Run: `npm run typecheck` → exit 0 (will show the points that build `PublishedAgentConfig` in test/mocks, if any — correct by adding the fields).
 
 - [ ] **Step 6: Atualizar handoff + commit**
 
@@ -164,14 +164,14 @@ git commit -m "feat(harness-f0): PublishedAgentConfig expõe KB ativa e knobs de
 
 ---
 
-### Task 2: Módulo `searchKnowledge` (embed + RPC pgvector)
+### Task 2: Module `searchKnowledge` (embed + RPC pgvector)
 
 **Files:**
 - Create: `lib/agent-engine/agent/search-knowledge.ts`
-- Test: `lib/agent-engine/agent/search-knowledge.test.ts` (novo)
+- Test: `lib/agent-engine/agent/search-knowledge.test.ts` (new)
 
 **Interfaces:**
-- Consumes: `embedText(content, { organizationId })` de `@/lib/ai/embed` (retorna `{ embedding: number[] }`; lança `Error("embed_unavailable: ...")` sem provider); RPC SQL `retrieve_top_k_chunks(p_organization_id uuid, p_kb_version_id uuid, p_embedding vector, p_k int, p_threshold real)` → `(chunk_id, knowledge_source_id, content, similarity, metadata)`.
+- Consumes: `embedText(content, { organizationId })` of `@/lib/ai/embed` (returns `{ embedding: number[] }`; throws `Error("embed_unavailable: ...")` without provider); RPC SQL `retrieve_top_k_chunks(p_organization_id uuid, p_kb_version_id uuid, p_embedding vector, p_k int, p_threshold real)` → `(chunk_id, knowledge_source_id, content, similarity, metadata)`.
 - Produces (Task 3 consome):
 
 ```ts
@@ -193,7 +193,7 @@ export async function searchKnowledge(
 export function citationsFromHits(hits: KnowledgeHit[]): Citation[]; // shape de lib/ai/citations/types.ts
 ```
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 ```ts
 // lib/agent-engine/agent/search-knowledge.test.ts
@@ -243,10 +243,10 @@ describe('citationsFromHits', () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run lib/agent-engine/agent/search-knowledge.test.ts`
-Expected: FAIL (módulo não existe).
+Expected: FAIL (module does not exist).
 
 - [ ] **Step 3: Implementar**
 
@@ -316,7 +316,7 @@ export function citationsFromHits(hits: KnowledgeHit[]): Citation[] {
 }
 ```
 
-- [ ] **Step 4: Rodar testes (verde) + typecheck + commit**
+- [ ] **Step 4: Run tests (green) + typecheck + commit**
 
 Run: `npx vitest run lib/agent-engine/agent/search-knowledge.test.ts` → PASS
 Run: `npm run typecheck` → exit 0
@@ -328,18 +328,18 @@ git commit -m "feat(harness-f0): searchKnowledge — RAG pgvector no engine com 
 
 ---
 
-### Task 3: Tool `search_knowledge` no turno + breaker + citações na mensagem
+### Task 3: Tool `search_knowledge` on turn + breaker + quotes in message
 
 **Files:**
 - Modify: `lib/agent-engine/agent/tool-breaker.ts:102` (READ_ONLY_TOOLS)
-- Modify: `lib/agent-engine/agent/inbound-turn.ts` (AGENT_TOOL_DEFS ~L110-195; rawTools ~L750; gate pós-montagem ~L1036)
-- Test: `lib/agent-engine/agent/tool-breaker.test.ts` (novo, mínimo) — a integração do turno é provada na Task 6 (prova real)
+- Modify: `lib/agent-engine/agent/inbound-turn.ts` (AGENT_TOOL_DEFS ~L110-195; rawTools ~L750; post-mount gate ~L1036)
+- Test: `lib/agent-engine/agent/tool-breaker.test.ts` (new, minimum) — shift integration is proven in Task 6 (real test)
 
 **Interfaces:**
 - Consumes: `searchKnowledge`/`citationsFromHits` (Task 2); `agentConfig.activeKbVersionId`/`ragTopK`/`ragSimilarityThreshold` (Task 1); no `execute` de `send_message`, o resultado do envio (`ChannelSendResult` de `lib/agent-engine/channel-adapter.ts` — variante `{ kind: 'sent', messageId }`).
-- Produces: tool `search_knowledge` disponível ao modelo quando o agente tem KB ativa; `messages.metadata.citations[]` na outbound (a UI `CitationsPanel`/`MessageBubble` já renderiza esse shape).
+- Produces: tool `search_knowledge` available to the model when the agent has an active KB; `messages.metadata.citations[]` in outbound (the UI `CitationsPanel`/`MessageBubble` already renders this shape).
 
-- [ ] **Step 1: Teste do breaker (read-only inclui a nova tool)**
+- [ ] **Step 1: Testing the breaker (read-only includes the new tool)**
 
 ```ts
 // lib/agent-engine/agent/tool-breaker.test.ts
@@ -365,9 +365,9 @@ export const READ_ONLY_TOOLS = ['get_lead_context', 'get_lead_note', 'search_kno
 
 Run: `npx vitest run lib/agent-engine/agent/tool-breaker.test.ts` → PASS.
 
-- [ ] **Step 3: Def estática da tool (prefixo estável)**
+- [ ] **Step 3: Static tool definition (stable prefix)**
 
-Em `lib/agent-engine/agent/inbound-turn.ts`, dentro de `AGENT_TOOL_DEFS` (após `get_lead_note`, antes de `request_human_handoff`):
+In `lib/agent-engine/agent/inbound-turn.ts`, inside `AGENT_TOOL_DEFS` (after `get_lead_note`, before `request_human_handoff`):
 
 ```ts
   search_knowledge: {
@@ -382,7 +382,7 @@ Em `lib/agent-engine/agent/inbound-turn.ts`, dentro de `AGENT_TOOL_DEFS` (após 
   },
 ```
 
-- [ ] **Step 4: Execute da tool + acumulador de citações**
+- [ ] **Step 4: Run the tool + citation accumulator**
 
 Em `inbound-turn.ts`, imports:
 
@@ -390,7 +390,7 @@ Em `inbound-turn.ts`, imports:
 import { citationsFromHits, searchKnowledge } from './search-knowledge';
 ```
 
-Junto das variáveis de estado do run (perto de `const outcomes: ChannelSendResult[] = []`, ~L744):
+Next to the run state variables (near `const outcomes: ChannelSendResult[] = []`, ~L744):
 
 ```ts
   // Citações acumuladas por buscas de conhecimento DESTE turno — anexadas à
@@ -398,7 +398,7 @@ Junto das variáveis de estado do run (perto de `const outcomes: ChannelSendResu
   let pendingCitations: ReturnType<typeof citationsFromHits> = [];
 ```
 
-Em `rawTools` (junto das demais tools):
+In `rawTools` (along with the other tools):
 
 ```ts
     search_knowledge: tool({
@@ -425,9 +425,9 @@ Em `rawTools` (junto das demais tools):
     }),
 ```
 
-- [ ] **Step 5: Gate pós-montagem (tool só entra com KB ativa)**
+- [ ] **Step 5: Post-assembly gate (tool only enters with active KB)**
 
-Logo após o bloco que deleta `request_human_handoff` (~L1036), mesmo padrão:
+Right after the block that deletes `request_human_handoff` (~L1036), same pattern:
 
 ```ts
   // Fase 0 (convergência): a tool de conhecimento só entra quando o agente
@@ -437,9 +437,9 @@ Logo após o bloco que deleta `request_human_handoff` (~L1036), mesmo padrão:
   }
 ```
 
-- [ ] **Step 6: Anexar citações na outbound enviada**
+- [ ] **Step 6: Attach citations to the outbound sent**
 
-Dentro do `execute` de `send_message`, no ponto onde o resultado do envio é conhecido (após `runBeforeSend` + envio pelo adapter — o resultado é um `ChannelSendResult`; ancorar onde `outcomes.push(...)` registra o desfecho), adicionar:
+Inside the `execute` of `send_message`, at the point where the result of the send is known (after `runBeforeSend` + send by the adapter — the result is a `ChannelSendResult`; anchor where `outcomes.push(...)` records the outcome), add:
 
 ```ts
         if (sendResult.kind === 'sent' && pendingCitations.length > 0) {
@@ -462,7 +462,7 @@ Dentro do `execute` de `send_message`, no ponto onde o resultado do envio é con
         }
 ```
 
-(`sendResult` = o nome da variável local que recebe o `ChannelSendResult` nesse trecho — usar o nome existente no arquivo.)
+(`sendResult` = the name of the local variable that receives the `ChannelSendResult` in this snippet — use the name existing in the file.)
 
 - [ ] **Step 7: Typecheck + suite + commit**
 
@@ -478,17 +478,17 @@ Atualizar `HANDOFF-harness-evolution.md`.
 
 ---
 
-### Task 4: Guard de modo `external` no drain (spec 14 preservada)
+### Task 4: Save mode `external` to the drain (spec 14 preserved)
 
 **Files:**
-- Modify: `lib/agent-engine/edge/crm/drain.ts:106-131` (função `processEvent`)
-- Test: `lib/agent-engine/edge/crm/drain.test.ts` (novo)
+- Modify: `lib/agent-engine/edge/crm/drain.ts:106-131` (function `processEvent`)
+- Test: `lib/agent-engine/edge/crm/drain.test.ts` (new)
 
 **Interfaces:**
-- Consumes: `organizations.settings->>'ai_dispatch_mode'` (`'external'` = agente externo via MCP é o dono da conversa — spec `docs/specs/14-contrato-governanca-agentes-externos.md`).
-- Produces: evento de org em modo `external` vira `done` sem job (o engine não responde por cima do agente externo).
+- Consumes: `organizations.settings->>'ai_dispatch_mode'` (`'external'` = external agent via MCP is the owner of the conversation — spec `docs/specs/14-contrato-governanca-agentes-externos.md`).
+- Produces: org event in `external` mode becomes `done` without a job (the engine does not respond over the external agent).
 
-- [ ] **Step 1: Teste que falha**
+- [ ] **Step 1: Test that fails**
 
 ```ts
 // lib/agent-engine/edge/crm/drain.test.ts
@@ -527,11 +527,11 @@ it('org em ai_dispatch_mode=external: evento vira done SEM enfileirar job', asyn
 });
 ```
 
-Run: `npx vitest run lib/agent-engine/edge/crm/drain.test.ts` → FAIL (guard não existe; job seria enfileirado).
+Run: `npx vitest run lib/agent-engine/edge/crm/drain.test.ts` → FAIL (guard does not exist; job would be queued).
 
 - [ ] **Step 2: Implementar o guard**
 
-Em `processEvent` (`drain.ts`), logo após o parse do payload (antes do check de grupo):
+In `processEvent` (`drain.ts`), right after the payload parse (before the group check):
 
 ```ts
   // Spec 14: org em modo 'external' tem agente EXTERNO como dono da conversa —
@@ -564,23 +564,23 @@ Atualizar `HANDOFF-harness-evolution.md`.
 
 **Files:**
 - Modify: `workers/agent-worker/main.ts:184-201` (drain liga sempre)
-- Modify: `app/api/v1/cron/agent-dispatcher/route.ts` (no-op permanente com aviso de deprecation)
-- Modify: `app/api/v1/cron/agent-dispatcher/route.test.ts` (caso `native` agora também no-opa)
+- Modify: `app/api/v1/cron/agent-dispatcher/route.ts` (permanent no-op with deprecation warning)
+- Modify: `app/api/v1/cron/agent-dispatcher/route.test.ts` (case `native` now also no-oops)
 - Modify: `lib/ai/dispatcher/index.ts:1` e `lib/ai/runtime/agent.ts:1` (header `@deprecated`)
 
 **Interfaces:**
-- Consumes: env `AGENT_DISPATCH_CONSUMER` (`lib/env.ts:85` e `lib/agent-engine/env.ts:46`, default já é `'engine'`) — o enum é MANTIDO (self-hosters com `native` setado não podem quebrar no boot), mas o valor passa a ser inerte.
-- Produces: engine é o único consumidor de `ai_agent.dispatch_requested`; rota cron preservada (não 404 em cron configs) porém no-op.
+- Consumes: env `AGENT_DISPATCH_CONSUMER` (`lib/env.ts:85` and `lib/agent-engine/env.ts:46`, default is already `'engine'`) — the enum is MAINTAINED (self-hosters with `native` set cannot break at boot), but the value becomes inert.
+- Produces: engine is the only consumer of `ai_agent.dispatch_requested`; cron route preserved (not 404 in cron configs) but no-op.
 
-- [ ] **Step 1: Ajustar o teste do cron primeiro**
+- [ ] **Step 1: Adjust cron test first**
 
-Em `app/api/v1/cron/agent-dispatcher/route.test.ts`: o caso com `AGENT_DISPATCH_CONSUMER = "native"` deve passar a esperar o MESMO no-op do caso `engine` (resposta ok com `skipped`/`deprecated`, `dispatchAgents` NUNCA chamado). Ajustar as expectations desse caso.
+In `app/api/v1/cron/agent-dispatcher/route.test.ts`: the case with `AGENT_DISPATCH_CONSUMER = "native"` should start expecting the SAME no-op as the case `engine` (answer ok with `skipped`/`deprecated`, `dispatchAgents` NEVER called). Adjust expectations for this case.
 
-Run: `npx vitest run app/api/v1/cron/agent-dispatcher/route.test.ts` → FAIL (rota ainda despacha em native).
+Run: `npx vitest run app/api/v1/cron/agent-dispatcher/route.test.ts` → FAIL (route still dispatches in native mode).
 
-- [ ] **Step 2: Rota cron vira no-op permanente**
+- [ ] **Step 2: Cron route becomes permanent no-op**
 
-Em `app/api/v1/cron/agent-dispatcher/route.ts`: remover o branch que chama `dispatchAgents` e responder sempre:
+At `app/api/v1/cron/agent-dispatcher/route.ts`: remove the branch that calls `dispatchAgents` and always respond:
 
 ```ts
   // Fase 0 (convergência, spec 2026-07-23): o dispatch nativo foi aposentado —
@@ -589,11 +589,11 @@ Em `app/api/v1/cron/agent-dispatcher/route.ts`: remover o branch que chama `disp
   return ok({ skipped: true, deprecated: true, reason: "native dispatcher retired (Fase 0)" });
 ```
 
-(manter a validação de auth do cron que a rota já tem; usar o helper `ok()` como o arquivo já usa.)
+(keep the cron auth validation that the route already has; use the `ok()` helper as the file already uses.)
 
 - [ ] **Step 3: Worker liga o drain incondicionalmente**
 
-Em `workers/agent-worker/main.ts:184-201`: remover a condicional `env.AGENT_DISPATCH_CONSUMER === 'engine'` — o drain liga SEMPRE. Se `env.AGENT_DISPATCH_CONSUMER === 'native'`, logar uma vez:
+In `workers/agent-worker/main.ts:184-201`: remove the conditional `env.AGENT_DISPATCH_CONSUMER === 'engine'` — draining is ALWAYS enabled. If `env.AGENT_DISPATCH_CONSUMER === 'native'`, log once:
 
 ```ts
   if (env.AGENT_DISPATCH_CONSUMER === 'native') {
@@ -601,7 +601,7 @@ Em `workers/agent-worker/main.ts:184-201`: remover a condicional `env.AGENT_DISP
   }
 ```
 
-- [ ] **Step 4: Headers de deprecation**
+- [ ] **Step 4: Deprecation headers**
 
 No topo de `lib/ai/dispatcher/index.ts` e `lib/ai/runtime/agent.ts` (doc-comment existente):
 
@@ -628,40 +628,40 @@ Atualizar `HANDOFF-harness-evolution.md`.
 
 ---
 
-### Task 6: Verificação completa + prova real ponta-a-ponta
+### Task 6: Full verification + end-to-end real proof
 
 **Files:**
-- Modify: `HANDOFF-harness-evolution.md` (estado final da fase + evidências)
+- Modify: `HANDOFF-harness-evolution.md` (phase end state + evidence)
 
 **Interfaces:**
-- Consumes: tudo das Tasks 1-5; ambiente dev com WAHA (memória do projeto: WAHA Core público `devlikeapro/waha:noweb` na porta 3030 para dev), org com KB indexada (`app/app/ai/knowledge`) e agente publicado com `active_kb_version_id` + sessão vinculada.
+- Consumes: everything from Tasks 1-5; dev environment with WAHA (project memory: WAHA Public core `devlikeapro/waha:noweb` on port 3030 for dev), org with indexed KB (`app/app/ai/knowledge`) and published agent with `active_kb_version_id` + linked session.
 
-- [ ] **Step 1: Suite completa**
+- [ ] **Step 1: Complete suite**
 
-Run (cada um DIRETO, sem pipe): `npm run typecheck` → exit 0; `npm run lint` → exit 0; `npx vitest run` → PASS.
+Run (each DIRECTLY, without a pipe): `npm run typecheck` → exit 0; `npm run lint` → exit 0; `npx vitest run` → PASS.
 
-- [ ] **Step 2: Preparar cenário real**
+- [ ] **Step 2: Prepare real scenario**
 
 1. Subir stack local (`docker compose up -d`, `npm run dev`, worker: `npm run worker:agent` — conferir script exato em `package.json`).
-2. Na UI: org de teste com fonte de conhecimento indexada (FAQ com um fato verificável, ex.: "frete grátis acima de R$ 199") e agente publicado com essa KB ativa, vinculado à sessão WAHA conectada.
+2. In the UI: test org with indexed knowledge source (FAQ with a verifiable fact, e.g.: "free shipping over R$199") and agent published with this active KB, linked to the connected WAHA session.
 
-- [ ] **Step 3: Prova real (protocolo do épico — conversa REAL, nunca número fake)**
+- [ ] **Step 3: Real test (epic protocol — REAL conversation, never fake number)**
 
-1. De um WhatsApp real (contato com `wa_identity` real), perguntar o fato da KB (ex.: "qual o valor mínimo pra frete grátis?").
-2. Verificar: resposta chega NO WhatsApp com o fato correto (`external_id` do WAHA + `ack>=2` na row de `messages`).
-3. No inbox do CRM (Playwright, CLICANDO): abrir a conversa, ver a bolha da resposta com o indicador de citações (`CitationsPanel`), screenshot como evidência (`SendUserFile`).
-4. Verificar no worker log: tool `search_knowledge` chamada no turno.
-5. Contra-prova do guard: setar `ai_dispatch_mode='external'` na org de teste, mandar nova mensagem, confirmar que o engine NÃO responde (evento `done`, sem job); reverter o modo.
+1. From a real WhatsApp (contact with a real `wa_identity`), ask the KB fact (e.g.: "what is the minimum value for free shipping?").
+2. Check: answer arrives NO WhatsApp with the correct fact (`external_id` of WAHA + `ack>=2` in the row of `messages`).
+3. In the CRM inbox (Playwright, CLICKING): open the conversation, see the response bubble with the quote indicator (`CitationsPanel`), screenshot as evidence (`SendUserFile`).
+4. Check worker log: tool `search_knowledge` call on shift.
+5. Guard counter-test: set `ai_dispatch_mode='external'` in the test org, send a new message, confirm that the engine does NOT respond (event `done`, no job); reverse mode.
 
-- [ ] **Step 4: Avaliação de experiência (não só funcionalidade)**
+- [ ] **Step 4: Experience assessment (not just functionality)**
 
-- A resposta do agente está natural e cita o fato correto (não um despejo de chunks)?
-- As citações no inbox estão claras para um atendente leigo (dá pra entender de onde veio)?
-- Qualquer "não" → corrigir AGORA (prompt da tool, truncamento do snippet, copy) antes de fechar a fase.
+- Is the agent's response natural and cites the correct fact (not a chunk dump)?
+- Are the quotes in the inbox clear to a layman (can you understand where they came from)?
+- Any "no" → fix NOW (tool prompt, snippet truncation, copy) before closing the phase.
 
-- [ ] **Step 5: Fechar a fase**
+- [ ] **Step 5: Close the phase**
 
-Atualizar `HANDOFF-harness-evolution.md`: Fase 0 concluída, evidências (screenshots, ids de mensagens reais), pendências deixadas (ex.: remoção física do runtime nativo).
+Update `HANDOFF-harness-evolution.md`: Phase 0 completed, evidence (screenshots, real message ids), issues left (e.g. physical removal of native runtime).
 
 ```bash
 git add HANDOFF-harness-evolution.md

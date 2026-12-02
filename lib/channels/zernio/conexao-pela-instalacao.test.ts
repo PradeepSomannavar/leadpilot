@@ -16,38 +16,37 @@ import {
   whatsappDoPerfil,
 } from "./conexao-pela-instalacao";
 
-interface Chamada {
+interface Call {
   metodo: string;
   caminho: string;
   corpo: unknown;
 }
-let chamadas: Chamada[] = [];
-let respostas: Array<(c: Chamada) => { status: number; body?: unknown } | undefined> = [];
+let calls: Call[] = [];
+let responses: Array<(c: Call) => { status: number; body?: unknown } | undefined> = [];
 
-/** A n-ésima chamada ao provedor — lança se ela não aconteceu, em vez de seguir com `undefined`. */
-function chamada(n: number): Chamada {
-  const c = chamadas[n];
+function call(n: number): Call {
+  const c = calls[n];
   if (!c) throw new Error(`a chamada ${n} ao provedor não aconteceu`);
   return c;
 }
 
-function responder(fn: (c: Chamada) => { status: number; body?: unknown } | undefined) {
-  respostas.push(fn);
+function reply(fn: (c: Call) => { status: number; body?: unknown } | undefined) {
+  responses.push(fn);
 }
 
 beforeEach(() => {
-  chamadas = [];
-  respostas = [];
+  calls = [];
+  responses = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
-      const c: Chamada = {
+      const c: Call = {
         metodo: init.method ?? "GET",
         caminho: url.replace("https://zernio.test/v1/", ""),
         corpo: init.body ? JSON.parse(init.body as string) : undefined,
       };
-      chamadas.push(c);
-      for (const r of respostas) {
+      calls.push(c);
+      for (const r of responses) {
         const res = r(c);
         if (res)
           return new Response(res.body === undefined ? null : JSON.stringify(res.body), {
@@ -61,107 +60,107 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const ORG = { id: "0f1e2d3c-aaaa-bbbb-cccc-000000000001", nome: "Loja da Ana" };
-const PERFIL = "a".repeat(24);
-const CONTA = "b".repeat(24);
+const PROFILE = "a".repeat(24);
+const ACCOUNT = "b".repeat(24);
 
-describe("garantirPerfil", () => {
-  it("reaproveita o perfil gravado sem criar outro", async () => {
-    responder((c) =>
+describe("Ensure profile", () => {
+  it("Reuses the stored profile without creating another", async () => {
+    reply((c) =>
       c.metodo === "GET" && c.caminho === "profiles"
-        ? { status: 200, body: { profiles: [{ _id: PERFIL, name: "x" }] } }
+        ? { status: 200, body: { profiles: [{ _id: PROFILE, name: "x" }] } }
         : undefined,
     );
-    expect(await garantirPerfil("k", { ...ORG, perfilGravado: PERFIL })).toBe(PERFIL);
-    expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(0);
+    expect(await garantirPerfil("k", { ...ORG, perfilGravado: PROFILE })).toBe(PROFILE);
+    expect(calls.filter((c) => c.metodo === "POST")).toHaveLength(0);
   });
 
-  it("acha pelo nome o perfil que uma tentativa anterior criou", async () => {
-    responder((c) =>
+  it("Finds a profile created by an earlier attempt through its name", async () => {
+    reply((c) =>
       c.metodo === "GET"
-        ? { status: 200, body: { profiles: [{ _id: PERFIL, name: nomeDoPerfil(ORG) }] } }
+        ? { status: 200, body: { profiles: [{ _id: PROFILE, name: nomeDoPerfil(ORG) }] } }
         : undefined,
     );
-    expect(await garantirPerfil("k", { ...ORG, perfilGravado: null })).toBe(PERFIL);
-    expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(0);
+    expect(await garantirPerfil("k", { ...ORG, perfilGravado: null })).toBe(PROFILE);
+    expect(calls.filter((c) => c.metodo === "POST")).toHaveLength(0);
   });
 
-  it("organização renomeada (ou marca trocada) reaproveita o perfil pelo id, sem criar outro", async () => {
-    responder((c) =>
+  it("A renamed organization or changed brand reuses the profile ID without creating another", async () => {
+    reply((c) =>
       c.metodo === "GET"
         ? {
             status: 200,
-            body: { profiles: [{ _id: PERFIL, name: `Marca Velha · Nome Antigo · ${ORG.id}` }] },
+            body: { profiles: [{ _id: PROFILE, name: `Marca Velha · Nome Antigo · ${ORG.id}` }] },
           }
         : undefined,
     );
     expect(await garantirPerfil("k", { ...ORG, marca: "Marca Nova", perfilGravado: null })).toBe(
-      PERFIL,
+      PROFILE,
     );
-    expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(0);
+    expect(calls.filter((c) => c.metodo === "POST")).toHaveLength(0);
   });
 
-  it("perfil de OUTRA organização com o mesmo começo de id não é reaproveitado", async () => {
-    const vizinha = `${ORG.id.slice(0, 8)}-ffff-ffff-ffff-000000000009`;
-    responder((c) =>
+  it("ANOTHER organization's profile sharing an ID prefix is not reused", async () => {
+    const neighboring = `${ORG.id.slice(0, 8)}-ffff-ffff-ffff-000000000009`;
+    reply((c) =>
       c.metodo === "GET"
-        ? { status: 200, body: { profiles: [{ _id: "c".repeat(24), name: `Loja da Ana · ${vizinha}` }] } }
+        ? { status: 200, body: { profiles: [{ _id: "c".repeat(24), name: `Loja da Ana · ${neighboring}` }] } }
         : undefined,
     );
-    responder((c) =>
-      c.metodo === "POST" ? { status: 201, body: { profile: { _id: PERFIL } } } : undefined,
+    reply((c) =>
+      c.metodo === "POST" ? { status: 201, body: { profile: { _id: PROFILE } } } : undefined,
     );
-    expect(await garantirPerfil("k", { ...ORG, perfilGravado: null })).toBe(PERFIL);
+    expect(await garantirPerfil("k", { ...ORG, perfilGravado: null })).toBe(PROFILE);
   });
 
-  it("cria com o nome da organização e o id inteiro dela no fim", async () => {
-    responder((c) => (c.metodo === "GET" ? { status: 200, body: { profiles: [] } } : undefined));
-    responder((c) =>
-      c.metodo === "POST" ? { status: 201, body: { profile: { _id: PERFIL } } } : undefined,
+  it("Creates with organization name and full organization ID at the end", async () => {
+    reply((c) => (c.metodo === "GET" ? { status: 200, body: { profiles: [] } } : undefined));
+    reply((c) =>
+      c.metodo === "POST" ? { status: 201, body: { profile: { _id: PROFILE } } } : undefined,
     );
-    expect(await garantirPerfil("k", { ...ORG, perfilGravado: null })).toBe(PERFIL);
-    expect(chamadas.find((c) => c.metodo === "POST")?.corpo).toEqual({
+    expect(await garantirPerfil("k", { ...ORG, perfilGravado: null })).toBe(PROFILE);
+    expect(calls.find((c) => c.metodo === "POST")?.corpo).toEqual({
       name: `Loja da Ana · ${ORG.id}`,
     });
   });
 
-  it("com marca própria, a marca da INSTALAÇÃO vem na frente — o perfil não se confunde com o de outro sistema na mesma conta", async () => {
-    responder((c) => (c.metodo === "GET" ? { status: 200, body: { profiles: [] } } : undefined));
-    responder((c) =>
-      c.metodo === "POST" ? { status: 201, body: { profile: { _id: PERFIL } } } : undefined,
+  it("With white-label branding, the INSTALLATION brand leads, distinguishing systems sharing an account", async () => {
+    reply((c) => (c.metodo === "GET" ? { status: 200, body: { profiles: [] } } : undefined));
+    reply((c) =>
+      c.metodo === "POST" ? { status: 201, body: { profile: { _id: PROFILE } } } : undefined,
     );
     await garantirPerfil("k", { ...ORG, marca: "  Marca   Exemplo ", perfilGravado: null });
-    expect(chamadas.find((c) => c.metodo === "POST")?.corpo).toEqual({
+    expect(calls.find((c) => c.metodo === "POST")?.corpo).toEqual({
       name: `Marca Exemplo · Loja da Ana · ${ORG.id}`,
     });
   });
 
-  it("marca e nome longos são cortados; sem marca, o formato sem prefixo", () => {
-    const nome = nomeDoPerfil({ id: ORG.id, nome: "N".repeat(80), marca: "M".repeat(80) });
-    expect(nome).toBe(`${"M".repeat(30)} · ${"N".repeat(40)} · ${ORG.id}`);
+  it("Long brand and name are truncated; without a brand, uses the prefix-free format", () => {
+    const nameLocal = nomeDoPerfil({ id: ORG.id, nome: "N".repeat(80), marca: "M".repeat(80) });
+    expect(nameLocal).toBe(`${"M".repeat(30)} · ${"N".repeat(40)} · ${ORG.id}`);
     expect(nomeDoPerfil({ ...ORG, marca: null })).toBe(`Loja da Ana · ${ORG.id}`);
     expect(nomeDoPerfil({ ...ORG, marca: "   " })).toBe(`Loja da Ana · ${ORG.id}`);
   });
 
-  it("409 na criação converge para o perfil que já existe", async () => {
-    let listas = 0;
-    responder((c) =>
+  it("Creation 409 converges to the existing profile", async () => {
+    let lists = 0;
+    reply((c) =>
       c.metodo === "GET"
         ? {
             status: 200,
-            body: { profiles: listas++ === 0 ? [] : [{ _id: PERFIL, name: nomeDoPerfil(ORG) }] },
+            body: { profiles: lists++ === 0 ? [] : [{ _id: PROFILE, name: nomeDoPerfil(ORG) }] },
           }
         : undefined,
     );
-    responder((c) =>
+    reply((c) =>
       c.metodo === "POST" ? { status: 409, body: { error: "duplicado" } } : undefined,
     );
-    expect(await garantirPerfil("k", { ...ORG, perfilGravado: null })).toBe(PERFIL);
+    expect(await garantirPerfil("k", { ...ORG, perfilGravado: null })).toBe(PROFILE);
   });
 });
 
-describe("urlDaPaginaDeConexao", () => {
+describe("Connection page URL", () => {
   const base = {
-    profileId: PERFIL,
+    profileId: PROFILE,
     redirectUrl: "https://crm.exemplo.com/auth/partner-return/estado",
     coexistencia: true,
     marca: "Marca Exemplo",
@@ -169,18 +168,18 @@ describe("urlDaPaginaDeConexao", () => {
     idioma: "es-PY",
   };
 
-  it("pede a página hospedada, em espanhol, com a tela de coexistência", async () => {
-    responder(() => ({
+  it("Requests the hosted Spanish page with coexistence screen", async () => {
+    reply(() => ({
       status: 200,
       body: { authUrl: "https://zernio.test/connect/whatsapp/embedded-signup?x=1", state: "s" },
     }));
     expect(await urlDaPaginaDeConexao("k", base)).toBe(
       "https://zernio.test/connect/whatsapp/embedded-signup?x=1",
     );
-    const q = new URLSearchParams(chamada(0).caminho.split("?")[1]);
-    expect(chamada(0).caminho.startsWith("connect/whatsapp?")).toBe(true);
+    const q = new URLSearchParams(call(0).caminho.split("?")[1]);
+    expect(call(0).caminho.startsWith("connect/whatsapp?")).toBe(true);
     expect(Object.fromEntries(q)).toEqual({
-      profileId: PERFIL,
+      profileId: PROFILE,
       redirect_url: base.redirectUrl,
       onboarding: "business_app",
       signup: "hosted",
@@ -190,72 +189,72 @@ describe("urlDaPaginaDeConexao", () => {
     });
   });
 
-  it("número só na nuvem pede `api`; cor inválida fica de fora", async () => {
-    responder(() => ({ status: 200, body: { authUrl: "https://zernio.test/x" } }));
+  it("A cloud-only number requests `api`; invalid color is omitted", async () => {
+    reply(() => ({ status: 200, body: { authUrl: "https://zernio.test/x" } }));
     await urlDaPaginaDeConexao("k", { ...base, coexistencia: false, cor: "azul", idioma: "pt-BR" });
-    const q = new URLSearchParams(chamada(0).caminho.split("?")[1]);
+    const q = new URLSearchParams(call(0).caminho.split("?")[1]);
     expect(q.get("onboarding")).toBe("api");
     expect(q.get("language")).toBe("pt-BR");
     expect(q.has("primaryColor")).toBe(false);
   });
 
-  it("aceita http só na própria máquina (o dublê das provas de tela)", async () => {
-    responder(() => ({ status: 200, body: { authUrl: "http://127.0.0.1:3996/cadastro" } }));
+  it("Accepts http only on the local machine for visual-proof doubles", async () => {
+    reply(() => ({ status: 200, body: { authUrl: "http://127.0.0.1:3996/cadastro" } }));
     expect(await urlDaPaginaDeConexao("k", base)).toBe("http://127.0.0.1:3996/cadastro");
   });
 
-  it("recusa endereço que não é https", async () => {
-    responder(() => ({ status: 200, body: { authUrl: "http://zernio.test/x" } }));
+  it("Rejects a non-https address", async () => {
+    reply(() => ({ status: 200, body: { authUrl: "http://zernio.test/x" } }));
     await expect(urlDaPaginaDeConexao("k", base)).rejects.toThrow("inseguro");
   });
 });
 
-describe("whatsappDoPerfil", () => {
-  it("devolve o WhatsApp ativo que o perfil já tem, e null quando não tem", async () => {
-    responder(() => ({
+describe("Profile WhatsApp account", () => {
+  it("Returns the profile's active WhatsApp account or null if absent", async () => {
+    reply(() => ({
       status: 200,
       body: {
         accounts: [
-          { _id: "c".repeat(24), platform: "instagram", isActive: true, profileId: PERFIL },
+          { _id: "c".repeat(24), platform: "instagram", isActive: true, profileId: PROFILE },
           {
-            _id: CONTA,
+            _id: ACCOUNT,
             platform: "whatsapp",
             username: "+1 310 555 1234",
             isActive: true,
-            profileId: { _id: PERFIL },
+            profileId: { _id: PROFILE },
           },
         ],
       },
     }));
-    expect(await whatsappDoPerfil("k", PERFIL)).toEqual({
-      accountId: CONTA,
+    expect(await whatsappDoPerfil("k", PROFILE)).toEqual({
+      accountId: ACCOUNT,
       telefone: "+13105551234",
       nome: null,
     });
-    respostas = [];
-    responder(() => ({ status: 200, body: { accounts: [] } }));
-    expect(await whatsappDoPerfil("k", PERFIL)).toBeNull();
+    responses = [];
+    reply(() => ({ status: 200, body: { accounts: [] } }));
+    expect(await whatsappDoPerfil("k", PROFILE)).toBeNull();
   });
 });
 
-describe("contaConectadaNoPerfil", () => {
-  const conta = {
-    _id: CONTA,
+describe("Connected account in profile", () => {
+  const account = {
+    _id: ACCOUNT,
     platform: "whatsapp",
     username: "+55 11 98765 0000",
     displayName: "Store",
     isActive: true,
-    profileId: PERFIL,
+    profileId: PROFILE,
   };
 
-  it("conta do perfil, de WhatsApp e ativa: devolve o telefone em E.164", async () => {
-    responder(() => ({ status: 200, body: { accounts: [conta] } }));
-    expect(await contaConectadaNoPerfil("k", PERFIL, CONTA)).toEqual({
-      accountId: CONTA,
+  it("An active WhatsApp account in the profile returns an E.164 phone", async () => {
+    reply(() => ({ status: 200, body: { accounts: [account] } }));
+    expect(await contaConectadaNoPerfil("k", PROFILE, ACCOUNT)).toEqual({
+      accountId: ACCOUNT,
       telefone: "+5511987650000",
       nome: "Store",
     });
-    expect(chamada(0).caminho).toBe(`accounts?profileId=${PERFIL}`);
+    expect(call(0).caminho).toBe(`accounts?profileId=${PROFILE}`);
   });
 
   it.each([
@@ -263,40 +262,40 @@ describe("contaConectadaNoPerfil", () => {
     ["de outra rede", { platform: "instagram" }],
     ["inativa", { isActive: false }],
     ["com outro id", { _id: "d".repeat(24) }],
-  ])("conta %s não vale", async (_nome, troca) => {
-    responder(() => ({ status: 200, body: { accounts: [{ ...conta, ...troca }] } }));
-    expect(await contaConectadaNoPerfil("k", PERFIL, CONTA)).toBeNull();
+  ])("Account %s is invalid", async (_name, change) => {
+    reply(() => ({ status: 200, body: { accounts: [{ ...account, ...change }] } }));
+    expect(await contaConectadaNoPerfil("k", PROFILE, ACCOUNT)).toBeNull();
   });
 });
 
-describe("contaEstaNoPerfil", () => {
-  it("só vale a conta que o provedor lista NESTE perfil — ativa ou não", async () => {
-    responder(() => ({
+describe("Account belongs to profile", () => {
+  it("Only accounts listed by the provider in THIS profile are valid, active or not", async () => {
+    reply(() => ({
       status: 200,
       body: {
         accounts: [
-          { _id: CONTA, platform: "whatsapp", isActive: false, profileId: PERFIL },
+          { _id: ACCOUNT, platform: "whatsapp", isActive: false, profileId: PROFILE },
           { _id: "d".repeat(24), platform: "whatsapp", isActive: true, profileId: "e".repeat(24) },
         ],
       },
     }));
-    expect(await contaEstaNoPerfil("k", PERFIL, CONTA)).toBe(true);
-    expect(chamada(0).caminho).toBe(`accounts?profileId=${PERFIL}`);
-    expect(await contaEstaNoPerfil("k", PERFIL, "d".repeat(24))).toBe(false);
+    expect(await contaEstaNoPerfil("k", PROFILE, ACCOUNT)).toBe(true);
+    expect(call(0).caminho).toBe(`accounts?profileId=${PROFILE}`);
+    expect(await contaEstaNoPerfil("k", PROFILE, "d".repeat(24))).toBe(false);
   });
 });
 
-describe("garantirWebhook", () => {
+describe("Ensure webhook", () => {
   const w = {
     url: "https://crm.exemplo.com/api/v1/webhooks/channel/tok",
     segredo: "s3gr3d0",
     segredoNovo: false,
-    accountId: CONTA,
+    accountId: ACCOUNT,
     nome: "CRM WhatsApp",
   };
 
-  it("cria a assinatura filtrada à conta, com segredo e os eventos do número", async () => {
-    responder((c) =>
+  it("Creates an account-filtered subscription with a secret and number events", async () => {
+    reply((c) =>
       c.metodo === "GET"
         ? {
             status: 200,
@@ -304,72 +303,72 @@ describe("garantirWebhook", () => {
           }
         : undefined,
     );
-    responder((c) =>
+    reply((c) =>
       c.metodo === "POST" ? { status: 200, body: { webhook: { _id: "w-novo" } } } : undefined,
     );
     expect(await garantirWebhook("k", w)).toBe("w-novo");
-    expect(chamadas.find((c) => c.metodo === "POST")?.corpo).toEqual({
+    expect(calls.find((c) => c.metodo === "POST")?.corpo).toEqual({
       name: "CRM WhatsApp",
       url: w.url,
       secret: "s3gr3d0",
       events: [...EVENTOS_DO_WEBHOOK],
-      accountIds: [CONTA],
+      accountIds: [ACCOUNT],
       isActive: true,
     });
   });
 
-  it("achada pela URL com segredo NOVO: a velha sai e nasce uma com o segredo novo", async () => {
-    responder((c) =>
+  it("A URL match with a NEW secret removes the old subscription and creates a new one", async () => {
+    reply((c) =>
       c.metodo === "GET"
         ? { status: 200, body: { webhooks: [{ _id: "w-velho", url: w.url, isActive: true }] } }
         : undefined,
     );
-    responder((c) => (c.metodo === "DELETE" ? { status: 200, body: {} } : undefined));
-    responder((c) =>
+    reply((c) => (c.metodo === "DELETE" ? { status: 200, body: {} } : undefined));
+    reply((c) =>
       c.metodo === "POST" ? { status: 200, body: { webhook: { _id: "w-novo" } } } : undefined,
     );
     expect(await garantirWebhook("k", { ...w, segredoNovo: true })).toBe("w-novo");
-    expect(chamadas.map((c) => c.metodo)).toEqual(["GET", "DELETE", "POST"]);
-    expect(chamada(1).caminho).toBe("webhooks/settings?webhookId=w-velho");
-    expect((chamada(2).corpo as { secret: string }).secret).toBe("s3gr3d0");
+    expect(calls.map((c) => c.metodo)).toEqual(["GET", "DELETE", "POST"]);
+    expect(call(1).caminho).toBe("webhooks/settings?webhookId=w-velho");
+    expect((call(2).corpo as { secret: string }).secret).toBe("s3gr3d0");
   });
 
-  it("a assinatura achada pela URL com o mesmo segredo recebe o filtro e é religada, sem criar outra", async () => {
-    responder((c) =>
+  it("A URL match with the same secret updates the filter and reenables without creating another", async () => {
+    reply((c) =>
       c.metodo === "GET"
         ? { status: 200, body: { webhooks: [{ _id: "w-velho", url: w.url, isActive: false }] } }
         : undefined,
     );
-    responder((c) => (c.metodo === "PUT" ? { status: 200, body: {} } : undefined));
+    reply((c) => (c.metodo === "PUT" ? { status: 200, body: {} } : undefined));
     expect(await garantirWebhook("k", w)).toBe("w-velho");
-    expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(0);
-    expect(chamadas.find((c) => c.metodo === "PUT")?.corpo).toEqual({
+    expect(calls.filter((c) => c.metodo === "POST")).toHaveLength(0);
+    expect(calls.find((c) => c.metodo === "PUT")?.corpo).toEqual({
       webhookId: "w-velho",
-      accountIds: [CONTA],
+      accountIds: [ACCOUNT],
       isActive: true,
     });
   });
 });
 
-describe("apagar no provedor", () => {
-  it("404 converge", async () => {
-    responder(() => ({ status: 404, body: { error: "not found" } }));
+describe("Delete at the provider", () => {
+  it("404 converges", async () => {
+    reply(() => ({ status: 404, body: { error: "not found" } }));
     await expect(apagarWebhook("k", "w1")).resolves.toBeUndefined();
-    await expect(desconectarConta("k", CONTA)).resolves.toBeUndefined();
-    expect(chamadas.map((c) => `${c.metodo} ${c.caminho}`)).toEqual([
+    await expect(desconectarConta("k", ACCOUNT)).resolves.toBeUndefined();
+    expect(calls.map((c) => `${c.metodo} ${c.caminho}`)).toEqual([
       "DELETE webhooks/settings?webhookId=w1",
-      `DELETE accounts/${CONTA}`,
+      `DELETE accounts/${ACCOUNT}`,
     ]);
   });
 
-  it("outra falha lança: a remoção pode ser tentada de novo", async () => {
-    responder(() => ({ status: 500, body: {} }));
-    await expect(desconectarConta("k", CONTA)).rejects.toThrow();
+  it("Other failures throw so removal can be retried", async () => {
+    reply(() => ({ status: 500, body: {} }));
+    await expect(desconectarConta("k", ACCOUNT)).rejects.toThrow();
   });
 });
 
-describe("motivoDaVolta", () => {
-  it("traduz os códigos da volta e cai no genérico para o desconhecido", () => {
+describe("Return reason", () => {
+  it("Translates return codes and uses generic wording for unknown values", () => {
     expect(motivoDaVolta("connection_cancelled")).toContain("canceled");
     expect(motivoDaVolta("payment_required")).toContain("This installation's provider account needs a payment method.");
     expect(motivoDaVolta("one_whatsapp_per_profile")).toContain("já tem um número");

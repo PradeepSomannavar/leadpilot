@@ -32,7 +32,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/app/api/v1/contacts/_handler", () => ({ listContactsHandler: vi.fn() }));
 
-function pedido(url: string): NextRequest {
+function order(url: string): NextRequest {
   return new NextRequest(url, { headers: { "x-request-id": ID } });
 }
 
@@ -59,60 +59,60 @@ beforeEach(() => {
 });
 
 describe("JSON — GET /api/v1/health", () => {
-  it("a resposta montada à mão sai com o id da requisição, e status/corpo seguem iguais", async () => {
+  it("the hand-assembled response comes out with the request id, and status/body remain the same", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (entrada: RequestInfo | URL) => {
-        const url = String(entrada);
-        // PostgREST recusando a anon key: chegamos ao banco, é `ok`.
+      vi.fn(async (entry: RequestInfo | URL) => {
+        const url = String(entry);
+
         if (url.includes("/rest/v1/organizations")) return new Response("", { status: 401 });
         return Response.json([]);
       }),
     );
     const { GET } = await import("@/app/api/v1/health/route");
 
-    const res = await GET(pedido("https://crm.exemplo/api/v1/health"));
+    const response = await GET(order("https://crm.exemplo/api/v1/health"));
     vi.unstubAllGlobals();
 
-    expect(res.status).toBe(200);
-    expect(res.headers.get("X-Request-Id")).toBe(ID);
-    // O corpo é o de sempre: o carimbo não é desculpa para mexer no contrato.
-    expect((await res.json()).data.status).toBe("healthy");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Request-Id")).toBe(ID);
+
+    expect((await response.json()).data.status).toBe("healthy");
   });
 });
 
-describe("erro montado à mão — POST /api/v1/admin/platform-admins", () => {
-  it("o 405 leva o mesmo id da requisição, com Allow e corpo intactos", async () => {
+describe("hand-assembled error — POST /api/v1/admin/platform-admins", () => {
+  it("the 405 takes the same request id, with Allow and body intact", async () => {
     const { POST } = await import("@/app/api/v1/admin/platform-admins/route");
 
-    const res = await POST(pedido("https://crm.exemplo/api/v1/admin/platform-admins"));
+    const response = await POST(order("https://crm.exemplo/api/v1/admin/platform-admins"));
 
-    expect(res.status).toBe(405);
-    expect(res.headers.get("X-Request-Id")).toBe(ID);
-    expect(res.headers.get("Allow")).toBe("GET");
-    expect(await res.json()).toMatchObject({ error: { code: "method_not_allowed" } });
+    expect(response.status).toBe(405);
+    expect(response.headers.get("X-Request-Id")).toBe(ID);
+    expect(response.headers.get("Allow")).toBe("GET");
+    expect(await response.json()).toMatchObject({ error: { code: "method_not_allowed" } });
   });
 });
 
 describe("export — GET /api/v1/contacts/export", () => {
-  it("o arquivo leva o id que foi para o audit daquela requisição", async () => {
+  it("the file takes the id that was audited for that request", async () => {
     const { GET } = await import("@/app/api/v1/contacts/export/route");
 
-    const res = await GET(pedido("https://crm.exemplo/api/v1/contacts/export?formato=csv"));
+    const response = await GET(order("https://crm.exemplo/api/v1/contacts/export?formato=csv"));
 
-    expect(res.status).toBe(200);
-    const idDaResposta = res.headers.get("X-Request-Id");
-    expect(idDaResposta).toMatch(UUID);
+    expect(response.status).toBe(200);
+    const idOfAnswer = response.headers.get("X-Request-Id");
+    expect(idOfAnswer).toMatch(UUID);
 
-    // Igualdade com o REGISTRO: o `audit` da rota recebe o MESMO id que o
-    // cliente vê no cabeçalho — é o que torna o `ID:` da tela procurável.
+
+
     expect(audit).toHaveBeenCalledTimes(1);
     expect(vi.mocked(audit).mock.calls[0]![0]).toMatchObject({
       action: "contacts.exported",
-      requestId: idDaResposta,
+      requestId: idOfAnswer,
     });
-    // O arquivo continua sendo o CSV de sempre.
-    expect(res.headers.get("Content-Type")).toBe("text/csv; charset=utf-8");
-    expect(await res.text()).toContain("name,display_name,email,phone_number,cpf,birthdate,tags");
+
+    expect(response.headers.get("Content-Type")).toBe("text/csv; charset=utf-8");
+    expect(await response.text()).toContain("name,display_name,email,phone_number,cpf,birthdate,tags");
   });
 });

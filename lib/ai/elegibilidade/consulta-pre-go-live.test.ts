@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { decidirPreGoLiveDoCanalViaSupabase } from "./consulta-pre-go-live";
 
-function adminStub(resposta: { data: unknown; error: { message: string } | null }) {
+function adminStub(response: { data: unknown; error: { message: string } | null }) {
   const chain = {
     select: vi.fn(() => chain),
     eq: vi.fn(() => chain),
-    maybeSingle: vi.fn(() => Promise.resolve(resposta)),
+    maybeSingle: vi.fn(() => Promise.resolve(response)),
   };
   return { client: { from: vi.fn(() => chain) } as never, chain };
 }
@@ -18,7 +18,7 @@ const input = {
 };
 
 describe("decidirPreGoLiveDoCanalViaSupabase", () => {
-  it("não interfere num canal aberto ou num allowlist legado", async () => {
+  it("does not interfere with open channels or legacy allowlists", async () => {
     for (const metadata of [{}, { ai_gate: "allowlist" }]) {
       const { client } = adminStub({ data: { metadata }, error: null });
       await expect(decidirPreGoLiveDoCanalViaSupabase(client, input)).resolves.toMatchObject({
@@ -28,7 +28,7 @@ describe("decidirPreGoLiveDoCanalViaSupabase", () => {
     }
   });
 
-  it("permite o testador e barra outro número", async () => {
+  it("allows the tester and blocks another number", async () => {
     const metadata = {
       ai_gate: "allowlist",
       ai_gate_mode: "pre_go_live",
@@ -41,9 +41,9 @@ describe("decidirPreGoLiveDoCanalViaSupabase", () => {
       motivo: "numero_de_teste",
     });
 
-    const segundo = adminStub({ data: { metadata }, error: null }).client;
+    const secondValue = adminStub({ data: { metadata }, error: null }).client;
     await expect(
-      decidirPreGoLiveDoCanalViaSupabase(segundo, {
+      decidirPreGoLiveDoCanalViaSupabase(secondValue, {
         ...input,
         contactPhoneNumber: "+5585987654000",
       }),
@@ -54,7 +54,7 @@ describe("decidirPreGoLiveDoCanalViaSupabase", () => {
     });
   });
 
-  it("filtra canal por organização e falha fechado quando não consegue ler", async () => {
+  it("filters channel by organization and fails closed when reading fails", async () => {
     const { client, chain } = adminStub({ data: null, error: { message: "indisponível" } });
     await expect(decidirPreGoLiveDoCanalViaSupabase(client, input)).rejects.toThrow(/indisponível/);
     expect(chain.eq).toHaveBeenCalledWith("organization_id", input.organizationId);

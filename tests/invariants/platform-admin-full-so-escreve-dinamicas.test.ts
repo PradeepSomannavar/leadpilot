@@ -5,9 +5,9 @@ import { countAs, seedGov, sql, writeCountAs } from "./gov-helpers";
 const ORG = "cccccccc-2115-4000-8000-000000000301";
 const FULL = "cccccccc-2115-4000-8000-000000000310";
 const READONLY = "cccccccc-2115-4000-8000-000000000311";
-const CONTA = "cccccccc-2115-4000-8000-000000000302";
+const ACCOUNT = "cccccccc-2115-4000-8000-000000000302";
 
-const DINAMICAS = [
+const DYNAMIC = [
   "financial_accounts",
   "payment_methods",
   "account_plans",
@@ -19,14 +19,14 @@ const DINAMICAS = [
   "loyalty_ledger",
 ] as const;
 
-/** USING/WITH CHECK vivos da policy, direto de `pg_policies`. */
-function expressaoViva(tabela: string, policy: string): string {
+
+function expressionLive(table: string, policy: string): string {
   const out = sql(`
     select coalesce(qual, '(sem using)') || ' :: ' || coalesce(with_check, '(sem with check)')
       from pg_policies
-     where schemaname = 'public' and tablename = '${tabela}' and policyname = '${policy}';
+     where schemaname = 'public' and tablename = '${table}' and policyname = '${policy}';
   `);
-  if (!out) throw new Error(`policy ${policy} não existe em public.${tabela}`);
+  if (!out) throw new Error(`policy ${policy} não existe em public.${table}`);
   return out;
 }
 
@@ -47,30 +47,30 @@ beforeAll(() => {
       ('${FULL}', '${FULL}', 'full', false, 'invariante 2115 dinâmicas'),
       ('${READONLY}', '${FULL}', 'support_readonly', false, 'invariante 2115 dinâmicas');
     insert into public.financial_accounts (id, organization_id, name)
-      values ('${CONTA}', '${ORG}', 'Conta 2115 dinâmicas');
+      values ('${ACCOUNT}', '${ORG}', 'Conta 2115 dinâmicas');
   `);
 });
 
-describe("0533 — support_readonly não escreve nas 9 dinâmicas de 0350/0351", () => {
-  it("catálogo: _write com _full, _read com a pura, sem _all", () => {
-    const faltando: string[] = [];
-    for (const tabela of DINAMICAS) {
-      const escrita = expressaoViva(tabela, `tenant_isolation_${tabela}_write`);
-      if (!escrita.includes("fn_is_platform_admin_full")) faltando.push(`${tabela}_write: sem _full`);
-      if (/fn_is_platform_admin\s*\(/.test(escrita)) faltando.push(`${tabela}_write: ainda aceita a pura`);
-      const leitura = expressaoViva(tabela, `tenant_isolation_${tabela}_read`);
-      if (!/fn_is_platform_admin\s*\(/.test(leitura)) faltando.push(`${tabela}_read: perdeu a pura`);
-      const sobra = sql(
-        `select count(*) from pg_policies where schemaname = 'public' and tablename = '${tabela}' and policyname = 'tenant_isolation_${tabela}_all';`,
+describe("0533 — support_readonly does not write to the 9 dynamics of 0350/0351", () => {
+  it("catalog: _write with _full, _read with pure, without _all", () => {
+    const missing: string[] = [];
+    for (const table of DYNAMIC) {
+      const write = expressionLive(table, `tenant_isolation_${table}_write`);
+      if (!write.includes("fn_is_platform_admin_full")) missing.push(`${table}_write: sem _full`);
+      if (/fn_is_platform_admin\s*\(/.test(write)) missing.push(`${table}_write: ainda aceita a pura`);
+      const reading = expressionLive(table, `tenant_isolation_${table}_read`);
+      if (!/fn_is_platform_admin\s*\(/.test(reading)) missing.push(`${table}_read: perdeu a pura`);
+      const surplus = sql(
+        `select count(*) from pg_policies where schemaname = 'public' and tablename = '${table}' and policyname = 'tenant_isolation_${table}_all';`,
       );
-      if (sobra !== "0") faltando.push(`${tabela}: _all ainda existe`);
+      if (surplus !== "0") missing.push(`${table}: _all ainda existe`);
     }
-    expect(faltando, "dinâmica de 0350/0351 fora do par da 0533").toEqual([]);
+    expect(missing, "dinâmica de 0350/0351 fora do par da 0533").toEqual([]);
   });
 
-  it("financial_accounts: support_readonly LÊ; UPDATE 0 como support_readonly; 1 como full", () => {
-    expect(countAs(READONLY, `select count(*) from public.financial_accounts where id = '${CONTA}';`)).toBe(1);
-    expect(writeCountAs(READONLY, `update public.financial_accounts set name = 'hackeado' where id = '${CONTA}'`)).toBe(0);
-    expect(writeCountAs(FULL, `update public.financial_accounts set name = 'escrito pelo full' where id = '${CONTA}'`)).toBe(1);
+  it("financial_accounts: support_readonly READ; UPDATE 0 as support_readonly; 1 as full", () => {
+    expect(countAs(READONLY, `select count(*) from public.financial_accounts where id = '${ACCOUNT}';`)).toBe(1);
+    expect(writeCountAs(READONLY, `update public.financial_accounts set name = 'hackeado' where id = '${ACCOUNT}'`)).toBe(0);
+    expect(writeCountAs(FULL, `update public.financial_accounts set name = 'escrito pelo full' where id = '${ACCOUNT}'`)).toBe(1);
   });
 });

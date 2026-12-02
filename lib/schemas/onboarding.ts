@@ -6,10 +6,6 @@ import { z } from "zod";
 
 export const welcomeSchema = z.object({
   display_name: z.string().min(2).max(120),
-  /**
-   * O que o negócio faz, na palavra do dono ("clínica odontológica", "vendo
-   * roupa fitness pelo WhatsApp").
-   */
   o_que_faz: z.string().max(280).optional(),
   timezone: z.string().min(1).default("America/Sao_Paulo"),
   accepted_terms_at: z.string().datetime().optional(),
@@ -26,10 +22,6 @@ export type PromptTemplate = (typeof PROMPT_TEMPLATES)[number];
 export const aiAgentDefaultSchema = z.object({
   name: z.string().min(2).max(80).default("AI agent"),
   prompt_template: z.enum(PROMPT_TEMPLATES).default("ecommerce_friendly"),
-  /**
-   * As regras da casa — o que vale para QUALQUER agente desta organização
-   * (horário, o que nunca prometer, como chamar o cliente).
-   */
   regras_da_casa: z.string().max(20000).optional(),
 });
 export type AiAgentDefaultInput = z.infer<typeof aiAgentDefaultSchema>;
@@ -51,7 +43,6 @@ export const onboardingStateSchema = z.object({
       accepted_at: z.string(),
       timezone: z.string(),
       display_name: z.string(),
-      /** O ramo, na palavra do dono. Alimenta o prompt e o quadro de clientes. */
       o_que_faz: z.string().optional(),
     })
     .optional(),
@@ -77,17 +68,12 @@ export const onboardingStateSchema = z.object({
       skipped: z.boolean().optional(),
     })
     .optional(),
-  /** O passo de ver o funcionário responder. `visto` é o que importa: */
   teste: z
     .object({
       respondeu: z.boolean().optional(),
       skipped: z.boolean().optional(),
     })
     .optional(),
-  /**
-   * O quadro de clientes. `origem` registra se as colunas vieram da sugestão da
-   * IA ou de um dos quadros prontos — é o que permite saber, depois, se a chave …
-   */
   funil: z
     .object({
       pipeline_id: z.string().optional(),

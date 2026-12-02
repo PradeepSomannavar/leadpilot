@@ -1,4 +1,3 @@
-/** GERAR A PRÉVIA DE UM CANDIDATO — a morada única (B2). */
 import type pg from "pg";
 
 import { gerarAbordagemDeFormulario } from "@/lib/agent-engine/agent/abordagem-de-formulario";
@@ -22,18 +21,16 @@ import { chaveDaAuditoria, type PreviaSalva } from "./previa";
 import { campaignConfigSchema, type Prospect } from "./schema";
 import { siteEfetivo } from "./site-efetivo";
 
-/** O que a função precisa de um candidato (a rota e o preparo leem o mesmo recorte). */
 export interface LinhaParaPrevia {
   id: string;
   data: Prospect;
   status: string;
   contact_id: string | null;
-  /** `prospecting_campaigns.config` CRU: quem decide se está completa é o schema, aqui. */
   config: unknown;
   search: { niche?: string } | null;
 }
 
-/** Por que não saiu prévia — a rota traduz em 409/422, o preparo só registra. */
+/** Why no preview was produced — the route translates to 409/422; preparation only records it. */
 export type MotivoSemPrevia = "auditoria_pendente" | "sem_agente" | "ia_falhou";
 
 export type ResultadoDaPrevia =
@@ -49,65 +46,54 @@ export type ResultadoDaPrevia =
 export async function gerarPreviaDoCandidato(
   pool: pg.Pool,
   org: string,
-  linha: LinhaParaPrevia,
-  opcoes: {
-    /** Já lida pelo chamador (o preparo lê UMA vez por rodada, não por candidato). */
+  row: LinhaParaPrevia,
+  options: {
     personalizacao?: PersonalizacaoProspeccao;
   } = {},
 ): Promise<ResultadoDaPrevia> {
-  // A prévia usa o MESMO veredito que a tela mostra. Quem não tem site próprio
-  // já tem `sem-site` derivado (sem rede);
-  const site = siteEfetivo(linha.data, new Date().toISOString());
+  const site = siteEfetivo(row.data, new Date().toISOString());
   if (!site) return { ok: false, motivo: "auditoria_pendente" };
-  // Config parcial salva pelo meio (sem `agent_id`) não é campanha configurada.
-  const cfg = linha.config ? campaignConfigSchema.safeParse(linha.config) : null;
+  const cfg = row.config ? campaignConfigSchema.safeParse(row.config) : null;
   if (!cfg?.success || !cfg.data.agent_id) return { ok: false, motivo: "sem_agente" };
 
-  const ofertas = (cfg.data.ofertas ?? ["site"]) as OfertaDaCampanha[];
-  // Mesmos fios do envio (voz + vocabulário da org + estratégia): a prévia só
-  // vale se for byte a byte o que o tick mandaria.
-  const personalizacao = opcoes.personalizacao ?? (await personalizacaoDaOrganizacao(pool, org));
-  const estrategia = estrategiaDoCandidato(linha.data, site, {
-    ofertas,
-    nicho: linha.search?.niche ?? linha.data.category ?? "",
-    sobrescritaVocabulario: personalizacao.vocabulario ?? null,
-    status: linha.status,
+  const offers = (cfg.data.ofertas ?? ["site"]) as OfertaDaCampanha[];
+  const customization = options.personalizacao ?? (await personalizacaoDaOrganizacao(pool, org));
+  const strategy = estrategiaDoCandidato(row.data, site, {
+    ofertas: offers,
+    nicho: row.search?.niche ?? row.data.category ?? "",
+    sobrescritaVocabulario: customization.vocabulario ?? null,
+    status: row.status,
   });
-  const gerado = await gerarAbordagemDeFormulario(pool, llmEdgeConfigFromEnv(env), {
+  const generated = await gerarAbordagemDeFormulario(pool, llmEdgeConfigFromEnv(env), {
     tenantId: org,
     agentId: cfg.data.agent_id,
-    leadId: linha.contact_id ?? null,
+    leadId: row.contact_id ?? null,
     instrucao: instrucaoDeAbordagemFria(
       cfg.data.instruction,
       cfg.data.qualification,
-      blocoVozVendedor(personalizacao) || undefined,
-      estrategia,
-      // A mesma regra do envio: a prévia é byte a byte o que o tick mandaria.
+      blocoVozVendedor(customization) || undefined,
+      strategy,
       cfg.data.exit_offer !== "first_message",
     ),
     origem: "Company search",
     origemDaAbordagem: "prospeccao_fria",
-    // Modo "saída na 2ª": sem Auditoria/Detalhe, como no envio (worker.ts).
-    dados: montarDadosDeAbordagem(linha.data, cfg.data.exit_offer !== "first_message" ? null : site),
+    dados: montarDadosDeAbordagem(row.data, cfg.data.exit_offer !== "first_message" ? null : site),
   });
-  if (!gerado.ok) return { ok: false, motivo: "ia_falhou", detalhe: gerado.reason };
+  if (!generated.ok) return { ok: false, motivo: "ia_falhou", detalhe: generated.reason };
 
   const score = pontuarCandidato(
-    linha.data.rating,
-    linha.data.reviews,
+    row.data.rating,
+    row.data.reviews,
     site.classe,
-    ofertas[0] ?? "site",
+    offers[0] ?? "site",
     site.provisorio ?? false,
   );
-  // A prévia é ancorada na CHAVE da auditoria (sobre qual veredito ela foi
-  // escrita), nunca num instante solto.
-  const previa: PreviaSalva = {
-    texto: gerado.texto,
-    baseada_em: chaveDaAuditoria(linha.data) ?? `${site.classe}@derivado`,
+  const preview: PreviaSalva = {
+    texto: generated.texto,
+    baseada_em: chaveDaAuditoria(row.data) ?? `${site.classe}@derivado`,
     gerada_em: new Date().toISOString(),
     agente_id: cfg.data.agent_id,
-    // O carimbo do texto com que a prévia foi escrita (#4570): o envio só a usa se ainda for o atual.
     ...(cfg.data.briefing_editado_em ? { briefing_editado_em: cfg.data.briefing_editado_em } : {}),
   };
-  return { ok: true, texto: gerado.texto, previa, estrategia, score };
+  return { ok: true, texto: generated.texto, previa: preview, estrategia: strategy, score };
 }

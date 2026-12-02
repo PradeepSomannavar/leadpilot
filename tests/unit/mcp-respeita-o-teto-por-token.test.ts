@@ -3,15 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { verificarTetoMcp } from "@/lib/mcp/rate-limit";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 
-const chamadas: { bucket: string; limit: number; windowSec: number }[] = [];
-/** bucket -> quantas chamadas já foram contadas nesta janela (dublê). */
-let contador: Record<string, number> = {};
+const calls: { bucket: string; limit: number; windowSec: number }[] = [];
+
+let counter: Record<string, number> = {};
 
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async (bucket: string, limit: number, windowSec: number) => {
-    chamadas.push({ bucket, limit, windowSec });
-    const count = (contador[bucket] ?? 0) + 1;
-    contador[bucket] = count;
+    calls.push({ bucket, limit, windowSec });
+    const count = (counter[bucket] ?? 0) + 1;
+    counter[bucket] = count;
     return { allowed: count <= limit, count, limit, window_sec: windowSec };
   },
 }));
@@ -27,76 +27,76 @@ function auth(over: Partial<McpAuthResult> = {}): McpAuthResult {
   };
 }
 
-/** Consome `n` chamadas de um bucket sem passar pelo código sob teste. */
-function jaConsumiu(bucket: string, n: number): void {
-  contador[bucket] = n;
+
+function alreadyConsumed(bucket: string, n: number): void {
+  counter[bucket] = n;
 }
 
 beforeEach(() => {
-  chamadas.length = 0;
-  contador = {};
+  calls.length = 0;
+  counter = {};
 });
 
-describe("teto de chamadas do MCP", () => {
-  it("S1 — recusa a chamada que passa do teto por token", async () => {
-    jaConsumiu("mcp:tok:tok-1", 60);
+describe("MCP call ceiling", () => {
+  it("S1 — refuses the call that goes beyond the token ceiling", async () => {
+    alreadyConsumed("mcp:tok:tok-1", 60);
     await expect(verificarTetoMcp(auth(), "read")).rejects.toMatchObject({
       mcpCode: -32004,
       httpStatus: 429,
     });
   });
 
-  it("S1b — a chamada dentro do teto passa", async () => {
+  it("S1b — call inside ceiling goes through", async () => {
     await expect(verificarTetoMcp(auth(), "read")).resolves.toBeUndefined();
   });
 
-  it("S2 — leitura não consome a cota de escrita", async () => {
-    jaConsumiu("mcp:w:tok-1", 30);
-    // Escrita esgotada, mas quem chega é LEITURA: passa.
+  it("S2 — reading does not consume the write quota", async () => {
+    alreadyConsumed("mcp:w:tok-1", 30);
+
     await expect(verificarTetoMcp(auth(), "read")).resolves.toBeUndefined();
-    expect(chamadas.some((c) => c.bucket === "mcp:w:tok-1")).toBe(false);
+    expect(calls.some((c) => c.bucket === "mcp:w:tok-1")).toBe(false);
   });
 
-  it("S3 — escrita tem teto próprio, mais apertado que o do token", async () => {
-    jaConsumiu("mcp:w:tok-1", 30);
+  it("S3 — writing has its own ceiling, tighter than that of the token", async () => {
+    alreadyConsumed("mcp:w:tok-1", 30);
     await expect(verificarTetoMcp(auth(), "write")).rejects.toMatchObject({
       mcpCode: -32004,
     });
-    // O teto do token (60) estava livre — quem barrou foi o de escrita.
-    expect(contador["mcp:tok:tok-1"] ?? 0).toBeLessThanOrEqual(1);
+
+    expect(counter["mcp:tok:tok-1"] ?? 0).toBeLessThanOrEqual(1);
   });
 
-  it("S4 — o teto por organização é agregado entre tokens", async () => {
-    jaConsumiu("mcp:org:org-A", 600);
-    // Token NOVO, cota de token zerada — e ainda assim recusa.
+  it("S4 — cap per organization is aggregated across tokens", async () => {
+    alreadyConsumed("mcp:org:org-A", 600);
+
     await expect(
       verificarTetoMcp(auth({ apiTokenId: "tok-2" }), "read"),
     ).rejects.toMatchObject({ mcpCode: -32004 });
   });
 
-  it("S5 — uma organização no teto não afeta a outra", async () => {
-    jaConsumiu("mcp:org:org-A", 600);
+  it("S5 — one organization on the roof does not affect the other", async () => {
+    alreadyConsumed("mcp:org:org-A", 600);
     await expect(
       verificarTetoMcp(auth({ organizationId: "org-B", apiTokenId: "tok-9" }), "read"),
     ).resolves.toBeUndefined();
   });
 
-  it("usa os números da Spec 11 §7 — 60 por token, 600 por org, 30 por escrita", async () => {
+  it("uses numbers from Spec 11 §7 — 60 per token, 600 per org, 30 per write", async () => {
     await verificarTetoMcp(auth(), "write");
-    const porBucket = Object.fromEntries(chamadas.map((c) => [c.bucket, c.limit]));
-    expect(porBucket["mcp:tok:tok-1"]).toBe(60);
-    expect(porBucket["mcp:org:org-A"]).toBe(600);
-    expect(porBucket["mcp:w:tok-1"]).toBe(30);
-    expect(chamadas.every((c) => c.windowSec === 60)).toBe(true);
+    const byBucket = Object.fromEntries(calls.map((c) => [c.bucket, c.limit]));
+    expect(byBucket["mcp:tok:tok-1"]).toBe(60);
+    expect(byBucket["mcp:org:org-A"]).toBe(600);
+    expect(byBucket["mcp:w:tok-1"]).toBe(30);
+    expect(calls.every((c) => c.windowSec === 60)).toBe(true);
   });
 
-  it("S6 — a recusa diz quando tentar de novo", async () => {
-    jaConsumiu("mcp:tok:tok-1", 60);
+  it("S6 — refusal tells you when to try again", async () => {
+    alreadyConsumed("mcp:tok:tok-1", 60);
     await expect(verificarTetoMcp(auth(), "read")).rejects.toThrow(/60s|minuto/i);
   });
 
-  it("handoff conta como leitura — não consome a cota de escrita", async () => {
-    jaConsumiu("mcp:w:tok-1", 30);
+  it("handoff counts as read — does not consume write quota", async () => {
+    alreadyConsumed("mcp:w:tok-1", 30);
     await expect(verificarTetoMcp(auth(), "handoff")).resolves.toBeUndefined();
   });
 });

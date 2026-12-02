@@ -2,46 +2,46 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { GOV_CONV_UNASSIGNED, GOV_ORG, lastLine, seedGov, sql } from "./gov-helpers";
 
-const CONVERSA = GOV_CONV_UNASSIGNED;
+const CONVERSATION = GOV_CONV_UNASSIGNED;
 const ORG = GOV_ORG;
 
-const NOTA_VENCIDA = "43870000-0000-4000-8000-000000000001";
-const NOTA_NOVA = "43870000-0000-4000-8000-000000000002";
-const NOTA_SEM_ARQUIVO = "43870000-0000-4000-8000-000000000003";
-const NOTA_FORA_DO_PISO = "43870000-0000-4000-8000-000000000004";
+const NOTE_EXPIRED = "43870000-0000-4000-8000-000000000001";
+const NOTE_NEW = "43870000-0000-4000-8000-000000000002";
+const NOTE_WITHOUT_FILE = "43870000-0000-4000-8000-000000000003";
+const NOTE_OUT_OF_FLOOR = "43870000-0000-4000-8000-000000000004";
 
-const ANEXO_VENCIDO = `${ORG}/${CONVERSA}/note-vencido.png`;
-const ANEXO_NOVO = `${ORG}/${CONVERSA}/note-novo.png`;
-const ANEXO_SUMIDO = `${ORG}/${CONVERSA}/note-sumido.png`;
-const ANEXO_DENTRO_DO_PISO = `${ORG}/${CONVERSA}/note-piso.png`;
+const ATTACHMENT_WON = `${ORG}/${CONVERSATION}/note-vencido.png`;
+const ATTACHMENT_NEW = `${ORG}/${CONVERSATION}/note-novo.png`;
+const ATTACHMENT_MISSING = `${ORG}/${CONVERSATION}/note-sumido.png`;
+const ATTACHMENT_INSIDE_OF_FLOOR = `${ORG}/${CONVERSATION}/note-piso.png`;
 
-const conta = (q: string) => Number(lastLine(sql(q)));
+const account = (q: string) => Number(lastLine(sql(q)));
 
-/** Linha na fila de purga, com o bucket explicitado — o detalhe que importa. */
-const naFila = (bucket: string, caminho: string) =>
-  conta(
-    `select count(*) from storage_redaction_queue where bucket = '${bucket}' and object_path = '${caminho}'`,
+
+const inQueue = (bucket: string, path: string) =>
+  account(
+    `select count(*) from storage_redaction_queue where bucket = '${bucket}' and object_path = '${path}'`,
   );
 
-/** O ponteiro da nota, com `NULL` textual para o `toBe` não confundir. */
-const ponteiro = (id: string) =>
+
+const pointer = (id: string) =>
   lastLine(sql(`select coalesce(media_storage_path, 'NULL') from conversation_notes where id = '${id}';`));
 
-function objeto(bucket: string, nome: string, idadeDias: number): string {
+function object(bucket: string, name: string, ageDays: number): string {
   return `insert into storage.objects (bucket_id, name, metadata, created_at)
-          values ('${bucket}', '${nome}', '{"size": 1000}'::jsonb, now() - interval '${idadeDias} days');`;
+          values ('${bucket}', '${name}', '{"size": 1000}'::jsonb, now() - interval '${ageDays} days');`;
 }
 
-/** A nota nasce COM idade — o que a mensagem faz pelo `created_at` da mensagem. */
-function nota(id: string, caminho: string | null, idadeDias: number): string {
+
+function note(id: string, path: string | null, ageDays: number): string {
   return `insert into conversation_notes (id, organization_id, conversation_id, body, media_storage_path,
                                            media_mime, media_size_bytes, created_at)
-          values ('${id}', '${ORG}', '${CONVERSA}', 'anotação viva', ${caminho === null ? "null" : `'${caminho}'`},
-                  ${caminho === null ? "null" : "'image/png'"}, ${caminho === null ? "null" : "1000"},
-                  now() - interval '${idadeDias} days');`;
+          values ('${id}', '${ORG}', '${CONVERSATION}', 'anotação viva', ${path === null ? "null" : `'${path}'`},
+                  ${path === null ? "null" : "'image/png'"}, ${path === null ? "null" : "1000"},
+                  now() - interval '${ageDays} days');`;
 }
 
-const roda = () => JSON.parse(lastLine(sql(`select public.fn_enfileirar_midia_vencida(500)::text`)));
+const wheel = () => JSON.parse(lastLine(sql(`select public.fn_enfileirar_midia_vencida(500)::text`)));
 
 beforeEach(() => {
   seedGov();
@@ -58,121 +58,121 @@ beforeEach(() => {
   `);
 });
 
-describe("anexo da nota interna — retenção por idade (0571, #1887)", () => {
-  it("nota acima do knob vai para a fila com o bucket certo e os ponteiros zerados", () => {
-    sql(`${nota(NOTA_VENCIDA, ANEXO_VENCIDO, 400)}${objeto("internal-media", ANEXO_VENCIDO, 400)}`);
+describe("internal note attachment — age retention (0571, #1887)", () => {
+  it("note above the knob goes to the queue with the right bucket and hands reset", () => {
+    sql(`${note(NOTE_EXPIRED, ATTACHMENT_WON, 400)}${object("internal-media", ATTACHMENT_WON, 400)}`);
 
-    const r = roda();
+    const r = wheel();
 
-    // Controle positivo: sem ele, uma função que não faz nada passaria nos "não saiu".
+
     expect(r.vencidas, "o anexo vencido conta como vencida — a chave não muda de nome").toBeGreaterThanOrEqual(1);
-    expect(naFila("internal-media", ANEXO_VENCIDO), "anexo de nota viva acima do knob enfileirado").toBe(1);
-    // Enfileirar em whatsapp-media apontaria a remoção para um bucket onde o
-    // arquivo não está — é a mesma medida da F3 da #1863.
-    expect(naFila("whatsapp-media", ANEXO_VENCIDO), "nunca vira mídia de conversa").toBe(0);
-    // Retenção, não LGPD: linha sem pedido (request_id nulo).
+    expect(inQueue("internal-media", ATTACHMENT_WON), "anexo de nota viva acima do knob enfileirado").toBe(1);
+
+
+    expect(inQueue("whatsapp-media", ATTACHMENT_WON), "nunca vira mídia de conversa").toBe(0);
+
     expect(
       lastLine(sql(`select count(*) from storage_redaction_queue
-                     where bucket = 'internal-media' and object_path = '${ANEXO_VENCIDO}'
+                     where bucket = 'internal-media' and object_path = '${ATTACHMENT_WON}'
                        and request_id is null and status = 'pending';`)),
       "fila de retenção, não linha de pedido do titular",
     ).toBe("1");
 
-    // A nota fica; o card não pode apontar para arquivo que já saiu.
-    expect(ponteiro(NOTA_VENCIDA), "os três ponteiros zerados").toBe("NULL");
-    expect(lastLine(sql(`select body from conversation_notes where id = '${NOTA_VENCIDA}';`))).toBe(
+
+    expect(pointer(NOTE_EXPIRED), "os três ponteiros zerados").toBe("NULL");
+    expect(lastLine(sql(`select body from conversation_notes where id = '${NOTE_EXPIRED}';`))).toBe(
       "anotação viva",
     );
     expect(
       lastLine(sql(`select count(*) from conversation_notes
-                     where id = '${NOTA_VENCIDA}' and media_mime is null and media_size_bytes is null;`)),
+                     where id = '${NOTE_EXPIRED}' and media_mime is null and media_size_bytes is null;`)),
       "mime e tamanho zerados junto (mesmo que o passo 6d da 0483)",
     ).toBe("1");
   });
 
-  it("nota DENTRO do knob não é tocada — o anexo de nota viva que a issue manda não apagar", () => {
-    sql(`${nota(NOTA_NOVA, ANEXO_NOVO, 10)}${objeto("internal-media", ANEXO_NOVO, 10)}`);
+  it("note INSIDE the knob is not played — the live note attachment that the issue tells you not to delete", () => {
+    sql(`${note(NOTE_NEW, ATTACHMENT_NEW, 10)}${object("internal-media", ATTACHMENT_NEW, 10)}`);
 
-    const r = roda();
+    const r = wheel();
 
-    expect(naFila("internal-media", ANEXO_NOVO), "dentro da retenção, o arquivo fica").toBe(0);
-    expect(ponteiro(NOTA_NOVA), "o ponteiro também fica").toBe(ANEXO_NOVO);
+    expect(inQueue("internal-media", ATTACHMENT_NEW), "dentro da retenção, o arquivo fica").toBe(0);
+    expect(pointer(NOTE_NEW), "o ponteiro também fica").toBe(ATTACHMENT_NEW);
     expect(r.vencidas, "nada vencido nesta rodada").toBe(0);
   });
 
-  it("a idade é a da NOTA, não a do objeto: nota nova com arquivo velho não sai", () => {
-    sql(`${nota(NOTA_NOVA, ANEXO_NOVO, 10)}${objeto("internal-media", ANEXO_NOVO, 400)}`);
+  it("the age is that of the NOTE, not that of the object: new note with old file does not come out", () => {
+    sql(`${note(NOTE_NEW, ATTACHMENT_NEW, 10)}${object("internal-media", ATTACHMENT_NEW, 400)}`);
 
-    roda();
+    wheel();
 
-    expect(naFila("internal-media", ANEXO_NOVO), "nota nova segura o arquivo").toBe(0);
-    expect(ponteiro(NOTA_NOVA)).toBe(ANEXO_NOVO);
+    expect(inQueue("internal-media", ATTACHMENT_NEW), "nota nova segura o arquivo").toBe(0);
+    expect(pointer(NOTE_NEW)).toBe(ATTACHMENT_NEW);
   });
 
-  it("o knob é o da ORGANIZAÇÃO: com 60 dias, a de 100 sai e a de 40 fica", () => {
+  it("the knob is the ORGANIZATION knob: with 60 days, the one with 100 leaves and the one with 40 stays", () => {
     sql(`
-      ${nota(NOTA_VENCIDA, ANEXO_VENCIDO, 100)}
-      ${nota(NOTA_NOVA, ANEXO_NOVO, 40)}
-      ${objeto("internal-media", ANEXO_VENCIDO, 100)}
-      ${objeto("internal-media", ANEXO_NOVO, 40)}
+      ${note(NOTE_EXPIRED, ATTACHMENT_WON, 100)}
+      ${note(NOTE_NEW, ATTACHMENT_NEW, 40)}
+      ${object("internal-media", ATTACHMENT_WON, 100)}
+      ${object("internal-media", ATTACHMENT_NEW, 40)}
     `);
 
-    const r = roda();
+    const r = wheel();
 
-    expect(naFila("internal-media", ANEXO_VENCIDO), "100 dias > knob de 60").toBe(1);
-    expect(naFila("internal-media", ANEXO_NOVO), "40 dias < knob de 60").toBe(0);
-    expect(ponteiro(NOTA_VENCIDA), "a vencida perde o ponteiro").toBe("NULL");
-    expect(ponteiro(NOTA_NOVA), "a de 40 dias mantém").toBe(ANEXO_NOVO);
+    expect(inQueue("internal-media", ATTACHMENT_WON), "100 dias > knob de 60").toBe(1);
+    expect(inQueue("internal-media", ATTACHMENT_NEW), "40 dias < knob de 60").toBe(0);
+    expect(pointer(NOTE_EXPIRED), "a vencida perde o ponteiro").toBe("NULL");
+    expect(pointer(NOTE_NEW), "a de 40 dias mantém").toBe(ATTACHMENT_NEW);
     expect(r.vencidas).toBeGreaterThanOrEqual(1);
   });
 
-  it("o piso de 30 dias segura a nota mesmo com o knob da organização em 5", () => {
-    sql(`${nota(NOTA_FORA_DO_PISO, ANEXO_DENTRO_DO_PISO, 20)}${objeto("internal-media", ANEXO_DENTRO_DO_PISO, 20)}`);
+  it("the 30-day floor holds the note even with the organization knob set to 5", () => {
+    sql(`${note(NOTE_OUT_OF_FLOOR, ATTACHMENT_INSIDE_OF_FLOOR, 20)}${object("internal-media", ATTACHMENT_INSIDE_OF_FLOOR, 20)}`);
     sql(`update organizations set media_retention_days = 5 where id = '${ORG}'`);
     expect(
       lastLine(sql(`select media_retention_days from organizations where id = '${ORG}';`)),
       "fixture: o knob está mesmo em 5",
     ).toBe("5");
 
-    const r = roda();
+    const r = wheel();
 
-    expect(naFila("internal-media", ANEXO_DENTRO_DO_PISO), "20 dias não passa do piso de 30").toBe(0);
-    expect(ponteiro(NOTA_FORA_DO_PISO), "o ponteiro fica").toBe(ANEXO_DENTRO_DO_PISO);
+    expect(inQueue("internal-media", ATTACHMENT_INSIDE_OF_FLOOR), "20 dias não passa do piso de 30").toBe(0);
+    expect(pointer(NOTE_OUT_OF_FLOOR), "o ponteiro fica").toBe(ATTACHMENT_INSIDE_OF_FLOOR);
     expect(r.vencidas).toBe(0);
   });
 
-  it("arquivo já removido à mão não quebra a rodada", () => {
-    sql(nota(NOTA_VENCIDA, ANEXO_SUMIDO, 400));
+  it("file already removed by hand does not break the round", () => {
+    sql(note(NOTE_EXPIRED, ATTACHMENT_MISSING, 400));
 
-    const r = roda();
+    const r = wheel();
 
     expect(r.vencidas, "a rodada termina e conta o enfileiramento").toBeGreaterThanOrEqual(1);
-    expect(naFila("internal-media", ANEXO_SUMIDO)).toBe(1);
-    expect(ponteiro(NOTA_VENCIDA)).toBe("NULL");
+    expect(inQueue("internal-media", ATTACHMENT_MISSING)).toBe(1);
+    expect(pointer(NOTE_EXPIRED)).toBe("NULL");
   });
 
-  it("a segunda rodada não enfileira de novo (idempotência)", () => {
-    sql(`${nota(NOTA_VENCIDA, ANEXO_VENCIDO, 400)}${objeto("internal-media", ANEXO_VENCIDO, 400)}`);
-    roda();
+  it("the second round does not queue again (idempotence)", () => {
+    sql(`${note(NOTE_EXPIRED, ATTACHMENT_WON, 400)}${object("internal-media", ATTACHMENT_WON, 400)}`);
+    wheel();
 
-    const depois = roda();
+    const after = wheel();
 
-    expect(depois.vencidas, "ponteiro zerado na primeira rodada — nada sobra").toBe(0);
-    expect(naFila("internal-media", ANEXO_VENCIDO)).toBe(1);
+    expect(after.vencidas, "ponteiro zerado na primeira rodada — nada sobra").toBe(0);
+    expect(inQueue("internal-media", ATTACHMENT_WON)).toBe(1);
     expect(
       lastLine(sql(`select count(*) from storage_redaction_queue
-                     where bucket = 'internal-media' and object_path = '${ANEXO_VENCIDO}';`)),
+                     where bucket = 'internal-media' and object_path = '${ATTACHMENT_WON}';`)),
       "uma linha só, não duas",
     ).toBe("1");
-    expect(ponteiro(NOTA_VENCIDA)).toBe("NULL");
+    expect(pointer(NOTE_EXPIRED)).toBe("NULL");
   });
 
-  it("nota sem anexo e nota só com texto não geram fila nenhuma", () => {
-    sql(nota(NOTA_SEM_ARQUIVO, null, 400));
+  it("note without attachment and note with text only do not generate any queue", () => {
+    sql(note(NOTE_WITHOUT_FILE, null, 400));
 
-    const r = roda();
+    const r = wheel();
 
-    expect(naFila("internal-media", ANEXO_VENCIDO)).toBe(0);
+    expect(inQueue("internal-media", ATTACHMENT_WON)).toBe(0);
     expect(r.vencidas).toBe(0);
     expect(lastLine(sql(`select count(*) from storage_redaction_queue;`))).toBe("0");
   });

@@ -7,12 +7,12 @@ beforeAll(() => {
   sql("select public.fn_ouvidoria_provisionar();");
 });
 
-interface Excecao {
+interface Exception {
   readonly tabela: string;
   readonly razao: string;
 }
 
-const PROVA_PROPRIA: readonly Excecao[] = [
+const PROOF_OWN: readonly Exception[] = [
   { tabela: "tabela_de_valores_importacoes", razao: "tests/invariants/tabela-de-valores-negociacao.test.ts (migration 9386, #4612) — livro exclusivo do servidor: RLS ligada e NENHUMA policy; membro da própria organização com JWT authenticated recebe permission denied (com controle positivo da mesma sessão lendo tabelas_de_valores); escrita direta de authenticated recusada nas três tabelas da tabela de valores." },
   { tabela: "agencia_clientes", razao: "tests/invariants/agencias.test.ts — JWT authenticated: o cliente não lê o vínculo com a agência (count 0) e, com o módulo desligado, nenhuma policy devolve linha (1 → 0, com controle positivo); a agência só lê/edita o cliente vinculado e nunca a organização irmã." },
   { tabela: "agencia_configuracoes", razao: "tests/invariants/agencias.test.ts — JWT authenticated: com o módulo desligado a configuração da agência some (1 → 0, controle positivo), e a agência não altera a própria autorização nem o limite via PostgREST (42501)." },
@@ -24,8 +24,8 @@ const PROVA_PROPRIA: readonly Excecao[] = [
     razao:
       "tests/invariants/ouvidoria-registro-privado.test.ts (migration 9040, #3611) — dois tenants reais por JWT: admin lê a manifestação da própria organização e ZERO do vizinho nos dois sentidos; agent e viewer da MESMA organização leem zero (a policy exige admin); authenticated e anon sem insert/update/delete (escrita só pelo service_role, que é o caminho do canal); protocolo único POR organização, forma fechada cobrada por CHECK, e apagar o contato preserva a manifestação (set null). Fica fora de TABLES de propósito: o usuário semeado em rls-isolation.test.ts é `agent`, e o controle positivo desta tabela exige `admin` — lá o caso passaria por ACERTO.",
   },
-  ...["calendar_resources", "calendar_service_schedule", "calendar_service_professionals", "calendar_service_resources", "calendar_service_calendar_sources", "calendar_service_occurrences", "calendar_service_occurrence_resources", "calendar_service_blocks"].map(tabela => ({ tabela, razao: "tests/invariants/agenda-servicos.test.ts — oito tabelas com linhas positivas no tenant próprio, JWT authenticated de duas organizações e contagem zero do vizinho; INSERT/UPDATE/DELETE diretos recusados mesmo para manager. As RPCs mantêm ator, revisão e FKs compostas." })),
-  ...["attendant_sectors", "attendant_sector_members"].map(tabela => ({ tabela, razao: "tests/invariants/setores-de-atendimento.test.ts — JWT authenticated de duas organizações: cada uma lê só as próprias linhas (controle positivo nos dois lados); INSERT/DELETE diretos recusados até para manager; FK composta recusa setor de outra organização." })),
+  ...["calendar_resources", "calendar_service_schedule", "calendar_service_professionals", "calendar_service_resources", "calendar_service_calendar_sources", "calendar_service_occurrences", "calendar_service_occurrence_resources", "calendar_service_blocks"].map(table => ({ tabela: table, razao: "tests/invariants/agenda-servicos.test.ts — oito tabelas com linhas positivas no tenant próprio, JWT authenticated de duas organizações e contagem zero do vizinho; INSERT/UPDATE/DELETE diretos recusados mesmo para manager. As RPCs mantêm ator, revisão e FKs compostas." })),
+  ...["attendant_sectors", "attendant_sector_members"].map(table => ({ tabela: table, razao: "tests/invariants/setores-de-atendimento.test.ts — JWT authenticated de duas organizações: cada uma lê só as próprias linhas (controle positivo nos dois lados); INSERT/DELETE diretos recusados até para manager; FK composta recusa setor de outra organização." })),
   { tabela: "jev_router_decisions", razao: "tests/invariants/jev-roteador-decisoes.test.ts — dois tenants por JWT: leitura local, zero do vizinho; anon sem leitura, authenticated sem escrita; poda com piso no banco." },
   { tabela: "golden_candidates", razao: "tests/invariants/golden-candidates.test.ts — dois tenants reais por JWT (agent): leitura positiva local e ZERO do vizinho nos dois sentidos, a tabela inteira sem filtro igual à própria, anon recusado, e insert/update/delete de authenticated sem efeito (só o servidor grava)." },
   { tabela: "jev_observacoes", razao: "tests/invariants/jev-observacoes.test.ts — dois tenants reais por JWT (agent): leitura positiva local e ZERO do vizinho nos dois sentidos, a tabela inteira sem filtro igual à própria, anon recusado, e insert/update/delete de authenticated sem efeito (só o servidor grava)." },
@@ -390,14 +390,14 @@ const PROVA_PROPRIA: readonly Excecao[] = [
   },
 ];
 
-const RAZAO_DEBITO_CONHECIDO =
+const REASON_DEBITO_KNOWN =
   "sem teste comportamental (JWT simulado + contagem cross-org) em nenhum " +
   "arquivo no dia em que esta varredura nasceu (2026-08-27); relrowsecurity " +
   "= true confirmado pela própria varredura, mas isso NÃO é prova de " +
   "isolamento (ver cabeçalho do arquivo). Dívida herdada, não introduzida " +
   "por esta mudança — não é declaração de que a tabela está segura.";
 
-const DEBITO_CONHECIDO: readonly Excecao[] = [
+const DEBITO_KNOWN: readonly Exception[] = [
   "agent_case_events",
   "agent_cases",
   "agent_inbox_items",
@@ -470,15 +470,15 @@ const DEBITO_CONHECIDO: readonly Excecao[] = [
   "storage_redaction_queue",
   "tenant_integrations",
   "webhook_events_log",
-].map((tabela) => ({ tabela, razao: RAZAO_DEBITO_CONHECIDO }));
+].map((table) => ({ tabela: table, razao: REASON_DEBITO_KNOWN }));
 
-interface TabelaOrg {
+interface TableOrg {
   readonly tabela: string;
   readonly rlsLigada: boolean;
 }
 
-/** Toda tabela BASE de `public` que tem uma coluna `organization_id`. */
-function inventario(): TabelaOrg[] {
+
+function inventory(): TableOrg[] {
   const out = sql(`
     select c.relname || '\t' || c.relrowsecurity::text
       from pg_class c
@@ -492,40 +492,40 @@ function inventario(): TabelaOrg[] {
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l !== "")
-    .map((linha) => {
-      const [tabela, rls] = linha.split("\t");
-      return { tabela: (tabela ?? "").trim(), rlsLigada: (rls ?? "").trim() === "true" };
+    .map((row) => {
+      const [table, rls] = row.split("\t");
+      return { tabela: (table ?? "").trim(), rlsLigada: (rls ?? "").trim() === "true" };
     });
 }
 
-describe("varredura: completude de RLS sobre toda tabela com organization_id", () => {
-  it("o inventário não vem vazio (guarda de vacuidade)", () => {
-    expect(inventario().length).toBeGreaterThanOrEqual(90);
+describe("scan: RLS completeness over all table with organization_id", () => {
+  it("the inventory does not come empty (empty guard)", () => {
+    expect(inventory().length).toBeGreaterThanOrEqual(90);
   });
 
-  it("toda tabela com organization_id tem row level security LIGADA", () => {
-    const sem = inventario()
+  it("every table with organization_id has row level security ON", () => {
+    const without = inventory()
       .filter((t) => !t.rlsLigada)
       .map((t) => t.tabela);
     expect(
-      sem,
+      without,
       "Tabela com `organization_id` e SEM RLS: alcançável pelo PostgREST com " +
         "a anon key + o JWT de qualquer usuário logado. Acrescente `alter " +
         "table ... enable row level security` na migration.",
     ).toEqual([]);
   });
 
-  it("toda tabela tenant-aware tem prova comportamental — está em TABLES ou é exceção nomeada", () => {
+  it("every tenant-aware table has behavioral proof — it is in TABLES or is a named exception", () => {
     const conhecidas = new Set<string>([
       ...TABLES,
-      ...PROVA_PROPRIA.map((e) => e.tabela),
-      ...DEBITO_CONHECIDO.map((e) => e.tabela),
+      ...PROOF_OWN.map((e) => e.tabela),
+      ...DEBITO_KNOWN.map((e) => e.tabela),
     ]);
-    const semRegistro = inventario()
+    const withoutRecord = inventory()
       .map((t) => t.tabela)
-      .filter((tabela) => !conhecidas.has(tabela));
+      .filter((table) => !conhecidas.has(table));
     expect(
-      semRegistro,
+      withoutRecord,
       "Tabela tenant-aware NOVA sem prova comportamental nenhuma. Acrescente " +
         "a tabela em TABLES (tests/invariants/rls-isolation.test.ts) com um " +
         "teste `set role authenticated` + JWT + contagem cross-org, no MESMO " +
@@ -536,26 +536,26 @@ describe("varredura: completude de RLS sobre toda tabela com organization_id", (
     ).toEqual([]);
   });
 
-  it("as exceções de PROVA_PROPRIA ainda existem e ainda têm RLS ligada", () => {
-    const porTabela = new Map(inventario().map((t) => [t.tabela, t]));
-    for (const { tabela } of PROVA_PROPRIA) {
-      const achada = porTabela.get(tabela);
-      expect(achada, `PROVA_PROPRIA cita tabela inexistente: ${tabela}`).toBeDefined();
+  it("PROVA_PROPRIA exceptions still exist and still have RLS turned on", () => {
+    const byTable = new Map(inventory().map((t) => [t.tabela, t]));
+    for (const { tabela: table } of PROOF_OWN) {
+      const found = byTable.get(table);
+      expect(found, `PROVA_PROPRIA cita tabela inexistente: ${table}`).toBeDefined();
       expect(
-        achada?.rlsLigada,
-        `${tabela} está em PROVA_PROPRIA mas perdeu RLS — não é mais exceção, é tabela exposta`,
+        found?.rlsLigada,
+        `${table} está em PROVA_PROPRIA mas perdeu RLS — não é mais exceção, é tabela exposta`,
       ).toBe(true);
     }
   });
 
-  it("as exceções de DEBITO_CONHECIDO ainda existem e ainda têm RLS ligada", () => {
-    const porTabela = new Map(inventario().map((t) => [t.tabela, t]));
-    for (const { tabela } of DEBITO_CONHECIDO) {
-      const achada = porTabela.get(tabela);
-      expect(achada, `DEBITO_CONHECIDO cita tabela inexistente: ${tabela} — remova a entrada`).toBeDefined();
+  it("the DEBITO_CONHECIDO exceptions still exist and still have RLS turned on", () => {
+    const byTable = new Map(inventory().map((t) => [t.tabela, t]));
+    for (const { tabela: table } of DEBITO_KNOWN) {
+      const found = byTable.get(table);
+      expect(found, `DEBITO_CONHECIDO cita tabela inexistente: ${table} — remova a entrada`).toBeDefined();
       expect(
-        achada?.rlsLigada,
-        `${tabela} está em DEBITO_CONHECIDO mas perdeu RLS — isto não é mais só falta de teste, é tabela exposta`,
+        found?.rlsLigada,
+        `${table} está em DEBITO_CONHECIDO mas perdeu RLS — isto não é mais só falta de teste, é tabela exposta`,
       ).toBe(true);
     }
   });

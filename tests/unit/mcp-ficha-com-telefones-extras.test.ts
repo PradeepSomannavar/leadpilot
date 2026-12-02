@@ -10,10 +10,10 @@ import { getContactHandler } from "@/app/api/v1/contacts/_handler";
 import { crmGetContact } from "@/lib/mcp/tools/contacts";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "33333333-3333-4333-8333-333333333333";
 
-const CONTATO_DO_HANDLER = {
-  id: CONTATO,
+const CONTACT_HANDLER = {
+  id: CONTACT,
   organization_id: ORG,
   name: "Client",
   display_name: "Client",
@@ -30,7 +30,7 @@ const CONTATO_DO_HANDLER = {
   last_activity_at: null,
 };
 
-const EXTRAS_DO_BANCO = [
+const EXTRAS_DATABASE = [
   {
     phone_number: "+5511988887777",
     tipo: "celular",
@@ -51,23 +51,23 @@ const EXTRAS_DO_BANCO = [
   },
 ];
 
-/** Banco falso: registra cada `eq` e devolve as linhas pedidas por tabela. */
-function bancoComExtras(filtros: Array<{ tabela: string; coluna: string; valor: unknown }>, extras: unknown[]) {
+
+function databaseWithExtras(filters: Array<{ tabela: string; coluna: string; valor: unknown }>, extras: unknown[]) {
   return {
-    from: (tabela: string) => {
+    from: (table: string) => {
       const q: Record<string, unknown> = {
         select: () => q,
-        eq: (coluna: string, valor: unknown) => {
-          filtros.push({ tabela, coluna, valor });
+        eq: (column: string, value: unknown) => {
+          filters.push({ tabela: table, coluna: column, valor: value });
           return q;
         },
         maybeSingle: async () => ({
-          data: tabela === "contacts" ? { phone_type: "celular", phone_whatsapp: "sim" } : null,
+          data: table === "contacts" ? { phone_type: "celular", phone_whatsapp: "sim" } : null,
           error: null,
         }),
-        // Quem espera a leitura de `contact_phones` sem `order` (a tool ordena na memória).
-        then: (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
-          Promise.resolve({ data: tabela === "contact_phones" ? extras : [], error: null }).then(ok, erro),
+
+        then: (ok: (v: unknown) => unknown, error?: (e: unknown) => unknown) =>
+          Promise.resolve({ data: table === "contact_phones" ? extras : [], error: null }).then(ok, error),
       };
       return q;
     },
@@ -85,17 +85,17 @@ function ctx(supabase: unknown) {
   } as never;
 }
 
-describe("crm_get_contact devolve os telefones da ficha", () => {
-  it("devolve tipo e WhatsApp do principal e os extras na forma da API, sem wa_lid", async () => {
-    vi.mocked(getContactHandler).mockResolvedValue(CONTATO_DO_HANDLER as never);
-    const filtros: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
+describe("crm_get_contact returns the phone numbers from the record", () => {
+  it("returns type and WhatsApp of the main and extras in the form of the API, without wa_lid", async () => {
+    vi.mocked(getContactHandler).mockResolvedValue(CONTACT_HANDLER as never);
+    const filters: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
 
     const r = (await crmGetContact.handler(
-      { contact_id: CONTATO },
-      ctx(bancoComExtras(filtros, EXTRAS_DO_BANCO)),
+      { contact_id: CONTACT },
+      ctx(databaseWithExtras(filters, EXTRAS_DATABASE)),
     )) as Record<string, unknown>;
 
-    expect(r).toMatchObject({ id: CONTATO, phone_type: "celular", phone_whatsapp: "sim" });
+    expect(r).toMatchObject({ id: CONTACT, phone_type: "celular", phone_whatsapp: "sim" });
     expect(r.additional_phones).toEqual([
       {
         phone_number: "+551133334444",
@@ -118,23 +118,23 @@ describe("crm_get_contact devolve os telefones da ficha", () => {
     expect(JSON.stringify(r)).not.toContain("999888777666");
   });
 
-  it("filtra por organização nas duas leituras (o cliente é o service role)", async () => {
-    vi.mocked(getContactHandler).mockResolvedValue(CONTATO_DO_HANDLER as never);
-    const filtros: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
+  it("filters by organization in both readings (the client is the service role)", async () => {
+    vi.mocked(getContactHandler).mockResolvedValue(CONTACT_HANDLER as never);
+    const filters: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
 
-    await crmGetContact.handler({ contact_id: CONTATO }, ctx(bancoComExtras(filtros, EXTRAS_DO_BANCO)));
+    await crmGetContact.handler({ contact_id: CONTACT }, ctx(databaseWithExtras(filters, EXTRAS_DATABASE)));
 
-    expect(filtros).toContainEqual({ tabela: "contacts", coluna: "organization_id", valor: ORG });
-    expect(filtros).toContainEqual({ tabela: "contact_phones", coluna: "organization_id", valor: ORG });
-    expect(filtros).toContainEqual({ tabela: "contact_phones", coluna: "contact_id", valor: CONTATO });
+    expect(filters).toContainEqual({ tabela: "contacts", coluna: "organization_id", valor: ORG });
+    expect(filters).toContainEqual({ tabela: "contact_phones", coluna: "organization_id", valor: ORG });
+    expect(filters).toContainEqual({ tabela: "contact_phones", coluna: "contact_id", valor: CONTACT });
   });
 
-  it("ficha sem extra devolve additional_phones []", async () => {
-    vi.mocked(getContactHandler).mockResolvedValue(CONTATO_DO_HANDLER as never);
+  it("token without extra returns additional_phones []", async () => {
+    vi.mocked(getContactHandler).mockResolvedValue(CONTACT_HANDLER as never);
 
     const r = (await crmGetContact.handler(
-      { contact_id: CONTATO },
-      ctx(bancoComExtras([], [])),
+      { contact_id: CONTACT },
+      ctx(databaseWithExtras([], [])),
     )) as Record<string, unknown>;
 
     expect(r.additional_phones).toEqual([]);

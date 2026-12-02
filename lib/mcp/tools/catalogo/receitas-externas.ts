@@ -1,4 +1,4 @@
-/** Capacidade do BANCO DE DADOS EXTERNO: consultar receitas prontas (Spec 25 R1). */
+
 import { declararTools } from "./tipos";
 
 export const TOOLS_RECEITAS_EXTERNAS = declararTools([

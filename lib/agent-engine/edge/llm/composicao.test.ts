@@ -5,8 +5,8 @@ import { z } from "zod";
 import { medirComposicao } from "./composicao";
 import { ESQUEMA_SEM_PADRAO_PADRAO, esquemaParaOProvedor, stablePrefixHash } from "./stable-prefix";
 
-/** O MESMO insumo de `tests/unit/prefixo-estavel-golden.test.ts`, e o mesmo literal. */
-function insumoGolden() {
+
+function goldenInput() {
   return {
     system: "Você atende a Loja Exemplo. Responda em português, com frases curtas.",
     tools: {
@@ -29,44 +29,44 @@ function insumoGolden() {
 const HASH_GOLDEN = "18075b5218335a03ba6363128b064f0898f150135e910f6aa6cd283e5bc318a4";
 
 describe("medirComposicao", () => {
-  it("sem ferramentas, charsFerramentas é 0 mesmo com sistema (a subtração ingênua daria o rótulo)", async () => {
+  it("without tools, charsFerramentas is 0 even with system (naive subtraction would yield the label)", async () => {
     const c = await medirComposicao({ system: "sou o sistema", messages: [] });
     expect(c.charsSistema).toBe("sou o sistema".length);
     expect(c.charsFerramentas).toBe(0);
   });
 
-  it("o hash é o do prefixo estável — o mesmo literal do teste golden", async () => {
-    const c = await medirComposicao({ ...insumoGolden(), messages: [] });
+  it("the hash belongs to the stable prefix: the same literal as the golden test", async () => {
+    const c = await medirComposicao({ ...goldenInput(), messages: [] });
     expect(c.prefixoHash).toBe(HASH_GOLDEN);
-    expect(c.prefixoHash).toBe(await stablePrefixHash(insumoGolden()));
+    expect(c.prefixoHash).toBe(await stablePrefixHash(goldenInput()));
   });
 
-  it("uma ferramenta a mais aumenta charsFerramentas pelo menos o tamanho da descrição + schema dela", async () => {
-    const base = await medirComposicao({ ...insumoGolden(), messages: [] });
-    const nova = tool({ description: "Agenda uma visita.", inputSchema: z.object({ dia: z.string() }) });
-    const comMais = await medirComposicao({
-      system: insumoGolden().system,
-      tools: { ...insumoGolden().tools, agendar: nova },
+  it("one more tool increases charsFerramentas by at least its description + schema size", async () => {
+    const base = await medirComposicao({ ...goldenInput(), messages: [] });
+    const newItem = tool({ description: "Agenda uma visita.", inputSchema: z.object({ dia: z.string() }) });
+    const withMore = await medirComposicao({
+      system: goldenInput().system,
+      tools: { ...goldenInput().tools, agendar: newItem },
       messages: [],
     });
-    // O esquema como vai no fio (a régua da cerca de peso), não o cru do zod.
-    const esquema = await esquemaParaOProvedor(nova.inputSchema, { semPadrao: ESQUEMA_SEM_PADRAO_PADRAO });
-    const peso = JSON.stringify({ description: nova.description, inputSchema: esquema }).length;
-    expect(comMais.charsFerramentas - base.charsFerramentas).toBeGreaterThanOrEqual(peso);
-    expect(comMais.charsSistema).toBe(base.charsSistema);
+
+    const schema = await esquemaParaOProvedor(newItem.inputSchema, { semPadrao: ESQUEMA_SEM_PADRAO_PADRAO });
+    const weight = JSON.stringify({ description: newItem.description, inputSchema: schema }).length;
+    expect(withMore.charsFerramentas - base.charsFerramentas).toBeGreaterThanOrEqual(weight);
+    expect(withMore.charsSistema).toBe(base.charsSistema);
   });
 
-  it("com o knob do esquema ligado, mede o esquema que foi ao fio, e não o do default", async () => {
-    // `.uuid()` é o caso do knob: o zod v4 gera `format` E o `pattern` que o repete.
+  it("with the schema knob on, measures the wire schema rather than the default schema", async () => {
+
     const tools = { ver_lead: tool({ description: "Lê um lead.", inputSchema: z.object({ lead_id: z.string().uuid() }) }) };
-    const ligado = await medirComposicao({ system: "s", tools, esquemaSemPadrao: true, messages: [] });
-    const desligado = await medirComposicao({ system: "s", tools, esquemaSemPadrao: false, messages: [] });
-    expect(ligado.prefixoHash).toBe(await stablePrefixHash({ system: "s", tools, esquemaSemPadrao: true }));
-    expect(ligado.prefixoHash).not.toBe(desligado.prefixoHash);
-    expect(ligado.charsFerramentas).toBeLessThan(desligado.charsFerramentas);
+    const on = await medirComposicao({ system: "s", tools, esquemaSemPadrao: true, messages: [] });
+    const off = await medirComposicao({ system: "s", tools, esquemaSemPadrao: false, messages: [] });
+    expect(on.prefixoHash).toBe(await stablePrefixHash({ system: "s", tools, esquemaSemPadrao: true }));
+    expect(on.prefixoHash).not.toBe(off.prefixoHash);
+    expect(on.charsFerramentas).toBeLessThan(off.charsFerramentas);
   });
 
-  it("mensagens: texto conta, mídia só incrementa partesDeMidia, tool-call conta o JSON do input", async () => {
+  it("messages: counts text, media only increments partesDeMidia, and tool-call counts input JSON", async () => {
     const messages: ModelMessage[] = [
       { role: "user", content: "0123456789" },
       { role: "user", content: [{ type: "file", data: Buffer.from("x"), mediaType: "image/jpeg" }] },
@@ -77,8 +77,8 @@ describe("medirComposicao", () => {
     expect(c.partesDeMidia).toBe(1);
   });
 
-  it("sem sistema, charsSistema é 0", async () => {
-    const c = await medirComposicao({ tools: insumoGolden().tools, messages: [] });
+  it("without system, charsSistema is 0", async () => {
+    const c = await medirComposicao({ tools: goldenInput().tools, messages: [] });
     expect(c.charsSistema).toBe(0);
     expect(c.charsFerramentas).toBeGreaterThan(0);
   });

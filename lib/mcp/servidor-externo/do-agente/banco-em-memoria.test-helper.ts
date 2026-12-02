@@ -4,11 +4,11 @@
  */
 import { randomUUID } from "node:crypto";
 
-type Linha = Record<string, unknown>;
-type Filtro = (l: Linha) => boolean;
+type Row = Record<string, unknown>;
+type Filter = (l: Row) => boolean;
 
 export interface BancoEmMemoria {
-  tabelas: Record<string, Linha[]>;
+  tabelas: Record<string, Row[]>;
   cliente: unknown;
 }
 
@@ -17,141 +17,141 @@ const EMBEDS: Record<string, { tabela: string; chave: string }> = {
   ai_agent_mcp_servers: { tabela: "ai_agent_mcp_servers", chave: "servidor_id" },
 };
 
-export function bancoEmMemoria(inicial: Record<string, Linha[]> = {}): BancoEmMemoria {
-  const tabelas: Record<string, Linha[]> = {};
-  for (const [t, linhas] of Object.entries(inicial)) tabelas[t] = linhas.map((l) => ({ ...l }));
+export function bancoEmMemoria(initial: Record<string, Row[]> = {}): BancoEmMemoria {
+  const tables: Record<string, Row[]> = {};
+  for (const [t, rows] of Object.entries(initial)) tables[t] = rows.map((l) => ({ ...l }));
 
-  function from(tabela: string) {
-    tabelas[tabela] ??= [];
-    const filtros: Filtro[] = [];
-    let operacao: "select" | "insert" | "update" | "upsert" | "delete" = "select";
-    let colunas = "*";
-    let devolver = false;
-    let payload: Linha | Linha[] | null = null;
-    let conflito: string[] = [];
-    let limite: number | null = null;
-    let contar = false;
+  function from(table: string) {
+    tables[table] ??= [];
+    const filters: Filter[] = [];
+    let operation: "select" | "insert" | "update" | "upsert" | "delete" = "select";
+    let columns = "*";
+    let returnValue = false;
+    let payload: Row | Row[] | null = null;
+    let conflict: string[] = [];
+    let limit: number | null = null;
+    let count = false;
 
-    function embutir(l: Linha): Linha {
+    function embed(l: Row): Row {
       const out = { ...l };
-      for (const [nome, e] of Object.entries(EMBEDS)) {
-        if (colunas.includes(`${nome}(`)) {
-          out[nome] = (tabelas[e.tabela] ?? []).find((x) => x.id === l[e.chave]) ?? null;
+      for (const [name, e] of Object.entries(EMBEDS)) {
+        if (columns.includes(`${name}(`)) {
+          out[name] = (tables[e.tabela] ?? []).find((x) => x.id === l[e.chave]) ?? null;
         }
       }
       return out;
     }
 
-    function executar(): { data: unknown; error: null; count?: number } {
-      const linhas = tabelas[tabela]!;
-      const alvo = () => linhas.filter((l) => filtros.every((f) => f(l)));
-      switch (operacao) {
+    function execute(): { data: unknown; error: null; count?: number } {
+      const rows = tables[table]!;
+      const target = () => rows.filter((l) => filters.every((f) => f(l)));
+      switch (operation) {
         case "select": {
-          let r = alvo().map(embutir);
-          if (limite !== null) r = r.slice(0, limite);
+          let r = target().map(embed);
+          if (limit !== null) r = r.slice(0, limit);
           return { data: r, error: null };
         }
         case "insert": {
-          const novas = (Array.isArray(payload) ? payload : [payload!]).map((p) => ({
+          const newValues = (Array.isArray(payload) ? payload : [payload!]).map((p) => ({
             id: randomUUID(),
             created_at: new Date().toISOString(),
             ...p,
           }));
-          linhas.push(...novas);
-          return { data: devolver ? novas : null, error: null };
+          rows.push(...newValues);
+          return { data: returnValue ? newValues : null, error: null };
         }
         case "upsert": {
-          const p = payload as Linha;
-          const existente = linhas.find((l) => conflito.every((c) => l[c] === p[c]));
-          if (existente) Object.assign(existente, p);
-          else linhas.push({ id: randomUUID(), ...p });
+          const p = payload as Row;
+          const existing = rows.find((l) => conflict.every((c) => l[c] === p[c]));
+          if (existing) Object.assign(existing, p);
+          else rows.push({ id: randomUUID(), ...p });
           return { data: null, error: null };
         }
         case "update": {
-          const r = alvo();
+          const r = target();
           for (const l of r) Object.assign(l, payload);
-          return { data: devolver ? r.map(embutir) : null, error: null };
+          return { data: returnValue ? r.map(embed) : null, error: null };
         }
         case "delete": {
-          const r = alvo();
-          tabelas[tabela] = linhas.filter((l) => !r.includes(l));
-          return { data: devolver ? r : null, error: null, ...(contar ? { count: r.length } : {}) };
+          const r = target();
+          tables[table] = rows.filter((l) => !r.includes(l));
+          return { data: returnValue ? r : null, error: null, ...(count ? { count: r.length } : {}) };
         }
       }
     }
 
     const b: Record<string, unknown> = {
       select(c = "*", _o?: unknown) {
-        if (operacao === "select") colunas = c;
+        if (operation === "select") columns = c;
         else {
-          devolver = true;
-          colunas = c;
+          returnValue = true;
+          columns = c;
         }
         return b;
       },
-      insert(p: Linha | Linha[]) {
-        operacao = "insert";
+      insert(p: Row | Row[]) {
+        operation = "insert";
         payload = p;
         return b;
       },
-      update(p: Linha) {
-        operacao = "update";
+      update(p: Row) {
+        operation = "update";
         payload = p;
         return b;
       },
-      upsert(p: Linha, o?: { onConflict?: string }) {
-        operacao = "upsert";
+      upsert(p: Row, o?: { onConflict?: string }) {
+        operation = "upsert";
         payload = p;
-        conflito = (o?.onConflict ?? "id").split(",");
+        conflict = (o?.onConflict ?? "id").split(",");
         return b;
       },
       delete(o?: { count?: string }) {
-        operacao = "delete";
-        contar = Boolean(o?.count);
+        operation = "delete";
+        count = Boolean(o?.count);
         return b;
       },
       eq(c: string, v: unknown) {
-        filtros.push((l) => l[c] === v);
+        filters.push((l) => l[c] === v);
         return b;
       },
       in(c: string, v: readonly unknown[]) {
-        filtros.push((l) => v.includes(l[c]));
+        filters.push((l) => v.includes(l[c]));
         return b;
       },
       is(c: string, v: unknown) {
-        filtros.push((l) => (l[c] ?? null) === v);
+        filters.push((l) => (l[c] ?? null) === v);
         return b;
       },
       gt(c: string, v: string) {
-        filtros.push((l) => typeof l[c] === "string" && (l[c] as string) > v);
+        filters.push((l) => typeof l[c] === "string" && (l[c] as string) > v);
         return b;
       },
       lt(c: string, v: string) {
-        filtros.push((l) => typeof l[c] === "string" && (l[c] as string) < v);
+        filters.push((l) => typeof l[c] === "string" && (l[c] as string) < v);
         return b;
       },
       lte(c: string, v: string) {
-        filtros.push((l) => typeof l[c] === "string" && (l[c] as string) <= v);
+        filters.push((l) => typeof l[c] === "string" && (l[c] as string) <= v);
         return b;
       },
       order() {
         return b;
       },
       limit(n: number) {
-        limite = n;
+        limit = n;
         return b;
       },
       async maybeSingle() {
-        const r = executar();
-        const d = r.data as Linha[] | null;
+        const r = execute();
+        const d = r.data as Row[] | null;
         return { data: Array.isArray(d) ? (d[0] ?? null) : d, error: null };
       },
-      then(ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) {
-        return Promise.resolve(executar()).then(ok, erro);
+      then(ok: (v: unknown) => unknown, error?: (e: unknown) => unknown) {
+        return Promise.resolve(execute()).then(ok, error);
       },
     };
     return b;
   }
 
-  return { tabelas, cliente: { from } };
+  return { tabelas: tables, cliente: { from } };
 }

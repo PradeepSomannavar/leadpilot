@@ -4,36 +4,36 @@ import { fusoDasExcecoes, instantesDaExcecao } from "./fechamentos-na-grade";
 import { horariosLivres, type ExcecaoDeData } from "./horarios-livres";
 
 const SP = "America/Sao_Paulo";
-const TOQUIO = "Asia/Tokyo";
+const TOKYO = "Asia/Tokyo";
 
-describe("instantesDaExcecao", () => {
-  it("converte a faixa no fuso da regra", () => {
+describe("exception instants", () => {
+  it("converts the range in the rule's timezone", () => {
     expect(instantesDaExcecao({ exception_date: "2026-11-03", start_minute: 840, end_minute: 930 }, SP)).toEqual({
       comeca: "2026-11-03T17:00:00.000Z",
       termina: "2026-11-03T18:30:00.000Z",
     });
   });
 
-  it("o dia inteiro termina na meia-noite SEGUINTE, não às 23:59", () => {
+  it("an entire day ends at NEXT midnight, not 23:59", () => {
     expect(instantesDaExcecao({ exception_date: "2026-11-03", start_minute: 0, end_minute: 1440 }, SP)).toEqual({
       comeca: "2026-11-03T03:00:00.000Z",
       termina: "2026-11-04T03:00:00.000Z",
     });
   });
 
-  it("o mesmo minuto de parede em outro fuso é outro instante", () => {
+  it("the same wall-clock minute in another timezone is a different instant", () => {
     expect(
-      instantesDaExcecao({ exception_date: "2026-11-03", start_minute: 0, end_minute: 1440 }, TOQUIO),
+      instantesDaExcecao({ exception_date: "2026-11-03", start_minute: 0, end_minute: 1440 }, TOKYO),
     ).toEqual({ comeca: "2026-11-02T15:00:00.000Z", termina: "2026-11-03T15:00:00.000Z" });
   });
 });
 
-describe("fusoDasExcecoes — o fuso em que o MOTOR lê as exceções", () => {
-  it("é o da jornada da pessoa quando ela está legível", () => {
-    expect(fusoDasExcecoes({ timezone: TOQUIO, windows: [] }, SP)).toBe(TOQUIO);
+describe("exception timezone — where the ENGINE reads exceptions", () => {
+  it("uses the person's working-hours timezone when readable", () => {
+    expect(fusoDasExcecoes({ timezone: TOKYO, windows: [] }, SP)).toBe(TOKYO);
   });
 
-  it("sem jornada (linha ausente) ou com jornada ilegível, cai no da organização", () => {
+  it("without working hours (missing row) or with unreadable hours, falls back to the organization", () => {
     expect(fusoDasExcecoes(undefined, "America/Manaus")).toBe("America/Manaus");
     expect(fusoDasExcecoes(null, "America/Manaus")).toBe("America/Manaus");
     expect(fusoDasExcecoes({ timezone: "Fuso/Inexistente", windows: [] }, "America/Manaus")).toBe(
@@ -42,18 +42,18 @@ describe("fusoDasExcecoes — o fuso em que o MOTOR lê as exceções", () => {
   });
 });
 
-describe("o par: a faixa da grade é o buraco que o motor abre", () => {
-  it("fechar 14:00–15:00 numa jornada em Tóquio tira da oferta exatamente esses instantes", () => {
-    const linha = { exception_date: "2026-11-03", start_minute: 14 * 60, end_minute: 15 * 60 };
-    const fuso = fusoDasExcecoes({ timezone: TOQUIO, windows: [{ dow: 2, start: "09:00", end: "18:00" }] }, SP);
-    const faixa = instantesDaExcecao(linha, fuso);
+describe("the pair: the grid range is the gap the engine opens", () => {
+  it("closing 14:00–15:00 in Tokyo working hours removes exactly those instants from availability", () => {
+    const row = { exception_date: "2026-11-03", start_minute: 14 * 60, end_minute: 15 * 60 };
+    const timezone = fusoDasExcecoes({ timezone: TOKYO, windows: [{ dow: 2, start: "09:00", end: "18:00" }] }, SP);
+    const range = instantesDaExcecao(row, timezone);
 
-    const excecoes: ExcecaoDeData[] = [
-      { data: linha.exception_date, indisponivel: true, inicioMinuto: linha.start_minute, fimMinuto: linha.end_minute },
+    const exceptions: ExcecaoDeData[] = [
+      { data: row.exception_date, indisponivel: true, inicioMinuto: row.start_minute, fimMinuto: row.end_minute },
     ];
     const slots = horariosLivres({
-      jornada: { timezone: TOQUIO, windows: [{ dow: 2, start: "09:00", end: "18:00" }] },
-      excecoes,
+      jornada: { timezone: TOKYO, windows: [{ dow: 2, start: "09:00", end: "18:00" }] },
+      excecoes: exceptions,
       ocupados: [],
       tipo: { duracaoMin: 60, bufferAntesMin: 0, bufferDepoisMin: 0, avisoMinimoMin: 0, intervaloMin: 60, janelaDias: 400 },
       de: new Date("2026-11-03T00:00:00Z"),
@@ -61,12 +61,10 @@ describe("o par: a faixa da grade é o buraco que o motor abre", () => {
       agora: new Date("2026-10-01T00:00:00Z"),
     });
 
-    const inicios = slots.map((s) => new Date(s.inicio).toISOString());
-    // O motor oferece 13:00 e 15:00 de Tóquio e NÃO 14:00 — e 14:00 de Tóquio é
-    // o `comeca` que a grade pinta.
-    expect(inicios).toContain("2026-11-03T04:00:00.000Z");
-    expect(inicios).toContain("2026-11-03T06:00:00.000Z");
-    expect(inicios).not.toContain(faixa.comeca);
-    expect(faixa).toEqual({ comeca: "2026-11-03T05:00:00.000Z", termina: "2026-11-03T06:00:00.000Z" });
+    const starts = slots.map((s) => new Date(s.inicio).toISOString());
+    expect(starts).toContain("2026-11-03T04:00:00.000Z");
+    expect(starts).toContain("2026-11-03T06:00:00.000Z");
+    expect(starts).not.toContain(range.comeca);
+    expect(range).toEqual({ comeca: "2026-11-03T05:00:00.000Z", termina: "2026-11-03T06:00:00.000Z" });
   });
 });

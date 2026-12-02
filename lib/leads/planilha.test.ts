@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { lerPlanilhaDeLeads } from "./planilha";
 
-const DICIONARIO_FAKE: Record<string, string> = {
+const DICTIONARY_FAKE: Record<string, string> = {
   "The spreadsheet is empty.": "EMPTY SPREADSHEET.",
   "The spreadsheet needs a column with the deal's or contact's name. Found: ":
     "MISSING NAME COLUMN. Found: ",
@@ -13,60 +13,60 @@ const DICIONARIO_FAKE: Record<string, string> = {
   "unrecognized phone number (": "UNRECOGNIZED PHONE (",
   " — the deal was created without a contact": " — DEAL CREATED WITHOUT CONTACT",
 };
-const gritar = (texto: string): string => DICIONARIO_FAKE[texto] ?? texto;
+const shout = (text: string): string => DICTIONARY_FAKE[text] ?? text;
 
-describe("lerPlanilhaDeLeads — mensagens de erro passam por t()", () => {
-  it("planilha vazia", () => {
-    const resultado = lerPlanilhaDeLeads("", gritar);
-    expect(resultado).toEqual({ erro: "EMPTY SPREADSHEET." });
+describe("lerPlanilhaDeLeads — errors pass through t()", () => {
+  it("empty spreadsheet", () => {
+    const result = lerPlanilhaDeLeads("", shout);
+    expect(result).toEqual({ erro: "EMPTY SPREADSHEET." });
   });
 
-  it("sem coluna de nome nem de contato", () => {
+  it("no name or contact column", () => {
     const csv = "telefone\n11999999999\n";
-    const resultado = lerPlanilhaDeLeads(csv, gritar);
-    expect(resultado).toEqual({
+    const result = lerPlanilhaDeLeads(csv, shout);
+    expect(result).toEqual({
       erro: "MISSING NAME COLUMN. Found: telefone.",
     });
   });
 
-  it("linha sem nome de negócio nem de contato", () => {
+  it("row without deal or contact name", () => {
     const csv = "nome,telefone\n,11999999999\n";
-    const resultado = lerPlanilhaDeLeads(csv, gritar);
-    if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros[0]!.motivo).toBe("MISSING DEAL AND CONTACT NAME");
+    const result = lerPlanilhaDeLeads(csv, shout);
+    if ("erro" in result) throw new Error("não deveria ser erro de planilha inteira");
+    expect(result.erros[0]!.motivo).toBe("MISSING DEAL AND CONTACT NAME");
   });
 
-  it("valor não reconhecido — traduz por completo, incluindo o texto após o valor cru", () => {
+  it("unrecognized value: translates fully, including text after raw value", () => {
     const csv = "nome,valor\nNegócio,abc\n";
-    const resultado = lerPlanilhaDeLeads(csv, gritar);
-    if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros[0]!.motivo).toBe('UNRECOGNIZED VALUE ("abc") — USE THIS FORMAT: 1,200.00');
+    const result = lerPlanilhaDeLeads(csv, shout);
+    if ("erro" in result) throw new Error("não deveria ser erro de planilha inteira");
+    expect(result.erros[0]!.motivo).toBe('UNRECOGNIZED VALUE ("abc") — USE THIS FORMAT: 1,200.00');
   });
 
-  it("telefone não reconhecido — traduz por completo", () => {
+  it("unrecognized phone: translates fully", () => {
     const csv = "nome,telefone\nNegócio,abc\n";
-    const resultado = lerPlanilhaDeLeads(csv, gritar);
-    if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros[0]!.motivo).toBe(
+    const result = lerPlanilhaDeLeads(csv, shout);
+    if ("erro" in result) throw new Error("não deveria ser erro de planilha inteira");
+    expect(result.erros[0]!.motivo).toBe(
       'UNRECOGNIZED PHONE ("abc") — DEAL CREATED WITHOUT CONTACT',
     );
-    // Telefone ilegível não derruba a linha: o lead entra mesmo assim.
-    expect(resultado.leads).toHaveLength(1);
+
+    expect(result.leads).toHaveLength(1);
   });
 
-  it("sem função t: comportamento idêntico ao de antes (degrada para o texto original)", () => {
+  it("without t function: identical prior behavior, falls back to original text", () => {
     const csv = "nome,valor\nNegócio,abc\n";
-    const resultado = lerPlanilhaDeLeads(csv);
-    if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros[0]!.motivo).toBe('unrecognized value ("abc") — write it like this: 1,200.00');
+    const result = lerPlanilhaDeLeads(csv);
+    if ("erro" in result) throw new Error("não deveria ser erro de planilha inteira");
+    expect(result.erros[0]!.motivo).toBe('unrecognized value ("abc") — write it like this: 1,200.00');
   });
 });
 
-describe("lerPlanilhaDeLeads — todo apelido de coluna cai no seu campo", () => {
+describe("lerPlanilhaDeLeads — every column alias reaches its field", () => {
   type Lead = Extract<ReturnType<typeof lerPlanilhaDeLeads>, { leads: unknown }>["leads"][number];
 
-  // célula que o campo entende + o que sai dela no lead
-  const CAMPOS: Record<string, { celula: string; le: (l: Lead) => unknown; esperado: unknown }> = {
+
+  const FIELDS: Record<string, { celula: string; le: (l: Lead) => unknown; esperado: unknown }> = {
     titulo: { celula: "Reforma", le: (l) => [l.title, l.nome_do_contato], esperado: ["Reforma", null] },
     contato: { celula: "Ana", le: (l) => l.nome_do_contato, esperado: "Ana" },
     telefone: { celula: "11999998888", le: (l) => l.telefone, esperado: "+5511999998888" },
@@ -77,8 +77,8 @@ describe("lerPlanilhaDeLeads — todo apelido de coluna cai no seu campo", () =>
     etiquetas: { celula: "vip;novo", le: (l) => l.tags, esperado: ["vip", "novo"] },
   };
 
-  const APELIDOS: ReadonlyArray<readonly [campo: string, apelido: string]> = [
-    // pt-BR / en (o que já existia)
+  const ALIASES: ReadonlyArray<readonly [campo: string, apelido: string]> = [
+
     ...["nome", "titulo", "título", "lead", "negocio", "negócio", "oportunidade", "empresa", "assunto"].map(
       (a) => ["titulo", a] as const,
     ),
@@ -91,7 +91,7 @@ describe("lerPlanilhaDeLeads — todo apelido de coluna cai no seu campo", () =>
     ...["valor", "preco", "preço", "ticket", "value"].map((a) => ["valor", a] as const),
     ...["origem", "fonte", "canal", "source"].map((a) => ["origem", a] as const),
     ...["tags", "etiquetas", "marcadores"].map((a) => ["etiquetas", a] as const),
-    // es — como o Excel escreve, com acento e caixa
+
     ...["Nombre", "Oportunidad", "Asunto"].map((a) => ["titulo", a] as const),
     ...["Nombre del contacto", "Contacto", "Responsable", "Persona"].map((a) => ["contato", a] as const),
     ...["Teléfono", "Móvil"].map((a) => ["telefone", a] as const),
@@ -101,30 +101,30 @@ describe("lerPlanilhaDeLeads — todo apelido de coluna cai no seu campo", () =>
     ...["Origen", "Fuente"].map((a) => ["origem", a] as const),
   ];
 
-  it.each(APELIDOS)("%s ← %s", (campo, apelido) => {
-    const { celula, le, esperado } = CAMPOS[campo]!;
-    // Sem âncora nas colunas de nome, o campo testado é a única coluna; nos
-    // demais, uma coluna `titulo` nomeia o card e o apelido vai ao lado.
-    const nomeia = campo === "titulo" || campo === "contato";
-    const csv = nomeia ? `${apelido}\n${celula}\n` : `titulo,${apelido}\nNegócio,${celula}\n`;
-    const resultado = lerPlanilhaDeLeads(csv);
-    if ("erro" in resultado) throw new Error(`planilha recusada: ${resultado.erro}`);
-    expect(resultado.colunasIgnoradas).toEqual([]);
-    expect(le(resultado.leads[0]!)).toEqual(esperado);
+  it.each(ALIASES)("%s ← %s", (field, nickname) => {
+    const { celula: cell, le: read, esperado: expected } = FIELDS[field]!;
+
+
+    const names = field === "titulo" || field === "contato";
+    const csv = names ? `${nickname}\n${cell}\n` : `titulo,${nickname}\nNegócio,${cell}\n`;
+    const result = lerPlanilhaDeLeads(csv);
+    if ("erro" in result) throw new Error(`planilha recusada: ${result.erro}`);
+    expect(result.colunasIgnoradas).toEqual([]);
+    expect(read(result.leads[0]!)).toEqual(expected);
   });
 });
 
-describe("lerPlanilhaDeLeads — planilha em espanhol", () => {
-  it("cabeçalho completo como o Excel escreve", () => {
+describe("lerPlanilhaDeLeads — Spanish spreadsheet", () => {
+  it("full header as Excel writes it", () => {
     const csv = [
       "Nombre;Nombre del contacto;Teléfono;Correo electrónico;Descripción;Precio;Origen;Etiquetas",
       "Reforma de cocina;Ana García;+34 612 345 678;ana@ejemplo.com;Pidió presupuesto;1.200,50;Feria;vip, nuevo",
     ].join("\n");
-    const resultado = lerPlanilhaDeLeads(csv);
-    if ("erro" in resultado) throw new Error(`planilha recusada: ${resultado.erro}`);
-    expect(resultado.erros).toEqual([]);
-    expect(resultado.colunasIgnoradas).toEqual([]);
-    expect(resultado.leads).toEqual([
+    const result = lerPlanilhaDeLeads(csv);
+    if ("erro" in result) throw new Error(`planilha recusada: ${result.erro}`);
+    expect(result.erros).toEqual([]);
+    expect(result.colunasIgnoradas).toEqual([]);
+    expect(result.leads).toEqual([
       {
         linha: 2,
         title: "Reforma de cocina",
@@ -139,15 +139,15 @@ describe("lerPlanilhaDeLeads — planilha em espanhol", () => {
     ]);
   });
 
-  it("separada por vírgula, com móvil e observaciones", () => {
+  it("comma-separated with móvil and observaciones", () => {
     const csv = [
       "Nombre,Contacto,Móvil,Correo,Observaciones",
       "Curso de inglés,Luis Pérez,+34 699 111 222,luis@ejemplo.com,Llamar el lunes",
     ].join("\n");
-    const resultado = lerPlanilhaDeLeads(csv);
-    if ("erro" in resultado) throw new Error(`planilha recusada: ${resultado.erro}`);
-    expect(resultado.colunasIgnoradas).toEqual([]);
-    expect(resultado.leads[0]).toMatchObject({
+    const result = lerPlanilhaDeLeads(csv);
+    if ("erro" in result) throw new Error(`planilha recusada: ${result.erro}`);
+    expect(result.colunasIgnoradas).toEqual([]);
+    expect(result.leads[0]).toMatchObject({
       title: "Curso de inglés",
       nome_do_contato: "Luis Pérez",
       telefone: "+34699111222",
@@ -156,23 +156,23 @@ describe("lerPlanilhaDeLeads — planilha em espanhol", () => {
     });
   });
 
-  it("cabeçalho misto pt + es", () => {
-    const resultado = lerPlanilhaDeLeads("Nome,Teléfono,Correo\nLoja,11999998888,a@b.co\n");
-    if ("erro" in resultado) throw new Error(`planilha recusada: ${resultado.erro}`);
-    expect(resultado.colunasIgnoradas).toEqual([]);
-    expect(resultado.leads[0]).toMatchObject({ title: "Loja", telefone: "+5511999998888", email: "a@b.co" });
+  it("mixed pt + es header", () => {
+    const result = lerPlanilhaDeLeads("Nome,Teléfono,Correo\nLoja,11999998888,a@b.co\n");
+    if ("erro" in result) throw new Error(`planilha recusada: ${result.erro}`);
+    expect(result.colunasIgnoradas).toEqual([]);
+    expect(result.leads[0]).toMatchObject({ title: "Loja", telefone: "+5511999998888", email: "a@b.co" });
   });
 
-  it("dois cabeçalhos do mesmo campo: o primeiro vale, o segundo é dito como ignorado", () => {
-    const resultado = lerPlanilhaDeLeads("Nombre,Asunto\nUno,Dos\n");
-    if ("erro" in resultado) throw new Error(`planilha recusada: ${resultado.erro}`);
-    expect(resultado.leads[0]!.title).toBe("Uno");
-    expect(resultado.colunasIgnoradas).toEqual(["Asunto"]);
+  it("two headers for same field: first wins, second reported ignored", () => {
+    const result = lerPlanilhaDeLeads("Nombre,Asunto\nUno,Dos\n");
+    if ("erro" in result) throw new Error(`planilha recusada: ${result.erro}`);
+    expect(result.leads[0]!.title).toBe("Uno");
+    expect(result.colunasIgnoradas).toEqual(["Asunto"]);
   });
 
-  it("só teléfono e correo, sem nome do negócio nem do contato, segue recusada", () => {
-    const resultado = lerPlanilhaDeLeads("Teléfono,Correo\n11999998888,a@b.co\n");
-    expect(resultado).toEqual({
+  it("only teléfono and correo without deal/contact name remains rejected", () => {
+    const result = lerPlanilhaDeLeads("Teléfono,Correo\n11999998888,a@b.co\n");
+    expect(result).toEqual({
       erro: "The spreadsheet needs a column with the deal's or contact's name. Found: Teléfono, Correo.",
     });
   });

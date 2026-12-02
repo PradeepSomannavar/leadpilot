@@ -12,11 +12,11 @@ const pool = new pg.Pool({
   max: 4,
 });
 
-/** O único id que a 0085 semeou em `ai_routers` — e que a OpenRouter rejeita. */
-const ID_SEMEADO = "claude-haiku-4-5";
-const HAIKU_DA_REQUESTY = "anthropic/claude-haiku-4-5";
 
-async function criarOrganizacao(settings: Record<string, unknown> = {}): Promise<string> {
+const ID_SEMEADO = "claude-haiku-4-5";
+const HAIKU_OF_REQUESTY = "anthropic/claude-haiku-4-5";
+
+async function createOrganization(settings: Record<string, unknown> = {}): Promise<string> {
   const org = randomUUID();
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name)
@@ -30,51 +30,51 @@ async function criarOrganizacao(settings: Record<string, unknown> = {}): Promise
   return org;
 }
 
-const NA_OPENROUTER = { llm: { provider: "openrouter" } };
+const IN_OPENROUTER = { llm: { provider: "openrouter" } };
 
-const CURA_DO_APENDICE = (() => {
+const CURE_OF_APPENDIX = (() => {
   const sql = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-  const rotulo = sql.indexOf('-- ---- classificador do roteador nasce "Automático" (migration 0530) ----');
-  if (rotulo < 0) throw new Error("bloco da 0530 ausente do apêndice do baseline.sql");
-  const fimDoBloco = sql.indexOf("\n-- ---- ", rotulo + 10);
-  const bloco = sql.slice(rotulo, fimDoBloco < 0 ? undefined : fimDoBloco);
-  const update = bloco.match(/update public\.ai_routers r[\s\S]*?;/);
+  const label = sql.indexOf('-- ---- classificador do roteador nasce "Automático" (migration 0530) ----');
+  if (label < 0) throw new Error("bloco da 0530 ausente do apêndice do baseline.sql");
+  const endOfBlock = sql.indexOf("\n-- ---- ", label + 10);
+  const block = sql.slice(label, endOfBlock < 0 ? undefined : endOfBlock);
+  const update = block.match(/update public\.ai_routers r[\s\S]*?;/);
   if (!update) throw new Error("UPDATE da cura ausente do bloco da 0530 no baseline.sql");
   return update[0].replace(/;$/, "");
 })();
 
-async function curar(...roteadores: string[]): Promise<void> {
-  await pool.query(`${CURA_DO_APENDICE}\n  and r.id = any($1::uuid[])`, [roteadores]);
+async function curar(...routers: string[]): Promise<void> {
+  await pool.query(`${CURE_OF_APPENDIX}\n  and r.id = any($1::uuid[])`, [routers]);
 }
 
-async function criarRoteador(org: string, config: Record<string, unknown>): Promise<string> {
-  const sessao = await criarSessao(org);
-  const roteador = randomUUID();
+async function createRouter(org: string, config: Record<string, unknown>): Promise<string> {
+  const session = await createSession(org);
+  const router = randomUUID();
   await pool.query(
     `insert into ai_routers (id, organization_id, name, channel_session_id, config)
      values ($1, $2, 'Roteador', $3, $4::jsonb)`,
-    [roteador, org, sessao, JSON.stringify(config)],
+    [router, org, session, JSON.stringify(config)],
   );
-  return roteador;
+  return router;
 }
 
-async function configDe(roteador: string): Promise<Record<string, unknown>> {
+async function configOf(router: string): Promise<Record<string, unknown>> {
   const { rows } = await pool.query<{ config: Record<string, unknown> }>(
     `select config from ai_routers where id = $1`,
-    [roteador],
+    [router],
   );
   return rows[0]!.config;
 }
 
-/** Uma sessão de canal, que é o que o roteador precisa para existir. */
-async function criarSessao(org: string): Promise<string> {
-  const sessao = randomUUID();
+
+async function createSession(org: string): Promise<string> {
+  const session = randomUUID();
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
      values ($1, $2, $3, 'WORKING', '\\x00'::bytea)`,
-    [sessao, org, `rot-auto-${sessao}`],
+    [session, org, `rot-auto-${session}`],
   );
-  return sessao;
+  return session;
 }
 
 beforeAll(async () => {
@@ -85,32 +85,32 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("ai_routers — o classificador nasce em 'Automático'", () => {
-  it("um roteador criado sem config não ganha classifier_model do banco", async () => {
-    const org = await criarOrganizacao();
-    const sessao = await criarSessao(org);
-    const roteador = randomUUID();
+describe("ai_routers — classifier is born in 'Automatic'", () => {
+  it("a router created without config does not gain classifier_model from the bank", async () => {
+    const org = await createOrganization();
+    const session = await createSession(org);
+    const router = randomUUID();
 
-    // Sem `config` no INSERT: o default da coluna é quem decide. É assim que a
-    // tela e a API criam roteador (`app/api/v1/ai/routers/route.ts`).
+
+
     await pool.query(
       `insert into ai_routers (id, organization_id, name, channel_session_id)
        values ($1, $2, 'Roteador Hubiss', $3)`,
-      [roteador, org, sessao],
+      [router, org, session],
     );
 
     const { rows } = await pool.query<{ config: Record<string, unknown> }>(
       `select config from ai_routers where id = $1`,
-      [roteador],
+      [router],
     );
 
     expect(rows[0]!.config).not.toHaveProperty("classifier_model");
-    // O resto do default sobrevive: o leitor usa `sticky`/`min_confidence` daqui.
+
     expect(rows[0]!.config).toMatchObject({ sticky: true, min_confidence: 0.6 });
   });
 
-  it("o default da coluna é o da 0530, não o id do Anthropic", async () => {
-    // Pergunta ao CATÁLOGO, e não ao texto: é o que o banco realmente tem.
+  it("the column defaults to 0530, not the Anthropic id", async () => {
+
     const { rows } = await pool.query<{ dflt: string | null }>(
       `select pg_get_expr(adbin, adrelid) as dflt
        from pg_attrdef
@@ -123,20 +123,20 @@ describe("ai_routers — o classificador nasce em 'Automático'", () => {
   });
 });
 
-describe("a cura alcança o seed que quebrava, e só ele", () => {
-  it("organização na OpenRouter: tira o seed e preserva o resto do config", async () => {
-    // Linha como a 0085 a semeou, mais o que a pessoa ajustou na tela.
-    const roteador = await criarRoteador(await criarOrganizacao(NA_OPENROUTER), {
+describe("the cure reaches the seed that broke, and only it", () => {
+  it("organization in OpenRouter: remove the seed and preserve the rest of the config", async () => {
+
+    const router = await createRouter(await createOrganization(IN_OPENROUTER), {
       classifier_model: ID_SEMEADO,
       sticky: false,
       min_confidence: 0.85,
     });
 
-    await curar(roteador);
+    await curar(router);
 
-    const config = await configDe(roteador);
+    const config = await configOf(router);
     expect(config).not.toHaveProperty("classifier_model");
-    // O resto intacto — `set config = jsonb_build_object(...)` perderia isto.
+
     expect(config).toMatchObject({ sticky: false, min_confidence: 0.85 });
   });
 
@@ -145,60 +145,60 @@ describe("a cura alcança o seed que quebrava, e só ele", () => {
     ["provider 'anthropic'", { llm: { provider: "anthropic" } }],
     ["provider vazio", { llm: { provider: "" } }],
     ["provider que não é texto", { llm: { provider: 5 } }],
-  ])("organização Anthropic (%s): o seed funcionava e fica", async (_caso, settings) => {
-    const roteador = await criarRoteador(await criarOrganizacao(settings), {
+  ])("Anthropic organization (%s): the seed worked and remains", async (caseValue, settings) => {
+    const router = await createRouter(await createOrganization(settings), {
       classifier_model: ID_SEMEADO,
       sticky: true,
       min_confidence: 0.6,
     });
 
-    await curar(roteador);
+    await curar(router);
 
-    expect(await configDe(roteador)).toMatchObject({ classifier_model: ID_SEMEADO });
+    expect(await configOf(router)).toMatchObject({ classifier_model: ID_SEMEADO });
   });
 
-  it("escolha da Requesty (anthropic/claude-haiku-4-5) fica, mesmo fora do Anthropic", async () => {
-    // Nunca foi seed: é modelo do catálogo da Requesty (0410), gravado pela tela
-    // com o provedor junto. A cura original do PR apagava esta linha.
-    const roteador = await criarRoteador(
-      await criarOrganizacao({ llm: { provider: "requesty" } }),
-      { classifier_model: HAIKU_DA_REQUESTY, classifier_provider: "requesty" },
+  it("Requesty's choice (anthropic/claude-haiku-4-5) is, even outside of Anthropic", async () => {
+
+
+    const router = await createRouter(
+      await createOrganization({ llm: { provider: "requesty" } }),
+      { classifier_model: HAIKU_OF_REQUESTY, classifier_provider: "requesty" },
     );
 
-    await curar(roteador);
+    await curar(router);
 
-    expect(await configDe(roteador)).toMatchObject({
-      classifier_model: HAIKU_DA_REQUESTY,
+    expect(await configOf(router)).toMatchObject({
+      classifier_model: HAIKU_OF_REQUESTY,
       classifier_provider: "requesty",
     });
   });
 
-  it("linha com classifier_provider gravado é escolha e fica", async () => {
-    // Organização na OpenRouter que escolheu, pela tela, o Haiku do Anthropic:
-    // a chamada vai pelo `llmOverride` para o Anthropic e funciona.
-    const roteador = await criarRoteador(await criarOrganizacao(NA_OPENROUTER), {
+  it("line with classifier_provider recorded is choice and remains", async () => {
+
+
+    const router = await createRouter(await createOrganization(IN_OPENROUTER), {
       classifier_model: ID_SEMEADO,
       classifier_provider: "anthropic",
     });
 
-    await curar(roteador);
+    await curar(router);
 
-    expect(await configDe(roteador)).toMatchObject({
+    expect(await configOf(router)).toMatchObject({
       classifier_model: ID_SEMEADO,
       classifier_provider: "anthropic",
     });
   });
 
-  it("a cura é idempotente", async () => {
-    const roteador = await criarRoteador(await criarOrganizacao(NA_OPENROUTER), {
+  it("the cure is idempotent", async () => {
+    const router = await createRouter(await createOrganization(IN_OPENROUTER), {
       classifier_model: ID_SEMEADO,
       sticky: true,
     });
 
-    await curar(roteador);
-    const primeira = await configDe(roteador);
-    await curar(roteador);
+    await curar(router);
+    const first = await configOf(router);
+    await curar(router);
 
-    expect(await configDe(roteador)).toEqual(primeira);
+    expect(await configOf(router)).toEqual(first);
   });
 });

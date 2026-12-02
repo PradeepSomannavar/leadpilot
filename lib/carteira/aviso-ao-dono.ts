@@ -1,7 +1,4 @@
-/**
- * AVISO AO VENDEDOR DONO — o cliente da carteira de A falou com B, e A precisa
- * saber (issue #2591, regra 3).
- */
+
 import { portaDaAplicacao } from "@/lib/db";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
@@ -12,10 +9,7 @@ import { criarTarefaInterna } from "@/lib/tarefas/criar-tarefa";
 
 export const CARTEIRA_AVISO_KEY = "carteira.aviso-ao-dono";
 
-/**
- * O título canônico (pt-BR) da tarefa. `{{contact.name}}` é o MESMO
- * placeholder que `interpolarTitulo` entende — a tradução tem de mantê-lo, ou …
- */
+
 export const TITULO_DO_AVISO = "A client from your portfolio spoke with another rep: {{contact.name}}";
 
 export type DecisaoDoAviso =
@@ -25,37 +19,37 @@ export type DecisaoDoAviso =
   | "dono_quem_atende"
   | "tarefa_ja_aberta";
 
-/** A regra inteira, sem banco: dada as três condições, o que fazer. */
-export function decidirAvisoDeCarteira(entrada: {
+
+export function decidirAvisoDeCarteira(entry: {
   donoId: string | null;
   atendenteId: string | null;
   tarefaAberta: boolean;
 }): DecisaoDoAviso {
-  if (!entrada.donoId) return "sem_carteira";
-  if (!entrada.atendenteId) return "sem_atendente";
-  if (entrada.atendenteId === entrada.donoId) return "dono_quem_atende";
-  if (entrada.tarefaAberta) return "tarefa_ja_aberta";
+  if (!entry.donoId) return "sem_carteira";
+  if (!entry.atendenteId) return "sem_atendente";
+  if (entry.atendenteId === entry.donoId) return "dono_quem_atende";
+  if (entry.tarefaAberta) return "tarefa_ja_aberta";
   return "cria_tarefa";
 }
 
-function texto(valor: unknown): string | null {
-  return typeof valor === "string" && valor.trim() ? valor : null;
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value : null;
 }
 
-const resultado = (status: HandlerResult["status"], detail?: string): HandlerResult => ({
+const result = (status: HandlerResult["status"], detail?: string): HandlerResult => ({
   consumer_key: CARTEIRA_AVISO_KEY,
   status,
   detail,
 });
 
-/** `error` e não `retry`: reagendar não conserta leitura que falhou (mesma régua da 0440). */
-const falhou = (detail: string): HandlerResult => ({
+
+const failed = (detail: string): HandlerResult => ({
   consumer_key: CARTEIRA_AVISO_KEY,
   status: "error",
   detail,
 });
 
-type ClienteLido = {
+type ReadClient = {
   id: string;
   carteira_user_id: string | null;
   name: string | null;
@@ -63,89 +57,89 @@ type ClienteLido = {
 };
 
 async function handle(row: EventRow): Promise<HandlerResult> {
-  const contactId = texto(row.payload?.contact_id);
-  const conversationId = texto(row.payload?.conversation_id);
-  if (!contactId) return resultado("skipped", "sem_contato");
-  if (!conversationId) return resultado("skipped", "sem_conversa");
+  const contactId = text(row.payload?.contact_id);
+  const conversationId = text(row.payload?.conversation_id);
+  if (!contactId) return result("skipped", "sem_contato");
+  if (!conversationId) return result("skipped", "sem_conversa");
 
   const admin = createAdminClient();
 
-  const { data: contato, error: erroDoContato } = await admin
+  const { data: contact, error: errorOfContact } = await admin
     .from("contacts")
     .select("id, carteira_user_id, name, display_name")
     .eq("id", contactId)
     .eq("organization_id", row.organization_id)
     .maybeSingle();
-  if (erroDoContato) return falhou(`reading the contact failed: ${erroDoContato.message}`);
-  const cliente = contato as ClienteLido | null;
-  if (!cliente) return resultado("skipped", "contato_nao_encontrado");
+  if (errorOfContact) return failed(`reading the contact failed: ${errorOfContact.message}`);
+  const customer = contact as ReadClient | null;
+  if (!customer) return result("skipped", "contato_nao_encontrado");
 
-  const { data: conversa, error: erroDaConversa } = await admin
+  const { data: conversation, error: errorOfConversation } = await admin
     .from("conversations")
     .select("id, assigned_to_user_id")
     .eq("id", conversationId)
     .eq("organization_id", row.organization_id)
     .maybeSingle();
-  if (erroDaConversa) return falhou(`reading the conversation failed: ${erroDaConversa.message}`);
+  if (errorOfConversation) return failed(`reading the conversation failed: ${errorOfConversation.message}`);
 
-  // Regra 5: dono que virou `viewer` ou saiu da equipe não conta — a mesma
-  // régua do gatilho e da rota de negócio, senão a tarefa vai para quem saiu.
-  const donoGravado = texto(cliente.carteira_user_id);
-  const donoId =
-    donoGravado && (await donoQualificado(admin, row.organization_id, donoGravado)) ? donoGravado : null;
-  const atendenteId = texto((conversa as { assigned_to_user_id?: string | null } | null)?.assigned_to_user_id);
 
-  let decisao = decidirAvisoDeCarteira({ donoId, atendenteId, tarefaAberta: false });
-  if (decisao !== "cria_tarefa") return resultado("skipped", decisao);
 
-  // UMA tarefa por cliente enquanto houver uma aberta para o dono.
-  const { data: abertas, error: erroDasTarefas } = await admin
+  const ownerStored = text(customer.carteira_user_id);
+  const ownerId =
+    ownerStored && (await donoQualificado(admin, row.organization_id, ownerStored)) ? ownerStored : null;
+  const attendantId = text((conversation as { assigned_to_user_id?: string | null } | null)?.assigned_to_user_id);
+
+  let decision = decidirAvisoDeCarteira({ donoId: ownerId, atendenteId: attendantId, tarefaAberta: false });
+  if (decision !== "cria_tarefa") return result("skipped", decision);
+
+
+  const { data: open, error: errorOfTasks } = await admin
     .from("crm_tasks")
     .select("id")
     .eq("organization_id", row.organization_id)
     .eq("contact_id", contactId)
-    .eq("assigned_to", donoId!)
+    .eq("assigned_to", ownerId!)
     .in("status", ["pending", "in_progress"])
     .limit(1);
-  if (erroDasTarefas) return falhou(`looking up the open task failed: ${erroDasTarefas.message}`);
+  if (errorOfTasks) return failed(`looking up the open task failed: ${errorOfTasks.message}`);
 
-  decisao = decidirAvisoDeCarteira({
-    donoId,
-    atendenteId,
-    tarefaAberta: (abertas ?? []).length > 0,
+  decision = decidirAvisoDeCarteira({
+    donoId: ownerId,
+    atendenteId: attendantId,
+    tarefaAberta: (open ?? []).length > 0,
   });
-  if (decisao !== "cria_tarefa") return resultado("skipped", decisao);
+  if (decision !== "cria_tarefa") return result("skipped", decision);
 
-  // O texto sai no idioma da ORGANIZAÇÃO, como no aviso de etapa: a tarefa é
-  // gravada como mostrada (`crm_tasks.title` não passa por `t()` em tela nenhuma).
+
+
   const { data: org } = await admin
     .from("organizations")
     .select("locale")
     .eq("id", row.organization_id)
     .maybeSingle();
-  const idioma: Idioma = normalizarIdioma((org as { locale?: string | null } | null)?.locale);
+  const language: Idioma = normalizarIdioma((org as { locale?: string | null } | null)?.locale);
 
-  const criada = await criarTarefaInterna(portaDaAplicacao(), {
+  const created = await criarTarefaInterna(portaDaAplicacao(), {
     organizationId: row.organization_id,
-    titulo: traduzir(TITULO_DO_AVISO, idioma),
+    titulo: traduzir(TITULO_DO_AVISO, language),
     venceEmDias: 0,
-    atribuirA: { usuario_id: donoId! },
+    atribuirA: { usuario_id: ownerId! },
     prioridade: "high",
     contactId,
     origem: "carteira:aviso",
   });
-  if (!criada.ok) {
-    return criada.codigo === "falha"
-      ? falhou(`task didn't go in: ${criada.erro ?? "sem detalhe"}`)
-      : resultado("skipped", `tarefa_${criada.codigo}`);
+  if (!created.ok) {
+    return created.codigo === "falha"
+      ? failed(`task didn't go in: ${created.erro ?? "sem detalhe"}`)
+      : result("skipped", `tarefa_${created.codigo}`);
   }
-  return resultado("ok", `tarefa_criada:${criada.tarefa_id}`);
+  return result("ok", `tarefa_criada:${created.tarefa_id}`);
 }
 
 export const avisoAoDonoDaCarteira: EventHandler = {
   key: CARTEIRA_AVISO_KEY,
-  // Escrita interna: roda com a organização parada (o cliente já falou, a
-  // equipe precisa de saber — mesma classificação do aviso de etapa).
+
+
   naOrgParada: "roda",
   events: ["message.received"],
   handle,

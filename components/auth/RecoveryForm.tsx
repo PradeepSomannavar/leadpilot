@@ -18,13 +18,12 @@ export function RecoveryForm({ next }: RecoveryFormProps) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const { pendente: isPending, semResposta, enviar } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    // Quem normaliza (espaços, hífen, minúsculas) é o servidor, com a mesma regra da gravação.
-    void enviar(() => submitRecoveryCode({ email, code }, next), (res) => {
+    void send(() => submitRecoveryCode({ email, code }, next), (res) => {
       if (!res) return; // server-side redirect on success
       if (res.error === "service_unavailable") {
         setError(t("Recovery service unavailable. Contact the administrator."));
@@ -74,7 +73,7 @@ export function RecoveryForm({ next }: RecoveryFormProps) {
           {error}
         </div>
       )}
-      {semResposta && <AvisoSemResposta />}
+      {withoutResponse && <AvisoSemResposta />}
 
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? t("Validating…") : t("Recover access")}

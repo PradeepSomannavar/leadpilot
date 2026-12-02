@@ -1,7 +1,4 @@
-/**
- * Adapter fino que pluga `aplicaGatilhoDeLead` no dispatcher do `event_log`.
- * A decisão fica em `gatilho-lead.ts`; aqui só a ligação com o client real.
- */
+
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { avisarSequenciaParada } from "@/lib/automation/parada-no-assistido";
@@ -43,7 +40,7 @@ export const followupGatilhoLeadHandler: EventHandler = {
           `armados=${summary.pointers_armados} enrolled=${summary.enrolled} ` +
           `origem_obsoleta=${summary.skipped_stale_origin ?? 0} ja_vivo=${summary.skipped_existing} gate=${summary.pointers_barrados_pelo_gate} ` +
           `parado_no_assistido=${summary.parados_no_assistido ?? 0} sem_contato=${summary.sem_contato} planilha=${summary.vindos_de_planilha} ` +
-          // #4587: o negócio barrado pelo filtro de funil/etiqueta não some calado.
+
           `fora_do_filtro=${summary.fora_do_filtro ?? 0}`,
       };
     } catch (err) {

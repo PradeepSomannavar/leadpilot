@@ -7,86 +7,86 @@ import {
   terminalizarApresentacaoNoTurno,
 } from "./terminalidade-de-apresentacao";
 
-function executar(tools: ReturnType<typeof terminalizarApresentacaoNoTurno>, name: string) {
+function executeLocal(tools: ReturnType<typeof terminalizarApresentacaoNoTurno>, name: string) {
   const execute = tools[name]?.execute;
   if (!execute) throw new Error(`missing_execute_${name}`);
   return execute({} as never, { toolCallId: name, messages: [], context: {} });
 }
 
-describe("terminalidade da apresentação no passo do modelo", () => {
-  it("veto do gate devolve o turno ao modelo: o send_message seguinte sai", async () => {
-    const vetada = { ok: false, code: "catalog_presentation_vetoed", message: "responda normalmente" };
-    const enviar = vi.fn(async () => "enviado");
-    const ativada = vi.fn();
+describe("presentation termination within a model step", () => {
+  it("gate veto returns control to the model: the following send_message succeeds", async () => {
+    const vetoed = { ok: false, code: "catalog_presentation_vetoed", message: "responda normalmente" };
+    const sendLocal = vi.fn(async () => "enviado");
+    const activated = vi.fn();
     const tools = terminalizarApresentacaoNoTurno(
       {
-        present_catalog_items: tool({ inputSchema: z.object({}), execute: async () => vetada }),
-        send_message: tool({ inputSchema: z.object({}), execute: enviar }),
+        present_catalog_items: tool({ inputSchema: z.object({}), execute: async () => vetoed }),
+        send_message: tool({ inputSchema: z.object({}), execute: sendLocal }),
       },
       "present_catalog_items",
-      ativada,
+      activated,
       apresentacaoEncerraTurno,
     );
 
-    expect(await executar(tools, "present_catalog_items")).toEqual(vetada);
-    expect(await executar(tools, "send_message")).toBe("enviado");
-    expect(ativada).not.toHaveBeenCalled();
+    expect(await executeLocal(tools, "present_catalog_items")).toEqual(vetoed);
+    expect(await executeLocal(tools, "send_message")).toBe("enviado");
+    expect(activated).not.toHaveBeenCalled();
   });
 
-  it("aguarda uma tool anterior, ativa a apresentação e barra envios irmãos", async () => {
-    let liberar!: () => void;
-    const anterior = vi.fn(
+  it("waits for an earlier tool, activates the presentation and blocks sibling sends", async () => {
+    let release!: () => void;
+    const previous = vi.fn(
       () =>
         new Promise<string>((resolve) => {
-          liberar = () => resolve("anterior");
+          release = () => resolve("anterior");
         }),
     );
-    const apresentar = vi.fn(async () => "apresentado");
-    const enviar = vi.fn(async () => "enviado");
-    const ativada = vi.fn();
+    const present = vi.fn(async () => "apresentado");
+    const sendLocal = vi.fn(async () => "enviado");
+    const activated = vi.fn();
     const tools = terminalizarApresentacaoNoTurno(
       {
-        anterior: tool({ inputSchema: z.object({}), execute: anterior }),
-        present_catalog_items: tool({ inputSchema: z.object({}), execute: apresentar }),
-        send_message: tool({ inputSchema: z.object({}), execute: enviar }),
+        anterior: tool({ inputSchema: z.object({}), execute: previous }),
+        present_catalog_items: tool({ inputSchema: z.object({}), execute: present }),
+        send_message: tool({ inputSchema: z.object({}), execute: sendLocal }),
       },
       "present_catalog_items",
-      ativada,
+      activated,
     );
 
-    const first = executar(tools, "anterior");
-    const second = executar(tools, "present_catalog_items");
-    const third = executar(tools, "send_message");
-    await vi.waitFor(() => expect(anterior).toHaveBeenCalledOnce());
-    expect(apresentar).not.toHaveBeenCalled();
-    liberar();
+    const first = executeLocal(tools, "anterior");
+    const second = executeLocal(tools, "present_catalog_items");
+    const third = executeLocal(tools, "send_message");
+    await vi.waitFor(() => expect(previous).toHaveBeenCalledOnce());
+    expect(present).not.toHaveBeenCalled();
+    release();
     expect(await first).toBe("anterior");
     expect(await second).toBe("apresentado");
     expect(await third).toMatchObject({
       ok: false,
       error: { code: "catalog_presentation_terminal" },
     });
-    expect(ativada).toHaveBeenCalledOnce();
-    expect(enviar).not.toHaveBeenCalled();
+    expect(activated).toHaveBeenCalledOnce();
+    expect(sendLocal).not.toHaveBeenCalled();
   });
 
-  it("barra uma segunda apresentação e envio mesmo quando a primeira falha", async () => {
-    const apresentar = vi.fn(async (): Promise<string> => {
+  it("blocks a second presentation and send even when the first fails", async () => {
+    const present = vi.fn(async (): Promise<string> => {
       throw new Error("falha");
     });
-    const enviar = vi.fn(async () => "enviado");
+    const sendLocal = vi.fn(async () => "enviado");
     const tools = terminalizarApresentacaoNoTurno(
       {
-        present_catalog_items: tool({ inputSchema: z.object({}), execute: apresentar }),
-        send_message: tool({ inputSchema: z.object({}), execute: enviar }),
+        present_catalog_items: tool({ inputSchema: z.object({}), execute: present }),
+        send_message: tool({ inputSchema: z.object({}), execute: sendLocal }),
       },
       "present_catalog_items",
       () => undefined,
     );
 
-    const first = executar(tools, "present_catalog_items");
-    const duplicate = executar(tools, "present_catalog_items");
-    const send = executar(tools, "send_message");
+    const first = executeLocal(tools, "present_catalog_items");
+    const duplicate = executeLocal(tools, "present_catalog_items");
+    const send = executeLocal(tools, "send_message");
     await expect(first).rejects.toThrow("falha");
     expect(await duplicate).toMatchObject({
       ok: false,
@@ -96,7 +96,7 @@ describe("terminalidade da apresentação no passo do modelo", () => {
       ok: false,
       error: { code: "catalog_presentation_terminal" },
     });
-    expect(apresentar).toHaveBeenCalledOnce();
-    expect(enviar).not.toHaveBeenCalled();
+    expect(present).toHaveBeenCalledOnce();
+    expect(sendLocal).not.toHaveBeenCalled();
   });
 });

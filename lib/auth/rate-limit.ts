@@ -1,4 +1,4 @@
-/** Rate limit da superfície de autenticação (issue #64). */
+
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 
@@ -6,9 +6,9 @@ import { checkRateLimit, peekRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 
 export interface AuthRateLimits {
-  /** Tentativas por IP na janela. */
+
   ip: number;
-  /** Tentativas por identificador na janela (omita para não contar por ele). */
+
   id?: number;
   windowSec: number;
 }
@@ -18,7 +18,7 @@ function opaque(value: string): string {
   return createHash("sha256").update(value.trim().toLowerCase()).digest("hex").slice(0, 32);
 }
 
-/** `true` = barre a tentativa. */
+
 export async function authRateLimited(
   action: string,
   identifier: string | null,
@@ -45,21 +45,15 @@ export async function authRateLimited(
   return false;
 }
 
-/**
- * Limites por superfície. Números escolhidos para não estorvar uso humano
- * normal e ainda assim tirar o custo-zero do ataque …
- */
-/** Teto de produção por IP no login. Congelado por teste — ver `LOGIN_IP_DEFAULT` abaixo. */
+
+
 const LOGIN_IP_DEFAULT = 60;
 
-/**
- * O teto por IP do login é o ÚNICO limite configurável, e existe por um defeito
- * de ambiente, não de produto:
- */
+
 function loginIpLimit(): number {
-  const bruto = process.env.AUTH_RATE_LIMIT_LOGIN_IP;
-  if (bruto === undefined) return LOGIN_IP_DEFAULT;
-  const n = Number.parseInt(bruto, 10);
+  const raw = process.env.AUTH_RATE_LIMIT_LOGIN_IP;
+  if (raw === undefined) return LOGIN_IP_DEFAULT;
+  const n = Number.parseInt(raw, 10);
   return Number.isFinite(n) && n > 0 ? n : LOGIN_IP_DEFAULT;
 }
 
@@ -68,22 +62,22 @@ export const AUTH_LIMITS = {
   signup: { ip: 20, windowSec: 3600 },
   reset: { ip: 30, id: 3, windowSec: 3600 },
   invite_accept: { ip: 60, windowSec: 3600 },
-  // Recuperação do primeiro acesso: o teto mais apertado da lista, e de
-  // propósito.
+
+
   org_recovery: { ip: 5, id: 3, windowSec: 3600 },
   mfa: { ip: 30, id: 3, windowSec: 60 },
 } satisfies Record<string, AuthRateLimits>;
 
 export const __LOGIN_IP_DEFAULT_PARA_TESTE = LOGIN_IP_DEFAULT;
 
-/** Bloqueio por FALHA, para o login. */
+
 export async function contaBloqueadaPorFalhas(email: string, limits: AuthRateLimits): Promise<boolean> {
   if (limits.id === undefined) return false;
-  const atual = await peekRateLimit(`auth:login_fail:id:${opaque(email)}`, limits.windowSec);
-  return atual >= limits.id;
+  const current = await peekRateLimit(`auth:login_fail:id:${opaque(email)}`, limits.windowSec);
+  return current >= limits.id;
 }
 
-/** Registra uma senha errada no contador da conta. */
+
 export async function registrarFalhaDeLogin(email: string, limits: AuthRateLimits): Promise<void> {
   if (limits.id === undefined) return;
   await checkRateLimit(`auth:login_fail:id:${opaque(email)}`, limits.id, limits.windowSec);
@@ -94,9 +88,9 @@ export async function registrarFalhaDeLogin(email: string, limits: AuthRateLimit
  * (issue #1447).
  */
 export interface TokenFailureLimits {
-  /** Teto por origem, por janela. */
+
   ip: number;
-  /** Teto por valor apresentado, por janela. */
+
   token: number;
   windowSec: number;
 }
@@ -104,7 +98,7 @@ export interface TokenFailureLimits {
 export const TOKEN_FAILURE_LIMITS: TokenFailureLimits = { ip: 30, token: 5, windowSec: 300 };
 
 export interface FalhaDeTokenOpcoes {
-  /** `true` (default) = também debita o balde por origem: quem ADIVINHOU. */
+
   contaNoIp?: boolean;
 }
 
@@ -116,7 +110,7 @@ function tokenFailureValueKey(plaintext: string): string {
   return `api_token_fail:token:${opaque(plaintext)}`;
 }
 
-/** `true` = teto estourado, barre ANTES de resolver o token. */
+
 export async function tokenFailureLimited(
   plaintext: string | null,
   limits: TokenFailureLimits = TOKEN_FAILURE_LIMITS,
@@ -142,15 +136,15 @@ export async function tokenFailureLimited(
   }
 }
 
-/** Registra a tentativa que FALHOU. */
+
 export async function registrarFalhaDeToken(
   plaintext: string | null,
-  opcoes: FalhaDeTokenOpcoes = {},
+  options: FalhaDeTokenOpcoes = {},
   limits: TokenFailureLimits = TOKEN_FAILURE_LIMITS,
 ): Promise<void> {
-  const contaNoIp = opcoes.contaNoIp ?? true;
+  const accountOnIp = options.contaNoIp ?? true;
   try {
-    if (contaNoIp) {
+    if (accountOnIp) {
       const ip = ipDoCliente(await headers());
       if (ip !== null) {
         await checkRateLimit(tokenFailureIpKey(ip), limits.ip, limits.windowSec);
@@ -167,8 +161,8 @@ export async function registrarFalhaDeToken(
   }
 }
 
-/** Janela longa do segundo fator: só por usuário (o teto por IP é o da janela curta). */
-const MFA_DIARIO = { id: 15, windowSec: 86400 } as const;
+
+const DAILY_MFA = { id: 15, windowSec: 86400 } as const;
 
 /**
  * Bloqueio por FALHA no segundo fator (MFA/TOTP), contado no servidor e não
@@ -177,26 +171,26 @@ const MFA_DIARIO = { id: 15, windowSec: 86400 } as const;
 export async function mfaBloqueadoPorFalhas(
   userId: string,
   limits: AuthRateLimits = AUTH_LIMITS.mfa,
-  diario: { id: number; windowSec: number } = MFA_DIARIO,
+  daily: { id: number; windowSec: number } = DAILY_MFA,
 ): Promise<boolean> {
   const ip = ipDoCliente(await headers());
   if (ip !== null) {
-    const atualIp = await peekRateLimit(`auth:mfa_fail:ip:${opaque(ip)}`, limits.windowSec);
-    if (atualIp >= limits.ip) return true;
+    const currentIp = await peekRateLimit(`auth:mfa_fail:ip:${opaque(ip)}`, limits.windowSec);
+    if (currentIp >= limits.ip) return true;
   }
   if (limits.id !== undefined) {
-    const atualId = await peekRateLimit(`auth:mfa_fail:id:${opaque(userId)}`, limits.windowSec);
-    if (atualId >= limits.id) return true;
+    const currentId = await peekRateLimit(`auth:mfa_fail:id:${opaque(userId)}`, limits.windowSec);
+    if (currentId >= limits.id) return true;
   }
-  const atualDia = await peekRateLimit(`auth:mfa_fail_daily:id:${opaque(userId)}`, diario.windowSec);
-  return atualDia >= diario.id;
+  const currentDay = await peekRateLimit(`auth:mfa_fail_daily:id:${opaque(userId)}`, daily.windowSec);
+  return currentDay >= daily.id;
 }
 
 /** Registra uma tentativa de MFA/TOTP que falhou no contador do servidor. */
 export async function registrarFalhaDeMfa(
   userId: string,
   limits: AuthRateLimits = AUTH_LIMITS.mfa,
-  diario: { id: number; windowSec: number } = MFA_DIARIO,
+  daily: { id: number; windowSec: number } = DAILY_MFA,
 ): Promise<void> {
   const ip = ipDoCliente(await headers());
   if (ip !== null) {
@@ -205,5 +199,5 @@ export async function registrarFalhaDeMfa(
   if (limits.id !== undefined) {
     await checkRateLimit(`auth:mfa_fail:id:${opaque(userId)}`, limits.id, limits.windowSec);
   }
-  await checkRateLimit(`auth:mfa_fail_daily:id:${opaque(userId)}`, diario.id, diario.windowSec);
+  await checkRateLimit(`auth:mfa_fail_daily:id:${opaque(userId)}`, daily.id, daily.windowSec);
 }

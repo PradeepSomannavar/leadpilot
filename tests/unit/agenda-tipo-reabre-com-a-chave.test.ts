@@ -1,36 +1,36 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-const TIPO_GRAVADO = {
+const TYPE_RECORDED = {
   id: "tipo-1",
   name: "Meeting",
   levar_dados_do_negocio: true,
   buffer_before_minutes: 5,
 };
 
-/** Devolve de `linha` só o que o `select` pediu. */
-function projetar(colunas: string, linha: Record<string, unknown>) {
-  const pedidas = colunas.split(",").map((c) => c.trim());
-  return Object.fromEntries(Object.entries(linha).filter(([k]) => pedidas.includes(k)));
+
+function projetar(columns: string, row: Record<string, unknown>) {
+  const requests = columns.split(",").map((c) => c.trim());
+  return Object.fromEntries(Object.entries(row).filter(([k]) => requests.includes(k)));
 }
 
-function consulta(data: unknown) {
-  const resposta = { data, error: null };
+function query(date: unknown) {
+  const answer = { data: date, error: null };
   const elo = {
     eq: () => elo,
     is: () => elo,
     order: () => elo,
-    maybeSingle: () => Promise.resolve(resposta),
-    then: (ok: (r: typeof resposta) => unknown) => Promise.resolve(resposta).then(ok),
+    maybeSingle: () => Promise.resolve(answer),
+    then: (ok: (r: typeof answer) => unknown) => Promise.resolve(answer).then(ok),
   };
   return elo;
 }
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    from: (tabela: string) => ({
-      select: (colunas: string) =>
-        consulta(tabela === "calendar_event_types" ? [projetar(colunas, TIPO_GRAVADO)] : null),
+    from: (table: string) => ({
+      select: (columns: string) =>
+        query(table === "calendar_event_types" ? [projetar(columns, TYPE_RECORDED)] : null),
     }),
   }),
 }));
@@ -44,28 +44,28 @@ vi.mock("@/lib/agenda/rotulos-dos-responsaveis", () => ({
   rotulosDosResponsaveisDaAgenda: async () => new Map(),
 }));
 vi.mock("@/app/app/settings/tenant/agenda/_client", () => ({
-  TiposDeAgendamentoClient: function TiposDeAgendamentoClient() {
+  TiposDeAgendamentoClient: function TypesOfAppointmentClient() {
     return null;
   },
 }));
 
-function acharOFormulario(no: ReactNode): ReactElement<{ tiposIniciais: unknown[] }> | null {
-  for (const filho of Children.toArray(no)) {
-    if (!isValidElement<{ children?: ReactNode; tiposIniciais?: unknown[] }>(filho)) continue;
-    if (filho.props.tiposIniciais) return filho as ReactElement<{ tiposIniciais: unknown[] }>;
-    const dentro = acharOFormulario(filho.props.children);
-    if (dentro) return dentro;
+function findForm(inValue: ReactNode): ReactElement<{ tiposIniciais: unknown[] }> | null {
+  for (const child of Children.toArray(inValue)) {
+    if (!isValidElement<{ children?: ReactNode; tiposIniciais?: unknown[] }>(child)) continue;
+    if (child.props.tiposIniciais) return child as ReactElement<{ tiposIniciais: unknown[] }>;
+    const inside = findForm(child.props.children);
+    if (inside) return inside;
   }
   return null;
 }
 
-describe("#4006 · a tela do tipo reabre com o que está no banco", () => {
-  it("a chave ligada chega ligada ao formulário", async () => {
-    const { default: Pagina } = await import("@/app/app/settings/tenant/agenda/page");
+describe("#4006 · the type screen reopens with what is in the bank", () => {
+  it("the connected key arrives linked to the form", async () => {
+    const { default: Page } = await import("@/app/app/settings/tenant/agenda/page");
 
-    const formulario = acharOFormulario(await Pagina());
+    const form = findForm(await Page());
 
-    expect(formulario?.props.tiposIniciais).toEqual([
+    expect(form?.props.tiposIniciais).toEqual([
       expect.objectContaining({ id: "tipo-1", levar_dados_do_negocio: true }),
     ]);
   });

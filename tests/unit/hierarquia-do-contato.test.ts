@@ -3,25 +3,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolverHierarquiaDoContato } from "@/lib/plataformas-de-anuncio/hierarquia-do-contato";
 
-const { leitura, credencial } = vi.hoisted(() => ({
+const { leitura: reading, credencial: credential } = vi.hoisted(() => ({
   leitura: vi.fn(),
   credencial: vi.fn(),
 }));
 
 vi.mock("@/lib/plataformas-de-anuncio/meta/hierarquia-do-anuncio", () => ({
-  lerHierarquiaDoAnuncio: leitura,
+  lerHierarquiaDoAnuncio: reading,
 }));
 vi.mock("@/lib/plataformas-de-anuncio/credenciais-de-leitura", () => ({
-  lerCredencialDeLeitura: credencial,
+  lerCredencialDeLeitura: credential,
 }));
 
 const ORG = "org-1";
 const AD = "120210000000000";
 
-const HA_UM_DIA = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-const HA_UM_MES = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+const AGO_ONE_DAY = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+const AGO_ONE_MONTH = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-const LINHA = {
+const ROW = {
   ad_name: "Criativo 07",
   adset_id: "6123",
   adset_name: "Lookalike 1%",
@@ -29,46 +29,46 @@ const LINHA = {
   campaign_name: "Leads Setembro",
 };
 
-/** Um admin client falso: devolve a linha pedida e registra o upsert. */
-function adminFalso(linha: Record<string, unknown> | null) {
+
+function adminFalse(row: Record<string, unknown> | null) {
   const upserts: Record<string, unknown>[] = [];
-  const filtros: Record<string, unknown> = {};
-  const cadeia: Record<string, unknown> = {
-    select: () => cadeia,
-    eq: (coluna: string, valor: unknown) => {
-      filtros[coluna] = valor;
-      return cadeia;
+  const filters: Record<string, unknown> = {};
+  const chain: Record<string, unknown> = {
+    select: () => chain,
+    eq: (column: string, value: unknown) => {
+      filters[column] = value;
+      return chain;
     },
-    maybeSingle: async () => ({ data: linha, error: null }),
+    maybeSingle: async () => ({ data: row, error: null }),
   };
   const admin = {
     from: () => ({
-      ...cadeia,
-      upsert: async (linhaNova: Record<string, unknown>) => {
-        upserts.push(linhaNova);
+      ...chain,
+      upsert: async (rowNew: Record<string, unknown>) => {
+        upserts.push(rowNew);
         return { error: null };
       },
     }),
   } as unknown as SupabaseClient;
-  return { admin, upserts, filtros };
+  return { admin, upserts, filtros: filters };
 }
 
-const comToken = () =>
-  credencial.mockResolvedValue({ ok: true, credencial: { accessToken: "tok" } });
+const withToken = () =>
+  credential.mockResolvedValue({ ok: true, credencial: { accessToken: "tok" } });
 
 beforeEach(() => {
-  leitura.mockReset();
-  credencial.mockReset();
+  reading.mockReset();
+  credential.mockReset();
 });
 
-describe("quando NÃO se gasta cota", () => {
-  it("linha fresca no cache: a plataforma nem é chamada", async () => {
-    comToken();
-    const { admin } = adminFalso({ ...LINHA, fetched_at: HA_UM_DIA });
+describe("when quota is NOT spent", () => {
+  it("fresh line in cache: platform is not even called", async () => {
+    withToken();
+    const { admin } = adminFalse({ ...ROW, fetched_at: AGO_ONE_DAY });
 
     const r = await resolverHierarquiaDoContato(admin, ORG, AD);
 
-    expect(leitura).not.toHaveBeenCalled();
+    expect(reading).not.toHaveBeenCalled();
     expect(r).toEqual({
       adId: AD,
       adName: "Criativo 07",
@@ -79,19 +79,19 @@ describe("quando NÃO se gasta cota", () => {
     });
   });
 
-  it("sem conexão de leitura não há a quem perguntar", async () => {
-    credencial.mockResolvedValue({ ok: false, motivo: "sem_conexao" });
-    const { admin } = adminFalso(null);
+  it("without reading connection there is no one to ask", async () => {
+    credential.mockResolvedValue({ ok: false, motivo: "sem_conexao" });
+    const { admin } = adminFalse(null);
 
     expect(await resolverHierarquiaDoContato(admin, ORG, AD)).toBeNull();
-    expect(leitura).not.toHaveBeenCalled();
+    expect(reading).not.toHaveBeenCalled();
   });
 });
 
-describe("quando a linha venceu", () => {
-  it("repergunta e regrava, com a data nova", async () => {
-    comToken();
-    leitura.mockResolvedValue({
+describe("when the line won", () => {
+  it("ask again and rewrite, with the new date", async () => {
+    withToken();
+    reading.mockResolvedValue({
       ok: true,
       dados: {
         adId: AD,
@@ -102,7 +102,7 @@ describe("quando a linha venceu", () => {
         campaignName: "Leads Outubro",
       },
     });
-    const { admin, upserts } = adminFalso({ ...LINHA, fetched_at: HA_UM_MES });
+    const { admin, upserts } = adminFalse({ ...ROW, fetched_at: AGO_ONE_MONTH });
 
     const r = await resolverHierarquiaDoContato(admin, ORG, AD);
 
@@ -116,16 +116,16 @@ describe("quando a linha venceu", () => {
     });
   });
 
-  it("COTA devolve o nome velho, e NUNCA grava vazio", async () => {
-    // A distinção que sustenta a feature: 613 é espera, não ausência. Gravar um
-    // vazio aqui faria a ficha mentir para sempre sobre um anúncio no ar.
-    comToken();
-    leitura.mockResolvedValue({
+  it("COTA returns the old name, and NEVER records empty", async () => {
+
+
+    withToken();
+    reading.mockResolvedValue({
       ok: false,
       falha: "limite_de_chamadas",
       detalhe: "rate limit",
     });
-    const { admin, upserts } = adminFalso({ ...LINHA, fetched_at: HA_UM_MES });
+    const { admin, upserts } = adminFalse({ ...ROW, fetched_at: AGO_ONE_MONTH });
 
     const r = await resolverHierarquiaDoContato(admin, ORG, AD);
 
@@ -133,20 +133,20 @@ describe("quando a linha venceu", () => {
     expect(upserts).toHaveLength(0);
   });
 
-  it("token inválido também devolve o velho, sem apagar nada", async () => {
-    comToken();
-    leitura.mockResolvedValue({ ok: false, falha: "token_invalido", detalhe: "x" });
-    const { admin, upserts } = adminFalso({ ...LINHA, fetched_at: HA_UM_MES });
+  it("invalid token also returns the old one, without deleting anything", async () => {
+    withToken();
+    reading.mockResolvedValue({ ok: false, falha: "token_invalido", detalhe: "x" });
+    const { admin, upserts } = adminFalse({ ...ROW, fetched_at: AGO_ONE_MONTH });
 
     expect((await resolverHierarquiaDoContato(admin, ORG, AD))?.adName).toBe("Criativo 07");
     expect(upserts).toHaveLength(0);
   });
 });
 
-describe("quando não há nada guardado", () => {
-  it("resolve, grava e devolve", async () => {
-    comToken();
-    leitura.mockResolvedValue({
+describe("when there is nothing saved", () => {
+  it("resolve, record and return", async () => {
+    withToken();
+    reading.mockResolvedValue({
       ok: true,
       dados: {
         adId: AD,
@@ -157,19 +157,19 @@ describe("quando não há nada guardado", () => {
         campaignName: "Leads Setembro",
       },
     });
-    const { admin, upserts, filtros } = adminFalso(null);
+    const { admin, upserts, filtros: filters } = adminFalse(null);
 
     const r = await resolverHierarquiaDoContato(admin, ORG, AD);
 
     expect(r?.campaignName).toBe("Leads Setembro");
     expect(upserts).toHaveLength(1);
-    expect(filtros.organization_id).toBe(ORG);
+    expect(filters.organization_id).toBe(ORG);
   });
 
-  it("falha de rede devolve null em vez de derrubar a ficha", async () => {
-    comToken();
-    leitura.mockResolvedValue({ ok: false, falha: "transitorio", detalhe: "ECONNRESET" });
-    const { admin } = adminFalso(null);
+  it("network failure returns null instead of dropping the token", async () => {
+    withToken();
+    reading.mockResolvedValue({ ok: false, falha: "transitorio", detalhe: "ECONNRESET" });
+    const { admin } = adminFalse(null);
 
     expect(await resolverHierarquiaDoContato(admin, ORG, AD)).toBeNull();
   });

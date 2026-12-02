@@ -1,54 +1,54 @@
-# Idade da última conferência na tela de atualização
+# Age of last conference on update screen
 
-A informação de versão vem do último heartbeat gravado em `system_version`.
-Mais de 30 minutos sem nova informação torna esse retrato antigo. A resposta
-do dono em `GET /api/v1/system/version` leva `agent_stale` e
-`agent_last_seen_at`; o limite de 24 horas de `agent_online` permanece separado.
-No instante exato dos 30 minutos o retrato ainda é recente; um milissegundo
-depois passa a antigo.
+The version information comes from the last heartbeat recorded at `system_version`.
+More than 30 minutes without new information makes this portrait old. The answer
+from the owner at `GET /api/v1/system/version` takes `agent_stale` and
+`agent_last_seen_at`; the 24 hour limit of `agent_online` remains separate.
+At exactly 30 minutes the portrait is still recent; one millisecond
+then it becomes old.
 
-Quando esse retrato não anuncia atualização, o painel informa a hora da última
-conferência e orienta verificar a conexão do servidor. Esse estado intermediário
-não acrescenta comando manual. O ramo existente de agente offline continua
-oferecendo esse caminho. Uma versão nova já anunciada continua com o botão
-«Atualizar agora», mesmo quando o retrato ficou antigo.
+When this portrait does not announce an update, the panel informs the time of the last
+conference and guides check the server connection. This intermediate state
+does not add manual control. The existing offline agent branch continues
+offering this path. A new version already announced continues with the button
+«Update now», even when the portrait has become old.
 
-## Prova preparada
+## Test prepared
 
-O caso «retrato antigo informa a última conferência sem antecipar o comando
-manual», em `tests/e2e/system-update.spec.ts`, usa o dono sintético existente,
-login com MFA e heartbeat pelo endpoint real. Só a idade da linha sintética é
-preparada diretamente no banco local da suíte; a rota de leitura, o hook e o
-painel não recebem mocks. O caso confere quatro estados:
+The case «old portrait informs the last conference without anticipating the command
+manual", in `tests/e2e/system-update.spec.ts`, uses the existing synthetic owner,
+login with MFA and heartbeat via real endpoint. Only the age of the synthetic line is
+prepared directly at the suite's local bank; the read route, the hook and the
+panel do not receive mocks. The case confers four states:
 
-1. Heartbeat recente permite afirmar que a versão é a mais recente.
-2. Retrato de 31 minutos mostra a última conferência e orientação de conexão,
-   sem comando manual nem afirmação de que está em dia.
-3. Retrato de 31 minutos com versão nova anunciada mantém «Atualizar agora».
-4. Agente sem notícia há 25 horas mantém o aviso existente e o comando manual.
+1. Heartbeat recent allows you to confirm that the version is the most recent.
+2. 31-minute portrait shows the last conference and connection orientation,
+   without manual control or confirmation that it is up to date.
+3. 31-minute portrait with new version announced keeps «Update now».
+4. Agent with no news for 25 hours maintains the existing warning and manual command.
 
-Screenshots dos estados antigo e offline são gravadas em
-`evidence/retrato-host-3504/` e anexadas ao resultado do teste. Os arquivos novos
-desse diretório entram na coleta existente do CI também quando o caso passa.
-A fixture restaura um heartbeat recente no `finally`, inclusive quando alguma
-asserção falha. A fronteira exata de 30 minutos e a de 24 horas são medidas no
-teste unitário da rota, com relógio controlado.
+Screenshots of old and offline states are written to
+`evidence/retrato-host-3504/` and attached to the test result. The new files
+from this directory also enter the existing CI collection when the case passes.
+The fixture restores a recent heartbeat to `finally`, even when something
+assertion fails. The exact 30-minute boundary and the 24-hour boundary are measured in
+Unit test of the route, with controlled clock.
 
-**Estado:** prova de tela preparada; ainda sem execução deste caso no CI.
-Os testes dirigidos de componente e rota não são prova de UX. O E2E prepara o
-silêncio do host e não exercita o cron, DNS nem o bash do agente numa VPS.
+**Condition:** screen proof prepared; still no execution of this case in the IC.
+Targeted component and route testing is not proof of UX. E2E prepares the
+host silence and does not use cron, DNS or agent bash on a VPS.
 
-## Integração
+## Integration
 
-Destino: núcleo. A atualização da instalação é operação comum mesmo sem
-extensões ativas. O fluxo existente alimenta o painel a partir de
-`system_version` e volta a lê-lo a cada cinco segundos enquanto a tela está
-aberta; uma batida nova encerra o aviso. A leitura não cria mutação nem nova
-atividade de auditoria. A porta e a identidade do dono continuam as existentes.
-O retorno desta correção é o próximo heartbeat, consumido pela mesma rota e
-pelo painel; não há aprendizado automático nem configuração nova. O mapa
-`docs/architecture/atualizacao-self-service.architecture.json` registra a idade
-na ligação já existente entre o banco, a rota e a tela.
+Destino: core. Updating the installation is a common operation even without
+active extensions. The existing flow feeds the panel from
+`system_version` and reads it again every five seconds while the screen is
+open; a new beat ends the warning. Reading does not create mutations or new ones
+audit activity. The door and the owner's identity remain the same.
+The return of this correction is the next heartbeat, consumed by the same route and
+through the panel; there is no automatic learning or new configuration. The map
+`docs/architecture/atualizacao-self-service.architecture.json` records age
+on the existing connection between the bank, the route and the screen.
 
-Implementação original de @webtecnica no PR #3504, preservada na ancestralidade
-da adaptação.
+Original implementation of @webtecnica in PR #3504, preserved in ancestry
+of adaptation.

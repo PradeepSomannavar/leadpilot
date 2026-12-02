@@ -7,38 +7,38 @@ vi.mock("@/app/api/v1/leads/_handler", async (original) => ({
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: vi.fn().mockResolvedValue(undefined) }));
 
 const { updateLeadHandler } = await import("@/app/api/v1/leads/_handler");
-const { pickToolsFromMcp, leadIdDoContatoDoTurno } = await import("@/lib/ai/runtime/tools");
+const { pickToolsFromMcp, leadIdDoContatoDoTurno: leadIdContactShift } = await import("@/lib/ai/runtime/tools");
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const NEGOCIO = "33333333-3333-4333-8333-333333333333";
-const OUTRO = "55555555-5555-4555-8555-555555555555";
-const FUNIL = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const DEAL = "33333333-3333-4333-8333-333333333333";
+const OTHER = "55555555-5555-4555-8555-555555555555";
+const PIPELINE = "44444444-4444-4444-8444-444444444444";
 
-const negocio = (id: string, status = "open", lastActivityAt = "2026-09-24T02:38:00.000Z") => ({
-  id, organization_id: ORG, pipeline_id: FUNIL, status,
+const deal = (id: string, status = "open", lastActivityAt = "2026-09-24T02:38:00.000Z") => ({
+  id, organization_id: ORG, pipeline_id: PIPELINE, status,
   last_activity_at: lastActivityAt, created_at: "2026-09-24T02:18:00.000Z",
 });
 
-/** Responde as duas perguntas que a ponte faz a `crm_leads`: por contato e por id. */
-function banco(negociosDoContato: ReturnType<typeof negocio>[], opts: { erro?: boolean } = {}) {
-  const consultas: string[] = [];
+
+function database(dealsContact: ReturnType<typeof deal>[], opts: { erro?: boolean } = {}) {
+  const queries: string[] = [];
   return {
-    consultas,
+    consultas: queries,
     supabase: {
-      from(tabela: string) {
-        const filtros: Record<string, unknown> = {};
+      from(table: string) {
+        const filters: Record<string, unknown> = {};
         const q = {
           select: () => q,
-          eq: (coluna: string, valor: unknown) => { filtros[coluna] = valor; return q; },
+          eq: (column: string, value: unknown) => { filters[column] = value; return q; },
           maybeSingle: async () => {
-            consultas.push(`${tabela}:id`);
-            const achado = negociosDoContato.find((n) => n.id === filtros.id);
-            return { data: achado ? { pipeline_id: achado.pipeline_id } : null, error: null };
+            queries.push(`${table}:id`);
+            const find = dealsContact.find((n) => n.id === filters.id);
+            return { data: find ? { pipeline_id: find.pipeline_id } : null, error: null };
           },
           then: (ok: (r: unknown) => unknown) => {
-            consultas.push(`${tabela}:contato`);
-            return ok(opts.erro ? { data: null, error: { message: "timeout" } } : { data: negociosDoContato, error: null });
+            queries.push(`${table}:contato`);
+            return ok(opts.erro ? { data: null, error: { message: "timeout" } } : { data: dealsContact, error: null });
           },
         };
         return q;
@@ -47,68 +47,68 @@ function banco(negociosDoContato: ReturnType<typeof negocio>[], opts: { erro?: b
   };
 }
 
-function montar(supabase: unknown, contatoDoTurno?: string) {
-  const ator = { type: "ai_agent", id: "ag-1", role: "ai_operator" };
+function build(supabase: unknown, contactShift?: string) {
+  const actor = { type: "ai_agent", id: "ag-1", role: "ai_operator" };
   return pickToolsFromMcp({
     toolIds: ["crm_update_lead"],
-    auth: { organizationId: ORG, role: "ai_operator", scopes: ["mcp:read", "mcp:write"], actor: ator, apiTokenId: "tok-1" },
-    ctx: { organizationId: ORG, role: "ai_operator", actor: ator, apiTokenId: "tok-1", requestId: "req-1", supabase },
+    auth: { organizationId: ORG, role: "ai_operator", scopes: ["mcp:read", "mcp:write"], actor: actor, apiTokenId: "tok-1" },
+    ctx: { organizationId: ORG, role: "ai_operator", actor: actor, apiTokenId: "tok-1", requestId: "req-1", supabase },
     supabase,
-    pipelineIds: [FUNIL],
+    pipelineIds: [PIPELINE],
     handoffToolEnabled: false,
     handoffSignal: { triggered: false },
-    ...(contatoDoTurno ? { contatoDoTurno } : {}),
+    ...(contactShift ? { contatoDoTurno: contactShift } : {}),
   } as never);
 }
 
-async function executar(supabase: unknown, contatoDoTurno: string | undefined, leadId: string) {
-  const ferramenta = montar(supabase, contatoDoTurno).crm_update_lead!;
-  return ferramenta.execute!({ lead_id: leadId, value_cents: 12_500_000 }, { toolCallId: "c1", messages: [] } as never);
+async function run(supabase: unknown, contactShift: string | undefined, leadId: string) {
+  const tool = build(supabase, contactShift).crm_update_lead!;
+  return tool.execute!({ lead_id: leadId, value_cents: 12_500_000 }, { toolCallId: "c1", messages: [] } as never);
 }
 
 beforeEach(() => {
-  vi.mocked(updateLeadHandler).mockReset().mockResolvedValue({ id: NEGOCIO } as never);
+  vi.mocked(updateLeadHandler).mockReset().mockResolvedValue({ id: DEAL } as never);
 });
 
-describe("a ponte traduz o contato do turno para o negócio aberto", () => {
-  it("id do contato do turno chega ao handler como o id do NEGÓCIO", async () => {
-    const { supabase } = banco([negocio(NEGOCIO)]);
-    await executar(supabase, CONTATO, CONTATO);
-    expect(vi.mocked(updateLeadHandler).mock.calls[0]![2]).toBe(NEGOCIO);
+describe("the bridge translates shift contact to open business", () => {
+  it("shift contact id reaches the handler as the BUSINESS id", async () => {
+    const { supabase } = database([deal(DEAL)]);
+    await run(supabase, CONTACT, CONTACT);
+    expect(vi.mocked(updateLeadHandler).mock.calls[0]![2]).toBe(DEAL);
   });
 
-  it("id de negócio DESTE contato passa intacto, conferido pelo contato", async () => {
-    const b = banco([negocio(NEGOCIO)]);
-    await executar(b.supabase, CONTATO, NEGOCIO);
-    expect(vi.mocked(updateLeadHandler).mock.calls[0]![2]).toBe(NEGOCIO);
+  it("business ID OF THIS contact passes intact, checked by the contact", async () => {
+    const b = database([deal(DEAL)]);
+    await run(b.supabase, CONTACT, DEAL);
+    expect(vi.mocked(updateLeadHandler).mock.calls[0]![2]).toBe(DEAL);
     expect(b.consultas).toContain("crm_leads:contato");
   });
 
-  it("sem contato do turno (chamada de fora do motor), nada é traduzido", async () => {
-    expect(await leadIdDoContatoDoTurno({} as never, ORG, undefined, CONTATO)).toBeNull();
+  it("no shift contact (call from outside the engine), nothing is translated", async () => {
+    expect(await leadIdContactShift({} as never, ORG, undefined, CONTACT)).toBeNull();
   });
 });
 
-describe("quando a tradução não é dela, devolve o id como veio", () => {
-  it("dois negócios abertos: a escolha não é do runtime", async () => {
-    const { supabase } = banco([negocio(NEGOCIO), negocio(OUTRO)]);
-    expect(await leadIdDoContatoDoTurno(supabase as never, ORG, CONTATO, CONTATO)).toBeNull();
+describe("when the translation is not hers, return the id as it came", () => {
+  it("two open businesses: the choice is not up to the runtime", async () => {
+    const { supabase } = database([deal(DEAL), deal(OTHER)]);
+    expect(await leadIdContactShift(supabase as never, ORG, CONTACT, CONTACT)).toBeNull();
   });
 
-  // Sem empate, `resolveActiveLeadForContact` escolhe o mais recente (OUTRO).
-  // A tradução não pode escolher: a escrita cairia num cartão por palpite.
-  it("dois negócios abertos com atividades diferentes: também não escolhe o mais recente", async () => {
-    const { supabase } = banco([negocio(NEGOCIO), negocio(OUTRO, "open", "2026-09-24T02:39:00.000Z")]);
-    expect(await leadIdDoContatoDoTurno(supabase as never, ORG, CONTATO, CONTATO)).toBeNull();
+
+
+  it("two open businesses with different activities: don't choose the most recent one either", async () => {
+    const { supabase } = database([deal(DEAL), deal(OTHER, "open", "2026-09-24T02:39:00.000Z")]);
+    expect(await leadIdContactShift(supabase as never, ORG, CONTACT, CONTACT)).toBeNull();
   });
 
-  it("falha de leitura não vira palpite", async () => {
-    const { supabase } = banco([negocio(NEGOCIO)], { erro: true });
-    expect(await leadIdDoContatoDoTurno(supabase as never, ORG, CONTATO, CONTATO)).toBeNull();
+  it("reading failure does not become a guess", async () => {
+    const { supabase } = database([deal(DEAL)], { erro: true });
+    expect(await leadIdContactShift(supabase as never, ORG, CONTACT, CONTACT)).toBeNull();
   });
 
-  it("contato sem negócio aberto: nada a traduzir", async () => {
-    const { supabase } = banco([negocio(NEGOCIO, "won")]);
-    expect(await leadIdDoContatoDoTurno(supabase as never, ORG, CONTATO, CONTATO)).toBeNull();
+  it("contact without open business: nothing to translate", async () => {
+    const { supabase } = database([deal(DEAL, "won")]);
+    expect(await leadIdContactShift(supabase as never, ORG, CONTACT, CONTACT)).toBeNull();
   });
 });

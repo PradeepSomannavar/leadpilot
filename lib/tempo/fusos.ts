@@ -1,6 +1,4 @@
-/** Os fusos horários que a tela oferece — e a checagem de que o fuso EXISTE. */
 
-/** Fusos oferecidos, agrupados pelo que este público usa. */
 export const FUSOS_OFERECIDOS: { codigo: string; rotulo: string }[] = [
   { codigo: "America/Asuncion", rotulo: "Asunción (Paraguay)" },
   { codigo: "America/Argentina/Buenos_Aires", rotulo: "Buenos Aires (Argentina)" },
@@ -16,14 +14,8 @@ export const FUSOS_OFERECIDOS: { codigo: string; rotulo: string }[] = [
   { codigo: "America/Belem", rotulo: "Belém (Brazil)" },
   { codigo: "America/Recife", rotulo: "Recife (Brazil)" },
   { codigo: "America/Fortaleza", rotulo: "Fortaleza (Brazil)" },
-  // Fora da América do Sul, e de propósito: quem instala em Angola fala
-  // português e usava a lista inteira errada.
   { codigo: "Africa/Luanda", rotulo: "Luanda (Angola)" },
-  // Mesmo motivo, em Portugal: sem Lisboa, quem opera lá ficava entre um fuso
-  // do Brasil e UTC — e UTC erra uma hora no verão europeu.
   { codigo: "Europe/Lisbon", rotulo: "Lisbon (Portugal)" },
-  // O onboarding já oferecia estes (`FUSOS_DO_ONBOARDING`, abaixo) e esta lista
-  // não:
   { codigo: "America/Cuiaba", rotulo: "Cuiabá (Brazil)" },
   { codigo: "America/Rio_Branco", rotulo: "Rio Branco (Brazil)" },
   { codigo: "Europe/Madrid", rotulo: "Madrid (Spain)" },
@@ -33,10 +25,6 @@ export const FUSOS_OFERECIDOS: { codigo: string; rotulo: string }[] = [
   { codigo: "UTC", rotulo: "UTC" },
 ];
 
-/**
- * Os fusos do primeiro acesso (`app/onboarding/welcome/_form.tsx`), escritos
- * como a pessoa reconhece — a cidade e a região, não o identificador.
- */
 export const FUSOS_DO_ONBOARDING: { id: string; cidade: string }[] = [
   { id: "America/Sao_Paulo", cidade: "São Paulo, Rio, Brasília, South and Southeast" },
   { id: "America/Recife", cidade: "Recife, Salvador, Fortaleza, and Northeast" },
@@ -44,8 +32,6 @@ export const FUSOS_DO_ONBOARDING: { id: string; cidade: string }[] = [
   { id: "America/Manaus", cidade: "Manaus and Amazonas" },
   { id: "America/Cuiaba", cidade: "Cuiabá and Mato Grosso" },
   { id: "America/Rio_Branco", cidade: "Rio Branco and Acre" },
-  // A América hispânica, porque a empresa nasce no fuso de quem se cadastra
-  // (`lib/auth/perfil-da-empresa-nova.ts`):
   { id: "America/Asuncion", cidade: "Asunción" },
   { id: "America/Argentina/Buenos_Aires", cidade: "Buenos Aires" },
   { id: "America/Montevideo", cidade: "Montevideo" },
@@ -63,10 +49,8 @@ export const FUSOS_DO_ONBOARDING: { id: string; cidade: string }[] = [
   { id: "UTC", cidade: "Other (universal time)" },
 ];
 
-/** O fuso de quem ainda não escolheu — e o mesmo valor das outras duas pontas: */
 export const FUSO_PADRAO = "America/Sao_Paulo";
 
-/** O runtime consegue usar este fuso? */
 export function fusoValido(tz: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: tz }).format(new Date());
@@ -76,29 +60,20 @@ export function fusoValido(tz: string): boolean {
   }
 }
 
-/** O primeiro fuso utilizável da lista — e `FUSO_PADRAO` quando nenhum serve. */
-export function fusoUtilizavel(...candidatos: (string | null | undefined)[]): string {
-  for (const bruto of candidatos) {
-    const tz = bruto?.trim() ?? "";
+export function fusoUtilizavel(...candidates: (string | null | undefined)[]): string {
+  for (const raw of candidates) {
+    const tz = raw?.trim() ?? "";
     if (tz !== "" && fusoValido(tz)) return tz;
   }
   return FUSO_PADRAO;
 }
 
-/**
- * O fuso INICIAL de um formulário que só oferece `FUSOS_OFERECIDOS` (um
- * <select>): o da organização, se estiver entre as opções; senão `FUSO_PADRAO`.
- */
 export function fusoOferecidoOuPadrao(tz: string | null | undefined): string {
-  const candidato = tz?.trim() ?? "";
-  return FUSOS_OFERECIDOS.some((f) => f.codigo === candidato) ? candidato : FUSO_PADRAO;
+  const candidate = tz?.trim() ?? "";
+  return FUSOS_OFERECIDOS.some((f) => f.codigo === candidate) ? candidate : FUSO_PADRAO;
 }
 
-/**
- * O fuso dito como gente fala, para a tela: "Manaus" de `America/Manaus`,
- * "Buenos Aires" de `America/Argentina/Buenos_Aires`.
- */
 export function cidadeDoFuso(timezone: string): string {
-  const ultimo = timezone.split("/").at(-1) ?? timezone;
-  return ultimo.replace(/_/g, " ");
+  const last = timezone.split("/").at(-1) ?? timezone;
+  return last.replace(/_/g, " ");
 }

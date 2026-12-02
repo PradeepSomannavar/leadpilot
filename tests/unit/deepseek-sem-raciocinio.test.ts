@@ -8,10 +8,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A rota que o SDK percorre: é ela que lê `reasoning.effort`, não `thinking`. */
-const ROTA_RESPONSES_DEEPSEEK = "https://api.deepseek.com/responses";
 
-function interceptarSaida(): { urls: string[]; corpos: Array<Record<string, unknown>> } {
+const ROUTE_RESPONSES_DEEPSEEK = "https://api.deepseek.com/responses";
+
+function interceptarOutput(): { urls: string[]; corpos: Array<Record<string, unknown>> } {
   const urls: string[] = [];
   const corpos: Array<Record<string, unknown>> = [];
   vi.stubGlobal(
@@ -31,112 +31,112 @@ function interceptarSaida(): { urls: string[]; corpos: Array<Record<string, unkn
   return { urls, corpos };
 }
 
-async function disparar(model: LanguageModel): Promise<void> {
+async function trigger(model: LanguageModel): Promise<void> {
   await generateText({ model, prompt: "oi", maxRetries: 0 }).catch(() => {});
 }
 
-describe("a rota que o SDK percorre (o porquê do campo)", () => {
-  it("deepseek vai para a Responses API — é o que exige reasoning.effort", async () => {
-    const { urls } = interceptarSaida();
-    const modelo = createDefaultRegistry({ deepseekThinking: "disabled" })["deepseek"]!(
+describe("the route that the SDK takes (why the field)", () => {
+  it("deepseek goes to the Responses API — that's what reasoning.effort requires", async () => {
+    const { urls } = interceptarOutput();
+    const template = createDefaultRegistry({ deepseekThinking: "disabled" })["deepseek"]!(
       "sk-de-teste",
       "deepseek-flash",
     );
-    await disparar(modelo);
-    expect(urls[0]).toBe(ROTA_RESPONSES_DEEPSEEK);
+    await trigger(template);
+    expect(urls[0]).toBe(ROUTE_RESPONSES_DEEPSEEK);
   });
 });
 
-describe("knob ligado: o corpo da DeepSeek desliga o raciocínio", () => {
-  it("manda thinking.type=disabled (a grafia verificada na API)", async () => {
-    const { corpos } = interceptarSaida();
-    const modelo = createDefaultRegistry({ deepseekThinking: "disabled" })["deepseek"]!(
+describe("knob on: the DeepSeek body turns off reasoning", () => {
+  it("send thinking.type=disabled (the spelling checked in the API)", async () => {
+    const { corpos } = interceptarOutput();
+    const template = createDefaultRegistry({ deepseekThinking: "disabled" })["deepseek"]!(
       "sk-de-teste",
       "deepseek-flash",
     );
-    await disparar(modelo);
+    await trigger(template);
     expect(corpos[0]?.["thinking"]).toEqual({ type: "disabled" });
   });
 
-  it("manda reasoning.effort=none (a grafia que a rota /responses lê)", async () => {
-    const { corpos } = interceptarSaida();
-    const modelo = createDefaultRegistry({ deepseekThinking: "disabled" })["deepseek"]!(
+  it("send reasoning.effort=none (the spelling that the /responses route reads)", async () => {
+    const { corpos } = interceptarOutput();
+    const template = createDefaultRegistry({ deepseekThinking: "disabled" })["deepseek"]!(
       "sk-de-teste",
       "deepseek-flash",
     );
-    await disparar(modelo);
+    await trigger(template);
     expect(corpos[0]?.["reasoning"]).toEqual({ effort: "none" });
   });
 
-  it("preserva o resto do corpo — não é um request novo, é o mesmo com o campo a mais", async () => {
-    const { corpos } = interceptarSaida();
-    const modelo = createDefaultRegistry({ deepseekThinking: "disabled" })["deepseek"]!(
+  it("preserves the rest of the body — it's not a new request, it's the same one with the extra field", async () => {
+    const { corpos } = interceptarOutput();
+    const template = createDefaultRegistry({ deepseekThinking: "disabled" })["deepseek"]!(
       "sk-de-teste",
       "deepseek-flash",
     );
-    await disparar(modelo);
+    await trigger(template);
     expect(corpos[0]?.["model"]).toBe("deepseek-flash");
     expect(corpos[0]?.["input"]).toBeDefined();
   });
 });
 
-describe("default preservado: quem manda no raciocínio é o provedor", () => {
-  it("sem o knob, o corpo da DeepSeek não carrega thinking nem reasoning", async () => {
-    const { corpos } = interceptarSaida();
-    const modelo = createDefaultRegistry()["deepseek"]!("sk-de-teste", "deepseek-flash");
-    await disparar(modelo);
+describe("default preserved: the provider is in charge of the reasoning", () => {
+  it("Without the knob, the DeepSeek body does not carry thinking or reasoning", async () => {
+    const { corpos } = interceptarOutput();
+    const template = createDefaultRegistry()["deepseek"]!("sk-de-teste", "deepseek-flash");
+    await trigger(template);
     expect(corpos[0]?.["thinking"]).toBeUndefined();
     expect(corpos[0]?.["reasoning"]).toBeUndefined();
   });
 
-  it("knob em 'provider' tem o mesmo efeito de não configurar", async () => {
-    const { corpos } = interceptarSaida();
-    const modelo = createDefaultRegistry({ deepseekThinking: "provider" })["deepseek"]!(
+  it("knob on 'provider' has the same effect as not configuring", async () => {
+    const { corpos } = interceptarOutput();
+    const template = createDefaultRegistry({ deepseekThinking: "provider" })["deepseek"]!(
       "sk-de-teste",
       "deepseek-flash",
     );
-    await disparar(modelo);
+    await trigger(template);
     expect(corpos[0]?.["thinking"]).toBeUndefined();
     expect(corpos[0]?.["reasoning"]).toBeUndefined();
   });
 });
 
-describe("outros provedores intactos — o campo é só da DeepSeek", () => {
-  it("mesmo com o knob ligado, a OpenAI não recebe thinking nem reasoning", async () => {
-    const { corpos } = interceptarSaida();
-    const modelo = createDefaultRegistry({ deepseekThinking: "disabled" })["openai"]!(
+describe("other providers intact — the field is DeepSeek's alone", () => {
+  it("Even with the knob turned on, OpenAI does not receive thinking or reasoning", async () => {
+    const { corpos } = interceptarOutput();
+    const template = createDefaultRegistry({ deepseekThinking: "disabled" })["openai"]!(
       "sk-de-teste",
       "gpt-4o",
     );
-    await disparar(modelo);
+    await trigger(template);
     expect(corpos[0]?.["thinking"]).toBeUndefined();
     expect(corpos[0]?.["reasoning"]).toBeUndefined();
   });
 
-  it("mesmo com o knob ligado, a Anthropic não recebe o campo", async () => {
-    const { corpos } = interceptarSaida();
-    const modelo = createDefaultRegistry({ deepseekThinking: "disabled" })["anthropic"]!(
+  it("even with the knob turned on, Anthropic does not receive the field", async () => {
+    const { corpos } = interceptarOutput();
+    const template = createDefaultRegistry({ deepseekThinking: "disabled" })["anthropic"]!(
       "sk-de-teste",
       "claude-sonnet-4-5",
     );
-    await disparar(modelo);
+    await trigger(template);
     expect(corpos[0]?.["thinking"]).toBeUndefined();
     expect(corpos[0]?.["reasoning"]).toBeUndefined();
   });
 });
 
-describe("o knob chega do env até a config", () => {
-  it("DEEPSEEK_THINKING=disabled vira config explícita", () => {
+describe("the knob reaches from env to config", () => {
+  it("DEEPSEEK_THINKING=disabled becomes explicit config", () => {
     expect(llmEdgeConfigFromEnv({ DEEPSEEK_THINKING: "disabled" }).deepseekThinking).toBe(
       "disabled",
     );
   });
 
-  it("ausente preserva o default do provedor ('provider')", () => {
+  it("absent preserves provider default ('provider')", () => {
     expect(llmEdgeConfigFromEnv({}).deepseekThinking).toBe("provider");
   });
 
-  it("valor inválido é recusado com erro claro (mesmo contrato do LLM_CACHE_TTL)", () => {
+  it("invalid value is rejected with a clear error (same contract as LLM_CACHE_TTL)", () => {
     expect(() => llmEdgeConfigFromEnv({ DEEPSEEK_THINKING: "off" })).toThrow(/DEEPSEEK_THINKING/);
   });
 });

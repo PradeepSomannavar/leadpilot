@@ -5,47 +5,47 @@ import { GOV_ORG, GOV_MANAGER, GOV_SESSION, lastLine, seedGov, sql } from "./gov
 const ORG_VIZ = "b1b10000-0000-4000-8000-000000000001";
 const SESSION_VIZ = "b1b10000-0000-4000-8000-0000000000ff";
 
-/** Um contato por conversa: conversations tem unique (org, contato, sessao). */
+
 const CT_REPETIU = "b1b11111-0000-4000-8000-000000000001";
-const CT_MUDOU = "b1b11111-0000-4000-8000-000000000002";
-const CT_CALADO = "b1b11111-0000-4000-8000-000000000003";
+const CT_CHANGED = "b1b11111-0000-4000-8000-000000000002";
+const CT_SILENT = "b1b11111-0000-4000-8000-000000000003";
 const CT_TARDE = "b1b11111-0000-4000-8000-000000000004";
 const CT_VIZ = "b1b11111-0000-4000-8000-000000000005";
 
 const CV_REPETIU = "b1b12222-0000-4000-8000-000000000001";
-const CV_MUDOU = "b1b12222-0000-4000-8000-000000000002";
-const CV_CALADO = "b1b12222-0000-4000-8000-000000000003";
+const CV_CHANGED = "b1b12222-0000-4000-8000-000000000002";
+const CV_SILENT = "b1b12222-0000-4000-8000-000000000003";
 const CV_TARDE = "b1b12222-0000-4000-8000-000000000004";
 const CV_VIZ = "b1b12222-0000-4000-8000-000000000005";
 
-/** Janela FIXA — nada depende de now(), então a fixture não envelhece. */
-const DE = "2026-05-01T00:00:00Z";
-const ATE = "2026-06-01T00:00:00Z";
-const PASSAGEM_EM = "2026-05-10T12:00:00Z";
 
-const FALA_ORIGINAL = "preciso trocar o produto que comprou com defeito na semana passada";
-/** Quase igual: Jaccard acima de 0.7. */
-const FALA_REPETIDA = "preciso trocar o produto que comprou com defeito na semana passada mesmo";
-/** Outro vocabulário sobre o mesmo tema: abaixo do limiar, de propósito. */
-const FALA_DIFERENTE = "qual horario voces abrem amanha";
+const OF = "2026-05-01T00:00:00Z";
+const UNTIL = "2026-06-01T00:00:00Z";
+const HANDOFF_IN = "2026-05-10T12:00:00Z";
 
-function atritoComo(userId: string, org: string): Record<string, Record<string, number | null>> {
+const SPEECH_ORIGINAL = "preciso trocar o produto que comprou com defeito na semana passada";
+
+const SPEECH_REPEATED = "preciso trocar o produto que comprou com defeito na semana passada mesmo";
+
+const SPEECH_DIFFERENT = "qual horario voces abrem amanha";
+
+function atrito(userId: string, org: string): Record<string, Record<string, number | null>> {
   const out = sql(`
     set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
-    select public.fn_atrito_metrics('${org}'::uuid, '${DE}'::timestamptz, '${ATE}'::timestamptz);
+    select public.fn_atrito_metrics('${org}'::uuid, '${OF}'::timestamptz, '${UNTIL}'::timestamptz);
   `);
   return JSON.parse(lastLine(out));
 }
 
-function cenario(input: {
+function scenario(input: {
   contato: string;
   conversa: string;
   nome: string;
   falaDepois: string | null;
   depoisEm?: string;
 }): string {
-  const depois =
+  const after =
     input.falaDepois === null
       ? ""
       : `insert into public.messages
@@ -65,63 +65,63 @@ function cenario(input: {
       (organization_id, conversation_id, channel_session_id, contact_id, type,
        direction, status, sent_via, body, sent_at)
     values ('${GOV_ORG}', '${input.conversa}', '${GOV_SESSION}', '${input.contato}', 'text',
-            'inbound', 'received', 'ai', '${FALA_ORIGINAL}', '2026-05-10T11:00:00Z');
+            'inbound', 'received', 'ai', '${SPEECH_ORIGINAL}', '2026-05-10T11:00:00Z');
     insert into public.passagens_de_atendimento
       (organization_id, contact_id, conversation_id, motor, origem, motivo_codigo, body, criado_em)
     values ('${GOV_ORG}', '${input.contato}', '${input.conversa}', 'engine', 'pedido_explicito',
-            'requested_human', 'a narrativa da passagem', '${PASSAGEM_EM}');
-    ${depois}
+            'requested_human', 'a narrativa da passagem', '${HANDOFF_IN}');
+    ${after}
   `;
 }
 
 beforeAll(() => {
   seedGov();
-  // Limpeza antes, e na ordem inversa das FKs: fixture antiga de outra corrida
-  // mascara o que esta mede.
+
+
   sql(`
     delete from public.passagens_de_atendimento
-     where conversation_id in ('${CV_REPETIU}','${CV_MUDOU}','${CV_CALADO}','${CV_TARDE}','${CV_VIZ}');
+     where conversation_id in ('${CV_REPETIU}','${CV_CHANGED}','${CV_SILENT}','${CV_TARDE}','${CV_VIZ}');
     delete from public.messages
-     where conversation_id in ('${CV_REPETIU}','${CV_MUDOU}','${CV_CALADO}','${CV_TARDE}','${CV_VIZ}');
+     where conversation_id in ('${CV_REPETIU}','${CV_CHANGED}','${CV_SILENT}','${CV_TARDE}','${CV_VIZ}');
     delete from public.conversations
-     where id in ('${CV_REPETIU}','${CV_MUDOU}','${CV_CALADO}','${CV_TARDE}','${CV_VIZ}');
+     where id in ('${CV_REPETIU}','${CV_CHANGED}','${CV_SILENT}','${CV_TARDE}','${CV_VIZ}');
     delete from public.contacts
-     where id in ('${CT_REPETIU}','${CT_MUDOU}','${CT_CALADO}','${CT_TARDE}','${CT_VIZ}');
+     where id in ('${CT_REPETIU}','${CT_CHANGED}','${CT_SILENT}','${CT_TARDE}','${CT_VIZ}');
     delete from public.channel_sessions where id = '${SESSION_VIZ}';
     delete from public.organizations where id = '${ORG_VIZ}';
   `);
 
   sql(
-    cenario({
+    scenario({
       contato: CT_REPETIU,
       conversa: CV_REPETIU,
       nome: "Repetiu",
-      falaDepois: FALA_REPETIDA,
+      falaDepois: SPEECH_REPEATED,
     }),
   );
   sql(
-    cenario({
-      contato: CT_MUDOU,
-      conversa: CV_MUDOU,
+    scenario({
+      contato: CT_CHANGED,
+      conversa: CV_CHANGED,
       nome: "Mudou de assunto",
-      falaDepois: FALA_DIFERENTE,
+      falaDepois: SPEECH_DIFFERENT,
     }),
   );
-  sql(cenario({ contato: CT_CALADO, conversa: CV_CALADO, nome: "Calado", falaDepois: null }));
-  // Fala 30 h depois: fora da janela de 24 h. Sem este cenario, alargar a janela
-  // no SQL passaria despercebido.
+  sql(scenario({ contato: CT_SILENT, conversa: CV_SILENT, nome: "Calado", falaDepois: null }));
+
+
   sql(
-    cenario({
+    scenario({
       contato: CT_TARDE,
       conversa: CV_TARDE,
       nome: "Voltou tarde",
-      falaDepois: FALA_REPETIDA,
+      falaDepois: SPEECH_REPEATED,
       depoisEm: "2026-05-11T18:00:00Z",
     }),
   );
 
-  // A VIZINHA, com o cenario que MAIS conta: se o escopo vazar, o numero dela
-  // aparece no painel desta organizacao.
+
+
   sql(`
     insert into public.organizations (id, slug, legal_name, display_name)
       values ('${ORG_VIZ}', 'atrito-passagem-viz', 'Vizinha Passagem', 'Vizinha');
@@ -135,22 +135,22 @@ beforeAll(() => {
       (organization_id, conversation_id, channel_session_id, contact_id, type,
        direction, status, sent_via, body, sent_at)
     values ('${ORG_VIZ}', '${CV_VIZ}', '${SESSION_VIZ}', '${CT_VIZ}', 'text',
-            'inbound', 'received', 'ai', '${FALA_ORIGINAL}', '2026-05-10T11:00:00Z');
+            'inbound', 'received', 'ai', '${SPEECH_ORIGINAL}', '2026-05-10T11:00:00Z');
     insert into public.messages
       (organization_id, conversation_id, channel_session_id, contact_id, type,
        direction, status, sent_via, body, sent_at)
     values ('${ORG_VIZ}', '${CV_VIZ}', '${SESSION_VIZ}', '${CT_VIZ}', 'text',
-            'inbound', 'received', 'ai', '${FALA_REPETIDA}', '2026-05-10T13:00:00Z');
+            'inbound', 'received', 'ai', '${SPEECH_REPEATED}', '2026-05-10T13:00:00Z');
     insert into public.passagens_de_atendimento
       (organization_id, contact_id, conversation_id, motor, origem, motivo_codigo, body, criado_em)
     values ('${ORG_VIZ}', '${CT_VIZ}', '${CV_VIZ}', 'engine', 'pedido_explicito',
-            'requested_human', 'a narrativa da vizinha', '${PASSAGEM_EM}');
+            'requested_human', 'a narrativa da vizinha', '${HANDOFF_IN}');
   `);
 
   const plantadas = lastLine(
     sql(
       `select count(*) from public.passagens_de_atendimento
-        where conversation_id in ('${CV_REPETIU}','${CV_MUDOU}','${CV_CALADO}','${CV_TARDE}','${CV_VIZ}');`,
+        where conversation_id in ('${CV_REPETIU}','${CV_CHANGED}','${CV_SILENT}','${CV_TARDE}','${CV_VIZ}');`,
     ),
   ).trim();
   if (plantadas !== "5") {
@@ -158,44 +158,44 @@ beforeAll(() => {
   }
 });
 
-describe("fn_atrito_metrics — repetição depois da passagem", () => {
-  const metrics = () => atritoComo(GOV_MANAGER, GOV_ORG).cliente!;
+describe("fn_atrito_metrics — repeat after pass", () => {
+  const metrics = () => atrito(GOV_MANAGER, GOV_ORG).cliente!;
 
-  it("CONTROLE DE VACUIDADE: as duas chaves existem no payload", () => {
+  it("VACUITY CONTROL: both keys exist in the payload", () => {
     const c = metrics();
     expect(Object.keys(c)).toContain("repeticao_pos_passagem");
     expect(Object.keys(c)).toContain("passagens_medidas");
   });
 
-  it("o cliente que repetiu quase a mesma frase CONTA", () => {
+  it("the customer who repeated almost the same phrase COUNTS", () => {
     expect(metrics().repeticao_pos_passagem).toBe(1);
   });
 
-  it("quem voltou com OUTRO assunto não conta como repetição", () => {
+  it("whoever came back with ANOTHER subject does not count as a repeat", () => {
     const c = metrics();
     expect(c.repeticao_pos_passagem).toBe(1);
     expect(c.passagens_medidas).toBe(2);
   });
 
-  it("sem fala nova depois, a passagem fica FORA do denominador", () => {
-    // Contá-la como "não repetiu" inflaria o número para o lado bonito: ninguém
-    // repetiu porque ninguém falou, não porque o briefing funcionou.
+  it("without new speech afterwards, the passage is OUTSIDE the denominator", () => {
+
+
     const c = metrics();
     expect(c.passagens_medidas).toBe(2);
   });
 
-  it("fala 30h depois está FORA da janela de 24h — a régua é fixa", () => {
+  it("speaks 30h later is OUTSIDE the 24h window — the ruler is fixed", () => {
     const c = metrics();
     expect(c.passagens_medidas).toBe(2);
     expect(c.repeticao_pos_passagem).toBe(1);
   });
 
-  it("a passagem da organização VIZINHA não entra na conta desta", () => {
+  it("the passage from the NEIGHBOR organization does not enter into this account", () => {
     const c = metrics();
     expect(c.passagens_medidas).toBe(2);
   });
 
-  it("organização sem passagem nenhuma devolve ZERO no denominador — e a borda o traduz em `—`", () => {
+  it("organization without any passage returns ZERO in the denominator — and the edge translates it into `—`", () => {
     const out = sql(`
       set role authenticated;
       select set_config('request.jwt.claims', '{"sub":"${GOV_MANAGER}"}', false);

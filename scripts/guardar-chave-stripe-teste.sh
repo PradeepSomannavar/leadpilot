@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Guarda a chave de TESTE da Stripe fora do repositório, sem que ela passe pelo
-# chat, pela linha de comando ou pelo histórico do shell. Quem roda é o DONO,
-# depois de COPIAR a chave no painel da Stripe. Nunca imprime a chave.
-# Com a entrada num terminal (o dono), lê da área de transferência, fala e a
-# limpa; com a entrada num pipe (o teste), lê do pipe, em silêncio.
+# Store the Stripe TEST key outside the repository, without it passing
+# through chat, the command line or the shell history. The OWNER is the one who
+# runs it, after COPYING the key on the Stripe panel. Never print the key. When
+# entering a terminal (the owner), it reads from the clipboard, speaks and
+# clears it; with the input in a pipe (the test), it reads from the pipe, silently.
 set -eu
 umask 077
 DIR="${HOME}/.config/deskcomm"

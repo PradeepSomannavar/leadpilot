@@ -40,13 +40,13 @@ vi.mock("@/components/shell/ContadorDeTarefas", () => ({
 vi.mock("@/app/actions/shell/toggleSidebar", () => ({
   toggleSidebar: vi.fn(),
 }));
-// Busca a versão via react-query; sem QueryClientProvider ele lança, e o
-// rodapé de versão não é o que estes testes examinam.
+
+
 vi.mock("@/components/shell/VersionFooter", () => ({
   VersionFooter: () => null,
 }));
 
-function comoPapel(role: ActiveOrg["role"]) {
+function howRole(role: ActiveOrg["role"]) {
   authRef.user = { is_platform_admin: false };
   authRef.activeOrg = { orgId: "org-1", name: "Org", role };
 }
@@ -54,117 +54,117 @@ function comoPapel(role: ActiveOrg["role"]) {
 afterEach(cleanup);
 
 describe("Sidebar agrupado", () => {
-  it("renderiza os títulos de grupo na ordem de uso", () => {
-    comoPapel("admin");
+  it("renders group titles in order of use", () => {
+    howRole("admin");
     render(<Sidebar collapsed={false} />);
-    const titulos = screen
+    const titles = screen
       .getAllByRole("heading")
       .map((el) => el.textContent?.trim())
       .filter(Boolean);
-    // Organização não tem título aqui: seu hub (Configurações) vive no rodapé
-    // fixo, fora da área que rola — medido, ele caía fora da dobra até em 1080px.
-    expect(titulos).toEqual(["Support", "CRM", "AI agent", "Channels", "Analytics"]);
+
+
+    expect(titles).toEqual(["Support", "CRM", "AI agent", "Channels", "Analytics"]);
   });
 
-  it("leva às Etapas do funil pelo CRM, e não por Configurações", () => {
-    comoPapel("admin");
+  it("leads to Funnel Stages via CRM, not Settings", () => {
+    howRole("admin");
     render(<Sidebar collapsed={false} />);
     const hub = screen.getByRole("link", { name: /See all in CRM/ });
     expect(hub).toHaveAttribute("href", "/app/crm");
     expect(screen.queryByRole("link", { name: "Pipeline stages" })).toBeNull();
   });
 
-  it("o número de Casos mora no item de Casos, o da Fila no de Inbox e o de Tarefas no de Tarefas", () => {
-    comoPapel("admin");
+  it("the number of Cases lives in the Cases item, the Queue in the Inbox and the Tasks in the Tasks item", () => {
+    howRole("admin");
     render(<Sidebar collapsed={false} />);
-    const casos = screen.getAllByTestId("marcador-casos");
-    const fila = screen.getAllByTestId("marcador-fila");
-    const tarefas = screen.getAllByTestId("marcador-tarefas");
-    expect(casos).toHaveLength(1);
-    expect(fila).toHaveLength(1);
-    expect(tarefas).toHaveLength(1);
-    expect(casos[0]!.closest("a")).toHaveAttribute("href", "/app/ai/cases");
-    expect(fila[0]!.closest("a")).toHaveAttribute("href", "/app/inbox");
-    // O contador de tarefas NÃO pode cair no item do Inbox nem no de Casos: ele
-    // é do item que leva à tela de Tarefas (#3938).
-    expect(tarefas[0]!.closest("a")).toHaveAttribute("href", "/app/tasks");
-    // Roteadores saiu do menu para Casos caber (a folga era menos de uma linha).
+    const cases = screen.getAllByTestId("marcador-casos");
+    const queue = screen.getAllByTestId("marcador-fila");
+    const tasks = screen.getAllByTestId("marcador-tarefas");
+    expect(cases).toHaveLength(1);
+    expect(queue).toHaveLength(1);
+    expect(tasks).toHaveLength(1);
+    expect(cases[0]!.closest("a")).toHaveAttribute("href", "/app/ai/cases");
+    expect(queue[0]!.closest("a")).toHaveAttribute("href", "/app/inbox");
+
+
+    expect(tasks[0]!.closest("a")).toHaveAttribute("href", "/app/tasks");
+
     expect(screen.queryByRole("link", { name: "Routers" })).toBeNull();
     cleanup();
-    // Recolhido, o contador vira ponto — é o componente que decide, com esta dica.
+
     render(<Sidebar collapsed />);
     expect(screen.getByTestId("marcador-casos")).toHaveAttribute("data-compacto", "true");
     expect(screen.getByTestId("marcador-tarefas")).toHaveAttribute("data-compacto", "true");
   });
 
-  it("e os dois itens de funil não disputam o mesmo nome", () => {
-    comoPapel("admin");
+  it("and the two funnel items do not compete for the same name", () => {
+    howRole("admin");
     render(<Sidebar collapsed={false} />);
     expect(screen.getByRole("link", { name: "Pipelines" })).toHaveAttribute("href", "/app/kanban");
   });
 
-  it("desenterra Audit Log — e Nuvemshop ficou de fora, por escolha", () => {
-    comoPapel("admin");
+  it("unearths Audit Log — and Nuvemshop was left out, by choice", () => {
+    howRole("admin");
     render(<Sidebar collapsed={false} />);
-    const hubAnalise = screen.getByRole("link", { name: /See all in Analytics/ });
-    expect(hubAnalise).toHaveAttribute("href", "/app/analise");
+    const hubAnalyze = screen.getByRole("link", { name: /See all in Analytics/ });
+    expect(hubAnalyze).toHaveAttribute("href", "/app/analise");
     expect(screen.queryByRole("link", { name: /Audit Log/ })).toBeNull();
 
     expect(screen.queryByRole("link", { name: /Nuvemshop/ })).toBeNull();
   });
 
-  it("Configurações fica no rodapé, nunca dependendo de scroll", () => {
-    comoPapel("admin");
+  it("Settings are in the footer, never depending on scrolling", () => {
+    howRole("admin");
     render(<Sidebar collapsed={false} />);
     const config = screen.getByRole("link", { name: /Settings/ });
     expect(config).toHaveAttribute("href", "/app/settings");
-    // Fora da <nav> que rola.
+
     const nav = screen.getByRole("navigation", { name: "Main navigation" });
     expect(nav.contains(config)).toBe(false);
   });
 
-  it("não deixa cabeçalho órfão quando a permissão esvazia o grupo", () => {
-    // CANAIS é todo manager+/admin. Um agent não pode ver o título sozinho.
-    comoPapel("agent");
+  it("does not leave orphaned header when permission empties the group", () => {
+
+    howRole("agent");
     render(<Sidebar collapsed={false} />);
-    const titulos = screen.getAllByRole("heading").map((el) => el.textContent?.trim());
-    expect(titulos).not.toContain("Channels");
-    expect(titulos).toContain("Support");
+    const titles = screen.getAllByRole("heading").map((el) => el.textContent?.trim());
+    expect(titles).not.toContain("Channels");
+    expect(titles).toContain("Support");
   });
 
-  it("oferece o hub dos grupos que têm um", () => {
-    comoPapel("admin");
+  it("offers the hub of groups that have a", () => {
+    howRole("admin");
     render(<Sidebar collapsed={false} />);
     expect(screen.getByRole("link", { name: /See all in AI/ })).toHaveAttribute("href", "/app/ai");
   });
 
-  it("colapsado esconde os títulos mas mantém os links", () => {
-    comoPapel("admin");
+  it("collapsed hides the titles but keeps the links", () => {
+    howRole("admin");
     render(<Sidebar collapsed />);
     expect(screen.queryAllByRole("heading")).toHaveLength(0);
     expect(screen.getByRole("link", { name: /Inbox/ })).toBeTruthy();
   });
 
-  it("marca a rota atual com aria-current", () => {
-    comoPapel("admin");
+  it("mark the current route with aria-current", () => {
+    howRole("admin");
     render(<Sidebar collapsed={false} />);
     expect(screen.getByRole("link", { name: /Inbox/ })).toHaveAttribute("aria-current", "page");
-    // "Kanban" saiu da interface; o item da mesma URL agora se chama "Funis".
+
     expect(screen.getByRole("link", { name: "Pipelines" })).not.toHaveAttribute("aria-current");
   });
 
-  it("cada grupo leva uma classe estável que o CSS personalizado alcança", () => {
-    comoPapel("admin");
+  it("each group takes a stable class that custom CSS achieves", () => {
+    howRole("admin");
     const { container, unmount } = render(<Sidebar collapsed={false} />);
-    const grupos = Array.from(container.querySelectorAll(".nav-grupo"));
-    // `organizacao` é o rodapé fixo, desenhado fora do loop e sem título: leva
-    // a classe comum do mesmo jeito, senão `.nav-grupo` pinta o menu pela metade.
+    const groups = Array.from(container.querySelectorAll(".nav-grupo"));
+
+
     const ids = ["atendimento", "crm", "ia", "canais", "analise", "organizacao"];
-    expect(grupos).toHaveLength(ids.length);
-    grupos.forEach((grupo, i) => {
-      expect(grupo).toHaveClass(`nav-grupo-${ids[i]}`);
+    expect(groups).toHaveLength(ids.length);
+    groups.forEach((group, i) => {
+      expect(group).toHaveClass(`nav-grupo-${ids[i]}`);
       if (ids[i] !== "organizacao") {
-        expect(grupo.querySelector(`h2#nav-grupo-${ids[i]}`)).not.toBeNull();
+        expect(group.querySelector(`h2#nav-grupo-${ids[i]}`)).not.toBeNull();
       }
     });
     expect(
@@ -179,11 +179,11 @@ describe("Sidebar agrupado", () => {
     expect(recolhido.container.querySelector(".nav-grupo-atendimento")).not.toBeNull();
 
     for (const { id } of NAV_GROUPS) {
-      const folha = validarCssPersonalizado(
+      const sheet = validarCssPersonalizado(
         `.nav-grupo-${id} .rounded-md:hover { color: var(--color-accent); }`,
       );
-      expect(folha.erro, id).toBeNull();
-      expect(folha.css).toContain(`:root:root .nav-grupo-${id} .rounded-md:hover`);
+      expect(sheet.erro, id).toBeNull();
+      expect(sheet.css).toContain(`:root:root .nav-grupo-${id} .rounded-md:hover`);
     }
   });
 });

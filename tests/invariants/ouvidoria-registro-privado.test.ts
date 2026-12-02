@@ -3,65 +3,65 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { columnExists, countAs, indexExists, sql } from "./gov-helpers";
 
-const orgA = randomUUID();
+const org = randomUUID();
 const orgB = randomUUID();
-const adminA = randomUUID();
-const agentA = randomUUID();
-const viewerA = randomUUID();
+const admin = randomUUID();
+const agent = randomUUID();
+const viewer = randomUUID();
 const adminB = randomUUID();
-const contatoA = randomUUID();
-const manA = randomUUID();
+const contact = randomUUID();
+const man = randomUUID();
 const manB = randomUUID();
-const PROTOCOLO_A = "OUV-20261028-AAAABBBB";
-const PROTOCOLO_B = "OUV-20261028-AAAABBBB";
+const PROTOCOL = "OUV-20261028-AAAABBBB";
+const PROTOCOL_B = "OUV-20261028-AAAABBBB";
 
 beforeAll(() => {
   sql(`select public.fn_ouvidoria_provisionar();`);
   sql(`insert into auth.users (id, email) values
-      ('${adminA}', 'ouv-admin-a@invariant.test'),
-      ('${agentA}', 'ouv-agent-a@invariant.test'),
-      ('${viewerA}', 'ouv-viewer-a@invariant.test'),
+      ('${admin}', 'ouv-admin-a@invariant.test'),
+      ('${agent}', 'ouv-agent-a@invariant.test'),
+      ('${viewer}', 'ouv-viewer-a@invariant.test'),
       ('${adminB}', 'ouv-admin-b@invariant.test');`);
   sql(`insert into organizations (id, slug, legal_name, display_name) values
-      ('${orgA}', 'ouv-${orgA}', 'Ouvidoria A', 'Ouv A'),
+      ('${org}', 'ouv-${org}', 'Ouvidoria A', 'Ouv A'),
       ('${orgB}', 'ouv-${orgB}', 'Ouvidoria B', 'Ouv B');
     insert into user_organizations (user_id, organization_id, role, accepted_at) values
-      ('${adminA}', '${orgA}', 'admin', now()),
-      ('${agentA}', '${orgA}', 'agent', now()),
-      ('${viewerA}', '${orgA}', 'viewer', now()),
+      ('${admin}', '${org}', 'admin', now()),
+      ('${agent}', '${org}', 'agent', now()),
+      ('${viewer}', '${org}', 'viewer', now()),
       ('${adminB}', '${orgB}', 'admin', now());
     insert into contacts (id, organization_id, display_name)
-      values ('${contatoA}', '${orgA}', 'Quem reclamou');`);
-  // O MESMO protocolo nas duas organizações: é o caso que prova que a
-  // unicidade é por empresa, e não por instalação.
+      values ('${contact}', '${org}', 'Quem reclamou');`);
+
+
   sql(`insert into ouvidoria_manifestacoes
       (id, organization_id, protocolo, canal, texto, contact_id)
       values
-      ('${manA}', '${orgA}', '${PROTOCOLO_A}', 'whatsapp', 'Relato privado da empresa A.', '${contatoA}'),
-      ('${manB}', '${orgB}', '${PROTOCOLO_B}', 'telefone', 'Relato privado da empresa B.', null);`);
+      ('${man}', '${org}', '${PROTOCOL}', 'whatsapp', 'Relato privado da empresa A.', '${contact}'),
+      ('${manB}', '${orgB}', '${PROTOCOL_B}', 'telefone', 'Relato privado da empresa B.', null);`);
 });
 
-describe("ouvidoria_manifestacoes: leitura por papel e por organização", () => {
-  it("admin lê a manifestação da própria organização e NÃO a da outra", () => {
-    expect(countAs(adminA, `select count(*) from ouvidoria_manifestacoes where id = '${manA}';`)).toBe(1);
-    expect(countAs(adminA, `select count(*) from ouvidoria_manifestacoes where id = '${manB}';`)).toBe(0);
-    expect(countAs(adminB, `select count(*) from ouvidoria_manifestacoes where id = '${manA}';`)).toBe(0);
+describe("Ouviria_manifestacoes: reading by role and by organization", () => {
+  it("admin reads the organization's own statement and NOT the other's", () => {
+    expect(countAs(admin, `select count(*) from ouvidoria_manifestacoes where id = '${man}';`)).toBe(1);
+    expect(countAs(admin, `select count(*) from ouvidoria_manifestacoes where id = '${manB}';`)).toBe(0);
+    expect(countAs(adminB, `select count(*) from ouvidoria_manifestacoes where id = '${man}';`)).toBe(0);
     expect(countAs(adminB, `select count(*) from ouvidoria_manifestacoes where id = '${manB}';`)).toBe(1);
   });
 
-  it("agent e viewer da MESMA organização não leem nada", () => {
-    for (const usuario of [agentA, viewerA]) {
-      expect(countAs(usuario, `select count(*) from ouvidoria_manifestacoes;`)).toBe(0);
+  it("agent and viewer from the SAME organization don't read anything", () => {
+    for (const user of [agent, viewer]) {
+      expect(countAs(user, `select count(*) from ouvidoria_manifestacoes;`)).toBe(0);
     }
   });
 
-  it("nenhuma linha escapa sem filtro: a tabela inteira vista pelo admin de A é só a de A", () => {
-    expect(countAs(adminA, `select count(*) from ouvidoria_manifestacoes;`)).toBe(1);
+  it("no row escapes without filter: the entire table seen by A's admin is only A's", () => {
+    expect(countAs(admin, `select count(*) from ouvidoria_manifestacoes;`)).toBe(1);
   });
 });
 
-describe("ouvidoria_manifestacoes: escrita só pelo service_role", () => {
-  it("authenticated não tem insert/update/delete; anon não lê; service_role tem", () => {
+describe("Ouviria_manifestacoes: written only by service_role", () => {
+  it("authenticated does not have insert/update/delete; anon doesn't read; service_role has", () => {
     expect(
       sql(`select has_table_privilege('authenticated','public.ouvidoria_manifestacoes','insert'),
         has_table_privilege('authenticated','public.ouvidoria_manifestacoes','update'),
@@ -69,87 +69,87 @@ describe("ouvidoria_manifestacoes: escrita só pelo service_role", () => {
         has_table_privilege('anon','public.ouvidoria_manifestacoes','select'),
         has_table_privilege('service_role','public.ouvidoria_manifestacoes','insert'),
         has_table_privilege('service_role','public.ouvidoria_manifestacoes','update');`),
-      // O `select` de `authenticated` existe de propósito (é a leitura da tela);
-      // o de `service_role`, também.
+
+
     ).toBe("f|f|f|f|t|t");
     expect(sql(`select has_table_privilege('authenticated','public.ouvidoria_manifestacoes','select');`)).toBe("t");
   });
 
-  it("o admin da organização NÃO consegue alterar nem apagar pelo PostgREST", () => {
+  it("the organization admin CANNOT change or delete via PostgREST", () => {
     expect(() =>
       sql(`set role authenticated;
-        select set_config('request.jwt.claims', '{"sub":"${adminA}"}', false);
-        update ouvidoria_manifestacoes set texto = 'reescrito' where id = '${manA}';`),
+        select set_config('request.jwt.claims', '{"sub":"${admin}"}', false);
+        update ouvidoria_manifestacoes set texto = 'reescrito' where id = '${man}';`),
     ).toThrow(/permission denied/);
     expect(() =>
       sql(`set role authenticated;
-        select set_config('request.jwt.claims', '{"sub":"${adminA}"}', false);
-        delete from ouvidoria_manifestacoes where id = '${manA}';`),
+        select set_config('request.jwt.claims', '{"sub":"${admin}"}', false);
+        delete from ouvidoria_manifestacoes where id = '${man}';`),
     ).toThrow(/permission denied/);
-    // Nada mudou.
-    expect(sql(`select texto from ouvidoria_manifestacoes where id = '${manA}';`)).toBe("Relato privado da empresa A.");
+
+    expect(sql(`select texto from ouvidoria_manifestacoes where id = '${man}';`)).toBe("Relato privado da empresa A.");
   });
 
-  it("o service_role grava: é o caminho do canal", () => {
-    const nova = randomUUID();
+  it("service_role writes: is the channel path", () => {
+    const newValue = randomUUID();
     sql(`set role service_role;
       insert into ouvidoria_manifestacoes (id, organization_id, protocolo, canal, texto)
-        values ('${nova}', '${orgA}', 'OUV-20261028-CCCCDDDD', 'web', 'Relato gravado pelo canal.');
+        values ('${newValue}', '${org}', 'OUV-20261028-CCCCDDDD', 'web', 'Relato gravado pelo canal.');
       reset role;`);
-    expect(sql(`select count(*) from ouvidoria_manifestacoes where id = '${nova}';`)).toBe("1");
-    sql(`delete from ouvidoria_manifestacoes where id = '${nova}';`);
+    expect(sql(`select count(*) from ouvidoria_manifestacoes where id = '${newValue}';`)).toBe("1");
+    sql(`delete from ouvidoria_manifestacoes where id = '${newValue}';`);
   });
 });
 
-describe("ouvidoria_manifestacoes: protocolo, forma e ciclo do contato", () => {
-  it("o protocolo é único POR ORGANIZAÇÃO — a mesma empresa não repete, empresas diferentes sim", () => {
-    // A mesma organização: o índice único barra.
+describe("Ouviria_manifestacoes: protocol, form and contact cycle", () => {
+  it("the protocol is unique PER ORGANIZATION — the same company does not repeat it, different companies do", () => {
+
     expect(() =>
       sql(`insert into ouvidoria_manifestacoes (organization_id, protocolo, canal, texto)
-        values ('${orgA}', '${PROTOCOLO_A}', 'web', 'Protocolo repetido na mesma empresa.');`),
+        values ('${org}', '${PROTOCOL}', 'web', 'Protocolo repetido na mesma empresa.');`),
     ).toThrow(/ouvidoria_manifestacoes_protocolo_org_idx/);
-    // Já o mesmo número em OUTRA organização entrou no seed — a prova é a linha de B.
-    expect(sql(`select count(*) from ouvidoria_manifestacoes where protocolo = '${PROTOCOLO_A}';`)).toBe("2");
+
+    expect(sql(`select count(*) from ouvidoria_manifestacoes where protocolo = '${PROTOCOL}';`)).toBe("2");
   });
 
-  it("protocolo fora da forma do servidor é recusado pelo CHECK", () => {
-    for (const inventado of ["OUV-123", "12345", "OUV-20261028-zzzzzzzz", "' OR 1=1 --"]) {
+  it("protocol out of server form is refused by CHECK", () => {
+    for (const invented of ["OUV-123", "12345", "OUV-20261028-zzzzzzzz", "' OR 1=1 --"]) {
       expect(() =>
         sql(`insert into ouvidoria_manifestacoes (organization_id, protocolo, canal, texto)
-          values ('${orgA}', $prot$${inventado}$prot$, 'web', 'Protocolo digitado à mão.');`),
+          values ('${org}', $prot$${invented}$prot$, 'web', 'Protocolo digitado à mão.');`),
       ).toThrow(/check constraint/);
     }
   });
 
-  it("canal e status fora do conjunto são recusados; nasce `recebida`", () => {
+  it("channel and status outside the set are rejected; `recebida` is born", () => {
     expect(() =>
       sql(`insert into ouvidoria_manifestacoes (organization_id, protocolo, canal, texto)
-        values ('${orgA}', 'OUV-20261028-EEEEFFFF', 'pombo-correio', 'Canal inventado.');`),
+        values ('${org}', 'OUV-20261028-EEEEFFFF', 'pombo-correio', 'Canal inventado.');`),
     ).toThrow(/check constraint/);
     expect(() =>
       sql(`insert into ouvidoria_manifestacoes (organization_id, protocolo, canal, texto, status)
-        values ('${orgA}', 'OUV-20261028-EEEEFFFF', 'web', 'Status inventado.', 'arquivada');`),
+        values ('${org}', 'OUV-20261028-EEEEFFFF', 'web', 'Status inventado.', 'arquivada');`),
     ).toThrow(/check constraint/);
-    expect(sql(`select status from ouvidoria_manifestacoes where id = '${manA}';`)).toBe("recebida");
+    expect(sql(`select status from ouvidoria_manifestacoes where id = '${man}';`)).toBe("recebida");
   });
 
-  it("texto vazio é recusado (manifestação sem relato não é manifestação)", () => {
+  it("empty text is rejected (manifestation without a report is not a manifestation)", () => {
     expect(() =>
       sql(`insert into ouvidoria_manifestacoes (organization_id, protocolo, canal, texto)
-        values ('${orgA}', 'OUV-20261028-EEEEFFFF', 'web', '   ');`),
+        values ('${org}', 'OUV-20261028-EEEEFFFF', 'web', '   ');`),
     ).toThrow(/check constraint/);
   });
 
-  it("apagar o contato NÃO apaga a manifestação: o protocolo sobrevive (set null)", () => {
-    expect(sql(`select contact_id is not null from ouvidoria_manifestacoes where id = '${manA}';`)).toBe("t");
-    sql(`delete from contacts where id = '${contatoA}';`);
-    expect(sql(`select contact_id is null from ouvidoria_manifestacoes where id = '${manA}';`)).toBe("t");
-    expect(sql(`select count(*) from ouvidoria_manifestacoes where id = '${manA}';`)).toBe("1");
+  it("deleting the contact DOES NOT delete the manifestation: the protocol survives (set null)", () => {
+    expect(sql(`select contact_id is not null from ouvidoria_manifestacoes where id = '${man}';`)).toBe("t");
+    sql(`delete from contacts where id = '${contact}';`);
+    expect(sql(`select contact_id is null from ouvidoria_manifestacoes where id = '${man}';`)).toBe("t");
+    expect(sql(`select count(*) from ouvidoria_manifestacoes where id = '${man}';`)).toBe("1");
   });
 });
 
-describe("ouvidoria_manifestacoes: a forma da tabela depois do corte de 30/10", () => {
-  it("RLS ligada, índices no lugar e o comentário da coluna aplicado", () => {
+describe("Ouviria_manifestacoes: the shape of the table after the 10/30 cutoff", () => {
+  it("RLS on, indexes in place and column comment applied", () => {
     expect(sql(`select relrowsecurity from pg_class where oid = 'public.ouvidoria_manifestacoes'::regclass;`)).toBe("t");
     expect(indexExists("ouvidoria_manifestacoes_protocolo_org_idx")).toBe(true);
     expect(indexExists("ouvidoria_manifestacoes_org_created_idx")).toBe(true);
@@ -161,9 +161,9 @@ describe("ouvidoria_manifestacoes: a forma da tabela depois do corte de 30/10", 
     ).toBe("t");
   });
 
-  it("nenhuma coluna, FK ou gatilho leva a manifestação ao funil", () => {
-    // O controle central da issue, medido no BANCO: se alguém acrescentar um
-    // `lead_id` (ou uma FK para `crm_leads`) numa fatia futura, este caso cai.
+  it("no column, FK or trigger takes the manifestation to the funnel", () => {
+
+
     expect(
       sql(`select count(*) from information_schema.columns
         where table_schema = 'public' and table_name = 'ouvidoria_manifestacoes'

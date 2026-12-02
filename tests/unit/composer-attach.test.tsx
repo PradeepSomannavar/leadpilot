@@ -31,46 +31,46 @@ function renderComposer() {
   );
 }
 
-describe("Composer + anexos", () => {
+describe("Composer + attachments", () => {
   beforeEach(() => {
     uploadMock.mockClear();
     sendMock.mockClear();
   });
 
-  it("passar o mouse no ícone de anexos mostra a dica com o rótulo daquele ícone", async () => {
+  it("Hovering over the attachments icon shows the tip with the label of that icon", async () => {
     const user = userEvent.setup();
     renderComposer();
-    // Sem ponteiro não há balão: a dica nasce do hover, não do render.
+
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
     await user.hover(screen.getByRole("button", { name: /Attach/i }));
 
-    const dica = await screen.findByRole("tooltip", {}, { timeout: 2000 });
-    expect(dica).toHaveTextContent("Attach");
-    // Rótulo DAQUELE ícone: a dica do emoji não vaza para cá.
-    expect(dica).not.toHaveTextContent("Emoji");
+    const hint = await screen.findByRole("tooltip", {}, { timeout: 2000 });
+    expect(hint).toHaveTextContent("Attach");
+
+    expect(hint).not.toHaveTextContent("Emoji");
   });
 
-  it("a dica não acrescenta caixa na linha de ações (mesma altura)", () => {
+  it("the tip does not add a box to the actions line (same height)", () => {
     renderComposer();
-    const botao = screen.getByRole("button", { name: /Attach/i });
-    expect(botao.parentElement?.className).toContain("items-end");
+    const button = screen.getByRole("button", { name: /Attach/i });
+    expect(button.parentElement?.className).toContain("items-end");
     const { getByRole } = render(
       <Button type="button" size="icon" variant="ghost" className="shrink-0" aria-label="referência" />,
     );
-    expect(botao.className).toBe(getByRole("button", { name: "referência" }).className);
-    // E o balão fechado não ocupa lugar nenhum no lugar do ícone.
+    expect(button.className).toBe(getByRole("button", { name: "referência" }).className);
+
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
-  it("botão Anexar abre o menu com as duas opções", () => {
+  it("Attach button opens the menu with both options", () => {
     renderComposer();
     fireEvent.click(screen.getByRole("button", { name: /Attach/i }));
     expect(screen.getByText("Photos and videos")).toBeInTheDocument();
     expect(screen.getByText("Document")).toBeInTheDocument();
   });
 
-  it("selecionar arquivo abre preview e enviar dispara upload + send com caption", async () => {
+  it("selecting file opens preview and send triggers upload + send with caption", async () => {
     renderComposer();
     fireEvent.click(screen.getByRole("button", { name: /Attach/i }));
     const input = document.querySelector('input[accept^="image"]') as HTMLInputElement;
@@ -97,7 +97,7 @@ describe("Composer + anexos", () => {
     );
   });
 
-  it("upload falho mantém o dialog aberto (sem disparar send)", async () => {
+  it("Failed upload keeps the dialog open (without triggering send)", async () => {
     uploadMock.mockRejectedValueOnce(new Error("upload_failed"));
     renderComposer();
     fireEvent.click(screen.getByRole("button", { name: /Attach/i }));
@@ -114,9 +114,9 @@ describe("Composer + anexos", () => {
   });
 });
 
-// A fixture exercita um atendente autorizado a consultar modelos de mensagem.
+
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
-  // A escolha de contato do Composer lê o país da organização (o exemplo do telefone); sem organização, o Brasil.
+
   usePaisDaOrgAtiva: () => null,
 }));

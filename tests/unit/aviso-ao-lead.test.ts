@@ -15,30 +15,30 @@ import {
 } from "@/lib/agent-engine/spinning/engine";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 
-/** Lead fixo — o sorteio de variante é por hash, então o texto é reprodutível. */
+
 const LEAD = "11111111-1111-4111-8111-111111111111";
 
-const MOTIVOS: MotivoDoAviso[] = [
+const REASONS: MotivoDoAviso[] = [
   "pediu_humano",
   "suspeita_de_opt_out",
   "orcamento_de_ia",
   "outro",
 ];
-const ESTADOS: Array<{ rotulo: string; quem: QuemPodeAssumir | null }> = [
+const STATES: Array<{ rotulo: string; quem: QuemPodeAssumir | null }> = [
   { rotulo: "leitura falhou", quem: null },
   { rotulo: "instalação fresca", quem: { disponiveis: 0, total: 0 } },
   { rotulo: "fora de expediente", quem: { disponiveis: 0, total: 3 } },
   { rotulo: "com gente livre", quem: { disponiveis: 2, total: 3 } },
 ];
 
-describe("motivoDoAviso traduz o que o banco grava", () => {
-  it("mapeia os motivos que mudam a frase", () => {
+describe("motiveDoAviso translates what the bank records", () => {
+  it("maps the reasons that change the sentence", () => {
     expect(motivoDoAviso("requested_human")).toBe("pediu_humano");
     expect(motivoDoAviso("suspected_optout")).toBe("suspeita_de_opt_out");
     expect(motivoDoAviso("orcamento_de_ia")).toBe("orcamento_de_ia");
   });
 
-  it("vocabulário ABERTO cai em 'outro', nunca em erro", () => {
+  it("OPEN vocabulary falls into 'other', never into error", () => {
     expect(motivoDoAviso("low_sentiment")).toBe("outro");
     expect(motivoDoAviso("legal_mention")).toBe("outro");
     expect(motivoDoAviso("preciso que o financeiro veja isso")).toBe("outro");
@@ -46,34 +46,34 @@ describe("motivoDoAviso traduz o que o banco grava", () => {
   });
 });
 
-describe("o texto respeita o estado REAL da equipe", () => {
-  it("instalação sem ninguém configurado: registra, não promete prazo", () => {
+describe("the text respects the REAL state of the team", () => {
+  it("installation without anyone configured: registers, does not promise deadline", () => {
     const t = textoDoAviso("pediu_humano", { disponiveis: 0, total: 0 }, LEAD);
     expect(t).toMatch(/recorded|noted|first opportunity/i);
     expect(t).not.toMatch(/wait|stay here/i);
   });
 
-  it("leitura falhou é tratado como 'não sei' — mesma cautela", () => {
-    const semLeitura = textoDoAviso("pediu_humano", null, LEAD);
-    const semEquipe = textoDoAviso("pediu_humano", { disponiveis: 0, total: 0 }, LEAD);
-    expect(semLeitura).toBe(semEquipe);
+  it("failed reading is treated as 'don't know' — same caution", () => {
+    const withoutReading = textoDoAviso("pediu_humano", null, LEAD);
+    const withoutTeam = textoDoAviso("pediu_humano", { disponiveis: 0, total: 0 }, LEAD);
+    expect(withoutReading).toBe(withoutTeam);
   });
 
-  it("equipe existe mas ninguém livre: não convida a aguardar", () => {
+  it("team exists but no one is free: it does not invite us to wait", () => {
     const t = textoDoAviso("pediu_humano", { disponiveis: 0, total: 3 }, LEAD);
     expect(t).toMatch(/nobody is (?:available|free)|no agent available/i);
     expect(t).not.toMatch(/wait|stay here/i);
   });
 
-  it("com gente livre: convida a aguardar na conversa", () => {
+  it("with free people: invites you to wait in the conversation", () => {
     const t = textoDoAviso("pediu_humano", { disponiveis: 2, total: 3 }, LEAD);
     expect(t).toMatch(/wait|stay here/i);
   });
 
-  it("os três estados produzem fechos DIFERENTES", () => {
-    // Sem este caso, três ramos colapsados num texto só passariam calados.
+  it("the three states produce DIFFERENT fasteners", () => {
+
     const fechos = new Set(
-      ESTADOS.filter((e) => e.rotulo !== "leitura falhou").map((e) =>
+      STATES.filter((e) => e.rotulo !== "leitura falhou").map((e) =>
         textoDoAviso("pediu_humano", e.quem, LEAD),
       ),
     );
@@ -81,41 +81,41 @@ describe("o texto respeita o estado REAL da equipe", () => {
   });
 });
 
-describe("quem pediu para PARAR não recebe oferta de atendimento", () => {
-  it("confirma a parada e não fala em atendente, fila nem espera", () => {
-    for (const estado of ESTADOS) {
-      const t = textoDoAviso("suspeita_de_opt_out", estado.quem, LEAD);
-      expect(t, estado.rotulo).toMatch(/stop(?:ping)?|won't send/i);
-      expect(t, estado.rotulo).not.toMatch(/Agent/i);
-      expect(t, estado.rotulo).not.toMatch(/wait|stay here|queue/i);
+describe("Those who asked to STOP do not receive an offer of assistance", () => {
+  it("confirms the stop and does not mention attendants, queues or waiting", () => {
+    for (const state of STATES) {
+      const t = textoDoAviso("suspeita_de_opt_out", state.quem, LEAD);
+      expect(t, state.rotulo).toMatch(/stop(?:ping)?|won't send/i);
+      expect(t, state.rotulo).not.toMatch(/Agent/i);
+      expect(t, state.rotulo).not.toMatch(/wait|stay here|queue/i);
     }
   });
 
-  it("o estado da equipe NÃO muda a frase de opt-out", () => {
-    const textos = new Set(ESTADOS.map((e) => textoDoAviso("suspeita_de_opt_out", e.quem, LEAD)));
-    expect(textos.size).toBe(1);
+  it("team status does NOT change opt-out phrase", () => {
+    const texts = new Set(STATES.map((e) => textoDoAviso("suspeita_de_opt_out", e.quem, LEAD)));
+    expect(texts.size).toBe(1);
   });
 });
 
-describe("o aviso é determinístico por lead e variado entre leads", () => {
-  it("mesmo lead, mesma frase — sempre", () => {
+describe("the warning is deterministic per lead and varied between leads", () => {
+  it("same lead, same phrase — every time", () => {
     const a = textoDoAviso("pediu_humano", { disponiveis: 1, total: 1 }, LEAD);
     const b = textoDoAviso("pediu_humano", { disponiveis: 1, total: 1 }, LEAD);
     expect(a).toBe(b);
   });
 
-  it("todo motivo, em todo estado, produz ao menos 3 redações entre leads", () => {
-    for (const motivo of MOTIVOS) {
-      for (const estado of ESTADOS) {
-        const textos = new Set(
-          Array.from({ length: 60 }, () => textoDoAviso(motivo, estado.quem, randomUUID())),
+  it("every reason, in every state, produces at least 3 essays between leads", () => {
+    for (const reason of REASONS) {
+      for (const state of STATES) {
+        const texts = new Set(
+          Array.from({ length: 60 }, () => textoDoAviso(reason, state.quem, randomUUID())),
         );
-        expect(textos.size, `${motivo} / ${estado.rotulo}`).toBeGreaterThanOrEqual(3);
+        expect(texts.size, `${reason} / ${state.rotulo}`).toBeGreaterThanOrEqual(3);
       }
     }
   });
 
-  it("nada do id do lead aparece no texto", () => {
+  it("none of the lead id appears in the text", () => {
     const id = "abc12345-dead-4beef-8888-000000000001";
     const t = textoDoAviso("outro", null, id);
     expect(t).not.toContain(id);
@@ -123,82 +123,82 @@ describe("o aviso é determinístico por lead e variado entre leads", () => {
   });
 });
 
-describe("a conta do spinning — por que o gate é desarmado para o aviso", () => {
-  function vetadosComOGateArmado(motivo: MotivoDoAviso, quem: QuemPodeAssumir | null, n: number) {
-    const janela: Array<{ normalizedText: string; normalizedHash: string }> = [];
-    let vetados = 0;
+describe("the spinning account — why the gate is disarmed for the warning", () => {
+  function vetoedWithGateArmed(reason: MotivoDoAviso, who: QuemPodeAssumir | null, n: number) {
+    const window: Array<{ normalizedText: string; normalizedHash: string }> = [];
+    let vetoed = 0;
     for (let i = 0; i < n; i++) {
-      const body = textoDoAviso(motivo, quem, `lead-${i}-${LEAD}`);
-      if (!decideSpinning({ candidate: body, window: janela, knobs: SPINNING_DEFAULTS }).allow) {
-        vetados += 1;
+      const body = textoDoAviso(reason, who, `lead-${i}-${LEAD}`);
+      if (!decideSpinning({ candidate: body, window: window, knobs: SPINNING_DEFAULTS }).allow) {
+        vetoed += 1;
       }
       const norm = normalizeCopy(body);
-      janela.unshift({ normalizedText: norm, normalizedHash: hashNormalized(norm) });
+      window.unshift({ normalizedText: norm, normalizedHash: hashNormalized(norm) });
     }
-    return vetados;
+    return vetoed;
   }
 
-  it("o aviso NÃO é curto o bastante para a isenção automática do gate", () => {
-    for (const m of MOTIVOS) {
+  it("notice is NOT short enough for automatic gate exemption", () => {
+    for (const m of REASONS) {
       const t = normalizeCopy(textoDoAviso(m, null, LEAD));
       expect(t.length, m).toBeGreaterThan(SPINNING_DEFAULTS.allowlistMaxLength);
     }
   });
 
-  it("com o gate ARMADO, a maioria dos avisos seguidos morreria calada", () => {
-    for (const m of MOTIVOS) {
-      expect(vetadosComOGateArmado(m, null, 20), m).toBeGreaterThan(5);
+  it("with the gate ARMED, most warnings in a row would die silent", () => {
+    for (const m of REASONS) {
+      expect(vetoedWithGateArmed(m, null, 20), m).toBeGreaterThan(5);
     }
   });
 });
 
-describe("o aviso sai no idioma da organização", () => {
-  const PALAVRAS_EM_PORTUGUES = /\b(você|seu|sua|equipe|atendente|não|já|ninguém|pedido ficou|aguarde|fica por aqui)\b/i;
+describe("the notice is published in the organization's language", () => {
+  const WORDS_IN_PORTUGUESE = /\b(você|seu|sua|equipe|atendente|não|já|ninguém|pedido ficou|aguarde|fica por aqui)\b/i;
 
-  it("organização em espanhol: nenhuma palavra em português, em nenhum motivo nem estado", () => {
-    for (const motivo of MOTIVOS) {
-      for (const estado of ESTADOS) {
+  it("organization in Spanish: no word in Portuguese, no reason or state", () => {
+    for (const reason of REASONS) {
+      for (const state of STATES) {
         for (let i = 0; i < 30; i++) {
-          const t = textoDoAviso(motivo, estado.quem, randomUUID(), "es");
-          expect(t, `${motivo} / ${estado.rotulo}`).not.toMatch(PALAVRAS_EM_PORTUGUES);
+          const t = textoDoAviso(reason, state.quem, randomUUID(), "es");
+          expect(t, `${reason} / ${state.rotulo}`).not.toMatch(WORDS_IN_PORTUGUESE);
         }
       }
     }
   });
 
-  it("o estado da equipe muda o fecho em espanhol como muda em português", () => {
+  it("the state of the team changes the closure in Spanish as it does in Portuguese", () => {
     expect(textoDoAviso("outro", { disponiveis: 0, total: 0 }, LEAD, "es")).toMatch(/recorded|noted|first opportunity/i);
     expect(textoDoAviso("outro", { disponiveis: 0, total: 3 }, LEAD, "es")).toMatch(/nobody is (?:available|free)|no one available/i);
     expect(textoDoAviso("outro", { disponiveis: 2, total: 3 }, LEAD, "es")).toMatch(/wait|stay here/i);
   });
 
-  it("quem pediu para parar, em espanhol, não recebe convite para esperar", () => {
-    for (const estado of ESTADOS) {
-      const t = textoDoAviso("suspeita_de_opt_out", estado.quem, LEAD, "es");
-      expect(t, estado.rotulo).toMatch(/stop(?:ping)?|no more automatic messages/i);
-      expect(t, estado.rotulo).not.toMatch(/wait|stay here|queue/i);
+  it("whoever asked to stop, in Spanish, does not receive an invitation to wait", () => {
+    for (const state of STATES) {
+      const t = textoDoAviso("suspeita_de_opt_out", state.quem, LEAD, "es");
+      expect(t, state.rotulo).toMatch(/stop(?:ping)?|no more automatic messages/i);
+      expect(t, state.rotulo).not.toMatch(/wait|stay here|queue/i);
     }
   });
 
-  it("em espanhol também há ao menos 3 redações por motivo e estado", () => {
-    for (const motivo of MOTIVOS) {
-      for (const estado of ESTADOS) {
-        const textos = new Set(
-          Array.from({ length: 60 }, () => textoDoAviso(motivo, estado.quem, randomUUID(), "es")),
+  it("in Spanish there are also at least 3 essays for reason and state", () => {
+    for (const reason of REASONS) {
+      for (const state of STATES) {
+        const texts = new Set(
+          Array.from({ length: 60 }, () => textoDoAviso(reason, state.quem, randomUUID(), "es")),
         );
-        expect(textos.size, `${motivo} / ${estado.rotulo}`).toBeGreaterThanOrEqual(3);
+        expect(texts.size, `${reason} / ${state.rotulo}`).toBeGreaterThanOrEqual(3);
       }
     }
   });
 
-  it("o aviso em espanhol também não cabe na isenção do spinning (o desarme segue necessário)", () => {
-    for (const m of MOTIVOS) {
+  it("the warning in Spanish also does not fit into the spinning exemption (disarming remains necessary)", () => {
+    for (const m of REASONS) {
       const t = normalizeCopy(textoDoAviso(m, null, LEAD, "es"));
       expect(t.length, m).toBeGreaterThan(SPINNING_DEFAULTS.allowlistMaxLength);
     }
   });
 
-  it("locale espanhol com região vale; sem locale ou idioma sem frases segue em português", () => {
+  it("Spanish locale with valley region; without locale or language without sentences follows in Portuguese", () => {
     const es = textoDoAviso("pediu_humano", null, LEAD, "es");
     expect(textoDoAviso("pediu_humano", null, LEAD, "es-MX")).toBe(es);
     const pt = textoDoAviso("pediu_humano", null, LEAD);
@@ -208,14 +208,14 @@ describe("o aviso sai no idioma da organização", () => {
   });
 });
 
-describe("o aviso não usa travessão (#1881)", () => {
-  it("nenhuma redação, em português ou espanhol, leva —", () => {
+describe("the warning does not use a dash (#1881)", () => {
+  it("no essay, in Portuguese or Spanish, takes —", () => {
     for (const idioma of ["pt-BR", "es"]) {
-      for (const motivo of MOTIVOS) {
-        for (const estado of ESTADOS) {
+      for (const reason of REASONS) {
+        for (const state of STATES) {
           for (let i = 0; i < 200; i++) {
-            const t = textoDoAviso(motivo, estado.quem, `lead-${i}`, idioma);
-            expect(t, `${idioma} / ${motivo} / ${estado.rotulo}`).not.toContain("—");
+            const t = textoDoAviso(reason, state.quem, `lead-${i}`, idioma);
+            expect(t, `${idioma} / ${reason} / ${state.rotulo}`).not.toContain("—");
           }
         }
       }

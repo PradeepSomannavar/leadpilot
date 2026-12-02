@@ -1,45 +1,45 @@
-# Apostila do Contribuidor — DeskcommCRM
+# Contributor Handbook — DeskcommCRM
 
-> **Do zero até o seu primeiro Pull Request**, passo a passo, sem pressupor que você já programou.
-> Serve para duas leituras: **você**, que segue os capítulos em ordem, e **o seu assistente de IA**
-> (Claude Code, Codex, Cursor, OpenCode, Antigravity), que pode ler este arquivo inteiro como
-> contexto e executar os passos com você. O capítulo 12 traz os textos prontos para colar na IA.
+> **From scratch to your first Pull Request**, step by step, without assuming that you have already programmed.
+> It is used for two readings: **you**, who follows the chapters in order, and **your AI assistant**
+> (Claude Code, Codex, Cursor, OpenCode, Antigravity), which can read this entire file as
+> contexto and follow the steps with you. Chapter 12 brings texts ready to paste into AI.
 
-**Quanto tempo leva:** de 1 a 2 horas na primeira vez (a maior parte é download). Depois disso,
-abrir o ambiente para trabalhar leva 2 minutos.
+**How long it takes:** 1-2 hours the first time (most of it is downloading). After that,
+opening the environment to work takes 2 minutes.
 
-**Quanto custa:** nada. Tudo roda no seu computador. Nenhum cartão de crédito é necessário.
+**How much does it cost:** nothing. Everything runs on your computer. No credit card required.
 
-**Uma regra antes de tudo:** se algum comando desta apostila divergir do que o repositório faz de
-verdade, **vale o repositório**. Esta apostila aponta, em cada capítulo, o arquivo que é a fonte.
-Preferimos ensinar o *comando que mede* a escrever um número que envelhece.
+**A rule first of all:** if any command in this booklet differs from what the repository does
+true, **worth the repository**. This booklet points out, in each chapter, the file that is the source.
+We prefer to teach the *command that measures* to writing a number that gets old.
 
 ---
 
-## Sumário
+## Summary
 
-0. [O mapa: o que você vai montar](#0-o-mapa-o-que-você-vai-montar)
-1. [O que baixar e instalar](#1-o-que-baixar-e-instalar)
-2. [Pegar o código](#2-pegar-o-código)
-3. [Subir o banco de dados local](#3-subir-o-banco-de-dados-local)
-4. [Configurar o ambiente (`.env.local`)](#4-configurar-o-ambiente-envlocal)
-5. [Criar o dono e abrir o sistema](#5-criar-o-dono-e-abrir-o-sistema)
-6. [Peças opcionais: WhatsApp, IA, rotinas, e-mail](#6-peças-opcionais-whatsapp-ia-rotinas-e-e-mail)
-7. [O dia a dia: ligar, desligar, atualizar](#7-o-dia-a-dia-ligar-desligar-atualizar)
-8. [Desenvolver uma feature sem retrabalho](#8-desenvolver-uma-feature-sem-retrabalho)
-9. [Testar: a escada de verificações](#9-testar-a-escada-de-verificações)
-10. [Testar pela tela com Playwright](#10-testar-pela-tela-com-playwright)
+0. [The map: what will you ride](#0-o-mapa-o-que-você-vai-montar)
+1. [What to download and install](#1-o-que-baixar-e-instalar)
+2. [Get the code](#2-pegar-o-código)
+3. [Upload local database](#3-subir-o-banco-de-dados-local)
+4. [Configure the environment (`.env.local`)](#4-configurar-o-ambiente-envlocal)
+5. [Create owner and open system](#5-criar-o-dono-e-abrir-o-sistema)
+6. [Optional parts: WhatsApp, AI, routines, email](#6-peças-opcionais-whatsapp-ia-rotinas-e-e-mail)
+7. [Everyday life: on, off, update](#7-o-dia-a-dia-ligar-desligar-atualizar)
+8. [Develop a feature without rework](#8-desenvolver-uma-feature-sem-retrabalho)
+9. [Test: the check ladder](#9-testar-a-escada-de-verificações)
+10. [Test on screen with Playwright](#10-testar-pela-tela-com-playwright)
 11. [Abrir o Pull Request](#11-abrir-o-pull-request)
-12. [Contribuir com a ajuda de uma IA](#12-contribuir-com-a-ajuda-de-uma-ia)
-13. [Deu errado? Problemas comuns](#13-deu-errado-problemas-comuns)
-14. [Glossário](#14-glossário)
+12. [Contribute with the help of an AI](#12-contribuir-com-a-ajuda-de-uma-ia)
+13. [Was it wrong? Common problems](#13-deu-errado-problemas-comuns)
+14. [Glossary](#14-glossário)
 
 ---
 
-## 0. O mapa: o que você vai montar
+## 0. The map: what you will assemble
 
-O DeskcommCRM é um CRM com agentes de IA que atendem pelo WhatsApp. Para mexer no código, você
-vai montar no seu computador uma cópia pequena e completa do sistema:
+DeskcommCRM is a CRM with AI agents that serve WhatsApp. To change the code, you
+will mount a small and complete copy of the system on your computer:
 
 ```
    Seu navegador  ──►  App Next.js (pnpm dev)  ──►  Supabase local (Docker)
@@ -48,60 +48,60 @@ vai montar no seu computador uma cópia pequena e completa do sistema:
                               └─► opcionais: WhatsApp (WAHA), Redis, provedor de IA
 ```
 
-- **App Next.js** — a tela e a API. Roda direto no seu computador e recarrega sozinho quando
-  você salva um arquivo.
-- **Supabase local** — o banco de dados, o login e o armazenamento de arquivos. Roda dentro do
-  Docker, que é um programa que liga "computadores de mentira" (contêineres) no seu.
-- **Opcionais** — WhatsApp, Redis e IA só são necessários se a sua mudança mexe neles. Para a
-  maioria das telas e regras, o sistema sobe sem eles.
+- **App Next.js** — the screen and the API. It runs directly on your computer and recharges itself when
+you save a file.
+- **Supabase local** — the database, login, and file storage. Wheel inside the
+Docker, which is a program that plugs "dummy computers" (containers) into yours.
+- **Optional** — WhatsApp, Redis and IA are only necessary if your change affects them. For the
+most screens and rules, the system goes up without them.
 
 ### Dois caminhos — escolha o seu
 
-| Você quer… | Caminho | Onde |
+| Do you want… | Path | Where |
 |---|---|---|
-| **Desenvolver** (editar código, testar, abrir PR) — em Mac, Linux ou Windows | O desta apostila | Capítulos 1 a 11 |
-| **Só ver o sistema rodando** numa máquina Ubuntu (ou VM), sem editar código | O instalador local | `./ubuntu-local-installer.sh` — ver [`SETUP.md`](SETUP.md), seção "Instalação local em Ubuntu/VM" |
-| **Usar o CRM de verdade** numa VPS | O instalador da VPS | [`README.md`](../README.md), seção "Instalar na sua VPS" |
+| **Develop** (edit code, test, open PR) — on Mac, Linux or Windows | This booklet | Chapters 1 to 11 |
+| **Just see the system running** on an Ubuntu machine (or VM), without editing code | The local installer | `./ubuntu-local-installer.sh` — see [`SETUP.md`](SETUP.md), section "Local installation on Ubuntu/VM" |
+| **Really use CRM** on a VPS | The VPS Installer | [`README.md`](../README.md), "Install on your VPS" section |
 
-> O instalador Ubuntu roda o app **dentro** do Docker em modo produção: ótimo para olhar, ruim para
-> desenvolver (cada mudança pede reconstruir a imagem). Ele também usa `apt-get` e `hostname -I`,
-> que só existem no Linux. Por isso esta apostila segue o caminho do desenvolvedor, que funciona
-> nos três sistemas.
+> The Ubuntu installer runs the app **inside** Docker in production mode: great to look at, bad to
+> develop (each change requires rebuilding the image). It also uses `apt-get` and `hostname -I`,
+> which only exist on Linux. That's why this booklet follows the developer's path, which works
+> on all three systems.
 
 ---
 
-## 1. O que baixar e instalar
+## 1. What to download and install
 
-### Windows: comece pelo WSL
+### Windows: start with WSL
 
-Os scripts do projeto são escritos para o terminal do Linux (`bash`). No Windows, instale o
-**WSL 2 com Ubuntu** e faça **tudo** desta apostila dentro dele:
+Project scripts are written for the Linux terminal (`bash`). On Windows, install the
+**WSL 2 with Ubuntu** and do **everything** from this booklet inside it:
 
-1. Abra o PowerShell como administrador e rode `wsl --install -d Ubuntu`.
-2. Reinicie o computador, abra o app "Ubuntu" e crie seu usuário.
-3. Instale o **Docker Desktop** para Windows e, nas configurações dele, ligue
-   *Resources › WSL integration* para a distribuição Ubuntu.
-4. Daqui em diante, siga as instruções marcadas como **Linux** — dentro do terminal do Ubuntu.
+1. Open PowerShell as administrator and run `wsl --install -d Ubuntu`.
+2. Restart the computer, open the "Ubuntu" app and create your user.
+3. Install **Docker Desktop** for Windows and, in its settings, turn on
+   *Resources › WSL integration* for the Ubuntu distribution.
+4. From now on, follow the instructions marked **Linux** — inside the Ubuntu terminal.
 
-Guarde o código **dentro** do Linux (ex.: `~/code/DeskcommCRM`), não em `/mnt/c/...`: o disco do
-Windows visto pelo WSL é muitas vezes mais lento e quebra a recarga automática.
+Store the code **inside** Linux (e.g. `~/code/DeskcommCRM`), not on `/mnt/c/...`: the disk of the
+Windows seen by WSL is often slower and breaks automatic reloading.
 
-### A lista de ferramentas
+### The tool list
 
-| Ferramenta | Para quê | Mac | Linux / WSL |
+| Tool | For what | Mac | Linux/WSL |
 |---|---|---|---|
-| **Git** | Baixar o código e registrar mudanças | `xcode-select --install` | `sudo apt install -y git` |
-| **Node.js 22** | Rodar o app e os scripts | via `nvm` (abaixo) | via `nvm` (abaixo) |
-| **pnpm 9.15.9** | Instalar as dependências do projeto | `corepack` (abaixo) | `corepack` (abaixo) |
-| **Docker** | Rodar o banco e os serviços | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Docker Desktop (WSL) ou `curl -fsSL https://get.docker.com \| sudo sh` |
-| **Supabase CLI** | Ligar o banco local | `brew install supabase/tap/supabase` | [instruções oficiais](https://supabase.com/docs/guides/local-development/cli/getting-started) |
+| **Git** | Download the code and register changes | `xcode-select --install` | `sudo apt install -y git` |
+| **Node.js 22** | Run the app and scripts | via `nvm` (below) | via `nvm` (below) |
+| **pnpm 9.15.9** | Install project dependencies | `corepack` (below) | `corepack` (below) |
+| **Docker** | Run the bank and services | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Docker Desktop (WSL) or `curl -fsSL https://get.docker.com \| sudo sh` |
+| **Supabase CLI** | Connect local bank | `brew install supabase/tap/supabase` | [official instructions](https://supabase.com/docs/guides/local-development/cli/getting-started) |
 | **psql** | Aplicar o esquema no banco | `brew install libpq && brew link --force libpq` | `sudo apt install -y postgresql-client` |
-| **GitHub CLI** (`gh`) | Fork, PR e acompanhar o CI pelo terminal | `brew install gh` | [instruções oficiais](https://github.com/cli/cli#installation) |
-| **Editor + assistente de IA** | Escrever o código | VS Code, Cursor, ou Claude Code no terminal | idem |
+| **GitHub CLI** (`gh`) | Fork, PR and follow the CI through the terminal | `brew install gh` | [official instructions](https://github.com/cli/cli#installation) |
+| **Editor + AI Assistant** | Write the code | VS Code, Cursor, or Claude Code in the terminal | ditto |
 
-No Mac, se você não tem o Homebrew (`brew`), instale primeiro em <https://brew.sh>.
+On Mac, if you don't have Homebrew (`brew`), install it on <https://brew.sh> first.
 
-**Node 22 com `nvm`** (o arquivo `.nvmrc` do projeto diz a versão):
+**Node 22 with `nvm`** (the project file `.nvmrc` says the version):
 
 ```bash
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
@@ -109,16 +109,16 @@ curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
 nvm install 22
 ```
 
-**pnpm na versão exata do projeto** (o campo `packageManager` do `package.json` diz qual):
+**pnpm in the exact version of the project** (the `packageManager` field of `package.json` says which one):
 
 ```bash
 corepack enable
 corepack prepare pnpm@9.15.9 --activate
 ```
 
-### Confira tudo de uma vez
+### Check everything at once
 
-Cole no terminal. Cada linha deve responder com uma versão; nenhuma pode dizer
+Paste it into the terminal. Each line must respond with a version; none can say
 `command not found`:
 
 ```bash
@@ -126,20 +126,20 @@ git --version; node -v; pnpm -v; docker --version; docker ps >/dev/null && echo 
 supabase --version; psql --version; gh --version | head -1; openssl version
 ```
 
-O que esperar: `node -v` começa com `v22`; `pnpm -v` é `9.15.9`; `docker OK` aparece (se não
-aparecer, o Docker Desktop não está aberto). O `openssl` já vem no Mac e no Linux.
+What to expect: `node -v` starts with `v22`; `pnpm -v` is `9.15.9`; `docker OK` appears (if not
+appears, Docker Desktop is not open). `openssl` already comes on Mac and Linux.
 
-> **Memória do computador.** O banco local sozinho ocupa perto de 2 GB de RAM. Com o app, o navegador
-> e o editor, conte com **8 GB no mínimo** e 16 GB para rodar os testes de tela com folga.
+> **Computer memory.** The local bank alone takes up close to 2 GB of RAM. With the app, the browser
+> and the editor, count on **8 GB at least** and 16 GB to run the screen tests comfortably.
 
 ---
 
-## 2. Pegar o código
+## 2. Get the code
 
-### 2.1 Fork e clone
+### 2.1 Fork and clone
 
-O código mora em <https://github.com/melgarafael/DeskcommCRM>. Você não escreve direto nele: cria
-uma **cópia sua** (o *fork*), trabalha nela e propõe as mudanças de volta (o *Pull Request*).
+The code lives at <https://github.com/melgarafael/DeskcommCRM>. You don't write directly into it: you create
+a **copy of yourself** (the *fork*), work on it and propose the changes back (the *Pull Request*).
 
 ```bash
 gh auth login                                  # entra na sua conta do GitHub (uma vez só)
@@ -148,61 +148,61 @@ cd DeskcommCRM
 git remote -v                                  # origin = o seu fork; upstream = o projeto
 ```
 
-Sem o `gh`: clique em **Fork** no site do GitHub, depois
-`git clone https://github.com/<seu-usuario>/DeskcommCRM.git` e
+Without `gh`: click **Fork** on the GitHub website, then
+`git clone https://github.com/<seu-usuario>/DeskcommCRM.git` and
 `git remote add upstream https://github.com/melgarafael/DeskcommCRM.git`.
 
-### 2.2 Assine os seus commits com o seu nome
+### 2.2 Sign your commits with your name
 
-Sem isto, o seu trabalho não aparece no seu perfil do GitHub:
+Without this, your work will not appear on your GitHub profile:
 
 ```bash
 git config --global user.name  "Seu Nome"
 git config --global user.email "o-email-da-sua-conta@github.com"
 ```
 
-### 2.3 Instale as dependências e arme as guardas
+### 2.3 Install outbuildings and set up guards
 
 ```bash
 pnpm install
 bash .agents/skills/deskcomm-contribuir/scripts/armar-hooks.sh
 ```
 
-O segundo comando instala três guardas do git que evitam os erros mais caros: commit de
-mudança no banco sem os três arquivos obrigatórios, push direto na `main` e commit assinado como
-`root`. Elas avisam e bloqueiam só o que é irreversível.
+The second command installs three git guards that prevent the most expensive mistakes: commit
+change in the bank without the three mandatory files, direct push to `main` and commit signed as
+`root`. They warn and block only what is irreversible.
 
-### 2.4 Nunca trabalhe na `main` — crie um ramo
+### 2.4 Never work at `main` — create a branch
 
-Cada mudança nasce num **ramo** (branch) novo, a partir da `main` **do projeto** (não do seu fork):
+Each change is born in a new **branch** (branch), from `main` **of the project** (not its fork):
 
 ```bash
 git fetch upstream
 git switch -c fix/o-que-voce-conserta upstream/main
 ```
 
-Nomes de ramo: `feat/...` para funcionalidade, `fix/...` para conserto, `docs/...` para
-documentação, `chore/...` para manutenção.
+Branch names: `feat/...` for feature, `fix/...` for fix, `docs/...` for
+documentation, `chore/...` for maintenance.
 
-> **Por que não do `main` do fork?** Se você também usa o seu fork para a sua própria instalação,
-> o `main` dele carrega a sua marca e as suas configurações — e um PR aberto de lá proporia tudo
-> isso ao produto inteiro, sem gerar conflito nenhum. Já aconteceu (PR #465).
+> **Why not `main` the fork?** If you also use your fork for your own installation,
+> his `main` carries your brand and your settings — and an open PR from there would propose everything
+> this applies to the entire product, without generating any conflict. It already happened (PR #465).
 
 ---
 
-## 3. Subir o banco de dados local
+## 3. Upload the local database
 
-Fonte: o mesmo roteiro que o CI usa, em
+Fonte: the same script that CI uses, in
 [`receita-e2e-local.md`](../.agents/skills/deskcomm-contribuir/references/receita-e2e-local.md).
 
-### 3.1 Por que não "rodar as migrations"
+### 3.1 Why not "run migrations"
 
-A pasta `supabase/migrations/` é o **histórico** de mudanças do banco. Ela não sobe sozinha num
-banco vazio (algumas peças antigas dependiam do Supabase na nuvem). O esquema completo e atual vive
-num único arquivo, **`supabase/baseline.sql`** — o mesmo que o instalador aplica na VPS de cada
-cliente. Por isso a receita abaixo liga o Supabase **sem** as migrations e aplica o baseline.
+The `supabase/migrations/` folder is the bank's **history** of changes. She doesn't climb alone
+empty bank (some old parts depended on Supabase in the cloud). The complete and current scheme lives
+in a single file, **`supabase/baseline.sql`** — the same one that the installer applies to each VPS
+customer. That's why the recipe below connects Supabase **without** migrations and applies the baseline.
 
-### 3.2 A receita (com o Docker aberto, na pasta do projeto)
+### 3.2 The recipe (with Docker open, in the project folder)
 
 ```bash
 # 1. liga o Supabase sem a pasta de migrations (ela é devolvida no passo 5)
@@ -229,31 +229,31 @@ mv /tmp/migrations-off/* supabase/migrations/ && rmdir /tmp/migrations-off
 ```
 
 A primeira vez demora: o `supabase start` baixa as imagens (alguns GB). Ao terminar, ele imprime
-endereços e chaves. Os que você vai usar:
+addresses and keys. The ones you will use:
 
-| O quê | Endereço |
+| What | Address |
 |---|---|
-| API do Supabase | `http://127.0.0.1:54321` |
+| Supabase API | `http://127.0.0.1:54321` |
 | Banco Postgres | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` |
-| **Studio** (painel para ver as tabelas) | <http://127.0.0.1:54323> |
-| **Mailpit** (caixa de e-mail falsa: convites, recuperação de senha) | <http://127.0.0.1:54324> |
+| **Studio** (panel to view tables) | <http://127.0.0.1:54323> |
+| **Mailpit** (fake email box: invitations, password recovery) | <http://127.0.0.1:54324> |
 
-> Não troque a versão do Postgres em `supabase/config.toml`: o baseline usa recursos que exigem a
-> versão que está lá.
+> Do not change the version of Postgres to `supabase/config.toml`: the baseline uses features that require the
+> version that is there.
 
-**Se o passo 1 falhar no meio**, a pasta de migrations pode ter ficado em `/tmp/migrations-off`.
-Antes de qualquer coisa, devolva-a com o passo 5 e confira com `git status` que nada sumiu.
+**If step 1 fails in the middle**, the migrations folder may have been left at `/tmp/migrations-off`.
+Before anything else, return it with step 5 and check with `git status` that nothing is missing.
 
 ---
 
 ## 4. Configurar o ambiente (`.env.local`)
 
-O app lê suas configurações de um arquivo chamado `.env.local`, na raiz do projeto. Ele **nunca**
-vai para o GitHub (está no `.gitignore`), porque guarda chaves.
+The app reads its settings from a file called `.env.local`, in the root of the project. He **never**
+goes to GitHub (it's at `.gitignore`), because it keeps keys.
 
-### 4.1 Gerar o arquivo a partir do banco que está de pé
+### 4.1 Generate the file from the bench that is standing
 
-Cole o bloco inteiro. Ele lê as chaves do Supabase local e gera as chaves de criptografia:
+Glue the entire block together. It reads the keys from local Supabase and generates the encryption keys:
 
 ```bash
 S="$(supabase status -o env)"
@@ -281,37 +281,37 @@ EOF
 grep -c '=' .env.local   # deve mostrar 12
 ```
 
-Confira que as quatro primeiras linhas **não** ficaram vazias: `head -5 .env.local`. Se ficaram, o
-Supabase não está de pé — volte ao capítulo 3.
+Check that the first four lines are **not** empty: `head -5 .env.local`. If they stayed, the
+Supabase is not standing — return to chapter 3.
 
-> **Atenção à URL.** `NEXT_PUBLIC_SUPABASE_URL` precisa começar com `http://127.0.0.1` ou
-> `http://localhost`. Se aparecer um endereço `supabase.co`, você está apontando para um banco na
-> nuvem — pare e corrija. Testes rodando contra um banco real já escreveram dados de teste em
-> produção neste projeto.
+> **Pay attention to the URL.** `NEXT_PUBLIC_SUPABASE_URL` must start with `http://127.0.0.1` or
+> `http://localhost`. If an `supabase.co` address appears, you are pointing to a bank in
+> cloud — stop and correct. Tests running against a real database have already written test data in
+> production on this project.
 
-### 4.2 O que cada grupo significa
+### 4.2 What each group means
 
-| Variável | Em palavras simples |
+| Variable | In simple words |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` / `ANON_KEY` | Onde o navegador acha o banco, e a chave pública dele |
-| `SUPABASE_SERVICE_ROLE_KEY` | A chave-mestra do banco, que só o servidor usa. Nunca vai para o navegador |
-| `SUPABASE_DB_URL` | Conexão direta com o Postgres, usada por scripts |
-| `NEXT_PUBLIC_APP_URL` | O endereço em que o app responde |
-| `*_SECRET`, `*_KEY` | Cadeados: protegem CPF, credenciais de IA e do WhatsApp, links de exportação LGPD e as rotinas internas |
+| `NEXT_PUBLIC_SUPABASE_URL` / `ANON_KEY` | Where does the browser find the bank, and its public key |
+| `SUPABASE_SERVICE_ROLE_KEY` | The bank's master key, which only the server uses. Never goes to browser |
+| `SUPABASE_DB_URL` | Direct connection to Postgres, used by scripts |
+| `NEXT_PUBLIC_APP_URL` | The address the app responds to |
+| `*_SECRET`, `*_KEY` | Padlocks: protect CPF, AI and WhatsApp credentials, export links LGPD and internal routines |
 
-**Só três variáveis são obrigatórias para o app abrir em desenvolvimento** (as do Supabase). As
-demais o app exige apenas em produção — a regra está em `lib/env.ts`, nas funções `required` e
-`requiredAlways`. Gerar os cadeados mesmo assim evita erro na hora em que você salvar uma chave
-de IA ou um CPF.
+**Only three variables are mandatory for the app to open in development** (those from Supabase). To the
+the app only requires it in production — the rule is in `lib/env.ts`, in the functions `required` and
+`requiredAlways`. Generating the padlocks anyway avoids errors when you save a key
+of AI or a CPF.
 
-A lista completa de variáveis, com explicação de cada uma, está em [`.env.example`](../.env.example)
-e no guia [`SETUP.md`](SETUP.md).
+The complete list of variables, with an explanation of each one, is at [`.env.example`](../.env.example)
+and in the guide [`SETUP.md`](SETUP.md).
 
-### 4.3 Um segredo que mora no banco (só se for mexer em integrações)
+### 4.3 A secret that lives in the bank (only if you are going to touch integrations)
 
-Webhooks de captação, Nuvemshop e a credencial própria de WhatsApp usam uma chave guardada **no
-banco**, não no `.env.local`. Sem ela, telas como "Gerar segredo" respondem
-`encryption_unavailable`. O instalador da VPS sempre grava essa chave; aqui, grave uma vez:
+Capture webhooks, Nuvemshop, and WhatsApp's own credential use a key stored in **the
+bank**, not at `.env.local`. Without it, screens like "Generate secret" respond
+`encryption_unavailable`. The VPS installer always records this key; here, record once:
 
 ```bash
 psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -c \
@@ -321,72 +321,72 @@ psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=
 
 ---
 
-## 5. Criar o dono e abrir o sistema
+## 5. Create the owner and open the system
 
-O DeskcommCRM **não tem tela de cadastro aberta**: o primeiro usuário (o "dono") é criado por um
-script, exatamente como o instalador faz numa VPS.
+DeskcommCRM **does not have an open registration screen**: the first user (the "owner") is created by a
+script, exactly like the installer does on a VPS.
 
 ```bash
 OWNER_EMAIL=voce@exemplo.com OWNER_PASSWORD='Uma-Senha-Forte-123' OWNER_ORG_NAME='Minha Loja Teste' \
   pnpm exec tsx scripts/bootstrap-owner.ts
 ```
 
-Ele cria, sem duplicar se rodar de novo: o usuário, a organização, o vínculo de `admin` e a
-permissão de super-administrador da plataforma.
+It creates, without duplicating if run again: the user, the organization, the `admin` link and the
+platform super administrator permission.
 
-Agora ligue o app:
+Now turn on the app:
 
 ```bash
 pnpm dev
 ```
 
-Abra <http://localhost:3000>, entre com o e-mail e a senha acima, e o **onboarding** do próprio
-sistema conduz o resto (WhatsApp, IA, funil, equipe). Pode pular as etapas que dependem de peças
-opcionais.
+Open <http://localhost:3000>, enter the email and password above, and your own **onboarding**
+system drives the rest (WhatsApp, AI, pipeline, team). You can skip parts-dependent steps
+optional.
 
-Para conferir a saúde do sistema: <http://localhost:3000/api/v1/health>. Sem WhatsApp e sem Redis
-configurados, é normal ele apontar essas duas peças como indisponíveis.
+To check the health of the system: <http://localhost:3000/api/v1/health>. Without WhatsApp and without Redis
+configured, it is normal for it to indicate these two parts as unavailable.
 
-**Pronto: você tem o DeskcommCRM rodando no seu computador.** O resto da apostila é sobre mexer
-nele com segurança.
+**Ready: you have DeskcommCRM running on your computer.** The rest of the booklet is about tinkering
+him safely.
 
 ---
 
-## 6. Peças opcionais: WhatsApp, IA, rotinas e e-mail
+## 6. Optional parts: WhatsApp, AI, routines and email
 
-Ligue só o que a sua mudança precisa.
+Only call what your mover needs.
 
-### Inteligência artificial
+### Artificial intelligence
 
-As chaves de IA **não** vão no `.env.local`: o dono as cadastra pela tela, em
+AI keys **do not** go to `.env.local`: the owner registers them on the screen, in
 **IA › Credenciais** (`/app/ai/credentials`), escolhendo o provedor (OpenRouter, Anthropic,
-OpenAI, Google…). A chave fica cifrada no banco com o `AI_CRED_AES_KEY` que você gerou. Para
-testar o agente conversando, você precisa de uma chave real de algum provedor.
+OpenAI, Google…). The key is encrypted in the bank with the `AI_CRED_AES_KEY` that you generated. To
+test the chatting agent, you need a real key from some provider.
 
 ### WhatsApp (WAHA)
 
-O WhatsApp passa pelo WAHA, que roda em Docker. O passo a passo completo — gerar a chave, o hash
-SHA-512, o segredo do webhook e um endereço público com `ngrok` — está em
-[`SETUP.md`](SETUP.md), seção "3. WAHA — WhatsApp". Resumo: preencher `WAHA_API_KEY`,
+WhatsApp passes through WAHA, which runs on Docker. The complete step-by-step guide — generate the key, hash
+SHA-512, the webhook secret, and a public address with `ngrok` — is in
+[`SETUP.md`](SETUP.md), section "3. WAHA — WhatsApp". Summary: fill in `WAHA_API_KEY`,
 `WAHA_API_KEY_SHA512`, `WAHA_HMAC_SECRET`, `WAHA_API_BASE_URL=http://localhost:3030` e
-`WAHA_WEBHOOK_BASE_URL` no `.env.local`, e então subir só o WAHA:
+`WAHA_WEBHOOK_BASE_URL` on `.env.local`, and then go up just WAHA:
 
 ```bash
 docker compose --env-file .env.local up -d waha
 ```
 
-O `--env-file` importa: sem ele, o Docker procura as chaves num arquivo `.env` e sobe o WAHA sem
-senha. O endereço pelo qual o WAHA avisa o app sobre mensagens novas vem de `WAHA_HOOK_BASE_URL`
-(veja o `docker-compose.yml`); com o app em `pnpm dev`, ele é `http://host.docker.internal:3000`.
-O painel do WAHA fica em <http://localhost:3030/dashboard/>.
+`--env-file` matters: without it, Docker looks for the keys in a file `.env` and uploads WAHA without
+password. The address through which WAHA notifies the app about new messages comes from `WAHA_HOOK_BASE_URL`
+(see `docker-compose.yml`); with the app at `pnpm dev`, it is `http://host.docker.internal:3000`.
+The WAHA panel is at <http://localhost:3030/dashboard/>.
 
-> Em Mac com chip Apple (M1 em diante), a imagem do WAHA roda emulada (`linux/amd64`): funciona,
-> mas é mais lenta.
+> On a Mac with an Apple chip (M1 onwards), the WAHA image runs emulated (`linux/amd64`): it works,
+> but it is slower.
 
 ### Rotinas (crons) e o worker
 
-Na VPS, um agendador chama as rotinas do sistema (drenar a fila de eventos, follow-ups,
-prospecção). Com `pnpm dev`, ninguém as chama. Quando sua mudança depende delas, abra um segundo
+On the VPS, a scheduler calls the system routines (draining the event queue, follow-ups,
+prospecting). With `pnpm dev`, no one calls them. When your change depends on them, open a second
 terminal:
 
 ```bash
@@ -396,34 +396,34 @@ pnpm worker      # o processador de eventos e do agente de IA
 
 ### Redis
 
-Sem `UPSTASH_REDIS_REST_URL` no `.env.local`, o limite de requisições usa um contador em memória —
-perfeito para desenvolver. **Não** preencha essa variável apontando para um Redis que não está de
-pé: alguns testes passam a esperar 15 s por ele e falham.
+Without `UPSTASH_REDIS_REST_URL` in `.env.local`, the request limit uses an in-memory counter —
+perfect for developing. **Do not** fill in this variable pointing to a Redis that is not in
+foot: some tests start waiting 15 s for it and fail.
 
-### E-mail
+### Email
 
-Os e-mails de login (convite, recuperação de senha) caem no **Mailpit**,
-<http://127.0.0.1:54324>. Os e-mails do próprio CRM (via SMTP ou Resend) ficam desligados enquanto
-as variáveis estiverem vazias — que é exatamente o estado de uma instalação nova, e bom de testar.
+Login emails (invitation, password recovery) go to **Mailpit**,
+<http://127.0.0.1:54324>. Emails from the CRM itself (via SMTP or Resend) are turned off while
+the variables are empty — which is exactly the state of a new installation, and good to test.
 
 ---
 
-## 7. O dia a dia: ligar, desligar, atualizar
+## 7. Everyday life: on, off, update
 
 | Quero… | Comando |
 |---|---|
-| Ligar o banco | `supabase start` (o Docker precisa estar aberto) |
+| Connect the bank | `supabase start` (Docker must be open) |
 | Ligar o app | `pnpm dev` |
-| Desligar o banco (os dados ficam) | `supabase stop` |
-| Ver as tabelas | Studio: <http://127.0.0.1:54323> |
-| Apagar tudo e começar do zero | `supabase stop --no-backup`, depois o capítulo 3 inteiro, o 4.3 (o segredo do banco foi junto) e o 5 |
+| Disconnect the bank (the data remains) | `supabase stop` |
+| See the tables | Studio: <http://127.0.0.1:54323> |
+| Erase everything and start from scratch | `supabase stop --no-backup`, then the entire chapter 3, 4.3 (the bank secret was included) and 5 |
 
-Se um dia o `supabase start` reclamar de alguma migration, ligue com o bloco inteiro do
-capítulo 3.2: ele é seguro de repetir.
+If one day `supabase start` complains about a migration, call the entire block of
+chapter 3.2: it is safe to repeat.
 
-### Trazer as novidades do projeto
+### Bring project news
 
-O projeto muda todo dia. Antes de começar qualquer trabalho:
+The project changes every day. Before starting any work:
 
 ```bash
 git fetch upstream
@@ -432,17 +432,17 @@ pnpm install                     # caso as dependências tenham mudado
 psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -q -f supabase/baseline.sql
 ```
 
-A última linha aplica as mudanças de banco que chegaram. O baseline é **idempotente**: aplicar de
-novo não duplica nem quebra nada — é exatamente o que o `update.sh` faz na VPS dos clientes.
+The last line applies the incoming bank changes. The baseline is **idempotent**: apply
+new doesn't duplicate or break anything — that's exactly what `update.sh` does on customers' VPS.
 
-**Nunca** use `git reset --hard` nem `git push --force` para "atualizar": esses comandos apagam
-trabalho. Se o `merge` acusar conflito, pare e leia os dois lados (ou peça ajuda no PR).
+**Never** use `git reset --hard` or `git push --force` to "update": these commands erase
+work. If `merge` reports conflict, stop and read both sides (or ask for help in PR).
 
 ---
 
-## 8. Desenvolver uma feature sem retrabalho
+## 8. Develop a feature without rework
 
-### 8.1 Onde fica cada coisa
+### 8.1 Where is everything
 
 ```
 app/                 telas (App Router) e a API em app/api/v1/
@@ -457,76 +457,76 @@ tests/               unit/, e2e/ (Playwright), invariants/ (banco real), shell/
 docs/                documentação — o mapa é docs/index.md
 ```
 
-### 8.2 Antes de codar
+### 8.2 Before coding
 
-1. **Escolha uma issue** em <https://github.com/melgarafael/DeskcommCRM/issues> (procure as
-   etiquetas `good first issue` e `help wanted`) e comente **"pego esta"**. Um mantenedor atribui a
-   você. Sem resposta em 48 h, comece e diga isso no PR.
-2. **Leia a doutrina** do que vai tocar: [`CLAUDE.md`](../CLAUDE.md) é a lei do projeto;
-   [`AGENTS.md`](../AGENTS.md) é a versão para qualquer IA; [`docs/current-state.md`](current-state.md)
-   diz o que está pronto e o que está quebrado.
-3. **Traga a `main`** (capítulo 7) para começar atualizado.
+1. **Choose an issue** from <https://github.com/melgarafael/DeskcommCRM/issues> (look for the
+tags `good first issue` and `help wanted`) and comment **"I got this"**. A maintainer assigns the
+you. No response in 48h, start and say so in PR.
+2. **Read the doctrine** of what you are going to play: [`CLAUDE.md`](../CLAUDE.md) is the law of the project;
+[`AGENTS.md`](../AGENTS.md) is the version for any AI; [`docs/current-state.md`](current-state.md)
+tells you what's ready and what's broken.
+3. **Bring `main`** (chapter 7) to get updated.
 
-### 8.3 As regras que mais derrubam PR
+### 8.3 The rules that bring PR down the most
 
-Não é preciso decorar o `CLAUDE.md` inteiro no primeiro dia. Estas são as que mais custam:
+There is no need to memorize the entire `CLAUDE.md` on the first day. These are the ones that cost the most:
 
-| Regra | Em palavras simples |
+| Rule | In simple words |
 |---|---|
-| **Toda tabela de cliente tem `organization_id` e RLS** | Cada empresa só enxerga os próprios dados. Tabela nova sem isso vaza dado entre clientes |
-| **Mudança de banco sai como "tripla"** | (1) arquivo novo em `supabase/migrations/`, (2) bloco idempotente no fim do `supabase/baseline.sql` e (3) uma linha `-- manifest: <o quê e por quê>` no cabeçalho do próprio `.sql`. Sem o baseline, a mudança nunca chega a quem já instalou |
-| **Todo dado de fora passa pelo Zod** | Corpo de requisição, webhook, variável de ambiente: validados antes de usar |
-| **A API responde com `ok()` / `fail()`** | Os formatos de sucesso e erro vivem em `lib/api/wrappers.ts` |
-| **Texto de tela passa por `t("...")` e ganha espanhol** | O produto fala português e espanhol; frase nova sem tradução em `lib/i18n/dicionario.ts` reprova no CI. Não fala espanhol? Mande assim mesmo e avise no PR |
-| **Tela nova tem porta** | Declare-a em `lib/navigation/registry.ts`, senão ninguém chega nela sem digitar a URL |
-| **Nada de `console.log`** | Use `lib/logger.ts`. O lint só *avisa* — a revisão reprova |
-| **Feature não cita fornecedor** | O código das funcionalidades não chama WAHA, Meta etc. pelo nome; passa pela camada de canais. Confira com `pnpm lint:channels` |
-| **A marca não se troca no código** | Nome e logo da sua instalação vivem no banco e na tela Configurações › Marca |
+| **Every customer table has `organization_id` and RLS** | Each company only sees its own data. New table without this leaks data among customers |
+| **Change of bank comes out as "triple"** | (1) new file at `supabase/migrations/`, (2) idempotent block at the end of `supabase/baseline.sql` and (3) a line `-- manifest: <o quê e por quê>` in the header of `.sql` itself. Without the baseline, the change never reaches those who have already installed it |
+| **All outside data passes through Zod** | Request body, webhook, environment variable: validated before use |
+| **The API responds with `ok()` / `fail()`** | Success and error formats live in `lib/api/wrappers.ts` |
+| **Screen text goes through `t("...")` and gains Spanish** | The product speaks Portuguese and Spanish; new sentence without translation in `lib/i18n/dicionario.ts` fails the CI. Don't speak Spanish? Send it anyway and let us know in PR |
+| **New screen has door** | Declare it at `lib/navigation/registry.ts`, otherwise no one will reach it without typing the URL |
+| **No `console.log`** | Use `lib/logger.ts`. The lint just *warns* — the review fails |
+| **Feature does not mention supplier** | The functionality code does not call WAHA, Meta, etc. by name; passes through the channel layer. Check it out with `pnpm lint:channels` |
+| **The brand is not changed in the code** | Your installation's name and logo live in the database and on the Settings › Brand |
 
-Se a sua peça é algo vivo do sistema (lead, agente, follow-up, tela, worker), responda também o
-**checklist do Sistema Vivo** em [`doctrine/sistema-vivo.md`](doctrine/sistema-vivo.md): toda
-peça tem entrada, saída, registro, tela, porta e um jeito de não morrer calada.
+If your piece is something alive in the system (lead, agent, follow-up, screen, worker), also answer the
+**Vivo System checklist** at [`doctrine/sistema-vivo.md`](doctrine/sistema-vivo.md): all
+The piece has an entrance, exit, registration, screen, door and a way of not dying in silence.
 
-### 8.4 O ciclo de trabalho
+### 8.4 The duty cycle
 
 ```
 issue → "pego esta" → ramo novo → código → teste que fica vermelho sem o conserto
       → sabotagem (cap. 9.3) → verificações (cap. 9) → prova pela tela (cap. 10) → PR (cap. 11)
 ```
 
-Commits seguem o padrão *conventional commits*, em português mesmo, no imperativo:
+Commits follow the *conventional commits* pattern, in Portuguese, in the imperative:
 `fix(agenda): a consulta remarcada não some do dia`.
 
 ---
 
-## 9. Testar: a escada de verificações
+## 9. Test: the check ladder
 
-### 9.1 Os degraus
+### 9.1 The steps
 
-Rode de cima para baixo. Os primeiros são rápidos e pegam a maior parte dos problemas.
+Rotate from top to bottom. The first ones are fast and catch most of the problems.
 
-| Comando | O que confere | Precisa de Docker? | Quando rodar |
+| Command | What gives | Do you need Docker? | When to run |
 |---|---|---|---|
-| `pnpm cercas` | As guardas estruturais: baseline, docs, workflows, espanhol, fragmentos de release — o que mais reprova PR | Não | Sempre |
-| `pnpm typecheck` | Os tipos do TypeScript, inclusive nos testes | Não | Sempre |
-| `pnpm lint` | Estilo e erros comuns | Não | Sempre |
-| `pnpm lint:channels` | Nenhuma feature citando fornecedor | Não | Sempre |
-| `pnpm test:unit` | Todos os testes unitários do repositório | Não | Sempre |
-| `pnpm test:shell` | Os scripts de instalação e atualização da VPS | Não | Se tocou `hostgator-setup-kit/`, `Dockerfile*` ou `docker-compose*` |
-| `pnpm test:db` | Postgres limpo + baseline instalado e reaplicado + as leis do banco (isolamento entre empresas) | **Sim** | Se tocou banco, RLS, permissões, roteamento, automações |
-| `pnpm build` | O app compila em modo produção | Não | Antes do PR |
-| Playwright | A jornada pela tela | **Sim** | Se tocou tela ou fluxo (capítulo 10) |
+| `pnpm cercas` | Structural guards: baseline, docs, workflows, Spanish, release fragments — what most disapproves of PR | No | Always |
+| `pnpm typecheck` | The TypeScript types, including in tests | No | Always |
+| `pnpm lint` | Style and common mistakes | No | Always |
+| `pnpm lint:channels` | No features citing supplier | No | Always |
+| `pnpm test:unit` | All unit tests in the repository | No | Always |
+| `pnpm test:shell` | The VPS installation and upgrade scripts | No | If you touched `hostgator-setup-kit/`, `Dockerfile*` or `docker-compose*` |
+| `pnpm test:db` | Postgres clean + baseline installed and reapplied + bank laws (isolation between companies) | **Yes** | If you touched bank, RLS, permissions, routing, automations |
+| `pnpm build` | The app compiles in production mode | No | Before PR |
+| Playwright | The journey through the screen | **Yes** | If touched screen or stream (chapter 10) |
 
-O CI roda tudo isso de novo no seu PR. Rodar antes só poupa a ida e volta.
+CI runs all this again in your PR. Running beforehand only saves the round trip.
 
-### 9.2 Ler o resultado do `test:unit` sem se enganar
+### 9.2 Read the `test:unit` result without making a mistake
 
-Duas armadilhas já custaram PRs aqui:
+Two traps have already cost PRs here:
 
-- **`pnpm test:unit` não é `vitest run tests/unit`.** O script roda o repositório inteiro, inclusive
-  os testes que moram ao lado do código em `lib/`, `app/` e `components/`. Rodar só a pasta
-  `tests/unit` dá um verde menor.
-- **Não corte a saída com `tail`.** Guarde tudo num arquivo e leia o rodapé:
+- **`pnpm test:unit` is not `vitest run tests/unit`.** The script runs the entire repository, including
+the tests that live next to the code at `lib/`, `app/` and `components/`. Rotate just the folder
+`tests/unit` gives a smaller green.
+- **Do not cut the output with `tail`.** Save everything in a file and read the footer:
 
 ```bash
 pnpm test:unit > /tmp/vt.log 2>&1; echo "exit=$?"
@@ -534,38 +534,38 @@ grep -aE "Test Files|Tests " /tmp/vt.log | tail -2        # o rodapé: esta é a
 grep -aE "^ *FAIL " /tmp/vt.log | sed 's/ > .*//' | sort | uniq -c   # quais arquivos falharam
 ```
 
-Para rodar um arquivo só enquanto trabalha: `pnpm test:unit caminho/do/arquivo.test.ts`.
+To run a file only while working: `pnpm test:unit caminho/do/arquivo.test.ts`.
 
-> **Vermelho que não é seu:** `lib/ai/dispatcher/rate-limit.test.ts` falha se o seu `.env.local`
-> tiver `UPSTASH_REDIS_REST_URL` apontando para um Redis desligado. Tire a variável (capítulo 6).
+> **Red that is not yours:** `lib/ai/dispatcher/rate-limit.test.ts` fails if your `.env.local`
+> has `UPSTASH_REDIS_REST_URL` pointing to an off Redis. Remove the variable (chapter 6).
 
-### 9.3 A sabotagem: provar que o seu teste vigia
+### 9.3 Sabotage: proving that your test monitors
 
-Um teste que continua verde quando o conserto sai não protege nada. Depois de **commitar**:
+A test that remains green when the fix comes out doesn't protect anything. After **committing**:
 
-1. Desfaça só a linha do conserto (não o commit inteiro).
-2. Preveja quantos testes vão falhar, e quais.
-3. Rode e confira se bateu.
-4. Restaure o conserto e confira que ele está lá de novo (`git diff` vazio, e o conserto presente).
+1. Undo only the fix line (not the entire commit).
+2. Predict how many tests will fail, and which ones.
+3. Rotate and check if it clicks.
+4. Restore the fix and check that it is there again (`git diff` empty, and the fix is present).
 
-Escreva no PR: *"sabotagem: 1 vermelho de 12, o previsto"*. **Commite antes de sabotar** — sabotar
-trabalho não salvo já apagou consertos neste projeto mais de uma vez.
+Write in PR: *"sabotage: 1 red out of 12, as predicted"*. **Commit before sabotage** — sabotage
+unsaved work has deleted fixes on this project more than once.
 
 ---
 
-## 10. Testar pela tela com Playwright
+## 10. Test on screen with Playwright
 
-O Playwright é um robô que abre um navegador de verdade, clica e lê a tela como uma pessoa faria.
-Neste projeto, ele é a **prova de que a experiência funciona** — chamada de API (`curl`) prova o
-servidor, não o que o usuário vê. Fonte da receita:
-[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribuir/references/receita-e2e-local.md) e,
-acima dela, o próprio [`.github/workflows/e2e.yml`](../.github/workflows/e2e.yml).
+Playwright is a robot that opens a real browser, clicks and reads the screen like a person would.
+In this project, it is **proof that the experiment works** — API call (`curl`) proves the
+server, not what the user sees. Source of income:
+[`receita-e2e-local.md`](../.agents/skills/deskcomm-contribuir/references/receita-e2e-local.md) and,
+above it, [`.github/workflows/e2e.yml`](../.github/workflows/e2e.yml) himself.
 
-### 10.1 Preparar (uma vez)
+### 10.1 Prepare (once)
 
-Os testes de tela rodam num **ambiente separado** do seu `.env.local`, para nunca escreverem no
-banco errado. Faça numa cópia de trabalho própria (*worktree*), ao lado do projeto — não em `/tmp`,
-que o sistema limpa sozinho:
+Screen tests run in a **separate environment** from your `.env.local`, so they never write to the
+wrong bank. Make it in your own working copy (*worktree*), next to the project — not in `/tmp`,
+that the system cleans itself:
 
 ```bash
 git worktree add ../deskcomm-e2e HEAD && cd ../deskcomm-e2e
@@ -573,7 +573,7 @@ pnpm install                                         # node_modules de verdade, 
 pnpm exec playwright install --with-deps chromium    # o navegador do robô
 ```
 
-Com o Supabase local já ligado (capítulo 3):
+With the local Supabase already connected (chapter 3):
 
 ```bash
 pnpm e2e:env     # gera o .env.e2e apontando para o Supabase LOCAL (recusa qualquer outro)
@@ -581,9 +581,9 @@ pnpm e2e:build   # compila o app em modo produção, como na VPS
 cp .env.e2e .env.local && pnpm exec tsx scripts/seed-e2e-credentials.ts   # cria os usuários de teste
 ```
 
-Os usuários de teste têm e-mails `e2e-admin@deskcomm.test`, `e2e-manager@…`, `e2e-agent@…`,
-`e2e-viewer@…` e `e2e-dono@…`. Algumas specs pedem dados extras; o cabeçalho de cada uma diz qual
-`scripts/seed-e2e-*.ts` rodar. O CI sempre roda estes três:
+Test users have emails `e2e-admin@deskcomm.test`, `e2e-manager@…`, `e2e-agent@…`,
+`e2e-viewer@…` and `e2e-dono@…`. Some specs ask for extra data; the header of each one says which one
+`scripts/seed-e2e-*.ts` rotate. The CI always runs these three:
 
 ```bash
 pnpm exec tsx scripts/seed-e2e-escalacao.ts
@@ -591,7 +591,7 @@ pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capacidades-ausentes.ts
 pnpm exec tsx scripts/seed-e2e-followup-agent.ts
 ```
 
-### 10.2 Rodar
+### 10.2 Rotate
 
 ```bash
 pnpm exec playwright test tests/e2e/credenciais-de-ia.spec.ts --reporter=list   # uma spec
@@ -601,18 +601,18 @@ pnpm exec playwright test tests/e2e/<spec>.spec.ts --trace on                   
 pnpm exec playwright show-trace test-results/<pasta>/trace.zip                  # assiste à gravação
 ```
 
-O próprio Playwright liga o app (`next start`) na porta 3001; não é preciso deixar o `pnpm dev`
-ligado. Rode **uma spec por vez** — a suíte inteira é tarefa do CI, que a divide em partes.
+Playwright itself connects the app (`next start`) to port 3001; no need to leave `pnpm dev`
+connected. Run **one spec at a time** — the entire suite is the task of CI, which divides it into parts.
 
-**Mudou código do app?** Rode `pnpm e2e:build` de novo antes: o teste usa o app compilado.
+**Did you change the app's code?** Run `pnpm e2e:build` again first: the test uses the compiled app.
 
-**Leia o rodapé, não os símbolos.** Um ✘ pode ser um teste marcado como "falha esperada". A
-resposta é a linha final: `N passed`, `N failed`.
+**Read the footer, not the symbols.** A ✘ could be a test marked "expected failure". THE
+answer is the final line: `N passed`, `N failed`.
 
-### 10.3 Escrever uma spec
+### 10.3 Write a spec
 
-Use como molde uma spec curta que já existe, por exemplo
-[`tests/e2e/credenciais-de-ia.spec.ts`](../tests/e2e/credenciais-de-ia.spec.ts). O esqueleto:
+Use a short spec that already exists as a template, for example
+[`tests/e2e/credenciais-de-ia.spec.ts`](../tests/e2e/credenciais-de-ia.spec.ts). The skeleton:
 
 ```ts
 /**
@@ -640,49 +640,49 @@ test.describe("Nome da jornada", () => {
 });
 ```
 
-Regras do molde:
+Mold rules:
 
-- **Confira o valor, não a presença.** "O botão existe" não prova nada; texto exato, contagem, e
-  medidas de layout via `getBoundingClientRect` / `getComputedStyle` provam. Nada de "a olho".
-- **Prefira papéis e textos** (`getByRole`, `getByText`) a seletores frágeis de CSS.
-- **Limpe o que criou**, de preferência pela própria tela.
-- **Evidência** (prints) em `evidence/` — essa pasta vai para o git.
+- **Check the value, not the presence.** "The button exists" doesn't prove anything; exact text, count, and
+layout measurements via `getBoundingClientRect` / `getComputedStyle` prove. Nothing "by eye".
+- **Prefer roles and text** (`getByRole`, `getByText`) over fragile CSS selectors.
+- **Clean up what you created**, preferably from the screen itself.
+- **Evidence** (prints) in `evidence/` — this folder goes to git.
 - **Registre a jornada** em [`docs/testing/user-journey-map.md`](testing/user-journey-map.md), com a
-  prioridade (`[P0]` é primeira impressão: login, onboarding, primeiro lead).
-- **Coloque a spec no CI**: acrescente o nome numa das listas `SPECS_PARTE_N` do
-  `.github/workflows/e2e.yml` — ou em `FORA_DO_CI`, com o motivo escrito, se ela depende de
-  WhatsApp, e-mail ou loja reais. O teste `tests/unit/e2e-cobertura-completa.test.ts` reprova spec
-  que não está em lugar nenhum.
-- Rode `pnpm typecheck` depois: a spec também é TypeScript.
+priority (`[P0]` is first impression: login, onboarding, first lead).
+- **Place the spec in the CI**: add the name to one of the `SPECS_PARTE_N` lists of the
+`.github/workflows/e2e.yml` — or `FORA_DO_CI`, with the reason written, if it depends on
+WhatsApp, real email or store. Test `tests/unit/e2e-cobertura-completa.test.ts` fails spec
+which is nowhere.
+- Run `pnpm typecheck` later: the spec is also TypeScript.
 
-Para descobrir seletores sem adivinhar, o gravador do Playwright escreve código enquanto você
+To discover selectors without guessing, the Playwright recorder writes code while you
 clica: `pnpm exec playwright codegen http://localhost:3000` (com o `pnpm dev` ligado).
 
-### 10.4 Quando não dá
+### 10.4 When it doesn't work
 
-Sem Docker, sem memória ou sem tempo? Mande o que conseguiu provar (testes unitários + o que você
-testou na mão, passo a passo, com o que viu) e escreva no PR *"prova de tela não medida: <motivo>"*.
-A prova de tela fica com quem mantém o projeto — é o combinado público, não uma falha sua.
+No Docker, no memory or no time? Send what you managed to prove (unit tests + what you
+tested it by hand, step by step, with what you saw) and write in the PR *"unmeasured screen test: <motivo>"*.
+The screen test remains with whoever maintains the project — it is the public agreement, not your fault.
 
 ---
 
 ## 11. Abrir o Pull Request
 
-### 11.1 O pré-voo
+### 11.1 The pre-flight
 
-Antes de abrir, rode o script que mede o mesmo que a revisão vai medir:
+Before opening, run the script that measures the same thing that the review will measure:
 
 ```bash
 bash .agents/skills/deskcomm-contribuir/scripts/pre-voo.sh
 ```
 
-Ele aponta: ramo atrasado em relação à `main`, arquivos que não são do produto (sua marca, seu
-`.env`), segredo vazado no diff, `console.log` novo, migration sem a tripla, fragmento de release,
-e se os seus commits estão assinados com o seu e-mail.
+It points out: branch behind `main`, files that are not from the product (your brand, your
+`.env`), secret leaked in diff, `console.log` new, migration without triple, release fragment,
+and whether your commits are signed with your email.
 
-### 11.2 O aviso de release (`.changes/`)
+### 11.2 The release notice (`.changes/`)
 
-Se a sua mudança é **percebida por quem opera uma VPS**, crie um arquivo `.changes/<nome-curto>.md`:
+If your change is **noticed by those who operate a VPS**, create a file `.changes/<nome-curto>.md`:
 
 ```markdown
 ---
@@ -693,87 +693,87 @@ titulo: O que muda, na voz de quem usa
 Um parágrafo do ponto de vista de quem opera. Crédito: @seu-usuario.
 ```
 
-Confira o formato com `pnpm release:conferir`. **Nunca** escreva uma seção de versão
-(`## [1.x.y]`) no `CHANGELOG.md`: o número da versão é calculado automaticamente no corte da release.
-Se esquecer o fragmento, tudo bem — quem tria escreve, com o seu nome.
+Check the format with `pnpm release:conferir`. **Never** write a version section
+(`## [1.x.y]`) on `CHANGELOG.md`: the version number is automatically calculated at the release cut.
+If you forget the fragment, that's okay — whoever tries it writes it down, with your name.
 
-### 11.3 Enviar e abrir
+### 11.3 Send and open
 
 ```bash
 git push -u origin fix/o-que-voce-conserta
 gh pr create --repo melgarafael/DeskcommCRM --fill --web
 ```
 
-O formulário do PR já traz o checklist. No texto, escreva:
+The PR form already includes the checklist. In the text, write:
 
-- **O que muda para quem usa** (1 a 3 frases) e `Closes #<número da issue>`.
-- **O que você mediu**: os comandos e o rodapé de cada um, a sabotagem, a prova de tela.
-- **O que NÃO mediu** — e por quê. Este é o campo que mais ajuda quem revisa.
+- **What changes for whoever uses it** (1 to 3 sentences) and `Closes #<número da issue>`.
+- **What you measured**: the commands and the footer of each one, the sabotage, the screen test.
+- **What you DIDN’T measure** — and why. This is the field that helps the reviewer the most.
 
-### 11.4 Depois de abrir — o que parece erro e não é
+### 11.4 After opening — which looks like an error and isn't
 
-- **Os testes ficam parados "aguardando aprovação"** no seu primeiro PR: é regra do GitHub para quem
-  nunca contribuiu. Um mantenedor libera; do segundo PR em diante roda sozinho.
-- **Um mantenedor empurrou um commit no seu ramo**: com "Allow edits by maintainers" ligado, o
-  projeto pode trazer a `main` ou fazer um ajuste mecânico, sempre como commit novo e avisando.
-  Antes do seu próximo push, rode `git pull --no-rebase`.
-- **Não feche o seu PR** achando que fez "ruído". PR de fork é exatamente o jeito certo de contribuir.
+- **The tests are stopped "awaiting approval"** in their first PR: it's GitHub's rule for those who
+never contributed. A maintainer releases; from the second PR onwards it runs alone.
+- **A maintainer pushed a commit to your branch**: with "Allow edits by maintainers" turned on, the
+project can bring to `main` or make a mechanical adjustment, always as a new commit and notifying.
+Before your next push, run `git pull --no-rebase`.
+- **Don't close your PR** thinking you made "noise". Fork PR is exactly the right way to contribute.
 
 Acompanhe o CI com `gh pr checks --watch`.
 
 ---
 
-## 12. Contribuir com a ajuda de uma IA
+## 12. Contribute with the help of an AI
 
-### 12.1 Os guias já estão no repositório
+### 12.1 The guides are already in the repository
 
-A pasta `.agents/skills/` traz **guias** que os assistentes carregam sozinhos ao abrir o projeto:
+The `.agents/skills/` folder contains **guides** that the wizards load by themselves when opening the project:
 
-| Guia | Quando entra em ação |
+| Guide | When it comes into action |
 |---|---|
-| `deskcomm-contribuir` | Contribuir: régua do PR, pré-voo, sabotagem, prova de tela |
-| `deskcomm-doutrina` | Escrever ou revisar código: as regras do `CLAUDE.md` |
-| `sistema-vivo` | Criar uma peça nova do sistema (tela, worker, métrica…) |
+| `deskcomm-contribuir` | Contribute: PR ruler, pre-flight, sabotage, screen proof |
+| `deskcomm-doutrina` | Writing or reviewing code: the `CLAUDE.md` rules |
+| `sistema-vivo` | Create a new part of the system (screen, worker, metric…) |
 | `deskcomm-instalar` | Instalar numa VPS |
-| `deskcomm-prompt`, `deskcomm-metricas`, `deskcomm-cliente-novo`… | Operar e afinar uma instalação |
+| `deskcomm-prompt`, `deskcomm-metricas`, `deskcomm-cliente-novo`… | Operate and tune an installation |
 
-No Claude Code, chame pelo nome com `/deskcomm-contribuir`; no Codex, `$deskcomm-contribuir`; nos
-demais, peça em português ("quero contribuir com o DeskcommCRM").
+In Claude Code, call by name with `/deskcomm-contribuir`; in the Codex, `$deskcomm-contribuir`; us
+Otherwise, ask in Portuguese ("I want to contribute to DeskcommCRM").
 
-Os assistentes também leem sozinhos o [`CLAUDE.md`](../CLAUDE.md) (Claude Code) ou o
-[`AGENTS.md`](../AGENTS.md) (os demais). Você não precisa colar a doutrina.
+Assistants also read the [`CLAUDE.md`](../CLAUDE.md) (Claude Code) or the
+[`AGENTS.md`](../AGENTS.md) (the others). You don't need to paste the doctrine.
 
-### 12.2 Textos prontos para colar
+### 12.2 Texts ready to paste
 
-**Montar o ambiente comigo:**
+**Set up the environment with me:**
 
-> Leia `docs/apostila-contribuidor.md` e me conduza pelos capítulos 1 a 5, um passo de cada vez.
-> Antes de cada comando, diga em uma frase o que ele faz. Depois de cada um, confira o resultado
-> e só então siga. Se algo falhar, procure a causa no capítulo 13 antes de tentar outra coisa.
+> Read `docs/apostila-contribuidor.md` and take me through chapters 1 to 5, one step at a time.
+> Before each command, say in one sentence what it does. After each one, check the result
+> and only then follow. If something fails, look for the cause in chapter 13 before trying something else.
 
-**Implementar uma issue:**
+**Implement an issue:**
 
-> Quero resolver a issue #<N> do DeskcommCRM. Carregue o guia `deskcomm-contribuir`. Antes de
-> codar: leia a issue, o `CLAUDE.md` e o código que ela toca, e me mostre um plano curto com os
-> arquivos que vão mudar e o teste que vai ficar vermelho sem o conserto. Só codifique depois que
-> eu aprovar o plano.
+> I want to resolve issue #<N> from DeskcommCRM. Load the guide `deskcomm-contribuir`. Before
+> codar: read the issue, the `CLAUDE.md` and the code it touches, and show me a short plan with the
+> files that will change and the test that will turn red without the fix. Only code after
+> I approve the plan.
 
-**Escrever a prova pela tela:**
+**Write the test on the screen:**
 
-> Escreva uma spec Playwright em `tests/e2e/` para a jornada <descreva>, seguindo o capítulo 10.3
-> da apostila e o molde de `tests/e2e/credenciais-de-ia.spec.ts`. Asserte valores, não presença.
-> Registre a spec numa `SPECS_PARTE_N` do `e2e.yml` e a jornada no `user-journey-map.md`. Rode a
-> spec e me mostre o rodapé.
+> Write a spec Playwright in `tests/e2e/` for the journey <descreva>, following chapter 10.3
+> from the booklet and the `tests/e2e/credenciais-de-ia.spec.ts` template. Assert values, not presence.
+> Register the spec in `SPECS_PARTE_N` of `e2e.yml` and the journey in `user-journey-map.md`. Rotate the
+> spec and show me the footer.
 
-**Revisar antes do PR:**
+**Review before PR:**
 
-> Rode o pré-voo (`.agents/skills/deskcomm-contribuir/scripts/pre-voo.sh`) e a escada do
-> capítulo 9 da apostila. Para cada item, mostre o comando e o rodapé da saída. Depois escreva o
-> corpo do PR com as seções "o que muda", "o que medi" e "o que NÃO medi".
+> Rotate the pre-flight (`.agents/skills/deskcomm-contribuir/scripts/pre-voo.sh`) and the flight ladder
+> chapter 9 of the booklet. For each item, show the command and output footer. Then write the
+> body of the PR with sections "what changes", "what I measured" and "what I DIDN'T measure".
 
-### 12.3 Bloco de contexto para a IA
+### 12.3 Context block for AI
 
-Se o seu assistente não carrega os guias, cole este bloco no início da conversa:
+If your assistant doesn't load the guides, paste this block at the beginning of the conversation:
 
 ```text
 CONTEXTO — DeskcommCRM (contribuição)
@@ -799,70 +799,70 @@ CONTEXTO — DeskcommCRM (contribuição)
 - Antes de afirmar "funciona"/"passou": mostrar o comando e a saída. Declarar o que não foi medido.
 ```
 
-### 12.4 Três cuidados com a IA
+### 12.4 Three precautions with AI
 
-1. **Peça a evidência, não a frase.** "Passou" sem o rodapé do comando não é prova. Peça sempre o
-   comando e a saída.
-2. **Não deixe a IA apagar para "atualizar".** Se ela sugerir `reset --hard`, `push --force` ou
-   apagar pastas para resolver um conflito, recuse e peça o caminho do capítulo 7.
-3. **Mudança de banco sem a tripla não chega a ninguém.** Se a IA criou uma migration, confira que
-   o `baseline.sql` também mudou no mesmo commit (a guarda do capítulo 2.3 avisa).
+1. **Ask for the evidence, not the sentence.** "Passed" without the command footer is not proof. Always ask for
+command and output.
+2. **Don't let the AI erase to "refresh".** If it suggests `reset --hard`, `push --force` or
+delete folders to resolve a conflict, refuse and ask for the path from chapter 7.
+3. **Changing banks without the triple does not reach anyone.** If the AI created a migration, check that
+`baseline.sql` also changed in the same commit (the guard in chapter 2.3 warns).
 
 ---
 
-## 13. Deu errado? Problemas comuns
+## 13. Did it go wrong? Common Problems
 
-| Sintoma | Causa provável | O que fazer |
+| Symptom | Probable cause | What to do |
 |---|---|---|
-| `docker: command not found` ou `Cannot connect to the Docker daemon` | Docker não instalado ou fechado | Abra o Docker Desktop e espere ele dizer "running" |
-| `type public.vector does not exist` | Extensões não criadas antes do baseline | Rode o passo 2 do capítulo 3.2 e aplique o baseline de novo |
-| O banco subiu, mas está **vazio** | Usou `supabase db push` ou deixou as migrations aplicarem | Use a receita do capítulo 3: o esquema vem do `baseline.sql` |
-| `Variáveis de ambiente inválidas` ao ligar o app | `.env.local` faltando ou com as chaves do Supabase vazias | `head -5 .env.local`; se vazias, refaça o capítulo 4.1 com o Supabase ligado |
-| `Error: supabaseUrl is required` | Idem | Idem |
-| `Invalid JWT` | Chaves de outro Supabase (ex.: outro projeto local, ou um da nuvem) | Gere o `.env.local` de novo (capítulo 4.1) |
-| Porta 3000 ocupada | Outro programa usando a porta | `pnpm dev --port 3005` e ajuste `NEXT_PUBLIC_APP_URL` |
-| Supabase não liga: porta 54321/54322 ocupada | Outro projeto Supabase ligado no computador | `supabase stop --project-id <outro>` ou feche o outro projeto |
-| Turbopack recusa `node_modules` "out of filesystem root" | `node_modules` é um atalho (symlink) | Rode `pnpm install` dentro daquela cópia |
-| `encryption_unavailable` ao gerar segredo | Falta a chave guardada no banco | Capítulo 4.3 |
-| `.env.e2e aponta para um Supabase que não é local` | A trava contra testar em produção funcionou | Ligue o Supabase local e rode `pnpm e2e:env` de novo |
-| Testes de `rate-limit` demoram 15 s e falham | `UPSTASH_REDIS_REST_URL` apontando para Redis desligado | Tire a variável do `.env.local` |
-| Teste de espanhol (`i18n-espanhol-cobre-a-tela`) falha | Frase de tela nova sem tradução | Acrescente a linha em `lib/i18n/dicionario.ts` |
-| Spec nova reprova `e2e-cobertura-completa` | A spec não está no `e2e.yml` | Capítulo 10.3, item "Coloque a spec no CI" |
-| `git push` recusado na `main` | A guarda do capítulo 2.3 funcionou | Crie um ramo (capítulo 2.4) |
-| WAHA muito lento no Mac | Emulação `amd64` no chip Apple | Normal; use WhatsApp só quando a mudança precisar |
+| `docker: command not found` or `Cannot connect to the Docker daemon` | Docker not installed or closed | Open Docker Desktop and wait for it to say "running" |
+| `type public.vector does not exist` | Extensions not created before baseline | Run step 2 of chapter 3.2 and apply the baseline again |
+| The bank went up, but it is **empty** | Used `supabase db push` or let the migrations apply | Use the recipe from chapter 3: the scheme comes from `baseline.sql` |
+| `Variáveis de ambiente inválidas` when turning on the app | `.env.local` missing or with Supabase keys empty | `head -5 .env.local`; if empty, redo chapter 4.1 with Supabase on |
+| `Error: supabaseUrl is required` | Ditto | Ditto |
+| `Invalid JWT` | Keys from another Supabase (e.g. another local project, or one from the cloud) | Generate `.env.local` again (chapter 4.1) |
+| Port 3000 busy | Another program using the port | `pnpm dev --port 3005` and adjust `NEXT_PUBLIC_APP_URL` |
+| Supabase does not connect: port 54321/54322 busy | Another project Supabase connected to the computer | `supabase stop --project-id <outro>` or close the other project |
+| Turbopack refuses `node_modules` "out of filesystem root" | `node_modules` is a shortcut (symlink) | Run `pnpm install` inside that copy |
+| `encryption_unavailable` when generating secret | The key is missing from the bank | Chapter 4.3 |
+| `.env.e2e aponta para um Supabase que não é local` | The lock against testing in production worked | Turn on local Supabase and run `pnpm e2e:env` again |
+| `rate-limit` tests take 15 s and fail | `UPSTASH_REDIS_REST_URL` pointing to Redis off | Remove the variable from `.env.local` |
+| Spanish test (`i18n-espanhol-cobre-a-tela`) fails | New screen phrase without translation | Add the line to `lib/i18n/dicionario.ts` |
+| Spec new fails `e2e-cobertura-completa` | The spec is not in `e2e.yml` | Chapter 10.3, item "Place the spec in the CI" |
+| `git push` declined at `main` | Chapter 2.3 guard worked | Create a branch (chapter 2.4) |
+| WAHA very slow on Mac | `amd64` emulation on Apple chip | Normal; use WhatsApp only when the change is necessary |
 
-Não achou aqui? O guia [`SETUP.md`](SETUP.md) tem uma seção de *Troubleshooting* por integração.
-Dúvidas abertas: [GitHub Discussions](https://github.com/melgarafael/DeskcommCRM/discussions).
-Bug: [abra uma issue](https://github.com/melgarafael/DeskcommCRM/issues/new/choose).
+Didn't find it here? The [`SETUP.md`](SETUP.md) guide has a *Troubleshooting* section for integration.
+Open questions: [GitHub Discussions](https://github.com/melgarafael/DeskcommCRM/discussions).
+Bug: [open an issue](https://github.com/melgarafael/DeskcommCRM/issues/new/choose).
 
 ---
 
-## 14. Glossário
+## 14. Glossary
 
-| Termo | O que é |
+| Term | What is |
 |---|---|
-| **Baseline** | O arquivo `supabase/baseline.sql`, com o esquema inteiro do banco. É o que se aplica numa instalação nova e em cada atualização |
-| **Branch / ramo** | Uma linha de trabalho separada no git. Cada mudança nasce no seu |
-| **CI** | Os testes automáticos que o GitHub roda em todo PR |
-| **Commit** | Um "salvamento" registrado no git, com mensagem |
-| **Docker / contêiner** | Programa que roda serviços isolados no seu computador, como mini-computadores |
-| **Fork** | A sua cópia do projeto no GitHub |
-| **Idempotente** | Que pode ser aplicado várias vezes com o mesmo resultado, sem duplicar nem quebrar |
-| **Migration** | Um arquivo que descreve uma mudança no banco. Fica no histórico em `supabase/migrations/` |
-| **Multi-tenant / tenant** | Vários clientes (empresas) no mesmo sistema, cada um vendo só o que é seu |
-| **Playwright** | O robô que testa pela tela, num navegador de verdade |
-| **PR (Pull Request)** | O pedido para que a sua mudança entre no projeto |
-| **RLS** | *Row Level Security*: a regra do Postgres que esconde as linhas de outra empresa |
-| **Seed** | Script que cria dados de teste (usuários, organizações) |
-| **Spec** | Um arquivo de teste do Playwright (`tests/e2e/*.spec.ts`) |
-| **Supabase** | O conjunto banco + login + arquivos + tempo real que o sistema usa |
-| **VPS** | Um servidor alugado, onde o cliente instala o DeskcommCRM |
-| **WAHA** | O serviço que conecta o sistema ao WhatsApp |
-| **Worktree** | Uma segunda pasta de trabalho do mesmo repositório, com outro ramo |
-| **Zod** | A biblioteca que valida dados que chegam de fora |
+| **Baseline** | The file `supabase/baseline.sql`, with the entire database schema. This is what applies to a new installation and each update |
+| **Branch / branch** | A separate line of work in git. Every change is born in your |
+| **CI** | The automatic tests that GitHub runs throughout PR |
+| **Commit** | A "save" registered in git, with message |
+| **Docker / container** | Program that runs isolated services on your computer, like mini-computers |
+| **Fork** | Your copy of the project at GitHub |
+| **Idempotent** | Which can be applied several times with the same result, without duplicating or breaking |
+| **Migration** | A file that describes a change in the bank. It is in the history at `supabase/migrations/` |
+| **Multi-tenant / tenant** | Several clients (companies) in the same system, each seeing only what is theirs |
+| **Playwright** | The robot that tests on the screen, in a real browser |
+| **PR (Pull Request)** | The request for your change to enter the project |
+| **RLS** | *Row Level Security*: the Postgres rule that hides another company's lines |
+| **Seed** | Script that creates test data (users, organizations) |
+| **Spec** | A test file from Playwright (`tests/e2e/*.spec.ts`) |
+| **Supabase** | The set of bank + login + files + real time that the system uses |
+| **VPS** | A rented server, where the customer installs DeskcommCRM |
+| **WAHA** | The service that connects the system to WhatsApp |
+| **Worktree** | A second workbook from the same repository, with another branch |
+| **Zod** | The library that validates data arriving from outside |
 
 ---
 
-*Esta apostila descreve comandos, não números, de propósito: números envelhecem, comandos medem.
-Achou um passo que não funciona mais? Corrija aqui e abra um PR — é uma ótima primeira
-contribuição.*
+*This booklet describes commands, not numbers, on purpose: numbers get old, commands measure.
+Found a step that no longer works? Fix it here and open a PR — it's a great first
+contribution.*

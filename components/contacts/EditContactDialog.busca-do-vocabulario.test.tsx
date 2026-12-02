@@ -9,17 +9,15 @@ import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
 import type { Contact } from "@/lib/types/contacts";
 
-/** O que a ficha entrega ao `PATCH /api/v1/contacts/{id}`. */
-const mutateAtualizar = vi.hoisted(() => vi.fn(async () => ({ data: { contact: null } })));
+const mutateUpdate = vi.hoisted(() => vi.fn(async () => ({ data: { contact: null } })));
 
-/** O papel de quem edita — lido pelos hooks de auth que a ficha usa. */
-const estado = vi.hoisted(() => ({ papel: "manager" as string, falhaNoVocabulario: false }));
+const state = vi.hoisted(() => ({ papel: "manager" as string, falhaNoVocabulario: false }));
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useAuth: () => ({ activeOrg: { orgId: "org-1", role: estado.papel } }),
+  useAuth: () => ({ activeOrg: { orgId: "org-1", role: state.papel } }),
   useActiveOrg: () => ({
     orgId: "org-1",
-    role: estado.papel,
+    role: state.papel,
     name: "Organização de teste",
     currency: "BRL",
     country: null,
@@ -28,24 +26,21 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
-  useUpdateContact: () => ({ mutateAsync: mutateAtualizar, isPending: false }),
+  useUpdateContact: () => ({ mutateAsync: mutateUpdate, isPending: false }),
 }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
     get: vi.fn(async (url: unknown) => {
-      const alvo = String(url);
-      if (alvo.includes("/api/v1/tags/cores")) {
+      const target = String(url);
+      if (target.includes("/api/v1/tags/cores")) {
         return { data: [{ tag: "cliente diamante", cor: "#0091ff" }] };
       }
-      // A leitura COM texto é a do vocabulário curado (RPC) — a MESMA que o
-      // Inbox usa desde a #2855.
-      if (alvo.includes("busca=")) {
-        if (estado.falhaNoVocabulario) throw new Error("500");
-        const busca = decodeURIComponent(alvo.split("busca=")[1] ?? "");
-        return { data: busca.includes("diam") ? ["cliente diamante"] : [] };
+      if (target.includes("busca=")) {
+        if (state.falhaNoVocabulario) throw new Error("500");
+        const search = decodeURIComponent(target.split("busca=")[1] ?? "");
+        return { data: search.includes("diam") ? ["cliente diamante"] : [] };
       }
-      // Sem texto: a leitura antiga, só o que está em uso nos contatos.
-      if (estado.falhaNoVocabulario) throw new Error("500");
+      if (state.falhaNoVocabulario) throw new Error("500");
       return { data: ["vip"] };
     }),
     post: vi.fn().mockResolvedValue({}),
@@ -54,7 +49,7 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
-function envolver(ui: ReactNode) {
+function wrap(ui: ReactNode) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -65,21 +60,17 @@ function envolver(ui: ReactNode) {
   );
 }
 
-const campo = () => screen.getByLabelText("Add tag");
-/** A sugestão pelo rótulo que ela mesma anuncia (o chip com papel de botão). */
-const sugestao = (tag: string) => screen.queryByRole("button", { name: `Add tag: ${tag}` });
+const field = () => screen.getByLabelText("Add tag");
+const suggestion = (tag: string) => screen.queryByRole("button", { name: `Add tag: ${tag}` });
 
-/** A cor de FUNDO aplicada, no MESMO formato que o navegador usa. */
-function mesmaCor(el: HTMLElement | null, hex: string): boolean {
+function sameColor(el: HTMLElement | null, hex: string): boolean {
   if (!el) return false;
-  // Sem amostra no DOM: fora do documento o jsdom 31 (como o navegador) não computa estilo, e
-  // inserir a amostra dentro do waitFor dispara o observador dele e reentra sem fim.
   const n = Number.parseInt(hex.replace("#", ""), 16);
-  const esperado = `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-  return window.getComputedStyle(el).backgroundColor === esperado;
+  const expected = `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+  return window.getComputedStyle(el).backgroundColor === expected;
 }
 
-const CONTATO = {
+const CONTACT = {
   id: "ct-3144",
   organization_id: "org-1",
   name: "Joana Prado",
@@ -108,11 +99,11 @@ const CONTATO = {
   ai_opt_out: false,
 } satisfies Contact;
 
-const SEM_ETIQUETA = { ...CONTATO, id: "ct-3144-sem-tag", tags: [] } satisfies Contact;
+const WITHOUT_TAG = { ...CONTACT, id: "ct-3144-sem-tag", tags: [] } satisfies Contact;
 
 beforeEach(() => {
-  estado.papel = "manager";
-  estado.falhaNoVocabulario = false;
+  state.papel = "manager";
+  state.falhaNoVocabulario = false;
   vi.clearAllMocks();
 });
 
@@ -120,86 +111,79 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("a ficha pergunta ao vocabulário curado, como o Inbox (issue #3144)", () => {
-  it("a etiqueta que só existe no vocabulário curado aparece na sugestão", async () => {
+describe("The record queries curated vocabulary, like the Inbox (issue #3144)", () => {
+  it("A tag present only in curated vocabulary appears as a suggestion", async () => {
     const user = userEvent.setup();
-    envolver(
-      <EditContactDialog contact={CONTATO} open onOpenChange={vi.fn()} vocabulario={["vip"]} />,
+    wrap(
+      <EditContactDialog contact={CONTACT} open onOpenChange={vi.fn()} vocabulario={["vip"]} />,
     );
 
-    // A lista "em uso" (sem texto) não tem a etiqueta; a digitação tem.
-    expect(sugestao("cliente diamante")).toBeNull();
-    await user.type(campo(), "diam");
+    expect(suggestion("cliente diamante")).toBeNull();
+    await user.type(field(), "diam");
 
-    // A MESMA pergunta do Inbox: `?busca=` sobre o vocabulário curado.
     await waitFor(() =>
       expect(apiClient.get).toHaveBeenCalledWith(
         expect.stringContaining("/api/v1/contact-tags?busca=diam"),
         expect.anything(),
       ),
     );
-    const achada = await screen.findByRole("button", {
+    const found = await screen.findByRole("button", {
       name: "Add tag: cliente diamante",
     });
-    await waitFor(() => expect(mesmaCor(achada, "#0091ff")).toBe(true));
+    await waitFor(() => expect(sameColor(found, "#0091ff")).toBe(true));
   });
 
-  it("escolher a sugestão grava a grafia do vocabulário no PATCH do contato", async () => {
-    // `agent` não recebe a paleta (a rota da cor exige manager + MFA): o clique
-    // entra direto na lista, que é o caminho que este caso mede.
-    estado.papel = "agent";
+  it("Choosing a suggestion saves the vocabulary spelling in the contact PATCH", async () => {
+    state.papel = "agent";
     const user = userEvent.setup();
-    envolver(
-      <EditContactDialog contact={CONTATO} open onOpenChange={vi.fn()} vocabulario={["vip"]} />,
+    wrap(
+      <EditContactDialog contact={CONTACT} open onOpenChange={vi.fn()} vocabulario={["vip"]} />,
     );
 
-    await user.type(campo(), "diam");
+    await user.type(field(), "diam");
     await user.click(await screen.findByRole("button", { name: "Add tag: cliente diamante" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
-      expect(mutateAtualizar).toHaveBeenCalledWith(
+      expect(mutateUpdate).toHaveBeenCalledWith(
         expect.objectContaining({ tags: ["vip", "cliente diamante"] }),
       ),
     );
   });
 
-  it("a etiqueta que já está no contato não volta como sugestão", async () => {
+  it("A tag already on the contact is not suggested again", async () => {
     const user = userEvent.setup();
-    envolver(
-      <EditContactDialog contact={CONTATO} open onOpenChange={vi.fn()} vocabulario={["vip"]} />,
+    wrap(
+      <EditContactDialog contact={CONTACT} open onOpenChange={vi.fn()} vocabulario={["vip"]} />,
     );
 
-    await user.type(campo(), "vip");
-    // O servidor devolve a própria "vip" na busca; a sugestão a descarta.
+    await user.type(field(), "vip");
     await waitFor(() =>
       expect(apiClient.get).toHaveBeenCalledWith(
         expect.stringContaining("/api/v1/contact-tags?busca=vip"),
         expect.anything(),
       ),
     );
-    expect(sugestao("vip")).toBeNull();
+    expect(suggestion("vip")).toBeNull();
   });
 
-  it("contato sem etiqueta continua funcionando", async () => {
-    // Sem a paleta (papel `agent`), o clique entra direto — é o caminho de quem
-    // só classifica.
-    estado.papel = "agent";
+  it("A contact without tags keeps working", async () => {
+    state.papel = "agent";
     const user = userEvent.setup();
-    envolver(
-      <EditContactDialog contact={SEM_ETIQUETA} open onOpenChange={vi.fn()} vocabulario={["vip"]} />,
+    wrap(
+      <EditContactDialog contact={WITHOUT_TAG} open onOpenChange={vi.fn()} vocabulario={["vip"]} />,
     );
 
     expect(screen.getByText("No tags on this contact.")).toBeTruthy();
-    await user.type(campo(), "diam");
+    await user.type(field(), "diam");
     await user.click(await screen.findByRole("button", { name: "Add tag: cliente diamante" }));
     expect(screen.getByRole("button", { name: "Remove tag cliente diamante" })).toBeTruthy();
   });
 
-  it("a falha da leitura do vocabulário aparece na ficha, como no Inbox", async () => {
-    estado.falhaNoVocabulario = true;
-    envolver(
-      <EditContactDialog contact={CONTATO} open onOpenChange={vi.fn()} vocabulario={null} />,
+  it("Vocabulary read failure appears in the record, like the Inbox", async () => {
+    state.falhaNoVocabulario = true;
+    wrap(
+      <EditContactDialog contact={CONTACT} open onOpenChange={vi.fn()} vocabulario={null} />,
     );
 
     expect(await screen.findByText("We couldn't load the tags.")).toBeTruthy();

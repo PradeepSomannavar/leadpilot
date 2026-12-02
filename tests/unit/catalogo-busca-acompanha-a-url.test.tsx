@@ -12,24 +12,24 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { ProdutosClient } from "@/app/app/products/_client";
 
-const TEXTOS = { titulo: "Products", subtitulo: "", vazio: "", vazioDica: "" };
+const TEXTS = { titulo: "Products", subtitulo: "", vazio: "", vazioDica: "" };
 
-function tela(buscaInicial: string) {
+function screenLocal(searchInitial: string) {
   return (
     <ProdutosClient
       inicial={[]}
       total={0}
       pagina={1}
       porPagina={50}
-      buscaInicial={buscaInicial}
+      buscaInicial={searchInitial}
       urlsDasFotos={{}}
       podeEditar={false}
-      textos={TEXTOS}
+      textos={TEXTS}
     />
   );
 }
 
-const caixa = () => screen.getByTestId("busca-produto") as HTMLInputElement;
+const box = () => screen.getByTestId("busca-produto") as HTMLInputElement;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -37,21 +37,21 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("a caixa de busca e a URL", () => {
-  it("Voltar (a URL muda por fora): a caixa acompanha e nada é reenviado", () => {
-    const { rerender } = render(tela("g17"));
-    rerender(tela("pistola")); // o navegador voltou para ?busca=pistola
-    expect(caixa().value).toBe("pistola");
+describe("the search box and URL", () => {
+  it("Back (the URL changes on the outside): the box follows and nothing is resent", () => {
+    const { rerender } = render(screenLocal("g17"));
+    rerender(screenLocal("pistola"));
+    expect(box().value).toBe("pistola");
     act(() => vi.advanceTimersByTime(1000));
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("a URL que a própria caixa pediu não tira o espaço que a pessoa digitou", () => {
-    const { rerender } = render(tela(""));
-    fireEvent.change(caixa(), { target: { value: "glock " } });
+  it("the URL that the box itself requested does not take away the space that the person typed", () => {
+    const { rerender } = render(screenLocal(""));
+    fireEvent.change(box(), { target: { value: "glock " } });
     act(() => vi.advanceTimersByTime(400));
     expect(replace).toHaveBeenCalledWith("?busca=glock", { scroll: false });
-    rerender(tela("glock")); // a URL respondeu ao pedido da caixa
-    expect(caixa().value).toBe("glock ");
+    rerender(screenLocal("glock"));
+    expect(box().value).toBe("glock ");
   });
 });

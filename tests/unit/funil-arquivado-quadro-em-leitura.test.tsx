@@ -60,7 +60,7 @@ vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(() => new Promise<never>(() => {})), post: vi.fn(), patch: vi.fn() },
 }));
 
-const QUADRO = {
+const BOARD = {
   pipeline: { id: "p-1", name: "Comercial 2025", settings: {}, is_archived: true },
   stages: [
     { id: "s-1", name: "New", position: 0, is_won: false, is_lost: false, is_archived: false },
@@ -92,7 +92,7 @@ const QUADRO = {
   ],
 };
 
-async function montarQuadro(somenteLeitura: boolean, leadInicial?: string) {
+async function buildBoard(onlyReading: boolean, leadInitial?: string) {
   dossies.abertos = 0;
   const { KanbanBoard } = await import("@/components/kanban/KanbanBoard");
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -100,50 +100,50 @@ async function montarQuadro(somenteLeitura: boolean, leadInicial?: string) {
     <QueryClientProvider client={qc}>
       <KanbanBoard
         pipelineId="p-1"
-        pipeline={QUADRO.pipeline as unknown as Pipeline}
-        stages={QUADRO.stages as unknown as Stage[]}
-        leads={QUADRO.leads as never}
-        somenteLeitura={somenteLeitura}
-        leadInicial={leadInicial}
+        pipeline={BOARD.pipeline as unknown as Pipeline}
+        stages={BOARD.stages as unknown as Stage[]}
+        leads={BOARD.leads as never}
+        somenteLeitura={onlyReading}
+        leadInicial={leadInitial}
       />
     </QueryClientProvider>,
   );
 }
 
-describe("o quadro de um funil arquivado (#1298, item 1)", () => {
-  it("não oferece o menu de ações do card nem a caixa de seleção", async () => {
-    await montarQuadro(true);
+describe("the frame of an archived funnel (#1298, item 1)", () => {
+  it("does not offer the card actions menu or the selection box", async () => {
+    await buildBoard(true);
 
     expect(screen.queryByRole("button", { name: "Deal actions" })).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
-    // E o card também não arrasta: a coluna recebeu `isDragDisabled`.
+
     expect(document.querySelector('[data-drag-disabled="sim"]')).not.toBeNull();
   });
 
-  it("clicar no card não abre o dossiê — que teria ações de escrita", async () => {
+  it("clicking on the card does not open the dossier — which would have writing actions", async () => {
     const user = userEvent.setup();
-    await montarQuadro(true);
+    await buildBoard(true);
 
     await user.click(screen.getByRole("button", { name: "Negócio antigo" }));
     expect(dossies.abertos).toBe(0);
   });
 
-  it("o deep link `?lead=` também não abre o dossiê no funil arquivado", async () => {
-    await montarQuadro(true, "l-1");
+  it("the deep link `?lead=` also does not open the dossier in the archived funnel", async () => {
+    await buildBoard(true, "l-1");
     expect(dossies.abertos).toBe(0);
   });
 
-  it("no funil vivo o deep link `?lead=` abre o dossiê", async () => {
-    await montarQuadro(false, "l-1");
+  it("in funnel vivo the deep link `?lead=` opens the dossier", async () => {
+    await buildBoard(false, "l-1");
     expect(dossies.abertos).toBeGreaterThan(0);
   });
 
-  it("no funil vivo o card continua com menu, caixa e dossiê", async () => {
+  it("in funnel vivo the card continues with menu, box and dossier", async () => {
     const user = userEvent.setup();
-    await montarQuadro(false);
+    await buildBoard(false);
 
     expect(screen.getByRole("button", { name: "Deal actions" })).toBeTruthy();
-    expect(screen.getAllByRole("checkbox")).toHaveLength(2); // etapa + card
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
     expect(document.querySelector('[data-drag-disabled="nao"]')).not.toBeNull();
     await user.click(screen.getByRole("button", { name: "Negócio antigo" }));
     expect(dossies.abertos).toBe(1);

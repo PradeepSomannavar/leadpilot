@@ -35,22 +35,22 @@ function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   };
 }
 
-/** A frase que o mantenedor mediu vazando com os casos DESLIGADOS. */
-const FRASE_DA_EQUIPE = "Nossa equipe vai te responder em breve.";
 
-/** A mesma família, com o marcador de tempo na forma que o léxico já conhece. */
-const RETOMADA_DO_NAO = "Sem problema! Nossa equipe vai te responder outro dia.";
+const PHRASE_OF_TEAM = "Nossa equipe vai te responder em breve.";
 
-const CONVERSA_DO_NAO = [
+
+const RESUME_DO_NOT = "Sem problema! Nossa equipe vai te responder outro dia.";
+
+const CONVERSATION_NOT = [
   { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
   { direction: "inbound", body: "No" },
 ] as const;
 
-describe("ponto 1 — `soRetornoDeHumano` é destino de follow-up nos dois lugares", () => {
-  it("(1a) RAMO DO RETORNO: com casos DESLIGADOS e sem retorno agendado, veta e ensina o follow-up", () => {
+describe("point 1 — `soRetornoDeHumano` is follow-up destination in both places", () => {
+  it("(1a) RETURN BRANCH: with DISCONTINUED cases and no return scheduled, vetoes and teaches follow-up", () => {
     const v = casePromiseGate.evaluate(
       baseCtx({
-        body: FRASE_DA_EQUIPE,
+        body: PHRASE_OF_TEAM,
         casesEnabled: false,
         followup: { disponivel: true, agendadoNesteTurno: false },
       }),
@@ -58,10 +58,10 @@ describe("ponto 1 — `soRetornoDeHumano` é destino de follow-up nos dois lugar
     expect(v).toMatchObject({ pass: false, code: "followup_promise_without_followup" });
   });
 
-  it("(1a-controle) RAMO DO RETORNO: com casos DESLIGADOS e o retorno AGENDADO, passa", () => {
+  it("(1a-control) RETURN BRANCH: with cases OFF and the return SCHEDULED, passes", () => {
     const v = casePromiseGate.evaluate(
       baseCtx({
-        body: FRASE_DA_EQUIPE,
+        body: PHRASE_OF_TEAM,
         casesEnabled: false,
         followup: { disponivel: true, agendadoNesteTurno: true },
       }),
@@ -69,10 +69,10 @@ describe("ponto 1 — `soRetornoDeHumano` é destino de follow-up nos dois lugar
     expect(v.pass).toBe(true);
   });
 
-  it("(1b) RETURN PASS POR `agendadoNesteTurno`: com casos LIGADOS, o retorno da equipe já marcado passa", () => {
+  it("(1b) RETURN PASS BY `agendadoNesteTurno`: with cases ON, the return of the team already scheduled passes", () => {
     const v = casePromiseGate.evaluate(
       baseCtx({
-        body: RETOMADA_DO_NAO,
+        body: RESUME_DO_NOT,
         casesEnabled: true,
         followup: { disponivel: true, agendadoNesteTurno: true },
       }),
@@ -80,10 +80,10 @@ describe("ponto 1 — `soRetornoDeHumano` é destino de follow-up nos dois lugar
     expect(v).toEqual({ pass: true });
   });
 
-  it("(1b-controle) o mesmo retorno SEM estar agendado continua vetado (a invariante não afrouxou)", () => {
+  it("(1b-control) the same return WITHOUT being scheduled remains vetoed (the invariant has not relaxed)", () => {
     const v = casePromiseGate.evaluate(
       baseCtx({
-        body: RETOMADA_DO_NAO,
+        body: RESUME_DO_NOT,
         casesEnabled: true,
         followup: { disponivel: true, agendadoNesteTurno: false },
       }),
@@ -91,7 +91,7 @@ describe("ponto 1 — `soRetornoDeHumano` é destino de follow-up nos dois lugar
     expect(v).toMatchObject({ pass: false, code: "case_promise_without_case" });
   });
 
-  it("(1c) a família de AÇÃO não ganhou a passagem: 'Já encaminhei para a equipe' segue exigindo CASO", () => {
+  it("(1c) the AÇÃO family didn't win the ticket: 'I've already forwarded it to the team' continues demanding CASE", () => {
     const v = casePromiseGate.evaluate(
       baseCtx({
         body: "Já encaminhei para a equipe.",
@@ -103,12 +103,12 @@ describe("ponto 1 — `soRetornoDeHumano` é destino de follow-up nos dois lugar
   });
 });
 
-describe("ponto 2 — a régua do fail-safe: uma mensagem com sinal de pessoa basta", () => {
-  const CORPO_DE_RETOMADA = RETOMADA_DO_NAO;
+describe("point 2 — the fail-safe rule: a message with a person sign is enough", () => {
+  const BODY_OF_RESUME = RESUME_DO_NOT;
 
-  it("(2a) NENHUMA mensagem do cliente com sinal de pessoa: NÃO abre", () => {
-    for (const conversa of [
-      CONVERSA_DO_NAO,
+  it("(2a) NO customer messages with person sign: DO NOT open", () => {
+    for (const conversation of [
+      CONVERSATION_NOT,
       [
         { direction: "outbound", body: "Qual seu nome?" },
         { direction: "inbound", body: "Maria" },
@@ -119,14 +119,14 @@ describe("ponto 2 — a régua do fail-safe: uma mensagem com sinal de pessoa ba
       ],
     ]) {
       expect(
-        deveAbrirCasoDoFailsafe({ mensagens: conversa, corpo: CORPO_DE_RETOMADA }),
-        JSON.stringify(conversa),
+        deveAbrirCasoDoFailsafe({ mensagens: conversation, corpo: BODY_OF_RESUME }),
+        JSON.stringify(conversation),
       ).toBe(false);
     }
   });
 
-  it("(2b) UMA mensagem com sinal de pessoa (as 22 de 24 que o mantenedor mediu) ABRE", () => {
-    const pedidos = [
+  it("(2b) A message with a person sign (the 22 out of 24 that the maintainer measured) OPENS", () => {
+    const orders = [
       "preciso de um humano",
       "quero falar com o gerente",
       "atendente",
@@ -135,21 +135,21 @@ describe("ponto 2 — a régua do fail-safe: uma mensagem com sinal de pessoa ba
       "me chama no whatsapp de alguém do time",
       "tem como falar com o supervisor?",
     ];
-    for (const pedido of pedidos) {
+    for (const order of orders) {
       expect(
         deveAbrirCasoDoFailsafe({
           mensagens: [
             { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
-            { direction: "inbound", body: pedido },
+            { direction: "inbound", body: order },
           ],
-          corpo: CORPO_DE_RETOMADA,
+          corpo: BODY_OF_RESUME,
         }),
-        pedido,
+        order,
       ).toBe(true);
     }
   });
 
-  it("(2c) o sinal pode estar em QUALQUER mensagem da demanda, não só na última", () => {
+  it("(2c) the signal can be in ANY message in the demand, not just the last one", () => {
     expect(
       deveAbrirCasoDoFailsafe({
         mensagens: [
@@ -157,54 +157,54 @@ describe("ponto 2 — a régua do fail-safe: uma mensagem com sinal de pessoa ba
           { direction: "outbound", body: "Claro! Antes, me conta o que você precisa." },
           { direction: "inbound", body: "No" },
         ],
-        corpo: CORPO_DE_RETOMADA,
+        corpo: BODY_OF_RESUME,
       }),
     ).toBe(true);
   });
 
-  it("(2d) o sinal só vale vindo do CLIENTE — a fala da IA não abre caso sozinha", () => {
+  it("(2d) the signal is only valid coming from the CLIENT — the AI's speech does not open a case alone", () => {
     expect(
       deveAbrirCasoDoFailsafe({
         mensagens: [
           { direction: "outbound", body: "Vou pedir para um atendente humano te ligar." },
           { direction: "inbound", body: "Ok" },
         ],
-        corpo: CORPO_DE_RETOMADA,
+        corpo: BODY_OF_RESUME,
       }),
     ).toBe(false);
   });
 
-  it("(2e) promessa explícita de AÇÃO da IA continua abrindo caso mesmo sem pedido", () => {
+  it("(2e) AI's explicit promise of ACTION keeps opening case even without request", () => {
     expect(
       deveAbrirCasoDoFailsafe({
-        mensagens: CONVERSA_DO_NAO,
+        mensagens: CONVERSATION_NOT,
         corpo: "Já encaminhei para a equipe.",
       }),
     ).toBe(true);
   });
 });
 
-describe("ponto 3 — `atender`, `assumir` e `entrar em contato` são sinal de pessoa (AÇÃO)", () => {
+describe("point 3 — `atender`, `assumir` and `entrar em contato` are person signs (ACTION)", () => {
   it.each([
     "Uma pessoa da equipe vai te atender agora.",
     "Nosso time vai assumir a partir daqui.",
     "A equipe vai entrar em contato com você.",
     "O responsável vai te atender em instantes.",
-  ])("%j conta como passagem (família da AÇÃO)", (frase) => {
-    expect(detectHumanHandoffPromise(frase)).toBe(true);
-    // …e continua sendo PROMESSA para o detector amplo (o gate segue vetando).
-    expect(detectHumanPromise(frase)).toBe(true);
+  ])("%j counts as a ticket (ACTION family)", (phrase) => {
+    expect(detectHumanHandoffPromise(phrase)).toBe(true);
+
+    expect(detectHumanPromise(phrase)).toBe(true);
   });
 
-  it("a família do RETORNO não foi roubada: 'vai te responder outro dia' não vira passagem", () => {
-    expect(detectHumanHandoffPromise(RETOMADA_DO_NAO)).toBe(false);
-    expect(detectHumanHandoffPromise(FRASE_DA_EQUIPE)).toBe(false);
+  it("the RETORNO family was not robbed: 'they will answer you another day' does not become a ticket", () => {
+    expect(detectHumanHandoffPromise(RESUME_DO_NOT)).toBe(false);
+    expect(detectHumanHandoffPromise(PHRASE_OF_TEAM)).toBe(false);
   });
 });
 
-describe("ponto 4 — o resumo abre pela ÚLTIMA fala do cliente, com o motivo", () => {
-  const MOTIVO = "the AI promised a human without an open case (guardrail fail-safe)";
-  const CONVERSA = [
+describe("point 4 — the summary opens with the client's LAST statement, with the reason", () => {
+  const REASON = "the AI promised a human without an open case (guardrail fail-safe)";
+  const CONVERSATION = [
     { direction: "outbound", body: "Oi, bom dia! Sou a assistente virtual da Acme." },
     { direction: "inbound", body: "Bom dia" },
     { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
@@ -212,44 +212,44 @@ describe("ponto 4 — o resumo abre pela ÚLTIMA fala do cliente, com o motivo",
     { direction: "inbound", body: "Pode ser quinta às 10h? Preciso resolver isso essa semana." },
   ] as const;
 
-  it("(4a) os 160 primeiros caracteres — o corte do aviso da equipe — trazem a última fala", () => {
-    const resumo = montarResumoDoCaso(CONVERSA, MOTIVO);
-    expect(resumo.slice(0, 160)).toContain("Pode ser quinta às 10h?");
-    expect(resumo.slice(0, 160)).not.toContain("Sou a assistente virtual");
+  it("(4a) the first 160 characters — the cut off of the team notice — contain the last line", () => {
+    const summary = montarResumoDoCaso(CONVERSATION, REASON);
+    expect(summary.slice(0, 160)).toContain("Pode ser quinta às 10h?");
+    expect(summary.slice(0, 160)).not.toContain("Sou a assistente virtual");
   });
 
-  it("(4b) o motivo da abertura também cabe no corte", () => {
-    const resumo = montarResumoDoCaso(CONVERSA, MOTIVO);
-    expect(resumo.slice(0, 160)).toContain("Reason");
-    expect(resumo.slice(0, 160)).toContain("promised a human");
+  it("(4b) the reason for the opening also fits into the cut", () => {
+    const summary = montarResumoDoCaso(CONVERSATION, REASON);
+    expect(summary.slice(0, 160)).toContain("Reason");
+    expect(summary.slice(0, 160)).toContain("promised a human");
   });
 
-  it("(4c) o extrato completo continua no mesmo campo — é ele que a Central mostra", () => {
-    const resumo = montarResumoDoCaso(CONVERSA, MOTIVO);
-    expect(resumo).toContain("Support: Oi, bom dia! Sou a assistente virtual da Acme.");
-    expect(resumo).toContain("Client: Bom dia");
-    expect(resumo).toContain("Support: Tem algum dia ou período melhor para o contato?");
-    expect(resumo).toContain(`Reason: ${MOTIVO}`);
+  it("(4c) the complete statement continues in the same field — this is what the Center shows", () => {
+    const summary = montarResumoDoCaso(CONVERSATION, REASON);
+    expect(summary).toContain("Support: Oi, bom dia! Sou a assistente virtual da Acme.");
+    expect(summary).toContain("Client: Bom dia");
+    expect(summary).toContain("Support: Tem algum dia ou período melhor para o contato?");
+    expect(summary).toContain(`Reason: ${REASON}`);
   });
 
-  it("(4d) sem fala do cliente o resumo não inventa cabeça: só o motivo", () => {
-    const resumo = montarResumoDoCaso(
+  it("(4d) without the client's speech, the summary doesn't come up with ideas: just the reason", () => {
+    const summary = montarResumoDoCaso(
       [{ direction: "outbound", body: "Falamos em breve." }],
-      MOTIVO,
+      REASON,
     );
-    expect(resumo.startsWith("Reason:")).toBe(true);
+    expect(summary.startsWith("Reason:")).toBe(true);
   });
 });
 
-describe("ponto 5 — a frase própria entra no SCHEMA do PATCH (a tela tem teste próprio)", () => {
-  it("o PATCH de agente aceita e PRESERVA `aviso_de_handoff`", () => {
+describe("point 5 — the proper phrase enters the PATCH SCHEMA (the screen has its own test)", () => {
+  it("agent PATCH accepts and PRESERVES `aviso_de_handoff`", () => {
     const patch = agentConfigPatchSchema.parse({
       aviso_de_handoff: "Já chamei o time, pode ficar tranquilo!",
     });
     expect(patch).toEqual({ aviso_de_handoff: "Já chamei o time, pode ficar tranquilo!" });
   });
 
-  it("limpar a frase é possível (`null`) e config vazio não inventa chave", () => {
+  it("clearing the phrase is possible (`null`) and empty config does not invent key", () => {
     expect(agentConfigPatchSchema.parse({ aviso_de_handoff: null })).toEqual({
       aviso_de_handoff: null,
     });
@@ -257,22 +257,22 @@ describe("ponto 5 — a frase própria entra no SCHEMA do PATCH (a tela tem test
   });
 });
 
-describe("ponto 6 — o caso novo do #3856: a frase da equipe com `casesEnabled=false`", () => {
-  it("(6a) o padrão do detector de retorno casa o TEXTO REAL", () => {
-    for (const frase of [
-      FRASE_DA_EQUIPE,
+describe("point 6 — the new case of #3856: the team phrase with `casesEnabled=false`", () => {
+  it("(6a) return detector pattern matches REAL TEXT", () => {
+    for (const phrase of [
+      PHRASE_OF_TEAM,
       "A equipe vai te responder em breve.",
       "Nosso time vai te dar um retorno em breve.",
       "Nossa equipe vai te responder ainda hoje.",
     ]) {
-      expect(detectarPromessaDeRetornoDoAssistente(frase), frase).toBe(true);
+      expect(detectarPromessaDeRetornoDoAssistente(phrase), phrase).toBe(true);
     }
   });
 
-  it("(6b) casos DESLIGADOS, sem follow-up agendado: o texto não escapa, é vetado com ensino", () => {
+  it("(6b) OFF cases, without scheduled follow-up: the text does not escape, it is vetoed with teaching", () => {
     const v = casePromiseGate.evaluate(
       baseCtx({
-        body: FRASE_DA_EQUIPE,
+        body: PHRASE_OF_TEAM,
         casesEnabled: false,
         followup: { disponivel: true, agendadoNesteTurno: false },
       }),
@@ -280,10 +280,10 @@ describe("ponto 6 — o caso novo do #3856: a frase da equipe com `casesEnabled=
     expect(v).toMatchObject({ pass: false, code: "followup_promise_without_followup" });
   });
 
-  it("(6c) casos DESLIGADOS, follow-up AGENDADO: a frase passa (o destino existe)", () => {
+  it("(6c) OFF cases, SCHEDULED follow-up: the sentence passes (the destination exists)", () => {
     const v = casePromiseGate.evaluate(
       baseCtx({
-        body: FRASE_DA_EQUIPE,
+        body: PHRASE_OF_TEAM,
         casesEnabled: false,
         followup: { disponivel: true, agendadoNesteTurno: true },
       }),
@@ -291,10 +291,10 @@ describe("ponto 6 — o caso novo do #3856: a frase da equipe com `casesEnabled=
     expect(v.pass).toBe(true);
   });
 
-  it("(6d) casos LIGADOS: a mesma frase já era vetada e pede caso/follow-up (assimetria fechada)", () => {
+  it("(6d) LINKED cases: the same sentence was already vetoed and requests case/follow-up (closed asymmetry)", () => {
     const v = casePromiseGate.evaluate(
       baseCtx({
-        body: FRASE_DA_EQUIPE,
+        body: PHRASE_OF_TEAM,
         casesEnabled: true,
         followup: { disponivel: true, agendadoNesteTurno: false },
       }),
@@ -302,10 +302,10 @@ describe("ponto 6 — o caso novo do #3856: a frase da equipe com `casesEnabled=
     expect(v).toMatchObject({ pass: false, code: "case_promise_without_case" });
   });
 
-  it("(6e) agente SEM a tool de retorno: o veto não ensina uma tool que ele não tem", () => {
+  it("(6e) agent WITHOUT the return tool: the veto does not teach a tool he does not have", () => {
     const v = casePromiseGate.evaluate(
       baseCtx({
-        body: FRASE_DA_EQUIPE,
+        body: PHRASE_OF_TEAM,
         casesEnabled: false,
         followup: { disponivel: false, agendadoNesteTurno: false },
       }),

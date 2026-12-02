@@ -6,62 +6,62 @@ import {
   TITULO_LACO_EVENT_LOG_DEGRADADO,
 } from "@/lib/event-log/aviso-do-laco";
 
-type Filtro = [string, unknown];
+type Filter = [string, unknown];
 type Row = Record<string, unknown>;
 
-function cadeia<T>(valor: T, filtros: Filtro[]) {
+function chain<T>(value: T, filters: Filter[]) {
   const q = {
-    eq(coluna: string, valorDoFiltro: unknown) {
-      filtros.push([coluna, valorDoFiltro]);
+    eq(column: string, valueDoFilter: unknown) {
+      filters.push([column, valueDoFilter]);
       return q;
     },
-    then(resolve: (valor: T) => unknown) {
-      return Promise.resolve(valor).then(resolve);
+    then(resolve: (value: T) => unknown) {
+      return Promise.resolve(value).then(resolve);
     },
   };
   return q;
 }
 
-function fakeAdmin(existentes: string[] = []) {
-  const inseridos: Row[] = [];
+function fakeAdmin(existing: string[] = []) {
+  const inserted: Row[] = [];
   const updates: Row[] = [];
-  const filtrosDeUpdate: Filtro[] = [];
-  const filtrosDeSelect: Filtro[] = [];
+  const filtersOfUpdate: Filter[] = [];
+  const filtersOfSelect: Filter[] = [];
 
   const client = {
-    from(tabela: string) {
-      if (tabela === "organizations") {
+    from(table: string) {
+      if (table === "organizations") {
         return {
           select: async () => ({ data: [{ id: "org-a" }, { id: "org-b" }], error: null }),
         };
       }
-      if (tabela === "agent_inbox_items") {
+      if (table === "agent_inbox_items") {
         return {
           select: () =>
-            cadeia(
-              { data: existentes.map((organization_id) => ({ organization_id })), error: null },
-              filtrosDeSelect,
+            chain(
+              { data: existing.map((organization_id) => ({ organization_id })), error: null },
+              filtersOfSelect,
             ),
           insert: async (rows: Row[]) => {
-            inseridos.push(...rows);
+            inserted.push(...rows);
             return { error: null };
           },
           update: (patch: Row) => {
             updates.push(patch);
-            return cadeia({ error: null }, filtrosDeUpdate);
+            return chain({ error: null }, filtersOfUpdate);
           },
         };
       }
-      throw new Error(`tabela inesperada: ${tabela}`);
+      throw new Error(`tabela inesperada: ${table}`);
     },
   };
 
   return {
     admin: client as unknown as SupabaseClient,
-    inseridos,
+    inseridos: inserted,
     updates,
-    filtrosDeUpdate,
-    filtrosDeSelect,
+    filtrosDeUpdate: filtersOfUpdate,
+    filtrosDeSelect: filtersOfSelect,
   };
 }
 
@@ -71,8 +71,8 @@ const log = {
   error: vi.fn(),
 } as unknown as Parameters<typeof sincronizarAvisoDoLacoDeEventLog>[2];
 
-describe("laço rápido do event_log — feedback visível", () => {
-  it("abre só o aviso que falta, sem duplicar organização já avisada", async () => {
+describe("event_log quick loop — visible feedback", () => {
+  it("only open the missing notice, without duplicating the organization already notified", async () => {
     const f = fakeAdmin(["org-a"]);
 
     await sincronizarAvisoDoLacoDeEventLog(f.admin, "degradado", log);
@@ -96,7 +96,7 @@ describe("laço rápido do event_log — feedback visível", () => {
     );
   });
 
-  it("resolve o incidente no próximo boot saudável", async () => {
+  it("resolves the incident on the next healthy boot", async () => {
     const f = fakeAdmin();
 
     await sincronizarAvisoDoLacoDeEventLog(f.admin, "saudavel", log);
@@ -110,15 +110,15 @@ describe("laço rápido do event_log — feedback visível", () => {
     ]);
   });
 
-  it("Central fora do ar vira `warn`, nunca `error` — o gate da #604 exige zero error com as deps carregadas", async () => {
-    const semBanco = {
+  it("Central off-air becomes `warn`, never `error` — the #604 gate requires zero error with the deps loaded", async () => {
+    const withoutDatabase = {
       from() {
         throw new Error("fetch failed");
       },
     } as unknown as SupabaseClient;
     const l = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-    await sincronizarAvisoDoLacoDeEventLog(semBanco, "saudavel", l as unknown as typeof log);
+    await sincronizarAvisoDoLacoDeEventLog(withoutDatabase, "saudavel", l as unknown as typeof log);
 
     expect(l.error).not.toHaveBeenCalled();
     expect(l.warn).toHaveBeenCalledWith(

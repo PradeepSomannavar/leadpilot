@@ -21,7 +21,7 @@ beforeAll(() => {
 
 afterAll(() => pool.end());
 
-async function comoGerente(sql: string, args: unknown[]) {
+async function howManager(sql: string, args: unknown[]) {
   const client = await pool.connect();
   try {
     await client.query("begin");
@@ -40,15 +40,15 @@ async function comoGerente(sql: string, args: unknown[]) {
   }
 }
 
-async function tagsDe(tabela: "contacts" | "crm_leads" | "conversations", id: string) {
-  const r = await pool.query(`select tags from public.${tabela} where id = $1`, [id]);
+async function tagsOf(table: "contacts" | "crm_leads" | "conversations", id: string) {
+  const r = await pool.query(`select tags from public.${table} where id = $1`, [id]);
   return (r.rows[0]?.tags ?? []) as string[];
 }
 
-describe("excluir uma etiqueta (issue #2895)", () => {
-  it("tira só a excluída: a outra continua nos 3 registros, no vocabulário e com a cor", async () => {
-    // Caixa e espaço diferentes de propósito: a exclusão compara pela chave
-    // canônica (`lower(btrim(...))`), como o resto da função.
+describe("delete a tag (issue #2895)", () => {
+  it("just remove the excluded one: the other remains in the 3 registers, in the vocabulary and with the color", async () => {
+
+
     await pool.query("update public.contacts set tags = array['Fica', 'sai'] where id = $1", [GOV_CONTACT_1]);
     await pool.query("update public.crm_leads set tags = array['Sai', 'Fica'] where id = $1", [GOV_LEAD]);
     await pool.query("update public.conversations set tags = array['fica', ' sai '] where id = $1", [
@@ -64,19 +64,19 @@ describe("excluir uma etiqueta (issue #2895)", () => {
       [GOV_ORG],
     );
 
-    const r = await comoGerente("select public.fn_vocabulario_de_tags_operar($1,$2,$3,$4,$5) as r", [
+    const r = await howManager("select public.fn_vocabulario_de_tags_operar($1,$2,$3,$4,$5) as r", [
       GOV_ORG,
       "excluir",
       "SAI",
       null,
       null,
     ]);
-    const resultado = r.rows[0].r as { contatos: number; leads: number; conversas: number };
-    expect([resultado.contatos, resultado.leads, resultado.conversas].map(Number)).toEqual([1, 1, 1]);
+    const result = r.rows[0].r as { contatos: number; leads: number; conversas: number };
+    expect([result.contatos, result.leads, result.conversas].map(Number)).toEqual([1, 1, 1]);
 
-    expect(await tagsDe("contacts", GOV_CONTACT_1)).toEqual(["Fica"]);
-    expect(await tagsDe("crm_leads", GOV_LEAD)).toEqual(["Fica"]);
-    expect(await tagsDe("conversations", GOV_CONV_UNASSIGNED)).toEqual(["fica"]);
+    expect(await tagsOf("contacts", GOV_CONTACT_1)).toEqual(["Fica"]);
+    expect(await tagsOf("crm_leads", GOV_LEAD)).toEqual(["Fica"]);
+    expect(await tagsOf("conversations", GOV_CONV_UNASSIGNED)).toEqual(["fica"]);
 
     const org = await pool.query(
       "select settings -> 'tags' as tags, settings -> 'canonical_conversation_tags' as sementes from public.organizations where id = $1",

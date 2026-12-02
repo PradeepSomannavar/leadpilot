@@ -33,10 +33,10 @@ describe("push_payload", () => {
   });
 
   it("as tags do push saem do prefixo de kinds.ts, nunca de literal", () => {
-    for (const arquivo of ["push_payload.ts", "push.handler.ts"]) {
-      const fonte = readFileSync(`lib/notifications/${arquivo}`, "utf8");
-      expect(fonte, arquivo).not.toMatch(/tag:\s*`(msg|mention|lead-(assigned|won|lost)):/);
-      expect(fonte, arquivo).not.toMatch(/`msg:\$\{/);
+    for (const file of ["push_payload.ts", "push.handler.ts"]) {
+      const source = readFileSync(`lib/notifications/${file}`, "utf8");
+      expect(source, file).not.toMatch(/tag:\s*`(msg|mention|lead-(assigned|won|lost)):/);
+      expect(source, file).not.toMatch(/`msg:\$\{/);
     }
   });
 
@@ -65,11 +65,11 @@ describe("corpoDoAvisoDeMensagem", () => {
     ["sticker", "Sticker"],
     ["location", "Shared location"],
     ["contact", "Contact"],
-  ])("%s diz o tipo nos dois campos, nunca 'Mídia' nem a legenda", (tipo, rotulo) => {
-    expect(corpoDoAvisoDeMensagem(tipo, "legenda da foto")).toEqual({ body: rotulo, corpoSemPrevia: rotulo });
+  ])("%s diz o tipo nos dois campos, nunca 'Mídia' nem a legenda", (type, label) => {
+    expect(corpoDoAvisoDeMensagem(type, "legenda da foto")).toEqual({ body: label, corpoSemPrevia: label });
   });
 
-  it.each(["template", "desconhecido"])("%s vira 'Nova mensagem'", (tipo) => {
-    expect(corpoDoAvisoDeMensagem(tipo, "x")).toEqual({ body: "New message", corpoSemPrevia: "New message" });
+  it.each(["template", "desconhecido"])("%s vira 'Nova mensagem'", (type) => {
+    expect(corpoDoAvisoDeMensagem(type, "x")).toEqual({ body: "New message", corpoSemPrevia: "New message" });
   });
 });

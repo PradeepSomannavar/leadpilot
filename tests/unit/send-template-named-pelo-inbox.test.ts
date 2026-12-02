@@ -7,42 +7,42 @@ vi.mock("@/lib/channels/meta/credentials", () => ({ resolveMetaCreds: vi.fn() })
 import { resolveMetaCreds } from "@/lib/channels/meta/credentials";
 import { sendTemplateForSession } from "@/lib/channels/meta/send-template-for-session";
 
-const COMPONENTES_NAMED = [
+const COMPONENTS_NAMED = [
   { type: "HEADER", format: "TEXT", text: "Olá {{primeiro_nome}}" },
   { type: "BODY", text: "Seu pedido {{pedido_id}} saiu." },
 ];
 
-function linhaDoEspelho(parameter_format: string) {
+function rowMirror(parameter_format: string) {
   return {
     name: "pedido_saiu",
     language: "pt_BR",
     status: "APPROVED",
     contract_hash: "h",
     parameter_format,
-    components: COMPONENTES_NAMED,
+    components: COMPONENTS_NAMED,
   };
 }
 
-/** Banco falso: registra as colunas pedidas e devolve a linha do espelho. */
-function dbCom(linha: unknown) {
-  const colunasPedidas: string[] = [];
+
+function dbWith(row: unknown) {
+  const columnsRequests: string[] = [];
   const db = {
     from: () => {
       const q = {
         select: (cols: string) => {
-          colunasPedidas.push(cols);
+          columnsRequests.push(cols);
           return q;
         },
         eq: () => q,
-        maybeSingle: async () => ({ data: linha, error: null }),
+        maybeSingle: async () => ({ data: row, error: null }),
       };
       return q;
     },
   } as unknown as SupabaseClient;
-  return { db, colunasPedidas };
+  return { db, colunasPedidas: columnsRequests };
 }
 
-const ENVIO = {
+const SEND = {
   organizationId: "org-1",
   sessionRef: "PN",
   to: "5531999998888",
@@ -52,13 +52,13 @@ const ENVIO = {
   channelSessionId: "sess-1",
 };
 
-function stubFetchComId(id: string) {
+function stubFetchWithId(id: string) {
   return vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(new Response(JSON.stringify({ messages: [{ id }] }), { status: 200 }));
 }
 
-function corpoEnviado(fetchSpy: ReturnType<typeof stubFetchComId>) {
+function bodySent(fetchSpy: ReturnType<typeof stubFetchWithId>) {
   const [, init] = fetchSpy.mock.calls.at(-1)!;
   return JSON.parse(init?.body as string) as {
     template: { components: { type: string; parameters: unknown[] }[] };
@@ -76,21 +76,21 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("template NAMED pelo caminho do Inbox e da API (#2659)", () => {
-  it("lê parameter_format do espelho — sem ele o contrato vira POSITIONAL", async () => {
-    stubFetchComId("wamid.N");
-    const { db, colunasPedidas } = dbCom(linhaDoEspelho("NAMED"));
-    await sendTemplateForSession(db, ENVIO);
-    expect(colunasPedidas.join(" ")).toContain("parameter_format");
+describe("template NAMED via Inbox and API path (#2659)", () => {
+  it("reads parameter_format from the mirror — without it the contract becomes POSITIONAL", async () => {
+    stubFetchWithId("wamid.N");
+    const { db, colunasPedidas: columnsRequests } = dbWith(rowMirror("NAMED"));
+    await sendTemplateForSession(db, SEND);
+    expect(columnsRequests.join(" ")).toContain("parameter_format");
   });
 
-  it("cada parâmetro textual que sai para a Meta carrega parameter_name", async () => {
-    const fetchSpy = stubFetchComId("wamid.N");
-    const { db } = dbCom(linhaDoEspelho("NAMED"));
+  it("each textual parameter that goes out to the Meta carries parameter_name", async () => {
+    const fetchSpy = stubFetchWithId("wamid.N");
+    const { db } = dbWith(rowMirror("NAMED"));
 
-    expect(await sendTemplateForSession(db, ENVIO)).toBe("wamid.N");
+    expect(await sendTemplateForSession(db, SEND)).toBe("wamid.N");
 
-    expect(corpoEnviado(fetchSpy).template.components).toEqual([
+    expect(bodySent(fetchSpy).template.components).toEqual([
       {
         type: "header",
         parameters: [{ type: "text", parameter_name: "primeiro_nome", text: "João" }],
@@ -102,14 +102,14 @@ describe("template NAMED pelo caminho do Inbox e da API (#2659)", () => {
     ]);
   });
 
-  it("espelho POSITIONAL continua sem parameter_name no payload", async () => {
-    const fetchSpy = stubFetchComId("wamid.P");
-    const { db } = dbCom(linhaDoEspelho("POSITIONAL"));
+  it("POSITIONAL mirror continues without parameter_name in payload", async () => {
+    const fetchSpy = stubFetchWithId("wamid.P");
+    const { db } = dbWith(rowMirror("POSITIONAL"));
 
-    await sendTemplateForSession(db, ENVIO);
+    await sendTemplateForSession(db, SEND);
 
-    // A linha do espelho é a MESMA, menos o formato — é o único eixo que muda.
-    expect(corpoEnviado(fetchSpy).template.components).toEqual([
+
+    expect(bodySent(fetchSpy).template.components).toEqual([
       { type: "header", parameters: [{ type: "text", text: "João" }] },
       { type: "body", parameters: [{ type: "text", text: "DESK-001" }] },
     ]);

@@ -20,19 +20,19 @@ export type AvisoNaTela = { title: string; body: string; tag?: string; href?: st
  */
 export function redigirParaATelaBloqueada(
   p: PushPayload,
-  modo: ConteudoNaTelaBloqueada,
-  idioma: Idioma,
+  mode: ConteudoNaTelaBloqueada,
+  language: Idioma,
 ): AvisoNaTela {
-  const saida: AvisoNaTela =
-    modo === "nome_e_previa"
+  const output: AvisoNaTela =
+    mode === "nome_e_previa"
       ? { title: p.title, body: p.body, icon: p.icon }
-      : modo === "nome"
+      : mode === "nome"
         ? { title: p.title, body: p.corpoSemPrevia ?? "", icon: p.icon }
-        : { title: traduzir(TITULO_NEUTRO, idioma), body: "" };
-  if (saida.icon === undefined) delete saida.icon;
-  if (p.tag !== undefined) saida.tag = p.tag;
-  if (p.href !== undefined) saida.href = p.href;
-  return saida;
+        : { title: traduzir(TITULO_NEUTRO, language), body: "" };
+  if (output.icon === undefined) delete output.icon;
+  if (p.tag !== undefined) output.tag = p.tag;
+  if (p.href !== undefined) output.href = p.href;
+  return output;
 }
 
 /**
@@ -44,8 +44,8 @@ export async function lerTelaBloqueada(
   orgId: string,
 ): Promise<{ modo: ConteudoNaTelaBloqueada; idioma: Idioma }> {
   const { data, error } = await db.from("organizations").select("settings, locale").eq("id", orgId).maybeSingle();
-  const linha = data as { settings?: unknown; locale?: string | null } | null;
-  const idioma = normalizarIdioma(linha?.locale ?? null);
-  if (error || !linha) return { modo: "oculto", idioma };
-  return { modo: conteudoNaTelaBloqueada(linha.settings), idioma };
+  const row = data as { settings?: unknown; locale?: string | null } | null;
+  const language = normalizarIdioma(row?.locale ?? null);
+  if (error || !row) return { modo: "oculto", idioma: language };
+  return { modo: conteudoNaTelaBloqueada(row.settings), idioma: language };
 }

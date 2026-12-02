@@ -2,63 +2,63 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-/** A frase que a 0505 grava — a mesma que `fn_service_status` usa no fecho por conversa. */
-const FRASE_DO_GATILHO = "Revisar o caso encerrado e registrar o desfecho da demanda";
-/** Passo escolhido por uma PESSOA — é ele que a sabotagem apagaria. */
-const PASSO_DE_PESSOA = "Ligar para a cliente e confirmar a troca";
 
-// Namespace próprio (0505dd-), como nas ondas anteriores; sem colisão medida
-// com os demais invariantes.
-const ORG_A = "0505dd00-0000-4000-8000-000000000001";
+const FRASEDOTRIGGER = "Revisar o caso encerrado e registrar o desfecho da demanda";
+
+const STEP_OF_PERSON = "Ligar para a cliente e confirmar a troca";
+
+
+
+const ORG = "0505dd00-0000-4000-8000-000000000001";
 const ORG_B = "0505dd00-0000-4000-8000-000000000002";
-const SESSAO_A = "0505dd00-1111-4000-8000-000000000001";
-const SESSAO_B = "0505dd00-1111-4000-8000-000000000002";
-const CONTATO_A = "0505dd00-2222-4000-8000-000000000001";
-const CONTATO_B = "0505dd00-2222-4000-8000-000000000002";
-const CONVERSA_A = "0505dd00-3333-4000-8000-000000000001";
-const CONVERSA_B = "0505dd00-3333-4000-8000-000000000002";
+const SESSIONA = "0505dd00-1111-4000-8000-000000000001";
+const SESSIONB = "0505dd00-1111-4000-8000-000000000002";
+const CONTACT = "0505dd00-2222-4000-8000-000000000001";
+const CONTACT_B = "0505dd00-2222-4000-8000-000000000002";
+const CONVERSATION = "0505dd00-3333-4000-8000-000000000001";
+const CONVERSATION_B = "0505dd00-3333-4000-8000-000000000002";
 
-const CASO_RESOLVIDO = "0505dd00-4444-4000-8000-000000000001";
-const CASO_CANCELADO = "0505dd00-4444-4000-8000-000000000002";
-const CASO_SEGUNDA_TROCA = "0505dd00-4444-4000-8000-000000000003";
-const CASO_ESCALADO = "0505dd00-4444-4000-8000-000000000004";
-const CASO_DE_VIZINHA = "0505dd00-4444-4000-8000-000000000005";
+const CASE_RESOLVIDO = "0505dd00-4444-4000-8000-000000000001";
+const CASE_CANCELADO = "0505dd00-4444-4000-8000-000000000002";
+const CASE_SECOND_SWITCH = "0505dd00-4444-4000-8000-000000000003";
+const CASE_ESCALADO = "0505dd00-4444-4000-8000-000000000004";
+const CASODENEIGHBOR = "0505dd00-4444-4000-8000-000000000005";
 
-const DEM_RESOLVIDA = "0505dd00-5555-4000-8000-000000000001";
-const DEM_CANCELADA = "0505dd00-5555-4000-8000-000000000002";
-const DEM_SEGUNDA = "0505dd00-5555-4000-8000-000000000003";
+const DEM_RESOLVED = "0505dd00-5555-4000-8000-000000000001";
+const DEM_CANCELED = "0505dd00-5555-4000-8000-000000000002";
+const DEM_SECOND = "0505dd00-5555-4000-8000-000000000003";
 const DEM_ESCALADA = "0505dd00-5555-4000-8000-000000000004";
-const DEM_DA_ORG_A = "0505dd00-5555-4000-8000-000000000005";
-const DEM_DA_ORG_B = "0505dd00-5555-4000-8000-000000000006";
+const DEM_OF_ORG = "0505dd00-5555-4000-8000-000000000005";
+const DEM_OF_ORG_B = "0505dd00-5555-4000-8000-000000000006";
 
-/** Última linha do psql (`-tA`); NULL vira `<nulo>` para o valor não se confundir com string vazia. */
-function valor(demanda: string, coluna: string): string {
-  const saida = sql(
-    `select coalesce(${coluna}::text, '<nulo>') from public.demandas where id = '${demanda}';`,
+
+function value(request: string, column: string): string {
+  const output = sql(
+    `select coalesce(${column}::text, '<nulo>') from public.demandas where id = '${request}';`,
   );
-  const linha = saida.split("\n").at(-1)?.trim() ?? "";
-  if (!linha) throw new Error(`INSTRUMENTO: nada voltou para ${coluna} de ${demanda}: ${saida}`);
-  return linha;
+  const row = output.split("\n").at(-1)?.trim() ?? "";
+  if (!row) throw new Error(`INSTRUMENTO: nada voltou para ${column} de ${request}: ${output}`);
+  return row;
 }
 
-function trocarStatus(caso: string, de: string, para: string): void {
-  const saida = sql(`
+function switchStatus(caseItem: string, from: string, to: string): void {
+  const output = sql(`
     with w as (
-      update public.agent_cases set status = '${para}'
-       where id = '${caso}' and status = '${de}'
+      update public.agent_cases set status = '${to}'
+       where id = '${caseItem}' and status = '${from}'
       returning 1
     )
     select count(*) from w;`);
-  const total = Number(saida.split("\n").at(-1)?.trim());
+  const total = Number(output.split("\n").at(-1)?.trim());
   if (total !== 1) {
-    throw new Error(`INSTRUMENTO: troca de status ${de} → ${para} em ${caso} afetou ${total} linhas`);
+    throw new Error(`INSTRUMENTO: troca de status ${from} → ${to} em ${caseItem} afetou ${total} linhas`);
   }
 }
 
 beforeAll(() => {
   sql(`
     insert into public.organizations (id, slug, legal_name, display_name) values
-      ('${ORG_A}', 'inv-0505-a', 'Invariante 0505 A', 'Invariante 0505 A'),
+      ('${ORG}', 'inv-0505-a', 'Invariante 0505 A', 'Invariante 0505 A'),
       ('${ORG_B}', 'inv-0505-b', 'Invariante 0505 B', 'Invariante 0505 B')
       on conflict do nothing;
 
@@ -66,32 +66,32 @@ beforeAll(() => {
     -- que ON CONFLICT sem arbiter rejeita.
     do $s$ begin
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-        values ('${SESSAO_A}', '${ORG_A}', 'inv-0505-a', '\\x00'::bytea);
+        values ('${SESSIONA}', '${ORG}', 'inv-0505-a', '\\x00'::bytea);
     exception when unique_violation then null; end $s$;
     do $s$ begin
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-        values ('${SESSAO_B}', '${ORG_B}', 'inv-0505-b', '\\x00'::bytea);
+        values ('${SESSIONB}', '${ORG_B}', 'inv-0505-b', '\\x00'::bytea);
     exception when unique_violation then null; end $s$;
 
     insert into public.contacts (id, organization_id, display_name) values
-      ('${CONTATO_A}', '${ORG_A}', 'Invariante 0505 Contato A'),
-      ('${CONTATO_B}', '${ORG_B}', 'Invariante 0505 Contato B')
+      ('${CONTACT}', '${ORG}', 'Invariante 0505 Contato A'),
+      ('${CONTACT_B}', '${ORG_B}', 'Invariante 0505 Contato B')
       on conflict do nothing;
 
     insert into public.conversations (id, organization_id, contact_id, channel_session_id, status) values
-      ('${CONVERSA_A}', '${ORG_A}', '${CONTATO_A}', '${SESSAO_A}', 'open'),
-      ('${CONVERSA_B}', '${ORG_B}', '${CONTATO_B}', '${SESSAO_B}', 'open')
+      ('${CONVERSATION}', '${ORG}', '${CONTACT}', '${SESSIONA}', 'open'),
+      ('${CONVERSATION_B}', '${ORG_B}', '${CONTACT_B}', '${SESSIONB}', 'open')
       on conflict do nothing;
 
     -- Cinco casos ABERTOS na org A, como o motor os cria (handoff por escalada).
     insert into public.agent_cases
         (id, organization_id, conversation_id, status, source, title, summary, blocker)
       values
-        ('${CASO_RESOLVIDO}',     '${ORG_A}', '${CONVERSA_A}', 'awaiting_human', 'agent', 'Invariante 0505 resolved',  'resumo', 'bloqueio'),
-        ('${CASO_CANCELADO}',     '${ORG_A}', '${CONVERSA_A}', 'awaiting_human', 'agent', 'Invariante 0505 cancelled',  'resumo', 'bloqueio'),
-        ('${CASO_SEGUNDA_TROCA}', '${ORG_A}', '${CONVERSA_A}', 'awaiting_human', 'agent', 'Invariante 0505 segunda',    'resumo', 'bloqueio'),
-        ('${CASO_ESCALADO}',      '${ORG_A}', '${CONVERSA_A}', 'awaiting_human', 'agent', 'Invariante 0505 escalated',  'resumo', 'bloqueio'),
-        ('${CASO_DE_VIZINHA}',    '${ORG_A}', '${CONVERSA_A}', 'awaiting_human', 'agent', 'Invariante 0505 vizinhanca', 'resumo', 'bloqueio')
+        ('${CASE_RESOLVIDO}',     '${ORG}', '${CONVERSATION}', 'awaiting_human', 'agent', 'Invariante 0505 resolved',  'resumo', 'bloqueio'),
+        ('${CASE_CANCELADO}',     '${ORG}', '${CONVERSATION}', 'awaiting_human', 'agent', 'Invariante 0505 cancelled',  'resumo', 'bloqueio'),
+        ('${CASE_SECOND_SWITCH}', '${ORG}', '${CONVERSATION}', 'awaiting_human', 'agent', 'Invariante 0505 segunda',    'resumo', 'bloqueio'),
+        ('${CASE_ESCALADO}',      '${ORG}', '${CONVERSATION}', 'awaiting_human', 'agent', 'Invariante 0505 escalated',  'resumo', 'bloqueio'),
+        ('${CASODENEIGHBOR}',    '${ORG}', '${CONVERSATION}', 'awaiting_human', 'agent', 'Invariante 0505 vizinhanca', 'resumo', 'bloqueio')
       on conflict do nothing;
 
     -- As demandas que cada caso abriu: origem handoff, estado em_atendimento,
@@ -100,11 +100,11 @@ beforeAll(() => {
     insert into public.demandas
         (id, organization_id, contact_id, agent_case_id, origem, estado, assunto, proximo_passo, fechada_em)
       values
-        ('${DEM_RESOLVIDA}', '${ORG_A}', '${CONTATO_A}', '${CASO_RESOLVIDO}',     'handoff', 'em_atendimento', 'Caso resolved',  null, null),
-        ('${DEM_CANCELADA}', '${ORG_A}', '${CONTATO_A}', '${CASO_CANCELADO}',     'handoff', 'em_atendimento', 'Caso cancelled',  null, null),
-        ('${DEM_SEGUNDA}',   '${ORG_A}', '${CONTATO_A}', '${CASO_SEGUNDA_TROCA}', 'handoff', 'em_atendimento', 'Segunda troca',   null, null),
-        ('${DEM_ESCALADA}',  '${ORG_A}', '${CONTATO_A}', '${CASO_ESCALADO}',      'handoff', 'em_atendimento', 'Caso escalated',  null, null),
-        ('${DEM_DA_ORG_A}',  '${ORG_A}', '${CONTATO_A}', '${CASO_DE_VIZINHA}',    'handoff', 'em_atendimento', 'Org A do caso',   null, null)
+        ('${DEM_RESOLVED}', '${ORG}', '${CONTACT}', '${CASE_RESOLVIDO}',     'handoff', 'em_atendimento', 'Caso resolved',  null, null),
+        ('${DEM_CANCELED}', '${ORG}', '${CONTACT}', '${CASE_CANCELADO}',     'handoff', 'em_atendimento', 'Caso cancelled',  null, null),
+        ('${DEM_SECOND}',   '${ORG}', '${CONTACT}', '${CASE_SECOND_SWITCH}', 'handoff', 'em_atendimento', 'Segunda troca',   null, null),
+        ('${DEM_ESCALADA}',  '${ORG}', '${CONTACT}', '${CASE_ESCALADO}',      'handoff', 'em_atendimento', 'Caso escalated',  null, null),
+        ('${DEM_OF_ORG}',  '${ORG}', '${CONTACT}', '${CASODENEIGHBOR}',    'handoff', 'em_atendimento', 'Org A do caso',   null, null)
       on conflict do nothing;
 
     -- A ARMADEILHA do ponto 4: uma demanda de OUTRA organização apontando para
@@ -113,74 +113,74 @@ beforeAll(() => {
     insert into public.demandas
         (id, organization_id, contact_id, agent_case_id, origem, estado, assunto, proximo_passo, fechada_em)
       values
-        ('${DEM_DA_ORG_B}', '${ORG_B}', '${CONTATO_B}', '${CASO_DE_VIZINHA}', 'handoff', 'em_atendimento', 'Org B do mesmo caso', null, null)
+        ('${DEM_OF_ORG_B}', '${ORG_B}', '${CONTACT_B}', '${CASODENEIGHBOR}', 'handoff', 'em_atendimento', 'Org B do mesmo caso', null, null)
       on conflict do nothing;
   `);
 });
 
-describe("0505 — o gatilho do caso encerrado, medido no Postgres real", () => {
-  it("0. o seed nasceu como a issue descreve: caso aberto, demanda sem passo e sem fecho", () => {
-    expect(valor(DEM_RESOLVIDA, "proximo_passo")).toBe("<nulo>");
-    expect(valor(DEM_RESOLVIDA, "estado")).toBe("em_atendimento");
-    expect(valor(DEM_RESOLVIDA, "fechada_em")).toBe("<nulo>");
-    expect(valor(DEM_DA_ORG_B, "agent_case_id")).toBe(CASO_DE_VIZINHA);
+describe("0505 — the case closed trigger, measured in real Postgres", () => {
+  it("0. the seed was born as the issue describes: open case, demand without step and without closing", () => {
+    expect(value(DEM_RESOLVED, "proximo_passo")).toBe("<nulo>");
+    expect(value(DEM_RESOLVED, "estado")).toBe("em_atendimento");
+    expect(value(DEM_RESOLVED, "fechada_em")).toBe("<nulo>");
+    expect(value(DEM_OF_ORG_B, "agent_case_id")).toBe(CASODENEIGHBOR);
   });
 
-  it("1a. resolved preenche o proximo_passo da demanda que o caso abriu, sem decidir o desfecho", () => {
-    trocarStatus(CASO_RESOLVIDO, "awaiting_human", "resolved");
+  it("1a. resolved fills the next_step of the demand that the case opened, without deciding the outcome", () => {
+    switchStatus(CASE_RESOLVIDO, "awaiting_human", "resolved");
 
-    expect(valor(DEM_RESOLVIDA, "proximo_passo")).toBe(FRASE_DO_GATILHO);
-    // A metade que a doutrina proíbe: o sistema só garante o passo, nunca o fim.
-    expect(valor(DEM_RESOLVIDA, "estado")).toBe("em_atendimento");
-    expect(valor(DEM_RESOLVIDA, "desfecho")).toBe("<nulo>");
-    expect(valor(DEM_RESOLVIDA, "fechada_em")).toBe("<nulo>");
+    expect(value(DEM_RESOLVED, "proximo_passo")).toBe(FRASEDOTRIGGER);
+
+    expect(value(DEM_RESOLVED, "estado")).toBe("em_atendimento");
+    expect(value(DEM_RESOLVED, "desfecho")).toBe("<nulo>");
+    expect(value(DEM_RESOLVED, "fechada_em")).toBe("<nulo>");
   });
 
-  it("1b. cancelled também preenche — são os DOIS terminais do WHEN, não só um", () => {
-    trocarStatus(CASO_CANCELADO, "awaiting_human", "cancelled");
+  it("1b. canceled also fills in — there are TWO terminals of WHEN, not just one", () => {
+    switchStatus(CASE_CANCELADO, "awaiting_human", "cancelled");
 
-    expect(valor(DEM_CANCELADA, "proximo_passo")).toBe(FRASE_DO_GATILHO);
-    expect(valor(DEM_CANCELADA, "desfecho")).toBe("<nulo>");
-    expect(valor(DEM_CANCELADA, "fechada_em")).toBe("<nulo>");
+    expect(value(DEM_CANCELED, "proximo_passo")).toBe(FRASEDOTRIGGER);
+    expect(value(DEM_CANCELED, "desfecho")).toBe("<nulo>");
+    expect(value(DEM_CANCELED, "fechada_em")).toBe("<nulo>");
   });
 
-  it("2. a SEGUNDA mudança de status não reescreve um proximo_passo já preenchido", () => {
-    trocarStatus(CASO_SEGUNDA_TROCA, "awaiting_human", "resolved");
-    expect(valor(DEM_SEGUNDA, "proximo_passo")).toBe(FRASE_DO_GATILHO);
+  it("2. the SECOND status change does not rewrite an already completed next_step", () => {
+    switchStatus(CASE_SECOND_SWITCH, "awaiting_human", "resolved");
+    expect(value(DEM_SECOND, "proximo_passo")).toBe(FRASEDOTRIGGER);
 
-    // Uma pessoa assume o passo — é o estado do produto depois de "Marcar
-    // próximo passo" no painel da conversa.
-    sql(`update public.demandas set proximo_passo = '${PASSO_DE_PESSOA}' where id = '${DEM_SEGUNDA}';`);
-    const revisionAntes = valor(DEM_SEGUNDA, "revision");
-    expect(revisionAntes).not.toBe("<nulo>");
 
-    // A troca de resolved → cancelled É mudança de status (o WHEN casa): o que
-    // segura é a guarda `proximo_passo is null`, e só ela.
-    trocarStatus(CASO_SEGUNDA_TROCA, "resolved", "cancelled");
 
-    expect(valor(DEM_SEGUNDA, "proximo_passo")).toBe(PASSO_DE_PESSOA);
-    // Zero linhas casadas = nem o bump de revision do trg_demanda_revision:
-    // a revisão da demanda não sobe à toa quando ninguém tem o que corrigir.
-    expect(valor(DEM_SEGUNDA, "revision")).toBe(revisionAntes);
-    expect(valor(DEM_SEGUNDA, "fechada_em")).toBe("<nulo>");
+    sql(`update public.demandas set proximo_passo = '${STEP_OF_PERSON}' where id = '${DEM_SECOND}';`);
+    const revisionBefore = value(DEM_SECOND, "revision");
+    expect(revisionBefore).not.toBe("<nulo>");
+
+
+
+    switchStatus(CASE_SECOND_SWITCH, "resolved", "cancelled");
+
+    expect(value(DEM_SECOND, "proximo_passo")).toBe(STEP_OF_PERSON);
+
+
+    expect(value(DEM_SECOND, "revision")).toBe(revisionBefore);
+    expect(value(DEM_SECOND, "fechada_em")).toBe("<nulo>");
   });
 
-  it("3. escalated (status não terminal) não tem efeito algum na demanda", () => {
-    trocarStatus(CASO_ESCALADO, "awaiting_human", "escalated");
+  it("3. escalated (non-terminal status) has no effect on demand", () => {
+    switchStatus(CASE_ESCALADO, "awaiting_human", "escalated");
 
-    expect(valor(DEM_ESCALADA, "proximo_passo")).toBe("<nulo>");
-    expect(valor(DEM_ESCALADA, "estado")).toBe("em_atendimento");
-    expect(valor(DEM_ESCALADA, "fechada_em")).toBe("<nulo>");
+    expect(value(DEM_ESCALADA, "proximo_passo")).toBe("<nulo>");
+    expect(value(DEM_ESCALADA, "estado")).toBe("em_atendimento");
+    expect(value(DEM_ESCALADA, "fechada_em")).toBe("<nulo>");
   });
 
-  it("4. demanda de OUTRA organização com o mesmo agent_case_id não é tocada", () => {
-    trocarStatus(CASO_DE_VIZINHA, "awaiting_human", "resolved");
+  it("4. demand from ANOTHER organization with the same agent_case_id is not touched", () => {
+    switchStatus(CASODENEIGHBOR, "awaiting_human", "resolved");
 
-    // Controle positivo: a demanda DO CASO, na organização do caso, foi preenchida.
-    expect(valor(DEM_DA_ORG_A, "proximo_passo")).toBe(FRASE_DO_GATILHO);
-    // E a da vizinha — mesmo agent_case_id, outra organização — ficou intocada.
-    expect(valor(DEM_DA_ORG_B, "proximo_passo")).toBe("<nulo>");
-    expect(valor(DEM_DA_ORG_B, "estado")).toBe("em_atendimento");
-    expect(valor(DEM_DA_ORG_B, "fechada_em")).toBe("<nulo>");
+
+    expect(value(DEM_OF_ORG, "proximo_passo")).toBe(FRASEDOTRIGGER);
+
+    expect(value(DEM_OF_ORG_B, "proximo_passo")).toBe("<nulo>");
+    expect(value(DEM_OF_ORG_B, "estado")).toBe("em_atendimento");
+    expect(value(DEM_OF_ORG_B, "fechada_em")).toBe("<nulo>");
   });
 });

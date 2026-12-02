@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { decidirNoPontoMock, reagirMock } = vi.hoisted(() => ({
+const { decidirNoPontoMock: decideInPointMock, reagirMock: reactMock } = vi.hoisted(() => ({
   decidirNoPontoMock: vi.fn(),
   reagirMock: vi.fn(async () => undefined),
 }));
-/** A transcrição de cada caso, lida pelo dublê da derivação no momento da chamada. */
+
 const H = vi.hoisted(() => ({ transcricao: "" }));
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => criarAdmin() }));
-vi.mock("@/lib/escalacao/handoff-tecnico", () => ({ reagirAConclusaoDeDerivacao: reagirMock }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => createAdmin() }));
+vi.mock("@/lib/escalacao/handoff-tecnico", () => ({ reagirAConclusaoDeDerivacao: reactMock }));
 vi.mock("@/lib/messaging/media/derive", () => ({ deriveMediaText: vi.fn(async () => H.transcricao) }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   resolveOrgLlmConfig: vi.fn(async () => ({
@@ -45,7 +45,7 @@ vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
 }));
 vi.mock("@/lib/ai/decisao/ponto", async (orig) => ({
   ...(await orig()),
-  decidirNoPonto: decidirNoPontoMock,
+  decidirNoPonto: decideInPointMock,
 }));
 
 import { logger } from "@/lib/logger";
@@ -53,84 +53,84 @@ import { MENSAGEM_REDIGIDA } from "@/lib/lgpd/cascata";
 
 import { deriveMessageMedia } from "@/workers/media-derive-worker";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONV = "33333333-3333-4333-8333-333333333333";
 const CONT = "66666666-6666-4666-8666-666666666666";
 const SESS = "77777777-7777-4777-8777-777777777777";
 
-let mensagem: Linha = {};
-let conversa: Linha = {};
-let organizacao: Linha = {};
-let contato: Linha = {};
-let inserts: Array<{ tabela: string; linha: Linha }> = [];
-let updates: Array<{ tabela: string; patch: Linha }> = [];
+let message: Row = {};
+let conversation: Row = {};
+let organization: Row = {};
+let contact: Row = {};
+let inserts: Array<{ tabela: string; linha: Row }> = [];
+let updates: Array<{ tabela: string; patch: Row }> = [];
 
-const de = (tabela: string): Linha[] => inserts.filter((i) => i.tabela === tabela).map((i) => i.linha);
-const alteracoesDe = (tabela: string): Linha[] => updates.filter((u) => u.tabela === tabela).map((u) => u.patch);
-const avisos = (): Linha[] => de("agent_inbox_items");
+const ofValue = (table: string): Row[] => inserts.filter((i) => i.tabela === table).map((i) => i.linha);
+const changesOf = (table: string): Row[] => updates.filter((u) => u.tabela === table).map((u) => u.patch);
+const notices = (): Row[] => ofValue("agent_inbox_items");
 
-function baseDaTabela(tabela: string): Linha[] {
-  if (tabela === "messages") return [mensagem];
-  if (tabela === "conversations") return [conversa];
-  if (tabela === "organizations") return [organizacao];
-  if (tabela === "contacts") return [contato];
+function baseOfTable(table: string): Row[] {
+  if (table === "messages") return [message];
+  if (table === "conversations") return [conversation];
+  if (table === "organizations") return [organization];
+  if (table === "contacts") return [contact];
   return [];
 }
 
-/** Banco de brinquedo no formato do supabase-js: filtra, grava e conta. */
-function criarAdmin(): unknown {
-  const from = (tabela: string) => {
-    const eqs: Array<[string, unknown]> = [];
-    const operadores: Array<[string, string, unknown]> = [];
-    let limite: number | null = null;
 
-    const linhas = (): Linha[] => {
-      let ls = baseDaTabela(tabela);
-      for (const [coluna, valor] of eqs) ls = ls.filter((l) => l[coluna] === valor);
-      for (const [coluna, operador, valor] of operadores) {
-        ls = ls.filter((l) => (operador === "isdistinct" ? l[coluna] !== valor : l[coluna] === valor));
+function createAdmin(): unknown {
+  const from = (table: string) => {
+    const eqs: Array<[string, unknown]> = [];
+    const operators: Array<[string, string, unknown]> = [];
+    let limit: number | null = null;
+
+    const rows = (): Row[] => {
+      let ls = baseOfTable(table);
+      for (const [column, value] of eqs) ls = ls.filter((l) => l[column] === value);
+      for (const [column, operator, value] of operators) {
+        ls = ls.filter((l) => (operator === "isdistinct" ? l[column] !== value : l[column] === value));
       }
-      return limite === null ? ls : ls.slice(0, limite);
+      return limit === null ? ls : ls.slice(0, limit);
     };
 
     const terminais: Record<string, unknown> = {
-      select: () => cadeia,
-      eq: (coluna: string, valor: unknown) => {
-        eqs.push([coluna, valor]);
-        return cadeia;
+      select: () => chain,
+      eq: (column: string, value: unknown) => {
+        eqs.push([column, value]);
+        return chain;
       },
-      is: (coluna: string, valor: unknown) => {
-        eqs.push([coluna, valor]);
-        return cadeia;
+      is: (column: string, value: unknown) => {
+        eqs.push([column, value]);
+        return chain;
       },
-      filter: (coluna: string, operador: string, valor: unknown) => {
-        operadores.push([coluna, operador, valor]);
-        return cadeia;
+      filter: (column: string, operator: string, value: unknown) => {
+        operators.push([column, operator, value]);
+        return chain;
       },
       limit: (n: number) => {
-        limite = n;
-        return cadeia;
+        limit = n;
+        return chain;
       },
-      insert: (linha: Linha | Linha[]) => {
-        for (const l of Array.isArray(linha) ? linha : [linha]) inserts.push({ tabela, linha: l });
+      insert: (row: Row | Row[]) => {
+        for (const l of Array.isArray(row) ? row : [row]) inserts.push({ tabela: table, linha: l });
         return Promise.resolve({ error: null });
       },
-      update: (patch: Linha) => {
-        updates.push({ tabela, patch });
-        return cadeia;
+      update: (patch: Row) => {
+        updates.push({ tabela: table, patch });
+        return chain;
       },
-      maybeSingle: async () => ({ data: linhas()[0] ?? null, error: null }),
-      single: async () => ({ data: linhas()[0] ?? null, error: null }),
-      then: (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
-        Promise.resolve({ data: linhas(), error: null }).then(ok, falha),
+      maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+      single: async () => ({ data: rows()[0] ?? null, error: null }),
+      then: (ok: (v: unknown) => unknown, failure?: (e: unknown) => unknown) =>
+        Promise.resolve({ data: rows(), error: null }).then(ok, failure),
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const cadeia: any = new Proxy(terminais, {
-      get: (alvo, prop) => (prop in alvo ? alvo[prop as keyof typeof alvo] : () => cadeia),
+    const chain: any = new Proxy(terminais, {
+      get: (target, prop) => (prop in target ? target[prop as keyof typeof target] : () => chain),
     });
-    return cadeia;
+    return chain;
   };
 
   return {
@@ -158,19 +158,19 @@ function eventRow() {
   };
 }
 
-function jevAvisando(tarefas: Record<string, unknown>): Record<string, unknown> {
+function jevWarning(tasks: Record<string, unknown>): Record<string, unknown> {
   return {
     jev: {
       ligado: true,
       aceite: { em: "2026-09-26T12:00:00.000Z", por: "88888888-8888-4888-8888-888888888888", alcance: "mensagem" },
-      tarefas: { humano: { estado: "desligada" }, ...tarefas },
+      tarefas: { humano: { estado: "desligada" }, ...tasks },
     },
   };
 }
 
-/** O Jev responde a TODA pergunta feita com esta probabilidade. */
+
 function jevResponde(noul: number): void {
-  decidirNoPontoMock.mockImplementation(async (_entrada: unknown, _deps?: unknown) => ({
+  decideInPointMock.mockImplementation(async (entry: unknown, deps?: unknown) => ({
     ok: true,
     respostas: { humano: { tipo: "noul", noul }, opt_out: { tipo: "noul", noul } },
     modelo: "jev-de-teste",
@@ -179,8 +179,8 @@ function jevResponde(noul: number): void {
   }));
 }
 
-function vazouATranscricao(transcricao: string): boolean {
-  const tudo = JSON.stringify({
+function leakedTranscription(transcription: string): boolean {
+  const everything = JSON.stringify({
     inserts,
     updates: updates.filter((u) => u.tabela !== "messages"),
     logs: {
@@ -189,7 +189,7 @@ function vazouATranscricao(transcricao: string): boolean {
       error: (logger.error as ReturnType<typeof vi.fn>).mock.calls,
     },
   });
-  return tudo.includes(transcricao);
+  return everything.includes(transcription);
 }
 
 beforeEach(() => {
@@ -197,7 +197,7 @@ beforeEach(() => {
   H.transcricao = "";
   inserts = [];
   updates = [];
-  mensagem = {
+  message = {
     id: "msg1",
     organization_id: ORG,
     conversation_id: CONV,
@@ -211,7 +211,7 @@ beforeEach(() => {
     metadata: null,
     created_at: "2026-10-03T21:00:00.000Z",
   };
-  conversa = {
+  conversation = {
     id: CONV,
     organization_id: ORG,
     contact_id: CONT,
@@ -223,89 +223,89 @@ beforeEach(() => {
     bot_silenced_until: null,
     last_handoff_at: null,
   };
-  organizacao = { id: ORG, locale: "pt-BR", settings: {} };
-  contato = { id: CONT, organization_id: ORG, is_blocked: false };
+  organization = { id: ORG, locale: "pt-BR", settings: {} };
+  contact = { id: CONT, organization_id: ORG, is_blocked: false };
 });
 
-describe("o pedido ditado em áudio (#2233)", () => {
-  it("a regra reconhece o pedido na transcrição: abre o aviso, com a tarefa DESLIGADA, e não bloqueia", async () => {
+describe("the order dictated in audio (#2233)", () => {
+  it("the rule recognizes the request in the transcript: it opens the warning, with the task OFF, and does not block", async () => {
     H.transcricao = "não quero mais receber mensagem nenhuma de vocês";
 
     const r = await deriveMessageMedia(eventRow());
 
     expect(r.status).toBe("ok");
     expect(
-      decidirNoPontoMock,
+      decideInPointMock,
       "a tarefa do Jev está desligada: quem decide aqui é a regra de hoje",
     ).not.toHaveBeenCalled();
-    expect(avisos(), "um aviso por conversa e pedido, com o kind do #1747").toHaveLength(1);
-    expect(avisos()[0]).toMatchObject({
+    expect(notices(), "um aviso por conversa e pedido, com o kind do #1747").toHaveLength(1);
+    expect(notices()[0]).toMatchObject({
       kind: "jev_parar_de_receber",
       severity: "warn",
       ref_kind: "conversation",
       ref_id: CONV,
       organization_id: ORG,
     });
-    expect(String(avisos()[0]!.title)).toContain("A client asked to stop receiving messages in a voice message");
-    expect(alteracoesDe("contacts"), "sobre o transcrito nada é bloqueado").toEqual([]);
-    expect(de("contacts"), "sobre o transcrito nada é bloqueado").toEqual([]);
-    expect(de("llm_calls"), "sem chamada não há custo nenhum").toEqual([]);
-    expect(de("jev_observacoes")).toEqual([]);
-    expect(vazouATranscricao(H.transcricao), "a transcrição não vaza em log nem na Central").toBe(false);
+    expect(String(notices()[0]!.title)).toContain("A client asked to stop receiving messages in a voice message");
+    expect(changesOf("contacts"), "sobre o transcrito nada é bloqueado").toEqual([]);
+    expect(ofValue("contacts"), "sobre o transcrito nada é bloqueado").toEqual([]);
+    expect(ofValue("llm_calls"), "sem chamada não há custo nenhum").toEqual([]);
+    expect(ofValue("jev_observacoes")).toEqual([]);
+    expect(leakedTranscription(H.transcricao), "a transcrição não vaza em log nem na Central").toBe(false);
   });
 
-  it("a regra não reconhece: o Jev é perguntado (só onde ela disse não) e o aviso dele abre", async () => {
+  it("the rule does not recognize: Jev is asked (only where she said no) and his warning opens", async () => {
     H.transcricao = "pode tirar meu número daí, por favor";
-    organizacao.settings = jevAvisando({ opt_out: { estado: "decidindo" } });
+    organization.settings = jevWarning({ opt_out: { estado: "decidindo" } });
     jevResponde(0.95);
 
     const r = await deriveMessageMedia(eventRow());
 
     expect(r.status).toBe("ok");
-    expect(decidirNoPontoMock).toHaveBeenCalledTimes(1);
-    const perguntas = (decidirNoPontoMock.mock.calls[0]![0] as { perguntas: Record<string, unknown> }).perguntas;
-    expect(Object.keys(perguntas), "a cascata: o humano está desligado, o opt_out pergunta").toEqual(["opt_out"]);
-    expect(de("jev_observacoes")).toHaveLength(1);
-    expect(de("jev_observacoes")[0]).toMatchObject({ tarefa: "opt_out", rotulo_jev: "sim", rotulo_atual: "nao" });
-    expect(de("llm_calls")).toHaveLength(1);
-    expect(avisos()).toHaveLength(1);
-    expect(avisos()[0]).toMatchObject({ kind: "jev_parar_de_receber" });
-    expect(alteracoesDe("contacts"), "nem o Jev bloqueia ninguém").toEqual([]);
-    expect(vazouATranscricao(H.transcricao)).toBe(false);
+    expect(decideInPointMock).toHaveBeenCalledTimes(1);
+    const questions = (decideInPointMock.mock.calls[0]![0] as { perguntas: Record<string, unknown> }).perguntas;
+    expect(Object.keys(questions), "a cascata: o humano está desligado, o opt_out pergunta").toEqual(["opt_out"]);
+    expect(ofValue("jev_observacoes")).toHaveLength(1);
+    expect(ofValue("jev_observacoes")[0]).toMatchObject({ tarefa: "opt_out", rotulo_jev: "sim", rotulo_atual: "nao" });
+    expect(ofValue("llm_calls")).toHaveLength(1);
+    expect(notices()).toHaveLength(1);
+    expect(notices()[0]).toMatchObject({ kind: "jev_parar_de_receber" });
+    expect(changesOf("contacts"), "nem o Jev bloqueia ninguém").toEqual([]);
+    expect(leakedTranscription(H.transcricao)).toBe(false);
   });
 
-  it("controle: 'tem como parar a dor?' transcrito → nada (o caso clássico do deteccao.ts)", async () => {
+  it("control: 'is there a way to stop the pain?' transcript → nothing (the classic case of detection.ts)", async () => {
     H.transcricao = "tem como parar a dor depois da extração?";
-    organizacao.settings = jevAvisando({ opt_out: { estado: "decidindo" } });
+    organization.settings = jevWarning({ opt_out: { estado: "decidindo" } });
     jevResponde(0.02);
 
     const r = await deriveMessageMedia(eventRow());
 
     expect(r.status).toBe("ok");
-    expect(decidirNoPontoMock, "a regra disse não, então o Jev foi perguntado").toHaveBeenCalledTimes(1);
-    expect(de("jev_observacoes")[0]).toMatchObject({ rotulo_jev: "nao" });
-    expect(avisos(), "abaixo do corte de 0,8 não há aviso nem bloqueio").toEqual([]);
-    expect(alteracoesDe("contacts")).toEqual([]);
+    expect(decideInPointMock, "a regra disse não, então o Jev foi perguntado").toHaveBeenCalledTimes(1);
+    expect(ofValue("jev_observacoes")[0]).toMatchObject({ rotulo_jev: "nao" });
+    expect(notices(), "abaixo do corte de 0,8 não há aviso nem bloqueio").toEqual([]);
+    expect(changesOf("contacts")).toEqual([]);
   });
 
-  it("áudio do ATENDENTE não é pedido nenhum", async () => {
+  it("ATTENDANT audio is not requested", async () => {
     H.transcricao = "não quero mais receber mensagem nenhuma de vocês";
-    mensagem.sent_via = "external_device";
-    organizacao.settings = jevAvisando({ opt_out: { estado: "decidindo" } });
+    message.sent_via = "external_device";
+    organization.settings = jevWarning({ opt_out: { estado: "decidindo" } });
     jevResponde(0.95);
 
     const r = await deriveMessageMedia(eventRow());
 
     expect(r.status).toBe("ok");
-    expect(decidirNoPontoMock, "a fala nossa não é pedido do cliente").not.toHaveBeenCalled();
-    expect(avisos()).toEqual([]);
-    expect(alteracoesDe("contacts")).toEqual([]);
+    expect(decideInPointMock, "a fala nossa não é pedido do cliente").not.toHaveBeenCalled();
+    expect(notices()).toEqual([]);
+    expect(changesOf("contacts")).toEqual([]);
   });
 
-  it("credencial ausente → zero linha em llm_calls e nenhum aviso", async () => {
+  it("missing credential → zero lines in llm_calls and no warning", async () => {
     H.transcricao = "pode tirar meu número daí, por favor";
-    organizacao.settings = jevAvisando({ opt_out: { estado: "decidindo" } });
-    decidirNoPontoMock.mockResolvedValue({
+    organization.settings = jevWarning({ opt_out: { estado: "decidindo" } });
+    decideInPointMock.mockResolvedValue({
       ok: false,
       motivo: "sem_credencial",
       exigeAcao: false,
@@ -317,24 +317,24 @@ describe("o pedido ditado em áudio (#2233)", () => {
     const r = await deriveMessageMedia(eventRow());
 
     expect(r.status).toBe("ok");
-    expect(decidirNoPontoMock).toHaveBeenCalledTimes(1);
-    expect(de("llm_calls"), "sem credencial não há chamada que cobrar").toEqual([]);
-    expect(de("jev_observacoes")).toEqual([]);
-    expect(avisos()).toEqual([]);
-    expect(alteracoesDe("contacts")).toEqual([]);
+    expect(decideInPointMock).toHaveBeenCalledTimes(1);
+    expect(ofValue("llm_calls"), "sem credencial não há chamada que cobrar").toEqual([]);
+    expect(ofValue("jev_observacoes")).toEqual([]);
+    expect(notices()).toEqual([]);
+    expect(changesOf("contacts")).toEqual([]);
   });
 
-  it("mensagem já anonimizada: a transcrição nem é gravada e nada abre (a lição do #2191)", async () => {
+  it("message already anonymized: the transcription is not even recorded and nothing opens (the lesson from #2191)", async () => {
     H.transcricao = "não quero mais receber mensagem nenhuma de vocês";
-    mensagem.body = MENSAGEM_REDIGIDA;
-    organizacao.settings = jevAvisando({ opt_out: { estado: "decidindo" } });
+    message.body = MENSAGEM_REDIGIDA;
+    organization.settings = jevWarning({ opt_out: { estado: "decidindo" } });
     jevResponde(0.95);
 
     const r = await deriveMessageMedia(eventRow());
 
     expect(r.status).toBe("skipped");
-    expect(decidirNoPontoMock).not.toHaveBeenCalled();
-    expect(avisos()).toEqual([]);
-    expect(alteracoesDe("contacts")).toEqual([]);
+    expect(decideInPointMock).not.toHaveBeenCalled();
+    expect(notices()).toEqual([]);
+    expect(changesOf("contacts")).toEqual([]);
   });
 });

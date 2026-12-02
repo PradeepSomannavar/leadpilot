@@ -7,11 +7,10 @@ import type { Database } from "../../lib/database.types";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { test, expect, type APIRequestContext } from "./helpers/test";
 
-// Cookies reais de usuários sintéticos ficam somente na memória do teste.
 test.use({ trace: "off", video: "off" });
 test.setTimeout(120_000);
 
-test("API parcial: gerente lê só seu tenant, viewer é recusado e o recibo não devolve texto pessoal", async ({
+test("Partial API: manager only reads your tenant, viewer is refused and the receipt does not return personal text", async ({
   playwright,
 }, testInfo) => {
   const c = credenciaisSupabaseDeTeste();
@@ -26,28 +25,28 @@ test("API parcial: gerente lê só seu tenant, viewer é recusado e o recibo nã
     { org: randomUUID(), trace: randomUUID(), job: randomUUID() },
   ] as const;
   const orgs = tenants.map((tenant) => tenant.org);
-  const contato = randomUUID(),
-    versao = randomUUID(),
-    vencido = randomUUID();
+  const contact = randomUUID(),
+    version = randomUUID(),
+    won = randomUUID();
   const users: string[] = [],
     contexts: APIRequestContext[] = [];
-  const pessoal = "Pessoa Sintética traco3201@example.test +5511999032010 123.456.789-09";
-  const segredo = "sk-synthetic-3201-never-real-never-used";
+  const personal = "Pessoa Sintética traco3201@example.test +5511999032010 123.456.789-09";
+  const secret = "sk-synthetic-3201-never-real-never-used";
   const password = `Synthetic-${randomUUID()}!`;
-  let falhou = false;
-  let corte: string | undefined;
+  let failed = false;
+  let cut: string | undefined;
 
-  const conferir = (r: { error: unknown }, etapa: string) => {
-    if (r.error) throw new Error(`Fixture sintética falhou: ${etapa}`);
+  const check = (r: { error: unknown }, stage: string) => {
+    if (r.error) throw new Error(`Fixture sintética falhou: ${stage}`);
   };
-  const sessao = async (org: string, role: "manager" | "viewer") => {
+  const session = async (org: string, role: "manager" | "viewer") => {
     const email = `trace-${randomUUID()}@example.test`;
-    const criado = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-    conferir(criado, "usuário");
-    const user = criado.data.user;
+    const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    check(created, "usuário");
+    const user = created.data.user;
     if (!user) throw new Error("Fixture sintética sem usuário");
     users.push(user.id);
-    conferir(
+    check(
       await admin
         .from("user_organizations")
         .insert({
@@ -63,12 +62,12 @@ test("API parcial: gerente lê só seu tenant, viewer é recusado e o recibo nã
       cookieOptions: { name: "sb-deskcomm-auth", secure: false, sameSite: "strict", path: "/" },
       cookies: {
         getAll: () => [...cookies].map(([name, value]) => ({ name, value })),
-        setAll: (novos: { name: string; value: string; options: CookieOptions }[]) => {
-          for (const cookie of novos) cookies.set(cookie.name, cookie.value);
+        setAll: (newValue: { name: string; value: string; options: CookieOptions }[]) => {
+          for (const cookie of newValue) cookies.set(cookie.name, cookie.value);
         },
       },
     });
-    conferir(await auth.auth.signInWithPassword({ email, password }), "login real");
+    check(await auth.auth.signInWithPassword({ email, password }), "login real");
     expect(cookies.size).toBeGreaterThan(0);
     const context = await playwright.request.newContext({
       baseURL: app,
@@ -82,7 +81,7 @@ test("API parcial: gerente lê só seu tenant, viewer é recusado e o recibo nã
 
   try {
     for (const org of orgs)
-      conferir(
+      check(
         await admin
           .from("organizations")
           .insert({
@@ -95,36 +94,36 @@ test("API parcial: gerente lê só seu tenant, viewer é recusado e o recibo nã
         "organização",
       );
     for (const tenant of tenants)
-      conferir(
+      check(
         await admin.from("agent_turn_traces").insert({
           id: tenant.trace,
           organization_id: tenant.org,
           job_id: tenant.job,
-          contact_id: contato,
+          contact_id: contact,
           status: "failed",
           error_code: "TypeError",
-          error_message: `${pessoal} ${segredo}`,
+          error_message: `${personal} ${secret}`,
           provider: "anthropic",
           model: "claude-sonnet-4-6",
           ferramentas: [
             {
               nome: "crm_get_contact",
               estado: "falhou",
-              erro: `${pessoal} ${segredo}`,
+              erro: `${personal} ${secret}`,
               duracao_ms: 12,
-              arguments: { body: pessoal },
+              arguments: { body: personal },
             },
           ],
-          skills: [{ nome: pessoal, versao_id: versao, gatilho: segredo }],
+          skills: [{ nome: personal, versao_id: version, gatilho: secret }],
           kb_sources: [],
         }),
         "traço recente",
       );
-    conferir(
+    check(
       await admin
         .from("agent_turn_traces")
         .insert({
-          id: vencido,
+          id: won,
           organization_id: tenants[0].org,
           job_id: randomUUID(),
           status: "completed",
@@ -132,9 +131,9 @@ test("API parcial: gerente lê só seu tenant, viewer é recusado e o recibo nã
         }),
       "backlog vencido",
     );
-    const managerA = await sessao(tenants[0].org, "manager"),
-      managerB = await sessao(tenants[1].org, "manager"),
-      viewer = await sessao(tenants[0].org, "viewer");
+    const manager = await session(tenants[0].org, "manager"),
+      managerB = await session(tenants[1].org, "manager"),
+      viewer = await session(tenants[0].org, "viewer");
     const anon = await playwright.request.newContext({ baseURL: app });
     contexts.push(anon);
     expect((await anon.get("/api/v1/ai/turn-traces")).status()).toBe(401);
@@ -142,69 +141,69 @@ test("API parcial: gerente lê só seu tenant, viewer é recusado e o recibo nã
     expect(negada.status()).toBe(403);
     expect(await negada.json()).toMatchObject({ error: { code: "forbidden_role" } });
     for (const [context, index] of [
-      [managerA, 0],
+      [manager, 0],
       [managerB, 1],
     ] as const) {
-      const outra = tenants[index === 0 ? 1 : 0];
-      const resposta = await context.get(
-        `/api/v1/ai/turn-traces?contact_id=${contato}&organization_id=${outra.org}`,
+      const other = tenants[index === 0 ? 1 : 0];
+      const response = await context.get(
+        `/api/v1/ai/turn-traces?contact_id=${contact}&organization_id=${other.org}`,
       );
-      expect(resposta.status()).toBe(200);
-      expect(resposta.headers()["x-request-id"]).toBeTruthy();
-      const body = await resposta.json();
+      expect(response.status()).toBe(200);
+      expect(response.headers()["x-request-id"]).toBeTruthy();
+      const body = await response.json();
       expect(body.data.tracos.map((r: { id: string }) => r.id)).toEqual([tenants[index].trace]);
       expect(body.data.tracos[0]).toMatchObject({
         error_code: "TypeError",
         ferramentas: [{ nome: "crm_get_contact", erro: "internal_error" }],
-        skills: [{ versao_id: versao }],
+        skills: [{ versao_id: version }],
       });
-      for (const proibido of [
-        pessoal,
-        segredo,
+      for (const prohibited of [
+        personal,
+        secret,
         "error_message",
         "arguments",
         "traco3201@example.test",
       ])
-        expect(JSON.stringify(body)).not.toContain(proibido);
-      corte = body.data.corte_retencao_em;
-      if (typeof corte !== "string") throw new Error("API sem o instante de corte");
-      expect(Number.isFinite(Date.parse(corte))).toBe(true);
+        expect(JSON.stringify(body)).not.toContain(prohibited);
+      cut = body.data.corte_retencao_em;
+      if (typeof cut !== "string") throw new Error("API sem o instante de corte");
+      expect(Number.isFinite(Date.parse(cut))).toBe(true);
     }
-    const cruzada = await managerA.get(`/api/v1/ai/turn-traces?job_id=${tenants[1].job}`);
+    const cruzada = await manager.get(`/api/v1/ai/turn-traces?job_id=${tenants[1].job}`);
     expect(cruzada.status()).toBe(200);
     expect((await cruzada.json()).data.tracos).toEqual([]);
-    const antiga = await managerA.get("/api/v1/ai/turn-traces?desde=2000-01-01&ate=2000-01-02");
-    expect(antiga.status()).toBe(200);
-    expect((await antiga.json()).data).toMatchObject({
+    const old = await manager.get("/api/v1/ai/turn-traces?desde=2000-01-01&ate=2000-01-02");
+    expect(old.status()).toBe(200);
+    expect((await old.json()).data).toMatchObject({
       tracos: [],
       total: 0,
       motivo_do_vazio: "fora_da_retencao",
       janela: { dias: 0 },
     });
     for (const query of ["desde=2026-02-30", "desde=2026-10-25&ate=2026-10-24"]) {
-      const invalida = await managerA.get(`/api/v1/ai/turn-traces?${query}`);
-      expect(invalida.status()).toBe(422);
-      expect(await invalida.json()).toMatchObject({ error: { code: "invalid_query" } });
+      const invalidates = await manager.get(`/api/v1/ai/turn-traces?${query}`);
+      expect(invalidates.status()).toBe(422);
+      expect(await invalidates.json()).toMatchObject({ error: { code: "invalid_query" } });
     }
-  } catch (erro) {
-    falhou = true;
-    throw erro;
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
-    const problemas: string[] = [];
+    const problems: string[] = [];
     for (const context of contexts)
       try {
         await context.dispose();
       } catch {
-        problemas.push("contexto HTTP");
+        problems.push("contexto HTTP");
       }
     for (const org of orgs)
       if ((await admin.from("organizations").delete().eq("id", org)).error)
-        problemas.push("organização sintética");
+        problems.push("organização sintética");
     for (const user of users)
-      if ((await admin.auth.admin.deleteUser(user)).error) problemas.push("usuário sintético");
-    if (problemas.length) {
-      if (falhou) testInfo.annotations.push({ type: "cleanup", description: problemas.join(", ") });
-      else throw new Error(`Cleanup da prova: ${problemas.join(", ")}`);
+      if ((await admin.auth.admin.deleteUser(user)).error) problems.push("usuário sintético");
+    if (problems.length) {
+      if (failed) testInfo.annotations.push({ type: "cleanup", description: problems.join(", ") });
+      else throw new Error(`Cleanup da prova: ${problems.join(", ")}`);
     }
   }
   mkdirSync("evidence/tracos-3516", { recursive: true });
@@ -220,7 +219,7 @@ test("API parcial: gerente lê só seu tenant, viewer é recusado e o recibo nã
         isolamento: "PASS",
         conteudo_tecnico: "PASS",
         datas: "PASS",
-        corte_retencao_em: corte,
+        corte_retencao_em: cut,
         traces: tenants.map((tenant) => tenant.trace),
       },
       null,

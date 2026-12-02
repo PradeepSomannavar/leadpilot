@@ -20,40 +20,40 @@ const ORG = "cca20426-0000-4000-8000-000000000001";
 const SESSION = "cca20426-0000-4000-8000-000000000002";
 
 let seq = 10;
-function proximoId(): string {
+function nextId(): string {
   seq += 1;
   return `cca20426-0000-4000-8000-${String(seq).padStart(12, "0")}`;
 }
 
-type Passo =
+type Step =
   | {
       direcao: "inbound" | "outbound";
       corpo: string | null;
-      /** Um áudio com a transcrição já gravada. */
+
       transcricao?: string;
     }
-  /** Encerra o atendimento: a próxima mensagem do cliente abre outro. */
+
   | { encerrar: true };
 
-async function conversaCom(passos: readonly Passo[]): Promise<{ contato: string; conversa: string }> {
-  const contato = proximoId();
-  const conversa = proximoId();
+async function conversationWith(steps: readonly Step[]): Promise<{ contato: string; conversa: string }> {
+  const contact = nextId();
+  const conversation = nextId();
   await pool.query(
     `insert into contacts (id, organization_id, name, phone_number) values ($1, $2, 'Cliente Rajada', $3)`,
-    [contato, ORG, `+55119${String(seq).padStart(8, "0")}`],
+    [contact, ORG, `+55119${String(seq).padStart(8, "0")}`],
   );
   await pool.query(
     `insert into conversations (id, organization_id, contact_id, channel_session_id, status, is_group)
      values ($1, $2, $3, $4, 'open', false)`,
-    [conversa, ORG, contato, SESSION],
+    [conversation, ORG, contact, SESSION],
   );
-  for (const [i, m] of passos.entries()) {
+  for (const [i, m] of steps.entries()) {
     if ("encerrar" in m) {
       const { rows } = await pool.query<{ service_revision: string }>(
         "select service_revision from conversations where organization_id = $1 and id = $2",
-        [ORG, conversa],
+        [ORG, conversation],
       );
-      await pool.query("select * from fn_service_status($1, $2, 'closed', $3)", [ORG, conversa, rows[0]!.service_revision]);
+      await pool.query("select * from fn_service_status($1, $2, 'closed', $3)", [ORG, conversation, rows[0]!.service_revision]);
       continue;
     }
     const audio = m.transcricao !== undefined;
@@ -62,11 +62,11 @@ async function conversaCom(passos: readonly Passo[]): Promise<{ contato: string;
                              status, body, sent_via, sent_at, media_storage_path, media_derived_text)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, clock_timestamp(), $11, $12)`,
       [
-        proximoId(),
+        nextId(),
         ORG,
-        conversa,
+        conversation,
         SESSION,
-        contato,
+        contact,
         audio ? "audio" : "text",
         m.direcao,
         m.direcao === "inbound" ? "delivered" : "sent",
@@ -77,20 +77,20 @@ async function conversaCom(passos: readonly Passo[]): Promise<{ contato: string;
       ],
     );
   }
-  return { contato, conversa };
+  return { contato: contact, conversa: conversation };
 }
 
-/** As duas leituras da mesma conversa: a do turno e a do worker do Jev. */
-async function asDuas(c: { contato: string; conversa: string }): Promise<{ doTurno: string[]; doJev: string[] }> {
-  const contexto = await getLeadContext(
+
+async function two(c: { contato: string; conversa: string }): Promise<{ doTurno: string[]; doJev: string[] }> {
+  const context = await getLeadContext(
     pool,
     {} as never,
     { tenantId: ORG, leadId: c.contato, conversationId: c.conversa, fuso: "America/Sao_Paulo" },
     { historyLimit: 20, maxTokens: 100_000 },
   );
-  if (!contexto.ok) throw new Error(`o contexto do turno não foi lido: ${contexto.error.code}`);
+  if (!context.ok) throw new Error(`o contexto do turno não foi lido: ${context.error.code}`);
   return {
-    doTurno: inboundsNaoRespondidos(contexto.context.messages),
+    doTurno: inboundsNaoRespondidos(context.context.messages),
     doJev: await mensagensDoClienteSemResposta(pool, ORG, c.conversa),
   };
 }
@@ -112,60 +112,60 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("as mensagens do cliente ainda sem resposta: o worker do Jev lê o que o turno lê", () => {
-  it("a rajada depois de uma resposta: as duas leem só o que veio depois dela", async () => {
-    const c = await conversaCom([
+describe("client messages still unanswered: Jev's worker reads what shift reads", () => {
+  it("the burst after a response: both read only what came after it", async () => {
+    const c = await conversationWith([
       { direcao: "inbound", corpo: "oi" },
       { direcao: "outbound", corpo: "Olá! Como posso ajudar?" },
       { direcao: "inbound", corpo: "quero falar com um atendente" },
       { direcao: "inbound", corpo: "por favor, alguém de verdade" },
     ]);
-    const { doTurno, doJev } = await asDuas(c);
-    expect(doTurno, "o conjunto do turno (controle: não é vazio)").toEqual(["quero falar com um atendente", "por favor, alguém de verdade"]);
-    expect(doJev).toEqual(doTurno);
+    const { doTurno: ofShift, doJev: ofJev } = await two(c);
+    expect(ofShift, "o conjunto do turno (controle: não é vazio)").toEqual(["quero falar com um atendente", "por favor, alguém de verdade"]);
+    expect(ofJev).toEqual(ofShift);
   });
 
-  it("sem resposta nenhuma: as duas leem tudo o que o cliente escreveu", async () => {
-    const c = await conversaCom([
+  it("no response at all: both read everything the client wrote", async () => {
+    const c = await conversationWith([
       { direcao: "inbound", corpo: "bom dia" },
       { direcao: "inbound", corpo: "chama o dono" },
     ]);
-    const { doTurno, doJev } = await asDuas(c);
-    expect(doTurno).toEqual(["bom dia", "chama o dono"]);
-    expect(doJev).toEqual(doTurno);
+    const { doTurno: ofShift, doJev: ofJev } = await two(c);
+    expect(ofShift).toEqual(["bom dia", "chama o dono"]);
+    expect(ofJev).toEqual(ofShift);
   });
 
-  it("o áudio transcrito entra com o corpo que o turno lê; a mensagem vazia fica de fora", async () => {
-    const c = await conversaCom([
+  it("the transcribed audio enters with the body that the shift reads; the empty message is left out", async () => {
+    const c = await conversationWith([
       { direcao: "outbound", corpo: "Olá!" },
       { direcao: "inbound", corpo: null, transcricao: "quero falar com uma pessoa" },
       { direcao: "inbound", corpo: "" },
       { direcao: "inbound", corpo: "e aí?" },
     ]);
-    const { doTurno, doJev } = await asDuas(c);
-    expect(doTurno).toHaveLength(2);
-    expect(doTurno[0], "o corpo do áudio é a transcrição enquadrada (controle)").toContain("quero falar com uma pessoa");
-    expect(doJev).toEqual(doTurno);
+    const { doTurno: ofShift, doJev: ofJev } = await two(c);
+    expect(ofShift).toHaveLength(2);
+    expect(ofShift[0], "o corpo do áudio é a transcrição enquadrada (controle)").toContain("quero falar com uma pessoa");
+    expect(ofJev).toEqual(ofShift);
   });
 
-  it("o atendimento encerrado e reaberto: o que o cliente disse no anterior fica de fora, nas duas", async () => {
-    const c = await conversaCom([
+  it("the service closed and reopened: what the customer said in the previous one is left out, in both", async () => {
+    const c = await conversationWith([
       { direcao: "inbound", corpo: "quero falar com um atendente" },
       { encerrar: true },
       { direcao: "inbound", corpo: "voltei, tenho outra dúvida" },
     ]);
-    const { doTurno, doJev } = await asDuas(c);
-    expect(doTurno, "só o do atendimento em vigor (controle)").toEqual(["voltei, tenho outra dúvida"]);
-    expect(doJev).toEqual(doTurno);
+    const { doTurno: ofShift, doJev: ofJev } = await two(c);
+    expect(ofShift, "só o do atendimento em vigor (controle)").toEqual(["voltei, tenho outra dúvida"]);
+    expect(ofJev).toEqual(ofShift);
   });
 
-  it("a última palavra é nossa: nada sem resposta, nas duas", async () => {
-    const c = await conversaCom([
+  it("the last word is ours: nothing without an answer, in both", async () => {
+    const c = await conversationWith([
       { direcao: "inbound", corpo: "quero falar com um atendente" },
       { direcao: "outbound", corpo: "Já te passo para a equipe." },
     ]);
-    const { doTurno, doJev } = await asDuas(c);
-    expect(doTurno).toEqual([]);
-    expect(doJev).toEqual([]);
+    const { doTurno: ofShift, doJev: ofJev } = await two(c);
+    expect(ofShift).toEqual([]);
+    expect(ofJev).toEqual([]);
   });
 });

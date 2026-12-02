@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Sobe o Docker de DENTRO da vaga (o sysbox isola um daemon por contêiner, sem
-# --privileged) e entrega o controle ao runner do GitHub para exatamente UM job.
-# A configuração JIT chega por variável e sai do ambiente antes do runner
-# começar: o job herda o ambiente do processo do runner.
+# Raise Docker from INSIDE the job (the sysbox isolates one daemon per container,
+# without --privileged) and hands over control to the GitHub runner for exactly
+# ONE job. The JIT configuration arrives by variable and leaves the environment
+# before the runner starts: the job inherits the environment of the runner process.
 set -euo pipefail
 
 cfg="${JIT_CONFIG:-}"

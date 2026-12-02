@@ -6,8 +6,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 
 import { CampoDeLogo } from "@/components/branding/CampoDeLogo";
 
-describe("o campo de logo anuncia que hidratou", () => {
-  it("depois de montar, o wrapper tem data-hidratado", () => {
+describe("the logo field announces that it has hydrated", () => {
+  it("After assembling, the wrapper has data-hydrated", () => {
     render(
       <CampoDeLogo
         escopo="instalacao"
@@ -17,15 +17,15 @@ describe("o campo de logo anuncia que hidratou", () => {
         nomeEmVigor="DeskcommCRM"
       />,
     );
-    const campo = document.querySelector("[data-campo-de-logo='instalacao']");
-    expect(campo, "o wrapper com data-campo-de-logo é a âncora do e2e").not.toBeNull();
+    const field = document.querySelector("[data-campo-de-logo='instalacao']");
+    expect(field, "o wrapper com data-campo-de-logo é a âncora do e2e").not.toBeNull();
     expect(
-      campo!.hasAttribute("data-hidratado"),
+      field!.hasAttribute("data-hidratado"),
       "o e2e espera [data-hidratado] antes de setInputFiles — sem ele, volta a instabilidade",
     ).toBe(true);
   });
 
-  it("o input do arquivo continua com o id que o e2e usa", () => {
+  it("the file input continues with the id that e2e uses", () => {
     render(
       <CampoDeLogo
         escopo="organizacao"

@@ -5,18 +5,15 @@ export interface RouterMemberInput {
   intent_name: string;
   intent_description: string;
   examples: string[];
-  /** Roteiro de atendimento que a intenção começa (surface `atendimento`, mesma empresa). */
+
   flow_pointer_id?: string | null;
-  /** Funil de DESTINO do card quando a intenção casa (#2155). `null` = só roteia. */
+
   pipeline_id?: string | null;
-  /** Etapa de destino dentro de `pipeline_id`; `null` = primeira etapa aberta. */
+
   stage_id?: string | null;
 }
 
-/**
- * Os roteiros que as intenções apontam, distintos. A FK composta (0394) já
- * impede fluxo de outra empresa;
- */
+
 export function roteirosApontados(members: readonly RouterMemberInput[]): string[] {
   return [...new Set(members.flatMap((m) => (m.flow_pointer_id ? [m.flow_pointer_id] : [])))];
 }
@@ -47,13 +44,13 @@ export async function writeRouterMembers(
   if (agents.rows.length !== ids.length) throw new Error("member_agent_not_found");
   if (new Set(members.map((m) => m.intent_name)).size !== members.length)
     throw new Error("duplicate_intent_name");
-  const roteiros = roteirosApontados(members);
-  if (roteiros.length > 0) {
-    const achados = await db.query(
+  const scripts = roteirosApontados(members);
+  if (scripts.length > 0) {
+    const foundItems = await db.query(
       "select id from followup_flow_pointers where organization_id=$1 and id=any($2::uuid[]) and surface='atendimento'",
-      [orgId, roteiros],
+      [orgId, scripts],
     );
-    if (achados.rows.length !== roteiros.length) throw new Error("member_flow_not_found");
+    if (foundItems.rows.length !== scripts.length) throw new Error("member_flow_not_found");
   }
   if (mode === "replace")
     await db.query("delete from ai_router_members where organization_id=$1 and router_id=$2", [

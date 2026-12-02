@@ -39,10 +39,10 @@ const SERVICE = { organization_id: ORG_ID, contact_id: CONTACT_ID, conversation_
   service_revision: 1, demanda_id: null, demanda_revision: null, status: "open", demanda_fechada_em: null };
 const AGENT_ID = "88888888-8888-4888-8888-888888888888";
 
-/** O que está gravado em `ai_agents.model` — o valor ANTIGO, do cadastro. */
-const MODELO_DO_AGENTE = "anthropic/claude-sonnet-4-6";
-/** O que o operador escolheu no painel para "Responder o cliente". */
-const MODELO_DO_PAINEL = "meta-llama/llama-3.3-70b-instruct";
+
+const TEMPLATE_AGENT = "anthropic/claude-sonnet-4-6";
+
+const TEMPLATE_PANEL = "meta-llama/llama-3.3-70b-instruct";
 
 const INBOUND_BODY = "bom dia, qual o prazo de entrega?";
 
@@ -74,7 +74,7 @@ function makeAdminStub() {
             ? {
                 id: AGENT_ID,
                 organization_id: ORG_ID,
-                model: MODELO_DO_AGENTE,
+                model: TEMPLATE_AGENT,
                 system_prompt: "Você é um atendente.",
                 config: {},
                 guardrails: {},
@@ -87,10 +87,10 @@ function makeAdminStub() {
               }
             : null;
 
-    let consultaDePublicado = false;
+    let queryOfPublished = false;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const terminais: any = {
-      maybeSingle: () => Promise.resolve({ data: consultaDePublicado ? null : single, error: null }),
+      maybeSingle: () => Promise.resolve({ data: queryOfPublished ? null : single, error: null }),
       single: () => Promise.resolve({ data: single, error: null }),
       insert: () => ({
         select: () => ({
@@ -122,11 +122,11 @@ function makeAdminStub() {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = new Proxy(terminais, {
-      get: (alvo, prop) =>
-        prop in alvo
-          ? alvo[prop as keyof typeof alvo]
+      get: (target, prop) =>
+        prop in target
+          ? target[prop as keyof typeof target]
           : (...args: unknown[]) => {
-              if (prop === "not" && args[0] === "published_version_id") consultaDePublicado = true;
+              if (prop === "not" && args[0] === "published_version_id") queryOfPublished = true;
               return chain;
             },
     });
@@ -164,11 +164,11 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReturnValue(
     makeAdminStub() as unknown as ReturnType<typeof createAdminClient>,
   );
-  // O painel mandou: provider e modelo DIFERENTES do que está no cadastro do
-  // agente. É essa diferença que torna o teste capaz de distinguir os dois.
+
+
   vi.mocked(resolverModeloDoPonto).mockResolvedValue({
     model: createAnthropic({ apiKey: "sk-ant-teste" })("claude-sonnet-4-6"),
-    modelId: MODELO_DO_PAINEL,
+    modelId: TEMPLATE_PANEL,
   } as unknown as Awaited<ReturnType<typeof resolverModeloDoPonto>>);
 });
 
@@ -176,14 +176,14 @@ afterEach(() => {
   globalThis.fetch = fetchOriginal;
 });
 
-describe("ai-response-worker — o log diz o modelo que atendeu", () => {
-  it("o cenário distingue os dois modelos (controle positivo)", () => {
-    // Se um dia alguém igualar estas constantes, o teste passa a aprovar os
-    // dois comportamentos — verde por não conseguir separar.
-    expect(MODELO_DO_PAINEL).not.toBe(MODELO_DO_AGENTE);
+describe("ai-response-worker — the log says the model that answered", () => {
+  it("the scenario distinguishes the two models (positive control)", () => {
+
+
+    expect(TEMPLATE_PANEL).not.toBe(TEMPLATE_AGENT);
   });
 
-  it("motor retirado não emite telemetria de uma chamada que não aconteceu",async()=>{
+  it("removed engine does not emit telemetry of a call that did not happen",async()=>{
     const result=await processMessageReceived(eventRow);
     expect(result).toMatchObject({status:'skipped',reason:'agent_inactive_or_missing'});
     expect(logInvocation).not.toHaveBeenCalled();

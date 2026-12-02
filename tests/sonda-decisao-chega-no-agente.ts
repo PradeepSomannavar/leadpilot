@@ -16,8 +16,8 @@ const DB = carregarEnvLocal().SUPABASE_DB_URL!;
 async function main(): Promise<void> {
   const pool = new Pool({ connectionString: DB });
   try {
-    // Alvo: um contato sobre o qual um humano JÁ decidiu — a decisão veio da
-    // interface, na sonda anterior, não de um insert de teste.
+
+
     const { rows } = await pool.query<{
       organization_id: string;
       contact_id: string;
@@ -30,43 +30,43 @@ async function main(): Promise<void> {
        order by performed_at desc
        limit 1`,
     );
-    const decidida = rows[0];
-    if (!decidida) throw new Error("nenhuma decisão humana no banco — rode a sonda-proxima-acao antes");
-    console.info(`decisão registrada: ${decidida.type} — "${decidida.reason}"`);
+    const decided = rows[0];
+    if (!decided) throw new Error("nenhuma decisão humana no banco — rode a sonda-proxima-acao antes");
+    console.info(`decisão registrada: ${decided.type} — "${decided.reason}"`);
 
-    const resultado = await getLeadContext(
+    const result = await getLeadContext(
       pool,
       {} as never,
-      { tenantId: decidida.organization_id, leadId: decidida.contact_id, fuso: "America/Sao_Paulo" },
+      { tenantId: decided.organization_id, leadId: decided.contact_id, fuso: "America/Sao_Paulo" },
       { historyLimit: 20, maxTokens: 1_000 },
     );
-    if (!resultado.ok) throw new Error(`getLeadContext falhou: ${resultado.error.message}`);
+    if (!result.ok) throw new Error(`getLeadContext falhou: ${result.error.message}`);
 
-    // `?? null` e não `!`: o campo é opcional no tipo, e a diferença entre
-    // AUSENTE e NULO é justamente o que a perna 1 mede.
-    const decisao = resultado.context.last_human_decision ?? null;
-    const chavePresente = "last_human_decision" in resultado.context;
-    const serializado = JSON.stringify(resultado.context);
+
+
+    const decision = result.context.last_human_decision ?? null;
+    const keyPresent = "last_human_decision" in result.context;
+    const serializado = JSON.stringify(result.context);
 
     console.info(
-      `1. o contexto do turno traz a decisão: ${decisao !== null} (chave presente: ${chavePresente})`,
+      `1. o contexto do turno traz a decisão: ${decision !== null} (chave presente: ${keyPresent})`,
     );
-    if (decisao) {
-      console.info(`   ação: "${decisao.action}"`);
-      console.info(`   decisão: ${decisao.decision} · quando: ${decisao.at}`);
+    if (decision) {
+      console.info(`   ação: "${decision.action}"`);
+      console.info(`   decisão: ${decision.decision} · quando: ${decision.at}`);
     }
-    // O que o MODELO lê é o payload serializado — se o campo existisse mas
-    // caísse no corte de orçamento, o turno seguiria cego do mesmo jeito.
-    const noPayload = decisao !== null && serializado.includes(decisao.action);
-    console.info(`2. a ação aparece no payload que vai ao modelo: ${noPayload}`);
-    console.info(`   (payload com ${resultado.tokenCount} tokens estimados)`);
 
-    const esperado =
-      decidida.type === "next_action_approved" ? "approved" : "dismissed";
-    const coerente = decisao?.decision === esperado;
+
+    const inPayload = decision !== null && serializado.includes(decision.action);
+    console.info(`2. a ação aparece no payload que vai ao modelo: ${inPayload}`);
+    console.info(`   (payload com ${result.tokenCount} tokens estimados)`);
+
+    const expected =
+      decided.type === "next_action_approved" ? "approved" : "dismissed";
+    const coerente = decision?.decision === expected;
     console.info(`3. o sentido da decisão bate com o que o humano fez: ${coerente}`);
 
-    const passou = chavePresente && decisao !== null && noPayload && coerente;
+    const passou = keyPresent && decision !== null && inPayload && coerente;
     console.info(
       passou
         ? "PASS   a decisão humana chega no turno do agente"

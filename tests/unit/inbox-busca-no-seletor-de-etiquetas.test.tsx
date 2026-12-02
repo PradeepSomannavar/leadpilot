@@ -8,7 +8,7 @@ import type { ChannelSession } from "@/hooks/channels/useChannelSessions";
 import type { ActiveOrg } from "@/lib/auth/types";
 
 const h = vi.hoisted(() => ({
-  contagens: vi.fn((_orgId: string | null, _filtros: Record<string, unknown>) => ({
+  contagens: vi.fn((org_Id: string | null, filters: Record<string, unknown>) => ({
     data: { fila: 3, mine: 2, all: 5 },
   })),
 }));
@@ -21,25 +21,25 @@ vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
   const real = await original<typeof CanaisModule>();
   return { ...real, useChannelSessions: () => ({ data: [] as ChannelSession[] }) };
 });
-/** `undefined` = vocabulário em voo — não é "zero etiquetas". */
+
 const tagsRef: { current: string[] | undefined } = { current: undefined };
-const tagsDoContatoRef: { current: string[] | undefined } = { current: undefined };
+const tagsContactRef: { current: string[] | undefined } = { current: undefined };
 vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useConversationTagVocabulary: () => ({ data: tagsRef.current }),
 }));
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
-  useContactTagVocabulary: () => ({ data: tagsDoContatoRef.current }),
+  useContactTagVocabulary: () => ({ data: tagsContactRef.current }),
 }));
 vi.mock("@/hooks/inbox/useConversationCounts", () => ({
   useConversationCounts: h.contagens,
 }));
 
-const GATILHO = "Filter by tag";
-const BUSCA = "Search tags";
+const TRIGGER = "Filter by tag";
+const SEARCH = "Search tags";
 
 const VALUE: InboxFiltersValue = { tab: "unassigned", search: "", onlyUnread: false };
 
-function abrirMenu(value: InboxFiltersValue = VALUE) {
+function openMenu(value: InboxFiltersValue = VALUE) {
   const onChange = vi.fn();
   const user = userEvent.setup({ delay: null });
   render(<InboxFilters value={value} onChange={onChange} />);
@@ -50,8 +50,8 @@ beforeEach(() => {
   h.contagens.mockClear();
   activeOrgRef.current = { orgId: "org-1", name: "Org", role: "manager", visibility_mode: "all" };
   tagsRef.current = ["vip", "retorno"];
-  tagsDoContatoRef.current = ["quente"];
-  // jsdom não implementa captura de ponteiro (mesmo remédio dos testes do editor).
+  tagsContactRef.current = ["quente"];
+
   const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>;
   proto.hasPointerCapture ??= () => false;
   proto.setPointerCapture ??= () => undefined;
@@ -60,75 +60,75 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-/** Abre o menu de etiqueta e devolve o campo de busca dentro dele. */
-async function campoDeBuscaAberto(value: InboxFiltersValue = VALUE) {
-  const ctx = abrirMenu(value);
-  await ctx.user.click(screen.getByRole("button", { name: GATILHO }));
-  const campo = screen.getByPlaceholderText(BUSCA) as HTMLInputElement;
-  return { ...ctx, campo };
+
+async function fieldOfSearchOpen(value: InboxFiltersValue = VALUE) {
+  const ctx = openMenu(value);
+  await ctx.user.click(screen.getByRole("button", { name: TRIGGER }));
+  const field = screen.getByPlaceholderText(SEARCH) as HTMLInputElement;
+  return { ...ctx, campo: field };
 }
 
-describe("o campo de busca mora DENTRO do seletor de etiquetas", () => {
-  it("existe com o menu aberto, e o menu continua aberto com ele em foco", async () => {
-    const { campo } = await campoDeBuscaAberto();
-    expect(campo).toBeInTheDocument();
+describe("the search field lives INSIDE the tag selector", () => {
+  it("exists with the menu open, and the menu remains open with it in focus", async () => {
+    const { campo: field } = await fieldOfSearchOpen();
+    expect(field).toBeInTheDocument();
     expect(screen.getByRole("menuitemcheckbox", { name: /vip/ })).toBeInTheDocument();
   });
 
-  it("o vocabulário continua listado inteiro ANTES de qualquer tecla", async () => {
-    await campoDeBuscaAberto();
+  it("the vocabulary continues to be listed in its entirety BEFORE any key", async () => {
+    await fieldOfSearchOpen();
     for (const tag of ["quente", "retorno", "vip"]) {
       expect(screen.getByRole("menuitemcheckbox", { name: new RegExp(tag) })).toBeInTheDocument();
     }
   });
 });
 
-describe("digitar filtra — e só filtra", () => {
-  it("só as etiquetas que casam com o texto ficam visíveis", async () => {
-    const { user, campo } = await campoDeBuscaAberto();
-    await user.type(campo, "qu");
+describe("typing filters — and only filters", () => {
+  it("only labels that match the text are visible", async () => {
+    const { user, campo: field } = await fieldOfSearchOpen();
+    await user.type(field, "qu");
 
     expect(screen.getByRole("menuitemcheckbox", { name: /quente/ })).toBeInTheDocument();
     expect(screen.queryByRole("menuitemcheckbox", { name: /vip/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitemcheckbox", { name: /retorno/ })).not.toBeInTheDocument();
   });
 
-  it("a busca é por TEXTO do vocabulário já carregado — digitar não muda a query", async () => {
-    const { user, campo } = await campoDeBuscaAberto();
+  it("the search is by TEXT of the vocabulary already loaded — typing does not change the query", async () => {
+    const { user, campo: field } = await fieldOfSearchOpen();
     expect(h.contagens).toHaveBeenCalled();
-    const chaveAntes = JSON.stringify(h.contagens.mock.calls[0]?.[1]);
+    const keyBefore = JSON.stringify(h.contagens.mock.calls[0]?.[1]);
 
-    await user.type(campo, "quente");
+    await user.type(field, "quente");
 
-    const chaveDepois = JSON.stringify(h.contagens.mock.calls.at(-1)?.[1]);
-    expect(chaveDepois).toBe(chaveAntes);
-    // E a chave continua dizendo "nenhuma etiqueta escolhida": a busca só
-    // decide o que está VISÍVEL na lista, nunca o que está FILTRADO na consulta.
+    const keyAfter = JSON.stringify(h.contagens.mock.calls.at(-1)?.[1]);
+    expect(keyAfter).toBe(keyBefore);
+
+
     expect(h.contagens.mock.calls.at(-1)?.[1]).toMatchObject({ tag: [] });
   });
 });
 
-describe("filtrar preserva a seleção múltipla e o modo E/OU (#2498)", () => {
-  const DUAS: InboxFiltersValue = {
+describe("filter preserves multiple selection and AND/OR mode (#2498)", () => {
+  const TWO: InboxFiltersValue = {
     ...VALUE,
     tag: ["vip", "retorno"],
     tagMode: "ou",
   };
 
-  it("escolher duas, buscar e limpar: as DUAS continuam marcadas e o OU marcado", async () => {
-    const { user, campo, onChange } = await campoDeBuscaAberto(DUAS);
+  it("choose two, search and clear: BOTH are still marked and OR is marked", async () => {
+    const { user, campo: field, onChange } = await fieldOfSearchOpen(TWO);
 
-    // Busca que casa com NENHUMA das escolhidas — o pior caso: a lista mostra
-    // só "quente" enquanto a seleção continua sendo vip+retorno.
-    await user.type(campo, "qu");
+
+
+    await user.type(field, "qu");
     expect(screen.getByRole("menuitemcheckbox", { name: /quente/ })).toBeInTheDocument();
-    // Durante a digitação a tela não pediu NADA: sem chamada de onChange, não há
-    // como a seleção ou o modo terem sido reescritos.
+
+
     expect(onChange).not.toHaveBeenCalled();
 
-    await user.clear(campo);
+    await user.clear(field);
 
-    // De volta à lista inteira, as duas escolhidas seguem marcadas…
+
     expect(screen.getByRole("menuitemcheckbox", { name: /vip/ })).toHaveAttribute(
       "aria-checked",
       "true",
@@ -137,8 +137,8 @@ describe("filtrar preserva a seleção múltipla e o modo E/OU (#2498)", () => {
       "aria-checked",
       "true",
     );
-    // …e o modo OU continua o modo — o rádio só existe com DUAS escolhidas, e
-    // ele é a prova de que a segunda escolha não se perdeu no caminho.
+
+
     expect(screen.getByRole("menuitemradio", { name: "Any (OR)" })).toHaveAttribute(
       "aria-checked",
       "true",
@@ -146,10 +146,10 @@ describe("filtrar preserva a seleção múltipla e o modo E/OU (#2498)", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("com o campo filtrando, dá para acrescentar uma terceira etiqueta", async () => {
-    const { user, campo, onChange } = await campoDeBuscaAberto(DUAS);
+  it("with the field filtering, you can add a third tag", async () => {
+    const { user, campo: field, onChange } = await fieldOfSearchOpen(TWO);
 
-    await user.type(campo, "qu");
+    await user.type(field, "qu");
     await user.click(screen.getByRole("menuitemcheckbox", { name: /quente/ }));
 
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -159,27 +159,27 @@ describe("filtrar preserva a seleção múltipla e o modo E/OU (#2498)", () => {
     });
   });
 
-  it("a busca não fecha o menu: o campo segue vivo depois de filtrar", async () => {
-    const { user, campo } = await campoDeBuscaAberto();
-    await user.type(campo, "v");
-    expect(campo.value).toBe("v");
+  it("the search does not close the menu: the field remains alive after filtering", async () => {
+    const { user, campo: field } = await fieldOfSearchOpen();
+    await user.type(field, "v");
+    expect(field.value).toBe("v");
     expect(screen.getByRole("menu")).toBeInTheDocument();
   });
 });
 
-describe("a busca do seletor ignora ACENTO (#4410)", () => {
-  it("`orcamento` acha 'Orçamento enviado', e `orçamento` também", async () => {
+describe("selector search ignores ACCENT (#4410)", () => {
+  it("`orcamento` finds 'Budget sent', and `orçamento` also", async () => {
     tagsRef.current = ["Orçamento enviado", "vip"];
 
-    const { user, campo } = await campoDeBuscaAberto();
-    await user.type(campo, "orcamento");
+    const { user, campo: field } = await fieldOfSearchOpen();
+    await user.type(field, "orcamento");
     expect(screen.getByRole("menuitemcheckbox", { name: /Orçamento enviado/ })).toBeInTheDocument();
     expect(screen.queryByRole("menuitemcheckbox", { name: /vip/ })).not.toBeInTheDocument();
 
-    // Limpar e digitar COM acento tem de devolver o MESMO resultado: o conserto
-    // não pode ter trocado um buraco por outro.
-    await user.clear(campo);
-    await user.type(campo, "orçamento");
+
+
+    await user.clear(field);
+    await user.type(field, "orçamento");
     expect(screen.getByRole("menuitemcheckbox", { name: /Orçamento enviado/ })).toBeInTheDocument();
     expect(screen.queryByRole("menuitemcheckbox", { name: /vip/ })).not.toBeInTheDocument();
   });

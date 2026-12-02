@@ -1,4 +1,4 @@
-/** Dois logos sem perder o fallback, a herança ou a prévia após upload. */
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CampoDeLogo } from "@/components/branding/CampoDeLogo";
@@ -10,82 +10,82 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-const clara = "https://example.test/claro.png";
-const escura = "https://example.test/escuro.png";
-const imagem = (tema: string) =>
-  document.querySelector<HTMLImageElement>(`[data-previa-do-logo='${tema}'] img`)!;
-function campo(dark: string | null = null) {
+const light = "https://example.test/claro.png";
+const darkLocal = "https://example.test/escuro.png";
+const image = (theme: string) =>
+  document.querySelector<HTMLImageElement>(`[data-previa-do-logo='${theme}'] img`)!;
+function field(dark: string | null = null) {
   return render(
     <CampoDeLogo
       escopo="organizacao"
-      logoDaCamada={{ url: clara, escuraUrl: dark }}
+      logoDaCamada={{ url: light, escuraUrl: dark }}
       logoHerdado={null}
       origemDoHerdado="from the installation"
       nomeEmVigor="Business"
     />,
   );
 }
-describe("par de logos e herança", () => {
-  it("herda os dois logos quando a organização não define nenhum", () => {
+describe("pair of logos and heritage", () => {
+  it("inherits both logos when the organization defines neither", () => {
     const m = resolverMarca(
-      [{ origem: "organizacao" }, { origem: "banco", logoUrl: clara, logoDarkUrl: escura }],
+      [{ origem: "organizacao" }, { origem: "banco", logoUrl: light, logoDarkUrl: darkLocal }],
       REGUA_DO_PRODUTO,
     );
-    expect(m.logoUrl).toBe(clara);
-    expect(m.logoDarkUrl).toBe(escura);
+    expect(m.logoUrl).toBe(light);
+    expect(m.logoDarkUrl).toBe(darkLocal);
   });
-  it("logo próprio da organização bloqueia arte escura da outra marca", () => {
+  it("The organization's own logo blocks dark art from the other brand", () => {
     const m = resolverMarca(
       [
-        { origem: "organizacao", logoUrl: clara },
-        { origem: "banco", logoUrl: "/outra.png", logoDarkUrl: escura },
+        { origem: "organizacao", logoUrl: light },
+        { origem: "banco", logoUrl: "/outra.png", logoDarkUrl: darkLocal },
       ],
       REGUA_DO_PRODUTO,
     );
-    expect(m.logoUrl).toBe(clara);
+    expect(m.logoUrl).toBe(light);
     expect(m.logoDarkUrl).toBeUndefined();
   });
-  it("permite substituir somente a arte escura", () => {
+  it("allows you to replace only dark art", () => {
     const m = resolverMarca(
       [
-        { origem: "organizacao", logoDarkUrl: escura },
-        { origem: "banco", logoUrl: clara },
+        { origem: "organizacao", logoDarkUrl: darkLocal },
+        { origem: "banco", logoUrl: light },
       ],
       REGUA_DO_PRODUTO,
     );
-    expect(m.logoUrl).toBe(clara);
-    expect(m.logoDarkUrl).toBe(escura);
+    expect(m.logoUrl).toBe(light);
+    expect(m.logoDarkUrl).toBe(darkLocal);
     expect(m.origens.logoDarkUrl).toBe("organizacao");
   });
-  it("sem arte escura mantém o logo padrão protegido", () => {
-    campo();
-    expect(imagem("escuro").src).toBe(clara);
-    expect(imagem("escuro").parentElement!.className).toContain("bg-white");
+  it("no dark art keeps default logo protected", () => {
+    field();
+    expect(image("escuro").src).toBe(light);
+    expect(image("escuro").parentElement!.className).toContain("bg-white");
   });
-  it("arte escura preserva transparência e não altera a prévia clara", () => {
-    campo(escura);
-    expect(imagem("claro").src).toBe(clara);
-    expect(imagem("escuro").src).toBe(escura);
-    expect(imagem("escuro").parentElement!.className).not.toContain("bg-white");
+  it("dark art preserves transparency and does not alter the light preview", () => {
+    field(darkLocal);
+    expect(image("claro").src).toBe(light);
+    expect(image("escuro").src).toBe(darkLocal);
+    expect(image("escuro").parentElement!.className).not.toContain("bg-white");
   });
-  it("upload escuro aparece mesmo se refresh não chegar; remover restaura o padrão", async () => {
+  it("dark upload appears even if refresh does not arrive; remove restores default", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: { logo_url: escura } }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: { logo_url: darkLocal } }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ data: { logo_url: null } }) });
     vi.stubGlobal("fetch", fetchMock);
-    campo();
+    field();
     fireEvent.change(screen.getByLabelText("Logo for dark theme (optional)"), {
       target: { files: [new File(["png"], "logo.png", { type: "image/png" })] },
     });
-    await waitFor(() => expect(imagem("escuro").src).toBe(escura));
+    await waitFor(() => expect(image("escuro").src).toBe(darkLocal));
     const form = fetchMock.mock.calls[0]![1].body as FormData;
     expect(form.get("tema")).toBe("escuro");
     expect(form.get("escopo")).toBe("organizacao");
-    expect(imagem("claro").src).toBe(clara);
+    expect(image("claro").src).toBe(light);
     fireEvent.click(screen.getByText("Remove dark logo"));
-    await waitFor(() => expect(imagem("escuro").src).toBe(clara));
+    await waitFor(() => expect(image("escuro").src).toBe(light));
     expect(fetchMock.mock.calls[1]![0]).toContain("tema=escuro");
-    expect(imagem("escuro").parentElement!.className).toContain("bg-white");
+    expect(image("escuro").parentElement!.className).toContain("bg-white");
   });
 });

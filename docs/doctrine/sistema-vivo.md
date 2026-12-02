@@ -1,98 +1,98 @@
-# Doutrina do Sistema Vivo — DeskcommCRM
+# Living System Doctrine — DeskcommCRM
 
-> Lei de arquitetura. Todo desenvolvimento neste repo obedece a isto — não é aspiração, é critério de aceite (ver o item "Living System Checklist" no Definition of Done, `CLAUDE.md`).
+> Architecture law. All development in this repo follows this — it is not an aspiration, it is an acceptance criterion (see the "Living System Checklist" item in the Definition of Done, `CLAUDE.md`).
 
-**Este arquivo é a LEI: curta, verificável, cobrada pelo DoD e pelo CI.** O racional completo — por que cada invariante existe, qual armadilha ele evita, e como adotar a doutrina em outro sistema — vive no manual: [`sistema-vivo/`](sistema-vivo/README.md).
+**This file is the LAW: short, verifiable, enforceable by the DoD and the IC.** The complete rationale — why each invariant exists, what pitfalls it avoids, and how to adopt the doctrine in another system — lives in the manual: [`sistema-vivo/`](sistema-vivo/README.md).
 
-| Se você quer… | Vá para |
+| If you want… | Go to |
 |---|---|
-| Saber o que precisa responder antes do merge | Este arquivo (§ invariantes + checklist) |
-| Entender *por quê*, ou aplicar isto em outro sistema | [`sistema-vivo/README.md`](sistema-vivo/README.md) |
-| O gate operacional numa sessão de código | `.claude/skills/sistema-vivo/SKILL.md` |
+| Know what needs to be answered before the merge | This file (§ invariants + checklist) |
+| Understand *why*, or apply this to another system | [`sistema-vivo/README.md`](sistema-vivo/README.md) |
+| The operational gate in a code session | `.claude/skills/sistema-vivo/SKILL.md` |
 
-Ao mudar um invariante aqui, atualize [`sistema-vivo/02-lei-dos-invariantes.md`](sistema-vivo/02-lei-dos-invariantes.md) na mesma sessão — ele é o espelho comentado desta lista, e dois textos que divergem deixam de ser consultados.
-
----
-
-## O princípio-raiz
-
-O DeskcommCRM é um **sistema vivo**, não um CRUD com telas. Ele existe para uma única missão:
-
-> Chegou uma demanda — um lead interessado ou um usuário com um problema — e o sistema é **responsável pela linha do tempo inteira dessa demanda até a resolução ou o encerramento declarado pelo próprio lead.**
-
-Nada pode morrer no sistema por falta de resolução, resposta, ou porque ninguém viu que havia algo ali precisando de atenção. Toda peça é um tentáculo orquestrado para não deixar nenhuma informação do lead escapar e nenhuma necessidade dele passar sem visibilidade na tela.
-
-Onde a IA termina, começa uma continuidade contextualizada para o humano. Onde o humano termina, há um input estruturado para a IA retomar com contexto. Onde ambos param, há histórico legível do que foi feito.
+When changing an invariant here, update [`sistema-vivo/02-lei-dos-invariantes.md`](sistema-vivo/02-lei-dos-invariantes.md) in the same session — it is the commented mirror of this list, and two texts that differ will no longer be consulted.
 
 ---
 
-## Os 7 invariantes (verificáveis)
+## The root principle
 
-Cada invariante é uma pergunta que uma feature responde **antes do merge**. Se não responde, ainda não está viva.
+DeskcommCRM is a **living system**, not a CRUD with screens. It exists for a single mission:
 
-### 1. Regra das 2 conexões — nada é ilha
-Toda peça da arquitetura tem no mínimo **uma aresta de entrada e uma de saída** no grafo do sistema. A peça de origem é um polvo: distribui para áreas. Uma feature que só recebe (ou só emite) e não alimenta nada está morta por definição.
+> A demand has arrived — an interested lead or a user with a problem — and the system is **responsible for the entire timeline of that demand until resolution or closure declared by the lead itself.**
 
-- **Anti-exemplo:** "sistema de atendentes" como CRUD de usuários. **Vivo:** atendente = atribuição + carga/capacidade + métricas + relatório + log de atividade + destino de handoff da IA.
-- **Verificação:** a peça aparece no mapa (`docs/architecture/`) com ≥2 arestas reais (não decorativas).
+Nothing can die in the system due to lack of resolution, response, or because no one saw that there was something there that needed attention. Every piece is an orchestrated tentacle to not let any information about the lead escape and no need for it to go without visibility on the screen.
 
-### 2. Continuidade IA↔humano nas duas direções
-- **IA → humano:** quando a IA para (handoff, veto de gate, incerteza), o humano recebe **contexto pronto para continuar** — um resumo do que aconteceu e por quê, não a conversa crua.
-- **Humano → IA:** quando o humano para (responde, atribui, agenda), fica um **input estruturado** que a IA lê para retomar com contexto.
-- **Verificação:** existe o payload/registro de continuidade nas duas direções, não só o roteamento.
-
-### 3. Log universal e visível
-Toda mutação relevante — mexida em lead, agente, follow-up agendado, atribuição de atendente, mudança de estágio — gera **atividade**. E não só no banco (`event_log` / `api_audit_log` / `crm_lead_activities`): aparece **na tela** como timeline/insight. Log invisível é log morto.
-
-- **Verificação:** a mutação emite atividade E há um lugar na UI onde ela é lida como parte da linha do tempo.
-
-### 4. Nenhuma demanda sem próximo passo — follow-up é o anti-morte
-Follow-up não é uma feature de agendamento; é o **mecanismo que mantém o lead/usuário vivo** até a demanda ser resolvida ou o próprio lead declarar encerrada. O invariante operacional: **nenhuma demanda aberta sem um próximo passo definido e visível.**
-
-- **Verificação:** para toda demanda aberta existe (a) um próximo passo, ou (b) uma resolução/encerramento registrado. Uma demanda sem nenhum dos dois é um vazamento — o sistema falhou na missão.
-
-### 5. Informação com propósito
-Todo dado exibido responde "**por que estou vendo isto e o que faço a seguir**". Traz insight/direção, não só estado. Um número na tela que não muda uma decisão é ruído.
-
-- **Verificação:** cada elemento de dado tem um "e daí?" — leva a uma ação, uma priorização, ou um alerta.
-
-### 6. Toda configuração tem superfície
-Os invariantes 3 e 5 cobrem o que **aconteceu** e o que se **vê**. Este cobre o que está **valendo**: nenhum mecanismo de backend pode depender de estado configurável que não tenha **tela para ver, tela para mudar, e caminho visível de falha**. Um mecanismo operável só por quem lê o banco não é operável.
-
-- **Anti-exemplo:** existir disparo de template por follow-up sem nenhuma área para ver ou configurar templates — o mecanismo funciona e é invisível, o que é pior que não existir (falha sem culpado).
-- **Verificação:** para todo estado configurável existe (a) rota de leitura na UI, (b) rota de escrita na UI, e (c) falta de configuração vira item de inbox ou banner — nunca um `return` mudo no worker.
-- **Doutrina irmã:** [`restricao-de-canal.md`](./restricao-de-canal.md) aplica isto ao eixo dos canais externos (auto-restrição × hetero-restrição, contrato de parâmetros derivado).
-
-### 7. Todo laço se fecha — nada decide no vazio
-**Toda decisão automatizada tem um retorno mensurável que altera decisão futura.** Para cada decisão que o sistema toma sozinho — responder, escalar, agendar, priorizar, avançar estágio — existe um sinal de desfecho que volta e muda o comportamento seguinte: métrica que altera prioridade, caso que vira conhecimento, padrão que vira proposta.
-
-A armadilha é sutil: **os invariantes 1 a 6 podem estar todos satisfeitos num sistema que não aprende nada.** Toda peça com entrada e saída, todo log gravado, toda tela no lugar — e ainda assim uma esteira: a informação entra, atravessa, sai, e nada volta para mudar o amanhã. O invariante 1 garante *caminho*; este garante *ciclo*.
-
-A pergunta que expõe: **quando o sistema erra, o que muda nele?** Se a resposta é "fica no log", o log é estoque morto — memória sem leitor é custo de disco.
-
-- **Verificação:** para cada classe de decisão automatizada, nomeie o sinal de retorno e onde ele é consumido. "Nenhum" só vale com justificativa escrita — e é dívida declarada, não ausência de defeito.
-- **Não exige auto-modificação:** o laço pode terminar numa proposta que um humano aprova. O proibido é o laço que termina em lugar nenhum.
-- **Estado atual:** parcial. O flywheel fecha o laço do agente; as demais classes de decisão ainda não declaram retorno. Detalhe em [`sistema-vivo/02-lei-dos-invariantes.md`](sistema-vivo/02-lei-dos-invariantes.md).
+Where AI ends, a contextualized continuity for the human begins. Where the human leaves off, there is structured input for the AI to pick up with context. Where both stop, there is readable history of what was done.
 
 ---
 
-## A regra do tempo
+## The 7 invariants (verifiable)
 
-A formulação anterior — *"todas as áreas do sistema devem funcionar em realtime"* — **está revogada.** Ela misturava duas coisas com exigências opostas, e o sistema nunca se comportou assim: throttle, janela horária e warm-up são atrasos deliberados, e estão certos.
+Each invariant is a question that a feature answers **before merging**. If you don't respond, you're not alive yet.
 
-> **Observação em tempo real. Ação no tempo apropriado ao humano do outro lado.**
+### 1. Rule of 2 connections — nothing is an island
+Every piece of architecture has at least **one input and one output edge** in the system graph. The source piece is an octopus: distributes to areas. A feature that only receives (or only emits) and does not feed anything is dead by definition.
 
-Tempo real é direito do observador — painel, inbox, fila, falha de operação, conversa ao vivo — porque informação atrasada faz o mecanismo anti-morte (invariante 4) chegar atrasado junto. No canal de **ação**, delay é decisão de projeto: quanto mais irreversível o efeito, maior o intervalo entre decidir e consumar. Enviar mensagem a uma pessoa é irreversível e nunca é operação comum.
+- **Anti-example:** "attendant system" as user CRUD. **Live:** attendant = assignment + load/capacity + metrics + report + activity log + AI handoff destination.
+- **Check:** the part appears on the map (`docs/architecture/`) with ≥2 real (non-decorative) edges.
 
-**Corolário — interruptibilidade:** o sistema nunca deve ser mais rápido do que o humano consegue interromper. Se o efeito é irreversível antes que alguém consiga cancelar, a autoridade humana existe no organograma e não no relógio.
+### 2. AI↔human continuity in both directions
+- **AI → human:** when the AI stops (handoff, gate veto, uncertainty), the human receives **ready context to continue** — a summary of what happened and why, not the raw conversation.
+- **Human → AI:** when the human stops (responds, assigns, schedules), there is a **structured input** that the AI reads to resume with context.
+- **Verification:** there is a payload/continuity record in both directions, not just the routing.
 
-Racional completo em [`sistema-vivo/06-tempo-do-sistema.md`](sistema-vivo/06-tempo-do-sistema.md).
+### 3. Universal and visible log
+Every relevant mutation — change in lead, agent, scheduled follow-up, agent assignment, change of stage — generates **activity**. And not just on the bench (`event_log` / `api_audit_log` / `crm_lead_activities`): it appears **on the screen** as timeline/insight. Invisible log is dead log.
+
+- **Check:** the mutation emits activity AND there is a place in the UI where it is read as part of the timeline.
+
+### 4. No demand without next step — follow-up is the anti-death
+Follow-up is not a scheduling feature; it is the **mechanism that keeps the lead/user alive** until the demand is resolved or the lead declares it closed. The operational invariant: **no open demand without a defined and visible next step.**
+
+- **Verification:** for every open demand there is (a) a next step, or (b) a registered resolution/closure. A demand without either is a leak — the system has failed its mission.
+
+### 5. Information with purpose
+Every data displayed answers "**why am I seeing this and what do I do next**". Brings insight/direction, not just state. A number on the screen that doesn't change a decision is noise.
+
+- **Check:** each data element has a "so what?" — leads to an action, a prioritization, or an alert.
+
+### 6. Every configuration has a surface
+Invariants 3 and 5 cover what **happened** and what **is seen**. This one covers what's **worth**: no backend mechanism can depend on configurable state that doesn't have a **screen to see, screen to change, and visible failure path**. A mechanism operable only by whoever reads the bank is not operable.
+
+- **Anti-example:** there is template triggering per follow-up without any area to view or configure templates — the mechanism works and is invisible, which is worse than not existing (failure without culprit).
+- **Verification:** for every configurable state there is (a) read route in the UI, (b) write route in the UI, and (c) lack of configuration becomes an inbox or banner item — never a silent `return` in the worker.
+- **Sister doctrine:** [`restricao-de-canal.md`](./restricao-de-canal.md) applies this to the axis of external channels (self-constraint × hetero-constraint, derived parameter contract).
+
+### 7. Every loop closes — nothing decides in a vacuum
+**Every automated decision has a measurable return that changes a future decision.** For each decision that the system makes alone — responding, escalating, scheduling, prioritizing, advancing stage — there is an outcome signal that comes back and changes the following behavior: metric that changes priority, case that becomes knowledge, pattern that becomes a proposal.
+
+The trap is subtle: **invariants 1 to 6 can all be satisfied in a system that learns nothing.** Every piece with input and output, every recorded log, every screen in place — and yet a conveyor belt: information enters, crosses, exits, and nothing comes back to change tomorrow. Invariant 1 guarantees *path*; This guarantees *cycle*.
+
+The question that poses: **when the system makes a mistake, what changes in it?** If the answer is "it stays in the log", the log is dead stock — memory without a reader is a disk cost.
+
+- **Check:** for each automated decision class, name the feedback signal and where it is consumed. "None" is only valid with written justification — and it is a declared debt, not the absence of a defect.
+- **Does not require self-modification:** the loop can end in a proposal that a human approves. The forbidden is the loop that ends nowhere.
+- **Current status:** partial. The flywheel closes the agent loop; the other decision classes do not yet declare a return. Details in [`sistema-vivo/02-lei-dos-invariantes.md`](sistema-vivo/02-lei-dos-invariantes.md).
+
+---
+
+## The rule of time
+
+The previous formulation — *"all areas of the system must work in realtime"* — **is revoked.** It mixed two things with opposite requirements, and the system never behaved like that: throttle, hourly window and warm-up are deliberate delays, and they are right.
+
+> **Real-time observation. Action at the appropriate time for the human on the other side.**
+
+Real time is the right of the observer — panel, inbox, queue, operation failure, live conversation — because delayed information makes the anti-death mechanism (invariant 4) arrive late together. In the **action** channel, delay is a design decision: the more irreversible the effect, the longer the interval between deciding and consummating. Sending a message to a person is irreversible and is never a common operation.
+
+**Corollary — interruptibility:** the system should never be faster than a human can interrupt. If the effect is irreversible before anyone can cancel, human authority exists in the organizational chart and not in the clock.
+
+Complete rational in [`sistema-vivo/06-tempo-do-sistema.md`](sistema-vivo/06-tempo-do-sistema.md).
 
 ---
 
 ## Living System Checklist
 
-Cole isto (ou responda mentalmente) em **toda feature/refactor** antes de declarar pronto. É um item do Definition of Done (`CLAUDE.md`).
+Paste this (or answer in your head) into **every feature/refactor** before declaring it done. It is a Definition of Done (`CLAUDE.md`) item.
 
 ```
 Living System Checklist — <nome da feature>
@@ -108,68 +108,68 @@ Living System Checklist — <nome da feature>
 [ ] Atualizei o mapa vivo?  (docs/architecture/*.json — a FONTE; sem re-render, ver o aviso abaixo)
 ```
 
-**Como se responde mal, e é o padrão:** respondendo o que a peça *poderia* fazer. A resposta válida **nomeia o artefato concreto** — o consumidor real, a tela real, o log real. "Vai aparecer no painel" não é resposta.
+**How to respond poorly, and it's the standard:** answering what the piece *could* do. The valid answer **names the concrete artifact** — the actual consumer, the actual screen, the actual log. "It will appear on the dashboard" is not an answer.
 
-Uma feature que responde "nenhum" a *quem eu alimento* ou *onde apareço na tela* é uma ilha. Desilhe antes do merge, ou registre explicitamente por que é uma exceção legítima.
+A feature that answers "none" to *who I feed* or *where I appear on screen* is an island. Unmerge before merging, or explicitly record why it is a legitimate exception.
 
-> **Por que a pergunta da porta foi acrescentada (2026-08-03).** Ter tela e ser alcançável são coisas diferentes, e o checklist só cobrava a primeira. Auditoria da navegação encontrou **sete telas alcançáveis apenas por dentro da própria seção** (Conhecimento, Credenciais, Uso, Casos, Alertas — só como aba dentro de `/app/ai/*`) e **duas sem link nenhum no app** (`/app/integrations/nuvemshop`, `/app/ai/proposals`). Todas tinham passado no gate respondendo "tenho tela". Uma feature sem porta é uma ilha alcançável só por quem já sabe a URL — que é ninguém, num produto self-host.
+> **Why was the door question added (2026-08-03).** Having a screen and being reachable are different things, and the checklist only covered the first. Navigation audit found **seven screens reachable only from within the section itself** (Knowledge, Credentials, Usage, Cases, Alerts — only as a tab within `/app/ai/*`) and **two without any link in the app** (`/app/integrations/nuvemshop`, `/app/ai/proposals`). They had all passed the gate answering “I have a screen”. A feature without a port is an island reachable only by those who already know the URL — which is nobody, in a self-host product.
 
-### Regras de navegação que a doutrina passa a exigir
+### Navigation rules that the doctrine now demands
 
-- **Todo destino declara seu grupo** em `lib/navigation/registry.ts`. Sem grupo, sem merge.
-- **Configuração e observabilidade são grupos diferentes.** Desenhar como o sistema funciona (Agentes, Roteadores) não é a mesma atividade que olhar o sistema funcionando (Evolução da IA, Desempenho) — e quem procura uma não está procurando a outra.
-- **Hub a partir de 5 telas.** Abaixo disso o grupo cabe inteiro no sidebar; um hub de 3 itens é só um clique a mais para chegar onde já dava.
-- **O sidebar carrega o uso diário; o hub carrega o inventário.** Na dúvida, `sidebar: false` — o hub e o ⌘K já garantem a descoberta.
-- **Mudar o lugar na navegação não exige mudar a URL.** Rota só se renomeia quando o path mente sobre o conteúdo, e cada renomeação paga um redirect permanente.
-
----
-
-## O mapa vivo é parte do sistema
-
-A doutrina só é navegável e monitorável se materializada visualmente. Dois artefatos mantêm o sistema legível:
-
-- **archify** (`docs/architecture/`) — diagramas curados de sistema, turno do agente e flywheel. **Fonte da verdade = os `.json`, e é só neles que se mexe.** Uma peça nova entra no mapa **com ≥2 arestas** antes do merge, e `tests/unit/mapas-de-arquitetura.test.ts` verifica a coerência interna de todos eles.
-
-  > ⚠️ **NÃO "re-renderize com archify".** Esta linha mandava fazer isso e a instrução era falsa: medido com archify 2.11.0, **só `agent-turn.workflow.json` valida**. Os `*.architecture.json` são recusados nos dois modos — os `node.type` que usamos estão fora do enum, vários `col` passam de 5, e os `dot` dos cards também. Quem seguisse a instrução receberia erro de schema e concluiria que estragou algo. Detalhe medido em [`../architecture/README.md`](../architecture/README.md).
-- **graphify** (`graphify-out/`) — grafo determinístico do repo inteiro (nós, comunidades, arestas). Use `graphify query "<pergunta>"` para achar ilhas e orientar antes de ler fontes.
-
-Regra: **mudança de arquitetura não fecha sem o mapa refletir.** O diagrama desatualizado é uma ilha de informação — viola o invariante 3.
+- **Every destination declares its group** at `lib/navigation/registry.ts`. No group, no merge.
+- **Configuration and observability are different groups.** Designing how the system works (Agents, Routers) is not the same activity as looking at the system working (AI Evolution, Performance) — and anyone looking for one is not looking for the other.
+- **Hub from 5 screens.** Below that, the entire group fits in the sidebar; a 3-item hub is just one more click to get to where you already were.
+- **Sidebar carries daily use; the hub loads the inventory.** When in doubt, `sidebar: false` — the hub and ⌘K already guarantee discovery.
+- **Changing the navigation location does not require changing the URL.** Route is only renamed when the path lies about the content, and each rename costs a permanent redirect.
 
 ---
 
-## Estado atual — o que já está vivo (auditoria 2026-07-24)
+## The live map is part of the system
 
-Primeira passada ancorada no grafo (`graphify`) + `docs/architecture/`. A doutrina já é majoritariamente vivida:
+Doctrine is only navigable and monitorable if materialized visually. Two artifacts keep the system readable:
 
-**Vivo (confirmado no grafo):**
-- `event_log` + `lib/event-log/dispatcher.ts` — nada acontece sem evento; trigger nunca faz HTTP.
-- `lib/audit/index.ts` `audit()` — mutação → `api_audit_log` append-only.
-- Atendentes com status/carga/capacidade/horário/disponibilidade + **Performance por Atendente** (ganhos, perdidos, conversas, 1ª resposta média).
-- **IA como assignee de 1ª classe** (`assignee_kind user|ai`) + Modo de Roteamento — handoff IA→humano existe.
-- Flywheel de auto-aprimoramento com gate humano; `createFollowupTurnHandler` (follow-up conduzido pelo agente).
-- 10 gates before-send com veto instrutivo de volta ao modelo (continuidade IA→modelo). *(Este número já dizia "7" quando a cadeia tinha 9 — corrigido junto com a entrada do gate `internal_vocabulary`, que a levou a 10. A lista viva é `BEFORE_SEND_GATES`, travada por `tests/unit/before-send-chain-shape.test.ts`.)*
+- **archify** (`docs/architecture/`) — curated system, agent shift, and flywheel diagrams. **Source of truth = the `.json`, and it is only them that moves.** A new piece enters the map **with ≥2 edges** before the merge, and `tests/unit/mapas-de-arquitetura.test.ts` checks the internal coherence of all of them.
 
-**Verificado em código (2026-07-24):**
-1. ✅ **Timeline de `crm_lead_activities` renderizada** — VIVO. `components/inbox/CRMSidePanel.tsx` busca `crm_lead_activities` e renderiza como feed no inbox (API `app/api/v1/contacts/[id]/timeline/route.ts`). *Nuance:* o feed vive no inbox, não no card do pipeline — desilhar o card seria o próximo passo se o operador trabalhar direto do Kanban. (invariante 3)
-2. ✅ **Payload de continuidade IA→humano** — VIVO. `buildHandoffSummary()` (`lib/agent-engine/agent/human-handoff.ts:252`) monta resumo contextual (rolling summary + compromissos + objeções + próxima ação) e vai ao inbox do humano, nunca a log. (invariante 2)
-3. ✅ **Follow-up como invariante de lead — DESILHADO (2026-07-24).** Era ilha parcial: o anti-morte era forte no *engine* (`schedule-followup.ts`, `followup-turn.ts`, `cron/scheduler.ts`, `edge/crm/session-watchdog.ts`), mas invisível para o humano. Fechado com o **Radar de Risco** (`/app/radar`): tela que agrega as demandas abertas que esfriaram, classificadas em crítico / em risco / em voo (follow-up agendado = sistema mantém viva). Arestas: **entrada** = `crm_leads` (abertos, `last_activity_at`) + `cron_jobs` (follow-ups agendados); **saída** = link → inbox/conversa (ação humana). Código: `lib/leads/risk-radar.ts` (classificação pura + teste), `app/api/v1/leads/at-risk/route.ts`, `app/app/radar/`. Provado em tela (E2E `tests/e2e/risk-radar.spec.ts` verde + screenshot). (invariantes 4 + 5)
+  > ⚠️ **DO NOT "re-render with archify".** This line told you to do this and the instruction was false: measured with archify 2.11.0, **only `agent-turn.workflow.json` is valid**. The `*.architecture.json` are rejected in both ways — the `node.type` we use are outside the enum, several `col` exceed 5, and the `dot` on the cards too. Anyone who followed the instruction would receive a schema error and conclude that they messed up something. Detail measured in [`../architecture/README.md`](../architecture/README.md).
+- **graphify** (`graphify-out/`) — deterministic graph of the entire repo (nodes, communities, edges). Use `graphify query "<pergunta>"` to find islands and orient yourself before reading sources.
 
-> Auditoria linha-a-linha via `graphify` + leitura de fontes. C1 desilhado com o Radar de Risco; C2/C3 já eram vivos.
+Regra: **architectural change does not close without the map reflecting it.** The outdated diagram is an island of information — it violates invariant 3.
 
 ---
 
-## Enforcement — como a doutrina se perpetua
+## Current status — what is already alive (audit 2026-07-24)
+
+First pass anchored in the graph (`graphify`) + `docs/architecture/`. The doctrine is already mostly lived:
+
+**Alive (confirmed in the graph):**
+- `event_log` + `lib/event-log/dispatcher.ts` — nothing happens without an event; trigger never does HTTP.
+- `lib/audit/index.ts` `audit()` — mutation → `api_audit_log` append-only.
+- Attendants with status/load/capacity/times/availability + **Performance per Attendant** (won, lost, conversations, 1st average response).
+- **IA as 1st class assignee** (`assignee_kind user|ai`) + Routing Mode — AI→human handoff exists.
+- Self-improving flywheel with human gate; `createFollowupTurnHandler` (agent-led follow-up).
+- 10 gates before-send with instructive veto back to the model (IA→model continuity). *(This number already said "7" when the chain had 9 — corrected along with the gate entry `internal_vocabulary`, which took it to 10. The live list is `BEFORE_SEND_GATES`, locked by `tests/unit/before-send-chain-shape.test.ts`.)*
+
+**Checked in code (2026-07-24):**
+1. ✅ **Timeline of `crm_lead_activities` rendered** — LIVE. `components/inbox/CRMSidePanel.tsx` fetches `crm_lead_activities` and renders as feed in inbox (API `app/api/v1/contacts/[id]/timeline/route.ts`). *Nuance:* the feed lives in the inbox, not on the pipeline card — removing the card would be the next step if the operator works directly from Kanban. (invariant 3)
+2. ✅ **AI→human continuity payload** — LIVE. `buildHandoffSummary()` (`lib/agent-engine/agent/human-handoff.ts:252`) sets up a contextual summary (rolling summary + commitments + objections + next action) and goes to the human's inbox, never to the log. (invariant 2)
+3. ✅ **Follow-up as lead invariant — DESILED (2026-07-24).** It was partial island: anti-death was strong in *engine* (`schedule-followup.ts`, `followup-turn.ts`, `cron/scheduler.ts`, `edge/crm/session-watchdog.ts`), but invisible to human. Closed with **Risk Radar** (`/app/radar`): screen that aggregates open demands that have cooled down, classified as critical / at risk / in flight (scheduled follow-up = system keeps alive). Edges: **input** = `crm_leads` (open, `last_activity_at`) + `cron_jobs` (scheduled follow-ups); **output** = link → inbox/conversation (human action). Code: `lib/leads/risk-radar.ts` (pure classification + testing), `app/api/v1/leads/at-risk/route.ts`, `app/app/radar/`. Tested on screen (E2E `tests/e2e/risk-radar.spec.ts` green + screenshot). (invariants 4 + 5)
+
+> Line-by-line audit via `graphify` + reading sources. C1 separated with the Risk Radar; C2/C3 were already alive.
+
+---
+
+## Enforcement — how the doctrine perpetuates itself
 
 | Camada | Artefato | Garante |
 |---|---|---|
-| Mentalidade | Skill `sistema-vivo` (`.claude/skills/`) | Injeta o checklist em toda feature/refactor |
-| Gate de sessão | Item "Living System Checklist" no DoD (`CLAUDE.md`) | Nenhuma task fecha sem responder o checklist |
-| Contexto persistente | Memória de projeto | Sessões futuras carregam a doutrina |
-| Mapa vivo | archify + graphify | Peça nova aparece com ≥2 arestas |
-| **CI (mecânico)** | `tests/unit/navegacao-completude.test.ts` | **Tela sem porta reprova o build** |
+| Mindset | Skill `sistema-vivo` (`.claude/skills/`) | Inject the checklist into every feature/refactor |
+| Session Gate | "Living System Checklist" item in DoD (`CLAUDE.md`) | No task closes without completing the checklist |
+| Persistent context | Project memory | Future sessions carry the doctrine |
+| Living map | archify + graphify | New part appears with ≥2 edges |
+| **CI (mechanical)** | `tests/unit/navegacao-completude.test.ts` | **Screen without port fails the build** |
 
-**Rung futuro (opcional, não construído):** enforcement mecânico via CI/hook — ex.: teste que exige que toda tabela tenant-aware nova declare sua estratégia de activity log. Gates de *mentalidade* vivem melhor em skill+DoD (hábito) do que em hook frágil (ruído). Adicionar só se a doutrina começar a vazar na prática.
+**Future rung (optional, not built):** mechanical enforcement via CI/hook — e.g.: test that requires every new tenant-aware table to declare its activity log strategy. *Mindset* gates live better in skill+DoD (habit) than in fragile hook (noise). Add only if the doctrine starts to leak into practice.
 
-**Acionado em 2026-08-03 — para a pergunta da porta.** A condição acima ("se a doutrina começar a vazar na prática") se cumpriu: nove telas sem porta, todas aprovadas por um gate de hábito. `navegacao-completude.test.ts` varre `app/app/**/page.tsx` e cruza com o registro nos dois sentidos — tela sem porta e destino apontando para rota inexistente. A allowlist exige justificativa escrita por entrada, e um teste cobra que a justificativa exista.
+**Activated on 2026-08-03 — for the door question.** The above condition ("if the doctrine starts to leak into practice") was fulfilled: nine screens without a door, all approved by a habit gate. `navegacao-completude.test.ts` scans `app/app/**/page.tsx` and crosses with the record in both directions — screen without port and destination pointing to non-existent route. The allowlist requires written justification per entry, and a test demands that the justification exists.
 
-O caso é instrutivo sobre o limite do gate de hábito: **o próprio teste achou duas telas órfãs que três varreduras manuais nesta sessão não acharam** — incluindo uma (`/app/ai/proposals`) que eu havia declarado, com convicção, não ser uma tela. A varredura por arquivo não tem opinião. Onde a propriedade a garantir é *enumerável a partir do repositório*, o teste ganha do hábito; onde ela exige julgamento (a peça faz sentido? o log é útil?), o hábito continua sendo o instrumento certo.
+The case is instructive about the limit of habit gate: **the test itself found two orphan screens that three manual scans in this session did not find** — including one (`/app/ai/proposals`) that I had declared, with conviction, not to be a screen. Scan by file has no opinion. Where the property to be guaranteed is *enumerable from the repository*, testing wins over habit; where it requires judgment (does the piece make sense? is the log useful?), habit remains the right tool.

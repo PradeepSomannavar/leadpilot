@@ -1,4 +1,4 @@
-/** A conexão externa — lida do banco e decifrada just-in-time. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
@@ -9,9 +9,9 @@ import { lerFontesDoBanco, type Fonte } from "./fontes";
 import type { TipoDeIdentificador } from "./schemas";
 import type { ConexaoExterna, ModoDeFontes, ModoTls, TipoBanco } from "./types";
 
-/** Um valor de limite ausente/ inválido cai no padrão — nunca em "sem limite". */
-function limiteOuPadrao(valor: number | null, padrao: number): number {
-  return typeof valor === "number" && Number.isFinite(valor) && valor >= 0 ? valor : padrao;
+
+function limitOrDefault(value: number | null, defaultValue: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : defaultValue;
 }
 
 /**
@@ -41,7 +41,7 @@ export type LeituraConexao =
   | { ok: true; conexao: ConexaoExterna }
   | { ok: false; motivo: MotivoSemConexao };
 
-interface LinhaConexao {
+interface ConnectionRow {
   id: string;
   organization_id: string;
   db_type: TipoBanco;
@@ -65,22 +65,19 @@ interface LinhaConexao {
   updated_at: string;
 }
 
-/**
- * O que o banco guardou sobre as fontes liberadas, FALHANDO FECHADO: o modo
- * desconhecido vale `list`, e uma lista corrompida vale lista VAZIA.
- */
-function regraDeFontesDaLinha(linha: LinhaConexao): { sourceMode: ModoDeFontes; fontes: Fonte[] } {
-  if (linha.source_mode === "all") return { sourceMode: "all", fontes: [] };
 
-  const lido = lerFontesDoBanco(linha.sources);
-  if (!lido.ok) {
+function ruleOfSourcesFromRow(row: ConnectionRow): { sourceMode: ModoDeFontes; fontes: Fonte[] } {
+  if (row.source_mode === "all") return { sourceMode: "all", fontes: [] };
+
+  const read = lerFontesDoBanco(row.sources);
+  if (!read.ok) {
     logger.warn("[external-db.fontes] lista de fontes inválida no banco — tratando como vazia", {
-      organizationId: linha.organization_id,
-      connectionId: linha.id,
+      organizationId: row.organization_id,
+      connectionId: row.id,
     });
     return { sourceMode: "list", fontes: [] };
   }
-  return { sourceMode: "list", fontes: lido.fontes };
+  return { sourceMode: "list", fontes: read.fontes };
 }
 
 export async function carregarConexao(
@@ -95,7 +92,7 @@ export async function carregarConexao(
     )
     .eq("organization_id", organizationId)
     .eq("id", connectionId)
-    .maybeSingle<LinhaConexao>();
+    .maybeSingle<ConnectionRow>();
 
   if (error) {
     logger.error("[external-db.credencial] leitura falhou", {
@@ -133,14 +130,14 @@ export async function carregarConexao(
       username: data.username,
       password,
       sslMode: data.ssl_mode,
-      maxRows: limiteOuPadrao(data.max_rows, LIMITE_LINHAS.padrao),
-      maxFilters: limiteOuPadrao(data.max_filters, LIMITE_FILTROS.padrao),
-      maxResponseBytes: limiteOuPadrao(data.max_response_bytes, LIMITE_RESPOSTA_BYTES.padrao),
+      maxRows: limitOrDefault(data.max_rows, LIMITE_LINHAS.padrao),
+      maxFilters: limitOrDefault(data.max_filters, LIMITE_FILTROS.padrao),
+      maxResponseBytes: limitOrDefault(data.max_response_bytes, LIMITE_RESPOSTA_BYTES.padrao),
       chaveDoCliente:
         data.customer_key_column && data.customer_key_kind
           ? { coluna: data.customer_key_column, tipo: data.customer_key_kind }
           : null,
-      ...regraDeFontesDaLinha(data),
+      ...ruleOfSourcesFromRow(data),
       versao: data.updated_at,
     },
   };

@@ -3,49 +3,49 @@ import { describe, expect, it } from "vitest";
 import { decidirSeRoda } from "@/lib/agent-engine/agent/operator-turn";
 import type { DeclaracaoDoTurno } from "@/lib/agent-engine/agent/declaracao";
 
-const COM_PROMESSA: DeclaracaoDoTurno = {
+const WITH_PROMISE: DeclaracaoDoTurno = {
   intencoes: [],
   promessas: [{ o_que: "confirmo o horário até amanhã", prazo: null }],
   nada_a_declarar: false,
 };
 
-const VAZIA: DeclaracaoDoTurno = { intencoes: [], promessas: [], nada_a_declarar: true };
+const EMPTY: DeclaracaoDoTurno = { intencoes: [], promessas: [], nada_a_declarar: true };
 
-describe("o Operador decide se roda", () => {
-  it("papel desligado: não roda, e o motivo fica registrado", () => {
-    const d = decidirSeRoda({ papelLigado: false, declaracao: COM_PROMESSA });
+describe("the Operator decides whether to run", () => {
+  it("paper off: does not rotate, and the reason is recorded", () => {
+    const d = decidirSeRoda({ papelLigado: false, declaracao: WITH_PROMISE });
     expect(d.roda).toBe(false);
     expect(d.roda === false && d.desfecho.porque).toBe("papel_desligado");
   });
 
-  it("desligado vence tudo — nem promessa em aberto faz um papel desligado rodar", () => {
-    // O contrário seria um papel que o humano desligou na tela gastando a chave
-    // dele assim mesmo. "Desligado" precisa significar desligado.
+  it("disconnected wins all — not even an open promise makes a disconnected paper run", () => {
+
+
     expect(decidirSeRoda({ papelLigado: false, declaracao: null }).roda).toBe(false);
   });
 
-  it("declarou que não havia nada: NÃO roda — quem avaliou estava lá, com todo o contexto", () => {
-    const d = decidirSeRoda({ papelLigado: true, declaracao: VAZIA });
+  it("declared that there was nothing: it DOES NOT run — whoever evaluated it was there, with all the context", () => {
+    const d = decidirSeRoda({ papelLigado: true, declaracao: EMPTY });
     expect(d.roda).toBe(false);
     expect(d.roda === false && d.desfecho.tipo).toBe("nada_a_fazer");
   });
 
-  it("NÃO declarou (ausente): RODA — ninguém avaliou, e é aí que ele mais importa", () => {
+  it("NOT declared (absent): RODA — no one evaluated it, and that's where it matters most", () => {
     expect(decidirSeRoda({ papelLigado: true, declaracao: null }).roda).toBe(true);
   });
 
-  it("os dois estados levam a decisões OPOSTAS — é a asserção que a distinção existe para sustentar", () => {
+  it("the two states lead to OPPOSITE decisions — it is the assertion that the distinction exists to support", () => {
     const ausente = decidirSeRoda({ papelLigado: true, declaracao: null });
-    const vazia = decidirSeRoda({ papelLigado: true, declaracao: VAZIA });
-    expect(ausente.roda).not.toBe(vazia.roda);
+    const empty = decidirSeRoda({ papelLigado: true, declaracao: EMPTY });
+    expect(ausente.roda).not.toBe(empty.roda);
   });
 
-  it("declaração com conteúdo: roda", () => {
-    expect(decidirSeRoda({ papelLigado: true, declaracao: COM_PROMESSA }).roda).toBe(true);
+  it("declaration with content: wheel", () => {
+    expect(decidirSeRoda({ papelLigado: true, declaracao: WITH_PROMISE }).roda).toBe(true);
   });
 
-  it("nada_a_declarar:false com listas vazias ainda RODA — o modelo não afirmou que não havia nada", () => {
-    const semAfirmar: DeclaracaoDoTurno = { intencoes: [], promessas: [], nada_a_declarar: false };
-    expect(decidirSeRoda({ papelLigado: true, declaracao: semAfirmar }).roda).toBe(true);
+  it("nothing_to_declarar:false with empty lists still RUN — the model did not assert that there was nothing", () => {
+    const withoutAssert: DeclaracaoDoTurno = { intencoes: [], promessas: [], nada_a_declarar: false };
+    expect(decidirSeRoda({ papelLigado: true, declaracao: withoutAssert }).roda).toBe(true);
   });
 });

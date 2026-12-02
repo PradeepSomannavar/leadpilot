@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   router: vi.fn(), classify: vi.fn(), byId: vi.fn(), bySession: vi.fn(), conversationAgent: vi.fn(),
   draft: vi.fn(), operation: vi.fn(),
   handoff: vi.fn(async () => false), elegibilidade: vi.fn(async (): Promise<unknown> => null),
-  // O Jev no roteador, desligado: a seleção medida aqui é a de sempre.
+
   jev: vi.fn(() => ({ estado: Promise.resolve('desligada'), escolha: Promise.resolve(null), observar: vi.fn() })),
 }));
 vi.mock('@/lib/ai/decisao/roteador', () => ({ consultarJevNoRoteador: mocks.jev }));
@@ -14,8 +14,8 @@ vi.mock('@/lib/agent-engine/agent/intent-classifier', () => ({ classifyIntent: m
 vi.mock('@/lib/agent-engine/agent/agent-config', () => ({
   loadPublishedAgentConfigById: mocks.byId, loadPublishedAgentConfig: mocks.bySession,
   loadConversationAgentConfig: mocks.conversationAgent,
-  // #3722: a escolha do agente do número passa por aqui; o dublê deriva do
-  // `bySession` acima, sem público.
+
+
   escolherAgenteDoNumero: async (...a: unknown[]) => ({ config: await (mocks.bySession as (...x: unknown[]) => unknown)(...a), motivo: 'primeiro_da_fila' }),
 }));
 vi.mock('@/lib/agent-engine/agent/reply-drafts', () => ({ generateReplyDraft: mocks.draft }));
@@ -26,7 +26,7 @@ vi.mock('@/lib/atendimento/fronteira-server', () => ({
 vi.mock('@/lib/agent-engine/agent/human-handoff', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(), isLeadInHandoff: mocks.handoff,
 }));
-// A restrição comercial (#2877) fica fora do que este arquivo mede: desligada.
+
 vi.mock('@/lib/escalacao/assunto-comercial', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(), comercialExigeHumano: vi.fn(async () => false),
 }));
@@ -35,8 +35,8 @@ vi.mock('@/lib/agent-engine/guardrails/camadas-da-org', () => ({
 }));
 vi.mock('@/lib/agent-engine/agent/fuso-da-org', () => ({ fusoDaOrganizacao: vi.fn(async () => 'UTC') }));
 vi.mock('@/lib/ai/elegibilidade/consulta-pg', () => ({ decidirElegibilidadeDaConversa: mocks.elegibilidade }));
-// "Outro turno já respondeu?" fica fora da seleção medida aqui — tem invariante
-// próprio contra o banco (tests/invariants/turno-nao-responde-duas-vezes.test.ts).
+
+
 vi.mock('@/lib/agent-engine/agent/turno-ja-respondido', () => ({
   ultimaInboundJaRespondida: vi.fn(async () => false),
   anotarUltimaInboundVista: vi.fn(async () => {}),
@@ -71,12 +71,12 @@ function setup(a: PublishedAgentConfig, b: PublishedAgentConfig, sticky: boolean
   mocks.router.mockResolvedValue({ id: 'router', sticky: true, minConfidence: 0.6, fallbackAgentId: null,
     members: [{ agentId: 'A', intentName: 'vendas' }, { agentId: 'B', intentName: 'suporte' }] });
   mocks.classify.mockResolvedValue({ intentName: 'suporte', confidence: 0.95 });
-  mocks.byId.mockImplementation(async (_db, _org, id) => id === 'B' ? b : a);
-  // These remain valid alternatives; returning B here would hide the original bypass.
+  mocks.byId.mockImplementation(async (db, org, id) => id === 'B' ? b : a);
+
   mocks.bySession.mockResolvedValue(a);
   mocks.conversationAgent.mockResolvedValue(a);
   const query = vi.fn(async (sql: string, values: unknown[]) => {
-    // Contexto curto do classificador (id do signal + limite): não pesa na seleção testada aqui.
+
     if (sql.includes('id<>$3')) {
       expect(values.slice(0, 2)).toEqual([ids.org, ids.conversation]);
       return { rows: [] };
@@ -93,8 +93,8 @@ beforeEach(() => {
   mocks.elegibilidade.mockResolvedValue(null);
 });
 
-describe('operação segue a identidade escolhida pelo router canônico', () => {
-  it.each(['assisted', 'paused'] as const)('A %s não captura a assistência selecionada de B', async state => {
+describe('operation follows the identity chosen by the canonical router', () => {
+  it.each(['assisted', 'paused'] as const)('A %s does not capture B\'s selected assistance', async state => {
     const a = agent('A', state === 'assisted' ? 'assisted' : 'automatic', state === 'paused');
     const b = agent('B', 'assisted');
     const pool = setup(a, b, true);
@@ -108,10 +108,10 @@ describe('operação segue a identidade escolhida pelo router canônico', () => 
     expect(mocks.operation).not.toHaveBeenCalled();
   });
 
-  it.each(['assisted', 'paused'] as const)('A %s não barra B automático e o core não resolve de novo', async state => {
+  it.each(['assisted', 'paused'] as const)('%s does not stop automatic B and the core does not resolve it again', async state => {
     const b = agent('B', 'automatic');
     const pool = setup(agent('A', state === 'assisted' ? 'assisted' : 'automatic', state === 'paused'), b, false);
-    // Stop at the operational boundary, after selection in the real core and before external effects.
+
     const reached = new Error('selected operation reached');
     mocks.operation.mockImplementationOnce(() => { throw reached; });
     await expect(createInboundTurnHandler(deps)(job as never, pool as never, { workerId: 'worker' })).rejects.toBe(reached);
@@ -123,7 +123,7 @@ describe('operação segue a identidade escolhida pelo router canônico', () => 
     expect(mocks.draft).not.toHaveBeenCalled();
   });
 
-  it('pausa do próprio B selecionado impede o turno, mesmo que A esteja automático', async () => {
+  it('pause of the selected B prevents the shift, even if A is automatic', async () => {
     const pool = setup(agent('A', 'automatic'), agent('B', 'automatic', true), false);
     await createInboundTurnHandler(deps)(job as never, pool as never, { workerId: 'worker' });
     expect(mocks.classify).toHaveBeenCalledOnce();
@@ -132,20 +132,20 @@ describe('operação segue a identidade escolhida pelo router canônico', () => 
   });
 });
 
-describe('o Jev do turno chega ao roteador', () => {
-  it('as dependências do Jev do handler (chave e fetch) são as que o roteador usa — e ele vê só a mensagem', async () => {
+describe('Jev from shift arrives at the router', () => {
+  it('Jev\'s dependencies on the handler (key and fetch) are what the router uses — and it only sees the message', async () => {
     const pool = setup(agent('A', 'automatic'), agent('B', 'automatic', true), false);
     const jev = { buscarChave: async () => 'tsk_x' };
     await createInboundTurnHandler({ ...deps, jev } as InboundTurnDeps)(job as never, pool as never, { workerId: 'worker' });
     expect(mocks.jev).toHaveBeenCalledOnce();
-    const [, entrada, depsDoJev] = mocks.jev.mock.calls[0]! as unknown as [unknown, { mensagem: string }, unknown];
-    expect(depsDoJev).toBe(jev);
-    expect(entrada.mensagem).toBe('Agora preciso de suporte técnico');
+    const [, entry, depsOfJev] = mocks.jev.mock.calls[0]! as unknown as [unknown, { mensagem: string }, unknown];
+    expect(depsOfJev).toBe(jev);
+    expect(entry.mensagem).toBe('Agora preciso de suporte técnico');
   });
 });
 
-describe('as travas vêm antes de escolher o agente', () => {
-  it.each(['assisted', 'automatic'] as const)('lead em handoff (%s): nem a IA de sempre nem o Jev são perguntados', async modo => {
+describe('the locks come before choosing the agent', () => {
+  it.each(['assisted', 'automatic'] as const)('lead in handoff (%s): neither the usual AI nor Jev are asked', async modo => {
     mocks.handoff.mockResolvedValue(true);
     const pool = setup(agent('A', 'automatic'), agent('B', modo), false);
     await createInboundTurnHandler(deps)(job as never, pool as never, { workerId: 'worker' });
@@ -155,9 +155,9 @@ describe('as travas vêm antes de escolher o agente', () => {
   });
 
   it.each(['fora_da_lista_de_teste', 'force_human', 'conversa_de_humano'])(
-    'conversa não elegível (%s), com agente assistido: o Jev não é perguntado',
-    async motivo => {
-      mocks.elegibilidade.mockResolvedValue({ permite: false, motivo });
+    'ineligible conversation (%s), with assisted agent: Jev is not asked',
+    async reason => {
+      mocks.elegibilidade.mockResolvedValue({ permite: false, motivo: reason });
       const pool = setup(agent('A', 'automatic'), agent('B', 'assisted'), false);
       await createInboundTurnHandler(deps)(job as never, pool as never, { workerId: 'worker' });
       expect(mocks.jev).not.toHaveBeenCalled();
@@ -165,8 +165,8 @@ describe('as travas vêm antes de escolher o agente', () => {
     },
   );
 
-  // Controle: sem este caso, um `return` cedo demais deixaria os de cima verdes por ausência.
-  it('conversa liberada: o Jev é perguntado e o rascunho sai', async () => {
+
+  it('conversation released: Jev is asked and the draft comes out', async () => {
     mocks.elegibilidade.mockResolvedValue({ permite: true, motivo: 'gate_aberto' });
     const pool = setup(agent('A', 'automatic'), agent('B', 'assisted'), false);
     await createInboundTurnHandler(deps)(job as never, pool as never, { workerId: 'worker' });

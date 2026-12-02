@@ -22,8 +22,8 @@ const messageRow: Record<string, unknown> = {
 
 const conversationRow = { is_group: false };
 let conversationReadError: { message: string } | null = null;
-/** `true` = o adapter do canal não sabe baixar mídia de entrada. */
-let canalSemMidia = false;
+
+let channelWithoutMedia = false;
 
 vi.mock("@/lib/logger", () => ({
   logger: { warn: (...a: unknown[]) => loggerWarnMock(...a), error: vi.fn(), info: vi.fn() },
@@ -31,9 +31,9 @@ vi.mock("@/lib/logger", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       select: () => {
-        if (tabela === "conversations") {
+        if (table === "conversations") {
           return {
             eq: () => ({
               eq: () => ({
@@ -45,20 +45,20 @@ vi.mock("@/lib/supabase/admin", () => ({
             }),
           };
         }
-        const linha = tabela === "channel_sessions" ? sessionRow : messageRow;
-        const resolvido = { maybeSingle: async () => ({ data: linha, error: null }) };
+        const row = table === "channel_sessions" ? sessionRow : messageRow;
+        const resolvido = { maybeSingle: async () => ({ data: row, error: null }) };
         return { eq: () => ({ ...resolvido, eq: () => resolvido }) };
       },
       update: (patch: Record<string, unknown>) => {
         updateEqMock(patch);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const cadeia: any = {
-          eq: () => cadeia,
-          filter: () => cadeia,
-          select: () => cadeia,
+        const chain: any = {
+          eq: () => chain,
+          filter: () => chain,
+          select: () => chain,
           then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [{ id: "msg1" }], error: null }).then(ok),
         };
-        return cadeia;
+        return chain;
       },
     }),
     storage: { from: () => ({ upload: uploadMock }) },
@@ -82,7 +82,7 @@ vi.mock("@/lib/channels", async (importOriginal) => {
   return {
     ...original,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    getAdapter: ((p: any) => (canalSemMidia ? {} : original.getAdapter(p))) as typeof original.getAdapter,
+    getAdapter: ((p: any) => (channelWithoutMedia ? {} : original.getAdapter(p))) as typeof original.getAdapter,
   };
 });
 
@@ -103,14 +103,14 @@ function eventRow(attempts = 0) {
   };
 }
 
-/** A última gravação que o worker fez em `messages`. */
-function ultimaGravacao(): Record<string, unknown> {
-  const chamada = updateEqMock.mock.calls.at(-1);
-  expect(chamada, "o worker não gravou nada em `messages`").toBeDefined();
-  return chamada![0] as Record<string, unknown>;
+
+function lastRecording(): Record<string, unknown> {
+  const call = updateEqMock.mock.calls.at(-1);
+  expect(call, "o worker não gravou nada em `messages`").toBeDefined();
+  return call![0] as Record<string, unknown>;
 }
 
-describe("media_derived_status nunca fica nulo quando ninguém mais vai tentar (#2171)", () => {
+describe("media_derived_status is never null when no one else will try (#2171)", () => {
   beforeEach(() => {
     uploadMock.mockReset().mockResolvedValue({ error: null });
     updateEqMock.mockReset();
@@ -120,75 +120,75 @@ describe("media_derived_status nunca fica nulo quando ninguém mais vai tentar (
     messageRow.metadata = { raw_type: "audio" };
     conversationRow.is_group = false;
     conversationReadError = null;
-    canalSemMidia = false;
+    channelWithoutMedia = false;
     vi.mocked(fetchWahaMedia).mockReset().mockResolvedValue({
       buffer: Buffer.from([1, 2, 3]),
       mime: "audio/ogg",
     });
   });
 
-  it("download que falha na ÚLTIMA tentativa grava failed COM motivo, não nulo", async () => {
+  it("download that fails on the LAST attempt writes failed WITH reason, not null", async () => {
     vi.mocked(fetchWahaMedia).mockRejectedValue(new Error("waha_media_503"));
 
     const r = await persistMessageMedia(eventRow(4));
 
     expect(r.status).toBe("error");
-    const gravado = ultimaGravacao();
-    expect(gravado.media_derived_status, "a linha ficaria nula para sempre").toBe("failed");
-    const metadata = gravado.metadata as Record<string, unknown>;
+    const recorded = lastRecording();
+    expect(recorded.media_derived_status, "a linha ficaria nula para sempre").toBe("failed");
+    const metadata = recorded.metadata as Record<string, unknown>;
     expect(String(metadata.media_derived_motivo ?? ""), "faltou o motivo do failed").toMatch(/waha_media_503/);
   });
 
-  it("upload que falha na ÚLTIMA tentativa também grava failed com motivo", async () => {
+  it("upload that fails on the LAST attempt also records failed with reason", async () => {
     uploadMock.mockResolvedValue({ error: { message: "bucket unreachable" } });
 
     await persistMessageMedia(eventRow(4));
 
-    const gravado = ultimaGravacao();
-    expect(gravado.media_derived_status).toBe("failed");
-    const metadata = gravado.metadata as Record<string, unknown>;
+    const recorded = lastRecording();
+    expect(recorded.media_derived_status).toBe("failed");
+    const metadata = recorded.metadata as Record<string, unknown>;
     expect(String(metadata.media_derived_motivo ?? "")).toMatch(/bucket unreachable/);
   });
 
-  it("emit da derivação que falha grava failed com motivo (a derivação nunca vai ser pedida)", async () => {
+  it("emit of the failed derivation records failure with reason (the derivation will never be requested)", async () => {
     rpcMock.mockResolvedValue({ error: { message: "emit recusado" } });
 
     const r = await persistMessageMedia(eventRow());
 
     expect(r.status).toBe("ok");
-    const gravado = ultimaGravacao();
-    expect(gravado.media_derived_status, "o evento nunca saiu: ninguém vai derivar").toBe("failed");
-    const metadata = gravado.metadata as Record<string, unknown>;
+    const recorded = lastRecording();
+    expect(recorded.media_derived_status, "o evento nunca saiu: ninguém vai derivar").toBe("failed");
+    const metadata = recorded.metadata as Record<string, unknown>;
     expect(String(metadata.media_derived_motivo ?? "")).toMatch(/emit recusado/);
-    // E a mídia segue persistida — só a derivação é que não vai acontecer.
+
     expect(metadata.media_status).toBe("stored");
   });
 
-  it("leitura de is_group que falha grava failed com motivo (a derivação fica de fora)", async () => {
+  it("reading of is_group that fails writes failed with reason (the derivation is left out)", async () => {
     conversationReadError = { message: "conexão recusada" };
 
     await persistMessageMedia(eventRow());
 
-    const gravado = ultimaGravacao();
-    expect(gravado.media_derived_status).toBe("failed");
-    const metadata = gravado.metadata as Record<string, unknown>;
+    const recorded = lastRecording();
+    expect(recorded.media_derived_status).toBe("failed");
+    const metadata = recorded.metadata as Record<string, unknown>;
     expect(String(metadata.media_derived_motivo ?? "")).toMatch(/conexão recusada/);
     expect(metadata.media_status).toBe("stored");
   });
 
-  it("canal que não sabe baixar mídia de entrada grava skipped com motivo (nada mais vai ser tentado)", async () => {
-    canalSemMidia = true;
+  it("channel that doesn't know how to download input media records skipped for a reason (nothing else will be tried)", async () => {
+    channelWithoutMedia = true;
 
     const r = await persistMessageMedia(eventRow());
 
     expect(r.status).toBe("skipped");
-    const gravado = ultimaGravacao();
-    expect(gravado.media_derived_status, "sem a marca a linha ficaria nula para sempre").toBe("skipped");
-    const metadata = gravado.metadata as Record<string, unknown>;
+    const recorded = lastRecording();
+    expect(recorded.media_derived_status, "sem a marca a linha ficaria nula para sempre").toBe("skipped");
+    const metadata = recorded.metadata as Record<string, unknown>;
     expect(String(metadata.media_derived_motivo ?? "")).toMatch(/incoming media download|media/);
   });
 
-  it("controle: tentativa que AINDA vai tentar de novo continua nula (nada é decidido cedo demais)", async () => {
+  it("control: attempt that will STILL try again remains null (nothing is decided too soon)", async () => {
     vi.mocked(fetchWahaMedia).mockRejectedValue(new Error("waha_media_503"));
 
     const r = await persistMessageMedia(eventRow(1));

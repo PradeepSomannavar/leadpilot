@@ -1,44 +1,44 @@
-# 1274 — SABOTAGEM PREVISTA, escrita ANTES do fix
+# 1274 — PREDICTED SABOTAGE, written BEFORE the fix
 
-Escopo: filtro por VÁRIAS etiquetas (E/OU) nas três listas (Inbox, Funil, Contatos),
-com `?tag=` singular preservado.
+Escopo: filter by MULTIPLE tags (AND/OR) in the three lists (Inbox, pipeline, Contacts),
+with singular `?tag=` preserved.
 
-Data da escrita: **antes** de qualquer linha do fix. Regra do time: uma previsão escrita
-depois do verde é racionalização, não prova.
+Date written: **before** any line of the fix. Team Rule: A Written Prediction
+after green is rationalization, not proof.
 
-## As seis sabotagens, e o que CADA uma tem de reprovar
+## The six sabotages, and what EACH one has to disapprove of
 
-| # | Sabotagem | Teste que tem de ficar VERMELHO | Por que este teste é o certo |
+| # | Sabotage | Test that has to turn RED | Why this test is the right one |
 |---|---|---|---|
-| S1 | Apagar o ramo `modo === "ou"` e deixar o E cair no caminho de OU (bug de copy-paste) | `tests/unit/filtro-multi-etiqueta.test.ts` → caso "OU com duas etiquetas" | E e OU com DUAS etiquetas produzem o MESMO `or=(tags.cs.{a},tags_do_contato.cs.{a},…)` byte a byte quando o ramo se perde. A diferença só aparece no OPERADOR (`ov` vs `cs`) e no TERMO ÚNICO da disjunção. Só um teste que compara as DUAS formas byte a byte pega. |
-| S2 | Trocar `tags.cs.{a,b},tags_do_contato.cs.{a,b}` por `tags.cs.{a},tags.cs.{b},tags_do_contato…` no modo E | mesmo arquivo → caso "E com duas etiquetas" | O `cs` de um valor só cada é OU; "vip E orçamento" viraria "vip OU orçamento" e a lista cresceria. O teste afirma o LITERAL do array com as duas etiquetas em cada caixa. |
-| S3 | Deletar a linha `modo` do `_handler.ts` (`aplicarMarcadores(query, q.tag, q.modo)`) | `tests/unit/filtro-multi-etiqueta.test.ts` → caso "o handler aplica o modo que veio da URL" | `modo` tem Default (`"e"`), então TypeScript NÃO reclama de omitir: a assinatura continua válida e a UI escolher "OU" simplesmente filtraria por E, sem erro. Só um teste que passa `modo: "ou"` ao handler e compara o `or=` emitido pega. |
-| S4 | Voltar o schema a `tag: conversationTagSchema.optional()` (sem `string[]`) | mesmo arquivo → caso "o schema aceita `?tag=vip&tag=orçamento`" | Com o schema singular, `getAll` devolve array e o `safeParse` RECUSA com 422: a tela de multi-seletor ficaria vermelha na cara do operador. O teste passa o array ao schema e afirma que passa. |
-| S5 | Trocar a compatibilidade do `?tag=` singular: fazer o caminho de TAMANHO 1 passar pelo plural e produzir `cs.{vip}` por outro caminho | mesmo arquivo → caso "`?tag=vip` continua byte a byte o `or=` de antes" + `tests/unit/inbox-filtro-de-tag-le-as-duas-caixas.test.ts` (já existente) | O singularity é o CONTRATO de hoje (link salvo, aba aberta, chamada de API). A regressão é silenciosa: a lista volta quase toda, porque `cs.{vip}` e `ov.{vip}` casam a mesma conversa — o sintoma é "o filtro parou de filtrar", e nenhum teste de contagem nota. O teste afirma IGUALDADE BYTE A BYTE com a forma singular de sempre. |
-| S6 | No Funil, deixar `applyFilters` casando `cardTemMarcadores` com a lista INTEIRA em vez do modo (ou seja, ignorar `tagMode`) | `tests/unit/filtro-multi-etiqueta.test.ts` → caso "funil: E e OU dão listas diferentes" + `tests/unit/funil-filtro-de-tag-le-as-duas-caixas.test.ts` (existente) | O funil filtra no CLIENTE, sem erro e sem 422: a diferença entre E e OU é só o TAMANHO da lista, e ninguém lê o sintoma. Comparar as duas listas com o MESMO conjunto de leads é o que torna isso vermelho. |
+| S1 | Delete the branch `modo === "ou"` and let the E fall into the OR path (copy-paste bug) | `tests/unit/filtro-multi-etiqueta.test.ts` → case "OR with two labels" | AND and OR with TWO labels produce the SAME `or=(tags.cs.{a},tags_do_contato.cs.{a},…)` byte for byte when the branch is lost. The difference only appears in the OPERATOR (`ov` vs `cs`) and in the SINGLE TERM of the disjunction. Only a test that compares the TWO forms byte by byte takes. |
+| S2 | Swap `tags.cs.{a,b},tags_do_contato.cs.{a,b}` for `tags.cs.{a},tags.cs.{b},tags_do_contato…` in E mode | same file → case "E with two labels" | The `cs` of just one value each is OR; "vip AND budget" would become "vip OR budget" and the list would grow. The test asserts the LITERAL of the array with the two labels in each box. |
+| S3 | Delete line `modo` from `_handler.ts` (`aplicarMarcadores(query, q.tag, q.modo)`) | `tests/unit/filtro-multi-etiqueta.test.ts` → case "the handler applies the mode that came from the URL" | `modo` has Default (`"e"`), so TypeScript DOES NOT complain about omitting: the signature remains valid and the UI choosing "OR" would simply filter by AND, without error. Only a test that passes `modo: "ou"` to the handler and compares the `or=` issued will work. |
+| S4 | Return the schema to `tag: conversationTagSchema.optional()` (without `string[]`) | same file → case "the schema accepts `?tag=vip&tag=orçamento`" | With the singular scheme, `getAll` returns array and `safeParse` REFUSES with 422: the multi-selector screen would be red in the operator's face. The test passes the array to the schema and claims that it passes. |
+| S5 | Change the compatibility of singular `?tag=`: make the path of SIZE 1 pass through the plural and produce `cs.{vip}` by another path | same file → case "`?tag=vip` continues byte by byte the `or=` from before" + `tests/unit/inbox-filtro-de-tag-le-as-duas-caixas.test.ts` (already existing) | Singularity is today's CONTRACT (link saved, tab open, API call). The regression is silent: the list almost comes back, because `cs.{vip}` and `ov.{vip}` match the same conversation — the symptom is "the filter stopped filtering", and no count test notices. The test asserts BYTE-BYTE EQUALITY with the usual singular form. |
+| S6 | In the pipeline, leave `applyFilters` matching `cardTemMarcadores` with the ENTIRE list instead of the mode (i.e. ignore `tagMode`) | `tests/unit/filtro-multi-etiqueta.test.ts` → case "pipeline: AND and OR give different lists" + `tests/unit/funil-filtro-de-tag-le-as-duas-caixas.test.ts` (existing) | The pipeline filters on the CLIENT, without error and without 422: the difference between AND and OR is just the SIZE of the list, and no one reads the symptom. Comparing the two lists with the SAME set of leads is what makes this red. |
 
-## O que NÃO é sabotagem (e por quê não entra na lista)
+## What is NOT sabotage (and why it doesn't make the list)
 
-- **Migration nova.** A #1274 não pede coluna: o filtro é sobre `conversations.tags` (0033) e
-  o campo calculado `tags_do_contato` (0323), que já aceitam "contém todos" e "sobrepõe".
-  Uma migration aqui seria mudança de schema sem pedido — proibido pelo escopo desta fatia.
-- **Mixing de caixas** ("vip na conversa E orçamento no contato"). A issue registra isso
-  como decisão de produto pendente, e é a razão de o E ser "mesma caixa". Sabotar isso
-  seria implementar o que a issue NÃO pediu.
-- **Teto de 20 etiquetas.** Acima de 20 nenhum marcador escrito hoje seria filtrável
-  (é o mesmo teto de `conversationTagsSchema`), então o limite não tira nada de quem filtra.
+- **New migration.** #1274 does not ask for a column: the filter is on `conversations.tags` (0033) and
+the calculated field `tags_do_contato` (0323), which already accepts "contains all" and "overlaps".
+A migration here would be an unordered schema change — prohibited by the scope of this slice.
+- **Box mixing** ("VIP in conversation AND quote in contact"). The issue records this
+as a pending product decision, and is the reason the E is "same box". Sabotage it
+it would be implementing what the issue did NOT ask for.
+- **Ceiling of 20 tags.** Above 20 no tags written today would be filterable
+(it's the same ceiling as `conversationTagsSchema`), so the limit doesn't take anything away from whoever filters.
 
-## Como cada uma é executada
+## How each is performed
 
-Cada sabotagem é uma troca EXATA de texto num arquivo de produção, aplicada por um
-script que (1) falha em voz alta se o texto velho não existir mais, (2) copia o
-arquivo antes, (3) roda a suíte-alvo por `dk-heavy.sh`, (4) restaura o arquivo da
-cópia. O script roda UMA vez só, com as seis sabotagens em sequência, e no fim
-roda a suíte de novo: o `rc=0` final é a prova de que nenhum arquivo ficou
-sabotado. Sem o medido, a tabela acima é apenas uma intenção — e uma intenção não
-é prova de cobertura.
+Each sabotage is an EXACT change of text in a production file, applied by a
+script that (1) fails out loud if the old text no longer exists, (2) copies the
+file before, (3) run the target suite by `dk-heavy.sh`, (4) restore the file from
+copy. The script runs ONLY once, with the six sabotages in sequence, and at the end
+run the suite again: the final `rc=0` is proof that no files were left
+sabotaged. Without the measurement, the table above is just an intention — and an intention not
+it is proof of coverage.
 
-Comando (sempre fora do terminal do gateway):
+Command (always outside the gateway terminal):
 
 ```
 export PATH=/root/.hermes/node/bin:$PATH
@@ -47,48 +47,48 @@ export PATH=/root/.hermes/node/bin:$PATH
 /root/workspace/bin/dk-heavy.sh --wait onda4-1274-sab2 280
 ```
 
-Suíte-alvo de cada sabotagem: `tests/unit/filtro-multi-etiqueta.test.ts` +
+Target suite for each sabotage: `tests/unit/filtro-multi-etiqueta.test.ts` +
 `tests/unit/funil-filtro-de-tag-le-as-duas-caixas.test.ts`.
 
 ## RESULTADO MEDIDO (2026-09-28, rc lido do `/tmp/dk-onda4-1274-sab2.log`)
 
-**BASE sem sabotagem: rc=0. APÓS restaurar as seis: rc=0.** As seis sabotagens:
-rc=1 VERMELHO, e em todas o teste MIRADO foi o que quebrou.
+**BASE without sabotage: rc=0. AFTER restoring the six: rc=0.** The six sabotages:
+rc=1 RED, and in all the MIRADO tests it was the one that broke.
 
-| # | rc | O teste mirado quebrou | Outros testes que também ficaram vermelhos |
+| # | rc | The targeted test broke | Other tests that also turned red |
 |---|---|---|---|
-| S1 | 1 (VERMELHO) | SIM — `E com DUAS etiquetas: \`cs\` com a LISTA nas DUAS caixas` | `E e OU com as MESMAS etiquetas só diferem no OPERADOR`; `conversas, modo E: um \`or=\` só, com \`cs\` e as DUAS etiquetas num literal` (6 no total) |
-| S2 | 1 (VERMELHO) | SIM — `E com DUAS etiquetas` | 12 testes, incluindo `conversas, modo E` e `conversas, modo OU` |
-| S3 | 1 (VERMELHO) | SIM — `conversas, modo OU: o MESMO literal com o operador \`ov\`` | só ele (2 contagens do mesmo caso) |
-| S4 | 1 (VERMELHO) | SIM — `a repetição na URL vira LISTA no schema` | `\`?tag=vip\` (um só) continua sendo ACEITO`; `o marcador é normalizado item a item`; `\`modo\` fora dos dois é RECUSADO (422)`; `CONTROLE: mais etiquetas que o teto é recusado` (10 no total) |
-| S5 | 1 (VERMELHO) | SIM — `UMA etiqueta pelo caminho plural é IDÊNTICA ao caminho singular` | `conversas, uma etiqueta só: continua o \`or=\` singular de sempre` (4 no total) |
-| S6 | 1 (VERMELHO) | SIM — `OU devolve quem tem QUALQUER uma — e a lista CRESCE` | `CONTROLE: a diferença entre E e OU é o TAMANHO`; **`E do funil NÃO aceita mistura de caixas`** (6 no total) |
+| S1 | 1 (RED) | YES — `E com DUAS etiquetas: \`cs\` com a LISTA nas DUAS caixas` | `E e OU com as MESMAS etiquetas só diferem no OPERADOR`; `conversas, modo E: um \`or=\` só, com \`cs\` e as DUAS etiquetas num literal` (6 in total) |
+| S2 | 1 (RED) | YES — `E com DUAS etiquetas` | 12 tests including `conversas, modo E` and `conversas, modo OU` |
+| S3 | 1 (RED) | YES — `conversas, modo OU: o MESMO literal com o operador \`ov\`` | just him (2 counts of the same case) |
+| S4 | 1 (RED) | YES — `a repetição na URL vira LISTA no schema` | `\`?tag=vip\` (um só) continua sendo ACEITO`; `o marcador é normalizado item a item`; `\`mode\` fora dos dois é RECUSADO (422)`; `CONTROLE: mais etiquetas que o teto é recusado` (10 in total) |
+| S5 | 1 (RED) | YES — `UMA etiqueta pelo caminho plural é IDÊNTICA ao caminho singular` | `conversas, uma etiqueta só: continua o \`or=\` singular de sempre` (4 in total) |
+| S6 | 1 (RED) | YES — `OU devolve quem tem QUALQUER uma — e a lista CRESCE` | `CONTROLE: a diferença entre E e OU é o TAMANHO`; **`E do funil NÃO aceita mistura de caixas`** (6 in total) |
 
-### Duas correções sobre o que estava previsto acima (a previsão é de antes do fix)
+### Two corrections to what was predicted above (the prediction is from before the fix)
 
-1. **S3 — o caso previsto não existe.** A tabela previa o caso "o handler aplica o
-   modo que veio da URL"; ele nunca foi escrito com esse nome. O caso que cumpre a
-   mesma função é `conversas, modo OU: o MESMO literal com o operador \`ov\``, do
-   bloco novo do handler, e foi ele que quebrou.
-2. **S5 — a sabotagem como estava escrita é um APAGÃO, não uma troca.** Fazer o
-   caminho de tamanho 1 passar pelo plural NÃO muda o byte: `listaDeValoresParaOr(["vip"])`
-   produz exatamente `arrayDeUmValorParaOr("vip")`, porque a lista de um é o
-   literal de um item. Trocar só o caminho deixaria o teste verde — e um teste
-   verde sob sabotagem não é prova. A sabotagem EXECUTADA muda o OPERADOR da forma
-   singular (`cs` → `ov` no predicado do marcador), que é a mesma classe de
-   regressão (o `?tag=vip` deixa de ser o de sempre) e sim é detectável: o caso
-   byte a byte e o caso do handler ficaram vermelhos.
-   **Corolário para quem vier depois:** a delegação de tamanho 1 para a função
-   singular é redundante por construção — quem a remover não é pegue por este
-   arquivo, e sim pelo operador. O que segura o contrato é a comparação byte a
-   byte com a função singular, não o desvio de caminho.
+1. **S3 — the predicted case does not exist.** The table predicted the case "the handler applies the
+way that came from the URL"; it was never written with that name. The case that fulfills the
+same function is `conversas, modo OU: o MESMO literal com o operador \`ov\``, from
+new handler block, and it was the one that broke.
+2. **S5 — sabotage as written is a BLACKOUT, not an exchange.** Do the
+path of length 1 passing through the plural does NOT change the byte: `listaDeValoresParaOr(["vip"])`
+produces exactly `arrayDeUmValorParaOr("vip")`, because the list of one is the
+literal of an item. Changing just the path would leave the test green — and a
+green under sabotage is not proof. EXECUTED sabotage changes the OPERATOR in the
+singular (`cs` → `ov` in the marker predicate), which is the same class of
+regression (the `?tag=vip` is no longer the same as usual) but is detectable: the case
+byte by byte and the handler case turned red.
+**Corollary for those who come later:** delegation of size 1 for the function
+singular is redundant by construction — whoever removes it is not caught by this
+file, but by the operator. What holds the contract is the byte-by-byte comparison
+byte with the singular function, not the path offset.
 
-### Um achado que a sabotagem S6 revelou (e que o fix já tinha corrigido)
+### A finding that the S6 sabotage revealed (and that the fix had already corrected)
 
-Quando o `passaMarcador` do funil foi sabotado para `every` sobre a união das três
-caixas, ficaram vermelhos NÃO só os casos de E/OU, mas também
-`E do funil NÃO aceita mistura de caixas`. É esse o caso: a primeira versão desta
-fatia (escrita antes desta medição) fazia exatamente aquele `every` — aceitava
-"vip na conversa E orçamento no negócio", que o servidor recusa. O teste que
-cobriu a mistura de caixas é o que transformou um defeito silencioso (duas telas
-com respostas diferentes para o mesmo filtro) em vermelho.
+When the `passaMarcador` of the pipeline was sabotaged to `every` about the union of the three
+boxes, NOT only the AND/OR cases turned red, but also
+`E do funil NÃO aceita mistura de caixas`. This is the case: the first version of this
+slice (written before this measurement) did exactly that `every` — accepted
+"VIP in conversation AND budget in business", which the server refuses. The test that
+covered the mix of boxes is what turned a silent defect (two screens
+with different responses for the same filter) in red.

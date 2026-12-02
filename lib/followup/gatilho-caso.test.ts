@@ -14,28 +14,28 @@ import {
 const ORG = "11111111-1111-1111-1111-111111111111";
 const POINTER = "22222222-2222-2222-2222-222222222222";
 const AGENT = "33333333-3333-3333-3333-333333333333";
-const CONVERSA = "44444444-4444-4444-4444-444444444444";
-const CONTATO = "55555555-5555-5555-5555-555555555555";
-const CASO = "66666666-6666-6666-6666-666666666666";
+const CONVERSATION = "44444444-4444-4444-4444-444444444444";
+const CONTACT = "55555555-5555-5555-5555-555555555555";
+const CASE = "66666666-6666-6666-6666-666666666666";
 const VERSION = "99999999-9999-9999-9999-999999999999";
 const ENROLLMENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-// #3852 — dois números, um agente em cada. O agente do número A tem o MENOR
-// uuid de propósito: é ele que a regra antiga escolhia para os dois.
-const NUMERO_A = "aaaa1111-0000-4000-8000-00000000000a";
-const NUMERO_B = "bbbb2222-0000-4000-8000-00000000000b";
-const AGENTE_DO_A = "1a000000-0000-4000-8000-00000000000a";
-const AGENTE_DO_B = "2b000000-0000-4000-8000-00000000000b";
 
-const AGORA = new Date("2026-08-11T12:00:00.000Z");
 
-interface Registro {
+const NUMBER_A = "aaaa1111-0000-4000-8000-00000000000a";
+const NUMBER_B = "bbbb2222-0000-4000-8000-00000000000b";
+const AGENT_OF_A = "1a000000-0000-4000-8000-00000000000a";
+const AGENT_OF_B = "2b000000-0000-4000-8000-00000000000b";
+
+const NOW = new Date("2026-08-11T12:00:00.000Z");
+
+interface RecordRow {
   contatoConsultado: number;
   enrollments: Array<Record<string, unknown>>;
   eventos: Array<{ event_type: string; payload: Record<string, unknown>; idempotency_key: string }>;
   cancelados: string[];
 }
 
-function registro(): Registro {
+function record(): RecordRow {
   return { contatoConsultado: 0, enrollments: [], eventos: [], cancelados: [] };
 }
 
@@ -48,9 +48,9 @@ function fakeDb(opts: {
   stale?: boolean;
   vivos?: Array<{ id: string; current_node_id: string | null }>;
   cancelaFalha?: boolean;
-  /** Número da conversa do caso (#3852); ausente = desconhecido (default de sempre). */
+
   canal?: string | null;
-  reg: Registro;
+  reg: RecordRow;
 }): GatilhoCasoDb {
   return {
     async carregaPointersDeCaso() {
@@ -58,7 +58,7 @@ function fakeDb(opts: {
     },
     async carregaContatoDaConversa() {
       opts.reg.contatoConsultado++;
-      return opts.contato === undefined ? CONTATO : opts.contato;
+      return opts.contato === undefined ? CONTACT : opts.contato;
     },
     async carregaCanalDaConversa() {
       return opts.canal ?? null;
@@ -73,11 +73,11 @@ function fakeDb(opts: {
       opts.reg.enrollments.push(input as unknown as Record<string, unknown>);
       return { inserted: true, id: ENROLLMENT };
     },
-    async insereEventoDoEnrollment(evento) {
+    async insereEventoDoEnrollment(event) {
       opts.reg.eventos.push({
-        event_type: evento.event_type,
-        payload: evento.payload,
-        idempotency_key: evento.idempotency_key,
+        event_type: event.event_type,
+        payload: event.payload,
+        idempotency_key: event.idempotency_key,
       });
     },
     async carregaVivosDoCaso() {
@@ -91,183 +91,183 @@ function fakeDb(opts: {
   };
 }
 
-function fakeGate(agentes: EnabledFollowupAgent[]): FollowupGateDb {
+function fakeGate(agents: EnabledFollowupAgent[]): FollowupGateDb {
   return {
     async loadEnabledPublishedFollowupAgents() {
-      return agentes;
+      return agents;
     },
   };
 }
 
-const AGENTE_PUBLICADO: EnabledFollowupAgent = { agentId: AGENT, pointerIds: [POINTER] };
+const AGENT_PUBLISHED: EnabledFollowupAgent = { agentId: AGENT, pointerIds: [POINTER] };
 
-function evento(over: Partial<EventRow> = {}): EventRow {
+function eventLocal(over: Partial<EventRow> = {}): EventRow {
   return {
     id: "e0000000-0000-4000-8000-000000000001",
     organization_id: ORG,
     event_type: EVENTO_CASO_ABERTO,
     entity_kind: "agent_case",
-    entity_id: CASO,
+    entity_id: CASE,
     payload: {
-      case_id: CASO,
-      conversation_id: CONVERSA,
-      contact_id: CONTATO,
+      case_id: CASE,
+      conversation_id: CONVERSATION,
+      contact_id: CONTACT,
       source: "agent",
       status: "awaiting_human",
     },
     metadata: {},
     consumed_by: [],
     attempts: 0,
-    created_at: AGORA.toISOString(),
+    created_at: NOW.toISOString(),
     ...over,
   };
 }
 
-function deps(db: GatilhoCasoDb, gate = fakeGate([AGENTE_PUBLICADO])) {
-  return { db, gateDb: gate, clock: () => AGORA };
+function deps(db: GatilhoCasoDb, gate = fakeGate([AGENT_PUBLISHED])) {
+  return { db, gateDb: gate, clock: () => NOW };
 }
 
-describe("gatilho de caso — abertura", () => {
-  it("enrolla e grava a proveniência com o caso e a conversa", async () => {
-    const reg = registro();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), evento());
+describe("case trigger — opening", () => {
+  it("enrolls and records case/conversation provenance", async () => {
+    const reg = record();
+    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), eventLocal());
 
     expect(s.enrolled).toBe(1);
     expect(s.matched).toBe(true);
 
     expect(reg.enrollments[0]).toMatchObject({
-      conversation_id: CONVERSA,
-      contact_id: CONTATO,
+      conversation_id: CONVERSATION,
+      contact_id: CONTACT,
       agent_id: AGENT,
     });
-    // `next_eval_at` não pode ir: o "agora" do processo é FUTURO para o now()
-    // do Postgres e o claim pularia o tick (migration 0147).
+
+
     expect(reg.enrollments[0]).not.toHaveProperty("next_eval_at");
 
     expect(reg.eventos[0]?.event_type).toBe("enrolled_by_case_opened");
-    expect(reg.eventos[0]?.payload).toMatchObject({ case_id: CASO, source: "agent" });
+    expect(reg.eventos[0]?.payload).toMatchObject({ case_id: CASE, source: "agent" });
   });
 
-  it("usa o contato do PAYLOAD e não vai ao banco por ele", async () => {
-    const reg = registro();
-    await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), evento());
+  it("uses PAYLOAD contact without database lookup", async () => {
+    const reg = record();
+    await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), eventLocal());
     expect(reg.contatoConsultado, "o payload do trigger já traz o contato").toBe(0);
   });
 
-  it("cai no banco quando o payload não traz contato", async () => {
-    const reg = registro();
+  it("missing payload contact falls back to database", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeCaso(
       deps(fakeDb({ reg })),
-      evento({ payload: { case_id: CASO, conversation_id: CONVERSA } }),
+      eventLocal({ payload: { case_id: CASE, conversation_id: CONVERSATION } }),
     );
     expect(reg.contatoConsultado).toBe(1);
     expect(s.enrolled).toBe(1);
   });
 
-  it("conversa sem contato é CONTADA, não engolida", async () => {
-    const reg = registro();
+  it("contactless conversations are COUNTED, not swallowed", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeCaso(
       deps(fakeDb({ reg, contato: null })),
-      evento({ payload: { case_id: CASO, conversation_id: CONVERSA } }),
+      eventLocal({ payload: { case_id: CASE, conversation_id: CONVERSATION } }),
     );
     expect(s.sem_contato).toBe(1);
     expect(s.enrolled).toBe(0);
   });
 
-  it("sem agente publicado o gate barra, e o barramento aparece no resumo", async () => {
-    const reg = registro();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg }), fakeGate([])), evento());
+  it("unpublished agents block with summarized rejection", async () => {
+    const reg = record();
+    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg }), fakeGate([])), eventLocal());
     expect(s.pointers_barrados_pelo_gate).toBe(1);
     expect(s.enrolled).toBe(0);
   });
 
-  it("#3852: caso na conversa do número B pina o agente publicado no B, não o do A", async () => {
-    const reg = registro();
+  it("#3852: cases on number B pin B's published agent, not A's", async () => {
+    const reg = record();
     const gate = fakeGate([
-      { agentId: AGENTE_DO_A, pointerIds: [POINTER], channelSessionIds: [NUMERO_A] },
-      { agentId: AGENTE_DO_B, pointerIds: [POINTER], channelSessionIds: [NUMERO_B] },
+      { agentId: AGENT_OF_A, pointerIds: [POINTER], channelSessionIds: [NUMBER_A] },
+      { agentId: AGENT_OF_B, pointerIds: [POINTER], channelSessionIds: [NUMBER_B] },
     ]);
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg, canal: NUMERO_B }), gate), evento());
+    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg, canal: NUMBER_B }), gate), eventLocal());
     expect(s.enrolled).toBe(1);
-    // Sem o canal, o menor uuid (AGENTE_DO_A) escreveria na conversa do número B.
-    expect(reg.enrollments[0]).toMatchObject({ agent_id: AGENTE_DO_B, conversation_id: CONVERSA });
+
+    expect(reg.enrollments[0]).toMatchObject({ agent_id: AGENT_OF_B, conversation_id: CONVERSATION });
   });
 
-  it("#3852: conversa num número sem agente armando o fluxo é BARRADA (não cai no agente do outro)", async () => {
-    const reg = registro();
-    const gate = fakeGate([{ agentId: AGENTE_DO_A, pointerIds: [POINTER], channelSessionIds: [NUMERO_A] }]);
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg, canal: NUMERO_B }), gate), evento());
+  it("#3852: unarmed-number conversations BLOCK instead of borrowing agents", async () => {
+    const reg = record();
+    const gate = fakeGate([{ agentId: AGENT_OF_A, pointerIds: [POINTER], channelSessionIds: [NUMBER_A] }]);
+    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg, canal: NUMBER_B }), gate), eventLocal());
     expect(s.pointers_barrados_pelo_gate).toBe(1);
     expect(reg.enrollments).toHaveLength(0);
   });
 
-  it("sem o canal (adapter que não sabe) o comportamento é o de antes: agente por organização", async () => {
-    const reg = registro();
+  it("channel-unaware adapters retain organization-based selection", async () => {
+    const reg = record();
     const gate = fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]);
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg }), gate), evento());
+    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg }), gate), eventLocal());
     expect(s.enrolled).toBe(1);
     expect(reg.enrollments[0]).toMatchObject({ agent_id: AGENT });
   });
 
-  it("sem agente, grafo só de texto fixo enrolla com agent_id nulo", async () => {
-    const reg = registro();
+  it("agentless fixed-text graphs enroll with null agent_id", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeCaso(
       deps(fakeDb({ reg, pedeAgente: false }), fakeGate([])),
-      evento(),
+      eventLocal(),
     );
     expect(s.enrolled).toBe(1);
     expect(s.pointers_barrados_pelo_gate).toBe(0);
     expect(reg.enrollments[0]).toMatchObject({ agent_id: null });
   });
 
-  it("contato já vivo em outro fluxo vira skip, nunca erro", async () => {
-    const reg = registro();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg, jaVivo: true })), evento());
+  it("contacts already live elsewhere skip without error", async () => {
+    const reg = record();
+    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg, jaVivo: true })), eventLocal());
     expect(s.skipped_existing).toBe(1);
     expect(s.enrolled).toBe(0);
   });
 
-  it("evento sem conversa não é do meu feitio — matched:false", async () => {
-    const reg = registro();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), evento({ payload: { case_id: CASO } }));
+  it("conversationless events return matched:false", async () => {
+    const reg = record();
+    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), eventLocal({ payload: { case_id: CASE } }));
     expect(s.matched).toBe(false);
     expect(s.enrolled).toBe(0);
   });
 });
 
-describe("gatilho de caso — teto de idade", () => {
-  it("evento além do teto é DESCARTADO e contado em vencidos", async () => {
-    const reg = registro();
-    const velho = new Date(AGORA.getTime() - IDADE_MAXIMA_MS - 1_000).toISOString();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), evento({ created_at: velho }));
+describe("case trigger — age cap", () => {
+  it("over-age events are DISCARDED and counted expired", async () => {
+    const reg = record();
+    const old = new Date(NOW.getTime() - IDADE_MAXIMA_MS - 1_000).toISOString();
+    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), eventLocal({ created_at: old }));
 
     expect(s.vencidos, "descartar é decisão, e decisão aparece no resumo").toBe(1);
     expect(s.enrolled).toBe(0);
     expect(reg.enrollments).toHaveLength(0);
   });
 
-  it("evento dentro do teto passa (o limite não é decorativo dos dois lados)", async () => {
-    const reg = registro();
-    const quase = new Date(AGORA.getTime() - IDADE_MAXIMA_MS + 60_000).toISOString();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), evento({ created_at: quase }));
+  it("in-range events pass; age limit is enforced both ways", async () => {
+    const reg = record();
+    const almost = new Date(NOW.getTime() - IDADE_MAXIMA_MS + 60_000).toISOString();
+    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), eventLocal({ created_at: almost }));
     expect(s.enrolled).toBe(1);
     expect(s.vencidos).toBe(0);
   });
 
-  it("SEM created_at o evento passa — falhar aberto na informação", async () => {
-    const reg = registro();
-    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), evento({ created_at: undefined }));
+  it("absent created_at fails open on missing information", async () => {
+    const reg = record();
+    const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), eventLocal({ created_at: undefined }));
     expect(s.enrolled).toBe(1);
     expect(s.vencidos).toBe(0);
   });
 });
 
-describe("gatilho de caso — fechamento", () => {
-  it("cancela o que nasceu do caso e grava por quê", async () => {
-    const reg = registro();
+describe("case trigger — closing", () => {
+  it("cancels case-origin enrollments and records why", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeCaso(
       deps(fakeDb({ reg, vivos: [{ id: ENROLLMENT, current_node_id: "n2" }] })),
-      evento({ event_type: EVENTO_CASO_FECHADO, payload: { case_id: CASO, conversation_id: CONVERSA, status: "resolved" } }),
+      eventLocal({ event_type: EVENTO_CASO_FECHADO, payload: { case_id: CASE, conversation_id: CONVERSATION, status: "resolved" } }),
     );
 
     expect(s.cancelados).toBe(1);
@@ -276,37 +276,37 @@ describe("gatilho de caso — fechamento", () => {
     expect(reg.eventos[0]?.payload).toMatchObject({ status_do_caso: "resolved" });
   });
 
-  it("não cancela nada quando não há follow-up nascido de caso", async () => {
-    const reg = registro();
+  it("no case-origin follow-up means nothing cancels", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeCaso(
       deps(fakeDb({ reg, vivos: [] })),
-      evento({ event_type: EVENTO_CASO_FECHADO, payload: { case_id: CASO, conversation_id: CONVERSA } }),
+      eventLocal({ event_type: EVENTO_CASO_FECHADO, payload: { case_id: CASE, conversation_id: CONVERSATION } }),
     );
     expect(s.cancelados).toBe(0);
     expect(reg.eventos).toHaveLength(0);
   });
 
-  it("perdeu a corrida com o motor: não conta como cancelado nem grava evento", async () => {
-    const reg = registro();
+  it("losing engine races neither counts cancellations nor records events", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeCaso(
       deps(fakeDb({ reg, vivos: [{ id: ENROLLMENT, current_node_id: null }], cancelaFalha: true })),
-      evento({ event_type: EVENTO_CASO_FECHADO, payload: { case_id: CASO, conversation_id: CONVERSA } }),
+      eventLocal({ event_type: EVENTO_CASO_FECHADO, payload: { case_id: CASE, conversation_id: CONVERSATION } }),
     );
     expect(s.cancelados).toBe(0);
     expect(reg.eventos).toHaveLength(0);
   });
 
-  it("o teto de idade NÃO vale para o fechamento", async () => {
-    // Cancelar tarde é melhor que não cancelar: o efeito de um fechamento velho
-    // é PARAR de incomodar alguém, nunca começar.
-    const reg = registro();
-    const velho = new Date(AGORA.getTime() - IDADE_MAXIMA_MS * 48).toISOString();
+  it("age cap does NOT apply to closing", async () => {
+
+
+    const reg = record();
+    const oldLocal = new Date(NOW.getTime() - IDADE_MAXIMA_MS * 48).toISOString();
     const s = await aplicaGatilhoDeCaso(
       deps(fakeDb({ reg, vivos: [{ id: ENROLLMENT, current_node_id: "n2" }] })),
-      evento({
+      eventLocal({
         event_type: EVENTO_CASO_FECHADO,
-        created_at: velho,
-        payload: { case_id: CASO, conversation_id: CONVERSA },
+        created_at: oldLocal,
+        payload: { case_id: CASE, conversation_id: CONVERSATION },
       }),
     );
     expect(s.cancelados).toBe(1);
@@ -315,9 +315,9 @@ describe("gatilho de caso — fechamento", () => {
 });
 
 
-it("origem obsoleta não é contabilizada como enrollment existente", async () => {
-  const reg = registro();
-  const result = await aplicaGatilhoDeCaso(deps(fakeDb({ reg, stale: true })), evento());
+it("stale origins are not counted as existing enrollments", async () => {
+  const reg = record();
+  const result = await aplicaGatilhoDeCaso(deps(fakeDb({ reg, stale: true })), eventLocal());
   expect(result.skipped_stale_origin).toBe(1);
   expect(result.skipped_existing).toBe(0);
   expect(reg.enrollments).toEqual([]);

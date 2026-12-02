@@ -11,23 +11,17 @@ export interface TenantOrganization {
   display_name: string;
   legal_name: string | null;
   cnpj: string | null;
-  // 'onboarding' não existe na check constraint do banco — é estado derivado
-  // (active + onboarded_at null), nunca vem numa linha real.
   status: "active" | "suspended" | "redacted";
   onboarded_at: string | null;
   suspended_at: string | null;
-  // Só significa algo com status='suspended'; nulo vale como administrativa.
   suspended_kind?: TipoDeSuspensao | null;
   created_at: string;
   settings: Record<string, unknown> | null;
-  // Dados cadastrais editáveis (os mesmos de Configurações › Empresa).
   country: string | null;
   timezone: string | null;
   locale: string | null;
   currency: string | null;
   media_retention_days: number | null;
-  // Interruptor da limpeza de mídia (0557). Nulo não vem do banco (not null
-  // default true); o tipo aceita para fixtures que não o declaram.
   media_retention_enforced: boolean | null;
   dpo_email: string | null;
   privacy_policy_url: string | null;

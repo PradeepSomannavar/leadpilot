@@ -1,8 +1,4 @@
 "use client";
-/**
- * A lista de números de teste de UM canal — a mesma rota e a mesma chave de
- * cache do painel de Conexões (`components/connections/ChannelAiAccess.tsx`).
- */
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";

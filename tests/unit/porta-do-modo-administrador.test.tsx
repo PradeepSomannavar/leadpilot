@@ -17,39 +17,39 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   }),
   useAuth: () => ({ signOut }),
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/components/theme/theme-toggle", () => ({ ThemeToggle: () => null }));
 vi.mock("@/components/shell/SeletorDeIdioma", () => ({ SeletorDeIdioma: () => null }));
 
 import { UserMenu } from "@/components/shell/UserMenu";
 
-async function abrirOMenu() {
+async function openMenu() {
   const user = userEvent.setup();
   render(<UserMenu />);
   await user.click(screen.getByRole("button", { name: /User menu/i }));
   return { user, porta: await screen.findByTestId("porta-modo-administrador") };
 }
 
-describe("porta do modo administrador", () => {
+describe("admin mode port", () => {
   beforeEach(() => {
     push.mockClear();
   });
 
-  it("o clique leva ao painel por caminho próprio, sem depender do <Link>", async () => {
-    const { user, porta } = await abrirOMenu();
+  it("the click takes you to the panel in its own way, without depending on the <Link>", async () => {
+    const { user, porta: port } = await openMenu();
 
-    await user.click(porta);
+    await user.click(port);
 
     expect(push).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledWith("/admin");
   });
 
-  it("clique modificado não empurra a aba atual — quem abre aba nova é o href", async () => {
-    const { porta } = await abrirOMenu();
+  it("modified click does not push the current tab — the href is the one who opens a new tab", async () => {
+    const { porta: port } = await openMenu();
 
-    // ⌘/Ctrl+clique: o navegador cumpre o href numa aba nova. Empurrar a aba
-    // atual aqui faria a pessoa perder a tela em que estava.
-    fireEvent.click(porta, { ctrlKey: true });
+
+
+    fireEvent.click(port, { ctrlKey: true });
 
     expect(push).not.toHaveBeenCalled();
   });

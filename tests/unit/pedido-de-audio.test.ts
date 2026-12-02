@@ -7,192 +7,192 @@ import {
 } from "@/lib/agent-engine/agent/pedido-de-audio";
 
 describe("lerPedidoDeAudio", () => {
-  describe("pedido claro de áudio", () => {
-    it("imperativo direto: 'me manda um áudio'", () => {
+  describe("clear audio request", () => {
+    it("direct imperative: 'send me an audio'", () => {
       expect(lerPedidoDeAudio("me manda um áudio")).toBe("audio");
     });
 
-    it("pedido com educação: 'consegue me mandar por áudio?'", () => {
+    it("I asked politely: 'Can you send it to me via audio?'", () => {
       expect(lerPedidoDeAudio("consegue me mandar por áudio?")).toBe("audio");
     });
 
-    it("preferência declarada: 'prefiro áudio'", () => {
+    it("stated preference: 'I prefer audio'", () => {
       expect(lerPedidoDeAudio("prefiro áudio")).toBe("audio");
     });
 
-    it("sinônimo de nota de voz: 'me manda uma nota de voz'", () => {
+    it("synonym for voice note: 'send me a voice note'", () => {
       expect(lerPedidoDeAudio("me manda uma nota de voz")).toBe("audio");
     });
 
-    it("sem acento (como o cliente digita): 'me manda um audio'", () => {
+    it("without accent (as the client types): 'send me an audio'", () => {
       expect(lerPedidoDeAudio("me manda um audio")).toBe("audio");
     });
 
-    it("pedido no meio do turno: 'boa tarde, queria ouvir a resposta, pode ser?'", () => {
+    it("request in the middle of the shift: 'good afternoon, I would like to hear the answer, is that possible?'", () => {
       expect(lerPedidoDeAudio("boa tarde, queria ouvir a resposta, pode ser?")).toBe("audio");
     });
 
-    it("verbo de explicação também é pedido: 'me explica por áudio'", () => {
+    it("explanation verb is also requested: 'explain to me via audio'", () => {
       expect(lerPedidoDeAudio("me explica por áudio")).toBe("audio");
     });
 
-    it("gerúndio do mesmo pedido: 'consegue me responder falando?'", () => {
+    it("gerund of the same request: 'can you answer me by speaking?'", () => {
       expect(lerPedidoDeAudio("consegue me responder falando?")).toBe("audio");
     });
   });
 
-  describe("quem diz que não consegue ler", () => {
-    it("incapacidade sozinha já basta: 'não consigo ler'", () => {
+  describe("Who says they can't read", () => {
+    it("disability alone is enough: 'I can't read'", () => {
       expect(lerPedidoDeAudio("não consigo ler")).toBe("audio");
     });
 
-    it("incapacidade + pedido (o exemplo da issue): 'não consigo ler, me manda áudio'", () => {
+    it("disability + request (issue example): 'I can't read, send me audio'", () => {
       expect(lerPedidoDeAudio("não consigo ler, me manda áudio")).toBe("audio");
     });
 
-    it("incapacidade sobre o MEIO, não sobre um documento: 'não consigo ler as mensagens'", () => {
+    it("disability over the MEDIUM, not over a document: 'I can't read the messages'", () => {
       expect(lerPedidoDeAudio("não consigo ler as mensagens")).toBe("audio");
     });
 
-    it("limitação de visão: 'tenho baixa visão, não enxergo o texto'", () => {
+    it("vision limitation: 'I have low vision, I can't see text'", () => {
       expect(lerPedidoDeAudio("tenho baixa visão, não enxergo o texto")).toBe("audio");
     });
   });
 
-  describe("o que NÃO conta como pedido", () => {
-    it("incapacidade sobre um documento (o exemplo da issue): 'não consigo ler o boleto'", () => {
+  describe("what does NOT count as an order", () => {
+    it("inability to access a document (issue example): 'I can't read the bill'", () => {
       expect(lerPedidoDeAudio("não consigo ler o boleto")).toBe("nenhum");
     });
 
-    it("pergunta sobre o negócio (o exemplo da issue): 'grava áudio na sua clínica?'", () => {
+    it("question about the business (issue example): 'do you record audio in your clinic?'", () => {
       expect(lerPedidoDeAudio("grava áudio na sua clínica?")).toBe("nenhum");
     });
 
-    it("áudio de OUTRA pessoa: 'o cliente mandou um áudio'", () => {
+    it("audio from ANOTHER person: 'the client sent an audio'", () => {
       expect(lerPedidoDeAudio("o cliente mandou um áudio")).toBe("nenhum");
     });
 
-    it("assunto qualquer com a palavra áudio: 'o áudio do vídeo ficou ruim'", () => {
+    it("any subject with the word audio: 'the audio in the video was bad'", () => {
       expect(lerPedidoDeAudio("o áudio do vídeo ficou ruim")).toBe("nenhum");
     });
 
-    it("texto vazio ou nulo não inventa pedido", () => {
+    it("empty or null text does not create order", () => {
       expect(lerPedidoDeAudio("")).toBe("nenhum");
       expect(lerPedidoDeAudio(null)).toBe("nenhum");
       expect(lerPedidoDeAudio(undefined)).toBe("nenhum");
     });
   });
 
-  describe("quem pede para continuar no texto (volta ao texto)", () => {
-    it("'pode escrever' (o exemplo da issue)", () => {
+  describe("who asks to continue in the text (returns to the text)", () => {
+    it("'you can write' (the issue example)", () => {
       expect(lerPedidoDeAudio("pode escrever")).toBe("texto");
     });
 
-    it("'prefiro texto' (o exemplo da issue)", () => {
+    it("'I prefer text' (the issue's example)", () => {
       expect(lerPedidoDeAudio("prefiro texto")).toBe("texto");
     });
 
-    it("recusa explícita de áudio: 'não quero áudio'", () => {
+    it("explicit refusal of audio: 'I don't want audio'", () => {
       expect(lerPedidoDeAudio("não quero áudio")).toBe("texto");
     });
 
-    it("quem não pode ouvir: 'não consigo ouvir, me responde por escrito'", () => {
+    it("who cannot hear: 'I can't hear, answer me in writing'", () => {
       expect(lerPedidoDeAudio("não consigo ouvir, me responde por escrito")).toBe("texto");
     });
 
-    it("a última instrução do turno vence: 'não consigo ler, mas prefiro texto'", () => {
+    it("the last instruction of the turn wins: 'I can't read, but I prefer text'", () => {
       expect(lerPedidoDeAudio("não consigo ler, mas prefiro texto")).toBe("texto");
     });
   });
 
-  describe("as frases medidas pelo mantenedor (12/11)", () => {
-    describe("deveria virar áudio e não virava", () => {
-      it("'manda um audiozinho' ⇒ áudio (o diminutivo é o mesmo pedido)", () => {
+  describe("the sentences measured by the maintainer (12/11)", () => {
+    describe("it should become audio and it didn't", () => {
+      it("'send a little audio' ⇒ audio (the diminutive is the same request)", () => {
         expect(lerPedidoDeAudio("manda um audiozinho")).toBe("audio");
       });
 
-      it("'fala comigo por áudio' ⇒ áudio (o verbo é 'falar', não 'mandar')", () => {
+      it("'talk to me via audio' ⇒ audio (the verb is 'speak', not 'send')", () => {
         expect(lerPedidoDeAudio("fala comigo por áudio")).toBe("audio");
       });
 
-      it("'sou analfabeto' ⇒ áudio (a limitação é de leitura, sem o verbo 'ler')", () => {
+      it("'I'm illiterate' ⇒ audio (the limitation is reading, without the verb 'read')", () => {
         expect(lerPedidoDeAudio("sou analfabeto")).toBe("audio");
       });
 
-      it("'não consigo ler essa letra pequena' ⇒ áudio (o objeto é o tamanho da letra, não um documento)", () => {
+      it("'I can't read this small print' ⇒ audio (the object is the size of the letter, not a document)", () => {
         expect(lerPedidoDeAudio("não consigo ler essa letra pequena")).toBe("audio");
       });
     });
 
-    describe("virava áudio sem ter pedido", () => {
-      it("'vou te mandar um áudio' ⇒ nenhum (o áudio é o que ELE vai mandar)", () => {
+    describe("it became audio without asking", () => {
+      it("'I'll send you an audio' ⇒ none (the audio is what HE will send)", () => {
         expect(lerPedidoDeAudio("vou te mandar um áudio")).toBe("nenhum");
       });
 
-      it("'posso mandar um áudio?' ⇒ nenhum (pergunta permissão para ELE mandar)", () => {
+      it("'can I send an audio?' ⇒ none (asks permission for HIM to send)", () => {
         expect(lerPedidoDeAudio("posso mandar um áudio?")).toBe("nenhum");
       });
 
-      it("'consegue ouvir meu áudio?' ⇒ nenhum (pergunta se o áudio dele chegou)", () => {
+      it("'can you hear my audio?' ⇒ none (asks if his audio has arrived)", () => {
         expect(lerPedidoDeAudio("consegue ouvir meu áudio?")).toBe("nenhum");
       });
 
-      it("'quero marcar consulta pra ouvir o resultado do exame' ⇒ nenhum (o 'ouvir' é do exame)", () => {
+      it("'I want to make an appointment to hear the results of the exam' ⇒ none (the 'hear' is from the exam)", () => {
         expect(lerPedidoDeAudio("quero marcar consulta pra ouvir o resultado do exame")).toBe("nenhum");
       });
     });
 
-    describe("deveria voltar ao texto e não voltava", () => {
-      it("'não estou conseguindo ouvir agora, escreve' ⇒ texto (recusa de agora + imperativo do texto)", () => {
+    describe("I should go back to the text and I didn't", () => {
+      it("'I can't hear you now, write' ⇒ text (refusal of now + text imperative)", () => {
         expect(lerPedidoDeAudio("não estou conseguindo ouvir agora, escreve")).toBe("texto");
       });
     });
   });
 
-  describe("a conversa inteira (#4345)", () => {
-    it("pedido de áudio feito duas mensagens atrás continua valendo no turno de agora", () => {
-      const historico: MensagemDoHistorico[] = [
+  describe("the entire conversation (#4345)", () => {
+    it("Audio request made two messages ago continues to be valid in the current shift", () => {
+      const history: MensagemDoHistorico[] = [
         { direction: "inbound", body: "oi, boa tarde" },
         { direction: "inbound", body: "não sei ler, manda áudio" },
         { direction: "outbound", body: "Claro! Te mando por áudio." },
         { direction: "inbound", body: "e quanto custa?" },
       ];
-      const textos = textosDoClienteNoHistorico(historico, "e quanto custa?");
-      expect(textos).toEqual(["oi, boa tarde", "não sei ler, manda áudio", "e quanto custa?"]);
-      expect(lerPedidoDeAudio(textos)).toBe("audio");
+      const texts = textosDoClienteNoHistorico(history, "e quanto custa?");
+      expect(texts).toEqual(["oi, boa tarde", "não sei ler, manda áudio", "e quanto custa?"]);
+      expect(lerPedidoDeAudio(texts)).toBe("audio");
     });
 
-    it("'prefiro texto' DEPOIS do pedido derruba o pedido e volta ao texto", () => {
-      const historico: MensagemDoHistorico[] = [
+    it("'I prefer text' AFTER the request drops the request and returns to text", () => {
+      const history: MensagemDoHistorico[] = [
         { direction: "inbound", body: "não sei ler, manda áudio" },
         { direction: "outbound", body: "Te mando por áudio." },
         { direction: "inbound", body: "pensando bem, prefiro texto" },
       ];
-      expect(lerPedidoDeAudio(textosDoClienteNoHistorico(historico, "pensando bem, prefiro texto"))).toBe(
+      expect(lerPedidoDeAudio(textosDoClienteNoHistorico(history, "pensando bem, prefiro texto"))).toBe(
         "texto",
       );
     });
 
-    it("o turno de agora que não está no histórico entra como o mais recente", () => {
-      const historico: MensagemDoHistorico[] = [{ direction: "inbound", body: "não sei ler, manda áudio" }];
-      expect(textosDoClienteNoHistorico(historico, "e quanto custa?")).toEqual([
+    it("the current shift that is not in the history enters as the most recent", () => {
+      const history: MensagemDoHistorico[] = [{ direction: "inbound", body: "não sei ler, manda áudio" }];
+      expect(textosDoClienteNoHistorico(history, "e quanto custa?")).toEqual([
         "não sei ler, manda áudio",
         "e quanto custa?",
       ]);
     });
 
-    it("a mesma mensagem não é contada duas vezes quando já é a última do histórico", () => {
-      const historico: MensagemDoHistorico[] = [{ direction: "inbound", body: "e quanto custa?" }];
-      expect(textosDoClienteNoHistorico(historico, "e quanto custa?")).toEqual(["e quanto custa?"]);
+    it("the same message is not counted twice when it is already the last in the history", () => {
+      const history: MensagemDoHistorico[] = [{ direction: "inbound", body: "e quanto custa?" }];
+      expect(textosDoClienteNoHistorico(history, "e quanto custa?")).toEqual(["e quanto custa?"]);
     });
 
-    it("só as mensagens do cliente entram, e a janela corta as mais antigas", () => {
-      const historico: MensagemDoHistorico[] = [
+    it("only the client's messages come in, and the window cuts the oldest ones", () => {
+      const history: MensagemDoHistorico[] = [
         { direction: "inbound", body: "primeira" },
         { direction: "outbound", body: "resposta da loja" },
         { direction: "inbound", body: "segunda" },
       ];
-      expect(textosDoClienteNoHistorico(historico, null, 1)).toEqual(["segunda"]);
+      expect(textosDoClienteNoHistorico(history, null, 1)).toEqual(["segunda"]);
     });
   });
 });

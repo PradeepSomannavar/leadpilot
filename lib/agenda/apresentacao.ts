@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-/** Metadado de apresentação. Nunca integra regras ou contexto da reserva. */
 export const tituloDaAgendaEntradaSchema = z.object({ title: z.string().trim().max(80) }).strict();
 export function tituloDaAgenda(settings: unknown): string | null {
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) return null;

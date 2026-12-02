@@ -17,8 +17,8 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn() }));
 vi.mock("@/lib/ai/cost", () => ({ computeCost: vi.fn(async () => 1) }));
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
-// A chave "cifrada" do banco de brinquedo é o próprio texto: o que se prova
-// aqui é QUAL credencial foi lida, não a criptografia.
+
+
 vi.mock("@/lib/crypto/aes_gcm", () => ({
   byteaToBuffer: (v: unknown) => v,
   decryptKey: (c: { ciphertext: unknown }) => String(c.ciphertext),
@@ -38,13 +38,13 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { processSentiment } from "@/workers/ai-sentiment-worker";
 
-type Linha = Record<string, unknown>;
-/** As tabelas que os casos afirmam são nomeadas; o resto nasce vazio sob demanda. */
-interface Banco {
-  [tabela: string]: Linha[] | undefined;
-  messages: Linha[];
-  llm_calls: Linha[];
-  agent_inbox_items: Linha[];
+type Row = Record<string, unknown>;
+
+interface Database {
+  [table: string]: Row[] | undefined;
+  messages: Row[];
+  llm_calls: Row[];
+  agent_inbox_items: Row[];
 }
 
 let ORG = "";
@@ -53,27 +53,27 @@ const CONV = "33333333-3333-4333-8333-333333333333";
 const CRED_ANTHROPIC = "44444444-4444-4444-8444-444444444444";
 const CRED_OPENAI = "55555555-5555-4555-8555-555555555555";
 
-interface Consulta {
-  select(colunas?: string, opcoes?: { count?: string; head?: boolean }): Consulta;
-  insert(linha: Linha | Linha[]): Consulta;
-  update(mudanca: Linha): Consulta;
-  eq(coluna: string, valor: unknown): Consulta;
-  is(coluna: string, valor: unknown): Consulta;
-  in(coluna: string, valores: unknown[]): Consulta;
-  not(coluna: string, operador: string, valor: unknown): Consulta;
-  filter(coluna: string, operador: string, valor: unknown): Consulta;
-  gte(coluna: string, valor: unknown): Consulta;
-  order(coluna: string, opcoes?: { ascending?: boolean }): Consulta;
-  limit(n: number): Consulta;
-  maybeSingle(): Promise<{ data: Linha | null; error: null }>;
-  single(): Promise<{ data: Linha | null; error: null }>;
-  then<T>(ok: (v: unknown) => T, falha?: (e: unknown) => T): Promise<T>;
+interface Query {
+  select(columns?: string, options?: { count?: string; head?: boolean }): Query;
+  insert(row: Row | Row[]): Query;
+  update(change: Row): Query;
+  eq(column: string, value: unknown): Query;
+  is(column: string, value: unknown): Query;
+  in(column: string, values: unknown[]): Query;
+  not(column: string, operator: string, value: unknown): Query;
+  filter(column: string, operator: string, value: unknown): Query;
+  gte(column: string, value: unknown): Query;
+  order(column: string, options?: { ascending?: boolean }): Query;
+  limit(n: number): Query;
+  maybeSingle(): Promise<{ data: Row | null; error: null }>;
+  single(): Promise<{ data: Row | null; error: null }>;
+  then<T>(ok: (v: unknown) => T, failure?: (e: unknown) => T): Promise<T>;
 }
 
-/** Os `default` do schema que os casos leem de volta (`agent_inbox_items.status`). */
-const PADROES_DO_SCHEMA: Record<string, Linha> = { agent_inbox_items: { status: "open" } };
 
-const UNICOS: Record<string, (a: Linha, b: Linha) => boolean> = {
+const PATTERNS_SCHEMA: Record<string, Row> = { agent_inbox_items: { status: "open" } };
+
+const UNIQUE: Record<string, (a: Row, b: Row) => boolean> = {
   jev_observacoes: (a, b) =>
     a.organization_id === b.organization_id && a.tarefa === b.tarefa && a.message_id === b.message_id,
   agent_inbox_items: (a, b) =>
@@ -83,94 +83,94 @@ const UNICOS: Record<string, (a: Linha, b: Linha) => boolean> = {
     a.ref_id === b.ref_id,
 };
 
-function fazerAdmin(banco: Banco, rpcs: Linha[]) {
-  const from = (tabela: string): Consulta => {
-    const filtros: Array<(l: Linha) => boolean> = [];
+function doAdmin(database: Database, rpcs: Row[]) {
+  const from = (table: string): Query => {
+    const filters: Array<(l: Row) => boolean> = [];
     let modo: "select" | "insert" | "update" = "select";
-    let soContar = false;
-    let mudanca: Linha = {};
-    let novas: Linha[] = [];
-    let ordem: { coluna: string; asc: boolean } | null = null;
-    let limite: number | null = null;
+    let onlyCount = false;
+    let change: Row = {};
+    let newValue: Row[] = [];
+    let orderLocal: { coluna: string; asc: boolean } | null = null;
+    let limitLocal: number | null = null;
 
-    const tabelaViva = (): Linha[] => (banco[tabela] ??= []);
-    const filtradas = (): Linha[] => {
-      let ls = tabelaViva().filter((l) => filtros.every((f) => f(l)));
-      if (ordem) {
-        const { coluna, asc } = ordem;
-        ls = [...ls].sort((a, b) => ((a[coluna] as never) < (b[coluna] as never) ? -1 : 1) * (asc ? 1 : -1));
+    const tableLive = (): Row[] => (database[table] ??= []);
+    const filtradas = (): Row[] => {
+      let ls = tableLive().filter((l) => filters.every((f) => f(l)));
+      if (orderLocal) {
+        const { coluna: column, asc } = orderLocal;
+        ls = [...ls].sort((a, b) => ((a[column] as never) < (b[column] as never) ? -1 : 1) * (asc ? 1 : -1));
       }
-      return limite === null ? ls : ls.slice(0, limite);
+      return limitLocal === null ? ls : ls.slice(0, limitLocal);
     };
-    const executar = () => {
+    const run = () => {
       if (modo === "insert") {
-        const unico = UNICOS[tabela];
-        if (unico && novas.some((n) => tabelaViva().some((l) => unico(l, n)))) {
+        const unique = UNIQUE[table];
+        if (unique && newValue.some((n) => tableLive().some((l) => unique(l, n)))) {
           return { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } };
         }
-        tabelaViva().push(...novas);
+        tableLive().push(...newValue);
         return { data: null, error: null };
       }
       if (modo === "update") {
-        for (const l of filtradas()) Object.assign(l, mudanca);
+        for (const l of filtradas()) Object.assign(l, change);
         return { data: null, error: null };
       }
       const ls = filtradas();
-      return soContar ? { data: null, count: ls.length, error: null } : { data: ls, error: null };
+      return onlyCount ? { data: null, count: ls.length, error: null } : { data: ls, error: null };
     };
 
-    const c: Consulta = {
-      select: (_colunas, opcoes) => {
-        if (opcoes?.head === true) soContar = true;
+    const c: Query = {
+      select: (columnsLocal, options) => {
+        if (options?.head === true) onlyCount = true;
         return c;
       },
-      insert: (linha) => {
+      insert: (row) => {
         modo = "insert";
-        novas = (Array.isArray(linha) ? linha : [linha]).map((l) => ({ ...PADROES_DO_SCHEMA[tabela], ...l }));
+        newValue = (Array.isArray(row) ? row : [row]).map((l) => ({ ...PATTERNS_SCHEMA[table], ...l }));
         return c;
       },
       update: (m) => {
         modo = "update";
-        mudanca = m;
+        change = m;
         return c;
       },
-      eq: (col, val) => (filtros.push((l) => l[col] === val), c),
-      is: (col, val) => (filtros.push((l) => (l[col] ?? null) === val), c),
-      in: (col, vals) => (filtros.push((l) => vals.includes(l[col])), c),
-      not: (col, _op, val) => (filtros.push((l) => (l[col] ?? null) !== val), c),
-      // Só o operador que o worker usa: `isdistinct` casa NULL (é `IS DISTINCT
-      // FROM`), e um operador desconhecido explode em vez de casar tudo calado.
+      eq: (col, val) => (filters.push((l) => l[col] === val), c),
+      is: (col, val) => (filters.push((l) => (l[col] ?? null) === val), c),
+      in: (col, vals) => (filters.push((l) => vals.includes(l[col])), c),
+      not: (col, opLocal, val) => (filters.push((l) => (l[col] ?? null) !== val), c),
+
+
       filter: (col, op, val) => {
         if (op !== "isdistinct") throw new Error(`filter não emulado: ${op}`);
-        return (filtros.push((l) => (l[col] ?? null) !== val), c);
+        return (filters.push((l) => (l[col] ?? null) !== val), c);
       },
-      gte: (col, val) => (filtros.push((l) => (l[col] as never) >= (val as never)), c),
-      order: (col, opcoes) => ((ordem = { coluna: col, asc: opcoes?.ascending !== false }), c),
-      limit: (n) => ((limite = n), c),
+      gte: (col, val) => (filters.push((l) => (l[col] as never) >= (val as never)), c),
+      order: (col, options) => ((orderLocal = { coluna: col, asc: options?.ascending !== false }), c),
+      limit: (n) => ((limitLocal = n), c),
       maybeSingle: () => Promise.resolve({ data: filtradas()[0] ?? null, error: null }),
       single: () => Promise.resolve({ data: filtradas()[0] ?? null, error: null }),
-      then: (ok, falha) => Promise.resolve(executar()).then(ok, falha),
+      then: (ok, failure) => Promise.resolve(run()).then(ok, failure),
     };
     return c;
   };
 
   return {
     from,
-    rpc: (nome: string, args: Linha) => {
-      rpcs.push({ nome, ...args });
+    rpc: (name: string, args: Row) => {
+      rpcs.push({ nome: name, ...args });
       return Promise.resolve({ data: null, error: null });
     },
   };
 }
 
-interface Cenario {
-  /** `organizations.settings` — o provedor escolhido (e, mais tarde, o Jev). */
-  settings?: Linha;
-  credenciais?: Linha[];
-  bindings?: Linha[];
+interface Scenario {
+
+  settings?: Row;
+  credenciais?: Row[];
+  bindings?: Row[];
 }
 
-function montarBanco(c: Cenario): Banco {
+function buildDatabase(c: Scenario): Database {
   return {
     organizations: [{ id: ORG, status: "active", settings: c.settings ?? {}, locale: "pt-BR" }],
     ai_provider_credentials: c.credenciais ?? [],
@@ -185,12 +185,12 @@ function montarBanco(c: Cenario): Banco {
         metadata: {},
       },
     ],
-    // `organizations` é o embed que o portão de elegibilidade lê: sem status a
-    // empresa não opera, e o worker pula antes de medir (a régua do handoff).
+
+
     conversations: [
       { id: CONV, organization_id: ORG, channel_session_id: null, active_ai_agent_id: null, organizations: { status: "active" } },
     ],
-    // O worker só mede com um agente no ar (#1936): sem ele, sai com `nenhum_agente_no_ar`.
+
     ai_agents: [
       {
         id: "66666666-6666-4666-8666-666666666666",
@@ -211,7 +211,7 @@ function montarBanco(c: Cenario): Banco {
   };
 }
 
-function credencial(id: string, provider: string, chave: string): Linha {
+function credential(id: string, provider: string, key: string): Row {
   return {
     id,
     organization_id: ORG,
@@ -219,13 +219,13 @@ function credencial(id: string, provider: string, chave: string): Linha {
     is_active: true,
     validated_at: "2026-09-01T00:00:00.000Z",
     created_at: "2026-09-01T00:00:00.000Z",
-    api_key_encrypted: chave,
+    api_key_encrypted: key,
     api_key_iv: "iv",
     api_key_tag: "tag",
   };
 }
 
-const evento = (): EventRow =>
+const event = (): EventRow =>
   ({
     id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
     organization_id: ORG,
@@ -233,89 +233,89 @@ const evento = (): EventRow =>
     payload: { message_id: MSG, conversation_id: CONV },
   }) as unknown as EventRow;
 
-/** O log é fire-and-forget (`queueMicrotask`): espera a linha cair no banco. */
+
 async function drenar(): Promise<void> {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
 }
 
-function fazerPool(banco: Banco) {
-  const de = (t: string) => (banco[t] ?? []).filter((l) => l.organization_id === ORG);
-  const versaoQueExecuta = (agenteId: unknown, semPausados = false): Linha | null => {
-    const a = de("ai_agents").find(
-      (x) => x.id === agenteId && (x.archived_at ?? null) === null && (!semPausados || (x.paused_at ?? null) === null),
+function pool(database: Database) {
+  const ofValue = (t: string) => (database[t] ?? []).filter((l) => l.organization_id === ORG);
+  const versionThatExecutes = (agentId: unknown, withoutPaused = false): Row | null => {
+    const a = ofValue("ai_agents").find(
+      (x) => x.id === agentId && (x.archived_at ?? null) === null && (!withoutPaused || (x.paused_at ?? null) === null),
     );
-    return (a && de("ai_agent_versions").find((v) => v.id === a.published_version_id && v.status === "published")) ?? null;
+    return (a && ofValue("ai_agent_versions").find((v) => v.id === a.published_version_id && v.status === "published")) ?? null;
   };
-  const roteadoresAtivos = (sessao: unknown) => de("ai_routers").filter((r) => r.is_active === true && r.channel_session_id === sessao);
-  const doRoteador = (sessao: unknown) =>
-    roteadoresAtivos(sessao).flatMap((r) => [
+  const routersActive = (session: unknown) => ofValue("ai_routers").filter((r) => r.is_active === true && r.channel_session_id === session);
+  const doRouter = (session: unknown) =>
+    routersActive(session).flatMap((r) => [
       r.fallback_agent_id,
-      ...(banco.ai_router_members ?? []).filter((m) => m.router_id === r.id).map((m) => m.agent_id),
+      ...(database.ai_router_members ?? []).filter((m) => m.router_id === r.id).map((m) => m.agent_id),
     ]);
-  const naSessao = (sessao: unknown, semPausados = false) =>
-    de("ai_agents").filter((a) => versaoQueExecuta(a.id, semPausados)?.channel_session_id === sessao).map((a) => a.id);
+  const inSession = (session: unknown, withoutPaused = false) =>
+    ofValue("ai_agents").filter((a) => versionThatExecutes(a.id, withoutPaused)?.channel_session_id === session).map((a) => a.id);
   return {
     query: async (sql: string, params: unknown[]) => {
       if (sql.includes("tem_agente")) {
-        const [, sessao] = params;
-        const semPausados = sql.replace(/--.*$/gm, "").includes("paused_at is null");
+        const [, session] = params;
+        const withoutPaused = sql.replace(/--.*$/gm, "").includes("paused_at is null");
         return {
           rows: [
             {
-              tem_agente: naSessao(sessao, semPausados).length > 0,
-              tem_roteador: doRoteador(sessao).some((id) => versaoQueExecuta(id, semPausados) !== null),
+              tem_agente: inSession(session, withoutPaused).length > 0,
+              tem_roteador: doRouter(session).some((id) => versionThatExecutes(id, withoutPaused) !== null),
             },
           ],
         };
       }
-      // As mensagens do cliente depois da última resposta, na ordem do banco de brinquedo.
+
       if (sql.includes("media_derived_text")) {
-        const [, conversa] = params;
-        const daConversa = de("messages").filter((m) => m.conversation_id === conversa);
-        const ultimaResposta = daConversa.map((m) => m.direction).lastIndexOf("outbound");
+        const [, conversation] = params;
+        const ofConversation = ofValue("messages").filter((m) => m.conversation_id === conversation);
+        const lastAnswer = ofConversation.map((m) => m.direction).lastIndexOf("outbound");
         return {
-          rows: daConversa
-            .slice(ultimaResposta + 1)
+          rows: ofConversation
+            .slice(lastAnswer + 1)
             .reverse()
             .map((m) => ({ type: "text", body: m.body ?? null, media_url: null, media_storage_path: null, media_derived_text: null })),
         };
       }
       if (sql.includes("handoff_keywords")) {
-        const [, sessao, conversa] = params;
-        const daCampanha = de("campaign_recipients")
-          .filter((r) => r.conversation_id === conversa)
-          .map((r) => (banco.campaigns ?? []).find((c) => c.id === r.campaign_id)?.agent_id);
-        const candidatos = new Set([...naSessao(sessao), ...doRoteador(sessao), ...daCampanha]);
+        const [, session, conversation] = params;
+        const ofCampaign = ofValue("campaign_recipients")
+          .filter((r) => r.conversation_id === conversation)
+          .map((r) => (database.campaigns ?? []).find((c) => c.id === r.campaign_id)?.agent_id);
+        const candidates = new Set([...inSession(session), ...doRouter(session), ...ofCampaign]);
         return {
-          rows: [...candidatos].flatMap((id) => {
-            const v = versaoQueExecuta(id);
+          rows: [...candidates].flatMap((id) => {
+            const v = versionThatExecutes(id);
             return v ? [{ handoff_keywords: (v.handoff_keywords as string[] | undefined) ?? [] }] : [];
           }),
         };
       }
       if (sql.includes("force_human")) {
-        const [, contato] = params;
-        const c = de("contacts").find((x) => x.id === contato);
-        const calada = de("conversations").some(
-          (v) => v.contact_id === contato && typeof v.bot_silenced_until === "string" && Date.parse(v.bot_silenced_until) > Date.now(),
+        const [, contact] = params;
+        const c = ofValue("contacts").find((x) => x.id === contact);
+        const quiet = ofValue("conversations").some(
+          (v) => v.contact_id === contact && typeof v.bot_silenced_until === "string" && Date.parse(v.bot_silenced_until) > Date.now(),
         );
-        return { rows: c ? [{ handoff: c.force_human === true || calada }] : [] };
+        return { rows: c ? [{ handoff: c.force_human === true || quiet }] : [] };
       }
       throw new Error(`consulta inesperada ao Postgres: ${sql.slice(0, 80)}`);
     },
   };
 }
 
-/** `banco` entra por fora quando o caso roda o worker duas vezes no mesmo mundo. */
-async function rodar(c: Cenario, banco: Banco = montarBanco(c)) {
-  const rpcs: Linha[] = [];
+
+async function runLocal(c: Scenario, database: Database = buildDatabase(c)) {
+  const rpcs: Row[] = [];
   vi.mocked(createAdminClient).mockReturnValue(
-    fazerAdmin(banco, rpcs) as unknown as ReturnType<typeof createAdminClient>,
+    doAdmin(database, rpcs) as unknown as ReturnType<typeof createAdminClient>,
   );
-  vi.mocked(getRequestPool).mockReturnValue(fazerPool(banco) as unknown as ReturnType<typeof getRequestPool>);
-  const resultado = await processSentiment(evento());
+  vi.mocked(getRequestPool).mockReturnValue(pool(database) as unknown as ReturnType<typeof getRequestPool>);
+  const result = await processSentiment(event());
   await drenar();
-  return { resultado, banco, rpcs };
+  return { resultado: result, banco: database, rpcs };
 }
 
 beforeEach(() => {
@@ -327,32 +327,32 @@ beforeEach(() => {
   } as unknown as Awaited<ReturnType<typeof generateObject>>);
 });
 
-describe("D12 — o clima roda com a chave colada pela tela", () => {
-  it("chave da Anthropic cadastrada em Credenciais, .env vazio: o clima é medido", async () => {
-    const { resultado, banco } = await rodar({
+describe("D12 — the climate runs with the key glued to the screen", () => {
+  it("Anthropic key registered in Credentials, empty .env: climate is measured", async () => {
+    const { resultado: result, banco: database } = await runLocal({
       settings: { llm: { provider: "anthropic" } },
-      credenciais: [credencial(CRED_ANTHROPIC, "anthropic", "sk-ant-da-tela")],
+      credenciais: [credential(CRED_ANTHROPIC, "anthropic", "sk-ant-da-tela")],
     });
 
-    expect(resultado, `o worker desistiu: ${resultado.reason ?? "-"}`).toMatchObject({
+    expect(result, `o worker desistiu: ${result.reason ?? "-"}`).toMatchObject({
       skipped: false,
       sentiment_score: 0.2,
     });
     expect(generateObject).toHaveBeenCalledTimes(1);
-    expect(banco.llm_calls).toHaveLength(1);
-    expect(banco.llm_calls[0]).toMatchObject({
+    expect(database.llm_calls).toHaveLength(1);
+    expect(database.llm_calls[0]).toMatchObject({
       purpose: "sentiment_classify",
       provider: "anthropic",
       model: "anthropic/claude-haiku-4-5",
       status: "ok",
     });
-    expect(banco.messages[0]!.metadata).toMatchObject({ sentiment_score: 0.2 });
+    expect(database.messages[0]!.metadata).toMatchObject({ sentiment_score: 0.2 });
   });
 
-  it("OpenAI cadastrada em Credenciais e escolhida no painel para o clima: o clima é medido", async () => {
-    const { resultado, banco } = await rodar({
+  it("OpenAI registered in Credentials and chosen in the panel for weather: weather is measured", async () => {
+    const { resultado: result, banco: database } = await runLocal({
       settings: { llm: { provider: "openai" } },
-      credenciais: [credencial(CRED_OPENAI, "openai", "sk-openai-da-tela")],
+      credenciais: [credential(CRED_OPENAI, "openai", "sk-openai-da-tela")],
       bindings: [
         {
           organization_id: ORG,
@@ -366,70 +366,70 @@ describe("D12 — o clima roda com a chave colada pela tela", () => {
       ],
     });
 
-    expect(resultado.skipped, `o worker desistiu: ${resultado.reason ?? "-"}`).toBe(false);
-    expect(banco.llm_calls[0]).toMatchObject({ provider: "openai", model: "gpt-5.4-nano", status: "ok" });
+    expect(result.skipped, `o worker desistiu: ${result.reason ?? "-"}`).toBe(false);
+    expect(database.llm_calls[0]).toMatchObject({ provider: "openai", model: "gpt-5.4-nano", status: "ok" });
   });
 
-  it("OpenAI cadastrada em Credenciais, SEM modelo escolhido para o clima: mede com o padrão da organização", async () => {
-    const { resultado, banco } = await rodar({
+  it("OpenAI registered in Credentials, WITHOUT model chosen for climate: measures with the organization's standard", async () => {
+    const { resultado: result, banco: database } = await runLocal({
       settings: { llm: { provider: "openai", default_model: "gpt-5.6-terra" } },
-      credenciais: [credencial(CRED_OPENAI, "openai", "sk-openai-da-tela")],
+      credenciais: [credential(CRED_OPENAI, "openai", "sk-openai-da-tela")],
     });
 
-    expect(resultado.skipped, `o worker desistiu: ${resultado.reason ?? "-"}`).toBe(false);
+    expect(result.skipped, `o worker desistiu: ${result.reason ?? "-"}`).toBe(false);
     expect(generateObject).toHaveBeenCalledTimes(1);
-    expect(banco.llm_calls[0]).toMatchObject({
+    expect(database.llm_calls[0]).toMatchObject({
       provider: "openai",
       model: "openai/gpt-5.6-terra",
       status: "ok",
     });
   });
 
-  it("OpenAI só no .env, sem modelo escolhido para o clima: mede com o padrão da organização", async () => {
+  it("OpenAI only in .env, without model chosen for climate: measures with organization standard", async () => {
     envMock.OPENAI_API_KEY = "sk-openai-da-instalacao";
     try {
-      const { resultado, banco } = await rodar({
+      const { resultado: result, banco: database } = await runLocal({
         settings: { llm: { provider: "openai", default_model: "gpt-5.6-terra" } },
       });
-      expect(resultado.skipped, `o worker desistiu: ${resultado.reason ?? "-"}`).toBe(false);
-      expect(banco.llm_calls[0]).toMatchObject({ provider: "openai", model: "openai/gpt-5.6-terra" });
+      expect(result.skipped, `o worker desistiu: ${result.reason ?? "-"}`).toBe(false);
+      expect(database.llm_calls[0]).toMatchObject({ provider: "openai", model: "openai/gpt-5.6-terra" });
     } finally {
       envMock.OPENAI_API_KEY = "";
     }
   });
 
-  it("sem chave em lugar nenhum, pula sem chamar ninguém e sem linha (controle)", async () => {
-    // Sem este caso, um worker que medisse com modelo inventado passaria nos
-    // dois de cima. E é ele que prova que o `.env` deste arquivo está vazio.
-    const { resultado, banco } = await rodar({ settings: { llm: { provider: "anthropic" } } });
+  it("no key anywhere, jumps without calling anyone and without line (control)", async () => {
 
-    expect(resultado).toEqual({ skipped: true, reason: "ai_gateway_key_missing" });
+
+    const { resultado: result, banco: database } = await runLocal({ settings: { llm: { provider: "anthropic" } } });
+
+    expect(result).toEqual({ skipped: true, reason: "ai_gateway_key_missing" });
     expect(generateObject).not.toHaveBeenCalled();
-    expect(banco.llm_calls).toHaveLength(0);
+    expect(database.llm_calls).toHaveLength(0);
   });
 });
 
 const CRED_JEV = "66666666-6666-4666-8666-666666666666";
-const CHAVE_DO_JEV = "apikey_dubledeteste0000_0000";
-const ACEITE = { em: "2026-09-23T12:00:00.000Z", por: "77777777-7777-4777-8777-777777777777" };
+const KEY_JEV = "apikey_dubledeteste0000_0000";
+const ACCEPT = { em: "2026-09-23T12:00:00.000Z", por: "77777777-7777-4777-8777-777777777777" };
 
-/** Uma chamada que o dublê do fornecedor recebeu. */
-interface ChamadaAoJev {
+
+interface CallToJev {
   url: string;
   autorizacao: string | null;
   corpo: { model: string; state: unknown; questions?: Record<string, unknown> };
 }
 
-let chamadasAoJev: ChamadaAoJev[] = [];
+let callsToJev: CallToJev[] = [];
 
-function respostaDoJev(nivel: number, modelo = "jev-1.13.0"): Response {
+function answerJev(level: number, template = "jev-1.13.0"): Response {
   return new Response(
     JSON.stringify({
-      model: modelo,
+      model: template,
       answers: {
         clima: {
           type: "score",
-          score: nivel,
+          score: level,
           confidence: 0.91,
           legend: { "0": "cliente irritado, revoltado ou ameaçando sair" },
           probabilities: { "0": 0.91 },
@@ -441,80 +441,80 @@ function respostaDoJev(nivel: number, modelo = "jev-1.13.0"): Response {
   );
 }
 
-function fornecedor(responder: (init: RequestInit) => Promise<Response>): void {
-  vi.stubGlobal("fetch", async (entrada: string | URL, init: RequestInit = {}) => {
-    const url = String(entrada);
-    // Qualquer outro destino é egress que este teste não previu.
+function providerLocal(responder: (init: RequestInit) => Promise<Response>): void {
+  vi.stubGlobal("fetch", async (entry: string | URL, init: RequestInit = {}) => {
+    const url = String(entry);
+
     if (!url.startsWith("https://api.typesafe.ai/")) throw new Error(`egress inesperado: ${url}`);
-    chamadasAoJev.push({
+    callsToJev.push({
       url,
       autorizacao: new Headers(init.headers).get("authorization"),
-      corpo: JSON.parse(String(init.body)) as ChamadaAoJev["corpo"],
+      corpo: JSON.parse(String(init.body)) as CallToJev["corpo"],
     });
     return responder(init);
   });
 }
 
-function jevLigado(modo: "observacao" | "decide", comIaDeSempre = true): Cenario {
+function jevEnabled(modo: "observacao" | "decide", withIaOfAlways = true): Scenario {
   return {
-    settings: { llm: { provider: "anthropic" }, jev: { ligado: true, modo, aceite: ACEITE } },
+    settings: { llm: { provider: "anthropic" }, jev: { ligado: true, modo, aceite: ACCEPT } },
     credenciais: [
-      credencial(CRED_JEV, "typesafe", CHAVE_DO_JEV),
-      ...(comIaDeSempre ? [credencial(CRED_ANTHROPIC, "anthropic", "sk-ant-da-tela")] : []),
+      credential(CRED_JEV, "typesafe", KEY_JEV),
+      ...(withIaOfAlways ? [credential(CRED_ANTHROPIC, "anthropic", "sk-ant-da-tela")] : []),
     ],
   };
 }
 
-const linhasDoJev = (b: Banco) => b.llm_calls.filter((l) => l.provider === "typesafe");
-const linhasDaIaDeSempre = (b: Banco) => b.llm_calls.filter((l) => l.provider !== "typesafe");
-const alertas = (rpcs: Linha[]) => rpcs.filter((r) => r["p_event_type"] === "ai.sentiment_alert");
+const rowsJev = (b: Database) => b.llm_calls.filter((l) => l.provider === "typesafe");
+const rowsOfIaOfAlways = (b: Database) => b.llm_calls.filter((l) => l.provider !== "typesafe");
+const alerts = (rpcs: Row[]) => rpcs.filter((r) => r["p_event_type"] === "ai.sentiment_alert");
 
-describe("LGPD: a nota não volta para uma mensagem anonimizada durante a medição", () => {
-  it("lê → anonimiza → grava: metadata continua `{}`", async () => {
-    const banco = montarBanco({
+describe("LGPD: the note does not return to an anonymized message during measurement", () => {
+  it("read → anonymize → write: metadata continues `{}`", async () => {
+    const database = buildDatabase({
       settings: { llm: { provider: "anthropic" } },
-      credenciais: [credencial(CRED_ANTHROPIC, "anthropic", "sk-ant-da-tela")],
+      credenciais: [credential(CRED_ANTHROPIC, "anthropic", "sk-ant-da-tela")],
     });
-    banco.messages[0]!.metadata = { push_name: "Maria Silva" };
+    database.messages[0]!.metadata = { push_name: "Maria Silva" };
     vi.mocked(generateObject).mockImplementationOnce((async () => {
-      Object.assign(banco.messages[0]!, { body: "[mensagem anonimizada]", metadata: {} });
+      Object.assign(database.messages[0]!, { body: "[mensagem anonimizada]", metadata: {} });
       return {
         object: { sentiment_score: 0.2, reasoning_short: "cliente repetindo o pedido" },
         usage: { inputTokens: 40, outputTokens: 12 },
       };
     }) as unknown as typeof generateObject);
 
-    await rodar({}, banco);
+    await runLocal({}, database);
 
     expect(generateObject).toHaveBeenCalledTimes(1);
-    expect(banco.messages[0]!.metadata).not.toHaveProperty("push_name");
+    expect(database.messages[0]!.metadata).not.toHaveProperty("push_name");
   });
 });
 
-describe("o Jev no worker de clima", () => {
+describe("Jev in the weather worker", () => {
   beforeEach(() => {
-    chamadasAoJev = [];
+    callsToJev = [];
   });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("modo decide: a nota do Jev vale, a IA de sempre NÃO roda, e a linha dele diz a verdade", async () => {
-    fornecedor(async () => respostaDoJev(0));
-    const { resultado, banco, rpcs } = await rodar(jevLigado("decide"));
+  it("mode decides: Jev's score counts, the usual AI DOES NOT run, and his line tells the truth", async () => {
+    providerLocal(async () => answerJev(0));
+    const { resultado: result, banco: database, rpcs } = await runLocal(jevEnabled("decide"));
 
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0 });
+    expect(result).toEqual({ skipped: false, sentiment_score: 0 });
     expect(generateObject, "a IA de sempre rodou com o Jev decidindo").not.toHaveBeenCalled();
 
-    // O que saiu para o fornecedor: a chave da organização e a versão fixada.
-    expect(chamadasAoJev).toHaveLength(1);
-    expect(chamadasAoJev[0]!.autorizacao).toBe(`Bearer ${CHAVE_DO_JEV}`);
-    expect(chamadasAoJev[0]!.corpo.model).toBe("jev-1.13.0");
-    expect(chamadasAoJev[0]!.corpo.state).toBe("já é a terceira vez que eu peço isso");
 
-    expect(banco.llm_calls).toHaveLength(1);
-    const linha = banco.llm_calls[0]!;
-    expect(linha).toMatchObject({
+    expect(callsToJev).toHaveLength(1);
+    expect(callsToJev[0]!.autorizacao).toBe(`Bearer ${KEY_JEV}`);
+    expect(callsToJev[0]!.corpo.model).toBe("jev-1.13.0");
+    expect(callsToJev[0]!.corpo.state).toBe("já é a terceira vez que eu peço isso");
+
+    expect(database.llm_calls).toHaveLength(1);
+    const row = database.llm_calls[0]!;
+    expect(row).toMatchObject({
       purpose: "sentiment_classify",
       provider: "typesafe",
       model: "typesafe/jev-1.13.0",
@@ -523,217 +523,217 @@ describe("o Jev no worker de clima", () => {
       input_tokens: 388,
       output_tokens: 18,
     });
-    // 388 tokens x US$ 0,042/Mtok = 0,0016296 centavo — fração, nunca o 1 do ceil.
-    expect(linha.cost_cents as number).toBeCloseTo(0.0016296, 9);
-    expect(typeof linha.latency_ms).toBe("number");
 
-    expect(banco.messages[0]!.metadata).toMatchObject({
+    expect(row.cost_cents as number).toBeCloseTo(0.0016296, 9);
+    expect(typeof row.latency_ms).toBe("number");
+
+    expect(database.messages[0]!.metadata).toMatchObject({
       sentiment_score: 0,
       sentiment_engine: "jev",
       sentiment_jev_score: 0,
       sentiment_jev_model: "jev-1.13.0",
     });
-    // A passagem para humano sabe que foi o Jev (D11).
-    expect(alertas(rpcs)).toHaveLength(1);
-    expect(alertas(rpcs)[0]!["p_payload"]).toMatchObject({ sentiment_score: 0, sentiment_engine: "jev" });
+
+    expect(alerts(rpcs)).toHaveLength(1);
+    expect(alerts(rpcs)[0]!["p_payload"]).toMatchObject({ sentiment_score: 0, sentiment_engine: "jev" });
   });
 
-  it("escala do Jev: relatar o problema não vira 'reclamando' — nenhuma passagem para humano", async () => {
-    const nivel = NIVEIS_DE_CLIMA.findIndex((texto) => texto.includes("I got blocked on Uber"));
-    expect(nivel, "a âncora de relato sumiu da escala do Jev").toBeGreaterThanOrEqual(0);
-    const nota = nivel / (NIVEIS_DE_CLIMA.length - 1);
+  it("Jev scale: reporting the problem does not turn into 'complaining' — no transition to human", async () => {
+    const level = NIVEIS_DE_CLIMA.findIndex((text) => text.includes("I got blocked on Uber"));
+    expect(level, "a âncora de relato sumiu da escala do Jev").toBeGreaterThanOrEqual(0);
+    const note = level / (NIVEIS_DE_CLIMA.length - 1);
     expect(
-      nota,
-      `a âncora de relato vale ${nota} e o corte é ${DEFAULT_SENTIMENT_THRESHOLD}: a escala não distingue relato de reclamação`,
+      note,
+      `a âncora de relato vale ${note} e o corte é ${DEFAULT_SENTIMENT_THRESHOLD}: a escala não distingue relato de reclamação`,
     ).toBeGreaterThanOrEqual(DEFAULT_SENTIMENT_THRESHOLD);
 
-    fornecedor(async () => respostaDoJev(nivel));
-    const { resultado, banco, rpcs } = await rodar(jevLigado("decide"));
+    providerLocal(async () => answerJev(level));
+    const { resultado: result, banco: database, rpcs } = await runLocal(jevEnabled("decide"));
 
-    expect(resultado, `o worker desistiu: ${resultado.reason ?? "-"}`).toMatchObject({
+    expect(result, `o worker desistiu: ${result.reason ?? "-"}`).toMatchObject({
       skipped: false,
-      sentiment_score: nota,
+      sentiment_score: note,
     });
     expect(generateObject, "a IA de sempre não roda com o Jev decidindo").not.toHaveBeenCalled();
     expect(
-      alertas(rpcs),
-      `o relato do problema foi cortado em ${nota} contra o limiar ${DEFAULT_SENTIMENT_THRESHOLD} e a conversa passou para uma pessoa`,
+      alerts(rpcs),
+      `o relato do problema foi cortado em ${note} contra o limiar ${DEFAULT_SENTIMENT_THRESHOLD} e a conversa passou para uma pessoa`,
     ).toHaveLength(0);
-    expect(banco.messages[0]!.metadata).toMatchObject({
-      sentiment_score: nota,
+    expect(database.messages[0]!.metadata).toMatchObject({
+      sentiment_score: note,
       sentiment_engine: "jev",
       sentiment_threshold: DEFAULT_SENTIMENT_THRESHOLD,
     });
   });
 
-  it("escala do Jev: a insatisfação COM O ATENDIMENTO continua acionando a passagem", async () => {
-    // A outra ponta do conserto: empurrar tudo para o neutro para não escalar
-    // relato apagaria a passagem de quem realmente brigou com o atendimento.
-    const nivel = NIVEIS_DE_CLIMA.findIndex((texto) => texto.toLowerCase().includes("dissatisfied with the service"));
-    expect(nivel, "a âncora de insatisfação sumiu da escala do Jev").toBeGreaterThanOrEqual(0);
-    const nota = nivel / (NIVEIS_DE_CLIMA.length - 1);
-    expect(nota).toBeLessThan(DEFAULT_SENTIMENT_THRESHOLD);
+  it("Jev's scale: dissatisfaction WITH SERVICE continues to trigger passage", async () => {
 
-    fornecedor(async () => respostaDoJev(nivel));
-    const { resultado, rpcs } = await rodar(jevLigado("decide"));
 
-    expect(resultado, `o worker desistiu: ${resultado.reason ?? "-"}`).toMatchObject({
+    const level = NIVEIS_DE_CLIMA.findIndex((text) => text.toLowerCase().includes("dissatisfied with the service"));
+    expect(level, "a âncora de insatisfação sumiu da escala do Jev").toBeGreaterThanOrEqual(0);
+    const note = level / (NIVEIS_DE_CLIMA.length - 1);
+    expect(note).toBeLessThan(DEFAULT_SENTIMENT_THRESHOLD);
+
+    providerLocal(async () => answerJev(level));
+    const { resultado: result, rpcs } = await runLocal(jevEnabled("decide"));
+
+    expect(result, `o worker desistiu: ${result.reason ?? "-"}`).toMatchObject({
       skipped: false,
-      sentiment_score: nota,
+      sentiment_score: note,
     });
-    expect(alertas(rpcs), "um cliente insatisfeito com o atendimento deixou de ser avisado").toHaveLength(1);
-    expect(alertas(rpcs)[0]!["p_payload"]).toMatchObject({ sentiment_score: nota, sentiment_engine: "jev" });
+    expect(alerts(rpcs), "um cliente insatisfeito com o atendimento deixou de ser avisado").toHaveLength(1);
+    expect(alerts(rpcs)[0]!["p_payload"]).toMatchObject({ sentiment_score: note, sentiment_engine: "jev" });
   });
 
-  it("grava na mensagem o limiar por agente usado na decisão, e o padrão quando o agente não tem o seu", async () => {
-    const cenario = jevLigado("decide");
+  it("writes in the message the threshold per agent used in the decision, and the default when the agent does not have its", async () => {
+    const scenario = jevEnabled("decide");
 
-    const comAgente = montarBanco(cenario);
-    comAgente.ai_agents![0]!.config = { sentiment_threshold: 0.1 };
-    fornecedor(async () => respostaDoJev(0));
-    const primeiro = await rodar(cenario, comAgente);
-    expect(primeiro.resultado, `o worker desistiu: ${primeiro.resultado.reason ?? "-"}`).toMatchObject({
+    const withAgent = buildDatabase(scenario);
+    withAgent.ai_agents![0]!.config = { sentiment_threshold: 0.1 };
+    providerLocal(async () => answerJev(0));
+    const first = await runLocal(scenario, withAgent);
+    expect(first.resultado, `o worker desistiu: ${first.resultado.reason ?? "-"}`).toMatchObject({
       skipped: false,
       sentiment_score: 0,
     });
     expect(
-      primeiro.banco.messages[0]!.metadata,
+      first.banco.messages[0]!.metadata,
       "a mensagem não guarda o limiar com o qual foi cortada — a concordância volta a medir contra o fixo",
     ).toMatchObject({ sentiment_threshold: 0.1 });
-    // O alerta declara o MESMO número (isso já valia): os dois têm de bater.
-    expect(alertas(primeiro.rpcs)[0]!["p_metadata"]).toMatchObject({ threshold: 0.1 });
 
-    // Controle: agente sem `sentiment_threshold` gravado — o padrão do produto.
-    const padrao = montarBanco(cenario);
-    const segundo = await rodar(cenario, padrao);
-    expect(segundo.resultado, `o worker desistiu: ${segundo.resultado.reason ?? "-"}`).toMatchObject({ skipped: false });
-    expect(segundo.banco.messages[0]!.metadata).toMatchObject({
+    expect(alerts(first.rpcs)[0]!["p_metadata"]).toMatchObject({ threshold: 0.1 });
+
+
+    const pattern = buildDatabase(scenario);
+    const second = await runLocal(scenario, pattern);
+    expect(second.resultado, `o worker desistiu: ${second.resultado.reason ?? "-"}`).toMatchObject({ skipped: false });
+    expect(second.banco.messages[0]!.metadata).toMatchObject({
       sentiment_threshold: DEFAULT_SENTIMENT_THRESHOLD,
     });
   });
 
-  it("modo observação: os dois medem, a IA de sempre decide, as duas notas ficam guardadas", async () => {
-    // O Jev acha o cliente ótimo (1,0); a IA de sempre acha irritado (0,2). Quem
-    // decide é a de sempre — e é por isso que o alerta sai.
-    fornecedor(async () => respostaDoJev(4));
-    const { resultado, banco, rpcs } = await rodar(jevLigado("observacao"));
+  it("observation mode: both measure, the usual AI decides, the two notes are saved", async () => {
 
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0.2 });
+
+    providerLocal(async () => answerJev(4));
+    const { resultado: result, banco: database, rpcs } = await runLocal(jevEnabled("observacao"));
+
+    expect(result).toEqual({ skipped: false, sentiment_score: 0.2 });
     expect(generateObject).toHaveBeenCalledTimes(1);
-    expect(banco.messages[0]!.metadata).toMatchObject({
+    expect(database.messages[0]!.metadata).toMatchObject({
       sentiment_score: 0.2,
       sentiment_engine: "llm",
       sentiment_jev_score: 1,
       sentiment_jev_model: "jev-1.13.0",
     });
-    expect(linhasDoJev(banco)).toHaveLength(1);
-    // Execuções diz o que aconteceu NESTA mensagem: o Jev observou, não decidiu.
-    expect(linhasDoJev(banco)[0]).toMatchObject({ status: "ok", origem_da_escolha: "jev_observacao" });
-    expect(linhasDaIaDeSempre(banco)).toHaveLength(1);
-    expect(linhasDaIaDeSempre(banco)[0]).toMatchObject({ status: "ok", origem_da_escolha: null });
-    expect(alertas(rpcs)[0]!["p_payload"]).toMatchObject({ sentiment_engine: "llm" });
+    expect(rowsJev(database)).toHaveLength(1);
+
+    expect(rowsJev(database)[0]).toMatchObject({ status: "ok", origem_da_escolha: "jev_observacao" });
+    expect(rowsOfIaOfAlways(database)).toHaveLength(1);
+    expect(rowsOfIaOfAlways(database)[0]).toMatchObject({ status: "ok", origem_da_escolha: null });
+    expect(alerts(rpcs)[0]!["p_payload"]).toMatchObject({ sentiment_engine: "llm" });
   });
 
-  it("o Jev cai na rede: a IA de sempre mede no lugar dele, sem linha de erro e sem aviso", async () => {
-    fornecedor(async () => {
+  it("Jev falls into the net: the usual AI measures in his place, without error line and without warning", async () => {
+    providerLocal(async () => {
       throw new TypeError("fetch failed");
     });
-    const { resultado, banco } = await rodar(jevLigado("decide"));
+    const { resultado: result, banco: database } = await runLocal(jevEnabled("decide"));
 
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0.2 });
-    expect(chamadasAoJev).toHaveLength(1);
-    expect(linhasDoJev(banco), "falha que a reserva cobriu não é erro para quem opera").toHaveLength(0);
-    expect(linhasDaIaDeSempre(banco)[0]).toMatchObject({ status: "ok", origem_da_escolha: "reserva_do_jev" });
-    expect(banco.messages[0]!.metadata).toMatchObject({ sentiment_engine: "llm" });
-    expect(banco.messages[0]!.metadata).not.toHaveProperty("sentiment_jev_score");
-    expect(banco.agent_inbox_items, "queda de rede passa sozinha — não pede ação").toHaveLength(0);
+    expect(result).toEqual({ skipped: false, sentiment_score: 0.2 });
+    expect(callsToJev).toHaveLength(1);
+    expect(rowsJev(database), "falha que a reserva cobriu não é erro para quem opera").toHaveLength(0);
+    expect(rowsOfIaOfAlways(database)[0]).toMatchObject({ status: "ok", origem_da_escolha: "reserva_do_jev" });
+    expect(database.messages[0]!.metadata).toMatchObject({ sentiment_engine: "llm" });
+    expect(database.messages[0]!.metadata).not.toHaveProperty("sentiment_jev_score");
+    expect(database.agent_inbox_items, "queda de rede passa sozinha — não pede ação").toHaveLength(0);
   });
 
-  it("chave recusada: a reserva mede e UM aviso abre na Central, por mais mensagens que cheguem", async () => {
-    fornecedor(async () => new Response(JSON.stringify({ detail: { error_type: "authentication_error" } }), { status: 401 }));
-    const cenario = jevLigado("decide");
-    const primeira = await rodar(cenario);
-    const segunda = await rodar(cenario, primeira.banco);
+  it("key refused: the reservation measures and ONE notice opens in the Central, no matter how many messages arrive", async () => {
+    providerLocal(async () => new Response(JSON.stringify({ detail: { error_type: "authentication_error" } }), { status: 401 }));
+    const scenario = jevEnabled("decide");
+    const firstLocal = await runLocal(scenario);
+    const secondLocal = await runLocal(scenario, firstLocal.banco);
 
-    expect(segunda.resultado).toEqual({ skipped: false, sentiment_score: 0.2 });
-    expect(chamadasAoJev).toHaveLength(2);
-    const avisos = segunda.banco.agent_inbox_items;
-    expect(avisos, "dedupe pelo título aberto").toHaveLength(1);
-    expect(avisos[0]).toMatchObject({
+    expect(secondLocal.resultado).toEqual({ skipped: false, sentiment_score: 0.2 });
+    expect(callsToJev).toHaveLength(2);
+    const notices = secondLocal.banco.agent_inbox_items;
+    expect(notices, "dedupe pelo título aberto").toHaveLength(1);
+    expect(notices[0]).toMatchObject({
       organization_id: ORG,
       kind: "other",
       severity: "warn",
       title: AVISO_DO_JEV.titulo,
     });
-    expect(avisos[0]!.body).toContain(O_QUE_FAZER_DO_JEV.jev_credencial_invalida);
-    expect(avisos[0]!.body).toContain(AVISO_DO_JEV.comReserva);
-    expect(linhasDoJev(segunda.banco)).toHaveLength(0);
-    expect(linhasDaIaDeSempre(segunda.banco).map((l) => l.origem_da_escolha)).toEqual([
+    expect(notices[0]!.body).toContain(O_QUE_FAZER_DO_JEV.jev_credencial_invalida);
+    expect(notices[0]!.body).toContain(AVISO_DO_JEV.comReserva);
+    expect(rowsJev(secondLocal.banco)).toHaveLength(0);
+    expect(rowsOfIaOfAlways(secondLocal.banco).map((l) => l.origem_da_escolha)).toEqual([
       "reserva_do_jev",
       "reserva_do_jev",
     ]);
   });
 
-  it("sem IA de linguagem, o Jev decide mesmo no modo observação", async () => {
-    fornecedor(async () => respostaDoJev(2));
-    const { resultado, banco } = await rodar(jevLigado("observacao", false));
+  it("without language AI, Jev decides even in observation mode", async () => {
+    providerLocal(async () => answerJev(2));
+    const { resultado: result, banco: database } = await runLocal(jevEnabled("observacao", false));
 
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0.5 });
+    expect(result).toEqual({ skipped: false, sentiment_score: 0.5 });
     expect(generateObject).not.toHaveBeenCalled();
-    expect(banco.llm_calls).toHaveLength(1);
-    expect(banco.llm_calls[0]).toMatchObject({ provider: "typesafe", status: "ok" });
-    expect(banco.messages[0]!.metadata).toMatchObject({ sentiment_engine: "jev", sentiment_score: 0.5 });
+    expect(database.llm_calls).toHaveLength(1);
+    expect(database.llm_calls[0]).toMatchObject({ provider: "typesafe", status: "ok" });
+    expect(database.messages[0]!.metadata).toMatchObject({ sentiment_engine: "jev", sentiment_score: 0.5 });
   });
 
-  it("a versão gravada é a que o fornecedor devolveu, não a que o sistema fixou", async () => {
-    // Com o dublê devolvendo a MESMA versão que pedimos, gravar a fixada e gravar
-    // a devolvida dariam a mesma linha — e o teste não distinguiria as duas.
-    fornecedor(async () => respostaDoJev(0, "jev-1.14.0"));
-    const { banco } = await rodar(jevLigado("decide"));
+  it("the saved version is the one the supplier returned, not the one the system fixed", async () => {
 
-    expect(chamadasAoJev[0]!.corpo.model, "o pedido continua com a versão fixada").toBe("jev-1.13.0");
-    expect(banco.llm_calls).toHaveLength(1);
-    // Versão sem preço na tabela: custo desconhecido (`null`), nunca o preço de outra.
-    expect(banco.llm_calls[0]).toMatchObject({ model: "typesafe/jev-1.14.0", cost_cents: null });
-    expect(banco.messages[0]!.metadata).toMatchObject({ sentiment_jev_model: "jev-1.14.0" });
+
+    providerLocal(async () => answerJev(0, "jev-1.14.0"));
+    const { banco: database } = await runLocal(jevEnabled("decide"));
+
+    expect(callsToJev[0]!.corpo.model, "o pedido continua com a versão fixada").toBe("jev-1.13.0");
+    expect(database.llm_calls).toHaveLength(1);
+
+    expect(database.llm_calls[0]).toMatchObject({ model: "typesafe/jev-1.14.0", cost_cents: null });
+    expect(database.messages[0]!.metadata).toMatchObject({ sentiment_jev_model: "jev-1.14.0" });
   });
 
-  it("observação com a IA de sempre caindo: a nota do Jev vale, em vez de ninguém ser chamado", async () => {
+  it("observation with the always falling AI: Jev's grade counts, instead of no one being called", async () => {
     vi.mocked(generateObject).mockRejectedValue(new Error("Overloaded"));
-    fornecedor(async () => respostaDoJev(0));
-    const { resultado, banco, rpcs } = await rodar(jevLigado("observacao"));
+    providerLocal(async () => answerJev(0));
+    const { resultado: result, banco: database, rpcs } = await runLocal(jevEnabled("observacao"));
 
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0 });
+    expect(result).toEqual({ skipped: false, sentiment_score: 0 });
     expect(generateObject).toHaveBeenCalledTimes(1);
-    // Em observação, mas foi a nota dele que decidiu: a linha diz "jev", não "jev_observacao".
-    expect(linhasDoJev(banco)[0]).toMatchObject({ status: "ok", origem_da_escolha: "jev" });
-    expect(linhasDaIaDeSempre(banco)[0], "a falha da IA de sempre segue visível em Execuções").toMatchObject({
+
+    expect(rowsJev(database)[0]).toMatchObject({ status: "ok", origem_da_escolha: "jev" });
+    expect(rowsOfIaOfAlways(database)[0], "a falha da IA de sempre segue visível em Execuções").toMatchObject({
       status: "erro",
-      // Sem consequência na tela: o Jev já tinha medido.
+
       origem_da_escolha: "jev_cobriu",
     });
-    expect(banco.messages[0]!.metadata).toMatchObject({ sentiment_score: 0, sentiment_engine: "jev" });
-    expect(alertas(rpcs)[0]!["p_payload"]).toMatchObject({ sentiment_score: 0, sentiment_engine: "jev" });
+    expect(database.messages[0]!.metadata).toMatchObject({ sentiment_score: 0, sentiment_engine: "jev" });
+    expect(alerts(rpcs)[0]!["p_payload"]).toMatchObject({ sentiment_score: 0, sentiment_engine: "jev" });
   });
 
-  it("sem IA de linguagem e o disjuntor aberto: nada sai, e o motivo é o do Jev, não 'falta chave'", async () => {
-    fornecedor(async () => respostaDoJev(0));
+  it("without language AI and the circuit breaker open: nothing comes out, and the reason is Jev's, not 'missing key'", async () => {
+    providerLocal(async () => answerJev(0));
     registrarFalha(ORG, "limite_de_taxa", Date.now());
-    const { resultado, banco } = await rodar(jevLigado("decide", false));
+    const { resultado: result, banco: database } = await runLocal(jevEnabled("decide", false));
 
-    expect(resultado).toEqual({ skipped: true, reason: "jev_disjuntor_aberto" });
-    expect(chamadasAoJev).toHaveLength(0);
-    expect(banco.llm_calls).toHaveLength(0);
+    expect(result).toEqual({ skipped: true, reason: "jev_disjuntor_aberto" });
+    expect(callsToJev).toHaveLength(0);
+    expect(database.llm_calls).toHaveLength(0);
   });
 
-  it("sem IA de linguagem e o Jev recusando: linha de erro com código próprio e aviso crítico", async () => {
-    // O único caso em que ninguém mediu — e é o único que vira erro em Execuções.
-    fornecedor(async () => new Response("{}", { status: 402 }));
-    const { resultado, banco } = await rodar(jevLigado("decide", false));
+  it("without language AI and Jev refusing: error line with its own code and critical warning", async () => {
 
-    expect(resultado).toEqual({ skipped: true, reason: "jev_falhou_sem_reserva" });
-    expect(banco.llm_calls).toHaveLength(1);
-    expect(banco.llm_calls[0]).toMatchObject({
+    providerLocal(async () => new Response("{}", { status: 402 }));
+    const { resultado: result, banco: database } = await runLocal(jevEnabled("decide", false));
+
+    expect(result).toEqual({ skipped: true, reason: "jev_falhou_sem_reserva" });
+    expect(database.llm_calls).toHaveLength(1);
+    expect(database.llm_calls[0]).toMatchObject({
       provider: "typesafe",
       model: "typesafe/jev-1.13.0",
       status: "erro",
@@ -741,217 +741,217 @@ describe("o Jev no worker de clima", () => {
       origem_da_escolha: "jev",
       cost_cents: 0,
     });
-    expect(banco.agent_inbox_items).toHaveLength(1);
-    expect(banco.agent_inbox_items[0]).toMatchObject({ severity: "critical" });
-    expect(banco.agent_inbox_items[0]!.body).toContain(AVISO_DO_JEV.semReserva);
+    expect(database.agent_inbox_items).toHaveLength(1);
+    expect(database.agent_inbox_items[0]).toMatchObject({ severity: "critical" });
+    expect(database.agent_inbox_items[0]!.body).toContain(AVISO_DO_JEV.semReserva);
   });
 
-  it("Jev desligado: nenhuma chamada ao fornecedor e nenhuma linha dele, mesmo com a chave cadastrada", async () => {
-    fornecedor(async () => respostaDoJev(0));
-    const cenario = jevLigado("decide");
-    cenario.settings = { llm: { provider: "anthropic" }, jev: { ligado: false, modo: "decide", aceite: ACEITE } };
-    const { resultado, banco } = await rodar(cenario);
+  it("Jev disconnected: no calls to the supplier and no lines from him, even with the key registered", async () => {
+    providerLocal(async () => answerJev(0));
+    const scenario = jevEnabled("decide");
+    scenario.settings = { llm: { provider: "anthropic" }, jev: { ligado: false, modo: "decide", aceite: ACCEPT } };
+    const { resultado: result, banco: database } = await runLocal(scenario);
 
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0.2 });
-    expect(chamadasAoJev).toHaveLength(0);
-    expect(linhasDoJev(banco)).toHaveLength(0);
-    // O caminho de antes do Jev, byte a byte: sem origem, sem motor novo na linha.
-    expect(linhasDaIaDeSempre(banco)[0]).toMatchObject({ status: "ok", origem_da_escolha: null });
+    expect(result).toEqual({ skipped: false, sentiment_score: 0.2 });
+    expect(callsToJev).toHaveLength(0);
+    expect(rowsJev(database)).toHaveLength(0);
+
+    expect(rowsOfIaOfAlways(database)[0]).toMatchObject({ status: "ok", origem_da_escolha: null });
   });
 
-  it("disjuntor aberto: a pergunta não sai e a IA de sempre mede como reserva", async () => {
-    fornecedor(async () => respostaDoJev(0));
+  it("open circuit breaker: the question does not come out and the usual AI measures as a backup", async () => {
+    providerLocal(async () => answerJev(0));
     registrarFalha(ORG, "limite_de_taxa", Date.now());
-    const { resultado, banco } = await rodar(jevLigado("decide"));
+    const { resultado: result, banco: database } = await runLocal(jevEnabled("decide"));
 
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0.2 });
-    expect(chamadasAoJev).toHaveLength(0);
-    expect(linhasDoJev(banco)).toHaveLength(0);
-    expect(linhasDaIaDeSempre(banco)[0]).toMatchObject({ origem_da_escolha: "reserva_do_jev" });
+    expect(result).toEqual({ skipped: false, sentiment_score: 0.2 });
+    expect(callsToJev).toHaveLength(0);
+    expect(rowsJev(database)).toHaveLength(0);
+    expect(rowsOfIaOfAlways(database)[0]).toMatchObject({ origem_da_escolha: "reserva_do_jev" });
   });
 
-  it("fornecedor lento: o teto corta em ~1,5 s e a reserva assume", async () => {
-    // O dreno roda os handlers em série: cada segundo aqui atrasa a fila inteira.
-    fornecedor(
+  it("slow supplier: ceiling cuts off in ~1.5s and reserve takes over", async () => {
+
+    providerLocal(
       (init) =>
-        new Promise<Response>((_ok, falha) => {
-          init.signal?.addEventListener("abort", () => falha(new DOMException("abortado", "AbortError")));
+        new Promise<Response>((okLocal, failure) => {
+          init.signal?.addEventListener("abort", () => failure(new DOMException("abortado", "AbortError")));
         }),
     );
-    const inicio = performance.now();
-    const { resultado, banco } = await rodar(jevLigado("decide"));
-    const duracao = performance.now() - inicio;
+    const start = performance.now();
+    const { resultado: result, banco: database } = await runLocal(jevEnabled("decide"));
+    const duration = performance.now() - start;
 
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0.2 });
-    expect(duracao, "o worker esperou o fornecedor além do teto").toBeLessThan(2_000);
-    expect(duracao, "cortou antes do teto — então não foi o teto que cortou").toBeGreaterThanOrEqual(1_400);
-    expect(linhasDaIaDeSempre(banco)[0]).toMatchObject({ origem_da_escolha: "reserva_do_jev" });
+    expect(result).toEqual({ skipped: false, sentiment_score: 0.2 });
+    expect(duration, "o worker esperou o fornecedor além do teto").toBeLessThan(2_000);
+    expect(duration, "cortou antes do teto — então não foi o teto que cortou").toBeGreaterThanOrEqual(1_400);
+    expect(rowsOfIaOfAlways(database)[0]).toMatchObject({ origem_da_escolha: "reserva_do_jev" });
   });
 });
 
-// ── O aviso da Central diz o desfecho de verdade, e se fecha sozinho ─────────
 
-describe("o aviso do Jev na Central", () => {
+
+describe("Jev's warning at Central", () => {
   beforeEach(() => {
-    chamadasAoJev = [];
+    callsToJev = [];
   });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  const recusa402 = async () => new Response("{}", { status: 402 });
+  const refusal402 = async () => new Response("{}", { status: 402 });
 
-  it("a reserva existe mas TAMBÉM cai: o aviso é crítico e não afirma que ela mede", async () => {
+  it("the reserve exists but ALSO drops: the warning is critical and does not state that it measures", async () => {
     vi.mocked(generateObject).mockRejectedValue(new Error("Overloaded"));
-    fornecedor(recusa402);
-    const { resultado, banco } = await rodar(jevLigado("decide"));
+    providerLocal(refusal402);
+    const { resultado: result, banco: database } = await runLocal(jevEnabled("decide"));
 
-    expect(resultado).toEqual({ skipped: true, reason: "classify_failed" });
-    expect(banco.agent_inbox_items).toHaveLength(1);
-    expect(banco.agent_inbox_items[0]).toMatchObject({ severity: "critical" });
-    expect(banco.agent_inbox_items[0]!.body).toContain(AVISO_DO_JEV.semReserva);
-    expect(banco.agent_inbox_items[0]!.body).not.toContain(AVISO_DO_JEV.comReserva);
-    // A linha de erro da IA de sempre não diz "mediu no lugar dele".
-    expect(linhasDaIaDeSempre(banco)[0]).toMatchObject({ status: "erro", origem_da_escolha: null });
+    expect(result).toEqual({ skipped: true, reason: "classify_failed" });
+    expect(database.agent_inbox_items).toHaveLength(1);
+    expect(database.agent_inbox_items[0]).toMatchObject({ severity: "critical" });
+    expect(database.agent_inbox_items[0]!.body).toContain(AVISO_DO_JEV.semReserva);
+    expect(database.agent_inbox_items[0]!.body).not.toContain(AVISO_DO_JEV.comReserva);
+
+    expect(rowsOfIaOfAlways(database)[0]).toMatchObject({ status: "erro", origem_da_escolha: null });
   });
 
-  it("o aviso aberto acompanha o desfecho: coberto vira crítico quando a reserva some", async () => {
-    fornecedor(async () => new Response(JSON.stringify({ detail: { error_type: "authentication_error" } }), { status: 401 }));
-    const cenario = jevLigado("decide");
-    const primeira = await rodar(cenario);
-    expect(primeira.banco.agent_inbox_items[0]).toMatchObject({ severity: "warn" });
+  it("the open warning accompanies the outcome: covered becomes critical when the reserve disappears", async () => {
+    providerLocal(async () => new Response(JSON.stringify({ detail: { error_type: "authentication_error" } }), { status: 401 }));
+    const scenario = jevEnabled("decide");
+    const firstLocal = await runLocal(scenario);
+    expect(firstLocal.banco.agent_inbox_items[0]).toMatchObject({ severity: "warn" });
 
-    // A reserva cai também; o aviso aberto é o MESMO, atualizado — não um segundo.
+
     vi.mocked(generateObject).mockRejectedValue(new Error("Overloaded"));
-    fornecedor(recusa402);
-    const segunda = await rodar(cenario, primeira.banco);
-    expect(segunda.banco.agent_inbox_items).toHaveLength(1);
-    expect(segunda.banco.agent_inbox_items[0]).toMatchObject({ severity: "critical", status: "open" });
-    expect(segunda.banco.agent_inbox_items[0]!.body).toContain(O_QUE_FAZER_DO_JEV.jev_sem_credito);
-    expect(segunda.banco.agent_inbox_items[0]!.body).toContain(AVISO_DO_JEV.semReserva);
+    providerLocal(refusal402);
+    const secondLocal = await runLocal(scenario, firstLocal.banco);
+    expect(secondLocal.banco.agent_inbox_items).toHaveLength(1);
+    expect(secondLocal.banco.agent_inbox_items[0]).toMatchObject({ severity: "critical", status: "open" });
+    expect(secondLocal.banco.agent_inbox_items[0]!.body).toContain(O_QUE_FAZER_DO_JEV.jev_sem_credito);
+    expect(secondLocal.banco.agent_inbox_items[0]!.body).toContain(AVISO_DO_JEV.semReserva);
   });
 
-  it("o Jev volta a medir: o aviso aberto se fecha sozinho", async () => {
-    fornecedor(recusa402);
-    const cenario = jevLigado("decide");
-    const primeira = await rodar(cenario);
-    expect(primeira.banco.agent_inbox_items[0]).toMatchObject({ status: "open" });
+  it("Jev measures again: the open warning closes by itself", async () => {
+    providerLocal(refusal402);
+    const scenario = jevEnabled("decide");
+    const firstLocal = await runLocal(scenario);
+    expect(firstLocal.banco.agent_inbox_items[0]).toMatchObject({ status: "open" });
 
-    fornecedor(async () => respostaDoJev(4));
-    const segunda = await rodar(cenario, primeira.banco);
-    expect(segunda.resultado).toEqual({ skipped: false, sentiment_score: 1 });
-    expect(segunda.banco.agent_inbox_items).toHaveLength(1);
-    expect(segunda.banco.agent_inbox_items[0]).toMatchObject({ status: "resolved" });
-    // A convenção do repo (`lib/event-log/aviso-do-laco.ts`, baseline): resolver
-    // carimba o quando. Sem ele a Central mostra um aviso fechado sem data.
-    expect(segunda.banco.agent_inbox_items[0]!.resolved_at).toEqual(expect.any(String));
+    providerLocal(async () => answerJev(4));
+    const secondLocal = await runLocal(scenario, firstLocal.banco);
+    expect(secondLocal.resultado).toEqual({ skipped: false, sentiment_score: 1 });
+    expect(secondLocal.banco.agent_inbox_items).toHaveLength(1);
+    expect(secondLocal.banco.agent_inbox_items[0]).toMatchObject({ status: "resolved" });
+
+
+    expect(secondLocal.banco.agent_inbox_items[0]!.resolved_at).toEqual(expect.any(String));
   });
 
-  const foraDoAr = async () => new Response("{}", { status: 503 });
-  function falhasAnteriores(n: number): void {
-    const haDezMinutos = Date.now() - 10 * 60_000;
-    for (let i = 0; i < n; i++) registrarFalha(ORG, "provedor_indisponivel", haDezMinutos);
+  const outDoAr = async () => new Response("{}", { status: 503 });
+  function failuresPrevious(n: number): void {
+    const agoTenMinutes = Date.now() - 10 * 60_000;
+    for (let i = 0; i < n; i++) registrarFalha(ORG, "provedor_indisponivel", agoTenMinutes);
   }
 
-  it("sem IA de linguagem, a 4ª falha seguida que passa sozinha ainda não avisa (controle)", async () => {
-    fornecedor(foraDoAr);
-    falhasAnteriores(3);
-    const { resultado, banco } = await rodar(jevLigado("decide", false));
+  it("without language AI, the 4th failure in a row that passes alone still does not warn (control)", async () => {
+    providerLocal(outDoAr);
+    failuresPrevious(3);
+    const { resultado: result, banco: database } = await runLocal(jevEnabled("decide", false));
 
-    expect(chamadasAoJev, "a 4ª tentativa saiu").toHaveLength(1);
-    expect(resultado).toEqual({ skipped: true, reason: "jev_falhou_sem_reserva" });
-    expect(banco.agent_inbox_items).toHaveLength(0);
+    expect(callsToJev, "a 4ª tentativa saiu").toHaveLength(1);
+    expect(result).toEqual({ skipped: true, reason: "jev_falhou_sem_reserva" });
+    expect(database.agent_inbox_items).toHaveLength(0);
   });
 
-  it("sem IA de linguagem, a 5ª falha seguida abre UM aviso crítico — e ele fecha quando o Jev volta", async () => {
-    fornecedor(foraDoAr);
-    falhasAnteriores(4);
-    const cenario = jevLigado("decide", false);
-    const primeira = await rodar(cenario);
+  it("without language AI, the 5th failure in a row opens ONE critical warning — and it closes when Jev comes back", async () => {
+    providerLocal(outDoAr);
+    failuresPrevious(4);
+    const scenario = jevEnabled("decide", false);
+    const firstLocal = await runLocal(scenario);
 
-    expect(chamadasAoJev).toHaveLength(1);
-    expect(primeira.banco.agent_inbox_items).toHaveLength(1);
-    const aviso = primeira.banco.agent_inbox_items[0]!;
-    expect(aviso).toMatchObject({ title: AVISO_DO_JEV.titulo, severity: "critical", status: "open" });
-    expect(aviso.body).toContain(O_QUE_FAZER_DO_JEV.jev_provedor_indisponivel);
-    expect(aviso.body).toContain(AVISO_DO_JEV.semReserva);
-    expect(aviso.body).toContain(AVISO_DO_JEV.quedaSustentada);
-    expect(aviso.body).toContain(AVISO_DO_JEV.rearme);
+    expect(callsToJev).toHaveLength(1);
+    expect(firstLocal.banco.agent_inbox_items).toHaveLength(1);
+    const notice = firstLocal.banco.agent_inbox_items[0]!;
+    expect(notice).toMatchObject({ title: AVISO_DO_JEV.titulo, severity: "critical", status: "open" });
+    expect(notice.body).toContain(O_QUE_FAZER_DO_JEV.jev_provedor_indisponivel);
+    expect(notice.body).toContain(AVISO_DO_JEV.semReserva);
+    expect(notice.body).toContain(AVISO_DO_JEV.quedaSustentada);
+    expect(notice.body).toContain(AVISO_DO_JEV.rearme);
 
-    // Passados os 5 minutos do disjuntor, o Jev responde: o mesmo aviso se fecha.
+
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime(Date.now() + 6 * 60_000);
-      fornecedor(async () => respostaDoJev(4));
-      const segunda = await rodar(cenario, primeira.banco);
-      expect(segunda.resultado).toEqual({ skipped: false, sentiment_score: 1 });
-      expect(segunda.banco.agent_inbox_items).toHaveLength(1);
-      expect(segunda.banco.agent_inbox_items[0]).toMatchObject({ status: "resolved" });
+      providerLocal(async () => answerJev(4));
+      const secondLocal = await runLocal(scenario, firstLocal.banco);
+      expect(secondLocal.resultado).toEqual({ skipped: false, sentiment_score: 1 });
+      expect(secondLocal.banco.agent_inbox_items).toHaveLength(1);
+      expect(secondLocal.banco.agent_inbox_items[0]).toMatchObject({ status: "resolved" });
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("com IA de linguagem, a queda do Jev não avisa: a reserva mede no lugar dele", async () => {
-    fornecedor(foraDoAr);
-    falhasAnteriores(4);
-    const { resultado, banco } = await rodar(jevLigado("decide"));
+  it("With language AI, Jev's fall doesn't warn: the reserve measures in his place", async () => {
+    providerLocal(outDoAr);
+    failuresPrevious(4);
+    const { resultado: result, banco: database } = await runLocal(jevEnabled("decide"));
 
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0.2 });
-    expect(banco.agent_inbox_items).toHaveLength(0);
+    expect(result).toEqual({ skipped: false, sentiment_score: 0.2 });
+    expect(database.agent_inbox_items).toHaveLength(0);
   });
 
 });
 
-describe("o Jev por tarefa no worker de clima", () => {
+describe("Jev per task in the weather worker", () => {
   beforeEach(() => {
-    chamadasAoJev = [];
+    callsToJev = [];
   });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  const comTarefa = (modo: "observacao" | "decide", estado: string): Cenario => {
-    const c = jevLigado(modo);
-    const jev = (c.settings as { jev: Linha }).jev;
-    return { ...c, settings: { ...c.settings, jev: { ...jev, tarefas: { clima: { estado } } } } };
+  const withTask = (modo: "observacao" | "decide", state: string): Scenario => {
+    const c = jevEnabled(modo);
+    const jev = (c.settings as { jev: Row }).jev;
+    return { ...c, settings: { ...c.settings, jev: { ...jev, tarefas: { clima: { estado: state } } } } };
   };
 
-  it("clima gravado decidindo vence o `modo` de observação: a nota do Jev vale", async () => {
-    fornecedor(async () => respostaDoJev(0));
-    const { resultado } = await rodar(comTarefa("observacao", "decidindo"));
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0 });
+  it("recorded climate deciding to win the observation `modo`: Jev's score counts", async () => {
+    providerLocal(async () => answerJev(0));
+    const { resultado: result } = await runLocal(withTask("observacao", "decidindo"));
+    expect(result).toEqual({ skipped: false, sentiment_score: 0 });
     expect(generateObject).not.toHaveBeenCalled();
   });
 
-  it("clima desligado com o interruptor ligado: nada sai para o Jev, a IA de sempre mede", async () => {
-    fornecedor(async () => respostaDoJev(0));
-    const { resultado, banco } = await rodar(comTarefa("decide", "desligada"));
-    expect(chamadasAoJev).toHaveLength(0);
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0.2 });
-    expect(linhasDoJev(banco)).toHaveLength(0);
+  it("climate off with the switch on: nothing comes out for Jev, the usual AI measures", async () => {
+    providerLocal(async () => answerJev(0));
+    const { resultado: result, banco: database } = await runLocal(withTask("decide", "desligada"));
+    expect(callsToJev).toHaveLength(0);
+    expect(result).toEqual({ skipped: false, sentiment_score: 0.2 });
+    expect(rowsJev(database)).toHaveLength(0);
   });
 
-  it("clima desligado e sem IA de sempre: ninguém mede, como com o Jev desligado", async () => {
-    fornecedor(async () => respostaDoJev(0));
-    const c = comTarefa("decide", "desligada");
-    const { resultado } = await rodar({ ...c, credenciais: c.credenciais!.filter((l) => l.provider === "typesafe") });
-    expect(chamadasAoJev).toHaveLength(0);
-    expect(resultado).toEqual({ skipped: true, reason: "ai_gateway_key_missing" });
+  it("climate off and without AI as usual: no one measures it, like with Jev off", async () => {
+    providerLocal(async () => answerJev(0));
+    const c = withTask("decide", "desligada");
+    const { resultado: result } = await runLocal({ ...c, credenciais: c.credenciais!.filter((l) => l.provider === "typesafe") });
+    expect(callsToJev).toHaveLength(0);
+    expect(result).toEqual({ skipped: true, reason: "ai_gateway_key_missing" });
   });
 });
 
-const AGENTE = "88888888-8888-4888-8888-888888888888";
-const VERSAO = "99999999-9999-4999-8999-999999999999";
-const CONTATO = "abababab-abab-4bab-8bab-abababababab";
-/** O número da conversa, e outro número da mesma empresa. */
-const SESSAO = "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd";
-const OUTRO_NUMERO = "efefefef-efef-4fef-8fef-efefefefefef";
-const FRASE_NATURAL = "quero falar com alguém de verdade aí, não com robô";
+const AGENT = "88888888-8888-4888-8888-888888888888";
+const VERSION = "99999999-9999-4999-8999-999999999999";
+const CONTACT = "abababab-abab-4bab-8bab-abababababab";
 
-/** Um agente (e a versão dele) — publicado no número da conversa, salvo quando dito. */
-function agente(id: string, versao: string, over: { sessao?: string; palavras?: string[] } & Linha = {}): [Linha, Linha] {
-  const { sessao = SESSAO, palavras = [], ...doAgente } = over;
+const SESSION = "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd";
+const OTHER_NUMBER = "efefefef-efef-4fef-8fef-efefefefefef";
+const PHRASE_NATURAL = "quero falar com alguém de verdade aí, não com robô";
+
+
+function agent(id: string, version: string, over: { sessao?: string; palavras?: string[] } & Row = {}): [Row, Row] {
+  const { sessao: session = SESSION, palavras: words = [], ...doAgent } = over;
   return [
     {
       id,
@@ -959,55 +959,55 @@ function agente(id: string, versao: string, over: { sessao?: string; palavras?: 
       kind: "mcp_agent",
       is_active: true,
       paused_at: null,
-      published_version_id: versao,
+      published_version_id: version,
       archived_at: null,
       priority: 0,
       created_at: "2026-09-01T00:00:00.000Z",
       config: {},
-      ...doAgente,
+      ...doAgent,
     },
-    { id: versao, organization_id: ORG, status: "published", channel_session_id: sessao, handoff_keywords: palavras },
+    { id: version, organization_id: ORG, status: "published", channel_session_id: session, handoff_keywords: words },
   ];
 }
 
-/** O mundo em que o turno do agente rodaria: um agente publicado no número da conversa, o contato livre. */
-function comAgenteNoAr(
-  c: Cenario,
-  over: { corpo?: string; palavras?: string[]; contato?: Linha; conversa?: Linha; agente?: Linha; sessaoDoAgente?: string } = {},
-): Banco {
-  const banco = montarBanco(c);
-  banco.messages[0]!.body = over.corpo ?? FRASE_NATURAL;
-  banco.conversations = [
+
+function withAgentInAr(
+  c: Scenario,
+  over: { corpo?: string; palavras?: string[]; contato?: Row; conversa?: Row; agente?: Row; sessaoDoAgente?: string } = {},
+): Database {
+  const database = buildDatabase(c);
+  database.messages[0]!.body = over.corpo ?? PHRASE_NATURAL;
+  database.conversations = [
     {
       id: CONV,
       organization_id: ORG,
-      channel_session_id: SESSAO,
+      channel_session_id: SESSION,
       active_ai_agent_id: null,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       is_group: false,
       status: "open",
       assigned_to_user_id: null,
       bot_silenced_until: null,
       last_handoff_at: null,
-      // O embed `organizations:organization_id(status)` que o portão de
-      // elegibilidade lê (spec cobrança §4): sem status, a régua falha fechada.
+
+
       organizations: { status: "active" },
       ...over.conversa,
     },
   ];
-  banco.contacts = [{ id: CONTATO, organization_id: ORG, is_blocked: false, ...over.contato }];
-  const [a, v] = agente(AGENTE, VERSAO, { sessao: over.sessaoDoAgente, palavras: over.palavras, ...over.agente });
-  banco.ai_agents = [a];
-  banco.ai_agent_versions = [v];
-  return banco;
+  database.contacts = [{ id: CONTACT, organization_id: ORG, is_blocked: false, ...over.contato }];
+  const [a, v] = agent(AGENT, VERSION, { sessao: over.sessaoDoAgente, palavras: over.palavras, ...over.agente });
+  database.ai_agents = [a];
+  database.ai_agent_versions = [v];
+  return database;
 }
 
-let seqDeMensagem = 0;
-/** Outra mensagem da mesma conversa, antes da do evento. */
-function mensagem(direction: "inbound" | "outbound", body: string): Linha {
-  seqDeMensagem += 1;
+let seqOfMessage = 0;
+
+function message(direction: "inbound" | "outbound", body: string): Row {
+  seqOfMessage += 1;
   return {
-    id: `a0a0a0a0-0000-4000-8000-${String(seqDeMensagem).padStart(12, "0")}`,
+    id: `a0a0a0a0-0000-4000-8000-${String(seqOfMessage).padStart(12, "0")}`,
     organization_id: ORG,
     conversation_id: CONV,
     body,
@@ -1016,16 +1016,16 @@ function mensagem(direction: "inbound" | "outbound", body: string): Linha {
   };
 }
 
-/** Responde cada pergunta pelo id: o clima na posição `nivel`, os pedidos pelo `noul`. */
-function respostaPorPergunta(noul: Record<string, number>, nivel = 3) {
+
+function answerByQuestion(noul: Record<string, number>, level = 3) {
   return async (init: RequestInit): Promise<Response> => {
-    const perguntas = (JSON.parse(String(init.body)) as { questions: Record<string, unknown> }).questions;
+    const questions = (JSON.parse(String(init.body)) as { questions: Record<string, unknown> }).questions;
     const answers: Record<string, unknown> = {};
-    if ("clima" in perguntas) {
-      answers.clima = { type: "score", score: nivel, confidence: 0.9, legend: {}, probabilities: { [String(nivel)]: 0.9 } };
+    if ("clima" in questions) {
+      answers.clima = { type: "score", score: level, confidence: 0.9, legend: {}, probabilities: { [String(level)]: 0.9 } };
     }
     for (const id of ["humano", "opt_out"]) {
-      if (id in perguntas) answers[id] = { type: "noul", noul: noul[id] ?? 0.1 };
+      if (id in questions) answers[id] = { type: "noul", noul: noul[id] ?? 0.1 };
     }
     return new Response(JSON.stringify({ model: "jev-1.13.0", answers, usage: { input_tokens: 400, output_tokens: 2 } }), {
       status: 200,
@@ -1034,47 +1034,47 @@ function respostaPorPergunta(noul: Record<string, number>, nivel = 3) {
   };
 }
 
-const perguntasDosPedidos = () =>
-  chamadasAoJev.filter((c) => !("clima" in (c.corpo.questions ?? {}))).map((c) => Object.keys(c.corpo.questions ?? {}));
-const doClima = () => chamadasAoJev.filter((c) => "clima" in (c.corpo.questions ?? {}));
+const questionsOfOrders = () =>
+  callsToJev.filter((c) => !("clima" in (c.corpo.questions ?? {}))).map((c) => Object.keys(c.corpo.questions ?? {}));
+const doClimate = () => callsToJev.filter((c) => "clima" in (c.corpo.questions ?? {}));
 
-/** O Jev ligado com as tarefas dos pedidos neste estado. */
-function comPedidos(tarefas: Record<string, string>, modo: "observacao" | "decide" = "decide"): Cenario {
-  const c = jevLigado(modo);
-  const jev = (c.settings as { jev: Linha }).jev;
+
+function withOrders(tasks: Record<string, string>, modo: "observacao" | "decide" = "decide"): Scenario {
+  const c = jevEnabled(modo);
+  const jev = (c.settings as { jev: Row }).jev;
   return {
     ...c,
     settings: {
       ...c.settings,
-      jev: { ...jev, tarefas: Object.fromEntries(Object.entries(tarefas).map(([id, estado]) => [id, { estado }])) },
+      jev: { ...jev, tarefas: Object.fromEntries(Object.entries(tasks).map(([id, state]) => [id, { estado: state }])) },
     },
   };
 }
 
-describe("os pedidos do cliente no worker de clima", () => {
+describe("customer requests in the weather worker", () => {
   beforeEach(() => {
-    chamadasAoJev = [];
+    callsToJev = [];
   });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("frase natural, agente no ar: os pedidos vão numa chamada PRÓPRIA, e o clima segue igual", async () => {
-    fornecedor(respostaPorPergunta({ humano: 0.97, opt_out: 0.03 }, 0));
-    const cenario = jevLigado("decide");
-    const { resultado, banco, rpcs } = await rodar(cenario, comAgenteNoAr(cenario));
+  it("natural phrase, agent on the air: requests go on a PROPER call, and the atmosphere remains the same", async () => {
+    providerLocal(answerByQuestion({ humano: 0.97, opt_out: 0.03 }, 0));
+    const scenario = jevEnabled("decide");
+    const { resultado: result, banco: database, rpcs } = await runLocal(scenario, withAgentInAr(scenario));
 
-    // O clima: o mesmo desfecho de sem os pedidos (a nota do Jev decide e chama uma pessoa).
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0 });
-    expect(doClima()).toHaveLength(1);
-    expect(Object.keys(doClima()[0]!.corpo.questions!)).toEqual(["clima"]);
-    expect(alertas(rpcs)).toHaveLength(1);
-    // Os pedidos: outra chamada, com as duas perguntas, e só a mensagem.
-    expect(perguntasDosPedidos()).toEqual([["humano", "opt_out"]]);
-    const dosPedidos = chamadasAoJev.find((c) => !("clima" in (c.corpo.questions ?? {})))!;
-    expect(dosPedidos.corpo.state).toBe(FRASE_NATURAL);
 
-    expect(banco.jev_observacoes).toEqual([
+    expect(result).toEqual({ skipped: false, sentiment_score: 0 });
+    expect(doClimate()).toHaveLength(1);
+    expect(Object.keys(doClimate()[0]!.corpo.questions!)).toEqual(["clima"]);
+    expect(alerts(rpcs)).toHaveLength(1);
+
+    expect(questionsOfOrders()).toEqual([["humano", "opt_out"]]);
+    const ofOrders = callsToJev.find((c) => !("clima" in (c.corpo.questions ?? {})))!;
+    expect(ofOrders.corpo.state).toBe(PHRASE_NATURAL);
+
+    expect(database.jev_observacoes).toEqual([
       expect.objectContaining({
         organization_id: ORG,
         tarefa: "humano",
@@ -1087,71 +1087,71 @@ describe("os pedidos do cliente no worker de clima", () => {
       }),
       expect.objectContaining({ tarefa: "opt_out", rotulo_jev: "nao", rotulo_atual: "nao" }),
     ]);
-    expect(linhasDoJev(banco).map((l) => l.purpose).sort()).toEqual(["jev_pedidos", "sentiment_classify"]);
-    expect(linhasDoJev(banco).find((l) => l.purpose === "jev_pedidos")).toMatchObject({
-      agent_id: AGENTE,
-      contact_id: CONTATO,
+    expect(rowsJev(database).map((l) => l.purpose).sort()).toEqual(["jev_pedidos", "sentiment_classify"]);
+    expect(rowsJev(database).find((l) => l.purpose === "jev_pedidos")).toMatchObject({
+      agent_id: AGENT,
+      contact_id: CONTACT,
       origem_da_escolha: "jev_observacao",
       status: "ok",
     });
-    // O Jev só observou: nada no contato nem na conversa mudou.
-    expect(banco.contacts).toEqual([{ id: CONTATO, organization_id: ORG, is_blocked: false }]);
-    expect(banco.conversations![0]).toMatchObject({ bot_silenced_until: null, assigned_to_user_id: null, last_handoff_at: null });
+
+    expect(database.contacts).toEqual([{ id: CONTACT, organization_id: ORG, is_blocked: false }]);
+    expect(database.conversations![0]).toMatchObject({ bot_silenced_until: null, assigned_to_user_id: null, last_handoff_at: null });
   });
 
-  it("a regra de descadastro pegou ('me deixa em paz'): nenhuma das duas sai — no turno, ela também passa a conversa", async () => {
-    fornecedor(respostaPorPergunta({}));
-    const cenario = jevLigado("decide");
-    await rodar(cenario, comAgenteNoAr(cenario, { corpo: "me deixa em paz" }));
-    expect(perguntasDosPedidos()).toEqual([]);
-    expect(doClima(), "o clima segue medindo (controle)").toHaveLength(1);
+  it("the unsubscribe rule stuck ('leave me alone'): neither of them leaves — during the turn, she also passes on the conversation", async () => {
+    providerLocal(answerByQuestion({}));
+    const scenario = jevEnabled("decide");
+    await runLocal(scenario, withAgentInAr(scenario, { corpo: "me deixa em paz" }));
+    expect(questionsOfOrders()).toEqual([]);
+    expect(doClimate(), "o clima segue medindo (controle)").toHaveLength(1);
   });
 
-  it("a regra de pessoa pegou ('quero falar com um atendente'): só a de parar de receber sai", async () => {
-    fornecedor(respostaPorPergunta({}));
-    const cenario = jevLigado("decide");
-    await rodar(cenario, comAgenteNoAr(cenario, { corpo: "quero falar com um atendente" }));
-    expect(perguntasDosPedidos()).toEqual([["opt_out"]]);
+  it("the person rule has taken effect ('I want to speak to an attendant'): only the rule to stop receiving comes out", async () => {
+    providerLocal(answerByQuestion({}));
+    const scenario = jevEnabled("decide");
+    await runLocal(scenario, withAgentInAr(scenario, { corpo: "quero falar com um atendente" }));
+    expect(questionsOfOrders()).toEqual([["opt_out"]]);
   });
 
-  it("a palavra de passagem do agente (como o turno a lê) pegou: a pergunta de pessoa NÃO sai", async () => {
-    fornecedor(respostaPorPergunta({}));
-    const cenario = jevLigado("decide");
-    // Maiúscula e espaço, como a tela deixa gravar: o turno normaliza, e o worker também.
-    await rodar(cenario, comAgenteNoAr(cenario, { corpo: "chama o gerente por favor", palavras: [" Gerente "] }));
-    expect(perguntasDosPedidos()).toEqual([["opt_out"]]);
+  it("the agent's pass word (as the shift reads it) caught: the person question DOES NOT come out", async () => {
+    providerLocal(answerByQuestion({}));
+    const scenario = jevEnabled("decide");
+
+    await runLocal(scenario, withAgentInAr(scenario, { corpo: "chama o gerente por favor", palavras: [" Gerente "] }));
+    expect(questionsOfOrders()).toEqual([["opt_out"]]);
   });
 
   it.each([
     ["do membro do roteador do número", "gerente", "chama o gerente por favor"],
     ["do agente da campanha que criou a conversa", "dono", "quero falar com o dono"],
-  ])("a palavra de passagem %s pegou: a pergunta de pessoa NÃO sai", async (quem, palavra, corpo) => {
-    fornecedor(respostaPorPergunta({}));
-    const cenario = jevLigado("decide");
-    const banco = comAgenteNoAr(cenario, { corpo });
-    const [outro, versaoDoOutro] = agente("12121212-1212-4212-8212-121212121212", "13131313-1313-4313-8313-131313131313", {
-      sessao: OUTRO_NUMERO,
-      palavras: [palavra],
+  ])("the passage word %s caught: the person's question DOES NOT come out", async (who, word, bodyLocal) => {
+    providerLocal(answerByQuestion({}));
+    const scenario = jevEnabled("decide");
+    const database = withAgentInAr(scenario, { corpo: bodyLocal });
+    const [other, versionDoOther] = agent("12121212-1212-4212-8212-121212121212", "13131313-1313-4313-8313-131313131313", {
+      sessao: OTHER_NUMBER,
+      palavras: [word],
     });
-    banco.ai_agents!.push(outro);
-    banco.ai_agent_versions!.push(versaoDoOutro);
-    if (quem.includes("roteador")) {
-      banco.ai_routers = [{ id: "r-1", organization_id: ORG, is_active: true, channel_session_id: SESSAO, fallback_agent_id: null }];
-      banco.ai_router_members = [{ router_id: "r-1", organization_id: ORG, agent_id: outro.id }];
+    database.ai_agents!.push(other);
+    database.ai_agent_versions!.push(versionDoOther);
+    if (who.includes("roteador")) {
+      database.ai_routers = [{ id: "r-1", organization_id: ORG, is_active: true, channel_session_id: SESSION, fallback_agent_id: null }];
+      database.ai_router_members = [{ router_id: "r-1", organization_id: ORG, agent_id: other.id }];
     } else {
-      banco.campaigns = [{ id: "camp-1", organization_id: ORG, agent_id: outro.id }];
-      banco.campaign_recipients = [{ organization_id: ORG, campaign_id: "camp-1", conversation_id: CONV }];
+      database.campaigns = [{ id: "camp-1", organization_id: ORG, agent_id: other.id }];
+      database.campaign_recipients = [{ organization_id: ORG, campaign_id: "camp-1", conversation_id: CONV }];
     }
-    await rodar(cenario, banco);
-    expect(perguntasDosPedidos()).toEqual([["opt_out"]]);
+    await runLocal(scenario, database);
+    expect(questionsOfOrders()).toEqual([["opt_out"]]);
   });
 
-  it("a regra pegou os dois: nenhuma chamada dos pedidos", async () => {
-    fornecedor(respostaPorPergunta({}));
-    const cenario = jevLigado("decide");
-    await rodar(cenario, comAgenteNoAr(cenario, { corpo: "me deixa em paz, quero falar com um atendente" }));
-    expect(perguntasDosPedidos()).toEqual([]);
-    expect(doClima(), "o clima segue medindo (controle)").toHaveLength(1);
+  it("the rule caught them both: no call of orders", async () => {
+    providerLocal(answerByQuestion({}));
+    const scenario = jevEnabled("decide");
+    await runLocal(scenario, withAgentInAr(scenario, { corpo: "me deixa em paz, quero falar com um atendente" }));
+    expect(questionsOfOrders()).toEqual([]);
+    expect(doClimate(), "o clima segue medindo (controle)").toHaveLength(1);
   });
 
   it.each([
@@ -1163,180 +1163,180 @@ describe("os pedidos do cliente no worker de clima", () => {
     ["agente pausado pela tela (a versão segue publicada)", { agente: { paused_at: "2026-09-20T00:00:00.000Z" } }],
     ["agente despublicado", { agente: { published_version_id: null } }],
     ["agente arquivado", { agente: { archived_at: "2026-09-20T00:00:00.000Z" } }],
-    ["o único agente publicado em OUTRO número", { sessaoDoAgente: OUTRO_NUMERO }],
+    ["o único agente publicado em OUTRO número", { sessaoDoAgente: OTHER_NUMBER }],
     ["conversa sem número", { conversa: { channel_session_id: null } }],
-    // A empresa suspensa: o portão veta o turno (`org_nao_operante`), então o Jev não pergunta.
+
     ["empresa suspensa", { conversa: { organizations: { status: "suspended" } }, vetoDaElegibilidade: true }],
-  ])("%s: o turno não rodaria, e os pedidos não são perguntados", async (_caso, over) => {
-    fornecedor(respostaPorPergunta({ humano: 0.99 }));
-    const cenario = jevLigado("decide");
-    const { banco } = await rodar(cenario, comAgenteNoAr(cenario, over));
-    expect(perguntasDosPedidos()).toEqual([]);
-    const semEfeito = "agente" in over || "vetoDaElegibilidade" in over;
-    expect(doClima(), "o clima mede só quando o alerta teria efeito").toHaveLength(semEfeito ? 0 : 1);
-    expect(banco.jev_observacoes ?? []).toEqual([]);
+  ])("%s: the shift would not rotate, and orders are not asked", async (caseValue, over) => {
+    providerLocal(answerByQuestion({ humano: 0.99 }));
+    const scenario = jevEnabled("decide");
+    const { banco: database } = await runLocal(scenario, withAgentInAr(scenario, over));
+    expect(questionsOfOrders()).toEqual([]);
+    const withoutEffect = "agente" in over || "vetoDaElegibilidade" in over;
+    expect(doClimate(), "o clima mede só quando o alerta teria efeito").toHaveLength(withoutEffect ? 0 : 1);
+    expect(database.jev_observacoes ?? []).toEqual([]);
   });
 
-  it("outra conversa do MESMO contato está com uma pessoa (robô calado): os pedidos não são perguntados", async () => {
-    fornecedor(respostaPorPergunta({ humano: 0.99 }));
-    const cenario = jevLigado("decide");
-    const banco = comAgenteNoAr(cenario);
-    banco.conversations!.push({
+  it("another conversation from the SAME contact is with a person (silent robot): requests are not asked", async () => {
+    providerLocal(answerByQuestion({ humano: 0.99 }));
+    const scenario = jevEnabled("decide");
+    const database = withAgentInAr(scenario);
+    database.conversations!.push({
       id: "44444444-0000-4000-8000-000000000044",
       organization_id: ORG,
-      channel_session_id: OUTRO_NUMERO,
-      contact_id: CONTATO,
+      channel_session_id: OTHER_NUMBER,
+      contact_id: CONTACT,
       bot_silenced_until: "2999-01-01T00:00:00.000Z",
     });
-    await rodar(cenario, banco);
-    expect(perguntasDosPedidos()).toEqual([]);
-    expect(doClima(), "o clima segue medindo (controle)").toHaveLength(1);
+    await runLocal(scenario, database);
+    expect(questionsOfOrders()).toEqual([]);
+    expect(doClimate(), "o clima segue medindo (controle)").toHaveLength(1);
   });
 
-  it("roteador no número, com o membro publicado em outro número e sem agente resolvido: os pedidos SÃO perguntados", async () => {
-    fornecedor(respostaPorPergunta({ humano: 0.97 }));
-    const cenario = jevLigado("decide");
-    const banco = comAgenteNoAr(cenario, { sessaoDoAgente: OUTRO_NUMERO });
-    const [outro, versaoDoOutro] = agente("14141414-1414-4414-8414-141414141414", "15151515-1515-4515-8515-151515151515", {
-      sessao: OUTRO_NUMERO,
+  it("router on the number, with the member published on another number and no agent resolved: requests ARE queried", async () => {
+    providerLocal(answerByQuestion({ humano: 0.97 }));
+    const scenario = jevEnabled("decide");
+    const database = withAgentInAr(scenario, { sessaoDoAgente: OTHER_NUMBER });
+    const [other, versionDoOther] = agent("14141414-1414-4414-8414-141414141414", "15151515-1515-4515-8515-151515151515", {
+      sessao: OTHER_NUMBER,
     });
-    banco.ai_agents!.push(outro);
-    banco.ai_agent_versions!.push(versaoDoOutro);
-    banco.ai_routers = [{ id: "r-2", organization_id: ORG, is_active: true, channel_session_id: SESSAO, fallback_agent_id: null }];
-    banco.ai_router_members = [{ router_id: "r-2", organization_id: ORG, agent_id: AGENTE }];
-    await rodar(cenario, banco);
-    expect(perguntasDosPedidos()).toEqual([["humano", "opt_out"]]);
+    database.ai_agents!.push(other);
+    database.ai_agent_versions!.push(versionDoOther);
+    database.ai_routers = [{ id: "r-2", organization_id: ORG, is_active: true, channel_session_id: SESSION, fallback_agent_id: null }];
+    database.ai_router_members = [{ router_id: "r-2", organization_id: ORG, agent_id: AGENT }];
+    await runLocal(scenario, database);
+    expect(questionsOfOrders()).toEqual([["humano", "opt_out"]]);
   });
 
   it.each(["membro", "fallback"] as const)(
-    "o %s do roteador do número pausado pela tela, e ninguém mais: os pedidos não são perguntados",
-    async (papel) => {
-      fornecedor(respostaPorPergunta({ humano: 0.99 }));
-      const cenario = jevLigado("decide");
-      const banco = comAgenteNoAr(cenario, { sessaoDoAgente: OUTRO_NUMERO });
-      const [pausado, versaoDoPausado] = agente("16161616-1616-4616-8616-161616161616", "17171717-1717-4717-8717-171717171717", {
-        sessao: OUTRO_NUMERO,
+    "the number router's %s paused by the screen, and no one else: requests are not asked",
+    async (role) => {
+      providerLocal(answerByQuestion({ humano: 0.99 }));
+      const scenario = jevEnabled("decide");
+      const database = withAgentInAr(scenario, { sessaoDoAgente: OTHER_NUMBER });
+      const [paused, versionDoPaused] = agent("16161616-1616-4616-8616-161616161616", "17171717-1717-4717-8717-171717171717", {
+        sessao: OTHER_NUMBER,
         paused_at: "2026-09-20T00:00:00.000Z",
       });
-      banco.ai_agents!.push(pausado);
-      banco.ai_agent_versions!.push(versaoDoPausado);
-      banco.ai_routers = [
-        { id: "r-3", organization_id: ORG, is_active: true, channel_session_id: SESSAO, fallback_agent_id: papel === "fallback" ? pausado.id : null },
+      database.ai_agents!.push(paused);
+      database.ai_agent_versions!.push(versionDoPaused);
+      database.ai_routers = [
+        { id: "r-3", organization_id: ORG, is_active: true, channel_session_id: SESSION, fallback_agent_id: role === "fallback" ? paused.id : null },
       ];
-      banco.ai_router_members = papel === "membro" ? [{ router_id: "r-3", organization_id: ORG, agent_id: pausado.id }] : [];
-      const { banco: depois } = await rodar(cenario, banco);
-      expect(perguntasDosPedidos()).toEqual([]);
-      expect(doClima(), "o clima segue medindo (controle)").toHaveLength(1);
-      expect(depois.jev_observacoes ?? []).toEqual([]);
+      database.ai_router_members = role === "membro" ? [{ router_id: "r-3", organization_id: ORG, agent_id: paused.id }] : [];
+      const { banco: after } = await runLocal(scenario, database);
+      expect(questionsOfOrders()).toEqual([]);
+      expect(doClimate(), "o clima segue medindo (controle)").toHaveLength(1);
+      expect(after.jev_observacoes ?? []).toEqual([]);
     },
   );
 
-  it("organização com o atendimento delegado a um sistema de fora: os pedidos não são perguntados", async () => {
-    fornecedor(respostaPorPergunta({ humano: 0.99 }));
-    const c = jevLigado("decide");
-    const cenario = { ...c, settings: { ...c.settings, ai_dispatch_mode: "external" } };
-    const { banco } = await rodar(cenario, comAgenteNoAr(cenario));
-    expect(perguntasDosPedidos()).toEqual([]);
-    expect(doClima(), "o clima segue medindo (controle)").toHaveLength(1);
-    expect(banco.jev_observacoes ?? []).toEqual([]);
+  it("organization with service delegated to an outside system: requests are not asked", async () => {
+    providerLocal(answerByQuestion({ humano: 0.99 }));
+    const c = jevEnabled("decide");
+    const scenario = { ...c, settings: { ...c.settings, ai_dispatch_mode: "external" } };
+    const { banco: database } = await runLocal(scenario, withAgentInAr(scenario));
+    expect(questionsOfOrders()).toEqual([]);
+    expect(doClimate(), "o clima segue medindo (controle)").toHaveLength(1);
+    expect(database.jev_observacoes ?? []).toEqual([]);
   });
 
-  it("a rajada: a regra pegou o pedido na mensagem anterior sem resposta — a pergunta de pessoa não sai nesta", async () => {
-    fornecedor(respostaPorPergunta({}));
-    const cenario = jevLigado("decide");
-    const banco = comAgenteNoAr(cenario, { corpo: "por favor, alguém de verdade" });
-    banco.messages.unshift(mensagem("inbound", "quero falar com um atendente"));
-    await rodar(cenario, banco);
-    expect(perguntasDosPedidos()).toEqual([["opt_out"]]);
+  it("the burst: the rule took the request in the previous message without a response — the person's question does not come out in this one", async () => {
+    providerLocal(answerByQuestion({}));
+    const scenario = jevEnabled("decide");
+    const database = withAgentInAr(scenario, { corpo: "por favor, alguém de verdade" });
+    database.messages.unshift(message("inbound", "quero falar com um atendente"));
+    await runLocal(scenario, database);
+    expect(questionsOfOrders()).toEqual([["opt_out"]]);
   });
 
-  it("controle da rajada: com uma resposta do nosso lado entre as duas, a anterior saiu do conjunto — a de pessoa sai", async () => {
-    fornecedor(respostaPorPergunta({}));
-    const cenario = jevLigado("decide");
-    const banco = comAgenteNoAr(cenario, { corpo: "por favor, alguém de verdade" });
-    banco.messages.unshift(mensagem("inbound", "quero falar com um atendente"), mensagem("outbound", "Um momento, por favor."));
-    await rodar(cenario, banco);
-    expect(perguntasDosPedidos()).toEqual([["humano", "opt_out"]]);
+  it("gust control: with a response from our side between the two, the previous one left the set — the person leaves", async () => {
+    providerLocal(answerByQuestion({}));
+    const scenario = jevEnabled("decide");
+    const database = withAgentInAr(scenario, { corpo: "por favor, alguém de verdade" });
+    database.messages.unshift(message("inbound", "quero falar com um atendente"), message("outbound", "Um momento, por favor."));
+    await runLocal(scenario, database);
+    expect(questionsOfOrders()).toEqual([["humano", "opt_out"]]);
   });
 
-  it("clima pausado e sem IA de sempre: os pedidos são perguntados, e o worker responde o de antes", async () => {
-    fornecedor(respostaPorPergunta({ humano: 0.95 }));
-    const c = jevLigado("decide", false);
-    const jev = (c.settings as { jev: Linha }).jev;
-    const cenario = { ...c, settings: { ...c.settings, jev: { ...jev, tarefas: { clima: { estado: "desligada" } } } } };
-    const { resultado, banco } = await rodar(cenario, comAgenteNoAr(cenario));
-    expect(resultado).toEqual({ skipped: true, reason: "ai_gateway_key_missing" });
-    expect(doClima()).toHaveLength(0);
-    expect(perguntasDosPedidos()).toEqual([["humano", "opt_out"]]);
-    expect(banco.jev_observacoes!.map((l) => [l.tarefa, l.rotulo_jev])).toEqual([
+  it("paused atmosphere and without usual AI: requests are asked, and the worker responds as before", async () => {
+    providerLocal(answerByQuestion({ humano: 0.95 }));
+    const c = jevEnabled("decide", false);
+    const jev = (c.settings as { jev: Row }).jev;
+    const scenario = { ...c, settings: { ...c.settings, jev: { ...jev, tarefas: { clima: { estado: "desligada" } } } } };
+    const { resultado: result, banco: database } = await runLocal(scenario, withAgentInAr(scenario));
+    expect(result).toEqual({ skipped: true, reason: "ai_gateway_key_missing" });
+    expect(doClimate()).toHaveLength(0);
+    expect(questionsOfOrders()).toEqual([["humano", "opt_out"]]);
+    expect(database.jev_observacoes!.map((l) => [l.tarefa, l.rotulo_jev])).toEqual([
       ["humano", "sim"],
       ["opt_out", "nao"],
     ]);
   });
 
-  it("a chamada dos pedidos cai: o desfecho do clima não muda, e nada é observado", async () => {
-    fornecedor(async (init) =>
+  it("the call for orders drops: the weather outcome does not change, and nothing is observed", async () => {
+    providerLocal(async (init) =>
       "clima" in (JSON.parse(String(init.body)) as { questions: object }).questions
-        ? respostaPorPergunta({}, 0)(init)
+        ? answerByQuestion({}, 0)(init)
         : new Response("{}", { status: 503 }),
     );
-    const cenario = jevLigado("decide");
-    const { resultado, banco, rpcs } = await rodar(cenario, comAgenteNoAr(cenario));
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0 });
-    expect(alertas(rpcs)).toHaveLength(1);
-    expect(perguntasDosPedidos()).toEqual([["humano", "opt_out"]]);
-    expect(banco.jev_observacoes ?? []).toEqual([]);
-    expect(linhasDoJev(banco).map((l) => l.purpose)).toEqual(["sentiment_classify"]);
+    const scenario = jevEnabled("decide");
+    const { resultado: result, banco: database, rpcs } = await runLocal(scenario, withAgentInAr(scenario));
+    expect(result).toEqual({ skipped: false, sentiment_score: 0 });
+    expect(alerts(rpcs)).toHaveLength(1);
+    expect(questionsOfOrders()).toEqual([["humano", "opt_out"]]);
+    expect(database.jev_observacoes ?? []).toEqual([]);
+    expect(rowsJev(database).map((l) => l.purpose)).toEqual(["sentiment_classify"]);
   });
 
-  it("o worker só devolve depois de gravar os pedidos, mesmo com a chamada deles mais lenta que a do clima", async () => {
-    fornecedor(async (init) => {
-      const perguntas = (JSON.parse(String(init.body)) as { questions: object }).questions;
-      if (!("clima" in perguntas)) await new Promise((r) => setTimeout(r, 40));
-      return respostaPorPergunta({ humano: 0.97 }, 0)(init);
+  it("the worker only returns it after recording the requests, even though their call is slower than the weather call", async () => {
+    providerLocal(async (init) => {
+      const questions = (JSON.parse(String(init.body)) as { questions: object }).questions;
+      if (!("clima" in questions)) await new Promise((r) => setTimeout(r, 40));
+      return answerByQuestion({ humano: 0.97 }, 0)(init);
     });
-    const cenario = jevLigado("decide");
-    const banco = comAgenteNoAr(cenario);
+    const scenario = jevEnabled("decide");
+    const database = withAgentInAr(scenario);
     vi.mocked(createAdminClient).mockReturnValue(
-      fazerAdmin(banco, []) as unknown as ReturnType<typeof createAdminClient>,
+      doAdmin(database, []) as unknown as ReturnType<typeof createAdminClient>,
     );
-    vi.mocked(getRequestPool).mockReturnValue(fazerPool(banco) as unknown as ReturnType<typeof getRequestPool>);
-    const resultado = await processSentiment(evento());
-    expect(resultado).toEqual({ skipped: false, sentiment_score: 0 });
-    expect(banco.jev_observacoes?.map((l) => l.tarefa)).toEqual(["humano", "opt_out"]);
+    vi.mocked(getRequestPool).mockReturnValue(pool(database) as unknown as ReturnType<typeof getRequestPool>);
+    const result = await processSentiment(event());
+    expect(result).toEqual({ skipped: false, sentiment_score: 0 });
+    expect(database.jev_observacoes?.map((l) => l.tarefa)).toEqual(["humano", "opt_out"]);
   });
 
-  it("o clima desta mensagem chamou uma pessoa: o aviso de pessoa NÃO abre; o de parar de receber abre; as observações ficam", async () => {
-    fornecedor(respostaPorPergunta({ humano: 0.97, opt_out: 0.96 }, 0));
-    const cenario = comPedidos({ humano: "decidindo", opt_out: "decidindo" });
-    const { banco, rpcs } = await rodar(cenario, comAgenteNoAr(cenario));
-    expect(alertas(rpcs), "o clima chamou uma pessoa (controle)").toHaveLength(1);
-    expect(banco.agent_inbox_items.map((l) => l.kind)).toEqual(["jev_parar_de_receber"]);
-    expect(banco.jev_observacoes!.map((l) => [l.tarefa, l.rotulo_jev])).toEqual([
+  it("the mood of this message called a person: the person notice DOES NOT open; the stop receiving opens; the observations are", async () => {
+    providerLocal(answerByQuestion({ humano: 0.97, opt_out: 0.96 }, 0));
+    const scenario = withOrders({ humano: "decidindo", opt_out: "decidindo" });
+    const { banco: database, rpcs } = await runLocal(scenario, withAgentInAr(scenario));
+    expect(alerts(rpcs), "o clima chamou uma pessoa (controle)").toHaveLength(1);
+    expect(database.agent_inbox_items.map((l) => l.kind)).toEqual(["jev_parar_de_receber"]);
+    expect(database.jev_observacoes!.map((l) => [l.tarefa, l.rotulo_jev])).toEqual([
       ["humano", "sim"],
       ["opt_out", "sim"],
     ]);
   });
 
-  it("o retry do dreno sobre a mesma mensagem não reabre o aviso que alguém resolveu", async () => {
-    fornecedor(respostaPorPergunta({ humano: 0.97, opt_out: 0.03 }));
-    const cenario = comPedidos({ humano: "decidindo" });
-    const banco = comAgenteNoAr(cenario);
-    await rodar(cenario, banco);
-    expect(banco.agent_inbox_items).toHaveLength(1);
-    banco.agent_inbox_items[0]!.status = "resolved";
+  it("drain retry on the same message does not reopen the warning someone resolved", async () => {
+    providerLocal(answerByQuestion({ humano: 0.97, opt_out: 0.03 }));
+    const scenario = withOrders({ humano: "decidindo" });
+    const database = withAgentInAr(scenario);
+    await runLocal(scenario, database);
+    expect(database.agent_inbox_items).toHaveLength(1);
+    database.agent_inbox_items[0]!.status = "resolved";
 
-    await rodar(cenario, banco);
-    expect(perguntasDosPedidos(), "perguntou de novo (controle)").toHaveLength(2);
-    expect(banco.agent_inbox_items).toEqual([expect.objectContaining({ kind: "jev_pedido_de_humano", status: "resolved" })]);
+    await runLocal(scenario, database);
+    expect(questionsOfOrders(), "perguntou de novo (controle)").toHaveLength(2);
+    expect(database.agent_inbox_items).toEqual([expect.objectContaining({ kind: "jev_pedido_de_humano", status: "resolved" })]);
   });
 
-  const RECEBIDA_EM = "2026-09-26T10:00:00.000Z";
-  const DAQUI_A_DUAS_HORAS = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+  const RECEIVED_IN = "2026-09-26T10:00:00.000Z";
+  const FROMHERE_TWO_HOURS = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
   it.each([
     ["passada a uma pessoa depois da mensagem", { last_handoff_at: "2026-09-26T10:00:05.000Z" }, ["jev_parar_de_receber"]],
     ["com o robô calado para sempre ('infinity', o que a passagem grava)", { bot_silenced_until: "infinity" }, ["jev_parar_de_receber"]],
-    ["com o robô calado por duas horas (a pausa manual)", { bot_silenced_until: DAQUI_A_DUAS_HORAS }, ["jev_parar_de_receber"]],
+    ["com o robô calado por duas horas (a pausa manual)", { bot_silenced_until: FROMHERE_TWO_HOURS }, ["jev_parar_de_receber"]],
     ["assumida por alguém da equipe", { assigned_to_user_id: "18181818-1818-4818-8818-181818181818" }, ["jev_parar_de_receber"]],
     ["encerrada", { status: "closed" }, []],
     [
@@ -1344,40 +1344,40 @@ describe("os pedidos do cliente no worker de clima", () => {
       { last_handoff_at: "2026-09-25T10:00:00.000Z", bot_silenced_until: "2026-09-25T11:00:00.000Z" },
       ["jev_pedido_de_humano", "jev_parar_de_receber"],
     ],
-  ] as const)("Avisar a equipe, e a conversa %s enquanto o Jev respondia: só nasce o aviso do pedido ainda não atendido", async (_caso, mudanca, kinds) => {
-    const cenario = comPedidos({ humano: "decidindo", opt_out: "decidindo" });
-    const banco = comAgenteNoAr(cenario);
-    banco.messages[0]!.created_at = RECEBIDA_EM;
-    fornecedor(async (init) => {
-      const perguntas = (JSON.parse(String(init.body)) as { questions: object }).questions;
-      if (!("clima" in perguntas)) Object.assign(banco.conversations![0]!, mudanca);
-      return respostaPorPergunta({ humano: 0.97, opt_out: 0.96 })(init);
+  ] as const)("Notify the team, and the conversation %s while Jev responded: only the notification of the order not yet fulfilled is born", async (caseValue, change, kinds) => {
+    const scenario = withOrders({ humano: "decidindo", opt_out: "decidindo" });
+    const database = withAgentInAr(scenario);
+    database.messages[0]!.created_at = RECEIVED_IN;
+    providerLocal(async (init) => {
+      const questions = (JSON.parse(String(init.body)) as { questions: object }).questions;
+      if (!("clima" in questions)) Object.assign(database.conversations![0]!, change);
+      return answerByQuestion({ humano: 0.97, opt_out: 0.96 })(init);
     });
-    await rodar(cenario, banco);
-    expect(perguntasDosPedidos(), "os pedidos foram perguntados (controle)").toEqual([["humano", "opt_out"]]);
-    expect(banco.agent_inbox_items.map((l) => l.kind)).toEqual(kinds);
-    expect(banco.jev_observacoes!.map((l) => l.rotulo_jev), "a observação fica do mesmo jeito").toEqual(["sim", "sim"]);
+    await runLocal(scenario, database);
+    expect(questionsOfOrders(), "os pedidos foram perguntados (controle)").toEqual([["humano", "opt_out"]]);
+    expect(database.agent_inbox_items.map((l) => l.kind)).toEqual(kinds);
+    expect(database.jev_observacoes!.map((l) => l.rotulo_jev), "a observação fica do mesmo jeito").toEqual(["sim", "sim"]);
   });
 
-  it("Jev desligado: com o agente no ar, os pedidos também não saem", async () => {
-    fornecedor(respostaPorPergunta({}));
-    const cenario: Cenario = { settings: { llm: { provider: "anthropic" } }, credenciais: jevLigado("decide").credenciais };
-    await rodar(cenario, comAgenteNoAr(cenario));
-    expect(chamadasAoJev).toHaveLength(0);
+  it("Jev off: with the agent in the air, orders don't go out either", async () => {
+    providerLocal(answerByQuestion({}));
+    const scenario: Scenario = { settings: { llm: { provider: "anthropic" } }, credenciais: jevEnabled("decide").credenciais };
+    await runLocal(scenario, withAgentInAr(scenario));
+    expect(callsToJev).toHaveLength(0);
   });
 });
 
-// O aviso saiu do worker (`lib/ai/decisao/aviso.ts`) e mudou de título. O
-// aberto numa instalação que atualizou tem o título ANTIGO: ele é o mesmo aviso.
-describe("o aviso do Jev com o título antigo", () => {
+
+
+describe("Jev's warning with the old title", () => {
   beforeEach(() => {
-    chamadasAoJev = [];
+    callsToJev = [];
   });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  const avisoAntigo = (titulo: string): Linha => ({
+  const noticeOld = (titulo: string): Row => ({
     organization_id: ORG,
     kind: "other",
     severity: "critical",
@@ -1386,19 +1386,19 @@ describe("o aviso do Jev com o título antigo", () => {
     body: "texto da versão anterior",
   });
 
-  it("o título mudou de fato (senão os casos abaixo não provam nada)", () => {
+  it("the title actually changed (otherwise the cases below don't prove anything)", () => {
     expect(TITULOS_ANTIGOS_DO_AVISO_DO_JEV).not.toContain(AVISO_DO_JEV.titulo);
     expect(TITULOS_ANTIGOS_DO_AVISO_DO_JEV.length).toBeGreaterThan(0);
   });
 
 
-  it("aberto com o título antigo, o Jev falha de novo: vira o aviso de agora, sem abrir um segundo", async () => {
-    fornecedor(async () => new Response("{}", { status: 402 }));
-    const cenario = jevLigado("decide");
-    const banco = montarBanco(cenario);
-    banco.agent_inbox_items.push(avisoAntigo(TITULOS_ANTIGOS_DO_AVISO_DO_JEV[0]!));
-    const { banco: depois } = await rodar(cenario, banco);
-    expect(depois.agent_inbox_items).toHaveLength(1);
-    expect(depois.agent_inbox_items[0]).toMatchObject({ title: AVISO_DO_JEV.titulo, status: "open" });
+  it("opened with the old title, Jev fails again: it becomes the warning now, without opening a second", async () => {
+    providerLocal(async () => new Response("{}", { status: 402 }));
+    const scenario = jevEnabled("decide");
+    const database = buildDatabase(scenario);
+    database.agent_inbox_items.push(noticeOld(TITULOS_ANTIGOS_DO_AVISO_DO_JEV[0]!));
+    const { banco: after } = await runLocal(scenario, database);
+    expect(after.agent_inbox_items).toHaveLength(1);
+    expect(after.agent_inbox_items[0]).toMatchObject({ title: AVISO_DO_JEV.titulo, status: "open" });
   });
 });

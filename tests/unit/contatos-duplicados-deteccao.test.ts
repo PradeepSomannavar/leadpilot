@@ -8,9 +8,9 @@ import {
   type ContatoParaDeduplicar,
 } from "@/lib/contacts/duplicados";
 
-function contato(
+function contact(
   id: string,
-  campos: Partial<ContatoParaDeduplicar> = {},
+  fields: Partial<ContatoParaDeduplicar> = {},
 ): ContatoParaDeduplicar {
   return {
     id,
@@ -27,257 +27,257 @@ function contato(
     source_metadata: null,
     created_at: "2026-01-01T00:00:00.000Z",
     last_activity_at: null,
-    ...campos,
+    ...fields,
   };
 }
 
 describe("encontrarContatosDuplicados", () => {
-  it("agrupa o MESMO celular escrito com e sem o nono dígito", () => {
-    // 12 dígitos (como o `wa_id` às vezes chega) e 13 (como o brasileiro
-    // digita). Strings distintas para o índice único, mesma pessoa no mundo.
-    const grupos = encontrarContatosDuplicados([
-      contato("a", { phone_number: "+553198966398" }),
-      contato("b", { phone_number: "+5531998966398" }),
+  it("groups the SAME cell phone written with and without the ninth digit", () => {
+
+
+    const groups = encontrarContatosDuplicados([
+      contact("a", { phone_number: "+553198966398" }),
+      contact("b", { phone_number: "+5531998966398" }),
     ]);
-    expect(grupos).toHaveLength(1);
-    expect(grupos[0]!.contatos.map((c) => c.id).sort()).toEqual(["a", "b"]);
-    expect(grupos[0]!.motivos).toContain("telefone");
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.contatos.map((c) => c.id).sort()).toEqual(["a", "b"]);
+    expect(groups[0]!.motivos).toContain("telefone");
   });
 
-  it("agrupa o telefone que a ingestão do WhatsApp parkou em conflito", () => {
-    const grupos = encontrarContatosDuplicados([
-      contato("dono-do-numero", { phone_number: "+5531998966398" }),
-      contato("lid", {
+  it("groups the phone WhatsApp ingestion parked in conflict", () => {
+    const groups = encontrarContatosDuplicados([
+      contact("dono-do-numero", { phone_number: "+5531998966398" }),
+      contact("lid", {
         phone_number: null,
         source_metadata: { telefone_em_conflito: "+5531998966398" },
       }),
     ]);
-    expect(grupos).toHaveLength(1);
-    expect(grupos[0]!.motivos).toContain("telefone_em_conflito");
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.motivos).toContain("telefone_em_conflito");
   });
 
-  it("une A-B-C num grupo só quando os critérios se encadeiam", () => {
-    // A~B pelo telefone, B~C pelo e-mail. Oferecer duas fusões separadas
-    // produziria a segunda já inválida — a primeira teria mesclado B.
-    const grupos = encontrarContatosDuplicados([
-      contato("a", { phone_number: "+5531998966398" }),
-      contato("b", { phone_number: "+5531998966398", email: "j@ex.com" }),
-      contato("c", { email: "J@Ex.com" }),
+  it("joins A-B-C in a group only when the criteria are linked", () => {
+
+
+    const groups = encontrarContatosDuplicados([
+      contact("a", { phone_number: "+5531998966398" }),
+      contact("b", { phone_number: "+5531998966398", email: "j@ex.com" }),
+      contact("c", { email: "J@Ex.com" }),
     ]);
-    expect(grupos).toHaveLength(1);
-    expect(grupos[0]!.contatos.map((c) => c.id).sort()).toEqual(["a", "b", "c"]);
-    expect(grupos[0]!.motivos).toEqual(["email", "telefone"]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.contatos.map((c) => c.id).sort()).toEqual(["a", "b", "c"]);
+    expect(groups[0]!.motivos).toEqual(["email", "telefone"]);
   });
 
-  it("não oferece contato anonimizado nem contato já mesclado", () => {
-    // L-04 é irreversível: reencaixar a linha anonimizada num contato ativo a
-    // traria de volta ao atendimento pela porta dos fundos.
-    const grupos = encontrarContatosDuplicados([
-      contato("vivo", { phone_number: "+5531998966398" }),
-      contato("anon", { phone_number: "+5531998966398", is_anonymized: true }),
-      contato("lapide", { phone_number: "+5531998966398", is_merged_into: "vivo" }),
+  it("does not offer anonymized contact or already merged contact", () => {
+
+
+    const groups = encontrarContatosDuplicados([
+      contact("vivo", { phone_number: "+5531998966398" }),
+      contact("anon", { phone_number: "+5531998966398", is_anonymized: true }),
+      contact("lapide", { phone_number: "+5531998966398", is_merged_into: "vivo" }),
     ]);
-    expect(grupos).toHaveLength(0);
+    expect(groups).toHaveLength(0);
   });
 
-  it("não inventa grupo a partir de campo vazio", () => {
-    const grupos = encontrarContatosDuplicados([
-      contato("a"),
-      contato("b"),
-      contato("c", { email: "" }),
+  it("does not create a group based on an empty field", () => {
+    const groups = encontrarContatosDuplicados([
+      contact("a"),
+      contact("b"),
+      contact("c", { email: "" }),
     ]);
-    expect(grupos).toEqual([]);
+    expect(groups).toEqual([]);
   });
 });
 
 describe("encontrarContatosDuplicados: CPF", () => {
   const HASH = "3f7a1c0d9b2e4f5061728394a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e";
 
-  it("CPF igual e não vazio une o par com o motivo `cpf` — mesmo com nomes diferentes", () => {
-    const grupos = encontrarContatosDuplicados([
-      contato("a", { name: "Maria Souza Lima", cpf_hash: HASH, phone_number: "+553198881111" }),
-      contato("b", { name: "M. S. Lima", cpf_hash: HASH, phone_number: "+553198882222" }),
+  it("Equal and non-empty CPF unites the pair with the reason `cpf` — even with different names", () => {
+    const groups = encontrarContatosDuplicados([
+      contact("a", { name: "Maria Souza Lima", cpf_hash: HASH, phone_number: "+553198881111" }),
+      contact("b", { name: "M. S. Lima", cpf_hash: HASH, phone_number: "+553198882222" }),
     ]);
-    expect(grupos).toHaveLength(1);
-    expect(grupos[0]!.contatos.map((c) => c.id).sort()).toEqual(["a", "b"]);
-    expect(grupos[0]!.motivos).toEqual(["cpf"]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.contatos.map((c) => c.id).sort()).toEqual(["a", "b"]);
+    expect(groups[0]!.motivos).toEqual(["cpf"]);
   });
 
-  it("CPF vazio ou nulo em AMBOS não une — vazio não é documento", () => {
-    const nulos = encontrarContatosDuplicados([contato("a"), contato("b")]);
-    const vazios = encontrarContatosDuplicados([
-      contato("a", { cpf_hash: "" }),
-      contato("b", { cpf_hash: "" }),
+  it("Empty or null CPF in BOTH does not combine - empty is not a document", () => {
+    const nulos = encontrarContatosDuplicados([contact("a"), contact("b")]);
+    const emptyLocal = encontrarContatosDuplicados([
+      contact("a", { cpf_hash: "" }),
+      contact("b", { cpf_hash: "" }),
     ]);
     expect(nulos).toEqual([]);
-    expect(vazios).toEqual([]);
+    expect(emptyLocal).toEqual([]);
   });
 
-  it("CPF igual encadeia com o telefone: A-B por CPF e B-C por telefone = UM grupo", () => {
-    const grupos = encontrarContatosDuplicados([
-      contato("a", { cpf_hash: HASH }),
-      contato("b", { cpf_hash: HASH, phone_number: "+553198966398" }),
-      contato("c", { phone_number: "+553198966398" }),
+  it("CPF equals chain with telephone number: A-B by CPF and B-C by telephone = ONE group", () => {
+    const groups = encontrarContatosDuplicados([
+      contact("a", { cpf_hash: HASH }),
+      contact("b", { cpf_hash: HASH, phone_number: "+553198966398" }),
+      contact("c", { phone_number: "+553198966398" }),
     ]);
-    expect(grupos).toHaveLength(1);
-    expect(grupos[0]!.contatos.map((c) => c.id).sort()).toEqual(["a", "b", "c"]);
-    expect(grupos[0]!.motivos).toEqual(["cpf", "telefone"]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.contatos.map((c) => c.id).sort()).toEqual(["a", "b", "c"]);
+    expect(groups[0]!.motivos).toEqual(["cpf", "telefone"]);
   });
 
-  it("CPF diferente NÃO une, e o par de nome não entra pela porta do CPF", () => {
-    const grupos = encontrarContatosDuplicados([
-      contato("a", { name: "Ana Paula Silva", cpf_hash: HASH }),
-      contato("b", { name: "Ana Paula Silva", cpf_hash: `${HASH.slice(0, -1)}f` }),
+  it("Different CPF DOES NOT unite, and the name pair does not enter through the CPF door", () => {
+    const groups = encontrarContatosDuplicados([
+      contact("a", { name: "Ana Paula Silva", cpf_hash: HASH }),
+      contact("b", { name: "Ana Paula Silva", cpf_hash: `${HASH.slice(0, -1)}f` }),
     ]);
-    expect(grupos).toEqual([]);
+    expect(groups).toEqual([]);
   });
 
-  it("ficha anonimizada ou já mesclada fica de fora mesmo com o CPF igual", () => {
-    const grupos = encontrarContatosDuplicados([
-      contato("vivo", { cpf_hash: HASH }),
-      contato("anon", { cpf_hash: HASH, is_anonymized: true }),
-      contato("lapide", { cpf_hash: HASH, is_merged_into: "vivo" }),
+  it("anonymized or already merged form is left out even with the same CPF", () => {
+    const groups = encontrarContatosDuplicados([
+      contact("vivo", { cpf_hash: HASH }),
+      contact("anon", { cpf_hash: HASH, is_anonymized: true }),
+      contact("lapide", { cpf_hash: HASH, is_merged_into: "vivo" }),
     ]);
-    expect(grupos).toEqual([]);
+    expect(groups).toEqual([]);
   });
 });
 
 describe("encontrarContatosDuplicados: WhatsApp", () => {
   const LID = "100000000000001";
 
-  it("a mesma `wa_identity` de lid une o par com o motivo `whatsapp` — mesmo com nomes diferentes", () => {
-    // Sabotagem: tirar o mapa por `wa_identity` deixa este caso vermelho — as duas
-    // fichas nascem do MESMO @lid e seguem separadas na tela.
-    const grupos = encontrarContatosDuplicados([
-      contato("a", { name: "Maria Souza", wa_identity: `lid:${LID}`, wa_lid: LID }),
-      contato("b", { name: "M. Souza", wa_identity: `lid:${LID}`, wa_lid: LID }),
+  it("the same `wa_identity` of lid unites the pair with the reason `whatsapp` — even with different names", () => {
+
+
+    const groups = encontrarContatosDuplicados([
+      contact("a", { name: "Maria Souza", wa_identity: `lid:${LID}`, wa_lid: LID }),
+      contact("b", { name: "M. Souza", wa_identity: `lid:${LID}`, wa_lid: LID }),
     ]);
-    expect(grupos).toHaveLength(1);
-    expect(grupos[0]!.contatos.map((c) => c.id).sort()).toEqual(["a", "b"]);
-    expect(grupos[0]!.motivos).toEqual(["whatsapp"]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.contatos.map((c) => c.id).sort()).toEqual(["a", "b"]);
+    expect(groups[0]!.motivos).toEqual(["whatsapp"]);
   });
 
-  it("a `wa_lid` reencontra o par quando a identidade mudou de lid para telefone", () => {
-    // O caso que a 0122 descreve: a ficha nasceu `lid:X`; quando o telefone é
-    // descoberto, `wa_identity` vira `phone:+Y` e SÓ `wa_lid` ainda liga as duas.
-    const grupos = encontrarContatosDuplicados([
-      contato("com-telefone", {
+  it("`wa_lid` meets the pair again when the identity changes from id to phone", () => {
+
+
+    const groups = encontrarContatosDuplicados([
+      contact("com-telefone", {
         phone_number: "+553****1111",
         wa_identity: "phone:+553****1111",
         wa_lid: LID,
       }),
-      contato("so-lid", { wa_identity: `lid:${LID}`, wa_lid: LID }),
+      contact("so-lid", { wa_identity: `lid:${LID}`, wa_lid: LID }),
     ]);
-    expect(grupos).toHaveLength(1);
-    expect(grupos[0]!.motivos).toEqual(["whatsapp"]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.motivos).toEqual(["whatsapp"]);
   });
 
-  it("`wa_identity`/`wa_lid` vazios em AMBOS não unem — vazio não é conta de WhatsApp", () => {
-    // O erro simétrico ao do CPF: `"" === ""` agruparia toda ficha sem WhatsApp
-    // num cadastro só.
-    const grupos = encontrarContatosDuplicados([
-      contato("a"),
-      contato("b", { wa_identity: "", wa_lid: "" }),
-      contato("c", { wa_identity: "  ", wa_lid: "  " }),
+  it("`wa_identity`/`wa_lid` empty in BOTH do not combine — empty is not a WhatsApp account", () => {
+
+
+    const groups = encontrarContatosDuplicados([
+      contact("a"),
+      contact("b", { wa_identity: "", wa_lid: "" }),
+      contact("c", { wa_identity: "  ", wa_lid: "  " }),
     ]);
-    expect(grupos).toEqual([]);
+    expect(groups).toEqual([]);
   });
 
-  it("WhatsApp encadeia com o CPF: A-B pela conta e B-C pelo documento = UM grupo", () => {
+  it("WhatsApp chains with the CPF: A-B for the account and B-C for the document = ONE group", () => {
     const HASH = "aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff00112233";
-    const grupos = encontrarContatosDuplicados([
-      contato("a", { wa_identity: `lid:${LID}`, wa_lid: LID }),
-      contato("b", { wa_identity: `lid:${LID}`, wa_lid: LID, cpf_hash: HASH }),
-      contato("c", { cpf_hash: HASH }),
+    const groups = encontrarContatosDuplicados([
+      contact("a", { wa_identity: `lid:${LID}`, wa_lid: LID }),
+      contact("b", { wa_identity: `lid:${LID}`, wa_lid: LID, cpf_hash: HASH }),
+      contact("c", { cpf_hash: HASH }),
     ]);
-    expect(grupos).toHaveLength(1);
-    expect(grupos[0]!.contatos.map((c) => c.id).sort()).toEqual(["a", "b", "c"]);
-    expect(grupos[0]!.motivos).toEqual(["cpf", "whatsapp"]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.contatos.map((c) => c.id).sort()).toEqual(["a", "b", "c"]);
+    expect(groups[0]!.motivos).toEqual(["cpf", "whatsapp"]);
   });
 
-  it("o motivo `whatsapp` NÃO aparece quando só o telefone casa", () => {
-    const grupos = encontrarContatosDuplicados([
-      contato("a", { phone_number: "+553****6398", wa_identity: "phone:+553****6398" }),
-      contato("b", { phone_number: "+553****6398", wa_identity: "phone:+553****6398" }),
+  it("the reason `whatsapp` DOES NOT appear when only the home phone", () => {
+    const groups = encontrarContatosDuplicados([
+      contact("a", { phone_number: "+553****6398", wa_identity: "phone:+553****6398" }),
+      contact("b", { phone_number: "+553****6398", wa_identity: "phone:+553****6398" }),
     ]);
-    expect(grupos[0]!.motivos).toEqual(["telefone"]);
+    expect(groups[0]!.motivos).toEqual(["telefone"]);
   });
 });
 
 describe("ligadosPorMotivoForte", () => {
   const HASH = "aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff00112233";
 
-  it("o mesmo CPF liga o par — é o que faz `dispensar-par` recusar a dispensa", () => {
-    const a = contato("a", { cpf_hash: HASH, phone_number: "+553198881111" });
-    const b = contato("b", { cpf_hash: HASH, phone_number: "+553198882222" });
+  it("the same CPF connects the pair — this is what makes `dispensar-par` refuse the exemption", () => {
+    const a = contact("a", { cpf_hash: HASH, phone_number: "+553198881111" });
+    const b = contact("b", { cpf_hash: HASH, phone_number: "+553198882222" });
     expect(ligadosPorMotivoForte(a, b)).toBe(true);
   });
 
-  it("CPF vazio ou ausente não liga nada", () => {
-    const vazioA = contato("a", { cpf_hash: "" });
-    const vazioB = contato("b", { cpf_hash: "" });
-    expect(ligadosPorMotivoForte(vazioA, vazioB)).toBe(false);
-    expect(ligadosPorMotivoForte(contato("a"), contato("b"))).toBe(false);
+  it("Empty or missing CPF doesn't connect at all", () => {
+    const empty = contact("a", { cpf_hash: "" });
+    const emptyB = contact("b", { cpf_hash: "" });
+    expect(ligadosPorMotivoForte(empty, emptyB)).toBe(false);
+    expect(ligadosPorMotivoForte(contact("a"), contact("b"))).toBe(false);
   });
 
-  it("CPF diferente com telefone diferente não liga", () => {
-    expect(ligadosPorMotivoForte(contato("a", { cpf_hash: HASH }), contato("b", { cpf_hash: `${HASH}b` }))).toBe(
+  it("Different CPF with different phone does not call", () => {
+    expect(ligadosPorMotivoForte(contact("a", { cpf_hash: HASH }), contact("b", { cpf_hash: `${HASH}b` }))).toBe(
       false,
     );
   });
 });
 
 describe("principalSugerido", () => {
-  it("sugere quem tem atividade mais recente, e no empate o mais antigo", () => {
-    const grupo = encontrarContatosDuplicados([
-      contato("velho", {
+  it("suggests who has the most recent activity, and in a tie the oldest", () => {
+    const group = encontrarContatosDuplicados([
+      contact("velho", {
         phone_number: "+5531998966398",
         created_at: "2025-01-01T00:00:00.000Z",
         last_activity_at: "2026-01-01T00:00:00.000Z",
       }),
-      contato("ativo", {
+      contact("ativo", {
         phone_number: "+5531998966398",
         created_at: "2026-06-01T00:00:00.000Z",
         last_activity_at: "2026-08-01T00:00:00.000Z",
       }),
     ])[0]!;
-    expect(principalSugerido(grupo)).toBe("ativo");
+    expect(principalSugerido(group)).toBe("ativo");
   });
 
-  it("sem atividade em nenhum dos dois, sugere o mais antigo — nunca sorteia", () => {
-    const grupo = encontrarContatosDuplicados([
-      contato("novo", { phone_number: "+5531998966398", created_at: "2026-06-01T00:00:00.000Z" }),
-      contato("antigo", { phone_number: "+5531998966398", created_at: "2025-01-01T00:00:00.000Z" }),
+  it("with no activity in either of them, suggests the oldest — he never draws", () => {
+    const group = encontrarContatosDuplicados([
+      contact("novo", { phone_number: "+5531998966398", created_at: "2026-06-01T00:00:00.000Z" }),
+      contact("antigo", { phone_number: "+5531998966398", created_at: "2025-01-01T00:00:00.000Z" }),
     ])[0]!;
-    expect(principalSugerido(grupo)).toBe("antigo");
+    expect(principalSugerido(group)).toBe("antigo");
   });
 });
 
 describe("chaveDeTelefone", () => {
-  it("devolve vazio para ausência, e só dígitos para um número", () => {
+  it("returns empty for absence, and only digits for a number", () => {
     expect(chaveDeTelefone(null)).toBe("");
     expect(chaveDeTelefone("   ")).toBe("");
     expect(chaveDeTelefone("+55 (31) 99896-6398")).toMatch(/^\d+$/);
   });
 });
 
-describe("o tipo de atividade que o SQL escreve é o que a timeline conhece", () => {
-  const arquivos = [
+describe("the type of activity that SQL writes is what the timeline knows", () => {
+  const files = [
     "supabase/migrations/20260904190000_0215_juntar_contatos_duplicados.sql",
     "supabase/baseline.sql",
   ];
 
-  it("a migration E o apêndice do baseline gravam exatamente 'contacts_merged'", async () => {
+  it("the migration AND the baseline appendix write exactly 'contacts_merged'", async () => {
     const { readFile } = await import("node:fs/promises");
-    for (const caminho of arquivos) {
-      const sql = await readFile(caminho, "utf-8");
-      // Controle positivo do instrumento: o arquivo certo foi lido.
-      expect(sql, caminho).toContain("fn_mesclar_contatos");
-      expect(sql, caminho).toContain("'contacts_merged'");
+    for (const path of files) {
+      const sql = await readFile(path, "utf-8");
+
+      expect(sql, path).toContain("fn_mesclar_contatos");
+      expect(sql, path).toContain("'contacts_merged'");
     }
   });
 
-  it("a timeline tem rótulo próprio para 'contacts_merged' — nada de fallback", async () => {
+  it("the timeline has its own label for 'contacts_merged' — no fallback", async () => {
     const { ACTIVITY_LABELS, ACTIVITY_LABEL_FALLBACK } = await import(
       "@/lib/leads/activity-vocabulary"
     );

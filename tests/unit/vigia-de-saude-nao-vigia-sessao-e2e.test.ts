@@ -5,79 +5,79 @@ import { GET } from "@/app/api/v1/cron/channel-health/route";
 import { listarConexoesCaidas } from "@/lib/channels/health";
 import { NOMES_DE_SESSAO_E2E } from "@/lib/channels/sessoes-e2e";
 
-const duble = vi.hoisted(() => {
-  type Linha = Record<string, unknown>;
-  type Resultado = { data: Linha[]; error: null };
+const double = vi.hoisted(() => {
+  type Row = Record<string, unknown>;
+  type Result = { data: Row[]; error: null };
 
-  const estado = {
-    linhas: [] as Linha[],
+  const state = {
+    linhas: [] as Row[],
     ops: [] as { tabela: string; op: string; payload?: unknown }[],
-    /** O que o vigia checou, sessão a sessão — é esta lista que decide o caso. */
+
     perguntas: [] as string[],
   };
 
-  function projetar(colunas: string, linhas: Linha[]): Linha[] {
-    const chaves = colunas
+  function projetar(columns: string, rows: Row[]): Row[] {
+    const keys = columns
       .split(",")
       .map((c) => c.trim())
       .filter(Boolean);
-    return linhas.map((l) => Object.fromEntries(chaves.map((k) => [k, l[k]])));
+    return rows.map((l) => Object.fromEntries(keys.map((k) => [k, l[k]])));
   }
 
-  interface Cadeia {
-    select(colunas?: string): Cadeia;
-    eq(coluna: string, valor: unknown): Cadeia;
-    is(coluna: string, valor: unknown): Cadeia;
-    in(coluna: string, valores: readonly unknown[]): Cadeia;
-    limit(n: number): Cadeia;
-    insert(payload?: unknown): Cadeia;
-    update(payload?: unknown): Cadeia;
-    upsert(payload?: unknown): Cadeia;
+  interface Chain {
+    select(columns?: string): Chain;
+    eq(column: string, value: unknown): Chain;
+    is(column: string, value: unknown): Chain;
+    in(column: string, values: readonly unknown[]): Chain;
+    limit(n: number): Chain;
+    insert(payload?: unknown): Chain;
+    update(payload?: unknown): Chain;
+    upsert(payload?: unknown): Chain;
     maybeSingle(): Promise<{ data: unknown; error: null }>;
-    then<T = Resultado>(
-      cumprido?: (valor: Resultado) => T | PromiseLike<T>,
-      recusado?: (motivo: unknown) => T | PromiseLike<T>,
+    then<T = Result>(
+      cumprido?: (value: Result) => T | PromiseLike<T>,
+      refused?: (reason: unknown) => T | PromiseLike<T>,
     ): Promise<T>;
   }
 
   const admin = {
-    from(tabela: string) {
-      let colunas = "*";
-      const cadeia: Cadeia = {
+    from(table: string) {
+      let columns = "*";
+      const chain: Chain = {
         select(c?: string) {
-          if (c) colunas = c;
-          return cadeia;
+          if (c) columns = c;
+          return chain;
         },
-        eq: () => cadeia,
-        is: () => cadeia,
-        in: () => cadeia,
-        limit: () => cadeia,
+        eq: () => chain,
+        is: () => chain,
+        in: () => chain,
+        limit: () => chain,
         insert(payload?: unknown) {
-          estado.ops.push({ tabela, op: "insert", payload });
-          return cadeia;
+          state.ops.push({ tabela: table, op: "insert", payload });
+          return chain;
         },
         update(payload?: unknown) {
-          estado.ops.push({ tabela, op: "update", payload });
-          return cadeia;
+          state.ops.push({ tabela: table, op: "update", payload });
+          return chain;
         },
         upsert(payload?: unknown) {
-          estado.ops.push({ tabela, op: "upsert", payload });
-          return cadeia;
+          state.ops.push({ tabela: table, op: "upsert", payload });
+          return chain;
         },
         maybeSingle: async () => ({ data: null, error: null }),
-        then(cumprido, recusado) {
-          const dados: Resultado = {
-            data: tabela === "channel_sessions" ? projetar(colunas, estado.linhas) : [],
+        then(cumprido, refused) {
+          const data: Result = {
+            data: table === "channel_sessions" ? projetar(columns, state.linhas) : [],
             error: null,
           };
-          return Promise.resolve(dados).then(cumprido, recusado);
+          return Promise.resolve(data).then(cumprido, refused);
         },
       };
-      return cadeia;
+      return chain;
     },
   };
 
-  return { estado, admin };
+  return { estado: state, admin };
 });
 
 vi.mock("@/lib/env", () => ({
@@ -86,10 +86,10 @@ vi.mock("@/lib/env", () => ({
 
 vi.mock("@/lib/logger", () => ({ logger: { error: () => undefined, warn: () => undefined } }));
 
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => duble.admin }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => double.admin }));
 
-// O seam inteiro, dublado: a rota só enxerga o que este módulo entrega, e é o
-// que torna a pergunta observável sem depender de transporte nenhum.
+
+
 vi.mock("@/lib/channels", () => ({
   CHANNEL_SESSION_REF_COLUMNS: "provider, waha_session_name, meta_phone_number_id, zernio_account_id",
   DEFAULT_CHANNEL_PROVIDER: "waha",
@@ -101,16 +101,16 @@ vi.mock("@/lib/channels", () => ({
   }) => s.waha_session_name ?? s.meta_phone_number_id ?? s.zernio_account_id ?? null,
   getAdapter: () => ({
     checkHealth: async ({ sessionRef }: { organizationId: string; sessionRef: string }) => {
-      duble.estado.perguntas.push(sessionRef);
-      // A realidade do resíduo: a linha de seed fica parada (`STOPPED`) — é o
-      // status que abre aviso na Central.
+      double.estado.perguntas.push(sessionRef);
+
+
       const status = sessionRef === NOMES_DE_SESSAO_E2E[2] ? "STOPPED" : "WORKING";
       return { reachable: true, status, detail: null };
     },
   }),
 }));
 
-const SESSAO_DE_SEED: Linha = {
+const SESSION_OF_SEED: Row = {
   id: "sess-e2e",
   organization_id: "org-1",
   status: "STOPPED",
@@ -123,10 +123,10 @@ const SESSAO_DE_SEED: Linha = {
   zernio_account_id: null,
 };
 
-const SESSAO_REAL: Linha = {
+const SESSION_REAL: Row = {
   id: "sess-real",
   organization_id: "org-1",
-  // Caída de verdade: é o caso em que o vigia tem de Gritar.
+
   status: "STOPPED",
   display_name: "Comercial",
   phone_number: "+5511999990001",
@@ -137,42 +137,42 @@ const SESSAO_REAL: Linha = {
   zernio_account_id: null,
 };
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function requisicao(): NextRequest {
+function request(): NextRequest {
   return new NextRequest("http://localhost/api/v1/cron/channel-health", {
     headers: { authorization: "Bearer segredo-do-vigia" },
   });
 }
 
 beforeEach(() => {
-  duble.estado.linhas = [SESSAO_DE_SEED, SESSAO_REAL];
-  duble.estado.ops = [];
-  duble.estado.perguntas = [];
+  double.estado.linhas = [SESSION_OF_SEED, SESSION_REAL];
+  double.estado.ops = [];
+  double.estado.perguntas = [];
 });
 
-describe("o vigia de saúde ignora a sessão de seed (#1032)", () => {
-  it("o cron não pergunta a saúde da seed — e continua perguntando a da conexão real", async () => {
-    const res = await GET(requisicao());
-    const corpo = (await res.json()) as {
+describe("health watchman ignores seed session (#1032)", () => {
+  it("cron doesn't ask about the health of the seed — and continues to ask about the real connection", async () => {
+    const response = await GET(request());
+    const body = (await response.json()) as {
       data: { sessoes: number; verificadas: number; ignoradas: number };
     };
 
-    // Só a conexão real foi consultada no transporte.
-    expect(duble.estado.perguntas).toEqual([SESSAO_REAL.waha_session_name]);
-    expect(corpo.data.verificadas).toBe(1);
-    expect(corpo.data.ignoradas).toBe(1);
 
-    // E a seed não virou aviso na Central: sem pergunta não há episódio, e a
-    // única escrita desta rodada seria justamente o `insert` do alerta dela.
-    const avisos = duble.estado.ops.filter((o) => o.tabela === "agent_inbox_items");
-    expect(avisos).toEqual([]);
+    expect(double.estado.perguntas).toEqual([SESSION_REAL.waha_session_name]);
+    expect(body.data.verificadas).toBe(1);
+    expect(body.data.ignoradas).toBe(1);
+
+
+
+    const notices = double.estado.ops.filter((o) => o.tabela === "agent_inbox_items");
+    expect(notices).toEqual([]);
   });
 
-  it("a faixa do topo não anuncia a seed — e segue anunciando a conexão real caída", async () => {
-    const conexoes = await listarConexoesCaidas(duble.admin as never, "org-1");
+  it("the top track does not announce the seed — and continues announcing the dropped real connection", async () => {
+    const connections = await listarConexoesCaidas(double.admin as never, "org-1");
 
-    expect(conexoes).toEqual([
+    expect(connections).toEqual([
       { id: "sess-real", apelido: "Comercial", status: "STOPPED" },
     ]);
   });

@@ -7,17 +7,17 @@ import { LeadAdsDaMeta } from "@/app/app/webhooks/_components/LeadAdsDaMeta";
 import type { WebhookSourceRow } from "@/hooks/webhooks/useWebhookSources";
 
 const patch = vi.hoisted(() => vi.fn());
-const permissao = vi.hoisted(() => vi.fn((_chave: string) => true));
+const permission = vi.hoisted(() => vi.fn((key: string) => true));
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: { patch, get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  usePermission: (chave: string) => permissao(chave),
+  usePermission: (keyLocal: string) => permission(keyLocal),
 }));
 
-const FONTE: WebhookSourceRow = {
+const SOURCE: WebhookSourceRow = {
   id: "src-1",
   organization_id: "org-1",
   name: "Anúncios",
@@ -43,35 +43,35 @@ const FONTE: WebhookSourceRow = {
   last_change_at: null,
 };
 
-function renderPorta(fonte: Partial<WebhookSourceRow> = {}) {
+function renderPort(source: Partial<WebhookSourceRow> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <LeadAdsDaMeta source={{ ...FONTE, ...fonte }} />
+      <LeadAdsDaMeta source={{ ...SOURCE, ...source }} />
     </QueryClientProvider>,
   );
 }
 
 beforeEach(() => {
   patch.mockReset();
-  permissao.mockReset();
-  permissao.mockImplementation((chave) => chave === "settings.write");
+  permission.mockReset();
+  permission.mockImplementation((keyLocal) => keyLocal === "settings.write");
 });
 
-describe("Lead Ads na tela da fonte", () => {
-  it("quem não administra não vê o token nem liga a busca", () => {
-    permissao.mockImplementation(() => false);
-    renderPorta();
+describe("Lead Ads on the source screen", () => {
+  it("Those who don't manage it don't see the token or turn on the search", () => {
+    permission.mockImplementation(() => false);
+    renderPort();
     expect(screen.queryByLabelText("Page token")).toBeNull();
     expect(screen.getByText("Only whoever manages the organization turns this option on.")).toBeTruthy();
     expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
-    expect(permissao).toHaveBeenCalledWith("settings.write");
+    expect(permission).toHaveBeenCalledWith("settings.write");
   });
 
-  it("⭐ salvar manda o token com a página em branco, e mostra a página que o servidor gravou", async () => {
-    patch.mockResolvedValue({ data: { ...FONTE, meta_page_id: "1029384756", has_meta_page_token: true } });
+  it("⭐ save sends the token with the blank page, and shows the page that the server saved", async () => {
+    patch.mockResolvedValue({ data: { ...SOURCE, meta_page_id: "1029384756", has_meta_page_token: true } });
     const user = userEvent.setup();
-    renderPorta();
+    renderPort();
 
     await user.type(screen.getByLabelText("Page token"), "EAAB-token-da-pagina");
     await user.click(screen.getByRole("button", { name: "Save page and token" }));
@@ -86,15 +86,15 @@ describe("Lead Ads na tela da fonte", () => {
     expect(screen.getByRole("button", { name: "Remove token" })).toBeTruthy();
   });
 
-  it("a busca não liga sem token guardado", () => {
-    renderPorta();
+  it("the search does not turn on without a saved token", () => {
+    renderPort();
     expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("com token guardado, ligar a busca manda só a chave", async () => {
-    patch.mockResolvedValue({ data: { ...FONTE, has_meta_page_token: true, meta_lead_retrieval: true } });
+  it("with the token stored, turning on the search only sends the key", async () => {
+    patch.mockResolvedValue({ data: { ...SOURCE, has_meta_page_token: true, meta_lead_retrieval: true } });
     const user = userEvent.setup();
-    renderPorta({ has_meta_page_token: true, meta_page_id: "1029384756" });
+    renderPort({ has_meta_page_token: true, meta_page_id: "1029384756" });
     await user.click(screen.getByRole("switch"));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
     expect(patch.mock.calls[0]?.[1]).toEqual({ meta_lead_retrieval: true });

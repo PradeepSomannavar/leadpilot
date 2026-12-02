@@ -22,7 +22,7 @@ import { enrichCompanyFromBrasilApi } from "@/lib/crm-b2b/enrich";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const EMPRESA = "22222222-2222-4222-8222-222222222222";
+const COMPANY = "22222222-2222-4222-8222-222222222222";
 const CNPJ_NORMALIZADO = "33547054000120";
 const CNPJ_FORMATADO = "33.547.054/0001-20";
 
@@ -33,40 +33,40 @@ const CTX: HandlerCtx = {
   idioma: "en",
 };
 
-function bancoDeLeitura(data: unknown, error: unknown = null) {
-  const leitura = {
-    eq: () => leitura,
+function databaseOfReading(data: unknown, error: unknown = null) {
+  const reading = {
+    eq: () => reading,
     maybeSingle: async () => ({ data, error }),
   };
-  return { from: () => ({ select: () => leitura }) };
+  return { from: () => ({ select: () => reading }) };
 }
 
-/** Banco falso para enriquecimento: captura os payloads de UPDATE. */
-function bancoDeEnrich(linha: unknown, updates: Record<string, unknown>[]) {
-  const leitura = {
-    eq: () => leitura,
-    maybeSingle: async () => ({ data: linha, error: null }),
+
+function databaseOfEnrich(row: unknown, updates: Record<string, unknown>[]) {
+  const reading = {
+    eq: () => reading,
+    maybeSingle: async () => ({ data: row, error: null }),
   };
-  const from = (tabela: string) => {
-    if (tabela !== "companies") throw new Error(`tabela inesperada: ${tabela}`);
-    const escrita = {
-      eq: () => escrita,
+  const from = (table: string) => {
+    if (table !== "companies") throw new Error(`tabela inesperada: ${table}`);
+    const write = {
+      eq: () => write,
     };
     return {
-      select: () => leitura,
-      update: (valores: Record<string, unknown>) => {
-        updates.push(valores);
-        return escrita;
+      select: () => reading,
+      update: (values: Record<string, unknown>) => {
+        updates.push(values);
+        return write;
       },
     };
   };
   return { from } as never;
 }
 
-describe("enriquecimento preserva a máscara do CNPJ (#5)", () => {
+describe("enrichment preserves the CNPJ mask (#5)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("falha mantém o CNPJ FORMATADO e o dígito segue em normalized_cnpj", async () => {
+  it("failure keeps the CNPJ FORMATTED and the digit remains in normalized_cnpj", async () => {
     vi.mocked(createBrasilApiClient as () => Pick<BrasilApiClient, "lookupCnpj">).mockReturnValue({
       lookupCnpj: async () => ({
         ok: false,
@@ -77,9 +77,9 @@ describe("enriquecimento preserva a máscara do CNPJ (#5)", () => {
     });
 
     const updates: Record<string, unknown>[] = [];
-    const banco = bancoDeEnrich(
+    const database = databaseOfEnrich(
       {
-        id: EMPRESA,
+        id: COMPANY,
         cnpj: CNPJ_FORMATADO,
         normalized_cnpj: CNPJ_NORMALIZADO,
         enrichment_status: "pending",
@@ -87,18 +87,18 @@ describe("enriquecimento preserva a máscara do CNPJ (#5)", () => {
       updates,
     );
 
-    const r = await enrichCompanyFromBrasilApi(banco, {
+    const r = await enrichCompanyFromBrasilApi(database, {
       organizationId: ORG,
-      companyId: EMPRESA,
+      companyId: COMPANY,
     });
     expect(r.status).toBe("failed");
 
-    const falha = updates.find((u) => u.enrichment_status === "failed");
-    expect(falha?.cnpj).toBe(CNPJ_FORMATADO);
-    expect(falha?.normalized_cnpj).toBe(CNPJ_NORMALIZADO);
+    const failure = updates.find((u) => u.enrichment_status === "failed");
+    expect(failure?.cnpj).toBe(CNPJ_FORMATADO);
+    expect(failure?.normalized_cnpj).toBe(CNPJ_NORMALIZADO);
   });
 
-  it("sucesso grava o CNPJ formatado", async () => {
+  it("Successfully saves the formatted CNPJ", async () => {
     vi.mocked(createBrasilApiClient as () => Pick<BrasilApiClient, "lookupCnpj">).mockReturnValue({
       lookupCnpj: async () => ({
         ok: true,
@@ -108,9 +108,9 @@ describe("enriquecimento preserva a máscara do CNPJ (#5)", () => {
     });
 
     const updates: Record<string, unknown>[] = [];
-    const banco = bancoDeEnrich(
+    const database = databaseOfEnrich(
       {
-        id: EMPRESA,
+        id: COMPANY,
         cnpj: CNPJ_FORMATADO,
         normalized_cnpj: CNPJ_NORMALIZADO,
         enrichment_status: "pending",
@@ -118,9 +118,9 @@ describe("enriquecimento preserva a máscara do CNPJ (#5)", () => {
       updates,
     );
 
-    const r = await enrichCompanyFromBrasilApi(banco, {
+    const r = await enrichCompanyFromBrasilApi(database, {
       organizationId: ORG,
-      companyId: EMPRESA,
+      companyId: COMPANY,
     });
     expect(r.status).toBe("completed");
 
@@ -130,8 +130,8 @@ describe("enriquecimento preserva a máscara do CNPJ (#5)", () => {
   });
 });
 
-describe("lookup de CNPJ antes da criação", () => {
-  it("devolve campos públicos sem gravar e marca cadastro duplicado", async () => {
+describe("CNPJ lookup before creation", () => {
+  it("returns public fields without saving and marks duplicate registration", async () => {
     const lookupCnpj = vi.fn(async (): Promise<BrasilApiResult> => ({
       ok: true,
       data: {
@@ -143,10 +143,10 @@ describe("lookup de CNPJ antes da criação", () => {
       raw: {},
     }));
 
-    // empresa já cadastrada → already_registered
-    const banco = bancoDeLeitura({ id: EMPRESA });
+
+    const database = databaseOfReading({ id: COMPANY });
     const r = await lookupCompanyCnpjHandler(
-      banco as never,
+      database as never,
       CTX,
       { cnpj: CNPJ_FORMATADO },
       { lookupCnpj },
@@ -158,18 +158,18 @@ describe("lookup de CNPJ antes da criação", () => {
     expect(r.already_registered).toBe(true);
     expect(r.fields.legal_name).toBe("ACME LTDA");
     expect(r.fields.city).toBe("Fortaleza");
-    // nenhum update gravado — só leitura
-    expect(bancoDeLeitura({ id: EMPRESA }).from).toBeDefined();
+
+    expect(databaseOfReading({ id: COMPANY }).from).toBeDefined();
   });
 
-  it("marca already_registered = false quando o CNPJ é novo", async () => {
+  it("mark already_registered = false when the CNPJ is new", async () => {
     const lookupCnpj = vi.fn(async (): Promise<BrasilApiResult> => ({
       ok: true,
       data: { razao_social: "ACME LTDA" },
       raw: {},
     }));
     const r = await lookupCompanyCnpjHandler(
-      bancoDeLeitura(null) as never,
+      databaseOfReading(null) as never,
       CTX,
       { cnpj: CNPJ_NORMALIZADO },
       { lookupCnpj },
@@ -177,7 +177,7 @@ describe("lookup de CNPJ antes da criação", () => {
     expect(r.already_registered).toBe(false);
   });
 
-  it("403 da BrasilAPI vira 502 com dica de retry (feedback distinguível)", async () => {
+  it("403 from BrasilAPI becomes 502 with retry tip (distinguishable feedback)", async () => {
     const lookupCnpj = vi.fn(async (): Promise<BrasilApiResult> => ({
       ok: false,
       code: "upstream_error",
@@ -186,7 +186,7 @@ describe("lookup de CNPJ antes da criação", () => {
     }));
     await expect(
       lookupCompanyCnpjHandler(
-        bancoDeLeitura(null) as never,
+        databaseOfReading(null) as never,
         CTX,
         { cnpj: CNPJ_FORMATADO },
         { lookupCnpj },
@@ -197,90 +197,90 @@ describe("lookup de CNPJ antes da criação", () => {
     });
   });
 
-  it("429 da BrasilAPI também ganha dica, e a dica não promete causa", async () => {
+  it("429 from BrasilAPI also gets a tip, and the tip does not promise a cause", async () => {
     const lookupCnpj = vi.fn(async (): Promise<BrasilApiResult> => ({
       ok: false,
       code: "upstream_error",
       message: "BrasilAPI respondeu 429.",
       status: 429,
     }));
-    const falha = await lookupCompanyCnpjHandler(
-      bancoDeLeitura(null) as never,
+    const failure = await lookupCompanyCnpjHandler(
+      databaseOfReading(null) as never,
       CTX,
       { cnpj: CNPJ_FORMATADO },
       { lookupCnpj },
     ).catch((e: unknown) => e);
-    expect(falha).toMatchObject({
+    expect(failure).toMatchObject({
       status: 502,
       details: expect.objectContaining({ dica: expect.stringContaining("HTTP 429") }),
     });
-    expect((falha as { details: { dica: string } }).details.dica).not.toMatch(/tempor/i);
+    expect((failure as { details: { dica: string } }).details.dica).not.toMatch(/tempor/i);
   });
 
-  it("CNPJ inválido é rejeitado sem chamar a rede", async () => {
+  it("Invalid CNPJ is rejected without calling the network", async () => {
     const lookupCnpj = vi.fn();
     await expect(
-      lookupCompanyCnpjHandler(bancoDeLeitura(null) as never, CTX, { cnpj: "123" }, { lookupCnpj }),
+      lookupCompanyCnpjHandler(databaseOfReading(null) as never, CTX, { cnpj: "123" }, { lookupCnpj }),
     ).rejects.toMatchObject({ status: 422 });
     expect(lookupCnpj).not.toHaveBeenCalled();
   });
 });
 
-function bancoDeExclusao(opts: { vinculos: number; erroDoDelete?: unknown }) {
+function databaseOfExclusao(opts: { vinculos: number; erroDoDelete?: unknown }) {
   const deletes: string[] = [];
-  const banco = {
-    from: (tabela: string) => {
-      if (tabela === "company_people") {
-        const contagem = {
-          eq: () => contagem,
+  const database = {
+    from: (table: string) => {
+      if (table === "company_people") {
+        const count = {
+          eq: () => count,
           then: (resolve: (v: unknown) => unknown) =>
             resolve({ count: opts.vinculos, error: null }),
         };
-        return { select: () => contagem };
+        return { select: () => count };
       }
-      if (tabela !== "companies") throw new Error(`tabela inesperada: ${tabela}`);
-      const leitura = {
-        eq: () => leitura,
+      if (table !== "companies") throw new Error(`tabela inesperada: ${table}`);
+      const reading = {
+        eq: () => reading,
         maybeSingle: async () => ({
-          data: { id: EMPRESA, trade_name: "Acme", legal_name: "ACME LTDA" },
+          data: { id: COMPANY, trade_name: "Acme", legal_name: "ACME LTDA" },
           error: null,
         }),
       };
       return {
-        select: () => leitura,
+        select: () => reading,
         delete: () => {
-          deletes.push(tabela);
+          deletes.push(table);
           return { eq: () => ({ eq: async () => ({ error: opts.erroDoDelete ?? null }) }) };
         },
       };
     },
   };
-  return { banco: banco as never, deletes };
+  return { banco: database as never, deletes };
 }
 
-describe("exclusão segura de empresa", () => {
+describe("secure company deletion", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("apaga, soma audit e devolve o que foi removido", async () => {
-    const { banco, deletes } = bancoDeExclusao({ vinculos: 0 });
-    const r = await deleteCompanyHandler(banco, CTX, "u-1", EMPRESA);
+  it("deletes, adds audit and returns what was removed", async () => {
+    const { banco: database, deletes } = databaseOfExclusao({ vinculos: 0 });
+    const r = await deleteCompanyHandler(database, CTX, "u-1", COMPANY);
     expect(r.deleted).toBe(true);
     expect(r.legal_name).toBe("ACME LTDA");
     expect(deletes).toEqual(["companies"]);
     expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "companies.deleted", resourceId: EMPRESA }),
+      expect.objectContaining({ action: "companies.deleted", resourceId: COMPANY }),
     );
   });
 
-  it("404 quando a empresa não existe", async () => {
+  it("404 when the company does not exist", async () => {
     await expect(
-      deleteCompanyHandler(bancoDeLeitura(null) as never, CTX, "u-1", EMPRESA),
+      deleteCompanyHandler(databaseOfReading(null) as never, CTX, "u-1", COMPANY),
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it("409 com a contagem quando há pessoas vinculadas — e o DELETE não é chamado", async () => {
-    const { banco, deletes } = bancoDeExclusao({ vinculos: 2 });
-    await expect(deleteCompanyHandler(banco, CTX, "u-1", EMPRESA)).rejects.toMatchObject({
+  it("409 with count when people are linked — and DELETE is not called", async () => {
+    const { banco: database, deletes } = databaseOfExclusao({ vinculos: 2 });
+    await expect(deleteCompanyHandler(database, CTX, "u-1", COMPANY)).rejects.toMatchObject({
       status: 409,
       code: "conflict",
       message: expect.stringContaining("2 person(s) linked"),
@@ -289,12 +289,12 @@ describe("exclusão segura de empresa", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("409 quando uma FK sem cascade recusa (23503) — rede", async () => {
-    const { banco } = bancoDeExclusao({
+  it("409 when an FK without cascade refuses (23503) — network", async () => {
+    const { banco: database } = databaseOfExclusao({
       vinculos: 0,
       erroDoDelete: { code: "23503", message: "violates FK" },
     });
-    await expect(deleteCompanyHandler(banco, CTX, "u-1", EMPRESA)).rejects.toMatchObject({
+    await expect(deleteCompanyHandler(database, CTX, "u-1", COMPANY)).rejects.toMatchObject({
       status: 409,
       code: "conflict",
     });
@@ -302,7 +302,7 @@ describe("exclusão segura de empresa", () => {
   });
 });
 
-// mapa de campos usado como controle de que o helper continua exportado
-it("mapBrasilApiToCompanyFields segue exportado", () => {
+
+it("mapBrasilApiToCompanyFields is still exported", () => {
   expect(mapBrasilApiToCompanyFields).toBeTypeOf("function");
 });

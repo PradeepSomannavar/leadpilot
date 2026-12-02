@@ -1,18 +1,15 @@
-/** A RÉGUA DA COBRANÇA, PURA (spec da cobrança do revendedor §3.2, D-5, D-6). */
 import type { AvisoDaRegua, EstadoDaAssinatura } from "@/lib/cobranca/vocabulario";
 import { ehOperante, tipoDaSuspensao } from "@/lib/organizacao/operante";
 
-/** Boleto e Pix levam até 1 dia útil, e um fim de semana entra no meio (D-5). */
 export const PISO_DA_TOLERANCIA_DIAS = 5;
 
-const HORA_MS = 3_600_000;
-const DIA_MS = 24 * HORA_MS;
-const JANELA_DO_AVISO_FINAL_MS = 2 * DIA_MS;
-const ESPERA_DEPOIS_DO_AVISO_FINAL_MS = 48 * HORA_MS;
-const LEITURA_FRESCA_MS = HORA_MS;
-const ANTECEDENCIA_DO_FIM_DO_TESTE_MS = 3 * DIA_MS;
-/** Suspensa e ainda devendo: um lembrete por semana, com o caminho para pagar no e-mail. */
-const LEMBRETE_DA_SUSPENSAO_MS = 7 * DIA_MS;
+const TIME_MS = 3_600_000;
+const DAY_MS = 24 * TIME_MS;
+const WINDOW_OF_NOTICE_FINAL_MS = 2 * DAY_MS;
+const WAIT_AFTER_OF_NOTICE_FINAL_MS = 48 * TIME_MS;
+const READ_FRESH_MS = TIME_MS;
+const ADVANCE_OF_END_OF_TEST_MS = 3 * DAY_MS;
+const REMINDER_OF_SUSPENSION_MS = 7 * DAY_MS;
 
 export interface AssinaturaNaRegua {
   readonly estado: EstadoDaAssinatura;
@@ -26,7 +23,6 @@ export interface AssinaturaNaRegua {
   readonly ultimoAviso: AvisoDaRegua | null;
   readonly ultimoAvisoEm: Date | null;
   readonly relidaEm: Date | null;
-  /** Plano com entrada paga (D-16): nunca houve teste grátis, mesmo com `trial_ate` gravado na criação. */
   readonly entradaPendente: boolean;
 }
 
@@ -35,10 +31,6 @@ export interface OrgNaRegua {
   readonly suspendedKind: string | null;
 }
 
-/**
- * De onde vem a dívida — muda a frase do aviso E se a tolerância de D-5 vale
- * (`dividaDoTeste` em `decidirRegua`): "teste" nunca pagou nada (#2753).
- */
 export type OrigemDaDivida = "atraso" | "teste" | "cancelamento";
 
 export type AcaoDaRegua =
@@ -50,120 +42,103 @@ export type AcaoDaRegua =
 
 export interface DecisaoDaRegua {
   readonly acao: AcaoDaRegua;
-  /** O estado depois da transição de tempo (teste vencido sem provedor vira `em_atraso`). */
   readonly estado: EstadoDaAssinatura;
-  /** `vencida_desde` a gravar antes da ação; `null` = não mexe. */
   readonly gravarVencidaDesde: Date | null;
 }
 
-const NADA: AcaoDaRegua = { tipo: "nada" };
+const NOTHING: AcaoDaRegua = { tipo: "nada" };
 
 export function decidirRegua(
   a: AssinaturaNaRegua,
   org: OrgNaRegua,
-  agora: Date,
-  toleranciaConfigurada: number,
+  now: Date,
+  toleranceConfigured: number,
 ): DecisaoDaRegua {
-  const t = agora.getTime();
-  let estado = a.estado;
-  let vencida = a.vencidaDesde;
-  let gravar: Date | null = null;
-  const decisao = (acao: AcaoDaRegua): DecisaoDaRegua => ({ acao, estado, gravarVencidaDesde: gravar });
+  const t = now.getTime();
+  let state = a.estado;
+  let expired = a.vencidaDesde;
+  let save: Date | null = null;
+  const decision = (action: AcaoDaRegua): DecisaoDaRegua => ({ acao: action, estado: state, gravarVencidaDesde: save });
 
-  const suspensao = tipoDaSuspensao(org.status, org.suspendedKind);
-  if (suspensao === "administrativa") return decisao(NADA);
-  if (suspensao === null && !ehOperante(org.status)) {
-    // Redigida ou arquivada: ninguém vai pagar nem usar. Cancela uma vez no provedor, sem aviso.
-    const cobraAinda = a.temProvedor && a.estado !== "cancelada" && !a.cancelaNoFim;
-    return decisao(cobraAinda ? { tipo: "cancelar_no_provedor" } : NADA);
+  const suspension = tipoDaSuspensao(org.status, org.suspendedKind);
+  if (suspension === "administrativa") return decision(NOTHING);
+  if (suspension === null && !ehOperante(org.status)) {
+    const chargesStill = a.temProvedor && a.estado !== "cancelada" && !a.cancelaNoFim;
+    return decision(chargesStill ? { tipo: "cancelar_no_provedor" } : NOTHING);
   }
 
-  // A suspensão inicial restringe acesso enquanto o primeiro pagamento não chega.
-  // Não é uma dívida vencida nem deve gerar lembretes de inadimplência.
-  if (a.entradaPendente && a.estado !== "ativa" && suspensao === "cobranca") return decisao(NADA);
+  if (a.entradaPendente && a.estado !== "ativa" && suspension === "cobranca") return decision(NOTHING);
 
-  // Teste grátis sem provedor que acabou: vira dívida desde o fim do teste. Com
-  // provedor, quem traduz é `sincronizar` (a Stripe pode estar no teste dela).
-  if (estado === "trial" && !a.temProvedor && (a.trialAte === null || a.trialAte.getTime() <= t)) {
-    estado = "em_atraso";
-    vencida = a.trialAte ?? agora;
-    gravar = vencida;
+  if (state === "trial" && !a.temProvedor && (a.trialAte === null || a.trialAte.getTime() <= t)) {
+    state = "em_atraso";
+    expired = a.trialAte ?? now;
+    save = expired;
   }
 
-  const suspensaPorCobranca = suspensao === "cobranca";
-  if ((estado === "ativa" || estado === "trial") && suspensaPorCobranca) return decisao({ tipo: "reativar" });
+  const suspendedByBilling = suspension === "cobranca";
+  if ((state === "ativa" || state === "trial") && suspendedByBilling) return decision({ tipo: "reativar" });
 
-  let debito: Date | null = null;
-  if (estado === "em_atraso" || (estado === "cancelada" && a.proximoVencimento === null)) {
-    // Sem data persistida, `agora` mudaria a cada rodada e nenhum aviso
-    // "pertenceria" à dívida: a primeira avaliação grava o início dela.
-    if (vencida === null) {
-      vencida = agora;
-      gravar = agora;
+  let debt: Date | null = null;
+  if (state === "em_atraso" || (state === "cancelada" && a.proximoVencimento === null)) {
+    if (expired === null) {
+      expired = now;
+      save = now;
     }
-    debito = vencida;
-  } else if (estado === "cancelada" && a.proximoVencimento !== null && a.proximoVencimento.getTime() <= t) {
-    debito = a.proximoVencimento;
+    debt = expired;
+  } else if (state === "cancelada" && a.proximoVencimento !== null && a.proximoVencimento.getTime() <= t) {
+    debt = a.proximoVencimento;
   }
 
-  if (debito !== null) {
-    // Dívida do teste (#2753): nasceu no fim do teste e não há cobrança em jogo
-    // — nenhum provedor (nunca houve checkout), ou `vencida_desde` É o fim do …
-    const dividaDoTeste =
+  if (debt !== null) {
+    const debtOfTest =
       !a.entradaPendente &&
       (!a.temProvedor ||
-        (a.assinaturasVivas === 0 && a.trialAte !== null && vencida !== null && vencida.getTime() === a.trialAte.getTime()));
-    const origem: OrigemDaDivida = estado === "cancelada" ? "cancelamento" : dividaDoTeste ? "teste" : "atraso";
-    if (suspensaPorCobranca) {
-      // Um e-mail de "suspensa" e silêncio para sempre não recupera receita: um
-      // lembrete por semana.
-      const desdeOUltimo = t - (a.ultimoAvisoEm?.getTime() ?? 0);
-      return decisao(
-        desdeOUltimo > LEMBRETE_DA_SUSPENSAO_MS
-          ? { tipo: "avisar", aviso: "suspensa", debitoDesde: new Date(t - LEMBRETE_DA_SUSPENSAO_MS), data: debito, origem }
-          : NADA,
+        (a.assinaturasVivas === 0 && a.trialAte !== null && expired !== null && expired.getTime() === a.trialAte.getTime()));
+    const source: OrigemDaDivida = state === "cancelada" ? "cancelamento" : debtOfTest ? "teste" : "atraso";
+    if (suspendedByBilling) {
+      const sinceLast = t - (a.ultimoAvisoEm?.getTime() ?? 0);
+      return decision(
+        sinceLast > REMINDER_OF_SUSPENSION_MS
+          ? { tipo: "avisar", aviso: "suspensa", debitoDesde: new Date(t - REMINDER_OF_SUSPENSION_MS), data: debt, origem: source }
+          : NOTHING,
       );
     }
-    const tolerancia = Math.max(PISO_DA_TOLERANCIA_DIAS, Math.trunc(toleranciaConfigurada)) * DIA_MS;
-    const limite = Math.max(
-      // A tolerância é para a dívida de quem tem pagamento no jogo; a do teste
-      // vencido é zero, e `prazo_extra_ate` continua valendo para as duas.
-      debito.getTime() + (estado === "em_atraso" && origem !== "teste" ? tolerancia : 0),
+    const tolerance = Math.max(PISO_DA_TOLERANCIA_DIAS, Math.trunc(toleranceConfigured)) * DAY_MS;
+    const limit = Math.max(
+      debt.getTime() + (state === "em_atraso" && source !== "teste" ? tolerance : 0),
       a.prazoExtraAte?.getTime() ?? 0,
     );
-    // Um aviso só "pertence" a esta dívida se foi dado depois que ela começou:
-    // quem pagou e voltou a dever recebe o aviso final de novo.
-    const avisoDaDivida =
-      a.ultimoAvisoEm !== null && a.ultimoAvisoEm.getTime() >= debito.getTime()
+    const noticeOfDebt =
+      a.ultimoAvisoEm !== null && a.ultimoAvisoEm.getTime() >= debt.getTime()
         ? { aviso: a.ultimoAviso, em: a.ultimoAvisoEm.getTime() }
         : null;
-    const avisoFinalEm = avisoDaDivida?.aviso === "suspende_em_breve" ? avisoDaDivida.em : null;
-    const leituraFresca = !a.temProvedor || (a.relidaEm !== null && a.relidaEm.getTime() >= t - LEITURA_FRESCA_MS);
+    const noticeFinalIn = noticeOfDebt?.aviso === "suspende_em_breve" ? noticeOfDebt.em : null;
+    const readFresh = !a.temProvedor || (a.relidaEm !== null && a.relidaEm.getTime() >= t - READ_FRESH_MS);
 
-    if (t >= limite && avisoFinalEm !== null && t - avisoFinalEm >= ESPERA_DEPOIS_DO_AVISO_FINAL_MS && leituraFresca) {
-      return decisao({ tipo: "suspender", debitoDesde: debito, origem });
+    if (t >= limit && noticeFinalIn !== null && t - noticeFinalIn >= WAIT_AFTER_OF_NOTICE_FINAL_MS && readFresh) {
+      return decision({ tipo: "suspender", debitoDesde: debt, origem: source });
     }
-    const avisoFinalDado = avisoDaDivida?.aviso === "suspende_em_breve" || avisoDaDivida?.aviso === "suspensa";
-    if (t >= limite - JANELA_DO_AVISO_FINAL_MS && !avisoFinalDado) {
-      const data = new Date(Math.max(limite, t + ESPERA_DEPOIS_DO_AVISO_FINAL_MS));
-      return decisao({ tipo: "avisar", aviso: "suspende_em_breve", debitoDesde: debito, data, origem });
+    const noticeFinalData = noticeOfDebt?.aviso === "suspende_em_breve" || noticeOfDebt?.aviso === "suspensa";
+    if (t >= limit - WINDOW_OF_NOTICE_FINAL_MS && !noticeFinalData) {
+      const data = new Date(Math.max(limit, t + WAIT_AFTER_OF_NOTICE_FINAL_MS));
+      return decision({ tipo: "avisar", aviso: "suspende_em_breve", debitoDesde: debt, data, origem: source });
     }
-    if (estado === "em_atraso" && avisoDaDivida === null) {
-      return decisao({ tipo: "avisar", aviso: "venceu", debitoDesde: debito, data: debito, origem });
+    if (state === "em_atraso" && noticeOfDebt === null) {
+      return decision({ tipo: "avisar", aviso: "venceu", debitoDesde: debt, data: debt, origem: source });
     }
-    return decisao(NADA);
+    return decision(NOTHING);
   }
 
-  const fimDoTeste = a.trialAte?.getTime() ?? null;
+  const endOfTest = a.trialAte?.getTime() ?? null;
   if (
-    estado === "trial" &&
+    state === "trial" &&
     a.assinaturasVivas === 0 &&
     a.ultimoAviso === null &&
-    fimDoTeste !== null &&
-    fimDoTeste > t &&
-    fimDoTeste - ANTECEDENCIA_DO_FIM_DO_TESTE_MS <= t
+    endOfTest !== null &&
+    endOfTest > t &&
+    endOfTest - ADVANCE_OF_END_OF_TEST_MS <= t
   ) {
-    return decisao({ tipo: "avisar", aviso: "trial_acabando", debitoDesde: null, data: new Date(fimDoTeste), origem: "teste" });
+    return decision({ tipo: "avisar", aviso: "trial_acabando", debitoDesde: null, data: new Date(endOfTest), origem: "teste" });
   }
-  return decisao(NADA);
+  return decision(NOTHING);
 }

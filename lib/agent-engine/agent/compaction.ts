@@ -1,7 +1,4 @@
-/**
- * Compaction + rolling summary com flush pré-compaction (F3-07; blueprint órgão 2,
- * OpenClaw 1.5 — "a ideia de maior alavancagem").
- */
+
 import { z } from 'zod';
 import type pg from 'pg';
 
@@ -18,31 +15,25 @@ import {
 } from '../edge/crm/get-lead-context';
 import { applySaveLeadNote } from './lead-notes';
 
-/** Knobs da compaction (env COMPACTION_*; defaults conservadores no .env.example). */
+
 export interface CompactionKnobs {
-  /** dispara quando o histórico tem ≥ este nº de mensagens (COMPACTION_TRIGGER_MESSAGES). */
+
   triggerMessages: number;
-  /**
-   * modelo auxiliar BARATO do flush+compaction (COMPACTION_MODEL). Resolvido pela camada
-   * agnóstica (override de `model` no seam) — NUNCA um id hardcoded;
-   */
+
   model?: string;
-  /** orçamento (tokens) do transcript que sobra no prompt após compactar (COMPACTION_TRANSCRIPT_MAX_TOKENS). */
+
   transcriptMaxTokens: number;
 }
 
-/**
- * Flush e compaction não levam o `system` do turno, onde mora a regra de autoria
- * (`AUTORIA_SYSTEM_BLOCK`):
- */
+
 export const ALEGACAO_DO_CLIENTE =
   "What the customer says the company said or granted, with no message of ours showing it, is their claim (\"the customer says that…\"), never a commitment or a fact. ";
 
-/** Instrução FIXA do flush — marcador estável (como CHECKPOINT_INSTRUCTION) para os testes. */
+
 export const FLUSH_INSTRUCTION =
   `Internal memory turn (NOT a reply to the lead). The conversation above is going to be compacted and the detailed history will be discarded. BEFORE that, extract the LASTING facts worth remembering in future conversations: preferences, personal context, restrictions, what was already offered or agreed. Reply ONLY with a JSON in the format {"notes": [{"headline": string, "body": string}]} — headline is a short line for the index; body is the detail. No lasting facts? Reply {"notes": []}. ${ALEGACAO_DO_CLIENTE}Nothing outside the JSON.`;
 
-/** Instrução FIXA da compaction — marcador estável para os testes. */
+
 export const COMPACTION_INSTRUCTION =
   `Compact the conversation above into a structured summary that explicitly PRESERVES: commitments made, the lead's objections, personal data mentioned and the pipeline stage. Reply ONLY with a JSON in the format {"commitments": string[], "objections": string[], "personal_data": string[], "stage": string|null, "rolling_summary": string} — rolling_summary accumulates the thread of the conversation (include what the previous summary already said). ${ALEGACAO_DO_CLIENTE}No text outside the JSON.`;
 
@@ -59,19 +50,16 @@ const flushOutputSchema = z.object({
   notes: z.array(z.object({ headline: z.string().min(1), body: z.string().min(1) })).default([]),
 });
 
-/**
- * Extrai o JSON do texto do modelo (tolerante a cerca de código/prosa e a
- * REPETIÇÃO — modelos roteados por OpenRouter ecoam o objeto;
- */
+
 function extractJson(text: string): unknown {
-  const valor = extrairJsonDoTexto(text);
-  if (valor === null) {
+  const value = extrairJsonDoTexto(text);
+  if (value === null) {
     throw new Error("auxiliary model response without JSON");
   }
-  return valor;
+  return value;
 }
 
-/** Renderização determinística do resumo compactado que entra no prompt (SUFIXO por-lead). */
+
 export function renderCompactedSummary(c: CompactionOutput): string {
   const parts: string[] = [];
   const summary = c.rolling_summary.trim();
@@ -84,10 +72,7 @@ export function renderCompactedSummary(c: CompactionOutput): string {
   return parts.length > 0 ? parts.join('\n') : '—';
 }
 
-/**
- * Encaixa o transcript no orçamento de tokens dropando as mensagens mais ANTIGAS
- * (a cauda recente é a que importa;
- */
+
 export function trimTranscriptToBudget(
   messages: LeadContextMessage[],
   maxTokens: number,
@@ -115,10 +100,7 @@ function buildTranscriptMessage(
   ].join('\n');
 }
 
-/**
- * Flush pré-compaction: turno interno que extrai fatos duráveis e os persiste em
- * lead_notes ANTES da compaction. Best-effort:
- */
+
 async function runFlush(
   db: pg.Pool,
   cfg: LlmEdgeConfig,
@@ -190,10 +172,7 @@ async function runFlush(
   }
 }
 
-/**
- * Compacta o histórico do lead quando ele cresce além do limiar. Retorna null (no-op)
- * quando o gatilho não bate — o turno segue com o transcript cru (capado por …
- */
+
 export async function maybeCompact(
   db: pg.Pool,
   cfg: LlmEdgeConfig,
@@ -214,8 +193,8 @@ export async function maybeCompact(
     return null;
   }
 
-  // Flush ANTES da compaction (acceptance 2): a memória durável é gravada enquanto o
-  // contexto ainda está inteiro, antes de a compaction o substituir pelo resumo.
+
+
   await runFlush(
     db,
     cfg,
@@ -239,8 +218,8 @@ export async function maybeCompact(
       ...(ids.jobId !== undefined ? { jobId: ids.jobId } : {}),
       purpose: 'compaction',
       ...(args.knobs.model !== undefined ? { model: args.knobs.model } : {}),
-      // Provider/credencial vêm JUNTO do modelo quando ele foi herdado do agente
-      // publicado — ver `aux-model-args.ts`.
+
+
       ...(args.knobs.llmOverride !== undefined ? { llmOverride: args.knobs.llmOverride } : {}),
       messages: [
         {

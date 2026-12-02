@@ -7,53 +7,52 @@ import * as path from "node:path";
 import { test, expect, type Locator, type Page } from "./helpers/test";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
-const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
-const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const AGENTE_PATH = path.join(process.cwd(), ".e2e-agente-mcp.json");
-const EVIDENCIA = path.join(process.cwd(), "evidence", "ia-360-w4");
+const APPURL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
+const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
+const AGENTEPATH = path.join(process.cwd(), ".e2e-agente-mcp.json");
+const EVIDENCE = path.join(process.cwd(), "evidence", "ia-360-w4");
 
-interface Creds {
+interface credentials {
   password: string;
   users: Record<string, { email: string }>;
 }
-interface TokenDoAgente {
+interface TokenDoagent {
   organization_id: string;
   token_id: string;
   bearer: string;
 }
 
-function loadCreds(): Creds {
-  if (!fs.existsSync(CREDS_PATH)) {
+function loadcredentials(): credentials {
+  if (!fs.existsSync(CREDSPATH)) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
-  return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
+  return JSON.parse(fs.readFileSync(CREDSPATH, "utf8")) as credentials;
 }
 
-function tokenDoAgente(): TokenDoAgente {
-  // Sempre reemite: o token tem validade curta e o seed é idempotente.
+function tokenDoagent(): TokenDoagent {
   execFileSync("npx", ["tsx", "scripts/seed-e2e-agente-mcp.ts"], { stdio: "inherit" });
-  return JSON.parse(fs.readFileSync(AGENTE_PATH, "utf8")) as TokenDoAgente;
+  return JSON.parse(fs.readFileSync(AGENTEPATH, "utf8")) as TokenDoagent;
 }
 
 function internalSecret(): string {
-  const envDeTeste = carregarEnvLocal();
-  const secret = envDeTeste.INTERNAL_SECRET;
+  const envOfTeste = carregarEnvLocal();
+  const secret = envOfTeste.INTERNAL_SECRET;
   if (!secret) throw new Error("INTERNAL_SECRET não encontrado em .env.local");
   return secret;
 }
 
-const creds = loadCreds();
+const credentialsLocal1 = loadcredentials();
 const ts = Date.now();
-const ETAPA = `Retorno do agente ${ts}`;
-const REGRA = `Regra do agente ${ts}`;
-const FONTE = `Entrada do agente ${ts}`;
+const stage = `Retorno do agente ${ts}`;
+const rule = `Regra do agente ${ts}`;
+const source = `Entrada do agente ${ts}`;
 
-async function agenteChama(
+async function agentCalls(
   bearer: string,
   tool: string,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const res = await fetch(`${APP_URL}/api/mcp`, {
+  const res = await fetch(`${APPURL}/api/mcp`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -67,35 +66,35 @@ async function agenteChama(
       params: { name: tool, arguments: args },
     }),
   });
-  const texto = await res.text();
-  if (!res.ok) throw new Error(`MCP ${tool} → HTTP ${res.status}: ${texto.slice(0, 400)}`);
+  const text = await res.text();
+  if (!res.ok) throw new Error(`MCP ${tool} → HTTP ${res.status}: ${text.slice(0, 400)}`);
 
-  const linhaDeDados = texto.split("\n").find((l) => l.startsWith("data:"));
-  const json = JSON.parse(linhaDeDados ? linhaDeDados.slice(5).trim() : texto);
+  const lineDedata = text.split("\n").find((l) => l.startsWith("data:"));
+  const json = JSON.parse(lineDedata ? lineDedata.slice(5).trim() : text);
 
   if (json.error) throw new Error(`MCP ${tool} → ${JSON.stringify(json.error)}`);
-  const conteudo = json.result?.content?.[0]?.text;
-  if (json.result?.isError) throw new Error(`MCP ${tool} devolveu erro: ${conteudo}`);
-  return conteudo ? (JSON.parse(conteudo) as Record<string, unknown>) : {};
+  const content = json.result?.content?.[0]?.text;
+  if (json.result?.isError) throw new Error(`MCP ${tool} devolveu erro: ${content}`);
+  return content ? (JSON.parse(content) as Record<string, unknown>) : {};
 }
 
-function cardDe(locator: Locator): Locator {
+function cardOf(locator: Locator): Locator {
   return locator.locator(
     "xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' border-border ')][1]",
   );
 }
 
-async function login(page: Page, quem: "manager"): Promise<void> {
-  await page.goto(`${APP_URL}/login`);
-  await page.getByLabel(/e-?mail/i).fill(creds.users[quem]!.email);
-  await page.getByLabel(/senha/i).fill(creds.password);
+async function login(page: Page, who: "manager"): Promise<void> {
+  await page.goto(`${APPURL}/login`);
+  await page.getByLabel(/e-?mail/i).fill(credentialsLocal1.users[who]!.email);
+  await page.getByLabel(/senha/i).fill(credentialsLocal1.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
 async function drenar(): Promise<void> {
   for (let i = 0; i < 3; i++) {
-    const res = await fetch(`${APP_URL}/api/v1/cron/event-log-drain`, {
+    const res = await fetch(`${APPURL}/api/v1/cron/event-log-drain`, {
       method: "POST",
       headers: { authorization: `Bearer ${internalSecret()}` },
     });
@@ -104,159 +103,142 @@ async function drenar(): Promise<void> {
   }
 }
 
-test.describe("o agente organiza a operação e a tela conta quem foi", () => {
-  test("cria etapa, liga automação, e o egress externo continua barrado", async ({ page }) => {
+test.describe("the agent organizes the operation and the screen tells who was", () => {
+  test("creates a stage, turns on automation, and the external egress remains blocked", async ({ page }) => {
     test.setTimeout(180_000);
-    fs.mkdirSync(EVIDENCIA, { recursive: true });
-    const agente = tokenDoAgente();
+    fs.mkdirSync(EVIDENCE, { recursive: true });
+    const agent = tokenDoagent();
 
-    // ---- receiver HTTP REAL: quem prova o que saiu (ou não saiu) da máquina ----
-    const recebidas: Array<{ url: string; corpo: string }> = [];
+    const received: Array<{ url: string; corpo: string }> = [];
     const receiver = http.createServer((req, res) => {
-      let corpo = "";
-      req.on("data", (c) => (corpo += c));
+      let body = "";
+      req.on("data", (c) => (body += c));
       req.on("end", () => {
-        recebidas.push({ url: req.url ?? "", corpo });
+        received.push({ url: req.url ?? "", corpo: body });
         res.writeHead(200, { "content-type": "application/json" });
         res.end('{"ok":true}');
       });
     });
     await new Promise<void>((r) => receiver.listen(0, "127.0.0.1", r));
-    const porta = (receiver.address() as AddressInfo).port;
-    const urlDoReceiver = `http://127.0.0.1:${porta}/recebido`;
+    const port = (receiver.address() as AddressInfo).port;
+    const urlOfReceiver = `http://127.0.0.1:${port}/recebido`;
 
     let stageId: string | null = null;
-    let funilId: string | null = null;
+    let pipelineId: string | null = null;
     let ruleId: string | null = null;
     let sourceId: string | null = null;
 
     try {
       await login(page, "manager");
 
-      // ---- 1) o agente cria uma etapa ----
-      const funis = (await agenteChama(agente.bearer, "crm_list_pipelines", {})) as {
+      const pipelines = (await agentCalls(agent.bearer, "crm_list_pipelines", {})) as {
         pipelines: Array<{ id: string; name: string; is_default: boolean }>;
       };
-      const funil = funis.pipelines.find((p) => p.is_default) ?? funis.pipelines[0]!;
-      expect(funil, "a org de E2E precisa de ao menos um funil").toBeTruthy();
-      funilId = funil.id;
+      const pipeline = pipelines.pipelines.find((p) => p.is_default) ?? pipelines.pipelines[0]!;
+      expect(pipeline, "a org de E2E precisa de ao menos um funil").toBeTruthy();
+      pipelineId = pipeline.id;
 
-      const criada = (await agenteChama(agente.bearer, "crm_create_stage", {
-        pipeline_id: funil.id,
-        name: ETAPA,
+      const created = (await agentCalls(agent.bearer, "crm_create_stage", {
+        pipeline_id: pipeline.id,
+        name: stage,
       })) as { stage_id: string; etapas: Array<{ id: string; name: string }> };
-      stageId = criada.stage_id;
-      expect(criada.etapas.map((e) => e.name)).toContain(ETAPA);
+      stageId = created.stage_id;
+      expect(created.etapas.map((e) => e.name)).toContain(stage);
 
-      // ---- a etapa aparece NA TELA, marcada como mudança do assistente ----
-      await page.goto(`${APP_URL}/app/settings/tenant/pipelines`);
-      // #4083: com mais de um funil o card nasce RECOLHIDO — quem abre é o
-      // cabeçalho, e é ele que um clique cego fecharia quando o funil é único.
-      const cabecalhoDoFunil = page.getByTestId(`abrir-funil-${funil.id}`);
-      if ((await cabecalhoDoFunil.getAttribute("aria-expanded")) === "false") {
-        await cabecalhoDoFunil.click();
+      await page.goto(`${APPURL}/app/settings/tenant/pipelines`);
+      const headerDopipeline = page.getByTestId(`abrir-funil-${pipeline.id}`);
+      if ((await headerDopipeline.getAttribute("aria-expanded")) === "false") {
+        await headerDopipeline.click();
       }
-      const linhaDaEtapa = page.getByTestId(`etapa-${stageId}`);
-      await expect(linhaDaEtapa).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByTestId(`nome-${stageId}`)).toHaveValue(ETAPA);
-      // O selo é o ponto: sem ele, o dono da clínica vê uma coluna nova no quadro
-      // e não tem como saber de onde ela veio.
-      const seloDaEtapa = linhaDaEtapa.locator('[data-autoria="ai"]');
-      await expect(seloDaEtapa).toBeVisible();
-      await expect(seloDaEtapa).toContainText(/alterado pelo assistente/i);
+      const lineDastage = page.getByTestId(`etapa-${stageId}`);
+      await expect(lineDastage).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId(`nome-${stageId}`)).toHaveValue(stage);
+      const badgeDastage = lineDastage.locator('[data-autoria="ai"]');
+      await expect(badgeDastage).toBeVisible();
+      await expect(badgeDastage).toContainText(/alterado pelo assistente/i);
       await page.screenshot({
-        path: path.join(EVIDENCIA, "w4-etapa-criada-pelo-agente.png"),
+        path: path.join(EVIDENCE, "w4-etapa-criada-pelo-agente.png"),
         fullPage: true,
       });
 
-      const criacao = await page.request.post(`${APP_URL}/api/v1/automation-rules`, {
+      const creation = await page.request.post(`${APPURL}/api/v1/automation-rules`, {
         data: {
-          name: REGRA,
+          name: rule,
           trigger_event: "lead.created",
           conditions: [],
-          actions: [{ type: "call_webhook", config: { url: urlDoReceiver } }],
+          actions: [{ type: "call_webhook", config: { url: urlOfReceiver } }],
         },
       });
-      expect(criacao.status(), await criacao.text()).toBe(201);
-      ruleId = ((await criacao.json()) as { data: { id: string } }).data.id;
+      expect(creation.status(), await creation.text()).toBe(201);
+      ruleId = ((await creation.json()) as { data: { id: string } }).data.id;
 
-      const antes = (await agenteChama(agente.bearer, "crm_list_automation_rules", {})) as {
+      const before = (await agentCalls(agent.bearer, "crm_list_automation_rules", {})) as {
         regras: Array<{ id: string; is_active: boolean; acoes: string[] }>;
       };
-      const vistaPeloAgente = antes.regras.find((r) => r.id === ruleId)!;
-      expect(vistaPeloAgente.is_active).toBe(false);
-      expect(vistaPeloAgente.acoes).toEqual(["call_webhook"]);
-      // O agente vê O QUE a regra faz, nunca PARA ONDE ela manda.
-      expect(JSON.stringify(vistaPeloAgente)).not.toContain("127.0.0.1");
+      const viewPeloagent = before.regras.find((r) => r.id === ruleId)!;
+      expect(viewPeloagent.is_active).toBe(false);
+      expect(viewPeloagent.acoes).toEqual(["call_webhook"]);
+      expect(JSON.stringify(viewPeloagent)).not.toContain("127.0.0.1");
 
-      await agenteChama(agente.bearer, "crm_set_automation_rule_active", {
+      await agentCalls(agent.bearer, "crm_set_automation_rule_active", {
         rule_id: ruleId,
         is_active: true,
       });
 
-      // ---- a tela mostra "Ativa" COM a autoria do assistente ----
-      await page.goto(`${APP_URL}/app/webhooks`);
+      await page.goto(`${APPURL}/app/webhooks`);
       await page.getByRole("tab", { name: "Automations" }).click();
-      const tituloDaRegra = page.getByText(REGRA, { exact: true }).first();
-      await expect(tituloDaRegra).toBeVisible({ timeout: 15_000 });
-      const cardDaRegra = cardDe(tituloDaRegra);
-      await expect(cardDaRegra).toContainText("Active", { timeout: 15_000 });
-      const seloDaRegra = cardDaRegra.locator('[data-autoria="ai"]').first();
-      await expect(seloDaRegra).toBeVisible();
-      await expect(seloDaRegra).toContainText(/alterado pelo assistente/i);
+      const tituloDarule = page.getByText(rule, { exact: true }).first();
+      await expect(tituloDarule).toBeVisible({ timeout: 15_000 });
+      const cardDarule = cardOf(tituloDarule);
+      await expect(cardDarule).toContainText("Active", { timeout: 15_000 });
+      const badgeDarule = cardDarule.locator('[data-autoria="ai"]').first();
+      await expect(badgeDarule).toBeVisible();
+      await expect(badgeDarule).toContainText(/alterado pelo assistente/i);
       await page.screenshot({
-        path: path.join(EVIDENCIA, "w4-regra-ligada-pelo-agente.png"),
+        path: path.join(EVIDENCE, "w4-regra-ligada-pelo-agente.png"),
         fullPage: true,
       });
 
-      // ---- 3) a regra ligada pelo agente dispara: o egress continua barrado ----
-      const fonte = (await agenteChama(agente.bearer, "crm_create_webhook_source", {
-        name: FONTE,
-        default_pipeline_id: funil.id,
-        default_stage_id: criada.etapas[0]!.id,
+      const sourceLocal1 = (await agentCalls(agent.bearer, "crm_create_webhook_source", {
+        name: source,
+        default_pipeline_id: pipeline.id,
+        default_stage_id: created.etapas[0]!.id,
       })) as { id: string; path_token: string };
-      sourceId = fonte.id;
+      sourceId = sourceLocal1.id;
 
-      const entrega = await fetch(`${APP_URL}/api/v1/webhooks/in/${fonte.path_token}`, {
+      const delivery = await fetch(`${APPURL}/api/v1/webhooks/in/${sourceLocal1.path_token}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ name: `Lead W4 ${ts}`, phone: `+5511${String(ts).slice(-9)}` }),
       });
-      expect(entrega.ok, `entrada automática recusou o POST: ${await entrega.text()}`).toBe(true);
+      expect(delivery.ok, `entrada automática recusou o POST: ${await delivery.text()}`).toBe(true);
 
       await drenar();
 
       expect(
-        recebidas,
+        received,
         "o guard de egress deixou passar um POST para endereço privado",
       ).toEqual([]);
 
-      // E a tentativa TEM que estar registrada: barrar em silêncio seria pior.
-      await page.goto(`${APP_URL}/app/webhooks`);
+      await page.goto(`${APPURL}/app/webhooks`);
       await page.getByRole("tab", { name: "Activity" }).click();
-      const execucao = page.getByText(REGRA, { exact: true }).first();
-      await expect(execucao).toBeVisible({ timeout: 20_000 });
-      // A tentativa barrada TEM que aparecer como falha: barrar em silêncio
-      // deixaria o dono achando que o outro sistema recebeu.
-      await expect(cardDe(execucao)).toContainText(/falhou|parcial/i, { timeout: 20_000 });
+      const execution = page.getByText(rule, { exact: true }).first();
+      await expect(execution).toBeVisible({ timeout: 20_000 });
+      await expect(cardOf(execution)).toContainText(/falhou|parcial/i, { timeout: 20_000 });
       await page.screenshot({
-        path: path.join(EVIDENCIA, "w4-egress-barrado-com-registro.png"),
+        path: path.join(EVIDENCE, "w4-egress-barrado-com-registro.png"),
         fullPage: true,
       });
     } finally {
       await new Promise<void>((r) => receiver.close(() => r()));
-      // Limpeza pelo caminho do produto — o banco é compartilhado com outras
-      // sessões e um rerun tem que encontrar a casa como a deixou.
-      if (ruleId) await page.request.delete(`${APP_URL}/api/v1/automation-rules/${ruleId}`);
-      if (sourceId) await page.request.delete(`${APP_URL}/api/v1/webhook-sources/${sourceId}`);
-      if (stageId && funilId) {
-        await agenteChama(agente.bearer, "crm_archive_stage", {
-          pipeline_id: funilId,
+      if (ruleId) await page.request.delete(`${APPURL}/api/v1/automation-rules/${ruleId}`);
+      if (sourceId) await page.request.delete(`${APPURL}/api/v1/webhook-sources/${sourceId}`);
+      if (stageId && pipelineId) {
+        await agentCalls(agent.bearer, "crm_archive_stage", {
+          pipeline_id: pipelineId,
           stage_id: stageId,
           move_leads_to_stage_id: null,
         }).catch((err: unknown) => {
-          // Falha aqui não invalida o que já foi provado — mas some em silêncio
-          // seria deixar a próxima rodada tropeçar sem saber por quê.
           console.error("[e2e] limpeza da etapa falhou:", err);
         });
       }

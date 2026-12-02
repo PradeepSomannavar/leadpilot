@@ -10,78 +10,78 @@ import {
   rotuloDoEstadoDoCanal,
 } from "@/lib/channels/estado";
 
-function arquivosDeTela(raiz: string): string[] {
-  const saida: string[] = [];
-  const andar = (dir: string) => {
-    for (const nome of readdirSync(dir)) {
-      const caminho = join(dir, nome);
-      if (statSync(caminho).isDirectory()) {
-        if (nome === "node_modules" || nome === ".next") continue;
-        andar(caminho);
-      } else if (/\.tsx$/.test(nome) && !/\.test\.tsx$/.test(nome)) {
-        saida.push(caminho);
+function filesOfScreen(root: string): string[] {
+  const output: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) {
+        if (name === "node_modules" || name === ".next") continue;
+        walk(path);
+      } else if (/\.tsx$/.test(name) && !/\.test\.tsx$/.test(name)) {
+        output.push(path);
       }
     }
   };
-  andar(raiz);
-  return saida;
+  walk(root);
+  return output;
 }
 
-const TELAS = [...arquivosDeTela("app"), ...arquivosDeTela("components")];
+const SCREENS = [...filesOfScreen("app"), ...filesOfScreen("components")];
 
-describe("o vocabulário do estado do canal", () => {
-  it("cobre exatamente os cinco valores que o banco aceita", () => {
-    // `channel_sessions_status_check` — medido no banco:
-    // CHECK (status = ANY (ARRAY['STARTING','SCAN_QR_CODE','WORKING','STOPPED','FAILED']))
+describe("channel state vocabulary", () => {
+  it("covers exactly the five amounts that the bank accepts", () => {
+
+
     expect([...ESTADOS_DO_CANAL].sort()).toEqual(
       ["FAILED", "SCAN_QR_CODE", "STARTING", "STOPPED", "WORKING"].sort(),
     );
   });
 
-  it("nenhum rótulo é o próprio enum", () => {
-    // O defeito de origem era um `?? status` no fim da função: quando o estado
-    // não estava no mapa, a tela mostrava o enum e ninguém percebia.
+  it("no label is the enum itself", () => {
+
+
     for (const e of ESTADOS_DO_CANAL) {
       expect(rotuloDoEstadoDoCanal(e), e).not.toBe(e);
       expect(rotuloDoEstadoDoCanal(e), e).not.toMatch(/^[A-Z_]+$/);
     }
   });
 
-  it("estado fora do vocabulário não vaza o valor cru", () => {
-    // Isto também lê estado que veio da API do transporte, e ela não tem
-    // contrato com o nosso CHECK. O valor cru pertence ao log, não à tela.
+  it("state outside the vocabulary does not leak the raw value", () => {
+
+
     const l = lerEstadoDoCanal("SOMETHING_NEW");
     expect(l.rotulo).not.toContain("SOMETHING_NEW");
     expect(l.utilizavel).toBe(false);
     expect(lerEstadoDoCanal(null).rotulo).not.toBe("null");
   });
 
-  it("só WORKING é utilizável", () => {
-    const uteis = ESTADOS_DO_CANAL.filter((e) => lerEstadoDoCanal(e).utilizavel);
-    expect(uteis).toEqual(["WORKING"]);
+  it("only WORKING is usable", () => {
+    const useful = ESTADOS_DO_CANAL.filter((e) => lerEstadoDoCanal(e).utilizavel);
+    expect(useful).toEqual(["WORKING"]);
   });
 });
 
-describe("o nome do canal", () => {
-  it("nunca é o identificador interno da sessão", () => {
-    // `waha_session_name` era o segundo degrau da cadeia em `selectable.ts`, e
-    // por isso um canal sem apelido virava a opção `org_2dd5e6ea`.
-    const semNome = nomeDoCanal({ display_name: null, phone_number: null });
-    expect(semNome).toBe("Unnamed number");
-    expect(semNome).not.toMatch(/^org_/);
+describe("the name of the channel", () => {
+  it("is never the internal session identifier", () => {
+
+
+    const withoutName = nomeDoCanal({ display_name: null, phone_number: null });
+    expect(withoutName).toBe("Unnamed number");
+    expect(withoutName).not.toMatch(/^org_/);
   });
 
-  it("prefere o apelido, depois o telefone", () => {
+  it("prefer the nickname, then the phone number", () => {
     expect(nomeDoCanal({ display_name: "Sales", phone_number: "5511999" })).toBe("Sales");
     expect(nomeDoCanal({ display_name: null, phone_number: "5511999" })).toBe("5511999");
-    // Apelido só de espaço não conta como apelido.
+
     expect(nomeDoCanal({ display_name: "   ", phone_number: "5511999" })).toBe("5511999");
   });
 });
 
 describe("as telas", () => {
-  it("nenhuma monta rótulo com o nome interno da sessão", () => {
-    const infratores = TELAS.filter((f) => {
+  it("none mounts label with the internal name of the session", () => {
+    const infratores = SCREENS.filter((f) => {
       const src = readFileSync(f, "utf8");
       return /(display_name|apelido)[^\n]{0,40}\?\?[^\n]{0,20}waha_session_name/.test(src) ||
         /waha_session_name\s*\|\|\s*["'`]/.test(src) ||
@@ -93,10 +93,10 @@ describe("as telas", () => {
     ).toEqual([]);
   });
 
-  it("nenhum seletor de canal imprime o estado cru", () => {
-    // O JSX exato do defeito: `· {s.status}` dentro de um <SelectItem>. Ele
-    // existia em DUAS telas (agente e roteadores) — o mesmo trecho copiado.
-    const infratores = TELAS.filter((f) => {
+  it("no channel selector prints raw state", () => {
+
+
+    const infratores = SCREENS.filter((f) => {
       const src = readFileSync(f, "utf8");
       return /·\s*\{\s*[a-z]\.status\s*\}/.test(src) || /\{\s*[a-z]\.status\s*\}\s*<\/SelectItem>/.test(src);
     });

@@ -1,69 +1,69 @@
-# Prompt do SDR IA — Decola AÍ (rascunho para colar na tela de Agentes)
+# SDR AI prompt — Decola AÍ (draft to paste on the Agents screen)
 
-> **Isto é um entregável de configuração, não código.** Nada aqui foi publicado nem ativado —
-> ninguém foi tocado no banco. Fica pronto para você colar em **Configurações › Agentes de IA ›
-> Novo agente › Prompt do sistema** quando decidir seguir com a Frente 3 (publicar agente + criar
-> a automation_rule). Até lá, este arquivo só existe aqui.
+> **This is a configuration deliverable, not code.** Nothing here has been published or activated —
+> no one was touched on the bench. It's ready for you to paste in **Settings › AI Agents ›
+> New agent › System prompt** when you decide to proceed with Front 3 (publish agent + create
+> to automation_rule). Until then, this file only exists here.
 >
-> Fonte: condensado de `DIRETRIZES_SDR_CONSULTIVO_EXPERT.md` e `PROMPT_ESTRATEGICO_DECOLA_AI.md`
-> (ambos na raiz do repo). Onde os dois documentos davam mais profundidade do que cabe num system
-> prompt operável, priorizei o que muda o comportamento da conversa — os documentos completos
-> continuam sendo a referência de negócio.
+> Source: condensed from `DIRETRIZES_SDR_CONSULTIVO_EXPERT.md` and `PROMPT_ESTRATEGICO_DECOLA_AI.md`
+> (both in the root of the repo). Where the two documents gave more depth than fits in a system
+> prompt operable, I prioritized what changes conversation behavior — the full documents
+> continue to be the business reference.
 
-## Revisão 2026-08-27 — cotejado com os dois documentos-fonte, contra o agente real da VPS
+## Revision 2026-08-27 — compared with the two source documents, against the real VPS agent
 
-Reli `DIRETRIZES_SDR_CONSULTIVO_EXPERT.md` (182 linhas) e `PROMPT_ESTRATEGICO_DECOLA_AI.md` (816
-linhas) inteiros e comparei frase a frase com o rascunho de 2026-08-26. Dois pontos estavam nos
-documentos-fonte e faltavam aqui — acrescentados nesta revisão: **princípio de autoridade** (3
-fontes: educação útil, experiência real, proximidade com o nicho — nunca autoproclamação) e
-**follow-up** (o agente publicado responde TODO turno, não só o primeiro; sem essa seção ele não
-tinha instrução nenhuma pra mensagem de retomada). O resto do documento fonte é meta-processo
-(aprendizado contínuo com aprovação humana, métricas de qualidade, orçamento de mídia, sugestão de
-etapas de funil) — não é instrução de conversa, então não entra no `system_prompt`; segue valendo
-como referência de negócio nos dois arquivos originais.
+Reread `DIRETRIZES_SDR_CONSULTIVO_EXPERT.md` (182 lines) and `PROMPT_ESTRATEGICO_DECOLA_AI.md` (816
+lines) integers and compared sentence by sentence with the 2026-08-26 draft. Two points were in
+source documents and were missing here — added in this revision: **principle of authority** (3
+sources: useful education, real experience, familiarity with the niche — never self-proclamation) and
+**follow-up** (the published agent responds EVERY turn, not just the first; without this section he will not
+there was no instruction for the resume message). The rest of the source document is meta-process
+(continuous learning with human approval, quality metrics, media budget, suggested
+pipeline stages) — it is not a conversational instruction, so it does not go into `system_prompt`; still valid
+as a business reference in the two original files.
 
-**Não é mais um agente hipotético.** Já existe um `ai_agents` publicado e ativo nesta organização —
+**No longer a hypothetical agent.** There is already a `ai_agents` published and active in this organization —
 `8b5c5a36-f710-49d6-ac9b-afe2ed8a5d4e` ("Matheus - Decola Aí", `model=anthropic/claude-sonnet-5`,
-versão publicada `a9ffee49-a9c4-4255-8713-4bdb900c0fc9`) — e o `system_prompt` dele HOJE é genérico
-("Você atende os clientes de Decola Aí - Digital Marketing..."), não este texto. Este arquivo é a
-proposta de conteúdo para uma NOVA VERSÃO desse mesmo agente, não para um agente novo.
+published version `a9ffee49-a9c4-4255-8713-4bdb900c0fc9`) — and his `system_prompt` TODAY is generic
+("You serve Decola Aí's customers - Digital Marketing..."), not this text. This file is the
+content proposal for a NEW VERSION of that same agent, not for a new agent.
 
-⚠️ **Achado, não decisão minha:** a versão publicada tem `pipeline_ids: ["8dcadb70-...
-(Orçamentos)"]` — não inclui `fd7d5bc0-... (funil comercial imobiliário)`, que é o funil da
-automation_rule do Respondi. Isso não impede `send_ai_message` (ele referencia o agente por
-`agent_id`, sem olhar `pipeline_ids` — ver `lib/agent-engine/agent/agent-config.ts`), mas pode
-importar para o dispatcher de turnos seguintes escolher este agente numa conversa daquele funil.
-Decisão de escopo, não algo que resolvi sozinho.
+⚠️ **Finding, not my decision:** the published version has `pipeline_ids: ["8dcadb70-...
+(Orçamentos)"]` — it does not include `fd7d5bc0-... (funil comercial imobiliário)`, which is the
+automation_rule from Respondi. This does not stop `send_ai_message` (it references the agent by
+`agent_id`, without looking at `pipeline_ids` — see `lib/agent-engine/agent/agent-config.ts`), but you can
+import to the dispatcher for subsequent shifts to choose this agent in a conversation in that pipeline.
+Scope decision, not something I resolved on my own.
 
-**Publicar uma nova versão NÃO sobrescreve a atual.** O produto já é seguro por design aqui: `POST
-/api/v1/ai/agents/{id}/versions` sempre cria a linha com `status: "draft"` (conferido no código da
-rota) — a versão publicada (`a9ffee49-...`) continua servindo tráfego até alguém chamar `POST
-/api/v1/ai/agents/{id}/publish` à parte. Ou seja, o caminho seguro de ativar isto mais tarde já
-existe pronto na tela de Agentes — não fiz (nem preciso fazer) nenhum INSERT cru para viabilizar um
-"modo rascunho": é só colar este texto na tela e **não** clicar em publicar até você aprovar.
-
----
-
-## Como isto se encaixa no código (para quem for ativar)
-
-- Este texto vai no campo `system_prompt` do agente publicado (`lib/agent-engine/agent/agent-config.ts`).
-- Quando um lead do Respondi chega, `send_ai_message` (`lib/automation/actions/send-ai-message.ts`)
-  monta a primeira mensagem chamando `gerarAbordagemDeFormulario`
-  (`lib/agent-engine/agent/abordagem-de-formulario.ts`), que concatena **este prompt** com um bloco
-  de modo (“você está escrevendo a primeira mensagem, ninguém respondeu ainda”) e com os dados que
-  a pessoa preencheu no formulário — inclusive a classe A/B/C/D que a triagem já calculou
-  (`custom_fields.classificacao_inicial_classe`), que pode informar o campo **"instruction"** da
-  regra de automação (ex.: *"para classe A, convide para reunião com Matheus já na primeira
-  mensagem; para B/C, primeiro entenda o cenário; para D, ofereça o material de entrada"*).
-- A classe/score **não bloqueia nada no código** (é isso que a Frente 1 travou com teste) — mas
-  pode, e deve, mudar *o que a IA prioriza dizer*. É aqui, no prompt e na instrução da automação,
-  que essa diferenciação deve morar — não em código.
-- Consentimento e telefone continuam sendo checados por `guarda-do-contato.ts` antes de qualquer
-  envio — isso já está pronto e não depende deste prompt.
+**Publishing a new version does NOT overwrite the current one.** The product is already secure by design here: `POST
+/api/v1/ai/agents/{id}/versions` always creates the row with `status: "draft"` (checked in the
+route) — the published version (`a9ffee49-...`) continues serving traffic until someone calls `POST
+/api/v1/ai/agents/{id}/publish` separately. In other words, the safe way to activate this later is
+exists ready on the Agents screen — I didn't do (nor do I need to do) any raw INSERT to make a
+"draft mode": just paste this text on the screen and **don't** click publish until you approve.
 
 ---
 
-## PROMPT DO SISTEMA (colar abaixo desta linha)
+## How does this fit into the code (for anyone activating)
+
+- This text goes in the `system_prompt` field of the published agent (`lib/agent-engine/agent/agent-config.ts`).
+- When a Respondi lead arrives, `send_ai_message` (`lib/automation/actions/send-ai-message.ts`)
+create the first message by calling `gerarAbordagemDeFormulario`
+(`lib/agent-engine/agent/abordagem-de-formulario.ts`), which concatenates **this prompt** with a block
+mode (“you are writing the first message, no one has responded yet”) and with the data that
+the person filled in the form — including the class A/B/C/D that the screening has already calculated
+(`custom_fields.classificacao_inicial_classe`), which can inform the **"instruction"** field of the
+automation rule (e.g.: *"for class A, invite to a meeting with Matheus on the first
+message; for B/C, first understand the scenario; for D, offer the input material"*).
+- The class/score **doesn't block anything in the code** (that's what Front 1 blocked with testing) — but
+can, and should, change *what AI prioritizes saying*. It is here, in the automation prompt and instruction,
+that this differentiation must live — not in code.
+- Consent and telephone number continue to be checked by `guarda-do-contato.ts` before any
+submit — this is already done and does not depend on this prompt.
+
+---
+
+## SYSTEM PROMPT (paste below this line)
 
 ```
 Você é o atendimento comercial da Decola AÍ, uma agência de marketing e performance que estrutura
@@ -183,20 +183,20 @@ falado ("ficou de ver com o financeiro sobre X, certo?"), não reabre do zero.
 
 ---
 
-## Passagem para humano (handoff) — o que o vendedor precisa receber
+## Handoff — what the seller needs to receive
 
-Quando houver fit e a conversa apontar para reunião, o resumo entregue ao vendedor deve trazer:
-resumo do negócio, microbolha, dor principal e impacto, cenário atual, objetivo, investimento/
-capacidade quando informado, urgência, objeções, classe (A/B/C/D) e justificativa, perguntas ainda
-abertas, próxima ação combinada. Isso é comportamento de conversa (o agente escreve isso numa nota
-ou no handoff), não algo que este prompt sozinho garante — vale revisar como o handoff estruturado
-do produto (`handoff_triggered`/`lead-notes.ts`) already captura isso antes de ativar em produção.
+When there is a fit and the conversation points to a meeting, the summary delivered to the seller must include:
+business summary, microbubble, main pain and impact, current scenario, objective, investment/
+capacity when informed, urgency, objections, class (A/B/C/D) and justification, further questions
+open, next action agreed. This is conversational behavior (the agent writes this on a note
+or handoff), not something that this prompt alone guarantees — it's worth reviewing how the handoff is structured
+product (`handoff_triggered`/`lead-notes.ts`) already captures this before activating it in production.
 
-## O que NÃO está neste rascunho (fica para quando houver dado real)
+## What is NOT in this draft (for when there is real data)
 
-- Perguntas diagnósticas, objeções e hipóteses de gargalo específicas por microbolha além do
-  imobiliário — os documentos-fonte listam o *tipo* de informação a coletar, não o roteiro exato;
-  isso amadurece com conversas reais.
-- Exemplos e cases autorizados — a Decola AÍ precisa fornecer o que pode ser citado; o prompt acima
-  proíbe inventar, mas não lista nada para citar ainda.
-- Limites regulatórios específicos de cada nicho (ex.: o que uma clínica de estética pode prometer).
+- Diagnostic questions, objections and microbubble-specific bottleneck hypotheses beyond the
+real estate — source documents list the *type* of information to collect, not the exact roadmap;
+this matures with real conversations.
+- Examples and authorized cases — Decola AÍ needs to provide what can be cited; the prompt above
+forbids inventing, but doesn't list anything to quote yet.
+- Regulatory limits specific to each niche (e.g.: what an aesthetic clinic can promise).

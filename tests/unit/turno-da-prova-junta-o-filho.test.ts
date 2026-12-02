@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import { iniciarFilhoDoTurno } from "../e2e/helpers/filho-do-turno-local";
 
-async function terminouAte(promessa: Promise<unknown>, prazo: number): Promise<boolean> {
+async function finishedUntil(promise: Promise<unknown>, deadline: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      promessa.then(() => true),
+      promise.then(() => true),
       new Promise<false>((resolve) => {
-        timer = setTimeout(() => resolve(false), prazo);
+        timer = setTimeout(() => resolve(false), deadline);
       }),
     ]);
   } finally {
@@ -17,67 +17,67 @@ async function terminouAte(promessa: Promise<unknown>, prazo: number): Promise<b
   }
 }
 
-describe("turno isolado da prova: deadline e junção antes da limpeza", () => {
-  it("encerra pelo prazo um filho parado, com streams fechados e PID ausente", async () => {
-    const filho = iniciarFilhoDoTurno(
+describe("isolated shift of the test: deadline and joining before cleaning", () => {
+  it("closes a stopped child for the term, with closed streams and missing PID", async () => {
+    const child = iniciarFilhoDoTurno(
       ["-e", 'process.stdout.write("PARADO\\n"); process.kill(process.pid, "SIGSTOP");'],
       1500,
     );
-    const fechado = once(filho.processo, "close");
-    const resultado = filho.resultado.then(
+    const closed = once(child.processo, "close");
+    const result = child.resultado.then(
       () => "ok",
       () => "erro",
     );
     try {
-      if (!filho.processo.stdout) throw new Error("O filho não abriu stdout.");
-      const [saida] = await once(filho.processo.stdout, "data");
-      expect(String(saida)).toBe("PARADO\n");
-      expect(await terminouAte(resultado, 3000)).toBe(true);
-      expect(await resultado).toBe("erro");
-      expect(filho.processo.signalCode).toBe("SIGKILL");
-      expect(filho.processo.stdout.closed).toBe(true);
-      const pid = filho.processo.pid;
+      if (!child.processo.stdout) throw new Error("O filho não abriu stdout.");
+      const [output] = await once(child.processo.stdout, "data");
+      expect(String(output)).toBe("PARADO\n");
+      expect(await finishedUntil(result, 3000)).toBe(true);
+      expect(await result).toBe("erro");
+      expect(child.processo.signalCode).toBe("SIGKILL");
+      expect(child.processo.stdout.closed).toBe(true);
+      const pid = child.processo.pid;
       if (pid === undefined) throw new Error("O filho não recebeu PID.");
       expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
     } finally {
-      // Fallback restrito ao próprio filho também limpa uma sabotagem do helper.
-      if (filho.processo.exitCode === null && filho.processo.signalCode === null)
-        filho.processo.kill("SIGKILL");
-      await fechado;
-      await resultado;
+
+      if (child.processo.exitCode === null && child.processo.signalCode === null)
+        child.processo.kill("SIGKILL");
+      await closed;
+      await result;
     }
   });
 
-  it("cleanup interrompe e junta o filho ativo antes do prazo dele", async () => {
-    const filho = iniciarFilhoDoTurno(
+  it("cleanup stops and joins the active child before its deadline", async () => {
+    const child = iniciarFilhoDoTurno(
       ["-e", 'process.stdout.write("ATIVO\\n"); setInterval(() => {}, 1000);'],
       30_000,
     );
-    const fechado = once(filho.processo, "close");
-    const resultado = filho.resultado.then(
+    const closed = once(child.processo, "close");
+    const result = child.resultado.then(
       () => "ok",
       () => "erro",
     );
     try {
-      if (!filho.processo.stdout) throw new Error("O filho não abriu stdout.");
-      await once(filho.processo.stdout, "data");
-      expect(await terminouAte(filho.encerrar(), 1000)).toBe(true);
-      expect(filho.processo.signalCode).toBe("SIGKILL");
-      expect(filho.processo.stdout.closed).toBe(true);
-      const pid = filho.processo.pid;
+      if (!child.processo.stdout) throw new Error("O filho não abriu stdout.");
+      await once(child.processo.stdout, "data");
+      expect(await finishedUntil(child.encerrar(), 1000)).toBe(true);
+      expect(child.processo.signalCode).toBe("SIGKILL");
+      expect(child.processo.stdout.closed).toBe(true);
+      const pid = child.processo.pid;
       if (pid === undefined) throw new Error("O filho não recebeu PID.");
       expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
-      expect(await resultado).toBe("erro");
+      expect(await result).toBe("erro");
     } finally {
-      if (filho.processo.exitCode === null && filho.processo.signalCode === null)
-        filho.processo.kill("SIGKILL");
-      await fechado;
-      await resultado;
+      if (child.processo.exitCode === null && child.processo.signalCode === null)
+        child.processo.kill("SIGKILL");
+      await closed;
+      await result;
     }
   });
 
-  it("a falha do filho leva ao erro o código de saída e a cauda do stderr, sem a credencial", async () => {
-    const filho = iniciarFilhoDoTurno(
+  it("child failure leads to error in the exit code and tail of stderr, without the credential", async () => {
+    const child = iniciarFilhoDoTurno(
       [
         "-e",
         'process.stderr.write("conectando em postgres://postgres:senha-secreta@127.0.0.1:54322/postgres\\n"); ' +
@@ -85,11 +85,11 @@ describe("turno isolado da prova: deadline e junção antes da limpeza", () => {
       ],
       10_000,
     );
-    const erro = await filho.resultado.then(() => null, (e: unknown) => e as Error);
-    await filho.encerrar();
-    expect(erro?.message).toContain("código=3");
-    expect(erro?.message).toContain("morto_pelo_prazo=false");
-    expect(erro?.message).toContain("A conversa não pertence à fixture de ofertas indicada.");
-    expect(erro?.message).not.toContain("senha-secreta");
+    const error = await child.resultado.then(() => null, (e: unknown) => e as Error);
+    await child.encerrar();
+    expect(error?.message).toContain("código=3");
+    expect(error?.message).toContain("morto_pelo_prazo=false");
+    expect(error?.message).toContain("A conversa não pertence à fixture de ofertas indicada.");
+    expect(error?.message).not.toContain("senha-secreta");
   });
 });

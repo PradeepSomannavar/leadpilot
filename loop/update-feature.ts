@@ -1,4 +1,3 @@
-// update-feature.ts — a ÚNICA porta de escrita do loop em plan/features.json.
 
 const { readFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
@@ -27,7 +26,6 @@ function errMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-// --- parse da CLI (só as 3 flags; qualquer outra coisa é recusada) ---
 const FLAGS = ["--id", "--passes", "--verification"] as const;
 type Flag = (typeof FLAGS)[number];
 
@@ -73,7 +71,6 @@ if (verificationRaw !== undefined) {
   }
 }
 
-// --- leitura, mutação cirúrgica, escrita com formatação estável ---
 let plan: Plan;
 try {
   plan = JSON.parse(readFileSync(FEATURES_PATH, "utf8"));

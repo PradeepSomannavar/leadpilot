@@ -10,7 +10,7 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { collectExportData } from "@/lib/lgpd/export-collector";
 import { findLgpdRequest } from "@/lib/lgpd/repository";
-// IMPORT TARDIO, e a razão é o laço rápido do `event_log`.
+// LATE IMPORT, and the reason is the fast `event_log` loop.
 import { signPdfPades, isPadesConfigured } from "@/lib/lgpd/pades-signer";
 import {
   EmailNotConfigured,
@@ -26,10 +26,10 @@ import { partesDoArquivoDoTitular } from "@/lib/lgpd/copia-do-titular";
 const MAX_ATTEMPTS = 3;
 const BUCKET = "lgpd-exports";
 
-/**
- * Depois disto, uma reivindicação de exportação é considerada ÓRFÃ e o próximo
- * evento pode retomá-la — a mesma janela do reaper do `event_log` …
- */
+
+
+
+
 const EXPORT_CLAIM_STALE_MS = 10 * 60 * 1000;
 
 function expiresHours(): number {
@@ -62,9 +62,9 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     };
   }
 
-  // 0. Só exporta o pedido que alguém da equipe APROVOU (doc 134, opção A).
-  const aprovadoPor = event.payload?.["approved_by"];
-  if (event.payload?.["manually_approved"] !== true || typeof aprovadoPor !== "string" || !aprovadoPor) {
+
+  const approvedBy = event.payload?.["approved_by"];
+  if (event.payload?.["manually_approved"] !== true || typeof approvedBy !== "string" || !approvedBy) {
     return {
       consumer_key: "lgpd-export-worker.v1",
       status: "skipped",
@@ -74,7 +74,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
 
   const admin = createAdminClient();
 
-  // 1. Load request.
+
   const req = await findLgpdRequest(orgId, requestId).catch((err: unknown) => {
     logger.error("[lgpd-export-worker] findLgpdRequest threw", {
       request_id: shortId(requestId),
@@ -107,7 +107,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     };
   }
 
-  // 2. attempts cap + transition to processing.
+
   const nextAttempts = req.attempts + 1;
   if (nextAttempts > MAX_ATTEMPTS) {
     await admin
@@ -133,10 +133,10 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     };
   }
 
-  // O webhook da Nuvemshop e a aprovação emitiam `lgpd.data_request_received`
-  // cada um;
-  const limiteDaReivindicacao = new Date(Date.now() - EXPORT_CLAIM_STALE_MS).toISOString();
-  const { data: reivindicado, error: erroDaReivindicacao } = await admin
+
+
+  const limitClaim = new Date(Date.now() - EXPORT_CLAIM_STALE_MS).toISOString();
+  const { data: reivindicado, error: errorClaim } = await admin
     .from("lgpd_requests")
     .update({
       status: "processing",
@@ -146,37 +146,37 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     .eq("organization_id", orgId)
     .eq("id", requestId)
     .neq("status", "completed")
-    .or(`export_claimed_at.is.null,export_claimed_at.lt.${limiteDaReivindicacao}`)
+    .or(`export_claimed_at.is.null,export_claimed_at.lt.${limitClaim}`)
     .select("id");
 
-  if (erroDaReivindicacao) {
-    // O banco não respondeu à trava: não sabemos se reivindicou.
+  if (errorClaim) {
+
     return {
       consumer_key: "lgpd-export-worker.v1",
       status: "error",
-      detail: `claim_failed: ${erroDaReivindicacao.code}`,
+      detail: `claim_failed: ${errorClaim.code}`,
     };
   }
 
   if (!reivindicado?.length) {
-    // Não reivindicou: outro evento está exportando agora — ou concluiu entre a
-    // leitura e a reivindicação.
-    const atual = await findLgpdRequest(orgId, requestId).catch(() => null);
+
+
+    const current = await findLgpdRequest(orgId, requestId).catch(() => null);
     return {
       consumer_key: "lgpd-export-worker.v1",
       status: "skipped",
-      detail: atual?.status === "completed" ? "already_completed" : "already_in_flight",
+      detail: current?.status === "completed" ? "already_completed" : "already_in_flight",
     };
   }
 
   try {
-    // 3. Collect data. O país é lido UMA vez e vale para o PDF e para o e-mail:
-    // duas leituras, se só uma falhasse, dariam ao titular duas leis (doc 88).
+
+
     const perfil = await perfilDaOrganizacao(admin, orgId);
     const data = await collectExportData({
       pais: perfil.codigo,
-      // O piso do encarregado é resolvido AQUI e injetado: o coletor de LGPD
-      // não consulta configuração, para a coleta sem identificador continuar …
+
+
       dpoDaInstalacao: (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor?.trim() || null,
       organizationId: orgId,
       requestId,
@@ -184,22 +184,23 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
       externalCustomerId: req.external_customer_id,
     });
 
-    // 4. Render PDF (with warning banner when unsigned).
+
     const padesConfigured = isPadesConfigured();
     const { renderLgpdPdf } = await import("@/lib/lgpd/pdf-renderer");
     const pdfBuffer = await renderLgpdPdf(data, { unsignedWarning: !padesConfigured });
 
-    // 5. Sign (stubbed when key missing).
+
     const signResult = await signPdfPades(pdfBuffer);
 
-    // 6. Upload artifacts.
+
     const jsonPath = `${orgId}/${requestId}/data.json`;
     const pdfPath = `${orgId}/${requestId}/report.pdf`;
 
-    // O arquivo é o que o titular RECEBE (doc 103): o payload sem o que é da
-    // equipe. O PDF acima foi desenhado do payload inteiro e não muda.
-    const corpoDoJson = Readable.from(
+
+
+    const bodyJson = Readable.from(
       (async function* () {
+        // Source contract: tests/unit/lgpd-arquivo-do-titular-dourado.test.ts.
         for await (const pedaco of partesDoArquivoDoTitular(data, perfil.codigo)) {
           yield Buffer.from(pedaco, "utf-8");
         }
@@ -208,7 +209,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
 
     const { error: jsonUploadErr } = await admin.storage
       .from(BUCKET)
-      .upload(jsonPath, corpoDoJson, {
+      .upload(jsonPath, bodyJson, {
         contentType: "application/json",
         upsert: true,
       });
@@ -226,7 +227,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
       throw new Error(`pdf_upload_failed: ${pdfUploadErr.message}`);
     }
 
-    // 7. Signed URL.
+
     const expiresInSec = expiresHours() * 60 * 60;
     const expiresAt = new Date(Date.now() + expiresInSec * 1000);
 
@@ -237,17 +238,17 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
       throw new Error(`signed_url_failed: ${signedErr?.message ?? "no_url"}`);
     }
 
-    // A cópia dos dados: o `data.json` subia no mesmo diretório, mas só o PDF
-    // tinha link. Portugal passou a recebê-lo pelo art. 15.º, n.º 3 (#2340);
-    const { data: signedDados, error: signedDadosErr } = await admin.storage
+
+
+    const { data: signedData, error: signedDataErr } = await admin.storage
       .from(BUCKET)
       .createSignedUrl(jsonPath, expiresInSec);
-    if (signedDadosErr || !signedDados) {
-      throw new Error(`signed_url_json_failed: ${signedDadosErr?.message ?? "no_url"}`);
+    if (signedDataErr || !signedData) {
+      throw new Error(`signed_url_json_failed: ${signedDataErr?.message ?? "no_url"}`);
     }
-    const signedUrlDados = signedDados.signedUrl;
+    const signedUrlData = signedData.signedUrl;
 
-    // 8. Resolve delivery email.
+
     const deliveryFromPayload = (req.request_payload as Record<string, unknown>)?.delivery as
       | Record<string, unknown>
       | undefined;
@@ -257,9 +258,9 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
         : null) ?? data.contact?.email ?? null;
 
     if (!deliveryEmail) {
-      // Mark as pending_review — operator must contact manually. O
-      // erro é lido:
-      const { error: semEnderecoErr } = await admin
+
+
+      const { error: withoutAddressErr } = await admin
         .from("lgpd_requests")
         .update({
           status: "pending_review",
@@ -274,8 +275,8 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
         })
         .eq("organization_id", orgId)
         .eq("id", requestId);
-      // Só o código: o detalhe do Postgres traz a linha, e a linha traz o e-mail.
-      if (semEnderecoErr) throw new Error(`pending_review_update_failed: ${semEnderecoErr.code}`);
+
+      if (withoutAddressErr) throw new Error(`pending_review_update_failed: ${withoutAddressErr.code}`);
       await audit({
         action: "lgpd.export_generated",
         organizationId: orgId,
@@ -298,29 +299,29 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
 
     const deliveredHash = hashEmail(deliveryEmail);
 
-    // 9. Send email (Resend). Failure here is retriable.
+
     let messageId: string | null = null;
     try {
-      // Classe A: há organização, então o e-mail diz quem PROCESSOU — a marca
-      // resolvida da org, e não a nossa.
-      const marca = await marcaDaSaida(orgId, { semMemo: true });
+
+
+      const brand = await marcaDaSaida(orgId, { semMemo: true });
       const sent = await sendExportEmail({
         to: deliveryEmail,
         requestId,
         signedUrl: signed.signedUrl,
-        signedUrlDados,
+        signedUrlDados: signedUrlData,
         expiresAt,
-        marca,
-        // O país decide a lei e o idioma do e-mail — o MESMO perfil que o coletor
-        // usou; o fuso vem do coletor, que só o põe no payload fora do Brasil.
+        marca: brand,
+
+
         perfil,
         fuso: data.fuso,
       });
       messageId = sent.messageId;
     } catch (err) {
       if (err instanceof EmailNotConfigured) {
-        // Operator gap — mark pending_review (no retry helps). Erro lido, como acima.
-        const { error: semTransporteErr } = await admin
+
+        const { error: withoutTransportErr } = await admin
           .from("lgpd_requests")
           .update({
             status: "pending_review",
@@ -336,7 +337,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
           })
           .eq("organization_id", orgId)
           .eq("id", requestId);
-        if (semTransporteErr) throw new Error(`pending_review_update_failed: ${semTransporteErr.code}`);
+        if (withoutTransportErr) throw new Error(`pending_review_update_failed: ${withoutTransportErr.code}`);
         await audit({
           action: "lgpd.export_generated",
           organizationId: orgId,
@@ -356,7 +357,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
           detail: "email_not_configured",
         };
       }
-      // Generic Resend failure — set status back so cron retries.
+
       const detail = err instanceof EmailSendFailed ? err.message : String(err);
       logger.warn("[lgpd-export-worker] email send failed", {
         request_id: shortId(requestId),
@@ -367,8 +368,8 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
         .update({
           status: "received",
           error_message: "email_send_failed",
-          // A falha devolve o pedido à fila: limpa a reivindicação para o retry
-          // imediato não esperar a janela de órfã (issue #2751).
+
+
           export_claimed_at: null,
         })
         .eq("organization_id", orgId)
@@ -380,7 +381,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
       };
     }
 
-    // 10. Mark completed.
+
     const result = {
       pdf_path: pdfPath,
       json_path: jsonPath,
@@ -403,7 +404,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
       .eq("organization_id", orgId)
       .eq("id", requestId);
 
-    // 11. Domain events.
+
     await admin.rpc("emit_event" as never, {
       p_event_type: "lgpd.export_generated",
       p_entity_kind: "lgpd_request",
@@ -432,7 +433,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
       p_organization_id: orgId,
     } as never);
 
-    // 12. Audit (sanitized — no plaintext email anywhere).
+
     await audit({
       action: "lgpd.export_generated",
       organizationId: orgId,
@@ -476,7 +477,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     };
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
-    // PII-safe: log error_hash, never the raw message.
+
     logger.error("[lgpd-export-worker] export failed", {
       request_id: shortId(requestId),
       organization_id: orgId,
@@ -489,8 +490,8 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
       .update({
         status: nextAttempts >= MAX_ATTEMPTS ? "failed" : "received",
         error_message: detail.slice(0, 500),
-        // Sem reivindicação pendurada: o retry (received) reclama na hora, e o
-        // desistido (failed) não deixa marcador para trás (issue #2751).
+
+
         export_claimed_at: null,
       })
       .eq("organization_id", orgId)

@@ -16,77 +16,77 @@ function material(parcial: Partial<MaterialDoAcervo> & { id: string }): Material
   };
 }
 
-const VIVO = material({ id: "mat-vivo", name: "Exchange policy" });
-const ARQUIVADO = material({
+const ALIVE = material({ id: "mat-vivo", name: "Exchange policy" });
+const ARCHIVED = material({
   id: "mat-arquivado",
   name: "Tabela de preços antiga",
   is_active: false,
 });
 
-/** Bancada com estado de verdade: desmarcar tem que refletir na tela. */
-function Bancada({ materiais, iniciais }: { materiais: MaterialDoAcervo[]; iniciais: string[] }) {
-  const [value, setValue] = useState(iniciais);
+
+function Bench({ materiais, iniciais: initials }: { materiais: MaterialDoAcervo[]; iniciais: string[] }) {
+  const [value, setValue] = useState(initials);
   return <BasesDoAgente materiais={materiais} value={value} onChange={setValue} />;
 }
 
-describe("material arquivado marcado no agente", () => {
-  it("arquivado e marcado continua na lista, com selo de arquivado", () => {
-    render(<Bancada materiais={[VIVO, ARQUIVADO]} iniciais={[ARQUIVADO.id]} />);
+describe("archived material marked on the agent", () => {
+  it("archived and marked remains on the list, with archived seal", () => {
+    render(<Bench materiais={[ALIVE, ARCHIVED]} iniciais={[ARCHIVED.id]} />);
 
-    expect(screen.getByTestId(`base-${ARQUIVADO.id}`)).toBeChecked();
-    expect(screen.getByTestId(`base-${ARQUIVADO.id}-arquivado`)).toBeInTheDocument();
+    expect(screen.getByTestId(`base-${ARCHIVED.id}`)).toBeChecked();
+    expect(screen.getByTestId(`base-${ARCHIVED.id}-arquivado`)).toBeInTheDocument();
   });
 
-  it("desmarcar pela caixinha destrava o salvamento", () => {
-    render(<Bancada materiais={[VIVO, ARQUIVADO]} iniciais={[VIVO.id, ARQUIVADO.id]} />);
+  it("unchecking the box unlocks the save", () => {
+    render(<Bench materiais={[ALIVE, ARCHIVED]} iniciais={[ALIVE.id, ARCHIVED.id]} />);
 
     expect(screen.getByTestId("agente-base-arquivada-marcada")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId(`base-${ARQUIVADO.id}`));
+    fireEvent.click(screen.getByTestId(`base-${ARCHIVED.id}`));
 
-    // Desmarcado, ele sai da lista — é a mesma régua do "arquivado que ninguém marcou".
-    expect(screen.queryByTestId(`base-${ARQUIVADO.id}`)).toBeNull();
-    expect(screen.getByTestId(`base-${VIVO.id}`)).toBeChecked();
+
+    expect(screen.queryByTestId(`base-${ARCHIVED.id}`)).toBeNull();
+    expect(screen.getByTestId(`base-${ALIVE.id}`)).toBeChecked();
     expect(screen.queryByTestId("agente-base-arquivada-marcada")).toBeNull();
   });
 
-  it("o atalho de desmarcar limpa a marcação do arquivado sem perder o resto", () => {
-    render(<Bancada materiais={[VIVO, ARQUIVADO]} iniciais={[VIVO.id, ARQUIVADO.id]} />);
+  it("the unmark shortcut clears the archived mark without losing the rest", () => {
+    render(<Bench materiais={[ALIVE, ARCHIVED]} iniciais={[ALIVE.id, ARCHIVED.id]} />);
 
     fireEvent.click(screen.getByTestId("agente-base-arquivada-desmarcar"));
 
-    expect(screen.getByTestId(`base-${VIVO.id}`)).toBeChecked();
-    // Só o arquivado sai: a marcação do vivo fica onde estava.
-    expect(screen.queryByTestId(`base-${ARQUIVADO.id}`)).toBeNull();
+    expect(screen.getByTestId(`base-${ALIVE.id}`)).toBeChecked();
+
+    expect(screen.queryByTestId(`base-${ARCHIVED.id}`)).toBeNull();
     expect(screen.queryByTestId("agente-base-arquivada-marcada")).toBeNull();
   });
 
-  it("arquivado que ninguém marcou não entra na lista", () => {
-    render(<Bancada materiais={[VIVO, ARQUIVADO]} iniciais={[VIVO.id]} />);
+  it("Archived that no one marked does not go on the list", () => {
+    render(<Bench materiais={[ALIVE, ARCHIVED]} iniciais={[ALIVE.id]} />);
 
-    expect(screen.getByTestId(`base-${VIVO.id}`)).toBeInTheDocument();
-    expect(screen.queryByTestId(`base-${ARQUIVADO.id}`)).toBeNull();
+    expect(screen.getByTestId(`base-${ALIVE.id}`)).toBeInTheDocument();
+    expect(screen.queryByTestId(`base-${ARCHIVED.id}`)).toBeNull();
   });
 
-  it("acervo só de arquivado não vira acervo todo de fora", () => {
-    render(<Bancada materiais={[ARQUIVADO]} iniciais={[]} />);
+  it("a collection that is only archived does not become an entire collection from outside", () => {
+    render(<Bench materiais={[ARCHIVED]} iniciais={[]} />);
 
     expect(screen.getByTestId("agente-sem-acervo")).toBeInTheDocument();
     expect(screen.queryByTestId("agente-acervo-de-fora")).toBeNull();
   });
 
-  it("material vivo (sem a coluna) continua marcável e sem selo", () => {
-    render(<Bancada materiais={[VIVO]} iniciais={[]} />);
+  it("living material (without the column) remains markable and without a seal", () => {
+    render(<Bench materiais={[ALIVE]} iniciais={[]} />);
 
-    expect(screen.getByTestId(`base-${VIVO.id}`)).not.toBeChecked();
-    expect(screen.queryByTestId(`base-${VIVO.id}-arquivado`)).toBeNull();
+    expect(screen.getByTestId(`base-${ALIVE.id}`)).not.toBeChecked();
+    expect(screen.queryByTestId(`base-${ALIVE.id}-arquivado`)).toBeNull();
 
     expect(screen.getByTestId("agente-sem-base-marcada")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId(`base-${VIVO.id}`));
+    fireEvent.click(screen.getByTestId(`base-${ALIVE.id}`));
 
-    expect(screen.getByTestId(`base-${VIVO.id}`)).toBeChecked();
-    // O aviso é do estado "nada marcado" — ele sai quando a marcação entra.
+    expect(screen.getByTestId(`base-${ALIVE.id}`)).toBeChecked();
+
     expect(screen.queryByTestId("agente-sem-base-marcada")).toBeNull();
   });
 });

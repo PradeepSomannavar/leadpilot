@@ -31,62 +31,50 @@ import {
 } from "@/hooks/inbox/useParticipantesDaConversa";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
-/** ATENDIMENTO CONJUNTO no cabeçalho (issue #2542, fatia 4). */
 interface Props {
   conversationId: string;
-  /** Dono da conversa ou gestor+ — o mesmo gate da rota, para não oferecer o que ela recusa. */
   podeConvidar: boolean;
   atendenteId?: string;
   somenteLeitura?: boolean;
-  /**
-   * O QUE ESTA PEÇA DESENHA (#3003). A barra do cabeçalho passou a mostrar só a
-   * PRESENÇA e a mandar o convite para o menu ⋯ — e são duas coisas de naturezas …
-   */
   modo?: "completo" | "presenca";
 }
 
-/** Iniciais para o fallback do avatar: sem nome, cai no `?` — nunca no vazio. */
-function iniciais(nome: string | null | undefined): string {
-  const partes = (nome ?? "")
+function initials(name: string | null | undefined): string {
+  const parts = (name ?? "")
     .trim()
     .split(/\s+/)
     .filter(Boolean);
-  if (partes.length === 0) return "?";
-  const primeira = partes[0]?.[0] ?? "";
-  const ultima = partes.length > 1 ? (partes.at(-1)?.[0] ?? "") : "";
-  return `${primeira}${ultima}`.toUpperCase();
+  if (parts.length === 0) return "?";
+  const first = parts[0]?.[0] ?? "";
+  const last = parts.length > 1 ? (parts.at(-1)?.[0] ?? "") : "";
+  return `${first}${last}`.toUpperCase();
 }
 
-interface PropsDoDialogo {
+interface PropsOfDialog {
   conversationId: string;
   aberto: boolean;
-  onAbertoChange: (aberto: boolean) => void;
+  onAbertoChange: (openLocal: boolean) => void;
 }
 
-/** O DIÁLOGO do convite — e por que ele é uma peça separada do menu ⋯ (#3003). */
-export function DialogoDeConvite({ conversationId, aberto, onAbertoChange }: PropsDoDialogo) {
+export function DialogoDeConvite({ conversationId, aberto: openLocal2, onAbertoChange: onOpenChangeLocal }: PropsOfDialog) {
   const t = useT();
-  const [alvo, setAlvo] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
+  const [target, setTarget] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
-  const participantes = useParticipantesDaConversa(conversationId, true);
-  const convidar = useConvidarParticipante(conversationId);
-  // O diretório de pessoas é buscado com o diálogo ABERTO: ele serve ao seletor,
-  // e é a MESMA chave do `ReassignDialog` (`["team","assignable"]`, `staleTime` …
-  const membros = useAssignableMembers(aberto);
-  const idsQueParticipam = new Set((participantes.data ?? []).map((p) => p.user_id));
+  const participants = useParticipantesDaConversa(conversationId, true);
+  const invite = useConvidarParticipante(conversationId);
+  const members = useAssignableMembers(openLocal2);
+  const idsThatParticipate = new Set((participants.data ?? []).map((p) => p.user_id));
 
-  async function confirmarConvite() {
-    if (!alvo || convidar.isPending) return;
-    setErro(null);
+  async function confirmInvitation() {
+    if (!target || invite.isPending) return;
+    setError(null);
     try {
-      await convidar.mutateAsync(alvo);
-      // Fechar e limpar só no SUCESSO: no erro o diálogo fica aberto com a
-      // mensagem, senão a pessoa teria de reabrir e reescolher para tentar de novo.
-      onAbertoChange(false);
-      setAlvo("");
+      await invite.mutateAsync(target);
+      onOpenChangeLocal(false);
+      setTarget("");
     } catch (err) {
-      setErro(
+      setError(
         err instanceof ApiError
           ? err.message
           : t("Could not invite right now. Try again."),
@@ -96,10 +84,10 @@ export function DialogoDeConvite({ conversationId, aberto, onAbertoChange }: Pro
 
   return (
     <Dialog
-      open={aberto}
-      onOpenChange={(proximo) => {
-        if (!proximo) setErro(null);
-        onAbertoChange(proximo);
+      open={openLocal2}
+      onOpenChange={(next) => {
+        if (!next) setError(null);
+        onOpenChangeLocal(next);
       }}
     >
       <DialogContent className="sm:max-w-md">
@@ -114,19 +102,19 @@ export function DialogoDeConvite({ conversationId, aberto, onAbertoChange }: Pro
 
         <div className="space-y-1.5">
           <Label htmlFor="convite-participante">{t("Invite to attend together")}</Label>
-          <Select value={alvo} onValueChange={setAlvo}>
+          <Select value={target} onValueChange={setTarget}>
             <SelectTrigger id="convite-participante" className="w-full" data-testid="select-colega">
               <SelectValue
-                placeholder={membros.isLoading ? t("Loading colleagues…") : t("Choose the colleague")}
+                placeholder={members.isLoading ? t("Loading colleagues…") : t("Choose the colleague")}
               />
             </SelectTrigger>
             <SelectContent>
-              {(membros.data ?? []).map((m) => {
-                const jaParticipa = idsQueParticipam.has(m.user_id);
+              {(members.data ?? []).map((m) => {
+                const alreadyParticipates = idsThatParticipate.has(m.user_id);
                 return (
-                  <SelectItem key={m.user_id} value={m.user_id} disabled={jaParticipa}>
+                  <SelectItem key={m.user_id} value={m.user_id} disabled={alreadyParticipates}>
                     {rotuloDoMembro(m, t)}
-                    {jaParticipa && (
+                    {alreadyParticipates && (
                       <span className="ml-1 text-muted-foreground">· {t("Already participating")}</span>
                     )}
                   </SelectItem>
@@ -134,28 +122,28 @@ export function DialogoDeConvite({ conversationId, aberto, onAbertoChange }: Pro
               })}
             </SelectContent>
           </Select>
-          {!membros.isLoading && (membros.data ?? []).length === 0 && (
+          {!members.isLoading && (members.data ?? []).length === 0 && (
             <p className="text-xs text-muted-foreground">
               {t("No other agent available in this organization.")}
             </p>
           )}
-          {erro !== null && (
+          {error !== null && (
             <p className="text-xs text-destructive" role="alert">
-              {erro}
+              {error}
             </p>
           )}
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onAbertoChange(false)}>
+          <Button variant="ghost" onClick={() => onOpenChangeLocal(false)}>
             {t("Cancel")}
           </Button>
           <Button
-            disabled={!alvo || convidar.isPending}
-            onClick={confirmarConvite}
+            disabled={!target || invite.isPending}
+            onClick={confirmInvitation}
             data-testid="confirmar-convite"
           >
-            {convidar.isPending ? t("Inviting…") : t("Invite")}
+            {invite.isPending ? t("Inviting…") : t("Invite")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -163,72 +151,67 @@ export function DialogoDeConvite({ conversationId, aberto, onAbertoChange }: Pro
   );
 }
 
-export function ParticipantesDaConversa({ conversationId, podeConvidar, atendenteId, somenteLeitura = false, modo = "completo" }: Props) {
+export function ParticipantesDaConversa({ conversationId, podeConvidar: canInvite, atendenteId: attendantId, somenteLeitura: onlyRead = false, modo: mode = "completo" }: Props) {
   const t = useT();
-  const [aberto, setAberto] = useState(false);
-  const [erroRemocao, setErroRemocao] = useState<string | null>(null);
+  const [openLocal3, setOpen] = useState(false);
+  const [errorRemoval, setErrorRemoval] = useState<string | null>(null);
 
-  // A lista é lida sempre: quem participa interessa a quem vê a conversa, tenha
-  // ele o poder de convidar ou não (o dono tem; o próprio convidado também).
-  const participantes = useParticipantesDaConversa(conversationId, true);
-  const remover = useRemoverParticipante(conversationId);
-  const lista = participantes.data ?? [];
-  // O diretório de pessoas também serve aos avatares: um avatar sem nome é um
-  // retângulo com "Atendente u2" dentro, e a lista do cabeçalho nasceria …
-  const membros = useAssignableMembers(podeConvidar || lista.length > 0);
-  const nomeDe = (userId: string) => {
-    const membro = (membros.data ?? []).find((m) => m.user_id === userId);
-    return membro?.full_name ?? null;
+  const participantsLocal = useParticipantesDaConversa(conversationId, true);
+  const remove = useRemoverParticipante(conversationId);
+  const list = participantsLocal.data ?? [];
+  const membersLocal = useAssignableMembers(canInvite || list.length > 0);
+  const nameOf = (userId: string) => {
+    const member = (membersLocal.data ?? []).find((m) => m.user_id === userId);
+    return member?.full_name ?? null;
   };
 
-  /** Sem poder convidar E sem ninguém na lista, esta peça não desenha nada: */
-  const mostraPresenca = lista.length > 0;
-  const mostraConvite = modo === "completo" && podeConvidar && !somenteLeitura;
-  if (!mostraPresenca && !mostraConvite) return null;
+  const showsPresence = list.length > 0;
+  const showsInvitation = mode === "completo" && canInvite && !onlyRead;
+  if (!showsPresence && !showsInvitation) return null;
 
-  async function removerColega(userId: string) {
-    setErroRemocao(null);
+  async function removeColleague(userId: string) {
+    setErrorRemoval(null);
     try {
-      await remover.mutateAsync(userId);
+      await remove.mutateAsync(userId);
     } catch (err) {
-      setErroRemocao(err instanceof ApiError ? err.message : t("Could not remove now. Try again."));
+      setErrorRemoval(err instanceof ApiError ? err.message : t("Could not remove now. Try again."));
     }
   }
 
   return (
     <div className="flex min-w-0 items-center gap-1.5">
-      {mostraPresenca && (
+      {showsPresence && (
         <div
           className="flex items-center"
           data-testid="participantes-do-atendimento"
           aria-label={t("Who is participating in this conversation")}
         >
-          {lista.map((p) => {
-            const nome = nomeDe(p.user_id) ?? rotuloDoMembro({ user_id: p.user_id }, t);
+          {list.map((p) => {
+            const nameLocal = nameOf(p.user_id) ?? rotuloDoMembro({ user_id: p.user_id }, t);
             const avatar = (
               <Avatar
                 key={p.id}
                 className="-ml-1.5 h-6 w-6 border border-background first:ml-0"
                 data-testid={`participante-${p.user_id}`}
-                title={nome}
+                title={nameLocal}
               >
                 <AvatarFallback className="bg-surface-elevated text-[10px] font-medium text-text-muted">
-                  {iniciais(nomeDe(p.user_id))}
+                  {initials(nameOf(p.user_id))}
                 </AvatarFallback>
               </Avatar>
             );
-            const podeRemover = !somenteLeitura && (podeConvidar || p.user_id === atendenteId);
-            if (!podeRemover) return avatar;
+            const canRemove = !onlyRead && (canInvite || p.user_id === attendantId);
+            if (!canRemove) return avatar;
             return (
               <DropdownMenu key={p.id}>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" aria-label={`${t("Who is participating in this conversation")}: ${nome}`} disabled={remover.isPending} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+                  <button type="button" aria-label={`${t("Who is participating in this conversation")}: ${nameLocal}`} disabled={remove.isPending} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                     {avatar}
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
-                  <DropdownMenuItem onSelect={() => { void removerColega(p.user_id); }}>
-                    {p.user_id === atendenteId ? t("Leave conversation") : t("Remove participant")}
+                  <DropdownMenuItem onSelect={() => { void removeColleague(p.user_id); }}>
+                    {p.user_id === attendantId ? t("Leave conversation") : t("Remove participant")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -237,25 +220,25 @@ export function ParticipantesDaConversa({ conversationId, podeConvidar, atendent
         </div>
       )}
 
-      {mostraConvite && (
+      {showsInvitation && (
         <Button
           size="sm"
           variant="outline"
           data-testid="convidar-participante"
           title={t("Invites a colleague to attend together — the conversation owner does not change.")}
-          onClick={() => setAberto(true)}
+          onClick={() => setOpen(true)}
         >
           <UsersThree size={14} aria-hidden className="mr-1" />
           {t("Invite")}
         </Button>
       )}
-      {erroRemocao && <p role="alert" className="text-xs text-destructive">{erroRemocao}</p>}
+      {errorRemoval && <p role="alert" className="text-xs text-destructive">{errorRemoval}</p>}
 
-      {mostraConvite && (
+      {showsInvitation && (
         <DialogoDeConvite
           conversationId={conversationId}
-          aberto={aberto}
-          onAbertoChange={setAberto}
+          aberto={openLocal3}
+          onAbertoChange={setOpen}
         />
       )}
     </div>

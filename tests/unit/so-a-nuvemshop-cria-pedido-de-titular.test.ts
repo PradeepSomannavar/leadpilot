@@ -5,84 +5,84 @@ import { join, relative, sep } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(__dirname, "..", "..");
-/** Código que roda na instalação. `scripts/` fica de fora: é seed de e2e, não produto. */
+const ROOT = join(__dirname, "..", "..");
+
 const AREAS = ["app", "lib", "workers", "components", "hooks"];
 
-const CHAMADORES_PERMITIDOS = [
+const CALLERS_ALLOWED = [
   "app/api/v1/webhooks/nuvemshop/customer-data-request/route.ts",
   "app/api/v1/webhooks/nuvemshop/customer-redact/route.ts",
   "app/api/v1/webhooks/nuvemshop/store-redact/route.ts",
 ];
 
-const AVISO =
+const NOTICE =
   "caminho novo de pedido de titular: antes, o PDF de acesso precisa cumprir o art. 15.º, n.º 1 " +
   "(alíneas a) a h)) e a cópia completa do n.º 3 do RGPD — ver o doc 88. A trava vale para TODOS os " +
   "países, o Brasil inclusive (decisão do doc 88): um fluxo só de LGPD também espera o PDF; abrir " +
   "exceção para ele é decisão do dono do produto, não deste teste";
 
-function arquivos(dir: string, acc: string[] = []): string[] {
+function files(dir: string, acc: string[] = []): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (e.name === "node_modules" || e.name.startsWith(".")) continue;
     const p = join(dir, e.name);
-    if (e.isDirectory()) arquivos(p, acc);
+    if (e.isDirectory()) files(p, acc);
     else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) acc.push(p);
   }
   return acc;
 }
 
-const fontes = AREAS.flatMap((area) => arquivos(join(RAIZ, area))).map((caminho) => ({
-  rel: relative(RAIZ, caminho).split(sep).join("/"),
-  texto: readFileSync(caminho, "utf8"),
+const sources = AREAS.flatMap((area) => files(join(ROOT, area))).map((path) => ({
+  rel: relative(ROOT, path).split(sep).join("/"),
+  texto: readFileSync(path, "utf8"),
 }));
 
-function chamadoresDe(nome: string, arquivosLidos: typeof fontes): string[] {
+function callersOf(name: string, filesRead: typeof sources): string[] {
   const achados = new Set<string>();
-  for (const { rel, texto } of arquivosLidos) {
-    if (!texto.includes(nome)) continue;
-    const fonte = ts.createSourceFile(rel, texto, ts.ScriptTarget.Latest, true);
-    const visitar = (no: ts.Node): void => {
-      if (ts.isImportSpecifier(no) && no.propertyName?.text === nome) achados.add(rel);
-      if (ts.isCallExpression(no)) {
-        const alvo = no.expression;
-        const chamado = ts.isPropertyAccessExpression(alvo) ? alvo.name.text : alvo.getText(fonte);
-        if (chamado === nome) achados.add(rel);
+  for (const { rel, texto: text } of filesRead) {
+    if (!text.includes(name)) continue;
+    const source = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true);
+    const visitar = (inValue: ts.Node): void => {
+      if (ts.isImportSpecifier(inValue) && inValue.propertyName?.text === name) achados.add(rel);
+      if (ts.isCallExpression(inValue)) {
+        const target = inValue.expression;
+        const called = ts.isPropertyAccessExpression(target) ? target.name.text : target.getText(source);
+        if (called === name) achados.add(rel);
       }
-      ts.forEachChild(no, visitar);
+      ts.forEachChild(inValue, visitar);
     };
-    visitar(fonte);
+    visitar(source);
   }
   return [...achados].sort();
 }
 
-describe("quem cria pedido de titular (doc 88)", () => {
-  it("createLgpdRequest é chamado exatamente pelos 3 webhooks da Nuvemshop", () => {
-    expect(chamadoresDe("createLgpdRequest", fontes), AVISO).toEqual(CHAMADORES_PERMITIDOS);
+describe("who creates holder request (doc 88)", () => {
+  it("createLgpdRequest is called exactly by the 3 Nuvemshop webhooks", () => {
+    expect(callersOf("createLgpdRequest", sources), NOTICE).toEqual(CALLERS_ALLOWED);
   });
 
-  it("o único arquivo que grava em lgpd_requests é o repositório", () => {
-    // Fecha o desvio: escrever na tabela sem passar por `createLgpdRequest`.
-    const escritores = fontes
-      .filter(({ texto }) =>
-        /from\(\s*["'`]lgpd_requests["'`]\s*\)\s*\.\s*(insert|upsert)\s*\(/.test(texto),
+  it("the only file that writes to lgpd_requests is the repository", () => {
+
+    const escritores = sources
+      .filter(({ texto: text }) =>
+        /from\(\s*["'`]lgpd_requests["'`]\s*\)\s*\.\s*(insert|upsert)\s*\(/.test(text),
       )
       .map(({ rel }) => rel);
-    expect(escritores, AVISO).toEqual(["lib/lgpd/repository.ts"]);
+    expect(escritores, NOTICE).toEqual(["lib/lgpd/repository.ts"]);
   });
 
-  it("a sonda enxerga um chamador novo (controle positivo)", () => {
-    const falso = {
+  it("the probe sees a new caller (positive control)", () => {
+    const falseValue = {
       rel: "app/api/v1/lgpd/requests/novo/route.ts",
       texto: 'import { createLgpdRequest } from "@/lib/lgpd/repository";\nawait createLgpdRequest({});',
     };
-    expect(chamadoresDe("createLgpdRequest", [...fontes, falso])).toContain(falso.rel);
+    expect(callersOf("createLgpdRequest", [...sources, falseValue])).toContain(falseValue.rel);
   });
 
-  it("a sonda enxerga o chamador que importa com outro nome (controle positivo)", () => {
-    const falso = {
+  it("the probe sees the caller it cares about under another name (positive control)", () => {
+    const falseValue = {
       rel: "lib/lgpd/outro-caminho.ts",
       texto: 'import { createLgpdRequest as criarPedido } from "@/lib/lgpd/repository";\nawait criarPedido({});',
     };
-    expect(chamadoresDe("createLgpdRequest", [...fontes, falso])).toContain(falso.rel);
+    expect(callersOf("createLgpdRequest", [...sources, falseValue])).toContain(falseValue.rel);
   });
 });

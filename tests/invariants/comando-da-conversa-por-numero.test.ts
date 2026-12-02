@@ -6,101 +6,101 @@ import { lastLine, sql } from "./gov-helpers";
 
 const P = "40124012";
 const ORG = `${P}-0000-4000-8000-000000000001`;
-const DONO = `${P}-1111-4000-8000-000000000001`; // vendedor: papel `agent`
-const AGENTE = `${P}-aaaa-4000-8000-000000000001`;
-const AGENTE_PAUSADO = `${P}-aaaa-4000-8000-000000000002`;
-const AGENTE_PRE = `${P}-aaaa-4000-8000-000000000003`;
-const VERSAO = `${P}-bbbb-4000-8000-000000000001`;
-const VERSAO_PAUSADO = `${P}-bbbb-4000-8000-000000000002`;
-const VERSAO_PRE = `${P}-bbbb-4000-8000-000000000003`;
-const ROTEADOR = `${P}-cccc-4000-8000-000000000001`;
+const OWNER = `${P}-1111-4000-8000-000000000001`;
+const AGENT = `${P}-aaaa-4000-8000-000000000001`;
+const AGENT_PAUSED = `${P}-aaaa-4000-8000-000000000002`;
+const AGENT_PRE = `${P}-aaaa-4000-8000-000000000003`;
+const VERSION = `${P}-bbbb-4000-8000-000000000001`;
+const VERSIONPAUSADO = `${P}-bbbb-4000-8000-000000000002`;
+const VERSIONPRE = `${P}-bbbb-4000-8000-000000000003`;
+const ROUTER = `${P}-cccc-4000-8000-000000000001`;
 
-// Um número por caso: a 0027 permite UMA conversa por (contato, número).
-const SESSAO_COM_AGENTE = `${P}-2222-4000-8000-000000000001`;
-const SESSAO_SEM_AGENTE = `${P}-2222-4000-8000-000000000002`;
-const SESSAO_PRE_GO_LIVE = `${P}-2222-4000-8000-000000000003`;
-const SESSAO_PAUSADO = `${P}-2222-4000-8000-000000000004`;
-const SESSAO_ROTEADOR = `${P}-2222-4000-8000-000000000005`;
 
-const CONTATO_IA = `${P}-3333-4000-8000-000000000001`;
-const CONTATO_SEM_AGENTE = `${P}-3333-4000-8000-000000000002`;
-const CONTATO_PRE_GO_LIVE = `${P}-3333-4000-8000-000000000003`;
-const CONTATO_NA_LISTA = `${P}-3333-4000-8000-000000000004`;
-const CONTATO_PAUSADO = `${P}-3333-4000-8000-000000000005`;
-const CONTATO_ROTEADOR = `${P}-3333-4000-8000-000000000006`;
-const CONTATO_COM_DONO = `${P}-3333-4000-8000-000000000007`;
-const CONTATO_CALADO = `${P}-3333-4000-8000-000000000008`;
+const SESSIONCOMAGENTE = `${P}-2222-4000-8000-000000000001`;
+const SESSIONWITHOUTAGENTE = `${P}-2222-4000-8000-000000000002`;
+const SESSIONPREGOLIVE = `${P}-2222-4000-8000-000000000003`;
+const SESSIONPAUSADO = `${P}-2222-4000-8000-000000000004`;
+const SESSIONROUTER = `${P}-2222-4000-8000-000000000005`;
 
-const CONVERSA_IA = `${P}-4444-4000-8000-000000000001`;
-const CONVERSA_SEM_AGENTE = `${P}-4444-4000-8000-000000000002`;
-const CONVERSA_PRE_GO_LIVE = `${P}-4444-4000-8000-000000000003`;
-const CONVERSA_NA_LISTA = `${P}-4444-4000-8000-000000000004`;
-const CONVERSA_PAUSADO = `${P}-4444-4000-8000-000000000005`;
-const CONVERSA_ROTEADOR = `${P}-4444-4000-8000-000000000006`;
-const CONVERSA_COM_DONO = `${P}-4444-4000-8000-000000000007`;
-const CONVERSA_CALADA = `${P}-4444-4000-8000-000000000008`;
+const CONTACTIA = `${P}-3333-4000-8000-000000000001`;
+const CONTACTWITHOUTAGENTE = `${P}-3333-4000-8000-000000000002`;
+const CONTACTPREGOLIVE = `${P}-3333-4000-8000-000000000003`;
+const CONTACTNALISTA = `${P}-3333-4000-8000-000000000004`;
+const CONTACTPAUSADO = `${P}-3333-4000-8000-000000000005`;
+const CONTACTROUTER = `${P}-3333-4000-8000-000000000006`;
+const CONTACTCOMDONO = `${P}-3333-4000-8000-000000000007`;
+const CONTACTCALADO = `${P}-3333-4000-8000-000000000008`;
 
-const TELEFONE_COM_NONO = "+5511987654321";
-const TELEFONE_SEM_NONO = "+551187654321";
+const CONVERSATIONIA = `${P}-4444-4000-8000-000000000001`;
+const CONVERSATIONWITHOUTAGENTE = `${P}-4444-4000-8000-000000000002`;
+const CONVERSATIONPREGOLIVE = `${P}-4444-4000-8000-000000000003`;
+const CONVERSATIONNALISTA = `${P}-4444-4000-8000-000000000004`;
+const CONVERSATIONPAUSADO = `${P}-4444-4000-8000-000000000005`;
+const CONVERSATIONROUTER = `${P}-4444-4000-8000-000000000006`;
+const CONVERSATIONCOMDONO = `${P}-4444-4000-8000-000000000007`;
+const CONVERSATIONCALADA = `${P}-4444-4000-8000-000000000008`;
 
-const PRÉ_GO_LIVE_VAZIO =
+const PHONE_WITH_NONO = "+5511987654321";
+const TELEFONEWITHOUTNONO = "+551187654321";
+
+const PR_GO_LIVE_EMPTY =
   '{"ai_gate":"allowlist","ai_gate_mode":"pre_go_live","ai_test_phone_numbers":[]}';
-const PRÉ_GO_LIVE_COM_LISTA = `{"ai_gate":"allowlist","ai_gate_mode":"pre_go_live","ai_test_phone_numbers":["${TELEFONE_COM_NONO}"]}`;
-const GATE_ABERTO = '{"ai_gate":"open"}';
+const PR_GO_LIVE_WITH_LIST = `{"ai_gate":"allowlist","ai_gate_mode":"pre_go_live","ai_test_phone_numbers":["${PHONE_WITH_NONO}"]}`;
+const GATE_OPEN = '{"ai_gate":"open"}';
 
-function comandoDaConversaNoBanco(conversa: string): string {
+function commandOfConversationInDatabase(conversation: string): string {
   return lastLine(
     sql(
-      `select public.comando_da_conversa(c) from public.conversations c where c.id = '${conversa}';`,
+      `select public.comando_da_conversa(c) from public.conversations c where c.id = '${conversation}';`,
     ),
   );
 }
 
-function fatoDoBanco(conversa: string): string {
+function factOfDatabase(conversation: string): string {
   return lastLine(
     sql(
-      `select public.automatico_da_conversa(c)::text from public.conversations c where c.id = '${conversa}';`,
+      `select public.automatico_da_conversa(c)::text from public.conversations c where c.id = '${conversation}';`,
     ),
   );
 }
 
-/** O espelho: o TS recebe o fato do banco e tem de responder o mesmo comando. */
-function comandoDoTs(conversa: string, fato: string): string {
-  const linha = lastLine(
+
+function commandOfTs(conversation: string, fact: string): string {
+  const row = lastLine(
     sql(`select status || '|' || coalesce(assigned_to_user_id::text, '') || '|' || coalesce(bot_silenced_until::text, '')
-           from public.conversations where id = '${conversa}';`),
+           from public.conversations where id = '${conversation}';`),
   );
-  const [status, dono, silencio] = linha.split("|");
-  const fatos: FatosDoComando = {
+  const [status, owner, silence] = row.split("|");
+  const facts: FatosDoComando = {
     status: status!,
-    assigned_to_user_id: dono === "" ? null : dono!,
-    bot_silenced_until: silencio === "" ? null : silencio!,
+    assigned_to_user_id: owner === "" ? null : owner!,
+    bot_silenced_until: silence === "" ? null : silence!,
     is_group: false,
-    automaticoDaConversa: fato === "true",
+    automaticoDaConversa: fact === "true",
   };
-  return comandoDaConversa(fatos, new Date()).comando.quem;
+  return comandoDaConversa(facts, new Date()).comando.quem;
 }
 
-function donoDaConversa(conversa: string): string {
+function ownerOfConversation(conversation: string): string {
   return lastLine(
     sql(
-      `select coalesce(assigned_to_user_id::text, 'NULL') from public.conversations where id = '${conversa}';`,
+      `select coalesce(assigned_to_user_id::text, 'NULL') from public.conversations where id = '${conversation}';`,
     ),
   );
 }
 
-function moveCarteira(contato: string): void {
+function movePortfolio(contact: string): void {
   sql(`
     set role service_role;
-    select public.fn_definir_carteira_do_cliente('${ORG}', null, '${contato}', '${DONO}', 'automacao');
+    select public.fn_definir_carteira_do_cliente('${ORG}', null, '${contact}', '${OWNER}', 'automacao');
   `);
 }
 
-describe("comando da conversa pergunta pelo NÚMERO (#4012)", () => {
+describe("conversation command asks for NUMBER (#4012)", () => {
   beforeAll(() => {
     sql(`
       insert into auth.users (id, email) values
-        ('${DONO}', 'comando-numero-dono@invariant.test')
+        ('${OWNER}', 'comando-numero-dono@invariant.test')
       on conflict (id) do nothing;
 
       insert into public.organizations (id, slug, legal_name, display_name) values
@@ -108,74 +108,74 @@ describe("comando da conversa pergunta pelo NÚMERO (#4012)", () => {
       on conflict (id) do nothing;
 
       insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-        ('${DONO}', '${ORG}', 'agent', now())
+        ('${OWNER}', '${ORG}', 'agent', now())
       on conflict (user_id, organization_id) do nothing;
       update public.user_organizations
          set role = 'agent', revoked_at = null
-       where organization_id = '${ORG}' and user_id = '${DONO}';
+       where organization_id = '${ORG}' and user_id = '${OWNER}';
 
       insert into public.channel_sessions
         (id, organization_id, provider, waha_session_name, webhook_secret_encrypted, status, display_name, metadata)
       values
-        ('${SESSAO_COM_AGENTE}', '${ORG}', 'waha', 'comando-numero-1', '\\x00'::bytea, 'WORKING', 'Com agente', '${GATE_ABERTO}'::jsonb),
-        ('${SESSAO_SEM_AGENTE}', '${ORG}', 'waha', 'comando-numero-2', '\\x00'::bytea, 'WORKING', 'Sem agente', '${GATE_ABERTO}'::jsonb),
-        ('${SESSAO_PRE_GO_LIVE}', '${ORG}', 'waha', 'comando-numero-3', '\\x00'::bytea, 'WORKING', 'Pre go live', '${PRÉ_GO_LIVE_VAZIO}'::jsonb),
-        ('${SESSAO_PAUSADO}', '${ORG}', 'waha', 'comando-numero-4', '\\x00'::bytea, 'WORKING', 'Agente pausado', '${GATE_ABERTO}'::jsonb),
-        ('${SESSAO_ROTEADOR}', '${ORG}', 'waha', 'comando-numero-5', '\\x00'::bytea, 'WORKING', 'Roteador', '${GATE_ABERTO}'::jsonb)
+        ('${SESSIONCOMAGENTE}', '${ORG}', 'waha', 'comando-numero-1', '\\x00'::bytea, 'WORKING', 'Com agente', '${GATE_OPEN}'::jsonb),
+        ('${SESSIONWITHOUTAGENTE}', '${ORG}', 'waha', 'comando-numero-2', '\\x00'::bytea, 'WORKING', 'Sem agente', '${GATE_OPEN}'::jsonb),
+        ('${SESSIONPREGOLIVE}', '${ORG}', 'waha', 'comando-numero-3', '\\x00'::bytea, 'WORKING', 'Pre go live', '${PR_GO_LIVE_EMPTY}'::jsonb),
+        ('${SESSIONPAUSADO}', '${ORG}', 'waha', 'comando-numero-4', '\\x00'::bytea, 'WORKING', 'Agente pausado', '${GATE_OPEN}'::jsonb),
+        ('${SESSIONROUTER}', '${ORG}', 'waha', 'comando-numero-5', '\\x00'::bytea, 'WORKING', 'Roteador', '${GATE_OPEN}'::jsonb)
       on conflict (id) do nothing;
 
       insert into public.contacts (id, organization_id, display_name, phone_number) values
-        ('${CONTATO_IA}', '${ORG}', 'Contato IA', '+5511911110001'),
-        ('${CONTATO_SEM_AGENTE}', '${ORG}', 'Contato outro numero', '+5511911110002'),
-        ('${CONTATO_PRE_GO_LIVE}', '${ORG}', 'Contato pre go live', '+5511911110003'),
-        ('${CONTATO_NA_LISTA}', '${ORG}', 'Contato na lista', '${TELEFONE_SEM_NONO}'),
-        ('${CONTATO_PAUSADO}', '${ORG}', 'Contato pausado', '+5511911110005'),
-        ('${CONTATO_ROTEADOR}', '${ORG}', 'Contato roteador', '+5511911110006'),
-        ('${CONTATO_COM_DONO}', '${ORG}', 'Contato com dono', '+5511911110007'),
-        ('${CONTATO_CALADO}', '${ORG}', 'Contato calado', '+5511911110008')
+        ('${CONTACTIA}', '${ORG}', 'Contato IA', '+5511911110001'),
+        ('${CONTACTWITHOUTAGENTE}', '${ORG}', 'Contato outro numero', '+5511911110002'),
+        ('${CONTACTPREGOLIVE}', '${ORG}', 'Contato pre go live', '+5511911110003'),
+        ('${CONTACTNALISTA}', '${ORG}', 'Contato na lista', '${TELEFONEWITHOUTNONO}'),
+        ('${CONTACTPAUSADO}', '${ORG}', 'Contato pausado', '+5511911110005'),
+        ('${CONTACTROUTER}', '${ORG}', 'Contato roteador', '+5511911110006'),
+        ('${CONTACTCOMDONO}', '${ORG}', 'Contato com dono', '+5511911110007'),
+        ('${CONTACTCALADO}', '${ORG}', 'Contato calado', '+5511911110008')
       on conflict (id) do nothing;
 
       insert into public.ai_agents (id, organization_id, name, system_prompt) values
-        ('${AGENTE}', '${ORG}', 'Agente do numero 1', 'x'),
-        ('${AGENTE_PAUSADO}', '${ORG}', 'Agente do numero 4', 'x'),
-        ('${AGENTE_PRE}', '${ORG}', 'Agente do pre go live', 'x')
+        ('${AGENT}', '${ORG}', 'Agente do numero 1', 'x'),
+        ('${AGENT_PAUSED}', '${ORG}', 'Agente do numero 4', 'x'),
+        ('${AGENT_PRE}', '${ORG}', 'Agente do pre go live', 'x')
       on conflict (id) do nothing;
       insert into public.ai_agent_versions
         (id, organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status)
       values
-        ('${VERSAO}', '${ORG}', '${AGENTE}', 1, 'x', 'anthropic', 'm', '${SESSAO_COM_AGENTE}', 'published'),
-        ('${VERSAO_PAUSADO}', '${ORG}', '${AGENTE_PAUSADO}', 1, 'x', 'anthropic', 'm', '${SESSAO_PAUSADO}', 'published'),
-        ('${VERSAO_PRE}', '${ORG}', '${AGENTE_PRE}', 1, 'x', 'anthropic', 'm', '${SESSAO_PRE_GO_LIVE}', 'published')
+        ('${VERSION}', '${ORG}', '${AGENT}', 1, 'x', 'anthropic', 'm', '${SESSIONCOMAGENTE}', 'published'),
+        ('${VERSIONPAUSADO}', '${ORG}', '${AGENT_PAUSED}', 1, 'x', 'anthropic', 'm', '${SESSIONPAUSADO}', 'published'),
+        ('${VERSIONPRE}', '${ORG}', '${AGENT_PRE}', 1, 'x', 'anthropic', 'm', '${SESSIONPREGOLIVE}', 'published')
       on conflict (id) do nothing;
-      update public.ai_agents set published_version_id = '${VERSAO}' where id = '${AGENTE}';
-      update public.ai_agents set published_version_id = '${VERSAO_PRE}' where id = '${AGENTE_PRE}';
-      update public.ai_agents set published_version_id = '${VERSAO_PAUSADO}', paused_at = now() where id = '${AGENTE_PAUSADO}';
+      update public.ai_agents set published_version_id = '${VERSION}' where id = '${AGENT}';
+      update public.ai_agents set published_version_id = '${VERSIONPRE}' where id = '${AGENT_PRE}';
+      update public.ai_agents set published_version_id = '${VERSIONPAUSADO}', paused_at = now() where id = '${AGENT_PAUSED}';
 
       -- O roteador do número 5 não tem agente publicado NA sessão: quem atende
       -- é o membro publicado, e é essa a régua que o dreno aplica.
       insert into public.ai_routers (id, organization_id, channel_session_id, name, is_active)
-      values ('${ROTEADOR}', '${ORG}', '${SESSAO_ROTEADOR}', 'Roteador do numero 5', true)
+      values ('${ROUTER}', '${ORG}', '${SESSIONROUTER}', 'Roteador do numero 5', true)
       on conflict (id) do nothing;
       insert into public.ai_router_members (router_id, agent_id, organization_id, intent_name, intent_description)
-      values ('${ROTEADOR}', '${AGENTE}', '${ORG}', 'vendas', 'Cliente quer comprar')
+      values ('${ROUTER}', '${AGENT}', '${ORG}', 'vendas', 'Cliente quer comprar')
       on conflict do nothing;
 
       delete from public.conversations where organization_id = '${ORG}';
       insert into public.conversations
         (id, organization_id, contact_id, channel_session_id, status, assigned_to_user_id, bot_silenced_until)
       values
-        ('${CONVERSA_IA}',          '${ORG}', '${CONTATO_IA}',          '${SESSAO_COM_AGENTE}',   'open', null,    null),
-        ('${CONVERSA_SEM_AGENTE}',  '${ORG}', '${CONTATO_SEM_AGENTE}',  '${SESSAO_SEM_AGENTE}',   'open', null,    null),
-        ('${CONVERSA_PRE_GO_LIVE}', '${ORG}', '${CONTATO_PRE_GO_LIVE}', '${SESSAO_PRE_GO_LIVE}',  'open', null,    null),
-        ('${CONVERSA_NA_LISTA}',    '${ORG}', '${CONTATO_NA_LISTA}',    '${SESSAO_PRE_GO_LIVE}',  'open', null,    null),
-        ('${CONVERSA_PAUSADO}',     '${ORG}', '${CONTATO_PAUSADO}',     '${SESSAO_PAUSADO}',      'open', null,    null),
-        ('${CONVERSA_ROTEADOR}',    '${ORG}', '${CONTATO_ROTEADOR}',    '${SESSAO_ROTEADOR}',     'open', null,    null),
-        ('${CONVERSA_COM_DONO}',    '${ORG}', '${CONTATO_COM_DONO}',    '${SESSAO_COM_AGENTE}',   'open', '${DONO}', null),
-        ('${CONVERSA_CALADA}',      '${ORG}', '${CONTATO_CALADO}',      '${SESSAO_COM_AGENTE}',   'open', null,    'infinity');
+        ('${CONVERSATIONIA}',          '${ORG}', '${CONTACTIA}',          '${SESSIONCOMAGENTE}',   'open', null,    null),
+        ('${CONVERSATIONWITHOUTAGENTE}',  '${ORG}', '${CONTACTWITHOUTAGENTE}',  '${SESSIONWITHOUTAGENTE}',   'open', null,    null),
+        ('${CONVERSATIONPREGOLIVE}', '${ORG}', '${CONTACTPREGOLIVE}', '${SESSIONPREGOLIVE}',  'open', null,    null),
+        ('${CONVERSATIONNALISTA}',    '${ORG}', '${CONTACTNALISTA}',    '${SESSIONPREGOLIVE}',  'open', null,    null),
+        ('${CONVERSATIONPAUSADO}',     '${ORG}', '${CONTACTPAUSADO}',     '${SESSIONPAUSADO}',      'open', null,    null),
+        ('${CONVERSATIONROUTER}',    '${ORG}', '${CONTACTROUTER}',    '${SESSIONROUTER}',     'open', null,    null),
+        ('${CONVERSATIONCOMDONO}',    '${ORG}', '${CONTACTCOMDONO}',    '${SESSIONCOMAGENTE}',   'open', '${OWNER}', null),
+        ('${CONVERSATIONCALADA}',      '${ORG}', '${CONTACTCALADO}',      '${SESSIONCOMAGENTE}',   'open', null,    'infinity');
     `);
 
-    // A lista de teste do canal 3 muda entre os casos (vazia para um, com o
-    // número para o outro): cada teste ajusta a metadata antes de medir.
+
+
   });
 
   afterAll(() => {
@@ -190,88 +190,88 @@ describe("comando da conversa pergunta pelo NÚMERO (#4012)", () => {
       delete from public.channel_sessions where organization_id = '${ORG}';
       delete from public.user_organizations where organization_id = '${ORG}';
       delete from public.organizations where id = '${ORG}';
-      delete from auth.users where id = '${DONO}';
+      delete from auth.users where id = '${OWNER}';
     `);
   });
 
-  it("agente publicado no número: continua 'automatico', e o fato é true", () => {
-    expect(comandoDaConversaNoBanco(CONVERSA_IA)).toBe("automatico");
-    expect(fatoDoBanco(CONVERSA_IA)).toBe("true");
+  it("agent published in the number: it remains 'automatic', and the fact is true", () => {
+    expect(commandOfConversationInDatabase(CONVERSATIONIA)).toBe("automatico");
+    expect(factOfDatabase(CONVERSATIONIA)).toBe("true");
   });
 
-  it("⭐ agente publicado em OUTRO número: 'aguardando' — a Fila mostra e a carteira leva", () => {
-    expect(comandoDaConversaNoBanco(CONVERSA_SEM_AGENTE)).toBe("aguardando");
-    expect(fatoDoBanco(CONVERSA_SEM_AGENTE)).toBe("false");
+  it("⭐ agent published in ANOTHER issue: 'waiting' — Fila shows and wallet takes", () => {
+    expect(commandOfConversationInDatabase(CONVERSATIONWITHOUTAGENTE)).toBe("aguardando");
+    expect(factOfDatabase(CONVERSATIONWITHOUTAGENTE)).toBe("false");
   });
 
-  it("⭐ canal em pré-go-live com lista vazia: 'aguardando'", () => {
-    expect(comandoDaConversaNoBanco(CONVERSA_PRE_GO_LIVE)).toBe("aguardando");
-    expect(fatoDoBanco(CONVERSA_PRE_GO_LIVE)).toBe("false");
+  it("⭐ pre-go-live channel with empty list: 'waiting'", () => {
+    expect(commandOfConversationInDatabase(CONVERSATIONPREGOLIVE)).toBe("aguardando");
+    expect(factOfDatabase(CONVERSATIONPREGOLIVE)).toBe("false");
   });
 
-  it("⭐ pré-go-live, contato na lista pelo NONO DÍGITO (grafias trocadas): 'automatico'", () => {
+  it("⭐ pre-go-live, contact on the list by the NINTH DIGIT (spellings changed): 'automatic'", () => {
     sql(
-      `update public.channel_sessions set metadata = '${PRÉ_GO_LIVE_COM_LISTA}'::jsonb where id = '${SESSAO_PRE_GO_LIVE}';`,
+      `update public.channel_sessions set metadata = '${PR_GO_LIVE_WITH_LIST}'::jsonb where id = '${SESSIONPREGOLIVE}';`,
     );
     try {
-      expect(comandoDaConversaNoBanco(CONVERSA_NA_LISTA)).toBe("automatico");
-      expect(fatoDoBanco(CONVERSA_NA_LISTA)).toBe("true");
-      // E o contato FORA da lista no mesmo canal continua na fila.
-      expect(comandoDaConversaNoBanco(CONVERSA_PRE_GO_LIVE)).toBe("aguardando");
+      expect(commandOfConversationInDatabase(CONVERSATIONNALISTA)).toBe("automatico");
+      expect(factOfDatabase(CONVERSATIONNALISTA)).toBe("true");
+
+      expect(commandOfConversationInDatabase(CONVERSATIONPREGOLIVE)).toBe("aguardando");
     } finally {
       sql(
-        `update public.channel_sessions set metadata = '${PRÉ_GO_LIVE_VAZIO}'::jsonb where id = '${SESSAO_PRE_GO_LIVE}';`,
+        `update public.channel_sessions set metadata = '${PR_GO_LIVE_EMPTY}'::jsonb where id = '${SESSIONPREGOLIVE}';`,
       );
     }
   });
 
-  it("⭐ agente pausado pela tela: 'aguardando' — pausado não responde", () => {
-    expect(comandoDaConversaNoBanco(CONVERSA_PAUSADO)).toBe("aguardando");
-    expect(fatoDoBanco(CONVERSA_PAUSADO)).toBe("false");
+  it("⭐ agent paused by screen: 'waiting' — paused does not respond", () => {
+    expect(commandOfConversationInDatabase(CONVERSATIONPAUSADO)).toBe("aguardando");
+    expect(factOfDatabase(CONVERSATIONPAUSADO)).toBe("false");
   });
 
-  it("roteador ativo com membro publicado no número: 'automatico'", () => {
-    // O agente do caso 1 também é membro do roteador do número 5 — é o membro
-    // publicado que abre o portão, não a versão ligada à sessão.
-    expect(comandoDaConversaNoBanco(CONVERSA_ROTEADOR)).toBe("automatico");
-    expect(fatoDoBanco(CONVERSA_ROTEADOR)).toBe("true");
+  it("active router with member published at number: 'automatic'", () => {
+
+
+    expect(commandOfConversationInDatabase(CONVERSATIONROUTER)).toBe("automatico");
+    expect(factOfDatabase(CONVERSATIONROUTER)).toBe("true");
   });
 
-  it("os estados que já estavam certos não mudam: dono e silêncio", () => {
-    expect(comandoDaConversaNoBanco(CONVERSA_COM_DONO)).toBe("humano");
-    expect(comandoDaConversaNoBanco(CONVERSA_CALADA)).toBe("aguardando");
-    // E o fato segue true: o número TEM quem atenda; o silêncio é outra pergunta.
-    expect(fatoDoBanco(CONVERSA_CALADA)).toBe("true");
+  it("states that were already right do not change: owner and silence", () => {
+    expect(commandOfConversationInDatabase(CONVERSATIONCOMDONO)).toBe("humano");
+    expect(commandOfConversationInDatabase(CONVERSATIONCALADA)).toBe("aguardando");
+
+    expect(factOfDatabase(CONVERSATIONCALADA)).toBe("true");
   });
 
-  it("⭐ o TypeScript responde o MESMO que o banco em todos os casos", () => {
-    const casos = [
-      CONVERSA_IA,
-      CONVERSA_SEM_AGENTE,
-      CONVERSA_PRE_GO_LIVE,
-      CONVERSA_PAUSADO,
-      CONVERSA_ROTEADOR,
-      CONVERSA_COM_DONO,
-      CONVERSA_CALADA,
+  it("⭐ TypeScript responds the SAME as the bank in all cases", () => {
+    const cases = [
+      CONVERSATIONIA,
+      CONVERSATIONWITHOUTAGENTE,
+      CONVERSATIONPREGOLIVE,
+      CONVERSATIONPAUSADO,
+      CONVERSATIONROUTER,
+      CONVERSATIONCOMDONO,
+      CONVERSATIONCALADA,
     ];
-    const matriz = casos.map((conversa) => {
-      const fato = fatoDoBanco(conversa);
-      const banco = comandoDaConversaNoBanco(conversa);
-      const ts = comandoDoTs(conversa, fato);
-      return `${conversa.slice(-3)} banco=${banco} ts=${ts} fato=${fato}`;
+    const matrix = cases.map((conversation) => {
+      const fact = factOfDatabase(conversation);
+      const database = commandOfConversationInDatabase(conversation);
+      const ts = commandOfTs(conversation, fact);
+      return `${conversation.slice(-3)} banco=${database} ts=${ts} fato=${fact}`;
     });
-    console.log(`[4012] espelho banco×TS: ${JSON.stringify(matriz)}`);
-    for (const conversa of casos) {
-      const fato = fatoDoBanco(conversa);
-      expect(comandoDoTs(conversa, fato)).toBe(comandoDaConversaNoBanco(conversa));
+    console.log(`[4012] espelho banco×TS: ${JSON.stringify(matrix)}`);
+    for (const conversation of cases) {
+      const fact = factOfDatabase(conversation);
+      expect(commandOfTs(conversation, fact)).toBe(commandOfConversationInDatabase(conversation));
     }
   });
 
-  it("⭐ a carteira leva a conversa rebaixada e deixa a que tem a IA (Doc 237, 3-B)", () => {
-    moveCarteira(CONTATO_SEM_AGENTE);
-    expect(donoDaConversa(CONVERSA_SEM_AGENTE)).toBe(DONO);
+  it("⭐ the wallet takes the conversation downgraded and leaves the one with the AI (Doc 237, 3-B)", () => {
+    movePortfolio(CONTACTWITHOUTAGENTE);
+    expect(ownerOfConversation(CONVERSATIONWITHOUTAGENTE)).toBe(OWNER);
 
-    moveCarteira(CONTATO_IA);
-    expect(donoDaConversa(CONVERSA_IA)).toBe("NULL");
+    movePortfolio(CONTACTIA);
+    expect(ownerOfConversation(CONVERSATIONIA)).toBe("NULL");
   });
 });

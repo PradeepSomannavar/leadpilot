@@ -74,7 +74,7 @@ async function rendered(data: ExportPayload) {
   }
 }
 
-function mensagem(id: string, texto: string | null): ExportPayload["messages_recent"][number] {
+function message(id: string, text: string | null): ExportPayload["messages_recent"][number] {
   return {
     id,
     conversation_id: "conv-a",
@@ -83,24 +83,24 @@ function mensagem(id: string, texto: string | null): ExportPayload["messages_rec
     status: "delivered",
     body: null,
     has_media: true,
-    media_derived_text: texto,
+    media_derived_text: text,
     sent_at: "2030-01-02T13:05:00Z",
     created_at: "2030-01-02T13:05:00Z",
   };
 }
 
-it("PDF mostra a transcrição da mídia nas mensagens do titular e nas de grupo", async () => {
+it("PDF shows the media transcript in the holder and group messages", async () => {
   const data = payload();
-  data.messages_recent = [mensagem("msg-audio", "TRANSCRICAO-DO-TITULAR")];
-  data.group_messages_authored = [mensagem("msg-grupo", "TRANSCRICAO-NO-GRUPO")];
+  data.messages_recent = [message("msg-audio", "TRANSCRICAO-DO-TITULAR")];
+  data.group_messages_authored = [message("msg-grupo", "TRANSCRICAO-NO-GRUPO")];
   const pdf = await rendered(data);
   expect(pdf.text).toContain("transcrição/texto extraído da mídia: TRANSCRICAO-DO-TITULAR");
   expect(pdf.text).toContain("transcrição/texto extraído da mídia: TRANSCRICAO-NO-GRUPO");
 });
 
-it("PDF não imprime o rótulo quando a mídia não tem transcrição", async () => {
+it("PDF does not print the label when the media does not have a transcript", async () => {
   const data = payload();
-  data.messages_recent = [mensagem("msg-audio", null)];
+  data.messages_recent = [message("msg-audio", null)];
   const pdf = await rendered(data);
   expect(pdf.text).toContain("[mídia]");
   expect(pdf.text).not.toContain("transcrição/texto extraído da mídia");

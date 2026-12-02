@@ -10,14 +10,14 @@ import {
 } from "@/lib/agent-engine/agent/janela-de-followup";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 
-const JANELA = {
+const WINDOW = {
   enabled: true,
   flow_pointer_ids: [],
   send_window: { start: "09:00", end: "18:00", weekdays: [1, 2, 3, 4, 5] },
 };
 
-describe("janela própria do follow-up", () => {
-  it("não limita versões antigas que não têm send_window", () => {
+describe("own follow-up window", () => {
+  it("does not limit old versions that do not have send_window", () => {
     expect(
       proximaAberturaDoFollowup(
         { enabled: true, flow_pointer_ids: [] },
@@ -27,58 +27,58 @@ describe("janela própria do follow-up", () => {
     ).toBeNull();
   });
 
-  it("deixa enviar dentro da faixa no fuso da organização", () => {
-    // 17/09/2026 14:00 em São Paulo (quinta-feira).
+  it("allows sending within the range in the organization's time zone", () => {
+
     expect(
       proximaAberturaDoFollowup(
-        JANELA,
+        WINDOW,
         "America/Sao_Paulo",
         new Date("2026-09-17T17:00:00.000Z"),
       ),
     ).toBeNull();
   });
 
-  it("à noite adia para a abertura do próximo dia útil", () => {
-    // Quinta 21:00 em São Paulo -> sexta 09:00.
+  it("in the evening postponed until the opening of the next business day", () => {
+
     expect(
       proximaAberturaDoFollowup(
-        JANELA,
+        WINDOW,
         "America/Sao_Paulo",
         new Date("2026-09-18T00:00:00.000Z"),
       )?.toISOString(),
     ).toBe("2026-09-18T12:00:00.000Z");
   });
 
-  it("no fim de semana pula para segunda-feira", () => {
-    // Sábado 10:00 em São Paulo -> segunda 09:00.
+  it("on the weekend jump to Monday", () => {
+
     expect(
       proximaAberturaDoFollowup(
-        JANELA,
+        WINDOW,
         "America/Sao_Paulo",
         new Date("2026-09-19T13:00:00.000Z"),
       )?.toISOString(),
     ).toBe("2026-09-21T12:00:00.000Z");
   });
 
-  it("busca a configuração da versão publicada do agente pinado no enrollment", async () => {
+  it("fetches the configuration of the published version of the agent pinned to the enrollment", async () => {
     const calls: Array<{ sql: string; params: unknown[] }> = [];
     const db = {
       async query(sql: string, params: unknown[]) {
         calls.push({ sql, params });
-        return { rows: [{ followup: JANELA }], rowCount: 1 };
+        return { rows: [{ followup: WINDOW }], rowCount: 1 };
       },
     };
 
     await expect(
       followupPublicadoDoEnrollment(db as never, "org-1", "enrollment-1"),
-    ).resolves.toEqual(JANELA);
+    ).resolves.toEqual(WINDOW);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.sql).toContain("a.published_version_id");
     expect(calls[0]!.sql).toContain("e.agent_id");
     expect(calls[0]!.params).toEqual(["org-1", "enrollment-1"]);
   });
 
-  it("o handler real consulta a janela antes de entrar no turno que envia", () => {
+  it("the real handler consults the window before entering the turn it sends", () => {
     const source = readFileSync(
       join(process.cwd(), "lib/agent-engine/agent/followup-turn.ts"),
       "utf8",
@@ -94,7 +94,7 @@ describe("janela própria do follow-up", () => {
   });
 });
 
-describe("contrato versionado do agente", () => {
+describe("versioned agent contract", () => {
   const base = {
     system_prompt: "Você é um atendente de teste.",
     provider: "openai" as const,
@@ -103,20 +103,20 @@ describe("contrato versionado do agente", () => {
     channel_session_id: null,
   };
 
-  it("aceita a janela e preserva o default null para versões sem ela", () => {
-    const antigo = versionCreateSchema.parse(base);
-    expect(antigo.followup.send_window).toBeNull();
+  it("accepts the window and preserves the default null for versions without it", () => {
+    const old = versionCreateSchema.parse(base);
+    expect(old.followup.send_window).toBeNull();
 
-    const novo = versionCreateSchema.parse({ ...base, followup: JANELA });
-    expect(novo.followup.send_window).toEqual(JANELA.send_window);
+    const newValue = versionCreateSchema.parse({ ...base, followup: WINDOW });
+    expect(newValue.followup.send_window).toEqual(WINDOW.send_window);
   });
 
-  it("recusa faixa invertida e lista vazia de dias", () => {
+  it("refuses reverse track and empty list of days", () => {
     expect(
       versionCreateSchema.safeParse({
         ...base,
         followup: {
-          ...JANELA,
+          ...WINDOW,
           send_window: { start: "18:00", end: "09:00", weekdays: [1] },
         },
       }).success,
@@ -126,7 +126,7 @@ describe("contrato versionado do agente", () => {
       versionCreateSchema.safeParse({
         ...base,
         followup: {
-          ...JANELA,
+          ...WINDOW,
           send_window: { start: "09:00", end: "18:00", weekdays: [] },
         },
       }).success,

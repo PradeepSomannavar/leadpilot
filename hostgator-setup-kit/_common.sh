@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Helpers compartilhados pelos scripts do kit. Sourced, não executado direto.
+# Helpers shared by the kit scripts. Sourced, not direct run.
 set -euo pipefail
 
-# Idioma da CLI (t(), IDIOMA_CLI) — ver o cabeçalho de _i18n.sh. Sourced aqui
-# porque update.sh e os demais scripts do kit sourceiam _common.sh sem passar
-# por install.sh; instalação já em andamento no mesmo processo (install.sh)
-# mantém a escolha, já exportada em DESKCOMM_IDIOMA_CLI.
+# CLI language (t(), IDIOMA_CLI) — see _i18n.sh header. Sourced here
+# because update.sh and the other scripts in the kit sourced _common.sh
+# without going through install.sh; installation already in progress in the same
+# process (install.sh) keeps the choice, already exported in DESKCOMM_IDIOMA_CLI.
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_i18n.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_manifestos.sh"
 
@@ -13,21 +13,21 @@ COMPOSE="docker-compose.prod.yml"
 COMPOSE_TRAEFIK="docker-compose.traefik.yml"
 COMPOSE_NPM="docker-compose.npm.yml"
 COMPOSE_CLOUDFLARED="docker-compose.cloudflared.yml"
-# Overlay que constrói as imagens no lugar de puxá-las. Existe no repo com
-# `pull_policy: never` nas três imagens e sai do MESMO commit que o `git
-# checkout` deixou no disco — é o caminho de quem não consegue usar as imagens
-# publicadas (ver construir_aqui_e_subir, abaixo).
+# Overlay that builds images instead of pulling them. It exists in the
+# repo with `pull_policy: never` in the three images and comes from the
+# SAME commit that `git checkout` left on disk — it is the path for those
+# who cannot use the published images (see construir_aqui_e_subir, below).
 COMPOSE_BUILD="docker-compose.build.yml"
 
-# ── Arquitetura das imagens publicadas ───────────────────────────────────────
-# O CI publica app, worker, scheduler e agente de voz em linux/amd64 e
-# linux/arm64. O instalador escolhe também a imagem oficial WAHA NOWEB ARM64;
-# Redis, Caddy e SRH já publicam manifestos ARM64. Sem reconhecer a arquitetura
-# aqui, uma VPS A1 seria recusada antes de chegar ao fluxo que já tem imagens
-# nativas para ela.
+# ── Architecture of published images ───────────────────────────────────────
+# CI publishes app, worker, scheduler and voice agent on linux/amd64
+# and linux/arm64. The installer also chooses the official image WAHA
+# NOWEB ARM64; Redis, Caddy and SRH have already published ARM64
+# manifestos. Without recognizing the architecture here, an A1 VPS would be
+# rejected before reaching the stream that already has native images for it.
 #
-# A decisão fica pura no argumento para os testes simularem a arquitetura sem
-# depender do runner. A leitura de `uname -m` é o único ponto ligado ao host.
+# The decision is purely based on the argument for the tests to simulate the architecture
+# without depending on the runner. The `uname -m` reading is the only point connected to the host.
 arquitetura_suportada_pelo_kit() {
   case "${1:-}" in
     x86_64|amd64|aarch64|arm64) return 0 ;;
@@ -35,9 +35,9 @@ arquitetura_suportada_pelo_kit() {
   esac
 }
 
-# WAHA publica NOWEB em tags distintas por arquitetura. O instalador grava
-# essa referência no .env; `enter_project` também cobre um .env antigo sem a
-# variável. A tag é fixa e corresponde à mesma versão funcional em ambas.
+# WAHA publishes NOWEB in different tags per architecture. The installer writes
+# this reference to the .env; `enter_project` also covers an old .env without the
+# variable. The tag is fixed and corresponds to the same functional version in both.
 imagem_waha_padrao_para_host() {
   case "$(uname -m 2>/dev/null || true)" in
     aarch64|arm64) printf '%s' 'devlikeapro/waha:noweb-arm-2026.7.2' ;;
@@ -45,12 +45,12 @@ imagem_waha_padrao_para_host() {
   esac
 }
 
-# Quem já roda em ARM (#1266) tem no .env o WAHA que o install.sh antigo
-# gravava — `devlikeapro/waha` e, desde 13/08/2026, `latest-2026.7.2` —, e os
-# dois índices só têm linux/amd64. Troca SÓ esses valores conhecidos (e o vazio,
-# em que o default do compose seria o amd64); qualquer outra escolha do
-# operador, WAHA Plus inclusive, fica intacta. Pura no argumento, como a de cima.
-waha_amd64_conhecido_em_arm() {  # waha_amd64_conhecido_em_arm <arquitetura> <WAHA_IMAGE do .env> → 0 = trocar
+# Those who already run on ARM (#1266) have in their .env the WAHA that the old
+# install.sh recorded — `devlikeapro/waha` and, since 13/08/2026,
+# `latest-2026.7.2` —, and the two indexes only have linux/amd64. Change ONLY these
+# known values (and the empty one, where compose's default would be amd64); any other
+# operator choice, including WAHA Plus, remains intact. Pure in argument, like the one above.
+waha_amd64_conhecido_em_arm() {  # waha_amd64_conhecido_em_arm <architecture> <WAHA_IMAGE from .env> → 0 = swap
   case "${1:-}" in aarch64|arm64) ;; *) return 1 ;; esac
   case "${2:-}" in
     ""|devlikeapro/waha|devlikeapro/waha:latest|devlikeapro/waha:latest-2026.7.2) return 0 ;;
@@ -58,63 +58,63 @@ waha_amd64_conhecido_em_arm() {  # waha_amd64_conhecido_em_arm <arquitetura> <WA
   return 1
 }
 
-# ── JÁ EXISTE UMA INSTALAÇÃO REAL AQUI? (#1266, corrigido pelo #1778) ───────
+# ── IS THERE ALREADY A REAL INSTALLATION HERE? (#1266, corrected by #1778) ───────
 #
-# A guarda do #1042 vivia no TOPO dos dois scripts, e por isso matava antes de
-# chegar ao `construir_aqui_e_subir` (#1060/#1143) — a recuperação por build
-# local para uma arquitetura sem imagem publicada. As duas mudanças tinham
-# teste verde isoladamente e ninguém rodou as duas juntas: o resultado foi um
-# `exit 1` na PRIMEIRA linha, que deixava uma instalação existente nessa
-# arquitetura sem poder rodar `update.sh` de novo, e sem bandeira nenhuma.
+# #1042's guard lived at the TOP of the two scripts, and therefore killed
+# before reaching `construir_aqui_e_subir` (#1060/#1143) — recovery by build
+# place for an architecture without a published image. The two changes had
+# green test alone and no one ran both together: the result was a
+# `exit 1` on the FIRST line, which left an existing installation on
+# this architecture unable to run `update.sh` again, and without any flag.
 #
-# O sinal NÃO pode ser o estado do DIRETÓRIO. "compose + `.env`" chega junto
-# numa instalação NOVA: o `.env` pode ter sido copiado de outra máquina, gerado
-# por automação, ou deixado por uma rodada anterior do `--yes` que parou no
-# meio. Com esse critério, um `install.sh --yes` numa VPS de arquitetura sem
-# imagem publicada e com o `.env` já preenchido passava pela guarda como se
-# fosse instalação existente e ia construir as imagens na própria VPS (15–25
-# min) — exatamente o que a guarda do #1042 existe para impedir. E o `.env` sozinho nunca provou nada: o
-# `git clone` de uma instalação nova pode trazer um `.env` de exemplo.
+# The signal can NOT be the state of the DIRECTORY. "compose + `.env`" arrives together
+# in a NEW installation: `.env` may have been copied from another machine, generated by
+# automation, or left over from a previous round of `--yes` that stopped in the middle.
+# With this criterion, a `install.sh --yes` on a VPS with an architecture without a
+# published image and with the `.env` already filled in would pass through the guard as
+# if it were an existing installation and would build the images on the VPS itself (15–25
+# min) — exactly what the #1042 guard exists to prevent. And the `.env` alone never
+# proved anything: the `git clone` from a fresh installation can bring a `.env` as an example.
 #
-# O sinal do DIRETÓRIO entra como CONDIÇÃO, nunca como prova: sem compose nem
-# `.env` não há nem nome de projeto para procurar, e o marcador — que só o
-# install.sh escreve, e sempre ao lado do `.env` — é o mesmo par sem prova.
+# The DIRECTORY sign comes in as a CONDITION, never as a proof: without compose or
+# `.env` there is not even a project name to look for, and the marker — which
+# only install.sh writes, and always next to `.env` — is the same pair without proof.
 #
-# O que prova é o que a instalação DEIXOU no Docker, e a guarda pergunta ao
-# Docker diretamente. `nome_do_projeto_compose` mora mais abaixo, no bloco de
-# proxy/nome de projeto; por isso o cálculo do nome fica em uma função só, e o
-# resto a chama por nome em tempo de execução (o shell resolve a chamada
-# quando ela acontece, não quando o arquivo é lido) — o que deixa esta função
-# aqui em cima, onde a guarda precisa dela, sem depender da ordem do arquivo.
+# What it proves is what the installation LEFT on Docker, and the guard
+# asks Docker directly. `nome_do_projeto_compose` lives further down, in the
+# proxy/project name block; That's why the name calculation is in a single
+# function, and the rest calls it by name at run time (the shell resolves the
+# call when it happens, not when the file is read) — which leaves this
+# function up here, where the guard needs it, without depending on the file order.
 #
-# O volume do Postgres NÃO entra: ele só existe no modo single-server e some
-# junto com o `down -v` que o próprio kit ensina como receita de "recomeçar" —
-# quem o encontrasse seria uma instalação derrubada, não uma instalação real.
+# The Postgres volume DOES NOT enter: it only exists in single-server mode and
+# disappears together with the `down -v` that the kit itself teaches as a recipe for
+# "recomeçar" — whoever found it would be a downed installation, not a real installation.
 MARCA_INSTALACAO_NOME=".deskcomm-instalado"
 
-# O nome do projeto Docker DESTA instalação, na ordem que importa. O
-# COMPOSE_PROJECT_NAME do `.env` manda quando existe (é o nome que os
-# contêineres carregam no label); o derivado do diretório é o que o Compose
-# usaria sem ele, e as duas entradas são testadas. Errar o nome faria a guarda
-# não achar o contêiner de quem JÁ TEM instalação — e a recusa voltaria a matar
-# a recuperação do #1775, que é exatamente o que o sinal de contêiner
-# existe para não fazer.
+# The project name Docker OF THIS installation, in the order that matters.
+# The COMPOSE_PROJECT_NAME of `.env` sends it when it exists (it is the
+# name that the containers carry in the label); the directory derivative is
+# what Compose would use without it, and both entries are tested. Getting
+# the name wrong would cause the guard to not find the container for someone
+# who ALREADY HAS an installation — and refusal would once again kill the
+# recovery of #1775, which is exactly what the container signal exists to not do.
 #
-# O derivado do diretório é REPETIDO aqui, e não chamado de
-# `nome_do_projeto_compose`: essa função mora ~500 linhas abaixo deste ponto, e
-# a guarda roda no TOPO do arquivo, quando ela ainda não existe (chamar por nome
-# aqui daria "command not found" e a recusa do #1042 viraria um erro de
-# sintaxe). A fórmula é a de lá — minúsculo, só [a-z0-9_-], com os `_`/`-` do
-# INÍCIO aparados — e `tests/shell/` mede as duas cópias iguais.
-nomes_do_projeto_da_instalacao() {  # nomes_do_projeto_da_instalacao <diretório>
+# The directory derivative is REPEATED here, and not called
+# `nome_do_projeto_compose`: this function lives ~500 lines below this point, and
+# the guard runs at the TOP of the file, when it does not yet exist (calling it by
+# name here would give "command not found" and refusing #1042 would become a
+# syntax error). The formula is the same as there — lowercase, just [a-z0-9_-], with
+# the `_`/`-` of the START trimmed — and `tests/shell/` measures the two equal copies.
+nomes_do_projeto_da_instalacao() {  # nomes_do_projeto_da_instalacao <directory>
   local dir="$1" declarado derivado
   declarado="$(sed -n 's/^[[:space:]]*COMPOSE_PROJECT_NAME=//p' "$dir/.env" 2>/dev/null \
     | head -1 | tr -d '\r' | tr -d '"'"'" | tr -d '[:space:]')"
   derivado="$(basename "$dir" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')"
   derivado="${derivado#"${derivado%%[!_-]*}"}"
-  # Um valor fora do que o Compose aceita como nome é melhor ignorado do que
-  # procurado: o `--filter` não valida, e o nome errado devolve vazio — que é a
-  # mesma resposta de "não achei", e é a que manda recusar.
+  # A value outside of what Compose accepts as a name is better ignored than
+  # searched: `--filter` does not validate, and the wrong name returns empty — which
+  # is the same response as "não achei", and is the one that sends it to be rejected.
   case "$declarado" in
     ''|*[!a-z0-9_-]*) ;;
     *) printf '%s\n%s\n' "$declarado" "$derivado" ; return 0 ;;
@@ -122,11 +122,11 @@ nomes_do_projeto_da_instalacao() {  # nomes_do_projeto_da_instalacao <diretório
   printf '%s\n' "$derivado"
 }
 
-# Há contêiner (rodando OU parado) do projeto compose informado? O `-a` conta o
-# que está parado: quem instalou e parou o CRM tem instalação do mesmo jeito, e
-# parar o stack é uma pausa, não um desinstalar. `docker` fora do PATH (ou sem
-# permissão no socket) devolve 1, que é a resposta que manda RECUSAR — nunca
-# adivinhar instalação a partir de um `docker` que não respondeu.
+# Is there a container (running OR stopped) for the informed compose project? `-a`
+# tells what is stopped: whoever installed and stopped the CRM has the same
+# installation, and stopping the stack is a pause, not an uninstall. `docker` outside
+# the PATH (or without permission on the socket) returns 1, which is the response that
+# tells you to REFUSE — never guess installation from a `docker` that didn't respond.
 conteiner_do_projeto_existe() {  # conteiner_do_projeto_existe <projeto compose>
   [ -n "${1:-}" ] || return 1
   command -v docker >/dev/null 2>&1 || return 1
@@ -149,16 +149,16 @@ EOF
   return 1
 }
 
-# O install.sh grava este marcador com a stack no ar, para que a guarda de
-# arquitetura reconheça a instalação pelo QUE ELA DEIXOU, e não pelo que veio
-# pronto no diretório. `chmod 600` pelo mesmo rigor do `.env`: o arquivo não é
-# segredo, mas também não é para vazar.
-marcar_instalacao_feita() {  # marcar_instalacao_feita [versão]
-  # `local` um por linha, e o segundo já com o valor montado: no mesmo `local`,
-  # o nome da esquerda ainda não existe quando a direita é avaliada, e com
-  # `set -u` o `local dir=… marca="$dir/…"` morre em "unbound variable" — o
-  # arquivo nunca era gravado e a instalação que deu certo mesmo assim é que
-  # escondia o defeito.
+# install.sh writes this marker with the stack in the air, so that the
+# architectural guard recognizes the installation by WHAT IT LEFT, and not
+# by what came ready in the directory. `chmod 600` for the same rigor as
+# `.env`: the file is not a secret, but it is also not meant to be leaked.
+marcar_instalacao_feita() {  # marcar_instalacao_feita [version]
+  # `local` one per line, and the second already with the value assembled: in the same
+  # `local`, the name on the left does not yet exist when the right is evaluated, and with
+  # `set -u` o `local dir=… marca="$dir/…"` dies in "unbound variable" — o
+  # The file was never saved and the
+  # successful installation hid the defect.
   local dir="${PROJECT_DIR:-$PWD}"
   local marca="$dir/$MARCA_INSTALACAO_NOME"
   { printf 'instalado_em=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo desconhecido)"
@@ -166,12 +166,12 @@ marcar_instalacao_feita() {  # marcar_instalacao_feita [versão]
   chmod 600 "$marca" 2>/dev/null || true
 }
 
-# Ecoa: amd64 | arm64 | recuperar | nova
+# Outputs: amd64 | arm64 | recuperar | nova
 #
-# A decisão é PURA no que recebe: `uname` e a leitura do disco ficam fora, para
-# o teste simular as três respostas sem depender do runner nem de um diretório
-# de verdade. Quem traduz em mensagem é `verificar_arquitetura_do_kit`.
-veredito_da_arquitetura() {  # veredito_da_arquitetura <arquitetura> [0=nova | 1=instalação existente]
+# The decision is PURE in what it receives: `uname` and disk reading are left out, for
+# the test to simulate the three responses without depending on the runner or a real
+# directory. The person who translates it into a message is `verificar_arquitetura_do_kit`.
+veredito_da_arquitetura() {  # veredito_da_arquitetura <architecture> [0=new | 1=existing installation]
   local arch="${1:-}" existe="${2:-0}"
   case "$arch" in
     x86_64|amd64) printf 'amd64'; return 0 ;;
@@ -184,12 +184,12 @@ veredito_da_arquitetura() {  # veredito_da_arquitetura <arquitetura> [0=nova | 1
 verificar_arquitetura_do_kit() {
   local arch existe=0
   arch="$(uname -m 2>/dev/null || t "desconhecida")"
-  # O sinal de "instalação real" SÓ é perguntado quando a arquitetura não é
-  # suportada. Em amd64 ou arm64 o veredito já está definido e a guarda
-  # atravessa, então perguntar seria trabalho inútil — e, com o critério do
-  # #1778, trabalho que chama o `docker` no TOPO do install.sh, antes de
-  # qualquer passo do instalador. A seção 4 do teste de #1778 mede isso em
-  # x86_64.
+  # The "instalação real" signal is ONLY asked when the
+  # architecture is not supported. In amd64 or arm64 the verdict
+  # is already defined and the guard crosses, so asking would be
+  # useless work — and, with the criteria of #1778, work that
+  # calls `docker` at the TOP of install.sh, before any installer
+  # step. The 4 section of the #1778 test measures this at x86_64.
   if ! arquitetura_suportada_pelo_kit "$arch"; then
     instalacao_real_do_kit_aqui && existe=1
   fi
@@ -197,16 +197,16 @@ verificar_arquitetura_do_kit() {
   case "$(veredito_da_arquitetura "$arch" "$existe")" in
     amd64|arm64) return 0 ;;
     recuperar)
-      # O update.sh relê este arquivo depois do checkout da versão nova, e a
-      # guarda roda de novo no topo: sem esta trava o dono lia o mesmo aviso
-      # duas vezes na mesma atualização. A variável não é exportada, então a
-      # trava vale para ESTE processo e nenhum script filho herda o silêncio.
+      # update.sh rereads this file after checking out the new version, and the
+      # guard runs again at the top: without this lock, the owner would read the
+      # same warning twice in the same update. The variable is not exported, so
+      # the lock is valid for THIS process and no child scripts inherit the silence.
       [ -n "${_DESKCOMM_AVISO_ARQ_DADO:-}" ] && return 0
       _DESKCOMM_AVISO_ARQ_DADO=1
-      # `printf` e não c_ylw: este ponto roda no TOPO do arquivo, e as cores só
-      # são definidas algumas linhas abaixo (é a mesma razão do `printf` da
-      # recusa logo abaixo). O aviso vai para o STDERR, como a recusa: o
-      # agent.sh manda a saída do update.sh para arquivo e o dono lê o fim dela.
+      # `printf` and not c_ylw: this point runs at the TOP of the file, and the
+      # colors are only defined a few lines below (this is the same reason as `printf`
+      # for the refusal just below). The warning goes to STDERR, like refusal:
+      # agent.sh sends the output of update.sh to the file and the owner reads the end of it.
       printf '%s\n' \
         "⚠ $(t "Este servidor usa arquitetura '{1}', e as imagens publicadas do DeskcommCRM são linux/amd64 e linux/arm64." "$arch")" \
         "  $(t "Como esta instalação JÁ EXISTE, sigo em frente: as imagens da versão alvo serão construídas nesta própria VPS.")" \
@@ -220,11 +220,11 @@ verificar_arquitetura_do_kit() {
   return 1
 }
 
-# Este arquivo é compartilhado por várias ferramentas. A limitação de imagem só
-# deve bloquear os dois caminhos que realmente instalam/atualizam contêineres.
-# update.sh sourceia aqui antes de qualquer trabalho; install.sh sourceia depois
-# de localizar/clonar o repo, mas ainda antes de consultar ou baixar imagens do
-# DeskcommCRM.
+# This file is shared by several tools. The image-availability
+# restriction must block only the two paths that actually
+# install/update containers. update.sh sources it before doing
+# any work; install.sh sources it after finding/cloning the
+# repository, but before querying or downloading DeskcommCRM images.
 _deskcomm_chamador="${BASH_SOURCE[1]:-}"
 _deskcomm_chamador="${_deskcomm_chamador##*/}"
 case "$_deskcomm_chamador" in
@@ -232,46 +232,46 @@ case "$_deskcomm_chamador" in
 esac
 unset _deskcomm_chamador
 
-# Proxy reverso desta instalação. Vem do .env (load_env), com default 'caddy' —
-# ou seja, toda instalação que já existe continua exatamente como está.
+# Reverse proxy for this installation. It comes from .env (load_env), with default
+# 'caddy' — that is, every installation that already exists remains exactly as it is.
 #
-#   caddy   → o kit sobe o próprio Caddy nas portas 80/443 (VPS "cru")
-#   traefik → a VPS JÁ tem um Traefik nessas portas (Hostinger, Coolify,
-#             Dokploy...). Entra o override, que desliga o Caddy e publica o app
-#             por labels. Ver o cabeçalho de docker-compose.traefik.yml.
-#   npm     → a VPS JÁ tem um Nginx Proxy Manager nessas portas (não lê labels
-#             Docker — o roteamento é manual, na UI dele). Entra o override, que
-#             desliga o Caddy e garante o `app` na rede/IP que o Proxy Host
-#             espera. Ver o cabeçalho de docker-compose.npm.yml.
-#   cloudflared → a instalação está ATRÁS DE NAT: nada pode publicar porta e o
-#             acesso é resolvido pelo Cloudflare Tunnel. Entra o override, que
-#             desliga o Caddy e sobe o `cloudflared` falando com app:3000 pela
-#             rede interna. A configuração do túnel mora no painel da Cloudflare;
-#             o .env guarda só CLOUDFLARE_TUNNEL_TOKEN. Ver o cabeçalho de
-#             docker-compose.cloudflared.yml. NÃO é suportado no single-server
-#             (install-single-server.sh recusa): lá o Caddy publica também as
-#             APIs do Supabase.
+#   caddy → the kit uploads the Caddy itself to the 80/443 ports (VPS
+#   "cru") traefik → the VPS ALREADY has a Traefik on these ports
+#             (Hostinger, Coolify, Dokploy...). Enter override, which turns off Caddy
+#             and publishes the app by labels. See docker-compose.traefik.yml's header.
+#   npm → the VPS ALREADY has an Nginx Proxy Manager on these ports (does not read labels
+#             Docker — routing is manual, in its UI). Override enters, which
+#             turns off the Caddy and guarantees `app` on the network/IP that the
+#             Proxy Host expects. See docker-compose.npm.yml's header. cloudflared
+#   → installation is BEHIND NAT: nothing can publish port and access is
+#             resolved by Cloudflare Tunnel. The override comes in, which turns
+#             off the Caddy and raises the `cloudflared` by talking to app:3000 via
+#             the internal network. The tunnel configuration lives on the
+#             Cloudflare panel; .env only stores CLOUDFLARE_TUNNEL_TOKEN. View the header of
+#             docker-compose.cloudflared.yml. NOT supported on single-server
+#             (install-single-server.sh refuses): there
+#             Caddy also publishes the APIs of Supabase.
 #
-# Todo `docker compose` do kit passa por aqui: com proxy externo, um comando sem
-# o override subiria o Caddy e ele iria bater de frente com o proxy da hospedagem.
+# Every `docker compose` in the kit goes through here: with an external proxy, a
+# command without the override would bring up the Caddy and it would hit the hosting proxy.
 dc() {
-  # Overlay da CA do Supabase (#829): só com a variável declarada, o arquivo da
-  # CA existindo no disco (ca_do_supabase_ok) E o overlay no MESMO checkout — o
-  # install.sh chama dc() antes do clone, e um -f apontando para arquivo que
-  # não existe derruba o compose no meio da instalação. Entra por ÚLTIMO, depois
-  # dos overlays de modo e de proxy, que é a ordem em que o compose aplica.
+  # Supabase CA Overlay (#829): with only the declared variable, the CA file
+  # existing on disk (ca_do_supabase_ok) AND the overlay in the SAME checkout —
+  # install.sh calls dc() before the clone, and a -f pointing to a file that
+  # doesn't exist drops compose in the middle of installation. It comes in LAST,
+  # after the mode and proxy overlays, which is the order in which compose applies them.
   local -a ca=()
   if ca_do_supabase_ok && [ -f docker-compose.supabase-ca.yml ]; then ca=(-f docker-compose.supabase-ca.yml); fi
-  # Rede do Supabase self-hosted no MESMO host: sem este overlay o compose recria
-  # app/worker/scheduler só nas redes do CRM e `supabase-db` deixa de resolver.
+  # Supabase self-hosted network on the SAME host: without this overlay, compose
+  # recreates app/worker/scheduler only on CRM networks and `supabase-db` stops resolving.
   if rede_do_supabase_ok && [ -f docker-compose.supabase-rede.yml ]; then ca+=(-f docker-compose.supabase-rede.yml); fi
   if [ "${SINGLE_SERVER:-0}" = "1" ]; then
-    # #2099: o single-server também respeita o proxy da hospedagem. Os dois
-    # ramos eram `if SINGLE_SERVER` → return ANTES do seletor, então o
-    # docker-compose.traefik.yml (ou npm) nunca entrava aqui: o Caddy do
-    # single-server subia e perdia o bind das 80/443 para o Traefik/NPM que já
-    # estava lá. Junta os dois: o overlay do proxy vem DEPOIS do overlay do
-    # single-server, e o padrão (sem a variável) continua só o single-server.
+    # #2099: the single-server also respects the hosting proxy. The two
+    # branches were `if SINGLE_SERVER` → return BEFORE the selector, so the
+    # docker-compose.traefik.yml (or npm) never came here: Caddy do
+    # single-server went up and lost the 80/443 bind to Traefik/NPM which was
+    # already there. Combine the two: the proxy overlay comes AFTER the single-server
+    # overlay, and the default (without the variable) remains just the single-server.
     case "${REVERSE_PROXY:-caddy}" in
     traefik) docker compose -f "$COMPOSE" -f docker-compose.single-server.yml -f "$COMPOSE_TRAEFIK" ${ca[@]+"${ca[@]}"} "$@" ;;
     npm)     docker compose -f "$COMPOSE" -f docker-compose.single-server.yml -f "$COMPOSE_NPM" ${ca[@]+"${ca[@]}"} "$@" ;;
@@ -287,13 +287,13 @@ dc() {
   esac
 }
 
-# A mesma lista de -f, como texto, para as mensagens que ensinam o comando ao
-# dono. Se a mensagem omitisse o override numa instalação com proxy externo, o
-# próprio dono derrubaria o site seguindo a instrução do kit.
+# The same list of -f, as text, for messages that teach the owner the command.
+# If the message omitted the override in an installation with an external
+# proxy, the owner himself would take down the site following the kit's instructions.
 dc_files() {
-  # Mesma condição do dc() (#829): a mensagem que ensina o comando tem de
-  # carregar o overlay da CA quando o kit mesmo o usaria — sem isso o dono
-  # refaz o `up -d` sem a CA e o app volta a sem-verificação.
+  # Same condition as dc() (#829): the message that teaches the command has
+  # to load the CA overlay when the kit itself would use it — otherwise the
+  # owner redoes the `up -d` without the CA and the app returns to unchecked.
   local sufixo=""
   if ca_do_supabase_ok && [ -f docker-compose.supabase-ca.yml ]; then
     sufixo=" -f docker-compose.supabase-ca.yml"
@@ -302,9 +302,9 @@ dc_files() {
     sufixo="${sufixo} -f docker-compose.supabase-rede.yml"
   fi
   if [ "${SINGLE_SERVER:-0}" = "1" ]; then
-    # #2099: mesma junção de dc() — a lista de -f tem de bater com o que dc()
-    # realmente roda, ou a mensagem ensinaria o dono a omitir o overlay do
-    # proxy e o próprio dono derrubaria o site seguindo a instrução do kit.
+    # #2099: same junction as dc() — the -f list has to match what dc() actually
+    # runs, or the message would teach the owner to omit the proxy overlay and
+    # the owner himself would take down the site following the kit's instructions.
     case "${REVERSE_PROXY:-caddy}" in
     traefik) printf -- '-f %s -f %s -f %s%s' "$COMPOSE" docker-compose.single-server.yml "$COMPOSE_TRAEFIK" "$sufixo" ;;
     npm)     printf -- '-f %s -f %s -f %s%s' "$COMPOSE" docker-compose.single-server.yml "$COMPOSE_NPM" "$sufixo" ;;
@@ -320,44 +320,44 @@ dc_files() {
   esac
 }
 
-# ── A CA do Supabase, declarada UMA vez (#829) ────────────────────────────────
+# ── The AC of Supabase, declared ONCE (#829) ────────────────────────────────
 #
-# O pooler da nuvem apresenta uma cadeia que a trust store padrão não conhece
-# (SELF_SIGNED_CERT_IN_CHAIN quando o cliente exige verificação). Fornecer a CA
-# oficial resolve — mas até aqui não existia caminho declarado: o runtime
-# (app/worker/scheduler) e os clientes Postgres EFÊMEROS do kit
-# (`docker run postgres:17-alpine psql`) moram em lugares diferentes e cada um
-# precisava do arquivo por conta própria, com override de Compose só para o
-# app/worker justamente não cobrindo os temporários.
+# The cloud pooler presents a string that the standard trust store does
+# not know (SELF_SIGNED_CERT_IN_CHAIN when the client demands
+# verification). Providing the official CA solves the problem — but until now
+# there was no declared path: the runtime (app/worker/scheduler) and the
+# Postgres EPHEMERAL clients of the kit (`docker run postgres:17-alpine psql`)
+# live in different places and each one needed the file on its own, with
+# Compose override just for the app/worker precisely not covering the temporary ones.
 #
-# Daqui em diante é UMA chave no .env, lida pelos três consumidores:
+# From here on out there is ONE key in the .env, read by the three consumers:
 #
 #   SUPABASE_SSL_ROOT_CERT=/root/certs/prod-ca-2021.crt
 #
-# Caminho desta MÁQUINA (host), não do contêiner — o kit monta o arquivo
-# somente-leitura no caminho fixo abaixo e traduz para cada cliente:
-#   • psql/pg_dump efêmeros → -v ...:ro + PGSSLROOTCERT (libpq);
-#   • app/worker/scheduler  → overlay docker-compose.supabase-ca.yml
-#     (volume :ro + NODE_EXTRA_CA_CERTS), que dc() só acrescenta com a CA pronta;
-#   • quem lê .env direto (node, cliente Node fora do compose) → a própria
-#     chave, documentada em .env.example.
-# A verificação NUNCA é desligada. No Node (NODE_EXTRA_CA_CERTS) a CA soma à
-# trust store. Na libpq, o PGSSLROOTCERT apontando para um arquivo que existe
-# faz `sslmode=require` se comportar como verify-ca (comportamento documentado
-# da libpq): com a CA declarada, uma URL com require passa a verificar a cadeia
-# nos psql do kit — e uma CA errada faz esses psql falharem fechado.
-# Chave ausente = o kit faz o que sempre fez (o healthcheck só informa).
+# Path of this MACHINE (host), not the container — the kit mounts the
+# read-only file in the fixed path below and translates for each
+#   client: • psql/pg_dump ephemera → -v ...:ro + PGSSLROOTCERT (libpq); •
+#   app/worker/scheduler → overlay docker-compose.supabase-ca.yml (volume
+#     :ro + NODE_EXTRA_CA_CERTS), which dc() only adds when the CA is
+#   ready; • whoever reads .env directly (node, Node client outside of
+#     compose) → the key itself, documented in .env.example. Verification is
+# NEVER turned off. On Node (NODE_EXTRA_CA_CERTS) the CA adds to the
+# trust store. In libpq, PGSSLROOTCERT pointing to a file that exists
+# causes `sslmode=require` to behave like verify-ca (libpq's documented
+# behavior): with the CA declared, a URL with require starts to verify the
+# string in the kit's psql — and a wrong CA makes these psql fail closed.
+# Missing key = the kit does what it always did (the healthcheck only informs).
 #
-# O download oficial (a mesma CA da issue):
+# The official download (the same CA as the issue):
 #   curl -fsSL -o /root/certs/prod-ca-2021.crt \
 #     https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt
 CA_NO_CONTAINER="/etc/deskcomm/ca/supabase-ca.crt"
 
-# stdout: o caminho ABSOLUTO do arquivo (o docker recusa bind relativo).
-# stderr: o que falta, sempre com o nome da variável — é a frase que o
-# diagnóstico mostra quando há falha de certificado, no lugar do
-# `SELF_SIGNED_CERT_IN_CHAIN` cru que a issue reportou.
-# Quem só quer saber se está pronta: ca_do_supabase_ok.
+# stdout: the ABSOLUTE path of the file (the docker refuses relative
+# bind). stderr: what is missing, always with the name of the variable
+# — it is the phrase that the diagnosis shows when there is a
+# certificate failure, instead of the raw `SELF_SIGNED_CERT_IN_CHAIN` that
+# the issue reported. Who just wants to know if it's ready: ca_do_supabase_ok.
 ca_do_supabase() {
   local p="${SUPABASE_SSL_ROOT_CERT:-}"
   if [ -z "$p" ]; then
@@ -372,80 +372,80 @@ ca_do_supabase() {
   printf '%s' "$p"
 }
 
-# Silenciosa, para as decisões de montagem (dc/pg_container): sem CA pronta o
-# overlay de runtime NÃO entra — um bind para arquivo inexistente faria o
-# compose criar um DIRETÓRIO no lugar da CA e subir o app sem ela.
+# Silent, for assembly decisions (dc/pg_container): without a CA ready, the
+# runtime overlay DOES NOT enter — a bind to a non-existent file would cause
+# compose to create a DIRECTORY in place of the CA and upload the app without it.
 ca_do_supabase_ok() { ca_do_supabase >/dev/null 2>&1; }
 
-# SUPABASE_DOCKER_NETWORK: nome da rede docker de um Supabase self-hosted que roda
-# no mesmo host (ex.: supabase_default). Só vale se a rede existir — uma rede
-# `external` ausente derruba o `up` inteiro.
+# SUPABASE_DOCKER_NETWORK: name of the docker network of a self-hosted
+# Supabase that runs on the same host (e.g.: supabase_default). It only counts
+# if the network exists — a missing `external` network drops the entire `up`.
 rede_do_supabase_ok() {
   [ -n "${SUPABASE_DOCKER_NETWORK:-}" ] && docker network inspect "$SUPABASE_DOCKER_NETWORK" >/dev/null 2>&1
 }
 
-# A chave declarada com a rede ausente deixa o overlay de fora sem um pio, e o
-# `supabase-db` volta a não resolver no próximo `up -d`. Uma linha no log da
-# atualização (que a tela mostra) aponta a causa antes do rollback.
+# The key declared with the missing network leaves the overlay out without a
+# peep, and `supabase-db` goes back to not resolving on the next `up -d`. A line in
+# the update log (which the screen shows) points out the cause before the rollback.
 aviso_rede_do_supabase() {
   if [ -n "${SUPABASE_DOCKER_NETWORK:-}" ] && ! rede_do_supabase_ok; then
     c_ylw "⚠ SUPABASE_DOCKER_NETWORK=$SUPABASE_DOCKER_NETWORK is in .env, but that network doesn't exist on this server (docker network ls). I'm continuing WITHOUT connecting the CRM to Supabase's network; if the database is supabase-db, the worker won't find it. Fix the name in .env or start Supabase before updating."
   fi
 }
 
-# psql/pg_dump efêmeros. No modo single-server o Postgres só é alcançável pela
-# bridge privada (supabase-db), nunca por porta pública.
+# psql/pg_dump ephemera. In single-server mode, Postgres is only reachable by
+# private bridge (supabase-db), never via public port.
 #
-# Com a CA declarada, todo contêiner efêmero nasce com o arquivo montado
-# somente-leitura e PGSSLROOTCERT apontando para ele: é o que faz uma connection
-# string com `sslmode=verify-full` (ou um teste `PGSSLMODE=verify-full`)
-# validar cadeia dentro do contêiner. Idempotente por construção — cada chamada
-# monta de novo o MESMO caminho fixo, sem acumular flag nenhuma.
+# With the CA declared, every ephemeral container is born with the
+# read-only mounted file and PGSSLROOTCERT pointing to it: this is what makes
+# a connection string with `sslmode=verify-full` (or a test
+# `PGSSLMODE=verify-full`) validate string within the container. Idempotent by
+# construction — each call reassembles the SAME fixed path, without accumulating any flags.
 pg_container() {
   local -a rede=() ca=()
   local caminho=""
-  # Sem PSQL_DOCKER_NETWORK, a rede do Supabase do mesmo host serve também ao
-  # psql/pg_dump do kit (backup, baseline): quem declarou uma não declara duas.
+  # Without PSQL_DOCKER_NETWORK, the Supabase network of the same host also serves the
+  # psql/pg_dump of the kit (backup, baseline): whoever declared one does not declare two.
   if [ -n "${PSQL_DOCKER_NETWORK:-}" ]; then rede=(--network "$PSQL_DOCKER_NETWORK")
   elif rede_do_supabase_ok; then rede=(--network "$SUPABASE_DOCKER_NETWORK"); fi
-  # `local caminho` na linha de cima, não em `local caminho="$(...)"`: com a
-  # atribuição junto, o status do comando substituído some dentro do `local` e
-  # este `if` aceitaria uma CA quebrada como se estivesse pronta.
+  # `local caminho` in the top line, not in `local caminho="$(...)"`: with the
+  # assignment together, the status of the replaced command disappears
+  # within `local` and this `if` would accept a broken CA as if it were ready.
   if caminho="$(ca_do_supabase 2>/dev/null)"; then
     ca=(-v "$caminho:$CA_NO_CONTAINER:ro" -e "PGSSLROOTCERT=$CA_NO_CONTAINER")
   fi
   docker run --rm ${rede[@]+"${rede[@]}"} ${ca[@]+"${ca[@]}"} "$@"
 }
 
-# ── MODO SINGLE-SERVER: o Supabase que o kit instala e opera ─────────────────
+# ── SINGLE-SERVER MODE: the Supabase that the kit installs and operates ─────────────────
 #
-# Só vale com SINGLE_SERVER=1 (install-single-server.sh). Nada aqui roda numa
-# instalação comum: todo call site pergunta pelo modo antes.
+# Only valid with SINGLE_SERVER=1 (install-single-server.sh). Nothing here
+# runs on a common installation: every call site asks for the mode first.
 #
-# A versão do Supabase self-hosted é UMA, e mora aqui: o instalador a instala e
-# o update.sh leva quem já instalou até ela (atualizar_supabase_single_server).
-# Sem `readonly`: o update.sh relê este arquivo depois do checkout.
-# Esta ref foi conferida em ARM64: todas as 11 imagens do compose oficial têm
-# manifesto linux/arm64. Antes de atualizar a ref, confira as imagens novamente
-# com `preflight_supabase_da_ref <ref nova> linux/arm64` (e linux/amd64), de
-# _supabase-images.sh: a troca da ref reprova tests/shell/single-server-installer.test.sh,
-# que a fixa, e é ali que esta conferência é cobrada — não na promoção de
-# `stable`, onde uma falha de rede ou do upstream seguraria a release de todos.
+# The Supabase self-hosted version is ONE, and it lives here: the installer
+# installs it and update.sh takes whoever has already installed it to it
+# (atualizar_supabase_single_server). Without `readonly`: update.sh rereads this
+# file after checkout. This ref was checked at ARM64: all 11 official compose images
+# have linux/arm64 manifest. Before updating the ref, check the images again with
+# `preflight_supabase_da_ref <ref nova> linux/arm64` (and linux/amd64), from
+# _supabase-images.sh: changing the ref fails
+# tests/shell/single-server-installer.test.sh, which fixes it, and that's where this conference is charged
+# — not in the promotion of `stable`, where a network or upstream failure would hold up everyone's release.
 SUPABASE_REF="self-hosted/v0.8.1"
 
 dir_do_supabase() { printf '%s/.runtime/supabase' "${PROJECT_DIR:-$PWD}"; }
 
-# O compose oficial declara `name: supabase` e `container_name` fixos
-# (supabase-db, supabase-envoy…). Dois Supabase na mesma VPS — o nosso e outro
-# qualquer, ou o de uma segunda árvore do CRM — brigariam pelos mesmos nomes. O
-# projeto leva o nome do projeto do CRM (o override tira os container_name), e
-# a identidade continua sendo a árvore: ver recusar_supabase_de_outra_arvore.
+# The official compose declares `name: supabase` and fixed `container_name`
+# values (supabase-db, supabase-envoy…). Two Supabase instances on one VPS — ours
+# and another, or one from a second CRM tree — would compete for those names.
+# Use the CRM's project name (the override removes container_name), while
+# retaining the tree as the installation's identity: see recusar_supabase_de_outra_arvore.
 projeto_do_supabase() { printf '%s-supabase' "$(nome_do_projeto_atual)"; }
 
-# `docker compose` do Supabase, com o ambiente LIMPO. O load_env exporta o .env
-# inteiro do CRM, e variável de ambiente vence o .env do projeto na
-# interpolação: sem o `env -i`, o SMTP_HOST/SMTP_PORT do CRM entrariam no lugar
-# dos do Supabase. O nome do projeto vai explícito pelo mesmo motivo.
+# `docker compose` from Supabase, with a CLEAN environment. load_env exports
+# the entire CRM .env, and the environment variable beats the project's .env in
+# the interpolation: without `env -i`, CRM's SMTP_HOST/SMTP_PORT would take
+# the place of Supabase. The name of the project is explicit for the same reason.
 dc_supabase() {
   (cd "$(dir_do_supabase)" && env -i PATH="$PATH" HOME="${HOME:-/root}" \
     ${DOCKER_HOST:+DOCKER_HOST="$DOCKER_HOST"} \
@@ -454,28 +454,28 @@ dc_supabase() {
     COMPOSE_PROJECT_NAME="$(projeto_do_supabase)" docker compose "$@")
 }
 
-# Invariante 8 (docs/doctrine/packaging.md) para o projeto do Supabase: o
-# mesmo guarda do CRM, perguntando pelos contêineres do Supabase e pela pasta
-# que os criou.
-recusar_supabase_de_outra_arvore() {  # recusar_supabase_de_outra_arvore [como reportar]
+# Invariant 8 (docs/doctrine/packaging.md) for the
+# Supabase project: the same CRM guard, asking for the
+# Supabase containers and the folder that created them.
+recusar_supabase_de_outra_arvore() {  # recusar_supabase_de_outra_arvore [how to report]
   local projeto dir
   projeto="$(projeto_do_supabase)"; dir="$(dir_do_supabase)"
   COMPOSE_PROJECT_NAME="$projeto" PROJECT_DIR="$dir" COMPOSE=docker-compose.yml \
     recusar_projeto_de_outra_arvore "$@"
 }
 
-# Valor para o .env do Supabase, que só o dotenv do Compose lê: aspas duplas
-# com `\`, `"` e `$` escapados (o Compose os desfaz; medido no install.sh, envq).
+# Value for Supabase's .env, which only Compose's dotenv reads: double quotes
+# with `\`, `"`, and `$` escaped (Compose undoes them; measured in install.sh, envq).
 valor_compose() { printf '"%s"' "$(printf '%s' "${1-}" | sed 's/[\\"$]/\\&/g')"; }
 
-# ── O GoTrue manda e-mail pelo SMTP do CRM ───────────────────────────────────
+# ── GoTrue sends email via CRM SMTP ───────────────────────────────────
 #
-# O compose oficial aponta o GoTrue para `supabase-mail`, que não existe em
-# produção: "esqueci a senha" e a confirmação de cadastro não chegariam. O SMTP
-# do CRM (#1176) é a fonte, na MESMA precedência de lib/email/config.ts: a
-# linha da tela /admin/email, se existe; senão o .env. Sem SMTP, a Resend do
-# CRM (resend_da_instalacao), que é o que o app usa nesse caso. Sai 1 (e não
-# toca em nada) quando o CRM não tem nenhum dos dois — quem chama avisa o dono.
+# The official compose points GoTrue to `supabase-mail`, which does not exist in
+# production: "esqueci a senha" and registration confirmation would not arrive. CRM
+# SMTP (#1176) is the source, in the SAME precedence as lib/email/config.ts: the
+# /admin/email screen line, if it exists; otherwise the .env. Without SMTP, the CRM
+# Resend (resend_da_instalacao), which is what the app uses in this case. 1 comes out (and
+# doesn't ring anything) when the CRM doesn't have either one — the caller notifies the owner.
 sincronizar_smtp_do_gotrue() {
   local env_sb sep=$'\x1f' linha="" host porta usuario senha remetente nome
   env_sb="$(dir_do_supabase)/.env"
@@ -492,7 +492,7 @@ sincronizar_smtp_do_gotrue() {
     senha="${SMTP_PASSWORD:-}"; remetente="${SMTP_FROM_EMAIL:-}"; nome="${SMTP_FROM_NAME:-}"
   fi
   if [ -z "$host" ] || [ -z "$remetente" ]; then
-    # Sem SMTP o app envia pela Resend (lib/email/roteador.ts) — e o GoTrue também pode.
+    # Without SMTP, the app sends via Resend (lib/email/roteador.ts) — and GoTrue can do it too.
     linha="$(resend_da_instalacao)" || return 1
     IFS="$sep" read -r senha remetente <<<"$linha"
     host=smtp.resend.com; porta=465; usuario=resend
@@ -505,17 +505,17 @@ sincronizar_smtp_do_gotrue() {
   set_env_var "$env_sb" SMTP_SENDER_NAME "$(valor_compose "${nome:-${APP_NAME:-DeskcommCRM}}")"
 }
 
-# A Resend também fala SMTP (smtp.resend.com:465, usuário `resend`, senha = a
-# chave). Sem isto, a instalação com e-mail SÓ pela Resend deixava o GoTrue no
-# `supabase-mail` de mentira, e o cadastro por convite morria em 500 "Error
-# sending confirmation email" (medido numa VPS v1.85.0).
+# Resend also speaks SMTP (smtp.resend.com:465, user `resend`, password = the
+# key). Without this, the installation with email ONLY by Resend would leave
+# the GoTrue in the false `supabase-mail`, and the registration by invitation
+# would die in 500 "Error sending confirmation email" (measured on a VPS v1.85.0).
 #
-# Mesma precedência de valorDaInstalacao (lib/instalacao/config.ts), chave a
-# chave: a linha de `platform_config` manda, inclusive vazia; sem linha, o
-# .env; banco que não respondeu, o .env. O segredo da tela é AES-256-GCM com a
-# AI_CRED_AES_KEY, que mora no app e não no banco: quem abre o envelope é o Node
-# do contêiner do app, e a chave de cifra nunca sai dele. Envelope que não abre
-# vale vazio, como no app. Imprime "chave<US>remetente"; sai 1 sem os dois.
+# Same precedence as valorDaInstalacao (lib/instalacao/config.ts), key by key: the
+# `platform_config` line rules, even empty; without line, the .env; database that
+# did not respond, the .env. The screen secret is AES-256-GCM with AI_CRED_AES_KEY,
+# which lives in the app and not in the database: the Node in the app container opens
+# the envelope, and the encryption key never leaves it. Envelope that does not open
+# empty voucher, as in the app. Prints "chave<US>remetente"; 1 comes out without both.
 resend_da_instalacao() {
   local sep=$'\x1f' linhas chave eh valor ct iv tag
   local api="${RESEND_API_KEY:-}" de="${RESEND_FROM_EMAIL:-}"
@@ -537,37 +537,37 @@ resend_da_instalacao() {
   printf '%s%s%s' "$api" "$sep" "$de"
 }
 
-# ── `so_convite` fecha o caminho DIRETO do GoTrue (#1653) ────────────────────
+# ── `so_convite` closes the DIRECT path of GoTrue (#1653) ────────────────────
 #
-# O CRM já recusava cadastro sem convite na tela, na server action e na volta do
-# Google, mas o GoTrue continuava aceitando `POST /auth/v1/signup` — com a anon
-# key que vai para o navegador. A instalação que escolheu "só convite" acumulava
-# conta que ninguém autorizou, e o dono não tinha porta para fechar.
+# The CRM already refused registration without an invitation on the screen, in the
+# server action and when returning from Google, but GoTrue continued to accept `POST
+# /auth/v1/signup` — with the anon key that goes to the browser. The facility that chose "só
+# convite" was accumulating bills that no one authorized, and the owner had no door to close.
 #
-# A única trava que fecha esse caminho é o `disable_signup` do próprio GoTrue, e
-# ele NÃO tem API de configuração no self-hosted: medido no fonte
-# supabase/auth v2.196.0, as rotas `/admin` são audit, users, generate_link, sso
-# e oauth — nenhuma de config. Então o valor mora no `.env` do Supabase, na
-# chave OFICIAL `DISABLE_SIGNUP`: o compose do Supabase no ref pinado já a
-# mapeia (`GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP}`) e o `.env.example` dele a
-# traz como `false`. Uma variável nossa ao lado seria sombra: o override passaria
-# a ignorar a oficial, e quem fechou o cadastro pela receita do Supabase seria
-# reaberto em silêncio.
+# The only lock that closes this path is GoTrue's own `disable_signup`,
+# and it does NOT have a self-hosted configuration API: measured at source
+# supabase/auth v2.196.0, `/admin` routes are audit, users, generate_link, sso
+# and oauth — none of config. So the value lives in `.env` of Supabase, in the
+# OFFICIAL key `DISABLE_SIGNUP`: the compose of Supabase in the ref already pinned to
+# maps (`GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP}`) and its `.env.example` to
+# brings as `false`. A side variable of ours would be shadow: the
+# override would ignore the official one, and whoever closed the
+# registration due to Supabase's revenue would be reopened in silence.
 #
-# Quem manda é o modo que o APP enxerga, na mesma precedência de
-# lib/auth/politica-de-cadastro.ts: a linha de `platform_settings` (a tela de
-# `/admin/cadastro`); sem linha, o piso `SIGNUP_MODE` do `.env` do CRM; valor
-# irreconhecível no piso vale `aberto`. `so_convite` → true, os outros → false.
-# Usar `aberto` quando falta a linha deixaria justamente a instalação que
-# declarou `SIGNUP_MODE=so_convite` com o CRM fechado e o GoTrue aberto.
+# The way the APP sees is in charge, in the same precedence as
+# lib/auth/politica-de-cadastro.ts: the `platform_settings` line (the
+# `/admin/cadastro` screen); without line, the `SIGNUP_MODE` floor of the CRM's
+# `.env`; unrecognizable value on the floor is worth `aberto`. `so_convite` →
+# true, others → false. Using `aberto` when the line is missing would leave the
+# installation that declared `SIGNUP_MODE=so_convite` with the CRM closed and GoTrue open.
 #
-# Idempotente, e quem chama só reinicia o `auth` quando o arquivo MUDOU. Devolve
-# 1 (sem tocar em nada) quando o valor já é o do modo, quando o banco não
-# respondeu ou quando a coluna ainda não existe (instalação anterior à 0253):
-# reabrir ou fechar o cadastro de uma instalação por causa de um soluço do
-# banco seria o mesmo defeito que o memo pegajoso de `modoDeCadastro()` existe
-# para evitar. "Banco falhou" e "sem linha" são respostas diferentes: a primeira
-# não mexe, a segunda cai no piso.
+# Idempotent, and the caller only restarts `auth` when the file CHANGES.
+# Returns 1 (without touching anything) when the value is already that of the
+# mode, when the database has not responded or when the column does not yet
+# exist (installation prior to 0253): reopening or closing the registration of
+# an installation because of a database hiccup would be the same defect that the
+# `modoDeCadastro()` sticky memo exists to avoid. "Banco falhou" and "sem linha"
+# are different answers: the first doesn't move, the second falls to the floor.
 sincronizar_signup_mode_do_gotrue() {
   local env_sb modo alvo atual
   env_sb="$(dir_do_supabase)/.env"
@@ -594,35 +594,35 @@ sincronizar_signup_mode_do_gotrue() {
   return 0
 }
 
-# ── E-mails de acesso: o GoTrue busca o MOLDE no app (#2109) ────────────────
+# ── Access emails: GoTrue searches for the MOLDE in the app (#2109) ────────────────
 #
-# O molde padrão do GoTrue linka para `/auth/v1/verify`, e o clique em "esqueci
-# a senha" termina em `/login?error=link_invalido` (diagnóstico na #2109). As
-# rotas `/email-templates/recovery` e `/email-templates/confirmation` do app
-# emitem o link com `token_hash`, que `app/auth/confirm` sabe fechar.
+# The default GoTrue template links to `/auth/v1/verify`, and clicking on
+# "esqueci a senha" ends in `/login?error=link_invalido` (diagnosis on #2109).
+# The app's `/email-templates/recovery` and `/email-templates/confirmation`
+# routes send the link with `token_hash`, which `app/auth/confirm` knows how to close.
 #
-# O compose oficial do Supabase não mapeia estas chaves para o serviço `auth`
-# (só `GOTRUE_SMTP_*` e `GOTRUE_MAILER_URLPATHS_*`), então elas valem DUAS
-# vezes: no .env do Supabase, que o compose interpola, e no
-# `supabase-single-server.override.yml`, que as entrega ao contêiner.
+# Supabase's official compose does not map these keys to the `auth`
+# service (only `GOTRUE_SMTP_*` and `GOTRUE_MAILER_URLPATHS_*`), so they
+# are valid TWICE: in Supabase's .env, which compose interpolates, and in
+# `supabase-single-server.override.yml`, which delivers them to the container.
 #
-# Chamada pelo install-single-server.sh e por atualizar_supabase_single_server,
-# os dois com BASE_INTERNA_DO_APP (#2587): no single-server o auth está na rede
-# privada `deskcomm_private`, onde o app atende pelo nome do serviço. Pelo
-# domínio público a busca sai pelo IP da própria VPS, e atrás de um Traefik
-# externo esse retorno (hairpin) não existe: o GoTrue dá timeout e o e-mail de
-# recuperação não sai.
+# Called by install-single-server.sh and atualizar_supabase_single_server,
+# both with BASE_INTERNA_DO_APP (#2587): on the single-server the auth is on
+# the private network `deskcomm_private`, where the app responds to the name
+# of the service. In the public domain, the search goes through the IP of
+# the VPS itself, and behind an external Traefik this return (hairpin) does
+# not exist: GoTrue gives a timeout and the recovery email does not come out.
 #
-# A guarda aceita https:// e EXATAMENTE a base interna — nunca outro http. Um
-# molde apontado para `localhost` seria pior que o padrão: dentro do contêiner
-# do auth, localhost é o próprio auth.
+# The guard accepts https:// and EXACTLY the internal base — never another http. One
+# template pointed to `localhost` would be worse than the
+# default: inside the auth container, localhost is the auth itself.
 #
-# Valor já presente — no .env do Supabase ou no ambiente — manda: nada
-# sobrescreve um molde que o operador apontou. A exceção é o padrão ANTIGO do
-# kit, `SITE_URL` + caminho, que o próprio kit gravou antes do #2587: esse é
-# reescrito para a base nova, e é assim que quem já instalou recebe o conserto.
+# Value already present — in the .env of Supabase or in the environment — sends: nothing
+# overwrites a template that the operator pointed out. The exception is the kit's OLD
+# pattern, `SITE_URL` + path, which the kit itself recorded before #2587: this is
+# rewritten for the new base, and this is how anyone who has already installed it receives the fix.
 BASE_INTERNA_DO_APP="http://app:3000"
-gravar_modelos_do_gotrue() {  # gravar_modelos_do_gotrue <.env do Supabase> <https://DOMINIO | BASE_INTERNA_DO_APP>
+gravar_modelos_do_gotrue() {  # gravar_modelos_do_gotrue <.env of Supabase> <https://DOMINIO | BASE_INTERNA_DO_APP>
   local env_sb="$1" base="${2:-}" site chave caminho valor atual
   [ -f "$env_sb" ] || return 0
   case "$base" in https://?*|"$BASE_INTERNA_DO_APP") base="${base%/}" ;; *) return 0 ;; esac
@@ -641,18 +641,18 @@ gravar_modelos_do_gotrue() {  # gravar_modelos_do_gotrue <.env do Supabase> <htt
     [ -n "$valor" ] || valor="${base}${caminho}"
     set_env_var "$env_sb" "$chave" "$valor"
   done
-  # O ASSUNTO dos dois e-mails. O GoTrue não o tira do molde: lê de uma
-  # configuração própria (`GOTRUE_MAILER_SUBJECTS_*`), e sem ela manda o padrão
-  # dele, em inglês — « Confirm Your Signup », « Reset Your Password » — por cima
-  # do corpo em português. Na nuvem quem grava é o marca-emails.sh
-  # (`mailer_subjects_*`); no single-server, ninguém gravava.
+  # The SUBJECT of the two emails. GoTrue doesn't take it out of the template:
+  # it reads from its own configuration (`GOTRUE_MAILER_SUBJECTS_*`), and
+  # without it it sends its pattern, in English — « Confirm Your Signup », «
+  # Reset Your Password » — over the body in Portuguese. In the cloud,
+  # marca-emails.sh (`mailer_subjects_*`) records; on the single-server, no one recorded.
   #
-  # SEM a marca, de propósito: o `APP_NAME` do .env do app ainda não existe
-  # quando o instalador passa por aqui, e é só a semente — a marca de um
-  # revendedor mora no banco (`platform_branding`). Um assunto com o nome do
-  # produto vazaria nos e-mails dele. O texto é o título do molde
-  # (`lib/email/templates/acesso-gotrue.ts`). Valor já presente manda, como no
-  # molde: o assunto que o operador escreveu fica.
+  # WITHOUT the brand, on purpose: the `APP_NAME` in the app's .env doesn't
+  # yet exist when the installer comes by, and it's just the seed — a
+  # reseller's brand lives in the database (`platform_branding`). A subject
+  # with the product name would leak in his emails. The text is the pattern
+  # title (`lib/email/templates/acesso-gotrue.ts`). Value already present
+  # dictates, as in the template: the subject that the operator wrote remains.
   for chave in GOTRUE_MAILER_SUBJECTS_CONFIRMATION GOTRUE_MAILER_SUBJECTS_RECOVERY; do
     [ -z "$(valor_do_env "$env_sb" "$chave")" ] || continue
     valor="${!chave:-}"
@@ -667,23 +667,23 @@ gravar_modelos_do_gotrue() {  # gravar_modelos_do_gotrue <.env do Supabase> <htt
   return 0
 }
 
-# ── O aviso do Site URL, UMA vez, no update.sh sem token ────────────────────
-# Por topologia, na mesma ordem do marca-emails.sh. O texto da nuvem (painel do
-# Supabase + `export SUPABASE_ACCESS_TOKEN=sbp_...`) saía em TODA instalação —
-# e mandava quem tem o Supabase na própria VPS a outra conta, atrás de uma chave
-# que ali não serve.
-#  - single-server: nada a dizer. O Site URL é do kit: o install-single-server.sh
-#    grava SITE_URL e ADDITIONAL_REDIRECT_URLS com o domínio desde o nascimento.
-#  - Supabase próprio (URL que não é *.supabase.co): o padrão de um Supabase
-#    novo também é localhost:3000, mas a conferência é no .env DELE.
-#  - nuvem, e URL vazia (topologia desconhecida): o texto de sempre.
-# Mora aqui, e não no update.sh, porque o update.sh relê este arquivo depois do
-# checkout: daqui em diante, um texto corrigido chega na própria atualização que
-# o traz. (A atualização que traz ESTA função ainda roda o update.sh anterior,
-# com o texto antigo embutido — o bash segue lendo o arquivo que abriu. No
-# single-server ele não chega a sair: atualizar_supabase_single_server grava o
-# marcador antes. No Supabase próprio sai uma última vez.)
-aviso_do_site_url() {  # aviso_do_site_url <URL do app>
+# ── The Site URL warning, ONCE, at update.sh without token ────────────────────
+# By topology, in the same order as marca-emails.sh. The cloud text
+# (Supabase panel + `export SUPABASE_ACCESS_TOKEN=sbp_...`) came
+# out in EVERY installation — and sent whoever has Supabase on their
+# own VPS to another account, behind a key that doesn't work there.
+#  - single-server: nothing to say. The website URL is from the kit: install-single-server.sh
+#    writes SITE_URL and ADDITIONAL_REDIRECT_URLS with the domain from birth.
+#  - Supabase itself (URL that is not *.supabase.co): defaults to a Supabase
+#    new is also localhost:3000, but the check is in HIS .env.
+#  - cloud, and empty URL (unknown topology): the usual text.
+# It lives here, and not at update.sh, because update.sh rereads this file
+# after checkout: from now on, a corrected text arrives in the update that
+# brings it. (The update that brings THIS function still runs the previous
+# update.sh, with the old text embedded — bash continues reading the file it
+# opened. On the single-server it doesn't actually exit:
+# atualizar_supabase_single_server writes the marker first. On the Supabase itself it exits one last time.)
+aviso_do_site_url() {  # aviso_do_site_url <app URL>
   local dom="${1%/}"
   [ "${SINGLE_SERVER:-0}" = "1" ] && return 0
   printf '\n'
@@ -728,23 +728,23 @@ AVISO
   esac
 }
 
-# ── O update.sh leva o Supabase até a versão pinada ──────────────────────────
+# ── update.sh takes Supabase to the pinned version ──────────────────────────
 #
-# O `update.sh` oficial do Supabase faz o merge de três vias dos arquivos dele
-# contra a versão de partida (.supabase-version), nunca toca em dado nem no
-# .env (só acrescenta chave nova). Falhar aqui NÃO derruba a atualização do
-# CRM: o Supabase segue na versão de antes e a próxima rodada tenta de novo.
+# Supabase's official `update.sh` merges its files in three ways against
+# the starting version (.supabase-version), never touches the data or the
+# .env (it only adds a new key). Failing here DOES NOT undo the CRM update:
+# Supabase remains in the previous version and the next round tries again.
 atualizar_supabase_single_server() {
   local dir atual
-  # O aviso do Site URL não tem o que dizer aqui: o Site URL é do kit (ver
-  # aviso_do_site_url). O marcador nasce no corpo desta função, e não só no
-  # update.sh, pelo motivo do #1653 lá embaixo: o update.sh ANTIGO, com o texto
-  # da nuvem embutido, chama esta função antes de decidir o aviso pelo marcador.
+  # The Site URL warning has nothing to say here: the Site URL belongs to the kit
+  # (see aviso_do_site_url). The marker is born in the body of this function, and not
+  # just in update.sh, for the reason of the #1653 below: the OLD update.sh, with the
+  # cloud text embedded, calls this function before deciding the warning by the marker.
   : > "${PROJECT_DIR:-$PWD}/.deskcomm-site-url-avisado" 2>/dev/null || true
   dir="$(dir_do_supabase)"
   [ -f "$dir/.env" ] || { c_red "⛔ $(t "Modo single-server sem {1}/.env — rode install-single-server.sh." "$dir")"; return 1; }
   cp "$KIT_DIR/supabase-single-server.override.yml" "$dir/docker-compose.deskcomm.yml" || return 1
-  # O terceiro arquivo (Traefik em bridge) só existe em quem instalou com ele.
+  # The third file (Traefik in bridge) only exists for those who installed it.
   if [ -f "$dir/docker-compose.deskcomm-traefik.yml" ]; then
     cp "$KIT_DIR/supabase-single-server.traefik.yml" "$dir/docker-compose.deskcomm-traefik.yml" || return 1
   fi
@@ -756,27 +756,27 @@ atualizar_supabase_single_server() {
       c_ylw "$(t "⚠ O Supabase não foi atualizado; segue na versão {1}. A próxima atualização tenta de novo." "${atual:-$(t "anterior")}")"
     fi
   fi
-  # #2109 — no corpo desta função, e não numa linha do update.sh, pelo mesmo
-  # motivo do #1653 logo abaixo. Antes do `up -d --wait`: o compose recria o
-  # auth com o ambiente novo, sem reinício à parte.
+  # #2109 — in the body of this function, and not on a line in update.sh,
+  # for the same reason as #1653 below. Before `up -d --wait`: compose
+  # recreates the auth with the new environment, without a separate restart.
   gravar_modelos_do_gotrue "$dir/.env" "$BASE_INTERNA_DO_APP"
   dc_supabase up -d --wait || return 1
-  # #1653 — a sincronização do modo de cadastro mora AQUI, no corpo desta
-  # função, e não numa linha do update.sh. Na atualização que traz este
-  # conserto, quem executa é o update.sh ANTIGO: o bash segue lendo o arquivo
-  # que abriu, e uma linha nova no texto do update.sh nunca roda (medido: o
-  # `git checkout` troca o inode e o script antigo vai até o fim). O que o
-  # update.sh antigo faz depois do checkout é reler este `_common.sh` e chamar
-  # esta função — em toda versão com single-server (desde a v1.42.0) —, então
-  # é o corpo NOVO dela que roda já na primeira atualização. Falha aqui é
-  # aviso, não saída 1: o CRM segue atualizável.
+  # #1653 — registration mode synchronization lives HERE, in the body of
+  # this function, and not on a line in update.sh. In the update that
+  # brings this fix, the one who executes it is the OLD update.sh: bash
+  # continues reading the file it opened, and a new line in the update.sh
+  # text never runs (measured: `git checkout` changes the inode and the old
+  # script goes to the end). What the old update.sh does after checkout is
+  # reread this `_common.sh` and call this function — in every single-server
+  # version (since v1.42.0) —, so it is its NEW body that runs in the first
+  # update. Failure here is a warning, not an output 1: the CRM is still updatable.
   if sincronizar_signup_mode_do_gotrue; then
     dc_supabase up -d --no-deps auth >/dev/null 2>&1 || c_ylw "⚠ I couldn't restart Supabase's auth with the sign-up mode (#1653)."
   fi
-  # Pelo mesmo motivo, o SMTP do GoTrue também é sincronizado aqui: a chamada do
-  # update.sh roda com o kit ANTIGO, que não conhece a Resend como SMTP. O auth
-  # só reinicia quando um VALOR do .env do Supabase mudou (ordenado: o
-  # set_env_var move a chave regravada para o fim, e ordem não é mudança).
+  # For the same reason, SMTP from GoTrue is also synchronized here: the call
+  # from update.sh runs with the OLD kit, which does not know Resend as SMTP.
+  # Auth only restarts when a VALUE of Supabase's .env has changed (ordered:
+  # set_env_var moves the rewritten key to the end, and order is not change).
   local antes
   antes="$(sort "$dir/.env" | cksum)"
   if sincronizar_smtp_do_gotrue && [ "$(sort "$dir/.env" | cksum)" != "$antes" ]; then
@@ -785,20 +785,20 @@ atualizar_supabase_single_server() {
   return 0
 }
 
-# Nome FÍSICO do volume que guarda as sessões do WAHA. `docker compose config
-# --volumes` devolve o nome LÓGICO (`waha-data`); passá-lo direto a `docker run
-# -v` cria/abre outro volume global com esse nome e produz um backup vazio que
-# parece válido. Perguntar ao contêiner pela montagem real mantém o prefixo do
-# projeto Compose (ex.: `deskcommcrm_waha-data`).
+# PHYSICAL name of the volume that stores WAHA sessions. `docker compose
+# config --volumes` returns the LOGICAL name (`waha-data`); passing it straight
+# to `docker run -v` creates/opens another global volume with that name and
+# produces an empty backup that appears valid. Asking the container for the
+# actual assembly maintains the Compose project prefix (e.g. `deskcommcrm_waha-data`).
 #
-# A montagem também diz de QUE ESPÉCIE ela é, e `.Name` só responde por uma: num
-# bind de pasta do host (`- /srv/waha:/app/.sessions`) ele vem VAZIO, e ficar só
-# com ele devolve exatamente o volume fantasma que esta função existe para não
-# usar. Volume nomeado → `.Name`; bind → `.Source`.
+# The assembly also says WHAT SPECIES it is, and `.Name` only answers
+# for one: in a host folder bind (`- /srv/waha:/app/.sessions`) it comes
+# EMPTY, and leaving it alone returns exactly the ghost volume that this
+# function exists not to use. Named volume → `.Name`; bind → `.Source`.
 #
-# Sem contêiner não há montagem para ler, e o nome sai de
-# nome_do_projeto_atual, o mesmo que o compose usa: respeita COMPOSE_PROJECT_NAME
-# e mantém o `-` de uma pasta como `deskcomm-crm`.
+# Without a container, there is no mount to inspect. The name comes from
+# nome_do_projeto_atual, the same name compose uses: it respects
+# COMPOSE_PROJECT_NAME and preserves the `-` in a directory such as `deskcomm-crm`.
 volume_waha_data() {
   local container campos tipo nome origem
   container="$(dc ps -a -q waha 2>/dev/null || true)"
@@ -818,46 +818,46 @@ volume_waha_data() {
   printf '%s' "$(nome_do_projeto_atual)_waha-data"
 }
 
-# O `.tgz` de um volume VAZIO tem ~87 bytes, uma entrada só (`.`) e o `tar` SAI
-# COM ZERO. Quem decide se o snapshot presta é o CONTEÚDO, não o código de saída
-# dele: contar as entradas além da raiz é o que separa um backup de verdade do
-# volume errado — a diferença que só aparecia no dia do restore.
-tar_tem_sessao() {  # tar_tem_sessao <arquivo.tgz>
+# The `.tgz` of an EMPTY volume has ~87 bytes, a single entry (`.`) and the `tar`
+# EXITS WITH ZERO. What decides whether the snapshot is good is the CONTENT, not its
+# exit code: counting the entries beyond the root is what separates a true backup
+# from the wrong volume — the difference that only appeared on the day of the restore.
+tar_tem_sessao() {  # tar_tem_sessao <file.tgz>
   local itens
   itens="$(tar tzf "$1" 2>/dev/null | grep -cvxE '\./?$' || true)"
   [ "${itens:-0}" -gt 0 ]
 }
 
-# ── QUEM FALA COM O BANCO E PODE SER PARADO ──────────────────────────────────
+# ── THOSE WHO TALK TO THE database AND CAN BE STOPPED ──────────────────────────────────
 #
-# O `update.sh` aplica o `baseline.sql`, que APAGA e RECRIA cada regra de
-# isolamento — é o único jeito portável, porque o Postgres não tem
-# `create or replace policy`. Com tráfego vivo isso vira disputa de trava, e
-# quando o CRIAR trava o APAGAR já valeu: a regra some, o banco passa a negar a
-# leitura em silêncio, e a tela fica VAZIA sem um erro sequer.
+# `update.sh` applies `baseline.sql`, which DELETES and RECREATES each
+# isolation rule — it's the only portable way, because Postgres doesn't have
+# `create or replace policy`. With live traffic this becomes a lock dispute, and
+# when CREATE locks, DELETE is already valid: the rule disappears, the database
+# starts to deny the reading in silence, and the screen is EMPTY without a single error.
 #
-# Medido numa instalação real, no mesmo dia e com o mesmo arquivo:
-#   tudo de pé ................................ 113 travamentos
-#   CRM parado ................................  60 travamentos
-#   CRM + rest + realtime + studio parados ....   0 travamentos
+# Measured in a real installation, on the same day and with the
+#   same file: everything standing
+#   ................................ 113 CRM crashes stopped
+#   ................................ 60 CRM + rest + realtime + studio crashes stopped .... 0 crashes
 #
-# ⚠️ O realtime NÃO se chama `supabase-realtime`. Na instalação real o nome é
-# `realtime-dev.supabase-realtime`, e um padrão ancorado em `^supabase-` deixa
-# de pé justamente quem mais reage a mudança de estrutura. O ponto é escapado
-# porque em expressão regular ele casaria com qualquer caractere.
+# ⚠️ Realtime is NOT called `supabase-realtime`. In the real installation, the
+# name is `realtime-dev.supabase-realtime`, and a pattern anchored in
+# `^supabase-` leaves standing precisely those who most react to the change in
+# structure. The dot is escaped because in a regular expression it would match any character.
 #
-# ⚠️ O banco e o auth ficam DE PÉ de propósito: é no banco que o DDL roda, e
-# derrubar o auth deslogaria quem está na tela sem necessidade.
+# ⚠️ The database and auth are STANDING on purpose: it is on the database that the DDL
+# runs, and taking down the auth would log out whoever is on the screen unnecessarily.
 #
-# ⚠️ Nada de varredura larga. Uma VPS hospeda outros sistemas (medido numa real:
-# um CRM imobiliário e dois WordPress). A lista é explícita, e é só a nossa.
+# ⚠️ No wide sweep. A VPS hosts other systems (measured in real: one real
+# estate CRM and two WordPress). The list is explicit, and it's just ours.
 #
-# Vazio quando o Supabase é HOSPEDADO — lá não há o que parar, e é por isso que
-# a conferência das regras, que não depende de parar nada, é a peça portável.
+# Empty when Supabase is HOSTED — there is nothing to stop there, and that is why
+# the rules check, which does not depend on stopping anything, is the portable piece.
 supabase_local_containers() {
-  # No single-server os nomes são os do projeto (sem container_name fixo): as
-  # mesmas três peças, achadas pelo projeto e pelo serviço — nunca as de outro
-  # Supabase que more na VPS.
+  # On the single-server, the names are those of the project (without a
+  # fixed container_name): the same three pieces, found by the project
+  # and the service — never those of another Supabase that lives on the VPS.
   if [ "${SINGLE_SERVER:-0}" = "1" ]; then
     docker ps --filter "label=com.docker.compose.project=$(projeto_do_supabase)" \
       --format '{{.Names}} {{.Label "com.docker.compose.service"}}' 2>/dev/null \
@@ -868,61 +868,61 @@ supabase_local_containers() {
     '^(supabase-rest|supabase-studio|realtime-dev\.supabase-realtime)$' || true
 }
 
-# ── O CICLO: PAUSAR ANTES DO BANCO, VOLTAR DEPOIS DE CONFERIR ────────────────
+# ── THE CYCLE: PAUSE BEFORE THE database, COME BACK AFTER CHECKING ────────────────
 #
-# Estas duas vivem aqui, e não dentro do `update.sh`, por um motivo prático: é
-# aqui que dá para carregá-las num teste e provar o ciclo com um `docker` dublê,
-# sem parar nada de verdade. O `update.sh` fica com o que é dele — a ordem dos
-# passos e o `trap`.
+# These two live here, and not inside the `update.sh`, for a
+# practical reason: this is where you can load them into a test and try
+# out the cycle with a `docker` double, without actually stopping
+# anything. `update.sh` keeps what is his — the order of the steps and `trap`.
 #
-# `PARADOS` guarda o que esta rodada derrubou, para saber o que levantar.
-# `REGRAS_FALTANDO` é preenchida pela conferência e decide se o CRM volta.
+# `PARADOS` keeps what he dropped this round, so he knows what to lift.
+# `REGRAS_FALTANDO` is filled by the check and decides whether the CRM returns.
 PARADOS="${PARADOS:-}"
 REGRAS_FALTANDO="${REGRAS_FALTANDO:-}"
 
-# ── A IMAGEM DAQUELA VERSÃO EXISTE MESMO? ────────────────────────────────────
+# ── DOES THE IMAGE OF THAT VERSION REALLY EXIST? ────────────────────────────────────
 #
-# MEDIDO em 2026-09-13, e quem viu foi o dono da instalação: a tela ofereceu a
-# "Nova versão · 1.17.16" enquanto a imagem dela ainda estava sendo construída.
-# O agente decidia olhando SÓ a etiqueta no Git, e nunca perguntava se havia o
-# que baixar. Entre publicar a etiqueta e a imagem ficar pronta passam-se uns
-# seis minutos.
+# MEASURED in 2026-09-13, and the person who saw it was the owner of the
+# installation: the screen offered "Nova versão · 1.17.16" while its
+# image was still being built. The agent decided by ONLY looking at the
+# label in Git, and never asked if there was anything to download. It takes
+# about six minutes between publishing the label and the image being ready.
 #
-# Antes da pausa dos serviços isso era um susto: a atualização avisava "a versão
-# ainda está publicando, rode de novo em alguns minutos" e o sistema seguia no
-# ar com a versão antiga, porque nada tinha sido parado. Agora o app é PARADO
-# antes do banco e a volta usa o endereço da imagem NOVA — gravado antes de
-# tentar baixá-la. Sem imagem, ele não volta. O susto virou queda.
+# Before the services were paused, this was a shock: the update warned "a versão ainda
+# está publicando, rode de novo em alguns minutos" and the system was still running
+# with the old version, because nothing had been stopped. Now the app is STOPPED before
+# the database and the return uses the address of the NEW image — recorded before
+# trying to download it. Without an image, he won't come back. The scare turned into a fall.
 #
-# ⚠️ SÓ A IMAGEM DO APP, de propósito. Worker, scheduler e voice-agent têm
-# `build:` ao lado do `image:` e o Compose os constrói sozinho em QUALQUER falha
-# de pull (medido); o `app` não tem (#1060), então quando falta a imagem dele o
-# `up -d` FALHA e quem responde é a guarda do update.sh — com o registro
-# respondendo ela constrói aqui (mais lento, mesmo resultado), sem resposta do
-# registro ela recusa. O que não dá para construir é a decisão de OFERECER a
-# atualização, e é isso que este veredito pergunta. As duas mensagens do
-# update.sh sobre pull que falhou continuam diferentes de propósito: a saída é
-# a mesma quando o registro responde, mas o diagnóstico — versão ainda
-# publicando × peça faltando — não é.
+# ⚠️ ONLY THE APP IMAGE, on purpose. Worker, scheduler and voice-agent
+# have `build:` alongside `image:` and Compose builds them on its own on
+# ANY (measured) pull failure; `app` doesn't have it (#1060), so when its
+# image is missing, `up -d` FAILS and the one who responds is the guard
+# of update.sh — with the registry responding it builds here (slower,
+# same result), without a response from the registry it refuses. What
+# cannot be built is the decision to OFFER the update, and that is what
+# this verdict asks. The two messages from update.sh about the failed pull
+# remain intentionally different: the output is the same when the log
+# responds, but the diagnostics — version still publishing × missing part — are not.
 #
-# Ecoa: publicada | ausente | indisponivel
-veredito_da_imagem_do_app() {  # veredito_da_imagem_do_app <versão alvo> <versão instalada>
+# Outputs: publicada | ausente | indisponivel
+veredito_da_imagem_do_app() {  # veredito_da_imagem_do_app <target version> <installed version>
   local alvo="${1:-}" instalada="${2:-}"
   [ -n "$alvo" ] || { printf 'indisponivel'; return 0; }
   if docker buildx imagetools inspect "${IMG_APP}:${alvo}" >/dev/null 2>&1; then
     printf 'publicada'; return 0
   fi
-  # ⛔ A SONDA DE CONTROLE, e é ela que impede o conserto de virar defeito pior.
+  # ⛔ THE CONTROL PROBE, and it is what prevents the repair from becoming a worse defect.
   #
-  # Sem ela, uma VPS sem saída para o registro pararia de oferecer atualização
-  # PARA SEMPRE, em silêncio — e ninguém liga o silêncio de uma tela a um
-  # problema de rede. A versão INSTALADA é a sonda certa porque ela existe com
-  # certeza: está rodando aqui. Se nem ela responde, o que está fora é o
-  # registro, não a imagem.
+  # Without it, a VPS with no output to the registry would stop
+  # offering updates FOREVER, in silence — and no one connects the
+  # silence of a screen to a network problem. The INSTALLED version is
+  # the right probe because it definitely exists: it's running here. If
+  # she doesn't even respond, what is outside is the record, not the image.
   #
-  # Instalação fora de release não tem versão instalada para sondar. Sem sonda
-  # não dá para separar as duas causas, e a resposta certa é a que não tira nada
-  # de ninguém: segue anunciando, como sempre foi.
+  # Out-of-release installation does not have an installed version to probe. Without a
+  # probe, it is not possible to separate the two causes, and the right answer is the
+  # one that takes nothing away from anyone: it continues to advertise, as it always has.
   [ -n "$instalada" ] || { printf 'indisponivel'; return 0; }
   if docker buildx imagetools inspect "${IMG_APP}:${instalada}" >/dev/null 2>&1; then
     printf 'ausente'
@@ -941,36 +941,36 @@ pausar_o_que_fala_com_o_banco() {
   fi
 }
 
-# ── O BANCO RELIGA ASSIM QUE O BANCO TERMINA ─────────────────────────────────
+# ── THE database RECONNECTS AS SOON AS THE database FINISHES ─────────────────────────────────
 #
-# MEDIDO na instalacao real em 2026-09-13: as pecas pararam as 03:10:18 e o
-# script so terminou as 03:13:09. QUASE TRES MINUTOS sem o Supabase — e nao
-# por falha: por desenho. A pausa acontecia na etapa do banco e a volta so no
-# gatilho de saida, depois de baixar imagem, recriar conteiner e esperar o
-# healthcheck do app.
+# MEASURED in the actual installation at 2026-09-13: the parts stopped at
+# 03:10:18 and the script only finished at 03:13:09. ALMOST THREE MINUTES
+# without Supabase — and not by mistake: by design. The pause occurred at the
+# database stage and the return only occurred at the exit trigger, after
+# downloading the image, recreating the container and waiting for the app's healthcheck.
 #
-# Esses tres minutos existiam mesmo quando tudo dava certo, e ninguem os tinha
-# medido porque o alvo era outro. Religar aqui e o caminho; o gatilho de saida
-# continua existindo, mas como rede de seguranca.
+# Those three minutes existed even when everything was going right, and
+# no one had measured them because the target was different. Reconnect
+# here and the path; the exit trigger continues to exist, but as a safety net.
 #
-# IDEMPOTENTE de proposito: o gatilho vai chamar de novo, e uma segunda
-# chamada que reclamasse faria TODA atualizacao bem-sucedida terminar com um
-# alarme falso.
+# IDEMPOTENT on purpose: the trigger will call
+# again, and a second complaining call would cause
+# EVERY successful update to end in a false alarm.
 religar_o_supabase() {
   if [ -n "${PARADOS:-}" ]; then
-    # ── A VOLTA DEIXA DE SER MUDA ────────────────────────────────────────────
+    # ── THE RETURN IS NO LONGER MUTE ────────────────────── ──────────────────────
     #
-    # MEDIDO em 2026-09-13, numa atualização real: a pausa funcionou, a
-    # conferência rodou com tudo parado (92 de 92) e as três peças do Supabase
-    # NÃO VOLTARAM. Ficaram paradas até alguém perceber — e a atualização já
-    # tinha dito "concluída com sucesso".
+    # MEASURED in 2026-09-13, in a real update: the pause worked, the
+    # check ran with everything stopped (92 of 92) and the three
+    # pieces of Supabase DID NOT RETURN. They stayed still until someone
+    # noticed — and the update had already said "concluída com sucesso".
     #
-    # A causa daquela falha NÃO FOI DETERMINADA, e isso fica escrito como está:
-    # a cadeia inteira, reproduzida na mesma VPS com dublês, funciona; e a
-    # evidência se perdeu ao subir as peças, que era o certo a fazer com o
-    # sistema fora do ar. O que não pode se repetir é o SILÊNCIO — a versão
-    # anterior desta linha era `docker start ... >/dev/null 2>&1 || true`, que
-    # não deixa rastro nenhum quando falha.
+    # The cause of that failure HAS NOT BEEN DETERMINED, and this is written as
+    # is: the entire chain, played on the same VPS with doubles, works; and the
+    # evidence was lost when the pieces were uploaded, which was the right thing to
+    # do with the system offline. What cannot be repeated is SILENCE — the version
+    # previous line of this line was `docker start ... >/dev/null 2>&1 || true`, which
+    # It leaves no trace when it fails.
     local ainda_fora="" c
     # shellcheck disable=SC2086
     docker start $PARADOS >/dev/null 2>&1 || true
@@ -978,8 +978,8 @@ religar_o_supabase() {
       docker ps --format '{{.Names}}' 2>/dev/null | grep -qxF "$c" || ainda_fora="${ainda_fora}${ainda_fora:+ }${c}"
     done
     if [ -n "$ainda_fora" ]; then
-      # Uma segunda tentativa antes de gritar: subir contêiner logo depois de
-      # uma enxurrada de operações do Docker às vezes precisa de um instante.
+      # A second attempt before shouting: raising container right
+      # after a flurry of Docker operations sometimes needs a moment.
       # shellcheck disable=SC2086
       docker start $ainda_fora >/dev/null 2>&1 || true
       sleep 3
@@ -1000,83 +1000,83 @@ religar_o_supabase() {
 }
 
 restaurar_servicos() {
-  # O código de SAÍDA da execução que está terminando, capturado antes de
-  # qualquer coisa: é ele que o diagnóstico (#1955) relata como desfecho. Este
-  # é o gatilho `trap restaurar_servicos EXIT INT TERM HUP` do update.sh — e é
-  # também por ele que TODO run termina com diagnóstico persistido.
+  # The EXIT code of the execution that is ending, captured before
+  # anything else: this is what the diagnosis (#1955) reports as the
+  # outcome. This is update.sh's `trap restaurar_servicos EXIT INT TERM HUP`
+  # trigger — and it is also why EVERY run ends with a persisted diagnosis.
   local rc_da_execucao=$?
   religar_o_supabase
-  # O rollback dos pins ANTES de qualquer subida (#1955, critério 4). É esta
-  # linha que faz o `dc up -d` lá embaixo trazer a versão de ANTES: sem ela, o
-  # ambiente e o `.env` seguem apontando para a imagem que falhou, e a "volta"
-  # deixa os serviços em `Created`/`Exited`. No-op quando a atualização não
-  # passou da troca de versão (ou quando terminou bem e o rollback foi
-  # desarmado) — e também é no-op em qualquer outro script do kit, que não
-  # arma nada.
+  # The rollback of pins BEFORE any raise (#1955, criterion 4). It is
+  # this line that makes `dc up -d` downstairs bring up the BEFORE
+  # version: without it, the environment and `.env` continue pointing to
+  # the failed image, and "volta" leaves the services at
+  # `Created`/`Exited`. No-op when the update did not go beyond the version
+  # change (or when it ended well and the rollback was disarmed) — and it is
+  # also a no-op in any other script in the kit, which does not arm anything.
   restaurar_versao_anterior
-  # ⛔ O CRM NÃO VOLTA AO AR COM REGRA DE ISOLAMENTO FALTANDO.
+  # ⛔ CRM DOES NOT COME BACK ON THE AIR WITH MISSING ISOLATION RULES.
   #
-  # Um CRM fora do ar é um problema visível que alguém resolve em minutos. Um
-  # CRM no ar sem regra de isolamento mostra tela VAZIA para todo mundo, sem um
-  # erro sequer, e é indistinguível de "não há nada aqui" — foi exatamente isso
-  # que custou um dia inteiro nesta instalação, com o funil vazio e a
-  # atualização dizendo "concluída com sucesso".
+  # A CRM down is a visible problem that someone solves in minutes. An
+  # on-air CRM without isolation rules shows an EMPTY screen to everyone,
+  # without a single error, and is indistinguishable from "não há nada
+  # aqui" — that's exactly what took an entire day in this installation,
+  # with the pipeline empty and the update saying "concluída com sucesso".
   if [ -n "${REGRAS_FALTANDO:-}" ]; then
     c_red "$(t "   O CRM segue PARADO de propósito. Resolva as regras antes de subir.")"
-    # ⚠️ O aviso de manutenção NÃO desce aqui, de propósito. Com regra faltando o
-    # CRM não volta, e a página é a única coisa que explica isso a quem tentar
-    # abrir o sistema — melhor que um erro de conexão sem autor.
+    # ⚠️ The maintenance notice DOES NOT go down here, on purpose. If the rule is
+    # missing, the CRM will not return, and the page is the only thing that explains this
+    # to anyone trying to open the system — better than a connection error without an author.
     diagnostico_de_atualizacao "$rc_da_execucao"
     return 0
   fi
-  # O aviso desce ANTES de o CRM subir, e não depois. Com o Caddy do próprio kit
-  # a página atende pelo apelido `app` na rede interna; com os dois de pé ao
-  # mesmo tempo o Docker faria rodízio, e metade das pessoas veria "estamos
-  # atualizando" com o CRM já no ar. A janela que isso abre dura o `docker rm`, e
-  # nela aparece o mesmo erro que aparecia o tempo todo antes desta página.
+  # The warning goes down BEFORE the CRM goes up, not after. With the kit's own
+  # Caddy, the page goes by the nickname `app` on the internal network; with both of
+  # them standing at the same time, Docker would rotate, and half of the people would
+  # see "estamos atualizando" with the CRM already on air. The window this opens lasts
+  # `docker rm`, and the same error appears that appeared all the time before this page.
   #
-  # `declare -F` porque quem carrega o aviso é só o update.sh: install.sh e
-  # agent.sh também sourceiam este arquivo e não têm o que derrubar.
+  # `declare -F` because only update.sh is the one who carries the warning:
+  # install.sh and agent.sh also source this file and have nothing to delete.
   declare -F manutencao_desce >/dev/null 2>&1 && manutencao_desce
   dc up -d app worker scheduler >/dev/null 2>&1 || true
-  # Por ÚLTIMO: assim o diagnóstico mostra o estado DEPOIS da volta, que é o
-  # que interessa a quem for ler o arquivo depois (#1955, critério 5).
+  # LASTLY: this way the diagnosis shows the state AFTER the return, which
+  # is what interests anyone who reads the file later (#1955, criterion 5).
   diagnostico_de_atualizacao "$rc_da_execucao"
 }
 
-# ── Imagem pronta que não serve para esta VPS: constrói a versão aqui ────────
-# Uma VPS cuja arquitetura não é a das imagens publicadas (Oracle Ampere, por
-# exemplo) recebe "no matching manifest for linux/arm64/v8" ao puxá-las. O
-# `up -d` seguinte morre junto: o `app` não tem `build:` ao lado do `image:` no
-# compose de produção, de propósito (#1060) — é a falta da imagem dele que faz
-# o `up -d` falhar e leva quem chamou até esta função. Worker, scheduler e voz,
-# que têm `build:`, o Compose reconstrói sozinho (medido, em qualquer falha de
-# pull) — e é construção barata; o pesado é este. Esta função NÃO decide se
-# pode construir: ela constrói. Quem decide é `build_local_permitido` (o portão
-# da #1955, mais abaixo), e os DOIS scripts do kit o consultam antes de chamar
-# esta função — o update.sh devolvendo a versão anterior, o install.sh parando
-# com a mensagem da instalação (#2631: ele a chamava direto, sem o portão).
-# O desfecho visível antes era o pior possível — a atualização não acontecia, o
-# script terminava como se tivesse dado certo e o dono só descobria pelo CRM
-# velho. Pelo botão "Atualizar" do site, nem isso: o agente roda sozinho no
-# cron e não há ninguém lendo a tela.
+# ── Ready image that is not suitable for this VPS: build the version here ────────
+# A VPS whose architecture is not that of the published images (Oracle Ampere,
+# for example) receives "no matching manifest for linux/arm64/v8" when pulling
+# them. The following `up -d` dies together: `app` does not have `build:` next to
+# `image:` in the production compose, on purpose (#1060) — it is the lack of its
+# image that makes `up -d` fail and takes the caller to this function. Worker,
+# scheduler and voice, which have `build:`, Compose rebuilds itself (measured, in
+# any pull failure) — and it is cheap to build; this is the heavy one. This
+# function does NOT decide whether it can build: it builds. `build_local_permitido`
+# is the one who decides (the #1955 gate, below), and the TWO scripts in the kit
+# consult him before calling this function — the update.sh returning the previous
+# version, the install.sh stopping with the installation message (#2631: he called
+# it directly, without the gate). The outcome visible before was the worst possible —
+# the update didn't happen, the script ended as if it had worked and the owner only
+# found out through the old CRM. According to the "Atualizar" button on the website,
+# not even that: the agent runs alone in cron and there is no one reading the screen.
 #
-# A saída já existe no repo e é o docker-compose.build.yml: `pull_policy: never`
-# nas três imagens e o build saindo do MESMO commit que o `git checkout` deixou
-# no disco. A imagem construída aqui é a versão alvo, não sobra de build antigo
-# — e o `up` por este overlay também não volta ao registro para reclamar.
+# The output already exists in the repo and is docker-compose.build.yml: `pull_policy:
+# never` in the three images and the build coming from the SAME commit that `git checkout`
+# left on disk. The image built here is the target version, there is no leftover from the
+# old build — and `up` due to this overlay also does not return to the registry to complain.
 #
-# O gatilho é o CÓDIGO DE SAÍDA de quem falhou, nunca o texto do erro:
-# arquitetura da VPS, tag que ainda está publicando, pacote que nasceu privado
-# no registro e registro fora do ar caem todos no mesmo caminho, sem depender de
-# casar em inglês uma frase que o Docker escreve como quer.
-construir_aqui_e_subir() {  # construir_aqui_e_subir [versão alvo] → 0 se subiu
+# The trigger is the EXIT CODE of the person who failed, never the error text:
+# VPS architecture, tag that is still publishing, package that was created
+# private in the registry and registry offline all fall into the same path,
+# without depending on matching in English a sentence that Docker writes as he wants.
+construir_aqui_e_subir() {  # construir_aqui_e_subir [target version] → 0 went up
   local versao="${1:-}"
-  # A imagem construída aqui responde /api/v1/health com a versão de verdade —
-  # o código no disco É a versão alvo. Sem isto ela responderia "local".
+  # The image built here responds to /api/v1/health with the actual version —
+  # the code on disk IS the target version. Without this it would respond "local".
   [ -n "$versao" ] && export APP_VERSION="$versao"
-  # O aviso vem ANTES da construção, e não depois: são 15 a 25 minutos de tela
-  # parada, e sem ele o dono conclui que travou e mata o script no meio.
+  # The warning comes BEFORE the construction, and not after: there are 15 to 25 minutes of stopped
+  # screen, and without it the owner concludes that it has crashed and kills the script in the middle.
   c_ylw "$(t "⚠ As imagens prontas desta versão não servem para esta VPS.")"
   c_ylw "$(t "  O motivo mais comum é a arquitetura dela ser diferente da das imagens")"
   c_ylw "$(t "  publicadas: o registro responde que não tem manifest para a arquitetura")"
@@ -1095,34 +1095,34 @@ construir_aqui_e_subir() {  # construir_aqui_e_subir [versão alvo] → 0 se sub
   return 0
 }
 
-# ── O que fazer quando o REGISTRO DE IMAGENS não responde (#1955) ───────────
+# ── What to do when IMAGE REGISTRATION does not respond (#1955) ───────────
 #
-# MEDIDO numa instalação real da HostGator, reproduzido duas vezes: durante um
-# update pela tela o resolver do Docker saturou (`[resolver] more than 1024
-# concurrent queries`, `dial udp 8.8.4.4:53: i/o timeout`), o `pull` e o
-# `up -d` morreram, e o script caiu no fallback de CONSTRUÇÃO LOCAL — que
-# gastou a memória inteira da VPS no `next-build` (OOM) e deixou app, worker,
-# scheduler e proxy em `Created`/`Exited`. 502 para todo mundo até alguém
-# reiniciar o Docker à mão.
+# MEASURED on a real HostGator installation, reproduced twice:
+# during a screen update the Docker resolver saturated (`[resolver]
+# more than 1024 concurrent queries`, `dial udp 8.8.4.4:53: i/o
+# timeout`), `pull` and `up -d` died, and the script fell into the
+# LOCAL BUILD fallback — which used up the entire VPS memory on
+# `next-build` (OOM) and left app, worker, scheduler and proxy in
+# `Created`/`Exited`. 502 for everyone until someone resets Docker by hand.
 #
-# Três peças fecham a classe inteira, e elas são as que faltavam:
+# Three pieces round off the entire class, and they are the ones that were missing:
 #
-#   1. `preflight_atualizacao` — pergunta ao registro ANTES de parar qualquer
-#      coisa. Falhou? `refuse` (RC 3): a versão atual segue no ar intocada.
-#   2. `build_local_permitido` — construção local deixa de ser o que acontece
-#      SOZINHO quando o registro não responde. Continua sendo o caminho de
-#      quem quer de propósito (DESKCOMM_BUILD_LOCAL=1) e de quem tem registro
-#      respondendo (a recuperação de arquitetura, #1060/#1143).
-#   3. `restaurar_versao_anterior` + `diagnostico_de_atualizacao` — o rollback
-#      dos pins de versão e o laço que garante diagnóstico no fim de TODO run.
+#   1. `preflight_atualizacao` — asks the registry BEFORE stopping any
+#      thing. Failed? `refuse` (RC 3): the current version remains intact.
+#   2. `build_local_permitido` — local construction is no longer what happens
+#      ALONE when the registry does not respond. It continues to be the path
+#      of those who want it on purpose (DESKCOMM_BUILD_LOCAL=1) and of
+#      those who have a record responding (architectural recovery, #1060/#1143).
+#   3. `restaurar_versao_anterior` + `diagnostico_de_atualizacao` — the rollback
+#      of the version pins and the loop that guarantees diagnosis at the end of EVERY run.
 #
-# O prazo é a outra metade: sem ele o `docker ps` também trava (foi o que
-# prendeu o healthcheck no passo "▶ Containers") e nenhum destes sinais chega
-# a existir — o script simplesmente nunca termina.
-com_prazo() {  # com_prazo <segundos> <comando...>
+# The deadline is the other half: without it, `docker ps` also
+# crashes (that's what stuck healthcheck in step "▶ Containers")
+# and none of these signals even exist — the script simply never ends.
+com_prazo() {  # com_prazo <seconds> <command...>
   local prazo="$1"; shift
-  # `timeout` é do coreutils e está em todo Linux onde o kit roda; sem ele o
-  # comportamento continua o antigo, não nasce um erro novo.
+  # `timeout` is from coreutils and is on every Linux where the kit
+  # runs; Without it, the behavior continues as old, a new error is not born.
   if command -v timeout >/dev/null 2>&1; then
     timeout "$prazo" "$@"
   else
@@ -1130,19 +1130,19 @@ com_prazo() {  # com_prazo <segundos> <comando...>
   fi
 }
 
-# As QUATRO imagens da release estão prontas no registro?
+# Are the FOUR release images ready for registration?
 #
-# O agente da tela anunciava "nova versão" olhando SÓ a etiqueta no Git e SÓ a
-# imagem do app: um run de publicação que morresse no meio deixava a release
-# anunciada com o worker (ou o scheduler, ou a voz) inexistente — e era o
-# `up -d` de quem clicava em "Atualizar" que descobria.
+# The agent on the screen announced "nova versão" by looking ONLY at the Git tag
+# and ONLY at the app image: a publishing run that died in the middle left the
+# release announced with the worker (or the scheduler, or the voice) non-existent
+# — and it was the `up -d` of those who clicked on "Atualizar" that discovered it.
 #
-# Ecoa: prontas | incompleta | indisponivel
-#   prontas       → as quatro existem;
-#   incompleta    → ALGUMA falta e o registro respondeu = publicação incompleta;
-#   indisponivel  → NENHUMA respondeu = o registro/DNS está fora (ou a tag nem
-#                   existe, o que para o chamador dá no mesmo: não se sabe).
-veredito_das_imagens_da_release() {  # veredito_das_imagens_da_release <versão>
+# Outputs: prontas | incompleta | indisponivel
+#   prontas       → all four images exist;
+#   incompleta    → SOME missing, registry responded = incomplete publication;
+#   indisponivel  → NONE responded = registry/DNS unavailable (or the tag
+#                   does not exist; for the caller, both mean the answer is unknown).
+veredito_das_imagens_da_release() {  # veredito_das_imagens_da_release <version>
   local versao="${1:-}" img total=0 achadas=0
   versao="${versao#v}"
   [ -n "$versao" ] || { printf 'indisponivel'; return 0; }
@@ -1161,27 +1161,27 @@ veredito_das_imagens_da_release() {  # veredito_das_imagens_da_release <versão>
   fi
 }
 
-# Qual nome de pacote ESTA máquina usa para o plugin buildx (#2754)?
+# What package name does THIS machine use for the buildx plugin (#2754)?
 #
-# Medido numa VPS Ubuntu com Docker do repositório do próprio Ubuntu: mandar
-# instalar `docker-buildx-plugin` devolve "E: Não é possível encontrar o
-# pacote", porque o Ubuntu publica o plugin como `docker-buildx` — o nome
-# `docker-buildx-plugin` é do repositório oficial do Docker
-# (download.docker.com), que nem precisa estar habilitado aqui. Um preflight
-# que só AVISA virava remediação inútil: o dono rodava o comando errado,
-# levava o erro do apt e voltava pra tela sem saber o que fazer.
+# Measured on an Ubuntu VPS using Docker from Ubuntu's own repository:
+# installing `docker-buildx-plugin` returns "E: Não é possível encontrar
+# o pacote", because Ubuntu publishes the plugin as `docker-buildx`. The
+# name `docker-buildx-plugin` belongs to Docker's official repository
+# (download.docker.com), which need not be enabled here. A preflight that
+# only WARNS gave useless remediation: owners ran the wrong command,
+# received an apt error, and returned to the screen without knowing what to do.
 #
-# O nome sai do cache LOCAL do apt (`apt-cache show` não usa rede, só o índice
-# já em disco): é exatamente o que o `apt-get install` desta VPS encontra.
-# Sem apt, ou com os dois nomes fora do cache, devolve os DOIS nomes com a
-# origem de cada um — nunca uma ordem que não se possa executar.
+# The name comes from apt's LOCAL cache (`apt-cache show` does not use the
+# network, just the index already on disk): this is exactly what `apt-get install`
+# on this VPS finds. Without apt, or with both names out of the cache, it returns
+# BOTH names with the origin of each one — never an order that cannot be executed.
 #
-# A ORDEM importa: `docker-buildx-plugin` é testado PRIMEIRO. Se o repositório
-# do Docker está no índice, o engine quase sempre é `docker-ce` — e, com o
-# universe ligado, o `docker-buildx` do Ubuntu também aparece, mas ele depende
-# de `docker.io`, que conflita com `docker-ce`: o apt recusa a instalação.
-# Medido numa VPS Ubuntu 22.04 com docker-ce 29.8.2 (os dois nomes no índice).
-pacote_do_buildx() {  # → nome do pacote (ou os dois nomes, com a origem)
+# ORDER matters: `docker-buildx-plugin` is tested FIRST. If the Docker
+# repository is in the index, the engine is almost always `docker-ce` — and,
+# with universe turned on, Ubuntu's `docker-buildx` also appears, but it depends
+# on `docker.io`, which conflicts with `docker-ce`: apt refuses the installation.
+# Measured on an Ubuntu VPS 22.04 with docker-ce 29.8.2 (both names in the index).
+pacote_do_buildx() {  # → package name (or both names, with source)
   if command -v apt-cache >/dev/null 2>&1; then
     if apt-cache show docker-buildx-plugin >/dev/null 2>&1; then
       printf 'docker-buildx-plugin'
@@ -1195,55 +1195,55 @@ pacote_do_buildx() {  # → nome do pacote (ou os dois nomes, com a origem)
   printf 'docker-buildx (Ubuntu/Debian) ou docker-buildx-plugin (repositório oficial do Docker)'
 }
 
-# O preflight: dá para atualizar sem derrubar o que está no ar?
-# → 0 = pode seguir; 1 = NÃO pode, com o motivo na stdout.
+# The preflight: can you update without taking down what's in
+# the air? → 0 = can follow; 1 = CANNOT, with the reason in stdout.
 #
-# Este é o critério 3 da issue: preflight falho mantém a versão ATUAL no ar.
-# Por isso ele roda antes do backup, antes do `git checkout` e antes de
-# qualquer `docker stop` — o `refuse` devolve RC 3, que o agent.sh lê como
-# "esta atualização nunca começou" e não tenta desfazer nada.
-preflight_atualizacao() {  # preflight_atualizacao <versão alvo>
+# This is the issue's 3 criteria: failed preflight keeps the CURRENT
+# version in the air. That's why it runs before the backup, before `git
+# checkout` and before any `docker stop` — `refuse` returns RC 3, which
+# agent.sh reads as "esta atualização nunca começou" and doesn't try to undo anything.
+preflight_atualizacao() {  # preflight_atualizacao <target version>
   local versao="${1:-}" veredito pacote_buildx
   versao="${versao#v}"
   if ! com_prazo 30 docker info >/dev/null 2>&1; then
     printf '%s' "Docker didn't respond within 30s (daemon stopped or stuck — see 'systemctl status docker' and 'journalctl -u docker -n 100')."
     return 1
   fi
-  # ── Alteração local que a troca de versão RECUSARIA ────────────────────────
-  # O `git checkout` do passo "Baixando o código novo" recusa passar por cima de
-  # alteração local, e a atualização morre LÁ — depois do backup. Medido numa VPS
-  # real em 15/10/2026: o clique na tela passou por este preflight, fez o backup
-  # inteiro (banco, sessões do WhatsApp, 403 MB de anexos) e só então parou em
-  # "Your local changes to the following files would be overwritten by
-  # checkout", sem dizer o que fazer com o arquivo. A pergunta deste passo é
-  # "dá para atualizar sem derrubar o que está no ar?", e com a árvore assim não.
+  # ── Local change that version change WOULD REJECT ────────────────────────
+  # The `git checkout` of step "Baixando o código novo" refuses to ignore the local
+  # change, and the update dies THERE — after the backup. Measured on a real VPS at
+  # 15/10/2026: the click on the screen went through this preflight, made the
+  # entire backup (database, WhatsApp sessions, 403 MB of attachments) and only then
+  # stopped at "Your local changes to the following files would be overwritten by
+  # checkout", without saying what to do with the file. The question in this step is
+  # "dá para atualizar sem derrubar o que está no ar?", and not with the tree like that.
   #
-  # A régua é o PRÓPRIO git: `read-tree -n -m -u HEAD <tag>` é a mesma fusão de
-  # duas árvores que o checkout faz, e o `-n` não escreve nada. A régua anterior
-  # (#2932: `diff --name-only` cruzado com `diff HEAD <tag>`) se dizia exata e
-  # não era — o doc 144 mediu as três divergências. Medido de novo em 15/10/2026,
+  # The measurement criterion is git ITSELF: `read-tree -n -m -u HEAD <tag>` is the same
+  # fusion of two trees that checkout does, and `-n` doesn't write anything. The previous
+  # measurement criterion (#2932: `diff --name-only` crossed with `diff HEAD <tag>`) claimed to be
+  # exact and was not — the 144 doc measured the three divergences. Measured again at 15/10/2026,
   # git 2.34.1 (VPS) e 2.50.1, read-tree e checkout lado a lado, mesmo veredito
-  # nos onze casos:
-  #   - arquivo APAGADO na VPS (sem `git rm`) que a versão nova troca: passa;
-  #     com `git rm` (apagado no índice): recusa — e o checkout também;
-  #   - alteração no índice IGUAL ao arquivo da versão nova: passa;
-  #   - arquivo FORA do git que a versão nova traz: recusa, mesmo com conteúdo
-  #     idêntico (a régua anterior não via, e o checkout parava depois do backup);
-  #     se o arquivo está no .gitignore, passa (o checkout o sobrescreve);
-  #   - alterado e idêntico nas duas versões: passa.
-  # O `update-index --refresh` vem antes porque o checkout o faz: sem ele, um
-  # arquivo que só teve a data mudada é acusado ("not uptodate") e o checkout
-  # passaria.
+  # in the eleven cases:
+  #   - file DELETED on the VPS (without `git rm`) that the new version changes: passes;
+  #     with `git rm` (deleted in the index): refuses — and the checkout too;
+  #   - change in the index EQUAL to the new version file: passes;
+  #   - file OUTSIDE git that the new version brings: refuses, even with content
+  #     identical (the previous measurement criterion was not visible, and the checkout
+  #     stopped after the backup); if the file is in .gitignore, it passes (checkout overwrites it);
+  #   - changed and identical in both versions: passes.
+  # `update-index --refresh` comes first because the
+  # checkout does: without it, a file that only had the date
+  # changed is accused ("not uptodate") and the checkout would pass.
   #
-  # O read-tree para no PRIMEIRO arquivo, e o dono precisa da lista inteira para
-  # não descobrir um por rodada. A decisão sai da rodada na árvore real; para
-  # NOMEAR o resto, a régua roda de novo numa CÓPIA que só tem os arquivos em
-  # que as duas versões diferem (um arquivo igual nas duas nunca trava a troca)
-  # e um índice cópia. A cada recusa, o arquivo nomeado entra na lista e sai da
-  # conta (some da cópia; no índice cópia vale o da versão nova), até passar.
-  # Tirar o arquivo só do índice não basta: medido, arquivo alterado que a
-  # versão nova APAGA continua recusado (vira "untracked") e o laço não anda.
-  # Nada disso toca a instalação: índice e árvore reais ficam como estavam.
+  # The read-tree stops at the FIRST file, and the owner needs the entire list to not
+  # discover one per round. The decision comes out of the round in the real tree; to NAME
+  # the rest, the measurement criterion runs again on a COPY that only has the files in
+  # which the two versions differ (a file that is the same in both never stops the exchange)
+  # and a copy index. With each refusal, the named file enters the list and leaves the
+  # account (the copy disappears; in the index the copy is worth the new version), until it
+  # passes. Just removing the file from the index is not enough: measured, the changed file
+  # that the new version DELETES remains rejected (it becomes "untracked") and the loop does
+  # not work. None of this touches the installation: the real index and tree stay as they were.
   local raiz_git tag_alvo idx copia saida arq p modo sha alterados fora rodadas
   raiz_git="$(git rev-parse --show-toplevel 2>/dev/null || true)"
   tag_alvo="v$versao"
@@ -1258,7 +1258,7 @@ preflight_atualizacao() {  # preflight_atualizacao <versão alvo>
     alterados=""; fora=""; rodadas=0
     GIT_INDEX_FILE="$idx" git -C "$raiz_git" update-index -q --refresh >/dev/null 2>&1 || true
     if ! saida="$(GIT_INDEX_FILE="$idx" LC_ALL=C git -C "$raiz_git" read-tree -n -m -u HEAD "$tag_alvo" 2>&1)"; then
-      # Decidido: o checkout recusaria. Daqui em diante é só para nomear.
+      # Decided: the checkout would refuse. From now on it's just to name it.
       while IFS= read -r -d '' p; do
         if [ -e "$raiz_git/$p" ] || [ -L "$raiz_git/$p" ]; then
           mkdir -p "$copia/$(dirname "$p")" && cp -RP "$raiz_git/$p" "$copia/$p"
@@ -1274,7 +1274,7 @@ preflight_atualizacao() {  # preflight_atualizacao <versão alvo>
           break
         fi
         if [ "$rodadas" -ge 50 ]; then
-          # ponytail: 50 rodadas; além disso a lista sai cortada — o veredito segue sendo recusa
+          # ponytail: 50 rounds; Furthermore, the list is cut - the verdict remains refusal
           alterados="$alterados …"
           break
         fi
@@ -1299,17 +1299,17 @@ preflight_atualizacao() {  # preflight_atualizacao <versão alvo>
       saida="switching to version $versao would refuse to overwrite local changes in $raiz_git, and the update would stop AFTER the backup."
       [ -z "$alterados" ] || saida="$saida File(s) changed here that the new version replaces:$alterados. Keep what's yours (cd $raiz_git && git diff HEAD > my-changes.patch, or git stash) or undo it (git checkout HEAD -- <file>)."
       [ -z "$fora" ] || saida="$saida File(s) outside git that the new version brings:$fora. Move them out of $raiz_git or delete them."
-      printf '%s' "$saida"  # o "run again" já vem na moldura do update.sh
+      printf '%s' "$saida"  # the "run again" already comes in the update.sh frame
       return 1
     fi
   fi
-  # Quem pediu construção local de propósito não depende do registro: é a
-  # saída de escape que o próprio portão do build ensina, e recusá-la aqui a
-  # anularia justamente com o registro fora.
+  # Whoever asked for local construction on purpose does not depend on the
+  # registration: it is the escape route that the build gate itself teaches,
+  # and refusing it here would cancel it precisely with the registration outside.
   build_local_pedido && return 0
-  # Sem o plugin buildx a sonda abaixo falha nas quatro imagens, e o motivo
-  # sairia como "registro fora (DNS/rede)" — diagnóstico errado, e o dono iria
-  # mexer na rede de uma VPS cuja rede está boa.
+  # Without the buildx plugin, the probe below fails in all four images, and
+  # the reason would come out as "registro fora (DNS/rede)" — wrong diagnosis,
+  # and the owner would mess with the network of a VPS whose network is good.
   if ! com_prazo 20 docker buildx version >/dev/null 2>&1; then
     pacote_buildx="$(pacote_do_buildx)"
     printf '%s' "Docker's buildx plugin isn't installed on this VPS, and it's what I use to check whether version $versao is published. Install the $pacote_buildx package."
@@ -1327,43 +1327,43 @@ preflight_atualizacao() {  # preflight_atualizacao <versão alvo>
   esac
 }
 
-# A construção local continua sendo o caminho de quem TEM registro respondendo
-# (é a recuperação de arquitetura, #1060/#1143 — ela não pode sumir) e de quem
-# pede de propósito. O que ela deixou de ser é AUTOMÁTICA quando quem falhou é
-# o registro: foi exatamente isso que transformou um apagão de DNS em OOM no
-# `next-build` e a instalação em 502 (#1955, critério 2).
+# Local construction continues to be the path for those who have a record
+# responding (it's architectural recovery, #1060/#1143 — it can't
+# disappear) and for those who ask on purpose. What it ceased to be is
+# AUTOMATIC when the registration failed: that was exactly what turned a DNS
+# blackout into OOM in `next-build` and the installation in 502 (#1955, criterion 2).
 #
-# → 0 = pode construir aqui.
-build_local_pedido() {  # → 0 quando quem opera pediu construção local de propósito
+# → 0 = you can build here.
+build_local_pedido() {  # → 0 when the operator asked for local construction on purpose
   case "${DESKCOMM_BUILD_LOCAL:-}" in 1|sim|s|yes) return 0 ;; esac
   return 1
 }
 
-build_local_permitido() {  # build_local_permitido <versão alvo>
+build_local_permitido() {  # build_local_permitido <target version>
   build_local_pedido && return 0
   case "${DESKCOMM_BUILD_LOCAL:-}" in
-    0|nao|não|no) return 1 ;;  # quem opera proibiu de propósito
+    0|nao|não|no) return 1 ;;  # whoever operates banned it on purpose
   esac
   [ "$(veredito_das_imagens_da_release "${1:-}")" != "indisponivel" ]
 }
 
-# Por que o portão recusou? Ecoa UM motivo, pronto para a mensagem da recusa.
+# Why did the gate refuse? It echoes ONE reason, ready for the message of refusal.
 #
-# O veredito que o portão lê é 'indisponivel', e ele JUNTA causas com
-# diagnósticos OPOSTOS (#2648): sem o plugin buildx a inspeção falha nas
-# quatro imagens; registro fora, tag ainda sem imagens publicadas e sonda
-# estourada no `com_prazo 20` falham do mesmo jeito no mesmo código de saída.
-# O update.sh já separava isso no preflight (`preflight_atualizacao`); o
-# install.sh citava "o registro de imagens não respondeu" para tudo, e o dono
-# de uma VPS cuja rede está boa ia mexer na rede à toa enquanto o que faltava
-# era o plugin buildx.
+# The gate reads the verdict 'indisponivel', which COMBINES causes
+# requiring OPPOSITE diagnoses (#2648): without the buildx plugin,
+# inspection fails for all four images; an unavailable registry, a tag whose
+# images have not been published, and a probe timing out at `com_prazo 20`
+# fail with the same exit code. update.sh already distinguished these in
+# preflight (`preflight_atualizacao`); install.sh reported "o registro de
+# imagens não respondeu" for everything, sending VPS owners with working
+# networks to troubleshoot the network when the missing component was the buildx plugin.
 #
-# A ordem espelha o portão: primeiro a proibição explícita (que dispensa
-# sondar), depois o buildx (sem ele a sonda forçaria o veredito errado), e só
-# então o registro. O que NÃO se separa de fora — registro fora × tag sem
-# imagens × prazo estourado — é o MESMO código de saída, e o kit nunca
-# adivinha pelo TEXTO do erro: o motivo nomeia os três em vez de escolher um.
-motivo_da_recusa_do_build_local() {  # motivo_da_recusa_do_build_local <versão alvo>
+# The order mirrors the gate: first the explicit prohibition (which does not
+# require probing), then buildx (without it the probe would force the wrong
+# verdict), and only then the registration. What is NOT separated from outside —
+# record out × tag without images × deadline expired — is the SAME exit code, and the kit
+# never guesses from the error TEXT: the reason names all three instead of choosing one.
+motivo_da_recusa_do_build_local() {  # motivo_da_recusa_do_build_local <target version>
   local versao="${1:-}"
   versao="${versao#v}"
   case "${DESKCOMM_BUILD_LOCAL:-}" in
@@ -1371,11 +1371,11 @@ motivo_da_recusa_do_build_local() {  # motivo_da_recusa_do_build_local <versão 
       printf '%s' "$(t "a construção local foi desligada por você mesmo nesta execução (DESKCOMM_BUILD_LOCAL={1}), e o portão obedece — tire a variável ou troque o valor por 1 para construir de propósito." "${DESKCOMM_BUILD_LOCAL}")"
       return 0 ;;
   esac
-  # Sem buildx a inspeção falha nas QUATRO imagens e o veredito sai
-  # 'indisponivel' — o mesmo de registro fora. Conferir o plugin ANTES de
-  # atribuir a falha ao registro é o que o preflight do update.sh já fazia.
-  # O nome do pacote sai de `pacote_do_buildx` (#2754), o mesmo do preflight:
-  # `docker-buildx-plugin` não existe no apt do Ubuntu, onde o nome é `docker-buildx`.
+  # Without buildx, the inspection fails on FOUR images and the verdict comes out
+  # 'indisponivel' — the same as outside registration. Checking the plugin BEFORE
+  # attributing the failure to the registry is what update.sh preflight already did.
+  # The package name comes from `pacote_do_buildx` (#2754), the same as preflight:
+  # `docker-buildx-plugin` does not exist in Ubuntu apt, where the name is `docker-buildx`.
   if ! com_prazo 20 docker buildx version >/dev/null 2>&1; then
     printf '%s' "$(t "o plugin buildx do Docker não está instalado nesta VPS, e é com ele que confiro se a versão {1} está publicada — sem ele a sonda falha nas quatro imagens e o veredito sai como 'registro fora', o diagnóstico errado para uma VPS cuja rede está boa. Instale o pacote {2} e rode este install.sh de novo." "$versao" "$(pacote_do_buildx)")"
     return 0
@@ -1383,32 +1383,32 @@ motivo_da_recusa_do_build_local() {  # motivo_da_recusa_do_build_local <versão 
   printf '%s' "$(t "o registro de imagens não respondeu para a versão {1} (DNS/rede, ou a tag ainda sem nenhuma imagem publicada — de fora os dois se parecem, e o kit não adivinha pelo texto do erro). Sem resposta do registro a construção aqui gastaria a memória desta VPS à toa, que é o defeito da #1955. Rode este install.sh de novo em alguns minutos." "$versao")"
 }
 
-# Os serviços que deveriam estar de pé depois do `up -d` (#1955, critério 6).
-# Ecoa, um por linha, os que NÃO estão rodando. Vazio = "não sei".
+# The services that should be up after `up -d` (#1955, criterion 6).
+# Echoes, one per line, those that are NOT running. Empty = "não sei".
 #
-# "Não sei" NUNCA vira rollback: derrubar uma instalação que está de pé por
-# causa de um `ps` que falhou seria o defeito de antes, só que invertido. Só
-# se devolve a versão anterior quando há UM SERVIÇO POSITIVAMENTE fora do ar.
+# "Não sei" NEVER becomes rollback: taking down an installation that is still
+# standing because of a failed `ps` would be the same defect as before, only
+# inverted. The previous version is only returned when there is a SERVICE POSITIVELY down.
 servicos_fora_do_ar() {
   local esperados="app worker scheduler" saida svc estado conhecidos=0 rodando=" " fora=""
-  # Com proxy externo (traefik/npm) não há Caddy. Com cloudflared, quem faz as
-  # vezes do proxy é o próprio contêiner do túnel: ele tem de estar de pé, senão
-  # o site fica mudo mesmo com app/worker/scheduler saudáveis.
+  # With external proxy (traefik/npm) there is no Caddy. With
+  # cloudflared, the proxy is the tunnel container itself: it has to be up,
+  # otherwise the site will go silent even with a healthy app/worker/scheduler.
   case "${REVERSE_PROXY:-caddy}" in
   traefik|npm) ;;
   cloudflared) esperados="$esperados cloudflared" ;;
   *)           esperados="$esperados caddy" ;;
   esac
   # shellcheck disable=SC2046
-  # Com prazo pelo mesmo motivo do healthcheck: um `ps` preso no resolver
-  # saturado prenderia aqui o fim da atualização. Estourou = "não sei".
+  # With a deadline for the same reason as healthcheck: a `ps` stuck in the
+  # saturated resolver would hold the end of the update here. Burst = "não sei".
   saida="$(com_prazo 30 docker compose $(dc_files) ps -a --format '{{.Service}} {{.State}}' 2>/dev/null)" || return 0
   [ -n "$saida" ] || return 0
   while read -r svc estado; do
     [ -n "${svc:-}" ] || continue
-    # CONHECER o estado e estar RODANDO são perguntas diferentes: `exited` e
-    # `created` provam que o `ps` respondeu (então a lista vale), mas são
-    # justamente o serviço fora do ar que esta conferência existe para pegar.
+    # KNOWING the status and being RUNNING are different questions: `exited`
+    # and `created` prove that `ps` responded (so the list is valid), but
+    # they are precisely the off-air service that this check exists to pick up.
     case "$estado" in
       running|Up*)
         conhecidos=$((conhecidos + 1))
@@ -1426,21 +1426,21 @@ EOF
   printf '%s' "$fora"
 }
 
-# ── O proxy só é recriado com uma configuração que o Caddy aceitou (#2724) ──
+# ── The proxy is only recreated with a configuration that Caddy accepted (#2724) ──
 #
-# `caddy-sites/` é do operador. Um arquivo errado ali, um domínio dele que uma
-# versão nossa passou a usar, ou uma imagem nova do Caddy que recusa o que a
-# antiga aceitava: nos três casos o Caddy RECRIADO não sobe, e o CRM sai do ar
-# junto. O Caddy que já está rodando não sente nada, porque leu a configuração
-# ao subir. Então a atualização confere ANTES de recriar, num contêiner
-# descartável com a imagem já puxada, o Caddyfile desta versão e a pasta do
-# operador. Recusou: o proxy antigo fica no ar e a saída diz o motivo.
+# `caddy-sites/` is from the operator. A wrong file there, a domain of it that a
+# version of us started using, or a new Caddy image that refuses what the old one
+# accepted: in all three cases the RECREATED Caddy doesn't go up, and the CRM goes
+# offline with it. The Caddy that is already running doesn't feel anything, because
+# it read the configuration when climbing. Then the update checks BEFORE recreating,
+# in a disposable container with the image already pulled, the Caddyfile of this
+# version and the operator folder. Refused: the old proxy is down and the output says why.
 #
-# Falha fechada de propósito: se a conferência nem roda, o proxy também não é
-# recriado. Trocar um proxy que funciona por um que ninguém conferiu é a troca
-# que esta guarda existe para recusar. O `</dev/null` impede o `run` de comer
-# o stdin de quem roda o update.sh por pipe. O motivo fica em PROXY_RECUSA
-# (vazio = aprovado).
+# Failure closed on purpose: if the check doesn't even run, the
+# proxy isn't recreated either. Swapping a proxy that works for one
+# that no one has checked is the trade that this guard exists to
+# refuse. `</dev/null` prevents `run` from eating the stdin of anyone
+# running update.sh via pipe. The reason is PROXY_RECUSA (empty = approved).
 conferir_config_do_proxy() {
   local saida
   if saida="$(dc run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile </dev/null 2>&1)"; then
@@ -1451,11 +1451,11 @@ conferir_config_do_proxy() {
   return 1
 }
 
-# O `up -d` do parque. Com a configuração do proxy recusada, sobe todo serviço
-# menos o caddy: um `up -d` sem nome recria o Caddy quando a imagem dele muda,
-# e é justamente esse o caso em que a imagem nova recusa o arquivo do operador.
-# A lista vem do `config --services`, que só lista serviço de profile ativo
-# (nomear à mão ligaria profile desligado).
+# The `up -d` of the park. With the proxy configuration rejected, every
+# service except the caddy goes up: an unnamed `up -d` recreates the Caddy
+# when its image changes, and this is precisely the case in which the new image
+# rejects the operator's file. The list comes from `config --services`, which
+# only lists active profile services (naming them by hand would turn profile off).
 subir_o_parque() {
   [ -n "${PROXY_RECUSA:-}" ] || { dc up -d; return; }
   local servicos
@@ -1464,9 +1464,9 @@ subir_o_parque() {
   dc up -d $servicos
 }
 
-# Recria o Caddy, que lê o Caddyfile por bind mount de arquivo e por isso não
-# vê a versão nova sem ser recriado (ver o comentário no update.sh) — só se a
-# conferência aprovou.
+# Recreates Caddy, which reads the Caddyfile via bind mount file
+# and therefore does not see the new version without being
+# recreated (see the comment on update.sh) — only if the check approved it.
 recriar_o_proxy() {
   if [ -n "${PROXY_RECUSA:-}" ]; then
     c_ylw "⚠ The proxy was NOT recreated: the new configuration didn't pass Caddy's check."
@@ -1482,34 +1482,34 @@ recriar_o_proxy() {
     || c_ylw "⚠ I couldn't recreate the proxy — run: docker compose $(dc_files) up -d --force-recreate caddy"
 }
 
-# ── O rollback dos pins de versão (#1955, critério 4) ───────────────────────
+# ── The rollback of version pins (#1955, criterion 4) ───────────────────────
 #
-# `gravar_imagens` troca os OITO pins de versão do `.env` ANTES de baixar
-# qualquer coisa, e o `update.sh` exporta as quatro imagens por cima. Daí em
-# diante, TODO `docker compose up -d` usa o endereço da versão NOVA — inclusive
-# o da volta, o do gatilho de saída e o do `up -d` manual que o dono roda
-# depois. Se a nova imagem não existe (registro fora, publicação incompleta),
-# a "volta" deixa os serviços em `Created`: era o desfecho da issue.
+# `gravar_imagens` swaps `.env`'s EIGHT version pins BEFORE downloading anything,
+# and `update.sh` exports the four images on top. From then on, EVERY `docker
+# compose up -d` uses the address of the NEW version — including that of the
+# return, that of the exit trigger and that of the manual `up -d` that the owner
+# runs later. If the new image does not exist (registration out, publication
+# incomplete), "volta" leaves the services in `Created`: this was the outcome of the issue.
 #
-# O snapshot é a cópia fiel dos pins ANTES da troca; a restauração reescreve o
-# arquivo E reexporta as variáveis, porque o compose prefere o ambiente ao
-# `.env` — restaurar só o arquivo seria rollback no papel, com o ambiente ainda
-# apontando para a versão que falhou.
+# The snapshot is the faithful copy of the pins BEFORE the exchange;
+# restoring rewrites the file AND re-exports the variables, because compose
+# prefers the environment to `.env` — restoring just the file would be
+# rollback on paper, with the environment still pointing to the version that failed.
 CHAVES_DE_VERSAO="APP_IMAGE APP_PULL_POLICY WORKER_IMAGE WORKER_PULL_POLICY SCHEDULER_IMAGE SCHEDULER_PULL_POLICY VOICE_AGENT_IMAGE VOICE_AGENT_PULL_POLICY"
 SNAPSHOT_DE_VERSAO=".deskcomm-env-antes-do-update"
 
 armar_rollback_de_versao() {  # armar_rollback_de_versao <envfile>
   local envfile="${1:-}" snap tmp
   [ -f "$envfile" ] || return 0
-  # `${envfile%/*}` não corta nada num caminho sem barra (`.env` relativo, que
-  # é como o update.sh chama), e o snapshot caeria DENTRO de um arquivo.
+  # `${envfile%/*}` does not cut anything on a path without a bar (relative `.env`, which
+  # is what update.sh calls it), and the snapshot would fall INSIDE a file.
   case "$envfile" in
     */*) snap="${envfile%/*}/${SNAPSHOT_DE_VERSAO}" ;;
     *)   snap="./${SNAPSHOT_DE_VERSAO}" ;;
   esac
   tmp="${snap}.tmp.$$"
-  # Só as chaves que EXISTEM agora: uma chave ausente é omissão de uma
-  # instalação antiga, e a restauração tem de voltar a deixá-la ausente.
+  # Only the keys that EXIST now: a missing key is an omission from an
+  # old installation, and the restoration must leave it missing again.
   grep -E "^($(printf '%s' "$CHAVES_DE_VERSAO" | tr ' ' '|'))=" "$envfile" > "$tmp" 2>/dev/null || true
   mv "$tmp" "$snap" 2>/dev/null || return 0
   ROLLBACK_ENV_SNAPSHOT="$snap"
@@ -1517,15 +1517,15 @@ armar_rollback_de_versao() {  # armar_rollback_de_versao <envfile>
   return 0
 }
 
-# Desarma sem apagar o arquivo: ele é a prova do estado anterior, e a próxima
-# execução o sobrescreve. Chamado no único ponto em que a atualização PROVOU
-# ter terminado (app saudável e serviços de pé).
+# Disarms without erasing the file: it is proof of the previous state,
+# and the next execution overwrites it. Called at the only point where
+# the update PROVEN to have ended (healthy app and standing services).
 desarmar_rollback_de_versao() {
   ROLLBACK_ENV_SNAPSHOT=""
   return 0
 }
 
-restaurar_versao_anterior() {  # → 0 sempre (rollback que falha não mata a volta)
+restaurar_versao_anterior() {  # → 0 always (failed rollback does not kill the lap)
   [ -n "${ROLLBACK_ENV_SNAPSHOT:-}" ] || return 0
   [ -f "${ROLLBACK_ENV_SNAPSHOT:-}" ] || { ROLLBACK_ENV_SNAPSHOT=""; return 0; }
   local envfile="${ROLLBACK_ENV_ARQUIVO:-}" tmp k v re
@@ -1534,11 +1534,11 @@ restaurar_versao_anterior() {  # → 0 sempre (rollback que falha não mata a vo
   tmp="${envfile}.rollback.$$"
   grep -vE "$re" "$envfile" > "$tmp" 2>/dev/null || true
   cat "$ROLLBACK_ENV_SNAPSHOT" >> "$tmp" 2>/dev/null || true
-  # O modo do `.env` (600) sobrevive ao `mv`: trocar de inode sem herdá-lo
-  # deixaria os segredos legíveis por outro usuário da VPS.
+  # The `.env` (600) way survives `mv`: changing the inode without
+  # inheriting it would leave the secrets readable by another VPS user.
   chmod --reference="$envfile" "$tmp" 2>/dev/null || chmod 600 "$tmp" 2>/dev/null || true
   mv "$tmp" "$envfile" 2>/dev/null || return 0
-  # E as variáveis EXPORTADAS voltam junto — sem isto o rollback é só papel.
+  # And the EXPORTED variables return together — without this, the rollback is just paper.
   for k in $CHAVES_DE_VERSAO; do
     v="$(sed -n "s/^${k}=//p" "$envfile" 2>/dev/null | tail -1)"
     if [ -n "$v" ]; then
@@ -1552,83 +1552,83 @@ restaurar_versao_anterior() {  # → 0 sempre (rollback que falha não mata a vo
   return 0
 }
 
-# ── A vigília do app DEPOIS de uma atualização (#2757) ─────────────────────
+# ── The app vigil AFTER an update (#2757) ─────────────────────
 #
-# O buraco que isto fecha: o `update.sh` devolve os SERVIÇOS em qualquer
-# saída (o `trap restaurar_servicos`) e o `agent.sh` devolve a IMAGEM quando o
-# run termina com erro — mas os dois dependem de alguém CONSTATAR a falha
-# enquanto ela acontece. Quando o app cai DEPOIS disso, quem mais precisa de
-# saída é justamente o dono com o painel em 502: o botão de voltar não responde
-# porque está dentro do app que parou.
+# The hole this closes: `update.sh` returns SERVICES at any output
+# (`trap restaurar_servicos`) and `agent.sh` returns the IMAGE when the
+# run ends with an error — but both depend on someone FINDING the
+# failure while it happens. When the app crashes AFTER this, the person
+# who most needs to leave is precisely the owner with the panel in 502:
+# the back button does not respond because it is inside the app that stopped.
 #
-# O agente é a única peça que roda fora do app (cron de 5 min), então é ele
-# que fica de vigília. Duas marcas em disco, estado da VPS, ao lado do
-# `.update.log` de sempre:
+# The agent is the only part that runs outside the app
+# (cron of 5 min), so it is the one that keeps watch. Two
+# brands on disk, VPS status, alongside the usual `.update.log`:
 #
-#   .update-vigia            duas linhas: epoch UTC + a versão de onde se saiu;
-#   .update-vigia-falhas     quantos healthchecks seguidos falharam.
+#   .update-vigil two lines: epoch UTC + the version it came from;
+#   .update-vigila-falhas how many healthchecks in a row have failed.
 #
-# O que a vigília NÃO faz: decidir sozinha. Ela só existe enquanto a última
-# transição foi uma atualização (a marca nasce lá) e dentro da janela daqui
-# embaixo — uma queda dias depois não é mais "logo após a atualização", e
-# voltar a versão por conta própria nesse caso deixaria o dono sem saber por
-# que o sistema voltou atrás sozinho.
+# What wakefulness DOES NOT do: decide alone. It only exists while the
+# last transition was an update (the brand is born there) and within
+# the window here below — a drop days later is no longer "logo após a
+# atualização", and going back to the version on its own in this case
+# would leave the owner without knowing why the system went back on its own.
 VIGIA_ARQUIVO=".update-vigia"
 VIGIA_FALHAS_ARQUIVO=".update-vigia-falhas"
-# De qual versão a última atualização PARA FRENTE saiu. É o único alvo de volta
-# que o agente aceita do app: o alvo de um pedido de volta chega pela rota, e o
-# host não recua para onde a rota mandar. Voltar para outra versão anterior
-# continua possível, mas só pelo terminal (update.sh --to <versão> --force).
+# From which version the last FORWARD update came out. It is the only return target that
+# the agent accepts from the app: the target of a return request arrives via the route,
+# and the host does not retreat where the route tells it to. Going back to another previous
+# version is still possible, but only via the terminal (update.sh --to <version> --force).
 ORIGEM_DA_ATUALIZACAO_ARQUIVO=".update-de-onde-vim"
-# Janela de 2 horas = 24 ciclos de cron. Folgada de propósito: uma atualização
-# que derruba o app costuma derrubar na largada (primeiros requests, cron que
-# roda pela primeira vez na versão nova), e o rollback só devolve versão — o
-# banco continua no schema novo, que a versão anterior atende.
+# 2 hours window = 24 cron cycles. Loose on purpose: an update that crashes
+# the app usually crashes at launch (first requests, cron that runs for the
+# first time in the new version), and the rollback only returns the version —
+# the database continues in the new schema, which the previous version meets.
 VIGIA_JANELA_SEGUNDOS=$((2 * 60 * 60))
-# N — quantos healthchecks SEGUIDOS precisam falhar antes da volta.
+# N — how many healthchecks in a row need to fail before returning.
 #
-# Escolhido com os números do próprio kit, não no chute:
+# Selected from the kit's own measurements, not guesswork:
 #
-#   * 1 não basta: o cron roda de 5 em 5 minutos e o app REINICIA durante
-#     qualquer atualização (~30–90 s). Uma sonda perdida no reinício é o caso
-#     normal, não defeito — e rollback sobre atualização que deu certo é um
-#     estorno sem motivo.
-#   * 2 é a primeira falha que sobrevive a um intervalo inteiro de cron: ~10
-#     minutos de app fora do ar, medidos de ponta a ponta, e ainda dentro do
-#     que a própria issue chamou de "em até um ciclo do agente".
-#   * 3+ custaria +5 min de apagão real a cada degrau, e nada compra: a
-#     atualização acabou de provar o app saudável (o `wait_app_healthy` do
-#     update.sh), então falha que atravessa duas sondas 5 min separadas é a
-#     release, não um solavanco do Docker.
+#   * 1 is not enough: cron runs from 5 to 5 minutes and the app RESTARTS during
+#     any update (~30–90 s). A lost probe upon restart
+#     is the normal case, not a defect — and a rollback
+#     on a successful update is a chargeback for no reason.
+#   * 2 is the first failure that survives an entire cron interval: ~10
+#     minutes of the app being offline, measured from end to end, and
+#     still within what the issue itself called "em até um ciclo do agente".
+#   * 3+ would cost +5 min of real blackout at each step, and nothing buys: a
+#     update just proved the app healthy (the
+#     `wait_app_healthy` from update.sh), so failure that crosses
+#     two separate 5 min probes is the release, not a bump from Docker.
 VIGIA_FALHAS_SEGUIDAS=2
 
-# A marca que autoriza a volta automática. Chamada pelo `update.sh` no único
-# ponto em que a atualização já se comprometeu (preflight passou) — antes
-# disso nada foi tocado e não há o que desfazer.
+# The mark that authorizes automatic return. Called by `update.sh` at the
+# only point where the update has already committed (preflight has
+# passed) — before that nothing has been touched and there is nothing to undo.
 #
-# Só arma com nome de VERSÃO PUBLICADA: instalação fora de release não tem tag
-# para onde voltar, e `update.sh --to <sha>` tentaria puxar uma imagem com o
-# SHA no lugar da versão — o caminho que termina em "não consegui puxar".
-vigia_armar() {  # vigia_armar <versão que estava no ar antes desta atualização>
+# Only weapon with the name of PUBLISHED VERSION: installation outside of release
+# has no tag to return to, and `update.sh --to <sha>` would try to pull an image
+# with the SHA in place of the version — the path that ends in "não consegui puxar".
+vigia_armar() {  # vigia_armar <version that was live before this update>
   local de="${1:-}" arq tmp
   [[ "$de" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+ ]] || return 0
   arq="${PROJECT_DIR:?}/${VIGIA_ARQUIVO}"
   tmp="${arq}.tmp.$$"
   printf '%s\n%s\n' "$(date -u +%s)" "$de" > "$tmp" 2>/dev/null || return 0
   mv "$tmp" "$arq" 2>/dev/null || return 0
-  # Marca nova zera a contagem: as falhas da atualização ANTERIOR não podem
-  # entrar na conta desta.
+  # New brand resets the count: failures from the
+  # PREVIOUS update cannot be added to this account.
   vigia_zerar
   return 0
 }
 
-# A marca lida. Ecoa a versão para a qual ainda dá para voltar, ou VAZIO.
+# The brand reads. Echoes the version you can still return to, or EMPTY.
 #
-# Marca velha (fora da janela) é APAGADA aqui, e não só ignorada: uma marca
-# que sobrevivesse viraria rollback de madrugada sobre uma queda que ninguém
-# relaciona com a atualização de semanas atrás. Quem define a validade é esta
-# função, para todo chamador valer a MESMA janela.
-vigia_ler() {  # ecoa <versão> | vazio
+# Old brand (outside the window) is DELETED here, and not just ignored: a
+# brand that survived would become a rollback in the early hours of the
+# morning on a drop that no one relates to the update from weeks ago. This
+# function defines the validity, so that every caller has the SAME window.
+vigia_ler() {  # ecoa <version> | empty
   local arq="${PROJECT_DIR:?}/${VIGIA_ARQUIVO}" epoch de agora
   [ -f "$arq" ] || return 0
   epoch="$(sed -n '1p' "$arq" 2>/dev/null || true)"
@@ -1643,10 +1643,10 @@ vigia_ler() {  # ecoa <versão> | vazio
   printf '%s' "$de"
 }
 
-# Uma falha a mais. Ecoa o total de falhas SEGUIDAS registrado até agora.
-# `|| true` em tudo: isto roda no caminho de um app fora do ar, em que o disco
-# cheio é justamente uma das causas — a vigência não pode morrer por não
-# conseguir anotar que o app morreu.
+# One more failure. Echoes the total number of FOLLOW failures recorded so far.
+# `|| true` at all: this runs in the way of an app being down, where the disk
+# full is precisely one of the causes — the validity cannot
+# die due to not being able to note that the app has died.
 vigia_falhou() {  # ecoa <contador>
   local arq="${PROJECT_DIR:?}/${VIGIA_FALHAS_ARQUIVO}" n
   n="$(cat "$arq" 2>/dev/null || true)"
@@ -1656,70 +1656,70 @@ vigia_falhou() {  # ecoa <contador>
   printf '%s' "$n"
 }
 
-# O app respondeu: a contagem recomeça. A marca continua de pé — a janela de
-# validade é quem encerra a vigília, não um healthcheck bom isolado.
+# The app responded: the count starts again. The brand continues to stand —
+# the validity window is what ends the vigil, not an isolated good healthcheck.
 vigia_zerar() {
   rm -f "${PROJECT_DIR:?}/${VIGIA_FALHAS_ARQUIVO}" 2>/dev/null || true
   return 0
 }
 
-# Fim da vigília (marca + contador), por qualquer motivo.
+# End of vigil (mark + counter), for any reason.
 vigia_encerrar() {
   rm -f "${PROJECT_DIR:?}/${VIGIA_ARQUIVO}" "${PROJECT_DIR:?}/${VIGIA_FALHAS_ARQUIVO}" 2>/dev/null || true
   return 0
 }
 
-# O app está no ar no caminho que o DONO usa?
+# Is the app live in the path that the OWNER uses?
 #
-# É a mesma rota que o `healthcheck.sh` mostra ( `/api/v1/health`), batida
-# pelo endereço público — e o caminho público entra de propósito: o defeito
-# que a volta automática existe para encerrar é o 502 que o dono vê no
-# navegador, e ele é do app OU do proxy na frente dele; os dois são "o sistema
-# está fora". `--max-time` fecha o outro buraco medido (#1955): um `docker`
-# travado no resolver segurava o diagnóstico para sempre, e um agente preso
-# não vigia nada.
+# It is the same route that `healthcheck.sh` shows (`/api/v1/health`),
+# beaten by the public address — and the public path is included on
+# purpose: the defect that the automatic return exists to close is the 502
+# that the owner sees in the browser, and it is from the app OR the proxy
+# in front of it; they are both "o sistema está fora". `--max-time` closes
+# the other measured hole (#1955): a `docker` stuck in the resolver would
+# hold the diagnosis forever, and a trapped agent doesn't monitor anything.
 #
-# ─── Quem decide é o CORPO, não o código HTTP (#2757) ────────────────────────
-# A rota responde **503** sempre que um dos serviços que ela vigia está `down`
-# (WAHA, Redis, Supabase) — é o diagnóstico dela, não sinal de que o site caiu.
-# Com `curl -f` esse 503 contava como falha, e uma queda do WhatsApp de ~10
-# minutos depois de uma atualização que deu certo fazia o sistema voltar de
-# versão: backup, migration e ~2 min fora do ar para consertar nada. Pior: a
-# mensagem que o mantenedor mediu é que `curl -f` também reprova qualquer
-# 5xx/4xx — e o 503 do PROXY (Traefik sem rota) e o 404 `page not found` dele
-# têm significados opostos ao 503 da rota com o mesmo código.
+# ─── The BODY decides, not the HTTP code (#2757) ────────────────────────
+# The route responds **503** whenever one of the services it monitors is
+# `down` (WAHA, Redis, Supabase) — it is its diagnosis, not a sign that the
+# site is down. With `curl -f` this 503 counted as a failure, and a drop in
+# WhatsApp of ~10 minutes after a successful update made the system revert
+# back to version: backup, migration and ~2 min down to fix anything. Worse:
+# the message that the maintainer measured is that `curl -f` also disapproves
+# any 5xx/4xx — and the 503 of the PROXY (Traefik without a route) and its 404
+# `page not found` have opposite meanings to the 503 of the route with the same code.
 #
-# Então: **no ar** = a resposta veio do próprio sistema, o que se reconhece
-# pela forma que só ele produz — o JSON `{"data":{"status":"healthy|degraded|
-# unhealthy","version":...}}`. Vale para qualquer código HTTP (200, 503).
-# **Fora** = conexão recusada, tempo esgotado, ou resposta que não tem esse
-# JSON: 502/504 do proxy, `404 page not found` do Traefik, 503 do proxy.
-# Sem `jq`, que pode não existir na VPS: são duas buscas de texto ancoradas na
-# chave, e `status` só casa com o vocabulário da rota (`ok`/`down` dos checks
-# não casam) — um HTML de proxy não tem nenhuma das duas.
+# So: **in the air** = the response came from the system itself, which is
+# recognized by the form that only it produces — the JSON
+# `{"data":{"status":"healthy|degraded| unhealthy","version":...}}`. Valid for
+# any HTTP code (200, 503). **Out** = connection refused, timeout, or response
+# that does not have this JSON: 502/504 from proxy, `404 page not found` from
+# Traefik, 503 from proxy. Without `jq`, which may not exist in the VPS: there are
+# two text searches anchored in the key, and `status` only matches the route
+# vocabulary (`ok`/`down` of the checks do not match) — a proxy HTML has neither of them.
 app_esta_no_ar() {
   local url="${NEXT_PUBLIC_APP_URL:-}" corpo
   [ -n "$url" ] || return 1
-  # Sem `-f` de propósito: ele converteria o 503 da própria rota em falha, que
-  # é exatamente o defeito acima. O `--max-time` segue sendo o prazo.
+  # Without `-f` on purpose: it would convert the route's own 503 into
+  # failure, which is exactly the defect above. `--max-time` remains the deadline.
   corpo="$(curl -sS --max-time 20 "${url%/}/api/v1/health" 2>/dev/null)" || return 1
   printf '%s' "$corpo" \
     | grep -Eq '"status"[[:space:]]*:[[:space:]]*"(healthy|degraded|unhealthy)"' || return 1
   printf '%s' "$corpo" | grep -Eq '"version"[[:space:]]*:'
 }
 
-# ── O diagnóstico que TODO run deixa para trás (#1955, critério 5) ──────────
+# ── The diagnosis that EVERY run leaves behind (#1955, criterion 5) ──────────
 #
-# Escrito por um gatilho no TOPO do update.sh (cobre os caminhos que morrem
-# antes do banco) e por `restaurar_servicos` daí para baixo — os dois escrevem
-# no MESMO arquivo. Sem ele, a única evidência de um update que morreu era a
-# cauda do log que o agente guarda, e o apagão de resolver descrito na issue
-# não deixava rastro nenhum de POR QUÊ.
+# Written by a trigger at the TOP of update.sh (covers the paths that
+# die before the database) and by `restaurar_servicos` from there down
+# — they both write to the SAME file. Without it, the only evidence of
+# an update that died was the tail of the log that the agent keeps,
+# and the resolve blackout described in the issue left no trace of WHY.
 #
-# Silencioso de propósito: sai no arquivo, nunca na stdout (um "✓" a mais na
-# tela de quem está operando é ruído, e ruído ensina a ignorar a saída).
-# Tudo com `|| true` — este código roda dentro de gatilho de saída, onde
-# falhar é pior do que não dizer.
+# Silent on purpose: it outputs to the file, never to stdout (an extra "✓" on the
+# screen of whoever is operating is noise, and noise teaches you to ignore the output).
+# All with `|| true` — this code runs inside the output trigger, where
+# failing is worse than not saying it.
 diagnostico_de_atualizacao() {
   local rc="${1:-$?}" arq="${DIAGNOSTICO_ARQUIVO:-}" status
   [ -n "$arq" ] || return 0
@@ -1741,24 +1741,24 @@ diagnostico_de_atualizacao() {
     printf 'rollback:   %s\n' "${UPDATE_ROLLBACK:-not needed (the update stopped before switching versions)}"
     printf 'containers:\n'
     # shellcheck disable=SC2046
-    # Com prazo: este bloco roda no gatilho de SAÍDA, inclusive quando o
-    # preflight recusou porque o Docker não respondeu — sem prazo, o `ps`
-    # travaria ali e a atualização nunca terminaria.
+    # With deadline: this block runs on the EXIT trigger, even when
+    # the preflight refused because Docker didn't respond — without a
+    # deadline, `ps` would hang there and the update would never finish.
     com_prazo 30 docker compose $(dc_files) ps -a 2>/dev/null || printf '  (o Docker não respondeu em 30s)\n'
     printf '\n'
   } >> "$arq" 2>/dev/null || true
   return 0
 }
 
-# ── A rede externa por onde o proxy de fora alcança o app ────────────────────
-# O nome que o docker compose dá ao projeto quando ninguém passa -p: basename do
-# diretório, minúsculo, só [a-z0-9_-] — E com os `_`/`-` do INÍCIO aparados
-# (NormalizeProjectName faz TrimLeft). Sem essa aparada, uma pasta como
-# `/root/_deskcomm` faz o kit calcular `_deskcomm` enquanto os contêineres
-# carregam `deskcomm`: a instalação deixa de se reconhecer e passa a se tratar
-# como intrusa. Medido contra o docker compose v2.38.2 em `_deskcomm`,
-# `-deskcomm`, `_-_crm` e `_123` — todos divergiam.
-nome_do_projeto_compose() {  # nome_do_projeto_compose <diretório>
+# ── The external network through which the outside proxy reaches the app ────────────────────
+# The name that docker compose gives to the project when no one passes -p:
+# basename of the directory, lowercase, just [a-z0-9_-] — And with the
+# `_`/`-` of the START trimmed (NormalizeProjectName makes TrimLeft). Without
+# this trim, a folder like `/root/_deskcomm` makes the kit calculate
+# `_deskcomm` while the containers load `deskcomm`: the installation stops
+# recognizing itself and starts treating itself as an intruder. Measured against
+# docker compose v2.38.2 on `_deskcomm`, `-deskcomm`, `_-_crm`, and `_123` — all diverged.
+nome_do_projeto_compose() {  # nome_do_projeto_compose <directory>
   local n
   n="$(basename "$1" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')"
   printf '%s' "${n#"${n%%[!_-]*}"}"
@@ -1768,45 +1768,45 @@ nome_do_projeto_atual() {
   printf '%s' "${COMPOSE_PROJECT_NAME:-$(nome_do_projeto_compose "${PROJECT_DIR:-$PWD}")}"
 }
 
-# ── Quem é o DONO deste projeto Docker ───────────────────────────────────────
+# ── Who is the OWNER of this project Docker ───────────────────────────────────────
 #
-# Duas cópias do repo na mesma VPS — o clone de produção e um de teste ao lado —
-# recebem o MESMO nome de projeto compose: o docker o deriva do basename do
-# diretório, e `/root/DeskcommCRM` e `/root/apagar6/DeskcommCRM` dão os dois
-# `deskcommcrm`. Os contêineres são UM conjunto só; os `.env` são dois. Cada
-# `up -d` recria o parque com as credenciais da SUA árvore, e a outra fica
-# falando com um transporte que não a reconhece mais.
+# Two copies of the repo on the same VPS — the production clone and a test
+# one next to it — are given the SAME compose project name: the docker
+# derives from the basename of the directory, and `/root/DeskcommCRM` and
+# `/root/apagar6/DeskcommCRM` both give `deskcommcrm`. The containers are ONE
+# set; `.env` are two. Each `up -d` recreates the park with THEIR tree's
+# credentials, and the other is left talking to a transport that no longer recognizes it.
 #
-# Não é hipótese. Numa VPS real o clone de teste recriou o contêiner do WhatsApp
-# com a chave dele às 13:30; o app foi recriado da árvore de produção às 14:47,
-# com outra chave; e por TRÊS DIAS toda chamada ao WAHA respondeu 401 — nenhum
-# número conectava, nenhuma mensagem entrava, e o painel só dizia "não foi
-# possível verificar a conexão".
+# It's not a hypothesis. On a real VPS, the test clone recreated the
+# WhatsApp container with its key at 13:30; the app was recreated from
+# the production tree at 14:47, with another key; and for THREE DAYS
+# every call to WAHA answered 401 — no number connected, no message
+# came in, and the panel only said "não foi possível verificar a conexão".
 #
-# O `flock` do agent.sh não protege disso: ele é por DIRETÓRIO, então as duas
-# árvores pegam locks diferentes enquanto disputam os mesmos contêineres. A
-# trava tem de ser pelo que elas de fato compartilham — o projeto Docker.
+# agent.sh's `flock` does not protect against this: it is per DIRECTORY, so
+# the two trees take different locks while competing for the same containers.
+# The lock has to be because of what they actually share — the Docker project.
 #
-# O sinal é o próprio Docker: todo contêiner criado pelo compose carrega o label
-# `com.docker.compose.project.working_dir` com a árvore que o criou.
-donos_do_projeto_em_execucao() {  # → um diretório por linha, sem repetir
+# The signal is Docker itself: every container created by compose carries the
+# label `com.docker.compose.project.working_dir` with the tree that created it.
+donos_do_projeto_em_execucao() {  # → one directory per line, without repeating
   docker ps -a \
     --filter "label=com.docker.compose.project=$(nome_do_projeto_atual)" \
     --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null \
     | grep -v '^$' | sort -u
 }
 
-# Imprime as árvores ALHEIAS que ainda são instalações VIVAS; sai 0 quando existe
-# ao menos uma. Sem contêiner no ar não há dono, e uma instalação nova assume
-# legitimamente — por isso o silêncio aqui é "pode seguir", não "não sei".
+# Print OTHERS’ trees that are still LIVING installations; 0 comes out when there is at
+# least one. Without a container in the air there is no owner, and a new installation
+# legitimately takes over — which is why the silence here is "pode seguir", not "não sei".
 #
-# "Viva" é o filtro que impede este guarda de nascer vermelho em quem não fez
-# nada de errado: quem MOVEU a instalação de pasta deixa contêineres apontando
-# para um caminho que não existe mais. Esse não é um rival disputando o parque —
-# é o endereço antigo desta mesma instalação, e recusar ali travaria as
-# atualizações para sempre, num log que ninguém lê. Só conta como rival a árvore
-# que ainda está no disco COM um compose: aquela de onde um segundo cron
-# realmente consegue rodar `up -d`.
+# "Viva" is the filter that prevents this guard from appearing red on
+# those who did nothing wrong: whoever MOVED the folder installation
+# leaves containers pointing to a path that no longer exists. This is
+# not a rival competing for the park — it is the old address of this same
+# facility, and refusing there would stop updates forever, in a log that
+# no one reads. Only the tree that is still on disk WITH a compose counts
+# as a rival: the one from which a second cron can actually run `up -d`.
 projeto_pertence_a_outra_arvore() {
   local dir vivas=""
   while IFS= read -r dir; do
@@ -1821,17 +1821,17 @@ EOF
   printf '%s' "$vivas"
 }
 
-# O guarda que o agent.sh e o update.sh chamam antes de tocar em contêiner.
+# The guard that agent.sh and update.sh call before touching a container.
 #
-# Falha FECHADA na ação (não mexe em parque alheio) e ABERTA na informação: diz
-# qual árvore é a dona e como assumir de propósito. Parar calado deixaria o dono
-# da VPS achando que o agente atualiza, quando ele desiste a cada 5 minutos.
+# Fault CLOSED in the action (does not touch someone else's park) and OPEN in the
+# information: it says which tree is the owner and how to take over on purpose. Stopping
+# silently would leave the VPS owner thinking that the agent updates, when he gives up every 5 minutes.
 #
-# `DESKCOMM_ASSUMIR_PROJETO=1` é a saída para o caso legítimo — a instalação
-# mudou de pasta e os contêineres ainda apontam para a antiga. É explícita de
-# propósito: assumir por engano é justamente o defeito que esta função existe
-# para impedir.
-recusar_projeto_de_outra_arvore() {  # recusar_projeto_de_outra_arvore <como reportar>
+# `DESKCOMM_ASSUMIR_PROJETO=1` is the way out for the legitimate
+# case — the installation changed folders and the containers still
+# point to the old one. It is explicit on purpose: assuming by
+# mistake is precisely the defect that this function exists to prevent.
+recusar_projeto_de_outra_arvore() {  # recusar_projeto_de_outra_arvore <how to report>
   local alheias reportar="${1:-}"
   alheias="$(projeto_pertence_a_outra_arvore)" || return 0
   [ "${DESKCOMM_ASSUMIR_PROJETO:-}" != "1" ] || return 0
@@ -1846,22 +1846,22 @@ recusar_projeto_de_outra_arvore() {  # recusar_projeto_de_outra_arvore <como rep
   return 1
 }
 
-# A bridge que ESTE projeto reserva para o proxy externo. Um `basename` cru
-# diverge numa pasta com maiúscula, ponto ou underscore inicial — e aí o kit
-# cria uma rede e o compose procura outra.
+# The bridge that THIS project reserves for the external proxy. A raw
+# `basename` diverges into a folder with a capital letter, period or initial
+# underscore — and then the kit creates a network and compose looks for another.
 rede_reservada_do_proxy() { printf '%s_proxy' "$(nome_do_projeto_atual)"; }
 
-# O compose declara TRAEFIK_NETWORK como rede EXTERNA, e rede externa que não
-# existe é recusada ANTES de o compose criar qualquer coisa — medido com o
-# compose v2.38.2: `up -d` morre em "network X declared as external, but could
-# not be found", sem dizer de onde saiu o nome. Descobrir isso aqui, com o nome na
-# mão, é dezenas de minutos de diferença para quem está instalando. Valor escrito
-# à mão no .env passa pelo mesmo crivo: erra tão fácil quanto a detecção.
+# compose declares TRAEFIK_NETWORK as EXTERNAL network, and external network that
+# doesn't exist is rejected BEFORE compose creates anything — measured with compose
+# v2.38.2: `up -d` dies in "network X declared as external, but could not be found",
+# without saying where the name came from. Discovering this here, with the name in
+# hand, is a difference of tens of minutes for whoever is installing it. Handwritten
+# value in .env goes through the same screening: mistakes are as easy as detection.
 #
-# A rede que o instalador reserva para si é o caso em que não existir é NORMAL —
-# instalação nova, ou alguém que rodou `docker network prune`. Aí a resposta é
-# criar, não morrer: o nome é nosso e sabemos a forma dele.
-# Ecoa: ok | criar | inexistente | driver_errado
+# The network that the installer reserves for itself is the case where it
+# does not exist is NORMAL — new installation, or someone who ran `docker
+# network prune`. Then the answer is to create, not die: the name is ours
+# and we know its shape. Echoes: ok | create | non-existent | driver_errado
 veredito_rede_do_proxy() {  # veredito_rede_do_proxy <driver encontrado> <rede> <bridge do projeto> [attachable]
   local drv="${1:-}" rede="${2:-}" nossa="${3:-}"
   if [ -z "$drv" ]; then
@@ -1869,27 +1869,27 @@ veredito_rede_do_proxy() {  # veredito_rede_do_proxy <driver encontrado> <rede> 
     printf 'inexistente'; return 0
   fi
   [ "$drv" = bridge ] && { printf 'ok'; return 0; }
-  # $4 = "true" quando a rede é uma overlay attachable (Swarm). Contêiner de
-  # compose comum entra numa dessas, então ela serve tão bem quanto uma bridge.
-  # Sem o attachable a recusa continua: ali o `up` morreria em
-  # "could not attach to network".
+  # $4 = "true" when the network is an attachable overlay (Swarm). Container of
+  # common compose goes into one of these, so it serves as well
+  # as a bridge. Without the attachable the refusal continues:
+  # there the `up` would die in "could not attach to network".
   [ "$drv" = overlay ] && [ "${4:-}" = true ] && { printf 'ok'; return 0; }
   printf 'driver_errado'
 }
 
-# Aplica o veredito acima: confere no Docker, cria a nossa quando falta, morre
-# explicando quando é de outro. Mora aqui — e não no install.sh — porque o
-# `dc up -d` do update.sh corre exatamente o mesmo risco: a bridge é um artefato
-# como qualquer outro e some num `docker network prune`, ou no `down -v` que o
-# próprio kit ensina como caminho de recomeço. Sem esta checagem a atualização
-# morre com a mesma mensagem opaca do compose, e pior: o agent.sh roda o
-# update.sh sozinho a cada 5 minutos, então ninguém está olhando a tela.
-# Define TRAEFIK_NETWORK quando ela vem vazia — de propósito, é o mesmo default
-# que o instalador grava no .env.
+# Apply the verdict above: check Docker, create our own when it's missing,
+# die explaining when it belongs to someone else. It lives here — and not
+# at install.sh — because update.sh's `dc up -d` runs exactly the same
+# risk: the bridge is an artifact like any other and disappears in a `docker
+# network prune`, or in the `down -v` that the kit itself teaches as a way
+# to start over. Without this check, the update dies with the same opaque
+# compose message, and worse: agent.sh runs update.sh alone every 5 minutes,
+# so no one is looking at the screen. Defines TRAEFIK_NETWORK when it is empty
+# — on purpose, it is the same default that the installer writes in the .env.
 garantir_rede_do_proxy() {
-  # NPM nunca é criado por nós: a rede é sempre do stack do Proxy Manager (ou de
-  # quem hospeda), então não há "nossa" bridge para oferecer — só checar e, se
-  # sumiu (prune, down -v), morrer explicando em vez do opaco erro do compose.
+  # NPM is never created by us: the network is always from the Proxy Manager stack (or
+  # whoever hosts it), so there is no "nossa" bridge to offer — just check and, if it
+  # disappears (prune, down -v), die explaining it instead of the opaque compose error.
   if [ "${REVERSE_PROXY:-caddy}" = "npm" ]; then
     local rede
     rede="${PROXY_NETWORK_NAME:-proxy_network}"
@@ -1899,9 +1899,9 @@ Rode 'docker network ls', identifique a rede do seu NPM (Settings > a que o
 contêiner dele já está conectado) e ponha PROXY_NETWORK_NAME=<nome> no .env
 antes de tentar de novo." "$rede")"
   fi
-  # cloudflared cai fora aqui de propósito: ele NÃO usa rede externa — sobe na
-  # rede interna do próprio compose e fala com o app por ela. Não há bridge a
-  # conferir nem a criar.
+  # cloudflared fails here on purpose: it DOES NOT use an external
+  # network — it goes up to compose's own internal network and
+  # talks to the app through it. There is no bridge to check or create.
   [ "${REVERSE_PROXY:-caddy}" = "traefik" ] || return 0
   local nossa drv erro
   nossa="$(rede_reservada_do_proxy)"
@@ -1912,10 +1912,10 @@ antes de tentar de novo." "$rede")"
   case "$(veredito_rede_do_proxy "$drv" "$TRAEFIK_NETWORK" "$nossa" "$att")" in
   ok) : ;;
   criar)
-    # O motivo vai junto porque aqui NÃO se sabe qual é: o comando está certo, e
-    # quem recusou foi o Docker (falta de faixa de IP livre numa VPS com muitas
-    # stacks é um caso conhecido). Sem repassar a resposta dele, a mensagem
-    # mandaria repetir à mão o comando que acabou de falhar.
+    # Include the reason because it is UNKNOWN here: the command is
+    # correct, and Docker rejected it (a VPS with many stacks running out of
+    # free IP ranges is a known case). Without forwarding Docker's
+    # response, the message would tell users to repeat the command that just failed.
     if ! erro="$(docker network create "$TRAEFIK_NETWORK" 2>&1 >/dev/null)"; then
       die "$(t "Não consegui criar a rede Docker '{1}'. O Docker respondeu:
   {2}" "$TRAEFIK_NETWORK" "$erro")"
@@ -1928,10 +1928,10 @@ Rode 'docker network ls', identifique a rede do seu Traefik e ponha
 TRAEFIK_NETWORK=<nome> no .env antes de tentar de novo." "$TRAEFIK_NETWORK")"
     ;;
   driver_errado)
-    # Mandar quem está em modo host "procurar a rede do seu Traefik" é mandar
-    # procurar o que não existe: em modo host ele não está em rede nenhuma do
-    # Docker. Para esse caso a saída é apagar a linha e deixar o kit decidir —
-    # ele cria a bridge do projeto sozinho.
+    # Telling someone who is in host mode "procurar a rede do seu Traefik" is
+    # telling them to look for something that doesn't exist: in host mode they
+    # are not on any Docker network. In this case, the solution is to delete
+    # the line and let the kit decide — it creates the project bridge on its own.
     die "$(t "A rede '{1}' tem driver '{2}', e o app precisa
 de uma bridge para o Traefik alcançar o contêiner. Se o seu Traefik roda em modo
 host (é o caso quando 'docker ps' não mostra porta publicada nele), APAGUE a linha
@@ -1943,12 +1943,12 @@ sem isso um contêiner de compose comum não consegue entrar nela." "$TRAEFIK_NE
   esac
 }
 
-# Cor só quando há terminal de verdade — mesma regra do install.sh (se mexer
-# numa, mexa na outra). Aqui isso vale dobrado: o update.sh, que herda estas
-# funções, é rodado pelo agent.sh com a saída redirecionada para arquivo
-# (`> "$LOG"`) a cada 5 minutos, para sempre, em toda instalação. Era daí que
-# vinha o escape ANSI que o esc() do agent.sh precisa varrer byte a byte antes
-# de mandar o log no heartbeat; não emitir na origem é a correção de causa.
+# Color only when there is a real terminal — same rule as install.sh (if you
+# move one, move the other). This goes double here: update.sh, which
+# inherits these functions, is run by agent.sh with the output redirected to a file
+# (`> "$LOG"`) every 5 minutes, forever, throughout the installation. That was where
+# came the ANSI escape that agent.sh's esc() needs to scan byte by byte before
+# sending the log to the heartbeat; not emitting at origin is the correction of the cause.
 if   [ -n "${NO_COLOR:-}" ];    then COLOR=0
 elif [ -n "${FORCE_COLOR:-}" ]; then COLOR=1
 elif [ -t 1 ];                  then COLOR=1
@@ -1962,38 +1962,38 @@ c_dim() { paint 2  "$*"; }
 die()   { c_red "✖ $*"; exit 1; }
 step()  { printf '\n'; paint 1 "▶ $*"; UPDATE_ETAPA="$*"; }
 
-# Gêmea da de install.sh (se mexer numa, mexa na outra) — ver o comentário lá
-# para o defeito que ela fecha. Coberta por test-validators.sh.
+# Twin to install.sh (if you move one, move the other) — see the
+# comment there for the defect that it closes. Covered by test-validators.sh.
 resposta_sim() {
   local r
   r="$(printf '%s' "${1:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
   case "$r" in s|sim|si|sí|sÍ|y|yes) return 0;; *) return 1;; esac
 }
 
-# Saúde do app pela rota que ele responde de verdade, não pela porta. A porta
-# 3000 aceita conexão assim que o Node sobe — ANTES de o app saber se alcança
-# banco, Redis e WhatsApp. Era exatamente a diferença entre o install.sh, que
-# testava a porta e imprimia "Instalação concluída!" mesmo sem resposta, e o
-# update.sh, que só declara sucesso com "status":"ok". Um critério, um lugar.
-# Devolve DUAS linhas: o status GERAL na primeira, o corpo inteiro na segunda.
+# Health of the app by the route it actually responds to, not by the door. Port 3000
+# accepts connection as soon as the Node goes up — BEFORE the app knows if it reaches
+# database, Redis and WhatsApp. It was exactly the difference between install.sh,
+# which tested the port and printed "Instalação concluída!" even without a response,
+# and update.sh, which only declared success with "status":"ok". One criteria, one
+# place. Returns TWO lines: the GENERAL status in the first, the entire body in the second.
 #
-# A separação existe porque procurar '"status":"ok"' no JSON cru é errado, e
-# erra em silêncio: `ok` é o vocabulário dos CHECKS individuais
-# (ok|degraded|down), enquanto o status geral usa outro (healthy|degraded|
-# unhealthy). Medido contra o app real: um `grep '"status":"ok"'` casa com o
-# `checks.redis`, então um app com o BANCO FORA — status geral "unhealthy" —
-# passava como saudável, desde que qualquer outro check estivesse de pé. Quem
-# decide é o app, no Node que já está sendo invocado; o shell não repete a
-# regra dele.
-# app_health_probe [prazo_s] — `0`/ausente = sem prazo, como sempre foi.
+# The separation exists because looking for '"status":"ok"' in raw
+# JSON is wrong, and errs in silence: `ok` is the vocabulary of the
+# individual CHECKS (ok|degraded|down), while the general status uses
+# another (healthy|degraded|unhealthy). Measured against the real app:
+# a `grep '"status":"ok"'` matches a `checks.redis`, so an app with
+# the database OUT — general status "unhealthy" — passes as healthy,
+# as long as any other check is in place. The app decides, on the Node
+# that is already being invoked; the shell does not repeat its rule.
+# app_health_probe [prazo_s] — `0`/absent = no deadline, as it always was.
 #
-# O prazo existe porque `docker exec` trava pelo mesmo motivo do `docker ps`
-# (#1955: resolver do Docker saturado) e era o segundo ponto em que o
-# healthcheck ficava sem resposta. `timeout` só executa BINÁRIOS e `dc()` é
-# função de shell, então o caminho COM prazo sai como
-# `docker compose $(dc_files) exec` — o idioma que o resto deste arquivo já usa
-# (:1407, :1744) e que carrega o mesmo conjunto de overlays, coberto pelo
-# test-validators.sh. Quem não pede prazo continua passando por `dc()`.
+# The deadline exists because `docker exec` crashes for the same reason as
+# `docker ps` (#1955: resolving Docker saturated) and it was the second
+# point in which healthcheck was unresponsive. `timeout` only runs BINARIES
+# and `dc()` is a shell function, so the term COM path comes out as `docker
+# compose $(dc_files) exec` — the language that the rest of this file already
+# uses (:1407, :1744) and which carries the same set of overlays, covered by
+# test-validators.sh. Those who don't ask for a deadline continue to go through `dc()`.
 app_health_probe() {
   local prazo="${1:-0}" sonda
   sonda="fetch('http://127.0.0.1:3000/api/v1/health').then(r=>r.json()).then(j=>{console.log((j&&j.data&&j.data.status)||'sem_status');console.log(JSON.stringify(j))}).catch(()=>process.exit(1))"
@@ -2004,26 +2004,26 @@ app_health_probe() {
   fi
 }
 
-# relatar_saude_do_app <saída de app_health_probe> — imprime o veredito e devolve
-# 0 SÓ quando o status GERAL é `healthy`. Qualquer outra coisa reprova.
+# relatar_saude_do_app <output from app_health_probe> — prints the verdict
+# and returns 0 ONLY when the GENERAL status is `healthy`. Anything else fails.
 #
-# É o irmão rigoroso do wait_app_healthy, e a diferença é de propósito: lá
-# `degraded` passa porque, durante a instalação, ele costuma dizer "serviço
-# OPCIONAL ainda não configurado" e recusar reprovaria um CRM de pé. Aqui quem
-# lê é o dono — e um cron: "saudável" é uma AFIRMAÇÃO, e `degraded` quer dizer
-# que alguma coisa do produto não está funcionando (WhatsApp fora, por
-# exemplo). Dizer "✓ app saudável" nesses estados era o defeito do #4087: o
-# healthcheck procurava o `ok` dos CHECKS no JSON cru e aprovava um app com o
-# BANCO FORA, porque `checks.redis.status` também é `ok`.
+# Stricter than wait_app_healthy, deliberately: that check accepts
+# `degraded` during installation because it usually means "serviço
+# OPCIONAL ainda não configurado"; rejecting it would fail a running
+# CRM. Here the reader is the owner — or a cron: "saudável" is a CLAIM,
+# and `degraded` means some product component is not working (WhatsApp
+# down, for example). Reporting "✓ app saudável" in that state was #4087's
+# defect: healthcheck searched raw JSON for the CHECKS' `ok` and accepted
+# an app with the DATABASE DOWN, because `checks.redis.status` is also `ok`.
 #
-# Falha FECHADA: corpo vazio, JSON inválido (HTML de proxy, por exemplo) ou
-# status fora do vocabulário (`sem_status`) reprovam. Um healthcheck que aprova
-# o que não entendeu é pior do que um que grita.
+# CLOSED failure: empty body, invalid JSON (proxy HTML, for example)
+# or out-of-vocabulary status (`sem_status`) fail. A health check
+# that approves what it doesn't understand is worse than one that shouts.
 relatar_saude_do_app() {
   local saida="${1:-}" status corpo
-  # Sem pipe para `head`/`tail`: com `set -o pipefail`, o SIGPIPE do printf num
-  # corpo grande derrubaria o script (mesma família do pipe que matou o
-  # supabase-provision.sh). Expansão de parâmetro não abre processo nenhum.
+  # No pipe for `head`/`tail`: with `set -o pipefail`, printf's SIGPIPE in a
+  # large body would kill the script (same family as the pipe that killed the
+  # supabase-provision.sh). Parameter expansion does not open any process.
   case "$saida" in
     *$'\n'*) status="${saida%%$'\n'*}"; corpo="${saida#*$'\n'}" ;;
     *)       status="$saida";            corpo='' ;;
@@ -2050,13 +2050,13 @@ relatar_saude_do_app() {
   esac
 }
 
-# wait_app_healthy [tentativas] [intervalo_s] — 0 quando o app se declara
-# `healthy` ou `degraded`, 1 caso contrário. `degraded` entra de propósito:
-# significa que algum serviço OPCIONAL ainda não foi configurado (o check
-# devolve degraded/not_configured), e recusar a instalação por isso reprovaria
-# um CRM que está de pé e atendendo. `unhealthy` é outra história — quer dizer
-# check DOWN, e aí o app não serve. Ecoa o corpo lido, para quem chama poder
-# mostrar o motivo em vez de só dizer que não deu.
+# wait_app_healthy [attempts] [intervalo_s] — 0 when the app declares
+# itself `healthy` or `degraded`, 1 otherwise. `degraded` enters on
+# purpose: it means that some OPTIONAL service has not yet been configured
+# (the check returns degraded/not_configured), and refusing the installation
+# would therefore fail a CRM that is up and running. `unhealthy` is another
+# story — it means check DOWN, and then the app is no use. It echoes the read
+# body, so the caller can show the reason instead of just saying it didn't work.
 wait_app_healthy() {
   local tentativas="${1:-20}" intervalo="${2:-3}" saida='' status='' corpo='' i=0
   while [ "$i" -lt "$tentativas" ]; do
@@ -2073,55 +2073,55 @@ wait_app_healthy() {
   return 1
 }
 
-# ── #2945: a rota PÚBLICA do Supabase no proxy do operador ──────────────────
+# ── #2945: the PUBLIC route of Supabase in the operator's proxy ──────────────────
 #
-# A pergunta: com `REVERSE_PROXY=traefik`, as etiquetas do proxy da hospedagem
-# (#2099) entregam `/auth/v1/*` ao Envoy do Supabase — e não ao app?
+# The question: with `REVERSE_PROXY=traefik`, do the hosting proxy
+# tags (#2099) deliver `/auth/v1/*` to Supabase's Envoy — and not the app?
 #
-# Até o #2933 quem respondia isso era, SEM QUERER, o `v_sb_key()` do install.sh:
-# a fase 2 batia em `${NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, a URL
-# PÚBLICA, e o 404 do app (Traefik sem as etiquetas) virava "chave inválida". O
-# #2933 corrigiu a pergunta da chave para o gateway INTERNO
-# (`SUPABASE_INTERNAL_URL`) — certo atrás de Cloudflare laranja, que é o padrão
-# do kit — e com isso a instalação perdeu a ÚNICA prova de que a rota pública
-# existe: sem as etiquetas, ela termina verde e o erro só aparece no primeiro
-# login. Esta sonda é a prova de volta, agora explícita e no FIM da instalação,
-# quando o app já está no ar e o domínio já responde.
+# Even #2933 was the one who answered this, UNWILLINGLY, install.sh's `v_sb_key()`:
+# phase 2 beat `${NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, the URL
+# PÚBLICA, and the app's 404 (Traefik without the tags) became "chave
+# inválida". #2933 corrected the key question for the INTERNAL gateway
+# (`SUPABASE_INTERNAL_URL`) — right behind the orange Cloudflare, which is the
+# kit's default — and with that the installation lost the ONLY proof that the
+# public route exists: without the labels, it ends up green and the error only
+# appears on the first login. This probe is the back test, now explicit and at the END
+# of the installation, when the app is already live and the domain is already responding.
 #
-# A distinção que faz a prova valer: 200 é o GoTrue respondendo (a rota
-# chegou); a ASSINATURA do app é a etiqueta que não pegou. E ela tem DUAS
-# formas, que querem dizer a mesma coisa — o Traefik entregou `/auth/v1/*` ao
-# CRM: o 404 do app, e o 3xx que aponta para `/login`. O segundo é o que
-# aparece numa instalação REAL atrás do Traefik da hospedagem, medido pelo
-# mantenedor: `curl -s -o /dev/null -w '%{http_code} %{redirect_url}'
+# The distinction that makes the proof valid: 200 is the GoTrue responding
+# (the route has arrived); the app's SIGNATURE is the tag that didn't stick.
+# And it has TWO forms, which mean the same thing — Traefik delivered
+# `/auth/v1/*` to the CRM: the app's 404, and the 3xx that points to `/login`.
+# The second is what appears in a REAL installation behind the hosting Traefik,
+# measured by the maintainer: `curl -s -o /dev/null -w '%{http_code} %{redirect_url}'
 # https://DOMINIO/rest/v2/organizations` devolve `307 https://DOMINIO/login?...`
-# — quem recebeu o pedido foi o app, e é ele que manda para a tela de login.
-# Como a sonda NÃO segue redirecionamento, é esse 307 cru que ela vê no
-# cenário do #2099: lido como "código desconhecido", ele custava as 10
-# tentativas (30 s) e parava a instalação pela mensagem genérica, em vez da
-# mensagem certa. Um 3xx que NÃO vai para `/login` não é assinatura nenhuma: é
-# falha transitória, como as outras.
+# — the app received the request, and it sends it to the login screen.
+# Since the probe does NOT follow redirection, it is this raw 307 that
+# it sees in the #2099 scenario: read as "código desconhecido", it cost
+# the 10 attempts (30 s) and stopped the installation by the generic
+# message, instead of the right message. A 3xx that does NOT go to
+# `/login` is not a signature at all: it is a transient failure, like the others.
 #
-# Só a assinatura para a instalação, e ela para já na PRIMEIRA resposta — não
-# se repete tentativa contra quem já respondeu. As demais falhas (000, 5xx, o
-# 521 do Cloudflare laranja) ganham novas tentativas, porque o certificado de
-# um domínio recém-apontado leva um ou dois minutos para sair — e, esgotadas,
-# devolvem 2: o chamador AVISA e SEGUE, que uma instalação certa não pode cair
-# por um `curl` que não provou nada (medido atrás do Coolify).
+# Just the signature for the installation, and it stops at the FIRST response — no
+# attempt will be made against anyone who has already responded. The other failures
+# (000, 5xx, the 521 from Cloudflare orange) receive new attempts, because the
+# certificate of a newly appointed domain takes a minute or two to come out — and, when
+# exhausted, they return 2: the caller NOTIFIES and FOLLOWS, that a correct
+# installation cannot fall due to a `curl` that did not prove anything (measured behind Coolify).
 #
-# Só o modo traefik a usa: no Caddy o `Caddyfile.single-server` já roteia as
-# seis prefixos do Supabase (o autor do #2945 registrou que ali não é urgente).
+# Only traefik mode uses it: in Caddy, `Caddyfile.single-server` already routes the
+# six prefixes of Supabase (the author of #2945 noted that it is not urgent there).
 #
-# Devolve: 0 provado (2xx do GoTrue); 1 PARA a instalação (a assinatura do app,
-# ou faltou URL/chave para sondar); 2 NÃO PROVEI (quem chama avisa e segue) —
-# a mesma convenção de três respostas do `is_already_in_head` (0 sim, 1 não,
-# 2 não sei). Quem chama mostra o diagnóstico devolvido aqui com `die` (1) ou
-# com `c_ylw` (2).
+# Returns: 0 PROVEN (GoTrue 2xx); 1 STOP installation (app
+# signature detected, or URL/key missing for the probe); 2 NOT
+# PROVEN (caller warns and continues) — the same three-result
+# convention as `is_already_in_head` (0 yes, 1 no, 2 unknown). The
+# caller displays this diagnostic through `die` (1) or `c_ylw` (2).
 #
-# O `curl` é o mesmo das outras provas HTTP do kit (a chave vai no cabeçalho
-# `apikey` do próprio curl, então aparece no argv dele; tudo bem, porque a anon
-# key é pública por desenho).
-sondar_rota_publica_do_supabase() {  # <URL pública> <anon key> [tentativas] [intervalo_s]
+# `curl` is the same as the other HTTP tests in the kit (the key
+# goes in the `apikey` header of curl itself, so it appears in
+# its argv; that's okay, because the anon key is public by design).
+sondar_rota_publica_do_supabase() {  # <public URL> <anon key> [attempts] [intervalo_s]
   local base="${1:-}" anon="${2:-}" tentativas="${3:-10}" intervalo="${4:-3}"
   if [ -z "$base" ] || [ -z "$anon" ]; then
     printf '%s' "$(t "Não sei sondar a rota pública do Supabase sem a URL do domínio e a anon key. Confira NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY no .env.")"
@@ -2129,11 +2129,11 @@ sondar_rota_publica_do_supabase() {  # <URL pública> <anon key> [tentativas] [i
   fi
   local rota="${base%/}/auth/v1/settings" resposta='' code='' destino='' i=0 assinatura=0
   while [ "$i" -lt "$tentativas" ]; do
-    # `%{redirect_url}` junto do código: sem seguir o redirecionamento, o 3xx do
-    # app só se distingue de outro qualquer pelo DESTINO — e é o destino
-    # `/login` que diz "quem respondeu foi o CRM". O `|| resposta='000'` é o
-    # 000 de sempre (curl que não falou com ninguém), com o nome que o resto do
-    # kit usa para esse caso.
+    # `%{redirect_url}` next to the code: without following the redirection, the app's 3xx
+    # can only be distinguished from any other by the DESTINATION — and it is the destination
+    # `/login` which says "quem respondeu foi o CRM". `|| resposta='000'` is the
+    # 000 as usual (curl that didn't speak to anyone), with
+    # the name that the rest of the kit uses for this case.
     resposta="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -m 20 -H "apikey: $anon" "$rota" 2>/dev/null)" || resposta='000'
     code="${resposta%% *}"
     destino="${resposta#* }"
@@ -2149,8 +2149,8 @@ sondar_rota_publica_do_supabase() {  # <URL pública> <anon key> [tentativas] [i
     [ "$i" -lt "$tentativas" ] && sleep "$intervalo"
   done
   if [ "$assinatura" = 1 ]; then
-    # O que a mensagem mostra no {2}: o código, e — no 3xx — o caminho do
-    # destino sem a query, que muda a cada chamada e não ajuda ninguém.
+    # What the message shows in {2}: the code, and — in 3xx — the path to the
+    # destination without the query, which changes with each call and doesn't help anyone.
     local devolveu="$code"
     case "$code" in
       3*) devolveu="$code para ${destino%%\?*}" ;;
@@ -2162,25 +2162,25 @@ sondar_rota_publica_do_supabase() {  # <URL pública> <anon key> [tentativas] [i
   return 2
 }
 
-# Código de saída de quem RECUSOU antes de tocar em qualquer coisa — distinto
-# de "falhei no meio" (1). O agent.sh usa isso para não desfazer uma
-# atualização que nunca começou: reiniciar o container e reescrever o .env
-# "voltando" de uma mudança que não houve é estrago inventado do nada.
+# Exit code of the person who REFUSED before touching anything — distinct
+# from "falhei no meio" (1). agent.sh uses this to avoid undoing an update
+# that never started: restarting the container and rewriting the .env
+# "voltando" of a change that didn't occur is a mess invented out of nowhere.
 REFUSED_RC=3
 refuse() { c_red "✖ $*"; exit "$REFUSED_RC"; }
 
-# Instalar <ref> seria voltar no tempo? 0 = sim (já está contido no HEAD),
-# 1 = não, 2 = NÃO SEI. "Não sei" nunca vira "pode".
+# Would installing <ref> be going back in time? 0 = yes (it is already
+# contained in the HEAD), 1 = no, 2 = I DON'T KNOW. "Não sei" never becomes "pode".
 #
-# O install.sh clona com `--depth 1`, e num repositório raso o
-# `merge-base --is-ancestor` responde 1 (não-ancestral) para QUALQUER coisa
-# fora do único commit baixado — inclusive para uma tag velha que, na história
-# real, está muito atrás. Ou seja: a resposta que libera é exatamente a que o
-# raso dá de graça, e `git fetch --tags` não desfaz o raso (conferido: depois
-# do fetch, is-shallow-repository continua true). Por isso completamos a
-# história ANTES de perguntar, e, se não der, devolvemos 2 — o chamador
-# recusa. Falhar fechado é o certo num script que roda como root na máquina de
-# quem não sabe consertar.
+# install.sh clones with `--depth 1`, and in a shallow repository
+# `merge-base --is-ancestor` responds 1 (non-ancestor) for ANYTHING
+# outside the single downloaded commit — including for an old tag that, in
+# real history, is far behind. In other words: the response that releases
+# is exactly the one that raso gives for free, and `git fetch --tags` does
+# not undo raso (checked: after the fetch, is-shallow-repository remains
+# true). That's why we complete the story BEFORE asking, and if it doesn't
+# work, we return 2 — the caller declines. Failing closed is correct in a
+# script that runs as root on the machine of someone who doesn't know how to fix it.
 is_already_in_head() {
   local ref="$1"
   if [ "$(git rev-parse --is-shallow-repository 2>/dev/null || echo unknown)" = "true" ]; then
@@ -2188,24 +2188,24 @@ is_already_in_head() {
   fi
   case "$(git rev-parse --is-shallow-repository 2>/dev/null || echo unknown)" in
     false) : ;;
-    *) return 2 ;;   # ainda raso, ou nem é repositório git: não dá pra saber
+    *) return 2 ;;   # still shallow, or it's not even a git repository: there's no way to know
   esac
   git merge-base --is-ancestor "$ref" HEAD 2>/dev/null && return 0
   return 1
 }
 
-# Carrega o .env lendo cada linha como DADO, sem `source`.
+# Loads the .env by reading each line as DATA, without `source`.
 #
-# O `. ./.env` interpretava o arquivo como script, e aí qualquer valor de texto
-# livre virava código: `APP_NAME=Loja do João` fazia o shell tentar executar
-# `do`; uma senha com `#` era truncada no que parecia comentário; uma com `$`
-# era expandida e chegava corrompida. Como TODO script do kit passa por aqui,
-# um nome de empresa com espaço — ou seja, quase todos — derrubava reset-mfa,
-# reset-password, backup, restore e healthcheck. Justamente as ferramentas de
-# emergência, que só são usadas quando já deu problema.
+# `. ./.env` interpreted the file as a script, and then any free text value
+# became code: `APP_NAME=Loja do João` made the shell try to execute `do`; a
+# password with `#` was truncated into what looked like a comment; one with
+# `$` was expanded and arrived corrupted. As EVERY script in the kit passes
+# through here, a company name with a space — that is, almost all of them —
+# would defeat reset-mfa, reset-password, backup, restore and healthcheck.
+# Precisely the emergency tools, which are only used when there has already been a problem.
 #
-# Aceita valores com ou sem aspas: instalações antigas (sem aspas) passam a
-# funcionar sem precisar reescrever o .env.
+# Accepts values with or without quotes: old installations
+# (without quotes) now work without having to rewrite the .env.
 load_env() {
   local file="${1:-.env}" line key val
   [ -f "$file" ] || return 0
@@ -2217,15 +2217,15 @@ load_env() {
     case "$val" in
       \"*\")
         val="${val:1:${#val}-2}"
-        # Tirar as aspas não desfaz o escape que o envq pôs lá dentro. Sem estas
-        # quatro trocas, `Loja P$ss` volta da releitura como `Loja P\$ss` — o
-        # valor chega adulterado e o erro só aparece longe daqui (medido).
+        # Removing the quotes does not undo the escape that envq put in there. Without
+        # these four changes, `Loja P$ss` returns from rereading as `Loja P\$ss` — the
+        # value arrives adulterated and the error only appears far from here (measured).
         #
-        # O sentinela \001 existe pela ORDEM: um `\\` desfeito para `\` de cara
-        # seria reprocessado pelas trocas seguintes, e `\\$` (barra literal
-        # seguida de cifrão) viraria `$`. Guardando o par escapado num byte que
-        # não ocorre em .env, as trocas de `\"`, `\$` e crase não o enxergam, e
-        # ele só volta a ser barra no fim.
+        # The sentry \001 exists by ORDER: a `\\` broken to `\` would be
+        # reprocessed by the following exchanges, and `\\$` (literal slash
+        # followed by a dollar sign) would become `$`. By storing the escaped
+        # pair in a byte that does not occur in .env, the exchanges of `\"`, `\$`
+        # and backticks do not see it, and it only returns to a slash at the end.
         val="${val//\\\\/$'\001'}"
         val="${val//\\\"/\"}"
         val="${val//\\\$/\$}"
@@ -2233,19 +2233,19 @@ load_env() {
         val="${val//$'\001'/\\}"
         ;;
       \'*\')
-        # RETROCOMPATIBILIDADE — não remova. Até 2026-08 o envq gravava com
-        # aspas simples, e atualizar NÃO reescreve o .env: o update.sh só troca
-        # APP_IMAGE e APP_PULL_POLICY (:159 e :165, via set_env_var) e deixa as
-        # outras chaves exatamente como o install antigo as escreveu. Quem
-        # apagar este ramo devolve senha e connection string de toda instalação
-        # velha com quatro caracteres a mais, já na primeira atualização.
+        # BACKWARD COMPATIBILITY — do not remove. Until 2026-08, envq recorded it
+        # with single quotes, and updating DOES NOT rewrite the .env: update.sh
+        # only changes APP_IMAGE and APP_PULL_POLICY (:159 and :165, via
+        # set_env_var) and leaves the other keys exactly as the old install wrote
+        # them. Whoever deletes this branch returns the password and connection
+        # string of every old installation with four extra characters, on the first update.
         val="${val:1:${#val}-2}"
-        # O envq daquela época escrevia a aspa simples do CONTEÚDO como '\''
-        # (fecha o literal, escapa a aspa, reabre). Tirar as aspas de fora não
-        # desfaz isso: sem esta troca, uma senha com aspa volta da releitura com
-        # quatro caracteres a mais, e o erro só aparece longe daqui (o psql
-        # recusa a conexão, o login não bate) sem nada apontando para o .env.
-        # Achado pelo teste de round-trip.
+        # The envq of that time wrote the single quote of the CONTENT as '\''
+        # (closes the literal, escapes the quote, reopens). Removing the quotation
+        # marks from outside does not undo this: without this change, a password with
+        # quotation marks comes back from re-reading with four more characters, and the
+        # error only appears far from here (psql refuses the connection, the login
+        # does not match) without anything pointing to the .env. Found by round-trip test.
         val="${val//"'\\''"/"'"}"
         ;;
     esac
@@ -2254,7 +2254,7 @@ load_env() {
   done < "$file"
 }
 
-# Vai pro diretório do projeto (onde está o compose) e carrega o .env.
+# Go to the project directory (where compose is) and load the .env.
 enter_project() {
   if [ -f "$COMPOSE" ]; then :;
   elif [ -f "deskcommcrm/$COMPOSE" ]; then cd deskcommcrm;
@@ -2268,80 +2268,80 @@ enter_project() {
   PROJECT_DIR="$(pwd)"
 }
 
-# ── As DUAS conexões: a do app e a do schema ─────────────────────────────────
-# `SUPABASE_DB_URL` tinha dois papéis numa string só: ela vai para o `.env` dos
-# contêineres (o app fala com o banco por ela) E era a mesma que rodava
-# `create extension`, o `baseline.sql` e a promoção do dono.
+# ── The TWO connections: the app and the schema ─────────────────────────────────
+# `SUPABASE_DB_URL` had two roles in one string: it goes to the `.env` of
+# the containers (the app talks to the database for it) And it was the same
+# one that ran `create extension`, `baseline.sql` and the owner's promotion.
 #
-# Na nuvem isso não dói — a string do pooler já vem privilegiada. Num Supabase
-# PRÓPRIO dói na primeira instalação: o baseline exige o dono do banco, o app
-# quer a role menor (é o que `docs/deploy-selfhost/README.md` §2 recomenda), e a
-# única saída era editar o `.env` na mão entre uma etapa e outra (issue #192).
+# In the cloud this doesn't hurt — the pooler string is already privileged. In an OWN
+# Supabase it hurts on the first installation: the baseline requires the owner of the database,
+# the app wants the smaller role (this is what `docs/deploy-selfhost/README.md` §2 recommends),
+# and the only way out was to edit the `.env` by hand between one step and another (issue #192).
 #
-# Daqui em diante: quem mexe no schema (e quem faz backup/restore, que precisam
-# ler tudo) passa por esta função; o `.env` continua recebendo só a do app.
-# `SUPABASE_DB_ADMIN_URL` ausente OU vazia cai na de sempre — quem já instalou
-# não muda de comportamento.
+# From here on, schema operations (and backup/restore, which need full
+# read access) use this function; `.env` still receives only the app
+# connection. An absent OR empty `SUPABASE_DB_ADMIN_URL` falls back to
+# the existing connection — unchanged behavior for existing installations.
 #
-# É FUNÇÃO, e não uma atribuição no topo deste arquivo, porque o `_common.sh` é
-# *sourced* ANTES do `load_env` nos dois scripts (install.sh e update.sh), e ele
-# abre com `set -euo pipefail`: uma linha `X="${SUPABASE_DB_ADMIN_URL:-$SUPABASE_DB_URL}"`
-# aqui morre em "variável não associada" e leva o kit inteiro junto (medido: a
-# suíte de shell inteira foi a EXIT=1 com 0 casos executados). E com guarda
-# (`${SUPABASE_DB_URL:-}`) seria pior: o valor CONGELA vazio e todo sítio de DDL
-# passa a rodar `psql ""`. A resolução tem de acontecer na hora do uso.
+# It is FUNCTION, not an assignment at the top of this file, because `_common.sh`
+# is *sourced* BEFORE `load_env` in both scripts (install.sh and update.sh), and it
+# opens with `set -euo pipefail`: a line `X="${SUPABASE_DB_ADMIN_URL:-$SUPABASE_DB_URL}"`
+# here it dies in "variável não associada" and takes the entire kit with it
+# (measured: the entire shell suite was EXIT=1 with 0 cases executed). And with guard
+# (`${SUPABASE_DB_URL:-}`) would be worse: the value FREEZES empty and every DDL site
+# starts running `psql ""`. Resolution must happen at the time of use.
 #
-# `:?` e não `:-`: sem NENHUMA das duas, o certo é parar com uma frase que diz o
-# que fazer, não seguir para um `psql ""` que erra longe da causa. O limite é
-# honesto — isto roda em substituição de comando, e um subshell não derruba o
-# pai; o que a mensagem garante é que a causa apareça na tela antes do erro de
-# conexão que os chamadores já tratam.
+# `:?` and not `:-`: without EITHER of the two, the right thing to do is to stop
+# with a sentence that tells you what to do, not go on to a `psql ""` that is far
+# from the cause. The limit is honest — this runs in command substitution, and a
+# subshell doesn't overthrow the parent; What the message ensures is that the cause
+# appears on the screen before the connection error that callers already deal with.
 url_do_schema() {
   printf '%s' "${SUPABASE_DB_ADMIN_URL:-${SUPABASE_DB_URL:?sem connection string de banco no .env — rode o install.sh}}"
 }
 
-# ── A conexão de RESTORE é a MESMA da ATUALIZAÇÃO: a conta do dono (#2381) ──
+# ── The RESTORE connection is the SAME as the UPDATE: the owner's account (#2381) ──
 #
-# O backup sai SEM dono (`pg_dump --no-owner --no-privileges`, backup.sh) e a
-# atualização reaplica o baseline por `url_do_schema` — no single-server, a
-# string de `SUPABASE_DB_URL`, que é a role `postgres`. Restaurar por OUTRA
-# conta deixava os objetos com outro dono: esta função montava, no
-# single-server, um `postgresql://supabase_admin:...` com a senha do `.env` do
-# Supabase, e — como o dump volta sem dono — as tabelas e funções de `public`
-# passavam a pertencer a quem restaurou. A atualização seguinte então não
-# conseguia reaplicar o banco: medição do mantenedor em 22/10
-# (`supabase/postgres` 17.6.1.136, dump do backup.sh, `restore.sh` deste PR e o
-# baseline reaplicado como `postgres`), restaurando por `supabase_admin` deram
-# 2.714 erros `must be owner` (todos em objetos admin_*); pela conta `postgres`,
+# The backup leaves WITHOUT an owner (`pg_dump --no-owner --no-privileges`,
+# backup.sh) and the update reapplies the baseline by `url_do_schema` — on the
+# single-server, the string of `SUPABASE_DB_URL`, which is the role `postgres`. Restoring
+# from ANOTHER account left the objects with another owner: this function set up, in the
+# single-server, a `postgresql://supabase_admin:...` with the password of the `.env`
+# Supabase, and — as the dump returns without an owner — the `public` tables
+# and functions now belong to whoever restored it. The following update was then
+# unable to reapply the database: measurement from the maintainer in 22/10
+# (`supabase/postgres` 17.6.1.136, dump from backup.sh, `restore.sh` from this PR
+# and the baseline reapplied as `postgres`), restoring through `supabase_admin`
+# gave 2.714 `must be owner` errors (all in admin_* objects); by account `postgres`,
 # 0.
 #
-# Por isso o restore usa a MESMA conta da atualização — `url_do_schema`, o dono
-# correto —, e os objetos voltam com o dono que a atualização espera.
-# `SUPABASE_DB_ADMIN_URL`, se declarada, já vence nos dois (o `url_do_schema` a
-# prefere a `SUPABASE_DB_URL`): quem a declarou não muda de comportamento.
+# That's why the restore uses the SAME account as the update — `url_do_schema`, the
+# correct owner — and the objects return with the owner that the update expects.
+# `SUPABASE_DB_ADMIN_URL`, if declared, already wins in both cases (`url_do_schema`
+# prefers it to `SUPABASE_DB_URL`): whoever declared it does not change their behavior.
 #
-# A função continua existindo — em vez de `url_do_schema` direto no restore.sh —
-# para que a razão de a conta do restore ter de ser a mesma da atualização fique
-# num só lugar, ao lado de quem a usa.
+# The function continues to exist — instead of `url_do_schema` directly
+# at restore.sh — so that the reason why the restore account has to be
+# the same as the update account is in one place, next to whoever uses it.
 url_do_restore() {
   url_do_schema
 }
 
-# psql efêmero via container (não exige psql no host). Usa a conexão de schema:
-# os chamadores mexem em `auth.mfa_factors` e `private.app_secrets`, fora do
-# alcance de uma role de app com grants só em `public`.
+# ephemeral psql via container (does not require psql on the host). Uses schema connection:
+# callers touch `auth.mfa_factors` and `private.app_secrets`,
+# outside the reach of an app role with grants only on `public`.
 psql_run() { pg_container -i postgres:17-alpine psql "$(url_do_schema)" -v ON_ERROR_STOP=1 "$@"; }
 
-# ── O teste TLS do kit (#829) ────────────────────────────────────────────────
+# ── The TLS test from the kit (#829) ──────────────────────── ────────────────────────
 #
-# A issue quer duas metades, e esta é a segunda: com a CA declarada o teste
-# PASSA com verificação LIGADA; sem ela, o diagnóstico diz qual variável falta.
+# The issue wants two halves, and this is the second: with the CA declared the test
+# PASSES with verification ON; without it, the diagnosis tells you which variable is missing.
 #
-# `sslmode` no query string vence o ambiente (libpq), então dá para exigir
-# `verify-full` reescrevendo a string SÓ no teste — a conexão normal do kit
-# segue a string original, inalterada. `sslrootcert` precisa do caminho DENTRO
-# do contêiner, que é o fixo do pg_container (CA_NO_CONTAINER).
-url_tls_verificada() {  # url_tls_verificada <connection string> → string com verificação total
+# `sslmode` in the query string beats the environment (libpq), so you can demand
+# `verify-full` by rewriting the string ONLY in the test — the kit's normal
+# connection follows the original string, unchanged. `sslrootcert` needs the path
+# INSIDE the container, which is the fixed one from pg_container (CA_NO_CONTAINER).
+url_tls_verificada() {  # url_tls_verificada <connection string> → fully checked string
   local url="${1:?url_tls_verificada sem connection string}"
   case "$url" in
     *sslmode=*) url="$(printf '%s' "$url" | sed 's/sslmode=[A-Za-z0-9_-]*/sslmode=verify-full/g')" ;;
@@ -2354,9 +2354,9 @@ url_tls_verificada() {  # url_tls_verificada <connection string> → string com 
   printf '%s' "$url"
 }
 
-# Roda um `select 1` com verificação TOTAL de cadeia e hostname. Vazio no
-# sucesso; ao falhar, explica — e quando a causa é a CA ausente, a frase vem
-# com o nome da variável (ca_do_supabase), nunca só o erro cru do libpq.
+# Runs a `select 1` with FULL string and hostname checking. Emptiness in success;
+# when it fails, it explains — and when the cause is the missing CA, the sentence
+# comes with the name of the variable (ca_do_supabase), never just the raw libpq error.
 tls_do_banco() {
   local caminho=""
   if [ -z "${SUPABASE_DB_ADMIN_URL:-}${SUPABASE_DB_URL:-}" ]; then
@@ -2370,60 +2370,60 @@ tls_do_banco() {
   pg_container postgres:17-alpine psql "$(url_tls_verificada "$(url_do_schema)")" -tAc 'select 1' >/dev/null
 }
 
-# ── Re-aplicar o baseline num banco que JÁ existe ────────────────────────────
-# Chamado pelo `update.sh` e pelo `install.sh` re-executado. Sem `ON_ERROR_STOP`,
-# de propósito: com a flag, o primeiro "já existe" de um clone antigo pararia o
-# arquivo, e o apêndice com as migrations novas nunca chegaria.
+# ── Re-apply the baseline in a database that ALREADY exists ────────────────────────────
+# Called by `update.sh` and re-run `install.sh`. Without `ON_ERROR_STOP`,
+# on purpose: with the flag, the first "já existe" of an old clone would
+# stop the file, and the appendix with the new migrations would never arrive.
 #
-# O preço é que o psql segue depois de QUALQUER erro, inclusive dos que não vêm
-# do arquivo. Medido numa VPS real, na v1.27.3: com o app atendendo, dois
-# comandos perderam um `deadlock detected`, e um deles era o `create policy` logo
-# depois do `drop policy` da mesma policy — `ai_knowledge_sources` ficou sem a
-# policy de leitura até alguém refazer o bloco à mão. O aviso saiu na tela, no
-# meio das três linhas de ruído das atualizações daquela VPS (v1.27.2 e v1.27.3).
+# The price is that psql follows ANY error, including those that don't come from the
+# file. Measured on a real VPS, on v1.27.3: with the app serving, two commands lost
+# a `deadlock detected`, and one of them was `create policy` right after `drop
+# policy` of the same policy — `ai_knowledge_sources` was left without the read policy
+# until someone redo the block by hand. The warning appeared on the screen, in the
+# middle of the three lines of noise from the updates of that VPS (v1.27.2 and v1.27.3).
 #
-# O arquivo é idempotente (o job `invariants` o re-aplica com ON_ERROR_STOP=1),
-# então a cura de uma disputa é aplicá-lo de novo, inteiro. O veredito é o da
-# ÚLTIMA passada: o comando que perdeu na primeira rodou outra vez na seguinte,
-# e é o estado dela que fica no banco. Só re-aplica por erro de disputa ou de
-# conexão — a que cai no meio e a que nem chega a abrir. Erro de permissão ou de
-# dado se repetiria igual, só mais tarde. Medido contra um Postgres 17 real:
-# deadlock (psql sai 0), `pg_terminate_backend`, restart do servidor e
-# "too many clients" (psql sai 2) — todos curados na 2ª passada.
+# The file is idempotent (the `invariants` job reapplies it with
+# ON_ERROR_STOP=1), so recover from contention by reapplying the entire
+# file. The LAST pass determines the outcome: commands that lost the first
+# race run again, and the last pass's state remains in the database. Retry
+# only contention or connection errors — dropped connections and failures to
+# connect. Permission or data errors would only recur later. Measured against
+# real Postgres 17: deadlock (psql exits 0), `pg_terminate_backend`, server
+# restart and "too many clients" (psql exits 2) — all recovered on the 2nd pass.
 #
-# O limite da cura, e por que cada nova passada imprime o que não aplicou: um
-# comando que COPIA dado guardado por uma checagem de catálogo, e que perde a
-# disputa enquanto o comando seguinte (o que destrói a origem) passa, não tem o
-# que copiar na passada seguinte — ela sai limpa e o dado não veio. O ✓ depois
-# de uma disputa nunca é mudo: cada nova passada lista na tela as linhas que não
-# aplicaram (as de disputa primeiro, até 10, dizendo quantas ficaram de fora) e,
-# quando quem chama passa um log, a saída inteira de cada passada vai para ele.
+# The limit of the cure, and why each new pass prints what was not applied: a
+# command that COPIES data saved by a catalog check, and which loses the dispute
+# while the next command (which destroys the origin) passes, has nothing to copy
+# in the next pass — it comes out clean and the data did not come. The ✓ after a
+# dispute is never silent: each new pass lists on the screen the lines that were
+# not applied (the disputed ones first, up to 10, saying how many were left out)
+# and, when the caller passes a log, the entire output of each pass goes to him.
 #
-# Nada de `| grep -q` nem `| head` aqui: com `pipefail`, o leitor que sai cedo
-# mata o `printf` com SIGPIPE quando a saída passa do buffer do pipe (os milhares
-# de "must be owner" de uma role sem dono passam), e o pipeline inteiro vira
-# falha — medido: a disputa deixava de ser reconhecida. `grep` sem `-q`, `sed`
-# e `awk` leem até o fim; o `grep -q` que sobra lê de here-string, e se ela
-# falhar a função devolve 1 (aviso), nunca 0.
+# No `| grep -q` or `| head` here: with `pipefail`, the reader who exits early
+# kills the `printf` with SIGPIPE when the output passes the pipe buffer
+# (thousands of "must be owner" from an unowned role pass), and the entire
+# pipeline becomes a failure — measured: the dispute is no longer recognized.
+# `grep` without `-q`, `sed` and `awk` read to the end; the remaining `grep -q`
+# reads from here-string, and if it fails the function returns 1 (warning), never 0.
 #
-#   reaplicar_baseline <baseline.sql> [log]
-#     0 → a última passada não teve erro fora dos benignos
-#     1 → teve; as linhas ficam em BASELINE_INESPERADO
-#   BASELINE_PASSADAS diz quantas passadas foram feitas.
-#   O log, quando dado, recebe a saída de TODAS as passadas, cada uma com cabeçalho.
-#   BASELINE_TENTATIVAS (padrão 3) e BASELINE_ESPERA_S (padrão 10, vezes o número
-#   da passada) existem para a suíte de shell não esperar de verdade.
+#   reaplicar_baseline <baseline.sql> [log] 0 → the last pass
+#     had no error outside of the benign ones 1 → there was; the
+#     lines are BASELINE_INESPERADO BASELINE_PASSADAS tells how
+#   many passes were made. The log, when given, receives the
+#   output of ALL passes, each with a header.
+#   BASELINE_TENTATIVAS (pattern 3) and BASELINE_ESPERA_S (pattern 10,
+#   times the pass number) exist so the shell suite doesn't actually wait.
 BASELINE_ERROS_BENIGNOS='already exists|multiple primary keys|multiple default values|is already a member|already a partition'
 BASELINE_ERROS_DE_DISPUTA='deadlock detected|could not serialize access|lock timeout|could not obtain lock|terminating connection|server closed the connection|connection to server was lost|SSL connection has been closed unexpectedly|SSL SYSCALL error|remaining connection slots|too many clients|max client(s| connections) reached|the database system is (starting up|shutting down|in recovery mode|not yet accepting connections)|Temporary failure in name resolution|Connection refused|Connection timed out|timeout expired|Network (is )?unreachable'
-# listar_erros_do_banco <linhas> <máximo> [recuo]: as de disputa ou conexão primeiro
-# — são as que explicam uma nova passada, e numa lista de milhares de "must be
-# owner" ficariam fora do corte —, depois o resto, dizendo quantas ficaram de fora.
+# listar_erros_do_banco <lines> <maximum> [indentation]: those of dispute or connection
+# first — they are those that explain a new step, and in a list of thousands of "must
+# be owner" would be left out of the cut —, then the rest, saying how many were left out.
 listar_erros_do_banco() {
   local linhas="$1" maximo="$2" recuo="${3:-}" total
   total="$(printf '%s\n' "$linhas" | grep -c . || true)"
-  # `awk` com -v, e não `sed "s/^/$recuo/"`: assim o recuo e o máximo entram como
-  # DADO. Uma barra no recuo quebraria o programa do sed, e `maximo=0` viraria o
-  # endereço inválido `1,0` — os dois derrubariam o script sob set -e.
+  # `awk` with -v, and not `sed "s/^/$recuo/"`: thus the setback and maximum are
+  # entered as DATA. A backslash would break the sed program, and `maximo=0`
+  # would become the invalid address `1,0` — both would crash the script under set -e.
   { printf '%s\n' "$linhas" | grep -iE "$BASELINE_ERROS_DE_DISPUTA" || true
     printf '%s\n' "$linhas" | grep -viE "$BASELINE_ERROS_DE_DISPUTA" || true
   } | awk -v r="$recuo" -v n="$maximo" 'NF && ++i <= n { print r $0 }'
@@ -2441,38 +2441,38 @@ reaplicar_baseline() {
           psql "$(url_do_schema)" -q -f /b.sql 2>&1)" || rc=$?
     [ -z "$log" ] || printf '── passada %s de %s (saída %s) ──\n%s\n' "$BASELINE_PASSADAS" "$tentativas" "$rc" "$raw" >> "$log"
     BASELINE_INESPERADO="$(printf '%s\n' "$raw" | grep -iE 'ERROR|FATAL' | grep -viE "$BASELINE_ERROS_BENIGNOS" || true)"
-    # Sem ON_ERROR_STOP o psql sai 0 mesmo com erro de SQL: saída diferente de
-    # zero é o psql (ou o docker) que NÃO chegou ao fim do arquivo. Sem isto, uma
-    # conexão que cai no meio sem imprimir a palavra ERROR terminaria em
-    # "✓ banco atualizado" com metade do arquivo aplicada. A causa citada é a
-    # última linha que não é continuação indentada — a última de todas costuma ser
-    # a dica "Is the server running…", e não o motivo.
+    # Without ON_ERROR_STOP psql outputs 0 even with SQL error: non-zero
+    # output is psql (or docker) that did NOT reach the end of the file.
+    # Without this, a connection that drops in the middle without printing the
+    # word ERROR would end up in "✓ banco atualizado" with half the file applied.
+    # The cause cited is the last line that is not an indented continuation — the
+    # last of all is usually the hint "Is the server running…", and not the reason.
     if [ "$rc" -ne 0 ]; then
       causa="$(printf '%s\n' "$raw" | awk 'NF && !/^[[:space:]]/ { l = $0 } END { print l }')"
       BASELINE_INESPERADO="$(printf '%s\n' "$BASELINE_INESPERADO" \
         "the application didn't reach the end of the file (psql exited with code $rc): $causa" | sed '/^$/d')"
     fi
     if [ -z "$BASELINE_INESPERADO" ]; then
-      # Fechou: em qual passada, e quantas retentativas custou até aqui.
+      # It closed: in which pass, and how many retries it took so far.
       registrar_rodada_do_banco "$([ "$BASELINE_PASSADAS" -gt 1 ] && printf 1 || printf 0)" \
         "$((BASELINE_PASSADAS - 1))" "$BASELINE_PASSADAS"
       return 0
     fi
     if [ "$BASELINE_PASSADAS" -ge "$tentativas" ]; then
-      # Esgotou as passadas SEM fechar o banco. Não se registra nada: as frases
-      # da tela são todas escritas como "…até a atualização do banco fechar", e
-      # esta rodada não fechou — gravar aqui faria a tela afirmar um fechamento
-      # que não houve, na rodada em que ela mais precisa calar. (Antes, este
-      # ponto gravava os MESMOS três números do sucesso, e os dois desfechos
-      # ficavam indistinguíveis no registro.) O desfecho da rodada vive no log
-      # do kit e no `status` do run.
+      # He ran out of passes WITHOUT closing the database. Nothing is recorded:
+      # the sentences on the screen are all written as "…até a atualização do
+      # banco fechar", and this round did not close — recording here would make
+      # the screen assert a closure that did not occur, in the round in which it
+      # most needs to be silent. (Previously, this point recorded the SAME three
+      # success numbers, and the two outcomes were indistinguishable in the
+      # record.) The round's outcome lives in the kit log and in the run's `status`.
       return 1
     fi
     if ! grep -qiE "$BASELINE_ERROS_DE_DISPUTA" <<<"$BASELINE_INESPERADO"; then
-      # Erro que retentativa não cura — e a rodada NÃO fechou. O `0 0 1` que
-      # este ponto gravava era literal, não medido: se a passada 1 teve disputa
-      # de lock e a passada 2 morreu num erro fatal, ele afirmava "primeira
-      # passada, sem disputa" em cima de duas coisas que ninguém mediu. Silêncio.
+      # An error that cannot be cured by retrying — and the round did NOT close.
+      # The `0 0 1` that this point recorded was literal, not measured: if the pass
+      # 1 had a lock dispute and the pass 2 died in a fatal error, it stated
+      # "primeira passada, sem disputa" on top of two things that no one measured. Silence.
       return 1
     fi
     c_ylw "$(t "• parte do banco não aplicou (disputa com o app no ar ou conexão instável) — aplicando de novo, é seguro (passada {1} de {2}). O que não aplicou:" "$((BASELINE_PASSADAS + 1))" "$tentativas")"
@@ -2483,29 +2483,29 @@ reaplicar_baseline() {
 }
 
 # ---------------------------------------------------------------------------
-# O que a rodada do banco conta de si mesma.
+# What does the database round tell about itself.
 #
-# Achado do PR #997: o baseline reaplicado sobrevive a uma disputa com o sistema
-# no ar — o kit tenta de novo e fecha. Até aqui essa parte da história morria no
-# log do servidor: quem clicou via "terminou" sem saber que a base estava
-# ocupada, nem quanto custou. Estas duas funções passam a rodada ADIANTE, por um
-# arquivo simples, porque o kit e o reporte do agente são passos separados.
+# PR Finding #997: the reapplied baseline survives a dispute with the system in
+# the air — the kit tries again and closes. Until now, this part of the story died
+# in the server log: whoever clicked via "terminou" without knowing that the base
+# was occupied, nor how much it cost. These two functions pass the FORWARD round,
+# through a simple file, because the kit and the agent report are separate steps.
 # ---------------------------------------------------------------------------
-# O caminho pode vir do processo que chamou (agent.sh exporta antes de rodar o
-# update.sh): o kit e o reporte são processos diferentes, e os dois precisam
-# apontar para o MESMO arquivo — é ele que carrega a história da rodada.
+# The path can come from the process that called (agent.sh exports before
+# running update.sh): the kit and the report are different processes, and both
+# need to point to the SAME file — it is the one that carries the round's history.
 RODADA_DO_BANCO_ARQUIVO="${RODADA_DO_BANCO_ARQUIVO:-${TMPDIR:-/tmp}/deskcomm-rodada-do-banco.$$}"
 
 registrar_rodada_do_banco() {
-  # $1 disputa (1|0), $2 retentativas, $3 passada em que fechou.
+  # $1 dispute (1|0), $2 retry, $3 last in which closed.
   printf 'disputa=%s\nretentativas=%s\npassada=%s\n' "$1" "$2" "$3" \
     >"$RODADA_DO_BANCO_ARQUIVO" 2>/dev/null || true
 }
 
 ler_rodada_do_banco() {
-  # Sem medição, silêncio: nada é impresso e o campo chega ausente — a tela
-  # ignora. Número impossível (negativo, fracionado, passada 0) também é
-  # silêncio, nunca uma afirmação torta.
+  # No measurement, silence: nothing is printed and the field
+  # arrives missing — the screen ignores it. Impossible number
+  # (negative, fractional, past 0) is also silence, never a crooked statement.
   [ -s "$RODADA_DO_BANCO_ARQUIVO" ] || return 0
   local disputa retentativas passada
   disputa="$(sed -n 's/^disputa=//p' "$RODADA_DO_BANCO_ARQUIVO" | tail -1)"
@@ -2515,78 +2515,78 @@ ler_rodada_do_banco() {
   case "$retentativas" in ''|*[!0-9]*) return 0 ;; esac
   case "$passada" in ''|*[!0-9]*) return 0 ;; esac
   [ "$passada" -ge 1 ] || return 0
-  # As três chaves saem PLANAS e com os nomes da rota (`disputa_de_banco`,
-  # `retentativas_do_banco`, `passada_do_banco`), prontas para entrarem no corpo
-  # do `run_result`: é o contrato de `app/api/v1/system/agent/route.ts`. O
-  # arquivo desta função fala a língua do kit; a fronteira fala a da API — e
-  # era aqui que as duas se confundiam, com o `z.object` da rota descartando em
-  # SILÊNCIO o objeto aninhado e gravando as três colunas nulas em toda rodada.
+  # The three keys come out FLAT and with the route names (`disputa_de_banco`,
+  # `retentativas_do_banco`, `passada_do_banco`), ready to enter the body of the
+  # `run_result`: it is the `app/api/v1/system/agent/route.ts` contract. The file
+  # for this function speaks the language of the kit; the border speaks of the API
+  # — and this is where the two got confused, with the route's `z.object` SILENTLY
+  # discarding the nested object and recording the three null columns in every round.
   printf '"disputa_de_banco":%s,"retentativas_do_banco":%s,"passada_do_banco":%s\n' \
     "$([ "$disputa" = "1" ] && printf true || printf false)" "$retentativas" "$passada"
 }
 
-# ── As três imagens que NÓS publicamos ───────────────────────────────────────
-# O namespace é constante e literal de propósito: ele está gravado no .env de
-# toda instalação viva, e derivá-lo de variável faria o kit antigo (que já está
-# no disco do cliente) e o novo montarem strings diferentes.
+# ── The three images that WE published ───────────────────────────────────────
+# The namespace is constant and literal on purpose: it is written in the .env of
+# every live installation, and deriving it from a variable would make the old kit
+# (which is already on the customer's disk) and the new one assemble different strings.
 #
-# Esta linha é a ÚNICA fonte do namespace para tudo que executa — os testes do
-# kit a leem em vez de repetir a string. Quem a confere é
-# `tests/unit/namespace-das-imagens.test.ts`, que assere este valor e cobra que
-# `docker-compose.prod.yml`, `.env.hostgator.example` e a matriz de
-# `publish-image.yml` digam o mesmo. Se você é um fork, é lá que está a lista do
-# que trocar junto — e, desde 18/09/2026, o CI do SEU fork não cobra este valor:
-# a asserção só vale quando o dono do runner é o dono deste repositório.
+# This line is the ONLY namespace source for everything it runs — the kit's tests
+# read it instead of repeating the string. The person who checks it is
+# `tests/unit/namespace-das-imagens.test.ts`, who asserts this value and demands that
+# `docker-compose.prod.yml`, `.env.hostgator.example` and the `publish-image.yml`
+# matrix say the same. If you are a fork, that's where the list of what to exchange
+# together is — and, since 18/09/2026, YOUR fork's CI does not charge this amount: the
+# assertion is only valid when the owner of the runner is the owner of this repository.
 IMG_NS="ghcr.io/melgarafael"
 IMG_APP="${IMG_NS}/deskcommcrm"
 IMG_WORKER="${IMG_NS}/deskcomm-worker"
 IMG_SCHEDULER="${IMG_NS}/deskcomm-scheduler"
-# Telefonia por SIP (#677): só roda com `telefonia` em COMPOSE_PROFILES, mas é
-# imagem NOSSA e segue a mesma versão das outras três (gravar_imagens).
+# SIP telephony (#677): only works with `telefonia` in COMPOSE_PROFILES, but it
+# is OUR image and follows the same version as the other three (gravar_imagens).
 IMG_VOICE_AGENT="${IMG_NS}/deskcomm-voice-agent"
 
-# A última versão publicada (ex.: "1.2.1"), ou vazio se não deu para saber.
+# The last published version (e.g.: "1.2.1"), or empty if you couldn't tell.
 #
-# Consulta o REMOTO, não o clone: o install.sh clona com `--depth 1`, que não
-# traz tag nenhuma, então `git tag -l` local devolveria vazio e a instalação
-# nasceria em `latest` sem ninguém perceber — que é justamente o defeito que
-# esta função existe para consertar.
+# Query the REMOTE, not the clone: install.sh clones with `--depth 1`,
+# which doesn't have any tags, so local `git tag -l` would return empty
+# and the installation would be created in `latest` without anyone
+# noticing — which is precisely the defect that this function exists to fix.
 #
-# Falha ABERTA de propósito: sem rede, sem git ou sem tag no remoto ela devolve
-# vazio e quem chama cai no canal móvel, como era antes. Travar a instalação de
-# alguém porque não deu para resolver um número de versão seria trocar um
-# problema de previsibilidade por um de disponibilidade.
+# OPEN failure on purpose: without network, without git or without tag on the
+# remote it returns empty and the caller ends up on the mobile channel, as it was
+# before. Stopping someone's installation because they couldn't resolve a version
+# number would be exchanging a problem of predictability for one of availability.
 ultima_versao_publicada() {
   local url="${1:-https://github.com/melgarafael/DeskcommCRM.git}" ref
   command -v git >/dev/null 2>&1 || return 0
-  # `grep -v -- -` descarta PRERELEASE (v1.11.0-rc1, v1.1.1-jmpo.1 — esta última
-  # existe de verdade neste repo). O `--sort=-v:refname` do git põe o prerelease
-  # ACIMA do release final quando `versionsort.suffix` não está configurado, e
-  # uma instalação nova nasceria num release candidate sem ninguém pedir.
+  # `grep -v -- -` drops PRERELEASE (v1.11.0-rc1, v1.1.1-jmpo.1 — the latter
+  # actually exists in this repo). Git's `--sort=-v:refname` puts the prerelease
+  # ABOVE the final release when `versionsort.suffix` is not configured, and a
+  # new installation would be created in a release candidate without anyone asking.
   ref="$(git ls-remote --tags --refs --sort=-v:refname "$url" 'v*' 2>/dev/null \
         | awk '{print $2}' | grep -v -- '-' | sed -n '1p')" || return 0
   [ -n "$ref" ] || return 0
   printf '%s' "${ref#refs/tags/v}"
 }
 
-# Código HTTP do manifest de uma referência nossa no GHCR, anonimamente.
-#   200 = existe e é pública | 404 = não existe | 403 = pacote PRIVADO | 000 = sem rede
+# HTTP code from the manifest of a reference of ours on GHCR, anonymously. 200 =
+#   exists and is public | 404 = does not exist | 403 = PRIVATE package | 000 = no network
 #
-# 403 é o caso que mais engana: pacote recém-criado no GHCR nasce privado, e
-# repositório público não muda isso. Enquanto ninguém trocar a visibilidade na
-# mão, o `docker compose pull` de toda VPS é negado — e como `pull` de serviço
-# com `image:` falha a operação inteira, a instalação morre no passo de subir.
+# 403 is the most misleading case: a newly created package in GHCR is born private,
+# and the public repository does not change that. As long as no one exchanges
+# visibility on hand, the entire VPS's `docker compose pull` is denied — and as service
+# `pull` with `image:` fails the entire operation, the installation dies on the way up.
 #
-# ⚠️ O DONO E O REGISTRO SAEM DO `IMG_NS`, NUNCA DE UM LITERAL. Achado por
-# @galeonel no PR #605: as duas URLs abaixo tinham `melgarafael` cravado. Num
-# fork que troca o `IMG_NS`, isso faz o pré-voo conferir os pacotes do UPSTREAM
-# enquanto `gravar_imagens` escreve no `.env` do cliente as referências do FORK
-# — a sonda mede um caminho e o usuário usa outro, que é a falha-em-verde do
-# passe 5 da triagem.
+# ⚠️ THE OWNER AND REGISTRATION COME FROM `IMG_NS`, NEVER FROM A
+# LITERAL. Found by @galeonel in PR #605: the two URLs below had
+# `melgarafael` embedded. In a fork that changes `IMG_NS`, this causes the
+# pre-flight to check the UPSTREAM packages while `gravar_imagens` writes
+# the FORK references to the client's `.env` — the probe measures one path
+# and the user uses another, which is the green failure of the 5 triage pass.
 #
-# E o literal escapava da catraca por acidente: `namespace-das-imagens.test.ts`
-# procura a string contígua `ghcr.io/melgarafael`, e a URL do token a parte em
-# `ghcr.io/token?scope=repository:melgarafael/`.
+# And the literal escaped the turnstile by accident:
+# `namespace-das-imagens.test.ts` looks for the contiguous string
+# `ghcr.io/melgarafael`, and the token URL breaks it into `ghcr.io/token?scope=repository:melgarafael/`.
 ghcr_status() {
   local img="$1" tag="$2" tok registry owner
   registry="${IMG_NS%%/*}"
@@ -2601,19 +2601,19 @@ ghcr_status() {
     "https://${registry}/v2/${owner}/${img}/manifests/${tag}" 2>/dev/null || printf '000'
 }
 
-# As TRÊS imagens existem e são públicas nesta referência?
+# Do the THREE images exist and are they public in this reference?
 #
-# Perguntar pelas três juntas, e não só pela do app, é o ponto: `deskcomm-worker`
-# e `deskcomm-scheduler` nasceram depois das releases que já existem, então
-# `deskcomm-worker:1.2.1` nunca vai existir — a v1.2.1 é passado. Pinar as três
-# numa versão sem conferir gravaria no .env do cliente duas referências
-# impossíveis, e o kit as construiria na VPS **em silêncio**, do topo da main:
-# app de uma release + worker/scheduler de outro código. Exatamente a mistura de
-# versões que a doutrina existe para proibir, no caminho de primeira impressão.
-# O nome ficou de quando eram três; hoje são quatro, e a lista acompanha a
-# matriz de publish-image.yml — quem cobra é
-# tests/unit/listas-de-imagens-seguem-matriz.test.ts. Renomear a função
-# quebraria o leitor daquele teste sem ganhar nada: o que importa é a lista.
+# Asking about the three together, and not just the app, is the point:
+# `deskcomm-worker` and `deskcomm-scheduler` were born after the releases that
+# already exist, so `deskcomm-worker:1.2.1` will never exist — v1.2.1 is in the
+# past. Pinning all three to a version without checking would record two impossible
+# references in the client's .env, and the kit would build them on the VPS **in
+# silence**, from the top of main: app from one release + worker/scheduler from
+# another code. Exactly the mixture of versions that the doctrine exists to prohibit,
+# in the way of first impression. The name stuck from when there were three; today
+# there are four, and the list follows the matrix of publish-image.yml — the one who
+# charges is tests/unit/listas-de-imagens-seguem-matriz.test.ts. Renaming the function
+# would break the reader of that test without gaining anything: what matters is the list.
 trio_publicado() {
   local tag="$1" i
   for i in deskcommcrm deskcomm-worker deskcomm-scheduler deskcomm-voice-agent; do
@@ -2622,9 +2622,9 @@ trio_publicado() {
   return 0
 }
 
-# Instalação nova usa uma única versão numérica nas quatro imagens próprias e
-# confere a imagem WAHA efetiva, inclusive quando foi escolhida pelo operador.
-# Só consulta registry; não escreve .env, banco, Docker ou configuração.
+# New installation uses a single numerical version in the four own images
+# and checks the effective WAHA image, even when chosen by the operator.
+# Only query registry; does not write .env, database, Docker or configuration.
 preflight_instalacao() { # <X.Y.Z> <linux/platform> <WAHA_IMAGE efetiva>
   local versao="${1:-}" plataforma="${2:-}" waha="${3:-}"
   if ! [[ "$versao" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -2639,10 +2639,10 @@ preflight_instalacao() { # <X.Y.Z> <linux/platform> <WAHA_IMAGE efetiva>
   fi
 }
 
-# Confere uma atualização real sem mudar o .env. No ARM64 legado, apenas os
-# defaults AMD64 conhecidos serão migrados por gravar_imagens DEPOIS do backup;
-# a sonda usa o destino futuro para não rejeitar falsamente a instalação.
-# WAHA customizada/Plus nunca é substituída nem na sonda nem no update.
+# Checks a real update without changing .env. On legacy ARM64 installations,
+# gravar_imagens migrates only known AMD64 defaults AFTER backup; the probe
+# uses the future target to avoid incorrectly rejecting the installation.
+# Custom/Plus WAHA images are never replaced by either the probe or the update.
 preflight_plataforma_atualizacao() { # <vX.Y.Z> <linux/platform>; usa WAHA_IMAGE carregada
   local tag="${1:-}" plataforma="${2:-}" versao waha
   if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -2661,29 +2661,29 @@ preflight_plataforma_atualizacao() { # <vX.Y.Z> <linux/platform>; usa WAHA_IMAGE
   fi
 }
 
-# O .env está com pin PELA METADE? (app fixado numa versão, worker/scheduler não)
+# Is the .env HALF pinned? (app fixed to a version, worker/scheduler not)
 #
-# Este é o estado que a transição produz e que nada denuncia. Medido em ensaio e
-# depois na produção: quem executa a primeira atualização é o `update.sh` que já
-# estava no disco — o antigo —, e ele só sabe gravar `APP_IMAGE`. O worker cai no
-# default do compose (`:stable`, um canal MÓVEL) e o script termina dizendo
-# "Atualização concluída — app no ar e saudável", sem uma palavra sobre isso.
+# This is the state that the transition produces and that gives nothing away. Measured in
+# rehearsal and then in production: the one who performs the first update is the
+# `update.sh` that was already on the disc — the old one — and he only knows how to record
+# `APP_IMAGE`. The worker falls into the compose default (`:stable`, a MOBILE channel) and the
+# script ends up saying "Atualização concluída — app no ar e saudável", without a word about it.
 #
-# Por que importa: na release seguinte o `stable` se move, e um `up -d` qualquer
-# — com `pull_policy: always`, que é o default de tag móvel — levaria o worker
-# sozinho para a versão nova enquanto o app permanece na antiga. Mistura de
-# versões que acontece sem ninguém pedir, e é o que o invariante 3 proíbe.
+# Why it matters: in the next release, `stable` moves, and any `up -d` — with
+# `pull_policy: always`, which is the mobile tag default — would take the worker
+# alone to the new version while the app remains on the old one. Mixing of
+# versions that happens without anyone asking, and that is what the 3 invariant prohibits.
 #
-# Ecoa os serviços sem pin, separados por espaço. Vazio = está tudo certo.
-valor_do_env() {  # valor_do_env <arquivo> <chave>   (sem aspas ao redor)
-  # O `|| true` não é decorativo: o `_common.sh` roda sob `set -euo pipefail`, e
-  # um `grep` que não casa sai 1 — o que, sem isto, mataria a função inteira
-  # justamente no caso que interessa (a chave AUSENTE). Custou dois casos verdes
-  # de mentira num teste antes de aparecer.
+# Echoes pinless services, separated by space. Empty = everything is ok.
+valor_do_env() {  # valor_do_env <file> <key> (no quotes around it)
+  # `|| true` is not decorative: `_common.sh` runs under `set -euo pipefail`, and
+  # a `grep` that doesn't match leaves 1 — which, without this, would
+  # kill the entire function precisely in the case that matters (the
+  # ABSENT key). It cost two green cases of lying in a test before appearing.
   { grep -E "^$2=" "$1" 2>/dev/null || true; } | head -1 | cut -d= -f2- | sed "s/^['\"]//; s/['\"]\$//"
 }
 
-tag_da_imagem() {  # tag_da_imagem <referência>  → a tag, ou vazio se não houver
+tag_da_imagem() {  # tag_da_imagem <reference> → the tag, or empty if there is none
   local ref="${1##*/}"
   case "$ref" in *:*) printf '%s' "${ref##*:}" ;; *) printf '' ;; esac
 }
@@ -2692,8 +2692,8 @@ pin_incompleto() {  # pin_incompleto [caminho do .env]
   local envfile="${1:-.env}" app_ref app_tag faltando="" par chave svc img tag
   [ -f "$envfile" ] || return 0
 
-  # Sem APP_IMAGE pinado não há "metade" nenhuma — é outra situação (instalação
-  # que nunca rodou update, ou que escolheu um canal de propósito).
+  # Without APP_IMAGE pinned there is no "metade" — it's another situation
+  # (installation that never ran an update, or that chose a channel on purpose).
   app_ref="$(valor_do_env "$envfile" APP_IMAGE)"
   [ -n "$app_ref" ] || return 0
   app_tag="$(tag_da_imagem "$app_ref")"
@@ -2712,41 +2712,41 @@ pin_incompleto() {  # pin_incompleto [caminho do .env]
   printf '%s' "${faltando# }"
 }
 
-# Completa o pin AUSENTE no .env, com a versão que a imagem EM EXECUÇÃO declara.
+# Completes the MISSING pin in the .env, with the version that the RUNNING image declares.
 #
-# A regra que torna isto seguro: **só preenche lacuna, nunca sobrescreve valor
-# explícito.** Chave ausente é omissão do `update.sh` antigo; chave presente é
-# decisão de quem opera — inclusive a decisão de seguir um canal móvel de
-# propósito. Um cron que corrigisse escolha alheia seria pior que o defeito.
+# The rule that makes this safe: **only fills gaps, never overwrites explicit
+# value.** Missing key is omission of the old `update.sh`; The key to this is the
+# decision of whoever operates — including the decision to pursue a mobile channel on
+# purpose. A cron that corrected someone else's choice would be worse than the defect.
 #
-# E a versão gravada é a que o contêiner JÁ está rodando (label
-# `org.opencontainers.image.version` da imagem em uso), não a do app. A diferença
-# importa: se o worker estiver numa versão diferente do app, gravar a do app
-# MUDARIA o que roda no próximo `up -d` — possivelmente um downgrade. Gravando o
-# que já está lá, a operação é congelamento puro: nada muda de comportamento
-# agora, e o próximo `update.sh` alinha as três.
+# And the recorded version is the one that the container is ALREADY running
+# (label `org.opencontainers.image.version` of the image in use), not the one of
+# the app. The difference matters: if the worker is on a different version of the
+# app, recording the app's version WOULD CHANGE what runs in the next `up -d` —
+# possibly a downgrade. By recording what is already there, the operation is pure
+# freezing: nothing changes behavior now, and the next `update.sh` aligns the three.
 #
-# Ecoa os serviços corrigidos, separados por espaço. Vazio = nada a fazer.
+# Echoes the corrected services, separated by space. Empty = nothing to do.
 completar_pin_ausente() {  # completar_pin_ausente [envfile]
   local envfile="${1:-.env}" par chave svc repo img ver corrigidos=""
   [ -f "$envfile" ] || return 0
-  # Esta guarda vale para execução não-root e não custa nada. NÃO é ela que
-  # protege o caso real: o cron roda como root, e root ignora `chmod`. Quem
-  # protege é a atomicidade do `set_env_var` (escreve num `.tmp` e faz `mv`) —
-  # medido com `chattr +i`, que barra até root: a escrita falha, a função sai 0
-  # e o `.env` original chega intacto do outro lado, com as customizações.
+  # This guard applies to non-root execution and costs nothing. It does NOT
+  # protect the real case: cron runs as root, which ignores `chmod`.
+  # Protection comes from `set_env_var` atomicity (write a `.tmp`, then `mv`) —
+  # measured with `chattr +i`, which blocks even root: writing fails, the
+  # function exits 0, and the original `.env` survives intact, including customizations.
   [ -w "$envfile" ] || return 0
 
   for par in "WORKER_IMAGE:worker:deskcomm-worker" "SCHEDULER_IMAGE:scheduler:deskcomm-scheduler"; do
     chave="${par%%:*}"; svc="$(printf '%s' "$par" | cut -d: -f2)"; repo="${par##*:}"
 
-    # LACUNA apenas. Valor explícito (mesmo em canal móvel) é intocável.
+    # GAP only. Explicit value (even on mobile channel) is untouchable.
     if { grep -qE "^${chave}=" "$envfile" 2>/dev/null; }; then continue; fi
 
     img="$(docker inspect "$(nome_do_projeto_atual)-${svc}-1" --format '{{.Config.Image}}' 2>/dev/null)" || img=""
     [ -n "$img" ] || continue
     ver="$(docker image inspect "$img" --format '{{index .Config.Labels "org.opencontainers.image.version"}}' 2>/dev/null)" || ver=""
-    # `<no value>` = imagem sem o label (build local). Canal não é versão.
+    # `<no value>` = image without label (local build). Channel is not version.
     case "$ver" in ""|"<no value>"|latest|main|stable) continue ;; esac
 
     set_env_var "$envfile" "$chave" "${IMG_NS}/${repo}:${ver}"
@@ -2756,15 +2756,15 @@ completar_pin_ausente() {  # completar_pin_ausente [envfile]
   printf '%s' "${corrigidos# }"
 }
 
-# Escreve no .env as três imagens da MESMA versão + o pull_policy que combina
-# com a mutabilidade da tag.
+# Write the three images of the SAME version in the .env +
+# the pull_policy that matches the mutability of the tag.
 #
-# As três juntas porque elas sobem juntas: app numa versão e worker em `latest`
-# é a matriz de compatibilidade que ninguém testou. E o pull_policy não é
-# detalhe — foi medido que, com `always` e o registry sem responder para aquela
-# referência, o `up -d` FALHA e o contêiner não sobe, mesmo com a imagem já no
-# disco. Numa tag imutável isso não protege de nada e só amarra a subida do CRM
-# do cliente à disponibilidade do GHCR.
+# The three together because they go up together: app in one version and worker in
+# `latest` is the compatibility matrix that no one has tested. And pull_policy is
+# not a detail — it was measured that, with `always` and the registry not responding
+# to that reference, `up -d` FAILS and the container does not go up, even with the
+# image already on disk. In an immutable tag, this does not protect against anything
+# and only ties the increase in the customer's CRM to the availability of the GHCR.
 #
 #   gravar_imagens .env 1.2.1   → pinado,  pull_policy=missing
 #   gravar_imagens .env latest  → canal,   pull_policy=always
@@ -2780,17 +2780,17 @@ gravar_imagens() {
   set_env_var "$envfile" WORKER_PULL_POLICY    "$politica"
   set_env_var "$envfile" SCHEDULER_IMAGE       "${IMG_SCHEDULER}:${versao}"
   set_env_var "$envfile" SCHEDULER_PULL_POLICY "$politica"
-  # A quarta imagem só é puxada com o profile `telefonia` ligado — compose não
-  # puxa serviço de profile inativo. Gravá-la sempre é o que garante que, no
-  # dia em que o dono ligar a telefonia, ela suba na MESMA versão do resto, e
-  # não no `stable` móvel do default do compose.
+  # The fourth image is only pulled with the `telefonia` profile turned on —
+  # compose does not pull the inactive profile service. Recording it always
+  # ensures that, on the day the owner turns on the phone, it goes up in the
+  # SAME version as the rest, and not in the mobile `stable` of compose's default.
   set_env_var "$envfile" VOICE_AGENT_IMAGE       "${IMG_VOICE_AGENT}:${versao}"
   set_env_var "$envfile" VOICE_AGENT_PULL_POLICY "$politica"
-  # O WAHA de quem já roda em ARM mora AQUI, e não numa linha do update.sh: é
-  # esta função que o update.sh ANTIGO chama depois de reler o kit, então é
-  # assim que a troca chega já na atualização que a traz. O export vale porque
-  # o compose prefere a variável do ambiente (que o enter_project exportou com o
-  # valor velho) à do .env.
+  # The WAHA of those who already run on ARM lives HERE, and not in a line
+  # from update.sh: this is the function that the OLD update.sh calls after
+  # rereading the kit, so this is how the change arrives in the update that
+  # brings it. Export is valid because compose prefers the environment
+  # variable (which enter_project exported with the old value) to the .env variable.
   local waha_atual
   waha_atual="$(sed -n 's/^WAHA_IMAGE=//p' "$envfile" 2>/dev/null | tail -1 | tr -d "\"'")"
   if waha_amd64_conhecido_em_arm "$(uname -m 2>/dev/null || true)" "$waha_atual"; then
@@ -2799,39 +2799,39 @@ gravar_imagens() {
     set_env_var "$envfile" WAHA_IMAGE "$WAHA_IMAGE"
     c_ylw "$(t "  (WAHA trocado para a variante oficial ARM64: {1})" "$WAHA_IMAGE")"
   fi
-  # O par dos avisos com o app fechado mora aqui pelo MESMO motivo do WAHA
-  # acima: é a função que o update.sh antigo chama depois de reler o kit, então
-  # o par chega já na primeira atualização. E chega antes do pull e do `up -d`.
+  # The pair of warnings with the app closed lives here for the SAME reason as WAHA
+  # above: it is the function that the old update.sh calls after rereading the kit,
+  # so the pair arrives in the first update. And it arrives before pull and `up -d`.
   completar_par_vapid "$envfile"
 }
 
-# ── Os segredos da chamada de voz, no .env de quem já tinha instalado ────────
+# ── The secrets of voice calling, in the .env of those who had already installed it ────────
 #
-# A doutrina de packaging é literal: "bump de versão não pode exigir que o
-# operador edite `.env`, compose ou qualquer arquivo à mão". A chamada de voz
-# (spec 18) trouxe três chaves novas, e o serviço NÃO SOBE sem duas delas.
+# The packaging doctrine is literal: "bump de versão não pode exigir que o
+# operador edite `.env`, compose ou qualquer arquivo à mão". The voice call (spec
+# 18) brought three new keys, and the service DOES NOT GO UP without two of them.
 #
-# Quem instalou antes desta versão não as tem. Sem esta função, o dia em que ele
-# quisesse ligar a voz começaria por inventar dois segredos num editor de texto
-# dentro de uma VPS — que é exatamente o passo que a doutrina proíbe.
+# Those who installed it before this version do not have them. Without this function,
+# the day he wanted to turn on his voice he would start by inventing two secrets in
+# a text editor inside a VPS — which is exactly the step that the doctrine prohibits.
 #
-# LACUNA APENAS, como `completar_pin_ausente`: chave já presente (mesmo vazia
-# por escolha de quem operou) é intocável. Preencher só o que falta é a
-# diferença entre curar e sobrescrever.
+# GAP ONLY, like `completar_pin_ausente`: key already present (even
+# empty by choice of whoever operated it) is untouchable. Filling in
+# only what is missing is the difference between curing and overwriting.
 #
-# ⚠️ ISTO NÃO LIGA A FEATURE. As chaves geradas ficam paradas até alguém pôr
-# `voz` em COMPOSE_PROFILES: sem o profile, o compose nem cria o contêiner.
-# Gerar credencial para um serviço desligado não é risco — é o que faz o
-# desligado poder virar ligado sem passo manual.
+# ⚠️ THIS DOES NOT CONNECT THE FEATURE. The generated keys stay put until someone
+# puts `voz` in COMPOSE_PROFILES: without the profile, compose doesn't even
+# create the container. Generating a credential for a disconnected service is not a
+# risk — it is what makes the disconnected service turned on without manual steps.
 completar_segredos_da_voz() {  # completar_segredos_da_voz [envfile]
   local envfile="${1:-.env}" criados="" chave
   [ -f "$envfile" ] || return 0
-  # Somente-leitura (montagem read-only, permissão errada): não é erro daqui.
+  # Read-only (read-only mounting, wrong permission): it's not an error here.
   [ -w "$envfile" ] || return 0
 
   for chave in WACALLS_ADMIN_USER WACALLS_ADMIN_PASSWORD WACALLS_API_TOKEN; do
-    # `^CHAVE=` casa inclusive a linha com valor vazio — que é presença, não
-    # lacuna. Só a AUSÊNCIA da linha é preenchida.
+    # `^CHAVE=` even matches the line with an empty value — which is a
+    # presence, not a gap. Only the ABSENCE of the line is filled in.
     grep -qE "^${chave}=" "$envfile" && continue
     if [ "$chave" = "WACALLS_ADMIN_USER" ]; then
       set_env_var "$envfile" "$chave" "deskcomm"
@@ -2846,23 +2846,23 @@ completar_segredos_da_voz() {  # completar_segredos_da_voz [envfile]
 
 # ── O par VAPID: avisos com o app fechado (Web Push) ────────────────────────
 #
-# Nasce sozinho na instalação e na atualização, UMA vez, e nunca é trocado
-# (ADR-0006, D6): trocar o par desliga os avisos de todo aparelho já inscrito, e
-# cada atendente teria de religá-los à mão. Operador não edita `.env` para ter
-# push (docs/doctrine/packaging.md).
+# It comes alone during installation and updating, ONCE, and is never
+# changed (ADR-0006, D6): changing the pair turns off the warnings on every
+# device already registered, and each attendant would have to reconnect them by
+# hand. Operator does not edit `.env` to have push (docs/doctrine/packaging.md).
 #
-# A lacuna aqui é VALOR VAZIO, não só linha ausente — diferente de
-# `completar_segredos_da_voz`: o install grava `VAPID_*=""` em toda instalação,
-# então vazio é o padrão, não a escolha de alguém. Vazio é medido com a régua do
-# `trim()` do app (lib/notifications/vapid.ts): espaço e CR de um `.env` editado
-# no Windows contam como vazio, senão a tela pede para atualizar e a atualização
-# não faz nada.
+# The gap here is EMPTY VALUE, not just missing line — unlike
+# `completar_segredos_da_voz`: install writes `VAPID_*=""` to every
+# installation, so empty is the default, not someone's choice. Empty is
+# measured with the app's `trim()` measurement criterion
+# (lib/notifications/vapid.ts): space and CR of a `.env` edited in Windows
+# count as empty, otherwise the screen asks to update and the update does nothing.
 
 _b64url() { base64 | tr -d '\n=' | tr '/+' '_-'; }
 
-# Par P-256 só com openssl + coreutils (xxd não é garantido num Ubuntu mínimo).
-# Imprime "publica privada" em base64url sem padding. A chave fica só em memória.
-# Formato inesperado = falha, nunca lixo gravado.
+# Pair P-256 only with openssl + coreutils (xxd is not guaranteed on
+# minimal Ubuntu). Prints "publica privada" in base64url without padding. The
+# key is only in memory. Unexpected format = failure, never recorded garbage.
 gerar_par_vapid() {
   local pem hex pub priv
   pem="$(openssl ecparam -name prime256v1 -genkey -noout 2>/dev/null)" || return 1
@@ -2876,47 +2876,47 @@ gerar_par_vapid() {
   printf '%s %s\n' "$pub" "$priv"
 }
 
-# completar_par_vapid [envfile] — usada pelo install.sh (depois de escrever o
-# .env) e pela atualização (antes da decisão de versão e dentro de
-# `gravar_imagens`). Quando cria o par, deixa PAR_VAPID_CRIADO=1. Sempre devolve 0: o
-# push é opcional, e nem a instalação nem a atualização morrem por causa dele.
+# completar_par_vapid [envfile] — used by install.sh (after writing the .env)
+# and by update (before the version decision and within `gravar_imagens`).
+# When you create the pair, leave PAR_VAPID_CRIADO=1. It always returns 0: the
+# push is optional, and neither the installation nor the update die because of it.
 completar_par_vapid() {
   local envfile="${1:-.env}" pub priv par tmp
   [ -f "$envfile" ] || return 0
-  # `export ` e recuo no começo da linha: o Compose lê as duas formas, então
-  # elas também são o par (senão o kit gravaria um segundo, e o Compose fica
-  # com o último — a troca que a D6 proíbe).
+  # `export ` and indentation at the beginning of the line: Compose reads
+  # both shapes, so they are also the pair (otherwise the kit would record a
+  # second one, and Compose takes the last one — the exchange that D6 prohibits).
   pub="$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?VAPID_PUBLIC_KEY=//p' "$envfile" 2>/dev/null | tail -1 | tr -d "\"' \t\r")"
   priv="$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?VAPID_PRIVATE_KEY=//p' "$envfile" 2>/dev/null | tail -1 | tr -d "\"' \t\r")"
 
   [ -n "$pub" ] && [ -n "$priv" ] && return 0
   if [ -n "$pub$priv" ]; then
-    # Meia chave: gerar a outra quebraria o par, e trocar a que existe é a
-    # troca que a D6 proíbe. Quem decide é quem opera.
+    # Half key: generating the other would break the pair, and exchanging the one that
+    # exists is the exchange that D6 prohibits. Those who decide are those who operate.
     c_ylw "$(t "  ⚠ Só uma das duas chaves dos avisos com o app fechado (VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY) está no .env. Não gerei a outra, para não quebrar o par.")"
     c_ylw "$(t "    Para o kit gerar um par novo, apague as duas linhas e rode: bash hostgator-setup-kit/update.sh")"
     return 0
   fi
   if [ ! -w "$envfile" ]; then
-    # Montagem somente-leitura ou permissão errada: não é erro daqui, mas a tela
-    # manda atualizar, e a atualização calada não diria por que nada mudou.
+    # Read-only mounting or wrong permission: it's not an error here, but the screen
+    # tells you to update, and the silent update wouldn't tell you why nothing changed.
     c_ylw "$(t "  ⚠ Não criei as chaves dos avisos com o app fechado: não consigo escrever no .env. Confira a permissão do arquivo e rode a atualização de novo.")"
     return 0
   fi
 
   if ! par="$(gerar_par_vapid)"; then
-    # Falha fechado na ação (nada gravado) e aberto na informação (o aviso).
+    # Failed closed in the action (nothing recorded) and open in the information (the warning).
     c_ylw "$(t "  ⚠ Não consegui gerar as chaves dos avisos com o app fechado; o resto segue normal. Para tentar de novo: bash hostgator-setup-kit/update.sh")"
     return 0
   fi
   pub="${par% *}"; priv="${par#* }"
 
-  # As duas chaves numa escrita só: dois `set_env_var` seguidos deixariam meia
-  # chave se o processo morresse entre eles — e a regra acima se recusaria, para
-  # sempre, a curar o que o próprio kit estragou.
+  # The two keys in one writing: two `set_env_var` in a row would
+  # leave half a key if the process died between them — and the rule
+  # above would refuse, forever, to cure what the kit itself damaged.
   tmp="${envfile}.tmp.$$"
-  # `umask 077`: a cópia leva todos os segredos do .env e não pode passar um
-  # instante legível por outros usuários antes do chmod.
+  # `umask 077`: the copy takes all the secrets from the
+  # .env and cannot be readable by other users before chmod.
   if ! ( umask 077
          { { grep -vE '^[[:space:]]*(export[[:space:]]+)?VAPID_(PUBLIC|PRIVATE)_KEY=' "$envfile" || true; } \
            && printf 'VAPID_PUBLIC_KEY=%s\nVAPID_PRIVATE_KEY=%s\n' "$pub" "$priv"; } > "$tmp" ) \
@@ -2925,78 +2925,78 @@ completar_par_vapid() {
     c_ylw "$(t "  ⚠ Não consegui gerar as chaves dos avisos com o app fechado; o resto segue normal. Para tentar de novo: bash hostgator-setup-kit/update.sh")"
     return 0
   fi
-  # O ambiente também: o `load_env` exportou o vazio, e é dele que o compose lê
-  # o que interpola.
+  # The environment too: `load_env` exported the void, and
+  # it is from there that compose reads what it interpolates.
   VAPID_PUBLIC_KEY="$pub"; VAPID_PRIVATE_KEY="$priv"
   export VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY
-  # Para quem chamou saber que precisa subir o app de novo (o retorno é sempre 0).
+  # For those who called, know that they need to upload the app again (the return is always 0).
   PAR_VAPID_CRIADO=1
   c_grn "$(t "✓ chaves dos avisos com o app fechado criadas (uma vez só: não troque, trocar desliga os avisos de todo aparelho já inscrito)")"
 }
 
-# Grava (ou reescreve) uma chave no .env — sem duplicar linha se ela já existe.
-#   set_env_var .env APP_IMAGE ghcr.io/…:1.1.0
+# Writes (or rewrites) a key to .env — without duplicating a line
+#   if it already exists. set_env_var .env APP_IMAGE ghcr.io/…:1.1.0
 #
-# É o que faz uma escolha SOBREVIVER ao processo que a fez. `export APP_IMAGE=…`
-# vale só enquanto o script roda: o docker-compose.prod.yml lê a imagem do .env,
-# então um `docker compose up -d` rodado à mão pelo dono semanas depois (comando
-# documentado no README) voltaria pro APP_IMAGE gravado no install (":latest") e
-# DESFARIA a atualização — app do topo da main sobre o banco da versão
-# instalada, exatamente o modo de falha pelo qual o Watchtower foi descartado.
+# This makes a selection SURVIVE the process that made it. `export
+# APP_IMAGE=…` only lasts while the script runs: docker-compose.prod.yml
+# reads the image from .env, so a manual `docker compose up -d` weeks later
+# (documented in README) would restore the APP_IMAGE saved at installation
+# (":latest") and UNDO the update — app from main's tip against the
+# installed release's database, precisely the failure mode that ruled out Watchtower.
 set_env_var() {
   local envfile="$1" key="$2" value="$3" tmp
   [ -f "$envfile" ] || return 0
   tmp="${envfile}.tmp.$$"
-  # "|| true": com pipefail, grep -v que filtra TODAS as linhas (arquivo de uma
-  # linha só) sai 1 e derrubaria o script por set -e antes do append.
+  # "|| true": with pipefail, grep -v which filters ALL lines (a file
+  # line only) exits 1 and would overturn the script by set -e before the append.
   { grep -vE "^${key}=" "$envfile" || true; } > "$tmp"
   printf '%s=%s\n' "$key" "$value" >> "$tmp"
-  chmod 600 "$tmp"   # o .env tem segredos: o tmp nasce com o mesmo rigor
+  chmod 600 "$tmp"   # .env has secrets: tmp was born with the same rigor
   mv "$tmp" "$envfile"
 }
 
-# Resolve o UUID de um usuário pelo e-mail (admin API do Supabase).
+# Resolves a user's UUID by email (Supabase admin API).
 #
-# ── O `filter` do GoTrue é BUSCA POR SUBSTRING, não expressão ────────────────
-# Esta função pedia `?filter=email.eq.<email>` — sintaxe do PostgREST, que o
-# GoTrue não fala. Ele trata a string inteira como termo de busca, nenhum e-mail
-# contém "email.eq.", e a resposta é SEMPRE vazia. Medido em 2026-08-31 contra o
-# projeto de produção, com um e-mail que existe:
+# ── GoTrue's `filter` is SUBSTRING SEARCH, not expression ────────────────
+# This function asked for `?filter=email.eq.<email>` — PostgREST syntax,
+# which GoTrue doesn't speak. It treats the entire string as a search term,
+# no email contains "email.eq.", and the response is ALWAYS empty. Measured
+# in 2026-08-31 against the production project, with an email that exists:
 #
 #   GET /auth/v1/admin/users?filter=email.eq.<existente>  → 200 {"users":[]}
 #   GET /auth/v1/admin/users?filter=<existente>           → 200 {"users":[<ele>]}
 #
-# Consequência: `reset-password.sh` morria com "Usuário '<email>' não
-# encontrado" para TODO e-mail — o único caminho de recuperação de senha de uma
-# instalação sem SMTP, que é o estado normal de um self-host, e o mesmo comando
-# que o CLAUDE.md do kit manda usar quando a pessoa se tranca fora.
+# Consequence: `reset-password.sh` died with "Usuário '<email>' não
+# encontrado" for ALL e-mail — the only password recovery path for an
+# installation without SMTP, which is the normal state of a self-host, and the same
+# command that CLAUDE.md in the kit tells you to use when the person locks himself out.
 #
-# ── Por que o casamento tem de ser EXATO aqui ────────────────────────────────
-# Justamente por ser substring, `ana@empresa.com` casa também
-# `mariana@empresa.com`. Um `head -1` cego devolveria o UUID da outra pessoa
-# numa função cujo único consumidor TROCA SENHA. O padrão abaixo ancora no
-# prefixo do objeto de usuário (id→aud→role→email, nessa ordem), que nenhum
-# objeto aninhado de `identities` tem — e exige o e-mail inteiro, com os pontos
-# escapados (em BRE `.` casa qualquer caractere, e sem escapar
-# `elias.gervanno@x` casaria `eliasXgervanno@x`).
+# ── Why marriage has to be EXACT here ────────────────────────────────
+# Precisely because it is a substring, `ana@empresa.com` also matches
+# `mariana@empresa.com`. A blind `head -1` would return the other
+# person's UUID in a function whose only consumer CHANGES PASSWORD. The
+# pattern below anchors in the prefix of the user object (id→aud→role→email,
+# in that order), which no nested object of `identities` has — and requires
+# the entire email, with the dots escaped (in BRE `.` matches any
+# character, and without escaping `elias.gervanno@x` would match `eliasXgervanno@x`).
 #
-# Falha FECHADA: se o GoTrue mudar a ordem dos campos, o padrão não casa e a
-# função devolve vazio — quem chama morre com "não encontrado", que é ruim mas
-# recuperável. Devolver o UUID errado, não.
+# CLOSED failure: if GoTrue changes the order of the fields, the pattern
+# does not match and the function returns empty — the caller dies with "não
+# encontrado", which is bad but recoverable. Returning the wrong UUID, no.
 #
-# ── Por que o `|| return 0` do fim não é enfeite ────────────────────────────
-# `_common.sh` roda sob `set -euo pipefail`, e o consumidor resolve o UUID numa
-# ATRIBUIÇÃO: `uid="$(owner_id_by_email "$EMAIL")"`. O status da atribuição é o
-# da substituição, então uma função que devolve não-zero mata o script ALI — na
-# linha de cima do `[ -n "$uid" ] || die "$(t "Usuário não encontrado.")"`, que nunca
-# chega a rodar. E o `grep` devolve 1 justamente quando não casa ninguém, que é
-# o caso em que a mensagem existe para falar.
+# ── Why the `|| return 0` at the end is not a decoration
+# `_common.sh` runs under `set -euo pipefail`, and the consumer resolves the UUID in a
+# ASSIGNMENT: `uid="$(owner_id_by_email "$EMAIL")"`. The status of the assignment is the
+# of substitution, then a function that returns non-zero kills the ALI script — in
+# `[ -n "$uid" ] || die "$(t "Usuário não encontrado.")"`'s top line, which never
+# it starts to spin. And `grep` returns 1 precisely when it doesn't
+# match anyone, which is the case in which the message exists to speak.
 #
-# Medido em 2026-09-03 contra o GoTrue local v2.188.1, e-mail inexistente, as
-# duas linhas reais do reset-password.sh: rc=1 e NENHUMA saída — o operador que
-# erra uma letra no endereço não vê aviso nenhum, só o prompt de volta. "Não
-# encontrado" era uma mensagem inalcançável. O `|| return 0` põe a decisão onde
-# ela pertence: a função devolve VAZIO, e quem chama decide o que dizer.
+# Measured in 2026-09-03 against the local GoTrue v2.188.1, non-existent
+# email, the two real lines of reset-password.sh: rc=1 and NO output — the
+# operator who misses a letter in the address sees no warning, just the prompt back. "No
+# found" was an unreachable message. `|| return 0` puts the decision where
+# it belongs: the function returns EMPTY, and the caller decides what to say.
 owner_id_by_email() {
   local email="$1" resp esc
   resp="$(curl -fsS "${NEXT_PUBLIC_SUPABASE_URL}/auth/v1/admin/users?filter=${email}" \
@@ -3008,66 +3008,66 @@ owner_id_by_email() {
     | head -1 | sed 's/^"id":"//;s/".*//' || return 0
 }
 
-# Ativa (idempotente) o cron que dispara o drain de eventos a cada minuto. SEM
-# isso, nenhuma automação/webhook roda num self-host: neste kit os workers são
-# lidos por cron, não por trigger→HTTP nem fila gerenciada (doutrina do
-# projeto: trigger Postgres nunca faz HTTP). Chamada por install.sh e
-# update.sh — re-rodar não duplica a linha do crontab.
-# ── Cron: uma instalação nunca mexe na linha de outra ────────────────────────
-# O filtro era `crontab -l | grep -v 'event-log-drain' | crontab -`: casava com
-# a linha de QUALQUER instalação do host. Instalar uma segunda instância na
-# mesma VPS apagava as duas linhas da primeira — o drain de eventos e o agente
-# de atualização — em silêncio, e o dono só descobriria pelo que parou de
-# acontecer. Confirmado numa VPS com produção rodando: as linhas dela seriam
-# levadas por uma instalação nova em outra pasta.
+# Activates (idempotent) the cron that triggers the event drain every
+# minute. WITHOUT this, no automation/webhook runs on a self-host: in
+# this kit the workers are read by cron, not by trigger→HTTP nor managed
+# queue (project doctrine: trigger Postgres never does HTTP). Called by
+# install.sh and update.sh — re-running does not duplicate the crontab line.
+# ── Cron: one installation never touches the line of another ────────────────────────
+# The filter was `crontab -l | grep -v 'event-log-drain' | crontab -`:
+# it matched the line of ANY host installation. Installing a second
+# instance on the same VPS would erase the two lines of the first — the
+# event drain and the update agent — silently, and the owner would only
+# find out from what stopped happening. Confirmed on a VPS with production
+# running: its lines would be taken by a new installation in another folder.
 #
-# Agora cada linha carrega um marcador com o diretório da instalação, e o
-# filtro remove só as que são dela.
-# O marcador identifica a instalação E O PAPEL da linha. O papel não é enfeite:
-# com um marcador só por instalação, a segunda função a rodar apagava a linha da
-# primeira (o filtro remove tudo que casa com o marcador, e as duas linhas
-# casavam). Medido na VPS: depois de instalar, sobrava só o agente e o CRM ficava
-# SEM o drain de eventos — a automação inteira parada, em silêncio.
+# Now each line carries a marker with the installation directory, and the
+# filter only removes those that belong to it. The marker identifies the
+# installation AND ROLE of the line. Paper is not an ornament: with a marker
+# just installed, the second function to be run erases the line from the first
+# (the filter removes everything that matches the marker, and the two lines
+# match). Measured on the VPS: after installing, only the agent was left and the
+# CRM was left WITHOUT the event drain — the entire automation stopped, in silence.
 cron_tag() { printf '# deskcomm:%s:%s' "${PROJECT_DIR:-$PWD}" "${1:?papel da linha (drain|agent)}"; }
 
-# Puro (testável sem tocar no crontab real): lê o crontab atual em stdin e
-# imprime o novo. Tira as linhas DESTA instalação — pelo marcador, e também
-# pela `assinatura` para as linhas legadas, escritas antes de o marcador
-# existir, que sem isso ficariam duplicadas a cada re-execução.
-cron_merge() {  # cron_merge <marcador> <assinatura_legada> <linha_nova>
+# Pure (testable without touching the actual crontab): reads the current crontab
+# from stdin and prints the new one. Remove the lines FROM THIS installation —
+# by the marker, and also by `assinatura` for the legacy lines, written before
+# the marker existed, which would otherwise be duplicated with each re-execution.
+cron_merge() {  # cron_merge <marker> <assinatura_legada> <linha_nova>
   local marcador="$1" legado="$2" nova="$3"
   { grep -vF -e "$marcador" | grep -vF -e "$legado"; } || true
   printf '%s\n' "$nova"
 }
 
-# ── O segredo do cron mora num ARQUIVO, nunca na linha do crontab ────────────
-# O `cron` do Ubuntu registra no syslog a linha de comando inteira de cada
-# execução. Com `-H "Authorization: Bearer <segredo>"` escrito na linha, o
-# segredo que libera as rotas de cron (e a de atualização do agente) ia para o
-# log a cada minuto — medido numa VPS de produção em 2026-09-17: 24.827 linhas
-# no journal, legíveis por qualquer coisa que leia o log do sistema e copiadas
-# para cada relatório que alguém tira dele.
+# ── The cron secret lives in a FILE, never in the crontab line ────────────
+# Ubuntu's `cron` logs the entire command line of each execution to
+# syslog. With `-H "Authorization: Bearer <segredo>"` written on the
+# line, the secret that frees the cron routes (and the agent update
+# route) went to the log every minute — measured on a production VPS in
+# 2026-09-17: 24.827 lines in the journal, readable by anything that
+# reads the system log and copied to every report someone pulls from it.
 #
-# Agora a linha aponta para `.env.cron-drain` (`curl -H @arquivo`, curl ≥ 7.55),
-# que nasce com 600 e é regravado a cada install/update a partir do `.env`:
-# trocar o segredo no `.env` e rodar o update basta para o cron acompanhar. O
-# nome casa com `.env*` de propósito — `.gitignore` e `.dockerignore` já o
-# deixam de fora.
-gravar_cabecalho_do_cron() {  # gravar_cabecalho_do_cron <arquivo> <segredo>
+# Now the line points to `.env.cron-drain` (`curl -H @arquivo`,
+# curl ≥ 7.55), which starts with 600 and is rewritten with each
+# install/update from `.env`: changing the secret in `.env` and
+# running the update is enough for cron to keep up. The name matches
+# `.env*` on purpose — `.gitignore` and `.dockerignore` already leave it out.
+gravar_cabecalho_do_cron() {  # gravar_cabecalho_do_cron <file> <secret>
   local arquivo="$1" segredo="$2" tmp
-  # `mktemp` cria com 600 desde o primeiro byte: um `printf > arquivo` seguido
-  # de `chmod` deixaria o segredo legível por um instante, e o `mv` troca de uma vez.
+  # `mktemp` creates with 600 from the first byte: a `printf > arquivo` followed by
+  # `chmod` would leave the secret readable for an instant, and `mv` swaps it at once.
   tmp="$(mktemp "${arquivo}.XXXXXX")" || return 1
   if ! printf 'Authorization: Bearer %s\n' "$segredo" > "$tmp"; then rm -f "$tmp"; return 1; fi
   chmod 600 "$tmp" && mv -f "$tmp" "$arquivo"
 }
 
 setup_event_log_drain_cron() {
-  # A troca da senha que vazou vive AQUI, e não no corpo do update.sh, porque
-  # esta é a função que o corpo de QUALQUER update.sh já publicado chama depois
-  # de reler este arquivo (bloco 7): o corpo que roda na atualização é o da
-  # versão antiga, e só as funções são as novas. Fora do update.sh (install.sh
-  # nasce marcado; o agent.sh chama a troca por conta própria) não se troca.
+  # The leaked password change lives HERE, and not in the body of update.sh, because
+  # this is the function that the body of ANY update.sh already published calls after
+  # rereading this file (block 7): the body that runs in the update is that of the old
+  # version, and only the functions are the new ones. Outside the update.sh
+  # (install.sh is born marked; the agent.sh calls the exchange on its own) cannot be exchanged.
   if [ "$(basename "$0")" = update.sh ] && [ -z "${DESKCOMM_AGENT_REPORT:-}" ]; then
     trocar_segredo_do_cron_vazado || true
   fi
@@ -3081,9 +3081,9 @@ setup_event_log_drain_cron() {
   local url_drain="${NEXT_PUBLIC_APP_URL}/api/v1/cron/event-log-drain"
   local marcador; marcador="$(cron_tag drain)"
 
-  # "primeira vez" é sobre ESTA instalação, não sobre o host: com o teste antigo
-  # ('existe alguma linha de event-log-drain?'), uma instalação nova numa VPS
-  # que já roda outra se achava veterana e pulava a higienização de eventos.
+  # "primeira vez" is about THIS installation, not the host: with the old test
+  # ('existe alguma linha de event-log-drain?'), a new installation on a VPS that
+  # already runs another thought it was a veteran and skipped event sanitization.
   local first_time=1
   if crontab -l 2>/dev/null | grep -qF -e "$url_drain"; then first_time=0; fi
 
@@ -3091,73 +3091,73 @@ setup_event_log_drain_cron() {
   gravar_cabecalho_do_cron "$cabecalho" "$secret" \
     || { c_ylw "$(t "⚠ não consegui gravar {1} — não ativei o cron das automações." "$cabecalho")"; return 0; }
 
-  # A linha legada (com o Bearer escrito nela) sai pela assinatura da URL.
-  # ⚠️ Numa instalação existente isso só acontece a partir do update SEGUINTE ao
-  # que traz este conserto: o `update.sh` faz `source` deste arquivo ANTES do
-  # `git checkout` da tag, então no update que o traz quem roda aqui ainda é a
-  # versão anterior desta função.
-  # ── A LINHA DO HOST É VIGIA, NÃO O SEGUNDO DRENO (#2235) ──────────────────
+  # The legacy line (with Bearer written on it) comes out through the URL
+  # signature. ⚠️ In an existing installation, this only happens from the
+  # update FOLLOWING the one that brings this fix: `update.sh` makes `source`
+  # of this file BEFORE the `git checkout` of the tag, so in the update that
+  # brings it, the one running here is still the previous version of this function.
+  # ── THE HOST LINE IS THE WATCH, NOT THE SECOND DRAIN (#2235) ──────────────────
   #
-  # Até aqui esta linha era `* * * * * curl … event-log-drain`, e o `scheduler`
-  # do compose faz a MESMA chamada no mesmo minuto. Numa instalação do kit os
-  # dois rodavam juntos: a issue #2235 mediu ~62% das chamadas `service_role` ao
-  # PostgREST na `event_log`, com o sistema parado e ninguém usando o produto.
+  # Until now this line was `* * * * * curl … event-log-drain`, and compose's
+  # `scheduler` makes the SAME call in the same minute. In a kit installation,
+  # the two ran together: issue #2235 measured ~62% of `service_role` calls to
+  # PostgREST on `event_log`, with the system stopped and no one using the product.
   #
-  # A redundância tem valor (scheduler caído não pode parar automação, webhook
-  # nem derivação de mídia), então ela não é removida — é rebaixada: de 15 em 15
-  # minutos, e o script só dispara o dreno quando o contêiner `scheduler` desta
-  # instalação NÃO está rodando. Instalação saudável: ~4 chamadas/hora em vez de
-  # 60; scheduler fora do ar: o dreno continua chegando, com atraso de até 15
-  # min (o produto já vive com 1 min de cadência e handlers idempotentes).
+  # Redundancy has value (dropped scheduler cannot stop automation, webhook or
+  # media derivation), so it is not removed — it is demoted: from 15 to 15
+  # minutes, and the script only triggers the drain when the `scheduler` container
+  # of this installation is NOT running. Healthy installation: ~4 calls/hour
+  # instead of 60; scheduler down: the drain continues to arrive, with a delay of up
+  # to 15 min (the product already lives with 1 min of cadence and idempotent handlers).
   #
-  # O nome do projeto compose entra como argumento porque o filtro do `docker ps`
-  # é por rótulo: sem ele, duas instalações na mesma VPS (caso previsto em
-  # `cron_tag`) fariam o scheduler de uma calar o vigia da outra.
+  # The name of the compose project is included as an argument because the `docker ps`
+  # filter is by label: without it, two installations on the same VPS (if provided for
+  # in `cron_tag`) would cause the scheduler of one to silence the watchman of the other.
   local vigia="${PROJECT_DIR:-$PWD}/hostgator-setup-kit/drain-watchdog.sh"
   local projeto; projeto="$(nome_do_projeto_atual)"
   local cron_line="*/15 * * * * \"${vigia}\" \"${url_drain}\" \"${cabecalho}\" \"${projeto}\" ${marcador}"
-  # ⚠️ `|| true` OBRIGATÓRIO, e não é defensividade: `crontab -l` sai com status
-  # 1 (sem stdout, só um aviso no stderr) quando o usuário NUNCA teve crontab —
-  # o caso NORMAL de uma VPS recém-provisionada, que é o caso normal de quem
-  # instala este produto. Sob `set -o pipefail` (linha 3 deste arquivo, e
-  # `install.sh:12`) esse 1 vaza pelo pipe mesmo com os estágios seguintes
-  # bem-sucedidos — `false | true` também sai 1 —, e o `set -e` mata o
-  # instalador AQUI, no bloco 11, DEPOIS de a linha do cron já ter sido gravada.
-  # O dono vê o script morrer sem mensagem, numa instalação que na verdade
-  # funcionou.
+  # ⚠️ `|| true` MANDATORY, and it's not defensiveness: `crontab -l` leaves with status
+  # 1 (no stdout, just a warning on stderr) when the user NEVER had
+  # crontab — the NORMAL case of a newly provisioned VPS, which is the
+  # normal case for anyone installing this product. Under `set -o
+  # pipefail` (line 3 of this file, and `install.sh:12`) this 1 leaks
+  # through the pipe even with successful subsequent stages — `false |
+  # true` also leaves 1 —, and `set -e` kills the installer HERE, in the 11
+  # block, AFTER the cron line has already been written. The owner sees the
+  # script die without a message, in an installation that actually worked.
   #
-  # ACHADO DUAS VEZES, POR DUAS PESSOAS QUE NÃO SE FALARAM, NO MESMO DIA:
-  # @luiscgc91 (PR #683) e @rafaelbatistazz (issue #715 + PR #726), os dois
-  # instalando numa VPS limpa. Os dois escreveram EXATAMENTE a mesma linha. Isso
-  # não é redundância — é a medida de quanto o defeito doía, e a razão de este
-  # comentário ser longo: ele existe para a terceira pessoa não precisar
-  # descobrir de novo.
+  # FOUND TWICE, BY TWO PEOPLE WHO DIDN'T SPEAK TO EACH OTHER, ON
+  # THE SAME DAY: @luiscgc91 (PR #683) and @rafaelbatistazz (issue
+  # #715 + PR #726), both installing on a clean VPS. They both wrote
+  # EXACTLY the same line. This isn't redundancy — it's a measure of
+  # how much the defect hurt, and the reason this comment is long:
+  # it exists so the third person doesn't have to figure it out again.
   #
-  # A issue #715 descreve o sintoma como quem o viveu: o instalador para logo
-  # depois de "✓ chave de cifra ativa no banco", cai na tela "A instalação
-  # parou", e os contêineres estão SAUDÁVEIS. Rodar de novo passa — porque aí o
-  # crontab já não está vazio, o que faz o defeito parecer fantasma.
+  # Issue #715 describes the symptom as someone who experienced it: the installer
+  # stops right after "✓ chave de cifra ativa no banco", gets to the "A instalação
+  # parou" screen, and the containers are HEALTHY. Running it again passes —
+  # because then the crontab is no longer empty, which makes the defect look like a ghost.
   #
-  # Reproduzido com um dublê de `crontab` que sai 1 no `-l`: sem o `|| true`, a
-  # linha seguinte a este bloco nunca é alcançada. Vigiado por DOIS testes, de
-  # propósito: `tests/shell/cron-sem-crontab-previo.test.sh` mede cada função
-  # isolada, e o bloco `cron numa VPS sem crontab nenhum` de
-  # `hostgator-setup-kit/test-validators.sh` (de @rafaelbatistazz) roda AS DUAS
-  # no mesmo processo — como o `install.sh` faz — e confere que as duas linhas
-  # foram gravadas.
+  # Reproduced with a test double of `crontab` that leaves 1 in `-l`: without `|| true`, the
+  # line following this block is never reached. Monitored by TWO
+  # tests, on purpose:
+  # `tests/shell/cron-sem-crontab-previo.test.sh` measures each isolated
+  # function, and the `cron numa VPS sem crontab nenhum` block from
+  # `hostgator-setup-kit/test-validators.sh` (by @rafaelbatistazz) runs BOTH in the
+  # same process — as `install.sh` does — and checks that both lines were recorded.
   #
-  # Stdin vazio para o `cron_merge` é exatamente o que "sem crontab prévio" deve
-  # produzir — o comportamento não muda, só o status.
+  # Empty stdin for `cron_merge` is exactly what "sem crontab
+  # prévio" should produce — the behavior doesn't change, only the status.
   ( { crontab -l 2>/dev/null || true; } | cron_merge "$marcador" "$url_drain" "$cron_line" ) | crontab -
   c_grn "$(t "✓ automações ativas (vigia do event-log-drain; quem drena é o contêiner scheduler)")"
 
   if [ "$first_time" = 1 ]; then
-    # 1ª ativação do cron (inclusive numa instalação já existente que nunca
-    # teve o drain rodando): pode haver eventos 'pending' antigos acumulados.
-    # Se o 1º drain os processasse, dispararia efeitos colaterais atrasados
-    # (ex.: webhook de dias/semanas atrás) — surpresa indesejada pro dono do
-    # CRM. Marcamos como 'done' só os realmente velhos (>7 dias); os recentes
-    # continuam 'pending' e processam normalmente no próximo drain.
+    # 1st cron activation (including in an existing installation that never
+    # had the drain running): there may be old 'pending' events
+    # accumulated. If the 1st drain processed them, it would trigger delayed
+    # side effects (e.g. webhook from days/weeks ago) — an unwanted surprise
+    # for the CRM owner. We mark only the really old ones as 'done' (>7 days);
+    # the recent ones continue 'pending' and process normally in the next drain.
     step "$(t "Higienizando eventos pendentes antigos (1ª ativação do cron)")"
     psql_run -c "update event_log set status='done', updated_at=now() where status='pending' and created_at < now() - interval '7 days';" \
       >/dev/null 2>&1 \
@@ -3166,48 +3166,48 @@ setup_event_log_drain_cron() {
   fi
 }
 
-# ── A senha que o log do sistema já guardou (#1054): trocar UMA vez ─────────
-# Parar de escrever o segredo na linha do crontab (acima) estanca o vazamento
-# daqui para frente; não desfaz o que já foi gravado. Em toda instalação que
-# rodou a linha antiga, o segredo das rotinas está em `/var/log/syslog`, nos
-# arquivos rotacionados e no journal — e continua abrindo as rotas de cron e a
-# de atualização (`lib/auth/cron-auth.ts`, `app/api/v1/system/agent/route.ts`)
-# para quem ler esse log. Esta função troca o segredo sozinha, uma vez na vida
-# da instalação, sem pedir edição de `.env` a ninguém (doutrina de packaging).
+# ── The password that the system log has already saved (#1054): change ONCE ─────────
+# Stopping writing the secret in the crontab line (above) stops the leak from
+# now on; does not undo what has already been recorded. In every installation
+# that ran the old line, the secret of the routines is in `/var/log/syslog`, in
+# the rotated files and in the journal — and continues to open the cron and
+# update routes (`lib/auth/cron-auth.ts`, `app/api/v1/system/agent/route.ts`) for
+# anyone who reads this log. This function changes the secret alone, once in the
+# life of the installation, without asking anyone to edit `.env` (packaging doctrine).
 #
-# QUAL segredo: o mesmo que `setup_event_log_drain_cron` punha na linha —
-# `INTERNAL_CRON_SECRET`, ou `INTERNAL_SECRET` quando o primeiro está vazio. O
-# outro nunca foi para o log e fica como está.
+# WHICH secret: the same as `setup_event_log_drain_cron` put on the
+# line — `INTERNAL_CRON_SECRET`, or `INTERNAL_SECRET` when the
+# first one is empty. The other never went to the log and remains as is.
 #
-# QUEM LÊ, e por isso a ordem gerar → `.env` → recriar → arquivo do cron:
-#   - o `app` (rotas de cron, /system/agent, /system/relogio/tick, /health) lê
-#     os dois pelo `env_file: .env`, no boot do contêiner;
-#   - o `scheduler` lê só `INTERNAL_SECRET`, por interpolação no compose;
-#   - o `.env.cron-drain` (a linha do drain) e o `agent.sh` (a cada 5 min, do
-#     `.env`, no início de cada execução).
-# O `dc up -d` recria só o que mudou de configuração; o arquivo do cron é
-# regravado logo depois. No intervalo, uma batida de minuto do drain pode
-# levar 401 — a seguinte já vai com a senha nova.
+# WHO READS, and therefore the order generate → `.env` → recreate → cron file:
+#   - `app` (cron routes, /system/agent, /system/relogio/tick, /health) reads
+#     both by `env_file: .env`, at container startup;
+#   - `scheduler` reads only `INTERNAL_SECRET`, by interpolation in compose;
+#   - the `.env.cron-drain` (the drain line) and the `agent.sh` (every 5 min, from
+#     `.env`, at the beginning of each run). The `dc up -d` only
+# recreates what has changed configuration; the cron file is
+# rewritten shortly afterwards. During the break, a minute beat of
+# the drain can take 401 — the next one will have the new password.
 #
-# QUEM NÃO PODE TROCAR: o `update.sh` dirigido pelo botão da tela. Quem o
-# dirige é o `agent.sh` que já estava rodando, com a senha VELHA numa variável;
-# trocada no meio, o `run_result` dele leva 401 e a tela nunca sabe como a
-# atualização terminou. Nesse caso a troca fica para a próxima execução do
-# `agent.sh` (≤5 min), que é lido do disco a cada vez e já é o novo.
+# WHO CANNOT SWITCH: the `update.sh` directed by the screen button. The one
+# running it is `agent.sh`, which was already running, with the password OLD in a
+# variable; changed in the middle, his `run_result` takes 401 and the screen never
+# knows how the update ended. In this case, the change is for the next execution of
+# `agent.sh` (≤5 min), which is read from the disk each time and is already the new one.
 #
-# Uma vez só: a marca em disco é o que impede gerar senha nova a cada update.
-# A instalação nova nasce marcada (`marcar_segredo_do_cron_como_novo`, no
-# install.sh): a senha dela nunca foi para linha nenhuma.
+# Only once: the mark on the disk is what prevents you from generating a new
+# password with each update. The new installation is marked
+# (`marcar_segredo_do_cron_como_novo`, at install.sh): its password never went to any line.
 #
-# Devolve 0 quando trocou OU quando não havia nada a trocar (e só no primeiro
-# caso deixa SEGREDO_DO_CRON_TROCADO=1); 1 quando tentou e não conseguiu —
-# nesse caso o `.env` volta ao que era e a marca NÃO é gravada, para a próxima
-# execução tentar de novo.
+# Returns 0 when swapped OR when there was nothing to swap (and
+# only in the first case leaves SEGREDO_DO_CRON_TROCADO=1); 1 when
+# you tried and failed — in this case `.env` returns to what it was
+# and the mark is NOT recorded, so the next execution can try again.
 MARCA_SEGREDO_DO_CRON_NOME=".deskcomm-segredo-do-cron-trocado"
 
 marcar_segredo_do_cron_como_novo() {
-  # Só marca se ESTE host nunca teve a linha antiga: reinstalar por cima de uma
-  # instalação que vazou não pode pular a troca.
+  # Only check if THIS host never had the old line:
+  # reinstalling over a leaked installation cannot skip the change.
   if { crontab -l 2>/dev/null || true; } | grep -qF 'Authorization: Bearer'; then return 0; fi
   : > "${PROJECT_DIR:-$PWD}/${MARCA_SEGREDO_DO_CRON_NOME}" 2>/dev/null || true
 }
@@ -3222,17 +3222,17 @@ trocar_segredo_do_cron_vazado() {
   if [ -n "${INTERNAL_CRON_SECRET:-}" ]; then chave=INTERNAL_CRON_SECRET
   elif [ -n "${INTERNAL_SECRET:-}" ]; then chave=INTERNAL_SECRET
   fi
-  # Sem segredo, ou sem nunca ter tido a linha do drain neste host: nada foi
-  # para o log, e trocar seria reiniciar o app à toa.
+  # No secret, or without ever having had the drain line on this host: nothing
+  # went into the log, and changing it would be restarting the app for nothing.
   if [ -z "$chave" ] \
      || ! { crontab -l 2>/dev/null || true; } | grep -qF '/api/v1/cron/event-log-drain'; then
     : > "$marca" 2>/dev/null || true
     return 0
   fi
 
-  # Mesmo cadeado do agent.sh: nunca trocar com uma atualização pelo botão em
-  # andamento (quem a dirige ainda fala com a senha velha), nem duas vezes ao
-  # mesmo tempo (update.sh no terminal e agent.sh no cron).
+  # Same lock as agent.sh: never change it with an update using the button in
+  # progress (whoever manages it still speaks with the old password), not
+  # even twice at the same time (update.sh in the terminal and agent.sh in cron).
   local tem_cadeado=""
   if command -v flock >/dev/null 2>&1; then
     exec 8>"${dir}/.update.lock"
@@ -3275,37 +3275,37 @@ trocar_segredo_do_cron_vazado() {
   return 0
 }
 
-# Ativa (idempotente) o cron do agente de atualização: a cada 5 minutos ele
-# avisa o app da versão instalada e, se alguém clicou em "Atualizar agora" na
-# tela, roda o update.sh sozinho. É o que faz o botão da tela existir de
-# verdade — sem cron, a tela mostra "atualização automática indisponível" pra
-# sempre. Chamada por install.sh e update.sh (bloco 7) — re-rodar não duplica
-# a linha do crontab.
+# Activates (idempotent) the update agent cron: every 5 minutes it
+# notifies the app of the installed version and, if someone clicked on
+# "Atualizar agora" on the screen, it runs update.sh alone. It's what
+# makes the screen button actually exist — without cron, the screen
+# shows "atualização automática indisponível" forever. Called by
+# install.sh and update.sh (block 7) — re-run does not duplicate the crontab line.
 setup_update_agent_cron() {
   command -v crontab >/dev/null 2>&1 || { c_ylw "$(t "⚠ 'crontab' não encontrado — o botão de atualizar pela tela não vai funcionar.")"; return 0; }
   local secret="${INTERNAL_CRON_SECRET:-${INTERNAL_SECRET:-}}"
   [ -n "$secret" ] || { c_ylw "$(t "⚠ falta INTERNAL_SECRET — não ativei o agente de atualização.")"; return 0; }
   [ -n "${NEXT_PUBLIC_APP_URL:-}" ] || { c_ylw "$(t "⚠ falta NEXT_PUBLIC_APP_URL — não ativei o agente de atualização.")"; return 0; }
 
-  # `cd` explícito: o agent.sh chama enter_project(), que acha o projeto pelo
-  # DIRETÓRIO CORRENTE. No cron o CWD é o home do dono do crontab — sem o cd,
-  # a linha só funciona por acidente (instalação padrão em /root/deskcommcrm) e
-  # morre calada a cada 5 minutos em qualquer REPO_DIR customizado ou /opt.
-  # A assinatura legada inclui o PROJECT_DIR: é o que distingue a linha desta
-  # instalação da linha de uma vizinha, que roda o mesmo agent.sh em outra pasta.
+  # Explicit `cd`: agent.sh calls enter_project(), which finds the project using the
+  # CURRENT DIRECTORY. In cron, CWD is the crontab owner's home — without the cd,
+  # the line only works by accident (default installation in /root/deskcommcrm) and
+  # dies silently every 5 minutes in any customized REPO_DIR or /opt. The legacy
+  # signature includes PROJECT_DIR: this is what distinguishes the line of this
+  # installation from the line of a neighbor, which runs the same agent.sh in another folder.
   local legado="cd ${PROJECT_DIR} && bash hostgator-setup-kit/agent.sh"
   local marcador; marcador="$(cron_tag agent)"
   local cron_line="*/5 * * * * ${legado} >/dev/null 2>&1 ${marcador}"
-  # Mesmo motivo do drain acima, e é por isso que o conserto é nos DOIS: a
-  # primeira instalação passa pelos dois blocos na mesma rodada.
+  # Same reason as the drain above, and that's why the repair is in
+  # BOTH: the first installation goes through both blocks in the same round.
   ( { crontab -l 2>/dev/null || true; } | cron_merge "$marcador" "$legado" "$cron_line" ) | crontab -
   c_grn "$(t "✓ atualização pela tela ativa (agente a cada 5 minutos)")"
 }
 
-# Garante a chave de cifra dos segredos (webhooks/Nuvemshop) e a semeia no
-# banco (private.app_secrets, migration 0041). Idempotente: reusa a chave do
-# .env se existir (trocá-la invalidaria dados já cifrados); gera se ausente e
-# appenda ao .env. Chamada por install.sh e update.sh APÓS aplicar o baseline.
+# It guarantees the encryption key of the secrets (webhooks/Nuvemshop) and sows it in
+# the database (private.app_secrets, migration 0041). Idempotent: reuses the .env key
+# if it exists (changing it would invalidate already encrypted data); generate if
+# missing and append to .env. Called by install.sh and update.sh AFTER applying the baseline.
 ensure_encryption_key() {
   local envfile="${1:-.env}"
   local key="${NUVEMSHOP_OAUTH_ENCRYPTION_KEY:-}"
@@ -3319,18 +3319,18 @@ ensure_encryption_key() {
   fi
   export NUVEMSHOP_OAUTH_ENCRYPTION_KEY="$key"
 
-  # Semeia no banco — é de lá que as funções de cifra leem (Supabase não
-  # permite configurar a chave via parâmetro de banco).
+  # Sow it in the database — this is where the cipher functions read from
+  # (Supabase does not allow configuring the key via database parameter).
   psql_run -c "insert into private.app_secrets (name, value) values ('nuvemshop_oauth_key', '${key}') on conflict (name) do update set value = excluded.value, updated_at = now();" \
     >/dev/null 2>&1 \
     && c_grn "$(t "✓ chave de cifra ativa no banco (segredos de webhook são guardados cifrados)")" \
     || c_ylw "$(t "⚠ não consegui semear a chave de cifra no banco — segredos de webhook não poderão ser salvos até rodar update.sh de novo.")"
 
-  # ── Chave do CPF (#2522) ───────────────────────────────────────────────────
-  # `encrypt_cpf`/`decrypt_cpf` (migration 0597) leem `private.app_secrets`
-  # na linha `cpf_key`. SEM esta linha toda gravação de contato COM CPF cai na
-  # degradação: o contato é salvo sem CPF e a busca por CPF não acha ninguém —
-  # exatamente o problema que o reportante do #2522 descreveu.
+  # ── CPF Key (#2522) ───────────────────────── ──────────────────────────
+  # `encrypt_cpf`/`decrypt_cpf` (migration 0597) reads `private.app_secrets`
+  # on line `cpf_key`. WITHOUT this line, all contact recording WITH CPF
+  # falls into degradation: the contact is saved without CPF and the search
+  # for CPF finds no one — exactly the problem that the #2522 reporter described.
   local cpf="${CPF_ENCRYPTION_KEY:-}"
   if [ -z "$cpf" ] && [ -f "$envfile" ]; then
     cpf="$(grep -E '^CPF_ENCRYPTION_KEY=' "$envfile" | head -1 | cut -d= -f2- | tr -d "'\"" || true)"
@@ -3348,36 +3348,36 @@ ensure_encryption_key() {
     || c_ylw "$(t "⚠ não consegui semear a chave de cifra do CPF no banco — o contato será salvo sem CPF até rodar update.sh de novo.")"
 }
 
-# ── A ÚLTIMA RELEASE ESTÁVEL PUBLICADA ──────────────────────────────────────
+# ── THE LAST STABLE RELEASE PUBLISHED ──────────────────────────────────────
 #
-# ⚠️ TAG EXISTIR NÃO É RELEASE PUBLICADA, e confundir as duas instala código
-# que ninguém lançou.
+# ⚠️ AN EXISTING TAG IS NOT A PUBLISHED RELEASE, and
+# confusing the two installs code that no one has released.
 #
-# Caso real (2026-09-13): `v1.20.0` existe como tag annotated criada À MÃO no
-# repositório oficial — a mensagem da própria tag registra que o CI recusou
-# criá-la — enquanto `/releases/latest` continuava devolvendo `v1.19.0`.
-# `git tag -l 'v*' --sort=-v:refname | head -1`, que era o que este kit usava,
-# responde "v1.20.0" e manda todo clone do mundo instalar um código sem
-# release, sem changelog e sem os cinco checks obrigatórios da `main`.
+# Real case (2026-09-13): `v1.20.0` exists as an annotated tag created BY HAND
+# in the official repository — the message from the tag itself records that the
+# CI refused to create it — while `/releases/latest` continued to return
+# `v1.19.0`. `git tag -l 'v*' --sort=-v:refname | head -1`, which is what this kit
+# used, responds to "v1.20.0" and orders every clone in the world to install code
+# without release, without changelog and without the five mandatory checks of `main`.
 #
-# `/releases/latest` é a pergunta certa: a própria API do GitHub define esse
-# endpoint como a última release que NÃO é draft e NÃO é prerelease — os dois
-# filtros que queremos, aplicados na origem, sem precisar ordenar nada aqui.
+# `/releases/latest` is the right question: the GitHub API itself defines this
+# endpoint as the latest release that is NOT draft and NOT prerelease — the two
+# filters we want, applied at the source, without having to order anything here.
 #
-# O repositório sai do `origin` (e não de uma constante) para que um fork com
-# releases próprias funcione sem editar o kit; `DESKCOMM_RELEASES_LATEST_URL`
-# troca o endereço inteiro quando é preciso.
+# The repository comes from `origin` (and not a constant) so that a
+# fork with its own releases works without editing the kit;
+# `DESKCOMM_RELEASES_LATEST_URL` changes the entire address when necessary.
 #
-# Devolve string VAZIA quando não dá para saber (sem rede, API fora, fork sem
-# release). Vazio é "não sei" — e quem chama TEM de tratar isso como "não sei",
-# nunca como "não há versão nova". Cair de volta para `git tag` aqui seria
-# reintroduzir exatamente o defeito que esta função existe para matar.
+# Returns EMPTY string when there is no way to know (no network, API out,
+# fork without release). Empty is "não sei" — and the caller MUST treat it
+# as "não sei", never as "não há versão nova". Falling back to `git tag`
+# here would be reintroducing exactly the defect this function exists to kill.
 ultima_release_estavel() {
   local origem slug url tag
   origem="$(git config --get remote.origin.url 2>/dev/null || true)"
 
-  # Endereço explícito primeiro: é o caminho dos testes (um JSON local via
-  # `file://`) e de quem opera um fork com releases num lugar próprio.
+  # Explicit address first: it is the tests path (a local JSON via
+  # `file://`) and those who operate a fork with releases in their own place.
   url="${DESKCOMM_RELEASES_LATEST_URL:-}"
 
   if [ -z "$url" ]; then
@@ -3388,25 +3388,25 @@ ultima_release_estavel() {
         url="https://api.github.com/repos/${slug}/releases/latest"
         ;;
       *)
-        # Origin FORA do GitHub (espelho, caminho local): ali não existe API de
-        # release, e a maior tag é a única resposta que existe — o mesmo que o
-        # kit fazia antes. Toda instalação real clona do GitHub (install.sh) e
-        # nunca cai aqui; quem cai é o repositório descartável dos testes.
+        # Origin OUTSIDE GitHub (mirror, local path): there is no release API
+        # there, and the largest tag is the only response there is — the same as
+        # the kit did before. Every real installation clones from GitHub
+        # (install.sh) and never lands here; What falls is the disposable test repository.
         git tag -l 'v*' --sort=-v:refname | head -1
         return 0
         ;;
     esac
   fi
 
-  # `-f` faz o curl falhar em 404 (repo sem release nenhuma) em vez de devolver
-  # o corpo de erro, que o sed abaixo interpretaria como ausência de tag_name.
+  # `-f` causes curl to fail in 404 (repo without any release) instead of returning
+  # the error body, which the sed below would interpret as the absence of tag_name.
   tag="$(curl -fsSL --max-time 20 -H 'Accept: application/vnd.github+json' "$url" 2>/dev/null \
     | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
 
-  # Sem jq de propósito: o kit não pode exigir jq numa VPS de cliente. O
-  # `tag_name` é o primeiro campo desse formato no JSON de uma release e não
-  # contém aspas, então o sed é suficiente — e a validação abaixo recusa
-  # qualquer coisa que não tenha cara de versão, em vez de confiar no parse.
+  # No jq on purpose: the kit cannot require jq on a client VPS. `tag_name`
+  # is the first field of this format in the JSON of a release and does not
+  # contain quotes, so sed is sufficient — and the validation below rejects
+  # anything that does not look like a version, instead of relying on parse.
   case "$tag" in
     v[0-9]*) printf '%s\n' "$tag" ;;
     *) printf '' ;;

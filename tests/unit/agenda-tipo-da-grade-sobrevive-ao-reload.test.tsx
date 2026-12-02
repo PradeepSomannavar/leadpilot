@@ -4,8 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { AgendaClient } from "@/app/app/agenda/_client";
 
-// A tela pergunta a largura da janela num efeito (no celular a visão padrão é o
-// dia) e o ambiente de teste não traz `matchMedia`.
+
+
 beforeAll(() => {
   Object.defineProperty(window, "matchMedia", {
     writable: true,
@@ -40,20 +40,20 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1" }, activeOrg: { id: "o1", role: "agent" } }),
 }));
 
-const traduzir = Object.assign((texto: string) => texto, { t: (texto: string) => texto });
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => traduzir }));
+const translate = Object.assign((text: string) => text, { t: (text: string) => text });
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   const { ptBR } = await import("date-fns/locale");
   return { useLocaleDeData: () => ptBR, useTagDeIdioma: () => "pt-BR" };
 });
 
-const pedidos = vi.hoisted(
+const orders = vi.hoisted(
   () => [] as Array<{ event_type_id: string } | null>,
 );
 vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
-  useHorariosLivres: (argumento: { event_type_id: string } | null) => {
-    pedidos.push(argumento);
+  useHorariosLivres: (argument: { event_type_id: string } | null) => {
+    orders.push(argument);
     return {
       data: { slots: [], fuso_da_regra: "America/Sao_Paulo", publicou_horarios: true },
       isError: false,
@@ -62,10 +62,10 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
   },
 }));
 
-/** Vazio por padrão; o caso do card da grade põe um compromisso aqui. */
-const compromissosDaGrade = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+
+const appointmentsOfGrid = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 vi.mock("@/hooks/agenda/useAgendamentos", () => ({
-  useAgendamentos: () => ({ data: compromissosDaGrade, isError: false, isLoading: false }),
+  useAgendamentos: () => ({ data: appointmentsOfGrid, isError: false, isLoading: false }),
 }));
 vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
   useMarcarAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -97,8 +97,8 @@ vi.mock("@/components/agenda/DetalheDoCompromisso", () => ({
     ) : null,
 }));
 
-/** Os dois tipos, na ordem em que `page.tsx` os entrega (por NOME). */
-const TIPOS = [
+
+const TYPES = [
   {
     id: "tipo-1",
     nome: "Support",
@@ -117,112 +117,112 @@ const TIPOS = [
   },
 ];
 
-/** Abre a tela como quem abre a aba: URL primeiro, montagem depois. */
-function montar() {
-  const cliente = new QueryClient({
+
+function build() {
+  const customer = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  const tela = () => (
-    <QueryClientProvider client={cliente}>
+  const screenLocal = () => (
+    <QueryClientProvider client={customer}>
       <AgendaClient
         fusoDaAgenda="America/Sao_Paulo"
         fusoDeApresentacao="America/Sao_Paulo"
         hojeNaOrganizacao="2026-09-16"
         googleConfigurado={false}
         faltaNoGoogle={[]}
-        tiposIniciais={TIPOS}
+        tiposIniciais={TYPES}
         agendamentosIniciais={[]}
         usuarioId="u-atendente"
         podeMarcar
       />
     </QueryClientProvider>
   );
-  const montada = render(tela());
-  // O que o router faz depois de um `push` que só troca a query: renderiza a
-  // MESMA árvore de novo, e quem lê `useSearchParams` passa a ver a URL nova.
-  return { ...montada, navegou: () => montada.rerender(tela()) };
+  const mounted = render(screenLocal());
+
+
+  return { ...mounted, navegou: () => mounted.rerender(screenLocal()) };
 }
 
-/** O F5: a URL manda, o React nasce do zero. */
-function abrirCom(url: string) {
+
+function openWith(url: string) {
   window.history.replaceState(null, "", url);
 }
 
-const botaoDoTipo = (id: string) => screen.getByTestId(`tipo-da-grade-${id}`);
+const buttonOfType = (id: string) => screen.getByTestId(`tipo-da-grade-${id}`);
 
 beforeEach(() => {
-  abrirCom("/app/agenda");
-  pedidos.length = 0;
-  compromissosDaGrade.length = 0;
+  openWith("/app/agenda");
+  orders.length = 0;
+  appointmentsOfGrid.length = 0;
 });
 
 afterEach(cleanup);
 
-describe("o tipo escolhido na grade sobrevive ao reload", () => {
-  it("sem ?tipo na URL, o padrão continua sendo o primeiro tipo", () => {
-    montar();
-    expect(botaoDoTipo("tipo-1")).toHaveAttribute("aria-pressed", "true");
-    expect(botaoDoTipo("tipo-2")).toHaveAttribute("aria-pressed", "false");
-    const consultas = pedidos.filter((p): p is { event_type_id: string } => p !== null);
-    expect(consultas).toHaveLength(1);
-    expect(consultas[0]!.event_type_id).toBe("tipo-1");
+describe("the type chosen in the grid survives reload", () => {
+  it("without ?type in the URL, the default remains the first type", () => {
+    build();
+    expect(buttonOfType("tipo-1")).toHaveAttribute("aria-pressed", "true");
+    expect(buttonOfType("tipo-2")).toHaveAttribute("aria-pressed", "false");
+    const queries = orders.filter((p): p is { event_type_id: string } => p !== null);
+    expect(queries).toHaveLength(1);
+    expect(queries[0]!.event_type_id).toBe("tipo-1");
   });
 
-  it("com ?tipo=tipo-2, o F5 (e o deep link em outra aba) pintam o MESMO tipo", () => {
-    abrirCom("/app/agenda?tipo=tipo-2");
-    montar();
+  it("with ?tipo=tipo-2, F5 (and the deep link in another tab) paint the SAME type", () => {
+    openWith("/app/agenda?tipo=tipo-2");
+    build();
 
-    expect(botaoDoTipo("tipo-2")).toHaveAttribute("aria-pressed", "true");
-    expect(botaoDoTipo("tipo-1")).toHaveAttribute("aria-pressed", "false");
+    expect(buttonOfType("tipo-2")).toHaveAttribute("aria-pressed", "true");
+    expect(buttonOfType("tipo-1")).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("depois do reload a grade pede os horários do tipo escolhido, não do primeiro", () => {
-    abrirCom("/app/agenda?tipo=tipo-2");
-    montar();
+  it("After reloading, the grid asks for the times of the chosen type, not the first", () => {
+    openWith("/app/agenda?tipo=tipo-2");
+    build();
 
-    const consultas = pedidos.filter((p): p is { event_type_id: string } => p !== null);
-    expect(consultas.length).toBeGreaterThan(0);
-    // É este o critério da issue: sem ele, a tela pintaria "Avaliação" e a
-    // rota responderia pela jornada de "Atendimento" — o aviso indevido.
-    for (const consulta of consultas) {
-      expect(consulta.event_type_id).toBe("tipo-2");
+    const queries = orders.filter((p): p is { event_type_id: string } => p !== null);
+    expect(queries.length).toBeGreaterThan(0);
+
+
+    for (const queryLocal of queries) {
+      expect(queryLocal.event_type_id).toBe("tipo-2");
     }
   });
 
-  it("escolher outro tipo grava ?tipo= na URL — e o F5 seguinte cai nele", () => {
-    montar();
+  it("choosing another type writes ?tipo= in the URL — and the next F5 falls into it", () => {
+    build();
     expect(window.location.search).toBe("");
 
-    fireEvent.click(botaoDoTipo("tipo-2"));
+    fireEvent.click(buttonOfType("tipo-2"));
 
-    expect(botaoDoTipo("tipo-2")).toHaveAttribute("aria-pressed", "true");
+    expect(buttonOfType("tipo-2")).toHaveAttribute("aria-pressed", "true");
     expect(window.location.search).toContain("tipo=tipo-2");
 
-    // O F5 de verdade: a tela morre, a URL fica.
+
     cleanup();
-    pedidos.length = 0;
-    montar();
-    expect(botaoDoTipo("tipo-2")).toHaveAttribute("aria-pressed", "true");
-    for (const consulta of pedidos.filter((p) => p !== null)) {
-      expect(consulta!.event_type_id).toBe("tipo-2");
+    orders.length = 0;
+    build();
+    expect(buttonOfType("tipo-2")).toHaveAttribute("aria-pressed", "true");
+    for (const queryLocal of orders.filter((p) => p !== null)) {
+      expect(queryLocal!.event_type_id).toBe("tipo-2");
     }
   });
 
-  it("fechar o detalhe de um compromisso NÃO apaga o tipo escolhido", () => {
-    abrirCom("/app/agenda?tipo=tipo-2&compromisso=c1");
-    montar();
+  it("closing the detail of an appointment DOES NOT delete the chosen type", () => {
+    openWith("/app/agenda?tipo=tipo-2&compromisso=c1");
+    build();
 
     fireEvent.click(screen.getByTestId("fechar-detalhe"));
 
-    // O fecho continua limpando o detalhe — é para isso que ele faz replace.
+
     expect(window.location.search).not.toContain("compromisso");
-    // Mas o tipo atravessa: apagá-lo aqui devolveria o defeito a um clique de
-    // distância de quem só estava lendo um compromisso.
+
+
     expect(window.location.search).toContain("tipo=tipo-2");
   });
 
-  it("abrir um compromisso pelo card da grade e fechar mantém o tipo", () => {
-    compromissosDaGrade.push({
+  it("opening an appointment using the grid card and closing it maintains the type", () => {
+    appointmentsOfGrid.push({
       id: "c1",
       titulo: "Avaliação",
       responsavelId: "u-atendente",
@@ -231,27 +231,27 @@ describe("o tipo escolhido na grade sobrevive ao reload", () => {
       origem: "ui",
       situacao: "confirmed",
     });
-    abrirCom("/app/agenda?tipo=tipo-2");
-    const tela = montar();
+    openWith("/app/agenda?tipo=tipo-2");
+    const screenLocal = build();
 
     fireEvent.click(screen.getByTestId("agendamento-c1"));
 
-    const aberta = new URLSearchParams(window.location.search);
-    expect(aberta.get("compromisso")).toBe("c1");
-    expect(aberta.get("tipo")).toBe("tipo-2");
+    const open = new URLSearchParams(window.location.search);
+    expect(open.get("compromisso")).toBe("c1");
+    expect(open.get("tipo")).toBe("tipo-2");
 
-    tela.navegou();
-    expect(botaoDoTipo("tipo-2")).toHaveAttribute("aria-pressed", "true");
+    screenLocal.navegou();
+    expect(buttonOfType("tipo-2")).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByTestId("fechar-detalhe"));
 
     expect(window.location.search).toBe("?tipo=tipo-2");
   });
 
-  it("?tipo= de um tipo que não existe mais cai no primeiro — a tela segue de pé", () => {
-    abrirCom("/app/agenda?tipo=que-foi-desativado");
-    montar();
+  it("?type= of a type that no longer exists falls on the first one — the screen remains standing", () => {
+    openWith("/app/agenda?tipo=que-foi-desativado");
+    build();
 
-    expect(botaoDoTipo("tipo-1")).toHaveAttribute("aria-pressed", "true");
+    expect(buttonOfType("tipo-1")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("novo-agendamento")).toBeTruthy();
   });
 });

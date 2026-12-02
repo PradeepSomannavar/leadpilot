@@ -20,45 +20,45 @@ const pool = new Pool({
   max: 4,
 });
 
-/** A PORTA de produção (`lib/db`) apontada para o banco efêmero. */
+
 const db = criarPorta(pool);
 
 afterAll(async () => {
   await pool.end();
 });
 
-// ── Fixtures ────────────────────────────────────────────────────────────────
-const ORG_A = "e3715000-0000-4000-8000-00000000000a";
+
+const ORG = "e3715000-0000-4000-8000-00000000000a";
 const ORG_B = "e3715000-0000-4000-8000-00000000000b";
 
-const DONO_A = "e3715000-0000-4000-8000-000000000101";
-const VIEWER_A = "e3715000-0000-4000-8000-000000000102";
-const REVOGADO_A = "e3715000-0000-4000-8000-000000000103";
+const OWNER = "e3715000-0000-4000-8000-000000000101";
+const VIEWER = "e3715000-0000-4000-8000-000000000102";
+const REPEALED = "e3715000-0000-4000-8000-000000000103";
 const USER_B = "e3715000-0000-4000-8000-000000000201";
 
-const FUNIL_A = "e3715000-0000-4000-8000-000000000301";
-const ETAPA_A = "e3715000-0000-4000-8000-000000000302";
-const FUNIL_B = "e3715000-0000-4000-8000-000000000311";
-const ETAPA_B = "e3715000-0000-4000-8000-000000000312";
+const PIPELINE = "e3715000-0000-4000-8000-000000000301";
+const STAGE = "e3715000-0000-4000-8000-000000000302";
+const PIPELINE_B = "e3715000-0000-4000-8000-000000000311";
+const STAGE_B = "e3715000-0000-4000-8000-000000000312";
 
-const CONTATO_A = "e3715000-0000-4000-8000-000000000401";
-const CONTATO_SEM_NOME_A = "e3715000-0000-4000-8000-000000000402";
-const CONTATO_B = "e3715000-0000-4000-8000-000000000403";
+const CONTACT = "e3715000-0000-4000-8000-000000000401";
+const CONTACT_WITHOUT_NAME = "e3715000-0000-4000-8000-000000000402";
+const CONTACT_B = "e3715000-0000-4000-8000-000000000403";
 
-const LEAD_A = "e3715000-0000-4000-8000-000000000501";
-const LEAD_SEM_DONO_A = "e3715000-0000-4000-8000-000000000502";
-const LEAD_SEM_NOME_A = "e3715000-0000-4000-8000-000000000503";
+const LEAD = "e3715000-0000-4000-8000-000000000501";
+const LEAD_WITHOUT_OWNER = "e3715000-0000-4000-8000-000000000502";
+const LEAD_WITHOUT_NAME = "e3715000-0000-4000-8000-000000000503";
 const LEAD_B = "e3715000-0000-4000-8000-000000000504";
 
-const DEMANDA_ABERTA_A = "e3715000-0000-4000-8000-000000000601";
-const DEMANDA_FECHADA_A = "e3715000-0000-4000-8000-000000000602";
-const DEMANDA_B = "e3715000-0000-4000-8000-000000000603";
+const REQUEST_OPEN = "e3715000-0000-4000-8000-000000000601";
+const REQUEST_CLOSED = "e3715000-0000-4000-8000-000000000602";
+const REQUEST_B = "e3715000-0000-4000-8000-000000000603";
 
-const OUTRO = "e3715000-0000-4000-8000-000000000701";
+const OTHER = "e3715000-0000-4000-8000-000000000701";
 
-const AGORA = new Date("2026-10-01T12:00:00.000Z");
+const NOW = new Date("2026-10-01T12:00:00.000Z");
 
-const PLANO_3_PASSOS = {
+const PLAN_3_STEPS = {
   id: "plano-proposta-enviada",
   nome: "Sent proposal",
   passos: [
@@ -81,13 +81,13 @@ const PLANO_3_PASSOS = {
       titulo: "Enviar o caso de sucesso",
       vence_em_dias: 5,
       prioridade: "low",
-      atribuir_a: { usuario_id: OUTRO },
+      atribuir_a: { usuario_id: OTHER },
     },
   ],
 };
 
-/** O caso da revisão do #2213: o passo recusável é o SEGUNDO. */
-const PLANO_COM_DONO_DEPOIS = {
+
+const PLAN_WITH_OWNER_AFTER = {
   id: "plano-dono-depois",
   nome: "Do designado ao dono",
   passos: [
@@ -95,7 +95,7 @@ const PLANO_COM_DONO_DEPOIS = {
       ordem: 1,
       titulo: "Passo de quem já está designado",
       vence_em_dias: 0,
-      atribuir_a: { usuario_id: OUTRO },
+      atribuir_a: { usuario_id: OTHER },
     },
     {
       ordem: 2,
@@ -106,8 +106,8 @@ const PLANO_COM_DONO_DEPOIS = {
   ],
 };
 
-/** Título que só existe se o contato tiver nome. */
-const PLANO_TITULO_VAZIO = {
+
+const PLAN_TITULO_EMPTY = {
   id: "plano-titulo-vazio",
   nome: "Título que depende do contato",
   passos: [
@@ -116,14 +116,14 @@ const PLANO_TITULO_VAZIO = {
   ],
 };
 
-const SETTINGS = { task_plans: [PLANO_3_PASSOS, PLANO_COM_DONO_DEPOIS, PLANO_TITULO_VAZIO] };
+const SETTINGS = { task_plans: [PLAN_3_STEPS, PLAN_WITH_OWNER_AFTER, PLAN_TITULO_EMPTY] };
 
 beforeAll(async () => {
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name, settings)
      values ($1, $2, 'Org A do piloto', 'Org A', $3),
             ($4, $5, 'Org B do piloto', 'Org B', $3)`,
-    [ORG_A, "piloto-3715-a", SETTINGS, ORG_B, "piloto-3715-b"],
+    [ORG, "piloto-3715-a", SETTINGS, ORG_B, "piloto-3715-b"],
   );
 
   await pool.query(
@@ -133,7 +133,7 @@ beforeAll(async () => {
        ($3, 'piloto-3715-revogado@invariant.test'),
        ($4, 'piloto-3715-b@invariant.test'),
        ($5, 'piloto-3715-outro@invariant.test')`,
-    [DONO_A, VIEWER_A, REVOGADO_A, USER_B, OUTRO],
+    [OWNER, VIEWER, REPEALED, USER_B, OTHER],
   );
 
   await pool.query(
@@ -142,21 +142,21 @@ beforeAll(async () => {
        ($3, $2, 'viewer',  now(), null),
        ($4, $2, 'agent',   now(), now()),
        ($5, $6, 'manager', now(), null)`,
-    [DONO_A, ORG_A, VIEWER_A, REVOGADO_A, USER_B, ORG_B],
+    [OWNER, ORG, VIEWER, REPEALED, USER_B, ORG_B],
   );
 
   await pool.query(
     `insert into crm_pipelines (id, organization_id, name, slug) values
        ($1, $2, 'Funil A', 'piloto-3715-a'),
        ($3, $4, 'Funil B', 'piloto-3715-b')`,
-    [FUNIL_A, ORG_A, FUNIL_B, ORG_B],
+    [PIPELINE, ORG, PIPELINE_B, ORG_B],
   );
 
   await pool.query(
     `insert into crm_stages (id, organization_id, pipeline_id, name, slug, position) values
        ($1, $2, $3, 'Entrada', 'entrada-a', 1000),
        ($4, $5, $6, 'Entrada', 'entrada-b', 1000)`,
-    [ETAPA_A, ORG_A, FUNIL_A, ETAPA_B, ORG_B, FUNIL_B],
+    [STAGE, ORG, PIPELINE, STAGE_B, ORG_B, PIPELINE_B],
   );
 
   await pool.query(
@@ -164,7 +164,7 @@ beforeAll(async () => {
        ($1, $2, 'Ana Souza', null),
        ($3, $2, null, null),
        ($4, $5, 'Cliente B', null)`,
-    [CONTATO_A, ORG_A, CONTATO_SEM_NOME_A, CONTATO_B, ORG_B],
+    [CONTACT, ORG, CONTACT_WITHOUT_NAME, CONTACT_B, ORG_B],
   );
 
   await pool.query(
@@ -174,20 +174,20 @@ beforeAll(async () => {
        ($8,  $2, $3, $4, $9,  'Negócio sem nome',       $6),
        ($10, $11, $12, $13, $14, 'Negócio da B',        $15)`,
     [
-      LEAD_A,
-      ORG_A,
-      FUNIL_A,
-      ETAPA_A,
-      CONTATO_A,
-      DONO_A,
-      LEAD_SEM_DONO_A,
-      LEAD_SEM_NOME_A,
-      CONTATO_SEM_NOME_A,
+      LEAD,
+      ORG,
+      PIPELINE,
+      STAGE,
+      CONTACT,
+      OWNER,
+      LEAD_WITHOUT_OWNER,
+      LEAD_WITHOUT_NAME,
+      CONTACT_WITHOUT_NAME,
       LEAD_B,
       ORG_B,
-      FUNIL_B,
-      ETAPA_B,
-      CONTATO_B,
+      PIPELINE_B,
+      STAGE_B,
+      CONTACT_B,
       USER_B,
     ],
   );
@@ -198,20 +198,20 @@ beforeAll(async () => {
        ($5, $2, $3, $4, 'manual', 'encerrada', 'resolvida', now()),
        ($6, $7, $8, $9, 'manual', 'aberta',    null,       null)`,
     [
-      DEMANDA_ABERTA_A,
-      ORG_A,
-      CONTATO_A,
-      LEAD_A,
-      DEMANDA_FECHADA_A,
-      DEMANDA_B,
+      REQUEST_OPEN,
+      ORG,
+      CONTACT,
+      LEAD,
+      REQUEST_CLOSED,
+      REQUEST_B,
       ORG_B,
-      CONTATO_B,
+      CONTACT_B,
       LEAD_B,
     ],
   );
 });
 
-async function tarefasDa(orgId: string) {
+async function tasksOf(orgId: string) {
   const { rows } = await pool.query(
     `select id, organization_id, title, status, priority, lead_id, contact_id, assigned_to, due_date
        from crm_tasks
@@ -222,236 +222,236 @@ async function tarefasDa(orgId: string) {
   return rows as Array<Record<string, unknown>>;
 }
 
-async function atividadesDo(leadId: string, tipo?: string) {
+async function activitiesOf(leadId: string, type?: string) {
   const { rows } = await pool.query(
     `select type, actor_kind, source_module, source_id, reason, payload, organization_id
        from crm_lead_activities
       where lead_id = $1 and ($2::text is null or type = $2)`,
-    [leadId, tipo ?? null],
+    [leadId, type ?? null],
   );
   return rows as Array<Record<string, unknown>>;
 }
 
-describe("criarTarefaInterna grava a tarefa e o laço de retorno", () => {
-  it("⭐ INSERT em crm_tasks + linha em crm_lead_activities (ator system, mesmo negócio)", async () => {
-    const resultado = await criarTarefaInterna(db, {
-      organizationId: ORG_A,
+describe("createInternalTask saves the task and the feedback loop", () => {
+  it("⭐ INSERT in crm_tasks + line in crm_lead_activities (actor system, same business)", async () => {
+    const result = await criarTarefaInterna(db, {
+      organizationId: ORG,
       titulo: "Call {{contact.name}} about {{lead.title}}",
       venceEmDias: 1,
       atribuirA: "dono_do_lead",
       prioridade: "high",
-      leadId: LEAD_A,
+      leadId: LEAD,
       origem: "automation:regra-1",
-      agora: AGORA,
+      agora: NOW,
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
 
-    const tarefa = (await tarefasDa(ORG_A)).find((t) => t.id === resultado.tarefa_id);
-    expect(tarefa).toMatchObject({
+    const task = (await tasksOf(ORG)).find((t) => t.id === result.tarefa_id);
+    expect(task).toMatchObject({
       title: "Ligar para Ana Souza sobre Renovação do contrato",
       status: "pending",
       priority: "high",
-      lead_id: LEAD_A,
-      contact_id: CONTATO_A,
-      assigned_to: DONO_A,
+      lead_id: LEAD,
+      contact_id: CONTACT,
+      assigned_to: OWNER,
     });
-    expect(new Date(String(tarefa?.due_date)).toISOString()).toBe(
-      new Date(AGORA.getTime() + 86_400_000).toISOString(),
+    expect(new Date(String(task?.due_date)).toISOString()).toBe(
+      new Date(NOW.getTime() + 86_400_000).toISOString(),
     );
 
-    const atividades = await atividadesDo(LEAD_A, "task_created");
-    expect(atividades).toHaveLength(1);
-    expect(atividades[0]).toMatchObject({
+    const activities = await activitiesOf(LEAD, "task_created");
+    expect(activities).toHaveLength(1);
+    expect(activities[0]).toMatchObject({
       actor_kind: "system",
       source_module: "tarefas",
-      source_id: resultado.tarefa_id,
+      source_id: result.tarefa_id,
       reason: "Ligar para Ana Souza sobre Renovação do contrato",
-      organization_id: ORG_A,
+      organization_id: ORG,
     });
-    // O payload é jsonb de verdade — se o driver tivesse mandado texto, isto
-    // viria string e o `due_date` sumiria.
-    expect(atividades[0]?.payload).toMatchObject({ priority: "high" });
+
+
+    expect(activities[0]?.payload).toMatchObject({ priority: "high" });
   });
 
-  it("tarefa solta (sem negócio) grava só em crm_tasks — lead_id é not null na timeline", async () => {
-    const antes = (await atividadesDo(LEAD_A, "task_created")).length;
+  it("loose task (no business) only records in crm_tasks — lead_id is not null in the timeline", async () => {
+    const before = (await activitiesOf(LEAD, "task_created")).length;
 
-    const resultado = await criarTarefaInterna(db, {
-      organizationId: ORG_A,
+    const result = await criarTarefaInterna(db, {
+      organizationId: ORG,
       titulo: "Revisar os textos do agente",
       venceEmDias: 2,
-      atribuirA: { usuario_id: DONO_A },
+      atribuirA: { usuario_id: OWNER },
       prioridade: "low",
-      contactId: CONTATO_A,
+      contactId: CONTACT,
       origem: "followup:internal_task",
-      agora: AGORA,
+      agora: NOW,
     });
 
-    expect(resultado.ok).toBe(true);
-    if (resultado.ok) {
-      const tarefa = (await tarefasDa(ORG_A)).find((t) => t.id === resultado.tarefa_id);
-      expect(tarefa).toMatchObject({ lead_id: null, contact_id: CONTATO_A, assigned_to: DONO_A });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const task = (await tasksOf(ORG)).find((t) => t.id === result.tarefa_id);
+      expect(task).toMatchObject({ lead_id: null, contact_id: CONTACT, assigned_to: OWNER });
     }
-    expect((await atividadesDo(LEAD_A, "task_created")).length).toBe(antes);
+    expect((await activitiesOf(LEAD, "task_created")).length).toBe(before);
   });
 
-  it("sem negócio e sem contato o banco não é tocado: recusa `sem_alvo`", async () => {
-    const resultado = await criarTarefaInterna(db, {
-      organizationId: ORG_A,
+  it("without business and without contact the bank is not touched: refuses `sem_alvo`", async () => {
+    const result = await criarTarefaInterna(db, {
+      organizationId: ORG,
       titulo: "Sem alvo",
       venceEmDias: 0,
-      atribuirA: { usuario_id: DONO_A },
+      atribuirA: { usuario_id: OWNER },
       prioridade: "low",
       origem: "automation:regra-x",
-      agora: AGORA,
+      agora: NOW,
     });
 
-    expect(resultado).toEqual({ ok: false, codigo: "sem_alvo" });
+    expect(result).toEqual({ ok: false, codigo: "sem_alvo" });
   });
 });
 
-describe("aplicarPlanoDeTarefas — ordem, prazo e idempotência sobre SQL", () => {
-  it("⭐ cria as 3 tarefas na ordem declarada, com prazo relativo e a marca da aplicação", async () => {
-    const resultado = await aplicarPlanoDeTarefas(db, {
-      organizationId: ORG_A,
-      leadId: LEAD_A,
-      planoId: PLANO_3_PASSOS.id,
+describe("applyPlanoDeTasks — order, deadline and idempotence over SQL", () => {
+  it("⭐ creates the 3 tasks in the declared order, with a relative deadline and the application brand", async () => {
+    const result = await aplicarPlanoDeTarefas(db, {
+      organizationId: ORG,
+      leadId: LEAD,
+      planoId: PLAN_3_STEPS.id,
       origem: "automation:regra-1",
-      agora: AGORA,
+      agora: NOW,
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
-    expect(resultado.ja_aplicado).toBe(false);
-    expect(resultado.tarefa_ids).toHaveLength(3);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.ja_aplicado).toBe(false);
+    expect(result.tarefa_ids).toHaveLength(3);
 
-    const tarefas = (await tarefasDa(ORG_A)).filter((t) => t.id !== undefined);
-    const doPlano = tarefas.filter((t) =>
-      (resultado.tarefa_ids as string[]).includes(String(t.id)),
+    const tasks = (await tasksOf(ORG)).filter((t) => t.id !== undefined);
+    const ofPlan = tasks.filter((t) =>
+      (result.tarefa_ids as string[]).includes(String(t.id)),
     );
-    expect(doPlano.map((t) => t.title)).toEqual([
+    expect(ofPlan.map((t) => t.title)).toEqual([
       "Agradecer a proposta de Renovação do contrato",
       "Ligar para conferir o recebimento",
       "Enviar o caso de sucesso",
     ]);
-    expect(doPlano.map((t) => t.priority)).toEqual(["high", "medium", "low"]);
-    expect(doPlano.map((t) => t.assigned_to)).toEqual([DONO_A, DONO_A, OUTRO]);
+    expect(ofPlan.map((t) => t.priority)).toEqual(["high", "medium", "low"]);
+    expect(ofPlan.map((t) => t.assigned_to)).toEqual([OWNER, OWNER, OTHER]);
     expect(
-      doPlano.map((t) => new Date(String(t.due_date)).toISOString()),
+      ofPlan.map((t) => new Date(String(t.due_date)).toISOString()),
       "o prazo é relativo a `agora`: 0, 2 e 5 dias",
     ).toEqual([
-      AGORA.toISOString(),
-      new Date(AGORA.getTime() + 2 * 86_400_000).toISOString(),
-      new Date(AGORA.getTime() + 5 * 86_400_000).toISOString(),
+      NOW.toISOString(),
+      new Date(NOW.getTime() + 2 * 86_400_000).toISOString(),
+      new Date(NOW.getTime() + 5 * 86_400_000).toISOString(),
     ]);
 
-    const marcas = await atividadesDo(LEAD_A, "task_plan_applied");
-    expect(marcas).toHaveLength(1);
-    expect(marcas[0]?.payload).toMatchObject({
-      plano_id: PLANO_3_PASSOS.id,
+    const brands = await activitiesOf(LEAD, "task_plan_applied");
+    expect(brands).toHaveLength(1);
+    expect(brands[0]?.payload).toMatchObject({
+      plano_id: PLAN_3_STEPS.id,
       passos: 3,
     });
   });
 
-  it("⭐ reaplicar o mesmo plano no mesmo negócio não duplica", async () => {
-    const antes = (await tarefasDa(ORG_A)).length;
+  it("⭐ reapplying the same plan in the same business does not duplicate", async () => {
+    const before = (await tasksOf(ORG)).length;
 
-    const resultado = await aplicarPlanoDeTarefas(db, {
-      organizationId: ORG_A,
-      leadId: LEAD_A,
-      planoId: PLANO_3_PASSOS.id,
+    const result = await aplicarPlanoDeTarefas(db, {
+      organizationId: ORG,
+      leadId: LEAD,
+      planoId: PLAN_3_STEPS.id,
       origem: "automation:regra-1",
-      agora: AGORA,
+      agora: NOW,
     });
 
-    expect(resultado).toEqual({ ok: true, ja_aplicado: true, tarefa_ids: [] });
-    expect((await tarefasDa(ORG_A)).length).toBe(antes);
-    expect(await atividadesDo(LEAD_A, "task_plan_applied")).toHaveLength(1);
+    expect(result).toEqual({ ok: true, ja_aplicado: true, tarefa_ids: [] });
+    expect((await tasksOf(ORG)).length).toBe(before);
+    expect(await activitiesOf(LEAD, "task_plan_applied")).toHaveLength(1);
   });
 
-  it("plano desconhecido é recusa de configuração e não escreve nada", async () => {
-    const antes = (await tarefasDa(ORG_A)).length;
+  it("unknown plan is refusal to configure and does not write anything", async () => {
+    const before = (await tasksOf(ORG)).length;
 
-    const resultado = await aplicarPlanoDeTarefas(db, {
-      organizationId: ORG_A,
-      leadId: LEAD_A,
+    const result = await aplicarPlanoDeTarefas(db, {
+      organizationId: ORG,
+      leadId: LEAD,
       planoId: "nao-existe",
       origem: "automation:regra-1",
-      agora: AGORA,
+      agora: NOW,
     });
 
-    expect(resultado).toEqual({ ok: false, codigo: "plano_nao_encontrado" });
-    expect((await tarefasDa(ORG_A)).length).toBe(antes);
+    expect(result).toEqual({ ok: false, codigo: "plano_nao_encontrado" });
+    expect((await tasksOf(ORG)).length).toBe(before);
   });
 
-  it("⭐ `sem_dono` no meio do plano recusa ANTES do primeiro INSERT — 2 aplicações, 0 tarefa", async () => {
-    const antes = (await tarefasDa(ORG_A)).length;
-    const pedido = {
-      organizationId: ORG_A,
-      leadId: LEAD_SEM_DONO_A,
-      planoId: PLANO_COM_DONO_DEPOIS.id,
+  it("⭐ `sem_dono` in the middle of the plan refuses BEFORE the first INSERT — 2 applications, 0 tasks", async () => {
+    const before = (await tasksOf(ORG)).length;
+    const order = {
+      organizationId: ORG,
+      leadId: LEAD_WITHOUT_OWNER,
+      planoId: PLAN_WITH_OWNER_AFTER.id,
       origem: "automation:regra-1",
-      agora: AGORA,
+      agora: NOW,
     };
 
-    expect(await aplicarPlanoDeTarefas(db, pedido)).toEqual({ ok: false, codigo: "sem_dono" });
-    expect(await aplicarPlanoDeTarefas(db, pedido)).toEqual({ ok: false, codigo: "sem_dono" });
+    expect(await aplicarPlanoDeTarefas(db, order)).toEqual({ ok: false, codigo: "sem_dono" });
+    expect(await aplicarPlanoDeTarefas(db, order)).toEqual({ ok: false, codigo: "sem_dono" });
 
-    // Nem o passo 1 (que passaria) nem a marca: é a sobra do laço que a revisão
-    // do #2213 mediu, e ela não pode nascer mais.
-    expect((await tarefasDa(ORG_A)).length).toBe(antes);
-    expect(await atividadesDo(LEAD_SEM_DONO_A, "task_plan_applied")).toHaveLength(0);
+
+
+    expect((await tasksOf(ORG)).length).toBe(before);
+    expect(await activitiesOf(LEAD_WITHOUT_OWNER, "task_plan_applied")).toHaveLength(0);
   });
 
-  it("título que vira vazio no meio também é recusado antes do primeiro INSERT", async () => {
-    const antes = (await tarefasDa(ORG_A)).length;
-    const pedido = {
-      organizationId: ORG_A,
-      leadId: LEAD_SEM_NOME_A,
-      planoId: PLANO_TITULO_VAZIO.id,
+  it("title that becomes empty in the middle is also rejected before the first INSERT", async () => {
+    const before = (await tasksOf(ORG)).length;
+    const order = {
+      organizationId: ORG,
+      leadId: LEAD_WITHOUT_NAME,
+      planoId: PLAN_TITULO_EMPTY.id,
       origem: "automation:regra-1",
-      agora: AGORA,
+      agora: NOW,
     };
 
-    expect(await aplicarPlanoDeTarefas(db, pedido)).toEqual({ ok: false, codigo: "titulo_vazio" });
-    expect((await tarefasDa(ORG_A)).length).toBe(antes);
+    expect(await aplicarPlanoDeTarefas(db, order)).toEqual({ ok: false, codigo: "titulo_vazio" });
+    expect((await tasksOf(ORG)).length).toBe(before);
   });
 });
 
-describe("conferirDemanda — a régua do vínculo com o atendimento", () => {
-  it("demanda aberta da organização é aceita; encerrada é recusada com o código próprio", async () => {
-    expect(await conferirDemanda(db, ORG_A, DEMANDA_ABERTA_A)).toBe("aceita");
-    expect(await conferirDemanda(db, ORG_A, DEMANDA_FECHADA_A)).toBe("encerrada");
+describe("checkDemand — the ruler of the link with service", () => {
+  it("the organization's open demand is accepted; closed is rejected with its own code", async () => {
+    expect(await conferirDemanda(db, ORG, REQUEST_OPEN)).toBe("aceita");
+    expect(await conferirDemanda(db, ORG, REQUEST_CLOSED)).toBe("encerrada");
   });
 
-  it("⭐ demanda de OUTRA organização é `fora_da_organizacao` — o filtro é o SQL, não a RLS", async () => {
-    expect(await conferirDemanda(db, ORG_A, DEMANDA_B)).toBe("fora_da_organizacao");
-    expect(await conferirDemanda(db, ORG_B, DEMANDA_ABERTA_A)).toBe("fora_da_organizacao");
+  it("⭐ demand from ANOTHER organization is `fora_da_organizacao` — the filter is SQL, not RLS", async () => {
+    expect(await conferirDemanda(db, ORG, REQUEST_B)).toBe("fora_da_organizacao");
+    expect(await conferirDemanda(db, ORG_B, REQUEST_OPEN)).toBe("fora_da_organizacao");
   });
 
-  it("erro do banco vira `falha_na_consulta`, nunca aceite (id fora do formato uuid)", async () => {
-    expect(await conferirDemanda(db, ORG_A, "nao-e-um-uuid")).toBe("falha_na_consulta");
-  });
-});
-
-describe("conferirResponsavel — a régua da equipe, sobre SQL", () => {
-  it("membro ativo é aceito", async () => {
-    expect(await conferirResponsavel(db, ORG_A, DONO_A)).toBe("aceito");
-  });
-
-  it("viewer, revogado e gente de outra organização são recusados", async () => {
-    expect(await conferirResponsavel(db, ORG_A, VIEWER_A)).toBe("fora_da_equipe");
-    expect(await conferirResponsavel(db, ORG_A, REVOGADO_A)).toBe("fora_da_equipe");
-    expect(await conferirResponsavel(db, ORG_A, USER_B)).toBe("fora_da_equipe");
-    expect(await conferirResponsavel(db, ORG_B, DONO_A)).toBe("fora_da_equipe");
+  it("bank error becomes `falha_na_consulta`, never accept (id not in uuid format)", async () => {
+    expect(await conferirDemanda(db, ORG, "nao-e-um-uuid")).toBe("falha_na_consulta");
   });
 });
 
-describe("isolamento entre organizações com a query nova", () => {
-  it("⭐ a organização A não LÊ a tarefa da B (nem a do próprio negócio da B)", async () => {
-    const criadaNaB = await criarTarefaInterna(db, {
+describe("checkResponsavel — the team's ruler, about SQL", () => {
+  it("active member is accepted", async () => {
+    expect(await conferirResponsavel(db, ORG, OWNER)).toBe("aceito");
+  });
+
+  it("viewer, revoked and people from another organization are rejected", async () => {
+    expect(await conferirResponsavel(db, ORG, VIEWER)).toBe("fora_da_equipe");
+    expect(await conferirResponsavel(db, ORG, REPEALED)).toBe("fora_da_equipe");
+    expect(await conferirResponsavel(db, ORG, USER_B)).toBe("fora_da_equipe");
+    expect(await conferirResponsavel(db, ORG_B, OWNER)).toBe("fora_da_equipe");
+  });
+});
+
+describe("isolation between organizations with the new query", () => {
+  it("⭐ organization A does not READ B’s task (nor that of B’s own business)", async () => {
+    const createdInB = await criarTarefaInterna(db, {
       organizationId: ORG_B,
       titulo: "Tarefa da B",
       venceEmDias: 0,
@@ -459,78 +459,78 @@ describe("isolamento entre organizações com a query nova", () => {
       prioridade: "medium",
       leadId: LEAD_B,
       origem: "automation:regra-1",
-      agora: AGORA,
+      agora: NOW,
     });
-    expect(criadaNaB.ok).toBe(true);
-    if (!criadaNaB.ok) return;
+    expect(createdInB.ok).toBe(true);
+    if (!createdInB.ok) return;
 
-    const vistasPelaA = await db.query<{ id: string }>(
+    const vistasBy = await db.query<{ id: string }>(
       `select id from crm_tasks where organization_id = $1 and id = $2`,
-      [ORG_A, criadaNaB.tarefa_id],
+      [ORG, createdInB.tarefa_id],
     );
-    expect(vistasPelaA).toEqual([]);
+    expect(vistasBy).toEqual([]);
 
-    const vistasPelaB = await db.query<{ id: string }>(
+    const vistasByB = await db.query<{ id: string }>(
       `select id from crm_tasks where organization_id = $1 and id = $2`,
-      [ORG_B, criadaNaB.tarefa_id],
+      [ORG_B, createdInB.tarefa_id],
     );
-    expect(vistasPelaB).toHaveLength(1);
+    expect(vistasByB).toHaveLength(1);
   });
 
-  it("⭐ a organização A não ESCREVE tarefa no negócio da B — `sem_alvo`, 0 linha nova", async () => {
-    const antesB = (await tarefasDa(ORG_B)).length;
-    const antesA = (await tarefasDa(ORG_A)).length;
+  it("⭐ organization A does not WRITE task in B's business — `sem_alvo`, 0 new line", async () => {
+    const beforeB = (await tasksOf(ORG_B)).length;
+    const beforeLocal = (await tasksOf(ORG)).length;
 
-    const resultado = await criarTarefaInterna(db, {
-      organizationId: ORG_A,
+    const result = await criarTarefaInterna(db, {
+      organizationId: ORG,
       titulo: "Tarefa que não pode existir",
       venceEmDias: 0,
-      atribuirA: { usuario_id: DONO_A },
+      atribuirA: { usuario_id: OWNER },
       prioridade: "high",
       leadId: LEAD_B,
       origem: "automation:regra-1",
-      agora: AGORA,
+      agora: NOW,
     });
 
-    expect(resultado).toEqual({ ok: false, codigo: "sem_alvo" });
-    expect((await tarefasDa(ORG_B)).length).toBe(antesB);
-    expect((await tarefasDa(ORG_A)).length).toBe(antesA);
+    expect(result).toEqual({ ok: false, codigo: "sem_alvo" });
+    expect((await tasksOf(ORG_B)).length).toBe(beforeB);
+    expect((await tasksOf(ORG)).length).toBe(beforeLocal);
   });
 
-  it("⭐ plano com o MESMO id configurado nas duas não aplica no negócio da outra", async () => {
-    const antesB = (await tarefasDa(ORG_B)).length;
+  it("⭐ plan with the SAME ID configured in both does not apply to the other's business", async () => {
+    const beforeB = (await tasksOf(ORG_B)).length;
 
-    const resultado = await aplicarPlanoDeTarefas(db, {
-      organizationId: ORG_A,
+    const result = await aplicarPlanoDeTarefas(db, {
+      organizationId: ORG,
       leadId: LEAD_B,
-      planoId: PLANO_3_PASSOS.id,
+      planoId: PLAN_3_STEPS.id,
       origem: "automation:regra-1",
-      agora: AGORA,
+      agora: NOW,
     });
 
-    expect(resultado).toEqual({ ok: false, codigo: "sem_alvo" });
-    expect((await tarefasDa(ORG_B)).length).toBe(antesB);
+    expect(result).toEqual({ ok: false, codigo: "sem_alvo" });
+    expect((await tasksOf(ORG_B)).length).toBe(beforeB);
   });
 
-  it("registrar atividade com negócio de outra organização não é alcançável pela régua da tarefa", async () => {
-    const leadDaB = await db.queryOne<{ id: string }>(
+  it("recording activity with another organization's business is not achievable by the task rule", async () => {
+    const leadOfB = await db.queryOne<{ id: string }>(
       `select id from crm_leads where id = $1 and organization_id = $2`,
-      [LEAD_B, ORG_A],
+      [LEAD_B, ORG],
     );
-    expect(leadDaB).toBeNull();
+    expect(leadOfB).toBeNull();
 
     const ok = await registraAtividadeDaTarefa(db, {
-      organizationId: ORG_A,
+      organizationId: ORG,
       tarefa: {
         id: "e3715000-0000-4000-8000-0000000009ff",
         title: "Linha da A sobre negócio lido da A",
-        due_date: AGORA.toISOString(),
+        due_date: NOW.toISOString(),
         priority: "medium",
-        lead_id: LEAD_A,
-        contact_id: CONTATO_A,
+        lead_id: LEAD,
+        contact_id: CONTACT,
       },
       tipo: "task_created",
-      actor: { type: "user", id: DONO_A },
+      actor: { type: "user", id: OWNER },
     });
     expect(ok.ok).toBe(true);
   });

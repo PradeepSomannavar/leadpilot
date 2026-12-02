@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# conferir-mapa.sh — avisa quando uma tela do menu ficou fora do mapa da skill.
+# conferir-mapa.sh — warns when a menu screen is outside the skill map.
 #
-# Compara cada href de NAV_CATALOG (lib/navigation/catalogo.ts) com o que o
-# references/mapa-da-interface.md da skill cita entre crases, e se o mapa ainda
-# a chama pelo nome que o menu usa hoje. Só AVISA, nunca
-# reprova: quem decidir transformar em bloqueio é o dono do produto.
+# Compares each NAV_CATALOG href (lib/navigation/catalogo.ts) against the
+# backtick references in the skill's references/mapa-da-interface.md,
+# and checks whether the map still uses the current menu name. WARNING
+# only, never fails: the product owner decides whether to make this blocking.
 #
-# Uso: bash scripts/conferir-mapa.sh [--ci] [--estrito]
-#   --ci       cada falta sai como anotação ::warning do GitHub
-#   --estrito  sai com 1 se houver falta (padrão: sempre 0 quando mede)
+# Usage: bash scripts/conferir-mapa.sh [--ci] [--estrito] --ci each
+#   fault comes out as an annotation ::warning of GitHub --estrito
+#   exits with 1 if there is a fault (default: always 0 when measuring)
 #
-# POSIX + bash 3.2 (macOS, Linux, Git Bash): só grep, sed, awk, sort.
+# POSIX + bash 3.2 (macOS, Linux, Git Bash): just grep, sed, awk, sort.
 # set -u; sem set -e. LF. Nunca escreve nada.
 
 set -u
@@ -54,7 +54,7 @@ if [ ! -f "$MAPA" ]; then
   exit 2
 fi
 
-# href (4 espaços; os hub: { href de NAV_GROUPS não contam) + label da entrada
+# href (4 spaces; hub: { href of NAV_GROUPS do not count) + input label
 ENTRADAS="$(awk '
   /^    href: "\/app/ { href = $0; sub(/^[^"]*"/, "", href); sub(/".*$/, "", href); tela = "" }
   /^    label: "/ && href != "" && tela == "" { tela = $0; sub(/^[^"]*"/, "", tela); sub(/".*$/, "", tela) }
@@ -82,8 +82,8 @@ for linha in $ENTRADAS; do
 "
     fi
   else
-    # A tela está no mapa; confere se o mapa ainda a chama pelo nome do menu
-    # (a 1.78.0 trocou "Billing" por "Plano e cobrança" e o endereço não mudou).
+    # The screen is on the map; check if the map still calls it by the menu name
+    # (1.78.0 replaced "Billing" with "Plano e cobrança" and the address has not changed).
     linha_do_mapa="$(grep -F "\`$href\`" "$MAPA" | head -1)"
     case "$linha_do_mapa" in
       "| $tela |"*) ;;

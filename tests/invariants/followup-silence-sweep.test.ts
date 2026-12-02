@@ -29,7 +29,7 @@ beforeEach(async () => {
   await pool.query(`delete from followup_flow_pointers where trigger_config->>'kind' = 'silence'`);
 });
 
-// ---- pg-backed SilenceSweepDb (test-only; prod usa createSupabaseSilenceSweepDb) ----
+
 
 function silenceSweepDb(): SilenceSweepDb {
   return {
@@ -75,7 +75,7 @@ function silenceSweepDb(): SilenceSweepDb {
       }
       return pointers;
     },
-    async loadSilentContactIds(orgId, cutoffIso, segments, desdeIso) {
+    async loadSilentContactIds(orgId, cutoffIso, segments, sinceIso) {
       const { rows } = await pool.query<{ contact_id: string; last_inbound_at: string; tags: string[]; is_blocked: boolean }>(
         `select conv.contact_id, max(conv.last_inbound_at) as last_inbound_at,
                 c.tags as tags, c.is_blocked as is_blocked
@@ -87,16 +87,16 @@ function silenceSweepDb(): SilenceSweepDb {
         [orgId, CONVERSATION_TERMINAL_STATUSES],
       );
       const cutoff = new Date(cutoffIso).getTime();
-      const desde = desdeIso ? new Date(desdeIso).getTime() : null;
+      const since = sinceIso ? new Date(sinceIso).getTime() : null;
       return rows
         .filter((r) => !r.is_blocked)
         .filter((r) => new Date(r.last_inbound_at).getTime() <= cutoff)
-        .filter((r) => desde === null || new Date(r.last_inbound_at).getTime() >= desde)
+        .filter((r) => since === null || new Date(r.last_inbound_at).getTime() >= since)
         .filter((r) => segments.length === 0 || segments.some((s) => r.tags.includes(s)))
         .map((r) => r.contact_id);
     },
-    // Mesma régua de `lib/followup/retorno-segura-o-fluxo.ts`: retorno agendado,
-    // que não é o turno de um passo de fluxo.
+
+
     async loadContatosComRetornoVivo(orgId) {
       const { rows } = await pool.query<{ contact_id: string }>(
         `select contact_id from cron_jobs
@@ -124,7 +124,7 @@ function silenceSweepDb(): SilenceSweepDb {
         rows.map((r) => [r.contact_id, { encerradaEm: r.fim.getTime(), ultimaMensagemEm: r.ultima?.getTime() ?? null }]),
       );
     },
-    // A conversa MAIS RECENTE do contato decide, como na produção.
+
     async loadContatosComPessoaNoComando(orgId, contactIds) {
       const { rows } = await pool.query<{ contact_id: string }>(
         `select contact_id from (
@@ -140,7 +140,7 @@ function silenceSweepDb(): SilenceSweepDb {
       );
       return new Set(rows.map((r) => r.contact_id));
     },
-    // Mesma pergunta do adaptador de produção: vivo em QUALQUER fluxo da org.
+
     async loadContatosComInscricaoViva(orgId, contactIds) {
       const { rows } = await pool.query<{ contact_id: string }>(
         `select distinct contact_id from followup_enrollments
@@ -194,7 +194,7 @@ function silenceSweepDb(): SilenceSweepDb {
   };
 }
 
-// ---- pg-backed FollowupGateDb (mirrors createSupabaseFollowupGateDb's query, against real ai_agent_versions) ----
+
 
 function pgGateDb(): FollowupGateDb {
   return {
@@ -216,7 +216,7 @@ function pgGateDb(): FollowupGateDb {
   };
 }
 
-// ---- seed helpers ----
+
 
 let orgSeq = 0;
 function nextOrgId(): string {
@@ -253,7 +253,7 @@ async function seedChannelSession(org: string): Promise<string> {
   return rows[0]!.id;
 }
 
-/** `agoMinutes=null` → conversa sem last_inbound_at (nunca recebeu inbound). */
+
 async function seedConversation(org: string, contactId: string, agoMinutes: number | null): Promise<string> {
   const sessionId = await seedChannelSession(org);
   const lastInboundExpr = agoMinutes === null ? "null" : `now() - interval '${agoMinutes} minutes'`;
@@ -265,9 +265,9 @@ async function seedConversation(org: string, contactId: string, agoMinutes: numb
   return rows[0]!.id;
 }
 
-/** Mesmo que `seedConversation`, mas com `status` explícito — pra provar que uma conversa
- *  CLOSED/ARCHIVED não conta como silêncio (um humano encerrou; o fluxo não está mais ativo). */
-async function seedConversationComStatus(
+
+
+async function seedConversationWithStatus(
   org: string,
   contactId: string,
   agoMinutes: number,
@@ -377,16 +377,16 @@ async function countEnrollments(pointerId: string, contactId: string): Promise<n
 
 const CLOCK = () => new Date();
 
-// ---- 1. sweep enrolla + idempotência ------------------------------------
 
-describe("runSilenceSweep — enrolla contato silencioso gateado, sem duplicar", () => {
-  it("pointer silence habilitado + contato silêncio > threshold → 1 enrollment; 2ª varredura não duplica", async () => {
+
+describe("runSilenceSweep — wraps gated silent contact without duplicating", () => {
+  it("pointer silence enabled + silence contact > threshold → 1 enrollment; 2nd scan does not duplicate", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId, versionId } = await seedSilenceFlow(org, { thresholdMinutes: 30 });
     await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [pointerId] });
     const contactId = await seedContact(org);
-    await seedConversation(org, contactId, 90); // silencioso há 90min > threshold 30min
+    await seedConversation(org, contactId, 90);
 
     const deps = { db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK };
 
@@ -403,27 +403,27 @@ describe("runSilenceSweep — enrolla contato silencioso gateado, sem duplicar",
     expect(enrollment.rows[0]!.current_node_id).toBe("t1");
     expect(enrollment.rows[0]!.status).toBe("active");
 
-    // 2ª varredura: unique-live index barra duplicata — vira skipped_existing, não erro.
+
     const summary2 = await runSilenceSweep(deps);
     expect(summary2.enrolled).toBe(0);
     expect(summary2.skipped_existing).toBeGreaterThanOrEqual(1);
     expect(await countEnrollments(pointerId, contactId)).toBe(1);
 
-    expect(versionId).toBeTruthy(); // sanity — version foi realmente usada (current_node_id veio do grafo pinado nela)
+    expect(versionId).toBeTruthy();
   });
 });
 
-// ---- 1b. cooldown pós-conclusão (issue de produção, 2026-09-25) --------
 
-describe("runSilenceSweep — cooldown pós-conclusão (não reinscreve a cada tick do cron)", () => {
-  it("enrollment deste pointer TERMINOU há menos que threshold_minutes → NÃO reinscreve (contato continua silencioso)", async () => {
+
+describe("runSilenceSweep — post-completion cooldown (does not re-enroll at every cron tick)", () => {
+  it("enrollment of this pointer ENDED less than threshold_minutes ago → DO NOT reinscribe (contact remains silent)", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const thresholdMinutes = 120;
     const { pointerId, versionId } = await seedSilenceFlow(org, { thresholdMinutes });
     const agentId = await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [pointerId] });
     const contactId = await seedContact(org);
-    await seedConversation(org, contactId, 200); // bem além do threshold — o gatilho de silêncio sozinho enrollaria
+    await seedConversation(org, contactId, 200);
 
     await pool.query(
       `insert into followup_enrollments
@@ -438,10 +438,10 @@ describe("runSilenceSweep — cooldown pós-conclusão (não reinscreve a cada t
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
     expect(summary.enrolled).toBe(0);
     expect(summary.skipped_cooldown).toBeGreaterThanOrEqual(1);
-    expect(await countEnrollments(pointerId, contactId)).toBe(1); // continua só o antigo — nenhum novo nasceu
+    expect(await countEnrollments(pointerId, contactId)).toBe(1);
   });
 
-  it("mesmo cenário, mas a última tentativa TERMINOU há mais que threshold_minutes → reinscreve normalmente", async () => {
+  it("same scenario, but the last attempt ENDED more than threshold_minutes ago → re-enroll normally", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const thresholdMinutes = 30;
@@ -463,10 +463,10 @@ describe("runSilenceSweep — cooldown pós-conclusão (não reinscreve a cada t
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
     expect(summary.skipped_cooldown).toBe(0);
     expect(summary.enrolled).toBe(1);
-    expect(await countEnrollments(pointerId, contactId)).toBe(2); // o antigo + o novo
+    expect(await countEnrollments(pointerId, contactId)).toBe(2);
   });
 
-  it("fluxo LENTO (started_at fora da janela, mas TERMINOU agora) → ainda em cooldown pelo fim, não pelo início", async () => {
+  it("SLOW flow (started_at outside the window, but ENDED now) → still on cooldown at the end, not at the start", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const thresholdMinutes = 120;
@@ -491,7 +491,7 @@ describe("runSilenceSweep — cooldown pós-conclusão (não reinscreve a cada t
     expect(await countEnrollments(pointerId, contactId)).toBe(1);
   });
 
-  it("enrollment AINDA VIVO (status active) não conta como cooldown — segue sendo skipped_existing pelo índice único", async () => {
+  it("STILL ALIVE (active status) does not count as enrollment cooldown — continues to be skipped_existing by the unique index", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId, versionId } = await seedSilenceFlow(org, { thresholdMinutes: 30 });
@@ -509,14 +509,14 @@ describe("runSilenceSweep — cooldown pós-conclusão (não reinscreve a cada t
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
     expect(summary.skipped_cooldown).toBe(0);
     expect(summary.skipped_existing).toBeGreaterThanOrEqual(1);
-    expect(await countEnrollments(pointerId, contactId)).toBe(1); // nenhum enrollment novo nasceu
+    expect(await countEnrollments(pointerId, contactId)).toBe(1);
   });
 });
 
-// ---- 2. gate: texto fixo sem agente enrolla; grafo de IA sem agente não -----
 
-describe("runSilenceSweep — gate do agente", () => {
-  it("contato silencioso, SEM agente, grafo só de texto → enrolla com agent_id nulo", async () => {
+
+describe("runSilenceSweep — agent gate", () => {
+  it("silent contact, NO agent, text-only graph → enrolls with null agent_id", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 30 });
@@ -534,7 +534,7 @@ describe("runSilenceSweep — gate do agente", () => {
     expect(rows[0]!.agent_id).toBeNull();
   });
 
-  it("contato silencioso, SEM agente, grafo que pede IA → 0 enrollments", async () => {
+  it("silent contact, NO agent, graph that requires AI → 0 enrollments", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 30, comIa: true });
@@ -546,7 +546,7 @@ describe("runSilenceSweep — gate do agente", () => {
     expect(await countEnrollments(pointerId, contactId)).toBe(0);
   });
 
-  it("agente existe mas com followup.enabled=false, grafo de IA → gate-out também", async () => {
+  it("agent exists but with followup.enabled=false, AI graph → gate-out too", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 30, comIa: true });
@@ -560,24 +560,24 @@ describe("runSilenceSweep — gate do agente", () => {
   });
 });
 
-// ---- 3. boundary: silêncio < threshold não enrolla ----------------------
+
 
 describe("runSilenceSweep — boundary de threshold", () => {
-  it("contato silencioso há MENOS que threshold_minutes → não enrolla", async () => {
+  it("silent contact for LESS than threshold_minutes → does not enroll", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 60 });
     await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [pointerId] });
     const contactId = await seedContact(org);
-    await seedConversation(org, contactId, 10); // só 10min de silêncio, threshold=60
+    await seedConversation(org, contactId, 10);
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
-    expect(summary.pointers_gated_out).toBe(0); // o gate passou — não é isso que bloqueou
+    expect(summary.pointers_gated_out).toBe(0);
     expect(summary.enrolled).toBe(0);
     expect(await countEnrollments(pointerId, contactId)).toBe(0);
   });
 
-  it("silêncio EXATAMENTE igual ao threshold (at === cutoff) → enrolla (silêncio é <=, não <)", async () => {
+  it("silence EXACTLY equal to threshold (at === cutoff) → enrolla (silence is <=, not <)", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const thresholdMinutes = 60;
@@ -585,8 +585,8 @@ describe("runSilenceSweep — boundary de threshold", () => {
     await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [pointerId] });
     const contactId = await seedContact(org);
 
-    // clock() fixo (não `new Date()` a cada chamada) pra `cutoff` do sweep e o
-    // `last_inbound_at` semeado baterem no MESMO instante, sem drift de execução.
+
+
     const refTime = new Date();
     const cutoff = new Date(refTime.getTime() - thresholdMinutes * 60_000);
     await seedConversationAt(org, contactId, cutoff.toISOString());
@@ -597,73 +597,73 @@ describe("runSilenceSweep — boundary de threshold", () => {
   });
 });
 
-// ---- 3b. redução anti-spam (o ponto mais arriscado da lógica) -----------
 
-describe("runSilenceSweep — redução anti-spam (multi-conversa + never-inbound)", () => {
-  it("contato com 2 conversas — 1 antiga silenciosa + 1 RECENTE (dentro do threshold) → NÃO enrolla", async () => {
+
+describe("runSilenceSweep — anti-spam reduction (multi-chat + never-inbound)", () => {
+  it("contact with 2 conversations — 1 old silent + 1 RECENT (within the threshold) → DO NOT enroll", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 60 });
     await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [pointerId] });
     const contactId = await seedContact(org);
-    // conversa OLD: 120min de silêncio (> threshold 60, sozinha enrollaria).
+
     await seedConversation(org, contactId, 120);
-    // conversa NEW: 5min — o contato respondeu recentemente por OUTRA conversa.
+
     await seedConversation(org, contactId, 5);
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
-    expect(summary.pointers_gated_out).toBe(0); // não foi o gate que bloqueou
-    expect(summary.enrolled).toBe(0); // a redução MAX(last_inbound_at) pegou a conversa recente, não a velha
+    expect(summary.pointers_gated_out).toBe(0);
+    expect(summary.enrolled).toBe(0);
     expect(await countEnrollments(pointerId, contactId)).toBe(0);
   });
 
-  it("única conversa está CLOSED (humano encerrou) e silenciosa há mais que o threshold → NÃO enrolla", async () => {
+  it("only conversation is CLOSED (human closed) and silent for more than the threshold → DO NOT join", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 60 });
     await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [pointerId] });
     const contactId = await seedContact(org);
-    await seedConversationComStatus(org, contactId, 120, "closed");
+    await seedConversationWithStatus(org, contactId, 120, "closed");
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
     expect(summary.enrolled).toBe(0);
     expect(await countEnrollments(pointerId, contactId)).toBe(0);
   });
 
-  it("única conversa está ARCHIVED e silenciosa há mais que o threshold → NÃO enrolla", async () => {
+  it("only conversation is ARCHIVED and silent for more than the threshold → DO NOT subscribe", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 60 });
     await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [pointerId] });
     const contactId = await seedContact(org);
-    await seedConversationComStatus(org, contactId, 120, "archived");
+    await seedConversationWithStatus(org, contactId, 120, "archived");
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
     expect(summary.enrolled).toBe(0);
     expect(await countEnrollments(pointerId, contactId)).toBe(0);
   });
 
-  it("conversa CLOSED antiga + conversa OPEN silenciosa (> threshold) do mesmo contato → enrolla pela ABERTA", async () => {
+  it("old CLOSED conversation + silent OPEN conversation (> threshold) from the same contact → enroll via OPEN", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 60 });
     await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [pointerId] });
     const contactId = await seedContact(org);
-    await seedConversationComStatus(org, contactId, 200, "closed"); // ignorada — não é a que decide
-    await seedConversation(org, contactId, 90); // aberta, silenciosa > threshold
+    await seedConversationWithStatus(org, contactId, 200, "closed");
+    await seedConversation(org, contactId, 90);
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
     expect(summary.enrolled).toBe(1);
     expect(await countEnrollments(pointerId, contactId)).toBe(1);
   });
 
-  it("contato cuja ÚNICA conversa nunca recebeu inbound (last_inbound_at NULL) → NÃO enrolla", async () => {
+  it("contact whose ONLY conversation never received inbound (last_inbound_at NULL) → DO NOT enroll", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 60 });
     await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [pointerId] });
     const contactId = await seedContact(org);
-    await seedConversation(org, contactId, null); // nunca recebeu inbound — não é "silêncio", é ausência de histórico
+    await seedConversation(org, contactId, null);
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
     expect(summary.enrolled).toBe(0);
@@ -671,10 +671,10 @@ describe("runSilenceSweep — redução anti-spam (multi-conversa + never-inboun
   });
 });
 
-// ---- 4. gate SQL integration (contra ai_agent_versions REAL) ------------
 
-describe("isPointerEnabledForAutomaticTrigger — integração SQL real (ai_agent_versions)", () => {
-  it("publicado + enabled=true + pointer no array → true", async () => {
+
+describe("isPointerEnabledForAutomaticTrigger — real SQL integration (ai_agent_versions)", () => {
+  it("published + enabled=true + pointer in array → true", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org);
@@ -683,7 +683,7 @@ describe("isPointerEnabledForAutomaticTrigger — integração SQL real (ai_agen
     await expect(isPointerEnabledForAutomaticTrigger(pgGateDb(), org, pointerId)).resolves.toBe(true);
   });
 
-  it("versão em rascunho (status='draft', não publicada) → false mesmo com enabled=true", async () => {
+  it("draft version (status='draft', unpublished) → false even with enabled=true", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org);
@@ -692,7 +692,7 @@ describe("isPointerEnabledForAutomaticTrigger — integração SQL real (ai_agen
     await expect(isPointerEnabledForAutomaticTrigger(pgGateDb(), org, pointerId)).resolves.toBe(false);
   });
 
-  it("publicado mas followup.enabled=false → false", async () => {
+  it("published but followup.enabled=false → false", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org);
@@ -701,19 +701,19 @@ describe("isPointerEnabledForAutomaticTrigger — integração SQL real (ai_agen
     await expect(isPointerEnabledForAutomaticTrigger(pgGateDb(), org, pointerId)).resolves.toBe(false);
   });
 
-  it("pointer habilitado numa org NÃO vaza pra outra org (cross-org)", async () => {
-    const orgA = nextOrgId();
+  it("pointer enabled in one org DOES NOT leak to another org (cross-org)", async () => {
+    const orgLocal = nextOrgId();
     const orgB = nextOrgId();
-    await seedOrg(orgA);
+    await seedOrg(orgLocal);
     await seedOrg(orgB);
-    const { pointerId } = await seedSilenceFlow(orgA);
-    await seedPublishedAgentVersion(orgA, { status: "published", enabled: true, pointerIds: [pointerId] });
+    const { pointerId } = await seedSilenceFlow(orgLocal);
+    await seedPublishedAgentVersion(orgLocal, { status: "published", enabled: true, pointerIds: [pointerId] });
 
     await expect(isPointerEnabledForAutomaticTrigger(pgGateDb(), orgB, pointerId)).resolves.toBe(false);
   });
 });
 
-// ---- 6. Task 8.6: agent_id pinado no enrollment ------------------------
+
 
 async function agentIdOfEnrollment(pointerId: string, contactId: string): Promise<string | null> {
   const { rows } = await pool.query<{ agent_id: string | null }>(
@@ -723,8 +723,8 @@ async function agentIdOfEnrollment(pointerId: string, contactId: string): Promis
   return rows[0]?.agent_id ?? null;
 }
 
-describe("runSilenceSweep — pina o agent_id do agente que arma o pointer (Task 8.6)", () => {
-  it("um agente armando → agent_id do enrollment = esse agente", async () => {
+describe("runSilenceSweep — pins the agent_id of the agent arming the pointer (Task 8.6)", () => {
+  it("an agent arming → enrollment agent_id = this agent", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 30 });
@@ -737,13 +737,13 @@ describe("runSilenceSweep — pina o agent_id do agente que arma o pointer (Task
     expect(await agentIdOfEnrollment(pointerId, contactId)).toBe(agentId);
   });
 
-  it(">1 agente armando o MESMO pointer → pina o MENOR agent_id (uuid asc, determinístico)", async () => {
+  it(">1 agent arming the SAME pointer → pin the LOWEST agent_id (uuid asc, deterministic)", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 30 });
     const AGENT_LOW = "a0000000-0000-4000-8000-000000000001";
     const AGENT_HIGH = "f0000000-0000-4000-8000-000000000001";
-    // ordem de seed HIGH antes de LOW — o pick não pode depender da ordem de inserção
+
     await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [pointerId], agentId: AGENT_HIGH });
     await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [pointerId], agentId: AGENT_LOW });
     const contactId = await seedContact(org);
@@ -754,7 +754,7 @@ describe("runSilenceSweep — pina o agent_id do agente que arma o pointer (Task
   });
 });
 
-// ---- 7. Task 8.6: exclusividade 1-follow-up-vivo-por-lead ORG-WIDE ------
+
 
 const ONE_LIVE_STATUSES = "'active','waiting_reply','paused_handoff','paused_manual'";
 
@@ -778,16 +778,16 @@ async function setOneLiveIndex(columns: string): Promise<void> {
   );
 }
 
-describe("runSilenceSweep — 1 follow-up vivo por lead ORG-WIDE (Task 8.6, furo do Rafael)", () => {
-  it("RED→GREEN: contato silencioso casa 2 fluxos — índice ANTIGO (pointer,contact) enrolla nos DOIS (spam); o NOVO (org,contact) barra o 2º", async () => {
+describe("runSilenceSweep — 1 live follow-up per ORG-WIDE lead (Task 8.6, scoop from Rafael)", () => {
+  it("RED→GREEN: silent contact matches 2 streams — OLD index (pointer,contact) enrolls in BOTH (spam); the NEW (org,contact) bars the 2nd", async () => {
     const org = nextOrgId();
     await seedOrg(org);
-    const flowA = await seedSilenceFlow(org, { thresholdMinutes: 30 });
+    const flow = await seedSilenceFlow(org, { thresholdMinutes: 30 });
     const flowB = await seedSilenceFlow(org, { thresholdMinutes: 30 });
-    // um agente publicado arma AMBOS os pointers
-    await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [flowA.pointerId, flowB.pointerId] });
+
+    await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [flow.pointerId, flowB.pointerId] });
     const contactId = await seedContact(org);
-    await seedConversation(org, contactId, 90); // silencioso p/ os dois
+    await seedConversation(org, contactId, 90);
 
     const deps = {
       db: { ...silenceSweepDb(), loadContatosComInscricaoViva: async () => new Set<string>() },
@@ -796,109 +796,109 @@ describe("runSilenceSweep — 1 follow-up vivo por lead ORG-WIDE (Task 8.6, furo
     };
 
     try {
-      // RED — índice como era ANTES da 0062: (pointer_id, contact_id)
+
       await setOneLiveIndex("pointer_id, contact_id");
       const red = await runSilenceSweep(deps);
-      expect(red.enrolled).toBe(2); // um por fluxo — o spam que o Rafael achou
+      expect(red.enrolled).toBe(2);
       expect(await countLiveForContact(org, contactId)).toBe(2);
 
-      // limpa (2 vivos violariam o índice único org-wide ao recriá-lo)
+
       await pool.query(`delete from followup_enrollments where contact_id = $1`, [contactId]);
 
-      // GREEN — índice da 0062: (organization_id, contact_id)
+
       await setOneLiveIndex("organization_id, contact_id");
       const green = await runSilenceSweep(deps);
-      expect(green.enrolled).toBe(1); // exclusividade: só o 1º fluxo enrolla
-      expect(green.skipped_existing).toBeGreaterThanOrEqual(1); // o 2º barrado por 23505 org-wide
+      expect(green.enrolled).toBe(1);
+      expect(green.skipped_existing).toBeGreaterThanOrEqual(1);
       expect(await countLiveForContact(org, contactId)).toBe(1);
     } finally {
-      // restaura o estado do baseline (índice org-wide), sem deixar linha viva órfã
+
       await pool.query(`drop index if exists ${ONE_LIVE}`);
       await pool.query(`delete from followup_enrollments where contact_id = $1`, [contactId]);
       await setOneLiveIndex("organization_id, contact_id");
     }
   });
 
-  it("com o pré-filtro, o 2º fluxo nem TENTA inscrever quem já está vivo (sem 23505 a cada minuto)", async () => {
+  it("with the pre-filter, the 2nd stream doesn't even TRY to enroll anyone who is already alive (no 23505 every minute)", async () => {
     const org = nextOrgId();
     await seedOrg(org);
-    const flowA = await seedSilenceFlow(org, { thresholdMinutes: 30 });
+    const flow = await seedSilenceFlow(org, { thresholdMinutes: 30 });
     const flowB = await seedSilenceFlow(org, { thresholdMinutes: 30 });
-    await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [flowA.pointerId, flowB.pointerId] });
+    await seedPublishedAgentVersion(org, { enabled: true, pointerIds: [flow.pointerId, flowB.pointerId] });
     const contactId = await seedContact(org);
     await seedConversation(org, contactId, 90);
 
     const base = silenceSweepDb();
-    const tentativas: string[] = [];
+    const attempts: string[] = [];
     const db: SilenceSweepDb = {
       ...base,
       insertEnrollment: async (input) => {
-        if (input.contact_id === contactId) tentativas.push(input.pointer_id);
+        if (input.contact_id === contactId) attempts.push(input.pointer_id);
         return base.insertEnrollment(input);
       },
     };
     const deps = { db, gateDb: pgGateDb(), clock: CLOCK };
 
-    const primeira = await runSilenceSweep(deps);
-    expect(primeira.enrolled).toBe(1);
-    expect(tentativas).toHaveLength(1); // o 2º fluxo leu "já vivo" e pulou sem tentar
-    expect(primeira.skipped_existing).toBeGreaterThanOrEqual(1);
+    const first = await runSilenceSweep(deps);
+    expect(first.enrolled).toBe(1);
+    expect(attempts).toHaveLength(1);
+    expect(first.skipped_existing).toBeGreaterThanOrEqual(1);
 
-    // os ticks seguintes (1×/min em produção) também não tentam: era aqui que
-    // nasciam os ~124 mil 23505 por dia
+
+
     await runSilenceSweep(deps);
     await runSilenceSweep(deps);
-    expect(tentativas).toHaveLength(1);
+    expect(attempts).toHaveLength(1);
     expect(await countLiveForContact(org, contactId)).toBe(1);
   });
 
-  it("contato JÁ vivo no fluxo A → sweep do fluxo B NÃO enrolla (índice do baseline)", async () => {
+  it("contact ALREADY live in flow A → sweep of flow B DOES NOT enroll (baseline index)", async () => {
     const org = nextOrgId();
     await seedOrg(org);
-    const flowA = await seedSilenceFlow(org, { thresholdMinutes: 30 });
+    const flow = await seedSilenceFlow(org, { thresholdMinutes: 30 });
     const flowB = await seedSilenceFlow(org, { thresholdMinutes: 30 });
     const agentId = await seedPublishedAgentVersion(org, {
       enabled: true,
-      pointerIds: [flowA.pointerId, flowB.pointerId],
+      pointerIds: [flow.pointerId, flowB.pointerId],
     });
     const contactId = await seedContact(org);
     await seedConversation(org, contactId, 90);
 
-    // enrollment vivo pré-existente no fluxo A (direto, como se um sweep anterior tivesse criado)
+
     await pool.query(
       `insert into followup_enrollments
          (organization_id, pointer_id, version_id, contact_id, current_node_id, status, next_eval_at, agent_id)
        values ($1, $2, $3, $4, 't1', 'active', now(), $5)`,
-      [org, flowA.pointerId, flowA.versionId, contactId, agentId],
+      [org, flow.pointerId, flow.versionId, contactId, agentId],
     );
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
-    // fluxo B tentou, bateu no índice org-wide → skip, nada novo
+
     expect(await countEnrollments(flowB.pointerId, contactId)).toBe(0);
     expect(await countLiveForContact(org, contactId)).toBe(1);
     expect(summary.skipped_existing).toBeGreaterThanOrEqual(1);
   });
 });
 
-// ---- 8. Task 8.6: dedup da migration 0062 (antes do índice) -------------
 
-describe("dedup 0062 — >1 enrollment vivo pro mesmo (org,contact) vira 1 vivo + resto cancelado", () => {
-  it("mantém o started_at MAIS RECENTE; os demais → cancelled/exclusivity_backfill/next_eval_at null", async () => {
+
+describe("dedup 0062 — >1 live enrollment for the same (org,contact) becomes 1 live + rest canceled", () => {
+  it("keeps the MOST RECENT started_at; the others → cancelled/exclusivity_backfill/next_eval_at null", async () => {
     const org = nextOrgId();
     await seedOrg(org);
-    const flowA = await seedSilenceFlow(org, { thresholdMinutes: 30 });
+    const flow = await seedSilenceFlow(org, { thresholdMinutes: 30 });
     const flowB = await seedSilenceFlow(org, { thresholdMinutes: 30 });
     const contactId = await seedContact(org);
 
     try {
-      // estado sujo pré-migration: 2 vivos pro mesmo (org,contact). Só é possível
-      // sem o índice org-wide — reproduz um clone anterior à 0062.
+
+
       await pool.query(`drop index if exists ${ONE_LIVE}`);
       const older = await pool.query<{ id: string }>(
         `insert into followup_enrollments
            (organization_id, pointer_id, version_id, contact_id, current_node_id, status, next_eval_at, started_at)
          values ($1,$2,$3,$4,'t1','active', now(), now() - interval '2 hours') returning id`,
-        [org, flowA.pointerId, flowA.versionId, contactId],
+        [org, flow.pointerId, flow.versionId, contactId],
       );
       const newer = await pool.query<{ id: string }>(
         `insert into followup_enrollments
@@ -921,7 +921,7 @@ describe("dedup 0062 — >1 enrollment vivo pro mesmo (org,contact) vira 1 vivo 
          from ranked where e.id = ranked.id and ranked.rn > 1`,
       );
 
-      // recriar o índice único org-wide agora PASSA (dado curado antes)
+
       await setOneLiveIndex("organization_id, contact_id");
 
       expect(await countLiveForContact(org, contactId)).toBe(1);
@@ -929,7 +929,7 @@ describe("dedup 0062 — >1 enrollment vivo pro mesmo (org,contact) vira 1 vivo 
         `select status from followup_enrollments where id = $1`,
         [newer.rows[0]!.id],
       );
-      expect(kept.rows[0]!.status).toBe("active"); // o mais recente sobrevive
+      expect(kept.rows[0]!.status).toBe("active");
       const cancelled = await pool.query<{ status: string; cancel_reason: string; next_eval_at: string | null }>(
         `select status, cancel_reason, next_eval_at from followup_enrollments where id = $1`,
         [older.rows[0]!.id],
@@ -945,10 +945,10 @@ describe("dedup 0062 — >1 enrollment vivo pro mesmo (org,contact) vira 1 vivo 
   });
 });
 
-// ---- pausa de reentrada e pessoa no comando (lib/followup/pausa-de-reentrada.ts) ----
 
-/** Uma inscrição ENCERRADA deste fluxo, terminada há `agoMinutes`. */
-async function seedEncerrada(
+
+
+async function seedClosed(
   org: string,
   pointerId: string,
   versionId: string,
@@ -964,27 +964,27 @@ async function seedEncerrada(
   );
 }
 
-describe("runSilenceSweep — pausa de reentrada", () => {
-  it("⭐ quem encerrou uma inscrição deste fluxo há menos que a pausa não volta a entrar", async () => {
+describe("runSilenceSweep — reentry pause", () => {
+  it("⭐ whoever completed a subscription to this stream less than the pause ago will not re-enter", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId, versionId } = await seedSilenceFlow(org, { thresholdMinutes: 60, reentryPauseMinutes: 48 * 60 });
     const contactId = await seedContact(org);
-    await seedConversation(org, contactId, 90); // respondeu há 90 min e calou
-    await seedEncerrada(org, pointerId, versionId, contactId, 90); // a resposta cancelou a inscrição
+    await seedConversation(org, contactId, 90);
+    await seedClosed(org, pointerId, versionId, contactId, 90);
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
     expect(summary.skipped_reentry_pause).toBe(1);
-    expect(await countEnrollments(pointerId, contactId)).toBe(1); // só a encerrada
+    expect(await countEnrollments(pointerId, contactId)).toBe(1);
   });
 
-  it("depois da pausa inteira sem o cliente escrever, o fluxo recomeça", async () => {
+  it("after the entire pause without the client writing, the flow resumes", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId, versionId } = await seedSilenceFlow(org, { thresholdMinutes: 60, reentryPauseMinutes: 48 * 60 });
     const contactId = await seedContact(org);
     await seedConversation(org, contactId, 49 * 60);
-    await seedEncerrada(org, pointerId, versionId, contactId, 49 * 60);
+    await seedClosed(org, pointerId, versionId, contactId, 49 * 60);
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
     expect(summary.skipped_reentry_pause).toBe(0);
@@ -992,29 +992,29 @@ describe("runSilenceSweep — pausa de reentrada", () => {
     expect(await countEnrollments(pointerId, contactId)).toBe(2);
   });
 
-  it("a mensagem mais recente do cliente recomeça a contagem, mesmo com a inscrição encerrada há mais tempo", async () => {
+  it("the customer's most recent message restarts the count, even if the subscription ended longer ago", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId, versionId } = await seedSilenceFlow(org, { thresholdMinutes: 60, reentryPauseMinutes: 48 * 60 });
     const contactId = await seedContact(org);
-    await seedEncerrada(org, pointerId, versionId, contactId, 60 * 60); // encerrada há 60 h
-    await seedConversation(org, contactId, 20 * 60); // mas escreveu de novo há 20 h
+    await seedClosed(org, pointerId, versionId, contactId, 60 * 60);
+    await seedConversation(org, contactId, 20 * 60);
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
     expect(summary.skipped_reentry_pause).toBe(1);
     expect(await countEnrollments(pointerId, contactId)).toBe(1);
   });
 
-  it("⭐ pausa contada do último ENVIO: encerrada há 25 h e o cliente escreveu há 20 min — entra de novo", async () => {
-    // O toque curto "10 min depois de calar, no máximo 1× por dia": pela base da
-    // última mensagem, a pausa de 24 h nunca se cumpriria dentro do teto de 60 min.
+  it("⭐ pause counted from the last SEND: closed 25 hours ago and the customer wrote 20 minutes ago — enter again", async () => {
+
+
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId, versionId } = await seedSilenceFlow(org, {
       thresholdMinutes: 10, maxSilenceMinutes: 60, reentryPauseMinutes: 24 * 60, reentryPauseBasis: "ultimo_envio",
     });
     const contactId = await seedContact(org);
-    await seedEncerrada(org, pointerId, versionId, contactId, 25 * 60);
+    await seedClosed(org, pointerId, versionId, contactId, 25 * 60);
     await seedConversation(org, contactId, 20);
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
@@ -1023,14 +1023,14 @@ describe("runSilenceSweep — pausa de reentrada", () => {
     expect(await countEnrollments(pointerId, contactId)).toBe(2);
   });
 
-  it("controle da base: a mesma situação, contada da última mensagem, segue em pausa", async () => {
+  it("base control: the same situation, as of the last message, remains on pause", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId, versionId } = await seedSilenceFlow(org, {
       thresholdMinutes: 10, maxSilenceMinutes: 60, reentryPauseMinutes: 24 * 60,
     });
     const contactId = await seedContact(org);
-    await seedEncerrada(org, pointerId, versionId, contactId, 25 * 60);
+    await seedClosed(org, pointerId, versionId, contactId, 25 * 60);
     await seedConversation(org, contactId, 20);
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
@@ -1038,14 +1038,14 @@ describe("runSilenceSweep — pausa de reentrada", () => {
     expect(await countEnrollments(pointerId, contactId)).toBe(1);
   });
 
-  it("pausa contada do último envio: encerrada há 2 h, ainda não entra", async () => {
+  it("pause counted from the last sending: closed 2 hours ago, still not entered", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId, versionId } = await seedSilenceFlow(org, {
       thresholdMinutes: 10, maxSilenceMinutes: 60, reentryPauseMinutes: 24 * 60, reentryPauseBasis: "ultimo_envio",
     });
     const contactId = await seedContact(org);
-    await seedEncerrada(org, pointerId, versionId, contactId, 2 * 60);
+    await seedClosed(org, pointerId, versionId, contactId, 2 * 60);
     await seedConversation(org, contactId, 20);
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
@@ -1053,20 +1053,20 @@ describe("runSilenceSweep — pausa de reentrada", () => {
     expect(await countEnrollments(pointerId, contactId)).toBe(1);
   });
 
-  it("controle: sem pausa configurada, o mesmo contato volta a entrar no limiar de sempre", async () => {
+  it("control: without configured pause, the same contact re-enters the usual threshold", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId, versionId } = await seedSilenceFlow(org, { thresholdMinutes: 60 });
     const contactId = await seedContact(org);
     await seedConversation(org, contactId, 90);
-    await seedEncerrada(org, pointerId, versionId, contactId, 90);
+    await seedClosed(org, pointerId, versionId, contactId, 90);
 
     const summary = await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
     expect(summary.enrolled).toBe(1);
     expect(await countEnrollments(pointerId, contactId)).toBe(2);
   });
 
-  it("quem nunca passou pelo fluxo entra no limiar de sempre, com pausa configurada", async () => {
+  it("whoever has never gone through the flow enters the usual threshold, with a configured pause", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 60, reentryPauseMinutes: 48 * 60 });
@@ -1079,8 +1079,8 @@ describe("runSilenceSweep — pausa de reentrada", () => {
   });
 });
 
-describe("runSilenceSweep — pessoa no comando da conversa", () => {
-  it("⭐ contato em force_human não é inscrito num fluxo sem handoff_policy='allow'", async () => {
+describe("runSilenceSweep — person in charge of the conversation", () => {
+  it("⭐ contact in force_human is not subscribed to a flow without handoff_policy='allow'", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 60, handoffPolicy: "cancel" });
@@ -1092,7 +1092,7 @@ describe("runSilenceSweep — pessoa no comando da conversa", () => {
     expect(await countEnrollments(pointerId, contactId)).toBe(0);
   });
 
-  it("controle: com handoff_policy='allow' o fluxo foi feito para rodar com a pessoa — inscreve", async () => {
+  it("control: with handoff_policy='allow' the flow was made to run with the person — sign up", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 60, handoffPolicy: "allow" });
@@ -1105,18 +1105,18 @@ describe("runSilenceSweep — pessoa no comando da conversa", () => {
   });
 });
 
-describe("runSilenceSweep — teto do silêncio", () => {
-  it("⭐ com teto de 60 min, quem está calado há 20 min entra e quem está há 3 h fica de fora", async () => {
+describe("runSilenceSweep — ceiling of silence", () => {
+  it("⭐ with a ceiling of 60 minutes, anyone who has been silent for 20 minutes enters and anyone who has been silent for 3 hours is left out", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId } = await seedSilenceFlow(org, { thresholdMinutes: 10, maxSilenceMinutes: 60 });
-    const naFaixa = await seedContact(org);
-    await seedConversation(org, naFaixa, 20);
-    const antigo = await seedContact(org);
-    await seedConversation(org, antigo, 180);
+    const inRange = await seedContact(org);
+    await seedConversation(org, inRange, 20);
+    const old = await seedContact(org);
+    await seedConversation(org, old, 180);
 
     await runSilenceSweep({ db: silenceSweepDb(), gateDb: pgGateDb(), clock: CLOCK });
-    expect(await countEnrollments(pointerId, naFaixa)).toBe(1);
-    expect(await countEnrollments(pointerId, antigo)).toBe(0);
+    expect(await countEnrollments(pointerId, inRange)).toBe(1);
+    expect(await countEnrollments(pointerId, old)).toBe(0);
   });
 });

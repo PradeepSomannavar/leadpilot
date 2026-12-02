@@ -14,8 +14,8 @@ import {
 const CMD_CONTACT = "dddddddd-3333-4000-8000-000000000009";
 const CMD_CONV = "dddddddd-4444-4000-8000-000000000009";
 
-/** O valor CRU da coluna — `infinity` não é uma data, é um literal do Postgres. */
-function silencioDaConversa(): string {
+
+function silenceOfConversation(): string {
   return lastLine(
     sql(
       `select coalesce(bot_silenced_until::text, '(null)')
@@ -24,7 +24,7 @@ function silencioDaConversa(): string {
   );
 }
 
-function atribuirComo(userId: string, args: string): number {
+function assign(userId: string, args: string): number {
   return countAs(
     userId,
     `select count(*) from public.fn_conversation_assign(
@@ -44,41 +44,41 @@ beforeAll(() => {
   `);
 });
 
-describe("0173 — o comando da conversa muda o silêncio do automático", () => {
-  it("o ponto de partida é automático ATIVO (controle)", () => {
-    // Sem esta asserção, um `infinity` no caso seguinte não distinguiria "o claim
-    // calou" de "já estava calado desde o seed".
-    expect(silencioDaConversa()).toBe("(null)");
+describe("0173 — the conversation command changes the automatic silence", () => {
+  it("the starting point is automatic ACTIVE (control)", () => {
+
+
+    expect(silenceOfConversation()).toBe("(null)");
   });
 
-  it("claim CALA o automático: bot_silenced_until vira 'infinity'", () => {
-    expect(atribuirComo(GOV_AGENT_A, `'${GOV_AGENT_A}'::uuid, 'claim', null::uuid, true`)).toBe(1);
-    expect(silencioDaConversa()).toBe("infinity");
+  it("claim SHUTS down the automatic: bot_silenced_until becomes 'infinity'", () => {
+    expect(assign(GOV_AGENT_A, `'${GOV_AGENT_A}'::uuid, 'claim', null::uuid, true`)).toBe(1);
+    expect(silenceOfConversation()).toBe("infinity");
   });
 
-  it("transfer MANTÉM o automático calado: quem recebe também está no comando", () => {
+  it("transfer KEEP the automatic silent: whoever receives it is also in control", () => {
     expect(
-      atribuirComo(GOV_AGENT_A, `'${GOV_AGENT_B}'::uuid, 'transfer', null::uuid, false`),
+      assign(GOV_AGENT_A, `'${GOV_AGENT_B}'::uuid, 'transfer', null::uuid, false`),
     ).toBe(1);
-    expect(silencioDaConversa()).toBe("infinity");
+    expect(silenceOfConversation()).toBe("infinity");
   });
 
-  it("release DEVOLVE o comando: o silêncio é limpo", () => {
+  it("release RETURN the command: silence is cleared", () => {
     expect(
-      atribuirComo(GOV_AGENT_B, `null::uuid, 'release', '${GOV_AGENT_B}'::uuid, true`),
+      assign(GOV_AGENT_B, `null::uuid, 'release', '${GOV_AGENT_B}'::uuid, true`),
     ).toBe(1);
-    expect(silencioDaConversa()).toBe("(null)");
+    expect(silenceOfConversation()).toBe("(null)");
   });
 
-  it("routing NÃO mexe no silêncio — distribuir não é assumir", () => {
-    expect(silencioDaConversa()).toBe("(null)");
+  it("routing DOES NOT interfere with silence — distributing is not assuming", () => {
+    expect(silenceOfConversation()).toBe("(null)");
     expect(
-      atribuirComo(GOV_AGENT_A, `'${GOV_AGENT_A}'::uuid, 'routing', null::uuid, false`),
+      assign(GOV_AGENT_A, `'${GOV_AGENT_A}'::uuid, 'routing', null::uuid, false`),
     ).toBe(1);
-    expect(silencioDaConversa()).toBe("(null)");
+    expect(silenceOfConversation()).toBe("(null)");
   });
 
-  it("release NÃO desfaz uma ESCALAÇÃO — só solta o silêncio que um humano pôs", () => {
+  it("release DOES NOT undo an ESCALATION — it only releases the silence that a human placed", () => {
     sql(`update public.conversations
             set bot_silenced_until = 'infinity',
                 last_handoff_at = now(),
@@ -88,35 +88,35 @@ describe("0173 — o comando da conversa muda o silêncio do automático", () =>
                 status = 'pending'
           where id = '${CMD_CONV}';`);
 
-    // Uma pessoa assume o caso escalado…
-    expect(atribuirComo(GOV_AGENT_A, `'${GOV_AGENT_A}'::uuid, 'claim', null::uuid, false`)).toBe(1);
-    expect(silencioDaConversa()).toBe("infinity");
 
-    // …vê que não é com ela, e libera. O silêncio da ESCALAÇÃO tem de sobreviver.
+    expect(assign(GOV_AGENT_A, `'${GOV_AGENT_A}'::uuid, 'claim', null::uuid, false`)).toBe(1);
+    expect(silenceOfConversation()).toBe("infinity");
+
+
     expect(
-      atribuirComo(GOV_AGENT_A, `null::uuid, 'release', '${GOV_AGENT_A}'::uuid, true`),
+      assign(GOV_AGENT_A, `null::uuid, 'release', '${GOV_AGENT_A}'::uuid, true`),
     ).toBe(1);
-    expect(silencioDaConversa()).toBe("infinity");
+    expect(silenceOfConversation()).toBe("infinity");
 
-    // O CONTROLE: sem o carimbo de escalação, o mesmo release limpa. Sem esta
-    // metade, um `infinity` acima passaria por "a função nunca limpa nada".
+
+
     sql(`update public.conversations
             set last_handoff_at = null, last_handoff_reason = null
           where id = '${CMD_CONV}';`);
-    expect(atribuirComo(GOV_AGENT_A, `'${GOV_AGENT_A}'::uuid, 'claim', null::uuid, false`)).toBe(1);
+    expect(assign(GOV_AGENT_A, `'${GOV_AGENT_A}'::uuid, 'claim', null::uuid, false`)).toBe(1);
     expect(
-      atribuirComo(GOV_AGENT_A, `null::uuid, 'release', '${GOV_AGENT_A}'::uuid, true`),
+      assign(GOV_AGENT_A, `null::uuid, 'release', '${GOV_AGENT_A}'::uuid, true`),
     ).toBe(1);
-    expect(silencioDaConversa()).toBe("(null)");
+    expect(silenceOfConversation()).toBe("(null)");
   });
 
-  it("routing também não LIMPA um silêncio que já existia", () => {
+  it("routing also does not CLEAR a silence that already existed", () => {
     sql(`update public.conversations
             set bot_silenced_until = 'infinity'
           where id = '${CMD_CONV}';`);
     expect(
-      atribuirComo(GOV_AGENT_A, `'${GOV_AGENT_B}'::uuid, 'routing', null::uuid, false`),
+      assign(GOV_AGENT_A, `'${GOV_AGENT_B}'::uuid, 'routing', null::uuid, false`),
     ).toBe(1);
-    expect(silencioDaConversa()).toBe("infinity");
+    expect(silenceOfConversation()).toBe("infinity");
   });
 });

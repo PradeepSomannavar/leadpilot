@@ -1,5 +1,5 @@
--- SOMENTE BANCADA. Aplicada num schema exclusivo; não é migration do produto.
--- event_log e a semântica de registro são extraídos das fontes pelo probe.
+-- BENCH ONLY. Applied in a dedicated schema; not a product migration.
+-- event_log and registration semantics are extracted from sources by the probe.
 create table subscriptions (
   id text not null, revision integer not null, organization_id uuid not null,
   event_type text not null, destination text not null, version text not null,
@@ -38,7 +38,7 @@ create table receipts (
 create table local_effects (
   receipt_id uuid primary key references receipts(id), marker text not null
 );
--- O receiver escreve esta tabela por outra conexão antes de perder a resposta.
+-- The receiver writes this table through another connection before losing the response.
 create table external_effects (
   receipt_id uuid primary key references receipts(id), requests integer not null default 1
 );

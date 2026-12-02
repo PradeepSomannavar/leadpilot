@@ -6,7 +6,6 @@ import { AgendaDeferredError, protecaoAgendaPg, protecaoAgendaSupabase } from ".
 import { AgendaPuladoError, decidirNoEnvio, ESCOLHA_PADRAO, type EscolhaNoEnvio } from "./escolha-no-envio";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 
-/** Somente contexto interno: não é aceito pelo schema de mensagens/tools. */
 export interface ProactiveContext {
   organizationId: string;
   contactId: string;
@@ -14,15 +13,13 @@ export interface ProactiveContext {
   nodeId?: string;
   jobId?: string;
   jobClaim?: JobClaim;
-  /** O que fazer quando o contato tem horário marcado (#3813). */
   escolhaNoEnvio?: EscolhaNoEnvio;
 }
 
-/** A guarda de agenda, agora com a escolha da regra/fluxo. */
-function decidirProtecao(protection: Awaited<ReturnType<typeof protecaoAgendaPg>>, escolha?: EscolhaNoEnvio): void {
-  const decisao = decidirNoEnvio(protection, escolha ?? ESCOLHA_PADRAO);
-  if (decisao.acao === "adiar") throw new AgendaDeferredError(protection);
-  if (decisao.acao === "pular") throw new AgendaPuladoError(protection);
+function decideProtection(protection: Awaited<ReturnType<typeof protecaoAgendaPg>>, choice?: EscolhaNoEnvio): void {
+  const decision = decidirNoEnvio(protection, choice ?? ESCOLHA_PADRAO);
+  if (decision.acao === "adiar") throw new AgendaDeferredError(protection);
+  if (decision.acao === "pular") throw new AgendaPuladoError(protection);
 }
 const effects = new AsyncLocalStorage<{ db: Queryable; context: ProactiveContext }>();
 export async function assertAgendaEffectPg(db: Queryable, c: ProactiveContext): Promise<void> {
@@ -49,7 +46,7 @@ export async function assertAgendaEffectPg(db: Queryable, c: ProactiveContext): 
     if (!rows[0]?.current) throw new StaleServiceBoundaryError();
   }
   const p = await protecaoAgendaPg(db, c.organizationId, c.contactId);
-  decidirProtecao(p, c.escolhaNoEnvio);
+  decideProtection(p, c.escolhaNoEnvio);
 }
 export async function assertAgendaEffectSupabase(
   db: SupabaseClient,
@@ -86,7 +83,7 @@ export async function assertAgendaEffectSupabase(
     if (!data) throw new StaleServiceBoundaryError();
   }
   const p = (await protecaoAgendaSupabase(db, c.organizationId, [c.contactId])).get(c.contactId)!;
-  decidirProtecao(p, c.escolhaNoEnvio);
+  decideProtection(p, c.escolhaNoEnvio);
 }
 export async function guardAgendaEffect(): Promise<void> {
   const scope = effects.getStore();

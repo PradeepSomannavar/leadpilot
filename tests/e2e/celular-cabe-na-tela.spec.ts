@@ -11,12 +11,11 @@ mkdirSync(EVIDENCE, { recursive: true });
 
 test.describe.configure({ timeout: 180_000 });
 
-/** O piso de alvo de toque da Apple HIG, adotado pelo princípio 4 da estratégia. */
-const PISO_DE_TOQUE = 44;
+const FLOOR_OF_TAP = 44;
 
 const LARGURAS = [360, 390] as const;
 
-const SUPERFICIES = [
+const SURFACES = [
   { rota: "/app/inbox", nome: "inbox" },
   { rota: "/app/kanban", nome: "funis" },
   { rota: "/app/agenda", nome: "agenda" },
@@ -26,28 +25,25 @@ const SUPERFICIES = [
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-/** Só letras e dígitos: entra no `slug` da etapa, que aceita `[a-z0-9_-]`. */
-const MARCA = `${Date.now()}`.slice(-7);
-const negociosSemeados: string[] = [];
-const etapasSemeadas: string[] = [];
-const conversasSemeadas: string[] = [];
-const contatosSemeados: string[] = [];
-const canaisSemeados: string[] = [];
+const BRAND = `${Date.now()}`.slice(-7);
+const dealsSemeados: string[] = [];
+const stagesSemeadas: string[] = [];
+const conversationsSemeadas: string[] = [];
+const contactsSemeados: string[] = [];
+const channelsSemeados: string[] = [];
 
-/** O dia 15 do mês que vem, em `YYYY-MM-DD` — cai na Previsão como um mês. */
-function diaDoMesQueVem(): string {
-  const hoje = new Date();
-  return new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 1, 15))
+function dayOfMonthThatComes(): string {
+  const today = new Date();
+  return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 15))
     .toISOString()
     .slice(0, 10);
 }
 
 test.beforeAll(async () => {
   const c = credsDaOrganizacao();
-  const donoId = c.users.admin!.id;
+  const ownerId = c.users.admin!.id;
 
-  // O funil que a Previsão lê: o mesmo critério de `/api/v1/pipelines/default`.
-  const { data: funil, error: erroDoFunil } = await admin
+  const { data: pipeline, error: errorOfPipeline } = await admin
     .from("crm_pipelines")
     .select("id")
     .eq("organization_id", c.org_id)
@@ -56,88 +52,84 @@ test.beforeAll(async () => {
     .order("position", { ascending: true })
     .limit(1)
     .single();
-  if (erroDoFunil || !funil) throw new Error(`funil padrão: ${erroDoFunil?.message ?? "nenhum"}`);
-  const funilId = (funil as { id: string }).id;
+  if (errorOfPipeline || !pipeline) throw new Error(`funil padrão: ${errorOfPipeline?.message ?? "nenhum"}`);
+  const pipelineId = (pipeline as { id: string }).id;
 
-  const etapaComChance = await insere("crm_stages", {
+  const stageWithChance = await insere("crm_stages", {
     organization_id: c.org_id,
-    pipeline_id: funilId,
-    name: `Previsao ${MARCA}`,
-    slug: `previsao-${MARCA}`,
+    pipeline_id: pipelineId,
+    name: `Previsao ${BRAND}`,
+    slug: `previsao-${BRAND}`,
     position: 999_999,
     win_probability: 50,
   });
-  etapasSemeadas.push(etapaComChance);
+  stagesSemeadas.push(stageWithChance);
 
-  // O ganho: um funil só tem UMA etapa de ganho ativa (`uniq_crm_stages_pipeline_won`);
-  // usa a que existe e só cria quando não há.
-  const { data: ganha } = await admin
+  const { data: gains } = await admin
     .from("crm_stages")
     .select("id")
-    .eq("pipeline_id", funilId)
+    .eq("pipeline_id", pipelineId)
     .eq("is_won", true)
     .eq("is_archived", false)
     .maybeSingle();
-  let etapaGanha = (ganha as { id: string } | null)?.id;
-  if (!etapaGanha) {
-    etapaGanha = await insere("crm_stages", {
+  let stageGains = (gains as { id: string } | null)?.id;
+  if (!stageGains) {
+    stageGains = await insere("crm_stages", {
       organization_id: c.org_id,
-      pipeline_id: funilId,
-      name: `Ganho ${MARCA}`,
-      slug: `ganho-${MARCA}`,
+      pipeline_id: pipelineId,
+      name: `Ganho ${BRAND}`,
+      slug: `ganho-${BRAND}`,
       position: 1_000_000,
       is_won: true,
     });
-    etapasSemeadas.push(etapaGanha);
+    stagesSemeadas.push(stageGains);
   }
 
-  negociosSemeados.push(
+  dealsSemeados.push(
     await insere("crm_leads", {
       organization_id: c.org_id,
-      pipeline_id: funilId,
-      stage_id: etapaComChance,
-      title: `Previsao no celular ${MARCA}`,
+      pipeline_id: pipelineId,
+      stage_id: stageWithChance,
+      title: `Previsao no celular ${BRAND}`,
       value_cents: 123_456_789,
       currency: "BRL",
-      expected_close_date: diaDoMesQueVem(),
-      owner_user_id: donoId,
+      expected_close_date: dayOfMonthThatComes(),
+      owner_user_id: ownerId,
     }),
   );
-  // `trg_crm_lead_close_on_stage` fecha como ganho (status e `closed_at`) ao
-  // nascer na etapa de ganho: é o que `fn_attendant_metrics` conta.
-  negociosSemeados.push(
+  dealsSemeados.push(
     await insere("crm_leads", {
       organization_id: c.org_id,
-      pipeline_id: funilId,
-      stage_id: etapaGanha,
-      title: `Ganho no celular ${MARCA}`,
+      pipeline_id: pipelineId,
+      stage_id: stageGains,
+      title: `Ganho no celular ${BRAND}`,
       value_cents: 50_000,
       currency: "BRL",
-      owner_user_id: donoId,
+      owner_user_id: ownerId,
     }),
   );
 
-  const canal = await insere("channel_sessions", {
+  const channel = await insere("channel_sessions", {
     organization_id: c.org_id,
-    waha_session_name: `celular-cabe-${MARCA}`,
-    display_name: `Canal celular ${MARCA}`,
+    waha_session_name: `celular-cabe-${BRAND}`,
+    display_name: `Canal celular ${BRAND}`,
     status: "WORKING",
     webhook_secret_encrypted: "\\x00",
   });
-  canaisSemeados.push(canal);
-  const contato = await insere("contacts", {
+  channelsSemeados.push(channel);
+  const contact = await insere("contacts", {
     organization_id: c.org_id,
-    name: `Contato celular ${MARCA}`,
-    phone_number: `+55119${MARCA}0`,
+    name: `Contato celular ${BRAND}`,
+    phone_number: `+55119${BRAND}0`,
   });
-  contatosSemeados.push(contato);
-  conversasSemeadas.push(
+  contactsSemeados.push(contact);
+  conversationsSemeadas.push(
     await insere("conversations", {
       organization_id: c.org_id,
-      contact_id: contato,
-      channel_session_id: canal,
+      contact_id: contact,
+      channel_session_id: channel,
       status: "open",
-      assigned_to_user_id: donoId,
+      assigned_to_user_id: ownerId,
       assigned_at: new Date().toISOString(),
       last_message_at: new Date().toISOString(),
     }),
@@ -145,93 +137,89 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  const falhas: string[] = [];
-  const apagar = async (tabela: string, ids: string[]) => {
+  const failures: string[] = [];
+  const clear = async (table: string, ids: string[]) => {
     if (!ids.length) return;
-    const { error } = await admin.from(tabela).delete().in("id", ids);
-    if (error) falhas.push(`${tabela} (${ids.join(", ")}): ${error.message}`);
+    const { error } = await admin.from(table).delete().in("id", ids);
+    if (error) failures.push(`${table} (${ids.join(", ")}): ${error.message}`);
   };
-  await apagar("crm_leads", negociosSemeados);
-  await apagar("crm_stages", etapasSemeadas);
-  await apagar("conversations", conversasSemeadas);
-  await apagar("contacts", contatosSemeados);
-  await apagar("channel_sessions", canaisSemeados);
-  if (falhas.length) throw new Error(`a limpeza da semente deixou sobra:\n${falhas.join("\n")}`);
+  await clear("crm_leads", dealsSemeados);
+  await clear("crm_stages", stagesSemeadas);
+  await clear("conversations", conversationsSemeadas);
+  await clear("contacts", contactsSemeados);
+  await clear("channel_sessions", channelsSemeados);
+  if (failures.length) throw new Error(`a limpeza da semente deixou sobra:\n${failures.join("\n")}`);
 });
 
-/** Quanto o conteúdo passa da janela: o `body` OU o `<main>` (ver o cabeçalho). */
-async function medirEstouro(page: Page): Promise<{ body: number; main: number; janela: number }> {
+async function measureEstouro(page: Page): Promise<{ body: number; main: number; janela: number }> {
   return page.evaluate(() => {
-    const principal = document.querySelector<HTMLElement>("main");
+    const mainLocal = document.querySelector<HTMLElement>("main");
     return {
-      // ⚠️ `body.scrollWidth`, NUNCA `documentElement.scrollWidth` — ver o
-      // cabeçalho deste arquivo. A escolha errada aqui faz o gate medir zero.
       body: document.body.scrollWidth - document.documentElement.clientWidth,
-      main: principal ? principal.scrollWidth - principal.clientWidth : 0,
+      main: mainLocal ? mainLocal.scrollWidth - mainLocal.clientWidth : 0,
       janela: document.documentElement.clientWidth,
     };
   });
 }
 
-/** Espera a largura do `body` e a do `<main>` pararem de mudar — fim das transições. */
 async function estabilizar(page: Page): Promise<void> {
   await page.waitForFunction(
     () => {
-      const janela = window as unknown as { __larguraAnterior?: string; __quietos?: number };
-      const agora = `${document.body.scrollWidth}:${document.querySelector("main")?.scrollWidth ?? 0}`;
-      if (janela.__larguraAnterior === agora) {
-        janela.__quietos = (janela.__quietos ?? 0) + 1;
+      const windowLocal = window as unknown as { __larguraAnterior?: string; __quietos?: number };
+      const now = `${document.body.scrollWidth}:${document.querySelector("main")?.scrollWidth ?? 0}`;
+      if (windowLocal.__larguraAnterior === now) {
+        windowLocal.__quietos = (windowLocal.__quietos ?? 0) + 1;
       } else {
-        janela.__quietos = 0;
-        janela.__larguraAnterior = agora;
+        windowLocal.__quietos = 0;
+        windowLocal.__larguraAnterior = now;
       }
-      return (janela.__quietos ?? 0) >= 3;
+      return (windowLocal.__quietos ?? 0) >= 3;
     },
     undefined,
     { timeout: 15_000, polling: 120 },
   );
 }
 
-async function abrir(page: Page, rota: string): Promise<void> {
-  await page.goto(rota);
+async function open(page: Page, route: string): Promise<void> {
+  await page.goto(route);
   await page.waitForLoadState("networkidle").catch(() => {});
   await estabilizar(page);
 }
 
-async function medirODescontoDoRodape(page: Page) {
+async function measureDiscountOfFooter(page: Page) {
   return page.evaluate(() => {
-    const principal = document.querySelector<HTMLElement>("main");
-    const barra = document.querySelector<HTMLElement>("nav[data-barra-inferior]");
+    const mainLocal = document.querySelector<HTMLElement>("main");
+    const bar = document.querySelector<HTMLElement>("nav[data-barra-inferior]");
     return {
       variavel: document.documentElement.style.getPropertyValue("--rodape-ocupado").trim(),
-      atributo: principal?.dataset.rodapeOcupado ?? null,
-      descontado: principal ? Math.round(parseFloat(getComputedStyle(principal).paddingBottom)) : -1,
-      alturaDaBarra: barra ? Math.round(barra.getBoundingClientRect().height) : -1,
+      atributo: mainLocal?.dataset.rodapeOcupado ?? null,
+      descontado: mainLocal ? Math.round(parseFloat(getComputedStyle(mainLocal).paddingBottom)) : -1,
+      alturaDaBarra: bar ? Math.round(bar.getBoundingClientRect().height) : -1,
     };
   });
 }
 
-async function esperarORodapeAcomodar(page: Page): Promise<void> {
+async function waitFooterAcomodar(page: Page): Promise<void> {
   await page.evaluate(() => {
     delete (window as unknown as { __rodape?: string }).__rodape;
   });
   await page.waitForFunction(
     () => {
-      const janela = window as unknown as { __rodape?: string; __quieto?: number; __desde?: number };
-      const principal = document.querySelector<HTMLElement>("main");
-      const agora = [
+      const windowLocal = window as unknown as { __rodape?: string; __quieto?: number; __desde?: number };
+      const mainLocal = document.querySelector<HTMLElement>("main");
+      const now = [
         document.documentElement.style.getPropertyValue("--rodape-ocupado").trim(),
-        principal?.dataset.rodapeOcupado ?? "",
-        principal ? getComputedStyle(principal).paddingBottom : "",
+        mainLocal?.dataset.rodapeOcupado ?? "",
+        mainLocal ? getComputedStyle(mainLocal).paddingBottom : "",
       ].join("|");
-      if (janela.__rodape !== agora) {
-        janela.__rodape = agora;
-        janela.__quieto = 0;
-        janela.__desde = Date.now();
+      if (windowLocal.__rodape !== now) {
+        windowLocal.__rodape = now;
+        windowLocal.__quieto = 0;
+        windowLocal.__desde = Date.now();
       } else {
-        janela.__quieto = (janela.__quieto ?? 0) + 1;
+        windowLocal.__quieto = (windowLocal.__quieto ?? 0) + 1;
       }
-      return (janela.__quieto ?? 0) >= 3 && Date.now() - (janela.__desde ?? Date.now()) >= 600;
+      return (windowLocal.__quieto ?? 0) >= 3 && Date.now() - (windowLocal.__desde ?? Date.now()) >= 600;
     },
     undefined,
     { timeout: 15_000, polling: 120 },
@@ -240,17 +228,17 @@ async function esperarORodapeAcomodar(page: Page): Promise<void> {
 
 const creds = lerCreds();
 
-async function tabelasQueRolamNaPropriaCaixa(page: Page): Promise<string[]> {
+async function tablesThatRolamInOwnBox(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     Array.from(document.querySelectorAll<HTMLTableElement>("main table"))
-      .map((tabela) => ({ tabela, caixa: tabela.parentElement }))
-      .filter(({ caixa }) => caixa?.classList.contains("overflow-auto"))
-      .filter(({ caixa }) => caixa!.scrollWidth - caixa!.clientWidth > 1)
-      .map(({ tabela }) => (tabela.querySelector("thead")?.textContent ?? "").trim().slice(0, 60)),
+      .map((table) => ({ tabela: table, caixa: table.parentElement }))
+      .filter(({ caixa: box }) => box?.classList.contains("overflow-auto"))
+      .filter(({ caixa: box }) => box!.scrollWidth - box!.clientWidth > 1)
+      .map(({ tabela: table }) => (table.querySelector("thead")?.textContent ?? "").trim().slice(0, 60)),
   );
 }
 
-async function conferirOsCartoesDoPainel(page: Page): Promise<void> {
+async function checkCardsOfPanel(page: Page): Promise<void> {
   const ranking = page.locator("main table", { has: page.locator("th", { hasText: /mediana/ }) });
   await expect(ranking, "o ranking semeado não apareceu no painel").toHaveCount(1);
   expect(
@@ -258,36 +246,36 @@ async function conferirOsCartoesDoPainel(page: Page): Promise<void> {
     "o cabeçalho do ranking continua à vista a 390px: a linha não virou cartão",
   ).toBe("none");
 
-  const canais = page.locator("main table", {
+  const channels = page.locator("main table", {
     has: page.locator("th", { hasText: /Sem resposta|Sin respuesta/ }),
   });
-  await expect(canais, "o Por canal semeado não apareceu no painel").toHaveCount(1);
+  await expect(channels, "o Por canal semeado não apareceu no painel").toHaveCount(1);
   expect(
-    await canais.locator("thead").evaluate((el) => getComputedStyle(el).display),
+    await channels.locator("thead").evaluate((el) => getComputedStyle(el).display),
     "o cabeçalho de Por canal continua à vista a 390px",
   ).toBe("none");
 }
 
-test("as superfícies não estouram a tela em 360 nem em 390px", async ({ page }) => {
+test("surfaces do not overflow the screen in 360 or 390px", async ({ page }) => {
   await loginComoAdmin(page, creds);
 
   const estouros: string[] = [];
-  for (const largura of LARGURAS) {
-    await page.setViewportSize({ width: largura, height: 844 });
-    for (const { rota, nome } of SUPERFICIES) {
-      await abrir(page, rota);
-      const { body, main, janela } = await medirEstouro(page);
-      await page.screenshot({ path: path.join(EVIDENCE, `${largura}-${nome}.png`) });
+  for (const width of LARGURAS) {
+    await page.setViewportSize({ width: width, height: 844 });
+    for (const { rota: route, nome: name } of SURFACES) {
+      await open(page, route);
+      const { body, main, janela: windowLocal } = await measureEstouro(page);
+      await page.screenshot({ path: path.join(EVIDENCE, `${width}-${name}.png`) });
       const estouro = Math.max(body, main);
       if (estouro > 1) {
-        estouros.push(`${rota} em ${largura}px: passa ${estouro}px de ${janela} (body ${body}, main ${main})`);
+        estouros.push(`${route} em ${width}px: passa ${estouro}px de ${windowLocal} (body ${body}, main ${main})`);
       }
-      if (nome === "painel" || nome === "relatorios") {
-        for (const tabela of await tabelasQueRolamNaPropriaCaixa(page)) {
-          estouros.push(`${rota} em ${largura}px: a tabela "${tabela}" rola para o lado dentro da própria caixa`);
+      if (name === "painel" || name === "relatorios") {
+        for (const table of await tablesThatRolamInOwnBox(page)) {
+          estouros.push(`${route} em ${width}px: a tabela "${table}" rola para o lado dentro da própria caixa`);
         }
       }
-      if (nome === "painel" && largura === 390) await conferirOsCartoesDoPainel(page);
+      if (name === "painel" && width === 390) await checkCardsOfPanel(page);
     }
   }
 
@@ -297,118 +285,110 @@ test("as superfícies não estouram a tela em 360 nem em 390px", async ({ page }
   ).toEqual([]);
 });
 
-test("nenhum controle do painel fica abaixo de 44px de altura em 360px", async ({ page }) => {
+test("No panel controls are below 44px in height at 360px", async ({ page }) => {
   await loginComoAdmin(page, creds);
   await page.setViewportSize({ width: 360, height: 844 });
-  await abrir(page, "/app/metrics");
+  await open(page, "/app/metrics");
 
-  const regua = page.locator('main input[inputmode="numeric"]');
-  await expect(regua, "o campo da régua de abandono não está no painel").toHaveCount(1);
-  const botoes = page.locator("main button");
-  const antes = await botoes.count();
-  const horas = Number(await regua.inputValue());
-  await regua.fill(String(horas >= 2160 ? horas - 1 : horas + 1));
-  await expect.poll(() => botoes.count(), { message: "o Salvar da régua não apareceu" }).toBe(antes + 1);
+  const rule = page.locator('main input[inputmode="numeric"]');
+  await expect(rule, "o campo da régua de abandono não está no painel").toHaveCount(1);
+  const buttons = page.locator("main button");
+  const before = await buttons.count();
+  const hours = Number(await rule.inputValue());
+  await rule.fill(String(hours >= 2160 ? hours - 1 : hours + 1));
+  await expect.poll(() => buttons.count(), { message: "o Salvar da régua não apareceu" }).toBe(before + 1);
 
-  const curtos = await page.evaluate((piso) => {
-    const fora: Array<{ marca: string; texto: string; w: number; h: number }> = [];
+  const short = await page.evaluate((floor) => {
+    const out: Array<{ marca: string; texto: string; w: number; h: number }> = [];
     for (const el of document.querySelectorAll<HTMLElement>(
       'a[href], button, [role="button"], input, select, textarea',
     )) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
-      const estilo = getComputedStyle(el);
-      if (estilo.visibility === "hidden" || estilo.display === "none") continue;
-      if (el.tagName === "A" && estilo.backgroundColor === "rgba(0, 0, 0, 0)") continue;
-      if (r.height >= piso) continue;
-      fora.push({
+      const style = getComputedStyle(el);
+      if (style.visibility === "hidden" || style.display === "none") continue;
+      if (el.tagName === "A" && style.backgroundColor === "rgba(0, 0, 0, 0)") continue;
+      if (r.height >= floor) continue;
+      out.push({
         marca: el.tagName.toLowerCase(),
         texto: (el.textContent ?? "").trim().slice(0, 30),
         w: Math.round(r.width),
         h: Math.round(r.height),
       });
     }
-    return fora;
-  }, PISO_DE_TOQUE);
+    return out;
+  }, FLOOR_OF_TAP);
 
   expect(
-    curtos,
-    `controles com menos de ${PISO_DE_TOQUE}px de ALTURA em 360px — ` +
+    short,
+    `controles com menos de ${FLOOR_OF_TAP}px de ALTURA em 360px — ` +
       `princípio 4 de docs/design-system/screen-flow/07-responsive-strategy.md`,
   ).toEqual([]);
 });
 
-test("a barra de abas ocupa rodapé no celular e NADA no desktop", async ({ page }) => {
+test("the tab bar takes up the footer on mobile and NOTHING on the desktop", async ({ page }) => {
   await loginComoAdmin(page, creds);
 
-  // ── no celular: existe, encosta no fundo, e o conteúdo desconta ────────────
   await page.setViewportSize({ width: 390, height: 844 });
-  await abrir(page, "/app/kanban");
+  await open(page, "/app/kanban");
 
   await expect(page.locator("nav[data-barra-inferior]")).toBeVisible();
-  const noCelular = await page.evaluate(() => {
+  const inPhone = await page.evaluate(() => {
     const nav = document.querySelector<HTMLElement>("nav[data-barra-inferior]");
-    const principal = document.querySelector<HTMLElement>("main");
-    if (!nav || !principal) return null;
+    const mainLocal = document.querySelector<HTMLElement>("main");
+    if (!nav || !mainLocal) return null;
     const r = nav.getBoundingClientRect();
     return {
       altura: Math.round(r.height),
       folgaAteOFundo: Math.round(window.innerHeight - r.bottom),
-      descontado: Math.round(parseFloat(getComputedStyle(principal).paddingBottom)),
+      descontado: Math.round(parseFloat(getComputedStyle(mainLocal).paddingBottom)),
     };
   });
 
-  expect(noCelular).not.toBeNull();
-  // Encosta no fundo: é barra de abas, não painel flutuante.
-  expect(noCelular!.folgaAteOFundo).toBe(0);
-  expect(noCelular!.altura).toBeGreaterThanOrEqual(PISO_DE_TOQUE);
-  expect(noCelular!.descontado).toBeGreaterThanOrEqual(noCelular!.altura);
+  expect(inPhone).not.toBeNull();
+  expect(inPhone!.folgaAteOFundo).toBe(0);
+  expect(inPhone!.altura).toBeGreaterThanOrEqual(FLOOR_OF_TAP);
+  expect(inPhone!.descontado).toBeGreaterThanOrEqual(inPhone!.altura);
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await abrir(page, "/app/kanban");
+  await open(page, "/app/kanban");
 
   await expect(page.locator("nav[data-barra-inferior]")).toBeHidden();
-  const reserva = await page.evaluate(() =>
+  const reserve = await page.evaluate(() =>
     document.documentElement.style.getPropertyValue("--rodape-ocupado").trim(),
   );
-  expect(reserva === "" || reserva === "0px").toBe(true);
+  expect(reserve === "" || reserve === "0px").toBe(true);
 });
 
-test("ao alargar a janela SEM recarregar, a barra que sai de vista devolve o rodapé ao piso", async ({
+test("when you widen the window WITHOUT reloading, the bar that comes out of sight returns the skirting board to the floor", async ({
   page,
 }) => {
   await loginComoAdmin(page, creds);
 
-  // ── ESTREITO: a barra está à vista e a reserva é o que ela mede ────────────
   await page.setViewportSize({ width: 390, height: 844 });
-  await abrir(page, "/app/kanban");
+  await open(page, "/app/kanban");
   await expect(page.locator("nav[data-barra-inferior]")).toBeVisible();
-  await esperarORodapeAcomodar(page);
+  await waitFooterAcomodar(page);
 
-  const estreito = await medirODescontoDoRodape(page);
+  const estreito = await measureDiscountOfFooter(page);
   expect(estreito.alturaDaBarra, "a barra de abas não está à vista em 390px").toBeGreaterThanOrEqual(
-    PISO_DE_TOQUE,
+    FLOOR_OF_TAP,
   );
-  // CONTROLE (o mesmo do caso de cima): estreito, a reserva continua valendo o
-  // que a barra mede, e o `<main>` desconta pelo menos isso.
   expect(estreito.variavel).toBe(`${estreito.alturaDaBarra}px`);
   expect(estreito.descontado).toBeGreaterThanOrEqual(estreito.alturaDaBarra);
 
-  // ── ALARGA A MESMA PÁGINA — sem `abrir`, sem `goto`, sem `reload` ──────────
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator("nav[data-barra-inferior]")).toBeHidden();
-  await esperarORodapeAcomodar(page);
+  await waitFooterAcomodar(page);
 
-  const largo = await medirODescontoDoRodape(page);
+  const largo = await measureDiscountOfFooter(page);
   // eslint-disable-next-line no-console
   console.log(`[rodape-3061] estreito=${JSON.stringify(estreito)} largo=${JSON.stringify(largo)}`);
-  // A barra saiu de vista: a medida dela é zero e o hook tem de gravar esse zero.
   expect(largo.alturaDaBarra).toBe(0);
   expect(
     largo.variavel === "" || largo.variavel === "0px",
     `--rodape-ocupado ficou preso em ${largo.variavel || "(vazio)"} depois de a barra sair de vista`,
   ).toBe(true);
   expect(largo.atributo, "o <main> continua descontando a barra que sumiu").toBe("0");
-  // E o que a pessoa vê: o piso do `p-6` da casca, não os 54px da barra.
   expect(largo.descontado).toBe(24);
 });

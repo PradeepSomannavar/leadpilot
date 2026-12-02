@@ -8,118 +8,118 @@ import { describe, expect, it } from "vitest";
 import { IDIOMA_PADRAO, IDIOMAS } from "@/lib/i18n/idiomas";
 import { REGISTRO_DE_IDIOMAS } from "@/lib/i18n/registro";
 
-const RAIZ = join(__dirname, "..", "..");
-const PASTA = join(RAIZ, "lib", "i18n", "traducoes");
+const ROOT = join(__dirname, "..", "..");
+const FOLDER = join(ROOT, "lib", "i18n", "traducoes");
 
-/** Os `Locale` do date-fns de quem tem catálogo — só para o teste formatar. */
-const LOCALE_DO_CATALOGO: Record<string, typeof zhCN> = { "zh-CN": zhCN, en: enUS, tr };
 
-const catalogos = readdirSync(PASTA)
-  .filter((arquivo) => arquivo.endsWith(".json"))
-  .map((arquivo) => ({
-    codigo: arquivo.replace(/\.json$/, ""),
-    entradas: JSON.parse(readFileSync(join(PASTA, arquivo), "utf8")) as unknown,
+const LOCALE_CATALOG: Record<string, typeof zhCN> = { "zh-CN": zhCN, en: enUS, tr };
+
+const catalogs = readdirSync(FOLDER)
+  .filter((file) => file.endsWith(".json"))
+  .map((file) => ({
+    codigo: file.replace(/\.json$/, ""),
+    entradas: JSON.parse(readFileSync(join(FOLDER, file), "utf8")) as unknown,
   }));
 
 const PLACEHOLDER = /\{\{?[A-Za-z_][A-Za-z0-9_]*\}?\}/g;
-const placeholders = (texto: string) => (texto.match(PLACEHOLDER) ?? []).sort();
+const placeholders = (text: string) => (text.match(PLACEHOLDER) ?? []).sort();
 
-describe("todo catálogo de idioma", () => {
-  it("existe ao menos um, para esta guarda não passar vazia", () => {
-    expect(catalogos.length).toBeGreaterThan(0);
+describe("all language catalog", () => {
+  it("there is at least one, so this guard does not go empty", () => {
+    expect(catalogs.length).toBeGreaterThan(0);
   });
 
-  it.each(catalogos)("$codigo: é de um idioma registrado, e não do padrão", ({ codigo }) => {
-    expect(REGISTRO_DE_IDIOMAS.map((idioma) => idioma.codigo)).toContain(codigo);
-    expect(codigo).toBe(IDIOMA_PADRAO);
+  it.each(catalogs)("$codigo: is from a registered language, not the standard", ({ codigo: code }) => {
+    expect(REGISTRO_DE_IDIOMAS.map((idioma) => idioma.codigo)).toContain(code);
+    expect(code).toBe(IDIOMA_PADRAO);
   });
 
-  it.each(catalogos)("$codigo: é plano, de texto para texto não vazio", ({ entradas }) => {
-    expect(typeof entradas === "object" && entradas !== null && !Array.isArray(entradas)).toBe(true);
-    const ruins = Object.entries(entradas as Record<string, unknown>)
-      .filter(([, valor]) => typeof valor !== "string" || valor.trim() === "")
-      .map(([chave]) => chave);
+  it.each(catalogs)("$codigo: is flat, from text to non-empty text", ({ entradas: entries }) => {
+    expect(typeof entries === "object" && entries !== null && !Array.isArray(entries)).toBe(true);
+    const ruins = Object.entries(entries as Record<string, unknown>)
+      .filter(([, value]) => typeof value !== "string" || value.trim() === "")
+      .map(([key]) => key);
     expect(ruins, `${ruins.length} entrada(s) vazia(s) ou que não são texto`).toEqual([]);
   });
 
-  it.each(catalogos)("$codigo: nenhuma tradução perde ou inventa placeholder", ({ entradas }) => {
-    const divergentes = Object.entries(entradas as Record<string, string>)
-      .filter(([chave, valor]) => placeholders(chave).join() !== placeholders(valor).join())
-      .map(([chave, valor]) => `${JSON.stringify(chave)} → ${JSON.stringify(valor)}`);
+  it.each(catalogs)("$codigo: no translation loses or invents placeholder", ({ entradas: entries }) => {
+    const divergentes = Object.entries(entries as Record<string, string>)
+      .filter(([key, value]) => placeholders(key).join() !== placeholders(value).join())
+      .map(([key, value]) => `${JSON.stringify(key)} → ${JSON.stringify(value)}`);
     expect(divergentes, `${divergentes.length} tradução(ões) com placeholder diferente da chave`).toEqual([]);
   });
 
-  it.each(catalogos)("$codigo: todo padrão de data formata, e sem a preposição portuguesa", ({ codigo, entradas }) => {
-    const locale = LOCALE_DO_CATALOGO[codigo];
-    expect(locale, `falta o Locale do date-fns de "${codigo}" neste teste`).toBeTruthy();
-    const padroes = Object.entries(entradas as Record<string, string>).filter(([chave]) =>
-      /'(de|às)'/.test(chave),
+  it.each(catalogs)("$codigo: all date format format, and without the Portuguese preposition", ({ codigo: code, entradas: entries }) => {
+    const locale = LOCALE_CATALOG[code];
+    expect(locale, `falta o Locale do date-fns de "${code}" neste teste`).toBeTruthy();
+    const patterns = Object.entries(entries as Record<string, string>).filter(([key]) =>
+      /'(de|às)'/.test(key),
     );
-    const quebrados = padroes
-      .filter(([, valor]) => {
-        if (/'(de|às)'/.test(valor)) return true;
+    const quebrados = patterns
+      .filter(([, value]) => {
+        if (/'(de|às)'/.test(value)) return true;
         try {
-          format(new Date(2026, 8, 14, 9, 30), valor, { locale });
+          format(new Date(2026, 8, 14, 9, 30), value, { locale });
           return false;
         } catch {
           return true;
         }
       })
-      .map(([chave, valor]) => `${JSON.stringify(chave)} → ${JSON.stringify(valor)}`);
+      .map(([key, value]) => `${JSON.stringify(key)} → ${JSON.stringify(value)}`);
     expect(quebrados, `${quebrados.length} padrão(ões) de data que não formatam ou carregam 'de'/'às'`).toEqual([]);
   });
 });
 
-/** O único arquivo que pode importar um catálogo (ver o cabeçalho dele). */
-const LEITOR = "lib/i18n/catalogos.ts";
 
-const IMPORTACAO = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)["']([^"']+)["']/g;
+const READER = "lib/i18n/catalogos.ts";
 
-function catalogosImportados(caminho: string, fonte: string): string[] {
-  const codigos: string[] = [];
-  for (const [, alvo = ""] of fonte.matchAll(IMPORTACAO)) {
-    const resolvido = alvo.startsWith("@/")
-      ? join(RAIZ, alvo.slice(2))
-      : alvo.startsWith(".")
-        ? resolve(dirname(caminho), alvo)
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)["']([^"']+)["']/g;
+
+function catalogsImported(path: string, source: string): string[] {
+  const codes: string[] = [];
+  for (const [, target = ""] of source.matchAll(IMPORT)) {
+    const resolvido = target.startsWith("@/")
+      ? join(ROOT, target.slice(2))
+      : target.startsWith(".")
+        ? resolve(dirname(path), target)
         : null;
     if (!resolvido) continue;
-    const dentro = relative(PASTA, resolvido);
-    if (!dentro || dentro.startsWith("..") || isAbsolute(dentro)) continue;
-    codigos.push(dentro.replace(/\.json$/, ""));
+    const inside = relative(FOLDER, resolvido);
+    if (!inside || inside.startsWith("..") || isAbsolute(inside)) continue;
+    codes.push(inside.replace(/\.json$/, ""));
   }
-  return codigos;
+  return codes;
 }
 
-describe("o catálogo só viaja para o navegador pelo leitor, e só o de quem aparece", () => {
-  it("o detector acha import estático, relativo e dinâmico", () => {
-    const em = (arquivo: string) => join(RAIZ, arquivo);
-    expect(catalogosImportados(em("app/x.tsx"), 'import en from "@/lib/i18n/traducoes/en.json";')).toEqual(["en"]);
-    expect(catalogosImportados(em("lib/i18n/x.ts"), 'import tr from "./traducoes/tr.json";')).toEqual(["tr"]);
+describe("the catalog only travels to the browser by the reader, and only the one who appears", () => {
+  it("the detector finds static, relative and dynamic import", () => {
+    const inValue = (file: string) => join(ROOT, file);
+    expect(catalogsImported(inValue("app/x.tsx"), 'import en from "@/lib/i18n/traducoes/en.json";')).toEqual(["en"]);
+    expect(catalogsImported(inValue("lib/i18n/x.ts"), 'import tr from "./traducoes/tr.json";')).toEqual(["tr"]);
     expect(
-      catalogosImportados(em("lib/outro/x.ts"), 'const c = await import("../i18n/traducoes/zh-CN.json");'),
+      catalogsImported(inValue("lib/outro/x.ts"), 'const c = await import("../i18n/traducoes/zh-CN.json");'),
     ).toEqual(["zh-CN"]);
-    expect(catalogosImportados(em("lib/i18n/x.ts"), 'import { a } from "./traducoes-util";')).toEqual([]);
+    expect(catalogsImported(inValue("lib/i18n/x.ts"), 'import { a } from "./traducoes-util";')).toEqual([]);
   });
 
-  it(`só ${LEITOR} importa catálogo, e nunca o de um idioma em construção`, () => {
-    const visiveis = new Set<string>(IDIOMAS);
+  it(`only ${READER} imports catalogue, and never that of a language under construction`, () => {
+    const visible = new Set<string>(IDIOMAS);
     const indevidos: string[] = [];
-    const varrer = (pasta: string) => {
-      for (const entrada of readdirSync(pasta, { withFileTypes: true })) {
-        if (entrada.name === "node_modules" || entrada.name.startsWith(".")) continue;
-        const caminho = join(pasta, entrada.name);
-        if (entrada.isDirectory()) varrer(caminho);
-        else if (/\.(ts|tsx|js|mjs)$/.test(entrada.name) && !/\.test\./.test(entrada.name)) {
-          const rel = relative(RAIZ, caminho).split(sep).join("/");
-          for (const codigo of catalogosImportados(caminho, readFileSync(caminho, "utf8"))) {
-            if (!visiveis.has(codigo)) indevidos.push(`${rel} → ${codigo}.json (idioma em construção)`);
-            else if (rel !== LEITOR) indevidos.push(`${rel} → ${codigo}.json (só ${LEITOR} lê catálogo)`);
+    const scan = (folder: string) => {
+      for (const entry of readdirSync(folder, { withFileTypes: true })) {
+        if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+        const path = join(folder, entry.name);
+        if (entry.isDirectory()) scan(path);
+        else if (/\.(ts|tsx|js|mjs)$/.test(entry.name) && !/\.test\./.test(entry.name)) {
+          const rel = relative(ROOT, path).split(sep).join("/");
+          for (const code of catalogsImported(path, readFileSync(path, "utf8"))) {
+            if (!visible.has(code)) indevidos.push(`${rel} → ${code}.json (idioma em construção)`);
+            else if (rel !== READER) indevidos.push(`${rel} → ${code}.json (só ${READER} lê catálogo)`);
           }
         }
       }
     };
-    for (const area of ["app", "components", "lib", "hooks", "workers"]) varrer(join(RAIZ, area));
+    for (const area of ["app", "components", "lib", "hooks", "workers"]) scan(join(ROOT, area));
     expect(indevidos).toEqual([]);
   });
 });

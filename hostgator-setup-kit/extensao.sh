@@ -47,8 +47,8 @@ exigir_jq() {
 
 baixar_para() {
   local destino="$1"
-  # `--fail` para que 404 não vire arquivo com corpo de erro dentro; `--max-time`
-  # para não pendurar o terminal de quem está numa rede ruim.
+  # `--fail` so that 404 does not become a file with an error body inside;
+  # `--max-time` to avoid hanging the terminal of someone who is on a bad network.
   curl -fsS --max-time 20 --proto '=https' --tlsv1.2 -o "$destino" "$CATALOGO_URL" || {
     echo "I couldn't download the catalog from ${CATALOGO_URL}." >&2
     echo "Check the server's connection, or download it in the browser and use the screen." >&2
@@ -61,10 +61,10 @@ baixar_para() {
   }
 }
 
-# Função própria de propósito, e não um `jq` embutido no download: assim o teste consegue
-# exercê-la sem rede. Enquanto ela vivia dentro de `baixar_para`, o caso do teste passava
-# pelo motivo ERRADO — o `curl` recusava o protocolo do arquivo local antes de a validação
-# rodar, e tirar a validação inteira não deixava o teste vermelho. Medido, não suposto.
+# Own function on purpose, and not a `jq` embedded in the download: this way the test can
+# perform it without a network. While she lived inside `baixar_para`, the test case
+# passed for the WRONG reason — `curl` refused the local file protocol before the validation
+# ran, and removing the entire validation didn't turn the test red. Measured, not supposed.
 catalogo_tem_forma() {
   [[ -f "$1" && -s "$1" ]] || return 1
   jq -e '.format_version == 1 and (.entries | type == "array") and (.origin | type == "string")' \

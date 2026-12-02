@@ -18,9 +18,9 @@ const conversation = {
   contacts: { id: CONTACT, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
 } as unknown as React.ComponentProps<typeof CRMSidePanel>["conversation"];
 
-const RESPOSTA = { leads: [], orders: [], activities: [], demandas: [] };
+const ANSWER = { leads: [], orders: [], activities: [], demandas: [] };
 
-const FLUXO = {
+const FLOW = {
   id: "f0000000-0000-4000-8000-0000000000aa",
   name: "Recuperação de carrinho",
   status: "active",
@@ -31,7 +31,7 @@ const FLUXO = {
 
 const ENROLLMENT = {
   id: "e0000000-0000-4000-8000-0000000000bb",
-  pointer_id: FLUXO.id,
+  pointer_id: FLOW.id,
   version_id: "v-1",
   contact_id: CONTACT,
   status: "active",
@@ -43,9 +43,9 @@ const ENROLLMENT = {
   updated_at: "2026-08-01T00:00:00Z",
 };
 
-/** Mutable: cada caso decide se a sessão é de leitura ou de escrita. */
+
 let authUser: Record<string, unknown> = { support: null };
-/** Mutable: o papel na organização (iniciar/parar são manager+ no servidor). */
+
 let authRole = "manager";
 
 const get = vi.fn();
@@ -62,8 +62,8 @@ vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
   useDefaultPipeline: () => ({ data: null, isError: false }),
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-// O bloco Carteira (#3026) busca a própria rota; o dublê de `get` deste arquivo
-// devolve o resumo do painel para TODA URL fora do follow-up, então o cartão sai da cena aqui.
+
+
 vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () => null }));
 vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useUpdateConversationTags: () => ({ mutate: vi.fn(), isPending: false }),
@@ -75,14 +75,14 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
+
+
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: authUser, activeOrg: { role: authRole } }),
 }));
 
-function renderPainel() {
+function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -91,7 +91,7 @@ function renderPainel() {
   );
 }
 
-function servirApi(opts: {
+function serveApi(opts: {
   enrollments?: unknown[];
   flows?: unknown[];
   podeInscrever?: boolean;
@@ -104,7 +104,7 @@ function servirApi(opts: {
       });
     }
     if (url.includes("/followup-flows")) return Promise.resolve({ data: opts.flows ?? [] });
-    return Promise.resolve({ data: RESPOSTA });
+    return Promise.resolve({ data: ANSWER });
   });
 }
 
@@ -115,93 +115,93 @@ beforeEach(() => {
   post.mockReset();
   patch.mockReset();
   post.mockResolvedValue({ data: { id: "e-novo" } });
-  // O aviso é por chamada: sem limpar, o caso da frase de canal veria o toast
-  // que o caso anterior disparou.
+
+
   vi.mocked(toast.error).mockClear();
   vi.mocked(toast.success).mockClear();
 });
 
-describe("painel do inbox — seção de follow-up", () => {
-  it("com fluxo ativo, oferece iniciar: manda pointer_id e contact_id", async () => {
-    servirApi({ flows: [FLUXO] });
-    renderPainel();
+describe("inbox panel — follow-up section", () => {
+  it("with active flow, offers start: sends pointer_id and contact_id", async () => {
+    serveApi({ flows: [FLOW] });
+    renderPanel();
 
-    const secao = await screen.findByTestId("inbox-followup");
-    expect(secao.textContent).toMatch(/follow-up/i);
+    const section = await screen.findByTestId("inbox-followup");
+    expect(section.textContent).toMatch(/follow-up/i);
 
-    await userEvent.selectOptions(screen.getByLabelText("Follow-up flow"), FLUXO.id);
+    await userEvent.selectOptions(screen.getByLabelText("Follow-up flow"), FLOW.id);
     await userEvent.click(screen.getByTestId("iniciar-followup"));
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
-    // A CONVERSA vai no payload (#3746): é o escopo de posse que o servidor
-    // confere — o Atendente inscreve o cliente cuja conversa está com ele.
+
+
     expect(post).toHaveBeenCalledWith("/api/v1/ai/followups/enrollments", {
-      pointer_id: FLUXO.id,
+      pointer_id: FLOW.id,
       contact_id: CONTACT,
       conversation_id: "cv-1",
     });
   });
 
-  it("o enrollment vivo do CONTATO aparece e o parar chama o cancel", async () => {
-    servirApi({ enrollments: [ENROLLMENT] });
-    renderPainel();
+  it("the live enrollment of the CONTACT appears and the stop calls cancel", async () => {
+    serveApi({ enrollments: [ENROLLMENT] });
+    renderPanel();
 
-    const secao = await screen.findByTestId("inbox-followup");
-    // O status é dito por escrito, não só por cor.
-    expect(secao.textContent).toMatch(/Active/i);
+    const section = await screen.findByTestId("inbox-followup");
+
+    expect(section.textContent).toMatch(/Active/i);
 
     await userEvent.click(screen.getByTestId("parar-followup"));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post).toHaveBeenCalledWith(`/api/v1/ai/followups/enrollments/${ENROLLMENT.id}/cancel`, {});
   });
 
-  it("enrollment de OUTRO contato não é o desta conversa — filtro pelo contato", async () => {
-    servirApi({ enrollments: [{ ...ENROLLMENT, contact_id: "outro-contato" }] });
-    renderPainel();
+  it("enrollment of ANOTHER contact is not the one in this conversation — filter by contact", async () => {
+    serveApi({ enrollments: [{ ...ENROLLMENT, contact_id: "outro-contato" }] });
+    renderPanel();
 
-    // Sem vivo DESTE contato e sem fluxo ativo, a seção se auto-oculta.
-    await waitFor(() => expect(get).toHaveBeenCalled());
-    expect(screen.queryByTestId("inbox-followup")).toBeNull();
-  });
-
-  it("sem enrollment vivo e sem fluxo ativo, a seção não existe", async () => {
-    servirApi({ enrollments: [], flows: [] });
-    renderPainel();
 
     await waitFor(() => expect(get).toHaveBeenCalled());
     expect(screen.queryByTestId("inbox-followup")).toBeNull();
   });
 
-  it("fluxo inativo não oferta iniciar — nada a fazer", async () => {
-    servirApi({ flows: [{ ...FLUXO, status: "draft", active_version_id: null }] });
-    renderPainel();
+  it("without live enrollment and active flow, the section does not exist", async () => {
+    serveApi({ enrollments: [], flows: [] });
+    renderPanel();
 
     await waitFor(() => expect(get).toHaveBeenCalled());
     expect(screen.queryByTestId("inbox-followup")).toBeNull();
   });
 
-  it("em readonly a LEITURA fica e a ESCRITA some", async () => {
+  it("Idle flow does not offer start — nothing to do", async () => {
+    serveApi({ flows: [{ ...FLOW, status: "draft", active_version_id: null }] });
+    renderPanel();
+
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    expect(screen.queryByTestId("inbox-followup")).toBeNull();
+  });
+
+  it("in readonly the READING stays and the WRITING disappears", async () => {
     authUser = { support: { access_mode: "support_readonly" } };
-    servirApi({ enrollments: [ENROLLMENT] });
-    renderPainel();
+    serveApi({ enrollments: [ENROLLMENT] });
+    renderPanel();
 
-    const secao = await screen.findByTestId("inbox-followup");
-    expect(secao.textContent).toMatch(/Active/i);
+    const section = await screen.findByTestId("inbox-followup");
+    expect(section.textContent).toMatch(/Active/i);
     expect(screen.queryByTestId("parar-followup")).toBeNull();
   });
 
-  it("em readonly, sem enrollment vivo, não sobra porta de escrita vazia", async () => {
+  it("in readonly, without live enrollment, there is no empty writing port left", async () => {
     authUser = { support: { access_mode: "support_readonly" } };
-    servirApi({ flows: [FLUXO] });
-    renderPainel();
+    serveApi({ flows: [FLOW] });
+    renderPanel();
 
     await waitFor(() => expect(get).toHaveBeenCalled());
     expect(screen.queryByTestId("inbox-followup")).toBeNull();
   });
 
-  it("a leitura vai pelo contato no servidor (?contact_id=), sem recortar por status", async () => {
-    servirApi({ enrollments: [ENROLLMENT] });
-    renderPainel();
+  it("reading goes by the contact on the server (?contact_id=), without cutting by status", async () => {
+    serveApi({ enrollments: [ENROLLMENT] });
+    renderPanel();
 
     await screen.findByTestId("inbox-followup");
     const urls = get.mock.calls.map((c) => String(c[0])).filter((u) => u.includes("/followups/enrollments"));
@@ -209,106 +209,106 @@ describe("painel do inbox — seção de follow-up", () => {
   });
 
   it.each(["waiting_reply", "paused_manual"])(
-    "enrollment em %s ocupa a vaga: mostra o fluxo e o Parar, sem oferecer Iniciar",
+    "enrollment in %s occupies the vacancy: shows the flow and Stop, without offering Start",
     async (status) => {
-      servirApi({ enrollments: [{ ...ENROLLMENT, status }], flows: [FLUXO] });
-      renderPainel();
+      serveApi({ enrollments: [{ ...ENROLLMENT, status }], flows: [FLOW] });
+      renderPanel();
 
-      const secao = await screen.findByTestId("inbox-followup");
-      expect(secao.textContent).toContain(FLUXO.name);
+      const section = await screen.findByTestId("inbox-followup");
+      expect(section.textContent).toContain(FLOW.name);
       expect(screen.getByTestId("parar-followup")).toBeTruthy();
       expect(screen.queryByTestId("escolher-fluxo-followup")).toBeNull();
       expect(screen.queryByTestId("iniciar-followup")).toBeNull();
     },
   );
 
-  it("dormente aparece com o status e com o Parar (o cancel o aceita desde #3292), e Iniciar segue oferecido", async () => {
-    servirApi({ enrollments: [{ ...ENROLLMENT, status: "dormente" }], flows: [FLUXO] });
-    renderPainel();
+  it("dormant appears with status and Stop (cancel accepts it since #3292), and Start is still offered", async () => {
+    serveApi({ enrollments: [{ ...ENROLLMENT, status: "dormente" }], flows: [FLOW] });
+    renderPanel();
 
-    const secao = await screen.findByTestId("inbox-followup");
-    expect(secao.textContent).toContain(FLUXO.name);
-    expect(secao.textContent).toMatch(/Waiting for the follow-up date/i);
-    // O dormente não ocupa a vaga, mas é cancelável: as DUAS portas ficam de pé.
+    const section = await screen.findByTestId("inbox-followup");
+    expect(section.textContent).toContain(FLOW.name);
+    expect(section.textContent).toMatch(/Waiting for the follow-up date/i);
+
     expect(screen.getByTestId("parar-followup")).toBeTruthy();
     expect(screen.getByTestId("iniciar-followup")).toBeTruthy();
   });
 
-  it("dormente: o Parar manda o cancel, o enrollment sai de cena e a seção volta ao select (#3375)", async () => {
-    // O cancel grava `cancelled` no servidor; o refetch da seção por isso não
-    // devolve mais a inscrição e só a porta de iniciar sobra.
-    let encerrado = false;
-    servirApi({ enrollments: [{ ...ENROLLMENT, status: "dormente" }], flows: [FLUXO] });
+  it("dormant: Stop sends cancel, enrollment leaves the scene and the section returns to select (#3375)", async () => {
+
+
+    let closed = false;
+    serveApi({ enrollments: [{ ...ENROLLMENT, status: "dormente" }], flows: [FLOW] });
     get.mockImplementation((url: string) => {
       if (url.includes("/followups/enrollments"))
         return Promise.resolve({
-          data: encerrado ? [] : [{ ...ENROLLMENT, status: "dormente" }],
-          // A capacidade (#3746) é do servidor e não muda no cancel: o que muda
-          // é a vaga, que fica livre para outro fluxo.
+          data: closed ? [] : [{ ...ENROLLMENT, status: "dormente" }],
+
+
           meta: { pode_inscrever: true },
         });
-      if (url.includes("/followup-flows")) return Promise.resolve({ data: [FLUXO] });
-      return Promise.resolve({ data: RESPOSTA });
+      if (url.includes("/followup-flows")) return Promise.resolve({ data: [FLOW] });
+      return Promise.resolve({ data: ANSWER });
     });
     post.mockImplementation((url: string) => {
       if (String(url).endsWith("/cancel")) {
-        encerrado = true;
+        closed = true;
         return Promise.resolve({ data: { status: "cancelled" } });
       }
       return Promise.resolve({ data: { id: "e-novo" } });
     });
 
-    renderPainel();
-    const secao = await screen.findByTestId("inbox-followup");
-    expect(secao.textContent).toMatch(/Waiting for the follow-up date/i);
+    renderPanel();
+    const section = await screen.findByTestId("inbox-followup");
+    expect(section.textContent).toMatch(/Waiting for the follow-up date/i);
 
     await userEvent.click(screen.getByTestId("parar-followup"));
 
-    // A escrita vai para a rota que grava `cancelled` (cancel_reason manual).
+
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post).toHaveBeenCalledWith(`/api/v1/ai/followups/enrollments/${ENROLLMENT.id}/cancel`, {});
 
-    // Sem a inscrição, a seção volta ao select — e o Parar some com ela.
+
     await waitFor(() => expect(screen.queryByTestId("parar-followup")).toBeNull());
     expect(screen.getByTestId("escolher-fluxo-followup")).toBeTruthy();
     expect(screen.getByTestId("iniciar-followup")).toBeTruthy();
   });
 
-  it("papel agent vê o fluxo vivo: Parar continua manager+ (fora do recorte do #3746)", async () => {
+  it("role agent sees the live flow: Stop continues manager+ (outside the clipping of #3746)", async () => {
     authRole = "agent";
-    servirApi({ enrollments: [ENROLLMENT], flows: [FLUXO] });
-    renderPainel();
+    serveApi({ enrollments: [ENROLLMENT], flows: [FLOW] });
+    renderPanel();
 
-    const secao = await screen.findByTestId("inbox-followup");
-    expect(secao.textContent).toContain(FLUXO.name);
+    const section = await screen.findByTestId("inbox-followup");
+    expect(section.textContent).toContain(FLOW.name);
     expect(screen.queryByTestId("parar-followup")).toBeNull();
-    // A vaga está ocupada: Iniciar não é oferecido a ninguém, com ou sem posse.
+
     expect(screen.queryByTestId("iniciar-followup")).toBeNull();
   });
 
-  it("#3746 — o Atendente DONO do cliente vê Iniciar (a capacidade vem do servidor)", async () => {
+  it("#3746 — Customer OWNER Attendant sees Start (capability comes from the server)", async () => {
     authRole = "agent";
-    servirApi({ flows: [FLUXO], podeInscrever: true });
-    renderPainel();
+    serveApi({ flows: [FLOW], podeInscrever: true });
+    renderPanel();
 
     await screen.findByTestId("inbox-followup");
     expect(screen.getByTestId("iniciar-followup")).toBeTruthy();
   });
 
-  it("#3746 — o Atendente de FORA do cliente não vê Iniciar (o servidor diria 403)", async () => {
+  it("#3746 — Client's OUT Attendant does not see Start (server would say 403)", async () => {
     authRole = "agent";
-    servirApi({ flows: [FLUXO], podeInscrever: false });
-    renderPainel();
+    serveApi({ flows: [FLOW], podeInscrever: false });
+    renderPanel();
 
-    // Sem enrollment vivo e sem a capacidade, não sobra nada para mostrar.
+
     await waitFor(() => expect(get).toHaveBeenCalled());
     expect(screen.queryByTestId("inbox-followup")).toBeNull();
     expect(screen.queryByTestId("iniciar-followup")).toBeNull();
   });
 
-  it("#3923 — sem número conectado, a recusa vira a frase de CONECTAR NÚMERO, não a genérica", async () => {
-    servirApi({ flows: [FLUXO] });
-    // O que o servidor devolve depois da correção: 409 com o código estável.
+  it("#3923 — without a number connected, the refusal becomes the CONNECT NUMBER phrase, not the generic one", async () => {
+    serveApi({ flows: [FLOW] });
+
     post.mockRejectedValue(
       new ApiError(
         409,
@@ -318,27 +318,27 @@ describe("painel do inbox — seção de follow-up", () => {
         "Connect a WhatsApp number before starting the follow-up.",
       ),
     );
-    renderPainel();
+    renderPanel();
 
     await screen.findByTestId("inbox-followup");
-    await userEvent.selectOptions(screen.getByLabelText("Follow-up flow"), FLUXO.id);
+    await userEvent.selectOptions(screen.getByLabelText("Follow-up flow"), FLOW.id);
     await userEvent.click(screen.getByTestId("iniciar-followup"));
 
-    // A frase diz o que FAZER — é o pedido da issue ("uma frase que o leigo
-    // entenda"). O "não foi possível" continua reservado ao resto.
+
+
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Connect a WhatsApp number before starting the follow-up."),
     );
     expect(toast.error).not.toHaveBeenCalledWith("We couldn't start the follow-up.");
   });
 
-  it("CONTROLE: falha de outro tipo continua na frase genérica", async () => {
-    servirApi({ flows: [FLUXO] });
+  it("CONTROL: failure of another type continues in the generic phrase", async () => {
+    serveApi({ flows: [FLOW] });
     post.mockRejectedValue(new ApiError(500, "internal_error", undefined, "req-2", "boom"));
-    renderPainel();
+    renderPanel();
 
     await screen.findByTestId("inbox-followup");
-    await userEvent.selectOptions(screen.getByLabelText("Follow-up flow"), FLUXO.id);
+    await userEvent.selectOptions(screen.getByLabelText("Follow-up flow"), FLOW.id);
     await userEvent.click(screen.getByTestId("iniciar-followup"));
 
     await waitFor(() =>

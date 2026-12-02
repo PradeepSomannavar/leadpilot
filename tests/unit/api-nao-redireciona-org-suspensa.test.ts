@@ -5,26 +5,26 @@ import { describe, expect, it } from "vitest";
 
 import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
-const SEM_PORTAO_PERMITIDO = new Map<string, string>([
+const WITHOUT_PORTAO_ALLOWED = new Map<string, string>([
   [
     "app/api/v1/admin/tenants/[id]/impersonate/route.ts",
     "só GUARDA para qual org voltar ao fim do acompanhamento; a do admin pode estar suspensa",
   ],
 ]);
 
-/** Linhas onde o identificador aparece no código (import, chamada, referência). */
-export function usosDoIdentificador(fonte: string, arquivo: string, nome: string): number[] {
-  const sf = ts.createSourceFile(arquivo, fonte, ts.ScriptTarget.Latest, true,
-    arquivo.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const linhas: number[] = [];
+
+export function usosDoIdentificador(source: string, file: string, name: string): number[] {
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true,
+    file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const rows: number[] = [];
   const visitar = (n: ts.Node): void => {
-    if (ts.isIdentifier(n) && n.text === nome) {
-      linhas.push(sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1);
+    if (ts.isIdentifier(n) && n.text === name) {
+      rows.push(sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1);
     }
     ts.forEachChild(n, visitar);
   };
   visitar(sf);
-  return linhas;
+  return rows;
 }
 
 const API = arquivosDeCodigo(["app/api"]).map((abs) => ({
@@ -32,28 +32,28 @@ const API = arquivosDeCodigo(["app/api"]).map((abs) => ({
   fonte: readFileSync(abs, "utf8"),
 }));
 
-const acusar = (nome: string, pular: (arquivo: string) => boolean = () => false) =>
-  API.filter((f) => !pular(f.arquivo))
-    .flatMap((f) => usosDoIdentificador(f.fonte, f.arquivo, nome).map((l) => `${f.arquivo}:${l}`));
+const flag = (name: string, skip: (file: string) => boolean = () => false) =>
+  API.filter((f) => !skip(f.arquivo))
+    .flatMap((f) => usosDoIdentificador(f.fonte, f.arquivo, name).map((l) => `${f.arquivo}:${l}`));
 
-describe("rota de API não redireciona org suspensa (a CLASSE)", () => {
-  it("o instrumento enxerga o terreno (controle positivo)", () => {
+describe("API route does not redirect suspended org (the CLASS)", () => {
+  it("the instrument sees the terrain (positive control)", () => {
     expect(API.length).toBeGreaterThan(100);
     expect(API.filter((f) => usosDoIdentificador(f.fonte, f.arquivo, "orgAtivaDaApi").length > 0).length)
       .toBeGreaterThan(0);
   });
 
-  it("nenhuma rota de app/api usa resolveActiveOrg (redirect vira 307 HTML no fetch)", () => {
-    expect(acusar("resolveActiveOrg"), "use orgAtivaDaApi: 403 org_suspended em JSON").toEqual([]);
+  it("no app/api route uses resolveActiveOrg (redirect becomes 307 HTML on fetch)", () => {
+    expect(flag("resolveActiveOrg"), "use orgAtivaDaApi: 403 org_suspended em JSON").toEqual([]);
   });
 
-  it("orgAtivaSemPortao só onde enxergar a org parada é o objetivo", () => {
-    expect(acusar("orgAtivaSemPortao", (a) => SEM_PORTAO_PERMITIDO.has(a)),
+  it("orgAtivaSemPortao only where seeing the org at a standstill is the objective", () => {
+    expect(flag("orgAtivaSemPortao", (a) => WITHOUT_PORTAO_ALLOWED.has(a)),
       "a variante sem portão abre a rota para a empresa suspensa").toEqual([]);
   });
 
-  it("a allowlist não guarda arquivo que já não precisa dela (só encolhe)", () => {
-    const mortas = [...SEM_PORTAO_PERMITIDO.keys()].filter((a) => {
+  it("the allowlist does not save files that no longer need it (it just shrinks)", () => {
+    const mortas = [...WITHOUT_PORTAO_ALLOWED.keys()].filter((a) => {
       const f = API.find((x) => x.arquivo === a);
       return !f || usosDoIdentificador(f.fonte, a, "orgAtivaSemPortao").length === 0;
     });
@@ -62,12 +62,12 @@ describe("rota de API não redireciona org suspensa (a CLASSE)", () => {
 });
 
 describe("controles do instrumento", () => {
-  it("acusa import e chamada", () => {
-    const fonte = `import { resolveActiveOrg } from "@/lib/auth/server";\nconst o = await resolveActiveOrg(u);`;
-    expect(usosDoIdentificador(fonte, "x.ts", "resolveActiveOrg")).toEqual([1, 2]);
+  it("accuses import and call", () => {
+    const source = `import { resolveActiveOrg } from "@/lib/auth/server";\nconst o = await resolveActiveOrg(u);`;
+    expect(usosDoIdentificador(source, "x.ts", "resolveActiveOrg")).toEqual([1, 2]);
   });
-  it("não confunde comentário nem string com código", () => {
-    const fonte = `// resolveActiveOrg(user)\n/** \`resolveActiveOrg\` redireciona */\nconst s = "resolveActiveOrg";`;
-    expect(usosDoIdentificador(fonte, "x.ts", "resolveActiveOrg")).toEqual([]);
+  it("do not confuse comments or strings with code", () => {
+    const source = `// resolveActiveOrg(user)\n/** \`resolveActiveOrg\` redireciona */\nconst s = "resolveActiveOrg";`;
+    expect(usosDoIdentificador(source, "x.ts", "resolveActiveOrg")).toEqual([]);
   });
 });

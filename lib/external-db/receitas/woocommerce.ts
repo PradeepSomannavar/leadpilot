@@ -1,60 +1,56 @@
-/**
- * Receita `woocommerce-produtos`: JOIN `<prefixo>posts` + `<prefixo>postmeta`
- * do WordPress/WooCommerce, uma linha por produto publicado.
- */
+
 import { z } from "zod";
 
 import type { DefinicaoDeReceita } from "./tipos";
 import { quotarIdentificadorMysql, escaparLikeMysql } from "./sql-mysql";
 
-const PREFIXO_PADRAO = "wp_";
-const PREFIXO_REGEX = /^[A-Za-z0-9_]{1,20}$/;
+const DEFAULT_PREFIX = "wp_";
+const PREFIX_REGEX = /^[A-Za-z0-9_]{1,20}$/;
 
-/** Teto desta fatia: o C2 (custo em tokens de uma resposta de receita) não foi medido. */
+
 export const TETO_ITENS_WOOCOMMERCE = 5;
 
-/** Máximo de termos de busca em uma única chamada. */
+
 export const MAX_TERMOS_WOOCOMMERCE = 4;
 
-const prefixoSchema = z
+const prefixSchema = z
   .string()
   .min(1)
   .max(20)
-  .regex(PREFIXO_REGEX, "Use only letters, numbers and underscore in the prefix.")
-  .default(PREFIXO_PADRAO);
+  .regex(PREFIX_REGEX, "Use only letters, numbers and underscore in the prefix.")
+  .default(DEFAULT_PREFIX);
 
-/** O que o admin preenche na tela: o prefixo das tabelas do WordPress. */
+
 export const PARAMETROS_FIXOS_WOOCOMMERCE = z
   .object({
-    prefixo: prefixoSchema,
+    prefixo: prefixSchema,
   })
   .strict();
 
-/** Uma palavra de um termo: aceita a forma exata e, se terminar em `s` com mais
- * de 3 letras, também aceita a forma sem o `s` final (camisetas → camiseta). */
-const palavraSchema = z.string().trim().min(2).max(60);
 
-/** O que o agente preenche na conversa. Cada termo é UM item que o cliente pediu. */
+const wordSchema = z.string().trim().min(2).max(60);
+
+
 export const PARAMETROS_DA_BUSCA_WOOCOMMERCE = z
   .object({
-    /** Cada termo é um item pedido (ex.: "camiseta", "sorvete"). No singular ou plural. Sem "e"/vírgula dentro do termo. */
-    termos: z.array(palavraSchema).min(1).max(MAX_TERMOS_WOOCOMMERCE).optional(),
-    /** Preço máximo (≥ 0). Compara CAST(meta_value AS DECIMAL(10,2)). */
+
+    termos: z.array(wordSchema).min(1).max(MAX_TERMOS_WOOCOMMERCE).optional(),
+
     preco_max: z.number().nonnegative().optional(),
-    /** Só produtos com estoque (stock_status = 'instock'). */
+
     so_em_estoque: z.boolean().optional(),
     /** 1 .. tetoDeItens. */
     limite: z.number().int().min(1).max(TETO_ITENS_WOOCOMMERCE).optional().default(TETO_ITENS_WOOCOMMERCE),
-    /** Ordem dos resultados. `recentes` traz os IDs maiores primeiro. */
+
     ordem: z.enum(["antigos", "recentes"]).optional().default("antigos"),
   })
   .strict();
 
-/** O preço de venda: _price vence; senão _regular_price. Ambas são meta_value (texto). */
-const PRECO_COLUNA =
+
+const PRICE_COLUMN =
   "COALESCE(NULLIF(CAST(mp.meta_value AS DECIMAL(10,2)), 0), CAST(mrp.meta_value AS DECIMAL(10,2)))";
 
-type BuscaWoocommerce = z.output<typeof PARAMETROS_DA_BUSCA_WOOCOMMERCE>;
+type WoocommerceSearch = z.output<typeof PARAMETROS_DA_BUSCA_WOOCOMMERCE>;
 
 export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
   id: "woocommerce-produtos",
@@ -66,19 +62,19 @@ export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
     "Reads the published WordPress/WooCommerce products: title, price, SKU and stock. The prefix is what appears before _posts in the WordPress database (default wp_). To bring the newest first (for example, 'the latest products'), use ordem: \"recentes\"; without an order, the oldest come first. Does the customer ask for several items? Split each one into a term, singular or plural, without \"and\" or a comma inside the term (e.g.: \"t-shirts and ice creams\" becomes termos: [\"t-shirt\", \"ice cream\"]). Each term matches its words (in any accepted form) in title, SKU or excerpt (post_excerpt). The cap is the limit times the number of terms (up to 20). No photo and no pipeline in this slice (R4/R5 come later). If a term brings nothing, try a synonym in a new call.",
   parametrosFixos: PARAMETROS_FIXOS_WOOCOMMERCE,
   parametrosDaBusca: PARAMETROS_DA_BUSCA_WOOCOMMERCE,
-  tabelas: (fixos) => {
-    const p = ((fixos ?? {}) as { prefixo?: string }).prefixo ?? PREFIXO_PADRAO;
+  tabelas: (fixed) => {
+    const p = ((fixed ?? {}) as { prefixo?: string }).prefixo ?? DEFAULT_PREFIX;
     return [`${p}posts`, `${p}postmeta`];
   },
-  colunas: (fixos) => {
-    const p = ((fixos ?? {}) as { prefixo?: string }).prefixo ?? PREFIXO_PADRAO;
+  colunas: (fixedLocal) => {
+    const p = ((fixedLocal ?? {}) as { prefixo?: string }).prefixo ?? DEFAULT_PREFIX;
     return {
       [`${p}posts`]: ["ID", "post_title", "post_status", "post_type", "guid", "post_excerpt"],
       [`${p}postmeta`]: ["post_id", "meta_key", "meta_value"],
     };
   },
-  montar: (fixos, busca, limite) => {
-    const p = ((fixos ?? {}) as { prefixo?: string }).prefixo ?? PREFIXO_PADRAO;
+  montar: (fixedLocal2, search, limit) => {
+    const p = ((fixedLocal2 ?? {}) as { prefixo?: string }).prefixo ?? DEFAULT_PREFIX;
     const posts = quotarIdentificadorMysql(`${p}posts`);
     const postmeta = quotarIdentificadorMysql(`${p}postmeta`);
     const mp = quotarIdentificadorMysql("mp");
@@ -86,132 +82,127 @@ export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
     const msku = quotarIdentificadorMysql("msku");
     const mstock = quotarIdentificadorMysql("mstock");
 
-    const valores: unknown[] = [];
-    const marcador = (v: unknown): string => {
-      valores.push(v === undefined ? null : v);
+    const values: unknown[] = [];
+    const marker = (v: unknown): string => {
+      values.push(v === undefined ? null : v);
       return `?`;
     };
 
-    const b = busca as BuscaWoocommerce;
+    const b = search as WoocommerceSearch;
 
-    const direcao = b.ordem === "recentes" ? " desc" : "";
-    const efetivoLimite = Math.max(1, Math.floor(limite ?? TETO_ITENS_WOOCOMMERCE));
+    const direction = b.ordem === "recentes" ? " desc" : "";
+    const effectiveLimit = Math.max(1, Math.floor(limit ?? TETO_ITENS_WOOCOMMERCE));
 
-    /** Separa um termo em palavras e devolve as variantes aceitas de cada uma. */
-    function variantesDaPalavra(palavra: string): string[] {
-      const base = palavra.toLowerCase();
-      const variantes = new Set<string>([base]);
+
+    function variantsFromWord(word: string): string[] {
+      const base = word.toLowerCase();
+      const variants = new Set<string>([base]);
       if (base.length > 3 && base.endsWith("s")) {
-        variantes.add(base.slice(0, -1));
+        variants.add(base.slice(0, -1));
       }
-      return [...variantes];
+      return [...variants];
     }
 
-    /**
-     * Uma cláusula que exige TODAS as palavras do termo (em qualquer forma aceita)
-     * em título, SKU ou resumo.
-     */
-    function clausulaDoTermo(termo: string): { sql: string; valores: unknown[] } {
-      const palavras = termo.split(/\s+/).filter((w) => w.length > 0);
-      const valorLocal: unknown[] = [];
-      const marca = (v: unknown): string => {
-        valorLocal.push(v === undefined ? null : v);
+
+    function termClause(term: string): { sql: string; valores: unknown[] } {
+      const words = term.split(/\s+/).filter((w) => w.length > 0);
+      const valueLocal: unknown[] = [];
+      const mark = (v: unknown): string => {
+        valueLocal.push(v === undefined ? null : v);
         return `?`;
       };
 
-      const blocosPorPalavra = palavras.map((palavra) => {
-        const variantes = variantesDaPalavra(palavra);
-        const ors = variantes.flatMap((variante) => [
-          `replace(lower(cast(${posts}.post_title as char)), ' ', '') like ${marca(`%${escaparLikeMysql(variante)}%`)} escape '!'`,
-          `replace(lower(cast(${msku}.meta_value as char)), ' ', '') like ${marca(`%${escaparLikeMysql(variante)}%`)} escape '!'`,
-          `replace(lower(cast(${posts}.post_excerpt as char)), ' ', '') like ${marca(`%${escaparLikeMysql(variante)}%`)} escape '!'`,
+      const blocksByWord = words.map((wordLocal) => {
+        const variantsLocal = variantsFromWord(wordLocal);
+        const ors = variantsLocal.flatMap((variant) => [
+          `replace(lower(cast(${posts}.post_title as char)), ' ', '') like ${mark(`%${escaparLikeMysql(variant)}%`)} escape '!'`,
+          `replace(lower(cast(${msku}.meta_value as char)), ' ', '') like ${mark(`%${escaparLikeMysql(variant)}%`)} escape '!'`,
+          `replace(lower(cast(${posts}.post_excerpt as char)), ' ', '') like ${mark(`%${escaparLikeMysql(variant)}%`)} escape '!'`,
         ]);
         return `(${ors.join(" or ")})`;
       });
 
-      return { sql: blocosPorPalavra.join(" and "), valores: valorLocal };
+      return { sql: blocksByWord.join(" and "), valores: valueLocal };
     }
 
-    /** Monta as 4 joins (preço, preço regular, SKU, estoque), chamando `marcador`
-     *  na ordem em que os `?` aparecem no texto. */
-    function montarJoins(): string[] {
+
+    function buildJoins(): string[] {
       return [
-        // left join: um produto pode não ter _price (só _regular_price). O JOIN
-        // interno tiraria o produto antes do COALESCE da PRECO_COLUNA agir.
-        `left join ${postmeta} ${mp} on ${mp}.post_id = ${posts}.ID and ${mp}.meta_key = ${marcador("_price")}`,
-        `left join ${postmeta} ${mrp} on ${mrp}.post_id = ${posts}.ID and ${mrp}.meta_key = ${marcador("_regular_price")}`,
-        `left join ${postmeta} ${msku} on ${msku}.post_id = ${posts}.ID and ${msku}.meta_key = ${marcador("_sku")}`,
-        `left join ${postmeta} ${mstock} on ${mstock}.post_id = ${posts}.ID and ${mstock}.meta_key = ${marcador("_stock_status")}`,
+
+
+        `left join ${postmeta} ${mp} on ${mp}.post_id = ${posts}.ID and ${mp}.meta_key = ${marker("_price")}`,
+        `left join ${postmeta} ${mrp} on ${mrp}.post_id = ${posts}.ID and ${mrp}.meta_key = ${marker("_regular_price")}`,
+        `left join ${postmeta} ${msku} on ${msku}.post_id = ${posts}.ID and ${msku}.meta_key = ${marker("_sku")}`,
+        `left join ${postmeta} ${mstock} on ${mstock}.post_id = ${posts}.ID and ${mstock}.meta_key = ${marker("_stock_status")}`,
       ];
     }
 
-    /** Monta as cláusulas base do WHERE (post_type, post_status, [preço], [estoque]),
-     *  chamando `marcador` na ordem em que os `?` aparecem no texto. */
-    function montarBase(): string[] {
+
+    function buildBase(): string[] {
       const base: string[] = [
-        `${posts}.post_type = ${marcador("product")}`,
-        `${posts}.post_status = ${marcador("publish")}`,
+        `${posts}.post_type = ${marker("product")}`,
+        `${posts}.post_status = ${marker("publish")}`,
       ];
-      const precoMax = b.preco_max;
-      if (precoMax !== undefined) {
-        // PRECO_COLUNA vira NULL quando o produto não tem _price nem _regular_price.
-        base.push(`(${PRECO_COLUNA}) <= ${marcador(precoMax)}`);
+      const priceMax = b.preco_max;
+      if (priceMax !== undefined) {
+
+        base.push(`(${PRICE_COLUMN}) <= ${marker(priceMax)}`);
       }
-      const soEmEstoque = b.so_em_estoque;
-      if (soEmEstoque) {
-        base.push(`${mstock}.meta_value = ${marcador("instock")}`);
+      const onlyInStock = b.so_em_estoque;
+      if (onlyInStock) {
+        base.push(`${mstock}.meta_value = ${marker("instock")}`);
       }
       return base;
     }
 
-    const termos = b.termos;
+    const terms = b.termos;
 
-    if (termos && termos.length > 0) {
-      // Um bloco por termo, cada um com o seu limite. UNION ALL entre eles.
-      const blocos: string[] = [];
-      for (const termo of termos) {
-        const termoPos = marcador(termo); // 1
-        const joins = montarJoins(); // 2-5
-        const base = montarBase(); // 6-N
-        const clausula = clausulaDoTermo(termo);
-        clausula.valores.forEach((v) => valores.push(v));
-        const limiteInterno = marcador(efetivoLimite); // último
-        blocos.push(
+    if (terms && terms.length > 0) {
+
+      const blocks: string[] = [];
+      for (const termLocal of terms) {
+        const termPos = marker(termLocal); // 1
+        const joins = buildJoins(); // 2-5
+        const base = buildBase(); // 6-N
+        const clause = termClause(termLocal);
+        clause.valores.forEach((v) => values.push(v));
+        const limitInternal = marker(effectiveLimit);
+        blocks.push(
           `(
-            select ${posts}.ID as id, ${posts}.post_title as titulo, ${PRECO_COLUNA} as preco, ${msku}.meta_value as sku, ${mstock}.meta_value as estoque, ${posts}.guid as link, ${termoPos} as termo
+            select ${posts}.ID as id, ${posts}.post_title as titulo, ${PRICE_COLUMN} as preco, ${msku}.meta_value as sku, ${mstock}.meta_value as estoque, ${posts}.guid as link, ${termPos} as termo
             from ${posts}
             ${joins.join(" ")}
-            where ${base.join(" and ")} and ${clausula.sql}
-            order by ${posts}.ID${direcao}
-            limit ${limiteInterno}
+            where ${base.join(" and ")} and ${clause.sql}
+            order by ${posts}.ID${direction}
+            limit ${limitInternal}
           )`,
         );
       }
 
-      const limiteTotal = marcador(efetivoLimite * termos.length);
+      const limitTotal = marker(effectiveLimit * terms.length);
       const sql =
-        `select * from (${blocos.join(" union all ")}) as t order by t.id${direcao} limit ${limiteTotal}`;
+        `select * from (${blocks.join(" union all ")}) as t order by t.id${direction} limit ${limitTotal}`;
 
-      return { sql, valores };
+      return { sql, valores: values };
     }
 
-    // Sem termos: um bloco só, como antes (lista geral com ordem).
-    const joins = montarJoins();
-    const base = montarBase();
+
+    const joins = buildJoins();
+    const base = buildBase();
     const sql =
       `select ${posts}.ID as id, ` +
       `${posts}.post_title as titulo, ` +
-      `${PRECO_COLUNA} as preco, ` +
+      `${PRICE_COLUMN} as preco, ` +
       `${msku}.meta_value as sku, ` +
       `${mstock}.meta_value as estoque, ` +
       `${posts}.guid as link ` +
       `from ${posts} ` +
       `${joins.join(" ")} ` +
       `where ${base.join(" and ")} ` +
-      `order by ${posts}.ID${direcao} ` +
-      `limit ${marcador(efetivoLimite)}`;
+      `order by ${posts}.ID${direction} ` +
+      `limit ${marker(effectiveLimit)}`;
 
-    return { sql, valores };
+    return { sql, valores: values };
   },
   tetoDeItens: TETO_ITENS_WOOCOMMERCE,
 };

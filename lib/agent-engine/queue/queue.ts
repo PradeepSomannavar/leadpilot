@@ -1,7 +1,4 @@
-/**
- * Fila durável no Postgres do harness — FOR UPDATE SKIP LOCKED com lane por contact_id
- * (F2-03; stack.md §3, blueprint 8.6). Primitivas puras:
- */
+
 import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 
 export type JobKind =
@@ -23,7 +20,7 @@ export interface JobRow {
   kind: JobKind;
   source_event_id: string | null;
   payload: Record<string, unknown>;
-  /** Estado interno da apresentação; JSON externo/legado não é autoridade. */
+
   catalog_presentation_snapshot?: unknown;
   status: JobStatus;
   priority: number;
@@ -33,15 +30,12 @@ export interface JobRow {
   last_error: string | null;
   locked_by: string | null;
   locked_at: Date | null;
-  /** Texto original da aquisição; Date do driver perde microssegundos. */
+
   claim_acquired_at?: string;
   created_at: Date;
 }
 
-/**
- * Superfície mínima comum a pg.Pool e pg.PoolClient — é o que permite enfileirar o
- * PRÓXIMO evento dentro da transação do complete (mesmo commit, blueprint 8.6).
- */
+
 export interface Queryable {
   query<R extends QueryResultRow = QueryResultRow>(
     text: string,
@@ -49,8 +43,8 @@ export interface Queryable {
   ): Promise<QueryResult<R>>;
 }
 
-// Serializa claimers (vizinho do lock do migrate, 727257): contar 'running' +
-// reservar capacidade vira atômico — o cap global nunca é excedido por corrida.
+
+
 const CLAIM_LOCK_KEY = 727258;
 
 export interface EnqueueInput {
@@ -63,10 +57,7 @@ export interface EnqueueInput {
   maxAttempts?: number;
 }
 
-/**
- * Insere um job. `sourceEventId` deduplica evento→job (unique parcial + captura de
- * 23505): re-entrega at-least-once devolve a MESMA linha com `deduped: true`.
- */
+
 export async function enqueueJob(
   db: Queryable,
   tenantId: string,
@@ -108,16 +99,13 @@ export async function enqueueJob(
 
 export interface ClaimOptions {
   workerId: string;
-  /** Cap GLOBAL de jobs 'running' simultâneos — knob QUEUE_MAX_CONCURRENCY (env.ts), nunca constante. */
+
   maxConcurrency: number;
-  /** Máximo de jobs por rodada de claim (default: o próprio maxConcurrency). */
+
   batchSize?: number;
 }
 
-/**
- * O mesmo canal que o handler usa: payload direto ou conversa do atendimento,
- * sempre da organização e do contato do job.
- */
+
 export const CANAL_DO_JOB_SQL = `coalesce(
          j.payload->>'channel_session_id',
          (select c.channel_session_id::text from conversations c
@@ -125,11 +113,8 @@ export const CANAL_DO_JOB_SQL = `coalesce(
              and c.contact_id = j.contact_id
              and c.id::text = j.payload #>> '{service_boundary,conversation_id}'))`;
 
-/**
- * O watchdog retém em lotes; o claim precisa respeitar a trava também entre
- * dois ticks. Go-live segura só o retorno que o negócio inicia.
- */
-const JOB_SEM_HOLD_DE_CANAL_SQL = `(j.kind not in ('inbound_turn', 'followup_turn')
+
+const JOB_WITHOUT_CHANNEL_HOLD_SQL = `(j.kind not in ('inbound_turn', 'followup_turn')
       or not exists (
         select 1 from channel_sessions s
         left join channel_session_health h
@@ -150,7 +135,7 @@ const CLAIM_SQL = `
     from job_queue j
     where j.status = 'pending'
       and not (j.payload ? 'held_run_after')
-      and not ${JOB_SEM_HOLD_DE_CANAL_SQL}
+      and not ${JOB_WITHOUT_CHANNEL_HOLD_SQL}
     order by j.priority, j.run_after, j.id
     limit $1
     for update of j skip locked
@@ -172,7 +157,7 @@ const CLAIM_SQL = `
       -- CTEs compartilham a foto anterior ao UPDATE. O RETURNING torna os
       -- conjuntos disjuntos sem depender de enxergar run_after já alterado.
       and not exists (select 1 from retidos where retidos.id = j.id)
-      and ${JOB_SEM_HOLD_DE_CANAL_SQL}
+      and ${JOB_WITHOUT_CHANNEL_HOLD_SQL}
       and (j.contact_id is null
            or not exists (select 1 from job_queue r
                           where r.contact_id = j.contact_id and r.status = 'running'))
@@ -192,14 +177,8 @@ const CLAIM_SQL = `
   where id in (select id from runnable)
   returning *, locked_at::text as claim_acquired_at`;
 
-/**
- * Claima até `batchSize` jobs respeitando o cap global (`maxConcurrency`): a soma de
- * jobs 'running' no banco nunca passa do cap.
- */
-/**
- * Quantos MILISSEGUNDOS faltam até o próximo job ficar claimável — `null` quando
- * não há nenhum `pending`.
- */
+
+
 export async function faltaParaOProximoJob(pool: Pool): Promise<number | null> {
   const { rows } = await pool.query<{ falta_ms: number | null }>(
     `select case
@@ -224,9 +203,9 @@ export async function faltaParaOProximoJob(pool: Pool): Promise<number | null> {
 
 export async function claimJobs(pool: Pool, opts: ClaimOptions): Promise<JobRow[]> {
   const client = await pool.connect();
-  // #2506: consulta que estoura o query_timeout rejeita a promessa mas NÃO destrói
-  // o socket (pg 8.23, fora do modo pipeline).
-  let erroNaTransacao: Error | undefined;
+
+
+  let transactionError: Error | undefined;
   try {
     await client.query('begin');
     await client.query('select pg_advisory_xact_lock($1)', [CLAIM_LOCK_KEY]);
@@ -245,21 +224,18 @@ export async function claimJobs(pool: Pool, opts: ClaimOptions): Promise<JobRow[
     await client.query('commit');
     return rows;
   } catch (err) {
-    erroNaTransacao = err instanceof Error ? err : new Error(String(err));
+    transactionError = err instanceof Error ? err : new Error(String(err));
     await rollback(client, err);
     if (isUniqueViolation(err)) {
       return []; // cinto do índice parcial: corrida residual perde só a rodada
     }
     throw err;
   } finally {
-    client.release(erroNaTransacao);
+    client.release(transactionError);
   }
 }
 
-/**
- * Conclui o job DENTRO de uma transação e expõe o client dela: escrita de estado e
- * emissão do próximo evento acontecem no MESMO commit do complete (blueprint 8.6). …
- */
+
 export async function completeJob<T = void>(
   pool: Pool,
   jobId: string,
@@ -268,9 +244,9 @@ export async function completeJob<T = void>(
   acquiredAt?: string,
 ): Promise<T> {
   const client = await pool.connect();
-  // #2506 — mesma marcação do claimJobs: o finally só libera COM erro quem falhou
-  // dentro da transação (senão o pg-pool o reempresta com o BEGIN antigo de pé).
-  let erroNaTransacao: Error | undefined;
+
+
+  let transactionError: Error | undefined;
   try {
     await client.query('begin');
     const result = (inSameCommit ? await inSameCommit(client) : undefined) as T;
@@ -287,15 +263,15 @@ export async function completeJob<T = void>(
     await client.query('commit');
     return result;
   } catch (err) {
-    erroNaTransacao = err instanceof Error ? err : new Error(String(err));
+    transactionError = err instanceof Error ? err : new Error(String(err));
     await rollback(client, err);
     throw err;
   } finally {
-    client.release(erroNaTransacao);
+    client.release(transactionError);
   }
 }
 
-/** Devolve o job à fila após falha (attempts já foi incrementado no claim). */
+
 export async function failJob(
   db: Queryable,
   jobId: string,
@@ -357,10 +333,7 @@ export async function cancelJob(
   return rows[0] ?? null;
 }
 
-/**
- * Devolve o job a 'pending' com run_after adiado SEM consumir attempts (desfaz o
- * incremento do claim):
- */
+
 export async function rescheduleJob(
   db: Queryable,
   jobId: string,
@@ -369,7 +342,7 @@ export async function rescheduleJob(
     delayMs: number;
     reason: string;
     acquiredAt?: string;
-    /** Chaves a gravar no `payload` do MESMO job no MESMO update (#3383). */
+
     payloadPatch?: Record<string, unknown>;
   },
 ): Promise<JobRow | null> {
@@ -394,10 +367,7 @@ export async function rescheduleJob(
   return rows[0] ?? null;
 }
 
-/**
- * Reaper do visibility timeout: job 'running' com locked_at mais velho que o timeout
- * é de um worker morto — volta a 'pending' (re-claim) ou, se já esgotou max_attempts …
- */
+
 export async function reapExpiredJobs(
   db: Queryable,
   opts: { visibilityTimeoutMs: number },
@@ -474,8 +444,8 @@ async function rollback(client: PoolClient, cause: unknown): Promise<void> {
   }
 }
 
-// Predicado local de propósito: este módulo fica sem imports de runtime para
-// rodar direto no Node 22 — ver cabeçalho.
+
+
 function isUniqueViolation(err: unknown): boolean {
   return (
     typeof err === 'object' &&

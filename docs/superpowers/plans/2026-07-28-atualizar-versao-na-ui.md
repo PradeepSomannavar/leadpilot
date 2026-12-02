@@ -1,77 +1,77 @@
-# Atualizar Versão pela UI — Implementation Plan
+# Update Version via UI — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** O dono de uma instalação self-host atualiza o DeskcommCRM clicando num botão na própria tela, sem abrir terminal nem SSH.
+**Goal:** The owner of a self-host installation updates DeskcommCRM by clicking a button on the screen, without opening a terminal or SSH.
 
-**Architecture:** O app roda em container sem acesso ao host, então ele não executa a atualização — ele **publica uma intenção** em duas tabelas de instância. Um agente no host (`agent.sh`, cron a cada 5 min, mesmo mecanismo do cron do `event-log-drain` que já existe) faz `POST` de heartbeat para o app, lê na resposta se alguém pediu atualização e, se sim, roda `bash update.sh --to <tag>` sob `flock`, reportando cada passo. O que atravessa a fronteira é um booleano, nunca um comando.
+**Architecture:** The app runs in a container without access to the host, so it doesn't perform the update — it **publishes an intent** to two instance tables. An agent on the host (`agent.sh`, cron every 5 min, same cron mechanism as `event-log-drain` that already exists) does `POST` heartbeat for the app, reads the response if someone requested an update and, if so, runs `bash update.sh --to <tag>` under `flock`, reporting each step. What crosses the boundary is a boolean, never a command.
 
-**Tech Stack:** Next.js 16 App Router · React 19 · TypeScript estrito · Supabase (Postgres + RLS) · TanStack Query · Vitest · Playwright · Bash (kit HostGator) · Docker Compose.
+**Tech Stack:** Next.js 16 App Router · React 19 · TypeScript strict · Supabase (Postgres + RLS) · TanStack Query · Vitest · Playwright · Bash (kit HostGator) · Docker Compose.
 
-**Spec:** `docs/superpowers/specs/2026-07-28-atualizar-versao-na-ui-design.md` — leia antes de começar.
+**Spec:** `docs/superpowers/specs/2026-07-28-atualizar-versao-na-ui-design.md` — read before starting.
 
 ## Global Constraints
 
-- **Worktree:** `~/DeskcommCRM-update`, branch `feat/atualizar-pela-ui` (já criada a partir de `origin/main`). Não trabalhe no clone principal — ele está sujo com trabalho de outra sessão.
-- **Idioma:** toda cópia de tela, mensagem de erro e comentário em **pt-BR**, para pessoa que não programa. Sem jargão de container/deploy na UI.
-- **Wrappers obrigatórios:** toda rota `/api/v1/*` usa `ok()` / `fail()` de `lib/api/wrappers.ts`. `ok()` já envelopa em `{data}` — nunca `ok({data: x})`. A assinatura de `fail` é **posicional no status**: `fail(code, message, status, opts?)`, onde `opts` aceita `{ details, requestId, headers }`.
-- **Auth:** sempre `loadAuthUser()` (que usa `supabase.auth.getUser()`); **nunca** `getSession()`.
-- **Autorização desta feature:** `user.is_platform_admin === true`. Não é role de organização.
-- **Zod em todo input externo**, incluindo o corpo vindo do agente.
-- **Schema:** toda mudança sai como migration versionada **e** apêndice idempotente em `supabase/baseline.sql` **e** linha em `supabase/migrations/MANIFEST.md`. Os três andam juntos.
-- **Sem `console.log`** em código commitado; use `logger` de `lib/logger`.
-- **Commits:** um por task, mensagem em pt-BR no formato `tipo(escopo): assunto`, assunto em minúsculas sem ponto final. Rodapé obrigatório:
+- **Worktree:** `~/DeskcommCRM-update`, branch `feat/atualizar-pela-ui` (already created from `origin/main`). Don't work on the main clone — it's dirty with work from another session.
+- **Language:** all screen copies, error messages and comments in **pt-BR**, for people who don't program. No container/deploy jargon in the UI.
+- **Required wrappers:** every route `/api/v1/*` uses `ok()` / `fail()` of `lib/api/wrappers.ts`. `ok()` already wraps in `{data}` — never `ok({data: x})`. `fail`'s signature is **positional in status**: `fail(code, message, status, opts?)`, where `opts` accepts `{ details, requestId, headers }`.
+- **Auth:** always `loadAuthUser()` (which uses `supabase.auth.getUser()`); **never** `getSession()`.
+- **Authorization for this feature:** `user.is_platform_admin === true`. It is not an organizational role.
+- **Zod on all external input**, including the body coming from the agent.
+- **Schema:** every change comes out as a versioned migration **and** idempotent appendix in `supabase/baseline.sql` **and** line in `supabase/migrations/MANIFEST.md`. The three go together.
+- **Without `console.log`** in committed code; use `logger` from `lib/logger`.
+- **Commits:** one per task, message in PT-BR in the format `tipo(escopo): assunto`, subject in lowercase without a period. Mandatory footer:
   ```
   Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>
   Claude-Session: https://claude.ai/code/session_01Ng41aCYobTn37KrN2V7BZf
   ```
-- **Nomes canônicos** (não invente variantes): tabelas `system_version` e `system_update_runs`; rotas `/api/v1/system/agent`, `/api/v1/system/version`, `/api/v1/system/update`; módulos `lib/system/changelog.ts` e `lib/system/update-run.ts`.
-- **Vocabulário fechado:** `RunStatus = "dispatched" | "success" | "failed" | "failed_rolled_back"`; `RunStep = "backup" | "codigo" | "banco"`. Esses valores aparecem em CHECK no banco **e** em union type no TypeScript — mantenha idênticos, o invariante compara os dois.
+- **Canonical names** (do not invent variants): tables `system_version` and `system_update_runs`; routes `/api/v1/system/agent`, `/api/v1/system/version`, `/api/v1/system/update`; modules `lib/system/changelog.ts` and `lib/system/update-run.ts`.
+- **Closed vocabulary:** `RunStatus = "dispatched" | "success" | "failed" | "failed_rolled_back"`; `RunStep = "backup" | "codigo" | "banco"`. These values appear in CHECK in the bank **and** in union type in TypeScript — keep them identical, the invariant compares the two.
 
 ---
 
-## Mapa de arquivos
+## Filemap
 
-| Arquivo | Responsabilidade | Task |
+| Archive | Responsibility | Task |
 |---|---|---|
-| `supabase/migrations/20260728120000_0085_system_self_update.sql` | Cria as duas tabelas de instância | 1 |
-| `supabase/baseline.sql` (apêndice) | Mesma coisa, idempotente, para o self-hoster | 1 |
+| `supabase/migrations/20260728120000_0085_system_self_update.sql` | Creates the two instance tables | 1 |
+| `supabase/baseline.sql` (appendix) | Same thing, idempotent, for the self-hoster | 1 |
 | `supabase/migrations/MANIFEST.md` | Registro da migration | 1 |
-| `tests/invariants/system-self-update.test.ts` | Prova que `authenticated` não lê as tabelas | 1 |
-| `lib/system/changelog.ts` | Extrai a seção de uma versão do CHANGELOG.md | 2 |
-| `lib/system/changelog.test.ts` | Testes do extrator | 2 |
-| `lib/system/update-run.ts` | Vocabulário do run + transições + staleness | 3 |
-| `lib/system/update-run.test.ts` | Testes da máquina de estados | 3 |
-| `app/api/v1/system/agent/route.ts` | Endpoint único do agente do host | 4 |
-| `app/api/v1/system/agent/route.test.ts` | Testes da rota do agente | 4 |
+| `tests/invariants/system-self-update.test.ts` | Prove that `authenticated` does not read the tables | 1 |
+| `lib/system/changelog.ts` | Extracts the section from a version of CHANGELOG.md | 2 |
+| `lib/system/changelog.test.ts` | Extractor Tests | 2 |
+| `lib/system/update-run.ts` | Run vocabulary + transitions + staleness | 3 |
+| `lib/system/update-run.test.ts` | State Machine Tests | 3 |
+| `app/api/v1/system/agent/route.ts` | Host Agent Single Endpoint | 4 |
+| `app/api/v1/system/agent/route.test.ts` | Agent Route Tests | 4 |
 | `app/api/v1/system/version/route.ts` | Estado para a UI | 5 |
 | `app/api/v1/system/update/route.ts` | Clique do dono | 5 |
-| `app/api/v1/system/version/route.test.ts` | Testes das duas rotas de UI | 5 |
-| `lib/audit/actions.ts` | +2 ações no union | 5 |
+| `app/api/v1/system/version/route.test.ts` | Testing the two UI routes | 5 |
+| `lib/audit/actions.ts` | +2 shares in union | 5 |
 | `hooks/system/useSystemVersion.ts` | Fetch + polling do estado | 6 |
-| `components/shell/VersionFooter.tsx` | Rodapé da sidebar | 6 |
-| `components/shell/Sidebar.tsx` | Monta o rodapé | 6 |
-| `app/app/settings/atualizacao/page.tsx` | Página (server, guarda) | 7 |
+| `components/shell/VersionFooter.tsx` | Sidebar footer | 6 |
+| `components/shell/Sidebar.tsx` | Assemble the baseboard | 6 |
+| `app/app/settings/atualizacao/page.tsx` | Page (server, guard) | 7 |
 | `app/app/settings/atualizacao/_components/UpdatePanel.tsx` | Os 4 estados (client) | 7 |
-| `hostgator-setup-kit/agent.sh` | Agente do host | 8 |
+| `hostgator-setup-kit/agent.sh` | Host Agent | 8 |
 | `hostgator-setup-kit/update.sh` | `--to <tag>`, checkout de tag, imagem versionada, rollback | 8 |
-| `hostgator-setup-kit/_common.sh` | Instala o cron do agente | 8 |
-| `hostgator-setup-kit/install.sh` | Chama a instalação do cron | 8 |
-| `tests/e2e/system-update.spec.ts` | Prova pela tela | 9 |
+| `hostgator-setup-kit/_common.sh` | Install the agent cron | 8 |
+| `hostgator-setup-kit/install.sh` | Calls cron installation | 8 |
+| `tests/e2e/system-update.spec.ts` | Screen test | 9 |
 | `docs/architecture/*`, `CHANGELOG.md`, `hostgator-setup-kit/CLAUDE.md` | Mapa vivo e docs | 9 |
 
 ---
 
-### Task 1: Tabelas de instância (migration + baseline + invariante)
+### Task 1: Instance tables (migration + baseline + invariant)
 
 **Files:**
 - Create: `supabase/migrations/20260728120000_0085_system_self_update.sql`
 - Create: `tests/invariants/system-self-update.test.ts`
-- Modify: `supabase/baseline.sql` (acrescentar apêndice no **fim** do arquivo)
-- Modify: `supabase/migrations/MANIFEST.md` (linha na tabela "Applied")
+- Modify: `supabase/baseline.sql` (add appendix at **end** of file)
+- Modify: `supabase/migrations/MANIFEST.md` (row in "Applied" table)
 
 **Interfaces:**
-- Consumes: nada.
+- Consumes: nothing.
 - Produces: tabelas `public.system_version` (singleton, `id = 1`) e `public.system_update_runs`, consumidas pelas tasks 4 e 5.
 
 - [ ] **Step 1: Escrever a migration**
@@ -127,27 +127,27 @@ alter table public.system_version    enable row level security;
 alter table public.system_update_runs enable row level security;
 ```
 
-- [ ] **Step 2: Copiar o mesmo bloco para o fim do `baseline.sql`**
+- [ ] **Step 2: Copy the same block to the end of `baseline.sql`**
 
-Acrescente ao **final** de `supabase/baseline.sql`, seguindo o padrão dos apêndices existentes:
+Add to the **end** of `supabase/baseline.sql`, following the pattern of existing appendices:
 
 ```sql
 -- ---- atualização self-service pela UI (migration 0085) ----
 ```
 
-seguido do **conteúdo idêntico** da migration acima (ele já é inteiramente idempotente: `create table if not exists`, `insert ... on conflict do nothing`, `create index if not exists`, `enable row level security` — este último é idempotente no Postgres).
+followed by the **identical content** of the migration above (it is already entirely idempotent: `create table if not exists`, `insert ... on conflict do nothing`, `create index if not exists`, `enable row level security` — the latter is idempotent in Postgres).
 
-- [ ] **Step 3: Registrar no MANIFEST**
+- [ ] **Step 3: Register with MANIFEST**
 
-Em `supabase/migrations/MANIFEST.md`, na tabela "Applied", acrescente a linha seguindo o formato das vizinhas:
+In `supabase/migrations/MANIFEST.md`, in the "Applied" table, add the line following the format of its neighbors:
 
 ```
 | 20260728120000 | 0085_system_self_update | Tabelas `system_version` (singleton) e `system_update_runs`: estado da atualização self-service disparada pela UI. Sem `organization_id` (instância, não inquilino) e sem policy de RLS — acesso só via service role nas rotas `/api/v1/system/*`. |
 ```
 
-- [ ] **Step 4: Escrever o invariante que falha antes de existir a tabela**
+- [ ] **Step 4: Write the invariant that fails before the table exists**
 
-Crie `tests/invariants/system-self-update.test.ts`, seguindo o formato dos invariantes vizinhos (importe `sql` de `./gov-helpers`, como em `tests/invariants/vocabulario-banco-x-typescript.test.ts`):
+Create `tests/invariants/system-self-update.test.ts`, following the format of neighboring invariants (import `sql` from `./gov-helpers`, as in `tests/invariants/vocabulario-banco-x-typescript.test.ts`):
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -194,19 +194,19 @@ describe("tabelas de instância da atualização self-service", () => {
 });
 ```
 
-- [ ] **Step 5: Rodar o invariante e ver falhar**
+- [ ] **Step 5: Run the invariant and see it fail**
 
 Run: `pnpm test:db 2>&1 | tail -40`
-Expected: FAIL — `system-self-update.test.ts` acusa `toHaveLength(2)` recebendo `0` (as tabelas ainda não existem no baseline aplicado). Se **passar** aqui, algo está errado: você já aplicou o schema antes de rodar, ou o teste não está sendo coletado.
+Expected: FAIL — `system-self-update.test.ts` accuses `toHaveLength(2)` receiving `0` (the tables do not yet exist in the applied baseline). If it **passes** here, something is wrong: you have already applied the schema before running, or the test is not being collected.
 
-> ⚠️ Não valide com `pnpm test:db | tail` sozinho num `&&` encadeado — o exit code vira o do `tail`. Rode o comando e leia a saída; confirme o veredito pela última linha de sumário do Vitest.
+> ⚠️ Do not validate with `pnpm test:db | tail` alone in a chained `&&` — the exit code becomes that of `tail`. Run the command and read the output; confirm the verdict by the last line of Vitest's summary.
 
 - [ ] **Step 6: Aplicar o baseline e ver passar**
 
-O `pnpm test:db` (via `scripts/test-db.sh`) já sobe um Postgres descartável e aplica `supabase/baseline.sql` em modo install **e** update. Com o apêndice do Step 2 no lugar, rode de novo:
+`pnpm test:db` (via `scripts/test-db.sh`) already uploads a disposable Postgres and applies `supabase/baseline.sql` in install **and** update mode. With the appendix from Step 2 in place, run again:
 
 Run: `pnpm test:db 2>&1 | tail -40`
-Expected: PASS — os 3 casos novos verdes e nenhuma regressão nos demais invariantes. O modo update (re-aplicar sobre base existente) precisa passar também: é o que o `update.sh` do self-hoster faz.
+Expected: PASS — the 3 new green cases and no regression in the other invariants. The update mode (re-applying on the existing base) also needs to be passed: this is what the self-hoster's `update.sh` does.
 
 - [ ] **Step 7: Commit**
 
@@ -230,14 +230,14 @@ EOF
 
 ---
 
-### Task 2: Extrator da seção do CHANGELOG
+### Task 2: CHANGELOG section extractor
 
 **Files:**
 - Create: `lib/system/changelog.ts`
 - Test: `lib/system/changelog.test.ts`
 
 **Interfaces:**
-- Consumes: nada.
+- Consumes: nothing.
 - Produces:
   ```ts
   export interface ChangelogSection {
@@ -250,9 +250,9 @@ EOF
   ```
   Usado pela task 5 (`GET /api/v1/system/version`).
 
-**Contexto:** o `CHANGELOG.md` do repo segue Keep a Changelog em pt-BR. Os headings de versão têm a forma `## [1.0.0] — 2026-07-27` (travessão em, não hífen) e existe também `## [Não lançado]`. Dentro de uma versão há `### Seções` e pode haver um bloco `**⚠️ Requer atenção**`.
+**Context:** the `CHANGELOG.md` of the repo follows Keep a Changelog in pt-BR. Version headings have the form `## [1.0.0] — 2026-07-27` (em dash, not hyphen) and there is also `## [Não lançado]`. Within a version there is `### Seções` and there may be an `**⚠️ Requer atenção**` block.
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 Crie `lib/system/changelog.test.ts`:
 
@@ -326,7 +326,7 @@ describe("extractChangelogSection", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `pnpm vitest run lib/system/changelog.test.ts`
 Expected: FAIL — `Failed to resolve import "./changelog"`.
@@ -407,14 +407,14 @@ function extractAttention(bodyLines: string[]): string | null {
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `pnpm vitest run lib/system/changelog.test.ts`
-Expected: PASS — 8 casos verdes.
+Expected: PASS — 8 green cases.
 
-- [ ] **Step 5: Sabotar para provar que o teste morde**
+- [ ] **Step 5: Sabotage to prove the test bites**
 
-Troque temporariamente `end = i; break;` por `end = lines.length; break;` e rode de novo. Expected: FAIL no caso "para no próximo heading". Desfaça a sabotagem e confirme verde de novo. Um teste que não fica vermelho quando o defeito existe não prova nada.
+Temporarily change `end = i; break;` to `end = lines.length; break;` and run again. Expected: FAIL in case "stops at next heading". Undo the sabotage and confirm green again. A test that doesn't turn red when the defect exists doesn't prove anything.
 
 - [ ] **Step 6: Commit**
 
@@ -437,15 +437,15 @@ EOF
 
 ---
 
-### Task 3: Vocabulário e máquina de estados do run
+### Task 3: Vocabulary and run state machine
 
 **Files:**
 - Create: `lib/system/update-run.ts`
 - Test: `lib/system/update-run.test.ts`
-- Modify: `tests/invariants/vocabulario-banco-x-typescript.test.ts` (duas entradas no array `PARES`)
+- Modify: `tests/invariants/vocabulario-banco-x-typescript.test.ts` (two entries in array `PARES`)
 
 **Interfaces:**
-- Consumes: nada.
+- Consumes: nothing.
 - Produces:
   ```ts
   export type RunStatus = "dispatched" | "success" | "failed" | "failed_rolled_back";
@@ -454,9 +454,9 @@ EOF
   export function canTransition(from: RunStatus, to: RunStatus): boolean;
   export function isRunStale(dispatchedAt: string, now: Date): boolean;
   ```
-  Usado pelas tasks 4, 5 e 7.
+Used by tasks 4, 5 and 7.
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 Crie `lib/system/update-run.test.ts`:
 
@@ -503,7 +503,7 @@ describe("isRunStale", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `pnpm vitest run lib/system/update-run.test.ts`
 Expected: FAIL — `Failed to resolve import "./update-run"`.
@@ -554,14 +554,14 @@ export function isRunStale(dispatchedAt: string, now: Date): boolean {
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `pnpm vitest run lib/system/update-run.test.ts`
-Expected: PASS — 6 casos verdes.
+Expected: PASS — 6 green cases.
 
-- [ ] **Step 5: Registrar os pares no invariante de vocabulário**
+- [ ] **Step 5: Register the pairs in the vocabulary invariant**
 
-Em `tests/invariants/vocabulario-banco-x-typescript.test.ts`, acrescente ao array `PARES` (siga exatamente a forma das entradas existentes — o par aponta para **arquivo e símbolo**, nunca transcreve os valores):
+At `tests/invariants/vocabulario-banco-x-typescript.test.ts`, add `PARES` to the array (exactly follow the form of the existing entries — the pair points to **file and symbol**, never transcribes the values):
 
 ```ts
   {
@@ -580,14 +580,14 @@ Em `tests/invariants/vocabulario-banco-x-typescript.test.ts`, acrescente ao arra
   },
 ```
 
-- [ ] **Step 6: Rodar o invariante**
+- [ ] **Step 6: Run the invariant**
 
 Run: `pnpm test:db 2>&1 | tail -40`
-Expected: PASS. Se falhar dizendo que o símbolo não foi encontrado, leia como as entradas vizinhas declaram o union type e ajuste a forma da declaração em `update-run.ts` para casar (o invariante lê o arquivo e extrai o union).
+Expected: PASS. If it fails saying the symbol was not found, read how neighboring entries declare the union type and adjust the form of the declaration in `update-run.ts` to match (the invariant reads the file and extracts the union).
 
-- [ ] **Step 7: Sabotar para provar que o invariante morde**
+- [ ] **Step 7: Sabotage to prove that the invariant bites**
 
-Remova temporariamente `"failed_rolled_back"` do union `RunStatus` e rode `pnpm test:db` de novo. Expected: FAIL no par `system_update_runs.status`. Restaure e confirme verde.
+Temporarily remove `"failed_rolled_back"` from union `RunStatus` and run `pnpm test:db` again. Expected: FAIL on pair `system_update_runs.status`. Restore and confirm green.
 
 - [ ] **Step 8: Commit**
 
@@ -611,33 +611,33 @@ EOF
 
 ---
 
-### Task 4: Rota do agente do host
+### Task 4: Host agent route
 
 **Files:**
 - Create: `app/api/v1/system/agent/route.ts`
 - Test: `app/api/v1/system/agent/route.test.ts`
-- Modify: `lib/audit/actions.ts` (duas ações novas no union `AuditAction`)
+- Modify: `lib/audit/actions.ts` (two new actions in union `AuditAction`)
 
 **Interfaces:**
 - Consumes: `RunStatus`, `RunStep`, `canTransition` de `lib/system/update-run.ts`; `CHANGELOG_MAX_BYTES` de `lib/system/changelog.ts`; tabelas da task 1.
-- Produces: contrato HTTP consumido pelo `agent.sh` (task 8):
+- Produces: HTTP contract consumed by `agent.sh` (task 8):
   - `POST /api/v1/system/agent`, header `Authorization: Bearer <INTERNAL_SECRET>`
   - resposta sempre `{ data: { update_requested: boolean, run_id: string | null } }`
 
-**Padrão a seguir:** copie a estrutura de autenticação de `app/api/v1/cron/event-log-drain/route.ts` (bearer + fallback `X-Cron-Secret`, aceitando `INTERNAL_CRON_SECRET` ou `INTERNAL_SECRET`). Use `createAdminClient()` de `lib/supabase/admin` — service role, porque as tabelas negam tudo por RLS.
+**Pattern to follow:** copy the authentication structure from `app/api/v1/cron/event-log-drain/route.ts` (bearer + fallback `X-Cron-Secret`, accepting `INTERNAL_CRON_SECRET` or `INTERNAL_SECRET`). Use `createAdminClient()` from `lib/supabase/admin` — service role, because the tables deny everything via RLS.
 
-- [ ] **Step 0: Acrescentar as ações de auditoria**
+- [ ] **Step 0: Add audit actions**
 
-Em `lib/audit/actions.ts`, acrescente ao final do union `AuditAction` (mantendo o `;` só na última entrada):
+In `lib/audit/actions.ts`, add `AuditAction` to the end of the union (keeping `;` only in the last entry):
 
 ```ts
   | "system.update_requested"
   | "system.update_finished";
 ```
 
-`system.update_finished` é emitido nesta task (no `run_result`); `system.update_requested`, na task 5. As duas entram juntas porque um union parcial não compila no meio do caminho.
+`system.update_finished` is issued in this task (in `run_result`); `system.update_requested`, in task 5. The two go together because a partial union does not compile midway.
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 Crie `app/api/v1/system/agent/route.test.ts`. Espelhe o estilo de `app/api/v1/ai/memory/route.test.ts` (mock de `@/lib/supabase/admin`):
 
@@ -771,10 +771,10 @@ describe("POST /api/v1/system/agent", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `pnpm vitest run app/api/v1/system/agent/route.test.ts`
-Expected: FAIL — módulo `./route` não existe.
+Expected: FAIL — module `./route` does not exist.
 
 - [ ] **Step 3: Implementar a rota**
 
@@ -935,17 +935,17 @@ export async function POST(req: NextRequest): Promise<Response> {
 }
 ```
 
-> Confirme que `invalid_state_transition`, `state_conflict`, `not_found`, `validation_failed`, `unauthorized` e `internal_error` existem em `lib/api/errors.ts`. Se algum faltar, acrescente ao catálogo em vez de inventar um código solto na rota.
+> Confirm that `invalid_state_transition`, `state_conflict`, `not_found`, `validation_failed`, `unauthorized`, and `internal_error` exist in `lib/api/errors.ts`. If one is missing, add it to the catalog instead of inventing a loose code on the route.
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `pnpm vitest run app/api/v1/system/agent/route.test.ts`
-Expected: PASS — 9 casos verdes.
+Expected: PASS — 9 green cases.
 
-- [ ] **Step 5: Typecheck e lint**
+- [ ] **Step 5: Typecheck and lint**
 
-Run: `pnpm typecheck` e depois `pnpm lint`
-Expected: ambos zerados. Rode cada um sozinho, **sem** encanar em `| tail` — o exit code viraria o do `tail`.
+Run: `pnpm typecheck` and then `pnpm lint`
+Expected: both zero. Run each one alone, **without** piping to `| tail` — the exit code would become that of `tail`.
 
 - [ ] **Step 6: Commit**
 
@@ -966,7 +966,7 @@ EOF
 
 ---
 
-### Task 5: Rotas da UI (`version` e `update`)
+### Task 5: UI Routes (`version` and `update`)
 
 **Files:**
 - Create: `app/api/v1/system/version/route.ts`
@@ -974,8 +974,8 @@ EOF
 - Test: `app/api/v1/system/version/route.test.ts` (cobre as duas)
 
 **Interfaces:**
-- Consumes: `extractChangelogSection` (task 2), `isRunStale` (task 3), tabelas (task 1), `loadAuthUser` de `lib/auth/server`, `AuditAction` já estendido na task 4.
-- Produces: o corpo do `GET`, que a task 6 tipa como `SystemVersion`:
+- Consumes: `extractChangelogSection` (task 2), `isRunStale` (task 3), tables (task 1), `loadAuthUser` of `lib/auth/server`, `AuditAction` already extended in task 4.
+- Produces: the body of `GET`, which task 6 types as `SystemVersion`:
   ```ts
   // GET /api/v1/system/version → { data: SystemVersion }
   interface SystemVersion {
@@ -990,11 +990,11 @@ EOF
     run?: { id: string; status: RunStatus | "unknown"; last_step: RunStep | null } | null;
   }
   ```
-  Consumido pelo hook da task 6.
+Consumed by the task 6 hook.
 
-**Decisão de contrato:** o `GET` responde 200 para **qualquer** usuário autenticado, mas só entrega `current_version` e `is_owner: false` para quem não é dono. Assim o rodapé da sidebar mostra a versão para todo mundo (informação inofensiva e útil no suporte) sem vazar estado operacional nem oferecer ação a quem não pode agir.
+**Contract decision:** `GET` responds 200 to **any** authenticated user, but only delivers `current_version` and `is_owner: false` to non-owners. This way, the sidebar footer shows the version to everyone (harmless and useful information in the support) without leaking operational status or offering action to those who cannot act.
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 Crie `app/api/v1/system/version/route.test.ts`:
 
@@ -1129,10 +1129,10 @@ describe("POST /api/v1/system/update", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `pnpm vitest run app/api/v1/system/version/route.test.ts`
-Expected: FAIL — módulos não existem.
+Expected: FAIL — modules do not exist.
 
 - [ ] **Step 3: Implementar `GET /api/v1/system/version`**
 
@@ -1295,12 +1295,12 @@ export async function POST(req: NextRequest): Promise<Response> {
 }
 ```
 
-- [ ] **Step 5: Rodar e ver passar**
+- [ ] **Step 5: Run and watch**
 
 Run: `pnpm vitest run app/api/v1/system/version/route.test.ts`
-Expected: PASS — 9 casos verdes.
+Expected: PASS — 9 green cases.
 
-- [ ] **Step 6: Typecheck e lint**
+- [ ] **Step 6: Typecheck and lint**
 
 Run: `pnpm typecheck`, depois `pnpm lint`
 Expected: zerados.
@@ -1328,12 +1328,12 @@ EOF
 
 ---
 
-### Task 6: Rodapé da sidebar
+### Task 6: Sidebar footer
 
 **Files:**
 - Create: `hooks/system/useSystemVersion.ts`
 - Create: `components/shell/VersionFooter.tsx`
-- Modify: `components/shell/Sidebar.tsx:121-135` (o bloco `<div className="border-t p-2">` do botão Recolher)
+- Modify: `components/shell/Sidebar.tsx:121-135` (the `<div className="border-t p-2">` block of the Collapse button)
 
 **Interfaces:**
 - Consumes: `GET /api/v1/system/version` (task 5).
@@ -1347,7 +1347,7 @@ EOF
   export function VersionFooter({ collapsed }: { collapsed: boolean }): JSX.Element;
   ```
 
-**Padrão a seguir:** copie a forma de `hooks/channels/useChannelSessions.ts` (TanStack Query + `apiClient`) e de `components/connections/ConnectionHealthDot.tsx`.
+**Pattern to follow:** copy the form of `hooks/channels/useChannelSessions.ts` (TanStack Query + `apiClient`) and `components/connections/ConnectionHealthDot.tsx`.
 
 - [ ] **Step 1: Criar o hook**
 
@@ -1388,9 +1388,9 @@ export function useSystemVersion(opts?: { refetchInterval?: number }) {
 }
 ```
 
-> Confira em `lib/api/client.ts` se `apiClient.get` devolve `{data}` ou já desembrulha — `useChannelSessions` retorna `res.data`; siga o mesmo comportamento observado, não este plano.
+> Check `lib/api/client.ts` if `apiClient.get` returns `{data}` or has already unwrapped — `useChannelSessions` returns `res.data`; follow the same observed behavior, not this plan.
 
-- [ ] **Step 2: Criar o rodapé**
+- [ ] **Step 2: Create the footer**
 
 Crie `components/shell/VersionFooter.tsx`:
 
@@ -1450,11 +1450,11 @@ export function VersionFooter({ collapsed }: { collapsed: boolean }) {
 }
 ```
 
-Confirme que `ArrowCircleUp` existe em `lib/ui/icons`; se não, acrescente o re-export seguindo o padrão dos ícones vizinhos (Phosphor).
+Confirm that `ArrowCircleUp` exists in `lib/ui/icons`; if not, add the re-export following the pattern of neighboring icons (Phosphor).
 
-- [ ] **Step 3: Montar no Sidebar**
+- [ ] **Step 3: Mount to Sidebar**
 
-Em `components/shell/Sidebar.tsx`, importe o componente e insira **acima** do botão "Recolher", dentro do `<div className="border-t p-2">`:
+In `components/shell/Sidebar.tsx`, import the component and insert **above** the "Collapse" button, inside `<div className="border-t p-2">`:
 
 ```tsx
       <div className="border-t p-2">
@@ -1464,20 +1464,20 @@ Em `components/shell/Sidebar.tsx`, importe o componente e insira **acima** do bo
           onClick={() => startTransition(() => toggleSidebar(collapsed))}
 ```
 
-- [ ] **Step 4: Provar na tela**
+- [ ] **Step 4: Test on screen**
 
-Suba o app (`pnpm dev` ou o ambiente que você já usa), entre com uma conta que seja dono do servidor e confirme:
-1. sem versão nova → texto cinza `versão 1.0.0` no rodapé;
-2. simule versão nova com um heartbeat assinado:
+Upload the app (`pnpm dev` or the environment you already use), log in with an account that owns the server and confirm:
+1. no new version → gray text `versão 1.0.0` in the footer;
+2. simulate new version with a signed heartbeat:
    ```bash
    curl -sS -X POST http://localhost:3000/api/v1/system/agent \
      -H "Authorization: Bearer $INTERNAL_SECRET" -H 'content-type: application/json' \
      -d '{"kind":"heartbeat","current_version":"1.0.0","current_sha":"abc1234","off_release":false,"latest_version":"1.1.0","changelog":"## [1.1.0] — 2026-08-02\n\n### Adicionado\n\n- botão de atualizar pela tela.\n"}'
    ```
-3. recarregue e confirme o item com ponto pulsando;
-4. recolha a sidebar e confirme que o ponto e o ícone continuam visíveis.
+3. reload and confirm the item with a pulsing point;
+4. Collapse the sidebar and confirm that the dot and icon are still visible.
 
-Tire screenshot dos estados e guarde em `.superpowers/evidence/`.
+Take a screenshot of the status and save it to `.superpowers/evidence/`.
 
 - [ ] **Step 5: Typecheck, lint e commit**
 
@@ -1501,7 +1501,7 @@ EOF
 
 ---
 
-### Task 7: Tela de atualização
+### Task 7: Update screen
 
 **Files:**
 - Create: `app/app/settings/atualizacao/page.tsx`
@@ -1509,11 +1509,11 @@ EOF
 
 **Interfaces:**
 - Consumes: `useSystemVersion` (task 6), `POST /api/v1/system/update` (task 5).
-- Produces: rota `/app/settings/atualizacao`, alvo do link do rodapé.
+- Produces: route `/app/settings/atualizacao`, footer link target.
 
-**Os quatro estados** (spec §5.2): em dia · tem novidade · atualizando · sem agente.
+**The four states** (spec §5.2): up to date · new · updating · no agent.
 
-- [ ] **Step 1: Página com a guarda**
+- [ ] **Step 1: Page with guard**
 
 Crie `app/app/settings/atualizacao/page.tsx`:
 
@@ -1537,7 +1537,7 @@ export default async function Page() {
 }
 ```
 
-- [ ] **Step 2: O painel com os quatro estados**
+- [ ] **Step 2: The panel with the four states**
 
 Crie `app/app/settings/atualizacao/_components/UpdatePanel.tsx`:
 
@@ -1729,18 +1729,18 @@ function Comando() {
 }
 ```
 
-Ajuste imports de `Button` e classes de cor (`text-error`, `border-warning`) para os tokens reais do design system deste repo — confira num componente vizinho, por exemplo em `app/app/settings/security/`.
+Adjust imports of `Button` and color classes (`text-error`, `border-warning`) for the actual design system tokens of this repo — check in a neighboring component, for example in `app/app/settings/security/`.
 
-- [ ] **Step 3: Provar os quatro estados pela tela**
+- [ ] **Step 3: Test the four states on the screen**
 
-Com o app rodando e logado como dono, exercite cada estado via `curl` no endpoint do agente (mesmo comando do Step 4 da task 6) e via SQL direto quando necessário:
+With the app running and logged in as owner, exercise each state via `curl` on the agent endpoint (same command as in Step 4 of task 6) and via direct SQL when necessary:
 
-1. **em dia:** heartbeat com `current_version == latest_version` → "Você está na versão X".
-2. **tem novidade:** heartbeat com `latest_version` maior e changelog com bloco de atenção → o bloco aparece **acima** do botão.
-3. **atualizando:** clique em "Atualizar agora", depois `POST` com `kind: "run_progress", step: "banco"` → os dois primeiros passos marcados.
-4. **sem agente:** `update public.system_version set agent_last_seen_at = now() - interval '2 days';` → tela com o comando e o botão de copiar.
+1. **up to date:** heartbeat with `current_version == latest_version` → "You are on version X".
+2. **news:** heartbeat with larger `latest_version` and changelog with attention block → the block appears **above** the button.
+3. **updating:** click "Update now", then `POST` with `kind: "run_progress", step: "banco"` → the first two steps marked.
+4. **without agent:** `update public.system_version set agent_last_seen_at = now() - interval '2 days';` → screen with the command and copy button.
 
-Screenshot de cada um em `.superpowers/evidence/`.
+Screenshot of each one at `.superpowers/evidence/`.
 
 - [ ] **Step 4: Typecheck, lint e commit**
 
@@ -1766,13 +1766,13 @@ EOF
 
 ---
 
-### Task 8: O agente do host e o `update.sh` por tag
+### Task 8: The host agent and `update.sh` per tag
 
 **Files:**
 - Create: `hostgator-setup-kit/agent.sh`
 - Modify: `hostgator-setup-kit/update.sh` (`--to`, checkout de tag, imagem versionada, rollback)
-- Modify: `hostgator-setup-kit/_common.sh` (nova função `setup_update_agent_cron`)
-- Modify: `hostgator-setup-kit/install.sh` (chamar a nova função)
+- Modify: `hostgator-setup-kit/_common.sh` (new function `setup_update_agent_cron`)
+- Modify: `hostgator-setup-kit/install.sh` (call the new function)
 
 **Interfaces:**
 - Consumes: `POST /api/v1/system/agent` (task 4).
@@ -1880,26 +1880,26 @@ done
 
 - [ ] **Step 2: Provar o `agent.sh` contra o app local, sem tocar no host**
 
-Com o app rodando local e o `.env` carregado:
+With the app running locally and `.env` loaded:
 
-Run: `bash hostgator-setup-kit/agent.sh` (com `update_requested=false` no banco)
-Expected: sai em silêncio, código 0, e `system_version.agent_last_seen_at` atualiza. Confirme com:
+Run: `bash hostgator-setup-kit/agent.sh` (with `update_requested=false` on the bench)
+Expected: exits silently, code 0, and `system_version.agent_last_seen_at` updates. Confirm with:
 ```sql
 select current_version, latest_version, agent_last_seen_at from public.system_version;
 ```
-Se `agent_last_seen_at` não mudou, o heartbeat não chegou — investigue o `curl` antes de seguir.
+If `agent_last_seen_at` hasn't changed, the heartbeat hasn't arrived — investigate `curl` before moving on.
 
-- [ ] **Step 3: Ensinar o `update.sh` a receber `--to`**
+- [ ] **Step 3: Teach `update.sh` to receive `--to`**
 
-Em `hostgator-setup-kit/update.sh`:
+At `hostgator-setup-kit/update.sh`:
 
-1. No laço de flags (linhas 14-19), acrescente:
+1. In the flags loop (lines 14-19), add:
 ```bash
     --to) shift; TARGET_TAG="$1" ;;
 ```
-   e declare `TARGET_TAG=""` junto de `FORCE`/`SKIP_BACKUP`.
+and declare `TARGET_TAG=""` next to `FORCE`/`SKIP_BACKUP`.
 
-2. Substitua o bloco 1 ("Tem atualização mesmo?") para comparar contra a tag:
+2. Replace block 1 ("Is there an update?") to compare against the tag:
 ```bash
 step "Procurando atualizações"
 git fetch --tags --quiet origin 2>/dev/null || c_ylw "⚠ não consegui falar com o GitHub — sigo com o código que já está aqui."
@@ -1913,7 +1913,7 @@ fi
 c_ylw "Vou atualizar para a versão $TARGET_TAG com segurança."
 ```
 
-3. No bloco 3, troque `git pull --ff-only` por checkout da tag:
+3. In block 3, replace `git pull --ff-only` with tag checkout:
 ```bash
 step "Baixando o código novo"
 if ! git checkout --quiet "$TARGET_TAG" 2>&1; then
@@ -1922,7 +1922,7 @@ if ! git checkout --quiet "$TARGET_TAG" 2>&1; then
 fi
 ```
 
-4. No bloco 5, use a imagem versionada:
+4. In block 5, use the versioned image:
 ```bash
 step "Baixando a versão nova do app e reiniciando"
 export APP_IMAGE="ghcr.io/melgarafael/deskcommcrm:${TARGET_TAG#v}"
@@ -1930,14 +1930,14 @@ docker compose -f "$COMPOSE" pull
 docker compose -f "$COMPOSE" up -d
 ```
 
-5. Depois de cada um dos três passos, informe o agente quando ele estiver dirigindo:
+5. After each of the three steps, inform the agent when he is driving:
 ```bash
 [ -n "${DESKCOMM_AGENT_REPORT:-}" ] && eval "${DESKCOMM_AGENT_REPORT_CMD}" backup   # após o backup
 [ -n "${DESKCOMM_AGENT_REPORT:-}" ] && eval "${DESKCOMM_AGENT_REPORT_CMD}" codigo   # após o checkout
 [ -n "${DESKCOMM_AGENT_REPORT:-}" ] && eval "${DESKCOMM_AGENT_REPORT_CMD}" banco    # após o baseline
 ```
 
-6. No bloco 6, faça o script **sair com código diferente de zero** quando o app não voltar saudável — é o que dispara o rollback no agente:
+6. In block 6, make the script **exit with non-zero code** when the app does not return healthy — this is what triggers the rollback in the agent:
 ```bash
 if [ -n "$ok" ]; then
   c_grn "✓ Atualização concluída — app no ar e saudável."
@@ -1948,9 +1948,9 @@ else
 fi
 ```
 
-- [ ] **Step 4: Instalar o cron do agente**
+- [ ] **Step 4: Install agent cron**
 
-Em `hostgator-setup-kit/_common.sh`, acrescente logo após `setup_event_log_drain_cron()`:
+In `hostgator-setup-kit/_common.sh`, add right after `setup_event_log_drain_cron()`:
 
 ```bash
 setup_update_agent_cron() {
@@ -1966,18 +1966,18 @@ setup_update_agent_cron() {
 }
 ```
 
-Chame-a em **dois** lugares, ao lado de `setup_event_log_drain_cron`:
-- `hostgator-setup-kit/install.sh` (no passo das automações);
-- `hostgator-setup-kit/update.sh` (bloco 7) — é isso que faz o botão passar a existir para quem já tem o CRM instalado.
+Call it in **two** places, next to `setup_event_log_drain_cron`:
+- `hostgator-setup-kit/install.sh` (in the automation step);
+- `hostgator-setup-kit/update.sh` (block 7) — this is what makes the button exist for those who already have the CRM installed.
 
-Torne o script executável: `chmod +x hostgator-setup-kit/agent.sh`.
+Make the script executable: `chmod +x hostgator-setup-kit/agent.sh`.
 
 - [ ] **Step 5: Provar o ciclo completo local**
 
-1. Clique em "Atualizar agora" na tela.
-2. Rode `bash hostgator-setup-kit/agent.sh` à mão (simulando o cron).
-3. Confirme na tela: passos avançando e, no fim, "Você está na versão X".
-4. Confirme que a segunda execução imediata do `agent.sh` não dispara nada (o pedido foi limpo).
+1. Click "Update Now" on the screen.
+2. Run `bash hostgator-setup-kit/agent.sh` by hand (simulating cron).
+3. Confirm on the screen: steps advancing and, at the end, "You are on version X".
+4. Confirm that the second immediate execution of `agent.sh` does not trigger anything (the request has been cleared).
 
 - [ ] **Step 6: Commit**
 
@@ -2001,20 +2001,20 @@ EOF
 
 ---
 
-### Task 9: Prova pela tela e documentação
+### Task 9: Screen test and documentation
 
 **Files:**
 - Create: `tests/e2e/system-update.spec.ts`
-- Modify: `CHANGELOG.md` (seção `[Não lançado]`)
-- Modify: `hostgator-setup-kit/CLAUDE.md` (seção "Depois de instalado")
-- Modify: `docs/architecture/` (mapa vivo — a peça e suas arestas)
+- Modify: `CHANGELOG.md` (section `[Não lançado]`)
+- Modify: `hostgator-setup-kit/CLAUDE.md` ("After installed" section)
+- Modify: `docs/architecture/` (live map — the part and its edges)
 
 **Interfaces:**
 - Consumes: tudo das tasks anteriores.
 
-- [ ] **Step 1: Escrever o E2E**
+- [ ] **Step 1: Write the E2E**
 
-Crie `tests/e2e/system-update.spec.ts`. **Copie as funções `login(page, email)` e `loginWithTotp(page, email, secret)` e a leitura de `.e2e-creds.json` de `tests/e2e/rbac-roles.spec.ts`** (linhas 26-60) — o dono do servidor é o usuário `admin` do seed, que tem MFA, então ele entra por `loginWithTotp` com `creds.admin_totp.secret`; o usuário `agent` entra por `login`. As credenciais vêm de `scripts/seed-e2e-credentials.ts`; o spec deve pular sozinho (`test.skip`) se o arquivo estiver ausente, como os vizinhos fazem.
+Create `tests/e2e/system-update.spec.ts`. **Copy the functions `login(page, email)` and `loginWithTotp(page, email, secret)` and the reading of `.e2e-creds.json` from `tests/e2e/rbac-roles.spec.ts`** (lines 26-60) — the owner of the server is the seed user `admin`, who has MFA, so he enters through `loginWithTotp` with `creds.admin_totp.secret`; user `agent` enters as `login`. Credentials come from `scripts/seed-e2e-credentials.ts`; the spec should skip itself (`test.skip`) if the file is missing, like neighbors do.
 
 ```ts
 import { expect, test } from "@playwright/test";
@@ -2083,16 +2083,16 @@ test("quem não é dono do servidor não vê o botão", async ({ page }) => {
 });
 ```
 
-Nota sobre o segundo caso: `INTERNAL_SECRET` precisa estar no ambiente do Playwright. Se `SECRET` vier vazio, o `heartbeat` responde 401 e o teste falha por motivo errado — comece o arquivo com `test.skip(!SECRET, "INTERNAL_SECRET ausente")` para que a ausência de env apareça como skip explícito, nunca como falha enganosa.
+Note about the second case: `INTERNAL_SECRET` must be in the Playwright environment. If `SECRET` comes up empty, `heartbeat` responds 401 and the test fails for the wrong reason — start the file with `test.skip(!SECRET, "INTERNAL_SECRET ausente")` so that the absence of env appears as an explicit skip, never as a misleading failure.
 
-- [ ] **Step 2: Rodar o E2E**
+- [ ] **Step 2: Run E2E**
 
 Run: `pnpm test:e2e tests/e2e/system-update.spec.ts`
-Expected: PASS nos dois casos. Guarde trace/screenshot em `.superpowers/evidence/`.
+Expected: PASS in both cases. Save trace/screenshot to `.superpowers/evidence/`.
 
 - [ ] **Step 3: Documentar**
 
-1. `CHANGELOG.md`, sob `## [Não lançado]`:
+1. `CHANGELOG.md`, under `## [Não lançado]`:
 ```markdown
 ### Adicionado
 
@@ -2106,17 +2106,17 @@ Quem já tem o CRM instalado precisa rodar `bash hostgator-setup-kit/update.sh` 
 terminal para ativar o botão. A partir daí, nunca mais.
 ```
 
-2. `hostgator-setup-kit/CLAUDE.md`, na seção "Depois de instalado": diga que atualizar agora é
-   pelo próprio CRM (menu → rodapé → *Nova versão*), que o `update.sh` continua existindo para
-   o caso de o agente estar fora do ar, e que o alvo agora é a última tag publicada.
+2. `hostgator-setup-kit/CLAUDE.md`, in the "After installed" section: say that updating is now
+by the CRM itself (menu → footer → *New version*), that `update.sh` continues to exist for
+in case the agent is down, and the target is now the last published tag.
 
-3. `docs/architecture/`: acrescente a peça **atualização self-service** com no mínimo duas
+3. `docs/architecture/`: add the **self-service update** part with at least two
    arestas — `agent.sh (host)` → `/api/v1/system/agent` → `system_update_runs`, e
-   `system_version` → rodapé da sidebar. Siga o formato do arquivo de mapa existente.
+`system_version` → sidebar footer. Follow the existing map file format.
 
-- [ ] **Step 4: Verificação final**
+- [ ] **Step 4: Final check**
 
-Rode, **um comando por vez**, lendo a saída de cada um (nada de `| tail` num encadeamento — o exit code viraria o do `tail`):
+Run, **one command at a time**, reading the output of each one (no `| tail` in a thread — the exit code would become that of `tail`):
 
 ```
 pnpm typecheck
@@ -2124,7 +2124,7 @@ pnpm lint
 pnpm test:unit
 pnpm test:db
 ```
-Expected: todos verdes.
+Expected: all green.
 
 - [ ] **Step 5: Commit**
 
@@ -2145,18 +2145,18 @@ EOF
 
 ---
 
-## Prova final na VPS (fora do plano de código, obrigatória antes de declarar pronto)
+## Final test on VPS (outside the code plan, mandatory before declaring ready)
 
-O E2E prova a tela; ele **não** prova o host. Antes de considerar a feature entregue:
+The E2E proves the screen; it **doesn't** prove the host. Before considering the delivered feature:
 
-1. Publicar uma tag de teste e deixar a imagem correspondente no GHCR.
-2. Na VPS (`ssh -p 22022 root@203.0.113.10`), rodar `bash hostgator-setup-kit/update.sh` uma vez
-   pelo terminal — é o bootstrap que instala o agente.
-3. Confirmar `crontab -l` com a linha do `agent.sh`.
-4. Publicar a tag seguinte e esperar (ou forçar) um ciclo do agente.
-5. Clicar em "Atualizar agora" **pela tela**, cronometrar o tempo fora do ar e confirmar que a
-   página volta sozinha em "Você está na versão X".
-6. Provar o caminho ruim: publicar uma imagem que não sobe, clicar, e confirmar que o sistema
-   volta para a versão anterior e a tela explica o que aconteceu.
+1. Publish a test tag and leave the corresponding image in GHCR.
+2. On VPS (`ssh -p 22022 root@203.0.113.10`), run `bash hostgator-setup-kit/update.sh` once
+via the terminal — bootstrap installs the agent.
+3. Confirm `crontab -l` with the `agent.sh` line.
+4. Publish the next tag and wait (or force) an agent cycle.
+5. Click on "Update now" **on the screen**, time the offline time and confirm that the
+page returns alone to "You are on version X".
+6. Try the bad way: publish an image that doesn't upload, click, and confirm that the system
+Go back to the previous version and the screen explains what happened.
 
-Sem o passo 6, a feature não tem rede de proteção provada — só declarada.
+Without step 6, the feature has no proven safety net — only declared.

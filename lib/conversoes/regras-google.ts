@@ -1,10 +1,5 @@
-/** As regras de conversão do Google Ads por ETAPA do funil (migration 0436). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/**
- * As categorias que o Google Ads aceita numa ação de conversão
- * (`ConversionActionCategory`). O rótulo é o que a pessoa lê;
- */
 export const CATEGORIAS_DE_CONVERSAO = [
   { valor: "DEFAULT", rotulo: "Default" },
   { valor: "CONTACT", rotulo: "Contact (conversation, call, email)" },
@@ -36,7 +31,6 @@ export const VALORES_DE_CATEGORIA = CATEGORIAS_DE_CONVERSAO.map((c) => c.valor) 
   ...CategoriaDeConversao[],
 ];
 
-/** Por onde o negócio entrou. "whatsapp" = tem conversa vinculada. */
 export const CANAIS_DE_ENTRADA = [
   { valor: "todos", rotulo: "All channels" },
   { valor: "whatsapp", rotulo: "WhatsApp only" },
@@ -45,25 +39,21 @@ export const CANAIS_DE_ENTRADA = [
 
 export type CanalDeEntrada = (typeof CANAIS_DE_ENTRADA)[number]["valor"];
 
-/** O que fazer com o negócio ganho que não tem valor (coluna `google_purchase_value_mode`). */
 export const MODOS_DE_VALOR_DA_VENDA = ["obrigatorio", "quando_houver", "nunca"] as const;
 export type ModoDeValorDaVenda = (typeof MODOS_DE_VALOR_DA_VENDA)[number];
 
-/** O evento de etapa legado da 0402 — mantém o nome para não reenviar o que já foi. */
 export const EVENTO_DE_QUALIFICACAO_LEGADO = "QualifiedLead";
 
-const PADRAO_DO_EVENTO_DE_ETAPA = /^Etapa:[0-9a-f-]{36}$/;
+const DEFAULT_OF_EVENT_OF_STAGE = /^Etapa:[0-9a-f-]{36}$/;
 
-/** A chave do livro-razão para uma regra NOVA de etapa. */
 export function eventoDaEtapa(stageId: string): `Etapa:${string}` {
   return `Etapa:${stageId}`;
 }
 
-/** É um evento que o consumidor de etapa atende (legado ou novo)? */
-export function ehEventoDeEtapa(nome: unknown): nome is string {
+export function ehEventoDeEtapa(name: unknown): name is string {
   return (
-    typeof nome === "string" &&
-    (nome === EVENTO_DE_QUALIFICACAO_LEGADO || PADRAO_DO_EVENTO_DE_ETAPA.test(nome))
+    typeof name === "string" &&
+    (name === EVENTO_DE_QUALIFICACAO_LEGADO || DEFAULT_OF_EVENT_OF_STAGE.test(name))
   );
 }
 
@@ -80,7 +70,7 @@ export interface RegraDeConversaoGoogle {
   configuredAt: string;
 }
 
-interface LinhaDaRegra {
+interface RowOfRule {
   id: string;
   stage_id: string;
   event_name: string;
@@ -93,10 +83,10 @@ interface LinhaDaRegra {
   configured_at: string;
 }
 
-const COLUNAS =
+const COLUMNS =
   "id, stage_id, event_name, label, google_action_id, category, included_in_conversions, channel, enabled, configured_at";
 
-function paraRegra(l: LinhaDaRegra): RegraDeConversaoGoogle {
+function toRule(l: RowOfRule): RegraDeConversaoGoogle {
   return {
     id: l.id,
     stageId: l.stage_id,
@@ -115,20 +105,18 @@ function paraRegra(l: LinhaDaRegra): RegraDeConversaoGoogle {
   };
 }
 
-/** Todas as regras da organização, para a tela. Lança em falha de leitura. */
 export async function listarRegrasGoogle(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<RegraDeConversaoGoogle[]> {
   const { data, error } = await admin
     .from("google_ads_conversion_rules")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", organizationId);
   if (error) throw new Error("Couldn't read the Google conversion rules.");
-  return ((data ?? []) as LinhaDaRegra[]).map(paraRegra);
+  return ((data ?? []) as RowOfRule[]).map(toRule);
 }
 
-/** A regra da etapa, ou null. Lança em falha de leitura (o consumidor reagenda). */
 export async function lerRegraDaEtapa(
   admin: SupabaseClient,
   organizationId: string,
@@ -136,18 +124,14 @@ export async function lerRegraDaEtapa(
 ): Promise<RegraDeConversaoGoogle | null> {
   const { data, error } = await admin
     .from("google_ads_conversion_rules")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", organizationId)
     .eq("stage_id", stageId)
     .maybeSingle();
   if (error) throw new Error("Couldn't read the stage's conversion rule.");
-  return data ? paraRegra(data as LinhaDaRegra) : null;
+  return data ? toRule(data as RowOfRule) : null;
 }
 
-/**
- * O negócio entrou pelo WhatsApp? A resposta é "tem conversa vinculada" — o
- * vínculo que o nascimento do lead grava (`crm_lead_links`, `target_kind = …
- */
 export async function canalDoLead(
   admin: SupabaseClient,
   organizationId: string,
@@ -164,7 +148,6 @@ export async function canalDoLead(
   return (data ?? []).length > 0 ? "whatsapp" : "outros";
 }
 
-/** O canal do negócio atende o filtro da regra? */
-export function canalAtende(regra: CanalDeEntrada, doLead: "whatsapp" | "outros"): boolean {
-  return regra === "todos" || regra === doLead;
+export function canalAtende(rule: CanalDeEntrada, ofLead: "whatsapp" | "outros"): boolean {
+  return rule === "todos" || rule === ofLead;
 }

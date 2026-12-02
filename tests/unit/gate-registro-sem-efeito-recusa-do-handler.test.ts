@@ -4,32 +4,32 @@ import { z } from "zod";
 const auditSpy = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: (e: unknown) => auditSpy(e) }));
 
-const resposta = vi.hoisted(() => ({ atual: {} as unknown }));
+const answer = vi.hoisted(() => ({ atual: {} as unknown }));
 const tool = vi.hoisted(() => ({
   name: "crm_create_lead",
   description: "cria negócio",
-  /** Preenchido abaixo, depois do import de `z` — `vi.hoisted` roda antes dele. */
+
   inputSchema: {} as Record<string, unknown>,
   category: "write" as const,
   requiresRole: "agent" as const,
   requiresScope: "mcp:write" as const,
-  handler: async () => resposta.atual,
+  handler: async () => answer.atual,
 }));
 vi.mock("@/lib/mcp/tools", () => ({
   allTools: [tool],
-  getToolByName: (nome: string) => (nome === tool.name ? tool : undefined),
+  getToolByName: (name: string) => (name === tool.name ? tool : undefined),
 }));
 
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
-const { criarEfeitoDasEscrituras } = await import("@/lib/ai/runtime/efeito-das-escritas");
+const { criarEfeitoDasEscrituras: createEffectOfEscrituras } = await import("@/lib/ai/runtime/efeito-das-escritas");
 
 tool.inputSchema = { pipeline_id: z.string().uuid() };
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const FUNIL = "44444444-4444-4444-8444-444444444444";
+const PIPELINE = "44444444-4444-4444-8444-444444444444";
 
-async function chamarCriarLead() {
-  const efeitos = criarEfeitoDasEscrituras();
+async function callCreateLead() {
+  const effects = createEffectOfEscrituras();
   const tools = pickToolsFromMcp({
     supabase: {} as never,
     ctx: { organizationId: ORG, requestId: "req-1" } as never,
@@ -42,24 +42,24 @@ async function chamarCriarLead() {
     } as never,
     toolIds: ["crm_create_lead"],
     handoffToolEnabled: false,
-    pipelineIds: [FUNIL],
+    pipelineIds: [PIPELINE],
     handoffSignal: { triggered: false },
-    efeitos,
+    efeitos: effects,
   });
-  const montada = tools.crm_create_lead as unknown as {
+  const mounted = tools.crm_create_lead as unknown as {
     execute: (a: unknown) => Promise<unknown>;
   };
-  const devolvido = await montada.execute({ pipeline_id: FUNIL });
-  return { devolvido, efeitos };
+  const returned = await mounted.execute({ pipeline_id: PIPELINE });
+  return { devolvido: returned, efeitos: effects };
 }
 
 beforeEach(() => auditSpy.mockClear());
 
-describe("ponte das tools — recusa do handler não é efeito (#4342)", () => {
-  it("`{ erro: 'sem_destino', mensagem }` vira success:false e o gate lê `falhou`", async () => {
-    resposta.atual = { erro: "sem_destino", mensagem: "nenhum negócio foi criado: a receita não tem funil." };
+describe("tools bridge — handler refusal is not effective (#4342)", () => {
+  it("`{ erro: 'sem_destino', mensagem }` becomes success:false and the gate reads `falhou`", async () => {
+    answer.atual = { erro: "sem_destino", mensagem: "nenhum negócio foi criado: a receita não tem funil." };
 
-    const { devolvido, efeitos } = await chamarCriarLead();
+    const { devolvido: returned, efeitos: effects } = await callCreateLead();
 
     expect(auditSpy).toHaveBeenCalledOnce();
     expect(auditSpy).toHaveBeenCalledWith(
@@ -68,21 +68,21 @@ describe("ponte das tools — recusa do handler não é efeito (#4342)", () => {
         errorMessage: expect.stringContaining("sem_destino"),
       }),
     );
-    // O PREDICADO que o gate consulta. Antes do conserto isto ficava
-    // `produziu_efeito`, e o gate `registro_sem_efeito` liberava a fala.
-    expect(efeitos.desfechoDe("crm_create_lead")).toBe("falhou");
-    expect(efeitos.produziuEfeito("crm_create_lead")).toBe(false);
-    // A recusa continua chegando ao modelo, intacta.
-    expect(devolvido).toMatchObject({ erro: "sem_destino" });
+
+
+    expect(effects.desfechoDe("crm_create_lead")).toBe("falhou");
+    expect(effects.produziuEfeito("crm_create_lead")).toBe(false);
+
+    expect(returned).toMatchObject({ erro: "sem_destino" });
   });
 
-  it("CONTROLE POSITIVO: negócio criado grava success:true e o gate lê `produziu_efeito`", async () => {
-    resposta.atual = { lead: { id: "33333333-3333-4333-8333-333333333333" } };
+  it("POSITIVE CONTROL: created business writes success:true and the gate reads `produziu_efeito`", async () => {
+    answer.atual = { lead: { id: "33333333-3333-4333-8333-333333333333" } };
 
-    const { efeitos } = await chamarCriarLead();
+    const { efeitos: effects } = await callCreateLead();
 
     expect(auditSpy).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
-    expect(efeitos.desfechoDe("crm_create_lead")).toBe("produziu_efeito");
-    expect(efeitos.produziuEfeito("crm_create_lead")).toBe(true);
+    expect(effects.desfechoDe("crm_create_lead")).toBe("produziu_efeito");
+    expect(effects.produziuEfeito("crm_create_lead")).toBe(true);
   });
 });

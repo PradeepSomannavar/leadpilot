@@ -1,32 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const USUARIO = "11111111-1111-4111-8111-111111111111";
+const USER = "11111111-1111-4111-8111-111111111111";
 const ORG = "22222222-2222-4222-8222-222222222222";
 
-let papel = "admin";
+let role = "admin";
 let mfaDevendo = false;
-let usuarioLogado = true;
+let userLogged = true;
 const upserts: Array<{ tabela: string; valores: Record<string, unknown>; opcoes: unknown }> = [];
 const auditorias: Array<Record<string, unknown>> = [];
 
 vi.mock("@/lib/auth/server", () => ({
-  loadAuthUser: async () => (usuarioLogado ? { id: USUARIO, is_platform_admin: false } : null),
-  resolveActiveOrg: async () => ({ orgId: ORG, role: papel, name: "Acme" }),
+  loadAuthUser: async () => (userLogged ? { id: USER, is_platform_admin: false } : null),
+  resolveActiveOrg: async () => ({ orgId: ORG, role: role, name: "Acme" }),
   mfaEmDivida: async () => mfaDevendo,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => false }));
 vi.mock("@/lib/audit", () => ({
-  audit: async (entrada: Record<string, unknown>) => {
-    auditorias.push(entrada);
+  audit: async (entry: Record<string, unknown>) => {
+    auditorias.push(entry);
   },
 }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => ({
-      upsert: async (valores: Record<string, unknown>, opcoes: unknown) => {
-        upserts.push({ tabela, valores, opcoes });
+    from: (table: string) => ({
+      upsert: async (values: Record<string, unknown>, options: unknown) => {
+        upserts.push({ tabela: table, valores: values, opcoes: options });
         return { error: null };
       },
     }),
@@ -35,109 +35,109 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { updateCapturaDeUtm } from "@/app/actions/settings/updateCapturaDeUtm";
 
-const ENTRADA = {
+const ENTRY = {
   whatsapp_e164: "+5511999999999",
   message_template: "Olá! Vim pelo site. [ref:{token}]",
   enabled: true,
 };
 
 beforeEach(() => {
-  papel = "admin";
+  role = "admin";
   mfaDevendo = false;
-  usuarioLogado = true;
+  userLogged = true;
   upserts.length = 0;
   auditorias.length = 0;
 });
 
 describe("updateCapturaDeUtm", () => {
-  it("configura a captura Google com a organização da sessão", async () => {
-    expect(await updateCapturaDeUtm({ ...ENTRADA, plataforma: "google_ads" })).toEqual({
+  it("configure Google capture with session organization", async () => {
+    expect(await updateCapturaDeUtm({ ...ENTRY, plataforma: "google_ads" })).toEqual({
       ok: true,
     });
     expect(upserts[0]?.tabela).toBe("google_ads_landing_pages");
     expect(upserts[0]?.valores.organization_id).toBe(ORG);
   });
 
-  it("grava a configuração e registra quem mudou o número", async () => {
-    const resultado = await updateCapturaDeUtm(ENTRADA);
+  it("records the configuration and records who changed the number", async () => {
+    const result = await updateCapturaDeUtm(ENTRY);
 
-    expect(resultado).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true });
     expect(upserts).toHaveLength(1);
     expect(upserts[0]?.tabela).toBe("meta_ads_landing_pages");
     expect(upserts[0]?.valores.organization_id).toBe(ORG);
     expect(upserts[0]?.valores.whatsapp_e164).toBe("+5511999999999");
-    // `upsert` por organização: esta configuração NASCE nesta tela, não existe
-    // um passo anterior que crie a linha.
+
+
     expect(upserts[0]?.opcoes).toEqual({ onConflict: "organization_id" });
     expect(auditorias[0]?.action).toBe("captura_de_utm.updated");
   });
 
-  it("texto sem o campo do código é recusado ANTES de escrever", async () => {
-    const resultado = await updateCapturaDeUtm({
-      ...ENTRADA,
+  it("text without the code field is rejected BEFORE writing", async () => {
+    const result = await updateCapturaDeUtm({
+      ...ENTRY,
       message_template: "Hi! I came from the site.",
     });
 
-    expect(resultado.ok).toBe(false);
-    expect(resultado.ok === false && resultado.error).toBe("validation_failed");
+    expect(result.ok).toBe(false);
+    expect(result.ok === false && result.error).toBe("validation_failed");
     expect(upserts).toHaveLength(0);
   });
 
-  it("número fora do formato internacional é recusado", async () => {
-    const resultado = await updateCapturaDeUtm({ ...ENTRADA, whatsapp_e164: "11 9999-9999" });
+  it("number not in international format is refused", async () => {
+    const result = await updateCapturaDeUtm({ ...ENTRY, whatsapp_e164: "11 9999-9999" });
 
-    expect(resultado.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(upserts).toHaveLength(0);
   });
 
-  it("celular brasileiro sem código do país é recusado, não vira número dos EUA", async () => {
-    const resultado = await updateCapturaDeUtm({ ...ENTRADA, whatsapp_e164: "11 99999-9999" });
+  it("Brazilian cell phone without country code is refused, does not become a US number", async () => {
+    const result = await updateCapturaDeUtm({ ...ENTRY, whatsapp_e164: "11 99999-9999" });
 
-    expect(resultado.ok).toBe(false);
-    expect(resultado.ok === false && resultado.error).toBe("validation_failed");
+    expect(result.ok).toBe(false);
+    expect(result.ok === false && result.error).toBe("validation_failed");
     expect(upserts).toHaveLength(0);
   });
 
-  it("o `+` automático só começa em doze dígitos", async () => {
-    const resultado = await updateCapturaDeUtm({ ...ENTRADA, whatsapp_e164: "551199999999" });
+  it("automatic `+` only starts at twelve digits", async () => {
+    const result = await updateCapturaDeUtm({ ...ENTRY, whatsapp_e164: "551199999999" });
 
-    expect(resultado).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true });
     expect(upserts[0]?.valores.whatsapp_e164).toBe("+551199999999");
   });
 
-  it("número digitado sem o `+` é normalizado, não recusado", async () => {
-    // Quem copia do WhatsApp cola sem o `+`; recusar isso seria atrito puro,
-    // e a coluna tem formato único (E.164 com `+`, igual a contacts.phone_number).
-    const resultado = await updateCapturaDeUtm({ ...ENTRADA, whatsapp_e164: "5511988887777" });
+  it("number entered without `+` is normalized, not rejected", async () => {
 
-    expect(resultado).toEqual({ ok: true });
+
+    const result = await updateCapturaDeUtm({ ...ENTRY, whatsapp_e164: "5511988887777" });
+
+    expect(result).toEqual({ ok: true });
     expect(upserts[0]?.valores.whatsapp_e164).toBe("+5511988887777");
   });
 
-  it("abaixo de admin não muda o endereço", async () => {
-    papel = "manager";
+  it("below admin does not change the address", async () => {
+    role = "manager";
 
-    const resultado = await updateCapturaDeUtm(ENTRADA);
+    const result = await updateCapturaDeUtm(ENTRY);
 
-    expect(resultado.ok === false && resultado.error).toBe("forbidden_role");
+    expect(result.ok === false && result.error).toBe("forbidden_role");
     expect(upserts).toHaveLength(0);
   });
 
-  it("MFA em dívida não muda o endereço", async () => {
+  it("MFA in debt does not change address", async () => {
     mfaDevendo = true;
 
-    const resultado = await updateCapturaDeUtm(ENTRADA);
+    const result = await updateCapturaDeUtm(ENTRY);
 
-    expect(resultado.ok === false && resultado.error).toBe("mfa_required");
+    expect(result.ok === false && result.error).toBe("mfa_required");
     expect(upserts).toHaveLength(0);
   });
 
-  it("sem sessão, nem chega ao banco", async () => {
-    usuarioLogado = false;
+  it("without a session, it doesn't even reach the bank", async () => {
+    userLogged = false;
 
-    const resultado = await updateCapturaDeUtm(ENTRADA);
+    const result = await updateCapturaDeUtm(ENTRY);
 
-    expect(resultado.ok === false && resultado.error).toBe("unauthenticated");
+    expect(result.ok === false && result.error).toBe("unauthenticated");
     expect(upserts).toHaveLength(0);
   });
 });

@@ -1,4 +1,4 @@
-/** RAG no turno do engine. */
+
 import type pg from 'pg';
 
 import { embedText } from '@/lib/ai/embed';
@@ -12,7 +12,7 @@ export interface KnowledgeHit {
   content: string;
   similarity: number;
   metadata: Record<string, unknown> | null;
-  /** Nome do material de onde o trecho saiu. Ausente no caminho legado. */
+
   source_name?: string | null;
 }
 
@@ -20,32 +20,32 @@ export type SearchKnowledgeResult =
   | { ok: true; results: KnowledgeHit[] }
   | { ok: false; error: { code: string; message: string } };
 
-/** Piso real da similaridade de cosseno — `1 - distância`, com distância em [0,2]. */
-const PISO_SIMILARIDADE = -1;
+
+const FLOOR_SIMILARITY = -1;
 
 export async function searchKnowledge(
   pool: pg.Pool,
   args: {
     organizationId: string;
-    /** Materiais que o agente pode ler. Vazio ⇒ cai no `kbVersionId` legado. */
+
     knowledgeSourceIds?: string[];
-    /** LEGADO: uma versão de índice. Vale quando não há lista de materiais. */
+
     kbVersionId?: string | null;
     query: string;
     topK: number;
     threshold: number;
-    /** Só para telemetria — opcional, os chamadores de hoje seguem válidos. */
+
     jobId?: string | null;
-    /** Só para telemetria: QUAL assistente perguntou. */
+
     agentId?: string | null;
   },
   deps?: { embed?: typeof embedText; log?: Logger },
 ): Promise<SearchKnowledgeResult> {
   const embed = deps?.embed ?? embedText;
-  const fontes = args.knowledgeSourceIds ?? [];
-  const usaFontes = fontes.length > 0;
+  const sources = args.knowledgeSourceIds ?? [];
+  const usesSources = sources.length > 0;
 
-  if (!usaFontes && !args.kbVersionId) {
+  if (!usesSources && !args.kbVersionId) {
     return {
       ok: false,
       error: {
@@ -63,31 +63,31 @@ export async function searchKnowledge(
     });
     const vec = `[${embedding.join(',')}]`;
 
-    // Pedimos ao banco SEM limiar (piso da similaridade) e cortamos aqui.
-    const { rows } = usaFontes
+
+    const { rows } = usesSources
       ? await pool.query<KnowledgeHit>(
           `select chunk_id, knowledge_source_id, source_name, content, similarity, metadata
            from fn_buscar_trechos_das_fontes($1, $2::uuid[], $3::vector, $4, $5, $6)`,
-          [args.organizationId, fontes, vec, args.topK, PISO_SIMILARIDADE, model],
+          [args.organizationId, sources, vec, args.topK, FLOOR_SIMILARITY, model],
         )
       : model === MODELO_DE_EMBEDDING_DO_GOOGLE
-        ? // O legado (`retrieve_top_k_chunks`) não filtra por modelo, e toda versão
-        // legada foi calculada com a OpenAI:
+        ?
+
           { rows: [] as KnowledgeHit[] }
         : await pool.query<KnowledgeHit>(
           `select chunk_id, knowledge_source_id, content, similarity, metadata
            from retrieve_top_k_chunks($1, $2, $3::vector, $4, $5)`,
-          [args.organizationId, args.kbVersionId, vec, args.topK, PISO_SIMILARIDADE],
+          [args.organizationId, args.kbVersionId, vec, args.topK, FLOOR_SIMILARITY],
         );
 
     const results = rows.filter((r) => r.similarity >= args.threshold);
-    // Sem depender da ordem das linhas. O `filter` descarta o NaN que o pgvector
-    // devolve para chunk de embedding zerado — ele contaminaria o `Math.max` e …
-    const maiorScore = Math.max(...rows.map((r) => r.similarity).filter(Number.isFinite));
-    const topScore = Number.isFinite(maiorScore) ? maiorScore : null;
 
-    // Fire-and-forget: perder telemetria é infinitamente melhor que perder a
-    // resposta ao cliente.
+
+    const largestScore = Math.max(...rows.map((r) => r.similarity).filter(Number.isFinite));
+    const topScore = Number.isFinite(largestScore) ? largestScore : null;
+
+
+
     try {
       await pool.query(
         `insert into knowledge_searches
@@ -101,13 +101,13 @@ export async function searchKnowledge(
           results.length,
           topScore,
           args.threshold,
-          fontes,
+          sources,
           args.agentId ?? null,
         ],
       );
     } catch (err) {
-      // Engolido de propósito — o `catch` externo transformaria isto em
-      // `knowledge_unavailable` e o modelo diria ao cliente que a base caiu, por …
+
+
       deps?.log?.warn('busca de conhecimento não registrada', {
         error: (err instanceof Error ? err.message : String(err)).slice(0, 120),
       });
@@ -115,10 +115,10 @@ export async function searchKnowledge(
 
     return { ok: true, results };
   } catch (err) {
-    // Falta de chave é ESTADO do tenant e merece uma frase própria: "a base caiu"
-    // manda o operador procurar um incidente que não existe.
-    const detalhe = err instanceof Error ? err.message : String(err);
-    if (detalhe.includes('embedding_sem_chave') || /SemChaveDeEmbedding/.test(detalhe)) {
+
+
+    const detail = err instanceof Error ? err.message : String(err);
+    if (detail.includes('embedding_sem_chave') || /SemChaveDeEmbedding/.test(detail)) {
       return {
         ok: false,
         error: {
@@ -139,7 +139,7 @@ export async function searchKnowledge(
   }
 }
 
-/** Shape que a UI do inbox já renderiza (CitationsPanel — lib/ai/citations/types). */
+
 export function citationsFromHits(hits: KnowledgeHit[]): Citation[] {
   return hits.map((h) => ({
     chunk_id: h.chunk_id,

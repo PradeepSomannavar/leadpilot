@@ -1,5 +1,4 @@
 "use client";
-/** MergeDialog — juntar contatos duplicados, pela tela. */
 import { useState } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
@@ -37,7 +36,7 @@ interface Props {
   onOpenChange: (v: boolean) => void;
 }
 
-const ROTULO_DO_MOTIVO: Record<MotivoDeDuplicidade, string> = {
+const LABEL_OF_REASON: Record<MotivoDeDuplicidade, string> = {
   telefone: "same phone number",
   email: "same email",
   telefone_em_conflito: "phone number WhatsApp left in conflict",
@@ -46,35 +45,35 @@ const ROTULO_DO_MOTIVO: Record<MotivoDeDuplicidade, string> = {
   nome_parecido: "similar name",
 };
 
-function GrupoDeDuplicados({
-  grupo,
-  onFundido,
+function GroupOfDuplicates({
+  grupo: group,
+  onFundido: onMerged,
 }: {
   grupo: GrupoDuplicado;
   onFundido: () => void;
 }) {
   const t = useT();
   const merge = useMergeContacts();
-  const [principal, setPrincipal] = useState(grupo.principal_sugerido);
-  const [confirmando, setConfirmando] = useState(false);
+  const [primary, setPrimary] = useState(group.principal_sugerido);
+  const [confirming, setConfirming] = useState(false);
 
-  const secundarios = grupo.contatos.map((c) => c.id).filter((id) => id !== principal);
-  const contatoPrincipal = grupo.contatos.find((c) => c.id === principal);
-  const nomeDeQuemFica = contatoPrincipal ? rotuloDoContato(contatoPrincipal, t) : "";
-  const nomesAbsorvidos = grupo.contatos
-    .filter((c) => c.id !== principal)
+  const secondaryItems = group.contatos.map((c) => c.id).filter((id) => id !== primary);
+  const contactPrimary = group.contatos.find((c) => c.id === primary);
+  const nameOfWhoStays = contactPrimary ? rotuloDoContato(contactPrimary, t) : "";
+  const namesAbsorbedItems = group.contatos
+    .filter((c) => c.id !== primary)
     .map((c) => rotuloDoContato(c, t))
     .join(", ");
 
-  async function juntar() {
-    setConfirmando(false);
+  async function mergeLocal() {
+    setConfirming(false);
     try {
       const res = await merge.mutateAsync({
-        primary_contact_id: principal,
-        secondary_contact_ids: secundarios,
+        primary_contact_id: primary,
+        secondary_contact_ids: secondaryItems,
       });
       avisarResultadoDaJuncao(res.data, t);
-      onFundido();
+      onMerged();
     } catch {
       /* showApiError já falou no toast */
     }
@@ -83,23 +82,23 @@ function GrupoDeDuplicados({
   return (
     <div className="rounded-lg border border-border bg-surface p-3">
       <p className="mb-2 text-xs text-muted-foreground">
-        {t("Grouped by")}: {grupo.motivos.map((m) => t(ROTULO_DO_MOTIVO[m])).join(", ")}
+        {t("Grouped by")}: {group.motivos.map((m) => t(LABEL_OF_REASON[m])).join(", ")}
       </p>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {grupo.contatos.map((c) => (
+        {group.contatos.map((c) => (
           <label
             key={c.id}
             className={`flex cursor-pointer items-start gap-2 rounded-md border p-3 text-sm ${
-              c.id === principal ? "border-primary bg-primary/5" : "border-border bg-card"
+              c.id === primary ? "border-primary bg-primary/5" : "border-border bg-card"
             }`}
           >
             <input
               type="radio"
-              name={`principal-${grupo.chave}`}
+              name={`principal-${group.chave}`}
               className="mt-1"
-              checked={c.id === principal}
-              onChange={() => setPrincipal(c.id)}
+              checked={c.id === primary}
+              onChange={() => setPrimary(c.id)}
               aria-label={t("Keep this record")}
             />
             <span className="min-w-0">
@@ -108,7 +107,7 @@ function GrupoDeDuplicados({
               <span className="block truncate text-muted-foreground">
                 {c.phone_number ? phoneForDisplay(c.phone_number) : "—"}
               </span>
-              {c.id === principal ? (
+              {c.id === primary ? (
                 <span className="mt-1 block text-xs font-medium text-primary">
                   {t("This one stays")}
                 </span>
@@ -130,33 +129,29 @@ function GrupoDeDuplicados({
         </p>
         <Button
           size="sm"
-          onClick={() => setConfirmando(true)}
-          disabled={merge.isPending || secundarios.length === 0}
+          onClick={() => setConfirming(true)}
+          disabled={merge.isPending || secondaryItems.length === 0}
         >
           {merge.isPending ? t("Merging…") : t("Merge")}
         </Button>
       </div>
 
       <ConfirmarJuncao
-        aberto={confirmando}
-        onAbertoChange={setConfirmando}
-        nomeDeQuemFica={nomeDeQuemFica}
-        nomesAbsorvidos={nomesAbsorvidos}
+        aberto={confirming}
+        onAbertoChange={setConfirming}
+        nomeDeQuemFica={nameOfWhoStays}
+        nomesAbsorvidos={namesAbsorbedItems}
         pendente={merge.isPending}
-        onConfirmar={() => void juntar()}
+        onConfirmar={() => void mergeLocal()}
       />
     </div>
   );
 }
 
-/**
- * Um par de nome parecido: a comparação lado a lado, e, para gestor, as duas
- * saídas — juntar (mesma confirmação nomeada do grupo forte) ou dizer que não …
- */
-function GrupoParecido({
-  grupo,
-  onFundido,
-  podeJuntar,
+function GroupSimilar({
+  grupo: groupLocal,
+  onFundido: onMergedLocal,
+  podeJuntar: canMerge,
 }: {
   grupo: GrupoDuplicado;
   onFundido: () => void;
@@ -164,36 +159,36 @@ function GrupoParecido({
 }) {
   const t = useT();
   const merge = useMergeContacts();
-  const dispensar = useDispensarParecido();
-  const [principal, setPrincipal] = useState(grupo.principal_sugerido);
-  const [confirmando, setConfirmando] = useState(false);
+  const dismiss = useDispensarParecido();
+  const [primaryLocal, setPrimaryLocal] = useState(groupLocal.principal_sugerido);
+  const [confirmingLocal, setConfirmingLocal] = useState(false);
 
-  const [primeiro, segundo] = grupo.contatos;
-  const idA = primeiro?.id ?? "";
-  const idB = segundo?.id ?? "";
-  const secundario = principal === idA ? idB : idA;
-  const contatoPrincipal = grupo.contatos.find((c) => c.id === principal);
-  const contatoAbsorvido = grupo.contatos.find((c) => c.id !== principal);
-  const nomeDeQuemFica = contatoPrincipal ? rotuloDoContato(contatoPrincipal, t) : "";
-  const nomeAbsorvido = contatoAbsorvido ? rotuloDoContato(contatoAbsorvido, t) : "";
+  const [first, second] = groupLocal.contatos;
+  const idA = first?.id ?? "";
+  const idB = second?.id ?? "";
+  const secondary = primaryLocal === idA ? idB : idA;
+  const contactPrimaryLocal = groupLocal.contatos.find((c) => c.id === primaryLocal);
+  const contactAbsorbed = groupLocal.contatos.find((c) => c.id !== primaryLocal);
+  const nameOfWhoStaysLocal = contactPrimaryLocal ? rotuloDoContato(contactPrimaryLocal, t) : "";
+  const nameAbsorbed = contactAbsorbed ? rotuloDoContato(contactAbsorbed, t) : "";
 
-  async function juntar() {
-    setConfirmando(false);
+  async function mergeLocal2() {
+    setConfirmingLocal(false);
     try {
       const res = await merge.mutateAsync({
-        primary_contact_id: principal,
-        secondary_contact_ids: [secundario],
+        primary_contact_id: primaryLocal,
+        secondary_contact_ids: [secondary],
       });
       avisarResultadoDaJuncao(res.data, t);
-      onFundido();
+      onMergedLocal();
     } catch {
       /* showApiError já falou no toast */
     }
   }
 
-  async function naoSaoAMesma() {
+  async function notAreASame() {
     try {
-      await dispensar.mutateAsync([idA, idB]);
+      await dismiss.mutateAsync([idA, idB]);
       toast.success(t("Suggestion dismissed."));
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
@@ -207,39 +202,39 @@ function GrupoParecido({
   return (
     <div className="space-y-3 rounded-lg border border-border bg-surface p-3">
       <p className="text-xs text-muted-foreground">
-        {t("Grouped by")}: {t(ROTULO_DO_MOTIVO.nome_parecido)}
+        {t("Grouped by")}: {t(LABEL_OF_REASON.nome_parecido)}
       </p>
 
       <ComparacaoDeFichas
         ids={[idA, idB]}
-        principalId={principal}
-        onEscolherPrincipal={podeJuntar ? setPrincipal : undefined}
+        principalId={primaryLocal}
+        onEscolherPrincipal={canMerge ? setPrimaryLocal : undefined}
       />
 
-      {podeJuntar ? (
+      {canMerge ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => void naoSaoAMesma()}
-            disabled={dispensar.isPending}
+            onClick={() => void notAreASame()}
+            disabled={dismiss.isPending}
           >
             {t("Not the same company")}
           </Button>
           <Button
             size="sm"
-            onClick={() => setConfirmando(true)}
-            disabled={merge.isPending || !secundario}
+            onClick={() => setConfirmingLocal(true)}
+            disabled={merge.isPending || !secondary}
           >
             {merge.isPending ? t("Merging…") : t("Merge")}
           </Button>
           <ConfirmarJuncao
-            aberto={confirmando}
-            onAbertoChange={setConfirmando}
-            nomeDeQuemFica={nomeDeQuemFica}
-            nomesAbsorvidos={nomeAbsorvido}
+            aberto={confirmingLocal}
+            onAbertoChange={setConfirmingLocal}
+            nomeDeQuemFica={nameOfWhoStaysLocal}
+            nomesAbsorvidos={nameAbsorbed}
             pendente={merge.isPending}
-            onConfirmar={() => void juntar()}
+            onConfirmar={() => void mergeLocal2()}
           />
         </div>
       ) : null}
@@ -250,11 +245,10 @@ function GrupoParecido({
 export function MergeDialog({ open, onOpenChange }: Props) {
   const t = useT();
   const q = useContactDuplicates(open);
-  // Juntar e "não são a mesma empresa" são de gestor (o piso de POST /contacts/merge).
-  const podeJuntar = roleAtLeast(useActiveOrg()?.role, "manager");
-  const grupos = q.data?.data ?? [];
-  const fortes = grupos.filter((g) => !g.motivos.includes("nome_parecido"));
-  const parecidos = grupos.filter((g) => g.motivos.includes("nome_parecido"));
+  const canMergeLocal = roleAtLeast(useActiveOrg()?.role, "manager");
+  const groups = q.data?.data ?? [];
+  const strongItems = groups.filter((g) => !g.motivos.includes("nome_parecido"));
+  const similar = groups.filter((g) => g.motivos.includes("nome_parecido"));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -270,21 +264,21 @@ export function MergeDialog({ open, onOpenChange }: Props) {
 
         {q.isLoading ? (
           <Skeleton className="h-40 w-full" />
-        ) : fortes.length === 0 && parecidos.length === 0 ? (
+        ) : strongItems.length === 0 && similar.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
             {t("No duplicate contacts found.")}
           </p>
         ) : (
           <div className="space-y-3">
-            {fortes.map((grupo) => (
-              <GrupoDeDuplicados
-                key={grupo.chave}
-                grupo={grupo}
+            {strongItems.map((groupLocal2) => (
+              <GroupOfDuplicates
+                key={groupLocal2.chave}
+                grupo={groupLocal2}
                 onFundido={() => void q.refetch()}
               />
             ))}
 
-            {parecidos.length > 0 ? (
+            {similar.length > 0 ? (
               <section
                 data-testid="parecidos-confira"
                 className="space-y-3 border-t border-border pt-4"
@@ -297,12 +291,12 @@ export function MergeDialog({ open, onOpenChange }: Props) {
                     )}
                   </p>
                 </div>
-                {parecidos.map((grupo) => (
-                  <GrupoParecido
-                    key={grupo.chave}
-                    grupo={grupo}
+                {similar.map((groupLocal3) => (
+                  <GroupSimilar
+                    key={groupLocal3.chave}
+                    grupo={groupLocal3}
                     onFundido={() => void q.refetch()}
-                    podeJuntar={podeJuntar}
+                    podeJuntar={canMergeLocal}
                   />
                 ))}
               </section>
@@ -310,11 +304,6 @@ export function MergeDialog({ open, onOpenChange }: Props) {
           </div>
         )}
 
-        {/*
-          O teto da varredura tem VOZ. Sem esta linha, uma base grande mostraria
-          os grupos da primeira leva e o silêncio leria como "acabou" — a mesma
-          classe de falha de um instrumento que devolve zero quando está cego.
-        */}
         {q.data?.meta?.varreu_tudo === false ? (
           <p className="text-xs text-muted-foreground">
             {t(
@@ -323,12 +312,6 @@ export function MergeDialog({ open, onOpenChange }: Props) {
           </p>
         ) : null}
 
-        {/*
-          A OPÇÃO DESLIGADA TAMBÉM TEM VOZ (#4138). A seção "Parecidos — confira"
-          simplesmente não vem quando a empresa não ligou a sugestão por nome — e
-          quem já a viu antes procuraria o motivo. Quem lê "desligada" sabe onde
-          ligar; quem lê nada conclui que a base está limpa.
-        */}
         {q.data?.meta?.sugestao_por_nome === false ? (
           <p className="text-xs text-muted-foreground" data-testid="sugestao-por-nome-desligada">
             {t(

@@ -19,100 +19,98 @@ import {
   type DependenciasDoAsaas,
 } from "./asaas";
 
-const CHAVE_SANDBOX = ["$aact", "hmlg", "000ChaveDeMentiraDoSandbox00"].join("_");
-const CHAVE_PRODUCAO = ["$aact", "prod", "000ChaveDeMentiraDaProducao0"].join("_");
-const CHAVE_SEM_AMBIENTE = ["$aact", "YTU5YTE0M2M2N2I4MTliNzk0YTI5N2U5MzdjNWZmNDQ"].join("_");
-const MARCA = "a1b2c3d4e5f60718";
-/** 12:00 em São Paulo: "hoje" é 2026-10-05. */
-const AGORA = new Date("2026-10-05T15:00:00Z");
-const CLIENTE = "cus_000005219613";
+const KEY_SANDBOX = ["$aact", "hmlg", "000ChaveDeMentiraDoSandbox00"].join("_");
+const KEY_PRODUCTION = ["$aact", "prod", "000ChaveDeMentiraDaProducao0"].join("_");
+const KEY_WITHOUT_ENVIRONMENT = ["$aact", "YTU5YTE0M2M2N2I4MTliNzk0YTI5N2U5MzdjNWZmNDQ"].join("_");
+const BRAND = "a1b2c3d4e5f60718";
+const NOW = new Date("2026-10-05T15:00:00Z");
+const CUSTOMER = "cus_000005219613";
 const ORG = "6f1c2a7e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
 
-type Resposta = { status?: number; corpo?: unknown; headers?: Record<string, string> } | "rede_caiu" | "html";
-type Responder = Resposta | Resposta[] | ((url: URL, corpo: unknown) => Resposta);
-type Chamada = { rota: string; url: URL; headers: Headers; corpo: unknown };
+type ResponseLocal = { status?: number; corpo?: unknown; headers?: Record<string, string> } | "rede_caiu" | "html";
+type Reply = ResponseLocal | ResponseLocal[] | ((url: URL, bodyLocal: unknown) => ResponseLocal);
+type Call = { rota: string; url: URL; headers: Headers; corpo: unknown };
 
-/** Rota = "MÉTODO /caminho" sem `/v3` e sem query. Lista = fila (a última se repete). Rota não declarada → 404. */
-function asaasFalso(rotas: Record<string, Responder>) {
-  rotas = { "PUT /payments/pay_1": { corpo: {} }, "PUT /payments/pay_v": { corpo: {} }, ...rotas };
-  const filas = new Map<string, Responder>(Object.entries(rotas).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v]));
-  const chamadas: Chamada[] = [];
-  const fetchFalso: typeof fetch = async (entrada, init) => {
-    const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
-    const rota = `${init?.method ?? "GET"} ${url.pathname.replace(/^\/v3/, "")}`;
-    const corpo: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-    chamadas.push({ rota, url, headers: new Headers(init?.headers), corpo });
-    const r = filas.get(rota);
-    const resposta = typeof r === "function" ? r(url, corpo) : Array.isArray(r) ? (r.length > 1 ? r.shift() : r[0]) : r;
-    if (resposta === undefined) return Response.json({ errors: [{ code: "rota_nao_declarada" }] }, { status: 404 });
-    if (resposta === "rede_caiu") throw new TypeError("fetch failed");
-    if (resposta === "html") return new Response("<html>proxy</html>", { status: 200, headers: { "content-type": "text/html" } });
-    return Response.json(resposta.corpo ?? {}, { status: resposta.status ?? 200, headers: resposta.headers });
+function asaasFake(routes: Record<string, Reply>) {
+  routes = { "PUT /payments/pay_1": { corpo: {} }, "PUT /payments/pay_v": { corpo: {} }, ...routes };
+  const queues = new Map<string, Reply>(Object.entries(routes).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v]));
+  const callsLocal: Call[] = [];
+  const fetchFake: typeof fetch = async (entry, init) => {
+    const url = new URL(entry instanceof Request ? entry.url : String(entry));
+    const route = `${init?.method ?? "GET"} ${url.pathname.replace(/^\/v3/, "")}`;
+    const bodyLocal2: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+    callsLocal.push({ rota: route, url, headers: new Headers(init?.headers), corpo: bodyLocal2 });
+    const r = queues.get(route);
+    const response = typeof r === "function" ? r(url, bodyLocal2) : Array.isArray(r) ? (r.length > 1 ? r.shift() : r[0]) : r;
+    if (response === undefined) return Response.json({ errors: [{ code: "rota_nao_declarada" }] }, { status: 404 });
+    if (response === "rede_caiu") throw new TypeError("fetch failed");
+    if (response === "html") return new Response("<html>proxy</html>", { status: 200, headers: { "content-type": "text/html" } });
+    return Response.json(response.corpo ?? {}, { status: response.status ?? 200, headers: response.headers });
   };
-  return { fetchFalso, chamadas };
+  return { fetchFalso: fetchFake, chamadas: callsLocal };
 }
 
-function montar(rotas: Record<string, Responder>, extra: Partial<DependenciasDoAsaas> = {}) {
-  const { fetchFalso, chamadas } = asaasFalso(rotas);
-  const esperas: number[] = [];
-  const adaptador = criarAdaptadorAsaas({
-    lerChave: async () => CHAVE_SANDBOX,
-    fetch: fetchFalso,
+function mount(routesLocal: Record<string, Reply>, extra: Partial<DependenciasDoAsaas> = {}) {
+  const { fetchFalso: fetchFakeLocal, chamadas: callsLocal2 } = asaasFake(routesLocal);
+  const waits: number[] = [];
+  const adapter = criarAdaptadorAsaas({
+    lerChave: async () => KEY_SANDBOX,
+    fetch: fetchFakeLocal,
     esperar: async (ms) => {
-      esperas.push(ms);
+      waits.push(ms);
     },
-    agora: () => AGORA,
-    marca: MARCA,
+    agora: () => NOW,
+    marca: BRAND,
     ...extra,
   });
-  return { adaptador, chamadas, esperas };
+  return { adaptador: adapter, chamadas: callsLocal2, esperas: waits };
 }
 
-const lista = (...data: unknown[]): Resposta => ({
+const list = (...data: unknown[]): ResponseLocal => ({
   corpo: { object: "list", hasMore: false, totalCount: data.length, limit: 100, offset: 0, data },
 });
-const CLIENTE_OK = { corpo: { object: "customer", id: CLIENTE, deleted: false } };
-const ROTA_DO_CLIENTE = `GET /customers/${CLIENTE}`;
+const CUSTOMER_OK = { corpo: { object: "customer", id: CUSTOMER, deleted: false } };
+const ROUTE_OF_CUSTOMER = `GET /customers/${CUSTOMER}`;
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("o transporte do Asaas", () => {
-  it("⭐ a chave vai só no access_token, com User-Agent, e a URL não carrega segredo", async () => {
-    const { adaptador, chamadas } = montar({ [ROTA_DO_CLIENTE]: CLIENTE_OK });
-    expect(await adaptador.clienteExiste(CLIENTE)).toBe(true);
-    const [c] = chamadas;
-    expect(c?.headers.get("access_token")).toBe(CHAVE_SANDBOX);
+describe("Asaas transport", () => {
+  it("⭐ Key appears only in access_token with User-Agent; URL carries no secret", async () => {
+    const { adaptador: adapterLocal, chamadas: callsLocal3 } = mount({ [ROUTE_OF_CUSTOMER]: CUSTOMER_OK });
+    expect(await adapterLocal.clienteExiste(CUSTOMER)).toBe(true);
+    const [c] = callsLocal3;
+    expect(c?.headers.get("access_token")).toBe(KEY_SANDBOX);
     expect(c?.headers.get("authorization")).toBeNull();
-    expect(c?.headers.get("user-agent")).toBe(`cobranca-do-revendedor/${MARCA}`);
-    expect(`${c?.url.origin}${c?.url.pathname}`).toBe(`${ASAAS_API_BASE.teste}/customers/${CLIENTE}`);
+    expect(c?.headers.get("user-agent")).toBe(`cobranca-do-revendedor/${BRAND}`);
+    expect(`${c?.url.origin}${c?.url.pathname}`).toBe(`${ASAAS_API_BASE.teste}/customers/${CUSTOMER}`);
     expect(c?.url.search).not.toContain("aact");
   });
 
-  it("⭐ a base sai do prefixo: chave de produção vai à API de produção, nunca ao sandbox", async () => {
-    const { adaptador, chamadas } = montar({ [ROTA_DO_CLIENTE]: CLIENTE_OK }, { lerChave: async () => CHAVE_PRODUCAO });
-    await adaptador.clienteExiste(CLIENTE);
-    expect(chamadas[0]?.url.origin).toBe(new URL(ASAAS_API_BASE.producao).origin);
+  it("⭐ Base follows key prefix: production keys use production API, never sandbox", async () => {
+    const { adaptador: adapterLocal2, chamadas: callsLocal4 } = mount({ [ROUTE_OF_CUSTOMER]: CUSTOMER_OK }, { lerChave: async () => KEY_PRODUCTION });
+    await adapterLocal2.clienteExiste(CUSTOMER);
+    expect(callsLocal4[0]?.url.origin).toBe(new URL(ASAAS_API_BASE.producao).origin);
   });
 
   it.each([
-    [CHAVE_SANDBOX, "teste"],
-    [CHAVE_PRODUCAO, "producao"],
-    [CHAVE_SEM_AMBIENTE, null],
+    [KEY_SANDBOX, "teste"],
+    [KEY_PRODUCTION, "producao"],
+    [KEY_WITHOUT_ENVIRONMENT, null],
     [["$aact", "hmlg", "curta"].join("_"), null],
     [["sk", "test", "51HfakeKeyForUnitTests00"].join("_"), null],
     [` ${["$aact", "hmlg", "000ChaveDeMentiraDoSandbox00"].join("_")}`, null],
     ["", null],
-  ])("modoDaChaveAsaas(%#) = %s", (chave, modo) => {
-    expect(modoDaChaveAsaas(chave)).toBe(modo);
+  ])("modoDaChaveAsaas(%#) = %s", (key, mode) => {
+    expect(modoDaChaveAsaas(key)).toBe(mode);
   });
 
-  it("chave ausente ou sem ambiente no prefixo: credencial inválida, sem tocar a rede", async () => {
-    for (const chave of [null, CHAVE_SEM_AMBIENTE]) {
-      const { adaptador, chamadas } = montar({ [ROTA_DO_CLIENTE]: CLIENTE_OK }, { lerChave: async () => chave });
-      await expect(adaptador.clienteExiste(CLIENTE)).rejects.toMatchObject({ codigo: "sem_chave", credencialInvalida: true });
-      expect(chamadas).toHaveLength(0);
+  it("A missing key or environment prefix rejects credentials without network access", async () => {
+    for (const keyLocal of [null, KEY_WITHOUT_ENVIRONMENT]) {
+      const { adaptador: adapterLocal3, chamadas: callsLocal5 } = mount({ [ROUTE_OF_CUSTOMER]: CUSTOMER_OK }, { lerChave: async () => keyLocal });
+      await expect(adapterLocal3.clienteExiste(CUSTOMER)).rejects.toMatchObject({ codigo: "sem_chave", credencialInvalida: true });
+      expect(callsLocal5).toHaveLength(0);
     }
   });
 
@@ -125,116 +123,115 @@ describe("o transporte do Asaas", () => {
     [400, { errors: [{ code: "texto livre com espaço" }] }, { status: 400, codigo: "recusado", transitorio: false }],
     [429, null, { status: 429, codigo: "rate_limit", transitorio: true }],
     [503, null, { status: 503, codigo: "provedor_fora", transitorio: true }],
-  ])("HTTP %i vira o ErroDoProvedor certo", (status, corpo, esperado) => {
-    const erro = erroDoAsaas(status, corpo);
-    expect(erro).toBeInstanceOf(ErroDoProvedor);
-    expect(erro).toMatchObject(esperado);
+  ])("HTTP %i becomes the correct ErroDoProvedor", (status, bodyLocal3, expected) => {
+    const error = erroDoAsaas(status, bodyLocal3);
+    expect(error).toBeInstanceOf(ErroDoProvedor);
+    expect(error).toMatchObject(expected);
   });
 
-  it("⭐ o erro nunca carrega a description do Asaas — ela ecoa dado do pagador", () => {
-    const erro = erroDoAsaas(400, {
-      errors: [{ code: "invalid_cpfCnpj", description: `CPF 529.982.247-25 recusado para ${CHAVE_SANDBOX}` }],
+  it("⭐ Errors never contain Asaas description, which echoes payer data", () => {
+    const errorLocal = erroDoAsaas(400, {
+      errors: [{ code: "invalid_cpfCnpj", description: `CPF 529.982.247-25 recusado para ${KEY_SANDBOX}` }],
     });
-    expect(erro.message).toBe("provedor 400 invalid_cpfCnpj");
-    const tudo = JSON.stringify({ ...erro, m: erro.message });
-    expect(tudo).not.toContain("529");
-    expect(tudo).not.toContain("aact");
+    expect(errorLocal.message).toBe("provedor 400 invalid_cpfCnpj");
+    const all = JSON.stringify({ ...errorLocal, m: errorLocal.message });
+    expect(all).not.toContain("529");
+    expect(all).not.toContain("aact");
   });
 
-  it("GET: 429, 429, 200 — três tentativas, respeitando o Retry-After", async () => {
-    const { adaptador, chamadas, esperas } = montar({
-      [ROTA_DO_CLIENTE]: [{ status: 429, headers: { "retry-after": "1" } }, { status: 429 }, CLIENTE_OK],
+  it("GET: 429, 429, 200 — three attempts respecting Retry-After", async () => {
+    const { adaptador: adapterLocal4, chamadas: callsLocal6, esperas: waitsLocal } = mount({
+      [ROUTE_OF_CUSTOMER]: [{ status: 429, headers: { "retry-after": "1" } }, { status: 429 }, CUSTOMER_OK],
     });
-    expect(await adaptador.clienteExiste(CLIENTE)).toBe(true);
-    expect(chamadas).toHaveLength(3);
-    expect(esperas).toEqual([1000, 1000]);
+    expect(await adapterLocal4.clienteExiste(CUSTOMER)).toBe(true);
+    expect(callsLocal6).toHaveLength(3);
+    expect(waitsLocal).toEqual([1000, 1000]);
   });
 
-  it("5xx persistente: desiste na 3ª e sobe transitório", async () => {
-    const { adaptador, chamadas, esperas } = montar({ [ROTA_DO_CLIENTE]: { status: 503 } });
-    await expect(adaptador.clienteExiste(CLIENTE)).rejects.toMatchObject({ codigo: "provedor_fora", transitorio: true });
-    expect(chamadas).toHaveLength(3);
-    expect(esperas).toEqual([500, 1000]);
+  it("Persistent 5xx stops at the third attempt and propagates transient failure", async () => {
+    const { adaptador: adapterLocal5, chamadas: callsLocal7, esperas: waitsLocal2 } = mount({ [ROUTE_OF_CUSTOMER]: { status: 503 } });
+    await expect(adapterLocal5.clienteExiste(CUSTOMER)).rejects.toMatchObject({ codigo: "provedor_fora", transitorio: true });
+    expect(callsLocal7).toHaveLength(3);
+    expect(waitsLocal2).toEqual([500, 1000]);
   });
 
-  it("RateLimit-Reset do Asaas é respeitado; espera enorme é limitada a 5 s", async () => {
-    const reset = montar({ [ROTA_DO_CLIENTE]: [{ status: 429, headers: { "ratelimit-reset": "2" } }, CLIENTE_OK] });
-    await reset.adaptador.clienteExiste(CLIENTE);
+  it("Respects Asaas RateLimit-Reset; caps huge waits at 5 s", async () => {
+    const reset = mount({ [ROUTE_OF_CUSTOMER]: [{ status: 429, headers: { "ratelimit-reset": "2" } }, CUSTOMER_OK] });
+    await reset.adaptador.clienteExiste(CUSTOMER);
     expect(reset.esperas).toEqual([2000]);
-    const longo = montar({ [ROTA_DO_CLIENTE]: [{ status: 429, headers: { "retry-after": "30" } }, CLIENTE_OK] });
-    await longo.adaptador.clienteExiste(CLIENTE);
-    expect(longo.esperas).toEqual([5000]);
+    const long = mount({ [ROUTE_OF_CUSTOMER]: [{ status: 429, headers: { "retry-after": "30" } }, CUSTOMER_OK] });
+    await long.adaptador.clienteExiste(CUSTOMER);
+    expect(long.esperas).toEqual([5000]);
   });
 
-  it("rede caiu uma vez e voltou: segue; 400 comum não repete", async () => {
-    const rede = montar({ [ROTA_DO_CLIENTE]: ["rede_caiu", CLIENTE_OK] });
-    expect(await rede.adaptador.clienteExiste(CLIENTE)).toBe(true);
-    const ruim = montar({ [ROTA_DO_CLIENTE]: { status: 400, corpo: { errors: [{ code: "invalid_action" }] } } });
-    await expect(ruim.adaptador.clienteExiste(CLIENTE)).rejects.toMatchObject({ codigo: "invalid_action" });
-    expect(ruim.chamadas).toHaveLength(1);
+  it("A single network failure followed by recovery continues; ordinary 400 does not retry", async () => {
+    const network = mount({ [ROUTE_OF_CUSTOMER]: ["rede_caiu", CUSTOMER_OK] });
+    expect(await network.adaptador.clienteExiste(CUSTOMER)).toBe(true);
+    const bad = mount({ [ROUTE_OF_CUSTOMER]: { status: 400, corpo: { errors: [{ code: "invalid_action" }] } } });
+    await expect(bad.adaptador.clienteExiste(CUSTOMER)).rejects.toMatchObject({ codigo: "invalid_action" });
+    expect(bad.chamadas).toHaveLength(1);
   });
 
-  it("200 que não é JSON vira resposta_invalida", async () => {
-    const { adaptador } = montar({ [ROTA_DO_CLIENTE]: "html" });
-    await expect(adaptador.clienteExiste(CLIENTE)).rejects.toMatchObject({ status: 200, codigo: "resposta_invalida" });
+  it("Non-JSON 200 becomes resposta_invalida", async () => {
+    const { adaptador: adapterLocal6 } = mount({ [ROUTE_OF_CUSTOMER]: "html" });
+    await expect(adapterLocal6.clienteExiste(CUSTOMER)).rejects.toMatchObject({ status: 200, codigo: "resposta_invalida" });
   });
 
-  it("o log da nova tentativa não leva a chave", async () => {
-    const aviso = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const { adaptador } = montar({ [ROTA_DO_CLIENTE]: [{ status: 503 }, CLIENTE_OK] });
-    await adaptador.clienteExiste(CLIENTE);
-    const escrito = aviso.mock.calls.flat().join(" ");
-    expect(escrito).toContain("cobranca.asaas.nova_tentativa");
-    expect(escrito).not.toContain(CHAVE_SANDBOX);
+  it("Retry logging never includes the key", async () => {
+    const notice = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { adaptador: adapterLocal7 } = mount({ [ROUTE_OF_CUSTOMER]: [{ status: 503 }, CUSTOMER_OK] });
+    await adapterLocal7.clienteExiste(CUSTOMER);
+    const written = notice.mock.calls.flat().join(" ");
+    expect(written).toContain("cobranca.asaas.nova_tentativa");
+    expect(written).not.toContain(KEY_SANDBOX);
   });
 
-  it("base fora da lista (nem oficial, nem loopback) lança na construção", () => {
+  it("A base outside the official/loopback allowlist throws during construction", () => {
     expect(() =>
-      criarAdaptadorAsaas({ lerChave: async () => CHAVE_SANDBOX, baseUrl: "https://coletor.example.com/v3", marca: MARCA }),
+      criarAdaptadorAsaas({ lerChave: async () => KEY_SANDBOX, baseUrl: "https://coletor.example.com/v3", marca: BRAND }),
     ).toThrow(/rejected/);
   });
 
-  it("⭐ com o dublê em loopback: sandbox vai ao dublê, produção nunca sai da máquina", async () => {
-    const dubleOk = montar({ [ROTA_DO_CLIENTE]: CLIENTE_OK }, { baseUrl: "http://127.0.0.1:3995/v3" });
-    await dubleOk.adaptador.clienteExiste(CLIENTE);
-    expect(dubleOk.chamadas[0]?.url.origin).toBe("http://127.0.0.1:3995");
-    const real = montar({ [ROTA_DO_CLIENTE]: CLIENTE_OK }, { baseUrl: "http://127.0.0.1:3995/v3", lerChave: async () => CHAVE_PRODUCAO });
-    await expect(real.adaptador.clienteExiste(CLIENTE)).rejects.toMatchObject({ codigo: "chave_real_fora_do_asaas" });
+  it("⭐ With a loopback double, sandbox uses the double and production never leaves the machine", async () => {
+    const doubleOk = mount({ [ROUTE_OF_CUSTOMER]: CUSTOMER_OK }, { baseUrl: "http://127.0.0.1:3995/v3" });
+    await doubleOk.adaptador.clienteExiste(CUSTOMER);
+    expect(doubleOk.chamadas[0]?.url.origin).toBe("http://127.0.0.1:3995");
+    const real = mount({ [ROUTE_OF_CUSTOMER]: CUSTOMER_OK }, { baseUrl: "http://127.0.0.1:3995/v3", lerChave: async () => KEY_PRODUCTION });
+    await expect(real.adaptador.clienteExiste(CUSTOMER)).rejects.toMatchObject({ codigo: "chave_real_fora_do_asaas" });
     expect(real.chamadas).toHaveLength(0);
   });
 });
 
-describe("clienteExiste", () => {
-  it("200 → true; removido (deleted) → false; 404 → false", async () => {
-    expect(await montar({ [ROTA_DO_CLIENTE]: CLIENTE_OK }).adaptador.clienteExiste(CLIENTE)).toBe(true);
-    const removido = { corpo: { object: "customer", id: CLIENTE, deleted: true } };
-    expect(await montar({ [ROTA_DO_CLIENTE]: removido }).adaptador.clienteExiste(CLIENTE)).toBe(false);
-    expect(await montar({ [ROTA_DO_CLIENTE]: { status: 404 } }).adaptador.clienteExiste(CLIENTE)).toBe(false);
+describe("Customer exists", () => {
+  it("200 → true; deleted → false; 404 → false", async () => {
+    expect(await mount({ [ROUTE_OF_CUSTOMER]: CUSTOMER_OK }).adaptador.clienteExiste(CUSTOMER)).toBe(true);
+    const removed = { corpo: { object: "customer", id: CUSTOMER, deleted: true } };
+    expect(await mount({ [ROUTE_OF_CUSTOMER]: removed }).adaptador.clienteExiste(CUSTOMER)).toBe(false);
+    expect(await mount({ [ROUTE_OF_CUSTOMER]: { status: 404 } }).adaptador.clienteExiste(CUSTOMER)).toBe(false);
   });
 
-  it("chave inválida sobe (a Conexão não pode ler 'cliente sumiu' onde é chave errada)", async () => {
-    await expect(montar({ [ROTA_DO_CLIENTE]: { status: 401 } }).adaptador.clienteExiste(CLIENTE)).rejects.toMatchObject({
+  it("An invalid key propagates because Connections must not confuse it with a missing customer", async () => {
+    await expect(mount({ [ROUTE_OF_CUSTOMER]: { status: 401 } }).adaptador.clienteExiste(CUSTOMER)).rejects.toMatchObject({
       credencialInvalida: true,
     });
   });
 });
 
-// Usados pelas tarefas seguintes (a Task 4 lê a fonte; a Task 6 usa ORG).
-void lista;
+void list;
 
-describe("datas civis do Asaas", () => {
-  it("⭐ '2026-10-05' vale até 23:59:59 em São Paulo = 2026-10-06T02:59:59Z, e o texto diz 05/10", () => {
-    const fim = fimDoDiaEmSaoPaulo("2026-10-05");
-    expect(fim.toISOString()).toBe("2026-10-06T02:59:59.000Z");
-    expect(formatadorDeData("en", "America/Sao_Paulo", { day: "2-digit", month: "2-digit" }).format(fim)).toBe("10/05");
+describe("Asaas civil dates", () => {
+  it("⭐ '2026-10-05' lasts until 23:59:59 São Paulo = 2026-10-06T02:59:59Z; wording says 05/10", () => {
+    const end = fimDoDiaEmSaoPaulo("2026-10-05");
+    expect(end.toISOString()).toBe("2026-10-06T02:59:59.000Z");
+    expect(formatadorDeData("en", "America/Sao_Paulo", { day: "2-digit", month: "2-digit" }).format(end)).toBe("10/05");
   });
 
-  it("⭐ virada de horário: usa a tabela de fusos, nunca '-3' fixo (horário de verão de 2018 começou em 04/11)", () => {
+  it("⭐ Time rollover uses the timezone table, never fixed '-3'; 2018 DST started on 04/11", () => {
     expect(fimDoDiaEmSaoPaulo("2018-11-03").toISOString()).toBe("2018-11-04T02:59:59.000Z");
     expect(fimDoDiaEmSaoPaulo("2018-11-04").toISOString()).toBe("2018-11-05T01:59:59.000Z");
   });
 
-  it("⭐ 02:30 UTC de 06/10 ainda é 05/10 em São Paulo; 03:00 já é 06/10 (Review Focus 5)", () => {
+  it("⭐ 02:30 UTC on 06/10 is still 05/10 in São Paulo; 03:00 is 06/10 (Review Focus 5)", () => {
     expect(dataCivilEmSaoPaulo(new Date("2026-10-06T02:30:00Z"))).toBe("2026-10-05");
     expect(dataCivilEmSaoPaulo(new Date("2026-10-06T03:00:00Z"))).toBe("2026-10-06");
   });
@@ -249,106 +246,102 @@ describe("datas civis do Asaas", () => {
     ["2028-02-29", "YEARLY", "2029-02-28"],
     ["2026-10-05", "WEEKLY", "2026-10-12"],
     ["2026-12-25", "BIWEEKLY", "2027-01-08"],
-  ])("⭐ fim de mês: %s + %s = %s (o período nunca invade o mês seguinte)", (data, ciclo, esperado) => {
-    expect(somarCiclo(data, ciclo)).toBe(esperado);
+  ])("⭐ Month end: %s + %s = %s without spilling into the next month", (data, cycleLocal, expectedLocal) => {
+    expect(somarCiclo(data, cycleLocal)).toBe(expectedLocal);
   });
 
-  it("31/01 pago no mensal vale até 28/02 23:59:59 em São Paulo", () => {
+  it("31/01 monthly payment lasts until 28/02 23:59:59 in São Paulo", () => {
     expect(fimDoDiaEmSaoPaulo(somarCiclo("2026-01-31", "MONTHLY")).toISOString()).toBe("2026-03-01T02:59:59.000Z");
   });
 
-  it.each([["2026-02-30"], ["05/10/2026"], [""]])("data impossível %j → resposta_invalida", (data) => {
+  it.each([["2026-02-30"], ["05/10/2026"], [""]])("Impossible date %j → resposta_invalida", (data) => {
     expect(() => fimDoDiaEmSaoPaulo(data)).toThrow(ErroDoProvedor);
   });
 
-  it("ciclo desconhecido → resposta_invalida (nunca um período inventado)", () => {
+  it("Unknown cycle → resposta_invalida, never an invented period", () => {
     expect(() => somarCiclo("2026-10-05", "DAILY")).toThrow(ErroDoProvedor);
   });
 });
 
-describe("testarChave", () => {
-  const VAZIA = { "GET /customers": lista() };
+describe("Test key", () => {
+  const EMPTY = { "GET /customers": list() };
 
-  it("⭐ sandbox: ok em teste, e a chave foi SÓ à base do sandbox", async () => {
-    const { adaptador, chamadas } = montar(VAZIA);
-    expect(await adaptador.testarChave()).toEqual({ ok: true, modo: "teste" });
-    expect(chamadas.map((c) => `${c.url.origin}${c.url.pathname}${c.url.search}`)).toEqual([`${ASAAS_API_BASE.teste}/customers?limit=1`]);
+  it("⭐ Sandbox key succeeds in test mode and goes ONLY to the sandbox base", async () => {
+    const { adaptador: adapterLocal8, chamadas: callsLocal8 } = mount(EMPTY);
+    expect(await adapterLocal8.testarChave()).toEqual({ ok: true, modo: "teste" });
+    expect(callsLocal8.map((c) => `${c.url.origin}${c.url.pathname}${c.url.search}`)).toEqual([`${ASAAS_API_BASE.teste}/customers?limit=1`]);
   });
 
-  it("⭐ produção: ok em produção, e a chave foi SÓ à base de produção", async () => {
-    const { adaptador, chamadas } = montar(VAZIA, { lerChave: async () => CHAVE_PRODUCAO });
-    expect(await adaptador.testarChave()).toEqual({ ok: true, modo: "producao" });
-    expect(chamadas.map((c) => c.url.origin)).toEqual([new URL(ASAAS_API_BASE.producao).origin]);
+  it("⭐ Production key succeeds in production mode and goes ONLY to production base", async () => {
+    const { adaptador: adapterLocal9, chamadas: callsLocal9 } = mount(EMPTY, { lerChave: async () => KEY_PRODUCTION });
+    expect(await adapterLocal9.testarChave()).toEqual({ ok: true, modo: "producao" });
+    expect(callsLocal9.map((c) => c.url.origin)).toEqual([new URL(ASAAS_API_BASE.producao).origin]);
   });
 
-  it("chave sem ambiente no prefixo, de outro provedor ou ausente: chave_invalida SEM chamar o Asaas", async () => {
-    for (const chave of [CHAVE_SEM_AMBIENTE, ["sk", "test", "51HfakeKeyForUnitTests00"].join("_"), null]) {
-      const { adaptador, chamadas } = montar(VAZIA, { lerChave: async () => chave });
-      expect(await adaptador.testarChave()).toEqual({ ok: false, motivo: "chave_invalida" });
-      expect(chamadas).toHaveLength(0);
+  it("A key without environment prefix, for another provider or missing returns chave_invalida WITHOUT calling Asaas", async () => {
+    for (const keyLocal2 of [KEY_WITHOUT_ENVIRONMENT, ["sk", "test", "51HfakeKeyForUnitTests00"].join("_"), null]) {
+      const { adaptador: adapterLocal10, chamadas: callsLocal10 } = mount(EMPTY, { lerChave: async () => keyLocal2 });
+      expect(await adapterLocal10.testarChave()).toEqual({ ok: false, motivo: "chave_invalida" });
+      expect(callsLocal10).toHaveLength(0);
     }
   });
 
-  it("401 → chave_invalida; 403 → sem_permissao; 5xx persistente → provedor_fora", async () => {
-    expect(await montar({ "GET /customers": { status: 401 } }).adaptador.testarChave()).toEqual({ ok: false, motivo: "chave_invalida" });
-    expect(await montar({ "GET /customers": { status: 403 } }).adaptador.testarChave()).toEqual({ ok: false, motivo: "sem_permissao" });
-    expect(await montar({ "GET /customers": { status: 502 } }).adaptador.testarChave()).toEqual({ ok: false, motivo: "provedor_fora" });
+  it("401 → chave_invalida; 403 → sem_permissao; persistent 5xx → provedor_fora", async () => {
+    expect(await mount({ "GET /customers": { status: 401 } }).adaptador.testarChave()).toEqual({ ok: false, motivo: "chave_invalida" });
+    expect(await mount({ "GET /customers": { status: 403 } }).adaptador.testarChave()).toEqual({ ok: false, motivo: "sem_permissao" });
+    expect(await mount({ "GET /customers": { status: 502 } }).adaptador.testarChave()).toEqual({ ok: false, motivo: "provedor_fora" });
   });
 
-  it("⭐ instalação em teste recusa a chave de PRODUÇÃO antes de enviá-la; e o inverso", async () => {
-    const real = montar(VAZIA, { lerChave: async () => CHAVE_PRODUCAO });
+  it("⭐ A test installation rejects a PRODUCTION key before sending it, and vice versa", async () => {
+    const real = mount(EMPTY, { lerChave: async () => KEY_PRODUCTION });
     expect(await real.adaptador.testarChave({ modoExigido: "teste" })).toEqual({ ok: false, motivo: "modo_divergente", modo: "producao" });
-    const sandbox = montar(VAZIA);
+    const sandbox = mount(EMPTY);
     expect(await sandbox.adaptador.testarChave({ modoExigido: "producao" })).toEqual({ ok: false, motivo: "modo_divergente", modo: "teste" });
     expect([...real.chamadas, ...sandbox.chamadas]).toHaveLength(0);
   });
 
-  it("⭐ com o dublê em loopback, chave de produção é modo_divergente e não sai da máquina", async () => {
-    const { adaptador, chamadas } = montar(VAZIA, { lerChave: async () => CHAVE_PRODUCAO, baseUrl: "http://127.0.0.1:3995/v3" });
-    expect(await adaptador.testarChave()).toEqual({ ok: false, motivo: "modo_divergente", modo: "producao" });
-    expect(chamadas).toHaveLength(0);
+  it("⭐ With a loopback double, a production key returns modo_divergente and never leaves the machine", async () => {
+    const { adaptador: adapterLocal11, chamadas: callsLocal11 } = mount(EMPTY, { lerChave: async () => KEY_PRODUCTION, baseUrl: "http://127.0.0.1:3995/v3" });
+    expect(await adapterLocal11.testarChave()).toEqual({ ok: false, motivo: "modo_divergente", modo: "producao" });
+    expect(callsLocal11).toHaveLength(0);
   });
 });
 
-describe("verificarWebhook", () => {
-  // Montado em tempo de execução, como as chaves.
+describe("Verify webhook", () => {
   const TOKEN = ["tok", "fixtureDoWebhookDoAsaas0000000000000000"].join("_");
-  const EVENTO = {
+  const EVENT = {
     id: "evt_05b708f961d739ea7eba7e4db318f621&368604920",
     event: "PAYMENT_RECEIVED",
     dateCreated: "2026-10-05 12:00:00",
-    payment: { object: "payment", id: "pay_1", customer: CLIENTE, value: 49.9, status: "RECEIVED", billingType: "PIX" },
+    payment: { object: "payment", id: "pay_1", customer: CUSTOMER, value: 49.9, status: "RECEIVED", billingType: "PIX" },
   };
-  const CORPO = JSON.stringify(EVENTO);
-  const cab = (valor: string) => new Headers({ "asaas-access-token": valor });
+  const BODY = JSON.stringify(EVENT);
+  const cab = (valueLocal: string) => new Headers({ "asaas-access-token": valueLocal });
 
-  it("⭐ token certo: sinal só com ponteiros, nada do corpo", () => {
-    expect(verificarWebhookAsaas(CORPO, cab(TOKEN), TOKEN)).toEqual({ eventoId: EVENTO.id, tipo: "PAYMENT_RECEIVED", clienteRef: CLIENTE });
+  it("⭐ Correct token produces a pointer-only signal with no body content", () => {
+    expect(verificarWebhookAsaas(BODY, cab(TOKEN), TOKEN)).toEqual({ eventoId: EVENT.id, tipo: "PAYMENT_RECEIVED", clienteRef: CUSTOMER });
   });
 
-  it("⭐ token vazado: corpo que jura 'pago' com o token certo vira só ponteiros (Review Focus 1)", () => {
-    // Quem tem o token manda um pagamento que não existe, com valor, status e data.
-    // Nada disso pode sair do adaptador: a decisão é sempre da releitura (§6.2, risco 5).
-    const mentira = JSON.stringify({
+  it("⭐ A leaked token and a body claiming paid still produce pointers only (Review Focus 1)", () => {
+    const lie = JSON.stringify({
       id: "evt_forjado&1",
       event: "PAYMENT_RECEIVED",
-      payment: { object: "payment", id: "pay_inventado", customer: CLIENTE, status: "RECEIVED", value: 9999, paymentDate: "2026-10-05" },
-      subscription: { id: "sub_x", status: "ACTIVE", customer: CLIENTE },
+      payment: { object: "payment", id: "pay_inventado", customer: CUSTOMER, status: "RECEIVED", value: 9999, paymentDate: "2026-10-05" },
+      subscription: { id: "sub_x", status: "ACTIVE", customer: CUSTOMER },
     });
-    const sinal = verificarWebhookAsaas(mentira, cab(TOKEN), TOKEN);
-    expect(Object.keys(sinal ?? {}).sort()).toEqual(["clienteRef", "eventoId", "tipo"]);
-    // O `tipo` ("PAYMENT_RECEIVED") é o nome do evento, não um status: o que não pode passar é o resto.
-    expect(JSON.stringify(sinal)).not.toMatch(/9999|pay_inventado|2026-10-05|sub_x/);
+    const signal = verificarWebhookAsaas(lie, cab(TOKEN), TOKEN);
+    expect(Object.keys(signal ?? {}).sort()).toEqual(["clienteRef", "eventoId", "tipo"]);
+    expect(JSON.stringify(signal)).not.toMatch(/9999|pay_inventado|2026-10-05|sub_x/);
   });
 
-  it("evento de assinatura: o cliente sai de subscription.customer", () => {
-    const corpo = JSON.stringify({ id: "evt_sub_1", event: "SUBSCRIPTION_DELETED", subscription: { id: "sub_1", customer: CLIENTE } });
-    expect(verificarWebhookAsaas(corpo, cab(TOKEN), TOKEN)).toEqual({ eventoId: "evt_sub_1", tipo: "SUBSCRIPTION_DELETED", clienteRef: CLIENTE });
+  it("A subscription event gets its customer from subscription.customer", () => {
+    const bodyLocal4 = JSON.stringify({ id: "evt_sub_1", event: "SUBSCRIPTION_DELETED", subscription: { id: "sub_1", customer: CUSTOMER } });
+    expect(verificarWebhookAsaas(bodyLocal4, cab(TOKEN), TOKEN)).toEqual({ eventoId: "evt_sub_1", tipo: "SUBSCRIPTION_DELETED", clienteRef: CUSTOMER });
   });
 
-  it("evento sem payment nem subscription: clienteRef null (a rota grava cliente_desconhecido)", () => {
-    const corpo = JSON.stringify({ id: "evt_x", event: "ACCOUNT_STATUS_UPDATED" });
-    expect(verificarWebhookAsaas(corpo, cab(TOKEN), TOKEN)?.clienteRef).toBeNull();
+  it("An event without payment or subscription has null clienteRef so the route records cliente_desconhecido", () => {
+    const bodyLocal5 = JSON.stringify({ id: "evt_x", event: "ACCOUNT_STATUS_UPDATED" });
+    expect(verificarWebhookAsaas(bodyLocal5, cab(TOKEN), TOKEN)?.clienteRef).toBeNull();
   });
 
   it.each([
@@ -356,301 +349,296 @@ describe("verificarWebhook", () => {
     ["⭐ token de outro tamanho (timingSafeEqual cru lançaria RangeError)", cab("curto"), TOKEN],
     ["sem header", new Headers(), TOKEN],
     ["segredo vazio nunca valida", cab(""), ""],
-  ])("%s → null, sem lançar", (_nome, headers, segredo) => {
-    expect(verificarWebhookAsaas(CORPO, headers, segredo)).toBeNull();
+  ])("%s → null without throwing", (_name, headers, secret) => {
+    expect(verificarWebhookAsaas(BODY, headers, secret)).toBeNull();
   });
 
   it.each([
     ["não é JSON", "lixo"],
     ["JSON sem id", JSON.stringify({ event: "PAYMENT_RECEIVED" })],
     ["JSON sem event", JSON.stringify({ id: "evt_1" })],
-    // Token vazado: sem teto, cada aviso gravaria uma linha do tamanho que quem manda quiser.
     ["⭐ com id de 5 KB", JSON.stringify({ id: "x".repeat(5_000), event: "PAYMENT_RECEIVED" })],
     ["⭐ com event fora do vocabulário do Asaas", JSON.stringify({ id: "evt_1", event: "payment_received" })],
     ["⭐ com payment.customer de 5 KB", JSON.stringify({ id: "evt_1", event: "PAYMENT_RECEIVED", payment: { customer: "x".repeat(5_000) } })],
     ["⭐ com subscription.customer de 5 KB", JSON.stringify({ id: "evt_1", event: "SUBSCRIPTION_DELETED", subscription: { customer: "x".repeat(5_000) } })],
   ])(
-    "token certo e corpo %s → ponteiro sem empresa, id curto e estável (nunca 401: o Asaas pausaria a fila)",
-    (_nome, corpo) => {
-      const sinal = verificarWebhookAsaas(corpo, cab(TOKEN), TOKEN);
-      expect(sinal?.clienteRef).toBeNull();
-      expect(sinal?.eventoId).toMatch(/^forma:[0-9a-f]{40}$/);
-      expect(sinal?.tipo.length).toBeLessThanOrEqual(64);
-      // A nova tentativa do Asaas com o MESMO corpo dá o mesmo id: deduplica no 23505.
-      expect(verificarWebhookAsaas(corpo, cab(TOKEN), TOKEN)?.eventoId).toBe(sinal?.eventoId);
+    "Correct token and body %s → an organization-free pointer with short stable ID, never 401 that would pause Asaas",
+    (_nameLocal, bodyLocal6) => {
+      const signalLocal = verificarWebhookAsaas(bodyLocal6, cab(TOKEN), TOKEN);
+      expect(signalLocal?.clienteRef).toBeNull();
+      expect(signalLocal?.eventoId).toMatch(/^forma:[0-9a-f]{40}$/);
+      expect(signalLocal?.tipo.length).toBeLessThanOrEqual(64);
+      expect(verificarWebhookAsaas(bodyLocal6, cab(TOKEN), TOKEN)?.eventoId).toBe(signalLocal?.eventoId);
     },
   );
 
-  it("⭐ tempo constante: compara sha256 dos dois lados com timingSafeEqual, nunca ===", () => {
-    const fonte = readFileSync(join(__dirname, "asaas.ts"), "utf8");
-    const corpo = fonte.slice(fonte.indexOf("export function verificarWebhookAsaas"), fonte.indexOf("export function criarAdaptadorAsaas"));
-    expect(corpo).toMatch(/timingSafeEqual\(createHash\("sha256"\)/);
-    expect(corpo).not.toMatch(/recebido\s*[!=]==|[!=]==\s*recebido/);
+  it("⭐ Constant time: compares both sha256 hashes with timingSafeEqual, never ===", () => {
+    const source = readFileSync(join(__dirname, "asaas.ts"), "utf8");
+    const bodyLocal7 = source.slice(source.indexOf("export function verificarWebhookAsaas"), source.indexOf("export function criarAdaptadorAsaas"));
+    expect(bodyLocal7).toMatch(/timingSafeEqual\(createHash\("sha256"\)/);
+    expect(bodyLocal7).not.toMatch(/recebido\s*[!=]==|[!=]==\s*recebido/);
   });
 
-  it("é o verificarWebhook do adaptador", () => {
-    expect(montar({}).adaptador.verificarWebhook(CORPO, cab(TOKEN), TOKEN, AGORA)?.eventoId).toBe(EVENTO.id);
+  it("Uses the adapter's verificarWebhook", () => {
+    expect(mount({}).adaptador.verificarWebhook(BODY, cab(TOKEN), TOKEN, NOW)?.eventoId).toBe(EVENT.id);
   });
 });
 
-describe("prepararWebhook e removerWebhooks", () => {
-  const URL_DO_AVISO = "https://crm.example.com/api/v1/webhooks/cobranca/asaas";
-  const NOME = `Reseller billing ${MARCA}`;
-  const CRIADO = { corpo: { object: "webhook", id: "wh_novo", name: NOME, url: URL_DO_AVISO } };
+describe("Prepare and remove webhooks", () => {
+  const URL_OF_NOTICE = "https://crm.example.com/api/v1/webhooks/cobranca/asaas";
+  const NAME = `Reseller billing ${BRAND}`;
+  const CREATED = { corpo: { object: "webhook", id: "wh_novo", name: NAME, url: URL_OF_NOTICE } };
   const TOKEN_43 = /^[A-Za-z0-9_-]{43}$/;
-  const COM_QUERY = /^https:\/\/crm\.example\.com\/api\/v1\/webhooks\/cobranca\/asaas\?conexao=[0-9a-f]{8}$/;
+  const WITH_QUERY = /^https:\/\/crm\.example\.com\/api\/v1\/webhooks\/cobranca\/asaas\?conexao=[0-9a-f]{8}$/;
 
-  it("⭐ cria com os 11 eventos e o token que devolve, e NÃO apaga nada antes de confirmar", async () => {
-    const { adaptador, chamadas } = montar({ "POST /webhooks": CRIADO });
-    const preparo = await adaptador.prepararWebhook(URL_DO_AVISO, "dono@example.com");
-    if (!("segredo" in preparo)) throw new Error("esperava o ramo automático");
-    expect(preparo.segredo).toMatch(TOKEN_43);
-    expect(Buffer.from(preparo.segredo, "base64url")).toHaveLength(32);
-    expect(chamadas.map((c) => c.rota)).toEqual(["POST /webhooks"]);
-    expect(chamadas[0]?.corpo).toEqual({
-      name: NOME,
-      url: expect.stringMatching(COM_QUERY),
+  it("⭐ Creates with all 11 events and returned token WITHOUT deleting before confirmation", async () => {
+    const { adaptador: adapterLocal12, chamadas: callsLocal12 } = mount({ "POST /webhooks": CREATED });
+    const preparation = await adapterLocal12.prepararWebhook(URL_OF_NOTICE, "dono@example.com");
+    if (!("segredo" in preparation)) throw new Error("esperava o ramo automático");
+    expect(preparation.segredo).toMatch(TOKEN_43);
+    expect(Buffer.from(preparation.segredo, "base64url")).toHaveLength(32);
+    expect(callsLocal12.map((c) => c.rota)).toEqual(["POST /webhooks"]);
+    expect(callsLocal12[0]?.corpo).toEqual({
+      name: NAME,
+      url: expect.stringMatching(WITH_QUERY),
       email: "dono@example.com",
       enabled: true,
       interrupted: false,
       apiVersion: 3,
       sendType: "SEQUENTIALLY",
-      authToken: preparo.segredo,
+      authToken: preparation.segredo,
       events: [...EVENTOS_DO_WEBHOOK_ASAAS],
     });
     expect(EVENTOS_DO_WEBHOOK_ASAAS).toHaveLength(11);
   });
 
-  it("cada conexão gera um token novo", async () => {
-    const a = await montar({ "POST /webhooks": CRIADO }).adaptador.prepararWebhook(URL_DO_AVISO, "d@example.com");
-    const b = await montar({ "POST /webhooks": CRIADO }).adaptador.prepararWebhook(URL_DO_AVISO, "d@example.com");
+  it("Every connection generates a fresh token", async () => {
+    const a = await mount({ "POST /webhooks": CREATED }).adaptador.prepararWebhook(URL_OF_NOTICE, "d@example.com");
+    const b = await mount({ "POST /webhooks": CREATED }).adaptador.prepararWebhook(URL_OF_NOTICE, "d@example.com");
     expect("segredo" in a && "segredo" in b && a.segredo !== b.segredo).toBe(true);
   });
 
-  it("⭐ confirmar apaga os desta instalação (mesma URL ou mesmo nome), poupa o novo e o de outra instalação; 404 é sucesso", async () => {
-    const { adaptador, chamadas } = montar({
-      "POST /webhooks": CRIADO,
-      "GET /webhooks": lista(
-        { id: "wh_novo", name: NOME, url: URL_DO_AVISO },
-        { id: "wh_velho", name: "Outro nome", url: URL_DO_AVISO },
-        { id: "wh_marca", name: NOME, url: "https://antigo.example.com/api/v1/webhooks/cobranca/asaas" },
+  it("⭐ Confirmation deletes this installation's endpoints by URL or name while sparing new and foreign endpoints; 404 succeeds", async () => {
+    const { adaptador: adapterLocal13, chamadas: callsLocal13 } = mount({
+      "POST /webhooks": CREATED,
+      "GET /webhooks": list(
+        { id: "wh_novo", name: NAME, url: URL_OF_NOTICE },
+        { id: "wh_velho", name: "Outro nome", url: URL_OF_NOTICE },
+        { id: "wh_marca", name: NAME, url: "https://antigo.example.com/api/v1/webhooks/cobranca/asaas" },
         { id: "wh_outra", name: "Reseller billing 0000000000000000", url: "https://homolog.example.com/x" },
       ),
       "DELETE /webhooks/wh_velho": { corpo: { deleted: true, id: "wh_velho" } },
       "DELETE /webhooks/wh_marca": { status: 404 },
     });
-    const preparo = await adaptador.prepararWebhook(URL_DO_AVISO, "d@example.com");
-    if (!("segredo" in preparo)) throw new Error("esperava o ramo automático");
-    await preparo.confirmar();
-    expect(chamadas.filter((c) => c.rota.startsWith("DELETE")).map((c) => c.rota)).toEqual([
+    const preparationLocal = await adapterLocal13.prepararWebhook(URL_OF_NOTICE, "d@example.com");
+    if (!("segredo" in preparationLocal)) throw new Error("esperava o ramo automático");
+    await preparationLocal.confirmar();
+    expect(callsLocal13.filter((c) => c.rota.startsWith("DELETE")).map((c) => c.rota)).toEqual([
       "DELETE /webhooks/wh_velho",
       "DELETE /webhooks/wh_marca",
     ]);
   });
 
-  it("⭐ reconexão: o Asaas recusa a URL repetida, então o aviso novo leva ?conexao=; confirmar deixa UM, desfazer deixa o anterior", async () => {
-    const velho = { id: "wh_velho", name: NOME, url: URL_DO_AVISO };
-    const novo = { id: "wh_novo", name: NOME, url: `${URL_DO_AVISO}?conexao=aaaaaaaa` };
-    const rotas = {
-      "POST /webhooks": CRIADO,
-      "GET /webhooks": lista(velho, novo),
+  it("⭐ Reconnection handles Asaas duplicate-URL refusal using ?conexao=; confirmation leaves ONE and undo preserves the previous one", async () => {
+    const old = { id: "wh_velho", name: NAME, url: URL_OF_NOTICE };
+    const newLocal = { id: "wh_novo", name: NAME, url: `${URL_OF_NOTICE}?conexao=aaaaaaaa` };
+    const routesLocal2 = {
+      "POST /webhooks": CREATED,
+      "GET /webhooks": list(old, newLocal),
       "DELETE /webhooks/wh_velho": { corpo: { deleted: true } },
       "DELETE /webhooks/wh_novo": { corpo: { deleted: true } },
     };
-    const a = montar(rotas);
-    const preparo = await a.adaptador.prepararWebhook(URL_DO_AVISO, "d@example.com");
-    if (!("segredo" in preparo)) throw new Error("reconexão não pode cair no ramo manual");
-    expect(a.chamadas[0]?.corpo).toMatchObject({ url: expect.stringMatching(COM_QUERY) });
-    await preparo.confirmar();
+    const a = mount(routesLocal2);
+    const preparationLocal2 = await a.adaptador.prepararWebhook(URL_OF_NOTICE, "d@example.com");
+    if (!("segredo" in preparationLocal2)) throw new Error("reconexão não pode cair no ramo manual");
+    expect(a.chamadas[0]?.corpo).toMatchObject({ url: expect.stringMatching(WITH_QUERY) });
+    await preparationLocal2.confirmar();
     expect(a.chamadas.filter((c) => c.rota.startsWith("DELETE")).map((c) => c.rota)).toEqual(["DELETE /webhooks/wh_velho"]);
-    const b = montar(rotas);
-    const outro = await b.adaptador.prepararWebhook(URL_DO_AVISO, "d@example.com");
-    if (!("segredo" in outro)) throw new Error("esperava o ramo automático");
-    await outro.desfazer();
+    const b = mount(routesLocal2);
+    const other = await b.adaptador.prepararWebhook(URL_OF_NOTICE, "d@example.com");
+    if (!("segredo" in other)) throw new Error("esperava o ramo automático");
+    await other.desfazer();
     expect(b.chamadas.filter((c) => c.rota.startsWith("DELETE")).map((c) => c.rota)).toEqual(["DELETE /webhooks/wh_novo"]);
   });
 
-  it("removerWebhooks reconhece a URL com e sem a query de conexão", async () => {
-    const { adaptador, chamadas } = montar({
-      "GET /webhooks": lista(
-        { id: "wh_1", name: "x", url: URL_DO_AVISO },
-        { id: "wh_2", name: "x", url: `${URL_DO_AVISO}?conexao=bbbbbbbb` },
+  it("removerWebhooks recognizes URLs with or without the connection query", async () => {
+    const { adaptador: adapterLocal14, chamadas: callsLocal14 } = mount({
+      "GET /webhooks": list(
+        { id: "wh_1", name: "x", url: URL_OF_NOTICE },
+        { id: "wh_2", name: "x", url: `${URL_OF_NOTICE}?conexao=bbbbbbbb` },
         { id: "wh_3", name: "x", url: "https://x.example.com" },
       ),
       "DELETE /webhooks/wh_1": { corpo: { deleted: true } },
       "DELETE /webhooks/wh_2": { corpo: { deleted: true } },
     });
-    expect(await adaptador.removerWebhooks(`${URL_DO_AVISO}?conexao=cccccccc`)).toBe(2);
-    expect(chamadas.filter((c) => c.rota.startsWith("DELETE"))).toHaveLength(2);
+    expect(await adapterLocal14.removerWebhooks(`${URL_OF_NOTICE}?conexao=cccccccc`)).toBe(2);
+    expect(callsLocal14.filter((c) => c.rota.startsWith("DELETE"))).toHaveLength(2);
   });
 
-  it("desfazer apaga só o novo", async () => {
-    const { adaptador, chamadas } = montar({ "POST /webhooks": CRIADO, "DELETE /webhooks/wh_novo": { corpo: { deleted: true } } });
-    const preparo = await adaptador.prepararWebhook(URL_DO_AVISO, "d@example.com");
-    if (!("segredo" in preparo)) throw new Error("esperava o ramo automático");
-    await preparo.desfazer();
-    expect(chamadas.map((c) => c.rota)).toEqual(["POST /webhooks", "DELETE /webhooks/wh_novo"]);
+  it("Undo deletes only the new endpoint", async () => {
+    const { adaptador: adapterLocal15, chamadas: callsLocal15 } = mount({ "POST /webhooks": CREATED, "DELETE /webhooks/wh_novo": { corpo: { deleted: true } } });
+    const preparationLocal3 = await adapterLocal15.prepararWebhook(URL_OF_NOTICE, "d@example.com");
+    if (!("segredo" in preparationLocal3)) throw new Error("esperava o ramo automático");
+    await preparationLocal3.desfazer();
+    expect(callsLocal15.map((c) => c.rota)).toEqual(["POST /webhooks", "DELETE /webhooks/wh_novo"]);
   });
 
   it.each([
     [400, { errors: [{ code: "invalid_action" }] }],
     [403, null],
-  ])("⭐ recusa definitiva (%i) → ramo manual com URL, token e eventos; nada apagado, nada repetido", async (status, corpo) => {
-    const { adaptador, chamadas } = montar({ "POST /webhooks": { status, corpo } });
-    expect(await adaptador.prepararWebhook(URL_DO_AVISO, "d@example.com")).toEqual({
-      manual: { url: expect.stringMatching(COM_QUERY), segredo: expect.stringMatching(TOKEN_43), eventos: [...EVENTOS_DO_WEBHOOK_ASAAS] },
+  ])("⭐ Definitive rejection (%i) takes the manual URL/token/events branch without deletion or repetition", async (status, bodyLocal8) => {
+    const { adaptador: adapterLocal16, chamadas: callsLocal16 } = mount({ "POST /webhooks": { status, corpo: bodyLocal8 } });
+    expect(await adapterLocal16.prepararWebhook(URL_OF_NOTICE, "d@example.com")).toEqual({
+      manual: { url: expect.stringMatching(WITH_QUERY), segredo: expect.stringMatching(TOKEN_43), eventos: [...EVENTOS_DO_WEBHOOK_ASAAS] },
     });
-    expect(chamadas).toHaveLength(1);
+    expect(callsLocal16).toHaveLength(1);
   });
 
-  it("401 sobe como credencial inválida (chave errada não é passo a passo manual)", async () => {
+  it("401 propagates as invalid credentials; a wrong key is not a manual walkthrough", async () => {
     await expect(
-      montar({ "POST /webhooks": { status: 401 } }).adaptador.prepararWebhook(URL_DO_AVISO, "d@example.com"),
+      mount({ "POST /webhooks": { status: 401 } }).adaptador.prepararWebhook(URL_OF_NOTICE, "d@example.com"),
     ).rejects.toMatchObject({ credencialInvalida: true });
   });
 
-  it("⭐ POST não repete 5xx nem rede (sem chave de idempotência, criaria dois); repete 429", async () => {
-    const fora = montar({ "POST /webhooks": { status: 503 } });
-    await expect(fora.adaptador.prepararWebhook(URL_DO_AVISO, "d@example.com")).rejects.toMatchObject({ transitorio: true });
-    expect(fora.chamadas).toHaveLength(1);
-    const rede = montar({ "POST /webhooks": ["rede_caiu", CRIADO] });
-    await expect(rede.adaptador.prepararWebhook(URL_DO_AVISO, "d@example.com")).rejects.toMatchObject({ codigo: "sem_resposta" });
-    expect(rede.chamadas).toHaveLength(1);
-    const limite = montar({ "POST /webhooks": [{ status: 429 }, CRIADO] });
-    expect("segredo" in (await limite.adaptador.prepararWebhook(URL_DO_AVISO, "d@example.com"))).toBe(true);
-    expect(limite.chamadas).toHaveLength(2);
+  it("⭐ POST retries neither 5xx nor network failures without idempotency, but retries 429", async () => {
+    const outside = mount({ "POST /webhooks": { status: 503 } });
+    await expect(outside.adaptador.prepararWebhook(URL_OF_NOTICE, "d@example.com")).rejects.toMatchObject({ transitorio: true });
+    expect(outside.chamadas).toHaveLength(1);
+    const networkLocal = mount({ "POST /webhooks": ["rede_caiu", CREATED] });
+    await expect(networkLocal.adaptador.prepararWebhook(URL_OF_NOTICE, "d@example.com")).rejects.toMatchObject({ codigo: "sem_resposta" });
+    expect(networkLocal.chamadas).toHaveLength(1);
+    const limitLocal = mount({ "POST /webhooks": [{ status: 429 }, CREATED] });
+    expect("segredo" in (await limitLocal.adaptador.prepararWebhook(URL_OF_NOTICE, "d@example.com"))).toBe(true);
+    expect(limitLocal.chamadas).toHaveLength(2);
   });
 
-  it("removerWebhooks devolve quantos apagou", async () => {
-    const { adaptador } = montar({
-      "GET /webhooks": lista({ id: "wh_1", name: NOME, url: URL_DO_AVISO }, { id: "wh_2", name: "x", url: "https://x.example.com" }),
+  it("removerWebhooks returns the deletion count", async () => {
+    const { adaptador: adapterLocal17 } = mount({
+      "GET /webhooks": list({ id: "wh_1", name: NAME, url: URL_OF_NOTICE }, { id: "wh_2", name: "x", url: "https://x.example.com" }),
       "DELETE /webhooks/wh_1": { corpo: { deleted: true } },
     });
-    expect(await adaptador.removerWebhooks(URL_DO_AVISO)).toBe(1);
+    expect(await adapterLocal17.removerWebhooks(URL_OF_NOTICE)).toBe(1);
   });
 });
 
-describe("garantirCliente", () => {
-  const ORG_DADOS = { id: ORG, nome: "Clínica Exemplo Ltda", email: "financeiro@example.com", documento: "11.222.333/0001-81" };
+describe("Ensure customer", () => {
+  const ORG_DATA = { id: ORG, nome: "Clínica Exemplo Ltda", email: "financeiro@example.com", documento: "11.222.333/0001-81" };
 
-  it("⭐ cliente que já existe pela externalReference é reaproveitado, sem POST", async () => {
-    const { adaptador, chamadas } = montar({ "GET /customers": lista({ object: "customer", id: CLIENTE, deleted: false }) });
-    expect(await adaptador.garantirCliente(ORG_DADOS)).toBe(CLIENTE);
-    expect(chamadas.map((c) => c.rota)).toEqual(["GET /customers"]);
-    expect(chamadas[0]?.url.searchParams.get("externalReference")).toBe(ORG);
+  it("⭐ Reuses an existing externalReference customer without POST", async () => {
+    const { adaptador: adapterLocal18, chamadas: callsLocal17 } = mount({ "GET /customers": list({ object: "customer", id: CUSTOMER, deleted: false }) });
+    expect(await adapterLocal18.garantirCliente(ORG_DATA)).toBe(CUSTOMER);
+    expect(callsLocal17.map((c) => c.rota)).toEqual(["GET /customers"]);
+    expect(callsLocal17[0]?.url.searchParams.get("externalReference")).toBe(ORG);
   });
 
-  it("⭐ novo: POST com o documento só em caracteres, a org na externalReference e as notificações do Asaas desligadas", async () => {
-    const { adaptador, chamadas } = montar({
-      "GET /customers": lista(),
+  it("⭐ A new customer POST includes a character-only document, organization externalReference and disabled Asaas notifications", async () => {
+    const { adaptador: adapterLocal19, chamadas: callsLocal18 } = mount({
+      "GET /customers": list(),
       "POST /customers": { corpo: { object: "customer", id: "cus_novo" } },
     });
-    expect(await adaptador.garantirCliente(ORG_DADOS)).toBe("cus_novo");
-    expect(chamadas[1]?.corpo).toEqual({
+    expect(await adapterLocal19.garantirCliente(ORG_DATA)).toBe("cus_novo");
+    expect(callsLocal18[1]?.corpo).toEqual({
       name: "Clínica Exemplo Ltda",
       email: "financeiro@example.com",
       cpfCnpj: "11222333000181",
       externalReference: ORG,
-      // A régua do sistema avisa, com a marca da empresa; o Asaas avisaria em dobro, com a marca dele (Divergência 32).
       notificationDisabled: true,
     });
   });
 
-  it("cliente removido na busca não conta: cria outro", async () => {
-    const { adaptador } = montar({
-      "GET /customers": lista({ object: "customer", id: "cus_velho", deleted: true }),
+  it("A deleted search customer does not count: creates another", async () => {
+    const { adaptador: adapterLocal20 } = mount({
+      "GET /customers": list({ object: "customer", id: "cus_velho", deleted: true }),
       "POST /customers": { corpo: { id: "cus_novo" } },
     });
-    expect(await adaptador.garantirCliente(ORG_DADOS)).toBe("cus_novo");
+    expect(await adapterLocal20.garantirCliente(ORG_DATA)).toBe("cus_novo");
   });
 
-  it("⭐ sem documento → documento_obrigatorio; dígito errado → documento_invalido; nenhum dos dois toca a rede", async () => {
-    const sem = montar({});
-    await expect(sem.adaptador.garantirCliente({ ...ORG_DADOS, documento: null })).rejects.toMatchObject({ codigo: "documento_obrigatorio", transitorio: false });
-    const errado = montar({});
-    await expect(errado.adaptador.garantirCliente({ ...ORG_DADOS, documento: "11222333000182" })).rejects.toMatchObject({ codigo: "documento_invalido" });
-    expect([...sem.chamadas, ...errado.chamadas]).toHaveLength(0);
+  it("⭐ Missing document → documento_obrigatorio; incorrect digit → documento_invalido; neither touches network", async () => {
+    const without = mount({});
+    await expect(without.adaptador.garantirCliente({ ...ORG_DATA, documento: null })).rejects.toMatchObject({ codigo: "documento_obrigatorio", transitorio: false });
+    const wrong = mount({});
+    await expect(wrong.adaptador.garantirCliente({ ...ORG_DATA, documento: "11222333000182" })).rejects.toMatchObject({ codigo: "documento_invalido" });
+    expect([...without.chamadas, ...wrong.chamadas]).toHaveLength(0);
   });
 
-  it("org que não é uuid → org_invalida, sem tocar a rede (nunca ZodError)", async () => {
-    const { adaptador, chamadas } = montar({});
-    await expect(adaptador.garantirCliente({ ...ORG_DADOS, id: "abc" })).rejects.toMatchObject({ codigo: "org_invalida" });
-    expect(chamadas).toHaveLength(0);
+  it("A non-UUID organization → org_invalida without network access, never ZodError", async () => {
+    const { adaptador: adapterLocal21, chamadas: callsLocal19 } = mount({});
+    await expect(adapterLocal21.garantirCliente({ ...ORG_DATA, id: "abc" })).rejects.toMatchObject({ codigo: "org_invalida" });
+    expect(callsLocal19).toHaveLength(0);
   });
 
-  it("⭐ POST /customers que levou 503 NÃO se repete; o 2º clique acha o cliente pela externalReference", async () => {
-    const primeiro = montar({ "GET /customers": lista(), "POST /customers": { status: 503 } });
-    await expect(primeiro.adaptador.garantirCliente(ORG_DADOS)).rejects.toMatchObject({ transitorio: true });
-    expect(primeiro.chamadas.filter((c) => c.rota === "POST /customers")).toHaveLength(1);
-    const segundo = montar({ "GET /customers": lista({ id: CLIENTE }) });
-    expect(await segundo.adaptador.garantirCliente(ORG_DADOS)).toBe(CLIENTE);
+  it("⭐ POST /customers returning 503 does NOT retry; the second click finds the customer by externalReference", async () => {
+    const first = mount({ "GET /customers": list(), "POST /customers": { status: 503 } });
+    await expect(first.adaptador.garantirCliente(ORG_DATA)).rejects.toMatchObject({ transitorio: true });
+    expect(first.chamadas.filter((c) => c.rota === "POST /customers")).toHaveLength(1);
+    const second = mount({ "GET /customers": list({ id: CUSTOMER }) });
+    expect(await second.adaptador.garantirCliente(ORG_DATA)).toBe(CUSTOMER);
   });
 
-  it("o documento nunca vai em URL nem em log", async () => {
-    const aviso = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const { adaptador, chamadas } = montar({ "GET /customers": [{ status: 503 }, lista()], "POST /customers": { corpo: { id: "c" } } });
-    await adaptador.garantirCliente(ORG_DADOS);
-    expect(chamadas.map((c) => c.url.toString()).join(" ")).not.toContain("11222333000181");
-    expect(aviso.mock.calls.flat().join(" ")).not.toContain("11222333000181");
+  it("Documents never enter URLs or logs", async () => {
+    const noticeLocal = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { adaptador: adapterLocal22, chamadas: callsLocal20 } = mount({ "GET /customers": [{ status: 503 }, list()], "POST /customers": { corpo: { id: "c" } } });
+    await adapterLocal22.garantirCliente(ORG_DATA);
+    expect(callsLocal20.map((c) => c.url.toString()).join(" ")).not.toContain("11222333000181");
+    expect(noticeLocal.mock.calls.flat().join(" ")).not.toContain("11222333000181");
   });
 });
 
-type Linha = Record<string, unknown>;
-const assinatura = (o: Linha = {}): Linha => ({
-  object: "subscription", id: "sub_1", customer: CLIENTE, status: "ACTIVE", deleted: false, cycle: "MONTHLY",
+type Row = Record<string, unknown>;
+const subscriptionLocal = (o: Row = {}): Row => ({
+  object: "subscription", id: "sub_1", customer: CUSTOMER, status: "ACTIVE", deleted: false, cycle: "MONTHLY",
   billingType: "UNDEFINED", value: 49.9, dateCreated: "2026-09-01", nextDueDate: "2026-12-01", ...o,
 });
-const cobranca = (o: Linha = {}): Linha => ({
-  object: "payment", id: "pay_1", customer: CLIENTE, subscription: "sub_1", status: "PENDING", value: 49.9,
+const billing = (o: Row = {}): Row => ({
+  object: "payment", id: "pay_1", customer: CUSTOMER, subscription: "sub_1", status: "PENDING", value: 49.9,
   dueDate: "2026-10-01", invoiceUrl: `https://sandbox.asaas.com/i/${String(o.id ?? "pay_1")}`, deleted: false, ...o,
 });
-/** `GET /subscriptions` como o Asaas: removida só aparece com includeDeleted=true; filtra status. */
-const rotaDeAssinaturas = (todas: Linha[]) => (url: URL): Resposta =>
-  lista(...todas.filter((s) =>
+const routeOfSubscriptions = (allLocal: Row[]) => (url: URL): ResponseLocal =>
+  list(...allLocal.filter((s) =>
     (url.searchParams.get("includeDeleted") === "true" || s.deleted !== true) &&
     (url.searchParams.get("status") === null || s.status === url.searchParams.get("status"))));
-/** `GET /payments` como o Asaas: por assinatura, ou por cliente + status. */
-const rotaDePagamentos = (todas: Linha[]) => (url: URL): Resposta =>
-  lista(...todas.filter((c) =>
+const routeOfPayments = (allLocal2: Row[]) => (url: URL): ResponseLocal =>
+  list(...allLocal2.filter((c) =>
     (url.searchParams.get("subscription") === null || c.subscription === url.searchParams.get("subscription")) &&
     (url.searchParams.get("customer") === null || c.customer === url.searchParams.get("customer")) &&
     (url.searchParams.get("status") === null || c.status === url.searchParams.get("status"))));
-const PLANO = { id: "1d0e4b9a-7c2f-4e1a-9b3c-5d6e7f8a9b0c", nome: "Essencial", precoCents: 4990, moeda: "BRL" as const, intervalo: "mes" as const };
+const PLAN = { id: "1d0e4b9a-7c2f-4e1a-9b3c-5d6e7f8a9b0c", nome: "Essencial", precoCents: 4990, moeda: "BRL" as const, intervalo: "mes" as const };
 
-describe("iniciarAssinatura", () => {
-  const PEDIDO = {
-    clienteRef: CLIENTE, orgId: ORG, plano: PLANO, trialAte: null as Date | null,
+describe("Start subscription", () => {
+  const REQUEST = {
+    clienteRef: CUSTOMER, orgId: ORG, plano: PLAN, trialAte: null as Date | null,
     urlDeVolta: "https://crm.example.com/cobranca/volta?para=painel", chaveIdempotencia: "idem-1",
   };
-  const criando = (extra: Record<string, Responder> = {}) =>
-    montar({
-      "GET /subscriptions": rotaDeAssinaturas([]),
-      "POST /subscriptions": { corpo: assinatura({ id: "sub_novo" }) },
-      "GET /payments": rotaDePagamentos([cobranca({ id: "pay_1", subscription: "sub_novo", dueDate: "2026-10-05" })]),
+  const creating = (extra: Record<string, Reply> = {}) =>
+    mount({
+      "GET /subscriptions": routeOfSubscriptions([]),
+      "POST /subscriptions": { corpo: subscriptionLocal({ id: "sub_novo" }) },
+      "GET /payments": routeOfPayments([billing({ id: "pay_1", subscription: "sub_novo", dueDate: "2026-10-05" })]),
       ...extra,
     });
 
-  it("⭐ plano em dólar ou euro (migration 9332) é recusado antes de qualquer chamada: o Asaas cobraria o número como real", async () => {
-    for (const moeda of ["USD", "EUR"] as const) {
-      const { adaptador, chamadas } = criando();
-      const plano = { ...PLANO, moeda };
-      expect(await adaptador.iniciarAssinatura({ ...PEDIDO, plano }).catch((e: unknown) => e)).toMatchObject({ codigo: "moeda_nao_suportada", transitorio: false });
-      expect(await adaptador.iniciarAjusteProporcional({ ...PEDIDO, plano, valorCents: 100 }).catch((e: unknown) => e)).toMatchObject({ codigo: "moeda_nao_suportada" });
-      expect(await adaptador.trocarPlano({ assinaturaRef: "sub_x", plano }).catch((e: unknown) => e)).toMatchObject({ codigo: "moeda_nao_suportada" });
-      expect(chamadas).toHaveLength(0);
+  it("⭐ Dollar/euro plans (migration 9332) reject before any call because Asaas would treat the number as reais", async () => {
+    for (const currency of ["USD", "EUR"] as const) {
+      const { adaptador: adapterLocal23, chamadas: callsLocal21 } = creating();
+      const plan = { ...PLAN, moeda: currency };
+      expect(await adapterLocal23.iniciarAssinatura({ ...REQUEST, plano: plan }).catch((e: unknown) => e)).toMatchObject({ codigo: "moeda_nao_suportada", transitorio: false });
+      expect(await adapterLocal23.iniciarAjusteProporcional({ ...REQUEST, plano: plan, valorCents: 100 }).catch((e: unknown) => e)).toMatchObject({ codigo: "moeda_nao_suportada" });
+      expect(await adapterLocal23.trocarPlano({ assinaturaRef: "sub_x", plano: plan }).catch((e: unknown) => e)).toMatchObject({ codigo: "moeda_nao_suportada" });
+      expect(callsLocal21).toHaveLength(0);
     }
   });
 
-  it("⭐ cria com UNDEFINED (Pix, boleto ou cartão na fatura) e devolve a invoiceUrl da 1ª cobrança", async () => {
-    const { adaptador, chamadas } = criando();
-    expect(await adaptador.iniciarAssinatura(PEDIDO)).toEqual({
+  it("⭐ Creates with UNDEFINED for Pix, boleto or invoice card and returns the first invoiceUrl", async () => {
+    const { adaptador: adapterLocal24, chamadas: callsLocal22 } = creating();
+    expect(await adapterLocal24.iniciarAssinatura(REQUEST)).toEqual({
       url: "https://sandbox.asaas.com/i/pay_1", expiraEm: null, assinaturaRef: "sub_novo", sessaoId: "pay_1",
     });
-    expect(chamadas.find((c) => c.rota === "PUT /payments/pay_1")?.corpo).toEqual({
+    expect(callsLocal22.find((c) => c.rota === "PUT /payments/pay_1")?.corpo).toEqual({
       callback: { successUrl: "https://crm.example.com/cobranca/volta?para=painel&voltou=1", autoRedirect: true },
     });
-    expect(chamadas.find((c) => c.rota === "POST /subscriptions")?.corpo).toEqual({
-      customer: CLIENTE, billingType: "UNDEFINED", value: 49.9, cycle: "MONTHLY", nextDueDate: "2026-10-05",
+    expect(callsLocal22.find((c) => c.rota === "POST /subscriptions")?.corpo).toEqual({
+      customer: CUSTOMER, billingType: "UNDEFINED", value: 49.9, cycle: "MONTHLY", nextDueDate: "2026-10-05",
       description: "Essencial", externalReference: ORG,
       callback: { successUrl: "https://crm.example.com/cobranca/volta?para=painel&voltou=1", autoRedirect: true },
     });
@@ -659,396 +647,393 @@ describe("iniciarAssinatura", () => {
   it.each([
     "nao-e-url", "http://crm.example.com/volta", "javascript:alert(1)",
     "https://usuario:senha@crm.example.com/volta", "https://crm.example.com/volta#fragmento",
-  ])("retorno que não serve não vai ao provedor, e a cobrança sai sem a volta automática: %s", async (urlDeVolta) => {
-    const { adaptador, chamadas } = criando();
-    expect(await adaptador.iniciarAssinatura({ ...PEDIDO, urlDeVolta })).toMatchObject({ url: "https://sandbox.asaas.com/i/pay_1" });
-    expect(chamadas.find((c) => c.rota === "POST /subscriptions")?.corpo).not.toHaveProperty("callback");
-    expect(chamadas.some((c) => c.rota.startsWith("PUT /payments"))).toBe(false);
+  ])("An unusable return is not sent to the provider; billing proceeds without automatic return: %s", async (urlOfReturn) => {
+    const { adaptador: adapterLocal25, chamadas: callsLocal23 } = creating();
+    expect(await adapterLocal25.iniciarAssinatura({ ...REQUEST, urlDeVolta: urlOfReturn })).toMatchObject({ url: "https://sandbox.asaas.com/i/pay_1" });
+    expect(callsLocal23.find((c) => c.rota === "POST /subscriptions")?.corpo).not.toHaveProperty("callback");
+    expect(callsLocal23.some((c) => c.rota.startsWith("PUT /payments"))).toBe(false);
   });
 
-  it("conta que recusa o callback (domínio não cadastrado): refaz UMA vez sem ele e a cobrança sai", async () => {
-    const { adaptador, chamadas } = criando({
-      "POST /subscriptions": (_url, corpo) =>
-        corpo !== null && typeof corpo === "object" && "callback" in corpo
+  it("An account rejecting an unregistered callback retries ONCE without it and creates the charge", async () => {
+    const { adaptador: adapterLocal26, chamadas: callsLocal24 } = creating({
+      "POST /subscriptions": (_url, bodyLocal9) =>
+        bodyLocal9 !== null && typeof bodyLocal9 === "object" && "callback" in bodyLocal9
           ? { status: 400, corpo: { errors: [{ code: "invalid_callback" }] } }
-          : { corpo: assinatura({ id: "sub_novo" }) },
+          : { corpo: subscriptionLocal({ id: "sub_novo" }) },
     });
-    expect(await adaptador.iniciarAssinatura(PEDIDO)).toMatchObject({ assinaturaRef: "sub_novo", url: "https://sandbox.asaas.com/i/pay_1" });
-    const posts = chamadas.filter((c) => c.rota === "POST /subscriptions");
+    expect(await adapterLocal26.iniciarAssinatura(REQUEST)).toMatchObject({ assinaturaRef: "sub_novo", url: "https://sandbox.asaas.com/i/pay_1" });
+    const posts = callsLocal24.filter((c) => c.rota === "POST /subscriptions");
     expect(posts).toHaveLength(2);
     expect(posts[1]?.corpo).not.toHaveProperty("callback");
-    // A fatura recusaria o mesmo callback: não insiste.
-    expect(chamadas.some((c) => c.rota.startsWith("PUT /payments"))).toBe(false);
+    expect(callsLocal24.some((c) => c.rota.startsWith("PUT /payments"))).toBe(false);
   });
 
-  it("recusa que não é do callback continua recusa (não esconde o erro de verdade)", async () => {
-    const { adaptador, chamadas } = criando({ "POST /subscriptions": { status: 400, corpo: { errors: [{ code: "invalid_customer" }] } } });
-    await expect(adaptador.iniciarAssinatura(PEDIDO)).rejects.toMatchObject({ status: 400, codigo: "invalid_customer" });
-    expect(chamadas.filter((c) => c.rota === "POST /subscriptions")).toHaveLength(2);
+  it("A rejection unrelated to callback remains a rejection without hiding the real error", async () => {
+    const { adaptador: adapterLocal27, chamadas: callsLocal25 } = creating({ "POST /subscriptions": { status: 400, corpo: { errors: [{ code: "invalid_customer" }] } } });
+    await expect(adapterLocal27.iniciarAssinatura(REQUEST)).rejects.toMatchObject({ status: 400, codigo: "invalid_customer" });
+    expect(callsLocal25.filter((c) => c.rota === "POST /subscriptions")).toHaveLength(2);
   });
 
-  it("POST que caiu (5xx) não é refeito sem callback: pode ter criado", async () => {
-    const { adaptador, chamadas } = criando({ "POST /subscriptions": { status: 503 } });
-    await expect(adaptador.iniciarAssinatura(PEDIDO)).rejects.toMatchObject({ status: 503 });
-    expect(chamadas.filter((c) => c.rota === "POST /subscriptions")).toHaveLength(1);
+  it("A failed POST with 5xx is not retried without callback because creation may have succeeded", async () => {
+    const { adaptador: adapterLocal28, chamadas: callsLocal26 } = creating({ "POST /subscriptions": { status: 503 } });
+    await expect(adapterLocal28.iniciarAssinatura(REQUEST)).rejects.toMatchObject({ status: 503 });
+    expect(callsLocal26.filter((c) => c.rota === "POST /subscriptions")).toHaveLength(1);
   });
 
-  it("falha ao pôr o callback na fatura não derruba o link válido nem cria outra assinatura", async () => {
-    const { adaptador, chamadas } = montar({
-      "GET /subscriptions": rotaDeAssinaturas([assinatura({ id: "sub_viva" })]),
-      "GET /payments": rotaDePagamentos([cobranca({ id: "pay_v", subscription: "sub_viva" })]),
+  it("Failure attaching callback to an invoice preserves the valid link without another subscription", async () => {
+    const { adaptador: adapterLocal29, chamadas: callsLocal27 } = mount({
+      "GET /subscriptions": routeOfSubscriptions([subscriptionLocal({ id: "sub_viva" })]),
+      "GET /payments": routeOfPayments([billing({ id: "pay_v", subscription: "sub_viva" })]),
       "PUT /payments/pay_v": { status: 503 },
     });
-    expect(await adaptador.iniciarAssinatura(PEDIDO)).toMatchObject({ assinaturaRef: "sub_viva", url: "https://sandbox.asaas.com/i/pay_v" });
-    expect(chamadas.filter((c) => c.rota.startsWith("POST "))).toHaveLength(0);
-    expect(chamadas.filter((c) => c.rota === "PUT /payments/pay_v").length).toBeGreaterThan(0);
+    expect(await adapterLocal29.iniciarAssinatura(REQUEST)).toMatchObject({ assinaturaRef: "sub_viva", url: "https://sandbox.asaas.com/i/pay_v" });
+    expect(callsLocal27.filter((c) => c.rota.startsWith("POST "))).toHaveLength(0);
+    expect(callsLocal27.filter((c) => c.rota === "PUT /payments/pay_v").length).toBeGreaterThan(0);
   });
 
-  it("⭐ cria cobrança avulsa proporcional no mesmo cliente e recupera o pagamento por referência idempotente", async () => {
-    const { adaptador, chamadas } = montar({
-      "GET /payments": rotaDePagamentos([]),
-      "POST /payments": { corpo: cobranca({ id: "pay_upgrade", invoiceUrl: "https://sandbox.asaas.com/i/pay_upgrade" }) },
+  it("⭐ Creates a standalone prorated charge for the same customer and recovers payment through an idempotent reference", async () => {
+    const { adaptador: adapterLocal30, chamadas: callsLocal28 } = mount({
+      "GET /payments": routeOfPayments([]),
+      "POST /payments": { corpo: billing({ id: "pay_upgrade", invoiceUrl: "https://sandbox.asaas.com/i/pay_upgrade" }) },
     });
-    const resultado = await adaptador.iniciarAjusteProporcional({
-      clienteRef: CLIENTE, orgId: ORG, plano: PLANO, valorCents: 3065, chaveIdempotencia: "troca-1", urlDeVolta: "https://crm.example.com/volta",
+    const result = await adapterLocal30.iniciarAjusteProporcional({
+      clienteRef: CUSTOMER, orgId: ORG, plano: PLAN, valorCents: 3065, chaveIdempotencia: "troca-1", urlDeVolta: "https://crm.example.com/volta",
     });
-    expect(resultado).toEqual({ pagamentoRef: "pay_upgrade", url: "https://sandbox.asaas.com/i/pay_upgrade" });
-    expect(chamadas.find((c) => c.rota === "POST /payments")?.corpo).toMatchObject({
-      customer: CLIENTE, billingType: "UNDEFINED", value: 30.65, externalReference: `upgrade:${ORG}:troca-1`,
+    expect(result).toEqual({ pagamentoRef: "pay_upgrade", url: "https://sandbox.asaas.com/i/pay_upgrade" });
+    expect(callsLocal28.find((c) => c.rota === "POST /payments")?.corpo).toMatchObject({
+      customer: CUSTOMER, billingType: "UNDEFINED", value: 30.65, externalReference: `upgrade:${ORG}:troca-1`,
     });
   });
 
   it.each([
     ["PENDING", "pendente"], ["OVERDUE", "pendente"],
-    // Cartão em análise de risco: ainda pode ser aprovado — encerrado esqueceria o pagamento.
     ["AWAITING_RISK_ANALYSIS", "pendente"],
     ["RECEIVED", "pago"], ["CONFIRMED", "pago"], ["REFUNDED", "encerrado"],
-  ])("⭐ ajuste proporcional com status %s → %s", async (status, esperado) => {
-    const { adaptador } = montar({ "GET /payments/pay_upgrade": { corpo: cobranca({ id: "pay_upgrade", status }) } });
-    await expect(adaptador.lerPagamentoProporcional("pay_upgrade")).resolves.toBe(esperado);
+  ])("⭐ Prorated adjustment with status %s → %s", async (status, expectedLocal2) => {
+    const { adaptador: adapterLocal31 } = mount({ "GET /payments/pay_upgrade": { corpo: billing({ id: "pay_upgrade", status }) } });
+    await expect(adapterLocal31.lerPagamentoProporcional("pay_upgrade")).resolves.toBe(expectedLocal2);
   });
 
-  it("⭐ #2609 expirar a sessão: DELETE /payments/{id} — a cobrança some e a invoiceUrl dela para de valer", async () => {
-    const { adaptador, chamadas } = montar({ "DELETE /payments/pay_aberta": { corpo: { id: "pay_aberta", deleted: true } } });
-    await adaptador.expirarSessao("pay_aberta");
-    expect(chamadas.map((c) => c.rota)).toEqual(["DELETE /payments/pay_aberta"]);
+  it("⭐ #2609 Session expiration uses DELETE /payments/{id}, removing the charge and invalidating invoiceUrl", async () => {
+    const { adaptador: adapterLocal32, chamadas: callsLocal29 } = mount({ "DELETE /payments/pay_aberta": { corpo: { id: "pay_aberta", deleted: true } } });
+    await adapterLocal32.expirarSessao("pay_aberta");
+    expect(callsLocal29.map((c) => c.rota)).toEqual(["DELETE /payments/pay_aberta"]);
   });
 
-  it("⭐ #2609 cobrança já apagada (404) é o efeito desejado; id que não é cobrança do Asaas recusa antes de chamar (422)", async () => {
-    const { adaptador } = montar({ "DELETE /payments/pay_aberta": { status: 404, corpo: { errors: [{ code: "not_found" }] } } });
-    await expect(adaptador.expirarSessao("pay_aberta")).resolves.toBeUndefined();
-    await expect(adaptador.expirarSessao("cs_aberta")).rejects.toMatchObject({ status: 422, codigo: "sessao_de_outro_provedor" });
+  it("⭐ #2609 Already deleted charge 404 is desired; non-Asaas-charge IDs reject before calling (422)", async () => {
+    const { adaptador: adapterLocal33 } = mount({ "DELETE /payments/pay_aberta": { status: 404, corpo: { errors: [{ code: "not_found" }] } } });
+    await expect(adapterLocal33.expirarSessao("pay_aberta")).resolves.toBeUndefined();
+    await expect(adapterLocal33.expirarSessao("cs_aberta")).rejects.toMatchObject({ status: 422, codigo: "sessao_de_outro_provedor" });
   });
 
-  it("#2609 provedor fora (5xx) ao expirar: propaga — quem chama não pode achar que o link morreu", async () => {
-    const { adaptador } = montar({ "DELETE /payments/pay_aberta": { status: 503, corpo: { errors: [{ code: "unavailable" }] } } });
-    await expect(adaptador.expirarSessao("pay_aberta")).rejects.toMatchObject({ status: 503, transitorio: true });
+  it("#2609 Provider 5xx while expiring propagates so callers cannot assume the link died", async () => {
+    const { adaptador: adapterLocal34 } = mount({ "DELETE /payments/pay_aberta": { status: 503, corpo: { errors: [{ code: "unavailable" }] } } });
+    await expect(adapterLocal34.expirarSessao("pay_aberta")).rejects.toMatchObject({ status: 503, transitorio: true });
   });
 
-  it("⭐ com teste grátis vigente, a 1ª cobrança vence no último dia do teste em São Paulo (Review Focus 5)", async () => {
-    const { adaptador, chamadas } = criando();
-    await adaptador.iniciarAssinatura({ ...PEDIDO, trialAte: new Date("2026-10-20T02:30:00Z") });
-    expect((chamadas.find((c) => c.rota === "POST /subscriptions")?.corpo as Linha).nextDueDate).toBe("2026-10-19");
+  it("⭐ During a free trial, the first charge is due on its final day in São Paulo (Review Focus 5)", async () => {
+    const { adaptador: adapterLocal35, chamadas: callsLocal30 } = creating();
+    await adapterLocal35.iniciarAssinatura({ ...REQUEST, trialAte: new Date("2026-10-20T02:30:00Z") });
+    expect((callsLocal30.find((c) => c.rota === "POST /subscriptions")?.corpo as Row).nextDueDate).toBe("2026-10-19");
   });
 
-  it("teste já vencido: vence hoje; plano anual: YEARLY", async () => {
-    const { adaptador, chamadas } = criando();
-    await adaptador.iniciarAssinatura({ ...PEDIDO, trialAte: new Date("2026-10-01T12:00:00Z"), plano: { ...PLANO, intervalo: "ano" } });
-    expect(chamadas.find((c) => c.rota === "POST /subscriptions")?.corpo).toMatchObject({ nextDueDate: "2026-10-05", cycle: "YEARLY" });
+  it("An expired trial is due today; annual plans use YEARLY", async () => {
+    const { adaptador: adapterLocal36, chamadas: callsLocal31 } = creating();
+    await adapterLocal36.iniciarAssinatura({ ...REQUEST, trialAte: new Date("2026-10-01T12:00:00Z"), plano: { ...PLAN, intervalo: "ano" } });
+    expect(callsLocal31.find((c) => c.rota === "POST /subscriptions")?.corpo).toMatchObject({ nextDueDate: "2026-10-05", cycle: "YEARLY" });
   });
 
-  it("⭐ assinatura ACTIVE já existe (POST anterior processado, resposta perdida): reaproveita, sem POST", async () => {
-    const { adaptador, chamadas } = montar({
-      "GET /subscriptions": rotaDeAssinaturas([assinatura({ id: "sub_viva" })]),
-      "GET /payments": rotaDePagamentos([cobranca({ id: "pay_v", subscription: "sub_viva" })]),
+  it("⭐ An existing ACTIVE subscription from a lost previous response is reused without POST", async () => {
+    const { adaptador: adapterLocal37, chamadas: callsLocal32 } = mount({
+      "GET /subscriptions": routeOfSubscriptions([subscriptionLocal({ id: "sub_viva" })]),
+      "GET /payments": routeOfPayments([billing({ id: "pay_v", subscription: "sub_viva" })]),
     });
-    expect(await adaptador.iniciarAssinatura(PEDIDO)).toMatchObject({ assinaturaRef: "sub_viva", url: "https://sandbox.asaas.com/i/pay_v" });
-    expect(chamadas.some((c) => c.rota === "POST /subscriptions")).toBe(false);
-    expect(chamadas[0]?.url.searchParams.get("status")).toBe("ACTIVE");
-    expect(chamadas.find((c) => c.rota === "PUT /payments/pay_v")?.corpo).toEqual({
+    expect(await adapterLocal37.iniciarAssinatura(REQUEST)).toMatchObject({ assinaturaRef: "sub_viva", url: "https://sandbox.asaas.com/i/pay_v" });
+    expect(callsLocal32.some((c) => c.rota === "POST /subscriptions")).toBe(false);
+    expect(callsLocal32[0]?.url.searchParams.get("status")).toBe("ACTIVE");
+    expect(callsLocal32.find((c) => c.rota === "PUT /payments/pay_v")?.corpo).toEqual({
       callback: { successUrl: "https://crm.example.com/cobranca/volta?para=painel&voltou=1", autoRedirect: true },
     });
   });
 
-  it("cobrança ainda não gerada: transitório (o 2º clique reaproveita a assinatura)", async () => {
-    const { adaptador } = criando({ "GET /payments": rotaDePagamentos([]) });
-    await expect(adaptador.iniciarAssinatura(PEDIDO)).rejects.toMatchObject({ codigo: "cobranca_ainda_nao_gerada", transitorio: true });
+  it("A not-yet-generated charge is transient; a second click reuses the subscription", async () => {
+    const { adaptador: adapterLocal38 } = creating({ "GET /payments": routeOfPayments([]) });
+    await expect(adapterLocal38.iniciarAssinatura(REQUEST)).rejects.toMatchObject({ codigo: "cobranca_ainda_nao_gerada", transitorio: true });
   });
 
-  it("⭐ POST /subscriptions com 502 não se repete", async () => {
-    const { adaptador, chamadas } = criando({ "POST /subscriptions": { status: 502 } });
-    await expect(adaptador.iniciarAssinatura(PEDIDO)).rejects.toMatchObject({ transitorio: true });
-    expect(chamadas.filter((c) => c.rota === "POST /subscriptions")).toHaveLength(1);
+  it("⭐ POST /subscriptions with 502 does not retry", async () => {
+    const { adaptador: adapterLocal39, chamadas: callsLocal33 } = creating({ "POST /subscriptions": { status: 502 } });
+    await expect(adapterLocal39.iniciarAssinatura(REQUEST)).rejects.toMatchObject({ transitorio: true });
+    expect(callsLocal33.filter((c) => c.rota === "POST /subscriptions")).toHaveLength(1);
   });
 
-  it("link que não é https → resposta_invalida (nunca chega à tela)", async () => {
-    const { adaptador } = criando({
-      "GET /payments": rotaDePagamentos([cobranca({ subscription: "sub_novo", invoiceUrl: "javascript:alert(1)" })]),
+  it("A non-https link → resposta_invalida and never reaches the screen", async () => {
+    const { adaptador: adapterLocal40 } = creating({
+      "GET /payments": routeOfPayments([billing({ subscription: "sub_novo", invoiceUrl: "javascript:alert(1)" })]),
     });
-    await expect(adaptador.iniciarAssinatura(PEDIDO)).rejects.toMatchObject({ codigo: "resposta_invalida" });
+    await expect(adapterLocal40.iniciarAssinatura(REQUEST)).rejects.toMatchObject({ codigo: "resposta_invalida" });
   });
 
-  it("a volta segue no callback, mas a chave de idempotência não é enviada ao Asaas", async () => {
-    const { adaptador, chamadas } = criando();
-    await adaptador.iniciarAssinatura(PEDIDO);
-    const tudo = JSON.stringify(chamadas.map((c) => [c.url.toString(), c.corpo]));
-    expect(tudo).toContain("cobranca/volta");
-    expect(tudo).not.toContain("idem-1");
+  it("The return uses callback but the idempotency key is not sent to Asaas", async () => {
+    const { adaptador: adapterLocal41, chamadas: callsLocal34 } = creating();
+    await adapterLocal41.iniciarAssinatura(REQUEST);
+    const allLocal3 = JSON.stringify(callsLocal34.map((c) => [c.url.toString(), c.corpo]));
+    expect(allLocal3).toContain("cobranca/volta");
+    expect(allLocal3).not.toContain("idem-1");
   });
 });
 
-const fim = (data: string) => fimDoDiaEmSaoPaulo(data);
+const endLocal = (data: string) => fimDoDiaEmSaoPaulo(data);
 
-describe("lerSituacao", () => {
-  const ler = (assinaturas: Linha[], cobrancas: Linha[], agora = AGORA) => {
-    const m = montar(
-      { "GET /subscriptions": rotaDeAssinaturas(assinaturas), "GET /payments": rotaDePagamentos(cobrancas) },
-      { agora: () => agora },
+describe("Read status", () => {
+  const read = (subscriptions: Row[], charges: Row[], now = NOW) => {
+    const m = mount(
+      { "GET /subscriptions": routeOfSubscriptions(subscriptions), "GET /payments": routeOfPayments(charges) },
+      { agora: () => now },
     );
-    return { ...m, situacao: m.adaptador.lerSituacao({ clienteRef: CLIENTE }) };
+    return { ...m, situacao: m.adaptador.lerSituacao({ clienteRef: CUSTOMER }) };
   };
 
-  it("sem assinatura nenhuma", async () => {
-    expect(await ler([], []).situacao).toMatchObject({
+  it("No subscription at all", async () => {
+    expect(await read([], []).situacao).toMatchObject({
       assinaturaRef: null, existe: false, assinaturasVivas: 0, cancelada: false, jaPagou: false,
       proximoVencimento: null, linkDePagamento: null, statusBruto: "sem_assinatura",
     });
   });
 
-  it("⭐ em dia: período pago e a cobrança do próximo, já gerada, aberta", async () => {
-    const { situacao } = ler([assinatura()], [
-      cobranca({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" }),
-      cobranca({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
+  it("⭐ Current: paid period and the next already-generated open charge", async () => {
+    const { situacao: statusLocal } = read([subscriptionLocal()], [
+      billing({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" }),
+      billing({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
     ]);
-    expect(await situacao).toEqual({
+    expect(await statusLocal).toEqual({
       assinaturaRef: "sub_1", existe: true, assinaturasVivas: 1, cancelada: false, cancelaNoFim: false,
-      emAtraso: false, vencidaDesde: null, proximoVencimento: fim("2026-11-01"), jaPagou: true,
+      emAtraso: false, vencidaDesde: null, proximoVencimento: endLocal("2026-11-01"), jaPagou: true,
       emTesteNoProvedorAte: null, pagamentoSemAssinaturaViva: false,
       periodoPagoDesde: new Date("2026-10-01T03:00:00.000Z"),
       linkDePagamento: "https://sandbox.asaas.com/i/pay_nov", precoCents: 4990, statusBruto: "ACTIVE",
     });
   });
 
-  it("⭐ nextDueDate NÃO é o fim do período: é a próxima cobrança ainda não gerada", async () => {
-    const { situacao } = ler([assinatura({ nextDueDate: "2026-12-01" })], [
-      cobranca({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" }),
-      cobranca({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
+  it("⭐ nextDueDate is NOT period end: it is the next charge not yet generated", async () => {
+    const { situacao: statusLocal2 } = read([subscriptionLocal({ nextDueDate: "2026-12-01" })], [
+      billing({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" }),
+      billing({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
     ]);
-    const { proximoVencimento } = await situacao;
-    expect(proximoVencimento).toEqual(fim("2026-11-01"));
-    expect(proximoVencimento).not.toEqual(fim("2026-12-01"));
+    const { proximoVencimento: nextDueDateLocal } = await statusLocal2;
+    expect(nextDueDateLocal).toEqual(endLocal("2026-11-01"));
+    expect(nextDueDateLocal).not.toEqual(endLocal("2026-12-01"));
   });
 
-  it("⭐ cobranças geradas 40 dias antes (11-01 e 12-01 pendentes, 10-01 paga) não estendem o período pago nem viram atraso (Review Focus 2)", async () => {
-    expect(await ler([assinatura({ nextDueDate: "2027-01-01" })], [
-      cobranca({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" }),
-      cobranca({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
-      cobranca({ id: "pay_dez", status: "PENDING", dueDate: "2026-12-01" }),
+  it("⭐ Charges generated 40 days ahead do not extend the paid period or become overdue (Review Focus 2)", async () => {
+    expect(await read([subscriptionLocal({ nextDueDate: "2027-01-01" })], [
+      billing({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" }),
+      billing({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
+      billing({ id: "pay_dez", status: "PENDING", dueDate: "2026-12-01" }),
     ]).situacao).toMatchObject({
-      existe: true, jaPagou: true, emAtraso: false, vencidaDesde: null, proximoVencimento: fim("2026-11-01"),
+      existe: true, jaPagou: true, emAtraso: false, vencidaDesde: null, proximoVencimento: endLocal("2026-11-01"),
       linkDePagamento: "https://sandbox.asaas.com/i/pay_nov", statusBruto: "ACTIVE",
     });
   });
 
-  it("⭐ ACTIVE só com PENDING ≠ existe (suspenso clica Assinar e não paga → continua suspenso)", async () => {
-    expect(await ler([assinatura()], [cobranca({ status: "PENDING", dueDate: "2026-10-05" })]).situacao).toMatchObject({
+  it("⭐ ACTIVE with only PENDING is not existing access; unpaid subscription keeps the account suspended", async () => {
+    expect(await read([subscriptionLocal()], [billing({ status: "PENDING", dueDate: "2026-10-05" })]).situacao).toMatchObject({
       existe: false, assinaturasVivas: 1, cancelada: false, jaPagou: false, emAtraso: false,
       linkDePagamento: "https://sandbox.asaas.com/i/pay_1", statusBruto: "ACTIVE:sem_pagamento",
     });
   });
 
-  it("⭐ CONFIRMED (cartão aprovado, saldo não liberado) já conta como pago", async () => {
-    const { situacao, chamadas } = ler([assinatura()], [cobranca({ status: "CONFIRMED", dueDate: "2026-10-01" })]);
-    expect(await situacao).toMatchObject({ existe: true, jaPagou: true, proximoVencimento: fim("2026-11-01") });
-    expect(chamadas.map((c) => c.url.searchParams.get("status"))).toEqual(expect.arrayContaining(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"]));
+  it("⭐ CONFIRMED approved-card payment already counts as paid before balance release", async () => {
+    const { situacao: statusLocal3, chamadas: callsLocal35 } = read([subscriptionLocal()], [billing({ status: "CONFIRMED", dueDate: "2026-10-01" })]);
+    expect(await statusLocal3).toMatchObject({ existe: true, jaPagou: true, proximoVencimento: endLocal("2026-11-01") });
+    expect(callsLocal35.map((c) => c.url.searchParams.get("status"))).toEqual(expect.arrayContaining(["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"]));
   });
 
-  it("⭐ removida sem includeDeleted sumiria: cancelar (DELETE) no dia 2 de mês pago → cancelada com acesso até o fim (Review Focus 3)", async () => {
-    const { situacao, chamadas } = ler(
-      [assinatura({ deleted: true })],
-      [cobranca({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" })],
+  it("⭐ includeDeleted preserves a removed subscription: canceling on paid-month day 2 retains access to period end (Review Focus 3)", async () => {
+    const { situacao: statusLocal4, chamadas: callsLocal36 } = read(
+      [subscriptionLocal({ deleted: true })],
+      [billing({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" })],
       new Date("2026-10-02T15:00:00Z"),
     );
-    expect(await situacao).toMatchObject({
+    expect(await statusLocal4).toMatchObject({
       assinaturaRef: "sub_1", existe: false, assinaturasVivas: 0, cancelada: true, jaPagou: true,
-      proximoVencimento: fim("2026-11-01"), linkDePagamento: null, statusBruto: "REMOVIDA:encerrada",
+      proximoVencimento: endLocal("2026-11-01"), linkDePagamento: null, statusBruto: "REMOVIDA:encerrada",
     });
-    expect(chamadas.find((c) => c.rota === "GET /subscriptions")?.url.searchParams.get("includeDeleted")).toBe("true");
+    expect(callsLocal36.find((c) => c.rota === "GET /subscriptions")?.url.searchParams.get("includeDeleted")).toBe("true");
   });
 
-  it.each([["INACTIVE"], ["EXPIRED"]])("%s é terminal → cancelada", async (status) => {
-    expect(await ler([assinatura({ status })], []).situacao).toMatchObject({ cancelada: true, statusBruto: `${status}:encerrada` });
+  it.each([["INACTIVE"], ["EXPIRED"]])("%s is terminal → canceled", async (status) => {
+    expect(await read([subscriptionLocal({ status })], []).situacao).toMatchObject({ cancelada: true, statusBruto: `${status}:encerrada` });
   });
 
-  it("⭐ OVERDUE: em atraso desde o fim do dia do vencimento, link da vencida mais antiga", async () => {
-    expect(await ler([assinatura()], [
-      cobranca({ id: "pay_set", status: "RECEIVED", dueDate: "2026-09-01" }),
-      cobranca({ id: "pay_out", status: "OVERDUE", dueDate: "2026-10-01" }),
-      cobranca({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
+  it("⭐ OVERDUE starts at due-day end and uses the oldest overdue link", async () => {
+    expect(await read([subscriptionLocal()], [
+      billing({ id: "pay_set", status: "RECEIVED", dueDate: "2026-09-01" }),
+      billing({ id: "pay_out", status: "OVERDUE", dueDate: "2026-10-01" }),
+      billing({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
     ]).situacao).toMatchObject({
-      existe: true, emAtraso: true, vencidaDesde: fim("2026-10-01"), proximoVencimento: fim("2026-10-01"),
+      existe: true, emAtraso: true, vencidaDesde: endLocal("2026-10-01"), proximoVencimento: endLocal("2026-10-01"),
       linkDePagamento: "https://sandbox.asaas.com/i/pay_out", statusBruto: "ACTIVE:em_atraso",
     });
   });
 
-  it("⭐ boleto PENDING que vence hoje não é atraso", async () => {
-    expect(await ler([assinatura()], [
-      cobranca({ id: "pay_set", status: "RECEIVED", dueDate: "2026-09-05" }),
-      cobranca({ id: "pay_out", status: "PENDING", dueDate: "2026-10-05" }),
+  it("⭐ A PENDING boleto due today is not overdue", async () => {
+    expect(await read([subscriptionLocal()], [
+      billing({ id: "pay_set", status: "RECEIVED", dueDate: "2026-09-05" }),
+      billing({ id: "pay_out", status: "PENDING", dueDate: "2026-10-05" }),
     ]).situacao).toMatchObject({ emAtraso: false, vencidaDesde: null });
   });
 
   it.each([["REFUNDED"], ["CHARGEBACK_REQUESTED"], ["CHARGEBACK_DISPUTE"]])(
-    "⭐ %s na cobrança do período corrente = em atraso",
+    "⭐ %s on the current-period charge means overdue",
     async (status) => {
-      expect(await ler([assinatura()], [
-        cobranca({ id: "pay_set", status: "RECEIVED", dueDate: "2026-09-01" }),
-        cobranca({ id: "pay_out", status, dueDate: "2026-10-01" }),
-        cobranca({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
-      ]).situacao).toMatchObject({ existe: true, emAtraso: true, vencidaDesde: fim("2026-10-01") });
+      expect(await read([subscriptionLocal()], [
+        billing({ id: "pay_set", status: "RECEIVED", dueDate: "2026-09-01" }),
+        billing({ id: "pay_out", status, dueDate: "2026-10-01" }),
+        billing({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
+      ]).situacao).toMatchObject({ existe: true, emAtraso: true, vencidaDesde: endLocal("2026-10-01") });
     },
   );
 
-  it("estorno de um período antigo não reabre", async () => {
-    expect(await ler([assinatura()], [
-      cobranca({ id: "pay_ago", status: "REFUNDED", dueDate: "2026-08-01" }),
-      cobranca({ id: "pay_set", status: "RECEIVED", dueDate: "2026-09-01" }),
-      cobranca({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" }),
+  it("Refunding an old period does not reopen it", async () => {
+    expect(await read([subscriptionLocal()], [
+      billing({ id: "pay_ago", status: "REFUNDED", dueDate: "2026-08-01" }),
+      billing({ id: "pay_set", status: "RECEIVED", dueDate: "2026-09-01" }),
+      billing({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" }),
     ]).situacao).toMatchObject({ emAtraso: false, vencidaDesde: null });
   });
 
-  it("⭐ cancelou e reassinou, 1º pagamento da nova pendente: principal é a nova, existe=false, jaPagou=true", async () => {
-    expect(await ler(
-      [assinatura({ id: "sub_velha", deleted: true, dateCreated: "2026-08-01" }), assinatura({ id: "sub_nova", dateCreated: "2026-10-03" })],
+  it("⭐ Cancel and resubscribe with the new first payment pending: new primary, existe=false, jaPagou=true", async () => {
+    expect(await read(
+      [subscriptionLocal({ id: "sub_velha", deleted: true, dateCreated: "2026-08-01" }), subscriptionLocal({ id: "sub_nova", dateCreated: "2026-10-03" })],
       [
-        cobranca({ id: "pay_velha", subscription: "sub_velha", status: "RECEIVED", dueDate: "2026-09-01" }),
-        cobranca({ id: "pay_nova", subscription: "sub_nova", status: "PENDING", dueDate: "2026-10-03" }),
+        billing({ id: "pay_velha", subscription: "sub_velha", status: "RECEIVED", dueDate: "2026-09-01" }),
+        billing({ id: "pay_nova", subscription: "sub_nova", status: "PENDING", dueDate: "2026-10-03" }),
       ],
     ).situacao).toMatchObject({
       assinaturaRef: "sub_nova", existe: false, jaPagou: true, assinaturasVivas: 1, cancelada: false,
-      proximoVencimento: fim("2026-10-01"), linkDePagamento: "https://sandbox.asaas.com/i/pay_nova",
+      proximoVencimento: endLocal("2026-10-01"), linkDePagamento: "https://sandbox.asaas.com/i/pay_nova",
     });
   });
 
-  it("duas vivas = cobrança dupla; a principal é a mais recente", async () => {
-    expect(await ler([assinatura({ id: "sub_a" }), assinatura({ id: "sub_b", dateCreated: "2026-10-04" })], []).situacao).toMatchObject({
+  it("Two live subscriptions mean duplicate billing; the newest is primary", async () => {
+    expect(await read([subscriptionLocal({ id: "sub_a" }), subscriptionLocal({ id: "sub_b", dateCreated: "2026-10-04" })], []).situacao).toMatchObject({
       assinaturasVivas: 2, assinaturaRef: "sub_b",
     });
   });
 
-  it("anual: o período pago termina um ano depois do vencimento", async () => {
-    expect(await ler([assinatura({ cycle: "YEARLY" })], [cobranca({ status: "RECEIVED", dueDate: "2026-03-10" })]).situacao).toMatchObject({
-      proximoVencimento: fim("2027-03-10"),
+  it("Annual: paid period ends one year after due date", async () => {
+    expect(await read([subscriptionLocal({ cycle: "YEARLY" })], [billing({ status: "RECEIVED", dueDate: "2026-03-10" })]).situacao).toMatchObject({
+      proximoVencimento: endLocal("2027-03-10"),
     });
   });
 
-  it("link que não é https não sai (e o aviso no log diz só o esquema)", async () => {
-    const aviso = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    expect((await ler([assinatura()], [cobranca({ invoiceUrl: "javascript:alert(1)" })]).situacao).linkDePagamento).toBeNull();
-    expect(aviso.mock.calls.flat().join(" ")).toContain("cobranca.link_invalido");
+  it("A non-https link is excluded and its log notice includes only the scheme", async () => {
+    const noticeLocal2 = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect((await read([subscriptionLocal()], [billing({ invoiceUrl: "javascript:alert(1)" })]).situacao).linkDePagamento).toBeNull();
+    expect(noticeLocal2.mock.calls.flat().join(" ")).toContain("cobranca.link_invalido");
   });
 
-  it("forma inesperada → resposta_invalida (sincronizar grava leitura_invalida, estado intacto)", async () => {
-    const m = montar({ "GET /subscriptions": { corpo: { data: "x" } }, "GET /payments": lista() });
-    await expect(m.adaptador.lerSituacao({ clienteRef: CLIENTE })).rejects.toMatchObject({ codigo: "resposta_invalida" });
+  it("Unexpected shape → resposta_invalida; synchronization records leitura_invalida and preserves state", async () => {
+    const m = mount({ "GET /subscriptions": { corpo: { data: "x" } }, "GET /payments": list() });
+    await expect(m.adaptador.lerSituacao({ clienteRef: CUSTOMER })).rejects.toMatchObject({ codigo: "resposta_invalida" });
   });
 });
 
-describe("trocarPlano", () => {
+describe("Change plan", () => {
   const PRO = { id: "2e1f5c0b-8d3a-4f2b-a0c4-6e7f8a9b0c1d", nome: "Pro", precoCents: 9990, moeda: "BRL" as const, intervalo: "mes" as const };
-  const trocar = (cobrancas: Linha[], put: Responder = { corpo: assinatura({ value: 99.9 }) }, agora = AGORA) => {
-    const m = montar({ "GET /payments": rotaDePagamentos(cobrancas), "PUT /subscriptions/sub_1": put }, { agora: () => agora });
+  const switchLocal = (chargesLocal: Row[], put: Reply = { corpo: subscriptionLocal({ value: 99.9 }) }, nowLocal = NOW) => {
+    const m = mount({ "GET /payments": routeOfPayments(chargesLocal), "PUT /subscriptions/sub_1": put }, { agora: () => nowLocal });
     return { ...m, troca: m.adaptador.trocarPlano({ assinaturaRef: "sub_1", plano: PRO }) };
   };
 
-  it("⭐ período pago: PUT com o valor novo e updatePendingPayments (a pendente é de período futuro)", async () => {
-    const { troca, chamadas } = trocar([
-      cobranca({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" }),
-      cobranca({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
+  it("⭐ A paid period sends PUT with the new value and updatePendingPayments for the future-period charge", async () => {
+    const { troca: change, chamadas: callsLocal37 } = switchLocal([
+      billing({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" }),
+      billing({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
     ]);
-    await troca;
-    expect(chamadas.map((c) => c.rota)).toEqual(["GET /payments", "PUT /subscriptions/sub_1"]);
-    expect(chamadas[1]?.corpo).toEqual({ value: 99.9, description: "Pro", updatePendingPayments: true });
+    await change;
+    expect(callsLocal37.map((c) => c.rota)).toEqual(["GET /payments", "PUT /subscriptions/sub_1"]);
+    expect(callsLocal37[1]?.corpo).toEqual({ value: 99.9, description: "Pro", updatePendingPayments: true });
   });
 
-  it("⭐ duas pendentes futuras (depois de um pagamento, no dublê) e a do período paga: a troca passa e as duas levam o valor novo (Review Focus 4)", async () => {
-    const { troca, chamadas } = trocar([
-      cobranca({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" }),
-      cobranca({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
-      cobranca({ id: "pay_dez", status: "PENDING", dueDate: "2026-12-01" }),
+  it("⭐ Two future pending charges plus a paid current charge allow switching and both receive the new price (Review Focus 4)", async () => {
+    const { troca: changeLocal, chamadas: callsLocal38 } = switchLocal([
+      billing({ id: "pay_out", status: "RECEIVED", dueDate: "2026-10-01" }),
+      billing({ id: "pay_nov", status: "PENDING", dueDate: "2026-11-01" }),
+      billing({ id: "pay_dez", status: "PENDING", dueDate: "2026-12-01" }),
     ]);
-    await troca;
-    // updatePendingPayments:true é o que leva o valor novo às DUAS pendentes; o dublê (Task 20) prova o efeito.
-    expect(chamadas.find((c) => c.rota === "PUT /subscriptions/sub_1")?.corpo).toMatchObject({ value: 99.9, updatePendingPayments: true });
+    await changeLocal;
+    expect(callsLocal38.find((c) => c.rota === "PUT /subscriptions/sub_1")?.corpo).toMatchObject({ value: 99.9, updatePendingPayments: true });
   });
 
   it.each([
     ["OVERDUE", "2026-09-01"],
     ["PENDING", "2026-10-05"],
     ["PENDING", "2026-10-01"],
-  ])("⭐ guarda: %s com vencimento %s (período em uso não pago) → recusa sem PUT", async (status, dueDate) => {
-    const { troca, chamadas } = trocar([cobranca({ status, dueDate })]);
-    await expect(troca).rejects.toMatchObject({ codigo: "pagamento_do_periodo_pendente", transitorio: false, status: null });
-    expect(chamadas.some((c) => c.rota.startsWith("PUT"))).toBe(false);
+  ])("⭐ Guard: %s due %s for an unpaid current period rejects without PUT", async (status, dueDate) => {
+    const { troca: changeLocal2, chamadas: callsLocal39 } = switchLocal([billing({ status, dueDate })]);
+    await expect(changeLocal2).rejects.toMatchObject({ codigo: "pagamento_do_periodo_pendente", transitorio: false, status: null });
+    expect(callsLocal39.some((c) => c.rota.startsWith("PUT"))).toBe(false);
   });
 
-  it("⭐ virada de dia: 02:30 UTC de 06/10 ainda é 05/10, e a PENDING de 06/10 não é período em uso; às 03:00 UTC já é (Review Focus 5)", async () => {
-    const cobrancas = [
-      cobranca({ id: "pay_set", status: "RECEIVED", dueDate: "2026-09-06" }),
-      cobranca({ id: "pay_out", status: "PENDING", dueDate: "2026-10-06" }),
+  it("⭐ Day rollover: 02:30 UTC on 06/10 is 05/10, so PENDING for 06/10 is future; 03:00 UTC makes it current (Review Focus 5)", async () => {
+    const chargesLocal2 = [
+      billing({ id: "pay_set", status: "RECEIVED", dueDate: "2026-09-06" }),
+      billing({ id: "pay_out", status: "PENDING", dueDate: "2026-10-06" }),
     ];
-    const antes = trocar(cobrancas, undefined, new Date("2026-10-06T02:30:00Z"));
-    await antes.troca;
-    expect(antes.chamadas.some((c) => c.rota === "PUT /subscriptions/sub_1")).toBe(true);
-    const depois = trocar(cobrancas, undefined, new Date("2026-10-06T03:00:00Z"));
-    await expect(depois.troca).rejects.toMatchObject({ codigo: "pagamento_do_periodo_pendente" });
-    expect(depois.chamadas.some((c) => c.rota.startsWith("PUT"))).toBe(false);
+    const before = switchLocal(chargesLocal2, undefined, new Date("2026-10-06T02:30:00Z"));
+    await before.troca;
+    expect(before.chamadas.some((c) => c.rota === "PUT /subscriptions/sub_1")).toBe(true);
+    const after = switchLocal(chargesLocal2, undefined, new Date("2026-10-06T03:00:00Z"));
+    await expect(after.troca).rejects.toMatchObject({ codigo: "pagamento_do_periodo_pendente" });
+    expect(after.chamadas.some((c) => c.rota.startsWith("PUT"))).toBe(false);
   });
 
-  it("⭐ no teste grátis, a 1ª cobrança (vence no fim do teste, depois de hoje) leva o valor novo", async () => {
-    const { troca, chamadas } = trocar([cobranca({ status: "PENDING", dueDate: "2026-10-06" })]);
-    await troca;
-    expect(chamadas.some((c) => c.rota === "PUT /subscriptions/sub_1")).toBe(true);
+  it("⭐ During free trial, the first future charge due at trial end gets the new price", async () => {
+    const { troca: changeLocal3, chamadas: callsLocal40 } = switchLocal([billing({ status: "PENDING", dueDate: "2026-10-06" })]);
+    await changeLocal3;
+    expect(callsLocal40.some((c) => c.rota === "PUT /subscriptions/sub_1")).toBe(true);
   });
 
-  it("⭐ a guarda NÃO usa nextDueDate: nem lê a assinatura", async () => {
-    const { troca, chamadas } = trocar([cobranca({ status: "RECEIVED", dueDate: "2026-10-01" })]);
-    await troca;
-    expect(chamadas.some((c) => c.rota.startsWith("GET /subscriptions"))).toBe(false);
+  it("⭐ The guard does NOT use nextDueDate and never reads the subscription", async () => {
+    const { troca: changeLocal4, chamadas: callsLocal41 } = switchLocal([billing({ status: "RECEIVED", dueDate: "2026-10-01" })]);
+    await changeLocal4;
+    expect(callsLocal41.some((c) => c.rota.startsWith("GET /subscriptions"))).toBe(false);
   });
 
-  it("PUT é idempotente: 503 e depois 200 → repete", async () => {
-    const { troca, chamadas } = trocar([cobranca({ status: "RECEIVED" })], [{ status: 503 }, { corpo: assinatura() }]);
-    await troca;
-    expect(chamadas.filter((c) => c.rota.startsWith("PUT"))).toHaveLength(2);
+  it("PUT is idempotent: 503 then 200 retries", async () => {
+    const { troca: changeLocal5, chamadas: callsLocal42 } = switchLocal([billing({ status: "RECEIVED" })], [{ status: 503 }, { corpo: subscriptionLocal() }]);
+    await changeLocal5;
+    expect(callsLocal42.filter((c) => c.rota.startsWith("PUT"))).toHaveLength(2);
   });
 });
 
-describe("cancelarNoFim e urlDeGerenciar", () => {
-  it("cancelar = DELETE da assinatura; 404 (já removida) é sucesso; 503 repete (DELETE é idempotente)", async () => {
-    const ok = montar({ "DELETE /subscriptions/sub_1": { corpo: { deleted: true, id: "sub_1" } } });
+describe("Cancel at end and management URL", () => {
+  it("Cancellation DELETEs the subscription; 404 succeeds and 503 retries because DELETE is idempotent", async () => {
+    const ok = mount({ "DELETE /subscriptions/sub_1": { corpo: { deleted: true, id: "sub_1" } } });
     await ok.adaptador.cancelarNoFim("sub_1");
     expect(ok.chamadas.map((c) => c.rota)).toEqual(["DELETE /subscriptions/sub_1"]);
-    await montar({ "DELETE /subscriptions/sub_1": { status: 404 } }).adaptador.cancelarNoFim("sub_1");
-    const fora = montar({ "DELETE /subscriptions/sub_1": [{ status: 503 }, { corpo: { deleted: true } }] });
-    await fora.adaptador.cancelarNoFim("sub_1");
-    expect(fora.chamadas).toHaveLength(2);
+    await mount({ "DELETE /subscriptions/sub_1": { status: 404 } }).adaptador.cancelarNoFim("sub_1");
+    const outsideLocal = mount({ "DELETE /subscriptions/sub_1": [{ status: 503 }, { corpo: { deleted: true } }] });
+    await outsideLocal.adaptador.cancelarNoFim("sub_1");
+    expect(outsideLocal.chamadas).toHaveLength(2);
   });
 
-  it("⭐ gerenciar = pagar a cobrança aberta (o Asaas não tem portal); sem cobrança aberta, null", async () => {
-    const aberto = montar({
-      "GET /subscriptions": rotaDeAssinaturas([assinatura()]),
-      "GET /payments": rotaDePagamentos([cobranca({ id: "pay_out", status: "OVERDUE" })]),
+  it("⭐ Management pays the open charge because Asaas has no portal; without one, returns null", async () => {
+    const open = mount({
+      "GET /subscriptions": routeOfSubscriptions([subscriptionLocal()]),
+      "GET /payments": routeOfPayments([billing({ id: "pay_out", status: "OVERDUE" })]),
     });
-    expect(await aberto.adaptador.urlDeGerenciar({ clienteRef: CLIENTE, urlDeVolta: "https://crm.example.com" })).toBe(
+    expect(await open.adaptador.urlDeGerenciar({ clienteRef: CUSTOMER, urlDeVolta: "https://crm.example.com" })).toBe(
       "https://sandbox.asaas.com/i/pay_out",
     );
-    const fechado = montar({ "GET /subscriptions": rotaDeAssinaturas([]), "GET /payments": rotaDePagamentos([]) });
-    expect(await fechado.adaptador.urlDeGerenciar({ clienteRef: CLIENTE, urlDeVolta: "https://crm.example.com" })).toBeNull();
+    const closed = mount({ "GET /subscriptions": routeOfSubscriptions([]), "GET /payments": routeOfPayments([]) });
+    expect(await closed.adaptador.urlDeGerenciar({ clienteRef: CUSTOMER, urlDeVolta: "https://crm.example.com" })).toBeNull();
   });
 
-  it("⭐ cumpre o contrato inteiro", () => {
-    const a: AdaptadorDeCobranca = montar({}).adaptador;
+  it("⭐ Satisfies the complete contract", () => {
+    const a: AdaptadorDeCobranca = mount({}).adaptador;
     expect(a.id).toBe("asaas");
     expect(Object.keys(a).sort()).toEqual(
       ["id", "testarChave", "prepararWebhook", "removerWebhooks", "clienteExiste", "verificarWebhook", "garantirCliente",

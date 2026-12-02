@@ -19,10 +19,10 @@ export const NODE_TYPES = [
   'collect',
   'skill',
   'action',
-  // Lembrete interno (#1540): grava `crm_tasks` e NÃO envia mensagem.
+
   'internal_task',
-  // #2065: dois tipos de ACAO que não falam com o cliente — o fluxo deixa de
-  // só mandar mensagem.
+
+
   'move_lead',
   'edit_lead_tag',
   'end',
@@ -38,9 +38,9 @@ export const NO_REPLY_BRANCH_ID = 'no_reply';
 /** The two outputs of a `condition` node evaluating its checks together (`branching: 'combined'`). */
 export const CONDITION_TRUE_BRANCH_ID = 'true';
 export const CONDITION_FALSE_BRANCH_ID = 'false';
-/** Saída do `repeat` enquanto ainda faltam voltas. */
+
 export const REPEAT_BODY_BRANCH_ID = 'body';
-/** Saída do `repeat` quando o contador chegou a zero. */
+
 export const REPEAT_DONE_BRANCH_ID = 'done';
 
 /** Branch ids the contract owns — a user-declared branch may not claim one. */
@@ -71,7 +71,7 @@ export const edgeBranchIdSchema = z
     message: `the fallback branch "${FALLBACK_BRANCH_ID}" is spelled { type: 'always' } on an edge`,
   });
 
-/** O horário em que uma espera fixa pode terminar (`wait.ate_o_horario`). */
+
 export const horarioDaEsperaSchema = z.strictObject({
   start: z.string().max(5),
   end: z.string().max(5),
@@ -84,12 +84,9 @@ export const waitConfigSchema = z
     z.strictObject({
       mode: z.literal('fixed'),
       duration_ms: z.number().int().min(300_000).max(7_776_000_000),
-      /** A espera NÃO é encurtada nem cancelada quando o contato manda mensagem. */
+
       immune_to_reply: z.boolean().optional(),
-      /**
-       * A espera só TERMINA dentro deste horário (dias + horas, no fuso da
-       * organização).
-       */
+
       ate_o_horario: horarioDaEsperaSchema.optional(),
     }),
     z.strictObject({
@@ -139,7 +136,7 @@ export const replySaveToSchema = z.discriminatedUnion('kind', [
 ]);
 export type ReplySaveTo = z.infer<typeof replySaveToSchema>;
 
-/** O que fazer quando o destino de `save_to` já tem valor (captação, ficha…). */
+
 export const ifExistsSchema = z.enum(["skip", "overwrite", "confirm"]);
 export type IfExists = z.infer<typeof ifExistsSchema>;
 
@@ -159,10 +156,7 @@ export const matchReplyConfigSchema = z
     path: ["branches"],
   });
 
-/**
- * Repete o caminho `body` N vezes, onde N vem da última resposta do contato
- * (um número, ou palavras tipo "nenhum"/"dois"), limitado por `max_count`. …
- */
+
 export const repeatConfigSchema = z.strictObject({
   max_count: z.number().int().min(1).max(20),
 });
@@ -197,10 +191,7 @@ export const aiClassifyConfigSchema = z
     }
   );
 
-/**
- * #4429 — quantas redações EXTRAS um passo de texto aceita (além do `body`).
- * Teto de configuração, e não de motor:
- */
+
 export const MAX_VARIACOES_DO_PASSO = 5;
 
 /** Action node configuration schema. - text: */
@@ -208,9 +199,9 @@ export const actionConfigSchema = z.discriminatedUnion('mode', [
   z.strictObject({
     mode: z.literal('text'),
     body: z.string().min(1).max(4000),
-    /** #4429 — OUTRAS REDAÇÕES DO MESMO PASSO. */
+
     variacoes: z.array(z.string().trim().min(1).max(4000)).max(MAX_VARIACOES_DO_PASSO).optional(),
-    /** #2734 — MÍDIA OPCIONAL (imagem, vídeo, áudio ou documento, #2972) por URL. */
+
     media_url: z.string().url().max(2000).optional(),
   }),
   z.strictObject({
@@ -221,19 +212,16 @@ export const actionConfigSchema = z.discriminatedUnion('mode', [
   z.strictObject({
     mode: z.literal('template'),
     template_id: z.string().uuid(),
-    /** De onde sai cada variável (`{{1}}`, `{{2}}`…) de um modelo APROVADO: */
+
     template_values: variaveisDoModeloSchema.optional(),
   }),
 ]);
 
-/**
- * Internal task node configuration (#1540) — os MESMOS campos da ação de
- * automação `create_task`, de propósito:
- */
+
 export const internalTaskConfigSchema = z.strictObject({
-  /** Título com `{{lead.title}}` e `{{contact.name}}`. */
+
   titulo: z.string().min(1).max(200),
-  /** De quantos dias o prazo cai a partir do disparo. */
+
   vence_em_dias: z.number().int().min(0).max(365),
   atribuir_a: z.union([
     z.literal('dono_do_lead'),
@@ -242,7 +230,7 @@ export const internalTaskConfigSchema = z.strictObject({
   prioridade: z.enum(PRIORIDADES_DA_TAREFA),
 });
 
-/** Nó `move_lead` (#2065) — mover o card para outra etapa do MESMO funil. */
+
 export const moveLeadConfigSchema = z.strictObject({
   stage_id: z.string().max(64),
   lost_reason: z.string().max(500).optional(),
@@ -271,16 +259,13 @@ export const conditionCheckSchema = z
       'tag',
       'steps_taken',
       'last_outcome',
-      // Data relativa sobre um campo personalizado do negócio — ver
-      // `condicao-por-data.ts`.
+
+
       'lead_date',
     ]),
     op: z.enum(['eq', 'neq', 'gte', 'lte', 'contains', ...OPS_DE_DATA]),
     value: z.union([z.string(), z.number()]),
-    /**
-     * A chave em `crm_leads.custom_fields` que a regra lê (ex.: `fim_teste`).
-     * Só `lead_date` usa, e para ele é OBRIGATÓRIA no PUBLISH:
-     */
+
     key: z.string().max(60, 'Field name too long: at most 60 characters.').optional(),
   })
   // ⚠️ `key` VAZIA PASSA AQUI, de propósito, e isso foi achado pela prova de
@@ -329,11 +314,8 @@ export const conditionConfigSchema = z
     path: ['checks'],
   });
 
-/** Collect node (`collect`) — uma pergunta do fluxo de ATENDIMENTO. */
-/**
- * `cpf` (PR 2 do port): o número confere pelo dígito verificador (mod-11 da
- * Receita) antes de ser aceito — na prova prática, um CPF com dígito errado foi …
- */
+
+
 export const contactFlowFieldTypeSchema = z.enum(['text', 'number', 'date', 'boolean', 'select', 'cpf']);
 export type ContactFlowFieldType = z.infer<typeof contactFlowFieldTypeSchema>;
 
@@ -347,18 +329,12 @@ export const collectConfigSchema = z
     label: z.string().min(1).max(80),
     type: contactFlowFieldTypeSchema.default('text'),
     required: z.boolean().default(true),
-    /**
-     * Permite o cliente CORRIGIR o dado a qualquer momento: com `true` (padrão),
-     * uma nova informação sobrescreve a anterior.
-     */
+
     permite_correcao: z.boolean().default(true),
     options: z.array(z.string().min(1).max(80)).max(20).optional(),
-    /** Texto sugerido da pergunta; o agente pode reescrever (checklist guiado pela IA). */
+
     question: z.string().max(400).optional(),
-    /**
-     * ONDE A RESPOSTA É GRAVADA (#3363): `contato` em `contacts.custom_fields`
-     * (o caminho de sempre) ou `negocio` no card aberto do contato …
-     */
+
     destino: z.enum(['contato', 'negocio']).optional(),
   })
   .refine((c) => c.type !== 'select' || (c.options?.length ?? 0) > 0, {
@@ -366,26 +342,20 @@ export const collectConfigSchema = z
     path: ['options'],
   });
 
-/** O destino da gravação de UMA pergunta (#3363) — ausência no grafo = `contato`. */
+
 export type DestinoDaResposta = NonNullable<z.infer<typeof collectConfigSchema>['destino']>;
 
-/** Skill node (`skill`) — puxa uma skill instalada em paralelo ao passo do fluxo. */
+
 export const skillConfigSchema = z.strictObject({
   skill_name: z.string().min(1).max(80),
 });
 
-/**
- * Ação ao finalizar um fluxo de atendimento — "quando finaliza, chama qual skill
- * ou manda pra IA". Opcional para não quebrar grafos existentes;
- */
+
 export const endFinishSchema = z.discriminatedUnion('tipo', [
   z.strictObject({ tipo: z.literal('nada') }),
   z.strictObject({ tipo: z.literal('ia'), prompt: z.string().max(1000).optional() }),
   z.strictObject({ tipo: z.literal('skill'), skill_name: z.string().min(1).max(80) }),
-  /**
-   * Encadeia a venda: ao concluir, o motor inicia OUTRO fluxo de atendimento
-   * (`fluxo` = id do `followup_flow_pointers`).
-   */
+
   z.strictObject({ tipo: z.literal('proximo_fluxo'), fluxo: z.string().min(1).max(80) }),
 ]);
 export type EndFinish = z.infer<typeof endFinishSchema>;
@@ -469,7 +439,7 @@ export const flowNodeSchema = z.discriminatedUnion('type', [
     }),
     config: repeatConfigSchema,
   }),
-  // Collect node: uma pergunta do fluxo de atendimento (coleta um campo)
+
   z.strictObject({
     id: z.string().min(1),
     type: z.literal('collect'),
@@ -480,7 +450,7 @@ export const flowNodeSchema = z.discriminatedUnion('type', [
     }),
     config: collectConfigSchema,
   }),
-  // Skill node: puxa uma skill instalada em paralelo ao passo
+
   z.strictObject({
     id: z.string().min(1),
     type: z.literal('skill'),
@@ -513,7 +483,7 @@ export const flowNodeSchema = z.discriminatedUnion('type', [
     }),
     config: internalTaskConfigSchema,
   }),
-  // Nó de ação (#2065): move o card para outra etapa do funil
+
   z.strictObject({
     id: z.string().min(1),
     type: z.literal('move_lead'),
@@ -524,7 +494,7 @@ export const flowNodeSchema = z.discriminatedUnion('type', [
     }),
     config: moveLeadConfigSchema,
   }),
-  // Nó de ação (#2065): grava tag no lead, sem mensagem
+
   z.strictObject({
     id: z.string().min(1),
     type: z.literal('edit_lead_tag'),
@@ -579,37 +549,19 @@ export const flowEdgeSchema = z.strictObject({
 export type FlowEdge = z.infer<typeof flowEdgeSchema>;
 export type FlowEdgeCondition = FlowEdge['condition'];
 
-/**
- * Configurações do fluxo (nível do grafo, não de um nó). Opcional: um grafo
- * antigo sem `settings` continua válido e cai nos defaults.
- */
+
 export const flowSettingsSchema = z.strictObject({
-  /**
-   * Quantas vezes uma pergunta pode ser feita SEM resposta antes de ser
-   * encerrada como não respondida (deixa de ser feita e não bloqueia a …
-   */
+
   max_tentativas_pergunta: z.number().int().min(1).max(10).default(3),
-  /**
-   * Palavras/expressões que LIGAM este fluxo: quando a mensagem do cliente
-   * contém uma delas, o MOTOR inicia o fluxo (entrada por gatilho, sem depender …
-   */
+
   gatilhos: z.array(z.string().min(1).max(60)).max(30).optional(),
-  /**
-   * As ETAPAS DO FUNIL que LIGAM este roteiro: quando o card do contato está
-   * numa delas, o MOTOR começa o roteiro no próximo turno daquela conversa …
-   */
+
   etapas_do_funil: z.array(z.string().min(1).max(64)).max(30).optional(),
-  /**
-   * Em quantas horas SEM mensagem do cliente o roteiro em andamento expira
-   * (0397, `fn_encerrar_roteiros_vencidos`). Ausente = 72 h.
-   */
+
   expira_em_horas: z.number().int().min(1).max(720).optional(),
-  /**
-   * O roteiro pode começar de novo para um cliente que JÁ o concluiu (#1130,
-   * decisão do doc 69: cada roteiro escolhe). Ausente = NÃO recomeça:
-   */
+
   pode_recomecar: z.boolean().optional(),
-  /** SOMENTE INTERNO (#1540): o fluxo inteiro não fala com o cliente. */
+
   somente_interno: z.boolean().optional(),
 });
 export type FlowSettings = z.infer<typeof flowSettingsSchema>;
@@ -624,41 +576,41 @@ export const flowGraphSchema = z
     edges: z.array(flowEdgeSchema).max(120),
     settings: flowSettingsSchema.optional(),
   })
-  .superRefine((grafo, ctx) => {
-    const idsDeNo = new Set<string>();
-    grafo.nodes.forEach((no, i) => {
-      if (idsDeNo.has(no.id)) {
+  .superRefine((graph, ctx) => {
+    const idsOfIn = new Set<string>();
+    graph.nodes.forEach((no, i) => {
+      if (idsOfIn.has(no.id)) {
         ctx.addIssue({
           code: 'custom',
           message: `repeated node id: "${no.id}"`,
           path: ['nodes', i],
         });
       }
-      idsDeNo.add(no.id);
+      idsOfIn.add(no.id);
     });
 
-    const idsDeAresta = new Set<string>();
-    grafo.edges.forEach((aresta, i) => {
-      if (idsDeAresta.has(aresta.id)) {
+    const idsOfEdge = new Set<string>();
+    graph.edges.forEach((edge, i) => {
+      if (idsOfEdge.has(edge.id)) {
         ctx.addIssue({
           code: 'custom',
-          message: `repeated edge id: "${aresta.id}"`,
+          message: `repeated edge id: "${edge.id}"`,
           path: ['edges', i],
         });
       }
-      idsDeAresta.add(aresta.id);
+      idsOfEdge.add(edge.id);
 
-      if (!idsDeNo.has(aresta.source)) {
+      if (!idsOfIn.has(edge.source)) {
         ctx.addIssue({
           code: 'custom',
-          message: `edge "${aresta.id}" points to a nonexistent node: "${aresta.source}"`,
+          message: `edge "${edge.id}" points to a nonexistent node: "${edge.source}"`,
           path: ['edges', i],
         });
       }
-      if (!idsDeNo.has(aresta.target)) {
+      if (!idsOfIn.has(edge.target)) {
         ctx.addIssue({
           code: 'custom',
-          message: `edge "${aresta.id}" points to a nonexistent node: "${aresta.target}"`,
+          message: `edge "${edge.id}" points to a nonexistent node: "${edge.target}"`,
           path: ['edges', i],
         });
       }
@@ -692,16 +644,13 @@ export type FlowBranch = {
   condition: FlowEdgeCondition;
 };
 
-/** Nó de saída ÚNICA: a aresta sai por ali sempre, e é isso que o rótulo diz. */
+
 const FALLBACK_ALWAYS_LABEL = 'Always';
-/**
- * Nó que JÁ tem saídas específicas. O motor só usa esta aresta quando nenhuma
- * outra serve (`selectEdge`, node-handlers), e nunca manda o lead por duas ao …
- */
+
 const FALLBACK_OTHERS_LABEL = 'Other cases';
-/** O mesmo escape num nó cujas saídas são REGRAS: "o resto", dito com a palavra das regras. */
+
 const FALLBACK_NONE_LABEL = 'None of them';
-const NO_REPLY_LABEL = 'No response';
+const IN_REPLY_LABEL = 'No response';
 
 function fallbackBranch(label: string): FlowBranch {
   return {
@@ -727,7 +676,7 @@ export function nodeBranches(node: BranchableNode): FlowBranch[] {
             : [
                 {
                   id: check.id,
-                  label: check.label ?? null, // null: o vocabulário monta a frase a partir de `check`
+                  label: check.label ?? null,
                   check,
                   kind: 'match' as const,
                   condition: { type: 'branch' as const, branch_id: check.id },
@@ -776,7 +725,7 @@ export function nodeBranches(node: BranchableNode): FlowBranch[] {
         ...classBranches,
         {
           id: NO_REPLY_BRANCH_ID,
-          label: NO_REPLY_LABEL,
+          label: IN_REPLY_LABEL,
           check: null,
           kind: 'match',
           condition: declared
@@ -799,7 +748,7 @@ export function nodeBranches(node: BranchableNode): FlowBranch[] {
         ...classBranches,
         {
           id: NO_REPLY_BRANCH_ID,
-          label: NO_REPLY_LABEL,
+          label: IN_REPLY_LABEL,
           check: null,
           kind: 'match',
           condition: { type: 'branch', branch_id: NO_REPLY_BRANCH_ID },

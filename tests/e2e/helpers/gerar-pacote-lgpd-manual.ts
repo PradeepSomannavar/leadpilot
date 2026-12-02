@@ -3,11 +3,11 @@ import { z } from "zod";
 
 import type { EventRow } from "../../../lib/event-log/dispatcher";
 
-const argumento = process.argv.indexOf("--gerar-pacote-manual");
-if (argumento >= 0) {
-  const executar = async () => {
-    const local = (valor: string) =>
-      ["127.0.0.1", "localhost"].includes(new URL(valor).hostname);
+const argument = process.argv.indexOf("--gerar-pacote-manual");
+if (argument >= 0) {
+  const run = async () => {
+    const local = (value: string) =>
+      ["127.0.0.1", "localhost"].includes(new URL(value).hostname);
     if (
       !local(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://invalid.example")
     ) {
@@ -15,7 +15,7 @@ if (argumento >= 0) {
     }
     const entrada = z
       .object({ org: z.uuid(), pedido: z.uuid(), aprovador: z.uuid() })
-      .parse(JSON.parse(process.argv[argumento + 1] ?? "null"));
+      .parse(JSON.parse(process.argv[argument + 1] ?? "null"));
     const fetchLocal = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
@@ -25,7 +25,7 @@ if (argumento >= 0) {
     };
     const { processLgpdExport } =
       await import("../../../workers/lgpd-export-worker");
-    const evento: EventRow = {
+    const event: EventRow = {
       id: randomUUID(),
       organization_id: entrada.org,
       event_type: "lgpd.data_request_received",
@@ -41,18 +41,18 @@ if (argumento >= 0) {
       attempts: 0,
       created_at: new Date().toISOString(),
     };
-    const resultado = await processLgpdExport(evento);
+    const result = await processLgpdExport(event);
     if (
-      resultado.status !== "ok" ||
-      resultado.detail !== "pending_review_no_email"
+      result.status !== "ok" ||
+      result.detail !== "pending_review_no_email"
     ) {
       throw new Error("O worker não gerou o pacote manual esperado.");
     }
     process.stdout.write(
-      `LGPD_MANUAL_PROOF=${JSON.stringify({ status: resultado.status, detail: resultado.detail })}\n`,
+      `LGPD_MANUAL_PROOF=${JSON.stringify({ status: result.status, detail: result.detail })}\n`,
     );
   };
-  void executar().catch(() => {
+  void run().catch(() => {
     process.stderr.write("Falha na preparação do pacote manual sintético.\n");
     process.exitCode = 1;
   });

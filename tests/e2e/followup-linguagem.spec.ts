@@ -5,10 +5,10 @@ import { test, expect, type Locator, type Page } from "./helpers/test";
 
 import { VALORES_DE_WIRE_NA_TELA_PROIBIDOS } from "../support/enums-do-grafo";
 
-const PRAZO_SOB_CARGA = 60_000;
+const DEADLINE_UNDER_LOAD = 60_000;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA = path.join(process.cwd(), "evidence", "followup-vivo");
-fs.mkdirSync(EVIDENCIA, { recursive: true });
+const EVIDENCE = path.join(process.cwd(), "evidence", "followup-vivo");
+fs.mkdirSync(EVIDENCE, { recursive: true });
 
 interface Creds {
   password: string;
@@ -25,38 +25,35 @@ function creds(): Creds {
   return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
 }
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
-  await page.waitForURL(/\/app\//, { timeout: PRAZO_SOB_CARGA });
+  await page.waitForURL(/\/app\//, { timeout: DEADLINE_UNDER_LOAD });
 }
 
-function apareceComoPalavra(texto: string, valor: string): boolean {
-  return new RegExp(`(^|[^\\p{L}\\p{N}_])${valor}([^\\p{L}\\p{N}_]|$)`, "iu").test(texto);
+function appearsHowWord(text: string, value: string): boolean {
+  return new RegExp(`(^|[^\\p{L}\\p{N}_])${value}([^\\p{L}\\p{N}_]|$)`, "iu").test(text);
 }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
-/** Tudo que o painel mostra: texto visível + o que está escrito dentro dos campos. */
-async function oQuePainelMostra(painel: Locator): Promise<{ texto: string; valoresDeCampo: string[] }> {
-  const texto = (await painel.innerText()).trim();
-  const valoresDeCampo = await painel.locator("input[type='text'], input:not([type]), textarea").evaluateAll(
-    (campos) => campos.map((c) => (c as HTMLInputElement | HTMLTextAreaElement).value),
+async function thatPanelShows(panel: Locator): Promise<{ texto: string; valoresDeCampo: string[] }> {
+  const text = (await panel.innerText()).trim();
+  const valuesOfField = await panel.locator("input[type='text'], input:not([type]), textarea").evaluateAll(
+    (fields) => fields.map((c) => (c as HTMLInputElement | HTMLTextAreaElement).value),
   );
-  return { texto, valoresDeCampo };
+  return { texto: text, valoresDeCampo: valuesOfField };
 }
 
-test.describe("construtor de follow-up — a tela não fala em código (W2-LINGUAGEM)", () => {
+test.describe("follow-up builder — the screen does not speak in code (W2-LANGUAGE)", () => {
   test.use({ viewport: { width: 1600, height: 900 } });
   test.describe.configure({ timeout: 240_000 });
 
-  test("nenhum valor de wire e nenhum UUID aparecem no painel de nenhum tipo de nó", async ({ page }) => {
+  test("no wire values and no UUIDs appear in the panel for any node type", async ({ page }) => {
     const c = creds();
 
-    // Guarda de vacuidade: uma derivação quebrada devolveria lista vazia, e aí
-    // "não achei nada proibido" seria verdade sem ter olhado para nada.
     expect(
       VALORES_DE_WIRE_NA_TELA_PROIBIDOS.length,
       "a derivação do schema devolveu lista vazia — instrumento quebrado",
@@ -66,57 +63,54 @@ test.describe("construtor de follow-up — a tela não fala em código (W2-LINGU
 
     await login(page, c.users.manager!.email, c.password);
 
-    const criaModelo = await page.request.post("/api/v1/message-templates", {
+    const createsTemplate = await page.request.post("/api/v1/message-templates", {
       data: { title: `E2E Linguagem ${Date.now()}`, body: "Hi {{nome}}, how are you?" },
     });
-    expect(criaModelo.status(), "o seletor de modelo só existe se houver ao menos um").toBe(201);
+    expect(createsTemplate.status(), "o seletor de modelo só existe se houver ao menos um").toBe(201);
 
     await page.goto("/app/ai/followups");
-    const nomeDoFluxo = `E2E Linguagem ${Date.now()}`;
+    const nameOfFlow = `E2E Linguagem ${Date.now()}`;
     await page.getByRole("button", { name: "New flow" }).click();
-    const dialogo = page.getByRole("dialog");
-    const campoNome = dialogo.getByLabel("Name");
-    // O Radix anima a abertura; um fill() antes do foco é engolido.
-    await expect(campoNome).toBeFocused({ timeout: PRAZO_SOB_CARGA });
-    await campoNome.fill(nomeDoFluxo);
-    await expect(campoNome).toHaveValue(nomeDoFluxo);
-    await dialogo.getByRole("button", { name: "Create flow" }).click();
-    await expect(dialogo).not.toBeVisible({ timeout: PRAZO_SOB_CARGA });
+    const dialog = page.getByRole("dialog");
+    const fieldName = dialog.getByLabel("Name");
+    await expect(fieldName).toBeFocused({ timeout: DEADLINE_UNDER_LOAD });
+    await fieldName.fill(nameOfFlow);
+    await expect(fieldName).toHaveValue(nameOfFlow);
+    await dialog.getByRole("button", { name: "Create flow" }).click();
+    await expect(dialog).not.toBeVisible({ timeout: DEADLINE_UNDER_LOAD });
 
-    await page.locator("li", { hasText: nomeDoFluxo }).getByRole("link").click();
+    await page.locator("li", { hasText: nameOfFlow }).getByRole("link").click();
     await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]+$/);
     const flowId = page.url().split("/").pop()!;
-    await expect(page.locator(".react-flow")).toBeVisible({ timeout: PRAZO_SOB_CARGA });
+    await expect(page.locator(".react-flow")).toBeVisible({ timeout: DEADLINE_UNDER_LOAD });
 
     try {
-      const tipos = ["trigger", "wait", "condition", "ai_classify", "action", "end"] as const;
-      for (const tipo of tipos) await page.getByTestId(`palette-add-${tipo}`).click();
+      const types = ["trigger", "wait", "condition", "ai_classify", "action", "end"] as const;
+      for (const type of types) await page.getByTestId(`palette-add-${type}`).click();
 
       const vazamentos: string[] = [];
-      for (const tipo of tipos) {
-        await page.locator(`.react-flow__node[data-id^="${tipo}-"]`).first().click();
-        const painel = page.getByTestId("node-config-panel");
-        await expect(painel).toBeVisible({ timeout: PRAZO_SOB_CARGA });
+      for (const type of types) {
+        await page.locator(`.react-flow__node[data-id^="${type}-"]`).first().click();
+        const panel = page.getByTestId("node-config-panel");
+        await expect(panel).toBeVisible({ timeout: DEADLINE_UNDER_LOAD });
 
-        const { texto, valoresDeCampo } = await oQuePainelMostra(painel);
-        for (const valor of VALORES_DE_WIRE_NA_TELA_PROIBIDOS) {
-          if (apareceComoPalavra(texto, valor)) vazamentos.push(`${tipo}: mostra o valor de wire "${valor}"`);
+        const { texto: text, valoresDeCampo: valuesOfField } = await thatPanelShows(panel);
+        for (const value of VALORES_DE_WIRE_NA_TELA_PROIBIDOS) {
+          if (appearsHowWord(text, value)) vazamentos.push(`${type}: mostra o valor de wire "${value}"`);
         }
-        for (const escrito of valoresDeCampo) {
-          if (UUID.test(escrito)) vazamentos.push(`${tipo}: campo de texto com UUID (${escrito})`);
+        for (const written of valuesOfField) {
+          if (UUID.test(written)) vazamentos.push(`${type}: campo de texto com UUID (${written})`);
         }
 
-        await page.screenshot({ path: path.join(EVIDENCIA, `linguagem-painel-${tipo}.png`), fullPage: true });
+        await page.screenshot({ path: path.join(EVIDENCE, `linguagem-painel-${type}.png`), fullPage: true });
       }
 
       expect(vazamentos, "o painel ainda fala em código").toEqual([]);
 
-      // O nó de ação é onde estavam os dois campos de UUID: prova positiva de
-      // que o lugar deles virou seletor, e não simplesmente sumiu da tela.
       await page.locator('.react-flow__node[data-id^="action-"]').first().click();
-      const painelDaAcao = page.getByTestId("node-config-panel");
-      await expect(painelDaAcao.locator("#action-fallback")).toBeVisible({ timeout: PRAZO_SOB_CARGA });
-      await expect(painelDaAcao.locator("input#action-fallback")).toHaveCount(0);
+      const panelOfAction = page.getByTestId("node-config-panel");
+      await expect(panelOfAction.locator("#action-fallback")).toBeVisible({ timeout: DEADLINE_UNDER_LOAD });
+      await expect(panelOfAction.locator("input#action-fallback")).toHaveCount(0);
     } finally {
       await page.request.post(`/api/v1/ai/followup-flows/${flowId}/disable`, { data: {} });
     }

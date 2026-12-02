@@ -2,11 +2,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 const a = "10000000-0000-4000-8000-000000000011",
   b = "10000000-0000-4000-8000-000000000012";
-const campaignA = "20000000-0000-4000-8000-000000000011",
+const campaign = "20000000-0000-4000-8000-000000000011",
   campaignB = "20000000-0000-4000-8000-000000000012";
 beforeAll(() =>
   sql(`insert into organizations(id,slug,legal_name,display_name) values ('${a}','prospect-a','A','A'),('${b}','prospect-b','B','B');
-insert into prospecting_campaigns(id,organization_id,request_id,name,search) values ('${campaignA}','${a}',gen_random_uuid(),'A','{}'),('${campaignB}','${b}',gen_random_uuid(),'B','{}');`),
+insert into prospecting_campaigns(id,organization_id,request_id,name,search) values ('${campaign}','${a}',gen_random_uuid(),'A','{}'),('${campaignB}','${b}',gen_random_uuid(),'B','{}');`),
 );
 describe("prospecting tenant boundary and durable deduplication", () => {
   it("denies every browser role direct access to credentials and campaign commands", () => {
@@ -30,34 +30,34 @@ describe("prospecting tenant boundary and durable deduplication", () => {
   });
   it("deduplicates place and phone within a tenant, while separating tenants", () => {
     sql(
-      `insert into prospecting_candidates(organization_id,campaign_id,place_id,phone,data) values ('${a}','${campaignA}','same','+5511999990000','{}'),('${b}','${campaignB}','same','+5511999990000','{}')`,
+      `insert into prospecting_candidates(organization_id,campaign_id,place_id,phone,data) values ('${a}','${campaign}','same','+5511999990000','{}'),('${b}','${campaignB}','same','+5511999990000','{}')`,
     );
     expect(() =>
       sql(
-        `insert into prospecting_candidates(organization_id,campaign_id,place_id,phone,data) values ('${a}','${campaignA}','different','+5511999990000','{}')`,
+        `insert into prospecting_candidates(organization_id,campaign_id,place_id,phone,data) values ('${a}','${campaign}','different','+5511999990000','{}')`,
       ),
     ).toThrow();
     expect(() =>
       sql(
-        `insert into prospecting_candidates(organization_id,campaign_id,place_id,data) values ('${a}','${campaignA}','same','{}')`,
+        `insert into prospecting_candidates(organization_id,campaign_id,place_id,data) values ('${a}','${campaign}','same','{}')`,
       ),
     ).toThrow();
     expect(sql("select count(*) from prospecting_candidates")).toBe("2");
   });
   it("allows only one running campaign per NUMBER (channel) in a tenant, including concurrent commands", () => {
-    const canal1 = "40000000-0000-4000-8000-000000000011",
-      canal2 = "40000000-0000-4000-8000-000000000012";
+    const channel1 = "40000000-0000-4000-8000-000000000011",
+      channel2 = "40000000-0000-4000-8000-000000000012";
     sql(
-      `update prospecting_campaigns set status='running',channel_session_id='${canal1}' where id in ('${campaignA}','${campaignB}')`,
+      `update prospecting_campaigns set status='running',channel_session_id='${channel1}' where id in ('${campaign}','${campaignB}')`,
     );
     expect(() =>
       sql(
-        `insert into prospecting_campaigns(organization_id,request_id,name,search,status,channel_session_id) values ('${a}',gen_random_uuid(),'other number','{}','running','${canal2}')`,
+        `insert into prospecting_campaigns(organization_id,request_id,name,search,status,channel_session_id) values ('${a}',gen_random_uuid(),'other number','{}','running','${channel2}')`,
       ),
     ).not.toThrow();
     expect(() =>
       sql(
-        `insert into prospecting_campaigns(organization_id,request_id,name,search,status,channel_session_id) values ('${a}',gen_random_uuid(),'duplicate','{}','running','${canal1}')`,
+        `insert into prospecting_campaigns(organization_id,request_id,name,search,status,channel_session_id) values ('${a}',gen_random_uuid(),'duplicate','{}','running','${channel1}')`,
       ),
     ).toThrow(/prospecting_one_running_canal/);
   });
@@ -68,7 +68,7 @@ describe("prospecting contact erasure", () => {
     const contact = "30000000-0000-4000-8000-000000000011";
     sql(`insert into contacts(id,organization_id,name,phone_number) values ('${contact}','${a}','Pessoa Teste','+5511988880000');
       insert into prospecting_candidates(organization_id,campaign_id,place_id,phone,data,status,contact_id,error)
-      values ('${a}','${campaignA}','erase-place','+5511988880000','{"name":"Pessoa Teste","emails":["pessoa@example.test"],"address":"Rua Teste"}','queued','${contact}','Pessoa Teste');
+      values ('${a}','${campaign}','erase-place','+5511988880000','{"name":"Pessoa Teste","emails":["pessoa@example.test"],"address":"Rua Teste"}','queued','${contact}','Pessoa Teste');
       select fn_lgpd_cascade_redact_contact('${a}','${contact}',gen_random_uuid());`);
     const erased = JSON.parse(
       sql(
@@ -92,8 +92,8 @@ describe("prospecting contact erasure", () => {
       ),
     ).toBe("true");
     sql(`insert into prospecting_candidates(organization_id,campaign_id,place_id,phone,data) values
-      ('${a}','${campaignA}','erase-place','+5511977770000','{}'),
-      ('${a}','${campaignA}','different-erase-place','+5511988880000','{}'),
+      ('${a}','${campaign}','erase-place','+5511977770000','{}'),
+      ('${a}','${campaign}','different-erase-place','+5511988880000','{}'),
       ('${b}','${campaignB}','erase-place','+5511988880000','{}');`);
     expect(
       sql(

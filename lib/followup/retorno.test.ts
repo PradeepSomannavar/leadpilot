@@ -13,15 +13,15 @@ import {
 } from "./retorno";
 import { resolveJanelaDeRetorno, RETORNO_MIN_AHEAD_MS_PADRAO } from "./janela";
 
-const AGORA = new Date("2026-08-04T12:00:00Z");
-const JANELA = { minAheadMs: 30 * 60_000, maxAheadMs: 30 * 86_400_000, staggerWindowMs: 0 };
+const NOW = new Date("2026-08-04T12:00:00Z");
+const WINDOW = { minAheadMs: 30 * 60_000, maxAheadMs: 30 * 86_400_000, staggerWindowMs: 0 };
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
 
-function retornoFake(over: Partial<RetornoAgendado> = {}): RetornoAgendado {
+function returnFake(over: Partial<RetornoAgendado> = {}): RetornoAgendado {
   return {
     id: "ret-1",
-    contactId: CONTATO,
+    contactId: CONTACT,
     quando: "2026-08-06T13:00:00.000Z",
     prometidoPara: "2026-08-06T13:00:00Z",
     situacao: "agendado",
@@ -33,76 +33,76 @@ function retornoFake(over: Partial<RetornoAgendado> = {}): RetornoAgendado {
   };
 }
 
-interface Espiao {
+interface Spy {
   db: RetornoDb;
   inseridos: Array<{ contactId: string; quando: Date; payload: PayloadDoRetorno }>;
   cancelados: string[];
 }
 
-function fakeDb(over: Partial<RetornoDb> = {}): Espiao {
-  const inseridos: Espiao["inseridos"] = [];
-  const cancelados: string[] = [];
+function fakeDb(over: Partial<RetornoDb> = {}): Spy {
+  const inserted: Spy["inseridos"] = [];
+  const canceled: string[] = [];
   const db: RetornoDb = {
     buscaRetornoVivo: async () => null,
     insere: async (_orgId, input) => {
-      inseridos.push({ contactId: input.contactId, quando: input.quando, payload: input.payload });
-      return retornoFake({ quando: input.quando.toISOString() });
+      inserted.push({ contactId: input.contactId, quando: input.quando, payload: input.payload });
+      return returnFake({ quando: input.quando.toISOString() });
     },
-    buscaPorId: async () => retornoFake(),
+    buscaPorId: async () => returnFake(),
     marcaCancelado: async (_orgId, id) => {
-      cancelados.push(id);
+      canceled.push(id);
       return true;
     },
-    lista: async () => [retornoFake()],
+    lista: async () => [returnFake()],
     ...over,
   };
-  return { db, inseridos, cancelados };
+  return { db, inseridos: inserted, cancelados: canceled };
 }
 
 describe("validaInstanteDoRetorno", () => {
-  it("recusa data que não é ISO 8601", () => {
-    const r = validaInstanteDoRetorno("amanhã de manhã", AGORA, JANELA);
+  it("rejects non-ISO-8601 dates", () => {
+    const r = validaInstanteDoRetorno("amanhã de manhã", NOW, WINDOW);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("instante_invalido");
   });
 
-  it("recusa instante no passado", () => {
-    const r = validaInstanteDoRetorno("2026-08-04T11:59:00Z", AGORA, JANELA);
+  it("rejects past instants", () => {
+    const r = validaInstanteDoRetorno("2026-08-04T11:59:00Z", NOW, WINDOW);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("instante_no_passado");
   });
 
-  it("recusa cedo demais (dentro da antecedência mínima)", () => {
-    // 29 min à frente, com mínimo de 30: o limite inferior é o que separa
-    // "retorno" de "responder de novo agora", e é onde o off-by-one mora.
-    const r = validaInstanteDoRetorno("2026-08-04T12:29:00Z", AGORA, JANELA);
+  it("rejects times within minimum notice", () => {
+
+
+    const r = validaInstanteDoRetorno("2026-08-04T12:29:00Z", NOW, WINDOW);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("instante_fora_da_janela");
   });
 
-  it("aceita EXATAMENTE na antecedência mínima", () => {
-    const r = validaInstanteDoRetorno("2026-08-04T12:30:00Z", AGORA, JANELA);
+  it("accepts EXACT minimum notice", () => {
+    const r = validaInstanteDoRetorno("2026-08-04T12:30:00Z", NOW, WINDOW);
     expect(r.ok).toBe(true);
   });
 
-  it("aceita EXATAMENTE no horizonte máximo e recusa um minuto além", () => {
-    const noLimite = new Date(AGORA.getTime() + JANELA.maxAheadMs).toISOString();
-    expect(validaInstanteDoRetorno(noLimite, AGORA, JANELA).ok).toBe(true);
+  it("accepts EXACT maximum horizon; rejects one minute beyond", () => {
+    const inLimit = new Date(NOW.getTime() + WINDOW.maxAheadMs).toISOString();
+    expect(validaInstanteDoRetorno(inLimit, NOW, WINDOW).ok).toBe(true);
 
-    const alem = new Date(AGORA.getTime() + JANELA.maxAheadMs + 60_000).toISOString();
-    const r = validaInstanteDoRetorno(alem, AGORA, JANELA);
+    const beyond = new Date(NOW.getTime() + WINDOW.maxAheadMs + 60_000).toISOString();
+    const r = validaInstanteDoRetorno(beyond, NOW, WINDOW);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("instante_fora_da_janela");
   });
 });
 
 describe("agendaRetorno", () => {
-  it("cria o retorno e leva motivo, promessa e instante ABSOLUTO no payload", async () => {
-    const espiao = fakeDb();
+  it("creates returns with reason, promise and ABSOLUTE payload instant", async () => {
+    const spy = fakeDb();
     const r = await agendaRetorno(
-      espiao.db,
-      { agora: AGORA, janela: JANELA },
-      { orgId: ORG, contactId: CONTATO },
+      spy.db,
+      { agora: NOW, janela: WINDOW },
+      { orgId: ORG, contactId: CONTACT },
       {
         motivo: "reconfirmar a consulta",
         prometidoPara: "2026-08-06T13:00:00Z",
@@ -111,23 +111,23 @@ describe("agendaRetorno", () => {
     );
 
     expect(r.ok).toBe(true);
-    expect(espiao.inseridos).toHaveLength(1);
-    const payload = espiao.inseridos[0]!.payload;
-    // `promised_at` é o que o turno futuro lê para saber o que foi combinado.
-    // Perdê-lo faria o agente reabrir a conversa sem lembrar da própria promessa.
+    expect(spy.inseridos).toHaveLength(1);
+    const payload = spy.inseridos[0]!.payload;
+
+
     expect(payload.promised_at).toBe("2026-08-06T13:00:00Z");
     expect(payload.reason).toBe("reconfirmar a consulta");
     expect(payload.promise).toBe("confirmo com você na quarta");
   });
 
-  it("NÃO cria um segundo retorno quando já existe um vivo", async () => {
-    const existente = retornoFake({ id: "ret-existente" });
-    const espiao = fakeDb({ buscaRetornoVivo: async () => existente });
+  it("never creates a second live return", async () => {
+    const existing = returnFake({ id: "ret-existente" });
+    const spyLocal = fakeDb({ buscaRetornoVivo: async () => existing });
 
     const r = await agendaRetorno(
-      espiao.db,
-      { agora: AGORA, janela: JANELA },
-      { orgId: ORG, contactId: CONTATO },
+      spyLocal.db,
+      { agora: NOW, janela: WINDOW },
+      { orgId: ORG, contactId: CONTACT },
       { motivo: "reconfirmar", prometidoPara: "2026-08-06T13:00:00Z", promessa: "volto quarta" },
     );
 
@@ -135,53 +135,53 @@ describe("agendaRetorno", () => {
     if (r.ok) throw new Error("esperava recusa");
     expect(r.codigo).toBe("ja_existe_retorno");
     expect(r.existente?.id).toBe("ret-existente");
-    // O guard vale pelo que ele IMPEDE: sem esta asserção, uma implementação que
-    // devolvesse a recusa E inserisse mesmo assim passaria.
-    expect(espiao.inseridos).toHaveLength(0);
+
+
+    expect(spyLocal.inseridos).toHaveLength(0);
   });
 
-  it("não consulta o banco quando o instante já é inválido", async () => {
-    // A ordem importa: validar depois da consulta gastaria uma ida ao banco em
-    // todo turno em que o modelo escreve "amanhã", que é o erro mais comum dele.
-    let consultas = 0;
-    const espiao = fakeDb({
+  it("invalid instants avoid database queries", async () => {
+
+
+    let queries = 0;
+    const spyLocal2 = fakeDb({
       buscaRetornoVivo: async () => {
-        consultas += 1;
+        queries += 1;
         return null;
       },
     });
     await agendaRetorno(
-      espiao.db,
-      { agora: AGORA, janela: JANELA },
-      { orgId: ORG, contactId: CONTATO },
+      spyLocal2.db,
+      { agora: NOW, janela: WINDOW },
+      { orgId: ORG, contactId: CONTACT },
       { motivo: "x", prometidoPara: "amanhã", promessa: "y" },
     );
-    expect(consultas).toBe(0);
+    expect(queries).toBe(0);
   });
 
-  it("aplica o stagger: dois contatos no mesmo minuto não disparam juntos", async () => {
-    const janelaComStagger = { ...JANELA, staggerWindowMs: 60_000 };
-    const quandos: number[] = [];
-    for (const contato of [CONTATO, "33333333-3333-4333-8333-333333333333"]) {
-      const espiao = fakeDb();
+  it("staggers same-minute contacts instead of simultaneous dispatch", async () => {
+    const windowWithStagger = { ...WINDOW, staggerWindowMs: 60_000 };
+    const times: number[] = [];
+    for (const contact of [CONTACT, "33333333-3333-4333-8333-333333333333"]) {
+      const spyLocal3 = fakeDb();
       await agendaRetorno(
-        espiao.db,
-        { agora: AGORA, janela: janelaComStagger },
-        { orgId: ORG, contactId: contato },
+        spyLocal3.db,
+        { agora: NOW, janela: windowWithStagger },
+        { orgId: ORG, contactId: contact },
         { motivo: "x", prometidoPara: "2026-08-06T13:00:00Z", promessa: "y" },
       );
-      quandos.push(espiao.inseridos[0]!.quando.getTime());
+      times.push(spyLocal3.inseridos[0]!.quando.getTime());
     }
-    expect(quandos[0]).not.toBe(quandos[1]);
+    expect(times[0]).not.toBe(times[1]);
   });
 });
 
 describe("cancelaRetorno", () => {
-  it("cancela um retorno agendado", async () => {
-    const espiao = fakeDb();
+  it("cancels scheduled returns", async () => {
+    const spyLocal4 = fakeDb();
     const r = await cancelaRetorno(
-      espiao.db,
-      { agora: AGORA },
+      spyLocal4.db,
+      { agora: NOW },
       { orgId: ORG, retornoId: "ret-1" },
       { motivo: "o cliente respondeu" },
     );
@@ -189,30 +189,30 @@ describe("cancelaRetorno", () => {
     if (!r.ok) throw new Error("esperava sucesso");
     expect(r.retorno.situacao).toBe("cancelado");
     expect(r.retorno.motivoDoCancelamento).toBe("o cliente respondeu");
-    expect(espiao.cancelados).toEqual(["ret-1"]);
+    expect(spyLocal4.cancelados).toEqual(["ret-1"]);
   });
 
-  it("recusa cancelar um retorno que JÁ DISPAROU — e não escreve nada", async () => {
-    // Reescrever o desfecho de um retorno que já aconteceu transformaria
-    // histórico em ficção: a mensagem foi ao cliente, e a linha diria que não.
-    const espiao = fakeDb({ buscaPorId: async () => retornoFake({ situacao: "disparado" }) });
+  it("rejects ALREADY-FIRED return cancellation without writes", async () => {
+
+
+    const spyLocal5 = fakeDb({ buscaPorId: async () => returnFake({ situacao: "disparado" }) });
     const r = await cancelaRetorno(
-      espiao.db,
-      { agora: AGORA },
+      spyLocal5.db,
+      { agora: NOW },
       { orgId: ORG, retornoId: "ret-1" },
       { motivo: "tarde demais" },
     );
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
     expect(r.codigo).toBe("ja_encerrado");
-    expect(espiao.cancelados).toEqual([]);
+    expect(spyLocal5.cancelados).toEqual([]);
   });
 
-  it("perder a corrida para o disparo vira ja_encerrado, nunca sucesso", async () => {
-    const espiao = fakeDb({ marcaCancelado: async () => false });
+  it("losing dispatch races yields ja_encerrado, never success", async () => {
+    const spyLocal6 = fakeDb({ marcaCancelado: async () => false });
     const r = await cancelaRetorno(
-      espiao.db,
-      { agora: AGORA },
+      spyLocal6.db,
+      { agora: NOW },
       { orgId: ORG, retornoId: "ret-1" },
       { motivo: "tentando" },
     );
@@ -221,11 +221,11 @@ describe("cancelaRetorno", () => {
     expect(r.codigo).toBe("ja_encerrado");
   });
 
-  it("retorno inexistente é nao_encontrado", async () => {
-    const espiao = fakeDb({ buscaPorId: async () => null });
+  it("missing returns yield nao_encontrado", async () => {
+    const spyLocal7 = fakeDb({ buscaPorId: async () => null });
     const r = await cancelaRetorno(
-      espiao.db,
-      { agora: AGORA },
+      spyLocal7.db,
+      { agora: NOW },
       { orgId: ORG, retornoId: "ret-1" },
       { motivo: "x" },
     );
@@ -236,7 +236,7 @@ describe("cancelaRetorno", () => {
 });
 
 describe("situacaoDoRetorno", () => {
-  it("distingue cancelado de disparado — que enabled=false sozinho não distingue", () => {
+  it("distinguishes canceled from fired beyond enabled=false", () => {
     expect(situacaoDoRetorno({ enabled: true, cancelled_at: null })).toBe("agendado");
     expect(situacaoDoRetorno({ enabled: false, cancelled_at: null })).toBe("disparado");
     expect(situacaoDoRetorno({ enabled: false, cancelled_at: "2026-08-04T12:00:00Z" })).toBe(
@@ -244,7 +244,7 @@ describe("situacaoDoRetorno", () => {
     );
   });
 
-  it("enabled=false com last_error=org_nao_operante é NÃO disparado: o agente não pode dizer que o retorno saiu", () => {
+  it("enabled=false with org_nao_operante is NOT fired", () => {
     expect(
       situacaoDoRetorno({ enabled: false, cancelled_at: null, last_error: "org_nao_operante" }),
     ).toBe("nao_disparado");
@@ -259,40 +259,40 @@ describe("situacaoDoRetorno", () => {
 });
 
 describe("listaRetornos", () => {
-  it("limita o pedido a 100 e nunca a menos de 1", async () => {
-    const limites: number[] = [];
-    const espiao = fakeDb({
-      lista: async (_o, _c, limite) => {
-        limites.push(limite);
+  it("caps requests at 100 and floors at 1", async () => {
+    const limits: number[] = [];
+    const spyLocal8 = fakeDb({
+      lista: async (_o, _c, limit) => {
+        limits.push(limit);
         return [];
       },
     });
-    await listaRetornos(espiao.db, { orgId: ORG, contactId: CONTATO }, { limite: 5000 });
-    await listaRetornos(espiao.db, { orgId: ORG, contactId: CONTATO }, { limite: 0 });
-    expect(limites).toEqual([100, 1]);
+    await listaRetornos(spyLocal8.db, { orgId: ORG, contactId: CONTACT }, { limite: 5000 });
+    await listaRetornos(spyLocal8.db, { orgId: ORG, contactId: CONTACT }, { limite: 0 });
+    expect(limits).toEqual([100, 1]);
   });
 });
 
 describe("resolveJanelaDeRetorno", () => {
-  it("cai nos padrões quando a variável está ausente ou é lixo", () => {
+  it("absent/garbage variables use defaults", () => {
     expect(resolveJanelaDeRetorno({}).minAheadMs).toBe(RETORNO_MIN_AHEAD_MS_PADRAO);
     expect(resolveJanelaDeRetorno({ FOLLOWUP_MIN_AHEAD_MS: "abc" }).minAheadMs).toBe(
       RETORNO_MIN_AHEAD_MS_PADRAO,
     );
   });
 
-  it("respeita o valor configurado — é knob, não constante", () => {
+  it("respects configured knobs rather than constants", () => {
     expect(resolveJanelaDeRetorno({ FOLLOWUP_MIN_AHEAD_MS: "600000" }).minAheadMs).toBe(600_000);
-    // 0 é válido no stagger (desliga o espalhamento) e inválido nos demais.
+
     expect(resolveJanelaDeRetorno({ CRON_STAGGER_WINDOW_MS: "0" }).staggerWindowMs).toBe(0);
   });
 });
 
 describe("statusDaPromessaNaFila", () => {
-  it("desligada pela parada da empresa NÃO é 'concluída'", () => {
+  it("organization-disabled returns are NOT completed", () => {
     expect(statusDaPromessaNaFila({ enabled: false, cancelled_at: null, last_error: "org_nao_operante" })).toBe("não disparada");
   });
-  it("disparada de verdade segue 'concluída'; cancelada e viva não mudam", () => {
+  it("genuinely fired returns remain completed; canceled/live states unchanged", () => {
     expect(statusDaPromessaNaFila({ enabled: false, cancelled_at: null, last_error: null })).toBe("concluída");
     expect(statusDaPromessaNaFila({ enabled: false, cancelled_at: "2026-01-01", last_error: "org_nao_operante" })).toBe("cancelada");
     expect(statusDaPromessaNaFila({ enabled: true, cancelled_at: null, last_error: "org_nao_operante" })).toBe("agendada");

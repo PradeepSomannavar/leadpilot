@@ -18,8 +18,8 @@ const ZERO: ContagemDaCampanha = {
   optOut: 0,
 };
 
-describe("taxas da campanha", () => {
-  it("sem denominador a taxa é nula, não zero — 0% e 'ainda não dá para saber' são coisas diferentes", () => {
+describe("campaign rates", () => {
+  it("no denominator means null, not zero: 0% differs from unknown", () => {
     expect(taxasDaCampanha(ZERO)).toEqual({
       entrega: null,
       leitura: null,
@@ -29,7 +29,7 @@ describe("taxas da campanha", () => {
     });
   });
 
-  it("quem respondeu continua contando como entregue e lido (o funil é por carimbo)", () => {
+  it("replies still count as delivered and read through timestamp-based funnel metrics", () => {
     const c: ContagemDaCampanha = {
       ...ZERO,
       total: 120,
@@ -46,44 +46,44 @@ describe("taxas da campanha", () => {
     expect(t.resposta).toBeCloseTo(0.2);
   });
 
-  it("o excluído fica fora do denominador — lista suja não vira 'baixa entrega'", () => {
+  it("exclusions stay outside the denominator: dirty lists do not imply low delivery", () => {
     const c: ContagemDaCampanha = { ...ZERO, total: 200, elegiveis: 100, excluidos: 100, enviados: 100, entregues: 100 };
     expect(taxasDaCampanha(c).entrega).toBe(1);
   });
 
-  it("a taxa de falha usa o TENTADO (saiu ou falhou), não o snapshot", () => {
+  it("failure rate uses ATTEMPTED sends, not the snapshot", () => {
     const c: ContagemDaCampanha = { ...ZERO, elegiveis: 100, enviados: 80, falharam: 20, pendentes: 0 };
     expect(taxasDaCampanha(c).falha).toBeCloseTo(0.2);
   });
 });
 
-describe("progresso", () => {
-  it("mede contra o ELEGÍVEL: o excluído nunca vai andar e travaria a barra", () => {
+describe("progress", () => {
+  it("measures ELIGIBLE recipients: exclusions cannot stall the progress bar", () => {
     const c: ContagemDaCampanha = { ...ZERO, total: 150, elegiveis: 100, excluidos: 50, pendentes: 25, enviados: 75 };
     expect(progresso(c)).toBeCloseTo(0.75);
   });
 
-  it("campanha PREPARADA sem ninguém elegível está concluída, não travada em zero", () => {
+  it("PREPARED campaigns without eligible recipients are complete, not stuck at zero", () => {
     expect(progresso({ ...ZERO, total: 10, elegiveis: 0, excluidos: 10 })).toBe(1);
   });
 
-  it("lista ainda não montada é 0%, nunca 100% — medido na tela, no rascunho recém-criado", () => {
-    // O rascunho mostrava "Progresso 100%" antes de existir um destinatário
-    // sequer, e a leitura errada é "já acabou" em quem nunca começou.
+  it("unbuilt lists show 0%, never 100% — observed on a newly created draft", () => {
+
+
     expect(progresso({ ...ZERO })).toBe(0);
     expect(progresso({ ...ZERO, total: 0, elegiveis: 0 })).toBe(0);
   });
 
-  it("campanha cancelada sem envio é 0%, nunca 100% — medido na tela", () => {
-    // Cancelar esvazia a fila, e a conta ingênua de "quantos saíram da fila"
-    // lia isso como "terminou". Quem foi cancelado não andou: saiu.
+  it("cancelled campaigns without sends show 0%, never 100% — observed on screen", () => {
+
+
     const c: ContagemDaCampanha = { ...ZERO, total: 5, elegiveis: 5, cancelados: 5 };
     expect(progresso(c)).toBe(0);
-    // E a campanha que enviou metade antes de ser cancelada mostra a metade.
+
     expect(progresso({ ...ZERO, total: 4, elegiveis: 4, enviados: 2, cancelados: 2 })).toBeCloseTo(0.5);
   });
 
-  it("nunca passa de 1 nem cai abaixo de 0, mesmo com contador fora de sincronia", () => {
+  it("never exceeds 1 or falls below 0 even with out-of-sync counters", () => {
     expect(progresso({ ...ZERO, total: 10, elegiveis: 10, pendentes: 30 })).toBe(0);
     expect(progresso({ ...ZERO, total: 10, elegiveis: 10 })).toBe(1);
   });

@@ -4,9 +4,9 @@ import { sql } from "./gov-helpers";
 
 const KIND = "canal_mudo_sem_numero";
 
-/** Os valores que o CHECK aceita hoje, lidos do catálogo do Postgres. */
-function valoresDoCheck(): string[] {
-  const bruto = sql(
+
+function valuesOfCheck(): string[] {
+  const raw = sql(
     `select pg_get_constraintdef(k.oid)
        from pg_constraint k
        join pg_class c on c.oid = k.conrelid
@@ -14,28 +14,28 @@ function valoresDoCheck(): string[] {
         and c.relname = 'agent_inbox_items'
         and k.conname = 'agent_inbox_items_kind_check'`,
   );
-  return [...bruto.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!).sort();
+  return [...raw.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!).sort();
 }
 
-describe("o aviso do canal mudo cabe no vocabulário do banco", () => {
-  it("o CHECK existe e não veio vazio (controle de vivacidade)", () => {
-    // Sem isto, um nome de constraint errado devolveria lista vazia e os dois
-    // casos abaixo passariam sobre nada.
-    expect(valoresDoCheck().length).toBeGreaterThan(20);
+describe("the mute channel warning fits into the bank's vocabulary", () => {
+  it("CHECK exists and did not come empty (liveness control)", () => {
+
+
+    expect(valuesOfCheck().length).toBeGreaterThan(20);
   });
 
   it(`aceita '${KIND}'`, () => {
-    expect(valoresDoCheck()).toContain(KIND);
+    expect(valuesOfCheck()).toContain(KIND);
   });
 
-  it("recusa um kind inventado — a cerca continua fechada", () => {
-    // Se o CHECK tivesse sido afrouxado (kind virando texto livre), o caso
-    // acima passaria e esta tabela aceitaria qualquer coisa.
-    expect(valoresDoCheck()).not.toContain("kind_que_nao_existe");
+  it("refuses an invented kind — the fence remains closed", () => {
+
+
+    expect(valuesOfCheck()).not.toContain("kind_que_nao_existe");
   });
 
-  it("a lista não encolheu: os valores que já existiam continuam lá", () => {
-    const antigos = [
+  it("the list has not shrunk: the values that already existed are still there", () => {
+    const ancient = [
       "appointment_outcome_required",
       "appointment_recovery_review",
       "budget_exceeded",
@@ -65,7 +65,7 @@ describe("o aviso do canal mudo cabe no vocabulário do banco", () => {
       "snooze_expired",
       "voice_call_missed",
     ];
-    const agora = valoresDoCheck();
-    expect(antigos.filter((v) => !agora.includes(v))).toEqual([]);
+    const now = valuesOfCheck();
+    expect(ancient.filter((v) => !now.includes(v))).toEqual([]);
   });
 });

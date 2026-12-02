@@ -4,13 +4,13 @@ import type { Situacao } from "@/lib/cobranca/provedores/contrato";
 
 import { aplicarLeitura, traduzirSituacao, type AssinaturaAtual } from "./estado";
 
-const AGORA = new Date("2026-10-10T12:00:00Z");
-const ANTEONTEM = new Date("2026-10-08T12:00:00Z");
-const ONTEM = new Date("2026-10-09T12:00:00Z");
-const AMANHA = new Date("2026-10-11T12:00:00Z");
-const MES_QUE_VEM = new Date("2026-11-10T12:00:00Z");
+const NOW = new Date("2026-10-10T12:00:00Z");
+const DAY_BEFORE_YESTERDAY = new Date("2026-10-08T12:00:00Z");
+const YESTERDAY = new Date("2026-10-09T12:00:00Z");
+const TOMORROW = new Date("2026-10-11T12:00:00Z");
+const MONTH_THAT_COMES = new Date("2026-11-10T12:00:00Z");
 
-function situacao(p: Partial<Situacao> = {}): Situacao {
+function status(p: Partial<Situacao> = {}): Situacao {
   return {
     assinaturaRef: null, existe: false, assinaturasVivas: 0, cancelada: false, cancelaNoFim: false,
     emAtraso: false, vencidaDesde: null, proximoVencimento: null, jaPagou: false,
@@ -19,107 +19,107 @@ function situacao(p: Partial<Situacao> = {}): Situacao {
     };
 }
 
-function atual(p: Partial<AssinaturaAtual> = {}): AssinaturaAtual {
+function current(p: Partial<AssinaturaAtual> = {}): AssinaturaAtual {
   return {
-    estado: "trial", planoId: "plano-a", planoAgendadoId: null, trialAte: AMANHA, vencidaDesde: null,
+    estado: "trial", planoId: "plano-a", planoAgendadoId: null, trialAte: TOMORROW, vencidaDesde: null,
     proximoVencimento: null, provedorAssinaturaId: null, ...p,
   };
 }
 
-describe("traduzirSituacao — a tabela de §3.2, em ordem", () => {
+describe("traduzirSituacao — §3.2 table in order", () => {
   it.each([
-    ["cancelada sem cancelar no fim", situacao({ cancelada: true, jaPagou: true }), AMANHA, "cancelada"],
-    ["cancelada com cancelaNoFim cai nas linhas seguintes (já pagou → cancelada)", situacao({ cancelada: true, cancelaNoFim: true, jaPagou: true }), AMANHA, "cancelada"],
-    ["existe e em atraso", situacao({ existe: true, emAtraso: true, assinaturasVivas: 1 }), ONTEM, "em_atraso"],
-    ["existe e em dia", situacao({ existe: true, assinaturasVivas: 1 }), ONTEM, "ativa"],
-    ["existe e em dia, com cancelamento no fim do período", situacao({ existe: true, cancelaNoFim: true, assinaturasVivas: 1 }), ONTEM, "ativa"],
-    ["não existe e já pagou (cancelou, ou reassinou sem o 1º pagamento)", situacao({ jaPagou: true, assinaturasVivas: 1 }), AMANHA, "cancelada"],
-    ["em teste no provedor, mesmo com o teste local vencido", situacao({ emTesteNoProvedorAte: AMANHA, assinaturasVivas: 1 }), ONTEM, "trial"],
-    ["teste no provedor já vencido e sem pagamento: vale o teste local", situacao({ emTesteNoProvedorAte: ONTEM }), AMANHA, "trial"],
-    ["nunca pagou, dentro do teste local", situacao(), AMANHA, "trial"],
-    ["nunca pagou, teste local vencido", situacao(), ONTEM, "em_atraso"],
-    ["nunca pagou, sem data de teste (falha fechada)", situacao(), null, "em_atraso"],
-    ["⭐ clicou em Assinar e não pagou (incomplete) não reativa", situacao({ assinaturasVivas: 1 }), ONTEM, "em_atraso"],
-  ] as const)("%s", (_, s, trialAte, esperado) => {
-    expect(traduzirSituacao(s, trialAte, AGORA)).toBe(esperado);
+    ["cancelada sem cancelar no fim", status({ cancelada: true, jaPagou: true }), TOMORROW, "cancelada"],
+    ["cancelada com cancelaNoFim cai nas linhas seguintes (já pagou → cancelada)", status({ cancelada: true, cancelaNoFim: true, jaPagou: true }), TOMORROW, "cancelada"],
+    ["existe e em atraso", status({ existe: true, emAtraso: true, assinaturasVivas: 1 }), YESTERDAY, "em_atraso"],
+    ["existe e em dia", status({ existe: true, assinaturasVivas: 1 }), YESTERDAY, "ativa"],
+    ["existe e em dia, com cancelamento no fim do período", status({ existe: true, cancelaNoFim: true, assinaturasVivas: 1 }), YESTERDAY, "ativa"],
+    ["não existe e já pagou (cancelou, ou reassinou sem o 1º pagamento)", status({ jaPagou: true, assinaturasVivas: 1 }), TOMORROW, "cancelada"],
+    ["em teste no provedor, mesmo com o teste local vencido", status({ emTesteNoProvedorAte: TOMORROW, assinaturasVivas: 1 }), YESTERDAY, "trial"],
+    ["teste no provedor já vencido e sem pagamento: vale o teste local", status({ emTesteNoProvedorAte: YESTERDAY }), TOMORROW, "trial"],
+    ["nunca pagou, dentro do teste local", status(), TOMORROW, "trial"],
+    ["nunca pagou, teste local vencido", status(), YESTERDAY, "em_atraso"],
+    ["nunca pagou, sem data de teste (falha fechada)", status(), null, "em_atraso"],
+    ["⭐ clicou em Assinar e não pagou (incomplete) não reativa", status({ assinaturasVivas: 1 }), YESTERDAY, "em_atraso"],
+  ] as const)("%s", (_, s, trialUntil, expected) => {
+    expect(traduzirSituacao(s, trialUntil, NOW)).toBe(expected);
   });
 });
 
-describe("aplicarLeitura — a dívida é monotônica", () => {
-  it("em atraso pela primeira vez na Stripe: a dívida começa quando a vimos", () => {
-    const r = aplicarLeitura(atual({ estado: "ativa" }), situacao({ existe: true, emAtraso: true, assinaturasVivas: 1 }), AGORA);
+describe("aplicarLeitura — debt is monotonic", () => {
+  it("First overdue state at Stripe starts debt when observed", () => {
+    const r = aplicarLeitura(current({ estado: "ativa" }), status({ existe: true, emAtraso: true, assinaturasVivas: 1 }), NOW);
     expect(r.estado).toBe("em_atraso");
-    expect(r.vencidaDesde).toEqual(AGORA);
+    expect(r.vencidaDesde).toEqual(NOW);
     expect(r.mudouEstado).toBe(true);
   });
 
-  it("o Asaas sabe a data: vale a data do provedor", () => {
-    const r = aplicarLeitura(atual({ estado: "ativa" }), situacao({ existe: true, emAtraso: true, vencidaDesde: ONTEM }), AGORA);
-    expect(r.vencidaDesde).toEqual(ONTEM);
+  it("Asaas knows the date, so the provider date wins", () => {
+    const r = aplicarLeitura(current({ estado: "ativa" }), status({ existe: true, emAtraso: true, vencidaDesde: YESTERDAY }), NOW);
+    expect(r.vencidaDesde).toEqual(YESTERDAY);
   });
 
-  it("⭐ releitura sem data não empurra a dívida para frente", () => {
-    const r = aplicarLeitura(atual({ estado: "em_atraso", vencidaDesde: ONTEM }), situacao({ existe: true, emAtraso: true }), AGORA);
-    expect(r.vencidaDesde).toEqual(ONTEM);
+  it("⭐ Rereading without a date does not push debt forward", () => {
+    const r = aplicarLeitura(current({ estado: "em_atraso", vencidaDesde: YESTERDAY }), status({ existe: true, emAtraso: true }), NOW);
+    expect(r.vencidaDesde).toEqual(YESTERDAY);
     expect(r.mudouEstado).toBe(false);
   });
 
-  it("recua quando o provedor informa uma data mais antiga", () => {
+  it("Moves backward when the provider reports an earlier date", () => {
     const r = aplicarLeitura(
-      atual({ estado: "em_atraso", vencidaDesde: ONTEM }),
-      situacao({ existe: true, emAtraso: true, vencidaDesde: ANTEONTEM }),
-      AGORA,
+      current({ estado: "em_atraso", vencidaDesde: YESTERDAY }),
+      status({ existe: true, emAtraso: true, vencidaDesde: DAY_BEFORE_YESTERDAY }),
+      NOW,
     );
-    expect(r.vencidaDesde).toEqual(ANTEONTEM);
+    expect(r.vencidaDesde).toEqual(DAY_BEFORE_YESTERDAY);
   });
 
-  it("teste vencido sem pagamento: a dívida começa no fim do teste", () => {
-    const r = aplicarLeitura(atual({ trialAte: ONTEM }), situacao(), AGORA);
+  it("An expired unpaid trial starts debt at trial end", () => {
+    const r = aplicarLeitura(current({ trialAte: YESTERDAY }), status(), NOW);
     expect(r.estado).toBe("em_atraso");
-    expect(r.vencidaDesde).toEqual(ONTEM);
+    expect(r.vencidaDesde).toEqual(YESTERDAY);
   });
 
-  it("⭐ cancelar e reassinar não zera vencida_desde", () => {
-    let a = atual({ estado: "em_atraso", vencidaDesde: ONTEM });
-    const leituras = [
-      situacao({ cancelada: true, jaPagou: true }),
-      situacao({ jaPagou: true, assinaturasVivas: 1 }),
-      situacao({ existe: true, emAtraso: true, jaPagou: true, assinaturasVivas: 1 }),
+  it("⭐ Canceling and resubscribing does not clear vencida_desde", () => {
+    let a = current({ estado: "em_atraso", vencidaDesde: YESTERDAY });
+    const readings = [
+      status({ cancelada: true, jaPagou: true }),
+      status({ jaPagou: true, assinaturasVivas: 1 }),
+      status({ existe: true, emAtraso: true, jaPagou: true, assinaturasVivas: 1 }),
     ];
-    const estados: string[] = [];
-    for (const s of leituras) {
-      const r = aplicarLeitura(a, s, AGORA);
-      estados.push(r.estado);
-      expect(r.vencidaDesde).toEqual(ONTEM);
+    const states: string[] = [];
+    for (const s of readings) {
+      const r = aplicarLeitura(a, s, NOW);
+      states.push(r.estado);
+      expect(r.vencidaDesde).toEqual(YESTERDAY);
       a = { ...a, estado: r.estado, vencidaDesde: r.vencidaDesde };
     }
-    expect(estados).toEqual(["cancelada", "cancelada", "em_atraso"]);
+    expect(states).toEqual(["cancelada", "cancelada", "em_atraso"]);
   });
 
-  it("pagou: volta a ativa, zera a dívida e o aviso da régua", () => {
-    const r = aplicarLeitura(atual({ estado: "em_atraso", vencidaDesde: ONTEM }), situacao({ existe: true, assinaturasVivas: 1 }), AGORA);
+  it("Payment restores active state and clears debt and dunning notice", () => {
+    const r = aplicarLeitura(current({ estado: "em_atraso", vencidaDesde: YESTERDAY }), status({ existe: true, assinaturasVivas: 1 }), NOW);
     expect(r.estado).toBe("ativa");
     expect(r.vencidaDesde).toBeNull();
     expect(r.zerarAviso).toBe(true);
   });
 
-  it("controle: sem transição, o aviso fica (ativa → ativa, trial → trial)", () => {
-    expect(aplicarLeitura(atual({ estado: "ativa" }), situacao({ existe: true, assinaturasVivas: 1 }), AGORA).zerarAviso).toBe(false);
-    expect(aplicarLeitura(atual({ estado: "trial" }), situacao(), AGORA).zerarAviso).toBe(false);
+  it("Control: without a transition, notice remains — active → active, trial → trial", () => {
+    expect(aplicarLeitura(current({ estado: "ativa" }), status({ existe: true, assinaturasVivas: 1 }), NOW).zerarAviso).toBe(false);
+    expect(aplicarLeitura(current({ estado: "trial" }), status(), NOW).zerarAviso).toBe(false);
   });
 });
 
-describe("aplicarLeitura — período pago e plano agendado", () => {
-  it("⭐ leitura sem próximo vencimento não apaga o período pago", () => {
-    const r = aplicarLeitura(atual({ estado: "ativa", proximoVencimento: MES_QUE_VEM }), situacao({ existe: true, assinaturasVivas: 1 }), AGORA);
-    expect(r.proximoVencimento).toEqual(MES_QUE_VEM);
+describe("aplicarLeitura — paid period and scheduled plan", () => {
+  it("⭐ Reading without next due date does not erase the paid period", () => {
+    const r = aplicarLeitura(current({ estado: "ativa", proximoVencimento: MONTH_THAT_COMES }), status({ existe: true, assinaturasVivas: 1 }), NOW);
+    expect(r.proximoVencimento).toEqual(MONTH_THAT_COMES);
   });
 
-  it("o plano agendado vira na virada paga", () => {
+  it("The scheduled plan takes effect at the paid rollover", () => {
     const r = aplicarLeitura(
-      atual({ estado: "ativa", planoAgendadoId: "plano-b", proximoVencimento: AMANHA }),
-      situacao({ existe: true, assinaturasVivas: 1, proximoVencimento: MES_QUE_VEM }),
-      AGORA,
+      current({ estado: "ativa", planoAgendadoId: "plano-b", proximoVencimento: TOMORROW }),
+      status({ existe: true, assinaturasVivas: 1, proximoVencimento: MONTH_THAT_COMES }),
+      NOW,
     );
     expect(r.planoId).toBe("plano-b");
     expect(r.planoAgendadoId).toBeNull();
@@ -127,25 +127,24 @@ describe("aplicarLeitura — período pago e plano agendado", () => {
     expect(r.descartarAgendado).toBe(false);
   });
 
-  it("⭐ reassinar depois de cancelar descarta o agendado: o checkout cobrou o plano atual", () => {
+  it("⭐ Resubscribing after cancellation discards the schedule because checkout charged the current plan", () => {
     const r = aplicarLeitura(
-      atual({ estado: "cancelada", planoAgendadoId: "plano-b", proximoVencimento: AMANHA }),
-      situacao({ existe: true, assinaturasVivas: 1, proximoVencimento: MES_QUE_VEM }),
-      AGORA,
+      current({ estado: "cancelada", planoAgendadoId: "plano-b", proximoVencimento: TOMORROW }),
+      status({ existe: true, assinaturasVivas: 1, proximoVencimento: MONTH_THAT_COMES }),
+      NOW,
     );
     expect(r.estado).toBe("ativa");
     expect(r.planoId).toBe("plano-a");
     expect(r.planoAgendadoId).toBeNull();
     expect(r.planoAplicado).toBe(false);
-    // Quem grava só escreve o plano quando planoAplicado: o descarte precisa de sinal próprio.
     expect(r.descartarAgendado).toBe(true);
   });
 
-  it("⭐ a assinatura que carregava o agendado foi cancelada: ele é descartado já na entrada", () => {
+  it("⭐ Canceling the subscription carrying the schedule discards it immediately", () => {
     const r = aplicarLeitura(
-      atual({ estado: "ativa", planoAgendadoId: "plano-b", proximoVencimento: AMANHA }),
-      situacao({ cancelada: true, jaPagou: true }),
-      AGORA,
+      current({ estado: "ativa", planoAgendadoId: "plano-b", proximoVencimento: TOMORROW }),
+      status({ cancelada: true, jaPagou: true }),
+      NOW,
     );
     expect(r.estado).toBe("cancelada");
     expect(r.planoId).toBe("plano-a");
@@ -154,29 +153,29 @@ describe("aplicarLeitura — período pago e plano agendado", () => {
     expect(r.descartarAgendado).toBe(true);
   });
 
-  it("⭐ reassinar e cair em atraso antes da 1ª releitura em dia: o agendado velho não vira ao pagar", () => {
-    const linha = atual({ estado: "cancelada", planoAgendadoId: "plano-b", proximoVencimento: AMANHA });
-    const emAtraso = aplicarLeitura(
-      linha,
-      situacao({ existe: true, emAtraso: true, assinaturasVivas: 1, proximoVencimento: MES_QUE_VEM }),
-      AGORA,
+  it("⭐ Resubscription becoming overdue before the first current reading never applies the old schedule upon payment", () => {
+    const row = current({ estado: "cancelada", planoAgendadoId: "plano-b", proximoVencimento: TOMORROW });
+    const inDelay = aplicarLeitura(
+      row,
+      status({ existe: true, emAtraso: true, assinaturasVivas: 1, proximoVencimento: MONTH_THAT_COMES }),
+      NOW,
     );
-    expect(emAtraso.estado).toBe("em_atraso");
-    expect(emAtraso.descartarAgendado).toBe(true);
-    const pago = aplicarLeitura(
-      { ...linha, estado: emAtraso.estado, planoAgendadoId: emAtraso.planoAgendadoId, proximoVencimento: emAtraso.proximoVencimento },
-      situacao({ existe: true, assinaturasVivas: 1, proximoVencimento: MES_QUE_VEM }),
-      AGORA,
+    expect(inDelay.estado).toBe("em_atraso");
+    expect(inDelay.descartarAgendado).toBe(true);
+    const paid = aplicarLeitura(
+      { ...row, estado: inDelay.estado, planoAgendadoId: inDelay.planoAgendadoId, proximoVencimento: inDelay.proximoVencimento },
+      status({ existe: true, assinaturasVivas: 1, proximoVencimento: MONTH_THAT_COMES }),
+      NOW,
     );
-    expect(pago.planoId).toBe("plano-a");
-    expect(pago.planoAplicado).toBe(false);
+    expect(paid.planoId).toBe("plano-a");
+    expect(paid.planoAplicado).toBe(false);
   });
 
-  it("controle: mesmo período (nada pago de novo), o agendado espera", () => {
+  it("Control: in the same period without another payment, the schedule waits", () => {
     const r = aplicarLeitura(
-      atual({ estado: "ativa", planoAgendadoId: "plano-b", proximoVencimento: AMANHA }),
-      situacao({ existe: true, assinaturasVivas: 1, proximoVencimento: AMANHA }),
-      AGORA,
+      current({ estado: "ativa", planoAgendadoId: "plano-b", proximoVencimento: TOMORROW }),
+      status({ existe: true, assinaturasVivas: 1, proximoVencimento: TOMORROW }),
+      NOW,
     );
     expect(r.planoId).toBe("plano-a");
     expect(r.planoAgendadoId).toBe("plano-b");
@@ -184,21 +183,21 @@ describe("aplicarLeitura — período pago e plano agendado", () => {
     expect(r.descartarAgendado).toBe(false);
   });
 
-  it("período avançou mas em atraso (a Stripe abre o período antes de cobrar): o agendado espera", () => {
+  it("An advanced but overdue period waits because Stripe opens it before charging", () => {
     const r = aplicarLeitura(
-      atual({ estado: "ativa", planoAgendadoId: "plano-b", proximoVencimento: AMANHA }),
-      situacao({ existe: true, emAtraso: true, assinaturasVivas: 1, proximoVencimento: MES_QUE_VEM }),
-      AGORA,
+      current({ estado: "ativa", planoAgendadoId: "plano-b", proximoVencimento: TOMORROW }),
+      status({ existe: true, emAtraso: true, assinaturasVivas: 1, proximoVencimento: MONTH_THAT_COMES }),
+      NOW,
     );
     expect(r.planoId).toBe("plano-a");
-    expect(r.proximoVencimento).toEqual(MES_QUE_VEM);
+    expect(r.proximoVencimento).toEqual(MONTH_THAT_COMES);
   });
 
-  it("⭐ e quando esse atraso é pago, o agendado vira — mesmo sem o período avançar de novo", () => {
+  it("⭐ Paying that overdue period applies the schedule even without advancing the period again", () => {
     const r = aplicarLeitura(
-      atual({ estado: "em_atraso", planoAgendadoId: "plano-b", proximoVencimento: MES_QUE_VEM, vencidaDesde: ONTEM }),
-      situacao({ existe: true, assinaturasVivas: 1, proximoVencimento: MES_QUE_VEM }),
-      AGORA,
+      current({ estado: "em_atraso", planoAgendadoId: "plano-b", proximoVencimento: MONTH_THAT_COMES, vencidaDesde: YESTERDAY }),
+      status({ existe: true, assinaturasVivas: 1, proximoVencimento: MONTH_THAT_COMES }),
+      NOW,
     );
     expect(r.estado).toBe("ativa");
     expect(r.planoId).toBe("plano-b");
@@ -206,29 +205,29 @@ describe("aplicarLeitura — período pago e plano agendado", () => {
   });
 });
 
-describe("aplicarLeitura — o resto da linha", () => {
-  it("assinaturas vivas, releitura, cancelamento no fim e a referência da principal", () => {
+describe("aplicarLeitura — remaining row fields", () => {
+  it("Live subscriptions, rereading, end cancellation and primary reference", () => {
     const r = aplicarLeitura(
-      atual({ estado: "ativa", provedorAssinaturaId: "sub_velha" }),
-      situacao({ existe: true, assinaturasVivas: 2, cancelaNoFim: true, assinaturaRef: "sub_nova" }),
-      AGORA,
+      current({ estado: "ativa", provedorAssinaturaId: "sub_velha" }),
+      status({ existe: true, assinaturasVivas: 2, cancelaNoFim: true, assinaturaRef: "sub_nova" }),
+      NOW,
     );
     expect(r.assinaturasVivas).toBe(2);
-    expect(r.relidaEm).toEqual(AGORA);
+    expect(r.relidaEm).toEqual(NOW);
     expect(r.cancelaNoFim).toBe(true);
     expect(r.provedorAssinaturaId).toBe("sub_nova");
-    expect(aplicarLeitura(atual({ provedorAssinaturaId: "sub_velha" }), situacao(), AGORA).provedorAssinaturaId).toBe("sub_velha");
+    expect(aplicarLeitura(current({ provedorAssinaturaId: "sub_velha" }), status(), NOW).provedorAssinaturaId).toBe("sub_velha");
   });
 
-  it("pagamento de assinatura cancelada vira ultimo_erro; leitura limpa zera", () => {
-    expect(aplicarLeitura(atual(), situacao({ jaPagou: true, pagamentoSemAssinaturaViva: true }), AGORA).ultimoErro).toBe(
+  it("Payment on a canceled subscription becomes ultimo_erro; clean reading clears it", () => {
+    expect(aplicarLeitura(current(), status({ jaPagou: true, pagamentoSemAssinaturaViva: true }), NOW).ultimoErro).toBe(
       "pagamento_de_assinatura_cancelada",
     );
-    expect(aplicarLeitura(atual(), situacao(), AGORA).ultimoErro).toBeNull();
+    expect(aplicarLeitura(current(), status(), NOW).ultimoErro).toBeNull();
   });
 
-  it("checkout concluído (há assinatura viva) limpa o link de checkout; sem assinatura viva, mantém", () => {
-    expect(aplicarLeitura(atual(), situacao({ assinaturasVivas: 1 }), AGORA).limparCheckout).toBe(true);
-    expect(aplicarLeitura(atual(), situacao(), AGORA).limparCheckout).toBe(false);
+  it("Completed checkout with a live subscription clears its link; without one, retains it", () => {
+    expect(aplicarLeitura(current(), status({ assinaturasVivas: 1 }), NOW).limparCheckout).toBe(true);
+    expect(aplicarLeitura(current(), status(), NOW).limparCheckout).toBe(false);
   });
 });

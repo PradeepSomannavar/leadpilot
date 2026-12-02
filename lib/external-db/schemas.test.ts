@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { LIMITE_FILTROS, LIMITE_LINHAS, LIMITE_PADRAO_DA_GRADE, LIMITE_RESPOSTA_BYTES } from "./limites";
 import { atualizarConexaoSchema, atualizarFontesSchema, criarConexaoSchema, leituraQuerySchema, MODOS_TLS, portaPadraoDoMotor } from "./schemas";
 
-const VALIDO = {
+const VALID = {
   label: "Postgres do outro CRM",
   host: "db.exemplo.com",
   database_name: "outro_crm",
@@ -12,8 +12,8 @@ const VALIDO = {
 };
 
 describe("criarConexaoSchema", () => {
-  it("aplica defaults de porta, TLS, enabled e limites de leitura", () => {
-    const r = criarConexaoSchema.parse(VALIDO);
+  it("defaults port, TLS, enabled and read limits", () => {
+    const r = criarConexaoSchema.parse(VALID);
     expect(r.port).toBe(5432);
     expect(r.ssl_mode).toBe("require");
     expect(r.enabled).toBe(true);
@@ -22,70 +22,70 @@ describe("criarConexaoSchema", () => {
     expect(r.max_response_bytes).toBe(LIMITE_RESPOSTA_BYTES.padrao);
   });
 
-  it("respeita limites dentro da faixa e recusa fora dela", () => {
-    const r = criarConexaoSchema.parse({ ...VALIDO, max_rows: 1500, max_filters: 60, max_response_bytes: 200000 });
+  it("accepts in-range limits and rejects out-of-range limits", () => {
+    const r = criarConexaoSchema.parse({ ...VALID, max_rows: 1500, max_filters: 60, max_response_bytes: 200000 });
     expect(r.max_rows).toBe(1500);
     expect(r.max_filters).toBe(60);
     expect(r.max_response_bytes).toBe(200000);
 
-    expect(() => criarConexaoSchema.parse({ ...VALIDO, max_rows: LIMITE_LINHAS.maximo + 1 })).toThrow();
-    expect(() => criarConexaoSchema.parse({ ...VALIDO, max_filters: -1 })).toThrow();
+    expect(() => criarConexaoSchema.parse({ ...VALID, max_rows: LIMITE_LINHAS.maximo + 1 })).toThrow();
+    expect(() => criarConexaoSchema.parse({ ...VALID, max_filters: -1 })).toThrow();
     expect(() =>
-      criarConexaoSchema.parse({ ...VALIDO, max_response_bytes: LIMITE_RESPOSTA_BYTES.minimo - 1 }),
+      criarConexaoSchema.parse({ ...VALID, max_response_bytes: LIMITE_RESPOSTA_BYTES.minimo - 1 }),
     ).toThrow();
   });
 
-  it("recusa campo desconhecido (strict) — não aceita coluna cifrada crua", () => {
-    expect(() => criarConexaoSchema.parse({ ...VALIDO, password_encrypted: "\\xaa" })).toThrow();
+  it("strict schema rejects unknown fields and raw encrypted columns", () => {
+    expect(() => criarConexaoSchema.parse({ ...VALID, password_encrypted: "\\xaa" })).toThrow();
   });
 
-  it("recusa label/host vazios e porta fora da faixa", () => {
-    expect(() => criarConexaoSchema.parse({ ...VALIDO, label: "   " })).toThrow();
-    expect(() => criarConexaoSchema.parse({ ...VALIDO, host: "" })).toThrow();
-    expect(() => criarConexaoSchema.parse({ ...VALIDO, port: 70000 })).toThrow();
+  it("rejects empty label/host and invalid ports", () => {
+    expect(() => criarConexaoSchema.parse({ ...VALID, label: "   " })).toThrow();
+    expect(() => criarConexaoSchema.parse({ ...VALID, host: "" })).toThrow();
+    expect(() => criarConexaoSchema.parse({ ...VALID, port: 70000 })).toThrow();
   });
 
-  it("só aceita os `ssl_mode` do CHECK do banco", () => {
-    for (const modo of MODOS_TLS) {
-      expect(criarConexaoSchema.parse({ ...VALIDO, ssl_mode: modo }).ssl_mode).toBe(modo);
+  it("accepts only database-CHECK ssl_mode values", () => {
+    for (const mode of MODOS_TLS) {
+      expect(criarConexaoSchema.parse({ ...VALID, ssl_mode: mode }).ssl_mode).toBe(mode);
     }
-    expect(() => criarConexaoSchema.parse({ ...VALIDO, ssl_mode: "allow" })).toThrow();
+    expect(() => criarConexaoSchema.parse({ ...VALID, ssl_mode: "allow" })).toThrow();
   });
 
-  it("db_type ausente vira postgres; mysql passa; outro motor é recusado", () => {
-    expect(criarConexaoSchema.parse(VALIDO).db_type).toBe("postgres");
-    expect(criarConexaoSchema.parse({ ...VALIDO, db_type: "postgres" }).db_type).toBe("postgres");
-    expect(criarConexaoSchema.parse({ ...VALIDO, db_type: "mysql" }).db_type).toBe("mysql");
-    expect(() => criarConexaoSchema.parse({ ...VALIDO, db_type: "oracle" })).toThrow();
+  it("absent db_type defaults to postgres; mysql passes; other engines reject", () => {
+    expect(criarConexaoSchema.parse(VALID).db_type).toBe("postgres");
+    expect(criarConexaoSchema.parse({ ...VALID, db_type: "postgres" }).db_type).toBe("postgres");
+    expect(criarConexaoSchema.parse({ ...VALID, db_type: "mysql" }).db_type).toBe("mysql");
+    expect(() => criarConexaoSchema.parse({ ...VALID, db_type: "oracle" })).toThrow();
   });
 
-  it("porta padrão segue o motor", () => {
+  it("default port follows engine", () => {
     expect(portaPadraoDoMotor("postgres")).toBe(5432);
     expect(portaPadraoDoMotor("mysql")).toBe(3306);
-    expect(criarConexaoSchema.parse({ ...VALIDO, port: 15432 }).port).toBe(15432);
-    expect(criarConexaoSchema.parse({ ...VALIDO, db_type: "mysql" }).port).toBe(3306);
-    expect(criarConexaoSchema.parse(VALIDO).port).toBe(5432);
+    expect(criarConexaoSchema.parse({ ...VALID, port: 15432 }).port).toBe(15432);
+    expect(criarConexaoSchema.parse({ ...VALID, db_type: "mysql" }).port).toBe(3306);
+    expect(criarConexaoSchema.parse(VALID).port).toBe(5432);
   });
 });
 
 describe("atualizarConexaoSchema", () => {
-  it("aceita patch parcial sem senha", () => {
+  it("accepts partial patches without passwords", () => {
     const r = atualizarConexaoSchema.parse({ label: "New name" });
     expect(r).toEqual({ label: "New name" });
   });
 
-  it("campo desconhecido é recusado", () => {
+  it("rejects unknown fields", () => {
     expect(() => atualizarConexaoSchema.parse({ nope: 1 })).toThrow();
   });
 
-  it("recusa db_type (motor imutável: trocar de motor = apagar e criar)", () => {
+  it("rejects db_type changes; changing engines requires recreation", () => {
     expect(() => atualizarConexaoSchema.parse({ db_type: "postgres" })).toThrow();
     expect(() => atualizarConexaoSchema.parse({ db_type: "mysql" })).toThrow();
   });
 });
 
 describe("leituraQuerySchema", () => {
-  it("coage strings da querystring e usa defaults", () => {
+  it("coerces query-string values and applies defaults", () => {
     const r = leituraQuerySchema.parse({});
     expect(r.limit).toBe(LIMITE_PADRAO_DA_GRADE);
     expect(r.offset).toBe(0);
@@ -95,27 +95,27 @@ describe("leituraQuerySchema", () => {
     expect(r2.offset).toBe(20);
   });
 
-  it("não deixa o limite passar do teto absoluto", () => {
+  it("limits never exceed absolute cap", () => {
     expect(() => leituraQuerySchema.parse({ limit: String(LIMITE_LINHAS.maximo + 1) })).toThrow();
   });
 });
 
-describe("coluna que identifica o cliente", () => {
-  it("nasce sem configuração, e coluna e tipo andam juntos", () => {
-    const sem = criarConexaoSchema.parse(VALIDO);
-    expect(sem.customer_key_column).toBeNull();
-    expect(sem.customer_key_kind).toBeNull();
+describe("customer-identifying column", () => {
+  it("starts unconfigured; column and type are paired", () => {
+    const without = criarConexaoSchema.parse(VALID);
+    expect(without.customer_key_column).toBeNull();
+    expect(without.customer_key_kind).toBeNull();
     expect(
-      criarConexaoSchema.parse({ ...VALIDO, customer_key_column: "telefone", customer_key_kind: "phone" })
+      criarConexaoSchema.parse({ ...VALID, customer_key_column: "telefone", customer_key_kind: "phone" })
         .customer_key_kind,
     ).toBe("phone");
-    expect(criarConexaoSchema.safeParse({ ...VALIDO, customer_key_column: "telefone" }).success).toBe(false);
-    expect(criarConexaoSchema.safeParse({ ...VALIDO, customer_key_kind: "cpf", customer_key_column: "x" }).success).toBe(
+    expect(criarConexaoSchema.safeParse({ ...VALID, customer_key_column: "telefone" }).success).toBe(false);
+    expect(criarConexaoSchema.safeParse({ ...VALID, customer_key_kind: "cpf", customer_key_column: "x" }).success).toBe(
       false,
     );
   });
 
-  it("no PATCH, um sem o outro é recusado; os dois null desligam", () => {
+  it("PATCH requires both fields; both null disable", () => {
     expect(atualizarConexaoSchema.safeParse({ customer_key_kind: "email" }).success).toBe(false);
     expect(
       atualizarConexaoSchema.safeParse({ customer_key_column: null, customer_key_kind: null }).success,
@@ -124,47 +124,47 @@ describe("coluna que identifica o cliente", () => {
   });
 });
 
-describe("fontes liberadas não passam pelos schemas da conexão", () => {
-  it("criarConexaoSchema recusa corpo com source_mode ou sources", () => {
-    expect(criarConexaoSchema.safeParse({ ...VALIDO, source_mode: "list" }).success).toBe(false);
-    expect(criarConexaoSchema.safeParse({ ...VALIDO, sources: [] }).success).toBe(false);
+describe("allowed sources bypass connection schemas", () => {
+  it("criarConexaoSchema rejects source_mode/sources bodies", () => {
+    expect(criarConexaoSchema.safeParse({ ...VALID, source_mode: "list" }).success).toBe(false);
+    expect(criarConexaoSchema.safeParse({ ...VALID, sources: [] }).success).toBe(false);
   });
 
-  it("atualizarConexaoSchema recusa corpo com source_mode ou sources", () => {
+  it("atualizarConexaoSchema rejects source_mode/sources bodies", () => {
     expect(atualizarConexaoSchema.safeParse({ source_mode: "list", sources: [] }).success).toBe(false);
     expect(atualizarConexaoSchema.safeParse({ sources: [] }).success).toBe(false);
   });
 });
 
 describe("atualizarFontesSchema", () => {
-  const FONTE_VALIDA = { schema: "public", tabela: "clientes", colunas: null, descricao: "" };
+  const SOURCE_VALID = { schema: "public", tabela: "clientes", colunas: null, descricao: "" };
 
-  it("aceita modo e lista válidos", () => {
-    const r = atualizarFontesSchema.parse({ source_mode: "list", sources: [FONTE_VALIDA] });
-    expect(r).toEqual({ source_mode: "list", sources: [FONTE_VALIDA] });
+  it("accepts valid mode and list", () => {
+    const r = atualizarFontesSchema.parse({ source_mode: "list", sources: [SOURCE_VALID] });
+    expect(r).toEqual({ source_mode: "list", sources: [SOURCE_VALID] });
   });
 
-  it("recusa mais de 200 fontes", () => {
-    const fontes = Array.from({ length: 201 }, (_, i) => ({ ...FONTE_VALIDA, tabela: `t${i}` }));
-    expect(atualizarFontesSchema.safeParse({ source_mode: "list", sources: fontes }).success).toBe(false);
+  it("rejects over 200 sources", () => {
+    const sourcesLocal = Array.from({ length: 201 }, (_, i) => ({ ...SOURCE_VALID, tabela: `t${i}` }));
+    expect(atualizarFontesSchema.safeParse({ source_mode: "list", sources: sourcesLocal }).success).toBe(false);
   });
 
-  it("recusa descricao com mais de 300 caracteres", () => {
-    const fontes = [{ ...FONTE_VALIDA, descricao: "x".repeat(301) }];
-    expect(atualizarFontesSchema.safeParse({ source_mode: "list", sources: fontes }).success).toBe(false);
+  it("rejects descriptions over 300 characters", () => {
+    const sourcesLocal2 = [{ ...SOURCE_VALID, descricao: "x".repeat(301) }];
+    expect(atualizarFontesSchema.safeParse({ source_mode: "list", sources: sourcesLocal2 }).success).toBe(false);
   });
 
-  it("recusa colunas com mais de 200 nomes", () => {
-    const colunas = Array.from({ length: 201 }, (_, i) => `c${i}`);
-    const fontes = [{ ...FONTE_VALIDA, colunas }];
-    expect(atualizarFontesSchema.safeParse({ source_mode: "list", sources: fontes }).success).toBe(false);
+  it("rejects over 200 column names", () => {
+    const columns = Array.from({ length: 201 }, (_, i) => `c${i}`);
+    const sourcesLocal3 = [{ ...SOURCE_VALID, colunas: columns }];
+    expect(atualizarFontesSchema.safeParse({ source_mode: "list", sources: sourcesLocal3 }).success).toBe(false);
   });
 
-  it("recusa sources que não é array", () => {
+  it("rejects nonarray sources", () => {
     expect(atualizarFontesSchema.safeParse({ source_mode: "list", sources: "lixo" }).success).toBe(false);
   });
 
-  it("recusa chave desconhecida no corpo", () => {
+  it("rejects unknown body keys", () => {
     expect(
       atualizarFontesSchema.safeParse({ source_mode: "list", sources: [], outra: 1 }).success,
     ).toBe(false);

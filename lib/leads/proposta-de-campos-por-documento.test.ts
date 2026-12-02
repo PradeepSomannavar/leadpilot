@@ -10,14 +10,14 @@ import {
 } from "./proposta-de-campos-por-documento";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
 const ORG = "9a0b7e00-0000-4000-8000-000000000001";
 const LEAD = "c2b0b7e0-0000-4000-8000-000000000003";
 const PIPELINE = "d3b0b7e0-0000-4000-8000-000000000004";
 
-/** Um funil de pós-venda de viagens — o cenário da issue. */
-const FUNIL = {
+
+const PIPELINELocal = {
   fields: [
     { key: "localizador", label: "Localizador", type: "text", padrao: "^[A-Z0-9]{6}$" },
     {
@@ -31,43 +31,43 @@ const FUNIL = {
     },
     { key: "ida", label: "Data de ida", type: "date" },
     { key: "valor_passagem", label: "Valor da passagem", type: "number" },
-    // Escopo CONTATO (#2791): existe no funil, mas o valor mora na ficha.
+
     { key: "nome_passageiro", label: "Nome do passageiro", type: "text", escopo: "contato" },
   ],
 };
 
-function dbFalso(opcoes: {
-  lead: Linha | null;
+function dbFake(options: {
+  lead: Row | null;
   settings?: unknown;
   erroNoInsert?: { code?: string };
-  propostaPendente?: Linha | null;
+  propostaPendente?: Row | null;
 }) {
-  const inseridas: Linha[] = [];
-  const toquesNoCard: string[] = [];
-  const propostasEncerradas: Linha[] = [];
+  const insertedItems: Row[] = [];
+  const cardTouches: string[] = [];
+  const proposalsClosed: Row[] = [];
   const db = {
-    from(tabela: string) {
-      if (tabela === "crm_leads") {
+    from(table: string) {
+      if (table === "crm_leads") {
         return {
           select: () => ({
             eq: () => ({
               eq: () => ({
-                maybeSingle: async () => ({ data: opcoes.lead, error: null }),
+                maybeSingle: async () => ({ data: options.lead, error: null }),
               }),
             }),
           }),
-          update: (patch: Linha) => {
-            toquesNoCard.push(JSON.stringify(patch));
+          update: (patch: Row) => {
+            cardTouches.push(JSON.stringify(patch));
             return { eq: () => ({ eq: async () => ({ data: null, error: null }) }) };
           },
         };
       }
-      if (tabela === "crm_pipelines") {
+      if (table === "crm_pipelines") {
         return {
           select: () => ({
             eq: () => ({
               maybeSingle: async () => ({
-                data: opcoes.settings === undefined || opcoes.settings === null ? null : { settings: opcoes.settings },
+                data: options.settings === undefined || options.settings === null ? null : { settings: options.settings },
                 error: null,
               }),
             }),
@@ -75,38 +75,38 @@ function dbFalso(opcoes: {
         };
       }
       return {
-        // Leitura da proposta que bloqueia (caminho do 23505) e o UPDATE que a
-        // encerra quando ela venceu.
+
+
         select: () => {
           const q = {
             eq: () => q,
-            maybeSingle: async () => ({ data: opcoes.propostaPendente ?? null, error: null }),
+            maybeSingle: async () => ({ data: options.propostaPendente ?? null, error: null }),
           };
           return q;
         },
-        update: (patch: Linha) => {
+        update: (patch: Row) => {
           const q = {
             eq: () => q,
             select: () => q,
             maybeSingle: async () => {
-              propostasEncerradas.push(patch);
+              proposalsClosed.push(patch);
               return { data: { id: "encerrada" }, error: null };
             },
           };
           return q;
         },
-        insert: (linha: Linha) => {
-          inseridas.push(linha);
+        insert: (row: Row) => {
+          insertedItems.push(row);
           return {
             select: () => ({
               single: async () => {
-                // Com uma proposta vencida bloqueando, o banco libera a chave
-                // depois que ela é encerrada: a SEGUNDA tentativa passa.
-                const bloqueia =
-                  opcoes.erroNoInsert && (inseridas.length === 1 || !opcoes.propostaPendente);
-                return bloqueia
-                  ? { data: null, error: opcoes.erroNoInsert }
-                  : { data: { id: `proposta-${inseridas.length}` }, error: null };
+
+
+                const blocks =
+                  options.erroNoInsert && (insertedItems.length === 1 || !options.propostaPendente);
+                return blocks
+                  ? { data: null, error: options.erroNoInsert }
+                  : { data: { id: `proposta-${insertedItems.length}` }, error: null };
               },
             }),
           };
@@ -114,18 +114,18 @@ function dbFalso(opcoes: {
       };
     },
   };
-  return { db: db as unknown as SupabaseClient, inseridas, toquesNoCard, propostasEncerradas };
+  return { db: db as unknown as SupabaseClient, inseridas: insertedItems, toquesNoCard: cardTouches, propostasEncerradas: proposalsClosed };
 }
 
-const leadDoCard = (customFields: unknown): Linha => ({
+const leadOfCard = (customFields: unknown): Row => ({
   id: LEAD,
   pipeline_id: PIPELINE,
   custom_fields: customFields,
 });
 
-describe("a proposta NASCE na fila, e o card fica intocado", () => {
-  it("cria a linha em lead_field_proposals com valor, anterior e trecho — e NÃO grava o card", async () => {
-    const { db, inseridas, toquesNoCard } = dbFalso({ lead: leadDoCard({}), settings: FUNIL });
+describe("proposal STARTS in queue and card stays untouched", () => {
+  it("creates lead_field_proposals row with value, previous value and excerpt; does NOT write card", async () => {
+    const { db, inseridas: insertedItems, toquesNoCard: cardTouches } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
     const r = await proporCamposDoNegocio(db, {
       organizationId: ORG,
@@ -136,8 +136,8 @@ describe("a proposta NASCE na fila, e o card fica intocado", () => {
 
     expect(r.criadas, JSON.stringify(r)).toHaveLength(1);
     expect(r.recusadas).toHaveLength(0);
-    expect(inseridas).toHaveLength(1);
-    expect(inseridas[0]).toMatchObject({
+    expect(insertedItems).toHaveLength(1);
+    expect(insertedItems[0]).toMatchObject({
       organization_id: ORG,
       lead_id: LEAD,
       campo: "localizador",
@@ -145,16 +145,16 @@ describe("a proposta NASCE na fila, e o card fica intocado", () => {
       valor_anterior: null,
       attachment_id: "e4c0b7e0-0000-4000-8000-000000000005",
     });
-    expect(String(inseridas[0]?.trecho)).toContain("ABC123");
-    // A asserção da issue: SEM confirmação humana, zero escrita em
-    // crm_leads.custom_fields. Nenhum update saiu contra o card.
-    expect(toquesNoCard).toEqual([]);
+    expect(String(insertedItems[0]?.trecho)).toContain("ABC123");
+
+
+    expect(cardTouches).toEqual([]);
   });
 
-  it("o valor IGUAL ao que já está no card não vira proposta — nada a decidir", async () => {
-    const { db, inseridas } = dbFalso({
-      lead: leadDoCard({ localizador: "ABC123" }),
-      settings: FUNIL,
+  it("value EQUAL to existing card value creates no proposal: nothing to decide", async () => {
+    const { db, inseridas: insertedItems } = dbFake({
+      lead: leadOfCard({ localizador: "ABC123" }),
+      settings: PIPELINELocal,
     });
 
     const r = await proporCamposDoNegocio(db, {
@@ -164,13 +164,13 @@ describe("a proposta NASCE na fila, e o card fica intocado", () => {
     });
 
     expect(r).toEqual({ criadas: [], recusadas: [{ campo: "localizador", motivo: "valor_igual_ao_atual" }] });
-    expect(inseridas).toHaveLength(0);
+    expect(insertedItems).toHaveLength(0);
   });
 
-  it("a proposta repetida do MESMO campo vira recusa, não linha nova", async () => {
-    const { db, inseridas } = dbFalso({
-      lead: leadDoCard({}),
-      settings: FUNIL,
+  it("repeated proposal for SAME field is rejection, not new row", async () => {
+    const { db, inseridas: insertedItems } = dbFake({
+      lead: leadOfCard({}),
+      settings: PIPELINELocal,
       erroNoInsert: { code: "23505" },
     });
 
@@ -182,13 +182,13 @@ describe("a proposta NASCE na fila, e o card fica intocado", () => {
 
     expect(r.criadas).toHaveLength(0);
     expect(r.recusadas).toEqual([{ campo: "localizador", motivo: "ja_existe_proposta" }]);
-    expect(inseridas).toHaveLength(1); // o insert foi TENTADO; o banco barrou
+    expect(insertedItems).toHaveLength(1);
   });
 
-  it("⭐ 23505 de uma proposta VENCIDA não é idempotência: ela é encerrada e a nova nasce", async () => {
-    const { db, inseridas, propostasEncerradas } = dbFalso({
-      lead: leadDoCard({}),
-      settings: FUNIL,
+  it("⭐ 23505 for EXPIRED proposal is not idempotency: closes it and creates new proposal", async () => {
+    const { db, inseridas: insertedItems, propostasEncerradas: proposalsClosed } = dbFake({
+      lead: leadOfCard({}),
+      settings: PIPELINELocal,
       erroNoInsert: { code: "23505" },
       propostaPendente: {
         id: "vencida",
@@ -205,16 +205,16 @@ describe("a proposta NASCE na fila, e o card fica intocado", () => {
 
     expect(r.recusadas).toEqual([]);
     expect(r.criadas).toHaveLength(1);
-    // A vencida foi encerrada com o veredito certo, e o instante é o da decisão.
-    expect(propostasEncerradas).toHaveLength(1);
-    expect(propostasEncerradas[0]).toMatchObject({ status: "expired" });
-    expect(inseridas).toHaveLength(2); // a segunda tentativa passou
+
+    expect(proposalsClosed).toHaveLength(1);
+    expect(proposalsClosed[0]).toMatchObject({ status: "expired" });
+    expect(insertedItems).toHaveLength(2);
   });
 
-  it("23505 de uma proposta VIVA continua sendo idempotência — e nada é encerrado", async () => {
-    const { db, propostasEncerradas } = dbFalso({
-      lead: leadDoCard({}),
-      settings: FUNIL,
+  it("23505 for LIVE proposal remains idempotency: nothing closed", async () => {
+    const { db, propostasEncerradas: proposalsClosed } = dbFake({
+      lead: leadOfCard({}),
+      settings: PIPELINELocal,
       erroNoInsert: { code: "23505" },
       propostaPendente: {
         id: "viva",
@@ -230,11 +230,11 @@ describe("a proposta NASCE na fila, e o card fica intocado", () => {
     });
 
     expect(r.recusadas).toEqual([{ campo: "localizador", motivo: "ja_existe_proposta" }]);
-    expect(propostasEncerradas).toHaveLength(0);
+    expect(proposalsClosed).toHaveLength(0);
   });
 
-  it("a mesma chave duas vezes no lote: a primeira vence, a segunda é recusada", async () => {
-    const { db, inseridas } = dbFalso({ lead: leadDoCard({}), settings: FUNIL });
+  it("same key twice in batch: first wins, second rejected", async () => {
+    const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
     const r = await proporCamposDoNegocio(db, {
       organizationId: ORG,
@@ -247,11 +247,11 @@ describe("a proposta NASCE na fila, e o card fica intocado", () => {
 
     expect(r.criadas).toHaveLength(1);
     expect(r.recusadas).toEqual([{ campo: "localizador", motivo: "ja_existe_proposta" }]);
-    expect(inseridas).toHaveLength(1);
+    expect(insertedItems).toHaveLength(1);
   });
 
-  it("negócio que não existe nesta organização: recusa, sem proposta nenhuma", async () => {
-    const { db, inseridas } = dbFalso({ lead: null, settings: FUNIL });
+  it("deal absent from organization: rejection without proposal", async () => {
+    const { db, inseridas: insertedItems } = dbFake({ lead: null, settings: PIPELINELocal });
 
     const r = await proporCamposDoNegocio(db, {
       organizationId: ORG,
@@ -260,11 +260,11 @@ describe("a proposta NASCE na fila, e o card fica intocado", () => {
     });
 
     expect(r.recusadas).toEqual([{ campo: "localizador", motivo: "negocio_nao_encontrado" }]);
-    expect(inseridas).toHaveLength(0);
+    expect(insertedItems).toHaveLength(0);
   });
 
-  it("funil ilegível não vira 'fora do funil' — o motivo honesto é funil_sem_campos", async () => {
-    const { db, inseridas } = dbFalso({ lead: leadDoCard({}), settings: null });
+  it("unreadable pipeline does not become outside-pipeline: honest reason is funil_sem_campos", async () => {
+    const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: null });
 
     const r = await proporCamposDoNegocio(db, {
       organizationId: ORG,
@@ -273,13 +273,13 @@ describe("a proposta NASCE na fila, e o card fica intocado", () => {
     });
 
     expect(r.recusadas).toEqual([{ campo: "localizador", motivo: "funil_sem_campos" }]);
-    expect(inseridas).toHaveLength(0);
+    expect(insertedItems).toHaveLength(0);
   });
 });
 
-describe("a proposta é SÓ para os campos do funil (o card)", () => {
-  it("chave que o funil não declara é recusada — nada propõe fora de pipeline.settings.fields", async () => {
-    const { db, inseridas } = dbFalso({ lead: leadDoCard({}), settings: FUNIL });
+describe("proposal applies ONLY to pipeline fields (card)", () => {
+  it("undeclared pipeline key rejected: no proposal outside pipeline.settings.fields", async () => {
+    const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
     const r = await proporCamposDoNegocio(db, {
       organizationId: ORG,
@@ -289,11 +289,11 @@ describe("a proposta é SÓ para os campos do funil (o card)", () => {
 
     expect(r.criadas).toHaveLength(0);
     expect(r.recusadas).toEqual([{ campo: "nome_do_hotel", motivo: "campo_fora_do_funil" }]);
-    expect(inseridas).toHaveLength(0);
+    expect(insertedItems).toHaveLength(0);
   });
 
-  it("campo de escopo CONTATO tem motivo próprio: o valor mora na ficha, não no card", async () => {
-    const { db, inseridas } = dbFalso({ lead: leadDoCard({}), settings: FUNIL });
+  it("CONTACT-scoped field has own reason: value belongs in contact record, not card", async () => {
+    const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
     const r = await proporCamposDoNegocio(db, {
       organizationId: ORG,
@@ -302,13 +302,13 @@ describe("a proposta é SÓ para os campos do funil (o card)", () => {
     });
 
     expect(r.recusadas).toEqual([{ campo: "nome_passageiro", motivo: "campo_do_contato" }]);
-    expect(inseridas).toHaveLength(0);
+    expect(insertedItems).toHaveLength(0);
   });
 });
 
-describe("sem trecho de origem a proposta não nasce", () => {
-  it("recusa o valor lido sem trecho — a confirmação seria um ato de fé", async () => {
-    const { db, inseridas } = dbFalso({ lead: leadDoCard({}), settings: FUNIL });
+describe("without source excerpt no proposal is created", () => {
+  it("rejects extracted value without excerpt: confirmation would be faith", async () => {
+    const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
     const r = await proporCamposDoNegocio(db, {
       organizationId: ORG,
@@ -317,11 +317,11 @@ describe("sem trecho de origem a proposta não nasce", () => {
     });
 
     expect(r.recusadas).toEqual([{ campo: "localizador", motivo: "sem_trecho" }]);
-    expect(inseridas).toHaveLength(0);
+    expect(insertedItems).toHaveLength(0);
   });
 
-  it("trecho em branco também não vale", async () => {
-    const { db } = dbFalso({ lead: leadDoCard({}), settings: FUNIL });
+  it("blank excerpt also invalid", async () => {
+    const { db } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
     const r = await proporCamposDoNegocio(db, {
       organizationId: ORG,
       leadId: LEAD,
@@ -331,24 +331,24 @@ describe("sem trecho de origem a proposta não nasce", () => {
   });
 });
 
-describe("tipo, lista e padrao: a forma que passa e a que não passa", () => {
-  it("select casa pelo value/label CANÔNICO, ignorando caixa e acento", async () => {
-    const { db, inseridas } = dbFalso({ lead: leadDoCard({}), settings: FUNIL });
+describe("type, list and padrao: accepted and rejected shapes", () => {
+  it("select matches CANONICAL value/label ignoring case and accents", async () => {
+    const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
     const r = await proporCamposDoNegocio(db, {
       organizationId: ORG,
       leadId: LEAD,
-      // O rótulo do funil, caixa alta e com acento — a régua compara termo a
-      // termo normalizado (valor, rótulo, apelido), então casar é esperado.
+
+
       campos: [{ campo: "destino", valor: "MACEIÓ (AL)", trecho: "Destino: Maceió" }],
     });
 
     expect(r.criadas, JSON.stringify(r)).toHaveLength(1);
-    expect(inseridas[0]?.valor_proposto).toBe("maceio-al");
+    expect(insertedItems[0]?.valor_proposto).toBe("maceio-al");
   });
 
-  it("select fora da lista é recusado — a sétima grafia não vira proposta", async () => {
-    const { db, inseridas } = dbFalso({ lead: leadDoCard({}), settings: FUNIL });
+  it("unlisted select rejected: seventh spelling creates no proposal", async () => {
+    const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
     const r = await proporCamposDoNegocio(db, {
       organizationId: ORG,
@@ -357,11 +357,11 @@ describe("tipo, lista e padrao: a forma que passa e a que não passa", () => {
     });
 
     expect(r.recusadas).toEqual([{ campo: "destino", motivo: "fora_da_lista" }]);
-    expect(inseridas).toHaveLength(0);
+    expect(insertedItems).toHaveLength(0);
   });
 
-  it("padrao (#2730): o localizador fora do formato é recusado com o motivo do PADRÃO", async () => {
-    const { db } = dbFalso({ lead: leadDoCard({}), settings: FUNIL });
+  it("padrao (#2730): malformed locator rejected with PATTERN reason", async () => {
+    const { db } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
     const r = await proporCamposDoNegocio(db, {
       organizationId: ORG,
@@ -372,33 +372,33 @@ describe("tipo, lista e padrao: a forma que passa e a que não passa", () => {
     expect(r.recusadas).toEqual([{ campo: "localizador", motivo: "fora_do_padrao" }]);
   });
 
-  it("padrao inválido no funil fecha a porta com padrao_invalido — nunca deixa passar", () => {
+  it("invalid pipeline padrao closes gate with padrao_invalido, never passes", () => {
     const def = { key: "localizador", label: "Localizador", type: "text", padrao: "^(" } as CustomFieldDef;
     const v = confereCampoLido(def, "ABC123");
     expect(v).toEqual({ ok: false, motivo: "padrao_invalido" });
   });
 
-  it("data com forma mas sem calendário é recusada — o gatilho nunca alcançaria", () => {
+  it("date-shaped value without valid calendar date rejected: trigger could never reach it", () => {
     const def = { key: "ida", label: "Data de ida", type: "date" } as CustomFieldDef;
     expect(confereCampoLido(def, "2026-02-30")).toEqual({ ok: false, motivo: "valor_invalido" });
     expect(confereCampoLido(def, "2026-03-01")).toEqual({ ok: true, valor: "2026-03-01" });
   });
 
-  it("número do voucher vira NÚMERO (1.234,56 → 1234.56); o que não é número é recusado", () => {
+  it("voucher value becomes NUMBER (1.234,56 → 1234.56); non-number rejected", () => {
     const def = { key: "valor_passagem", label: "Value", type: "number" } as CustomFieldDef;
     expect(valorDoTipoAceitavel(def, "R$ 1.234,56")).toEqual({ ok: true, valor: 1234.56 });
     expect(valorDoTipoAceitavel(def, "mil e duzentos")).toEqual({ ok: false, motivo: "valor_invalido" });
   });
 
-  it("arquivo não é valor de texto: o campo file é recusado (o documento é o anexo)", () => {
+  it("file is not text value: file field rejected, document is attachment", () => {
     const def = { key: "voucher", label: "Voucher", type: "file" } as CustomFieldDef;
     expect(valorDoTipoAceitavel(def, "/storage/voucher.pdf")).toEqual({ ok: false, motivo: "valor_invalido" });
   });
 });
 
-describe("um lote de documento: o que nasce e o que não nasce, lado a lado", () => {
-  it("as recusas não impedem as propostas válidas do MESMO documento", async () => {
-    const { db, inseridas } = dbFalso({ lead: leadDoCard({}), settings: FUNIL });
+describe("document batch: created and rejected proposals side by side", () => {
+  it("rejections do not prevent valid proposals from SAME document", async () => {
+    const { db, inseridas: insertedItems } = dbFake({ lead: leadOfCard({}), settings: PIPELINELocal });
 
     const r = await proporCamposDoNegocio(db, {
       organizationId: ORG,
@@ -416,99 +416,99 @@ describe("um lote de documento: o que nasce e o que não nasce, lado a lado", ()
       { campo: "nome_do_hotel", motivo: "campo_fora_do_funil" },
       { campo: "destino", motivo: "fora_da_lista" },
     ]);
-    expect(inseridas).toHaveLength(2);
+    expect(insertedItems).toHaveLength(2);
   });
 });
 
-function dbDaVarredura(linhas: Linha[]) {
-  const encerradas: string[] = [];
+function dbOfSweep(rows: Row[]) {
+  const closed: string[] = [];
   const b: Record<string, unknown> = {
     select: () => b,
-    eq: (coluna: string, valor: unknown) => {
-      (b.filtros as ((l: Linha) => boolean)[]).push((l) => l[coluna] === valor);
+    eq: (column: string, value: unknown) => {
+      (b.filtros as ((l: Row) => boolean)[]).push((l) => l[column] === value);
       return b;
     },
-    lt: (coluna: string, valor: unknown) => {
-      (b.filtros as ((l: Linha) => boolean)[]).push((l) => String(l[coluna]) < String(valor));
+    lt: (column: string, value: unknown) => {
+      (b.filtros as ((l: Row) => boolean)[]).push((l) => String(l[column]) < String(value));
       return b;
     },
-    update: (patch: Linha) => {
+    update: (patch: Row) => {
       b.patch = patch;
       return b;
     },
     then: (ok: (r: { data: unknown; error: null }) => unknown) => {
       if (b.patch) {
-        const alvo = linhas.filter((l) => (b.filtros as ((x: Linha) => boolean)[]).every((f) => f(l)));
-        for (const l of alvo) {
-          Object.assign(l, b.patch as Linha);
-          encerradas.push(String(l.id));
+        const target = rows.filter((l) => (b.filtros as ((x: Row) => boolean)[]).every((f) => f(l)));
+        for (const l of target) {
+          Object.assign(l, b.patch as Row);
+          closed.push(String(l.id));
         }
         return Promise.resolve({ data: null, error: null }).then(ok);
       }
-      const data = linhas.filter((l) => (b.filtros as ((x: Linha) => boolean)[]).every((f) => f(l)));
+      const data = rows.filter((l) => (b.filtros as ((x: Row) => boolean)[]).every((f) => f(l)));
       return Promise.resolve({ data, error: null }).then(ok);
     },
   };
-  const cliente = {
+  const customer = {
     from: () => {
       b.filtros = [];
       delete b.patch;
       return b;
     },
   };
-  return { cliente: cliente as unknown as SupabaseClient, encerradas, linhas };
+  return { cliente: customer as unknown as SupabaseClient, encerradas: closed, linhas: rows };
 }
 
-describe("a régua do prazo: vencida é `expires_at <= agora`", () => {
-  it("⭐ o instante exato do vencimento JÁ é vencido — o sinal casa com o `.gt()` da leitura", () => {
-    const agora = new Date("2026-10-26T12:00:00.000Z");
-    // Se um dos dois lados usasse `<`, a proposta deste instante apareceria numa
-    // fila e sumiria na outra — e o defeito só apareceria no segundo exato.
-    expect(propostaVencida({ expires_at: agora.toISOString() }, agora)).toBe(true);
-    expect(propostaVencida({ expires_at: "2026-10-26T12:00:00.001Z" }, agora)).toBe(false);
+describe("deadline rule: expired means `expires_at <= agora`", () => {
+  it("⭐ exact expiry instant is ALREADY expired: matches read `.gt()`", () => {
+    const now = new Date("2026-10-26T12:00:00.000Z");
+
+
+    expect(propostaVencida({ expires_at: now.toISOString() }, now)).toBe(true);
+    expect(propostaVencida({ expires_at: "2026-10-26T12:00:00.001Z" }, now)).toBe(false);
   });
 
-  it("data ilegível NÃO vence: apagar trabalho pendente por `NaN` seria pior", () => {
+  it("unreadable date does NOT expire: deleting pending work due to `NaN` would be worse", () => {
     expect(propostaVencida({ expires_at: "ontem" }, new Date())).toBe(false);
     expect(propostaVencida({ expires_at: null }, new Date())).toBe(false);
   });
 });
 
-describe("a VARREDURA vence só as pendentes que passaram do prazo", () => {
-  const agora = new Date("2026-10-26T12:00:00.000Z");
+describe("SWEEP expires only overdue pending proposals", () => {
+  const now = new Date("2026-10-26T12:00:00.000Z");
 
-  it("⭐ encerra as vencidas e NÃO toca nas vivas nem nas já decididas", async () => {
-    const { cliente, linhas } = dbDaVarredura([
+  it("⭐ closes expired proposals WITHOUT touching live or decided ones", async () => {
+    const { cliente: customer, linhas: rows } = dbOfSweep([
       { id: "vencida", organization_id: ORG, status: "pending", expires_at: "2026-10-20T00:00:00.000Z" },
       { id: "viva", organization_id: ORG, status: "pending", expires_at: "2026-11-01T00:00:00.000Z" },
       { id: "ja-decida", organization_id: ORG, status: "accepted", expires_at: "2020-01-01T00:00:00.000Z" },
       { id: "de-outra-org", organization_id: "outra", status: "pending", expires_at: "2020-01-01T00:00:00.000Z" },
     ]);
 
-    const r = await vencePropostasDeCampo(cliente, ORG, agora);
+    const r = await vencePropostasDeCampo(customer, ORG, now);
 
     expect(r.vencidas).toBe(1);
-    expect(linhas.map((l) => [l.id, l.status])).toEqual([
+    expect(rows.map((l) => [l.id, l.status])).toEqual([
       ["vencida", "expired"],
       ["viva", "pending"],
       ["ja-decida", "accepted"],
       ["de-outra-org", "pending"],
     ]);
-    // `decided_at` recebe o instante da VARREDURA (quando o sistema encerrou), e
-    // o prazo que venceu continua legível em `expires_at`.
-    expect(linhas[0]!.decided_at).toBe(agora.toISOString());
-    expect(linhas[0]!.expires_at).toBe("2026-10-20T00:00:00.000Z");
+
+
+    expect(rows[0]!.decided_at).toBe(now.toISOString());
+    expect(rows[0]!.expires_at).toBe("2026-10-20T00:00:00.000Z");
   });
 
-  it("é idempotente: a segunda passada não encontra nada", async () => {
-    const { cliente, linhas } = dbDaVarredura([
+  it("idempotent: second pass finds nothing", async () => {
+    const { cliente: customer, linhas: rows } = dbOfSweep([
       { id: "v", organization_id: ORG, status: "pending", expires_at: "2026-10-20T00:00:00.000Z" },
     ]);
 
-    await vencePropostasDeCampo(cliente, ORG, agora);
-    const segunda = await vencePropostasDeCampo(cliente, ORG, new Date("2026-10-27T12:00:00.000Z"));
+    await vencePropostasDeCampo(customer, ORG, now);
+    const second = await vencePropostasDeCampo(customer, ORG, new Date("2026-10-27T12:00:00.000Z"));
 
-    expect(segunda.vencidas).toBe(0);
-    expect(linhas[0]!.status).toBe("expired");
+    expect(second.vencidas).toBe(0);
+    expect(rows[0]!.status).toBe("expired");
   });
 });

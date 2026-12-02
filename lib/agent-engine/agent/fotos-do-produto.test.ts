@@ -9,90 +9,90 @@ import {
 } from "./fotos-do-produto";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
-const OUTRA_ORG = "aaaaaaaa-0000-4000-8000-000000000002";
-const PRODUTO = "bbbbbbbb-0000-4000-8000-000000000001";
-const CONVERSA = "cccccccc-0000-4000-8000-000000000001";
-const CAPA = `${ORG}/${PRODUTO}/11111111-2222-4333-8444-555555555555.jpg`;
-const SEGUNDA = `${ORG}/${PRODUTO}/66666666-7777-4888-8999-000000000000.png`;
+const OTHER_ORG = "aaaaaaaa-0000-4000-8000-000000000002";
+const PRODUCT = "bbbbbbbb-0000-4000-8000-000000000001";
+const CONVERSATION = "cccccccc-0000-4000-8000-000000000001";
+const COVER = `${ORG}/${PRODUCT}/11111111-2222-4333-8444-555555555555.jpg`;
+const SECOND = `${ORG}/${PRODUCT}/66666666-7777-4888-8999-000000000000.png`;
 
-function banco(linha: { id: string; fotos: string[] | null } | null) {
-  const query = vi.fn(async (_sql: string, _valores: unknown[]) => ({ rows: linha ? [linha] : [] }));
+function database(row: { id: string; fotos: string[] | null } | null) {
+  const query = vi.fn(async (_sql: string, _values: unknown[]) => ({ rows: row ? [row] : [] }));
   return { db: { query } as never, query };
 }
 
-describe("prepararFotosDoProduto — a foto do catálogo vai para a pasta da conversa", () => {
-  it("copia cada foto para whatsapp-media/<org>/<conversa>/, na ordem da tela", async () => {
-    const { db, query } = banco({ id: PRODUTO, fotos: [CAPA, SEGUNDA] });
-    const copiar = vi.fn(async () => true);
+describe("prepararFotosDoProduto — catalog photos go to the conversation folder", () => {
+  it("copies each photo to whatsapp-media/<org>/<conversa>/ in screen order", async () => {
+    const { db, query } = database({ id: PRODUCT, fotos: [COVER, SECOND] });
+    const copy = vi.fn(async () => true);
 
-    const r = await prepararFotosDoProduto(db, copiar, {
+    const r = await prepararFotosDoProduto(db, copy, {
       tenantId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       codigo: " IP15 ",
     });
 
-    // O produto é procurado NA organização do job, ativo, pelo código sem espaço.
+
     expect(query.mock.calls[0]?.[1]).toEqual([ORG, "IP15"]);
-    expect(copiar.mock.calls).toEqual([
-      [CAPA, `${ORG}/${CONVERSA}/catalogo-11111111-2222-4333-8444-555555555555.jpg`],
-      [SEGUNDA, `${ORG}/${CONVERSA}/catalogo-66666666-7777-4888-8999-000000000000.png`],
+    expect(copy.mock.calls).toEqual([
+      [COVER, `${ORG}/${CONVERSATION}/catalogo-11111111-2222-4333-8444-555555555555.jpg`],
+      [SECOND, `${ORG}/${CONVERSATION}/catalogo-66666666-7777-4888-8999-000000000000.png`],
     ]);
     expect(r).toEqual({
       ok: true,
       tinha: 2,
       fotos: [
-        { kind: "image", storagePath: `${ORG}/${CONVERSA}/catalogo-11111111-2222-4333-8444-555555555555.jpg`, mime: "image/jpeg" },
-        { kind: "image", storagePath: `${ORG}/${CONVERSA}/catalogo-66666666-7777-4888-8999-000000000000.png`, mime: "image/png" },
+        { kind: "image", storagePath: `${ORG}/${CONVERSATION}/catalogo-11111111-2222-4333-8444-555555555555.jpg`, mime: "image/jpeg" },
+        { kind: "image", storagePath: `${ORG}/${CONVERSATION}/catalogo-66666666-7777-4888-8999-000000000000.png`, mime: "image/png" },
       ],
     });
   });
 
-  it("caminho de OUTRA organização na linha nunca é copiado (a cópia é por service role)", async () => {
-    const alheio = `${OUTRA_ORG}/${PRODUTO}/11111111-2222-4333-8444-555555555555.jpg`;
-    const { db } = banco({ id: PRODUTO, fotos: [alheio] });
-    const copiar = vi.fn(async () => true);
+  it("never copies paths belonging to ANOTHER organization; copying uses service role", async () => {
+    const foreign = `${OTHER_ORG}/${PRODUCT}/11111111-2222-4333-8444-555555555555.jpg`;
+    const { db } = database({ id: PRODUCT, fotos: [foreign] });
+    const copyLocal = vi.fn(async () => true);
 
-    const r = await prepararFotosDoProduto(db, copiar, { tenantId: ORG, conversationId: CONVERSA, codigo: "IP15" });
+    const r = await prepararFotosDoProduto(db, copyLocal, { tenantId: ORG, conversationId: CONVERSATION, codigo: "IP15" });
 
-    expect(copiar).not.toHaveBeenCalled();
+    expect(copyLocal).not.toHaveBeenCalled();
     expect(r).toEqual({ ok: true, fotos: [], tinha: 0 });
   });
 
-  it("código que não existe volta ao modelo como erro de ensino, sem copiar nada", async () => {
-    const { db } = banco(null);
-    const copiar = vi.fn(async () => true);
+  it("nonexistent codes return a teaching error to the model without copying", async () => {
+    const { db } = database(null);
+    const copyLocal2 = vi.fn(async () => true);
 
-    const r = await prepararFotosDoProduto(db, copiar, { tenantId: ORG, conversationId: CONVERSA, codigo: "XX" });
+    const r = await prepararFotosDoProduto(db, copyLocal2, { tenantId: ORG, conversationId: CONVERSATION, codigo: "XX" });
 
     expect(r.ok).toBe(false);
-    expect(copiar).not.toHaveBeenCalled();
+    expect(copyLocal2).not.toHaveBeenCalled();
   });
 
-  it("foto que não copiou fica de fora e o resto segue — degradar, não derrubar", async () => {
-    const { db } = banco({ id: PRODUTO, fotos: [CAPA, SEGUNDA] });
-    const copiar = vi.fn(async (origem: string) => origem !== CAPA);
+  it("failed photo copies are omitted while the rest continue; degrade instead of crash", async () => {
+    const { db } = database({ id: PRODUCT, fotos: [COVER, SECOND] });
+    const copyLocal3 = vi.fn(async (origin: string) => origin !== COVER);
 
-    const r = await prepararFotosDoProduto(db, copiar, { tenantId: ORG, conversationId: CONVERSA, codigo: "IP15" });
+    const r = await prepararFotosDoProduto(db, copyLocal3, { tenantId: ORG, conversationId: CONVERSATION, codigo: "IP15" });
 
     expect(r.ok && r.fotos.map((f) => f.mime)).toEqual(["image/png"]);
     expect(r.ok && r.tinha).toBe(2);
   });
 });
 
-describe("enviarComFotos — o texto é a legenda da primeira foto", () => {
-  const FOTO_1: FotoParaEnvio = { kind: "image", storagePath: `${ORG}/${CONVERSA}/catalogo-1.jpg`, mime: "image/jpeg" };
-  const FOTO_2: FotoParaEnvio = { kind: "image", storagePath: `${ORG}/${CONVERSA}/catalogo-2.jpg`, mime: "image/jpeg" };
+describe("enviarComFotos — text captions the first photo", () => {
+  const PHOTO_1: FotoParaEnvio = { kind: "image", storagePath: `${ORG}/${CONVERSATION}/catalogo-1.jpg`, mime: "image/jpeg" };
+  const PHOTO_2: FotoParaEnvio = { kind: "image", storagePath: `${ORG}/${CONVERSATION}/catalogo-2.jpg`, mime: "image/jpeg" };
 
-  function canal(desfechos: string[] = []) {
-    const enviados: Array<{ tipo: "texto" | "foto"; corpo: string; foto?: string }> = [];
+  function channel(outcomes: string[] = []) {
+    const sent: Array<{ tipo: "texto" | "foto"; corpo: string; foto?: string }> = [];
     let i = 0;
-    const proximo = () => ({ kind: desfechos[i++] ?? "sent", messageId: `m${i}` });
+    const next = () => ({ kind: outcomes[i++] ?? "sent", messageId: `m${i}` });
     return {
-      enviados,
+      enviados: sent,
       opts: {
-        enviarTexto: async (corpo: string) => (enviados.push({ tipo: "texto", corpo }), proximo()),
-        enviarFoto: async (foto: FotoParaEnvio, legenda: string) => (
-          enviados.push({ tipo: "foto", corpo: legenda, foto: foto.storagePath }), proximo()
+        enviarTexto: async (bodyLocal: string) => (sent.push({ tipo: "texto", corpo: bodyLocal }), next()),
+        enviarFoto: async (photo: FotoParaEnvio, caption: string) => (
+          sent.push({ tipo: "foto", corpo: caption, foto: photo.storagePath }), next()
         ),
         sleep: vi.fn(async () => undefined),
         jitter: () => 1500,
@@ -100,82 +100,82 @@ describe("enviarComFotos — o texto é a legenda da primeira foto", () => {
     };
   }
 
-  it("sem foto, é o envio de texto de sempre", async () => {
-    const c = canal();
+  it("no photo means the usual text send", async () => {
+    const c = channel();
     await enviarComFotos("Custa R$ 10", [], c.opts);
     expect(c.enviados).toEqual([{ tipo: "texto", corpo: "Custa R$ 10" }]);
   });
 
-  it("com fotos: a capa leva o texto, as demais vão sem legenda, com a pausa anti-ban entre elas", async () => {
-    const c = canal();
-    await enviarComFotos("iPhone 15 por R$ 5.499", [FOTO_1, FOTO_2], c.opts);
+  it("with photos: cover gets the text, others have no caption, with anti-ban pauses", async () => {
+    const c = channel();
+    await enviarComFotos("iPhone 15 por R$ 5.499", [PHOTO_1, PHOTO_2], c.opts);
     expect(c.enviados).toEqual([
-      { tipo: "foto", corpo: "iPhone 15 por R$ 5.499", foto: FOTO_1.storagePath },
-      { tipo: "foto", corpo: "", foto: FOTO_2.storagePath },
+      { tipo: "foto", corpo: "iPhone 15 por R$ 5.499", foto: PHOTO_1.storagePath },
+      { tipo: "foto", corpo: "", foto: PHOTO_2.storagePath },
     ]);
     expect(c.opts.sleep).toHaveBeenCalledTimes(1);
   });
 
-  it("texto maior que a legenda do WhatsApp sai como texto, e as fotos depois", async () => {
-    const c = canal();
-    const longo = "a".repeat(LIMITE_DA_LEGENDA + 1);
-    await enviarComFotos(longo, [FOTO_1], c.opts);
+  it("text exceeding WhatsApp caption length sends as text before photos", async () => {
+    const c = channel();
+    const long = "a".repeat(LIMITE_DA_LEGENDA + 1);
+    await enviarComFotos(long, [PHOTO_1], c.opts);
     expect(c.enviados).toEqual([
-      { tipo: "texto", corpo: longo },
-      { tipo: "foto", corpo: "", foto: FOTO_1.storagePath },
+      { tipo: "texto", corpo: long },
+      { tipo: "foto", corpo: "", foto: PHOTO_1.storagePath },
     ]);
   });
 
-  describe("teto de mensagens do turno (max_sends_per_turn)", () => {
-    const FOTO_3: FotoParaEnvio = { kind: "image", storagePath: `${ORG}/${CONVERSA}/catalogo-3.jpg`, mime: "image/jpeg" };
-    const comTeto = (c: ReturnType<typeof canal>, teto: number) => ({
+  describe("turn message cap (max_sends_per_turn)", () => {
+    const PHOTO_3: FotoParaEnvio = { kind: "image", storagePath: `${ORG}/${CONVERSATION}/catalogo-3.jpg`, mime: "image/jpeg" };
+    const withCap = (c: ReturnType<typeof channel>, cap: number) => ({
       ...c.opts,
-      restantes: () => teto - c.enviados.length,
+      restantes: () => cap - c.enviados.length,
     });
 
-    it("descrição longa + 3 fotos com teto 3: o texto gasta uma, e só 2 fotos saem", async () => {
-      const c = canal();
-      const longo = "a".repeat(LIMITE_DA_LEGENDA + 1);
-      await enviarComFotos(longo, [FOTO_1, FOTO_2, FOTO_3], comTeto(c, 3));
+    it("long description + 3 photos with cap 3: text uses one slot, only 2 photos send", async () => {
+      const c = channel();
+      const longLocal = "a".repeat(LIMITE_DA_LEGENDA + 1);
+      await enviarComFotos(longLocal, [PHOTO_1, PHOTO_2, PHOTO_3], withCap(c, 3));
       expect(c.enviados).toHaveLength(3);
       expect(c.enviados.map((e) => e.tipo)).toEqual(["texto", "foto", "foto"]);
     });
 
-    it("legenda que cabe + 3 fotos com teto 3: as 3 saem, a capa com o texto", async () => {
-      const c = canal();
-      await enviarComFotos("Caneca por R$ 49", [FOTO_1, FOTO_2, FOTO_3], comTeto(c, 3));
+    it("fitting caption + 3 photos with cap 3: all 3 send; cover carries text", async () => {
+      const c = channel();
+      await enviarComFotos("Caneca por R$ 49", [PHOTO_1, PHOTO_2, PHOTO_3], withCap(c, 3));
       expect(c.enviados.map((e) => e.tipo)).toEqual(["foto", "foto", "foto"]);
     });
 
-    it("teto já gasto: só o texto sai, sem foto", async () => {
-      const c = canal();
-      await enviarComFotos("Caneca por R$ 49", [FOTO_1], { ...c.opts, restantes: () => 0 });
+    it("exhausted cap: only text sends, without photos", async () => {
+      const c = channel();
+      await enviarComFotos("Caneca por R$ 49", [PHOTO_1], { ...c.opts, restantes: () => 0 });
       expect(c.enviados).toEqual([{ tipo: "texto", corpo: "Caneca por R$ 49" }]);
     });
   });
 
-  it("para no primeiro desfecho que não é sucesso — contato bloqueado não recebe a segunda foto", async () => {
-    const c = canal(["blocked"]);
-    const r = await enviarComFotos("oi", [FOTO_1, FOTO_2], c.opts);
+  it("stops at the first unsuccessful outcome; blocked contacts receive no second photo", async () => {
+    const c = channel(["blocked"]);
+    const r = await enviarComFotos("oi", [PHOTO_1, PHOTO_2], c.opts);
     expect(r.kind).toBe("blocked");
     expect(c.enviados).toHaveLength(1);
   });
 });
 
-describe("corpoDoEnvio — a foto chega ao handler como imagem da conversa", () => {
+describe("corpoDoEnvio — photos reach the handler as conversation images", () => {
   const base = {
     tenantId: ORG,
     leadId: "lead",
     jobId: "job",
     seq: 1,
-    conversationId: CONVERSA,
+    conversationId: CONVERSATION,
   };
 
-  it("com media: type image, caminho e mime, e a legenda no body", () => {
+  it("with media: image type, path and MIME, with caption in body", () => {
     expect(
       corpoDoEnvio({ ...base, body: "legenda", media: { kind: "image", storagePath: "p.jpg", mime: "image/jpeg" } }, "k"),
     ).toEqual({
-      conversation_id: CONVERSA,
+      conversation_id: CONVERSATION,
       type: "image",
       media_storage_path: "p.jpg",
       media_mime: "image/jpeg",
@@ -184,12 +184,12 @@ describe("corpoDoEnvio — a foto chega ao handler como imagem da conversa", () 
     });
   });
 
-  it("foto sem legenda vai SEM body — o schema do envio recusa corpo vazio", () => {
-    const corpo = corpoDoEnvio({ ...base, body: "", media: { kind: "image", storagePath: "p.jpg", mime: "image/jpeg" } }, "k");
-    expect("body" in corpo).toBe(false);
+  it("photos without captions have NO body; send schema rejects empty bodies", () => {
+    const bodyLocal2 = corpoDoEnvio({ ...base, body: "", media: { kind: "image", storagePath: "p.jpg", mime: "image/jpeg" } }, "k");
+    expect("body" in bodyLocal2).toBe(false);
   });
 
-  it("áudio continua áudio na borda do handler", () => {
+  it("audio remains audio at the handler boundary", () => {
     expect(
       corpoDoEnvio(
         {
@@ -206,7 +206,7 @@ describe("corpoDoEnvio — a foto chega ao handler como imagem da conversa", () 
     });
   });
 
-  it("texto comum segue texto", () => {
+  it("ordinary text remains text", () => {
     expect(corpoDoEnvio({ ...base, body: "oi" }, "k")).toMatchObject({ type: "text", body: "oi" });
   });
 });

@@ -3,19 +3,19 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(__dirname, "..", "..");
-const TSX_CLI = join(RAIZ, "node_modules", "tsx", "dist", "cli.mjs");
+const ROOT = join(__dirname, "..", "..");
+const TSX_CLI = join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
 
-function requireNoTsx(modulo: string): { ok: boolean; erro: string } {
-  const script = `try{require(${JSON.stringify(modulo)});console.log("OK")}catch(e){console.log("ERRO:"+String(e&&e.message).split("\\n")[0])}`;
+function requireInTsx(module: string): { ok: boolean; erro: string } {
+  const script = `try{require(${JSON.stringify(module)});console.log("OK")}catch(e){console.log("ERRO:"+String(e&&e.message).split("\\n")[0])}`;
   try {
-    const saida = execFileSync(process.execPath, [TSX_CLI, "--eval", script], {
-      cwd: RAIZ,
+    const output = execFileSync(process.execPath, [TSX_CLI, "--eval", script], {
+      cwd: ROOT,
       encoding: "utf8",
       timeout: 60_000,
       stdio: ["ignore", "pipe", "pipe"],
     });
-    return { ok: saida.includes("OK"), erro: saida.trim() };
+    return { ok: output.includes("OK"), erro: output.trim() };
   } catch (e) {
     const bruto =
       typeof e === "object" && e !== null && "stdout" in e
@@ -27,8 +27,8 @@ function requireNoTsx(modulo: string): { ok: boolean; erro: string } {
 }
 
 describe("@react-pdf/renderer resolve sob tsx (CommonJS)", () => {
-  it("importa sem ERR_PACKAGE_PATH_NOT_EXPORTED", { timeout: 60_000 }, () => {
-    const r = requireNoTsx("@react-pdf/renderer");
+  it("import without ERR_PACKAGE_PATH_NOT_EXPORTED", { timeout: 60_000 }, () => {
+    const r = requireInTsx("@react-pdf/renderer");
     expect(
       r.ok,
       `@react-pdf/renderer não importou sob tsx — provável regressão do patch ` +

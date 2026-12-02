@@ -1,69 +1,69 @@
-# ENTREGA — Frente 4 · O agente marca, e o compromisso aparece na tela do cliente
+# DELIVERY — Front 4 · The agent makes the appointment, and the appointment appears on the customer’s screen
 
 prova-em-tela: tests/e2e/agente-marca-consulta.spec.ts
 prova-em-tela: tests/e2e/agenda-tela-do-produto.spec.ts
 
-> Este registro nasce de uma execução, não de uma leitura. Tudo abaixo saiu de
-> rodar as specs contra um Postgres aplicado do `baseline.sql` (stack isolado,
-> Kong em 54421) e o app em `next build` + `next start` na 3011 — a receita de
-> ambiente fresco da doutrina de QA Visual.
+> This record comes from an execution, not a read. Everything below came out of
+> run the specs against an Postgres applied from `baseline.sql` (isolated stack,
+> Kong on 54421) and the app on `next build` + `next start` on 3011 — the recipe for
+> fresh environment of Visual QA doctrine.
 
-## As três fotos, e o que cada uma prova
+## The three photos, and what each one proves
 
-| imagem | o que ela é lastro de |
+| image | what she is ballast of |
 |---|---|
-| `agente-marca-consulta.png` | o agente marcou **pelo caminho real do MCP**, e o nome do CONTATO aparece na Agenda — as três linhas dizem "Paciente Agenda E2E" |
-| `tela-do-produto-claro.png` | a tela que o cliente abre em 1440×1000, **não** a vitrine |
-| `tela-do-produto-celular.png` | a mesma em 390×844, com a medida de estouro horizontal ≤ 0 feita por `scrollWidth − clientWidth`, não a olho |
+| `agente-marca-consulta.png` | the agent dialed **by the real path of MCP**, and the CONTACT's name appears in the Address Book — the three lines say "Patient Schedule E2E" |
+| `tela-do-produto-claro.png` | the screen that the customer opens at 1440×1000, **not** the storefront |
+| `tela-do-produto-celular.png` | the same at 390×844, with the horizontal overflow measurement ≤ 0 made by `scrollWidth − clientWidth`, not by eye |
 
-## O que a execução ACHOU — quatro defeitos que o código parado não mostrava
+## What the execution FIND — four defects that the stopped code did not show
 
-**1. O seed nascia com telefone sem `+`.** O CHECK do contato é
-`^\+\d{8,15}$`; os outros quatro seeds da casa escrevem com o `+` e este era o
-único fora. O `INSERT` falhava e derrubava as duas metades da spec. Um
-caractere.
+**1. The seed was born with a telephone number without `+`.** The contact CHECK is
+`^\+\d{8,15}$`; the other four seeds in the house write with `+` and this was the
+single out. `INSERT` failed and dropped both halves of the spec. One
+character.
 
-**2. A tela prometia "com quem" e só o servidor não entregava.** O subtítulo diz
-*"O que está marcado, com quem, e quem atende"*. Os dois componentes já
-renderizavam `quemSeraAtendido` e o wire já tinha o campo — `page.tsx` trazia
-`contact_id` no `select` e o descartava no mapeamento. O modo de falha é o que
-vale: `dados-de-mentira.ts` preenche esse campo nos **11** cards, então a tela
-pareceu completa o desenvolvimento inteiro, e no dia da ligação ao banco o
-`?? a.titulo` do histórico transformou a ausência em **silêncio** — sem card em
-branco, sem erro. Medido nas duas direções: sem o campo, METADE 2 reprova; com
-ele, 3 de 3.
+**2. The screen promised "with whom" and only the server didn't deliver.** The subtitle says
+*"What is scheduled, with whom, and who answers"*. The two components already
+rendered `quemSeraAtendido` and the wire already had the field — `page.tsx` brought
+`contact_id` in `select` and discarded it in the mapping. The failure mode is what
+vale: `dados-de-mentira.ts` fills in this field on the **11** cards, then the screen
+the entire development seemed complete, and on the day of calling the bank the
+`?? a.titulo` of the history turned absence into **silence** — no card in
+white, no error. Measured in both directions: without the field, HALF 2 fails; with
+he, 3 of 3.
 
-**3. O nome acessível do card dizia o contrário do vocabulário da página.** O
-`aria-label` era `, com ${pessoa.nome}` — o ATENDENTE. Quem usa leitor de tela
-ouvia os dois papéis trocados, e o card visual não desmente porque só mostra o
-contato quando `duracao >= 45`, e consulta de clínica dura 30.
+**3. The card's accessible name said the opposite of the page's vocabulary.**
+`aria-label` was `, com ${pessoa.nome}` — the ATTENDANT. Who uses a screen reader
+I heard the two roles exchanged, and the visual card doesn't deny it because it only shows the
+contact when `duracao >= 45`, and clinic appointment lasts 30.
 
-**4. Uma spec que só passava com o banco sujo.**
-`getByRole("heading", {name:"Agenda"})` casa por substring, e o estado vazio
-("Sua agenda está livre esta semana") é um segundo heading. O estado vazio é o
-da **instalação fresca** — o produto que se vende — e a spec passava só porque
-outra deixava agendamentos para trás. Com 3 linhas passa, com 0 falha; medido
-nas duas direções antes de tocar. A linha do link, duas acima, já usava `exact`.
+**4. A spec that only passed with a dirty seat.**
+`getByRole("heading", {name:"Agenda"})` matches by substring, and the empty state
+("Your schedule is free this week") is a second heading. The empty state is the
+of the **fresh installation** — the product that is sold — and the spec passed just because
+another left appointments behind. With 3 lines it passes, with 0 it fails; measured
+in both directions before touching. The link line, two above, already used `exact`.
 
-## E um teste que já era DESLIGADOR
+## And a test that was already OFF
 
-`"a tela declara honestamente que ainda não lê agendamentos"` cobrava
-`data-fonte="vazio-ate-a-api"`. A leitura passou a existir — `_client.tsx` emite
-`"api"` / `"api-sem-dado"` —, a dívida foi paga e a asserção ficou cobrando o
-estado de ontem. **Só não reprovava porque a falha do item 4 abortava o bloco
-serial**: 22 testes rodavam antes, 27 depois.
+`"a tela declara honestamente que ainda não lê agendamentos"` charged
+`data-fonte="vazio-ate-a-api"`. Reading came into existence — `_client.tsx` emits
+`"api"` / `"api-sem-dado"` —, the debt was paid and the assertion continued to charge the
+yesterday's state. **It just didn't fail because the failure of item 4 aborted the block
+serial**: 22 tests ran before, 27 after.
 
-Ele agora guarda a INTENÇÃO (decisão 18 — fonte real, nunca dado de mentira) em
-vez do valor vencido, e isso foi **provado sabotando**: com
-`data-fonte="vitrine"` ele reprova com a mensagem prevista
+He now keeps the INTENTION (decision 18 — real source, never false data) in
+instead of the overdue amount, and this was **proven by sabotage**: with
+`data-fonte="vitrine"` he fails with the expected message
 (`Expected pattern: /^api(-sem-dado)?$/  Received string: "vitrine"`).
 
-> A primeira tentativa de sabotagem **não valeu**: deu vermelho por timeout de
-> 180s esperando `tela-agenda`, porque rodar com `-g` atropelou o `beforeAll`.
-> Vermelho pela razão errada não prova guarda nenhuma — refeito com o arquivo
-> inteiro.
+> The first sabotage attempt **wasn't worth it**: it was red due to a timeout
+> 180s waiting for `tela-agenda`, because running with `-g` ran over `beforeAll`.
+> Red for the wrong reason does not prove any guard — redone with the file
+> integer.
 
 ## Placar
 
-Conjunto de agenda, banco no estado fresco: **27 passed, 1 skipped**
-(`agenda-marcar-pela-tela` segue fora — depende de recurso de VPS).
+Diary set, fresh bank: **27 passed, 1 skipped**
+(`agenda-marcar-pela-tela` is still out — depends on VPS resource).

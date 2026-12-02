@@ -17,11 +17,11 @@ import {
 import { previaPorGerar } from "@/lib/prospecting/previa";
 import { prospectEnrichmentSchema } from "@/lib/prospecting/schema";
 
-const AGORA = "2026-10-30T12:00:00.000Z";
-const VERIFICADOR_LIBERADO = async () => {};
+const NOW = "2026-10-30T12:00:00.000Z";
+const CHECKER_RELEASED = async () => {};
 
-/** Página real do caso A: link de WhatsApp no rodapé e título com o nome da marca. */
-const PAGINA_COM_WHATSAPP = `<html><head><meta name="viewport" content="width=device-width">
+
+const PAGE_WITH_WHATSAPP = `<html><head><meta name="viewport" content="width=device-width">
 <title>VittaSP</title>
 <meta name="description" content="Clínica de estética em São Paulo, atendimento com hora marcada todos os dias">
 <link rel="icon" href="/f.ico"></head><body>
@@ -35,7 +35,7 @@ caso a caso, com acompanhamento mensal e retorno incluído. Estacionamento no lo
 transporte público, no coração da cidade, com atendimento também aos sábados pela manhã.</p>
 </body></html>`;
 
-function respondeCom(status: number, headers: Record<string, string> = {}): typeof fetch {
+function respondeWith(status: number, headers: Record<string, string> = {}): typeof fetch {
   return (async () =>
     new Response("<html><head><title>Just a moment...</title></head></html>", {
       status,
@@ -43,12 +43,12 @@ function respondeCom(status: number, headers: Record<string, string> = {}): type
     })) as unknown as typeof fetch;
 }
 
-function paginaCom(html: string): typeof fetch {
+function pageWith(html: string): typeof fetch {
   return (async () => new Response(html, { status: 200 })) as unknown as typeof fetch;
 }
 
-/** O `data.site` GRAVADO do caso A, copiado do log da issue. */
-const GRAVADO_CASO_A: SiteEnrichment = {
+
+const RECORDED_CASE: SiteEnrichment = {
   ver: 1,
   classe: "site-ruim",
   problemas: ["falta-tel", "falta-titulo"],
@@ -61,13 +61,13 @@ const GRAVADO_CASO_A: SiteEnrichment = {
   tempo_ms: 900,
   conteudo_resumo: "Title: VittaSP",
   pagespeed: null,
-  verificado_em: AGORA,
+  verificado_em: NOW,
   provisorio: false,
   tentativas: 1,
 };
 
-/** O `data.site` GRAVADO do caso C: timeout congelado como fora do ar. */
-const GRAVADO_CASO_C: SiteEnrichment = {
+
+const RECORDED_CASE_C: SiteEnrichment = {
   ver: 1,
   classe: "fora-do-ar",
   problemas: ["fora-do-ar"],
@@ -77,12 +77,12 @@ const GRAVADO_CASO_C: SiteEnrichment = {
   tempo_ms: 0,
   conteudo_resumo: null,
   pagespeed: null,
-  verificado_em: AGORA,
+  verificado_em: NOW,
   provisorio: false,
   tentativas: 3,
 };
 
-const DADOS = {
+const DATA = {
   name: "Clínica Vitta",
   category: "Clínica de estética",
   address: "Rua das Flores, 123",
@@ -91,9 +91,9 @@ const DADOS = {
   socials: [] as string[],
 };
 
-describe("#3723 · falha de medicao nao vira veredito (403, timeout)", () => {
-  it("403 sem desafio anti-robô é MEDIÇÃO BARRADA, não 'o site responde com erro'", async () => {
-    const v = await auditarSite("https://vitta.test/", AGORA, respondeCom(403), VERIFICADOR_LIBERADO, 0);
+describe("#3723 · measurement failure does not become a verdict (403, timeout)", () => {
+  it("403 without anti-robot challenge is MEASUREMENT BARRED, not 'site responds with error'", async () => {
+    const v = await auditarSite("https://vitta.test/", NOW, respondeWith(403), CHECKER_RELEASED, 0);
 
     expect(v.classe).toBe("nao-medido");
     expect(v.problemas).toEqual(["medicao-bloqueada"]);
@@ -101,13 +101,13 @@ describe("#3723 · falha de medicao nao vira veredito (403, timeout)", () => {
     expect(citavelNoArgumento(v)).toBe(false);
   });
 
-  it("401/403/406/429/451/503 nunca viram site-ruim, mesmo com as tentativas esgotadas", async () => {
+  it("401/403/406/429/451/503 never saw a bad site, even with unsuccessful attempts", async () => {
     for (const status of [401, 403, 406, 429, 451, 503]) {
       const v = await auditarSite(
         "https://vitta.test/",
-        AGORA,
-        respondeCom(status),
-        VERIFICADOR_LIBERADO,
+        NOW,
+        respondeWith(status),
+        CHECKER_RELEASED,
         LIMITE_TENTATIVAS - 1,
       );
       expect(v.classe, `status ${status}`).toBe("nao-medido");
@@ -115,36 +115,36 @@ describe("#3723 · falha de medicao nao vira veredito (403, timeout)", () => {
     }
   });
 
-  it("timeout persistente congela nao-medido, jamais fora-do-ar citável", async () => {
-    const fetchQueNuncaResponde: typeof fetch = (async () => {
+  it("Persistent timeout freezes unmeasured, never citable out-of-air", async () => {
+    const fetchThatNeverResponde: typeof fetch = (async () => {
       throw new Error("fetch failed");
     }) as typeof fetch;
 
-    const primeiro = await auditarSite("https://lento.test/", AGORA, fetchQueNuncaResponde, VERIFICADOR_LIBERADO);
-    expect(primeiro.classe).toBe("nao-medido");
-    expect(primeiro.provisorio).toBe(true);
+    const first = await auditarSite("https://lento.test/", NOW, fetchThatNeverResponde, CHECKER_RELEASED);
+    expect(first.classe).toBe("nao-medido");
+    expect(first.provisorio).toBe(true);
 
-    const congelado = await auditarSite(
+    const frozen = await auditarSite(
       "https://lento.test/",
-      AGORA,
-      fetchQueNuncaResponde,
-      VERIFICADOR_LIBERADO,
+      NOW,
+      fetchThatNeverResponde,
+      CHECKER_RELEASED,
       LIMITE_TENTATIVAS - 1,
     );
-    expect(congelado.classe).toBe("nao-medido");
-    expect(congelado.provisorio).toBe(false);
-    expect(citavelNoArgumento(congelado)).toBe(false);
+    expect(frozen.classe).toBe("nao-medido");
+    expect(frozen.provisorio).toBe(false);
+    expect(citavelNoArgumento(frozen)).toBe(false);
   }, 20_000);
 
-  it("só o domínio inexistente (NXDOMAIN) continua sendo prova de 'não abre'", async () => {
-    const verificadorNxdomain = async () => {
+  it("only the non-existent domain (NXDOMAIN) continues to be proof of 'does not open'", async () => {
+    const checkerNxdomain = async () => {
       throw new Error("unsafe_url:dns_nxdomain");
     };
     const v = await auditarSite(
       "https://dominio-morto.test/",
-      AGORA,
-      paginaCom(PAGINA_COM_WHATSAPP),
-      verificadorNxdomain,
+      NOW,
+      pageWith(PAGE_WITH_WHATSAPP),
+      checkerNxdomain,
     );
     expect(v.classe).toBe("fora-do-ar");
     expect(v.problemas).toEqual(["dns-morto"]);
@@ -152,31 +152,31 @@ describe("#3723 · falha de medicao nao vira veredito (403, timeout)", () => {
   });
 });
 
-describe("#3723 · checklist nunca cita o que o próprio site mostra", () => {
-  it("link de WhatsApp é telefone de contato: nada de falta-tel", () => {
-    const checklist = montarChecklist(PAGINA_COM_WHATSAPP);
+describe("#3723 · checklist never mentions what the website itself shows", () => {
+  it("WhatsApp link is contact number: no phone number missing", () => {
+    const checklist = montarChecklist(PAGE_WITH_WHATSAPP);
     expect(checklist.tem).toContain("whatsapp");
     expect(checklist.tem).toContain("tel");
     expect(checklist.falta).not.toContain("tel");
   });
 
-  it("título curto é título: só vazio ou genérico vira falta", () => {
+  it("short title is title: only empty or generic becomes missing", () => {
     expect(montarChecklist("<html><head><title>Vitta</title></head></html>").falta).not.toContain("titulo");
     expect(montarChecklist("<html><head><title>home</title></head></html>").falta).toContain("titulo");
     expect(montarChecklist("<html><head></head></html>").falta).toContain("titulo");
   });
 
-  it("site com 200 e só itens de checklist marcados como falta continua site-ok", async () => {
-    const v = await auditarSite("https://vitta.test/", AGORA, paginaCom(PAGINA_COM_WHATSAPP), VERIFICADOR_LIBERADO);
+  it("website with 200 and only checklist items marked as missing continues website-ok", async () => {
+    const v = await auditarSite("https://vitta.test/", NOW, pageWith(PAGE_WITH_WHATSAPP), CHECKER_RELEASED);
     expect(v.classe).toBe("site-ok");
     expect(v.problemas.some((p) => p.startsWith("falta-"))).toBe(false);
   });
 
-  it("página montada por JavaScript sai com checklist inconclusivo, não com faltas inventadas", async () => {
-    // Wix: a página é armada no navegador; o HTML baixado é quase só script.
+  it("page assembled by JavaScript comes out with an inconclusive checklist, not with invented faults", async () => {
+
     const wix = `<html><head><title>Clínica Vitta</title></head><body>
       <script src="https://static.parastorage.com/a.js"></script><div id="root"></div></body></html>`;
-    const v = await auditarSite("https://vitta.wixsite.com/site/", AGORA, paginaCom(wix), VERIFICADOR_LIBERADO);
+    const v = await auditarSite("https://vitta.wixsite.com/site/", NOW, pageWith(wix), CHECKER_RELEASED);
 
     expect(v.checklist.inconclusivo).toBe(true);
     expect(v.checklist.falta).toEqual([]);
@@ -185,8 +185,8 @@ describe("#3723 · checklist nunca cita o que o próprio site mostra", () => {
   });
 });
 
-describe("#3723 · a estratégia não cita o que não foi medido", () => {
-  it("o gancho 'Faltas concretas no site' não existe mais", () => {
+describe("#3723 · the strategy does not mention what was not measured", () => {
+  it("the hook 'Concrete faults on the site' no longer exists", () => {
     const e = montarEstrategia({
       classe: "site-ok",
       problemas: [],
@@ -204,8 +204,8 @@ describe("#3723 · a estratégia não cita o que não foi medido", () => {
     expect(e.ganchos.join(" ")).not.toContain("cite uma");
   });
 
-  it("não medido não gera ângulo de conserto nem campo Auditoria para o agente", () => {
-    const site = { ...GRAVADO_CASO_C, classe: "nao-medido" as const, problemas: ["medicao-instavel"] };
+  it("not measured does not generate repair angle or Audit field for the agent", () => {
+    const site = { ...RECORDED_CASE_C, classe: "nao-medido" as const, problemas: ["medicao-instavel"] };
     const e = montarEstrategia({
       classe: site.classe,
       problemas: site.problemas,
@@ -221,76 +221,76 @@ describe("#3723 · a estratégia não cita o que não foi medido", () => {
     });
     expect(e.cenario).toBe("Website not measured");
     expect(e.ganchos).toEqual([]);
-    expect(montarDadosDeAbordagem(DADOS, site)["Audit"]).toBeUndefined();
+    expect(montarDadosDeAbordagem(DATA, site)["Audit"]).toBeUndefined();
   });
 
-  it("o score trata não medido como neutro, não como 'site fora do ar'", () => {
-    const naoMedido = pontuarCandidato(4.9, 120, "nao-medido", "site");
-    const foraDoAr = pontuarCandidato(4.9, 120, "fora-do-ar", "site");
-    expect(naoMedido.valor).toBeLessThan(foraDoAr.valor);
-    expect(naoMedido.motivo).not.toContain("website with problems");
-    // Sem nota nem volume, o motivo é a própria situação do site.
+  it("the score treats unmeasured as neutral, not as 'site down'", () => {
+    const notMeasured = pontuarCandidato(4.9, 120, "nao-medido", "site");
+    const outDoAr = pontuarCandidato(4.9, 120, "fora-do-ar", "site");
+    expect(notMeasured.valor).toBeLessThan(outDoAr.valor);
+    expect(notMeasured.motivo).not.toContain("website with problems");
+
     expect(pontuarCandidato(null, null, "nao-medido").motivo).toBe("website not measured");
   });
 });
 
-describe("#3723 · vereditos JÁ GRAVADOS deixam de mentir na leitura (sem migração)", () => {
-  it("caso A: `falta-tel`/`falta-titulo` em site com WhatsApp vira site-ok e some do argumento", () => {
-    const lido = normalizarVeredito(GRAVADO_CASO_A);
+describe("#3723 · ALREADY RECORDED verdicts stop lying when read (without migration)", () => {
+  it("case A: `falta-tel`/`falta-titulo` on a website with WhatsApp becomes a website-ok and disappears from the argument", () => {
+    const read = normalizarVeredito(RECORDED_CASE);
 
-    expect(lido.classe).toBe("site-ok");
-    expect(lido.problemas).toEqual([]);
-    expect(lido.checklist.falta).toEqual([]);
-    expect(lido.checklist.tem).toContain("tel");
-    expect(montarDadosDeAbordagem(DADOS, lido)["Audit"]).toBe(
+    expect(read.classe).toBe("site-ok");
+    expect(read.problemas).toEqual([]);
+    expect(read.checklist.falta).toEqual([]);
+    expect(read.checklist.tem).toContain("tel");
+    expect(montarDadosDeAbordagem(DATA, read)["Audit"]).toBe(
       "Site em ordem (verificado em 30/10/2026)",
     );
   });
 
-  it("caso C: `fora-do-ar` congelado por timeout vira nao-medido e para de ser citado", () => {
-    const lido = normalizarVeredito(GRAVADO_CASO_C);
+  it("case C: `fora-do-ar` frozen by timeout becomes unmeasured and stops being quoted", () => {
+    const read = normalizarVeredito(RECORDED_CASE_C);
 
-    expect(lido.classe).toBe("nao-medido");
-    expect(lido.problemas).toEqual(["medicao-instavel"]);
-    expect(citavelNoArgumento(lido)).toBe(false);
-    expect(montarDadosDeAbordagem(DADOS, lido)["Audit"]).toBeUndefined();
+    expect(read.classe).toBe("nao-medido");
+    expect(read.problemas).toEqual(["medicao-instavel"]);
+    expect(citavelNoArgumento(read)).toBe(false);
+    expect(montarDadosDeAbordagem(DATA, read)["Audit"]).toBeUndefined();
   });
 
-  it("não medido definitivo ganha prévia como os outros vereditos (o texto só não cita o site)", () => {
+  it("definitive unmeasured wins preview like the other verdicts (the text just doesn't mention the website)", () => {
     expect(
       previaPorGerar(
-        { data: { ...DADOS, site: GRAVADO_CASO_C }, status: "new", selected: true },
-        AGORA,
+        { data: { ...DATA, site: RECORDED_CASE_C }, status: "new", selected: true },
+        NOW,
       ),
     ).toBe(true);
   });
 
-  it("caso B: veredito gravado com http-403 vira nao-medido", () => {
-    const lido = normalizarVeredito({
-      ...GRAVADO_CASO_A,
+  it("case B: verdict recorded with http-403 becomes unmeasured", () => {
+    const read = normalizarVeredito({
+      ...RECORDED_CASE,
       classe: "site-ruim",
       problemas: ["http-403"],
       checklist: { tem: [], falta: [] },
       http_status: 403,
     });
-    expect(lido.classe).toBe("nao-medido");
-    expect(lido.problemas).toEqual(["medicao-bloqueada"]);
+    expect(read.classe).toBe("nao-medido");
+    expect(read.problemas).toEqual(["medicao-bloqueada"]);
   });
 
-  it("veredito honesto passa byte a byte (a normalização é idempotente)", () => {
-    const honesto: SiteEnrichment = {
-      ...GRAVADO_CASO_A,
+  it("honest verdict passes byte by byte (normalization is idempotent)", () => {
+    const honest: SiteEnrichment = {
+      ...RECORDED_CASE,
       classe: "site-ruim",
       problemas: ["sem-https", "nao-mobile"],
       checklist: { tem: ["whatsapp", "tel", "titulo"], falta: ["fotos"] },
     };
-    expect(normalizarVeredito(honesto)).toBe(honesto);
-    expect(siteEfetivo({ website: honesto.final_url, site: honesto }, AGORA)).toBe(honesto);
+    expect(normalizarVeredito(honest)).toBe(honest);
+    expect(siteEfetivo({ website: honest.final_url, site: honest }, NOW)).toBe(honest);
   });
 });
 
-describe("#3723 · vocabulário e schema acompanham a classe nova", () => {
-  it("`nao-medido` é classe de primeira linha e passa pelo schema público", () => {
+describe("#3723 · vocabulary and schema come with the new class", () => {
+  it("`nao-medido` is a first-line class and passes through the public schema", () => {
     expect(CLASSES_DE_SITE).toContain("nao-medido");
     const parsed = prospectEnrichmentSchema.safeParse({
       name: "X",
@@ -312,7 +312,7 @@ describe("#3723 · vocabulário e schema acompanham a classe nova", () => {
         tempo_ms: 0,
         conteudo_resumo: null,
         pagespeed: null,
-        verificado_em: AGORA,
+        verificado_em: NOW,
         provisorio: false,
         tentativas: 3,
       },
@@ -320,7 +320,7 @@ describe("#3723 · vocabulário e schema acompanham a classe nova", () => {
     expect(parsed.success).toBe(true);
   });
 
-  it("derivarClasse não promove dúvida a veredito", () => {
+  it("deriveClass does not promote doubt in the verdict", () => {
     const base = { agregador: false, semSite: false, urlFinal: "https://x.com", problemas: [] as string[] };
     expect(derivarClasse({ ...base, erro: { tipo: "transitoria" } })).toBe("nao-medido");
     expect(derivarClasse({ ...base, problemas: ["falta-tel"] })).toBe("site-ok");

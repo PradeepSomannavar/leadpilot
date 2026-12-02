@@ -2,7 +2,7 @@ import { resolveCaseFromHuman } from "@/lib/agent-engine/agent/human-cases";
 import type pg from "pg";
 import { insertInboxItem, type InboxItemRow } from "@/lib/agent-engine/db/repository";
 
-/** Só respostas humanas a casos; cancelamentos normais não abrem avisos. */
+
 export async function avisarRespostaDeCasoObsoleto(
   db: Pick<pg.Pool, "query">,
   org: string,
@@ -28,7 +28,7 @@ export async function avisarRespostaDeCasoObsoleto(
   );
 }
 
-/** Resposta humana e aviso são inseparáveis; falha mantém o caso respondível. */
+
 export async function registrarRespostaDeCasoObsoleto(
   pool: pg.Pool,
   org: string,
@@ -37,19 +37,19 @@ export async function registrarRespostaDeCasoObsoleto(
   body: string,
 ): Promise<boolean> {
   const client = await pool.connect();
-  // #2624 — mesma marcação do #2621: o finally só libera COM erro quem falhou
-  // dentro da transação (release(err) → _remove no pg-pool, cliente descartado).
-  let erroNaTransacao: Error | undefined;
+
+
+  let transactionError: Error | undefined;
   try {
     await client.query("begin");
     const registered = await resolveCaseFromHuman(client, org, caseId, actorId, body);
     if (registered) {
-      // O aviso é inseparável da resposta — e "já havia um aviso aberto" é
-      // desfecho normal, imposto no banco pelo índice único parcial (0538) com …
+
+
       await client.query("savepoint aviso_de_caso_obsoleto");
-      const aviso = await avisarRespostaDeCasoObsoleto(client, org, caseId);
+      const warning = await avisarRespostaDeCasoObsoleto(client, org, caseId);
       await client.query(
-        aviso === null
+        warning === null
           ? "rollback to savepoint aviso_de_caso_obsoleto"
           : "release savepoint aviso_de_caso_obsoleto",
       );
@@ -59,11 +59,11 @@ export async function registrarRespostaDeCasoObsoleto(
     }
     return registered;
   } catch (failure) {
-    // Marcado ANTES do rollback: se o rollback também falhar, o cliente ainda sai com erro.
-    erroNaTransacao = failure instanceof Error ? failure : new Error(String(failure));
+
+    transactionError = failure instanceof Error ? failure : new Error(String(failure));
     await client.query("rollback");
     throw failure;
   } finally {
-    client.release(erroNaTransacao);
+    client.release(transactionError);
   }
 }

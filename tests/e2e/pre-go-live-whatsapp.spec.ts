@@ -5,9 +5,8 @@ import { createClient } from "@supabase/supabase-js";
 import { metadataInicialDoCanal } from "../../lib/ai/elegibilidade/pre-go-live";
 import { nomeDaSessaoCabeNoWaha, nomeDaSessaoNovo } from "../../lib/channels/nome-da-sessao";
 
-// Banco e auth reais, sem interceptar a API da feature. Não envia WhatsApp real.
 test.use({ locale: "pt-BR" });
-test("admin configura testes, remove número, confirma abertura e volta a restringir", async ({ page }, testInfo) => {
+test("admin configures tests, removes number, confirms opening and restricts again", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) throw new Error("Somente Supabase local");
@@ -23,13 +22,12 @@ test("admin configura testes, remove número, confirma abertura e volta a restri
   const { data: org, error: orgError } = await admin.from("organizations").select("id").eq("slug", orgName).single();
   expect(orgError).toBeNull();
   const orgId = org!.id;
-  // Esta spec cobre a configuração do canal após onboarding, não o wizard.
   expect((await admin.from("organizations").update({ onboarded_at: new Date().toISOString() }).eq("id", orgId)).error).toBeNull();
-  const sessao = nomeDaSessaoNovo(orgId);
-  expect(nomeDaSessaoCabeNoWaha(sessao)).toBe(true);
-  expect(sessao).toMatch(/^org_[0-9a-f]{8}_[0-9a-f]{32}$/);
+  const session = nomeDaSessaoNovo(orgId);
+  expect(nomeDaSessaoCabeNoWaha(session)).toBe(true);
+  expect(session).toMatch(/^org_[0-9a-f]{8}_[0-9a-f]{32}$/);
   const { data: channel, error } = await admin.from("channel_sessions").insert({
-    organization_id: orgId, display_name: "Canal de validação", waha_session_name: sessao,
+    organization_id: orgId, display_name: "Canal de validação", waha_session_name: session,
     webhook_secret_encrypted: "\\x00", metadata: metadataInicialDoCanal(), status: "STOPPED",
   }).select("id").single();
   expect(error).toBeNull();
@@ -41,8 +39,6 @@ test("admin configura testes, remove número, confirma abertura e volta a restri
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/);
   await page.goto("/app/connections");
-  // O canal nasce STOPPED, então a faixa de conexão caída também mostra este nome. Sem o recorte,
-  // o teste passava pela faixa enquanto a lista carregava e reprovava quando a lista chegava antes.
   await expect(
     page.getByRole("tabpanel", { name: "Numbers via QR" }).getByText("Canal de validação", { exact: true }),
   ).toBeVisible({ timeout: 15_000 });

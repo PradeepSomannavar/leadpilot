@@ -5,31 +5,31 @@ import { describe, expect, it } from "vitest";
 
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 
-const FORA = ["design"];
+const OUT = ["design"];
 
-function telas(raiz: string): string[] {
-  const saida: string[] = [];
-  const andar = (dir: string) => {
-    for (const nome of readdirSync(dir)) {
-      const caminho = join(dir, nome);
-      if (statSync(caminho).isDirectory()) {
-        if (nome === "node_modules" || nome === ".next" || FORA.includes(nome)) continue;
-        andar(caminho);
-      } else if (/\.tsx$/.test(nome) && !/\.test\.tsx$/.test(nome)) {
-        saida.push(caminho);
+function screens(root: string): string[] {
+  const output: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) {
+        if (name === "node_modules" || name === ".next" || OUT.includes(name)) continue;
+        walk(path);
+      } else if (/\.tsx$/.test(name) && !/\.test\.tsx$/.test(name)) {
+        output.push(path);
       }
     }
   };
-  andar(raiz);
-  return saida;
+  walk(root);
+  return output;
 }
 
-const ARQUIVOS = [...telas("app"), ...telas("components")];
+const FILES = [...screens("app"), ...screens("components")];
 
-/** Palavras do sistema que não podem virar texto de tela. */
+
 const PROIBIDAS = /\b(pipelines?|kanban)\b/i;
 
-function textosVisiveis(src: string): string[] {
+function textsVisible(src: string): string[] {
   const achados: string[] = [];
 
   for (const m of src.matchAll(/>([^<>{}\n][^<>{}]*)</g)) {
@@ -44,12 +44,12 @@ function textosVisiveis(src: string): string[] {
   return achados;
 }
 
-describe("o vocabulário do funil na interface", () => {
-  it("nenhuma tela mostra 'pipeline' ou 'kanban' ao usuário", () => {
+describe("the funnel vocabulary in the interface", () => {
+  it("no screen shows 'pipeline' or 'kanban' to the user", () => {
     const infratores: string[] = [];
-    for (const f of ARQUIVOS) {
+    for (const f of FILES) {
       const src = readFileSync(f, "utf8");
-      for (const t of textosVisiveis(src)) {
+      for (const t of textsVisible(src)) {
         if (PROIBIDAS.test(t)) infratores.push(`${f} → ${t.slice(0, 80)}`);
       }
     }
@@ -59,36 +59,36 @@ describe("o vocabulário do funil na interface", () => {
     ).toEqual([]);
   });
 
-  it("nenhum item de menu se chama 'Kanban' ou 'Pipelines'", () => {
+  it("no menu items are called 'Kanban' or 'Pipelines'", () => {
     const ruins = NAV_DESTINATIONS.filter((d) => PROIBIDAS.test(d.label));
     expect(ruins.map((d) => d.label)).toEqual([]);
   });
 
-  it("nenhuma descrição do registro usa palavra do sistema", () => {
-    // As descrições alimentam o menu, a busca ⌘K, o hub E o tour do fim do
-    // onboarding — quatro superfícies de uma vez.
+  it("no record description uses system word", () => {
+
+
     const ruins = NAV_DESTINATIONS.filter((d) => PROIBIDAS.test(d.description));
     expect(ruins.map((d) => `${d.label}: ${d.description}`)).toEqual([]);
   });
 
-  it("os dois destinos de funil têm nomes DIFERENTES", () => {
-    // Eles listavam as mesmas linhas de `crm_pipelines`, lado a lado no grupo
-    // CRM, e um deles se chamava "Kanban" — que não é o que a tela mostra.
-    const lista = NAV_DESTINATIONS.find((d) => d.href === "/app/kanban");
-    const etapas = NAV_DESTINATIONS.find((d) => d.href === "/app/settings/tenant/pipelines");
-    expect(lista?.label).toBeTruthy();
-    expect(etapas?.label).toBeTruthy();
-    expect(lista?.label).not.toBe(etapas?.label);
+  it("the two funnel destinations have DIFFERENT names", () => {
+
+
+    const list = NAV_DESTINATIONS.find((d) => d.href === "/app/kanban");
+    const stages = NAV_DESTINATIONS.find((d) => d.href === "/app/settings/tenant/pipelines");
+    expect(list?.label).toBeTruthy();
+    expect(stages?.label).toBeTruthy();
+    expect(list?.label).not.toBe(stages?.label);
   });
 
-  it("dois itens do mesmo grupo nunca compartilham rótulo", () => {
-    const porGrupo = new Map<string, string[]>();
+  it("two items from the same group never share a label", () => {
+    const byGroup = new Map<string, string[]>();
     for (const d of NAV_DESTINATIONS.filter((x) => x.sidebar)) {
-      porGrupo.set(d.group, [...(porGrupo.get(d.group) ?? []), d.label]);
+      byGroup.set(d.group, [...(byGroup.get(d.group) ?? []), d.label]);
     }
-    for (const [grupo, labels] of porGrupo) {
+    for (const [group, labels] of byGroup) {
       const dups = labels.filter((l, i) => labels.indexOf(l) !== i);
-      expect(dups, `rótulo repetido no grupo ${grupo}`).toEqual([]);
+      expect(dups, `rótulo repetido no grupo ${group}`).toEqual([]);
     }
   });
 });

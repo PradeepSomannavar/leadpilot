@@ -1,4 +1,3 @@
-/** A EMPRESA TEM WHATSAPP? — conferido ANTES da abordagem. */
 import type pg from "pg";
 
 import { audit } from "@/lib/audit";
@@ -14,64 +13,47 @@ import type { Prospect, VereditoWhatsapp } from "./schema";
 export type { VereditoWhatsapp };
 
 
-/** Motivo de "Não abordado" de quem não tem WhatsApp. */
 export const MOTIVO_SEM_WHATSAPP = "No WhatsApp on this number.";
 
-/** Números consultados por organização por rodada do cron (1 por minuto). */
 export const TETO_DE_WHATSAPP_POR_RODADA = 15;
-/** Pausa entre duas consultas seguidas: nada de rajada a partir do número do cliente. */
 export const PAUSA_ENTRE_CONSULTAS_MS = 2000;
 
-/**
- * Pergunta se o telefone tem WhatsApp. `true`/`false` é resposta; `null` é "não deu
- * para saber" (transporte fora) — e quem chama não grava nada.
- */
-export type ConsultaWhatsapp = (telefone: string) => Promise<boolean | null>;
+export type ConsultaWhatsapp = (phoneLocal: string) => Promise<boolean | null>;
 
-/** O motivo de não abordar, quando o veredito já disse que não há WhatsApp. */
 export function motivoSemWhatsapp(data: Pick<Prospect, "whatsapp"> | null | undefined): string | null {
   return data?.whatsapp?.existe === false ? MOTIVO_SEM_WHATSAPP : null;
 }
 
-/**
- * A consulta pela sessão de uma conexão CONECTADA da organização cujo canal sabe
- * perguntar (`numeroTemConta`).
- */
 export async function consultaPelaConexao(
   db: Pick<pg.PoolClient, "query">,
   org: string,
-  canalPreferido: string | null,
+  channelPreferred: string | null,
 ): Promise<ConsultaWhatsapp | null> {
-  const provedores = provedoresQueConferemNumero();
-  if (provedores.length === 0) return null;
-  const capazes = (
+  const providers = provedoresQueConferemNumero();
+  if (providers.length === 0) return null;
+  const capable = (
     await db.query<ChannelSessionRef & { id: string }>(
       "select * from channel_sessions where organization_id=$1 and provider = any($2::text[]) " +
         "and status='WORKING' and archived_at is null order by created_at",
-      [org, provedores],
+      [org, providers],
     )
   ).rows;
-  const canal = canalPreferido ? capazes.find((c) => c.id === canalPreferido) : capazes[0];
-  if (!canal) return null;
-  const adapter = getAdapter(canal.provider);
+  const channel = channelPreferred ? capable.find((c) => c.id === channelPreferred) : capable[0];
+  if (!channel) return null;
+  const adapter = getAdapter(channel.provider);
   if (typeof adapter.numeroTemConta !== "function") return null;
-  const sessionRef = resolveSessionRef(canal);
-  // Exceção do adapter também é "não deu para saber", nunca "não tem".
-  return (telefone) =>
-    adapter.numeroTemConta!({ organizationId: org, sessionRef, phone: telefone }).catch(() => null);
+  const sessionRef = resolveSessionRef(channel);
+  return (phoneLocal2) =>
+    adapter.numeroTemConta!({ organizationId: org, sessionRef, phone: phoneLocal2 }).catch(() => null);
 }
 
-const SQL_PENDENTES =
+const SQL_PENDING_ITEMS =
   "select id, data->>'phone' as phone from prospecting_candidates " +
   "where organization_id=$1 and campaign_id=$2 and status in ('new','queued') and selected is not false " +
   "and nullif(trim(data->>'phone'), '') is not null and data->'whatsapp' is null " +
   "order by created_at, id limit $3";
 
-/**
- * Grava o veredito e, sem WhatsApp, tira a empresa da seleção. Só toca quem ainda
- * não foi tentado (`new`/`queued`) e ainda não tinha veredito:
- */
-const SQL_GRAVAR =
+const SQL_SAVE =
   "update prospecting_candidates set " +
   "data = data || jsonb_build_object('whatsapp', $3::jsonb), " +
   "selected = case when $4 then selected else false end, " +
@@ -80,12 +62,11 @@ const SQL_GRAVAR =
   "updated_at = now() " +
   "where organization_id=$1 and id=$2 and status in ('new','queued') and data->'whatsapp' is null";
 
-const dormirPadrao = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const sleepDefault = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export interface ResultadoDaVerificacao {
   verificados: number;
   semWhatsapp: number;
-  /** A consulta falhou e a rodada parou (nada foi gravado para aquele número). */
   interrompida: boolean;
 }
 
@@ -95,22 +76,22 @@ export async function verificarWhatsappPendentes(
   requestId: string,
   deadline: number,
   campaignId: string,
-  teto: number,
-  consultar: ConsultaWhatsapp,
-  dormir: (ms: number) => Promise<void> = dormirPadrao,
+  limit: number,
+  queryLocal: ConsultaWhatsapp,
+  sleep: (ms: number) => Promise<void> = sleepDefault,
 ): Promise<ResultadoDaVerificacao> {
-  const resultado: ResultadoDaVerificacao = { verificados: 0, semWhatsapp: 0, interrompida: false };
-  if (teto <= 0) return resultado;
-  const pendentes = (
-    await db.query<{ id: string; phone: string }>(SQL_PENDENTES, [org, campaignId, teto])
+  const result: ResultadoDaVerificacao = { verificados: 0, semWhatsapp: 0, interrompida: false };
+  if (limit <= 0) return result;
+  const pendingItems = (
+    await db.query<{ id: string; phone: string }>(SQL_PENDING_ITEMS, [org, campaignId, limit])
   ).rows;
-  for (let i = 0; i < pendentes.length; i++) {
+  for (let i = 0; i < pendingItems.length; i++) {
     if (Date.now() >= deadline) break;
-    if (i > 0) await dormir(PAUSA_ENTRE_CONSULTAS_MS);
-    const p = pendentes[i]!;
-    const existe = await consultar(p.phone);
-    if (existe === null) {
-      resultado.interrompida = true;
+    if (i > 0) await sleep(PAUSA_ENTRE_CONSULTAS_MS);
+    const p = pendingItems[i]!;
+    const exists = await queryLocal(p.phone);
+    if (exists === null) {
+      result.interrompida = true;
       logger.warn("[prospecting.whatsapp] consulta indisponível; a rodada parou e tenta de novo", {
         organization_id: org,
         campaign_id: campaignId,
@@ -118,13 +99,12 @@ export async function verificarWhatsappPendentes(
       });
       break;
     }
-    const veredito: VereditoWhatsapp = { existe, verificado_em: new Date().toISOString() };
-    await db.query(SQL_GRAVAR, [org, p.id, JSON.stringify(veredito), existe, MOTIVO_SEM_WHATSAPP]);
-    resultado.verificados++;
-    if (!existe) resultado.semWhatsapp++;
+    const verdict: VereditoWhatsapp = { existe: exists, verificado_em: new Date().toISOString() };
+    await db.query(SQL_SAVE, [org, p.id, JSON.stringify(verdict), exists, MOTIVO_SEM_WHATSAPP]);
+    result.verificados++;
+    if (!exists) result.semWhatsapp++;
   }
-  // Auditado quando houve EFEITO — nunca rodada vazia. Só contagens: sem telefone.
-  if (resultado.verificados > 0) {
+  if (result.verificados > 0) {
     void audit({
       action: "prospecting.whatsapp_checked",
       organizationId: org,
@@ -132,8 +112,8 @@ export async function verificarWhatsappPendentes(
       resourceType: "prospecting_campaign",
       resourceId: campaignId,
       requestId,
-      metadata: { verificados: resultado.verificados, sem_whatsapp: resultado.semWhatsapp },
+      metadata: { verificados: result.verificados, sem_whatsapp: result.semWhatsapp },
     });
   }
-  return resultado;
+  return result;
 }

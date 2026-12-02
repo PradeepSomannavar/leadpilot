@@ -20,7 +20,7 @@ import { PasswordStrength } from "@/components/auth/PasswordStrength";
 
 export function ResetPasswordForm() {
   const t = useT();
-  const { pendente: isPending, semResposta, enviar } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
   const [serverError, setServerError] = useState<string | null>(null);
   const [needsMfa, setNeedsMfa] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -39,8 +39,7 @@ export function ResetPasswordForm() {
 
   const onSubmit = (values: ResetPasswordInput) => {
     setServerError(null);
-    // Sucesso redireciona server-side para /login?reset=success.
-    void enviar(() => updatePassword(values), (res) => {
+    void send(() => updatePassword(values), (res) => {
       if (!res) return;
       if (res.error === "mfa_required") {
         setNeedsMfa(true);
@@ -57,8 +56,6 @@ export function ResetPasswordForm() {
       } else if (res.error === "same_password") {
         setServerError(t("The new password must be different from the current one."));
       } else if (res.error === "password_too_long") {
-        // O GoTrue recusou por tamanho depois do schema: a frase é a mesma do
-        // erro de campo, para a explicação não depender do caminho.
         setServerError(t(SENHA_LONGA_DEMAIS));
       } else if (res.error === "validation_error") {
         setServerError(t("Invalid data. Check the fields."));
@@ -156,7 +153,7 @@ export function ResetPasswordForm() {
           {serverError}
         </div>
       )}
-      {semResposta && <AvisoSemResposta />}
+      {withoutResponse && <AvisoSemResposta />}
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? t("Saving...") : t("Set new password")}
       </Button>

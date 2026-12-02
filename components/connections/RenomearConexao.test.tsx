@@ -12,19 +12,19 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
-describe("RenomearConexao", () => {
-  it("depois de digitar e cancelar, reabrir mostra o nome atual, não o texto descartado", () => {
+describe("Rename connection", () => {
+  it("After typing and canceling, reopening shows the current name, not discarded text", () => {
     render(
       <RenomearConexao channelId="c1" currentName="Support" onSaved={() => {}} />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Rename" }));
-    const campo = screen.getByLabelText("Internal name");
-    expect(campo).toHaveValue("Support");
+    const field = screen.getByLabelText("Internal name");
+    expect(field).toHaveValue("Support");
 
-    const digitado = "X".repeat(95).slice(0, 80);
-    fireEvent.change(campo, { target: { value: digitado } });
-    expect(campo).toHaveValue(digitado);
+    const typed = "X".repeat(95).slice(0, 80);
+    fireEvent.change(field, { target: { value: typed } });
+    expect(field).toHaveValue(typed);
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
@@ -32,7 +32,7 @@ describe("RenomearConexao", () => {
     expect(screen.getByLabelText("Internal name")).toHaveValue("Support");
   });
 
-  it("fechar pelo X e reabrir também mostra o nome atual", () => {
+  it("Closing with X and reopening also shows the current name", () => {
     render(
       <RenomearConexao
         channelId="c1"
@@ -52,7 +52,7 @@ describe("RenomearConexao", () => {
     expect(screen.getByLabelText("Internal name")).toHaveValue("WA | Fixo 7906");
   });
 
-  it("quando a lista repõe o nome atual com o diálogo fechado, reabrir mostra o nome novo", () => {
+  it("When the list replaces the current name while the dialog is closed, reopening shows the new name", () => {
     const { rerender } = render(
       <RenomearConexao channelId="c1" currentName="Support" onSaved={() => {}} />,
     );
@@ -70,7 +70,7 @@ describe("RenomearConexao", () => {
     expect(screen.getByLabelText("Internal name")).toHaveValue("WA | Fixo 7906");
   });
 
-  it("salvar envia o nome digitado e fecha o diálogo", async () => {
+  it("Saving sends the typed name and closes the dialog", async () => {
     const onSaved = vi.fn();
     render(
       <RenomearConexao channelId="c1" currentName="Support" onSaved={onSaved} />,
@@ -83,9 +83,9 @@ describe("RenomearConexao", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
-    const chamada = fetchMock.mock.calls.at(-1);
-    expect((chamada?.[1] as RequestInit).method).toBe("PATCH");
-    expect(JSON.parse(String((chamada?.[1] as RequestInit).body))).toEqual({
+    const call = fetchMock.mock.calls.at(-1);
+    expect((call?.[1] as RequestInit).method).toBe("PATCH");
+    expect(JSON.parse(String((call?.[1] as RequestInit).body))).toEqual({
       display_name: "WA | Fixo 7906",
     });
     await waitFor(() =>

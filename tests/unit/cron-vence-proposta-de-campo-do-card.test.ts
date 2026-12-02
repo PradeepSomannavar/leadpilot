@@ -5,7 +5,7 @@ import { NextRequest } from "next/server";
 const h = vi.hoisted(() => ({
   vencidasNoCard: [] as string[],
   vencidasNoContato: [] as string[],
-  /** As linhas que cada tabela devolve para "quem tem proposta vencida". */
+
   orgsPorTabela: {
     contact_field_proposals: [] as { organization_id: string }[],
     lead_field_proposals: [] as { organization_id: string }[],
@@ -15,26 +15,26 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: "contact_field_proposals" | "lead_field_proposals") => {
+    from: (table: "contact_field_proposals" | "lead_field_proposals") => {
       const b = {
         select: () => b,
         eq: () => b,
         lt: () => b,
         then: (ok: (r: { data: unknown; error: null }) => unknown) =>
-          Promise.resolve({ data: h.orgsPorTabela[tabela], error: null }).then(ok),
+          Promise.resolve({ data: h.orgsPorTabela[table], error: null }).then(ok),
       };
       return b;
     },
   }),
 }));
 vi.mock("@/lib/contacts/proposta-de-dado", () => ({
-  vencePropostasDeDado: async (_db: unknown, org: string) => {
+  vencePropostasDeDado: async (db: unknown, org: string) => {
     h.vencidasNoContato.push(org);
     return { vencidas: 0, itensDeCaixa: 0 };
   },
 }));
 vi.mock("@/lib/leads/proposta-de-campos-por-documento", () => ({
-  vencePropostasDeCampo: async (_db: unknown, org: string) => {
+  vencePropostasDeCampo: async (db: unknown, org: string) => {
     h.vencidasNoCard.push(org);
     return { vencidas: 1 };
   },
@@ -48,10 +48,10 @@ beforeEach(() => {
   h.orgsPorTabela = { contact_field_proposals: [], lead_field_proposals: [] };
 });
 
-describe("o cron vence a proposta de campo do CARD (#3316)", () => {
-  it("⭐ organização que só tem proposta do CARD é varrida — e a contagem é própria", async () => {
-    // Só a segunda fila tem vencida: sem a consulta a `lead_field_proposals`, a
-    // org não entraria na lista e nada venceria.
+describe("cron beats CARD field proposal (#3316)", () => {
+  it("⭐ organization that only has a CARD proposal is swept — and the count is its own", async () => {
+
+
     h.orgsPorTabela.lead_field_proposals = [{ organization_id: "org-do-card" }];
 
     const r = await GET(
@@ -59,19 +59,19 @@ describe("o cron vence a proposta de campo do CARD (#3316)", () => {
         headers: { authorization: "Bearer teste" },
       }),
     );
-    const corpo = (await r.json()) as {
+    const body = (await r.json()) as {
       data: { lead_field_proposals_expired: number; proposals_expired: number };
     };
 
     expect(r.status).toBe(200);
     expect(h.vencidasNoCard).toEqual(["org-do-card"]);
-    expect(corpo.data.lead_field_proposals_expired).toBe(1);
-    // Não somado à fila do contato: uma varredura que vence 0 de contato e 7 do
-    // card tem de poder dizer isso, ou "a fila do card parou" parece normal.
-    expect(corpo.data.proposals_expired).toBe(0);
+    expect(body.data.lead_field_proposals_expired).toBe(1);
+
+
+    expect(body.data.proposals_expired).toBe(0);
   });
 
-  it("as duas filas na MESMA passada, sem org repetida", async () => {
+  it("both queues in the SAME pass, without repeated org", async () => {
     h.orgsPorTabela.contact_field_proposals = [{ organization_id: "org-a" }];
     h.orgsPorTabela.lead_field_proposals = [
       { organization_id: "org-a" },

@@ -1,7 +1,4 @@
-/**
- * O PADRÃO DO CAMPO (#2730) — `padrao` (regex) + `mensagem_padrao`, a MESMA
- * régua nos TRÊS pontos que a issue pede: formulário, API e gravação pela IA.
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
@@ -15,14 +12,13 @@ import {
 } from "@/lib/leads/campos-do-funil";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
-/** O que uma definição de campo precisa ter para esta régua existir. */
+
 export interface DefComPadrao {
   key: string;
   label?: string;
   type?: string;
-  /** O regex do campo, como string — a grafia do `pipeline.settings.fields`. */
   padrao?: string;
-  /** A frase que o DONO escreveu para quem digitar fora do formato. */
+
   mensagem_padrao?: string;
 }
 
@@ -30,178 +26,162 @@ export type MotivoDoPadrao = "fora_do_padrao" | "padrao_invalido";
 
 export type VereditoDoPadrao = { ok: true } | { ok: false; motivo: MotivoDoPadrao };
 
-/** Quando o campo não tem `mensagem_padrao` — a chave é o texto, nos 3 catálogos. */
+
 export const MENSAGEM_DE_FORA_DO_PADRAO = "Value does not match the expected format for this field.";
-/** Configuração quebrada: a frase fala do PADRÃO, não do valor digitado. */
+
 export const MENSAGEM_DE_PADRAO_INVALIDO =
   "Invalid pattern configured for this field: saving is blocked until it is fixed.";
 
-/** O texto com que a régua enxerga o valor. `null` = não é texto (fecha). */
-function textoParaValidar(valor: unknown): string | null {
-  if (typeof valor === "string") return valor;
-  if (typeof valor === "number" || typeof valor === "boolean") return String(valor);
+
+function textToValidate(value: unknown): string | null {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
   return null;
 }
 
-/**
- * Quem executa a regex. A tela usa `test` direto; o servidor passa o
- * `testaComPrazo` de `padrao-do-campo-no-servidor.ts`, que devolve `null` …
- */
-export type TestaPadrao = (re: RegExp, texto: string) => boolean | null;
 
-const testaDireto: TestaPadrao = (re, texto) => re.test(texto);
+export type TestaPadrao = (re: RegExp, text: string) => boolean | null;
 
-/**
- * O veredito de UM campo contra UM valor. Nunca lança: regex quebrada vira
- * motivo, não exceção — quem chama é um form em render, uma rota e o turno da …
- */
+const checkDirect: TestaPadrao = (re, text) => re.test(text);
+
+
 export function validaPadraoDoCampo(
   def: DefComPadrao,
-  valor: unknown,
-  testa: TestaPadrao = testaDireto,
+  value: unknown,
+  check: TestaPadrao = checkDirect,
 ): VereditoDoPadrao {
-  const bruto = def.padrao;
-  // 1. Ausência é o campo livre de sempre.
-  if (bruto === undefined || bruto === null) return { ok: true };
-  // 3. Presente e inválido (não-string, em branco, regex quebrada) FECHA.
-  if (typeof bruto !== "string" || bruto.trim() === "")
+  const raw = def.padrao;
+
+  if (raw === undefined || raw === null) return { ok: true };
+
+  if (typeof raw !== "string" || raw.trim() === "")
     return { ok: false, motivo: "padrao_invalido" };
   let re: RegExp;
   try {
-    re = new RegExp(bruto);
+    re = new RegExp(raw);
   } catch {
     return { ok: false, motivo: "padrao_invalido" };
   }
-  // 2. Sem valor não há formato a cumprir — obrigatoriedade é outra régua.
-  if (valor === undefined || valor === null) return { ok: true };
-  const texto = textoParaValidar(valor);
-  // 4. Não é texto: formato de texto não se cumpre com estrutura.
-  if (texto === null) return { ok: false, motivo: "fora_do_padrao" };
-  if (texto.trim() === "") return { ok: true };
-  const casou = testa(re, texto);
-  if (casou === null) return { ok: false, motivo: "padrao_invalido" };
-  return casou ? { ok: true } : { ok: false, motivo: "fora_do_padrao" };
+
+  if (value === undefined || value === null) return { ok: true };
+  const text = textToValidate(value);
+
+  if (text === null) return { ok: false, motivo: "fora_do_padrao" };
+  if (text.trim() === "") return { ok: true };
+  const matched = check(re, text);
+  if (matched === null) return { ok: false, motivo: "padrao_invalido" };
+  return matched ? { ok: true } : { ok: false, motivo: "fora_do_padrao" };
 }
 
 export interface RecusaDePadrao {
-  /** A chave em `custom_fields`. */
   campo: string;
-  /** O rótulo do campo; sem leitura, a própria chave. */
+
   rotulo: string;
   motivo: MotivoDoPadrao;
-  /** A `mensagem_padrao` configurada, quando há — a frase que o usuário vê. */
+
   mensagemPadrao?: string;
 }
 
-/** O lote: quais das chaves QUE ESTÃO SENDO ESCRITAS caem fora do padrão. */
+
 export function recusasDePadrao(
   defs: readonly DefComPadrao[],
-  valores: Record<string, unknown> | undefined | null,
-  testa: TestaPadrao = testaDireto,
+  values: Record<string, unknown> | undefined | null,
+  check: TestaPadrao = checkDirect,
 ): RecusaDePadrao[] {
-  if (!valores || defs.length === 0) return [];
-  const porChave = new Map<string, DefComPadrao[]>();
+  if (!values || defs.length === 0) return [];
+  const byKey = new Map<string, DefComPadrao[]>();
   for (const def of defs) {
-    const lista = porChave.get(def.key);
-    if (lista) lista.push(def);
-    else porChave.set(def.key, [def]);
+    const list = byKey.get(def.key);
+    if (list) list.push(def);
+    else byKey.set(def.key, [def]);
   }
-  const recusas: RecusaDePadrao[] = [];
-  for (const [chave, valor] of Object.entries(valores)) {
-    const candidatos = porChave.get(chave);
-    if (!candidatos) continue;
-    for (const def of candidatos) {
-      const veredito = validaPadraoDoCampo(def, valor, testa);
-      if (veredito.ok) continue;
-      recusas.push({
-        campo: chave,
-        rotulo: def.label ?? chave,
-        motivo: veredito.motivo,
+  const rejections: RecusaDePadrao[] = [];
+  for (const [key, value] of Object.entries(values)) {
+    const candidates = byKey.get(key);
+    if (!candidates) continue;
+    for (const def of candidates) {
+      const verdict = validaPadraoDoCampo(def, value, check);
+      if (verdict.ok) continue;
+      rejections.push({
+        campo: key,
+        rotulo: def.label ?? key,
+        motivo: verdict.motivo,
         ...(def.mensagem_padrao ? { mensagemPadrao: def.mensagem_padrao } : {}),
       });
       break;
     }
   }
-  return recusas;
+  return rejections;
 }
 
-/** O tradutor de quem chama: `t()` na tela, `traduzir(…, idioma)` na API. */
-export type TraduzMensagem = (texto: string) => string;
 
-const semTraducao: TraduzMensagem = (texto) => texto;
+export type TraduzMensagem = (text: string) => string;
 
-/**
- * A frase que o usuário vê: a `mensagem_padrao` do CAMPO quando existe, a
- * genérica quando não existe, e a de CONFIGURAÇÃO quebrada quando o padrão nem …
- */
+const withoutTranslation: TraduzMensagem = (text) => text;
+
+
 export function mensagemDaRecusa(
-  recusa: RecusaDePadrao,
-  traduz: TraduzMensagem = semTraducao,
+  rejection: RecusaDePadrao,
+  translate: TraduzMensagem = withoutTranslation,
 ): string {
-  const crua =
-    recusa.motivo === "padrao_invalido"
+  const raw =
+    rejection.motivo === "padrao_invalido"
       ? MENSAGEM_DE_PADRAO_INVALIDO
-      : (recusa.mensagemPadrao ?? MENSAGEM_DE_FORA_DO_PADRAO);
-  return traduz(crua);
+      : (rejection.mensagemPadrao ?? MENSAGEM_DE_FORA_DO_PADRAO);
+  return translate(raw);
 }
 
-/**
- * A mesma frase, direto de UM campo contra UM valor — é o que o formulário
- * pede (um campo por vez); a API e a IA trabalham em lote com `recusasDePadrao`.
- */
+
 export function mensagemDoCampo(
   def: DefComPadrao,
-  valor: unknown,
-  traduz: TraduzMensagem = semTraducao,
+  value: unknown,
+  translate: TraduzMensagem = withoutTranslation,
 ): string | null {
-  const veredito = validaPadraoDoCampo(def, valor);
-  if (veredito.ok) return null;
+  const verdict = validaPadraoDoCampo(def, value);
+  if (verdict.ok) return null;
   return mensagemDaRecusa(
     {
       campo: def.key,
       rotulo: def.label ?? def.key,
-      motivo: veredito.motivo,
+      motivo: verdict.motivo,
       ...(def.mensagem_padrao ? { mensagemPadrao: def.mensagem_padrao } : {}),
     },
-    traduz,
+    translate,
   );
 }
 
-/**
- * O `custom_fields` que a escrita MANDA, reduzido ao que mudou em relação ao
- * que está gravado.
- */
+
 export function camposQueMudaram(
-  enviados: Record<string, unknown> | undefined | null,
-  gravados: unknown,
+  sentItems: Record<string, unknown> | undefined | null,
+  stored: unknown,
 ): Record<string, unknown> {
-  if (!enviados) return {};
-  const anterior =
-    gravados && typeof gravados === "object" && !Array.isArray(gravados)
-      ? (gravados as Record<string, unknown>)
+  if (!sentItems) return {};
+  const previous =
+    stored && typeof stored === "object" && !Array.isArray(stored)
+      ? (stored as Record<string, unknown>)
       : {};
-  const mudadas = new Set(camposAlterados(enviados, anterior));
+  const changed = new Set(camposAlterados(sentItems, previous));
   const out: Record<string, unknown> = {};
-  for (const [chave, valor] of Object.entries(enviados)) {
-    if (mudadas.has(chave)) out[chave] = valor;
+  for (const [key, value] of Object.entries(sentItems)) {
+    if (changed.has(key)) out[key] = value;
   }
   return out;
 }
 
-/** As definições de um `settings` de funil — `null` quando a leitura falhou. */
+
 export function defsDoPadraoDoFunil(
   settings: unknown,
-  escopo: EscopoDoCampo = "negocio",
+  scope: EscopoDoCampo = "negocio",
 ): CustomFieldDef[] {
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) return [];
-  return camposPorEscopo(camposDoFunil(settings as Record<string, unknown>), escopo);
+  return camposPorEscopo(camposDoFunil(settings as Record<string, unknown>), scope);
 }
 
-/** As definições de TODOS os funis da organização, na ordem de criação. */
+
 export async function defsDoPadraoDaOrg(
   supabase: SupabaseClient,
   organizationId: string,
-  escopo: EscopoDoCampo = "negocio",
+  scope: EscopoDoCampo = "negocio",
 ): Promise<DefComPadrao[]> {
   try {
     const { data, error } = await supabase
@@ -210,37 +190,34 @@ export async function defsDoPadraoDaOrg(
       .eq("organization_id", organizationId)
       .order("created_at", { ascending: true });
     if (error || !Array.isArray(data)) return [];
-    return (data as Array<{ settings?: unknown }>).flatMap((linha) =>
-      defsDoPadraoDoFunil(linha?.settings, escopo),
+    return (data as Array<{ settings?: unknown }>).flatMap((row) =>
+      defsDoPadraoDoFunil(row?.settings, scope),
     );
   } catch {
     return [];
   }
 }
 
-/**
- * A recusa virando o ERRO DA API: 422, código que nomeia a causa, e a frase
- * já traduzida para o idioma do contexto — a mesma chave do dicionário que a …
- */
+
 export function erroDePadrao(
-  recusas: readonly RecusaDePadrao[],
+  rejections: readonly RecusaDePadrao[],
   requestId: string,
-  idioma: Idioma = "en",
+  language: Idioma = "en",
 ): ApiError {
-  const primeira = recusas[0];
-  const codigo =
-    primeira?.motivo === "padrao_invalido"
+  const first = rejections[0];
+  const code =
+    first?.motivo === "padrao_invalido"
       ? "custom_field_pattern_invalid"
       : "custom_field_pattern_mismatch";
-  const mensagem = traduzir(
-    primeira ? mensagemDaRecusa(primeira) : MENSAGEM_DE_FORA_DO_PADRAO,
-    idioma,
+  const message = traduzir(
+    first ? mensagemDaRecusa(first) : MENSAGEM_DE_FORA_DO_PADRAO,
+    language,
   );
   return new ApiError(
     422,
-    codigo,
-    { recusas: recusas.map((r) => ({ campo: r.campo, motivo: r.motivo })) },
+    code,
+    { recusas: rejections.map((r) => ({ campo: r.campo, motivo: r.motivo })) },
     requestId,
-    mensagem,
+    message,
   );
 }

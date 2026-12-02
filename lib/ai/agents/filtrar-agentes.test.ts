@@ -2,74 +2,74 @@ import { describe, expect, it } from "vitest";
 
 import { filtrarAgentes } from "./filtrar-agentes";
 
-const AGENTES = [
+const AGENTS = [
   { name: "Atendimento Pós-venda" },
   { name: "Pós Venda" },
   { name: "Suporte técnico" },
   { name: "Finance" },
 ];
 
-const nomes = (termo: string) => filtrarAgentes(AGENTES, termo).map((a) => a.name);
+const names = (term: string) => filtrarAgentes(AGENTS, term).map((a) => a.name);
 
-describe('Agentes: "pos-venda" acha "Pós-venda" (#4165)', () => {
-  it("sem acento, o agente acentuado continua na lista", () => {
-    expect(nomes("pos-venda")).toEqual(["Atendimento Pós-venda"]);
+describe("Agents: \"pos-venda\" finds \"Pós-venda\" (#4165)", () => {
+  it("without accents, the accented agent stays in the list", () => {
+    expect(names("pos-venda")).toEqual(["Atendimento Pós-venda"]);
   });
 
-  it("em maiúsculas sem acento, acha a variante escrita com espaço", () => {
-    expect(nomes("PÓS VENDA")).toEqual(["Pós Venda"]);
+  it("uppercase without accents finds the space-separated variant", () => {
+    expect(names("PÓS VENDA")).toEqual(["Pós Venda"]);
   });
 
-  it("com o acento digitado, o resultado é o mesmo", () => {
-    expect(nomes("pós-venda")).toEqual(["Atendimento Pós-venda"]);
+  it("typing the accent yields the same result", () => {
+    expect(names("pós-venda")).toEqual(["Atendimento Pós-venda"]);
   });
 
-  it("termo que não existe devolve lista vazia", () => {
-    expect(nomes("juridico")).toEqual([]);
+  it("a nonexistent term returns an empty list", () => {
+    expect(names("juridico")).toEqual([]);
   });
 
-  it("termo vazio devolve a lista inteira, na mesma referência", () => {
-    expect(filtrarAgentes(AGENTES, "")).toBe(AGENTES);
-    expect(filtrarAgentes(AGENTES, "   ")).toBe(AGENTES);
+  it("an empty term returns the whole list with the same reference", () => {
+    expect(filtrarAgentes(AGENTS, "")).toBe(AGENTS);
+    expect(filtrarAgentes(AGENTS, "   ")).toBe(AGENTS);
   });
 
-  it("acha no meio do nome, não só no começo", () => {
-    expect(nomes("venda")).toEqual(["Atendimento Pós-venda", "Pós Venda"]);
+  it("finds matches inside the name, not just at the start", () => {
+    expect(names("venda")).toEqual(["Atendimento Pós-venda", "Pós Venda"]);
   });
 });
 
-const COM_DESCRICAO = [
+const WITH_DESCRIPTION = [
   { name: "Kelly", description: "Retomada de pré-vendas por WhatsApp" },
   { name: "Suporte técnico", description: null },
   { name: "Finance", description: "Cobrança e segunda via de boleto" },
   { name: "Sem descrição" },
 ];
 
-const achados = (termo: string) => filtrarAgentes(COM_DESCRICAO, termo).map((a) => a.name);
+const foundItems = (term: string) => filtrarAgentes(WITH_DESCRIPTION, term).map((a) => a.name);
 
-describe("Agentes: o termo casa também com a descrição (#4593)", () => {
-  it("termo que só existe na descrição encontra o agente", () => {
-    expect(achados("boleto")).toEqual(["Finance"]);
+describe("Agents: the term also matches the description (#4593)", () => {
+  it("a term present only in the description finds the agent", () => {
+    expect(foundItems("boleto")).toEqual(["Finance"]);
   });
 
-  it("a descrição usa a mesma régua do nome: sem acento e sem caixa", () => {
-    expect(achados("pre-vendas")).toEqual(["Kelly"]);
-    expect(achados("cobranca")).toEqual(["Finance"]);
-    expect(achados("SEGUNDA VIA")).toEqual(["Finance"]);
+  it("description uses the same accent- and case-insensitive matching as the name", () => {
+    expect(foundItems("pre-vendas")).toEqual(["Kelly"]);
+    expect(foundItems("cobranca")).toEqual(["Finance"]);
+    expect(foundItems("SEGUNDA VIA")).toEqual(["Finance"]);
   });
 
-  it("termo que existe no nome continua encontrando", () => {
-    expect(achados("kelly")).toEqual(["Kelly"]);
-    expect(achados("financeiro")).toEqual(["Finance"]);
+  it("a term present in the name still finds the agent", () => {
+    expect(foundItems("kelly")).toEqual(["Kelly"]);
+    expect(foundItems("financeiro")).toEqual(["Finance"]);
   });
 
-  it("termo inexistente devolve lista vazia", () => {
-    expect(achados("juridico")).toEqual([]);
+  it("a nonexistent term returns an empty list", () => {
+    expect(foundItems("juridico")).toEqual([]);
   });
 
-  it("descrição nula ou ausente não derruba a função", () => {
-    expect(() => filtrarAgentes(COM_DESCRICAO, "suporte")).not.toThrow();
-    expect(achados("suporte")).toEqual(["Suporte técnico"]);
-    expect(achados("sem descricao")).toEqual(["Sem descrição"]);
+  it("null or absent descriptions do not crash the function", () => {
+    expect(() => filtrarAgentes(WITH_DESCRIPTION, "suporte")).not.toThrow();
+    expect(foundItems("suporte")).toEqual(["Suporte técnico"]);
+    expect(foundItems("sem descricao")).toEqual(["Sem descrição"]);
   });
 });

@@ -10,7 +10,7 @@ vi.mock("@/components/kanban/KanbanCard", () => ({ KanbanCard: () => null }));
 import { StageColumn } from "@/components/kanban/StageColumn";
 import type { Stage } from "@/lib/kanban/types";
 
-const etapa = {
+const stage = {
   id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   pipeline_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   name: "Proposal",
@@ -18,51 +18,51 @@ const etapa = {
   color: null,
 } as unknown as Stage;
 
-function montar(podeRenomear: boolean) {
-  const onRenomear = vi.fn();
+function build(canRename: boolean) {
+  const onRename = vi.fn();
   render(
     <DragDropContext onDragEnd={() => {}}>
       <StageColumn
-        stage={etapa}
+        stage={stage}
         leads={[]}
-        pipelineId={etapa.pipeline_id}
-        podeRenomear={podeRenomear}
-        onRenomear={onRenomear}
+        pipelineId={stage.pipeline_id}
+        podeRenomear={canRename}
+        onRenomear={onRename}
       />
     </DragDropContext>,
   );
-  return onRenomear;
+  return onRename;
 }
 
-const campo = () => screen.getByTestId("nome-etapa-quadro") as HTMLInputElement;
+const field = () => screen.getByTestId("nome-etapa-quadro") as HTMLInputElement;
 
-describe("nome da etapa no cabeçalho do quadro", () => {
-  it("quem não pode renomear vê só o título, sem campo", () => {
-    montar(false);
+describe("step name in the board header", () => {
+  it("those who cannot rename only see the title, without a field", () => {
+    build(false);
     expect(screen.getByRole("heading", { name: "Proposal" })).toBeTruthy();
     expect(screen.queryByTestId("nome-etapa-quadro")).toBeNull();
   });
 
-  it("Enter salva o nome aparado", async () => {
-    const onRenomear = montar(true);
-    await userEvent.clear(campo());
-    await userEvent.type(campo(), "  Negociação  {Enter}");
-    expect(onRenomear).toHaveBeenCalledExactlyOnceWith("Negociação");
+  it("Enter saves the trimmed name", async () => {
+    const onRename = build(true);
+    await userEvent.clear(field());
+    await userEvent.type(field(), "  Negociação  {Enter}");
+    expect(onRename).toHaveBeenCalledExactlyOnceWith("Negociação");
   });
 
-  it("nome igual ou vazio não salva e o campo volta ao nome gravado", async () => {
-    const onRenomear = montar(true);
-    await userEvent.type(campo(), " {Enter}");
-    await userEvent.clear(campo());
-    await userEvent.type(campo(), "   {Enter}");
-    expect(onRenomear).not.toHaveBeenCalled();
-    expect(campo().value).toBe("Proposal");
+  it("equal or empty name does not save and the field returns to the saved name", async () => {
+    const onRename = build(true);
+    await userEvent.type(field(), " {Enter}");
+    await userEvent.clear(field());
+    await userEvent.type(field(), "   {Enter}");
+    expect(onRename).not.toHaveBeenCalled();
+    expect(field().value).toBe("Proposal");
   });
 
-  it("Escape desfaz sem salvar", async () => {
-    const onRenomear = montar(true);
-    await userEvent.type(campo(), " fechada{Escape}");
-    expect(onRenomear).not.toHaveBeenCalled();
-    expect(campo().value).toBe("Proposal");
+  it("Escape undo without saving", async () => {
+    const onRename = build(true);
+    await userEvent.type(field(), " fechada{Escape}");
+    expect(onRename).not.toHaveBeenCalled();
+    expect(field().value).toBe("Proposal");
   });
 });

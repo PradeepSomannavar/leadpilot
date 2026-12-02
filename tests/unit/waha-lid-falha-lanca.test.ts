@@ -6,48 +6,48 @@ import { WahaClient } from "@/lib/waha/client";
 let server: Server;
 let base = "";
 let status = 200;
-let corpo = "{}";
+let body = "{}";
 
 beforeAll(async () => {
-  server = createServer((_req, res) => {
-    res.statusCode = status;
-    res.setHeader("content-type", "application/json");
-    res.end(corpo);
+  server = createServer((req, response) => {
+    response.statusCode = status;
+    response.setHeader("content-type", "application/json");
+    response.end(body);
   });
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 afterAll(() => new Promise<void>((ok) => server.close(() => ok())));
 
-const comLanca = { falhaLanca: true };
+const withLanca = { falhaLanca: true };
 
 describe("resolvePhoneForLid", () => {
-  it("telefone conhecido volta igual com ou sem a opção", async () => {
+  it("known phone returns the same with or without the option", async () => {
     status = 200;
-    corpo = JSON.stringify({ pn: "5511900000009@c.us" });
+    body = JSON.stringify({ pn: "5511900000009@c.us" });
     const c = new WahaClient(base, "k");
-    expect(await c.resolvePhoneForLid("s", "111", comLanca)).toBe("+5511900000009");
+    expect(await c.resolvePhoneForLid("s", "111", withLanca)).toBe("+5511900000009");
     expect(await c.resolvePhoneForLid("s", "111")).toBe("+5511900000009");
   });
 
-  it("o canal não sabe (pn vazio, 4xx): null mesmo com a opção", async () => {
+  it("the channel does not know (empty pn, 4xx): null even with the option", async () => {
     const c = new WahaClient(base, "k");
     status = 200;
-    corpo = JSON.stringify({ pn: null });
-    expect(await c.resolvePhoneForLid("s", "111", comLanca)).toBeNull();
+    body = JSON.stringify({ pn: null });
+    expect(await c.resolvePhoneForLid("s", "111", withLanca)).toBeNull();
     status = 404;
-    corpo = "{}";
-    expect(await c.resolvePhoneForLid("s", "111", comLanca)).toBeNull();
+    body = "{}";
+    expect(await c.resolvePhoneForLid("s", "111", withLanca)).toBeNull();
   });
 
-  it("5xx e canal fora do ar lançam com a opção e viram null sem ela", async () => {
+  it("5xx and off-air channel launch with the option and become null without it", async () => {
     status = 502;
-    corpo = "{}";
+    body = "{}";
     const c = new WahaClient(base, "k");
-    await expect(c.resolvePhoneForLid("s", "111", comLanca)).rejects.toThrow("waha_lid_502");
+    await expect(c.resolvePhoneForLid("s", "111", withLanca)).rejects.toThrow("waha_lid_502");
     expect(await c.resolvePhoneForLid("s", "111")).toBeNull();
-    const fora = new WahaClient("http://127.0.0.1:1", "k");
-    await expect(fora.resolvePhoneForLid("s", "111", comLanca)).rejects.toThrow();
-    expect(await fora.resolvePhoneForLid("s", "111")).toBeNull();
+    const out = new WahaClient("http://127.0.0.1:1", "k");
+    await expect(out.resolvePhoneForLid("s", "111", withLanca)).rejects.toThrow();
+    expect(await out.resolvePhoneForLid("s", "111")).toBeNull();
   });
 });

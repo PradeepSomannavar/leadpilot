@@ -3,17 +3,17 @@ import type { AtribuicaoDeAnuncio } from "./atribuicao-de-anuncio";
 export const CHAVE_ANCORA_CTWA = "meta_ctwa_message_v1";
 export const CHAVE_PROVA_NASCIMENTO_META = "meta_capi_lead_birth_v1";
 
-/** O clique pertence à mensagem atual; `adId` identifica o anúncio, não o clique. */
+
 export function ancoraCtwaDaMensagem(
-  atribuicao: AtribuicaoDeAnuncio | null,
+  assignment: AtribuicaoDeAnuncio | null,
 ): Record<string, unknown> {
-  const clique = atribuicao?.sourceId?.trim();
-  if (atribuicao?.plataforma !== "meta_ads" || !clique || clique.length > 512) return {};
+  const click = assignment?.sourceId?.trim();
+  if (assignment?.plataforma !== "meta_ads" || !click || click.length > 512) return {};
   return {
     [CHAVE_ANCORA_CTWA]: {
       platform: "meta_ads",
       source_type: "ad",
-      ctwa_clid: clique,
+      ctwa_clid: click,
     },
   };
 }

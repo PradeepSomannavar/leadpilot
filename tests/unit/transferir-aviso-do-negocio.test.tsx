@@ -2,9 +2,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { previa } = vi.hoisted(() => ({ previa: { valor: null as unknown } }));
+const { previa: preview } = vi.hoisted(() => ({ previa: { valor: null as unknown } }));
 
-const membros = [
+const members = [
   { user_id: "ana-lima-0001", role: "agent", full_name: "Ana Lima" },
   { user_id: "eu-mesmo-0000", role: "agent", full_name: "Eu Mesmo" },
 ];
@@ -14,7 +14,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePaisDaOrgAtiva: () => null,
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
-  useAssignableMembers: () => ({ data: membros, isLoading: false }),
+  useAssignableMembers: () => ({ data: members, isLoading: false }),
 }));
 vi.mock("@/hooks/inbox/useTransferConversation", () => ({
   useTransferConversation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -23,13 +23,13 @@ vi.mock("@/hooks/inbox/useContinuarPorOutroNumero", () => ({
   useContinuarPorOutroNumero: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/usePreviaDaTransferencia", () => ({
-  usePreviaDaTransferencia: () => previa.valor,
+  usePreviaDaTransferencia: () => preview.valor,
 }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
   channelLabel: () => "canal",
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
@@ -38,7 +38,7 @@ window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
 import { ReassignDialog } from "@/components/inbox/ReassignDialog";
 
-function abrirDialogo() {
+function openDialog() {
   const qc = new QueryClient();
   render(
     <QueryClientProvider client={qc}>
@@ -47,85 +47,85 @@ function abrirDialogo() {
   );
 }
 
-async function escolherAna() {
-  const gatilho = document.getElementById("reassign-target");
-  expect(gatilho).not.toBeNull();
-  fireEvent.click(gatilho as HTMLElement);
-  const lista = await screen.findByRole("listbox");
-  const opcao = Array.from(lista.querySelectorAll("[role='option']")).find((o) =>
+async function chooseAna() {
+  const trigger = document.getElementById("reassign-target");
+  expect(trigger).not.toBeNull();
+  fireEvent.click(trigger as HTMLElement);
+  const list = await screen.findByRole("listbox");
+  const option = Array.from(list.querySelectorAll("[role='option']")).find((o) =>
     (o.textContent ?? "").includes("Ana Lima"),
   );
-  expect(opcao).toBeTruthy();
-  fireEvent.click(opcao as HTMLElement);
+  expect(option).toBeTruthy();
+  fireEvent.click(option as HTMLElement);
 }
 
-function comNegocio(leva: boolean, dono: string | null) {
-  previa.valor = {
-    data: { numero: null, negocio: { leva, dono_user_id: dono } },
+function withDeal(takes: boolean, owner: string | null) {
+  preview.valor = {
+    data: { numero: null, negocio: { leva: takes, dono_user_id: owner } },
     isSuccess: true,
   };
 }
 
 beforeEach(() => {
-  previa.valor = { data: { numero: null, negocio: null }, isSuccess: true };
+  preview.valor = { data: { numero: null, negocio: null }, isSuccess: true };
 });
 
-describe("#4312 — o aviso do negócio aberto no diálogo de Transferir", () => {
-  it("⭐ quem NÃO é dono: o diálogo avisa com QUEM o negócio continua", async () => {
-    comNegocio(false, "ana-lima-0001");
-    abrirDialogo();
-    await escolherAna();
+describe("#4312 — the open deal warning in the Transfer dialog", () => {
+  it("⭐ who is NOT the owner: the dialogue informs WHO the business continues with", async () => {
+    withDeal(false, "ana-lima-0001");
+    openDialog();
+    await chooseAna();
 
-    const aviso = await screen.findByTestId("aviso-negocio-fica");
-    expect(aviso).toHaveTextContent("This contact's open deal stays with Ana Lima");
-    expect(aviso).toHaveTextContent("the conversation goes without it");
-    // O outro aviso do negócio não aparece: uma resposta só.
+    const notice = await screen.findByTestId("aviso-negocio-fica");
+    expect(notice).toHaveTextContent("This contact's open deal stays with Ana Lima");
+    expect(notice).toHaveTextContent("the conversation goes without it");
+
     expect(screen.queryByTestId("aviso-negocio-acompanha")).toBeNull();
   });
 
-  it("quem não é dono e o dono é a própria pessoa: o aviso fala em 'você' (o caso da conversa devolvida)", async () => {
-    comNegocio(false, "eu-mesmo-0000");
-    abrirDialogo();
-    await escolherAna();
+  it("who is not the owner and the owner is the person themselves: the notice speaks of 'you' (the case of the returned conversation)", async () => {
+    withDeal(false, "eu-mesmo-0000");
+    openDialog();
+    await chooseAna();
 
-    const aviso = await screen.findByTestId("aviso-negocio-fica");
-    expect(aviso).toHaveTextContent("stays with you");
+    const notice = await screen.findByTestId("aviso-negocio-fica");
+    expect(notice).toHaveTextContent("stays with you");
   });
 
-  it("card sem responsável: o aviso não inventa um 'outro atendente' (prova de tela do #4530, 2c)", async () => {
-    comNegocio(false, null);
-    abrirDialogo();
-    await escolherAna();
+  it("card without person in charge: the warning does not invent 'another attendant' (screenshot of #4530, 2c)", async () => {
+    withDeal(false, null);
+    openDialog();
+    await chooseAna();
 
-    const aviso = await screen.findByTestId("aviso-negocio-fica");
-    expect(aviso).toHaveTextContent("This contact's open deal stays where it is — the conversation goes without it.");
-    expect(aviso).not.toHaveTextContent("another agent");
+    const notice = await screen.findByTestId("aviso-negocio-fica");
+    expect(notice).toHaveTextContent("This contact's open deal stays where it is — the conversation goes without it.");
+    expect(notice).not.toHaveTextContent("another agent");
     expect(screen.queryByTestId("aviso-negocio-acompanha")).toBeNull();
   });
 
-  it("o caminho do dono: o diálogo diz que o negócio VAI JUNTO", async () => {
-    comNegocio(true, "eu-mesmo-0000");
-    abrirDialogo();
-    await escolherAna();
+  it("the owner's path: the dialogue says that the business GOES TOGETHER", async () => {
+    withDeal(true, "eu-mesmo-0000");
+    openDialog();
+    await chooseAna();
 
-    const aviso = await screen.findByTestId("aviso-negocio-acompanha");
-    expect(aviso).toHaveTextContent("This contact's open deal goes along with the conversation.");
+    const notice = await screen.findByTestId("aviso-negocio-acompanha");
+    expect(notice).toHaveTextContent("This contact's open deal goes along with the conversation.");
     expect(screen.queryByTestId("aviso-negocio-fica")).toBeNull();
   });
 
-  it("contato sem negócio aberto (ou com mais de um): nenhum aviso — não há o que dizer", async () => {
-    previa.valor = { data: { numero: null, negocio: null }, isSuccess: true };
-    abrirDialogo();
-    await escolherAna();
+  it("contact without open business (or with more than one): no warning — nothing to say", async () => {
+    preview.valor = { data: { numero: null, negocio: null }, isSuccess: true };
+    openDialog();
+    await chooseAna();
 
     expect(screen.queryByTestId("aviso-negocio-fica")).toBeNull();
     expect(screen.queryByTestId("aviso-negocio-acompanha")).toBeNull();
   });
 
-  it("CONTROLE: enquanto a prévia CARREGA, nenhum aviso de negócio", async () => {
-    previa.valor = { data: undefined, isSuccess: false };
-    abrirDialogo();
-    await escolherAna();
+  it("CONTROL: while the preview LOADS, no business warning", async () => {
+    preview.valor = { data: undefined, isSuccess: false };
+    openDialog();
+    await chooseAna();
 
     expect(screen.queryByTestId("aviso-negocio-fica")).toBeNull();
     expect(screen.queryByTestId("aviso-negocio-acompanha")).toBeNull();

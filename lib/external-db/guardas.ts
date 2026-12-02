@@ -1,4 +1,4 @@
-/** Guarda de destino do banco externo. */
+
 import { lookup } from "node:dns/promises";
 import { isIP, isIPv4, isIPv6 } from "node:net";
 
@@ -10,27 +10,24 @@ export type MotivoHostBloqueado =
 
 export type ResultadoDeHost = { ok: true; enderecos: string[] } | { ok: false; motivo: MotivoHostBloqueado };
 
-function ipv4ParaInt(ip: string): number | null {
-  const partes = ip.split(".");
-  if (partes.length !== 4) return null;
+function ipv4ForInt(ip: string): number | null {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return null;
   let total = 0;
-  for (const parte of partes) {
-    const n = Number(parte);
+  for (const part of parts) {
+    const n = Number(part);
     if (!Number.isInteger(n) || n < 0 || n > 255) return null;
     total = total * 256 + n;
   }
   return total;
 }
 
-/**
- * Faixas IPv4 que NUNCA são destino de banco. Note a ausência de 10/8, 172.16/12
- * e 192.168/16: essas são permitidas de propósito (LAN do dono).
- */
-const FAIXAS_PROIBIDAS: ReadonlyArray<readonly [string, number]> = [
+
+const RANGES_FORBIDDEN: ReadonlyArray<readonly [string, number]> = [
   ["0.0.0.0", 8], // "este host"
   ["100.64.0.0", 10], // CGNAT
   ["127.0.0.0", 8], // loopback
-  ["169.254.0.0", 16], // link-local — inclui o metadata de nuvem (169.254.169.254)
+  ["169.254.0.0", 16],
   ["192.0.0.0", 24], // IETF protocol assignments
   ["192.0.2.0", 24], // TEST-NET-1
   ["198.18.0.0", 15], // benchmark
@@ -40,27 +37,24 @@ const FAIXAS_PROIBIDAS: ReadonlyArray<readonly [string, number]> = [
   ["240.0.0.0", 4], // reservada (inclui 255.255.255.255)
 ];
 
-/**
- * Expande um IPv6 para 16 bytes. `null` se não for parseável. Cobre a compressão
- * `::`, grupos hex e IPv4 embutido (decimal, como em `::ffff:127.0.0.1`).
- */
-function ipv6ParaBytes(ip: string): number[] | null {
-  const semZona = ip.split("%")[0] ?? "";
-  const lados = semZona.split("::");
-  if (lados.length > 2) return null;
 
-  const parseLado = (lado: string): number[] | null => {
-    if (lado === "") return [];
-    const tokens = lado.split(":");
+function ipv6ForBytes(ip: string): number[] | null {
+  const withoutZone = ip.split("%")[0] ?? "";
+  const sides = withoutZone.split("::");
+  if (sides.length > 2) return null;
+
+  const parseSide = (side: string): number[] | null => {
+    if (side === "") return [];
+    const tokens = side.split(":");
     const bytes: number[] = [];
     for (let i = 0; i < tokens.length; i += 1) {
       const token = tokens[i] ?? "";
       if (token.includes(".")) {
-        if (i !== tokens.length - 1) return null; // IPv4 embutido só no fim
+        if (i !== tokens.length - 1) return null;
         const v4 = token.split(".");
         if (v4.length !== 4) return null;
-        for (const parte of v4) {
-          const n = Number(parte);
+        for (const partLocal of v4) {
+          const n = Number(partLocal);
           if (!Number.isInteger(n) || n < 0 || n > 255) return null;
           bytes.push(n);
         }
@@ -73,25 +67,25 @@ function ipv6ParaBytes(ip: string): number[] | null {
     return bytes;
   };
 
-  const esquerda = parseLado(lados[0] ?? "");
-  const direita = parseLado(lados[1] ?? "");
-  if (esquerda === null || direita === null) return null;
+  const left = parseSide(sides[0] ?? "");
+  const right = parseSide(sides[1] ?? "");
+  if (left === null || right === null) return null;
 
-  if (lados.length === 2) {
-    const zeros = 16 - esquerda.length - direita.length;
+  if (sides.length === 2) {
+    const zeros = 16 - left.length - right.length;
     if (zeros < 0) return null;
-    return [...esquerda, ...new Array<number>(zeros).fill(0), ...direita];
+    return [...left, ...new Array<number>(zeros).fill(0), ...right];
   }
-  return esquerda.length === 16 ? esquerda : null;
+  return left.length === 16 ? left : null;
 }
 
-/** Acesso indexado que o `noUncheckedIndexedAccess` do repo não deixa mentir. */
+
 function byte(bytes: ReadonlyArray<number>, i: number): number {
   return bytes[i] ?? 0;
 }
 
-function ipv6Proibido(bytes: ReadonlyArray<number>): boolean {
-  if (bytes.length !== 16) return true; // não é IPv6: trata como perigoso
+function ipv6Forbidden(bytes: ReadonlyArray<number>): boolean {
+  if (bytes.length !== 16) return true;
   if (bytes.every((b) => b === 0)) return true; // ::
   if (bytes.slice(0, 15).every((b) => b === 0) && byte(bytes, 15) === 1) return true; // ::1
   if (byte(bytes, 0) === 0xfe && (byte(bytes, 1) & 0xc0) === 0x80) return true; // link-local fe80::/10
@@ -115,45 +109,45 @@ function ipv6Proibido(bytes: ReadonlyArray<number>): boolean {
     return true;
   }
 
-  // IPv4 embutido: `::ffff:a.b.c.d` (mapeado) e `::a.b.c.d` (compatível, legado).
-  const dezZeros = bytes.slice(0, 10).every((b) => b === 0);
-  if (dezZeros && byte(bytes, 10) === 0xff && byte(bytes, 11) === 0xff) {
+
+  const tenZeros = bytes.slice(0, 10).every((b) => b === 0);
+  if (tenZeros && byte(bytes, 10) === 0xff && byte(bytes, 11) === 0xff) {
     return ipDeBancoProibido(
       `${byte(bytes, 12)}.${byte(bytes, 13)}.${byte(bytes, 14)}.${byte(bytes, 15)}`,
     );
   }
-  if (dezZeros && byte(bytes, 10) === 0 && byte(bytes, 11) === 0) {
-    const embutido = `${byte(bytes, 12)}.${byte(bytes, 13)}.${byte(bytes, 14)}.${byte(bytes, 15)}`;
-    if (embutido !== "0.0.0.0") return ipDeBancoProibido(embutido);
+  if (tenZeros && byte(bytes, 10) === 0 && byte(bytes, 11) === 0) {
+    const embedded = `${byte(bytes, 12)}.${byte(bytes, 13)}.${byte(bytes, 14)}.${byte(bytes, 15)}`;
+    if (embedded !== "0.0.0.0") return ipDeBancoProibido(embedded);
   }
   return false;
 }
 
-/** Um literal de IP é proibido? Exportado para teste direto da política. */
+
 export function ipDeBancoProibido(ip: string): boolean {
   if (isIPv4(ip)) {
-    const alvo = ipv4ParaInt(ip);
-    if (alvo === null) return true; // não parseou: trata como perigoso
-    for (const [base, prefixo] of FAIXAS_PROIBIDAS) {
-      const baseInt = ipv4ParaInt(base);
+    const target = ipv4ForInt(ip);
+    if (target === null) return true;
+    for (const [base, prefix] of RANGES_FORBIDDEN) {
+      const baseInt = ipv4ForInt(base);
       if (baseInt === null) continue;
-      const mascara = prefixo === 0 ? 0 : (0xffffffff << (32 - prefixo)) >>> 0;
-      if (((alvo & mascara) >>> 0) === ((baseInt & mascara) >>> 0)) return true;
+      const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+      if (((target & mask) >>> 0) === ((baseInt & mask) >>> 0)) return true;
     }
     return false;
   }
 
   if (isIPv6(ip)) {
-    const bytes = ipv6ParaBytes(ip);
-    if (bytes === null) return true; // não parseou: trata como perigoso
-    return ipv6Proibido(bytes);
+    const bytes = ipv6ForBytes(ip);
+    if (bytes === null) return true;
+    return ipv6Forbidden(bytes);
   }
 
   return true; // nem IPv4 nem IPv6
 }
 
-/** Tira colchetes de IPv6 literal e recusa host com espaço, barra ou vazio. */
-function normalizarHost(host: string): string | null {
+
+function normalizeHost(host: string): string | null {
   const h = host.trim().replace(/^\[/, "").replace(/\]$/, "");
   if (h === "" || h.length > 255) return null;
   if (/[\s/\\]/.test(h)) return null;
@@ -165,7 +159,7 @@ function normalizarHost(host: string): string | null {
  * recusado se QUALQUER endereço cair em faixa proibida (rebinding devolve um …
  */
 export async function validarHostDeBanco(host: string): Promise<ResultadoDeHost> {
-  const h = normalizarHost(host);
+  const h = normalizeHost(host);
   if (h === null) return { ok: false, motivo: "host_invalido" };
 
   if (isIP(h) !== 0) {
@@ -173,17 +167,17 @@ export async function validarHostDeBanco(host: string): Promise<ResultadoDeHost>
     return { ok: true, enderecos: [h] };
   }
 
-  let enderecos: Array<{ address: string }>;
+  let addresses: Array<{ address: string }>;
   try {
-    enderecos = await lookup(h, { all: true });
+    addresses = await lookup(h, { all: true });
   } catch {
-    // Falha fechado: recusar custa um cadastro; falhar aberto custa a rede interna.
+
     return { ok: false, motivo: "dns_falhou" };
   }
-  if (enderecos.length === 0) return { ok: false, motivo: "dns_vazio" };
+  if (addresses.length === 0) return { ok: false, motivo: "dns_vazio" };
 
-  for (const { address } of enderecos) {
+  for (const { address } of addresses) {
     if (ipDeBancoProibido(address)) return { ok: false, motivo: "ip_especial" };
   }
-  return { ok: true, enderecos: enderecos.map((e) => e.address) };
+  return { ok: true, enderecos: addresses.map((e) => e.address) };
 }

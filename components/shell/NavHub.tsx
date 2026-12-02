@@ -16,12 +16,7 @@ import { BookOpen, Lightbulb, ListChecks, Warning } from "@/lib/ui/icons";
 
 interface NavHubProps {
   interfaceSettings?: InterfaceSettings;
-  /**
-   * Módulos opcionais ligados na instalação. OBRIGATÓRIO: quando era opcional,
-   * ausente queria dizer "não filtra", e o hub de IA mostrava a porta de um …
-   */
   modulosLigados: readonly ModuloOpcional[];
-  /** Capacidades que a organização ligou. Ausente = o hub não filtra por capacidade. */
   capacidadesLigadas?: readonly CapacidadeDaOrganizacao[];
   group: NavGroupId;
   isPlatformAdmin: boolean;
@@ -30,10 +25,6 @@ interface NavHubProps {
   subtitle: string;
   extensionGuides?: ExtensionGuideView[];
   extensionsUnavailable?: boolean;
-  /**
-   * Idioma da interface. `traduzir` é pura — roda em Server Component sem
-   * provider. O default mantém os demais hubs (ex.:
-   */
   locale?: Idioma;
 }
 
@@ -43,13 +34,8 @@ const EXTENSION_ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListC
   Lightbulb,
 };
 
-/** Vitrine de um grupo do registro de navegação. */
-/**
- * `aria-labelledby` separa múltiplos ids por ESPAÇO — então um id com espaço
- * ("hub-ia-Ensinar o agente") vira três referências quebradas e a seção fica sem …
- */
-function slug(texto: string): string {
-  return texto
+function slug(textLocal: string): string {
+  return textLocal
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
@@ -64,13 +50,13 @@ export function NavHub({
   title,
   subtitle,
   interfaceSettings,
-  modulosLigados,
-  capacidadesLigadas,
+  modulosLigados: modulesEnabledItems,
+  capacidadesLigadas: capabilitiesEnabledItems,
   locale = IDIOMA_PADRAO,
   extensionGuides = [],
   extensionsUnavailable = false,
 }: NavHubProps) {
-  const secoes = hubSections(group, isPlatformAdmin, role, interfaceSettings, modulosLigados, capacidadesLigadas);
+  const sections = hubSections(group, isPlatformAdmin, role, interfaceSettings, modulesEnabledItems, capabilitiesEnabledItems);
 
   return (
     <div className="flex h-full flex-col gap-8 p-6">
@@ -79,7 +65,7 @@ export function NavHub({
         {subtitle && <p className="text-sm text-muted-foreground">{traduzir(subtitle, locale)}</p>}
       </header>
 
-      {secoes.map(({ section, items }) => (
+      {sections.map(({ section, items }) => (
         <section
           key={section}
           aria-labelledby={`hub-${group}-${slug(section)}`}
@@ -165,8 +151,6 @@ export function NavHub({
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {extensionGuides.flatMap((guide) =>
-                // `?? []`: módulo de DADOS não contribui card; ele aparece na ficha do contato,
-                // não no hub. Sem a guarda, o hub quebraria ao encontrar um instalado.
                 (guide.manifest.contributions.crm_cards ?? []).map((contribution) => {
                   const Icon = EXTENSION_ICONS[contribution.icon];
                   const compact = guide.configuration.density === "compact";
@@ -208,7 +192,7 @@ export function NavHub({
                           <p className="mt-2 text-[11px] text-text-subtle">
                             {portasLegiveis(
                               [permissaoDaCapacidade(contribution.action.capability)],
-                              (texto) => traduzir(texto, locale),
+                              (textLocal2) => traduzir(textLocal2, locale),
                             )}
                           </p>
                         </div>

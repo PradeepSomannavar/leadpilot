@@ -13,34 +13,34 @@ if (!CONTAINER) {
 
 const ORG = "dddddddd-0000-4000-8000-000000000001";
 const SESS = "dddddddd-0000-4000-8000-000000000002";
-const SESS2 = "dddddddd-0000-4000-8000-000000000003";
-const C1 = "dddddddd-3333-4000-8000-000000000001";
-const CONV1 = "dddddddd-4444-4000-8000-000000000001";
+const SESS_2 = "dddddddd-0000-4000-8000-000000000003";
+const C_1 = "dddddddd-3333-4000-8000-000000000001";
+const CONV_1 = "dddddddd-4444-4000-8000-000000000001";
 
-const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-type Rodada = { saida: string; erro: string; codigo: number | null; ms: number };
+type Round = { saida: string; erro: string; codigo: number | null; ms: number };
 
-function psql(script: string, pararNoErro = true): Promise<Rodada> {
-  return new Promise((resolve) => {
+function psql(script: string, stopInError = true): Promise<Round> {
+  return new Promise((resolves) => {
     const t0 = Date.now();
     const args = ["exec", "-i", CONTAINER as string, "psql", "-U", "postgres", "-d", "postgres", "-tA"];
-    if (pararNoErro) args.push("-v", "ON_ERROR_STOP=1");
+    if (stopInError) args.push("-v", "ON_ERROR_STOP=1");
     args.push("-f", "-");
     const p = spawn("docker", args, { stdio: ["pipe", "pipe", "pipe"] });
-    let saida = "";
-    let erro = "";
-    p.stdout.on("data", (d: Buffer) => (saida += d.toString()));
-    p.stderr.on("data", (d: Buffer) => (erro += d.toString()));
-    p.on("close", (codigo) => resolve({ saida, erro, codigo, ms: Date.now() - t0 }));
+    let output = "";
+    let error = "";
+    p.stdout.on("data", (d: Buffer) => (output += d.toString()));
+    p.stderr.on("data", (d: Buffer) => (error += d.toString()));
+    p.on("close", (code) => resolves({ saida: output, erro: error, codigo: code, ms: Date.now() - t0 }));
     p.stdin.end(script);
   });
 }
 
-const contar40p01 = (...erros: string[]) =>
-  (erros.join("\n").match(/deadlock detected/g) ?? []).length;
+const count40P01 = (...errors: string[]) =>
+  (errors.join("\n").match(/deadlock detected/g) ?? []).length;
 
-function semear() {
+function seed() {
   sql(`
     delete from conversations where organization_id = '${ORG}';
     delete from contacts where organization_id = '${ORG}';
@@ -50,103 +50,103 @@ function semear() {
       values ('${ORG}', 'ordem-de-locks-2884', 'Ordem LTDA', 'Ordem');
     insert into channel_sessions (id, organization_id, webhook_secret_encrypted, waha_session_name)
       values ('${SESS}', '${ORG}', '\\x00', 'ordem-de-locks-2884'),
-             ('${SESS2}', '${ORG}', '\\x00', 'ordem-de-locks-2884-b');
+             ('${SESS_2}', '${ORG}', '\\x00', 'ordem-de-locks-2884-b');
     insert into contacts (id, organization_id, force_human, is_blocked)
-      values ('${C1}', '${ORG}', false, false);
+      values ('${C_1}', '${ORG}', false, false);
     insert into conversations (id, organization_id, contact_id, channel_session_id, status)
-      values ('${CONV1}', '${ORG}', '${C1}', '${SESS}', 'open');
+      values ('${CONV_1}', '${ORG}', '${C_1}', '${SESS}', 'open');
   `);
 }
 
 const carimbar = (conv: string) =>
   `select public.fn_mark_conversation_message('${conv}', 'inbound', 'x', now());`;
 
-describe("uma ordem de locks para marcar a mensagem e travar o contato (issue #2884)", () => {
-  it("⭐ a mensagem em voo e a passagem para humano não fecham o ciclo (a ordem inversa dá 40P01)", async () => {
-    semear();
+describe("an order of locks to mark the message and lock the contact (issue #2884)", () => {
+  it("⭐ the message in flight and the transition to human do not complete the cycle (the reverse order gives 40P01)", async () => {
+    seed();
 
-    const travando = psql(
+    const locking = psql(
       `begin;\n` +
-        `update public.contacts set name = name where id = '${C1}';\n` +
+        `update public.contacts set name = name where id = '${C_1}';\n` +
         `select pg_sleep(1.5);\n` +
-        `update public.contacts set force_human = true where id = '${C1}';\n` +
+        `update public.contacts set force_human = true where id = '${C_1}';\n` +
         `commit;`,
     );
-    await dormir(500); // A já segura o contato
+    await sleep(500);
 
-    const carimbando = psql(carimbar(CONV1));
-    const [ra, rb] = await Promise.all([travando, carimbando]);
+    const carimbando = psql(carimbar(CONV_1));
+    const [ra, rb] = await Promise.all([locking, carimbando]);
 
     expect(
-      contar40p01(ra.erro, rb.erro),
+      count40P01(ra.erro, rb.erro),
       "a mensagem em voo e a passagem para humano fecharam o ciclo AB-BA (40P01): " +
         "a função está travando a CONVERSA antes do CONTATO",
     ).toBe(0);
     expect(ra.codigo, `a passagem para humano não concluiu: ${ra.erro}`).toBe(0);
     expect(rb.codigo, `a marcação da mensagem não concluiu: ${rb.erro}`).toBe(0);
-    // A trava SOBREVIVEU: o contato ficou em humano e a conversa reflete o bit.
-    expect(lastLine(sql(`select force_human::text from public.contacts where id = '${C1}'`))).toBe(
+
+    expect(lastLine(sql(`select force_human::text from public.contacts where id = '${C_1}'`))).toBe(
       "true",
     );
     expect(
-      lastLine(sql(`select contato_trava_humano::text from public.conversations where id = '${CONV1}'`)),
+      lastLine(sql(`select contato_trava_humano::text from public.conversations where id = '${CONV_1}'`)),
     ).toBe("true");
   });
 
-  it("⭐ a rajada (carimbo × passagem para humano) roda com ZERO deadlocks", async () => {
-    semear();
+  it("⭐ burst (stamp × pass for human) runs with ZERO deadlocks", async () => {
+    seed();
 
     const N = 150;
-    const carimbos = Array.from({ length: N }, () => carimbar(CONV1)).join("\n");
+    const carimbos = Array.from({ length: N }, () => carimbar(CONV_1)).join("\n");
     const travas = Array.from(
       { length: N },
-      (_, i) => `update public.contacts set force_human = ${i % 2 === 0} where id = '${C1}';`,
+      (_, i) => `update public.contacts set force_human = ${i % 2 === 0} where id = '${C_1}';`,
     ).join("\n");
 
     const [rc, rt] = await Promise.all([psql(carimbos, false), psql(travas, false)]);
-    const mortos = contar40p01(rc.erro, rt.erro);
+    const mortos = count40P01(rc.erro, rt.erro);
     expect(
       mortos,
       `a rajada da reprodução teve ${mortos} deadlock(s) 40P01 — a ordem de locks voltou a ser inversa`,
     ).toBe(0);
-    // A trava do contato e o bit da conversa seguem em sincronia depois da rajada.
+
     const forceHuman = lastLine(
-      sql(`select force_human::text from public.contacts where id = '${C1}'`),
+      sql(`select force_human::text from public.contacts where id = '${C_1}'`),
     );
     const bit = lastLine(
-      sql(`select contato_trava_humano::text from public.conversations where id = '${CONV1}'`),
+      sql(`select contato_trava_humano::text from public.conversations where id = '${CONV_1}'`),
     );
     expect(bit).toBe(forceHuman);
   });
 
-  it("⭐ a criação de conversa nova não é vítima da trava do contato", async () => {
-    semear();
+  it("⭐ new conversation creation is not a victim of contact lock", async () => {
+    seed();
 
-    // A conversa 1:1 do contato já existe; a sessão nova cria uma SEGUNDA.
-    const travando = psql(
+
+    const locking = psql(
       `begin;\n` +
-        `update public.contacts set force_human = true where id = '${C1}';\n` +
+        `update public.contacts set force_human = true where id = '${C_1}';\n` +
         `select pg_sleep(1.2);\n` +
         `commit;`,
     );
-    await dormir(300);
+    await sleep(300);
 
-    // O gatilho BEFORE INSERT (0658) lê o contato com `for share` e espera o
-    // commit de A — o `for share` da criação e a ordem única convivem.
-    const criando = await psql(
-      `select public.fn_upsert_wa_conversation('${ORG}', '${C1}', '${SESS2}');`,
+
+
+    const creating = await psql(
+      `select public.fn_upsert_wa_conversation('${ORG}', '${C_1}', '${SESS_2}');`,
     );
-    await travando;
+    await locking;
 
-    expect(criando.erro, "a criação da conversa entrou em deadlock (40P01)").not.toContain(
+    expect(creating.erro, "a criação da conversa entrou em deadlock (40P01)").not.toContain(
       "deadlock",
     );
-    expect(criando.codigo, `a criação da conversa não concluiu: ${criando.erro}`).toBe(0);
+    expect(creating.codigo, `a criação da conversa não concluiu: ${creating.erro}`).toBe(0);
     expect(
       lastLine(
         sql(
           `select contato_trava_humano::text from public.conversations
-            where contact_id = '${C1}' and channel_session_id = '${SESS2}'`,
+            where contact_id = '${C_1}' and channel_session_id = '${SESS_2}'`,
         ),
       ),
       "a conversa nasceu com a leitura ANTIGA do contato (o `for share` da 0658 caiu)",

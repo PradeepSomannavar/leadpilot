@@ -1,4 +1,3 @@
-/** A transmissão pelo parceiro — os broadcasts dele (`/v1/broadcasts`). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -11,175 +10,169 @@ import {
 } from "../transmissao-tipos";
 import { resolveZernioCreds, type ZernioCredentials } from "./credentials";
 
-/** A especificação aceita até 20.000 telefones por chamada; o lote fica abaixo. */
-const TELEFONES_POR_CHAMADA = 5_000;
+const PHONES_BY_CALL = 5_000;
 
-const ESTADOS: ReadonlySet<string> = new Set(["draft", "scheduled", "sending", "completed", "failed", "cancelled"]);
-const STATUS_DO_DESTINATARIO: ReadonlySet<string> = new Set(["pending", "sent", "delivered", "read", "failed"]);
+const STATES: ReadonlySet<string> = new Set(["draft", "scheduled", "sending", "completed", "failed", "cancelled"]);
+const STATUS_OF_RECIPIENT: ReadonlySet<string> = new Set(["pending", "sent", "delivered", "read", "failed"]);
 
-type Bruto = Record<string, unknown>;
+type Raw = Record<string, unknown>;
 
-function texto(v: unknown): string | null {
+function text(v: unknown): string | null {
   if (typeof v === "string" && v.trim() !== "") return v;
   if (typeof v === "number" && Number.isFinite(v)) return String(v);
   return null;
 }
 
-function estadoDe(v: unknown): EstadoDaTransmissao {
-  const s = texto(v);
-  if (s && ESTADOS.has(s)) return s as EstadoDaTransmissao;
+function stateOf(v: unknown): EstadoDaTransmissao {
+  const s = text(v);
+  if (s && STATES.has(s)) return s as EstadoDaTransmissao;
   throw new ErroDaTransmissao(502, "estado_desconhecido", `unknown broadcast state: ${s ?? "vazio"}`);
 }
 
-export function destinatarioDoParceiro(r: Bruto): DestinatarioDaTransmissao | null {
-  const telefone = digitosDoTelefone(texto(r.platformIdentifier));
-  const status = texto(r.status);
-  if (!telefone || !status || !STATUS_DO_DESTINATARIO.has(status)) return null;
+export function destinatarioDoParceiro(r: Raw): DestinatarioDaTransmissao | null {
+  const phone = digitosDoTelefone(text(r.platformIdentifier));
+  const status = text(r.status);
+  if (!phone || !status || !STATUS_OF_RECIPIENT.has(status)) return null;
   return {
-    telefone,
+    telefone: phone,
     status: status as DestinatarioDaTransmissao["status"],
-    idDaMensagem: texto(r.messageId),
-    codigoDoErro: texto(r.errorCode),
-    erro: texto(r.errorExplanation) ?? texto(r.error),
-    enviadoEm: texto(r.sentAt),
-    entregueEm: texto(r.deliveredAt),
-    lidoEm: texto(r.readAt),
+    idDaMensagem: text(r.messageId),
+    codigoDoErro: text(r.errorCode),
+    erro: text(r.errorExplanation) ?? text(r.error),
+    enviadoEm: text(r.sentAt),
+    entregueEm: text(r.deliveredAt),
+    lidoEm: text(r.readAt),
   };
 }
 
 export async function transmissaoDoParceiro(
   admin: SupabaseClient,
-  escopo: EscopoDaTransmissao,
+  scope: EscopoDaTransmissao,
 ): Promise<OpsDeTransmissao | null> {
   const { data } = await admin
     .from("channel_sessions")
     .select("zernio_account_id")
-    .eq("organization_id", escopo.organizationId)
-    .eq("id", escopo.channelSessionId)
+    .eq("organization_id", scope.organizationId)
+    .eq("id", scope.channelSessionId)
     .maybeSingle();
   const accountId = (data as { zernio_account_id?: string | null } | null)?.zernio_account_id ?? null;
   if (!accountId) return null;
 
-  let credenciais: ZernioCredentials | null = null;
-  /** Lido uma vez por rodada: a mesma conta, a mesma resposta. */
-  let perfilDaConta: string | null = null;
+  let credentials: ZernioCredentials | null = null;
+  let profileOfAccount: string | null = null;
   async function creds(): Promise<ZernioCredentials> {
-    credenciais ??= await resolveZernioCreds(admin, { organizationId: escopo.organizationId, accountId: accountId! });
-    if (!credenciais) throw new ErroDaTransmissao(401, "sem_credencial", "the connection has no provider credential");
-    return credenciais;
+    credentials ??= await resolveZernioCreds(admin, { organizationId: scope.organizationId, accountId: accountId! });
+    if (!credentials) throw new ErroDaTransmissao(401, "sem_credencial", "the connection has no provider credential");
+    return credentials;
   }
 
-  async function chamar<T extends Bruto>(
-    metodo: "GET" | "POST" | "DELETE",
-    caminho: string,
-    corpo?: unknown,
-    consulta?: Record<string, string>,
+  async function call<T extends Raw>(
+    methodLocal: "GET" | "POST" | "DELETE",
+    path: string,
+    bodyLocal?: unknown,
+    query?: Record<string, string>,
   ): Promise<T> {
     const c = await creds();
-    const url = new URL(`${c.baseUrl}${caminho}`);
-    for (const [k, v] of Object.entries(consulta ?? {})) url.searchParams.set(k, v);
+    const url = new URL(`${c.baseUrl}${path}`);
+    for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, v);
     const res = await fetch(url, {
-      method: metodo,
+      method: methodLocal,
       headers: {
         Authorization: `Bearer ${c.apiKey}`,
-        ...(corpo !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(bodyLocal !== undefined ? { "Content-Type": "application/json" } : {}),
       },
-      ...(corpo !== undefined ? { body: JSON.stringify(corpo) } : {}),
+      ...(bodyLocal !== undefined ? { body: JSON.stringify(bodyLocal) } : {}),
     });
-    const json = (await res.json().catch(() => null)) as (Bruto & { error?: unknown; code?: unknown }) | null;
+    const json = (await res.json().catch(() => null)) as (Raw & { error?: unknown; code?: unknown }) | null;
     if (!res.ok || json?.success === false) {
-      const codigo = texto(json?.code) ?? `http_${res.status}`;
-      const detalhe = texto(json?.error) ?? res.statusText;
-      throw new ErroDaTransmissao(res.status, codigo, `${res.status} ${detalhe}`.trim());
+      const codeLocal = text(json?.code) ?? `http_${res.status}`;
+      const detail = text(json?.error) ?? res.statusText;
+      throw new ErroDaTransmissao(res.status, codeLocal, `${res.status} ${detail}`.trim());
     }
     return (json ?? {}) as T;
   }
 
-  async function perfil(): Promise<string> {
-    if (perfilDaConta) return perfilDaConta;
-    const j = await chamar<{ accounts?: Bruto[] }>("GET", "/v1/accounts");
-    const conta = (j.accounts ?? []).find((a) => a._id === accountId || a.id === accountId);
-    const p = conta?.profileId;
-    const id = typeof p === "string" ? p : texto((p as Bruto | null | undefined)?._id) ?? texto((p as Bruto | null | undefined)?.id);
+  async function profile(): Promise<string> {
+    if (profileOfAccount) return profileOfAccount;
+    const j = await call<{ accounts?: Raw[] }>("GET", "/v1/accounts");
+    const account = (j.accounts ?? []).find((a) => a._id === accountId || a.id === accountId);
+    const p = account?.profileId;
+    const id = typeof p === "string" ? p : text((p as Raw | null | undefined)?._id) ?? text((p as Raw | null | undefined)?.id);
     if (!id) throw new ErroDaTransmissao(404, "sem_perfil", "the provider account has no profile for the broadcast");
-    perfilDaConta = id;
+    profileOfAccount = id;
     return id;
   }
 
   return {
-    async criar({ nome, modelo }) {
-      const template: Bruto = { name: modelo.name, language: modelo.language };
-      if (modelo.components.length > 0) template.components = modelo.components;
-      if (modelo.valoresDoCorpo.length > 0) {
+    async criar({ nome: nameLocal, modelo: templateLocal }) {
+      const template: Raw = { name: templateLocal.name, language: templateLocal.language };
+      if (templateLocal.components.length > 0) template.components = templateLocal.components;
+      if (templateLocal.valoresDoCorpo.length > 0) {
         template.variableMapping = Object.fromEntries(
-          modelo.valoresDoCorpo.map((valor, i) => [String(i + 1), { field: "custom", customValue: valor }]),
+          templateLocal.valoresDoCorpo.map((value, i) => [String(i + 1), { field: "custom", customValue: value }]),
         );
       }
-      const j = await chamar<{ broadcast?: Bruto }>("POST", "/v1/broadcasts", {
-        profileId: await perfil(),
+      const j = await call<{ broadcast?: Raw }>("POST", "/v1/broadcasts", {
+        profileId: await profile(),
         accountId,
         platform: "whatsapp",
-        name: nome.slice(0, 200),
+        name: nameLocal.slice(0, 200),
         template,
       });
-      const id = texto(j.broadcast?.id);
+      const id = text(j.broadcast?.id);
       if (!id) throw new ErroDaTransmissao(502, "sem_id", "the provider didn't return the broadcast id");
       return { id };
     },
 
-    async adicionar(id, telefones) {
-      let adicionados = 0;
-      let pulados = 0;
-      for (let i = 0; i < telefones.length; i += TELEFONES_POR_CHAMADA) {
-        const lote = telefones.slice(i, i + TELEFONES_POR_CHAMADA).map((t) => `+${digitosDoTelefone(t)}`);
-        const j = await chamar<{ added?: unknown; skipped?: unknown }>(
+    async adicionar(id, phonesLocal) {
+      let addedItems = 0;
+      let skippedItems = 0;
+      for (let i = 0; i < phonesLocal.length; i += PHONES_BY_CALL) {
+        const batch = phonesLocal.slice(i, i + PHONES_BY_CALL).map((t) => `+${digitosDoTelefone(t)}`);
+        const j = await call<{ added?: unknown; skipped?: unknown }>(
           "POST",
           `/v1/broadcasts/${encodeURIComponent(id)}/recipients`,
-          { phones: lote },
+          { phones: batch },
         );
-        adicionados += Number(j.added ?? 0) || 0;
-        pulados += Number(j.skipped ?? 0) || 0;
+        addedItems += Number(j.added ?? 0) || 0;
+        skippedItems += Number(j.skipped ?? 0) || 0;
       }
-      return { adicionados, pulados };
+      return { adicionados: addedItems, pulados: skippedItems };
     },
 
     async enviar(id) {
-      const j = await chamar<{ status?: unknown }>("POST", `/v1/broadcasts/${encodeURIComponent(id)}/send`);
-      return { estado: estadoDe(j.status) };
+      const j = await call<{ status?: unknown }>("POST", `/v1/broadcasts/${encodeURIComponent(id)}/send`);
+      return { estado: stateOf(j.status) };
     },
 
     async ler(id) {
-      const j = await chamar<{ broadcast?: Bruto; status?: unknown }>("GET", `/v1/broadcasts/${encodeURIComponent(id)}`);
-      return { estado: estadoDe(j.broadcast?.status ?? j.status) };
+      const j = await call<{ broadcast?: Raw; status?: unknown }>("GET", `/v1/broadcasts/${encodeURIComponent(id)}`);
+      return { estado: stateOf(j.broadcast?.status ?? j.status) };
     },
 
-    async destinatarios(id, { pular, quantos }) {
-      const j = await chamar<{ recipients?: Bruto[]; pagination?: Bruto }>(
+    async destinatarios(id, { pular: skipLocal, quantos: howMany }) {
+      const j = await call<{ recipients?: Raw[]; pagination?: Raw }>(
         "GET",
         `/v1/broadcasts/${encodeURIComponent(id)}/recipients`,
         undefined,
-        { limit: String(quantos), skip: String(pular) },
+        { limit: String(howMany), skip: String(skipLocal) },
       );
-      // Sem lista ou sem `hasMore` não há leitura: tratar como página vazia daria
-      // por limpo um rascunho desconhecido e por falha quem o provedor entregou.
-      const brutos = j.recipients;
-      if (!Array.isArray(brutos) || typeof j.pagination?.hasMore !== "boolean") {
+      const rawItems = j.recipients;
+      if (!Array.isArray(rawItems) || typeof j.pagination?.hasMore !== "boolean") {
         throw new ErroDaTransmissao(502, "relatorio_inesperado", "the recipients report came in an unexpected format");
       }
       return {
-        itens: brutos.map(destinatarioDoParceiro).filter((d): d is DestinatarioDaTransmissao => d !== null),
-        temMais: j.pagination?.hasMore === true && brutos.length > 0,
-        lidos: brutos.length,
+        itens: rawItems.map(destinatarioDoParceiro).filter((d): d is DestinatarioDaTransmissao => d !== null),
+        temMais: j.pagination?.hasMore === true && rawItems.length > 0,
+        lidos: rawItems.length,
         total: typeof j.pagination.total === "number" ? j.pagination.total : null,
       };
     },
 
     async cancelar(id) {
       try {
-        await chamar("POST", `/v1/broadcasts/${encodeURIComponent(id)}/cancel`);
+        await call("POST", `/v1/broadcasts/${encodeURIComponent(id)}/cancel`);
       } catch (err) {
-        // 400 = "não dá para cancelar neste estado": já terminou, ou nem saiu do
-        // rascunho. Nos dois casos não há o que parar, e não é falha de quem cancela.
         if (err instanceof ErroDaTransmissao && err.status === 400) return;
         throw err;
       }
@@ -187,13 +180,11 @@ export async function transmissaoDoParceiro(
 
     async descartar(id) {
       try {
-        await chamar("DELETE", `/v1/broadcasts/${encodeURIComponent(id)}`);
+        await call("DELETE", `/v1/broadcasts/${encodeURIComponent(id)}`);
         return true;
       } catch (err) {
         if (err instanceof ErroDaTransmissao) {
           if (err.status === 404) return true;
-          // A especificação (1.507.1, lida em 06/11/2026) diz "only drafts can be
-          // deleted" sem dizer com que status recusa. Lido como o `cancelar` lê o
           if (err.status === 400 || err.status === 409) return false;
         }
         throw err;

@@ -15,10 +15,6 @@ export interface RetentionData {
   context: RetentionContext;
 }
 
-/**
- * Vetos recentes da cadeia before_send para a conversa aberta (F2-i). Polling
- * leve:
- */
 export function useRetention(conversationId: string | null) {
   return useQuery({
     queryKey: ["conversation-retention", conversationId],

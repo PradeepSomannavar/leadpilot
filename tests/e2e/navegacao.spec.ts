@@ -29,7 +29,7 @@ async function loginAdmin(page: Page): Promise<void> {
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main navigation" });
 
-async function expectSemOverflowHorizontal(page: Page, contexto: string): Promise<void> {
+async function expectWithoutOverflowHorizontal(page: Page, context: string): Promise<void> {
   const m = await page.evaluate(() => ({
     scrollWidth: document.body.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
@@ -37,20 +37,18 @@ async function expectSemOverflowHorizontal(page: Page, contexto: string): Promis
 
   expect(
     m.scrollWidth,
-    `${contexto}: documentElement.scrollWidth (${m.scrollWidth}) não pode passar do clientWidth (${m.clientWidth})`,
+    `${context}: documentElement.scrollWidth (${m.scrollWidth}) não pode passar do clientWidth (${m.clientWidth})`,
   ).toBeLessThanOrEqual(m.clientWidth + 1);
 }
 
 test.describe.configure({ timeout: 120_000 });
 
-test.describe("navegação agrupada", () => {
-  test("o sidebar tem hierarquia: grupos na ordem de uso", async ({ page }) => {
+test.describe("grouped navigation", () => {
+  test("the sidebar has a hierarchy: groups in the order of use", async ({ page }) => {
     await loginAdmin(page);
 
-    // Organização não aparece como título aqui: seu hub (Configurações) vive no
-    // rodapé fixo — ver o teste de dobra abaixo.
-    const titulos = sidebar(page).getByRole("heading");
-    await expect(titulos).toHaveText([
+    const titles = sidebar(page).getByRole("heading");
+    await expect(titles).toHaveText([
       "Support",
       "CRM",
       "AI agent",
@@ -64,7 +62,7 @@ test.describe("navegação agrupada", () => {
     });
   });
 
-  test("chega nas Etapas do funil pelo CRM, sem passar por Configurações", async ({ page }) => {
+  test("reaches the funnel stages through the CRM, without going through Settings", async ({ page }) => {
     await loginAdmin(page);
 
     await sidebar(page).getByRole("link", { name: "See all in CRM" }).click();
@@ -79,7 +77,7 @@ test.describe("navegação agrupada", () => {
     await expect(page.getByRole("heading", { name: "Pipeline stages", level: 1 })).toBeVisible();
   });
 
-  test("e Produtos, que saiu do menu, continua alcançável pelo mesmo hub", async ({ page }) => {
+  test("and Products, which was removed from the menu, remains accessible through the same hub", async ({ page }) => {
     await loginAdmin(page);
 
     await expect(sidebar(page).getByRole("link", { name: "Products" })).toHaveCount(0);
@@ -90,20 +88,19 @@ test.describe("navegação agrupada", () => {
     await page.waitForURL(/\/app\/products/);
   });
 
-  test("e a lista de funis é o item vizinho, com nome próprio", async ({ page }) => {
+  test("and the list of funnels is the neighboring item, with its own name", async ({ page }) => {
     await loginAdmin(page);
     await sidebar(page).getByRole("link", { name: "Pipelines", exact: true }).click();
     await page.waitForURL(/\/app\/kanban/);
     await expect(page.getByRole("heading", { name: "Pipelines", level: 1 })).toBeVisible();
   });
 
-  test("chega em Conhecimento, que só existia atrás das abas de IA", async ({ page }) => {
+  test("arrives in Knowledge, which only existed behind the AI tabs", async ({ page }) => {
     await loginAdmin(page);
 
     await sidebar(page).getByRole("link", { name: "See all in AI" }).click();
     await page.waitForURL(/\/app\/ai$/);
 
-    // O hub organiza por jornada, não numa grade solta.
     await expect(page.getByRole("heading", { name: "Set up the agent" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Teach the agent" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Monitor the agent" })).toBeVisible();
@@ -114,7 +111,7 @@ test.describe("navegação agrupada", () => {
     await page.waitForURL(/knowledge\/sources/);
   });
 
-  test("chega ao canal oficial pelo grupo Canais, não por Configurações", async ({ page }) => {
+  test("access the official channel through the Channels group, not through Settings", async ({ page }) => {
     await loginAdmin(page);
 
     await sidebar(page).getByRole("link", { name: "Connections" }).click();
@@ -122,24 +119,22 @@ test.describe("navegação agrupada", () => {
     await expect(page.getByRole("tab", { name: /oficial/i })).toBeVisible();
   });
 
-  test("o ⌘K acha o canal oficial por nome, mesmo sem tela própria", async ({ page }) => {
+  test("⌘K finds the official channel by name, even without its own screen", async ({ page }) => {
     await loginAdmin(page);
 
-    // Ninguém procura por "Conexões" quando quer o número oficial da Meta —
-    // procura por "oficial". A busca varre a descrição além do rótulo.
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByRole("combobox").fill("oficial");
     await expect(page.getByRole("option", { name: /Conexões/ })).toBeVisible();
   });
 
-  test("⌘K abre, filtra e navega", async ({ page }) => {
+  test("⌘K opens, filters and navigates", async ({ page }) => {
     await loginAdmin(page);
 
     await page.keyboard.press("ControlOrMeta+k");
-    const busca = page.getByRole("combobox");
-    await expect(busca).toBeVisible();
+    const search = page.getByRole("combobox");
+    await expect(search).toBeVisible();
 
-    await busca.fill("conhec");
+    await search.fill("conhec");
     await expect(page.getByRole("option", { name: /Conhecimento/ })).toBeVisible();
 
     await page.screenshot({ path: path.join(EVIDENCE, "nav-command-palette.png") });
@@ -148,7 +143,7 @@ test.describe("navegação agrupada", () => {
     await page.waitForURL(/knowledge\/sources/);
   });
 
-  test("nenhum grupo fica fora da dobra, e em 900px o menu não rola", async ({ page }) => {
+  test("no group is outside the fold, and at 900px the menu does not scroll", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await loginAdmin(page);
 
@@ -170,15 +165,15 @@ test.describe("navegação agrupada", () => {
   test.describe("mobile", () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test("em 390px, o sidebar vira gaveta e não cria overflow horizontal", async ({ page }) => {
+    test("at 390px, the sidebar becomes a drawer and does not create horizontal overflow", async ({ page }) => {
       await loginAdmin(page);
 
       await expect(sidebar(page), "o sidebar desktop fica fora da árvore acessível no mobile").toHaveCount(0);
-      await expectSemOverflowHorizontal(page, "shell mobile após login");
+      await expectWithoutOverflowHorizontal(page, "shell mobile após login");
 
       await page.getByRole("button", { name: "Open navigation" }).click();
       await expect(sidebar(page)).toBeVisible();
-      await expectSemOverflowHorizontal(page, "shell mobile com drawer aberto");
+      await expectWithoutOverflowHorizontal(page, "shell mobile com drawer aberto");
       await page.screenshot({
         path: path.join(EVIDENCE, "nav-mobile-390-drawer-aberta.png"),
         fullPage: true,
@@ -187,7 +182,7 @@ test.describe("navegação agrupada", () => {
       await sidebar(page).getByRole("link", { name: "Pipelines", exact: true }).click();
       await page.waitForURL(/\/app\/kanban/);
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      await expectSemOverflowHorizontal(page, "shell mobile após navegar pelo drawer");
+      await expectWithoutOverflowHorizontal(page, "shell mobile após navegar pelo drawer");
 
       await page.screenshot({
         path: path.join(EVIDENCE, "nav-mobile-390-sem-overflow.png"),
@@ -196,66 +191,63 @@ test.describe("navegação agrupada", () => {
     });
   });
 
-  test("Configurações fica fixo no rodapé, fora da área que rola", async ({ page }) => {
+  test("Settings are fixed to the footer, outside the scrolling area", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 768 });
     await loginAdmin(page);
 
     const config = page.getByRole("link", { name: "Settings" });
     await expect(config).toBeVisible();
 
-    const dentroDaNav = await page.evaluate(() => {
+    const insideOfNav = await page.evaluate(() => {
       const nav = document.querySelector('nav[aria-label="Navegação principal"]')!;
       const link = [...document.querySelectorAll("a")].find(
         (a) => a.textContent?.trim() === "Settings",
       );
       return nav.contains(link!);
     });
-    expect(dentroDaNav, "Configurações não pode depender de scroll para aparecer").toBe(false);
+    expect(insideOfNav, "Configurações não pode depender de scroll para aparecer").toBe(false);
   });
 
-  test("um agent não vê o cabeçalho de um grupo que a permissão esvaziou", async ({ page }) => {
+  test("an agent does not see the header of a group that the permission has emptied", async ({ page }) => {
     await login(page, creds.users.agent!.email);
 
-    // CANAIS é todo manager+/admin: o título não pode sobrar sozinho.
     await expect(sidebar(page).getByRole("heading", { name: "Channels" })).toHaveCount(0);
     await expect(sidebar(page).getByRole("heading", { name: "Support" })).toBeVisible();
   });
 
-  test("a equipe carregada no Inbox continua legível em Financeiro e Faturamento sem recarregar", async ({
+  test("the team loaded in Inbox remains readable in Finance and Billing without reloading", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    const credenciaisDoDono = lerCreds();
-    await afirmarDonoDoServidor(credenciaisDoDono.users.dono!.email);
-    await loginComoDono(page, credenciaisDoDono);
+    const credentialsOfOwner = lerCreds();
+    await afirmarDonoDoServidor(credentialsOfOwner.users.dono!.email);
+    await loginComoDono(page, credentialsOfOwner);
     await page.goto("/admin/modulos");
-    const modulo = page.getByTestId("modulo-financeiro");
-    await expect(modulo).toBeVisible();
-    const instalar = page.getByTestId("instalar-financeiro");
-    if (await instalar.isVisible()) await instalar.click();
-    await expect(modulo.getByText("Installed", { exact: true })).toBeVisible({ timeout: 30_000 });
+    const mod = page.getByTestId("modulo-financeiro");
+    await expect(mod).toBeVisible();
+    const install = page.getByTestId("instalar-financeiro");
+    if (await install.isVisible()) await install.click();
+    await expect(mod.getByText("Installed", { exact: true })).toBeVisible({ timeout: 30_000 });
 
-    // A jornada medida é de administrador de tenant, com autenticação real.
-    // Depois do Inbox só há cliques em Link, mantendo o QueryClient da casca.
     await loginAdmin(page);
-    const equipeRecebida = page.waitForResponse(
+    const teamReceived = page.waitForResponse(
       (r) =>
         new URL(r.url()).pathname === "/api/v1/team/assignable" && r.request().method() === "GET",
     );
     await page.goto("/app/inbox");
     await page.getByRole("tab", { name: /^Todas/ }).click();
     await expect(page.getByLabel("Filter by agent")).toBeVisible();
-    const resposta = await equipeRecebida;
-    expect(resposta.ok()).toBe(true);
-    const { data: equipe } = (await resposta.json()) as {
+    const response = await teamReceived;
+    expect(response.ok()).toBe(true);
+    const { data: team } = (await response.json()) as {
       data: Array<{ user_id: string; full_name: string | null }>;
     };
-    expect(Array.isArray(equipe)).toBe(true);
-    const pessoa = equipe.find((m) => m.full_name === "E2E Admin");
-    expect(pessoa, "o seed canônico precisa oferecer o admin na equipe real").toBeDefined();
-    const inicioDoDocumento = await page.evaluate(() => performance.timeOrigin);
-    const erros: string[] = [];
-    page.on("pageerror", (erro) => erros.push(erro.message));
+    expect(Array.isArray(team)).toBe(true);
+    const person = team.find((m) => m.full_name === "E2E Admin");
+    expect(person, "o seed canônico precisa oferecer o admin na equipe real").toBeDefined();
+    const startOfDocument = await page.evaluate(() => performance.timeOrigin);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
 
     await page.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/settings$/);
@@ -263,10 +255,10 @@ test.describe("navegação agrupada", () => {
     await expect(page).toHaveURL(/\/app\/settings\/tenant\/financeiro$/);
     await expect(page.getByRole("heading", { name: "Commission", exact: true })).toBeVisible();
     await expect(
-      page.getByLabel("Person").locator(`option[value="${pessoa!.user_id}"]`),
+      page.getByLabel("Person").locator(`option[value="${person!.user_id}"]`),
     ).toHaveText("E2E Admin");
     await expect(page.getByText("Something went wrong", { exact: true })).toHaveCount(0);
-    expect(await page.evaluate(() => performance.timeOrigin)).toBe(inicioDoDocumento);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(startOfDocument);
     await page.screenshot({
       path: path.join("evidence", "financeiro-cache", "nav-inbox-financeiro-equipe.png"),
       fullPage: true,
@@ -274,31 +266,29 @@ test.describe("navegação agrupada", () => {
 
     await sidebar(page).getByRole("link", { name: "See all in Analytics", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/analise$/);
-    const relatorioRecebido = page.waitForResponse(
+    const reportReceived = page.waitForResponse(
       (r) =>
         new URL(r.url()).pathname === "/api/v1/reports/financeiro" &&
         r.request().method() === "GET",
     );
     await page.locator('a[href="/app/faturamento"]').click();
     await expect(page).toHaveURL(/\/app\/faturamento$/);
-    const relatorio = await relatorioRecebido;
-    expect(relatorio.ok()).toBe(true);
-    const { data: totais } = (await relatorio.json()) as {
+    const report = await reportReceived;
+    expect(report.ok()).toBe(true);
+    const { data: totals } = (await report.json()) as {
       data: { por_profissional: Array<{ attendant_user_id: string | null }> };
     };
     await expect(
       page.getByRole("heading", { name: "Commission by person", exact: true }),
     ).toBeVisible();
-    // O período pode estar vazio. Nomes de responsáveis só são comprovados
-    // aqui quando o relatório real tem essa linha; o unitário cobre os demais.
-    for (const linha of totais.por_profissional) {
-      const nome = equipe.find((m) => m.user_id === linha.attendant_user_id)?.full_name;
-      if (nome)
-        await expect(page.getByRole("cell", { name: nome, exact: true }).first()).toBeVisible();
+    for (const row of totals.por_profissional) {
+      const name = team.find((m) => m.user_id === row.attendant_user_id)?.full_name;
+      if (name)
+        await expect(page.getByRole("cell", { name: name, exact: true }).first()).toBeVisible();
     }
     await expect(page.getByText("Something went wrong", { exact: true })).toHaveCount(0);
-    expect(await page.evaluate(() => performance.timeOrigin)).toBe(inicioDoDocumento);
-    expect(erros).toEqual([]);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(startOfDocument);
+    expect(errors).toEqual([]);
     await page.screenshot({
       path: path.join("evidence", "financeiro-cache", "nav-inbox-faturamento-equipe.png"),
       fullPage: true,

@@ -15,16 +15,16 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-const convite = async () => await import("./convite-no-gotrue");
+const invitation = async () => await import("./convite-no-gotrue");
 
-function responderSettings(corpo: unknown, ok = true) {
+function respondSettings(body: unknown, ok = true) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => ({ ok, json: async () => corpo }) as Response),
+    vi.fn(async () => ({ ok, json: async () => body }) as Response),
   );
 }
 
-const entrada = {
+const input = {
   email: "convidada@exemplo.test",
   password: "SenhaForte!2026",
   inviteToken: "token-assinado-do-convite",
@@ -40,15 +40,15 @@ afterEach(() => {
 });
 
 describe("lerConfigPublicaDoGoTrue", () => {
-  it("URL do Supabase com barra final não vira `//auth` (404 no gateway)", async () => {
+  it("a trailing Supabase URL slash does not become //auth (gateway 404)", async () => {
     vi.resetModules();
     vi.doMock("@/lib/env", () => ({
       env: { NEXT_PUBLIC_SUPABASE_URL: "https://sb.exemplo.test/", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon" },
     }));
     try {
-      responderSettings({ disable_signup: true });
-      const { lerConfigPublicaDoGoTrue } = await convite();
-      await lerConfigPublicaDoGoTrue();
+      respondSettings({ disable_signup: true });
+      const { lerConfigPublicaDoGoTrue: readPublicGoTrueConfig } = await invitation();
+      await readPublicGoTrueConfig();
       expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe("https://sb.exemplo.test/auth/v1/settings");
     } finally {
       vi.doUnmock("@/lib/env");
@@ -56,29 +56,29 @@ describe("lerConfigPublicaDoGoTrue", () => {
     }
   });
 
-  it("lê `disable_signup` do endpoint público", async () => {
-    responderSettings({ disable_signup: true, mailer_autoconfirm: false });
-    await expect((await convite()).lerConfigPublicaDoGoTrue()).resolves.toEqual({ disable_signup: true });
+  it("reads disable_signup from the public endpoint", async () => {
+    respondSettings({ disable_signup: true, mailer_autoconfirm: false });
+    await expect((await invitation()).lerConfigPublicaDoGoTrue()).resolves.toEqual({ disable_signup: true });
   });
 
-  it("cadastro aberto é `false`, não ausência de resposta", async () => {
-    responderSettings({ disable_signup: false });
-    await expect((await convite()).lerConfigPublicaDoGoTrue()).resolves.toEqual({ disable_signup: false });
+  it("open signup is false, not an absent response", async () => {
+    respondSettings({ disable_signup: false });
+    await expect((await invitation()).lerConfigPublicaDoGoTrue()).resolves.toEqual({ disable_signup: false });
   });
 
-  it("rede fora → `null` (nunca lança: isto roda no meio do cadastro)", async () => {
+  it("network downtime → null, never throws during signup", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
-    await expect((await convite()).lerConfigPublicaDoGoTrue()).resolves.toBeNull();
+    await expect((await invitation()).lerConfigPublicaDoGoTrue()).resolves.toBeNull();
   });
 
-  it("resposta sem o campo → `null`: não sei não vira 'aberto'", async () => {
-    responderSettings({ external: {} });
-    await expect((await convite()).lerConfigPublicaDoGoTrue()).resolves.toBeNull();
+  it("a response without the field → null: unknown does not mean open", async () => {
+    respondSettings({ external: {} });
+    await expect((await invitation()).lerConfigPublicaDoGoTrue()).resolves.toBeNull();
   });
 
-  it("HTTP 500 do GoTrue → `null`", async () => {
-    responderSettings({ disable_signup: true }, false);
-    await expect((await convite()).lerConfigPublicaDoGoTrue()).resolves.toBeNull();
+  it("GoTrue HTTP 500 → null", async () => {
+    respondSettings({ disable_signup: true }, false);
+    await expect((await invitation()).lerConfigPublicaDoGoTrue()).resolves.toBeNull();
   });
 });
 
@@ -87,60 +87,60 @@ describe("criarContaDeConvite", () => {
     vi.mocked(createClient).mockResolvedValue({ auth: { resend: admin.resend } } as never);
   });
 
-  it("cria pela admin API com o convite no user_metadata e manda o e-mail", async () => {
+  it("creates through the admin API with invitation in user_metadata and sends email", async () => {
     admin.createUser.mockResolvedValue({ data: { user: { id: "u-1" } }, error: null });
     admin.resend.mockResolvedValue({ error: null });
 
-    const r = await (await convite()).criarContaDeConvite(entrada);
+    const r = await (await invitation()).criarContaDeConvite(input);
 
     expect(r).toEqual({ ok: true, sessao_ativa: false });
     // `email_confirm: false` é o que mantém a prova de caixa postal: a conta
     // só ativa pelo e-mail que chega NO ENDEREÇO DO CONVITE.
     expect(admin.createUser).toHaveBeenCalledWith({
-      email: entrada.email,
-      password: entrada.password,
+      email: input.email,
+      password: input.password,
       email_confirm: false,
-      user_metadata: { invite_token: entrada.inviteToken, full_name: entrada.fullName },
+      user_metadata: { invite_token: input.inviteToken, full_name: input.fullName },
     });
-    // O `createUser` do GoTrue não dispara e-mail nenhum (medido no fonte
-    // v2.196.0) — sem este reenvio a pessoa esperaria um link que nunca sai.
+
+
     expect(admin.resend).toHaveBeenCalledWith({
       type: "signup",
-      email: entrada.email,
-      options: { emailRedirectTo: entrada.emailRedirectTo },
+      email: input.email,
+      options: { emailRedirectTo: input.emailRedirectTo },
     });
   });
 
-  it("conta já existe → `conta_ja_existe` (não é falha de infra)", async () => {
+  it("an existing account → conta_ja_existe, not infrastructure failure", async () => {
     admin.createUser.mockResolvedValue({
       data: null,
       error: { message: "A user with this email address has already been registered", code: "email_exists", status: 422 },
     });
 
-    const r = await (await convite()).criarContaDeConvite(entrada);
+    const r = await (await invitation()).criarContaDeConvite(input);
 
     expect(r).toEqual({ ok: false, motivo: "conta_ja_existe" });
     expect(admin.resend).not.toHaveBeenCalled();
   });
 
-  it("e-mail de confirmação não saiu → APAGA a conta e devolve erro", async () => {
+  it("unsent confirmation email DELETES the account and returns an error", async () => {
     admin.createUser.mockResolvedValue({ data: { user: { id: "u-2" } }, error: null });
     admin.resend.mockResolvedValue({ error: { message: "smtp indisponível", status: 500 } });
     admin.deleteUser.mockResolvedValue({ error: null });
 
-    const r = await (await convite()).criarContaDeConvite(entrada);
+    const r = await (await invitation()).criarContaDeConvite(input);
 
     expect(r).toEqual({ ok: false, motivo: "email_de_confirmacao_falhou", detalhe: "smtp indisponível" });
     expect(admin.deleteUser).toHaveBeenCalledWith("u-2");
   });
 
-  it("429 do GoTrue vira `rate_limited`, igual ao caminho de sempre", async () => {
+  it("GoTrue 429 becomes rate_limited like the existing path", async () => {
     admin.createUser.mockResolvedValue({
       data: null,
       error: { message: "rate limit exceeded", status: 429 },
     });
 
-    const r = await (await convite()).criarContaDeConvite(entrada);
+    const r = await (await invitation()).criarContaDeConvite(input);
 
     expect(r).toEqual({ ok: false, motivo: "rate_limited" });
   });

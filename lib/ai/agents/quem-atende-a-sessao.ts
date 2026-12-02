@@ -1,26 +1,20 @@
-/**
- * HÁ QUEM ATENDA ESTA SESSÃO? — o portão de custo do dreno do agent-engine
- * (`lib/agent-engine/edge/crm/drain.ts`), numa função só.
- */
+
 import type pg from "pg";
 
-/**
- * O SQL do portão, com o número como predicado: `= $2` (o número da conversa,
- * o que o dreno pergunta) ou `is not null` (qualquer número da organização, o …
- */
-function sqlDoPortao(doNumero: (coluna: string) => string, ignorarPausados: boolean): string {
-  const semPausa = (agente: string): string => (ignorarPausados ? ` and ${agente}.paused_at is null` : "");
+
+function gateSql(fromNumber: (column: string) => string, ignorePaused: boolean): string {
+  const withoutPause = (agent: string): string => (ignorePaused ? ` and ${agent}.paused_at is null` : "");
   return `select
        exists(
          select 1 from ai_agents a
          join ai_agent_versions v on v.id = a.published_version_id
-         where a.organization_id = $1 and a.archived_at is null${semPausa("a")}
-           and v.status = 'published' and ${doNumero("v.channel_session_id")}
+         where a.organization_id = $1 and a.archived_at is null${withoutPause("a")}
+           and v.status = 'published' and ${fromNumber("v.channel_session_id")}
        ) as tem_agente,
        exists(
          select 1 from ai_routers r
          where r.organization_id = $1 and r.is_active
-           and ${doNumero("r.channel_session_id")}
+           and ${fromNumber("r.channel_session_id")}
            and (
              -- O fallback e os membros contam pelo que PODEM EXECUTAR, não por
              -- existirem. A versão anterior media fallback_agent_id is not null
@@ -38,25 +32,25 @@ function sqlDoPortao(doNumero: (coluna: string) => string, ignorarPausados: bool
                select 1 from ai_agents fa
                join ai_agent_versions fv on fv.id = fa.published_version_id
                where fa.id = r.fallback_agent_id and fa.organization_id = $1
-                 and fa.archived_at is null and fv.status = 'published'${semPausa("fa")}
+                 and fa.archived_at is null and fv.status = 'published'${withoutPause("fa")}
              )
              or exists (
                select 1 from ai_router_members m
                join ai_agents ma on ma.id = m.agent_id
                join ai_agent_versions mv on mv.id = ma.published_version_id
                where m.router_id = r.id and ma.organization_id = $1
-                 and ma.archived_at is null and mv.status = 'published'${semPausa("ma")}
+                 and ma.archived_at is null and mv.status = 'published'${withoutPause("ma")}
              )
            )
        ) as tem_roteador`;
 }
 
-async function responderOPortao(
+async function respondToGate(
   db: Pick<pg.Pool, "query">,
-  texto: string,
-  parametros: string[],
+  text: string,
+  parameters: string[],
 ): Promise<boolean | null> {
-  const { rows } = await db.query<{ tem_agente: boolean; tem_roteador: boolean }>(texto, parametros);
+  const { rows } = await db.query<{ tem_agente: boolean; tem_roteador: boolean }>(text, parameters);
   const cap = rows[0];
   return cap === undefined ? null : cap.tem_agente || cap.tem_roteador;
 }
@@ -65,30 +59,24 @@ export async function haQuemAtendaASessao(
   db: Pick<pg.Pool, "query">,
   organizationId: string,
   channelSessionId: string,
-  opcoes: { ignorarPausados?: boolean } = {},
+  options: { ignorarPausados?: boolean } = {},
 ): Promise<boolean | null> {
-  return responderOPortao(
+  return respondToGate(
     db,
-    sqlDoPortao((coluna) => `${coluna} = $2`, opcoes.ignorarPausados === true),
+    gateSql((column) => `${column} = $2`, options.ignorarPausados === true),
     [organizationId, channelSessionId],
   );
 }
 
-/**
- * HÁ QUEM ATENDA EM ALGUM NÚMERO DA ORGANIZAÇÃO, sem os pausados? — o portão
- * que o worker do Jev pede (`haQuemAtendaASessao(..., { ignorarPausados:
- */
+
 export async function haQuemAtendaAOrganizacao(
   db: Pick<pg.Pool, "query">,
   organizationId: string,
 ): Promise<boolean | null> {
-  return responderOPortao(db, sqlDoPortao((coluna) => `${coluna} is not null`, true), [organizationId]);
+  return respondToGate(db, gateSql((column) => `${column} is not null`, true), [organizationId]);
 }
 
-/**
- * As palavras de passagem (`handoff_keywords`, brutas) de todo agente que pode
- * atender esta conversa:
- */
+
 export async function palavrasDeQuemPodeAtender(
   db: Pick<pg.Pool, "query">,
   organizationId: string,

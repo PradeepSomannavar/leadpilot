@@ -12,37 +12,37 @@ const { auditMcpToolCall } = await import("@/lib/mcp/audit");
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const DA_CONVERSA = "33333333-3333-4333-8333-333333333333";
-const OUTRO_DA_CONVERSA = "55555555-5555-4555-8555-555555555555";
-const INVENTADO = "74a0238a-667e-4ee8-8106-86d1cb337fd4";
-const DE_OUTRO_CLIENTE = "66666666-6666-4666-8666-666666666666";
-const FUNIL = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const OF_CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const OTHER_OF_CONVERSATION = "55555555-5555-4555-8555-555555555555";
+const INVENTED = "74a0238a-667e-4ee8-8106-86d1cb337fd4";
+const OF_OTHER_CUSTOMER = "66666666-6666-4666-8666-666666666666";
+const PIPELINE = "44444444-4444-4444-8444-444444444444";
 
-type Negocio = { id: string; status: string };
+type Deal = { id: string; status: string };
 
-function banco(doContato: Negocio[], opts: { erro?: boolean } = {}) {
-  const existentes = [...doContato.map((n) => n.id), DE_OUTRO_CLIENTE];
+function database(contactLocal: Deal[], opts: { erro?: boolean } = {}) {
+  const existing = [...contactLocal.map((n) => n.id), OF_OTHER_CUSTOMER];
   return {
     from() {
-      const filtros: Record<string, unknown> = {};
+      const filters: Record<string, unknown> = {};
       const q = {
         select: () => q,
-        eq: (coluna: string, valor: unknown) => {
-          filtros[coluna] = valor;
+        eq: (column: string, value: unknown) => {
+          filters[column] = value;
           return q;
         },
         maybeSingle: async () => ({
-          data: existentes.includes(filtros.id as string) ? { pipeline_id: FUNIL } : null,
+          data: existing.includes(filters.id as string) ? { pipeline_id: PIPELINE } : null,
           error: null,
         }),
         then: (ok: (r: unknown) => unknown) =>
-          // Responde só à consulta filtrada por ESTE contato E esta organização:
-          // sem os dois filtros, a conferência leria os negócios de outro cliente.
+
+
           ok(
             opts.erro
               ? { data: null, error: { message: "timeout" } }
-              : { data: filtros.contact_id === CONTATO && filtros.organization_id === ORG ? doContato : [], error: null },
+              : { data: filters.contact_id === CONTACT && filters.organization_id === ORG ? contactLocal : [], error: null },
           ),
       };
       return q;
@@ -50,20 +50,20 @@ function banco(doContato: Negocio[], opts: { erro?: boolean } = {}) {
   };
 }
 
-// `null` e não `undefined` para dizer "sem conversa": `undefined` ATIVA o valor
-// padrão do parâmetro, e o caso do Operador mediria o contrário do que diz.
-async function escrever(supabase: unknown, leadId: string, contato: string | null = CONTATO) {
-  const contatoDoTurno = contato ?? undefined;
-  const ator = { type: "ai_agent", id: "ag-1", role: "ai_operator" };
+
+
+async function write(supabase: unknown, leadId: string, contact: string | null = CONTACT) {
+  const contactShift = contact ?? undefined;
+  const actor = { type: "ai_agent", id: "ag-1", role: "ai_operator" };
   const tools = pickToolsFromMcp({
     toolIds: ["crm_update_lead"],
-    auth: { organizationId: ORG, role: "ai_operator", scopes: ["mcp:read", "mcp:write"], actor: ator, apiTokenId: "tok-1" },
-    ctx: { organizationId: ORG, role: "ai_operator", actor: ator, apiTokenId: "tok-1", requestId: "req-1", supabase },
+    auth: { organizationId: ORG, role: "ai_operator", scopes: ["mcp:read", "mcp:write"], actor: actor, apiTokenId: "tok-1" },
+    ctx: { organizationId: ORG, role: "ai_operator", actor: actor, apiTokenId: "tok-1", requestId: "req-1", supabase },
     supabase,
-    pipelineIds: [FUNIL],
+    pipelineIds: [PIPELINE],
     handoffToolEnabled: false,
     handoffSignal: { triggered: false },
-    ...(contatoDoTurno ? { contatoDoTurno } : {}),
+    ...(contactShift ? { contatoDoTurno: contactShift } : {}),
   } as never);
   return tools.crm_update_lead!.execute!(
     { lead_id: leadId, value_cents: 12_500_000 },
@@ -71,80 +71,80 @@ async function escrever(supabase: unknown, leadId: string, contato: string | nul
   );
 }
 
-const chegou = () => vi.mocked(updateLeadHandler).mock.calls.at(-1)?.[2];
-const motivoAuditado = () => vi.mocked(auditMcpToolCall).mock.calls.at(-1)?.[0]?.errorMessage;
+const arrived = () => vi.mocked(updateLeadHandler).mock.calls.at(-1)?.[2];
+const reasonAudited = () => vi.mocked(auditMcpToolCall).mock.calls.at(-1)?.[0]?.errorMessage;
 
 beforeEach(() => {
-  vi.mocked(updateLeadHandler).mockReset().mockResolvedValue({ id: DA_CONVERSA } as never);
+  vi.mocked(updateLeadHandler).mockReset().mockResolvedValue({ id: OF_CONVERSATION } as never);
   vi.mocked(auditMcpToolCall).mockClear();
 });
 
-describe("a escrita do agente mira o negócio do contato da conversa", () => {
-  it("o caso medido: id INVENTADO vira o negócio aberto da conversa", async () => {
-    await escrever(banco([{ id: DA_CONVERSA, status: "open" }]), INVENTADO);
-    expect(chegou()).toBe(DA_CONVERSA);
+describe("agent writing targets conversation contact business", () => {
+  it("the measured case: INVENTED id becomes the open business of the conversation", async () => {
+    await write(database([{ id: OF_CONVERSATION, status: "open" }]), INVENTED);
+    expect(arrived()).toBe(OF_CONVERSATION);
   });
 
-  it("id real de OUTRO cliente não chega ao handler: vira o negócio da conversa", async () => {
-    await escrever(banco([{ id: DA_CONVERSA, status: "open" }]), DE_OUTRO_CLIENTE);
-    expect(chegou()).toBe(DA_CONVERSA);
+  it("real ID of ANOTHER client does not reach the handler: it becomes the business of the conversation", async () => {
+    await write(database([{ id: OF_CONVERSATION, status: "open" }]), OF_OTHER_CUSTOMER);
+    expect(arrived()).toBe(OF_CONVERSATION);
   });
 
-  it("negócio fechado DESTE contato passa como veio", async () => {
-    await escrever(banco([{ id: DA_CONVERSA, status: "won" }]), DA_CONVERSA);
-    expect(chegou()).toBe(DA_CONVERSA);
+  it("closed deal THIS contact passes as it came", async () => {
+    await write(database([{ id: OF_CONVERSATION, status: "won" }]), OF_CONVERSATION);
+    expect(arrived()).toBe(OF_CONVERSATION);
   });
 
-  it("com dois negócios abertos e um id de fora deles, recusa — não escolhe por palpite", async () => {
-    const r = await escrever(
-      banco([{ id: DA_CONVERSA, status: "open" }, { id: OUTRO_DA_CONVERSA, status: "open" }]),
-      DE_OUTRO_CLIENTE,
+  it("with two open deals and an ID outside of them, refuse — don't choose on a hunch", async () => {
+    const r = await write(
+      database([{ id: OF_CONVERSATION, status: "open" }, { id: OTHER_OF_CONVERSATION, status: "open" }]),
+      OF_OTHER_CUSTOMER,
     );
     expect(updateLeadHandler).not.toHaveBeenCalled();
     expect(r).toMatchObject({ permitido: false, motivo: "negocio_ambiguo" });
-    expect(motivoAuditado()).toBe("negocio_da_conversa:negocio_ambiguo");
+    expect(reasonAudited()).toBe("negocio_da_conversa:negocio_ambiguo");
   });
 
-  it("com dois abertos, um id que é de um deles segue como veio", async () => {
-    await escrever(
-      banco([{ id: DA_CONVERSA, status: "open" }, { id: OUTRO_DA_CONVERSA, status: "open" }]),
-      OUTRO_DA_CONVERSA,
+  it("with two open, an id that belongs to one of them continues as it came", async () => {
+    await write(
+      database([{ id: OF_CONVERSATION, status: "open" }, { id: OTHER_OF_CONVERSATION, status: "open" }]),
+      OTHER_OF_CONVERSATION,
     );
-    expect(chegou()).toBe(OUTRO_DA_CONVERSA);
+    expect(arrived()).toBe(OTHER_OF_CONVERSATION);
   });
 
-  it("contato sem negócio aberto: recusa, sem gravar em lugar nenhum", async () => {
-    const r = await escrever(banco([]), DE_OUTRO_CLIENTE);
+  it("contact without open business: refusal, without recording anywhere", async () => {
+    const r = await write(database([]), OF_OTHER_CUSTOMER);
     expect(updateLeadHandler).not.toHaveBeenCalled();
     expect(r).toMatchObject({ permitido: false, motivo: "sem_negocio" });
   });
 
-  it("falha de leitura recusa como indisponível, nunca como veredito", async () => {
-    const r = await escrever(banco([{ id: DA_CONVERSA, status: "open" }], { erro: true }), DE_OUTRO_CLIENTE);
+  it("read failure refuses as unavailable, never as verdict", async () => {
+    const r = await write(database([{ id: OF_CONVERSATION, status: "open" }], { erro: true }), OF_OTHER_CUSTOMER);
     expect(updateLeadHandler).not.toHaveBeenCalled();
     expect(r).toMatchObject({ permitido: false, motivo: "indisponivel" });
   });
 
-  it("LEITURA com id de outro cliente segue como veio: a conferência é só de escrita", async () => {
+  it("READING with another client's ID continues as it came: the conference is only for writing", async () => {
     vi.mocked(getLeadHandler).mockReset().mockRejectedValue(new Error("not_found"));
-    const ator = { type: "ai_agent", id: "ag-1", role: "ai_operator" };
-    const supabase = banco([{ id: DA_CONVERSA, status: "open" }]);
+    const actor = { type: "ai_agent", id: "ag-1", role: "ai_operator" };
+    const supabase = database([{ id: OF_CONVERSATION, status: "open" }]);
     const tools = pickToolsFromMcp({
       toolIds: ["crm_get_lead"],
-      auth: { organizationId: ORG, role: "ai_operator", scopes: ["mcp:read", "mcp:write"], actor: ator, apiTokenId: "tok-1" },
-      ctx: { organizationId: ORG, role: "ai_operator", actor: ator, apiTokenId: "tok-1", requestId: "req-1", supabase },
+      auth: { organizationId: ORG, role: "ai_operator", scopes: ["mcp:read", "mcp:write"], actor: actor, apiTokenId: "tok-1" },
+      ctx: { organizationId: ORG, role: "ai_operator", actor: actor, apiTokenId: "tok-1", requestId: "req-1", supabase },
       supabase,
-      pipelineIds: [FUNIL],
+      pipelineIds: [PIPELINE],
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
-      contatoDoTurno: CONTATO,
+      contatoDoTurno: CONTACT,
     } as never);
-    await tools.crm_get_lead!.execute!({ lead_id: DE_OUTRO_CLIENTE }, { toolCallId: "c1", messages: [] } as never);
-    expect(vi.mocked(getLeadHandler).mock.calls.at(-1)?.[2]).toBe(DE_OUTRO_CLIENTE);
+    await tools.crm_get_lead!.execute!({ lead_id: OF_OTHER_CUSTOMER }, { toolCallId: "c1", messages: [] } as never);
+    expect(vi.mocked(getLeadHandler).mock.calls.at(-1)?.[2]).toBe(OF_OTHER_CUSTOMER);
   });
 
-  it("sem contato do turno (Operador, rota, automação), o id segue como veio", async () => {
-    await escrever(banco([{ id: DA_CONVERSA, status: "open" }]), DE_OUTRO_CLIENTE, null);
-    expect(chegou()).toBe(DE_OUTRO_CLIENTE);
+  it("without shift contact (Operator, route, automation), the ID remains as it came", async () => {
+    await write(database([{ id: OF_CONVERSATION, status: "open" }]), OF_OTHER_CUSTOMER, null);
+    expect(arrived()).toBe(OF_OTHER_CUSTOMER);
   });
 });

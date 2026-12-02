@@ -7,15 +7,14 @@ import {
   mesDaChave,
 } from "./agenda-mes-com-vaga";
 
-/** O passo da visão "semana" — o botão avança sete dias por clique. */
-const DIAS_POR_SEMANA = 7;
+const DAYS_BY_WEEK = 7;
 
 export const MARCA_DE_HIDRATACAO = "__reactFiber$";
 
-export async function aguardarGradeHidratada(page: Page, teto = 25_000): Promise<void> {
-  const colunas = page.locator('[data-testid^="coluna-dia-"]');
+export async function aguardarGradeHidratada(page: Page, ceiling = 25_000): Promise<void> {
+  const columns = page.locator('[data-testid^="coluna-dia-"]');
   await expect(
-    colunas.first(),
+    columns.first(),
     "a grade não desenhou dia nenhum — a tela da agenda não chegou a montar",
   ).toBeAttached({ timeout: 25_000 });
 
@@ -25,12 +24,12 @@ export async function aguardarGradeHidratada(page: Page, teto = 25_000): Promise
         page
           .getByTestId("periodo-seguinte")
           .evaluate(
-            (el, marca) => Object.keys(el).some((k) => k.startsWith(marca)),
+            (el, brand) => Object.keys(el).some((k) => k.startsWith(brand)),
             MARCA_DE_HIDRATACAO,
           )
           .catch(() => false),
       {
-        timeout: teto,
+        timeout: ceiling,
         message:
           "a grade não hidratou: o botão de período continua sendo o desenho do " +
           "servidor, sem o React por trás. Ler ou clicar aqui mede o HTML inicial, " +
@@ -42,11 +41,11 @@ export async function aguardarGradeHidratada(page: Page, teto = 25_000): Promise
 
 export async function irParaASemanaSeguinte(page: Page): Promise<string[]> {
   await aguardarGradeHidratada(page);
-  const antes = await diasDesenhados(page);
+  const before = await diasDesenhados(page);
 
-  const semanaDoNavegador = await domingoDoRelogio(page);
-  const suspeita =
-    (antes[0] ?? "") === semanaDoNavegador
+  const weekOfBrowser = await sundayOfClock(page);
+  const suspicion =
+    (before[0] ?? "") === weekOfBrowser
       ? "a tela pintou a semana do próprio navegador → suspeite da hidratação (a leitura " +
         "ou o clique chegaram antes de o React assumir)"
       : "a tela pintou uma semana que NÃO é a do relógio do navegador → suspeite do fuso: " +
@@ -59,21 +58,21 @@ export async function irParaASemanaSeguinte(page: Page): Promise<string[]> {
       timeout: 20_000,
       message:
         "a grade não trocou de semana depois do clique em `periodo-seguinte` " +
-        `(lido antes do clique: ${antes[0] ?? "—"}; domingo pelo relógio do navegador: ` +
-        `${semanaDoNavegador}; ${suspeita})`,
+        `(lido antes do clique: ${before[0] ?? "—"}; domingo pelo relógio do navegador: ` +
+        `${weekOfBrowser}; ${suspicion})`,
     })
-    .not.toBe(antes[0] ?? "");
+    .not.toBe(before[0] ?? "");
 
-  const depois = await diasDesenhados(page);
+  const after = await diasDesenhados(page);
   expect(
-    depois.length,
+    after.length,
     "a semana desenhada não tem sete dias — o recorte da grade mudou de forma",
-  ).toBe(DIAS_POR_SEMANA);
-  return depois;
+  ).toBe(DAYS_BY_WEEK);
+  return after;
 }
 
 export async function irParaASemanaDoCompromisso(page: Page, instanteISO: string): Promise<string> {
-  const dia = await page.evaluate((iso) => {
+  const day = await page.evaluate((iso) => {
     const d = new Date(iso);
     const dd = (n: number) => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}`;
@@ -81,20 +80,19 @@ export async function irParaASemanaDoCompromisso(page: Page, instanteISO: string
 
   await aguardarGradeHidratada(page);
 
-  for (let salto = 0; salto < 4; salto++) {
-    if ((await diasDesenhados(page)).includes(dia)) return dia;
+  for (let jump = 0; jump < 4; jump++) {
+    if ((await diasDesenhados(page)).includes(day)) return day;
     await irParaASemanaSeguinte(page);
   }
   expect(
     await diasDesenhados(page),
-    `a grade não chegou à semana de ${dia} em quatro saltos — o compromisso está ` +
+    `a grade não chegou à semana de ${day} em quatro saltos — o compromisso está ` +
       "fora da janela que a tela sabe desenhar",
-  ).toContain(dia);
-  return dia;
+  ).toContain(day);
+  return day;
 }
 
-/** O mesmo, calculado DENTRO do navegador — que pode estar em outro fuso. */
-async function domingoDoRelogio(page: Page): Promise<string> {
+async function sundayOfClock(page: Page): Promise<string> {
   return page.evaluate(() => {
     const d = new Date();
     d.setDate(d.getDate() - d.getDay());
@@ -103,7 +101,6 @@ async function domingoDoRelogio(page: Page): Promise<string> {
   });
 }
 
-/** Os dias que a grade desenha AGORA, lidos da própria tela. */
 export async function diasDesenhados(page: Page): Promise<string[]> {
   return (
     await page
@@ -114,34 +111,34 @@ export async function diasDesenhados(page: Page): Promise<string[]> {
   ).sort();
 }
 
-export async function escolherDiaDesenhado(page: Page, dias: readonly string[]): Promise<string> {
+export async function escolherDiaDesenhado(page: Page, days: readonly string[]): Promise<string> {
   await exigirMesDeAberturaComVaga(page);
   expect(
-    dias.length,
+    days.length,
     "a semana desenhada veio vazia — sem ela não há como escolher um dia que a grade mostre",
   ).toBeGreaterThan(0);
 
-  const alvo = mesDaChave([...dias].sort()[0]!);
-  await irParaOMesDoPainel(page, alvo);
+  const target = mesDaChave([...days].sort()[0]!);
+  await irParaOMesDoPainel(page, target);
 
-  const candidatos = await garantirDiaComVagaNoMes(
+  const candidates = await garantirDiaComVagaNoMes(
     page,
-    (chave) => dias.includes(chave),
-    `nenhum dia da semana desenhada (${dias.join(", ")}) tem vaga no mês de ${alvo} — ` +
+    (key) => days.includes(key),
+    `nenhum dia da semana desenhada (${days.join(", ")}) tem vaga no mês de ${target} — ` +
       "o alvo e a grade deixariam de falar do mesmo período",
   );
 
-  const escolhido = candidatos.sort()[0]!;
-  await page.getByTestId(`dia-${escolhido}`).click();
-  return escolhido;
+  const chosen = candidates.sort()[0]!;
+  await page.getByTestId(`dia-${chosen}`).click();
+  return chosen;
 }
 
-async function diasCheios(
+async function daysCheios(
   page: Page,
-  opcoes: { teto?: number; meses?: number } = {},
+  options: { teto?: number; meses?: number } = {},
 ): Promise<string[]> {
   await exigirMesDeAberturaComVaga(page);
-  const hoje = await page.evaluate(() => {
+  const today = await page.evaluate(() => {
     const d = new Date();
     const dd = (n: number) => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}`;
@@ -149,38 +146,38 @@ async function diasCheios(
 
   return garantirDiaComVagaNoMes(
     page,
-    (chave) => chave > hoje,
+    (key) => key > today,
     "nenhum dia FUTURO com vaga em nenhum dos meses percorridos — sem um dia com a " +
       "jornada inteira, a contagem de horários volta a depender da hora em que a suíte roda " +
       "(veja `agenda-painel-abre-no-mes-com-vaga.test.tsx`)",
-    opcoes,
+    options,
   );
 }
 
-function exigirDia(cheios: readonly string[], qual: string): string {
-  const dia = qual === "primeiro" ? cheios[0] : cheios[cheios.length - 1];
+function requireDay(cheios: readonly string[], which: string): string {
+  const day = which === "primeiro" ? cheios[0] : cheios[cheios.length - 1];
   expect(
-    dia,
+    day,
     "nenhum dia FUTURO disponível — sem um dia com a jornada inteira, a contagem de " +
       "horários volta a depender da hora em que a suíte roda",
   ).toBeTruthy();
-  return dia!;
+  return day!;
 }
 
 export async function escolherPrimeiroDiaCheio(
   page: Page,
-  opcoes: { teto?: number; meses?: number } = {},
+  options: { teto?: number; meses?: number } = {},
 ): Promise<string> {
-  const dia = exigirDia(await diasCheios(page, opcoes), "primeiro");
-  await page.getByTestId(`dia-${dia}`).click();
-  return dia;
+  const day = requireDay(await daysCheios(page, options), "primeiro");
+  await page.getByTestId(`dia-${day}`).click();
+  return day;
 }
 
 export async function escolherUltimoDiaCheio(
   page: Page,
-  opcoes: { teto?: number; meses?: number } = {},
+  options: { teto?: number; meses?: number } = {},
 ): Promise<string> {
-  const dia = exigirDia(await diasCheios(page, opcoes), "ultimo");
-  await page.getByTestId(`dia-${dia}`).click();
-  return dia;
+  const day = requireDay(await daysCheios(page, options), "ultimo");
+  await page.getByTestId(`dia-${day}`).click();
+  return day;
 }

@@ -1,12 +1,12 @@
-/** "ESTA ORG DEIXOU O PASSO `ai_decide` LIGADO?" — uma pergunta, um lugar (#2367). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-/** Chave de `organizations.settings` — um namespace por assunto, como `conversions`. */
+
 export const CHAVE_DAS_AUTOMACOES = "automacoes";
 
-/** O padrão escrito (issue #2367): ligado, para não quebrar regra já gravada. */
+
 export const AI_DECIDE_PADRAO = true;
 
 export async function aiDecideLigado(
@@ -30,16 +30,16 @@ export async function aiDecideLigado(
 
     const settings = (data as { settings?: unknown } | null)?.settings;
     if (!settings || typeof settings !== "object" || Array.isArray(settings)) return AI_DECIDE_PADRAO;
-    const automacoes = (settings as Record<string, unknown>)[CHAVE_DAS_AUTOMACOES];
-    if (!automacoes || typeof automacoes !== "object" || Array.isArray(automacoes)) return AI_DECIDE_PADRAO;
-    const bruto = (automacoes as Record<string, unknown>).ai_decide;
-    // Ausente, `null` ou lixo vindo de SQL/import: LIGADO. O interruptor desliga
-    // quando o operador DESLIGA — nunca por omissão nem por valor ilegível.
-    return typeof bruto === "boolean" ? bruto : AI_DECIDE_PADRAO;
-  } catch (erro) {
+    const automations = (settings as Record<string, unknown>)[CHAVE_DAS_AUTOMACOES];
+    if (!automations || typeof automations !== "object" || Array.isArray(automations)) return AI_DECIDE_PADRAO;
+    const raw = (automations as Record<string, unknown>).ai_decide;
+
+
+    return typeof raw === "boolean" ? raw : AI_DECIDE_PADRAO;
+  } catch (errorLocal) {
     logger.warn("ai_decide: não deu para ler o interruptor da empresa — o passo não decide agora", {
       organizationId,
-      detalhe: erro instanceof Error ? erro.message : String(erro),
+      detalhe: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     });
     return undefined;
   }

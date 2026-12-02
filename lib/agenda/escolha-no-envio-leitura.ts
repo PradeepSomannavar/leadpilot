@@ -7,12 +7,7 @@ import { logger } from "@/lib/logger";
 
 import { ESCOLHA_PADRAO, lerEscolhaNoEnvio, type EscolhaNoEnvio } from "./escolha-no-envio";
 
-/** A LEITURA da escolha de envio (#3813) — separada do vocabulário de propósito. */
 
-/**
- * A escolha do fluxo de follow-up, da configuração publicada do agente pinado
- * no enrollment.
- */
 export async function escolhaDoFluxo(
   admin: SupabaseClient,
   organizationId: string,
@@ -31,7 +26,6 @@ export async function escolhaDoFluxo(
   }
 }
 
-/** A MESMA leitura do lado `pg` (o turno do worker fala `pg`, não PostgREST). */
 export async function escolhaDoFluxoPg(
   db: Queryable,
   organizationId: string,

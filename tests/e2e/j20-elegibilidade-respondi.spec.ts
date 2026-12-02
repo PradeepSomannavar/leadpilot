@@ -7,7 +7,7 @@ import { expect, test, type Page } from "./helpers/test";
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const RESPONDI_FIXTURE = path.join(process.cwd(), "tests/fixtures/webhooks/respondi-imobiliario.json");
-const EVIDENCIA = path.join(process.cwd(), "evidence/j20-elegibilidade");
+const EVIDENCE = path.join(process.cwd(), "evidence/j20-elegibilidade");
 
 const RESPONDI_PHONE_ALIAS = "Qual é o melhor WhatsApp para falarmos sobre essa análise?";
 
@@ -29,8 +29,8 @@ function seedBase(): void {
   if (!fs.existsSync(CREDS_PATH)) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
-  const atual = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-  if (!atual.elegibilidade) {
+  const current = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
+  if (!current.elegibilidade) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-elegibilidade.ts"], { stdio: "inherit" });
   }
   creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
@@ -56,7 +56,6 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-/** Payload do Respondi com telefone + respondent_id únicos por execução. */
 function respondiPayload(phone: string, respondentId: string): unknown {
   const base = JSON.parse(fs.readFileSync(RESPONDI_FIXTURE, "utf8")) as {
     respondent: { respondent_id?: string; answers: Record<string, string> };
@@ -66,7 +65,7 @@ function respondiPayload(phone: string, respondentId: string): unknown {
   return base;
 }
 
-async function esperarContatoPorTelefone(digits: string): Promise<{ id: string; ai_authorized_at: string | null; ai_authorized_reason: string | null }> {
+async function waitContactByPhone(digits: string): Promise<{ id: string; ai_authorized_at: string | null; ai_authorized_reason: string | null }> {
   for (let i = 0; i < 20; i++) {
     const c = helper<{ id: string; ai_authorized_at: string | null; ai_authorized_reason: string | null } | null>(
       "find-contact-by-phone",
@@ -78,7 +77,7 @@ async function esperarContatoPorTelefone(digits: string): Promise<{ id: string; 
   throw new Error(`contato do telefone ${digits} não apareceu em 10s`);
 }
 
-async function esperarDispatch(contactId: string): Promise<void> {
+async function waitDispatch(contactId: string): Promise<void> {
   for (let i = 0; i < 24; i++) {
     const ev = helper<{ id: string } | null>("dispatch-event", contactId);
     if (ev?.id) return;
@@ -87,7 +86,7 @@ async function esperarDispatch(contactId: string): Promise<void> {
   throw new Error(`ai_agent.dispatch_requested do contato ${contactId} não apareceu em 12s`);
 }
 
-test.describe("J20.6 — a submissão do Respondi autoriza a IA", () => {
+test.describe("J20.6 — Respondi submission authorizes AI", () => {
   test.describe.configure({ timeout: 240_000 });
   test.use({ actionTimeout: 15_000 });
 
@@ -95,19 +94,17 @@ test.describe("J20.6 — a submissão do Respondi autoriza a IA", () => {
     seedBase();
   });
 
-  test("Respondi autoriza o contato; o retorno do lead gera turno; número não-autorizado NÃO gera", async ({
+  test("I responded authorizes contact; lead return generates shift; unauthorized number does NOT generate", async ({
     page,
   }) => {
     const session = "e2e-elegibilidade-session";
     const tail = String(Date.now()).slice(-8);
 
-    // AUTORIZADO — passa pelo Respondi.
     const respPhone = `55 11 9${tail}`;
     const respDigits = `9${tail}`;
     const respChatId = `55119${tail}@c.us`;
     const respondentId = `e2e-${Date.now()}`;
 
-    // CONTROLE — mesmo canal, sem Respondi.
     const ctrlTail = String(Date.now() + 1).slice(-8);
     const ctrlChatId = `55119${ctrlTail}@c.us`;
     const ctrlDigits = `9${ctrlTail}`;
@@ -126,8 +123,8 @@ test.describe("J20.6 — a submissão do Respondi autoriza a IA", () => {
       });
       expect(sub.status(), await sub.text()).toBe(200);
 
-      const contato = await esperarContatoPorTelefone(respDigits);
-      respContactId = contato.id;
+      const contact = await waitContactByPhone(respDigits);
+      respContactId = contact.id;
       await expect
         .poll(
           () => helper<{ ai_authorized_at: string | null }>("contact-authorization", respContactId).ai_authorized_at,
@@ -155,7 +152,7 @@ test.describe("J20.6 — a submissão do Respondi autoriza a IA", () => {
         }),
       });
       expect(inboundRespondi.status).toBe(200);
-      await esperarDispatch(respContactId);
+      await waitDispatch(respContactId);
 
       helper("drain-once");
 
@@ -183,12 +180,11 @@ test.describe("J20.6 — a submissão do Respondi autoriza a IA", () => {
         }),
       });
       expect(inboundCtrl.status).toBe(200);
-      ctrlContactId = (await esperarContatoPorTelefone(ctrlDigits)).id;
-      await esperarDispatch(ctrlContactId);
+      ctrlContactId = (await waitContactByPhone(ctrlDigits)).id;
+      await waitDispatch(ctrlContactId);
 
       helper("drain-once");
 
-      // O evento foi CONSUMIDO (done) mas SEM job — a IA não assume.
       await expect
         .poll(() => helper<{ status: string } | null>("dispatch-event", ctrlContactId)?.status ?? null, {
           timeout: 20_000,
@@ -201,8 +197,8 @@ test.describe("J20.6 — a submissão do Respondi autoriza a IA", () => {
 
       await page.goto(`${APP_URL}/app/inbox`);
       await page.waitForLoadState("networkidle");
-      fs.mkdirSync(EVIDENCIA, { recursive: true });
-      await page.screenshot({ path: path.join(EVIDENCIA, "06-inbox-respondi-vs-controle.png"), fullPage: true });
+      fs.mkdirSync(EVIDENCE, { recursive: true });
+      await page.screenshot({ path: path.join(EVIDENCE, "06-inbox-respondi-vs-controle.png"), fullPage: true });
     } finally {
       for (const id of [respContactId, ctrlContactId]) {
         if (id) {

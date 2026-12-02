@@ -22,8 +22,8 @@ const VALIDO = JSON.stringify({
   declaracao: { intencoes: [], promessas: [], nada_a_declarar: true },
 });
 
-// O defeito medido: uma chave que o contrato não tem, dentro da declaração.
-const COM_CHAVE_A_MAIS = JSON.stringify({
+
+const WITH_KEY_MORE = JSON.stringify({
   commitments: [],
   objections: [],
   next_action: null,
@@ -33,20 +33,20 @@ const COM_CHAVE_A_MAIS = JSON.stringify({
 
 type Extra = Array<{ role: "assistant" | "user"; content: string }>;
 
-function modelo(...respostas: string[]) {
-  const chamadas: Extra[] = [];
-  const pedir = vi.fn(async (extra: Extra) => {
-    chamadas.push(extra);
-    const text = respostas[chamadas.length - 1];
+function template(...responses: string[]) {
+  const calls: Extra[] = [];
+  const ask = vi.fn(async (extra: Extra) => {
+    calls.push(extra);
+    const text = responses[calls.length - 1];
     if (text === undefined) throw new Error("chamada a mais do que o esperado");
-    return { text, callId: `call-${chamadas.length}` };
+    return { text, callId: `call-${calls.length}` };
   });
-  return { pedir, chamadas };
+  return { pedir: ask, chamadas: calls };
 }
 
-describe("o fechamento do turno corrige antes de repetir o turno", () => {
-  it("válido de primeira: uma chamada só, sem correção", async () => {
-    const m = modelo(VALIDO);
+describe("turn closing fixes before repeating the turn", () => {
+  it("valid the first time: just one call, without correction", async () => {
+    const m = template(VALIDO);
     const r = await fecharOTurno({ pedir: m.pedir });
     expect(m.pedir).toHaveBeenCalledTimes(1);
     expect(m.chamadas[0]).toEqual([]);
@@ -55,162 +55,162 @@ describe("o fechamento do turno corrige antes de repetir o turno", () => {
     expect(r.content.next_action).toBe("confirmar a entrega");
   });
 
-  it("⭐ chave a mais na declaração: a 2ª chamada leva a resposta recusada e o problema — e o conteúdo corrigido vale", async () => {
-    const m = modelo(COM_CHAVE_A_MAIS, VALIDO);
+  it("⭐ extra key in the declaration: the 2nd call leads to the rejected response and the problem — and the corrected content is valid", async () => {
+    const m = template(WITH_KEY_MORE, VALIDO);
     const log = { warn: vi.fn() };
     const r = await fecharOTurno({ pedir: m.pedir, log });
 
     expect(m.pedir).toHaveBeenCalledTimes(2);
-    const [assistente, correcao] = m.chamadas[1]!;
-    expect(assistente).toEqual({ role: "assistant", content: COM_CHAVE_A_MAIS });
-    expect(correcao!.role).toBe("user");
-    expect(correcao!.content).toContain("declaracao: unrecognized_keys (fields that don't exist: observacoes)");
-    // E diz os nomes CERTOS — medido com GPT-5.6 Luna: o erro é traduzir "intencoes"
-    // para "intenciones"; a correção genérica corrigiu 1 de 5, esta 14 de 14.
-    expect(correcao!.content).toContain(
+    const [assistant, correction] = m.chamadas[1]!;
+    expect(assistant).toEqual({ role: "assistant", content: WITH_KEY_MORE });
+    expect(correction!.role).toBe("user");
+    expect(correction!.content).toContain("declaracao: unrecognized_keys (fields that don't exist: observacoes)");
+
+
+    expect(correction!.content).toContain(
       "inside declaracao: intencoes (each item with o_que e evidencia), promessas (each item with o_que e prazo) e nada_a_declarar",
     );
     expect(r.corrigido).toBe(true);
     expect(r.resposta.callId).toBe("call-2");
     expect(r.content.declaracao).toEqual({ intencoes: [], promessas: [], nada_a_declarar: true });
 
-    // O log diz O QUE falhou — nunca o texto do modelo (pode carregar PII da conversa).
+
     expect(log.warn).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(log.warn.mock.calls[0])).not.toContain("resumo");
     expect(JSON.stringify(log.warn.mock.calls[0])).not.toContain("observacoes");
   });
 
-  it("recusado duas vezes: sobe o mesmo erro de antes, e a fila re-tenta o turno como sempre", async () => {
-    const m = modelo(COM_CHAVE_A_MAIS, "sem json nenhum");
+  it("refused twice: the same error appears as before, and the queue re-attempts the turn as always", async () => {
+    const m = template(WITH_KEY_MORE, "sem json nenhum");
     await expect(fecharOTurno({ pedir: m.pedir })).rejects.toThrow(
       "turn closing without checkpoint JSON — run retried by the queue",
     );
     expect(m.pedir).toHaveBeenCalledTimes(2);
   });
 
-  it("falha do fornecedor não é recusa: sobe na hora, sem 2ª chamada", async () => {
-    const pedir = vi.fn(async () => {
+  it("Supplier failure is not a refusal: goes up immediately, without a second call", async () => {
+    const ask = vi.fn(async () => {
       throw new Error("provider 503");
     });
-    await expect(fecharOTurno({ pedir })).rejects.toThrow("provider 503");
-    expect(pedir).toHaveBeenCalledTimes(1);
+    await expect(fecharOTurno({ pedir: ask })).rejects.toThrow("provider 503");
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 
-  it("o ajuste (link da reunião) vale nas duas tentativas", async () => {
-    const comLink = VALIDO.replace("confirmar a entrega", "entrar em https://meet.google.com/abc-defg-hij");
-    const m = modelo(COM_CHAVE_A_MAIS, comLink);
+  it("the adjustment (meeting link) is valid in both attempts", async () => {
+    const withLink = VALIDO.replace("confirmar a entrega", "entrar em https://meet.google.com/abc-defg-hij");
+    const m = template(WITH_KEY_MORE, withLink);
     const r = await fecharOTurno({ pedir: m.pedir, ajustar: (t) => t.replace(/https:\/\/meet\.google\.com\/[a-z-]+/g, "[link]") });
     expect(r.content.next_action).toBe("entrar em [link]");
   });
 
-  it("os nomes da correção saem do schema: campo novo no contrato aparece na correção sem editar o texto", () => {
-    const texto = correcaoDoFechamento("x");
-    for (const campo of Object.keys(checkpointContentSchema.shape)) expect(texto).toContain(campo);
-    for (const campo of Object.keys(declaracaoDoTurnoSchema.shape)) expect(texto).toContain(campo);
+  it("correction names leave the schema: new field in the contract appears in the correction without editing the text", () => {
+    const textLocal = correcaoDoFechamento("x");
+    for (const field of Object.keys(checkpointContentSchema.shape)) expect(textLocal).toContain(field);
+    for (const field of Object.keys(declaracaoDoTurnoSchema.shape)) expect(textLocal).toContain(field);
   });
 
-  it("o .strict() continua valendo: o parse segue recusando campo a mais (a correção ensina, não apaga)", () => {
-    expect(() => parseCheckpointText(COM_CHAVE_A_MAIS)).toThrow(FechamentoRecusado);
+  it(".strict() is still valid: parse continues to refuse additional fields (the correction teaches, does not delete)", () => {
+    expect(() => parseCheckpointText(WITH_KEY_MORE)).toThrow(FechamentoRecusado);
     expect(correcaoDoFechamento("declaracao: unrecognized_keys")).toMatch(/Reply again with ONLY the JSON, with these names and no others\./);
   });
 
-  it("o turno fecha por aqui — e com a instrução de sempre como primeira pergunta", () => {
-    const fonte = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
-    expect(fonte).toContain("await fecharOTurno({");
-    expect(fonte).toMatch(/\{ role: 'user', content: CHECKPOINT_INSTRUCTION \},\s*\.\.\.correcao,/);
+  it("the shift ends here — and with the usual instructions as the first question", () => {
+    const source = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
+    expect(source).toContain("await fecharOTurno({");
+    expect(source).toMatch(/\{ role: 'user', content: CHECKPOINT_INSTRUCTION \},\s*\.\.\.correcao,/);
     expect(CHECKPOINT_INSTRUCTION).toContain("No text outside the JSON.");
   });
-  it("corrige o_what no segundo compromisso sem apagar a promessa", async () => {
-    const promessa = { o_que: "retornar a resposta da equipe", prazo: null };
-    const corrigido = { ...JSON.parse(VALIDO), declaracao: { intencoes: [], promessas: [{ o_que: "confirmar o pedido", prazo: null }, promessa], nada_a_declarar: false } };
-    const invalido = JSON.parse(JSON.stringify(corrigido));
-    invalido.declaracao.promessas[1] = { o_what: promessa.o_que, prazo: null };
-    const m = modelo(JSON.stringify(invalido), JSON.stringify(corrigido));
+  it("corrects o_what in the second commitment without deleting the promise", async () => {
+    const promise = { o_que: "retornar a resposta da equipe", prazo: null };
+    const corrected = { ...JSON.parse(VALIDO), declaracao: { intencoes: [], promessas: [{ o_que: "confirmar o pedido", prazo: null }, promise], nada_a_declarar: false } };
+    const invalido = JSON.parse(JSON.stringify(corrected));
+    invalido.declaracao.promessas[1] = { o_what: promise.o_que, prazo: null };
+    const m = template(JSON.stringify(invalido), JSON.stringify(corrected));
     const r = await fecharOTurno({ pedir: m.pedir });
     expect(m.pedir).toHaveBeenCalledTimes(2);
     expect(m.chamadas[1]![1]!.content).toContain("declaracao.promessas.1.o_que: invalid_type");
     expect(r.corrigido).toBe(true);
-    expect(r.content.declaracao?.promessas).toEqual(corrigido.declaracao.promessas);
+    expect(r.content.declaracao?.promessas).toEqual(corrected.declaracao.promessas);
   });
 
 });
 
-describe("a reserva de formato do fechamento", () => {
-  function noModelo(model: string | undefined, ...respostas: string[]) {
-    const m = modelo(...respostas);
-    const pedir = vi.fn(async (extra: Extra) => ({ ...(await m.pedir(extra)), ...(model ? { model } : {}) }));
-    return { pedir, chamadas: m.chamadas };
+describe("the closure format reservation", () => {
+  function inTemplate(model: string | undefined, ...responses: string[]) {
+    const m = template(...responses);
+    const ask = vi.fn(async (extra: Extra) => ({ ...(await m.pedir(extra)), ...(model ? { model } : {}) }));
+    return { pedir: ask, chamadas: m.chamadas };
   }
 
-  it("⭐ duas recusas no modelo do ponto: a 3ª chamada vai ao modelo do agente, sem as respostas recusadas, e o conteúdo dela vale", async () => {
-    const ponto = noModelo("barato", COM_CHAVE_A_MAIS, COM_CHAVE_A_MAIS);
-    const reservaPedir = vi.fn(async () => ({ text: VALIDO, callId: "call-3", model: "agente" }));
+  it("⭐ two refusals in the point model: the 3rd call goes to the agent model, without the rejected responses, and its content is valid", async () => {
+    const point = inTemplate("barato", WITH_KEY_MORE, WITH_KEY_MORE);
+    const reserveAsk = vi.fn(async () => ({ text: VALIDO, callId: "call-3", model: "agente" }));
     const log = { warn: vi.fn() };
-    const r = await fecharOTurno({ pedir: ponto.pedir, reserva: { modelo: "agente", pedir: reservaPedir }, log });
+    const r = await fecharOTurno({ pedir: point.pedir, reserva: { modelo: "agente", pedir: reserveAsk }, log });
 
-    expect(ponto.pedir).toHaveBeenCalledTimes(2);
-    expect(reservaPedir).toHaveBeenCalledTimes(1);
-    expect(reservaPedir).toHaveBeenCalledWith();
+    expect(point.pedir).toHaveBeenCalledTimes(2);
+    expect(reserveAsk).toHaveBeenCalledTimes(1);
+    expect(reserveAsk).toHaveBeenCalledWith();
     expect(r.corrigido).toBe(true);
     expect(r.resposta.callId).toBe("call-3");
     expect(r.content.next_action).toBe("confirmar a entrega");
-    // O log diz quem recusou e o problema — nunca o texto do modelo.
+
     expect(log.warn).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(log.warn.mock.calls[1])).toContain("barato");
     expect(JSON.stringify(log.warn.mock.calls[1])).not.toContain("resumo");
   });
 
-  it("o ajuste (link da reunião) vale também na reserva", async () => {
-    const comLink = JSON.stringify({ ...JSON.parse(VALIDO), rolling_summary: "Reunião em https://meet.google.com/abc-defg-hij" });
-    const ponto = noModelo("barato", COM_CHAVE_A_MAIS, COM_CHAVE_A_MAIS);
+  it("the adjustment (meeting link) is also valid when booking", async () => {
+    const withLink = JSON.stringify({ ...JSON.parse(VALIDO), rolling_summary: "Reunião em https://meet.google.com/abc-defg-hij" });
+    const point = inTemplate("barato", WITH_KEY_MORE, WITH_KEY_MORE);
     const r = await fecharOTurno({
-      pedir: ponto.pedir,
-      reserva: { modelo: "agente", pedir: async () => ({ text: comLink, callId: "call-3", model: "agente" }) },
+      pedir: point.pedir,
+      reserva: { modelo: "agente", pedir: async () => ({ text: withLink, callId: "call-3", model: "agente" }) },
       ajustar: tirarLinkDaReuniao,
     });
     expect(r.content.rolling_summary).not.toContain("meet.google.com");
     expect(r.content.rolling_summary).toContain("[link da reunião disponível na Agenda]");
   });
 
-  it("cerca: quem recusou JÁ é o modelo do agente — nenhuma 3ª chamada, o erro sobe como antes", async () => {
-    const ponto = noModelo("agente", COM_CHAVE_A_MAIS, COM_CHAVE_A_MAIS);
-    const reservaPedir = vi.fn(async () => ({ text: VALIDO, callId: "call-3", model: "agente" }));
-    await expect(fecharOTurno({ pedir: ponto.pedir, reserva: { modelo: "agente", pedir: reservaPedir } })).rejects.toThrow(
+  it("fence: whoever refused is ALREADY the agent model — no 3rd call, the error goes up as before", async () => {
+    const point = inTemplate("agente", WITH_KEY_MORE, WITH_KEY_MORE);
+    const reserveAsk = vi.fn(async () => ({ text: VALIDO, callId: "call-3", model: "agente" }));
+    await expect(fecharOTurno({ pedir: point.pedir, reserva: { modelo: "agente", pedir: reserveAsk } })).rejects.toThrow(
       FechamentoRecusado,
     );
-    expect(reservaPedir).not.toHaveBeenCalled();
+    expect(reserveAsk).not.toHaveBeenCalled();
   });
 
-  it("cerca: a reserva também recusada sobe o FechamentoRecusado dela", async () => {
-    const ponto = noModelo("barato", COM_CHAVE_A_MAIS, COM_CHAVE_A_MAIS);
+  it("fence: the reservation also refused goes up to its ClosingRefused", async () => {
+    const point = inTemplate("barato", WITH_KEY_MORE, WITH_KEY_MORE);
     await expect(
-      fecharOTurno({ pedir: ponto.pedir, reserva: { modelo: "agente", pedir: async () => ({ text: "sem json nenhum", callId: "call-3", model: "agente" }) } }),
+      fecharOTurno({ pedir: point.pedir, reserva: { modelo: "agente", pedir: async () => ({ text: "sem json nenhum", callId: "call-3", model: "agente" }) } }),
     ).rejects.toThrow("turn closing without checkpoint JSON — run retried by the queue");
   });
 
-  it("cerca: falha do fornecedor na 1ª chamada sobe na hora, sem correção nem reserva", async () => {
-    const pedir = vi.fn(async (): Promise<{ text: string; callId: string; model: string }> => {
+  it("fence: supplier failure on the first call goes up immediately, without correction or reservation", async () => {
+    const ask = vi.fn(async (): Promise<{ text: string; callId: string; model: string }> => {
       throw new Error("provider 503");
     });
-    const reservaPedir = vi.fn(async () => ({ text: VALIDO, callId: "call-3", model: "agente" }));
-    await expect(fecharOTurno({ pedir, reserva: { modelo: "agente", pedir: reservaPedir } })).rejects.toThrow("provider 503");
-    expect(pedir).toHaveBeenCalledTimes(1);
-    expect(reservaPedir).not.toHaveBeenCalled();
+    const reserveAsk = vi.fn(async () => ({ text: VALIDO, callId: "call-3", model: "agente" }));
+    await expect(fecharOTurno({ pedir: ask, reserva: { modelo: "agente", pedir: reserveAsk } })).rejects.toThrow("provider 503");
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(reserveAsk).not.toHaveBeenCalled();
   });
 
-  it("cerca: resposta sem `model` — o comportamento de hoje, o erro sobe", async () => {
-    const ponto = noModelo(undefined, COM_CHAVE_A_MAIS, COM_CHAVE_A_MAIS);
-    const reservaPedir = vi.fn(async () => ({ text: VALIDO, callId: "call-3", model: "agente" }));
-    await expect(fecharOTurno({ pedir: ponto.pedir, reserva: { modelo: "agente", pedir: reservaPedir } })).rejects.toThrow(
+  it("fence: response without `model` — today's behavior, error goes up", async () => {
+    const point = inTemplate(undefined, WITH_KEY_MORE, WITH_KEY_MORE);
+    const reserveAsk = vi.fn(async () => ({ text: VALIDO, callId: "call-3", model: "agente" }));
+    await expect(fecharOTurno({ pedir: point.pedir, reserva: { modelo: "agente", pedir: reserveAsk } })).rejects.toThrow(
       FechamentoRecusado,
     );
-    expect(reservaPedir).not.toHaveBeenCalled();
+    expect(reserveAsk).not.toHaveBeenCalled();
   });
 
-  it("o turno passa a reserva com o modelo do agente e a chamada marcada como reserva de formato", () => {
-    const fonte = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
-    expect(fonte).toMatch(/reserva:\s*agentConfig !== null\s*\?\s*\{ modelo: agentConfig\.model, pedir: \(\) => pedirOFechamento\(\[\], true\) \}/);
-    expect(fonte).toContain("...(reservaDeFormato ? { reservaDeFormato } : {}),");
-    expect(fonte).toContain("ajustar: tirarLinkDaReuniao,");
+  it("shift passes booking with agent template and call marked as format booking", () => {
+    const source = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
+    expect(source).toMatch(/reserva:\s*agentConfig !== null\s*\?\s*\{ modelo: agentConfig\.model, pedir: \(\) => pedirOFechamento\(\[\], true\) \}/);
+    expect(source).toContain("...(reservaDeFormato ? { reservaDeFormato } : {}),");
+    expect(source).toContain("ajustar: tirarLinkDaReuniao,");
   });
 });

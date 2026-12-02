@@ -3,26 +3,26 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { patch, sucesso, erroNaTela } = vi.hoisted(() => ({
+const { patch, sucesso: success, erroNaTela: errorInScreen } = vi.hoisted(() => ({
   patch: vi.fn(),
   sucesso: vi.fn(),
   erroNaTela: vi.fn(),
 }));
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { patch } }));
-vi.mock("sonner", () => ({ toast: { success: sucesso, error: vi.fn() } }));
-vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: erroNaTela }));
-// `t` devolve a chave: o que aparece no DOM é o português que a tela mostra.
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("sonner", () => ({ toast: { success: success, error: vi.fn() } }));
+vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: errorInScreen }));
+
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 
 import { BasesDoAgente } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
 import type { MaterialDoAcervo } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
 import { lerModoDeConhecimento } from "@/lib/agent-engine/agent/modo-de-conhecimento";
 import { agentConfigPatchSchema } from "@/lib/ai/guardrails-schema";
 
-const AGENTE = "77777777-7777-4777-8777-777777777777";
+const AGENT = "77777777-7777-4777-8777-777777777777";
 
-const POLITICA: MaterialDoAcervo = {
+const POLICY: MaterialDoAcervo = {
   id: "mat-politica",
   name: "Exchange policy",
   source_type: "text",
@@ -30,27 +30,27 @@ const POLITICA: MaterialDoAcervo = {
   last_index_status: "ready",
 };
 
-function Bancada({
-  modoInicial = "busca",
-  novo = false,
+function Bench({
+  modoInicial: modoInitial = "busca",
+  novo: newValue = false,
 }: {
   modoInicial?: unknown;
-  /** Agente ainda não criado: a tela não tem id para gravar o `config`. */
+
   novo?: boolean;
 }) {
-  const [value, setValue] = useState<string[]>([POLITICA.id]);
+  const [value, setValue] = useState<string[]>([POLICY.id]);
   return (
     <BasesDoAgente
-      materiais={[POLITICA]}
+      materiais={[POLICY]}
       value={value}
       onChange={setValue}
-      agentId={novo ? undefined : AGENTE}
-      modoInicial={modoInicial}
+      agentId={newValue ? undefined : AGENT}
+      modoInicial={modoInitial}
     />
   );
 }
 
-function seletor(): HTMLSelectElement {
+function selector(): HTMLSelectElement {
   return screen.getByTestId("modo-de-conhecimento") as HTMLSelectElement;
 }
 
@@ -60,93 +60,93 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   patch.mockReset();
-  sucesso.mockReset();
-  erroNaTela.mockReset();
+  success.mockReset();
+  errorInScreen.mockReset();
 });
 
-describe("modo de conhecimento na tela do agente (#4358)", () => {
-  it("o modo gravado no agente aparece selecionado — leitura do atual, não o default", () => {
-    render(<Bancada modoInicial="leitura_direta" />);
+describe("knowledge mode on the agent screen (#4358)", () => {
+  it("the mode recorded in the agent appears selected — reading the current one, not the default", () => {
+    render(<Bench modoInicial="leitura_direta" />);
 
-    expect(seletor().value).toBe("leitura_direta");
-    expect([...seletor().options].map((o) => o.value)).toEqual(["busca", "leitura_direta"]);
+    expect(selector().value).toBe("leitura_direta");
+    expect([...selector().options].map((o) => o.value)).toEqual(["busca", "leitura_direta"]);
   });
 
-  it("escolher leitura_direta grava knowledge_mode no config do agente", async () => {
-    render(<Bancada />);
+  it("choosing direct_read writes knowledge_mode to the agent config", async () => {
+    render(<Bench />);
 
-    fireEvent.change(seletor(), { target: { value: "leitura_direta" } });
+    fireEvent.change(selector(), { target: { value: "leitura_direta" } });
 
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
-    const [rota, corpo] = patch.mock.calls[0] as [string, { config: unknown }];
-    expect(rota).toBe(`/api/v1/ai/agents/${AGENTE}`);
-    expect(corpo).toEqual({ config: { knowledge_mode: "leitura_direta" } });
-    await waitFor(() => expect(sucesso).toHaveBeenCalled());
+    const [route, body] = patch.mock.calls[0] as [string, { config: unknown }];
+    expect(route).toBe(`/api/v1/ai/agents/${AGENT}`);
+    expect(body).toEqual({ config: { knowledge_mode: "leitura_direta" } });
+    await waitFor(() => expect(success).toHaveBeenCalled());
   });
 
-  it("o que a tela grava é o que o schema aceita e o runtime lê", async () => {
-    render(<Bancada />);
-    fireEvent.change(seletor(), { target: { value: "leitura_direta" } });
+  it("what the screen records is what the schema accepts and the runtime reads", async () => {
+    render(<Bench />);
+    fireEvent.change(selector(), { target: { value: "leitura_direta" } });
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
 
-    const [, corpo] = patch.mock.calls[0] as [string, { config: unknown }];
-    // A borda do PATCH é quem valida: se a tela mandasse um valor fora do
-    // vocabulário, o parse jogaria fora em vez de gravar lixo.
-    const aceitoPeloSchema = agentConfigPatchSchema.parse(corpo.config);
-    // E o motor lê exatamente este campo, uma vez por turno.
-    expect(lerModoDeConhecimento(aceitoPeloSchema)).toBe("leitura_direta");
+    const [, body] = patch.mock.calls[0] as [string, { config: unknown }];
+
+
+    const acceptedBySchema = agentConfigPatchSchema.parse(body.config);
+
+    expect(lerModoDeConhecimento(acceptedBySchema)).toBe("leitura_direta");
   });
 
-  it("PATCH que falha devolve a tela ao modo gravado e avisa", async () => {
+  it("PATCH that fails returns the screen to recorded mode and warns", async () => {
     patch.mockRejectedValueOnce(new Error("500"));
-    render(<Bancada />);
+    render(<Bench />);
 
-    fireEvent.change(seletor(), { target: { value: "leitura_direta" } });
+    fireEvent.change(selector(), { target: { value: "leitura_direta" } });
 
-    await waitFor(() => expect(erroNaTela).toHaveBeenCalled());
-    expect(seletor().value).toBe("busca");
-    expect(sucesso).not.toHaveBeenCalled();
+    await waitFor(() => expect(errorInScreen).toHaveBeenCalled());
+    expect(selector().value).toBe("busca");
+    expect(success).not.toHaveBeenCalled();
   });
 
-  it("o texto diz que quem decide consultar é o modelo, e não promete busca sempre", () => {
-    render(<Bancada />);
+  it("the text says that the person who decides to consult is the model, and does not promise to always search", () => {
+    render(<Bench />);
 
-    const texto = document.body.textContent ?? "";
-    // A promessa antiga era falsa no modo `busca` — ela não pode voltar.
-    expect(texto).not.toContain("em vez de improvisar");
-    expect(texto).not.toContain("Ele procura ali antes de responder");
-    // O que a tela diz agora, e é verdade nos dois modos.
-    expect(texto).toContain("Who decides, on every message, is the model:");
-    expect(texto).toContain("It may answer without checking anything — the agent's instructions are the place to require the lookup.");
+    const text = document.body.textContent ?? "";
+
+    expect(text).not.toContain("em vez de improvisar");
+    expect(text).not.toContain("Ele procura ali antes de responder");
+
+    expect(text).toContain("Who decides, on every message, is the model:");
+    expect(text).toContain("It may answer without checking anything — the agent's instructions are the place to require the lookup.");
   });
 
-  it("o texto de cada modo descreve o que ele faz de fato", () => {
-    render(<Bancada modoInicial="busca" />);
+  it("the text for each mode describes what it actually does", () => {
+    render(<Bench modoInicial="busca" />);
     expect(screen.getByTestId("modo-de-conhecimento-explicacao").textContent).toContain(
       "The agent gets the search tool and decides, on every message, whether to use it.",
     );
 
-    fireEvent.change(seletor(), { target: { value: "leitura_direta" } });
+    fireEvent.change(selector(), { target: { value: "leitura_direta" } });
 
     expect(screen.getByTestId("modo-de-conhecimento-explicacao").textContent).toContain(
       "The list of materials (name and summary) goes into the context of every message, with no call from the model; it opens the whole material when needed.",
     );
   });
 
-  it("controle positivo: marcar material continua indo pelo formulário, sem PATCH", () => {
-    render(<Bancada />);
+  it("positive control: marking material continues to go through the form, without PATCH", () => {
+    render(<Bench />);
 
-    fireEvent.click(screen.getByTestId(`base-${POLITICA.id}`));
+    fireEvent.click(screen.getByTestId(`base-${POLICY.id}`));
 
     expect(patch).not.toHaveBeenCalled();
-    expect(screen.getByTestId(`base-${POLITICA.id}`)).not.toBeChecked();
+    expect(screen.getByTestId(`base-${POLICY.id}`)).not.toBeChecked();
   });
 
-  it("controle positivo: agente NOVO (sem id) não oferece o seletor — não há config para gravar", () => {
-    render(<Bancada novo />);
+  it("positive control: NEW agent (without id) does not offer the selector — there is no config to write", () => {
+    render(<Bench novo />);
 
     expect(screen.queryByTestId("modo-de-conhecimento")).toBeNull();
-    // O resto da seção segue funcionando.
-    expect(screen.getByTestId(`base-${POLITICA.id}`)).toBeTruthy();
+
+    expect(screen.getByTestId(`base-${POLICY.id}`)).toBeTruthy();
   });
 });

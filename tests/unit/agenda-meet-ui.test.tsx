@@ -42,7 +42,7 @@ const show = (meeting: MeetingDetail, locale = "pt-BR") =>
       </IdiomaProvider>
     </QueryClientProvider>,
   );
-it("pending mostra destino e só arma envio depois do clique", async () => {
+it("pending shows destination and only sets sending after click", async () => {
   show(initial);
   expect(screen.getByText("Creating Google Meet link")).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Open meeting" })).not.toBeInTheDocument();
@@ -55,7 +55,7 @@ it("pending mostra destino e só arma envio depois do clique", async () => {
     ),
   );
 });
-it("ready oferece URL utilizável sem afirmar envio; erro oferece retry separado", () => {
+it("ready offers usable URL without asserting submission; error offers separate retry", () => {
   const view = show({ ...initial, state: "ready", url: "https://meet.google.com/abc-defg-hij" });
   expect(screen.getByRole("link", { name: "Open meeting" })).toHaveAttribute(
     "href",
@@ -67,7 +67,7 @@ it("ready oferece URL utilizável sem afirmar envio; erro oferece retry separado
   expect(screen.getByRole("button", { name: "Check the link again" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Send when ready" })).toBeDisabled();
 });
-it("sem conversa, sem responsável ou cancelado não oferece efeito indevido", () => {
+it("without conversation, without responsible or canceled does not offer undue effect", () => {
   const view = show({ ...initial, destinations: [] });
   expect(screen.getByRole("button", { name: "Send when ready" })).toBeDisabled();
   view.unmount();
@@ -77,7 +77,7 @@ it("sem conversa, sem responsável ou cancelado não oferece efeito indevido", (
   show({ ...initial, state: "cancelled" });
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
-it("sent só desabilita na fronteira atual; mesmo UUID reaberto aceita novo clique", async () => {
+it("sent only disables on the current border; same reopened UUID accepts new click", async () => {
   const sent = {
     ...initial,
     state: "ready",
@@ -85,9 +85,9 @@ it("sent só desabilita na fronteira atual; mesmo UUID reaberto aceita novo cliq
     delivery_conversation_id: "conversation",
   };
   const view = show({ ...sent, delivery_authorization_current: true });
-  const reenviar = screen.getByRole("button", { name: "Send again" });
-  expect(reenviar).toBeEnabled();
-  fireEvent.click(reenviar);
+  const resend = screen.getByRole("button", { name: "Send again" });
+  expect(resend).toBeEnabled();
+  fireEvent.click(resend);
   expect(screen.getByRole("dialog")).toHaveTextContent(/Send again/i);
   expect(api.post).not.toHaveBeenCalled();
   view.unmount();
@@ -100,7 +100,7 @@ it("sent só desabilita na fronteira atual; mesmo UUID reaberto aceita novo cliq
     ),
   );
 });
-it("⛔ confirmar o reenvio dispara `resend`, e não `deliver`", async () => {
+it("⛔ confirming the resend triggers `resend`, not `deliver`", async () => {
   show({
     ...initial,
     state: "ready",
@@ -117,9 +117,9 @@ it("⛔ confirmar o reenvio dispara `resend`, e não `deliver`", async () => {
     ),
   );
 });
-it("⛔ CONTROLE: cancelar a confirmação não manda nada", () => {
-  // Sem este par, uma tela que disparasse ao ABRIR a confirmação passaria no
-  // caso acima — e mandaria mensagem a quem só quis ver o que o botão faz.
+it("⛔ CONTROL: canceling confirmation does not send anything", () => {
+
+
   show({
     ...initial,
     state: "ready",
@@ -132,14 +132,14 @@ it("⛔ CONTROLE: cancelar a confirmação não manda nada", () => {
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(api.post).not.toHaveBeenCalled();
 });
-it("⛔ aguardando CONTINUA trancado — repetir ali empilharia pedido a caminho", () => {
-  // O que destrancou foi só o `sent`. Em `waiting_for_link`/`queued` a entrega
-  // já está na fila, e um segundo pedido não a acelera: duplica.
-  for (const estado of ["waiting_for_link", "queued"]) {
+it("⛔ waiting STILL locked — repeating there would stack order on the way", () => {
+
+
+  for (const stateLocal of ["waiting_for_link", "queued"]) {
     const view = show({
       ...initial,
       state: "ready",
-      delivery_state: estado,
+      delivery_state: stateLocal,
       delivery_conversation_id: "conversation",
       delivery_authorization_current: true,
     });
@@ -147,20 +147,20 @@ it("⛔ aguardando CONTINUA trancado — repetir ali empilharia pedido a caminho
     view.unmount();
   }
 });
-it("⛔ compromisso PRESENCIAL oferece mandar os dados, sem falar em link", () => {
+it("⛔ PRESENTIAL appointment offers to send the data, not to mention a link", () => {
   show({ ...initial, location_kind: "in_person", state: "not_requested", delivery_state: "none" });
   expect(screen.getByRole("button", { name: "Send to client" })).toBeEnabled();
   expect(screen.queryByText(/Link not requested yet/i)).not.toBeInTheDocument();
   expect(screen.getByText(/Data not sent yet/i)).toBeInTheDocument();
 });
-it("⛔ CONTROLE: com Meet, o botão continua esperando o link ficar pronto", () => {
-  // O par que impede o afrouxamento de virar buraco na tela: onde o Meet é o
-  // local, oferecer envio antes do link é oferecer uma reunião sem porta.
+it("⛔ CONTROL: with Meet, the button continues waiting for the link to be ready", () => {
+
+
   show({ ...initial, state: "pending", delivery_state: "none" });
   expect(screen.getByRole("button", { name: "Send when ready" })).toBeInTheDocument();
   expect(screen.getByText(/Link not sent yet/i)).toBeInTheDocument();
 });
-it("bloqueios explicam autonomia versus opt-out sem sugerir repetir a mesma ação", () => {
+it("blocks explain autonomy versus opt-out without suggesting repeating the same action", () => {
   const view = show({ ...initial, delivery_state: "blocked", delivery_error: "force_human" });
   expect(screen.getByText(/The person in charge can authorize this link with the send button, without turning on AI\./)).toBeInTheDocument();
   view.unmount();
@@ -168,7 +168,7 @@ it("bloqueios explicam autonomia versus opt-out sem sugerir repetir a mesma aç�
   expect(screen.getByText(/Sending remains blocked; respect that choice\./)).toBeInTheDocument();
 });
 
-it("cópia só anuncia sucesso quando o helper confirma e permite tentar de novo", async () => {
+it("copy only announces success when the helper confirms and allows you to try again", async () => {
   vi.mocked(copyToClipboard)
     .mockResolvedValueOnce(true)
     .mockResolvedValueOnce(false)
@@ -192,14 +192,14 @@ it.each([
   ["ready", "Google Meet link ready"],
   ["failed", "Couldn't confirm the link"],
   ["cancelled", "Link request canceled"],
-])("estado %s aparece em espanhol", (state, label) => {
+])("state %s appears in Spanish", (state, label) => {
   show({ ...initial, state }, "es");
   expect(screen.getByRole("status")).toHaveTextContent(label);
 });
 
 
 
-it("ações e falha de cópia em espanhol não caem no português", async () => {
+it("actions and copy failure in Spanish do not fall into Portuguese", async () => {
   vi.mocked(copyToClipboard).mockResolvedValue(false);
   show(
     { ...initial, state: "ready", url: "https://meet.google.com/abc-defg-hij", destinations: [] },

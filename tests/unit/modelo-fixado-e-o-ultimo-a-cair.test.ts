@@ -11,7 +11,7 @@ const base = {
   conversation_id: "c1",
   last_human_decision: null,
 };
-const linha = (id: string, body: string, minuto: number, extra: { type?: string; fixado?: boolean } = {}) => ({
+const row = (id: string, body: string, minute: number, extra: { type?: string; fixado?: boolean } = {}) => ({
   id,
   direction: (extra.type === "template" ? "outbound" : "inbound") as "inbound" | "outbound",
   type: extra.type ?? "text",
@@ -20,47 +20,47 @@ const linha = (id: string, body: string, minuto: number, extra: { type?: string;
   media_storage_path: null,
   media_mime: null,
   media_derived_text: null,
-  sent_at: new Date(Date.UTC(2026, 9, 21, 12, minuto)),
+  sent_at: new Date(Date.UTC(2026, 9, 21, 12, minute)),
   metadata: null,
   ...(extra.fixado ? { fixado: true } : {}),
 });
 
 describe("historicoComOModeloFixado", () => {
-  it("fora da janela: entra, em ordem cronológica", () => {
-    const daMaisNova = [linha("m2", "sim", 2), linha("m1", "oi", 1), linha("t", "OFERTA", 0, { type: "template", fixado: true })];
-    expect(historicoComOModeloFixado(daMaisNova).map((l) => l.body)).toEqual(["OFERTA", "oi", "sim"]);
+  it("outside the window: enter, in chronological order", () => {
+    const ofMoreNew = [row("m2", "sim", 2), row("m1", "oi", 1), row("t", "OFERTA", 0, { type: "template", fixado: true })];
+    expect(historicoComOModeloFixado(ofMoreNew).map((l) => l.body)).toEqual(["OFERTA", "oi", "sim"]);
   });
 
-  it("já na janela: a cópia fixada sai e nada se repete", () => {
-    const daMaisNova = [
-      linha("m2", "sim", 2),
-      linha("t", "OFERTA", 1, { type: "template" }),
-      linha("t", "OFERTA", 1, { type: "template", fixado: true }),
+  it("already in the window: the pinned copy exits and nothing is repeated", () => {
+    const ofMoreNew = [
+      row("m2", "sim", 2),
+      row("t", "OFERTA", 1, { type: "template" }),
+      row("t", "OFERTA", 1, { type: "template", fixado: true }),
     ];
-    expect(historicoComOModeloFixado(daMaisNova).map((l) => l.body)).toEqual(["OFERTA", "sim"]);
+    expect(historicoComOModeloFixado(ofMoreNew).map((l) => l.body)).toEqual(["OFERTA", "sim"]);
   });
 });
 
-describe("fitToBudget — o modelo fixado é o último a cair", () => {
-  const longa = "x".repeat(400);
-  const historico = [
-    linha("t", "OFERTA_COM_DESCONTO", 0, { type: "template", fixado: true }),
-    linha("m1", `ANTIGA ${longa}`, 1),
-    linha("m2", `MEIO ${longa}`, 2),
-    linha("m3", "sim, quero", 3),
+describe("fitToBudget — the pinned model is the last to fall", () => {
+  const long = "x".repeat(400);
+  const history = [
+    row("t", "OFERTA_COM_DESCONTO", 0, { type: "template", fixado: true }),
+    row("m1", `ANTIGA ${long}`, 1),
+    row("m2", `MEIO ${long}`, 2),
+    row("m3", "sim, quero", 3),
   ];
 
-  it("com o orçamento apertado, caem as antigas e a oferta fica", () => {
-    const ctx = __test_fitToBudget(base, historico, 260, "America/Sao_Paulo");
+  it("with a tight budget, the old ones fall and the offer becomes", () => {
+    const ctx = __test_fitToBudget(base, history, 260, "America/Sao_Paulo");
     const corpos = ctx.messages.map((m) => m.body);
     expect(corpos[0]).toBe("OFERTA_COM_DESCONTO");
     expect(corpos.at(-1)).toBe("sim, quero");
     expect(corpos.some((c) => c.startsWith("ANTIGA"))).toBe(false);
   });
 
-  it("controle: sem a marca, a mesma linha seria a primeira a cair", () => {
-    const semMarca = historico.map(({ fixado: _f, ...l }) => l);
-    const ctx = __test_fitToBudget(base, semMarca, 260, "America/Sao_Paulo");
+  it("control: without the mark, the same line would be the first to fall", () => {
+    const withoutBrand = history.map(({ fixado: f, ...l }) => l);
+    const ctx = __test_fitToBudget(base, withoutBrand, 260, "America/Sao_Paulo");
     expect(ctx.messages.map((m) => m.body)).not.toContain("OFERTA_COM_DESCONTO");
   });
 });

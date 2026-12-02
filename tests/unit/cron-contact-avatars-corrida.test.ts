@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const CONTATO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CONTACT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const CAMINHO = `${ORG}/avatars/${CONTATO}.jpg`;
+const PATH = `${ORG}/avatars/${CONTACT}.jpg`;
 
-/** Linhas devolvidas pelo UPDATE do carimbo: [] = nenhuma (contato anonimizado no meio). */
-let linhasAfetadas: { id: string }[] = [];
+
+let rowsAffected: { id: string }[] = [];
 const updatesContacts: { patch: Record<string, unknown>; filtros: Record<string, unknown> }[] = [];
-const upsertsFila: Record<string, unknown>[] = [];
+const upsertsQueue: Record<string, unknown>[] = [];
 const uploads: string[] = [];
 
 vi.mock("@/lib/env", () => ({
@@ -25,12 +25,12 @@ vi.mock("@/lib/channels", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       select: () => {
-        const dados =
-          tabela === "contacts"
-            ? [{ id: CONTATO, organization_id: ORG, wa_identity: "phone:+5511999990000", avatar_storage_path: null }]
-            : tabela === "conversations"
+        const data =
+          table === "contacts"
+            ? [{ id: CONTACT, organization_id: ORG, wa_identity: "phone:+5511999990000", avatar_storage_path: null }]
+            : table === "conversations"
               ? {
                   channel_sessions: {
                     provider: "waha",
@@ -43,11 +43,11 @@ vi.mock("@/lib/supabase/admin", () => ({
         const proxy: Record<string, unknown> = new Proxy(
           {},
           {
-            get(_t, prop) {
+            get(t, prop) {
               if (prop === "then") {
-                return (ok: (v: unknown) => unknown) => Promise.resolve({ data: dados, error: null }).then(ok);
+                return (ok: (v: unknown) => unknown) => Promise.resolve({ data: data, error: null }).then(ok);
               }
-              if (prop === "maybeSingle") return async () => ({ data: dados, error: null });
+              if (prop === "maybeSingle") return async () => ({ data: data, error: null });
               return () => proxy;
             },
           },
@@ -55,27 +55,27 @@ vi.mock("@/lib/supabase/admin", () => ({
         return proxy;
       },
       update: (patch: Record<string, unknown>) => {
-        const filtros: Record<string, unknown> = {};
+        const filters: Record<string, unknown> = {};
         const proxy: Record<string, unknown> = new Proxy(
           {},
           {
-            get(_t, prop) {
+            get(t, prop) {
               if (prop === "then") {
                 return (ok: (v: unknown) => unknown) => {
-                  updatesContacts.push({ patch, filtros });
-                  return Promise.resolve({ data: linhasAfetadas, error: null }).then(ok);
+                  updatesContacts.push({ patch, filtros: filters });
+                  return Promise.resolve({ data: rowsAffected, error: null }).then(ok);
                 };
               }
               if (prop === "eq") {
                 return (col: string, val: unknown) => {
-                  filtros[col] = val;
+                  filters[col] = val;
                   return proxy;
                 };
               }
               if (prop === "select") {
                 return () => {
-                  updatesContacts.push({ patch, filtros });
-                  return Promise.resolve({ data: linhasAfetadas, error: null });
+                  updatesContacts.push({ patch, filtros: filters });
+                  return Promise.resolve({ data: rowsAffected, error: null });
                 };
               }
               return () => proxy;
@@ -85,14 +85,14 @@ vi.mock("@/lib/supabase/admin", () => ({
         return proxy;
       },
       upsert: async (payload: Record<string, unknown>) => {
-        upsertsFila.push(payload);
+        upsertsQueue.push(payload);
         return { error: null };
       },
     }),
     storage: {
       from: () => ({
-        upload: async (caminho: string) => {
-          uploads.push(caminho);
+        upload: async (path: string) => {
+          uploads.push(path);
           return { error: null };
         },
       }),
@@ -104,16 +104,16 @@ import { POST } from "@/app/api/v1/cron/contact-avatars/route";
 
 beforeEach(() => {
   updatesContacts.length = 0;
-  upsertsFila.length = 0;
+  upsertsQueue.length = 0;
   uploads.length = 0;
-  linhasAfetadas = [{ id: CONTATO }];
+  rowsAffected = [{ id: CONTACT }];
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { status: 200 })),
   );
 });
 
-function chamar(): Promise<Response> {
+function call(): Promise<Response> {
   return POST(
     new Request("http://localhost/api/v1/cron/contact-avatars", {
       method: "POST",
@@ -122,31 +122,31 @@ function chamar(): Promise<Response> {
   );
 }
 
-describe("cron de fotos de perfil vs. anonimização", () => {
-  it("a gravação da foto exige is_anonymized=false — não basta ter filtrado no SELECT", async () => {
-    await chamar();
+describe("profile photo cron vs. anonymization", () => {
+  it("recording the photo requires is_anonymized=false — it is not enough to have filtered in SELECT", async () => {
+    await call();
 
-    const carimbo = updatesContacts.find((u) => u.patch.avatar_storage_path === CAMINHO);
-    expect(carimbo, "o cron deveria gravar o caminho da foto").toBeDefined();
-    expect(carimbo?.filtros).toMatchObject({
-      id: CONTATO,
+    const stamp = updatesContacts.find((u) => u.patch.avatar_storage_path === PATH);
+    expect(stamp, "o cron deveria gravar o caminho da foto").toBeDefined();
+    expect(stamp?.filtros).toMatchObject({
+      id: CONTACT,
       organization_id: ORG,
       is_anonymized: false,
     });
   });
 
-  it("anonimizado durante o download: não grava o ponteiro E devolve o arquivo à fila de redação", async () => {
-    linhasAfetadas = [];
+  it("anonymized during download: does not record the pointer AND returns the file to the compose queue", async () => {
+    rowsAffected = [];
 
-    const resposta = await chamar();
-    expect(resposta.status).toBe(200);
+    const answer = await call();
+    expect(answer.status).toBe(200);
 
-    expect(uploads).toContain(CAMINHO);
-    expect(upsertsFila).toHaveLength(1);
-    expect(upsertsFila[0]).toMatchObject({
+    expect(uploads).toContain(PATH);
+    expect(upsertsQueue).toHaveLength(1);
+    expect(upsertsQueue[0]).toMatchObject({
       organization_id: ORG,
       bucket: "whatsapp-media",
-      object_path: CAMINHO,
+      object_path: PATH,
       status: "pending",
     });
   });

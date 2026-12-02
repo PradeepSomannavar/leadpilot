@@ -1,7 +1,4 @@
-/**
- * O ROTEIRO DE ATENDIMENTO dentro do turno do agente — o único ponto por onde o
- * módulo opcional `fluxos_atendimento` (#1130, de @vgamkt) alcança a conversa.
- */
+
 import type { Logger } from '../obs/logger';
 import type { LeituraDaResposta, MensagemDoContexto, PerguntaDoFluxo } from './flow-validate';
 import type { EndFinish } from '@/lib/followup/graph-schema';
@@ -22,11 +19,11 @@ import { perguntaSaiuNosTextos, textoDaPergunta } from '@/lib/followup/captura-d
 
 export interface RoteiroDoTurno {
   estado: EstadoDeAtendimento;
-  /** Ação do nó Fim, quando o roteiro concluiu NESTE turno. */
+
   finalizacao?: EndFinish;
-  /** Vai para os sufixos da abertura (volátil, depois do prefixo cacheável). */
+
   bloco: string;
-  /** Skills que o roteiro puxa neste passo — somadas às do matcher. */
+
   skills: string[];
   iniciadoNesteTurno: boolean;
 }
@@ -57,151 +54,148 @@ export interface TurnoDoRoteiro {
   organizationId: string;
   contactId: string;
   conversationId: string | null;
-  /** A mensagem que ESTE turno responde (pinada no job). */
+
   texto: string | null;
   messageId: string | null;
-  /** Roteiro que a intenção casada pelo roteador aponta (nunca no sticky). */
+
   flowPointerDoRoteador: string | null;
-  /** Últimas mensagens da conversa, para o validador ler no contexto. */
+
   mensagens: readonly MensagemDoContexto[];
 }
 
-function erroCurto(err: unknown): string {
+function errorShort(err: unknown): string {
   return (err instanceof Error ? err.message : String(err)).slice(0, 160);
 }
 
-function montar(estado: EstadoDeAtendimento, iniciado: boolean, finalizacao?: EndFinish): RoteiroDoTurno {
+function build(state: EstadoDeAtendimento, started: boolean, completion?: EndFinish): RoteiroDoTurno {
   return {
-    estado,
-    ...(finalizacao !== undefined ? { finalizacao } : {}),
-    bloco: renderBlocoDeAtendimento(estado, finalizacao),
+    estado: state,
+    ...(completion !== undefined ? { finalizacao: completion } : {}),
+    bloco: renderBlocoDeAtendimento(state, completion),
     skills: [
-      ...estado.situacao.skills,
-      ...(finalizacao?.tipo === 'skill' ? [finalizacao.skill_name] : []),
+      ...state.situacao.skills,
+      ...(completion?.tipo === 'skill' ? [completion.skill_name] : []),
     ],
-    iniciadoNesteTurno: iniciado,
+    iniciadoNesteTurno: started,
   };
 }
 
-/**
- * Carrega (ou começa) o roteiro do contato e processa a mensagem do turno
- * contra ele, ANTES de o modelo rodar. `null` = não há roteiro neste turno.
- */
+
 export async function prepararRoteiroDoTurno(
   deps: DepsDoRoteiro,
   t: TurnoDoRoteiro,
 ): Promise<RoteiroDoTurno | null> {
   if (!(await deps.moduloLigado())) return null;
 
-  let estado: EstadoDeAtendimento | null;
-  let iniciado = false;
-  // O que o ROTEIRO lê: o LOTE do turno (a mensagem pinada e as que pegaram
-  // carona na rajada), cada uma com legenda + conteúdo derivado da mídia, das …
-  let lote: MensagemDoLote[] | null = null;
-  const textoDe = (mensagens: readonly MensagemDoLote[]): string | null => {
-    const legiveis = mensagens.flatMap((m) => (m.texto === null ? [] : [m.texto]));
-    return legiveis.length === 0 ? null : legiveis.join('\n');
+  let stateLocal: EstadoDeAtendimento | null;
+  let startedLocal = false;
+
+
+  let batch: MensagemDoLote[] | null = null;
+  const textOf = (messages: readonly MensagemDoLote[]): string | null => {
+    const readable = messages.flatMap((m) => (m.texto === null ? [] : [m.texto]));
+    return readable.length === 0 ? null : readable.join('\n');
   };
-  let texto = t.texto;
+  let text = t.texto;
   try {
     if (t.messageId !== null && t.conversationId !== null) {
-      lote = await lerLoteParaORoteiro(deps.pool, {
+      batch = await lerLoteParaORoteiro(deps.pool, {
         organizationId: t.organizationId,
         conversationId: t.conversationId,
         messageId: t.messageId,
       });
-      texto = textoDe(lote);
+      text = textOf(batch);
     }
-    estado = await carregarEstadoDeAtendimento(deps.pool, {
+    stateLocal = await carregarEstadoDeAtendimento(deps.pool, {
       organizationId: t.organizationId,
       contactId: t.contactId,
     });
-    if (estado === null) {
-      // AS ENTRADAS DO TURNO, em ordem de precedência declarada:
-      let alvo: string | null = t.flowPointerDoRoteador;
-      let origem: "roteador" | "gatilho" | "etapa" = "roteador";
-      if (alvo === null) {
-        const porPortaDoMotor = await escolherFluxoDoTurno(deps.pool, {
+    if (stateLocal === null) {
+
+      let target: string | null = t.flowPointerDoRoteador;
+      let origin: "roteador" | "gatilho" | "etapa" = "roteador";
+      if (target === null) {
+        const byPortOfEngine = await escolherFluxoDoTurno(deps.pool, {
           organizationId: t.organizationId,
           contactId: t.contactId,
-          texto,
+          texto: text,
         });
-        if (porPortaDoMotor !== null) {
-          alvo = porPortaDoMotor.id;
-          origem = porPortaDoMotor.origem;
+        if (byPortOfEngine !== null) {
+          target = byPortOfEngine.id;
+          origin = byPortOfEngine.origem;
         }
       }
-      if (alvo !== null) {
+      if (target !== null) {
         await iniciarFluxoDeAtendimento(deps.pool, {
           organizationId: t.organizationId,
           contactId: t.contactId,
-          flowPointerId: alvo,
+          flowPointerId: target,
           conversationId: t.conversationId,
-          origem,
+          origem: origin,
         });
-        estado = await carregarEstadoDeAtendimento(deps.pool, {
+        stateLocal = await carregarEstadoDeAtendimento(deps.pool, {
           organizationId: t.organizationId,
           contactId: t.contactId,
         });
-        iniciado = estado !== null;
+        startedLocal = stateLocal !== null;
       }
     }
   } catch (err) {
     deps.log.warn('roteiro: não consegui carregar ou começar o roteiro — o turno segue sem ele', {
-      error: erroCurto(err),
+      error: errorShort(err),
     });
     return null;
   }
-  if (estado === null) return null;
-  if (t.messageId === null) return montar(estado, iniciado);
+  if (stateLocal === null) return null;
+  if (t.messageId === null) return build(stateLocal, startedLocal);
 
-  const atual = estado;
-  const mensagensDoLote = lote ?? [{ id: t.messageId, texto }];
+  const current = stateLocal;
+  const messagesOfBatch = batch ?? [{ id: t.messageId, texto: text }];
   try {
-    // Reivindica CADA mensagem do lote ANTES do validador: um retry da fila não
-    // paga a chamada de modelo de novo, nem grava ou conta duas vezes;
-    const novas: MensagemDoLote[] = [];
-    for (const m of mensagensDoLote) {
-      const primeiraVez = await reivindicarMensagemDoRoteiro(deps.pool, {
+
+
+    const newValue: MensagemDoLote[] = [];
+    for (const m of messagesOfBatch) {
+      const firstTime = await reivindicarMensagemDoRoteiro(deps.pool, {
         organizationId: t.organizationId,
-        enrollmentId: atual.enrollment.id,
+        enrollmentId: current.enrollment.id,
         messageId: m.id,
       });
-      if (primeiraVez) novas.push(m);
+      if (firstTime) newValue.push(m);
     }
-    if (novas.length === 0) return montar(atual, iniciado);
-    texto = textoDe(novas);
-    // Áudio sem transcrição, figurinha: não há o que ler. Não conta tentativa
-    // nem gasta o validador — a pergunta segue de pé para a próxima mensagem.
-    if (texto === null) {
+    if (newValue.length === 0) return build(current, startedLocal);
+    text = textOf(newValue);
+
+
+    if (text === null) {
       deps.log.info('roteiro: mensagem sem texto legível (mídia) — não conta como resposta nem como tentativa', {
-        enrollment_id: atual.enrollment.id,
+        enrollment_id: current.enrollment.id,
       });
-      return montar(atual, iniciado);
+      return build(current, startedLocal);
     }
-    // Só é "a pergunta atual" a primeira pendente que JÁ FOI FEITA — e nunca no
-    // turno que começa o roteiro, quando nada foi perguntado ainda.
-    const primeiraPendente = atual.situacao.pendentes[0]?.config.key;
-    const perguntaAtual =
-      !iniciado && primeiraPendente !== undefined && atual.perguntasFeitas.has(primeiraPendente)
-        ? primeiraPendente
+
+
+    const firstPending = current.situacao.pendentes[0]?.config.key;
+    const questionCurrent =
+      !startedLocal && firstPending !== undefined && current.perguntasFeitas.has(firstPending)
+        ? firstPending
         : null;
 
-    const perguntas: PerguntaDoFluxo[] = atual.situacao.pendentes.map((n) => ({
+    const questions: PerguntaDoFluxo[] = current.situacao.pendentes.map((n) => ({
       key: n.config.key,
       label: n.config.label,
       type: n.config.type,
       ...(n.config.options !== undefined ? { options: n.config.options } : {}),
       ...(n.config.question !== undefined ? { question: n.config.question } : {}),
     }));
-    // Campos já respondidos que ACEITAM correção ("na verdade o ano é 2020").
-    const preenchidos = atual.checklist.passos.flatMap((p) =>
-      p.kind === 'collect' && p.node.config.permite_correcao && atual.valores[p.node.config.key] !== undefined
+
+    const filled = current.checklist.passos.flatMap((p) =>
+      p.kind === 'collect' && p.node.config.permite_correcao && current.valores[p.node.config.key] !== undefined
         ? [
             {
               key: p.node.config.key,
               label: p.node.config.label,
-              valor: atual.valores[p.node.config.key]!,
+              valor: current.valores[p.node.config.key]!,
               type: p.node.config.type,
               ...(p.node.config.options !== undefined ? { options: p.node.config.options } : {}),
             },
@@ -209,8 +203,8 @@ export async function prepararRoteiroDoTurno(
         : [],
     );
 
-    // Campos ENCERRADOS por não resposta (teto de tentativas) também vão:
-    const esgotados: PerguntaDoFluxo[] = atual.situacao.esgotadas.map((n) => ({
+
+    const exhausted: PerguntaDoFluxo[] = current.situacao.esgotadas.map((n) => ({
       key: n.config.key,
       label: n.config.label,
       type: n.config.type,
@@ -218,94 +212,88 @@ export async function prepararRoteiroDoTurno(
       ...(n.config.question !== undefined ? { question: n.config.question } : {}),
     }));
 
-    let validacoes: Array<{ campo: string; valor: string }> | undefined;
-    if (perguntas.length > 0 || preenchidos.length > 0 || esgotados.length > 0) {
-      const leitura = await deps.validar({
-        perguntas,
-        preenchidos,
-        esgotados,
+    let validations: Array<{ campo: string; valor: string }> | undefined;
+    if (questions.length > 0 || filled.length > 0 || exhausted.length > 0) {
+      const read = await deps.validar({
+        perguntas: questions,
+        preenchidos: filled,
+        esgotados: exhausted,
         mensagens: t.mensagens,
-        textoAtual: texto,
-        perguntaAtual,
+        textoAtual: text,
+        perguntaAtual: questionCurrent,
       });
-      if (leitura.resultado === 'respondeu') validacoes = leitura.respostas;
-      // Só chaves e o desfecho — nunca o texto do cliente nem o valor lido.
+      if (read.resultado === 'respondeu') validations = read.respostas;
+
       deps.log.info('roteiro: leitura do validador', {
-        enrollment_id: atual.enrollment.id,
-        pendentes: perguntas.map((p) => p.key),
-        resultado: leitura.resultado,
-        campos: validacoes?.map((v) => v.campo) ?? [],
+        enrollment_id: current.enrollment.id,
+        pendentes: questions.map((p) => p.key),
+        resultado: read.resultado,
+        campos: validations?.map((v) => v.campo) ?? [],
       });
     }
 
-    // No turno que COMEÇOU o roteiro, a mensagem é o gatilho: só vale o que o
-    // validador leu nela ("quero financiar, sou a Lia, CPF…").
-    const temValidacao = validacoes !== undefined && validacoes.length > 0;
-    if (iniciado && !temValidacao) return montar(atual, iniciado);
+
+
+    const hasValidation = validations !== undefined && validations.length > 0;
+    if (startedLocal && !hasValidation) return build(current, startedLocal);
 
     const r = await processarInboundDoFluxo(deps.pool, {
       organizationId: t.organizationId,
-      estado: atual,
-      texto,
-      // Já reivindicada acima: o processamento não reivindica de novo.
-      messageId: null,
-      ...(validacoes !== undefined ? { validacoes } : {}),
-    });
-    if (!r.concluiu) return montar(r.estado, iniciado);
+      estado: current,
+      texto: text,
 
-    // Concluiu. Se o Fim encadeou outro roteiro, é ele que guia o resto do
-    // turno (com o resumo deste como contexto); senão, o bloco diz "concluído".
-    const seguinte = await carregarEstadoDeAtendimento(deps.pool, {
+      messageId: null,
+      ...(validations !== undefined ? { validacoes: validations } : {}),
+    });
+    if (!r.concluiu) return build(r.estado, startedLocal);
+
+
+
+    const next = await carregarEstadoDeAtendimento(deps.pool, {
       organizationId: t.organizationId,
       contactId: t.contactId,
     });
-    if (seguinte !== null && seguinte.enrollment.id !== r.estado.enrollment.id) {
-      return montar(seguinte, true);
+    if (next !== null && next.enrollment.id !== r.estado.enrollment.id) {
+      return build(next, true);
     }
-    return montar(r.estado, iniciado, r.finalizacao ?? r.estado.checklist.fim.config.ao_finalizar);
+    return build(r.estado, startedLocal, r.finalizacao ?? r.estado.checklist.fim.config.ao_finalizar);
   } catch (err) {
     deps.log.warn('roteiro: não consegui processar a mensagem no roteiro — o turno segue', {
-      enrollment_id: atual.enrollment.id,
-      error: erroCurto(err),
+      enrollment_id: current.enrollment.id,
+      error: errorShort(err),
     });
-    return montar(atual, iniciado);
+    return build(current, startedLocal);
   }
 }
 
-/**
- * O turno foi DESCARTADO (guard `resposta_obsoleta`, #1940): o cliente escreveu
- * de novo enquanto o modelo pensava.
- */
+
 export function perguntaDoRoteiroPodeSair(args: {
-  /** O turno foi descartado como obsoleto — a pergunta NÃO sai. */
+
   turnoDescartado: boolean;
-  /** Mensagens físicas já enviadas neste turno (`seq` do closure). */
+
   seq: number;
-  /** Teto de mensagens físicas por turno (F2-15b). */
+
   maxSendsPerTurn: number;
 }): boolean {
   if (args.turnoDescartado) return false;
   return args.seq < args.maxSendsPerTurn;
 }
 
-/**
- * TRAVA "A PERGUNTA SAIU?" (do autor, 5df1917e3): a pergunta pendente é
- * compromisso do roteiro, não sugestão.
- */
+
 export async function garantirPerguntaDoRoteiro(
   deps: { pool: BancoDoRoteiro; log: Logger },
   t: {
     organizationId: string;
     roteiro: RoteiroDoTurno;
     corposEnviados: readonly string[];
-    enviar: (texto: string) => Promise<boolean>;
+    enviar: (textLocal: string) => Promise<boolean>;
   },
 ): Promise<void> {
-  const { estado } = t.roteiro;
-  const pendente = estado.situacao.pendentes[0];
-  if (pendente === undefined) return;
-  const cfg = pendente.config;
-  const pergunta = textoDaPergunta({
+  const { estado: stateLocal2 } = t.roteiro;
+  const pending = stateLocal2.situacao.pendentes[0];
+  if (pending === undefined) return;
+  const cfg = pending.config;
+  const questionLocal = textoDaPergunta({
     key: cfg.key,
     label: cfg.label,
     type: cfg.type,
@@ -313,21 +301,21 @@ export async function garantirPerguntaDoRoteiro(
     ...(cfg.question !== undefined ? { question: cfg.question } : {}),
   });
   try {
-    let origem: 'modelo' | 'motor' | null = null;
-    if (perguntaSaiuNosTextos(pergunta, t.corposEnviados)) origem = 'modelo';
-    else if (await t.enviar(pergunta)) origem = 'motor';
-    if (origem === null) return;
+    let originLocal: 'modelo' | 'motor' | null = null;
+    if (perguntaSaiuNosTextos(questionLocal, t.corposEnviados)) originLocal = 'modelo';
+    else if (await t.enviar(questionLocal)) originLocal = 'motor';
+    if (originLocal === null) return;
     await registrarEventoDoRoteiro(deps.pool, {
       organizationId: t.organizationId,
-      enrollmentId: estado.enrollment.id,
+      enrollmentId: stateLocal2.enrollment.id,
       tipo: 'roteiro_pergunta_feita',
-      nodeId: pendente.id,
-      payload: { campo: cfg.key, origem },
+      nodeId: pending.id,
+      payload: { campo: cfg.key, origem: originLocal },
     });
   } catch (err) {
     deps.log.warn('roteiro: a trava da pergunta falhou — o turno segue', {
-      enrollment_id: estado.enrollment.id,
-      error: erroCurto(err),
+      enrollment_id: stateLocal2.enrollment.id,
+      error: errorShort(err),
     });
   }
 }

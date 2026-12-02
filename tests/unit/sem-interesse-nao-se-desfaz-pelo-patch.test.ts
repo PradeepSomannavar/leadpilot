@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const auditSpy = vi.fn(async (_entrada: { metadata?: Record<string, unknown> }) => undefined);
+const auditSpy = vi.fn(async (entry: { metadata?: Record<string, unknown> }) => undefined);
 vi.mock("@/lib/audit", () => ({
   audit: auditSpy,
   isServiceRoleConfigured: () => false,
@@ -10,25 +10,25 @@ vi.mock("@/lib/audit", () => ({
 import { consentComSemInteresse } from "@/lib/lgpd/sem-interesse";
 
 const ORG = "c05e7a00-0000-4000-8000-000000000001";
-const CONTATO = "c05e7a00-0000-4000-8000-0000000000c1";
-const USUARIO = "c05e7a00-0000-4000-8000-0000000000a1";
+const CONTACT = "c05e7a00-0000-4000-8000-0000000000c1";
+const USER = "c05e7a00-0000-4000-8000-0000000000a1";
 
-let estadoAtual: Record<string, unknown>;
-let gravado: Record<string, unknown> | null;
+let stateCurrent: Record<string, unknown>;
+let recorded: Record<string, unknown> | null;
 
-function clienteFalso(): unknown {
+function customerFalse(): unknown {
   return {
     from: () => ({
       select: () => {
-        const chain = { eq: () => chain, maybeSingle: async () => ({ data: estadoAtual, error: null }) };
+        const chain = { eq: () => chain, maybeSingle: async () => ({ data: stateCurrent, error: null }) };
         return chain;
       },
       update: (patch: Record<string, unknown>) => {
-        gravado = patch;
+        recorded = patch;
         const chain = {
           eq: () => chain,
           select: () => chain,
-          maybeSingle: async () => ({ data: { ...estadoAtual, ...patch }, error: null }),
+          maybeSingle: async () => ({ data: { ...stateCurrent, ...patch }, error: null }),
         };
         return chain;
       },
@@ -40,23 +40,23 @@ function clienteFalso(): unknown {
 async function patch(input: Record<string, unknown>): Promise<void> {
   const { patchContactHandler } = await import("@/app/api/v1/contacts/_handler");
   await patchContactHandler(
-    clienteFalso() as never,
-    { organization_id: ORG, actor: { type: "user", id: USUARIO }, requestId: "req-1" },
-    CONTATO,
+    customerFalse() as never,
+    { organization_id: ORG, actor: { type: "user", id: USER }, requestId: "req-1" },
+    CONTACT,
     input as never,
   );
 }
 
-const RECUSA = consentComSemInteresse(
+const REFUSAL = consentComSemInteresse(
   { transactional: { granted: true } },
   { agora: "2026-11-14T12:00:00.000Z", origem: "conversa_de_prospeccao" },
 ) as Record<string, unknown>;
 
 beforeEach(() => {
   auditSpy.mockClear();
-  gravado = null;
-  estadoAtual = {
-    id: CONTATO,
+  recorded = null;
+  stateCurrent = {
+    id: CONTACT,
     organization_id: ORG,
     is_anonymized: false,
     tags: [],
@@ -64,32 +64,32 @@ beforeEach(() => {
     phone_number: "+5585999999999",
     name: "Oficina do Zé",
     display_name: "Oficina do Zé",
-    consent: RECUSA,
+    consent: REFUSAL,
   };
 });
 
-describe("PATCH de contato e a recusa 'sem interesse'", () => {
-  it("trocar consent.marketing por cima da recusa é recusado (409), e nada é gravado", async () => {
+describe("Contact PATCH and 'no interest' refusal", () => {
+  it("exchange consent.marketing over refusal is refused (409), and nothing is recorded", async () => {
     await expect(patch({ consent: { marketing: { granted: true } } })).rejects.toMatchObject({
       status: 409,
       code: "state_conflict",
     });
-    expect(gravado).toBeNull();
+    expect(recorded).toBeNull();
   });
 
-  it("reenviar a MESMA recusa passa (o editor que manda o objeto que leu)", async () => {
-    await patch({ consent: { marketing: RECUSA.marketing } });
-    expect(gravado).not.toBeNull();
+  it("resend the SAME refusal passes (the editor who sends the object he read)", async () => {
+    await patch({ consent: { marketing: REFUSAL.marketing } });
+    expect(recorded).not.toBeNull();
   });
 
-  it("gravar outra finalidade passa e mantém a recusa", async () => {
+  it("record other purpose passes and maintains refusal", async () => {
     await patch({ consent: { profiling: { granted: true } } });
-    expect((gravado?.consent as Record<string, unknown>).marketing).toEqual(RECUSA.marketing);
+    expect((recorded?.consent as Record<string, unknown>).marketing).toEqual(REFUSAL.marketing);
   });
 
-  it("sem a recusa 'sem interesse', o PATCH de marketing segue como sempre", async () => {
-    estadoAtual.consent = { marketing: { granted: false, declined_at: "2026-11-01T00:00:00.000Z" } };
+  it("without the 'no interest' refusal, the marketing PATCH continues as usual", async () => {
+    stateCurrent.consent = { marketing: { granted: false, declined_at: "2026-11-01T00:00:00.000Z" } };
     await patch({ consent: { marketing: { granted: true } } });
-    expect((gravado?.consent as Record<string, unknown>).marketing).toEqual({ granted: true });
+    expect((recorded?.consent as Record<string, unknown>).marketing).toEqual({ granted: true });
   });
 });

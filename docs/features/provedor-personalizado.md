@@ -1,67 +1,67 @@
-# Provedor personalizado (compatível com OpenAI)
+# Custom provider (compatible with OpenAI)
 
-Quem roteia a própria IA — **OmniRouter**, **9Router**, **FreellmAPI**, um
-LiteLLM hospedado, um proxy corporativo — pode apontar o CRM para o seu
-endpoint sem abrir mão de nada: a opção **"Provedor personalizado
-(compatível com OpenAI)"** aparece em **IA › Credenciais**, ao lado de
-Anthropic, OpenAI, Google, OpenRouter, DeepSeek e Requesty.
+Who routes the AI itself — **OmniRouter**, **9Router**, **FreellmAPI**, a
+Hosted LiteLLM, an enterprise proxy — can point the CRM to your
+endpoint without giving up anything: the **"Custom Provider" option
+(compatible with OpenAI)"** appears in **IA › Credentials**, next to
+Anthropic, OpenAI, Google, OpenRouter, DeepSeek and Requesty.
 
-## O que preencher
+## What to fill in
 
-| Campo | O que é |
+| Field | What is |
 |---|---|
-| **Endereço (base URL)** | A raiz da API compatível com a OpenAI, por exemplo `https://seu-gateway.example/v1`. Em produção precisa começar com `https://`. |
-| **Chave** | A chave que aquele endpoint aceita. Guardada cifrada (AES-256-GCM), igual às dos outros provedores: na tela só aparecem os quatro últimos caracteres. |
+| **Address (URL base)** | The OpenAI compatible API root, for example `https://seu-gateway.example/v1`. In production it needs to start with `https://`. |
+| **Key** | The key that that endpoint accepts. Saved encrypted (AES-256-GCM), the same as other providers: only the last four characters appear on the screen. |
 
-O endereço mora **na própria credencial**, não em variável de ambiente nem no
-painel de provedores — cadastro, teste, validação e o turno do agente leem a
-mesma escolha, e duas telas mandando na mesma coisa é como nasce a
-configuração que mente.
+The address lives **in the credential itself**, not in an environment variable or in the
+provider panel — registration, testing, validation and agent shift read the
+same choice, and two screens commanding the same thing is how the
+configuration that lies.
 
-## O endereço precisa ser público
+## The address must be public
 
-O endereço é cadastrado por uma **empresa**, e quem chama é o **servidor**.
-Por isso ele passa pela mesma régua das outras saídas escolhidas por uma
-empresa (webhooks, endereço da visão): não pode apontar para a rede interna
-do servidor — `localhost`, `127.0.0.1`, IPs privados (`10.x`, `172.16–31.x`,
-`192.168.x`), `169.254.x` (metadados de nuvem) ou um nome que resolve para um
-desses, como os serviços do próprio compose. Em produção, só `https://`. E
-redirecionamento não é seguido: informe o endereço final.
+The address is registered by a **company**, and the caller is the **server**.
+Therefore, it passes through the same ruler as the other exits chosen by a
+company (webhooks, view address): cannot point to internal network
+server — `localhost`, `127.0.0.1`, IPs private (`10.x`, `172.16–31.x`,
+`192.168.x`), `169.254.x` (cloud metadata), or a name that resolves to a
+of these, such as the services of compose itself. In production, only `https://`. And
+redirection is not followed: enter the final address.
 
-A régua vale no teste antes de salvar, na validação em segundo plano e em
-**cada** chamada do agente, então um nome que passe a resolver para um IP
-interno depois de cadastrado é recusado na hora da chamada.
+The ruler is valid in the test before saving, in the background validation and in
+**each** agent call, then a name that resolves to an IP
+after registration is rejected at the time of the call.
 
-Um LiteLLM ou vLLM rodando na mesma máquina que o CRM, portanto, não entra
-por aqui: numa instalação com várias empresas, abrir a rede interna para o
-endereço de uma delas deixaria essa empresa ler os serviços internos da
-instalação.
+A LiteLLM or vLLM running on the same machine as the CRM therefore does not enter
+here: in an installation with several companies, open the internal network to the
+address of one of them would let that company read the company's internal services
+installation.
 
-## O teste antes de salvar
+## Test before saving
 
-Ao clicar em **Salvar e validar**, a tela primeiro chama
-`POST /api/v1/ai/credentials/test`, que faz `GET {base}/models` com timeout de
-10 segundos:
+When clicking on **Save and validate**, the screen first calls
+`POST /api/v1/ai/credentials/test`, which does `GET {base}/models` with a timeout of
+10 seconds:
 
-- **deu certo** → mostra a conexão confirmada e a quantidade de modelos que o
-  endpoint devolveu, e só então grava;
-- **deu errado** → nada é gravado, e a frase do erro aparece no campo, do lado
-  do endereço.
+- **it worked** → shows the confirmed connection and the number of models that the
+  endpoint returned, and only then writes;
+- **went wrong** → nothing is recorded, and the error phrase appears in the field, next to
+  of the address.
 
-Depois de gravar, a validação em segundo plano roda a MESMA chamada sobre a
-linha salva e atualiza o cartão — se a chave for trocada depois, é ela de novo
-que prova.
+After recording, background validation runs the SAME call over the
+line saved and updates the card — if the key is changed later, it's it again
+what a proof.
 
-O endpoint precisa responder `GET /models` autenticado. Se o seu gateway não
-tem essa rota, o teste dirá isso (`Este endereço não respondeu em /models`) —
-é o sinal de que a base URL aponta para um caminho que não existe.
+The endpoint needs to respond `GET /models` authenticated. If your gateway does not
+has this route, the test will say this (`Este endereço não respondeu em /models`) —
+is the sign that the base URL points to a path that does not exist.
 
-## Usando no agente
+## Using in the agent
 
-Escolha **Provedor personalizado** como empresa de IA na tela do assistente,
-selecione a credencial, digite o id do modelo (a lista vem do que o endpoint
-devolveu no teste) e publique. O ensaio e a mensagem de verdade vão para o
-mesmo endereço.
+Choose **Custom Provider** as the AI company on the wizard screen,
+select the credential, enter the template id (the list comes from what the endpoint
+returned in the test) and publish. The essay and the real message go to the
+same address.
 
-Os quatro provedores nativos não mudam nada: continua valendo para eles o que
-sempre valeu.
+The four native providers do not change anything: what is still valid for them is
+It was always worth it.

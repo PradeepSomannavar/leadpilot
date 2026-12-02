@@ -5,13 +5,11 @@ import type { SyncCursor } from "./sync-model";
 
 const endpoint = "https://www.googleapis.com/calendar/v3";
 const MEET_ENDPOINT = "https://meet.googleapis.com/v2/spaces";
-/** Injeção de transporte só por dependência no harness; não existe env/base URL público. */
 export type GoogleFetch = typeof fetch;
-/** O corpo JSON de uma resposta de erro — lido sem NUNCA lançar. */
-async function corpoDaRecusa(r: Response): Promise<unknown> {
+async function refusalBody(r: Response): Promise<unknown> {
   try {
-    const texto = (await r.text()).trim();
-    return texto ? JSON.parse(texto) : null;
+    const text = (await r.text()).trim();
+    return text ? JSON.parse(text) : null;
   } catch {
     return null;
   }
@@ -20,12 +18,7 @@ export class GoogleHttpError extends Error {
   constructor(
     readonly status: number,
     readonly retryAfter: number | null = null,
-    /** O corpo que o Google devolveu junto da recusa, quando ele veio em JSON. */
     readonly corpo: unknown = null,
-    /**
-     * De qual recurso veio a recusa. `get` e `DELETE` engolem o 404 do EVENTO e
-     * consultam o CALENDÁRIO;
-     */
     readonly alvo: "evento" | "calendario" = "evento",
   ) {
     super(
@@ -60,11 +53,11 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
       throw new GoogleHttpError(
         r.status,
         r.headers.has("retry-after") ? Number(r.headers.get("retry-after")) : null,
-        await corpoDaRecusa(r),
+        await refusalBody(r),
       );
     return r.status === 204 ? null : r.json();
   }
-  async function consultaOCalendario(calendar: string): Promise<void> {
+  async function queriesCalendar(calendar: string): Promise<void> {
     try {
       await request(`/calendars/${encodeURIComponent(calendar)}`);
     } catch (e) {
@@ -83,7 +76,7 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
         return parsed as EventoDoGoogle;
       } catch (e) {
         if (e instanceof GoogleHttpError && (e.status === 404 || e.status === 410)) {
-          await consultaOCalendario(calendar);
+          await queriesCalendar(calendar);
           return null;
         }
         throw e;
@@ -95,7 +88,6 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
       method: "POST" | "PATCH" | "DELETE",
       body: Record<string, unknown> | undefined,
       etag: string | null,
-      /** Quanta notificação o Google manda aos convidados (#4006). */
       sendUpdates: "all" | "none" = "all",
     ): Promise<EventoDoGoogle | null> {
       if (method !== "POST" && !etag) throw new Error("Write without a remote version refused.");
@@ -112,7 +104,7 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
         return parsed as EventoDoGoogle;
       } catch (e) {
         if (method === "DELETE" && e instanceof GoogleHttpError && [404, 410].includes(e.status)) {
-          await consultaOCalendario(calendar);
+          await queriesCalendar(calendar);
           return null;
         }
         throw e;
@@ -159,7 +151,6 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
       } while (page);
       return entries;
     },
-    /** Cria um espaço de reunião aberto pela API do Meet (#2063). */
     async criarEspacoAberto(): Promise<{ meetingUri: string }> {
       const r = await transport(MEET_ENDPOINT, {
         method: "POST",
@@ -175,7 +166,7 @@ export function googleTransport(accessToken: string, transport: GoogleFetch = fe
         throw new GoogleHttpError(
           r.status,
           r.headers.has("retry-after") ? Number(r.headers.get("retry-after")) : null,
-          await corpoDaRecusa(r),
+          await refusalBody(r),
         );
       const parsed = z
         .object({ meetingUri: z.string().optional(), config: z.object({ accessType: z.string() }).optional() })

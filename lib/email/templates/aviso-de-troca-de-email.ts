@@ -1,14 +1,9 @@
-/**
- * O aviso ao endereço ANTIGO de que o e-mail de login da conta foi trocado pelo
- * administrador da plataforma (`PATCH /api/v1/admin/tenants/[id]/members/[userId]/email`).
- */
 import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export interface AvisoDeTrocaDeEmailOpcoes {
   marca: MarcaDeSaida;
-  /** A data da troca, já formatada no fuso da organização. */
   data: string;
   idioma: Idioma;
 }
@@ -18,12 +13,14 @@ export function buildAvisoDeTrocaDeEmail(opts: AvisoDeTrocaDeEmailOpcoes): {
   html: string;
   text: string;
 } {
-  const t = (texto: string) => traduzir(texto, opts.idioma);
+  const t = (textLocal: string) => traduzir(textLocal, opts.idioma);
   const subject = t("Your account's login email was changed");
-  const quando = t("Your account's login email was changed by the platform administrator on {data}.")
+  const when = t("Your account's login email was changed by the platform administrator on {data}.")
     .replace("{data}", opts.data);
-  const oQueFazer = t("If you don't recognize the change, talk to your company's administrator.");
-  const deAgoraEmDiante = t("This address will no longer receive this account's access emails.");
+  const unrecognizedChangeAdvice = t(
+    "If you don't recognize the change, talk to your company's administrator."
+  );
+  const futureAccessNotice = t("This address will no longer receive this account's access emails.");
 
   const logo = opts.marca.logoUrl
     ? `<p style="margin:0 0 24px"><img src="${escapeHtml(opts.marca.logoUrl)}" alt="${escapeHtml(opts.marca.nome)}" height="40" style="height:40px;width:auto;max-width:200px;border:0;display:block"></p>`
@@ -37,14 +34,14 @@ export function buildAvisoDeTrocaDeEmail(opts: AvisoDeTrocaDeEmailOpcoes): {
     <h1 style="font-size:20px;line-height:1.3;margin:0 0 16px;color:${NEUTROS_DE_SAIDA.texto}">
       ${escapeHtml(subject)}
     </h1>
-    <p style="margin:0 0 16px;font-size:15px;line-height:1.5">${escapeHtml(quando)}</p>
-    <p style="margin:0 0 16px;font-size:15px;line-height:1.5"><strong>${escapeHtml(oQueFazer)}</strong></p>
-    <p style="margin:24px 0 0;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">${escapeHtml(deAgoraEmDiante)}</p>
+    <p style="margin:0 0 16px;font-size:15px;line-height:1.5">${escapeHtml(when)}</p>
+    <p style="margin:0 0 16px;font-size:15px;line-height:1.5"><strong>${escapeHtml(unrecognizedChangeAdvice)}</strong></p>
+    <p style="margin:24px 0 0;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">${escapeHtml(futureAccessNotice)}</p>
   </div>
 </body>
 </html>`;
 
-  const text = [quando, "", oQueFazer, "", deAgoraEmDiante].join("\n");
+  const text = [when, "", unrecognizedChangeAdvice, "", futureAccessNotice].join("\n");
   return { subject, html, text };
 }
 

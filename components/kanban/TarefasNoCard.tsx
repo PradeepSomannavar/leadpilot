@@ -5,36 +5,32 @@ import type { ResumoDasTarefas } from "@/lib/tarefas/tipos";
 import { ListChecks, Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-/**
- * O selo de tarefas do card: quantas estão em aberto e, se houver, quantas já
- * venceram — o que o card diz sem abrir o dossiê.
- */
-export function TarefasNoCard({ tarefas }: { tarefas?: ResumoDasTarefas }) {
+export function TarefasNoCard({ tarefas: tasks }: { tarefas?: ResumoDasTarefas }) {
   const t = useT();
-  if (!tarefas || tarefas.abertas === 0) return null;
+  if (!tasks || tasks.abertas === 0) return null;
 
-  const descricao =
-    `${tarefas.abertas} ${tarefas.abertas === 1 ? t("open task") : t("open tasks")}` +
-    (tarefas.atrasadas > 0
-      ? ` · ${tarefas.atrasadas} ${tarefas.atrasadas === 1 ? t("overdue") : t("overdue")}`
+  const description =
+    `${tasks.abertas} ${tasks.abertas === 1 ? t("open task") : t("open tasks")}` +
+    (tasks.atrasadas > 0
+      ? ` · ${tasks.atrasadas} ${tasks.atrasadas === 1 ? t("overdue") : t("overdue")}`
       : "");
 
   return (
     <span
       role="img"
-      aria-label={descricao}
-      title={descricao}
+      aria-label={description}
+      title={description}
       className={cn(
         "flex shrink-0 items-center gap-0.5 text-[11px] tabular-nums",
-        tarefas.atrasadas > 0 ? "font-semibold text-destructive" : "text-text-muted",
+        tasks.atrasadas > 0 ? "font-semibold text-destructive" : "text-text-muted",
       )}
     >
       <ListChecks size={12} aria-hidden />
-      {tarefas.abertas}
-      {tarefas.atrasadas > 0 ? (
+      {tasks.abertas}
+      {tasks.atrasadas > 0 ? (
         <>
           <Warning size={12} aria-hidden className="ml-1" />
-          {tarefas.atrasadas}
+          {tasks.atrasadas}
         </>
       ) : null}
     </span>

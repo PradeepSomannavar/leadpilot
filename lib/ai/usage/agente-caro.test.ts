@@ -8,9 +8,9 @@ import {
 } from "@/lib/ai/usage/agente-caro";
 
 describe("avaliarContextoCaro", () => {
-  it("sem medição não há aviso — e o resultado diz que não foi medido", () => {
-    const aviso = avaliarContextoCaro(null);
-    expect(aviso).toEqual({
+  it("without measurements, no warning and result states not measured", () => {
+    const warning = avaliarContextoCaro(null);
+    expect(warning).toEqual({
       medido: false,
       chamadas: 0,
       acima_do_limite: 0,
@@ -20,47 +20,47 @@ describe("avaliarContextoCaro", () => {
     });
   });
 
-  it("amostra pequena não avisa, mesmo com metade das chamadas acima do limite", () => {
-    const aviso = avaliarContextoCaro({ chamadas: MINIMO_DE_CHAMADAS_MEDIDAS - 1, acima_do_limite: 9 });
-    expect(aviso.medido).toBe(false);
-    expect(aviso.avisa).toBe(false);
-    expect(aviso.fatia).toBeCloseTo(9 / (MINIMO_DE_CHAMADAS_MEDIDAS - 1), 10);
+  it("a small sample does not warn even with half its calls above the limit", () => {
+    const warning = avaliarContextoCaro({ chamadas: MINIMO_DE_CHAMADAS_MEDIDAS - 1, acima_do_limite: 9 });
+    expect(warning.medido).toBe(false);
+    expect(warning.avisa).toBe(false);
+    expect(warning.fatia).toBeCloseTo(9 / (MINIMO_DE_CHAMADAS_MEDIDAS - 1), 10);
   });
 
-  it("fatia acima do limite, com amostra suficiente, avisa e traz o número medido", () => {
-    const aviso = avaliarContextoCaro({ chamadas: 100, acima_do_limite: 34 });
-    expect(aviso.medido).toBe(true);
-    expect(aviso.avisa).toBe(true);
-    expect(aviso.percentual).toBe(34);
-    expect(aviso.chamadas).toBe(100);
-    expect(aviso.acima_do_limite).toBe(34);
+  it("above-limit share with enough samples warns with the measured number", () => {
+    const warning = avaliarContextoCaro({ chamadas: 100, acima_do_limite: 34 });
+    expect(warning.medido).toBe(true);
+    expect(warning.avisa).toBe(true);
+    expect(warning.percentual).toBe(34);
+    expect(warning.chamadas).toBe(100);
+    expect(warning.acima_do_limite).toBe(34);
   });
 
-  it("exatamente no limite não avisa — o corte é \"acima de\"", () => {
-    const chamadas = 100;
-    const acima = Math.round(chamadas * FATIA_DE_CHAMADAS_QUE_AVISA);
-    const aviso = avaliarContextoCaro({ chamadas, acima_do_limite: acima });
-    expect(aviso.fatia).toBe(FATIA_DE_CHAMADAS_QUE_AVISA);
-    expect(aviso.avisa).toBe(false);
+  it("exactly at the limit does not warn: the threshold is above", () => {
+    const calls = 100;
+    const above = Math.round(calls * FATIA_DE_CHAMADAS_QUE_AVISA);
+    const warning = avaliarContextoCaro({ chamadas: calls, acima_do_limite: above });
+    expect(warning.fatia).toBe(FATIA_DE_CHAMADAS_QUE_AVISA);
+    expect(warning.avisa).toBe(false);
   });
 
-  it("agente sem turno no período não avisa nem divide por zero", () => {
-    const aviso = avaliarContextoCaro({ chamadas: 0, acima_do_limite: 0 });
-    expect(aviso.fatia).toBe(0);
-    expect(aviso.avisa).toBe(false);
+  it("an agent without turns in the period neither warns nor divides by zero", () => {
+    const warning = avaliarContextoCaro({ chamadas: 0, acima_do_limite: 0 });
+    expect(warning.fatia).toBe(0);
+    expect(warning.avisa).toBe(false);
   });
 
-  it("contagem de cima nunca passa a de baixo (dado truncado não inventa fatia > 100%)", () => {
-    const aviso = avaliarContextoCaro({ chamadas: 30, acima_do_limite: 45 });
-    expect(aviso.acima_do_limite).toBe(30);
-    expect(aviso.fatia).toBe(1);
+  it("upper count never exceeds lower count: truncated data cannot invent >100% share", () => {
+    const warning = avaliarContextoCaro({ chamadas: 30, acima_do_limite: 45 });
+    expect(warning.acima_do_limite).toBe(30);
+    expect(warning.fatia).toBe(1);
   });
 });
 
-describe("os propósitos que contam como turno", () => {
-  it("são os mesmos dois de `fn_uso_de_ia`", () => {
-    // A migration 9097 conta o follow-up como turno; um aviso que só olhasse
-    // `agent_turn` mediria um denominador diferente do cartão de turnos.
+describe("purposes counted as turns", () => {
+  it("the same two as fn_uso_de_ia", () => {
+
+
     expect([...PROPOSITOS_DE_TURNO]).toEqual(["agent_turn", "followup_turn"]);
   });
 });

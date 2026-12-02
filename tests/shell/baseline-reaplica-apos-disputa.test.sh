@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
-# Prova de `reaplicar_baseline` (hostgator-setup-kit/_common.sh), com `docker`
-# substituído por um dublê que devolve a saída do psql passada a passada.
+# Proof of `reaplicar_baseline` (hostgator-setup-kit/_common.sh), with
+# `docker` replaced by a double that returns psql output step by step.
 #
 #   bash tests/shell/baseline-reaplica-apos-disputa.test.sh
 #
-# O defeito, medido numa VPS real na v1.27.3: o update.sh re-aplicou o baseline
-# com o app atendendo, dois comandos perderam um `deadlock detected`, e um deles
-# era o `create policy` logo depois do `drop policy` da mesma policy. O psql
-# seguiu (é o contrato sem ON_ERROR_STOP), o script avisou e seguiu também, e
-# `ai_knowledge_sources` ficou sem a policy de leitura até alguém refazer o
-# bloco à mão.
+# The defect, measured on a real VPS in v1.27.3: update.sh re-applied the
+# baseline with the app responding, two commands lost a `deadlock
+# detected`, and one of them was `create policy` right after `drop policy`
+# of the same policy. psql followed (it's the contract without
+# ON_ERROR_STOP), the script warned and followed too, and `ai_knowledge_sources`
+# was left without the reading policy until someone reworked the block by hand.
 #
-# O que está sob prova:
-#   1. erro de disputa numa passada → o arquivo é aplicado DE NOVO, e o veredito
-#      é o da última passada (a que fica no banco);
-#   2. disputa que não passa → desiste no teto e devolve o erro, sem "✓";
-#   3. erro que não é de disputa (permissão, dado) → uma passada só: repetir
-#      daria o mesmo erro, mais tarde;
-#   4. o psql que não chega ao fim do arquivo NUNCA é lido como sucesso, mesmo
-#      quando a mensagem de conexão perdida não traz a palavra ERROR;
-#   5. o ruído benigno de sempre não dispara passada nenhuma;
-#   6. uma lista de erros maior que o buffer do pipe não cega a função (pipefail);
-#   7. conexão que nem chega a abrir também é refeita, e o veredito cita a causa,
-#      não a linha de dica do psql;
-#   8. nome de host que não existe NÃO é refeito (é configuração), e a falha
-#      temporária de DNS é;
-#   9. a listagem de uma nova passada põe a linha de disputa primeiro, mesmo atrás
-#      de muitas outras, e diz quantas ficaram de fora.
+# What is under test:
+#   1. dispute error in one pass → the file is applied AGAIN, and the verdict
+#      is the one from the last pass (the one that remains on the database);
+#   2. dispute that does not pass → gives up at the ceiling and returns the error, without "✓";
+#   3. error that is not disputed (permission, data) → one pass: repeat
+#      would give the same error later;
+#   4. psql that does not reach the end of the file is NEVER read as success, even
+#      when the connection lost message does not contain the word ERROR;
+#   5. the usual benign noise does not trigger a single step;
+#   6. an error list larger than the pipe buffer does not blind the function (pipefail);
+#   7. connection that doesn't even open is also redone, and the verdict cites the cause,
+#      not the psql hint line;
+#   8. hostname that does not exist is NOT reset (it is configuration), and the failure
+#      temporary DNS is;
+#   9. listing a new pass puts the dispute line first, even behind
+#      of many others, and says how many were left out.
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -34,14 +34,14 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 FAILS=0
-check() {  # check <descrição> <comando de verificação...>
+check() {  # check <description> <check command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 
-# ── Dublê de `docker` ────────────────────────────────────────────────────────
-# Cada chamada que aplica o baseline consome a próxima passada do roteiro:
-# `$ROTEIRO/passada.N` é o que o psql imprime, `$ROTEIRO/saida.N` o código com
-# que ele sai (0 quando o arquivo não existe). Passada sem roteiro sai limpa.
+# ── `docker`'s test double ──────────────────────────── ────────────────────────────
+# Each call that applies the baseline consumes the next pass of the script:
+# `$ROTEIRO/passada.N` is what psql prints, `$ROTEIRO/saida.N` is the code with which
+# it exits (0 when the file does not exist). Passing without a script comes out clean.
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/docker" <<'STUB'
 #!/usr/bin/env bash
@@ -59,14 +59,14 @@ chmod +x "$WORK/bin/docker"
 
 printf 'select 1;\n' > "$WORK/baseline.sql"
 
-# Saídas de psql copiadas da forma real (update-1.27.3.log da VPS, 2026-09-15).
+# Psql outputs copied in real form (update-1.27.3.log from VPS, 2026-09-15).
 BENIGNO='psql:/b.sql:1918: ERROR:  multiple primary keys for table "ai_agent_runs" are not allowed
 psql:/b.sql:2554: ERROR:  relation "ai_invocations_org_created_idx" already exists'
 DEADLOCK='psql:/b.sql:16766: ERROR:  deadlock detected
 DETAIL:  Process 4121 waits for AccessExclusiveLock on relation 29187 of database 5; blocked by process 3987.
 HINT:  See server log for query details.'
 
-# roteiro <passada> <saída do psql> [código de saída]
+# roteiro <pass> <psql output> [exit code]
 roteiro() {
   printf '%s\n' "$2" > "$ROTEIRO/passada.$1"
   [ $# -ge 3 ] && printf '%s' "$3" > "$ROTEIRO/saida.$1"
@@ -79,8 +79,8 @@ novo_caso() {
   : > "$WORK/docker.log"
 }
 
-# Roda a função num bash filho, com o `set -euo pipefail` que o _common.sh liga
-# nos scripts de verdade, e guarda o que a prova lê: código, veredito, tela, log.
+# Run the function in a bash child, with `set -euo pipefail` that _common.sh
+# calls in real scripts, and saves what the test reads: code, verdict, screen, log.
 rodar() {
   bash -c '
     export PATH="$1/bin:$PATH" DOCKER_LOG="$1/docker.log" ROTEIRO="$2"
@@ -105,14 +105,14 @@ passadas()    { grep -c -- '-f /b.sql' "$WORK/docker.log"; }
 inesperado()  { cat "$WORK/inesperado"; }
 e_igual()     { [ "$1" = "$2" ]; }
 declaradas()  { cat "$WORK/passadas-declaradas"; }
-# Here-string, não `printf | grep -q`: o caso 6 passa listas maiores que o buffer
-# do pipe, e sob pipefail o próprio instrumento cegaria.
+# Here-string, not `printf | grep -q`: the 6 case passes lists larger
+# than the pipe buffer, and under pipefail the instrument itself would blind.
 contem()      { grep -qiE -- "$2" <<<"$1"; }
 nao_contem()  { ! grep -qiE -- "$2" <<<"$1"; }
 
 echo "── 0. O dublê é o que a prova pensa que é"
-# Controle positivo: sem ele, uma função que nunca chama o docker daria
-# "uma passada só" por zero passadas, e os casos 3 e 5 ficariam verdes medindo nada.
+# Positive control: without it, a function that never calls docker would give "uma
+# passada só" for zero passes, and the 3 and 5 cases would be green measuring nothing.
 novo_caso controle
 roteiro 1 "$DEADLOCK"
 PATH="$WORK/bin:$PATH" DOCKER_LOG="$WORK/docker.log" ROTEIRO="$ROTEIRO" \
@@ -156,7 +156,7 @@ check "o veredito traz o erro de permissão" contem "$(inesperado)" "permission 
 
 echo "── 4. psql que não chega ao fim do arquivo nunca é sucesso"
 novo_caso conexao-cai
-# Sem a palavra ERROR de propósito: é o que isola a leitura do código de saída.
+# Without the word ERROR on purpose: it is what isolates the reading of the exit code.
 roteiro 1 'psql:/b.sql:9000: server closed the connection unexpectedly
 	This probably means the server terminated abnormally
 	before or while processing the request.
@@ -167,8 +167,8 @@ check "conexão que cai no meio vira nova passada" e_igual "$(passadas)" 2
 check "  e, limpa a 2ª, devolve sucesso" e_igual "$(rc)" 0
 
 novo_caso conexao-cai-sempre
-# O par que faltava: sem ele, o "devolve sucesso" acima ficava verde também numa
-# função que nem lê o código de saída (ela devolveria 0 já na 1ª passada).
+# The missing pair: without it, the "devolve sucesso" above would also turn green in
+# a function that doesn't even read the exit code (it would return 0 on the 1st pass).
 for n in 1 2 3; do
   roteiro "$n" 'psql:/b.sql:9000: server closed the connection unexpectedly
 psql:/b.sql:9000: connection to server was lost' 2
@@ -196,9 +196,9 @@ check "veredito vazio" e_igual "$(inesperado)" ""
 check "a tela não fala em aplicar de novo" nao_contem "$(cat "$WORK/tela")" "applying again"
 
 echo "── 6. Lista de erros maior que o buffer do pipe (pipefail) não cega a função"
-# Uma role sem dono gera milhares de "must be owner". Com `printf | grep -q`, o
-# grep achava o deadlock na 1ª linha e saía; o printf levava SIGPIPE e, sob
-# pipefail, o pipeline virava falha — a disputa deixava de ser reconhecida.
+# An ownerless role generates thousands of "must be owner". With `printf | grep -q`, the
+# grep found the deadlock on the 1st line and exited; printf took SIGPIPE and, under
+# pipefail, the pipeline became a failure — the dispute was no longer recognized.
 novo_caso lista-grande
 GRANDE="$(printf '%s\n' "$DEADLOCK"; for i in $(seq 1 4000); do printf 'psql:/b.sql:%s: ERROR:  must be owner of table tabela_%s\n' "$i" "$i"; done)"
 roteiro 1 "$GRANDE"
@@ -210,7 +210,7 @@ check "  e a 2ª passada limpa devolve sucesso" e_igual "$(rc)" 0
 
 echo "── 7. Conexão que nem abre: nova passada, e o veredito cita a causa"
 novo_caso conexao-recusada
-# Saída real do psql 17 com o servidor parado (medida em 2026-09-16).
+# Actual psql output 17 with the server stopped (measured in 2026-09-16).
 RECUSADA='psql: error: connection to server at "db.exemplo" (192.168.65.254), port 5432 failed: Connection refused
 	Is the server running on that host and accepting TCP/IP connections?
 connection to server at "db.exemplo" (fdc4:f303:9324::254), port 5432 failed: Network unreachable
@@ -229,8 +229,8 @@ check "  o veredito cita a causa (Network unreachable)" contem "$(inesperado)" "
 check "  e não a linha de dica do psql" nao_contem "$(inesperado)" "Is the server running"
 
 novo_caso conexao-recusada-ipv4
-# Só IPv4, sem a tentativa IPv6 "Network unreachable" — que casa outro termo da
-# regra e escondia a remoção de "Connection refused".
+# Just IPv4, without the attempt IPv6 "Network unreachable" — which
+# matches another term of the rule and hides the removal of "Connection refused".
 roteiro 1 'psql: error: connection to server at "db.exemplo" (10.0.0.5), port 5432 failed: Connection refused
 	Is the server running on that host and accepting TCP/IP connections?' 2
 roteiro 2 ""
@@ -245,9 +245,9 @@ rodar
 check "host que não existe não é refeito (1 passada)" e_igual "$(passadas)" 1
 check "  e devolve falha" e_igual "$(rc)" 1
 
-# Quem isola o termo novo da regra é o caso de cima (host inexistente): a frase do
-# psql traz "could not translate host name" nas DUAS falhas, então o caso abaixo
-# sozinho ficaria verde com qualquer um dos dois termos na regra. Os dois formam o par.
+# The case above (nonexistent host) isolates the new pattern in the rule:
+# psql reports "could not translate host name" in BOTH failures, so the case below
+# alone would pass with either pattern. Together they form a pair.
 novo_caso dns-temporario
 roteiro 1 'psql: error: could not translate host name "db.exemplo" to address: Temporary failure in name resolution' 2
 roteiro 2 ""
@@ -265,10 +265,10 @@ check "a linha do deadlock aparece na tela mesmo sendo a 16ª" grep -q "psql:/b.
 check "  e a listagem diz quantas ficaram de fora" grep -q "(e mais 6 linhas)" "$WORK/tela"
 
 echo "── 10. A rodada do banco: o kit só registra o que FECHOU (é o que a frase da tela afirma)"
-# O que o `agent.sh` manda para a rota sai daqui, e a tela transforma isto numa
-# frase que diz "…até a atualização do banco fechar". Rodada que não fechou não
-# pode registrar nada: antes deste conserto, o esgotamento gravava os MESMOS três
-# números do sucesso, e o erro fatal gravava um `0 0 1` literal (não medido).
+# What `agent.sh` sends to the route comes out of here, and the screen turns it
+# into a sentence that says "…até a atualização do banco fechar". Round that did
+# not close cannot record anything: before this fix, exhaustion recorded the SAME
+# three numbers as success, and fatal error recorded a literal (unmeasured) `0 0 1`.
 novo_caso rodada-fechou
 roteiro 1 "$BENIGNO"
 rodar
@@ -285,8 +285,8 @@ check "com disputa: diz que houve e em qual passada fechou" e_igual "$(cat "$WOR
 novo_caso rodada-esgotou
 roteiro 1 "$DEADLOCK"; roteiro 2 "$DEADLOCK"; roteiro 3 "$DEADLOCK"
 rodar
-# `passadas` é o controle positivo: o caso só vale se a rodada REALMENTE aconteceu
-# (3 passadas) e, mesmo assim, nada foi registrado.
+# `passadas` is the positive control: the case is only valid if the
+# round REALLY happened (past 3) and, even then, nothing was recorded.
 check "esgotou depois de 3 passadas sem fechar o banco" e_igual "$(passadas)" 3
 check "  e não registra nada: a frase da tela afirma fechamento" e_igual "$(cat "$WORK/rodada.txt" 2>/dev/null)" ""
 check "  nada a mandar à rota também" e_igual "$(cat "$WORK/rodada-json")" ""

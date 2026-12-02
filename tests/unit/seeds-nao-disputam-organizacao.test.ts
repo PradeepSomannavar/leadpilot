@@ -3,37 +3,37 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = path.resolve(__dirname, "../..");
-const SCRIPTS = path.join(RAIZ, "scripts");
+const ROOT = path.resolve(__dirname, "../..");
+const SCRIPTS = path.join(ROOT, "scripts");
 
-function slugsQueOArquivoCria(src: string): string[] {
+function slugsThatFileCreates(src: string): string[] {
   const constantes = new Map<string, string>();
   for (const m of src.matchAll(/const\s+([A-Za-z_$][\w$]*)\s*(?::\s*string\s*)?=\s*"([^"]+)"/g)) {
     constantes.set(m[1]!, m[2]!);
   }
 
   const achados: string[] = [];
-  for (const bloco of src.matchAll(
+  for (const block of src.matchAll(
     /\.from\("organizations"\)\s*\n?\s*\.insert\(\s*\{([\s\S]*?)\}\s*(?:as never\s*)?\)/g,
   )) {
-    const corpo = bloco[1]!;
-    const slug = /(?:^|[\s{,])slug:\s*("([^"]+)"|[A-Za-z_$][\w$]*)/m.exec(corpo);
+    const body = block[1]!;
+    const slug = /(?:^|[\s{,])slug:\s*("([^"]+)"|[A-Za-z_$][\w$]*)/m.exec(body);
     if (!slug) continue;
     const bruto = slug[1]!;
-    const valor = slug[2] ?? constantes.get(bruto);
-    if (valor) achados.push(valor);
+    const value = slug[2] ?? constantes.get(bruto);
+    if (value) achados.push(value);
   }
   return achados;
 }
 
-describe("os seeds não disputam a mesma organização", () => {
-  const arquivos = fs
+describe("seeds do not compete for the same organization", () => {
+  const files = fs
     .readdirSync(SCRIPTS)
     .filter((f) => f.startsWith("seed") && f.endsWith(".ts"))
     .map((f) => ({ nome: f, src: fs.readFileSync(path.join(SCRIPTS, f), "utf8") }));
 
-  it("a varredura enxerga os inserts que existem — controle positivo", () => {
-    const total = arquivos.flatMap((a) => slugsQueOArquivoCria(a.src));
+  it("the scan sees the inserts that exist — positive control", () => {
+    const total = files.flatMap((a) => slugsThatFileCreates(a.src));
     expect(
       total.length,
       "a varredura não encontrou NENHUM insert em `organizations` — a regex " +
@@ -41,15 +41,15 @@ describe("os seeds não disputam a mesma organização", () => {
     ).toBeGreaterThanOrEqual(3);
   });
 
-  it("nenhum slug de organização é criado por dois seeds", () => {
-    const donos = new Map<string, string[]>();
-    for (const a of arquivos) {
-      for (const slug of slugsQueOArquivoCria(a.src)) {
-        donos.set(slug, [...(donos.get(slug) ?? []), a.nome]);
+  it("no organization slug is created by two seeds", () => {
+    const owners = new Map<string, string[]>();
+    for (const a of files) {
+      for (const slug of slugsThatFileCreates(a.src)) {
+        owners.set(slug, [...(owners.get(slug) ?? []), a.nome]);
       }
     }
 
-    const disputados = [...donos.entries()]
+    const disputados = [...owners.entries()]
       .filter(([, arqs]) => new Set(arqs).size > 1)
       .map(([slug, arqs]) => `${slug} ← ${[...new Set(arqs)].join(" + ")}`);
 

@@ -3,8 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// O emoji-mart real é pesado para o jsdom: o picker vira um stub (nunca é
-// aberto aqui — a dica nasce do hover/foco, não do clique).
+
+
 vi.mock("@emoji-mart/react", () => ({ default: () => <div>picker-fake</div> }));
 vi.mock("@emoji-mart/data", () => ({ default: {} }));
 
@@ -20,7 +20,7 @@ import { EmojiButton } from "@/components/inbox/composer/EmojiButton";
 import { Button } from "@/components/ui/button";
 import { Composer } from "@/components/inbox/Composer";
 
-// O Composer usa os hooks de envio/anexo; a linha de ações não depende deles.
+
 vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
@@ -36,7 +36,7 @@ const wrap = (ui: React.ReactNode) => (
   <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>
 );
 
-function darLayout(el: Element, r: { top: number; left: number; width: number; height: number }) {
+function applyLayout(el: Element, r: { top: number; left: number; width: number; height: number }) {
   vi.spyOn(el as HTMLElement, "getBoundingClientRect").mockReturnValue({
     x: r.left,
     y: r.top,
@@ -54,13 +54,13 @@ beforeEach(() => {
   postMock.mockReset();
 });
 
-/** Os três ícones: como montar e qual é o rótulo/dica DAQUELE ícone. */
+
 const ICONES = [
   {
     nome: "anexos",
     rotulo: /Attach/i,
     dica: "Attach",
-    // A dica de outro ícone não pode vazar para este.
+
     alheia: "Suggest reply",
     montar: () => <AttachMenu onPick={vi.fn()} />,
   },
@@ -80,45 +80,45 @@ const ICONES = [
   },
 ] as const;
 
-describe.each(ICONES)("dica do ícone de $nome (#3268)", ({ rotulo, dica, alheia, montar }) => {
-  it("passar o mouse mostra a dica e sair do ícone a esconde", async () => {
+describe.each(ICONES)("$name icon hint (#3268)", ({ rotulo: label, dica: hint, alheia, montar: build }) => {
+  it("Hovering the mouse shows the tip and leaving the icon hides it", async () => {
     const user = userEvent.setup();
-    render(wrap(montar()));
-    // Sem ponteiro não há balão: a dica nasce do hover, não do render.
+    render(wrap(build()));
+
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
-    const botao = screen.getByRole("button", { name: rotulo });
-    darLayout(botao, { top: 100, left: 100, width: 44, height: 44 });
-    await user.hover(botao);
+    const button = screen.getByRole("button", { name: label });
+    applyLayout(button, { top: 100, left: 100, width: 44, height: 44 });
+    await user.hover(button);
 
-    const balao = await screen.findByRole("tooltip", {}, { timeout: 2000 });
-    expect(balao).toHaveTextContent(dica);
-    expect(balao).not.toHaveTextContent(alheia);
-    darLayout(balao, { top: 50, left: 90, width: 64, height: 40 });
+    const bubble = await screen.findByRole("tooltip", {}, { timeout: 2000 });
+    expect(bubble).toHaveTextContent(hint);
+    expect(bubble).not.toHaveTextContent(alheia);
+    applyLayout(bubble, { top: 50, left: 90, width: 64, height: 40 });
 
     await user.pointer({ target: document.body, coords: { clientX: 600, clientY: 600 } });
     await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
   });
 
-  it("o foco por TECLADO revela a dica, e perdê-lo a esconde", async () => {
+  it("Focus by KEYBOARD reveals the hint, and losing it hides it", async () => {
     const user = userEvent.setup();
-    render(wrap(montar()));
+    render(wrap(build()));
 
-    // Tab, não `.focus()`: é o caminho de quem não tem mouse.
+
     await user.tab();
-    const botao = screen.getByRole("button", { name: rotulo });
-    expect(botao).toHaveFocus();
+    const button = screen.getByRole("button", { name: label });
+    expect(button).toHaveFocus();
 
-    const balao = await screen.findByRole("tooltip", {}, { timeout: 2000 });
-    expect(balao).toHaveTextContent(dica);
+    const bubble = await screen.findByRole("tooltip", {}, { timeout: 2000 });
+    expect(bubble).toHaveTextContent(hint);
 
-    await user.tab(); // o foco sai do ícone
+    await user.tab();
     await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
   });
 });
 
-describe("a dica não muda a linha de ações do compositor", () => {
-  it("os três gatilhos seguem filhos DIRETOS da linha, com a classe de antes", () => {
+describe("the tip does not change the composer's course of action", () => {
+  it("the three triggers follow DIRECT children of the line, with the class from before", () => {
     const qc = new QueryClient();
     render(
       <QueryClientProvider client={qc}>
@@ -126,21 +126,21 @@ describe("a dica não muda a linha de ações do compositor", () => {
       </QueryClientProvider>,
     );
 
-    const anexos = screen.getByRole("button", { name: /Attach/i });
-    const linha = anexos.parentElement;
-    // A fileira é a mesma (`flex items-end gap-2`) e nada foi inserido entre ela
-    // e os botões: Provider/Tooltip/Trigger do Radix não criam nó no DOM.
-    expect(linha?.className).toContain("items-end");
-    expect(screen.getByRole("button", { name: /emoji/i }).parentElement).toBe(linha);
-    expect(screen.getByRole("button", { name: /Suggest reply/i }).parentElement).toBe(linha);
+    const attachments = screen.getByRole("button", { name: /Attach/i });
+    const row = attachments.parentElement;
 
-    // O balão fechado não ocupa lugar nenhum na fileira.
+
+    expect(row?.className).toContain("items-end");
+    expect(screen.getByRole("button", { name: /emoji/i }).parentElement).toBe(row);
+    expect(screen.getByRole("button", { name: /Suggest reply/i }).parentElement).toBe(row);
+
+
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
-  it("o botão do 'Sugerir resposta' mantém exatamente a classe de um Button size=\"icon\" sem dica", () => {
+  it("the 'Suggest answer' button maintains exactly the class of a Button size=\"icon\" without a hint", () => {
     render(wrap(<DraftReplyButton conversationId="conv-1" onDraft={vi.fn()} />));
-    const comDica = screen.getByRole("button", { name: /Suggest reply/i });
+    const withHint = screen.getByRole("button", { name: /Suggest reply/i });
 
     const { unmount } = render(
       <Button
@@ -151,8 +151,8 @@ describe("a dica não muda a linha de ações do compositor", () => {
         aria-label="referência"
       />,
     );
-    const semDica = screen.getByRole("button", { name: "referência" });
-    expect(comDica.className).toBe(semDica.className);
+    const withoutHint = screen.getByRole("button", { name: "referência" });
+    expect(withHint.className).toBe(withoutHint.className);
     unmount();
   });
 });

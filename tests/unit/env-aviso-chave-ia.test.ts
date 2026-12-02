@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const PREFIXO = "[env] No AI key";
+const PREFIX = "[env] No AI key";
 
-function ambienteMinimo(): void {
+function environmentMinimum(): void {
   vi.stubEnv("NODE_ENV", "test");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://teste.supabase.co");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-teste");
@@ -12,23 +12,23 @@ function ambienteMinimo(): void {
   vi.stubEnv("ANTHROPIC_API_KEY", "");
   vi.stubEnv("OPENROUTER_API_KEY", "");
   vi.stubEnv("OPENAI_API_KEY", "");
-  // Evita ruído de outro aviso de boot sem relação com esta issue.
+
   vi.stubEnv("IMPERSONATE_COOKIE_SECRET", "x".repeat(32));
 }
 
-async function avisosDoBoot(): Promise<string[]> {
-  const avisos: string[] = [];
+async function noticesBoot(): Promise<string[]> {
+  const notices: string[] = [];
   vi.spyOn(console, "warn").mockImplementation((...args) => {
-    avisos.push(args.join(" "));
+    notices.push(args.join(" "));
   });
 
   await import("@/lib/env");
-  return avisos;
+  return notices;
 }
 
 beforeEach(() => {
   vi.resetModules();
-  ambienteMinimo();
+  environmentMinimum();
 });
 
 afterEach(() => {
@@ -36,31 +36,31 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("aviso de chave de IA no boot", () => {
-  it("sem chave no ambiente, diz apenas o que o boot sabe", async () => {
-    const avisos = await avisosDoBoot();
-    const aviso = avisos.find((texto) => texto.startsWith(PREFIXO));
+describe("AI key warning on boot", () => {
+  it("no key in the environment, it only says what boot knows", async () => {
+    const notices = await noticesBoot();
+    const notice = notices.find((text) => text.startsWith(PREFIX));
 
-    expect(aviso).toBeDefined();
-    expect(aviso).toContain("in the environment");
-    expect(aviso).toContain("AI › Credentials");
-    expect(aviso).not.toContain("o agente vai pular toda resposta");
-    expect(aviso).not.toContain("ai_gateway_key_missing");
+    expect(notice).toBeDefined();
+    expect(notice).toContain("in the environment");
+    expect(notice).toContain("AI › Credentials");
+    expect(notice).not.toContain("o agente vai pular toda resposta");
+    expect(notice).not.toContain("ai_gateway_key_missing");
   });
 
-  it("com chave no ambiente, não emite o aviso de ausência", async () => {
+  it("with a key in the room, it does not issue an absence notice", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "openrouter-teste");
 
-    const avisos = await avisosDoBoot();
+    const notices = await noticesBoot();
 
-    expect(avisos.some((texto) => texto.startsWith(PREFIXO))).toBe(false);
+    expect(notices.some((text) => text.startsWith(PREFIX))).toBe(false);
   });
 
-  it("com só OPENAI_API_KEY no ambiente, também não emite", async () => {
+  it("with only OPENAI_API_KEY in the environment, it also does not issue", async () => {
     vi.stubEnv("OPENAI_API_KEY", "openai-teste");
 
-    const avisos = await avisosDoBoot();
+    const notices = await noticesBoot();
 
-    expect(avisos.some((texto) => texto.startsWith(PREFIXO))).toBe(false);
+    expect(notices.some((text) => text.startsWith(PREFIX))).toBe(false);
   });
 });

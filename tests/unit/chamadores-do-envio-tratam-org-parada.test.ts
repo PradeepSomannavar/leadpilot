@@ -4,17 +4,17 @@ import { describe, expect, it } from "vitest";
 
 import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
-const TRATA = "trata";
+const HANDLES = "trata";
 
-const CHAMADORES: Record<string, string> = {
-  "app/api/v1/cron/agenda-reminder/route.ts": TRATA, // tests/unit/lembrete-pula-org-parada.test.ts
-  "app/api/v1/cron/task-reminder/route.ts": TRATA, // app/api/v1/cron/task-reminder/route.test.ts (OrgNaoOperanteError no catch do WhatsApp)
+const CALLERS: Record<string, string> = {
+  "app/api/v1/cron/agenda-reminder/route.ts": HANDLES, // tests/unit/lembrete-pula-org-parada.test.ts
+  "app/api/v1/cron/task-reminder/route.ts": HANDLES, // app/api/v1/cron/task-reminder/route.test.ts (OrgNaoOperanteError in the WhatsApp catch)
   "lib/agenda/encaixe-supabase.ts":
     "configDaEspera já nega a org parada antes de oferecer; se a suspensão chegar no meio, o aviso devolve false e a vaga é solta, sem nada gravado como enviado",
-  "lib/campanhas/rodada.ts": TRATA, // registrarExcecaoDoEnvio, tests/unit/suspensao-nao-dispara-campanha.test.ts
-  "lib/prospecting/worker.ts": TRATA, // tests/unit/prospecting-worker.test.ts
-  "lib/followup/enviar-texto-fixo.ts": TRATA, // lib/followup/enviar-texto-fixo.test.ts
-  "lib/agendamento-mensagem/envio.ts": TRATA, // catch de OrgNaoOperanteError vira desfecho org_parada: nada gravado, a ocorrência espera
+  "lib/campanhas/rodada.ts": HANDLES,
+  "lib/prospecting/worker.ts": HANDLES, // tests/unit/prospecting-worker.test.ts
+  "lib/followup/enviar-texto-fixo.ts": HANDLES, // lib/followup/enviar-texto-fixo.test.ts
+  "lib/agendamento-mensagem/envio.ts": HANDLES,
   "lib/agent-engine/edge/crm/send-message.ts":
     "propaga o 403 como ApiError; sendWithLedger relança a suspensão e o agent-worker encerra o job terminal",
   "app/api/v1/messages/route.ts": "rota de API: o ApiError 403 org_suspended vira a resposta JSON de quem chamou",
@@ -31,39 +31,39 @@ const CHAMADORES: Record<string, string> = {
   "lib/campanhas/acoes.ts": "ação disparada da tela: o erro sobe para quem clicou, sem estado gravado",
   "lib/mcp/tools/messages.ts": "ferramenta MCP: o erro sobe ao cliente; o token da org parada já é recusado antes",
   "lib/mcp/tools/start-conversation.ts": "ferramenta MCP: o erro sobe ao cliente; o token da org parada já é recusado antes",
-  "lib/atendimento/satisfacao.ts": TRATA, // tests/unit/pesquisa-de-satisfacao-no-encerramento.test.ts (OrgNaoOperanteError => pedida:false, pedido fechado sem nota, encerramento intacto)
+  "lib/atendimento/satisfacao.ts": HANDLES, // tests/unit/pesquisa-de-satisfacao-no-encerramento.test.ts (OrgNaoOperanteError => pedida:false, request closed without a score, closing intact)
   "lib/inbox/encaminhar-mensagem.ts":
     "propaga o 403 org_suspended ao chamador da rota `forward`; nada é gravado — a linha do destino só nasce se o envio aceitar",
   "lib/ouvidoria/whatsapp.ts":
     "envio best-effort do fluxo: o 403 org_suspended (e qualquer falha de envio) vira log e o fluxo segue — sem fila, sem retentativa e sem desfecho gravado; a manifestação só nasce na confirmação",
 };
 
-const PORTA = "app/api/v1/messages/_handler.ts";
-const FONTES = arquivosDeCodigo(["app", "lib", "workers"]).map((abs) => ({
+const PORT = "app/api/v1/messages/_handler.ts";
+const SOURCES = arquivosDeCodigo(["app", "lib", "workers"]).map((abs) => ({
   arquivo: caminhoRelativo(abs),
   fonte: readFileSync(abs, "utf8"),
 }));
-const QUEM_CHAMA = FONTES.filter(({ arquivo, fonte }) => arquivo !== PORTA && /\bsendMessageHandler\(/.test(fonte))
-  .map(({ arquivo }) => arquivo)
+const WHO_CALLS = SOURCES.filter(({ arquivo: file, fonte: source }) => file !== PORT && /\bsendMessageHandler\(/.test(source))
+  .map(({ arquivo: file }) => file)
   .sort();
 
-describe("chamadores de sendMessageHandler × organização parada", () => {
-  it("o instrumento enxerga os chamadores (controle positivo)", () => {
-    expect(QUEM_CHAMA).toContain("lib/campanhas/rodada.ts");
-    expect(QUEM_CHAMA.length).toBeGreaterThanOrEqual(10);
+describe("callers of sendMessageHandler × organization stopped", () => {
+  it("the instrument sees callers (positive control)", () => {
+    expect(WHO_CALLS).toContain("lib/campanhas/rodada.ts");
+    expect(WHO_CALLS.length).toBeGreaterThanOrEqual(10);
   });
 
-  it("todo chamador consta da lista com a decisão — e a lista só tem quem chama", () => {
-    expect(QUEM_CHAMA).toEqual(Object.keys(CHAMADORES).sort());
+  it("every caller is on the list with the decision — and the list only has callers", () => {
+    expect(WHO_CALLS).toEqual(Object.keys(CALLERS).sort());
   });
 
-  it("quem 'trata' distingue OrgNaoOperanteError no próprio arquivo; quem propaga diz por quê", () => {
-    for (const [arquivo, decisao] of Object.entries(CHAMADORES)) {
-      if (decisao === TRATA) {
-        const fonte = FONTES.find((f) => f.arquivo === arquivo)?.fonte ?? "";
-        expect(fonte, `${arquivo} diz que trata e não cita OrgNaoOperanteError`).toContain("OrgNaoOperanteError");
+  it("whoever 'handles' distinguishes OrgNaoOperanteError in the file itself; who propagates says why", () => {
+    for (const [file, decision] of Object.entries(CALLERS)) {
+      if (decision === HANDLES) {
+        const source = SOURCES.find((f) => f.arquivo === file)?.fonte ?? "";
+        expect(source, `${file} diz que trata e não cita OrgNaoOperanteError`).toContain("OrgNaoOperanteError");
       } else {
-        expect(decisao.length, arquivo).toBeGreaterThanOrEqual(20);
+        expect(decision.length, file).toBeGreaterThanOrEqual(20);
       }
     }
   });

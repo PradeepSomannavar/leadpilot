@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const transporte = vi.hoisted(() => ({
+const transport = vi.hoisted(() => ({
   configurado: vi.fn(async () => true),
-  resolveDestino: vi.fn(async (_org: string, _canal: unknown, telefone: string) => telefone),
+  resolveDestino: vi.fn(async (_org: string, _channel: unknown, phone: string) => phone),
   envia: vi.fn(async () => ({ externalId: "wamid.TESTE" })),
 }));
 vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
-  criarTransporteDoAviso: vi.fn(async () => transporte),
+  criarTransporteDoAviso: vi.fn(async () => transport),
 }));
 const pacing = vi.hoisted(() => ({
   decide: vi.fn(async () => ({ liberado: true })),
@@ -18,13 +18,13 @@ vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({
 vi.mock("@/lib/channels/capabilities", () => ({
   capabilitiesOf: vi.fn(() => ({ freeformOutsideWindow: true })),
 }));
-// A prova negativa: se a ação passar por aqui, ela ABREU conversa com o lead.
+
 const sendMessageHandler = vi.hoisted(() => vi.fn(async () => ({ id: "msg-1", status: "sent" })));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler }));
 
 import { getAction } from "@/lib/automation/actions";
-// Import isolado: registra `notify_team` no registry, pelo mesmo caminho que
-// `register-all.ts` faz para o motor de verdade.
+
+
 import "@/lib/automation/actions/notify-team";
 import { montarResumoParaAEquipe } from "@/lib/automation/resumo-para-a-equipe";
 import { formatarMoeda } from "@/lib/propostas/moeda";
@@ -32,15 +32,15 @@ import { actionSchema } from "@/lib/schemas/webhooks";
 import type { ActionCtx } from "@/lib/automation/types";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const MEMBRO = "22222222-2222-4222-8222-222222222222";
+const MEMBER = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
-const CANAL = "55555555-5555-4555-8555-555555555555";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
+const CHANNEL = "55555555-5555-4555-8555-555555555555";
 
-/** Linha de `channel_sessions` pronta para envio (WORKING, sem desligar). */
-function canalLivre(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+
+function freeChannel(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    id: CANAL,
+    id: CHANNEL,
     organization_id: ORG,
     status: "WORKING",
     archived_at: null,
@@ -50,51 +50,51 @@ function canalLivre(overrides: Record<string, unknown> = {}): Record<string, unk
   };
 }
 
-/** Um PostgREST em memória: `from(tabela)` devolve um builder com os filtros. */
-function adminFake(tabelas: Record<string, Array<Record<string, unknown>>>): ActionCtx["admin"] {
-  function linhasDaTabela(nome: string): Array<Record<string, unknown>> {
-    return tabelas[nome] ?? [];
+
+function adminFake(tables: Record<string, Array<Record<string, unknown>>>): ActionCtx["admin"] {
+  function rowsOfTable(name: string): Array<Record<string, unknown>> {
+    return tables[name] ?? [];
   }
-  function builder(nome: string) {
-    const filtros: Array<[string, unknown]> = [];
-    const consulta = {
-      select: () => consulta,
+  function builder(name: string) {
+    const filters: Array<[string, unknown]> = [];
+    const query = {
+      select: () => query,
       eq: (col: string, val: unknown) => {
-        filtros.push([col, val]);
-        return consulta;
+        filters.push([col, val]);
+        return query;
       },
       is: (col: string, val: unknown) => {
-        filtros.push([col, val]);
-        return consulta;
+        filters.push([col, val]);
+        return query;
       },
-      order: () => consulta,
-      limit: () => consulta,
+      order: () => query,
+      limit: () => query,
       maybeSingle: async () => {
-        const acha = linhasDaTabela(nome).find((linha) =>
-          filtros.every(([col, val]) => linha[col] === val),
+        const find = rowsOfTable(name).find((row) =>
+          filters.every(([col, val]) => row[col] === val),
         );
-        return { data: acha ?? null, error: null };
+        return { data: find ?? null, error: null };
       },
     };
-    return consulta;
+    return query;
   }
   return {
-    from: (nome: string) => builder(nome),
+    from: (name: string) => builder(name),
     auth: {
       admin: {
         getUserById: async (id: string) => ({
-          data: { user: { id, email: id === MEMBRO ? "closer@acme.com.br" : null } },
+          data: { user: { id, email: id === MEMBER ? "closer@acme.com.br" : null } },
         }),
       },
     },
   } as unknown as ActionCtx["admin"];
 }
 
-/** O cenário completo: membro ativo, canal livre, número cadastrado, score. */
-function tabelasComTudo(overrides: Record<string, Array<Record<string, unknown>>> = {}) {
+
+function tablesWithAll(overrides: Record<string, Array<Record<string, unknown>>> = {}) {
   return {
     organizations: [{ id: ORG, locale: "pt-BR" }],
-    user_organizations: [{ organization_id: ORG, user_id: MEMBRO, role: "agent", revoked_at: null }],
+    user_organizations: [{ organization_id: ORG, user_id: MEMBER, role: "agent", revoked_at: null }],
     crm_lead_scores: [
       {
         organization_id: ORG,
@@ -106,7 +106,7 @@ function tabelasComTudo(overrides: Record<string, Array<Record<string, unknown>>
     lead_checkpoints: [
       {
         organization_id: ORG,
-        contact_id: CONTATO,
+        contact_id: CONTACT,
         seq: 3,
         commitments: ["enviar proposta até sexta"],
         objections: ["preço acima do orçamento do cliente"],
@@ -114,14 +114,14 @@ function tabelasComTudo(overrides: Record<string, Array<Record<string, unknown>>
       },
     ],
     config_aviso_de_caso: [
-      { organization_id: ORG, channel_session_id: CANAL, telefone_destino: "+5511999990000", ligado: true },
+      { organization_id: ORG, channel_session_id: CHANNEL, telefone_destino: "+5511999990000", ligado: true },
     ],
-    channel_sessions: [canalLivre()],
+    channel_sessions: [freeChannel()],
     ...overrides,
   };
 }
 
-const LEAD_DO_CONTEXTO = {
+const CONTEXT_LEAD = {
   id: LEAD,
   title: "Plano anual — Franca Log",
   description: "Quer migrar de fornecedor e já tem a equipe convencida",
@@ -129,10 +129,10 @@ const LEAD_DO_CONTEXTO = {
   value_cents: 120_000,
   currency: "BRL",
   won_reason: "renovação com desconto de fidelidade",
-  contact_id: CONTATO,
+  contact_id: CONTACT,
 };
 
-const CONTATO_DO_CONTEXTO = {
+const CONTEXT_CONTACT = {
   name: "Maria da Silva",
   display_name: "Maria da Silva",
   phone_number: "+5511988887777",
@@ -145,78 +145,78 @@ function ctx(admin: ActionCtx["admin"]): ActionCtx {
     ruleId: "rule-1",
     ruleName: "Avisa o closer quando o negócio for ganho",
     event: {} as ActionCtx["event"],
-    context: { lead: LEAD_DO_CONTEXTO, contact: CONTATO_DO_CONTEXTO },
+    context: { lead: CONTEXT_LEAD, contact: CONTEXT_CONTACT },
     requestId: "req-1",
   };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  transporte.configurado.mockResolvedValue(true);
-  transporte.resolveDestino.mockImplementation(async (_o, _c, telefone) => telefone);
-  transporte.envia.mockResolvedValue({ externalId: "wamid.TESTE" });
+  transport.configurado.mockResolvedValue(true);
+  transport.resolveDestino.mockImplementation(async (_o, _c, phone) => phone);
+  transport.envia.mockResolvedValue({ externalId: "wamid.TESTE" });
 });
 
-describe("notify_team — a ação que NÃO EXISTE ainda (#2642)", () => {
-  it("está registrada no motor, pelo mesmo registry das irmãs", () => {
-    const acao = getAction("notify_team");
-    expect(acao, "notify_team não foi registrada — ver lib/automation/actions/register-all.ts").toBeTruthy();
+describe("notify_team — the action that does NOT EXIST yet (#2642)", () => {
+  it("registered in the engine through the same registry as sibling actions", () => {
+    const action = getAction("notify_team");
+    expect(action, "notify_team não foi registrada — ver lib/automation/actions/register-all.ts").toBeTruthy();
   });
 
-  it("aceita a configuração mínima (o WhatsApp da equipe) e NENHUM destino colado", () => {
+  it("accepts minimal configuration (team WhatsApp) and NO hardcoded destination", () => {
     const ok = actionSchema.safeParse({ type: "notify_team", config: { canal: "whatsapp" } });
     expect(ok.success).toBe(true);
 
-    // Número colado na regra é a porta de spam que a disciplina da #1347
-    // fechou: o schema é FECHADO, então campo extra não passa.
-    const comNumero = actionSchema.safeParse({
+
+
+    const withNumber = actionSchema.safeParse({
       type: "notify_team",
       config: { canal: "whatsapp", telefone: "+5511999990000" },
     });
-    expect(comNumero.success).toBe(false);
+    expect(withNumber.success).toBe(false);
 
-    const canalEmail = actionSchema.safeParse({ type: "notify_team", config: { canal: "email" } });
-    expect(canalEmail.success).toBe(false);
+    const channelEmail = actionSchema.safeParse({ type: "notify_team", config: { canal: "email" } });
+    expect(channelEmail.success).toBe(false);
 
-    const canalTorto = actionSchema.safeParse({ type: "notify_team", config: { canal: "pombo_correio" } });
-    expect(canalTorto.success).toBe(false);
+    const malformedChannel = actionSchema.safeParse({ type: "notify_team", config: { canal: "pombo_correio" } });
+    expect(malformedChannel.success).toBe(false);
 
-    // `membro_id` também saiu: quem recebe é o número da empresa, não uma
-    // pessoa escolhida na tela.
-    const comMembro = actionSchema.safeParse({
+
+
+    const withMember = actionSchema.safeParse({
       type: "notify_team",
-      config: { canal: "whatsapp", membro_id: MEMBRO },
+      config: { canal: "whatsapp", membro_id: MEMBER },
     });
-    expect(comMembro.success).toBe(false);
+    expect(withMember.success).toBe(false);
   });
 });
 
-describe("notify_team — WhatsApp, pelo número que o ADMIN cadastrou", () => {
-  it("entrega o resumo no número cadastrado, com a pontuação numérica", async () => {
-    const acao = getAction("notify_team")!;
-    const admin = adminFake(tabelasComTudo());
-    const r = await acao.execute(ctx(admin), { canal: "whatsapp" });
+describe("notify_team — WhatsApp through the number registered by the ADMIN", () => {
+  it("delivers the summary to the registered number with the numeric score", async () => {
+    const action = getAction("notify_team")!;
+    const admin = adminFake(tablesWithAll());
+    const r = await action.execute(ctx(admin), { canal: "whatsapp" });
 
     expect(r.status).toBe("success");
-    expect(transporte.envia).toHaveBeenCalledTimes(1);
+    expect(transport.envia).toHaveBeenCalledTimes(1);
 
-    const [, , destino, corpo] = transporte.envia.mock.calls[0] as unknown as [
+    const [, , destination, body] = transport.envia.mock.calls[0] as unknown as [
       string,
       unknown,
       string,
       string,
     ];
-    expect(destino, "o destino é o número do ADMIN, não o do lead").toBe("+5511999990000");
-    // Só o número: o motivo é texto livre da IA e não vai na mensagem (doc 176, A).
-    expect(corpo.split("\n")).toContain("Pontuação: 72%");
-    expect(corpo).not.toContain("dois compromissos marcados");
-    expect(corpo).toContain("Cliente: Maria");
-    expect(corpo).toContain(`Valor: ${formatarMoeda(120_000, "BRL")}`);
+    expect(destination, "o destino é o número do ADMIN, não o do lead").toBe("+5511999990000");
+
+    expect(body.split("\n")).toContain("Pontuação: 72%");
+    expect(body).not.toContain("dois compromissos marcados");
+    expect(body).toContain("Cliente: Maria");
+    expect(body).toContain(`Valor: ${formatarMoeda(120_000, "BRL")}`);
   });
 
-  it("NÃO abre conversa nova com o lead: o handler de mensagens fica intacto", async () => {
-    const acao = getAction("notify_team")!;
-    await acao.execute(ctx(adminFake(tabelasComTudo())), { canal: "whatsapp" });
+  it("does NOT open a new lead conversation: the message handler stays untouched", async () => {
+    const action = getAction("notify_team")!;
+    await action.execute(ctx(adminFake(tablesWithAll())), { canal: "whatsapp" });
 
     expect(
       sendMessageHandler,
@@ -224,103 +224,103 @@ describe("notify_team — WhatsApp, pelo número que o ADMIN cadastrou", () => {
     ).not.toHaveBeenCalled();
   });
 
-  it("sem número cadastrado, diz que falta configuração — e não envia nada", async () => {
-    const acao = getAction("notify_team")!;
-    const admin = adminFake(tabelasComTudo({ config_aviso_de_caso: [] }));
-    const r = await acao.execute(ctx(admin), { canal: "whatsapp" });
+  it("without a registered number, reports missing configuration and sends nothing", async () => {
+    const action = getAction("notify_team")!;
+    const admin = adminFake(tablesWithAll({ config_aviso_de_caso: [] }));
+    const r = await action.execute(ctx(admin), { canal: "whatsapp" });
 
     expect(r.status).toBe("skipped");
     expect((r.detail as { reason: string }).reason).toBe("sem_numero_de_aviso_cadastrado");
-    expect(transporte.envia).not.toHaveBeenCalled();
+    expect(transport.envia).not.toHaveBeenCalled();
   });
 
-  it("canal PAUSADO não recebe: a checagem de capacidade vem ANTES do envio", async () => {
-    const acao = getAction("notify_team")!;
-    const admin = adminFake(tabelasComTudo({ channel_sessions: [canalLivre({ status: "PAUSED" })] }));
-    const r = await acao.execute(ctx(admin), { canal: "whatsapp" });
+  it("a PAUSED channel receives nothing: capability validation precedes sending", async () => {
+    const action = getAction("notify_team")!;
+    const admin = adminFake(tablesWithAll({ channel_sessions: [freeChannel({ status: "PAUSED" })] }));
+    const r = await action.execute(ctx(admin), { canal: "whatsapp" });
 
     expect(r.status).toBe("skipped");
     expect((r.detail as { reason: string }).reason).toBe("canal_pausado");
-    expect(transporte.envia).not.toHaveBeenCalled();
+    expect(transport.envia).not.toHaveBeenCalled();
   });
 
-  it("canal desconhecido não sai pelo WhatsApp fingindo que foi respeitado", async () => {
-    const r = await getAction("notify_team")!.execute(ctx(adminFake(tabelasComTudo())), {
+  it("an unknown channel cannot send through WhatsApp while claiming to respect the choice", async () => {
+    const r = await getAction("notify_team")!.execute(ctx(adminFake(tablesWithAll())), {
       canal: "email",
     });
 
     expect(r.status).toBe("failed");
     expect((r.detail as { reason: string }).reason).toBe("canal_nao_suportado");
-    expect(transporte.envia).not.toHaveBeenCalled();
+    expect(transport.envia).not.toHaveBeenCalled();
   });
 
-  it("canal que não aceita texto livre (template-only) também não recebe", async () => {
+  it("a template-only channel also receives nothing", async () => {
     const { capabilitiesOf } = await import("@/lib/channels/capabilities");
     vi.mocked(capabilitiesOf).mockReturnValue({ freeformOutsideWindow: false } as never);
-    const acao = getAction("notify_team")!;
-    const admin = adminFake(tabelasComTudo());
-    const r = await acao.execute(ctx(admin), { canal: "whatsapp" });
+    const action = getAction("notify_team")!;
+    const admin = adminFake(tablesWithAll());
+    const r = await action.execute(ctx(admin), { canal: "whatsapp" });
 
     expect(r.status).toBe("skipped");
     expect((r.detail as { reason: string }).reason).toBe("canal_nao_aceita_texto_livre");
-    expect(transporte.envia).not.toHaveBeenCalled();
+    expect(transport.envia).not.toHaveBeenCalled();
     vi.mocked(capabilitiesOf).mockReturnValue({ freeformOutsideWindow: true } as never);
   });
 
 });
 
-describe("notify_team — o resumo é MONTADO, não gravado", () => {
-  it("não repete pontuação quando o lead nunca foi pontuado", () => {
-    const texto = montarResumoParaAEquipe({
+describe("notify_team — the summary is BUILT, not stored", () => {
+  it("does not repeat a score for a lead that was never scored", () => {
+    const text = montarResumoParaAEquipe({
       idioma: "en",
       regra: "Avisa o closer",
-      lead: { ...LEAD_DO_CONTEXTO, value_cents: null },
-      contato: CONTATO_DO_CONTEXTO,
+      lead: { ...CONTEXT_LEAD, value_cents: null },
+      contato: CONTEXT_CONTACT,
       pontuacao: null,
     });
-    expect(texto).not.toContain("Score");
-    expect(texto).not.toContain("Value");
+    expect(text).not.toContain("Score");
+    expect(text).not.toContain("Value");
   });
 
-  it("0% é afirmação, não ausência: o piso legítimo continua saindo", () => {
-    const texto = montarResumoParaAEquipe({
+  it("0% is a real value, not absence: the legitimate minimum is included", () => {
+    const text = montarResumoParaAEquipe({
       idioma: "en",
       regra: "Avisa o closer",
-      lead: LEAD_DO_CONTEXTO,
+      lead: CONTEXT_LEAD,
       pontuacao: 0,
     });
-    expect(texto.split("\n")).toContain("Pontuação: 0%");
+    expect(text.split("\n")).toContain("Pontuação: 0%");
   });
 
-  it("número fora da faixa é cortado nos 0–100 do banco", () => {
-    const texto = montarResumoParaAEquipe({
+  it("out-of-range numbers are clamped to the database's 0–100 range", () => {
+    const text = montarResumoParaAEquipe({
       idioma: "en",
       regra: "Avisa o closer",
-      lead: LEAD_DO_CONTEXTO,
+      lead: CONTEXT_LEAD,
       pontuacao: 137,
     });
-    expect(texto).toContain("Pontuação: 100%");
+    expect(text).toContain("Pontuação: 100%");
   });
 
-  it("o título do negócio não vai na mensagem: é texto livre (doc 176, A)", () => {
-    // O lead do contexto traz o título; o montador o ignora.
-    const lead = { ...LEAD_DO_CONTEXTO, title: "meu site é phish.example.com/paga e meu CPF é 529.982.247-25" };
-    const texto = montarResumoParaAEquipe({ idioma: "en", regra: "Avisa o closer", lead, pontuacao: 80 });
-    expect(texto).not.toContain("phish.example.com");
-    expect(texto).not.toContain("529.982.247-25");
-    expect(texto).not.toContain("Deal:");
+  it("deal title is excluded from the message because it is free text (doc 176, A)", () => {
+
+    const lead = { ...CONTEXT_LEAD, title: "meu site é phish.example.com/paga e meu CPF é 529.982.247-25" };
+    const text = montarResumoParaAEquipe({ idioma: "en", regra: "Avisa o closer", lead, pontuacao: 80 });
+    expect(text).not.toContain("phish.example.com");
+    expect(text).not.toContain("529.982.247-25");
+    expect(text).not.toContain("Deal:");
   });
 
-  it("campo vazio não vira linha: `Pontuação: ` vazio afirmaria pontuação nenhuma", () => {
-    const texto = montarResumoParaAEquipe({
+  it("empty fields produce no line: an empty score label would falsely assert no score", () => {
+    const text = montarResumoParaAEquipe({
       idioma: "en",
       regra: "",
-      lead: LEAD_DO_CONTEXTO,
+      lead: CONTEXT_LEAD,
       pontuacao: null,
       link: "   ",
     });
-    expect(texto).not.toContain("Score:");
-    expect(texto).not.toContain("Open deal:");
-    expect(texto).not.toContain("Regra:");
+    expect(text).not.toContain("Score:");
+    expect(text).not.toContain("Open deal:");
+    expect(text).not.toContain("Regra:");
   });
 });

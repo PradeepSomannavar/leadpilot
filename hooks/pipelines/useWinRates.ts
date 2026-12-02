@@ -4,26 +4,15 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { TaxaDaEtapa } from "@/lib/metrics/taxa-da-etapa";
 
-/**
- * Uma etapa medida na ETAPA ATUAL (#2032): quem está NELA AGORA, ancorado em
- * `crm_leads.stage_changed_at` (com `created_at` de reserva) e nunca em …
- */
 export interface LinhaDeTempoNaEtapa {
   etapa_id: string;
   quantidade: number;
-  /** Média de horas na etapa; `null` só se a etapa não tiver ninguém. */
   horas_media: number | null;
-  /** Mediana de horas — a média puxada por um preso há meses não a substitui. */
   horas_mediana: number | null;
-  /** Amostra à vista: quantos medem por carimbo e quantos por reserva. */
   com_carimbo: number;
   sem_carimbo: number;
 }
 
-/**
- * O bloco da #2032. É OUTRA população da `taxas` — aquela mede quem passou
- * pela etapa na janela, este mede quem está nela agora (fora da janela) — e o …
- */
 export interface BlocoDeTempoNaEtapa {
   medida: "etapa atual";
   ancora: string;
@@ -34,15 +23,10 @@ export interface BlocoDeTempoNaEtapa {
   etapas: LinhaDeTempoNaEtapa[];
 }
 
-/**
- * A taxa histórica de ganho de cada etapa (issue #1753) — a contagem que a tela
- * de etapas mostra AO LADO do campo de probabilidade.
- */
 export interface RespostaDasTaxas {
   inicio: string;
   fim: string;
   dias: number;
-  /** A leitura bateu o teto: o número é AMOSTRA do período, não o período. */
   truncado: boolean;
   minimo_de_casos: number;
   taxas: TaxaDaEtapa[];
@@ -51,12 +35,12 @@ export interface RespostaDasTaxas {
 
 export const chaveDasTaxas = (pipelineId: string) => ["stage-win-rates", pipelineId];
 
-const rota = (pipelineId: string) =>
+const route = (pipelineId: string) =>
   `/api/v1/pipelines/${encodeURIComponent(pipelineId)}/stages/win-rates`;
 
 export function useTaxasDasEtapas(pipelineId: string) {
   return useQuery({
     queryKey: chaveDasTaxas(pipelineId),
-    queryFn: () => apiClient.get<{ data: RespostaDasTaxas }>(rota(pipelineId)).then((r) => r.data),
+    queryFn: () => apiClient.get<{ data: RespostaDasTaxas }>(route(pipelineId)).then((r) => r.data),
   });
 }

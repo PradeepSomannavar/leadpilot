@@ -1,35 +1,35 @@
-# Auditoria — afirmações de estado na documentação
+# Audit — status assertions in documentation
 
-**Data:** 2026-08-14 · **Medido contra:** `origin/main` @ `840917ed`
+**Date:** 2026-08-14 · **Measured against:** `origin/main` @ `840917ed`
 
-**Método:** 11 agentes em paralelo, um por grupo de documento, cada um extraindo toda
-frase que afirma como o mundo *está* e medindo-a contra a fonte com um comando real.
-Depois dois passes adversariais: um tentando derrubar os vereditos "VERDADEIRA", outro
-caçando o que ninguém olhou.
+**Method:** 11 agents in parallel, one per document group, each extracting the entire
+phrase stating how the world *is* and measuring it against the source with an actual command.
+Then two adversarial passes: one trying to overturn the "TRUE" verdicts, another
+hunting what no one looked at.
 
-**Resultado:** 393 afirmações medidas · 166 confirmadas · 227 com problema ·
-4 vereditos "VERDADEIRA" derrubados · 19 achados em documentos não cobertos.
+**Result:** 393 statements measured · 166 confirmed · 227 with problems ·
+4 "TRUE" verdicts overturned · 19 found in documents not covered.
 
 ---
 
-## Como usar este documento
+## How to use this document
 
-**Cada achado traz o comando que o mede. É o comando que vale, não o veredito.** Este
-relatório é uma fotografia de 2026-08-14 e envelhece exatamente como o que ele critica —
-quem for tratar um achado **roda o comando de novo** antes de confiar na linha.
+**Each finding comes with the command that measures it. It is the command that counts, not the verdict.** This
+report is a photograph from 2026-08-14 and ages exactly like what it criticizes —
+whoever is going to treat a finding **runs the command again** before trusting the line.
 
-A triagem é **por tipo de documento**, não por gravidade:
+Sorting is **by document type**, not by severity:
 
-| Tipo | O que fazer |
+| Type | What to do |
 |---|---|
-| **Autoridade** — doutrina, ADR, runbooks, `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, READMEs | Consertar. E onde a afirmação puder virar **comando**, trocar em vez de corrigir: número corrigido envelhece de novo, `rode isto para saber` não envelhece. |
-| **Retrato** — `docs/current-state.md`, `docs/harness-audit.md` | **Não corrigir as contagens.** Carimbar no topo o SHA e a data contra os quais os números conferem, e parar de manter. Documento honestamente datado nunca mente; documento atualizado uma vez volta a mentir. |
-| **Registro** — `CHANGELOG.md` | Cada seção descreve uma versão e é histórica por natureza. Só se corrige o que afirma sobre **aquela** versão e é falso. |
-| **Planejamento** — `docs/stories/`, `docs/handoffs/`, `docs/specs/` | Deixar como está. Registro histórico pode apontar para o que nunca existiu; os 385 ponteiros mortos do repo vivem aí, e o gate os exclui de propósito. |
+| **Authority** — doctrine, ADR, runbooks, `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, READMEs | To repair. And where the statement can become a **command**, change instead of correcting: corrected number ages again, `rode isto para saber` does not age. |
+| **Portrait** — `docs/current-state.md`, `docs/harness-audit.md` | **Do not correct the counts.** Stamp the SHA and date against which the numbers match at the top, and stop keeping. Honestly dated document never lies; document updated once back to lie. |
+| **Registration** — `CHANGELOG.md` | Each section describes a version and is historical in nature. You only correct what you say about **that** version and it is false. |
+| **Planning** — `docs/stories/`, `docs/handoffs/`, `docs/specs/` | Leave it as it is. Historical record can point to what never existed; the 385 dead pointers from the repo live there, and the gate deletes them on purpose. |
 
-O gate `tests/unit/documentacao-aponta-para-o-que-existe.test.ts` impede a reincidência
-das duas piores formas (ponteiro morto e nota de pendência sobrevivente) nos documentos
-de autoridade. O resto é dívida que decai sozinha se ninguém alimentar.
+The `tests/unit/documentacao-aponta-para-o-que-existe.test.ts` gate prevents recurrence
+of the two worst forms (dead pointer and surviving pending note) in the documents
+of authority. The rest is debt that decays on its own if no one feeds it.
 
 ---
 
@@ -43,7 +43,7 @@ de autoridade. O resto é dívida que decai sozinha se ninguém alimentar.
 
 > WAHA Plus (engine NOWEB)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '110,152p' docker-compose.prod.yml
@@ -58,15 +58,15 @@ image: ${WAHA_IMAGE:-devlikeapro/waha:latest-2026.7.2}
 WHATSAPP_DEFAULT_ENGINE: ${WHATSAPP_DEFAULT_ENGINE:-NOWEB}
 ```
 
-**Sugestão:** WAHA (engine NOWEB; o `docker-compose.prod.yml` entrega **Core** por padrão — `devlikeapro/waha`. Plus é opt-in por `WAHA_IMAGE=devlikeapro/waha-plus`, e é o que habilita multi-número/retry/S3). Confira: `grep -n 'WAHA_IMAGE' docker-compose.prod.yml`.
+**Suggestion:** WAHA (engine NOWEB; `docker-compose.prod.yml` delivers **Core** by default — `devlikeapro/waha`. Plus is opt-in for `WAHA_IMAGE=devlikeapro/waha-plus`, and is what enables multi-number/retry/S3). Check it out: `grep -n 'WAHA_IMAGE' docker-compose.prod.yml`.
 
-**Vira teste:** tests/unit: o default de WAHA_IMAGE em docker-compose.prod.yml e a palavra usada em AGENTS.md/CLAUDE.md concordam (Core vs Plus)
+**Test becomes:** tests/unit: the default of WAHA_IMAGE in docker-compose.prod.yml and the word used in AGENTS.md/CLAUDE.md agree (Core vs Plus)
 
 ### L26 · FALSA · gravidade alta · pendencia
 
-> o job `ci` roda 22, mas o `perf` ainda builda em 20 — divergência com `engines`, registrada como bug
+> job `ci` runs 22, but `perf` still builds at 20 — divergence with `engines`, registered as a bug
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn "node-version" .github/workflows/
@@ -83,15 +83,15 @@ grep -rn "node-version" .github/workflows/
 (perf.yml traz o comentário: "# 22 como o job `ci` e o `.nvmrc`. Buildar numa versão que o `engines` (>=22) não suporta esconde quebra ou inventa falha.")
 ```
 
-**Sugestão:** Runtime: **Node ≥22** (`.nvmrc` = 22; todos os jobs de CI fixam a mesma versão). Confira: `grep -rn 'node-version' .github/workflows/`.
+**Suggestion:** Runtime: **Node ≥22** (`.nvmrc` = 22; all CI jobs fix the same version). Check it out: `grep -rn 'node-version' .github/workflows/`.
 
-**Vira teste:** tests/unit: todo `node-version:` em .github/workflows/ é igual ao conteúdo de .nvmrc
+**Becomes test:** tests/unit: all `node-version:` in .github/workflows/ is equal to the contents of .nvmrc
 
 ### L28 · FALSA · gravidade alta · data-versao
 
-> Versão do produto: **1.0.0** (`CHANGELOG.md`, SemVer — mudança que afeta quem roda VPS entra lá).
+> Product version: **1.0.0** (`CHANGELOG.md`, SemVer — change that affects anyone running VPS).
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -nE '^## \[' CHANGELOG.md | head -6 ; git tag --list | tail -6 ; node -e "console.log(require('./package.json').version)"
@@ -111,15 +111,15 @@ tags: v1.0.0 v1.1.0 v1.1.1-jmpo.1 v1.2.0 v1.2.1 v1.3.0
 package.json version: 0.1.0
 ```
 
-**Sugestão:** Versão do produto: a última **lançada** é o topo de `CHANGELOG.md` (`grep -m2 -E '^## \[' CHANGELOG.md`) e tem tag git correspondente (`git tag --list 'v*' | tail -1`). SemVer — mudança que afeta quem roda VPS entra lá. (`package.json` segue em `0.1.0` e **não** é a fonte da versão do produto.)
+**Suggestion:** Product version: the latest **released** is the top of `CHANGELOG.md` (`grep -m2 -E '^## \[' CHANGELOG.md`) and has the corresponding git tag (`git tag --list 'v*' | tail -1`). SemVer — change that affects those who run VPS. (`package.json` follows `0.1.0` and is **not** the source of the product version.)
 
-**Vira teste:** tests/unit: a versão do topo de CHANGELOG.md tem uma tag git `v<versão>` correspondente
+**Becomes test:** tests/unit: the top version of CHANGELOG.md has a corresponding git tag `v<versão>`
 
 ### L34 · FALSA · gravidade media · contagem
 
 > 166 route handlers REST (versionado por path) — 169 contando `app/api/**`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-files 'app/api/v1/**/route.ts' | wc -l ; git ls-files 'app/api/**/route.ts' | wc -l ; git ls-tree -r 741c4ec8 --name-only | grep -cE '^app/api/v1/.*/route\.ts$'
@@ -133,13 +133,13 @@ git ls-files 'app/api/v1/**/route.ts' | wc -l ; git ls-files 'app/api/**/route.t
 (no SHA 741c4ec8 que o doc cita noutro bloco: 200)
 ```
 
-**Sugestão:** route handlers REST versionados por path — reconte com `git ls-files 'app/api/v1/**/route.ts' | wc -l` (e `git ls-files 'app/api/**/route.ts' | wc -l` para o total de `app/api/**`).
+**Suggestion:** versioned REST route handlers per path — count with `git ls-files 'app/api/v1/**/route.ts' | wc -l` (and `git ls-files 'app/api/**/route.ts' | wc -l` for the total of `app/api/**`).
 
 ### L54 · FRAGIL · gravidade baixa · sobre-o-codigo
 
-> pnpm test:unit        # vitest — EXCLUI tests/invariants e tests/e2e
+> pnpm test:unit # vitest — EXCLUDES tests/invariants and tests/e2e
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '25,33p' vitest.config.ts
@@ -154,13 +154,13 @@ exclude: [
 ]
 ```
 
-**Sugestão:** pnpm test:unit        # vitest — EXCLUI tests/invariants, tests/e2e e tests/journeys (lista viva em `vitest.config.ts → exclude`)
+**Suggestion:** pnpm test:unit # vitest — EXCLUDES tests/invariants, tests/e2e and tests/journeys (live list in `vitest.config.ts → exclude`)
 
 ### L57 · FALSA · gravidade media · sobre-o-codigo
 
-> pnpm gov:verify       # typecheck + lint + test:unit  ← verificação única atual
+> pnpm gov:verify # typecheck + lint + test:unit ← current single check
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 node -e "console.log(require('./package.json').scripts['gov:verify'])"
@@ -172,15 +172,15 @@ node -e "console.log(require('./package.json').scripts['gov:verify'])"
 pnpm typecheck && pnpm lint && pnpm lint:channels && pnpm test:unit
 ```
 
-**Sugestão:** pnpm gov:verify       # typecheck + lint + lint:channels + test:unit  ← verificação única atual # (confira o encadeamento real: `node -e \"console.log(require('./package.json').scripts['gov:verify'])\"`)
+**Suggestion:** pnpm gov:verify # typecheck + lint + lint:channels + test:unit ← current single check # (check the actual thread: `node -e \"console.log(require('./package.json').scripts['gov:verify'])\"`)
 
-**Vira teste:** tests/unit: a lista de passos descrita em AGENTS.md/CLAUDE.md para `gov:verify` bate com o script em package.json
+**Test becomes:** tests/unit: the list of steps described in AGENTS.md/CLAUDE.md for `gov:verify` matches the script in package.json
 
 ### L64 · FALSA · gravidade alta · sobre-o-codigo
 
 > `.github/workflows/ci.yml`: `verify` = typecheck + lint + test:unit
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '9,58p' .github/workflows/ci.yml
@@ -192,15 +192,15 @@ sed -n '9,58p' .github/workflows/ci.yml
 Steps do job `verify`: Typecheck (pnpm typecheck) · Lint (pnpm lint) · Channel provider leak (pnpm lint:channels) · Unit tests (pnpm test:unit) · Kit self-host (bash) (pnpm test:shell) — cinco passos, não três.
 ```
 
-**Sugestão:** `.github/workflows/ci.yml`: `verify` = typecheck + lint + lint:channels + test:unit + test:shell (**cinco** passos — `pnpm lint` sozinho não cobre `lint:channels` nem o kit self-host). Reconfira com `awk '/^  verify:/,/^  invariants:/' .github/workflows/ci.yml | grep -A1 'name:'`.
+**Suggestion:** `.github/workflows/ci.yml`: `verify` = typecheck + lint + lint:channels + test:unit + test:shell (**five** steps — `pnpm lint` alone does not cover `lint:channels` nor the self-host kit). Recheck with `awk '/^  verify:/,/^  invariants:/' .github/workflows/ci.yml | grep -A1 'name:'`.
 
-**Vira teste:** tests/unit: os passos `run:` do job verify de ci.yml estão todos citados no bloco de CI de AGENTS.md
+**Becomes test:** tests/unit: the steps `run:` of the verify job of ci.yml are all mentioned in the CI block of AGENTS.md
 
 ### L67 · FALSA · gravidade alta · contagem
 
-> roda **45 das 46 specs** Playwright contra um Supabase local de verdade
+> runs **45 out of 46 specs** Playwright against a real local Supabase
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/*.spec.ts | wc -l ; awk '/^      SPECS_PARTE_1:/{f=1;next} /^      SPECS_PARTE_2:/{f=0} f' .github/workflows/e2e.yml | grep -coE '[a-z0-9-]+\.spec\.ts' ; awk '/^      SPECS_PARTE_2:/{f=1;next} /^      # Cada item aqui/{f=0} f' .github/workflows/e2e.yml | grep -coE '[a-z0-9-]+\.spec\.ts'
@@ -216,15 +216,15 @@ FORA_DO_CI = 1
 rodam = 47, soma = 48 (bate com o disco)
 ```
 
-**Sugestão:** roda **todas as specs Playwright menos as declaradas em `FORA_DO_CI`** contra um Supabase local de verdade com o `baseline.sql` aplicado. O número não vai escrito aqui de propósito — ele já apodreceu quatro vezes. Meça: `ls tests/e2e/*.spec.ts | wc -l` (disco) e `echo $SPECS_PARTE_1 $SPECS_PARTE_2 | wc -w` nas listas de `.github/workflows/e2e.yml`.
+**Suggestion:** runs **all specs Playwright except those declared in `FORA_DO_CI`** against a real Supabase location with `baseline.sql` applied. The number is not written here on purpose — it has already rotted four times. Measure: `ls tests/e2e/*.spec.ts | wc -l` (disk) and `echo $SPECS_PARTE_1 $SPECS_PARTE_2 | wc -w` in the `.github/workflows/e2e.yml` lists.
 
-**Vira teste:** tests/unit: SPECS_PARTE_1 + SPECS_PARTE_2 + FORA_DO_CI == ls tests/e2e/*.spec.ts (o repo já tem tests/unit/e2e-cobertura-completa.test.ts para a soma; falta o gate sobre o NÚMERO citado nos docs)
+**Test becomes:** tests/unit: SPECS_PARTE_1 + SPECS_PARTE_2 + FORA_DO_CI == ls tests/e2e/*.spec.ts (the repo already has tests/unit/e2e-cobertura-completa.test.ts for the sum; the gate on the NUMBER mentioned in the docs is missing)
 
-### L69 · FRAGIL · gravidade media · ativo-obrigatorio
+### L69 · FRAGILE · medium severity · active-obligatory
 
-> **É check obrigatório desde 2026-08-08.**
+> **Checking is mandatory since 2026-08-08.**
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")' ; sed -n '10,17p' .github/workflows/e2e.yml
@@ -238,15 +238,15 @@ verify, build-and-size, invariants, e2e, imagens-ok
 (mas o cabeçalho do PRÓPRIO e2e.yml ainda afirma o contrário: "# NÃO-BLOQUEANTE por ausência, não por mordaça: `e2e` não está na lista de checks obrigatórios da branch protection, então falhar aqui não segura merge.")
 ```
 
-**Sugestão:** É check obrigatório — confirme antes de citar: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts'`. (A data de ativação não é auditável pelo repo; e o cabeçalho de `.github/workflows/e2e.yml` ainda diz que o `e2e` NÃO é obrigatório — esse comentário está podre e contradiz a branch protection.)
+**Suggestion:** Check is mandatory — confirm before quoting: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts'`. (The go-live date is not auditable by the repo; and the `.github/workflows/e2e.yml` header still says that `e2e` is NOT required — that comment is rotten and contradicts branch protection.)
 
-**Vira teste:** tests/unit: nenhum comentário em .github/workflows/ afirma que um check está fora dos obrigatórios sem bater com a lista da branch protection (ou, mais simples: o texto 'não está na lista de checks obrigatórios' não aparece em e2e.yml)
+**Becomes a test:** tests/unit: no comments in .github/workflows/ states that a check is outside the mandatory checks without matching the branch protection list (or, more simply: the text 'not in the list of mandatory checks' does not appear in e2e.yml)
 
 ### L114 · FALSA · gravidade media · contagem
 
 > **`lib/supabase/admin.ts`** — service role **bypassa RLS**. 89 rotas o usam
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rl "createAdminClient" app/api --include='route.ts' | wc -l ; git ls-files 'app/api/**/route.ts' | wc -l
@@ -259,13 +259,13 @@ grep -rl "createAdminClient" app/api --include='route.ts' | wc -l ; git ls-files
 203
 ```
 
-**Sugestão:** **`lib/supabase/admin.ts`** — service role **bypassa RLS**. Boa parte dos handlers de `app/api/**` o usa (reconte: `grep -rl createAdminClient app/api --include=route.ts | wc -l` contra `git ls-files 'app/api/**/route.ts' | wc -l`); toda query precisa filtrar `organization_id` manualmente, resolvido de fonte confiável (cookie/JWT/webhook secret/path token), **nunca do body**.
+**Suggestion:** **`lib/supabase/admin.ts`** — service role **bypasses RLS**. Most `app/api/**` handlers use it (recount: `grep -rl createAdminClient app/api --include=route.ts | wc -l` versus `git ls-files 'app/api/**/route.ts' | wc -l`); every query needs to filter `organization_id` manually, resolved from a trusted source (cookie/JWT/webhook secret/path token), **never from the body**.
 
 ### L130 · FALSA · gravidade baixa · contagem
 
-> `lib/database.types.ts` (6.1k linhas — gerado do schema Supabase)
+> `lib/database.types.ts` (6.1k lines — generated from schema Supabase)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 wc -l < lib/database.types.ts
@@ -277,13 +277,13 @@ wc -l < lib/database.types.ts
 7023
 ```
 
-**Sugestão:** `lib/database.types.ts` (gerado do schema Supabase — `wc -l lib/database.types.ts` se quiser o tamanho de hoje)
+**Suggestion:** `lib/database.types.ts` (generated from schema Supabase — `wc -l lib/database.types.ts` if you want today's size)
 
 ### L131 · FRAGIL · gravidade baixa · ponteiro
 
-> `graphify-out/` (grafo de conhecimento; regenerado por `/graphify .`)
+> `graphify-out/` (knowledge graph; regenerated by `/graphify .`)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 test -d graphify-out && echo existe || echo ausente ; grep -n graphify .gitignore
@@ -297,13 +297,13 @@ ausente
 101:graphify-out/
 ```
 
-**Sugestão:** `graphify-out/` (grafo de conhecimento local; ignorado pelo git e **ausente num clone fresco** — só existe depois de rodar `/graphify .`)
+**Suggestion:** `graphify-out/` (local knowledge graph; ignored by git and **missing in a fresh clone** — only exists after running `/graphify .`)
 
 ### L153 · FRAGIL · gravidade media · contagem
 
-> **257** arquivos de teste unitário em `tests/unit/` ... O repo tem **491** arquivos `*.test.ts(x)` no total
+> **257** unit test files in `tests/unit/` ... Repo has **491** `*.test.ts(x)` files in total
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-files 'tests/unit/*.test.ts' 'tests/unit/*.test.tsx' | wc -l ; git ls-files '*.test.ts' '*.test.tsx' | wc -l ; git ls-tree -r 741c4ec8 --name-only | grep -cE '^tests/unit/.*\.test\.tsx?$' ; git rev-list --count 741c4ec8..HEAD
@@ -317,13 +317,13 @@ HEAD (840917ed): 264 e 511
 commits desde o SHA declarado: 45
 ```
 
-**Sugestão:** Arquivos de teste unitário em `tests/unit/` e no repo inteiro — **conte, não cite**: `git ls-files 'tests/unit/*.test.ts' 'tests/unit/*.test.tsx' | wc -l` e `git ls-files '*.test.ts' '*.test.tsx' | wc -l`. A diferença vive junto ao código, fora de `tests/`, e também roda em `test:unit`.
+**Suggestion:** Unit test files in `tests/unit/` and the entire repo — **count, don't quote**: `git ls-files 'tests/unit/*.test.ts' 'tests/unit/*.test.tsx' | wc -l` and `git ls-files '*.test.ts' '*.test.tsx' | wc -l`. The difference lives in the code, outside of `tests/`, and also runs in `test:unit`.
 
 ### L154 · FRAGIL · gravidade baixa · contagem
 
-> **102** arquivos de invariante de banco em `tests/invariants/`
+> **102** bank invariant files at `tests/invariants/`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-files 'tests/invariants/*.test.ts' | wc -l ; git ls-tree -r 741c4ec8 --name-only | grep -cE '^tests/invariants/.*\.test\.ts$'
@@ -336,13 +336,13 @@ HEAD: 103
 741c4ec8: 102
 ```
 
-**Sugestão:** Arquivos de invariante de banco em `tests/invariants/` (`git ls-files 'tests/invariants/*.test.ts' | wc -l`) — RLS/isolamento cross-tenant, RBAC, governança (G1–G6). Excluídos do `test:unit` de propósito; rodam via `pnpm test:db` **e no job `invariants` do CI**.
+**Suggestion:** Bank invariant files in `tests/invariants/` (`git ls-files 'tests/invariants/*.test.ts' | wc -l`) — RLS/cross-tenant isolation, RBAC, governance (G1–G6). Excluded from `test:unit` on purpose; run via `pnpm test:db` **and in the CI job `invariants`**.
 
 ### L157 · FALSA · gravidade alta · contagem
 
-> **46** specs Playwright em `tests/e2e/` (`ls tests/e2e/*.spec.ts | wc -l`). **45 rodam no CI**
+> **46** specs Playwright on `tests/e2e/` (`ls tests/e2e/*.spec.ts | wc -l`). **45 run on CI**
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/*.spec.ts | wc -l ; awk '/^      FORA_DO_CI:/{f=1;next} /^    steps:/{f=0} f' .github/workflows/e2e.yml | grep -oE '[a-z0-9-]+\.spec\.ts'
@@ -354,15 +354,15 @@ ls tests/e2e/*.spec.ts | wc -l ; awk '/^      FORA_DO_CI:/{f=1;next} /^    steps
 48 no disco; 47 nas listas de execução; FORA_DO_CI = vps-fresh-onboarding.spec.ts (1)
 ```
 
-**Sugestão:** Specs Playwright em `tests/e2e/` — **reconte antes de citar** (`ls tests/e2e/*.spec.ts | wc -l`), e o quanto disso roda no CI sai de `echo $SPECS_PARTE_1 $SPECS_PARTE_2 | wc -w` em `.github/workflows/e2e.yml` (**check obrigatório**). A única de fora está declarada em `FORA_DO_CI` — hoje `vps-fresh-onboarding`, por dependência de serviço externo (WAHA/Redis/Resend/Nuvemshop).
+**Suggestion:** Specs Playwright in `tests/e2e/` — **recount before quoting** (`ls tests/e2e/*.spec.ts | wc -l`), and how much of this runs on the CI comes from `echo $SPECS_PARTE_1 $SPECS_PARTE_2 | wc -w` in `.github/workflows/e2e.yml` (**mandatory check**). The only one outside is declared at `FORA_DO_CI` — today `vps-fresh-onboarding`, due to dependence on external service (WAHA/Redis/Resend/Nuvemshop).
 
-**Vira teste:** tests/unit: nenhum número literal de specs e2e sobrevive em AGENTS.md/CLAUDE.md sem bater com `ls tests/e2e/*.spec.ts | wc -l`
+**Test turns:** tests/unit: no literal number of e2e specs survive AGENTS.md/CLAUDE.md without crashing `ls tests/e2e/*.spec.ts | wc -l`
 
 ### L159 · FRAGIL · gravidade media · ponteiro
 
 > Ver issue #63.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh issue view 63 --repo melgarafael/DeskcommCRM --json number,title,state
@@ -374,13 +374,13 @@ gh issue view 63 --repo melgarafael/DeskcommCRM --json number,title,state
 {"number":63,"state":"CLOSED","title":"E2E: 3 das 33 specs fora do CI (inclui a vps-fresh-onboarding, P0) + e2e ainda não é gate"}
 ```
 
-**Sugestão:** A exclusão e o motivo medido vivem no bloco `FORA_DO_CI` de `.github/workflows/e2e.yml` — a issue #63, que originou a discussão, está **fechada** e seu título descreve um estado que já não vale ("3 das 33 specs", "e2e ainda não é gate").
+**Suggestion:** The deletion and the measured reason live in the block `FORA_DO_CI` of `.github/workflows/e2e.yml` — the issue #63, which originated the discussion, is **closed** and its title describes a state that is no longer valid ("3 of 33 specs", "e2e is not yet a gate").
 
 ### L161 · FRAGIL · gravidade media · data-versao
 
-> ## Limitações conhecidas (estado em 2026-07-29, contra `origin/main` @ 789dfa6)
+> ## Known limitations (state as of 2026-07-29, against `origin/main` @789dfa6)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git log --oneline -1 789dfa6 ; git rev-list --count 789dfa6..HEAD
@@ -393,13 +393,13 @@ git log --oneline -1 789dfa6 ; git rev-list --count 789dfa6..HEAD
 (o cabeçalho declara 2026-07-29, mas o próprio bloco traz uma correção datada de 2026-08-14 na linha 166 — o SHA declarado não descreve o conteúdo do bloco)
 ```
 
-**Sugestão:** ## Limitações conhecidas  > Cada item abaixo carrega o comando que o mede. Um item sem comando é suspeito de estar podre — meça antes de repassar. A régua de datar o bloco inteiro num SHA foi abandonada: os itens envelhecem em ritmos diferentes e o cabeçalho passava a mentir por todos eles.
+**Suggestion:** ## Known limitations > Each item below carries the command that measures it. An unmanaged item is suspected of being rotten — measure before re-patching. The rule of dating the entire block in a SHA was abandoned: items aged at different rates and the header began to lie across all of them.
 
 ### L163 · FALSA · gravidade media · contagem
 
-> **1 das 46 specs E2E segue fora do CI** (`vps-fresh-onboarding`), e o `e2e` **é** check obrigatório desde 2026-08-08
+> **1 of the 46 E2E specs remains outside the CI** (`vps-fresh-onboarding`), and `e2e` **is** mandatory check since 2026-08-08
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/*.spec.ts | wc -l ; gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -412,13 +412,13 @@ ls tests/e2e/*.spec.ts | wc -l ; gh api repos/melgarafael/DeskcommCRM/branches/m
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** **Exatamente 1 spec E2E segue fora do CI** (`vps-fresh-onboarding` — a lista viva é `FORA_DO_CI` em `.github/workflows/e2e.yml`), e o `e2e` **é** check obrigatório. Ou seja: um PR que quebre o `e2e` não entra — mas a jornada de instalação fresca, que é o produto que se vende, continua sem gate. Se você mexeu nela, a prova é sua.
+**Suggestion:** **Exactly 1 E2E spec remains outside the CI** (`vps-fresh-onboarding` — the live list is `FORA_DO_CI` in `.github/workflows/e2e.yml`), and the `e2e` **is** mandatory check. In other words: a PR that breaks `e2e` does not enter — but the journey of fresh installation, which is the product that is sold, continues without a gate. If you messed with it, the proof is yours.
 
 ### L168 · FALSA · gravidade alta · pendencia
 
-> Rate limit HTTP existe em **2** pontos do código (webhook de captação e dispatcher de IA); login, signup, aceite de convite, crons e MCP estão sem. Não há lockout por conta no login.
+> Rate limit HTTP exists in **2** points of the code (capture webhook and AI dispatcher); login, signup, invitation acceptance, crons and MCP are missing. There is no account lockout at login.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn 'auth/rate-limit' app/ lib/ proxy.ts --include='*.ts' --include='*.tsx' | grep -v '\.test\.' ; grep -n 'contaBloqueadaPorFalhas\|registrarFalhaDeLogin' app/actions/auth/signInWithPassword.ts ; sed -n '136,142p' lib/auth/rate-limit.ts
@@ -437,15 +437,15 @@ AUTH_LIMITS = { login: {ip: loginIpLimit(), id: 5, windowSec: 300}, signup: {ip:
 (além disso: app/api/v1/webhooks/in/[token]/
 ```
 
-**Sugestão:** Rate limit HTTP cobre hoje o webhook de captação, o dispatcher de IA e as quatro portas de auth — login, signup, recuperação de senha e aceite de convite (`AUTH_LIMITS` em `lib/auth/rate-limit.ts`). **Há** lockout por conta no login: 5 senhas erradas na mesma conta em 5 min trancam a janela, inclusive contra ataque distribuído por muitos IPs (`contaBloqueadaPorFalhas` / `registrarFalhaDeLogin`, chamados em `app/actions/auth/signInWithPassword.ts`). Continuam sem limitador: crons e MCP. Reconfira quem importa o módulo: `grep -rn 'auth/rate-limit' app/ lib/ --include='*.ts*' | grep -v '\.test\.'`.
+**Suggestion:** Rate limit HTTP currently covers the capture webhook, the AI dispatcher and the four auth ports — login, signup, password recovery and invitation acceptance (`AUTH_LIMITS` on `lib/auth/rate-limit.ts`). **There is** lockout per account at login: 5 wrong passwords on the same account in 5 minutes lock the window, including against attacks distributed by many IPs (`contaBloqueadaPorFalhas` / `registrarFalhaDeLogin`, called `app/actions/auth/signInWithPassword.ts`). They continue without a limiter: crons and MCP. Recheck who imports the module: `grep -rn 'auth/rate-limit' app/ lib/ --include='*.ts*' | grep -v '\.test\.'`.
 
-**Vira teste:** tests/unit: signInWithPassword chama contaBloqueadaPorFalhas antes do provedor e registrarFalhaDeLogin depois de senha errada (guarda o comportamento, não o nome)
+**Test becomes:** tests/unit: signInWithPassword calls contaBloqueadaPorFalhas before the provider and registrarFalhaDeLogin after the wrong password (saves the behavior, not the name)
 
 ### L170 · FRAGIL · gravidade media · sobre-o-codigo
 
-> Fallback do rate limit é **em memória** — sem Upstash configurado o limite é por processo.
+> Fallback of the rate limit is **in memory** — without Upstash configured the limit is per process.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'UPSTASH' lib/env.ts ; sed -n '44,62p' lib/ai/dispatcher/rate-limit.ts
@@ -460,13 +460,13 @@ lib/env.ts:84:  UPSTASH_REDIS_REST_TOKEN: required("UPSTASH_REDIS_REST_TOKEN"),
 comentário do próprio módulo: "A versão anterior dizia que as duas variáveis do Upstash são 'opcionais no kit self-host, então sem elas este é o caminho normal': falso, e medido — `lib/env.ts:83-84` as declara `required()`, o app não sobe sem elas. O que de fato leva para cá é Redis INALCANÇÁVEL com a variável presente"
 ```
 
-**Sugestão:** Fallback do rate limit é **em memória** — mas o gatilho não é "sem Upstash configurado": `lib/env.ts` declara as duas variáveis do Upstash como `required()` e o app não sobe sem elas. O que cai para a memória é **Redis inalcançável com a variável presente** (contêiner `srh` parado, rede caída, URL errada) — e aí o limite passa a ser por processo.
+**Suggestion:** Rate limit fallback is **in memory** — but the trigger is not "without Upstash configured": `lib/env.ts` declares the two Upstash variables as `required()` and the app does not launch without them. What falls into memory is **Redis unreachable with the variable present** (container `srh` stopped, network down, wrong URL) — and then the limit becomes per process.
 
 ### L172 · FALSA · gravidade alta · pendencia
 
 > **6 vars de `lib/env.ts` faltam no `.env.example`**, incluindo 3 secrets.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 comm -23 <(grep -oE '^\s{2}[A-Z][A-Z0-9_]+:' lib/env.ts | tr -d ' :' | sort -u) <(grep -oE '^[A-Z][A-Z0-9_]+' .env.example | sort -u)
@@ -480,15 +480,15 @@ NODE_ENV
 (45 chaves em lib/env.ts; 54 no .env.example; única ausente é NODE_ENV, que não é secret nem var de configuração do operador. Spot-check dos secrets: AI_CRED_AES_KEY:40, CPF_ENCRYPTION_KEY:33, LGPD_SIGNING_KEY:132, IMPERSONATE_COOKIE_SECRET:124, NUVEMSHOP_OAUTH_ENCRYPTION_KEY:35, WAHA_BYO_ENCRYPTION_KEY:37, INTERNAL_SECRET:18, INTERNAL_CRON_SECRET:20, WAHA_HMAC_SECRET:50 — todos presentes)
 ```
 
-**Sugestão:** Toda var de `lib/env.ts` está no `.env.example` exceto `NODE_ENV` (que o runtime define, não o operador). Se você adicionar env var, adicione nos dois lugares (item 9 do DoD) — e confira com `comm -23 <(grep -oE '^\s{2}[A-Z][A-Z0-9_]+:' lib/env.ts | tr -d ' :' | sort -u) <(grep -oE '^[A-Z][A-Z0-9_]+' .env.example | sort -u)`.
+**Suggestion:** Every var from `lib/env.ts` is in `.env.example` except `NODE_ENV` (which the runtime defines, not the operator). If you add env var, add it in both places (DoD item 9) — and check with `comm -23 <(grep -oE '^\s{2}[A-Z][A-Z0-9_]+:' lib/env.ts | tr -d ' :' | sort -u) <(grep -oE '^[A-Z][A-Z0-9_]+' .env.example | sort -u)`.
 
-**Vira teste:** tests/unit: toda chave do schema de lib/env.ts aparece em .env.example (allowlist explícita para NODE_ENV) — gate que substitui a contagem em prosa
+**Becomes a test:** tests/unit: every schema key from lib/env.ts appears in .env.example (explicit allowlist for NODE_ENV) — gate that replaces the count in prose
 
 ### L176 · FALSA · gravidade media · contagem
 
-> **89 dos 169 handlers de `app/api/**` usam service role** — sem gate automático para o filtro de `organization_id`
+> **89 of `app/api/**`'s 169 handlers use service role** — no automatic gate for `organization_id`'s filter
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rl "createAdminClient" app/api --include='route.ts' | wc -l ; git ls-files 'app/api/**/route.ts' | wc -l
@@ -501,16 +501,16 @@ grep -rl "createAdminClient" app/api --include='route.ts' | wc -l ; git ls-files
 203
 ```
 
-**Sugestão:** Boa parte dos handlers de `app/api/**` usa service role — **sem gate automático** para o filtro de `organization_id`. Meça hoje: `grep -rl createAdminClient app/api --include=route.ts | wc -l` de `git ls-files 'app/api/**/route.ts' | wc -l`. Escrevendo handler novo, o filtro é responsabilidade sua.
+**Suggestion:** Most `app/api/**` handlers use service role — **without automatic gate** for the `organization_id` filter. Measure today: `grep -rl createAdminClient app/api --include=route.ts | wc -l` of `git ls-files 'app/api/**/route.ts' | wc -l`. Writing new handler, the filter is your responsibility.
 
 
 ## `CLAUDE.md` — 14
 
 ### L8 · FALSA · gravidade media · contagem
 
-> índice dos 149 docs
+> index of 149 docs
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && git ls-files 'docs/**/*.md' | wc -l && git ls-files 'docs/*.md' 'docs/**/*.md' | sort -u | wc -l && sed -n '13p' docs/index.md
@@ -522,15 +522,15 @@ cd "$(git rev-parse --show-toplevel)" && git ls-files 'docs/**/*.md' | wc -l && 
 Régua declarada pelo próprio índice (`git ls-files 'docs/**/*.md' | wc -l`): 151. Contando também os 10 `.md` da raiz de docs/ (`git ls-files 'docs/*.md' 'docs/**/*.md' | sort -u | wc -l`): 161. docs/index.md:13 ainda diz "Mapa dos **149** arquivos `.md` de `docs/`, espalhados por **24** subpastas" — e `find docs -mindepth 1 -type d | wc -l` devolve 30. O cabeçalho do índice declara `audited_against: origin/main @ 789dfa6 (v1.0.0, 2026-07-27)`.
 ```
 
-**Sugestão:** - [`docs/index.md`]\(docs/index.md\) — índice dos docs de `docs/`, com regra de precedência quando dois docs discordam. Use antes de sair varrendo `docs/`. **O total citado lá dentro está congelado em 2026-07-27** — se precisar do número, conte: `git ls-files 'docs/*.md' 'docs/**/*.md' | sort -u | wc -l`.
+**Suggestion:** - [`docs/index.md`]\(docs/index.md\) — index of `docs/`'s docs, with precedence rule when two docs disagree. Use before going out sweeping `docs/`. **The total mentioned inside is frozen at 2026-07-27** — if you need the number, count: `git ls-files 'docs/*.md' 'docs/**/*.md' | sort -u | wc -l`.
 
-**Vira teste:** tests/unit/doc-index.test.ts: extrair o número em negrito de docs/index.md:13 e comparar com a régua que a própria linha declara; reprovar na divergência.
+**Test becomes:** tests/unit/doc-index.test.ts: extract the bold number from docs/index.md:13 and compare it with the ruler that the line itself declares; disapprove of the divergence.
 
 ### L31 · FALSA · gravidade media · sobre-o-codigo
 
 > **Rate limit:** Upstash Redis sliding window
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && sed -n '17,20p' lib/auth/rate-limit.ts && sed -n '4p' lib/ai/dispatcher/rate-limit.ts
@@ -542,13 +542,13 @@ cd "$(git rev-parse --show-toplevel)" && sed -n '17,20p' lib/auth/rate-limit.ts 
 lib/auth/rate-limit.ts:17-19: "Janela FIXA (é o que `checkRateLimit` implementa: `INCR` + `EXPIRE`), então uma rajada na virada da janela passa em dobro." lib/ai/dispatcher/rate-limit.ts:4: "Fixed-window counter on Upstash Redis: `ai-runs:<org>:<window-start>` with …". Nenhuma implementação de sliding window na superfície de rate limit.
 ```
 
-**Sugestão:** - **Rate limit:** contador de **janela fixa** em Upstash Redis (`INCR` + `EXPIRE`, `lib/ai/dispatcher/rate-limit.ts`), com degradação para contador em memória do processo quando Upstash não está configurado. Janela fixa deixa passar rajada na virada — é limite de abuso, não de precisão. Sliding window nunca foi implementado; onde os docs antigos dizem isso, eles copiaram o PRD.
+**Suggestion:** - **Rate limit:** **fixed window counter** at Upstash Redis (`INCR` + `EXPIRE`, `lib/ai/dispatcher/rate-limit.ts`), with degradation to counter in process memory when Upstash is not configured. Fixed window allows gusts to pass when turning — this is a limit for abuse, not precision. Sliding window was never implemented; where the old docs say this, they copied the PRD.
 
 ### L32 · FRAGIL · gravidade baixa · data-versao
 
 > strings tipo `"anthropic/claude-sonnet-4-6"`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && sed -n '24,34p' lib/ai/gateway.ts
@@ -560,13 +560,13 @@ cd "$(git rev-parse --show-toplevel)" && sed -n '24,34p' lib/ai/gateway.ts
 lib/ai/gateway.ts:24-33 — `export type ModelId = "anthropic/claude-sonnet-5" | "anthropic/claude-opus-5" | "anthropic/claude-haiku-4-5" | "openai/text-embedding-3-small" | (string & {})`; `DEFAULT_BOT_MODEL = "anthropic/claude-sonnet-5"`. O ID citado no doc (`claude-sonnet-4-6`) não está mais na união canônica — sobrevive só em fixtures de teste (lib/followup/plano-de-tempo.test.ts) e no comentário do próprio gateway.ts:5.
 ```
 
-**Sugestão:** - **AI:** Vercel AI Gateway (Anthropic primário; OpenAI backup pra embeddings). Os IDs canônicos vivem na união `ModelId` de `lib/ai/gateway.ts` — leia lá em vez de copiar um exemplo daqui; hoje o default de chat é `DEFAULT_BOT_MODEL`.
+**Suggestion:** - **AI:** Vercel AI Gateway (Anthropic primary; OpenAI backup for embeddings). The canonical IDs live in the union `ModelId` of `lib/ai/gateway.ts` — read there instead of copying an example from here; Today the chat default is `DEFAULT_BOT_MODEL`.
 
 ### L49 · FALSA · gravidade alta · sobre-o-codigo
 
-> POSTs de criação na API aceitam header `Idempotency-Key: <uuid>` (TTL 24h via Upstash)
+> POSTs API creation accepts header `Idempotency-Key: <uuid>` (TTL 24h via Upstash)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && grep -rln 'export async function POST' app/api/v1/ | wc -l && grep -rln 'Idempotency-Key' app/api/v1/ && grep -rn 'redis|upstash' 'app/api/v1/lgpd/requests/[id]/approve/route.ts'
@@ -578,13 +578,13 @@ cd "$(git rev-parse --show-toplevel)" && grep -rln 'export async function POST' 
 95 arquivos de rota declaram POST em app/api/v1/. Exatamente 1 lê o header: app/api/v1/lgpd/requests/[id]/approve/route.ts (linhas 41-45). E ele NÃO usa Upstash — persiste na tabela Postgres `idempotency_keys` (linha 81: `.from("idempotency_keys")`). Grep por redis/upstash nesse arquivo: 0 ocorrências.
 ```
 
-**Sugestão:** - Idempotência de POST **não é geral**: hoje só `POST /api/v1/lgpd/requests/{id}/approve` exige `Idempotency-Key`, e ele grava na tabela Postgres `idempotency_keys` (não em Upstash). Antes de assumir que sua rota nova herda isso, meça: `grep -rln 'Idempotency-Key' app/api/v1/`. Estender para os demais POSTs de criação é trabalho em aberto, não estado atual.
+**Suggestion:** - POST idempotence **is not general**: today only `POST /api/v1/lgpd/requests/{id}/approve` requires `Idempotency-Key`, and it writes to the Postgres `idempotency_keys` table (not Upstash). Before assuming that your new route inherits this, measure: `grep -rln 'Idempotency-Key' app/api/v1/`. Extending it to the other POSTs of creation is an open work, not the current state.
 
 ### L56 · FALSA · gravidade alta · sobre-o-codigo
 
-> Paginação: cursor opaco base64+HMAC por default
+> Pagination: opaque cursor base64+HMAC by default
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && grep -rn 'base64url' app/api/v1/leads/_handler.ts app/api/v1/messages/_handler.ts && for f in app/api/v1/messages/_handler.ts app/api/v1/leads/_handler.ts app/api/v1/admin/inbox/conversations/route.ts; do printf '%s createHmac=' $f; grep -c createHmac $f; done && grep -rln createHmac app/api/v1/
@@ -596,15 +596,15 @@ cd "$(git rev-parse --show-toplevel)" && grep -rn 'base64url' app/api/v1/leads/_
 leads/_handler.ts:125 e messages/_handler.ts:143 decodificam com `JSON.parse(Buffer.from(raw,"base64url").toString("utf8"))` — JSON em base64url, sem assinatura. createHmac = 0 nos três handlers de cursor. Em toda a app/api/v1 só 3 arquivos usam createHmac, e os três são webhooks da Nuvemshop (store-redact, customer-data-request, customer-redact).
 ```
 
-**Sugestão:** - Paginação: cursor opaco em **base64url de um JSON** — hoje **sem HMAC**. O cursor é adivinhável e forjável; trate-o como entrada não confiável e valide o payload decodificado antes de usar. Assinar o cursor é dívida aberta, não o estado do código: `grep -rln createHmac app/api/v1/` devolve só os webhooks da Nuvemshop.
+**Suggestion:** - Pagination: opaque cursor in **base64url of a JSON** — today **without HMAC**. The cursor is guessable and forgeable; treat it as untrusted input and validate the decoded payload before use. Subscribing the cursor is open debt, not the state of the code: `grep -rln createHmac app/api/v1/` only returns webhooks from Nuvemshop.
 
-**Vira teste:** tests/unit/cursor-assinado.test.ts: montar um cursor com base64url(JSON) alterado à mão e afirmar que o handler o REJEITA. Hoje ele nasce vermelho — é a catraca que segura a correção.
+**Test becomes:** tests/unit/cursor-assinado.test.ts: assemble a cursor with base64url(JSON) altered by hand and assert that the handler REJECTS it. Today it is born red — it is the ratchet that holds the correction.
 
 ### L60 · FALSA · gravidade media · sobre-o-codigo
 
 > Rate limit headers: `X-RateLimit-*` + `Retry-After` em 429
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && grep -rin 'x-ratelimit' --include='*.ts' --include='*.tsx' . | grep -v node_modules && grep -rn 'Retry-After' --include='*.ts' lib/ app/ | grep -v test
@@ -616,15 +616,15 @@ cd "$(git rev-parse --show-toplevel)" && grep -rin 'x-ratelimit' --include='*.ts
 `X-RateLimit` não aparece em NENHUM arquivo .ts/.tsx do repo — só em CLAUDE.md:60, docs/prd, docs/specs, docs/business-rules e lib/api/README.md. `Retry-After` é emitido em exatamente 1 rota: app/api/v1/webhooks/in/[token]/route.ts:62 (`"Retry-After": "60"`); lib/api/client.ts:152 só o LÊ. Bônus: lib/api/README.md:25 aponta para um `rate-limit.ts` que não existe em lib/api/ (o diretório tem client, errors, handlers, recusa, types, wrappers).
 ```
 
-**Sugestão:** - Rate limit: hoje o produto devolve `Retry-After` em **uma** rota (`app/api/v1/webhooks/in/[token]`) e **nenhum** header `X-RateLimit-*` — a família inteira só existe nos PRDs/specs. Se for implementar, faça no `fail()` de `lib/api/wrappers.ts` para valer em todas as rotas de uma vez; até lá não prometa o header a integrador. Confira: `grep -rin 'x-ratelimit' --include='*.ts' .`
+**Suggestion:** - Rate limit: today the product returns `Retry-After` on **one** route (`app/api/v1/webhooks/in/[token]`) and **none** header `X-RateLimit-*` — the entire family only exists in PRDs/specs. If you are going to implement it, do it at `fail()` of `lib/api/wrappers.ts` to be valid on all routes at once; Until then, don't promise the header to the integrator. Check it out: `grep -rin 'x-ratelimit' --include='*.ts' .`
 
-**Vira teste:** tests/unit/wrappers.test.ts: afirmar que `fail("rate_limited", …, { status: 429 })` responde com `Retry-After` e `X-RateLimit-Limit`. Nasce vermelho e vira a catraca.
+**Test becomes:** tests/unit/wrappers.test.ts: assert that `fail("rate_limited", …, { status: 429 })` responds with `Retry-After` and `X-RateLimit-Limit`. It is born red and turns into a ratchet.
 
 ### L61 · FRAGIL · gravidade baixa · sobre-o-codigo
 
-> `X-Request-Id` em toda response (correlaciona com audit log)
+> `X-Request-Id` in every response (correlates with audit log)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && grep -rln 'NextResponse.json' app/api/v1/ && grep -rln 'from "@/lib/api/wrappers"' app/api/v1/ | wc -l && grep -n 'X-Request-Id' lib/api/wrappers.ts
@@ -636,15 +636,15 @@ cd "$(git rev-parse --show-toplevel)" && grep -rln 'NextResponse.json' app/api/v
 lib/api/wrappers.ts seta o header em 3 pontos (linhas 56, 81, 91) — ok()/fail(). 211 arquivos de app/api/v1 importam os wrappers. Mas 3 rotas respondem por fora deles: app/api/v1/health/route.ts, app/api/v1/webhooks/meta/[token]/route.ts, app/api/v1/onboarding/whatsapp/session/route.ts — essas saem sem X-Request-Id.
 ```
 
-**Sugestão:** - `X-Request-Id` em toda response **que passa por `ok()`/`fail()`** (é o wrapper que o injeta). Três rotas respondem com `NextResponse.json` direto e escapam — `health`, `webhooks/meta/[token]` e `onboarding/whatsapp/session`. Rota nova usa o wrapper; se não usar, não é correlacionável.
+**Suggestion:** - `X-Request-Id` in every response **that goes through `ok()`/`fail()`** (it is the wrapper that injects it). Three routes respond with direct `NextResponse.json` and escape — `health`, `webhooks/meta/[token]`, and `onboarding/whatsapp/session`. New route uses the wrapper; if you don't use it, it's not correlatable.
 
-**Vira teste:** tests/unit/rotas-usam-wrappers.test.ts: varrer app/api/v1/**/route.ts, reprovar `NextResponse.json` fora de uma allowlist nomeada (catraca que só encolhe).
+**Test becomes:** tests/unit/rotas-usam-wrappers.test.ts: scan app/api/v1/**/route.ts, fail `NextResponse.json` outside a named allowlist (ratchet that only shrinks).
 
 ### L76 · FALSA · gravidade media · pendencia
 
-> Retenção 5 anos. Hot 90 dias, cold (S3) o resto
+> Retention 5 years. Hot 90 days, cold (S3) the rest
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && grep -rin 's3' --include='*.ts' --include='*.sql' lib/ app/api/v1/cron/ supabase/baseline.sql | grep -i 'audit\|cold\|arquiv' && grep -rn 'Retencao 5 anos' supabase/baseline.sql
@@ -656,13 +656,13 @@ cd "$(git rev-parse --show-toplevel)" && grep -rin 's3' --include='*.ts' --inclu
 Zero ocorrências de arquivamento em S3 ligado ao audit log. O único vestígio da política é um COMMENT: supabase/baseline.sql:1276 — `COMMENT ON TABLE "public"."api_audit_log" IS 'L-10: Append-only. Retencao 5 anos.'`. Nenhum cron/worker de expurgo ou de cold storage existe (nada em app/api/v1/cron/ toca retenção de audit).
 ```
 
-**Sugestão:** - Retenção pretendida: 5 anos (registrada como COMMENT em `api_audit_log`). **Nada disso é executado hoje**: não há expurgo de 90 dias nem arquivamento cold em S3 — a tabela só cresce. Tratar como pendência declarada, não como comportamento; quem dimensionar disco de VPS precisa saber disso.
+**Suggestion:** - Intended retention: 5 years (registered as COMMENT in `api_audit_log`). **None of this runs today**: there is no 90-day purge or cold archiving to S3 — the table just grows. Treat it as a declared pending issue, not as behavior; Anyone who sizes a VPS disk needs to know this.
 
 ### L92 · FRAGIL · gravidade media · sobre-o-codigo
 
 > STOP detection: regex `/STOP|PARAR|SAIR|UNSUBSCRIBE/i` no inbound → `is_blocked=true` automaticamente
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && grep -rn 'UNSUBSCRIBE' --include='*.ts' lib/ app/ workers/
@@ -674,15 +674,15 @@ cd "$(git rev-parse --show-toplevel)" && grep -rn 'UNSUBSCRIBE' --include='*.ts'
 lib/channels/pos-entrada.ts:73 — `export const STOP_RX = /(?<![\p{L}\p{N}])(STOP|PARAR|SAIR|UNSUBSCRIBE)(?![\p{L}\p{N}])/iu;`. A regex real tem lookarounds de borda unicode que a do doc não tem: a do doc casa dentro de palavra ("PARARIA", "SAIRAM", "desistop") e bloquearia o contato por engano.
 ```
 
-**Sugestão:** - STOP detection: `STOP_RX` em `lib/channels/pos-entrada.ts` — as palavras STOP/PARAR/SAIR/UNSUBSCRIBE **com borda de palavra unicode** (`(?<![\p{L}\p{N}])…(?![\p{L}\p{N}])`), senão "PARARIA" e "SAIRAM" bloqueiam o contato. Importe a constante; **nunca** redigite a regex.
+**Suggestion:** - STOP detection: `STOP_RX` in `lib/channels/pos-entrada.ts` — the words STOP/STOP/EXIT/UNSUBSCRIBE **with unicode word border** (`(?<![\p{L}\p{N}])…(?![\p{L}\p{N}])`), otherwise "PARARIA" and "SAIRAM" block the contact. Import the constant; **never** retype the regex.
 
-**Vira teste:** tests/unit/pos-entrada.test.ts: afirmar que STOP_RX NÃO casa 'PARARIA'/'SAIRAM'/'desistop' e casa 'PARAR'/'stop'.
+**Becomes a test:** tests/unit/pos-entrada.test.ts: assert that STOP_RX DOES NOT match 'PARARIA'/'SAIRAM'/'desistop' and matches 'PARAR'/'stop'.
 
 ### L250 · FRAGIL · gravidade baixa · sobre-o-codigo
 
 > pnpm typecheck   # tsc --noEmit (estrito)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && python3 -c "import json;print(json.load(open('package.json'))['scripts']['typecheck'])" && ls tsconfig*.json
@@ -694,13 +694,13 @@ cd "$(git rev-parse --show-toplevel)" && python3 -c "import json;print(json.load
 typecheck = `tsc --noEmit -p tsconfig.typecheck.json`. Existem DOIS tsconfig: tsconfig.json (com `"strict": true`, linha 11) e tsconfig.typecheck.json — o gate roda contra o segundo, não contra o default.
 ```
 
-**Sugestão:** pnpm typecheck   # tsc --noEmit -p tsconfig.typecheck.json (projeto próprio, não o tsconfig.json default)
+**Suggestion:** pnpm typecheck # tsc --noEmit -p tsconfig.typecheck.json (own project, not the default tsconfig.json)
 
 ### L253 · FALSA · gravidade media · contagem
 
-> pnpm test:db     # Postgres efêmero + baseline install/update + 364 invariantes
+> pnpm test:db # Postgres ephemeral + baseline install/update + 364 invariants
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && gh run view --job 94858059457 --log | grep -a 'Test Files\|Tests '
@@ -712,13 +712,13 @@ cd "$(git rev-parse --show-toplevel)" && gh run view --job 94858059457 --log | g
 Job `invariants` do run 31828419528 (ci.yml, main, HEAD 840917ed, 2026-08-14T18:26): "Test Files 103 passed (103)" e "Tests 760 passed | 1 expected fail | 1 skipped (762)". Controle local: `ls tests/invariants/*.ts | wc -l` = 107 arquivos.
 ```
 
-**Sugestão:** pnpm test:db     # Postgres efêmero + baseline install/update + a suíte de invariantes (conte: o job `invariants` imprime "Test Files"/"Tests" no fim do log)
+**Suggestion:** pnpm test:db # Postgres ephemeral + baseline install/update + the invariant suite (count: the job `invariants` prints "Test Files"/"Tests" at the end of the log)
 
 ### L254 · FALSA · gravidade media · sobre-o-codigo
 
-> pnpm test:e2e    # Playwright (requer dev server)
+> pnpm test:e2e # Playwright (requires dev server)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && sed -n '118,140p' playwright.config.ts
@@ -730,13 +730,13 @@ cd "$(git rev-parse --show-toplevel)" && sed -n '118,140p' playwright.config.ts
 playwright.config.ts:118-138 — `webServer: { command: \`pnpm exec next start --port ${PORT}\`, …, reuseExistingServer: false }`, com o comentário: "Produção (`next build` antes!): dev-server compila por rota (40-80s) e Turbopack dev quebra cookies() fora do request scope — inviável p/ e2e." Ou seja: a suíte SOBE o próprio servidor de produção e recusa reusar qualquer processo na porta. Contradiz o próprio CLAUDE.md:303, que manda usar `next build` + `next start`.
 ```
 
-**Sugestão:** pnpm test:e2e    # Playwright — exige `pnpm build` antes; ele sobe o próprio `next start` (nunca reusa servidor na porta)
+**Suggestion:** pnpm test:e2e # Playwright — requires `pnpm build` before; it goes up `next start` itself (never reuses the server on the port)
 
-### L261 · FALSA · gravidade alta · ativo-obrigatorio
+### L261 · FALSE · high severity · active-required
 
 > - **`verify`** (`ci.yml`) — typecheck + lint + test:unit.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && grep -n '      - name:' .github/workflows/ci.yml
@@ -748,15 +748,15 @@ cd "$(git rev-parse --show-toplevel)" && grep -n '      - name:' .github/workflo
 verify tem 5 passos executáveis: 'Typecheck' (pnpm typecheck), 'Lint' (pnpm lint), 'Channel provider leak' (pnpm lint:channels, ci.yml:35), 'Unit tests' (pnpm test:unit, ci.yml:38), 'Kit self-host (bash)' (pnpm test:shell, ci.yml:50). A descrição do CLAUDE.md nomeia 3 de 5.
 ```
 
-**Sugestão:** - **`verify`** (`ci.yml`) — cinco passos, não três: `typecheck`, `lint`, `lint:channels`, `test:unit` e `test:shell` (o kit self-host em bash). Confira a lista na fonte, que é onde ela muda: `grep -n '      - name:' .github/workflows/ci.yml`.
+**Suggestion:** - **`verify`** (`ci.yml`) — five steps, not three: `typecheck`, `lint`, `lint:channels`, `test:unit` and `test:shell` (the self-host kit in bash). Check the list in the source, which is where it changes: `grep -n '      - name:' .github/workflows/ci.yml`.
 
-**Vira teste:** tests/unit/doutrina-ci.test.ts: ler .github/workflows/ci.yml, extrair os `- name:` do job `verify`, e reprovar quando um passo existir no workflow e não estiver citado no bloco 'Testes' do CLAUDE.md
+**Becomes a test:** tests/unit/doutrina-ci.test.ts: read .github/workflows/ci.yml, extract the `- name:` from job `verify`, and fail when a step exists in the workflow and is not mentioned in the 'Tests' block of CLAUDE.md
 
 ### L264 · FALSA · gravidade media · contagem
 
-> roda **45 das 46 specs** Playwright (medido em 2026-08-14 @ `741c4ec8`; **reconte antes de citar**
+> runs **45 of 46 specs** Playwright (measured on 2026-08-14 @ `741c4ec8`; **count before quoting**
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && ls tests/e2e/*.spec.ts | wc -l && python3 -c "import yaml;e=yaml.safe_load(open('.github/workflows/e2e.yml'))['jobs']['e2e']['env'];print('RODOU',len(e['SPECS_PARTE_1'].split())+len(e['SPECS_PARTE_2'].split()),'FORA',len(e['FORA_DO_CI'].split()))"
@@ -768,18 +768,18 @@ cd "$(git rev-parse --show-toplevel)" && ls tests/e2e/*.spec.ts | wc -l && pytho
 48 specs no disco. SPECS_PARTE_1 = 25, SPECS_PARTE_2 = 22 → RODOU 47; FORA_DO_CI = 1 (vps-fresh-onboarding.spec.ts). Ou seja: 47 de 48, não 45 de 46. Nenhuma spec fora das três listas (a soma fecha).
 ```
 
-**Sugestão:** - **`e2e`** (`e2e.yml`) — sobe Supabase local, aplica o `baseline.sql` e roda todas as specs de `tests/e2e/` menos as declaradas em `FORA_DO_CI`. **Não cite o número aqui** — ele já apodreceu quatro vezes. Meça: `ls tests/e2e/*.spec.ts | wc -l` para o disco, e o passo "Declarar o que este job ainda NÃO cobre" do próprio job, que CONTA em vez de afirmar. A exclusão de hoje é `vps-fresh-onboarding` (precisa de WAHA + Redis + Resend + Nuvemshop) — e ela é a **P0** da doutrina de QA Visual, ou seja, `e2e` verde **não** prova a jornada de instalação fresca, que é o produto que se vende.
+**Suggestion:** - **`e2e`** (`e2e.yml`) — go up Supabase local, apply `baseline.sql` and run all specs from `tests/e2e/` except those declared in `FORA_DO_CI`. **Do not quote the number here** — it has already rotted four times. Measure: `ls tests/e2e/*.spec.ts | wc -l` for the disk, and the "Declare what this job does NOT yet cover" step from the job itself, which COUNTS rather than asserts. Today's exclusion is `vps-fresh-onboarding` (needs WAHA + Redis + Resend + Nuvemshop) — and it is the **P0** of the Visual QA doctrine, that is, `e2e` green **does not** prove the fresh installation journey, which is the product that is sold.
 
-**Vira teste:** tests/unit/e2e-cobertura-completa.test.ts já garante a SOMA das três listas. Falta o complemento: reprovar quando o CLAUDE.md contiver a string 'das NN specs' — o número não deve existir na doutrina.
+**Test becomes:** tests/unit/e2e-cobertura-completa.test.ts already guarantees the SUM of the three lists. The complement is missing: fail when CLAUDE.md contains the string 'das NN specs' — the number must not exist in the doctrine.
 
 
 ## `CONTRIBUTING.md` — 11
 
 ### L7 · FRAGIL · gravidade media · ponteiro
 
-> Identifique o epic de origem em [`docs/stories/epics/MASTER.md`]\(docs/stories/epics/MASTER.md\).
+> Identify the originating epic in [`docs/stories/epics/MASTER.md`]\(docs/stories/epics/MASTER.md\).
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git log -1 --format='%h %ad %s' --date=short -- docs/stories/epics/ ; git log --since="2026-05-14" --oneline -- docs/stories/epics/ | wc -l ; git log -1 --format=%ad --date=short
@@ -791,15 +791,15 @@ git log -1 --format='%h %ad %s' --date=short -- docs/stories/epics/ ; git log --
 Último toque: `3eb57cf4 2026-05-06 feat(epic-13): UI Lista agentes + Credentials [wave 10]`. Commits nos últimos 3 meses: **0**. HEAD é de 2026-08-14 — o diretório está parado há 3 meses e 8 dias. O arquivo EXISTE (257 linhas), mas o processo que ele descreve morreu.
 ```
 
-**Sugestão:** 3. Se a sua mudança nasce de uma issue, cite o número dela no PR. (`docs/stories/epics/` é registro histórico da construção do MVP — último commit em 2026-05-06; não é mais o ponto de partida de contribuição.)
+**Suggestion:** 3. If your change arises from an issue, mention its number in the PR. (`docs/stories/epics/` is a historical record of MVP construction — last commit on 2026-05-06; no longer the starting point for contributions.)
 
-**Vira teste:** assertar que CONTRIBUTING.md não manda "identificar o epic de origem" se `git log -1 --format=%ct -- docs/stories/epics/` for mais velho que N dias — ou, mais simples, marcar o diretório como histórico e proibir a instrução
+**Test becomes:** assert that CONTRIBUTING.md does not order "identify the origin epic" if `git log -1 --format=%ct -- docs/stories/epics/` is older than N days — or, more simply, mark the directory as historical and prohibit the instruction
 
 ### L22 · FALSA · gravidade media · sobre-o-codigo
 
-> Conventional commits + escopo `EPIC-XX`
+> Conventional commits + scope `EPIC-XX`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git log -60 --format=%s | grep -oE '^[a-z]+\(([^)]+)\)' | sed -E 's/^[a-z]+\(//;s/\)$//' | sort | uniq -c | sort -rn | head -12
@@ -811,13 +811,13 @@ git log -60 --format=%s | grep -oE '^[a-z]+\(([^)]+)\)' | sed -E 's/^[a-z]+\(//;
 15 marca / 12 onboarding / 3 kit / 2 runbook / 2 ci / 2 auth / 1 vocabulário / 1 u6c / 1 u6b / 1 p4 / 1 merge / 1 J1.21 — **zero** commits com escopo `EPIC-XX` nos últimos 60.
 ```
 
-**Sugestão:** Conventional commits. O escopo é o **assunto real da mudança** — a área (`marca`, `onboarding`, `kit`, `ci`, `auth`) ou o número da issue (`#184`). Exemplos do que está na `main`:  ``` fix(#184): o gate de idempotência deixa de ser decorativo feat(packaging): o worker e o scheduler viram imagem publicada docs(runbook): deploy com os dois arquivos de compose ```  Confira o padrão vigente antes de copiar daqui: `git log -30 --format=%s`.
+**Suggestion:** Conventional commits. The scope is the **actual subject of the change** — the area (`marca`, `onboarding`, `kit`, `ci`, `auth`) or the issue number (`#184`). Examples of what is in `main`: ``` fix(#184): o gate de idempotência deixa de ser decorativo feat(packaging): o worker e o scheduler viram imagem publicada docs(runbook): deploy com os dois arquivos de compose ``` Check the current standard before copying from here: `git log -30 --format=%s`.
 
 ### L30 · FALSA · gravidade baixa · sobre-o-codigo
 
-> O assunto deve ser imperativo e ≤72 chars.
+> The subject must be imperative and ≤72 chars.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git log -60 --format=%s | awk 'length($0)>72' | wc -l
@@ -829,13 +829,13 @@ git log -60 --format=%s | awk 'length($0)>72' | wc -l
 35 (de 60 commits, 58% estouram os 72 chars — inclusive os da própria `main` recente)
 ```
 
-**Sugestão:** Mensagens em PT-BR são aceitas e o assunto deve ser imperativo. **Não há teto de caracteres imposto** — a `main` tem assuntos longos de propósito, porque a frase que explica a mudança vale mais que a coluna 72. Se quiser conferir a prática atual: `git log -30 --format=%s | awk '{print length($0)}' | sort -n | tail -1`.
+**Suggestion:** Messages in PT-BR are accepted and the subject must be imperative. **There is no character limit imposed** — `main` has long subjects on purpose, because the sentence that explains the change is worth more than column 72. If you want to check the current practice: `git log -30 --format=%s | awk '{print length($0)}' | sort -n | tail -1`.
 
 ### L34 · FRAGIL · gravidade media · ponteiro
 
-> O `epic-executor` consome o frontmatter (`epic_id`, `priority`, `depends_on`, `status`) e executa wave-by-wave com validação E2E continuous.
+> The `epic-executor` consumes the frontmatter (`epic_id`, `priority`, `depends_on`, `status`) and performs wave-by-wave with continuous E2E validation.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls .claude/skills/ ; test -e .claude/skills/epic-executor && echo existe || echo AUSENTE_NO_REPO ; grep -rn 'epic_id\|priority\|depends_on' ~/.claude/skills/epic-executor/scripts/*.py | head -5
@@ -847,15 +847,15 @@ ls .claude/skills/ ; test -e .claude/skills/epic-executor && echo existe || echo
 `.claude/skills/` do repo contém apenas `DeskcommCRM` e `sistema-vivo` → `AUSENTE_NO_REPO`. A skill só existe em `~/.claude/skills/epic-executor/` (instalação pessoal do mantenedor); os campos são de fato lidos lá (`init_epic_state.py:29,54,87,144`). Frontmatter: 15/15 arquivos `EPIC-*.md` têm `epic_id`, `priority`, `depends_on` e `status`.
 ```
 
-**Sugestão:** Remover a seção `### epic-executor`. Ela descreve uma ferramenta que **não está no repositório** (`.claude/skills/` só traz `DeskcommCRM` e `sistema-vivo`) e um fluxo parado desde 2026-05-06 — quem vem de fora não tem como executá-la e vai gastar tempo procurando. Se ficar, precisa dizer em uma linha: "ferramenta interna do mantenedor, não distribuída no clone".
+**Suggestion:** Remove the `### epic-executor` section. She describes a tool that **is not in the repository** (`.claude/skills/` only brings `DeskcommCRM` and `sistema-vivo`) and a flow stopped since 2026-05-06 — anyone coming from outside has no way to run it and will spend time looking for it. If it stays, it needs to say in one line: "maintainer's internal tool, not distributed in the clone".
 
-**Vira teste:** para cada ferramenta citada como parte do fluxo em CONTRIBUTING.md, assertar que ela existe no repositório (`.claude/skills/<nome>` ou `package.json` scripts)
+**Test:** for each tool mentioned as part of the flow in CONTRIBUTING.md, assert that it exists in the repository (`.claude/skills/<nome>` or `package.json` scripts)
 
 ### L38 · FRAGIL · gravidade baixa · pendencia
 
-> Ao finalizar um epic: 1. Atualizar frontmatter `status: pending → completed (partial: ...)` ... 3. Atualizar a row correspondente em `docs/stories/epics/MASTER.md`.
+> When finishing an epic: 1. Update front matter `status: pending → completed (partial: ...)` ... 3. Update the corresponding row in `docs/stories/epics/MASTER.md`.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git log --since="2026-05-14" --oneline -- docs/stories/epics/ | wc -l
@@ -867,13 +867,13 @@ git log --since="2026-05-14" --oneline -- docs/stories/epics/ | wc -l
 0 — nenhum commit atualizou frontmatter ou MASTER.md em 3 meses, apesar de a `main` ter recebido dezenas de features nesse período (packaging, marca própria, onboarding, MFA opcional).
 ```
 
-**Sugestão:** Remover junto com a seção `### epic-executor` (mesmo processo, mesma morte). Se houver intenção de reviver, o passo é uma issue com dono — não um parágrafo num doc que ninguém executa.
+**Suggestion:** Remove together with the `### epic-executor` section (same process, same death). If there is an intention to revive, the step is an issue with an owner — not a paragraph in a doc that no one executes.
 
-### L50 · FRAGIL · gravidade media · ativo-obrigatorio
+### L50 · FRAGILE · medium severity · active-obligatory
 
-> **O que o CI reprova sozinho** — rode antes de abrir o PR e não terá surpresa:
+> **What the CI fails on its own** — run it before opening the PR and you won't be surprised:
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")' ; grep -n 'run: pnpm' .github/workflows/ci.yml .github/workflows/perf.yml
@@ -885,13 +885,13 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_st
 Obrigatórios: verify, build-and-size, invariants, e2e, imagens-ok. O bloco local cobre `verify` (typecheck, lint, lint:channels, test:unit, test:shell), `build-and-size` (pnpm build) e `invariants` (pnpm test:db) — **3 dos 5**. `e2e` e `imagens-ok` não são exercitados por nenhum comando desse bloco.
 ```
 
-**Sugestão:** **O que você consegue reproduzir na sua máquina** — cobre 3 dos 5 checks obrigatórios (`verify`, `build-and-size`, `invariants`):  ```bash pnpm typecheck && pnpm lint && pnpm lint:channels && pnpm test:unit && pnpm test:shell && pnpm build pnpm test:db   # precisa de Docker; sobe um Postgres limpo e aplica o baseline ```  Os outros dois — `e2e` e `imagens-ok` — só rodam no CI e podem te surpreender no PR: o `e2e` sobe Supabase local, e o `imagens-ok` constrói as três imagens Docker (o `next build` de dentro da imagem não enxerga `tests/`, então ele pega coisa que o `pnpm build` daqui não pega).
+**Suggestion:** **What you can reproduce on your machine** — covers 3 of the 5 mandatory checks (`verify`, `build-and-size`, `invariants`): ```bash pnpm typecheck && pnpm lint && pnpm lint:channels && pnpm test:unit && pnpm test:shell && pnpm build pnpm test:db   # precisa de Docker; sobe um Postgres limpo e aplica o baseline ``` The other two — `e2e` and `imagens-ok` — only run on CI and can surprise you in PR: `e2e` goes up Supabase local, and `imagens-ok` builds the three images Docker (the `next build` inside the image doesn't see `tests/`, so he picks up things that the `pnpm build` here doesn't get).
 
-### L69 · FALSA · gravidade media · ativo-obrigatorio
+### L69 · FALSE · medium severity · active-required
 
-> Nenhum job de CI confere isso
+> No CI job checks this
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 pnpm vitest run tests/unit/manifest-x-migrations.test.ts 2>&1 | tail -5 ; grep -n 'run: pnpm test:unit' .github/workflows/ci.yml
@@ -903,15 +903,15 @@ pnpm vitest run tests/unit/manifest-x-migrations.test.ts 2>&1 | tail -5 ; grep -
 Test Files 1 passed (1) / Tests 6 passed (6) — e `.github/workflows/ci.yml:38: run: pnpm test:unit` dentro do job `verify` (required check). O arquivo guarda os DOIS sentidos: linha do MANIFEST sem arquivo e arquivo sem linha no MANIFEST.
 ```
 
-**Sugestão:** O CI confere DUAS das três pernas: `tests/unit/manifest-x-migrations.test.ts` (roda no `verify`) reprova migration sem linha no MANIFEST e linha no MANIFEST sem arquivo. A perna que **nenhum job confere** é o baseline: migration sem apêndice em `supabase/baseline.sql` passa verde e simplesmente não chega em quem instalou numa VPS. Confira com `pnpm vitest run tests/unit/manifest-x-migrations.test.ts`
+**Suggestion:** The CI checks TWO of the three legs: `tests/unit/manifest-x-migrations.test.ts` (runs on `verify`) fails migration without a line in the MANIFEST and a line in the MANIFEST without a file. The leg that **no job checks** is the baseline: migration without appendix in `supabase/baseline.sql` goes green and simply doesn't reach anyone who installed it on a VPS. Check it out with `pnpm vitest run tests/unit/manifest-x-migrations.test.ts`
 
-**Vira teste:** grep em CONTRIBUTING.md por "Nenhum job de CI confere" cruzado com a existência de tests/unit/manifest-x-migrations.test.ts — se o teste existe, a frase é falsa
+**Becomes test:** grep in CONTRIBUTING.md for "No CI job matches" crossed with the existence of tests/unit/manifest-x-migrations.test.ts — if the test exists, the sentence is false
 
 ### L72 · FALSA · gravidade alta · pendencia
 
-> O CI reprova serviço `build:`-only e instalação em tag móvel (imagem quebrada ainda não bloqueia merge)
+> CI deprecates `build:`-only service and installation on mobile tag (broken image still does not block merge)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")' ; sed -n '70,79p' CONTRIBUTING.md
@@ -924,15 +924,15 @@ verify, build-and-size, invariants, e2e, imagens-ok
 (e, 5 linhas abaixo, o próprio CONTRIBUTING.md já lista imagens-ok como obrigatório: "Obrigatórios: `verify`, `invariants` (isolamento RLS), `build-and-size`, `e2e` e `imagens-ok`.")
 ```
 
-**Sugestão:** O CI reprova serviço `build:`-only, instalação em tag móvel e imagem quebrada (`imagens-ok` é required check da `main`);
+**Suggestion:** The CI disapproves service `build:`-only, installation on mobile tag and broken image (`imagens-ok` check from `main` is required);
 
-**Vira teste:** o mesmo teste textual do achado da linha 390 — a frase foi replantada no irmão, e o arquivo se contradiz cinco linhas abaixo
+**Test becomes:** the same textual test as found in line 390 — the phrase was replanted in the brother, and the file contradicts itself five lines below
 
 ### L72 · FALSA · gravidade alta · pendencia
 
-> O CI reprova serviço `build:`-only e instalação em tag móvel (imagem quebrada ainda não bloqueia merge)
+> CI deprecates `build:`-only service and installation on mobile tag (broken image still does not block merge)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -944,15 +944,15 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_st
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** O CI reprova serviço `build:`-only, instalação em tag móvel **e imagem que não constrói** — as três coisas bloqueiam merge. Confira a lista viva com `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts'`;
+**Suggestion:** CI deprecates service `build:`-only, installation on mobile tag **and image that does not build** — all three things block merge. Check out the live list with `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts'`;
 
-**Vira teste:** expect(contexts).toContain('imagens-ok') — assertar que o parêntese "ainda não bloqueia" não sobrevive à ativação do check; ou um teste de doc que proíba a string "ainda não bloqueia merge" em CONTRIBUTING.md enquanto imagens-ok estiver na branch protection
+**Test becomes:** expect(contexts).toContain('images-ok') — assert that the parenthesis "does not block yet" does not survive the activation of the check; or a doc test that disallows the string "does not block merge yet" in CONTRIBUTING.md while images-ok is in the protection branch
 
 ### L82 · FRAGIL · gravidade baixa · ponteiro
 
-> O `imagens-ok` (em `.github/workflows/publish-image.yml`) constrói as três imagens que o self-hoster instala
+> The `imagens-ok` (at `.github/workflows/publish-image.yml`) builds the three images that the self-hoster installs
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn 'imagens-ok' .github/workflows/ ; sed -n '160,180p' .github/workflows/publish-image.yml ; sed -n '58,90p' .github/workflows/publish-image.yml | grep 'name:\|dockerfile:'
@@ -964,15 +964,15 @@ grep -rn 'imagens-ok' .github/workflows/ ; sed -n '160,180p' .github/workflows/p
 `.github/workflows/publish-image.yml:160:  imagens-ok:` — existe e o path está certo. Mas o job é fachada: `needs: [build-and-push]`, `permissions: {}`, e o único step roda `[ "${{ needs.build-and-push.result }}" = "success" ]`. Quem constrói é `build-and-push`, matriz de 3: deskcommcrm/Dockerfile, deskcomm-worker/Dockerfile.worker, deskcomm-scheduler/Dockerfile.scheduler.
 ```
 
-**Sugestão:** O `publish-image.yml` constrói as três imagens que o self-hoster instala (`deskcommcrm`, `deskcomm-worker`, `deskcomm-scheduler`); o check `imagens-ok` é o job de fachada que reprova quando qualquer uma delas falha. Roda em PR e **bloqueia** desde 2026-08-13.
+**Suggestion:** `publish-image.yml` builds the three images that the self-hoster installs (`deskcommcrm`, `deskcomm-worker`, `deskcomm-scheduler`); check `imagens-ok` is the facade job that fails when any of them fail. Runs in PR and **blocks** since 2026-08-13.
 
-**Vira teste:** assertar que o job `imagens-ok` existe em .github/workflows/publish-image.yml e que sua lista `needs` cobre o job da matriz de 3 imagens
+**Test becomes:** assert that the job `imagens-ok` exists in .github/workflows/publish-image.yml and that its list `needs` covers the job in the 3-image matrix
 
 ### L139 · FALSA · gravidade media · ponteiro
 
-> Veja [`README.md`]\(README.md\) §Como rodar local.
+> See [`README.md`]\(README.md\) §How to run local.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'Como rodar local' README.md ; grep -n '^#' README.md
@@ -984,18 +984,18 @@ grep -n 'Como rodar local' README.md ; grep -n '^#' README.md
 grep 'Como rodar local' → sem saída (0 ocorrências). Seções reais do README: `## ⚡ Instalar na sua VPS`, `## 🔄 Atualizar`, `## 🧑‍💻 Desenvolvimento (só pra contribuir com o código)` (linha 265), `## 🧪 Testes` (321).
 ```
 
-**Sugestão:** Veja [`README.md`]\(README.md\) §🧑‍💻 Desenvolvimento — inclui a receita de schema (aplique o `baseline.sql`, **não** as `migrations/`).
+**Suggestion:** See [`README.md`]\(README.md\) §🧑‍💻 Development — includes schema recipe (apply `baseline.sql`, **not** `migrations/`).
 
-**Vira teste:** para cada link markdown com âncora `§<texto>` num doc, assertar que `<texto>` aparece como heading no arquivo apontado
+**Test:** for each markdown link with anchor `§<texto>` in a document, assert that `<texto>` appears as a heading in the pointed file
 
 
 ## `README.en.md` — 14
 
-### L123 · FALSA · gravidade alta · ativo-obrigatorio
+### L123 · FALSE · high severity · active-required
 
 > have **Google Authenticator** or **Authy** at hand — the first admin login requires MFA
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 npx tsx <chama exigeCadastroDeMfa({role:'admin',isPlatformAdmin:true,plataformaExige:false,empresaExige:false})> ; grep -n 'mfa_required' scripts/bootstrap-owner.ts
@@ -1008,15 +1008,15 @@ dono do install.sh exige MFA? false
 scripts/bootstrap-owner.ts:215: mfa_required: false,
 ```
 
-**Sugestão:** (pt-br: mesma correção do README.md, traduzida.) Texto pronto: "Open `https://<your-domain>` (the padlock takes ~1 min to appear) and sign in as the admin. **Two-factor authentication is not required by default** — `install.sh` creates the owner with `mfa_required = false`, on purpose: a full-screen blocker right after onboarding was where fresh installs died. Want to enforce it? Turn it on under **Settings › Security** (the rule lives in `lib/auth/politica-mfa.ts`). During onboarding, scan the QR code with your WhatsApp number."
+**Suggestion:** (pt-br: same correction as README.md, translated.) Ready text: "Open `https://<your-domain>` (the padlock takes ~1 min to appear) and sign in as the admin. **Two-factor authentication is not required by default** — `install.sh` creates the owner with `mfa_required = false`, on purpose: a full-screen blocker right after onboarding was where fresh installs died. Want to enforce it? Turn it on under **Settings › Security** (the rule lives in `lib/auth/politica-mfa.ts`). During onboarding, scan the QR code with your WhatsApp number."
 
-**Vira teste:** o mesmo teste do achado do README.md, varrendo os três arquivos
+**Test:** the same test as README.md, scanning the three files
 
 ### L167 · FALSA · gravidade media · data-versao
 
 > **The target is the latest published release** (`v1.2.3`), not the tip of `main`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git tag -l 'v*' --sort=-v:refname | head -1 ; grep -n '1.3.0' CHANGELOG.md
@@ -1028,13 +1028,13 @@ git tag -l 'v*' --sort=-v:refname | head -1 ; grep -n '1.3.0' CHANGELOG.md
 v1.3.0 ; CHANGELOG.md:11 "## [1.3.0] — 2026-08-13" ; nenhuma tag nem seção v1.2.3 existe
 ```
 
-**Sugestão:** (pt-br: apagar o número inventado.) Texto pronto: "**The target is the latest published release** — the newest tag, the same one `git tag -l 'v*' --sort=-v:refname | head -1` returns — not the tip of `main`."
+**Suggestion:** (pt-br: delete the invented number.) Ready text: "**The target is the latest published release** — the newest tag, the same one `git tag -l 'v*' --sort=-v:refname | head -1` returns — not the type of `main`."
 
 ### L174 · FRAGIL · gravidade baixa · sobre-o-codigo
 
 > If you see `⚠ avisos que não são os esperados`, that one is worth keeping.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn 'avisos que' hostgator-setup-kit/ ; sed -n '144,151p' hostgator-setup-kit/update.sh
@@ -1046,13 +1046,13 @@ grep -rn 'avisos que' hostgator-setup-kit/ ; sed -n '144,151p' hostgator-setup-k
 ZERO ocorrências de 'avisos que'. A string real é update.sh:146 "⚠ Apareceram avisos no banco que NÃO são os esperados:"
 ```
 
-**Sugestão:** (pt-br: citar a string literal do script.) Texto pronto: "If you see `⚠ Apareceram avisos no banco que NÃO são os esperados:`, that one is worth keeping."
+**Suggestion:** (pt-br: quote the literal string from the script.) Ready text: "If you see `⚠ Apareceram avisos no banco que NÃO são os esperados:`, that one is worth keeping."
 
 ### L234 · FALSA · gravidade media · sobre-o-codigo
 
 > | **CRM** | **Kanban** (where each deal sits in the funnel) · **Contacts** · **Pipelines** (stages, business vocabulary and loss reasons) |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -oE 'label: "[^"]+"' lib/navigation/registry.ts ; sed -n '166,210p' lib/navigation/registry.ts
@@ -1064,15 +1064,15 @@ grep -oE 'label: "[^"]+"' lib/navigation/registry.ts ; sed -n '166,210p' lib/nav
 grupo crm: "Funis" (/app/kanban), "Contatos", "Etapas do funil" (/app/settings/tenant/pipelines). Comentário no registry: "ERA Kanban ... o produto tinha CINCO vocabulários para a mesma coisa"; e "Pipeline é palavra de quem construiu o sistema; funil de vendas é palavra de quem vende".
 ```
 
-**Sugestão:** (pt-br: o produto baniu "Kanban"/"Pipeline" da interface; o README ensina o vocabulário errado.) Texto pronto: "| **CRM** | **Funis** / Funnels (your sales funnels — click one to open its board) · **Contacts** · **Etapas do funil** / Funnel stages (each funnel's columns, business vocabulary and loss reasons) |"
+**Suggestion:** (pt-br: the product banned "Kanban"/"Pipeline" from the interface; the README teaches the wrong vocabulary.) Ready text: "| **CRM** | **Funis** / Funnels (your sales funnels — click one to open its board) · **Contacts** · **pipeline stages** / pipeline stages (each pipeline's columns, business vocabulary and loss reasons) |"
 
-**Vira teste:** tests/unit/readme-telas.test.ts cobrindo os três arquivos
+**Test becomes:** tests/unit/readme-telas.test.ts covering the three files
 
 ### L238 · FALSA · gravidade baixa · contagem
 
 > | **Organization** | **Team** · **Support distribution** · **Organization** · **LGPD** · **API Tokens** · **Security** ... |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -oE 'label: "[^"]+"' lib/navigation/registry.ts | sed 's/label: //'
@@ -1084,13 +1084,13 @@ grep -oE 'label: "[^"]+"' lib/navigation/registry.ts | sed 's/label: //'
 ... "Equipe" "Distribuição de atendimento" "Organização" "Marca" "Billing" "LGPD" "API Tokens" => a tela "Marca" (/app/settings/marca) falta na tabela
 ```
 
-**Sugestão:** (pt-br: acrescentar a tela Marca.) Texto pronto: "| **Organization** | **Team** · **Support distribution** · **Organization** · **Marca** (white-label: name, logo and accent of the installation) · **LGPD** · **API Tokens** · **Security** (MFA, recovery codes, sessions) · Profile, Notifications, Billing |"
+**Suggestion:** (pt-br: add the Marca screen.) Ready text: "| **Organization** | **Team** · **Support distribution** · **Organization** · **Marca** (white-label: name, logo and accent of the installation) · **LGPD** · **API Tokens** · **Security** (MFA, recovery codes, sessions) · Profile, Notifications, Billing |"
 
-### L240 · FRAGIL · gravidade baixa · ativo-obrigatorio
+### L240 · FRAGILE · low severity · active-required
 
 > Every screen has a door in the navigation — CI fails a screen that exists but can only be reached by typing its URL.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 npx vitest run tests/unit/navegacao-completude.test.ts ; sed -n '19,46p' tests/unit/navegacao-completude.test.ts
@@ -1102,13 +1102,13 @@ npx vitest run tests/unit/navegacao-completude.test.ts ; sed -n '19,46p' tests/u
 Tests 6 passed (6). ESCOPO declarado: "só app/app/** ... O admin de plataforma (app/admin/), o onboarding e as páginas públicas têm navegação própria". NAV_ALLOWLIST com 7 rotas isentas.
 ```
 
-**Sugestão:** (pt-br: declarar o escopo e a allowlist.) Texto pronto: "Every `app/app/**` screen has a door in the navigation — or an entry in the allowlist of `tests/unit/navegacao-completude.test.ts` with a written justification. CI fails a new screen that has neither."
+**Suggestion:** (pt-br: declare the scope and the allowlist.) Ready text: "Every `app/app/**` screen has a door in the navigation — or an entry in the allowlist of `tests/unit/navegacao-completude.test.ts` with a written justification. CI fails a new screen that has neither."
 
-### L308 · FALSA · gravidade alta · ativo-obrigatorio
+### L308 · FALSE · high severity · active-required
 
 > **Four checks are required** to merge into `main` — all verified in branch protection, not just on paper
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -1120,15 +1120,15 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_st
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** (pt-br: trocar o numeral pela régua e acrescentar a linha do `imagens-ok`.) Texto pronto: "**The required checks** to merge into `main` are whatever branch protection says — that is the ruler, not this table: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(\", \")'`" + nova linha da tabela: "| `imagens-ok` | fails when any of the three published Docker images (`app`, `worker`, `scheduler`) does not build — job `imagens-ok` in `.github/workflows/publish-image.yml` |"
+**Suggestion:** (pt-br: replace the numeral with the ruler and add the `imagens-ok` line.) Ready text: "**The required checks** to merge into `main` are whatever branch protection says — that is the ruler, not this table: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(\", \")'`" + new table line: "| `imagens-ok` | fails when any of the three published Docker images (`app`, `worker`, `scheduler`) does not build — job `imagens-ok` in `.github/workflows/publish-image.yml` |"
 
-**Vira teste:** tests/unit/readme-checks-obrigatorios.test.ts cobrindo os três arquivos
+**Test becomes:** tests/unit/readme-checks-obrigatorios.test.ts covering the three files
 
 ### L313 · FALSA · gravidade media · contagem
 
 > runs **618 invariants across 98 files**
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 TEST_DB_CONTAINER=fake npx vitest list --config vitest.db.config.ts | grep -c ' > ' ; ls tests/invariants/*.test.ts | wc -l
@@ -1140,13 +1140,13 @@ TEST_DB_CONTAINER=fake npx vitest list --config vitest.db.config.ts | grep -c ' 
 761 ; 103
 ```
 
-**Sugestão:** (pt-br: trocar o número pelo comando.) Texto pronto: "...and runs the `tests/invariants/**` suite — RBAC, assignment, scoping, routing, follow-up, webhooks and automations. For today's number: `TEST_DB_CONTAINER=x npx vitest list --config vitest.db.config.ts | grep -c ' > '`"
+**Suggestion:** (pt-br: change the number to the command.) Ready text: "...and runs the `tests/invariants/**` suite — RBAC, assignment, scoping, routing, follow-up, webhooks and automations. For today's number: `TEST_DB_CONTAINER=x npx vitest list --config vitest.db.config.ts | grep -c ' > '`"
 
 ### L315 · FALSA · gravidade media · contagem
 
 > runs **44 of the 45** Playwright specs through the frontend
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/*.spec.ts | wc -l ; python3 <soma SPECS_PARTE_1+SPECS_PARTE_2+FORA_DO_CI>
@@ -1158,13 +1158,13 @@ ls tests/e2e/*.spec.ts | wc -l ; python3 <soma SPECS_PARTE_1+SPECS_PARTE_2+FORA_
 disco: 48 ; rodam 47 (25+22) ; fora 1 (vps-fresh-onboarding) ; nao listadas: []
 ```
 
-**Sugestão:** (pt-br: tirar o par de números.) Texto pronto: "| `e2e` | boots a local Supabase, applies `baseline.sql` and runs **every spec in `tests/e2e/` but one** through the frontend — the job itself fails if a spec on disk is in none of the three lists. Recount with `ls tests/e2e/*.spec.ts | wc -l` |"
+**Suggestion:** (pt-br: remove the pair of numbers.) Ready text: "| `e2e` | boots a local Supabase, applies `baseline.sql` and runs **every spec in `tests/e2e/` but one** through the frontend — the job itself fails if a spec on disk is in none of the three lists. Recount with `ls tests/e2e/*.spec.ts | wc -l` |"
 
 ### L319 · FRAGIL · gravidade baixa · sobre-o-codigo
 
 > proves a user of org A sees **zero rows** of org B in `conversations`, `messages`, `contacts` and `crm_leads`. A control case first proves org B's rows actually exist
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '200,258p' tests/invariants/rls-isolation.test.ts
@@ -1176,13 +1176,13 @@ sed -n '200,258p' tests/invariants/rls-isolation.test.ts
 TABLES tem 12 entradas (conversations ... org_guardrail_layers), não 4. O caso "superuser sees both orgs (seed sanity)" roda DEPOIS do laço, não antes.
 ```
 
-**Sugestão:** (pt-br: 12 tabelas e o controle vem depois.) Texto pronto: "...proves a user of org A sees **zero rows** of org B in every table of the `TABLES` list in `tests/invariants/rls-isolation.test.ts` — 12 today, from `conversations` to `org_guardrail_layers`. Each table carries a positive control (user A still reads their own org's rows), and the suite closes by checking both orgs' rows really exist — without that, the test would pass against an empty table."
+**Suggestion:** (pt-br: 12 tables and the control comes later.) Ready text: "...proves a user of org A sees **zero rows** of org B in every table of the `TABLES` list in `tests/invariants/rls-isolation.test.ts` — 12 today, from `conversations` to `org_guardrail_layers`. Each table carries a positive control (user A still reads their own org's rows), and the suite closes by checking both orgs' rows really exist — without that, the test would pass against an empty table."
 
 ### L336 · FALSA · gravidade media · contagem
 
 > Index of all 157 documents, with a precedence rule
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-files 'docs/**/*.md' | wc -l ; find docs -name '*.md' | wc -l ; grep -n '149' docs/index.md
@@ -1194,13 +1194,13 @@ git ls-files 'docs/**/*.md' | wc -l ; find docs -name '*.md' | wc -l ; grep -n '
 151 ; 161 ; docs/index.md:13 "Mapa dos **149** arquivos .md de docs/ ... régua: git ls-files 'docs/**/*.md' | wc -l"
 ```
 
-**Sugestão:** (pt-br: trocar o total pela régua.) Texto pronto: "| [`docs/index.md`]\(docs/index.md\) | Index of the `docs/` documents, with a precedence rule for when two docs disagree (the index itself carries the ruler: `git ls-files 'docs/**/*.md' | wc -l`) |"
+**Suggestion:** (pt-br: replace the total with the ruler.) Ready text: "| [`docs/index.md`]\(docs/index.md\) | Index of the `docs/` documents, with a precedence rule for when two docs disagree (the index itself carries the ruler: `git ls-files 'docs/**/*.md' | wc -l`) |"
 
-### L361 · FALSA · gravidade alta · ativo-obrigatorio
+### L361 · FALSE · high severity · active-required
 
 > That line is the **complete** list of required gates on purpose
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")' ; sed -n '356,358p' README.en.md
@@ -1215,13 +1215,13 @@ README.en.md:357: pnpm test:db
 => cobre verify + build-and-size + invariants; NÃO cobre e2e nem imagens-ok.
 ```
 
-**Sugestão:** (pt-br: dizer que a linha é só o que roda local.) Texto pronto: "That line is everything you can run on **your own machine**, on purpose: running half of them and discovering the rest as a red surprise after hours of waiting is the worst first experience this repository knows how to deliver. It covers `verify`, `build-and-size` and `invariants`; the other two required checks (`e2e` and `imagens-ok`) only run in CI. The live list comes from `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(\", \")'`."
+**Suggestion:** (pt-br: say that the line is only what runs locally.) Ready text: "That line is everything you can run on **your own machine**, on purpose: running half of them and discovering the rest as a red surprise after hours of waiting is the worst first experience this repository knows how to deliver. It covers `verify`, `build-and-size` and `invariants`; the other two required checks (`e2e` and `imagens-ok`) only run in CI. The live list comes from `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(\", \")'`."
 
 ### L379 · FRAGIL · gravidade baixa · pendencia
 
 > **Foundation & platform** — auth (MFA for admins), multi-tenancy with RLS + isolation test
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 npx tsx <exigeCadastroDeMfa com o estado do install.sh> ; grep -n mfa_required scripts/bootstrap-owner.ts
@@ -1233,13 +1233,13 @@ npx tsx <exigeCadastroDeMfa com o estado do install.sh> ; grep -n mfa_required s
 dono do install.sh exige MFA? false ; bootstrap-owner.ts:215 mfa_required: false
 ```
 
-**Sugestão:** (pt-br: MFA virou opcional.) Texto pronto: "**Foundation & platform** — auth (**optional** two-factor, enforceable per organization or platform-wide under Settings › Security), multi-tenancy with RLS + isolation test, 4-role RBAC, append-only audit log, tenant onboarding."
+**Suggestion:** (pt-br: MFA has become optional.) Ready text: "**Foundation & platform** — auth (**optional** two-factor, enforceable per organization or platform-wide under Settings › Security), multi-tenancy with RLS + isolation test, 4-role RBAC, append-only audit log, tenant onboarding."
 
 ### L422 · FRAGIL · gravidade media · sobre-o-codigo
 
 > **no** performance tracing and **no** session replay, both pinned to 0 on that path
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cat instrumentation-client.ts
@@ -1251,16 +1251,16 @@ cat instrumentation-client.ts
 tracesSampleRate: community ? 0 : 1 ; replaysSessionSampleRate: community ? 0 : 0.1 ; replaysOnErrorSampleRate: 1.0  <-- não depende de `community`
 ```
 
-**Sugestão:** (pt-br: o replay DE ERRO continua ligado — omitir isso num parágrafo de privacidade é o pior lugar para omitir.) Texto pronto: "— **no** performance tracing and **no** session replay (both pinned to 0 on that path). Error replay stays on, deliberately: it only records when there is an error, it is what explains the stack trace, and it ships with `maskAllText`/`blockAllMedia`."
+**Suggestion:** (pt-br: ERROR replay remains on — omitting this in a privacy paragraph is the worst place to omit it.) Ready text: "— **no** performance tracing and **no** session replay (both pinned to 0 on that path). Error replay stays on, deliberately: it only records when there is an error, it is what explains the stack trace, and it ships with `maskAllText`/`blockAllMedia`."
 
 
 ## `README.es.md` — 14
 
-### L124 · FALSA · gravidade alta · ativo-obrigatorio
+### L124 · FALSE · high severity · active-required
 
-> mano **Google Authenticator** o **Authy** — el primer inicio de sesión de admin exige MFA
+> bro **Google Authenticator** or **Authy** — the first admin login requires MFA
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 npx tsx <chama exigeCadastroDeMfa({role:'admin',isPlatformAdmin:true,plataformaExige:false,empresaExige:false})> ; grep -n 'mfa_required' scripts/bootstrap-owner.ts
@@ -1273,15 +1273,15 @@ dono do install.sh exige MFA? false
 scripts/bootstrap-owner.ts:215: mfa_required: false,
 ```
 
-**Sugestão:** (pt-br: mesma correção do README.md, traduzida.) Texto pronto: "Abre `https://<tu-dominio>` (el candado tarda ~1 min en aparecer) y entra con el admin. La **verificación en dos pasos no se exige por defecto** — el `install.sh` crea al dueño con `mfa_required = false`, a propósito: un bloqueador de pantalla completa justo después del onboarding era donde moría la instalación nueva. ¿Quieres exigirla? Actívala en **Configuración › Seguridad** (la regla vive en `lib/auth/politica-mfa.ts`). En el onboarding, escanea el código QR con el WhatsApp de tu número."
+**Suggestion:** (pt-br: same correction as README.md, translated.) Ready text: "Abre `https://<tu-dominio>` (el candado tarda ~1 min en aparecer) y entra con el admin. La **verificación en dos pasos no se exige por defecto** — el `install.sh` crea al dueño con `mfa_required = false`, a propósito: un bloqueador de pantalla completa justo después del onboarding era donde moría la instalación nueva. ¿Quieres exigirla? Actívala en **Configuración › Seguridad** (la regla vive en `lib/auth/politica-mfa.ts`). En el onboarding, escanea el código QR con el WhatsApp de tu número."
 
-**Vira teste:** o mesmo teste do achado do README.md, varrendo os três arquivos
+**Test:** the same test as README.md, scanning the three files
 
 ### L167 · FALSA · gravidade media · data-versao
 
-> **El objetivo es la última versión publicada** (`v1.2.3`), no la punta de `main`
+> **The objective is the last published version** (`v1.2.3`), at the point of `main`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git tag -l 'v*' --sort=-v:refname | head -1 ; grep -n '1.3.0' CHANGELOG.md
@@ -1293,13 +1293,13 @@ git tag -l 'v*' --sort=-v:refname | head -1 ; grep -n '1.3.0' CHANGELOG.md
 v1.3.0 ; CHANGELOG.md:11 "## [1.3.0] — 2026-08-13" ; nenhuma tag nem seção v1.2.3 existe
 ```
 
-**Sugestão:** (pt-br: apagar o número inventado.) Texto pronto: "**El objetivo es la última versión publicada** — la tag más nueva, la misma que devuelve `git tag -l 'v*' --sort=-v:refname | head -1` —, no la punta de `main`."
+**Suggestion:** (pt-br: delete the invented number.) Ready text: "**The objective is the last published version** — the most new tag, the same thing that returns `git tag -l 'v*' --sort=-v:refname | head -1` —, at the point of `main`."
 
 ### L174 · FRAGIL · gravidade baixa · sobre-o-codigo
 
-> Si aparece `⚠ avisos que não são os esperados`, ahí sí guarda el mensaje.
+> If `⚠ avisos que não são os esperados` appears, then save the message.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn 'avisos que' hostgator-setup-kit/ ; sed -n '144,151p' hostgator-setup-kit/update.sh
@@ -1311,13 +1311,13 @@ grep -rn 'avisos que' hostgator-setup-kit/ ; sed -n '144,151p' hostgator-setup-k
 ZERO ocorrências de 'avisos que'. A string real é update.sh:146 "⚠ Apareceram avisos no banco que NÃO são os esperados:"
 ```
 
-**Sugestão:** (pt-br: citar a string literal do script.) Texto pronto: "Si aparece `⚠ Apareceram avisos no banco que NÃO são os esperados:`, ahí sí guarda el mensaje."
+**Suggestion:** (pt-br: quote the literal string of the script.) Ready text: "If `⚠ Apareceram avisos no banco que NÃO são os esperados:` appears, then just save the message."
 
 ### L235 · FALSA · gravidade media · sobre-o-codigo
 
-> | **CRM** | **Kanban** (dónde está cada negocio en el embudo) · **Contactos** · **Embudos** (etapas, vocabulario del negocio y motivos de pérdida) |
+> | **CRM** | **Kanban** (where each business is in the embudo) · **Contacts** · **Embudos** (steps, business vocabulary and reasons for loss) |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -oE 'label: "[^"]+"' lib/navigation/registry.ts ; sed -n '166,210p' lib/navigation/registry.ts
@@ -1329,15 +1329,15 @@ grep -oE 'label: "[^"]+"' lib/navigation/registry.ts ; sed -n '166,210p' lib/nav
 grupo crm: "Funis" (/app/kanban), "Contatos", "Etapas do funil" (/app/settings/tenant/pipelines). Comentário: "ERA Kanban ... o nome saiu da interface"
 ```
 
-**Sugestão:** (pt-br: o produto baniu "Kanban" da interface e separou "Funis" de "Etapas do funil".) Texto pronto: "| **CRM** | **Funis** / Embudos (tus embudos de venta — haz clic en uno para abrir su tablero) · **Contactos** · **Etapas do funil** / Etapas del embudo (las columnas de cada embudo, el vocabulario del negocio y los motivos de pérdida) |"
+**Suggestion:** (pt-br: the product banned "Kanban" from the interface and separated "Funnels" from "pipeline Steps".) Ready text: "| **CRM** | **Funnels** / Embudos (your sales embudos — click on one to open your table) · **Contacts** · **pipeline Stages** / Embudo Stages (the columns of each embudo, el business vocabulary and reasons for loss) |"
 
-**Vira teste:** tests/unit/readme-telas.test.ts cobrindo os três arquivos
+**Test becomes:** tests/unit/readme-telas.test.ts covering the three files
 
 ### L239 · FALSA · gravidade baixa · contagem
 
-> | **Organización** | **Equipo** · **Distribución de atención** · **Organización** · **LGPD** · **API Tokens** · **Seguridad** ... |
+> | **Organization** | **Team** · **Attention distribution** · **Organization** · **LGPD** · **API Tokens** · **Security** ... |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -oE 'label: "[^"]+"' lib/navigation/registry.ts | sed 's/label: //'
@@ -1349,13 +1349,13 @@ grep -oE 'label: "[^"]+"' lib/navigation/registry.ts | sed 's/label: //'
 ... "Equipe" "Distribuição de atendimento" "Organização" "Marca" "Billing" "LGPD" "API Tokens" => a tela "Marca" (/app/settings/marca) falta na tabela
 ```
 
-**Sugestão:** (pt-br: acrescentar a tela Marca.) Texto pronto: "| **Organización** | **Equipo** · **Distribución de atención** · **Organización** · **Marca** (white-label: nombre, logo y color de la instalación) · **LGPD** · **API Tokens** · **Seguridad** (MFA, códigos de recuperación, sesiones) · Perfil, Notificaciones, Billing |"
+**Suggestion:** (pt-br: add the Brand screen.) Ready text: "| **Organization** | **Team** · **Distribution of attention** · **Organization** · **Brand** (white-label: name, logo and color of the installation) · **LGPD** · **API Tokens** · **Security** (MFA, recovery codes, sessions) · Profile, Notifications, Billing |"
 
-### L241 · FRAGIL · gravidade baixa · ativo-obrigatorio
+### L241 · FRAGILE · low severity · active-obligatory
 
-> Toda pantalla tiene puerta en la navegación — el CI reprueba una pantalla que existe pero a la que solo se llega escribiendo la URL.
+> Every screen has a port on navigation — the IC re-screens a screen that exists but only reaches it by writing the URL.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 npx vitest run tests/unit/navegacao-completude.test.ts ; sed -n '19,46p' tests/unit/navegacao-completude.test.ts
@@ -1367,13 +1367,13 @@ npx vitest run tests/unit/navegacao-completude.test.ts ; sed -n '19,46p' tests/u
 Tests 6 passed (6). ESCOPO: "só app/app/**"; NAV_ALLOWLIST com 7 rotas isentas.
 ```
 
-**Sugestão:** (pt-br: declarar o escopo e a allowlist.) Texto pronto: "Toda pantalla de `app/app/**` tiene puerta en la navegación — o una entrada en la allowlist de `tests/unit/navegacao-completude.test.ts` con la justificación escrita. El CI reprueba una pantalla nueva que no tenga ni una cosa ni la otra."
+**Suggestion:** (pt-br: declare the scope and the allowlist.) Ready text: "Every screen of `app/app/**` has a door on navigation — or an entry in the allowlist of `tests/unit/navegacao-completude.test.ts` with written justification. The CI reprueba a new screen that doesn't have anything to do with it."
 
-### L309 · FALSA · gravidade alta · ativo-obrigatorio
+### L309 · FALSE · high severity · active-required
 
-> **Cuatro checks son obligatorios** para mergear en `main` — todos verificados en la branch protection, no solo en el papel
+> **Four checks are mandatory** to merge into `main` — all checked on branch protection, on the ground on paper
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -1385,15 +1385,15 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_st
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** (pt-br: trocar o numeral pela régua e acrescentar a linha do `imagens-ok`.) Texto pronto: "**Los checks obligatorios** para mergear en `main` son los de la branch protection — esa es la regla, no esta tabla: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(\", \")'`" + nueva fila: "| `imagens-ok` | reprueba cuando alguna de las tres imágenes Docker publicadas (`app`, `worker`, `scheduler`) no construye — job `imagens-ok` en `.github/workflows/publish-image.yml` |"
+**Suggestion:** (pt-br: replace the numeral with the ruler and add the `imagens-ok` line.) Ready text: "**Los obligatorios** para mergear en `main` son de la branch protection — that's the rule, not this table: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(\", \")'`" + new queue: "| `imagens-ok` | recheck when one of the three images Docker published (`app`, `worker`, `scheduler`) in construye — job `imagens-ok` in `.github/workflows/publish-image.yml` |"
 
-**Vira teste:** tests/unit/readme-checks-obrigatorios.test.ts cobrindo os três arquivos
+**Test becomes:** tests/unit/readme-checks-obrigatorios.test.ts covering the three files
 
 ### L314 · FALSA · gravidade media · contagem
 
 > corre **618 invariantes en 98 archivos**
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 TEST_DB_CONTAINER=fake npx vitest list --config vitest.db.config.ts | grep -c ' > ' ; ls tests/invariants/*.test.ts | wc -l
@@ -1405,13 +1405,13 @@ TEST_DB_CONTAINER=fake npx vitest list --config vitest.db.config.ts | grep -c ' 
 761 ; 103
 ```
 
-**Sugestão:** (pt-br: trocar o número pelo comando.) Texto pronto: "...y corre la suite de `tests/invariants/**` — RBAC, asignación, alcance, enrutamiento, follow-up, webhooks y automatizaciones. Para el número del día: `TEST_DB_CONTAINER=x npx vitest list --config vitest.db.config.ts | grep -c ' > '`"
+**Suggestion:** (pt-br: change the number to the command.) Ready text: "...y runs the `tests/invariants/**` suite — RBAC, assignment, reach, enrutamiento, follow-up, webhooks and automation. For the day's number: `TEST_DB_CONTAINER=x npx vitest list --config vitest.db.config.ts | grep -c ' > '`"
 
 ### L316 · FALSA · gravidade media · contagem
 
-> corre **44 de las 45** specs de Playwright por el frontend
+> runs **44 of 45** specs of Playwright by the frontend
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/*.spec.ts | wc -l ; python3 <soma SPECS_PARTE_1+SPECS_PARTE_2+FORA_DO_CI>
@@ -1423,13 +1423,13 @@ ls tests/e2e/*.spec.ts | wc -l ; python3 <soma SPECS_PARTE_1+SPECS_PARTE_2+FORA_
 disco: 48 ; rodam 47 (25+22) ; fora 1 (vps-fresh-onboarding) ; nao listadas: []
 ```
 
-**Sugestão:** (pt-br: tirar o par de números.) Texto pronto: "| `e2e` | levanta un Supabase local, aplica `baseline.sql` y corre **todas las specs de `tests/e2e/` menos una** por el frontend — el propio job reprueba si una spec del disco no está en ninguna de las tres listas. Recuenta con `ls tests/e2e/*.spec.ts | wc -l` |"
+**Suggestion:** (pt-br: remove the pair of numbers.) Ready text: "| `e2e` | raise a local Supabase, apply `baseline.sql` and run **all specs of `tests/e2e/` except one** for the frontend — the job itself retests if a disk spec is not in anyone in the three lists. Recuenta con `ls tests/e2e/*.spec.ts | wc -l` |"
 
 ### L320 · FRAGIL · gravidade baixa · sobre-o-codigo
 
-> prueba que un usuario de la org A ve **cero filas** de la org B en `conversations`, `messages`, `contacts` y `crm_leads`. Antes, un caso de control prueba que las filas de la org B realmente existen
+> check that a user of the org A sees **cero queues** of the org B at `conversations`, `messages`, `contacts` and `crm_leads`. Before, a control case tests that the queues of org B actually exist
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '200,258p' tests/invariants/rls-isolation.test.ts
@@ -1441,13 +1441,13 @@ sed -n '200,258p' tests/invariants/rls-isolation.test.ts
 TABLES tem 12 entradas (conversations ... org_guardrail_layers), não 4. O caso "superuser sees both orgs (seed sanity)" roda DEPOIS do laço, não antes.
 ```
 
-**Sugestão:** (pt-br: 12 tabelas e o controle vem depois.) Texto pronto: "...prueba que un usuario de la org A ve **cero filas** de la org B en cada tabla de la lista `TABLES` de `tests/invariants/rls-isolation.test.ts` — hoy 12, de `conversations` a `org_guardrail_layers`. Cada tabla lleva su control positivo (el usuario A sigue leyendo las filas de su propia org), y la suite cierra comprobando que las filas de ambas orgs realmente existen — sin eso, el test pasaría con la tabla vacía."
+**Suggestion:** (pt-br: 12 tables and the control comes later.) Ready text: "...check that a user of the org A sees **zero queues** of the org B in each table of the list `TABLES` of `tests/invariants/rls-isolation.test.ts` — today 12, from `conversations` to `org_guardrail_layers`. Each table takes its positive control (the user A continues reading the queues of your own org), and the suite opens proving that the queues of both orgs actually exist — therefore, the test passes with the empty table."
 
 ### L337 · FALSA · gravidade media · contagem
 
-> Índice de los 157 documentos, con regla de precedencia
+> Index of 157 documents, rule of precedence
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-files 'docs/**/*.md' | wc -l ; find docs -name '*.md' | wc -l ; grep -n '149' docs/index.md
@@ -1459,13 +1459,13 @@ git ls-files 'docs/**/*.md' | wc -l ; find docs -name '*.md' | wc -l ; grep -n '
 151 ; 161 ; docs/index.md:13 "Mapa dos **149** arquivos .md de docs/ ... régua: git ls-files 'docs/**/*.md' | wc -l"
 ```
 
-**Sugestão:** (pt-br: trocar o total pela régua.) Texto pronto: "| [`docs/index.md`]\(docs/index.md\) | Índice de los documentos de `docs/`, con regla de precedencia cuando dos docs discrepan (el propio índice trae la regla: `git ls-files 'docs/**/*.md' | wc -l`) |"
+**Suggestion:** (pt-br: replace the total with the ruler.) Ready text: "| [`docs/index.md`]\(docs/index.md\) | Index of documents from `docs/`, with rule of precedence when the documents are discrepant (the index itself shows the rule: `git ls-files 'docs/**/*.md' | wc -l`) |"
 
-### L362 · FALSA · gravidade alta · ativo-obrigatorio
+### L362 · FALSE · high severity · active-required
 
-> Esa línea es la lista **completa** de los gates obligatorios, a propósito
+> This line is the **complete** list of mandatory gates, by the way
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")' ; sed -n '357,358p' README.es.md
@@ -1480,13 +1480,13 @@ README.es.md:358: pnpm test:db
 => cobre verify + build-and-size + invariants; NÃO cobre e2e nem imagens-ok.
 ```
 
-**Sugestão:** (pt-br: dizer que a linha é só o que roda local.) Texto pronto: "Esa línea es todo lo que puedes correr en **tu propia máquina**, a propósito: correr solo la mitad y descubrir el resto como sorpresa roja después de horas de espera es la peor primera experiencia que este repositorio sabe entregar. Cubre `verify`, `build-and-size` e `invariants`; los otros dos checks obligatorios (`e2e` e `imagens-ok`) solo corren en el CI. La lista viva sale de `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(\", \")'`."
+**Suggestion:** (pt-br: say that the line is only what runs locally.) Ready text: "Esa línea es todo lo que puedes correr en **tu propia máquina**, a propósito: correr solo la mitad y descubrir el resto como sorpresa roja después de horas de espera es la peor primera experiencia que este repositorio sabe entregar. Cubre `verify`, `build-and-size` e `invariants`; los otros dos checks obligatorios (`e2e` e `imagens-ok`) solo corren en el CI. La lista viva sale de `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(\", \")'`."
 
 ### L380 · FRAGIL · gravidade baixa · pendencia
 
-> **Fundación y plataforma** — auth (MFA para admin), multi-tenancy con RLS + test de aislamiento
+> **Foundation and platform** — auth (MFA for admin), multi-tenancy with RLS + isolation test
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 npx tsx <exigeCadastroDeMfa com o estado do install.sh> ; grep -n mfa_required scripts/bootstrap-owner.ts
@@ -1498,13 +1498,13 @@ npx tsx <exigeCadastroDeMfa com o estado do install.sh> ; grep -n mfa_required s
 dono do install.sh exige MFA? false ; bootstrap-owner.ts:215 mfa_required: false
 ```
 
-**Sugestão:** (pt-br: MFA virou opcional.) Texto pronto: "**Fundación y plataforma** — auth (verificación en dos pasos **opcional**, exigible por organización o por la plataforma en Configuración › Seguridad), multi-tenancy con RLS + test de aislamiento, RBAC de 4 roles, audit log append-only, onboarding de tenant."
+**Suggestion:** (pt-br: MFA has become optional.) Ready text: "**Foundation and platform** — auth (verification of steps **optional**, required by organization or by platform in Configuration › Security), multi-tenancy with RLS + insulation test, RBAC of 4 roles, audit log append-only, tenant onboarding."
 
 ### L423 · FRAGIL · gravidade media · sobre-o-codigo
 
-> **sin** rastreo de performance y **sin** replay de sesión, que quedan en 0 en ese camino
+> **sin** performance tracking and **sin** session replay, which drops to 0 on this path
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cat instrumentation-client.ts
@@ -1516,16 +1516,16 @@ cat instrumentation-client.ts
 tracesSampleRate: community ? 0 : 1 ; replaysSessionSampleRate: community ? 0 : 0.1 ; replaysOnErrorSampleRate: 1.0  <-- não depende de `community`
 ```
 
-**Sugestão:** (pt-br: o replay DE ERRO continua ligado.) Texto pronto: "— **sin** rastreo de performance y **sin** replay de sesión (los dos en 0 en ese camino). El replay **de error** sigue activo, a propósito: solo graba cuando hay un error, es lo que explica el stack trace, y ya sube con `maskAllText`/`blockAllMedia`."
+**Suggestion:** (pt-br: the ERROR replay is still on.) Ready text: "— **no** performance track and **no** session replay (these are 0 on this path). The replay **of error** is still active, by the way: it only captures when there is an error, that's what explains the stack trace, and it goes up with `maskAllText`/`blockAllMedia`."
 
 
 ## `README.md` — 15
 
-### L121 · FALSA · gravidade alta · ativo-obrigatorio
+### L121 · FALSE · high severity · active-required
 
-> o primeiro login de admin exige MFA
+> first admin login requires MFA
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cat lib/auth/politica-mfa.ts; sed -n '195,225p' scripts/bootstrap-owner.ts; npx tsx <script que chama exigeCadastroDeMfa({role:'admin', isPlatformAdmin:true, plataformaExige:false, empresaExige:empresaExigeMfa(null)})>
@@ -1542,15 +1542,15 @@ lib/auth/politica-mfa.ts:67 exigeCadastroDeMfa: `if (p.isPlatformAdmin && p.plat
 lib/auth/server.ts:176 requiresMfa() consulta essa politica.
 ```
 
-**Sugestão:** Abra `https://<seu-domínio>` (o cadeado leva ~1 min pra aparecer) e entre com o admin. A **verificação em duas etapas não é exigida por padrão** — o `install.sh` cria o dono com `mfa_required = false`, de propósito: um bloqueador de tela cheia logo depois do onboarding é onde a instalação nova morria. Quer exigi-la? Ligue em **Configurações › Segurança** (a regra vive em `lib/auth/politica-mfa.ts`). No onboarding, escaneie o QR code com o WhatsApp do seu número.
+**Suggestion:** Open `https://<seu-domínio>` (the padlock takes ~1 min to appear) and log in with admin. **Two-step verification is not required by default** — `install.sh` creates the owner with `mfa_required = false`, on purpose: a full screen blocker right after onboarding is where the fresh install dies. Do you want to demand it? Call **Settings › Security** (the rule lives in `lib/auth/politica-mfa.ts`). Upon onboarding, scan the QR code with the WhatsApp of your number.
 
 **Vira teste:** tests/unit/readme-x-politica-mfa.test.ts: `expect(readFileSync('README.md','utf8')).not.toMatch(/exige MFA/)` enquanto `exigeCadastroDeMfa({role:'admin',isPlatformAdmin:true,plataformaExige:false,empresaExige:false}) === false`
 
 ### L164 · FALSA · gravidade media · data-versao
 
-> **O alvo é a última versão publicada** (`v1.2.3`), não o topo da `main`
+> **Target is the latest published version** (`v1.2.3`), not the top of `main`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git tag -l 'v*' --sort=-v:refname | head -1 ; gh release list --limit 3 ; grep -n "TARGET_TAG=\"\$(git tag" hostgator-setup-kit/update.sh
@@ -1566,15 +1566,15 @@ hostgator-setup-kit/update.sh:39: [ -n "$TARGET_TAG" ] || TARGET_TAG="$(git tag 
 => o mecanismo ("tag mais nova") está CERTO; o número v1.2.3 nunca existiu — não há tag nem seção no CHANGELOG.
 ```
 
-**Sugestão:** **O alvo é a última versão publicada** — a tag mais nova, a mesma que `git tag -l 'v*' --sort=-v:refname | head -1` devolve —, não o topo da `main`: atualizar leva sempre a uma versão marcada e descrita no [`CHANGELOG.md`]\(CHANGELOG.md\), nunca a um commit não testado.
+**Suggestion:** **The target is the latest published version** — the newest tag, the same as `git tag -l 'v*' --sort=-v:refname | head -1` returns —, not the top of `main`: updating always leads to a version marked and described in [`CHANGELOG.md`]\(CHANGELOG.md\), never to an untested commit.
 
-**Vira teste:** tests/unit/readme-ponteiros.test.ts: toda string `v<x>.<y>.<z>` citada nos READMEs existe em `git tag -l`
+**Becomes a test:** tests/unit/readme-ponteiros.test.ts: every string `v<x>.<y>.<z>` mentioned in READMEs exists in `git tag -l`
 
 ### L171 · FRAGIL · gravidade baixa · sobre-o-codigo
 
-> Se aparecer `⚠ avisos que não são os esperados`, aí sim guarde a mensagem.
+> If `⚠ avisos que não são os esperados` appears, then save the message.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn 'avisos que' hostgator-setup-kit/ ; sed -n '144,151p' hostgator-setup-kit/update.sh
@@ -1588,15 +1588,15 @@ update.sh:146: c_ylw "⚠ Apareceram avisos no banco que NÃO são os esperados:
 update.sh:149: c_grn "✓ banco atualizado (e conversas reorganizadas, se havia bagunça)."
 ```
 
-**Sugestão:** O script filtra esse ruído e mostra `✓ banco atualizado`. Se aparecer `⚠ Apareceram avisos no banco que NÃO são os esperados:`, aí sim guarde a mensagem.
+**Suggestion:** The script filters this noise and displays `✓ banco atualizado`. If `⚠ Apareceram avisos no banco que NÃO são os esperados:` appears, then save the message.
 
-**Vira teste:** tests/shell/update-guard.test.sh: toda string entre crases nos READMEs que se apresente como saída do `update.sh` existe literalmente em `hostgator-setup-kit/update.sh`
+**Becomes a test:** tests/shell/update-guard.test.sh: every string between backticks in READMEs that presents itself as an output from `update.sh` literally exists in `hostgator-setup-kit/update.sh`
 
 ### L233 · FALSA · gravidade media · sobre-o-codigo
 
-> | **CRM** | **Kanban** (onde cada negócio está no funil) · **Contatos** · **Funis** (etapas, vocabulário do negócio e motivos de perda) |
+> | **CRM** | **Kanban** (where each deal is in the pipeline) · **Contacts** · **Funnels** (steps, business vocabulary and reasons for loss) |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -oE 'label: "[^"]+"' lib/navigation/registry.ts ; sed -n '166,210p' lib/navigation/registry.ts
@@ -1610,15 +1610,15 @@ registry.ts:168 comentário: "⚠️ ERA \"Kanban\", e a URL continua sendo. O n
 registry.ts:196 comentário: "⚠️ ERA \"Funis\" ... lá se ABRE o funil, aqui se CONFIGURA o que ele significa"
 ```
 
-**Sugestão:** | **CRM** | **Funis** (seus funis de venda — clique num pra abrir o quadro de clientes) · **Contatos** · **Etapas do funil** (as colunas de cada funil, o vocabulário do negócio e os motivos de perda) |
+**Suggestion:** | **CRM** | **Funnels** (your sales funnels — click on one to open the customer table) · **Contacts** · **pipeline stages** (the columns of each pipeline, business vocabulary and reasons for loss) |
 
-**Vira teste:** tests/unit/readme-telas.test.ts: todo `label` de `NAV_DESTINATIONS` com `sidebar: true` aparece na tabela de telas dos três READMEs, e nenhum rótulo banido ("Kanban", "Pipeline") aparece
+**Test becomes:** tests/unit/readme-telas.test.ts: all `label` of `NAV_DESTINATIONS` with `sidebar: true` appears in the screen table of the three READMEs, and no banned labels ("Kanban", "Pipeline") appear
 
 ### L237 · FALSA · gravidade baixa · contagem
 
-> | **Organização** | **Equipe** · **Distribuição de atendimento** · **Organização** · **LGPD** · **API Tokens** · **Segurança** ... |
+> | **Organization** | **Team** · **Service Distribution** · **Organization** · **LGPD** · **API Tokens** · **Security** ... |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -oE 'label: "[^"]+"' lib/navigation/registry.ts | sed 's/label: //'
@@ -1631,15 +1631,15 @@ grep -oE 'label: "[^"]+"' lib/navigation/registry.ts | sed 's/label: //'
 => a tela **Marca** (href /app/settings/marca) está no registro de navegação e falta na tabela do README.
 ```
 
-**Sugestão:** | **Organização** | **Equipe** · **Distribuição de atendimento** · **Organização** · **Marca** (white-label: nome, logo e cor da instalação) · **LGPD** · **API Tokens** · **Segurança** (MFA, códigos de recuperação, sessões) · Perfil, Notificações, Billing |
+**Suggestion:** | **Organization** | **Team** · **Service distribution** · **Organization** · **Brand** (white-label: name, logo and color of the installation) · **LGPD** · **API Tokens** · **Security** (MFA, recovery codes, sessions) · Profile, Notifications, Billing |
 
-**Vira teste:** mesmo teste do achado anterior: todo label de `NAV_DESTINATIONS` aparece na tabela de telas
+**Test becomes:** same test as the previous finding: every label from `NAV_DESTINATIONS` appears in the screen table
 
-### L239 · FRAGIL · gravidade baixa · ativo-obrigatorio
+### L239 · FRAGILE · low severity · active-obligatory
 
-> Toda tela tem porta na navegação — o CI reprova tela que existe mas em que só se chega digitando a URL.
+> Every screen has a navigation port — the CI rejects a screen that exists but can only be reached by typing the URL.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 npx vitest run tests/unit/navegacao-completude.test.ts ; sed -n '19,46p' tests/unit/navegacao-completude.test.ts
@@ -1653,13 +1653,13 @@ MAS: "ESCOPO: só `app/app/**` — a navegação do tenant. O admin de plataform
 E `const NAV_ALLOWLIST` tem 7 rotas isentas (/app, /app/ai/agents/new, /app/team/invite, /app/settings/tenant/whatsapp, /app/settings/canal-oficial, /app/settings/templates, /app/settings/atualizacao).
 ```
 
-**Sugestão:** Toda tela de `app/app/**` tem porta na navegação — ou uma entrada na allowlist de `tests/unit/navegacao-completude.test.ts` com a justificativa escrita. O CI reprova tela nova que não tenha nem uma coisa nem outra.
+**Suggestion:** Every `app/app/**` screen has a port in the navigation — or an entry in the `tests/unit/navegacao-completude.test.ts` allowlist with written justification. The IC disapproves new screens that have neither one thing nor the other.
 
 ### L307 · FALSA · gravidade baixa · contagem
 
-> │   └── api/v1/             # API REST canônica (196 route handlers)
+> │ └── api/v1/ # Canonical REST API (196 route handlers)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 find app/api/v1 -name 'route.ts' | wc -l
@@ -1671,13 +1671,13 @@ find app/api/v1 -name 'route.ts' | wc -l
 201
 ```
 
-**Sugestão:** │   └── api/v1/             # API REST canônica (`find app/api/v1 -name route.ts | wc -l`)
+**Suggestion:** │ └── api/v1/ # Canonical REST API (`find app/api/v1 -name route.ts | wc -l`)
 
-### L331 · FALSA · gravidade alta · ativo-obrigatorio
+### L331 · FALSE · high severity · active-required
 
-> **Quatro checks são obrigatórios** pra mergear na `main` — todos verificados na branch protection, não só no papel
+> **Four checks are mandatory** to merge into `main` — all checked in branch protection, not just on paper
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -1689,15 +1689,15 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_st
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** **Os checks obrigatórios** pra mergear na `main` são os da branch protection — e a régua é ela, não esta tabela:  ```console $ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")' verify, build-and-size, invariants, e2e, imagens-ok ```  (e acrescentar a linha que falta na tabela) | `imagens-ok` | reprova quando qualquer uma das três imagens Docker publicadas (`app`, `worker`, `scheduler`) não constrói — job `imagens-ok` em `.github/workflows/publish-image.yml` |
+**Suggestion:** **The mandatory checks** to merge into `main` are those from branch protection — and that's the ruler, not this table: ```console $ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")' verify, build-and-size, invariants, e2e, imagens-ok ``` (and add the missing line in the table) | `imagens-ok` | fails when any of the three Docker published images (`app`, `worker`, `scheduler`) do not build — job `imagens-ok` in `.github/workflows/publish-image.yml` |
 
-**Vira teste:** tests/unit/readme-checks-obrigatorios.test.ts: para cada check citado na tabela do README, `expect(jobsDeWorkflows()).toContain(check)`; e o README não pode declarar um numeral ("Quatro"/"Four"/"Cuatro") de checks
+**Test becomes:** tests/unit/readme-checks-obrigatorios.test.ts: for each check mentioned in the README table, `expect(jobsDeWorkflows()).toContain(check)`; and the README cannot declare a numeral ("Four"/"Four"/"Four") of checks
 
 ### L336 · FALSA · gravidade media · contagem
 
-> roda **618 invariantes em 98 arquivos**
+> runs **618 invariants in 98 files**
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 TEST_DB_CONTAINER=fake npx vitest list --config vitest.db.config.ts 2>&1 | grep -c ' > ' ; TEST_DB_CONTAINER=fake npx vitest list --config vitest.db.config.ts 2>&1 | grep ' > ' | cut -d' ' -f1 | sort -u | wc -l ; ls tests/invariants/*.test.ts | wc -l
@@ -1711,15 +1711,15 @@ TEST_DB_CONTAINER=fake npx vitest list --config vitest.db.config.ts 2>&1 | grep 
      103
 ```
 
-**Sugestão:** | `invariants` | sobe um Postgres limpo, aplica o `baseline.sql` em modo **install** (`ON_ERROR_STOP=1`) e depois em modo **update** (provando idempotência), e roda a suíte de `tests/invariants/**` — RBAC, atribuição, escopo, roteamento, follow-up, webhooks e automações. Para o número do dia: `TEST_DB_CONTAINER=x npx vitest list --config vitest.db.config.ts \| grep -c ' > '` |
+**Suggestion:** | `invariants` | uploads a clean Postgres, applies `baseline.sql` in **install** mode (`ON_ERROR_STOP=1`) and then in **update** mode (proving idempotency), and runs the suite of `tests/invariants/**` — RBAC, assignment, scope, routing, follow-up, webhooks and automations. For the number of the day: `TEST_DB_CONTAINER=x npx vitest list --config vitest.db.config.ts \| grep -c ' > '` |
 
-**Vira teste:** tests/unit/readme-sem-contagem-podre.test.ts: o README não pode conter um literal de contagem de invariantes que divirja de `vitest list --config vitest.db.config.ts`
+**Test becomes:** tests/unit/readme-sem-contagem-podre.test.ts: the README cannot contain an invariant count literal that differs from `vitest list --config vitest.db.config.ts`
 
 ### L338 · FALSA · gravidade media · contagem
 
-> roda **44 das 45 specs** Playwright pelo frontend
+> runs **44 of 45 specs** Playwright via the frontend
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/*.spec.ts | wc -l ; python3 -c "conta SPECS_PARTE_1 + SPECS_PARTE_2 + FORA_DO_CI de .github/workflows/e2e.yml"
@@ -1733,15 +1733,15 @@ parte1 25  parte2 22  rodam 47  fora 1 ['vps-fresh-onboarding.spec.ts']
 nao listadas: []
 ```
 
-**Sugestão:** | `e2e` | sobe Supabase local, aplica o `baseline.sql` e roda **todas as specs de `tests/e2e/` menos uma** pelo frontend — o próprio job reprova se alguma spec do disco não estiver em nenhuma das três listas. Reconte com `ls tests/e2e/*.spec.ts \| wc -l` |
+**Suggestion:** | `e2e` | goes up Supabase local, applies `baseline.sql` and runs **all specs from `tests/e2e/` except one** through the frontend — the job itself fails if any spec on the disk is not in any of the three lists. Recount with `ls tests/e2e/*.spec.ts \| wc -l` |
 
-**Vira teste:** o gate já existe dentro de e2e.yml (compara NO_DISCO com as três listas); o teste novo é: o README não pode citar um par de números de spec — ou, se citar, ele bate com `ls tests/e2e/*.spec.ts | wc -l`
+**Test:** the gate already exists within e2e.yml (compare NO_DISCO with the three lists); the new test is: the README cannot quote a pair of spec numbers — or, if it does, it matches `ls tests/e2e/*.spec.ts | wc -l`
 
 ### L342 · FRAGIL · gravidade baixa · sobre-o-codigo
 
-> prova que um usuário da org A enxerga **zero linhas** da org B em `conversations`, `messages`, `contacts` e `crm_leads`. Antes disso, um caso de controle prova que as linhas da org B realmente existem
+> proves that a user of org A sees **zero lines** from org B at `conversations`, `messages`, `contacts` and `crm_leads`. Before that, a control case proves that org B's lines actually exist
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '200,258p' tests/invariants/rls-isolation.test.ts
@@ -1754,13 +1754,13 @@ const TABLES = [conversations, messages, contacts, crm_leads, org_memory_version
 O caso "superuser sees both orgs (seed sanity...)" está DEPOIS do laço, não antes; o controle por tabela é `user of org A still reads their own org rows in ${table} (positive control)`.
 ```
 
-**Sugestão:** Entre os invariantes está o **teste de isolamento RLS**: cria 2 organizações, simula os claims JWT pelo mesmo caminho `auth.uid()` / `fn_user_org_ids()` que as policies de produção usam, e prova que um usuário da org A enxerga **zero linhas** da org B em cada tabela da lista `TABLES` de `tests/invariants/rls-isolation.test.ts` — hoje 12, de `conversations` a `org_guardrail_layers`. Cada tabela leva junto um controle positivo (o usuário A continua lendo as linhas da própria org) e a suíte fecha conferindo que as linhas das duas orgs realmente existem — sem isso, o teste passaria com a tabela vazia.
+**Suggestion:** Among the invariants is the **RLS isolation test**: creates 2 organizations, simulates JWT claims using the same path `auth.uid()` / `fn_user_org_ids()` that the production policies use, and proves that a user from org A sees **zero rows** from org B in each table in the list `TABLES` of `tests/invariants/rls-isolation.test.ts` — today 12, from `conversations` to `org_guardrail_layers`. Each table carries a positive control (user A continues reading the lines from the org itself) and the suite closes, checking that the lines from the two orgs actually exist — without this, the test would pass with the table empty.
 
 ### L360 · FALSA · gravidade media · contagem
 
-> Índice dos 157 documentos, com regra de precedência
+> Index of 157 documents, with precedence rule
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-files 'docs/**/*.md' | wc -l ; find docs -name '*.md' | wc -l ; grep -n '149' docs/index.md
@@ -1775,15 +1775,15 @@ docs/index.md:13:Mapa dos **149** arquivos `.md` de `docs/` ... régua: `git ls-
 => 157 não é nenhum dos três números; o próprio índice diz 149 e a régua dele devolve 151.
 ```
 
-**Sugestão:** | [`docs/index.md`]\(docs/index.md\) | Índice dos documentos de `docs/`, com regra de precedência quando dois docs discordam (o próprio índice traz a régua: `git ls-files 'docs/**/*.md' \| wc -l`) |
+**Suggestion:** | [`docs/index.md`]\(docs/index.md\) | Index of `docs/` documents, with precedence rule when two docs disagree (the index itself has the ruler: `git ls-files 'docs/**/*.md' \| wc -l`) |
 
-**Vira teste:** tests/unit/readme-ponteiros.test.ts: nenhum dos READMEs cita um total de docs; ou, se citar, ele é igual a `git ls-files('docs/**/*.md').length`
+**Test becomes:** tests/unit/readme-ponteiros.test.ts: none of READMEs cites a total of docs; or, if you quote, it is equal to `git ls-files('docs/**/*.md').length`
 
-### L386 · FALSA · gravidade alta · ativo-obrigatorio
+### L386 · FALSE · high severity · active-required
 
-> Essa linha é a lista **completa** dos gates obrigatórios, de propósito
+> This line is the **complete** list of mandatory gates, on purpose
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'; grep -n 'pnpm typecheck && pnpm lint' README.md
@@ -1798,15 +1798,15 @@ README.md:381: pnpm test:db
 => a linha cobre `verify` + `build-and-size` + `invariants`. NAO cobre `e2e` nem `imagens-ok`, que sao obrigatorios.
 ```
 
-**Sugestão:** Essa linha é tudo o que dá pra rodar na **sua** máquina, de propósito: rodar só metade e descobrir o resto como surpresa vermelha depois de horas de espera é a pior primeira experiência que este repositório sabe entregar. Ela cobre `verify`, `build-and-size` e `invariants` — os outros dois checks obrigatórios (`e2e` e `imagens-ok`) só rodam no CI. A lista viva sai de `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`.
+**Suggestion:** This line is everything you can run on **your** machine, on purpose: running only half of it and discovering the rest as a red surprise after hours of waiting is the worst first experience this repository knows how to deliver. It covers `verify`, `build-and-size` and `invariants` — the other two mandatory checks (`e2e` and `imagens-ok`) only run on the CI. The live list leaves `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`.
 
-**Vira teste:** tests/unit/readme-checks-obrigatorios.test.ts: a frase "lista completa dos gates obrigatórios" só pode existir se o comando local cobrir TODOS os contexts da branch protection
+**Test becomes:** tests/unit/readme-checks-obrigatorios.test.ts: the phrase "complete list of mandatory gates" can only exist if the local command covers ALL contexts in the protection branch
 
 ### L406 · FRAGIL · gravidade baixa · pendencia
 
-> **Fundação & plataforma** — auth (MFA pra admin), multi-tenancy com RLS + teste de isolamento
+> **Foundation & platform** — auth (MFA for admin), multi-tenancy with RLS + isolation testing
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 npx tsx <chama exigeCadastroDeMfa com o estado do install.sh> ; grep -n 'mfa_required' scripts/bootstrap-owner.ts
@@ -1820,13 +1820,13 @@ scripts/bootstrap-owner.ts:215: mfa_required: false,
 lib/auth/politica-mfa.ts: "o cadastro passa a ser OPCIONAL e ligado numa tela de Configurações"
 ```
 
-**Sugestão:** **Fundação & plataforma** — auth (verificação em duas etapas **opcional**, exigível por organização ou pela plataforma em Configurações › Segurança), multi-tenancy com RLS + teste de isolamento, RBAC 4 papéis, audit log append-only, onboarding de tenant.
+**Suggestion:** **Foundation & platform** — auth (two-step verification **optional**, required by organization or platform in Settings › Security), multi-tenancy with RLS + isolation test, RBAC 4 roles, audit log append-only, tenant onboarding.
 
 ### L465 · FRAGIL · gravidade media · sobre-o-codigo
 
-> **sem** rastreamento de performance e **sem** replay de sessão, que ficam em 0 nesse caminho
+> **without** performance tracking and **without** session replay, which are 0 in this path
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cat instrumentation-client.ts ; grep -n 'tracesSampleRate' sentry.server.config.ts sentry.edge.config.ts
@@ -1842,18 +1842,18 @@ sentry.server.config.ts:16 tracesSampleRate: community ? 0 : 1,
 Comentário no próprio arquivo: "O replay DE ERRO continua, porque é o que explica o stack trace".
 ```
 
-**Sugestão:** — **sem** rastreamento de performance e **sem** replay de sessão (os dois em 0 nesse caminho). O replay **de erro** continua ligado, de propósito: ele só grava quando há erro, é o que explica o stack trace, e já sobe com `maskAllText`/`blockAllMedia`.
+**Suggestion:** — **no** performance tracking and **no** session replay (both 0 in this path). The **error** replay remains on, on purpose: it only records when there is an error, which explains the stack trace, and it already goes up with `maskAllText`/`blockAllMedia`.
 
-**Vira teste:** tests/unit/sentry-comunidade.test.ts: com DSN da comunidade, `tracesSampleRate === 0 && replaysSessionSampleRate === 0 && replaysOnErrorSampleRate === 1`
+**Becomes test:** tests/unit/sentry-comunidade.test.ts: with community DSN, `tracesSampleRate === 0 && replaysSessionSampleRate === 0 && replaysOnErrorSampleRate === 1`
 
 
 ## `SECURITY.md` — 4
 
 ### L5 · FALSA · gravidade media · sobre-o-codigo
 
-> O DeskcommCRM é distribuído em rolling release a partir da branch `main`.
+> DeskcommCRM is distributed in rolling release from the `main` branch.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'TARGET_TAG="$(git tag' hostgator-setup-kit/update.sh ; gh release list --limit 6 ; sed -n '163,164p' README.md
@@ -1865,15 +1865,15 @@ grep -n 'TARGET_TAG="$(git tag' hostgator-setup-kit/update.sh ; gh release list 
 update.sh:39 → `[ -n "$TARGET_TAG" ] || TARGET_TAG="$(git tag -l 'v*' --sort=-v:refname | head -1)"`. Releases: v1.3.0 (2026-08-13), v1.2.1, v1.2.0, v1.1.0, v1.0.0. README:163 → "**O alvo é a última versão publicada** (`v1.2.3`), não o topo da `main`".
 ```
 
-**Sugestão:** O DeskcommCRM é distribuído por **versões marcadas** (`v1.x.y`), publicadas como release e descritas no [`CHANGELOG.md`]\(CHANGELOG.md\). O `update.sh` sempre aponta para a última versão publicada — nunca para o topo da `main`. Correções de segurança entram na próxima versão; mantenha sua instalação atualizada (`bash hostgator-setup-kit/update.sh` em self-host). Para saber qual é a última: `gh release list --limit 1`.
+**Suggestion:** DeskcommCRM is distributed by **marked versions** (`v1.x.y`), published as a release and described in [`CHANGELOG.md`]\(CHANGELOG.md\). `update.sh` always points to the last published version — never to the top of `main`. Security fixes are included in the next version; keep your installation up to date (`bash hostgator-setup-kit/update.sh` on self-host). To find out which is the last one: `gh release list --limit 1`.
 
-**Vira teste:** assertar que SECURITY.md não afirma "a partir da branch main" enquanto hostgator-setup-kit/update.sh resolver o alvo por `git tag -l 'v*'`
+**Test becomes:** assert that SECURITY.md does not assert "from the main branch" while hostgator-setup-kit/update.sh resolves the target by `git tag -l 'v*'`
 
-### L9 · FRAGIL · gravidade media · ativo-obrigatorio
+### L9 · FRAGILE · medium severity · active-obligatory
 
-> | `main` (mais recente) | ✅ |
+> | `main` (latest) | ✅ |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh release list --limit 6 ; grep -n 'TARGET_TAG=' hostgator-setup-kit/update.sh | head -3
@@ -1885,13 +1885,13 @@ gh release list --limit 6 ; grep -n 'TARGET_TAG=' hostgator-setup-kit/update.sh 
 5 releases publicadas (v1.0.0 … v1.3.0, a última em 2026-08-13); o update.sh faz `git checkout "$TARGET_TAG"` da tag mais recente. Nenhuma instalação de cliente roda a `main`.
 ```
 
-**Sugestão:** | Versão | Suportada | | --- | --- | | Última release publicada (`v1.x.y` mais recente) | ✅ | | Releases anteriores | ❌ |  Qual é a última hoje: `gh release list --limit 1` (ou a página de Releases).
+**Suggestion:** | Version | Supported | | --- | --- | | Latest published release (`v1.x.y` most recent) | ✅ | | Previous releases | ❌ |  What's the latest today: `gh release list --limit 1` (or the Releases page).
 
-### L20 · NAO_VERIFICAVEL · gravidade baixa · ativo-obrigatorio
+### L20 · NAO_VERIFICAVEL · low severity · active-required
 
-> **Confirmação de recebimento** em até 7 dias. **Avaliação e resposta** em até 30 dias ... **Crédito** no advisory publicado
+> **Confirmation of receipt** within 7 days. **Evaluation and response** within 30 days... **Credit** in published advisory
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/security-advisories --jq '.[] | "\(.ghsa_id) criado=\(.created_at) estado=\(.state)"'
@@ -1905,9 +1905,9 @@ GHSA-cwqh-j5j7-prrm criado=2026-08-12 estado=triage; GHSA-87qq-3c7m-p22c criado=
 
 ### L29 · FRAGIL · gravidade baixa · sobre-o-codigo
 
-> Bypass de autenticação/RBAC (roles `viewer`/`agent`/`manager`/`admin`, super-admin)
+> Authentication bypass/RBAC (roles `viewer`/`agent`/`manager`/`admin`, super-admin)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'export type Role\|PAPEIS_HUMANOS' lib/auth/types.ts
@@ -1919,9 +1919,9 @@ grep -n 'export type Role\|PAPEIS_HUMANOS' lib/auth/types.ts
 lib/auth/types.ts:20 → `export type Role = "viewer" | "agent" | "ai_operator" | "manager" | "admin";` (5 papéis). lib/auth/types.ts:30 → `PAPEIS_HUMANOS = ["viewer", "agent", "manager", "admin"]`. O `ai_operator` existe no tipo e não está listado no escopo.
 ```
 
-**Sugestão:** Bypass de autenticação/RBAC (papéis do tenant — os humanos `viewer`/`agent`/`manager`/`admin` e o `ai_operator` do agente — e o super-admin de plataforma)
+**Suggestion:** Authentication/RBAC bypass (tenant roles — the human `viewer`/`agent`/`manager`/`admin` and the agent `ai_operator` — and the platform super admin)
 
-**Vira teste:** assertar que todo membro de `Role` em lib/auth/types.ts aparece citado em SECURITY.md §Escopo
+**Test becomes:** assert that every member of `Role` in lib/auth/types.ts appears mentioned in SECURITY.md §Scope
 
 
 ## `docs/DEPLOY-CHECKLIST.md` — 4
@@ -1930,7 +1930,7 @@ lib/auth/types.ts:20 → `export type Role = "viewer" | "agent" | "ai_operator" 
 
 > Supabase cloud provisionado pelo `install.sh`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'SUPABASE_ACCESS_TOKEN\|Criando o projeto Supabase' hostgator-setup-kit/install.sh | head
@@ -1945,13 +1945,13 @@ grep -n 'SUPABASE_ACCESS_TOKEN\|Criando o projeto Supabase' hostgator-setup-kit/
 919:  || die "Não consegui criar o projeto Supabase. Crie no painel e rode de novo sem SUPABASE_ACCESS_TOKEN."
 ```
 
-**Sugestão:** | **A. VPS self-host** | **o produto** — o que o cliente compra e o que a doutrina rege | Supabase cloud: o `install.sh` provisiona sozinho **quando há `SUPABASE_ACCESS_TOKEN` no ambiente** (L916); sem o token, o projeto é criado no painel e o instalador só pede as credenciais |
+**Suggestion:** | **THE. Self-host VPS** | **the product** — what the customer buys and what the doctrine governs | Supabase cloud: `install.sh` provisions alone **when there is `SUPABASE_ACCESS_TOKEN` in the environment** (L916); without the token, the project is created in the panel and the installer only asks for the credentials |
 
 ### L46 · FALSA · gravidade alta · pendencia
 
-> **Depois da release**, `stable` e `X.Y.Z` são o mesmo digest nas três imagens.
+> **After release**, `stable` and `X.Y.Z` are the same digest in all three images.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 for i in deskcommcrm deskcomm-worker deskcomm-scheduler; do for t in 1.3.0 stable; do echo -n "$i:$t "; docker buildx imagetools inspect ghcr.io/melgarafael/$i:$t --format '{{.Manifest.Digest}}'; done; done
@@ -1963,13 +1963,13 @@ for i in deskcommcrm deskcomm-worker deskcomm-scheduler; do for t in 1.3.0 stabl
 os três pares divergem (fc10b029 vs c4bc70b6; 81e5af56 vs 3fe292ca; 4396263b vs a0d5c3ad). O texto narra a divergência como episódio de 19:53→19:58 e o commit 648df229 removeu o gatilho `release:` do workflow — mas NADA reparou a 1.3.0 no registry: a condição de `stable` no metadata-action exige `event_name=='push' && ref_type=='tag'`, então o rebuild das 19:58 moveu `1.3.0` e não moveu `stable`.
 ```
 
-**Sugestão:** - [ ] **Depois da release**, `stable` e `X.Y.Z` são o mesmo digest nas três imagens.       Nesta ordem, e não antes: na v1.3.0 a conferência rodou antes do       `gh release create`, passou, e o próprio `release` republicou a versão em       cima — verde às 19:53, divergente às 19:58. **O gatilho foi removido, mas a       divergência da 1.3.0 NUNCA foi reparada no registry: `stable` segue no build       das 19:53 e `1.3.0` no das 19:58. Não instrua ninguém a usar `stable` como       "a 1.3.0" sem rodar o laço do item 10 da doutrina primeiro.**
+**Suggestion:** - [ ] **After release**, `stable` and `X.Y.Z` are the same digest in the three images.       In this order, and not before: in v1.3.0 the conference ran before `gh release create`, passed, and `release` himself republished the version above — green at 19:53, divergent at 19:58. **The trigger was removed, but the 1.3.0 divergence was NEVER fixed in the registry: `stable` is still in the 19:53 build and `1.3.0` in the 19:58 build. Do not instruct anyone to use `stable` as "a 1.3.0" without looping doctrine item 10 first.**
 
 ### L63 · FALSA · gravidade media · sobre-o-codigo
 
-> A versão anterior está anotada (é uma linha do `.env`: `APP_IMAGE`)
+> The previous version is noted (it is a line from `.env`: `APP_IMAGE`)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn 'APP_IMAGE\|WORKER_IMAGE\|SCHEDULER_IMAGE' hostgator-setup-kit/update.sh
@@ -1984,15 +1984,15 @@ grep -rn 'APP_IMAGE\|WORKER_IMAGE\|SCHEDULER_IMAGE' hostgator-setup-kit/update.s
 196:export SCHEDULER_IMAGE="${IMG_SCHEDULER}:${VERSAO_ALVO}"
 ```
 
-**Sugestão:** - [ ] A versão anterior está anotada — são **três** linhas do `.env`: `APP_IMAGE`, `WORKER_IMAGE` e `SCHEDULER_IMAGE` (`update.sh` grava as três, L194-196). Anotar só a primeira é o defeito que o pin das três veio consertar: o rollback voltaria o app e deixaria worker e scheduler na versão nova
+**Suggestion:** - [ ] The previous version is noted — there are **three** lines of `.env`: `APP_IMAGE`, `WORKER_IMAGE` and `SCHEDULER_IMAGE` (`update.sh` records all three, L194-196). Noting only the first one is the defect that the three pin came to fix: the rollback would return the app and leave the worker and scheduler in the new version
 
-**Vira teste:** assert: toda variável `*_IMAGE` que hostgator-setup-kit/update.sh exporta aparece no bloco Rollback de docs/DEPLOY-CHECKLIST.md
+**Test becomes:** assert: every variable `*_IMAGE` that hostgator-setup-kit/update.sh exports appears in the Rollback block of docs/DEPLOY-CHECKLIST.md
 
 ### L77 · FRAGIL · gravidade baixa · sobre-o-codigo
 
-> o pipeline da Vercel faz deploy a cada push na `main` e **não aplica migration nenhuma**
+> Vercel's pipeline deploys every push to `main` and **does not apply any migration**
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls vercel.json ; grep -rn 'supabase db push\|db push\|migration' .github/workflows/*.yml
@@ -2007,16 +2007,16 @@ ls: vercel.json: No such file or directory
 (nenhum workflow aplica migration em banco remoto)
 ```
 
-**Sugestão:** - [ ] **Migrations aplicadas no banco da Vercel** — `supabase/migrations/`, e **confira**: nenhum artefato do repo aplica migration (`ls vercel.json` → ausente; `grep -rn 'db push' .github/workflows/` → vazio), e o gatilho de deploy é configuração da Vercel, fora do repo. Em 2026-08-04 a produção rodou código à frente do banco e o inbox devolveu 500 (`42703`)
+**Suggestion:** - [ ] **Migrations applied in the Vercel** database — `supabase/migrations/`, and **check**: no repo artifact applies migration (`ls vercel.json` → absent; `grep -rn 'db push' .github/workflows/` → empty), and the deploy trigger is Vercel configuration, outside the repo. On 2026-08-04, production ran code in front of the bank and the inbox returned 500 (`42703`)
 
 
 ## `docs/adr/0001-packaging-e-distribuicao.md` — 7
 
 ### L24 · FRAGIL · gravidade media · contagem
 
-> ela existe desde 2026-07-02, com 258 execuções do workflow de publicação e 4 releases
+> it has existed since 2026-07-02, with 258 publication workflow executions and 4 releases
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh run list --workflow=publish-image.yml --limit 500 --json conclusion --jq 'length' ; gh release list --limit 50 --json tagName --jq 'length'
@@ -2029,13 +2029,13 @@ gh run list --workflow=publish-image.yml --limit 500 --json conclusion --jq 'len
 5
 ```
 
-**Sugestão:** A investigação do repositório mostrou o contrário: ela existe desde 2026-07-02 (commit `7edd153f`, que criou `.github/workflows/publish-image.yml`), com centenas de execuções verdes e releases publicadas. Os números apodrecem a cada push, então a régua vai junto: `gh run list --workflow=publish-image.yml --limit 500 --json conclusion --jq 'length'` e `gh release list --limit 50 --json tagName --jq 'length'`. O que faltava não era o pipeline — era a **regra** que decide o que entra nele, e um gate que a exerça.
+**Suggestion:** Investigating the repository showed otherwise: it has existed since 2026-07-02 (commit `7edd153f`, which created `.github/workflows/publish-image.yml`), with hundreds of green runs and published releases. The numbers rot with each push, so the ruler goes together: `gh run list --workflow=publish-image.yml --limit 500 --json conclusion --jq 'length'` and `gh release list --limit 50 --json tagName --jq 'length'`. What was missing wasn't the pipeline — it was the **rule** that decides what goes into it, and a gate that enforces it.
 
 ### L34 · FALSA · gravidade media · sobre-o-codigo
 
-> é o namespace que o CI já publica (`IMAGE_NAME: ${{ github.repository }}`)
+> is the namespace that CI already publishes (`IMAGE_NAME: ${{ github.repository }}`)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn 'IMAGE_NAME' .github/ ; grep -n 'images:' .github/workflows/publish-image.yml
@@ -2048,13 +2048,13 @@ grep -rn 'IMAGE_NAME' .github/ ; grep -n 'images:' .github/workflows/publish-ima
 103:          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.name }}
 ```
 
-**Sugestão:** **Escolhido porque** é o namespace que o CI já publica (`images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.name }}`, em `.github/workflows/publish-image.yml`), que o compose já consome, e — decisivo — que está **gravado no `.env` de cada cliente instalado**, por `install.sh` e por `update.sh`, como string literal.
+**Suggestion:** **Chosen because** it is the namespace that CI already publishes (`images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.name }}`, in `.github/workflows/publish-image.yml`), that compose already consumes, and — decisively — that is **recorded in `.env` of each installed client**, in `install.sh` and in `update.sh`, as a literal string.
 
 ### L46 · FALSA · gravidade media · sobre-o-codigo
 
 > os testes que casam a string (`tests/shell/update-guard.test.sh`, `hostgator-setup-kit/test-validators.sh`, `tests/unit/packaging-artefato-do-cliente.test.ts`)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -c 'melgarafael' tests/unit/packaging-artefato-do-cliente.test.ts ; grep -rln 'ghcr.io/melgarafael' --exclude-dir=node_modules . | grep -E 'tests/|hostgator-setup-kit/test'
@@ -2068,15 +2068,15 @@ tests/shell/update-guard.test.sh
 hostgator-setup-kit/test-validators.sh
 ```
 
-**Sugestão:** ... os testes que casam a string (`tests/shell/update-guard.test.sh`, `hostgator-setup-kit/test-validators.sh`) e os docs — **mais** o `.env` de cada instalação viva, que é a parte que nenhum commit alcança. (`tests/unit/packaging-artefato-do-cliente.test.ts` entra no custo por outro motivo: ele guarda a forma do compose e os gatilhos do workflow, não a string do namespace.) Régua para reconferir antes de citar este parágrafo: `grep -rln "ghcr.io/melgarafael" --exclude-dir=node_modules .`
+**Suggestion:** ... the tests that match the string (`tests/shell/update-guard.test.sh`, `hostgator-setup-kit/test-validators.sh`) and the docs — **plus** the `.env` of each live installation, which is the part that no commit reaches. (`tests/unit/packaging-artefato-do-cliente.test.ts` goes into the cost for another reason: it stores the compose shape and workflow triggers, not the namespace string.) Ruler to double-check before quoting this paragraph: `grep -rln "ghcr.io/melgarafael" --exclude-dir=node_modules .`
 
-**Vira teste:** tests/unit/packaging-artefato-do-cliente.test.ts: it("o ADR só lista como guarda-namespace arquivos que contêm a string") — para cada path citado na §D1 como teste que 'casa a string', exigir grep('ghcr.io/melgarafael') > 0
+**Becomes a test:** tests/unit/packaging-artefato-do-cliente.test.ts: it("the ADR only lists files that contain the string as a namespace guard") — for each path mentioned in §D1 as a test that 'matches the string', require grep('ghcr.io/melgarafael') > 0
 
 ### L126 · FALSA · gravidade alta · pendencia
 
-> **Ainda não ganhamos:** o gate da imagem só reprova merge depois que `imagens-ok` entrar na branch protection ... Enquanto isso, o job roda em PR e informa, mas não bloqueia.
+> **We haven't won yet:** the image gate only fails the merge after `imagens-ok` enters branch protection... Meanwhile, the job runs in PR and reports, but does not block.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -2088,15 +2088,15 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_st
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** **Ganhamos também o gate:** `imagens-ok` é status check obrigatório da `main` — merge com imagem quebrada não passa. Régua, porque esta linha já ficou um dia inteiro afirmando o contrário depois de o check já bloquear:  ```console $ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")' verify, build-and-size, invariants, e2e, imagens-ok ```  Em PR a imagem é construída e descartada: o gate é o build, não a publicação (`push: ${{ github.event_name != 'pull_request' }}`).
+**Suggestion:** **We also gained the gate:** `imagens-ok` is a mandatory status check for `main` — merges with a broken image do not pass. Ruler, because this line has spent a whole day stating the opposite after the check already blocked: ```console $ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")' verify, build-and-size, invariants, e2e, imagens-ok ``` In PR the image is built and discarded: the gate is the build, not the publication (`push: ${{ github.event_name != 'pull_request' }}`).
 
-**Vira teste:** tests/unit/packaging-artefato-do-cliente.test.ts: it("o ADR não afirma que imagens-ok é não-bloqueante") — ler docs/adr/0001-packaging-e-distribuicao.md e reprovar se casar /imagens-ok[^\n]*(não bloqueia|ainda não|entrar na branch protection)/i, já que o job existe em .github/workflows/publish-image.yml
+**Turns into a test:** tests/unit/packaging-artefato-do-cliente.test.ts: it("the ADR does not state that imagens-ok is non-blocking") — read docs/adr/0001-packaging-e-distribuicao.md and fail if married /images-ok[^\n]*(does not block|not yet|enter the protection branch)/i, since the job exists in .github/workflows/publish-image.yml
 
 ### L144 · FRAGIL · gravidade baixa · contagem
 
-> 10 tags publicadas e públicas; `tags/list` anônimo responde, manifest de `latest` = 200
+> 10 published and public tags; `tags/list` anonymous responds, manifest from `latest` = 200
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 TOKEN=$(curl -s 'https://ghcr.io/token?scope=repository:melgarafael/deskcommcrm:pull&service=ghcr.io' | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])'); curl -s -H "Authorization: Bearer $TOKEN" https://ghcr.io/v2/melgarafael/deskcommcrm/tags/list | python3 -c 'import sys,json;t=json.load(sys.stdin)["tags"];print(len(t),sorted(t))' ; curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" https://ghcr.io/v2/melgarafael/deskcommcrm/manifests/latest
@@ -2109,13 +2109,13 @@ TOKEN=$(curl -s 'https://ghcr.io/token?scope=repository:melgarafael/deskcommcrm:
 200
 ```
 
-**Sugestão:** tags publicadas e públicas — `tags/list` anônimo responde e o manifest de `latest` volta 200 (o número cresce a cada release; conte no registry, não aqui). Provável causa do erro: `gh api users/…/packages` devolve **403** sem escopo `read:packages` — instrumento cego lido como ausência
+**Suggestion:** published and public tags — `tags/list` anonymous responds and `latest`'s manifest returns 200 (the number grows with each release; count in the registry, not here). Probable cause of error: `gh api users/…/packages` returns **403** without scope `read:packages` — blind instrument read as absence
 
 ### L146 · FRAGIL · gravidade baixa · contagem
 
 > existe desde 2026-07-02; 258 runs, 252 verdes
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git log --diff-filter=A --format='%h %ad' --date=short -- .github/workflows/publish-image.yml ; gh run list --workflow=publish-image.yml --limit 500 --json conclusion --jq 'length, ([.[]|select(.conclusion=="success")]|length)'
@@ -2129,13 +2129,13 @@ git log --diff-filter=A --format='%h %ad' --date=short -- .github/workflows/publ
 278
 ```
 
-**Sugestão:** existe desde 2026-07-02 (`7edd153f` criou o workflow); a esmagadora maioria dos runs é verde — reconte com `gh run list --workflow=publish-image.yml --limit 500 --json conclusion --jq 'length, ([.[]|select(.conclusion=="success")]|length)'` antes de citar um número
+**Suggestion:** exists since 2026-07-02 (`7edd153f` created the workflow); the overwhelming majority of rums are green — count with `gh run list --workflow=publish-image.yml --limit 500 --json conclusion --jq 'length, ([.[]|select(.conclusion=="success")]|length)'` before citing a number
 
 ### L150 · FALSA · gravidade media · ponteiro
 
-> o repo já documentava esse modo de falha em `_common.sh:294-299`
+> the repo already documented this failure mode in `_common.sh:294-299`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '294,299p' hostgator-setup-kit/_common.sh ; grep -n 'up -d` FALHA' hostgator-setup-kit/_common.sh
@@ -2154,9 +2154,9 @@ sed -n '294,299p' hostgator-setup-kit/_common.sh ; grep -n 'up -d` FALHA' hostga
 483:# referência, o `up -d` FALHA e o contêiner não sobe, mesmo com a imagem já no
 ```
 
-**Sugestão:** ... O gatilho real é `up -d` — e o repo já documentava esse modo de falha no comentário de `gravar_imagens`, em `hostgator-setup-kit/_common.sh`. Número de linha apodrece a cada edição do script; a régua é `grep -n 'up -d\` FALHA' hostgator-setup-kit/_common.sh`.
+**Suggestion:** ... The real trigger is `up -d` — and the repo already documented this failure mode in `gravar_imagens`'s comment, in `hostgator-setup-kit/_common.sh`. Line number rots with each edit of the script; the ruler is `grep -n 'up -d\` FAIL' hostgator-setup-kit/_common.sh`.
 
-**Vira teste:** tests/unit/docs-ponteiros.test.ts: it("ponteiro arquivo:linha do ADR aponta para o assunto certo") — para cada `<arquivo>:<n>-<m>` citado, exigir que o trecho contenha um termo do contexto ('up -d'), senão reprovar
+**Becomes test:** tests/unit/docs-ponteiros.test.ts: it("pointer file:ADR line points to the right subject") — for each `<arquivo>:<n>-<m>` cited, require that the excerpt contains a term from the context ('up -d'), otherwise fail
 
 
 ## `docs/doctrine/packaging.md` — 10
@@ -2165,7 +2165,7 @@ sed -n '294,299p' hostgator-setup-kit/_common.sh ; grep -n 'up -d` FALHA' hostga
 
 > | Exemplos | `deskcommcrm`, `deskcomm-worker` |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n -A12 'matrix:' .github/workflows/publish-image.yml | grep 'name:'
@@ -2179,15 +2179,15 @@ grep -n -A12 'matrix:' .github/workflows/publish-image.yml | grep 'name:'
 - name: deskcomm-scheduler
 ```
 
-**Sugestão:** | Exemplos | `deskcommcrm`, `deskcomm-worker`, `deskcomm-scheduler` |
+**Suggestion:** | Examples | `deskcommcrm`, `deskcomm-worker`, `deskcomm-scheduler` |
 
-**Vira teste:** tests/unit/packaging-artefato-do-cliente.test.ts: toda `name:` da matriz de publish-image.yml aparece citada em docs/doctrine/packaging.md — uma quarta imagem, um dia, entra no gate e some da doutrina
+**Becomes a test:** tests/unit/packaging-artefato-do-cliente.test.ts: the entire `name:` of the publish-image.yml matrix appears cited in docs/doctrine/packaging.md — a fourth image, one day, enters the gate and disappears from the doctrine
 
 ### L51 · FRAGIL · gravidade media · sobre-o-codigo
 
-> `waha` e `srh` — que tocam WhatsApp e rate limit — estão pinadas de verdade (tag exata e digest)
+> `waha` and `srh` — which play WhatsApp and rate limit — are actually pinned (exact tag and digest)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'image:' docker-compose.prod.yml
@@ -2202,13 +2202,13 @@ grep -n 'image:' docker-compose.prod.yml
 212: image: caddy:2-alpine
 ```
 
-**Sugestão:** `waha` e `srh` — que tocam WhatsApp e rate limit — estão pinadas de verdade: o WAHA por tag exata (`devlikeapro/waha:latest-2026.7.2`) e o `srh` por digest. Nenhuma das duas anda sozinha dentro de um major. Confira: `grep -n 'image:' docker-compose.prod.yml`.
+**Suggestion:** `waha` and `srh` — which play WhatsApp and rate limit — are actually pinned: the WAHA by exact tag (`devlikeapro/waha:latest-2026.7.2`) and the `srh` by digest. Neither of them walks alone inside a major. Check it out: `grep -n 'image:' docker-compose.prod.yml`.
 
 ### L133 · FRAGIL · gravidade baixa · data-versao
 
-> gravam no `.env` do cliente uma **tag de versão** (`1.2.1`), nunca `latest`, `main` ou `stable`
+> writes a **version tag** (`1.2.1`) to the client's `.env`, never `latest`, `main` or `stable`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ghcr_status deskcomm-worker 1.2.1 ; ghcr_status deskcomm-scheduler 1.2.1
@@ -2221,13 +2221,13 @@ deskcomm-worker:1.2.1 -> 404
 deskcomm-scheduler:1.2.1 -> 404
 ```
 
-**Sugestão:** Trocar o exemplo por uma versão que exista nas três imagens: "gravam no `.env` do cliente uma **tag de versão** (`1.3.0`), nunca `latest`, `main` ou `stable`" — e o mesmo na primeira linha da tabela de canais (linha 254). Usar `1.2.1` como exemplo do estado desejado contradiz o parágrafo 13 linhas abaixo, que diz que `deskcomm-worker:1.2.1` nunca vai existir: nenhuma instalação pode nascer pinada nesse número.
+**Suggestion:** Change the example to a version that exists in the three images: "write a **version tag** (`1.3.0`) to the client's `.env`, never `latest`, `main` or `stable`" — and the same in the first line of the channel table (line 254). Using `1.2.1` as an example of the desired state contradicts the paragraph 13 lines below, which says that `deskcomm-worker:1.2.1` will never exist: no installation can be created pinned to that number.
 
 ### L136 · FALSA · gravidade alta · contagem
 
-> Duas exceções, ambas deliberadas e ambas com aviso na tela
+> Two exceptions, both deliberate and both with on-screen warning
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'VERSAO_ALVO=\|trio_publicado' hostgator-setup-kit/install.sh | sed -n '1,12p' ; sed -n '1036,1060p' hostgator-setup-kit/install.sh
@@ -2244,15 +2244,15 @@ grep -n 'VERSAO_ALVO=\|trio_publicado' hostgator-setup-kit/install.sh | sed -n '
 1056:   VERSAO_ALVO="latest"
 ```
 
-**Sugestão:** Três exceções, todas deliberadas e todas com aviso na tela — porque falhar fechado aqui seria recusar instalar por não conseguir resolver um número:  1. **A versão mais recente ainda não tem as três imagens publicadas** (a tag do git nasce minutos antes delas): cai no canal `stable` e avisa. É o caminho mais provável nos primeiros minutos de uma release. 2. **Sem rede ou sem tag no remoto**, cai em `latest` e avisa. Trocar previsibilidade por disponibilidade é o negócio errado numa instalação que já começou. 3. **Quem preenche o `.env` à mão** a partir de `.env.hostgator.example` recebe `stable` — o piso seguro para quem não vai rodar a entrevista. `--yes` com o template preserva esse valor.  A cascata inteira está em `grep -n 'VERSAO_ALVO=' hostgator-setup-kit/install.sh` — leia lá antes de confiar nesta lista.
+**Suggestion:** Three exceptions, all deliberate and all with a warning on the screen — because failing closed here would be refusing to install due to not being able to resolve a number: 1. **The most recent version does not yet have the three images published** (the git tag is born minutes before them): it goes to channel `stable` and warns. It is the most likely path in the first minutes of a release. 2. **No network or no tag on the remote**, it goes to `latest` and notifies you. Trading predictability for availability is the wrong thing to do in an installation that has already started. 3. **Whoever fills out `.env` by hand** from `.env.hostgator.example` onwards receives `stable` — the safe ground for those who will not take part in the interview. `--yes` with the template preserves this value.  The entire cascade is at `grep -n 'VERSAO_ALVO=' hostgator-setup-kit/install.sh` — read there before trusting this list.
 
-**Vira teste:** tests/shell: para cada atribuição de VERSAO_ALVO a uma tag móvel em install.sh, a doutrina precisa nomear a exceção — assert que o conjunto {stable, latest} extraído de `grep -oE 'VERSAO_ALVO="(stable|latest)"' install.sh` está integralmente citado no bloco de exceções do invariante 3
+**Test becomes:** tests/shell: for each assignment of VERSAO_ALVO to a mobile tag in install.sh, the doctrine needs to name the exception — assert that the set {stable, latest} extracted from `grep -oE 'VERSAO_ALVO="(stable|latest)"' install.sh` is fully cited in the exception block of invariant 3
 
 ### L230 · FALSA · gravidade alta · pendencia
 
-> **Vale a partir da próxima release.** Nenhuma imagem já publicada carrega `APP_VERSION` … Todo o parque instalado hoje responde `desconhecido`
+> **Valid from the next release.** No images already published load `APP_VERSION` … The entire park installed today responds `desconhecido`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 # config blob das imagens no GHCR (docker daemon fora do ar; li o registry direto)
@@ -2269,13 +2269,13 @@ deskcommcrm:stable APP_VERSION=1.3.0 | deskcommcrm:latest APP_VERSION=840917e
 gh release list: v1.3.0 … Latest … 2026-08-13T19:58:03Z
 ```
 
-**Sugestão:** > **Onde já vale.** Toda imagem publicada a partir da v1.3.0 carrega `APP_VERSION` — medido em 2026-08-14 direto no registry: `deskcommcrm:1.3.0` e `deskcomm-worker:1.3.0` trazem `APP_VERSION=1.3.0`; a `1.2.1` não traz nenhuma. Quem ainda roda imagem anterior à 1.3.0 responde `desconhecido`, que é a resposta honesta e o motivo de o fallback não ser mais um número plausível. Para saber o que a SUA imagem carrega: `docker run --rm ghcr.io/melgarafael/deskcommcrm:<tag> node -e 'console.log(process.env.APP_VERSION)'`.
+**Suggestion:** > **Where it already applies.** Every image published from v1.3.0 onwards carries `APP_VERSION` — measured on 2026-08-14 directly in the registry: `deskcommcrm:1.3.0` and `deskcomm-worker:1.3.0` bring `APP_VERSION=1.3.0`; `1.2.1` doesn't bring any. Those who still run images prior to 1.3.0 respond `desconhecido`, which is the honest answer and the reason why fallback is no longer a plausible number. To find out what YOUR image carries: `docker run --rm ghcr.io/melgarafael/deskcommcrm:<tag> node -e 'console.log(process.env.APP_VERSION)'`.
 
 ### L234 · FALSA · gravidade media · ponteiro
 
-> O item 9 do checklist de release reprova contra a 1.2.1 de propósito.
+> Item 9 of the release checklist fails against 1.2.1 on purpose.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n '^\[ \] [0-9]' docs/doctrine/packaging.md | sed -n '8,10p'
@@ -2289,15 +2289,15 @@ grep -n '^\[ \] [0-9]' docs/doctrine/packaging.md | sed -n '8,10p'
 [ ] 10. SÓ AGORA: `stable` e X.Y.Z são o MESMO digest
 ```
 
-**Sugestão:** O item 8 do checklist de release reprova contra a 1.2.1 de propósito.
+**Suggestion:** Item 8 of the release checklist fails against 1.2.1 on purpose.
 
-**Vira teste:** tests/unit: parsear os itens `[ ] N.` do checklist e assertar que o item citado no invariante 7 é o que contém `APP_VERSION` — ponteiro por número quebra em silêncio quando alguém insere um item no meio
+**Becomes a test:** tests/unit: parse the items `[ ] N.` from the checklist and assert that the item mentioned in invariant 7 is the one that contains `APP_VERSION` — pointer by number breaks silently when someone inserts an item in the middle
 
 ### L256 · FRAGIL · gravidade media · data-versao
 
-> | `stable` | implementador validando antes de atualizar clientes | sim | `always` | a **última release** publicada |
+> | `stable` | implementer validating before updating clients | yes | `always` | the **last release** published |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 for i in deskcommcrm deskcomm-worker deskcomm-scheduler; do for t in 1.3.0 stable; do python3 scratchpad/ghcr_cfg.py $i $t | head -1; done; done
@@ -2312,13 +2312,13 @@ deskcomm-scheduler:1.3.0 sha256:4396263b… | deskcomm-scheduler:stable sha256:a
 (os dois lados carregam revision=9bd59e9 e APP_VERSION=1.3.0 — builds distintos do mesmo commit)
 ```
 
-**Sugestão:** Acrescentar à nota do item 10 (depois de "O gatilho foi removido…"): **A divergência da v1.3.0 continua viva no registry.** Medido em 2026-08-14, `stable` e `1.3.0` são digests DIFERENTES nas três imagens — mesmo `revision` (9bd59e9) e mesmo `APP_VERSION` (1.3.0), builds distintos. O conserto foi no gatilho, não no que já foi publicado: rodar o item 10 contra a 1.3.0 hoje reprova, e é o esperado. A primeira release em que o item 10 deve bater é a próxima.
+**Suggestion:** Add to the note in item 10 (after "The trigger was removed..."): **The v1.3.0 divergence is still alive in the registry.** Measured on 2026-08-14, `stable` and `1.3.0` are DIFFERENT digests in the three images — same `revision` (9bd59e9) and even `APP_VERSION` (1.3.0), different builds. The fix was in the trigger, not in what was already published: running item 10 against 1.3.0 today fails, and that is as expected. The first release in which item 10 should hit is the next one.
 
 ### L350 · FRAGIL · gravidade baixa · data-versao
 
-> Apagar tags de branch dos três pacotes — `docs-doutrina-packaging` e qualquer outra que tenha nascido de um `workflow_dispatch` de ensaio.
+> Delete branch tags from the three packages — `docs-doutrina-packaging` and any others that were born from a test `workflow_dispatch`.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ghcr_status() { … }; for i in deskcommcrm deskcomm-worker deskcomm-scheduler; do for t in docs-doutrina-packaging quebrada-teste; do echo "$i:$t -> $(ghcr_status $i $t)"; done; done
@@ -2333,13 +2333,13 @@ deskcomm-worker:docs-doutrina-packaging -> 404 | quebrada-teste -> 404
 deskcomm-scheduler:docs-doutrina-packaging -> 404 | quebrada-teste -> 404
 ```
 
-**Sugestão:** Apagar tags de branch dos três pacotes — qualquer uma nascida de um `workflow_dispatch` de ensaio. Tag de branch é artefato de trabalho: se ficar, vira canal órfão que alguém pina por engano achando que é release, e ela nunca mais se move. Para listar o que existe: `ghcr_status <imagem> <tag>` acima, ou `gh api /user/packages/container/<imagem>/versions --jq '.[].metadata.container.tags'`. O registry ainda carrega `quebrada-teste` (só em `deskcommcrm`) como lembrete; a `docs-doutrina-packaging` já foi apagada — 404 nos três em 2026-08-14.
+**Suggestion:** Delete branch tags from all three packages — any born from a test `workflow_dispatch`. Branch tag is a work artifact: if it stays, it becomes an orphan channel that someone mistakenly pins thinking it is a release, and it never moves again. To list what exists: `ghcr_status <imagem> <tag>` above, or `gh api /user/packages/container/<imagem>/versions --jq '.[].metadata.container.tags'`. The registry still loads `quebrada-teste` (only in `deskcommcrm`) as a reminder; `docs-doutrina-packaging` has already been deleted — 404 in all three on 2026-08-14.
 
 ### L367 · FRAGIL · gravidade baixa · data-versao
 
-> EXIGE ESCOPO QUE O TOKEN PADRÃO DO `gh` NÃO TEM. Medido no corte da 1.3.0: com `gist, read:org, repo, workflow` a API devolve 403
+> REQUIRES SCOPE THAT THE DEFAULT `gh` TOKEN DOES NOT HAVE. Measured in the 1.3.0 cutoff: with `gist, read:org, repo, workflow` the API returns 403
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh auth status 2>&1 | grep -i 'scopes'
@@ -2351,13 +2351,13 @@ gh auth status 2>&1 | grep -i 'scopes'
 - Token scopes: 'delete:packages', 'gist', 'read:org', 'read:packages', 'repo', 'workflow'
 ```
 
-**Sugestão:** EXIGE ESCOPO QUE O TOKEN PADRÃO DO `gh` NÃO TEM — no corte da 1.3.0, com `gist, read:org, repo, workflow`, a API devolveu 403 tanto para listar quanto para apagar versão de pacote. Confira o SEU token antes de chegar aqui: `gh auth status | grep -i scopes` precisa mostrar `read:packages` e `delete:packages`; se faltar, `gh auth refresh -h github.com -s read:packages,delete:packages`.
+**Suggestion:** REQUIRES SCOPE THAT THE DEFAULT `gh` TOKEN DOES NOT HAVE — in the 1.3.0 cut, with `gist, read:org, repo, workflow`, the API returned 403 for both listing and deleting package version. Check YOUR token before arriving here: `gh auth status | grep -i scopes` needs to show `read:packages` and `delete:packages`; if missing, `gh auth refresh -h github.com -s read:packages,delete:packages`.
 
 ### L390 · FALSA · gravidade alta · pendencia
 
-> imagem quebrada reprova — **assim que o check entrar na branch protection** (ver invariante 2)
+> broken image fails — **as soon as the check enters the protection branch** (see invariant 2)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -2369,9 +2369,9 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_st
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** | CI (mecânico) | `imagens-ok` em `publish-image.yml` | imagem quebrada reprova o merge — é required check da `main`. Confira na fonte antes de confiar nesta linha: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts'` |
+**Suggestion:** | CI (mechanical) | `imagens-ok` in `publish-image.yml` | broken image fails the merge — check from `main` is required. Check the source before trusting this line: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts'` |
 
-**Vira teste:** tests/unit/packaging-artefato-do-cliente.test.ts: o texto de docs/doctrine/packaging.md e de CONTRIBUTING.md não pode conter /assim que o check entrar|ainda não bloqueia merge|ainda não é obrigatório/ — congela a frase de pendência que já apodreceu duas vezes neste mesmo arquivo
+**Test becomes:** tests/unit/packaging-artefato-do-cliente.test.ts: the text of docs/doctrine/packaging.md and CONTRIBUTING.md cannot contain /as soon as the check enters|still does not block merge|not yet mandatory/ — freezes the pending sentence that has already rotted twice in this same file
 
 
 ## `docs/index.md` — 10
@@ -2380,7 +2380,7 @@ verify, build-and-size, invariants, e2e, imagens-ok
 
 > last_updated: 2026-07-29
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git log -1 --format='%h %ad %s' --date=short -- docs/index.md
@@ -2392,15 +2392,15 @@ git log -1 --format='%h %ad %s' --date=short -- docs/index.md
 64ff6f3e 2026-08-13 docs(incidente): runbook de remediação do worker congelado — declarado NÃO ENSAIADO
 ```
 
-**Sugestão:** last_updated: 2026-08-13   # régua: git log -1 --format=%ad --date=short -- docs/index.md
+**Suggestion:** last_updated: 2026-08-13 # ruler: git log -1 --format=%ad --date=short -- docs/index.md
 
-**Vira teste:** tests/unit/docs-ponteiros.test.ts: it("last_updated do índice bate com o último commit que o tocou") — comparar o campo com git log -1 --format=%ad --date=short -- docs/index.md
+**Becomes test:** tests/unit/docs-ponteiros.test.ts: it("last_updated of the index matches the last commit that touched it") — compare the field with git log -1 --format=%ad --date=short -- docs/index.md
 
 ### L8 · FALSA · gravidade media · data-versao
 
 > audited_against: origin/main @ 789dfa6 (v1.0.0, 2026-07-27)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git rev-list -n1 v1.0.0 ; git log -1 --format='%h %ad' --date=short 789dfa6
@@ -2413,15 +2413,15 @@ git rev-list -n1 v1.0.0 ; git log -1 --format='%h %ad' --date=short 789dfa6
 789dfa6f 2026-07-29
 ```
 
-**Sugestão:** audited_against: origin/main @ 789dfa6 (2026-07-29 — dois dias e alguns commits DEPOIS da tag v1.0.0, que é 3ae07056 de 2026-07-27)
+**Suggestion:** audited_against: origin/main @ 789dfa6 (2026-07-29 — two days and a few commits AFTER the v1.0.0 tag, which is 3ae07056 from 2026-07-27)
 
-**Vira teste:** tests/unit/docs-ponteiros.test.ts: it("o front-matter do índice não rotula o SHA auditado com uma tag que não é dele") — se `audited_against` citar `vX.Y.Z`, exigir `git rev-list -n1 vX.Y.Z` == o SHA citado
+**Becomes a test:** tests/unit/docs-ponteiros.test.ts: it("the front-matter of the index does not label the audited SHA with a tag that is not its own") — if `audited_against` cites `vX.Y.Z`, requires `git rev-list -n1 vX.Y.Z` == the SHA cited
 
 ### L13 · FALSA · gravidade media · contagem
 
-> Mapa dos **149** arquivos `.md` de `docs/`, espalhados por **24** subpastas — régua: `git ls-files 'docs/**/*.md' | wc -l`.
+> Map of **149** files `.md` from `docs/`, spread across **24** subfolders — ruler: `git ls-files 'docs/**/*.md' | wc -l`.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-files 'docs/**/*.md' | wc -l ; git ls-files -- docs/ | grep -c '\.md$' ; git ls-files 'docs/**/*.md' | xargs -n1 dirname | sort -u | wc -l
@@ -2435,15 +2435,15 @@ git ls-files 'docs/**/*.md' | wc -l ; git ls-files -- docs/ | grep -c '\.md$' ; 
 24
 ```
 
-**Sugestão:** Mapa dos arquivos `.md` de `docs/`. O número apodrece a cada doc novo, então ele não mora aqui — **conte**: `git ls-files 'docs/**/*.md' | wc -l` (subpastas com doc: `git ls-files 'docs/**/*.md' | xargs -n1 dirname | sort -u | wc -l`). Existe porque a documentação cresceu sem ponto de entrada: sem este índice, humano e agente não acham o que já foi decidido e reescrevem por cima.
+**Suggestion:** Map of `.md` files from `docs/`. The number rots with each new doc, so it doesn't live here — **count**: `git ls-files 'docs/**/*.md' | wc -l` (subfolders with doc: `git ls-files 'docs/**/*.md' | xargs -n1 dirname | sort -u | wc -l`). It exists because documentation grew without an entry point: without this index, humans and agents cannot find what has already been decided and rewrite over it.
 
-**Vira teste:** tests/unit/docs-ponteiros.test.ts: it("o índice não fixa a contagem de docs") — reprovar se a linha 13 de docs/index.md contiver um literal numérico de 2+ dígitos antes de 'arquivos `.md`'
+**Test becomes:** tests/unit/docs-ponteiros.test.ts: it("index does not fix doc count") — fail if line 13 of docs/index.md contains a 2+ digit numeric literal before 'files `.md`'
 
 ### L113 · FALSA · gravidade alta · pendencia
 
-> impacto medido e as duas rotas de remediação. **Ainda não ensaiado**
+> measured impact and the two remediation routes. **Not yet tested**
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '1,12p' docs/runbooks/remediar-worker-congelado.md; grep -c '\[ENSAIADO\]' docs/runbooks/remediar-worker-congelado.md
@@ -2457,15 +2457,15 @@ sed -n '1,12p' docs/runbooks/remediar-worker-congelado.md; grep -c '\[ENSAIADO\]
 (marcadores [ENSAIADO] nas seções 5.0/A1/A3/A4/A5)
 ```
 
-**Sugestão:** | [`runbooks/remediar-worker-congelado.md`]\(runbooks/remediar-worker-congelado.md\) | **Incidente: o worker congelado** — diagnóstico (`diagnostico.sh`), impacto medido e as duas rotas de remediação. **Ensaiado em VPS real (U6-b, 2026-08-13)**, com uma ressalva que muda o procedimento: a **primeira** execução do `update.sh` não troca o worker. Leia o cabeçalho do runbook antes de operar |
+**Suggestion:** | [`runbooks/remediar-worker-congelado.md`]\(runbooks/remediar-worker-congelado.md\) | **Incident: frozen worker** — diagnosis (`diagnostico.sh`), measured impact and the two remediation routes. **Tested on a real VPS (U6-b, 2026-08-13)**, with a caveat that changes the procedure: the **first** execution of `update.sh` does not change the worker. Read the runbook header before operating |
 
-**Vira teste:** tests/unit/docs-ponteiros.test.ts: it("o índice não declara não-ensaiado um runbook que se declara ensaiado") — se docs/index.md casar /Ainda não ensaiado/ na linha que cita remediar-worker-congelado.md, reprovar quando o runbook contiver /EXECUTADO em \d{4}-\d{2}-\d{2}/
+**Becomes a test:** tests/unit/docs-ponteiros.test.ts: it("the index does not declare untested a runbook that declares itself tested") — if docs/index.md matches /Not yet tested/ on the line that mentions remediar-worker-congelado.md, fail when the runbook contains /EXECUTED in \d{4}-\d{2}-\d{2}/
 
 ### L113 · FALSA · gravidade media · pendencia
 
-> **Incidente: o worker congelado** — diagnóstico (`diagnostico.sh`), impacto medido e as duas rotas de remediação. **Ainda não ensaiado**
+> **Incident: frozen worker** — diagnosis (`diagnostico.sh`), measured impact and the two remediation routes. **Not yet tested**
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'remediar-worker-congelado' docs/index.md docs/testing/user-journey-map.md
@@ -2478,13 +2478,13 @@ docs/index.md:113  … **Ainda não ensaiado**
 docs/testing/user-journey-map.md:585  | U6 `[P0]` | … | **EXECUTADO 2026-08-13** (U6-b, U6-c e **aplicado em produção**) …
 ```
 
-**Sugestão:** | [`runbooks/remediar-worker-congelado.md`]\(runbooks/remediar-worker-congelado.md\) | **Incidente: o worker congelado** — diagnóstico (`diagnostico.sh`), impacto medido e as duas rotas de remediação. **Ensaiado (U6-b/U6-c) e aplicado na produção do projeto em 2026-08-13**; o que os ensaios não cobriram está no §6 |
+**Suggestion:** | [`runbooks/remediar-worker-congelado.md`]\(runbooks/remediar-worker-congelado.md\) | **Incident: frozen worker** — diagnosis (`diagnostico.sh`), measured impact and the two remediation routes. **Tested (U6-b/U6-c) and applied in project production on 2026-08-13**; what the essays didn't cover is in §6 |
 
 ### L114 · FALSA · gravidade media · pendencia
 
-> **Ativação da doutrina de packaging** — os 3 passos que não cabem num PR (pacote público, check obrigatório, primeira release)
+> **Activation of the packaging doctrine** — the 3 steps that do not fit in a PR (public package, mandatory check, first release)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '1,13p' docs/runbooks/ativar-packaging.md
@@ -2497,13 +2497,13 @@ sed -n '1,13p' docs/runbooks/ativar-packaging.md
 > | 1–2. Pacotes públicos | feito | ... | 3. `imagens-ok` obrigatório | feito | ... | 4. Primeira release completa | feito | v1.3.0 | 5. Tag de ensaio apagada | feito |
 ```
 
-**Sugestão:** | [`runbooks/ativar-packaging.md`]\(runbooks/ativar-packaging.md\) | **Ativação da doutrina de packaging — CONCLUÍDA em 2026-08-14.** Histórico: guarda o procedimento e as armadilhas dos passos que não cabiam num PR (pacote público, `imagens-ok` obrigatório, primeira release completa, tag de ensaio apagada) |
+**Suggestion:** | [`runbooks/ativar-packaging.md`]\(runbooks/ativar-packaging.md\) | **Activation of packaging doctrine — COMPLETED on 2026-08-14.** History: saves the procedure and pitfalls of steps that did not fit into a PR (public package, `imagens-ok` mandatory, first release complete, test tag deleted) |
 
 ### L135 · FALSA · gravidade alta · contagem
 
 > **Raiz (em voo):** `HANDOFF.md` (follow-up), `HANDOFF-harness-evolution.md`, `HANDOFF-operacao-visivel.md`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls HANDOFF*.md
@@ -2515,15 +2515,15 @@ ls HANDOFF*.md
 HANDOFF-conversa-vira-lead.md  HANDOFF-followup-vivo.md  HANDOFF-fv-w1-fila.md  HANDOFF-harness-evolution.md  HANDOFF-ia-360.md  HANDOFF-marca-propria.md  HANDOFF-operacao-visivel.md  HANDOFF-sistema-vivo-consertos.md  HANDOFF-tres-papeis.md  HANDOFF.md   (10 arquivos; a lista do índice cita 3)
 ```
 
-**Sugestão:** - **Raiz (em voo):** a lista não cabe aqui sem apodrecer — o sinal é o arquivo, não esta linha. Liste com `ls HANDOFF*.md`; tudo que aparecer está em voo, e o que foi encerrado migrou para [`handoffs/`]\(handoffs/\).
+**Suggestion:** - **Root (in flight):** the list doesn't fit here without rotting — the signal is the file, not this line. List with `ls HANDOFF*.md`; everything that appears is in flight, and what was closed has migrated to [`handoffs/`]\(handoffs/\).
 
-**Vira teste:** tests/unit/docs-ponteiros.test.ts: it("o índice não enumera HANDOFF da raiz") — reprovar se docs/index.md listar por nome um subconjunto próprio de ls('HANDOFF*.md') na seção 8
+**Test becomes:** tests/unit/docs-ponteiros.test.ts: it("the index does not enumerate HANDOFF from the root") — fail if docs/index.md lists by name a proper subset of ls('HANDOFF*.md') in section 8
 
 ### L138 · FRAGIL · gravidade baixa · contagem
 
-> [`superpowers/`]\(superpowers/\) — `plans/` e `specs/` datados por onda, mais `handoffs/`
+> [`superpowers/`]\(superpowers/\) — `plans/` and `specs/` wave-dated, plus `handoffs/`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls docs/superpowers/
@@ -2535,13 +2535,13 @@ ls docs/superpowers/
 handoffs  plans  reports  specs
 ```
 
-**Sugestão:** - [`superpowers/`]\(superpowers/\) — `plans/`, `specs/` e `reports/` datados por onda, mais `handoffs/`
+**Suggestion:** - [`superpowers/`]\(superpowers/\) — `plans/`, `specs/` and `reports/` dated by wave, plus `handoffs/`
 
 ### L146 · FALSA · gravidade media · ponteiro
 
-> `graphify-out/` — grafo do repositório (7310 nós, 17705 arestas, 538 comunidades na última geração).
+> `graphify-out/` — repository graph (7310 nodes, 17705 edges, 538 communities in the last generation).
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls graphify-out/ ; git ls-files | grep -c '^graphify-out/' ; grep -n graphify .gitignore
@@ -2556,15 +2556,15 @@ ls: graphify-out/: No such file or directory
 101:graphify-out/
 ```
 
-**Sugestão:** `graphify-out/` — grafo do repositório, **gerado localmente e fora do git** (`.gitignore:101`): num clone novo o diretório não existe. Gere com `/graphify .` antes de consultar; nós, arestas e comunidades saem do `GRAPH_REPORT.md` daquela geração, não deste índice — que não tem como medi-los. `GRAPH_REPORT.md` traz god nodes, hyperedges e comunidades. **Gerado — não editar.**
+**Suggestion:** `graphify-out/` — repository graph, **generated locally and outside of git** (`.gitignore:101`): in a new clone the directory does not exist. Generate with `/graphify .` before querying; we, edges and communities come from the `GRAPH_REPORT.md` of that generation, not this index — which has no way to measure them. `GRAPH_REPORT.md` brings god nodes, hyperedges and communities. **Generated — do not edit.**
 
-**Vira teste:** tests/unit/docs-ponteiros.test.ts: it("ponteiro de doc não aponta para caminho gitignored sem dizer isso") — se docs/index.md citar um path que `git check-ignore` resolve, exigir a palavra 'gerado'/'fora do git' na mesma linha
+**Becomes a test:** tests/unit/docs-ponteiros.test.ts: it("doc pointer does not point to gitignored path without saying so") — if docs/index.md cites a path that `git check-ignore` resolves, require the word 'generated'/'outside git' on the same line
 
 ### L160 · FALSA · gravidade alta · pendencia
 
-> `docs/architecture/` contém só o diagrama do agent-turn; a doutrina ... pede que o "mapa vivo" da arquitetura reflita toda peça nova com ≥2 arestas — **NÃO IDENTIFICADO** se isso está sendo cumprido, e é a lacuna documental mais relevante que sobrou.
+> `docs/architecture/` contains only the agent-turn diagram; the doctrine... calls for the "living map" of architecture to reflect every new piece with ≥2 edges — **UNIDENTIFIED** if this is being fulfilled, and is the most relevant documentary gap left.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls docs/architecture/ && ls docs/architecture/*.architecture.json | wc -l
@@ -2577,18 +2577,18 @@ agent-turn.html  agent-turn.workflow.json  atualizacao-self-service.architecture
 10
 ```
 
-**Sugestão:** - `docs/architecture/` **deixou de ser lacuna**: além do diagrama do agent-turn, reúne os mapas vivos `*.architecture.json` exigidos pelo item 13 do DoD, com `README.md` próprio. Confira a cobertura antes de afirmar que a doutrina está ou não sendo cumprida: `ls docs/architecture/*.architecture.json | wc -l`.
+**Suggestion:** - `docs/architecture/` **no longer a gap**: in addition to the agent-turn diagram, it brings together the living maps `*.architecture.json` required by item 13 of the DoD, with its own `README.md`. Check the coverage before stating that the doctrine is or is not being fulfilled: `ls docs/architecture/*.architecture.json | wc -l`.
 
-**Vira teste:** tests/unit/mapas-de-arquitetura.test.ts (já existe): acrescentar it("o índice não declara docs/architecture/ vazio") — reprovar se docs/index.md casar /architecture\/` contém só/ enquanto houver >1 arquivo *.architecture.json
+**Becomes test:** tests/unit/mapas-de-arquitetura.test.ts (already exists): add it("the index does not declare docs/architecture/ empty") — fail if docs/index.md matches /architecture\/` only contains/ while there is >1 file *.architecture.json
 
 
 ## `docs/runbooks/ativar-packaging.md` — 9
 
 ### L3 · FRAGIL · gravidade alta · pendencia
 
-> **CONCLUÍDO em 2026-08-14. Este runbook é histórico** — guardado porque descreve o procedimento e as armadilhas de cada passo, não porque haja algo a fazer.
+> **COMPLETED on 2026-08-14. This runbook is historic** — saved because it describes the procedure and pitfalls of each step, not because there is anything to do.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 docker buildx imagetools inspect ghcr.io/melgarafael/deskcommcrm:stable --format '{{.Manifest.Digest}}' ; docker buildx imagetools inspect ghcr.io/melgarafael/deskcommcrm:1.3.0 --format '{{.Manifest.Digest}}'
@@ -2602,13 +2602,13 @@ stable → sha256:c4bc70b606c8e63f3fc9557ed31b1a211b58beaac3b67509eb0c8acbc0dbae
 (item 10 do §Checklist de release, docs/doctrine/packaging.md:341, reprova)
 ```
 
-**Sugestão:** > **Os cinco passos foram dados (o último em 2026-08-14). Este runbook é histórico** — > guardado porque descreve o procedimento e as armadilhas de cada passo. > **Ele não atesta que o estado continua valendo**, e um item segue aberto: o `stable` > e o `1.3.0` estão em digests diferentes nos três pacotes (§4). Reconfira cada linha > com o comando da seção correspondente antes de confiar nela.
+**Suggestion:** > **The five steps were taken (the last one on 2026-08-14). This runbook is historical** — > saved because it describes the procedure and pitfalls of each step. > **It does not confirm that the state continues to be valid**, and one item remains open: `stable` > and `1.3.0` are in different digests in the three packages (§4). Recheck each line with the corresponding section command before trusting it.
 
 ### L10 · FRAGIL · gravidade alta · pendencia
 
-> 4. Primeira release completa | feito | v1.3.0; `1.3.0` e `stable` nos três pacotes
+> 4. First complete release | done | v1.3.0; `1.3.0` and `stable` in all three packages
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 for i in deskcommcrm deskcomm-worker deskcomm-scheduler; do for t in 1.3.0 stable; do echo -n "$i:$t "; docker buildx imagetools inspect ghcr.io/melgarafael/$i:$t --format '{{.Manifest.Digest}}'; done; done
@@ -2623,13 +2623,13 @@ deskcomm-scheduler:1.3.0 sha256:4396263ba807… / deskcomm-scheduler:stable sha2
 (pares divergentes nas TRÊS; até as camadas amd64 diferem: 42d064f0… vs 198c494e…)
 ```
 
-**Sugestão:** > | 4. Primeira release completa | **parcial** | v1.3.0 publicada nos três pacotes; o **item 10** do checklist da doutrina (`stable` e `1.3.0` no MESMO digest) **não bate** — `stable` ainda aponta para o build das 19:53. Rode o laço do §Checklist de release antes de confiar no canal |
+**Suggestion:** > | 4. First complete release | **partial** | v1.3.0 published in all three packages; **item 10** of the doctrine checklist (`stable` and `1.3.0` in the SAME digest) **doesn't match** — `stable` still points to the 19:53 build. Run the Release Checklist loop before trusting the channel |
 
 ### L11 · FALSA · gravidade media · ponteiro
 
-> | 5. Tag de ensaio apagada | feito | `docs-doutrina-packaging` → 404 nos três |
+> | 5. Test tag deleted | done | `docs-doutrina-packaging` → 404 in all three |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n '^#\+ ' docs/runbooks/ativar-packaging.md
@@ -2646,15 +2646,15 @@ grep -n '^#\+ ' docs/runbooks/ativar-packaging.md
 (a linha 5 da tabela NÃO é o §5 do corpo — "tag de ensaio apagada" é o item 11 do checklist da doutrina; o §5 do corpo, o ensaio na VPS, não tem linha nenhuma na tabela)
 ```
 
-**Sugestão:** > | 5. Ensaio numa VPS real (§5) | feito | U6-c em 2026-08-13: `/api/v1/health` → `1.3.0` na instalação atualizada; evidência em [`remediar-worker-congelado.md`]\(remediar-worker-congelado.md\) §6 | > | Extra: tag de ensaio apagada (item 11 da doutrina) | feito | `docs-doutrina-packaging` → 404 nos três |
+**Suggestion:** > | 5. Testing on a real VPS (§5) | done | U6-c on 2026-08-13: `/api/v1/health` → `1.3.0` in updated installation; evidence in [`remediar-worker-congelado.md`]\(remediar-worker-congelado.md\) §6 | > | Extra: essay tag deleted (item 11 of the doctrine) | done | `docs-doutrina-packaging` → 404 in all three |
 
-**Vira teste:** assert: cada linha numerada da tabela de estado do runbook casa com um heading `## N.` do próprio arquivo
+**Test:** assert: each numbered line of the runbook status table matches a heading `## N.` of the file itself
 
 ### L19 · FALSA · gravidade media · pendencia
 
-> Enquanto eles não forem dados, parte da doutrina é conselho, não gate — e o texto diz isso onde for o caso.
+> As long as they are not given, part of the doctrine is advice, not gate — and the text says so wherever that is the case.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn 'Pendência de ativação' docs/doctrine/packaging.md CLAUDE.md CONTRIBUTING.md ; sed -n '112,116p' docs/doctrine/packaging.md
@@ -2668,13 +2668,13 @@ grep -rn 'Pendência de ativação' docs/doctrine/packaging.md CLAUDE.md CONTRIB
 116: > verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** Este documento existe porque a entrega da [doutrina de packaging]\(../doctrine/packaging.md\) teve três passos que **não podiam estar dentro do PR**: dois dependiam de administração do repositório e um dependia de as imagens existirem. Os três foram dados, e o texto da doutrina já não carrega ressalva de pendência — o invariante 2 diz **Ativado** (confira com `grep -n 'Ativado' docs/doctrine/packaging.md`).
+**Suggestion:** This document exists because the delivery of the [packaging doctrine]\(../doctrine/packaging.md\) had three steps that **could not be within the PR**: two depended on repository administration and one depended on the images existing. All three were given, and the text of the doctrine no longer carries a pending reservation — invariant 2 says **Activated** (check with `grep -n 'Ativado' docs/doctrine/packaging.md`).
 
 ### L119 · FRAGIL · gravidade baixa · pendencia
 
-> Feito isso, **remova a "Pendência de ativação"** do invariante 2 em [`../doctrine/packaging.md`]\(../doctrine/packaging.md\) e as ressalvas correspondentes em `CLAUDE.md` e `CONTRIBUTING.md`.
+> Having done this, **remove the "Activation Pending"** from invariant 2 in [`../doctrine/packaging.md`]\(../doctrine/packaging.md\) and the corresponding caveats in `CLAUDE.md` and `CONTRIBUTING.md`.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn 'Pendência de ativação' docs/doctrine/packaging.md CLAUDE.md CONTRIBUTING.md AGENTS.md
@@ -2686,13 +2686,13 @@ grep -rn 'Pendência de ativação' docs/doctrine/packaging.md CLAUDE.md CONTRIB
 (nenhuma ocorrência nos quatro arquivos)
 ```
 
-**Sugestão:** Isso **já foi feito** — `grep -rn 'Pendência de ativação' docs/doctrine/packaging.md CLAUDE.md CONTRIBUTING.md` não devolve nada, e o invariante 2 hoje abre com **Ativado**. O parágrafo fica como registro do porquê: deixar a ressalva de pé depois de a pendência ter sido resolvida transforma a doutrina em documento que subestima a si mesmo — o defeito espelhado do que ela veio consertar.
+**Suggestion:** This **has already been done** — `grep -rn 'Pendência de ativação' docs/doctrine/packaging.md CLAUDE.md CONTRIBUTING.md` returns nothing, and invariant 2 today opens with **Enabled**. The paragraph remains as a record of why: leaving the reservation standing after the pending issue has been resolved transforms the doctrine into a document that underestimates itself — the mirrored defect of what it came to fix.
 
 ### L145 · FALSA · gravidade media · ponteiro
 
-> O item 11 do checklist de release, e o único que o CI não exercita.
+> Item 11 of the release checklist, and the only one that the CI does not exercise.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n '^\[ \] 1[12]\.' docs/doctrine/packaging.md ; grep -n 'O item 12 é o único' docs/doctrine/packaging.md
@@ -2707,15 +2707,15 @@ grep -n '^\[ \] 1[12]\.' docs/doctrine/packaging.md ; grep -n 'O item 12 é o ú
 + packaging.md: "O item 12 é o único que exige VPS."
 ```
 
-**Sugestão:** O item **12** do checklist de release — o único que exige VPS, e o único que a suíte de CI não exercita. (O item 11 é outra coisa: apagar as tags de branch dos três pacotes.)
+**Suggestion:** Item **12** of the release checklist — the only one that requires VPS, and the only one that the CI suite does not exercise. (Item 11 is something else: deleting the branch tags of the three packages.)
 
-**Vira teste:** assert: todo ponteiro do tipo "item N do checklist de release" em docs/ casa com a linha `[ ] N.` de docs/doctrine/packaging.md
+**Becomes a test:** assert: every pointer of type "release checklist item N" in docs/ matches the line `[ ] N.` of docs/doctrine/packaging.md
 
 ### L159 · FALSA · gravidade alta · sobre-o-codigo
 
-> É o caso U6 de [`../testing/user-journey-map.md`]\(../testing/user-journey-map.md\), declarado como não coberto de propósito.
+> This is the U6 case of [`../testing/user-journey-map.md`]\(../testing/user-journey-map.md\), declared as not covered on purpose.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n "U6" docs/testing/user-journey-map.md | head -10
@@ -2728,13 +2728,13 @@ grep -n "U6" docs/testing/user-journey-map.md | head -10
 587:U6 deixou de ser buraco em 2026-08-13, e o ensaio pagou o próprio custo
 ```
 
-**Sugestão:** É o caso U6 de [`../testing/user-journey-map.md`]\(../testing/user-journey-map.md\), **executado em 2026-08-13** (U6-b, U6-c e aplicado em produção), com uma ressalva que só o ensaio podia revelar: a 1ª execução do `update.sh` não conserta o worker enquanto o canal `stable` não existir; a 2ª conserta. Evidência e limites em [`remediar-worker-congelado.md`]\(remediar-worker-congelado.md\) §6. Continua fora da cobertura do CI — o que o mapa registra é o ensaio feito à mão, não um gate.
+**Suggestion:** This is the U6 case of [`../testing/user-journey-map.md`]\(../testing/user-journey-map.md\), **executed on 2026-08-13** (U6-b, U6-c and applied in production), with a caveat that only the test could reveal: the 1st execution of `update.sh` does not fix the worker while the channel `stable` does not exist; the 2nd fixes it. Evidence and limits in [`remediar-worker-congelado.md`]\(remediar-worker-congelado.md\) §6. It remains outside the IC's coverage — what the map records is the handmade test, not a gate.
 
 ### L164 · FALSA · gravidade alta · pendencia
 
-> ## Enquanto os passos 1–4 não acontecem
+> ## While steps 1–4 do not happen
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")' ; ghcr_status deskcommcrm stable
@@ -2747,13 +2747,13 @@ verify, build-and-size, invariants, e2e, imagens-ok
 deskcommcrm latest=200 stable=200 1.3.0=200 (idem worker e scheduler)
 ```
 
-**Sugestão:** ## Como era enquanto os passos 1–4 não tinham acontecido (histórico — eles aconteceram em 2026-08-14)  Nada quebrava, e isso era por construção. **Nenhuma linha da tabela abaixo descreve o estado de hoje**: os quatro passos foram dados. Ela fica como registro do desenho — para o estado atual, rode os comandos de cada seção.
+**Suggestion:** ## What it was like while steps 1–4 hadn't happened (history — they happened on 2026-08-14) Nothing broke, and that was by construction. **No line in the table below describes today's state**: the four steps have been taken. It remains as a record of the drawing — for the current state, run the commands for each section.
 
-### L173 · FALSA · gravidade alta · ativo-obrigatorio
+### L173 · FALSE · high severity · active-required
 
-> | PR de contribuidor | `imagens-ok` roda e informa; não bloqueia até o passo 3 |
+> | Contributor PR | `imagens-ok` runs and reports; does not block until step 3 |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -2765,7 +2765,7 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_st
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** | PR de contribuidor | `imagens-ok` rodava e informava; não bloqueava. **Desde 2026-08-14 bloqueia** — é required check da `main` (`gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts\|join(", ")'`) |
+**Suggestion:** | Contributor PR | `imagens-ok` ran and reported; it didn't block. **Since 2026-08-14 blocks** — check from `main` (`gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts\|join(", ")'`) is required |
 
 
 ## `docs/runbooks/deploy.md` — 7
@@ -2774,7 +2774,7 @@ verify, build-and-size, invariants, e2e, imagens-ok
 
 > cd /var/www/crm
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n "REPO_DIR=\|git clone\|PROJECT_DIR=" hostgator-setup-kit/install.sh ; grep -rn "/var/www" hostgator-setup-kit/*.sh ; grep -rn "^cd " docs/runbooks/*.md
@@ -2789,13 +2789,13 @@ install.sh:728: git clone --depth 1 "$REPO_URL" "$REPO_DIR"  → cd "$REPO_DIR" 
 Runbook irmão: docs/runbooks/remediar-worker-congelado.md:81,101,110,218 usam `cd /caminho/do/projeto`.
 ```
 
-**Sugestão:** ```bash cd /caminho/do/projeto      # o install.sh clona em ./deskcommcrm — normalmente /root/deskcommcrm.                             # Não sabe onde está? find /root /opt /home -maxdepth 4 -name docker-compose.prod.yml docker compose -f docker-compose.prod.yml -f docker-compose.traefik.yml --env-file .env up -d app ```
+**Suggestion:** ```bash cd /caminho/do/projeto      # o install.sh clona em ./deskcommcrm — normalmente /root/deskcommcrm.                             # Não sabe onde está? find /root /opt /home -maxdepth 4 -name docker-compose.prod.yml docker compose -f docker-compose.prod.yml -f docker-compose.traefik.yml --env-file .env up -d app ```
 
 ### L25 · FALSA · gravidade alta · ponteiro
 
-> associa o contêiner à rede que o Traefik enxerga (`TRAEFIK_DOCKER_NETWORK`)
+> associates the container with the network that Traefik sees (`TRAEFIK_DOCKER_NETWORK`)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn "TRAEFIK_DOCKER_NETWORK" . --exclude-dir=node_modules --exclude-dir=.git ; grep -rln "TRAEFIK_NETWORK" . --exclude-dir=node_modules --exclude-dir=.git
@@ -2810,15 +2810,15 @@ docker-compose.traefik.yml: traefik.docker.network: "${TRAEFIK_NETWORK:-traefik}
 .env.hostgator.example:75: #TRAEFIK_NETWORK=traefik
 ```
 
-**Sugestão:** - associa o contêiner à rede onde o Traefik o encontra — `TRAEFIK_NETWORK` no `.env`, que o `install.sh` descobre e grava. O nome da variável está no próprio override, não confie nesta linha: `grep -n TRAEFIK docker-compose.traefik.yml`;
+**Suggestion:** - associates the container with the network where Traefik finds it — `TRAEFIK_NETWORK` on `.env`, which `install.sh` discovers and records. The variable name is in the override itself, don't trust this line: `grep -n TRAEFIK docker-compose.traefik.yml`;
 
-**Vira teste:** extrair de docs/runbooks/deploy.md todo token `[A-Z][A-Z0-9_]{3,}` entre crases e assertar que cada um aparece em docker-compose*.yml, .env.example ou .env.hostgator.example — expect(orfaos).toEqual([])
+**Test:** extract from docs/runbooks/deploy.md every token `[A-Z][A-Z0-9_]{3,}` between backticks and assert that each one appears in docker-compose*.yml, .env.example or .env.hostgator.example — expect(orfaos).toEqual([])
 
-### L46 · NAO_VERIFICAVEL · gravidade baixa · sobre-o-codigo
+### L46 · NAO_VERIFICAVEL · low severity · about-the-code
 
-> medido: com um -f ou com os dois, devolve o MESMO contêiner
+> measured: with -f or both, returns the SAME container
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 docker version --format '{{.Server.Version}}'
@@ -2830,13 +2830,13 @@ docker version --format '{{.Server.Version}}'
 Sem resposta — o comando estourou 120s e foi para background; o daemon Docker não está de pé nesta máquina. `docker compose config` (que não precisa do daemon) roda, mas `ps -q` precisa. Afirmação NÃO reproduzida aqui.
 ```
 
-**Sugestão:** O caminho que não depende da afirmação: use os dois `-f` também no `inspect` e apague a justificativa. Um runbook não precisa defender uma economia que não economiza nada.  ```bash docker inspect "$(docker compose -f docker-compose.prod.yml -f docker-compose.traefik.yml ps -q app)" \   --format '{{.Config.Labels}}' | grep -o 'traefik.enable:[^ ]*' # esperado: traefik.enable:true   (vazio = roteamento quebrado) ```
+**Suggestion:** The way that does not depend on the statement: use both `-f` also in `inspect` and delete the justification. A runbook does not need to defend an economy that saves nothing.  ```bash docker inspect "$(docker compose -f docker-compose.prod.yml -f docker-compose.traefik.yml ps -q app)" \   --format '{{.Config.Labels}}' | grep -o 'traefik.enable:[^ ]*' # esperado: traefik.enable:true   (vazio = roteamento quebrado) ```
 
 ### L54 · FRAGIL · gravidade baixa · sobre-o-codigo
 
 > # esperado: 307 (redireciona pro login)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 cat lib/auth/public-paths.ts ; cat app/page.tsx ; sed -n '60,90p' proxy.ts
@@ -2851,13 +2851,13 @@ proxy.ts:83-86: só depois, em /app, é que o não-autenticado vira NextResponse
 app/app/layout.tsx:28: if (!user) redirect("/login");
 ```
 
-**Sugestão:** # esperado: 307 — o primeiro salto vai para `/app` (`app/page.tsx`), porque a raiz é #           caminho público (`lib/auth/public-paths.ts`). Quem segue os redirects #           (`curl -L`) termina no `/login`. # 404      = labels perdidas, refaça o deploy com os dois -f
+**Suggestion:** # expected: 307 — the first hop goes to `/app` (`app/page.tsx`), because the root is # public path (`lib/auth/public-paths.ts`). Anyone who follows redirects # (`curl -L`) ends up at `/login`. # 404 = lost labels, re-deploy with both -f
 
 ### L63 · FALSA · gravidade alta · sobre-o-codigo
 
 > commit → push → PR → merge na main → CI publica imagem → VPS puxa
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n "TARGET_TAG" hostgator-setup-kit/update.sh | head -3 ; grep -n "stable" docker-compose.prod.yml ; grep -rn "gh release create" docs/ .github/
@@ -2873,13 +2873,13 @@ docs/doctrine/packaging.md:340: [ ] 9. `gh release create vX.Y.Z`
 Medido no GHCR: deskcommcrm:latest revision=840917ed (topo da main) vs deskcommcrm:stable version=1.3.0 revision=9bd59e9.
 ```
 
-**Sugestão:** ``` commit → push → PR → merge na main → CI publica `latest`             → `gh release create vX.Y.Z` → CI publica a versão + `stable` → VPS puxa ```  O merge na `main` NÃO chega a instalação nenhuma. Ele publica `latest`, e ninguém consome `latest`: o `docker-compose.prod.yml` tem `:stable` como default nas três imagens, e o `update.sh` alveja a maior tag `v*` (`git tag -l 'v*' --sort=-v:refname | head -1`). Sem cortar a release, a correção fica parada no registry. O checklist da release está em [`../DEPLOY-CHECKLIST.md`]\(../DEPLOY-CHECKLIST.md\).
+**Suggestion:** ``` commit → push → PR → merge na main → CI publica `latest`             → `gh release create vX.Y.Z` → CI publica a versão + `stable` → VPS puxa ``` The merge at `main` does NOT reach any installation. It publishes `latest`, and no one consumes `latest`: `docker-compose.prod.yml` has `:stable` as default in all three images, and `update.sh` targets the largest tag `v*` (`git tag -l 'v*' --sort=-v:refname | head -1`). Without cutting the release, the fix is stuck in the registry. The release checklist is at [`../DEPLOY-CHECKLIST.md`]\(../DEPLOY-CHECKLIST.md\).
 
 ### L72 · FRAGIL · gravidade media · contagem
 
-> publica **três** imagens — `deskcommcrm`, `deskcomm-worker` e `deskcomm-scheduler` — sempre na mesma versão
+> publishes **three** images — `deskcommcrm`, `deskcomm-worker` and `deskcomm-scheduler` — always in the same version
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n "fail-fast\|push: \|- name: deskcomm" .github/workflows/publish-image.yml ; grep -n -A8 'if ! dc pull' hostgator-setup-kit/update.sh
@@ -2893,13 +2893,13 @@ update.sh:200: "if ! dc pull; then ... se um run de publicação quebrou ... o c
 GHCR (medido agora): as três respondem HTTP 200 em :latest e :stable.
 ```
 
-**Sugestão:** publica **três** imagens — `deskcommcrm`, `deskcomm-worker` e `deskcomm-scheduler` — sob a mesma tag de versão. Sob a mesma tag, não necessariamente as três: a matriz roda com `fail-fast: false` e cada job empurra a sua, então uma versão pode existir para duas imagens e faltar na terceira (é exatamente o caso que o `dc pull` do `update.sh` trata). Antes de anunciar uma versão, confirme as três: `for i in deskcommcrm deskcomm-worker deskcomm-scheduler; do docker buildx imagetools inspect ghcr.io/melgarafael/$i:<versão> --format '{{.Manifest.Digest}}'; done`
+**Suggestion:** publish **three** images — `deskcommcrm`, `deskcomm-worker`, and `deskcomm-scheduler` — under the same version tag. Under the same tag, not necessarily all three: the matrix runs with `fail-fast: false` and each job pushes its own, so a version can exist for two images and be missing in the third (this is exactly the case that `dc pull` of `update.sh` deals with). Before announcing a version, confirm all three: `for i in deskcommcrm deskcomm-worker deskcomm-scheduler; do docker buildx imagetools inspect ghcr.io/melgarafael/$i:<versão> --format '{{.Manifest.Digest}}'; done`
 
 ### L108 · FRAGIL · gravidade media · contagem
 
-> Requisitos: >= 4 GB de RAM **ou** swap (medido: ~4min num VPS de 3.8 GB com 4 GB de swap)
+> Requirements: >= 4 GB RAM **or** swap (measured: ~4min on a 3.8 GB VPS with 4 GB swap)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn "15-25min\|~4min" docker-compose.build.yml docs/
@@ -2914,16 +2914,16 @@ docs/superpowers/specs/2026-07-02-hostgator-deploy-design.md:64: webpack 34min v
 docs/adr/0001-packaging-e-distribuicao.md:148: "4–34 min" não existe no repo
 ```
 
-**Sugestão:** Requisitos: >= 4 GB de RAM **ou** swap. Quanto demora, meça na hora (`time docker compose ... build app`) — os dois números que o repo carrega não medem a mesma coisa: o `docker-compose.build.yml` fala em ~15-25min para a **imagem inteira**, e os ~4min de `docs/superpowers/specs/2026-07-02-hostgator-deploy-design.md` são só o `pnpm build` com turbopack, dentro dela. E isto é o requisito **deste caminho de exceção**, não da operação normal.
+**Suggestion:** Requirements: >= 4 GB of RAM **or** swap. How long it takes, measure it immediately (`time docker compose ... build app`) — the two numbers that the repo carries do not measure the same thing: `docker-compose.build.yml` speaks of ~15-25min for the **entire image**, and the ~4min of `docs/superpowers/specs/2026-07-02-hostgator-deploy-design.md` is just the `pnpm build` with turbopack, inside it. And this is the requirement of **this exception path**, not the normal operation.
 
 
 ## `docs/runbooks/remediar-worker-congelado.md` — 11
 
-### L17 · FRAGIL · gravidade media · ativo-obrigatorio
+### L17 · FRAGILE · medium severity · active-obligatory
 
-> **A ressalva, e ela é o motivo de este aviso continuar aqui:** a **primeira** execução do `update.sh` NÃO consertou o worker.
+> **The caveat, and this is why this warning remains here:** the **first** run of `update.sh` did NOT fix the worker.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 docker buildx imagetools inspect ghcr.io/melgarafael/deskcomm-worker:stable 2>&1 | awk '/^Digest:/{print $2; exit}'
@@ -2935,13 +2935,13 @@ docker buildx imagetools inspect ghcr.io/melgarafael/deskcomm-worker:stable 2>&1
 sha256:3fe292cad2bd8aa6ed0182e67a7bafd6e857e0fff14cedcb53694254dca0ef95  (o canal `stable` EXISTE — a precondição do U6-b não vale mais)
 ```
 
-**Sugestão:** **A ressalva, e ela mudou de motivo:** com uma release publicada — o canal `stable` existe desde a v1.3.0 —, a **primeira** execução já troca a imagem do worker, mas a deixa **sem pin**, seguindo um canal móvel. Sem release publicada (o caso do U6-b), a primeira execução não troca nada. Nos dois casos a **segunda** execução é obrigatória: é ela que pina as três na mesma versão. Ver §5.0.
+**Suggestion:** **The caveat, and it changed its reason:** with a published release — the `stable` channel has existed since v1.3.0 —, the **first** execution already changes the worker image, but leaves it **without a pin**, following a mobile channel. Without a published release (the case of U6-b), the first run does not change anything. In both cases, the **second** execution is mandatory: it is what makes all three in the same version. See §5.0.
 
 ### L54 · FRAGIL · gravidade baixa · contagem
 
-> Entre a data da imagem do worker e a versão instalada do app, **9 commits e 399 linhas** em `workers/` nunca chegaram.
+> Between the date of the worker image and the installed version of the app, **9 commits and 399 lines** in `workers/` never arrived.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git log --oneline --since=2026-07-31 --until=2026-08-13 -- workers/ | wc -l; git log --numstat --format='' --since=2026-07-31 --until=2026-08-13 -- workers/ | awk '{i+=$1;d+=$2} END{print i+d}'; git log --oneline ee520110..v1.2.1 -- workers/ | wc -l; git log --numstat --format='' ee520110..v1.2.1 -- workers/ | awk '{i+=$1;d+=$2} END{print i+d}'; git diff --shortstat ee520110 v1.2.1 -- workers/
@@ -2955,13 +2955,13 @@ ee520110..v1.2.1: 11 commits, 397 linhas (364+/33-)
 diff líquido ee520110→v1.2.1: 4 files changed, 354 insertions(+), 23 deletions(-)
 ```
 
-**Sugestão:** Entre a data da imagem do worker (31/07) e a versão instalada do app (1.2.1, de 12/08), os commits que tocaram `workers/` nunca chegaram. O número depende do recorte — reconte em vez de repassar:  ```bash git log --oneline --since=2026-07-31 --until=2026-08-13 -- workers/ | wc -l    # 9 git log --numstat --format='' ee520110..v1.2.1 -- workers/ \   | awk '{i+=$1;d+=$2} END{print i+d}'                                          # 397 ```
+**Suggestion:** Between the date of the worker image (31/07) and the installed version of the app (1.2.1, from 12/08), the commits that touched `workers/` never arrived. The number depends on the cut — retell instead of going over: ```bash git log --oneline --since=2026-07-31 --until=2026-08-13 -- workers/ | wc -l    # 9 git log --numstat --format='' ee520110..v1.2.1 -- workers/ \   | awk '{i+=$1;d+=$2} END{print i+d}'                                          # 397 ```
 
 ### L87 · FRAGIL · gravidade media · sobre-o-codigo
 
-> até a versão que conserta isto, ele lê `npm_package_version`, que é `undefined` sob `CMD ["node","server.js"]`. Toda instalação responde `0.1.0` — afetada ou não.
+> until the version that fixes this, it reads `npm_package_version`, which is `undefined` under `CMD ["node","server.js"]`. Every installation responds `0.1.0` — affected or not.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git show v1.2.1:app/api/v1/health/route.ts | grep -n 'npm_package_version'; git show v1.3.0:app/api/v1/health/route.ts | grep -n 'APP_VERSION'; grep -n 'version:' app/api/v1/health/route.ts
@@ -2975,13 +2975,13 @@ v1.3.0:236  version: process.env.APP_VERSION || "desconhecido",
 HEAD  :236  version: process.env.APP_VERSION || "desconhecido",
 ```
 
-**Sugestão:** **Por que não basta olhar o `/api/v1/health`:** numa instalação afetada (app ≤ 1.2.1) ele lê `npm_package_version`, que é `undefined` sob `CMD ["node","server.js"]` — então responde `0.1.0` esteja ela afetada ou não. Foi medido na produção. **Desde a 1.3.0** o campo vem de `APP_VERSION` (injetada no build) e o fallback é `desconhecido`, nunca um número plausível — por isso ele serve como conferência **depois** da remediação (A4), mas nunca como diagnóstico **antes**.
+**Suggestion:** **Why not just look at `/api/v1/health`:** on an affected installation (app ≤ 1.2.1) it reads `npm_package_version`, which is `undefined` under `CMD ["node","server.js"]` — then responds `0.1.0` whether it is affected or not. It was measured in production. **Since 1.3.0** the field comes from `APP_VERSION` (injected in the build) and the fallback is `desconhecido`, never a plausible number — that's why it serves as a check **after** remediation (A4), but never as a diagnosis **before**.
 
 ### L134 · FALSA · gravidade alta · sobre-o-codigo
 
-> backup do banco antes, `baseline.sql` idempotente, healthcheck no fim, e rollback automático do app se ele não voltar.
+> bank backup before, `baseline.sql` idempotent, healthcheck at the end, and automatic rollback of the app if it doesn't come back.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '250,270p' hostgator-setup-kit/update.sh; grep -n 'set_env_var .env APP_IMAGE "$PREV_IMAGE"' hostgator-setup-kit/agent.sh
@@ -2996,13 +2996,13 @@ update.sh:269  exit 1
 agent.sh:299        set_env_var .env APP_IMAGE "$PREV_IMAGE"
 ```
 
-**Sugestão:** A Rota A é mais longa e é o caminho que o `update.sh` já percorre em toda atualização: backup do banco antes, `baseline.sql` idempotente e healthcheck no fim. **O rollback automático NÃO é do `update.sh`** — executado à mão ele só sai com código 1 se o app não voltar; quem guarda a imagem anterior e reverte é o `agent.sh` (o caminho do botão da tela). Rodando o `update.sh` à mão, o rollback é o manual do A3. (O próprio §5, passo A3, já diz isto — este parágrafo é que discordava dele.)
+**Suggestion:** Route A is longer and is the path that `update.sh` already takes in every update: bank backup before, `baseline.sql` idempotent and healthcheck at the end. **The automatic rollback is NOT from `update.sh`** — executed by hand it only exits with code 1 if the app does not return; `agent.sh` (the path of the screen button) saves the previous image and reverts it. Running the `update.sh` by hand, rollback is the A3's manual. (§5 itself, step A3, already says this — this paragraph disagreed with it.)
 
 ### L283 · FALSA · gravidade media · contagem
 
-> O `update.sh` mexe em exatamente três chaves do `.env` (`APP_IMAGE`, `APP_PULL_POLICY` e — desde esta versão — as do worker e do scheduler)
+> `update.sh` changes exactly three keys of `.env` (`APP_IMAGE`, `APP_PULL_POLICY` and — since this version — those of the worker and the scheduler)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n -A 13 '^gravar_imagens()' hostgator-setup-kit/_common.sh; grep -n 'ensure_encryption_key\|NUVEMSHOP_OAUTH_ENCRYPTION_KEY' hostgator-setup-kit/update.sh hostgator-setup-kit/_common.sh
@@ -3016,15 +3016,15 @@ update.sh:274  ensure_encryption_key .env
 _common.sh:638  printf '\nNUVEMSHOP_OAUTH_ENCRYPTION_KEY=%s\n' "$key" >> "$envfile"   → 7ª chave possível
 ```
 
-**Sugestão:** O `update.sh` reescreve **seis** chaves de imagem no `.env` — `APP_IMAGE`, `APP_PULL_POLICY`, `WORKER_IMAGE`, `WORKER_PULL_POLICY`, `SCHEDULER_IMAGE`, `SCHEDULER_PULL_POLICY` (todas em `gravar_imagens`, `hostgator-setup-kit/_common.sh`) — e acrescenta `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` se ela faltar. Todo o resto fica intacto, inclusive o que o operador acrescentou à mão. Confira sem depender deste número: `diff /root/.env.antes-remediacao .env`.
+**Hint:** `update.sh` rewrites **six** image keys in `.env` — `APP_IMAGE`, `APP_PULL_POLICY`, `WORKER_IMAGE`, `WORKER_PULL_POLICY`, `SCHEDULER_IMAGE`, `SCHEDULER_PULL_POLICY` (all in `gravar_imagens`, `hostgator-setup-kit/_common.sh`) — and adds `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` if it is missing. Everything else remains intact, including what the operator added by hand. Check it out without depending on this number: `diff /root/.env.antes-remediacao .env`.
 
-**Vira teste:** tests/unit/packaging-artefato-do-cliente.test.ts: extrair as chaves que `gravar_imagens` grava em `_common.sh` e assertar `expect(chaves).toEqual(['APP_IMAGE','APP_PULL_POLICY','WORKER_IMAGE','WORKER_PULL_POLICY','SCHEDULER_IMAGE','SCHEDULER_PULL_POLICY'])` — quem acrescentar a quarta imagem reprova e vai atualizar o runbook.
+**Test becomes:** tests/unit/packaging-artefato-do-cliente.test.ts: extract the keys that `gravar_imagens` writes to `_common.sh` and assert `expect(chaves).toEqual(['APP_IMAGE','APP_PULL_POLICY','WORKER_IMAGE','WORKER_PULL_POLICY','SCHEDULER_IMAGE','SCHEDULER_PULL_POLICY'])` — whoever adds the fourth image fails and will update the runbook.
 
 ### L286 · FALSA · gravidade media · pendencia
 
-> **O `diff` do A5 é o que prova isso, e é uma das coisas que o U6-b precisa confirmar.**
+> **The A5's `diff` is what proves this, and it's one of the things the U6-b needs to confirm.**
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '290,312p' docs/runbooks/remediar-worker-congelado.md; sed -n '372,376p' docs/runbooks/remediar-worker-congelado.md
@@ -3037,13 +3037,13 @@ sed -n '290,312p' docs/runbooks/remediar-worker-congelado.md; sed -n '372,376p' 
 P4 (mesmo arquivo): "**nenhuma** chave do `.env` sumiu (39 → 43: as 4 novas são as de imagem)"
 ```
 
-**Sugestão:** **O `diff` do A5 é o que prova isso, e já foi confirmado duas vezes:** no U6-b a customização do operador sobreviveu ao ciclo (§6) e, na execução real, nenhuma chave do `.env` sumiu (39 → 43 — as 4 novas são as de imagem).
+**Suggestion:** **The `diff` of A5 is what proves this, and has already been confirmed twice:** in U6-b the operator customization survived the cycle (§6) and, in the real execution, none of the `.env` keys disappeared (39 → 43 — the 4 new ones are the image ones).
 
 ### L345 · FRAGIL · gravidade baixa · data-versao
 
-> `revision=9bd59e93`, `version=1.3.0` — o digest bate com o da release
+> `revision=9bd59e93`, `version=1.3.0` — the digest matches the release
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 docker buildx imagetools inspect ghcr.io/melgarafael/deskcomm-worker:stable 2>&1 | awk '/^Digest:/{print $2;exit}'; docker buildx imagetools inspect ghcr.io/melgarafael/deskcomm-worker:1.3.0 2>&1 | awk '/^Digest:/{print $2;exit}'; git rev-parse v1.3.0^{commit}
@@ -3057,13 +3057,13 @@ stable → sha256:3fe292cad2bd8aa6ed0182e67a7bafd6e857e0fff14cedcb53694254dca0ef
 git    → 9bd59e9361811ad1609969a9887fa46e84db343d  (= label revision das DUAS imagens)
 ```
 
-**Sugestão:** `revision=9bd59e93`, `version=1.3.0` — **a revision bate com o commit da tag `v1.3.0`** (`git rev-parse v1.3.0^{commit}` → `9bd59e9361811ad1…`), que é o que prova identidade de conteúdo. O digest do índice de `:stable` e o de `:1.3.0` são **diferentes** (pushes distintos do mesmo conteúdo), então comparar digest entre tags mede a coisa errada.
+**Suggestion:** `revision=9bd59e93`, `version=1.3.0` — **the revision matches the commit of the tag `v1.3.0`** (`git rev-parse v1.3.0^{commit}` → `9bd59e9361811ad1…`), which is what proves content identity. The index digest of `:stable` and that of `:1.3.0` are **different** (different pushes of the same content), so comparing digests between tags measures the wrong thing.
 
 ### L419 · FALSA · gravidade alta · data-versao
 
-> As duas tags apontam para a **mesma imagem**. Aplicar o pin hoje não muda um byte do que roda
+> Both tags point to the **same image**. Applying the pin today doesn't change a byte of what runs
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 for t in latest latest-2026.7.2; do printf 'devlikeapro/waha:%-18s -> ' "$t"; docker buildx imagetools inspect devlikeapro/waha:$t 2>&1 | awk '/^Digest:/{print $2; exit}'; done; docker buildx imagetools inspect devlikeapro/waha:latest --format '{{json .Image}}' | head -c 60
@@ -3077,13 +3077,13 @@ devlikeapro/waha:latest-2026.7.2    -> sha256:65e593e30bb702f891550b9da5d65e9e0e
 { "created": "2026-08-14T12:14:01.705395726Z", ...
 ```
 
-**Sugestão:** **Ainda não consertado — e a janela FECHOU.** O upstream publicou uma `:latest` nova em 2026-08-14T12:14Z, e as duas tags deixaram de apontar para a mesma imagem. Meça antes de decidir, em vez de confiar neste parágrafo:  ```bash for t in latest latest-2026.7.2; do   printf 'devlikeapro/waha:%s -> ' "$t"   docker buildx imagetools inspect devlikeapro/waha:$t | awk '/^Digest:/{print $2; exit}' done ```  Enquanto os digests forem **iguais**, aplicar o pin é só um restart do WAHA — a string muda, o `config-hash` muda, o conteúdo não. Quando forem **diferentes** — como estão agora —, o próximo `update.sh` de qualquer instalação legada TROCA a versão do WhatsApp sem ninguém pedir, porque `dc pull` sem argumento inclui o `waha`.
+**Suggestion:** **Not fixed yet — and the window CLOSED.** Upstream published a new `:latest` on 2026-08-14T12:14Z, and both tags no longer point to the same image. Measure before deciding, instead of relying on this paragraph: ```bash for t in latest latest-2026.7.2; do   printf 'devlikeapro/waha:%s -> ' "$t"   docker buildx imagetools inspect devlikeapro/waha:$t | awk '/^Digest:/{print $2; exit}' done ``` As long as the digests are **equal**, applying the pin is just a restart of WAHA — the string changes, the `config-hash` changes, the content doesn't. When they are **different** — as they are now —, the next `update.sh` of any legacy installation SWITCHES the version of WhatsApp without anyone asking, because `dc pull` without an argument includes `waha`.
 
 ### L435 · FALSA · gravidade alta · data-versao
 
-> Um restart do WhatsApp, não uma troca de versão.
+> A restart of WhatsApp, not a version change.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 docker buildx imagetools inspect devlikeapro/waha:latest 2>&1 | awk '/^Digest:/{print $2; exit}'
@@ -3095,13 +3095,13 @@ docker buildx imagetools inspect devlikeapro/waha:latest 2>&1 | awk '/^Digest:/{
 sha256:d52ad4f394d2e48eb92d58e0f04924ff6c7621a883d08ff64176479ecd77c9ca  (≠ latest-2026.7.2 = sha256:65e593e30bb7…)
 ```
 
-**Sugestão:** O custo real de aplicar o pin tem duas partes, e a segunda mudou de sinal. (1) Mudar a **string** da imagem muda o `config-hash` do serviço, então o `up -d` recria o contêiner mesmo com digest idêntico — isso continua valendo, e está medido abaixo. (2) Desde 2026-08-14 os digests **não** são mais idênticos: aplicar o pin numa instalação legada agora TROCA a versão do WAHA, não só reinicia. **NÃO MEDIDO:** se uma sessão pareada volta `WORKING` depois de um restart — e menos ainda depois de uma troca de versão.
+**Suggestion:** The real cost of applying the pin has two parts, and the second part changed sign. (1) Changing the **string** of the image changes the `config-hash` of the service, so `up -d` recreates the container even with identical digest — this is still valid, and is measured below. (2) Since 2026-08-14 the digests are **no longer** identical: applying the pin to a legacy installation now SWITCHES the WAHA version, not just restarts. **NOT MEASURED:** if a paired session returns `WORKING` after a restart — and even less so after a version change.
 
 ### L439 · FALSA · gravidade alta · ponteiro
 
-> o enquadramento e as opções estão na issue do resíduo.
+> the framework and options are in the residue issue.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh issue list --state all --limit 100 --json number,title | grep -i 'waha\|resíduo\|residuo\|pin'; gh issue list --state all --search 'created:>=2026-08-12' --json number,title
@@ -3113,15 +3113,15 @@ gh issue list --state all --limit 100 --json number,title | grep -i 'waha\|resí
 nenhuma issue com WAHA/resíduo/pin no título; as 5 issues criadas desde 2026-08-12 são #235-#239 (Tailwind 4, pdf-parse, Zod em webhooks, credencial de canal, AGENTS.md) — nenhuma sobre o resíduo do WAHA
 ```
 
-**Sugestão:** Segue não consertado porque a decisão é de quem opera. **Não existe issue aberta sobre isto** — quem for decidir abre uma primeiro, com as duas opções (reescrever `WAHA_IMAGE` no `.env` legado × deixar como está) e o custo medido de cada uma, e substitui esta frase pelo número dela.
+**Suggestion:** It remains unrepaired because the decision is made by the operator. **There is no open issue on this** — whoever decides opens one first, with the two options (rewrite `WAHA_IMAGE` in `.env` legacy × leave as is) and the measured cost of each one, and replace this sentence with its number.
 
-**Vira teste:** tests/unit/evidencia-citada.test.ts (mesmo molde): varrer `docs/**/*.md` por referências a issue sem número ("a issue do …", "na issue de …") e reprovar — ponteiro sem alvo nomeável não é ponteiro.
+**Becomes test:** tests/unit/evidencia-citada.test.ts (same template): scan `docs/**/*.md` for references to issue without number ("a issue do …", "na issue de …") and fail — pointer without nameable target is not a pointer.
 
 ### L460 · FRAGIL · gravidade media · sobre-o-codigo
 
-> Nada aqui roda sozinho. Não existe atualização automática nem compulsória: o agente de atualização da tela só age quando alguém clica em "Atualizar agora"
+> Nothing here runs alone. There is no automatic or compulsory update: the screen update agent only acts when someone clicks on "Update now"
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'PIN_CORRIGIDO=\|update_requested' hostgator-setup-kit/agent.sh; grep -n -A 5 '^completar_pin_ausente()' hostgator-setup-kit/_common.sh
@@ -3135,7 +3135,7 @@ agent.sh:196  [ "$(json_field "$RESP" update_requested)" = "true" ] || exit 0   
 _common.sh:470  set_env_var "$envfile" "$chave" "${IMG_NS}/${repo}:${ver}"
 ```
 
-**Sugestão:** Nada aqui **atualiza** sozinho: não existe atualização automática nem compulsória — o `update.sh` só roda quando alguém o executa, e o agente da tela só o dispara quando alguém clica em "Atualizar agora". A única escrita que o agente faz por conta própria é fechar a lacuna do pin (§5.0, item 2): se `WORKER_IMAGE`/`SCHEDULER_IMAGE` estiverem **ausentes**, ele grava a versão que o contêiner já roda. Valor que já existe no `.env` ele nunca toca.
+**Suggestion:** Nothing here **updates** on its own: there is no automatic or compulsory update — `update.sh` only runs when someone runs it, and the screen agent only launches it when someone clicks on "Update now". The only writing that the agent does on its own is to close the pin gap (§5.0, item 2): if `WORKER_IMAGE`/`SCHEDULER_IMAGE` are **absent**, it writes the version that the container already runs. Value that already exists in `.env` it never touches.
 
 
 # RETRATO — 60 achados
@@ -3147,7 +3147,7 @@ _common.sh:470  set_env_var "$envfile" "$chave" "${IMG_NS}/${repo}:${ver}"
 
 > last_updated: 2026-07-29
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git log -1 --format='%ad' --date=short -- docs/current-state.md
@@ -3159,15 +3159,15 @@ git log -1 --format='%ad' --date=short -- docs/current-state.md
 2026-08-14
 ```
 
-**Sugestão:** `last_updated: 2026-08-14` — e, já que o corpo carrega blocos datados de 2026-08-13 e 2026-08-14 enquanto o frontmatter dizia 2026-07-29, vale a nota: o frontmatter é prazo de validade, e um que mente contra o próprio corpo é pior que nenhum. Régua: `git log -1 --format=%ad --date=short -- docs/current-state.md`.
+**Suggestion:** `last_updated: 2026-08-14` — and, since the body carries blocks dated 2026-08-13 and 2026-08-14 while the frontmatter said 2026-07-29, it's worth noting: the frontmatter is an expiration date, and one who lies against his own body is worse than none. Ruler: `git log -1 --format=%ad --date=short -- docs/current-state.md`.
 
-**Vira teste:** tests/unit: o `last_updated` do frontmatter de docs/current-state.md e docs/harness-audit.md não pode ser anterior à data do último commit que tocou o arquivo.
+**Test becomes:** tests/unit: the `last_updated` of the frontmatter of docs/current-state.md and docs/harness-audit.md cannot be before the date of the last commit that touched the file.
 
 ### L8 · FALSA · gravidade media · data-versao
 
 > audited_against: origin/main @ 789dfa6 (v1.0.0, 2026-07-27)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git log --oneline -1; grep -m2 -E '^## \[[0-9]' CHANGELOG.md
@@ -3180,13 +3180,13 @@ git log --oneline -1; grep -m2 -E '^## \[[0-9]' CHANGELOG.md
 ## [1.3.0] — 2026-08-13
 ```
 
-**Sugestão:** `audited_against: origin/main @ 840917ed (v1.3.0, 2026-08-13)` — e cada bloco que for remedido depois carrega o próprio SHA inline, como o §4.1 já faz. Um `audited_against` global num doc emendado em cinco datas diferentes descreve só a primeira.
+**Suggestion:** `audited_against: origin/main @ 840917ed (v1.3.0, 2026-08-13)` — and each block that is remediated later carries its own inline SHA, as §4.1 already does. A global `audited_against` in a document amended on five different dates describes only the first.
 
 ### L33 · FALSA · gravidade media · data-versao
 
-> **Versão:** `1.0.0`, marcada em 2026-07-27 (`CHANGELOG.md`). Primeira release versionada
+> **Version:** `1.0.0`, marked 2026-07-27 (`CHANGELOG.md`). First versioned release
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -nE '^## ' CHANGELOG.md | head -4
@@ -3201,13 +3201,13 @@ grep -nE '^## ' CHANGELOG.md | head -4
 117:## [1.2.0] — 2026-08-11
 ```
 
-**Sugestão:** **Versão:** a última release está no topo do `CHANGELOG.md` (`grep -m2 -E '^## \[[0-9]' CHANGELOG.md`). A primeira release versionada foi a `1.0.0`, em 2026-07-27; o projeto vinha sendo desenvolvido publicamente desde abril de 2026 sem tags.
+**Suggestion:** **Version:** the latest release is at the top of `CHANGELOG.md` (`grep -m2 -E '^## \[[0-9]' CHANGELOG.md`). The first versioned release was `1.0.0`, on 2026-07-27; the project had been publicly developed since April 2026 without tags.
 
 ### L38 · FALSA · gravidade media · contagem
 
-> | Arquivos TS/TSX em `app`+`lib`+`components`+`workers` | 987 |
+> | TS/TSX files in `app`+`lib`+`components`+`workers` | 987 |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 find app lib components workers -name '*.ts' -o -name '*.tsx' | wc -l
@@ -3219,13 +3219,13 @@ find app lib components workers -name '*.ts' -o -name '*.tsx' | wc -l
 1305
 ```
 
-**Sugestão:** Trocar a coluna "Valor" por "Régua": `find app lib components workers -name '*.ts' -o -name '*.tsx' \| wc -l`. Um doc que diz como contar não apodrece; um que diz o total apodrece no próximo merge — esta tabela inteira envelheceu num intervalo de duas semanas.
+**Suggestion:** Replace the "Value" column with "Ruler": `find app lib components workers -name '*.ts' -o -name '*.tsx' \| wc -l`. A doc that tells you how to count doesn't rot; one that says the total rots in the next merge — this entire table aged in a span of two weeks.
 
 ### L39 · FALSA · gravidade media · contagem
 
 > | Route handlers (`app/api/**/route.ts`) | 169 |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 find app/api -name 'route.ts' | wc -l
@@ -3237,13 +3237,13 @@ find app/api -name 'route.ts' | wc -l
 203
 ```
 
-**Sugestão:** | Route handlers | `find app/api -name 'route.ts' \| wc -l` |
+**Suggestion:** | Route handlers | `find app/api -name 'route.ts' \| wc -l` |
 
 ### L40 · FALSA · gravidade media · contagem
 
-> | Migrations em `supabase/migrations/` | 81 arquivos, até `0092_stage_names_acentos` |
+> | Migrations at `supabase/migrations/` | 81 files, up to `0092_stage_names_acentos` |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls supabase/migrations/*.sql | wc -l; ls supabase/migrations/*.sql | tail -1
@@ -3256,13 +3256,13 @@ ls supabase/migrations/*.sql | wc -l; ls supabase/migrations/*.sql | tail -1
 supabase/migrations/20260814090000_0157_marca_por_organizacao.sql
 ```
 
-**Sugestão:** | Migrations | `ls supabase/migrations/*.sql \| wc -l`; a última é `ls supabase/migrations/*.sql \| tail -1` |
+**Suggestion:** | Migrations | `ls supabase/migrations/*.sql \| wc -l`; the last one is `ls supabase/migrations/*.sql \| tail -1` |
 
 ### L41 · FALSA · gravidade media · contagem
 
-> | Testes unitários (`*.test.ts(x)`) | 221 arquivos |
+> | Unit tests (`*.test.ts(x)`) | 221 files |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-files | grep -cE '\.test\.(ts|tsx)$'
@@ -3274,13 +3274,13 @@ git ls-files | grep -cE '\.test\.(ts|tsx)$'
 511
 ```
 
-**Sugestão:** | Testes (`*.test.ts(x)`) | `git ls-files \| grep -cE '\\.test\\.(ts\|tsx)$'` |
+**Suggestion:** | Tests (`*.test.ts(x)`) | `git ls-files \| grep -cE '\\.test\\.(ts\|tsx)$'` |
 
 ### L42 · FALSA · gravidade media · contagem
 
-> | Invariantes de banco (`tests/invariants/`) | 56 arquivos |
+> | Bank invariants (`tests/invariants/`) | 56 files |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/invariants/*.test.ts | wc -l; ls tests/invariants/*.ts | wc -l
@@ -3293,13 +3293,13 @@ ls tests/invariants/*.test.ts | wc -l; ls tests/invariants/*.ts | wc -l
 107 (todos .ts)
 ```
 
-**Sugestão:** | Invariantes de banco | `ls tests/invariants/*.test.ts \| wc -l` — e declare a régua junto, porque "arquivos" e "casos" divergem por uma ordem de grandeza (o `CLAUDE.md` cita casos) |
+**Suggestion:** | Bank invariants | `ls tests/invariants/*.test.ts \| wc -l` — and declare the ruler together, because "files" and "cases" differ by an order of magnitude (the `CLAUDE.md` cites cases) |
 
 ### L43 · FALSA · gravidade media · contagem
 
 > | Specs E2E (`tests/e2e/`) | 19 |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/*.spec.ts | wc -l
@@ -3311,13 +3311,13 @@ ls tests/e2e/*.spec.ts | wc -l
 48
 ```
 
-**Sugestão:** | Specs E2E | `ls tests/e2e/*.spec.ts \| wc -l` — este número já apodreceu quatro vezes; nunca copie de outro doc |
+**Suggestion:** | Specs E2E | `ls tests/e2e/*.spec.ts \| wc -l` — this number has already rotted four times; never copy from another doc |
 
 ### L44 · FALSA · gravidade media · contagem
 
-> | Documentos `.md` em `docs/` | 119 (em 23 subpastas) |
+> | Documents `.md` in `docs/` | 119 (in 23 subfolders) |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-files docs | grep -c '\.md$'; find docs -mindepth 1 -maxdepth 1 -type d | wc -l
@@ -3330,13 +3330,13 @@ git ls-files docs | grep -c '\.md$'; find docs -mindepth 1 -maxdepth 1 -type d |
 20 subpastas de 1º nível (30 contando aninhadas)
 ```
 
-**Sugestão:** | Documentos `.md` em `docs/` | `git ls-files docs \| grep -c '\.md$'` — e declare a régua: `docs/index.md` usa `git ls-files 'docs/**/*.md'`, que **não** conta os `.md` do topo de `docs/` e devolve um número menor |
+**Suggestion:** | Documents `.md` in `docs/` | `git ls-files docs \| grep -c '\.md$'` — and declare the ruler: `docs/index.md` uses `git ls-files 'docs/**/*.md'`, which **doesn't** count the `.md` on top of `docs/` and returns a smaller number |
 
 ### L45 · NAO_VERIFICAVEL · gravidade media · contagem
 
-> | Import cycles | **0** (graphify, medido em árvore anterior) |
+> | Import cycles | **0** (graphify, measured in previous tree) |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls -d graphify-out
@@ -3348,15 +3348,15 @@ ls -d graphify-out
 ls: graphify-out: No such file or directory — o artefato que produziu o número não está no repo, e o próprio texto admite "árvore anterior"
 ```
 
-**Sugestão:** Remover a linha da tabela. O número veio de um `graphify-out/` que não existe mais neste repo e de uma árvore que não é esta; "0 ciclos medido noutra árvore" não é dado sobre o HEAD. Se o invariante importa, ele vira gate (`madge --circular` num step do `verify`), não linha de tabela.
+**Suggestion:** Remove the row from the table. The number came from a `graphify-out/` that no longer exists in this repo and from a tree that is not this one; "0 cycles measured in another tree" is not given on the HEAD. If the invariant matters, it becomes a gate (`madge --circular` in a step of `verify`), not a table line.
 
-**Vira teste:** CI: `npx madge --circular --extensions ts,tsx app lib components workers` reprovando em ciclo novo — aí o doc pode dizer "zero, e o gate garante".
+**Test becomes:** CI: `npx madge --circular --extensions ts,tsx app lib components workers` failing a new cycle — then the doc can say "zero, and the gate guarantees it".
 
 ### L47 · FALSA · gravidade baixa · contagem
 
 > | `: any` / `as any` | 7 |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rnE "(: any\b|as any\b)" app lib components workers --include='*.ts' --include='*.tsx' | wc -l
@@ -3368,13 +3368,13 @@ grep -rnE "(: any\b|as any\b)" app lib components workers --include='*.ts' --inc
 12
 ```
 
-**Sugestão:** | `: any` / `as any` | `grep -rnE '(: any\\b\|as any\\b)' app lib components workers --include='*.ts' --include='*.tsx' \| wc -l` |
+**Suggestion:** | `: any` / `as any` | `grep -rnE '(: any\\b\|as any\\b)' app lib components workers --include='*.ts' --include='*.tsx' \| wc -l` |
 
 ### L54 · FALSA · gravidade media · contagem
 
-> o apêndice idempotente de `baseline.sql` cobre até `migration 0092`, que é a última em `supabase/migrations/`
+> the idempotent appendage of `baseline.sql` covers up to `migration 0092`, which is the last in `supabase/migrations/`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -oE 'migration [0-9]{4}' supabase/baseline.sql | sort -u | tail -3; ls supabase/migrations/*.sql | tail -1
@@ -3387,15 +3387,15 @@ migration 0155 / migration 0156 / migration 0157
 supabase/migrations/20260814090000_0157_marca_por_organizacao.sql
 ```
 
-**Sugestão:** o apêndice idempotente de `baseline.sql` cobre até a **última** migration de `supabase/migrations/` — o invariante segue de pé. Confira sem citar número: `diff <(grep -oE 'migration [0-9]{4}' supabase/baseline.sql | sort -u | tail -1) <(ls supabase/migrations/*.sql | tail -1 | grep -oE '_[0-9]{4}_' | tr -d _ | sed 's/^/migration /')`.
+**Suggestion:** the idempotent appendix of `baseline.sql` covers up to the **last** migration of `supabase/migrations/` — the invariant still stands. Check without mentioning number: `diff <(grep -oE 'migration [0-9]{4}' supabase/baseline.sql | sort -u | tail -1) <(ls supabase/migrations/*.sql | tail -1 | grep -oE '_[0-9]{4}_' | tr -d _ | sed 's/^/migration /')`.
 
-**Vira teste:** tests/invariants: a maior migration de supabase/migrations/ tem apêndice correspondente no baseline.sql. É o invariante que o próprio parágrafo diz ser o mais fácil de quebrar.
+**Becomes a test:** tests/invariants: the largest migration in supabase/migrations/ has a corresponding appendix in baseline.sql. It is the invariant that the paragraph itself says is the easiest to break.
 
 ### L66 · FALSA · gravidade media · sobre-o-codigo
 
-> **Fundação & plataforma** — auth com MFA para admin, multi-tenancy com RLS + teste de isolamento
+> **Foundation & Platform** — auth with MFA for admin, multi-tenancy with RLS + isolation testing
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'export function' lib/auth/politica-mfa.ts
@@ -3408,13 +3408,13 @@ grep -n 'export function' lib/auth/politica-mfa.ts
 81:export function empresaExigeMfa(settings: unknown): boolean — a política soma platform_admins.mfa_required e organizations.settings.security.mfa_required, ambas com padrão NÃO exigir
 ```
 
-**Sugestão:** **Fundação & plataforma** — auth com MFA TOTP **opcional e ligado por quem administra** (duas políticas independentes que somam, ambas com padrão não-exigir; regra em `lib/auth/politica-mfa.ts`), multi-tenancy com RLS + teste de isolamento, RBAC de 4 papéis, audit log append-only, onboarding de tenant.
+**Suggestion:** **Foundation & platform** — auth with MFA TOTP **optional and switched on by the administrator** (two independent policies that add up, both with a non-require default; rule at `lib/auth/politica-mfa.ts`), multi-tenancy with RLS + isolation test, RBAC of 4 roles, audit log append-only, tenant onboarding.
 
 ### L97 · FALSA · gravidade media · pendencia
 
 > | **Follow-up inteligente** (`HANDOFF.md`) | Ondas 1–7 ✅; Onda 8 **em andamento** […] | gatilho `stage_change`, flywheel, e o fechamento do checklist DoD/PRD da 8.3 |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/gatilho-de-etapa.spec.ts tests/e2e/gatilho-de-caso.spec.ts
@@ -3427,19 +3427,19 @@ tests/e2e/gatilho-de-etapa.spec.ts
 tests/e2e/gatilho-de-caso.spec.ts — ambas nas listas de execução do e2e.yml (linha 128)
 ```
 
-**Sugestão:** O gatilho de mudança de etapa deixou de ser pendência: `tests/e2e/gatilho-de-etapa.spec.ts` existe e roda no `e2e.yml`. Reescreva a linha listando só o que ainda falta (flywheel e o fechamento do checklist da 8.3), ou — melhor — troque a coluna "o que falta" por ponteiro ao HANDOFF, porque tabela de progresso num doc separado do épico apodrece por construção.
+**Suggestion:** The stage change trigger is no longer a pending issue: `tests/e2e/gatilho-de-etapa.spec.ts` exists and runs on `e2e.yml`. Rewrite the line listing only what is still missing (flywheel and the closing of the 8.3 checklist), or — better — replace the "what's missing" column with a pointer to HANDOFF, because the progress table in a separate doc from the epic rots by construction.
 
 ### L100 · NAO_VERIFICAVEL · gravidade media · pendencia
 
-> | **Casos humanos** […] | Wave 7 (prova E2E) relatada PARCIAL […] | **A CONFIRMAR** se fechou |
+> | **Human cases** […] | Wave 7 (E2E test) reported PARTIAL […] | **TO BE CONFIRMED** closed |
 
-**Sugestão:** As quatro entradas "A CONFIRMAR" da tabela §3 (Casos humanos, Inbox multimodal ondas 4–6, Fase FG, credencial Anthropic/Google) estão pendentes desde 2026-07-29 e nenhuma tem régua declarada. Ou cada uma ganha um comando que a responde, ou saem da tabela e viram issue com dono — "A CONFIRMAR" sem instrumento é pendência que ninguém pode fechar, e é o estado mais podre que um doc de estado pode carregar.
+**Suggestion:** The four "TO CONFIRM" entries in table §3 (Human cases, Multimodal Inbox waves 4–6, FG Phase, credential Anthropic/Google) have been pending since 2026-07-29 and none have a declared rule. Either each one gets a command that responds to it, or they leave the table and become an issue with an owner — "CONFIRMING" without an instrument is a pending issue that no one can close, and it is the most rotten state that a status doc can carry.
 
 ### L112 · FALSA · gravidade alta · pendencia
 
-> **transbordo de layout a 390px em qualquer tela** e **não existe caminho de criação de funil** (só de etapas).
+> **layout overflow at 390px on any screen** and **there is no pipeline creation path** (only steps).
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/pipelines-gestao.spec.ts docs/architecture/gestao-funis.architecture.json
@@ -3452,13 +3452,13 @@ tests/e2e/pipelines-gestao.spec.ts
 docs/architecture/gestao-funis.architecture.json
 ```
 
-**Sugestão:** O achado de **criação de funil** foi endereçado: a gestão de funis pela tela existe, com mapa vivo (`docs/architecture/gestao-funis.architecture.json`) e spec E2E (`tests/e2e/pipelines-gestao.spec.ts`) que roda no `e2e.yml`. Continua registrado e **não** endereçado apenas o **transbordo de layout a 390px**, que é bug de primeira impressão em mobile.
+**Suggestion:** The **pipeline creation** finding was addressed: pipeline management via the screen exists, with a live map (`docs/architecture/gestao-funis.architecture.json`) and E2E spec (`tests/e2e/pipelines-gestao.spec.ts`) that runs on `e2e.yml`. It remains registered and **not** addressed only the **layout overflow at 390px**, which is a first impression bug on mobile.
 
 ### L147 · FALSA · gravidade alta · contagem
 
-> `e2e.yml` roda **45 das 46 specs**, e o `e2e` **é check obrigatório** na branch protection desde 2026-08-08 (junto com `verify`, `build-and-size`, `invariants` e `imagens-ok` — **cinco**)
+> `e2e.yml` runs **45 of the 46 specs**, and `e2e` **is a mandatory check** in the protection branch since 2026-08-08 (along with `verify`, `build-and-size`, `invariants` and `imagens-ok` — **five**)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/*.spec.ts | wc -l; awk '/SPECS_PARTE_1:/,/FORA_DO_CI:/' .github/workflows/e2e.yml | grep -v '^ *#' | grep -oE '[a-z0-9-]+\.spec\.ts' | wc -l; gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -3472,13 +3472,13 @@ ls tests/e2e/*.spec.ts | wc -l; awk '/SPECS_PARTE_1:/,/FORA_DO_CI:/' .github/wor
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** `e2e.yml` roda **todas as specs menos uma**, e o `e2e` **é check obrigatório** na branch protection (junto com `verify`, `build-and-size`, `invariants` e `imagens-ok` — **cinco**). A única fora é `vps-fresh-onboarding`. Não copie o número daqui: `ls tests/e2e/*.spec.ts | wc -l` contra o `FORA_DO_CI` de `.github/workflows/e2e.yml`; a soma é conferida por `tests/unit/e2e-cobertura-completa.test.ts`. Este número já apodreceu **quatro** vezes — a quarta foi esta linha, escrita em 2026-08-14 e errada em dois dias.
+**Suggestion:** `e2e.yml` runs **all specs except one**, and `e2e` **is a mandatory check** in the protection branch (along with `verify`, `build-and-size`, `invariants` and `imagens-ok` — **five**). The only one out is `vps-fresh-onboarding`. Do not copy the number from here: `ls tests/e2e/*.spec.ts | wc -l` against the `FORA_DO_CI` of `.github/workflows/e2e.yml`; the sum is given by `tests/unit/e2e-cobertura-completa.test.ts`. This number has already rotted **four** times — the fourth was this line, written on 2026-08-14 and wrong within two days.
 
 ### L163 · FALSA · gravidade media · contagem
 
-> aplica `baseline.sql` em modo install e update, e roda os 56 arquivos de `tests/invariants/`
+> applies `baseline.sql` in install and update mode, and runs the 56 files from `tests/invariants/`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/invariants/*.test.ts | wc -l
@@ -3490,13 +3490,13 @@ ls tests/invariants/*.test.ts | wc -l
 103
 ```
 
-**Sugestão:** aplica `baseline.sql` em modo install e update, e roda **todos** os arquivos de `tests/invariants/` (`ls tests/invariants/*.test.ts | wc -l`). Esse buraco está fechado.
+**Suggestion:** apply `baseline.sql` in install and update mode, and run **all** files from `tests/invariants/` (`ls tests/invariants/*.test.ts | wc -l`). That hole is closed.
 
 ### L165 · FALSA · gravidade media · contagem
 
-> O que continua fora (2026-08-14): **1 das 46 specs Playwright**.
+> What remains out (2026-08-14): **1 of 46 specs Playwright**.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/*.spec.ts | wc -l; grep -n 'FORA_DO_CI' -A2 .github/workflows/e2e.yml | tail -2
@@ -3510,13 +3510,13 @@ ls tests/e2e/*.spec.ts | wc -l; grep -n 'FORA_DO_CI' -A2 .github/workflows/e2e.y
         vps-fresh-onboarding.spec.ts
 ```
 
-**Sugestão:** O que continua fora: **uma** spec Playwright — a `vps-fresh-onboarding.spec.ts`, a jornada que a doutrina de QA Visual classifica como o caminho mais crítico do produto, porque exige WAHA + Redis + Resend + Nuvemshop no runner. O total do disco muda toda semana; conte na hora (`ls tests/e2e/*.spec.ts | wc -l`).
+**Suggestion:** What remains outside: **a** spec Playwright — the `vps-fresh-onboarding.spec.ts`, the journey that the Visual QA doctrine classifies as the most critical path of the product, because it requires WAHA + Redis + Resend + Nuvemshop in the runner. The disc total changes every week; count on the spot (`ls tests/e2e/*.spec.ts | wc -l`).
 
 ### L174 · FALSA · gravidade baixa · ponteiro
 
-> `vitest.config.ts:12` exclui `tests/invariants/**` e `tests/e2e/**` do `test:unit`.
+> `vitest.config.ts:12` excludes `tests/invariants/**` and `tests/e2e/**` from `test:unit`.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'invariants\|tests/e2e\|tests/journeys\|exclude' vitest.config.ts
@@ -3531,13 +3531,13 @@ grep -n 'invariants\|tests/e2e\|tests/journeys\|exclude' vitest.config.ts
 32:      "tests/journeys/**"  — a linha 12 é comentário sobre testTimeout
 ```
 
-**Sugestão:** O bloco `exclude` de `vitest.config.ts` tira `tests/e2e/**`, `tests/invariants/**` e `tests/journeys/**` do `test:unit` (`grep -n 'exclude' -A6 vitest.config.ts`). Número de linha em ponteiro envelhece a cada edição do arquivo — cite o símbolo, não a linha.
+**Suggestion:** The block `exclude` from `vitest.config.ts` takes away `tests/e2e/**`, `tests/invariants/**` and `tests/journeys/**` from `test:unit` (`grep -n 'exclude' -A6 vitest.config.ts`). Line number in pointer ages with each edit of the file — quote the symbol, not the line.
 
 ### L179 · FALSA · gravidade media · sobre-o-codigo
 
-> `gov:verify` = `typecheck && lint && test:unit`. Omite `test:db` e `test:e2e`.
+> `gov:verify` = `typecheck && lint && test:unit`. Omits `test:db` and `test:e2e`.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 node -e "console.log(require('./package.json').scripts['gov:verify'])"; grep -n 'name: ' .github/workflows/ci.yml | head -8
@@ -3550,15 +3550,15 @@ pnpm typecheck && pnpm lint && pnpm lint:channels && pnpm test:unit
 — e o job `verify` do ci.yml roda CINCO passos: Typecheck, Lint, Channel provider leak, Unit tests, Kit self-host (bash / pnpm test:shell)
 ```
 
-**Sugestão:** `gov:verify` = `typecheck && lint && lint:channels && test:unit`. Omite `test:db`, `test:e2e` **e `test:shell`** — este último é o único gate que exercita o `update.sh` do kit self-host, e o job `verify` do CI o roda. Ou seja: `gov:verify` verde é mais fraco que o próprio check `verify`. Um agente que trate `gov:verify` verde como "pronto" vai declarar concluída uma mudança de schema sem nunca ter testado RLS, e uma mudança de kit sem nunca ter rodado o instalador. Régua: `node -e "console.log(require('./package.json').scripts['gov:verify'])"`.
+**Suggestion:** `gov:verify` = `typecheck && lint && lint:channels && test:unit`. It omits `test:db`, `test:e2e` **and `test:shell`** — the latter is the only gate that exercises the `update.sh` of the self-host kit, and the CI job `verify` runs it. In other words: `gov:verify` green is weaker than the check `verify` itself. An agent that treats `gov:verify` green as "ready" will declare a schema change complete without ever testing RLS, and a kit change without ever running the installer. Ruler: `node -e "console.log(require('./package.json').scripts['gov:verify'])"`.
 
-**Vira teste:** tests/unit: assertar que todo passo `run: pnpm <script>` do job verify do ci.yml está contido em gov:verify — ou que o doc declara a diferença.
+**Becomes a test:** tests/unit: assert that every step `run: pnpm <script>` of the verify job of ci.yml is contained in gov:verify — or that the doc declares the difference.
 
 ### L187 · FALSA · gravidade alta · contagem
 
-> `checkRateLimit` (`lib/ai/dispatcher/rate-limit.ts`) é chamado em **2** lugares: o webhook público de captação e o dispatcher de IA.
+> `checkRateLimit` (`lib/ai/dispatcher/rate-limit.ts`) is called in **2** places: the public pickup webhook and the AI dispatcher.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn "checkRateLimit" app lib workers --include='*.ts' | grep -v '\.test\.' | grep -v '^lib/ai/dispatcher/rate-limit.ts'
@@ -3570,13 +3570,13 @@ grep -rn "checkRateLimit" app lib workers --include='*.ts' | grep -v '\.test\.' 
 app/api/v1/webhooks/in/[token]/route.ts:58 · lib/auth/rate-limit.ts:89, :94, :165 · lib/ai/dispatcher/index.ts:298 — 3 módulos de produção, 5 chamadas
 ```
 
-**Sugestão:** `checkRateLimit` (`lib/ai/dispatcher/rate-limit.ts`) é chamado por três módulos de produção: o webhook público de captação, o dispatcher de IA e `lib/auth/rate-limit.ts` (que o aplica a login, signup, recuperação de senha e aceite de convite). Reconte antes de citar: `grep -rn "checkRateLimit" app lib workers --include='*.ts' | grep -v '\.test\.'`.
+**Suggestion:** `checkRateLimit` (`lib/ai/dispatcher/rate-limit.ts`) is called by three production modules: the public capture webhook, the AI dispatcher and `lib/auth/rate-limit.ts` (which applies it to login, signup, password recovery and invitation acceptance). Recount before quoting: `grep -rn "checkRateLimit" app lib workers --include='*.ts' | grep -v '\.test\.'`.
 
-### L188 · FALSA · gravidade alta · ativo-obrigatorio
+### L188 · FALSE · high severity · active-required
 
-> Sem proteção: `/login`, `/signup`, `/team/accept-invite/:token`, os crons, `/api/internal/*`, `/api/mcp`, webhooks WAHA e Nuvemshop.
+> No protection: `/login`, `/signup`, `/team/accept-invite/:token`, the crons, `/api/internal/*`, `/api/mcp`, webhooks WAHA and Nuvemshop.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rn "auth/rate-limit" app lib --include='*.ts' --include='*.tsx' | grep -v '\.test\.'
@@ -3591,15 +3591,15 @@ app/actions/auth/signUp.ts:14:import { authRateLimited, AUTH_LIMITS }...
 app/actions/auth/signInWithPassword.ts:16:} from "@/lib/auth/rate-limit";
 ```
 
-**Sugestão:** Sem proteção: os crons, `/api/internal/*`, `/api/mcp`, webhooks WAHA e Nuvemshop. Já protegidos por `lib/auth/rate-limit.ts` (que embrulha o `checkRateLimit` com limite por IP **e** por identidade): `/login`, `/signup`, `/team/accept-invite/:token` e o pedido de recuperação de senha. Régua: `grep -rn "auth/rate-limit" app lib --include='*.ts' | grep -v '\.test\.'`.
+**Suggestion:** Without protection: crons, `/api/internal/*`, `/api/mcp`, webhooks WAHA and Nuvemshop. Already protected by `lib/auth/rate-limit.ts` (which wraps the `checkRateLimit` with limit by IP **and** by identity): `/login`, `/signup`, `/team/accept-invite/:token` and the password recovery request. Ruler: `grep -rn "auth/rate-limit" app lib --include='*.ts' | grep -v '\.test\.'`.
 
-**Vira teste:** tests/unit: para cada rota da lista "sem proteção", assertar que o módulo NÃO importa lib/auth/rate-limit — e o inverso para as protegidas. Assim a lista não pode ficar mentindo sem reprovar.
+**Becomes a test:** tests/unit: for each route in the "unprotected" list, assert that the module does NOT import lib/auth/rate-limit — and the opposite for protected ones. This way the list cannot lie without disapproving.
 
 ### L193 · FALSA · gravidade alta · sobre-o-codigo
 
-> ### 4.4 `node_modules` deste checkout está incompleto 🟠  70 pacotes, sem `typescript` — `pnpm typecheck` falha com `MODULE_NOT_FOUND`.
+> ### 4.4 `node_modules` of this checkout is incomplete 🟠 70 packages, without `typescript` — `pnpm typecheck` fails with `MODULE_NOT_FOUND`.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls -la node_modules/typescript | head -1; node_modules/.bin/tsc --version
@@ -3612,13 +3612,13 @@ node_modules/typescript -> .pnpm/typescript@6.0.3/node_modules/typescript
 Version 6.0.3
 ```
 
-**Sugestão:** Remover a seção 4.4. Ela descrevia o disco de uma sessão de auditoria, não o projeto: neste checkout `node_modules/typescript` resolve para 6.0.3 e `node_modules/.bin/tsc --version` responde. Estado de `node_modules` é propriedade da máquina de quem lê, não achado do repositório — se voltar a faltar, o conserto é `pnpm install`, não uma linha de doc.
+**Suggestion:** Remove section 4.4. It described the disk of an audit session, not the project: in this checkout `node_modules/typescript` resolves to 6.0.3 and `node_modules/.bin/tsc --version` responds. State of `node_modules` is property of the reader's machine, not found in the repository — if it is missing again, the fix is `pnpm install`, not a line of doc.
 
 ### L200 · FALSA · gravidade alta · pendencia
 
-> 6 variáveis declaradas em `lib/env.ts` e ausentes do template — incluindo **três secrets**: `IMPERSONATE_COOKIE_SECRET`, `INTERNAL_CRON_SECRET`, `LGPD_SIGNING_KEY`
+> 6 variables declared in `lib/env.ts` and absent from the template — including **three secrets**: `IMPERSONATE_COOKIE_SECRET`, `INTERNAL_CRON_SECRET`, `LGPD_SIGNING_KEY`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 for v in IMPERSONATE_COOKIE_SECRET INTERNAL_CRON_SECRET LGPD_SIGNING_KEY LGPD_DPO_EMAIL LGPD_EXPORT_EXPIRES_HOURS NUVEMSHOP_ENABLED; do printf "%s env.ts=%s .env.example=%s\n" $v $(grep -c $v lib/env.ts) $(grep -c $v .env.example); done
@@ -3635,15 +3635,15 @@ LGPD_EXPORT_EXPIRES_HOURS env.ts=1 .env.example=1
 NUVEMSHOP_ENABLED env.ts=3 .env.example=1
 ```
 
-**Sugestão:** ### 4.5 ✅ `.env.example` — reconciliado  As 6 variáveis que faltavam (incluindo os três secrets `IMPERSONATE_COOKIE_SECRET`, `INTERNAL_CRON_SECRET` e `LGPD_SIGNING_KEY`) estão hoje no template. Fica registrado como fechado, não como pendência. Régua para reconferir: `for v in $(grep -oE '[A-Z_]{6,}' lib/env.ts | sort -u); do grep -q "$v" .env.example || echo "ausente: $v"; done`.  Inverso, e ainda aberto: `FLYWHEEL_*` e `WATCHDOG_*` estão no template (comentados) e não em `lib/env.ts` — lidos direto de `process.env`, portanto sem validação Zod.
+**Suggestion:** ### 4.5 ✅ `.env.example` — reconciled The 6 missing variables (including the three secrets `IMPERSONATE_COOKIE_SECRET`, `INTERNAL_CRON_SECRET` and `LGPD_SIGNING_KEY`) are now in the template. It is registered as closed, not as pending. Ruler to recheck: `for v in $(grep -oE '[A-Z_]{6,}' lib/env.ts | sort -u); do grep -q "$v" .env.example || echo "ausente: $v"; done`.  Inverse, and still open: `FLYWHEEL_*` and `WATCHDOG_*` are in the template (commented) and not in `lib/env.ts` — read directly from `process.env`, therefore without Zod validation.
 
-**Vira teste:** tests/unit: toda var referenciada em lib/env.ts aparece em .env.example. É a única forma de o item 9 do DoD parar de apodrecer.
+**Becomes test:** tests/unit: every var referenced in lib/env.ts appears in .env.example. It's the only way DoD Item 9 will stop rotting.
 
 ### L212 · FALSA · gravidade baixa · data-versao
 
-> Corrigidas nesta auditoria: dizia Next.js 15 (é 16.2)
+> Corrected in this audit: it said Next.js 15 (it's 16.2)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 node -e "console.log(require('./package.json').dependencies.next)"
@@ -3655,13 +3655,13 @@ node -e "console.log(require('./package.json').dependencies.next)"
 ^16.3.0
 ```
 
-**Sugestão:** Corrigidas nesta auditoria: dizia Next.js 15 (a versão real está em `package.json → dependencies.next`), "rate limit sliding window" (é fixed-window) e "`Idempotency-Key` para POSTs de criação" (existe em **1** rota). Citar a minor de um framework num doc de estado é garantir que ele erre no próximo `pnpm up`.
+**Suggestion:** Corrected in this audit: it said Next.js 15 (the real version is in `package.json → dependencies.next`), "rate limit sliding window" (it is fixed-window) and "`Idempotency-Key` for POSTs of creation" (exists in **1** route). Citing the minor of a framework in a state doc is guaranteeing that it will make a mistake in the next `pnpm up`.
 
 ### L225 · FALSA · gravidade baixa · contagem
 
-> a evidência vive em `evidence/` (85, contando as subpastas), `docs/evidence/` (18) e `loop/checkpoints/evidence/` (13) — **116** no total.
+> evidence lives in `evidence/` (85, counting subfolders), `docs/evidence/` (18), and `loop/checkpoints/evidence/` (13) — **116** in total.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-files -- '*.png' | grep -v / | wc -l; git ls-files evidence | grep -c '\.png$'; git ls-files docs/evidence | grep -c '\.png$'; git ls-files loop/checkpoints/evidence | grep -c '\.png$'
@@ -3676,15 +3676,15 @@ git ls-files -- '*.png' | grep -v / | wc -l; git ls-files evidence | grep -c '\.
 13 (loop/checkpoints/evidence/)
 ```
 
-**Sugestão:** hoje há **zero** PNGs rastreados na raiz (`git ls-files -- '*.png' | grep -v / | wc -l`) — a evidência vive em `evidence/`, `docs/evidence/` e `loop/checkpoints/evidence/`. Os totais crescem a cada sessão de QA; conte na hora em vez de citar.
+**Hint:** today there are **zero** PNGs traced to the root (`git ls-files -- '*.png' | grep -v / | wc -l`) — the evidence lives in `evidence/`, `docs/evidence/`, and `loop/checkpoints/evidence/`. Totals grow with each QA session; tell it straight away instead of quoting.
 
-**Vira teste:** tests/unit ou CI: `git ls-files -- '*.png' | grep -v /` tem que devolver vazio. A raiz limpa vira gate em vez de nota.
+**Becomes test:** tests/unit or CI: `git ls-files -- '*.png' | grep -v /` must return empty. The clean root becomes a gate instead of a note.
 
 ### L228 · FALSA · gravidade media · contagem
 
-> Restam 3 na raiz (`HANDOFF.md`, `-harness-evolution`, `-operacao-visivel`), o que é consistente com "épico vivo fica visível, épico encerrado é arquivado".
+> There are 3 left at the root (`HANDOFF.md`, `-harness-evolution`, `-operacao-visivel`), which is consistent with "live epic becomes visible, closed epic is archived".
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls HANDOFF*.md
@@ -3696,13 +3696,13 @@ ls HANDOFF*.md
 HANDOFF-conversa-vira-lead.md HANDOFF-followup-vivo.md HANDOFF-fv-w1-fila.md HANDOFF-harness-evolution.md HANDOFF-ia-360.md HANDOFF-marca-propria.md HANDOFF-operacao-visivel.md HANDOFF-sistema-vivo-consertos.md HANDOFF-tres-papeis.md HANDOFF.md — 10 arquivos
 ```
 
-**Sugestão:** Hoje são **dez** HANDOFFs na raiz (`ls HANDOFF*.md | wc -l`) contra dois arquivados em `docs/handoffs/`. A regra "épico vivo fica visível, épico encerrado é arquivado" deixou de ser descrição e virou intenção: a raiz acumula épicos encerrados (`ia-360`, `marca-propria`, `tres-papeis`, `followup-vivo`…) sem ninguém mover. É pendência, não conformidade.
+**Suggestion:** Today there are **ten** HANDOFFs in the root (`ls HANDOFF*.md | wc -l`) against two filed in `docs/handoffs/`. The rule "live epic is visible, closed epic is archived" is no longer a description and has become an intention: the root accumulates closed epics (`ia-360`, `marca-propria`, `tres-papeis`, `followup-vivo`…) without anyone moving. It's pending, not compliance.
 
 ### L234 · FALSA · gravidade media · contagem
 
-> mas o repo já tem migrations até **0092**. São 34 migrations de deriva.
+> but the repo already has migrations up to **0092**. There are 34 drift migrations.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n '0058\|Migration seguinte' HANDOFF.md | head -2; ls supabase/migrations/*.sql | tail -1
@@ -3715,13 +3715,13 @@ grep -n '0058\|Migration seguinte' HANDOFF.md | head -2; ls supabase/migrations/
 supabase/migrations/20260814090000_0157_marca_por_organizacao.sql
 ```
 
-**Sugestão:** `HANDOFF.md:33` ainda afirma "Migration seguinte livre: **0058**" — e o repo já passou de **0157** (`ls supabase/migrations/*.sql | tail -1`). A deriva quase triplicou desde a medição anterior, o que reforça a regra em vez de enfraquecê-la: **HANDOFF não é fonte da verdade de schema** — `supabase/migrations/` e `baseline.sql` são.
+**Suggestion:** `HANDOFF.md:33` still states "Free Next Migration: **0058**" — and the repo is already past **0157** (`ls supabase/migrations/*.sql | tail -1`). The drift has almost tripled since the previous measurement, which reinforces the rule rather than weakening it: **HANDOFF is not a source of schema truth** — `supabase/migrations/` and `baseline.sql` are.
 
 ### L244 · FALSA · gravidade media · contagem
 
-> **89 dos 169 handlers usam `createAdminClient`** (service role, bypassa RLS).
+> **89 of the 169 handlers use `createAdminClient`** (service role, RLS bypass).
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rl 'createAdminClient' app/api --include='route.ts' | wc -l; find app/api -name route.ts | wc -l
@@ -3734,15 +3734,15 @@ grep -rl 'createAdminClient' app/api --include='route.ts' | wc -l; find app/api 
 203
 ```
 
-**Sugestão:** **Mais da metade dos handlers usa `createAdminClient`** (service role, bypassa RLS) — régua: `grep -rl 'createAdminClient' app/api --include='route.ts' | wc -l` sobre `find app/api -name route.ts | wc -l`. A regra "filtre `organization_id` manualmente, nunca do body" não tem *enforcement automático* na escrita. Os invariantes cobrem isolamento a sério e **rodam em CI** (`invariants` é check obrigatório), o que mitiga muito; o que falta é o gate que impede um handler novo de nascer errado.
+**Suggestion:** **More than half of handlers use `createAdminClient`** (service role, bypass RLS) — ruler: `grep -rl 'createAdminClient' app/api --include='route.ts' | wc -l` over `find app/api -name route.ts | wc -l`. The rule "filter `organization_id` manually, never from the body" has no *automatic enforcement* in writing. The invariants cover serious isolation and **run in CI** (`invariants` is a mandatory check), which mitigates a lot; What's missing is the gate that prevents a new handler from being created incorrectly.
 
-**Vira teste:** lint rule ou teste de diff: route.ts novo que importa createAdminClient e não referencia organization_id reprova. É o gate que o próprio parágrafo diz faltar.
+**Becomes test:** lint rule or diff test: route.ts new that imports createAdminClient and does not reference organization_id fails. It is the gate that the paragraph itself says is missing.
 
 ### L253 · FALSA · gravidade baixa · ponteiro
 
-> `Dockerfile:55` faz `apk add --no-cache ffmpeg`
+> `Dockerfile:55` does `apk add --no-cache ffmpeg`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'ffmpeg' Dockerfile
@@ -3755,19 +3755,19 @@ grep -n 'ffmpeg' Dockerfile
 72: RUN apk add --no-cache ffmpeg
 ```
 
-**Sugestão:** o `Dockerfile` faz `apk add --no-cache ffmpeg` (`grep -n ffmpeg Dockerfile`), com comentário explicando que a derivação de vídeo roda no processo do app via o cron `event-log-drain`. Registrado como fechado.
+**Suggestion:** `Dockerfile` does `apk add --no-cache ffmpeg` (`grep -n ffmpeg Dockerfile`), with a comment explaining that the video derivation runs in the app process via cron `event-log-drain`. Registered as closed.
 
 ### L258 · NAO_VERIFICAVEL · gravidade media · pendencia
 
-> **Dependência de credencial de terceiro para provar IA**: se Anthropic segue com credencial placeholder e Google com chave de gateway inválida […] **A CONFIRMAR** se ainda vale.
+> **Dependence on third-party credentials to prove AI**: if Anthropic continues with a placeholder credential and Google with an invalid gateway key […] **TO CONFIRM** is still valid.
 
-**Sugestão:** Estado de credencial vive fora do repo; nenhum comando do checkout responde. Substituir por ponteiro ao lugar onde a resposta mora (painel de provedores, coberto por `tests/e2e/prova-painel-provedores.spec.ts`) e uma data de última verificação — ou remover do doc e virar issue. Risco sem instrumento de medição não é risco rastreado, é lembrete.
+**Suggestion:** Credential state lives outside the repo; no checkout commands respond. Replace with a pointer to the place where the answer lives (provider panel, covered by `tests/e2e/prova-painel-provedores.spec.ts`) and a last check date — or remove from the doc and become an issue. Risk without a measuring instrument is not tracked risk, it is a reminder.
 
 ### L259 · FALSA · gravidade media · contagem
 
-> **`lib/agent-engine/agent/inbound-turn.ts` com 1789 linhas** — 2,4× o segundo maior arquivo de lógica (`AgentForm.tsx`, 746)
+> **`lib/agent-engine/agent/inbound-turn.ts` with 1789 lines** — 2.4× the second largest logic file (`AgentForm.tsx`, 746)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 find app lib components workers -name '*.ts' -o -name '*.tsx' | xargs wc -l | sort -rn | head -5
@@ -3783,13 +3783,13 @@ find app lib components workers -name '*.ts' -o -name '*.tsx' | xargs wc -l | so
 959 lib/agent-engine/guardrails/before-send.ts
 ```
 
-**Sugestão:** **`lib/agent-engine/agent/inbound-turn.ts` é o maior arquivo de lógica escrita à mão do repo** (o único maior é `lib/database.types.ts`, gerado) e é o hot path do produto. Cresceu ~660 linhas desde a primeira medição desta auditoria — e o crescimento é o dado, não o total. Régua: `find app lib components workers -name '*.ts' -o -name '*.tsx' | xargs wc -l | sort -rn | head -5`.
+**Hint:** **`lib/agent-engine/agent/inbound-turn.ts` is the largest handwritten logic file in the repo** (the only larger one is `lib/database.types.ts`, generated) and is the hot path of the product. It has grown ~660 lines since the first measurement of this audit — and the growth is the data, not the total. Ruler: `find app lib components workers -name '*.ts' -o -name '*.tsx' | xargs wc -l | sort -rn | head -5`.
 
 ### L266 · FALSA · gravidade baixa · contagem
 
-> Os 14 crons do produto são agendados exclusivamente pelo `crond` do serviço `scheduler`
+> The 14 crons of the product are scheduled exclusively by `crond` of the `scheduler` service
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls app/api/v1/cron/ | wc -l; ls -d vercel.json
@@ -3802,15 +3802,15 @@ ls app/api/v1/cron/ | wc -l; ls -d vercel.json
 ls: vercel.json: No such file or directory
 ```
 
-**Sugestão:** Os crons do produto (`ls app/api/v1/cron/ | wc -l`) são agendados exclusivamente pelo `crond` do serviço `scheduler` do `docker-compose.prod.yml` — a lista mora em `docker/scheduler/entrypoint.sh` — e **não existe `vercel.json` neste repo** (`ls vercel.json` → ausente). O resto do parágrafo segue valendo.
+**Suggestion:** Product crons (`ls app/api/v1/cron/ | wc -l`) are scheduled exclusively by `crond` of the service `scheduler` of `docker-compose.prod.yml` — the list lives at `docker/scheduler/entrypoint.sh` — and **there is no `vercel.json` in this repo** (`ls vercel.json` → missing). The rest of the paragraph remains valid.
 
-**Vira teste:** tests/unit: todo diretório de app/api/v1/cron/ tem entrada em docker/scheduler/entrypoint.sh. Cron sem agendador é evento sem consumer.
+**Test becomes:** tests/unit: every app/api/v1/cron/ directory has an entry in docker/scheduler/entrypoint.sh. Cron without a scheduler is an event without a consumer.
 
 ### L288 · FALSA · gravidade alta · pendencia
 
-> 7. As branch protection rules exigem os dois checks do CI verdes para merge? Isso decide se o gate de RLS é bloqueante ou decorativo.
+> 7. Do the branch protection rules require both green CI checks for merge? This decides whether the RLS gate is blocking or decorative.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -3822,13 +3822,13 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_st
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** Apagar a pergunta 7. Está respondida: são cinco checks obrigatórios (`verify, build-and-size, invariants, e2e, imagens-ok`), e o gate de RLS (`invariants`) é bloqueante. A régua fica no lugar da resposta: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`.
+**Suggestion:** Delete question 7. It is answered: there are five mandatory checks (`verify, build-and-size, invariants, e2e, imagens-ok`), and the RLS gate (`invariants`) is blocking. The ruler is in place of the answer: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`.
 
 ### L295 · FALSA · gravidade alta · pendencia
 
-> Se `pnpm typecheck` / `lint` / `test:unit` passam **hoje** — o `node_modules` deste checkout está incompleto e a auditoria não instala dependências.
+> If `pnpm typecheck` / `lint` / `test:unit` pass **today** — the `node_modules` of this checkout is incomplete and the audit does not install dependencies.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 node_modules/.bin/tsc --version; gh run list --workflow=ci.yml --branch=main --limit 5 --json conclusion --jq '.[].conclusion'
@@ -3845,13 +3845,13 @@ success
 success
 ```
 
-**Sugestão:** Trocar por: "Se `typecheck`/`lint`/`test:unit` passam hoje — **passam**: as cinco últimas execuções do `ci.yml` na `main` concluíram `success`. Régua: `gh run list --workflow=ci.yml --branch=main --limit 5 --json conclusion --jq '.[].conclusion'`." A razão declarada (`node_modules` incompleto) não vale mais.
+**Suggestion:** Replace with: "If `typecheck`/`lint`/`test:unit` pass today — **pass**: the last five executions of `ci.yml` in `main` concluded `success`. Ruler: `gh run list --workflow=ci.yml --branch=main --limit 5 --json conclusion --jq '.[].conclusion'`." The stated reason (`node_modules` incomplete) is no longer valid.
 
 ### L296 · FALSA · gravidade media · pendencia
 
-> Se o job `invariants` do CI está passando — sabemos que existe, não que está verde.
+> If CI job `invariants` is passing — we know it exists, not that it is green.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh run list --workflow=ci.yml --branch=main --limit 5 --json conclusion,displayTitle --jq '.[]|"\(.conclusion) \(.displayTitle)"'
@@ -3867,13 +3867,13 @@ success Merge pull request #248…
 success Merge pull request #247…
 ```
 
-**Sugestão:** Remover do bloco "não pôde ser confirmado". O `ci.yml` (que carrega os jobs `verify` e `invariants`) está verde nas cinco últimas execuções da `main`, e é uma chamada só: `gh run list --workflow=ci.yml --branch=main --limit 5 --json conclusion --jq '.[].conclusion'`.
+**Suggestion:** Remove from the "could not be confirmed" block. `ci.yml` (which carries jobs `verify` and `invariants`) is green in the last five executions of `main`, and is a single call: `gh run list --workflow=ci.yml --branch=main --limit 5 --json conclusion --jq '.[].conclusion'`.
 
 ### L301 · FALSA · gravidade media · contagem
 
-> Contei **221 arquivos** de teste unitário e **56** de invariante, compatível com mais de mil casos, mas não valida número específico.
+> I counted **221** unit test files and **56** invariant files, compatible with more than a thousand cases, but does not validate a specific number.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-files | grep -cE '\.test\.(ts|tsx)$'; ls tests/invariants/*.test.ts | wc -l
@@ -3886,13 +3886,13 @@ git ls-files | grep -cE '\.test\.(ts|tsx)$'; ls tests/invariants/*.test.ts | wc 
 103
 ```
 
-**Sugestão:** Os números de teste citados nos HANDOFFs são auto-relatados e não reconciliam entre si. Conte na hora, e declare a régua junto — arquivo e caso são coisas diferentes: `git ls-files | grep -cE '\.test\.(ts|tsx)$'` para arquivos, `ls tests/invariants/*.test.ts | wc -l` para invariantes.
+**Hint:** Test numbers quoted in HANDOFFs are self-reported and do not reconcile with each other. Count on the spot, and declare the ruler together — file and case are different things: `git ls-files | grep -cE '\.test\.(ts|tsx)$'` for files, `ls tests/invariants/*.test.ts | wc -l` for invariants.
 
 ### L304 · FALSA · gravidade media · sobre-o-codigo
 
-> Se `docs/architecture/` cumpre o "mapa vivo" exigido pelo item 13 do DoD (contém só o diagrama do agent-turn).
+> If `docs/architecture/` meets the "living map" required by DoD item 13 (contains only the agent-turn diagram).
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls docs/architecture/
@@ -3904,7 +3904,7 @@ ls docs/architecture/
 agent-turn.html · agent-turn.workflow.json · atualizacao-self-service · crm-vivo · escalacao-ciclo-humano · followup-dossie · gestao-funis · ia-360-organizar · ia-360-retencao · indice-de-atrito · marca-propria (.architecture.json) · README.md
 ```
 
-**Sugestão:** Remover do bloco "não pôde ser confirmado". `docs/architecture/` tem hoje dez mapas vivos além do diagrama do agent-turn, um por épico (`ls docs/architecture/`) — o item 13 do DoD está sendo cumprido na prática. O que continua sem gate é a exigência de "≥2 arestas" para peça nova.
+**Suggestion:** Remove from the "could not be confirmed" block. `docs/architecture/` currently has ten live maps in addition to the agent-turn diagram, one per epic (`ls docs/architecture/`) — DoD item 13 is being fulfilled in practice. What remains ungated is the requirement of "≥2 edges" for a new part.
 
 
 ## `docs/harness-audit.md` — 20
@@ -3913,7 +3913,7 @@ agent-turn.html · agent-turn.workflow.json · atualizacao-self-service · crm-v
 
 > last_updated: 2026-07-29
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git log -1 --format='%ad' --date=short -- docs/harness-audit.md
@@ -3925,13 +3925,13 @@ git log -1 --format='%ad' --date=short -- docs/harness-audit.md
 2026-08-14
 ```
 
-**Sugestão:** `last_updated: 2026-08-14` e `audited_against: origin/main @ 840917ed (v1.3.0)`. O corpo já tem bloco datado de 2026-08-14 ("Números recontados em 2026-08-14 @ 741c4ec8"), então o frontmatter contradiz o próprio texto.
+**Suggestion:** `last_updated: 2026-08-14` and `audited_against: origin/main @ 840917ed (v1.3.0)`. The body already has a block dated 2026-08-14 ("Numbers retold on 2026-08-14 @ 741c4ec8"), so the frontmatter contradicts the text itself.
 
 ### L26 · FALSA · gravidade media · contagem
 
-> 119 docs em `docs/`, README de 302 linhas em 3 idiomas
+> 119 docs in `docs/`, 302-line README in 3 languages
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-files docs | grep -c '\.md$'; wc -l README.md; ls README*.md
@@ -3945,13 +3945,13 @@ git ls-files docs | grep -c '\.md$'; wc -l README.md; ls README*.md
 README.en.md README.es.md README.md
 ```
 
-**Sugestão:** Documentação farta em `docs/` (`git ls-files docs | grep -c '\.md$'`), README traduzido em 3 idiomas (`ls README*.md`), PRDs, specs, `CHANGELOG.md`. Sem número fixo: os dois já apodreceram.
+**Suggestion:** Abundant documentation at `docs/` (`git ls-files docs | grep -c '\.md$'`), README translated into 3 languages (`ls README*.md`), PRDs, specs, `CHANGELOG.md`. No fixed number: both have already rotted.
 
-### L29 · FALSA · gravidade media · ativo-obrigatorio
+### L29 · FALSE · medium severity · active-required
 
-> | H3 — Verificável | ✅ | `lint` + `typecheck` + `test:unit` + `build`; CI roda os 3 primeiros em PR |
+> | H3 — Verifiable | ✅ | `lint` + `typecheck` + `test:unit` + `build`; CI runs top 3 in PR |
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'name: ' .github/workflows/ci.yml
@@ -3963,13 +3963,13 @@ grep -n 'name: ' .github/workflows/ci.yml
 Typecheck / Lint / Channel provider leak / Unit tests / Kit self-host (bash) — cinco passos, não três
 ```
 
-**Sugestão:** | H3 — Verificável | ✅ | `typecheck` + `lint` + `lint:channels` + `test:unit` + `test:shell` no job `verify`; `build` no `perf.yml`. Todos rodam em PR e são check obrigatório |
+**Suggestion:** | H3 — Verifiable | ✅ | `typecheck` + `lint` + `lint:channels` + `test:unit` + `test:shell` in job `verify`; `build` on `perf.yml`. They all run in PR and are mandatory checks |
 
 ### L31 · FALSA · gravidade media · contagem
 
-> Falta: **1 das 46 specs E2E fora do CI** (45 rodam via `e2e.yml`, **obrigatório desde 2026-08-08**; a de fora é `vps-fresh-onboarding`, que é justamente a P0)
+> Missing: **1 of the 46 E2E specs outside the CI** (45 run via `e2e.yml`, **mandatory since 2026-08-08**; the one outside is `vps-fresh-onboarding`, which is precisely P0)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/*.spec.ts | wc -l; awk '/SPECS_PARTE_1:/,/FORA_DO_CI:/' .github/workflows/e2e.yml | grep -v '^ *#' | grep -oE '[a-z0-9-]+\.spec\.ts' | wc -l
@@ -3982,13 +3982,13 @@ ls tests/e2e/*.spec.ts | wc -l; awk '/SPECS_PARTE_1:/,/FORA_DO_CI:/' .github/wor
 47
 ```
 
-**Sugestão:** Falta: **uma** spec E2E fora do CI (`vps-fresh-onboarding`, a P0, por dependência de WAHA/Redis/Resend/Nuvemshop); `format:check` fora do CI; e o comando único local (`gov:verify`) não cobre `test:db`/`test:e2e`/`test:shell`. Não cite o total do disco aqui — ele muda toda semana e o `tests/unit/e2e-cobertura-completa.test.ts` já garante a soma.
+**Suggestion:** Missing: **one** E2E spec outside the CI (`vps-fresh-onboarding`, at P0, due to dependence on WAHA/Redis/Resend/Nuvemshop); `format:check` outside the IC; and the local single command (`gov:verify`) does not cover `test:db`/`test:e2e`/`test:shell`. Don't quote the album's total here — it changes every week and `tests/unit/e2e-cobertura-completa.test.ts` already guarantees the sum.
 
 ### L39 · FALSA · gravidade alta · contagem
 
-> O que separa de H5 é estreito: **16 dos 19 E2E não rodam em CI** (`e2e.yml` cobre `smoke`, `auth` e `error-pages` desde 2026-07-30)
+> What separates it from H5 is narrow: **16 of the 19 E2E do not run on CI** (`e2e.yml` covers `smoke`, `auth` and `error-pages` since 2026-07-30)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -c 'spec.ts' <(awk '/SPECS_PARTE_1:/,/FORA_DO_CI:/' .github/workflows/e2e.yml | grep -v '^ *#'); ls tests/e2e/*.spec.ts | wc -l
@@ -4000,13 +4000,13 @@ grep -c 'spec.ts' <(awk '/SPECS_PARTE_1:/,/FORA_DO_CI:/' .github/workflows/e2e.y
 47 specs nas listas de execução; 48 no disco. `e2e.yml` cobre muito além de smoke/auth/error-pages.
 ```
 
-**Sugestão:** O que separa de H5 é estreito: **1 spec E2E fora do CI** — a `vps-fresh-onboarding`, que protege justamente a primeira impressão que a doutrina classifica como o caminho mais crítico do produto. E `pnpm gov:verify`, o comando único que um agente naturalmente usa como critério de pronto, **não** inclui `test:db`, `test:e2e` nem `test:shell`: o CI pega o que ele deixa passar, mas só depois do push.
+**Suggestion:** What separates it from H5 is narrow: **1 E2E spec outside the CI** — `vps-fresh-onboarding`, which protects precisely the first impression that the doctrine classifies as the most critical path of the product. And `pnpm gov:verify`, the single command that an agent naturally uses as a ready criterion, **does not** include `test:db`, `test:e2e` nor `test:shell`: the CI picks up what it misses, but only after the push.
 
 ### L46 · FALSA · gravidade media · contagem
 
-> doutrina escrita e específica (`CLAUDE.md`), Definition of Done de 13 itens, **56 arquivos de invariantes de banco**
+> written and specific doctrine (`CLAUDE.md`), 13-item Definition of Done, **56 bank invariant files**
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 awk '/^## Definition of Done/,/^Um staff engineer/' CLAUDE.md | grep -cE '^[0-9]+\.'; ls tests/invariants/*.test.ts | wc -l
@@ -4019,13 +4019,13 @@ awk '/^## Definition of Done/,/^Um staff engineer/' CLAUDE.md | grep -cE '^[0-9]
 103 (arquivos de invariante)
 ```
 
-**Sugestão:** doutrina escrita e específica (`CLAUDE.md`), Definition of Done longo e checável (`awk '/^## Definition of Done/,/^Um staff engineer/' CLAUDE.md | grep -cE '^[0-9]+\.'`), invariantes de banco às centenas (`ls tests/invariants/*.test.ts | wc -l`), gate de install+update do `baseline.sql` num Postgres descartável rodando em CI…
+**Suggestion:** written and specific doctrine (`CLAUDE.md`), long and checkable Definition of Done (`awk '/^## Definition of Done/,/^Um staff engineer/' CLAUDE.md | grep -cE '^[0-9]+\.'`), bank invariants in the hundreds (`ls tests/invariants/*.test.ts | wc -l`), `baseline.sql` install+update gate on a disposable Postgres running on CI...
 
 ### L59 · FALSA · gravidade baixa · contagem
 
-> 302 linhas: o que é, quickstart de 5 min, stack, estrutura, testes, roadmap, suporte. Traduzido (EN/ES).
+> 302 lines: what it is, 5 min quickstart, stack, structure, tests, roadmap, support. Translated (EN/ES).
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 wc -l README.md
@@ -4037,13 +4037,13 @@ wc -l README.md
 490 README.md
 ```
 
-**Sugestão:** | 1 | README útil | ✅ | O que é, quickstart de 5 min, stack, estrutura, testes, roadmap, suporte. Traduzido (EN/ES). Mais `CHANGELOG.md` com aviso de "⚠️ Requer atenção" por versão, voltado a quem roda VPS |
+**Suggestion:** | 1 | Useful README | ✅ | What is it, 5 min quickstart, stack, structure, tests, roadmap, support. Translated (EN/ES). More `CHANGELOG.md` with "⚠️ Requires attention" warning per version, aimed at those running VPS |
 
 ### L62 · FRAGIL · gravidade baixa · contagem
 
-> `pnpm-lock.yaml`, e ambos os jobs do CI usam `--frozen-lockfile`
+> `pnpm-lock.yaml`, and both CI jobs use `--frozen-lockfile`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -rc 'frozen-lockfile' .github/workflows/*.yml
@@ -4055,13 +4055,13 @@ grep -rc 'frozen-lockfile' .github/workflows/*.yml
 ci.yml:2 · e2e.yml:1 · perf.yml:1 · publish-image.yml:0
 ```
 
-**Sugestão:** | 4 | Lockfile | ✅ | `pnpm-lock.yaml`, e todo job que instala dependências usa `--frozen-lockfile` (`grep -rc 'frozen-lockfile' .github/workflows/*.yml`). "Ambos os jobs" descrevia um CI de dois jobs; hoje são cinco, em quatro workflows |
+**Suggestion:** | 4 | Lockfile | ✅ | `pnpm-lock.yaml`, and every job that installs dependencies uses `--frozen-lockfile` (`grep -rc 'frozen-lockfile' .github/workflows/*.yml`). "Both jobs" described a two-job CI; today there are five, in four workflows |
 
 ### L63 · FALSA · gravidade alta · pendencia
 
-> Existe (+ `.env.hostgator.example`), mas **6 vars de `lib/env.ts` continuam ausentes**, entre elas 3 secrets
+> Exists (+ `.env.hostgator.example`), but **6 vars of `lib/env.ts` are still missing**, including 3 secrets
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -c IMPERSONATE_COOKIE_SECRET .env.example; grep -c INTERNAL_CRON_SECRET .env.example; grep -c LGPD_SIGNING_KEY .env.example
@@ -4075,13 +4075,13 @@ grep -c IMPERSONATE_COOKIE_SECRET .env.example; grep -c INTERNAL_CRON_SECRET .en
 1 — as três presentes (idem LGPD_DPO_EMAIL, LGPD_EXPORT_EXPIRES_HOURS, NUVEMSHOP_ENABLED)
 ```
 
-**Sugestão:** | 5 | `.env.example` | ✅ | Existe (+ `.env.hostgator.example`) e cobre as vars de `lib/env.ts`, secrets incluídos. Régua: `for v in $(grep -oE '[A-Z_]{6,}' lib/env.ts | sort -u); do grep -q "$v" .env.example || echo "ausente: $v"; done` |
+**Suggestion:** | 5 | `.env.example` | ✅ | There is (+ `.env.hostgator.example`) and it covers the vars of `lib/env.ts`, secrets included. Ruler: `for v in $(grep -oE '[A-Z_]{6,}' lib/env.ts | sort -u); do grep -q "$v" .env.example || echo "ausente: $v"; done` |
 
 ### L68 · FRAGIL · gravidade baixa · sobre-o-codigo
 
-> `pnpm typecheck` (`tsc --noEmit`, TS 6 estrito), roda no CI
+> `pnpm typecheck` (`tsc --noEmit`, TS 6 strict), runs on CI
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 node -e "console.log(require('./package.json').scripts.typecheck)"; node_modules/.bin/tsc --version
@@ -4094,13 +4094,13 @@ tsc --noEmit -p tsconfig.typecheck.json
 Version 6.0.3
 ```
 
-**Sugestão:** | 10 | Checagem de tipos | ✅ | `pnpm typecheck` = `tsc --noEmit -p tsconfig.typecheck.json` (TS 6 estrito), roda no CI. O `-p` importa: o escopo verificado é o desse tsconfig, não o da raiz |
+**Suggestion:** | 10 | Type checking | ✅ | `pnpm typecheck` = `tsc --noEmit -p tsconfig.typecheck.json` (TS 6 strict), runs on IC. The `-p` matters: the scope checked is that of this tsconfig, not that of the root |
 
 ### L70 · FALSA · gravidade media · contagem
 
-> **56 arquivos** de invariantes em `tests/invariants/` + `tests/api/`. Excluídos do `test:unit` de propósito (`vitest.config.ts:12`)
+> **56 files** of invariants in `tests/invariants/` + `tests/api/`. Deleted from `test:unit` on purpose (`vitest.config.ts:12`)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/invariants/*.test.ts | wc -l; grep -n 'exclude' vitest.config.ts
@@ -4113,13 +4113,13 @@ ls tests/invariants/*.test.ts | wc -l; grep -n 'exclude' vitest.config.ts
 25:    exclude: [  (não a linha 12)
 ```
 
-**Sugestão:** | 12 | Testes de integração | ✅ | Invariantes em `tests/invariants/` (`ls tests/invariants/*.test.ts \| wc -l`) + `tests/api/`. Excluídos do `test:unit` de propósito (bloco `exclude` do `vitest.config.ts`) e rodados pelo job `invariants` do CI via `pnpm test:db` |
+**Suggestion:** | 12 | Integration Tests | ✅ | Invariants in `tests/invariants/` (`ls tests/invariants/*.test.ts \| wc -l`) + `tests/api/`. Deleted from `test:unit` on purpose (block `exclude` from `vitest.config.ts`) and run by CI job `invariants` via `pnpm test:db` |
 
 ### L71 · FALSA · gravidade alta · contagem
 
-> 20 specs Playwright. **10 rodam no CI** (`e2e.yml`, ainda não-obrigatório), incluindo o P0 `vps-webhook-outbound-ssrf`; o P0 `vps-fresh-onboarding` continua fora (issue #63)
+> 20 specs Playwright. **10 run on CI** (`e2e.yml`, not yet mandatory), including P0 `vps-webhook-outbound-ssrf`; P0 `vps-fresh-onboarding` is still out (issue #63)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls tests/e2e/*.spec.ts | wc -l; awk '/SPECS_PARTE_1:/,/FORA_DO_CI:/' .github/workflows/e2e.yml | grep -v '^ *#' | grep -oE '[a-z0-9-]+\.spec\.ts' | wc -l; gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -4133,15 +4133,15 @@ ls tests/e2e/*.spec.ts | wc -l; awk '/SPECS_PARTE_1:/,/FORA_DO_CI:/' .github/wor
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** | 13 | Testes E2E | ⚠️ | Todas as specs do disco menos uma rodam no `e2e.yml`, que **é check obrigatório**. A única de fora é o P0 `vps-fresh-onboarding` (precisa de WAHA + Redis + Resend + Nuvemshop) — logo, `e2e` verde **não** prova a instalação fresca. Reconte antes de citar número: `ls tests/e2e/*.spec.ts \| wc -l` contra `FORA_DO_CI` em `.github/workflows/e2e.yml`; a soma já é conferida por `tests/unit/e2e-cobertura-completa.test.ts` |
+**Suggestion:** | 13 | E2E Tests | ⚠️ | All specs on the disk except one run on `e2e.yml`, which **is a mandatory check**. The only one left out is P0 `vps-fresh-onboarding` (needs WAHA + Redis + Resend + Nuvemshop) — therefore, `e2e` green **doesn't** prove a fresh installation. Recount before citing number: `ls tests/e2e/*.spec.ts \| wc -l` against `FORA_DO_CI` in `.github/workflows/e2e.yml`; the sum is already checked by `tests/unit/e2e-cobertura-completa.test.ts` |
 
-**Vira teste:** Já existe: tests/unit/e2e-cobertura-completa.test.ts reprova spec no disco fora das três listas. O que falta é o doc parar de repetir o número à mão.
+**Becomes test:** Already exists: tests/unit/e2e-cobertura-completa.test.ts fails spec on disk outside the three lists. What's missing is for the doc to stop repeating the number by hand.
 
 ### L72 · FALSA · gravidade media · sobre-o-codigo
 
-> `pnpm gov:verify` = `typecheck && lint && test:unit`. **Omite `test:db` e `test:e2e`**
+> `pnpm gov:verify` = `typecheck && lint && test:unit`. **Omits `test:db` and `test:e2e`**
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 node -e "console.log(require('./package.json').scripts['gov:verify'])"
@@ -4153,13 +4153,13 @@ node -e "console.log(require('./package.json').scripts['gov:verify'])"
 pnpm typecheck && pnpm lint && pnpm lint:channels && pnpm test:unit
 ```
 
-**Sugestão:** | 14 | Comando único de verificação | ⚠️ | `pnpm gov:verify` = `typecheck && lint && lint:channels && test:unit`. **Omite `test:db`, `test:e2e` e `test:shell`** — verde localmente é mais fraco até que o check `verify` do CI, que roda os cinco passos. Régua: `node -e "console.log(require('./package.json').scripts['gov:verify'])"` |
+**Suggestion:** | 14 | Single check command | ⚠️ | `pnpm gov:verify` = `typecheck && lint && lint:channels && test:unit`. **Omits `test:db`, `test:e2e` and `test:shell`** — locally green is weaker than the CI's `verify` check, which runs all five steps. Ruler: `node -e "console.log(require('./package.json').scripts['gov:verify'])"` |
 
-### L73 · FALSA · gravidade alta · ativo-obrigatorio
+### L73 · FALSE · high severity · active-required
 
-> `ci.yml` tem 2 jobs: `verify` (typecheck + lint + test:unit) e **`invariants`** […] Falta E2E e `format:check`. `perf.yml` faz build + bundle size; `publish-image.yml` publica no GHCR
+> `ci.yml` has 2 jobs: `verify` (typecheck + lint + test:unit) and **`invariants`** […] Missing E2E and `format:check`. `perf.yml` does build + bundle size; `publish-image.yml` publishes on GHCR
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'name: ' .github/workflows/ci.yml; for f in .github/workflows/*.yml; do echo "-- $f"; awk '/^jobs:/{j=1;next} j && /^  [a-zA-Z0-9_-]+:/{print $0}' $f; done
@@ -4172,13 +4172,13 @@ verify roda: Typecheck, Lint, Channel provider leak, Unit tests, Kit self-host (
 ci.yml: verify, invariants | e2e.yml: e2e | perf.yml: build-and-size | publish-image.yml: build-and-push, imagens-ok
 ```
 
-**Sugestão:** | 15 | CI executando verificações | ✅ | `ci.yml` tem 2 jobs: `verify` (typecheck + lint + lint:channels + test:unit + **test:shell**, o único gate que exercita o `update.sh` do kit) e `invariants` (`pnpm test:db` — isolamento RLS + invariantes de governança, job paralelo, timeout 20min). `e2e.yml` roda os Playwright, `perf.yml` faz build + bundle size, `publish-image.yml` publica no GHCR **e carrega o job `imagens-ok`**. Falta só `format:check`. Os cinco checks obrigatórios: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts\|join(", ")'` |
+**Suggestion:** | 15 | CI running checks | ✅ | `ci.yml` has 2 jobs: `verify` (typecheck + lint + lint:channels + test:unit + **test:shell**, the only gate that exercises the kit's `update.sh`) and `invariants` (`pnpm test:db` — RLS isolation + governance invariants, parallel job, 20min timeout). `e2e.yml` runs the Playwright, `perf.yml` does build + bundle size, `publish-image.yml` publishes to GHCR **and loads the job `imagens-ok`**. Only `format:check` left. The five mandatory checks: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts\|join(", ")'` |
 
 ### L75 · FALSA · gravidade media · ponteiro
 
-> `ARCHITECTURE.md` (1 página) + `docs/specs/` (16 docs com schema e payloads) + `docs/architecture/agent-turn` + `graphify-out/`
+> `ARCHITECTURE.md` (1 page) + `docs/specs/` (16 docs with schema and payloads) + `docs/architecture/agent-turn` + `graphify-out/`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls -d graphify-out; git ls-files docs/specs | grep -c '\.md$'; ls docs/architecture/ | wc -l
@@ -4192,15 +4192,15 @@ ls: graphify-out: No such file or directory
 12
 ```
 
-**Sugestão:** | 17 | Documentação arquitetural | ✅ | `ARCHITECTURE.md` (99 linhas) + `docs/specs/` (`git ls-files docs/specs \| grep -c '\.md$'`) + `docs/architecture/` com o diagrama do agent-turn e os mapas vivos por épico (`ls docs/architecture/`). **`graphify-out/` não existe neste repo** — o ponteiro anterior apontava para nada |
+**Suggestion:** | 17 | Architectural documentation | ✅ | `ARCHITECTURE.md` (99 lines) + `docs/specs/` (`git ls-files docs/specs \| grep -c '\.md$'`) + `docs/architecture/` with agent-turn diagram and live maps by epic (`ls docs/architecture/`). **`graphify-out/` does not exist in this repo** — previous pointer pointed to nothing |
 
-**Vira teste:** tests/unit: todo path citado em docs/harness-audit.md e docs/current-state.md existe no disco. Ponteiro morto é a falha mais barata de pegar e a mais cara de ler.
+**Test becomes:** tests/unit: every path mentioned in docs/harness-audit.md and docs/current-state.md exists on disk. Dead pointer is the cheapest glitch to catch and the most expensive to read.
 
 ### L77 · FALSA · gravidade media · contagem
 
-> Definition of Done de 13 itens em `CLAUDE.md`
+> Definition of Done of 13 items in `CLAUDE.md`
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 awk '/^## Definition of Done/,/^Um staff engineer/' CLAUDE.md | grep -cE '^[0-9]+\.'
@@ -4212,13 +4212,13 @@ awk '/^## Definition of Done/,/^Um staff engineer/' CLAUDE.md | grep -cE '^[0-9]
 15
 ```
 
-**Sugestão:** | 19 | Critérios de conclusão de tarefa | ✅ | Definition of Done em `CLAUDE.md` (`awk '/^## Definition of Done/,/^Um staff engineer/' CLAUDE.md \| grep -cE '^[0-9]+\\.'`); `docs/doctrine/sistema-vivo.md` com o Living System Checklist; template de PR com o checklist |
+**Suggestion:** | 19 | Task Completion Criteria | ✅ | Definition of Done at `CLAUDE.md` (`awk '/^## Definition of Done/,/^Um staff engineer/' CLAUDE.md \| grep -cE '^[0-9]+\\.'`); `docs/doctrine/sistema-vivo.md` with the Living System Checklist; PR template with checklist |
 
 ### L78 · FALSA · gravidade media · contagem
 
-> `Dockerfile` + `Dockerfile.worker`, `baseline.sql` auto-curativo cobrindo até a migration 0092
+> `Dockerfile` + `Dockerfile.worker`, `baseline.sql` self-healing covering up to migration 0092
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls Dockerfile*; grep -oE 'migration [0-9]{4}' supabase/baseline.sql | sort -u | tail -1
@@ -4231,13 +4231,13 @@ Dockerfile  Dockerfile.scheduler  Dockerfile.worker
 migration 0157
 ```
 
-**Sugestão:** | 20 | Ambiente reproduzível | ✅ | `docker-compose.yml` (dev), `.prod.yml`, **três Dockerfiles publicados** (`Dockerfile`, `Dockerfile.worker`, `Dockerfile.scheduler` — nenhum serviço de produção constrói na máquina do cliente), `baseline.sql` auto-curativo cobrindo até a última migration, `scripts/test-db.sh` com Postgres efêmero pg17 rodando em CI. ⚠️ A receita de ambiente fresco tem armadilhas que só existem em doc |
+**Suggestion:** | 20 | Reproducible environment | ✅ | `docker-compose.yml` (dev), `.prod.yml`, **three published Dockerfiles** (`Dockerfile`, `Dockerfile.worker`, `Dockerfile.scheduler` — no production services build on the client machine), `baseline.sql` self-curating covering up to the last migration, `scripts/test-db.sh` with Postgres ephemeral pg17 running on CI. ⚠️ The fresh environment recipe has pitfalls that only exist in doc |
 
 ### L94 · FALSA · gravidade alta · pendencia
 
-> ### 1. Adicionar os E2E ao CI (ou a um workflow nightly) 🔴 · custo: ~30 linhas  Maior buraco restante. […] `vps-webhook-outbound-ssrf.spec.ts` é a única prova automatizada do guard de SSRF.
+> ### 1. Add E2E to CI (or a nightly workflow) 🔴 · cost: ~30 lines Biggest hole remaining. […] `vps-webhook-outbound-ssrf.spec.ts` is the only automated SSRF guard proof.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'vps-webhook-outbound-ssrf' .github/workflows/e2e.yml
@@ -4249,13 +4249,13 @@ grep -n 'vps-webhook-outbound-ssrf' .github/workflows/e2e.yml
 108:        degradacao-silenciosa.spec.ts vps-webhook-outbound-ssrf.spec.ts
 ```
 
-**Sugestão:** ### ✅ JÁ FEITO (parcial) — E2E no CI  `e2e.yml` roda todas as specs menos uma e é check obrigatório na `main`; a `vps-webhook-outbound-ssrf.spec.ts` entrou. **Continua aberto** só o caso que exige infra externa: `vps-fresh-onboarding.spec.ts` (WAHA + Redis + Resend + Nuvemshop), que é a P0 da doutrina de QA Visual. Um workflow nightly com esses serviços é o que ainda falta.
+**Suggestion:** ### ✅ ALREADY DONE (partial) — E2E on CI `e2e.yml` runs all specs except one and is a mandatory check on `main`; `vps-webhook-outbound-ssrf.spec.ts` entered. **Remains open** only the case that requires external infrastructure: `vps-fresh-onboarding.spec.ts` (WAHA + Redis + Resend + Nuvemshop), which is P0 of the Visual QA doctrine. A nightly workflow with these services is what is still missing.
 
 ### L108 · FALSA · gravidade alta · pendencia
 
-> ### 3. Completar `.env.example` 🟠 · custo: 6 linhas  As 6 vars ausentes, com comentário sobre quais são obrigatórias. Os 3 secrets são o caso grave: quem instala não sabe que precisa gerá-los.
+> ### 3. Complete `.env.example` 🟠 · cost: 6 lines The 6 missing vars, with comments on which ones are mandatory. The 3 secrets are the serious case: whoever installs them doesn't know that they need to generate them.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -cE 'IMPERSONATE_COOKIE_SECRET|INTERNAL_CRON_SECRET|LGPD_SIGNING_KEY|LGPD_DPO_EMAIL|LGPD_EXPORT_EXPIRES_HOURS|NUVEMSHOP_ENABLED' .env.example
@@ -4267,13 +4267,13 @@ grep -cE 'IMPERSONATE_COOKIE_SECRET|INTERNAL_CRON_SECRET|LGPD_SIGNING_KEY|LGPD_D
 6 — todas as seis já estão no template
 ```
 
-**Sugestão:** ### ✅ JÁ FEITO — `.env.example` reconciliado  As 6 vars (3 delas secrets) entraram no template. Sai do plano de correção e vira registro de item fechado.
+**Suggestion:** ### ✅ ALREADY DONE — `.env.example` reconciled The 6 vars (3 of them secrets) entered the template. Leaves the correction plan and becomes a closed item record.
 
 ### L133 · FALSA · gravidade alta · pendencia
 
-> Se as branch protection rules do GitHub exigem os dois checks verdes para merge — é config de repositório remoto, invisível no checkout. **Isso decide se o gate de RLS é bloqueante ou apenas informativo**, e é a pergunta mais importante em aberto sobre o harness.
+> If GitHub's branch protection rules require the two green checks for merge — it is a remote repository config, invisible at checkout. **This decides whether the RLS gate is blocking or just informational**, and is the most important open question about the harness.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -4285,7 +4285,7 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_st
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** Remover deste bloco e registrar como respondido: a branch protection da `main` exige **cinco** checks — `verify, build-and-size, invariants, e2e, imagens-ok`. O gate de RLS (`invariants`) é **bloqueante**. Não é invisível no checkout: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'` responde em um comando, e é essa linha que deve ficar no doc no lugar da lista.
+**Suggestion:** Remove from this block and record as answered: `main` branch protection requires **five** checks — `verify, build-and-size, invariants, e2e, imagens-ok`. The RLS gate (`invariants`) is **blocking**. It is not invisible at checkout: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'` responds in a command, and it is this line that should be in the doc instead of the list.
 
 
 # REGISTRO — 15 achados
@@ -4295,9 +4295,9 @@ verify, build-and-size, invariants, e2e, imagens-ok
 
 ### L9 · FALSA · gravidade alta · pendencia
 
-> ## [Não lançado]
+> ## [Unreleased]
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git log --oneline v1.3.0..HEAD | wc -l ; git log --oneline v1.3.0..HEAD --no-merges -- app lib hostgator-setup-kit supabase workers | wc -l ; git diff --name-only --diff-filter=A v1.3.0 HEAD -- supabase/migrations/
@@ -4309,15 +4309,15 @@ git log --oneline v1.3.0..HEAD | wc -l ; git log --oneline v1.3.0..HEAD --no-mer
 64 commits desde v1.3.0; 38 deles (sem merges) tocam app/lib/hostgator-setup-kit/supabase/workers; 3 migrations novas: 0155_marca_da_instalacao_no_banco.sql, 0156_quadro_do_onboarding.sql, 0157_marca_por_organizacao.sql. Entre os commits: e4963c6e 'feat(auth): a verificação em duas etapas vira escolha, não imposição', 11d87a11 'marca própria (whitelabel)', 6aabe750 'Pipeline e Kanban saem da interface', c2f88e83 'onboarding: sem chave de IA, o passo de treinar era um BECO'. `git tag --contains` de cada um devolve vazio.
 ```
 
-**Sugestão:** ## [Não lançado]  ### Adicionado  - **Marca própria.** Nome, cor e logo da instalação e de cada organização passam a viver no banco, e alcançam também e-mail, PDF e o aplicativo autenticador. - **O onboarding monta o funcionário:** o quadro nasce pela IA, a chave é testada na hora, e o vocabulário do funil é escolhido no wizard.  ### Alterado  - **A verificação em duas etapas vira escolha, não imposição.** O cadastro deixa de ser obrigatório para administradores; quem exige agora é uma chave em Configurações › Segurança (na plataforma e na organização), e o padrão é não exigir. Quem JÁ tem o segundo fator continua provando-o na sessão. - **"Pipeline" e "Kanban" saem da interface** — na tela agora são "Funis" e "Etapas do funil".  ### ⚠️ Requer atenção  - **3 mudanças de banco** (migrations 0155 a 0157). O `update.sh` aplica sozinho.  > Esta seção não pode ficar vazia enquanto houver comm
+**Suggestion:** ## [Not released] ### Added - **Own brand.** Name, color and logo of the installation and each organization start to live in the bank, and also reach email, PDF and the authenticator application. - **Onboarding assembles the employee:** the board is created by AI, the key is tested on the spot, and the pipeline vocabulary is chosen in the wizard.  ### Changed - **Two-step verification becomes a choice, not an imposition.** Registration is no longer mandatory for administrators; The one that requires it now is a key in Settings › Security (on the platform and in the organization), and the default is not to require it. Those who ALREADY have the second factor continue proving it in the session. - **"Pipeline" and "Kanban" leave the interface** — on the screen are now "Funnels" and "pipeline steps".  ### ⚠️ Requires attention - **3 bank changes** (migrations 0155 to 0157). `update.sh` applies alone.  > This section cannot be empty while there is comm
 
-**Vira teste:** tests/unit/changelog-nao-lancado.test.ts — dada a última tag `T` (`git describe --tags --abbrev=0`), se `git log T..HEAD --no-merges -- app lib hostgator-setup-kit supabase workers` tem ≥1 commit, então o bloco entre `## [Não lançado]` e o próximo `## [` deve ter ≥1 linha não vazia. Sabotagem que reprova: apagar o corpo da seção com commits de produto pendentes.
+**Test becomes:** tests/unit/changelog-nao-lancado.test.ts — given the last tag `T` (`git describe --tags --abbrev=0`), if `git log T..HEAD --no-merges -- app lib hostgator-setup-kit supabase workers` has ≥1 commit, then the block between `## [Não lançado]` and the next `## [` must have ≥1 non-empty line. Failing sabotage: deleting the body of the section with pending product commits.
 
 ### L11 · FALSA · gravidade media · ponteiro
 
 > ## [1.3.0] — 2026-08-13
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n '^## ' CHANGELOG.md ; grep -n '^\[' CHANGELOG.md
@@ -4329,15 +4329,15 @@ grep -n '^## ' CHANGELOG.md ; grep -n '^\[' CHANGELOG.md
 Headings: Não lançado, 1.3.0, 1.2.1, 1.2.0, 1.1.0, 1.0.0. Definições de link: Não lançado, 1.2.1, 1.2.0, 1.1.0, 1.0.0. **Falta `[1.3.0]:`** — o único heading de versão sem destino. No GitHub ele renderiza como texto literal `[1.3.0]`, enquanto os vizinhos viram link para o diff.
 ```
 
-**Sugestão:** Acrescentar, entre a linha de `[Não lançado]` e a de `[1.2.1]`:  [1.3.0]: https://github.com/melgarafael/DeskcommCRM/compare/v1.2.1...v1.3.0
+**Suggestion:** Add, between the line `[Não lançado]` and `[1.2.1]`: [1.3.0]: https://github.com/melgarafael/DeskcommCRM/compare/v1.2.1...v1.3.0
 
-**Vira teste:** tests/unit/changelog-links.test.ts — todo heading `## [X.Y.Z]` tem uma linha `[X.Y.Z]: https://…` correspondente. Sabotagem que reprova: apagar a definição de `[1.2.1]`.
+**Test becomes:** tests/unit/changelog-links.test.ts — every heading `## [X.Y.Z]` has a corresponding `[X.Y.Z]: https://…` line. Sabotage that fails: delete the definition of `[1.2.1]`.
 
 ### L32 · FRAGIL · gravidade baixa · data-versao
 
-> o instalador grava o **número da versão** (ex.: `1.2.1`)
+> the installer records the **version number** (e.g.: `1.2.1`)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git tag --list | sort -V | tail -3 ; grep -n 'ultima_versao_publicada' hostgator-setup-kit/install.sh
@@ -4349,13 +4349,13 @@ git tag --list | sort -V | tail -3 ; grep -n 'ultima_versao_publicada' hostgator
 Tags: v1.2.0, v1.2.1, v1.3.0. install.sh:1025 resolve a última versão publicada — hoje uma instalação nova gravaria `1.3.0`, não `1.2.1`. O exemplo já era o número anterior no dia em que a 1.3.0 saiu.
 ```
 
-**Sugestão:** Agora o instalador grava o **número da versão publicada mais recente** no seu `.env`, e é essa versão que fica no seu servidor até você decidir atualizar. Para ver qual é a sua: `grep APP_IMAGE .env`.
+**Suggestion:** Now the installer writes the **most recent published version number** to your `.env`, and it is this version that stays on your server until you decide to update. To see what yours is: `grep APP_IMAGE .env`.
 
 ### L44 · FALSA · gravidade alta · sobre-o-codigo
 
-> O WhatsApp (WAHA) e o serviço de limites deixaram de acompanhar automaticamente qualquer versão nova publicada por terceiros. Passam a mudar só quando nós testamos e lançamos.
+> WhatsApp (WAHA) and the limits service no longer automatically track any new versions published by third parties. They only start to change when we test and launch them.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'WAHA_IMAGE' hostgator-setup-kit/*.sh ; grep -nE 'image:|pull_policy' docker-compose.prod.yml ; sed -n '405,440p' docs/runbooks/remediar-worker-congelado.md
@@ -4367,15 +4367,15 @@ grep -n 'WAHA_IMAGE' hostgator-setup-kit/*.sh ; grep -nE 'image:|pull_policy' do
 `WAHA_IMAGE` só aparece em install.sh:1427 (`envq WAHA_IMAGE "${WAHA_IMAGE:-devlikeapro/waha:latest-2026.7.2}"`) e em test-validators.sh. NENHUMA ocorrência em update.sh, agent.sh ou _common.sh — nada reescreve um `.env` legado. O compose pina (`waha:latest-2026.7.2`, srh por digest sha256:5b0bb923…), mas o runbook, medido em 2026-08-14, diz: "o install gravava `WAHA_IMAGE=devlikeapro/waha` (sem tag, isto é `:latest`) por cima: o pin existia e não alcançava ninguém" e "**Ainda não consertado** … no dia em que o devlikeapro publicar, o próximo `update.sh` de qualquer instalação legada troca a versão do WhatsApp sem ninguém pedir".
 ```
 
-**Sugestão:** - O WhatsApp (WAHA) e o serviço de limites passam a nascer numa versão fixa **em instalação nova**. Numa instalação que já existia, a linha `WAHA_IMAGE` do seu `.env` continua como estava e nenhum script a reescreve — o WhatsApp segue acompanhando o que o fornecedor publicar. Para ver em que pé está o seu: `grep WAHA_IMAGE .env`. Sem `:` na linha, é `:latest`, e o procedimento para fixar (com o custo medido: recria o contêiner do WhatsApp) está em `docs/runbooks/remediar-worker-congelado.md`.
+**Suggestion:** - WhatsApp (WAHA) and the limits service are now launched in a fixed version **in a new installation**. In an installation that already existed, the `WAHA_IMAGE` line of your `.env` remains as it was and no script rewrites it — WhatsApp continues following what the supplier publishes. To see where yours stands: `grep WAHA_IMAGE .env`. Without `:` in the line, it is `:latest`, and the procedure to fix (with the measured cost: recreates the WhatsApp container) is at `docs/runbooks/remediar-worker-congelado.md`.
 
-**Vira teste:** tests/shell — o gate de packaging hoje só mede o `.env` de instalação FRESCA (test-validators.sh:1380). Um caso irmão que parte de um `.env` legado com `WAHA_IMAGE=devlikeapro/waha`, roda `update.sh` e afirma o estado da linha depois transforma esta frase em fato verificável em vez de promessa.
+**Test becomes:** tests/shell — the packaging gate today only measures the `.env` of FRESH installation (test-validators.sh:1380). A sister case that starts from a legacy `.env` with `WAHA_IMAGE=devlikeapro/waha`, runs `update.sh` and asserts the state of the line then turns this sentence into a verifiable fact instead of a promise.
 
-### L51 · FALSA · gravidade alta · ativo-obrigatorio
+### L51 · FALSE · high severity · active-required
 
-> A partir desta versão o agente de atualização corrige parte disso sozinho, em até 5 minutos, sem você fazer nada — ele fixa a versão que já está rodando.
+> From this version onwards, the update agent fixes part of this on its own, in up to 5 minutes, without you doing anything — it fixes the version that is already running.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git show v1.3.0:hostgator-setup-kit/agent.sh | grep -n 'completar_pin_ausente\|pin_incompleto' ; grep -n 'completar_pin_ausente' hostgator-setup-kit/_common.sh ; git log --oneline -S 'o agente de atualização corrige parte disso sozinho' -- CHANGELOG.md ; git tag --contains 81b3bd5d ; git diff v1.3.0 HEAD -- CHANGELOG.md
@@ -4387,15 +4387,15 @@ git show v1.3.0:hostgator-setup-kit/agent.sh | grep -n 'completar_pin_ausente\|p
 Em v1.3.0 o agent.sh NÃO tem `completar_pin_ausente` nem `pin_incompleto` (grep vazio). No HEAD: _common.sh:448 `completar_pin_ausente()`. O parágrafo entrou em 81b3bd5d 'feat(kit): o agente completa o pin sozinho', e `git tag --contains 81b3bd5d` devolve VAZIO — o commit não está em release nenhuma. O `git diff v1.3.0 HEAD -- CHANGELOG.md` mostra que a ÚNICA alteração no arquivo desde a tag foi reescrever este bloco de uma seção já publicada.
 ```
 
-**Sugestão:** Mover o parágrafo inteiro para `## [Não lançado] → ### Alterado`, e devolver à seção 1.3.0 o texto que a tag realmente carrega:  **Se o seu servidor foi instalado antes desta versão, rode o `update.sh` DUAS vezes.** Medido em ensaio numa VPS: a primeira execução traz o agente novo, mas deixa a versão dele "solta" — acompanhando o canal em vez de ficar fixa, como o resto do sistema. Isso faria o agente saltar sozinho para a versão seguinte num reinício futuro, enquanto o resto do servidor continuaria onde está. A segunda execução fixa tudo na mesma versão.  E, em Não lançado:  - **O agente de atualização completa a versão que ficou solta sozinho**, em até 5 minutos, sem você fazer nada. O que ele **nunca** faz é mexer numa configuração que você escreveu à mão: se você escolheu acompanhar um canal de propósito, ele respeita e só avisa.
+**Suggestion:** Move the entire paragraph to `## [Não lançado] → ### Alterado`, and return to section 1.3.0 the text that the tag actually carries: **If your server was installed before this version, run `update.sh` TWICE.** Measured in testing on a VPS: the first run brings the new agent, but leaves its version "loose" — following the channel instead of remaining fixed, like the rest of the system. This would cause the agent to jump to the next version on its own on a future restart, while the rest of the server would remain where it is. The second run fixes everything to the same version.  And, in Not released: - **The update agent completes the released version on its own**, within 5 minutes, without you doing anything. What he **never** does is change a setting that you wrote by hand: if you chose to follow a channel on purpose, he respects it and just lets you know.
 
-**Vira teste:** tests/unit/changelog-secao-publicada-e-imutavel.test.ts — para cada tag `vX.Y.Z`, o bloco `## [X.Y.Z]` no CHANGELOG do HEAD deve ser byte-idêntico ao do `git show vX.Y.Z:CHANGELOG.md`. Reprova qualquer reescrita retroativa de seção já publicada.
+**Test becomes:** tests/unit/changelog-secao-publicada-e-imutavel.test.ts — for each tag `vX.Y.Z`, the block `## [X.Y.Z]` in the CHANGELOG of the HEAD must be byte-identical to that of `git show vX.Y.Z:CHANGELOG.md`. Disapproves any retroactive rewrite of an already published section.
 
 ### L69 · FRAGIL · gravidade media · pendencia
 
-> Fora isso, nada exige ação sua. Um `.env` antigo continua funcionando
+> Other than that, nothing requires action from you. An old `.env` still works
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n 'WAHA_IMAGE' hostgator-setup-kit/update.sh hostgator-setup-kit/agent.sh hostgator-setup-kit/_common.sh ; grep -n 'Ainda não consertado' docs/runbooks/remediar-worker-congelado.md
@@ -4407,13 +4407,13 @@ grep -n 'WAHA_IMAGE' hostgator-setup-kit/update.sh hostgator-setup-kit/agent.sh 
 grep em update.sh/agent.sh/_common.sh: nenhuma ocorrência de WAHA_IMAGE. O runbook traz "**Ainda não consertado — mas a razão que escrevi aqui estava errada, e a medição a derrubou.**" e conclui: "Segue não consertado porque a decisão é de quem opera e a janela ainda está aberta". Existe, portanto, um item que o operador legado precisa decidir e que esta frase manda ele parar de procurar.
 ```
 
-**Sugestão:** Fora isso, o `update.sh` faz o resto sozinho: um `.env` antigo continua funcionando, as configurações novas têm valor padrão e o próprio script as acrescenta. **Uma linha ele não toca de propósito:** a do WhatsApp (`WAHA_IMAGE`). Se o seu `.env` a tem sem número de versão, o WhatsApp segue acompanhando o que o fornecedor publicar — o `diagnostico.sh` aponta isso, e o procedimento (com o custo: recria o contêiner do WhatsApp) está no runbook.
+**Suggestion:** Other than that, `update.sh` does the rest on its own: an old `.env` continues to work, the new settings have a default value and the script itself adds them. **One line he doesn't play on purpose:** that of WhatsApp (`WAHA_IMAGE`). If your `.env` has it without a version number, WhatsApp continues to monitor what the supplier publishes — `diagnostico.sh` points this out, and the procedure (with the cost: recreates the WhatsApp container) is in the runbook.
 
-### L239 · FRAGIL · gravidade baixa · ativo-obrigatorio
+### L239 · FRAGILE · low severity · active-obligatory
 
-> Todas fechadas, com uma varredura que reprova a próxima.
+> All closed, with one scan failing the next.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 ls -la tests/invariants/hardening-definer-varredura.test.ts ; grep -ciE 'security definer' supabase/baseline.sql
@@ -4427,9 +4427,9 @@ tests/invariants/hardening-definer-varredura.test.ts existe (8831 bytes) e está
 
 ### L254 · FALSA · gravidade media · sobre-o-codigo
 
-> seu servidor já roda este código (a instalação acompanha a `main`)
+> your server already runs this code (installation comes with `main`)
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '1025,1060p;1310,1340p' hostgator-setup-kit/install.sh
@@ -4441,13 +4441,13 @@ sed -n '1025,1060p;1310,1340p' hostgator-setup-kit/install.sh
 install.sh:1025 `VERSAO_ALVO="$(ultima_versao_publicada "$REPO_URL")"`; 1330-1339 grava `APP_IMAGE`, `WORKER_IMAGE`, `SCHEDULER_IMAGE` na tag resolvida e `*_PULL_POLICY` derivada (`latest|main|stable → always`, versão fixa → `missing`). A instalação NÃO acompanha mais a `main` — foi exatamente o que a 1.3.0 corrigiu (linhas 28-32 do próprio arquivo).
 ```
 
-**Sugestão:** Se você instalou entre 30/07 e 11/08, seu servidor já roda este código — naquela época a instalação nova nascia acompanhando a `main`. (A partir da 1.3.0 não nasce mais: o instalador grava o número da versão.) Esta tag existe para que a atualização pela tela e o `update.sh` voltem a ter um alvo publicado para comparar.
+**Suggestion:** If you installed between 07/30 and 08/11, your server already runs this code — at that time the new installation was created following `main`. (As of 1.3.0, it is no longer available: the installer records the version number.) This tag exists so that the update via the screen and `update.sh` once again have a published target to compare.
 
 ### L288 · FALSA · gravidade media · sobre-o-codigo
 
-> Autenticação via Supabase Auth com MFA TOTP obrigatório para administradores.
+> Authentication via Supabase Auth with MFA TOTP required for administrators.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 sed -n '1,40p' lib/auth/politica-mfa.ts ; git tag --contains e4963c6e
@@ -4459,13 +4459,13 @@ sed -n '1,40p' lib/auth/politica-mfa.ts ; git tag --contains e4963c6e
 lib/auth/politica-mfa.ts (existe no HEAD, 3896 bytes): "A regra era uma linha sem opção: `isPlatformAdmin || role === \"admin\"` … o cadastro passa a ser OPCIONAL e ligado numa tela de Configurações". Duas políticas independentes que somam (`platform_admins.mfa_required`, `organizations.settings.security.mfa_required`), padrão não-exigir. `git tag --contains e4963c6e` (o commit que fez a troca) devolve VAZIO — a mudança não está em nenhuma release nem no CHANGELOG.
 ```
 
-**Sugestão:** Não reescrever a linha da 1.0.0 — ela é registro correto daquela versão. O conserto é a entrada que falta em `## [Não lançado] → ### Alterado`:  - **A verificação em duas etapas do administrador vira escolha, não imposição.** Até aqui toda instalação forçava o dono a cadastrar TOTP logo depois do onboarding — um sétimo passo que o assistente nunca anunciou. Agora o cadastro é ligado por quem administra, em Configurações › Segurança, e o padrão é não exigir. **Quem já tem o segundo fator continua provando-o ao entrar** — desligar a exigição não desliga o fator de quem o ativou por vontade própria.
+**Suggestion:** Do not rewrite the 1.0.0 line — it is the correct record of that version. The fix is the missing entry in `## [Não lançado] → ### Alterado`: - **The administrator's two-step verification becomes a choice, not an imposition.** Until now, every installation forced the owner to register TOTP immediately after onboarding — a seventh step that the assistant never announced. Now registration is turned on by the administrator, in Settings › Security, and the default is not to require it. **Those who already have the second factor continue to prove it when entering** — turning off the requirement does not turn off the factor for those who activated it willingly.
 
 ### L311 · FALSA · gravidade media · contagem
 
-> Cadeia de 7 verificações antes de cada envio, em ordem fixa: descadastro, LGPD, anti-banimento, variação de texto, promessa determinística, promessa semântica e disclosure.
+> Chain of 7 checks before each submission, in a fixed order: unsubscribe, LGPD, anti-ban, text variation, deterministic promise, semantic promise and disclosure.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 node -e "...conta nome: em CONFERENCIAS_DE_SAIDA..." ; npx vitest run tests/unit/seguranca-lista-casa-com-a-cadeia.test.ts ; git show v1.0.0:lib/agent-engine/guardrails/before-send.ts | head -20
@@ -4477,15 +4477,15 @@ node -e "...conta nome: em CONFERENCIAS_DE_SAIDA..." ; npx vitest run tests/unit
 HEAD: 10 conferências, nesta ordem — stop, lgpd, pacing, messaging_window, spinning, promise, semantic_promise, case_promise, internal_vocabulary, disclosure. O teste que prova que a lista casa com a cadeia real passa: `Test Files 1 passed (1) / Tests 8 passed (8)`. Em v1.0.0 o cabeçalho de before-send.ts já descrevia OITO gates — os 7 citados mais "(6.5) case promise", que a frase omitiu. A tela não repete o número: `PainelDeSeguranca.tsx:142` imprime `{CONFERENCIAS_DE_SAIDA.length}`.
 ```
 
-**Sugestão:** - Cadeia de verificações determinísticas antes de cada envio, em ordem fixa e versionada — a primeira que veta interrompe as demais. A lista viva (e o número) está em `lib/ai/guardrails/lista-de-conferencia.ts` e é o que a tela do agente mostra; um teste reprova quando a lista e a cadeia real divergem. Cada avaliação vira registro durável e auditável — inclusive as que barram o envio.
+**Suggestion:** - Chain of deterministic checks before each submission, in a fixed and versioned order — the first one that vetoes interrupts the others. The live list (and number) is at `lib/ai/guardrails/lista-de-conferencia.ts` and is what the agent screen shows; a test fails when the list and the actual string diverge. Each evaluation becomes a durable and auditable record — including those that prevent submission.
 
-**Vira teste:** Não vale um teste novo: `tests/unit/seguranca-lista-casa-com-a-cadeia.test.ts` já guarda a cadeia. O conserto é a prosa parar de repetir o número que o código já publica.
+**It becomes a test:** A new test is not worth it: `tests/unit/seguranca-lista-casa-com-a-cadeia.test.ts` already keeps the chain. The fix is for the prose to stop repeating the number that the code already publishes.
 
 ### L336 · FALSA · gravidade baixa · contagem
 
-> 8 scripts de operação: `install`, `update`, `backup`, `restore`, `reset-password`, `reset-mfa`, `healthcheck` e o assistente de instalação em IA.
+> 8 operation scripts: `install`, `update`, `backup`, `restore`, `reset-password`, `reset-mfa`, `healthcheck` and the AI installation wizard.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-tree -r --name-only v1.0.0 hostgator-setup-kit/ ; git show v1.0.0:hostgator-setup-kit/README.md | sed -n '44,52p' ; ls hostgator-setup-kit/*.sh | wc -l
@@ -4497,15 +4497,15 @@ git ls-tree -r --name-only v1.0.0 hostgator-setup-kit/ ; git show v1.0.0:hostgat
 v1.0.0 tinha 8 arquivos `.sh`, mas um deles é `_common.sh` (biblioteca compartilhada, não operação); o README da tag documenta exatamente **7** scripts. O "assistente de instalação em IA" é `hostgator-setup-kit/CLAUDE.md` — um markdown ("# Você é o assistente de instalação do DeskcommCRM"), não um script. Portanto: 7 scripts + 1 documento, contados como 8 scripts. No HEAD a pasta tem 14 `.sh` (entram agent, comecar, diagnostico, marca-emails, supabase-provision, test-validators).
 ```
 
-**Sugestão:** - 7 scripts de operação — `install`, `update`, `backup`, `restore`, `reset-password`, `reset-mfa` e `healthcheck` — mais `CLAUDE.md`, o roteiro que faz uma IA conduzir a instalação de ponta a ponta para quem não programa.
+**Suggestion:** - 7 operation scripts — `install`, `update`, `backup`, `restore`, `reset-password`, `reset-mfa` and `healthcheck` — plus `CLAUDE.md`, the script that makes an AI conduct the installation from end to end for those who don't program.
 
-**Vira teste:** tests/shell ou tests/unit/kit-readme-casa-com-a-pasta.test.ts — todo `.sh` executável da pasta `hostgator-setup-kit/` que não comece com `_` aparece na tabela do README do kit. Hoje 6 dos 14 estão fora dela, incluindo o `diagnostico.sh` que o próprio CHANGELOG manda o cliente rodar.
+**Becomes a test:** tests/shell or tests/unit/kit-readme-casa-com-a-pasta.test.ts — every `.sh` executable from the `hostgator-setup-kit/` folder that does not begin with `_` appears in the kit's README table. Today 6 of the 14 are out of it, including `diagnostico.sh` that CHANGELOG itself tells the client to run.
 
 ### L337 · FALSA · gravidade alta · sobre-o-codigo
 
-> Imagem publicada em `ghcr.io/melgarafael/deskcommcrm` — a VPS não compila nada.
+> Image published in `ghcr.io/melgarafael/deskcommcrm` — VPS does not compile anything.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git show v1.0.0:docker-compose.prod.yml | grep -nE '^  [a-z0-9_-]+:|image:|build:'
@@ -4517,15 +4517,15 @@ git show v1.0.0:docker-compose.prod.yml | grep -nE '^  [a-z0-9_-]+:|image:|build
 Em v1.0.0: `app` (linha 19) tem `image: ${APP_IMAGE:-ghcr.io/melgarafael/deskcommcrm:latest}`; `worker` (linha 42) tem **`build:`** e NENHUM `image:`; `scheduler` (linha 112) é `alpine:3.20` com `apk add` no `command:`. Ou seja, na própria v1.0.0 a VPS compilava o worker. O mesmo arquivo admite isso na linha 22: "O worker … era compilado dentro do seu servidor no dia da instalação".
 ```
 
-**Sugestão:** - Imagem publicada em `ghcr.io/melgarafael/deskcommcrm` — a VPS não compila **o app**. (O worker ainda era compilado no seu servidor nesta versão; isso só foi corrigido na 1.3.0.)
+**Suggestion:** - Image published in `ghcr.io/melgarafael/deskcommcrm` — VPS does not compile **the app**. (The worker was still compiled on your server in this version; this was only fixed in 1.3.0.)
 
-**Vira teste:** tests/unit/packaging-sem-build-only.test.ts (se ainda não existir com este alcance) — todo serviço de `docker-compose.prod.yml` declara `image:`; serviço com `build:` e sem `image:` reprova. Sabotagem que reprova: remover o `image:` do `worker`.
+**Becomes a test:** tests/unit/packaging-sem-build-only.test.ts (if it does not already exist with this range) — every `docker-compose.prod.yml` service declares `image:`; service with `build:` and without `image:` fails. Sabotage that disapproves: remove the `image:` from the `worker`.
 
-### L341 · FALSA · gravidade media · ativo-obrigatorio
+### L341 · FALSE · medium severity · active-required
 
-> CI com dois portões obrigatórios: `verify` (typecheck, lint, testes unitários) e `invariants`.
+> CI with two mandatory gates: `verify` (typecheck, lint, unit tests) and `invariants`.
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -4537,15 +4537,15 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_st
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** - CI com portões obrigatórios na `main` — na 1.0.0 eram dois, `verify` (typecheck, lint, testes unitários) e `invariants`. A lista em vigor hoje é sempre esta, medida na fonte: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`.
+**Suggestion:** - CI with mandatory gates in `main` — in 1.0.0 there were two, `verify` (typecheck, lint, unit tests) and `invariants`. The list in force today is always this, measured at the source: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`.
 
-**Vira teste:** Não é caso de teste no CHANGELOG (proteção de branch não tem histórico consultável). O padrão certo é o que o CLAUDE.md já usa: publicar o comando, não o resultado.
+**It becomes a test:** It is not a test case in CHANGELOG (branch protection does not have queryable history). The right pattern is what CLAUDE.md already uses: publish the command, not the result.
 
 ### L342 · FRAGIL · gravidade media · contagem
 
-> roda **364 testes de invariante** em 56 arquivos
+> runs **364 invariant tests** on 56 files
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 git ls-tree -r --name-only v1.0.0 tests/invariants/ | grep -c '\.test\.ts$' ; ls tests/invariants/*.test.ts | wc -l ; grep -rhoE '^\s*(it|test)(\.\w+)?\(' tests/invariants/ | wc -l
@@ -4557,13 +4557,13 @@ git ls-tree -r --name-only v1.0.0 tests/invariants/ | grep -c '\.test\.ts$' ; ls
 v1.0.0: 56 arquivos (o número da frase confere na tag). HEAD: 103 arquivos, 682 casos `it(`/`test(` declarados. O número 364 é repassado como VIVO em CLAUDE.md:253 e em docs/growth/lp-plano.md:300 — nos dois lugares ele já está velho por um fator de quase 2.
 ```
 
-**Sugestão:** - O portão `invariants` sobe um Postgres limpo, aplica o `baseline.sql` em modo install e update, e roda a suíte de invariantes — 56 arquivos nesta versão — incluindo o teste de isolamento entre organizações, que prova que um usuário de uma organização não enxerga nenhuma linha de outra. (Para o número de hoje: `ls tests/invariants/*.test.ts | wc -l`.)
+**Suggestion:** - The `invariants` gate raises a clean Postgres, applies `baseline.sql` in install and update mode, and runs the suite of invariants — 56 files in this version — including the isolation test between organizations, which proves that a user from one organization does not see any line from another. (For today's number: `ls tests/invariants/*.test.ts | wc -l`.)
 
 ### L349 · FALSA · gravidade media · ponteiro
 
-> [Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v1.2.1...HEAD
+> [Unreleased]: https://github.com/melgarafael/DeskcommCRM/compare/v1.2.1...HEAD
 
-**Mede com:**
+**Measures with:**
 
 ```bash
 grep -n '^\[' CHANGELOG.md ; git tag --list | sort -V | tail -3
@@ -4575,23 +4575,23 @@ grep -n '^\[' CHANGELOG.md ; git tag --list | sort -V | tail -3
 Definições presentes: Não lançado (v1.2.1...HEAD), 1.2.1, 1.2.0, 1.1.0, 1.0.0. Tags existentes: v1.2.0, v1.2.1, **v1.3.0**. O comparador de "Não lançado" ainda parte da v1.2.1, então o link mostra a 1.3.0 inteira como se fosse trabalho não lançado.
 ```
 
-**Sugestão:** [Não lançado]: https://github.com/melgarafael/DeskcommCRM/compare/v1.3.0...HEAD
+**Suggestion:** [Unreleased]: https://github.com/melgarafael/DeskcommCRM/compare/v1.3.0...HEAD
 
-**Vira teste:** tests/unit/changelog-links.test.ts — a definição de `[Não lançado]` deve comparar contra a MAIOR tag existente (`git tag --sort=-v:refname | head -1`). Sabotagem que reprova: publicar uma tag nova sem atualizar a linha.
+**Test becomes:** tests/unit/changelog-links.test.ts — the definition of `[Não lançado]` must compare against the LARGEST existing tag (`git tag --sort=-v:refname | head -1`). Sabotage that disapproves: publishing a new tag without updating the line.
 
 
 ---
 
 # Vereditos "VERDADEIRA" derrubados no passe adversarial
 
-De 69 reexaminadas, 4 caíram. Duas eram frases escritas na mesma sessão da varredura.
+Of 69 reexamined, 4 fell. Two were sentences written in the same scanning session.
 
 
 ## `docs/runbooks/remediar-worker-congelado.md`:196 → FALSA
 
-> **Desde a 1.3.0, o agente completa parte disso sozinho — em até 5 minutos.** O `agent.sh` (cron do host) … preenche a chave que faltou usando **a versão que o contêiner já está rodando**
+> **Since 1.3.0, the agent completes part of this on its own — in up to 5 minutes.** The `agent.sh` (host cron) … fills in the missing key using **the version the container is already running**
 
-**Por que caiu:** O varredor grepou a ÁRVORE DE TRABALHO (main @ 840917ed) — `_common.sh:464/466` e `cron_line` — para provar uma afirmação que é ESCOPADA POR VERSÃO ("desde a 1.3.0"). O kit que roda na VPS do cliente é o da tag: `update.sh` faz `git checkout "$TARGET_TAG"` (update.sh:119) e só depois o cron chama o `agent.sh` do disco. Na tag v1.3.0 a função `completar_pin_ausente` NÃO EXISTE — nem em `_common.sh`, nem chamada no `agent.sh`. Ela entrou em `81b3bd5d` (2026-08-14), um dia DEPOIS do commit da v1.3.0 (2026-08-13 16:52), e não está em tag nenhuma: v1.3.0 é a mais recente. Ou seja: nenhuma instalação existente hoje tem esse comportamento. Presença de string na main != comportamento na versão publicada. Pior: quem lê este runbook para atender um cliente afetado vai dizer a ele "espere 5 minutos que o pin se completa sozinho" — e nada acontece, para sempre.
+**Why it crashed:** The scanner grepped the WORK TREE (main @ 840917ed) — `_common.sh:464/466` and `cron_line` — to prove a statement that is VERSION SCOPE ("since 1.3.0"). The kit that runs on the client's VPS is the one with the tag: `update.sh` does `git checkout "$TARGET_TAG"` (update.sh:119) and only then does cron call the disk's `agent.sh`. In tag v1.3.0, the function `completar_pin_ausente` DOES NOT EXIST — neither in `_common.sh`, nor a call in `agent.sh`. It was entered at `81b3bd5d` (2026-08-14), one day AFTER the commit of v1.3.0 (2026-08-13 16:52), and is not in any tag: v1.3.0 is the most recent. In other words: no existing installation today has this behavior. Presence of string in main != behavior in the published version. Worse: anyone who reads this runbook to assist an affected customer will tell them "wait 5 minutes and the pin will complete itself" — and nothing happens, forever.
 
 ```bash
 git show v1.3.0:hostgator-setup-kit/_common.sh | grep -c completar_pin_ausente ; git show v1.3.0:hostgator-setup-kit/agent.sh | grep -c completar_pin_ausente ; grep -n completar_pin_ausente hostgator-setup-kit/agent.sh ; git log --oneline -S completar_pin_ausente -- hostgator-setup-kit/_common.sh ; git log -1 --format='%h %ad' --date=short 81b3bd5d ; git merge-base --is-ancestor 81b3bd5d v1.3.0 && echo 'SIM (está na v1.3.0)' || echo 'NAO — posterior a v1.3.0' ; git tag -l 'v*' --sort=-v:refname | head -1 ; git log -1 --format='%ad' --date=iso v1.3.0
@@ -4620,9 +4620,9 @@ $ git log -1 --format='%ad' --date=iso v1.3.0
 
 ## `docs/runbooks/remediar-worker-congelado.md`:22 → FRAGIL
 
-> **Ainda não coberto:** o app não subiu contra um Supabase real (o ensaio usou um Postgres em contêiner como `SUPABASE_DB_URL`) … e a sessão do WhatsApp foi representada por um arquivo marcador no volume, não por um número pareado de verdade.
+> **Not covered yet:** the app didn't upload against a real Supabase (the trial used a containerized Postgres as `SUPABASE_DB_URL`) … and the WhatsApp session was represented by a marker file on the volume, not an actual paired number.
 
-**Por que caiu:** O comando do varredor (`grep -rln 'U6-b|U6-c|remediar-worker-congelado'` no repo) é sonda cega para a categoria que importa: ele procurou um ENSAIO POSTERIOR em outros arquivos e concluiu "nenhum registro". A refutação está 340 linhas abaixo, DENTRO DO MESMO ARQUIVO: o §P4 ("a execução real, na produção do projeto", 2026-08-13) documenta o app rodando contra o Supabase de produção (`/api/v1/health` → `1.3.0, healthy`, com `supabase: ok`) e uma sessão de WhatsApp pareada de verdade (volume com 48.607 arquivos, sessão `noweb` presente, `waha: ok`). O aviso de topo — que é a primeira coisa que qualquer leitor vê — declara não coberto exatamente o que o próprio documento depois mede. O §441 ("O que estes ensaios NÃO cobriram") repete a lista com escopo correto ("ensaios"), o que torna o de cima o único que mente por falta de escopo.
+**Why it crashed:** The scanner command (`grep -rln 'U6-b|U6-c|remediar-worker-congelado'` in the repo) is blind probe for the category that matters: it looked for a LATER TRIAL in other files and concluded "no records". The rebuttal is 340 lines below, WITHIN THE SAME FILE: §P4 ("the actual execution, in production of the project", 2026-08-13) documents the app running against the production Supabase (`/api/v1/health` → `1.3.0, healthy`, with `supabase: ok`) and a real paired WhatsApp session (volume with 48,607 files, session `noweb` present, `waha: ok`). The top disclaimer — which is the first thing any reader sees — declares not covered exactly what the document itself later measures. §441 ("What these essays did NOT cover") repeats the correctly scoped list ("essays"), which makes the one above the only one lying due to lack of scope.
 
 ```bash
 sed -n '361,385p' docs/runbooks/remediar-worker-congelado.md
@@ -4643,9 +4643,9 @@ De fora da VPS: `HTTP 307`, e o health com `supabase: ok`, `redis: ok`, `waha: o
 
 ## `docs/runbooks/deploy.md`:110 → NAO_VERIFICAVEL
 
-> A régua de operação (7 contêineres, ~150 MB por número de WhatsApp, `mem_limit` somando 2560m entre app+worker+waha)
+> The operation ruler (7 containers, ~150 MB per number of WhatsApp, `mem_limit` adding up to 2560m between app+worker+waha)
 
-**Por que caiu:** O comando mediu duas das três parcelas (7 serviços, 768+512+1280 = 2560m) e passou batido pela terceira — o `~150 MB por número de WhatsApp`, que é justamente a que sustenta a recomendação comercial de 4 GB e o limiar de aviso do `install.sh`. Nenhum comando da varredura, e nenhum artefato do repo, mede consumo por sessão WAHA: o número só existe em prosa, em 7 lugares que se citam entre si, e a ocorrência mais antiga é herdada da síntese do curso WAHA (`docs/research/reference-synthesis.md`, "NOWEB … ~150MB"), não de uma medição deste projeto. É número que pega carona: contar de novo os contêineres não calibra a parcela que ninguém mediu.
+**Why it fell:** The command measured two of the three portions (7 services, 768+512+1280 = 2560m) and missed the third — `~150 MB por número de WhatsApp`, which is precisely the one that supports the commercial recommendation of 4 GB and the `install.sh` warning threshold. No scan command, and no repo artifact, measures consumption per session WAHA: the number only exists in prose, in 7 places that cite each other, and the oldest occurrence is inherited from the course summary WAHA (`docs/research/reference-synthesis.md`, "NOWEB … ~150MB"), not from a measurement of this project. It's a number that piggybacks: counting the containers again doesn't calibrate the portion that no one measured.
 
 ```bash
 grep -rn '150 MB\|150MB' --include='*.md' . | grep -v node_modules ; git log --format='%h %ad %s' --date=short -S '150 MB' -- docs/ hostgator-setup-kit/ CHANGELOG.md | tail -3
@@ -4662,9 +4662,9 @@ fb103fad 2026-07-28 fix(vps): a recomendação passa a ser 4 GB, e o kit para de
 
 ## `docs/index.md`:29 → NAO_VERIFICAVEL
 
-> todos os links relativos da tabela de entrada (README, VISION, ARCHITECTURE, AGENTS, CLAUDE, CONTRIBUTING, CHANGELOG, current-state e os 74 demais)
+> all relative links from the input table (README, VISION, ARCHITECTURE, AGENTS, CLAUDE, CONTRIBUTING, CHANGELOG, current-state and the 74 others)
 
-**Por que caiu:** A citação não existe no arquivo. `docs/index.md:29` é uma linha de tabela ("| [`README.md`](../README.md) | O que é, quickstart de 5 min… |") — a frase citada foi sintetizada pelo varredor, então a linha do relatório não é auditável por quem for reconferir: abre o arquivo, não acha a frase, e não sabe se a divergência é do doc ou do relatório. Pior, a aritmética da própria citação não fecha com a própria medição: 8 nomeados + "os 74 demais" = 82 alvos, e o repo tem 75 links relativos com repetição / 74 únicos. O que É verdade (e eu reproduzi) é a propriedade medida — nenhum link relativo quebrado; o que cai é a afirmação como está escrita e ancorada.
+**Why it fell:** The quote does not exist in the file. `docs/index.md:29` is a table line ("| [`README.md`](../README.md) | What is it, 5 min quickstart… |") — the quoted phrase was synthesized by the scanner, so the report line is not auditable by anyone rechecking it: they open the file, can't find the phrase, and don't know if the divergence is from the doc or the report. Worse, the arithmetic of the quote itself does not match the measurement itself: 8 nominees + "the remaining 74" = 82 targets, and the repo has 75 relative links with repetition / 74 unique ones. What IS true (and I reproduced) is the measured property — no broken relative links; What falls is the statement as it is written and anchored.
 
 ```bash
 sed -n '29p' docs/index.md ; python3 -c "import re,os;s=open('docs/index.md').read();ls=[l for l in re.findall(r'\]\(([^)]+)\)',s) if not l.startswith(('http','mailto'))];print('totais:',len(ls),'unicos:',len(set(ls)));print('QUEBRADOS:',[l for l in set(ls) if not os.path.exists(os.path.normpath(os.path.join('docs',l.split('#')[0])))])"
@@ -4681,33 +4681,33 @@ QUEBRADOS: []
 
 ---
 
-# Documentos que a varredura NÃO cobriu
+# Documents that the scan did NOT cover
 
-- ARCHITECTURE.md — visão de arquitetura de 1 página, linkada por README/CLAUDE; densa em contagens e afirmações de gate. Nenhum varredor a leu. É o doc que um dev abre ANTES de codar.
-- docs/threat-model.md — inventário da superfície de ataque; citado como autoridade por CLAUDE.md e ARCHITECTURE.md. O front-matter declara `audited_against: origin/main @ 789dfa6 (2026-07-27)`, mas o corpo fala em presente e 4 itens já foram fechados no código.
-- triagem/TRIAGEM.md — o procedimento de triagem de PR (o próprio workflow que rodou esta varredura). Lista os checks obrigatórios da branch protection. CLAUDE.md avisa que medir contra a régua errada é 'o modo de falha nº 1 do procedimento de triagem'.
-- triagem/references/complemento-do-ci.md — anexo do TRIAGEM.md com 'o que os gates não provam'.
-- docs/deploy-hostgator/README.md — guia de compra + instalação para leigo (P0 de primeira impressão). Nomeia plano de VPS e ensina um passo de MFA que não existe mais.
-- docs/testing/user-journey-map.md — o mapa de jornadas que o DoD 12 manda atualizar; fonte da verdade do QA de produto.
-- tests/invariants/README.md — contrato do harness de invariantes que todo contribuidor lê antes de adicionar um.
-- tests/e2e/README.md e tests/unit/README.md — listas de 'suítes a criar' escritas antes da implementação.
-- lib/waha/README.md, lib/ai/README.md, lib/api/README.md — READMEs de módulo marcados 'Placeholder'.
-- supabase/migrations/MANIFEST.md — o ledger obrigatório do item 11 do Definition of Done.
-- docs/deploy-selfhost/README.md — AUDITADO SEM ACHADO: os 10 paths e as 12 env vars que cita existem; o fluxo bate com update.sh.
-- docs/ATUALIZANDO.md — AUDITADO SEM ACHADO: conferido contra hostgator-setup-kit/update.sh linha a linha; os 6 passos, o backup e os 3 scripts citados conferem.
-- docs/architecture/README.md — AUDITADO SEM ACHADO: a tabela de 10 mapas bate com `ls docs/architecture/*.json` (10).
-- docs/doctrine/sistema-vivo.md — AUDITADO SEM ACHADO: '10 gates before-send' bate com BEFORE_SEND_GATES (10 entradas).
-- docs/white-label.md — AUDITADO SEM ACHADO: /admin/marca, /app/settings/marca, X-Deskcomm-Signature e 'o alarme de orçamento não tem cron' conferem.
-- docs/SETUP.md, docs/runbooks/waha-hostgator.md, docs/runbooks/ai-credentials-rotation.md, VISION.md, docs/business-rules/, docs/doctrine/restricao-de-canal.md, docs/doctrine/separacao-fala-e-operacao.md — varridos por existência de path e por contagem; zero path morto, zero contagem. O runbook de rotação cita `scripts/rotate-ai-cred-aes-key.ts` mas DECLARA que ele não existe — honesto, não é achado.
-- Fora do escopo literal do brief (não são raiz nem docs/) mas não cobertos e com afirmação de estado: .claude/agents/triagem-medidor.md, .claude/skills/sistema-vivo/SKILL.md, hostgator-setup-kit/README.md, hostgator-setup-kit/CLAUDE.md, plan/progress.md, tasks/todo.md.
-- NÃO SÃO ACHADO, e é deliberado: docs/specs/* e docs/stories/epics/* citam 324 paths inexistentes (medido). São planos — afirmam futuro, não estado. Excluí-los foi decisão minha, não omissão.
+- ARCHITECTURE.md — 1-page architectural view, linked by README/CLAUDE; dense in counts and gate assertions. No sweeper read it. It's the doc that a dev opens BEFORE coding.
+- docs/threat-model.md — attack surface inventory; cited as authority by CLAUDE.md and ARCHITECTURE.md. The front-matter declares `audited_against: origin/main @ 789dfa6 (2026-07-27)`, but the body says present and 4 items have already been closed in the code.
+- triagem/TRIAGEM.md — the PR screening procedure (the very workflow that ran this scan). Lists mandatory branch protection checks. CLAUDE.md warns that measuring against the wrong ruler is 'screening procedure failure mode #1'.
+- triagem/references/complemento-do-ci.md — TRIAGEM.md attachment with 'what the gates don't prove'.
+- docs/deploy-hostgator/README.md — purchasing + installation guide for the layman (P0 first impression). Name a VPS plan and teach an MFA step that no longer exists.
+- docs/testing/user-journey-map.md — the journey map that DoD 12 orders to update; product QA source of truth.
+- tests/invariants/README.md — invariant harness contract that every contributor reads before adding one.
+- tests/e2e/README.md and tests/unit/README.md — lists of 'suites to create' written before implementation.
+- lib/waha/README.md, lib/ai/README.md, lib/api/README.md — READMEs of module marked 'Placeholder'.
+- supabase/migrations/MANIFEST.md — the mandatory ledger of item 11 of the Definition of Done.
+- docs/deploy-selfhost/README.md — AUDITED WITHOUT FINDING: the 10 paths and 12 env vars that you mention exist; the flow matches update.sh.
+- docs/ATUALIZANDO.md — AUDITED WITHOUT FINDING: checked against hostgator-setup-kit/update.sh line by line; the 6 steps, the backup and the 3 scripts mentioned check out.
+- docs/architecture/README.md — AUDITED WITHOUT FINDING: the table of 10 maps matches `ls docs/architecture/*.json` (10).
+- docs/doctrine/sistema-vivo.md — AUDITED WITH NO FINDINGS: '10 gates before-send' matches BEFORE_SEND_GATES (10 entries).
+- docs/white-label.md — AUDITED WITHOUT FINDING: /admin/marca, /app/settings/marca, X-Deskcomm-Signature and 'the budget alarm does not have a cron' match.
+- docs/SETUP.md, docs/runbooks/waha-hostgator.md, docs/runbooks/ai-credentials-rotation.md, VISION.md, docs/business-rules/, docs/doctrine/restricao-de-canal.md, docs/doctrine/separacao-fala-e-operacao.md — scanned by path existence and by count; zero dead path, zero count. The rotation runbook cites `scripts/rotate-ai-cred-aes-key.ts` but STATES that it doesn't exist — honestly, it's not found.
+- Outside the literal scope of the brief (not root or docs/) but not covered and state asserted: .claude/agents/triagem-medidor.md, .claude/skills/sistema-vivo/SKILL.md, hostgator-setup-kit/README.md, hostgator-setup-kit/CLAUDE.md, plan/progress.md, tasks/todo.md.
+- ARE NOT FOUND, and it is deliberate: docs/specs/* and docs/stories/epics/* cite 324 non-existent paths (measured). They are plans — they state the future, not the state. Deleting them was my decision, not omission.
 
-# Achados nesses documentos (19)
+# Findings in these documents (19)
 
 
 ## `triagem/TRIAGEM.md`:101 · FALSA · gravidade alta
 
-> Obrigatórios no merge: `verify`, `build-and-size`, `invariants`.
+> Required in merge: `verify`, `build-and-size`, `invariants`.
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '{contexts:.required_status_checks.contexts, strict:.required_status_checks.strict, reviews:.required_pull_request_reviews}'
@@ -4717,12 +4717,12 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '{contexts:.r
 {"contexts":["verify","build-and-size","invariants","e2e","imagens-ok"],"reviews":null,"strict":false}
 ```
 
-**Sugestão:** São CINCO: verify, build-and-size, invariants, e2e, imagens-ok. As outras duas afirmações da mesma seção (`strict=false` na linha 89, sem review humano obrigatório na linha 15) foram medidas e CONFEREM — só a lista está velha. É o pior lugar possível para esse erro: CLAUDE.md registra que medir contra a régua errada é 'o modo de falha nº 1 do procedimento de triagem', e este é o arquivo que define o procedimento. Um triador que leia esta linha declara 'passou os obrigatórios' tendo rodado 3 de 5 — e os dois que faltam (`e2e`, `imagens-ok`) são justamente os que cobrem o artefato que o self-hoster instala.
+**Suggestion:** There are FIVE: verify, build-and-size, invariants, e2e, images-ok. The other two statements in the same section (`strict=false` on line 89, without mandatory human review on line 15) were measured and CHECKED — only the list is old. This is the worst possible place for this error: CLAUDE.md records that measuring against the wrong ruler is 'screening procedure failure mode #1', and this is the file that defines the procedure. A screener that reads this line declares 'passed the mandatory' having run 3 out of 5 — and the two that are missing (`e2e`, `imagens-ok`) are precisely the ones that cover the artifact that the self-hoster installs.
 
 
 ## `docs/deploy-hostgator/README.md`:177 · FALSA · gravidade alta
 
-> 3. **Segurança em 2 etapas (MFA):** no primeiro login o CRM pede pra configurar um código de 6 dígitos. Tenha o app **Google Authenticator** ou **Authy** no celular, escaneie o QR e digite o código. (Isso protege a conta de admin.)
+> 3. **2-step security (MFA):** on the first login, the CRM asks you to configure a 6-digit code. Have the **Google Authenticator** or **Authy** app on your cell phone, scan the QR and enter the code. (This protects the admin account.)
 
 ```bash
 grep -n 'mfa_required' scripts/bootstrap-owner.ts; grep -rn 'exigeCadastroDeMfa' --include='*.ts' app lib | grep -v test
@@ -4735,12 +4735,12 @@ lib/auth/politica-mfa.ts:67:export function exigeCadastroDeMfa(p) -> if (p.isPla
 app/actions/auth/politicaDeMfa.ts:120 e lib/auth/server.ts:205  (os dois call sites reais)
 ```
 
-**Sugestão:** O install.sh chama bootstrap-owner.ts, que grava `mfa_required: false` explícito, e o gate agora LÊ essa coluna. O dono de uma instalação nova NÃO recebe o bloqueador. Este é o guia P0 de primeira impressão: o comprador leigo é instruído a baixar um autenticador e esperar um QR que nunca aparece — e quando não aparece, ele conclui que a instalação falhou. Reescrever como passo opcional apontando para Configurações › Segurança.
+**Suggestion:** install.sh calls bootstrap-owner.ts, which writes explicit `mfa_required: false`, and the gate now READS this column. The owner of a new installation does NOT receive the blocker. This is the P0 first impression guide: the lay buyer is instructed to download an authenticator and wait for a QR that never appears — and when it doesn't appear, he concludes that the installation failed. Rewrite as an optional step by pointing to Settings › Security.
 
 
 ## `ARCHITECTURE.md`:11 · FALSA · gravidade alta
 
-> - **Auth (Supabase Auth + `@supabase/ssr`)**: cookie SameSite=Strict, MFA TOTP forçado pra admin/super-admin. Sempre `getUser()` no server.
+> - **Auth (Supabase Auth + `@supabase/ssr`)**: cookie SameSite=Strict, MFA TOTP forced to admin/super-admin. Always `getUser()` on the server.
 
 ```bash
 sed -n '60,72p' lib/auth/politica-mfa.ts
@@ -4755,12 +4755,12 @@ export function exigeCadastroDeMfa(p: PoliticaDeMfa): boolean {
 // empresaExigeMfa(): "AUSENTE e `false`, E ISSO E A DECISAO" — toda org existente chega sem a chave
 ```
 
-**Sugestão:** CLAUDE.md já carrega a doutrina nova ('MFA TOTP é opcional e ligado por quem administra'); ARCHITECTURE.md, que é a porta de entrada linkada pelo README, ficou na regra antiga `isPlatformAdmin || role === "admin"`. Trocar por: duas políticas independentes que SOMAM (platform_admins.mfa_required e organizations.settings.security.mfa_required), padrão de ambas NÃO exigir, e registrar a distinção cadastrar≠provar (mfaEmDivida() não consulta a política).
+**Suggestion:** CLAUDE.md already loads the new doctrine ('MFA TOTP is optional and switched on by whoever administers'); ARCHITECTURE.md, which is the gateway linked by the README, remained in the old rule `isPlatformAdmin || role === "admin"`. Swap for: two independent policies that SUM (platform_admins.mfa_required and organizations.settings.security.mfa_required), default of both DO NOT require, and register the distinction register≠prove (mfaEmDivida() does not consult the policy).
 
 
 ## `docs/threat-model.md`:56 · FALSA · gravidade alta
 
-> `checkRateLimit` existe (`lib/ai/dispatcher/rate-limit.ts`) e é chamado em **2** pontos do código: `/api/v1/webhooks/in/:token` e o dispatcher de IA. Nada mais. / Não há **nenhum** limite de tentativa em: **`/login`** … **`/signup`** … **`/team/accept-invite/:token`**
+> `checkRateLimit` exists (`lib/ai/dispatcher/rate-limit.ts`) and is called at **2** points in the code: `/api/v1/webhooks/in/:token` and the AI dispatcher. Nothing more. / There is **no** attempt limit on: **`/login`** … **`/signup`** … **`/team/accept-invite/:token`**
 
 ```bash
 grep -rn 'auth/rate-limit' --include='*.ts' --include='*.tsx' app lib | grep -v '\.test\.'; grep -rn 'checkRateLimit(' --include='*.ts' app lib | grep -v '\.test\.'
@@ -4779,12 +4779,12 @@ lib/auth/rate-limit.ts:165 (login_fail por conta)
 lib/ai/dispatcher/index.ts:298
 ```
 
-**Sugestão:** T1 é o único risco vermelho do documento, e a 'Conclusão honesta' inteira se apoia nele ('O que falta é estreito e específico: limite de tentativa na frente dos guards'). lib/auth/rate-limit.ts foi escrito para fechar exatamente isto — o cabeçalho dele cita a issue #64 e nomeia login, signup, recuperação e aceite de convite. RESSALVA HONESTA: sobrevive a sub-afirmação 'não existe lockout por conta' — rodei a MESMA sonda do doc (grep -rn 'lockout|failed_attempts' app lib supabase workers) e ela devolve ZERO. Mas rate-limit.ts:165 conta falha de login POR CONTA (chave auth:login_fail:id:<hash>), então a sonda do doc é cega para o mecanismo que existe. Rebaixar T1 e reescrever a conclusão.
+**Hint:** T1 is the only red line in the document, and the entire 'Honest Conclusion' relies on it ('What's missing is narrow and specific: attempt limit in front of guards'). lib/auth/rate-limit.ts was written to do exactly this — its header cites issue #64 and names login, signup, recovery and invitation acceptance. HONEST DISCLAIMER: the sub-statement 'there is no lockout per account' survives — I ran the SAME probe from the doc (grep -rn 'lockout|failed_attempts' app lib supabase workers) and it returns ZERO. But rate-limit.ts:165 account login fails BY ACCOUNT (auth key:login_fail:id:<hash>), so the doc's probe is blind to the mechanism that exists. Demote T1 and rewrite the conclusion.
 
 
 ## `docs/threat-model.md`:139 · FALSA · gravidade media
 
-> ### T5 — Secrets ausentes do `.env.example` 🟠 CONFIRMADO — `IMPERSONATE_COOKIE_SECRET`, `INTERNAL_CRON_SECRET`, `LGPD_SIGNING_KEY` estão em `lib/env.ts` e **não** no template. O operador não sabe que precisa gerá-los.
+> ### T5 — Secrets missing from `.env.example` 🟠 CONFIRMED — `IMPERSONATE_COOKIE_SECRET`, `INTERNAL_CRON_SECRET`, `LGPD_SIGNING_KEY` are in `lib/env.ts` and **not** in the template. The operator does not know that he needs to generate them.
 
 ```bash
 grep -n 'IMPERSONATE_COOKIE_SECRET\|INTERNAL_CRON_SECRET\|LGPD_SIGNING_KEY' .env.example .env.hostgator.example
@@ -4799,12 +4799,12 @@ grep -n 'IMPERSONATE_COOKIE_SECRET\|INTERNAL_CRON_SECRET\|LGPD_SIGNING_KEY' .env
 .env.hostgator.example:134:LGPD_SIGNING_KEY=                        # openssl rand -hex 32
 ```
 
-**Sugestão:** Os TRÊS estão nos DOIS templates, e o de produção ainda traz o comando de geração ao lado. T5 está fechado; sai do corpo e da tabela de prioridade (linha 195). Deixar risco resolvido marcado 🟠 CONFIRMADO gasta atenção no lugar errado e faz duvidar dos itens que ainda valem — T4 continua VERDADEIRO e merece a atenção que T5 rouba (medido: lib/auth/invite-token.ts:16 ainda tem o literal "dev-fallback", e INVITE_TOKEN_SECRET dá 0 ocorrências em lib/env.ts, .env.example E .env.hostgator.example).
+**Suggestion:** THE THREE are in BOTH templates, and the production one still has the generation command next to it. T5 is closed; leaves the body and the priority table (line 195). Leaving resolved risk marked 🟠 CONFIRMED wastes attention in the wrong place and makes people doubt the items that are still valid — T4 remains TRUE and deserves the attention that T5 steals (measured: lib/auth/invite-token.ts:16 still has the literal "dev-fallback", and INVITE_TOKEN_SECRET gives 0 occurrences in lib/env.ts, .env.example AND .env.hostgator.example).
 
 
 ## `docs/threat-model.md`:153 · FALSA · gravidade media
 
-> **Ressalva:** esse E2E **não roda no CI** — e é a única prova automatizada do guard. … | T6 | Guard de SSRF existe; o E2E que o prova não roda no CI | 🟢 |
+> **Caveat:** this E2E **does not run on CI** — and is the only automated proof of the guard. … | T6 | SSRF Guard exists; the E2E that proves it does not run on the CI | 🟢 |
 
 ```bash
 grep -n 'vps-webhook-outbound-ssrf' .github/workflows/e2e.yml; gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
@@ -4815,12 +4815,12 @@ grep -n 'vps-webhook-outbound-ssrf' .github/workflows/e2e.yml; gh api repos/melg
 verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-**Sugestão:** A spec está na lista de EXECUÇÃO do e2e.yml (não na FORA_DO_CI, que contém exatamente um item: vps-fresh-onboarding.spec.ts), e o job `e2e` é check obrigatório. A ressalva inteira caiu — e hoje ela desencoraja confiar na única defesa que o próprio documento chama de 'a defesa mais bem feita do repo'. Repete na tabela de prioridade, linha 197.
+**Suggestion:** The spec is in the EXECUTION list of e2e.yml (not in FORA_DO_CI, which contains exactly one item: vps-fresh-onboarding.spec.ts), and the job `e2e` is a mandatory check. The entire caveat fell away — and today it discourages trust in the only defense that the document itself calls 'the best defense of the repo'. Repeat in priority table, line 197.
 
 
 ## `docs/threat-model.md`:91 · FALSA · gravidade media
 
-> `createAdminClient` (service role, **bypassa RLS**) é importado em **89 dos 169** route handlers de `app/api/**` (dos quais 166 estão sob `/api/v1/`). … os **56 arquivos de invariante em `tests/invariants/` rodam no CI**
+> `createAdminClient` (service role, **bypass RLS**) is imported into **89 of the 169** route handlers of `app/api/**` (of which 166 are under `/api/v1/`). … the **56 invariant files in `tests/invariants/` run on CI**
 
 ```bash
 find app/api -name route.ts | wc -l; grep -rl 'createAdminClient' app/api --include=route.ts | wc -l; find app/api/v1 -name route.ts | wc -l; ls tests/invariants/*.test.ts | wc -l
@@ -4833,7 +4833,7 @@ find app/api -name route.ts | wc -l; grep -rl 'createAdminClient' app/api --incl
 103   (arquivos *.test.ts em tests/invariants/)
 ```
 
-**Sugestão:** Os quatro números envelheceram na mesma direção, então a LEITURA não muda de sinal — mas a magnitude sim: 30 handlers novos com service role entraram desde a auditoria, num documento que diz que a mitigação é 'revisão humana', sem lint rule. O '56 arquivos de invariante' reaparece na linha 202, dentro da 'Conclusão honesta' — é o número que sustenta o rebaixamento de T3 de 🔴 para 🟠. Recontar e recarimbar o `audited_against` do front-matter (hoje 789dfa6, 2026-07-27).
+**Suggestion:** The four numbers aged in the same direction, so the READING does not change sign — but the magnitude does: 30 new handlers with service roles have joined since the audit, in a document that says that the mitigation is 'human review', without a lint rule. The '56 invariant files' reappears on line 202, within the 'Honest Conclusion' — it is the number that supports the downgrading of T3 from 🔴 to 🟠. Recount and re-stamp the front-matter `audited_against` (today 789dfa6, 2026-07-27).
 
 
 ## `docs/threat-model.md`:40 · FALSA · gravidade media
@@ -4849,12 +4849,12 @@ find app/api/v1/cron -mindepth 1 -maxdepth 1 -type d | wc -l; grep -oE 'api/v1/c
 16   (crons agendados em docker/scheduler/entrypoint.sh)
 ```
 
-**Sugestão:** São 16, não 9 — e as duas medições independentes (disco e agendador) concordam, o que de quebra confirma que tests/unit/cron-routes-scheduled.test.ts está fazendo o trabalho dele. A contagem errada aparece duas vezes (tabela §1 e bullet de T1). O MESMO erro está em ARCHITECTURE.md:65 ('drenados pelos **10** endpoints em `app/api/v1/cron/`') — duas fontes, dois números, nenhum certo. Quem consertar um precisa grepar o outro.
+**Suggestion:** It's 16, not 9 — and the two independent measurements (disk and scheduler) agree, which in addition confirms that tests/unit/cron-routes-scheduled.test.ts is doing its job. The wrong count appears twice (table §1 and bullet from T1). The SAME error is at ARCHITECTURE.md:65 ('drained by the **10** endpoints at `app/api/v1/cron/`') — two sources, two numbers, none right. Whoever fixes one needs to repair the other.
 
 
 ## `ARCHITECTURE.md`:37 · FALSA · gravidade media
 
-> **Rota autenticada de tenant** (`/api/v1/*`, 166 handlers):
+> **Tenant authenticated route** (`/api/v1/*`, 166 handlers):
 
 ```bash
 find app/api/v1 -name route.ts | wc -l; find app/api/v1 -name route.ts -not -path 'app/api/v1/cron/*' | wc -l; find app/api/v1 -name route.ts -not -path 'app/api/v1/cron/*' -not -path 'app/api/v1/webhooks/*' | wc -l; git log -1 --format='%h %ad %s' --date=short -S'166 handlers' -- ARCHITECTURE.md
@@ -4867,12 +4867,12 @@ find app/api/v1 -name route.ts | wc -l; find app/api/v1 -name route.ts -not -pat
 9152ab27 2026-07-30 docs(auditoria): remede os numeros e declara a regua de cada um
 ```
 
-**Sugestão:** Medi com três réguas porque o doc não declara a dele; até a mais generosa (176) fica 10 acima de 166. O número foi escrito em 2026-07-30 pelo commit 9152ab27, cujo título é literalmente 'remede os numeros e declara a regua de cada um' — ou seja, uma recontagem deliberada apodreceu em duas semanas. O conserto que dura é declarar a régua NO texto e citar o comando, como CLAUDE.md já faz para as specs e2e.
+**Suggestion:** I measured with three rulers because the doc does not declare his; even the most generous (176) is 10 above 166. The number was written on 2026-07-30 by commit 9152ab27, whose title is literally 'remedies the numbers and declares the rule of each one' — in other words, a deliberate recount rotted in two weeks. The last fix is to declare the ruler IN the text and quote the command, as CLAUDE.md already does for the e2e specs.
 
 
 ## `ARCHITECTURE.md`:16 · FALSA · gravidade media
 
-> ⚠️ Aplicado hoje em apenas 2 pontos (webhook de captação e dispatcher de IA) — o surface público de auth está sem.
+> ⚠️ Applied today in just 2 points (capture webhook and AI dispatcher) — the public auth surface is missing.
 
 ```bash
 grep -rn 'auth/rate-limit' --include='*.ts' --include='*.tsx' app | grep -v '\.test\.'
@@ -4885,12 +4885,12 @@ app/actions/auth/signInWithPassword.ts:16
 app/team/accept-invite/[token]/page.tsx:14
 ```
 
-**Sugestão:** Mesma família do T1 do threat-model, propagada para o doc irmão. 'O surface público de auth está sem' é exatamente o que lib/auth/rate-limit.ts fechou, nos quatro pontos. É o caso 'onde mais eu fiz isto': quem consertar o threat-model precisa grepar 'rate limit' nos demais .md, senão a frase errada sobrevive aqui.
+**Suggestion:** Same family as threat-model T1, propagated to the sister doc. 'The public auth surface is missing' is exactly what lib/auth/rate-limit.ts closed, in all four points. It's the 'where else did I do this' case: whoever fixes the threat-model needs to add 'rate limit' to the other .md files, otherwise the wrong sentence survives here.
 
 
 ## `docs/testing/user-journey-map.md`:28 · FALSA · gravidade media
 
-> Gate: `organizations.onboarded_at`. MFA obrigatório pra admin logo após o wizard.
+> Gate: `organizations.onboarded_at`. Mandatory MFA for admin right after the wizard.
 
 ```bash
 sed -n '65p;73p' docs/testing/user-journey-map.md | cut -c1-200
@@ -4901,12 +4901,12 @@ linha 65: | J1.33 | A verificacao em duas etapas deixa de ser imposta | ... ambo
 linha 73: > **Achado ABERTO (nao e regressao, e primeira impressao):** ... O MFA obrigatorio para `admin` e decisao de produto e esta correto; o que esta errado e ele aparecer como surpresa ...
 ```
 
-**Sugestão:** O documento se contradiz internamente em três lugares: a linha 28 (cabeçalho da jornada J1) e a linha 73 ('Achado ABERTO … o MFA obrigatório para admin é decisão de produto e está correto') afirmam o oposto do que a linha 65 (J1.33, marcada PASS) documenta ter mudado. Quem lê o mapa de cima para baixo — que é como se lê um mapa de jornadas — encontra a versão velha primeiro e para ali. O 'Achado ABERTO' da linha 73 foi fechado pelo próprio J1.33 e precisa virar 'resolvido em', não seguir aberto.
+**Suggestion:** The document internally contradicts itself in three places: line 28 (journey header J1) and line 73 ('Open finding...mandatory MFA for admin is product decision and correct') state the opposite of what line 65 (J1.33, marked PASS) documents to have changed. Whoever reads the map from top to bottom — which is how you read a journey map — finds the old version first and stops there. The 'OPEN FIND' on line 73 was closed by J1.33 itself and needs to become 'resolved in', not remain open.
 
 
 ## `docs/testing/user-journey-map.md`:17 · FALSA · gravidade media
 
-> - Evidência: screenshot/trace em `.superpowers/evidence/vps-qa/`.
+> - Evidence: screenshot/trace at `.superpowers/evidence/vps-qa/`.
 
 ```bash
 grep -n 'superpowers' .gitignore; git ls-files .superpowers | wc -l; ls -d .superpowers/evidence/vps-qa
@@ -4919,12 +4919,12 @@ grep -n 'superpowers' .gitignore; git ls-files .superpowers | wc -l; ls -d .supe
 ls: .superpowers/evidence/vps-qa: No such file or directory
 ```
 
-**Sugestão:** O doc aponta a evidência de TODAS as jornadas para um diretório que o .gitignore exclui duas vezes, que tem zero arquivos rastreados e que não existe nem no disco desta árvore. Ponteiro morto se lê como prova: quem audita conclui 'a evidência existe, só não abri'. Mesmo problema nas linhas 198 e 214. A evidência versionada do projeto mora em `evidence/` (239 PNGs rastreados) — é para lá que as três linhas devem apontar.
+**Suggestion:** The doc points the evidence of ALL journeys to a directory that .gitignore excludes twice, which has zero files tracked and which does not even exist on the disk of this tree. Dead pointer is read as evidence: whoever audits concludes 'the evidence exists, I just didn't open it'. Same problem on lines 198 and 214. The project's versioned evidence lives at `evidence/` (239 PNGs tracked) — that's where the three lines should point.
 
 
 ## `triagem/references/complemento-do-ci.md`:178 · FALSA · gravidade alta
 
-> **Falta um passo do mantenedor:** incluir `build-and-push` na branch protection. Enquanto não estiver lá, o check informa mas não barra.
+> **One step left for the maintainer:** include `build-and-push` in the protection branch. While it is not there, the check informs but does not stop it.
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'; sed -n '155,178p' .github/workflows/publish-image.yml
@@ -4941,12 +4941,12 @@ verify, build-and-size, invariants, e2e, imagens-ok
         run: [ "${{ needs.build-and-push.result }}" = "success" ]
 ```
 
-**Sugestão:** A pendência foi resolvida por outro caminho: em vez de exigir `build-and-push` direto, criou-se o job de fachada `imagens-ok`, que depende dele, falha junto, e É check obrigatório. O nome literal 'build-and-push' de fato não está na protection — então quem confere pelo NOME conclui que a pendência continua. Mas a CONSEQUÊNCIA afirmada ('informa mas não barra') é falsa, e é a consequência que decide se um triador deixa passar um PR que quebra a imagem. Na mesma página, linha 171 diz 'os quatro obrigatórios' — são cinco.
+**Suggestion:** The issue was resolved in another way: instead of requiring `build-and-push` directly, the facade job `imagens-ok` was created, which depends on it, fails together, and is a mandatory check. The literal name 'build-and-push' is in fact not in the protection — so anyone who checks the NAME concludes that the pending issue continues. But the stated CONSEQUENCE ('informs but does not prevent') is false, and it is the consequence that decides whether a screener passes a PR that breaks the image. On the same page, line 171 says 'the obligatory four' — there are five.
 
 
 ## `docs/deploy-hostgator/README.md`:49 · FRAGIL · gravidade media
 
-> **Plano recomendado: VPS NVMe 4** (2 vCPU / 4 GB / 100 GB NVMe) — é exatamente o mínimo que o runbook de produção declara. A stack sobe num NVMe 2, mas opera no limite.
+> **Recommended plan: VPS NVMe 4** (2 vCPU / 4 GB / 100 GB NVMe) — this is exactly the minimum that the production runbook states. The stack goes up by NVMe 2, but operates at the limit.
 
 ```bash
 grep -rniE 'turing|cartesius|nvme 4|nvme 2' --include='*.md' --include='*.sh' . | grep -v node_modules; grep -niE 'vcpu|RAM|GB|mínimo|swap' docs/runbooks/deploy.md
@@ -4966,12 +4966,12 @@ docs/deploy-hostgator/README.md:49 -> "VPS NVMe 4"   <-- unica ocorrencia no rep
 docs/runbook
 ```
 
-**Sugestão:** 'VPS NVMe 4' aparece UMA vez no repo inteiro; o artefato executável (comecar.sh:125 — o script que este mesmo guia manda o comprador rodar) e outros 9 documentos nomeiam 'VPS Turing'. O comprador leigo é mandado a uma caixinha com nome que o resto do produto não conhece, e o script que ele roda em seguida lhe diz outro nome. FRAGIL e não FALSA porque não consigo decidir qual está certo sem o catálogo atual da HostGator — mas os dois não podem estar certos, e a régua natural é o script. A segunda metade da frase também não se sustenta: docs/runbooks/deploy.md:108 declara '>= 4 GB de RAM ou swap' e diz explicitamente que é requisito do CAMINHO DE EXCEÇÃO (build na VPS), 'não da operação'.
+**Hint:** 'VPS NVMe 4' appears ONCE in the entire repo; the executable artifact (comecar.sh:125 — the script that this same guide tells the buyer to run) and 9 other documents name 'VPS Turing'. The lay buyer is sent to a little box with a name that the rest of the product does not know, and the script that he runs then tells him another name. FRAGILE and not FALSE because I can't decide which is right without HostGator's current catalog — but they can't both be right, and the natural ruler is the script. The second half of the sentence also does not hold up: docs/runbooks/deploy.md:108 declares '>= 4 GB of RAM or swap' and explicitly says that it is a requirement of the EXCEPTION PATH (build on the VPS), 'not of the operation'.
 
 
 ## `tests/invariants/README.md`:35 · FALSA · gravidade media
 
-> ## O que a suíte prova hoje\n\n- `rls-isolation.test.ts` — cria 2 orgs + 1 usuário em cada e prova que o usuário da org A lê **0 rows** da org B …
+> ## What the suite proves today\n\n- `rls-isolation.test.ts` — creates 2 orgs + 1 user in each and proves that the user from org A reads **0 rows** from org B …
 
 ```bash
 ls tests/invariants/*.test.ts | wc -l
@@ -4981,12 +4981,12 @@ ls tests/invariants/*.test.ts | wc -l
 103
 ```
 
-**Sugestão:** O cabeçalho promete o inventário do que a suíte prova e lista 1 de 103 arquivos. É o README que todo contribuidor abre antes de escrever invariante novo — a seção seguinte é literalmente 'Regras pra adicionar invariante novo' — então ele decide o escopo do test:db com base numa foto de quando a suíte tinha um arquivo. Trocar a lista fixa por 'rode `ls tests/invariants/*.test.ts`' mais os 3-4 invariantes estruturais que merecem destaque; listar 103 à mão só recria o problema daqui a um mês.
+**Hint:** The header promises an inventory of what the suite proves and lists 1 of 103 files. It's the README that every contributor opens before writing a new invariant — the next section is literally 'Rules for adding a new invariant' — then he decides the scope of test:db based on a snapshot of when the suite had a file. Swap the fixed list for 'rode `ls tests/invariants/*.test.ts`' plus the 3-4 structural invariants that deserve to be highlighted; listing 103 by hand only recreates the problem a month from now.
 
 
-## `tests/e2e/README.md`:5 · FALSA · gravidade media
+## `tests/e2e/README.md`:5 · FALSE · medium severity
 
-> ## Suítes a criar\n\n- `auth.spec.ts` — login com MFA, refresh, logout\n- `tenant-isolation.spec.ts` — **GATE OBRIGATÓRIO**: cria 2 tenants e valida que A não vê dados de B em nenhum endpoint\n- `lgpd.spec.ts` … `whatsapp-inbox.spec.ts` … `kanban.spec.ts` … `super-admin.spec.ts`
+> ## Suites to create\n\n- `auth.spec.ts` — login with MFA, refresh, logout\n- `tenant-isolation.spec.ts` — **MANDATORY GATE**: creates 2 tenants and validates that A does not see data from B on any endpoint\n- `lgpd.spec.ts` … `whatsapp-inbox.spec.ts` … `kanban.spec.ts` … `super-admin.spec.ts`
 
 ```bash
 ls tests/e2e/*.spec.ts | wc -l; for p in auth tenant-isolation lgpd whatsapp-inbox kanban super-admin; do printf '%-22s ' $p; [ -e tests/e2e/$p.spec.ts ] && echo OK || echo AUSENTE; done
@@ -5002,12 +5002,12 @@ kanban                 AUSENTE
 super-admin            AUSENTE
 ```
 
-**Sugestão:** 48 specs existem; 5 das 6 'a criar' nunca foram criadas com esses nomes (a cobertura veio com outros). O pior item é `tenant-isolation.spec.ts`, marcado **GATE OBRIGATÓRIO** — um contribuidor lê isso e conclui que existe um gate e2e de isolamento que não existe: o isolamento é provado por tests/invariants/, no job `invariants`, não por Playwright. O doc também manda `npm run test:e2e` num repo padronizado em pnpm. tests/unit/README.md tem o mesmo defeito: medi os 7 arquivos de 'Foco' que ele lista e os 7 estão ausentes.
+**Suggestion:** 48 specs exist; 5 of the 6 'to be created' were never created with these names (the coverage came with others). The worst item is `tenant-isolation.spec.ts`, marked **GATE REQUIRED** — a contributor reads this and concludes that there is an e2e isolation gate that doesn't exist: isolation is proven by tests/invariants/, in job `invariants`, not by Playwright. The doc also sends `npm run test:e2e` in a standardized pnpm repo. tests/unit/README.md has the same defect: I measured the 7 'Focus' files it lists and all 7 are missing.
 
 
 ## `lib/waha/README.md`:3 · FALSA · gravidade baixa
 
-> > Placeholder. Cliente real virá da Spec 03 — WhatsApp via WAHA Plus.
+> > Placeholder. Real customer will come from Spec 03 — WhatsApp via WAHA Plus.
 
 ```bash
 ls lib/waha/*.ts | wc -l; ls lib/waha/; ls lib/ai/ | wc -l; for p in auth idempotency rate-limit pagination audit cors; do printf '%-24s ' lib/api/$p.ts; [ -e lib/api/$p.ts ] && echo OK || echo AUSENTE; done
@@ -5025,7 +5025,7 @@ lib/api/audit.ts         AUSENTE
 lib/api/cors.ts          AUSENTE
 ```
 
-**Sugestão:** lib/waha/ é o caminho de ingestão de WhatsApp em produção — ingest.ts é citado por CLAUDE.md e pelo threat-model como o guard HMAC da borda — e continua rotulado 'Placeholder'. Idem lib/ai/README.md:3 ('Placeholder. Implementação real virá da Spec 05') com 37 entradas no diretório. Gravidade baixa porque ninguém decide errado por causa disso, mas é ruído que ensina a ignorar rótulo. IMPORTANTE, no sentido oposto: lib/api/README.md:21 ('A adicionar (próximas specs)') parece o mesmo caso e NÃO é — medi os 6 arquivos listados e os 6 realmente não existem. Essa seção está certa e não deve ser 'corrigida' junto.
+**Suggestion:** lib/waha/ is the ingestion path for WhatsApp in production — ingest.ts is cited by CLAUDE.md and the threat-model as the edge's HMAC guard — and remains labeled 'Placeholder'. Ditto lib/ai/README.md:3 ('Placeholder. Actual implementation will come from Spec 05') with 37 directory entries. Low gravity because no one makes the wrong decision because of it, but it is noise that teaches you to ignore labels. IMPORTANT, in the opposite sense: lib/api/README.md:21 ('To be added (next specs)') looks like the same case and it is NOT — I measured the 6 files listed and the 6 don't really exist. This section is right and should not be 'fixed' together.
 
 
 ## `supabase/migrations/MANIFEST.md`:63 · FALSA · gravidade media
@@ -5043,12 +5043,12 @@ baseline.sql:1626:    "emergency" boolean DEFAULT false NOT NULL,
 baseline.sql:2544:CREATE INDEX "lgpd_requests_emergency_idx" ON "public"."lgpd_requests" ...
 ```
 
-**Sugestão:** O MANIFEST declara a 0016 na tabela 'Applied', mas o arquivo de migration não existe em lugar nenhum. O efeito ESTÁ no baseline.sql, então o self-hoster recebe — mas a doutrina do CLAUDE.md diz que 'quem clonou uma versão antiga do banco precisa conseguir atualizar aplicando as migrations em ordem', e por esse caminho a 0016 nunca chega. É o modo de falha do item 11 do DoD, invertido. Diffei os 147 arquivos contra as 145 linhas: este é o ÚNICO caso. Os outros dois desencontros são inofensivos e não devem ser 'consertados' — 0013_ai_faq_items e 0021_incidents estão no MANIFEST com a coluna de timestamp preenchida como *(wave 5)* / *(wave 11)* em vez do carimbo de 14 dígitos, e 00001_initial_schema.sql (só extensions) não tem linha.
+**Suggestion:** MANIFEST declares 0016 in the 'Applied' table, but the migration file does not exist anywhere. The effect IS at baseline.sql, so the self-hoster receives it — but the CLAUDE.md doctrine says that 'whoever cloned an old version of the database needs to be able to update by applying the migrations in order', and this way 0016 never arrives. It's DoD item 11 failure mode, inverted. I diffed the 147 files against the 145 lines: this is the ONLY case. The other two mismatches are harmless and should not be 'fixed' — 0013_ai_faq_items and 0021_incidents are in the MANIFEST with the timestamp column filled with *(wave 5)* / *(wave 11)* instead of the 14-digit stamp, and 00001_initial_schema.sql (extensions only) has no line.
 
 
-## `docs/handoffs/HANDOFF-indice-de-atrito.md`:571 · FALSA · gravidade baixa
+## `docs/handoffs/HANDOFF-indice-de-atrito.md`:571 · FALSE · low severity
 
-> Evidência: [caminho feliz]\(passo4-inbox-demandas.png\) · [sob falha]\(passo4-inbox-demandas-falha.png\).
+> Evidence: [happy path]\(passo4-inbox-demandas.png\) · [under failure]\(passo4-inbox-demandas-falha.png\).
 
 ```bash
 python3 checklinks.py  (resolve todo link markdown relativo de `git ls-files '*.md'` contra o diretorio do arquivo); find . -name passo4-inbox-demandas.png; sed -n '188p' tests/unit/evidencia-citada.test.ts
@@ -5063,4 +5063,4 @@ tests/unit/evidencia-citada.test.ts:188:  if (!limpa.includes("/")) return path.
 --- varredura completa: 18 links relativos quebrados no repo ---
 ```
 
-**Sugestão:** Ponto cego do guarda, não ausência de guarda: tests/unit/evidencia-citada.test.ts resolve nome sem barra como evidence/<nome> e por isso considera os 7 links válidos. Ele prova que o ARQUIVO existe, nunca que o LINK resolve. Renderizado no GitHub, cada um aponta para docs/handoffs/<nome>.png e dá 404 para quem clica em 'Evidência'. Total da varredura em todo o repo: 18 links relativos quebrados — 2 são falso positivo MEU (docs/handoffs/BRIEFING-crm-vivo.md:1293 e HANDOFF-crm-vivo.md:3019 usam a palavra 'caminho' como placeholder ao EXPLICAR sintaxe de link), 7 são estes, 8 são .md dentro de evidence/ que escrevem o caminho a partir da raiz do repo estando já em evidence/ (os alvos existem; a resolução é que erra), e 1 é ausência real: evidence/ia-360-w4/medicao-vazamento/RELATORIO.md:126 a
+**Suggestion:** Guard's blind spot, not absence of guard: tests/unit/evidencia-citada.test.ts resolves name without slash as evidence/<nome> and therefore considers the 7 links valid. It proves that the FILE exists, never that the LINK resolves. Rendered in GitHub, each points to docs/handoffs/<nome>.png and gives 404 to anyone who clicks on 'Evidence'. Total scan across the entire repo: 18 broken relative links — 2 are false positives MY (docs/handoffs/BRIEFING-crm-vivo.md:1293 and HANDOFF-crm-vivo.md:3019 use the word 'path' as a placeholder when EXPLAINING link syntax), 7 are these, 8 are .md inside evidence/ which write the path from the root of the repo already being in evidence/ (the targets exist; the resolution is what makes the mistake), and 1 is absence real: evidence/ia-360-w4/medicao-vazamento/RELATORIO.md:126 a

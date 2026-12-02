@@ -14,17 +14,14 @@ import { atorDoProprioFluxo } from "./saida-da-etapa";
 import type { EnrollmentOutcome, EnrollmentStatus } from "./node-handlers";
 import { idsDoContatoEGemeos } from "@/lib/channels/contato-por-telefone";
 
-/** Grace pós-resume (spec §4: "grace configurável, default 30min, knob"). */
+
 export const RESUME_GRACE_MS = 30 * 60_000;
 
-/**
- * Os status que REAGEM AO INBOUND. `dormente` está fora, e é isso que faz a
- * espera longa imune existir sem custo nenhum aqui:
- */
+
 export const LIVE_STATUSES: readonly EnrollmentStatus[] = ["active", "waiting_reply", "paused_handoff"];
 
 /** O opt-out alcança o dormente também — e a pausa manual. */
-const STATUS_ALCANCADOS_PELO_OPT_OUT: readonly EnrollmentStatus[] = [
+const STATUS_REACHED_BY_OPT_OUT: readonly EnrollmentStatus[] = [
   ...LIVE_STATUSES,
   "dormente",
   "coletando",
@@ -38,17 +35,13 @@ export interface LiveEnrollmentRef {
   steps_taken: number;
   pointer_id: string;
   handoff_policy: "pause" | "cancel" | "allow";
-  /** jsonb bruto do pointer — parseado defensivamente aqui (safeParse, default false). */
+
   trigger_config: unknown;
-  /** Instante em que o nó estacionou. Sem isto o inbound de uma pergunta
-   *  anterior acorda a espera seguinte (ALWAYS → menu de novo). */
+
   updated_at?: string;
 }
 
-/**
- * Interface estreita de DB (mesma doutrina de `AdminClient`/`TurnBridgeAdminClient`
- * — reactivity não usa claim/loadFlowGraph/loadLeadFacts/insertDeadInboxItem, então …
- */
+
 export interface ReactivityAdminClient {
   loadConversationContactId(orgId: string, conversationId: string): Promise<string | null>;
   loadContactBlocked(orgId: string, contactId: string): Promise<boolean>;
@@ -72,19 +65,16 @@ export interface ReactivityAdminClient {
     idempotency_key: string;
   }): Promise<{ inserted: boolean }>;
   updateEnrollment(id: string, orgId: string, patch: EnrollmentPatch): Promise<void>;
-  /**
-   * #3974 — "quando o cliente responder, mover o card para a etapa X": leva o
-   * negócio do contato que está em `etapa_de_origem` para `etapa_de_destino`.
-   */
+
   moverCardAoResponder?(input: {
     organization_id: string;
     enrollment_id: string;
     contact_id: string;
-    /** A etapa que armou o fluxo — é o card DESTA etapa que se move. */
+
     etapa_de_origem: string;
     etapa_de_destino: string;
   }): Promise<ResultadoDaMudancaDeEtapa>;
-  /** O relógio do BANCO (`fn_agora()`, migration 0147). */
+
   agoraNoBanco(): Promise<string>;
 }
 
@@ -96,8 +86,8 @@ export interface ReactivitySummary {
 function parseCancelOnReply(raw: unknown): boolean {
   const parsed = triggerConfigSchema.safeParse(raw);
   if (!parsed.success) return false;
-  // ⚠️ `appointment_no_show` CANCELA MESMO SEM O CAMPO GRAVADO — é o único
-  // gatilho em que a tela não oferece escolha (o interruptor nasce ligado e …
+
+
   if (parsed.data.kind === "appointment_no_show") return parsed.data.cancel_on_reply ?? true;
   return parsed.data.cancel_on_reply ?? false;
 }
@@ -106,66 +96,63 @@ function strOrNull(v: unknown): string | null {
   return typeof v === "string" && v.trim().length > 0 ? v : null;
 }
 
-/** #3974 — o resultado do escritor de etapa: `ok` ou o motivo, sempre legível. */
+
 export type ResultadoDaMudancaDeEtapa =
   | { ok: true }
   | { ok: false; motivo: "sem_negocio_na_etapa" | "recusado"; erro?: string };
 
-/** A linha de trilha gravada quando a resposta MANDA o card andar. */
+
 export const EVENTO_DE_MUDANCA_AO_RESPONDER = "move_to_stage_on_reply";
-/** A linha de trilha quando ele NÃO andou — recusa ou contato sem card na etapa. */
+
 export const EVENTO_DE_MUDANCA_FALHOU = "move_to_stage_on_reply_failed";
 
-/**
- * A etapa de destino declarada no gatilho de ETAPA, junto com a etapa de
- * origem que o próprio gatilho carrega (`params.stage_id`).
- */
-function mudancaAoResponder(raw: unknown): { origem: string; destino: string } | null {
+
+function changeToReply(raw: unknown): { origem: string; destino: string } | null {
   const parsed = triggerConfigSchema.safeParse(raw);
   if (!parsed.success || parsed.data.kind !== "stage_change") return null;
-  const destino = parsed.data.move_to_stage_on_reply;
-  if (!destino) return null;
-  return { origem: parsed.data.params.stage_id, destino };
+  const destination = parsed.data.move_to_stage_on_reply;
+  if (!destination) return null;
+  return { origem: parsed.data.params.stage_id, destino: destination };
 }
 
-/** Move o card ao responder, com a trilha ANTES do efeito. */
-async function moverCardAoResponder(
+
+async function moveCardToReply(
   db: ReactivityAdminClient,
   row: EventRow,
   e: LiveEnrollmentRef,
   contactId: string,
-  mudanca: { origem: string; destino: string },
+  change: { origem: string; destino: string },
 ): Promise<boolean> {
-  const escritor = db.moverCardAoResponder;
-  if (!escritor) return false;
+  const writer = db.moverCardAoResponder;
+  if (!writer) return false;
 
-  const chave = `reactivity:${row.id}:${e.id}:move_to_stage`;
+  const keyLocal = `reactivity:${row.id}:${e.id}:move_to_stage`;
   const { inserted } = await db.insertEnrollmentEvent({
     organization_id: row.organization_id,
     enrollment_id: e.id,
     node_id: e.current_node_id,
     event_type: EVENTO_DE_MUDANCA_AO_RESPONDER,
-    payload: { de_stage_id: mudanca.origem, para_stage_id: mudanca.destino },
-    idempotency_key: chave,
+    payload: { de_stage_id: change.origem, para_stage_id: change.destino },
+    idempotency_key: keyLocal,
   });
   if (!inserted) return false;
 
-  let resultado: ResultadoDaMudancaDeEtapa;
+  let result: ResultadoDaMudancaDeEtapa;
   try {
-    resultado = await escritor({
+    result = await writer({
       organization_id: row.organization_id,
       enrollment_id: e.id,
       contact_id: contactId,
-      etapa_de_origem: mudanca.origem,
-      etapa_de_destino: mudanca.destino,
+      etapa_de_origem: change.origem,
+      etapa_de_destino: change.destino,
     });
   } catch (err) {
-    resultado = { ok: false, motivo: "recusado", erro: err instanceof Error ? err.message : String(err) };
+    result = { ok: false, motivo: "recusado", erro: err instanceof Error ? err.message : String(err) };
   }
-  if (resultado.ok) return true;
+  if (result.ok) return true;
 
-  // A recusa NÃO é silêncio: quem montou o fluxo vê, na trilha da inscrição,
-  // que o card não andou e por quê.
+
+
   try {
     await db.insertEnrollmentEvent({
       organization_id: row.organization_id,
@@ -173,11 +160,11 @@ async function moverCardAoResponder(
       node_id: e.current_node_id,
       event_type: EVENTO_DE_MUDANCA_FALHOU,
       payload: {
-        para_stage_id: mudanca.destino,
-        motivo: resultado.motivo,
-        ...(resultado.erro ? { erro: resultado.erro } : {}),
+        para_stage_id: change.destino,
+        motivo: result.motivo,
+        ...(result.erro ? { erro: result.erro } : {}),
       },
-      idempotency_key: `${chave}:falha`,
+      idempotency_key: `${keyLocal}:falha`,
     });
   } catch {
     /* perder o registro não pode impedir a reação — o log do dreno já tem a
@@ -207,7 +194,7 @@ async function applyStep(
     payload: eventPayload,
     idempotency_key: idempotencyKey,
   });
-  if (!inserted) return false; // já aplicado nesta ocupação — no-op
+  if (!inserted) return false;
   await db.updateEnrollment(enrollment.id, orgId, patch);
   return true;
 }
@@ -243,30 +230,30 @@ async function cancelAll(
   return reacted;
 }
 
-// ---- reação 1: message.received (inbound) ---------------------------------
 
-/** `semAcordar`: só a recuperação de mensagens de uma queda do número passa isto. */
+
+
 export type OpcoesDaReatividade = { semAcordar?: boolean };
 
 async function reactToInbound(
   db: ReactivityAdminClient,
   clock: () => Date,
   row: EventRow,
-  opcoes: OpcoesDaReatividade = {},
+  options: OpcoesDaReatividade = {},
 ): Promise<ReactivitySummary> {
   const contactId = strOrNull(row.payload.contact_id);
   if (!contactId) return { matched: false, reacted: 0 };
 
   const isBlocked = await db.loadContactBlocked(row.organization_id, contactId);
-  // Contato pessoal (spec 21, caminho 4): trata igual ao bloqueio — cancela
-  // TUDO que está vivo, sem exceção de status.
+
+
   const isPersonal = (await db.loadContactPersonal?.(row.organization_id, contactId)) ?? false;
   // Carrega JÁ com o dormente: o ramo de opt-out abaixo precisa alcançá-lo, e
   // uma segunda consulta só para o caso bloqueado pagaria uma ida ao banco em …
   const live = await db.loadLiveEnrollmentsForContact(
     row.organization_id,
     contactId,
-    STATUS_ALCANCADOS_PELO_OPT_OUT,
+    STATUS_REACHED_BY_OPT_OUT,
   );
 
   if (isPersonal) {
@@ -281,17 +268,17 @@ async function reactToInbound(
     return { matched: true, reacted };
   }
 
-  // Daqui para baixo o dormente sai de cena: os dois filtros abaixo pegam
-  // `waiting_reply` e `active`, e ele não é nenhum dos dois.
+
+
   const waitingReply = live.filter((e) => e.status === "waiting_reply");
-  const esperaAtiva = live.filter((e) => e.status === "active");
+  const waitActive = live.filter((e) => e.status === "active");
   let reacted = 0;
   for (const e of waitingReply) {
-    // #3974 — "quando o cliente responder, mover o card para a etapa X": irmã
-    // de `cancel_on_reply`, e ortogonal a ela.
-    if (!opcoes.semAcordar) {
-      const mudanca = mudancaAoResponder(e.trigger_config);
-      if (mudanca && (await moverCardAoResponder(db, row, e, contactId, mudanca))) reacted++;
+
+
+    if (!options.semAcordar) {
+      const changeLocal = changeToReply(e.trigger_config);
+      if (changeLocal && (await moveCardToReply(db, row, e, contactId, changeLocal))) reacted++;
     }
 
     if (parseCancelOnReply(e.trigger_config)) {
@@ -309,19 +296,19 @@ async function reactToInbound(
       continue;
     }
 
-    // Mensagem recuperada de uma queda não ACORDA a espera: acordar faz o fluxo falar agora,
-    // por causa de uma mensagem de horas ou dias atrás. Cancelar (acima) continua valendo.
-    if (opcoes.semAcordar) continue;
-    if (await acordarPorInbound(db, clock, row, e)) reacted++;
+
+
+    if (options.semAcordar) continue;
+    if (await wakeByInbound(db, clock, row, e)) reacted++;
   }
-  // Uma espera por tempo fixo fica `active` com timer. Quando o fluxo declara
-  // `cancel_on_reply`, a resposta deve encerrar também esta ocupação — não …
-  for (const e of esperaAtiva) {
-    // Mesma opção do laço acima, e pelo mesmo motivo: a espera por tempo fixo
-    // fica `active`, e a resposta do cliente também tira o card da etapa.
-    if (!opcoes.semAcordar) {
-      const mudanca = mudancaAoResponder(e.trigger_config);
-      if (mudanca && (await moverCardAoResponder(db, row, e, contactId, mudanca))) reacted++;
+
+
+  for (const e of waitActive) {
+
+
+    if (!options.semAcordar) {
+      const changeLocal2 = changeToReply(e.trigger_config);
+      if (changeLocal2 && (await moveCardToReply(db, row, e, contactId, changeLocal2))) reacted++;
     }
 
     if (parseCancelOnReply(e.trigger_config)) {
@@ -339,28 +326,28 @@ async function reactToInbound(
       continue;
     }
 
-    // Mensagem recuperada de uma queda não ACORDA a espera: acordar faz o fluxo falar agora,
-    // por causa de uma mensagem de horas ou dias atrás. Cancelar (acima) continua valendo.
-    if (opcoes.semAcordar) continue;
-    if (await acordarPorInbound(db, clock, row, e)) reacted++;
+
+
+    if (options.semAcordar) continue;
+    if (await wakeByInbound(db, clock, row, e)) reacted++;
   }
   return { matched: true, reacted };
 }
 
-async function acordarPorInbound(
+async function wakeByInbound(
   db: ReactivityAdminClient,
   _clock: () => Date,
   row: EventRow,
   e: LiveEnrollmentRef,
 ): Promise<boolean> {
-  // A mensagem que acabou de avançar o nó (e estacionou uma espera NOVA)
-  // não acorda essa espera. Sem `created_at`/`sent_at` falha aberto:
-  const enviadaEm = strOrNull(row.payload.sent_at) ?? row.created_at ?? null;
-  if (enviadaEm && e.updated_at && !inboundEhDestaPergunta(enviadaEm, e.updated_at)) {
+
+
+  const sentIn = strOrNull(row.payload.sent_at) ?? row.created_at ?? null;
+  if (sentIn && e.updated_at && !inboundEhDestaPergunta(sentIn, e.updated_at)) {
     return false;
   }
   const wakeKey = `${e.current_node_id}:${e.steps_taken}:wake`;
-  const agora = await db.agoraNoBanco();
+  const now = await db.agoraNoBanco();
   return applyStep(
     db,
     row.organization_id,
@@ -368,18 +355,15 @@ async function acordarPorInbound(
     wakeKey,
     "inbound_woke",
     {},
-    // Não toca `updated_at`: o piso do inbound da pergunta é o instante em que
-    // o nó estacionou.
-    { next_eval_at: agora },
+
+
+    { next_eval_at: now },
   );
 }
 
-// ---- reação 2: ai.handoff_triggered (aberto) -------------------------------
 
-/**
- * Escopo deliberadamente por CONTATO, não por conversa: `LiveEnrollmentRef`
- * não carrega `conversation_id` (um contato pode ter enrollments vivos sem …
- */
+
+
 async function reactToHandoffOpen(
   db: ReactivityAdminClient,
   clock: () => Date,
@@ -412,8 +396,8 @@ async function reactToHandoffOpen(
       continue;
     }
 
-    // 'pause' — anti-Tomik: paused_handoff SÓ existe com este consumidor
-    // (ai.handoff_resolved, reactToHandoffClose abaixo) capaz de retomar.
+
+
     const key = `reactivity:${row.id}:${e.id}:handoff_paused`;
     const applied = await applyStep(
       db,
@@ -429,10 +413,9 @@ async function reactToHandoffOpen(
   return { matched: true, reacted };
 }
 
-// ---- reação 3: ai.handoff_resolved (fechado) -------------------------------
 
-/** Mesmo escopo por CONTATO da reactToHandoffOpen acima (não por conversa) —
- *  retoma TODOS os `paused_handoff` do contato, simétrico à pausa. */
+
+
 async function reactToHandoffClose(
   db: ReactivityAdminClient,
   clock: () => Date,
@@ -464,19 +447,16 @@ async function reactToHandoffClose(
   return { matched: true, reacted };
 }
 
-/**
- * Dispatch por `event_type` — chamado por `reactivity.handler.ts` (adapter do
- * dispatcher genérico) e diretamente pelos testes DB-real.
- */
+
 export async function applyReactivityEvent(
   db: ReactivityAdminClient,
   clock: () => Date,
   row: EventRow,
-  opcoes: OpcoesDaReatividade = {},
+  optionsLocal: OpcoesDaReatividade = {},
 ): Promise<ReactivitySummary> {
   switch (row.event_type) {
     case "message.received":
-      return reactToInbound(db, clock, row, opcoes);
+      return reactToInbound(db, clock, row, optionsLocal);
     case "ai.handoff_triggered":
       return reactToHandoffOpen(db, clock, row);
     case "ai.handoff_resolved":
@@ -567,7 +547,7 @@ export function createSupabaseReactivityClient(admin: SupabaseClient): Reactivit
       const { error } = await admin.from("followup_enrollments").update(patch).eq("id", id).eq("organization_id", orgId);
       if (error) throw new Error(error.message);
     },
-    /** #3974 — o card que este gatilho armou vai para a etapa escolhida. */
+
     async moverCardAoResponder(input) {
       const { data: lead, error } = await admin
         .from("crm_leads")

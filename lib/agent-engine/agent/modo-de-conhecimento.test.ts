@@ -8,15 +8,15 @@ import {
   planejarConhecimentoDoTurno,
 } from "./modo-de-conhecimento";
 
-/** O turno monta as duas; o gate remove a que não cabe. */
-function ferramentas() {
+
+function tools() {
   return { search_knowledge: {}, ler_documento: {}, send_message: {} } as Record<string, unknown>;
 }
 
 const IDS = ["11111111-1111-4111-8111-111111111111"];
 
-describe("leitura do config", () => {
-  it("ausente, nulo ou fora do vocabulário cai em `busca`", () => {
+describe("config reading", () => {
+  it("absent, null or unknown vocabulary falls back to `busca`", () => {
     expect(MODO_DE_CONHECIMENTO_PADRAO).toBe("busca");
     expect(lerModoDeConhecimento(undefined)).toBe("busca");
     expect(lerModoDeConhecimento(null)).toBe("busca");
@@ -26,84 +26,84 @@ describe("leitura do config", () => {
   });
 });
 
-describe("regressão: `busca` é o turno de HOJE", () => {
-  it("com lista de materiais, monta search_knowledge e NÃO monta ler_documento", () => {
-    const ferramentasDoTurno = ferramentas();
-    aplicarGateDasFerramentasDeConhecimento(ferramentasDoTurno, {
+describe("regression: `busca` is TODAY'S turn", () => {
+  it("materials list builds search_knowledge and NOT ler_documento", () => {
+    const toolsOfTurn = tools();
+    aplicarGateDasFerramentasDeConhecimento(toolsOfTurn, {
       modo: "busca",
       knowledgeSourceIds: IDS,
       activeKbVersionId: null,
     });
-    expect(Object.keys(ferramentasDoTurno)).toEqual(["search_knowledge", "send_message"]);
+    expect(Object.keys(toolsOfTurn)).toEqual(["search_knowledge", "send_message"]);
   });
 
-  it("com só o ponteiro legado, mantém search_knowledge", () => {
-    const ferramentasDoTurno = ferramentas();
-    aplicarGateDasFerramentasDeConhecimento(ferramentasDoTurno, {
+  it("legacy pointer alone retains search_knowledge", () => {
+    const toolsOfTurnLocal = tools();
+    aplicarGateDasFerramentasDeConhecimento(toolsOfTurnLocal, {
       modo: "busca",
       knowledgeSourceIds: [],
       activeKbVersionId: "kb-v1",
     });
-    expect(ferramentasDoTurno.search_knowledge).toBeDefined();
-    expect(ferramentasDoTurno.ler_documento).toBeUndefined();
+    expect(toolsOfTurnLocal.search_knowledge).toBeDefined();
+    expect(toolsOfTurnLocal.ler_documento).toBeUndefined();
   });
 
-  it("sem lista E sem ponteiro, remove search_knowledge (o gate de sempre)", () => {
-    const ferramentasDoTurno = ferramentas();
-    aplicarGateDasFerramentasDeConhecimento(ferramentasDoTurno, {
+  it("neither list NOR pointer removes search_knowledge, the existing gate", () => {
+    const toolsOfTurnLocal2 = tools();
+    aplicarGateDasFerramentasDeConhecimento(toolsOfTurnLocal2, {
       modo: "busca",
       knowledgeSourceIds: [],
       activeKbVersionId: null,
     });
-    expect(ferramentasDoTurno.search_knowledge).toBeUndefined();
-    expect(ferramentasDoTurno.ler_documento).toBeUndefined();
-    expect(ferramentasDoTurno.send_message).toBeDefined();
+    expect(toolsOfTurnLocal2.search_knowledge).toBeUndefined();
+    expect(toolsOfTurnLocal2.ler_documento).toBeUndefined();
+    expect(toolsOfTurnLocal2.send_message).toBeDefined();
   });
 });
 
-describe("leitura_direta: índice + ler_documento, sem busca", () => {
-  it("injeta o índice e monta ler_documento; search_knowledge NÃO entra", () => {
-    const plano = planejarConhecimentoDoTurno({
+describe("leitura_direta: index + ler_documento, without search", () => {
+  it("injects index and builds ler_documento; search_knowledge is NOT included", () => {
+    const plan = planejarConhecimentoDoTurno({
       modo: "leitura_direta",
       knowledgeSourceIds: IDS,
       activeKbVersionId: null,
     });
-    expect(plano).toEqual({
+    expect(plan).toEqual({
       modo: "leitura_direta",
       injetaIndice: true,
       montaLeitura: true,
       montaBusca: false,
     });
 
-    const ferramentasDoTurno = ferramentas();
-    aplicarGateDasFerramentasDeConhecimento(ferramentasDoTurno, {
+    const toolsOfTurnLocal3 = tools();
+    aplicarGateDasFerramentasDeConhecimento(toolsOfTurnLocal3, {
       modo: "leitura_direta",
       knowledgeSourceIds: IDS,
       activeKbVersionId: null,
     });
-    expect(Object.keys(ferramentasDoTurno)).toEqual(["ler_documento", "send_message"]);
+    expect(Object.keys(toolsOfTurnLocal3)).toEqual(["ler_documento", "send_message"]);
   });
 
-  it("sem lista de materiais cai no modo `busca` (não fica sem ferramenta)", () => {
+  it("no materials list falls back to `busca`, retaining a tool", () => {
     const ctx = {
       modo: "leitura_direta" as const,
       knowledgeSourceIds: [],
       activeKbVersionId: "kb-v1",
     };
     expect(modoEfetivoDeConhecimento(ctx)).toBe("busca");
-    const plano = planejarConhecimentoDoTurno(ctx);
-    expect(plano.injetaIndice).toBe(false);
-    expect(plano.montaBusca).toBe(true);
-    expect(plano.montaLeitura).toBe(false);
+    const planLocal = planejarConhecimentoDoTurno(ctx);
+    expect(planLocal.injetaIndice).toBe(false);
+    expect(planLocal.montaBusca).toBe(true);
+    expect(planLocal.montaLeitura).toBe(false);
   });
 
-  it("agente sem material nenhum não ganha índice nem ferramenta", () => {
-    const plano = planejarConhecimentoDoTurno({
+  it("an agent without materials gets neither index nor tool", () => {
+    const planLocal2 = planejarConhecimentoDoTurno({
       modo: "leitura_direta",
       knowledgeSourceIds: [],
       activeKbVersionId: null,
     });
-    expect(plano).toEqual({
+    expect(planLocal2).toEqual({
       modo: "busca",
       injetaIndice: false,
       montaLeitura: false,

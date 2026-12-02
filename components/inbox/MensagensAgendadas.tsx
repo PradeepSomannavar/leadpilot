@@ -1,6 +1,5 @@
 "use client";
 
-/** MENSAGENS AGENDADAS — botão ao lado do Enviar e popup da CONVERSA: */
 import { useState } from "react";
 import { CalendarClock, History, Plus, Users, X } from "lucide-react";
 import { toast } from "sonner";
@@ -18,7 +17,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { desfechoDoAgendamento, type Desfecho } from "@/lib/agendamento-mensagem/desfecho";
 
-interface Agendamento {
+interface Appointment {
   id: string;
   title: string | null;
   body: string;
@@ -27,15 +26,12 @@ interface Agendamento {
   se_desconectado: "esperar" | "cancelar";
   motivo: string | null;
   mensagem: { status: string } | null;
-  /** Só na visão "Exibir todos": o cliente da conversa, para a linha dizer de quem é. */
   contato?: { name: string | null; phone_number: string | null } | null;
 }
 
-/** Tamanho da página, espelhando `LIMITE_PADRAO` de `lib/agendamento-mensagem/lista.ts`. */
-const TAMANHO_DA_PAGINA = 20;
+const SIZE_OF_PAGE = 20;
 
-/** Texto de cada desfecho e de cada motivo — `t()` com literal, nunca chave montada em runtime. */
-function rotuloDoDesfecho(d: Desfecho, t: (texto: string) => string): string {
+function labelOfOutcome(d: Desfecho, t: (text: string) => string): string {
   switch (d) {
     case "enviada":
       return t("Sent");
@@ -48,15 +44,14 @@ function rotuloDoDesfecho(d: Desfecho, t: (texto: string) => string): string {
   }
 }
 
-/** Nome do cliente da linha do "Exibir todos": o salvo na agenda, o telefone, ou um rótulo neutro. */
-function rotuloDoContato(contato: Agendamento["contato"], t: (texto: string) => string): string {
-  const nome = contato?.name?.trim();
-  if (nome) return nome;
-  return contato?.phone_number || t("Unnamed contact");
+function labelOfContact(contact: Appointment["contato"], t: (textLocal: string) => string): string {
+  const nameLocal = contact?.name?.trim();
+  if (nameLocal) return nameLocal;
+  return contact?.phone_number || t("Unnamed contact");
 }
 
-function rotuloDoMotivo(motivo: string | null, t: (texto: string) => string): string | null {
-  switch (motivo) {
+function labelOfReason(reason: string | null, t: (textLocal2: string) => string): string | null {
+  switch (reason) {
     case "cancelada_pelo_atendente":
       return t("canceled in the conversation");
     case "numero_desconectado":
@@ -66,36 +61,36 @@ function rotuloDoMotivo(motivo: string | null, t: (texto: string) => string): st
     case "contato_anonimizado":
       return t("anonymized contact");
     default:
-      return motivo;
+      return reason;
   }
 }
 
-const chave = (conversationId: string) => ["mensagens-agendadas", conversationId] as const;
-const chaveDaEmpresa = (pagina: number) => ["mensagens-agendadas-todos", pagina] as const;
+const keyLocal = (conversationId: string) => ["mensagens-agendadas", conversationId] as const;
+const keyOfCompany = (page: number) => ["mensagens-agendadas-todos", page] as const;
 
 /**
  * "Exibir todos": uma página de envios da empresa inteira, mas só das conversas
  * que a sessão enxerga — a régua é a RLS da conversa, no servidor.
  */
-function useAgendamentosDaEmpresa(pagina: number, ativo: boolean) {
+function useAppointmentsOfCompany(pageLocal: number, active: boolean) {
   return useQuery({
-    queryKey: chaveDaEmpresa(pagina),
+    queryKey: keyOfCompany(pageLocal),
     queryFn: () =>
-      apiClient.get<{ data: Agendamento[]; meta?: { total?: number | null; has_more?: boolean } }>(
-        `/api/v1/mensagens-agendadas?limit=${TAMANHO_DA_PAGINA}&offset=${pagina * TAMANHO_DA_PAGINA}`,
+      apiClient.get<{ data: Appointment[]; meta?: { total?: number | null; has_more?: boolean } }>(
+        `/api/v1/mensagens-agendadas?limit=${SIZE_OF_PAGE}&offset=${pageLocal * SIZE_OF_PAGE}`,
       ),
-    enabled: ativo,
+    enabled: active,
     staleTime: 0,
     retry: 3,
     refetchOnWindowFocus: true,
   });
 }
 
-function useAgendamentos(conversationId: string) {
+function useAppointments(conversationId: string) {
   return useQuery({
-    queryKey: chave(conversationId),
+    queryKey: keyLocal(conversationId),
     queryFn: () =>
-      apiClient.get<{ data: Agendamento[] }>(
+      apiClient.get<{ data: Appointment[] }>(
         `/api/v1/mensagens-agendadas?conversation_id=${encodeURIComponent(conversationId)}`,
       ),
     staleTime: 0,
@@ -104,16 +99,11 @@ function useAgendamentos(conversationId: string) {
   });
 }
 
-/** Botão ao lado do Enviar, com o número de mensagens agendadas pendentes da conversa. */
-/**
- * O estado de aberto mora no Composer. A porta garantida é o item do "+"
- * (AttachMenu), presente em qualquer largura;
- */
 export function MensagensAgendadasBotao({
   conversationId,
-  textoInicial,
-  aberto,
-  onAbertoChange,
+  textoInicial: textInitial,
+  aberto: openLocal,
+  onAbertoChange: onOpenChangeLocal,
 }: {
   conversationId: string;
   textoInicial?: string;
@@ -121,8 +111,8 @@ export function MensagensAgendadasBotao({
   onAbertoChange: (v: boolean) => void;
 }) {
   const t = useT();
-  const consulta = useAgendamentos(conversationId);
-  const pendentes = (consulta.data?.data ?? []).filter((a) => a.status === "agendada").length;
+  const query = useAppointments(conversationId);
+  const pendingItems = (query.data?.data ?? []).filter((a) => a.status === "agendada").length;
 
   return (
     <>
@@ -131,28 +121,28 @@ export function MensagensAgendadasBotao({
         variant="ghost"
         size="icon"
         className="relative hidden shrink-0 @min-[28rem]:inline-flex"
-        onClick={() => onAbertoChange(true)}
+        onClick={() => onOpenChangeLocal(true)}
         aria-label={t("Scheduled messages")}
         title={t("Scheduled messages")}
         data-testid="botao-mensagens-agendadas"
       >
         <CalendarClock className="size-5" aria-hidden />
-        {pendentes ? (
+        {pendingItems ? (
           <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-[10px] leading-4 text-primary-foreground">
-            {pendentes}
+            {pendingItems}
           </span>
         ) : null}
       </Button>
-      {aberto && (
-        <MensagensAgendadasDialog conversationId={conversationId} textoInicial={textoInicial ?? ""} onOpenChange={onAbertoChange} />
+      {openLocal && (
+        <MessagesScheduledDialog conversationId={conversationId} textoInicial={textInitial ?? ""} onOpenChange={onOpenChangeLocal} />
       )}
     </>
   );
 }
 
-function MensagensAgendadasDialog({
+function MessagesScheduledDialog({
   conversationId,
-  textoInicial,
+  textoInicial: textInitialLocal,
   onOpenChange,
 }: {
   conversationId: string;
@@ -162,37 +152,37 @@ function MensagensAgendadasDialog({
   const t = useT();
   const tag = useTagDeIdioma();
   const qc = useQueryClient();
-  const consulta = useAgendamentos(conversationId);
-  const [relatorio, setRelatorio] = useState(false);
-  const [editando, setEditando] = useState<Agendamento | "novo" | null>(null);
-  const [verTodos, setVerTodos] = useState(false);
-  const [pagina, setPagina] = useState(0);
-  const empresa = useAgendamentosDaEmpresa(pagina, verTodos && !editando);
-  const listaDaEmpresa = empresa.data?.data ?? [];
+  const queryLocal = useAppointments(conversationId);
+  const [report, setReport] = useState(false);
+  const [editing, setEditing] = useState<Appointment | "novo" | null>(null);
+  const [seeAll, setSeeAll] = useState(false);
+  const [pageLocal2, setPage] = useState(0);
+  const company = useAppointmentsOfCompany(pageLocal2, seeAll && !editing);
+  const listOfCompany = company.data?.data ?? [];
 
-  const todos = consulta.data?.data ?? [];
-  const pendentes = todos.filter((a) => a.status === "agendada");
-  const historico = todos.filter((a) => a.status !== "agendada");
-  const quando = (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "short", timeStyle: "short" });
-  const atualizar = () => qc.invalidateQueries({ queryKey: chave(conversationId) });
+  const all = queryLocal.data?.data ?? [];
+  const pendingItemsLocal = all.filter((a) => a.status === "agendada");
+  const history = all.filter((a) => a.status !== "agendada");
+  const when = (iso: string) => new Date(iso).toLocaleString(tag, { dateStyle: "short", timeStyle: "short" });
+  const update = () => qc.invalidateQueries({ queryKey: keyLocal(conversationId) });
 
-  async function cancelar(id: string) {
+  async function cancel(id: string) {
     try {
       await apiClient.delete(`/api/v1/mensagens-agendadas/${id}`);
       toast.success(t("Scheduled message canceled."));
-      await atualizar();
+      await update();
     } catch {
       toast.error(t("I couldn't cancel the schedule."));
     }
   }
 
-  const titulo = editando
-    ? editando === "novo"
+  const titleLocal = editing
+    ? editing === "novo"
       ? t("Create schedule")
       : t("Edit schedule")
-    : verTodos
+    : seeAll
       ? t("Sends for all customers")
-      : relatorio
+      : report
         ? t("Report")
         : t("Scheduled messages");
 
@@ -200,19 +190,19 @@ function MensagensAgendadasDialog({
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{titulo}</DialogTitle>
+          <DialogTitle>{titleLocal}</DialogTitle>
         </DialogHeader>
 
-        {editando ? (
-          <FormularioDeAgendamento
-            key={editando === "novo" ? "novo" : editando.id}
-            inicial={editando === "novo" ? undefined : editando}
+        {editing ? (
+          <FormOfAppointment
+            key={editing === "novo" ? "novo" : editing.id}
+            inicial={editing === "novo" ? undefined : editing}
             conversationId={conversationId}
-            textoInicial={textoInicial}
-            onCancelar={() => setEditando(null)}
+            textoInicial={textInitialLocal}
+            onCancelar={() => setEditing(null)}
             onSalvo={async () => {
-              setEditando(null);
-              await atualizar();
+              setEditing(null);
+              await update();
             }}
           />
         ) : (
@@ -220,61 +210,58 @@ function MensagensAgendadasDialog({
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
-                variant={verTodos ? "secondary" : "outline"}
+                variant={seeAll ? "secondary" : "outline"}
                 size="sm"
-                aria-pressed={verTodos}
+                aria-pressed={seeAll}
                 onClick={() => {
-                  setRelatorio(false);
-                  setPagina(0);
-                  setVerTodos((v) => !v);
+                  setReport(false);
+                  setPage(0);
+                  setSeeAll((v) => !v);
                 }}
                 data-testid="agendadas-exibir-todos"
               >
                 <Users className="mr-1 size-4" aria-hidden />
-                {verTodos ? t("This conversation only") : t("Show all")}
+                {seeAll ? t("This conversation only") : t("Show all")}
               </Button>
               <Button
                 type="button"
-                variant={relatorio ? "secondary" : "outline"}
+                variant={report ? "secondary" : "outline"}
                 size="sm"
-                aria-pressed={relatorio}
+                aria-pressed={report}
                 onClick={() => {
-                  setVerTodos(false);
-                  setRelatorio((r) => !r);
+                  setSeeAll(false);
+                  setReport((r) => !r);
                 }}
               >
                 <History className="mr-1 size-4" aria-hidden />
-                {relatorio ? t("Hide") : t("Report")}
+                {report ? t("Hide") : t("Report")}
               </Button>
             </div>
 
-            {verTodos ? (
+            {seeAll ? (
               <>
-                {empresa.isPending ? (
+                {company.isPending ? (
                   <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
-                ) : empresa.isError ? (
+                ) : company.isError ? (
                   <p className="text-sm text-muted-foreground">{t("I couldn't load the sends.")}</p>
-                ) : listaDaEmpresa.length === 0 ? (
+                ) : listOfCompany.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     {t("No scheduled sends in the conversations you can see.")}
                   </p>
                 ) : (
                   <ul className="divide-y rounded-md border">
-                    {listaDaEmpresa.map((a) => {
+                    {listOfCompany.map((a) => {
                       const d = desfechoDoAgendamento(a);
                       return (
                         <li key={a.id} className="flex items-center gap-3 p-3 text-sm">
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-medium">{a.title || a.body}</p>
-                            {/* Sem `truncate`, como o subtítulo do histórico logo abaixo: com
-                                ele, a 375px o popup passava a rolar de lado (scrollWidth 381 x
-                                373, medido na prova de tela do #4604). Quebrar a linha cabe. */}
                             <p className="text-xs text-muted-foreground">
-                              {rotuloDoContato(a.contato, t)} · {quando(a.scheduled_at)}
+                              {labelOfContact(a.contato, t)} · {when(a.scheduled_at)}
                             </p>
                           </div>
                           <Badge variant={a.status === "agendada" ? "info" : d.tom}>
-                            {a.status === "agendada" ? t("Scheduled") : rotuloDoDesfecho(d.desfecho, t)}
+                            {a.status === "agendada" ? t("Scheduled") : labelOfOutcome(d.desfecho, t)}
                           </Badge>
                         </li>
                       );
@@ -283,15 +270,15 @@ function MensagensAgendadasDialog({
                 )}
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground">
-                    {t("Page")} {pagina + 1}
+                    {t("Page")} {pageLocal2 + 1}
                   </span>
                   <div className="flex gap-2">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={pagina === 0}
-                      onClick={() => setPagina((p) => Math.max(0, p - 1))}
+                      disabled={pageLocal2 === 0}
+                      onClick={() => setPage((p) => Math.max(0, p - 1))}
                     >
                       {t("Previous")}
                     </Button>
@@ -299,49 +286,49 @@ function MensagensAgendadasDialog({
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={!empresa.data?.meta?.has_more}
-                      onClick={() => setPagina((p) => p + 1)}
+                      disabled={!company.data?.meta?.has_more}
+                      onClick={() => setPage((p) => p + 1)}
                     >
                       {t("Next")}
                     </Button>
                   </div>
                 </div>
               </>
-            ) : consulta.isPending ? (
+            ) : queryLocal.isPending ? (
               <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
-            ) : relatorio ? (
-              historico.length === 0 ? (
+            ) : report ? (
+              history.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("No scheduled send has gone out from this conversation yet.")}</p>
               ) : (
                 <ul className="divide-y rounded-md border">
-                  {historico.map((a) => {
+                  {history.map((a) => {
                     const d = desfechoDoAgendamento(a);
-                    const motivo = rotuloDoMotivo(a.motivo, t);
+                    const reasonLocal = labelOfReason(a.motivo, t);
                     return (
                       <li key={a.id} className="flex items-center gap-3 p-3 text-sm">
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-medium">{a.title || a.body}</p>
                           <p className="text-xs text-muted-foreground">
-                            {quando(a.scheduled_at)}
-                            {motivo ? ` · ${motivo}` : ""}
+                            {when(a.scheduled_at)}
+                            {reasonLocal ? ` · ${reasonLocal}` : ""}
                           </p>
                         </div>
-                        <Badge variant={d.tom}>{rotuloDoDesfecho(d.desfecho, t)}</Badge>
+                        <Badge variant={d.tom}>{labelOfOutcome(d.desfecho, t)}</Badge>
                       </li>
                     );
                   })}
                 </ul>
               )
-            ) : pendentes.length === 0 ? (
+            ) : pendingItemsLocal.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("No scheduled messages in this conversation.")}</p>
             ) : (
               <ul className="divide-y rounded-md border">
-                {pendentes.map((a) => (
+                {pendingItemsLocal.map((a) => (
                   <li key={a.id} className="flex items-center gap-3 p-3 text-sm">
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{a.title || a.body}</p>
                       <p className="text-xs text-muted-foreground">
-                        {quando(a.scheduled_at)}
+                        {when(a.scheduled_at)}
                         {a.se_desconectado === "cancelar" ? ` · ${t("cancels if the number is disconnected")}` : ""}
                       </p>
                     </div>
@@ -351,7 +338,7 @@ function MensagensAgendadasDialog({
                       variant="ghost"
                       aria-label={t("Edit schedule")}
                       title={t("Edit schedule")}
-                      onClick={() => setEditando(a)}
+                      onClick={() => setEditing(a)}
                     >
                       <PencilSimple size={16} weight="regular" aria-hidden />
                     </Button>
@@ -361,7 +348,7 @@ function MensagensAgendadasDialog({
                       variant="ghost"
                       aria-label={t("Cancel scheduled message")}
                       title={t("Cancel scheduled message")}
-                      onClick={() => void cancelar(a.id)}
+                      onClick={() => void cancel(a.id)}
                     >
                       <Trash size={16} weight="regular" aria-hidden />
                     </Button>
@@ -370,9 +357,9 @@ function MensagensAgendadasDialog({
               </ul>
             )}
 
-            {!relatorio && !verTodos && (
+            {!report && !seeAll && (
               <div className="flex justify-end">
-                <Button type="button" onClick={() => setEditando("novo")}>
+                <Button type="button" onClick={() => setEditing("novo")}>
                   <Plus className="mr-1 size-4" aria-hidden /> {t("Add")}
                 </Button>
               </div>
@@ -384,63 +371,60 @@ function MensagensAgendadasDialog({
   );
 }
 
-/** Data e hora no fuso do navegador, no formato dos campos `date` e `time`. */
-function partesLocais(iso: string): { data: string; hora: string } {
+function partsLocal(iso: string): { data: string; hora: string } {
   const d = new Date(iso);
   const p = (n: number) => String(n).padStart(2, "0");
   return { data: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, hora: `${p(d.getHours())}:${p(d.getMinutes())}` };
 }
 
-/** Formulário de criação ou, quando recebe `inicial`, de edição (PATCH). */
-function FormularioDeAgendamento({
-  inicial,
+function FormOfAppointment({
+  inicial: initial,
   conversationId,
-  textoInicial,
-  onCancelar,
-  onSalvo,
+  textoInicial: textInitialLocal2,
+  onCancelar: onCancel,
+  onSalvo: onSaved,
 }: {
-  inicial?: Agendamento;
+  inicial?: Appointment;
   conversationId: string;
   textoInicial: string;
   onCancelar: () => void;
   onSalvo: () => Promise<void>;
 }) {
   const t = useT();
-  const inicio = inicial ? partesLocais(inicial.scheduled_at) : { data: "", hora: "" };
-  const [titulo, setTitulo] = useState(inicial?.title ?? "");
-  const [texto, setTexto] = useState(inicial ? inicial.body : textoInicial);
-  const [data, setData] = useState(inicio.data);
-  const [hora, setHora] = useState(inicio.hora);
-  const [seDesconectado, setSeDesconectado] = useState<"esperar" | "cancelar">(inicial?.se_desconectado ?? "esperar");
-  const [salvando, setSalvando] = useState(false);
+  const start = initial ? partsLocal(initial.scheduled_at) : { data: "", hora: "" };
+  const [titleLocal2, setTitle] = useState(initial?.title ?? "");
+  const [textLocal3, setText] = useState(initial ? initial.body : textInitialLocal2);
+  const [data, setData] = useState(start.data);
+  const [time, setTime] = useState(start.hora);
+  const [ifDisconnected, setIfDisconnected] = useState<"esperar" | "cancelar">(initial?.se_desconectado ?? "esperar");
+  const [saving, setSaving] = useState(false);
 
-  async function salvar() {
-    if (!texto.trim()) return toast.error(t("Write the message."));
-    if (!data || !hora) return toast.error(t("Choose the date and time."));
-    // `new Date("AAAA-MM-DDTHH:mm")` lê no fuso do navegador: é a hora que a pessoa viu na tela.
-    const quando = new Date(`${data}T${hora}`);
-    if (quando.getTime() <= Date.now()) return toast.error(t("Choose a time in the future."));
+  async function save() {
+    if (!textLocal3.trim()) return toast.error(t("Write the message."));
+    if (!data || !time) return toast.error(t("Choose the date and time."));
+    const whenLocal = new Date(`${data}T${time}`);
+    if (whenLocal.getTime() <= Date.now()) return toast.error(t("Choose a time in the future."));
 
-    setSalvando(true);
-    const corpo = {
-      title: titulo.trim() || null,
-      body: texto,
-      scheduled_at: quando.toISOString(),
-      se_desconectado: seDesconectado,
+    setSaving(true);
+    const bodyLocal = {
+      title: titleLocal2.trim() || null,
+      body: textLocal3,
+      scheduled_at: whenLocal.toISOString(),
+      se_desconectado: ifDisconnected,
     };
     try {
-      if (inicial) {
-        await apiClient.patch(`/api/v1/mensagens-agendadas/${inicial.id}`, corpo);
+      if (initial) {
+        await apiClient.patch(`/api/v1/mensagens-agendadas/${initial.id}`, bodyLocal);
         toast.success(t("Schedule updated."));
       } else {
-        await apiClient.post("/api/v1/mensagens-agendadas", { ...corpo, conversation_id: conversationId });
+        await apiClient.post("/api/v1/mensagens-agendadas", { ...bodyLocal, conversation_id: conversationId });
         toast.success(t("Message scheduled."));
       }
-      await onSalvo();
+      await onSaved();
     } catch {
-      toast.error(inicial ? t("I couldn't save the edit. Check the fields.") : t("I couldn't create the schedule. Check the fields."));
+      toast.error(initial ? t("I couldn't save the edit. Check the fields.") : t("I couldn't create the schedule. Check the fields."));
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
   }
 
@@ -448,11 +432,11 @@ function FormularioDeAgendamento({
     <div className="space-y-4">
       <div className="space-y-1">
         <Label htmlFor="ag-titulo">{t("Title (optional)")}</Label>
-        <Input id="ag-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder={t("Enter the title here")} />
+        <Input id="ag-titulo" value={titleLocal2} onChange={(e) => setTitle(e.target.value)} placeholder={t("Enter the title here")} />
       </div>
       <div className="space-y-1">
         <Label htmlFor="ag-texto">{t("Message")}</Label>
-        <Textarea id="ag-texto" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={t("Enter your message")} rows={4} />
+        <Textarea id="ag-texto" value={textLocal3} onChange={(e) => setText(e.target.value)} placeholder={t("Enter your message")} rows={4} />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
@@ -461,7 +445,7 @@ function FormularioDeAgendamento({
         </div>
         <div className="space-y-1">
           <Label htmlFor="ag-hora">{t("Time")}</Label>
-          <Input id="ag-hora" type="time" value={hora} onChange={(e) => setHora(e.target.value)} />
+          <Input id="ag-hora" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </div>
       </div>
       <div className="space-y-1">
@@ -469,19 +453,19 @@ function FormularioDeAgendamento({
         <select
           id="ag-desconectado"
           className="h-9 w-full rounded-md border bg-background px-2 text-sm"
-          value={seDesconectado}
-          onChange={(e) => setSeDesconectado(e.target.value === "cancelar" ? "cancelar" : "esperar")}
+          value={ifDisconnected}
+          onChange={(e) => setIfDisconnected(e.target.value === "cancelar" ? "cancelar" : "esperar")}
         >
           <option value="esperar">{t("Wait for reconnection and send")}</option>
           <option value="cancelar">{t("Cancel this send")}</option>
         </select>
       </div>
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onCancelar}>
+        <Button type="button" variant="outline" onClick={onCancel}>
           <X className="mr-1 size-4" aria-hidden /> {t("Cancel")}
         </Button>
-        <Button type="button" onClick={() => void salvar()} disabled={salvando}>
-          {salvando ? t("Saving…") : inicial ? t("Save") : t("Create")}
+        <Button type="button" onClick={() => void save()} disabled={saving}>
+          {saving ? t("Saving…") : initial ? t("Save") : t("Create")}
         </Button>
       </div>
     </div>

@@ -1,7 +1,4 @@
-/**
- * Capacidades de GOVERNANCA — fila, direcionamento, marcadores e a passagem
- * do atendimento automatico para uma pessoa.
- */
+
 import { declararTools } from "./tipos";
 
 export const TOOLS_GOVERNANCA = declararTools([
@@ -44,16 +41,16 @@ export const TOOLS_GOVERNANCA = declararTools([
     oQueToca: "Service sectors",
     risco: "atencao",
     pacotes: ["atender", "escalar"],
-    // Módulo opcional (doc 213): sem setores na instalação, a capacidade não é
-    // oferecida a ninguém — nem ao agente, nem a um cliente MCP externo.
+
+
     modulo: "setores",
   },
   {
     name: "crm_request_human_handoff",
     category: "handoff",
     rotulo: "Call a human agent",
-    // A promessa "entregando um resumo do que já aconteceu" foi FALSA por meses:
-    // a tool fixava `reason: "requested_human"` e descartava todo o resto.
+
+
     explicacao:
       "Interrupts automatic support and calls a person, handing over a summary of what's already happened in the conversation.",
     oQueToca: "Support",

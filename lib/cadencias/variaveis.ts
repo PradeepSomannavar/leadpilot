@@ -1,4 +1,4 @@
-/** Variáveis que o texto do e-mail aceita, e a prévia com um lead de exemplo. */
+
 
 export interface VariavelDoEmail {
   chave: string;
@@ -13,20 +13,20 @@ export const VARIAVEIS_DO_EMAIL: VariavelDoEmail[] = [
   { chave: "vendedor", rotulo: "Salesperson name", exemplo: "Luiz" },
 ];
 
-const PADRAO = /\{\{\s*([a-z_]+)\s*\}\}/g;
+const DEFAULT = /\{\{\s*([a-z_]+)\s*\}\}/g;
 
-/** Troca `{{chave}}` pelo exemplo; variável desconhecida fica visível como está. */
-export function renderizarExemplo(texto: string): string {
-  const porChave = new Map(VARIAVEIS_DO_EMAIL.map((v) => [v.chave, v.exemplo]));
-  return texto.replace(PADRAO, (inteiro, chave: string) => porChave.get(chave) ?? inteiro);
+
+export function renderizarExemplo(text: string): string {
+  const byKey = new Map(VARIAVEIS_DO_EMAIL.map((v) => [v.chave, v.exemplo]));
+  return text.replace(DEFAULT, (integer, key: string) => byKey.get(key) ?? integer);
 }
 
-/** Variáveis usadas no texto que não existem — a tela avisa antes de ativar. */
-export function variaveisDesconhecidas(texto: string): string[] {
-  const validas = new Set(VARIAVEIS_DO_EMAIL.map((v) => v.chave));
+
+export function variaveisDesconhecidas(text: string): string[] {
+  const valid = new Set(VARIAVEIS_DO_EMAIL.map((v) => v.chave));
   const out = new Set<string>();
-  for (const m of texto.matchAll(PADRAO)) {
-    if (m[1] && !validas.has(m[1])) out.add(m[1]);
+  for (const m of text.matchAll(DEFAULT)) {
+    if (m[1] && !valid.has(m[1])) out.add(m[1]);
   }
   return [...out];
 }

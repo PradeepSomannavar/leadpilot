@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-describe("propostas de campos: anonimização do motivo de recusa", () => {
-  it.each(["pedido", "ficha"] as const)("%s: redige pelos dois vínculos, preserva decisão e poupa vizinhos", (via) => {
-    const saida = sql(`
+describe("field proposals: anonymization of the reason for refusal", () => {
+  it.each(["pedido", "ficha"] as const)("%s: writes for both links, preserves decision and spares neighbors", (via) => {
+    const output = sql(`
       begin;
       create temporary table prova_motivos_de_proposta (fase text, dados jsonb);
       do $prova$
@@ -89,9 +89,9 @@ describe("propostas de campos: anonimização do motivo de recusa", () => {
       select jsonb_object_agg(fase, dados) from prova_motivos_de_proposta;
       rollback;
     `);
-    const linha = saida.split("\n").find((l) => l.startsWith("{"));
-    expect(linha, "a prova não devolveu o retrato antes/depois").toBeDefined();
-    expect(JSON.parse(linha!)).toEqual({
+    const row = output.split("\n").find((l) => l.startsWith("{"));
+    expect(row, "a prova não devolveu o retrato antes/depois").toBeDefined();
+    expect(JSON.parse(row!)).toEqual({
       antes: { propostas: 4, motivos_alvo: 2 },
       depois: {
         alvos_redigidos: 2,
@@ -103,12 +103,12 @@ describe("propostas de campos: anonimização do motivo de recusa", () => {
     });
   });
 
-  it("a cascata permanece executável somente pelo servidor", () => {
-    const permissao = sql(`select jsonb_build_object(
+  it("the cascade remains executable only by the server", () => {
+    const permission = sql(`select jsonb_build_object(
       'anon', has_function_privilege('anon', 'public.fn_lgpd_cascade_redact_contact(uuid,uuid,uuid)', 'execute'),
       'authenticated', has_function_privilege('authenticated', 'public.fn_lgpd_cascade_redact_contact(uuid,uuid,uuid)', 'execute'),
       'service_role', has_function_privilege('service_role', 'public.fn_lgpd_cascade_redact_contact(uuid,uuid,uuid)', 'execute')
     );`);
-    expect(JSON.parse(permissao)).toEqual({ anon: false, authenticated: false, service_role: true });
+    expect(JSON.parse(permission)).toEqual({ anon: false, authenticated: false, service_role: true });
   });
 });

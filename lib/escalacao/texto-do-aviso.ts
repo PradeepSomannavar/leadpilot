@@ -1,4 +1,4 @@
-/** O TEXTO DO AVISO DE CASO — puro, sem `env`, sem client, sem DOM. */
+
 import { tipoDeCasoLabel } from "@/lib/ai/case-copy";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
@@ -9,99 +9,99 @@ import { TETOS_DO_TEXTO_DO_LEAD, sanitizarTextoDoLead } from "./sanitizar-texto-
 export const ROTULO_DE_ANONIMIZADO = "Cliente Anonimizado";
 
 export interface AvisoDeCaso {
-  /** O nome da marca já resolvido por `marcaDaSaida(orgId)`. */
+
   marca: string;
-  /** O idioma da ORGANIZAÇÃO (`organizations.locale`), já normalizado. */
+
   idioma: Idioma;
-  /** `agent_cases.kind` — vocabulário ABERTO, com fallback para "Outro". */
+
   kind: string | null;
   /** `agent_cases.source`: 'agent' | 'guardrail_autofallback' (aberto em runtime). */
   source: string | null;
   title: string | null;
   summary: string | null;
   blocker: string | null;
-  /** Id completo do caso — o comando do WhatsApp precisa apontar sem ambiguidade. */
+
   caseId: string;
-  /** `contacts.name` inteiro — o corte para o primeiro nome é feito aqui. */
+
   nomeDoCliente: string | null;
-  /** O link já montado pelo servidor. É o ÚNICO link do texto. */
+
   link: string;
-  /** Só ensina comandos quando a organização habilitou o opt-in. */
+
   respostaWhatsappHabilitada?: boolean;
   atualizacao?: { eventId: string; info: string; ask: string };
 }
 
 /** O primeiro token do nome — exceto no rótulo de anonimizado, que sai inteiro. */
-export function primeiroNome(nome: string | null | undefined): string | null {
-  if (typeof nome !== "string") return null;
-  const limpo = nome.trim().replace(/\s+/g, " ");
-  if (limpo === "") return null;
-  if (limpo.startsWith(ROTULO_DE_ANONIMIZADO)) return limpo;
-  return limpo.split(" ")[0] ?? null;
+export function primeiroNome(name: string | null | undefined): string | null {
+  if (typeof name !== "string") return null;
+  const clean = name.trim().replace(/\s+/g, " ");
+  if (clean === "") return null;
+  if (clean.startsWith(ROTULO_DE_ANONIMIZADO)) return clean;
+  return clean.split(" ")[0] ?? null;
 }
 
-/** Monta a mensagem. Função total: nunca lança, nunca devolve vazio. */
-export function montarAvisoDeCaso(aviso: AvisoDeCaso): string {
-  const t = (texto: string): string => traduzir(texto, aviso.idioma);
-  const failSafe = aviso.source === "guardrail_autofallback";
 
-  const linhas: string[] = [`🔔 ${aviso.marca}: ${t(aviso.atualizacao ? "case update waiting for you" : "new case waiting for you")}`, ""];
+export function montarAvisoDeCaso(notice: AvisoDeCaso): string {
+  const t = (text: string): string => traduzir(text, notice.idioma);
+  const failSafe = notice.source === "guardrail_autofallback";
 
-  linhas.push(`${t("Type")}: ${t(tipoDeCasoLabel(aviso.kind ?? "outro"))}`);
+  const rows: string[] = [`🔔 ${notice.marca}: ${t(notice.atualizacao ? "case update waiting for you" : "new case waiting for you")}`, ""];
 
-  // No caso de fail-safe o `title` é fixo e genérico (o motor o escreve quando a
-  // IA prometeu algo e não pôde cumprir) — a frase própria diz mais do que ele.
-  const assunto = failSafe
+  rows.push(`${t("Type")}: ${t(tipoDeCasoLabel(notice.kind ?? "outro"))}`);
+
+
+
+  const subject = failSafe
     ? t("The AI promised something and got stuck")
-    : sanitizarTextoDoLead(aviso.title, TETOS_DO_TEXTO_DO_LEAD.title);
-  if (assunto) linhas.push(`${t("Subject")}: ${assunto}`);
+    : sanitizarTextoDoLead(notice.title, TETOS_DO_TEXTO_DO_LEAD.title);
+  if (subject) rows.push(`${t("Subject")}: ${subject}`);
 
-  const cliente = primeiroNome(aviso.nomeDoCliente);
-  if (cliente) linhas.push(`${t("Client")}: ${cliente}`);
+  const customer = primeiroNome(notice.nomeDoCliente);
+  if (customer) rows.push(`${t("Client")}: ${customer}`);
 
-  const precisa = sanitizarTextoDoLead(aviso.summary, TETOS_DO_TEXTO_DO_LEAD.summary);
-  if (precisa) {
-    // A ETIQUETA é a defesa barata contra phishing no caso de fail-safe:
-    if (failSafe) linhas.push(t("(assembled automatically; check the conversation)"));
-    linhas.push(`${t("What the customer needs")}: ${precisa}`);
+  const needs = sanitizarTextoDoLead(notice.summary, TETOS_DO_TEXTO_DO_LEAD.summary);
+  if (needs) {
+
+    if (failSafe) rows.push(t("(assembled automatically; check the conversation)"));
+    rows.push(`${t("What the customer needs")}: ${needs}`);
   }
 
-  const travou = sanitizarTextoDoLead(aviso.blocker, TETOS_DO_TEXTO_DO_LEAD.blocker);
-  if (travou) linhas.push(`${t("Why the AI got stuck")}: ${travou}`);
+  const stuck = sanitizarTextoDoLead(notice.blocker, TETOS_DO_TEXTO_DO_LEAD.blocker);
+  if (stuck) rows.push(`${t("Why the AI got stuck")}: ${stuck}`);
 
-  if (aviso.atualizacao) {
-    const pergunta = sanitizarTextoDoLead(aviso.atualizacao.ask, TETOS_DO_TEXTO_DO_LEAD.blocker);
-    const resposta = sanitizarTextoDoLead(aviso.atualizacao.info, TETOS_DO_TEXTO_DO_LEAD.summary);
-    if (pergunta) linhas.push(`${t("Team question")}: ${pergunta}`);
-    if (resposta) linhas.push(`${t("New information from the customer")}: ${resposta}`);
+  if (notice.atualizacao) {
+    const question = sanitizarTextoDoLead(notice.atualizacao.ask, TETOS_DO_TEXTO_DO_LEAD.blocker);
+    const reply = sanitizarTextoDoLead(notice.atualizacao.info, TETOS_DO_TEXTO_DO_LEAD.summary);
+    if (question) rows.push(`${t("Team question")}: ${question}`);
+    if (reply) rows.push(`${t("New information from the customer")}: ${reply}`);
   }
-  linhas.push("", `${t("Open")}: ${aviso.link}`, "");
-  const ciclo = aviso.atualizacao ? `ATUALIZACAO ${aviso.atualizacao.eventId} ` : "";
-  if (aviso.respostaWhatsappHabilitada) {
-    linhas.push(t("To guide the AI without talking to the customer directly, send:"));
-    linhas.push(`RESPONDER ${aviso.caseId} ${ciclo}<reply or decision>`);
-    linhas.push(t("To ask the AI to clarify something with the customer, send:"));
-    linhas.push(`PERGUNTAR ${aviso.caseId} ${ciclo}<question for the customer>`);
-    linhas.push(t("The AI uses your guidance and the history to continue the conversation."));
+  rows.push("", `${t("Open")}: ${notice.link}`, "");
+  const cycle = notice.atualizacao ? `ATUALIZACAO ${notice.atualizacao.eventId} ` : "";
+  if (notice.respostaWhatsappHabilitada) {
+    rows.push(t("To guide the AI without talking to the customer directly, send:"));
+    rows.push(`RESPONDER ${notice.caseId} ${cycle}<reply or decision>`);
+    rows.push(t("To ask the AI to clarify something with the customer, send:"));
+    rows.push(`PERGUNTAR ${notice.caseId} ${cycle}<question for the customer>`);
+    rows.push(t("The AI uses your guidance and the history to continue the conversation."));
   } else {
-    linhas.push(t("Replying here doesn't reach the client — open the link to reply."));
+    rows.push(t("Replying here doesn't reach the client — open the link to reply."));
   }
 
-  return linhas.join("\n");
+  return rows.join("\n");
 }
 
-/** A MENSAGEM DO BOTÃO "ENVIAR AVISO DE TESTE". */
-export function montarAvisoDeTeste(entrada: {
+
+export function montarAvisoDeTeste(input: {
   marca: string;
   idioma: Idioma;
-  /** O link já montado pelo servidor — a lista de casos desta instalação. */
+
   link: string;
-  /** Com a opção ligada, o teste ensina que a resposta ao AVISO DO CASO funciona. */
+
   respostaWhatsappHabilitada?: boolean;
 }): string {
-  const t = (texto: string): string => traduzir(texto, entrada.idioma);
+  const t = (textLocal: string): string => traduzir(textLocal, input.idioma);
   return [
-    `🔔 ${entrada.marca}: ${t("test alert")}`,
+    `🔔 ${input.marca}: ${t("test alert")}`,
     "",
     t("If this message arrived, case alerts are configured and working."),
     "",
@@ -109,9 +109,9 @@ export function montarAvisoDeTeste(entrada: {
       "When the automatic conversation gets stuck, the subject type, the client's first name, what they need, and a link to open the conversation arrive here.",
     ),
     "",
-    `${t("Open")}: ${entrada.link}`,
+    `${t("Open")}: ${input.link}`,
     "",
-    entrada.respostaWhatsappHabilitada
+    input.respostaWhatsappHabilitada
       ? t(
           "To guide the AI, reply to a case alert with RESPONDER or PERGUNTAR, the case ID and your message. Replying to this test message reaches no one.",
         )

@@ -12,12 +12,12 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
-describe("seletor de modelo do agente", () => {
-  it("aceita o identificador manual quando o catálogo do provedor está vazio", async () => {
+describe("agent model selector", () => {
+  it("accepts manual identifier when provider catalog is empty", async () => {
     const onChange = vi.fn();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-    function SeletorControlado() {
+    function SelectorControlled() {
       const [model, setModel] = useState("");
       return (
         <ModelPicker
@@ -34,12 +34,12 @@ describe("seletor de modelo do agente", () => {
 
     render(
       <QueryClientProvider client={client}>
-        <SeletorControlado />
+        <SelectorControlled />
       </QueryClientProvider>,
     );
 
-    const campo = await screen.findByRole("textbox", { name: "Model" });
-    await userEvent.type(campo, "inclusionai/ling-3.0-flash-fin:free");
+    const field = await screen.findByRole("textbox", { name: "Model" });
+    await userEvent.type(field, "inclusionai/ling-3.0-flash-fin:free");
 
     expect(onChange).toHaveBeenLastCalledWith("inclusionai/ling-3.0-flash-fin:free", {
       contextWindow: null,

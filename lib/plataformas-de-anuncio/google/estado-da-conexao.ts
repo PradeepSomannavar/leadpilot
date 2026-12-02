@@ -1,4 +1,4 @@
-/** O que a TELA precisa saber sobre a conexão do Google Ads — nada além. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface EstadoDaConexaoGoogle {
@@ -29,7 +29,7 @@ export async function lerEstadoDaConexaoGoogle(
     .eq("platform", "google_ads")
     .maybeSingle();
 
-  const linha = data as {
+  const row = data as {
     google_refresh_token_encrypted: string | null;
     google_customer_id: string | null;
     google_login_customer_id: string | null;
@@ -44,16 +44,16 @@ export async function lerEstadoDaConexaoGoogle(
   } | null;
 
   return {
-    qualificationStageId: linha?.google_qualification_stage_id ?? null,
-    qualificationActionId: linha?.google_qualification_action_id ?? null,
-    api: linha?.google_api ?? "data_manager",
-    temRefreshToken: Boolean(linha?.google_refresh_token_encrypted),
-    habilitada: linha?.enabled ?? false,
-    customerId: linha?.google_customer_id ?? null,
-    loginCustomerId: linha?.google_login_customer_id ?? null,
-    conversionActionId: linha?.google_conversion_action_id ?? null,
-    modoDeValorDaVenda: linha?.google_purchase_value_mode ?? "obrigatorio",
-    categoriaDaVenda: linha?.google_purchase_category ?? "PURCHASE",
-    enviarTelefone: linha?.google_send_hashed_phone === true,
+    qualificationStageId: row?.google_qualification_stage_id ?? null,
+    qualificationActionId: row?.google_qualification_action_id ?? null,
+    api: row?.google_api ?? "data_manager",
+    temRefreshToken: Boolean(row?.google_refresh_token_encrypted),
+    habilitada: row?.enabled ?? false,
+    customerId: row?.google_customer_id ?? null,
+    loginCustomerId: row?.google_login_customer_id ?? null,
+    conversionActionId: row?.google_conversion_action_id ?? null,
+    modoDeValorDaVenda: row?.google_purchase_value_mode ?? "obrigatorio",
+    categoriaDaVenda: row?.google_purchase_category ?? "PURCHASE",
+    enviarTelefone: row?.google_send_hashed_phone === true,
   };
 }

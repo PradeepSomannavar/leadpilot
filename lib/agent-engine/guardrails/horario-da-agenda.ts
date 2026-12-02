@@ -1,20 +1,17 @@
-/**
- * Gate de HORÁRIO SEM FONTE — a garantia DURA de que todo dia+horário que o modelo
- * escreve ao cliente saiu da agenda NESTE turno, e de que "está agendada" só sai …
- */
+
 
 export interface HorariosDaAgenda {
-  /** Arma o gate. Falso/ausente = no-op. */
+
   ativo: boolean;
-  /** Fuso em que o texto do cliente fala (o `fuso_da_regra` da agenda). */
+
   fuso: string;
-  /** Instantes ISO da `horarios[]` que as tools de agenda devolveram NESTE turno. */
+
   livres: readonly string[];
-  /** Instantes ISO dos compromissos deste contato (já existentes + marcados neste turno). */
+
   doContato: readonly string[];
-  /** `crm_book_appointment`/`crm_reschedule_appointment` gravou com sucesso neste turno. */
+
   marcouNesteTurno: boolean;
-  /** Quantas vezes este gate já vetou neste turno — escala o ensino. */
+
   vetosAnteriores: number;
 }
 
@@ -23,25 +20,25 @@ export interface HorarioCitado {
   rotulo: string;
 }
 
-const DATA_DM = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g;
-// "9h", "9h15", "09:15", "11:00" — não casa "1/2", "R$ 10,00" nem o "15" de "15/11".
-const HORA = /\b(\d{1,2})(?:h(\d{2})?|:(\d{2}))(?![\d/])/g;
+const DM_DATE = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g;
 
-const CONFIRMACAO = [
+const HOUR = /\b(\d{1,2})(?:h(\d{2})?|:(\d{2}))(?![\d/])/g;
+
+const CONFIRMATION = [
   /\b(esta|ficou|foi|fica|segue|estao|ficaram)\s+(confirmad|agendad|marcad|reservad|garantid)[oa]s?\b/,
   /\b(confirmad|agendad|marcad|reservad)[oa]s?\s*(com sucesso|para voce|pra voce)\b/,
   /\b(agendamento|consulta|teleconsulta|reserva)\s+(confirmad|feit|realizad)[oa]\b/,
 ];
-const NEGACAO = /\b(nao|ainda nao|sem)\s+(\w+\s+){0,2}$/;
+const NEGATION = /\b(nao|ainda nao|sem)\s+(\w+\s+){0,2}$/;
 
-function semAcento(texto: string): string {
-  return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function unaccented(text: string): string {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
-/** Desvio do fuso (ms) num instante — Intl, sem tabela própria de horário de verão. */
-function desvioDoFuso(instante: number, fuso: string): number {
-  const partes = new Intl.DateTimeFormat('en-US', {
-    timeZone: fuso,
+
+function timezoneOffset(instant: number, timezone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
     hourCycle: 'h23',
     year: 'numeric',
     month: '2-digit',
@@ -49,82 +46,79 @@ function desvioDoFuso(instante: number, fuso: string): number {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
-  }).formatToParts(new Date(instante));
-  const v = (t: string) => Number(partes.find((p) => p.type === t)?.value);
-  const comoUtc = Date.UTC(v('year'), v('month') - 1, v('day'), v('hour'), v('minute'), v('second'));
-  return comoUtc - instante;
+  }).formatToParts(new Date(instant));
+  const v = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const asUtc = Date.UTC(v('year'), v('month') - 1, v('day'), v('hour'), v('minute'), v('second'));
+  return asUtc - instant;
 }
 
-/** Hora de parede no fuso → instante. Duas passadas cobrem a virada de horário de verão. */
+
 export function instanteLocal(
-  ano: number,
-  mes: number,
-  dia: number,
-  hora: number,
-  minuto: number,
-  fuso: string,
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  timezone: string,
 ): number {
-  const ingenuo = Date.UTC(ano, mes - 1, dia, hora, minuto);
-  let t = ingenuo - desvioDoFuso(ingenuo, fuso);
-  t = ingenuo - desvioDoFuso(t, fuso);
+  const naive = Date.UTC(year, month - 1, day, hour, minute);
+  let t = naive - timezoneOffset(naive, timezone);
+  t = naive - timezoneOffset(t, timezone);
   return t;
 }
 
-function anoLocal(instante: number, fuso: string): { ano: number; mes: number; dia: number } {
-  const p = new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit' })
-    .format(new Date(instante))
+function localYear(instant: number, timezone: string): { ano: number; mes: number; dia: number } {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date(instant))
     .split('-')
     .map(Number);
   return { ano: p[0] ?? 1970, mes: p[1] ?? 1, dia: p[2] ?? 1 };
 }
 
-/**
- * Cada horário fica com a data `DD/MM` mais próxima ANTES dele; numa mensagem com uma
- * data só, todos os horários são dela (a mensagem de agendamento põe a hora na linha de baixo).
- */
-export function horariosCitados(corpo: string, agora: Date, fuso: string): HorarioCitado[] {
-  const hoje = anoLocal(agora.getTime(), fuso);
-  const datas = [...corpo.matchAll(DATA_DM)]
+
+export function horariosCitados(body: string, now: Date, timezone: string): HorarioCitado[] {
+  const today = localYear(now.getTime(), timezone);
+  const dates = [...body.matchAll(DM_DATE)]
     .map((m) => {
-      const dia = Number(m[1]);
-      const mes = Number(m[2]);
-      if (!(dia >= 1 && dia <= 31 && mes >= 1 && mes <= 12)) return null;
-      let ano = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : hoje.ano;
-      // "05/01" dito em dezembro é janeiro que vem.
-      if (!m[3] && (mes < hoje.mes - 2 || (mes === hoje.mes - 2 && dia < hoje.dia))) ano += 1;
-      return { pos: m.index ?? 0, fim: (m.index ?? 0) + m[0].length, dia, mes, ano };
+      const day = Number(m[1]);
+      const month = Number(m[2]);
+      if (!(day >= 1 && day <= 31 && month >= 1 && month <= 12)) return null;
+      let year = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : today.ano;
+
+      if (!m[3] && (month < today.mes - 2 || (month === today.mes - 2 && day < today.dia))) year += 1;
+      return { pos: m.index ?? 0, fim: (m.index ?? 0) + m[0].length, dia: day, mes: month, ano: year };
     })
     .filter((d): d is NonNullable<typeof d> => d !== null);
-  if (datas.length === 0) return [];
+  if (dates.length === 0) return [];
 
   const out: HorarioCitado[] = [];
-  for (const h of corpo.matchAll(HORA)) {
+  for (const h of body.matchAll(HOUR)) {
     const pos = h.index ?? 0;
-    if (datas.some((d) => pos >= d.pos && pos < d.fim)) continue;
-    const hora = Number(h[1]);
-    const minuto = Number(h[2] ?? h[3] ?? 0);
-    if (hora > 23 || minuto > 59) continue;
-    const antes = datas.filter((d) => d.pos < pos);
-    const alvo = antes.length > 0 ? antes[antes.length - 1] : datas.length === 1 ? datas[0] : undefined;
-    if (!alvo) continue;
+    if (dates.some((d) => pos >= d.pos && pos < d.fim)) continue;
+    const hour = Number(h[1]);
+    const minute = Number(h[2] ?? h[3] ?? 0);
+    if (hour > 23 || minute > 59) continue;
+    const before = dates.filter((d) => d.pos < pos);
+    const target = before.length > 0 ? before[before.length - 1] : dates.length === 1 ? dates[0] : undefined;
+    if (!target) continue;
     out.push({
-      instante: instanteLocal(alvo.ano, alvo.mes, alvo.dia, hora, minuto, fuso),
-      rotulo: `${String(alvo.dia).padStart(2, '0')}/${String(alvo.mes).padStart(2, '0')} ${hora}h${minuto ? String(minuto).padStart(2, '0') : ''}`,
+      instante: instanteLocal(target.ano, target.mes, target.dia, hour, minute, timezone),
+      rotulo: `${String(target.dia).padStart(2, '0')}/${String(target.mes).padStart(2, '0')} ${hour}h${minute ? String(minute).padStart(2, '0') : ''}`,
     });
   }
   return out;
 }
 
-export function afirmaQueMarcou(corpo: string): boolean {
-  const b = semAcento(corpo);
-  return CONFIRMACAO.some((re) => {
+export function afirmaQueMarcou(body: string): boolean {
+  const b = unaccented(body);
+  return CONFIRMATION.some((re) => {
     const m = re.exec(b);
     if (!m) return false;
-    return !NEGACAO.test(b.slice(Math.max(0, (m.index ?? 0) - 20), m.index));
+    return !NEGATION.test(b.slice(Math.max(0, (m.index ?? 0) - 20), m.index));
   });
 }
 
-function minuto(iso: string): number | null {
+function minute(iso: string): number | null {
   const t = Date.parse(iso);
   return Number.isNaN(t) ? null : Math.floor(t / 60_000);
 }
@@ -133,51 +127,51 @@ export type VereditoDoHorario =
   | { pass: true }
   | { pass: false; code: 'agenda_confirmou_sem_marcar' | 'horario_sem_fonte'; reason: string };
 
-const SAIDA_PELA_EQUIPE =
+const TEAM_OUTPUT =
   "Don't write any day or time in this message and don't say it's booked. Say \"I'll ask the team to finish it and they'll get back to you here.\" and call the tool to hand over to a human.";
 
-export function avaliarHorarios(corpo: string, agora: Date, h: HorariosDaAgenda | undefined): VereditoDoHorario {
+export function avaliarHorarios(body: string, now: Date, h: HorariosDaAgenda | undefined): VereditoDoHorario {
   if (h === undefined || !h.ativo) return { pass: true };
-  const citados = horariosCitados(corpo, agora, h.fuso);
-  const doContato = new Set(h.doContato.map(minuto).filter((m): m is number => m !== null));
-  const livres = new Set(h.livres.map(minuto).filter((m): m is number => m !== null));
-  const escalar = h.vetosAnteriores >= 2;
+  const cited = horariosCitados(body, now, h.fuso);
+  const fromContact = new Set(h.doContato.map(minute).filter((m): m is number => m !== null));
+  const availableItems = new Set(h.livres.map(minute).filter((m): m is number => m !== null));
+  const escalate = h.vetosAnteriores >= 2;
 
-  if (afirmaQueMarcou(corpo) && !h.marcouNesteTurno) {
-    // Falar da consulta que o cliente JÁ tem é legítimo: a data citada precisa ser dela.
-    const sobreExistente =
-      citados.length > 0
-        ? citados.every((c) => doContato.has(Math.floor(c.instante / 60_000)))
-        : doContato.size > 0;
-    if (!sobreExistente) {
+  if (afirmaQueMarcou(body) && !h.marcouNesteTurno) {
+
+    const onExisting =
+      cited.length > 0
+        ? cited.every((c) => fromContact.has(Math.floor(c.instante / 60_000)))
+        : fromContact.size > 0;
+    if (!onExisting) {
       return {
         pass: false,
         code: 'agenda_confirmou_sem_marcar',
-        reason: escalar
-          ? SAIDA_PELA_EQUIPE
+        reason: escalate
+          ? TEAM_OUTPUT
           : "You wrote that the appointment is booked/confirmed, but crm_book_appointment did NOT save anything this turn. Nothing was booked. If you already have the patient's details, call crm_find_free_slots for the chosen day and then crm_book_appointment, and only then confirm. If details are missing, ask for them without saying it's booked.",
       };
     }
   }
 
-  const semFonte = citados.filter((c) => {
+  const withoutSource = cited.filter((c) => {
     const m = Math.floor(c.instante / 60_000);
-    return !livres.has(m) && !doContato.has(m);
+    return !availableItems.has(m) && !fromContact.has(m);
   });
-  if (semFonte.length === 0) return { pass: true };
-  const lista = [...new Set(semFonte.map((c) => c.rotulo))].slice(0, 12).join(', ');
+  if (withoutSource.length === 0) return { pass: true };
+  const list = [...new Set(withoutSource.map((c) => c.rotulo))].slice(0, 12).join(', ');
   return {
     pass: false,
     code: 'horario_sem_fonte',
-    reason: escalar
-      ? SAIDA_PELA_EQUIPE
-      : `These times did NOT come from the calendar this turn (crm_find_free_slots or the \`horarios\` list from the booking attempt): ${lista}. They may be taken. For each day you'll mention, call crm_find_free_slots with \`dia\` (YYYY-MM-DD) and limit 50, and write ONLY the times that come back in the response. Don't complete the list from memory.`,
+    reason: escalate
+      ? TEAM_OUTPUT
+      : `These times did NOT come from the calendar this turn (crm_find_free_slots or the \`horarios\` list from the booking attempt): ${list}. They may be taken. For each day you'll mention, call crm_find_free_slots with \`dia\` (YYYY-MM-DD) and limit 50, and write ONLY the times that come back in the response. Don't complete the list from memory.`,
   };
 }
 
-/** O objeto de topo do resultado: objeto, JSON em string ou `content[].text` (MCP). */
-function topoDoResultado(resultado: unknown): Record<string, unknown> | null {
-  let r: unknown = resultado;
+
+function resultTop(result: unknown): Record<string, unknown> | null {
+  let r: unknown = result;
   if (typeof r === 'string') {
     try {
       r = JSON.parse(r);
@@ -186,57 +180,54 @@ function topoDoResultado(resultado: unknown): Record<string, unknown> | null {
     }
   }
   if (r === null || typeof r !== 'object' || Array.isArray(r)) return null;
-  const conteudo = (r as { content?: unknown }).content;
-  if (Array.isArray(conteudo)) {
-    const texto = conteudo.find(
+  const content = (r as { content?: unknown }).content;
+  if (Array.isArray(content)) {
+    const text = content.find(
       (c): c is { text: string } => typeof (c as { text?: unknown } | null)?.text === 'string',
     );
-    return texto ? topoDoResultado(texto.text) : null;
+    return text ? resultTop(text.text) : null;
   }
   return r as Record<string, unknown>;
 }
 
-function instanteValido(v: unknown): v is string {
+function validInstant(v: unknown): v is string {
   return typeof v === 'string' && !Number.isNaN(Date.parse(v));
 }
 
 export interface ColheitaDaFerramenta {
-  /** `inicio` de cada item de `horarios[]` de TOPO — o que a agenda disse que está livre. */
+
   livres: string[];
-  /** O instante gravado, só quando a marcação/remarcação gravou. */
+
   marcados: string[];
   marcou: boolean;
   fuso: string | null;
 }
 
-/**
- * O que uma tool de agenda DEVOLVEU, sem olhar o nome dela: `crm_find_free_slots`, a
- * conjunta `crm_find_and_book_appointment` (que, com o horário pedido ocupado, devolve …
- */
-export function colherDaFerramenta(resultado: unknown): ColheitaDaFerramenta {
-  const topo = topoDoResultado(resultado);
-  if (topo === null) return { livres: [], marcados: [], marcou: false, fuso: null };
-  const horarios: unknown[] = Array.isArray(topo.horarios) ? topo.horarios : [];
-  const livres = horarios
+
+export function colherDaFerramenta(result: unknown): ColheitaDaFerramenta {
+  const top = resultTop(result);
+  if (top === null) return { livres: [], marcados: [], marcou: false, fuso: null };
+  const times: unknown[] = Array.isArray(top.horarios) ? top.horarios : [];
+  const availableItems = times
     .filter((h): h is Record<string, unknown> => typeof h === 'object' && h !== null)
     .filter((h) => h.disponivel !== false)
     .map((h) => h.inicio)
-    .filter(instanteValido);
-  const marcou = marcouComSucesso(topo);
-  const compromisso =
-    typeof topo.compromisso === 'object' && topo.compromisso !== null
-      ? (topo.compromisso as Record<string, unknown>)
+    .filter(validInstant);
+  const booked = marcouComSucesso(top);
+  const appointment =
+    typeof top.compromisso === 'object' && top.compromisso !== null
+      ? (top.compromisso as Record<string, unknown>)
       : {};
-  const marcados = marcou
-    ? [compromisso.starts_at, topo.new_starts_at, topo.starts_at].filter(instanteValido)
+  const marked = booked
+    ? [appointment.starts_at, top.new_starts_at, top.starts_at].filter(validInstant)
     : [];
-  const fuso = typeof topo.fuso_da_regra === 'string' && topo.fuso_da_regra ? topo.fuso_da_regra : null;
-  return { livres, marcados, marcou, fuso };
+  const timezone = typeof top.fuso_da_regra === 'string' && top.fuso_da_regra ? top.fuso_da_regra : null;
+  return { livres: availableItems, marcados: marked, marcou: booked, fuso: timezone };
 }
 
-/** A tool de marcação/remarcação gravou? (`marcado`/`remarcado` true, ou devolveu o compromisso). */
-export function marcouComSucesso(resultado: unknown): boolean {
-  let r: unknown = resultado;
+
+export function marcouComSucesso(result: unknown): boolean {
+  let r: unknown = result;
   if (typeof r === 'string') {
     try {
       r = JSON.parse(r);

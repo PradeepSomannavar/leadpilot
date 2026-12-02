@@ -7,11 +7,11 @@ import ts from "typescript";
 const INBOUND = join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts");
 const CLASSIFICADORES = ["classifyStage", "classifyJailbreak", "perguntarManipulacaoAoJev"] as const;
 
-function paralelismoDosClassificadores(texto: string) {
-  const ast = ts.createSourceFile("inbound.ts", texto, ts.ScriptTarget.Latest, true);
+function paralelismoOfClassificadores(text: string) {
+  const ast = ts.createSourceFile("inbound.ts", text, ts.ScriptTarget.Latest, true);
   const achados: Array<{ nome: string; promiseAll: ts.CallExpression | null }> = [];
 
-  const ePromiseAll = (n: ts.Node): n is ts.CallExpression =>
+  const andPromiseAll = (n: ts.Node): n is ts.CallExpression =>
     ts.isCallExpression(n) &&
     ts.isPropertyAccessExpression(n.expression) &&
     ts.isIdentifier(n.expression.expression) &&
@@ -24,97 +24,97 @@ function paralelismoDosClassificadores(texto: string) {
       ts.isIdentifier(node.expression) &&
       (CLASSIFICADORES as readonly string[]).includes(node.expression.text)
     ) {
-      let atual: ts.Node = node;
+      let current: ts.Node = node;
       while (
-        atual.parent &&
-        (ts.isParenthesizedExpression(atual.parent) || ts.isConditionalExpression(atual.parent))
+        current.parent &&
+        (ts.isParenthesizedExpression(current.parent) || ts.isConditionalExpression(current.parent))
       ) {
-        atual = atual.parent;
+        current = current.parent;
       }
-      const array = atual.parent;
-      const chamada = array && ts.isArrayLiteralExpression(array) ? array.parent : undefined;
-      const guardadaEm =
-        ts.isVariableDeclaration(atual.parent) &&
-        ts.isIdentifier(atual.parent.name) &&
-        ts.isVariableDeclarationList(atual.parent.parent) &&
-        (atual.parent.parent.flags & ts.NodeFlags.Const) !== 0
-          ? atual.parent
+      const array = current.parent;
+      const call = array && ts.isArrayLiteralExpression(array) ? array.parent : undefined;
+      const savedIn =
+        ts.isVariableDeclaration(current.parent) &&
+        ts.isIdentifier(current.parent.name) &&
+        ts.isVariableDeclarationList(current.parent.parent) &&
+        (current.parent.parent.flags & ts.NodeFlags.Const) !== 0
+          ? current.parent
           : null;
       achados.push({
         nome: node.expression.text,
         promiseAll:
-          chamada && ePromiseAll(chamada)
-            ? chamada
-            : guardadaEm
-              ? promiseAllDaConst((guardadaEm.name as ts.Identifier).text, guardadaEm.end)
+          call && andPromiseAll(call)
+            ? call
+            : savedIn
+              ? promiseAllOfConst((savedIn.name as ts.Identifier).text, savedIn.end)
               : null,
       });
     }
     ts.forEachChild(node, visit);
   };
-  /** O `Promise.all` que recebe a `const` como elemento — `null` se ela é esperada antes dele. */
-  function promiseAllDaConst(nome: string, desde: number): ts.CallExpression | null {
-    let achado: ts.CallExpression | null = null;
-    let esperadaAntes = false;
-    const procurar = (n: ts.Node) => {
-      if (ts.isIdentifier(n) && n.text === nome && n.pos >= desde) {
+
+  function promiseAllOfConst(name: string, since: number): ts.CallExpression | null {
+    let find: ts.CallExpression | null = null;
+    let expectedBefore = false;
+    const search = (n: ts.Node) => {
+      if (ts.isIdentifier(n) && n.text === name && n.pos >= since) {
         const pai = n.parent;
-        if (ts.isArrayLiteralExpression(pai) && ePromiseAll(pai.parent)) achado ??= pai.parent;
-        // Em ordem de fonte: um `await` visto antes do array é espera em série.
-        else if (ts.isAwaitExpression(pai) && achado === null) esperadaAntes = true;
+        if (ts.isArrayLiteralExpression(pai) && andPromiseAll(pai.parent)) find ??= pai.parent;
+
+        else if (ts.isAwaitExpression(pai) && find === null) expectedBefore = true;
       }
-      ts.forEachChild(n, procurar);
+      ts.forEachChild(n, search);
     };
-    procurar(ast);
-    return esperadaAntes ? null : achado;
+    search(ast);
+    return expectedBefore ? null : find;
   }
 
   visit(ast);
   return achados;
 }
 
-describe("classificadores auxiliares do turno — em paralelo, nunca em série", () => {
-  const fonte = readFileSync(INBOUND, "utf8");
+describe("auxiliary shift classifiers — in parallel, never in series", () => {
+  const source = readFileSync(INBOUND, "utf8");
 
-  it("cada classificador é chamado exatamente uma vez no turno", () => {
-    const achados = paralelismoDosClassificadores(fonte);
+  it("each classifier is called exactly once in the round", () => {
+    const achados = paralelismoOfClassificadores(source);
     expect(achados.map((a) => a.nome).sort()).toEqual([...CLASSIFICADORES].sort());
   });
 
-  it("todos são elementos do MESMO Promise.all", () => {
-    const achados = paralelismoDosClassificadores(fonte);
+  it("they are all elements of the SAME Promise.all", () => {
+    const achados = paralelismoOfClassificadores(source);
     expect(achados.every((a) => a.promiseAll !== null)).toBe(true);
     expect(new Set(achados.map((a) => a.promiseAll)).size).toBe(1);
   });
 
-  it("controle negativo: esperar um deles sozinho é acusado", () => {
-    // Tira o `classifyJailbreak` do array e o espera depois, em série — a
-    // regressão exata que este arquivo existe para pegar.
-    const sabotado = `${fonte}\nasync function emSerie() { await classifyJailbreak(a, b, c, d, e); }`;
-    const achados = paralelismoDosClassificadores(sabotado);
+  it("negative control: waiting for one of them alone is accused", () => {
+
+
+    const sabotado = `${source}\nasync function emSerie() { await classifyJailbreak(a, b, c, d, e); }`;
+    const achados = paralelismoOfClassificadores(sabotado);
     expect(achados.filter((a) => a.promiseAll === null).map((a) => a.nome)).toEqual([
       "classifyJailbreak",
     ]);
   });
 
-  it("controle negativo: a promessa guardada numa const e esperada ANTES do Promise.all é acusada", () => {
+  it("negative control: the promise stored in a const and expected BEFORE Promise.all is accused", () => {
     const ancora = "    const [stageResultado, jailbreakVerdict, manipulacaoDoJev] = await Promise.all([";
-    const sabotado = fonte.replace(ancora, `    await perguntaAoJev;\n${ancora}`);
-    expect(sabotado).not.toBe(fonte);
-    const achados = paralelismoDosClassificadores(sabotado);
+    const sabotado = source.replace(ancora, `    await perguntaAoJev;\n${ancora}`);
+    expect(sabotado).not.toBe(source);
+    const achados = paralelismoOfClassificadores(sabotado);
     expect(achados.filter((a) => a.promiseAll === null).map((a) => a.nome)).toEqual([
       "perguntarManipulacaoAoJev",
     ]);
   });
 
-  it("controle negativo: dois Promise.all separados (um por classificador) são acusados", () => {
-    const sabotado = fonte.replace(
+  it("negative control: two separate Promise.all (one per classifier) are charged", () => {
+    const sabotado = source.replace(
       "const [stageResultado, jailbreakVerdict, manipulacaoDoJev] = await Promise.all([",
       "const [stageResultado] = await Promise.all([",
     );
-    expect(sabotado).not.toBe(fonte);
-    const separado = `${sabotado}\nasync function outro() { await Promise.all([classifyStage(a, b, c, d, e)]); }`;
-    const achados = paralelismoDosClassificadores(separado);
+    expect(sabotado).not.toBe(source);
+    const separate = `${sabotado}\nasync function outro() { await Promise.all([classifyStage(a, b, c, d, e)]); }`;
+    const achados = paralelismoOfClassificadores(separate);
     expect(new Set(achados.map((a) => a.promiseAll)).size).toBeGreaterThan(1);
   });
 });

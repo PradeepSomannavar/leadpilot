@@ -10,15 +10,15 @@ import {
 } from "@/lib/escalacao/devolucao-automatica";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const SESSAO = "33333333-3333-4333-8333-333333333333";
-const AGORA = Date.parse("2026-09-17T15:00:00Z");
-const min = (n: number) => new Date(AGORA - n * 60_000).toISOString();
+const SESSION = "33333333-3333-4333-8333-333333333333";
+const NOW = Date.parse("2026-09-17T15:00:00Z");
+const min = (n: number) => new Date(NOW - n * 60_000).toISOString();
 
-function conversa(sobrescreve: Partial<ConversaEmHandoff> = {}): ConversaEmHandoff {
+function conversation(overwrites: Partial<ConversaEmHandoff> = {}): ConversaEmHandoff {
   return {
     id: "44444444-4444-4444-8444-444444444444",
     organization_id: ORG,
-    channel_session_id: SESSAO,
+    channel_session_id: SESSION,
     status: "pending",
     assignee_kind: "user",
     assigned_to_user_id: null,
@@ -28,18 +28,18 @@ function conversa(sobrescreve: Partial<ConversaEmHandoff> = {}): ConversaEmHando
     last_outbound_at: null,
     status_changed_at: min(90),
     metadata: {},
-    ...sobrescreve,
+    ...overwrites,
   };
 }
 
-const selecao = (prazo = 60) => ({
-  prazoPorOrg: new Map([[ORG, prazo]]),
-  sessoesComAgente: new Map([[ORG, new Set([SESSAO])]]),
-  agoraMs: AGORA,
+const selection = (deadline = 60) => ({
+  prazoPorOrg: new Map([[ORG, deadline]]),
+  sessoesComAgente: new Map([[ORG, new Set([SESSION])]]),
+  agoraMs: NOW,
 });
 
 describe("lerPrazoDeDevolucaoMinutos — o knob no jsonb", () => {
-  it("ausente, nulo, fora da faixa ou de tipo errado é 'nunca'", () => {
+  it("missing, null, out of range or of wrong type is 'never'", () => {
     expect(lerPrazoDeDevolucaoMinutos(null)).toBeNull();
     expect(lerPrazoDeDevolucaoMinutos({})).toBeNull();
     expect(lerPrazoDeDevolucaoMinutos({ routing: {} })).toBeNull();
@@ -49,13 +49,13 @@ describe("lerPrazoDeDevolucaoMinutos — o knob no jsonb", () => {
     expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 100_000 } })).toBeNull();
   });
 
-  it("dentro da faixa devolve o inteiro", () => {
+  it("within range returns the integer", () => {
     expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 60 } })).toBe(60);
     expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 5 } })).toBe(5);
     expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 1440 } })).toBe(1440);
   });
 
-  it("aceita prazo longo, até 30 dias — e ainda recusa acima do teto", () => {
+  it("accepts long terms, up to 30 days — and still refuses above the ceiling", () => {
     expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 5000 } })).toBe(5000);
     expect(
       lerPrazoDeDevolucaoMinutos({
@@ -70,121 +70,121 @@ describe("lerPrazoDeDevolucaoMinutos — o knob no jsonb", () => {
   });
 });
 
-describe("ultimoSinalHumanoMs — de onde o relógio conta", () => {
-  it("é o MAIOR entre passagem, assumir e última saída", () => {
-    const c = conversa({ last_handoff_at: min(90), assigned_at: min(80), last_outbound_at: min(10) });
-    expect(ultimoSinalHumanoMs(c)).toBe(AGORA - 10 * 60_000);
+describe("ultimoSinalHumanoMs — where the clock counts from", () => {
+  it("is the BIGGEST between passing, taking over and last exit", () => {
+    const c = conversation({ last_handoff_at: min(90), assigned_at: min(80), last_outbound_at: min(10) });
+    expect(ultimoSinalHumanoMs(c)).toBe(NOW - 10 * 60_000);
   });
 
-  it("sem nenhum carimbo cai no status_changed_at; sem esse também, é null", () => {
+  it("without any stamp falls into status_changed_at; Without this one too, it's null", () => {
     expect(
-      ultimoSinalHumanoMs(conversa({ last_handoff_at: null, status_changed_at: min(70) })),
-    ).toBe(AGORA - 70 * 60_000);
+      ultimoSinalHumanoMs(conversation({ last_handoff_at: null, status_changed_at: min(70) })),
+    ).toBe(NOW - 70 * 60_000);
     expect(
-      ultimoSinalHumanoMs(conversa({ last_handoff_at: null, status_changed_at: null })),
+      ultimoSinalHumanoMs(conversation({ last_handoff_at: null, status_changed_at: null })),
     ).toBeNull();
   });
 });
 
-describe("avaliarDevolucao — quem vence", () => {
-  it("handoff formal parado há mais que o prazo: devolve, e diz o prazo", () => {
-    expect(avaliarDevolucao(conversa({ last_handoff_at: min(61) }), selecao(60))).toEqual({
+describe("evaluateReturn — who wins", () => {
+  it("formal handoff stopped longer than the deadline: return it, and say the deadline", () => {
+    expect(avaliarDevolucao(conversation({ last_handoff_at: min(61) }), selection(60))).toEqual({
       devolver: true,
       minutos: 60,
     });
   });
 
-  it("dentro do prazo: não devolve — inclusive no minuto exato anterior", () => {
-    expect(avaliarDevolucao(conversa({ last_handoff_at: min(59) }), selecao(60))).toEqual({
+  it("within the deadline: no refund — even in the exact minute before", () => {
+    expect(avaliarDevolucao(conversation({ last_handoff_at: min(59) }), selection(60))).toEqual({
       devolver: false,
       motivo: "dentro_do_prazo",
     });
   });
 
-  it("a pessoa respondeu há pouco: o relógio reinicia, mesmo com a passagem antiga", () => {
-    const c = conversa({ last_handoff_at: min(200), last_outbound_at: min(15) });
-    expect(avaliarDevolucao(c, selecao(60))).toEqual({ devolver: false, motivo: "dentro_do_prazo" });
+  it("the person replied a while ago: the clock resets, even with the old ticket", () => {
+    const c = conversation({ last_handoff_at: min(200), last_outbound_at: min(15) });
+    expect(avaliarDevolucao(c, selection(60))).toEqual({ devolver: false, motivo: "dentro_do_prazo" });
   });
 
-  it("organização sem prazo: nunca (IA-06 de sempre)", () => {
-    const sel = { ...selecao(60), prazoPorOrg: new Map<string, number>() };
-    expect(avaliarDevolucao(conversa({ last_handoff_at: min(500) }), sel)).toEqual({
+  it("organization without deadline: never (IA-06 always)", () => {
+    const sel = { ...selection(60), prazoPorOrg: new Map<string, number>() };
+    expect(avaliarDevolucao(conversation({ last_handoff_at: min(500) }), sel)).toEqual({
       devolver: false,
       motivo: "sem_prazo",
     });
   });
 
-  it("pausa pelo celular (silêncio finito, sem dono) não é handoff durável: fica de fora", () => {
-    const c = conversa({
+  it("pause via cell phone (finite silence, without owner) is not a durable handoff: it is left out", () => {
+    const c = conversation({
       assignee_kind: null,
       assigned_to_user_id: null,
-      bot_silenced_until: min(-30), // vence daqui a 30 min, sozinha
+      bot_silenced_until: min(-30),
       last_handoff_at: min(90),
     });
-    expect(avaliarDevolucao(c, selecao(60))).toEqual({
+    expect(avaliarDevolucao(c, selection(60))).toEqual({
       devolver: false,
       motivo: "nao_esta_com_humano",
     });
   });
 
-  it("dono humano atribuído conta como durável mesmo sem 'infinity'", () => {
-    const c = conversa({
+  it("assigned human owner counts as durable even without 'infinity'", () => {
+    const c = conversation({
       assignee_kind: "user",
       assigned_to_user_id: "11111111-1111-4111-8111-111111111111",
       assigned_at: min(75),
       bot_silenced_until: null,
       last_handoff_at: null,
     });
-    expect(avaliarDevolucao(c, selecao(60))).toEqual({ devolver: true, minutos: 60 });
+    expect(avaliarDevolucao(c, selection(60))).toEqual({ devolver: true, minutos: 60 });
   });
 
-  it("conversa encerrada não é devolvida", () => {
-    expect(avaliarDevolucao(conversa({ status: "closed", last_handoff_at: min(500) }), selecao(60))).toEqual({
+  it("Ended conversation is not returned", () => {
+    expect(avaliarDevolucao(conversation({ status: "closed", last_handoff_at: min(500) }), selection(60))).toEqual({
       devolver: false,
       motivo: "status_nao_devolvivel",
     });
   });
 
-  it("sessão sem agente publicado: não devolve para ninguém", () => {
-    const sel = { ...selecao(60), sessoesComAgente: new Map<string, Set<string>>() };
-    expect(avaliarDevolucao(conversa({ last_handoff_at: min(500) }), sel)).toEqual({
+  it("session without published agent: does not return it to anyone", () => {
+    const sel = { ...selection(60), sessoesComAgente: new Map<string, Set<string>>() };
+    expect(avaliarDevolucao(conversation({ last_handoff_at: min(500) }), sel)).toEqual({
       devolver: false,
       motivo: "sessao_sem_agente",
     });
   });
 
-  it("sem relógio nenhum: não devolve às cegas", () => {
-    const c = conversa({ last_handoff_at: null, status_changed_at: null });
-    expect(avaliarDevolucao(c, selecao(60))).toEqual({ devolver: false, motivo: "sem_relogio" });
+  it("without any watch: do not return blindly", () => {
+    const c = conversation({ last_handoff_at: null, status_changed_at: null });
+    expect(avaliarDevolucao(c, selection(60))).toEqual({ devolver: false, motivo: "sem_relogio" });
   });
 });
 
-describe("selecionarVencidas — o lote", () => {
-  it("devolve só as vencidas, cada uma com o prazo da própria organização", () => {
-    const OUTRA = "55555555-5555-4555-8555-555555555555";
-    const OUTRA_SESSAO = "66666666-6666-4666-8666-666666666666";
+describe("select Expired — the batch", () => {
+  it("returns only those due, each with the organization's own deadline", () => {
+    const OTHER = "55555555-5555-4555-8555-555555555555";
+    const OTHER_SESSION = "66666666-6666-4666-8666-666666666666";
     const sel = {
       prazoPorOrg: new Map([
         [ORG, 60],
-        [OUTRA, 15],
+        [OTHER, 15],
       ]),
       sessoesComAgente: new Map([
-        [ORG, new Set([SESSAO])],
-        [OUTRA, new Set([OUTRA_SESSAO])],
+        [ORG, new Set([SESSION])],
+        [OTHER, new Set([OTHER_SESSION])],
       ]),
-      agoraMs: AGORA,
+      agoraMs: NOW,
     };
-    const lote = [
-      conversa({ id: "a", last_handoff_at: min(61) }),
-      conversa({ id: "b", last_handoff_at: min(30) }),
-      conversa({
+    const batch = [
+      conversation({ id: "a", last_handoff_at: min(61) }),
+      conversation({ id: "b", last_handoff_at: min(30) }),
+      conversation({
         id: "c",
-        organization_id: OUTRA,
-        channel_session_id: OUTRA_SESSAO,
+        organization_id: OTHER,
+        channel_session_id: OTHER_SESSION,
         last_handoff_at: min(30),
       }),
     ];
-    expect(selecionarVencidas(lote, sel).map((v) => [v.conversa.id, v.minutos])).toEqual([
+    expect(selecionarVencidas(batch, sel).map((v) => [v.conversa.id, v.minutos])).toEqual([
       ["a", 60],
       ["c", 15],
     ]);

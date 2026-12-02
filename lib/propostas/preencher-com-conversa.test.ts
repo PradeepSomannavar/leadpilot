@@ -33,7 +33,7 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", async (importOriginal) => 
   return { ...real, runModelCall: vi.fn() };
 });
 
-const CAMPOS: CampoParaSugestao[] = [
+const FIELDS: CampoParaSugestao[] = [
   { caminho: "project.objective", rotulo: "Project goal" },
   { caminho: "scope.pages_list", rotulo: "Page list" },
 ];
@@ -51,7 +51,7 @@ describe("sugerirValoresDaConversa", () => {
     } as never);
 
     const r = await sugerirValoresDaConversa({
-      campos: CAMPOS, transcricao: "Cliente: quero gerar contatos",
+      campos: FIELDS, transcricao: "Cliente: quero gerar contatos",
       pool: {} as never, cfg: {} as never, tenantId: "org-1",
     });
 
@@ -70,7 +70,7 @@ describe("sugerirValoresDaConversa", () => {
       ] } }] },
     } as never);
 
-    const r = await sugerirValoresDaConversa({ campos: CAMPOS, transcricao: "x", pool: {} as never, cfg: {} as never, tenantId: "org-1" });
+    const r = await sugerirValoresDaConversa({ campos: FIELDS, transcricao: "x", pool: {} as never, cfg: {} as never, tenantId: "org-1" });
     expect(r).toEqual([{ campo: "project.objective", rotulo: "Project goal", valor: "Vender apartamentos" }]);
   });
 
@@ -83,14 +83,14 @@ describe("sugerirValoresDaConversa", () => {
       ] } }] },
     } as never);
 
-    const r = await sugerirValoresDaConversa({ campos: CAMPOS, transcricao: "x", pool: {} as never, cfg: {} as never, tenantId: "org-1" });
+    const r = await sugerirValoresDaConversa({ campos: FIELDS, transcricao: "x", pool: {} as never, cfg: {} as never, tenantId: "org-1" });
     expect(r).toEqual([{ campo: "scope.pages_list", rotulo: "Page list", valor: "Home, Sobre, Contato" }]);
   });
 
   it("modelo não chama a tool: devolve lista vazia, nunca lança", async () => {
     const { runModelCall } = await import("@/lib/agent-engine/edge/llm/run-model-call");
     vi.mocked(runModelCall).mockResolvedValue({ result: { toolCalls: [] } } as never);
-    const r = await sugerirValoresDaConversa({ campos: CAMPOS, transcricao: "x", pool: {} as never, cfg: {} as never, tenantId: "org-1" });
+    const r = await sugerirValoresDaConversa({ campos: FIELDS, transcricao: "x", pool: {} as never, cfg: {} as never, tenantId: "org-1" });
     expect(r).toEqual([]);
   });
 
@@ -105,7 +105,7 @@ describe("sugerirValoresDaConversa", () => {
   it("sem transcrição, nem chama o modelo — nada para ler", async () => {
     const { runModelCall } = await import("@/lib/agent-engine/edge/llm/run-model-call");
     vi.mocked(runModelCall).mockClear();
-    const r = await sugerirValoresDaConversa({ campos: CAMPOS, transcricao: "   ", pool: {} as never, cfg: {} as never, tenantId: "org-1" });
+    const r = await sugerirValoresDaConversa({ campos: FIELDS, transcricao: "   ", pool: {} as never, cfg: {} as never, tenantId: "org-1" });
     expect(r).toEqual([]);
     expect(runModelCall).not.toHaveBeenCalled();
   });
@@ -114,7 +114,7 @@ describe("sugerirValoresDaConversa", () => {
     const { runModelCall, LlmBudgetExceededError } = await import("@/lib/agent-engine/edge/llm/run-model-call");
     vi.mocked(runModelCall).mockRejectedValue(new LlmBudgetExceededError());
     await expect(
-      sugerirValoresDaConversa({ campos: CAMPOS, transcricao: "x", pool: {} as never, cfg: {} as never, tenantId: "org-1" }),
+      sugerirValoresDaConversa({ campos: FIELDS, transcricao: "x", pool: {} as never, cfg: {} as never, tenantId: "org-1" }),
     ).rejects.toThrow();
   });
 });

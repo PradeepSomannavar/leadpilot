@@ -1,7 +1,3 @@
-/**
- * TROCAR DE PLANO — um caminho só, para a empresa (Plano e cobrança) e para o
- * dono (card do tenant). Spec da cobrança do revendedor §7e, §7g; D-3, D-4, D-13.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
@@ -25,7 +21,7 @@ export type ResultadoDaTroca =
     }
   | { ok: false; status: number; code: string; message: string; details?: unknown };
 
-interface Atual {
+interface Current {
   plano_id: string;
   plano_agendado_id: string | null;
   estado: EstadoDaAssinatura;
@@ -36,7 +32,6 @@ interface Atual {
   proximo_vencimento: string | null;
   checkout_url: string | null;
   checkout_expira_em: string | null;
-  /** A id da sessão de pagamento no provedor (Stripe `cs_…`, Asaas `pay_…`) — #2609. */
   checkout_sessao_id: string | null;
   periodo_pago_desde: string | null;
   troca_id: string | null;
@@ -46,7 +41,7 @@ interface Atual {
   troca_pagamento_url: string | null;
   troca_reserva_ate: string | null;
 }
-interface Plano {
+interface Plan {
   id: string;
   nome: string;
   preco_cents: number;
@@ -58,313 +53,275 @@ interface Plano {
   oferecido_ao_cliente: boolean;
 }
 
-const EM_DIVIDA: readonly EstadoDaAssinatura[] = ["em_atraso", "cancelada"];
+const IN_DEBT: readonly EstadoDaAssinatura[] = ["em_atraso", "cancelada"];
 
-const recusa = (status: number, code: string, message: string, details?: unknown): ResultadoDaTroca => ({
+const rejection = (status: number, code: string, message: string, details?: unknown): ResultadoDaTroca => ({
   ok: false, status, code, message, ...(details === undefined ? {} : { details }),
 });
 
-/**
- * #2609 — melhor esforço: a sessão já expirou no provedor, e esta é a ÚLTIMA
- * chance de tirar o link morto da linha antes da recusa que se segue.
- */
-async function limparSessaoExpirada(admin: SupabaseClient, orgId: string, sessaoId: string, agora: Date): Promise<void> {
+async function clearSessionExpired(admin: SupabaseClient, orgId: string, sessionId: string, now: Date): Promise<void> {
   try {
     await admin
       .from("cobranca_assinaturas")
-      .update({ checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null, updated_at: agora.toISOString() })
+      .update({ checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null, updated_at: now.toISOString() })
       .eq("organization_id", orgId)
-      .eq("checkout_sessao_id", sessaoId);
+      .eq("checkout_sessao_id", sessionId);
   } catch {
     // A recusa seguinte já diz que nada mudou; não jogue 500 por cima dela.
   }
 }
 
-async function lerPlanoCompleto(admin: SupabaseClient, id: string): Promise<Plano | null | "erro"> {
+async function readPlanComplete(admin: SupabaseClient, id: string): Promise<Plan | null | "erro"> {
   const { data, error } = await admin
     .from("cobranca_planos")
     .select("id, nome, preco_cents, moeda, intervalo, max_assentos, max_canais, arquivado_em, oferecido_ao_cliente")
     .eq("id", id)
     .maybeSingle();
   if (error) return "erro";
-  return (data as Plano | null) ?? null;
+  return (data as Plan | null) ?? null;
 }
 
-/**
- * Desiste da troca proporcional em curso. Devolve a RECUSA quando não dá, ou
- * `null` depois de limpar a linha (e `atual` junto, para quem chamou seguir). …
- */
 export async function desistirDoAjuste(
   admin: SupabaseClient,
   orgId: string,
-  atual: Pick<Atual, "provedor" | "troca_id" | "troca_status" | "troca_pagamento_ref" | "troca_reserva_ate">,
-  adaptadorDe: (id: ProvedorDeCobranca) => AdaptadorDeCobranca,
-  agora: Date,
+  current: Pick<Current, "provedor" | "troca_id" | "troca_status" | "troca_pagamento_ref" | "troca_reserva_ate">,
+  adapterOf: (id: ProvedorDeCobranca) => AdaptadorDeCobranca,
+  nowLocal: Date,
 ): Promise<ResultadoDaTroca | null> {
-  if (atual.troca_status === "criando" && atual.troca_reserva_ate && Date.parse(atual.troca_reserva_ate) > agora.getTime()) {
-    return recusa(409, "troca_em_preparo", "We're preparing the prorated adjustment. Wait a few seconds and try again.");
+  if (current.troca_status === "criando" && current.troca_reserva_ate && Date.parse(current.troca_reserva_ate) > nowLocal.getTime()) {
+    return rejection(409, "troca_em_preparo", "We're preparing the prorated adjustment. Wait a few seconds and try again.");
   }
-  if (atual.troca_status === "aguardando_pagamento" && atual.troca_pagamento_ref && atual.provedor) {
-    const ad = adaptadorDe(atual.provedor);
+  if (current.troca_status === "aguardando_pagamento" && current.troca_pagamento_ref && current.provedor) {
+    const ad = adapterOf(current.provedor);
     try {
-      const pagamento = await ad.lerPagamentoProporcional(atual.troca_pagamento_ref);
-      if (pagamento === "pago") {
-        return recusa(409, "troca_pendente", "The prorated adjustment has already been paid and the new plan is being applied. Try again in a few minutes.");
+      const payment = await ad.lerPagamentoProporcional(current.troca_pagamento_ref);
+      if (payment === "pago") {
+        return rejection(409, "troca_pendente", "The prorated adjustment has already been paid and the new plan is being applied. Try again in a few minutes.");
       }
-      if (pagamento === "pendente") await ad.expirarSessao(atual.troca_pagamento_ref);
+      if (payment === "pendente") await ad.expirarSessao(current.troca_pagamento_ref);
     } catch (e) {
       if (!(e instanceof ErroDoProvedor)) throw e;
       return e.transitorio
-        ? recusa(503, "provedor_indisponivel", "The payment provider didn't respond. The change wasn't made; try again.")
-        : recusa(409, "troca_pendente", "Complete or wait for the prorated charge before requesting another plan change.");
+        ? rejection(503, "provedor_indisponivel", "The payment provider didn't respond. The change wasn't made; try again.")
+        : rejection(409, "troca_pendente", "Complete or wait for the prorated charge before requesting another plan change.");
     }
   }
-  const { data, error } = await admin.from("cobranca_assinaturas").update({ ...SEM_TROCA, updated_at: agora.toISOString() })
-    .eq("organization_id", orgId).eq("troca_id", atual.troca_id).select("organization_id").maybeSingle();
-  if (error) return recusa(500, "internal_error", "Couldn't change the plan.");
-  if (!data) return recusa(409, "state_conflict", "The subscription changed while you were changing the plan. Reload and try again.");
-  Object.assign(atual, SEM_TROCA);
+  const { data, error } = await admin.from("cobranca_assinaturas").update({ ...SEM_TROCA, updated_at: nowLocal.toISOString() })
+    .eq("organization_id", orgId).eq("troca_id", current.troca_id).select("organization_id").maybeSingle();
+  if (error) return rejection(500, "internal_error", "Couldn't change the plan.");
+  if (!data) return rejection(409, "state_conflict", "The subscription changed while you were changing the plan. Reload and try again.");
+  Object.assign(current, SEM_TROCA);
   return null;
 }
 
 export async function trocarPlanoDaOrg(
   admin: SupabaseClient,
   orgId: string,
-  planoId: string,
+  planId: string,
   deps: { adaptador?: (id: ProvedorDeCobranca) => AdaptadorDeCobranca; agora?: () => Date; origem?: "empresa" | "dono" } = {},
 ): Promise<ResultadoDaTroca> {
-  const agora = (deps.agora ?? (() => new Date()))();
-  const { data: lida, error } = await admin
+  const nowLocal2 = (deps.agora ?? (() => new Date()))();
+  const { data: read, error } = await admin
     .from("cobranca_assinaturas")
     .select("plano_id, plano_agendado_id, estado, trial_ate, provedor, provedor_cliente_id, provedor_assinatura_id, proximo_vencimento, periodo_pago_desde, checkout_url, checkout_expira_em, checkout_sessao_id, troca_id, plano_troca_pendente_id, troca_status, troca_pagamento_ref, troca_pagamento_url, troca_reserva_ate")
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error) return recusa(500, "internal_error", "We couldn't read the subscription.");
-  const atual = lida as Atual | null;
-  if (!atual) return recusa(404, "not_found", "This company has no subscription (it's exempt).");
+  if (error) return rejection(500, "internal_error", "We couldn't read the subscription.");
+  const currentLocal = read as Current | null;
+  if (!currentLocal) return rejection(404, "not_found", "This company has no subscription (it's exempt).");
 
-  const nada = (quando: "nenhum" | "agendado"): ResultadoDaTroca => ({
-    ok: true, changed: false, quando, planoId: atual.plano_id, planoAgendadoId: atual.plano_agendado_id,
-    valeAPartirDe: quando === "agendado" ? atual.proximo_vencimento : null, de: atual.plano_id,
+  const nothing = (when: "nenhum" | "agendado"): ResultadoDaTroca => ({
+    ok: true, changed: false, quando: when, planoId: currentLocal.plano_id, planoAgendadoId: currentLocal.plano_agendado_id,
+    valeAPartirDe: when === "agendado" ? currentLocal.proximo_vencimento : null, de: currentLocal.plano_id,
   });
-  if (planoId === atual.plano_id && atual.plano_agendado_id === null) return nada("nenhum");
-  if (planoId === atual.plano_agendado_id) return nada("agendado");
-  const origem = deps.origem ?? "empresa";
-  const adaptadorDe = deps.adaptador ?? adaptadorPadrao;
-  if (EM_DIVIDA.includes(atual.estado)) return recusa(409, "pagamento_pendente", "Settle the payment before changing plans.");
-  const emTeste = atual.estado === "trial" && atual.trial_ate !== null && Date.parse(atual.trial_ate) > agora.getTime();
-  if (!emTeste && !atual.provedor) {
-    return recusa(409, "pagamento_pendente", "The free trial ended and there's no payment. The plan change applies after subscribing.");
+  if (planId === currentLocal.plano_id && currentLocal.plano_agendado_id === null) return nothing("nenhum");
+  if (planId === currentLocal.plano_agendado_id) return nothing("agendado");
+  const source = deps.origem ?? "empresa";
+  const adapterOfLocal = deps.adaptador ?? adaptadorPadrao;
+  if (IN_DEBT.includes(currentLocal.estado)) return rejection(409, "pagamento_pendente", "Settle the payment before changing plans.");
+  const inTest = currentLocal.estado === "trial" && currentLocal.trial_ate !== null && Date.parse(currentLocal.trial_ate) > nowLocal2.getTime();
+  if (!inTest && !currentLocal.provedor) {
+    return rejection(409, "pagamento_pendente", "The free trial ended and there's no payment. The plan change applies after subscribing.");
   }
 
-  const [novo, antigo] = await Promise.all([lerPlanoCompleto(admin, planoId), lerPlanoCompleto(admin, atual.plano_id)]);
-  if (novo === "erro" || antigo === "erro") return recusa(500, "internal_error", "Couldn't read the plan.");
-  const desfazendo = novo !== null && novo.id === atual.plano_id;
-  if (!novo || !antigo || (!desfazendo && (novo.arquivado_em !== null || novo.intervalo !== antigo.intervalo))) {
-    return recusa(422, "plano_invalido", "Choose an active plan with the same billing interval.");
+  const [newLocal, old] = await Promise.all([readPlanComplete(admin, planId), readPlanComplete(admin, currentLocal.plano_id)]);
+  if (newLocal === "erro" || old === "erro") return rejection(500, "internal_error", "Couldn't read the plan.");
+  const undoing = newLocal !== null && newLocal.id === currentLocal.plano_id;
+  if (!newLocal || !old || (!undoing && (newLocal.arquivado_em !== null || newLocal.intervalo !== old.intervalo))) {
+    return rejection(422, "plano_invalido", "Choose an active plan with the same billing interval.");
   }
-  // Migration 9332: a Stripe não muda a moeda de quem já assinou (o cliente fica
-  // preso à moeda da primeira assinatura), e a diferença proporcional entre real …
-  if (!desfazendo && novo.moeda !== antigo.moeda) {
-    return recusa(422, "plano_invalido", "Choose a plan in the same currency as the current subscription.");
+  if (!undoing && newLocal.moeda !== old.moeda) {
+    return rejection(422, "plano_invalido", "Choose a plan in the same currency as the current subscription.");
   }
-  // Enquanto houver link de pagamento em aberto, o plano não muda — a menos que
-  // dê para expirá-lo no provedor (#2609):
-  const linkEmAberto = atual.checkout_url !== null && atual.checkout_expira_em !== null && Date.parse(atual.checkout_expira_em) > agora.getTime();
-  const bloqueia = !desfazendo && emTeste && atual.provedor !== null && atual.provedor_assinatura_id === null && linkEmAberto;
-  // O `atual.provedor !== null` repete uma condição de `bloqueia` de propósito:
-  // é ele que estreita o tipo aqui embaixo (`bloqueia` sozinho não estreita nada).
-  const sessaoAExperrar = bloqueia && atual.provedor !== null && atual.checkout_sessao_id !== null
-    ? { provedor: atual.provedor, id: atual.checkout_sessao_id }
+  const linkInOpen = currentLocal.checkout_url !== null && currentLocal.checkout_expira_em !== null && Date.parse(currentLocal.checkout_expira_em) > nowLocal2.getTime();
+  const blocks = !undoing && inTest && currentLocal.provedor !== null && currentLocal.provedor_assinatura_id === null && linkInOpen;
+  const sessionAExpire = blocks && currentLocal.provedor !== null && currentLocal.checkout_sessao_id !== null
+    ? { provedor: currentLocal.provedor, id: currentLocal.checkout_sessao_id }
     : null;
-  if (bloqueia && sessaoAExperrar === null) {
-    return recusa(409, "checkout_em_aberto", "There's an open payment link with the current plan. Complete the payment or wait for the link to expire to change plans.");
+  if (blocks && sessionAExpire === null) {
+    return rejection(409, "checkout_em_aberto", "There's an open payment link with the current plan. Complete the payment or wait for the link to expire to change plans.");
   }
-  if (!desfazendo) {
-    // Plano negociado: só o dono atribui (a tela da empresa nem o lista).
-    if (origem === "empresa" && !novo.oferecido_ao_cliente) {
-      return recusa(422, "plano_invalido", "This plan isn't available for switching. Talk to whoever administers the system.");
+  if (!undoing) {
+    if (source === "empresa" && !newLocal.oferecido_ao_cliente) {
+      return rejection(422, "plano_invalido", "This plan isn't available for switching. Talk to whoever administers the system.");
     }
-    const uso = await lerUsoDaOrganizacao(admin, orgId);
-    if (!uso) return recusa(500, "internal_error", "Couldn't measure the company's usage.");
-    const excedente = excedenteDoPlano(uso, novo);
-    if (Object.keys(excedente).length > 0) {
-      return recusa(409, "plan_limit_reached", "The current usage doesn't fit in the chosen plan.", { excedente });
+    const usage = await lerUsoDaOrganizacao(admin, orgId);
+    if (!usage) return rejection(500, "internal_error", "Couldn't measure the company's usage.");
+    const excess = excedenteDoPlano(usage, newLocal);
+    if (Object.keys(excess).length > 0) {
+      return rejection(409, "plan_limit_reached", "The current usage doesn't fit in the chosen plan.", { excedente: excess });
     }
   }
 
-  // Depois de validado o pedido (uma recusa não pode custar o ajuste de ninguém):
-  if (atual.troca_id && (planoId !== atual.plano_troca_pendente_id || origem === "dono")) {
-    const desistencia = await desistirDoAjuste(admin, orgId, atual, adaptadorDe, agora);
-    if (desistencia) return desistencia;
+  if (currentLocal.troca_id && (planId !== currentLocal.plano_troca_pendente_id || source === "dono")) {
+    const withdrawal = await desistirDoAjuste(admin, orgId, currentLocal, adapterOfLocal, nowLocal2);
+    if (withdrawal) return withdrawal;
   }
 
-  const provedorDaTroca = atual.provedor && atual.provedor_assinatura_id ? { provedor: atual.provedor, ref: atual.provedor_assinatura_id } : null;
-  const aoProvedor = (p: Plano) =>
-    adaptadorDe(provedorDaTroca!.provedor).trocarPlano({
-      assinaturaRef: provedorDaTroca!.ref,
+  const providerOfChange = currentLocal.provedor && currentLocal.provedor_assinatura_id ? { provedor: currentLocal.provedor, ref: currentLocal.provedor_assinatura_id } : null;
+  const onProvider = (p: Plan) =>
+    adapterOfLocal(providerOfChange!.provedor).trocarPlano({
+      assinaturaRef: providerOfChange!.ref,
       plano: { id: p.id, nome: p.nome, precoCents: p.preco_cents, moeda: p.moeda, intervalo: p.intervalo },
     });
-  // O preço no provedor tem de ser o do que o banco registra (agendado, senão o atual).
-  // Relê a linha (outra troca pode ter vencido a corrida);
-  const reconciliar = async (): Promise<boolean> => {
-    let alvo = atual.plano_agendado_id ?? atual.plano_id;
-    const { data: relida } = await admin
+  const reconcile = async (): Promise<boolean> => {
+    let target = currentLocal.plano_agendado_id ?? currentLocal.plano_id;
+    const { data: reread } = await admin
       .from("cobranca_assinaturas").select("plano_id, plano_agendado_id").eq("organization_id", orgId).maybeSingle();
-    if (relida) alvo = (relida as Atual).plano_agendado_id ?? (relida as Atual).plano_id;
-    const p = await lerPlanoCompleto(admin, alvo);
+    if (reread) target = (reread as Current).plano_agendado_id ?? (reread as Current).plano_id;
+    const p = await readPlanComplete(admin, target);
     if (!p || p === "erro") return false;
-    try { await aoProvedor(p); return true; } catch { return false; }
+    try { await onProvider(p); return true; } catch { return false; }
   };
-  const divergiu = "The price at the payment provider may differ from the recorded plan; check with whoever administers the system.";
+  const diverged = "The price at the payment provider may differ from the recorded plan; check with whoever administers the system.";
 
-  // #2609 — a sessão de pagamento aberta expira NO PROVEDOR antes da escrita,
-  // como todo chamado ao provedor (fora de transação, §7).
-  if (sessaoAExperrar !== null) {
+  if (sessionAExpire !== null) {
     try {
-      await adaptadorDe(sessaoAExperrar.provedor).expirarSessao(sessaoAExperrar.id);
+      await adapterOfLocal(sessionAExpire.provedor).expirarSessao(sessionAExpire.id);
     } catch (e) {
       if (!(e instanceof ErroDoProvedor)) throw e;
       if (e.transitorio) {
-        return recusa(503, "provedor_indisponivel", "The payment provider didn't respond. The change wasn't made; try again.");
+        return rejection(503, "provedor_indisponivel", "The payment provider didn't respond. The change wasn't made; try again.");
       }
-      return recusa(409, "checkout_em_aberto", "There's an open payment link with the current plan. Complete the payment or wait for the link to expire to change plans.");
+      return rejection(409, "checkout_em_aberto", "There's an open payment link with the current plan. Complete the payment or wait for the link to expire to change plans.");
     }
   }
 
-  // Upgrade da EMPRESA durante um período pago: cobra a diferença pelo tempo
-  // restante e só troca preço/limites quando o provedor confirma essa cobrança …
-  if (!emTeste && origem === "empresa" && novo.preco_cents > antigo.preco_cents && provedorDaTroca) {
-    // Cobrança cheia em aberto (um Assinar que a leitura ainda não alcançou): o ajuste
-    // seria calculado sobre o período antigo da linha e cobraria em dobro.
-    if (linkEmAberto) {
-      return recusa(
+  if (!inTest && source === "empresa" && newLocal.preco_cents > old.preco_cents && providerOfChange) {
+    if (linkInOpen) {
+      return rejection(
         409,
         "pagamento_do_periodo_pendente",
         'The current monthly fee hasn\'t been paid yet. Pay in "Pay now" and change plans after the payment is confirmed (Pix: minutes; bank slip: up to 1 business day).',
       );
     }
-    if (atual.plano_troca_pendente_id === novo.id && atual.troca_status === "aguardando_pagamento" && atual.troca_pagamento_ref) {
-      const estadoDoPagamento = await adaptadorDe(provedorDaTroca.provedor).lerPagamentoProporcional(atual.troca_pagamento_ref);
-      const venceu = atual.troca_reserva_ate !== null && Date.parse(atual.troca_reserva_ate) <= agora.getTime();
-      if (estadoDoPagamento === "pago" || (estadoDoPagamento === "pendente" && !venceu)) {
-        return { ok: true, changed: false, quando: "pagamento_pendente", planoId: atual.plano_id, planoAgendadoId: null, valeAPartirDe: null, de: atual.plano_id, urlPagamento: atual.troca_pagamento_url ?? undefined };
+    if (currentLocal.plano_troca_pendente_id === newLocal.id && currentLocal.troca_status === "aguardando_pagamento" && currentLocal.troca_pagamento_ref) {
+      const stateOfPayment = await adapterOfLocal(providerOfChange.provedor).lerPagamentoProporcional(currentLocal.troca_pagamento_ref);
+      const expired = currentLocal.troca_reserva_ate !== null && Date.parse(currentLocal.troca_reserva_ate) <= nowLocal2.getTime();
+      if (stateOfPayment === "pago" || (stateOfPayment === "pendente" && !expired)) {
+        return { ok: true, changed: false, quando: "pagamento_pendente", planoId: currentLocal.plano_id, planoAgendadoId: null, valeAPartirDe: null, de: currentLocal.plano_id, urlPagamento: currentLocal.troca_pagamento_url ?? undefined };
       }
-      // Encerrada, ou viva com o período do cálculo já vencido: some, e o pedido
-      // gera uma cobrança nova com a conta de agora.
-      const desistencia = await desistirDoAjuste(admin, orgId, atual, adaptadorDe, agora);
-      if (desistencia) return desistencia;
+      const withdrawalLocal = await desistirDoAjuste(admin, orgId, currentLocal, adapterOfLocal, nowLocal2);
+      if (withdrawalLocal) return withdrawalLocal;
     }
-    if (atual.troca_status === "criando" && atual.troca_reserva_ate && Date.parse(atual.troca_reserva_ate) > agora.getTime()) return recusa(409, "troca_em_preparo", "We're preparing the prorated adjustment. Wait a few seconds and try again.");
-    if (atual.troca_status === "criando" && atual.troca_id) {
-      await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", atual.troca_id);
+    if (currentLocal.troca_status === "criando" && currentLocal.troca_reserva_ate && Date.parse(currentLocal.troca_reserva_ate) > nowLocal2.getTime()) return rejection(409, "troca_em_preparo", "We're preparing the prorated adjustment. Wait a few seconds and try again.");
+    if (currentLocal.troca_status === "criando" && currentLocal.troca_id) {
+      await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", currentLocal.troca_id);
     }
-    if (!atual.provedor_cliente_id) return recusa(409, "periodo_indisponivel", "Couldn't identify the customer at the provider. Refresh the subscription and try again.");
-    const valorCents = calcularAjusteProporcional({
-      precoAtualCents: antigo.preco_cents,
-      precoNovoCents: novo.preco_cents,
-      periodoPagoDesde: atual.periodo_pago_desde ? new Date(atual.periodo_pago_desde) : null,
-      proximoVencimento: atual.proximo_vencimento ? new Date(atual.proximo_vencimento) : null,
-      agora,
+    if (!currentLocal.provedor_cliente_id) return rejection(409, "periodo_indisponivel", "Couldn't identify the customer at the provider. Refresh the subscription and try again.");
+    const valueCents = calcularAjusteProporcional({
+      precoAtualCents: old.preco_cents,
+      precoNovoCents: newLocal.preco_cents,
+      periodoPagoDesde: currentLocal.periodo_pago_desde ? new Date(currentLocal.periodo_pago_desde) : null,
+      proximoVencimento: currentLocal.proximo_vencimento ? new Date(currentLocal.proximo_vencimento) : null,
+      agora: nowLocal2,
     });
-    if (valorCents === null) return recusa(409, "periodo_indisponivel", "We couldn't calculate the paid period. Refresh the subscription and try again.");
-    if (valorCents > 0) {
+    if (valueCents === null) return rejection(409, "periodo_indisponivel", "We couldn't calculate the paid period. Refresh the subscription and try again.");
+    if (valueCents > 0) {
       const id = randomUUID();
-      const { data: reserva, error: erroReserva } = await admin.from("cobranca_assinaturas").update({
-        troca_id: id, plano_troca_pendente_id: novo.id, troca_valor_cents: valorCents,
+      const { data: reservation, error: errorReservation } = await admin.from("cobranca_assinaturas").update({
+        troca_id: id, plano_troca_pendente_id: newLocal.id, troca_valor_cents: valueCents,
         troca_status: "criando", troca_pagamento_ref: null, troca_pagamento_url: null,
-        troca_reserva_ate: new Date(agora.getTime() + 120_000).toISOString(), updated_at: agora.toISOString(),
-      }).eq("organization_id", orgId).eq("plano_id", atual.plano_id).is("troca_id", null).select("organization_id").maybeSingle();
-      if (erroReserva || !reserva) return recusa(409, "troca_em_preparo", "The subscription changed while you were requesting the change. Refresh the page and try again.");
+        troca_reserva_ate: new Date(nowLocal2.getTime() + 120_000).toISOString(), updated_at: nowLocal2.toISOString(),
+      }).eq("organization_id", orgId).eq("plano_id", currentLocal.plano_id).is("troca_id", null).select("organization_id").maybeSingle();
+      if (errorReservation || !reservation) return rejection(409, "troca_em_preparo", "The subscription changed while you were requesting the change. Refresh the page and try again.");
       try {
-        const pagamento = await adaptadorDe(provedorDaTroca.provedor).iniciarAjusteProporcional({
-          clienteRef: atual.provedor_cliente_id, orgId, plano: { id: novo.id, nome: novo.nome, precoCents: novo.preco_cents, moeda: novo.moeda, intervalo: novo.intervalo },
-          valorCents, chaveIdempotencia: id, urlDeVolta: urlDoPainelDaEmpresa(),
+        const paymentLocal = await adapterOfLocal(providerOfChange.provedor).iniciarAjusteProporcional({
+          clienteRef: currentLocal.provedor_cliente_id, orgId, plano: { id: newLocal.id, nome: newLocal.nome, precoCents: newLocal.preco_cents, moeda: newLocal.moeda, intervalo: newLocal.intervalo },
+          valorCents: valueCents, chaveIdempotencia: id, urlDeVolta: urlDoPainelDaEmpresa(),
         });
-        const { data: pagamentoGravado, error: erroAoGravarPagamento } = await admin
+        const { data: paymentStored, error: errorOnSavePayment } = await admin
           .from("cobranca_assinaturas")
-          // `troca_reserva_ate` passa a ser o PRAZO da cobrança: o fim do período em
-          // que a conta foi feita. Paga depois dele, ela cobriria um período que já
-          // acabou — `sincronizar` a invalida e não aplica o plano por ela.
-          .update({ troca_status: "aguardando_pagamento", troca_pagamento_ref: pagamento.pagamentoRef,
-            troca_pagamento_url: pagamento.url, troca_reserva_ate: atual.proximo_vencimento, updated_at: agora.toISOString() })
+          .update({ troca_status: "aguardando_pagamento", troca_pagamento_ref: paymentLocal.pagamentoRef,
+            troca_pagamento_url: paymentLocal.url, troca_reserva_ate: currentLocal.proximo_vencimento, updated_at: nowLocal2.toISOString() })
           .eq("organization_id", orgId).eq("troca_id", id).eq("troca_status", "criando")
           .select("organization_id").maybeSingle();
-        if (erroAoGravarPagamento || !pagamentoGravado) {
-          // Nunca devolva um link que o reconciliador não consegue associar à
-          // assinatura. Tente invalidar a cobrança já criada no provedor.
-          try { await adaptadorDe(provedorDaTroca.provedor).expirarSessao(pagamento.pagamentoRef); } catch { /* melhor esforço */ }
+        if (errorOnSavePayment || !paymentStored) {
+          try { await adapterOfLocal(providerOfChange.provedor).expirarSessao(paymentLocal.pagamentoRef); } catch { /* melhor esforço */ }
           await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", id);
-          return recusa(500, "pagamento_nao_registrado", "The charge was started, but we couldn't record the payment. Try again; if there's an open charge, contact support.");
+          return rejection(500, "pagamento_nao_registrado", "The charge was started, but we couldn't record the payment. Try again; if there's an open charge, contact support.");
         }
-        return { ok: true, changed: false, quando: "pagamento_pendente", planoId: atual.plano_id, planoAgendadoId: null, valeAPartirDe: null, de: atual.plano_id, urlPagamento: pagamento.url };
+        return { ok: true, changed: false, quando: "pagamento_pendente", planoId: currentLocal.plano_id, planoAgendadoId: null, valeAPartirDe: null, de: currentLocal.plano_id, urlPagamento: paymentLocal.url };
       } catch (e) {
         await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", id);
-        if (e instanceof ErroDoProvedor) return recusa(e.transitorio ? 503 : 502, e.transitorio ? "provedor_indisponivel" : "provedor_recusou", "Couldn't generate the prorated charge. Try again.");
+        if (e instanceof ErroDoProvedor) return rejection(e.transitorio ? 503 : 502, e.transitorio ? "provedor_indisponivel" : "provedor_recusou", "Couldn't generate the prorated charge. Try again.");
         throw e;
       }
     }
   }
 
-  if (provedorDaTroca) {
+  if (providerOfChange) {
     try {
-      await aoProvedor(novo);
+      await onProvider(newLocal);
     } catch (e) {
       if (!(e instanceof ErroDoProvedor)) throw e;
       if (e.codigo === "pagamento_do_periodo_pendente") {
-        return recusa(
+        return rejection(
           409,
           "pagamento_do_periodo_pendente",
           'The current monthly fee hasn\'t been paid yet. Pay in "Pay now" and change plans after the payment is confirmed (Pix: minutes; bank slip: up to 1 business day).',
         );
       }
       if (e.transitorio) {
-        // A resposta pode ter se perdido com o preço já mudado: não afirme "nada mudou".
-        const ok = await reconciliar();
-        return recusa(503, "provedor_indisponivel", ok
+        const ok = await reconcile();
+        return rejection(503, "provedor_indisponivel", ok
           ? "The payment provider didn't respond. The change wasn't made; try again."
-          : `The payment provider didn't respond and the change couldn't be confirmed. ${divergiu}`);
+          : `The payment provider didn't respond and the change couldn't be confirmed. ${diverged}`);
       }
-      return recusa(502, "provedor_recusou", "The payment provider refused the change.");
+      return rejection(502, "provedor_recusou", "The payment provider refused the change.");
     }
-  } else if (!emTeste) {
-    return recusa(409, "state_conflict", "The subscription hasn't been created at the provider yet. Complete the payment before changing.");
+  } else if (!inTest) {
+    return rejection(409, "state_conflict", "The subscription hasn't been created at the provider yet. Complete the payment before changing.");
   }
 
-  const campos = emTeste
+  const fields = inTest
     ? {
-        plano_id: novo.id,
+        plano_id: newLocal.id,
         plano_agendado_id: null,
-        updated_at: agora.toISOString(),
-        // O link em aberto sem assinatura foi EXPIRADO no provedor (#2609); o que
-        // sobra sai junto, e o próximo "Assinar" parte do plano gravado.
-        ...(atual.checkout_url && !provedorDaTroca ? { checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null } : {}),
+        updated_at: nowLocal2.toISOString(),
+        ...(currentLocal.checkout_url && !providerOfChange ? { checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null } : {}),
       }
-    : { plano_agendado_id: novo.id === atual.plano_id ? null : novo.id, updated_at: agora.toISOString() };
-  let pedido = admin.from("cobranca_assinaturas").update(campos).eq("organization_id", orgId).eq("plano_id", atual.plano_id);
-  pedido = atual.plano_agendado_id ? pedido.eq("plano_agendado_id", atual.plano_agendado_id) : pedido.is("plano_agendado_id", null);
-  pedido = atual.provedor ? pedido.eq("provedor", atual.provedor) : pedido.is("provedor", null);
-  // No teste grátis, o link (ou a reserva dele) gravado depois da leitura faz esta troca perder.
-  if (emTeste) {
-    pedido = atual.checkout_expira_em ? pedido.eq("checkout_expira_em", atual.checkout_expira_em) : pedido.is("checkout_expira_em", null);
+    : { plano_agendado_id: newLocal.id === currentLocal.plano_id ? null : newLocal.id, updated_at: nowLocal2.toISOString() };
+  let request = admin.from("cobranca_assinaturas").update(fields).eq("organization_id", orgId).eq("plano_id", currentLocal.plano_id);
+  request = currentLocal.plano_agendado_id ? request.eq("plano_agendado_id", currentLocal.plano_agendado_id) : request.is("plano_agendado_id", null);
+  request = currentLocal.provedor ? request.eq("provedor", currentLocal.provedor) : request.is("provedor", null);
+  if (inTest) {
+    request = currentLocal.checkout_expira_em ? request.eq("checkout_expira_em", currentLocal.checkout_expira_em) : request.is("checkout_expira_em", null);
   }
-  const { data: gravada, error: erroDaGravacao } = await pedido.select("organization_id").maybeSingle();
-  if (erroDaGravacao || !gravada) {
-    // A sessão já morreu no provedor, mas a linha mudou no meio: o link local não
-    // pode sobreviver apontando para uma sessão morta (o "Assinar" devolveria um …
-    if (sessaoAExperrar) await limparSessaoExpirada(admin, orgId, sessaoAExperrar.id, agora);
-    // O provedor já aceitou o preço novo e o banco não o registrou: desfaz no provedor.
-    const desfeito = !provedorDaTroca || (await reconciliar());
-    const aviso = desfeito ? "" : ` ${divergiu}`;
-    return erroDaGravacao
-      ? recusa(500, "internal_error", `Couldn't change the plan.${aviso}`)
-      : recusa(409, "state_conflict", `The subscription changed while you were changing the plan. Reload and try again.${aviso}`);
+  const { data: stored, error: errorOfRecording } = await request.select("organization_id").maybeSingle();
+  if (errorOfRecording || !stored) {
+    if (sessionAExpire) await clearSessionExpired(admin, orgId, sessionAExpire.id, nowLocal2);
+    const undone = !providerOfChange || (await reconcile());
+    const notice = undone ? "" : ` ${diverged}`;
+    return errorOfRecording
+      ? rejection(500, "internal_error", `Couldn't change the plan.${notice}`)
+      : rejection(409, "state_conflict", `The subscription changed while you were changing the plan. Reload and try again.${notice}`);
   }
 
-  return emTeste
-    ? { ok: true, changed: true, quando: "imediato", planoId: novo.id, planoAgendadoId: null, valeAPartirDe: null, de: atual.plano_id }
+  return inTest
+    ? { ok: true, changed: true, quando: "imediato", planoId: newLocal.id, planoAgendadoId: null, valeAPartirDe: null, de: currentLocal.plano_id }
     : {
-        ok: true, changed: true, quando: "agendado", planoId: atual.plano_id,
-        planoAgendadoId: novo.id === atual.plano_id ? null : novo.id, valeAPartirDe: atual.proximo_vencimento, de: atual.plano_id,
+        ok: true, changed: true, quando: "agendado", planoId: currentLocal.plano_id,
+        planoAgendadoId: newLocal.id === currentLocal.plano_id ? null : newLocal.id, valeAPartirDe: currentLocal.proximo_vencimento, de: currentLocal.plano_id,
       };
 }

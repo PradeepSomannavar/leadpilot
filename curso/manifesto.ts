@@ -1,4 +1,3 @@
-/** Escrita comum às lições e jornadas: foto antiga não prova recaptura. */
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Captura } from "./capturar";
@@ -14,35 +13,30 @@ export type Manifesto = {
   gerado_em?: string;
 };
 
-/**
- * Invalida o recorte antes de conectar à bancada; libera só cada foto concluída.
- * Metadados vêm da captura real, nunca de git ou de um default ao abrir o arquivo.
- */
-export function abrirManifestoDaRodada(arquivo: string, chaves: string[]) {
-  let manifesto: Manifesto = existsSync(arquivo)
-    ? JSON.parse(readFileSync(arquivo, "utf8"))
+export function abrirManifestoDaRodada(file: string, keys: string[]) {
+  let manifest: Manifesto = existsSync(file)
+    ? JSON.parse(readFileSync(file, "utf8"))
     : { largura: 1440, altura: 900, capturas: {} };
-  const salvar = (estado: Manifesto) => {
-    const temporario = path.join(
-      path.dirname(arquivo),
-      `.${path.basename(arquivo)}.${process.pid}.tmp`,
+  const save = (state: Manifesto) => {
+    const temporary = path.join(
+      path.dirname(file),
+      `.${path.basename(file)}.${process.pid}.tmp`,
     );
-    writeFileSync(temporario, JSON.stringify(estado, null, 2));
-    renameSync(temporario, arquivo);
+    writeFileSync(temporary, JSON.stringify(state, null, 2));
+    renameSync(temporary, file);
   };
-  manifesto.falhas = [...(manifesto.falhas ?? [])];
-  for (const chave of chaves) if (!manifesto.falhas.includes(chave)) manifesto.falhas.push(chave);
-  salvar(manifesto);
-  return async (chave: string, fotografar: () => Promise<Captura>) => {
-    const captura = await fotografar(); // Falha na medição, JPEG ou metadados conserva a pendência.
-    const proximo = { ...manifesto, capturas: { ...manifesto.capturas, [chave]: captura } };
-    if (captura.idioma !== undefined) proximo.idioma = captura.idioma;
-    if (captura.commit_fonte !== undefined) proximo.commit_fonte = captura.commit_fonte;
-    if (captura.versao !== undefined) proximo.versao = captura.versao;
-    proximo.gerado_em = captura.capturado_em ?? new Date().toISOString();
-    // Falhas de lições, revogações e outros recortes continuam bloqueando sua montagem.
-    proximo.falhas = manifesto.falhas!.filter((falha) => falha !== chave);
-    salvar(proximo);
-    manifesto = proximo;
+  manifest.falhas = [...(manifest.falhas ?? [])];
+  for (const key of keys) if (!manifest.falhas.includes(key)) manifest.falhas.push(key);
+  save(manifest);
+  return async (key: string, photograph: () => Promise<Captura>) => {
+    const capture = await photograph();
+    const next = { ...manifest, capturas: { ...manifest.capturas, [key]: capture } };
+    if (capture.idioma !== undefined) next.idioma = capture.idioma;
+    if (capture.commit_fonte !== undefined) next.commit_fonte = capture.commit_fonte;
+    if (capture.versao !== undefined) next.versao = capture.versao;
+    next.gerado_em = capture.capturado_em ?? new Date().toISOString();
+    next.falhas = manifest.falhas!.filter((failure) => failure !== key);
+    save(next);
+    manifest = next;
   };
 }

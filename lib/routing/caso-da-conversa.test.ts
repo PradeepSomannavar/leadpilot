@@ -13,31 +13,29 @@ const cand = (userId: string): RoutingCandidate => ({
 });
 const config = routingConfigSchema.parse({ mode: "round_robin" });
 
-describe("motivoParaNaoRotear — de quem é a bola", () => {
-  it("sem caso nenhum, a fila segue como sempre (todo o histórico do produto)", () => {
+describe("Routing exclusion reason — who owns the next action", () => {
+  it("Without a case, the queue behaves as before", () => {
     expect(motivoParaNaoRotear(null, null)).toBeNull();
     expect(motivoParaNaoRotear(undefined, "2026-10-30T11:00:00Z")).toBeNull();
   });
 
-  it("awaiting_human PEDE uma pessoa: continua roteável", () => {
+  it("awaiting_human REQUESTS a person and remains routable", () => {
     expect(motivoParaNaoRotear({ status: "awaiting_human", encerradoEm: null }, null)).toBeNull();
   });
 
-  it("escalated (foi passado adiante) também pede uma pessoa", () => {
-    // Mesma doutrina de `operator-turn.ts:676`: awaiting_human e escalated são
-    // os estados em que a pergunta está com a equipe.
+  it("An escalated case also requests a person", () => {
     expect(
       motivoParaNaoRotear({ status: "escalated", encerradoEm: "2026-10-30T10:00:00Z" }, null),
     ).toBeNull();
   });
 
-  it("awaiting_lead: a bola está com o CLIENTE — não distribui", () => {
+  it("awaiting_lead means the CUSTOMER owns the next action; do not distribute", () => {
     expect(motivoParaNaoRotear({ status: "awaiting_lead", encerradoEm: null }, null)).toBe(
       "caso_aguardando_cliente",
     );
   });
 
-  it("awaiting_lead: o cliente respondeu DEPOIS do pedido — a fila volta a valer", () => {
+  it("A customer reply AFTER the request restores routing", () => {
     expect(
       motivoParaNaoRotear(
         { status: "awaiting_lead", encerradoEm: null, atualizadoEm: "2026-10-30T11:00:00Z" },
@@ -46,9 +44,7 @@ describe("motivoParaNaoRotear — de quem é a bola", () => {
     ).toBeNull();
   });
 
-  it("awaiting_lead: o cliente falou ANTES do pedido — continua barrando", () => {
-    // A última fala é anterior ao pedido da equipe: o cliente ainda não
-    // respondeu o que foi perguntado.
+  it("A customer message BEFORE the request remains blocked", () => {
     expect(
       motivoParaNaoRotear(
         { status: "awaiting_lead", encerradoEm: null, atualizadoEm: "2026-10-30T11:00:00Z" },
@@ -57,9 +53,7 @@ describe("motivoParaNaoRotear — de quem é a bola", () => {
     ).toBe("caso_aguardando_cliente");
   });
 
-  it("caso resolvido sem entrada nova do cliente: não distribui", () => {
-    // O desfecho da issue: a IA resolveu, ninguém fechou a conversa, e ela
-    // seguia no pool elegível.
+  it("A resolved case without new customer input does not distribute", () => {
     expect(
       motivoParaNaoRotear(
         { status: "resolved", encerradoEm: "2026-10-30T10:00:00Z" },
@@ -68,13 +62,13 @@ describe("motivoParaNaoRotear — de quem é a bola", () => {
     ).toBe("caso_encerrado");
   });
 
-  it("cancelado sem entrada nova do cliente: não distribui", () => {
+  it("A canceled case without new customer input does not distribute", () => {
     expect(
       motivoParaNaoRotear({ status: "cancelled", encerradoEm: "2026-10-30T10:00:00Z" }, null),
     ).toBe("caso_encerrado");
   });
 
-  it("cliente falou DEPOIS do encerramento: assunto novo, a fila volta a valer", () => {
+  it("Customer input AFTER closure means a new issue and restores routing", () => {
     expect(
       motivoParaNaoRotear(
         { status: "resolved", encerradoEm: "2026-10-28T10:00:00Z" },
@@ -83,17 +77,15 @@ describe("motivoParaNaoRotear — de quem é a bola", () => {
     ).toBeNull();
   });
 
-  it("status desconhecido falha ABERTO (distribui)", () => {
-    // Clone com engine mais novo pode gravar um estado que este build não
-    // conhece; parar a distribuição de uma org inteira por isso é o erro caro.
+  it("Unknown status fails OPEN and distributes", () => {
     expect(
       motivoParaNaoRotear({ status: "estado_novo_do_futuro", encerradoEm: null }, null),
     ).toBeNull();
   });
 });
 
-describe("decideRouting — o caso vence a fila, e perde para a idempotência", () => {
-  it("com motivo do caso, NÃO atribui — mesmo com elegível sobrando", () => {
+describe("decideRouting — case overrides queue but loses to idempotency", () => {
+  it("A case exclusion prevents assignment even with available attendants", () => {
     const action = decideRouting({
       mode: "round_robin",
       alreadyAssigned: false,
@@ -106,9 +98,7 @@ describe("decideRouting — o caso vence a fila, e perde para a idempotência", 
     expect(action).toEqual({ kind: "skip", reason: "caso_aguardando_cliente" });
   });
 
-  it("o caso responde SE há distribuição, antes de o número responder QUEM recebe", () => {
-    // #2331 entrega o número inteiro a uma pessoa de destino padrão. Um caso que
-    // já não pede ninguém não vira trabalho dela.
+  it("Case decides WHETHER to distribute before number rules decide WHO receives", () => {
     const action = decideRouting({
       mode: "round_robin",
       alreadyAssigned: false,
@@ -122,7 +112,7 @@ describe("decideRouting — o caso vence a fila, e perde para a idempotência", 
     expect(action).toEqual({ kind: "skip", reason: "caso_encerrado" });
   });
 
-  it("conversa que já tem dono continua sendo `already_assigned` (idempotência primeiro)", () => {
+  it("An already-owned conversation remains already_assigned; idempotency first", () => {
     const action = decideRouting({
       mode: "round_robin",
       alreadyAssigned: true,
@@ -135,7 +125,7 @@ describe("decideRouting — o caso vence a fila, e perde para a idempotência", 
     expect(action).toEqual({ kind: "skip", reason: "already_assigned" });
   });
 
-  it("sem motivo do caso, nada muda: atribui como antes", () => {
+  it("Without a case exclusion, assignment remains unchanged", () => {
     const action = decideRouting({
       mode: "round_robin",
       alreadyAssigned: false,
@@ -149,107 +139,103 @@ describe("decideRouting — o caso vence a fila, e perde para a idempotência", 
   });
 });
 
-/** Dublê mínimo do client admin: registra a cadeia e devolve `resposta`. */
-function clientDuble(resposta: { data: unknown; error: { message: string } | null }) {
-  const chamadas: Array<{ tabela: string; filtros: string[]; ordens: string[]; limite?: number }> =
+function clientDouble(response: { data: unknown; error: { message: string } | null }) {
+  const calls: Array<{ tabela: string; filtros: string[]; ordens: string[]; limite?: number }> =
     [];
   const client = {
-    from(tabela: string) {
-      const registro = {
-        tabela,
+    from(table: string) {
+      const record = {
+        tabela: table,
         filtros: [] as string[],
         ordens: [] as string[],
         limite: undefined as number | undefined,
       };
-      const cadeia: Record<string, unknown> = {
+      const chain: Record<string, unknown> = {
         select() {
-          return cadeia;
+          return chain;
         },
         eq(col: string, val: unknown) {
-          registro.filtros.push(`${col}=${String(val)}`);
-          return cadeia;
+          record.filtros.push(`${col}=${String(val)}`);
+          return chain;
         },
         order(col: string, opts: { ascending: boolean }) {
-          registro.ordens.push(`${col}:${opts.ascending ? "asc" : "desc"}`);
-          return cadeia;
+          record.ordens.push(`${col}:${opts.ascending ? "asc" : "desc"}`);
+          return chain;
         },
         limit(n: number) {
-          registro.limite = n;
-          return cadeia;
+          record.limite = n;
+          return chain;
         },
         maybeSingle() {
-          chamadas.push(registro);
-          return Promise.resolve(resposta);
+          calls.push(record);
+          return Promise.resolve(response);
         },
       };
-      return cadeia;
+      return chain;
     },
   };
-  return { client, chamadas };
+  return { client, chamadas: calls };
 }
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONVERSA = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "22222222-2222-4222-8222-222222222222";
 
-describe("motivoDoCasoParaRoteamento — a leitura do caso mais recente", () => {
-  it("busca o caso da ORG e da CONVERSA, o mais recente, uma linha só", async () => {
-    const { client, chamadas } = clientDuble({
+describe("Routing case reason — reads the latest case", () => {
+  it("Reads one latest case for the ORGANIZATION and CONVERSATION", async () => {
+    const { client, chamadas: callsLocal } = clientDouble({
       data: { status: "awaiting_lead", closed_at: null },
       error: null,
     });
 
-    const motivo = await motivoDoCasoParaRoteamento(client as never, ORG, {
-      id: CONVERSA,
+    const reasonLocal = await motivoDoCasoParaRoteamento(client as never, ORG, {
+      id: CONVERSATION,
       last_inbound_at: null,
     });
-    expect(motivo).toBe("caso_aguardando_cliente");
+    expect(reasonLocal).toBe("caso_aguardando_cliente");
 
-    const c = chamadas[0]!;
+    const c = callsLocal[0]!;
     expect(c.tabela).toBe("agent_cases");
     // Service role bypassa RLS: o filtro de org é programático, não opcional.
     expect(c.filtros).toContain(`organization_id=${ORG}`);
-    // O caso pertence a UMA conversa (um contato pode ter várias por canal).
-    expect(c.filtros).toContain(`conversation_id=${CONVERSA}`);
+    expect(c.filtros).toContain(`conversation_id=${CONVERSATION}`);
     expect(c.ordens).toEqual(["created_at:desc", "id:desc"]);
     expect(c.limite).toBe(1);
   });
 
-  it("awaiting_lead lido do banco usa updated_at como o instante do pedido", async () => {
-    const { client } = clientDuble({
+  it("awaiting_lead uses updated_at as the request instant", async () => {
+    const { client } = clientDouble({
       data: { status: "awaiting_lead", closed_at: null, updated_at: "2026-10-30T11:00:00Z" },
       error: null,
     });
     await expect(
       motivoDoCasoParaRoteamento(client as never, ORG, {
-        id: CONVERSA,
+        id: CONVERSATION,
         last_inbound_at: "2026-10-30T11:59:00Z",
       }),
     ).resolves.toBeNull();
   });
 
-  it("caso awaiting_human lido do banco devolve null (pode distribuir)", async () => {
-    const { client } = clientDuble({
+  it("awaiting_human returns null and permits distribution", async () => {
+    const { client } = clientDouble({
       data: { status: "awaiting_human", closed_at: null },
       error: null,
     });
     await expect(
-      motivoDoCasoParaRoteamento(client as never, ORG, { id: CONVERSA, last_inbound_at: null }),
+      motivoDoCasoParaRoteamento(client as never, ORG, { id: CONVERSATION, last_inbound_at: null }),
     ).resolves.toBeNull();
   });
 
-  it("conversa sem caso devolve null", async () => {
-    const { client } = clientDuble({ data: null, error: null });
+  it("A conversation without a case returns null", async () => {
+    const { client } = clientDouble({ data: null, error: null });
     await expect(
-      motivoDoCasoParaRoteamento(client as never, ORG, { id: CONVERSA, last_inbound_at: null }),
+      motivoDoCasoParaRoteamento(client as never, ORG, { id: CONVERSATION, last_inbound_at: null }),
     ).resolves.toBeNull();
   });
 
-  it("falha do banco NÃO derruba o evento: falha aberta, a fila distribui", async () => {
-    // Subir a exceção reenfileiraria o evento e deixaria a conversa sem dono —
-    // o desfecho caro. O erro sai no log, não na fila.
-    const { client } = clientDuble({ data: null, error: { message: "boom" } });
+  it("Database failure does NOT crash the event; routing fails open", async () => {
+    const { client } = clientDouble({ data: null, error: { message: "boom" } });
     await expect(
-      motivoDoCasoParaRoteamento(client as never, ORG, { id: CONVERSA, last_inbound_at: null }),
+      motivoDoCasoParaRoteamento(client as never, ORG, { id: CONVERSATION, last_inbound_at: null }),
     ).resolves.toBeNull();
   });
 });

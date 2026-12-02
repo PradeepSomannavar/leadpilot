@@ -16,7 +16,7 @@ import { rotuloDoResponsavel } from "@/lib/agenda/identidade-do-responsavel";
 
 import type { Pessoa } from "@/components/agenda/tipos";
 
-interface MembroDto {
+interface MemberDto {
   user_id: string;
   role: string;
   full_name: string | null;
@@ -24,29 +24,23 @@ interface MembroDto {
   revoked_at?: string | null;
 }
 
-/** As pessoas da equipe, com a trilha de cor de cada uma. */
 export function usePessoasDaAgenda() {
   return useQuery({
     queryKey: ["agenda", "pessoas"],
     queryFn: async (): Promise<Pessoa[]> => {
       try {
-        const r = await apiClient.get<{ data: MembroDto[] }>(ROTA_DA_LISTA_DE_PESSOAS);
-        const lista =
-          (r as unknown as { data?: MembroDto[] }).data ?? (r as unknown as MembroDto[]);
-        const ativos = (lista ?? []).filter((m) => !m.revoked_at);
-        // As trilhas saem da EQUIPE inteira de uma vez, não pessoa a pessoa: é a
-        // única forma de garantir que duas pessoas não caiam na mesma cor.
-        const trilhas = trilhasDaEquipe(ativos.map((m) => m.user_id));
-        return ativos.map((m) => ({
+        const r = await apiClient.get<{ data: MemberDto[] }>(ROTA_DA_LISTA_DE_PESSOAS);
+        const list =
+          (r as unknown as { data?: MemberDto[] }).data ?? (r as unknown as MemberDto[]);
+        const active = (list ?? []).filter((m) => !m.revoked_at);
+        const trails = trilhasDaEquipe(active.map((m) => m.user_id));
+        return active.map((m) => ({
           id: m.user_id,
-          // Só o rótulo mínimo resolvido no servidor; ID e trilha continuam os mesmos.
           nome: rotuloDoResponsavel(m.user_id, m.display_label, m.full_name,
-            (texto) => traduzir(texto, idiomaAtual())),
-          trilha: trilhas.get(m.user_id) ?? 1,
+            (text) => traduzir(text, idiomaAtual())),
+          trilha: trails.get(m.user_id) ?? 1,
         }));
       } catch (err) {
-        // O 403 desta lista chegava como "Você não tem permissão para esta
-        // ação", sem dizer QUAL permissão nem que a grade continuava lá — era o …
         if (err instanceof ApiError && (err.status === 403 || err.status === 401)) {
           toast.warning(traduzir(motivoDaFalhaNaLista(err.status), idiomaAtual()));
         } else {

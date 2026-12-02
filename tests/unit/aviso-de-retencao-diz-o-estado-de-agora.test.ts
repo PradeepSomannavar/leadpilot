@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// `orgAtivaDaApi` REAL (sobre o `orgAtivaSemPortao` mockado): é ela que decide o 403 da org suspensa.
+
 vi.mock("@/lib/auth/require-role", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   requireRole: vi.fn(),
@@ -20,44 +20,44 @@ import { retentionCopy } from "@/lib/inbox/retention-copy";
 import { cidadeDoFuso } from "@/lib/tempo/fusos";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
-/** Cliente que responde por TABELA; toda cadeia devolve a si mesma. */
-function cliente(porTabela: Record<string, unknown>) {
+
+function customer(byTable: Record<string, unknown>) {
   return {
     auth: { getUser: async () => ({ data: { user: { id: "u" } }, error: null }) },
-    from: (tabela: string) => {
-      const resposta = { data: porTabela[tabela] ?? null, error: null };
-      const cadeia: unknown = new Proxy(
+    from: (table: string) => {
+      const answer = { data: byTable[table] ?? null, error: null };
+      const chain: unknown = new Proxy(
         {},
         {
-          get: (_alvo, chave) =>
-            chave === "then"
-              ? (ok: (v: unknown) => unknown) => Promise.resolve(resposta).then(ok)
-              : chave === "maybeSingle"
-                ? async () => resposta
-                : () => cadeia,
+          get: (target, key) =>
+            key === "then"
+              ? (ok: (v: unknown) => unknown) => Promise.resolve(answer).then(ok)
+              : key === "maybeSingle"
+                ? async () => answer
+                : () => chain,
         },
       );
-      return cadeia;
+      return chain;
     },
   } as never;
 }
 
-async function retencoes(tabelas: Record<string, unknown>) {
+async function retencoes(tables: Record<string, unknown>) {
   vi.mocked(createClient).mockResolvedValue(
-    cliente({
-      conversations: { id: "c", contact_id: "k", channel_session_id: CANAL },
+    customer({
+      conversations: { id: "c", contact_id: "k", channel_session_id: CHANNEL },
       channel_knobs: null,
       organizations: { timezone: "America/Sao_Paulo" },
-      ...tabelas,
+      ...tables,
     }),
   );
   const res = await getRetention(new NextRequest("http://localhost/api/v1/conversations/c/retention"), {
     params: Promise.resolve({ id: "c" }),
   });
-  const corpo = (await res.json()) as { data: { retentions: Array<{ vetoed_code: string }> } };
-  return corpo.data.retentions;
+  const body = (await res.json()) as { data: { retentions: Array<{ vetoed_code: string }> } };
+  return body.data.retentions;
 }
 
 beforeEach(() => {
@@ -74,9 +74,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("a rota de retenção devolve só o que vale agora", () => {
-  it("retenção seguida de uma resposta que SAIU já foi resolvida — some", async () => {
-    vi.useFakeTimers({ now: new Date("2026-09-20T15:00:00Z"), toFake: ["Date"] }); // 12h em São Paulo
+describe("the retention route only returns what is worth now", () => {
+  it("retention followed by a response that EXIT has already been resolved — add", async () => {
+    vi.useFakeTimers({ now: new Date("2026-09-20T15:00:00Z"), toFake: ["Date"] });
     const r = await retencoes({
       before_send_traces: [{ vetoed_code: "daily_cap", created_at: "2026-09-20T10:00:00Z" }],
       messages: { created_at: "2026-09-20T11:00:00Z" },
@@ -84,8 +84,8 @@ describe("a rota de retenção devolve só o que vale agora", () => {
     expect(r).toEqual([]);
   });
 
-  it("'fora da janela' com a janela ABERTA agora — some (o próximo turno reavalia)", async () => {
-    vi.useFakeTimers({ now: new Date("2026-09-20T15:00:00Z"), toFake: ["Date"] }); // 12h, janela 7h–22h
+  it("'outside the window' with the window OPEN now — disappear (next turn reevaluates)", async () => {
+    vi.useFakeTimers({ now: new Date("2026-09-20T15:00:00Z"), toFake: ["Date"] });
     const r = await retencoes({
       before_send_traces: [{ vetoed_code: "outside_window", created_at: "2026-09-20T02:00:00Z" }],
       messages: null,
@@ -93,8 +93,8 @@ describe("a rota de retenção devolve só o que vale agora", () => {
     expect(r).toEqual([]);
   });
 
-  it("'fora da janela' com a janela FECHADA agora e nada enviado depois — fica", async () => {
-    vi.useFakeTimers({ now: new Date("2026-09-20T05:30:00Z"), toFake: ["Date"] }); // 2h30 em São Paulo
+  it("'outside the window' with the window CLOSED now and nothing sent later — it stays", async () => {
+    vi.useFakeTimers({ now: new Date("2026-09-20T05:30:00Z"), toFake: ["Date"] });
     const r = await retencoes({
       before_send_traces: [{ vetoed_code: "outside_window", created_at: "2026-09-20T05:00:00Z" }],
       messages: { created_at: "2026-09-19T20:00:00Z" },
@@ -103,14 +103,14 @@ describe("a rota de retenção devolve só o que vale agora", () => {
   });
 });
 
-describe("o aviso diz de ONDE é a janela", () => {
-  it("cidadeDoFuso diz o fuso como gente fala", () => {
+describe("the notice says WHERE the window is from", () => {
+  it("CidadeDoFuso says the fuso like people say", () => {
     expect(cidadeDoFuso("America/Manaus")).toBe("Manaus");
     expect(cidadeDoFuso("America/Argentina/Buenos_Aires")).toBe("Buenos Aires");
     expect(cidadeDoFuso("UTC")).toBe("UTC");
   });
 
-  it("o texto da Inbox nomeia a cidade do fuso que segurou o envio", () => {
+  it("the Inbox text names the city of the time zone that held the shipment", () => {
     const r = retentionCopy("outside_window", {
       window_start_hour: 7,
       window_end_hour: 22,

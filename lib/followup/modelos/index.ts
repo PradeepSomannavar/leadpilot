@@ -1,4 +1,4 @@
-/** O CATÁLOGO DE MODELOS — a face do módulo. */
+
 import { MODELOS_DE_CLINICA } from "./clinica";
 import type { ModeloDeFollowup, NichoDeModelo } from "./tipos";
 
@@ -12,6 +12,6 @@ export function modeloPorId(id: string): ModeloDeFollowup | undefined {
   return MODELOS_DE_FOLLOWUP.find((m) => m.id === id);
 }
 
-export function modelosDoNicho(nicho: NichoDeModelo): ModeloDeFollowup[] {
-  return MODELOS_DE_FOLLOWUP.filter((m) => m.nicho === nicho);
+export function modelosDoNicho(niche: NichoDeModelo): ModeloDeFollowup[] {
+  return MODELOS_DE_FOLLOWUP.filter((m) => m.nicho === niche);
 }

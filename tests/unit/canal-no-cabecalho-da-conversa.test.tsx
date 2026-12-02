@@ -28,9 +28,9 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u-1" }, activeOrg: { orgId: "org-1", role: "manager" } }),
 }));
 
-type Canal = { display_name: string | null; phone_number: string | null } | null;
+type Channel = { display_name: string | null; phone_number: string | null } | null;
 
-const conversa = (canal: Canal) =>
+const conversation = (channel: Channel) =>
   ({
     id: "cv-1",
     organization_id: "org-1",
@@ -41,90 +41,90 @@ const conversa = (canal: Canal) =>
     snooze_until: null,
     tags: [],
     contacts: { id: "ct-1", display_name: "João da Silva", name: null, phone_number: "5517999" },
-    channel_sessions: canal ? { ...canal, provider: "waha" } : null,
+    channel_sessions: channel ? { ...channel, provider: "waha" } : null,
   }) as unknown as ConversationWithContact;
 
-function pintar(canal: Canal) {
+function pintar(channel: Channel) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <ConversationHeader conversation={conversa(canal)} />
+      <ConversationHeader conversation={conversation(channel)} />
     </QueryClientProvider>,
   );
 }
 
-describe("no CABEÇALHO da conversa aberta", () => {
-  it("o badge diz o MESMO rótulo da tela de canais — nome na frente, número cru fora", () => {
+describe("in the HEADER of the open conversation", () => {
+  it("the badge says the SAME label as the channel screen — name on the front, raw number on the outside", () => {
     pintar({ display_name: "Peças", phone_number: "+19392301037" });
 
     const badge = screen.getByTestId("canal-da-conversa");
     expect(badge).toHaveTextContent("Peças");
-    // Mesmo `title` da lista: o badge encolhe com nome longo e quem passa o
-    // mouse lê o texto inteiro.
+
+
     expect(screen.getByTitle("Came in through Peças")).toBeInTheDocument();
-    // PII: com nome amigável o número não é exibido — nem aqui nem na lista.
+
     expect(badge.textContent).not.toContain("+193****1037");
     expect(badge).not.toHaveTextContent("5517999");
-    // Aceite: "layout continua utilizável… com nomes de canal maiores".
+
     expect(badge.className).toContain("max-w-");
     expect(badge.className).toContain("truncate");
     expect(screen.getByRole("img", { name: "WhatsApp" })).toBeInTheDocument();
   });
 
-  it("sem canal, o cabeçalho fica EXATAMENTE como estava", () => {
-    // Grupo, conversa sem sessão, canal não-WA: não há o que mostrar, e a
-    // promessa é o badge ser acréscimo — nada é substituído nem escondido.
+  it("without a channel, the header stays EXACTLY as it was", () => {
+
+
     pintar(null);
 
     expect(screen.queryByTestId("canal-da-conversa")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "João da Silva" })).toBeInTheDocument();
-    // Nenhum título "Entrou por …" no header: sem canal não há o que explicar.
+
     expect(document.querySelector('[title^="Came in through"]')).toBeNull();
   });
 
-  it("as DUAS telas calculam o rótulo pela MESMA função — uma só cadeia de regras", () => {
-    for (const arquivo of [
+  it("BOTH screens calculate the label using the SAME function — a single chain of rules", () => {
+    for (const file of [
       "components/inbox/ConversationListItem.tsx",
       "components/inbox/ConversationHeader.tsx",
     ]) {
-      const fonte = readFileSync(arquivo, "utf8");
-      expect(fonte, `${arquivo} não chama rotuloDoCanalDaConversa`).toMatch(
+      const source = readFileSync(file, "utf8");
+      expect(source, `${file} não chama rotuloDoCanalDaConversa`).toMatch(
         /rotuloDoCanalDaConversa\(/,
       );
     }
   });
 });
 
-describe("o rótulo É o da página /channels", () => {
+describe("the label is that of the /channels page", () => {
   it.each([
     ["nome e número", { display_name: "Peças", phone_number: "+19392301037", waha_session_name: null }],
     ["só o nome", { display_name: "Centro Automotivo", phone_number: null, waha_session_name: null }],
     ["só o número", { display_name: null, phone_number: "+19392301037", waha_session_name: null }],
-  ])("%s → igual ao card do canal", (_caso, canal) => {
-    expect(rotuloDoCanalDaConversa(canal)).toBe(channelLabel(canal));
+  ])("%s → same as the channel card", (caseValue, channel) => {
+    expect(rotuloDoCanalDaConversa(channel)).toBe(channelLabel(channel));
   });
 
-  it("dois números do MESMO provider continuam distinguíveis pelo nome/número", () => {
-    const pecas = { display_name: "Peças", phone_number: "+55179991111" };
-    const vendas = { display_name: "Sales", phone_number: "+55179992222" };
-    const semApelido = { display_name: null, phone_number: "+55179993333" };
+  it("two numbers from the SAME provider are still distinguishable by name/number", () => {
+    const pieces = { display_name: "Peças", phone_number: "+55179991111" };
+    const sales = { display_name: "Sales", phone_number: "+55179992222" };
+    const withoutApelido = { display_name: null, phone_number: "+55179993333" };
 
-    expect(rotuloDoCanalDaConversa(pecas)).toBe("Peças");
-    expect(rotuloDoCanalDaConversa(pecas)).not.toBe(rotuloDoCanalDaConversa(vendas));
-    expect(rotuloDoCanalDaConversa(semApelido)).toBe("+55179993333");
-    expect(rotuloDoCanalDaConversa(semApelido)).not.toBe(
+    expect(rotuloDoCanalDaConversa(pieces)).toBe("Peças");
+    expect(rotuloDoCanalDaConversa(pieces)).not.toBe(rotuloDoCanalDaConversa(sales));
+    expect(rotuloDoCanalDaConversa(withoutApelido)).toBe("+55179993333");
+    expect(rotuloDoCanalDaConversa(withoutApelido)).not.toBe(
       rotuloDoCanalDaConversa({ display_name: null, phone_number: "+55179992222" }),
     );
   });
 
-  it("canal sem nome E sem número não vira badge — nem a frase repetida em toda linha", () => {
+  it("channel without a name And without a number it doesn't become a badge — nor does the phrase repeated throughout the line", () => {
     expect(rotuloDoCanalDaConversa({ display_name: null, phone_number: null })).toBeNull();
     expect(rotuloDoCanalDaConversa(null)).toBeNull();
   });
 
-  it("NUNCA entrega o id do transporte (org_…) que /channels só mostra no último degrau", () => {
-    const canal = { display_name: null, phone_number: null, waha_session_name: "org_2dd5e6ea" };
-    expect(channelLabel(canal)).toBe("org_2dd5e6ea");
-    expect(rotuloDoCanalDaConversa(canal)).toBeNull();
+  it("NEVER delivers the transport id (org_…) which /channels only shows on the last step", () => {
+    const channel = { display_name: null, phone_number: null, waha_session_name: "org_2dd5e6ea" };
+    expect(channelLabel(channel)).toBe("org_2dd5e6ea");
+    expect(rotuloDoCanalDaConversa(channel)).toBeNull();
   });
 });

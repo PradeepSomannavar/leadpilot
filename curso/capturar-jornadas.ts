@@ -1,7 +1,3 @@
-/**
- * Fotografa as receitas do catálogo, sem chamar o motor ou enviar mensagens.
- * CURSO_VERSAO_FOTOS=1.89.0 CURSO_URL=http://127.0.0.1:3460 pnpm exec tsx curso/capturar-jornadas.ts [jornada]
- */
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { chromium, expect, type Page } from "@playwright/test";
@@ -32,80 +28,79 @@ import { abrirManifestoDaRodada } from "./manifesto";
 
 export { abrirManifestoDaRodada } from "./manifesto";
 
-type Estado = Awaited<ReturnType<typeof semearCena>>;
+type State = Awaited<ReturnType<typeof semearCena>>;
 
-async function mostrar(
+async function show(
   page: Page,
   base: string,
-  historia: Historia,
-  receita: Receita,
-  indice: number,
-  estado: Estado,
+  story: Historia,
+  recipe: Receita,
+  index: number,
+  state: State,
 ): Promise<Alvo> {
-  const superficie = receita.cenas[indice]!.superficie;
-  if (["conversa", "nota", "passagem"].includes(superficie)) {
-    await page.goto(`${base}/app/inbox?filter=all&id=${estado.conversa}`);
+  const surface = recipe.cenas[index]!.superficie;
+  if (["conversa", "nota", "passagem"].includes(surface)) {
+    await page.goto(`${base}/app/inbox?filter=all&id=${state.conversa}`);
     await esperarCarregar(page);
     await page
       .getByRole("textbox", { name: textoDaInterface("Search conversations"), exact: true })
-      .fill(receita.pessoa);
-    await page.locator(`[data-conversation-id="${estado.conversa}"]`).waitFor({ state: "visible" });
+      .fill(recipe.pessoa);
+    await page.locator(`[data-conversation-id="${state.conversa}"]`).waitFor({ state: "visible" });
     await page
       .getByTestId("message-bubble")
-      .filter({ hasText: textoDaDemonstracao(receita.cenas[indice]!.mensagem) })
+      .filter({ hasText: textoDaDemonstracao(recipe.cenas[index]!.mensagem) })
       .first()
       .waitFor({ state: "visible" });
-    if (superficie === "nota")
+    if (surface === "nota")
       await page
-        .getByText(`${receita.pessoa} · ${textoDaDemonstracao(historia.cenas[indice]!.titulo)}`, {
+        .getByText(`${recipe.pessoa} · ${textoDaDemonstracao(story.cenas[index]!.titulo)}`, {
           exact: false,
         })
         .waitFor({ state: "visible" });
-    if (superficie === "nota")
+    if (surface === "nota")
       return {
-        texto: `${receita.pessoa} · ${textoDaDemonstracao(historia.cenas[indice]!.titulo)}`,
+        texto: `${recipe.pessoa} · ${textoDaDemonstracao(story.cenas[index]!.titulo)}`,
         exato: false,
       };
     return { css: "div[class~='group/conversa']" };
   }
-  if (superficie === "agenda") {
-    if (!estado.inicioCompromisso) throw new Error("cena de agenda sem compromisso semeado");
+  if (surface === "agenda") {
+    if (!state.inicioCompromisso) throw new Error("cena de agenda sem compromisso semeado");
     await page.goto(`${base}/app/agenda`);
     await esperarCarregar(page);
-    if (historia.id === "clinicas-primeira-consulta" && indice === 1) {
-      await page.getByTestId(`botao-pessoa-${estado.responsavelAgenda}`).click();
+    if (story.id === "clinicas-primeira-consulta" && index === 1) {
+      await page.getByTestId(`botao-pessoa-${state.responsavelAgenda}`).click();
       await esperarCarregar(page);
     }
     await navegarAgendaAte(
       page,
-      estado.inicioCompromisso,
-      estado.fusoCompromisso,
-      estado.statusCompromisso,
+      state.inicioCompromisso,
+      state.fusoCompromisso,
+      state.statusCompromisso,
     );
-    const linha = page.getByTestId(`linha-${estado.compromisso}`);
-    await linha.waitFor({ state: "visible", timeout: 12_000 });
-    if (indice === 2) {
-      await linha.getByRole("link").click();
-      // O Sheet já está visível enquanto a consulta ainda mostra "Carregando…".
-      const detalhe = page.getByRole("dialog");
-      await detalhe
-        .getByRole("heading", { name: estado.titulo, exact: true })
+    const row = page.getByTestId(`linha-${state.compromisso}`);
+    await row.waitFor({ state: "visible", timeout: 12_000 });
+    if (index === 2) {
+      await row.getByRole("link").click();
+      const detail = page.getByRole("dialog");
+      await detail
+        .getByRole("heading", { name: state.titulo, exact: true })
         .waitFor({ state: "visible", timeout: 15_000 });
-      const inicio = new Date(estado.inicioCompromisso);
+      const start = new Date(state.inicioCompromisso);
       const data = new Intl.DateTimeFormat(idiomaDaCaptura(), {
-        timeZone: estado.fusoCompromisso,
+        timeZone: state.fusoCompromisso,
         dateStyle: "medium",
-      }).format(inicio);
-      const hora = new Intl.DateTimeFormat(idiomaDaCaptura(), {
-        timeZone: estado.fusoCompromisso,
+      }).format(start);
+      const time = new Intl.DateTimeFormat(idiomaDaCaptura(), {
+        timeZone: state.fusoCompromisso,
         timeStyle: "short",
         hourCycle: "h23",
-      }).format(inicio);
-      await expect(detalhe.getByTestId("compromisso-horario")).toContainText(data, {
+      }).format(start);
+      await expect(detail.getByTestId("compromisso-horario")).toContainText(data, {
         timeout: 15_000,
       });
-      await expect(detalhe.getByTestId("compromisso-horario")).toContainText(hora);
-      const situacao = (
+      await expect(detail.getByTestId("compromisso-horario")).toContainText(time);
+      const status = (
         {
           pending: "Awaiting confirmation",
           confirmed: "Agendado",
@@ -113,224 +108,217 @@ async function mostrar(
           no_show: "No-show",
           cancelled: "Canceled",
         } as Record<string, string>
-      )[estado.statusCompromisso];
-      if (!situacao)
+      )[state.statusCompromisso];
+      if (!status)
         throw new Error(
-          `situação de compromisso sem rótulo de captura: ${estado.statusCompromisso}`,
+          `situação de compromisso sem rótulo de captura: ${state.statusCompromisso}`,
         );
-      await detalhe
-        .getByText(textoDaInterface(situacao), { exact: true })
+      await detail
+        .getByText(textoDaInterface(status), { exact: true })
         .waitFor({ state: "visible" });
       return { role: "dialog" };
     }
-    return { testid: `linha-${estado.compromisso}` };
+    return { testid: `linha-${state.compromisso}` };
   }
-  if (superficie === "tarefa") {
+  if (surface === "tarefa") {
     await page.goto(`${base}/app/tasks`);
     await esperarCarregar(page);
-    if (estado.tarefaStatus === "done") {
+    if (state.tarefaStatus === "done") {
       await page
         .getByRole("combobox")
         .filter({ hasText: textoDaInterface("Open") })
         .click();
       await page.getByRole("option", { name: textoDaInterface("Completed"), exact: true }).click();
     }
-    const linha = page.locator("div.group.rounded-lg").filter({ hasText: estado.titulo });
-    if (estado.tarefaStatus === "done")
-      await linha
+    const row = page.locator("div.group.rounded-lg").filter({ hasText: state.titulo });
+    if (state.tarefaStatus === "done")
+      await row
         .getByRole("checkbox", { name: textoDaInterface("Reopen the task"), exact: true })
         .waitFor({ state: "visible" });
-    await linha.scrollIntoViewIfNeeded();
-    if (indice === 2) {
-      await linha.hover();
-      await linha
+    await row.scrollIntoViewIfNeeded();
+    if (index === 2) {
+      await row.hover();
+      await row
         .getByRole("button", { name: textoDaInterface("Edit the task"), exact: true })
         .click();
-      const formulario = page.getByRole("dialog", {
+      const form = page.getByRole("dialog", {
         name: textoDaInterface("Edit task"),
         exact: true,
       });
       await expect(
-        formulario.getByRole("textbox", {
+        form.getByRole("textbox", {
           name: textoDaInterface("What needs to be done"),
           exact: true,
         }),
-      ).toHaveValue(estado.titulo);
+      ).toHaveValue(state.titulo);
       await expect(
-        formulario.getByRole("textbox", { name: textoDaInterface("Details"), exact: true }),
-      ).toHaveValue(textoDaDemonstracao(historia.cenas[indice]!.operacao));
+        form.getByRole("textbox", { name: textoDaInterface("Details"), exact: true }),
+      ).toHaveValue(textoDaDemonstracao(story.cenas[index]!.operacao));
       return { role: "dialog" };
     }
-    return { css: `div.group.rounded-lg:has-text(${JSON.stringify(estado.titulo)})` };
+    return { css: `div.group.rounded-lg:has-text(${JSON.stringify(state.titulo)})` };
   }
-  if (superficie === "negocio") {
+  if (surface === "negocio") {
     await page.goto(`${base}/app/kanban`);
     await esperarCarregar(page);
     await page
       .locator("a[data-testid^='abrir-']")
-      .filter({ hasText: `${estado.empresa} · ${textoDaDemonstracao("oportunidades")}` })
+      .filter({ hasText: `${state.empresa} · ${textoDaDemonstracao("oportunidades")}` })
       .click();
-    const cartao = page.getByRole("group", {
-      name: `${textoDaInterface("Deal")}: ${estado.titulo}`,
+    const card = page.getByRole("group", {
+      name: `${textoDaInterface("Deal")}: ${state.titulo}`,
       exact: true,
     });
-    await cartao.waitFor({ state: "visible" });
-    if (indice >= 3) {
-      await cartao.getByRole("button", { name: estado.titulo, exact: true }).click();
-      const dossie = page.getByRole("dialog", { name: estado.titulo, exact: true });
-      await dossie
-        .getByRole("heading", { name: estado.titulo, exact: true })
+    await card.waitFor({ state: "visible" });
+    if (index >= 3) {
+      await card.getByRole("button", { name: state.titulo, exact: true }).click();
+      const dossier = page.getByRole("dialog", { name: state.titulo, exact: true });
+      await dossier
+        .getByRole("heading", { name: state.titulo, exact: true })
         .waitFor({ state: "visible" });
-      await dossie
+      await dossier
         .getByTestId("contato-do-negocio")
-        .getByText(receita.pessoa, { exact: true })
+        .getByText(recipe.pessoa, { exact: true })
         .waitFor({ state: "visible", timeout: 15_000 });
       return { role: "dialog" };
     }
-    return { role: "group", nome: `${textoDaInterface("Deal")}: ${estado.titulo}`, exato: true };
+    return { role: "group", nome: `${textoDaInterface("Deal")}: ${state.titulo}`, exato: true };
   }
-  if (superficie === "caso") {
+  if (surface === "caso") {
     await page.goto(`${base}/app/ai/cases`);
     await esperarCarregar(page);
-    await page.getByTestId("case-item").filter({ hasText: estado.casoTitulo }).click();
-    // O contêiner existe antes dos dados; o vínculo identifica o caso aberto.
-    const detalhe = page.getByTestId("case-detail");
-    await detalhe
-      .getByRole("heading", { name: receita.pessoa, exact: true })
+    await page.getByTestId("case-item").filter({ hasText: state.casoTitulo }).click();
+    const detail = page.getByTestId("case-detail");
+    await detail
+      .getByRole("heading", { name: recipe.pessoa, exact: true })
       .waitFor({ state: "visible", timeout: 15_000 });
     await expect(
-      detalhe.getByRole("link", { name: textoDaInterface("View conversation"), exact: true }),
-    ).toHaveAttribute("href", `/app/inbox/${estado.conversa}`);
-    await detalhe
-      .getByText(textoDaDemonstracao(historia.contexto), { exact: true })
+      detail.getByRole("link", { name: textoDaInterface("View conversation"), exact: true }),
+    ).toHaveAttribute("href", `/app/inbox/${state.conversa}`);
+    await detail
+      .getByText(textoDaDemonstracao(story.contexto), { exact: true })
       .waitFor({ state: "visible" });
-    await detalhe
+    await detail
       .getByRole("radiogroup", { name: textoDaInterface("What do you want to do?"), exact: true })
       .waitFor({ state: "visible" });
-    const acao = receita.cenas[indice]!.acao_humana;
-    if (acao) {
+    const action = recipe.cenas[index]!.acao_humana;
+    if (action) {
       await page
         .getByRole("radio")
         .filter({
-          has: page.getByText(textoDaInterface(ROTULO_ACAO_HUMANA[acao]), { exact: true }),
+          has: page.getByText(textoDaInterface(ROTULO_ACAO_HUMANA[action]), { exact: true }),
         })
         .click();
       return { role: "radiogroup", nome: "What do you want to do?" };
     }
     return { testid: "case-detail" };
   }
-  if (superficie === "fonte-externa") {
+  if (surface === "fonte-externa") {
     await page.goto(`${base}/app/integracao-dados/de100000-0000-4000-8000-000000000010`);
     await esperarCarregar(page);
     await page.getByRole("button", { name: "pedidos", exact: true }).click();
     await page.locator('td > div[title="CT-4729"]').waitFor({ state: "visible", timeout: 15_000 });
     return { css: 'tr:has(td > div[title="CT-4729"])' };
   }
-  // Preparação explícita, sem executar Testar ou fingir leitura de uma origem inoperante.
   await page.goto(`${base}/app/integracao-dados`);
   await esperarCarregar(page);
   await page.getByRole("button", { name: textoDaInterface("New connection"), exact: true }).click();
   await page
     .locator("#ext-label")
-    .fill(`${estado.empresa} · ${textoDaDemonstracao("fonte autorizada")}`);
+    .fill(`${state.empresa} · ${textoDaDemonstracao("fonte autorizada")}`);
   return { role: "dialog" };
 }
 
 async function main() {
-  const versao = exigirVersaoDaFoto(process.env.CURSO_VERSAO_FOTOS);
-  const idioma = idiomaDaCaptura(),
-    saida = pastaDaSaida();
+  const version = exigirVersaoDaFoto(process.env.CURSO_VERSAO_FOTOS);
+  const language = idiomaDaCaptura(),
+    output = pastaDaSaida();
   const base = exigirHttpLocal(process.env.CURSO_URL ?? "http://127.0.0.1:3460");
-  const historias = lerHistorias().filter(
+  const stories = lerHistorias().filter(
     (h) => !process.argv[2] || h.id === process.argv[2] || h.id.startsWith(`${process.argv[2]}-`),
   );
-  if (!historias.length) throw new Error("filtro sem jornadas");
-  mkdirSync(path.join(saida, "capturas"), { recursive: true });
-  const arquivo = path.join(saida, "capturas.json");
-  const registrar = abrirManifestoDaRodada(
-    arquivo,
-    historias.flatMap((h) => h.cenas.map((c) => chaveDaCena(h.id, c.id))),
+  if (!stories.length) throw new Error("filtro sem jornadas");
+  mkdirSync(path.join(output, "capturas"), { recursive: true });
+  const file = path.join(output, "capturas.json");
+  const register = abrirManifestoDaRodada(
+    file,
+    stories.flatMap((h) => h.cenas.map((c) => chaveDaCena(h.id, c.id))),
   );
   const ctx = await contextoDaBancada();
   const browser = await chromium.launch({
     channel: process.env.CURSO_BROWSER_CHANNEL || undefined,
-    args: [`--lang=${idioma}`],
+    args: [`--lang=${language}`],
   });
-  const contexto = await browser.newContext({
+  const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 1.5,
-    locale: idioma,
+    locale: language,
     timezoneId: "America/Sao_Paulo",
   });
-  const pagina = await contexto.newPage();
+  const pageLocal = await context.newPage();
   try {
-    await entrar(pagina, "admin", base);
-    await expect(pagina.locator("html")).toHaveAttribute("lang", idioma);
-    for (const historia of historias) {
-      const receita = receitas.find((r) => r.jornada === historia.id)!;
-      for (const [indice, cena] of historia.cenas.entries()) {
-        const chave = chaveDaCena(historia.id, cena.id);
-        let fase = "preparar";
+    await entrar(pageLocal, "admin", base);
+    await expect(pageLocal.locator("html")).toHaveAttribute("lang", language);
+    for (const story of stories) {
+      const recipe = receitas.find((r) => r.jornada === story.id)!;
+      for (const [index, scene] of story.cenas.entries()) {
+        const key = chaveDaCena(story.id, scene.id);
+        let phase = "preparar";
         try {
-          await registrar(chave, async () => {
-            const commit_fonte = commitDaFoto();
-            fase = "semear-cena";
-            const estado = await semearCena(ctx, historia, receita, indice);
-            fase = "abrir-superficie";
-            const alvo = await mostrar(pagina, base, historia, receita, indice, estado);
-            fase = "aguardar-tela";
-            await esperarCarregar(pagina);
-            // As esperas de identidade acima evitam aceitar o vazio anterior à consulta.
-            // A bolinha da sidebar pode pulsar por canal parado:
-            const queda = JSON.stringify(textoDaInterface("A connection dropped"));
-            const pulsoDeConexao = `a[href='/app/connections'] > span[aria-label=${queda}][title=${queda}]`;
+          await register(key, async () => {
+            const commit_source = commitDaFoto();
+            phase = "semear-cena";
+            const state = await semearCena(ctx, story, recipe, index);
+            phase = "abrir-superficie";
+            const target = await show(pageLocal, base, story, recipe, index, state);
+            phase = "aguardar-tela";
+            await esperarCarregar(pageLocal);
+            const drop = JSON.stringify(textoDaInterface("A connection dropped"));
+            const pulseOfConnection = `a[href='/app/connections'] > span[aria-label=${drop}][title=${drop}]`;
             await expect(
-              pagina.locator(
-                `[data-esqueleto]:visible, .animate-pulse:visible:not(${pulsoDeConexao}), [aria-busy='true']:visible`,
+              pageLocal.locator(
+                `[data-esqueleto]:visible, .animate-pulse:visible:not(${pulseOfConnection}), [aria-busy='true']:visible`,
               ),
             ).toHaveCount(0, { timeout: 15_000 });
             await expect(
-              pagina.getByText(/^(?:Carregando|Cargando)(?:\b|…|\.{3})/).filter({ visible: true }),
+              pageLocal.getByText(/^(?:Carregando|Cargando)(?:\b|…|\.{3})/).filter({ visible: true }),
             ).toHaveCount(0, { timeout: 15_000 });
-            await pagina.addStyleTag({ content: CSS_DE_FOTO });
-            await tirarFocoDeClique(pagina);
-            await pagina.mouse.move(0, 899);
-            fase = "medir-alvo";
-            const caixa = await medir(pagina, alvo);
-            const foto = `capturas/${chave}.jpg`;
-            fase = "gravar-foto";
-            await pagina.screenshot({ path: path.join(saida, foto), type: "jpeg", quality: 72 });
-            const captura: Captura = {
-              foto,
+            await pageLocal.addStyleTag({ content: CSS_DE_FOTO });
+            await tirarFocoDeClique(pageLocal);
+            await pageLocal.mouse.move(0, 899);
+            phase = "medir-alvo";
+            const box = await medir(pageLocal, target);
+            const photo = `capturas/${key}.jpg`;
+            phase = "gravar-foto";
+            await pageLocal.screenshot({ path: path.join(output, photo), type: "jpeg", quality: 72 });
+            const capture: Captura = {
+              foto: photo,
               clicar: null,
-              // A legenda é traduzida pelo site, depois de aplicar as medidas ES.
-              destaques: [{ ...caixa, rotulo: cena.titulo, tipo: "caixa" }],
-              versao,
-              idioma,
-              commit_fonte,
+              destaques: [{ ...box, rotulo: scene.titulo, tipo: "caixa" }],
+              versao: version,
+              idioma: language,
+              commit_fonte: commit_source,
               capturado_em: new Date().toISOString(),
             };
-            return captura;
+            return capture;
           });
-        } catch (erro) {
-          // Só fase, códigos e identificadores públicos do schema: nunca SQL,
-          // valores de linhas, URL de conexão ou a mensagem integral do erro.
-          const mensagem = erro instanceof Error ? erro.message : "";
-          const codigo = mensagem.match(/"code"\s*:\s*"([A-Z0-9_]{3,12})"/)?.[1];
-          const schema = [...mensagem.replaceAll('\\"', '"').matchAll(/\b(column|relation|constraint) "([a-z][a-z0-9_]*)"/g)]
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "";
+          const code = message.match(/"code"\s*:\s*"([A-Z0-9_]{3,12})"/)?.[1];
+          const schema = [...message.replaceAll('\\"', '"').matchAll(/\b(column|relation|constraint) "([a-z][a-z0-9_]*)"/g)]
             .map((m) => `${m[1]}=${m[2]}`).join(", ");
-          const traducao = mensagem.startsWith("texto demonstrativo sem tradução") ? "; traducao-demonstracao-ausente" : "";
-          console.error(`FALHA ${chave}: ${fase}${codigo ? `; codigo=${codigo}` : ""}${schema ? `; ${schema}` : ""}${traducao}; confira a imagem de diagnóstico`);
-          await pagina
-            .screenshot({ path: path.join(saida, `falha-${chave}.jpg`), type: "jpeg", quality: 60 })
+          const translation = message.startsWith("texto demonstrativo sem tradução") ? "; traducao-demonstracao-ausente" : "";
+          console.error(`FALHA ${key}: ${phase}${code ? `; codigo=${code}` : ""}${schema ? `; ${schema}` : ""}${translation}; confira a imagem de diagnóstico`);
+          await pageLocal
+            .screenshot({ path: path.join(output, `falha-${key}.jpg`), type: "jpeg", quality: 60 })
             .catch(() => {});
-          throw erro;
+          throw error;
         }
-        console.info(`ok ${chave}`);
+        console.info(`ok ${key}`);
       }
     }
   } finally {
-    await contexto.close();
+    await context.close();
     await browser.close();
   }
 }

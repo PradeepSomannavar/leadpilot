@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Instala o executor próprio do DeskcommCRM numa máquina Ubuntu 24.04 amd64
-# DEDICADA a isso. Rode como root, de dentro de um clone do repositório:
+# Install DeskcommCRM's own executor on an Ubuntu 24.04 amd64 machine
+# DEDICATED to this. Run as root, from within a clone of the repository:
 #
-#   sudo bash infra/executor-proprio/instalar.sh            # instala ou reinstala
-#   sudo bash infra/executor-proprio/instalar.sh atualizar  # reconstrói a imagem
+#   sudo bash infra/executor-proprio/instalar.sh # install or reinstall
+#   sudo bash infra/executor-proprio/instalar.sh update # rebuild the image
 #
-# O que ele faz, e nada além disso:
-#   1. instala Docker e Sysbox (Docker isolado dentro de cada vaga);
-#   2. pede o token do GitHub e o número de vagas, e grava em /etc/deskcomm-executor;
-#   3. constrói a imagem da vaga com a versão mais nova do runner do GitHub;
-#   4. liga N serviços `deskcomm-vaga@N` e um timer semanal que reconstrói a imagem.
+# What it does, and nothing more:
+#   1. install Docker and Sysbox (Docker isolated within each space);
+#   2. asks for the GitHub token and the number of vacancies, and writes it to /etc/deskcomm-executor;
+#   3. builds the vacancy image with the newest version of the GitHub runner;
+#   4. connects N services `deskcomm-vaga@N` and a weekly timer that rebuilds the image.
 #
-# Não liga nada no GitHub. Os jobs só vêm para cá quando a variável de
-# repositório EXECUTOR_PROPRIO valer `ligado` (tutorial: pasta de decisões, doc 39).
+# Don't connect anything to GitHub. Jobs only come here when the repository
+# variable EXECUTOR_PROPRIO is worth `ligado` (tutorial: decisions folder, doc 39).
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -34,7 +34,7 @@ construir_imagem() {
   [ -n "$versao" ] && [ "$versao" != null ] || falha "não consegui ler a versão do runner no GitHub"
   echo "==> construindo a imagem da vaga (runner ${versao})"
   docker build --pull --build-arg "RUNNER_VERSION=${versao}" -t deskcomm-executor:atual "$DIR"
-  # Imagens antigas desta mesma tag viram <none>; limpa sem tocar em nada em uso.
+  # Old images from this same tag become <none>; Cleans without touching anything in use.
   docker image prune -f >/dev/null
 }
 
@@ -55,7 +55,7 @@ fi
 
 if ! command -v sysbox-runc >/dev/null; then
   echo "==> instalando Sysbox ${SYSBOX_VERSAO}"
-  # O instalador do sysbox reinicia o Docker e exige que não haja contêiner rodando.
+  # The sysbox installer restarts Docker and requires that there is no container running.
   deb="/tmp/sysbox-ce_${SYSBOX_VERSAO}.linux_amd64.deb"
   curl -fsSL -o "$deb" "https://github.com/nestybox/sysbox/releases/download/v${SYSBOX_VERSAO}/sysbox-ce_${SYSBOX_VERSAO}.linux_amd64.deb"
   apt-get install -y -q "$deb"
@@ -75,7 +75,7 @@ if [ ! -s "$CONF/token" ]; then
   umask 077
   printf '%s' "$token" > "$CONF/token"
 fi
-# Confere o token AGORA, em vez de descobrir pelo log de uma vaga parada.
+# Check the token NOW, instead of finding out from the log of a vacant vacancy.
 codigo=$(curl -s -o /dev/null -w '%{http_code}' \
   -H "Authorization: Bearer $(cat "$CONF/token")" \
   "https://api.github.com/repos/melgarafael/DeskcommCRM/actions/runners")
@@ -142,7 +142,7 @@ WantedBy=timers.target
 EOF
 
 systemctl daemon-reload
-# Desliga vagas acima do número novo (reinstalação com menos vagas).
+# Disconnects spaces above the new number (reinstallation with fewer spaces).
 for unidade in $(systemctl list-units --all --plain --no-legend 'deskcomm-vaga@*' | awk '{print $1}'); do
   n="${unidade#deskcomm-vaga@}"; n="${n%.service}"
   [ "$n" -le "$vagas" ] || systemctl disable --now "$unidade"

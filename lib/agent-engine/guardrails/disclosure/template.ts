@@ -5,17 +5,17 @@
 import type pg from 'pg';
 import type { Queryable } from '../../queue/queue';
 
-/** Modo do gate quando a 1ª mensagem sai sem disclosure (knob, DISCLOSURE_MODE). */
+
 export type DisclosureMode = 'inject' | 'veto';
 
 export interface LoadedDisclosureTemplate {
-  /** texto pt-br do disclosure (injetado no modo inject, exigido do modelo no modo veto). */
+
   body: string;
-  /** versão ativa no momento da carga (auditoria/telemetria). */
+
   versionId: string;
 }
 
-/** Publica uma versão nova (imutável desde o INSERT — o trigger do banco veta UPDATE). */
+
 export async function insertDisclosureTemplateVersion(
   db: pg.Pool,
   input: { tenantId: string; body: string },
@@ -53,10 +53,7 @@ export async function setDisclosureTemplatePointer(
   }
 }
 
-/**
- * Resolve o ponteiro da org. Chamada sob o lock de cada tentativa de envio (sem cache de
- * processo): ponteiro movido = próxima tentativa já vê a versão nova.
- */
+
 export async function loadDisclosureTemplate(db: Queryable, tenantId: string): Promise<LoadedDisclosureTemplate | null> {
   const { rows } = await db.query<{ version_id: string; body: string }>(
     `select v.id as version_id, v.body
@@ -70,10 +67,7 @@ export async function loadDisclosureTemplate(db: Queryable, tenantId: string): P
   return { body: row.body, versionId: row.version_id };
 }
 
-/**
- * "PRIMEIRO outbound ao contato": envios `accepted` prévios (send_ledger, F2-06) deste
- * contato. 0 → é o primeiro (o disclosure precisa estar na mensagem).
- */
+
 export async function countPriorAcceptedSends(db: Queryable, tenantId: string, leadId: string): Promise<number> {
   const { rows } = await db.query<{ existe: boolean }>(
     `select exists(
@@ -85,15 +79,12 @@ export async function countPriorAcceptedSends(db: Queryable, tenantId: string, l
   return rows[0]?.existe ? 1 : 0;
 }
 
-/**
- * O corpo candidato JÁ contém o disclosure? Match por substring normalizada (lowercase +
- * colapso de espaços): no modo veto o modelo cola o template ensinado (casa);
- */
+
 export function bodyContainsDisclosure(body: string, template: string): boolean {
   return normalize(body).includes(normalize(template));
 }
 
-/** Prepend do disclosure ao corpo (modo inject) — o disclosure abre a 1ª mensagem. */
+
 export function prependDisclosure(body: string, template: string): string {
   return `${template.trim()}\n\n${body}`;
 }

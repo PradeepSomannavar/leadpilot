@@ -6,20 +6,17 @@ import { logger } from "@/lib/logger";
 import { montarDocumentoDaProposta, type PropostaParaDocumento } from "./documento/documento-da-proposta";
 import type { ContatoParaDocumento } from "./documento/montar-dados";
 
-/**
- * Consumido por `lib/propostas/aviso-no-whatsapp.handler.ts` — o aviso no
- * WhatsApp da equipe que pode revisar. O push ao celular NÃO vem por
- */
+
 export const EVENTO_PROPOSTA_PRONTA_PARA_REVISAO = "proposal.ready_for_review";
 
-const TITULO_MAXIMO = 80;
+const TITLE_MAXIMUM = 80;
 
-export function tituloDoAviso(titulo: string | null, cliente: string | null): string {
-  const nome = (titulo ?? "").trim().slice(0, TITULO_MAXIMO) || "untitled";
-  return cliente ? `Proposal «${nome}» for ${cliente} is ready for review` : `Proposal «${nome}» is ready for review`;
+export function tituloDoAviso(title: string | null, customer: string | null): string {
+  const name = (title ?? "").trim().slice(0, TITLE_MAXIMUM) || "untitled";
+  return customer ? `Proposal «${name}» for ${customer} is ready for review` : `Proposal «${name}» is ready for review`;
 }
 
-async function contatoDaProposta(
+async function contactOfProposal(
   supabase: SupabaseClient,
   organizationId: string,
   contactId: string | null,
@@ -41,69 +38,66 @@ async function contatoDaProposta(
 export async function avisarQuePropostaPrecisaDeRevisao(
   supabase: SupabaseClient,
   organizationId: string,
-  propostaId: string,
+  proposalId: string,
 ): Promise<void> {
   try {
-    const { data: existente } = await supabase
+    const { data: existing } = await supabase
       .from("agent_inbox_items")
       .select("id")
       .eq("organization_id", organizationId)
       .eq("kind", "proposta_pronta_para_revisao")
-      .eq("ref_id", propostaId)
+      .eq("ref_id", proposalId)
       .eq("status", "open")
       .maybeSingle();
-    if (existente) return;
+    if (existing) return;
 
-    const { data: linha } = await supabase
+    const { data: row } = await supabase
       .from("crm_proposals")
       .select("titulo, lead_id, contact_id")
       .eq("organization_id", organizationId)
-      .eq("id", propostaId)
+      .eq("id", proposalId)
       .maybeSingle();
-    const proposta = linha as { titulo: string | null; lead_id: string | null; contact_id: string | null } | null;
-    const cliente = nomeDoContato(await contatoDaProposta(supabase, organizationId, proposta?.contact_id ?? null));
+    const proposal = row as { titulo: string | null; lead_id: string | null; contact_id: string | null } | null;
+    const customer = nomeDoContato(await contactOfProposal(supabase, organizationId, proposal?.contact_id ?? null));
 
     const { error } = await supabase.from("agent_inbox_items").insert({
       organization_id: organizationId,
       kind: "proposta_pronta_para_revisao",
       severity: "warn",
-      title: tituloDoAviso(proposta?.titulo ?? null, cliente),
+      title: tituloDoAviso(proposal?.titulo ?? null, customer),
       body: "The AI drafted this proposal. Confirm the template, fill in what's missing in the document and check the prices before sending.",
       ref_kind: "proposal",
-      ref_id: propostaId,
+      ref_id: proposalId,
       status: "open",
     });
     if (error) {
-      logger.error("[aviso-de-revisao] falha ao abrir aviso na Central", { error: error.message, propostaId });
+      logger.error("[aviso-de-revisao] falha ao abrir aviso na Central", { error: error.message, propostaId: proposalId });
       return;
     }
 
-    const { error: erroDoEvento } = await supabase.from("event_log").insert({
+    const { error: errorOfEvent } = await supabase.from("event_log").insert({
       organization_id: organizationId,
       event_type: "proposal.ready_for_review",
       entity_kind: "proposal",
-      entity_id: propostaId,
-      payload: { proposal_id: propostaId, lead_id: proposta?.lead_id ?? null },
+      entity_id: proposalId,
+      payload: { proposal_id: proposalId, lead_id: proposal?.lead_id ?? null },
     });
-    if (erroDoEvento) {
+    if (errorOfEvent) {
       logger.warn("[aviso-de-revisao] aviso aberto, mas o evento de notificação não foi gravado", {
-        error: erroDoEvento.message,
-        propostaId,
+        error: errorOfEvent.message,
+        propostaId: proposalId,
       });
     }
   } catch (e) {
-    logger.error("[aviso-de-revisao] falha inesperada ao abrir aviso", { error: String(e), propostaId });
+    logger.error("[aviso-de-revisao] falha inesperada ao abrir aviso", { error: String(e), propostaId: proposalId });
   }
 }
 
-/**
- * Fecha o aviso quando a proposta está DE FATO pronta — modelo confirmado,
- * preço definido e zero pendência no documento (P4A) — ou, com …
- */
+
 export async function resolverAvisoDeRevisaoSeProntaOuEncerrada(
   supabase: SupabaseClient,
   organizationId: string,
-  propostaId: string,
+  proposalId: string,
   opts: { forcar?: boolean } = {},
 ): Promise<void> {
   try {
@@ -114,14 +108,14 @@ export async function resolverAvisoDeRevisaoSeProntaOuEncerrada(
           "template_slug, lead_id, pricing_status, secoes_editadas, briefing_json, total_cents, moeda, prazo_dias_uteis, valid_until, created_at, contact_id",
         )
         .eq("organization_id", organizationId)
-        .eq("id", propostaId)
+        .eq("id", proposalId)
         .maybeSingle();
-      const proposta = data as (PropostaParaDocumento & { pricing_status: string; contact_id: string | null }) | null;
-      if (!proposta || proposta.template_slug === null || proposta.pricing_status === "missing") return;
+      const proposal = data as (PropostaParaDocumento & { pricing_status: string; contact_id: string | null }) | null;
+      if (!proposal || proposal.template_slug === null || proposal.pricing_status === "missing") return;
 
-      const contato = await contatoDaProposta(supabase, organizationId, proposta.contact_id);
-      const documento = await montarDocumentoDaProposta(supabase, organizationId, proposta, contato);
-      if (!documento || documento.camposFaltando.length > 0) return;
+      const contact = await contactOfProposal(supabase, organizationId, proposal.contact_id);
+      const document = await montarDocumentoDaProposta(supabase, organizationId, proposal, contact);
+      if (!document || document.camposFaltando.length > 0) return;
     }
 
     const { error } = await supabase
@@ -129,12 +123,12 @@ export async function resolverAvisoDeRevisaoSeProntaOuEncerrada(
       .update({ status: "resolved", resolved_at: new Date().toISOString() })
       .eq("organization_id", organizationId)
       .eq("kind", "proposta_pronta_para_revisao")
-      .eq("ref_id", propostaId)
+      .eq("ref_id", proposalId)
       .eq("status", "open");
     if (error) {
-      logger.error("[aviso-de-revisao] falha ao resolver aviso na Central", { error: error.message, propostaId });
+      logger.error("[aviso-de-revisao] falha ao resolver aviso na Central", { error: error.message, propostaId: proposalId });
     }
   } catch (e) {
-    logger.error("[aviso-de-revisao] falha inesperada ao resolver aviso", { error: String(e), propostaId });
+    logger.error("[aviso-de-revisao] falha inesperada ao resolver aviso", { error: String(e), propostaId: proposalId });
   }
 }

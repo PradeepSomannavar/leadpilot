@@ -17,28 +17,28 @@ import {
 } from './transferir-agente';
 
 vi.mock('./intent-classifier', () => ({ classifyIntent: vi.fn() }));
-// As três leituras que o TURNO faz (roteador, agente da campanha, agente por id)
-// são as mesmas que a ação faz — dubladas aqui, com o formato de produção.
+
+
 vi.mock('./router-config', () => ({ loadActiveRouter: vi.fn() }));
 vi.mock('./agente-da-campanha', () => ({ agenteDaCampanhaDaConversa: vi.fn() }));
 vi.mock('./agent-config', () => ({ loadPublishedAgentConfigById: vi.fn() }));
 
 const ORG = 'aaaaaaaa-0000-4000-8000-000000000001';
-const CONVERSA = 'aaaaaaaa-1111-4000-8000-000000000001';
-const SESSAO = 'aaaaaaaa-8888-4000-8000-000000000001';
-const AGENTE_ANTERIOR = 'aaaaaaaa-2222-4000-8000-000000000001';
-const AGENTE_DESTINO = 'aaaaaaaa-2222-4000-8000-000000000002';
-const AGENTE_TERCEIRO = 'aaaaaaaa-2222-4000-8000-000000000003';
-const AGENTE_CAMPANHA = 'aaaaaaaa-2222-4000-8000-000000000009';
+const CONVERSATION = 'aaaaaaaa-1111-4000-8000-000000000001';
+const SESSION = 'aaaaaaaa-8888-4000-8000-000000000001';
+const AGENT_PREVIOUS = 'aaaaaaaa-2222-4000-8000-000000000001';
+const AGENT_DESTINATION = 'aaaaaaaa-2222-4000-8000-000000000002';
+const AGENT_THIRD = 'aaaaaaaa-2222-4000-8000-000000000003';
+const AGENT_CAMPAIGN = 'aaaaaaaa-2222-4000-8000-000000000009';
 const ROUTER = 'aaaaaaaa-4444-4000-8000-000000000001';
-const USUARIO = 'aaaaaaaa-3333-4000-8000-000000000003';
+const USER = 'aaaaaaaa-3333-4000-8000-000000000003';
 
 interface Escrita {
   sql: string;
   params: unknown[];
 }
 
-function roteador(extra: Partial<LoadedRouter> = {}): LoadedRouter {
+function router(extra: Partial<LoadedRouter> = {}): LoadedRouter {
   return {
     id: ROUTER,
     name: 'Router',
@@ -48,328 +48,328 @@ function roteador(extra: Partial<LoadedRouter> = {}): LoadedRouter {
     minConfidence: 0.6,
     fallbackAgentId: null,
     members: [
-      { agentId: AGENTE_ANTERIOR, intentName: 'vendas', intentDescription: 'quer comprar', examples: [] },
-      { agentId: AGENTE_DESTINO, intentName: 'automacao', intentDescription: 'quer automatizar', examples: [] },
-      { agentId: AGENTE_TERCEIRO, intentName: 'suporte', intentDescription: 'tem um problema', examples: [] },
+      { agentId: AGENT_PREVIOUS, intentName: 'vendas', intentDescription: 'quer comprar', examples: [] },
+      { agentId: AGENT_DESTINATION, intentName: 'automacao', intentDescription: 'quer automatizar', examples: [] },
+      { agentId: AGENT_THIRD, intentName: 'suporte', intentDescription: 'tem um problema', examples: [] },
     ],
     ...extra,
   };
 }
 
-/** O agente publicado como `loadPublishedAgentConfigById` o devolve (só o que a ação lê). */
-function publicado(agentId: string, pausedAt: string | null = null): PublishedAgentConfig {
-  const parcial: Partial<PublishedAgentConfig> = { agentId, pausedAt };
-  return parcial as PublishedAgentConfig;
+
+function published(agentId: string, pausedAt: string | null = null): PublishedAgentConfig {
+  const partial: Partial<PublishedAgentConfig> = { agentId, pausedAt };
+  return partial as PublishedAgentConfig;
 }
 
 interface Cenario {
   conversa: { channel_session_id: string | null; active_ai_agent_id: string | null } | null;
   roteador: LoadedRouter | null;
-  /** Agentes que `loadPublishedAgentConfigById` encontra (id → pausado em). */
+
   publicados: Record<string, string | null>;
   agenteDaCampanha?: string | null;
-  /** O `update` da CTE não casa com linha (conversa sumiu entre a leitura e a escrita). */
+
   updateSemLinha?: boolean;
 }
 
-function poolFake(cenario: Cenario): { db: pg.Pool; escritas: Escrita[] } {
-  const escritas: Escrita[] = [];
-  vi.mocked(loadActiveRouter).mockResolvedValue(cenario.roteador);
-  vi.mocked(agenteDaCampanhaDaConversa).mockResolvedValue(cenario.agenteDaCampanha ?? null);
+function poolFake(scenario: Cenario): { db: pg.Pool; escritas: Escrita[] } {
+  const writes: Escrita[] = [];
+  vi.mocked(loadActiveRouter).mockResolvedValue(scenario.roteador);
+  vi.mocked(agenteDaCampanhaDaConversa).mockResolvedValue(scenario.agenteDaCampanha ?? null);
   vi.mocked(loadPublishedAgentConfigById).mockImplementation(async (_db, _org, id) =>
-    id in cenario.publicados ? publicado(id, cenario.publicados[id] ?? null) : null,
+    id in scenario.publicados ? published(id, scenario.publicados[id] ?? null) : null,
   );
   const db = {
     async query(sql: string, params: unknown[] = []) {
       if (/insert into ai_router_decisions/i.test(sql)) {
-        escritas.push({ sql, params });
-        return { rows: [], rowCount: cenario.updateSemLinha === true ? 0 : 1 };
+        writes.push({ sql, params });
+        return { rows: [], rowCount: scenario.updateSemLinha === true ? 0 : 1 };
       }
       if (/from conversations\s+where organization_id = \$1 and id = \$2/i.test(sql)) {
-        return { rows: cenario.conversa === null ? [] : [cenario.conversa], rowCount: 0 };
+        return { rows: scenario.conversa === null ? [] : [scenario.conversa], rowCount: 0 };
       }
       throw new Error(`pool dublê sem resposta para: ${sql.slice(0, 80)}`);
     },
   } as unknown as pg.Pool;
-  return { db, escritas };
+  return { db, escritas: writes };
 }
 
-const CENARIO_OK: Cenario = {
-  conversa: { channel_session_id: SESSAO, active_ai_agent_id: AGENTE_ANTERIOR },
-  roteador: roteador(),
-  publicados: { [AGENTE_DESTINO]: null, [AGENTE_TERCEIRO]: null, [AGENTE_ANTERIOR]: null },
+const SCENARIO_OK: Cenario = {
+  conversa: { channel_session_id: SESSION, active_ai_agent_id: AGENT_PREVIOUS },
+  roteador: router(),
+  publicados: { [AGENT_DESTINATION]: null, [AGENT_THIRD]: null, [AGENT_PREVIOUS]: null },
 };
 
-const ENTRADA = {
+const INPUT = {
   organizationId: ORG,
-  conversationId: CONVERSA,
-  agenteDestinoId: AGENTE_DESTINO,
+  conversationId: CONVERSATION,
+  agenteDestinoId: AGENT_DESTINATION,
   motivo: 'pedido_do_agente' as const,
-  solicitadoPor: USUARIO,
+  solicitadoPor: USER,
   jobId: 'job-1',
 };
 
-async function recusa(cenario: Cenario, codigo: string): Promise<void> {
-  const p = poolFake(cenario);
-  const erro = await transferirAgenteDaConversa(p.db, ENTRADA).catch((e: unknown) => e);
-  expect(erro).toBeInstanceOf(TransferenciaDeAgenteRecusada);
-  expect(erro).toMatchObject({ codigo });
+async function rejection(scenarioLocal: Cenario, codeLocal: string): Promise<void> {
+  const p = poolFake(scenarioLocal);
+  const errorLocal = await transferirAgenteDaConversa(p.db, INPUT).catch((e: unknown) => e);
+  expect(errorLocal).toBeInstanceOf(TransferenciaDeAgenteRecusada);
+  expect(errorLocal).toMatchObject({ codigo: codeLocal });
   expect(p.escritas).toHaveLength(0);
 }
 
-describe('transferirAgenteDaConversa — a passagem que não depende do classificador', () => {
+describe('transferirAgenteDaConversa — handoff independent of classifier', () => {
   beforeEach(() => {
     vi.mocked(classifyIntent).mockClear();
   });
 
-  it('destino válido: a conversa fica com o agente X e a decisão é registrada com origem ação', async () => {
-    const p = poolFake(CENARIO_OK);
-    const resultado = await transferirAgenteDaConversa(p.db, ENTRADA);
+  it('valid destination: conversation belongs to agent X and decision records action origin', async () => {
+    const p = poolFake(SCENARIO_OK);
+    const result = await transferirAgenteDaConversa(p.db, INPUT);
 
-    expect(resultado).toEqual({
-      agenteAnteriorId: AGENTE_ANTERIOR,
-      agenteDestinoId: AGENTE_DESTINO,
+    expect(result).toEqual({
+      agenteAnteriorId: AGENT_PREVIOUS,
+      agenteDestinoId: AGENT_DESTINATION,
       intentName: 'automacao',
       routerId: ROUTER,
     });
 
-    // UMA escrita: o sticky e a linha de trilha na mesma CTE.
+
     expect(p.escritas).toHaveLength(1);
     const { sql, params } = p.escritas[0]!;
     expect(sql).toMatch(/update conversations/i);
     expect(sql).toMatch(/set active_ai_agent_id = \$3/i);
     expect(sql).toMatch(/insert into ai_router_decisions/i);
-    // A decisão é AÇÃO, não reclassificação.
+
     expect(sql).toContain("'transferred'");
     expect(sql).toContain("'acao'");
     expect(sql).not.toContain("'reclassified'");
     expect(params).toEqual([
       ORG,
-      CONVERSA,
-      AGENTE_DESTINO,
+      CONVERSATION,
+      AGENT_DESTINATION,
       'automacao',
       ROUTER,
       'job-1',
-      AGENTE_ANTERIOR,
+      AGENT_PREVIOUS,
       'pedido_do_agente',
-      USUARIO,
+      USER,
     ]);
   });
 
-  it('#4318: a escrita da passagem grava também a marca que o turno seguinte lê', async () => {
-    const p = poolFake(CENARIO_OK);
-    await transferirAgenteDaConversa(p.db, ENTRADA);
+  it('#4318: handoff write also records the marker read by the next turn', async () => {
+    const p = poolFake(SCENARIO_OK);
+    await transferirAgenteDaConversa(p.db, INPUT);
 
     const { sql } = p.escritas[0]!;
-    // A marca nasce no MESMO `now()` de `active_agent_set_at`: é a igualdade
-    // entre as duas que diz "passagem pendente" ao turno seguinte.
+
+
     expect(sql).toMatch(/active_agent_set_at = now\(\)/i);
     expect(sql).toMatch(/active_agent_transfer_at = now\(\)/i);
   });
 
-  it('a trilha registra de quem para quem, quando, quem pediu e o motivo (sem texto livre)', async () => {
-    const p = poolFake(CENARIO_OK);
-    await transferirAgenteDaConversa(p.db, { ...ENTRADA, solicitadoPor: null });
+  it('trail records from/to, when, requester and reason, without free text', async () => {
+    const p = poolFake(SCENARIO_OK);
+    await transferirAgenteDaConversa(p.db, { ...INPUT, solicitadoPor: null });
 
     const { sql, params } = p.escritas[0]!;
-    // de qual agente → para qual agente
-    expect(params[6]).toBe(AGENTE_ANTERIOR);
-    expect(params[2]).toBe(AGENTE_DESTINO);
-    // quando → created_at do próprio registro
+
+    expect(params[6]).toBe(AGENT_PREVIOUS);
+    expect(params[2]).toBe(AGENT_DESTINATION);
+
     expect(sql).not.toMatch(/created_at/i);
-    // quem pediu / motivo
+
     expect(sql).toMatch(/solicitado_por/);
     expect(sql).toMatch(/motivo/);
     expect(params[8]).toBeNull();
     expect(MOTIVOS_DA_TRANSFERENCIA_DE_AGENTE).toContain(params[7]);
   });
 
-  it('número sem roteador: recusa (o turno usaria o agente do número) e NADA muda', async () => {
-    await recusa({ ...CENARIO_OK, roteador: null }, 'sem_roteador');
+  it('number without router: rejects since the turn would use the number\'s agent; NOTHING changes', async () => {
+    await rejection({ ...SCENARIO_OK, roteador: null }, 'sem_roteador');
   });
 
-  it('conversa sem número: recusa como sem roteador e nem procura roteador', async () => {
+  it('conversation without number: rejects as no router without searching for one', async () => {
     vi.mocked(loadActiveRouter).mockClear();
-    await recusa(
-      { ...CENARIO_OK, conversa: { channel_session_id: null, active_ai_agent_id: AGENTE_ANTERIOR } },
+    await rejection(
+      { ...SCENARIO_OK, conversa: { channel_session_id: null, active_ai_agent_id: AGENT_PREVIOUS } },
       'sem_roteador',
     );
     expect(loadActiveRouter).not.toHaveBeenCalled();
   });
 
-  it('roteador com sticky desligado: recusa e NADA muda', async () => {
-    await recusa({ ...CENARIO_OK, roteador: roteador({ sticky: false }) }, 'roteador_sem_sticky');
+  it('router with sticky disabled: rejects and NOTHING changes', async () => {
+    await rejection({ ...SCENARIO_OK, roteador: router({ sticky: false }) }, 'roteador_sem_sticky');
   });
 
-  it('roteador por regras de remetente: recusa e NADA muda', async () => {
-    await recusa(
-      { ...CENARIO_OK, roteador: roteador({ senderRoutes: [{ telefone: '5511999990000' }] }) },
+  it('sender-rule router: rejects and NOTHING changes', async () => {
+    await rejection(
+      { ...SCENARIO_OK, roteador: router({ senderRoutes: [{ telefone: '5511999990000' }] }) },
       'roteador_por_remetente',
     );
   });
 
-  it('roteador com lista de remetentes VAZIA não está no modo por remetente: passa', async () => {
-    const p = poolFake({ ...CENARIO_OK, roteador: roteador({ senderRoutes: [] }) });
-    await transferirAgenteDaConversa(p.db, ENTRADA);
+  it('router with EMPTY sender list is not sender-based: passes', async () => {
+    const p = poolFake({ ...SCENARIO_OK, roteador: router({ senderRoutes: [] }) });
+    await transferirAgenteDaConversa(p.db, INPUT);
     expect(p.escritas).toHaveLength(1);
   });
 
-  it('conversa nascida de campanha com agente publicado: recusa e NADA muda', async () => {
-    await recusa(
+  it('campaign-origin conversation with published agent: rejects and NOTHING changes', async () => {
+    await rejection(
       {
-        ...CENARIO_OK,
-        agenteDaCampanha: AGENTE_CAMPANHA,
-        publicados: { ...CENARIO_OK.publicados, [AGENTE_CAMPANHA]: null },
+        ...SCENARIO_OK,
+        agenteDaCampanha: AGENT_CAMPAIGN,
+        publicados: { ...SCENARIO_OK.publicados, [AGENT_CAMPAIGN]: null },
       },
       'conversa_de_campanha',
     );
   });
 
-  it('campanha com agente SEM versão publicada: o turno segue pela régua do número, e a passagem vale', async () => {
-    const p = poolFake({ ...CENARIO_OK, agenteDaCampanha: AGENTE_CAMPANHA });
-    await transferirAgenteDaConversa(p.db, ENTRADA);
+  it('campaign agent WITHOUT published version: turn uses number rules and handoff is valid', async () => {
+    const p = poolFake({ ...SCENARIO_OK, agenteDaCampanha: AGENT_CAMPAIGN });
+    await transferirAgenteDaConversa(p.db, INPUT);
     expect(p.escritas).toHaveLength(1);
   });
 
-  it('agente inexistente (ou de outra organização, ou sem versão publicada): erro claro e NADA muda', async () => {
-    await recusa({ ...CENARIO_OK, publicados: {} }, 'agente_inexistente');
+  it('nonexistent, cross-organization or unpublished agent: clear error and NOTHING changes', async () => {
+    await rejection({ ...SCENARIO_OK, publicados: {} }, 'agente_inexistente');
   });
 
-  it('agente de destino pausado: recusa (o turno sairia calado) e NADA muda', async () => {
-    await recusa(
-      { ...CENARIO_OK, publicados: { [AGENTE_DESTINO]: '2026-11-10T12:00:00Z' } },
+  it('paused destination agent: rejects to avoid silent turns; NOTHING changes', async () => {
+    await rejection(
+      { ...SCENARIO_OK, publicados: { [AGENT_DESTINATION]: '2026-11-10T12:00:00Z' } },
       'agente_pausado',
     );
   });
 
-  it('membro do roteador publicado em OUTRO número: passa — o turno carrega o membro pelo id', async () => {
-    // `loadPublishedAgentConfigById` não olha o número; a ação também não.
-    const p = poolFake(CENARIO_OK);
-    const resultado = await transferirAgenteDaConversa(p.db, ENTRADA);
-    expect(resultado.agenteDestinoId).toBe(AGENTE_DESTINO);
-    expect(loadPublishedAgentConfigById).toHaveBeenCalledWith(p.db, ORG, AGENTE_DESTINO);
+  it('router member published on ANOTHER number: passes; turn loads member by id', async () => {
+
+    const p = poolFake(SCENARIO_OK);
+    const resultLocal = await transferirAgenteDaConversa(p.db, INPUT);
+    expect(resultLocal.agenteDestinoId).toBe(AGENT_DESTINATION);
+    expect(loadPublishedAgentConfigById).toHaveBeenCalledWith(p.db, ORG, AGENT_DESTINATION);
     expect(p.escritas).toHaveLength(1);
   });
 
-  it('agente publicado que não é membro do roteador: recusa e NADA muda', async () => {
-    await recusa(
+  it('published non-member agent: rejects and NOTHING changes', async () => {
+    await rejection(
       {
-        ...CENARIO_OK,
-        roteador: roteador({ members: roteador().members.filter((m) => m.agentId !== AGENTE_DESTINO) }),
+        ...SCENARIO_OK,
+        roteador: router({ members: router().members.filter((m) => m.agentId !== AGENT_DESTINATION) }),
       },
       'agente_fora_do_roteador',
     );
   });
 
-  it('conversa inexistente na organização: recusa e NADA muda', async () => {
-    await recusa({ ...CENARIO_OK, conversa: null }, 'conversa_nao_encontrada');
+  it('conversation absent from organization: rejects and NOTHING changes', async () => {
+    await rejection({ ...SCENARIO_OK, conversa: null }, 'conversa_nao_encontrada');
   });
 
-  it('a conversa já está com o agente: recusa sem reescrever o sticky', async () => {
-    await recusa(
-      { ...CENARIO_OK, conversa: { channel_session_id: SESSAO, active_ai_agent_id: AGENTE_DESTINO } },
+  it('conversation already belongs to agent: rejects without rewriting sticky', async () => {
+    await rejection(
+      { ...SCENARIO_OK, conversa: { channel_session_id: SESSION, active_ai_agent_id: AGENT_DESTINATION } },
       'ja_esta_no_agente',
     );
   });
 
-  it('conversa que sumiu entre a leitura e a escrita: erro claro, sem trilha órfã', async () => {
-    const p = poolFake({ ...CENARIO_OK, updateSemLinha: true });
+  it('conversation disappears between read and write: clear error without orphan trail', async () => {
+    const p = poolFake({ ...SCENARIO_OK, updateSemLinha: true });
 
-    await expect(transferirAgenteDaConversa(p.db, ENTRADA)).rejects.toMatchObject({
+    await expect(transferirAgenteDaConversa(p.db, INPUT)).rejects.toMatchObject({
       codigo: 'conversa_nao_encontrada',
     });
   });
 
-  it('o vocabulário de recusa não tem mais a checagem por número', () => {
+  it('rejection vocabulary no longer includes number checking', () => {
     expect(CODIGOS_DE_RECUSA_DA_TRANSFERENCIA).not.toContain('agente_de_outro_numero');
   });
 
-  it('NÃO chama o classificador — a passagem não custa modelo nenhum', async () => {
-    const p = poolFake(CENARIO_OK);
-    await transferirAgenteDaConversa(p.db, ENTRADA);
+  it('does NOT call classifier; handoff incurs no model cost', async () => {
+    const p = poolFake(SCENARIO_OK);
+    await transferirAgenteDaConversa(p.db, INPUT);
 
     expect(classifyIntent).not.toHaveBeenCalled();
-    const fonte = readFileSync(
+    const source = readFileSync(
       path.join(process.cwd(), 'lib/agent-engine/agent/transferir-agente.ts'),
       'utf8',
     );
-    expect(fonte).not.toMatch(/from '[^']*intent-classifier'/);
-    expect(fonte).not.toMatch(/\bclassifyIntent\b/);
-    expect(fonte).not.toMatch(/\bresolveTurnAgent\b/);
-    expect(fonte).not.toMatch(/\bconsultarJevNoRoteador\b/);
+    expect(source).not.toMatch(/from '[^']*intent-classifier'/);
+    expect(source).not.toMatch(/\bclassifyIntent\b/);
+    expect(source).not.toMatch(/\bresolveTurnAgent\b/);
+    expect(source).not.toMatch(/\bconsultarJevNoRoteador\b/);
   });
 });
 
-describe('ferramenta transfer_to_agent — o consumidor com motivo pedido_do_agente', () => {
+describe('transfer_to_agent tool — consumer with pedido_do_agente reason', () => {
   const CTX = {
     organizationId: ORG,
-    conversationId: CONVERSA,
-    channelSessionId: SESSAO,
-    agenteAtualId: AGENTE_ANTERIOR,
+    conversationId: CONVERSATION,
+    channelSessionId: SESSION,
+    agenteAtualId: AGENT_PREVIOUS,
     jobId: 'job-9',
     noteRunError: vi.fn(),
   };
-  const OPCOES = { toolCallId: 't1', messages: [] } as never;
+  const OPTIONS = { toolCallId: 't1', messages: [] } as never;
 
-  it('só é oferecida onde a passagem vale', async () => {
-    for (const cenario of [
-      { ...CENARIO_OK, roteador: null },
-      { ...CENARIO_OK, roteador: roteador({ sticky: false }) },
-      { ...CENARIO_OK, roteador: roteador({ senderRoutes: [{ telefone: '5511999990000' }] }) },
+  it('offered only where handoff is valid', async () => {
+    for (const scenarioLocal2 of [
+      { ...SCENARIO_OK, roteador: null },
+      { ...SCENARIO_OK, roteador: router({ sticky: false }) },
+      { ...SCENARIO_OK, roteador: router({ senderRoutes: [{ telefone: '5511999990000' }] }) },
       {
-        ...CENARIO_OK,
-        agenteDaCampanha: AGENTE_CAMPANHA,
-        publicados: { ...CENARIO_OK.publicados, [AGENTE_CAMPANHA]: null },
+        ...SCENARIO_OK,
+        agenteDaCampanha: AGENT_CAMPAIGN,
+        publicados: { ...SCENARIO_OK.publicados, [AGENT_CAMPAIGN]: null },
       },
     ]) {
-      const p = poolFake(cenario);
+      const p = poolFake(scenarioLocal2);
       expect(await ferramentaDePassagemEntreAgentes(p.db, CTX)).toBeNull();
     }
   });
 
-  it('não é oferecida quando o único membro é o próprio agente em turno', async () => {
+  it('not offered when the only member is the current turn\'s agent', async () => {
     const p = poolFake({
-      ...CENARIO_OK,
-      roteador: roteador({ members: roteador().members.filter((m) => m.agentId === AGENTE_ANTERIOR) }),
+      ...SCENARIO_OK,
+      roteador: router({ members: router().members.filter((m) => m.agentId === AGENT_PREVIOUS) }),
     });
     expect(await ferramentaDePassagemEntreAgentes(p.db, CTX)).toBeNull();
   });
 
-  it('o destino é um enum dos OUTROS membros do roteador', async () => {
-    const p = poolFake(CENARIO_OK);
-    const ferramenta = await ferramentaDePassagemEntreAgentes(p.db, CTX);
-    expect(ferramenta).not.toBeNull();
-    const schema = ferramenta!.inputSchema as z.ZodType;
+  it('destination is an enum of OTHER router members', async () => {
+    const p = poolFake(SCENARIO_OK);
+    const tool = await ferramentaDePassagemEntreAgentes(p.db, CTX);
+    expect(tool).not.toBeNull();
+    const schema = tool!.inputSchema as z.ZodType;
     expect(schema.safeParse({ destino: 'automacao' }).success).toBe(true);
     expect(schema.safeParse({ destino: 'suporte' }).success).toBe(true);
     expect(schema.safeParse({ destino: 'vendas' }).success).toBe(false);
-    expect(schema.safeParse({ destino: AGENTE_DESTINO }).success).toBe(false);
+    expect(schema.safeParse({ destino: AGENT_DESTINATION }).success).toBe(false);
   });
 
-  it('passa a conversa com motivo pedido_do_agente, sem pessoa, com o job do turno e origem ação', async () => {
-    const p = poolFake(CENARIO_OK);
-    const ferramenta = await ferramentaDePassagemEntreAgentes(p.db, CTX);
-    const resultado = await ferramenta!.execute!({ destino: 'automacao' }, OPCOES);
+  it('hands off with pedido_do_agente reason, no person, turn job and action origin', async () => {
+    const p = poolFake(SCENARIO_OK);
+    const toolLocal = await ferramentaDePassagemEntreAgentes(p.db, CTX);
+    const resultLocal2 = await toolLocal!.execute!({ destino: 'automacao' }, OPTIONS);
 
-    expect(resultado).toMatchObject({ ok: true, status: 'transferida' });
+    expect(resultLocal2).toMatchObject({ ok: true, status: 'transferida' });
     expect(p.escritas).toHaveLength(1);
     const { sql, params } = p.escritas[0]!;
     expect(sql).toContain("'acao'");
-    expect(params[2]).toBe(AGENTE_DESTINO);
+    expect(params[2]).toBe(AGENT_DESTINATION);
     expect(params[5]).toBe('job-9');
     expect(params[7]).toBe('pedido_do_agente');
     expect(params[8]).toBeNull();
   });
 
-  it('recusa vira resultado da ferramenta, não exceção — e nada é escrito', async () => {
-    const p = poolFake(CENARIO_OK);
-    const ferramenta = await ferramentaDePassagemEntreAgentes(p.db, CTX);
-    // O destino é pausado depois de a ferramenta ser montada.
-    vi.mocked(loadPublishedAgentConfigById).mockResolvedValue(publicado(AGENTE_DESTINO, '2026-11-10T12:00:00Z'));
+  it('rejection becomes a tool result, not an exception, and writes nothing', async () => {
+    const p = poolFake(SCENARIO_OK);
+    const toolLocal2 = await ferramentaDePassagemEntreAgentes(p.db, CTX);
 
-    const resultado = await ferramenta!.execute!({ destino: 'automacao' }, OPCOES);
+    vi.mocked(loadPublishedAgentConfigById).mockResolvedValue(published(AGENT_DESTINATION, '2026-11-10T12:00:00Z'));
 
-    expect(resultado).toMatchObject({ ok: false, error: { code: 'agente_pausado' } });
+    const resultLocal3 = await toolLocal2!.execute!({ destino: 'automacao' }, OPTIONS);
+
+    expect(resultLocal3).toMatchObject({ ok: false, error: { code: 'agente_pausado' } });
     expect(p.escritas).toHaveLength(0);
     expect(CTX.noteRunError).not.toHaveBeenCalled();
   });

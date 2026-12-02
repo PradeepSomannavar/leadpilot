@@ -69,16 +69,16 @@ export const crmListConversations: McpToolDefinition<typeof listInputShape> = {
     // HTTP, MCP externo, agente sem conversa — `contatoEfetivo` é o
     // `contact_id` pedido, ou nada. Sem contato, a listagem é a de antes; com
     // `contact_id` pedido, o filtro agora vai na consulta e não na página.
-    const doTurno = ctx.contatoDoTurno;
+    const ofShift = ctx.contatoDoTurno;
     // ESCOPO, e não tradução: com o contato do turno na mão, pedir
     // explicitamente o contato de OUTRO cliente é interseção vazia — devolver
     // as conversas do turno responderia outra pergunta, e devolver as do
     // cliente pedido deixaria o texto do lado de lá sair pelo turno. A lista
     // vazia é a resposta honesta aos dois lados, e é o que já acontecia.
-    if (doTurno && input.contact_id && input.contact_id !== doTurno) {
+    if (ofShift && input.contact_id && input.contact_id !== ofShift) {
       return { conversations: [], cursor: null, has_more: false };
     }
-    const contatoEfetivo = doTurno ?? input.contact_id;
+    const contactEffective = ofShift ?? input.contact_id;
     const result = await listConversationsHandler(
       ctx.supabase,
       {
@@ -106,7 +106,7 @@ export const crmListConversations: McpToolDefinition<typeof listInputShape> = {
         // mesmo cliente (fora da página) e deixava o cursor descrevendo a
         // varredura da organização; no `WHERE`, cursor e `has_more` passam a
         // ser honestos para o conjunto do contato.
-        contact_id: contatoEfetivo,
+        contact_id: contactEffective,
         limit: input.limit,
         cursor: input.cursor,
       },
@@ -268,7 +268,7 @@ export type MediaDoHistorico = {
   signedUrl: string | null;
 };
 
-type MensagemComMidia = {
+type MessageWithMedia = {
   id: string;
   media_url?: string | null;
   media_storage_path?: string | null;
@@ -276,7 +276,7 @@ type MensagemComMidia = {
 };
 
 /** A mesma régua da rota de mídia: sem arquivo, sem endereço e com o marcador da retenção. */
-const expirou = (m: MensagemComMidia) =>
+const expired = (m: MessageWithMedia) =>
   !m.media_storage_path && !m.media_url && m.metadata?.media_status === "expired";
 
 /**
@@ -286,25 +286,25 @@ const expirou = (m: MensagemComMidia) =>
  * houver link a assinar.
  */
 export async function resolverMidiasDoHistorico(
-  messages: ReadonlyArray<MensagemComMidia>,
-  { comLink = true }: { comLink?: boolean } = {},
+  messages: ReadonlyArray<MessageWithMedia>,
+  { comLink: withLink = true }: { comLink?: boolean } = {},
 ): Promise<Map<string, MediaDoHistorico>> {
   const out = new Map<string, MediaDoHistorico>();
-  const comMidia = messages.filter((m) => m.media_storage_path || m.media_url || expirou(m));
-  if (comMidia.length === 0) return out;
+  const withMedia = messages.filter((m) => m.media_storage_path || m.media_url || expired(m));
+  if (withMedia.length === 0) return out;
 
-  const aAssinar: Array<{ id: string; caminho: string }> = [];
-  for (const m of comMidia) {
-    if (expirou(m)) out.set(m.id, { status: "expired", signedUrl: null });
+  const aSign: Array<{ id: string; caminho: string }> = [];
+  for (const m of withMedia) {
+    if (expired(m)) out.set(m.id, { status: "expired", signedUrl: null });
     else if (!m.media_storage_path) out.set(m.id, { status: "pending", signedUrl: null });
-    else if (!comLink) out.set(m.id, { status: "ready", signedUrl: null });
-    else aAssinar.push({ id: m.id, caminho: m.media_storage_path });
+    else if (!withLink) out.set(m.id, { status: "ready", signedUrl: null });
+    else aSign.push({ id: m.id, caminho: m.media_storage_path });
   }
-  if (aAssinar.length === 0) return out;
+  if (aSign.length === 0) return out;
 
   const storage = createAdminClient().storage.from(MEDIA_BUCKET);
   await Promise.all(
-    aAssinar.map(async (m) => {
+    aSign.map(async (m) => {
       try {
         const { data, error } = await storage.createSignedUrl(
           m.caminho,
@@ -427,7 +427,7 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
     // o `sent_by_user_id` continua sendo a verdade. Nada aqui amplia o conjunto
     // de conversas que o chamador já podia ler — é projeção sobre a página que
     // veio do handler, depois da RLS/escopo dele.
-    const autores = await nomesDeQuemEnviouCom(ctx.supabase, ctx.organizationId, result.messages);
+    const authors = await nomesDeQuemEnviouCom(ctx.supabase, ctx.organizationId, result.messages);
     return {
       messages: result.messages.map((m) => ({
         id: m.id,
@@ -445,7 +445,7 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
         media_signed_url: media.get(m.id)?.signedUrl ?? null,
         sent_via: m.sent_via,
         sent_by_user_id: m.sent_by_user_id ?? null,
-        sent_by_user_name: autores.get(m.id) ?? null,
+        sent_by_user_name: authors.get(m.id) ?? null,
         sent_at: m.sent_at,
         status: m.status,
       })),
@@ -455,7 +455,7 @@ export const crmGetConversationHistory: McpToolDefinition<typeof historyInputSha
   },
 };
 
-const rascunhoInputShape = {
+const draftInputShape = {
   conversation_id: z
     .string()
     .uuid()
@@ -501,16 +501,16 @@ const rascunhoInputShape = {
  * conferência da conversa, teto de 4096, janela de 24h). Os caminhos são dois;
  * a casa é uma.
  */
-export const crmCreateConversationDraft: McpToolDefinition<typeof rascunhoInputShape> = {
+export const crmCreateConversationDraft: McpToolDefinition<typeof draftInputShape> = {
   name: "crm_create_conversation_draft",
   description:
     "Creates a message DRAFT for a conversation, stored on the server. NOTHING is sent: the person handling it opens the conversation with the text already in the field and the source notice, and only their click sends it. Use it when the message needs to come from a PERSON, but the text comes from another system (overdue charge, missing document, form to resend). Returns draft_id and the URL /app/inbox?id=<conversation>&rascunho=<draft_id>.",
-  inputSchema: rascunhoInputShape,
+  inputSchema: draftInputShape,
   category: "write",
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const rascunho = await criarRascunho(ctx.supabase, {
+    const draft = await criarRascunho(ctx.supabase, {
       organizationId: ctx.organizationId,
       conversationId: input.conversation_id,
       texto: input.texto,
@@ -518,11 +518,11 @@ export const crmCreateConversationDraft: McpToolDefinition<typeof rascunhoInputS
       expiraEmHoras: input.expira_em_horas,
       apiTokenId: ctx.apiTokenId,
     });
-    if (!rascunho.ok) {
+    if (!draft.ok) {
       throw new Error(
-        rascunho.motivo === "conversa_nao_encontrada"
+        draft.motivo === "conversa_nao_encontrada"
           ? "Conversation not found in this organization."
-          : rascunho.motivo === "origem_invalida"
+          : draft.motivo === "origem_invalida"
             ? "Invalid draft source."
             : "Invalid draft text.",
       );
@@ -535,8 +535,8 @@ export const crmCreateConversationDraft: McpToolDefinition<typeof rascunhoInputS
       resourceType: "conversation",
       resourceId: input.conversation_id,
       requestId: ctx.requestId,
-      metadata: { draft_id: rascunho.draftId, origem: input.origem, via: "mcp" },
+      metadata: { draft_id: draft.draftId, origem: input.origem, via: "mcp" },
     });
-    return { draft_id: rascunho.draftId, url: rascunho.url };
+    return { draft_id: draft.draftId, url: draft.url };
   },
 };

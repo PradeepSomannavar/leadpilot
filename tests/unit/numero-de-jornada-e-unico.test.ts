@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-const MAPA = "docs/testing/user-journey-map.md";
+const MAP = "docs/testing/user-journey-map.md";
 
 const COLISOES_CONGELADAS: Record<string, string> = {
   J8:
@@ -14,61 +14,61 @@ const COLISOES_CONGELADAS: Record<string, string> = {
     "e 'Instalação fresca com a marca do revendedor'. Mesmo custo de renumeração.",
 };
 
-interface Jornada {
+interface Journey {
   numero: string;
   titulo: string;
   linha: number;
 }
 
-function jornadas(): Jornada[] {
-  const texto = readFileSync(MAPA, "utf8");
-  const fora: Jornada[] = [];
-  texto.split("\n").forEach((l, i) => {
+function jornadas(): Journey[] {
+  const text = readFileSync(MAP, "utf8");
+  const out: Journey[] = [];
+  text.split("\n").forEach((l, i) => {
     const m = /^## (J\d+) — (.+)$/.exec(l);
-    if (m) fora.push({ numero: m[1]!, titulo: m[2]!, linha: i + 1 });
+    if (m) out.push({ numero: m[1]!, titulo: m[2]!, linha: i + 1 });
   });
-  return fora;
+  return out;
 }
 
-function porNumero(): Map<string, Jornada[]> {
-  const mapa = new Map<string, Jornada[]>();
+function byNumber(): Map<string, Journey[]> {
+  const map = new Map<string, Journey[]>();
   for (const j of jornadas()) {
-    const lista = mapa.get(j.numero) ?? [];
-    lista.push(j);
-    mapa.set(j.numero, lista);
+    const list = map.get(j.numero) ?? [];
+    list.push(j);
+    map.set(j.numero, list);
   }
-  return mapa;
+  return map;
 }
 
-describe("número de jornada é único", () => {
-  it("o parser ENXERGA as jornadas (senão ele mede o vazio e passa)", () => {
-    const todas = jornadas();
+describe("journey number is unique", () => {
+  it("the parser SEES the journeys (otherwise it measures the void and passes)", () => {
+    const all = jornadas();
     expect(
-      todas.length,
-      `${MAPA} não rendeu jornada nenhuma — a regex quebrou, o arquivo não ficou vazio`,
+      all.length,
+      `${MAP} não rendeu jornada nenhuma — a regex quebrou, o arquivo não ficou vazio`,
     ).toBeGreaterThan(10);
-    expect(todas.every((j) => /^J\d+$/.test(j.numero))).toBe(true);
+    expect(all.every((j) => /^J\d+$/.test(j.numero))).toBe(true);
   });
 
-  it("nenhum número novo é usado duas vezes", () => {
-    const novas = [...porNumero().entries()]
-      .filter(([n, lista]) => lista.length > 1 && !(n in COLISOES_CONGELADAS))
-      .map(([n, lista]) => `${n}: ${lista.map((j) => `linha ${j.linha} "${j.titulo}"`).join("  ×  ")}`);
+  it("no new number is used twice", () => {
+    const newValue = [...byNumber().entries()]
+      .filter(([n, list]) => list.length > 1 && !(n in COLISOES_CONGELADAS))
+      .map(([n, list]) => `${n}: ${list.map((j) => `linha ${j.linha} "${j.titulo}"`).join("  ×  ")}`);
 
     expect(
-      novas,
+      newValue,
       "duas jornadas com o MESMO número. O git une isto sem reclamar — para ele são duas " +
         "adições em pontos diferentes —, então a colisão só aparece aqui. Número de jornada é " +
         "referência: com dois iguais, uma citação passa a apontar para a jornada de outra " +
         "pessoa. Escolha o próximo número livre e renumere os casos junto (J<n>.1, J<n>.2, …):\n  " +
-        novas.join("\n  "),
+        newValue.join("\n  "),
     ).toEqual([]);
   });
 
-  it("colisão congelada que foi PAGA sai da lista", () => {
-    const mapa = porNumero();
+  it("frozen collision that was PAID is removed from the list", () => {
+    const map = byNumber();
     const obsoletas = Object.keys(COLISOES_CONGELADAS).filter(
-      (n) => (mapa.get(n)?.length ?? 0) <= 1,
+      (n) => (map.get(n)?.length ?? 0) <= 1,
     );
     expect(
       obsoletas,
@@ -77,12 +77,12 @@ describe("número de jornada é único", () => {
     ).toEqual([]);
   });
 
-  it("toda colisão congelada carrega motivo escrito", () => {
-    const semMotivo = Object.entries(COLISOES_CONGELADAS)
-      .filter(([, motivo]) => motivo.trim().length < 40)
+  it("every frozen collision carries a written reason", () => {
+    const withoutReason = Object.entries(COLISOES_CONGELADAS)
+      .filter(([, reason]) => reason.trim().length < 40)
       .map(([n]) => n);
     expect(
-      semMotivo,
+      withoutReason,
       "dívida sem motivo escrito é dívida que ninguém sabe se ainda vale — a próxima pessoa " +
         "lê a linha e não o porquê",
     ).toEqual([]);

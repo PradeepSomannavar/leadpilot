@@ -11,7 +11,7 @@ vi.mock("@/lib/agenda/consulta", async (original) => ({
   idDoTipoPorSlug: vi.fn(),
 }));
 const h = await import("@/app/api/v1/agenda/agendamentos/_handler");
-const consulta = await import("@/lib/agenda/consulta");
+const query = await import("@/lib/agenda/consulta");
 const tools = await import("@/lib/mcp/tools/agendamento");
 const id = "99999999-0000-4000-8000-000000000001";
 const r = {
@@ -32,14 +32,14 @@ beforeEach(() => {
   vi.mocked(h.alterarAgendamentoHandler).mockResolvedValue({ ...r });
   vi.mocked(h.cancelarAgendamentoHandler).mockResolvedValue({ ...r, status: "cancelled" });
   vi.mocked(h.marcarAgendamentoHandler).mockResolvedValue({ ...r });
-  vi.mocked(consulta.idDoTipoPorSlug).mockResolvedValue({
+  vi.mocked(query.idDoTipoPorSlug).mockResolvedValue({
     id,
     name: "Consultation",
     slug: "consulta",
   } as never);
 });
 
-describe("a escrita entrega a hora local sem alterar instantes ou estado", () => {
+describe("writing delivers local time without changing instants or state", () => {
   it.each([
     [
       tools.crmRescheduleAppointment,
@@ -55,39 +55,39 @@ describe("a escrita entrega a hora local sem alterar instantes ou estado", () =>
     ],
     [tools.crmConfirmAppointment, { appointment_id: id }, "confirmado", "confirmed"],
   ] as const)("$2", async (tool, args, flag, status) => {
-    const resultado = (await tool.handler(args as never, ctx)) as Record<string, unknown>;
-    expect(resultado[flag]).toBe(true);
-    expect(resultado.compromisso).toMatchObject({
+    const result = (await tool.handler(args as never, ctx)) as Record<string, unknown>;
+    expect(result[flag]).toBe(true);
+    expect(result.compromisso).toMatchObject({
       ...r,
       status,
       quando: "quarta-feira 03/07 às 17:00",
       fim_quando: "quarta-feira 03/07 às 17:30",
     });
   });
-  it("uma recusa de negócio não ganha horário nem sucesso fictício", async () => {
+  it("a business refusal does not gain time or fictitious success", async () => {
     const { ApiError } = await import("@/lib/api/types");
     vi.mocked(h.alterarAgendamentoHandler).mockRejectedValue(
       new ApiError(422, "agenda_horario_indisponivel", undefined, "test"),
     );
-    const resultado = (await tools.crmRescheduleAppointment.handler(
+    const result = (await tools.crmRescheduleAppointment.handler(
       { appointment_id: id, new_starts_at: r.starts_at },
       ctx,
     )) as Record<string, unknown>;
-    expect(resultado.remarcado).toBe(false);
-    expect(resultado.compromisso).toBeUndefined();
-    expect(resultado).not.toHaveProperty("quando");
+    expect(result.remarcado).toBe(false);
+    expect(result.compromisso).toBeUndefined();
+    expect(result).not.toHaveProperty("quando");
   });
-  it("a reserva pendente continua exigindo confirmação da equipe", async () => {
+  it("pending reservation continues to require confirmation from staff", async () => {
     vi.mocked(h.marcarAgendamentoHandler).mockResolvedValue({ ...r, status: "pending" });
-    const resultado = (await tools.crmBookAppointment.handler(
+    const result = (await tools.crmBookAppointment.handler(
       { event_type_slug: "consulta", starts_at: r.starts_at, contact_id: id },
       ctx,
     )) as Record<string, unknown>;
-    expect(resultado.aguarda_confirmacao).toBe(true);
-    expect(resultado.compromisso).toMatchObject({
+    expect(result.aguarda_confirmacao).toBe(true);
+    expect(result.compromisso).toMatchObject({
       status: "pending",
       quando: "quarta-feira 03/07 às 17:00",
     });
-    expect(resultado.mensagem).toContain("is NOT confirmed yet:");
+    expect(result.mensagem).toContain("is NOT confirmed yet:");
   });
 });

@@ -44,10 +44,10 @@ export async function requirePlatformAdmin(): Promise<PlatformAdminContext> {
 
   // Quem TEM fator prova nesta sessão, exigido ou não pela política — a mesma
   // regra de `mfaEmDivida`.
-  const temFator = !!user.factors?.some((f) => f.factor_type === "totp" && f.status === "verified");
-  if (paRow.mfa_required || temFator) {
+  const hasFactor = !!user.factors?.some((f) => f.factor_type === "totp" && f.status === "verified");
+  if (paRow.mfa_required || hasFactor) {
     const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aalData?.currentLevel !== "aal2") await desafioDeMfa();
+    if (aalData?.currentLevel !== "aal2") await mfaChallenge();
   }
 
   return {
@@ -64,23 +64,23 @@ export async function requirePlatformAdmin(): Promise<PlatformAdminContext> {
  * A sessão que não provou o fator: a TELA vai ao desafio, de volta para a página
  * do painel onde estava, e a ROTA responde 403 `mfa_required`, com um erro só. …
  */
-async function desafioDeMfa(): Promise<never> {
-  const caminho = (await headers()).get("x-pathname");
-  const destino = /^\/admin(\/|$)/.test(caminho ?? "") ? safeNext(caminho, "/admin") : "/admin";
+async function mfaChallenge(): Promise<never> {
+  const path = (await headers()).get("x-pathname");
+  const destination = /^\/admin(\/|$)/.test(path ?? "") ? safeNext(path, "/admin") : "/admin";
   try {
-    redirect(`/login/mfa?next=${encodeURIComponent(destino)}`);
-  } catch (redirecionamento) {
-    const recusa = new EscritaDePlatformAdminNegada("mfa_required");
-    throw Object.assign(recusa, {
-      digest: redirecionamento instanceof Error && "digest" in redirecionamento ? redirecionamento.digest : undefined,
+    redirect(`/login/mfa?next=${encodeURIComponent(destination)}`);
+  } catch (redirectLocal) {
+    const refusal = new EscritaDePlatformAdminNegada("mfa_required");
+    throw Object.assign(refusal, {
+      digest: redirectLocal instanceof Error && "digest" in redirectLocal ? redirectLocal.digest : undefined,
     });
   }
 }
 
-// A classe mora no módulo sem `next/*` para o formulário ler a mesma frase.
+
 export { EscritaDePlatformAdminNegada };
 
-/** `requirePlatformAdmin()` + o que a ESCRITA exige e a leitura não: */
+
 export async function requirePlatformAdminEscrita(): Promise<PlatformAdminContext> {
   const ctx = await requirePlatformAdmin();
   if (ctx.platformAdmin.scope !== "full") {
@@ -92,15 +92,12 @@ export async function requirePlatformAdminEscrita(): Promise<PlatformAdminContex
   return ctx;
 }
 
-/**
- * Resposta de rota para o que `requirePlatformAdmin` ou `requirePlatformAdminEscrita`
- * lançou — leitura e escrita.
- */
+
 export function falhaDaEscritaDePlatformAdmin(
   err: unknown,
   requestId?: string,
-  mensagemDeRecusa = "Platform admin required",
+  refusalMessage = "Platform admin required",
 ): NextResponse<ApiError> {
   if (err instanceof EscritaDePlatformAdminNegada) return fail(err.code, err.message, 403, { requestId });
-  return fail("forbidden", mensagemDeRecusa, 403, { requestId });
+  return fail("forbidden", refusalMessage, 403, { requestId });
 }

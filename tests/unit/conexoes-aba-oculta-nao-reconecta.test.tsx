@@ -23,7 +23,7 @@ vi.mock("sonner", () => ({
 vi.mock("@/hooks/channels/usePacingKnobs", () => ({ usePacingKnobs: () => ({ data: { items: [] } }) }));
 vi.mock("@/components/connections/AntiBanSheet", () => ({ AntiBanSheet: () => null }));
 
-const listagem: {
+const listing: {
   data: ChannelSession[] | undefined;
   isLoading: boolean;
   isError: boolean;
@@ -32,14 +32,14 @@ const listagem: {
 
 vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
   const real = await original<typeof CanaisModule>();
-  return { ...real, useChannelSessions: () => listagem };
+  return { ...real, useChannelSessions: () => listing };
 });
 
 import { ConnectionsClient } from "@/components/connections/ConnectionsClient";
 
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
-function canal(id: string, over: Partial<ChannelSession> = {}): ChannelSession {
+function channel(id: string, over: Partial<ChannelSession> = {}): ChannelSession {
   return {
     id,
     waha_session_name: `org_1111_${id.slice(0, 3)}`,
@@ -56,11 +56,11 @@ function canal(id: string, over: Partial<ChannelSession> = {}): ChannelSession {
   };
 }
 
-/** A convenção da casa, espelhada de hooks/realtime/useRefetchDeSeguranca.test.tsx. */
-let visibilidade: DocumentVisibilityState = "visible";
 
-function definirVisibilidade(valor: DocumentVisibilityState) {
-  visibilidade = valor;
+let visibility: DocumentVisibilityState = "visible";
+
+function setVisibility(value: DocumentVisibilityState) {
+  visibility = value;
   document.dispatchEvent(new Event("visibilitychange"));
 }
 
@@ -71,7 +71,7 @@ function wrap(ui: React.ReactNode) {
   return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
 }
 
-function consultasDeSessao(): number {
+function queriesOfSession(): number {
   return getMock.mock.calls.filter(([url]) => url === `/api/v1/channel-sessions/${A}`).length;
 }
 
@@ -83,19 +83,19 @@ const esvaziar = async () => {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  visibilidade = "visible";
+  visibility = "visible";
   Object.defineProperty(document, "visibilityState", {
     configurable: true,
-    get: () => visibilidade,
+    get: () => visibility,
   });
   getMock.mockReset();
   postMock.mockReset();
   getMock.mockResolvedValue({ data: { status: "SCAN_QR_CODE" } });
   postMock.mockResolvedValue({ data: {} });
-  listagem.data = [canal(A)];
-  listagem.isLoading = false;
-  listagem.isError = false;
-  listagem.schemaOutdated = false;
+  listing.data = [channel(A)];
+  listing.isLoading = false;
+  listing.isError = false;
+  listing.schemaOutdated = false;
 });
 
 afterEach(() => {
@@ -104,15 +104,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("o pareamento não pergunta o status com a aba oculta (refs #2821)", () => {
-  it("aba visível: o refetch de 3 s continua; aba oculta: ele para; na volta: corre de novo", async () => {
-    // `wahaConfigured` porque é ele que oferece o Reconectar — o fluxo de
-    // conexão em andamento que a guarda passa a respeitar.
+describe("pairing does not ask status with tab hidden (refs #2821)", () => {
+  it("tab visible: 3s refetch continues; hidden flap: it stops; on the way back: run again", async () => {
+
+
     render(wrap(<ConnectionsClient wahaConfigured />));
     await esvaziar();
     await esvaziar();
 
-    // Reconectar abre o diálogo de QR, que pergunta o status na hora.
+
     fireEvent.click(screen.getByRole("button", { name: /^Reconnect/ }));
     await esvaziar();
     await esvaziar();
@@ -122,28 +122,28 @@ describe("o pareamento não pergunta o status com a aba oculta (refs #2821)", ()
       ),
     ).toBeInTheDocument();
 
-    const base = consultasDeSessao();
+    const base = queriesOfSession();
     expect(base, "o diálogo deveria ter consultado o status ao abrir").toBeGreaterThan(0);
 
-    // Aba visível: o refetch de 3 s continua correndo.
+
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3_000);
     });
-    expect(consultasDeSessao()).toBeGreaterThan(base);
+    expect(queriesOfSession()).toBeGreaterThan(base);
 
-    // Aba oculta: o refetch para — nada é consultado às escondidas.
-    await act(async () => definirVisibilidade("hidden"));
-    const comAbaOculta = consultasDeSessao();
+
+    await act(async () => setVisibility("hidden"));
+    const withTabOculta = queriesOfSession();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(12_000);
     });
-    expect(consultasDeSessao(), "a aba oculta voltou a consultar o transporte").toBe(comAbaOculta);
+    expect(queriesOfSession(), "a aba oculta voltou a consultar o transporte").toBe(withTabOculta);
 
-    // De volta à aba: o refetch volta a correr.
-    await act(async () => definirVisibilidade("visible"));
+
+    await act(async () => setVisibility("visible"));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3_000);
     });
-    expect(consultasDeSessao()).toBeGreaterThan(comAbaOculta);
+    expect(queriesOfSession()).toBeGreaterThan(withTabOculta);
   });
 });

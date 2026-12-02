@@ -3,10 +3,10 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const BASELINE = path.join(RAIZ, "supabase/baseline.sql");
+const ROOT = process.cwd();
+const BASELINE = path.join(ROOT, "supabase/baseline.sql");
 
-const PLAYBOOK_FALA_DE: Record<string, string[]> = {
+const PLAYBOOK_SPEECH_OF: Record<string, string[]> = {
   agendamento: [
     "crm_list_event_types",
     "crm_find_free_slots",
@@ -16,7 +16,7 @@ const PLAYBOOK_FALA_DE: Record<string, string[]> = {
   ],
 };
 
-/** Extrai os corpos `$body$…$body$` do baseline, com o nome do playbook. */
+
 function playbooksSemeados(): Map<string, string> {
   const sql = readFileSync(BASELINE, "utf8");
   const achados = new Map<string, string>();
@@ -26,51 +26,51 @@ function playbooksSemeados(): Map<string, string> {
   return achados;
 }
 
-const DIVIDA_CONGELADA: Record<string, string> = {};
+const DEBT_FROZEN: Record<string, string> = {};
 
-describe("playbook semeado cita a ferramenta que fala da mesma ação", () => {
+describe("seeded playbook cites the tool that talks about the same action", () => {
   const corpos = playbooksSemeados();
 
-  it("CONTROLE: a varredura acha os playbooks do baseline", () => {
-    // Sem isto, uma mudança no formato do seed devolveria zero corpos e o teste abaixo
-    // passaria varrendo o vazio — verde por instrumento morto.
+  it("CONTROL: Scan finds baseline playbooks", () => {
+
+
     expect(corpos.size).toBeGreaterThan(0);
     expect([...corpos.keys()]).toContain("agendamento");
   });
 
-  it("CONTROLE: os corpos têm conteúdo, não são casca vazia", () => {
-    for (const [nome, corpo] of corpos) {
-      expect(corpo.length, `corpo de ${nome} veio vazio`).toBeGreaterThan(200);
+  it("CONTROL: bodies have content, they are not empty shells", () => {
+    for (const [name, body] of corpos) {
+      expect(body.length, `corpo de ${name} veio vazio`).toBeGreaterThan(200);
     }
   });
 
-  it("toda dívida congelada explica o porquê, e o playbook dela existe", () => {
-    // Allowlist sem razão vira depósito, e depósito não é exceção: é a regra desmontada.
-    // E se o playbook sumir do baseline, a entrada aqui vira lixo que esconde o gate.
-    for (const [playbook, motivo] of Object.entries(DIVIDA_CONGELADA)) {
-      expect(motivo.length, `${playbook} está congelado sem motivo escrito`).toBeGreaterThan(40);
+  it("every frozen debt explains why, and its playbook exists", () => {
+
+
+    for (const [playbook, reason] of Object.entries(DEBT_FROZEN)) {
+      expect(reason.length, `${playbook} está congelado sem motivo escrito`).toBeGreaterThan(40);
       expect(corpos.has(playbook), `${playbook} está congelado e não existe no baseline`).toBe(true);
       expect(
-        PLAYBOOK_FALA_DE[playbook] !== undefined,
+        PLAYBOOK_SPEECH_OF[playbook] !== undefined,
         `${playbook} está congelado e não está em PLAYBOOK_FALA_DE — nada aqui pode expirá-lo`,
       ).toBe(true);
     }
   });
 
-  it("dívida congelada que JÁ FOI PAGA não pode continuar aqui", () => {
+  it("frozen debt that has ALREADY BEEN PAID cannot continue here", () => {
     const obsoletas: string[] = [];
-    const naoSeiAvaliar: string[] = [];
-    for (const playbook of Object.keys(DIVIDA_CONGELADA)) {
-      const corpo = corpos.get(playbook);
-      const ferramentas = PLAYBOOK_FALA_DE[playbook];
-      if (corpo === undefined || ferramentas === undefined) {
-        naoSeiAvaliar.push(playbook);
+    const notKnowEvaluate: string[] = [];
+    for (const playbook of Object.keys(DEBT_FROZEN)) {
+      const body = corpos.get(playbook);
+      const tools = PLAYBOOK_SPEECH_OF[playbook];
+      if (body === undefined || tools === undefined) {
+        notKnowEvaluate.push(playbook);
         continue;
       }
-      if (ferramentas.every((f) => corpo.includes(f))) obsoletas.push(playbook);
+      if (tools.every((f) => body.includes(f))) obsoletas.push(playbook);
     }
     expect(
-      naoSeiAvaliar,
+      notKnowEvaluate,
       "Entrada congelada que este caso não sabe avaliar (playbook ausente do baseline ou não " +
         "declarado em PLAYBOOK_FALA_DE). Ela não expira por nenhum caminho: a guarda que a " +
         "expulsaria é justamente esta. Corrija a lista — não ignore.",
@@ -83,22 +83,22 @@ describe("playbook semeado cita a ferramenta que fala da mesma ação", () => {
     ).toEqual([]);
   });
 
-  it("todo playbook declarado cita as ferramentas que falam da mesma ação", () => {
-    const faltando: string[] = [];
-    for (const [playbook, ferramentas] of Object.entries(PLAYBOOK_FALA_DE)) {
-      if (DIVIDA_CONGELADA[playbook]) continue; // nomeada acima, com dono e endereço.
-      const corpo = corpos.get(playbook);
-      if (corpo === undefined) {
-        faltando.push(`${playbook} → o playbook não existe no baseline`);
+  it("every declared playbook cites the tools that talk about the same action", () => {
+    const missing: string[] = [];
+    for (const [playbook, tools] of Object.entries(PLAYBOOK_SPEECH_OF)) {
+      if (DEBT_FROZEN[playbook]) continue;
+      const body = corpos.get(playbook);
+      if (body === undefined) {
+        missing.push(`${playbook} → o playbook não existe no baseline`);
         continue;
       }
-      for (const f of ferramentas) {
-        if (!corpo.includes(f)) faltando.push(`${playbook} → não cita ${f}`);
+      for (const f of tools) {
+        if (!body.includes(f)) missing.push(`${playbook} → não cita ${f}`);
       }
     }
 
     expect(
-      faltando,
+      missing,
       "Playbook semeado fala de uma ação para a qual existe ferramenta, e não a nomeia. " +
         "Os dois textos chegam ao modelo na MESMA janela (tools + system em " +
         "`serializeStablePrefix`), e o playbook que não conhece a ferramenta manda o modelo " +
@@ -108,36 +108,36 @@ describe("playbook semeado cita a ferramenta que fala da mesma ação", () => {
   });
 });
 
-describe("o playbook da agenda ensina os DOIS passos da cadeia (#1019)", () => {
-  const corpo = playbooksSemeados().get("agendamento") ?? "";
+describe("the agenda playbook teaches TWO steps in the chain (#1019)", () => {
+  const body = playbooksSemeados().get("agendamento") ?? "";
 
-  it("CONTROLE: o playbook existe no baseline", () => {
-    expect(corpo.length).toBeGreaterThan(200);
+  it("CONTROL: the playbook exists in the baseline", () => {
+    expect(body.length).toBeGreaterThan(200);
   });
 
-  it("nomeia o primeiro passo e o `slug` que liga um ao outro", () => {
-    expect(corpo).toContain("crm_list_event_types");
-    expect(corpo).toContain("event_type_slug");
-    expect(corpo).toContain("no MESMO TURNO");
-    // o primeiro passo entra CONDICIONADO — ver a régua no docblock acima
-    expect(corpo).toContain("Se `crm_list_event_types` também estiver na sua mão");
-    // o passo 1 também: a condição é TER a ferramenta, não só faltar o `slug`
-    expect(corpo).toContain("e `crm_list_event_types` está na sua mão");
+  it("names the first step and the `slug` that connects each other", () => {
+    expect(body).toContain("crm_list_event_types");
+    expect(body).toContain("event_type_slug");
+    expect(body).toContain("no MESMO TURNO");
+
+    expect(body).toContain("Se `crm_list_event_types` também estiver na sua mão");
+
+    expect(body).toContain("e `crm_list_event_types` está na sua mão");
   });
 
-  it("manda chamar a consulta de horários ANTES de responder, não depois da lista", () => {
-    expect(corpo).toContain("chame\n  `crm_find_free_slots` com o `event_type_slug` dele ANTES de responder");
+  it("call for timetable consultation BEFORE responding, not after the list", () => {
+    expect(body).toContain("chame\n  `crm_find_free_slots` com o `event_type_slug` dele ANTES de responder");
   });
 
-  it("a cadeia continua até a marcação, com o `starts_at` que a consulta devolveu", () => {
-    expect(corpo).toContain("crm_book_appointment");
-    expect(corpo).toContain("`starts_at` que `crm_find_free_slots` devolveu");
-    // agente só de consulta não tem a marcação: a ordem de gravar vem condicionada
-    expect(corpo).toContain("e `crm_book_appointment` está na sua mão");
+  it("the chain continues until the mark, with the `starts_at` that the query returned", () => {
+    expect(body).toContain("crm_book_appointment");
+    expect(body).toContain("`starts_at` que `crm_find_free_slots` devolveu");
+
+    expect(body).toContain("e `crm_book_appointment` está na sua mão");
   });
 
-  it("o desfecho do handoff continua CONDICIONADO a não ter a ferramenta", () => {
-    expect(corpo).toContain("- SE você não tem a ferramenta → não invente");
-    expect(corpo).toContain("- Você não tem essa ferramenta → aí sim:");
+  it("the outcome of the handoff remains CONDITIONED on not having the tool", () => {
+    expect(body).toContain("- SE você não tem a ferramenta → não invente");
+    expect(body).toContain("- Você não tem essa ferramenta → aí sim:");
   });
 });

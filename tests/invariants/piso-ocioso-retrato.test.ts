@@ -12,7 +12,7 @@ const pool = new pg.Pool({
 afterAll(() => pool.end());
 beforeEach(() => esquecerRetrato());
 
-const FILAS: RecursoDoCron[] = [
+const QUEUES: RecursoDoCron[] = [
   "fila_de_soneca",
   "mensagem_presa",
   "ligacao_presa",
@@ -26,13 +26,13 @@ const FILAS: RecursoDoCron[] = [
   "roteamento",
 ];
 
-async function leitura(recurso: RecursoDoCron): Promise<boolean> {
+async function reading(resource: RecursoDoCron): Promise<boolean> {
   esquecerRetrato();
-  return recursoTemTrabalho(recurso, Date.now(), pool);
+  return recursoTemTrabalho(resource, Date.now(), pool);
 }
 
-/** Insere sem montar a árvore de FKs: o que se mede é o predicado, não o vínculo. */
-async function semFk(sql: string, params: unknown[]): Promise<void> {
+
+async function withoutFk(sql: string, params: unknown[]): Promise<void> {
   const c = await pool.connect();
   try {
     await c.query("set session_replication_role = replica");
@@ -43,167 +43,167 @@ async function semFk(sql: string, params: unknown[]): Promise<void> {
   }
 }
 
-describe("retrato do piso ocioso contra o baseline", () => {
-  it("banco recém-instalado: a consulta executa e as filas saem vazias", async () => {
-    for (const recurso of FILAS) {
-      expect({ recurso, emUso: await leitura(recurso) }).toEqual({ recurso, emUso: false });
+describe("portrait of the idle floor against the baseline", () => {
+  it("newly installed bank: the query executes and the queues are empty", async () => {
+    for (const resource of QUEUES) {
+      expect({ recurso: resource, emUso: await reading(resource) }).toEqual({ recurso: resource, emUso: false });
     }
   });
 
-  it("aviso de remetente aberto sem compromisso futuro mantém a agenda acordada", async () => {
+  it("open sender notice with no future commitment keeps the agenda agreed", async () => {
     const org = randomUUID();
-    const aviso = randomUUID();
-    await semFk(
+    const notice = randomUUID();
+    await withoutFk(
       `insert into agent_inbox_items (id, organization_id, kind, title, ref_kind, ref_id, status)
        values ($1, $2, 'other', 'remetente', 'agenda_reminder_sender', $3, 'open')`,
-      [aviso, org, randomUUID()],
+      [notice, org, randomUUID()],
     );
     try {
-      expect(await leitura("lembrete_de_agenda")).toBe(true);
-      // controle: é trabalho de verdade — a limpeza da rodada resolve o aviso
+      expect(await reading("lembrete_de_agenda")).toBe(true);
+
       await pool.query("select public.fn_resolver_avisos_de_lembrete_expirados()");
-      expect(await leitura("lembrete_de_agenda")).toBe(false);
+      expect(await reading("lembrete_de_agenda")).toBe(false);
     } finally {
-      await pool.query("delete from agent_inbox_items where id = $1", [aviso]);
+      await pool.query("delete from agent_inbox_items where id = $1", [notice]);
     }
   });
 
-  it("ligação em toque há mais de 3 min mantém o recover-stuck-calls acordado; a recente e a encerrada não", async () => {
-    const presa = randomUUID();
-    const recente = randomUUID();
+  it("call ringing for more than 3 minutes keeps recover-stuck-calls awake; the recent and the closed", async () => {
+    const prey = randomUUID();
+    const recent = randomUUID();
     const org = randomUUID();
-    const inserir = (id: string, status: string, idade: string) =>
-      semFk(
+    const insert = (id: string, status: string, age: string) =>
+      withoutFk(
         `insert into voice_calls (id, organization_id, channel_session_id, wacalls_call_id, direction, peer_phone, status, created_at)
          values ($1, $2, $3, $4, 'inbound', '5511999990000', $5, now() - $6::interval)`,
-        [id, org, randomUUID(), id, status, idade],
+        [id, org, randomUUID(), id, status, age],
       );
     try {
-      await inserir(recente, "ringing", "1 minute");
-      expect(await leitura("ligacao_presa")).toBe(false);
-      await inserir(presa, "ringing", "4 minutes");
-      expect(await leitura("ligacao_presa")).toBe(true);
-      // controle: é o estado de toque que acorda o cron, não a linha velha
-      await pool.query("update voice_calls set status = 'ended' where id = $1", [presa]);
-      expect(await leitura("ligacao_presa")).toBe(false);
+      await insert(recent, "ringing", "1 minute");
+      expect(await reading("ligacao_presa")).toBe(false);
+      await insert(prey, "ringing", "4 minutes");
+      expect(await reading("ligacao_presa")).toBe(true);
+
+      await pool.query("update voice_calls set status = 'ended' where id = $1", [prey]);
+      expect(await reading("ligacao_presa")).toBe(false);
     } finally {
-      await pool.query("delete from voice_calls where id = any($1::uuid[])", [[presa, recente]]);
+      await pool.query("delete from voice_calls where id = any($1::uuid[])", [[prey, recent]]);
     }
   });
 
-  it("outbound `queued` entre 10 min e 25 h mantém o recover-stuck-messages acordado; a recente, a velha e a inbound não", async () => {
-    // O aviso da espera esquecida roda DEPOIS do portão: se ele só olhasse `sending`,
-    // o caso comum (nada travado, mensagem esperando) nunca chegaria à rota.
+  it("outbound `queued` between 10 min and 25 h keeps recover-stuck-messages awake; the recent, the old and the inbound do not", async () => {
+
+
     const id = randomUUID();
     const org = randomUUID();
-    const inserir = (direction: string, idade: string) =>
-      semFk(
+    const insert = (direction: string, age: string) =>
+      withoutFk(
         `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id, direction, type, status, created_at)
          values ($1, $2, $3, $4, $5, $6, 'text', 'queued', now() - $7::interval)`,
-        [id, org, randomUUID(), randomUUID(), randomUUID(), direction, idade],
+        [id, org, randomUUID(), randomUUID(), randomUUID(), direction, age],
       );
-    const apagar = () => pool.query("delete from messages where id = $1", [id]);
+    const clear = () => pool.query("delete from messages where id = $1", [id]);
     try {
-      await inserir("outbound", "5 minutes");
-      expect(await leitura("mensagem_presa")).toBe(false);
-      await apagar();
+      await insert("outbound", "5 minutes");
+      expect(await reading("mensagem_presa")).toBe(false);
+      await clear();
 
-      await inserir("outbound", "26 hours");
-      expect(await leitura("mensagem_presa")).toBe(false);
-      await apagar();
+      await insert("outbound", "26 hours");
+      expect(await reading("mensagem_presa")).toBe(false);
+      await clear();
 
-      await inserir("inbound", "1 hour");
-      expect(await leitura("mensagem_presa")).toBe(false);
-      await apagar();
+      await insert("inbound", "1 hour");
+      expect(await reading("mensagem_presa")).toBe(false);
+      await clear();
 
-      await inserir("outbound", "1 hour");
-      expect(await leitura("mensagem_presa")).toBe(true);
+      await insert("outbound", "1 hour");
+      expect(await reading("mensagem_presa")).toBe(true);
     } finally {
-      await apagar();
+      await clear();
     }
   });
 
-  it("entrada aceita sem desfecho mantém o webhook-replay acordado; a da captação e a fora da janela não", async () => {
-    const canal = String(CANAIS_QUE_RESPONDEM_ANTES[0]);
-    const aceita = randomUUID();
-    const captacao = randomUUID();
-    const velha = randomUUID();
-    const inserir = (id: string, provider: string, idade: string) =>
-      semFk(
+  it("input accepted without outcome keeps webhook-replay awake; the one for the capture and the one outside the window", async () => {
+    const channel = String(CANAIS_QUE_RESPONDEM_ANTES[0]);
+    const accept = randomUUID();
+    const capture = randomUUID();
+    const old = randomUUID();
+    const insert = (id: string, provider: string, age: string) =>
+      withoutFk(
         `insert into webhook_events_log (id, organization_id, provider, raw_body, valid_signature, status, received_at)
          values ($1, $2, $3, '{}', true, 'received', now() - $4::interval)`,
-        [id, randomUUID(), provider, idade],
+        [id, randomUUID(), provider, age],
       );
     try {
-      await inserir(captacao, "generic", "1 minute");
-      expect(await leitura("webhook_replay")).toBe(false);
-      await inserir(aceita, canal, "1 minute");
-      expect(await leitura("webhook_replay")).toBe(true);
-      // controle: é a linha sem desfecho que acorda o cron
-      await pool.query("update webhook_events_log set status = 'processed' where id = $1", [aceita]);
-      expect(await leitura("webhook_replay")).toBe(false);
-      // a que passou da janela também acorda: é o cron que a marca `dead` e avisa
-      await inserir(velha, canal, "7 hours");
-      expect(await leitura("webhook_replay")).toBe(true);
+      await insert(capture, "generic", "1 minute");
+      expect(await reading("webhook_replay")).toBe(false);
+      await insert(accept, channel, "1 minute");
+      expect(await reading("webhook_replay")).toBe(true);
+
+      await pool.query("update webhook_events_log set status = 'processed' where id = $1", [accept]);
+      expect(await reading("webhook_replay")).toBe(false);
+
+      await insert(old, channel, "7 hours");
+      expect(await reading("webhook_replay")).toBe(true);
     } finally {
-      await pool.query("delete from webhook_events_log where id = any($1::uuid[])", [[aceita, captacao, velha]]);
+      await pool.query("delete from webhook_events_log where id = any($1::uuid[])", [[accept, capture, old]]);
     }
   });
 
-  it("evento de roteamento na fila mantém o routing-worker acordado — o recente em `processing` não", async () => {
-    const inserir = async (status: string, idade: string): Promise<string> => {
+  it("queued routing event keeps the routing-worker awake — the recent one on `processing` does not", async () => {
+    const insert = async (status: string, age: string): Promise<string> => {
       const id = randomUUID();
-      await semFk(
+      await withoutFk(
         `insert into event_log (id, organization_id, event_type, entity_kind, status, created_at, updated_at)
          values ($1, $2, 'conversation.routing_requested', 'conversation', $3, now() - $4::interval, now() - $4::interval)`,
-        [id, randomUUID(), status, idade],
+        [id, randomUUID(), status, age],
       );
       return id;
     };
-    const apagar = (id: string) => pool.query("delete from event_log where id = $1", [id]);
+    const clear = (id: string) => pool.query("delete from event_log where id = $1", [id]);
 
-    const concluido = await inserir("done", "1 minute");
+    const completed = await insert("done", "1 minute");
     try {
-      expect(await leitura("roteamento")).toBe(false);
+      expect(await reading("roteamento")).toBe(false);
     } finally {
-      await apagar(concluido);
+      await clear(completed);
     }
 
-    const naFila = await inserir("pending", "1 minute");
+    const inQueue = await insert("pending", "1 minute");
     try {
-      expect(await leitura("roteamento")).toBe(true);
+      expect(await reading("roteamento")).toBe(true);
     } finally {
-      await apagar(naFila);
+      await clear(inQueue);
     }
 
-    const processandoAgora = await inserir("processing", "1 minute");
+    const processingNow = await insert("processing", "1 minute");
     try {
-      expect(await leitura("roteamento")).toBe(false);
+      expect(await reading("roteamento")).toBe(false);
     } finally {
-      await apagar(processandoAgora);
+      await clear(processingNow);
     }
 
-    const processandoPreso = await inserir("processing", "6 minutes");
+    const processingStuck = await insert("processing", "6 minutes");
     try {
-      expect(await leitura("roteamento")).toBe(true);
+      expect(await reading("roteamento")).toBe(true);
     } finally {
-      await apagar(processandoPreso);
+      await clear(processingStuck);
     }
   });
 
-  it("pedido de autorização MCP vencido há mais de um dia mantém a revogação acordada", async () => {
+  it("MCP authorization request expired more than a day ago keeps the revocation agreed", async () => {
     const id = "a".repeat(43);
-    await semFk(
+    await withoutFk(
       `insert into mcp_oauth_pedidos
          (id, organization_id, servidor_id, contact_id, code_verifier_encrypted, code_verifier_iv, code_verifier_tag, expira_em)
        values ($1, $2, $3, $4, '\\x00', '\\x00', '\\x00', now() - interval '2 days')`,
       [id, randomUUID(), randomUUID(), randomUUID()],
     );
     try {
-      expect(await leitura("mcp_a_revogar")).toBe(true);
+      expect(await reading("mcp_a_revogar")).toBe(true);
     } finally {
       await pool.query("delete from mcp_oauth_pedidos where id = $1", [id]);
     }
-    expect(await leitura("mcp_a_revogar")).toBe(false);
+    expect(await reading("mcp_a_revogar")).toBe(false);
   });
 });

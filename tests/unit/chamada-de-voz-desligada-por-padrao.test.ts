@@ -8,33 +8,33 @@ import {
   instalacaoOfereceVoz,
 } from "@/lib/voice/opt-in";
 
-describe("chamadaDeVozLigada — capacidade E consentimento, nunca um ou outro", () => {
-  it("sem escolha da organização, fica DESLIGADA mesmo com o serviço de pé", () => {
+describe("VoicecallOn — capacity AND consent, never one or the other", () => {
+  it("without the organization's choice, it remains OFF even when the service is standing", () => {
     expect(chamadaDeVozLigada(null, true)).toBe(false);
   });
 
-  it("a organização não liga o que a instalação não oferece", () => {
-    // A outra direção: consentimento gravado não fabrica um serviço. Sem isto,
-    // a tela mostraria "ligada" e o pareamento devolveria 503.
+  it("the organization does not care what the facility does not offer", () => {
+
+
     expect(chamadaDeVozLigada(true, false)).toBe(false);
   });
 
-  it("ligada exige as DUAS pontas", () => {
+  it("connected requires BOTH ends", () => {
     expect(chamadaDeVozLigada(true, true)).toBe(true);
   });
 
-  it("desligar explicitamente não se confunde com nunca ter escolhido", () => {
+  it("Explicitly turning off is not to be confused with never having chosen", () => {
     expect(estadoDaVoz(false, true).motivo).toBe("organizacao_nao_ligou");
     expect(estadoDaVoz(null, true).motivo).toBe("organizacao_nao_ligou");
     expect(estadoDaVoz(true, false).motivo).toBe("instalacao_nao_oferece");
     expect(estadoDaVoz(true, true).motivo).toBe("ligada");
   });
 
-  it("a instalação sem serviço vence a leitura do motivo", () => {
+  it("installation without service wins reason reading", () => {
     expect(estadoDaVoz(null, false).motivo).toBe("instalacao_nao_oferece");
   });
 
-  it("`.env` sem a chave, vazio ou só com espaço não oferece a feature", () => {
+  it("`.env` without the key, empty or with just a space does not offer the feature", () => {
     expect(instalacaoOfereceVoz(undefined)).toBe(false);
     expect(instalacaoOfereceVoz("")).toBe(false);
     expect(instalacaoOfereceVoz("   ")).toBe(false);
@@ -42,134 +42,134 @@ describe("chamadaDeVozLigada — capacidade E consentimento, nunca um ou outro",
   });
 });
 
-/** Um Supabase de mentira que registra o que foi escrito na linha do canal. */
-function supabaseFalso(linha: { id: string; wacalls_session_id: string | null } | null) {
-  const escritas: Array<Record<string, unknown>> = [];
-  const cadeia = {
-    select: () => cadeia,
-    eq: () => cadeia,
-    is: () => cadeia,
-    maybeSingle: async () => ({ data: linha, error: null }),
+
+function supabaseFalse(row: { id: string; wacalls_session_id: string | null } | null) {
+  const writes: Array<Record<string, unknown>> = [];
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
+    is: () => chain,
+    maybeSingle: async () => ({ data: row, error: null }),
     update: (patch: Record<string, unknown>) => {
-      escritas.push(patch);
+      writes.push(patch);
       return { eq: () => ({ eq: async () => ({ error: null }) }) };
     },
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return { db: { from: () => cadeia } as any, escritas };
+  return { db: { from: () => chain } as any, escritas: writes };
 }
 
-/** Cliente de mentira que registra a SEQUÊNCIA — é a ordem que se está provando. */
-function wacallsFalso(falhaEm?: "logout" | "delete", erro = "wacalls_502: caiu") {
-  const passos: string[] = [];
-  const cliente = {
+
+function wacallsFalse(failureIn?: "logout" | "delete", error = "wacalls_502: caiu") {
+  const steps: string[] = [];
+  const customer = {
     logoutSession: async () => {
-      passos.push("logout");
-      if (falhaEm === "logout") throw new Error(erro);
+      steps.push("logout");
+      if (failureIn === "logout") throw new Error(error);
     },
     deleteSession: async () => {
-      passos.push("delete");
-      if (falhaEm === "delete") throw new Error(erro);
+      steps.push("delete");
+      if (failureIn === "delete") throw new Error(error);
     },
   } as unknown as WacallsClient;
-  return { passos, cliente };
+  return { passos: steps, cliente: customer };
 }
 
-describe("despareaVoz — desligar não é esconder", () => {
-  it("chama logout ANTES de delete, e só então arquiva a linha", async () => {
-    const { db, escritas } = supabaseFalso({ id: "cs-1", wacalls_session_id: "wa-1" });
-    const { cliente, passos } = wacallsFalso();
+describe("despareaVoz — turning off is not hiding", () => {
+  it("calls logout BEFORE delete, and only then archives the line", async () => {
+    const { db, escritas: writes } = supabaseFalse({ id: "cs-1", wacalls_session_id: "wa-1" });
+    const { cliente: customer, passos: steps } = wacallsFalse();
 
-    const r = await despareaVoz(db, cliente, "org-1");
+    const r = await despareaVoz(db, customer, "org-1");
 
-    // Presença antes de ordem: `indexOf` de algo que não foi chamado é -1, e
-    // `-1 < 0` passaria alegremente num par que nunca aconteceu.
-    expect(passos, "o logout não foi chamado").toContain("logout");
-    expect(passos, "o delete não foi chamado").toContain("delete");
-    expect(passos.indexOf("logout")).toBeLessThan(passos.indexOf("delete"));
 
-    expect(r.desapareado).toBe(true);
-    expect(escritas).toHaveLength(1);
-    expect(escritas[0]).toMatchObject({ status: "STOPPED", wacalls_session_id: null });
-    expect(escritas[0]!.archived_at).toBeTruthy();
-  });
 
-  it("se o serviço falhar, a linha NÃO é arquivada", async () => {
-    const { db, escritas } = supabaseFalso({ id: "cs-1", wacalls_session_id: "wa-1" });
-    const { cliente } = wacallsFalso("logout");
-
-    await expect(despareaVoz(db, cliente, "org-1")).rejects.toThrow();
-    expect(escritas, "arquivou a linha mesmo com o aparelho vinculado").toEqual([]);
-  });
-
-  it("a falha no DELETE também segura o banco", async () => {
-    // O irmão do caso acima. Cobrir só o primeiro passo daria a sensação de
-    // classe fechada com metade do caminho aberto.
-    const { db, escritas } = supabaseFalso({ id: "cs-1", wacalls_session_id: "wa-1" });
-    const { cliente } = wacallsFalso("delete");
-
-    await expect(despareaVoz(db, cliente, "org-1")).rejects.toThrow();
-    expect(escritas).toEqual([]);
-  });
-
-  it("sessão que o serviço de voz já não conhece (404) desparea e arquiva — não prende a organização", async () => {
-    const { db, escritas } = supabaseFalso({ id: "cs-1", wacalls_session_id: "wa-1" });
-    const { cliente, passos } = wacallsFalso("logout", 'wacalls_404: {"error":"no session wa-1"}');
-
-    const r = await despareaVoz(db, cliente, "org-1");
+    expect(steps, "o logout não foi chamado").toContain("logout");
+    expect(steps, "o delete não foi chamado").toContain("delete");
+    expect(steps.indexOf("logout")).toBeLessThan(steps.indexOf("delete"));
 
     expect(r.desapareado).toBe(true);
-    expect(passos).toEqual(["logout", "delete"]);
-    expect(escritas[0]).toMatchObject({ status: "STOPPED", wacalls_session_id: null });
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ status: "STOPPED", wacalls_session_id: null });
+    expect(writes[0]!.archived_at).toBeTruthy();
   });
 
-  it("controle: só o 404 é tolerado — 409, 401 ou 500 continuam segurando o banco", async () => {
-    for (const erro of ["wacalls_409: conflito", "wacalls_401: credencial", "wacalls_500: boom"]) {
-      const { db, escritas } = supabaseFalso({ id: "cs-1", wacalls_session_id: "wa-1" });
-      const { cliente } = wacallsFalso("delete", erro);
-      await expect(despareaVoz(db, cliente, "org-1"), erro).rejects.toThrow();
-      expect(escritas, erro).toEqual([]);
+  it("if the service fails, the line is NOT archived", async () => {
+    const { db, escritas: writes } = supabaseFalse({ id: "cs-1", wacalls_session_id: "wa-1" });
+    const { cliente: customer } = wacallsFalse("logout");
+
+    await expect(despareaVoz(db, customer, "org-1")).rejects.toThrow();
+    expect(writes, "arquivou a linha mesmo com o aparelho vinculado").toEqual([]);
+  });
+
+  it("failure in DELETE also holds the bank", async () => {
+
+
+    const { db, escritas: writes } = supabaseFalse({ id: "cs-1", wacalls_session_id: "wa-1" });
+    const { cliente: customer } = wacallsFalse("delete");
+
+    await expect(despareaVoz(db, customer, "org-1")).rejects.toThrow();
+    expect(writes).toEqual([]);
+  });
+
+  it("session that the voice service no longer knows (404) unpairs and archives — does not tie up the organization", async () => {
+    const { db, escritas: writes } = supabaseFalse({ id: "cs-1", wacalls_session_id: "wa-1" });
+    const { cliente: customer, passos: steps } = wacallsFalse("logout", 'wacalls_404: {"error":"no session wa-1"}');
+
+    const r = await despareaVoz(db, customer, "org-1");
+
+    expect(r.desapareado).toBe(true);
+    expect(steps).toEqual(["logout", "delete"]);
+    expect(writes[0]).toMatchObject({ status: "STOPPED", wacalls_session_id: null });
+  });
+
+  it("control: only 404 is tolerated — 409, 401 or 500 continue to hold the bank", async () => {
+    for (const error of ["wacalls_409: conflito", "wacalls_401: credencial", "wacalls_500: boom"]) {
+      const { db, escritas: writes } = supabaseFalse({ id: "cs-1", wacalls_session_id: "wa-1" });
+      const { cliente: customer } = wacallsFalse("delete", error);
+      await expect(despareaVoz(db, customer, "org-1"), error).rejects.toThrow();
+      expect(writes, error).toEqual([]);
     }
   });
 
-  it("desparear o que nunca foi pareado é sucesso, não erro", async () => {
-    const { db, escritas } = supabaseFalso(null);
-    const { cliente, passos } = wacallsFalso();
+  it("unpairing what has never been paired is success, not error", async () => {
+    const { db, escritas: writes } = supabaseFalse(null);
+    const { cliente: customer, passos: steps } = wacallsFalse();
 
-    const r = await despareaVoz(db, cliente, "org-1");
+    const r = await despareaVoz(db, customer, "org-1");
 
     expect(r).toEqual({ desapareado: false, channelSessionId: null });
-    expect(passos, "falou com o serviço sem ter o que desparear").toEqual([]);
-    expect(escritas).toEqual([]);
+    expect(steps, "falou com o serviço sem ter o que desparear").toEqual([]);
+    expect(writes).toEqual([]);
   });
 });
 
-describe("o cliente do WaCalls fala com o upstream autenticado", () => {
-  it("manda Authorization: Bearer em toda chamada", async () => {
-    // Sem isto o serviço responde 401 em tudo: o upstream autenticado não tem
-    // modo aberto, e um processo server-to-server não tem o cookie de login.
-    const fetchFalso = vi.fn(
-      async (_url: string, _init?: RequestInit) => new Response("{}", { status: 200 }),
+describe("WaCalls client talks to authenticated upstream", () => {
+  it("send Authorization: Bearer on every call", async () => {
+
+
+    const fetchFalse = vi.fn(
+      async (url: string, initLocal?: RequestInit) => new Response("{}", { status: 200 }),
     );
-    vi.stubGlobal("fetch", fetchFalso);
+    vi.stubGlobal("fetch", fetchFalse);
 
     const { WacallsClient } = await import("@/lib/wacalls/client");
     await new WacallsClient("http://wacalls:8080", "tok-123").listSessions().catch(() => {});
 
-    expect(fetchFalso).toHaveBeenCalled();
-    const init = fetchFalso.mock.calls[0]![1]!;
+    expect(fetchFalse).toHaveBeenCalled();
+    const init = fetchFalse.mock.calls[0]![1]!;
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer tok-123");
     vi.unstubAllGlobals();
   });
 
-  it("lê o histórico do envelope `calls`, não do `rows` do build sem autenticação", async () => {
-    const fetchFalso = vi.fn(
-      async (_url: string, _init?: RequestInit) =>
+  it("reads history from envelope `calls`, not `rows` of build without authentication", async () => {
+    const fetchFalse = vi.fn(
+      async (url: string, initLocal?: RequestInit) =>
         new Response(JSON.stringify({ calls: [{ callId: "c1" }], nextCursor: "abc" }), {
           status: 200,
         }),
     );
-    vi.stubGlobal("fetch", fetchFalso);
+    vi.stubGlobal("fetch", fetchFalse);
 
     const { WacallsClient } = await import("@/lib/wacalls/client");
     const out = await new WacallsClient("http://wacalls:8080", "tok").history("s1");

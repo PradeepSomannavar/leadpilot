@@ -5,23 +5,20 @@ import { emitAgentActivityForContact } from "@/lib/leads/agent-activity";
 export interface VetoActivityInput {
   pool: pg.Pool;
   organizationId: string;
-  /** No harness, "lead" é o CONTATO (inbound-turn: leadId = job.contact_id). */
+
   contactId: string;
-  /** `before_send_traces.id` — o lastro desta decisão. */
+
   traceId: string;
   gate: string;
   code: string;
   agentId?: string | null;
-  /**
-   * O texto que a IA ia mandar e a trava barrou. Só entra na linha da timeline
-   * (`payload.texto_barrado`) — nunca no rastro da cadeia, que não guarda corpo. …
-   */
+
   textoBarrado?: string;
-  /** O pedaço do texto que acionou a trava (`trechoComercialNaSaida`), quando a trava foi a comercial. */
+
   trecho?: string | null;
 }
 
-/** O agente decidiu NÃO falar — e isso vira linha na timeline. */
+
 export async function emitVetoActivity(
   input: VetoActivityInput,
 ): Promise<{ routed: boolean; reason?: string }> {
@@ -30,8 +27,8 @@ export async function emitVetoActivity(
     organizationId: input.organizationId,
     contactId: input.contactId,
     type: "send_vetoed",
-    // Origem e prova coincidem aqui por natureza: a linha de auditoria do gate
-    // é o que originou E o que sustenta.
+
+
     sourceModule: "agent_guardrails",
     sourceId: input.traceId,
     evidence: { trace_ids: [input.traceId] },
@@ -47,15 +44,15 @@ export async function emitVetoActivity(
   return r.routed ? { routed: true } : { routed: false, reason: r.reason };
 }
 
-/** Motivo legível — o humano lê "não enviei porque", não um código de gate. */
-export function vetoReason(gate: string, code: string, trecho?: string | null): string {
+
+export function vetoReason(gate: string, code: string, excerpt?: string | null): string {
   if (gate === "commercial_restriction") {
     const base = "I didn't send it: the message touched on amounts or negotiation, which are only handled by the team";
-    return trecho ? `${base} (the text had "${trecho}")` : base;
+    return excerpt ? `${base} (the text had "${excerpt}")` : base;
   }
-  // A conversa passou para a equipe: o contato NÃO pediu para parar (#3310).
+
   if (gate === "stop" && code === "atendimento_com_humano") return "I didn't send it: the conversation is with the team";
-  const porGate: Record<string, string> = {
+  const byGate: Record<string, string> = {
     stop: "Didn't send: the contact asked to stop receiving messages",
     window: "Didn't send: outside the allowed time window",
     pacing: "Didn't send: sending rate limit reached",
@@ -69,5 +66,5 @@ export function vetoReason(gate: string, code: string, trecho?: string | null): 
     teto_de_respostas:
       "I didn't send it: this conversation has already received many automatic replies in a short time — there may be a bot on the other side; the team was notified in the Hub",
   };
-  return porGate[gate] ?? `I didn't send it: blocked by the rule "${gate}" (${code})`;
+  return byGate[gate] ?? `I didn't send it: blocked by the rule "${gate}" (${code})`;
 }

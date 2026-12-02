@@ -23,7 +23,7 @@ const { mutateAsync, useUpdate } = vi.hoisted(() => ({
   useUpdate: { mutateAsync: vi.fn(), isPending: false },
 }));
 
-const CAMPO_IDADES = {
+const FIELD_AGES = {
   key: "idades",
   label: "Idades das crianças",
   type: "text" as const,
@@ -31,7 +31,7 @@ const CAMPO_IDADES = {
   mensagem_padrao: "Use só números separados por vírgula, ex.: 2,9",
 };
 
-const contato = {
+const contactLocal = {
   id: "33333333-3333-4333-8333-333333333333",
   organization_id: "22222222-2222-4222-8222-222222222222",
   name: "Ana",
@@ -42,19 +42,19 @@ const contato = {
   custom_fields: {},
 } as unknown as Contact;
 
-function pintar(fields: CustomFieldDef[] = [CAMPO_IDADES], alvo: Contact = contato) {
-  function Janela() {
-    const [aberto, setAberto] = useState(true);
+function paint(fields: CustomFieldDef[] = [FIELD_AGES], target: Contact = contactLocal) {
+  function Window() {
+    const [openLocal, setOpen] = useState(true);
     return (
       <EditContactDialog
-        contact={alvo}
-        open={aberto}
-        onOpenChange={setAberto}
+        contact={target}
+        open={openLocal}
+        onOpenChange={setOpen}
         customFieldDefs={fields}
       />
     );
   }
-  render(<Janela />);
+  render(<Window />);
 }
 
 beforeEach(() => {
@@ -63,24 +63,23 @@ beforeEach(() => {
   mutateAsync.mockResolvedValue({});
 });
 
-describe("o submit recusa o valor fora do padrão", () => {
-  it("apertar Salvar com valor torto não dispara o PATCH e mostra a frase DO CAMPO", async () => {
+describe("Submit rejects a value outside the pattern", () => {
+  it("Saving an invalid value does not send PATCH and shows the FIELD'S message", async () => {
     const user = userEvent.setup();
-    pintar();
+    paint();
 
     await user.type(screen.getByLabelText("Idades das crianças"), "dois");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync, "o payload torto saiu da tela mesmo com a régua").not.toHaveBeenCalled();
-    const avisos = screen.getAllByRole("alert").map((n) => n.textContent);
-    expect(avisos.join(" ")).toContain("Use só números separados por vírgula, ex.: 2,9");
-    // A mensagem genérica não entra no lugar da do campo.
-    expect(avisos.join(" ")).not.toContain("Value does not match the expected format for this field.");
+    const notices = screen.getAllByRole("alert").map((n) => n.textContent);
+    expect(notices.join(" ")).toContain("Use só números separados por vírgula, ex.: 2,9");
+    expect(notices.join(" ")).not.toContain("Value does not match the expected format for this field.");
   });
 
-  it("valor dentro do padrão segue e o PATCH acontece", async () => {
+  it("A value within the pattern proceeds and PATCH occurs", async () => {
     const user = userEvent.setup();
-    pintar();
+    paint();
 
     await user.type(screen.getByLabelText("Idades das crianças"), "2,9");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -91,9 +90,9 @@ describe("o submit recusa o valor fora do padrão", () => {
     });
   });
 
-  it("campo SEM `padrao` grava o que a pessoa escreveu — o de sempre", async () => {
+  it("A field WITHOUT `padrao` saves what was typed — unchanged behavior", async () => {
     const user = userEvent.setup();
-    pintar([{ key: "observacao", label: "Note", type: "text" }]);
+    paint([{ key: "observacao", label: "Note", type: "text" }]);
 
     await user.type(screen.getByLabelText("Note"), "dois e meio, com espaço");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -104,71 +103,67 @@ describe("o submit recusa o valor fora do padrão", () => {
     });
   });
 
-  it("regex quebrada configura: recusa com a frase do PADRÃO e não derruba o diálogo", async () => {
+  it("A broken configured regex rejects with the PATTERN message without crashing the dialog", async () => {
     const user = userEvent.setup();
     expect(() =>
-      pintar([{ key: "idades", label: "Idades", type: "text", padrao: "^\\d{1,2(" }]),
+      paint([{ key: "idades", label: "Idades", type: "text", padrao: "^\\d{1,2(" }]),
     ).not.toThrow();
 
     await user.type(screen.getByLabelText("Idades"), "2,9");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync).not.toHaveBeenCalled();
-    const avisos = screen
+    const noticesLocal = screen
       .getAllByRole("alert")
       .map((n) => n.textContent)
       .join(" ");
-    expect(avisos).toContain("Invalid pattern configured for this field:");
+    expect(noticesLocal).toContain("Invalid pattern configured for this field:");
   });
 });
 
-/** `idades` só aparece quando `tem_criancas = "sim"` (issue #2728). */
-const IDADES_ESCONDIDO = {
-  ...CAMPO_IDADES,
+const AGES_HIDDEN = {
+  ...FIELD_AGES,
   mostrar_quando: { campo: "tem_criancas", operador: "igual" as const, valor: "sim" },
 };
-const TEM_CRIANCAS = { key: "tem_criancas", label: "Tem crianças", type: "text" as const };
+const HAS_CHILDREN = { key: "tem_criancas", label: "Tem crianças", type: "text" as const };
 
-function comCampos(campos: Record<string, unknown>): Contact {
-  return { ...contato, custom_fields: campos } as unknown as Contact;
+function withFields(fieldsLocal: Record<string, unknown>): Contact {
+  return { ...contactLocal, custom_fields: fieldsLocal } as unknown as Contact;
 }
 
-describe("o portão do cliente julga só o que mudou (#2814)", () => {
-  it("campo escondido com valor fora do padrão NÃO barra a troca do nome", async () => {
+describe("The client gate judges only changes (#2814)", () => {
+  it("A hidden field with an invalid value does NOT block a name change", async () => {
     const user = userEvent.setup();
-    pintar([TEM_CRIANCAS, IDADES_ESCONDIDO], comCampos({ tem_criancas: "nao", idades: "dois" }));
+    paint([HAS_CHILDREN, AGES_HIDDEN], withFields({ tem_criancas: "nao", idades: "dois" }));
 
-    // O campo está escondido: a pessoa não tem como corrigi-lo.
     expect(screen.queryByLabelText("Idades das crianças"), "o campo devia estar escondido").toBeNull();
 
     await user.type(screen.getByLabelText("Name"), " Ana Maria");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync, "a troca do nome tinha de sair").toHaveBeenCalledTimes(1);
-    // O mapa inteiro segue no payload: o PATCH SUBSTITUI, e é assim que apagar
-    // um valor pela tela chega ao banco. O que mudou é o julgamento, não o corpo.
     expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({
       custom_fields: { tem_criancas: "nao", idades: "dois" },
     });
   });
 
-  it("mas o valor que a pessoa MUDA para fora do padrão continua barrado", async () => {
+  it("A value CHANGED to violate the pattern remains blocked", async () => {
     const user = userEvent.setup();
-    pintar([CAMPO_IDADES], comCampos({ idades: "2,9" }));
+    paint([FIELD_AGES], withFields({ idades: "2,9" }));
 
-    const campo = screen.getByLabelText("Idades das crianças");
-    await user.clear(campo);
-    await user.type(campo, "dois");
+    const field = screen.getByLabelText("Idades das crianças");
+    await user.clear(field);
+    await user.type(field, "dois");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync, "o valor torto saiu da tela").not.toHaveBeenCalled();
-    const avisos = screen.getAllByRole("alert").map((n) => n.textContent).join(" ");
-    expect(avisos).toContain("Use só números separados por vírgula, ex.: 2,9");
+    const noticesLocal2 = screen.getAllByRole("alert").map((n) => n.textContent).join(" ");
+    expect(noticesLocal2).toContain("Use só números separados por vírgula, ex.: 2,9");
   });
 
-  it("edição pela lista de contatos (sem `customFieldDefs`) troca o nome e leva o mapa intacto", async () => {
+  it("Editing through the contact list without `customFieldDefs` changes the name and preserves the map", async () => {
     const user = userEvent.setup();
-    pintar([], comCampos({ idades: "dois" }));
+    paint([], withFields({ idades: "dois" }));
 
     expect(screen.queryByLabelText("Idades das crianças")).toBeNull();
     await user.type(screen.getByLabelText("Name"), " Ana Maria");

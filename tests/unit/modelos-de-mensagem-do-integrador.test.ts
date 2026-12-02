@@ -21,10 +21,10 @@ import {
 } from "@/lib/operacao/modelos-de-mensagem";
 import { ORG_ID, OUTRA_ORG, USER_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
-const COLEGA = "55555555-5555-4555-8555-555555555555";
-const FONTE = "66666666-6666-4666-8666-666666666666";
+const COLLEAGUE = "55555555-5555-4555-8555-555555555555";
+const SOURCE = "66666666-6666-4666-8666-666666666666";
 
-const PESSOA: Actor = { type: "user", id: USER_ID, role: "agent" };
+const PERSON: Actor = { type: "user", id: USER_ID, role: "agent" };
 const TOKEN: Actor = { type: "api_token", id: "tok-1" };
 
 function deps(db: ReturnType<typeof makeDb>, actor: Actor = TOKEN): DepsDaOperacao {
@@ -47,8 +47,8 @@ function ctx(db: ReturnType<typeof makeDb>, actor: Actor = TOKEN): McpContext {
   };
 }
 
-/** A recusa como a operação a lança — código e frase, não só "deu erro". */
-async function recusa(fn: () => Promise<unknown>): Promise<ApiError> {
+
+async function refusal(fn: () => Promise<unknown>): Promise<ApiError> {
   try {
     await fn();
   } catch (err) {
@@ -58,8 +58,8 @@ async function recusa(fn: () => Promise<unknown>): Promise<ApiError> {
   throw new Error("a operação NÃO recusou — era para ter lançado ApiError");
 }
 
-/** Os modelos da empresa: um compartilhado, um meu, um do colega. */
-function comModelos(extra: Array<Record<string, unknown>> = []) {
+
+function withTemplates(extra: Array<Record<string, unknown>> = []) {
   const db = makeDb();
   (db.tabelas as unknown as Record<string, unknown[]>).message_templates = [
     {
@@ -83,7 +83,7 @@ function comModelos(extra: Array<Record<string, unknown>> = []) {
     {
       id: "t-do-colega",
       organization_id: ORG_ID,
-      owner_user_id: COLEGA,
+      owner_user_id: COLLEAGUE,
       title: "Rascunho do colega",
       body: "Anotação particular do colega",
       shortcut: null,
@@ -107,40 +107,40 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("listar modelos de mensagem — a régua da policy, sob service-role", () => {
-  it("⭐ token de integração NÃO vê o modelo pessoal de ninguém, nem com incluir_pessoais", async () => {
-    const db = comModelos();
+describe("list message templates — the policy ruler, under service-role", () => {
+  it("⭐ integration token DOES NOT see anyone's personal template, not even with include_personals", async () => {
+    const db = withTemplates();
 
-    const semPessoais = await listarModelosDeMensagem(deps(db));
-    const pedindoPessoais = await listarModelosDeMensagem(deps(db), { incluirPessoais: true });
+    const withoutPersonal = await listarModelosDeMensagem(deps(db));
+    const askingPersonal = await listarModelosDeMensagem(deps(db), { incluirPessoais: true });
 
-    expect(semPessoais.map((m) => m.id)).toEqual(["t-compartilhado"]);
-    expect(pedindoPessoais.map((m) => m.id)).toEqual(["t-compartilhado"]);
+    expect(withoutPersonal.map((m) => m.id)).toEqual(["t-compartilhado"]);
+    expect(askingPersonal.map((m) => m.id)).toEqual(["t-compartilhado"]);
   });
 
-  it("nem a própria pessoa vê o pessoal sem pedir por ele", async () => {
-    const db = comModelos();
+  it("not even the person sees the staff without asking for them", async () => {
+    const db = withTemplates();
 
-    const lista = await listarModelosDeMensagem(deps(db, PESSOA));
+    const list = await listarModelosDeMensagem(deps(db, PERSON));
 
-    expect(lista.map((m) => m.id)).toEqual(["t-compartilhado"]);
-    expect(lista[0]!.compartilhado).toBe(true);
+    expect(list.map((m) => m.id)).toEqual(["t-compartilhado"]);
+    expect(list[0]!.compartilhado).toBe(true);
   });
 
-  it("com incluir_pessoais, a pessoa vê o próprio e continua sem ver o do colega", async () => {
-    const db = comModelos();
+  it("with personal_include, the person sees their own and still doesn't see their colleague's", async () => {
+    const db = withTemplates();
 
-    const lista = await listarModelosDeMensagem(deps(db, PESSOA), { incluirPessoais: true });
+    const list = await listarModelosDeMensagem(deps(db, PERSON), { incluirPessoais: true });
 
-    expect(lista.map((m) => m.id).sort()).toEqual(["t-compartilhado", "t-meu"]);
-    expect(lista.map((m) => m.id)).not.toContain("t-do-colega");
-    expect(lista.map((m) => m.id)).not.toContain("t-outra-empresa");
+    expect(list.map((m) => m.id).sort()).toEqual(["t-compartilhado", "t-meu"]);
+    expect(list.map((m) => m.id)).not.toContain("t-do-colega");
+    expect(list.map((m) => m.id)).not.toContain("t-outra-empresa");
   });
 
-  it("⭐ o modelo pessoal de OUTRA empresa não entra nem para quem pediu o pessoal", async () => {
-    // Duas coisas separadas de propósito: a organização é o corte de tenant, o
-    // dono é o corte de pessoa. Um filtro só não cobre o outro.
-    const db = comModelos([
+  it("⭐ ANOTHER company’s personal model does not apply even to those who requested the staff", async () => {
+
+
+    const db = withTemplates([
       {
         id: "t-pessoal-de-outra-empresa",
         organization_id: OUTRA_ORG,
@@ -152,13 +152,13 @@ describe("listar modelos de mensagem — a régua da policy, sob service-role", 
       },
     ]);
 
-    const lista = await listarModelosDeMensagem(deps(db, PESSOA), { incluirPessoais: true });
+    const list = await listarModelosDeMensagem(deps(db, PERSON), { incluirPessoais: true });
 
-    expect(lista.map((m) => m.id)).not.toContain("t-pessoal-de-outra-empresa");
+    expect(list.map((m) => m.id)).not.toContain("t-pessoal-de-outra-empresa");
   });
 
-  it("a lista informa as variáveis de cada modelo, sem repetir e na ordem do corpo", async () => {
-    const db = comModelos([
+  it("the list informs the variables of each model, without repeating and in the order of the body", async () => {
+    const db = withTemplates([
       {
         id: "t-duas-vezes",
         organization_id: ORG_ID,
@@ -170,24 +170,24 @@ describe("listar modelos de mensagem — a régua da policy, sob service-role", 
       },
     ]);
 
-    const lista = await listarModelosDeMensagem(deps(db));
-    const comVariaveis = lista.find((m) => m.id === "t-duas-vezes");
+    const list = await listarModelosDeMensagem(deps(db));
+    const withVariables = list.find((m) => m.id === "t-duas-vezes");
 
-    expect(comVariaveis?.variaveis).toEqual(["nome", "pedido_id"]);
-    // Modelo sem marcação nenhuma devolve lista vazia, não `undefined`.
-    expect(lista.find((m) => m.id === "t-compartilhado")?.variaveis).toEqual(["dias"]);
+    expect(withVariables?.variaveis).toEqual(["nome", "pedido_id"]);
+
+    expect(list.find((m) => m.id === "t-compartilhado")?.variaveis).toEqual(["dias"]);
   });
 });
 
-describe("preencher pelo id — a mesma régua de dono da lista", () => {
-  // A lista fechada não basta: o id de um modelo pessoal alheio (os que a lista
-  // devolvia antes deste conserto, por exemplo) abria o corpo pelo preenchimento.
-  const AGENTE: Actor = { type: "ai_agent", id: "run-1", role: "agent" };
+describe("fill in by id — the same ruler as the list owner", () => {
 
-  it("⭐ token preenchendo o modelo pessoal do colega recebe 404, não o corpo", async () => {
-    const db = comModelos();
 
-    const err = await recusa(() =>
+  const AGENT: Actor = { type: "ai_agent", id: "run-1", role: "agent" };
+
+  it("⭐ token filling colleague's personal template gets 404, not the body", async () => {
+    const db = withTemplates();
+
+    const err = await refusal(() =>
       crmRenderMessageTemplate.handler({ template_id: "t-do-colega" }, ctx(db)),
     );
 
@@ -195,39 +195,39 @@ describe("preencher pelo id — a mesma régua de dono da lista", () => {
     expect(JSON.stringify(err)).not.toContain("Anotação particular");
   });
 
-  it("token não preenche modelo pessoal de ninguém, nem o do usuário que o criou", async () => {
-    const db = comModelos();
+  it("token does not fulfill anyone's personal model, nor that of the user who created it", async () => {
+    const db = withTemplates();
 
-    expect((await recusa(() => preencherModeloDeMensagem(deps(db), { templateId: "t-meu" }))).status).toBe(404);
+    expect((await refusal(() => preencherModeloDeMensagem(deps(db), { templateId: "t-meu" }))).status).toBe(404);
     expect(
-      (await recusa(() => preencherModeloDeMensagem(deps(db, AGENTE), { templateId: "t-meu" }))).status,
+      (await refusal(() => preencherModeloDeMensagem(deps(db, AGENT), { templateId: "t-meu" }))).status,
     ).toBe(404);
   });
 
-  it("a pessoa preenche o próprio modelo pessoal", async () => {
-    const db = comModelos();
+  it("the person fills in their own personal model", async () => {
+    const db = withTemplates();
 
-    const r = await preencherModeloDeMensagem(deps(db, PESSOA), { templateId: "t-meu" });
+    const r = await preencherModeloDeMensagem(deps(db, PERSON), { templateId: "t-meu" });
 
     expect(r.id).toBe("t-meu");
     expect(r.lacunas).toEqual(["nome"]);
   });
 
-  it("⭐ a pessoa NÃO preenche o modelo pessoal do colega", async () => {
-    const db = comModelos();
+  it("⭐ the person DOES NOT fill in the colleague’s personal template", async () => {
+    const db = withTemplates();
 
-    const err = await recusa(() =>
-      preencherModeloDeMensagem(deps(db, PESSOA), { templateId: "t-do-colega" }),
+    const err = await refusal(() =>
+      preencherModeloDeMensagem(deps(db, PERSON), { templateId: "t-do-colega" }),
     );
 
     expect(err.status).toBe(404);
   });
 
-  it("o compartilhado continua preenchível por token, agente e pessoa", async () => {
-    const db = comModelos();
+  it("the shared remains fillable by token, agent and person", async () => {
+    const db = withTemplates();
 
-    for (const ator of [TOKEN, AGENTE, PESSOA]) {
-      const r = await preencherModeloDeMensagem(deps(db, ator), {
+    for (const actorLocal of [TOKEN, AGENT, PERSON]) {
+      const r = await preencherModeloDeMensagem(deps(db, actorLocal), {
         templateId: "t-compartilhado",
         valores: { dias: "7" },
       });
@@ -236,17 +236,17 @@ describe("preencher pelo id — a mesma régua de dono da lista", () => {
   });
 });
 
-describe("preencher modelo com as variáveis do integrador", () => {
-  function comModelo(corpo: string, contato?: Record<string, unknown>) {
+describe("fill model with integrator variables", () => {
+  function withTemplate(body: string, contact?: Record<string, unknown>) {
     const db = makeDb();
     (db.tabelas as unknown as Record<string, unknown[]>).message_templates = [
-      { id: "t1", organization_id: ORG_ID, owner_user_id: null, title: "Billing", body: corpo },
+      { id: "t1", organization_id: ORG_ID, owner_user_id: null, title: "Billing", body: body },
     ];
-    (db.tabelas as unknown as Record<string, unknown[]>).contacts = contato ? [contato] : [];
+    (db.tabelas as unknown as Record<string, unknown[]>).contacts = contact ? [contact] : [];
     return db;
   }
 
-  const CONTATO = {
+  const CONTACT = {
     id: "c1",
     organization_id: ORG_ID,
     name: "Joana",
@@ -254,8 +254,8 @@ describe("preencher modelo com as variáveis do integrador", () => {
     email: null,
   };
 
-  it("preenche a marcação do integrador junto com os dados do contato", async () => {
-    const db = comModelo("Olá {{nome}}, pague em {{link_formulario}}", CONTATO);
+  it("fill in the integrator's appointment along with the contact details", async () => {
+    const db = withTemplate("Olá {{nome}}, pague em {{link_formulario}}", CONTACT);
 
     const r = await preencherModeloDeMensagem(deps(db), {
       templateId: "t1",
@@ -267,8 +267,8 @@ describe("preencher modelo com as variáveis do integrador", () => {
     expect(r.lacunas).toEqual([]);
   });
 
-  it("o que não veio em valores continua listado em lacunas", async () => {
-    const db = comModelo("Olá {{nome}}, pague {{valor_aberto}} em {{link_formulario}}", CONTATO);
+  it("what did not come in values remains listed in gaps", async () => {
+    const db = withTemplate("Olá {{nome}}, pague {{valor_aberto}} em {{link_formulario}}", CONTACT);
 
     const r = await preencherModeloDeMensagem(deps(db), {
       templateId: "t1",
@@ -279,113 +279,113 @@ describe("preencher modelo com as variáveis do integrador", () => {
     expect(r.lacunas).toEqual(["valor_aberto"]);
   });
 
-  it("⭐ variável que o modelo NÃO usa é recusada, com o nome dela e o que ele usa", async () => {
-    // É o apelido trocado — `link_form` por `link_formulario`. Aceita em silêncio,
-    // o render entregaria a frase com a marcação vazia e a chamada "bem-sucedida".
-    const db = comModelo("Pague em {{link_formulario}}", CONTATO);
+  it("⭐ variable that the model does NOT use is rejected, with its name and what it uses", async () => {
 
-    const erro = await recusa(() =>
+
+    const db = withTemplate("Pague em {{link_formulario}}", CONTACT);
+
+    const error = await refusal(() =>
       preencherModeloDeMensagem(deps(db), {
         templateId: "t1",
         valores: { link_form: "https://pagar.exemplo/abc" },
       }),
     );
 
-    expect(erro.status).toBe(422);
-    expect(erro.message).toContain('"link_form"');
-    expect(erro.message).toContain("link_formulario");
+    expect(error.status).toBe(422);
+    expect(error.message).toContain('"link_form"');
+    expect(error.message).toContain("link_formulario");
   });
 
-  it("⭐ variável do contato é recusada, e a recusa aponta o caminho certo", async () => {
-    // Aceitar `{ nome: "Joana" }` seria escrever por cima do contato — ou pior,
-    // ser descartado em silêncio pelo alias quando o contato tem nome.
-    const db = comModelo("Olá {{nome}}", CONTATO);
+  it("⭐ contact variable is refused, and the refusal points the right way", async () => {
 
-    const erro = await recusa(() =>
+
+    const db = withTemplate("Olá {{nome}}", CONTACT);
+
+    const error = await refusal(() =>
       preencherModeloDeMensagem(deps(db), {
         templateId: "t1",
         valores: { nome: "Joana" },
       }),
     );
 
-    expect(erro.status).toBe(422);
-    expect(erro.message).toContain('"nome"');
-    expect(erro.message).toContain("contact_id");
+    expect(error.status).toBe(422);
+    expect(error.message).toContain('"nome"');
+    expect(error.message).toContain("contact_id");
   });
 
-  it("chave fora do formato é recusada com o formato aceito", async () => {
-    const db = comModelo("Pague em {{link_formulario}}");
+  it("key out of format is rejected with format accepted", async () => {
+    const db = withTemplate("Pague em {{link_formulario}}");
 
-    const erro = await recusa(() =>
+    const error = await refusal(() =>
       preencherModeloDeMensagem(deps(db), {
         templateId: "t1",
         valores: { "Link-Formulario": "https://pagar.exemplo/abc" },
       }),
     );
 
-    expect(erro.status).toBe(422);
-    expect(erro.message).toContain('"Link-Formulario"');
-    expect(erro.message).toContain("\" doesn't work as a variable name (use lowercase letters and _, up to 40 characters)");
+    expect(error.status).toBe(422);
+    expect(error.message).toContain('"Link-Formulario"');
+    expect(error.message).toContain("\" doesn't work as a variable name (use lowercase letters and _, up to 40 characters)");
   });
 
-  it("valor acima do teto é recusado, e a mensagem diz o teto", async () => {
-    const db = comModelo("Pague em {{link_formulario}}");
+  it("value above the ceiling is rejected, and the message says ceiling", async () => {
+    const db = withTemplate("Pague em {{link_formulario}}");
 
-    const erro = await recusa(() =>
+    const error = await refusal(() =>
       preencherModeloDeMensagem(deps(db), {
         templateId: "t1",
         valores: { link_formulario: "x".repeat(VALOR_DE_VARIAVEL_MAX + 1) },
       }),
     );
 
-    expect(erro.status).toBe(422);
-    expect(erro.message).toContain(String(VALOR_DE_VARIAVEL_MAX));
+    expect(error.status).toBe(422);
+    expect(error.message).toContain(String(VALOR_DE_VARIAVEL_MAX));
   });
 
-  it("a recusa sai inteira numa rodada: as três classes de problema vêm juntas", async () => {
-    const db = comModelo("Pague em {{link_formulario}}");
+  it("the refusal comes out in one round: the three classes of problem come together", async () => {
+    const db = withTemplate("Pague em {{link_formulario}}");
 
-    const erro = await recusa(() =>
+    const error = await refusal(() =>
       preencherModeloDeMensagem(deps(db), {
         templateId: "t1",
         valores: { nome: "Joana", "Link-X": "y", link_form: "z" },
       }),
     );
 
-    expect(erro.message).toContain('"nome"');
-    expect(erro.message).toContain('"Link-X"');
-    expect(erro.message).toContain('"link_form"');
+    expect(error.message).toContain('"nome"');
+    expect(error.message).toContain('"Link-X"');
+    expect(error.message).toContain('"link_form"');
   });
 
-  it("modelo sem variável nenhuma recusa qualquer valor, sem citar uma lista vazia", async () => {
-    const db = comModelo("Bom dia!");
+  it("model without any variable rejects any value, without citing an empty list", async () => {
+    const db = withTemplate("Bom dia!");
 
-    const erro = await recusa(() =>
+    const error = await refusal(() =>
       preencherModeloDeMensagem(deps(db), { templateId: "t1", valores: { oi: "x" } }),
     );
 
-    expect(erro.message).toContain("this template doesn't use any variable, so \"oi\" has nowhere to go");
+    expect(error.message).toContain("this template doesn't use any variable, so \"oi\" has nowhere to go");
   });
 });
 
-describe("a ferramenta da integração", () => {
-  it("⭐ crm_list_message_templates com token e incluir_pessoais devolve só o compartilhado", async () => {
-    const db = comModelos();
+describe("the integration tool", () => {
+  it("⭐ crm_list_message_templates with token and include_personals returns only the shared one", async () => {
+    const db = withTemplates();
 
-    const resposta = (await crmListMessageTemplates.handler(
+    const answer = (await crmListMessageTemplates.handler(
       { incluir_pessoais: true },
       ctx(db),
     )) as { modelos: Array<{ id: string; variaveis: string[] }> };
 
-    expect(resposta.modelos.map((m) => m.id)).toEqual(["t-compartilhado"]);
-    expect(resposta.modelos[0]!.variaveis).toEqual(["dias"]);
+    expect(answer.modelos.map((m) => m.id)).toEqual(["t-compartilhado"]);
+    expect(answer.modelos[0]!.variaveis).toEqual(["dias"]);
   });
 
-  it("crm_render_message_template leva `valores` até o render", async () => {
+  it("crm_render_message_template takes `valores` until render", async () => {
     const db = makeDb();
     (db.tabelas as unknown as Record<string, unknown[]>).message_templates = [
       {
-        id: FONTE,
+        id: SOURCE,
         organization_id: ORG_ID,
         owner_user_id: null,
         title: "Billing",
@@ -394,7 +394,7 @@ describe("a ferramenta da integração", () => {
     ];
 
     const r = (await crmRenderMessageTemplate.handler(
-      { template_id: FONTE, valores: { link_formulario: "https://pagar.exemplo/abc" } },
+      { template_id: SOURCE, valores: { link_formulario: "https://pagar.exemplo/abc" } },
       ctx(db),
     )) as { texto: string; lacunas: string[] };
 
@@ -402,19 +402,19 @@ describe("a ferramenta da integração", () => {
     expect(r.lacunas).toEqual([]);
   });
 
-  it("o audit recebe os NOMES das variáveis, nunca os valores", async () => {
-    const redigido = crmRenderMessageTemplate.redigirParaAuditoria?.({
-      template_id: FONTE,
+  it("audit receives the variable NAMES, never the values", async () => {
+    const redacted = crmRenderMessageTemplate.redigirParaAuditoria?.({
+      template_id: SOURCE,
       valores: { link_formulario: "https://pagar.exemplo/abc", protocolo: "8817" },
     });
 
-    expect(redigido).toEqual({ template_id: FONTE, valores: ["link_formulario", "protocolo"] });
-    expect(JSON.stringify(redigido)).not.toContain("pagar.exemplo");
+    expect(redacted).toEqual({ template_id: SOURCE, valores: ["link_formulario", "protocolo"] });
+    expect(JSON.stringify(redacted)).not.toContain("pagar.exemplo");
   });
 
-  it("sem `valores`, o audit não ganha campo novo", async () => {
-    const redigido = crmRenderMessageTemplate.redigirParaAuditoria?.({ template_id: FONTE });
+  it("without `valores`, audit does not gain a new field", async () => {
+    const redacted = crmRenderMessageTemplate.redigirParaAuditoria?.({ template_id: SOURCE });
 
-    expect(redigido).toEqual({ template_id: FONTE });
+    expect(redacted).toEqual({ template_id: SOURCE });
   });
 });

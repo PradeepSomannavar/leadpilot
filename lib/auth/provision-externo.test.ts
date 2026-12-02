@@ -3,15 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   org: null as Record<string, unknown> | null,
   erroDaOrg: null as { message: string } | null,
-  /** Erro do INSERT da organização — a falha transitória do bloqueador 1. */
+
   erroDoInsertDaOrg: null as { code?: string; message: string } | null,
   membro: null as Record<string, unknown> | null,
-  /** Vínculo vivo da conta candidata a órfã (null = órfã de verdade). */
+
   vinculoDaConta: null as Record<string, unknown> | null,
-  /** Vínculo vivo do dono COM a organização reencontrada (null = replay incompleto). */
+
   vinculoDoDonoNaOrg: null as Record<string, unknown> | null,
   erroDoVinculo: null as { message: string } | null,
-  /** Erro do INSERT em `user_organizations` — a falha transitória do 3º caso. */
+
   erroDoInsertDoVinculo: null as { code?: string; message: string } | null,
   filtrosDoMembro: [] as unknown[][],
   auditadas: [] as Record<string, unknown>[],
@@ -21,37 +21,37 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/audit", () => ({
-  audit: (linha: Record<string, unknown>) => {
-    h.auditadas.push(linha);
+  audit: (row: Record<string, unknown>) => {
+    h.auditadas.push(row);
   },
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     auth: { admin: { createUser: h.createUser, listUsers: h.listUsers } },
-    from: (tabela: string) => {
-      const filtros: unknown[][] = [];
+    from: (table: string) => {
+      const filters: unknown[][] = [];
       const chain = {
         select: () => chain,
         eq: (...args: unknown[]) => {
-          filtros.push(args);
-          if (tabela === "user_organizations") h.filtrosDoMembro.push(args);
+          filters.push(args);
+          if (table === "user_organizations") h.filtrosDoMembro.push(args);
           return chain;
         },
         is: () => chain,
         order: () => chain,
         limit: () => chain,
         maybeSingle: async () => {
-          if (tabela === "organizations") return { data: h.org, error: h.erroDaOrg };
-          const porUsuario = filtros.some((f) => f[0] === "user_id");
-          const porOrganizacao = filtros.some((f) => f[0] === "organization_id");
-          if (porUsuario && porOrganizacao) {
+          if (table === "organizations") return { data: h.org, error: h.erroDaOrg };
+          const byUser = filters.some((f) => f[0] === "user_id");
+          const byOrganization = filters.some((f) => f[0] === "organization_id");
+          if (byUser && byOrganization) {
             return { data: h.vinculoDoDonoNaOrg, error: h.erroDoVinculo };
           }
-          if (porUsuario) return { data: h.vinculoDaConta, error: h.erroDoVinculo };
+          if (byUser) return { data: h.vinculoDaConta, error: h.erroDoVinculo };
           return { data: h.membro, error: null };
         },
-        insert: (linha: Record<string, unknown>) => {
-          h.inseridas.push({ tabela, ...linha });
+        insert: (row: Record<string, unknown>) => {
+          h.inseridas.push({ tabela: table, ...row });
           return {
             select: () => ({
               single: async () =>
@@ -60,7 +60,7 @@ vi.mock("@/lib/supabase/admin", () => ({
                   : { data: { id: "org-nova" }, error: null },
             }),
             then: (ok: (v: unknown) => unknown) =>
-              ok({ error: tabela === "user_organizations" ? h.erroDoInsertDoVinculo : null }),
+              ok({ error: table === "user_organizations" ? h.erroDoInsertDoVinculo : null }),
           };
         },
       };
@@ -69,12 +69,12 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const { provisionExternalTenant, slugDoProvisionamento, ProvisionConflictError, EmailJaTemContaError } =
+const { provisionExternalTenant, slugDoProvisionamento: provisioningSlug, ProvisionConflictError, EmailJaTemContaError: EmailAlreadyHasAccountError } =
   await import(
   "./provision"
 );
 
-const ENTRADA = {
+const INPUT = {
   integration: "clinicfx",
   externalId: "clinica-42",
   organizationName: "Clínica Sorriso",
@@ -82,9 +82,9 @@ const ENTRADA = {
   ownerName: "Dona",
 };
 
-/** O marcador que o provisionamento grava na conta que ele mesmo cria. */
-const MARCADOR = { integration: "clinicfx", external_id: "clinica-42" };
-const EMAIL_JA_EXISTE = {
+
+const MARKER = { integration: "clinicfx", external_id: "clinica-42" };
+const EMAIL_ALREADY_EXISTS = {
   data: { user: null },
   error: { code: "email_exists", status: 422, message: "email exists" },
 };
@@ -96,8 +96,8 @@ beforeEach(() => {
   h.erroDoInsertDaOrg = null;
   h.membro = null;
   h.vinculoDaConta = null;
-  // Default do replay: estado ÍNTEGRO (o dono já é admin vivo da org). Assim,
-  // todo teste de replay que não diz o contrário exercita o caminho normal.
+
+
   h.vinculoDoDonoNaOrg = { organization_id: "org-1", role: "admin" };
   h.erroDoVinculo = null;
   h.erroDoInsertDoVinculo = null;
@@ -108,14 +108,14 @@ beforeEach(() => {
   h.listUsers.mockResolvedValue({ data: { users: [] }, error: null });
 });
 
-describe("o reencontro exige o marcador", () => {
-  it("organização com o slug e o marcador certo é replay", async () => {
+describe("rediscovery requires the marker", () => {
+  it("organization with the slug and correct marker is replay", async () => {
     h.org = {
       id: "org-1",
       created_by: "user-1",
       settings: { provisioning: { integration: "clinicfx", external_id: "clinica-42" } },
     };
-    expect(await provisionExternalTenant(ENTRADA)).toEqual({
+    expect(await provisionExternalTenant(INPUT)).toEqual({
       organizationId: "org-1",
       ownerId: "user-1",
       replay: true,
@@ -123,125 +123,125 @@ describe("o reencontro exige o marcador", () => {
     expect(h.createUser).not.toHaveBeenCalled();
   });
 
-  it("organização com o slug e SEM o marcador é conflito, não replay", async () => {
+  it("organization with the slug WITHOUT marker is conflict, not replay", async () => {
     h.org = { id: "org-alheia", created_by: "user-x", settings: {} };
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toBeInstanceOf(ProvisionConflictError);
+    await expect(provisionExternalTenant(INPUT)).rejects.toBeInstanceOf(ProvisionConflictError);
   });
 
-  it("marcador de outro id externo também é conflito", async () => {
+  it("a marker for another external id is also conflict", async () => {
     h.org = {
       id: "org-1",
       created_by: "user-1",
       settings: { provisioning: { integration: "clinicfx", external_id: "outra" } },
     };
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toBeInstanceOf(ProvisionConflictError);
+    await expect(provisionExternalTenant(INPUT)).rejects.toBeInstanceOf(ProvisionConflictError);
   });
 
-  it("organização nova grava o marcador que o reencontro vai conferir", async () => {
-    await provisionExternalTenant(ENTRADA);
+  it("a new organization records the marker rediscovery checks", async () => {
+    await provisionExternalTenant(INPUT);
     const org = h.inseridas.find((l) => l.tabela === "organizations");
-    expect(org?.slug).toBe(slugDoProvisionamento("clinicfx", "clinica-42"));
+    expect(org?.slug).toBe(provisioningSlug("clinicfx", "clinica-42"));
     expect(org?.settings).toEqual({
       provisioning: { integration: "clinicfx", external_id: "clinica-42" },
     });
   });
 
-  it("ids externos diferentes nunca dividem o slug, nem os longos de prefixo igual", () => {
-    const longo = "x".repeat(40);
-    expect(slugDoProvisionamento("clinicfx", `${longo}-1`)).not.toBe(
-      slugDoProvisionamento("clinicfx", `${longo}-2`),
+  it("different external ids never share a slug, even with long matching prefixes", () => {
+    const long = "x".repeat(40);
+    expect(provisioningSlug("clinicfx", `${long}-1`)).not.toBe(
+      provisioningSlug("clinicfx", `${long}-2`),
     );
   });
 });
 
-describe("o que a revisão de segurança pediu", () => {
-  it("falha na busca da organização não vira 'não existe'", async () => {
+describe("what the security review requested", () => {
+  it("organization lookup failure does not mean nonexistent", async () => {
     h.erroDaOrg = { message: "PostgREST fora" };
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toThrow(/looking up the organization failed/);
+    await expect(provisionExternalTenant(INPUT)).rejects.toThrow(/looking up the organization failed/);
     expect(h.createUser).not.toHaveBeenCalled();
   });
 
-  it("o replay sem created_by procura um ADMIN, não o primeiro vínculo qualquer", async () => {
+  it("replay without created_by seeks an ADMIN, not any first membership", async () => {
     h.org = {
       id: "org-1",
       created_by: null,
       settings: { provisioning: { integration: "clinicfx", external_id: "clinica-42" } },
     };
     h.membro = { user_id: "admin-1" };
-    const r = await provisionExternalTenant(ENTRADA);
+    const r = await provisionExternalTenant(INPUT);
     expect(r.ownerId).toBe("admin-1");
     expect(h.filtrosDoMembro).toContainEqual(["role", "admin"]);
   });
 
-  it("a auditoria da criação credita a máquina e leva o requestId", async () => {
-    await provisionExternalTenant({ ...ENTRADA, requestId: "req-9" });
-    const criada = h.auditadas.find((a) => a.action === "tenant.created_by_provisioning");
-    expect(criada?.actorUserId).toBeNull();
-    expect(criada?.requestId).toBe("req-9");
-    expect((criada?.metadata as { owner_user_id: string }).owner_user_id).toBe("user-novo");
+  it("creation audit credits the machine and includes requestId", async () => {
+    await provisionExternalTenant({ ...INPUT, requestId: "req-9" });
+    const created = h.auditadas.find((a) => a.action === "tenant.created_by_provisioning");
+    expect(created?.actorUserId).toBeNull();
+    expect(created?.requestId).toBe("req-9");
+    expect((created?.metadata as { owner_user_id: string }).owner_user_id).toBe("user-novo");
   });
 });
 
-describe("o dono", () => {
-  it("e-mail novo: cria a conta, sem varrer a lista", async () => {
-    const r = await provisionExternalTenant(ENTRADA);
+describe("the owner", () => {
+  it("new email: creates an account without scanning the directory", async () => {
+    const r = await provisionExternalTenant(INPUT);
     expect(r.ownerId).toBe("user-novo");
     expect(h.createUser).toHaveBeenCalledWith(expect.objectContaining({ email: "dona@clinica.test" }));
     expect(h.listUsers).not.toHaveBeenCalled();
   });
 
-  it("e-mail de PESSOA REAL que já tem conta é RECUSADO, e nada é criado (decisão do dono, 19/09)", async () => {
-    // Reaproveitar fazia de uma pessoa que já usa a instalação admin de uma
-    // empresa nova, sem aceite, com o nome escolhido por um sistema de fora.
-    h.createUser.mockResolvedValue(EMAIL_JA_EXISTE);
-    // A conta existe no diretório e é de gente: nenhum marcador de
-    // provisionamento em `app_metadata`.
+  it("an existing REAL PERSON email is REJECTED and nothing created (owner decision, 19/09)", async () => {
+
+
+    h.createUser.mockResolvedValue(EMAIL_ALREADY_EXISTS);
+
+
     h.listUsers.mockResolvedValue({
       data: { users: [{ id: "pessoa-1", email: "dona@clinica.test", app_metadata: {} }] },
       error: null,
     });
 
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toBeInstanceOf(EmailJaTemContaError);
+    await expect(provisionExternalTenant(INPUT)).rejects.toBeInstanceOf(EmailAlreadyHasAccountError);
     expect(h.inseridas).toEqual([]);
   });
 
-  it("a forma antiga do GoTrue (422 'already registered') também é recusa", async () => {
+  it("the old GoTrue form (422 already registered) also refuses", async () => {
     h.createUser.mockResolvedValue({
       data: { user: null },
       error: { status: 422, message: "A user with this email address has already been registered" },
     });
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toBeInstanceOf(EmailJaTemContaError);
+    await expect(provisionExternalTenant(INPUT)).rejects.toBeInstanceOf(EmailAlreadyHasAccountError);
     expect(h.inseridas).toEqual([]);
   });
 
-  it("erro que não é 'e-mail já existe' não vira recusa: falha", async () => {
+  it("errors other than existing email are failures, not refusals", async () => {
     h.createUser.mockResolvedValue({
       data: { user: null },
       error: { code: "unexpected_failure", status: 500, message: "boom" },
     });
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toThrow(/creating the owner failed/);
+    await expect(provisionExternalTenant(INPUT)).rejects.toThrow(/creating the owner failed/);
     expect(h.listUsers).not.toHaveBeenCalled();
   });
 
-  it("a conta criada leva o marcador em app_metadata, que é a prova do retry", async () => {
-    await provisionExternalTenant(ENTRADA);
+  it("the created account includes an app_metadata marker proving retry identity", async () => {
+    await provisionExternalTenant(INPUT);
     expect(h.createUser).toHaveBeenCalledWith(
-      expect.objectContaining({ app_metadata: { provisioning: MARCADOR } }),
+      expect.objectContaining({ app_metadata: { provisioning: MARKER } }),
     );
   });
 });
 
-describe("a repetição depois de uma falha transitória PROVISIONA", () => {
-  it("timeout do pooler no INSERT da organização → retry provisiona a mesma conta", async () => {
-    // --- 1ª chamada: a conta nasce, a organização morre no pooler.
+describe("retry after a transient failure PROVISIONS", () => {
+  it("pooler timeout on organization INSERT: retry provisions the same account", async () => {
+
     h.erroDoInsertDaOrg = { code: "57014", message: "canceling statement due to statement timeout" };
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toThrow(/org insert failed/);
-    const contaCriada = h.createUser.mock.calls[0]![0] as { app_metadata: unknown };
-    expect(contaCriada.app_metadata).toEqual({ provisioning: MARCADOR });
+    await expect(provisionExternalTenant(INPUT)).rejects.toThrow(/org insert failed/);
+    const createdAccount = h.createUser.mock.calls[0]![0] as { app_metadata: unknown };
+    expect(createdAccount.app_metadata).toEqual({ provisioning: MARKER });
 
     h.erroDoInsertDaOrg = null;
     h.inseridas = [];
-    h.createUser.mockResolvedValue(EMAIL_JA_EXISTE);
+    h.createUser.mockResolvedValue(EMAIL_ALREADY_EXISTS);
     h.listUsers.mockResolvedValue({
       data: {
         users: [
@@ -249,7 +249,7 @@ describe("a repetição depois de uma falha transitória PROVISIONA", () => {
           {
             id: "user-orfao",
             email: "dona@clinica.test",
-            app_metadata: { provisioning: MARCADOR },
+            app_metadata: { provisioning: MARKER },
           },
         ],
       },
@@ -257,7 +257,7 @@ describe("a repetição depois de uma falha transitória PROVISIONA", () => {
     });
     h.vinculoDaConta = null;
 
-    const r = await provisionExternalTenant(ENTRADA);
+    const r = await provisionExternalTenant(INPUT);
 
     expect(r).toEqual({ organizationId: "org-nova", ownerId: "user-orfao", replay: false });
     expect(h.inseridas.find((l) => l.tabela === "organizations")?.created_by).toBe("user-orfao");
@@ -267,8 +267,8 @@ describe("a repetição depois de uma falha transitória PROVISIONA", () => {
     });
   });
 
-  it("marcador de OUTRO provisionamento não é órfã desta: recusa", async () => {
-    h.createUser.mockResolvedValue(EMAIL_JA_EXISTE);
+  it("ANOTHER provisioning marker is not this provisioning orphan: refuses", async () => {
+    h.createUser.mockResolvedValue(EMAIL_ALREADY_EXISTS);
     h.listUsers.mockResolvedValue({
       data: {
         users: [
@@ -281,68 +281,68 @@ describe("a repetição depois de uma falha transitória PROVISIONA", () => {
       },
       error: null,
     });
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toBeInstanceOf(EmailJaTemContaError);
+    await expect(provisionExternalTenant(INPUT)).rejects.toBeInstanceOf(EmailAlreadyHasAccountError);
     expect(h.inseridas).toEqual([]);
   });
 
-  it("conta com marcador MAS com vínculo vivo não é órfã: recusa", async () => {
-    h.createUser.mockResolvedValue(EMAIL_JA_EXISTE);
+  it("an account with a marker AND live membership is not orphaned: refuses", async () => {
+    h.createUser.mockResolvedValue(EMAIL_ALREADY_EXISTS);
     h.listUsers.mockResolvedValue({
-      data: { users: [{ id: "user-com-org", email: "dona@clinica.test", app_metadata: { provisioning: MARCADOR } }] },
+      data: { users: [{ id: "user-com-org", email: "dona@clinica.test", app_metadata: { provisioning: MARKER } }] },
       error: null,
     });
     h.vinculoDaConta = { organization_id: "org-de-alguem" };
 
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toBeInstanceOf(EmailJaTemContaError);
+    await expect(provisionExternalTenant(INPUT)).rejects.toBeInstanceOf(EmailAlreadyHasAccountError);
     expect(h.inseridas).toEqual([]);
   });
 
-  it("erro na varredura do diretório NÃO vira recusa terminal de 409", async () => {
-    h.createUser.mockResolvedValue(EMAIL_JA_EXISTE);
+  it("directory-scan errors do NOT become terminal 409 refusals", async () => {
+    h.createUser.mockResolvedValue(EMAIL_ALREADY_EXISTS);
     h.listUsers.mockResolvedValue({ data: { users: [] }, error: { message: "GoTrue 504" } });
 
-    const erro = await provisionExternalTenant(ENTRADA).catch((e: unknown) => e);
-    expect(erro).not.toBeInstanceOf(EmailJaTemContaError);
-    expect(erro).toMatchObject({ message: expect.stringMatching(/looking up the owner's account failed/) });
+    const error = await provisionExternalTenant(INPUT).catch((e: unknown) => e);
+    expect(error).not.toBeInstanceOf(EmailAlreadyHasAccountError);
+    expect(error).toMatchObject({ message: expect.stringMatching(/looking up the owner's account failed/) });
   });
 
-  it("erro na busca do vínculo NÃO vira recusa terminal de 409", async () => {
-    h.createUser.mockResolvedValue(EMAIL_JA_EXISTE);
+  it("membership-lookup errors do NOT become terminal 409 refusals", async () => {
+    h.createUser.mockResolvedValue(EMAIL_ALREADY_EXISTS);
     h.listUsers.mockResolvedValue({
-      data: { users: [{ id: "user-orfao", email: "dona@clinica.test", app_metadata: { provisioning: MARCADOR } }] },
+      data: { users: [{ id: "user-orfao", email: "dona@clinica.test", app_metadata: { provisioning: MARKER } }] },
       error: null,
     });
     h.erroDoVinculo = { message: "PostgREST fora" };
 
-    const erro = await provisionExternalTenant(ENTRADA).catch((e: unknown) => e);
-    expect(erro).not.toBeInstanceOf(EmailJaTemContaError);
-    expect(erro).toMatchObject({ message: expect.stringMatching(/looking up the owner's membership failed/) });
+    const error = await provisionExternalTenant(INPUT).catch((e: unknown) => e);
+    expect(error).not.toBeInstanceOf(EmailAlreadyHasAccountError);
+    expect(error).toMatchObject({ message: expect.stringMatching(/looking up the owner's membership failed/) });
   });
 });
 
-describe("o replay so conclui sobre estado COMPLETO", () => {
-  const ORG_ENCONTRADA = {
+describe("replay concludes only with COMPLETE state", () => {
+  const FOUND_ORG = {
     id: "org-1",
     created_by: "user-1",
-    settings: { provisioning: MARCADOR },
+    settings: { provisioning: MARKER },
   };
 
-  it("vinculo que falhou na 1a tentativa: a repeticao COMPLETA e a org fica com admin", async () => {
-    // --- 1a chamada: a conta e a organizacao nascem, o vinculo morre.
-    h.erroDoInsertDoVinculo = { code: "57014", message: "canceling statement due to statement timeout" };
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toThrow(/membership insert failed/);
+  it("membership failed on first attempt: retry COMPLETES and org receives its admin", async () => {
 
-    // --- 2a chamada (repeticao): a organizacao esta la, o vinculo nao.
+    h.erroDoInsertDoVinculo = { code: "57014", message: "canceling statement due to statement timeout" };
+    await expect(provisionExternalTenant(INPUT)).rejects.toThrow(/membership insert failed/);
+
+
     h.erroDoInsertDoVinculo = null;
     h.inseridas = [];
     h.auditadas = [];
-    h.org = ORG_ENCONTRADA;
+    h.org = FOUND_ORG;
     h.vinculoDoDonoNaOrg = null;
 
-    const r = await provisionExternalTenant(ENTRADA);
+    const r = await provisionExternalTenant(INPUT);
 
     expect(r).toEqual({ organizationId: "org-1", ownerId: "user-1", replay: true });
-    // O que faltava foi GRAVADO -- e como admin.
+
     expect(h.inseridas).toContainEqual(
       expect.objectContaining({
         tabela: "user_organizations",
@@ -351,53 +351,53 @@ describe("o replay so conclui sobre estado COMPLETO", () => {
         role: "admin",
       }),
     );
-    // E o conserto deixou rastro.
-    const linha = h.auditadas.find((a) => a.action === "tenant.provisioning_completed");
-    expect(linha?.actorUserId).toBeNull();
-    expect((linha?.metadata as { owner_user_id: string }).owner_user_id).toBe("user-1");
+
+    const row = h.auditadas.find((a) => a.action === "tenant.provisioning_completed");
+    expect(row?.actorUserId).toBeNull();
+    expect((row?.metadata as { owner_user_id: string }).owner_user_id).toBe("user-1");
   });
 
-  // ⚠️ CONTROLE do conserto acima: sem ele, "completa o que falta" pode ter
-  // virado "sempre reinsere", que e outro defeito -- escrita a cada replay.
-  it("replay INTEGRO devolve replay sem refazer nada", async () => {
-    h.org = ORG_ENCONTRADA;
+
+
+  it("COMPLETE replay returns replay without redoing anything", async () => {
+    h.org = FOUND_ORG;
     h.vinculoDoDonoNaOrg = { organization_id: "org-1", role: "admin" };
 
-    const r = await provisionExternalTenant(ENTRADA);
+    const r = await provisionExternalTenant(INPUT);
 
     expect(r).toEqual({ organizationId: "org-1", ownerId: "user-1", replay: true });
     expect(h.inseridas).toEqual([]);
     expect(h.auditadas).toEqual([]);
   });
 
-  it("vinculo REVOGADO por uma pessoa nao e ressuscitado pelo sistema de fora", async () => {
-    h.org = ORG_ENCONTRADA;
+  it("a person-revoked membership is not resurrected by an external system", async () => {
+    h.org = FOUND_ORG;
     h.vinculoDoDonoNaOrg = null;
     h.erroDoInsertDoVinculo = { code: "23505", message: "duplicate key value" };
 
-    const r = await provisionExternalTenant(ENTRADA);
+    const r = await provisionExternalTenant(INPUT);
 
     expect(r.replay).toBe(true);
-    // Nada mudou -> nada a auditar.
+
     expect(h.auditadas).toEqual([]);
   });
 
-  it("falha ao completar o vinculo NAO vira replay bem-sucedido", async () => {
-    h.org = ORG_ENCONTRADA;
+  it("membership-completion failure does NOT become successful replay", async () => {
+    h.org = FOUND_ORG;
     h.vinculoDoDonoNaOrg = null;
     h.erroDoInsertDoVinculo = { code: "57014", message: "timeout do pooler" };
 
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toThrow(
+    await expect(provisionExternalTenant(INPUT)).rejects.toThrow(
       /completing the owner's membership failed/,
     );
     expect(h.auditadas).toEqual([]);
   });
 
-  it("erro ao LER o vinculo nao vira 'esta completo' nem 'falta vinculo'", async () => {
-    h.org = ORG_ENCONTRADA;
+  it("membership-read errors mean neither complete nor missing membership", async () => {
+    h.org = FOUND_ORG;
     h.erroDoVinculo = { message: "PostgREST fora" };
 
-    await expect(provisionExternalTenant(ENTRADA)).rejects.toThrow(
+    await expect(provisionExternalTenant(INPUT)).rejects.toThrow(
       /looking up the owner's membership failed/,
     );
     expect(h.inseridas).toEqual([]);

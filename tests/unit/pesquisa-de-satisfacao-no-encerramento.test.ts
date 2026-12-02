@@ -21,8 +21,8 @@ import { bancoFake } from "./_duplo-de-banco-692";
 import { GET as metricsDaSatisfacao } from "@/app/api/v1/metrics/satisfacao/route";
 
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));
-// A janela de envio do número (`channel_knobs`) é DUBLÊ: a régua real lê o
-// relógio e o fuso, e um teste que depende da hora real reprova de madrugada.
+
+
 vi.mock("@/lib/automation/janela-do-canal", () => ({ adiarAteAJanelaAbrir: vi.fn() }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -31,10 +31,10 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONVERSA = "44444444-4444-4444-8444-444444444444";
-const CONTATO = "55555555-5555-4555-8555-555555555555";
+const CONVERSATION = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "55555555-5555-4555-8555-555555555555";
 
-const LIGADA = { satisfacao: { ligado: true } };
+const ENABLED = { satisfacao: { ligado: true } };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -42,222 +42,222 @@ beforeEach(() => {
   vi.mocked(adiarAteAJanelaAbrir).mockResolvedValue(null);
 });
 
-describe("#4023 — a pergunta sai UMA vez, e só com a opção ligada", () => {
-  it("desligada de fábrica: não envia pergunta e não cria pedido", async () => {
-    const banco = bancoFake({ settings: {} });
+describe("#4023 — the question comes out ONCE, and only with the option turned on", () => {
+  it("factory switched off: does not send a question and does not create an order", async () => {
+    const database = bancoFake({ settings: {} });
 
-    const desfecho = await pedirSatisfacaoAoEncerrar(banco.client, {
+    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
-      contactId: CONTATO,
+      conversationId: CONVERSATION,
+      contactId: CONTACT,
     });
 
-    expect(desfecho).toEqual({ pedida: false, motivo: "desligada" });
+    expect(outcome).toEqual({ pedida: false, motivo: "desligada" });
     expect(sendMessageHandler).not.toHaveBeenCalled();
-    expect(banco.estado.pedidos).toHaveLength(0);
+    expect(database.estado.pedidos).toHaveLength(0);
   });
 
-  it("ligada: envia a pergunta uma vez e guarda o pedido aguardando", async () => {
-    const banco = bancoFake({ settings: LIGADA });
+  it("on: sends the question once and stores the request waiting", async () => {
+    const database = bancoFake({ settings: ENABLED });
 
-    const desfecho = await pedirSatisfacaoAoEncerrar(banco.client, {
+    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
-      contactId: CONTATO,
+      conversationId: CONVERSATION,
+      contactId: CONTACT,
     });
 
-    expect(desfecho.pedida).toBe(true);
+    expect(outcome.pedida).toBe(true);
     expect(sendMessageHandler).toHaveBeenCalledTimes(1);
-    const chamada = vi.mocked(sendMessageHandler).mock.calls[0];
-    const ctx = chamada?.[1];
-    const entrada = chamada?.[2];
+    const call = vi.mocked(sendMessageHandler).mock.calls[0];
+    const ctx = call?.[1];
+    const entry = call?.[2];
     expect(ctx?.organization_id).toBe(ORG);
-    expect((entrada as { conversation_id: string }).conversation_id).toBe(CONVERSA);
-    expect((entrada as { metadata?: Record<string, unknown> }).metadata?.pesquisa_de_satisfacao).toBe(true);
-    expect(banco.estado.pedidos).toHaveLength(1);
-    expect(banco.estado.pedidos[0]?.status).toBe("aguardando");
+    expect((entry as { conversation_id: string }).conversation_id).toBe(CONVERSATION);
+    expect((entry as { metadata?: Record<string, unknown> }).metadata?.pesquisa_de_satisfacao).toBe(true);
+    expect(database.estado.pedidos).toHaveLength(1);
+    expect(database.estado.pedidos[0]?.status).toBe("aguardando");
   });
 
-  it("fechar a MESMA conversa de novo não manda a segunda pergunta", async () => {
-    const banco = bancoFake({
-      settings: LIGADA,
+  it("closing the SAME conversation again does not send the second question", async () => {
+    const database = bancoFake({
+      settings: ENABLED,
       pedidos: [
         {
           id: "pedido-1",
           organization_id: ORG,
-          conversation_id: CONVERSA,
-          contact_id: CONTATO,
+          conversation_id: CONVERSATION,
+          contact_id: CONTACT,
           status: "aguardando",
           expira_em: new Date(Date.now() + 3_600_000).toISOString(),
         },
       ],
     });
 
-    const desfecho = await pedirSatisfacaoAoEncerrar(banco.client, {
+    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
-      contactId: CONTATO,
+      conversationId: CONVERSATION,
+      contactId: CONTACT,
     });
 
-    expect(desfecho).toEqual({ pedida: false, motivo: "ja_pedida" });
+    expect(outcome).toEqual({ pedida: false, motivo: "ja_pedida" });
     expect(sendMessageHandler).not.toHaveBeenCalled();
   });
 
-  it("canal que não entregou fecha o pedido como sem nota (não vira nota zero)", async () => {
+  it("channel that did not deliver closes the order as unrated (does not become a zero rating)", async () => {
     vi.mocked(sendMessageHandler).mockResolvedValue({ id: "msg-2", status: "failed" } as never);
-    const banco = bancoFake({ settings: LIGADA });
+    const database = bancoFake({ settings: ENABLED });
 
-    const desfecho = await pedirSatisfacaoAoEncerrar(banco.client, {
+    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
-      contactId: CONTATO,
+      conversationId: CONVERSATION,
+      contactId: CONTACT,
     });
 
-    expect(desfecho).toEqual({ pedida: false, motivo: "falha_ao_enviar" });
-    expect(banco.estado.pedidos[0]?.status).toBe("sem_nota");
+    expect(outcome).toEqual({ pedida: false, motivo: "falha_ao_enviar" });
+    expect(database.estado.pedidos[0]?.status).toBe("sem_nota");
   });
 
-  it("organização parada: não pergunta, não retenta, e o encerramento fica de pé", async () => {
+  it("organization at a standstill: doesn't ask, doesn't hold back, and the closure remains in place", async () => {
     vi.mocked(sendMessageHandler).mockRejectedValue(new OrgNaoOperanteError(ORG, "suspended"));
-    const banco = bancoFake({ settings: LIGADA });
+    const database = bancoFake({ settings: ENABLED });
 
-    const desfecho = await pedirSatisfacaoAoEncerrar(banco.client, {
+    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
-      contactId: CONTATO,
+      conversationId: CONVERSATION,
+      contactId: CONTACT,
     });
 
-    expect(desfecho).toEqual({ pedida: false, motivo: "org_parada" });
-    // Fechado, não aberto: um pedido sem pergunta não pode esperar número.
-    expect(banco.estado.pedidos[0]?.status).toBe("sem_nota");
+    expect(outcome).toEqual({ pedida: false, motivo: "org_parada" });
+
+    expect(database.estado.pedidos[0]?.status).toBe("sem_nota");
     expect(sendMessageHandler).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("#4023 — a pergunta passa pelos portões de qualquer envio ao cliente", () => {
-  it("contato bloqueado (STOP) não recebe a pergunta e nenhum pedido nasce", async () => {
-    const banco = bancoFake({ settings: LIGADA, contato: { is_blocked: true, is_personal: false } });
+describe("#4023 — the question passes through the gates of any customer submission", () => {
+  it("blocked contact (STOP) does not receive the question and no order is created", async () => {
+    const database = bancoFake({ settings: ENABLED, contato: { is_blocked: true, is_personal: false } });
 
-    const desfecho = await pedirSatisfacaoAoEncerrar(banco.client, {
+    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
-      contactId: CONTATO,
+      conversationId: CONVERSATION,
+      contactId: CONTACT,
     });
 
-    expect(desfecho).toEqual({ pedida: false, motivo: "contato_bloqueado" });
+    expect(outcome).toEqual({ pedida: false, motivo: "contato_bloqueado" });
     expect(sendMessageHandler).not.toHaveBeenCalled();
-    expect(banco.estado.pedidos).toHaveLength(0);
+    expect(database.estado.pedidos).toHaveLength(0);
   });
 
-  it("contato pessoal não recebe a pergunta e nenhum pedido nasce", async () => {
-    const banco = bancoFake({ settings: LIGADA, contato: { is_blocked: false, is_personal: true } });
+  it("personal contact does not receive the question and no order is born", async () => {
+    const database = bancoFake({ settings: ENABLED, contato: { is_blocked: false, is_personal: true } });
 
-    const desfecho = await pedirSatisfacaoAoEncerrar(banco.client, {
+    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
-      contactId: CONTATO,
+      conversationId: CONVERSATION,
+      contactId: CONTACT,
     });
 
-    expect(desfecho).toEqual({ pedida: false, motivo: "contato_pessoal" });
+    expect(outcome).toEqual({ pedida: false, motivo: "contato_pessoal" });
     expect(sendMessageHandler).not.toHaveBeenCalled();
-    expect(banco.estado.pedidos).toHaveLength(0);
+    expect(database.estado.pedidos).toHaveLength(0);
   });
 
-  it("fora da janela de envio do número a pergunta não sai (e não é adiada)", async () => {
+  it("outside the number submission window, the question does not appear (and is not postponed)", async () => {
     vi.mocked(adiarAteAJanelaAbrir).mockResolvedValue("2026-11-13T10:00:00.000Z");
-    const banco = bancoFake({ settings: LIGADA });
-    const agora = new Date("2026-11-13T02:30:00.000Z");
+    const database = bancoFake({ settings: ENABLED });
+    const now = new Date("2026-11-13T02:30:00.000Z");
 
-    const desfecho = await pedirSatisfacaoAoEncerrar(banco.client, {
+    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
-      contactId: CONTATO,
+      conversationId: CONVERSATION,
+      contactId: CONTACT,
       channelSessionId: "sessao-1",
-      agora,
+      agora: now,
     });
 
-    expect(desfecho).toEqual({ pedida: false, motivo: "fora_da_janela" });
-    expect(adiarAteAJanelaAbrir).toHaveBeenCalledWith(banco.client, ORG, "sessao-1", agora);
+    expect(outcome).toEqual({ pedida: false, motivo: "fora_da_janela" });
+    expect(adiarAteAJanelaAbrir).toHaveBeenCalledWith(database.client, ORG, "sessao-1", now);
     expect(sendMessageHandler).not.toHaveBeenCalled();
-    expect(banco.estado.pedidos).toHaveLength(0);
+    expect(database.estado.pedidos).toHaveLength(0);
   });
 
-  it("dentro da janela a pergunta sai", async () => {
-    const banco = bancoFake({ settings: LIGADA });
+  it("inside the window the question comes out", async () => {
+    const database = bancoFake({ settings: ENABLED });
 
-    const desfecho = await pedirSatisfacaoAoEncerrar(banco.client, {
+    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
-      contactId: CONTATO,
+      conversationId: CONVERSATION,
+      contactId: CONTACT,
       channelSessionId: "sessao-1",
     });
 
-    expect(desfecho.pedida).toBe(true);
+    expect(outcome.pedida).toBe(true);
     expect(adiarAteAJanelaAbrir).toHaveBeenCalledTimes(1);
     expect(sendMessageHandler).toHaveBeenCalledTimes(1);
   });
 
-  it("o envio recusado (ex.: janela de 24h do canal oficial) fecha o pedido como sem nota", async () => {
+  it("the rejected shipment (e.g.: 24-hour window on the official channel) closes the order as unmarked", async () => {
     vi.mocked(sendMessageHandler).mockRejectedValue(
       new ApiError(422, "janela_fechada", undefined, "req-1", "Janela de 24 horas fechada"),
     );
-    const banco = bancoFake({ settings: LIGADA });
+    const database = bancoFake({ settings: ENABLED });
 
-    const desfecho = await pedirSatisfacaoAoEncerrar(banco.client, {
+    const outcome = await pedirSatisfacaoAoEncerrar(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
-      contactId: CONTATO,
+      conversationId: CONVERSATION,
+      contactId: CONTACT,
     });
 
-    expect(desfecho).toEqual({ pedida: false, motivo: "erro" });
-    expect(banco.estado.pedidos[0]?.status).toBe("sem_nota");
+    expect(outcome).toEqual({ pedida: false, motivo: "erro" });
+    expect(database.estado.pedidos[0]?.status).toBe("sem_nota");
   });
 });
 
-describe("#4023 — número solto não engole o atendimento", () => {
-  const PERGUNTADO_EM = "2026-11-12T15:00:00.000Z";
-  const pedidoAberto = () => ({
+describe("#4023 — loose number does not swallow service", () => {
+  const ASKED_IN = "2026-11-12T15:00:00.000Z";
+  const orderOpen = () => ({
     id: "pedido-1",
     organization_id: ORG,
-    conversation_id: CONVERSA,
-    contact_id: CONTATO,
+    conversation_id: CONVERSATION,
+    contact_id: CONTACT,
     status: "aguardando" as const,
-    perguntado_em: PERGUNTADO_EM,
+    perguntado_em: ASKED_IN,
     expira_em: "2026-11-13T15:00:00.000Z",
   });
-  const aPergunta = {
+  const question = {
     id: "msg-pergunta",
     organization_id: ORG,
-    conversation_id: CONVERSA,
+    conversation_id: CONVERSATION,
     direction: "outbound" as const,
     sent_at: "2026-11-12T15:00:01.000Z",
     metadata: { pesquisa_de_satisfacao: true, pedido_id: "pedido-1" },
   };
 
-  it("o '2' logo depois da pergunta é a NOTA", async () => {
-    const banco = bancoFake({ pedidos: [pedidoAberto()], mensagens: [aPergunta] });
+  it("the '2' right after the question is the NOTE", async () => {
+    const database = bancoFake({ pedidos: [orderOpen()], mensagens: [question] });
 
-    const desfecho = await capturarRespostaDeSatisfacao(banco.client, {
+    const outcome = await capturarRespostaDeSatisfacao(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       texto: "2",
       messageId: "msg-do-cliente",
       enviadaEm: new Date("2026-11-12T15:05:00.000Z"),
     });
 
-    expect(desfecho).toEqual({ capturada: true, nota: 2, pedidoId: "pedido-1" });
-    expect(banco.estado.pedidos[0]?.status).toBe("respondida");
+    expect(outcome).toEqual({ capturada: true, nota: 2, pedidoId: "pedido-1" });
+    expect(database.estado.pedidos[0]?.status).toBe("respondida");
   });
 
-  it("o '2' depois que a equipe voltou a falar é CONVERSA: não vira nota e o pedido fecha", async () => {
-    const banco = bancoFake({
-      pedidos: [pedidoAberto()],
+  it("the '2' after the team spoke again is CONVERSATION: it does not become a note and the order closes", async () => {
+    const database = bancoFake({
+      pedidos: [orderOpen()],
       mensagens: [
-        aPergunta,
+        question,
         {
           id: "msg-menu",
           organization_id: ORG,
-          conversation_id: CONVERSA,
+          conversation_id: CONVERSATION,
           direction: "outbound",
           sent_at: "2026-11-12T15:10:00.000Z",
           metadata: {},
@@ -265,47 +265,47 @@ describe("#4023 — número solto não engole o atendimento", () => {
       ],
     });
 
-    const desfecho = await capturarRespostaDeSatisfacao(banco.client, {
+    const outcome = await capturarRespostaDeSatisfacao(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       texto: "2",
       messageId: "msg-do-cliente",
       enviadaEm: new Date("2026-11-12T15:11:00.000Z"),
     });
 
-    expect(desfecho).toEqual({ capturada: false, motivo: "conversa_seguiu" });
-    expect(banco.estado.pedidos[0]?.status).toBe("sem_nota");
-    expect(banco.estado.pedidos[0]?.nota ?? null).toBeNull();
+    expect(outcome).toEqual({ capturada: false, motivo: "conversa_seguiu" });
+    expect(database.estado.pedidos[0]?.status).toBe("sem_nota");
+    expect(database.estado.pedidos[0]?.nota ?? null).toBeNull();
 
-    // E o número SEGUINTE também é conversa: não há mais pedido esperando.
-    const depois = await capturarRespostaDeSatisfacao(banco.client, {
+
+    const after = await capturarRespostaDeSatisfacao(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       texto: "5",
       messageId: "msg-do-cliente-2",
       enviadaEm: new Date("2026-11-12T15:12:00.000Z"),
     });
-    expect(depois).toEqual({ capturada: false, motivo: "sem_pedido" });
+    expect(after).toEqual({ capturada: false, motivo: "sem_pedido" });
   });
 
-  it("o número depois da janela não vira nota (tempo limitado)", async () => {
-    const banco = bancoFake({ pedidos: [pedidoAberto()], mensagens: [aPergunta] });
+  it("the number after the window does not become a note (limited time)", async () => {
+    const database = bancoFake({ pedidos: [orderOpen()], mensagens: [question] });
 
-    const desfecho = await capturarRespostaDeSatisfacao(banco.client, {
+    const outcome = await capturarRespostaDeSatisfacao(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       texto: "4",
       messageId: "msg-do-cliente",
       enviadaEm: new Date("2026-11-14T09:00:00.000Z"),
     });
 
-    expect(desfecho).toEqual({ capturada: false, motivo: "vencida" });
-    expect(banco.estado.pedidos[0]?.status).toBe("sem_nota");
+    expect(outcome).toEqual({ capturada: false, motivo: "vencida" });
+    expect(database.estado.pedidos[0]?.status).toBe("sem_nota");
   });
 });
 
-describe("#4023 — a resposta vira nota do pedido", () => {
-  it("lê o dígito sozinho e recusa o que não é nota", () => {
+describe("#4023 — the response becomes an order note", () => {
+  it("reads the digit alone and rejects what is not a note", () => {
     expect(lerNotaDaResposta("5")).toBe(5);
     expect(lerNotaDaResposta(" 4. ")).toBe(4);
     expect(lerNotaDaResposta("nota: 3")).toBe(3);
@@ -316,43 +316,43 @@ describe("#4023 — a resposta vira nota do pedido", () => {
     expect(lerNotaDaResposta(null)).toBeNull();
   });
 
-  it("grava a nota no pedido aguardando da conversa", async () => {
-    const banco = bancoFake({
-      settings: LIGADA,
+  it("save the note in the order waiting for the conversation", async () => {
+    const database = bancoFake({
+      settings: ENABLED,
       pedidos: [
         {
           id: "pedido-1",
           organization_id: ORG,
-          conversation_id: CONVERSA,
-          contact_id: CONTATO,
+          conversation_id: CONVERSATION,
+          contact_id: CONTACT,
           status: "aguardando",
           expira_em: new Date(Date.now() + 3_600_000).toISOString(),
         },
       ],
     });
 
-    const desfecho = await capturarRespostaDeSatisfacao(banco.client, {
+    const outcome = await capturarRespostaDeSatisfacao(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       texto: "4",
       messageId: "msg-resposta",
     });
 
-    expect(desfecho).toEqual({ capturada: true, nota: 4, pedidoId: "pedido-1" });
-    expect(banco.estado.pedidos[0]?.status).toBe("respondida");
-    expect(banco.estado.pedidos[0]?.nota).toBe(4);
-    expect(banco.estado.pedidos[0]?.mensagem_da_resposta_id).toBe("msg-resposta");
+    expect(outcome).toEqual({ capturada: true, nota: 4, pedidoId: "pedido-1" });
+    expect(database.estado.pedidos[0]?.status).toBe("respondida");
+    expect(database.estado.pedidos[0]?.nota).toBe(4);
+    expect(database.estado.pedidos[0]?.mensagem_da_resposta_id).toBe("msg-resposta");
   });
 
-  it("uma SEGUNDA resposta não sobrescreve a primeira", async () => {
-    const banco = bancoFake({
-      settings: LIGADA,
+  it("a SECOND answer does not overwrite the first", async () => {
+    const database = bancoFake({
+      settings: ENABLED,
       pedidos: [
         {
           id: "pedido-1",
           organization_id: ORG,
-          conversation_id: CONVERSA,
-          contact_id: CONTATO,
+          conversation_id: CONVERSATION,
+          contact_id: CONTACT,
           status: "respondida",
           nota: 5,
           respondido_em: new Date().toISOString(),
@@ -361,52 +361,52 @@ describe("#4023 — a resposta vira nota do pedido", () => {
       ],
     });
 
-    const desfecho = await capturarRespostaDeSatisfacao(banco.client, {
+    const outcome = await capturarRespostaDeSatisfacao(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       texto: "1",
     });
 
-    expect(desfecho).toEqual({ capturada: false, motivo: "sem_pedido" });
-    expect(banco.estado.pedidos[0]?.nota).toBe(5);
+    expect(outcome).toEqual({ capturada: false, motivo: "sem_pedido" });
+    expect(database.estado.pedidos[0]?.nota).toBe(5);
   });
 
-  it("mensagem que não é 1-5 não é capturada (segue o caminho normal)", async () => {
-    const banco = bancoFake({
-      settings: LIGADA,
+  it("message that is not 1-5 is not captured (follows the normal path)", async () => {
+    const database = bancoFake({
+      settings: ENABLED,
       pedidos: [
         {
           id: "pedido-1",
           organization_id: ORG,
-          conversation_id: CONVERSA,
-          contact_id: CONTATO,
+          conversation_id: CONVERSATION,
+          contact_id: CONTACT,
           status: "aguardando",
           expira_em: new Date(Date.now() + 3_600_000).toISOString(),
         },
       ],
     });
 
-    const desfecho = await capturarRespostaDeSatisfacao(banco.client, {
+    const outcome = await capturarRespostaDeSatisfacao(database.client, {
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       texto: "vcs demoraram bastante",
     });
 
-    expect(desfecho).toEqual({ capturada: false, motivo: "nao_e_nota" });
-    expect(banco.estado.pedidos[0]?.status).toBe("aguardando");
+    expect(outcome).toEqual({ capturada: false, motivo: "nao_e_nota" });
+    expect(database.estado.pedidos[0]?.status).toBe("aguardando");
   });
 });
 
-describe("#4023 — média e contagem, e a recusa para quem não gerencia", () => {
-  it("pedido vencido vira sem_nota e fica FORA da média", async () => {
-    const banco = bancoFake({
-      settings: LIGADA,
+describe("#4023 — averaging and counting, and refusal for those who do not manage", () => {
+  it("expired order becomes unrated and is OUTSIDE the average", async () => {
+    const database = bancoFake({
+      settings: ENABLED,
       pedidos: [
         {
           id: "pedido-1",
           organization_id: ORG,
           conversation_id: "c-1",
-          contact_id: CONTATO,
+          contact_id: CONTACT,
           status: "respondida",
           nota: 4,
           respondido_em: new Date().toISOString(),
@@ -416,49 +416,49 @@ describe("#4023 — média e contagem, e a recusa para quem não gerencia", () =
           id: "pedido-2",
           organization_id: ORG,
           conversation_id: "c-2",
-          contact_id: CONTATO,
+          contact_id: CONTACT,
           status: "aguardando",
           expira_em: new Date(Date.now() - 60_000).toISOString(),
         },
       ],
     });
 
-    expect(await fecharPedidosVencidos(banco.client, ORG)).toBe(1);
-    const resumo = await resumoDaSatisfacao(banco.client, { organizationId: ORG });
+    expect(await fecharPedidosVencidos(database.client, ORG)).toBe(1);
+    const summary = await resumoDaSatisfacao(database.client, { organizationId: ORG });
 
-    expect(resumo.respostas).toBe(1);
-    expect(resumo.media).toBe(4);
-    expect(resumo.sem_nota).toBe(1);
-    expect(resumo.pedidos).toBe(2);
+    expect(summary.respostas).toBe(1);
+    expect(summary.media).toBe(4);
+    expect(summary.sem_nota).toBe(1);
+    expect(summary.pedidos).toBe(2);
   });
 
-  it("sem nenhuma nota a média é null, não 0", async () => {
-    const banco = bancoFake({
+  it("without any grade the average is null, not 0", async () => {
+    const database = bancoFake({
       pedidos: [
         {
           id: "pedido-1",
           organization_id: ORG,
-          conversation_id: CONVERSA,
-          contact_id: CONTATO,
+          conversation_id: CONVERSATION,
+          contact_id: CONTACT,
           status: "sem_nota",
           expira_em: new Date(Date.now() - 60_000).toISOString(),
         },
       ],
     });
 
-    const resumo = await resumoDaSatisfacao(banco.client, { organizationId: ORG });
-    expect(resumo.media).toBeNull();
-    expect(resumo.respostas).toBe(0);
+    const summary = await resumoDaSatisfacao(database.client, { organizationId: ORG });
+    expect(summary.media).toBeNull();
+    expect(summary.respostas).toBe(0);
   });
 
-  it("a rota de métricas responde para manager", async () => {
-    const banco = bancoFake({
+  it("the metrics route responds to manager", async () => {
+    const database = bancoFake({
       pedidos: [
         {
           id: "pedido-1",
           organization_id: ORG,
-          conversation_id: CONVERSA,
-          contact_id: CONTATO,
+          conversation_id: CONVERSATION,
+          contact_id: CONTACT,
           status: "respondida",
           nota: 5,
           respondido_em: new Date().toISOString(),
@@ -471,29 +471,29 @@ describe("#4023 — média e contagem, e a recusa para quem não gerencia", () =
       user: { id: "u-1", idioma: "en" },
       org: { orgId: ORG, role: "manager" },
     } as Awaited<ReturnType<typeof requireRole>>);
-    vi.mocked(createAdminClient).mockReturnValue(banco.client);
+    vi.mocked(createAdminClient).mockReturnValue(database.client);
 
-    const resposta = await metricsDaSatisfacao(
+    const answer = await metricsDaSatisfacao(
       new NextRequest("http://localhost/api/v1/metrics/satisfacao"),
     );
-    const corpo = (await resposta.json()) as { data: { media: number; respostas: number } };
+    const body = (await answer.json()) as { data: { media: number; respostas: number } };
 
-    expect(resposta.status).toBe(200);
-    expect(corpo.data.media).toBe(5);
-    expect(corpo.data.respostas).toBe(1);
+    expect(answer.status).toBe(200);
+    expect(body.data.media).toBe(5);
+    expect(body.data.respostas).toBe(1);
   });
 
-  it("a rota de métricas recusa quem NÃO gerencia", async () => {
+  it("the metrics route refuses those who DON’T manage", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response(JSON.stringify({ error: { code: "forbidden_role" } }), { status: 403 }),
     } as unknown as Awaited<ReturnType<typeof requireRole>>);
 
-    const resposta = await metricsDaSatisfacao(
+    const answer = await metricsDaSatisfacao(
       new NextRequest("http://localhost/api/v1/metrics/satisfacao"),
     );
 
-    expect(resposta.status).toBe(403);
+    expect(answer.status).toBe(403);
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 });

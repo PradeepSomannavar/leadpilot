@@ -3,116 +3,116 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = path.resolve(__dirname, "../..");
-const DIR_WORKFLOWS = path.join(RAIZ, ".github/workflows");
+const ROOT = path.resolve(__dirname, "../..");
+const DIR_WORKFLOWS = path.join(ROOT, ".github/workflows");
 
-/** Versão exata: três números e nada mais. `v2.117.0` passa; `latest`, `^2.117.0`, `2.117` e `2.x` não. */
-const VERSAO_EXATA = /^v?\d+\.\d+\.\d+$/;
 
-/** Ação de marketplace que instala o CLI. */
-const ACAO_DO_CLI = /^uses:\s*supabase\/setup-cli@/;
+const VERSION_EXACT = /^v?\d+\.\d+\.\d+$/;
 
-const COMANDOS_INSTALADORES =
+
+const ACTION_DO_CLI = /^uses:\s*supabase\/setup-cli@/;
+
+const COMMANDS_INSTALADORES =
   /^\s*(?:-\s+)?(?:sudo\s+)?(?:env\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*(?<cmd>npx|npm|pnpm|yarn|bun|bunx|brew|corepack)\b(?<resto>.*)$/;
 
-/** O CLI se auto-atualizando no meio do run: o pino se move sem commit. */
+
 const AUTO_UPGRADE = /^\s*(?:-\s+)?supabase\s+upgrade\b/;
 
-interface Instalacao {
+interface Installation {
   arquivo: string;
   linha: number;
   forma: "ação" | "shell";
   comando: string;
-  /** O que o workflow declara como versão — `null` quando não declara nada. */
+
   versao: string | null;
 }
 
-function ehComentario(linha: string): boolean {
-  return /^\s*#/.test(linha);
+function isComment(row: string): boolean {
+  return /^\s*#/.test(row);
 }
 
-function recuo(linha: string): number {
-  return linha.length - linha.trimStart().length;
+function indent(row: string): number {
+  return row.length - row.trimStart().length;
 }
 
-function blocoDoPasso(linhas: string[], i: number): string[] {
-  const primeira = linhas[i];
-  if (primeira === undefined) return [];
-  const base = recuo(primeira);
-  const bloco = [primeira];
-  for (let j = i + 1; j < linhas.length; j++) {
-    const atual = linhas[j];
-    if (atual === undefined) continue;
-    if (atual.trim() === "") continue;
-    if (recuo(atual) > base) {
-      bloco.push(atual);
+function blockDoStep(rows: string[], i: number): string[] {
+  const first = rows[i];
+  if (first === undefined) return [];
+  const base = indent(first);
+  const block = [first];
+  for (let j = i + 1; j < rows.length; j++) {
+    const current = rows[j];
+    if (current === undefined) continue;
+    if (current.trim() === "") continue;
+    if (indent(current) > base) {
+      block.push(current);
       continue;
     }
     break;
   }
-  return bloco;
+  return block;
 }
 
-function versaoDoBloco(bloco: string[]): string | null {
-  for (const linha of bloco) {
-    const m = /^\s*version:\s*(?<valor>.+?)\s*$/.exec(linha);
-    const valor = m?.groups?.valor;
-    if (valor === undefined) continue;
-    return valor.replace(/\s+#.*$/, "").replace(/^["']|["']$/g, "");
+function versionDoBlock(block: string[]): string | null {
+  for (const row of block) {
+    const m = /^\s*version:\s*(?<valor>.+?)\s*$/.exec(row);
+    const value = m?.groups?.valor;
+    if (value === undefined) continue;
+    return value.replace(/\s+#.*$/, "").replace(/^["']|["']$/g, "");
   }
   return null;
 }
 
-function corpoDaLinha(linha: string): string {
-  return linha
+function bodyOfRow(row: string): string {
+  return row
     .trim()
     .replace(/^-\s+/, "")
     .replace(/^run:\s*/, "");
 }
 
-/** Toda instalação do CLI num arquivo de workflow, com o que ela declara de versão. */
-function instalacoes(arquivo: string, linhas: string[]): Instalacao[] {
-  const achados: Instalacao[] = [];
 
-  linhas.forEach((linha, idx) => {
-    if (ehComentario(linha)) return;
-    const numero = idx + 1;
-    const corpo = corpoDaLinha(linha);
+function facilities(file: string, rows: string[]): Installation[] {
+  const achados: Installation[] = [];
 
-    if (ACAO_DO_CLI.test(corpo)) {
+  rows.forEach((row, idx) => {
+    if (isComment(row)) return;
+    const number = idx + 1;
+    const body = bodyOfRow(row);
+
+    if (ACTION_DO_CLI.test(body)) {
       achados.push({
-        arquivo,
-        linha: numero,
+        arquivo: file,
+        linha: number,
         forma: "ação",
-        comando: linha.trim(),
-        versao: versaoDoBloco(blocoDoPasso(linhas, idx)),
+        comando: row.trim(),
+        versao: versionDoBlock(blockDoStep(rows, idx)),
       });
       return;
     }
 
-    if (AUTO_UPGRADE.test(corpo)) {
-      achados.push({ arquivo, linha: numero, forma: "shell", comando: linha.trim(), versao: null });
+    if (AUTO_UPGRADE.test(body)) {
+      achados.push({ arquivo: file, linha: number, forma: "shell", comando: row.trim(), versao: null });
       return;
     }
 
-    const m = COMANDOS_INSTALADORES.exec(corpo);
-    const resto = m?.groups?.resto;
-    if (resto === undefined) return;
-    if (!/\bsupabase\b/.test(resto)) return;
+    const m = COMMANDS_INSTALADORES.exec(body);
+    const rest = m?.groups?.resto;
+    if (rest === undefined) return;
+    if (!/\bsupabase\b/.test(rest)) return;
 
     achados.push({
-      arquivo,
-      linha: numero,
+      arquivo: file,
+      linha: number,
       forma: "shell",
-      comando: linha.trim(),
-      versao: /\bsupabase@(?<ref>[^\s'"]+)/.exec(resto)?.groups?.ref ?? null,
+      comando: row.trim(),
+      versao: /\bsupabase@(?<ref>[^\s'"]+)/.exec(rest)?.groups?.ref ?? null,
     });
   });
 
   return achados;
 }
 
-function lerWorkflows(): { arquivo: string; linhas: string[] }[] {
+function readWorkflows(): { arquivo: string; linhas: string[] }[] {
   return fs
     .readdirSync(DIR_WORKFLOWS)
     .filter((f) => /\.ya?ml$/.test(f))
@@ -123,61 +123,61 @@ function lerWorkflows(): { arquivo: string; linhas: string[] }[] {
     }));
 }
 
-function descrever(a: Instalacao): string {
+function describeLocal(a: Installation): string {
   return `${a.arquivo}:${a.linha} — ${a.comando} (versão declarada: ${a.versao ?? "nenhuma"})`;
 }
 
-function ehViolacao(a: Instalacao): boolean {
-  return a.versao === null || !VERSAO_EXATA.test(a.versao);
+function isViolation(a: Installation): boolean {
+  return a.versao === null || !VERSION_EXACT.test(a.versao);
 }
 
-describe("o CLI do Supabase é instalado em versão exata nos workflows", () => {
-  const workflows = lerWorkflows();
-  const todas = workflows.flatMap((w) => instalacoes(w.arquivo, w.linhas));
+describe("the Supabase CLI is installed in the exact version in the workflows", () => {
+  const workflows = readWorkflows();
+  const all = workflows.flatMap((w) => facilities(w.arquivo, w.linhas));
 
-  it("a catraca mede alguma coisa (guarda de vacuidade)", () => {
-    // Sem esta guarda, um diretório vazio, um `readdir` errado ou um regex que
-    // envelheceu dariam verde — e o teste viraria peso morto que ninguém nota.
+  it("the ratchet measures something (vacuity guard)", () => {
+
+
     expect(workflows.length, "workflows lidos em .github/workflows").toBeGreaterThan(0);
     expect(
-      todas.length,
+      all.length,
       "nenhuma instalação do CLI encontrada: se o CI deixou de instalar o CLI, ajuste esta guarda DE PROPÓSITO",
     ).toBeGreaterThan(0);
     expect(
-      todas.some((a) => a.arquivo === ".github/workflows/e2e.yml"),
+      all.some((a) => a.arquivo === ".github/workflows/e2e.yml"),
       "o e2e é quem sobe o stack local da suíte; ele tem de instalar o CLI em algum lugar",
     ).toBe(true);
   });
 
-  it("nenhum workflow instala o CLI sem versão exata", () => {
-    const soltas = todas.filter(ehViolacao);
+  it("no workflow installs CLI without exact version", () => {
+    const soltas = all.filter(isViolation);
 
     expect(
-      soltas.map(descrever),
+      soltas.map(describeLocal),
       "instalação do CLI sem versão exata: o `latest` do registry no minuto do run escolhe o stack " +
         "sob teste (PostgREST, GoTrue, Storage, Realtime) sem commit nosso (#833). " +
         "Declare a versão exata no workflow — subir o pino é ato deliberado, com data e razão no comentário",
     ).toEqual([]);
   });
 
-  it("nenhum workflow deixa o CLI se auto-atualizar no meio do run", () => {
-    const upgrades = todas.filter((a) => AUTO_UPGRADE.test(a.comando));
+  it("no workflow lets the CLI auto-update in the middle of the run", () => {
+    const upgrades = all.filter((a) => AUTO_UPGRADE.test(a.comando));
     expect(
-      upgrades.map(descrever),
+      upgrades.map(describeLocal),
       "`supabase upgrade` troca a versão depois do run ter começado — o pino deixa de valer",
     ).toEqual([]);
   });
 
-  it("todos os workflows falam da mesma versão do CLI", () => {
-    const versoes = [...new Set(todas.map((a) => a.versao).filter((v): v is string => v !== null))];
+  it("all workflows speak from the same CLI version", () => {
+    const versions = [...new Set(all.map((a) => a.versao).filter((v): v is string => v !== null))];
 
     expect(
-      versoes.length,
-      `versões diferentes do CLI convivem nos workflows: ${versoes.join(", ")} — escolha uma e use em todos`,
+      versions.length,
+      `versões diferentes do CLI convivem nos workflows: ${versions.join(", ")} — escolha uma e use em todos`,
     ).toBeLessThanOrEqual(1);
   });
 
-  it("a catraca reprova o que tem de reprovar (contraprova)", () => {
+  it("the ratchet disapproves what it has to disapprove (counterproof)", () => {
     const morde = [
       "      - uses: supabase/setup-cli@v3",
       "      - uses: supabase/setup-cli@v3\n        with:\n          version: latest",
@@ -193,9 +193,9 @@ describe("o CLI do Supabase é instalado em versão exata nos workflows", () => 
       "        run: pnpm install && npx supabase start",
     ];
 
-    const escaparam = morde.filter((texto) => {
-      const achados = instalacoes("sintetico.yml", texto.split("\n"));
-      return !achados.some(ehViolacao);
+    const escaparam = morde.filter((text) => {
+      const achados = facilities("sintetico.yml", text.split("\n"));
+      return !achados.some(isViolation);
     });
 
     expect(
@@ -204,8 +204,8 @@ describe("o CLI do Supabase é instalado em versão exata nos workflows", () => 
     ).toEqual([]);
   });
 
-  it("a catraca não reprova o que está certo (contraprova do falso positivo)", () => {
-    const passa = [
+  it("the ratchet does not disprove what is correct (false positive countertest)", () => {
+    const passes = [
       "      - uses: supabase/setup-cli@v3\n        with:\n          version: 2.117.0",
       '      - uses: supabase/setup-cli@v3\n        with:\n          version: "2.117.0" # pino do CI',
       "        run: npx supabase@2.117.0 start",
@@ -216,10 +216,10 @@ describe("o CLI do Supabase é instalado em versão exata nos workflows", () => 
       "      # npx supabase sobe o stack na sua máquina",
     ];
 
-    const acusados = passa.flatMap((texto) =>
-      instalacoes("sintetico.yml", texto.split("\n"))
-        .filter(ehViolacao)
-        .map(descrever),
+    const acusados = passes.flatMap((text) =>
+      facilities("sintetico.yml", text.split("\n"))
+        .filter(isViolation)
+        .map(describeLocal),
     );
 
     expect(

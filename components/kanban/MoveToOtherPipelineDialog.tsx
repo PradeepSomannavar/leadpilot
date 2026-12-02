@@ -30,10 +30,6 @@ interface MoveToOtherPipelineDialogProps {
   pipelineId: string;
 }
 
-/**
- * "Levar para outro funil" — a TELA de `POST /api/v1/leads/[id]/clone` (a rota
- * já existe, testada, e fecha a origem sozinha com o motivo canônico;
- */
 export function MoveToOtherPipelineDialog({
   open,
   onOpenChange,
@@ -44,13 +40,13 @@ export function MoveToOtherPipelineDialog({
   const [targetPipelineId, setTargetPipelineId] = useState("");
   const [targetStageId, setTargetStageId] = useState("");
   const mutation = useMoveLeadToPipeline(pipelineId);
-  const destinos = useDestinosDeFunil(leadId, open);
+  const destinations = useDestinosDeFunil(leadId, open);
 
-  const destino = (destinos.data ?? []).find((p) => p.id === targetPipelineId);
-  const etapas = etapasAbertasDoDestino(destino);
-  const funilSemEtapaAberta = !!destino && etapas.length === 0;
+  const destination = (destinations.data ?? []).find((p) => p.id === targetPipelineId);
+  const stages = etapasAbertasDoDestino(destination);
+  const pipelineWithoutStageOpen = !!destination && stages.length === 0;
 
-  const disabled = !targetPipelineId || funilSemEtapaAberta || mutation.isPending;
+  const disabled = !targetPipelineId || pipelineWithoutStageOpen || mutation.isPending;
 
   const handleSubmit = async () => {
     if (disabled) return;
@@ -89,11 +85,7 @@ export function MoveToOtherPipelineDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {/*
-          Instalação nova nasce com UM funil só: sem esta frase o diálogo abre
-          com uma lista vazia e um botão que nunca habilita, sem dizer por quê.
-        */}
-        {destinos.data?.length === 0 ? (
+        {destinations.data?.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t("This is the only pipeline. Create another pipeline to be able to move the deal to it.")}
           </p>
@@ -102,8 +94,6 @@ export function MoveToOtherPipelineDialog({
             value={targetPipelineId}
             onValueChange={(next) => {
               setTargetPipelineId(next);
-              // A etapa é do funil: manter a anterior mandaria um `stage_id` de
-              // OUTRO funil, que o servidor recusa com 422.
               setTargetStageId("");
             }}
           >
@@ -111,7 +101,7 @@ export function MoveToOtherPipelineDialog({
               <SelectValue placeholder={t("Choose the destination pipeline")} />
             </SelectTrigger>
             <SelectContent>
-              {(destinos.data ?? []).map((pipeline) => (
+              {(destinations.data ?? []).map((pipeline) => (
                 <SelectItem key={pipeline.id} value={pipeline.id}>
                   {pipeline.name}
                 </SelectItem>
@@ -120,22 +110,22 @@ export function MoveToOtherPipelineDialog({
           </Select>
         )}
 
-        {funilSemEtapaAberta ? (
+        {pipelineWithoutStageOpen ? (
           <p className="text-sm text-destructive" role="alert">
             {t(
               "This pipeline has no open stage to receive the deal. Choose another pipeline.",
             )}
           </p>
-        ) : destino ? (
+        ) : destination ? (
           <div className="space-y-1">
             <Select value={targetStageId} onValueChange={setTargetStageId}>
               <SelectTrigger aria-label={t("Entry stage")}>
                 <SelectValue placeholder={t("First open stage (default)")} />
               </SelectTrigger>
               <SelectContent>
-                {etapas.map((etapa) => (
-                  <SelectItem key={etapa.id} value={etapa.id}>
-                    {etapa.name}
+                {stages.map((stage) => (
+                  <SelectItem key={stage.id} value={stage.id}>
+                    {stage.name}
                   </SelectItem>
                 ))}
               </SelectContent>

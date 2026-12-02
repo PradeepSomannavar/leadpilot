@@ -41,7 +41,7 @@ async function main(): Promise<void> {
     const url = amb.NEXT_PUBLIC_SUPABASE_URL!;
     const anon = amb.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-    const assinou = await page.evaluate(async ({ contato, url, anon }) => {
+    const signed = await page.evaluate(async ({ contato: contact, url, anon }) => {
       const w = window as unknown as { __eventos: string[]; __status: string };
       w.__eventos = [];
       const r = await fetch("/api/v1/auth/realtime-token", { credentials: "include" });
@@ -63,14 +63,14 @@ async function main(): Promise<void> {
       const sb = mod.createClient(url, anon);
       sb.realtime.setAuth(token);
       return await new Promise<string>((resolve) => {
-        sb.channel(`prova-timeline-${contato}`)
+        sb.channel(`prova-timeline-${contact}`)
           .on(
             "postgres_changes",
             {
               event: "INSERT",
               schema: "public",
               table: "crm_lead_activities",
-              filter: `contact_id=eq.${contato}`,
+              filter: `contact_id=eq.${contact}`,
             },
             (p: { new?: { type?: string } }) => {
               w.__eventos.push(p.new?.type ?? "?");
@@ -82,29 +82,29 @@ async function main(): Promise<void> {
           });
       });
     }, { contato: contactId, url, anon });
-    console.info(`1. o canal da timeline assinou: ${assinou}`);
+    console.info(`1. o canal da timeline assinou: ${signed}`);
 
-    // LEITURA ANTES — sem ela, "chegou 1" é compatível com "já tinha 1".
-    const antes = await page.evaluate(
+
+    const before = await page.evaluate(
       () => (window as unknown as { __eventos: string[] }).__eventos.length,
     );
-    console.info(`   eventos antes da ação: ${antes}`);
+    console.info(`   eventos antes da ação: ${before}`);
 
-    // A ATIVIDADE NASCE PELO CAMINHO DE PRODUÇÃO.
+
     const r = await page.request.patch(`${BASE}/api/v1/leads/${leadId}`, {
       data: { description: `editado pela sonda ${Date.now()}` },
     });
     console.info(`2. PATCH pela API: ${r.status()}`);
     await page.waitForTimeout(4_000);
 
-    const depois = await page.evaluate(
+    const after = await page.evaluate(
       () => (window as unknown as { __eventos: string[] }).__eventos,
     );
-    const chegou = depois.length > antes;
-    console.info(`3. a atividade CHEGOU ao browser ao vivo: ${chegou} (${depois.join(", ")})`);
-    console.info(`4. e é a edição humana: ${depois.includes("lead_edited")}`);
+    const arrived = after.length > before;
+    console.info(`3. a atividade CHEGOU ao browser ao vivo: ${arrived} (${after.join(", ")})`);
+    console.info(`4. e é a edição humana: ${after.includes("lead_edited")}`);
 
-    const passou = assinou === "SUBSCRIBED" && chegou && depois.includes("lead_edited");
+    const passou = signed === "SUBSCRIBED" && arrived && after.includes("lead_edited");
     console.info(
       passou
         ? "PASS   a timeline escuta crm_lead_activities e recebe a edição humana"

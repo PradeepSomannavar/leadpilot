@@ -1,101 +1,101 @@
-# Atendimento, avisos e QR — candidato de integração
+# Service, notices and QR — integration candidate
 
-Destino: **núcleo**. São correções da operação comum de atendimento, negócios e
-conexões, que precisa funcionar sem extensão ativada. Não mudam política de
-papel, tolerância de tempo do produto nem schema.
+Destino: **core**. These are corrections to the common operation of customer service, business and
+connections, which needs to work without extension activated. Do not change policy
+paper, product time tolerance nor schema.
 
-Contribuição original: @webtecnica, PRs #3452, #3438 e #3423. Os quatro commits
-originais foram preservados por merges. Base desta integração: main
+Original contribution: @webtecnica, PRs #3452, #3438 and #3423. The four commits
+originals were preserved by merges. Basis of this integration: main
 `18ca52b1429762df60070c4807aacacd0de1f0d7`.
 
-## Prova observada localmente
+## Proof observed locally
 
-Os testes existentes focados passaram antes dos ajustes: **7 arquivos, 75 casos**.
-Os casos discriminantes acrescentados ficaram inicialmente **14 vermelhos / 27
-verdes** antes da correção; o mesmo recorte ficou **41 verdes** após o ajuste.
-Ao acrescentar controles do recibo vazio, a prova contra o código original ficou
-**16 vermelhos / 26 verdes**, seguido de **42 verdes** no mesmo recorte. A
-regressão ampliada final ficou **11 arquivos,
-206 casos verdes**, com um worker e sem paralelismo de arquivos. As quatro
-cercas selecionadas passaram **62 casos**. ESLint dos 19 arquivos TypeScript
-alterados, lint de canais e análise sintática passaram; a última não é typecheck.
+Existing focused tests passed before adjustments: **7 files, 75 cases**.
+The discriminating cases added were initially **14 red / 27
+green** before correction; the same cutout was **41 green** after adjustment.
+By adding controls to the empty receipt, the proof against the original code was
+**16 red / 26 green**, followed by **42 green** in the same cutout. A
+final extended regression was **11 files,
+206 green cases**, with one worker and no file parallelism. The four
+selected fences passed **62 cases**. ESLint of the 19 files TypeScript
+changed, channel lint and parsing passed; the last one is not typecheck.
 
-- A consulta de responsável com erro recusa a operação. As disputas controladas
-  ocorrem entre respostas independentes do banco: os snapshots não compartilham
-  referência com o estado persistido. A comparação de responsável e o recibo da
-  RPC precisam confirmar a liberação antes dos efeitos de retomada. Permanecem
-  os testes de `ai_opt_out`, restauração de `force_human` e isolamento por org.
-- A reprodução do aviso antigo usa uma atribuição de um segundo antes do UPDATE.
-  Os limites de 1 ms e 1500 ms, dos dois lados, também recusam. Instantes separados
-  por 1 µs são distintos; UTC e offset equivalentes são o controle positivo. O SDK
-  Realtime instalado conserva `timestamptz` como string, e os gatilhos usam o mesmo
-  `now()` da transação. Não foi criada janela de aproximação.
-- O pareamento acontece depois da leitura inicial, antes da escrita. A condição
-  é avaliada no UPDATE tanto do arquivamento quanto do fallback do webhook. O
-  controle conserva o arquivamento do QR que continuou sem número. Sem recibo de
-  arquivamento, os avisos não são encerrados por uma remoção que não aconteceu.
+- The responsible query with error refuses the operation. Controlled disputes
+  occur between database-independent responses: snapshots do not share
+  reference with persisted state. The comparison of responsible and the receipt of
+  RPC needs to confirm release before resumption effects. Remain
+  the `ai_opt_out` tests, `force_human` restoration and isolation by org.
+- Replaying the old notice uses a one-second allocation before the UPDATE.
+  The limits of 1 ms and 1500 ms, on both sides, also refuse. Separate instants
+  by 1 µs they are distinct; UTC and equivalent offset are the positive control. The SDK
+  Installed Realtime keeps `timestamptz` as string, and triggers use the same
+  `now()` of the transaction. No approach window was created.
+- Pairing happens after the initial reading, before writing. The condition
+  is evaluated in the UPDATE of both the archive and the webhook fallback. O
+  control keeps the archive of the QR that remained without a number. No receipt
+  archiving, warnings are not terminated by a removal that did not happen.
 
-Esses testes usam dublês na fronteira do banco e **não provam RLS, locks ou
-comportamento do navegador**. Os logs completos desta sessão ficam no relatório
-privado de triagem, fora do repositório.
+These tests use doubles at the bank border and **do not prove RLS, locks or
+browser behavior**. The complete logs for this session are in the report
+private screening, outside the repository.
 
-## Prova preparada para o CI, ainda não executada nesta sessão
+## Test prepared for CI, not yet performed in this session
 
-Specs existentes e já incluídas nas partes do workflow E2E:
+Existing Specs already included in parts of the E2E workflow:
 
-- `central-avisos-destino.spec.ts`: botão recusa devolver conversa do colega;
-  controle pelo dono devolve; consulta do estado persistido; CAS real da RPC
-  retorna SETOF vazio ao receber responsável antigo. Organização própria, com
-  visibilidade `all` explícita para distinguir leitura de permissão para liberar.
-- `sons-dos-avisos.spec.ts`: atribuição, ganho e perda no primeiro UPDATE da aba;
-  assinatura do canal observada, gatilhos e endpoint reais, aviso visível e captura.
-  Também exercita a compatibilidade da precisão dos dois transportes do banco.
-- `whatsapp-pareamento-por-codigo.spec.ts`: imagem de QR sintética em navegador,
-  expiração pelo webhook real, arquivamento e vaga livre no banco, sessão retomada
-  pela API do assistente e conexão novamente visível. Conserva a prova existente
-  do código de pareamento e da auditoria.
+- `central-avisos-destino.spec.ts`: button refuses to return the colleague's conversation;
+  control by the owner returns; persisted state query; Royal CAS of the PRC
+  returns empty SETOF when receiving old responsible. Own organization, with
+  Explicit `all` visibility to distinguish read from release permission.
+- `sons-dos-avisos.spec.ts`: assignment, gain and loss in the first UPDATE of the tab;
+observed channel subscription, actual triggers and endpoint, visible warning and capture.
+  It also exercises the accuracy compatibility of the two bank transports.
+- `whatsapp-pareamento-por-codigo.spec.ts`: synthetic QR image in browser,
+  expiration by real webhook, archiving and free seat in the bank, session resumed
+  via the wizard API and connection visible again. Preserve existing evidence
+  pairing code and audit.
 
-O QR e o transporte do teste são sintéticos: não houve pareamento físico. A
-retomada do assistente é chamada pela API; seu clique não foi exercitado pelo
-novo caso. A concorrência determinística foi medida em unidade; o novo E2E
-confere o contrato real do CAS, sem afirmar uma disputa HTTP simultânea.
+The QR and test transport are synthetic: there was no physical pairing. A
+wizard resumption is called by the API; your click was not exercised by the
+new case. Deterministic concurrency was measured in unity; the new E2E
+checks the actual CAS contract, without asserting a simultaneous HTTP dispute.
 
-Não foram executados build, typecheck completo, Docker, banco local ou VPS.
-O candidato permanece em **DRAFT**, aguardando checks e revisão independente.
+No build, full typecheck, Docker, local bank or VPS were performed.
+The candidate remains in **DRAFT**, awaiting checks and independent review.
 
-## Sistema vivo e limites
+## Live system and limits
 
-Entrada/saída: botão do Inbox → regra de retomada → autorização, evento
-`ai.handoff_resolved`, continuidade e auditoria; mudança do negócio → gatilho →
-eventos → aviso com destino ao funil; webhook de status → arquivamento → contador
-do plano e fechamento dos avisos de saúde/pausa. Não foi criada peça isolada nem
-configuração sem tela.
+Input/output: Inbox button → resumption rule → authorization, event
+`ai.handoff_resolved`, continuity and audit; business change → trigger →
+events → warning destined for the pipeline; status webhook → archiving → counter
+of the plan and closure of health/pause notices. No isolated part was created nor
+screenless configuration.
 
-Laço de retorno: erro de leitura ou disputa recusa a devolução; o operador recebe
-a recusa e pode recarregar. Falha de leitura dos eventos mantém silêncio em vez
-de inventar mudança. Falha no descarte preserva a linha para o caminho normal;
-fechamento de avisos é posterior ao recibo do arquivamento.
+Loopback: reading error or dispute refuses return; the operator receives
+refuse and can recharge. Failure to read events keeps silence instead
+to invent change. Failure to discard preserves the line for the normal path;
+Closing of notices is subsequent to receipt of filing.
 
-A precondição explícita de responsável foi acrescentada ao caminho HTTP do
-botão. Esta integração não redefine a política dos outros chamadores. A leitura
-de lease e o UPDATE da sessão não viraram uma transação entre tabelas.
+The explicit assignee precondition has been added to the HTTP path of the
+button. This integration does not reset the policy for other callers. The reading
+lease and session UPDATE did not become a transaction between tables.
 
-## Complemento da revisão — confirmação pendente no hook
+## Review completion — pending confirmation in hook
 
-O hook real foi testado com uma Promise pendente na fronteira da consulta. A
-primeira prova teve **7 falhas e 2 controles verdes**: mudança de organização,
-pessoa, ausência de organização, desmonte e retirada do responsável. A visita
-A→B→A precisa de uma geração nova e de memória do contexto atual.
+The actual hook was tested with a pending Promise at the query boundary. A
+first test had **7 failures and 2 green controls**: change of organization,
+person, lack of organization, dismantle and remove the person responsible. The visit
+A→B→A needs a new generation and memory of the current context.
 
-A geração é um objeto com cancelamento no cleanup, como o canal vigente do
-Realtime. Uma resposta só entrega se essa geração ainda estiver ativa. A memória
-registra também a vigência do responsável: retirar e reatribuir não revalida a
-consulta da atribuição anterior. Esse controle adicional teve **1 falha e 9
-controles verdes** antes do ajuste de vigência.
+The generation is an object with cancellation in the cleanup, like the current channel of the
+Realtime. An answer only delivers if that generation is still active. The memory
+also records the duration of the person responsible: removing and reassigning does not revalidate the
+consultation of the previous assignment. This additional control had **1 failure and 9
+green controls** before validity adjustment.
 
-O recorte final passou **4 arquivos e 56 casos**, incluindo os **10 casos novos**
-e as regressões de atribuição, carimbo e endpoint. Atualização irrelevante com o
-mesmo dono é controle positivo. O carimbo e o estado da transação confirmada
-continuam sendo os da consulta; não foi criada nova regra para status ou ordem
-dos avisos. ESLint dos dois arquivos alterados e diff check passaram. Não houve
+The final cut consisted of **4 files and 56 cases**, including **10 new cases**
+and the attribution, stamp, and endpoint regressions. Irrelevant update with
+same owner is positive control. The stamp and status of the confirmed transaction
+they continue to be those of consultation; no new rule was created for status or order
+of warnings. ESLint of the two changed files and diff check passed. There was no
 browser, banco, build ou typecheck completo neste complemento.

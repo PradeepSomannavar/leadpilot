@@ -9,7 +9,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// Isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/impersonate/support")>()),
   requireSupportWrite: vi.fn(async () => null),
@@ -18,9 +18,9 @@ vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
 const ORG = "22222222-2222-4222-8222-222222222222";
 const AGENT = "55555555-5555-4555-8555-555555555555";
 
-let gravado: Record<string, unknown> | null;
+let recorded: Record<string, unknown> | null;
 
-function agente(config: Record<string, unknown>) {
+function agent(config: Record<string, unknown>) {
   return {
     id: AGENT,
     organization_id: ORG,
@@ -42,19 +42,19 @@ function agente(config: Record<string, unknown>) {
   };
 }
 
-function admin(linha: Record<string, unknown>) {
+function admin(row: Record<string, unknown>) {
   const q = (op: "select" | "update", patch?: Record<string, unknown>) => {
     const enc = {
       select: () => enc,
       eq: () => enc,
       is: () => enc,
-      maybeSingle: async () => ({ data: linha, error: null }),
+      maybeSingle: async () => ({ data: row, error: null }),
       single: async () => {
         if (op === "update") {
-          gravado = patch ?? {};
-          return { data: { ...linha, ...patch }, error: null };
+          recorded = patch ?? {};
+          return { data: { ...row, ...patch }, error: null };
         }
-        return { data: linha, error: null };
+        return { data: row, error: null };
       },
     };
     return enc;
@@ -67,36 +67,36 @@ function admin(linha: Record<string, unknown>) {
   };
 }
 
-async function patch(corpo: Record<string, unknown>, linha: Record<string, unknown>) {
+async function patch(body: Record<string, unknown>, row: Record<string, unknown>) {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: "11111111-1111-4111-8111-111111111111" },
     org: { orgId: ORG, name: "Org", role: "admin" as const },
   } as never);
-  vi.mocked(createAdminClient).mockReturnValue(admin(linha) as never);
+  vi.mocked(createAdminClient).mockReturnValue(admin(row) as never);
   const { PATCH } = await import("@/app/api/v1/ai/agents/[id]/route");
   const req = new NextRequest(`http://localhost/api/v1/ai/agents/${AGENT}`, {
     method: "PATCH",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
-  const res = await PATCH(req, { params: Promise.resolve({ id: AGENT }) } as never);
-  return res.status;
+  const response = await PATCH(req, { params: Promise.resolve({ id: AGENT }) } as never);
+  return response.status;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  gravado = null;
+  recorded = null;
 });
 
-describe("PATCH /api/v1/ai/agents/:id — config parcial não regrava o que não veio", () => {
-  it("ligar os comandos do celular mantém temperatura e RAG ajustados", async () => {
+describe("PATCH /api/v1/ai/agents/:id — partial config does not rewrite what did not come", () => {
+  it("Turning on cell phone controls keeps the temperature and RAG adjusted", async () => {
     const status = await patch(
       { config: { aceita_comandos_celular: true } },
-      agente({ rag_top_k: 8, rag_similarity_threshold: 0.3, temperature: 0.9 }),
+      agent({ rag_top_k: 8, rag_similarity_threshold: 0.3, temperature: 0.9 }),
     );
     expect(status).toBe(200);
-    expect(gravado?.config).toMatchObject({
+    expect(recorded?.config).toMatchObject({
       aceita_comandos_celular: true,
       rag_top_k: 8,
       rag_similarity_threshold: 0.3,
@@ -104,18 +104,18 @@ describe("PATCH /api/v1/ai/agents/:id — config parcial não regrava o que não
     });
   });
 
-  it("ajustar o RAG não desliga os comandos do celular", async () => {
+  it("adjusting RAG does not turn off cell phone controls", async () => {
     const status = await patch(
       { config: { rag_top_k: 10 } },
-      agente({ aceita_comandos_celular: true }),
+      agent({ aceita_comandos_celular: true }),
     );
     expect(status).toBe(200);
-    expect(gravado?.config).toMatchObject({ rag_top_k: 10, aceita_comandos_celular: true });
+    expect(recorded?.config).toMatchObject({ rag_top_k: 10, aceita_comandos_celular: true });
   });
 
-  it("o schema do PATCH não inventa chave: config vazio sai vazio", () => {
-    // Reprova campo novo de `agentConfigSchema` com `.default()` que não entrar
-    // em `agentConfigPatchSchema` — o mesmo defeito voltaria só para ele.
+  it("the PATCH schema does not create a key: empty config comes out empty", () => {
+
+
     expect(agentPatchSchema.parse({ config: {} }).config).toEqual({});
   });
 });

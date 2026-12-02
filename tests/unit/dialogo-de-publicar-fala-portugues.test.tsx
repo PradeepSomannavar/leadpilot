@@ -4,22 +4,22 @@ import { describe, expect, it, vi } from "vitest";
 import { PublishConfirmDialog } from "@/app/app/ai/agents/[id]/_components/PublishConfirmDialog";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
-function versao(campo: Partial<AgentVersionRow>): AgentVersionRow {
+function version(field: Partial<AgentVersionRow>): AgentVersionRow {
   return {
     id: "v7",
     version_number: 7,
     provider: "anthropic",
     model: "claude-sonnet-5",
-    // 100 caracteres: o delta de 65 vem do rascunho de 165.
+
     system_prompt: "p".repeat(100),
     tool_ids: [],
-    ...campo,
+    ...field,
   } as AgentVersionRow;
 }
 
-function abrir(draft: AgentVersionRow, published: AgentVersionRow | null) {
+function open(draft: AgentVersionRow, published: AgentVersionRow | null) {
   render(
     <PublishConfirmDialog
       open
@@ -30,54 +30,54 @@ function abrir(draft: AgentVersionRow, published: AgentVersionRow | null) {
       isPending={false}
     />,
   );
-  const dialogo = screen.getByRole("alertdialog");
-  return dialogo.textContent ?? "";
+  const dialog = screen.getByRole("alertdialog");
+  return dialog.textContent ?? "";
 }
 
-describe("Publicar v? — o texto que o operador lê", () => {
-  it("explica a troca de versão sem a palavra superseded", () => {
-    const texto = abrir(versao({ version_number: 8 }), versao({}));
+describe("Publish v? — the text that the operator reads", () => {
+  it("explains the version change without the word superseded", () => {
+    const text = open(version({ version_number: 8 }), version({}));
 
-    expect(texto, "jargão de status voltou para a tela").not.toMatch(/superseded/i);
-    expect(texto).toContain("The current version (v7) stays saved in the history, but stops handling conversations.");
+    expect(text, "jargão de status voltou para a tela").not.toMatch(/superseded/i);
+    expect(text).toContain("The current version (v7) stays saved in the history, but stops handling conversations.");
   });
 
-  it("sem versão publicada, diz que é a primeira e não fala de 'versão atual'", () => {
-    const texto = abrir(versao({ version_number: 1 }), null);
+  it("no published version, says it is the first and does not mention 'current version'", () => {
+    const text = open(version({ version_number: 1 }), null);
 
-    expect(texto).not.toMatch(/superseded/i);
-    expect(texto, "a v1 não tem versão atual para 'deixar de atender'").not.toContain("(nenhuma)");
-    expect(texto).not.toContain("deixa de atender");
-    expect(texto).toContain("It's the first publication of this agent.");
+    expect(text).not.toMatch(/superseded/i);
+    expect(text, "a v1 não tem versão atual para 'deixar de atender'").not.toContain("(nenhuma)");
+    expect(text).not.toContain("deixa de atender");
+    expect(text).toContain("It's the first publication of this agent.");
   });
 
-  it("mostra a EMPRESA pelo nome que o operador conhece, não o id cru", () => {
-    const texto = abrir(
-      versao({ version_number: 8, provider: "openai", model: "gpt-5-mini" }),
-      versao({}),
+  it("shows the COMPANY by the name that the operator knows, not the raw id", () => {
+    const text = open(
+      version({ version_number: 8, provider: "openai", model: "gpt-5-mini" }),
+      version({}),
     );
 
-    expect(texto, "o rótulo em inglês voltou").not.toContain("Provider:");
-    expect(texto).not.toMatch(/\bprovider\b/i);
-    expect(texto).toContain("Company:");
-    expect(texto).toContain("Anthropic (Claude) → OpenAI (GPT)");
+    expect(text, "o rótulo em inglês voltou").not.toContain("Provider:");
+    expect(text).not.toMatch(/\bprovider\b/i);
+    expect(text).toContain("Company:");
+    expect(text).toContain("Anthropic (Claude) → OpenAI (GPT)");
   });
 
-  it("o delta do prompt vira 'caracteres a mais', não '+65 chars'", () => {
-    const texto = abrir(
-      versao({ version_number: 8, system_prompt: "p".repeat(165) }),
-      versao({}),
+  it("the prompt delta becomes 'extra characters', not '+65 chars'", () => {
+    const text = open(
+      version({ version_number: 8, system_prompt: "p".repeat(165) }),
+      version({}),
     );
 
-    expect(texto, "'chars' voltou ao diálogo").not.toMatch(/chars/i);
-    expect(texto).not.toContain("+65");
-    expect(texto).toContain("65 more characters");
+    expect(text, "'chars' voltou ao diálogo").not.toMatch(/chars/i);
+    expect(text).not.toContain("+65");
+    expect(text).toContain("65 more characters");
   });
 
-  it("prompt encurtado conta para menos, sem sinal negativo solto", () => {
-    const texto = abrir(versao({ version_number: 8 }), versao({ system_prompt: "p".repeat(165) }));
+  it("shortened prompt counts to minus, no loose negative sign", () => {
+    const text = open(version({ version_number: 8 }), version({ system_prompt: "p".repeat(165) }));
 
-    expect(texto).toContain("65 fewer characters");
-    expect(texto).not.toContain("-65");
+    expect(text).toContain("65 fewer characters");
+    expect(text).not.toContain("-65");
   });
 });

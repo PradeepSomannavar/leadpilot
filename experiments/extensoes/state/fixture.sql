@@ -1,5 +1,5 @@
--- FIXTURE EXPERIMENTAL. Nunca aplicar ao CRM ou publicar como migration.
--- O runner exige cluster dedicado, trava sua frente e recria só bench_state.
+-- EXPERIMENTAL FIXTURE. Never apply to the CRM or publish as a migration.
+-- The runner requires a dedicated cluster, locks its entry point and recreates only bench_state.
 create schema bench_state;
 create table bench_state.identities (role_name name primary key, organization_id uuid not null);
 insert into bench_state.identities values
@@ -55,7 +55,7 @@ insert into bench_state.inventory values
   ('jobs',array['payload'],'replace payload + cancel pending delivery'),
   ('copies',array['payload'],'replace all outbox/receipt/invocation/result payloads');
 
--- O papel efetivo do host não é identidade de tenant; session_user vem da conexão.
+-- The host's effective role is not tenant identity; session_user comes from the connection.
 create function bench_state.tenant_id() returns uuid language sql stable security definer
 set search_path=pg_catalog,bench_state as $$
   select organization_id from bench_state.identities where role_name=session_user
@@ -72,7 +72,7 @@ do $$ declare t text; begin
 end $$;
 grant insert,update,delete on bench_state.rls_canary to bench_state_tenant_a,bench_state_tenant_b;
 
--- Política única para escrita, admissão e entrega. v2 é aditivo; v3 quebra v1/v2.
+-- One policy for writes, admission and delivery. v2 is additive; v3 breaks v1/v2.
 create function bench_state.contract_compatible(p_contract int,p_schema int) returns boolean
 language sql immutable set search_path=pg_catalog as $$
   select coalesce((p_contract=1 and p_schema in (1,2))
@@ -111,7 +111,7 @@ begin
   insert into bench_state.jobs values(org,p_id,p_subject,p_version,rev,p_payload,'pending','execute_pinned_contract');
 end $$;
 
--- Desativação/revogação toma o mesmo lock por organização que a escrita.
+-- Deactivation/revocation takes the same per-organization lock as writes.
 create function bench_state.apply_effect(p_id text) returns text
 language plpgsql security definer set search_path=pg_catalog,bench_state as $$
 declare org uuid:=bench_state.tenant_id(); rev int;
@@ -122,7 +122,7 @@ begin
   return 'recorded';
 end $$;
 
--- Contrato durável do host: o inventário e estas funções sobrevivem ao pacote.
+-- Durable host contract: the inventory and these functions outlive the package.
 create function bench_state.export_subject(p_id text) returns jsonb
 language sql stable security definer set search_path=pg_catalog,bench_state as $$
   select jsonb_build_object(
@@ -141,7 +141,7 @@ begin
   if not found then raise exception using errcode='P0001',message='subject_missing'; end if;
   update bench_state.subjects set display_name=null,erased=true,privacy_revision=privacy_revision+1 where organization_id=org and id=p_id and not erased;
   update bench_state.records set legacy_note=null where organization_id=org and subject_id=p_id;
-  -- O tratador durável atende v1 sem label e v2/v3 com label, mesmo sem pacote.
+  -- The durable handler serves v1 without label and v2/v3 with label, even without a package.
   if exists(select 1 from information_schema.columns where table_schema='bench_state' and table_name='records' and column_name='label') then
     execute 'update bench_state.records set label=null where organization_id=$1 and subject_id=$2' using org,p_id;
   end if;
@@ -150,8 +150,8 @@ begin
   update bench_state.copies set payload='{"redacted":true}' where organization_id=org and subject_id=p_id;
 end $$;
 
--- O efeito consome o job persistido; p_payload é só a cópia apresentada pela entrega.
--- Mesmo uma cópia antiga carregada em memória antes do erase passa por esta guarda.
+-- The effect consumes the persisted job; p_payload is only the copy presented by delivery.
+-- Even an old copy loaded into memory before erase goes through this guard.
 create function bench_state.deliver_job(p_id text,p_payload jsonb) returns void
 language plpgsql security definer set search_path=pg_catalog,bench_state as $$
 declare org uuid:=bench_state.tenant_id(); job bench_state.jobs%rowtype; subject bench_state.subjects%rowtype; ver int;

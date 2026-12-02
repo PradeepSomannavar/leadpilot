@@ -17,15 +17,15 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
-const FUNIL = "44444444-4444-4444-8444-444444444444";
-const FUNIL_ARQUIVADO = "55555555-5555-4555-8555-555555555555";
-const ETAPA_ENTRADA = "66666666-6666-4666-8666-666666666666";
-const ETAPA_DA_VERSAO_ANTERIOR = "77777777-7777-4777-8777-777777777777";
-const LEAD_NOVO = "99999999-9999-4999-8999-999999999999";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const PIPELINE = "44444444-4444-4444-8444-444444444444";
+const PIPELINE_ARCHIVED = "55555555-5555-4555-8555-555555555555";
+const STAGE_ENTRY = "66666666-6666-4666-8666-666666666666";
+const STAGE_OF_VERSION_PREVIOUS = "77777777-7777-4777-8777-777777777777";
+const LEAD_NEW = "99999999-9999-4999-8999-999999999999";
 
-interface Etapa {
+interface Stage {
   id: string;
   pipeline_id: string;
   position: number;
@@ -34,100 +34,100 @@ interface Etapa {
   is_lost: boolean;
 }
 
-let settingsDaOrg: unknown;
-let etapas: Etapa[];
-let contato: Record<string, unknown> | null;
-let rpcDevolve: string | null;
+let settingsOfOrg: unknown;
+let stages: Stage[];
+let contact: Record<string, unknown> | null;
+let rpcReturns: string | null;
 
-let escritas: Array<{ tabela: string; op: string; dados: unknown }>;
+let writes: Array<{ tabela: string; op: string; dados: unknown }>;
 let rpcs: Array<{ nome: string; args: Record<string, unknown> }>;
-let consultadas: string[];
+let consulted: string[];
 
 interface Elo {
-  select(colunas?: string): Elo;
-  eq(coluna: string, valor: unknown): Elo;
-  is(coluna: string, valor: unknown): Elo;
-  order(coluna: string, opcoes?: { ascending?: boolean }): Elo;
+  select(columns?: string): Elo;
+  eq(column: string, value: unknown): Elo;
+  is(column: string, value: unknown): Elo;
+  order(column: string, options?: { ascending?: boolean }): Elo;
   limit(n: number): Elo;
   maybeSingle(): Promise<{ data: unknown; error: { message: string } | null }>;
-  insert(dados: unknown): Promise<{ data: null; error: null }>;
+  insert(data: unknown): Promise<{ data: null; error: null }>;
 }
 
-function resolver(
-  tabela: string,
-  filtros: Record<string, unknown>,
-  ordem: string | null,
-  limite: number | null,
+function resolve(
+  table: string,
+  filters: Record<string, unknown>,
+  orderLocal: string | null,
+  limitLocal: number | null,
 ) {
-  if (tabela === "organizations") {
-    if (filtros.id !== ORG) return null;
-    return { settings: settingsDaOrg };
+  if (table === "organizations") {
+    if (filters.id !== ORG) return null;
+    return { settings: settingsOfOrg };
   }
-  if (tabela === "crm_pipelines") {
-    // is_default: devolve o funil padrão (FUNIL) — o destino da delegação.
-    if (filtros.is_default === true) {
-      if (filtros.is_archived === true) return null;
-      return { id: FUNIL, settings: null };
+  if (table === "crm_pipelines") {
+
+    if (filters.is_default === true) {
+      if (filters.is_archived === true) return null;
+      return { id: PIPELINE, settings: null };
     }
-    const achado = [FUNIL, FUNIL_ARQUIVADO].find((id) => id === filtros.id);
-    // arquivado?
-    if (filtros.id === FUNIL_ARQUIVADO && filtros.is_archived !== true) return null;
-    if (filtros.id === FUNIL && filtros.is_archived === true) return null;
-    if (!achado) return null;
-    return { id: achado };
+    const find = [PIPELINE, PIPELINE_ARCHIVED].find((id) => id === filters.id);
+
+    if (filters.id === PIPELINE_ARCHIVED && filters.is_archived !== true) return null;
+    if (filters.id === PIPELINE && filters.is_archived === true) return null;
+    if (!find) return null;
+    return { id: find };
   }
-  if (tabela === "crm_stages") {
-    const candidatas = etapas
+  if (table === "crm_stages") {
+    const candidatas = stages
       .filter(
         (e) =>
-          e.pipeline_id === filtros.pipeline_id &&
-          (!( "id" in filtros) || e.id === filtros.id) &&
-          e.is_archived === (filtros.is_archived ?? false) &&
-          e.is_won === (filtros.is_won ?? false) &&
-          e.is_lost === (filtros.is_lost ?? false),
+          e.pipeline_id === filters.pipeline_id &&
+          (!( "id" in filters) || e.id === filters.id) &&
+          e.is_archived === (filters.is_archived ?? false) &&
+          e.is_won === (filters.is_won ?? false) &&
+          e.is_lost === (filters.is_lost ?? false),
       )
-      .sort((a, b) => (ordem === "position" ? a.position - b.position : 0));
-    const primeira = limite ? candidatas.slice(0, limite)[0] : candidatas[0];
-    return primeira ? { id: primeira.id } : null;
+      .sort((a, b) => (orderLocal === "position" ? a.position - b.position : 0));
+    const first = limitLocal ? candidatas.slice(0, limitLocal)[0] : candidatas[0];
+    return first ? { id: first.id } : null;
   }
-  if (tabela === "contacts") {
-    if (!contato || contato.id !== filtros.id) return null;
-    return contato;
+  if (table === "contacts") {
+    if (!contact || contact.id !== filters.id) return null;
+    return contact;
   }
-  if (tabela === "crm_leads") {
-    // nenhum lead aberto por padrão
+  if (table === "crm_leads") {
+
     return null;
   }
-  // campaign_recipients e demais: nenhum
+
   return null;
 }
 
-function consulta(tabela: string): Elo {
-  consultadas.push(tabela);
-  const filtros: Record<string, unknown> = {};
-  let ordem: string | null = null;
-  let limite: number | null = null;
+function query(table: string): Elo {
+  consulted.push(table);
+  const filters: Record<string, unknown> = {};
+  let orderLocal: string | null = null;
+  let limitLocal: number | null = null;
   const elo: Elo = {
     select: () => elo,
-    eq: (coluna, valor) => {
-      filtros[coluna] = valor;
+    eq: (column, value) => {
+      filters[column] = value;
       return elo;
     },
-    is: (coluna, valor) => {
-      filtros[coluna] = valor;
+    is: (column, value) => {
+      filters[column] = value;
       return elo;
     },
-    order: (coluna) => {
-      ordem = coluna;
+    order: (column) => {
+      orderLocal = column;
       return elo;
     },
     limit: (n) => {
-      limite = n;
+      limitLocal = n;
       return elo;
     },
-    maybeSingle: async () => ({ data: resolver(tabela, filtros, ordem, limite), error: null }),
-    insert: async (dados) => {
-      escritas.push({ tabela, op: "insert", dados });
+    maybeSingle: async () => ({ data: resolve(table, filters, orderLocal, limitLocal), error: null }),
+    insert: async (data) => {
+      writes.push({ tabela: table, op: "insert", dados: data });
       return { data: null, error: null };
     },
   };
@@ -135,135 +135,135 @@ function consulta(tabela: string): Elo {
 }
 
 const admin = {
-  from: (tabela: string) => consulta(tabela),
-  rpc: async (nome: string, args: Record<string, unknown>) => {
-    rpcs.push({ nome, args });
-    if (nome === "fn_nascer_lead_da_conversa") return { data: rpcDevolve, error: null };
+  from: (table: string) => query(table),
+  rpc: async (name: string, args: Record<string, unknown>) => {
+    rpcs.push({ nome: name, args });
+    if (name === "fn_nascer_lead_da_conversa") return { data: rpcReturns, error: null };
     return { data: null, error: null };
   },
 } as never;
 
-const configurada = { entrada_automatica_no_funil: { ativa: true } };
+const configured = { entrada_automatica_no_funil: { ativa: true } };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  settingsDaOrg = null;
-  etapas = [
+  settingsOfOrg = null;
+  stages = [
     {
-      id: ETAPA_ENTRADA,
-      pipeline_id: FUNIL,
+      id: STAGE_ENTRY,
+      pipeline_id: PIPELINE,
       position: 1,
       is_archived: false,
       is_won: false,
       is_lost: false,
     },
     {
-      id: ETAPA_DA_VERSAO_ANTERIOR,
-      pipeline_id: FUNIL,
+      id: STAGE_OF_VERSION_PREVIOUS,
+      pipeline_id: PIPELINE,
       position: 3,
       is_archived: false,
       is_won: false,
       is_lost: false,
     },
   ];
-  contato = {
-    id: CONTATO,
+  contact = {
+    id: CONTACT,
     display_name: "Ana Souza",
     name: null,
     phone_number: "5511999990000",
     is_blocked: false,
     is_personal: false,
   };
-  rpcDevolve = LEAD_NOVO;
-  escritas = [];
+  rpcReturns = LEAD_NEW;
+  writes = [];
   rpcs = [];
-  consultadas = [];
+  consulted = [];
 });
 
-const conversa = { organizationId: ORG, contactId: CONTATO, conversationId: CONVERSA };
+const conversation = { organizationId: ORG, contactId: CONTACT, conversationId: CONVERSATION };
 
-const rpcDoNascimento = () => rpcs.find((r) => r.nome === "fn_nascer_lead_da_conversa");
+const rpcDoBirth = () => rpcs.find((r) => r.nome === "fn_nascer_lead_da_conversa");
 
-describe("a conversa nova entra no funil", () => {
-  it("organização com entrada ligada: o negócio nasce, vinculado ao contato", async () => {
-    settingsDaOrg = configurada;
+describe("new conversation enters the funnel", () => {
+  it("organization with linked entry: the business is born, linked to the contact", async () => {
+    settingsOfOrg = configured;
 
-    const r = await abrirNegocioDaConversaNova(admin, conversa);
+    const r = await abrirNegocioDaConversaNova(admin, conversation);
 
     expect(r).toEqual({
       criado: true,
-      leadId: LEAD_NOVO,
-      pipelineId: FUNIL,
-      stageId: ETAPA_ENTRADA,
+      leadId: LEAD_NEW,
+      pipelineId: PIPELINE,
+      stageId: STAGE_ENTRY,
     });
-    const chamada = rpcDoNascimento();
-    expect(chamada?.args).toMatchObject({
+    const call = rpcDoBirth();
+    expect(call?.args).toMatchObject({
       p_org: ORG,
-      p_contact: CONTATO,
-      p_pipeline: FUNIL,
+      p_contact: CONTACT,
+      p_pipeline: PIPELINE,
       p_source: ORIGEM_DA_ENTRADA_AUTOMATICA.source,
     });
-    expect(chamada?.args.p_source_metadata).toMatchObject({});
-    expect(escritas).toHaveLength(1);
-    expect(escritas[0]?.tabela).toBe("crm_lead_activities");
-    expect(escritas[0]?.dados).toMatchObject({
-      lead_id: LEAD_NOVO,
-      contact_id: CONTATO,
+    expect(call?.args.p_source_metadata).toMatchObject({});
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.tabela).toBe("crm_lead_activities");
+    expect(writes[0]?.dados).toMatchObject({
+      lead_id: LEAD_NEW,
+      contact_id: CONTACT,
       type: "lead_created",
       source_module: "canal.ingest",
-      source_id: CONVERSA,
+      source_id: CONVERSATION,
       actor_kind: "system",
     });
     expect(rpcs.map((x) => x.nome)).toContain("emit_event");
   });
 
-  it("organização SEM configuração: nenhum negócio e NENHUMA escrita (o controle da fatia)", async () => {
-    settingsDaOrg = null;
+  it("organization WITHOUT configuration: no business and NO writing (slice control)", async () => {
+    settingsOfOrg = null;
 
-    const r = await abrirNegocioDaConversaNova(admin, conversa);
+    const r = await abrirNegocioDaConversaNova(admin, conversation);
 
     expect(r).toEqual({ criado: false, motivo: "nao_configurado" });
     expect(rpcs).toHaveLength(0);
-    expect(escritas).toHaveLength(0);
-    expect(consultadas).toEqual(["organizations"]);
+    expect(writes).toHaveLength(0);
+    expect(consulted).toEqual(["organizations"]);
   });
 
-  it("configuração DESLIGADA (com funil e etapa de uma versão anterior gravados): nenhum negócio", async () => {
-    settingsDaOrg = {
-      entrada_automatica_no_funil: { ativa: false, pipeline_id: FUNIL, stage_id: ETAPA_DA_VERSAO_ANTERIOR },
+  it("setting OFF (with funnel and step from a previous version saved): no business", async () => {
+    settingsOfOrg = {
+      entrada_automatica_no_funil: { ativa: false, pipeline_id: PIPELINE, stage_id: STAGE_OF_VERSION_PREVIOUS },
     };
 
-    const r = await abrirNegocioDaConversaNova(admin, conversa);
+    const r = await abrirNegocioDaConversaNova(admin, conversation);
 
     expect(r).toEqual({ criado: false, motivo: "nao_configurado" });
     expect(rpcs).toHaveLength(0);
-    expect(escritas).toHaveLength(0);
+    expect(writes).toHaveLength(0);
   });
 
-  it("ligada SEM funil escolhido cria o card no destino da entrada — opção (a)", async () => {
-    settingsDaOrg = { entrada_automatica_no_funil: { ativa: true, pipeline_id: null } };
+  it("on WITHOUT chosen funnel creates the card at the input destination — option (a)", async () => {
+    settingsOfOrg = { entrada_automatica_no_funil: { ativa: true, pipeline_id: null } };
 
-    const r = await abrirNegocioDaConversaNova(admin, conversa);
+    const r = await abrirNegocioDaConversaNova(admin, conversation);
 
     expect(r).toEqual({
       criado: true,
-      leadId: LEAD_NOVO,
-      pipelineId: FUNIL,
-      stageId: ETAPA_ENTRADA,
+      leadId: LEAD_NEW,
+      pipelineId: PIPELINE,
+      stageId: STAGE_ENTRY,
     });
-    expect(rpcDoNascimento()?.args).toMatchObject({ p_pipeline: FUNIL });
+    expect(rpcDoBirth()?.args).toMatchObject({ p_pipeline: PIPELINE });
   });
 
-  it("contato que já tem negócio aberto: não duplica", async () => {
-    settingsDaOrg = configurada;
-    // simula lead aberto
-    const adminComLead = {
+  it("contact that already has an open business: does not duplicate", async () => {
+    settingsOfOrg = configured;
+
+    const adminWithLead = {
       ...(admin as Record<string, unknown>),
-      from: (tabela: string) => {
-        if (tabela === "crm_leads") {
+      from: (table: string) => {
+        if (table === "crm_leads") {
           interface LeadElo {
-            select(colunas?: string): LeadElo;
-            eq(coluna: string, valor: unknown): LeadElo;
+            select(columns?: string): LeadElo;
+            eq(column: string, value: unknown): LeadElo;
             limit(n: number): LeadElo;
             maybeSingle(): Promise<{ data: { id: string } | null; error: null }>;
           }
@@ -274,56 +274,56 @@ describe("a conversa nova entra no funil", () => {
           elo.maybeSingle = async () => ({ data: { id: "existente" }, error: null });
           return elo;
         }
-        return consulta(tabela);
+        return query(table);
       },
     } as never;
-    rpcDevolve = LEAD_NOVO;
+    rpcReturns = LEAD_NEW;
 
-    const r = await abrirNegocioDaConversaNova(adminComLead, conversa);
+    const r = await abrirNegocioDaConversaNova(adminWithLead, conversation);
 
     expect(r).toEqual({ criado: false, motivo: "ja_existe" });
   });
 
-  it("contato bloqueado: não vira oportunidade", async () => {
-    settingsDaOrg = configurada;
-    contato = { ...(contato as Record<string, unknown>), is_blocked: true };
+  it("blocked contact: does not become an opportunity", async () => {
+    settingsOfOrg = configured;
+    contact = { ...(contact as Record<string, unknown>), is_blocked: true };
 
-    const r = await abrirNegocioDaConversaNova(admin, conversa);
+    const r = await abrirNegocioDaConversaNova(admin, conversation);
 
     expect(r).toEqual({ criado: false, motivo: "contato_bloqueado" });
     expect(rpcs).toHaveLength(0);
   });
 
-  it("contato pessoal: não vira oportunidade (spec 21)", async () => {
-    settingsDaOrg = configurada;
-    contato = { ...(contato as Record<string, unknown>), is_personal: true };
+  it("personal contact: does not become an opportunity (spec 21)", async () => {
+    settingsOfOrg = configured;
+    contact = { ...(contact as Record<string, unknown>), is_personal: true };
 
-    const r = await abrirNegocioDaConversaNova(admin, conversa);
+    const r = await abrirNegocioDaConversaNova(admin, conversation);
 
     expect(r).toEqual({ criado: false, motivo: "contato_pessoal" });
     expect(rpcs).toHaveLength(0);
   });
 
-  it("contato interno (equipe): NÃO ganha card — o caso que o mantenedor mediu", async () => {
-    settingsDaOrg = {
-      ...configurada,
+  it("internal contact (team): DOES NOT get a card — the case that the maintainer measured", async () => {
+    settingsOfOrg = {
+      ...configured,
       crm: { internal_contact_tags: ["equipe"] },
     };
-    contato = {
-      ...(contato as Record<string, unknown>),
+    contact = {
+      ...(contact as Record<string, unknown>),
       tags: ["equipe"],
     };
 
-    const r = await abrirNegocioDaConversaNova(admin, conversa);
+    const r = await abrirNegocioDaConversaNova(admin, conversation);
 
     expect(r).toEqual({ criado: false, motivo: "contato_interno" });
     expect(rpcs).toHaveLength(0);
   });
 
-  it("contato sem nome nem telefone: o título diz de onde veio", async () => {
-    settingsDaOrg = configurada;
-    contato = {
-      id: CONTATO,
+  it("contact without name or telephone number: the title tells where it came from", async () => {
+    settingsOfOrg = configured;
+    contact = {
+      id: CONTACT,
       display_name: null,
       name: null,
       phone_number: null,
@@ -331,23 +331,23 @@ describe("a conversa nova entra no funil", () => {
       is_personal: false,
     };
 
-    await abrirNegocioDaConversaNova(admin, conversa);
+    await abrirNegocioDaConversaNova(admin, conversation);
 
-    expect(rpcDoNascimento()?.args.p_title).toBe(
+    expect(rpcDoBirth()?.args.p_title).toBe(
       `New contact via ${ORIGEM_DA_ENTRADA_AUTOMATICA.rotulo}`,
     );
   });
 
-  it("o cadastro vence o payload: mensagem sem nome não rebatiza quem o CRM conhece", async () => {
-    settingsDaOrg = configurada;
+  it("registration beats payload: message without a name does not rename who the CRM knows", async () => {
+    settingsOfOrg = configured;
 
-    await abrirNegocioDaConversaNova(admin, { ...conversa, nomeDoContato: "~5511999990000" });
+    await abrirNegocioDaConversaNova(admin, { ...conversation, nomeDoContato: "~5511999990000" });
 
-    expect(rpcDoNascimento()?.args.p_title).toBe("Ana Souza");
+    expect(rpcDoBirth()?.args.p_title).toBe("Ana Souza");
   });
 
-  it("leitura das configurações que falha não lança: devolve erro e a conversa segue", async () => {
-    const adminComFalha = {
+  it("reading the settings that fails does not launch: it returns an error and the conversation continues", async () => {
+    const adminWithFailure = {
       from: () => ({
         select: () => ({
           eq: () => ({
@@ -360,78 +360,78 @@ describe("a conversa nova entra no funil", () => {
       },
     } as never;
 
-    const r = await abrirNegocioDaConversaNova(adminComFalha, conversa);
+    const r = await abrirNegocioDaConversaNova(adminWithFailure, conversation);
 
     expect(r).toMatchObject({ criado: false, motivo: "erro" });
     expect(loggerWarn).toHaveBeenCalled();
   });
 });
 
-describe("os motivos do nascimento chegam inteiros a quem chama", () => {
-  // O tipo antigo era uma lista própria e um `as` escondia o que a main já
-  // devolve. Aqui o nascimento é dublado: a pergunta é só se o motivo passa.
+describe("the reasons for the birth reach whoever calls", () => {
+
+
   it.each([
     [{ criado: false, motivo: "pos_venda", detalhe: "comprou há 2 dias" }],
     [{ criado: false, motivo: "contato_da_equipe" }],
-    [{ criado: false, motivo: "reaberto", detalhe: "janela de 3 dias", leadId: LEAD_NOVO }],
-  ])("%o", async (doNascimento) => {
+    [{ criado: false, motivo: "reaberto", detalhe: "janela de 3 dias", leadId: LEAD_NEW }],
+  ])("%o", async (doBirth) => {
     vi.resetModules();
     vi.doMock("@/lib/leads/nascimento-do-lead", () => ({
-      garantirLeadDaConversa: async () => doNascimento,
+      garantirLeadDaConversa: async () => doBirth,
     }));
-    settingsDaOrg = configurada;
+    settingsOfOrg = configured;
 
-    const modulo = await import("@/lib/leads/entrada-automatica-no-funil");
-    const r = await modulo.abrirNegocioDaConversaNova(admin, conversa);
+    const mod = await import("@/lib/leads/entrada-automatica-no-funil");
+    const r = await mod.abrirNegocioDaConversaNova(admin, conversation);
 
-    expect(r).toEqual(doNascimento);
+    expect(r).toEqual(doBirth);
     vi.doUnmock("@/lib/leads/nascimento-do-lead");
     vi.resetModules();
   });
 });
 
-describe("a leitura do jsonb da organização", () => {
-  it("ausente, vazio ou torto é DESLIGADO — nunca lança", () => {
+describe("reading the organization's jsonb", () => {
+  it("missing, empty or crooked is OFF — never launches", () => {
     for (const settings of [null, undefined, {}, { entrada_automatica_no_funil: null }, "lixo", 42]) {
       expect(entradaAutomaticaNoFunilDeclarada(settings)).toEqual({ ativa: false });
     }
   });
 
-  it("só o `true` explícito liga", () => {
+  it("only the explicit `true` connects", () => {
     expect(
       entradaAutomaticaNoFunilDeclarada({
-        entrada_automatica_no_funil: { ativa: "true", pipeline_id: FUNIL },
+        entrada_automatica_no_funil: { ativa: "true", pipeline_id: PIPELINE },
       }),
     ).toEqual({ ativa: false });
     expect(
       entradaAutomaticaNoFunilDeclarada({
-        entrada_automatica_no_funil: { ativa: true, pipeline_id: FUNIL },
+        entrada_automatica_no_funil: { ativa: true, pipeline_id: PIPELINE },
       }).ativa,
     ).toBe(true);
   });
 
-  it("funil e etapa de uma versão anterior são ignorados: não escolhem destino nem desligam", () => {
+  it("funnel and stage from a previous version are ignored: they do not choose destination or disconnect", () => {
     expect(
       entradaAutomaticaNoFunilDeclarada({
-        entrada_automatica_no_funil: { ativa: true, pipeline_id: FUNIL, stage_id: "primeira" },
+        entrada_automatica_no_funil: { ativa: true, pipeline_id: PIPELINE, stage_id: "primeira" },
       }),
     ).toEqual({ ativa: true });
   });
 });
 
-describe("controles de escopo da fatia", () => {
-  it("o WEBHOOK continua igual: a captação por fonte não passa por esta porta", async () => {
+describe("slice scope controls", () => {
+  it("the WEBHOOK remains the same: source capture does not pass through this port", async () => {
     const { readFile } = await import("node:fs/promises");
-    const rota = await readFile("app/api/v1/webhooks/in/[token]/route.ts", "utf8");
-    expect(rota).not.toContain("entrada-automatica-no-funil");
-    expect(rota).toContain("pipeline_id: source.default_pipeline_id");
-    expect(rota).toContain("stage_id: source.default_stage_id");
+    const route = await readFile("app/api/v1/webhooks/in/[token]/route.ts", "utf8");
+    expect(route).not.toContain("entrada-automatica-no-funil");
+    expect(route).toContain("pipeline_id: source.default_pipeline_id");
+    expect(route).toContain("stage_id: source.default_stage_id");
   });
 
-  it("quem abre conversa NÃO quebra quando a entrada no funil estoura (atendente, cron e agente de IA)", async () => {
+  it("whoever opens a conversation DOES NOT break when the entry into the funnel overflows (attendant, cron and AI agent)", async () => {
     vi.resetModules();
     vi.doMock("@/lib/atendimento/origem", () => ({
-      beginServiceAtOrigin: async () => ({ conversation_id: CONVERSA }),
+      beginServiceAtOrigin: async () => ({ conversation_id: CONVERSATION }),
     }));
     vi.doMock("@/lib/leads/entrada-automatica-no-funil", () => ({
       abrirNegocioDaConversaNova: async () => {
@@ -447,8 +447,8 @@ describe("controles de escopo da fatia", () => {
     }));
 
     const { ensureConversation } = await import("@/lib/automation/start-conversation");
-    const id = await ensureConversation({} as never, ORG, CONTATO, "sessao-1");
-    expect(id).toBe(CONVERSA);
+    const id = await ensureConversation({} as never, ORG, CONTACT, "sessao-1");
+    expect(id).toBe(CONVERSATION);
     expect(loggerError).toHaveBeenCalled();
     vi.doUnmock("@/lib/atendimento/origem");
     vi.doUnmock("@/lib/leads/entrada-automatica-no-funil");

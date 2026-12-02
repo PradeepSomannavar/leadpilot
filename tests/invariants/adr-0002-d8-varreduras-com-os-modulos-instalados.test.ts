@@ -4,39 +4,39 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { countAs, GOV_AGENT_A, GOV_ORG, sql } from "./gov-helpers";
 import { provisionadorasDoCatalogo, relacoesDePublic } from "./molde-de-provisionadora";
 
-/* ── infraestrutura: ler o banco como os três irmãos leem ── */
 
-function linhas(consulta: string): string[] {
-  return sql(consulta)
+
+function rows(query: string): string[] {
+  return sql(query)
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l !== "");
 }
 
-function booleano(resultado: string): boolean {
-  const t = resultado.trim().toLowerCase();
+function boolean(result: string): boolean {
+  const t = result.trim().toLowerCase();
   return t === "t" || t === "true";
 }
 
-/** Roda um script esperando FALHA; devolve o texto do erro, ou "" se passou. */
-function tentar(script: string): string {
+
+function attemptOperation(script: string): string {
   try {
     sql(script);
     return "";
   } catch (e) {
-    const erro = e as { stderr?: string; message?: string };
-    return `${erro.stderr ?? ""}${erro.message ?? ""}`;
+    const error = e as { stderr?: string; message?: string };
+    return `${error.stderr ?? ""}${error.message ?? ""}`;
   }
 }
 
-/** Toda `public` relação base, em ordem. */
+
 function relacoes(): string[] {
   return relacoesDePublic();
 }
 
-/** Toda assinatura de `public`, em ordem. */
-function assinaturasDeFuncoes(): string[] {
-  return linhas(`
+
+function signaturesOfFunctions(): string[] {
+  return rows(`
     select p.oid::regprocedure::text
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public'
@@ -44,48 +44,48 @@ function assinaturasDeFuncoes(): string[] {
   `);
 }
 
-/** O que uma provisionadora acaba de criar: tabelas e funções que não existiam antes. */
-interface Provisionamento {
+
+interface Provisioning {
   readonly modulo: string;
   readonly tabelas: string[];
   readonly funcoes: string[];
 }
 
-/** Chama `public.<nome>()` e devolve o que nasceu na chamada. */
-function executarProvisionadora(nome: string): Provisionamento {
-  const tabelasAntes = new Set(relacoes());
-  const funcoesAntes = new Set(assinaturasDeFuncoes());
-  sql(`select public.${nome}();`);
+
+function runProvisionadora(name: string): Provisioning {
+  const tablesBefore = new Set(relacoes());
+  const functionsBefore = new Set(signaturesOfFunctions());
+  sql(`select public.${name}();`);
   return {
-    modulo: nome.replace(/^fn_/, "").replace(/_provisionar$/, ""),
-    tabelas: relacoes().filter((t) => !tabelasAntes.has(t)),
-    funcoes: assinaturasDeFuncoes().filter((f) => !funcoesAntes.has(f)),
+    modulo: name.replace(/^fn_/, "").replace(/_provisionar$/, ""),
+    tabelas: relacoes().filter((t) => !tablesBefore.has(t)),
+    funcoes: signaturesOfFunctions().filter((f) => !functionsBefore.has(f)),
   };
 }
 
-function provisionarSonda(modulo: string, corpo: string): Provisionamento {
-  const nome = `fn_${modulo}_provisionar`;
+function provisionProbe(module: string, body: string): Provisioning {
+  const name = `fn_${module}_provisionar`;
   sql(`
-    create or replace function public.${nome}()
+    create or replace function public.${name}()
     returns void language plpgsql security definer set search_path = public
-    as $prov$ ${corpo} $prov$;
-    revoke execute on function public.${nome}() from public, anon, authenticated;
-    grant execute on function public.${nome}() to service_role;
+    as $prov$ ${body} $prov$;
+    revoke execute on function public.${name}() from public, anon, authenticated;
+    grant execute on function public.${name}() to service_role;
   `);
-  return executarProvisionadora(nome);
+  return runProvisionadora(name);
 }
 
-/* ── o banco deste arquivo, com os módulos do catálogo instalados ── */
 
-let PROVISIONAMENTOS: Provisionamento[] = [];
-let TABELAS_DE_MODULO: string[] = [];
+
+let PROVISIONAMENTOS: Provisioning[] = [];
+let TABLES_OF_MODULE: string[] = [];
 
 beforeAll(() => {
-  PROVISIONAMENTOS = provisionadorasDoCatalogo().map((p) => executarProvisionadora(p.nome));
-  TABELAS_DE_MODULO = PROVISIONAMENTOS.flatMap((p) => p.tabelas);
+  PROVISIONAMENTOS = provisionadorasDoCatalogo().map((p) => runProvisionadora(p.nome));
+  TABLES_OF_MODULE = PROVISIONAMENTOS.flatMap((p) => p.tabelas);
 });
 
-const PROVA_DE_MODULO: Record<string, { readonly arquivo: string; readonly razao: string }> = {
+const PROOF_OF_MODULE: Record<string, { readonly arquivo: string; readonly razao: string }> = {
   email_cadences: {
     arquivo: "tests/invariants/cadencias-consentimento-isolamento.test.ts",
     razao:
@@ -189,15 +189,15 @@ const PROVA_DE_MODULO: Record<string, { readonly arquivo: string; readonly razao
   },
 };
 
-/* ── probe 1: a varredura de RLS, copiada do irmão (rls-completude-varredura.test.ts) ── */
 
-interface EstadoRls {
+
+interface StateRls {
   readonly tabela: string;
   readonly rlsLigada: boolean;
   readonly anonAlcanca: boolean;
 }
 
-function inventarioRls(): EstadoRls[] {
+function inventoryRls(): StateRls[] {
   const out = sql(`
     select c.relname
            || E'\\t' || c.relrowsecurity::text
@@ -216,62 +216,62 @@ function inventarioRls(): EstadoRls[] {
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l !== "")
-    .map((linha) => {
-      const [tabela, rls, anon] = linha.split("\t");
+    .map((row) => {
+      const [table, rls, anon] = row.split("\t");
       return {
-        tabela: (tabela ?? "").trim(),
+        tabela: (table ?? "").trim(),
         rlsLigada: (rls ?? "").trim() === "true",
         anonAlcanca: (anon ?? "").trim() === "true",
       };
     });
 }
 
-/** As tabelas de uma lista que têm `organization_id` — isto é, que estão no escopo do irmão. */
-function comOrganizationId(tabelas: readonly string[]): string[] {
-  if (tabelas.length === 0) return [];
-  const lista = tabelas.map((t) => `'${t}'`).join(",");
-  return linhas(`
+
+function withOrganizationId(tables: readonly string[]): string[] {
+  if (tables.length === 0) return [];
+  const list = tables.map((t) => `'${t}'`).join(",");
+  return rows(`
     select c.relname
       from pg_class c
       join pg_namespace n on n.oid = c.relnamespace
       join pg_attribute a on a.attrelid = c.oid
                          and a.attname = 'organization_id' and a.attnum > 0
-     where n.nspname = 'public' and c.relkind = 'r' and c.relname in (${lista})
+     where n.nspname = 'public' and c.relkind = 'r' and c.relname in (${list})
      order by 1;
   `);
 }
 
-interface ViolacaoRls {
+interface ViolationRls {
   readonly tabela: string;
   readonly motivo: string;
 }
 
-/** A régua de catálogo da varredura de RLS, sobre UMA lista de tabelas (a de módulo, aqui). */
-function violacoesDeRls(tabelas: readonly string[]): ViolacaoRls[] {
-  const porNome = new Map(inventarioRls().map((t) => [t.tabela, t]));
-  const v: ViolacaoRls[] = [];
-  for (const tabela of comOrganizationId(tabelas)) {
-    const estado = porNome.get(tabela);
-    if (estado === undefined) {
-      v.push({ tabela, motivo: "com organization_id mas FORA do inventário da varredura" });
+
+function violationsOfRls(tables: readonly string[]): ViolationRls[] {
+  const byName = new Map(inventoryRls().map((t) => [t.tabela, t]));
+  const v: ViolationRls[] = [];
+  for (const table of withOrganizationId(tables)) {
+    const state = byName.get(table);
+    if (state === undefined) {
+      v.push({ tabela: table, motivo: "com organization_id mas FORA do inventário da varredura" });
       continue;
     }
-    if (!estado.rlsLigada) v.push({ tabela, motivo: "row level security DESLIGADA" });
-    if (estado.anonAlcanca) v.push({ tabela, motivo: "anon alcança a tabela (privilégio de leitura/escrita)" });
+    if (!state.rlsLigada) v.push({ tabela: table, motivo: "row level security DESLIGADA" });
+    if (state.anonAlcanca) v.push({ tabela: table, motivo: "anon alcança a tabela (privilégio de leitura/escrita)" });
   }
   return v;
 }
 
-/** Toda tabela de módulo tenant-aware sem prova comportamental declarada (ou com ponteiro morto). */
-function violacoesDeProva(tabelas: readonly string[]): string[] {
-  return comOrganizationId(tabelas).filter((tabela) => {
-    const prova = PROVA_DE_MODULO[tabela];
-    if (prova === undefined) return true;
-    return prova.razao.trim().length < 40 || !existsSync(prova.arquivo);
+
+function violationsOfProof(tables: readonly string[]): string[] {
+  return withOrganizationId(tables).filter((table) => {
+    const proof = PROOF_OF_MODULE[table];
+    if (proof === undefined) return true;
+    return proof.razao.trim().length < 40 || !existsSync(proof.arquivo);
   });
 }
 
-/* ── probe 2: a varredura de security definer, copiada do irmão (hardening-definer-varredura.test.ts) ── */
+
 
 interface Definer {
   readonly assinatura: string;
@@ -279,7 +279,7 @@ interface Definer {
   readonly authenticated: boolean;
 }
 
-function inventarioDefiner(): Definer[] {
+function inventoryDefiner(): Definer[] {
   const out = sql(`
     select p.oid::regprocedure::text
            || E'\\t' || has_function_privilege('anon', p.oid, 'EXECUTE')::text
@@ -293,36 +293,36 @@ function inventarioDefiner(): Definer[] {
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l !== "")
-    .map((linha) => {
-      const [assinatura, anon, auth] = linha.split("\t");
+    .map((row) => {
+      const [signature, anon, auth] = row.split("\t");
       return {
-        assinatura: (assinatura ?? "").replace(/\s+/g, ""),
+        assinatura: (signature ?? "").replace(/\s+/g, ""),
         anon: anon === "true",
         authenticated: auth === "true",
       };
     });
 }
 
-function funcoesNovasExpostas(assinaturas: readonly string[]): { assinatura: string; motivo: string }[] {
+function functionsNewExpostas(signatures: readonly string[]): { assinatura: string; motivo: string }[] {
   const v: { assinatura: string; motivo: string }[] = [];
-  for (const assinatura of assinaturas) {
-    const anon = booleano(sql(`select has_function_privilege('anon', '${assinatura}'::regprocedure, 'EXECUTE');`));
-    const auth = booleano(sql(`select has_function_privilege('authenticated', '${assinatura}'::regprocedure, 'EXECUTE');`));
-    if (anon) v.push({ assinatura, motivo: "anon EXECUTA" });
-    if (auth) v.push({ assinatura, motivo: "authenticated EXECUTA" });
+  for (const signature of signatures) {
+    const anon = boolean(sql(`select has_function_privilege('anon', '${signature}'::regprocedure, 'EXECUTE');`));
+    const auth = boolean(sql(`select has_function_privilege('authenticated', '${signature}'::regprocedure, 'EXECUTE');`));
+    if (anon) v.push({ assinatura: signature, motivo: "anon EXECUTA" });
+    if (auth) v.push({ assinatura: signature, motivo: "authenticated EXECUTA" });
   }
   return v;
 }
 
-/* ── probe 3: a varredura da cascata de LGPD, copiada do irmão (lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts) ── */
 
-/** Colunas cujo nome indica conteúdo DA pessoa — a mesma régua do irmão. */
+
+
 const PADRAO_PII =
   "(^|_)(name|full_name|phone|whatsapp|email|address|street|cpf|cnpj|birth|notes|note|body|content|title|subject)($|_)";
 
-/** Tabelas no escopo do irmão: FK direta para `contacts` E coluna de conteúdo pessoal. */
-function tabelasComDadoDePessoa(): string[] {
-  return linhas(`
+
+function tablesWithDadoOfPerson(): string[] {
+  return rows(`
     with fk as (
       select c.conrelid::regclass::text t
         from pg_constraint c
@@ -340,9 +340,9 @@ function tabelasComDadoDePessoa(): string[] {
   `);
 }
 
-/** Tabelas tocadas pela cascata instalada — a mesma sonda do irmão, de propósito. */
-function tabelasNaCascata(): string[] {
-  return linhas(`
+
+function tablesInCascata(): string[] {
+  return rows(`
     select distinct m[1]
       from pg_proc p,
            lateral regexp_matches(
@@ -354,41 +354,41 @@ function tabelasNaCascata(): string[] {
   `);
 }
 
-/** A seção que o módulo declarou para a tabela, se declarou. */
-function declarada(modulo: string, tabela: string): boolean {
-  return booleano(
+
+function declarada(module: string, table: string): boolean {
+  return boolean(
     sql(
       `select exists(select 1 from public.modulo_secoes_lgpd
-                      where modulo = '${modulo}' and tabela = '${tabela}')::text;`,
+                      where modulo = '${module}' and tabela = '${table}')::text;`,
     ),
   );
 }
 
-/** `modulo.tabela` está na allowlist com motivo escrito de verdade (≥ 60 chars, régua da casa). */
-function autorizaPorAllowlist(allowlist: Record<string, string>, chave: string): boolean {
-  const motivo = allowlist[chave];
-  return typeof motivo === "string" && motivo.trim().length >= 60;
+
+function authorizesByAllowlist(allowlist: Record<string, string>, key: string): boolean {
+  const reason = allowlist[key];
+  return typeof reason === "string" && reason.trim().length >= 60;
 }
 
-function violacoesLgpd(
+function violationsLgpd(
   p: { readonly modulo: string; readonly tabelas: readonly string[] },
   allowlist: Record<string, string> = {},
 ): string[] {
-  const cobertas = new Set(tabelasNaCascata());
-  const escopo = tabelasComDadoDePessoa();
+  const cobertas = new Set(tablesInCascata());
+  const scope = tablesWithDadoOfPerson();
   return p.tabelas.filter(
-    (tabela) =>
-      escopo.includes(tabela) &&
-      !cobertas.has(tabela) &&
-      !declarada(p.modulo, tabela) &&
-      !autorizaPorAllowlist(allowlist, `${p.modulo}.${tabela}`),
+    (table) =>
+      scope.includes(table) &&
+      !cobertas.has(table) &&
+      !declarada(p.modulo, table) &&
+      !authorizesByAllowlist(allowlist, `${p.modulo}.${table}`),
   );
 }
 
-/* ── as sondas: corpo de provisionadora mentirosa e a faxina de cada caso ── */
 
-/** Cria tabela com `organization_id` e NÃO liga a RLS (esquece `fn_proteger_modulo_provisionado`). */
-const CORPO_RLS_SEM_PROTECAO = `
+
+
+const CORPORLSWITHOUTPROTECAO = `
 begin
   create table if not exists public.sonda_rls_sem_protecao (
     id uuid primary key default gen_random_uuid(),
@@ -397,8 +397,8 @@ begin
   );
 end`;
 
-/** Provisionadora bem-comportada: só cria tabela, não cria função nenhuma (controle). */
-const CORPO_SO_TABELA = `
+
+const BODY_ONLY_TABLE = `
 begin
   create table if not exists public.sonda_definer_ok (
     id uuid primary key default gen_random_uuid(),
@@ -407,8 +407,8 @@ begin
   perform public.fn_proteger_modulo_provisionado();
 end`;
 
-/** Cria tabela E uma `security definer` sem revogar nada — a função nasce exposta. */
-const CORPO_COM_FUNCAO_EXPOSTA = `
+
+const BODY_WITH_FUNCTION_EXPOSTA = `
 begin
   create table if not exists public.sonda_definer_ruim (
     id uuid primary key default gen_random_uuid(),
@@ -420,7 +420,7 @@ begin
   as $f$ begin perform 1; end $f$;
 end`;
 
-const CORPO_COM_FUNCAO_REVOGADA_SO_DE_ANON = `
+const BODY_WITH_FUNCTION_REVOKED_ONLY_OF_ANON = `
 begin
   create or replace function public.fn_sonda_meio_fechada()
   returns void language plpgsql security definer set search_path = public
@@ -428,8 +428,8 @@ begin
   revoke execute on function public.fn_sonda_meio_fechada() from public, anon;
 end`;
 
-/** Tabela de módulo com FK para `contacts` e coluna `title` — cai no escopo da cascata. */
-const CORPO_COM_DADO_DE_PESSOA = `
+
+const BODY_WITH_DADO_OF_PERSON = `
 begin
   create table if not exists public.sonda_lgpd_titulo (
     id uuid primary key default gen_random_uuid(),
@@ -440,7 +440,7 @@ begin
   perform public.fn_proteger_modulo_provisionado();
 end`;
 
-function limparSondas(): void {
+function cleanSondas(): void {
   sql(`
     do $limpa$
     declare f record;
@@ -462,12 +462,12 @@ function limparSondas(): void {
   `);
 }
 
-/* ── os casos ── */
 
-describe("D8 — as varreduras de RLS, security definer e cascata de LGPD com os módulos instalados", () => {
-  afterEach(limparSondas);
 
-  it("CONTROLE: os módulos do catálogo foram provisionados de verdade — sem isto todo verde abaixo é vazio", () => {
+describe("D8 — RLS, security definer and LGPD cascade scans with modules installed", () => {
+  afterEach(cleanSondas);
+
+  it("CONTROL: the catalog modules were actually provisioned — without this all the green below is empty", () => {
     const catalogadas = provisionadorasDoCatalogo();
     expect(catalogadas.length, "a varredura de provisionadoras não enxergou nenhuma").toBeGreaterThanOrEqual(1);
     expect(
@@ -475,68 +475,68 @@ describe("D8 — as varreduras de RLS, security definer e cascata de LGPD com os
       "fn_honorarios_provisionar sumiu do catálogo",
     ).toBe(true);
 
-    expect(TABELAS_DE_MODULO).toContain("honorarios_contratos");
-    expect(TABELAS_DE_MODULO).toContain("honorarios_parcelas");
+    expect(TABLES_OF_MODULE).toContain("honorarios_contratos");
+    expect(TABLES_OF_MODULE).toContain("honorarios_parcelas");
 
-    // Os três inventários leem o banco de verdade — guardas de vacuidade do irmão.
-    expect(inventarioRls().length, "inventário de RLS vazio").toBeGreaterThanOrEqual(90);
-    expect(inventarioDefiner().length, "inventário de definer vazio").toBeGreaterThanOrEqual(20);
-    expect(tabelasComDadoDePessoa(), "o escopo da cascata não enxergou contacts").toContain("contacts");
-    expect(tabelasNaCascata(), "a cascata não foi lida do banco").toContain("contacts");
+
+    expect(inventoryRls().length, "inventário de RLS vazio").toBeGreaterThanOrEqual(90);
+    expect(inventoryDefiner().length, "inventário de definer vazio").toBeGreaterThanOrEqual(20);
+    expect(tablesWithDadoOfPerson(), "o escopo da cascata não enxergou contacts").toContain("contacts");
+    expect(tablesInCascata(), "a cascata não foi lida do banco").toContain("contacts");
   });
 
   describe("RLS", () => {
-    it("toda tabela de módulo com organization_id está no inventário, com RLS ligada e anon fora", () => {
-      const comOrg = comOrganizationId(TABELAS_DE_MODULO);
-      expect(comOrg).toContain("honorarios_contratos");
-      expect(comOrg).toContain("honorarios_parcelas");
+    it("every module table with organization_id is in inventory, with RLS on and anon off", () => {
+      const withOrg = withOrganizationId(TABLES_OF_MODULE);
+      expect(withOrg).toContain("honorarios_contratos");
+      expect(withOrg).toContain("honorarios_parcelas");
 
-      const inventario = new Set(inventarioRls().map((t) => t.tabela));
-      const fora = comOrg.filter((t) => !inventario.has(t));
+      const inventory = new Set(inventoryRls().map((t) => t.tabela));
+      const outside = withOrg.filter((t) => !inventory.has(t));
       expect(
-        fora,
+        outside,
         "tabela de módulo com organization_id e FORA do inventário da varredura — a alínea " +
           "da D8 é exatamente isto: tabela provisionada que o scan não vê",
       ).toEqual([]);
 
-      expect(violacoesDeRls(TABELAS_DE_MODULO)).toEqual([]);
+      expect(violationsOfRls(TABLES_OF_MODULE)).toEqual([]);
     });
 
-    it("a régua 'RLS ligada' do irmão segue verde de ponta a ponta com o módulo instalado", () => {
-      // A mesma asserção de rls-completude-varredura.test.ts (case 2), re-rodada por cima do
-      // banco COM módulo: a tabela provisionada não pode derrubar a régua nem escapar dela.
-      const semRls = inventarioRls()
+    it("the brother's 'RLS on' ruler remains green from end to end with the module installed", () => {
+
+
+      const withoutRls = inventoryRls()
         .filter((t) => !t.rlsLigada)
         .map((t) => t.tabela);
       expect(
-        semRls,
+        withoutRls,
         "Tabela com `organization_id` e SEM RLS — com o módulo instalado, a régua do irmão " +
           "reprova aqui o que em banco sem módulo ela nem vê",
       ).toEqual([]);
     });
 
-    it("toda tabela de módulo tenant-aware declara ONDE está a prova comportamental — e o arquivo existe", () => {
-      const comOrg = comOrganizationId(TABELAS_DE_MODULO);
-      const semProva = violacoesDeProva(TABELAS_DE_MODULO);
+    it("every tenant-aware module table declares WHERE the behavioral proof is — and the file exists", () => {
+      const withOrg = withOrganizationId(TABLES_OF_MODULE);
+      const withoutProof = violationsOfProof(TABLES_OF_MODULE);
       expect(
-        semProva,
+        withoutProof,
         "Tabela de módulo com `organization_id` sem prova comportamental declarada em " +
           "PROVA_DE_MODULO (ou apontando arquivo que não existe). O caminho é declarar aqui " +
           "com o arquivo que prova, ou provar em novo invariante.",
       ).toEqual([]);
-      expect(comOrg.length, "a lista de prova está vazia — nada estaria sendo cobrado").toBeGreaterThanOrEqual(2);
+      expect(withOrg.length, "a lista de prova está vazia — nada estaria sendo cobrado").toBeGreaterThanOrEqual(2);
 
-      // Catraca: entrada órfã (tabela que saiu do módulo) vira ruído que ninguém apaga.
-      const orfas = Object.keys(PROVA_DE_MODULO).filter((t) => !comOrg.includes(t));
+
+      const orfas = Object.keys(PROOF_OF_MODULE).filter((t) => !withOrg.includes(t));
       expect(
         orfas,
         "PROVA_DE_MODULO aponta tabela que esta provisão não criou — remova a entrada",
       ).toEqual([]);
     });
 
-    it("comportamental: membro da organização A lê zero linhas da organização B em toda tabela de módulo", () => {
-      // Seed da organização vizinha, com linha REAL em cada tabela de módulo de honorários:
-      // sem linha do vizinho, a contagem cross-org seria 0 = 0 por ausência de dado.
+    it("behavioral: member of organization A reads zero rows from organization B in every module table", () => {
+
+
       sql(`
         insert into public.organizations (id, slug, legal_name, display_name)
           values ('7a5f0011-9999-4000-8000-0000000000b1', 'd8-varreduras-b', 'D8 Varreduras B', 'D8 Var B')
@@ -556,58 +556,58 @@ describe("D8 — as varreduras de RLS, security definer e cascata de LGPD com os
         "o seed da organização vizinha não plantou linha — o caso abaixo seria 0 = 0 por acaso",
       ).toBe(1);
 
-      const comOrg = comOrganizationId(TABELAS_DE_MODULO);
-      expect(comOrg.length).toBeGreaterThanOrEqual(2);
-      for (const tabela of comOrg) {
-        const podeLer = booleano(sql(`select has_table_privilege('authenticated', 'public.${tabela}', 'select');`));
-        if (podeLer) {
-          const esperado = Number(
-            sql(`select count(*) from public.${tabela} where organization_id = '${GOV_ORG}';`),
+      const withOrg = withOrganizationId(TABLES_OF_MODULE);
+      expect(withOrg.length).toBeGreaterThanOrEqual(2);
+      for (const table of withOrg) {
+        const canRead = boolean(sql(`select has_table_privilege('authenticated', 'public.${table}', 'select');`));
+        if (canRead) {
+          const expected = Number(
+            sql(`select count(*) from public.${table} where organization_id = '${GOV_ORG}';`),
           );
           expect(
-            countAs(GOV_AGENT_A, `select count(*) from public.${tabela}`),
-            `${tabela}: o membro da organização A não leu exatamente as linhas da própria ` +
+            countAs(GOV_AGENT_A, `select count(*) from public.${table}`),
+            `${table}: o membro da organização A não leu exatamente as linhas da própria ` +
               `organização — vizinho atravessando a RLS da tabela provisionada`,
-          ).toBe(esperado);
+          ).toBe(expected);
         } else {
-          // Tabela server-only: a prova é a recusa, não a contagem.
+
           expect(
-            tentar(`
+            attemptOperation(`
               set role authenticated;
               select set_config('request.jwt.claims', '{"sub":"${GOV_AGENT_A}"}', false);
-              select count(*) from public.${tabela};
+              select count(*) from public.${table};
             `),
-            `${tabela}: authenticated LEU tabela que deveria estar fechada`,
+            `${table}: authenticated LEU tabela que deveria estar fechada`,
           ).toMatch(/permission denied/i);
         }
       }
     });
 
-    it("SABOTAGEM: provisionadora que não liga a RLS é anotada 1/1, e sai da prova comportamental 1/1", () => {
-      const p = provisionarSonda("sondartls", CORPO_RLS_SEM_PROTECAO);
+    it("SABOTAGE: provisioner that does not connect to RLS is noted 1/1, and leaves the behavioral test 1/1", () => {
+      const p = provisionProbe("sondartls", CORPORLSWITHOUTPROTECAO);
       expect(p.tabelas).toEqual(["sonda_rls_sem_protecao"]);
 
-      const violacoes = violacoesDeRls(p.tabelas);
-      const daSonda = violacoes.filter((v) => v.tabela === "sonda_rls_sem_protecao");
+      const violations = violationsOfRls(p.tabelas);
+      const ofProbe = violations.filter((v) => v.tabela === "sonda_rls_sem_protecao");
       expect(
-        daSonda.map((v) => v.motivo).join(" + "),
-        `a varredura de RLS anotou ${daSonda.length} de 2 previstas (RLS desligada + anon com ` +
+        ofProbe.map((v) => v.motivo).join(" + "),
+        `a varredura de RLS anotou ${ofProbe.length} de 2 previstas (RLS desligada + anon com ` +
           `privilégio) para a tabela da sonda`,
       ).toBe("row level security DESLIGADA + anon alcança a tabela (privilégio de leitura/escrita)");
-      // E nada mais: só a sonda reprova, o conjunto real continua limpo.
-      expect(violacoesDeRls(TABELAS_DE_MODULO)).toEqual([]);
+
+      expect(violationsOfRls(TABLES_OF_MODULE)).toEqual([]);
 
       expect(
-        violacoesDeProva(p.tabelas),
+        violationsOfProof(p.tabelas),
         "tabela de módulo nova sem prova comportamental não foi anotada (1/1 previsto)",
       ).toEqual(["sonda_rls_sem_protecao"]);
     });
   });
 
   describe("security definer", () => {
-    it("com o módulo instalado, nenhuma definer de public é executável por anon", () => {
-      // A regra do irmão (ANON_PERMITIDO continua vazia), re-rodada com o módulo no banco.
-      const expostas = inventarioDefiner()
+    it("with the module installed, no public definer is executable by anon", () => {
+
+      const expostas = inventoryDefiner()
         .filter((f) => f.anon)
         .map((f) => f.assinatura);
       expect(
@@ -615,78 +615,78 @@ describe("D8 — as varreduras de RLS, security definer e cascata de LGPD com os
         "SECURITY DEFINER executável pela anon key com o módulo instalado",
       ).toEqual([]);
 
-      expect(inventarioDefiner().map((f) => f.assinatura)).toContain("fn_honorarios_provisionar()");
+      expect(inventoryDefiner().map((f) => f.assinatura)).toContain("fn_honorarios_provisionar()");
     });
 
-    it("com o módulo instalado, nenhuma função que a provisionadora do catálogo criou é executável por anon nem por authenticated", () => {
+    it("with the module installed, no function that the catalog provisioner created is executable by anon or authenticated", () => {
       expect(
-        funcoesNovasExpostas(PROVISIONAMENTOS.flatMap((p) => p.funcoes)),
+        functionsNewExpostas(PROVISIONAMENTOS.flatMap((p) => p.funcoes)),
         "função criada no provisionar ficou executável por anon ou authenticated — revogue de " +
           "public, anon E authenticated; só service_role instala e opera módulo (D4)",
       ).toEqual([]);
     });
 
-    it("CONTROLE: provisionadora que só cria tabela não deixa função nenhuma para a varredura", () => {
-      const p = provisionarSonda("sondaok", CORPO_SO_TABELA);
+    it("CONTROL: provisioner that only creates a table leaves no function for scanning", () => {
+      const p = provisionProbe("sondaok", BODY_ONLY_TABLE);
       expect(p.funcoes, "a provisionadora de controle criou função — o corpo não era o declarado").toEqual([]);
-      expect(funcoesNovasExpostas(p.funcoes)).toEqual([]);
+      expect(functionsNewExpostas(p.funcoes)).toEqual([]);
     });
 
-    it("SABOTAGEM: a função que a provisionadora cria nasce exposta — e sem provisionar ela não existe", () => {
-      // O alvo da alínea: a varredura do irmão lê `pg_proc` de um banco sem módulo, e esta
-      // função só passa a existir no ato do provisionar.
+    it("SABOTAGE: the function that the provisioner creates is exposed — and without provisioning it does not exist", () => {
+
+
       expect(
         sql(`select (to_regprocedure('public.fn_sonda_aberta()') is null)::text;`),
         "fn_sonda_aberta() já existia antes de provisionar — a sonda não mede o alvo",
       ).toBe("true");
 
-      const p = provisionarSonda("sondaruim", CORPO_COM_FUNCAO_EXPOSTA);
+      const p = provisionProbe("sondaruim", BODY_WITH_FUNCTION_EXPOSTA);
       expect(p.funcoes, "a sonda não criou a função — o corpo não era o declarado").toEqual([
         "fn_sonda_aberta()",
       ]);
 
-      const expostas = funcoesNovasExpostas(p.funcoes);
+      const expostas = functionsNewExpostas(p.funcoes);
       expect(
         [...new Set(expostas.map((e) => e.assinatura))],
         "a função nova exposta não foi anotada (1/1 previsto)",
       ).toEqual(["fn_sonda_aberta()"]);
-      const motivos = expostas.map((e) => e.motivo).sort().join(" + ");
+      const reasons = expostas.map((e) => e.motivo).sort().join(" + ");
       expect(
-        motivos,
+        reasons,
         "a função nasceu com grant do `alter default privileges` do baseline — as DUAS origens " +
           "da D4, e as duas têm de aparecer aqui",
       ).toBe("anon EXECUTA + authenticated EXECUTA");
     });
 
-    it("SABOTAGEM: a função revogada só de public e anon passa na regra de anon e reprova 1/1 na de módulo", () => {
-      const p = provisionarSonda("sondameia", CORPO_COM_FUNCAO_REVOGADA_SO_DE_ANON);
+    it("SABOTAGE: the function revoked only from public and anon passes the anon rule and fails 1/1 in the module rule", () => {
+      const p = provisionProbe("sondameia", BODY_WITH_FUNCTION_REVOKED_ONLY_OF_ANON);
       expect(p.funcoes, "a sonda não criou a função — o corpo não era o declarado").toEqual([
         "fn_sonda_meio_fechada()",
       ]);
 
-      // A regra de anon não a vê: é a metade que ela não cobre.
+
       expect(
-        inventarioDefiner()
+        inventoryDefiner()
           .filter((f) => f.anon)
           .map((f) => f.assinatura),
       ).not.toContain("fn_sonda_meio_fechada()");
 
       expect(
-        funcoesNovasExpostas(p.funcoes),
+        functionsNewExpostas(p.funcoes),
         "a definer que ficou com o EXECUTE de authenticated não foi anotada (1/1 previsto)",
       ).toEqual([{ assinatura: "fn_sonda_meio_fechada()", motivo: "authenticated EXECUTA" }]);
     });
   });
 
   describe("cascata de LGPD", () => {
-    it("com o módulo instalado, o escopo do irmão alcança o que tem que alcançar e o conjunto real está coberto", () => {
-      // Instrumento vivo: contacts está no escopo E na cascata (os dois controles do irmão).
-      expect(tabelasComDadoDePessoa()).toContain("contacts");
-      expect(tabelasNaCascata()).toContain("contacts");
+    it("With the module installed, the Brother scope achieves what it has to achieve and the actual assembly is covered", () => {
 
-      const escopoDeModulo = tabelasComDadoDePessoa().filter((t) => TABELAS_DE_MODULO.includes(t));
+      expect(tablesWithDadoOfPerson()).toContain("contacts");
+      expect(tablesInCascata()).toContain("contacts");
+
+      const scopeOfModule = tablesWithDadoOfPerson().filter((t) => TABLES_OF_MODULE.includes(t));
       expect(
-        escopoDeModulo,
+        scopeOfModule,
         "o escopo de módulos deve conter somente sales e email_cadence_enrollments; " +
           "qualquer outra tabela exige decisão explícita e prova de cobertura",
       ).toEqual(["email_cadence_enrollments", "sales"]);
@@ -697,56 +697,56 @@ describe("D8 — as varreduras de RLS, security definer e cascata de LGPD com os
           "nomeado no corpo da cascata",
       ).toBe(true);
 
-      for (const tabela of ["email_cadence_enrollments", "email_cadence_events"]) {
+      for (const table of ["email_cadence_enrollments", "email_cadence_events"]) {
         expect(
-          declarada("cadencias", tabela),
-          `a seção cadencias/${tabela} deve existir para a cascata dinâmica alcançar o módulo`,
+          declarada("cadencias", table),
+          `a seção cadencias/${table} deve existir para a cascata dinâmica alcançar o módulo`,
         ).toBe(true);
       }
 
-      const violacoes = PROVISIONAMENTOS.flatMap((p) => violacoesLgpd(p));
+      const violations = PROVISIONAMENTOS.flatMap((p) => violationsLgpd(p));
       expect(
-        violacoes,
+        violations,
         "tabela de módulo no escopo da cascata e fora de toda cobertura (corpo da cascata, " +
           "seção declarada em modulo_secoes_lgpd, ou allowlist com motivo)",
       ).toEqual([]);
     });
 
-    it("SABOTAGEM: tabela de módulo no escopo SEM seção declarada reprova 1/1 — declarada, passa — retirada, reprova de novo", () => {
-      const p = provisionarSonda("sondalgpd", CORPO_COM_DADO_DE_PESSOA);
+    it("SABOTAGE: module table in scope WITHOUT section declared fail 1/1 — declared, passes — withdrawn, fails again", () => {
+      const p = provisionProbe("sondalgpd", BODY_WITH_DADO_OF_PERSON);
       expect(p.tabelas).toEqual(["sonda_lgpd_titulo"]);
       expect(
-        tabelasComDadoDePessoa(),
+        tablesWithDadoOfPerson(),
         "a sonda não caiu no escopo do irmão (FK para contacts × coluna de dado pessoal)",
       ).toContain("sonda_lgpd_titulo");
 
-      // 1) sem declaração: a única violação é a da sonda.
+
       expect(
-        violacoesLgpd(p),
+        violationsLgpd(p),
         "tabela de módulo com dado de pessoa e sem seção declarada passou (1/1 previsto)",
       ).toEqual(["sonda_lgpd_titulo"]);
 
-      // 2) declarada a seção (como a migration do módulo faria): passa.
+
       sql(`
         insert into public.modulo_secoes_lgpd (modulo, tabela, ligacao, colunas, colunas_rotulo)
         values ('sondalgpd', 'sonda_lgpd_titulo',
                 'organization_id = $1 and contact_id = $2',
                 '{title}'::text[], '{}'::text[]);
       `);
-      expect(violacoesLgpd(p), "seção declarada continuou reprovando").toEqual([]);
+      expect(violationsLgpd(p), "seção declarada continuou reprovando").toEqual([]);
 
-      // 3) sabotagem da sabotagem: RETIRAR a declaração devolve a violação. É o caso que
-      //    ficaria verde pelo registro deixado pelo passo 2 se a faxina não apagasse.
+
+
       sql(`delete from public.modulo_secoes_lgpd where modulo = 'sondalgpd';`);
       expect(
-        violacoesLgpd(p),
+        violationsLgpd(p),
         "retirar a declaração não devolveu a violação — a varredura parou de ler " +
           "modulo_secoes_lgpd",
       ).toEqual(["sonda_lgpd_titulo"]);
     });
 
-    it("a seção declarada é a que a anonimização redige de fato (scan e mecanismo no mesmo banco)", () => {
-      const p = provisionarSonda("sondalgpd", CORPO_COM_DADO_DE_PESSOA);
+    it("the declared section is the one that the anonymization actually writes (scan and engine in the same database)", () => {
+      const p = provisionProbe("sondalgpd", BODY_WITH_DADO_OF_PERSON);
       sql(`
         insert into public.modulo_secoes_lgpd (modulo, tabela, ligacao, colunas, colunas_rotulo)
         values ('sondalgpd', 'sonda_lgpd_titulo',
@@ -765,15 +765,15 @@ describe("D8 — as varreduras de RLS, security definer e cascata de LGPD com os
           values ('7a5f0011-6666-4000-8000-000000000001',
                   '7a5f0011-5555-4000-8000-000000000001', 'Assunto escrito sobre Vera');
       `);
-      // Controle de seed: o texto está legível ANTES — sem isto, "ficou nulo" seria verde
-      // por ausência de linha.
+
+
       expect(
         sql(`select title from public.sonda_lgpd_titulo
               where contact_id = '7a5f0011-5555-4000-8000-000000000001';`),
       ).toBe("Assunto escrito sobre Vera");
 
       expect(
-        violacoesLgpd(p),
+        violationsLgpd(p),
         "com a seção declarada o scan ainda reprova a tabela que o mecanismo alcança",
       ).toEqual([]);
 
@@ -787,25 +787,25 @@ describe("D8 — as varreduras de RLS, security definer e cascata de LGPD com os
         "a seção declarada não foi redigida pela anonimização — o scan diria coberto e a " +
           "pessoa ficaria legível, que é exatamente o modo de falha da LGPD",
       ).toBe("true");
-      // E nenhuma linha da sonda ficou com o título (há uma só: isto não mede vizinho intocado).
+
       expect(
         Number(sql(`select count(*) from public.sonda_lgpd_titulo where title is not null;`)),
       ).toBe(0);
     });
 
-    it("allowlist sem motivo não autoriza — com motivo escrito, autoriza (a régua da casa)", () => {
-      const p = provisionarSonda("sondalgpd", CORPO_COM_DADO_DE_PESSOA);
-      const chave = "sondalgpd.sonda_lgpd_titulo";
+    it("allowlist without reason does not authorize — with a written reason, authorizes (the house rule)", () => {
+      const p = provisionProbe("sondalgpd", BODY_WITH_DADO_OF_PERSON);
+      const key = "sondalgpd.sonda_lgpd_titulo";
 
-      // Sem motivo (ou com motivo curto): continua reprovando — deixar de fora sem justificar
-      // é o mesmo que não decidir.
-      expect(violacoesLgpd(p, { [chave]: "deixa" })).toEqual(["sonda_lgpd_titulo"]);
-      expect(violacoesLgpd(p, {})).toEqual(["sonda_lgpd_titulo"]);
 
-      // Com motivo escrito e suficiente: é o escape documentado da régua.
+
+      expect(violationsLgpd(p, { [key]: "deixa" })).toEqual(["sonda_lgpd_titulo"]);
+      expect(violationsLgpd(p, {})).toEqual(["sonda_lgpd_titulo"]);
+
+
       expect(
-        violacoesLgpd(p, {
-          [chave]:
+        violationsLgpd(p, {
+          [key]:
             "Tabela de auditoria do módulo sonda: guarda apenas o título técnico de uma ação " +
             "de manutenção e o id do contato; o texto da pessoa ficou vazio por construção e a " +
             "linha é apagada junto com o contrato no prazo de retenção.",

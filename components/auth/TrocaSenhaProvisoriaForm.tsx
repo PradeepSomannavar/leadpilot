@@ -14,13 +14,9 @@ import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-esp
 import { Eye, EyeSlash } from "@/lib/ui/icons";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
 
-/**
- * A tela do primeiro acesso (#3876): a pessoa entrou com a senha que quem
- * administra definiu e escolhe a dela antes de usar o produto.
- */
 export function TrocaSenhaProvisoriaForm() {
   const t = useT();
-  const { pendente: isPending, semResposta, enviar } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
@@ -38,8 +34,7 @@ export function TrocaSenhaProvisoriaForm() {
 
   const onSubmit = (values: ResetPasswordInput) => {
     setServerError(null);
-    // Sucesso redireciona server-side para /app, já destravado.
-    void enviar(() => trocarSenhaProvisoria(values), (res) => {
+    void send(() => trocarSenhaProvisoria(values), (res) => {
       if (!res) return;
       if (res.error === "same_password") {
         setServerError(t("The new password must be different from the one you used to sign in."));
@@ -126,7 +121,7 @@ export function TrocaSenhaProvisoriaForm() {
           {serverError}
         </div>
       )}
-      {semResposta && <AvisoSemResposta />}
+      {withoutResponse && <AvisoSemResposta />}
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? t("Saving...") : t("Change password and sign in")}
       </Button>

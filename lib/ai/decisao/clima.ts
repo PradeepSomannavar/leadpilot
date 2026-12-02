@@ -1,4 +1,4 @@
-/** O CLIMA DA CONVERSA, MEDIDO PELO SYSTEM ONE. */
+
 import { scrubMessage } from "@/lib/sentry/scrub";
 
 import type { MotivoComRede } from "./cliente";
@@ -6,10 +6,7 @@ import { podeTentar, registrarFalha, registrarSucesso } from "./disjuntor";
 import { decidirNoPonto, type DependenciasDoPonto } from "./ponto";
 import { TAREFA_DO_CLIMA } from "./tarefas";
 
-/**
- * A escala, ORDENADA do pior ao melhor — a ordem É o contrato do `score`, porque o
- * fornecedor devolve a posição.
- */
+
 export const NIVEIS_DE_CLIMA = [
   "customer angry, outraged or threatening to leave — open hostility toward whoever is replying: a threat, swearing or an aggressive demand to talk to a person",
   "customer dissatisfied WITH THE SERVICE, without open hostility — complaining about delays, a reply that doesn't solve it or a curt charge",
@@ -18,11 +15,8 @@ export const NIVEIS_DE_CLIMA = [
   "customer enthusiastic, complimenting or expressing thanks",
 ] as const;
 
-/**
- * A instrução diz o que medir, e não só onde olhar: "relatar o problema é
- * informação, não reclamação" é a separação que o prompt da IA de sempre ganhou …
- */
-const INSTRUCAO =
+
+const INSTRUCTION =
   "Based on the customer's LAST message, where is the mood of the conversation? Measure hostility toward the SERVICE, not the subject: describing the problem the person has is information, not a complaint.";
 
 export interface EntradaDoClima {
@@ -33,11 +27,11 @@ export interface EntradaDoClima {
 export type ClimaMedido =
   | {
       ok: true;
-      /** 0 = péssimo, 1 = ótimo — a mesma régua que `messages.metadata.sentiment_score` usa. */
+
       score01: number;
-      /** Probabilidade calibrada do fornecedor. Guardada para a telemetria, não para decidir. */
+
       confianca: number;
-      /** A versão que DE FATO respondeu — vai para `llm_calls.model` e para o preço. */
+
       modelo: string;
       tokensDeEntrada: number;
       tokensDeSaida: number;
@@ -45,7 +39,7 @@ export type ClimaMedido =
     }
   | {
       ok: false;
-      /** A pergunta saiu para a rede — e é só nesse caso que a falha vira linha em Execuções. */
+
       tentouRede: true;
       motivo: MotivoComRede;
       exigeAcao: boolean;
@@ -63,34 +57,34 @@ export type ClimaMedido =
     };
 
 export async function medirClima(
-  entrada: EntradaDoClima,
+  input: EntradaDoClima,
   deps: DependenciasDoPonto = {},
 ): Promise<ClimaMedido> {
-  const inicio = Date.now();
-  const alvo = { organizationId: entrada.organizationId, tarefa: TAREFA_DO_CLIMA.id };
-  if (!podeTentar(alvo, inicio)) {
+  const start = Date.now();
+  const target = { organizationId: input.organizationId, tarefa: TAREFA_DO_CLIMA.id };
+  if (!podeTentar(target, start)) {
     return { ok: false, motivo: "disjuntor_aberto", exigeAcao: false, defeitoNosso: false, tentouRede: false, latenciaMs: 0 };
   }
 
   const r = await decidirNoPonto(
     {
       ponto: "sentiment_classify",
-      organizationId: entrada.organizationId,
-      estado: scrubMessage(entrada.mensagem),
+      organizationId: input.organizationId,
+      estado: scrubMessage(input.mensagem),
       perguntas: {
-        clima: { tipo: "score", instrucao: INSTRUCAO, criterios: NIVEIS_DE_CLIMA },
+        clima: { tipo: "score", instrucao: INSTRUCTION, criterios: NIVEIS_DE_CLIMA },
       },
     },
     deps,
   );
-  // A régua é a da chamada (`r.latenciaMs`), não a do relógio acima, que conta
-  // também a busca da chave no banco — a IA de sempre, ao lado em Execuções …
-  const latenciaMs = r.latenciaMs ?? Date.now() - inicio;
+
+
+  const latencyMs = r.latenciaMs ?? Date.now() - start;
 
   if (!r.ok) {
-    registrarFalha(alvo, r.motivo, Date.now(), r.retryAfterMs);
+    registrarFalha(target, r.motivo, Date.now(), r.retryAfterMs);
     if (r.motivo === "sem_credencial" || r.motivo === "disjuntor_aberto") {
-      return { ok: false, motivo: r.motivo, exigeAcao: false, defeitoNosso: false, tentouRede: false, latenciaMs };
+      return { ok: false, motivo: r.motivo, exigeAcao: false, defeitoNosso: false, tentouRede: false, latenciaMs: latencyMs };
     }
     return {
       ok: false,
@@ -98,33 +92,33 @@ export async function medirClima(
       exigeAcao: r.exigeAcao,
       defeitoNosso: r.defeitoNosso,
       tentouRede: true,
-      latenciaMs,
+      latenciaMs: latencyMs,
     };
   }
 
-  const resposta = r.respostas["clima"];
-  const teto = NIVEIS_DE_CLIMA.length - 1;
+  const response = r.respostas["clima"];
+  const cap = NIVEIS_DE_CLIMA.length - 1;
   if (
-    resposta === undefined ||
-    resposta.tipo !== "score" ||
-    !Number.isFinite(resposta.score) ||
-    resposta.score < 0 ||
-    resposta.score > teto
+    response === undefined ||
+    response.tipo !== "score" ||
+    !Number.isFinite(response.score) ||
+    response.score < 0 ||
+    response.score > cap
   ) {
-    // Fora da escala = contrato mudou. Normalizar assim mesmo produziria um número
-    // plausível e errado, e o limiar de handoff passaria a disparar por régua trocada.
-    registrarFalha(alvo, "resposta_ilegivel", Date.now());
-    return { ok: false, motivo: "resposta_ilegivel", exigeAcao: false, defeitoNosso: false, tentouRede: true, latenciaMs };
+
+
+    registrarFalha(target, "resposta_ilegivel", Date.now());
+    return { ok: false, motivo: "resposta_ilegivel", exigeAcao: false, defeitoNosso: false, tentouRede: true, latenciaMs: latencyMs };
   }
 
-  registrarSucesso(alvo);
+  registrarSucesso(target);
   return {
     ok: true,
-    score01: resposta.score / teto,
-    confianca: resposta.confianca,
+    score01: response.score / cap,
+    confianca: response.confianca,
     modelo: r.modelo,
     tokensDeEntrada: r.uso.tokensDeEntrada,
     tokensDeSaida: r.uso.tokensDeSaida,
-    latenciaMs,
+    latenciaMs: latencyMs,
   };
 }

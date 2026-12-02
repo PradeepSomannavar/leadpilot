@@ -1,11 +1,11 @@
-/** O CLIENTE PEDIU PARA OUVIR? — a leitura do turno do `voz_quando='quando_pede'` (#4345). */
 
-/** O que o cliente pediu para o canal da RESPOSTA. */
+
+
 export type PedidoDeCanal = "audio" | "texto" | "nenhum";
 
-/** Sem acento e em caixa baixa: o cliente escreve "áudio", "audio" e "ÁUDIO". */
-function normalizar(texto: string): string {
-  return texto
+
+function normalizeLocal(text: string): string {
+  return text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -16,85 +16,70 @@ function normalizar(texto: string): string {
     .trim();
 }
 
-/**
- * Quebra o turno em orações. O pedido mora numa oração: "não consigo ler, me
- * manda áudio" são dois fatos, e o segundo é o que decide.
- */
-const CORTE_DE_ORACAO = /\s*(?:[.!?;:,]|\bmas\b|\bporem\b|\bso que\b|\bcontudo\b|\bentretanto\b)\s*/;
 
-function emOracoes(texto: string): string[] {
-  return texto
-    .split(CORTE_DE_ORACAO)
-    .map((parte) => parte.trim())
-    .filter((parte) => parte !== "");
+const CUT_OF_CLAUSE = /\s*(?:[.!?;:,]|\bmas\b|\bporem\b|\bso que\b|\bcontudo\b|\bentretanto\b)\s*/;
+
+function inOracoes(textLocal: string): string[] {
+  return textLocal
+    .split(CUT_OF_CLAUSE)
+    .map((part) => part.trim())
+    .filter((partLocal) => partLocal !== "");
 }
 
-/** O que o cliente quer RECEBER — o objeto do pedido. */
-const OBJETO_DE_AUDIO =
+
+const OBJECT_OF_AUDIO =
   /\b(?:audio|audios|audiozinh[oa]s?|nota de voz|notas de voz|mensagem de voz|mensagens de voz|resposta falada|mensagem falada|falad[oa]s?|falando|voz|gravacao|gravacoes|em audio|por audio|ouvir|escutar)\b/;
 
-/** A família de construções com que se pede algo a quem responde. */
-const VERBO_DE_PEDIDO =
+
+const VERB_OF_REQUEST =
   /\b(?:manda|mandas|mande|mandem|mandar|envia|envie|enviar|grava|grave|gravar|fala|fale|falar|responde|responda|responder|explica|explique|explicar|prefiro|preferia|quero|queria|gostaria|pode|podem|poderia|consegue|conseguem|conseguiria|tem como|seria possivel|e possivel|melhor|da para)\b/;
 
-/**
- * A oração fala do NEGÓCIO, não da resposta: "grava áudio na sua clínica?" é
- * pergunta sobre o atendimento dela, e responder com uma nota de voz não …
- */
-const ESCOPO_DO_NEGOCIO =
+
+const SCOPE_OF_DEAL =
   /\b(?:na sua clinica|no seu consultorio|no consultorio|na clinica|no seu atendimento|no atendimento|na empresa|na loja|no site|no seu negocio|de voces|que voces|voces (?:gravam|fazem|usam|vendem)|nos seus (?:atendimentos|servicos|consultas)|nas consultas|nas ligacoes|marcar (?:uma )?(?:consulta|reavaliacao|retorno)|agendar (?:uma )?(?:consulta|reavaliacao|retorno)|resultado d[oa] exame|resultado de exame)\b/;
 
-/**
- * O cliente é quem vai mandar o áudio, então não é pedido: "vou te mandar um
- * áudio" e "posso mandar um áudio?" falam do que ELE fará, não do que nós …
- */
-const CLIENTE_E_QUEM_ENVIA =
+
+const CUSTOMER_AND_WHO_SENDS =
   /\b(?:vou|vamos|irei|pretendo|deixa eu|posso)\b[^,]{0,24}\b(?:mandar|mando|enviar|envio|gravar|gravo)\b/;
 
-/**
- * O áudio é do CLIENTE ("consegue ouvir meu áudio?"): a pergunta é se ele
- * chegou, não um pedido para a resposta sair falada.
- */
-const AUDIO_DO_CLIENTE = /\b(?:meu|minha|meus|minhas)\s+(?:audio|audios|audiozinh[oa]s?|nota de voz|mensagem de voz|gravacao|gravacoes)\b/;
 
-/** O sujeito é OUTRA pessoa: "o cliente mandou um áudio" não é pedido a nós. */
-const OUTRO_SUJEITO =
+const AUDIO_OF_CUSTOMER = /\b(?:meu|minha|meus|minhas)\s+(?:audio|audios|audiozinh[oa]s?|nota de voz|mensagem de voz|gravacao|gravacoes)\b/;
+
+
+const OTHER_SUBJECT =
   /^(?:ele|ela|eles|elas|o cliente|a cliente|o contato|a pessoa|o paciente|a paciente|meu|minha)\b/;
 
-/** Recusa explícita de áudio — vale mais que a menção à palavra. */
-const RECUSA_DE_AUDIO = /\b(?:nao|sem)\b[^,]{0,18}\b(?:audio|audios|nota de voz|mensagem de voz)\b/;
 
-/** Quem não pode OUVIR também quer texto (o espelho do caso da issue). */
-const NAO_OUVE =
+const REJECTION_OF_AUDIO = /\b(?:nao|sem)\b[^,]{0,18}\b(?:audio|audios|nota de voz|mensagem de voz)\b/;
+
+
+const NOT_HEARS =
   /\b(?:nao (?:consigo|posso|estou conseguindo|estou podendo)|impossivel|nao da)\b[^,]{0,18}\b(?:ouvir|escutar)\b/;
 
-/** Pedido explícito de texto, na mesma construção do pedido de áudio. */
-const PEDIDO_DE_TEXTO =
+
+const REQUEST_OF_TEXT =
   /\b(?:prefiro|preferia|quero|queria|gostaria|pode|poderia|consegue|conseguiria|manda|mande|envia|envie|responde|responda|melhor|seria melhor|da para|tem como|favor)\b[^,]{0,32}\b(?:texto|textos|escrit[oa]s?|escrever|escrevendo|por escrito|em texto|por texto)\b/;
 
-/** O imperativo do canal escrito: "não estou conseguindo ouvir agora, escreve". */
-const IMPERATIVO_DE_TEXTO = /^(?:(?:e|so|por favor)\s+)?(?:escreve|escreva|escrevam|digita|digite|digitam)\b/;
 
-/** Menção direta ao canal escrito, sem verbo: "por escrito, por favor". */
-const MENCAO_AO_TEXTO = /\b(?:por escrito|em texto|por texto|mensagem escrita)\b/;
+const IMPERATIVE_OF_TEXT = /^(?:(?:e|so|por favor)\s+)?(?:escreve|escreva|escrevam|digita|digite|digitam)\b/;
 
-/** A pessoa diz que não consegue LER — a limitação é do meio, não do documento. */
-const NAO_LE =
+
+const MENTION_TO_TEXT = /\b(?:por escrito|em texto|por texto|mensagem escrita)\b/;
+
+
+const NOT_READS =
   /\b(?:nao (?:consigo|sei|posso|estou conseguindo)|dificuldade (?:para|de)|impossivel|sem condicoes de|nao da para)\b[^,]{0,18}\b(?:ler|lendo|enxergar|acompanhar (?:o texto|as mensagens))\b/;
 
-/** Limitação visual declarada, sem o verbo "ler". */
-const VISAO_LIMITADA =
+
+const VISION_LIMITED =
   /\b(?:sou cego|sou cega|tenho baixa visao|baixa visao|deficiencia visual|nao enxergo|sou analfabet[oa]|somos analfabet[oa]s|analfabet[oa] funcional)\b/;
 
-/** Artigo + palavra, para saber se a incapacidade tem um OBJETO específico. */
-const ARTIGO_E_PALAVRA =
+
+const ARTICLE_AND_WORD =
   /^(?:o|a|os|as|um|uma|esse|essa|este|esta|aquele|aquela|meu|minha|seu|sua|teu|tua)\s+([a-z0-9]+)/;
 
-/**
- * O que, depois de "não consigo ler", ainda fala do MEIO. "as mensagens", "o
- * texto" e "essa letra pequena" mantêm a leitura;
- */
-const PALAVRAS_DO_MEIO = new Set([
+
+const WORDS_OF_MIDDLE = new Set([
   "texto",
   "textos",
   "mensagem",
@@ -126,97 +111,85 @@ const PALAVRAS_DO_MEIO = new Set([
   "nada",
 ]);
 
-/** A oração pede áudio? Objeto + verbo na mesma oração, e não é assunto de negócio nem áudio do próprio cliente. */
-function pedeAudio(oracao: string): boolean {
-  if (!OBJETO_DE_AUDIO.test(oracao)) return false;
-  if (!VERBO_DE_PEDIDO.test(oracao)) return false;
-  if (ESCOPO_DO_NEGOCIO.test(oracao)) return false;
-  if (OUTRO_SUJEITO.test(oracao)) return false;
-  if (CLIENTE_E_QUEM_ENVIA.test(oracao)) return false;
-  if (AUDIO_DO_CLIENTE.test(oracao)) return false;
+
+function requestsAudio(clause: string): boolean {
+  if (!OBJECT_OF_AUDIO.test(clause)) return false;
+  if (!VERB_OF_REQUEST.test(clause)) return false;
+  if (SCOPE_OF_DEAL.test(clause)) return false;
+  if (OTHER_SUBJECT.test(clause)) return false;
+  if (CUSTOMER_AND_WHO_SENDS.test(clause)) return false;
+  if (AUDIO_OF_CUSTOMER.test(clause)) return false;
   return true;
 }
 
-/**
- * A oração avisa que a pessoa não consegue ler, e a limitação é do MEIO?
- * Só vale quando o que vem depois de "não consigo ler" não é um objeto …
- */
-function avisaQueNaoLe(oracao: string): boolean {
-  const achado = NAO_LE.exec(oracao) ?? VISAO_LIMITADA.exec(oracao);
-  if (achado === null) return false;
-  const depois = oracao.slice(achado.index + achado[0].length).trim();
-  if (depois === "") return true;
-  const objeto = ARTIGO_E_PALAVRA.exec(depois);
-  if (objeto !== null && !PALAVRAS_DO_MEIO.has(objeto[1] ?? "")) return false;
+
+function notifiesThatNotReads(clauseLocal: string): boolean {
+  const found = NOT_READS.exec(clauseLocal) ?? VISION_LIMITED.exec(clauseLocal);
+  if (found === null) return false;
+  const after = clauseLocal.slice(found.index + found[0].length).trim();
+  if (after === "") return true;
+  const object = ARTICLE_AND_WORD.exec(after);
+  if (object !== null && !WORDS_OF_MIDDLE.has(object[1] ?? "")) return false;
   return true;
 }
 
-/** A leitura de UMA oração — a ordem aqui é a precedência dentro da oração. */
-function lerOracao(oracao: string): PedidoDeCanal {
-  // Recusa vale mais que a palavra "áudio" solta: "não manda áudio, manda texto".
-  if (RECUSA_DE_AUDIO.test(oracao) || NAO_OUVE.test(oracao)) return "texto";
-  if (pedeAudio(oracao)) return "audio";
-  if (PEDIDO_DE_TEXTO.test(oracao) || MENCAO_AO_TEXTO.test(oracao) || IMPERATIVO_DE_TEXTO.test(oracao)) {
+
+function readClause(clauseLocal2: string): PedidoDeCanal {
+
+  if (REJECTION_OF_AUDIO.test(clauseLocal2) || NOT_HEARS.test(clauseLocal2)) return "texto";
+  if (requestsAudio(clauseLocal2)) return "audio";
+  if (REQUEST_OF_TEXT.test(clauseLocal2) || MENTION_TO_TEXT.test(clauseLocal2) || IMPERATIVE_OF_TEXT.test(clauseLocal2)) {
     return "texto";
   }
   return "nenhum";
 }
 
-/** Uma mensagem do histórico, no mínimo que a leitura precisa. */
+
 export interface MensagemDoHistorico {
   direction: "inbound" | "outbound";
   body: string | null;
 }
 
-/**
- * Quantas mensagens do cliente entram na leitura. O pedido vale enquanto ele
- * couber na janela que o turno já carrega — a issue registra que ele deixa de …
- */
+
 export const JANELA_DE_PEDIDOS = 20;
 
-/**
- * Os textos do CLIENTE na conversa, do mais antigo ao mais recente — só o
- * recorte, sem decisão.
- */
+
 export function textosDoClienteNoHistorico(
-  mensagens: readonly MensagemDoHistorico[],
-  atual?: string | null,
-  limite: number = JANELA_DE_PEDIDOS,
+  messages: readonly MensagemDoHistorico[],
+  current?: string | null,
+  limit: number = JANELA_DE_PEDIDOS,
 ): string[] {
-  const textos: string[] = [];
-  for (let i = mensagens.length - 1; i >= 0 && textos.length < limite; i -= 1) {
-    const m = mensagens[i];
+  const texts: string[] = [];
+  for (let i = messages.length - 1; i >= 0 && texts.length < limit; i -= 1) {
+    const m = messages[i];
     if (m === undefined || m.direction !== "inbound") continue;
-    const corpo = typeof m.body === "string" ? m.body.trim() : "";
-    if (corpo !== "") textos.unshift(corpo);
+    const bodyLocal = typeof m.body === "string" ? m.body.trim() : "";
+    if (bodyLocal !== "") texts.unshift(bodyLocal);
   }
-  const agora = typeof atual === "string" ? atual.trim() : "";
-  if (agora !== "" && textos[textos.length - 1] !== agora) textos.push(agora);
-  return textos;
+  const now = typeof current === "string" ? current.trim() : "";
+  if (now !== "" && texts[texts.length - 1] !== now) texts.push(now);
+  return texts;
 }
 
-/**
- * A leitura da CONVERSA. Aceita um texto (o caso de uma mensagem) ou a lista
- * dos textos do cliente em ordem — do mais antigo ao mais recente — como …
- */
-export function lerPedidoDeAudio(
-  entrada: string | null | undefined | readonly (string | null | undefined)[],
-): PedidoDeCanal {
-  const textos = typeof entrada === "string" || entrada === null || entrada === undefined ? [entrada] : entrada;
 
-  let ultimaEscolha: PedidoDeCanal = "nenhum";
-  for (const texto of textos) {
-    if (typeof texto !== "string" || texto.trim() === "") continue;
-    for (const oracao of emOracoes(normalizar(texto))) {
-      const leitura = lerOracao(oracao);
-      // A última instrução de canal vence — é assim que as pessoas se corrigem
-      // ("me manda áudio… ah, pode escrever"), na mensagem e entre mensagens.
-      if (leitura !== "nenhum") ultimaEscolha = leitura;
+export function lerPedidoDeAudio(
+  input: string | null | undefined | readonly (string | null | undefined)[],
+): PedidoDeCanal {
+  const textsLocal = typeof input === "string" || input === null || input === undefined ? [input] : input;
+
+  let lastSelection: PedidoDeCanal = "nenhum";
+  for (const textLocal2 of textsLocal) {
+    if (typeof textLocal2 !== "string" || textLocal2.trim() === "") continue;
+    for (const clauseLocal3 of inOracoes(normalizeLocal(textLocal2))) {
+      const read = readClause(clauseLocal3);
+
+
+      if (read !== "nenhum") lastSelection = read;
       // "não consigo ler" é a mesma escolha, dita pelo outro lado: vale no ponto
       // em que aparece, e um "prefiro texto" posterior também a derruba.
-      else if (avisaQueNaoLe(oracao)) ultimaEscolha = "audio";
+      else if (notifiesThatNotReads(clauseLocal3)) lastSelection = "audio";
     }
   }
-  return ultimaEscolha;
+  return lastSelection;
 }
 

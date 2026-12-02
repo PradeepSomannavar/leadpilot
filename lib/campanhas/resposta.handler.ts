@@ -1,7 +1,4 @@
-/**
- * Adapter fino que pluga a atribuição de resposta no dispatcher do `event_log`
- * — mesmo padrão de `lib/followup/reactivity.handler.ts`.
- */
+
 import { aplicarRespostaNaCampanha } from "@/lib/campanhas/resposta";
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -23,19 +20,19 @@ export const campanhaRespostaHandler: EventHandler = {
     }
 
     try {
-      const resumo = await aplicarRespostaNaCampanha(createAdminClient(), {
+      const summary = await aplicarRespostaNaCampanha(createAdminClient(), {
         organizationId: row.organization_id,
         contactId,
-        // A hora da MENSAGEM, não a do consumo: o drain pode rodar minutos
-        // depois, e usar `now()` faria uma resposta na borda da janela de 72h …
-        recebidoEm: momentoDoEvento(row),
+
+
+        recebidoEm: momentOfEvent(row),
       });
       return {
         consumer_key: CAMPANHA_RESPOSTA_HANDLER_KEY,
-        // `skipped` quando não havia campanha a fechar — que é o caso comum de
-        // toda instalação que não está prospectando.
-        status: resumo.atribuiu || resumo.optOut > 0 ? "ok" : "skipped",
-        detail: `atribuiu=${resumo.atribuiu} opt_out=${resumo.optOut}`,
+
+
+        status: summary.atribuiu || summary.optOut > 0 ? "ok" : "skipped",
+        detail: `atribuiu=${summary.atribuiu} opt_out=${summary.optOut}`,
       };
     } catch (err) {
       return {
@@ -47,8 +44,8 @@ export const campanhaRespostaHandler: EventHandler = {
   },
 };
 
-/** Quando a mensagem chegou, com o `created_at` do evento como piso. */
-function momentoDoEvento(row: { created_at?: string | Date | null }): Date {
+
+function momentOfEvent(row: { created_at?: string | Date | null }): Date {
   if (row.created_at) {
     const d = new Date(row.created_at);
     if (!Number.isNaN(d.getTime())) return d;

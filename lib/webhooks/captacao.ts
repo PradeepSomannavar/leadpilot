@@ -1,37 +1,22 @@
-/**
- * O REGISTRO DURÁVEL de cada formulário que chegou — o que a tela "Leads
- * recebidos" lê.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
 import { logger } from "@/lib/logger";
 
-/** No que a captação deu. */
 export type DesfechoDaCaptacao = "criado" | "duplicado" | "recusado" | "atualizado";
 
-/**
- * Por que uma captação foi recusada. Vocabulário só do TypeScript — a coluna
- * NÃO tem CHECK de propósito:
- */
 export type MotivoDaRecusa =
   | "sem_campo_mapeavel"
   | "assinatura_invalida"
   | "assinatura_indecifravel"
   | "erro_ao_criar_lead"
-  /** A régua de campos obrigatórios barrou a criação (#2297, caminho 4). */
   | "recusa_da_regra"
-  /** Recusa que não é nem do funil nem da etapa da fonte — o rótulo não mente. */
   | "erro_inesperado"
   | "campo_numerico_invalido"
-  /** Formulário da Meta (#3768): o aviso veio sem as respostas e a busca está desligada. */
   | "lead_ads_sem_respostas"
-  /** Formulário da Meta: a busca das respostas falhou (token, permissão, tempo). */
   | "lead_ads_busca_falhou"
-  /** Formulário da Meta: a fonte dona da página está pausada. */
   | "lead_ads_fonte_pausada";
 
-/** O que a tela mostra para cada motivo, em português de gente. */
 export const MOTIVO_DA_RECUSA_LABEL: Record<MotivoDaRecusa, string> = {
   sem_campo_mapeavel:
     "The submission didn't include a recognizable name, phone, or email — check the field names in your form.",
@@ -55,11 +40,10 @@ export const MOTIVO_DA_RECUSA_LABEL: Record<MotivoDaRecusa, string> = {
     "Meta reported a lead from this source's page, but the source is paused. Reactivate it so the next ones come in.",
 };
 
-/** O motivo CERTO para uma recusa de `createLeadHandler` (#2297, caminho 4). */
-export function motivoDaRecusaDaCriacao(erro: unknown): MotivoDaRecusa {
-  const codigo = erro instanceof ApiError ? erro.code : "";
-  if (codigo === "required_fields_missing") return "recusa_da_regra";
-  if (codigo === "not_found" || codigo === "stage_pipeline_mismatch") return "erro_ao_criar_lead";
+export function motivoDaRecusaDaCriacao(errorLocal: unknown): MotivoDaRecusa {
+  const codeLocal = errorLocal instanceof ApiError ? errorLocal.code : "";
+  if (codeLocal === "required_fields_missing") return "recusa_da_regra";
+  if (codeLocal === "not_found" || codeLocal === "stage_pipeline_mismatch") return "erro_ao_criar_lead";
   return "erro_inesperado";
 }
 
@@ -74,96 +58,86 @@ export interface CaptacaoParaRegistrar {
   capturedName?: string | null;
   capturedPhone?: string | null;
   capturedEmail?: string | null;
-  /** Todo o resto do formulário, como chegou. É PII. */
   fields?: Record<string, unknown>;
   utm?: Record<string, string>;
   remoteIp?: string | null;
   userAgent?: string | null;
-  /** A página que hospedava o formulário (Origin ou Referer). */
   origin?: string | null;
   requestId?: string | null;
 }
 
-/** Teto por campo — um site pode mandar um textarea inteiro, e a tela é uma tabela. */
-const MAX_TAMANHO_DE_VALOR = 2000;
-const MAX_CAMPOS = 60;
+const MAX_SIZE_OF_VALUE = 2000;
+const MAX_FIELDS = 60;
 
-/** Corta o que veio grande demais em vez de recusar a linha inteira. */
-export function limitarCampos(entrada: Record<string, unknown>): Record<string, unknown> {
-  const saida: Record<string, unknown> = {};
+export function limitarCampos(entry: Record<string, unknown>): Record<string, unknown> {
+  const output: Record<string, unknown> = {};
   let n = 0;
-  for (const [chave, valor] of Object.entries(entrada)) {
-    if (n >= MAX_CAMPOS) break;
+  for (const [key, value] of Object.entries(entry)) {
+    if (n >= MAX_FIELDS) break;
     n += 1;
-    saida[chave] = limitarValor(valor);
+    output[key] = limitValue(value);
   }
-  return saida;
+  return output;
 }
 
-/** O teto vale para QUALQUER valor, não só para string. */
-function limitarValor(valor: unknown): unknown {
-  if (typeof valor === "string") {
-    return valor.length > MAX_TAMANHO_DE_VALOR
-      ? `${valor.slice(0, MAX_TAMANHO_DE_VALOR)}…`
-      : valor;
+function limitValue(valueLocal: unknown): unknown {
+  if (typeof valueLocal === "string") {
+    return valueLocal.length > MAX_SIZE_OF_VALUE
+      ? `${valueLocal.slice(0, MAX_SIZE_OF_VALUE)}…`
+      : valueLocal;
   }
-  if (valor === null || valor === undefined || typeof valor !== "object") return valor;
+  if (valueLocal === null || valueLocal === undefined || typeof valueLocal !== "object") return valueLocal;
 
-  // `JSON.stringify` devolve `undefined` para valor não serializável e LANÇA em
-  // referência circular.
-  let serializado: string | undefined;
+  let serialized: string | undefined;
   try {
-    serializado = JSON.stringify(valor);
+    serialized = JSON.stringify(valueLocal);
   } catch {
     return "[non-serializable value]";
   }
-  if (serializado === undefined) return "[non-serializable value]";
-  return serializado.length > MAX_TAMANHO_DE_VALOR
-    ? `${serializado.slice(0, MAX_TAMANHO_DE_VALOR)}…`
-    : valor;
+  if (serialized === undefined) return "[non-serializable value]";
+  return serialized.length > MAX_SIZE_OF_VALUE
+    ? `${serialized.slice(0, MAX_SIZE_OF_VALUE)}…`
+    : valueLocal;
 }
 
-/** A página de onde o formulário veio. */
 export function origemDaPagina(headers: Headers): string | null {
   const origin = headers.get("origin");
   if (origin && origin !== "null") return origin.slice(0, 500);
   const referer = headers.get("referer");
   if (!referer) return null;
-  const semQuery = referer.split("?")[0] ?? referer;
-  return semQuery.slice(0, 500);
+  const withoutQuery = referer.split("?")[0] ?? referer;
+  return withoutQuery.slice(0, 500);
 }
 
 export async function registrarCaptacao(
   admin: SupabaseClient,
-  captacao: CaptacaoParaRegistrar,
+  capture: CaptacaoParaRegistrar,
 ): Promise<void> {
-  const linha = {
-    organization_id: captacao.organizationId,
-    webhook_source_id: captacao.webhookSourceId,
-    source_name: captacao.sourceName,
-    lead_id: captacao.leadId ?? null,
-    contact_id: captacao.contactId ?? null,
-    outcome: captacao.outcome,
-    reject_reason: captacao.rejectReason ?? null,
-    captured_name: captacao.capturedName ?? null,
-    captured_phone: captacao.capturedPhone ?? null,
-    captured_email: captacao.capturedEmail ?? null,
-    fields: limitarCampos(captacao.fields ?? {}),
-    utm: captacao.utm ?? {},
-    remote_ip: captacao.remoteIp ?? null,
-    user_agent: captacao.userAgent?.slice(0, 500) ?? null,
-    origin: captacao.origin ?? null,
-    request_id: captacao.requestId ?? null,
+  const row = {
+    organization_id: capture.organizationId,
+    webhook_source_id: capture.webhookSourceId,
+    source_name: capture.sourceName,
+    lead_id: capture.leadId ?? null,
+    contact_id: capture.contactId ?? null,
+    outcome: capture.outcome,
+    reject_reason: capture.rejectReason ?? null,
+    captured_name: capture.capturedName ?? null,
+    captured_phone: capture.capturedPhone ?? null,
+    captured_email: capture.capturedEmail ?? null,
+    fields: limitarCampos(capture.fields ?? {}),
+    utm: capture.utm ?? {},
+    remote_ip: capture.remoteIp ?? null,
+    user_agent: capture.userAgent?.slice(0, 500) ?? null,
+    origin: capture.origin ?? null,
+    request_id: capture.requestId ?? null,
   };
-  const { error } = await admin.from("webhook_lead_captures").insert(linha);
+  const { error } = await admin.from("webhook_lead_captures").insert(row);
   if (!error) return;
 
-  // Falha ABERTA na ação (o lead entra de qualquer jeito) e ABERTA na
-  // informação: a causa vai para o log nomeada.
   logger.error("[webhooks.captacao] não foi possível registrar o histórico da captação", {
-    organizationId: captacao.organizationId,
-    webhookSourceId: captacao.webhookSourceId,
-    outcome: captacao.outcome,
+    organizationId: capture.organizationId,
+    webhookSourceId: capture.webhookSourceId,
+    outcome: capture.outcome,
     errorCode: error.code,
     errorMessage: error.message,
   });

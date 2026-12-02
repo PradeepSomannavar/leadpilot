@@ -1,31 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const USUARIO = "11111111-1111-4111-8111-111111111111";
-const SEGREDO = "0123456789abcdef0123456789abcdef";
+const USER = "11111111-1111-4111-8111-111111111111";
+const SECRET = "0123456789abcdef0123456789abcdef";
 
-let linha: { app_secret_encrypted: string | null; verify_token_encrypted: string | null } | null = null;
-/** Quando preenchido, a leitura de `platform_meta_app` falha como o PostgREST falha: `data` nulo e `error`. */
-let erroDeLeitura: { code: string; message: string } | null = null;
-const gravacoes: Record<string, unknown>[] = [];
+let row: { app_secret_encrypted: string | null; verify_token_encrypted: string | null } | null = null;
+
+let errorOfReading: { code: string; message: string } | null = null;
+const recordings: Record<string, unknown>[] = [];
 
 vi.mock("@/lib/auth/requirePlatformAdmin", () => ({
-  requirePlatformAdminEscrita: async () => ({ user: { id: USUARIO } }),
+  requirePlatformAdminEscrita: async () => ({ user: { id: USER } }),
 }));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      if (tabela !== "platform_meta_app") throw new Error(`tabela inesperada: ${tabela}`);
+    from: (table: string) => {
+      if (table !== "platform_meta_app") throw new Error(`tabela inesperada: ${table}`);
       return {
         select: () => ({
           eq: () => ({
-            maybeSingle: async () => (erroDeLeitura ? { data: null, error: erroDeLeitura } : { data: linha, error: null }),
+            maybeSingle: async () => (errorOfReading ? { data: null, error: errorOfReading } : { data: row, error: null }),
           }),
         }),
-        upsert: async (valores: Record<string, unknown>) => {
-          gravacoes.push(valores);
+        upsert: async (values: Record<string, unknown>) => {
+          recordings.push(values);
           return { error: null };
         },
       };
@@ -34,132 +34,132 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 vi.mock("@/lib/webhooks/secrets", () => ({
-  encryptWebhookSecret: async (_admin: unknown, valor: string) => `cifra(${valor})`,
+  encryptWebhookSecret: async (admin: unknown, value: string) => `cifra(${value})`,
 }));
 
-const audit = vi.fn(async (_evento: { metadata?: Record<string, unknown> }) => undefined);
-vi.mock("@/lib/audit", () => ({ audit: (evento: { metadata?: Record<string, unknown> }) => audit(evento) }));
+const audit = vi.fn(async (event: { metadata?: Record<string, unknown> }) => undefined);
+vi.mock("@/lib/audit", () => ({ audit: (eventLocal: { metadata?: Record<string, unknown> }) => audit(eventLocal) }));
 
 beforeEach(() => {
-  linha = null;
-  erroDeLeitura = null;
-  gravacoes.length = 0;
+  row = null;
+  errorOfReading = null;
+  recordings.length = 0;
   audit.mockClear();
 });
 
-async function acoes() {
+async function actions() {
   return import("@/app/actions/settings/updateMetaApp");
 }
 
-describe("updateMetaApp — o primeiro save", () => {
-  it("⭐ sem a chave secreta é recusado, e nada é gravado nem devolvido", async () => {
-    const { updateMetaApp } = await acoes();
+describe("updateMetaApp — the first save", () => {
+  it("⭐ without the secret key it is refused, and nothing is recorded nor returned", async () => {
+    const { updateMetaApp: updateGoalApp } = await actions();
 
-    const r = await updateMetaApp({});
+    const r = await updateGoalApp({});
 
     expect(r).toEqual({ ok: false, error: "app_secret_obrigatorio" });
-    // O ponto do defeito: um token gravado sozinho seria mostrado para copiar
-    // sem nunca ter valido.
-    expect(gravacoes).toEqual([]);
+
+
+    expect(recordings).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("com a chave, grava os dois cifrados e devolve o token uma vez", async () => {
-    const { updateMetaApp } = await acoes();
+  it("with the key, records both encryptions and returns the token once", async () => {
+    const { updateMetaApp: updateGoalApp } = await actions();
 
-    const r = await updateMetaApp({ app_secret: SEGREDO });
+    const r = await updateGoalApp({ app_secret: SECRET });
 
     expect(r.ok).toBe(true);
     const token = r.ok ? r.verifyToken : undefined;
-    // 32 bytes em base64url: 43 caracteres, sem `+`, `/` nem `=`, que viraria
-    // `%2B`/`%2F` numa cópia manual para a query string do handshake.
+
+
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(gravacoes).toHaveLength(1);
-    expect(gravacoes[0]).toMatchObject({
+    expect(recordings).toHaveLength(1);
+    expect(recordings[0]).toMatchObject({
       id: 1,
-      app_secret_encrypted: `cifra(${SEGREDO})`,
+      app_secret_encrypted: `cifra(${SECRET})`,
       verify_token_encrypted: `cifra(${token})`,
     });
 
-    const trilha = JSON.stringify(audit.mock.calls);
-    expect(trilha).not.toContain(SEGREDO);
-    expect(trilha).not.toContain(token);
+    const trail = JSON.stringify(audit.mock.calls);
+    expect(trail).not.toContain(SECRET);
+    expect(trail).not.toContain(token);
   });
 });
 
-describe("updateMetaApp — com o app já configurado", () => {
+describe("updateMetaApp — with the app already configured", () => {
   beforeEach(() => {
-    linha = { app_secret_encrypted: "cifra(antiga)", verify_token_encrypted: "cifra(token-antigo)" };
+    row = { app_secret_encrypted: "cifra(antiga)", verify_token_encrypted: "cifra(token-antigo)" };
   });
 
-  it("trocar a chave NÃO devolve o token de novo, nem o regrava", async () => {
-    const { updateMetaApp } = await acoes();
+  it("changing the key does NOT return the token again, nor does it rewrite it", async () => {
+    const { updateMetaApp: updateGoalApp } = await actions();
 
-    const r = await updateMetaApp({ app_secret: SEGREDO });
+    const r = await updateGoalApp({ app_secret: SECRET });
 
     expect(r).toEqual({ ok: true });
-    expect(gravacoes[0]).not.toHaveProperty("verify_token_encrypted");
+    expect(recordings[0]).not.toHaveProperty("verify_token_encrypted");
   });
 
-  it("salvar sem digitar nada não grava uma trilha de alteração que não houve", async () => {
-    const { updateMetaApp } = await acoes();
+  it("saving without typing anything does not record a change track that did not occur", async () => {
+    const { updateMetaApp: updateGoalApp } = await actions();
 
-    expect(await updateMetaApp({})).toEqual({ ok: false, error: "nada_para_salvar" });
-    expect(gravacoes).toEqual([]);
+    expect(await updateGoalApp({})).toEqual({ ok: false, error: "nada_para_salvar" });
+    expect(recordings).toEqual([]);
   });
 
-  it("chave gravada sem token (linha remendada à mão) completa o par sem pedir a chave de novo", async () => {
-    linha = { app_secret_encrypted: "cifra(antiga)", verify_token_encrypted: null };
-    const { updateMetaApp } = await acoes();
+  it("engraved key without token (hand patched line) completes the pair without asking for the key again", async () => {
+    row = { app_secret_encrypted: "cifra(antiga)", verify_token_encrypted: null };
+    const { updateMetaApp: updateGoalApp } = await actions();
 
-    const r = await updateMetaApp({});
+    const r = await updateGoalApp({});
 
     expect(r.ok && r.verifyToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 });
 
 describe("rotacionarVerifyTokenDaMeta", () => {
-  it("⭐ sem chave gravada é recusada — o token novo não valeria", async () => {
-    linha = { app_secret_encrypted: null, verify_token_encrypted: "cifra(token-antigo)" };
-    const { rotacionarVerifyTokenDaMeta } = await acoes();
+  it("⭐ without a recorded key it is refused — the new token would not be valid", async () => {
+    row = { app_secret_encrypted: null, verify_token_encrypted: "cifra(token-antigo)" };
+    const { rotacionarVerifyTokenDaMeta: rotacionarVerifyTokenOfGoal } = await actions();
 
-    expect(await rotacionarVerifyTokenDaMeta()).toEqual({ ok: false, error: "app_secret_obrigatorio" });
-    expect(gravacoes).toEqual([]);
+    expect(await rotacionarVerifyTokenOfGoal()).toEqual({ ok: false, error: "app_secret_obrigatorio" });
+    expect(recordings).toEqual([]);
   });
 
-  it("com o app configurado, devolve um token NOVO e a trilha não carrega o valor", async () => {
-    linha = { app_secret_encrypted: "cifra(antiga)", verify_token_encrypted: "cifra(token-antigo)" };
-    const { rotacionarVerifyTokenDaMeta } = await acoes();
+  it("with the app configured, it returns a NEW token and the trail does not load the value", async () => {
+    row = { app_secret_encrypted: "cifra(antiga)", verify_token_encrypted: "cifra(token-antigo)" };
+    const { rotacionarVerifyTokenDaMeta: rotacionarVerifyTokenOfGoal } = await actions();
 
-    const r = await rotacionarVerifyTokenDaMeta();
+    const r = await rotacionarVerifyTokenOfGoal();
 
     const token = r.ok ? r.verifyToken : undefined;
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(gravacoes[0]).toMatchObject({ verify_token_encrypted: `cifra(${token})` });
-    expect(gravacoes[0]).not.toHaveProperty("app_secret_encrypted");
+    expect(recordings[0]).toMatchObject({ verify_token_encrypted: `cifra(${token})` });
+    expect(recordings[0]).not.toHaveProperty("app_secret_encrypted");
     expect(JSON.stringify(audit.mock.calls)).not.toContain(token);
   });
 });
 
-describe("a leitura do que está gravado falhou", () => {
-  const FALHA = { code: "57014", message: "canceling statement due to statement timeout" };
+describe("reading what is recorded failed", () => {
+  const FAILURE = { code: "57014", message: "canceling statement due to statement timeout" };
 
-  it("🔒 salvar uma chave nova é RECUSADO — não gera token por cima do que já está no painel da Meta", async () => {
-    erroDeLeitura = FALHA;
-    const { updateMetaApp } = await acoes();
+  it("🔒 saving a new key is REFUSED — it does not generate a token on top of what is already in the Meta panel", async () => {
+    errorOfReading = FAILURE;
+    const { updateMetaApp: updateGoalApp } = await actions();
 
-    const r = await updateMetaApp({ app_secret: SEGREDO });
+    const r = await updateGoalApp({ app_secret: SECRET });
 
     expect(r).toMatchObject({ ok: false, error: "leitura_do_app_falhou" });
-    expect(gravacoes, "a falha de leitura virou 'nunca configurado' e a action gravou mesmo assim").toEqual([]);
+    expect(recordings, "a falha de leitura virou 'nunca configurado' e a action gravou mesmo assim").toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("🔒 a rotação é RECUSADA com o motivo certo — não manda cadastrar a chave a quem já cadastrou", async () => {
-    erroDeLeitura = FALHA;
-    const { rotacionarVerifyTokenDaMeta } = await acoes();
+  it("🔒 the rotation is REFUSED with the right reason — it does not send those who have already registered the key to register", async () => {
+    errorOfReading = FAILURE;
+    const { rotacionarVerifyTokenDaMeta: rotacionarVerifyTokenOfGoal } = await actions();
 
-    expect(await rotacionarVerifyTokenDaMeta()).toMatchObject({ ok: false, error: "leitura_do_app_falhou" });
-    expect(gravacoes).toEqual([]);
+    expect(await rotacionarVerifyTokenOfGoal()).toMatchObject({ ok: false, error: "leitura_do_app_falhou" });
+    expect(recordings).toEqual([]);
   });
 });

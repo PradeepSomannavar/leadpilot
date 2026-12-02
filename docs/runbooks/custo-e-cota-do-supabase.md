@@ -1,154 +1,154 @@
-# Runbook — “meu Supabase estourou a cota”
+# Runbook — “my Supabase exceeded quota”
 
-Para quem roda o DeskcommCRM numa VPS com Supabase (em especial o **plano free**,
-cuja cota de egress é de 5 GB/mês e a de log ingerido, 1 GB por ciclo — §5) e
-recebeu aviso de consumo, throttling ou cobrança. Também serve para quem só quer
-saber **quanto o sistema parado custa**.
+For those who run DeskcommCRM on a VPS with Supabase (especially the **free plan**,
+whose egress quota is 5 GB/month and the ingested log quota is 1 GB per cycle — §5) and
+received a consumption, throttling or charging warning. It also works for those who just want
+know **how much the stopped system costs**.
 
-**Neste runbook:** [0. Qual das três cotas estourou](#0-qual-das-três-cotas-do-plano-grátis-estourou) ·
-[Antes de rodar](#antes-de-rodar--a-pasta-e-o-psql) ·
-[1. Meça antes de mexer](#1-meça-antes-de-mexer) ·
-[2. Os três intervalos](#2-os-três-intervalos-que-governam-o-custo-do-worker) ·
-[3. O worker ocioso](#3-o-que-o-worker-ocioso-custa-hoje) ·
+**In this runbook:** [0. Which of the three quotas was exceeded](#0-qual-das-três-cotas-do-plano-grátis-estourou) ·
+[Before running](#antes-de-rodar--a-pasta-e-o-psql) ·
+[1. Measure before moving](#1-meça-antes-de-mexer) ·
+[2. The three intervals](#2-os-três-intervalos-que-governam-o-custo-do-worker) ·
+[3. The idle worker](#3-o-que-o-worker-ocioso-custa-hoje) ·
 [4. Disco](#4-espaço-em-disco-é-outra-cota-e-ela-não-se-resolve-com-intervalo) ·
 [5. Log ingestion](#5-log-ingestion-é-outra-cota--o-aviso-log-ingestion-exceeded) ·
 [6. Compute](#6-quando-o-compute-nano-do-plano-grátis-não-basta) ·
-[7. Se ainda não fechar](#7-se-ainda-não-fechar)
+[7. If it still doesn't close](#7-se-ainda-não-fechar)
 
-## 0. Qual das três cotas do plano grátis estourou
+## 0. Which of the three free plan quotas has been exceeded?
 
-O plano grátis tem cinco tetos que aparecem neste runbook, e eles não se parecem em nada quando
-estouram. Três são de
-**recurso** — 500 MB de banco, 1 GB de storage e 50k MAU ([`docs/SETUP.md:136`](../SETUP.md)) — e dois
-são de **consumo**: egress (5 GB/mês, §3) e log ingerido (1 GB por ciclo, §5). Se o sistema parou e
-você não sabe qual foi, comece pela tabela; as seções seguintes medem cada uma.
+The free plan has five ceilings that appear in this runbook, and they look nothing alike when
+burst. Three are from
+**resource** — 500 MB of bank, 1 GB of storage and 50k MAU ([`docs/SETUP.md:136`](../SETUP.md)) — and two
+are **consumptive**: egress (5 GB/month, §3) and ingested log (1 GB per cycle, §5). If the system has stopped and
+If you don't know which one it was, start with the table; the following sections measure each.
 
-| cota | o que você vê | o que aparece no log | onde medir |
+| quota | what do you see | what appears in the log | where to measure |
 |---|---|---|---|
-| **Banco, 500 MB** | tela “Algo deu errado” na página que não trata a falha; escrita devolve a mensagem genérica da rota | `[leads/attachments] insert falhou` com o texto do PostgREST em `detalhe` | Settings → Usage → Database size |
-| **Storage, 1 GB** | upload falha com “Erro ao subir o arquivo.”; passada a carência, o **projeto inteiro** responde 402 e login, mensagens e agente param juntos | `[conversations.media] upload failed` / `[leads/attachments] upload falhou` | Settings → Usage → Storage |
-| **MAU, 50k** | login recusa com credenciais inválidas, mesmo com a senha certa | `auth.login_failed`, campo `reason`, na auditoria | Settings → Usage → Auth |
-| **Egress, 5 GB/mês** | tudo responde 402 até a virada do ciclo | erros `402` nas rotas, sem motivo traduzido | Settings → Usage → Egress (§3) |
-| **Log, 1 GB/ciclo** | aviso “Log Ingestion Exceeded” por e-mail e no painel; nada para na hora | — (o aviso não existe no código) | Settings → Usage → Logs Ingest (§5.1) |
+| **Bank, 500 MB** | “Something went wrong” screen on the page that does not address the error; written returns the generic route message | `[leads/attachments] insert falhou` with PostgREST text at `detalhe` | Settings → Usage → Database size |
+| **Storage, 1 GB** | upload fails with “Error uploading file.”; After the grace period, the **entire project** responds 402 and login, messages and agent stop together | `[conversations.media] upload failed` / `[leads/attachments] upload falhou` | Settings → Usage → Storage |
+| **BAD, 50k** | login refuses with invalid credentials, even with the right password | `auth.login_failed`, field `reason`, in audit | Settings → Usage → Auth |
+| **Egress, 5 GB/month** | everything responds 402 until the turn of the cycle | `402` errors on routes, for no reason translated | Settings → Usage → Egress (§3) |
+| **Log, 1 GB/cycle** | “Log Ingestion Exceeded” warning via email and on the dashboard; nothing stops at the moment | — (the warning does not exist in the code) | Settings → Usage → Logs Ingest (§5.1) |
 
-O número do painel é o oficial; o resto desta seção só diz o que procurar nele.
+The panel number is the official one; the rest of this section just tells you what to look for in it.
 
-### 0.1. Banco — 500 MB
+### 0.1. Bank — 500 MB
 
-**Não existe mensagem de “banco cheio” em lugar nenhum do CRM.** Não há ramo para disco cheio
-(`53100`) nem para banco em somente leitura: o tratamento é o `if (error)` genérico de cada rota. O
-erro chega cru — a rota devolve o 500 dela e manda o texto do PostgREST para o log. Medido no caminho
-de escrita de anexo:
+**There is no “bank full” message anywhere in CRM.** There is no branch for disk full
+(`53100`) nor for read-only database: the treatment is the generic `if (error)` of each route. O
+error arrives raw — the route returns its 500 and sends the PostgREST text to the log. Measured on the way
+attachment writing:
 
 - `logger.error("[leads/attachments] insert falhou", { detalhe: insertError?.message, requestId })`
-  e `fail("internal_error", "Falha ao registrar anexo no banco de dados.", 500)`, em
+  and `fail("internal_error", "Falha ao registrar anexo no banco de dados.", 500)`, in
   `app/api/v1/leads/[id]/attachments/route.ts:242-245`;
-- numa página que lê o banco, a exceção não tratada sobe até a borda de erro e a pessoa vê **“Algo de
-  errado”** — `components/feedback/SegmentError.tsx:42`.
+- on a page that reads the database, the unhandled exception rises to the error border and the person sees **“Something wrong”
+  wrong”** — `components/feedback/SegmentError.tsx:42`.
 
-Passada a carência, a restrição é a do §5.2 — **banco em somente leitura** e **402** em toda
-requisição —, então o primeiro sintoma tende a ser o de cota de consumo, não um erro de banco cheio.
-E o `/api/v1/health` não separa os dois: `402` e `429` caem em `resposta_inesperada`, o mesmo motivo
-de um proxy devolvendo HTML (`app/api/v1/health/route.ts:78-80`, aplicado em `:238`). O `reason` que
-aponta runbook é só o `projeto_indisponivel` (`:210-216`), que é o ramo de compute do §6.
+After the grace period, the restriction is that of §5.2 — **bank in read-only** and **402** throughout
+request —, then the first symptom tends to be a consumption quota, not a bank full error.
+And `/api/v1/health` doesn't separate the two: `402` and `429` fall into `resposta_inesperada`, the same reason
+from a proxy returning HTML (`app/api/v1/health/route.ts:78-80`, applied to `:238`). The `reason` that
+The runbook point is just `projeto_indisponivel` (`:210-216`), which is the compute branch of §6.
 
-Meça em **Settings → Usage → Database size**. Para saber qual tabela ocupa o espaço, o ranking de §4.
+Measure in **Settings → Usage → Database size**. To know which table occupies the space, the ranking of §4.
 
 ### 0.2. Storage — 1 GB
 
-Storage é a cota que derruba o sistema inteiro, e isso está medido no próprio repo:
-`app/api/v1/cron/media-retention/route.ts:10-13` registra que o bucket só crescia e que, numa
-instalação no grátis, isso “vira restrição 402 do projeto inteiro — login, mensagens e agente param
-juntos (medido em 23/09/2026 com 1,30 GB de órfãos)”.
+Storage is the quota that takes down the entire system, and this is measured in the repo itself:
+`app/api/v1/cron/media-retention/route.ts:10-13` records that the bucket only grew and that, in a
+installation for free, this “turns into a 402 restriction for the entire project — login, messages and agent stop
+together (measured on 9/23/2026 with 1.30 GB of orphans).”
 
-Antes de chegar lá, o sintoma é **upload**:
+Before you get there, the symptom is **upload**:
 
-- `console.error("[conversations.media] upload failed", upErr.message)` e
+- `console.error("[conversations.media] upload failed", upErr.message)` and
   `fail("internal_error", "Erro ao subir o arquivo.", 500)` —
   `app/api/v1/conversations/[id]/media/route.ts:121-122`;
-- `logger.error("[leads/attachments] upload falhou", { detalhe: uploadError.message })` e
+- `logger.error("[leads/attachments] upload falhou", { detalhe: uploadError.message })` and
   `fail("internal_error", "Falha ao salvar arquivo no armazenamento.", 500)` —
   `app/api/v1/leads/[id]/attachments/route.ts:220-221`.
 
-Nenhuma das duas distingue “a cota do projeto estourou” de “o objeto é grande demais”: quem está na
-tela lê a mesma frase, e a diferença só existe no log.
+Neither distinguishes “the project quota has been exceeded” from “the object is too big”: whoever is in
+screen reads the same sentence, and the difference only exists in the log.
 
-**Não confunda com o teto por objeto.** O bucket `whatsapp-media` aceita 50 MB por arquivo
-(`supabase/baseline.sql:7495`, espelhado em `lib/messaging/media/types.ts:7`); acima disso a rota
-devolve **413** com texto próprio (`app/api/v1/leads/[id]/attachments/route.ts:172`) — é recusa do
-objeto, não da cota, e não afeta o resto do sistema.
+**Do not confuse with the cap per object.** Bucket `whatsapp-media` accepts 50 MB per file
+(`supabase/baseline.sql:7495`, mirrored in `lib/messaging/media/types.ts:7`); above that the route
+returns **413** with its own text (`app/api/v1/leads/[id]/attachments/route.ts:172`) — it is a refusal of the
+object, not the quota, and does not affect the rest of the system.
 
-Meça em **Settings → Usage → Storage**. O que o repo já apaga sozinho está em §0.4.
+Measure in **Settings → Usage → Storage**. What the repo already deletes on its own is in §0.4.
 
-### 0.3. Auth — 50k MAU
+### 0.3. Auth — 50k BAD
 
-`app/actions/auth/signInWithPassword.ts:76-89`: **qualquer** erro do GoTrue vira `invalid_credentials`
-para quem está na tela, e o motivo real vai para a auditoria (`auth.login_failed`, campo `reason`,
-com `error?.message`). Não há ramo para cota de MAU — se o GoTrue começar a recusar por causa dela, a
-pessoa lê “e-mail ou senha inválidos” com a senha certa.
+`app/actions/auth/signInWithPassword.ts:76-89`: **any** error by GoTrue becomes `invalid_credentials`
+for whoever is on the screen, and the real reason goes to the audit (`auth.login_failed`, field `reason`,
+with `error?.message`). There is no branch for MAU quota — if GoTrue starts refusing because of it, the
+person reads “invalid email or password” with the right password.
 
-50 mil usuários ativos no mês é difícil de alcançar numa instalação de uma empresa: trate esta linha
-como conferência no painel (**Settings → Usage → Auth**), não como primeira suspeita.
+50 thousand active users per month is difficult to achieve in a company installation: treat this line
+as a check in the panel (**Settings → Usage → Auth**), not as a first suspicion.
 
-### 0.4. As saídas, em ordem de custo
+### 0.4. Outputs, in order of cost
 
-| ordem | saída | o que resolve | o que não resolve |
+| order | exit | what solves | what doesn't solve |
 |---|---|---|---|
-| 1 | **Limpar** o que o repo já poda | banco (§4.1/§4.2) e mídia de `whatsapp-media` (abaixo) | espaço não volta ao disco na hora (§4.3); não toca os outros buckets |
-| 2 | **Subir de plano** | as cotas do provedor, sem mexer na instalação | não é deste repo: preço e cotas mudam no provedor (§6) |
-| 3 | **Autohospedar** o Supabase | a cota deixa de existir; o custo vira a VPS | só está documentado para instalação **nova** — migração com dados não tem passo a passo |
+| 1 | **Clean up** what the repo already prune | bank (§4.1/§4.2) and `whatsapp-media` media (below) | space does not return to the disk immediately (§4.3); does not touch the other buckets |
+| 2 | **Upgrade** | the provider's quotas, without touching the installation | not from this repo: price and quotas change at the provider (§6) |
+| 3 | **Selfhost** o Supabase | the quota ceases to exist; the cost becomes the VPS | is only documented for **new** installation — migration with data is not step-by-step |
 
-**1. Limpar — custo zero, e o que exatamente sai.** O cron `data-retention` roda às 04h40
-(`docker/scheduler/entrypoint.sh:163`) e poda as tabelas que crescem sozinhas; o que ele apaga e as
-alavancas (`JOB_QUEUE_RETENTION_DAYS`, `AUDIT_LOG_RETENTION_DAYS`, as de telemetria de IA) estão em
-§4.1 e §4.2. Para o storage há dois crons, e eles trabalham em par:
+**1. Clean — zero cost, and what exactly comes out.** Cron `data-retention` runs at 04:40
+(`docker/scheduler/entrypoint.sh:163`) and prune tables that grow alone; what he erases and the
+levers (`JOB_QUEUE_RETENTION_DAYS`, `AUDIT_LOG_RETENTION_DAYS`, the AI telemetry ones) are in
+§4.1 and §4.2. For storage there are two crons, and they work in pairs:
 
-- `media-retention`, às 05h20 (`docker/scheduler/entrypoint.sh:167`), enfileira o arquivo de mensagem
-  mais velho que `organizations.media_retention_days` — padrão **365** dias, piso **30**
-  (`supabase/migrations/20260926200200_0432_poda_de_midia.sql:35`) — e o órfão de conversa apagada;
-  a rodada enfileira até 10 mil arquivos (`app/api/v1/cron/media-retention/route.ts:39-41`);
-- `storage-redaction`, a cada 5 minutos (`docker/scheduler/entrypoint.sh:65`), drena essa fila pelo
+- `media-retention`, at 05:20 (`docker/scheduler/entrypoint.sh:167`), queues the message file
+  older than `organizations.media_retention_days` — default **365** days, floor **30**
+  (`supabase/migrations/20260926200200_0432_poda_de_midia.sql:35`) — and the orphan with a deleted conversation;
+  the round queues up to 10 thousand files (`app/api/v1/cron/media-retention/route.ts:39-41`);
+- `storage-redaction`, every 5 minutes (`docker/scheduler/entrypoint.sh:65`), drains this queue through
   Storage API.
 
-**O limite dessa limpeza:** a poda de mídia só toca o bucket `whatsapp-media`
-(`supabase/migrations/20260926200200_0432_poda_de_midia.sql:47`). Foto de produto, logo da marca,
-base de conhecimento e anexo de nota interna ficam em outros buckets e **não** saem por esses crons —
-se o seu 1 GB é feito deles, limpar não resolve, e a saída é a 2 ou a 3. E `DELETE` devolve espaço
-para reuso do Postgres, não para o sistema de arquivos: o painel continua mostrando o tamanho antigo
-até as linhas novas ocuparem os buracos (§4.3).
+**The limit of this cleaning:** media pruning only touches the bucket `whatsapp-media`
+(`supabase/migrations/20260926200200_0432_poda_de_midia.sql:47`). Product photo, brand logo,
+knowledge base and internal note attachment are in other buckets and **do not** go through these crons —
+if your 1 GB is made up of them, clearing it doesn't solve it, and the exit is 2 or 3. And `DELETE` returns space
+for reuse of Postgres, not for the file system: the panel continues to show the old size
+until the new lines fill the holes (§4.3).
 
-**2. Subir de plano.** O caminho medido está em §6 — o compute Nano do grátis, o Micro do plano pago
-e o exemplo de preço lido na doc do Supabase. As cotas de banco, storage e MAU de cada plano pago são
-do provedor, não deste repo: confira na página de preços dele antes de contar com um número.
+**2. Upgrade.** The measured path is in §6 — Compute Nano on the free plan, Micro on the paid plan
+and the price example read in the Supabase doc. The bank, storage and MAU quotas for each paid plan are
+from the provider, not from this repo: check its pricing page before counting on a number.
 
-**3. Autohospedar o Supabase.** Para instalação **nova** o caminho é o do próprio guia de setup —
-`ubuntu-local-installer.sh` sobe Supabase local em Docker (PostgreSQL com `pgvector`, Auth, PostgREST,
-Storage e Realtime) — `docs/SETUP.md:11-25`. Na VPS, o kit tem o modo single-server, descrito em
+**3. Self-host Supabase.** For a **new** installation, the path is the one in the setup guide itself —
+`ubuntu-local-installer.sh` goes up Supabase location at Docker (PostgreSQL with `pgvector`, Auth, PostgREST,
+Storage and Realtime) — `docs/SETUP.md:11-25`. On VPS, the kit has single-server mode, described in
 `.claude/skills/deskcomm-instalar/references/supabase-local.md`.
 
-Para quem **já tem dados no Supabase da nuvem**, o próprio arquivo manda parar: não rodar o
-`install-single-server.sh` por cima (ele grava um dono novo e roda o `install.sh`; o banco local
-nasceria vazio), e “a migração (subir o Supabase local isolado, restaurar o backup, copiar os
-arquivos anexados, trocar as chaves do `.env` e religar o CRM com o overlay) tem passos que o
-`restore.sh` não cobre hoje — **peça ajuda antes**”
+For those who **already have data in the Supabase of the cloud**, the file itself tells you to stop: do not run the
+`install-single-server.sh` over (he records a new owner and runs the `install.sh`; the local bank
+would be born empty), and “the migration (uploading the Supabase isolated location, restoring the backup, copying the
+attached files, changing the `.env` keys and reconnecting the CRM with the overlay) there are steps that the
+`restore.sh` doesn’t cover it today — **ask for help first**”
 (`.claude/skills/deskcomm-instalar/references/supabase-local.md:116-122`).
 
-O `restore.sh` restaura os anexos quando o backup traz o `storage-*.tgz`
-(`hostgator-setup-kit/restore.sh:282-291`), e esse tar sai do `backup.sh` de uma instalação
-single-server. Anexo que está no Storage do projeto na nuvem não entra nele. **Não existe migração
-automática neste repositório**, e este runbook não promete uma.
+`restore.sh` restores attachments when backup brings `storage-*.tgz`
+(`hostgator-setup-kit/restore.sh:282-291`), and this tar comes from `backup.sh` of an installation
+single-server. Attachments that are in the project's storage in the cloud do not go into it. **There is no migration
+automatic in this repository**, and this runbook does not promise one.
 
-**Qual das duas escolher, quando a 1 não bastou.** Dados que importam e pressa → plano pago: é o
-caminho que não pára o sistema e não depende de trabalho não documentado. Instalação nova, ou dados
-que podem recomeçar, com quem aceite cuidar de backup e atualização por conta própria → single-server,
-que troca a cota por trabalho de operação.
+**Which one to choose, when 1 wasn't enough.** Data that matters and rush → paid plan: it's the
+path that does not stop the system and does not depend on undocumented work. New installation, or data
+who can start over, with those who agree to take care of backup and updates themselves → single-server,
+which exchanges quota for operation work.
 
-## Antes de rodar — a pasta e o `psql`
+## Before running — the folder and `psql`
 
-Tudo abaixo roda **na VPS, por SSH**, de dentro da pasta da instalação, e o
-`psql` é o do contêiner: a VPS instalada pelo kit não traz cliente de Postgres
-no host. Rode este bloco uma vez na sessão e os comandos seguintes funcionam
-copiando e colando. O porquê de cada linha está em
+Everything below runs **on the VPS, via SSH**, from within the installation folder, and the
+`psql` is the one in the container: the VPS installed by the kit does not bring a client from Postgres
+on the host. Run this block once in the session and the following commands work
+copying and pasting. Why each line is in
 [`rodar-sql-na-vps.md`](./rodar-sql-na-vps.md).
 
 ```bash
@@ -158,10 +158,10 @@ psql_vps() { bash -c 'source hostgator-setup-kit/_common.sh && load_env .env && 
 psql_vps -c 'select 1'   # tem de responder 1
 ```
 
-## 1. Meça antes de mexer
+## 1. Measure before moving
 
-Nenhum número deste runbook substitui a medição da sua instalação — a sua rede, o
-seu volume e os seus ajustes mudam a conta. Rode isto, não confie na memória:
+No number in this runbook replaces measuring your installation — your network, the
+its volume and adjustments change the account. Run this, don't trust memory:
 
 ```bash
 # O que o worker está usando AGORA (os dois intervalos que governam o custo):
@@ -178,76 +178,76 @@ sleep 120
 docker exec $(docker compose -f docker-compose.prod.yml ps -q worker) cat /proc/net/dev | grep eth0
 ```
 
-No painel do Supabase o número oficial está em **Settings → Usage**. É ele que
-vale para cobrança; `/proc/net/dev` mede o contêiner e serve para atribuir a
-origem.
+On the Supabase panel, the official number is in **Settings → Usage**. It is he who
+valid for collection; `/proc/net/dev` measures the container and serves to assign the
+origin.
 
-## 2. Os três intervalos que governam o custo do worker
+## 2. The three ranges that govern worker cost
 
-Todos vivem no `.env`, são opcionais, e o worker imprime os valores em vigor na
-linha `agent-engine pronto` do log.
+They all live in `.env`, are optional, and the worker prints the values in effect in the
+line `agent-engine pronto` of the log.
 
-| chave | default | o que faz |
+| key | default | what do you do |
 |---|---|---|
-| `QUEUE_POLL_INTERVAL_MS` | `2000` | **Piso da espera ociosa.** Com a fila vazia, é quanto o worker dorme entre uma consulta e a próxima; com o recuo ligado (abaixo), o valor dobra a cada rodada ociosa até o teto. Com job agendado, ele acorda no vencimento e este valor só limita a soneca. |
-| `QUEUE_IDLE_MAX_INTERVAL_MS` | vazio (desligado) | **Teto do recuo com a fila vazia.** Desligado, a instalação parada consulta o banco a cada piso — 3.880 consultas em 2h19 (~28/min) medidas na issue #3688. Com `60000`, cai para ~1/min. Mensagem de cliente acorda a fila na hora; a resposta da equipe a um caso da IA e os disparos agendados pelo cron podem esperar até o teto. |
-| `QUEUE_CLAIM_RETRY_INTERVAL_MS` | `250` | Ritmo do *“havia trabalho e eu não peguei”* — todas as vagas de `QUEUE_MAX_CONCURRENCY` ocupadas, ou outro turno rodando para o mesmo contato. |
+| `QUEUE_POLL_INTERVAL_MS` | `2000` | **Idle waiting floor.** With the queue empty, this is how long the worker sleeps between one query and the next; with recoil turned on (below), the value doubles with each idle round up to the ceiling. With a scheduled job, he wakes up when due and this value only limits the nap. |
+| `QUEUE_IDLE_MAX_INTERVAL_MS` | empty (off) | **Recess ceiling with empty queue.** When turned off, the stopped installation queries the bank on each floor — 3,880 queries in 2h19 (~28/min) measured in issue #3688. With `60000` it drops to ~1/min. Customer message wakes up the queue immediately; the team's response to an AI case and cron-scheduled triggers can wait until the ceiling. |
+| `QUEUE_CLAIM_RETRY_INTERVAL_MS` | `250` | Rhythm of *“there was work and I didn’t get it”* — all `QUEUE_MAX_CONCURRENCY` vacancies filled, or another shift rotating for the same contact. |
 
-**Não passe `QUEUE_POLL_INTERVAL_MS` de 10000.** A conexão ociosa do pool expira
-em 10 s; acima disso cada rodada volta a pagar TCP+TLS+startup, e o intervalo
-maior passa a gastar **mais** do que economiza. O worker avisa no boot se você
-cruzar essa linha. Ele também não deve chegar perto de `INBOUND_DEBOUNCE_MS`
-(8000), senão o laço dorme através da janela de coalescência.
+**Do not go past `QUEUE_POLL_INTERVAL_MS` of 10000.** Idle pool connection times out
+in 10 s; above that, each round returns to paying TCP+TLS+startup, and the interval
+bigger spends **more** than he saves. The worker warns you at boot if you
+cross that line. He also shouldn't come close to `INBOUND_DEBOUNCE_MS`
+(8000), otherwise the loop sleeps through the coalescence window.
 
-O teto do recuo (`QUEUE_IDLE_MAX_INTERVAL_MS`) fica **acima** dos 10 s de
-propósito e não cai na mesma regra: depois de um sono longo a rodada reconecta
-(499 B medidos contra 66 B), mas 1 rodada/min a 499 B continua ~4× mais barata
-que 30 rodadas/min a 66 B. O que não vale é encurtar o **piso**.
+The recoil ceiling (`QUEUE_IDLE_MAX_INTERVAL_MS`) is **above** 10 s of
+purpose and does not fall into the same rule: after a long sleep the round reconnects
+(499 B measured against 66 B), but 1 round/min at 499 B is still ~4× cheaper
+than 30 rounds/min at 66 B. What's not worth it is shortening the **floor**.
 
-**Valor inválido não derruba o worker.** Um `.env` com `QUEUE_IDLE_MAX_INTERVAL_MS=60s`
-(ou o piso com typo) cai no comportamento de hoje — teto desligado / piso 2000 —
-e escreve uma linha `[env] ... inválida (...)` no log do worker, em vez de
-recusar o boot: uma instalação que não sobe por causa de um knob de ritmo fica
-sem atendimento, que é pior que o ritmo antigo. Teto abaixo do piso é grampeado
-no piso, com aviso na linha `agent-engine pronto` — recuo espaça consulta, nunca
+**Invalid value does not drop the worker.** An `.env` with `QUEUE_IDLE_MAX_INTERVAL_MS=60s`
+(or the floor with typo) falls into today's behavior — ceiling off / floor 2000 —
+and writes a line `[env] ... inválida (...)` to the worker log, instead of
+refuse to boot: an installation that does not boot because of a rhythm knob becomes
+no service, which is worse than the old rhythm. Ceiling below the floor is stapled
+on the floor, with a warning on the line `agent-engine pronto` — query space indentation, never
 acelera a fila.
 
-A conta do recuo é uma função pura e testada (`lib/agent-engine/queue/recuo.ts`):
+The indentation count is a pure and tested function (`lib/agent-engine/queue/recuo.ts`):
 com a fila vazia a espera **dobra** por passada (2 s, 4 s, 8 s, 16 s, 32 s, teto)
-e volta ao piso **na primeira passada com trabalho** — o piso é o atraso máximo
-que um job novo paga, e é o que `tests/unit/fila-recuo-simulado.test.ts` prova
-com relógio dublado.
+and returns to the floor **in the first pass with work** — the floor is the maximum delay
+that a new job pays, and that's what `tests/unit/fila-recuo-simulado.test.ts` proves
+with dubbed clock.
 
-Depois de editar o `.env`:
+After editing `.env`:
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env up -d worker
 ```
 
-(Numa VPS com proxy reverso próprio, o `up -d` do serviço `app` leva os **dois**
-arquivos de compose — ver `docs/runbooks/deploy.md`. Para o `worker` não há
-labels de roteamento, então esta linha basta.)
+(On a VPS with its own reverse proxy, the `up -d` of the `app` service takes **both**
+compose files — see `docs/runbooks/deploy.md`. For `worker` there is no
+routing labels, then this line is enough.)
 
-## 3. O que o worker ocioso custa hoje
+## 3. What does an idle worker cost today?
 
-Uma instalação sem nenhum atendimento consulta a fila com **um** `select` por
-rodada — não com a transação de claim inteira. Medido no protocolo do Postgres,
-com a fila vazia: a consulta do relógio custa **54 B** de egress contra **638 B**
-da rodada de claim que existia antes da issue #258, e é servida pelo índice
+An installation without any service consults the queue with **one** `select` for
+round — not the entire claim transaction. Measured using the Postgres protocol,
+with an empty queue: clock consultation costs **54 B** for egress versus **638 B**
+of the claim round that existed before issue #258, and is served by the index
 parcial `idx_job_queue_claim` (Index Only Scan, 1 buffer, 0,010 ms com 50 mil
-linhas na tabela — não degrada com o histórico).
+rows in table — does not degrade with history).
 
-O worker **não é a única origem** de consumo. O contêiner `scheduler` dispara os
-crons HTTP do app, e cada um deles fala com o PostgREST; numa instalação parada
-isso costuma ser a maior parte do que sobra. Se o seu número não fechar depois de
-ajustar os intervalos, meça o `app` separadamente antes de mexer em mais nada.
+The worker **is not the only source** of consumption. The `scheduler` container fires the
+HTTP crons of the app, and each of them talks to PostgREST; in a stopped installation
+this is usually most of what is left. If your number does not close after
+adjust the intervals, measure `app` separately before touching anything else.
 
-## 4. Espaço em disco é outra cota (e ela não se resolve com intervalo)
+## 4. Disk space is another quota (and it can't be resolved with intervals)
 
-O plano free também limita o **banco** (500 MB), e `job_queue`, `api_audit_log`
-e as tabelas que a IA grava a cada turno (§4.2) crescem sem ninguém escrever
-nelas de propósito. Se o seu aperto for de espaço e não de tráfego, comece
-medindo — o ranking abaixo diz qual delas (se alguma) é o seu problema:
+The free plan also limits the **bank** (500 MB), and `job_queue`, `api_audit_log`
+and the tables that the AI writes every turn (§4.2) grow without anyone writing
+them on purpose. If you're in a pinch for space rather than traffic, start
+measuring — the ranking below tells you which one (if any) is your problem:
 
 ```bash
 psql_vps -c \
@@ -257,11 +257,11 @@ psql_vps -c \
     order by pg_total_relation_size(c.oid) desc limit 10;"
 ```
 
-### 4.1. Quem poda, e quando
+### 4.1. Who prune, and when
 
-O cron **`data-retention`** roda uma vez por dia (04h40, `docker/scheduler/entrypoint.sh`)
-e apaga **em lotes** — nunca num DELETE só, que travaria a tabela pelo tempo
-inteiro da varredura. O que ele apagou na última rodada:
+The cron **`data-retention`** runs once a day (04:40, `docker/scheduler/entrypoint.sh`)
+and deletes **in batches** — never in a single DELETE, which would lock the table for time
+entire scan. What he deleted in the last round:
 
 ```bash
 psql_vps -c \
@@ -269,8 +269,8 @@ psql_vps -c \
     where action = 'retention.sweep_run' order by created_at desc limit 5;"
 ```
 
-Linha nenhuma quer dizer uma de duas coisas, e elas são diferentes: ou não havia
-nada vencido para apagar (o normal), ou o cron não está rodando. Para separar:
+No line means one of two things, and they are different: either there was no
+nothing expired to delete (normal), or cron is not running. To separate:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec scheduler crontab -l | grep data-retention
@@ -279,74 +279,74 @@ docker compose -f docker-compose.prod.yml exec app \
   http://localhost:3000/api/v1/cron/data-retention
 ```
 
-A resposta do `curl` traz um campo `*_tem_resto` por tabela podada
+`curl`'s answer brings one field `*_tem_resto` per pruned table
 (`fila_tem_resto`, `auditoria_tem_resto`, `telemetria_de_ia_tem_resto`,
 `ritmo_de_envio_tem_resto`, `copias_enviadas_tem_resto`, `checkpoints_tem_resto`
-e os demais). **`true` em qualquer um significa que o teto por invocação foi atingido e sobrou trabalho para a rodada
-seguinte** — normal na primeira poda de uma instalação antiga, e nada a fazer
-além de esperar (ou disparar o `curl` acima algumas vezes).
+and the rest). **`true` in either case means that the limit per summon has been reached and there is work left for the round
+next** — normal for the first pruning of an old installation, and nothing to do
+as well as waiting (or firing the `curl` above a few times).
 
-### 4.2. As alavancas, e o que cada uma custa
+### 4.2. The levers, and what each one costs
 
-Todas são opcionais e vivem no `.env`; os defaults funcionam sem editar nada.
+All are optional and live in `.env`; defaults work without editing anything.
 
-| chave | default | o que faz |
+| key | default | what do you do |
 |---|---|---|
-| `JOB_QUEUE_RETENTION_DAYS` | `90` | Idade a partir da qual um job **terminal** (`done`/`failed`/`dead`) é apagado. Piso de **7** dias. |
-| `AUDIT_LOG_RETENTION_DAYS` | `1825` (5 anos) | Idade a partir da qual uma linha de auditoria é expurgada. Piso de **90** dias. |
+| `JOB_QUEUE_RETENTION_DAYS` | `90` | Age at which a **terminal** job (`done`/`failed`/`dead`) is deleted. Floor of **7** days. |
+| `AUDIT_LOG_RETENTION_DAYS` | `1825` (5 years) | Age at which an audit line is purged. **90** day floor. |
 
-O que a poda da fila **nunca** toca: job `pending` (trabalho que ainda vai sair)
-e `running` (com um worker agora), qualquer que seja a idade; e job `dead` cujo
-aviso na Central ainda está **aberto** — esse tem dono, que é a pessoa que ainda
-não olhou. Apagar um job leva junto, por FK, as linhas de `send_ledger` e
-`before_send_traces` daquele run: um lead que não é contatado há mais que a
-retenção volta a receber o aviso de "sou um assistente virtual", e o gate LGPD
-volta a exigir base legal no primeiro toque de prospecção — os dois erram para o
-lado de proteger a mais.
+What queue pruning **never** touches: job `pending` (job that is yet to come out)
+and `running` (with a worker now), whatever the age; and job `dead` whose
+notice at the Center is still **open** — this one has an owner, who is the person who still
+didn't look. Deleting a job takes along, through FK, the `send_ledger` and
+`before_send_traces` from that run: a lead that has not been contacted for more than
+retention again receives the warning "I'm a virtual assistant", and the gate LGPD
+again demands legal basis in the first touch of prospecting — both err on the side of
+side to protect the most.
 
-As tabelas que a IA grava a cada turno (migration 0587) têm alavanca própria, no
-mesmo cron e com o piso também dentro do banco:
+The tables that the AI writes each turn (migration 0587) have their own lever, in
+same cron and with the floor also inside the bank:
 
-| chave | default | o que faz |
+| key | default | what do you do |
 |---|---|---|
-| `AI_TELEMETRY_RETENTION_DAYS` | `400` | `llm_calls`, `metrics`, `skill_activations`, `ai_router_decisions` e o traço do turno (`agent_turn_traces`, 9021). Piso de **100** dias. |
-| `PACING_LEDGER_RETENTION_DAYS` | `2` | `pacing_ledger`. Piso de **2**; o último envio de cada número nunca sai. |
-| `OUTBOUND_COPIES_RETENTION_DAYS` | `30` | `outbound_copies`. Piso de **7**; as últimas que o anti-repetição compara nunca saem. |
-| `LEAD_CHECKPOINT_RETENTION_DAYS` | `180` | `lead_checkpoints` já superados. Piso de **30**; o vigente de cada atendimento nunca sai. |
+| `AI_TELEMETRY_RETENTION_DAYS` | `400` | `llm_calls`, `metrics`, `skill_activations`, `ai_router_decisions` and the shift dash (`agent_turn_traces`, 9021). Floor of **100** days. |
+| `PACING_LEDGER_RETENTION_DAYS` | `2` | `pacing_ledger`. Floor of **2**; the last shipment of each issue never comes out. |
+| `OUTBOUND_COPIES_RETENTION_DAYS` | `30` | `outbound_copies`. Floor of **7**; the last ones that anti-repetition compares never come out. |
+| `LEAD_CHECKPOINT_RETENTION_DAYS` | `180` | `lead_checkpoints` already overcome. **30** floor; The current member of each service never leaves. |
 
-O traço do turno tem um [leitor técnico pela API](../specs/leitor-tecnico-do-traco-do-turno.md), restrito a gerentes da organização. Ele explicita o limite consultável e projeta recibos sem mensagens livres de erro. É uma entrega parcial: a tela permanece na issue #3201; uma lista vazia não prova que houve expurgo.
+The shift trace has a [technical reader via API](../specs/leitor-tecnico-do-traco-do-turno.md), restricted to organization managers. It makes the queryable limit explicit and designs error-free message-free receipts. It is a partial delivery: the screen remains at issue #3201; an empty list does not prove that there was a purge.
 
-`event_log` não tem poda, de propósito: é o livro-razão que impede os gatilhos
-de tempo de reenviarem WhatsApp.
+`event_log` there is no pruning, on purpose: it is the ledger that prevents triggers
+time to resend WhatsApp.
 
-O piso do audit não é sugestão de estilo: ele mora **dentro** de
-`fn_expurgar_auditoria_vencida`, então nem quem tem a chave de serviço apaga
-rastro com menos de 90 dias por esse caminho. A função não aceita organização,
-ator, ação nem id — só idade.
+The audit floor is not a style suggestion: it lives **inside**
+`fn_expurgar_auditoria_vencida`, so not even whoever has the service key can delete it
+trail less than 90 days old along this path. The function does not accept organization,
+actor, action nor id — just age.
 
-Depois de mudar qualquer uma delas:
+After changing any of them:
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env up -d app scheduler
 ```
 
-### 4.3. Apagou e o banco não encolheu
+### 4.3. It went out and the bank didn't shrink
 
-Esperado. `DELETE` devolve o espaço para **reuso do Postgres**, não para o
-sistema de arquivos — o painel do Supabase segue mostrando o tamanho antigo até
-as linhas novas ocuparem os buracos. O cron **não** roda `VACUUM FULL` de
-propósito: ele trava a tabela e exige o dobro do tamanho em disco livre, e fazer
-isso sozinho de madrugada num banco de cliente é pior que a cota apertada. Se
-você precisa do espaço de volta AGORA e aceita a janela de indisponibilidade
-daquela tabela, rode para cada tabela que o ranking de §4 apontou (por exemplo
+Expected. `DELETE` returns the space for **reuse of Postgres**, not for the
+file system — the Supabase panel continues showing the old size until
+the new lines occupy the holes. Cron **doesn't** run `VACUUM FULL` from
+purpose: it crashes the table and requires twice the size on free disk, and make
+That alone in the early hours of the morning at a customer bank is worse than the tight quota. Se
+you need the space back NOW and accept the unavailability window
+from that table, run for each table that the ranking in §4 pointed to (for example
 `job_queue`, `api_audit_log`, `llm_calls`, `metrics`, `pacing_ledger`), uma de
-cada vez:
+each time:
 
 ```bash
 psql_vps -c "vacuum (full, analyze) public.<tabela>;"
 ```
 
-Quanto está morto e ainda não foi reaproveitado, antes de decidir:
+How much is dead and has not yet been reused, before deciding:
 
 ```bash
 psql_vps -c \
@@ -355,79 +355,79 @@ psql_vps -c \
     where relname in ('job_queue','api_audit_log','send_ledger','before_send_traces');"
 ```
 
-## 5. Log ingestion é outra cota — o aviso “Log Ingestion Exceeded”
+## 5. Log ingestion is another quota — the “Log Ingestion Exceeded” warning
 
-Se o aviso que chegou no e-mail de cobrança ou no banner do painel diz **“Log
-Ingestion Exceeded”**, o aperto não é egress (§3) nem disco (§4): é o **volume de
-log** que o Supabase ingeriu no ciclo. É a cota que estoura com o sistema
-parado — e a que quase ninguém procura, porque o texto do aviso não aparece em
-lugar nenhum do sistema.
+If the notice that arrived in the billing email or on the panel banner says **“Log
+Ingestion Exceeded”**, the squeeze is neither egress (§3) nor disc (§4): it is the **volume of
+log** that Supabase ingested in the cycle. It is the quota that the system overflows
+stopped — and which almost no one looks for, because the warning text does not appear in
+nowhere in the system.
 
-### 5.1. O que a cota é
+### 5.1. What the quota is
 
-No plano free a cota incluída é de **1 GB de log ingerido por ciclo**, e o
-excedente **não é cobrado**: a linha do free na tabela de preços é “Not billed”, e
-o caminho para quem passa do teto é a restrição do §5.2, não a fatura
+In the free plan, the quota included is **1 GB of log ingested per cycle**, and the
+surplus **is not charged**: the free line in the price table is “Not billed”, and
+the path for those who exceed the ceiling is the restriction in §5.2, not the invoice
 ([*Manage Logs Ingest usage*](https://supabase.com/docs/guides/platform/manage-your-usage/logs-ingest),
-lida em 06/11/2026).
+read on 11/06/2026).
 
-O que conta é o que o Supabase **ingere** de todos os serviços do projeto —
-Postgres, API gateway, Auth, Storage, Realtime, Edge Functions —, medido por byte.
-Não é o que o seu contêiner escreve no `docker logs`. O número oficial está em
-**Settings → Usage**, na linha “Logs Ingest”.
+What counts is what Supabase **inges** from all the project services —
+Postgres, API gateway, Auth, Storage, Realtime, Edge Functions — measured in bytes.
+It's not what your container writes to `docker logs`. The official number is at
+**Settings → Usage**, in the “Logs Ingest” line.
 
-**A cobrança deste item ainda não começou.** A mesma página avisa que há uma
-carência até o início de 2027 antes de a fatura valer, e o painel de uma
-instalação no free mostra o mesmo texto (“Billing starts after the grace period
-ends in early 2027”). Ou seja: a cota existe e é ela que dispara o aviso, mas o
-excedente hoje não vira dinheiro — e isso muda sozinho. Confira a data na página
-antes de contar com a carência.
+**Billing for this item has not yet started.** The same page warns that there is a
+grace period until the beginning of 2027 before the invoice becomes valid, and the dashboard of a
+Installation on free shows the same text (“Billing starts after the grace period
+ends in early 2027”). In other words: the quota exists and it is this that triggers the warning, but the
+surplus today does not become money — and that changes on its own. Check the date on the page
+before taking into account the shortage.
 
-### 5.2. O que o aviso significa, e por que a segunda vez é pior
+### 5.2. What the warning means, and why the second time is worse
 
-O aviso não corta nada na hora. O caminho tem ordem, e a ordem é a informação:
+The warning doesn't cut anything right away. The path has order, and the order is information:
 
-| passo | o que acontece |
+| step | what happens |
 |---|---|
-| 1. aviso | notificação no e-mail de cobrança da organização; o consumo acima da cota aparece no painel de uso |
-| 2. carência | período antes de qualquer restrição — é a janela para corrigir sem queda |
-| 3. Fair Use Policy | passada a carência, a restrição vem por serviço: **projeto pausado**, **banco em somente leitura**, novos projetos bloqueados e **402** para toda requisição à API. Vale para todos os projetos da organização |
+| 1. warning | notification in the organization's billing email; consumption above the quota appears on the usage panel |
+| 2. lack | period before any restriction — is the window to correct without falling |
+| 3. Fair Use Policy | After the grace period, the restriction comes per service: **project paused**, **bank in read-only**, new projects blocked and **402** for all API requests. Valid for all the organization's projects |
 
-**O segundo estouro não tem carência.** Depois que a carência termina, o painel
-continua mostrando o aviso mesmo se o consumo voltar para baixo — é o registro de
-que a organização já estourou. Estourando de novo, a restrição entra **sem** nova
-carência; o aviso só some depois de vários ciclos abaixo do teto. A restrição por
-cota cai sozinha quando a cota se renova no início do ciclo seguinte (com um
-atraso curto depois da virada) ou na hora, se a organização passa para um plano
+**The second burst has no grace period.** After the grace period ends, the panel
+continues to show the warning even if consumption goes back down — it is the
+that the organization has already burst. Bursting again, the restriction enters **without** new
+lack; the warning only disappears after several cycles below the ceiling. The restriction by
+quota falls on its own when the quota is renewed at the beginning of the next cycle (with a
+short delay after the turnaround) or on time, if the organization moves to a
 pago. ([*Billing FAQ — Fair Use Policy*](https://supabase.com/docs/guides/platform/billing-faq#fair-use-policy),
-lida em 06/11/2026)
+read on 11/06/2026)
 
-### 5.3. O que consome
+### 5.3. What do you consume
 
-O log cresce com o **número de chamadas**, não com o tamanho da resposta: cada
-requisição que chega ao PostgREST, ao Auth e ao Realtime vira linha ingerida.
-Duas medições do projeto, em instalações diferentes:
+The log grows with the **number of calls**, not the size of the response: each
+request that reaches PostgREST, Auth and Realtime becomes an ingested line.
+Two project measurements, in different installations:
 
-- **#2235** — um ciclo fechou com **99 GB contra o 1 GB do free**: pico de
-  ~15 GB/dia entre 12 e 17/09 e, depois, **~0,3–0,5 GB/dia** em regime, sem
-  ninguém mexer no sistema.
-- **#4103** (relato da comunidade, 01–05/11) — **0,74 GB de 1 GB em cinco dias**,
-  entre ~100 e ~164 MB por dia, numa instalação do kit com pouco volume de
+- **#2235** — a cycle closed with **99 GB versus 1 GB for free**: peak
+~15 GB/day between 12 and 17/09 and then **~0.3–0.5 GB/day** on a regular basis, without
+no one tampers with the system.
+- **#4103** (community report, 01–05/11) — **0.74 GB from 1 GB in five days**,
+between ~100 and ~164 MB per day, in a kit installation with a low volume of
   atendimento.
 
-O que produz essas chamadas, na ordem em que costuma aparecer:
+What produces these calls, in the order in which they usually appear:
 
 - **A fila ociosa.** Com `QUEUE_IDLE_MAX_INTERVAL_MS` desligado — o default da
-  §2 —, a instalação parada consulta o banco a cada piso: 3.880 consultas em 2h19
-  (~28/min), medido na **#3688**. Com `60000`, cai para ~1/min.
-- **Cron duplicado.** O `event-log-drain` era chamado pelo contêiner `scheduler`
-  (de minuto em minuto) **e** pelo crontab do host que o kit provisiona; na
-  **#2235**, ~62% das chamadas `service_role` ao PostgREST eram da `event_log`.
-  Desde a #2235 a linha do host é **vigia**: roda de 15 em 15 minutos e só
-  dispara o dreno quando o contêiner `scheduler` desta instalação não está de pé
-  (`hostgator-setup-kit/drain-watchdog.sh`). Instalação saudável: ~4 chamadas por
-  hora em vez de 60, e a redundância continua existindo para o dia em que o
-  scheduler cair. Se o seu número não caiu, confira as DUAS entradas antes de
+§2 —, the stopped installation queries the bank on each floor: 3,880 queries in 2h19
+(~28/min), measured at **#3688**. With `60000`, it drops to ~1/min.
+- **Duplicate cron.** The `event-log-drain` was called by the container `scheduler`
+(every minute) **and** by the crontab of the host that the kit provisions; in
+**#2235**, ~62% of `service_role` calls to PostgREST were from `event_log`.
+From #2235 the host line is **watch**: it runs every 15 minutes and only
+Triggers drain when container `scheduler` of this installation is not standing
+(`hostgator-setup-kit/drain-watchdog.sh`). Healthy installation: ~4 calls per
+hour instead of 60, and the redundancy continues to exist for the day the
+scheduler crashes. If your number didn't drop, check BOTH entries before
   acusar o worker:
 
   ```bash
@@ -435,66 +435,66 @@ O que produz essas chamadas, na ordem em que costuma aparecer:
   crontab -l | grep event-log-drain                                                             # a do host
   ```
 
-  Uma linha de minuto no crontab do **host** é instalação anterior a este
-  conserto: rode o `update.sh` (ele regrava a linha como vigia) ou troque a
-  cadência à mão para `*/15`.
-- **Painel aberto.** Telas com refetch de 5 s (painel de atualização, detalhe do
-  compromisso, revisão de resposta) chamam PostgREST e `getUser` em laço: na
-  **#2235**, ~264 req/min com abas abertas contra ~85–91/min com todas fechadas.
-  Aba esquecida é chamada que continua com ninguém usando o sistema.
+A minute line in **host**'s crontab is prior installation to this
+  fix: run `update.sh` (it rewrites the line as a watchdog) or change the
+hand cadence to `*/15`.
+- **Open panel.** Screens with 5 s refetch (update panel, details of the
+commitment, response review) call PostgREST and `getUser` in loop: na
+**#2235**, ~264 req/min with flaps open vs ~85–91/min with all closed.
+Forgotten tab is a call that continues with no one using the system.
 
-### 5.4. O que fazer — e o que não resolve
+### 5.4. What to do — and what not to do
 
-Meça antes (§1) e ataque a origem que a medição apontar:
+Measure first (§1) and attack the origin that the measurement points to:
 
-- Ligue o recuo da fila: `QUEUE_IDLE_MAX_INTERVAL_MS=60000` no `.env` e
+- Turn on queue indentation: `QUEUE_IDLE_MAX_INTERVAL_MS=60000` on `.env` and
   `up -d worker` (§2).
-- Confira o `event-log-drain` no contêiner e no crontab do host (§5.3).
-- Feche as abas do painel que ficam abertas o dia inteiro — o intervalo de refetch
-  é do produto, não do `.env`.
-- Espere **um ou dois dias** e olhe a tendência no painel de uso e no Logs
-  Explorer antes de concluir: o volume varia de dia para dia, e uma leitura
-  isolada engana (é o mesmo conselho da doc oficial).
+- Check the `event-log-drain` in the container and host crontab (§5.3).
+- Close dashboard tabs that are open all day — the refetch interval
+it's the product's, not `.env`'s.
+- Wait **a day or two** and look at the trend in the usage dashboard and Logs
+Explorer before concluding: volume varies from day to day, and a reading
+Isolated is misleading (it's the same advice as the official doc).
 
-**O que não resolve:** ajustar a retenção ou rodar `VACUUM` (§4) não muda uma
-linha de log ingerido — é outra cota, e nenhuma tabela encolhe por causa dela.
-Também não basta pausar o projeto para “limpar” o consumo: pausar ou apagar para
-de acumular, mas o que já foi ingerido no ciclo continua contando até a virada.
+**What doesn't solve it:** adjusting retention or turning `VACUUM` (§4) doesn't change a
+log line ingested — it's another quota, and no table shrinks because of it.
+It is also not enough to pause the project to “clean up” consumption: pause or delete to
+to accumulate, but what has already been ingested in the cycle continues to count until the turn.
 
-## 6. Quando o compute Nano do plano grátis não basta
+## 6. When the free plan's Compute Nano isn't enough
 
-O sintoma não é lentidão, é indisponibilidade: o projeto fica fora do ar **sem ninguém usando**, toda chamada a
-`/rest/v1` responde `522` ou `503 PGRST002`, e o `/api/v1/health` diz `supabase: down` com
+The symptom is not slowness, it is unavailability: the project is down **without anyone using it**, every call to
+`/rest/v1` responds `522` or `503 PGRST002`, and `/api/v1/health` says `supabase: down` with
 `reason: projeto_indisponivel`.
 
-**O que foi medido, e em quantas instalações.** Uma instalação, em 29/10, no compute Nano (0,5 GB): ~6 h fora do ar,
-que só voltou com *Restart project*. O schema tinha 213 tabelas, 584 funções, 684 policies, 759 índices e 222
-triggers; a introspecção do schema cache do PostgREST leva ~722 ms com o banco saudável, contra o `statement_timeout`
-de 8 s do papel `authenticator`. Naquela instalação, a Nano entrou em swap, esgotou o *Disk IO Budget*, e essa
-consulta passou do teto: o cache se perdeu e o PostgREST ficou em laço. **Não está medido** se a Nano falha assim
-em toda instalação: o plano grátis continua sendo o caminho documentado de instalação.
+**What was measured, and in how many installations.** One installation, on 10/29, on Compute Nano (0.5 GB): ~6 h down,
+which only came back with *Restart project*. The schema had 213 tables, 584 functions, 684 policies, 759 indexes and 222
+triggers; PostgREST schema cache introspection takes ~722 ms with healthy database, versus `statement_timeout`
+of 8 s from paper `authenticator`. In that installation, the Nano went into swap, exhausted the *Disk IO Budget*, and this
+query went through the roof: the cache was lost and PostgREST was in a loop. **It is not measured** if the Nano fails like this
+on every installation: the free plan remains the documented installation path.
 
-**Se acontecer com você:** *Restart project* devolve o serviço. Se voltar a cair parado, subir o compute para
-**Micro (1 GB)** é o próximo passo a testar: dá o dobro de memória à introspecção. **Não está medido que resolva:**
-na instalação medida (29/10), quem devolveu o serviço foi o *Restart project*. Antes de trocar, confirme que é este ramo e não o
-replay do gateway: `postgrest-replay-do-gateway.md` (seção "Outro ramo: falta de memória/IO") e
+**If it happens to you:** *Restart project* returns the service. If it stops again, raise the compute to
+**Micro (1 GB)** is the next step to test: it gives double the memory for introspection. **It is not expected to resolve:**
+in the measured installation (29/10), the person who returned the service was *Restart project*. Before switching, confirm that it is this branch and not the
+gateway replay: `postgrest-replay-do-gateway.md` ("Other branch: out of memory/IO" section) and
 `supabase-compute-insuficiente-free.md`.
 
-**Micro só existe em plano pago, e assinar não troca o compute.** O plano grátis roda o Nano e o Micro é dos planos
-pagos, então este passo são dois atos: assinar um plano pago e depois trocar o compute do projeto. O projeto que veio
-do grátis pode continuar no Nano (0,5 GB) dentro do plano pago, cobrado pelo preço do Micro, até você trocar. O
-Supabase não troca sozinho porque a troca causa uma queda, em geral de menos de 2 minutos segundo a doc
+**Micro only exists in a paid plan, and subscribing does not change the compute.** The free plan runs Nano and Micro is part of the plans
+paid, so this step involves two acts: subscribing to a paid plan and then changing the project's compute. The project that came
+The free option can continue on the Nano (0.5 GB) within the paid plan, charged at the Micro price, until you switch. THE
+Supabase does not change alone because the change causes a drop, generally less than 2 minutes according to the doc
 ([*Compute and Disk*](https://supabase.com/docs/guides/platform/compute-and-disk)).
 
-O plano e os US$ 10/mês em créditos de compute são da organização, não de cada projeto: o crédito cobre um projeto no
-Micro, e cada projeto a mais soma o compute dele. **Exemplo lido na doc oficial em 05/11/2026**, não orçamento: Pro
-US$ 25/mês + Micro US$ 0,01344/h (~US$ 10/mês) − US$ 10 de crédito ≈ **US$ 25/mês** com um projeto; com dois projetos
-no Micro, ≈ **US$ 35/mês**. Preço e crédito mudam; confira os valores e o que o crédito cobre em
-<https://supabase.com/docs/guides/platform/manage-your-usage/compute> antes de trocar o compute.
+The plan and the $10/month in compute credits are for the organization, not each project: the credit covers one project in the
+Micro, and each additional project adds to its compute. **Example read in the official doc on 11/05/2026**, not budget: Pro
+US$25/month + Micro US$0.01344/h (~US$10/month) − US$10 credit ≈ **US$25/month** with one project; with two projects
+on Micro, ≈ **US$35/month**. Price and credit change; check the values and what the credit covers in
+<https://supabase.com/docs/guides/platform/manage-your-usage/compute> before changing the compute.
 
-## 7. Se ainda não fechar
+## 7. If it still doesn't close
 
-Abra uma issue com: a saída dos três comandos da seção 1, a janela de tempo que
-elas cobrem, e o painel **Usage** do Supabase no mesmo período. Medição sem a
-janela declarada não compara — foi a única lacuna que a issue #258 deixou em
-aberto.
+Open an issue with: the output of the three commands from section 1, the time window that
+they cover, and Supabase's **Usage** panel in the same period. Measurement without
+declared window does not compare — it was the only gap that issue #258 left in
+open.

@@ -13,16 +13,16 @@ import {
   type DeclaracaoDeOrigem,
 } from "./helpers/motivos-de-parada";
 
-const RAIZ = join(__dirname, "..", "..");
-const TELA = "app/app/webhooks/_components/ActivityTab.tsx";
-const RAIZ_DAS_FIXTURES = "tests/fixtures/catraca-do-motivo-de-parada";
+const ROOT = join(__dirname, "..", "..");
+const SCREEN = "app/app/webhooks/_components/ActivityTab.tsx";
+const ROOT_OF_FIXTURES = "tests/fixtures/catraca-do-motivo-de-parada";
 
-/** Onde nascem os motivos de parada de verdade. */
-const AREAS_QUE_EMITEM = ["lib/automation"];
 
-const COMO_CONSERTAR =
+const AREAS_THAT_EMITEM = ["lib/automation"];
+
+const HOW_CONSERTAR =
   "Conserto: uma linha no mapa MOTIVO_DA_PARADA em " +
-  `${TELA}, no formato motivo: "frase em português", e a mesma frase em ` +
+  `${SCREEN}, no formato motivo: "frase em português", e a mesma frase em ` +
   'lib/i18n/dicionario.ts como "frase em português": { es: "frase en español" }. ' +
   "Se o motivo não deveria chegar à tela (identificador de wire), tire-o do `detail.reason`. " +
   "Confira com: pnpm test:unit tests/unit/motivo-de-parada-tem-frase.test.ts";
@@ -135,114 +135,114 @@ const ORIGENS: DeclaracaoDeOrigem[] = [
   },
 ];
 
-describe("o mapa de frases e o código que emite os motivos não podem divergir", () => {
-  const mapa = lerMapaDeMotivos(RAIZ, TELA);
-  const varredura = varrerMotivosDeParada({ raizDoProjeto: RAIZ, raizes: AREAS_QUE_EMITEM });
-  const cobranca = cobrarFrases(varredura, mapa, ORIGENS, RAIZ);
+describe("the phrase map and the code that emits the reasons cannot diverge", () => {
+  const map = lerMapaDeMotivos(ROOT, SCREEN);
+  const scan = varrerMotivosDeParada({ raizDoProjeto: ROOT, raizes: AREAS_THAT_EMITEM });
+  const billing = cobrarFrases(scan, map, ORIGENS, ROOT);
 
-  const motivosDoMapa = [...mapa.keys()];
+  const reasonsMap = [...map.keys()];
 
-  it("a varredura enxerga de verdade — o verde abaixo não é vacuidade", () => {
-    expect(varredura.arquivosVarridos, "nenhum arquivo varrido: o caminho das ações mudou?").toBeGreaterThan(
+  it("scanning truly sees — the green below is not emptiness", () => {
+    expect(scan.arquivosVarridos, "nenhum arquivo varrido: o caminho das ações mudou?").toBeGreaterThan(
       10,
     );
     expect(
-      varredura.resultados,
+      scan.resultados,
       "nenhum resultado de ação encontrado: a regra deixou de casar com o produto",
     ).toBeGreaterThan(30);
-    expect(mapa.size, "o mapa MOTIVO_DA_PARADA saiu da tela").toBeGreaterThan(5);
-    // O caso da #1090: se ele deixar de ser emitido, esta guarda perde o dente.
+    expect(map.size, "o mapa MOTIVO_DA_PARADA saiu da tela").toBeGreaterThan(5);
+
     expect(
-      varredura.literais.map((o) => o.motivo),
+      scan.literais.map((o) => o.motivo),
       "a ação assign_owner deixou de emitir membro_indeterminado",
     ).toContain("membro_indeterminado");
   });
 
-  it("nenhum motivo emitido pelas ações chega à tela sem frase no mapa", () => {
-    const semFrase = descrever(cobranca.faltando);
+  it("no reason issued by the actions reaches the screen without phrase on the map", () => {
+    const withoutPhrase = descrever(billing.faltando);
     expect(
-      cobranca.faltando.length,
-      `${cobranca.faltando.length} motivo(s) sem frase: quem opera lê o CÓDIGO cru na aba Atividade.\n` +
-        `${semFrase}\n${COMO_CONSERTAR}`,
+      billing.faltando.length,
+      `${billing.faltando.length} motivo(s) sem frase: quem opera lê o CÓDIGO cru na aba Atividade.\n` +
+        `${withoutPhrase}\n${HOW_CONSERTAR}`,
     ).toBe(0);
   });
 
-  it("nenhuma origem dinâmica de motivo sem declaração em ORIGENS", () => {
-    const semDeclaracao = cobranca.dinamicasSemDeclaracao.map(
+  it("no dynamic origin of reason without declaration in ORIGINS", () => {
+    const withoutDeclaration = billing.dinamicasSemDeclaracao.map(
       (d) => `${d.arquivo}:${d.linha} → ${d.expressao} (canal ${d.canal})`,
     );
     expect(
-      semDeclaracao,
-      `${semDeclaracao.length} motivo(s) que a guarda não sabe cobrar: declare a origem em ORIGENS, ` +
-        `neste arquivo, com o \`porque\` escrito e o produtor varrido.\n  ${semDeclaracao.join("\n  ")}`,
+      withoutDeclaration,
+      `${withoutDeclaration.length} motivo(s) que a guarda não sabe cobrar: declare a origem em ORIGENS, ` +
+        `neste arquivo, com o \`porque\` escrito e o produtor varrido.\n  ${withoutDeclaration.join("\n  ")}`,
     ).toEqual([]);
   });
 
-  it("todo motivo com frase sobrevive ao recibo (está em CODIGOS_DAS_ACOES)", () => {
+  it("every reason with a phrase survives the receipt (it is in CODIGOS_DAS_ACOES)", () => {
     const emitidos = [
-      ...varredura.literais,
-      ...ORIGENS.flatMap((o) => (o.produtor ? literaisDoProdutor(RAIZ, o.produtor.arquivo) : [])),
+      ...scan.literais,
+      ...ORIGENS.flatMap((o) => (o.produtor ? literaisDoProdutor(ROOT, o.produtor.arquivo) : [])),
     ];
-    const apagados = emitidos.filter((o) => mapa.has(o.motivo) && !erroTecnicoConhecido(o.motivo));
+    const deleted = emitidos.filter((o) => map.has(o.motivo) && !erroTecnicoConhecido(o.motivo));
     expect(
-      apagados.length,
-      `${apagados.length} motivo(s) com frase que o recibo troca por internal_error:\n` +
-        `${descrever(apagados)}\nConserto: acrescente o código a CODIGOS_DAS_ACOES em ` +
+      deleted.length,
+      `${deleted.length} motivo(s) com frase que o recibo troca por internal_error:\n` +
+        `${descrever(deleted)}\nConserto: acrescente o código a CODIGOS_DAS_ACOES em ` +
         "lib/automation/resultado-para-recibo.ts.",
     ).toBe(0);
   });
 
-  it("declaração que o código não usa mais é vermelho — a lista só encolhe", () => {
-    expect(cobranca.declaracoesQuebradas).toEqual([]);
+  it("declaration that the code no longer uses is red — the list only shrinks", () => {
+    expect(billing.declaracoesQuebradas).toEqual([]);
   });
 
-  it("nenhuma frase do mapa está vazia (chave presente não basta)", () => {
-    const vazias = motivosDoMapa.filter((motivo) => (mapa.get(motivo) ?? "").trim().length < 10);
+  it("no phrase in the map is empty (present key is not enough)", () => {
+    const empty = reasonsMap.filter((reason) => (map.get(reason) ?? "").trim().length < 10);
     expect(
-      vazias,
-      `frase vazia ou curta demais para ${vazias.length} motivo(s) do mapa: a tela mostraria nada.`,
+      empty,
+      `frase vazia ou curta demais para ${empty.length} motivo(s) do mapa: a tela mostraria nada.`,
     ).toEqual([]);
   });
 });
 
-describe("dente da catraca: a fixture prova os dois lados", () => {
-  const mapa = lerMapaDeMotivos(RAIZ, TELA);
+describe("ratchet tooth: the fixture tests both sides", () => {
+  const map = lerMapaDeMotivos(ROOT, SCREEN);
 
-  it("fixture VERDE passa: motivo com frase no mapa e desfecho que traz a própria frase", () => {
-    const varredura = varrerMotivosDeParada({
-      raizDoProjeto: RAIZ,
-      raizes: [`${RAIZ_DAS_FIXTURES}/verde`],
+  it("GREEN fixture passes: motif with phrase on the map and ending that brings the phrase itself", () => {
+    const scan = varrerMotivosDeParada({
+      raizDoProjeto: ROOT,
+      raizes: [`${ROOT_OF_FIXTURES}/verde`],
     });
     expect(
-      varredura.arquivosVarridos,
+      scan.arquivosVarridos,
       "a fixture verde não foi varrida: o caminho mudou?",
     ).toBe(1);
     expect(
-      varredura.resultados,
+      scan.resultados,
       "a fixture verde não produziu resultado de ação: a regra sob teste não foi exercitada",
     ).toBe(2);
-    expect(cobrarFrases(varredura, mapa, [], RAIZ).faltando).toEqual([]);
+    expect(cobrarFrases(scan, map, [], ROOT).faltando).toEqual([]);
   });
 
-  it("fixture VERMELHA reprova no motivo novo sem frase, com arquivo:linha", () => {
-    const varredura = varrerMotivosDeParada({
-      raizDoProjeto: RAIZ,
-      raizes: [`${RAIZ_DAS_FIXTURES}/vermelha`],
+  it("RED fixture fails new motif without phrase, with file:line", () => {
+    const scan = varrerMotivosDeParada({
+      raizDoProjeto: ROOT,
+      raizes: [`${ROOT_OF_FIXTURES}/vermelha`],
     });
-    const faltando = cobrarFrases(varredura, mapa, [], RAIZ).faltando;
-    expect(faltando.map((o) => o.motivo).sort()).toEqual([
+    const missing = cobrarFrases(scan, map, [], ROOT).faltando;
+    expect(missing.map((o) => o.motivo).sort()).toEqual([
       "motivo_novo_sem_frase",
       "outro_motivo_sem_frase",
     ]);
-    for (const ocorrencia of faltando) {
-      expect(ocorrencia.arquivo).toBe(`${RAIZ_DAS_FIXTURES}/vermelha/acao.ts`);
-      expect(ocorrencia.linha, "a linha do motivo tem de apontar para o arquivo da fixture").toBeGreaterThan(
+    for (const incident of missing) {
+      expect(incident.arquivo).toBe(`${ROOT_OF_FIXTURES}/vermelha/acao.ts`);
+      expect(incident.linha, "a linha do motivo tem de apontar para o arquivo da fixture").toBeGreaterThan(
         0,
       );
     }
-    // A mensagem de falha é parte do gate: ela diz ONDE consertar e COMO conferir.
-    expect(COMO_CONSERTAR).toContain(TELA);
-    expect(COMO_CONSERTAR).toContain("lib/i18n/dicionario.ts");
-    expect(COMO_CONSERTAR).toContain("pnpm test:unit");
+
+    expect(HOW_CONSERTAR).toContain(SCREEN);
+    expect(HOW_CONSERTAR).toContain("lib/i18n/dicionario.ts");
+    expect(HOW_CONSERTAR).toContain("pnpm test:unit");
   });
 });

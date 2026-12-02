@@ -11,12 +11,12 @@ vi.mock("@/lib/impersonate/support", () => ({
 vi.mock("@/lib/auth/require-role", () => ({
   requireRole: async () => ({
     ok: true,
-    user: { id: atendenteDaVez(), idioma: "pt-BR" },
-    org: { orgId: organizacaoDaVez(), role: "agent" },
+    user: { id: attendantOfTime(), idioma: "pt-BR" },
+    org: { orgId: organizationOfTime(), role: "agent" },
   }),
 }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteDoSgbd() }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => clienteDoSgbd() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerOfSgbd() }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerOfSgbd() }));
 
 import { POST } from "@/app/api/v1/conversations/[id]/close/route";
 
@@ -24,24 +24,24 @@ const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 4,
 });
-pg.types.setTypeParser(20, (valor) => (valor === null ? null : Number(valor)));
+pg.types.setTypeParser(20, (value) => (value === null ? null : Number(value)));
 afterAll(() => pool.end());
 
-/** A org e o atendente da vez — o `requireRole` dublado lê daqui. */
-let orgAtual = "";
-let atendenteAtual = "";
-const organizacaoDaVez = () => orgAtual;
-const atendenteDaVez = () => atendenteAtual;
 
-type Resposta<T = unknown> = { data: T | null; error: { message: string; code?: string } | null };
+let orgCurrent = "";
+let attendantCurrent = "";
+const organizationOfTime = () => orgCurrent;
+const attendantOfTime = () => attendantCurrent;
 
-/** O erro do `pg` já traz o SQLSTATE em `.code` — é ele que a rota lê como 409. */
-function erroDoBanco(err: unknown): { message: string; code?: string } {
+type Response<T = unknown> = { data: T | null; error: { message: string; code?: string } | null };
+
+
+function errorOfDatabase(err: unknown): { message: string; code?: string } {
   const e = err as { message?: string; code?: string };
   return { message: e?.message ?? "erro no banco", ...(e?.code ? { code: e.code } : {}) };
 }
 
-class Consulta {
+class Query {
   private modo: "select" | "update" | "insert" = "select";
   private colunas = "*";
   private retorno = "*";
@@ -53,43 +53,43 @@ class Consulta {
 
   constructor(private readonly tabela: string) {}
 
-  select(colunas = "*"): this {
-    if (this.modo === "select") this.colunas = colunas;
-    else this.retorno = colunas;
+  select(columns = "*"): this {
+    if (this.modo === "select") this.colunas = columns;
+    else this.retorno = columns;
     return this;
   }
 
-  insert(dados: Record<string, unknown>): this {
+  insert(date: Record<string, unknown>): this {
     this.modo = "insert";
-    this.dados = dados;
+    this.dados = date;
     return this;
   }
 
-  update(dados: Record<string, unknown>): this {
+  update(date: Record<string, unknown>): this {
     this.modo = "update";
-    this.dados = dados;
+    this.dados = date;
     return this;
   }
 
-  eq(coluna: string, valor: unknown): this {
-    this.filtros.push(`${coluna} = $${this.params.length + 1}`);
-    this.params.push(valor);
+  eq(column: string, value: unknown): this {
+    this.filtros.push(`${column} = $${this.params.length + 1}`);
+    this.params.push(value);
     return this;
   }
 
-  is(coluna: string, valor: null): this {
-    this.filtros.push(valor === null ? `${coluna} is null` : `${coluna} is not null`);
+  is(column: string, value: null): this {
+    this.filtros.push(value === null ? `${column} is null` : `${column} is not null`);
     return this;
   }
 
-  in(coluna: string, valores: unknown[]): this {
-    this.filtros.push(`${coluna} = any($${this.params.length + 1})`);
-    this.params.push(valores);
+  in(column: string, values: unknown[]): this {
+    this.filtros.push(`${column} = any($${this.params.length + 1})`);
+    this.params.push(values);
     return this;
   }
 
-  order(coluna: string, opcoes?: { ascending?: boolean }): this {
-    this.ordenacao = ` order by ${coluna}${opcoes?.ascending === false ? " desc" : ""}`;
+  order(column: string, options?: { ascending?: boolean }): this {
+    this.ordenacao = ` order by ${column}${options?.ascending === false ? " desc" : ""}`;
     return this;
   }
 
@@ -102,7 +102,7 @@ class Consulta {
     return this.filtros.length ? ` where ${this.filtros.join(" and ")}` : "";
   }
 
-  private async executar(): Promise<Resposta<unknown>> {
+  private async executar(): Promise<Response<unknown>> {
     try {
       if (this.modo === "select") {
         const r = await pool.query(
@@ -112,68 +112,68 @@ class Consulta {
         return { data: r.rows, error: null };
       }
       if (this.modo === "update") {
-        const colunas = Object.keys(this.dados!);
-        const sets = colunas.map((c, i) => `${c} = $${this.params.length + i + 1}`).join(", ");
+        const columns = Object.keys(this.dados!);
+        const sets = columns.map((c, i) => `${c} = $${this.params.length + i + 1}`).join(", ");
         const r = await pool.query(
           `update public.${this.tabela} set ${sets}${this.where()} returning ${this.retorno}`,
-          [...this.params, ...colunas.map((c) => this.dados![c])],
+          [...this.params, ...columns.map((c) => this.dados![c])],
         );
         return { data: r.rows, error: null };
       }
-      const colunas = Object.keys(this.dados!);
-      const marca = colunas.map((_, i) => `$${i + 1}`).join(", ");
+      const columns = Object.keys(this.dados!);
+      const brand = columns.map((_, i) => `$${i + 1}`).join(", ");
       const r = await pool.query(
-        `insert into public.${this.tabela} (${colunas.join(", ")}) values (${marca})`,
-        colunas.map((c) => this.dados![c]),
+        `insert into public.${this.tabela} (${columns.join(", ")}) values (${brand})`,
+        columns.map((c) => this.dados![c]),
       );
       return { data: r.rows, error: null };
     } catch (err) {
-      return { data: null, error: erroDoBanco(err) };
+      return { data: null, error: errorOfDatabase(err) };
     }
   }
 
-  async maybeSingle(): Promise<Resposta<unknown>> {
+  async maybeSingle(): Promise<Response<unknown>> {
     const r = await this.executar();
     if (r.error) return r;
-    const linhas = (r.data ?? []) as unknown[];
-    return { data: linhas[0] ?? null, error: null };
+    const rowsLocal = (r.data ?? []) as unknown[];
+    return { data: rowsLocal[0] ?? null, error: null };
   }
 
-  async single(): Promise<Resposta<unknown>> {
+  async single(): Promise<Response<unknown>> {
     return this.maybeSingle();
   }
 
-  then<R1 = Resposta<unknown>, R2 = never>(
-    ok?: ((v: Resposta<unknown>) => R1 | PromiseLike<R1>) | null,
-    falha?: ((e: unknown) => R2 | PromiseLike<R2>) | null,
-  ): Promise<R1 | R2> {
-    return this.executar().then(ok, falha);
+  then<R_1 = Response<unknown>, R_2 = never>(
+    ok?: ((v: Response<unknown>) => R_1 | PromiseLike<R_1>) | null,
+    failure?: ((e: unknown) => R_2 | PromiseLike<R_2>) | null,
+  ): Promise<R_1 | R_2> {
+    return this.executar().then(ok, failure);
   }
 }
 
-/** As quatro RPCs que este caminho usa — nada além delas deve ser chamado. */
-async function rpcDoSgbd(
-  nome: string,
+
+async function rpcOfSgbd(
+  name: string,
   params: Record<string, unknown>,
-): Promise<Resposta<unknown>> {
-  const rodar = async (sql: string, valores: unknown[]): Promise<Resposta<unknown[]>> => {
+): Promise<Response<unknown>> {
+  const run = async (sql: string, values: unknown[]): Promise<Response<unknown[]>> => {
     try {
-      const r = await pool.query(sql, valores);
+      const r = await pool.query(sql, values);
       return { data: r.rows, error: null };
     } catch (err) {
-      return { data: null, error: erroDoBanco(err) };
+      return { data: null, error: errorOfDatabase(err) };
     }
   };
-  switch (nome) {
+  switch (name) {
     case "fn_service_status": {
-      const r = await rodar(
+      const r = await run(
         "select * from public.fn_service_status($1::uuid, $2::uuid, $3::text, $4::bigint)",
         [params.p_org, params.p_conversation, params.p_status, params.p_expected],
       );
       return r.error ? r : { data: r.data?.[0] ?? null, error: null };
     }
     case "fn_conversation_assign":
-      return rodar(
+      return run(
         "select * from public.fn_conversation_assign($1::uuid, $2::uuid, $3::uuid, $4::text, $5::uuid, $6::boolean)",
         [
           params.p_organization_id,
@@ -185,12 +185,12 @@ async function rpcDoSgbd(
         ],
       );
     case "fn_passagem_devolvida":
-      return rodar("select public.fn_passagem_devolvida($1::uuid, $2::uuid)", [
+      return run("select public.fn_passagem_devolvida($1::uuid, $2::uuid)", [
         params.p_organization_id,
         params.p_conversation_id,
       ]);
     case "emit_event":
-      return rodar(
+      return run(
         "select public.emit_event($1::text, $2::text, $3::uuid, $4::jsonb, $5::jsonb, $6::uuid)",
         [
           params.p_event_type,
@@ -202,14 +202,14 @@ async function rpcDoSgbd(
         ],
       );
     default:
-      return { data: null, error: { message: `dublê: rpc não dublada ${nome}` } };
+      return { data: null, error: { message: `dublê: rpc não dublada ${name}` } };
   }
 }
 
-function clienteDoSgbd(): unknown {
+function customerOfSgbd(): unknown {
   return {
-    from: (tabela: string) => new Consulta(tabela),
-    rpc: (nome: string, params: Record<string, unknown>) => rpcDoSgbd(nome, params),
+    from: (table: string) => new Query(table),
+    rpc: (name: string, params: Record<string, unknown>) => rpcOfSgbd(name, params),
     auth: { getUser: async () => ({ data: { user: null }, error: null }) },
   };
 }
@@ -220,17 +220,17 @@ interface Fixture {
   contato: string;
   conversa: string;
   demanda: string;
-  /** Revisão do atendimento em curso, lida do banco antes do POST. */
+
   revisao: number;
-  /** Início do atendimento em curso: 10 minutos atrás, para "não mudou" doer. */
+
   iniciadoEm: Date;
 }
 
-let migalhasCriadas = false;
+let migalhasCreated = false;
 
 beforeAll(async () => {
-  if (migalhasCriadas) return;
-  migalhasCriadas = true;
+  if (migalhasCreated) return;
+  migalhasCreated = true;
   await pool.query(`
     create table if not exists test_db.fechar_devolve_transicoes (
       id bigserial primary key,
@@ -257,13 +257,13 @@ beforeAll(async () => {
 
 async function fixture(): Promise<Fixture> {
   const org = randomUUID();
-  const atendente = randomUUID();
-  const contato = randomUUID();
-  const sessao = randomUUID();
-  const conversa = randomUUID();
-  const demanda = randomUUID();
-  orgAtual = org;
-  atendenteAtual = atendente;
+  const attendant = randomUUID();
+  const contact = randomUUID();
+  const session = randomUUID();
+  const conversation = randomUUID();
+  const request = randomUUID();
+  orgCurrent = org;
+  attendantCurrent = attendant;
 
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name)
@@ -271,45 +271,45 @@ async function fixture(): Promise<Fixture> {
     [org, `fechar-devolve-${org.slice(0, 8)}`],
   );
   await pool.query("insert into auth.users (id, email) values ($1, $2)", [
-    atendente,
-    `atendente-${atendente}@invariant.test`,
+    attendant,
+    `atendente-${attendant}@invariant.test`,
   ]);
   await pool.query(
     `insert into user_organizations (organization_id, user_id, role, accepted_at)
       values ($1, $2, 'agent', now())`,
-    [org, atendente],
+    [org, attendant],
   );
   await pool.query(
     `insert into contacts (id, organization_id, display_name, force_human, ai_opt_out)
       values ($1, $2, 'Cliente Travado', true, false)`,
-    [contato, org],
+    [contact, org],
   );
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
       values ($1, $2, $3, '\\x00'::bytea)`,
-    [sessao, org, `fechar-devolve-${sessao.slice(0, 8)}`],
+    [session, org, `fechar-devolve-${session.slice(0, 8)}`],
   );
   await pool.query(
     `insert into conversations (id, organization_id, contact_id, channel_session_id, status)
       values ($1, $2, $3, $4, 'open')`,
-    [conversa, org, contato, sessao],
+    [conversation, org, contact, session],
   );
-  // O dono humano entra pela função de produção (`claim`), e não por um UPDATE
-  // à mão: é ela que move `open → claimed` e grava o evento de atribuição.
+
+
   await pool.query("select id from public.fn_conversation_assign($1, $2, $3, 'claim', null, true)", [
     org,
-    conversa,
-    atendente,
+    conversation,
+    attendant,
   ]);
   await pool.query(
     `insert into demandas (id, organization_id, contact_id, origem, estado, dono_kind, dono_user_id, proximo_passo)
       values ($1, $2, $3, 'inbound', 'em_atendimento', 'humano', $4, 'Responder ao cliente')`,
-    [demanda, org, contato, atendente],
+    [request, org, contact, attendant],
   );
   await pool.query(
     `insert into demanda_conversas (organization_id, demanda_id, conversation_id, service_revision)
       values ($1, $2, $3, 7)`,
-    [org, demanda, conversa],
+    [org, request, conversation],
   );
   await pool.query(
     `update conversations
@@ -318,29 +318,29 @@ async function fixture(): Promise<Fixture> {
             service_revision = 7,
             service_closed_at = null
       where id = $1 and organization_id = $2`,
-    [conversa, org, demanda],
+    [conversation, org, request],
   );
   await pool.query("delete from test_db.fechar_devolve_transicoes where conversation_id = $1", [
-    conversa,
+    conversation,
   ]);
 
   const { rows } = await pool.query(
     `select service_revision::int as revisao, service_started_at as iniciado_em
        from conversations where id = $1`,
-    [conversa],
+    [conversation],
   );
   return {
     org,
-    atendente,
-    contato,
-    conversa,
-    demanda,
+    atendente: attendant,
+    contato: contact,
+    conversa: conversation,
+    demanda: request,
     revisao: rows[0].revisao as number,
     iniciadoEm: rows[0].iniciado_em as Date,
   };
 }
 
-interface EstadoConversa {
+interface StateConversation {
   status: string;
   service_revision: number;
   service_started_at: Date | null;
@@ -350,22 +350,22 @@ interface EstadoConversa {
   assignee_kind: string | null;
 }
 
-async function estado(f: Fixture): Promise<EstadoConversa> {
+async function state(f: Fixture): Promise<StateConversation> {
   const { rows } = await pool.query(
     `select status, service_revision::int as service_revision, service_started_at,
             service_closed_at, current_demanda_id, assigned_to_user_id, assignee_kind
        from conversations where id = $1 and organization_id = $2`,
     [f.conversa, f.org],
   );
-  return rows[0] as EstadoConversa;
+  return rows[0] as StateConversation;
 }
 
-async function travaDoContato(f: Fixture): Promise<boolean> {
+async function lockOfContact(f: Fixture): Promise<boolean> {
   const { rows } = await pool.query("select force_human from contacts where id = $1", [f.contato]);
   return rows[0].force_human as boolean;
 }
 
-async function transicoes(f: Fixture): Promise<string[]> {
+async function transitions(f: Fixture): Promise<string[]> {
   const { rows } = await pool.query(
     "select status from test_db.fechar_devolve_transicoes where conversation_id = $1 order by id",
     [f.conversa],
@@ -373,104 +373,104 @@ async function transicoes(f: Fixture): Promise<string[]> {
   return rows.map((r) => r.status as string);
 }
 
-type Corpo = { data: Record<string, unknown> & { devolucao?: { ok: boolean; motivo?: string } } };
+type Body = { data: Record<string, unknown> & { devolucao?: { ok: boolean; motivo?: string } } };
 
-async function fechar(
+async function close(
   f: Fixture,
-  corpo: Record<string, unknown>,
-): Promise<{ status: number; corpo: Corpo }> {
+  body: Record<string, unknown>,
+): Promise<{ status: number; corpo: Body }> {
   const res = await POST(
     new NextRequest(`http://localhost/api/v1/conversations/${f.conversa}/close`, {
       method: "POST",
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(body),
       headers: { "content-type": "application/json" },
     }),
     { params: Promise.resolve({ id: f.conversa }) },
   );
-  return { status: res.status, corpo: (await res.json()) as Corpo };
+  return { status: res.status, corpo: (await res.json()) as Body };
 }
 
-const ESTADO_EM_CURSO = { status: "claimed", assignee_kind: "user" };
+const STATE_IN_COURSE = { status: "claimed", assignee_kind: "user" };
 
-describe("fechar com devolução ao automático numa conversa com dono humano", () => {
-  it("a devolução é atendida (dono solto, trava do contato limpa) e a conversa encerra", async () => {
+describe("close with return to automatic in a conversation with a human owner", () => {
+  it("the return is processed (owner released, contact lock cleared) and the conversation ends", async () => {
     const f = await fixture();
-    const antes = await estado(f);
-    expect(antes).toMatchObject(ESTADO_EM_CURSO);
-    expect(await travaDoContato(f)).toBe(true);
+    const before = await state(f);
+    expect(before).toMatchObject(STATE_IN_COURSE);
+    expect(await lockOfContact(f)).toBe(true);
 
-    const { status, corpo } = await fechar(f, {
+    const { status, corpo: body } = await close(f, {
       expected_revision: f.revisao,
       devolver_ao_automatico: true,
     });
 
     expect(status).toBe(200);
-    expect(corpo.data.devolucao).toEqual({ ok: true });
-    expect(corpo.data.status).toBe("closed");
+    expect(body.data.devolucao).toEqual({ ok: true });
+    expect(body.data.status).toBe("closed");
 
-    const depois = await estado(f);
-    expect(depois).toMatchObject({
+    const after = await state(f);
+    expect(after).toMatchObject({
       status: "closed",
       assigned_to_user_id: null,
       assignee_kind: "ai",
     });
-    expect(await travaDoContato(f)).toBe(false);
+    expect(await lockOfContact(f)).toBe(false);
   });
 
-  it("sobe UM atendimento só: a revisão avança exatamente 1", async () => {
+  it("only ONE service goes up: the review advances exactly 1", async () => {
     const f = await fixture();
-    await fechar(f, { expected_revision: f.revisao, devolver_ao_automatico: true });
+    await close(f, { expected_revision: f.revisao, devolver_ao_automatico: true });
 
-    const depois = await estado(f);
-    expect(depois.service_revision).toBe(f.revisao + 1);
+    const after = await state(f);
+    expect(after.service_revision).toBe(f.revisao + 1);
   });
 
-  it("o atendimento em curso não é regravado: `service_started_at` não muda", async () => {
+  it("the ongoing service is not re-recorded: `service_started_at` does not change", async () => {
     const f = await fixture();
-    await fechar(f, { expected_revision: f.revisao, devolver_ao_automatico: true });
+    await close(f, { expected_revision: f.revisao, devolver_ao_automatico: true });
 
-    const depois = await estado(f);
-    expect(depois.service_started_at?.toISOString()).toBe(f.iniciadoEm.toISOString());
-    expect(depois.service_closed_at).not.toBeNull();
+    const after = await state(f);
+    expect(after.service_started_at?.toISOString()).toBe(f.iniciadoEm.toISOString());
+    expect(after.service_closed_at).not.toBeNull();
   });
 
-  it("o vínculo com a demanda sobrevive ao fechamento (`current_demanda_id` se mantém)", async () => {
+  it("the link with demand survives closure (`current_demanda_id` remains)", async () => {
     const f = await fixture();
-    await fechar(f, { expected_revision: f.revisao, devolver_ao_automatico: true });
+    await close(f, { expected_revision: f.revisao, devolver_ao_automatico: true });
 
-    const depois = await estado(f);
-    expect(depois.status, "o fechamento aconteceu nesta rodada").toBe("closed");
-    expect(depois.current_demanda_id).toBe(f.demanda);
+    const after = await state(f);
+    expect(after.status, "o fechamento aconteceu nesta rodada").toBe("closed");
+    expect(after.current_demanda_id).toBe(f.demanda);
   });
 
-  it("a conversa nunca volta a `open` depois de fechada, e fecha UMA vez", async () => {
+  it("the conversation never returns to `open` after closing, and closes ONCE", async () => {
     const f = await fixture();
-    await fechar(f, { expected_revision: f.revisao, devolver_ao_automatico: true });
+    await close(f, { expected_revision: f.revisao, devolver_ao_automatico: true });
 
-    const rastro = await transicoes(f);
-    expect(rastro.at(-1), "o rastro tem de terminar em closed").toBe("closed");
-    expect(rastro.filter((s) => s === "closed")).toHaveLength(1);
+    const trace = await transitions(f);
+    expect(trace.at(-1), "o rastro tem de terminar em closed").toBe("closed");
+    expect(trace.filter((s) => s === "closed")).toHaveLength(1);
     expect(
-      rastro.slice(rastro.indexOf("closed") + 1),
+      trace.slice(trace.indexOf("closed") + 1),
       "nada muda o status depois do fechamento — nem reabertura, nem re-fechamento",
     ).toEqual([]);
-    expect(rastro).toEqual(["open", "ai_handling", "closed"]);
+    expect(trace).toEqual(["open", "ai_handling", "closed"]);
   });
 
-  it("guarda: 'Manter com a equipe' não devolve nada e fecha do mesmo jeito", async () => {
+  it("guard: 'Keep with the team' returns nothing and closes the same way", async () => {
     const f = await fixture();
-    const { status, corpo } = await fechar(f, {
+    const { status, corpo: body } = await close(f, {
       expected_revision: f.revisao,
       devolver_ao_automatico: false,
     });
 
     expect(status).toBe(200);
-    expect(corpo.data.devolucao).toBeUndefined();
+    expect(body.data.devolucao).toBeUndefined();
 
-    const depois = await estado(f);
-    expect(depois.status).toBe("closed");
-    expect(depois.service_revision).toBe(f.revisao + 1);
-    expect(depois.service_started_at?.toISOString()).toBe(f.iniciadoEm.toISOString());
-    expect(await travaDoContato(f)).toBe(true);
+    const after = await state(f);
+    expect(after.status).toBe("closed");
+    expect(after.service_revision).toBe(f.revisao + 1);
+    expect(after.service_started_at?.toISOString()).toBe(f.iniciadoEm.toISOString());
+    expect(await lockOfContact(f)).toBe(true);
   });
 });

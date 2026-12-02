@@ -7,44 +7,42 @@ import {
   type MotivoDaFalhaDaAgenda,
 } from "./agenda-do-aparelho-falha";
 
-function motivo(causa: string): MotivoDaFalhaDaAgenda {
-  return classificarFalhaDaAgenda(new Error(causa)).motivo;
+function reason(cause: string): MotivoDaFalhaDaAgenda {
+  return classificarFalhaDaAgenda(new Error(cause)).motivo;
 }
 
-describe("classificarFalhaDaAgenda", () => {
-  it("400 do contacts/all é o store da sessão desligado — não é queda do número", () => {
-    // O relato do #4102: `"causa":"waha_contacts_all_400"` no log do servidor.
-    expect(motivo("waha_contacts_all_400")).toBe("acervo_desligado");
+describe("Classify address-book failure", () => {
+  it("400 from contacts/all means disabled session storage, not a disconnected number", () => {
+    expect(reason("waha_contacts_all_400")).toBe("acervo_desligado");
   });
 
-  it("401 e 403 são sessão recusada, não acervo desligado", () => {
-    expect(motivo("waha_contacts_all_401")).toBe("sessao_recusada");
-    expect(motivo("waha_contacts_all_403")).toBe("sessao_recusada");
+  it("401 and 403 mean session rejection, not disabled archive", () => {
+    expect(reason("waha_contacts_all_401")).toBe("sessao_recusada");
+    expect(reason("waha_contacts_all_403")).toBe("sessao_recusada");
   });
 
-  it("5xx é falha do servidor do canal", () => {
-    expect(motivo("waha_contacts_all_500")).toBe("servidor");
-    expect(motivo("waha_contacts_all_503")).toBe("servidor");
+  it("5xx means channel server failure", () => {
+    expect(reason("waha_contacts_all_500")).toBe("servidor");
+    expect(reason("waha_contacts_all_503")).toBe("servidor");
   });
 
-  it("relógio e rede são 'não respondeu' — o único caso que merece essa frase", () => {
-    expect(motivo("waha_timeout: o WAHA não respondeu em 8000ms (/api/contacts/all)")).toBe(
+  it("Timeout and network errors mean no response — the only case warranting that wording", () => {
+    expect(reason("waha_timeout: o WAHA não respondeu em 8000ms (/api/contacts/all)")).toBe(
       "sem_resposta",
     );
-    expect(motivo("fetch failed")).toBe("sem_resposta");
-    expect(motivo("connect ECONNREFUSED 10.0.0.2:3000")).toBe("sem_resposta");
+    expect(reason("fetch failed")).toBe("sem_resposta");
+    expect(reason("connect ECONNREFUSED 10.0.0.2:3000")).toBe("sem_resposta");
   });
 
-  it("o que não se sabe não ganha causa inventada", () => {
-    expect(motivo("waha_not_configured")).toBe("indisponivel");
-    expect(motivo("falha_do_transporte_503: corpo do provedor")).toBe("indisponivel");
+  it("Unknown failures get no invented cause", () => {
+    expect(reason("waha_not_configured")).toBe("indisponivel");
+    expect(reason("falha_do_transporte_503: corpo do provedor")).toBe("indisponivel");
   });
 
-  it("preserva a causa técnica e não classifica duas vezes", () => {
-    const falha = classificarFalhaDaAgenda(new Error("waha_contacts_all_400"));
-    expect(falha).toBeInstanceOf(FalhaDaAgendaDoAparelho);
-    expect(falha.causa).toBe("waha_contacts_all_400");
-    // Já classificada, volta como está — o motivo não se perde no caminho.
-    expect(classificarFalhaDaAgenda(falha)).toBe(falha);
+  it("Preserves the technical cause without classifying twice", () => {
+    const failure = classificarFalhaDaAgenda(new Error("waha_contacts_all_400"));
+    expect(failure).toBeInstanceOf(FalhaDaAgendaDoAparelho);
+    expect(failure.causa).toBe("waha_contacts_all_400");
+    expect(classificarFalhaDaAgenda(failure)).toBe(failure);
   });
 });

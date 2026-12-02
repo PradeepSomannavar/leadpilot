@@ -17,7 +17,7 @@ import { transfereParaOFunil } from "@/lib/leads/transfere-para-o-funil";
 import { TITULO_AVISO_DE_DESTINO_RECUSADO, tituloDoAvisoDeDestinoRecusado } from "./aviso-de-destino-recusado";
 import { aplicaDestinoDaIntencao } from "./destino-da-intencao";
 
-const transferir = vi.mocked(transfereParaOFunil);
+const transfer = vi.mocked(transfereParaOFunil);
 
 const handlerCtx: HandlerCtx = {
   organization_id: "org-1",
@@ -25,18 +25,18 @@ const handlerCtx: HandlerCtx = {
   requestId: "job-1",
 };
 
-/** Supabase fake: `from().select().eq().eq().eq()` resolve com as linhas dadas. */
-function adminCom(linhas: unknown[]) {
+
+function adminWith(rows: unknown[]) {
   return {
     from: () => ({
       select: () => ({
-        eq: () => ({ eq: () => ({ eq: async () => ({ data: linhas, error: null }) }) }),
+        eq: () => ({ eq: () => ({ eq: async () => ({ data: rows, error: null }) }) }),
       }),
     }),
   } as never;
 }
 
-function negocio(id: string, pipeline: string, extra: Record<string, unknown> = {}) {
+function deal(id: string, pipeline: string, extra: Record<string, unknown> = {}) {
   return {
     id,
     organization_id: "org-1",
@@ -60,122 +60,122 @@ function negocio(id: string, pipeline: string, extra: Record<string, unknown> = 
   };
 }
 
-function deps(admin: never, destinoPipelineId = "pipe-b", destinoStageId: string | null = "stage-b1") {
+function deps(admin: never, destinationPipelineId = "pipe-b", destinationStageId: string | null = "stage-b1") {
   return {
     admin,
     organizationId: "org-1",
     contactId: "c1",
-    destinoPipelineId,
-    destinoStageId,
+    destinoPipelineId: destinationPipelineId,
+    destinoStageId: destinationStageId,
     handlerCtx,
   };
 }
 
-describe("aplicaDestinoDaIntencao (#2155 — o card vai para o funil da intenção)", () => {
-  beforeEach(() => transferir.mockClear());
+describe("aplicaDestinoDaIntencao (#2155 — the card goes to the intent pipeline)", () => {
+  beforeEach(() => transfer.mockClear());
 
-  it("card no funil de ENTRADA, destino declarado → transfere para o funil destino", async () => {
-    const r = await aplicaDestinoDaIntencao(deps(adminCom([negocio("lead-1", "pipe-entrada")])));
+  it("card in ENTRY pipeline with declared destination → transfers to destination pipeline", async () => {
+    const r = await aplicaDestinoDaIntencao(deps(adminWith([deal("lead-1", "pipe-entrada")])));
 
     expect(r.status).toBe("transferido");
     expect(r.origemId).toBe("lead-1");
     expect(r.cloneId).toBe("clone-1");
-    expect(transferir).toHaveBeenCalledTimes(1);
-    // O QUE prende o defeito: destino É o funil da intenção, nunca o de entrada.
-    expect(transferir.mock.calls[0]![3]).toMatchObject({ id: "lead-1", pipeline_id: "pipe-entrada" });
-    expect(transferir.mock.calls[0]![4]).toBe("pipe-b");
-    expect(transferir.mock.calls[0]![5]).toBe("stage-b1");
-    // A linha do tempo diz QUEM levou o card: o roteador, não "a automação".
-    expect(transferir.mock.calls[0]![6]).toBe("Moved to another pipeline by the intent router");
+    expect(transfer).toHaveBeenCalledTimes(1);
+
+    expect(transfer.mock.calls[0]![3]).toMatchObject({ id: "lead-1", pipeline_id: "pipe-entrada" });
+    expect(transfer.mock.calls[0]![4]).toBe("pipe-b");
+    expect(transfer.mock.calls[0]![5]).toBe("stage-b1");
+
+    expect(transfer.mock.calls[0]![6]).toBe("Moved to another pipeline by the intent router");
   });
 
-  it("card JÁ no funil destino → nada a fazer (idempotente em toda mensagem seguinte)", async () => {
-    const r = await aplicaDestinoDaIntencao(deps(adminCom([negocio("lead-1", "pipe-b")])));
+  it("card ALREADY in destination pipeline → no action; idempotent on subsequent messages", async () => {
+    const r = await aplicaDestinoDaIntencao(deps(adminWith([deal("lead-1", "pipe-b")])));
 
     expect(r.status).toBe("ja_no_destino");
-    expect(transferir).not.toHaveBeenCalled();
+    expect(transfer).not.toHaveBeenCalled();
   });
 
-  it("destino já com OUTRO negócio aberto → não duplica o card do cliente", async () => {
+  it("destination already has ANOTHER open deal → does not duplicate the customer card", async () => {
     const r = await aplicaDestinoDaIntencao(
-      deps(adminCom([negocio("lead-1", "pipe-entrada"), negocio("lead-2", "pipe-b")])),
+      deps(adminWith([deal("lead-1", "pipe-entrada"), deal("lead-2", "pipe-b")])),
     );
 
     expect(r.status).toBe("destino_ocupado");
-    expect(transferir).not.toHaveBeenCalled();
+    expect(transfer).not.toHaveBeenCalled();
   });
 
-  it("sem negócio aberto → sem card a mover, nunca lança", async () => {
-    const r = await aplicaDestinoDaIntencao(deps(adminCom([])));
+  it("no open deal → no card to move, never throws", async () => {
+    const r = await aplicaDestinoDaIntencao(deps(adminWith([])));
 
     expect(r.status).toBe("sem_negocio");
-    expect(transferir).not.toHaveBeenCalled();
+    expect(transfer).not.toHaveBeenCalled();
   });
 
-  it("a transferência recusou (etapa de outro funil) → recusado com o código, sem exceção", async () => {
-    transferir.mockResolvedValueOnce({ ok: false, error: "stage_pipeline_mismatch" });
+  it("transfer rejected (stage in another pipeline) → rejection with code, no exception", async () => {
+    transfer.mockResolvedValueOnce({ ok: false, error: "stage_pipeline_mismatch" });
 
-    const r = await aplicaDestinoDaIntencao(deps(adminCom([negocio("lead-1", "pipe-entrada")])));
+    const r = await aplicaDestinoDaIntencao(deps(adminWith([deal("lead-1", "pipe-entrada")])));
 
     expect(r.status).toBe("recusado");
     expect(r.error).toBe("stage_pipeline_mismatch");
   });
 
-  it("sem etapa declarada → manda null e a transferência escolhe a primeira aberta", async () => {
+  it("no declared stage → sends null so the transfer selects the first open stage", async () => {
     await aplicaDestinoDaIntencao(
-      deps(adminCom([negocio("lead-1", "pipe-entrada")]), "pipe-b", null),
+      deps(adminWith([deal("lead-1", "pipe-entrada")]), "pipe-b", null),
     );
 
-    expect(transferir.mock.calls[0]![5]).toBeNull();
+    expect(transfer.mock.calls[0]![5]).toBeNull();
   });
 });
 
-/** Supabase com as duas superfícies: leitura de negócio E escrita de aviso. */
-function adminComAvisos(
-  linhas: unknown[],
-  { jaAberto = false, locale = null }: { jaAberto?: boolean; locale?: string | null } = {},
+
+function adminWithNotices(
+  rowsLocal: unknown[],
+  { jaAberto: alreadyOpen = false, locale = null }: { jaAberto?: boolean; locale?: string | null } = {},
 ) {
-  const inseridos: Record<string, unknown>[] = [];
-  const from = (tabela: string) => {
-    if (tabela === "organizations") {
+  const inserted: Record<string, unknown>[] = [];
+  const from = (table: string) => {
+    if (table === "organizations") {
       return {
         select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { locale }, error: null }) }) }),
       };
     }
-    if (tabela !== "agent_inbox_items") {
+    if (table !== "agent_inbox_items") {
       return {
         select: () => ({
-          eq: () => ({ eq: () => ({ eq: async () => ({ data: linhas, error: null }) }) }),
+          eq: () => ({ eq: () => ({ eq: async () => ({ data: rowsLocal, error: null }) }) }),
         }),
       };
     }
-    const cadeia: Record<string, unknown> = {};
-    const encadeia = () => cadeia;
-    for (const nome of ["select", "eq", "limit"]) cadeia[nome] = encadeia;
-    cadeia.maybeSingle = async () => ({ data: jaAberto ? { id: "aviso-aberto" } : null, error: null });
-    cadeia.insert = (linha: Record<string, unknown>) => {
-      inseridos.push(linha);
+    const chain: Record<string, unknown> = {};
+    const chains = () => chain;
+    for (const name of ["select", "eq", "limit"]) chain[name] = chains;
+    chain.maybeSingle = async () => ({ data: alreadyOpen ? { id: "aviso-aberto" } : null, error: null });
+    chain.insert = (row: Record<string, unknown>) => {
+      inserted.push(row);
       return { error: null };
     };
-    return cadeia;
+    return chain;
   };
-  return { cliente: { from } as never, inseridos };
+  return { cliente: { from } as never, inseridos: inserted };
 }
 
-describe("recusa da transferência abre o aviso na Central (#2297, caminho 1)", () => {
-  it("a régua LANÇA → recusado com o código, origem apontada e aviso aberto", async () => {
-    transferir.mockRejectedValueOnce(
+describe("rejected transfer opens a Central warning (#2297, path 1)", () => {
+  it("rule THROWS → rejects with code, identified source and an open warning", async () => {
+    transfer.mockRejectedValueOnce(
       new ApiError(422, "required_fields_missing", { faltando: [] }, "job-1", "Preencha os campos"),
     );
-    const { cliente, inseridos } = adminComAvisos([negocio("lead-1", "pipe-entrada")]);
+    const { cliente: customer, inseridos: insertedLocal } = adminWithNotices([deal("lead-1", "pipe-entrada")]);
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente));
+    const r = await aplicaDestinoDaIntencao(deps(customer));
 
     expect(r.status).toBe("recusado");
     expect(r.error).toBe("required_fields_missing");
     expect(r.origemId).toBe("lead-1");
-    expect(inseridos).toHaveLength(1);
-    expect(inseridos[0]).toMatchObject({
+    expect(insertedLocal).toHaveLength(1);
+    expect(insertedLocal[0]).toMatchObject({
       organization_id: "org-1",
       kind: "other",
       severity: "warn",
@@ -183,51 +183,51 @@ describe("recusa da transferência abre o aviso na Central (#2297, caminho 1)", 
       ref_id: "lead-1",
       title: TITULO_AVISO_DE_DESTINO_RECUSADO,
     });
-    expect(String(inseridos[0]!.body)).toContain("required fields");
+    expect(String(insertedLocal[0]!.body)).toContain("required fields");
   });
 
-  it("a recusa que NÃO lança ({ok:false}) abre o MESMO aviso", async () => {
-    transferir.mockResolvedValueOnce({ ok: false, error: "origem_sem_etapa_de_perda" });
-    const { cliente, inseridos } = adminComAvisos([negocio("lead-1", "pipe-entrada")]);
+  it("non-throwing rejection ({ok:false}) opens the SAME warning", async () => {
+    transfer.mockResolvedValueOnce({ ok: false, error: "origem_sem_etapa_de_perda" });
+    const { cliente: customerLocal, inseridos: insertedLocal2 } = adminWithNotices([deal("lead-1", "pipe-entrada")]);
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal));
 
     expect(r.status).toBe("recusado");
-    expect(inseridos).toHaveLength(1);
-    expect(String(inseridos[0]!.body)).toContain("origem_sem_etapa_de_perda");
+    expect(insertedLocal2).toHaveLength(1);
+    expect(String(insertedLocal2[0]!.body)).toContain("origem_sem_etapa_de_perda");
   });
 
-  it("já existe aviso aberto para este negócio → não empilha o segundo", async () => {
-    transferir.mockResolvedValueOnce({ ok: false, error: "required_fields_missing" });
-    const { cliente, inseridos } = adminComAvisos([negocio("lead-1", "pipe-entrada")], {
+  it("warning already open for this deal → does not stack another", async () => {
+    transfer.mockResolvedValueOnce({ ok: false, error: "required_fields_missing" });
+    const { cliente: customerLocal2, inseridos: insertedLocal3 } = adminWithNotices([deal("lead-1", "pipe-entrada")], {
       jaAberto: true,
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal2));
 
     expect(r.status).toBe("recusado");
-    expect(inseridos).toHaveLength(0);
+    expect(insertedLocal3).toHaveLength(0);
   });
 
-  it("transferência que PASSA → nenhum aviso (controle)", async () => {
-    const { cliente, inseridos } = adminComAvisos([negocio("lead-1", "pipe-entrada")]);
+  it("SUCCESSFUL transfer → no warning (control)", async () => {
+    const { cliente: customerLocal3, inseridos: insertedLocal4 } = adminWithNotices([deal("lead-1", "pipe-entrada")]);
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal3));
 
     expect(r.status).toBe("transferido");
-    expect(inseridos).toHaveLength(0);
+    expect(insertedLocal4).toHaveLength(0);
   });
 
 
-  it("falha que NÃO é a régua (ex.: `encerraDemanda`, depois do clone) volta ao chamador, sem aviso", async () => {
-    // O clone já existe quando `encerraDemanda` lança: um aviso dizendo "não
-    // move nada" seria falso. A falha sobe ao `catch` de `inbound-turn.ts`.
-    transferir.mockRejectedValueOnce(
+  it("failures unrelated to the rule (e.g. `encerraDemanda` after cloning) propagate without warning", async () => {
+
+
+    transfer.mockRejectedValueOnce(
       new ApiError(422, "lost_reason_invalid", undefined, "job-1", "Motivo fora da lista"),
     );
-    const { cliente, inseridos } = adminComAvisos([negocio("lead-1", "pipe-entrada")]);
+    const { cliente: customerLocal4, inseridos: insertedLocal5 } = adminWithNotices([deal("lead-1", "pipe-entrada")]);
 
-    await expect(aplicaDestinoDaIntencao(deps(cliente))).rejects.toMatchObject({ code: "lost_reason_invalid" });
-    expect(inseridos).toHaveLength(0);
+    await expect(aplicaDestinoDaIntencao(deps(customerLocal4))).rejects.toMatchObject({ code: "lost_reason_invalid" });
+    expect(insertedLocal5).toHaveLength(0);
   });
 });

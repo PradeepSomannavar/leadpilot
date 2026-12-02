@@ -6,14 +6,14 @@ type Row = Record<string, unknown>;
 type RpcResult = { data: unknown; error: { code?: string; message?: string } | null };
 
 function fakeAdmin(
-  modulosInstalados: Row[],
+  modulesInstalled: Row[],
   rpcs: Record<string, (args: Row) => RpcResult> = {},
 ) {
   return {
     rpcCalls: [] as Array<{ name: string; args: Row }>,
     from(table: string) {
       if (table !== "modulos_instalados") throw new Error(`tabela inesperada: ${table}`);
-      const rows = [...modulosInstalados];
+      const rows = [...modulesInstalled];
       const builder = {
         select: () => builder,
         order: () => Promise.resolve({ data: rows, error: null }),
@@ -54,11 +54,11 @@ describe("listarModulos", () => {
       },
     ]);
 
-    const resultado = await listarModulos();
+    const result = await listarModulos();
 
-    expect(resultado.disponiveis.map((m) => m.slug)).toContain("honorarios");
-    expect(resultado.instalados).toHaveLength(1);
-    expect(resultado.instalados[0]!.estado).toBe("ativo");
+    expect(result.disponiveis.map((m) => m.slug)).toContain("honorarios");
+    expect(result.instalados).toHaveLength(1);
+    expect(result.instalados[0]!.estado).toBe("ativo");
   });
 });
 
@@ -90,9 +90,9 @@ describe("instalarModulo", () => {
       }),
     });
 
-    const resultado = await instalarModulo(ACTOR, OPERATION, "honorarios");
+    const result = await instalarModulo(ACTOR, OPERATION, "honorarios");
 
-    expect(resultado).toEqual({ operationId: OPERATION, appliedNow: true });
+    expect(result).toEqual({ operationId: OPERATION, appliedNow: true });
     expect(mocks.audit).toHaveBeenCalledTimes(1);
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -122,9 +122,9 @@ describe("instalarModulo", () => {
       }),
     });
 
-    const resultado = await instalarModulo(ACTOR, OPERATION, "honorarios");
+    const result = await instalarModulo(ACTOR, OPERATION, "honorarios");
 
-    expect(resultado.appliedNow).toBe(false);
+    expect(result.appliedNow).toBe(false);
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 

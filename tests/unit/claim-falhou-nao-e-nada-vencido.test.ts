@@ -17,17 +17,17 @@ function deps(claim: () => Promise<never[]> | never) {
   } as never;
 }
 
-describe("claim que falha não se disfarça de 'nada vencido'", () => {
-  let erro: ReturnType<typeof vi.spyOn>;
+describe("claim that fails is not disguised as 'nothing won'", () => {
+  let error: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    erro = vi.spyOn(logger, "error").mockImplementation(() => {});
+    error = vi.spyOn(logger, "error").mockImplementation(() => {});
   });
   afterEach(() => {
-    erro.mockRestore();
+    error.mockRestore();
   });
 
-  it("claim falhando deixa sinal E marca o summary", async () => {
+  it("claim failing leaves a signal and marks the summary", async () => {
     const s = await runFollowupTick(
       deps(async () => {
         throw new Error("connection refused");
@@ -36,14 +36,14 @@ describe("claim que falha não se disfarça de 'nada vencido'", () => {
 
     expect(s.claimed, "sem enrollments, como antes").toBe(0);
     expect(s.claim_falhou, "o summary distingue os dois zeros").toBe(true);
-    expect(erro, "falha de infra sem sinal é follow-up morrendo em silêncio").toHaveBeenCalled();
+    expect(error, "falha de infra sem sinal é follow-up morrendo em silêncio").toHaveBeenCalled();
   });
 
-  it("tick normal sem nada vencido NÃO grita (alarme que sempre toca é desligado)", async () => {
+  it("normal tick with nothing due DOES NOT scream (alarm that always rings is turned off)", async () => {
     const s = await runFollowupTick(deps(async () => []));
 
     expect(s.claimed).toBe(0);
     expect(s.claim_falhou, "nada vencido não é falha").toBeFalsy();
-    expect(erro, "o caminho normal precisa ficar quieto").not.toHaveBeenCalled();
+    expect(error, "o caminho normal precisa ficar quieto").not.toHaveBeenCalled();
   });
 });

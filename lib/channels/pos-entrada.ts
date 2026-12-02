@@ -1,4 +1,3 @@
-/** OS EFEITOS QUE TRANSFORMAM UMA MENSAGEM EM TRABALHO. */
 import { audit } from "@/lib/audit";
 import { idsDosCanaisDesativados } from "@/lib/channels/desativado";
 import { encerraDemanda } from "@/lib/leads/encerramento";
@@ -43,77 +42,60 @@ import { capturarRespostaDeSatisfacao } from "@/lib/atendimento/satisfacao";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-/** Quem pediu para sair, sai — mas quem só usou a palavra, não. */
 
 export interface EntradaDeMensagem {
   organizationId: string;
   contactId: string;
   conversationId: string;
-  /** `null` quando a linha não nasceu agora (reentrega). */
   messageId: string | null;
   channelSessionId: string;
-  /** O texto que o cliente escreveu — é onde se procura o pedido de saída. */
   texto: string | null;
-  /** Nome exibido pelo canal, quando houver. Serve para batizar o card novo. */
   nomeDoContato: string | null;
-  /** Correlaciona a linha de auditoria com a request que a originou. */
   requestId?: string;
-  /** Rótulo da origem, só para `metadata` e log. */
   origem: string;
-  /**
-   * O valor de `conversations.channel` desta conversa (`instagram`,
-   * `facebook`…). Ausente quer dizer WhatsApp.
-   */
   canal?: string;
 }
 
-/** Roda os três efeitos, em ordem, para uma mensagem de ENTRADA recém-gravada. */
 export async function aplicarEfeitosPosEntrada(
   admin: Admin,
-  entrada: EntradaDeMensagem,
+  entry: EntradaDeMensagem,
 ): Promise<void> {
-  // Os ingestores cortam o número interno de avisos ANTES de `upsertContact`,
-  // que é o que importa (é o INSERT da conversa que dispara o rodízio).
-  if (await ehContatoDoNumeroInterno(admin, entrada.organizationId, entrada.contactId)) {
+  if (await ehContatoDoNumeroInterno(admin, entry.organizationId, entry.contactId)) {
     logger.info("[pos-entrada] efeitos pulados: mensagem do número interno de avisos", {
-      organizationId: entrada.organizationId,
-      origem: entrada.origem,
+      organizationId: entry.organizationId,
+      origem: entry.origem,
     });
     return;
   }
 
-  await aplicarOptOut(admin, entrada);
-  // "Não tenho interesse" na conversa de PROSPECÇÃO vira recusa de marketing (D3).
-  // Depois do PARAR (que, quando casa, já cobre tudo) e ANTES do lead:
-  await aplicarSemInteresseDaProspeccao(admin, entrada);
+  await applyOptOut(admin, entry);
+  await applyWithoutInterestOfProspecting(admin, entry);
 
-  // A resposta do cliente à pergunta de 1 a 5 chega por AQUI, pelo caminho
-  // normal do WhatsApp — não existe segundo webhook nem número dedicado.
-  const notaDaPesquisa = await capturarRespostaDeSatisfacao(admin, {
-    organizationId: entrada.organizationId,
-    conversationId: entrada.conversationId,
-    texto: entrada.texto,
-    messageId: entrada.messageId,
+  const noteOfSearch = await capturarRespostaDeSatisfacao(admin, {
+    organizationId: entry.organizationId,
+    conversationId: entry.conversationId,
+    texto: entry.texto,
+    messageId: entry.messageId,
     enviadaEm: new Date(),
   });
-  if (notaDaPesquisa.capturada) {
-    const reencerrada = await devolverAoEncerramentoDepoisDaNota(admin, entrada);
+  if (noteOfSearch.capturada) {
+    const reclosed = await releaseOnClosureAfterOfNote(admin, entry);
     logger.info("[pos-entrada] nota da pesquisa de satisfação gravada", {
-      organizationId: entrada.organizationId,
-      conversationId: entrada.conversationId,
-      nota: notaDaPesquisa.nota,
-      reencerrada,
+      organizationId: entry.organizationId,
+      conversationId: entry.conversationId,
+      nota: noteOfSearch.nota,
+      reencerrada: reclosed,
     });
     await audit({
       action: "satisfacao.nota_recebida",
-      organizationId: entrada.organizationId,
+      organizationId: entry.organizationId,
       resourceType: "conversation",
-      resourceId: entrada.conversationId,
-      requestId: entrada.requestId ?? `satisfacao:${entrada.conversationId}`,
+      resourceId: entry.conversationId,
+      requestId: entry.requestId ?? `satisfacao:${entry.conversationId}`,
       metadata: {
-        pedido_id: notaDaPesquisa.pedidoId ?? null,
-        message_id: entrada.messageId,
-        reencerrada,
+        pedido_id: noteOfSearch.pedidoId ?? null,
+        message_id: entry.messageId,
+        reencerrada: reclosed,
         actor_type: "system",
         actor_id: "pesquisa-de-satisfacao",
       },
@@ -121,119 +103,108 @@ export async function aplicarEfeitosPosEntrada(
     return;
   }
 
-  // Contato pessoal (spec 21, etapa 6): a mensagem já está gravada, com o
-  // carimbo de não-lida que o ingest gravou — mas NADA nasce dela:
-  if (await ehContatoPessoal(admin, entrada)) {
+  if (await isContactPersonal(admin, entry)) {
     logger.info("[pos-entrada] efeitos pulados: contato pessoal", {
-      organizationId: entrada.organizationId,
-      origem: entrada.origem,
+      organizationId: entry.organizationId,
+      origem: entry.origem,
     });
     return;
   }
-  // É o último instante em que dá para não criar o card. Módulo desligado (ou
-  // mensagem que não é dele) devolve `null`, e tudo abaixo roda como sempre.
-  if (await desviadaPorModulo(admin, entrada)) return;
+  if (await divertedByModule(admin, entry)) return;
 
-  const atribuicaoDaMensagem = await guardarOrigemDaPagina(admin, entrada);
-  await abrirDemanda(admin, entrada, atribuicaoDaMensagem);
-  await avaliarCampanha(admin, entrada);
-  const sinal = {
-    organizationId: entrada.organizationId,
-    contactId: entrada.contactId,
-    messageId: entrada.messageId,
-    texto: entrada.texto,
+  const assignmentOfMessage = await storeSourceOfPage(admin, entry);
+  await abrirDemanda(admin, entry, assignmentOfMessage);
+  await evaluateCampaign(admin, entry);
+  const signal = {
+    organizationId: entry.organizationId,
+    contactId: entry.contactId,
+    messageId: entry.messageId,
+    texto: entry.texto,
   };
-  // UMA VOZ: a resposta do cliente avança o follow-up DESTE contato antes de o
-  // turno do agente ser pedido.
-  await acelerarFollowupDoInbound(admin, sinal);
-  await pedirDespachoDoAgente(admin, entrada);
-  // O dreno do event_log vem DEPOIS do despacho: nenhum handler dele decide se
-  // o agente fala (o "cliente voltou" é previsto por `deveCederTurnoAoRetorno` …
-  await drenarEventosDoInbound(admin, sinal);
+  await acelerarFollowupDoInbound(admin, signal);
+  await requestDispatchOfAgent(admin, entry);
+  await drenarEventosDoInbound(admin, signal);
 }
 
-/** #4023 · A NOTA NÃO REABRE O ATENDIMENTO. */
-async function devolverAoEncerramentoDepoisDaNota(
+async function releaseOnClosureAfterOfNote(
   admin: Admin,
-  entrada: EntradaDeMensagem,
+  entryLocal: EntradaDeMensagem,
 ): Promise<boolean> {
-  if (!entrada.messageId) return false;
+  if (!entryLocal.messageId) return false;
   try {
-    const { data: conversa, error: erroDaConversa } = await admin
+    const { data: conversation, error: errorOfConversation } = await admin
       .from("conversations")
       .select("status, service_revision, current_demanda_id")
-      .eq("organization_id", entrada.organizationId)
-      .eq("id", entrada.conversationId)
+      .eq("organization_id", entryLocal.organizationId)
+      .eq("id", entryLocal.conversationId)
       .maybeSingle();
-    if (erroDaConversa || !conversa) return false;
-    const c = conversa as { status: string; service_revision: number; current_demanda_id: string | null };
+    if (errorOfConversation || !conversation) return false;
+    const c = conversation as { status: string; service_revision: number; current_demanda_id: string | null };
     if (["closed", "resolved", "archived"].includes(c.status)) return false;
 
-    const { data: doEpisodio, error: erroDoEpisodio } = await admin
+    const { data: ofEpisode, error: errorOfEpisode } = await admin
       .from("messages")
       .select("id")
-      .eq("organization_id", entrada.organizationId)
-      .eq("conversation_id", entrada.conversationId)
+      .eq("organization_id", entryLocal.organizationId)
+      .eq("conversation_id", entryLocal.conversationId)
       .eq("service_revision", c.service_revision)
       .limit(2);
-    if (erroDoEpisodio) return false;
-    const ids = ((doEpisodio ?? []) as Array<{ id: string }>).map((m) => m.id);
-    if (ids.length !== 1 || ids[0] !== entrada.messageId) return false;
+    if (errorOfEpisode) return false;
+    const ids = ((ofEpisode ?? []) as Array<{ id: string }>).map((m) => m.id);
+    if (ids.length !== 1 || ids[0] !== entryLocal.messageId) return false;
 
-    const { error: erroAoEncerrar } = await admin.rpc("fn_service_status", {
-      p_org: entrada.organizationId,
-      p_conversation: entrada.conversationId,
+    const { error: errorOnClose } = await admin.rpc("fn_service_status", {
+      p_org: entryLocal.organizationId,
+      p_conversation: entryLocal.conversationId,
       p_status: "closed",
       p_expected: c.service_revision,
     });
-    if (erroAoEncerrar) {
+    if (errorOnClose) {
       logger.warn("[pos-entrada] a conversa reaberta pela nota não voltou a ser encerrada", {
-        organization_id: entrada.organizationId,
-        conversation_id: entrada.conversationId,
-        code: erroAoEncerrar.code,
-        detail: erroAoEncerrar.message.slice(0, 160),
+        organization_id: entryLocal.organizationId,
+        conversation_id: entryLocal.conversationId,
+        code: errorOnClose.code,
+        detail: errorOnClose.message.slice(0, 160),
       });
       return false;
     }
 
-    if (c.current_demanda_id) await encerrarDemandaAbertaPelaNota(admin, entrada, c.current_demanda_id);
+    if (c.current_demanda_id) await closeRequestOpenByNote(admin, entryLocal, c.current_demanda_id);
     return true;
   } catch (err) {
     logger.error("[pos-entrada] reencerrar depois da nota falhou (a conversa segue aberta)", {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
+      organization_id: entryLocal.organizationId,
+      conversation_id: entryLocal.conversationId,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
     return false;
   }
 }
 
-/** A demanda que a nota abriu fecha pela porta do botão "encerrar" (`fn_demanda_encerrar`). */
-async function encerrarDemandaAbertaPelaNota(
+async function closeRequestOpenByNote(
   admin: Admin,
-  entrada: EntradaDeMensagem,
-  demandaId: string,
+  entryLocal2: EntradaDeMensagem,
+  requestIdLocal: string,
 ): Promise<void> {
-  const { data: demanda } = await admin
+  const { data: request } = await admin
     .from("demandas")
     .select("id, revision, fechada_em")
-    .eq("organization_id", entrada.organizationId)
-    .eq("id", demandaId)
+    .eq("organization_id", entryLocal2.organizationId)
+    .eq("id", requestIdLocal)
     .maybeSingle();
-  const d = demanda as { id: string; revision: number; fechada_em: string | null } | null;
+  const d = request as { id: string; revision: number; fechada_em: string | null } | null;
   if (!d || d.fechada_em !== null) return;
   const { error } = await admin.rpc("fn_demanda_encerrar", {
-    p_org: entrada.organizationId,
+    p_org: entryLocal2.organizationId,
     p_demanda: d.id,
     p_expected: d.revision,
     p_desfecho: "nao_procede",
-    // `null` = não foi uma pessoa (mesma regra do opt-out, abaixo).
     p_actor: null as unknown as string,
   });
   if (error) {
     logger.warn("[pos-entrada] a demanda aberta pela nota não foi encerrada", {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
+      organization_id: entryLocal2.organizationId,
+      conversation_id: entryLocal2.conversationId,
       demanda_id: d.id,
       detail: error.message.slice(0, 160),
     });
@@ -241,355 +212,334 @@ async function encerrarDemandaAbertaPelaNota(
   }
   await audit({
     action: "demanda.encerrada",
-    organizationId: entrada.organizationId,
+    organizationId: entryLocal2.organizationId,
     resourceType: "demanda",
     resourceId: d.id,
-    requestId: entrada.requestId ?? `satisfacao:${entrada.conversationId}`,
+    requestId: entryLocal2.requestId ?? `satisfacao:${entryLocal2.conversationId}`,
     metadata: {
       desfecho: "nao_procede",
       motivo: "nota_da_pesquisa_de_satisfacao",
-      contact_id: entrada.contactId,
+      contact_id: entryLocal2.contactId,
       actor_type: "system",
       actor_id: "pesquisa-de-satisfacao",
     },
   });
 }
 
-/** 2a · Algum módulo opcional assume esta mensagem? (`lib/modulos/desvios-da-entrada.ts`) */
-async function desviadaPorModulo(admin: Admin, entrada: EntradaDeMensagem): Promise<boolean> {
+async function divertedByModule(admin: Admin, entryLocal3: EntradaDeMensagem): Promise<boolean> {
   try {
-    const desvio = await moduloQueAssumeAEntrada(admin, {
-      organizationId: entrada.organizationId,
-      conversationId: entrada.conversationId,
-      contactId: entrada.contactId,
-      messageId: entrada.messageId,
-      texto: entrada.texto,
+    const deviation = await moduloQueAssumeAEntrada(admin, {
+      organizationId: entryLocal3.organizationId,
+      conversationId: entryLocal3.conversationId,
+      contactId: entryLocal3.contactId,
+      messageId: entryLocal3.messageId,
+      texto: entryLocal3.texto,
     });
-    if (!desvio) return false;
+    if (!deviation) return false;
 
-    // O rastro de que a mensagem NÃO sumiu: um módulo a tratou, e é por isso
-    // que não há card.
     logger.info("[pos-entrada] efeitos pulados: um módulo opcional assumiu a mensagem", {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
-      origem: entrada.origem,
-      modulo: desvio.modulo,
-      motivo: desvio.motivo,
+      organization_id: entryLocal3.organizationId,
+      conversation_id: entryLocal3.conversationId,
+      origem: entryLocal3.origem,
+      modulo: deviation.modulo,
+      motivo: deviation.motivo,
     });
     return true;
   } catch (err) {
     logger.error("[pos-entrada] desvio por módulo falhou (a mensagem entra assim mesmo)", {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
+      organization_id: entryLocal3.organizationId,
+      conversation_id: entryLocal3.conversationId,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
     return false;
   }
 }
 
-/**
- * A mensagem recuperada de uma queda (Spec 32 §3): a entrada de `EntradaDeMensagem`
- * com o que o efeito de "o cliente respondeu" precisa de mais.
- */
 export type EntradaDaRecuperacao = EntradaDeMensagem & {
-  /** ISO da hora em que o cliente mandou a mensagem (vinda do acervo). */
   enviadaEm: string;
-  /** A prévia que a conversa mostra na caixa (mesma regra do ao vivo). */
   previa: string;
-  /** Quem chama já passou por `aplicarOptOutPendente`: repetir duplicaria a auditoria. */
   optOutJaTratado?: boolean;
 };
 
-/** Só os efeitos de "o cliente respondeu" da mensagem recuperada (Spec 32 §3). */
 export async function aplicarEfeitosDaRecuperacao(
   admin: Admin,
-  entrada: EntradaDaRecuperacao,
+  entryLocal4: EntradaDaRecuperacao,
 ): Promise<void> {
   try {
-    if (await ehContatoDoNumeroInterno(admin as unknown as SupabaseClient, entrada.organizationId, entrada.contactId)) {
+    if (await ehContatoDoNumeroInterno(admin as unknown as SupabaseClient, entryLocal4.organizationId, entryLocal4.contactId)) {
       return;
     }
-    const desativados = await idsDosCanaisDesativados(admin as unknown as SupabaseClient, entrada.organizationId);
-    if (desativados.includes(entrada.channelSessionId)) {
+    const deactivatedItems = await idsDosCanaisDesativados(admin as unknown as SupabaseClient, entryLocal4.organizationId);
+    if (deactivatedItems.includes(entryLocal4.channelSessionId)) {
       logger.info("pos-entrada: recuperação pulada — canal desativado", {
-        organization_id: entrada.organizationId,
-        origem: entrada.origem,
+        organization_id: entryLocal4.organizationId,
+        origem: entryLocal4.origem,
       });
       return;
     }
 
-    if (!entrada.optOutJaTratado) {
-      await passoDaRecuperacao("opt-out", () => aplicarOptOut(admin, entrada), entrada);
+    if (!entryLocal4.optOutJaTratado) {
+      await stepOfRecovery("opt-out", () => applyOptOut(admin, entryLocal4), entryLocal4);
     }
-    await passoDaRecuperacao(
+    await stepOfRecovery(
       "sem-interesse",
-      () => aplicarSemInteresseDaProspeccao(admin, entrada),
-      entrada,
+      () => applyWithoutInterestOfProspecting(admin, entryLocal4),
+      entryLocal4,
     );
-    if (await ehContatoPessoal(admin, entrada)) {
+    if (await isContactPersonal(admin, entryLocal4)) {
       logger.info("pos-entrada: recuperação pulada — contato pessoal", {
-        organization_id: entrada.organizationId,
-        origem: entrada.origem,
+        organization_id: entryLocal4.organizationId,
+        origem: entryLocal4.origem,
       });
       return;
     }
-    await passoDaRecuperacao("campanha", () => avaliarCampanha(admin, entrada), entrada);
+    await stepOfRecovery("campanha", () => evaluateCampaign(admin, entryLocal4), entryLocal4);
 
-    // Só a reatividade e o texto dos follow-ups: a mesma linha que o handler do
-    // event_log recebe, montada aqui e nunca gravada.
-    await passoDaRecuperacao(
+    await stepOfRecovery(
       "follow-up",
       async () => {
-        const evento: EventRow = {
-          id: entrada.requestId ?? `recuperacao:${entrada.conversationId}:${entrada.enviadaEm}`,
-          organization_id: entrada.organizationId,
+        const event: EventRow = {
+          id: entryLocal4.requestId ?? `recuperacao:${entryLocal4.conversationId}:${entryLocal4.enviadaEm}`,
+          organization_id: entryLocal4.organizationId,
           event_type: "message.received",
           entity_kind: "message",
           entity_id: null,
           payload: {
             message_id: null,
-            conversation_id: entrada.conversationId,
-            contact_id: entrada.contactId,
+            conversation_id: entryLocal4.conversationId,
+            contact_id: entryLocal4.contactId,
             direction: "inbound",
-            channel_session_id: entrada.channelSessionId,
-            body_preview: entrada.texto ? entrada.texto.slice(0, 280) : null,
-            sent_at: entrada.enviadaEm,
+            channel_session_id: entryLocal4.channelSessionId,
+            body_preview: entryLocal4.texto ? entryLocal4.texto.slice(0, 280) : null,
+            sent_at: entryLocal4.enviadaEm,
           },
-          metadata: { source: entrada.origem },
+          metadata: { source: entryLocal4.origem },
           consumed_by: [],
           attempts: 0,
-          created_at: entrada.enviadaEm,
+          created_at: entryLocal4.enviadaEm,
         };
-        // A mensagem é de antes da volta: ela pode PARAR o fluxo que pede cancelamento na resposta,
-        // mas nunca acordar a espera nem aplicar o texto como resposta (isso manda o próximo passo …
         await applyReactivityEvent(
           createSupabaseReactivityClient(admin as unknown as SupabaseClient),
           () => new Date(),
-          evento,
+          event,
           { semAcordar: true },
         );
       },
-      entrada,
+      entryLocal4,
     );
-    await passoDaRecuperacao(
+    await stepOfRecovery(
       "resposta-de-campanha",
       () =>
         aplicarRespostaNaCampanha(admin as unknown as SupabaseClient, {
-          organizationId: entrada.organizationId,
-          contactId: entrada.contactId,
-          recebidoEm: new Date(entrada.enviadaEm),
+          organizationId: entryLocal4.organizationId,
+          contactId: entryLocal4.contactId,
+          recebidoEm: new Date(entryLocal4.enviadaEm),
         }),
-      entrada,
+      entryLocal4,
     );
-    await passoDaRecuperacao(
+    await stepOfRecovery(
       "conversa",
       async () => {
-        // O carimbo da conversa só anda para a FRENTE: o que chegou ao vivo depois da volta já
-        // marcou uma hora mais nova, e a RPC grava o que recebe, sem `greatest`.
         const { data } = await admin
           .from("conversations")
           .select("last_message_at")
-          .eq("organization_id", entrada.organizationId)
-          .eq("id", entrada.conversationId)
+          .eq("organization_id", entryLocal4.organizationId)
+          .eq("id", entryLocal4.conversationId)
           .maybeSingle();
-        const ultima = (data as { last_message_at?: string | null } | null)?.last_message_at;
-        if (ultima && Date.parse(ultima) >= Date.parse(entrada.enviadaEm)) return;
+        const last = (data as { last_message_at?: string | null } | null)?.last_message_at;
+        if (last && Date.parse(last) >= Date.parse(entryLocal4.enviadaEm)) return;
         await marcarConversaComMensagem(admin as unknown as SupabaseClient, {
-          organizationId: entrada.organizationId,
-          conversationId: entrada.conversationId,
+          organizationId: entryLocal4.organizationId,
+          conversationId: entryLocal4.conversationId,
           direction: "inbound",
-          preview: entrada.previa,
-          at: entrada.enviadaEm,
+          preview: entryLocal4.previa,
+          at: entryLocal4.enviadaEm,
           canal: "waha",
         });
       },
-      entrada,
+      entryLocal4,
     );
   } catch (err) {
     logger.warn("pos-entrada: efeitos da recuperação falharam (a mensagem já está gravada)", {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
+      organization_id: entryLocal4.organizationId,
+      conversation_id: entryLocal4.conversationId,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
   }
 }
 
-/** Um efeito da recuperação: se falhar, registra e deixa os outros rodarem. */
-async function passoDaRecuperacao(
-  nome: string,
-  efeito: () => Promise<unknown>,
-  entrada: EntradaDeMensagem,
+async function stepOfRecovery(
+  name: string,
+  effect: () => Promise<unknown>,
+  entryLocal5: EntradaDeMensagem,
 ): Promise<void> {
   try {
-    await efeito();
+    await effect();
   } catch (err) {
-    logger.warn(`pos-entrada: efeito da recuperação falhou (${nome}); os demais seguem`, {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
+    logger.warn(`pos-entrada: efeito da recuperação falhou (${name}); os demais seguem`, {
+      organization_id: entryLocal5.organizationId,
+      conversation_id: entryLocal5.conversationId,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
   }
 }
 
-/** 2b · A mensagem casa uma campanha registrada? (caso 2 da elegibilidade) */
-async function avaliarCampanha(admin: Admin, entrada: EntradaDeMensagem): Promise<void> {
-  if (!entrada.texto || entrada.texto.trim() === "") return;
+async function evaluateCampaign(admin: Admin, entryLocal6: EntradaDeMensagem): Promise<void> {
+  if (!entryLocal6.texto || entryLocal6.texto.trim() === "") return;
   try {
     const { data: sess } = await admin
       .from("channel_sessions")
       .select("metadata")
-      .eq("organization_id", entrada.organizationId)
-      .eq("id", entrada.channelSessionId)
+      .eq("organization_id", entryLocal6.organizationId)
+      .eq("id", entryLocal6.channelSessionId)
       .maybeSingle();
     const gate = (sess?.metadata as Record<string, unknown> | null)?.ai_gate;
     if (gate !== "allowlist") return;
 
-    const { data: contato } = await admin
+    const { data: contact } = await admin
       .from("contacts")
       .select("ai_authorized_at")
-      .eq("organization_id", entrada.organizationId)
-      .eq("id", entrada.contactId)
+      .eq("organization_id", entryLocal6.organizationId)
+      .eq("id", entryLocal6.contactId)
       .maybeSingle();
-    if (contato?.ai_authorized_at != null) return; // já elegível — não reescreve a origem
+    if (contact?.ai_authorized_at != null) return;
 
     const { data: org } = await admin
       .from("organizations")
       .select("settings")
-      .eq("id", entrada.organizationId)
+      .eq("id", entryLocal6.organizationId)
       .maybeSingle();
-    const campanhas = lerCampanhas(org?.settings ?? null);
-    const casada = casarCampanha(entrada.texto, campanhas, entrada.channelSessionId);
-    if (casada === null) return;
+    const campaigns = lerCampanhas(org?.settings ?? null);
+    const matched = casarCampanha(entryLocal6.texto, campaigns, entryLocal6.channelSessionId);
+    if (matched === null) return;
 
     await autorizarContatoParaIA(admin, {
-      organizationId: entrada.organizationId,
-      contactId: entrada.contactId,
-      reason: `campanha:${casada.id}`,
+      organizationId: entryLocal6.organizationId,
+      contactId: entryLocal6.contactId,
+      reason: `campanha:${matched.id}`,
       apenasSeNaoAutorizado: true,
     });
     logger.info("pos-entrada: contato autorizado para IA por campanha", {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
-      campanha: casada.id,
+      organization_id: entryLocal6.organizationId,
+      conversation_id: entryLocal6.conversationId,
+      campanha: matched.id,
     });
   } catch (err) {
     logger.warn("pos-entrada: avaliação de campanha falhou (o despacho segue)", {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
+      organization_id: entryLocal6.organizationId,
+      conversation_id: entryLocal6.conversationId,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
   }
 }
 
-/** Contato marcado como pessoal (`contacts.is_personal`, spec 21). */
-async function ehContatoPessoal(admin: Admin, entrada: EntradaDeMensagem): Promise<boolean> {
+async function isContactPersonal(admin: Admin, entryLocal7: EntradaDeMensagem): Promise<boolean> {
   try {
-    const { pessoal, erro } = await lerPessoalDoContato(admin, {
-      organizationId: entrada.organizationId,
-      contactId: entrada.contactId,
+    const { pessoal: personal, erro: errorLocal } = await lerPessoalDoContato(admin, {
+      organizationId: entryLocal7.organizationId,
+      contactId: entryLocal7.contactId,
     });
-    if (erro) {
+    if (errorLocal) {
       logger.warn("pos-entrada: leitura de is_personal falhou (os efeitos seguem)", {
-        organization_id: entrada.organizationId,
-        contact_id: entrada.contactId,
-        detail: erro,
+        organization_id: entryLocal7.organizationId,
+        contact_id: entryLocal7.contactId,
+        detail: errorLocal,
       });
     }
-    return pessoal;
+    return personal;
   } catch (err) {
     logger.warn("pos-entrada: leitura de is_personal falhou (os efeitos seguem)", {
-      organization_id: entrada.organizationId,
-      contact_id: entrada.contactId,
+      organization_id: entryLocal7.organizationId,
+      contact_id: entryLocal7.contactId,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
     return false;
   }
 }
 
-/** 1b · "Não tenho interesse" numa conversa de PROSPECÇÃO (decisão D3). */
-async function aplicarSemInteresseDaProspeccao(admin: Admin, entrada: EntradaDeMensagem): Promise<void> {
-  if (ehPedidoDeOptOut(entrada.texto)) return;
-  const resposta = classificarSemInteresse(entrada.texto);
-  if (!resposta) return;
+async function applyWithoutInterestOfProspecting(admin: Admin, entryLocal8: EntradaDeMensagem): Promise<void> {
+  if (ehPedidoDeOptOut(entryLocal8.texto)) return;
+  const response = classificarSemInteresse(entryLocal8.texto);
+  if (!response) return;
   try {
     const { data, error } = await admin
       .from("conversations")
       .select("metadata, assigned_to_user_id")
-      .eq("organization_id", entrada.organizationId)
-      .eq("id", entrada.conversationId)
+      .eq("organization_id", entryLocal8.organizationId)
+      .eq("id", entryLocal8.conversationId)
       .maybeSingle();
     if (error) {
       logger.warn("pos-entrada: conversa não lida para o 'sem interesse' (nada gravado)", {
-        organization_id: entrada.organizationId,
-        conversation_id: entrada.conversationId,
+        organization_id: entryLocal8.organizationId,
+        conversation_id: entryLocal8.conversationId,
         detail: error.message.slice(0, 160),
       });
       return;
     }
-    const conversa = data as { metadata?: unknown; assigned_to_user_id?: string | null } | null;
-    const campanhaId = campanhaDeProspeccaoDaConversa(conversa?.metadata);
-    if (!campanhaId) return;
+    const conversationLocal = data as { metadata?: unknown; assigned_to_user_id?: string | null } | null;
+    const campaignId = campanhaDeProspeccaoDaConversa(conversationLocal?.metadata);
+    if (!campaignId) return;
 
-    const janela = await lerJanelaDaProspeccao(
+    const window = await lerJanelaDaProspeccao(
       admin as unknown as SupabaseClient,
-      entrada.organizationId,
-      entrada.contactId,
+      entryLocal8.organizationId,
+      entryLocal8.contactId,
     );
-    if (!janela) {
+    if (!window) {
       logger.warn("pos-entrada: janela da prospecção não lida para o 'sem interesse' (nada gravado)", {
-        organization_id: entrada.organizationId,
-        conversation_id: entrada.conversationId,
+        organization_id: entryLocal8.organizationId,
+        conversation_id: entryLocal8.conversationId,
       });
       return;
     }
-    if (!dentroDaJanelaDaProspeccao(janela, Date.now())) {
+    if (!dentroDaJanelaDaProspeccao(window, Date.now())) {
       logger.info("pos-entrada: 'sem interesse' fora da janela da prospecção (nada gravado)", {
-        organization_id: entrada.organizationId,
-        conversation_id: entrada.conversationId,
-        resposta,
+        organization_id: entryLocal8.organizationId,
+        conversation_id: entryLocal8.conversationId,
+        resposta: response,
       });
       return;
     }
 
-    if (resposta === "adiamento") {
-      const tarefa = await criarTarefaDeRetomada(portaDaAplicacao(), {
-        organizationId: entrada.organizationId,
-        contactId: entrada.contactId,
-        texto: entrada.texto ?? "",
-        negocio: janela.negocioAberto,
-        atendenteDaConversa: conversa?.assigned_to_user_id ?? null,
-        requestId: entrada.requestId ?? `adiamento:${entrada.conversationId}`,
+    if (response === "adiamento") {
+      const task = await criarTarefaDeRetomada(portaDaAplicacao(), {
+        organizationId: entryLocal8.organizationId,
+        contactId: entryLocal8.contactId,
+        texto: entryLocal8.texto ?? "",
+        negocio: window.negocioAberto,
+        atendenteDaConversa: conversationLocal?.assigned_to_user_id ?? null,
+        requestId: entryLocal8.requestId ?? `adiamento:${entryLocal8.conversationId}`,
       });
-      const followupsEncerrados = await encerrarFollowupsDaProspeccao(admin as unknown as SupabaseClient, {
-        organizationId: entrada.organizationId,
-        contactId: entrada.contactId,
-        conversationId: entrada.conversationId,
+      const closedFollowups = await encerrarFollowupsDaProspeccao(admin as unknown as SupabaseClient, {
+        organizationId: entryLocal8.organizationId,
+        contactId: entryLocal8.contactId,
+        conversationId: entryLocal8.conversationId,
       });
-      const campos = {
-        organization_id: entrada.organizationId,
-        conversation_id: entrada.conversationId,
-        followups_encerrados: followupsEncerrados,
-        ...(tarefa.criada ? { task_id: tarefa.tarefaId } : { motivo: tarefa.motivo }),
+      const fields = {
+        organization_id: entryLocal8.organizationId,
+        conversation_id: entryLocal8.conversationId,
+        followups_encerrados: closedFollowups,
+        ...(task.criada ? { task_id: task.tarefaId } : { motivo: task.motivo }),
       };
-      if (!tarefa.criada && tarefa.motivo === "falha")
-        logger.error("pos-entrada: adiamento na prospecção sem tarefa de retomada", { ...campos, detail: tarefa.erro });
-      else logger.info("pos-entrada: adiamento na conversa de prospecção — tarefa de retomada", campos);
+      if (!task.criada && task.motivo === "falha")
+        logger.error("pos-entrada: adiamento na prospecção sem tarefa de retomada", { ...fields, detail: task.erro });
+      else logger.info("pos-entrada: adiamento na conversa de prospecção — tarefa de retomada", fields);
       return;
     }
 
     const r = await registrarSemInteresse(admin as unknown as SupabaseClient, {
-      organizationId: entrada.organizationId,
-      contactId: entrada.contactId,
+      organizationId: entryLocal8.organizationId,
+      contactId: entryLocal8.contactId,
       origem: "conversa_de_prospeccao",
-      actor: ATOR_DO_OPT_OUT,
-      requestId: entrada.requestId ?? `sem-interesse:${entrada.conversationId}`,
-      conversationId: entrada.conversationId,
-      campanhaId,
+      actor: ACTOR_OF_OPT_OUT,
+      requestId: entryLocal8.requestId ?? `sem-interesse:${entryLocal8.conversationId}`,
+      conversationId: entryLocal8.conversationId,
+      campanhaId: campaignId,
     });
     logger.info("pos-entrada: 'sem interesse' na conversa de prospecção", {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
-      origem: entrada.origem,
+      organization_id: entryLocal8.organizationId,
+      conversation_id: entryLocal8.conversationId,
+      origem: entryLocal8.origem,
       gravado: r.gravado,
       ...(r.gravado ? {} : { motivo: r.motivo }),
       ...("negociosFechados" in r
@@ -598,51 +548,47 @@ async function aplicarSemInteresseDaProspeccao(admin: Admin, entrada: EntradaDeM
     });
   } catch (err) {
     logger.error("pos-entrada: 'sem interesse' NAO gravado — o contato segue elegível a ofertas", {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
+      organization_id: entryLocal8.organizationId,
+      conversation_id: entryLocal8.conversationId,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
   }
 }
 
-/** O que o opt-out precisa saber. A conversa falta quando a mensagem morreu antes de abrir uma. */
-type PedidoDeSaida = Pick<EntradaDeMensagem, "organizationId" | "contactId" | "texto" | "requestId" | "origem"> & {
+type RequestOfOutput = Pick<EntradaDeMensagem, "organizationId" | "contactId" | "texto" | "requestId" | "origem"> & {
   conversationId: string | null;
 };
 
-/** O pedido de sair de uma entrada que a ingestão não vai terminar. */
-export async function aplicarOptOutPendente(admin: Admin, pedido: PedidoDeSaida): Promise<void> {
-  if (!ehPedidoDeOptOut(pedido.texto)) return;
-  if (await ehContatoDoNumeroInterno(admin, pedido.organizationId, pedido.contactId)) return;
+export async function aplicarOptOutPendente(admin: Admin, requestLocal: RequestOfOutput): Promise<void> {
+  if (!ehPedidoDeOptOut(requestLocal.texto)) return;
+  if (await ehContatoDoNumeroInterno(admin, requestLocal.organizationId, requestLocal.contactId)) return;
   const { data, error } = await admin
     .from("contacts")
     .select("is_blocked")
-    .eq("organization_id", pedido.organizationId)
-    .eq("id", pedido.contactId)
+    .eq("organization_id", requestLocal.organizationId)
+    .eq("id", requestLocal.contactId)
     .maybeSingle();
   if (error) throw new Error(`opt-out not checked: ${error.message}`);
   if (!data || data.is_blocked) return;
-  if (!(await aplicarOptOut(admin, pedido))) throw new Error("opt-out not saved");
+  if (!(await applyOptOut(admin, requestLocal))) throw new Error("opt-out not saved");
 }
 
-/** 1 · Quem pediu para sair, sai. */
-async function aplicarOptOut(admin: Admin, entrada: PedidoDeSaida): Promise<boolean> {
-  if (!ehPedidoDeOptOut(entrada.texto)) return true;
+async function applyOptOut(admin: Admin, entryLocal9: RequestOfOutput): Promise<boolean> {
+  if (!ehPedidoDeOptOut(entryLocal9.texto)) return true;
 
   try {
-    const agora = new Date().toISOString();
+    const nowLocal = new Date().toISOString();
     const { error } = await admin
       .from("contacts")
-      .update({ is_blocked: true, blocked_reason: "stop_keyword", blocked_at: agora })
-      .eq("organization_id", entrada.organizationId)
-      .eq("id", entrada.contactId);
+      .update({ is_blocked: true, blocked_reason: "stop_keyword", blocked_at: nowLocal })
+      .eq("organization_id", entryLocal9.organizationId)
+      .eq("id", entryLocal9.contactId);
 
     if (error) {
-      // Falhar em silêncio aqui é o pior desfecho possível do arquivo inteiro:
       logger.error("pos-entrada: opt-out NAO gravado — o contato segue recebendo", {
-        organization_id: entrada.organizationId,
-        contact_id: entrada.contactId,
-        origem: entrada.origem,
+        organization_id: entryLocal9.organizationId,
+        contact_id: entryLocal9.contactId,
+        origem: entryLocal9.origem,
         detail: error.message.slice(0, 160),
       });
       return false;
@@ -650,62 +596,47 @@ async function aplicarOptOut(admin: Admin, entrada: PedidoDeSaida): Promise<bool
 
     await audit({
       action: "contact.blocked",
-      organizationId: entrada.organizationId,
+      organizationId: entryLocal9.organizationId,
       resourceType: "contact",
-      requestId: entrada.requestId,
-      metadata: { reason: "stop_keyword", contact_id: entrada.contactId, origem: entrada.origem },
+      requestId: entryLocal9.requestId,
+      metadata: { reason: "stop_keyword", contact_id: entryLocal9.contactId, origem: entryLocal9.origem },
     });
   } catch (err) {
     logger.error("pos-entrada: opt-out NAO gravado — o contato segue recebendo", {
-      organization_id: entrada.organizationId,
-      contact_id: entrada.contactId,
-      origem: entrada.origem,
+      organization_id: entryLocal9.organizationId,
+      contact_id: entryLocal9.contactId,
+      origem: entryLocal9.origem,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
-    // Sem o bloqueio gravado não há o que fechar: o contato segue recebendo, e
-    // fechar o negócio de quem o sistema não conseguiu proteger esconderia o …
     return false;
   }
 
-  await fecharNegociosAbertosDeQuemPediuParar(admin, entrada);
-  await encerrarDemandasAbertasDeQuemPediuParar(admin, entrada);
+  await closeDealsOpenItemsOfWhoRequestedStop(admin, entryLocal9);
+  await closeRequestsOpenOfWhoRequestedStop(admin, entryLocal9);
   return true;
 }
 
-/**
- * Motivo canônico de perda (`CANONICAL_LOST_REASONS`, migration 0513): "Pediu
- * para não receber mensagens".
- */
-const MOTIVO_DA_PERDA_POR_OPT_OUT = "opted_out_of_messages" satisfies CanonicalLostReason;
+const REASON_OF_LOSS_BY_OPT_OUT = "opted_out_of_messages" satisfies CanonicalLostReason;
 
-/** O DESFECHO do opt-out nas DEMANDAS (issue #3288): `encerrada_pelo_cliente`. */
-const DESFECHO_DA_DEMANDA_POR_OPT_OUT = "encerrada_pelo_cliente" as const;
+const OUTCOME_OF_REQUEST_BY_OPT_OUT = "encerrada_pelo_cliente" as const;
 
-/**
- * O ATOR de todo o caminho de opt-out: a mensagem chegou pelo canal e o produto
- * agiu — não foi uma pessoa.
- */
-const ATOR_DO_OPT_OUT = { type: "webhook_source", id: "canal-inbound" } as const;
+const ACTOR_OF_OPT_OUT = { type: "webhook_source", id: "canal-inbound" } as const;
 
-/**
- * Quem pediu para parar não é mais uma oportunidade: o negócio aberto dele vira
- * "Perdido — Pediu para não receber mensagens".
- */
-async function fecharNegociosAbertosDeQuemPediuParar(
+async function closeDealsOpenItemsOfWhoRequestedStop(
   admin: Admin,
-  entrada: PedidoDeSaida,
+  entryLocal10: RequestOfOutput,
 ): Promise<void> {
   try {
     const { data, error } = await admin
       .from("crm_leads")
       .select("id")
-      .eq("organization_id", entrada.organizationId)
-      .eq("contact_id", entrada.contactId)
+      .eq("organization_id", entryLocal10.organizationId)
+      .eq("contact_id", entryLocal10.contactId)
       .eq("status", "open");
     if (error) {
       logger.warn("pos-entrada: negócios do contato que pediu para parar não lidos", {
-        organization_id: entrada.organizationId,
-        contact_id: entrada.contactId,
+        organization_id: entryLocal10.organizationId,
+        contact_id: entryLocal10.contactId,
         detail: error.message.slice(0, 160),
       });
       return;
@@ -715,24 +646,22 @@ async function fecharNegociosAbertosDeQuemPediuParar(
         await encerraDemanda(
           admin,
           {
-            organization_id: entrada.organizationId,
-            // `webhook_source`, como o nascimento do lead: a mensagem chegou pelo
-            // canal e o produto agiu — não foi uma pessoa.
-            actor: ATOR_DO_OPT_OUT,
-            requestId: entrada.requestId ?? `opt-out:${entrada.conversationId}`,
+            organization_id: entryLocal10.organizationId,
+            actor: ACTOR_OF_OPT_OUT,
+            requestId: entryLocal10.requestId ?? `opt-out:${entryLocal10.conversationId}`,
           },
           {
             leadId: lead.id,
             desfecho: "lost",
-            motivo: MOTIVO_DA_PERDA_POR_OPT_OUT,
+            motivo: REASON_OF_LOSS_BY_OPT_OUT,
             razaoNaTimeline: "The customer asked not to receive any more messages",
-            payloadNaTimeline: { conversation_id: entrada.conversationId },
+            payloadNaTimeline: { conversation_id: entryLocal10.conversationId },
           },
         );
       } catch (err) {
         logger.warn("pos-entrada: negócio de quem pediu para parar não foi fechado", {
-          organization_id: entrada.organizationId,
-          contact_id: entrada.contactId,
+          organization_id: entryLocal10.organizationId,
+          contact_id: entryLocal10.contactId,
           lead_id: lead.id,
           detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
         });
@@ -740,140 +669,131 @@ async function fecharNegociosAbertosDeQuemPediuParar(
     }
   } catch (err) {
     logger.warn("pos-entrada: fechamento dos negócios de quem pediu para parar falhou", {
-      organization_id: entrada.organizationId,
-      contact_id: entrada.contactId,
+      organization_id: entryLocal10.organizationId,
+      contact_id: entryLocal10.contactId,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
   }
 }
 
-/** O opt-out TAMBÉM encerra as DEMANDAS ABERTAS do contato (issue #3288). */
-async function encerrarDemandasAbertasDeQuemPediuParar(
+async function closeRequestsOpenOfWhoRequestedStop(
   admin: Admin,
-  entrada: PedidoDeSaida,
+  entryLocal11: RequestOfOutput,
 ): Promise<void> {
   try {
     const { data, error } = await admin
       .from("demandas")
       .select("id, revision")
-      .eq("organization_id", entrada.organizationId)
-      .eq("contact_id", entrada.contactId)
+      .eq("organization_id", entryLocal11.organizationId)
+      .eq("contact_id", entryLocal11.contactId)
       .is("fechada_em", null);
     if (error) {
       logger.warn("pos-entrada: demandas do contato que pediu para parar não lidas", {
-        organization_id: entrada.organizationId,
-        contact_id: entrada.contactId,
+        organization_id: entryLocal11.organizationId,
+        contact_id: entryLocal11.contactId,
         detail: error.message.slice(0, 160),
       });
       return;
     }
-    for (const demanda of (data ?? []) as Array<{ id: string; revision: number }>) {
+    for (const requestLocal2 of (data ?? []) as Array<{ id: string; revision: number }>) {
       try {
-        const { error: encerraErro } = await admin.rpc("fn_demanda_encerrar", {
-          p_org: entrada.organizationId,
-          p_demanda: demanda.id,
-          p_expected: demanda.revision,
-          p_desfecho: DESFECHO_DA_DEMANDA_POR_OPT_OUT,
-          // `null` = não foi uma pessoa: `encerrada_por` referencia `auth.users`;
-          // o ator de sistema fica no audit abaixo.
+        const { error: closesError } = await admin.rpc("fn_demanda_encerrar", {
+          p_org: entryLocal11.organizationId,
+          p_demanda: requestLocal2.id,
+          p_expected: requestLocal2.revision,
+          p_desfecho: OUTCOME_OF_REQUEST_BY_OPT_OUT,
           p_actor: null as unknown as string,
         });
-        if (encerraErro) {
+        if (closesError) {
           logger.warn("pos-entrada: demanda de quem pediu para parar não encerrada", {
-            organization_id: entrada.organizationId,
-            contact_id: entrada.contactId,
-            demanda_id: demanda.id,
-            detail: encerraErro.message.slice(0, 160),
+            organization_id: entryLocal11.organizationId,
+            contact_id: entryLocal11.contactId,
+            demanda_id: requestLocal2.id,
+            detail: closesError.message.slice(0, 160),
           });
           continue;
         }
         await audit({
           action: "demanda.encerrada",
-          organizationId: entrada.organizationId,
+          organizationId: entryLocal11.organizationId,
           resourceType: "demanda",
-          resourceId: demanda.id,
-          requestId: entrada.requestId ?? `opt-out:${entrada.conversationId}`,
+          resourceId: requestLocal2.id,
+          requestId: entryLocal11.requestId ?? `opt-out:${entryLocal11.conversationId}`,
           metadata: {
-            desfecho: DESFECHO_DA_DEMANDA_POR_OPT_OUT,
-            contact_id: entrada.contactId,
-            actor_type: ATOR_DO_OPT_OUT.type,
-            actor_id: ATOR_DO_OPT_OUT.id,
+            desfecho: OUTCOME_OF_REQUEST_BY_OPT_OUT,
+            contact_id: entryLocal11.contactId,
+            actor_type: ACTOR_OF_OPT_OUT.type,
+            actor_id: ACTOR_OF_OPT_OUT.id,
           },
         });
       } catch (err) {
         logger.warn("pos-entrada: demanda de quem pediu para parar não encerrada", {
-          organization_id: entrada.organizationId,
-          contact_id: entrada.contactId,
-          demanda_id: demanda.id,
+          organization_id: entryLocal11.organizationId,
+          contact_id: entryLocal11.contactId,
+          demanda_id: requestLocal2.id,
           detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
         });
       }
     }
   } catch (err) {
     logger.warn("pos-entrada: encerramento das demandas de quem pediu para parar falhou", {
-      organization_id: entrada.organizationId,
-      contact_id: entrada.contactId,
+      organization_id: entryLocal11.organizationId,
+      contact_id: entryLocal11.contactId,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
   }
 }
 
-/** 2 · A conversa vira demanda no funil. */
 async function abrirDemanda(
   admin: Admin,
-  entrada: EntradaDeMensagem,
-  atribuicaoDaMensagem?: AtribuicaoDeAnuncio | void,
+  entryLocal12: EntradaDeMensagem,
+  assignmentOfMessageLocal?: AtribuicaoDeAnuncio | void,
 ): Promise<void> {
   // Sem ID retornado pelo INSERT, ainda tentamos abrir a demanda pelo caminho
   // legado. A prova CTWA exige um ID persistido e não nasce desta alternativa.
   try {
-    const nascimento = await garantirLeadDaConversa(admin, {
-      organizationId: entrada.organizationId,
-      contactId: entrada.contactId,
-      conversationId: entrada.conversationId,
-      messageId: entrada.messageId,
-      nomeDoContato: entrada.nomeDoContato,
-      origem: origemDoNegocioPeloCanal(entrada.canal),
-      ...(atribuicaoDaMensagem ? { atribuicaoDaMensagem } : {}),
+    const birth = await garantirLeadDaConversa(admin, {
+      organizationId: entryLocal12.organizationId,
+      contactId: entryLocal12.contactId,
+      conversationId: entryLocal12.conversationId,
+      messageId: entryLocal12.messageId,
+      nomeDoContato: entryLocal12.nomeDoContato,
+      origem: origemDoNegocioPeloCanal(entryLocal12.canal),
+      ...(assignmentOfMessageLocal ? { atribuicaoDaMensagem: assignmentOfMessageLocal } : {}),
     });
 
-    // Os DOIS desfechos viram log. Sem a linha do "não criou", o silêncio de
-    // "já existia" e o de "a organização não tem funil configurado" têm a mesma …
-    logger.info(nascimento.criado ? "pos-entrada: lead criado" : "pos-entrada: lead nao criado", {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
-      origem: entrada.origem,
-      ...(nascimento.criado ? { lead_id: nascimento.leadId } : { motivo: nascimento.motivo }),
+    logger.info(birth.criado ? "pos-entrada: lead criado" : "pos-entrada: lead nao criado", {
+      organization_id: entryLocal12.organizationId,
+      conversation_id: entryLocal12.conversationId,
+      origem: entryLocal12.origem,
+      ...(birth.criado ? { lead_id: birth.leadId } : { motivo: birth.motivo }),
     });
   } catch (err) {
     logger.error("pos-entrada: nascimento do lead falhou (a mensagem entra assim mesmo)", {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
-      origem: entrada.origem,
+      organization_id: entryLocal12.organizationId,
+      conversation_id: entryLocal12.conversationId,
+      origem: entryLocal12.origem,
       error: err instanceof Error ? err.message.slice(0, 120) : "unknown",
     });
   }
 }
 
-/** 3 · Acorda o agente. */
-async function pedirDespachoDoAgente(admin: Admin, entrada: EntradaDeMensagem): Promise<void> {
-  if (!entrada.messageId) return;
+async function requestDispatchOfAgent(admin: Admin, entryLocal13: EntradaDeMensagem): Promise<void> {
+  if (!entryLocal13.messageId) return;
 
-  // Canal desativado pelo operador nunca acorda o agente: a entrega foi gravada
-  // (quarentena), mas não gera turno, fila nem gasto.
   try {
-    const idsOff = await idsDosCanaisDesativados(admin, entrada.organizationId);
-    if (idsOff.includes(entrada.channelSessionId)) {
+    const idsOff = await idsDosCanaisDesativados(admin, entryLocal13.organizationId);
+    if (idsOff.includes(entryLocal13.channelSessionId)) {
       logger.info("pos-entrada: canal desativado — despacho pulado", {
-        organization_id: entrada.organizationId,
-        conversation_id: entrada.conversationId,
-        origem: entrada.origem,
+        organization_id: entryLocal13.organizationId,
+        conversation_id: entryLocal13.conversationId,
+        origem: entryLocal13.origem,
       });
       return;
     }
   } catch (err) {
     logger.warn("pos-entrada: leitura de canais desativados falhou — despachando", {
-      organization_id: entrada.organizationId,
+      organization_id: entryLocal13.organizationId,
       detail: err instanceof Error ? err.message.slice(0, 120) : "unknown",
     });
   }
@@ -881,108 +801,98 @@ async function pedirDespachoDoAgente(admin: Admin, entrada: EntradaDeMensagem): 
   const { error } = await admin.rpc("emit_event" as never, {
     p_event_type: "ai_agent.dispatch_requested",
     p_entity_kind: "message",
-    p_entity_id: entrada.messageId,
+    p_entity_id: entryLocal13.messageId,
     p_payload: {
-      organization_id: entrada.organizationId,
-      conversation_id: entrada.conversationId,
-      contact_id: entrada.contactId,
-      channel_session_id: entrada.channelSessionId,
-      inbound_message_id: entrada.messageId,
+      organization_id: entryLocal13.organizationId,
+      conversation_id: entryLocal13.conversationId,
+      contact_id: entryLocal13.contactId,
+      channel_session_id: entryLocal13.channelSessionId,
+      inbound_message_id: entryLocal13.messageId,
     },
-    p_metadata: { source: entrada.origem, request_id: entrada.requestId },
-    p_organization_id: entrada.organizationId,
+    p_metadata: { source: entryLocal13.origem, request_id: entryLocal13.requestId },
+    p_organization_id: entryLocal13.organizationId,
   } as never);
 
   if (error) {
     logger.warn("pos-entrada: emit ai_agent.dispatch_requested falhou", {
-      organization_id: entrada.organizationId,
-      message_id: entrada.messageId,
-      origem: entrada.origem,
+      organization_id: entryLocal13.organizationId,
+      message_id: entryLocal13.messageId,
+      origem: entryLocal13.origem,
       detail: error.message.slice(0, 160),
     });
   }
 }
 
-/** 4 · A origem de site/landing page veio junto com o texto? (#924) */
-async function guardarOrigemDaPagina(
+async function storeSourceOfPage(
   admin: Admin,
-  entrada: EntradaDeMensagem,
+  entryLocal14: EntradaDeMensagem,
 ): Promise<AtribuicaoDeAnuncio | void> {
-  // O Google também usa [ref:] e precisa atravessar TODOS os canais antes do
-  // nascimento do card. Preserva a regra já existente:
-  if ((!entrada.canal || entrada.canal === "whatsapp") && PADRAO_DO_REF.test(entrada.texto ?? "")) {
+  if ((!entryLocal14.canal || entryLocal14.canal === "whatsapp") && PADRAO_DO_REF.test(entryLocal14.texto ?? "")) {
     try {
-      const atribuicao = await extrairEEstamparAtribuicaoGoogle(
-        admin, entrada.organizationId, entrada.contactId, entrada.texto,
+      const assignment = await extrairEEstamparAtribuicaoGoogle(
+        admin, entryLocal14.organizationId, entryLocal14.contactId, entryLocal14.texto,
       );
-      if (atribuicao) return atribuicao;
-    } catch (erro) {
+      if (assignment) return assignment;
+    } catch (errorLocal2) {
       logger.error("pos-entrada: atribuição do clique falhou (a mensagem entra assim mesmo)", {
-        contactId: entrada.contactId,
-        error: erro instanceof Error ? erro.message.slice(0, 160) : "desconhecido",
+        contactId: entryLocal14.contactId,
+        error: errorLocal2 instanceof Error ? errorLocal2.message.slice(0, 160) : "desconhecido",
       });
     }
   }
-  const achada = extrairOrigemDaPagina(entrada.texto);
-  // O ref não é lido no banco aqui: a leitura CONSOME o clique, e consumir um
-  // clique fora da primeira mensagem o queimaria sem estampar ninguém.
-  const ref = achada ? null : (PADRAO_DO_REF.exec(entrada.texto ?? "")?.[1] ?? null);
-  // O caso comum: quase nenhuma mensagem traz código de página nem ref.
-  if (!achada && !ref) {
-    await casarOrigemPorHorario(admin, entrada);
+  const found = extrairOrigemDaPagina(entryLocal14.texto);
+  const ref = found ? null : (PADRAO_DO_REF.exec(entryLocal14.texto ?? "")?.[1] ?? null);
+  if (!found && !ref) {
+    await casarOrigemPorHorario(admin, entryLocal14);
     return;
   }
 
   try {
-    // A consulta vem ANTES de qualquer escrita, e DENTRO do try: falha de
-    // leitura não pode virar estampa.
     if (
       !(await ehAPrimeiraMensagemDoContato(
         admin,
-        entrada.organizationId,
-        entrada.contactId,
-        entrada.messageId,
+        entryLocal14.organizationId,
+        entryLocal14.contactId,
+        entryLocal14.messageId,
       ))
     ) {
       logger.info("pos-entrada: código de origem fora da primeira mensagem (ignorado)", {
-        contactId: entrada.contactId,
-        messageId: entrada.messageId,
+        contactId: entryLocal14.contactId,
+        messageId: entryLocal14.messageId,
       });
       return;
     }
 
-    const utm = achada
-      ? achada.utm
+    const utm = found
+      ? found.utm
       : ref
-        ? (await casarClickRef(admin, entrada.organizationId, ref, entrada.contactId))?.utm
+        ? (await casarClickRef(admin, entryLocal14.organizationId, ref, entryLocal14.contactId))?.utm
         : undefined;
     if (!utm) {
-      // Ref que não casa é sinal NOSSO que não fechou: já consumido, de outra
-      // organização, ou de um clique que nunca foi gravado.
       logger.warn("pos-entrada: ref da página não casou (a mensagem entra assim mesmo)", {
-        contactId: entrada.contactId,
+        contactId: entryLocal14.contactId,
       });
       return;
     }
 
-    const origem = { utm, capturadaEm: new Date().toISOString() };
+    const sourceLocal = { utm, capturadaEm: new Date().toISOString() };
 
-    const gravou = await estamparOrigemDaPagina(admin, entrada.organizationId, entrada.contactId, origem);
-    if (!gravou) {
+    const saved = await estamparOrigemDaPagina(admin, entryLocal14.organizationId, entryLocal14.contactId, sourceLocal);
+    if (!saved) {
       logger.warn("pos-entrada: origem da página NÃO gravada (a mensagem entra assim mesmo)", {
-        contactId: entrada.contactId,
-        utm_source: origem.utm.utm_source ?? null,
+        contactId: entryLocal14.contactId,
+        utm_source: sourceLocal.utm.utm_source ?? null,
       });
       return;
     }
     logger.info("pos-entrada: origem da página gravada", {
-      contactId: entrada.contactId,
-      utm: Object.keys(origem.utm),
+      contactId: entryLocal14.contactId,
+      utm: Object.keys(sourceLocal.utm),
     });
-  } catch (erro) {
+  } catch (errorLocal3) {
     logger.error("pos-entrada: origem da página falhou (a mensagem entra assim mesmo)", {
-      contactId: entrada.contactId,
-      error: erro instanceof Error ? erro.message.slice(0, 160) : String(erro).slice(0, 160),
+      contactId: entryLocal14.contactId,
+      error: errorLocal3 instanceof Error ? errorLocal3.message.slice(0, 160) : String(errorLocal3).slice(0, 160),
     });
   }
 }

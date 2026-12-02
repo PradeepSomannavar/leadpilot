@@ -1,7 +1,4 @@
-/**
- * Teste de conexão BYOK (F2-23 acceptance 3): resolve a config da org e faz UMA
- * chamada mínima ao provider configurado, pelo MESMO seam de produção …
- */
+
 import type pg from 'pg';
 
 import type { LlmEdgeConfig } from './credentials';

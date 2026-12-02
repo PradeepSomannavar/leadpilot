@@ -15,72 +15,72 @@ const pool = new pg.Pool({
 });
 
 const ORG = "d9045000-0000-4000-8000-000000000001";
-const OUTRA_ORG = "d9045000-0000-4000-8000-000000000002";
-const FUNIL = "d9045000-0000-4000-8000-000000000003";
-const ETAPA = "d9045000-0000-4000-8000-000000000004";
-const FUNIL_DE_LA = "d9045000-0000-4000-8000-000000000005";
-const ETAPA_DE_LA = "d9045000-0000-4000-8000-000000000006";
+const OTHER_ORG = "d9045000-0000-4000-8000-000000000002";
+const PIPELINE = "d9045000-0000-4000-8000-000000000003";
+const STAGE = "d9045000-0000-4000-8000-000000000004";
+const PIPELINE_OF_LA = "d9045000-0000-4000-8000-000000000005";
+const STAGE_OF_LA = "d9045000-0000-4000-8000-000000000006";
 
-/** Cada caso tem o próprio cliente, para um não depender da ordem do outro. */
-let sequencia = 0;
+
+let sequence = 0;
 function id(): string {
-  sequencia += 1;
-  return `d9045000-0000-4000-8000-${String(1000 + sequencia).padStart(12, "0")}`;
+  sequence += 1;
+  return `d9045000-0000-4000-8000-${String(1000 + sequence).padStart(12, "0")}`;
 }
 
-async function contato(org = ORG): Promise<string> {
+async function contact(org = ORG): Promise<string> {
   const c = id();
   await pool.query(`insert into contacts (id, organization_id, name) values ($1, $2, 'Pessoa')`, [c, org]);
   return c;
 }
 
-async function negocio(
-  principal: string,
+async function deal(
+  main: string,
   status: "open" | "won" = "open",
   org = ORG,
-  funil = FUNIL,
-  etapa = ETAPA,
+  pipeline = PIPELINE,
+  stage = STAGE,
 ): Promise<string> {
   const l = id();
   await pool.query(
-    // Fechado tem `closed_at` (CHECK `crm_leads_closed_at_consistency`).
+
     `insert into crm_leads (id, organization_id, pipeline_id, stage_id, contact_id, title, status, closed_at)
      values ($1, $2, $3, $4, $5, 'Cliente', $6, case when $6 = 'open' then null else now() end)`,
-    [l, org, funil, etapa, principal, status],
+    [l, org, pipeline, stage, main, status],
   );
   return l;
 }
 
-/** O MESMO vínculo que a rota `contatos-relacionados` grava (#3083). */
-async function relacionar(lead: string, pessoa: string, org = ORG): Promise<void> {
+
+async function relacionar(lead: string, person: string, org = ORG): Promise<void> {
   await pool.query(
     `insert into crm_lead_links (organization_id, lead_id, target_kind, target_id, link_kind, metadata)
      values ($1, $2, 'contact', $3, 'related', '{"papel":"Comprador"}'::jsonb)`,
-    [org, lead, pessoa],
+    [org, lead, person],
   );
 }
 
-async function nascer(pessoa: string, org = ORG): Promise<string | null> {
+async function be(person: string, org = ORG): Promise<string | null> {
   const { rows } = await pool.query<{ id: string | null }>(
     `select public.fn_nascer_lead_da_conversa($1, $2, $3, $4, 'Negócio', 'whatsapp') as id`,
-    [org, pessoa, FUNIL, ETAPA],
+    [org, person, PIPELINE, STAGE],
   );
   return rows[0]!.id;
 }
 
-async function negociosDe(pessoa: string): Promise<number> {
+async function dealsOf(person: string): Promise<number> {
   const { rows } = await pool.query<{ n: string }>(
     `select count(*)::text as n from crm_leads where contact_id = $1`,
-    [pessoa],
+    [person],
   );
   return Number(rows[0]!.n);
 }
 
-async function ligacaoDe(pessoa: string) {
+async function callOf(person: string) {
   return emitAgentActivityForContact({
     pool,
     organizationId: ORG,
-    contactId: pessoa,
+    contactId: person,
     type: "voice_call_missed",
     reason: "Chamada de voz perdida",
     sourceModule: "voice_calls",
@@ -94,20 +94,20 @@ beforeAll(async () => {
      values ($1, 'org-9045', 'Distribuidora LTDA', 'Distribuidora'),
             ($2, 'org-9045-vizinha', 'Vizinha LTDA', 'Vizinha')
      on conflict (id) do nothing`,
-    [ORG, OUTRA_ORG],
+    [ORG, OTHER_ORG],
   );
-  for (const [funil, etapa, org, sufixo] of [
-    [FUNIL, ETAPA, ORG, "a"],
-    [FUNIL_DE_LA, ETAPA_DE_LA, OUTRA_ORG, "b"],
+  for (const [pipeline, stage, org, suffix] of [
+    [PIPELINE, STAGE, ORG, "a"],
+    [PIPELINE_OF_LA, STAGE_OF_LA, OTHER_ORG, "b"],
   ] as const) {
     await pool.query(
       `insert into crm_pipelines (id, organization_id, name, slug) values ($1, $2, 'Funil', $3)`,
-      [funil, org, `funil-9045-${sufixo}`],
+      [pipeline, org, `funil-9045-${suffix}`],
     );
     await pool.query(
       `insert into crm_stages (id, organization_id, pipeline_id, name, slug, position)
        values ($1, $2, $3, 'Entrada', 'entrada', 1)`,
-      [etapa, org, funil],
+      [stage, org, pipeline],
     );
   }
 });
@@ -116,86 +116,86 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("fn_nascer_lead_da_conversa — a pessoa relacionada (9045)", () => {
-  it("⭐ pessoa relacionada de negócio aberto NÃO abre outro card", async () => {
-    const dono = await contato();
-    const comprador = await contato();
-    await relacionar(await negocio(dono), comprador);
+describe("fn_nascer_lead_da_conversa — the related person (9045)", () => {
+  it("⭐ person related to an open business DOES NOT open another card", async () => {
+    const owner = await contact();
+    const buyer = await contact();
+    await relacionar(await deal(owner), buyer);
 
-    expect(await nascer(comprador)).toBeNull();
-    expect(await negociosDe(comprador)).toBe(0);
+    expect(await be(buyer)).toBeNull();
+    expect(await dealsOf(buyer)).toBe(0);
   });
 
-  it("negócio GANHO não segura ninguém: a pessoa ganha card, como o principal ganharia", async () => {
-    const dono = await contato();
-    const comprador = await contato();
-    await relacionar(await negocio(dono, "won"), comprador);
+  it("WIN business does not hold anyone back: the person wins a card, as the principal would win", async () => {
+    const owner = await contact();
+    const buyer = await contact();
+    await relacionar(await deal(owner, "won"), buyer);
 
-    expect(await nascer(comprador)).not.toBeNull();
-    expect(await negociosDe(comprador)).toBe(1);
+    expect(await be(buyer)).not.toBeNull();
+    expect(await dealsOf(buyer)).toBe(1);
   });
 
-  it("vínculo de OUTRA organização não cala a ingestão desta", async () => {
-    const pessoa = await contato();
-    // Um link forjado no tenant vizinho apontando para o contato daqui: o
-    // `target_id` não é FK, então o banco aceita a linha.
-    const deLa = await negocio(await contato(OUTRA_ORG), "open", OUTRA_ORG, FUNIL_DE_LA, ETAPA_DE_LA);
-    await relacionar(deLa, pessoa, OUTRA_ORG);
+  it("link from ANOTHER organization does not silence the ingestion of this", async () => {
+    const person = await contact();
 
-    expect(await nascer(pessoa)).not.toBeNull();
+
+    const ofLa = await deal(await contact(OTHER_ORG), "open", OTHER_ORG, PIPELINE_OF_LA, STAGE_OF_LA);
+    await relacionar(ofLa, person, OTHER_ORG);
+
+    expect(await be(person)).not.toBeNull();
   });
 
-  it("controle: o principal continua recebendo NULL na segunda mensagem", async () => {
-    const dono = await contato();
-    expect(await nascer(dono)).not.toBeNull();
-    expect(await nascer(dono)).toBeNull();
-    expect(await negociosDe(dono)).toBe(1);
+  it("control: the main keeps receiving NULL in the second message", async () => {
+    const owner = await contact();
+    expect(await be(owner)).not.toBeNull();
+    expect(await be(owner)).toBeNull();
+    expect(await dealsOf(owner)).toBe(1);
   });
 
-  it("controle: contato sem vínculo nenhum ganha card", async () => {
-    expect(await nascer(await contato())).not.toBeNull();
+  it("control: contact without any link gains card", async () => {
+    expect(await be(await contact())).not.toBeNull();
   });
 });
 
-describe("emitAgentActivityForContact — a atividade da pessoa relacionada", () => {
-  it("⭐ a ligação perdida do comprador pousa no negócio do cliente", async () => {
-    const dono = await contato();
-    const comprador = await contato();
-    const doCliente = await negocio(dono);
-    await relacionar(doCliente, comprador);
+describe("emitAgentActivityForContact — the activity of the related person", () => {
+  it("⭐ buyer's missed call lands on customer's business", async () => {
+    const owner = await contact();
+    const buyer = await contact();
+    const ofCustomer = await deal(owner);
+    await relacionar(ofCustomer, buyer);
 
-    expect(await ligacaoDe(comprador)).toEqual({ routed: true, leadId: doCliente });
+    expect(await callOf(buyer)).toEqual({ routed: true, leadId: ofCustomer });
     const { rows } = await pool.query<{ lead_id: string; contact_id: string }>(
       `select lead_id, contact_id from crm_lead_activities
         where organization_id = $1 and contact_id = $2 and type = 'voice_call_missed'`,
-      [ORG, comprador],
+      [ORG, buyer],
     );
-    // A linha guarda QUEM ligou (o comprador), no negócio do cliente.
-    expect(rows).toEqual([{ lead_id: doCliente, contact_id: comprador }]);
+
+    expect(rows).toEqual([{ lead_id: ofCustomer, contact_id: buyer }]);
   });
 
-  it("⭐ o negócio em que o contato é PRINCIPAL vence o negócio em que ele é relacionado", async () => {
-    const dono = await contato();
-    const gerente = await contato();
-    await relacionar(await negocio(dono), gerente);
-    const doGerente = await negocio(gerente);
+  it("⭐ the business in which the contact is MAIN wins the business in which it is related", async () => {
+    const owner = await contact();
+    const manager = await contact();
+    await relacionar(await deal(owner), manager);
+    const ofManager = await deal(manager);
 
-    expect(await ligacaoDe(gerente)).toEqual({ routed: true, leadId: doGerente });
+    expect(await callOf(manager)).toEqual({ routed: true, leadId: ofManager });
   });
 
-  it("negócio ganho do cliente não recebe a atividade da pessoa relacionada", async () => {
-    const dono = await contato();
-    const comprador = await contato();
-    await relacionar(await negocio(dono, "won"), comprador);
+  it("business won from the customer does not receive the activity of the related person", async () => {
+    const owner = await contact();
+    const buyer = await contact();
+    await relacionar(await deal(owner, "won"), buyer);
 
-    expect(await ligacaoDe(comprador)).toEqual({ routed: false, reason: "no_open_lead" });
+    expect(await callOf(buyer)).toEqual({ routed: false, reason: "no_open_lead" });
   });
 
-  it("vínculo de outra organização não leva a atividade para lá", async () => {
-    const pessoa = await contato();
-    const deLa = await negocio(await contato(OUTRA_ORG), "open", OUTRA_ORG, FUNIL_DE_LA, ETAPA_DE_LA);
-    await relacionar(deLa, pessoa, OUTRA_ORG);
+  it("link from another organization does not take the activity there", async () => {
+    const person = await contact();
+    const ofLa = await deal(await contact(OTHER_ORG), "open", OTHER_ORG, PIPELINE_OF_LA, STAGE_OF_LA);
+    await relacionar(ofLa, person, OTHER_ORG);
 
-    expect(await ligacaoDe(pessoa)).toEqual({ routed: false, reason: "no_open_lead" });
+    expect(await callOf(person)).toEqual({ routed: false, reason: "no_open_lead" });
   });
 });

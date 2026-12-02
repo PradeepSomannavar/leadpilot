@@ -30,7 +30,6 @@ export interface CallRow {
   ended_at: string | null;
   duration_seconds: number | null;
   transcript: CallTranscriptTurn[] | null;
-  /** Identificador de ligações — null quando o número não bate com nenhum contato. */
   contact: CallContact | null;
 }
 
@@ -60,8 +59,6 @@ export interface DialCallInput {
   toNumber: string;
   contactId?: string;
   leadId?: string;
-  /** Fase 1 do discador: só "ai" está disponível — o atendente ainda não tem
-   * ponte de áudio pro navegador para falar ele mesmo (ver ariClient.ts). */
   mode?: "ai";
 }
 
@@ -69,7 +66,6 @@ interface DialCallResponse {
   data: { callId: string; channelId: string };
 }
 
-/** Discador — aciona a IA pra ligar pro número/contato/lead informado. */
 export function useDialCall() {
   const qc = useQueryClient();
 

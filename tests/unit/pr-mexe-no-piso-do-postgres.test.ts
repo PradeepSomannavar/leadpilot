@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 
 const SCRIPT = "scripts/pr-mexe-no-piso-do-postgres.sh";
 
-function responde(caminhos: string[]): string {
-  return execFileSync("bash", [SCRIPT], { input: caminhos.join("\n") + "\n", encoding: "utf-8" }).trim();
+function responde(paths: string[]): string {
+  return execFileSync("bash", [SCRIPT], { input: paths.join("\n") + "\n", encoding: "utf-8" }).trim();
 }
 
-describe("pr-mexe-no-piso-do-postgres", () => {
+describe("pr-move-on-the-postgres-floor", () => {
   it.each([
     ["supabase/baseline.sql"],
     ["supabase/migrations/20260918000000_0300_x.sql"],
@@ -21,15 +21,15 @@ describe("pr-mexe-no-piso-do-postgres", () => {
     ["hostgator-setup-kit/update.sh"],
     [".github/workflows/ci.yml"],
     ["scripts/pr-mexe-no-piso-do-postgres.sh"],
-  ])("%s → roda as duas majors", (caminho) => {
-    expect(responde(["docs/leia.md", caminho])).toBe("sim");
+  ])("%s → runs both majors", (path) => {
+    expect(responde(["docs/leia.md", path])).toBe("sim");
   });
 
-  it("entrada vazia roda as duas — não saber o que mudou nunca vira 'só a de cima'", () => {
+  it("empty entrance rotates both - not knowing what changed never becomes 'just the one above'", () => {
     expect(responde([])).toBe("sim");
   });
 
-  it("PR de produto, teste de unidade, documentação e outro workflow roda só a major de cima", () => {
+  it("Product PR, unit testing, documentation and other workflow runs only at the top", () => {
     expect(
       responde([
         "app/(app)/leads/page.tsx",

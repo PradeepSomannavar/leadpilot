@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-// ingest.ts importa @/lib/audit (→ supabase/server → validação de env).
+
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { fichaDoCrmParaOChat, telefonesDoChatParaFicha } from "@/lib/channels/historico/fichas-do-crm";
 
-type Ficha = {
+type Record = {
   id: string;
   organization_id: string;
   phone_number: string | null;
@@ -15,7 +15,7 @@ type Ficha = {
 };
 
 const ORG = "org-1";
-const viva = (over: Partial<Ficha> & Pick<Ficha, "id">): Ficha => ({
+const live = (over: Partial<Record> & Pick<Record, "id">): Record => ({
   organization_id: ORG,
   phone_number: null,
   wa_lid: null,
@@ -24,25 +24,25 @@ const viva = (over: Partial<Ficha> & Pick<Ficha, "id">): Ficha => ({
   ...over,
 });
 
-/** Imita o builder do PostgREST: filtros encadeados, `limit`, e o efeito no `await`. */
-function bancoDeFichas(linhas: Ficha[], erro: string | null = null) {
-  const consultas: Array<{ cols: string; filtros: number }> = [];
+
+function databaseOfRecords(rows: Record[], error: string | null = null) {
+  const queries: Array<{ cols: string; filtros: number }> = [];
   const admin = {
-    from(tabela: string) {
-      if (tabela !== "contacts") throw new Error(`tabela inesperada: ${tabela}`);
+    from(table: string) {
+      if (table !== "contacts") throw new Error(`tabela inesperada: ${table}`);
       return {
         select(cols: string) {
-          const filtros: Array<(l: Ficha) => boolean> = [];
-          let limite = Number.POSITIVE_INFINITY;
+          const filters: Array<(l: Record) => boolean> = [];
+          let limit = Number.POSITIVE_INFINITY;
           const q = {
-            eq: (c: keyof Ficha, v: unknown) => (filtros.push((l) => l[c] === v), q),
-            is: (c: keyof Ficha, v: unknown) => (filtros.push((l) => l[c] === v), q),
-            in: (c: keyof Ficha, vs: unknown[]) => (filtros.push((l) => vs.includes(l[c])), q),
-            limit: (n: number) => ((limite = n), q),
+            eq: (c: keyof Record, v: unknown) => (filters.push((l) => l[c] === v), q),
+            is: (c: keyof Record, v: unknown) => (filters.push((l) => l[c] === v), q),
+            in: (c: keyof Record, vs: unknown[]) => (filters.push((l) => vs.includes(l[c])), q),
+            limit: (n: number) => ((limit = n), q),
             then: (ok: (v: unknown) => unknown) => {
-              consultas.push({ cols, filtros: filtros.length });
-              if (erro) return Promise.resolve(ok({ data: null, error: { message: erro } }));
-              const achadas = linhas.filter((l) => filtros.every((f) => f(l))).slice(0, limite);
+              queries.push({ cols, filtros: filters.length });
+              if (error) return Promise.resolve(ok({ data: null, error: { message: error } }));
+              const achadas = rows.filter((l) => filters.every((f) => f(l))).slice(0, limit);
               return Promise.resolve(ok({ data: achadas, error: null }));
             },
           };
@@ -51,97 +51,97 @@ function bancoDeFichas(linhas: Ficha[], erro: string | null = null) {
       };
     },
   };
-  return { admin, consultas };
+  return { admin, consultas: queries };
 }
 
-describe("fichaDoCrmParaOChat (Spec 32 §1, escopo só CRM)", () => {
-  it("acha a ficha pelo telefone exato", async () => {
-    const { admin } = bancoDeFichas([viva({ id: "ct-1", phone_number: "+5511987654321" })]);
-    const achada = await fichaDoCrmParaOChat(admin as never, {
+describe("chipDoCrmParaOChat (Spec 32 §1, scope only CRM)", () => {
+  it("find the file using the exact phone number", async () => {
+    const { admin } = databaseOfRecords([live({ id: "ct-1", phone_number: "+5511987654321" })]);
+    const found = await fichaDoCrmParaOChat(admin as never, {
       organizationId: ORG,
       telefones: ["+5511987654321"],
       lid: null,
     });
-    expect(achada).toEqual({ contactId: "ct-1" });
-    // Sabotagem: nenhuma das grafias acha a ficha (telefone não consultado) faz este caso ficar vermelho.
+    expect(found).toEqual({ contactId: "ct-1" });
+
   });
 
-  it("o @lid da ficha vence os telefones: a ficha pelo lid é a escolhida, mesmo com outro telefone batendo", async () => {
-    const { admin } = bancoDeFichas([
-      viva({ id: "ct-por-telefone", phone_number: "+5511987654321" }),
-      viva({ id: "ct-por-lid", wa_lid: "111111111111111" }),
+  it("the plug's @lid beats the phones: the plug by the lid is chosen, even with another phone beating", async () => {
+    const { admin } = databaseOfRecords([
+      live({ id: "ct-por-telefone", phone_number: "+5511987654321" }),
+      live({ id: "ct-por-lid", wa_lid: "111111111111111" }),
     ]);
-    const achada = await fichaDoCrmParaOChat(admin as never, {
+    const found = await fichaDoCrmParaOChat(admin as never, {
       organizationId: ORG,
       telefones: ["+5511987654321"],
       lid: "111111111111111",
     });
-    expect(achada).toEqual({ contactId: "ct-por-lid" });
-    // Sabotagem: consultar os telefones antes do lid faz o ct-por-telefone vencer.
+    expect(found).toEqual({ contactId: "ct-por-lid" });
+
   });
 
-  it("entre as grafias do mesmo número (nono dígito), vence a canônica, qualquer que seja a ordem", async () => {
-    const semNono = viva({ id: "ct-sem-nono", phone_number: "+551187654321" });
-    const comNono = viva({ id: "ct-com-nono", phone_number: "+5511987654321" });
-    const { admin: a } = bancoDeFichas([semNono, comNono]);
-    const { admin: b } = bancoDeFichas([comNono, semNono]);
+  it("between spellings of the same number (ninth digit), the canonical one wins, whatever the order", async () => {
+    const withoutNono = live({ id: "ct-sem-nono", phone_number: "+551187654321" });
+    const withNono = live({ id: "ct-com-nono", phone_number: "+5511987654321" });
+    const { admin: a } = databaseOfRecords([withoutNono, withNono]);
+    const { admin: b } = databaseOfRecords([withNono, withoutNono]);
     const args = { organizationId: ORG, telefones: ["+5511987654321"], lid: null };
     expect(await fichaDoCrmParaOChat(a as never, args)).toEqual({ contactId: "ct-com-nono" });
     expect(await fichaDoCrmParaOChat(b as never, args)).toEqual({ contactId: "ct-com-nono" });
-    // Sabotagem: `.limit(1)` sem a escolha da canônica faz o resultado depender da ordem do banco.
+
   });
 
-  it("não acha ficha fundida, anonimizada ou de OUTRA organização", async () => {
-    const { admin } = bancoDeFichas([
-      viva({ id: "fundida", phone_number: "+5511987654321", is_merged_into: "outra" }),
-      viva({ id: "anon", phone_number: "+5511987654321", is_anonymized: true }),
-      viva({ id: "outra-org", phone_number: "+5511987654321", organization_id: "org-2" }),
+  it("Can't find a merged, anonymized or ANOTHER organization's record", async () => {
+    const { admin } = databaseOfRecords([
+      live({ id: "fundida", phone_number: "+5511987654321", is_merged_into: "outra" }),
+      live({ id: "anon", phone_number: "+5511987654321", is_anonymized: true }),
+      live({ id: "outra-org", phone_number: "+5511987654321", organization_id: "org-2" }),
     ]);
-    const achada = await fichaDoCrmParaOChat(admin as never, {
+    const found = await fichaDoCrmParaOChat(admin as never, {
       organizationId: ORG,
       telefones: ["+5511987654321"],
       lid: null,
     });
-    expect(achada).toBeNull();
-    // Sabotagem: tirar um dos filtros (fundida, anonimizada ou organização) faz a ficha errada aparecer.
+    expect(found).toBeNull();
+
   });
 
-  it("sem telefone nem lid, ou sem nada batendo: null, sem consultar", async () => {
-    const { admin, consultas } = bancoDeFichas([viva({ id: "x", phone_number: "+5511987654321" })]);
+  it("no phone or lid, or nothing ringing: null, without consulting", async () => {
+    const { admin, consultas: queries } = databaseOfRecords([live({ id: "x", phone_number: "+5511987654321" })]);
     expect(await fichaDoCrmParaOChat(admin as never, { organizationId: ORG, telefones: [], lid: null })).toBeNull();
-    expect(consultas).toHaveLength(0);
+    expect(queries).toHaveLength(0);
     expect(await fichaDoCrmParaOChat(admin as never, { organizationId: ORG, telefones: ["+5521999990000"], lid: null })).toBeNull();
   });
 
-  it("erro na consulta LANÇA (falha fechada, C16): nunca vira 'sem ficha'", async () => {
-    const { admin } = bancoDeFichas([viva({ id: "x", phone_number: "+5511987654321" })], "conexao caiu");
+  it("error in a query that THROWS (closed failure, C16): never becomes 'no record'", async () => {
+    const { admin } = databaseOfRecords([live({ id: "x", phone_number: "+5511987654321" })], "conexao caiu");
     await expect(
       fichaDoCrmParaOChat(admin as never, { organizationId: ORG, telefones: ["+5511987654321"], lid: null }),
     ).rejects.toThrow("fichas_do_crm: conexao caiu");
-    // Sabotagem: devolver null no erro (como `encontrarContatoPorTelefone`) faz este caso ficar vermelho.
+
   });
 
-  it("a organização entra em toda consulta (lid e telefone)", async () => {
-    const { admin, consultas } = bancoDeFichas([]);
+  it("the organization enters into every consultation (lid and telephone)", async () => {
+    const { admin, consultas: queries } = databaseOfRecords([]);
     await fichaDoCrmParaOChat(admin as never, { organizationId: ORG, telefones: ["+5511987654321"], lid: "111" });
-    // Uma de lid, uma de telefone; cada uma com organização, fundido e anonimizado: 3 filtros + o próprio.
-    expect(consultas).toHaveLength(2);
-    expect(consultas.every((c) => c.filtros >= 3)).toBe(true);
+
+    expect(queries).toHaveLength(2);
+    expect(queries.every((c) => c.filtros >= 3)).toBe(true);
   });
 });
 
 describe("telefonesDoChatParaFicha", () => {
-  it("junta o telefone do chat, o que o canal resolveu para o lid e o remoteJidAlt das mensagens, sem repetir", () => {
-    const telefones = telefonesDoChatParaFicha(
+  it("add the chat phone number, what the channel resolved for the lid and the remoteJidAlt of the messages, without repeating", () => {
+    const phones = telefonesDoChatParaFicha(
       "111111111111111@lid",
       "5511987654321",
       [{ id: "false_111111111111111@lid_X", from: "111111111111111@lid", fromMe: false, _data: { key: { remoteJidAlt: "5511987654321@s.whatsapp.net" } } } as never],
     );
-    expect(telefones).toEqual(["5511987654321"]);
-    // Sabotagem: não olhar o remoteJidAlt faz a conversa de um @lid sem telefone resolvido ficar de fora.
+    expect(phones).toEqual(["5511987654321"]);
+
   });
 
-  it("chat de telefone usa o próprio número", () => {
+  it("phone chat uses own number", () => {
     expect(telefonesDoChatParaFicha("5511900000001@s.whatsapp.net", null, [])).toEqual(["5511900000001"]);
   });
 });

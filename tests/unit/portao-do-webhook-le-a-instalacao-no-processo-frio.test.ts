@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { envMock, linhaDaInstalacao, leiturasDaInstalacao, leiturasDaSessao, decifragens, despachados } = vi.hoisted(() => ({
+const { envMock, linhaDaInstalacao: rowOfInstallation, leiturasDaInstalacao: readingsOfInstallation, leiturasDaSessao: readingsOfSession, decifragens, despachados } = vi.hoisted(() => ({
   envMock: {
     WAHA_HMAC_SECRET: "",
     WAHA_WEBHOOK_REQUIRE_SIGNATURE: "false",
@@ -17,7 +17,7 @@ const { envMock, linhaDaInstalacao, leiturasDaInstalacao, leiturasDaSessao, deci
 
 vi.mock("@/lib/env", () => ({ env: envMock }));
 
-const SESSAO = {
+const SESSION = {
   id: "sess-1",
   organization_id: "org-1",
   waha_session_name: "default",
@@ -29,30 +29,30 @@ const SESSAO = {
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      if (tabela === "platform_settings") {
+    from: (table: string) => {
+      if (table === "platform_settings") {
         return {
           select: () => ({
             eq: () => ({
               abortSignal: () => ({
                 maybeSingle: async () => {
-                  leiturasDaInstalacao.n += 1;
-                  return { data: linhaDaInstalacao.atual, error: null };
+                  readingsOfInstallation.n += 1;
+                  return { data: rowOfInstallation.atual, error: null };
                 },
               }),
             }),
           }),
         };
       }
-      // A rota lê o id da linha arquivada (`insert().select("id")`) e depois grava
-      // o desfecho nela (`update().eq("id", …)`) — ver `lib/waha/desfecho-do-webhook.ts`.
+
+
       return {
         insert: () => ({ select: () => ({ maybeSingle: async () => ({ data: { id: "log-1" }, error: null }) }) }),
         update: () => ({ eq: async () => ({ error: null }) }),
       };
     },
-    // Sessão sem segredo utilizável: o caso real de quem roda WAHA Core.
-    // `fn_decrypt_oauth('\x00')` devolve NULL em produção (migration 0240).
+
+
     rpc: async () => {
       decifragens.n += 1;
       return { data: null, error: null };
@@ -63,8 +63,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/lib/channels/archived", () => ({
   ARCHIVED_AT: "archived_at",
   queryTolerantToMissingArchived: async () => {
-    leiturasDaSessao.n += 1;
-    return { data: SESSAO, error: null };
+    readingsOfSession.n += 1;
+    return { data: SESSION, error: null };
   },
 }));
 
@@ -72,7 +72,7 @@ vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 
 vi.mock("@/lib/waha/ingest", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  dispatchWahaEvent: async (_a: unknown, _s: unknown, envelope: unknown) => {
+  dispatchWahaEvent: async (_a: unknown, s: unknown, envelope: unknown) => {
     despachados.push(envelope);
   },
 }));
@@ -82,103 +82,103 @@ import { POST as postComToken } from "@/app/api/v1/webhooks/waha/[token]/route";
 import { comportamentoEmVigor, esquecerComportamento } from "@/lib/instalacao/comportamento";
 import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
 
-const CORPO = { event: "message", session: "default", payload: { id: "wamid.X" } };
+const BODY = { event: "message", session: "default", payload: { id: "wamid.X" } };
 
-/** Entrega SEM o header `x-webhook-hmac`. */
-const semAssinatura = () =>
+
+const withoutSignature = () =>
   ({
-    text: async () => JSON.stringify(CORPO),
+    text: async () => JSON.stringify(BODY),
     headers: new Headers(),
   }) as never;
 
-const linha = (exigir: boolean | null) => ({
+const row = (require: boolean | null) => ({
   orcamento_de_ia: null,
-  exigir_assinatura_no_webhook: exigir,
+  exigir_assinatura_no_webhook: require,
   divulgacao_de_pagamento: null,
   promessa_semantica: null,
 });
 
 beforeEach(() => {
-  // O processo recém-subido: nenhuma leitura nesta vida do processo.
+
   esquecerComportamento();
-  leiturasDaInstalacao.n = 0;
-  leiturasDaSessao.n = 0;
+  readingsOfInstallation.n = 0;
+  readingsOfSession.n = 0;
   decifragens.n = 0;
   despachados.length = 0;
-  // A sessão `default` é reutilizada entre casos.
+
   limparMemoriaDeSessoes();
 });
 
-describe("rota sem token — processo frio", () => {
-  it("a tela EXIGE assinatura e o .env não: entrega sem assinatura é recusada", async () => {
+describe("tokenless route — cold process", () => {
+  it("the screen REQUIRES a signature and the .env does not: delivery without signature is refused", async () => {
     envMock.WAHA_WEBHOOK_REQUIRE_SIGNATURE = "false";
-    linhaDaInstalacao.atual = linha(true);
+    rowOfInstallation.atual = row(true);
     expect(comportamentoEmVigor(), "a memória devia começar vazia").toBeNull();
 
-    const res = await postSemToken(semAssinatura());
+    const response = await postSemToken(withoutSignature());
 
-    expect(res.status).toBe(401);
-    expect(await res.json()).toMatchObject({
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({
       error: { code: "unauthenticated", message: "signature_required" },
     });
     expect(despachados, "a entrega sem assinatura chegou à ingestão").toHaveLength(0);
-    expect(leiturasDaInstalacao.n, "a rota não leu a linha da instalação").toBeGreaterThan(0);
+    expect(readingsOfInstallation.n, "a rota não leu a linha da instalação").toBeGreaterThan(0);
   });
 
-  it("a tela DISPENSA assinatura e o .env exige: a entrega entra", async () => {
-    // A outra direção do mesmo defeito: o piso cortaria a ingestão de quem já
-    // desligou a exigência pela tela.
+  it("the screen REQUIRES signature and the .env requires it: delivery enters", async () => {
+
+
     envMock.WAHA_WEBHOOK_REQUIRE_SIGNATURE = "true";
-    linhaDaInstalacao.atual = linha(false);
+    rowOfInstallation.atual = row(false);
 
-    const res = await postSemToken(semAssinatura());
+    const response = await postSemToken(withoutSignature());
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(despachados).toHaveLength(1);
   });
 
-  it("sem linha (a instalação nunca abriu a tela), vale o .env — o de antes", async () => {
+  it("without a line (the installation never opened the screen), the .env is valid — the one from before", async () => {
     envMock.WAHA_WEBHOOK_REQUIRE_SIGNATURE = "true";
-    linhaDaInstalacao.atual = null;
+    rowOfInstallation.atual = null;
 
-    const res = await postSemToken(semAssinatura());
+    const response = await postSemToken(withoutSignature());
 
-    expect(res.status).toBe(401);
+    expect(response.status).toBe(401);
     expect(despachados).toHaveLength(0);
   });
 });
 
-describe("rota por token — processo frio", () => {
+describe("route by token — cold process", () => {
   const ctx = { params: Promise.resolve({ token: "token-da-sessao-1" }) };
 
-  it("a tela EXIGE assinatura e o .env não: entrega sem assinatura é recusada", async () => {
+  it("the screen REQUIRES a signature and the .env does not: delivery without signature is refused", async () => {
     envMock.WAHA_WEBHOOK_REQUIRE_SIGNATURE = "false";
-    linhaDaInstalacao.atual = linha(true);
+    rowOfInstallation.atual = row(true);
     expect(comportamentoEmVigor(), "a memória devia começar vazia").toBeNull();
 
-    const res = await postComToken(semAssinatura(), ctx);
+    const response = await postComToken(withoutSignature(), ctx);
 
-    expect(res.status).toBe(401);
-    expect(await res.json()).toMatchObject({
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({
       error: { code: "unauthenticated", message: "signature_required" },
     });
     expect(despachados).toHaveLength(0);
   });
 });
 
-describe("memória da sessão com o segredo que produção devolve", () => {
-  it("sessão com '\\x00' (decifra para null): 10 eventos no mesmo processo = 1 leitura e 1 decifragem", async () => {
-    // O dublê aqui imita produção: sem isto, a memória do PR #2469 passava nos
-    // testes e nunca guardava nada em instalação nenhuma criada pelo produto.
+describe("session memory with the secret that production returns", () => {
+  it("session with '\\x00' (decrypts to null): 10 events in the same process = 1 read and 1 decrypt", async () => {
+
+
     envMock.WAHA_WEBHOOK_REQUIRE_SIGNATURE = "false";
-    linhaDaInstalacao.atual = linha(false);
+    rowOfInstallation.atual = row(false);
 
     for (let i = 0; i < 10; i++) {
-      expect((await postSemToken(semAssinatura())).status).toBe(200);
+      expect((await postSemToken(withoutSignature())).status).toBe(200);
     }
 
     expect(despachados).toHaveLength(10);
-    expect(leiturasDaSessao.n, "cada evento voltou ao banco pela sessão").toBe(1);
+    expect(readingsOfSession.n, "cada evento voltou ao banco pela sessão").toBe(1);
     expect(decifragens.n, "cada evento voltou ao banco pelo segredo").toBe(1);
   });
 });

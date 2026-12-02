@@ -7,9 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
-/** O QUE A IA OUVIU E ESPERA UMA PESSOA CONFIRMAR (spec 17 §4b). */
 
-interface Proposta {
+interface Proposal {
   id: string;
   campo: string;
   valor_proposto: string;
@@ -18,56 +17,48 @@ interface Proposta {
   expires_at: string;
 }
 
-const NOME_DO_CAMPO: Record<string, string> = {
+const NAME_OF_FIELD: Record<string, string> = {
   email: "Email",
   name: "Name",
   phone_number: "Phone",
   birthdate: "Date of birth",
 };
 
-/**
- * `birthdate` chega como `AAAA-MM-DD` e vira `dd/MM/aaaa` PELOS PEDAÇOS, como na
- * ficha:
- */
-function valorParaExibir(campo: string, valor: string): string {
-  return campo === "birthdate" ? valor.split("-").reverse().join("/") : valor;
+function valueToDisplay(field: string, value: string): string {
+  return field === "birthdate" ? value.split("-").reverse().join("/") : value;
 }
 
 interface Props {
   contactId: string;
-  /** Só quem pode editar a ficha pode decidir. Abaixo disso, nem renderiza. */
   podeDecidir: boolean;
-  /** Chamado após uma confirmação aceita, para a ficha recarregar o dado novo. */
   aoDecidir?: () => void;
 }
 
-export function PropostasDeDado({ contactId, podeDecidir, aoDecidir }: Props) {
+export function PropostasDeDado({ contactId, podeDecidir: canDecide, aoDecidir: onDecide }: Props) {
   const t = useT();
-  const [itens, setItens] = useState<Proposta[] | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [itemsLocal, setItems] = useState<Proposal[] | null>(null);
+  const [errorLocal, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
-  const carregar = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
       const r = await fetch(`/api/v1/contacts/${contactId}/proposals`, { cache: "no-store" });
       if (!r.ok) throw new Error("falhou");
-      const body = (await r.json()) as { data: { items: Proposta[] } };
-      setItens(body.data.items);
-      setErro(null);
+      const body = (await r.json()) as { data: { items: Proposal[] } };
+      setItems(body.data.items);
+      setError(null);
     } catch {
-      // Não some da tela: `itens` fica como está e o erro aparece. Uma lista que
-      // esvazia por falha de rede diz "não há nada pendente", que é mentira.
-      setErro(t("Couldn't load suggestions right now."));
+      setError(t("Couldn't load suggestions right now."));
     }
   }, [contactId, t]);
 
   useEffect(() => {
-    void carregar();
-  }, [carregar]);
+    void load();
+  }, [load]);
 
-  async function decidir(id: string, decision: "accept" | "dismiss"): Promise<void> {
-    setOcupado(id);
-    setErro(null);
+  async function decide(id: string, decision: "accept" | "dismiss"): Promise<void> {
+    setBusy(id);
+    setError(null);
     try {
       const r = await fetch(`/api/v1/contacts/${contactId}/proposals/${id}`, {
         method: "POST",
@@ -76,50 +67,45 @@ export function PropostasDeDado({ contactId, podeDecidir, aoDecidir }: Props) {
       });
       if (!r.ok) {
         const body = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
-        // A mensagem do servidor é a que explica 409 ("já foi decidida", "venceu
-        // pelo prazo") — e é justamente o caso em que a pessoa precisa entender …
-        setErro(body?.error?.message ? t(body.error.message) : t("Couldn't record the decision."));
-        await carregar();
+        setError(body?.error?.message ? t(body.error.message) : t("Couldn't record the decision."));
+        await load();
         return;
       }
-      await carregar();
-      if (decision === "accept") aoDecidir?.();
+      await load();
+      if (decision === "accept") onDecide?.();
     } catch {
-      setErro(t("Couldn't record the decision."));
+      setError(t("Couldn't record the decision."));
     } finally {
-      setOcupado(null);
+      setBusy(null);
     }
   }
 
-  // Nada pendente e nada errado: a seção não existe.
-  if (!erro && (itens === null || itens.length === 0)) return null;
-  if (!podeDecidir && (itens === null || itens.length === 0)) return null;
+  if (!errorLocal && (itemsLocal === null || itemsLocal.length === 0)) return null;
+  if (!canDecide && (itemsLocal === null || itemsLocal.length === 0)) return null;
 
   return (
     <Card className="border-warning-fg/30 bg-warning-bg/40 p-4">
       <div className="mb-3 flex items-center gap-2">
         <h2 className="text-sm font-semibold">{t("The assistant heard this in the conversation")}</h2>
-        <Badge variant="warning">{itens?.length ?? 0} {t("awaiting you")}</Badge>
+        <Badge variant="warning">{itemsLocal?.length ?? 0} {t("awaiting you")}</Badge>
       </div>
       <p className="mb-3 text-xs text-muted-foreground">
         {t("Nothing has been saved yet. Review what the person wrote and decide.")}
       </p>
 
-      {erro && <p className="mb-3 text-sm text-error-fg">{erro}</p>}
+      {errorLocal && <p className="mb-3 text-sm text-error-fg">{errorLocal}</p>}
 
       <ul className="space-y-3">
-        {(itens ?? []).map((p) => (
+        {(itemsLocal ?? []).map((p) => (
           <li key={p.id} className="rounded-md border bg-background p-3">
             <div className="flex flex-wrap items-baseline gap-2">
               <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                {t(NOME_DO_CAMPO[p.campo] ?? p.campo)}
+                {t(NAME_OF_FIELD[p.campo] ?? p.campo)}
               </span>
-              <span className="font-medium">{valorParaExibir(p.campo, p.valor_proposto)}</span>
-              {/* O valor atual fica à vista: sem ele, "confirmar" não diz o que
-                  vai ser substituído. */}
+              <span className="font-medium">{valueToDisplay(p.campo, p.valor_proposto)}</span>
               {p.valor_anterior && (
                 <span className="text-xs text-muted-foreground">
-                  ({t("today:")} {valorParaExibir(p.campo, p.valor_anterior)})
+                  ({t("today:")} {valueToDisplay(p.campo, p.valor_anterior)})
                 </span>
               )}
             </div>
@@ -130,20 +116,20 @@ export function PropostasDeDado({ contactId, podeDecidir, aoDecidir }: Props) {
               </blockquote>
             )}
 
-            {podeDecidir && (
+            {canDecide && (
               <div className="mt-3 flex gap-2">
                 <Button
                   size="sm"
-                  disabled={ocupado === p.id}
-                  onClick={() => void decidir(p.id, "accept")}
+                  disabled={busy === p.id}
+                  onClick={() => void decide(p.id, "accept")}
                 >
-                  {ocupado === p.id ? t("Saving…") : t("That's correct, save")}
+                  {busy === p.id ? t("Saving…") : t("That's correct, save")}
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={ocupado === p.id}
-                  onClick={() => void decidir(p.id, "dismiss")}
+                  disabled={busy === p.id}
+                  onClick={() => void decide(p.id, "dismiss")}
                 >
                   {t("Discard")}
                 </Button>

@@ -25,9 +25,7 @@ export const appointmentSnapshotSchema = z.object({
   location_kind: z.enum(["in_person", "phone", "whatsapp", "video_link", "google_meet"]),
   location_details: z.string().nullable(),
   guest_email: z.string().nullable(),
-  /** Convidados da EQUIPE (#4006) — ids de `auth.users` de membros ativos. */
   team_guest_user_ids: z.array(z.uuid()).default([]),
-  /** O tipo do compromisso — o interruptor do bloco do negócio mora nele. */
   event_type_id: z.uuid().nullable().default(null),
   revision: z.string(),
   google_local_revision: z.string(),
@@ -57,7 +55,6 @@ export interface CalendarFence {
   claim: z.infer<typeof claimSchema>;
   cursor: z.infer<typeof cursorSchema>;
 }
-/** RPCs server-only: contexto original sempre vai no argumento, nunca refetch do token. */
 export async function googleRpc(
   db: SupabaseClient,
   name: string,

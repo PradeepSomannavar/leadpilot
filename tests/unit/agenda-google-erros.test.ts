@@ -8,8 +8,8 @@ import {
   estadoDaConexaoApos,
 } from "@/lib/agenda/google/erros";
 
-/** Erro no formato que `googleapis` levanta. */
-function erroDoGoogle(status: number, reason?: string, extra: Record<string, unknown> = {}) {
+
+function errorOfGoogle(status: number, reason?: string, extra: Record<string, unknown> = {}) {
   return {
     code: status,
     message: reason ?? "erro",
@@ -18,8 +18,8 @@ function erroDoGoogle(status: number, reason?: string, extra: Record<string, unk
   };
 }
 
-/** Erro no formato de quem usa `fetch` e embrulha a resposta. */
-function erroDeFetch(status: number, reason?: string, headers?: Record<string, string>) {
+
+function errorOfFetch(status: number, reason?: string, headers?: Record<string, string>) {
   return {
     response: {
       status,
@@ -29,192 +29,192 @@ function erroDeFetch(status: number, reason?: string, headers?: Record<string, s
   };
 }
 
-const desfecho = (erro: unknown, operacao: OperacaoNoGoogle): DesfechoDoGoogle =>
-  classificarErroDoGoogle(erro, operacao).desfecho;
+const outcome = (error: unknown, operation: OperacaoNoGoogle): DesfechoDoGoogle =>
+  classificarErroDoGoogle(error, operation).desfecho;
 
-describe("classificarErroDoGoogle — o mesmo 410, dois desfechos opostos", () => {
-  it("410 ao apagar é SUCESSO: o estado desejado já vale", () => {
-    // Tratar como falha travaria o cancelamento do CRM para sempre por causa de
-    // um evento que a pessoa já apagou na mão do lado de lá.
-    expect(desfecho(erroDoGoogle(410), "apagar")).toBe("ja_esta_feito");
-    expect(desfecho(erroDoGoogle(404), "apagar")).toBe("ja_esta_feito");
+describe("classifyGoogleError — the same 410, two opposite outcomes", () => {
+  it("410 when erased is SUCCESS: the desired state is already valid", () => {
+
+
+    expect(outcome(errorOfGoogle(410), "apagar")).toBe("ja_esta_feito");
+    expect(outcome(errorOfGoogle(404), "apagar")).toBe("ja_esta_feito");
   });
 
-  it("410 ao sincronizar manda RESSINCRONIZAR, não apagar nada", () => {
-    expect(desfecho(erroDoGoogle(410), "sincronizar")).toBe("ressincronizar");
-    expect(desfecho(erroDoGoogle(410), "listar")).toBe("ressincronizar");
+  it("410 when synchronizing tells me to RESYNC, do not delete anything", () => {
+    expect(outcome(errorOfGoogle(410), "sincronizar")).toBe("ressincronizar");
+    expect(outcome(errorOfGoogle(410), "listar")).toBe("ressincronizar");
   });
 
-  it("410 ao atualizar é evento que sumiu", () => {
-    expect(desfecho(erroDoGoogle(410), "atualizar")).toBe("evento_sumiu");
+  it("410 when updating is an event that has disappeared", () => {
+    expect(outcome(errorOfGoogle(410), "atualizar")).toBe("evento_sumiu");
   });
 
-  it("`fullSyncRequired` vale mais que a operação — é o Google nomeando a causa", () => {
-    expect(desfecho(erroDoGoogle(410, "fullSyncRequired"), "atualizar")).toBe("ressincronizar");
+  it("`fullSyncRequired` is worth more than the operation — it's Google naming the cause", () => {
+    expect(outcome(errorOfGoogle(410, "fullSyncRequired"), "atualizar")).toBe("ressincronizar");
   });
 });
 
-describe("classificarErroDoGoogle — o corpo CRU do Google, que e o que `res.json()` devolve", () => {
-  const corpoCru = (status: number, reason: string, statusTexto?: string) => ({
+describe("classifyGoogleError — the RAW body of Google, which is what `res.json()` returns", () => {
+  const bodyRaw = (status: number, reason: string, statusText?: string) => ({
     error: {
       code: status,
       message: "erro",
       errors: [{ domain: "global", reason, message: reason }],
-      ...(statusTexto ? { status: statusTexto } : {}),
+      ...(statusText ? { status: statusText } : {}),
     },
   });
 
-  it("403 de escopo no corpo cru dá o MESMO desfecho que embrulhado", () => {
-    const cru = classificarErroDoGoogle(corpoCru(403, "insufficientPermissions", "PERMISSION_DENIED"), "criar");
-    const embrulhado = classificarErroDoGoogle(erroDeFetch(403, "insufficientPermissions"), "criar");
-    expect(cru.desfecho).toBe("sem_permissao");
-    expect(cru.desfecho).toBe(embrulhado.desfecho);
-    expect(cru.status).toBe(403);
-    expect(deveTentarDeNovo(cru.desfecho)).toBe(false);
+  it("403 scope on the raw body gives the SAME outcome as wrapped", () => {
+    const raw = classificarErroDoGoogle(bodyRaw(403, "insufficientPermissions", "PERMISSION_DENIED"), "criar");
+    const embrulhado = classificarErroDoGoogle(errorOfFetch(403, "insufficientPermissions"), "criar");
+    expect(raw.desfecho).toBe("sem_permissao");
+    expect(raw.desfecho).toBe(embrulhado.desfecho);
+    expect(raw.status).toBe(403);
+    expect(deveTentarDeNovo(raw.desfecho)).toBe(false);
   });
 
-  it("o pior caso: 410 fullSyncRequired no corpo cru NÃO pode virar 'tentar de novo'", () => {
-    const c = classificarErroDoGoogle(corpoCru(410, "fullSyncRequired"), "sincronizar");
+  it("worst case: 410 fullSyncRequired on raw body can NOT turn 'try again'", () => {
+    const c = classificarErroDoGoogle(bodyRaw(410, "fullSyncRequired"), "sincronizar");
     expect(c.desfecho).toBe("ressincronizar");
     expect(c.status).toBe(410);
     expect(c.motivo).toBe("fullsyncrequired");
   });
 
-  it("410 fullSyncRequired no corpo cru, em operação de ESCRITA, não pode apagar linha", () => {
-    for (const operacao of ["atualizar", "criar"] as const) {
-      expect(desfecho(corpoCru(410, "fullSyncRequired"), operacao)).toBe("ressincronizar");
+  it("410 fullSyncRequired in raw body, in WRITE operation, cannot delete line", () => {
+    for (const operation of ["atualizar", "criar"] as const) {
+      expect(outcome(bodyRaw(410, "fullSyncRequired"), operation)).toBe("ressincronizar");
     }
-    // Controle positivo: sem o motivo, a MESMA forma e o MESMO status caem no
-    // desfecho perigoso — é isto que a asserção acima impede.
-    expect(desfecho(corpoCru(410, "notFound"), "atualizar")).toBe("evento_sumiu");
+
+
+    expect(outcome(bodyRaw(410, "notFound"), "atualizar")).toBe("evento_sumiu");
   });
 
-  it("401 no corpo cru pede reconexão", () => {
-    expect(desfecho(corpoCru(401, "authError"), "listar")).toBe("reautenticar");
+  it("401 on raw body asks for reconnection", () => {
+    expect(outcome(bodyRaw(401, "authError"), "listar")).toBe("reautenticar");
   });
 
-  it("reconhece `statusCode`, que é como outros embrulhos de fetch nomeiam o status", () => {
-    expect(desfecho({ statusCode: 429 }, "criar")).toBe("recuar");
-    expect(desfecho({ statusCode: 503 }, "criar")).toBe("transitorio");
+  it("recognizes `statusCode`, which is how other fetch wrappers name the status", () => {
+    expect(outcome({ statusCode: 429 }, "criar")).toBe("recuar");
+    expect(outcome({ statusCode: 503 }, "criar")).toBe("transitorio");
   });
 });
 
-describe("classificarErroDoGoogle — autorização", () => {
-  it("401 pede reconexão", () => {
-    expect(desfecho(erroDoGoogle(401), "listar")).toBe("reautenticar");
+describe("classifyErroDoGoogle — authorization", () => {
+  it("401 asks for reconnection", () => {
+    expect(outcome(errorOfGoogle(401), "listar")).toBe("reautenticar");
   });
 
-  it("`invalid_grant` chega como 400 no endpoint de token, e ainda assim é reconexão", () => {
-    // Quem classifica só por status lê isto como "requisição malformada" e
-    // tenta de novo para sempre, com a agenda desconectada e ninguém avisado.
-    expect(desfecho({ error: "invalid_grant", error_description: "Token has been expired" }, "token")).toBe(
+  it("`invalid_grant` arrives as 400 on the token endpoint, and it is still reconnection", () => {
+
+
+    expect(outcome({ error: "invalid_grant", error_description: "Token has been expired" }, "token")).toBe(
       "reautenticar",
     );
-    expect(desfecho(erroDeFetch(400, "invalid_grant"), "token")).toBe("reautenticar");
-    // `googleapis` copia o motivo para `message` e deixa `errors` vazio.
-    expect(desfecho({ message: "invalid_grant", code: 400, errors: [] }, "token")).toBe("reautenticar");
+    expect(outcome(errorOfFetch(400, "invalid_grant"), "token")).toBe("reautenticar");
+
+    expect(outcome({ message: "invalid_grant", code: 400, errors: [] }, "token")).toBe("reautenticar");
   });
 
-  it("app OAuth errado NÃO manda o dono reconectar — reconectar não conserta", () => {
-    // Mandar para a tela de consentimento aqui é um laço: ele autoriza, volta,
-    // e falha de novo, porque o defeito é o client_secret da instalação.
-    expect(desfecho({ error: "invalid_client" }, "token")).toBe("permanente");
-    expect(desfecho({ error: "unauthorized_client" }, "token")).toBe("permanente");
-    expect(desfecho({ error: "redirect_uri_mismatch" }, "token")).toBe("permanente");
+  it("wrong OAuth app DOES NOT tell the owner to reconnect — reconnecting does not fix it", () => {
+
+
+    expect(outcome({ error: "invalid_client" }, "token")).toBe("permanente");
+    expect(outcome({ error: "unauthorized_client" }, "token")).toBe("permanente");
+    expect(outcome({ error: "redirect_uri_mismatch" }, "token")).toBe("permanente");
   });
 
-  it("403 sem cota é falta de permissão, não limite de uso", () => {
-    // Calendário só de leitura entra aqui: nenhum retry resolve.
-    expect(desfecho(erroDoGoogle(403, "forbiddenForNonOrganizer"), "criar")).toBe("sem_permissao");
-    expect(desfecho(erroDoGoogle(403), "criar")).toBe("sem_permissao");
+  it("403 without quota is a lack of permission, not a usage limit", () => {
+
+    expect(outcome(errorOfGoogle(403, "forbiddenForNonOrganizer"), "criar")).toBe("sem_permissao");
+    expect(outcome(errorOfGoogle(403), "criar")).toBe("sem_permissao");
   });
 });
 
-describe("classificarErroDoGoogle — limite de uso", () => {
-  it("429 e os 403 de cota mandam recuar", () => {
-    expect(desfecho(erroDoGoogle(429), "criar")).toBe("recuar");
-    expect(desfecho(erroDoGoogle(403, "rateLimitExceeded"), "criar")).toBe("recuar");
-    expect(desfecho(erroDoGoogle(403, "userRateLimitExceeded"), "criar")).toBe("recuar");
-    expect(desfecho(erroDoGoogle(403, "quotaExceeded"), "disponibilidade")).toBe("recuar");
-    expect(desfecho(erroDoGoogle(403, "dailyLimitExceeded"), "disponibilidade")).toBe("recuar");
+describe("classifyErroDoGoogle — usage limit", () => {
+  it("429 and quota 403 order to retreat", () => {
+    expect(outcome(errorOfGoogle(429), "criar")).toBe("recuar");
+    expect(outcome(errorOfGoogle(403, "rateLimitExceeded"), "criar")).toBe("recuar");
+    expect(outcome(errorOfGoogle(403, "userRateLimitExceeded"), "criar")).toBe("recuar");
+    expect(outcome(errorOfGoogle(403, "quotaExceeded"), "disponibilidade")).toBe("recuar");
+    expect(outcome(errorOfGoogle(403, "dailyLimitExceeded"), "disponibilidade")).toBe("recuar");
   });
 
-  it("lê o `Retry-After` quando ele vem, e não inventa quando não vem", () => {
-    expect(classificarErroDoGoogle(erroDeFetch(429, undefined, { "Retry-After": "30" }), "criar").esperarSegundos).toBe(
+  it("reads `Retry-After` when it comes, and doesn't invent it when it doesn't come", () => {
+    expect(classificarErroDoGoogle(errorOfFetch(429, undefined, { "Retry-After": "30" }), "criar").esperarSegundos).toBe(
       30,
     );
-    // Cabeçalho no formato `Headers`, que é o que `fetch` devolve de verdade.
-    const comHeaders = { response: { status: 429, headers: new Headers({ "retry-after": "12" }) } };
-    expect(classificarErroDoGoogle(comHeaders, "criar").esperarSegundos).toBe(12);
-    // Data HTTP é ignorada de propósito: converter exigiria um relógio aqui.
-    const comData = { response: { status: 429, headers: { "retry-after": "Wed, 26 Aug 2026 12:00:00 GMT" } } };
-    expect(classificarErroDoGoogle(comData, "criar").esperarSegundos).toBeNull();
-    expect(classificarErroDoGoogle(erroDoGoogle(429), "criar").esperarSegundos).toBeNull();
+
+    const withHeaders = { response: { status: 429, headers: new Headers({ "retry-after": "12" }) } };
+    expect(classificarErroDoGoogle(withHeaders, "criar").esperarSegundos).toBe(12);
+
+    const withDate = { response: { status: 429, headers: { "retry-after": "Wed, 26 Aug 2026 12:00:00 GMT" } } };
+    expect(classificarErroDoGoogle(withDate, "criar").esperarSegundos).toBeNull();
+    expect(classificarErroDoGoogle(errorOfGoogle(429), "criar").esperarSegundos).toBeNull();
   });
 });
 
-describe("classificarErroDoGoogle — passageiro e permanente", () => {
-  it("5xx é passageiro", () => {
+describe("classifyGoogleError — temporary and permanent", () => {
+  it("5xx is fleeting", () => {
     for (const status of [500, 502, 503, 504]) {
-      expect(desfecho(erroDoGoogle(status), "criar")).toBe("transitorio");
+      expect(outcome(errorOfGoogle(status), "criar")).toBe("transitorio");
     }
   });
 
-  it("falha de rede é passageira: o Google nunca respondeu", () => {
-    expect(desfecho({ code: "ECONNRESET", message: "socket hang up" }, "criar")).toBe("transitorio");
-    expect(desfecho(new Error("fetch failed"), "criar")).toBe("transitorio");
-    expect(desfecho({ code: "ETIMEDOUT" }, "sincronizar")).toBe("transitorio");
+  it("network failure is temporary: Google never responded", () => {
+    expect(outcome({ code: "ECONNRESET", message: "socket hang up" }, "criar")).toBe("transitorio");
+    expect(outcome(new Error("fetch failed"), "criar")).toBe("transitorio");
+    expect(outcome({ code: "ETIMEDOUT" }, "sincronizar")).toBe("transitorio");
   });
 
-  it("400 sem motivo conhecido é permanente — repetir só gasta cota", () => {
-    expect(desfecho(erroDoGoogle(400, "invalidParameter"), "criar")).toBe("permanente");
+  it("400 for no known reason is permanent — repeating only uses up quota", () => {
+    expect(outcome(errorOfGoogle(400, "invalidParameter"), "criar")).toBe("permanente");
   });
 
-  it("404 fora do apagar é evento que sumiu", () => {
-    expect(desfecho(erroDoGoogle(404, "notFound"), "atualizar")).toBe("evento_sumiu");
+  it("404 out of delete is an event that disappeared", () => {
+    expect(outcome(errorOfGoogle(404, "notFound"), "atualizar")).toBe("evento_sumiu");
   });
 });
 
-describe("classificarErroDoGoogle — o que a classificação devolve junto", () => {
-  it("carrega status, motivo e uma frase para quem opera ler", () => {
-    const c = classificarErroDoGoogle(erroDoGoogle(403, "rateLimitExceeded"), "criar");
+describe("classifyErroDoGoogle — what the classification returns together", () => {
+  it("carries status, reason and a sentence for those who operate to read", () => {
+    const c = classificarErroDoGoogle(errorOfGoogle(403, "rateLimitExceeded"), "criar");
     expect(c.status).toBe(403);
     expect(c.motivo).toBe("ratelimitexceeded");
     expect(c.mensagem).toContain("HTTP 403");
     expect(c.mensagem).toContain("ratelimitexceeded");
   });
 
-  it("sem resposta do Google, a frase diz isso em vez de fingir um status", () => {
+  it("no response from Google, the sentence says this instead of pretending to be a status", () => {
     const c = classificarErroDoGoogle({ code: "ECONNRESET" }, "criar");
     expect(c.status).toBeNull();
     expect(c.mensagem).toContain("without a reply");
   });
 
-  it("nunca lança, nem com entrada absurda", () => {
+  it("never launches, not even with absurd entry", () => {
     for (const lixo of [null, undefined, "erro", 42, [], {}]) {
       expect(() => classificarErroDoGoogle(lixo, "criar")).not.toThrow();
     }
-    // Sem nada para ler, o desfecho conservador é "tentar de novo" — não
-    // "desistir" nem "mandar o dono reconectar".
-    expect(desfecho(null, "criar")).toBe("transitorio");
+
+
+    expect(outcome(null, "criar")).toBe("transitorio");
   });
 });
 
-describe("estadoDaConexaoApos — o que o desfecho faz com a CONEXÃO", () => {
-  it("cada desfecho diz o que fazer com a CONEXÃO, não só com a chamada", () => {
+describe("stateOfConexaoAfter — what the outcome does to the CONNECTION", () => {
+  it("each outcome tells you what to do with the CONNECTION, not just the call", () => {
     expect(estadoDaConexaoApos("reautenticar")).toBe("token_expired");
     expect(estadoDaConexaoApos("sem_permissao")).toBe("scope_missing");
     expect(estadoDaConexaoApos("permanente")).toBe("error");
     expect(estadoDaConexaoApos("ja_esta_feito")).toBe("healthy");
   });
 
-  it("limite de uso tem estado PRÓPRIO no banco, e não é `null`", () => {
+  it("usage limit has OWN status in the bank, and is not `null`", () => {
     expect(estadoDaConexaoApos("recuar")).toBe("rate_limited");
   });
 
-  it("desfecho sobre um EVENTO não mexe no estado da conexão", () => {
-    // Rebaixar a conexão porque um evento sumiu desligaria a agenda inteira
-    // por causa de um caso isolado.
+  it("outcome of an EVENT does not affect the connection state", () => {
+
+
     expect(estadoDaConexaoApos("evento_sumiu")).toBeNull();
     expect(estadoDaConexaoApos("transitorio")).toBeNull();
     expect(estadoDaConexaoApos("ressincronizar")).toBeNull();
@@ -223,12 +223,12 @@ describe("estadoDaConexaoApos — o que o desfecho faz com a CONEXÃO", () => {
 });
 
 describe("deveTentarDeNovo", () => {
-  it("só repete o que muda com o tempo", () => {
+  it("only repeats what changes over time", () => {
     expect(deveTentarDeNovo("recuar")).toBe(true);
     expect(deveTentarDeNovo("transitorio")).toBe(true);
     expect(deveTentarDeNovo("ressincronizar")).toBe(true);
-    // Repetir estes três esconde o pedido de socorro que deveria chegar a quem
-    // opera, e ainda gasta cota.
+
+
     expect(deveTentarDeNovo("reautenticar")).toBe(false);
     expect(deveTentarDeNovo("sem_permissao")).toBe(false);
     expect(deveTentarDeNovo("permanente")).toBe(false);

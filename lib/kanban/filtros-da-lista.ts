@@ -2,16 +2,15 @@ import { z } from "zod";
 
 import { AGENT_OWNER_PREFIX, type LeadFilters, marcadoresDoFiltro } from "@/lib/kanban/filters";
 
-/** OS FILTROS QUE A ABA LISTA APLICA NA CONSULTA (#3172, fatia 2 — primeira parte). */
+
 
 export interface FiltrosDaLista {
-  /** uuid de pessoa | `agent:<uuid>` | `unassigned`. Ausente = de todos. */
   owner?: string;
-  /** Ausente = todos (menos arquivado, que a rota nunca lista). */
+
   status?: "open" | "won" | "lost";
 }
 
-/** O recorte da barra que a Lista sabe aplicar. "Todos" vira ausência, não valor. */
+
 export function filtrosDaLista(f: LeadFilters): FiltrosDaLista {
   const out: FiltrosDaLista = {};
   if (f.owner && f.owner !== "any") out.owner = f.owner;
@@ -19,7 +18,7 @@ export function filtrosDaLista(f: LeadFilters): FiltrosDaLista {
   return out;
 }
 
-/** A query string dos filtros, em ORDEM FIXA (`owner`, depois `status`). */
+
 export function paramsDosFiltrosDaLista(f: FiltrosDaLista): string {
   const p = new URLSearchParams();
   if (f.owner) p.set("owner", f.owner);
@@ -27,24 +26,21 @@ export function paramsDosFiltrosDaLista(f: FiltrosDaLista): string {
   return p.toString();
 }
 
-/** Os filtros da barra que a Lista AINDA não aplica — nomes estáveis, a tela traduz. */
+
 export type FiltroForaDaLista = "busca" | "etiqueta" | "atrasados" | "motivo" | "categoria";
 
-/**
- * Quais filtros ATIVOS a Lista está ignorando. Lista vazia = o que a tela mostra
- * é exatamente o que a barra pede.
- */
+
 export function filtrosForaDaLista(f: LeadFilters): FiltroForaDaLista[] {
-  const fora: FiltroForaDaLista[] = [];
-  if (f.search?.trim()) fora.push("busca");
-  if (marcadoresDoFiltro(f.tag).length > 0) fora.push("etiqueta");
-  if (f.overdueOnly) fora.push("atrasados");
-  if (f.lostReason) fora.push("motivo");
-  if (f.lostCategory) fora.push("categoria");
-  return fora;
+  const outside: FiltroForaDaLista[] = [];
+  if (f.search?.trim()) outside.push("busca");
+  if (marcadoresDoFiltro(f.tag).length > 0) outside.push("etiqueta");
+  if (f.overdueOnly) outside.push("atrasados");
+  if (f.lostReason) outside.push("motivo");
+  if (f.lostCategory) outside.push("categoria");
+  return outside;
 }
 
-/** De QUEM é, em coluna do banco. Mesma regra do `applyFilters` do quadro: */
+
 export type DonoDoFiltro =
   | { coluna: "owner_user_id" | "owner_agent_id"; id: string }
   | "ninguem";
@@ -59,22 +55,22 @@ export function donoDoFiltro(owner: string): DonoDoFiltro {
 
 const uuid = z.string().uuid();
 
-/** O lado da ROTA: lê `owner` e `status` da URL. */
+
 export function lerFiltrosDaLista(
   sp: URLSearchParams,
 ): { ok: true; filtros: FiltrosDaLista } | { ok: false; campo: "owner" | "status" } {
-  const filtros: FiltrosDaLista = {};
+  const filters: FiltrosDaLista = {};
 
   const owner = sp.get("owner")?.trim();
   if (owner && owner !== "any") {
-    const agente = owner.startsWith(AGENT_OWNER_PREFIX)
+    const agent = owner.startsWith(AGENT_OWNER_PREFIX)
       ? owner.slice(AGENT_OWNER_PREFIX.length)
       : null;
-    const valido =
+    const valid =
       owner === "unassigned" ||
-      (agente !== null ? uuid.safeParse(agente).success : uuid.safeParse(owner).success);
-    if (!valido) return { ok: false, campo: "owner" };
-    filtros.owner = owner;
+      (agent !== null ? uuid.safeParse(agent).success : uuid.safeParse(owner).success);
+    if (!valid) return { ok: false, campo: "owner" };
+    filters.owner = owner;
   }
 
   const status = sp.get("status")?.trim();
@@ -82,8 +78,8 @@ export function lerFiltrosDaLista(
     if (status !== "open" && status !== "won" && status !== "lost") {
       return { ok: false, campo: "status" };
     }
-    filtros.status = status;
+    filters.status = status;
   }
 
-  return { ok: true, filtros };
+  return { ok: true, filtros: filters };
 }

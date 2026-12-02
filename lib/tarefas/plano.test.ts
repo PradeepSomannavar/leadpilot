@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { lePlanosDoSettings } from "./plano";
 
-const PLANO = "plano-proposta-enviada";
-const OUTRO = "77777777-0000-4000-8000-000000000007";
+const PLAN = "plano-proposta-enviada";
+const OTHER = "77777777-0000-4000-8000-000000000007";
 
-const PLANO_3_PASSOS = {
-  id: PLANO,
+const PLAN_3_STEPS = {
+  id: PLAN,
   nome: "Sent proposal",
   descricao: "Sequência de retorno da proposta comercial",
   passos: [
@@ -29,29 +29,28 @@ const PLANO_3_PASSOS = {
       titulo: "Enviar o caso de sucesso",
       vence_em_dias: 5,
       prioridade: "low",
-      atribuir_a: { usuario_id: OUTRO },
+      atribuir_a: { usuario_id: OTHER },
     },
   ],
 };
 
-describe("lePlanosDoSettings", () => {
-  it("lê a lista gravada em organizations.settings.task_plans e ignora o que for torto", () => {
-    const planos = lePlanosDoSettings({
+describe("Read plans from settings", () => {
+  it("Reads organizations.settings.task_plans and ignores malformed entries", () => {
+    const plans = lePlanosDoSettings({
       task_plans: [
-        PLANO_3_PASSOS,
+        PLAN_3_STEPS,
         { nome: "Sem id", passos: [] },
         "não é um plano",
         { id: "ok", nome: "Simples", passos: [{ titulo: "Único", vence_em_dias: 1 }] },
       ],
     });
 
-    expect(planos.map((p) => p.id)).toEqual([PLANO, "ok"]);
-    // Passo sem `ordem` ganha a posição dele na lista — a ordem é lida, não improvisada.
-    expect(planos[0]?.passos.map((p) => p.ordem)).toEqual([1, 2, 3]);
-    expect(planos[1]?.passos[0]).toMatchObject({ ordem: 1, prioridade: "medium" });
+    expect(plans.map((p) => p.id)).toEqual([PLAN, "ok"]);
+    expect(plans[0]?.passos.map((p) => p.ordem)).toEqual([1, 2, 3]);
+    expect(plans[1]?.passos[0]).toMatchObject({ ordem: 1, prioridade: "medium" });
   });
 
-  it("settings ausente ou inválido devolve lista vazia (nunca lança)", () => {
+  it("Missing or invalid settings return an empty list without throwing", () => {
     expect(lePlanosDoSettings(undefined)).toEqual([]);
     expect(lePlanosDoSettings({ task_plans: "lixo" })).toEqual([]);
     expect(lePlanosDoSettings(null)).toEqual([]);

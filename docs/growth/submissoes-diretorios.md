@@ -1,110 +1,110 @@
-# Submissões a diretórios
+# Directory submissions
 
-Diretórios de software open source são a alavanca de **GEO** mais subestimada do plano: a pesquisa mediu que **85,7% das citações que um LLM faz sobre uma marca apontam para domínios que ela não controla**, e esses diretórios estão entre os mais citados quando alguém pergunta "qual a melhor alternativa open source a X".
+Open source software directories are the plan's most underrated **GEO** lever: research measured that **85.7% of the citations an LLM makes about a brand point to domains it does not control**, and these directories are among the most cited when someone asks "what is the best open source alternative to X".
 
-Não espere tráfego direto — não existe estudo público que quantifique visitas vindas de awesome-lists. O retorno é ser citável por terceiros.
+Don't expect direct traffic — there is no public study that quantifies visits from awesome-lists. The payoff is being citable by third parties.
 
 ---
 
-## 1. awesome-selfhosted ⏳ bloqueado até 27/11/2026
+## 1. awesome-selfhosted ⏳ locked until 11/27/2026
 
-**308,6 mil estrelas.** É o diretório de maior peso da categoria.
+**308.6 thousand stars.** It is the most important directory in the category.
 
-⚠️ **Não submeta ainda.** O template de PR exige literalmente:
+⚠️ **Do not submit yet.** The PR template literally requires:
 
 > *"Any software project you are adding was first released more than 4 months ago."*
 
-O repositório foi criado em **28/04/2026**. A v1.0.0 saiu em **27/07/2026**.
+The repository was created on **04/28/2026**. v1.0.0 was released on **07/27/2026**.
 
-**Vale 27/11/2026, não 28/08.** A regra diz *released*, não *criado*, e é o release que o revisor consegue conferir sem sair da página: a aba Releases mostra uma única entrada, e em agosto ela ainda dirá "1 month ago". Reprovação ali não é privada — fica na thread do PR, indexada, no domínio de 308 mil estrelas, lida exatamente pelo público que queremos. Esperar quatro meses custa menos do que isso.
+**Valid for 11/27/2026, not 08/28.** The rule says *released*, not *created*, and it is the release that the reviewer can check without leaving the page: the Releases tab shows a single entry, and in August it will still say "1 month ago". Rejection there is not private — it stays in the PR thread, indexed, in the domain with 308 thousand stars, read exactly by the audience we want. Waiting four months costs less than that.
 
-Não há como acelerar honestamente: o "primeiro release" é uma data fixa no passado. Cortar releases novas agora não move o primeiro.
+There's no way to speed it up honestly: the "first release" is a fixed date in the past. Cutting new releases now doesn't move the first one.
 
-**A vaga compensa a espera.** A tag `Customer Relationship Management (CRM)` tem hoje **dois** projetos — `django-crm` e `espocrm` —, e **nenhum** com WhatsApp (conferido em 28/07/2026). Não é uma prateleira lotada onde viraríamos mais um item.
+**The vacancy is worth the wait.** The `Customer Relationship Management (CRM)` tag currently has **two** projects — `django-crm` and `espocrm` —, and **none** with WhatsApp (checked on 07/28/2026). It's not a crowded shelf where we would turn over just one more item.
 
-**Como funciona:** a submissão **não** vai no README. Vai como um arquivo YAML em [`awesome-selfhosted-data`](https://github.com/awesome-selfhosted/awesome-selfhosted-data), em `software/deskcommcrm.yml`, um item por PR, nome de arquivo em kebab-case.
+**How it works:** the submission **doesn't** go in the README. It goes as a YAML file in [`awesome-selfhosted-data`](https://github.com/awesome-selfhosted/awesome-selfhosted-data), in `software/deskcommcrm.yml`, one item per PR, filename in kebab-case.
 
-**Entrada pronta:** `docs/growth/awesome-selfhosted-deskcommcrm.yml`. É só copiar o conteúdo abaixo dos comentários. Os nomes de tag e plataforma foram conferidos em 28/07/2026 contra o campo `name:` de cada arquivo do repositório deles — **não** contra o nome do arquivo, que é diferente (`customer-relationship-management-crm.yml` declara `Customer Relationship Management (CRM)`). Referenciar pelo nome do arquivo é a rejeição mais comum.
+**Input ready:** `docs/growth/awesome-selfhosted-deskcommcrm.yml`. Just copy the content below the comments. The tag and platform names were checked on 7/28/2026 against the `name:` field of each file in their repository — **not** against the file name, which is different (`customer-relationship-management-crm.yml` declares `Customer Relationship Management (CRM)`). Referencing by file name is the most common rejection.
 
-Dois campos que o arquivo **não** leva: `stargazers_count` e `commit_history` são injetados por um bot deles depois do merge.
+Two fields that the file **doesn't** take: `stargazers_count` and `commit_history` are injected by a bot after the merge.
 
-> `depends_3rdparty: true` está correto e é deliberado: o agente depende de um provedor de LLM externo. Declarar isso é exigência do diretório e, no nosso caso, é também coerente com a postura do projeto — omitir seria o tipo de meia-verdade que a doutrina do repo não admite.
+> `depends_3rdparty: true` is correct and deliberate: the agent relies on an external LLM provider. Declaring this is a requirement of the directory and, in our case, it is also consistent with the project's stance — omitting it would be the type of half-truth that the repo doctrine does not allow.
 
-**Checklist do PR deles** (todos precisam ser verdade no dia): um item por PR · projeto ativamente mantido · instruções de instalação funcionando · sem duplicata em issues/PRs abertos ou fechados · campos opcionais e comentários removidos.
+**Their PR Checklist** (all need to be true on the day): one item per PR · actively maintained project · working installation instructions · no duplicates in open or closed issues/PRs · optional fields and comments removed.
 
 ---
 
-## 2. opensourcealternative.to 🟡 decisão de custo
+## 2. opensourcealternative.to 🟡 cost decision
 
-**Formulário web.** Campos: e-mail, site da alternativa, nome, repositório, site do software proprietário, nome do proprietário.
+**Web form.** Fields: email, alternative website, name, repository, proprietary software website, owner name.
 
-Critérios: ser open source · ser alternativa a um software proprietário · ativamente mantido · self-hosted. **Cumprimos os quatro.**
+Criteria: be open source · be an alternative to proprietary software · actively maintained · self-hosted. **We fulfill all four.**
 
-**A decisão é de custo:**
+**The decision is one of cost:**
 
 | | |
 |---|---|
-| **US$ 29** | revisão em 48 horas |
-| **Grátis** | fila de 6+ meses |
+| **US$29** | review in 48 hours |
+| **Free** | queue of 6+ months |
 
-**Recomendo pagar.** Seis meses de fila é longo demais para uma campanha, e este é um dos domínios que aparecem na primeira página quando se busca "best open source CRM" — ou seja, é material de citação para LLM, que é exatamente o que estamos comprando. US$ 29 é o item mais barato do plano inteiro.
+**I recommend paying.** Six months of queuing is too long for a campaign, and this is one of the domains that appears on the first page when searching for "best open source CRM" — in other words, it's citation material for LLM, which is exactly what we're buying. $29 is the cheapest item in the entire plan.
 
-**Como preencher** — submeter uma vez por concorrente, começando pelo de maior volume de busca:
+**How to complete** — submit once per competitor, starting with the one with the highest search volume:
 
-| Software proprietário | Site |
+| Proprietary software | Website |
 |---|---|
 | Kommo | kommo.com |
 | Intercom | intercom.com |
 | Octadesk | octadesk.com |
 
-Nome da alternativa: `DeskcommCRM` · Repositório: `https://github.com/melgarafael/DeskcommCRM`
+Alternative name: `DeskcommCRM` · Repository: `https://github.com/melgarafael/DeskcommCRM`
 
 ---
 
-## 3. AlternativeTo 🟢 pode ir agora
+## 3. AlternativeTo 🟢 you can go now
 
-Exige conta no site. Sem custo, sem trava de idade.
+Requires website account. No cost, no age lock.
 
-- **Nome:** DeskcommCRM
-- **Categoria:** CRM / Customer Support
-- **Licença:** Open Source (MIT)
-- **Plataformas:** Self-Hosted, Web, Docker
-- **Alternativa a:** Kommo, Intercom, Octadesk, HubSpot, Zendesk
-- **Descrição:** *Open-source AI sales OS for WhatsApp. AI agents answer, qualify and move deals inside a CRM you host yourself. Multi-tenant with row-level security, LGPD by design, MIT-licensed with no paid tier.*
-
----
-
-## 4. LibHunt 🟢 pode ir agora
-
-Indexa automaticamente a partir do GitHub e aceita submissão. Sem custo.
-
-**Caminho de submissão:** não existe um "adicionar projeto" avulso em evidência. O caminho documentado é abrir um projeto já listado que seja parecido, clicar em **Suggest alternative** e mandar a URL do nosso repositório. Existe também um formulário em `libhunt.com/site/project_submit`.
-
-⚠️ **Expectativa calibrada:** o ranqueamento deles é movido por menções e atividade do repositório, não pela listagem. Estar lá, sozinho, move pouco. É um item barato de fazer, não uma alavanca.
-
-⚠️ Os sites por categoria do LibHunt (incluindo `selfhosted.libhunt.com`) são espelhos de listas *awesome*. **Não confirmado** se o de self-hosted é gerado a partir do `awesome-selfhosted` — o site devolve 403 para automação e a sondagem não fechou. Se for, entramos lá de graça junto com o PR de novembro, e submeter agora é redundante. Conferir manualmente antes de gastar o esforço.
-
-Os topics do repositório já estão saturados (20 de 20 usados), que é a fonte que eles leem.
+- **Name:** DeskcommCRM
+- **Category:** CRM / Customer Support
+- **License:** Open Source (MIT)
+- **Platforms:** Self-Hosted, Web, Docker
+- **Alternative to:** Kommo, Intercom, Octadesk, HubSpot, Zendesk
+- **Description:** *Open-source AI sales OS for WhatsApp. AI agents answer, qualify and move deals inside a CRM you host yourself. Multi-tenant with row-level security, LGPD by design, MIT-licensed with no paid tier.*
 
 ---
 
-## 5. Avaliados e descartados
+## 4. LibHunt 🟢 you can go now
 
-Registrado para ninguém revisitar:
+Automatically indexes from GitHub and accepts submissions. No cost.
 
-| Diretório | Por quê |
+**Submission path:** there is no separate "add project" in evidence. The documented path is to open an already listed project that is similar, click on **Suggest alternative** and send the URL of our repository. There is also a form at `libhunt.com/site/project_submit`.
+
+⚠️ **Calibrated expectation:** their ranking is driven by mentions and repository activity, not listing. Being there, alone, moves little. It's a cheap item to make, not a lever.
+
+⚠️ LibHunt's category sites (including `selfhosted.libhunt.com`) mirror *awesome* lists. **Not confirmed** if the self-hosted one is generated from `awesome-selfhosted` — the site returns 403 for automation and the poll did not close. If so, we'll get in there for free along with the November PR, and submitting now is redundant. Check manually before spending the effort.
+
+The repository's topics are already saturated (20 out of 20 used), which is the source they read.
+
+---
+
+## 5. Evaluated and discarded
+
+Registered for no one to revisit:
+
+| Directory | Why |
 |---|---|
-| [`btw-so/open-source-alternatives`](https://github.com/btw-so/open-source-alternatives) | **Abandonado.** 8,6 mil estrelas atraem, mas o último merge foi em **novembro de 2024** e há **37 PRs abertos** sem resposta desde então. A seção de CRM tem uma única entrada. PR ali é trabalho que ninguém lê. |
-| `awesome-crm` | **Não existe** com peso relevante. A maior que leva esse nome tem 6 estrelas. |
+| [`btw-so/open-source-alternatives`](https://github.com/btw-so/open-source-alternatives) | **Abandoned.** 8.6k stars attract, but the last merge was in **November 2024** and there are **37 PRs open** with no response since then. The CRM section has a single entry. PR there is work that no one reads. |
+| `awesome-crm` | **Does not exist** with relevant weight. The largest that bears this name has 6 stars. |
 
 ---
 
-## O que NÃO fazer
+## What NOT to do
 
-- **Não pagar por estrelas nem incentivar star com brinde.** Viola a Acceptable Use Policy do GitHub, e a medição é brutal: **90,42% dos repositórios com campanha de estrelas falsas foram deletados** pelo GitHub, contra 5,03% de baseline. O efeito positivo dura menos de dois meses e depois vira passivo.
-- **Não fazer seeding coordenado no Reddit.** A moderação por IA detecta o padrão, a FTC trata endosso não divulgado como prática enganosa, e — o pior — threads denunciando astroturfing ranqueiam para a busca da marca e **persistem nas respostas de IA**. O tiro pela culatra também vira citação, permanente.
-- **Não perseguir o GitHub Trending como meta.** Os critérios nunca foram publicados. O limiar de "30 a 40 estrelas em 1-2 horas" que o meio repete vem de **um post de blog de 2017 sobre um único repositório**.
+- **Do not pay for stars or encourage stars with gifts.** It violates GitHub's Acceptable Use Policy, and the measurement is brutal: **90.42% of repositories with a fake stars campaign were deleted** by GitHub, against 5.03% of baseline. The positive effect lasts less than two months and then becomes passive.
+- **No coordinated seeding on Reddit.** AI moderation detects the pattern, the FTC treats undisclosed endorsements as a deceptive practice, and — worst of all — threads reporting astroturfing rank for brand search and **persist in AI responses**. The backfire also becomes a permanent citation.
+- **Do not chase GitHub Trending like meta.** The criteria were never published. The "30 to 40 stars in 1-2 hours" threshold that the medium repeats comes from **a 2017 blog post about a single repository**.
 
 ---
 
-*Última atualização: 28 de julho de 2026 — datas do awesome-selfhosted conferidas contra o template e os releases; `btw-so/open-source-alternatives` medido e descartado.*
+*Last updated: July 28, 2026 — awesome-selfhosted dates checked against template and releases; `btw-so/open-source-alternatives` measured and discarded.*

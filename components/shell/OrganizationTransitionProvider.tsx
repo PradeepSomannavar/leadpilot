@@ -6,31 +6,23 @@ import { createPortal } from "react-dom";
 const Context = createContext<{ begin: (label: string) => void; cancel: () => void } | null>(null);
 export const AVISO = "support-context-transition";
 
-/** Aviso gravado depois de ESTE documento começar a carregar: ele pode ter sido renderizado com o contexto anterior. */
-function avisoPosteriorAoDocumento() {
-  let aviso: string | null, desta: string | null;
-  // Armazenamento bloqueado: ninguém conseguiu gravar o aviso, então não há o que perder.
-  try { aviso = localStorage.getItem(AVISO); desta = sessionStorage.getItem(AVISO); } catch { return false; }
-  // Aviso que ESTA aba já tratou: ela navegou logo depois — gravando o aviso ela
-  // mesma (#1879) ou na recarga que ele acabou de disparar (#2800) —, então este …
-  if (aviso === desta) return false;
-  // Mesmo relógio (`Date.now`) de quem grava; `performance.timeOrigin` pode divergir dele.
-  return Number(aviso) > Date.now() - performance.now();
+function noticeSubsequentOnDocument() {
+  let notice: string | null, thisLocal: string | null;
+  try { notice = localStorage.getItem(AVISO); thisLocal = sessionStorage.getItem(AVISO); } catch { return false; }
+  if (notice === thisLocal) return false;
+  return Number(notice) > Date.now() - performance.now();
 }
 
-/** Fica acima do limite user/org: a atualização RSC do cookie não remove a guarda. */
 export function OrganizationTransitionProvider({ children }: { children: ReactNode }) {
   const parent = useContext(Context);
   const [pending, setPending] = useState<string | null>(null);
   const controls = useMemo(() => ({ begin: (label: string) => { resetRealtimeAuthentication(); setPending(label); }, cancel: () => setPending(null) }), []);
   useEffect(() => {
     if (parent) return;
-    // A aba que reage ao aviso — pela comparação do mount ou pelo evento
-    // `storage` — marca em sessionStorage QUAL carimbo ela já tratou, para o …
     const reload = () => {
       try {
-        const consumido = localStorage.getItem(AVISO);
-        if (consumido !== null) sessionStorage.setItem(AVISO, consumido);
+        const consumed = localStorage.getItem(AVISO);
+        if (consumed !== null) sessionStorage.setItem(AVISO, consumed);
       } catch { /* armazenamento bloqueado: a aba segue sem o carimbo */ }
       resetRealtimeAuthentication();
       setPending("Updating support session…");
@@ -38,12 +30,9 @@ export function OrganizationTransitionProvider({ children }: { children: ReactNo
     };
     const changed = (event: StorageEvent) => { if (event.key === AVISO) reload(); };
     window.addEventListener("storage", changed);
-    // `storage` só chega a quem já ouve: o aviso dado entre o início do carregamento e a
-    // hidratação se perdia, e a aba ficava na organização anterior (#2471).
-    if (avisoPosteriorAoDocumento()) reload();
+    if (noticeSubsequentOnDocument()) reload();
     return () => window.removeEventListener("storage", changed);
   }, [parent]);
-  // Providers autenticados podem estar aninhados; só a raiz é dona da transição.
   if (parent) return children;
   return <Context.Provider value={controls}>
     {children}

@@ -1,24 +1,24 @@
 import { beforeEach, expect, it, vi } from "vitest";
-const estado = vi.hoisted(() => ({ path: "/api/v1/contacts", status: "active", agency: true }));
+const state = vi.hoisted(() => ({ path: "/api/v1/contacts", status: "active", agency: true }));
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers(estado.path ? { "x-pathname": estado.path } : {}),
+  headers: async () => new Headers(state.path ? { "x-pathname": state.path } : {}),
 }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => ({
     id: "ator",
     support: {
       organization_id: "cliente",
-      agency_id: estado.agency ? "agencia" : undefined,
-      status: estado.status,
+      agency_id: state.agency ? "agencia" : undefined,
+      status: state.status,
       access_mode: "full",
     },
   }),
 }));
 import { requireSupportWrite } from "@/lib/impersonate/support";
 beforeEach(() => {
-  estado.path = "/api/v1/contacts";
-  estado.status = "active";
-  estado.agency = true;
+  state.path = "/api/v1/contacts";
+  state.status = "active";
+  state.agency = true;
 });
 it.each([
   "/api/v1/team/invite",
@@ -29,19 +29,19 @@ it.each([
   "/api/v1/settings/api-tokens",
   "/api/v1/admin/platform-admins",
   "",
-])("delegação recusa concessão permanente ou caminho sem origem confiável: %s", async (path) => {
-  estado.path = path;
+])("delegation rejects permanent grants or paths without a trusted origin: %s", async (path) => {
+  state.path = path;
   expect((await requireSupportWrite())?.status).toBe(403);
 });
-it("permite operação normal do CRM com delegação válida", async () => {
+it("allows normal CRM operations with valid delegation", async () => {
   expect(await requireSupportWrite()).toBeNull();
 });
-it("nega operação normal depois da revogação", async () => {
-  estado.status = "revoked";
+it("denies normal operations after revocation", async () => {
+  state.status = "revoked";
   expect((await requireSupportWrite())?.status).toBe(403);
 });
-it("mantém a guarda original do suporte global", async () => {
-  estado.agency = false;
-  estado.path = "/api/v1/team/invite";
+it("retains the original global support guard", async () => {
+  state.agency = false;
+  state.path = "/api/v1/team/invite";
   expect(await requireSupportWrite()).toBeNull();
 });

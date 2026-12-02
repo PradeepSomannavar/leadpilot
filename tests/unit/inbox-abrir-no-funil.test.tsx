@@ -38,23 +38,23 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   }),
 }));
 vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
-// O bloco Carteira (#3026) busca a própria rota; o dublê de `get` deste arquivo
-// devolve o resumo do painel para TODA URL, então o cartão sai da cena aqui.
+
+
 vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () => null }));
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 
-const CONTATO = "c0000000-0000-4000-8000-000000000001";
+const CONTACT = "c0000000-0000-4000-8000-000000000001";
 
 const conversation = {
   id: "cv-1",
   organization_id: "org-1",
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   tags: [],
-  contacts: { id: CONTATO, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
+  contacts: { id: CONTACT, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
 } as unknown as React.ComponentProps<typeof CRMSidePanel>["conversation"];
 
-const NEGOCIO = {
+const DEAL = {
   id: "l-1",
   title: "Felipe",
   status: "open",
@@ -70,7 +70,7 @@ const NEGOCIO = {
   etapas_do_funil: [{ id: "s-1", name: "New", is_won: false, is_lost: false }],
 };
 
-function renderPainel(leads: unknown[] = [NEGOCIO]) {
+function renderPanel(leads: unknown[] = [DEAL]) {
   get.mockResolvedValue({ data: { leads, orders: [], activities: [], demandas: [], fatos: [], historico: [] } });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -80,28 +80,28 @@ function renderPainel(leads: unknown[] = [NEGOCIO]) {
   );
 }
 
-describe("painel do contato — Abrir no funil (#3004)", () => {
-  it("aponta para o quadro do funil do negócio ATIVO, com o negócio identificado", async () => {
-    renderPainel();
+describe("contact panel — Open in funnel (#3004)", () => {
+  it("points to the ACTIVE business funnel chart, with the business identified", async () => {
+    renderPanel();
 
-    const atalho = await screen.findByTestId("inbox-abrir-no-funil");
-    // Fundir a rota da página com a identificação do card: é o `?lead=` que o
-    // quadro lê para abrir o negócio certo (medido em `KanbanBoard.leadInicial`).
-    expect(atalho).toHaveAttribute("href", "/app/pipelines/p-1?lead=l-1");
-    expect(atalho.textContent).toContain("Open in pipeline");
+    const shortcut = await screen.findByTestId("inbox-abrir-no-funil");
+
+
+    expect(shortcut).toHaveAttribute("href", "/app/pipelines/p-1?lead=l-1");
+    expect(shortcut.textContent).toContain("Open in pipeline");
   });
 
-  it("sem negócio no contato não inventa atalho", async () => {
-    renderPainel([]);
-    // Controle de vacuidade: o painel desenhou (o cabeçalho do contato está lá).
+  it("without business in contact, don't invent shortcuts", async () => {
+    renderPanel([]);
+
     expect(await screen.findByText("Fulana")).toBeInTheDocument();
     expect(screen.queryByTestId("inbox-abrir-no-funil")).toBeNull();
   });
 });
 
-describe("a rota do funil consome ?lead=", () => {
-  it("a página repassa `?lead=` como `leadInicial` para o quadro", () => {
-    const fonte = readFileSync("app/app/pipelines/[id]/_client.tsx", "utf8");
-    expect(fonte).toMatch(/leadInicial=\{searchParams\.get\("lead"\)\}/);
+describe("funnel route consumes ?lead=", () => {
+  it("the page passes `?lead=` as `leadInicial` to the board", () => {
+    const source = readFileSync("app/app/pipelines/[id]/_client.tsx", "utf8");
+    expect(source).toMatch(/leadInicial=\{searchParams\.get\("lead"\)\}/);
   });
 });

@@ -3,57 +3,57 @@ import { join, relative, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = resolve(__dirname, "../..");
-const PASTAS = ["app", "components"];
+const ROOT = resolve(__dirname, "../..");
+const FOLDERS = ["app", "components"];
 
-/** A marca de quem conta com o rodapé da casca: descontar altura em `var(--space-N)`. */
-const CONTA_COM_O_RODAPE = /var\(--space-\d+\)/;
-const LE_O_CONTRATO = /--rodape-ocupado/;
 
-function arquivos(dir: string): string[] {
+const ACCOUNT_WITH_FOOTER = /var\(--space-\d+\)/;
+const READS_CONTRACT = /--rodape-ocupado/;
+
+function files(dir: string): string[] {
   const achados: string[] = [];
-  for (const entrada of readdirSync(dir)) {
-    const caminho = join(dir, entrada);
-    if (statSync(caminho).isDirectory()) achados.push(...arquivos(caminho));
-    else if (/\.tsx?$/.test(entrada)) achados.push(caminho);
+  for (const entry of readdirSync(dir)) {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) achados.push(...files(path));
+    else if (/\.tsx?$/.test(entry)) achados.push(path);
   }
   return achados;
 }
 
-/** Cada `calc(100dvh…)` do repo, com o arquivo e a expressão inteira. */
-function alturasDeTelaCheia(): { arquivo: string; expressao: string }[] {
+
+function alturasOfScreenFull(): { arquivo: string; expressao: string }[] {
   const achados: { arquivo: string; expressao: string }[] = [];
-  for (const pasta of PASTAS) {
-    for (const caminho of arquivos(resolve(RAIZ, pasta))) {
-      const fonte = readFileSync(caminho, "utf8");
-      for (const inicio of [...fonte.matchAll(/calc\(100dvh/g)].map((m) => m.index!)) {
-        let profundidade = 0;
-        let fim = inicio;
-        for (let i = inicio + "calc".length; i < fonte.length; i++) {
-          if (fonte[i] === "(") profundidade++;
-          else if (fonte[i] === ")" && --profundidade === 0) {
-            fim = i + 1;
+  for (const folder of FOLDERS) {
+    for (const path of files(resolve(ROOT, folder))) {
+      const source = readFileSync(path, "utf8");
+      for (const start of [...source.matchAll(/calc\(100dvh/g)].map((m) => m.index!)) {
+        let depth = 0;
+        let end = start;
+        for (let i = start + "calc".length; i < source.length; i++) {
+          if (source[i] === "(") depth++;
+          else if (source[i] === ")" && --depth === 0) {
+            end = i + 1;
             break;
           }
         }
-        expect(fim, `calc( sem fechamento em ${relative(RAIZ, caminho)}`).toBeGreaterThan(inicio);
-        achados.push({ arquivo: relative(RAIZ, caminho), expressao: fonte.slice(inicio, fim) });
+        expect(end, `calc( sem fechamento em ${relative(ROOT, path)}`).toBeGreaterThan(start);
+        achados.push({ arquivo: relative(ROOT, path), expressao: source.slice(start, end) });
       }
     }
   }
   return achados;
 }
 
-describe("altura de tela cheia e a reserva do rodapé", () => {
-  it("a varredura acha alguma coisa — senão ela não está medindo nada", () => {
-    // Uma sonda que deixou de casar devolve lista vazia, e lista vazia passa em
-    // todo `every`. Este caso é o controle positivo do arquivo inteiro.
-    expect(alturasDeTelaCheia().length).toBeGreaterThan(0);
+describe("full screen height and footer reservation", () => {
+  it("the scan finds something — otherwise it isn’t measuring anything", () => {
+
+
+    expect(alturasOfScreenFull().length).toBeGreaterThan(0);
   });
 
-  it("quem desconta `var(--space-N)` também lê `--rodape-ocupado`", () => {
-    const culpados = alturasDeTelaCheia().filter(
-      ({ expressao }) => CONTA_COM_O_RODAPE.test(expressao) && !LE_O_CONTRATO.test(expressao),
+  it("whoever discounts `var(--space-N)` also reads `--rodape-ocupado`", () => {
+    const culpados = alturasOfScreenFull().filter(
+      ({ expressao: expression }) => ACCOUNT_WITH_FOOTER.test(expression) && !READS_CONTRACT.test(expression),
     );
     expect(
       culpados,

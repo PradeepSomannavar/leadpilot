@@ -4,9 +4,9 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-# Versão EXATA, a mesma do e2e (.github/workflows/e2e.yml). Sem versão, o npx
-# baixava o `latest`, e a 3.0.0 recusa o `[inbucket]` do config.toml:
-# o instalador local parava no primeiro `supabase start`.
+# EXACT version, the same as e2e (.github/workflows/e2e.yml). Without
+# version, npx downloaded `latest`, and 3.0.0 refuses `[inbucket]` from
+# config.toml: the local installer stopped at the first `supabase start`.
 SUPABASE_CLI_VERSION=2.117.0
 cli() { npx --yes "supabase@$SUPABASE_CLI_VERSION" "$@"; }
 
@@ -22,9 +22,9 @@ start_without_legacy_migrations() {
   local backup_dir
   backup_dir="$(mktemp -d "${TMPDIR:-/tmp}/deskcomm-migrations.XXXXXX")"
   restore() {
-    # O EXIT trap pode executar depois que esta função saiu do escopo. Não
-    # dependa de uma variável local no trap: com `set -u`, isso mascara o erro
-    # real do `supabase start` como "backup: unbound variable".
+    # The EXIT trap may execute after this function has gone out of
+    # scope. Don't rely on a local variable in the trap: with `set -u`,
+    # this masks the real `supabase start` error as "backup: unbound variable".
     if [[ -d "${DESKCOMM_MIGRATIONS_BACKUP_DIR:-}/migrations" ]]; then
       rm -rf supabase/migrations
       mv "$DESKCOMM_MIGRATIONS_BACKUP_DIR/migrations" supabase/migrations
@@ -37,8 +37,8 @@ start_without_legacy_migrations() {
   DESKCOMM_MIGRATIONS_BACKUP_DIR="$backup_dir"
   trap restore EXIT
 
-  # A cadeia histórica contém migrations fora de ordem e dependências que só
-  # existiam no Supabase Cloud. O baseline é o artefato de instalação fresca.
+  # The historical chain contains out-of-order migrations and dependencies that
+  # only existed on Supabase Cloud. The baseline is the fresh installation artifact.
   mv supabase/migrations "$backup_dir/migrations"
   mkdir supabase/migrations
   cli start "$@"

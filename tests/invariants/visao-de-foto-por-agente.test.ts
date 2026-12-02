@@ -27,7 +27,7 @@ const pool = new pg.Pool({
 
 const ORG = "c0909079-0000-4000-8000-000000000001";
 const CONTACT = "c0909079-0000-4000-8000-000000000002";
-const DESCRICAO = "Tênis vermelho de corrida, tamanho 42, com a sola gasta no calcanhar";
+const DESCRIPTION = "Tênis vermelho de corrida, tamanho 42, com a sola gasta no calcanhar";
 
 type Modules = {
   createInboundTurnHandler: typeof InboundTurn.createInboundTurnHandler;
@@ -39,39 +39,39 @@ type Modules = {
 };
 let m: Modules;
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
-const texto = (t: string) => ({
+const text = (t: string) => ({
   content: [{ type: "text" as const, text: t }],
   finishReason: { unified: "stop" as const, raw: undefined },
-  usage: USO,
+  usage: USE,
   warnings: [],
 });
-const enviar = (body: string) => ({
+const send = (body: string) => ({
   content: [
     { type: "tool-call" as const, toolCallId: `c-${Math.random()}`, toolName: "send_message", input: JSON.stringify({ body }) },
   ],
   finishReason: { unified: "tool-calls" as const, raw: undefined },
-  usage: USO,
+  usage: USE,
   warnings: [],
 });
-const FECHAMENTO = JSON.stringify({ commitments: [], objections: [], next_action: null, rolling_summary: "t" });
+const CLOSING = JSON.stringify({ commitments: [], objections: [], next_action: null, rolling_summary: "t" });
 
-/** Guarda o prompt de cada chamada: é nele que se lê o que o agente viu. */
-function modelo(fala: string) {
+
+function template(speech: string) {
   const prompts: string[] = [];
-  const roteiro = [enviar(fala), texto("ok")];
+  const script = [send(speech), text("ok")];
   const fake = async (options: { prompt: unknown }) => {
     prompts.push(JSON.stringify(options.prompt));
-    return roteiro[prompts.length - 1] ?? texto(FECHAMENTO);
+    return script[prompts.length - 1] ?? text(CLOSING);
   };
   return { fake, prompts };
 }
 
-/** Sessão + conversa + agente publicado nela, com a opção como pedida. */
-async function agenteNaSessao(visao: boolean | null): Promise<{ session: string; conv: string; version: string; agent: string }> {
+
+async function agentInSession(view: boolean | null): Promise<{ session: string; conv: string; version: string; agent: string }> {
   const session = randomUUID();
   const conv = randomUUID();
   const agent = randomUUID();
@@ -91,8 +91,8 @@ async function agenteNaSessao(visao: boolean | null): Promise<{ session: string;
     ORG,
     `Agente ${agent.slice(0, 8)}`,
   ]);
-  // `null` = a coluna nem é citada: o default do banco decide.
-  if (visao === null) {
+
+  if (view === null) {
     await pool.query(
       `insert into ai_agent_versions (id, organization_id, agent_id, version_number, system_prompt, provider, model,
                                       channel_session_id, status)
@@ -104,15 +104,15 @@ async function agenteNaSessao(visao: boolean | null): Promise<{ session: string;
       `insert into ai_agent_versions (id, organization_id, agent_id, version_number, system_prompt, provider, model,
                                       channel_session_id, status, image_vision_enabled)
        values ($1,$2,$3,1,'system','anthropic','claude-sonnet-4-6',$4,'published',$5)`,
-      [version, ORG, agent, session, visao],
+      [version, ORG, agent, session, view],
     );
   }
   await pool.query(`update ai_agents set published_version_id = $1 where id = $2`, [version, agent]);
   return { session, conv, version, agent };
 }
 
-/** A foto que o cliente mandou, JÁ descrita (outro leitor da empresa a pediu). */
-async function fotoDescrita(session: string, conv: string, legenda: string | null): Promise<string> {
+
+async function photoDescribed(session: string, conv: string, legenda: string | null): Promise<string> {
   const id = randomUUID();
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id, type, direction,
@@ -120,12 +120,12 @@ async function fotoDescrita(session: string, conv: string, legenda: string | nul
                            media_derived_text, media_derived_status)
      values ($1,$2,$3,$4,$5,'image','inbound','delivered',$6,'external_device',now(),now(),
              'http://waha/files/x.jpg','image/jpeg',$7,$8,'ready')`,
-    [id, ORG, conv, session, CONTACT, legenda, `${ORG}/${conv}/${id}.jpg`, DESCRICAO],
+    [id, ORG, conv, session, CONTACT, legenda, `${ORG}/${conv}/${id}.jpg`, DESCRIPTION],
   );
   return id;
 }
 
-async function turno(session: string, conv: string, inbound: string, fake: ReturnType<typeof modelo>["fake"]) {
+async function shift(session: string, conv: string, inbound: string, fake: ReturnType<typeof template>["fake"]) {
   await pool.query("delete from job_queue where organization_id = $1", [ORG]);
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "inbound_turn",
@@ -141,8 +141,8 @@ async function turno(session: string, conv: string, inbound: string, fake: Retur
   });
   const [claimed] = await m.queue.claimJobs(pool, { workerId: "visao", maxConcurrency: 1 });
   expect(claimed?.id).toBe(job.id);
-  let enviados = 0;
-  // O storage da mídia: a imagem nativa do turno sai daqui (`buildNativeMediaParts`).
+  let sent = 0;
+
   const supabase = {
     storage: {
       from: () => ({
@@ -174,8 +174,8 @@ async function turno(session: string, conv: string, inbound: string, fake: Retur
       ({
         channel: "captura",
         send: async () => {
-          enviados += 1;
-          return { kind: "sent" as const, idempotencyKey: `k${enviados}`, messageId: `m${enviados}` };
+          sent += 1;
+          return { kind: "sent" as const, idempotencyKey: `k${sent}`, messageId: `m${sent}` };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
         capabilities: () => ({ freeform: true, media: true, audio: true }),
@@ -188,10 +188,10 @@ async function turno(session: string, conv: string, inbound: string, fake: Retur
   await m.queue.completeJob(pool, claimed!.id, "visao");
 }
 
-/** O texto JSON do prompt traz o marcador com as aspas escapadas: compara pelo JSON. */
-const noPrompt = (s: string) => JSON.stringify(s).slice(1, -1);
-/** A parte nativa de imagem no pedido ao modelo (`file` com o tipo da foto). */
-const IMAGEM_NATIVA = '"mediaType":"image/jpeg"';
+
+const inPrompt = (s: string) => JSON.stringify(s).slice(1, -1);
+
+const IMAGE_NATIVE = '"mediaType":"image/jpeg"';
 
 beforeAll(async () => {
   m = {
@@ -234,24 +234,24 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("a coluna (9108)", () => {
-  it("nasce true e NOT NULL, e o loader do motor a lê", async () => {
+describe("the column (9108)", () => {
+  it("true and NOT NULL are born, and the engine loader reads it", async () => {
     const { rows } = await pool.query<{ column_default: string | null; is_nullable: string }>(
       `select column_default, is_nullable from information_schema.columns
         where table_schema = 'public' and table_name = 'ai_agent_versions' and column_name = 'image_vision_enabled'`,
     );
     expect(rows).toEqual([{ column_default: "true", is_nullable: "NO" }]);
 
-    const padrao = await agenteNaSessao(null);
+    const padrao = await agentInSession(null);
     expect((await m.loadAgentVersionConfig(pool, ORG, padrao.agent, padrao.version))?.imageVisionEnabled).toBe(true);
-    const desligado = await agenteNaSessao(false);
-    expect((await m.loadAgentVersionConfig(pool, ORG, desligado.agent, desligado.version))?.imageVisionEnabled).toBe(
+    const disabled = await agentInSession(false);
+    expect((await m.loadAgentVersionConfig(pool, ORG, disabled.agent, disabled.version))?.imageVisionEnabled).toBe(
       false,
     );
   });
 
-  it("versão PUBLICADA recusa mudar a opção, e o valor fica igual", async () => {
-    const a = await agenteNaSessao(false);
+  it("PUBLISHED version refuses to change the option, and the value remains the same", async () => {
+    const a = await agentInSession(false);
     await expect(
       pool.query("update ai_agent_versions set image_vision_enabled = true where id = $1", [a.version]),
     ).rejects.toThrow(/imutável/);
@@ -263,29 +263,29 @@ describe("a coluna (9108)", () => {
   });
 });
 
-describe("o turno do agente", () => {
-  it("opção DESLIGADA: a descrição não entra; entra o aviso de imagem não vista, com a legenda", async () => {
-    const a = await agenteNaSessao(false);
-    const foto = await fotoDescrita(a.session, a.conv, "quero esse");
-    const { fake, prompts } = modelo("Recebi sua foto! Me conta o que é?");
-    await turno(a.session, a.conv, foto, fake);
+describe("the agent's turn", () => {
+  it("option OFF: the description is not included; the image not seen warning appears, with the caption", async () => {
+    const a = await agentInSession(false);
+    const photo = await photoDescribed(a.session, a.conv, "quero esse");
+    const { fake, prompts } = template("Recebi sua foto! Me conta o que é?");
+    await shift(a.session, a.conv, photo, fake);
 
     expect(prompts.length, "o turno não chamou o modelo").toBeGreaterThan(0);
-    const primeiro = prompts[0]!;
-    expect(primeiro, "o agente que desligou a visão recebeu a descrição da foto").not.toContain("Tênis vermelho");
-    expect(primeiro).toContain(noPrompt(m.MARCADOR_IMAGEM_NAO_VISTA));
-    expect(primeiro, "a legenda que o cliente digitou some junto").toContain("quero esse");
-    expect(primeiro, "a imagem nativa foi ao modelo do agente que desligou a visão").not.toContain(IMAGEM_NATIVA);
+    const first = prompts[0]!;
+    expect(first, "o agente que desligou a visão recebeu a descrição da foto").not.toContain("Tênis vermelho");
+    expect(first).toContain(inPrompt(m.MARCADOR_IMAGEM_NAO_VISTA));
+    expect(first, "a legenda que o cliente digitou some junto").toContain("quero esse");
+    expect(first, "a imagem nativa foi ao modelo do agente que desligou a visão").not.toContain(IMAGE_NATIVE);
   });
 
-  it("controle: o mesmo turno com a opção ligada lê a descrição", async () => {
-    const a = await agenteNaSessao(true);
-    const foto = await fotoDescrita(a.session, a.conv, null);
-    const { fake, prompts } = modelo("Que tênis bonito! Tem no 42 sim.");
-    await turno(a.session, a.conv, foto, fake);
+  it("control: the same turn with the option enabled reads the description", async () => {
+    const a = await agentInSession(true);
+    const photo = await photoDescribed(a.session, a.conv, null);
+    const { fake, prompts } = template("Que tênis bonito! Tem no 42 sim.");
+    await shift(a.session, a.conv, photo, fake);
 
     expect(prompts[0]).toContain("Tênis vermelho");
-    expect(prompts[0]).not.toContain(noPrompt(m.MARCADOR_IMAGEM_NAO_VISTA));
-    expect(prompts[0], "controle: com a visão ligada, a imagem nativa vai").toContain(IMAGEM_NATIVA);
+    expect(prompts[0]).not.toContain(inPrompt(m.MARCADOR_IMAGEM_NAO_VISTA));
+    expect(prompts[0], "controle: com a visão ligada, a imagem nativa vai").toContain(IMAGE_NATIVE);
   });
 });

@@ -5,7 +5,7 @@ import {
   type AuthUser,
 } from "@/lib/auth/types";
 
-/** Resposta ÚNICA para "este usuário pode escrever nesta empresa?". */
+
 export function podeAdministrarEmpresa(
   authUser: Pick<AuthUser, "is_platform_admin" | "platform_admin_scope" | "support">,
   activeOrg: ActiveOrg,

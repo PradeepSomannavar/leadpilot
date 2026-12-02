@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
   contato: null as { id: string; phone_number: string | null; is_anonymized?: boolean } | null,
   lote: { data: [] as unknown, error: null as { message: string } | null },
@@ -10,8 +10,8 @@ const estado = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefone: async () => estado.contato,
-  encontrarContatoPorTelefoneComAnonimizacao: async () => estado.contato,
+  encontrarContatoPorTelefone: async () => state.contato,
+  encontrarContatoPorTelefoneComAnonimizacao: async () => state.contato,
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
   ehNumeroInternoDeAviso: async () => false,
@@ -31,12 +31,12 @@ import {
 import type { AppContactSyncEvent } from "@/lib/channels/meta/webhook";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 
-/** Número de teste, e o MESMO em todas as asserções via `canonicalPhoneBR`. */
-const TELEFONE = "5519999999999";
-const OUTRO = "5519988887777";
-const SEM_NONO = phoneLookupVariants(OUTRO).sort((a, b) => a.length - b.length)[0]!;
 
-function evento(phone: string, name = "Ana Souza"): AppContactSyncEvent {
+const PHONE = "5519999999999";
+const OTHER = "5519988887777";
+const WITHOUT_NONO = phoneLookupVariants(OTHER).sort((a, b) => a.length - b.length)[0]!;
+
+function event(phone: string, name = "Ana Souza"): AppContactSyncEvent {
   return {
     kind: "app_contact_sync",
     wabaId: "waba-1",
@@ -47,7 +47,7 @@ function evento(phone: string, name = "Ana Souza"): AppContactSyncEvent {
   };
 }
 
-function adminFalso(orgDaSessao = "org-1"): SupabaseClient {
+function adminFalse(orgOfSession = "org-1"): SupabaseClient {
   const from = (table: string) => {
     if (table === "channel_sessions") {
       const chain: Record<string, unknown> = {
@@ -55,7 +55,7 @@ function adminFalso(orgDaSessao = "org-1"): SupabaseClient {
         eq: () => chain,
         is: () => chain,
         maybeSingle: async () => ({
-          data: { id: "session-1", organization_id: orgDaSessao },
+          data: { id: "session-1", organization_id: orgOfSession },
           error: null,
         }),
       };
@@ -64,11 +64,11 @@ function adminFalso(orgDaSessao = "org-1"): SupabaseClient {
     if (table === "contacts") {
       return {
         update: (payload: Record<string, unknown>) => {
-          const registro = { payload, filtros: [] as Array<[string, unknown]> };
-          estado.gravacoes.push(registro);
+          const record = { payload, filtros: [] as Array<[string, unknown]> };
+          state.gravacoes.push(record);
           const chain: Record<string, unknown> = {
-            eq: (coluna: string, valor: unknown) => {
-              registro.filtros.push([coluna, valor]);
+            eq: (column: string, value: unknown) => {
+              record.filtros.push([column, value]);
               return chain;
             },
             then: (ok: (v: unknown) => unknown) => ok({ data: null, error: null }),
@@ -80,182 +80,182 @@ function adminFalso(orgDaSessao = "org-1"): SupabaseClient {
     throw new Error(`tabela inesperada: ${table}`);
   };
   const rpc = async (name: string, args: Record<string, unknown>) => {
-    estado.rpcs.push({ name, args });
-    if (name === "fn_titulares_apagados_a_pedido") return estado.lote;
-    if (name === "fn_titular_apagado_a_pedido") return estado.individual;
+    state.rpcs.push({ name, args });
+    if (name === "fn_titulares_apagados_a_pedido") return state.lote;
+    if (name === "fn_titular_apagado_a_pedido") return state.individual;
     if (name === "fn_upsert_wa_contact") return { data: "contact-1", error: null };
     return { data: null, error: null };
   };
   return { from, rpc } as unknown as SupabaseClient;
 }
 
-const DONO = { organizationId: "org-1" } as never;
-const chamadas = (nome: string) => estado.rpcs.filter((r) => r.name === nome);
-const criouContato = () => chamadas("fn_upsert_wa_contact").length;
+const OWNER = { organizationId: "org-1" } as never;
+const calls = (nameLocal: string) => state.rpcs.filter((r) => r.name === nameLocal);
+const createdContact = () => calls("fn_upsert_wa_contact").length;
 
 beforeEach(() => {
-  estado.rpcs = [];
-  estado.contato = null;
-  estado.lote = { data: [], error: null };
-  estado.individual = { data: false, error: null };
-  estado.gravacoes = [];
+  state.rpcs = [];
+  state.contato = null;
+  state.lote = { data: [], error: null };
+  state.individual = { data: false, error: null };
+  state.gravacoes = [];
 });
 
 describe("perguntarTitularesApagadosNoLote", () => {
-  it("canonicaliza, tira repetido e faz UMA consulta com o lote inteiro", async () => {
-    estado.lote = { data: [canonicalPhoneBR(TELEFONE)], error: null };
+  it("canonicalizes, takes duplicates and makes ONE query with the entire batch", async () => {
+    state.lote = { data: [canonicalPhoneBR(PHONE)], error: null };
 
-    const r = await perguntarTitularesApagadosNoLote(adminFalso(), "org-1", [
-      TELEFONE,
-      TELEFONE,
-      OUTRO,
+    const r = await perguntarTitularesApagadosNoLote(adminFalse(), "org-1", [
+      PHONE,
+      PHONE,
+      OTHER,
       "",
     ]);
 
-    expect(chamadas("fn_titulares_apagados_a_pedido")).toHaveLength(1);
-    expect(estado.rpcs[0]?.args).toMatchObject({
+    expect(calls("fn_titulares_apagados_a_pedido")).toHaveLength(1);
+    expect(state.rpcs[0]?.args).toMatchObject({
       p_org: "org-1",
-      p_telefones: [canonicalPhoneBR(TELEFONE), canonicalPhoneBR(OUTRO)],
+      p_telefones: [canonicalPhoneBR(PHONE), canonicalPhoneBR(OTHER)],
     });
-    expect([...r.apagados]).toEqual([canonicalPhoneBR(TELEFONE)]);
+    expect([...r.apagados]).toEqual([canonicalPhoneBR(PHONE)]);
     expect(r.erro).toBeUndefined();
   });
 
-  it("lote sem telefone não consulta nada", async () => {
-    const r = await perguntarTitularesApagadosNoLote(adminFalso(), "org-1", []);
+  it("lot without phone doesn't consult anything", async () => {
+    const r = await perguntarTitularesApagadosNoLote(adminFalse(), "org-1", []);
 
-    expect(estado.rpcs).toEqual([]);
+    expect(state.rpcs).toEqual([]);
     expect([...r.apagados]).toEqual([]);
   });
 
-  it("erro e resposta fora do contrato NÃO viram 'ninguém apagado' em silêncio", async () => {
-    estado.lote = { data: null, error: { message: "boom" } };
-    const comErro = await perguntarTitularesApagadosNoLote(adminFalso(), "org-1", [TELEFONE]);
-    expect(comErro.erro).toBe("boom");
+  it("error and response outside the contract did NOT see 'no one deleted' in silence", async () => {
+    state.lote = { data: null, error: { message: "boom" } };
+    const withError = await perguntarTitularesApagadosNoLote(adminFalse(), "org-1", [PHONE]);
+    expect(withError.erro).toBe("boom");
 
-    estado.lote = { data: null, error: null };
-    const semLista = await perguntarTitularesApagadosNoLote(adminFalso(), "org-1", [TELEFONE]);
-    expect(semLista.erro).toBe("response without a list");
+    state.lote = { data: null, error: null };
+    const withoutList = await perguntarTitularesApagadosNoLote(adminFalse(), "org-1", [PHONE]);
+    expect(withoutList.erro).toBe("response without a list");
   });
 
-  it("telefonesDoLote resolve variantes para a forma canônica do CRM", () => {
-    expect(telefonesDoLote([OUTRO, SEM_NONO])).toEqual([canonicalPhoneBR(OUTRO)]);
+  it("phonesDoLote resolves variants for the canonical form of CRM", () => {
+    expect(telefonesDoLote([OTHER, WITHOUT_NONO])).toEqual([canonicalPhoneBR(OTHER)]);
   });
 });
 
-describe("a sincronização de contatos com o lote já respondido", () => {
-  it("número do titular apagado: ignora, não cria e NÃO pergunta de novo por contato", async () => {
-    const apagados = new Set([canonicalPhoneBR(TELEFONE)]);
+describe("synchronizing contacts with the batch already responded to", () => {
+  it("holder's number deleted: ignore, do not create and DO NOT ask again for contact", async () => {
+    const deleted = new Set([canonicalPhoneBR(PHONE)]);
 
-    const r = await ingestMetaAppContactSync(adminFalso(), evento(TELEFONE), DONO, apagados);
+    const r = await ingestMetaAppContactSync(adminFalse(), event(PHONE), OWNER, deleted);
 
-    // A recriação é o defeito: esta asserção vem antes do desfecho.
-    expect(criouContato()).toBe(0);
-    expect(estado.gravacoes).toEqual([]);
+
+    expect(createdContact()).toBe(0);
+    expect(state.gravacoes).toEqual([]);
     expect(r).toEqual({ status: "ignored", reason: MOTIVO_TITULAR_APAGADO });
-    // Sem N+1: nenhuma pergunta individual, nem para este contato.
-    expect(chamadas("fn_titular_apagado_a_pedido")).toEqual([]);
+
+    expect(calls("fn_titular_apagado_a_pedido")).toEqual([]);
   });
 
-  it("contato normal sincroniza igual, e 5 contatos custam UMA consulta no total", async () => {
-    const telefones = [TELEFONE, OUTRO, "5519977776666", "5519966665555", "5519955554444"];
-    const admin = adminFalso();
+  it("normal contact syncs the same, and 5 contacts cost ONE consultation in total", async () => {
+    const phones = [PHONE, OTHER, "5519977776666", "5519966665555", "5519955554444"];
+    const admin = adminFalse();
 
-    const lote = await perguntarTitularesApagadosNoLote(admin, "org-1", telefones);
-    const desfechos = [];
-    for (const phone of telefones) {
-      desfechos.push(await ingestMetaAppContactSync(admin, evento(phone, "Ana Souza"), DONO, lote.apagados));
+    const batch = await perguntarTitularesApagadosNoLote(admin, "org-1", phones);
+    const outcomes = [];
+    for (const phone of phones) {
+      outcomes.push(await ingestMetaAppContactSync(admin, event(phone, "Ana Souza"), OWNER, batch.apagados));
     }
 
-    expect(chamadas("fn_titulares_apagados_a_pedido")).toHaveLength(1);
-    expect(chamadas("fn_titular_apagado_a_pedido")).toEqual([]);
-    expect(criouContato()).toBe(5);
-    expect(desfechos.every((d) => d.status === "synced")).toBe(true);
-    // Mesmo upsert de hoje, e o nome da agenda no campo que só a equipe vê.
-    expect(estado.gravacoes.map((g) => g.payload)).toEqual(
-      telefones.map(() => ({ address_book_name: "Ana Souza" })),
+    expect(calls("fn_titulares_apagados_a_pedido")).toHaveLength(1);
+    expect(calls("fn_titular_apagado_a_pedido")).toEqual([]);
+    expect(createdContact()).toBe(5);
+    expect(outcomes.every((d) => d.status === "synced")).toBe(true);
+
+    expect(state.gravacoes.map((g) => g.payload)).toEqual(
+      phones.map(() => ({ address_book_name: "Ana Souza" })),
     );
-    expect(estado.gravacoes[0]?.filtros).toContainEqual(["is_anonymized", false]);
+    expect(state.gravacoes[0]?.filtros).toContainEqual(["is_anonymized", false]);
   });
 
-  it("ficha JÁ anonimizada que ainda é achada pelo número: ignora, sem nome e sem telefone", async () => {
-    estado.contato = { id: "contact-antigo", phone_number: null, is_anonymized: true };
+  it("ALREADY anonymized form that is still found by number: ignore, no name and no phone number", async () => {
+    state.contato = { id: "contact-antigo", phone_number: null, is_anonymized: true };
 
-    const r = await ingestMetaAppContactSync(adminFalso(), evento(TELEFONE), DONO, new Set());
+    const r = await ingestMetaAppContactSync(adminFalse(), event(PHONE), OWNER, new Set());
 
-    expect(criouContato()).toBe(0);
-    expect(estado.gravacoes).toEqual([]);
+    expect(createdContact()).toBe(0);
+    expect(state.gravacoes).toEqual([]);
     expect(r).toEqual({ status: "ignored", reason: MOTIVO_CONTATO_ANONIMIZADO });
   });
 
-  it("ficha normal existente continua recebendo o nome da agenda", async () => {
-    estado.contato = { id: "contact-1", phone_number: canonicalPhoneBR(OUTRO), is_anonymized: false };
+  it("existing normal record continues to receive the name of the agenda", async () => {
+    state.contato = { id: "contact-1", phone_number: canonicalPhoneBR(OTHER), is_anonymized: false };
 
-    const r = await ingestMetaAppContactSync(adminFalso(), evento(OUTRO), DONO, new Set());
+    const r = await ingestMetaAppContactSync(adminFalse(), event(OTHER), OWNER, new Set());
 
     expect(r).toEqual({ status: "synced", contactId: "contact-1" });
-    // O upsert usa o telefone da FICHA, não a grafia do payload.
-    expect(chamadas("fn_upsert_wa_contact")[0]?.args).toMatchObject({
-      p_phone: canonicalPhoneBR(OUTRO),
+
+    expect(calls("fn_upsert_wa_contact")[0]?.args).toMatchObject({
+      p_phone: canonicalPhoneBR(OTHER),
     });
-    expect(estado.gravacoes[0]?.payload).toEqual({ address_book_name: "Ana Souza" });
+    expect(state.gravacoes[0]?.payload).toEqual({ address_book_name: "Ana Souza" });
   });
 
-  it("outra organização: a pergunta vai com a organização DA SESSÃO, e o número de lá não é pulado", async () => {
-    estado.lote = { data: [], error: null };
-    const admin = adminFalso("org-2");
+  it("another organization: the question goes with the SESSION organization, and the number there is not skipped", async () => {
+    state.lote = { data: [], error: null };
+    const admin = adminFalse("org-2");
 
-    const lote = await perguntarTitularesApagadosNoLote(admin, "org-2", [TELEFONE]);
-    const r = await ingestMetaAppContactSync(admin, evento(TELEFONE), { organizationId: "org-2" } as never, lote.apagados);
+    const batch = await perguntarTitularesApagadosNoLote(admin, "org-2", [PHONE]);
+    const r = await ingestMetaAppContactSync(admin, event(PHONE), { organizationId: "org-2" } as never, batch.apagados);
 
-    expect(chamadas("fn_titulares_apagados_a_pedido")[0]?.args).toMatchObject({ p_org: "org-2" });
+    expect(calls("fn_titulares_apagados_a_pedido")[0]?.args).toMatchObject({ p_org: "org-2" });
     expect(r.status).toBe("synced");
-    expect(chamadas("fn_upsert_wa_contact")[0]?.args).toMatchObject({ p_org: "org-2" });
+    expect(calls("fn_upsert_wa_contact")[0]?.args).toMatchObject({ p_org: "org-2" });
   });
 
-  it("lote com erro: cai na pergunta individual, falha fechada, e NÃO para a fila", async () => {
-    const lote = await perguntarTitularesApagadosNoLote(
+  it("batch with error: falls into the individual question, failed closed, and NOT to the queue", async () => {
+    const batch = await perguntarTitularesApagadosNoLote(
       { rpc: async () => ({ data: null, error: { message: "sem função" } }) } as unknown as SupabaseClient,
       "org-1",
-      [TELEFONE, OUTRO],
+      [PHONE, OTHER],
     );
-    expect(lote.erro).toBe("sem função");
+    expect(batch.erro).toBe("sem função");
 
-    // O MESMO que os chamadores fazem: lote sem resposta (erro) ⇒ `undefined`,
-    // e a ingestão pergunta sozinha, uma vez, por contato.
-    const semLote = lote.erro ? undefined : lote.apagados;
-    estado.individual = { data: null, error: { message: "boom" } };
-    const primeiro = await ingestMetaAppContactSync(adminFalso(), evento(TELEFONE), DONO, semLote);
-    estado.individual = { data: false, error: null };
-    const segundo = await ingestMetaAppContactSync(adminFalso(), evento(OUTRO), DONO, semLote);
 
-    expect(primeiro.status).toBe("failed");
-    expect(segundo.status).toBe("synced");
-    expect(criouContato()).toBe(1);
+
+    const withoutBatch = batch.erro ? undefined : batch.apagados;
+    state.individual = { data: null, error: { message: "boom" } };
+    const first = await ingestMetaAppContactSync(adminFalse(), event(PHONE), OWNER, withoutBatch);
+    state.individual = { data: false, error: null };
+    const second = await ingestMetaAppContactSync(adminFalse(), event(OTHER), OWNER, withoutBatch);
+
+    expect(first.status).toBe("failed");
+    expect(second.status).toBe("synced");
+    expect(createdContact()).toBe(1);
   });
 });
 
-describe("idempotência", () => {
-  it("o mesmo lote rodado duas vezes dá o mesmo resultado", async () => {
-    estado.lote = { data: [canonicalPhoneBR(TELEFONE)], error: null };
-    const admin = adminFalso();
-    const lote = await perguntarTitularesApagadosNoLote(admin, "org-1", [TELEFONE, OUTRO]);
+describe("idempotence", () => {
+  it("the same batch run twice gives the same result", async () => {
+    state.lote = { data: [canonicalPhoneBR(PHONE)], error: null };
+    const admin = adminFalse();
+    const batch = await perguntarTitularesApagadosNoLote(admin, "org-1", [PHONE, OTHER]);
 
-    const primeira = [];
-    for (const phone of [TELEFONE, OUTRO]) {
-      primeira.push(await ingestMetaAppContactSync(admin, evento(phone), DONO, lote.apagados));
+    const firstLocal = [];
+    for (const phone of [PHONE, OTHER]) {
+      firstLocal.push(await ingestMetaAppContactSync(admin, event(phone), OWNER, batch.apagados));
     }
-    const depoisDaPrimeira = criouContato();
-    estado.rpcs = [];
+    const afterOfFirst = createdContact();
+    state.rpcs = [];
 
-    const segunda = [];
-    for (const phone of [TELEFONE, OUTRO]) {
-      segunda.push(await ingestMetaAppContactSync(admin, evento(phone), DONO, lote.apagados));
+    const secondLocal = [];
+    for (const phone of [PHONE, OTHER]) {
+      secondLocal.push(await ingestMetaAppContactSync(admin, event(phone), OWNER, batch.apagados));
     }
 
-    expect(segunda).toEqual(primeira);
-    expect(segunda[0]).toEqual({ status: "ignored", reason: MOTIVO_TITULAR_APAGADO });
-    expect(depoisDaPrimeira).toBe(1);
-    expect(criouContato()).toBe(1);
+    expect(secondLocal).toEqual(firstLocal);
+    expect(secondLocal[0]).toEqual({ status: "ignored", reason: MOTIVO_TITULAR_APAGADO });
+    expect(afterOfFirst).toBe(1);
+    expect(createdContact()).toBe(1);
   });
 });

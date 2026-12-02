@@ -1,16 +1,10 @@
-/**
- * Estado durável do gate de spinning (F2-12) — Postgres do harness, sobrevive a
- * restart.
- */
+
 import type { Logger } from '../obs/logger';
 import type { Queryable } from '../queue/queue';
 import { SPINNING_DEFAULTS, type SpinningKnobs } from './defaults';
 import { hashNormalized, normalizeCopy, type RecentCopy } from './engine';
 
-/**
- * Valida o shape do jsonb de knobs (defesa em profundidade com o CHECK da 0011:
- * cobre linha legada / escritor externo).
- */
+
 function parseSpinningKnobs(value: unknown): SpinningKnobs | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const o = value as Record<string, unknown>;
@@ -29,7 +23,7 @@ function parseSpinningKnobs(value: unknown): SpinningKnobs | null {
   };
 }
 
-/** Knobs efetivos do número: `channel_knobs.spinning_knobs` sobre os defaults. */
+
 export async function loadSpinningKnobs(
   db: Queryable,
   tenantId: string,
@@ -56,10 +50,7 @@ export async function loadSpinningKnobs(
   return parsed;
 }
 
-/**
- * Últimas `windowSize` copies do número (mais recentes primeiro) — a janela que o
- * engine compara.
- */
+
 export async function loadRecentCopies(
   db: Queryable,
   tenantId: string,
@@ -76,10 +67,7 @@ export async function loadRecentCopies(
   return rows.map((r) => ({ normalizedText: r.normalized_text, normalizedHash: r.normalized_hash }));
 }
 
-/**
- * Registra uma copy efetivamente enviada — SEAM da cadeia de envio (F2-13), após o
- * accept do CRM.
- */
+
 export async function recordCopy(
   db: Queryable,
   tenantId: string,

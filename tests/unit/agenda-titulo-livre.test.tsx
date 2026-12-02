@@ -4,8 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { AgendaClient } from "@/app/app/agenda/_client";
 
-// A tela pergunta a largura da janela num efeito (no celular a visão padrão é a
-// do dia) e o ambiente de teste não traz `matchMedia`.
+
+
 beforeAll(() => {
   Object.defineProperty(window, "matchMedia", {
     writable: true,
@@ -47,21 +47,21 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   }),
 }));
 
-const traduzir = Object.assign((texto: string) => texto, { t: (texto: string) => texto });
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => traduzir }));
+const translate = Object.assign((text: string) => text, { t: (text: string) => text });
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   const { ptBR } = await import("date-fns/locale");
   return { useLocaleDeData: () => ptBR, useTagDeIdioma: () => "pt-BR" };
 });
 
-const corposDoPost = vi.hoisted(() => [] as Array<Record<string, unknown>>);
-const corposDoPatch = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+const corposOfPost = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+const corposOfPatch = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 
 vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
   useMarcarAgendamento: () => ({
-    mutateAsync: async (novo: Record<string, unknown>) => {
-      corposDoPost.push(novo);
+    mutateAsync: async (newValue: Record<string, unknown>) => {
+      corposOfPost.push(newValue);
       return { data: { id: "novo-1" } };
     },
     isPending: false,
@@ -70,9 +70,9 @@ vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
 
 vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
   useRemarcarAgendamento: () => ({
-    mutateAsync: async (entrada: Record<string, unknown>) => {
-      corposDoPatch.push(entrada);
-      return { data: { id: String(entrada.id) } };
+    mutateAsync: async (entry: Record<string, unknown>) => {
+      corposOfPatch.push(entry);
+      return { data: { id: String(entry.id) } };
     },
     isPending: false,
   }),
@@ -80,7 +80,7 @@ vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
   useRegistrarDesfecho: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-/** Quarta 16/09 tem dois horários publicados; o resto do mês não. */
+
 vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
   useHorariosLivres: () => ({
     data: {
@@ -111,7 +111,7 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
   }),
 }));
 
-const TIPO = {
+const TYPE = {
   id: "tipo-1",
   nome: "Consultation",
   duracaoMin: 30,
@@ -120,12 +120,12 @@ const TIPO = {
   localDetalhes: null,
 };
 
-function montar(agendamentos: Array<Record<string, unknown>> = []) {
-  const cliente = new QueryClient({
+function build(appointments: Array<Record<string, unknown>> = []) {
+  const customer = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={customer}>
       <AgendaClient
         fusoDaAgenda="America/Sao_Paulo"
         fusoDeApresentacao="America/Sao_Paulo"
@@ -133,16 +133,16 @@ function montar(agendamentos: Array<Record<string, unknown>> = []) {
         usuarioId="u-atendente"
         googleConfigurado={false}
         faltaNoGoogle={[]}
-        tiposIniciais={[TIPO]}
-        agendamentosIniciais={agendamentos as never}
+        tiposIniciais={[TYPE]}
+        agendamentosIniciais={appointments as never}
         podeMarcar
       />
     </QueryClientProvider>,
   );
 }
 
-/** Marca no único horário publicado: dia 16, 10:00 (parede de São Paulo). */
-function escolherHorarioEConfirmar() {
+
+function chooseScheduleEConfirm() {
   fireEvent.click(screen.getByTestId("novo-agendamento"));
   fireEvent.click(screen.getByTestId("dia-2026-09-16"));
   fireEvent.click(screen.getByTestId("horario-10:00"));
@@ -150,9 +150,9 @@ function escolherHorarioEConfirmar() {
 }
 
 beforeEach(() => {
-  corposDoPost.length = 0;
-  corposDoPatch.length = 0;
-  // Só `Date`: congelar timers do React faria o painel nunca sair do lugar.
+  corposOfPost.length = 0;
+  corposOfPatch.length = 0;
+
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-09-16T12:00:00.000Z"));
 });
@@ -162,11 +162,11 @@ afterEach(() => {
   cleanup();
 });
 
-describe("o título livre é o nome do compromisso na agenda", () => {
-  it("texto digitado vai no corpo do POST, como o `title` da linha", async () => {
-    montar();
+describe("the free title is the name of the appointment in the calendar", () => {
+  it("typed text goes in the body of the POST, like the `title` of the line", async () => {
+    build();
     fireEvent.click(screen.getByTestId("novo-agendamento"));
-    // O campo existe já na abertura do painel — antes de escolher horário.
+
     fireEvent.change(screen.getByTestId("titulo-do-compromisso"), {
       target: { value: "OS 1234" },
     });
@@ -174,17 +174,17 @@ describe("o título livre é o nome do compromisso na agenda", () => {
     fireEvent.click(screen.getByTestId("horario-10:00"));
     fireEvent.click(screen.getByTestId("confirmar-marcacao"));
 
-    await waitFor(() => expect(corposDoPost).toHaveLength(1));
-    expect(corposDoPost[0]).toMatchObject({ title: "OS 1234" });
-    // O resto do corpo continua íntegro: o título não substitui nada.
-    expect(corposDoPost[0]).toMatchObject({
+    await waitFor(() => expect(corposOfPost).toHaveLength(1));
+    expect(corposOfPost[0]).toMatchObject({ title: "OS 1234" });
+
+    expect(corposOfPost[0]).toMatchObject({
       event_type_id: "tipo-1",
       starts_at: "2026-09-16T13:00:00.000Z",
     });
   });
 
-  it("espaços em volta são aparados — o que a grade mostra é o que foi digitado", async () => {
-    montar();
+  it("surrounding spaces are trimmed — what the grid shows is what was typed", async () => {
+    build();
     fireEvent.click(screen.getByTestId("novo-agendamento"));
     fireEvent.change(screen.getByTestId("titulo-do-compromisso"), {
       target: { value: "  Atendimento fulano  " },
@@ -193,34 +193,34 @@ describe("o título livre é o nome do compromisso na agenda", () => {
     fireEvent.click(screen.getByTestId("horario-10:00"));
     fireEvent.click(screen.getByTestId("confirmar-marcacao"));
 
-    await waitFor(() => expect(corposDoPost).toHaveLength(1));
-    expect(corposDoPost[0]).toMatchObject({ title: "Atendimento fulano" });
+    await waitFor(() => expect(corposOfPost).toHaveLength(1));
+    expect(corposOfPost[0]).toMatchObject({ title: "Atendimento fulano" });
   });
 
-  it("campo em branco não manda `title`: o nome do tipo continua sendo o título", async () => {
-    montar();
-    escolherHorarioEConfirmar();
+  it("blank field does not send `title`: the type name remains the title", async () => {
+    build();
+    chooseScheduleEConfirm();
 
-    await waitFor(() => expect(corposDoPost).toHaveLength(1));
-    expect(corposDoPost[0]?.title).toBeUndefined();
+    await waitFor(() => expect(corposOfPost).toHaveLength(1));
+    expect(corposOfPost[0]?.title).toBeUndefined();
   });
 
-  it("só espaços também não manda `title` — branco é branco", async () => {
-    montar();
+  it("only spaces also don't send `title` — white is white", async () => {
+    build();
     fireEvent.click(screen.getByTestId("novo-agendamento"));
     fireEvent.change(screen.getByTestId("titulo-do-compromisso"), { target: { value: "   " } });
     fireEvent.click(screen.getByTestId("dia-2026-09-16"));
     fireEvent.click(screen.getByTestId("horario-10:00"));
     fireEvent.click(screen.getByTestId("confirmar-marcacao"));
 
-    await waitFor(() => expect(corposDoPost).toHaveLength(1));
-    expect(corposDoPost[0]?.title).toBeUndefined();
+    await waitFor(() => expect(corposOfPost).toHaveLength(1));
+    expect(corposOfPost[0]?.title).toBeUndefined();
   });
 });
 
-describe("a agenda mostra o título que veio do banco", () => {
-  it("o texto gravado em `title` aparece na tela, e não o nome do tipo", () => {
-    montar([
+describe("the agenda shows the title that came from the bank", () => {
+  it("the text recorded in `title` appears on the screen, not the type name", () => {
+    build([
       {
         id: "a1",
         revision: 1,
@@ -237,9 +237,9 @@ describe("a agenda mostra o título que veio do banco", () => {
   });
 });
 
-describe("o campo é da CRIAÇÃO — remarcar não o oferece", () => {
-  it("remarcar abre o painel sem campo de título: o PATCH não tem onde gravá-lo", () => {
-    montar([
+describe("the field belongs to CREATION — remarking does not offer it", () => {
+  it("redialing opens panel with no title field: PATCH has nowhere to write it", () => {
+    build([
       {
         id: "a1",
         revision: 1,

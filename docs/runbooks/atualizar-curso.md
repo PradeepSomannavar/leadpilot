@@ -1,30 +1,30 @@
-# Atualizar o curso com IA
+# Update the course with AI
 
-`/deskcomm-curso` conduz a manutenção na sessão do Claude ou do Codex: lê mudanças, revisa
-material, corrige seletores, captura o app real e prepara a publicação. O programa
-`curso/planejar-atualizacao.ts` faz a triagem determinística; ele não chama modelos, não abre o
-app e não publica. Não existe um daemon ou uma cobrança de IA adicional implícita.
+`/deskcomm-curso` conducts maintenance in the Claude or Codex session: reads changes, reviews
+material, fix selectors, capture the real app and prepare for publication. The program
+`curso/planejar-atualizacao.ts` does deterministic screening; it doesn't call models, it doesn't open the
+app and does not publish. There is no daemon or additional AI charge implied.
 
-**CONFIRMADO:** lições em `curso/licoes/*.json`, roteiros em `curso/demonstracoes/*.json`,
-capturadores em `curso/capturar.ts` e `curso/capturar-jornadas.ts`, montagem em `curso/montar.ts`.
-O site público pertence a **melgarafael/deskcomm-site**, em outro clone/PR. A fonte canônica da
-skill fica em `.agents/skills/deskcomm-curso/`; `pnpm skills:sync` gera o espelho Claude.
-`scripts/instalar-guias.sh` instala os guias `deskcomm-*` para Claude e Codex.
+**CONFIRMED:** lessons in `curso/licoes/*.json`, itineraries in `curso/demonstracoes/*.json`,
+capturers at `curso/capturar.ts` and `curso/capturar-jornadas.ts`, assembly at `curso/montar.ts`.
+The public site belongs to **melgarafael/deskcomm-site**, in another clone/PR. The canonical source of
+skill lives in `.agents/skills/deskcomm-curso/`; `pnpm skills:sync` generates the Claude mirror.
+`scripts/instalar-guias.sh` installs the `deskcomm-*` guides for Claude and Codex.
 
-Chame **`/deskcomm-curso` no Claude Code** ou **`$deskcomm-curso` no Codex**, seguido do pedido
-de atualização. Para disponibilizar o guia fora do clone, rode
-`bash scripts/instalar-guias.sh --fonte .` na raiz e abra uma sessão nova do CLI. Ao desenvolver
-o guia, esse `--fonte` evita que uma cópia global antiga prevaleça sobre a versão do projeto.
+Call **`/deskcomm-curso` on Claude Code** or **`$deskcomm-curso` on Codex**, followed by the request
+update. To make the guide available outside of the clone, run
+`bash scripts/instalar-guias.sh --fonte .` in the root and open a new CLI session. When developing
+the guide, this `--fonte` prevents an old global copy from taking precedence over the project version.
 
 ## 1. Escolher a fonte e planejar
 
-Confira `git status`, o worktree e os remotos antes de mudar qualquer coisa. Atualize a branch
-conforme a doutrina de `CLAUDE.md`, preservando alterações de outras sessões. Meça o commit da
-fonte que o app realmente executará; não presuma que o servidor já aberto usa o checkout atual.
-Uma árvore modificada exige registrar primeiro a fonte a ensinar: o plano compara **commits**,
-não inclui alterações locais.
+Check `git status`, the worktree and remotes before changing anything. Update the branch
+according to the doctrine of `CLAUDE.md`, preserving changes from other sessions. Measure the commit of
+source that the app will actually execute; do not assume that the already open server uses the current checkout.
+A modified tree requires first registering the source to teach: the plan compares **commits**,
+does not include local changes.
 
-O recibo público versionado tem este contrato (os valores abaixo são exemplos, não publicação):
+The versioned public receipt has this contract (the values below are examples, not publication):
 
 ```json
 {
@@ -36,71 +36,71 @@ O recibo público versionado tem este contrato (os valores abaixo são exemplos,
 }
 ```
 
-`curso/publicacao.json` só avança depois de conferir o deploy do site. Compare esse recibo com a
-publicação efetiva antes de confiar nele; o planejador valida seu formato e histórico Git, não
-consulta a hospedagem. A data de uma foto e uma tag de release não comprovam o último conteúdo
-publicado. `package.json` tampouco é a versão do produto.
+`curso/publicacao.json` only progresses after checking the site's deployment. Compare this receipt with the
+effective publication before relying on it; the planner validates its Git format and history, not
+check accommodation. A photo's date and release tag do not prove the latest content
+published. `package.json` is not the product version either.
 
 ```bash
 pnpm exec tsx curso/planejar-atualizacao.ts --help
 pnpm exec tsx curso/planejar-atualizacao.ts --head HEAD --saida curso/saida/plano-atualizacao.json
 ```
 
-Opções: `--head <ref>` escolhe a fonte; `--idioma pt-BR` / `--idioma es` podem se repetir;
-`--base <ref>` fornece uma base manual. Sem idiomas, entram ambos. O JSON é o mesmo no arquivo
-e na saída padrão. Não contém conteúdo dos arquivos, conexão, conta ou senha.
+Options: `--head <ref>` chooses the font; `--idioma pt-BR` / `--idioma es` can be repeated;
+`--base <ref>` provides a manual basis. Without languages, both come in. The JSON is the same in the file
+and to standard output. Does not contain file content, connection, account or password.
 
-- `origem_base=publicacao_versionada`: o recibo está versionado em `head`, aponta para SHA
-  existente e ancestral e inclui `site_commit` com SHA completo. Sem esse vínculo com o site,
-  o recibo é incompleto e exige rodada completa, com motivo no plano. `base` e `head` são os
+- `origem_base=publicacao_versionada`: the receipt is versioned `head`, points to SHA
+existing and ancestral and includes `site_commit` with full SHA. Without this link to the website,
+the receipt is incomplete and requires a complete round, with a reason in the plan. `base` and `head` are the
   SHAs completos efetivamente comparados.
-- `origem_base=informada`: `--base` foi resolvido, mas não comprova publicação; exige revisão IA,
-  mesmo com diff vazio. Base ou head explícitos inválidos e base não ancestral falham com exit 1.
-- `modo=completa`: não há recibo/base anterior válida, o histórico necessário não está no clone
-  ou falta publicação de algum idioma pedido. Todos os módulos/jornadas são candidatos. Sem
-  base, `arquivos_alterados=[]` significa **sem intervalo**, não “nada mudou”. Um clone raso pode
-  buscar o histórico necessário e executar o plano novamente; não invente a base.
-- `modo=candidatos`: há aulas/jornadas para revisar; o recorte final é decidido pela IA depois
-  do diff e da observação da interface.
-- `modo=sem-recaptura`: não houve mudança visual diretamente mapeada entre os commits. Com base
-  publicada conferida e sem pendências, preserve os assets e metadados; não fotografe de novo
-  nem altere a data apenas para dizer que o curso foi atualizado.
+- `origem_base=informada`: `--base` was resolved, but does not prove publication; requires IA review,
+even with empty diff. Invalid explicit base or head and non-ancestor base fail with exit 1.
+- `modo=completa`: no valid previous receipt/base, required history is not in the clone
+or lack of publication of a requested language. All modules/journeys are candidates. Without
+base, `arquivos_alterados=[]` means **no gap**, not “nothing changed”. A shallow clone can
+fetch the necessary history and execute the plan again; don't invent the basis.
+- `modo=candidatos`: there are classes/days to review; the final cut is decided by the AI after
+from diff and interface observation.
+- `modo=sem-recaptura`: there was no visual change directly mapped between the commits. Based
+published checked and without pending issues, preserve assets and metadata; don't take photos again
+Don't even change the date just to say the course has been updated.
 
-**INFERIDO, explicitamente:** o mapa usa a rota de cada tela e das aulas, arquivos próprios de
-lição/semente e referências declaradas nas jornadas. Não segue imports nem garante cobertura
-exata. Componentes compartilhados, inclusive os guardados sob uma rota em `_components`,
-bibliotecas, APIs, banco e qualquer arquivo sem mapa
-selecionam revisão global e aparecem em `pendencias_nao_mapeadas`. Layouts de área alcançam os
-módulos da área; a inferência local da rota só vale para suas entradas do framework. Uma pasta
-de tela não prova que seus componentes só sejam consumidos ali. Testes, documentação e o recibo são classificados como sem efeito visual
-**direto**; leia o diff deles para identificar uma mudança de contrato ou orientação que exija
-revisão textual. Renomes consideram o caminho removido e o novo.
+**INFERRED, explicitly:** the map uses the route of each screen and classes, own files
+lesson/seed and references declared in the journeys. Does not track imports or guarantee coverage
+exact. Shared components, including those stored under a route at `_components`,
+libraries, APIs, bank and any file without a map
+select global review and appear in `pendencias_nao_mapeadas`. Area layouts achieve the
+area modules; local route inference is only valid for its framework inputs. A folder
+of screen does not prove that its components are only consumed there. Tests, documentation and the receipt are classified as having no visual effect
+**direct**; read their diff to identify a contract or guidance change that requires
+textual review. Renowned consider the removed path and the new one.
 
-Leia o diff desde a base, os arquivos ligados aos candidatos e a interface real. Inclua
-recurso novo, aula ausente ou jornada afetada mesmo que o catálogo antigo não os conheça.
-Documente as decisões de alcance e as reduções do recorte em evidência pública sem dados de
-cliente. Corrija as aulas e recalcule o plano depois de novo commit/merge que altere a fonte.
+Read the diff from the base, the files linked to the candidates and the actual interface. Include
+new resource, missing class or affected journey even if the old catalog doesn't know them.
+Document scope decisions and clipping reductions in public evidence without data
+customer. Correct the classes and recalculate the plan after a new commit/merge that changes the source.
 
-Os alvos traduzem os rótulos da interface. Um nome da semente pode coincidir com um desses
-rótulos: o plano chamado `Profissional`, por exemplo, continua com esse nome em ES. Marque
-esse alvo com `literal: true` para preservá-lo. O sinalizador também vale em `dentro`: um
-botão `Salvar` continua sendo traduzido para `Guardar`, mesmo dentro do cartão literal do
-plano. Não crie uma expressão regular artificial para escapar da tradução.
+Targets translate interface labels. A seed name may match one of these
+labels: the plane called `Profissional`, for example, continues with that name in ES. Mark
+this target with `literal: true` to preserve it. The flag is also valid in `dentro`: a
+button `Salvar` continues to be translated to `Guardar`, even within the literal card of the
+flat. Don't create an artificial regular expression to escape translation.
 
 ## 2. Preparar a bancada isolada
 
-Use um worktree próprio, fora de `/tmp`, com Node 22 e `pnpm install --frozen-lockfile`.
-`node_modules` deve ser real, não um symlink. Não copie `.env`/`.env.local` nem dados de um clone
-de produção. Reserve `project_id` e portas exclusivos do Supabase em `supabase/config.toml` da
-bancada; confirme que nenhum serviço ou worktree de outra sessão será usado ou interrompido.
-Trabalhe em shell sem exportações de credenciais de produção.
+Use your own worktree, outside `/tmp`, with Node 22 and `pnpm install --frozen-lockfile`.
+`node_modules` must be real, not a symlink. Do not copy `.env`/`.env.local` or data from a clone
+of production. Book `project_id` and exclusive Supabase doors at `supabase/config.toml` from
+bench; confirm that no services or worktrees from another session will be used or interrupted.
+Work in shell without production credential exports.
 
-Não abra, imprima ou copie valores de `.env*` ou de `curso/saida/contas.json`. Os scripts
-existentes podem gerar e carregar a configuração de teste sem expor valores no chat. Não rode
-`supabase status -o env/json` no terminal visível: esses formatos incluem chaves. Não aponte as
-sementes ao banco de um cliente, mesmo que os dados do curso tenham identificadores próprios.
+Do not open, print or copy values from `.env*` or `curso/saida/contas.json`. The scripts
+existing ones can generate and load the test configuration without exposing values in the chat. Don't rotate
+`supabase status -o env/json` in visible terminal: These formats include curly braces. Don't point out the
+seeds to a customer's bank, even if the course data has its own identifiers.
 
-Em uma bancada **nova**, os scripts canônicos preparam Supabase/baseline e o ambiente de teste:
+On a **new** bench, the canonical scripts prepare Supabase/baseline and the test environment:
 
 ```bash
 bash scripts/local-supabase.sh start
@@ -109,91 +109,91 @@ pnpm e2e:build
 pnpm exec tsx --env-file=.env.e2e scripts/bootstrap-owner.ts
 ```
 
-O bootstrap usa somente o dono fictício gerado pelo ambiente E2E. O baseline é o mesmo artefato
-que o self-hoster instala; não aplique a cadeia histórica de migrations para criar a bancada.
-Em macOS/Docker, confirme que o caminho de rede usado pelo script alcança **esse** stack antes
-de prosseguir; se o script falhar, corrija a bancada e repita, sem desviar para a nuvem.
+Bootstrap only uses the fictitious owner generated by the E2E environment. The baseline is the same artifact
+that the self-hoster installs; do not apply the historical chain of migrations to create the bench.
+On macOS/Docker, confirm that the network path used by the script reaches **this** stack before
+to proceed; If the script fails, fix the bench and repeat, without diverting to the cloud.
 
-Suba o app em outro terminal gerenciado da bancada, mantendo o processo disponível para captura:
+Upload the app to another managed terminal on the bench, keeping the process available for capture:
 
 ```bash
 node --env-file=.env.e2e node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3460
 ```
 
-Os capturadores usam Chromium. Prepare-o com `pnpm exec playwright install chromium`; se já
-existe Google Chrome nesta máquina, `CURSO_BROWSER_CHANNEL=chrome` usa esse navegador em um
-contexto descartável, sem abrir o perfil pessoal.
+Captors use Chromium. Prepare it with `pnpm exec playwright install chromium`; it is
+there is Google Chrome on this machine, `CURSO_BROWSER_CHANNEL=chrome` uses that browser on a
+disposable context, without opening the personal profile.
 
-Use `next start` com o build de teste, pois `NEXT_PUBLIC_*` entra no bundle no build.
-**Mantenha worker e scheduler parados** nesta bancada: mensagens fictícias podem acordar a IA e
-disparar efeitos externos. Não pare processos alheios. Quando um caso realmente precisar WAHA,
-Redis ou receptor HTTP, use as dependências locais do harness documentado em `CLAUDE.md` e na
-spec correspondente, com destinos fictícios. Não conecte um WhatsApp real só para completar foto.
+Use `next start` with the test build, as `NEXT_PUBLIC_*` goes into the bundle in the build.
+**Keep worker and scheduler stopped** on this workbench: dummy messages can wake up the AI and
+trigger external effects. Don't stop other people's processes. When a case really needs WAHA,
+Redis or HTTP receiver, use the local dependencies of the harness documented in `CLAUDE.md` and the
+corresponding spec, with fictitious targets. Don't connect a real WhatsApp just to complete the photo.
 
-## 3. Corrigir e capturar por idioma
+## 3. Fix and capture by language
 
-Revise o comportamento observado antes de editar os textos: títulos, instruções, busca, dicas,
-papéis, rótulos, ordem dos passos, seletores e o que é clicável. Siga a regra escrita do produto;
-se ela não existir, registre a lacuna em vez de inventar uma. Corrija também os roteiros e as
-traduções equivalentes no site. Um texto em ES não pode descrever um botão que só existe em PT.
+Review the behavior observed before editing the texts: titles, instructions, search, tips,
+roles, labels, order of steps, selectors and what is clickable. Follow the written product rule;
+if it doesn't exist, record the gap instead of inventing one. Also correct the itineraries and
+equivalent translations on the website. A text in ES cannot describe a button that only exists in PT.
 
 `CURSO_IDIOMA=pt-BR|es` define o idioma real de seed/login/browser. `CURSO_SAIDA` separa manifestos
-e fotos; contas de demonstração continuam privadas em `curso/saida/contas.json`. Nunca copie
-as caixas medidas de PT para ES: tamanho de palavra, quebra de linha e menu alteram a geometria.
-Confira o dicionário real do produto e os catálogos `curso/espanhol-demonstracao.json` e, quando
-presente, `curso/espanhol-alvos.json`; frase fictícia nova também precisa de tradução explícita.
+and photos; Demo accounts remain private at `curso/saida/contas.json`. Never copy
+boxes measured from PT to ES: word size, line break and menu change geometry.
+Check the actual product dictionary and `curso/espanhol-demonstracao.json` catalogs, and when
+present, `curso/espanhol-alvos.json`; New fictional phrase also needs explicit translation.
 
-Exemplo de uma aula candidata, em espanhol, usando a API dos capturadores existentes:
+Example of a candidate class, in Spanish, using the existing capturers API:
 
 ```bash
 CURSO_IDIOMA=es pnpm exec tsx --env-file=.env.e2e curso/semear-demonstracao.ts agenda
 CURSO_IDIOMA=es CURSO_SAIDA=curso/saida/es CURSO_URL=http://127.0.0.1:3460 CURSO_ANTES_DA_LICAO='pnpm exec tsx --env-file=.env.e2e curso/semear-demonstracao.ts agenda' pnpm exec tsx --env-file=.env.e2e curso/capturar.ts agenda conhecendo-a-agenda
 ```
 
-Confirme a versão **real do app fotografado** e defina `CURSO_VERSAO_FOTOS` antes das capturas;
-o exemplo não fixa número para não ensinar uma versão velha. A fonte do app precisa corresponder
-ao `head` aprovado, com procedência registrada. Defina `CURSO_COMMIT_FOTOS` com o SHA completo do
-app executado; o padrão `HEAD` só é correto quando o build e o checkout correspondem. Uma variável
-preenchida sem conferir o servidor não é prova. A versão de uma foto não vem automaticamente do
-checkout do curso.
+Confirm the **real version of the photographed app** and set `CURSO_VERSAO_FOTOS` before capturing;
+the example does not set a number so as not to teach an old version. App font must match
+to `head` approved, with registered origin. Set `CURSO_COMMIT_FOTOS` with the full SHA of the
+app run; the `HEAD` pattern is only correct when the build and checkout match. A variable
+completed without checking the server is not proof. The version of a photo does not come automatically from
+course checkout.
 
-Para outro idioma, troque `CURSO_IDIOMA`; em PT a saída usual é `curso/saida`, em ES é
-`curso/saida/es`. O segundo argumento opcional de `capturar.ts` limita uma aula; sem ele captura
-o módulo. O comando de `CURSO_ANTES_DA_LICAO` é escrito pela sessão a partir de ids validados do
-curso, nunca de texto não confiável. Ele restaura o estado antes de cada aula, sem mudar o idioma.
+For another language, change `CURSO_IDIOMA`; in PT the usual output is `curso/saida`, in ES it is
+`curso/saida/es`. The optional second argument of `capturar.ts` limits a class; without him capture
+the module. The `CURSO_ANTES_DA_LICAO` command is written by the session from validated ids of the
+course, never from unreliable text. It restores the state before each class without changing the language.
 
-Jornadas relacionadas são uma captura própria, pois seus roteiros semeiam/evoluem o cenário:
+Related journeys are a capture of their own, as their itineraries seed/evolve the scenario:
 
-A história `e-commerce-consultar-pedido` exige a fonte fictícia real de pedidos, preparada
-por `curso/preparar-fonte-loja.ts` conforme [a reprodução das jornadas](../testing/curso-em-acao.md).
-Use o Postgres **da bancada** em `SUPABASE_DB_URL`, um IPv4 LAN alcançável pelo app em
-`CURSO_FONTE_HOST` e sua porta em `CURSO_FONTE_PORT`; preserve as guardas de destino e de
-ownership do helper. A conexão deve existir na organização ativa antes da captura. As fontes
-inoperantes das aulas de cadastro não substituem essa integração, nem comprovam uma consulta.
+The story `e-commerce-consultar-pedido` requires the real fictional source of orders, prepared
+by `curso/preparar-fonte-loja.ts` according to [the reproduction of the days](../testing/curso-em-acao.md).
+Use the Postgres **from the bench** at `SUPABASE_DB_URL`, a IPv4 LAN reachable by the app at
+`CURSO_FONTE_HOST` and your port at `CURSO_FONTE_PORT`; preserve destination and destination guards
+helper ownership. The connection must exist in the active organization before capture. The sources
+Inoperative registration classes do not replace this integration, nor do they prove a consultation.
 
 ```bash
 CURSO_IDIOMA=es CURSO_SAIDA=curso/saida/es CURSO_URL=http://127.0.0.1:3460 pnpm exec tsx --env-file=.env.e2e curso/capturar-jornadas.ts clinicas-primeira-consulta
 ```
 
-O argumento pode selecionar o nicho ou a jornada. Execute apenas os candidatos confirmados;
-sem argumento, a rodada é completa. Não trate roteiro demonstrativo como atendimento executado
-pela IA: preserve a distinção do contrato `curso/jornada.ts` e diga quando a resposta foi semeada.
+The argument can select the niche or the journey. Run only confirmed candidates;
+without argument, the round is complete. Do not treat a demonstration script as a service performed
+by AI: preserve contract distinctiveness `curso/jornada.ts` and tell when the response was seeded.
 
-## 4. Retomar uma falha e validar
+## 4. Resume a failure and validate
 
-Falha em seletor, navegação, medição, screenshot ou gravação de manifesto mantém a captura
-pendente. Mesmo que o arquivo anterior exista, ele não prova a tentativa atual. Não apague
-`falhas` à mão, não copie foto PT para ES, não reescreva data/versão de foto antiga e não remova
-uma aula para conseguir montar. Inspecione a tela do idioma afetado, corrija a causa, restaure
-a semente e repita **a aula ou jornada inteira afetada**. Preserve as capturas concluídas e as
-pendências de outros recortes. Se continuar bloqueado, informe idioma, aula/cena e causa.
+Failure in selector, navigation, measurement, screenshot or manifest recording keeps the capture
+pending. Even if the previous file exists, it does not prove the current attempt. Don't delete
+`falhas` by hand, do not copy PT photo to ES, do not rewrite date/version of old photo and do not remove
+a class to be able to ride. Inspect the affected language screen, correct the cause, restore
+the seed and repeat **the entire affected class or journey**. Preserve completed captures and
+pending issues of other cuts. If it remains blocked, inform the language, class/scene and cause.
 
-Uma foto anterior só pode ser reutilizada com fonte identificável e revisão do intervalo que
-comprove ausência de mudança na tela, nos dados relevantes e nas dependências compartilhadas.
-Preserve sua data, versão e procedência originais. Sem essa prova, recapture o recorte; não
-renomeie uma foto antiga como atual. Um idioma recém-adicionado sempre requer suas próprias fotos.
+A previous photo may only be reused with an identifiable source and review of the range that
+confirm the absence of changes to the screen, relevant data and shared dependencies.
+Preserve its original date, version and origin. Without this proof, recapture the clipping; no
+rename an old photo as current. A newly added language always requires its own photos.
 
-Depois da captura, monte cada idioma:
+After capture, mount each language:
 
 ```bash
 CURSO_IDIOMA=pt-BR CURSO_SAIDA=curso/saida CURSO_BASE=/curso/ pnpm exec tsx curso/montar.ts
@@ -201,79 +201,79 @@ CURSO_IDIOMA=es CURSO_SAIDA=curso/saida/es CURSO_BASE=/es/curso/ pnpm exec tsx c
 pnpm exec vitest run curso/atualizacao.test.ts
 ```
 
-`montar.ts [modulos]` serve para validar um recorte. A publicação completa precisa conservar o
-catálogo completo e suas referências, sem omitir jornadas que usam módulos não selecionados.
-Não publique um índice parcial como curso completo. Confira as falhas do manifesto e a existência
-de cada arquivo de foto referenciado, em cada idioma.
+`montar.ts [modulos]` is used to validate a cut. The complete publication must retain the
+complete catalog and its references, without omitting journeys that use modules not selected.
+Do not publish a partial table of contents as a complete course. Check the flaws in the manifesto and the existence
+of each referenced photo file, in each language.
 
-Abra a montagem e depois a integração do site no browser: leitura, simulador, busca, navegação,
-jornadas e retorno para aulas, desktop e mobile. Confira posição das caixas/setas, alvo clicável,
-idioma da imagem e do texto, carregamento e ausência de conteúdo PT sob páginas ES. Registre a
-prova visual e a decisão sobre reuso em `evidence/<entrega>/`, sem credenciais ou dados reais.
-`curl` e existência de arquivo não comprovam UX. Rode `pnpm typecheck`, `pnpm lint` e
-`pnpm test:unit`; mudanças de UI exigem o E2E relevante e evidência visual conforme `CLAUDE.md`.
-Se a correção alcançou schema/RLS, use também o gate de banco exigido pela doutrina.
+Open the assembly and then integrate the site into the browser: reading, simulator, search, navigation,
+journeys and return to classes, desktop and mobile. Check the position of the boxes/arrows, clickable target,
+image and text language, loading and absence of PT content under ES pages. Register the
+visual proof and the decision about reuse in `evidence/<entrega>/`, without credentials or real data.
+`curl` and existence of a file do not prove UX. Rotate `pnpm typecheck`, `pnpm lint` and
+`pnpm test:unit`; UI changes require relevant E2E and visual evidence as per `CLAUDE.md`.
+If the correction reached schema/RLS, also use the bank gate required by the doctrine.
 
-## 5. Integrar e publicar
+## 5. Integrate and publish
 
-No clone do `deskcomm-site`, leia suas instruções e encontre os manifestos, traduções e assets
-do curso. Preserve a equivalência de ids/rotas, inclua os arquivos ES próprios e complete o
-conteúdo nos dois idiomas. Não crie fallback silencioso para PT; tradução ausente ou asset
-faltante é pendência. Execute os checks do site e prove as páginas pela tela. Uma atualização de
-tradução no site deve acompanhar a atualização da aula na fonte.
+In the `deskcomm-site` clone, read its instructions and find the manifests, translations and assets
+of the course. Preserve the equivalence of ids/routes, include your own ES files and complete the
+content in both languages. Do not create silent fallback for PT; missing translation or asset
+missing is pending. Run site checks and test pages on screen. An update to
+Translation on the website must follow the update of the class in the source.
 
-Depois de sincronizar o conteúdo canônico e concluir **todas** as capturas exigidas, rode no CRM:
+After syncing the canonical content and completing **all** required captures, run it in the CRM:
 
 ```bash
 pnpm exec tsx curso/exportar-capturas.ts --help
 pnpm exec tsx curso/exportar-capturas.ts --idioma es --saida curso/saida/es --site /caminho/do/clone/deskcomm-site
 ```
 
-O exportador lê os IDs de todos os módulos e jornadas locais, sem fixar uma contagem. Confere os
-mesmos IDs no `public/curso/index.html` do site, mas **não altera esse HTML**: sincronizar texto
-canônico é uma decisão da revisão. A exportação aceita somente ES, exige manifesto completo com
-`falhas=[]`, dimensões, idioma, SHA, versão e datas válidos, inclusive em cada foto. Não inventa
-procedência para um manifesto antigo. Fotos reaproveitadas podem preservar SHA/versão/data
-anteriores, conforme a revisão de reuso; esses campos não são igualados aos metadados do topo.
+The exporter reads the IDs of all local modules and journeys, without setting a count. Check the
+same IDs in `public/curso/index.html` of the site, but **does not change this HTML**: synchronize text
+canonical is a review decision. Export only accepts ES, requires complete manifest with
+`falhas=[]`, dimensions, language, SHA, version and valid dates, including in each photo. Don't invent
+provenance for an old manifesto. Repurposed photos can preserve SHA/version/date
+previous ones, according to the reuse review; these fields are not matched to the top metadata.
 
-Os JPEGs devem ser regulares, não vazios e permanecer dentro da origem; links e caminhos fora
-de `capturas/<id>.jpg` são recusados. Os bytes, as medidas de destaques/cliques e os metadados
-são preservados. Só o caminho público da foto muda para `/curso/capturas/es/<id>.jpg`.
-São preparados exatamente estes destinos:
+JPEGs must be regular, non-empty and remain within the origin; links and paths out
+of `capturas/<id>.jpg` are rejected. Bytes, highlight/click measurements, and metadata
+are preserved. Only the public photo path changes to `/curso/capturas/es/<id>.jpg`.
+Exactly these destinations are prepared:
 
-- `public/curso/capturas/es/<id>.jpg` — fotografias próprias ES;
-- `conteudo/curso/es/capturas.json` — manifesto completo, com caminhos públicos absolutos.
+- `public/curso/capturas/es/<id>.jpg` — ES own photographs;
+- `conteudo/curso/es/capturas.json` — full manifest, with absolute public paths.
 
-A fonte fica intocada. Antes de gravar, o exportador valida o destino existente; uma pasta ES
-anterior precisa corresponder ao seu manifesto e não pode conter arquivos alheios. A cópia é
-preparada num stage isolado no clone do site e conferida por bytes. Mudanças concorrentes na
-fonte, no catálogo do site ou no destino abortam a troca. Uma reserva `.curso-exportar-es.lock`
-impede outra exportação simultânea; não remova a reserva de uma sessão ainda em execução.
-Editor e Git não participam dessa reserva: a instalação de arquivos e a restauração usam criação
-exclusiva, sem sobrescrever um caminho ocupado. Os backups são conferidos depois da tomada.
+The source remains untouched. Before saving, the exporter validates the existing destination; an ES folder
+previous must match your manifest and cannot contain extraneous files. The copy is
+prepared in an isolated stage on the website clone and checked by bytes. Competing changes in
+source, in the website catalog or in the destination abort the exchange. A reservation `.curso-exportar-es.lock`
+prevents another simultaneous export; do not remove the reservation from a session that is still running.
+Editor and Git do not participate in this reservation: file installation and restore use creation
+exclusive, without overwriting a busy path. Backups are checked after taking.
 
-Se a preparação falhar, os artefatos públicos anteriores permanecem. Se a troca dos dois destinos
-falhar, os backups são restaurados. Uma edição concorrente durante a instalação ou o rollback
-preserva os bytes encontrados, stage, backups e reserva; a publicação fica bloqueada para
-recuperação manual. Em falha também de restauração, os mesmos artefatos são mantidos e o erro
-identifica a pasta dos backups. Interrompa a publicação, confira o estado dos dois
-destinos e recupere esses backups antes de nova tentativa. Não apague arquivos alheios para
-forçar a exportação. Depois de corrigir a causa, execute o mesmo comando novamente.
+If staging fails, the previous public artifacts remain. If the exchange of the two destinations
+fails, the backups are restored. A concurrent edit during installation or rollback
+preserves bytes found, stage, backups and reserve; the publication is blocked for
+manual recovery. In case of restoration failure, the same artifacts are maintained and the error
+identifies the backups folder. Stop publishing, check the status of both
+destinations and recover these backups before retrying. Do not delete other people's files for
+force export. After fixing the cause, run the same command again.
 
-O resumo do comando não é prova de UX nem publicação. Revise o diff no clone do site, rode os
-checks e a revisão visual. Não há commit, push, deploy ou reconstrução de fotos nesse comando.
+The command summary is neither proof of UX nor publication. Review the diff in the site clone, run the
+checks and visual review. There is no commit, push, deploy or rebuild of photos in this command.
 
-Prepare PRs nos dois repositórios com fonte/base, idiomas, recorte, reuso justificado, falhas
-resolvidas e links da evidência. Confira os checks obrigatórios reais, aguarde o resultado e
-resolva as falhas. Siga a autorização de publicação já dada na sessão; se ela ainda não incluir
-merge/deploy, deixe os PRs e previews prontos para revisão como último passo.
+Prepare PRs in both repositories with source/base, languages, clipping, justified reuse, failures
+resolved and evidence links. Check the real mandatory checks, wait for the result and
+resolve the faults. Follow the publication authorization already given in the session; if it doesn't already include
+merge/deploy, leave the PRs and previews ready for review as the last step.
 
-Depois do deploy aprovado, confira `/curso/` e `/es/curso/`, as imagens e uma aula/jornada
-representativa pela tela, incluindo os pontos alterados. Só então avance `curso/publicacao.json`
-em PR, com `commit_fonte` exato da fonte ensinada, idiomas efetivamente concluídos, data real e
-`site_commit` publicado. O commit que grava o recibo vem depois da fonte e não exige recaptura
-por si só. Não avance o recibo em captura parcial, preview não publicado ou tentativa falha.
+After the approved deployment, check out `/curso/` and `/es/curso/`, the images and a class/journey
+representative across the screen, including the changed points. Only then move forward `curso/publicacao.json`
+in PR, with exact `commit_fonte` of the source taught, languages actually completed, actual date and
+`site_commit` published. The commit that writes the receipt comes after the source and does not require recapture
+by itself. Do not advance the receipt in partial capture, unpublished preview or failed attempt.
 
-Na entrega, diferencie fonte revisada, imagens recapturadas, imagens reutilizadas com prova e
-publicação observada. Informe links dos PRs/site e qualquer impedimento concreto. Não declare
-um número de aulas/fotos memorizado: conte os manifestos e arquivos desta rodada.
+Upon delivery, differentiate revised source, recaptured images, reused images with proof and
+observed publication. Provide links to the PRs/site and any concrete impediments. Do not declare
+a memorized number of classes/photos: count the manifests and files from this round.

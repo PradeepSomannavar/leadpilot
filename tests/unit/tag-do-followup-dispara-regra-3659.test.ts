@@ -14,45 +14,45 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const ORG = "org-1";
 const LEAD = { id: "lead-1", organization_id: ORG, contact_id: "c-1", tags: [] as string[] };
 
-/** Consulta encadeável que devolve `resultado` no fim (maybeSingle ou await). */
-function consulta(resultado: { data: unknown; error: null }) {
+
+function query(result: { data: unknown; error: null }) {
   const q: Record<string, unknown> = {};
   for (const m of ["select", "eq", "order", "limit", "in", "neq"]) q[m] = () => q;
-  q.maybeSingle = async () => resultado;
-  q.then = (ok: (v: unknown) => unknown) => Promise.resolve(resultado).then(ok);
+  q.maybeSingle = async () => result;
+  q.then = (ok: (v: unknown) => unknown) => Promise.resolve(result).then(ok);
   return q;
 }
 
-/** Banco de mentira: serve o lead ao follow-up, a junção de etiquetas da 0682,
- *  e guarda o `emit_event`. Ao motor, devolve "nenhuma regra ativa". */
-function banco() {
-  const eventos: Array<Record<string, unknown>> = [];
-  const regrasConsultadas: string[] = [];
+
+
+function database() {
+  const events: Array<Record<string, unknown>> = [];
+  const rulesConsulted: string[] = [];
   const admin = {
-    from(tabela: string) {
-      if (tabela === "crm_leads") return consulta({ data: LEAD, error: null });
-      if (tabela === "automation_rules") {
-        regrasConsultadas.push(tabela);
-        return consulta({ data: [], error: null });
+    from(table: string) {
+      if (table === "crm_leads") return query({ data: LEAD, error: null });
+      if (table === "automation_rules") {
+        rulesConsulted.push(table);
+        return query({ data: [], error: null });
       }
-      return consulta({ data: null, error: null });
+      return query({ data: null, error: null });
     },
-    async rpc(nome: string, args: Record<string, unknown>) {
-      if (nome === "emit_event") {
-        eventos.push(args);
+    async rpc(name: string, args: Record<string, unknown>) {
+      if (name === "emit_event") {
+        events.push(args);
         return { data: null, error: null };
       }
-      if (nome === "fn_lead_adicionar_etiquetas") {
+      if (name === "fn_lead_adicionar_etiquetas") {
         return { data: { tags: args.p_etiquetas, adicionadas: args.p_etiquetas }, error: null };
       }
-      throw new Error(`banco de mentira: rpc desconhecida ${nome}`);
+      throw new Error(`banco de mentira: rpc desconhecida ${name}`);
     },
   };
-  return { admin: admin as unknown as SupabaseClient, eventos, regrasConsultadas };
+  return { admin: admin as unknown as SupabaseClient, eventos: events, regrasConsultadas: rulesConsulted };
 }
 
-/** A linha que o `emit_event` gravaria no `event_log`. */
-function linha(args: Record<string, unknown>): EventRow {
+
+function row(args: Record<string, unknown>): EventRow {
   return {
     id: "ev-1",
     organization_id: ORG,
@@ -64,9 +64,9 @@ function linha(args: Record<string, unknown>): EventRow {
   } as unknown as EventRow;
 }
 
-describe("#3659 — tag aplicada pelo follow-up alimenta as regras de tag", () => {
-  it("⭐ o evento do nó edit_lead_tag não carrega caused_by_rule e passa pelo anti-laço", async () => {
-    const { admin, eventos, regrasConsultadas } = banco();
+describe("#3659 — tag applied by follow-up feeds tag rules", () => {
+  it("⭐ edit_lead_tag node event does not load caused_by_rule and passes anti-loop", async () => {
+    const { admin, eventos: events, regrasConsultadas: rulesConsulted } = database();
     await createSupabaseAdminClient(admin).editarTagDoLead!({
       organization_id: ORG,
       contact_id: "c-1",
@@ -74,18 +74,18 @@ describe("#3659 — tag aplicada pelo follow-up alimenta as regras de tag", () =
       config: { tags: ["nps-detrator"] } as never,
     });
 
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0]!.p_event_type).toBe("lead.tag_added");
-    expect(eventos[0]!.p_metadata).not.toHaveProperty("caused_by_rule");
+    expect(events).toHaveLength(1);
+    expect(events[0]!.p_event_type).toBe("lead.tag_added");
+    expect(events[0]!.p_metadata).not.toHaveProperty("caused_by_rule");
 
-    const r = await runAutomationForEvent(admin, linha(eventos[0]!));
+    const r = await runAutomationForEvent(admin, row(events[0]!));
     expect(r.detail).not.toBe("caused_by_rule");
     expect(r.detail).toBe("no_rules");
-    expect(regrasConsultadas).toHaveLength(1);
+    expect(rulesConsulted).toHaveLength(1);
   });
 
-  it("controle: a mesma add_tag chamada por uma REGRA segue barrada pelo anti-laço", async () => {
-    const { admin, eventos, regrasConsultadas } = banco();
+  it("control: the same add_tag called by a RULE is still blocked by the anti-loop", async () => {
+    const { admin, eventos: events, regrasConsultadas: rulesConsulted } = database();
     await getAction("add_tag")!.execute(
       {
         admin,
@@ -99,9 +99,9 @@ describe("#3659 — tag aplicada pelo follow-up alimenta as regras de tag", () =
       { tags: ["nps-detrator"] },
     );
 
-    expect(eventos[0]!.p_metadata).toEqual({ caused_by_rule: "regra-1" });
-    const r = await runAutomationForEvent(admin, linha(eventos[0]!));
+    expect(events[0]!.p_metadata).toEqual({ caused_by_rule: "regra-1" });
+    const r = await runAutomationForEvent(admin, row(events[0]!));
     expect(r).toMatchObject({ status: "skipped", detail: "caused_by_rule" });
-    expect(regrasConsultadas).toHaveLength(0);
+    expect(rulesConsulted).toHaveLength(0);
   });
 });

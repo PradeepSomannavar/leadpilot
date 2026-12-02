@@ -13,7 +13,7 @@ import {
 
 const LINK = "https://meet.google.com/abc-defg-hij";
 
-function agendamento(sobrescreve: Partial<AgendamentoParaGoogle> = {}): AgendamentoParaGoogle {
+function appointment(overwrites: Partial<AgendamentoParaGoogle> = {}): AgendamentoParaGoogle {
   return {
     id: "22222222-2222-4222-8222-222222222222",
     organization_id: "11111111-1111-4111-8111-111111111111",
@@ -24,26 +24,26 @@ function agendamento(sobrescreve: Partial<AgendamentoParaGoogle> = {}): Agendame
     status: "confirmed",
     location_kind: "google_meet",
     location_details: "Atendimento online",
-    ...sobrescreve,
+    ...overwrites,
   };
 }
 
-const local = (a: Partial<AgendamentoParaGoogle>) => paraEventoDoGoogle(agendamento(a)).location;
+const local = (a: Partial<AgendamentoParaGoogle>) => paraEventoDoGoogle(appointment(a)).location;
 
-describe("local do evento — ramo google_meet (#2063)", () => {
-  it("sem o marcador, o link do Meet do Calendar NÃO entra na projeção", () => {
-    // As duas regras da main, juntas: o corpo com o link é IDÊNTICO ao sem ele.
-    expect(paraEventoDoGoogle(agendamento({ meeting_url: LINK }))).toEqual(
-      paraEventoDoGoogle(agendamento({ meeting_url: null })),
+describe("event location — google_meet branch (#2063)", () => {
+  it("without the marker, the Calendar Meet link DOES NOT enter the projection", () => {
+
+    expect(paraEventoDoGoogle(appointment({ meeting_url: LINK }))).toEqual(
+      paraEventoDoGoogle(appointment({ meeting_url: null })),
     );
     expect(local({ meeting_url: LINK })).toBe("Atendimento online");
   });
 
-  it("com o marcador do espaço aberto, o link É o local", () => {
+  it("with the open space marker, the link is the location", () => {
     expect(local({ meeting_url: LINK, meet_aberto: true })).toBe(LINK);
   });
 
-  it("o marcador vence os detalhes, como no video_link", () => {
+  it("the bullet beats the details, as in the video_link", () => {
     expect(local({ meeting_url: LINK, meet_aberto: true, location_details: "Atendimento online" })).toBe(LINK);
     expect(local({ meeting_url: LINK, meet_aberto: true, location_details: "Atendimento online" })).toBe(
       local({
@@ -54,39 +54,39 @@ describe("local do evento — ramo google_meet (#2063)", () => {
     );
   });
 
-  it("controla: marcador sem link ainda não inventa local", () => {
-    // Primeira passada do caminho aberto, antes de o espaço nascer.
+  it("control: marker without link still does not create a location", () => {
+
     expect(local({ meeting_url: null, meet_aberto: true })).toBe("Atendimento online");
   });
 
-  it("controla: sem link e sem detalhe, não há local nenhum", () => {
-    expect(paraEventoDoGoogle(agendamento({ meeting_url: null, location_details: null }))).not.toHaveProperty(
+  it("controls: no link and no details, there is no location", () => {
+    expect(paraEventoDoGoogle(appointment({ meeting_url: null, location_details: null }))).not.toHaveProperty(
       "location",
     );
   });
 });
 
-describe("a projeção não muda sozinha (#2063 — a regra que o review mediu)", () => {
-  it("o link do Calendar que chega depois não torna a projeção publicável", () => {
-    const publicado = localProjection(agendamento({ meeting_url: null }));
-    const base = checkpoint(null, publicado, publicado, groups, true);
-    // A passada seguinte: o Meet do Calendar nasceu, o link chegou ao
-    // `meeting_url`, e o marcador continua ausente — como sempre.
-    const proxima = localProjection(agendamento({ meeting_url: LINK }));
-    const remoto = { ...publicado, outbound: { ...publicado.outbound } };
-    const decisao = compare(base, proxima, remoto);
-    // `converged` sem grupo sujo: nenhuma escrita, nenhum "evento alterado".
+describe("the projection does not change on its own (#2063 — the rule that the review measured)", () => {
+  it("the Calendar link that arrives later does not make the projection publishable", () => {
+    const published = localProjection(appointment({ meeting_url: null }));
+    const base = checkpoint(null, published, published, groups, true);
+
+
+    const next = localProjection(appointment({ meeting_url: LINK }));
+    const remoto = { ...published, outbound: { ...published.outbound } };
+    const decisao = compare(base, next, remoto);
+
     expect(decisao.kind).toBe("converged");
     expect(decisao.groups).toEqual([]);
   });
 
-  it("o link do espaço aberto publicado converge na passada seguinte", () => {
-    const aberto = localProjection(agendamento({ meeting_url: LINK, meet_aberto: true }));
-    const eco = { ...aberto, outbound: { ...aberto.outbound } };
-    const base = checkpoint(null, aberto, eco, groups, true);
-    expect(aberto.outbound.location).toBe(localProjection(agendamento({ location_details: LINK })).outbound.location);
-    const proxima = localProjection(agendamento({ meeting_url: LINK, meet_aberto: true }));
-    const decisao = compare(base, proxima, eco);
+  it("the published open space link converges in the next pass", () => {
+    const open = localProjection(appointment({ meeting_url: LINK, meet_aberto: true }));
+    const eco = { ...open, outbound: { ...open.outbound } };
+    const base = checkpoint(null, open, eco, groups, true);
+    expect(open.outbound.location).toBe(localProjection(appointment({ location_details: LINK })).outbound.location);
+    const next = localProjection(appointment({ meeting_url: LINK, meet_aberto: true }));
+    const decisao = compare(base, next, eco);
     expect(decisao.kind).toBe("converged");
     expect(decisao.groups).toEqual([]);
   });

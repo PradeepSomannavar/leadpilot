@@ -12,59 +12,47 @@ import {
 } from "@/lib/contacts/endereco-por-cep";
 
 interface Props {
-  /** Prefixo dos `id`/`htmlFor` — a ficha usa `ec` e o cadastro `nc`. */
   idPrefix: string;
   valores: EnderecoDoContato;
-  /** Grava um campo no formulário dono — RHF na ficha, estado local no cadastro. */
-  onCampo: (campo: CampoDoEndereco, valor: string) => void;
-  /**
-   * A consulta de CEP é coisa do Brasil: a BrasilAPI não conhece código postal
-   * de outro país, e o aviso de 8 dígitos seria falso.
-   */
+  onCampo: (field: CampoDoEndereco, valueLocal: string) => void;
   consultarCep: boolean;
   disabled?: boolean;
 }
 
-/**
- * Os sete campos do endereço da pessoa física, com o CEP preenchendo o resto
- * (#3494, fatia 2).
- */
 export function CamposDeEndereco({
   idPrefix,
-  valores,
-  onCampo,
-  consultarCep,
+  valores: values,
+  onCampo: onField,
+  consultarCep: queryCep,
   disabled = false,
 }: Props) {
   const t = useT();
-  const { estado, buscar, cancelar } = usePreenchimentoPorCep();
-  const cepAoEntrar = useRef("");
+  const { estado: stateLocal, buscar: search, cancelar: cancel } = usePreenchimentoPorCep();
+  const cepOnEnter = useRef("");
 
-  async function aoSairDoCep(): Promise<void> {
-    if (!consultarCep || valores.zip_code === cepAoEntrar.current) return;
-    // Sem nada digitado não há o que consultar nem o que avisar: só quem digitou
-    // um CEP incompleto recebe a dica.
-    if (!valores.zip_code.trim()) return;
-    const resposta = await buscar(valores.zip_code);
-    if (!resposta) return;
-    for (const [campo, valor] of Object.entries(enderecoDoCep(resposta))) {
-      onCampo(campo as CampoDoEndereco, valor);
+  async function onExitOfCep(): Promise<void> {
+    if (!queryCep || values.zip_code === cepOnEnter.current) return;
+    if (!values.zip_code.trim()) return;
+    const response = await search(values.zip_code);
+    if (!response) return;
+    for (const [fieldLocal, valueLocal2] of Object.entries(enderecoDoCep(response))) {
+      onField(fieldLocal as CampoDoEndereco, valueLocal2);
     }
   }
 
-  const aviso =
-    estado === "buscando"
+  const notice =
+    stateLocal === "buscando"
       ? t("Looking up the postal code…")
-      : estado === "invalido"
+      : stateLocal === "invalido"
         ? t("Postal code must have 8 digits.")
-        : estado === "nao_encontrado"
+        : stateLocal === "nao_encontrado"
           ? t("Postal code not found.")
-          : estado === "falhou"
+          : stateLocal === "falhou"
             ? t("We couldn't look up the postal code right now. Fill in the address by hand.")
-            : estado === "preenchido"
+            : stateLocal === "preenchido"
               ? t("Address filled in from the postal code.")
               : null;
-  const avisoEhErro = estado === "nao_encontrado" || estado === "falhou";
+  const noticeIsError = stateLocal === "nao_encontrado" || stateLocal === "falhou";
 
   return (
     <div className="space-y-2">
@@ -76,15 +64,15 @@ export function CamposDeEndereco({
             inputMode="numeric"
             autoComplete="postal-code"
             disabled={disabled}
-            value={valores.zip_code}
+            value={values.zip_code}
             onChange={(e) => {
-              cancelar();
-              onCampo("zip_code", e.target.value);
+              cancel();
+              onField("zip_code", e.target.value);
             }}
             onFocus={() => {
-              cepAoEntrar.current = valores.zip_code;
+              cepOnEnter.current = values.zip_code;
             }}
-            onBlur={() => void aoSairDoCep()}
+            onBlur={() => void onExitOfCep()}
           />
         </div>
         <div className="space-y-2">
@@ -92,8 +80,8 @@ export function CamposDeEndereco({
           <Input
             id={`${idPrefix}-state`}
             disabled={disabled}
-            value={valores.state}
-            onChange={(e) => onCampo("state", e.target.value)}
+            value={values.state}
+            onChange={(e) => onField("state", e.target.value)}
           />
         </div>
         <div className="space-y-2 sm:col-span-2">
@@ -102,8 +90,8 @@ export function CamposDeEndereco({
             id={`${idPrefix}-street`}
             autoComplete="address-line1"
             disabled={disabled}
-            value={valores.street}
-            onChange={(e) => onCampo("street", e.target.value)}
+            value={values.street}
+            onChange={(e) => onField("street", e.target.value)}
           />
         </div>
         <div className="space-y-2">
@@ -112,8 +100,8 @@ export function CamposDeEndereco({
             id={`${idPrefix}-number`}
             autoComplete="address-line2"
             disabled={disabled}
-            value={valores.number}
-            onChange={(e) => onCampo("number", e.target.value)}
+            value={values.number}
+            onChange={(e) => onField("number", e.target.value)}
           />
         </div>
         <div className="space-y-2">
@@ -121,8 +109,8 @@ export function CamposDeEndereco({
           <Input
             id={`${idPrefix}-complement`}
             disabled={disabled}
-            value={valores.complement}
-            onChange={(e) => onCampo("complement", e.target.value)}
+            value={values.complement}
+            onChange={(e) => onField("complement", e.target.value)}
           />
         </div>
         <div className="space-y-2">
@@ -130,8 +118,8 @@ export function CamposDeEndereco({
           <Input
             id={`${idPrefix}-district`}
             disabled={disabled}
-            value={valores.district}
-            onChange={(e) => onCampo("district", e.target.value)}
+            value={values.district}
+            onChange={(e) => onField("district", e.target.value)}
           />
         </div>
         <div className="space-y-2">
@@ -140,17 +128,17 @@ export function CamposDeEndereco({
             id={`${idPrefix}-city`}
             autoComplete="address-level2"
             disabled={disabled}
-            value={valores.city}
-            onChange={(e) => onCampo("city", e.target.value)}
+            value={values.city}
+            onChange={(e) => onField("city", e.target.value)}
           />
         </div>
       </div>
-      {aviso && (
+      {notice && (
         <p
-          role={avisoEhErro ? "alert" : "status"}
-          className={avisoEhErro ? "text-sm text-error-fg" : "text-sm text-text-muted"}
+          role={noticeIsError ? "alert" : "status"}
+          className={noticeIsError ? "text-sm text-error-fg" : "text-sm text-text-muted"}
         >
-          {aviso}
+          {notice}
         </p>
       )}
     </div>

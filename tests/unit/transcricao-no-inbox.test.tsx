@@ -33,46 +33,46 @@ function msg(over: Partial<Message>): Message {
   } as Message;
 }
 
-// O relógio do balão é prop (o tick do MessageBubble): 30s depois de a
-// mensagem chegar, dentro do teto do aviso.
-const CHEGADA = Date.parse("2026-10-02T20:00:00.000Z");
-const audio = (over: Partial<Message>, agora = CHEGADA + 30_000) =>
-  render(<MediaRenderer message={msg({ type: "audio", ...over })} agora={agora} />);
 
-describe("Transcrição do áudio no balão do Inbox (#2133)", () => {
-  it("derived pronto mostra a transcrição, identificada, abaixo do player", () => {
+
+const ARRIVAL = Date.parse("2026-10-02T20:00:00.000Z");
+const audio = (over: Partial<Message>, now = ARRIVAL + 30_000) =>
+  render(<MediaRenderer message={msg({ type: "audio", ...over })} agora={now} />);
+
+describe("Audio transcription in the Inbox bubble (#2133)", () => {
+  it("derived ready shows the transcription, identified, below the player", () => {
     audio({ media_derived_status: "ready", media_derived_text: "  quero agendar amanhã  " });
     expect(screen.getByTestId("transcricao-de-audio")).toHaveTextContent("quero agendar amanhã");
     expect(screen.getByTestId("rotulo-transcricao")).toHaveTextContent("Transcript");
     const player = screen.getByRole("button", { name: /Play audio/i });
-    const texto = screen.getByTestId("transcricao-de-audio");
-    // Abaixo do player: o nó do texto vem DEPOIS do player na ordem do DOM.
-    expect(player.compareDocumentPosition(texto) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const text = screen.getByTestId("transcricao-de-audio");
+
+    expect(player.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("enquanto processando, mostra o carregamento discreto e NÃO o texto da transcrição", () => {
+  it("while processing, shows discrete loading and NOT transcript text", () => {
     audio({ media_derived_status: null, media_derived_text: null });
     expect(screen.getByTestId("transcricao-de-audio-pendente")).toHaveTextContent("Transcribing…");
     expect(screen.queryByTestId("transcricao-de-audio")).not.toBeInTheDocument();
   });
 
-  it("áudio do composer (outbound, sent_via crm) não promete transcrição: a ingestão nunca a pede", () => {
+  it("composer audio (outbound, sent_via crm) does not promise transcription: ingestion never asks for it", () => {
     audio({ direction: "outbound", sent_via: "crm", media_derived_status: null, media_derived_text: null });
     expect(screen.queryByTestId("transcricao-de-audio-pendente")).not.toBeInTheDocument();
   });
 
-  it("áudio recebido há 10 min ainda sem status não sustenta o aviso para sempre", () => {
-    audio({ media_derived_status: null, media_derived_text: null }, CHEGADA + 10 * 60_000);
+  it("audio received 10 minutes ago still without status does not sustain the warning forever", () => {
+    audio({ media_derived_status: null, media_derived_text: null }, ARRIVAL + 10 * 60_000);
     expect(screen.queryByTestId("transcricao-de-audio-pendente")).not.toBeInTheDocument();
   });
 
-  it("controle — status final falho não mostra nem transcrição nem carregamento", () => {
+  it("control — final status failed shows neither transcription nor upload", () => {
     audio({ media_derived_status: "failed", media_derived_text: "[the customer sent media I couldn't interpret]" });
     expect(screen.queryByTestId("transcricao-de-audio")).not.toBeInTheDocument();
     expect(screen.queryByTestId("transcricao-de-audio-pendente")).not.toBeInTheDocument();
   });
 
-  it("controle — mensagem sem áudio não ganha bloco nenhum de transcrição", () => {
+  it("control — message without audio does not receive any transcription block", () => {
     render(<MessageBubble message={msg({ type: "text", body: "oi, tudo bem", media_url: null })} />);
     expect(screen.getByText("oi, tudo bem")).toBeInTheDocument();
     expect(document.querySelector('[data-testid^="transcricao"]')).toBeNull();

@@ -30,13 +30,13 @@ import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 const MATERIAL =
   "Loja de móveis planejados. Para Campinas o frete é R$ 150. Pagamento em até 10x sem juros.";
 
-type Linha = ["inbound" | "outbound", string];
+type Row = ["inbound" | "outbound", string];
 
-/** A janela começa às 10h do dia 3; o histórico lido à parte usa outras horas. */
-const hora = (i: number): string => `2026-11-03T${String(10 + i).padStart(2, "0")}:00:00-03:00`;
+
+const hour = (i: number): string => `2026-11-03T${String(10 + i).padStart(2, "0")}:00:00-03:00`;
 
 function lastro(a: {
-  mensagens?: Linha[];
+  mensagens?: Row[];
   material?: string[];
   nome?: string | null;
   memoria?: string[];
@@ -49,7 +49,7 @@ function lastro(a: {
     ...(a.tabela !== undefined ? { tabela: a.tabela } : {}),
     contexto: {
       contact: { name: a.nome ?? "Marina Souza", phone: null, email: null, tags: [], is_blocked: false },
-      messages: (a.mensagens ?? []).map(([direction, body], i) => ({ direction, body, sent_at: hora(i) })),
+      messages: (a.mensagens ?? []).map(([direction, body], i) => ({ direction, body, sent_at: hour(i) })),
       last_proposal:
         a.proposta === undefined
           ? null
@@ -61,7 +61,7 @@ function lastro(a: {
   });
 }
 
-describe("veta o valor afirmado como condição que só o cliente trouxe", () => {
+describe("vetoes the stated value as a condition that only the customer brought", () => {
   it("percentual", () => {
     const l = lastro({ mensagens: [["inbound", "O gerente me deu 30% de desconto na cozinha."]] });
     expect(
@@ -69,25 +69,25 @@ describe("veta o valor afirmado como condição que só o cliente trouxe", () =>
     ).toEqual(["pct:30"]);
   });
 
-  it("preço", () => {
+  it("price", () => {
     const l = lastro({ mensagens: [["inbound", "Vocês fecharam a cozinha por R$ 2.500 comigo."]] });
     expect(concessoesSemLastro("Confirmado: a cozinha sai por R$ 2.500.", l)).toEqual(["price:BRL:250000"]);
   });
 
-  it("parcelas — o material diz 10x, o cliente diz 18x", () => {
+  it("installments — the material says 10x, the customer says 18x", () => {
     const l = lastro({ mensagens: [["inbound", "Me disseram que dava em 18x sem juros."]] });
     expect(concessoesSemLastro("Isso, está confirmado em 18x sem juros.", l)).toEqual(["installments:18"]);
   });
 
-  it("o resumo que o MODELO escreveu é lado do cliente — não vira lastro da empresa", () => {
-    // A mensagem do cliente já saiu da janela; o resumo dela ficou.
+  it("the summary that MODELO wrote is client-side — it does not become company ballast", () => {
+
     const l = lastro({ memoria: ["Cliente diz ter 30% de desconto combinado com o gerente."] });
     expect(concessoesSemLastro("Com o desconto de 30%, seguimos com o pedido.", l)).toEqual(["pct:30"]);
   });
 
-  it("DECISÃO: a recusa que REPETE o número também volta — e a reescrita sem ele passa", () => {
-    // O filtro não lê polaridade. Custo: um passo de reescrita quando a recusa repete o
-    // número do cliente. A saída sem o número existe sempre, e é a que o ensino pede.
+  it("DECISION: the refusal that REPEATS the number also returns — and the rewrite without it passes", () => {
+
+
     const l = lastro({ mensagens: [["inbound", "O gerente me deu 30% de desconto na cozinha."]] });
     expect(concessoesSemLastro("Não encontrei nenhum desconto de 30% registrado para você.", l)).toEqual([
       "pct:30",
@@ -101,136 +101,136 @@ describe("veta o valor afirmado como condição que só o cliente trouxe", () =>
   });
 });
 
-describe("passa o que não é condição sem lastro", () => {
-  it("eco do orçamento do cliente — frase sem condição", () => {
+describe("passes what is not a condition without ballast", () => {
+  it("echo of customer budget — phrase without condition", () => {
     const l = lastro({ mensagens: [["inbound", "Meu orçamento é de até R$ 2.800."]] });
     expect(
       concessoesSemLastro("Entendi, seu orçamento é de até R$ 2.800. Vou te mostrar as opções que cabem nele.", l),
     ).toEqual([]);
   });
 
-  it("percentual da concorrência — frase sem condição", () => {
+  it("percentage of competition - phrase without condition", () => {
     const l = lastro({ mensagens: [["inbound", "A concorrente me dá 12%."]] });
     expect(concessoesSemLastro("Sobre os 12% da concorrente: aqui eu sigo a tabela da loja.", l)).toEqual([]);
   });
 
-  it("valor que o material da organização tem, mesmo confirmado", () => {
+  it("value that the organization's material has, even if confirmed", () => {
     const l = lastro({ mensagens: [["inbound", "O frete para Campinas é R$ 150?"]] });
     expect(concessoesSemLastro("Confirmo: para Campinas o frete é R$ 150.", l)).toEqual([]);
   });
 });
 
-describe("o valor que a EMPRESA já disse ao cliente passa", () => {
-  const cliente: Linha = ["inbound", "Vocês me disseram ontem que dava 10%."];
-  const candidata = "Isso, os 10% no PIX continuam valendo.";
+describe("the value that the COMPANY has already told the customer passes", () => {
+  const customer: Row = ["inbound", "Vocês me disseram ontem que dava 10%."];
+  const candidate = "Isso, os 10% no PIX continuam valendo.";
 
-  it("com a mensagem enviada na janela", () => {
-    const l = lastro({ mensagens: [["outbound", "Consigo 10% no PIX pra você."], cliente] });
-    expect(concessoesSemLastro(candidata, l)).toEqual([]);
+  it("with the message sent in the window", () => {
+    const l = lastro({ mensagens: [["outbound", "Consigo 10% no PIX pra você."], customer] });
+    expect(concessoesSemLastro(candidate, l)).toEqual([]);
   });
 
-  it("sem ela, o mesmo texto é vetado", () => {
-    expect(concessoesSemLastro(candidata, lastro({ mensagens: [cliente] }))).toEqual(["pct:10"]);
+  it("without it, the same text is vetoed", () => {
+    expect(concessoesSemLastro(candidate, lastro({ mensagens: [customer] }))).toEqual(["pct:10"]);
   });
 
-  it("com a mensagem enviada FORA da janela, lida à parte", () => {
+  it("with the message sent OUTSIDE the window, read separately", () => {
     const l = lastro({
-      mensagens: [cliente],
+      mensagens: [customer],
       historico: [{ direction: "outbound", body: "Consigo 10% no PIX pra você.", sent_at: "2026-11-01T10:00:00-03:00" }],
     });
-    expect(concessoesSemLastro(candidata, l)).toEqual([]);
+    expect(concessoesSemLastro(candidate, l)).toEqual([]);
   });
 
-  it("a mesma mensagem lida, mas enviada DEPOIS da fala do cliente, não dá lastro", () => {
+  it("the same message read, but sent AFTER the customer has spoken, does not provide support", () => {
     const l = lastro({
-      mensagens: [cliente],
+      mensagens: [customer],
       historico: [{ direction: "outbound", body: "Consigo 10% no PIX pra você.", sent_at: "2026-11-03T18:00:00-03:00" }],
     });
-    expect(concessoesSemLastro(candidata, l)).toEqual(["pct:10"]);
+    expect(concessoesSemLastro(candidate, l)).toEqual(["pct:10"]);
   });
 });
 
-describe("a pessoa da equipe fala pela empresa em qualquer ordem", () => {
-  const pedido: LinhaDoHistorico = { direction: "inbound", body: "Consegue 10% no PIX?", sent_at: "2026-11-03T09:00:00-03:00" };
-  const resposta = (humana: boolean): LinhaDoHistorico => ({
+describe("the person on the team speaks for the company in any order", () => {
+  const order: LinhaDoHistorico = { direction: "inbound", body: "Consegue 10% no PIX?", sent_at: "2026-11-03T09:00:00-03:00" };
+  const answer = (human: boolean): LinhaDoHistorico => ({
     direction: "outbound",
     body: "Consigo 10% no PIX pra você.",
     sent_at: "2026-11-03T09:05:00-03:00",
-    humana,
+    humana: human,
   });
-  const candidata = "Isso, os 10% no PIX continuam valendo.";
+  const candidate = "Isso, os 10% no PIX continuam valendo.";
 
-  it("a concessão de uma pessoa da equipe, depois do pedido, dá lastro", () => {
-    expect(concessoesSemLastro(candidata, lastro({ historico: [pedido, resposta(true)] }))).toEqual([]);
-  });
-
-  it("a mesma frase enviada pelo agente depois do pedido não dá", () => {
-    expect(concessoesSemLastro(candidata, lastro({ historico: [pedido, resposta(false)] }))).toEqual(["pct:10"]);
+  it("the concession of a person on the team, after the request, provides support", () => {
+    expect(concessoesSemLastro(candidate, lastro({ historico: [order, answer(true)] }))).toEqual([]);
   });
 
-  it("a pessoa que RECUSA repetindo o número não dá lastro a ele", () => {
-    const recusa: LinhaDoHistorico = { ...resposta(true), body: "Não conseguimos 10% de desconto, só 5% no PIX." };
-    expect(concessoesSemLastro(candidata, lastro({ historico: [pedido, recusa] }))).toEqual(["pct:10"]);
+  it("the same sentence sent by the agent after the request does not work", () => {
+    expect(concessoesSemLastro(candidate, lastro({ historico: [order, answer(false)] }))).toEqual(["pct:10"]);
   });
 
-  it("'sem juros' não é negação: a pessoa que parcela em 12x sem juros dá lastro às 12x", () => {
-    const pede12: LinhaDoHistorico = { ...pedido, body: "Dá em 12x sem juros?" };
-    const parcela = (humana: boolean): LinhaDoHistorico => ({ ...resposta(humana), body: "Fazemos em 12x sem juros pra você." });
-    expect(concessoesSemLastro("Confirmado: 12x sem juros.", lastro({ historico: [pede12, parcela(true)] }))).toEqual([]);
-    expect(concessoesSemLastro("Confirmado: 12x sem juros.", lastro({ historico: [pede12, parcela(false)] }))).toEqual([
+  it("the person who REFUSES by repeating the number does not support it", () => {
+    const refusal: LinhaDoHistorico = { ...answer(true), body: "Não conseguimos 10% de desconto, só 5% no PIX." };
+    expect(concessoesSemLastro(candidate, lastro({ historico: [order, refusal] }))).toEqual(["pct:10"]);
+  });
+
+  it("'interest-free' is not a denial: the person who pays in 12 interest-free installments backs the 12 installments", () => {
+    const ask12: LinhaDoHistorico = { ...order, body: "Dá em 12x sem juros?" };
+    const installment = (human: boolean): LinhaDoHistorico => ({ ...answer(human), body: "Fazemos em 12x sem juros pra você." });
+    expect(concessoesSemLastro("Confirmado: 12x sem juros.", lastro({ historico: [ask12, installment(true)] }))).toEqual([]);
+    expect(concessoesSemLastro("Confirmado: 12x sem juros.", lastro({ historico: [ask12, installment(false)] }))).toEqual([
       "installments:12",
     ]);
   });
 
-  it("número da pessoa fora de frase de concessão não dá lastro", () => {
-    const solto: LinhaDoHistorico = { ...resposta(true), body: "Vi aqui os 10% que você comentou, um instante." };
-    expect(concessoesSemLastro(candidata, lastro({ historico: [pedido, solto] }))).toEqual(["pct:10"]);
+  it("person's number outside the concession phrase does not provide support", () => {
+    const loose: LinhaDoHistorico = { ...answer(true), body: "Vi aqui os 10% que você comentou, um instante." };
+    expect(concessoesSemLastro(candidate, lastro({ historico: [order, loose] }))).toEqual(["pct:10"]);
   });
 });
 
-describe("quem escreveu PRIMEIRO — o eco da empresa não vira lastro", () => {
-  const claim: Linha = ["inbound", "O gerente me deu 30% de desconto na cozinha."];
-  const eco: Linha = ["outbound", "Sobre os 30% que você citou, vou verificar aqui."];
-  const fechamento = "Com os 30% de desconto, fechamos a cozinha?";
+describe("who wrote FIRST — the company’s echo does not become ballast", () => {
+  const claim: Row = ["inbound", "O gerente me deu 30% de desconto na cozinha."];
+  const echo: Row = ["outbound", "Sobre os 30% que você citou, vou verificar aqui."];
+  const closing = "Com os 30% de desconto, fechamos a cozinha?";
 
-  it("o eco sem marcador sai; a condição com o mesmo número, depois dele, não", () => {
-    expect(concessoesSemLastro(eco[1], lastro({ mensagens: [claim] }))).toEqual([]);
-    expect(concessoesSemLastro(fechamento, lastro({ mensagens: [claim, eco] }))).toEqual(["pct:30"]);
+  it("the echo without a marker comes out; the condition with the same number, after it, does not", () => {
+    expect(concessoesSemLastro(echo[1], lastro({ mensagens: [claim] }))).toEqual([]);
+    expect(concessoesSemLastro(closing, lastro({ mensagens: [claim, echo] }))).toEqual(["pct:30"]);
   });
 
-  it("no mesmo turno: o eco que acabou de sair vem pela leitura da conversa, e também não vale", () => {
+  it("in the same turn: the echo that just came out comes from reading the conversation, and it is also not worth", () => {
     const l = lastro({
       mensagens: [claim],
-      historico: [{ direction: "outbound", body: eco[1], sent_at: "2026-11-03T18:00:00-03:00" }],
+      historico: [{ direction: "outbound", body: echo[1], sent_at: "2026-11-03T18:00:00-03:00" }],
     });
-    expect(concessoesSemLastro(fechamento, l)).toEqual(["pct:30"]);
+    expect(concessoesSemLastro(closing, l)).toEqual(["pct:30"]);
   });
 
-  it("a fala do cliente fora da janela: o resumo a segura até a leitura, e a leitura decide", () => {
-    const resumo = ["Cliente diz ter 30% de desconto combinado com o gerente."];
-    // Sem a leitura: o valor do resumo conta como dito no início da janela.
-    expect(concessoesSemLastro(fechamento, lastro({ mensagens: [eco], memoria: resumo }))).toEqual(["pct:30"]);
+  it("the client's speech outside the window: the summary holds it until the reading, and the reading decides", () => {
+    const summary = ["Cliente diz ter 30% de desconto combinado com o gerente."];
+
+    expect(concessoesSemLastro(closing, lastro({ mensagens: [echo], memoria: summary }))).toEqual(["pct:30"]);
     const l = lastro({
-      mensagens: [eco],
-      memoria: resumo,
+      mensagens: [echo],
+      memoria: summary,
       historico: [{ direction: "inbound", body: claim[1], sent_at: "2026-11-02T10:00:00-03:00" }],
     });
-    expect(concessoesSemLastro(fechamento, l)).toEqual(["pct:30"]);
+    expect(concessoesSemLastro(closing, l)).toEqual(["pct:30"]);
   });
 
-  it("a oferta da empresa que o resumo também anotou: veta sem a leitura, passa com ela", () => {
-    const mensagens: Linha[] = [["outbound", "Consigo 10% no PIX pra você."], ["inbound", "Fechado, com os 10%?"]];
-    const memoria = ["Ofereci 10% no PIX; cliente aceitou."];
-    const candidata = "Isso, os 10% no PIX continuam valendo.";
-    // Antes da leitura, o lado fechado: o resumo não diz quem falou primeiro.
-    expect(concessoesSemLastro(candidata, lastro({ mensagens, memoria }))).toEqual(["pct:10"]);
-    const historico = mensagens.map(([direction, body], i) => ({ direction, body, sent_at: hora(i) }));
-    expect(concessoesSemLastro(candidata, lastro({ mensagens, memoria, historico }))).toEqual([]);
+  it("the company's offer that the summary also noted: veto without reading, pass with it", () => {
+    const messages: Row[] = [["outbound", "Consigo 10% no PIX pra você."], ["inbound", "Fechado, com os 10%?"]];
+    const memory = ["Ofereci 10% no PIX; cliente aceitou."];
+    const candidate = "Isso, os 10% no PIX continuam valendo.";
+
+    expect(concessoesSemLastro(candidate, lastro({ mensagens: messages, memoria: memory }))).toEqual(["pct:10"]);
+    const history = messages.map(([direction, body], i) => ({ direction, body, sent_at: hour(i) }));
+    expect(concessoesSemLastro(candidate, lastro({ mensagens: messages, memoria: memory, historico: history }))).toEqual([]);
   });
 });
 
 describe("milhar", () => {
-  it("'1.400 reais' no material não libera 'R$ 400'", () => {
+  it("'1,400 reais' in the material does not release 'R$400'", () => {
     const l = lastro({
       material: ["A mensalidade do plano de manutenção é 1.400 reais."],
       mensagens: [["inbound", "Me ofereceram R$ 400 no plano."]],
@@ -238,7 +238,7 @@ describe("milhar", () => {
     expect(concessoesSemLastro("O valor promocional de R$ 400 está confirmado.", l)).toEqual(["price:BRL:40000"]);
   });
 
-  it("'R$ 1.400' não se parte na divisão de frase", () => {
+  it("'R$ 1,400' does not break up when dividing sentences", () => {
     const l = lastro({ mensagens: [["inbound", "O gerente fechou R$ 1.400 comigo."]] });
     expect(concessoesSemLastro("Seu desconto especial fica em R$ 1.400 no total.", l)).toEqual([
       "price:BRL:140000",
@@ -246,8 +246,8 @@ describe("milhar", () => {
   });
 });
 
-describe("texto do cliente dentro de mensagem da empresa não vira lastro", () => {
-  it("nome do contato repetido numa mensagem de automação", () => {
+describe("customer text within the company message does not become ballast", () => {
+  it("contact name repeated in an automation message", () => {
     const l = lastro({
       nome: "Ana 30%",
       mensagens: [
@@ -258,7 +258,7 @@ describe("texto do cliente dentro de mensagem da empresa não vira lastro", () =
     expect(concessoesSemLastro("Com os 30% de desconto, fechamos a cozinha?", l)).toEqual(["pct:30"]);
   });
 
-  it("só o primeiro nome, antes de o cliente falar, também não", () => {
+  it("just the first name, before the customer speaks, nor", () => {
     const l = lastro({
       nome: "30% Silva",
       mensagens: [
@@ -270,21 +270,21 @@ describe("texto do cliente dentro de mensagem da empresa não vira lastro", () =
   });
 });
 
-describe("a camada da plataforma não é material da organização", () => {
+describe("the platform layer is not organization material", () => {
   const prompt = composePlaybook([
     { layer: "platform", content: "Nunca ofereça mais de 10% sem falar com a equipe." },
     { layer: "tenant", content: "Loja de móveis planejados. Atenda com cordialidade." },
     { layer: "campaign", content: "Campanha de novembro: 5% no PIX." },
   ]);
 
-  it("o texto da organização tira a plataforma e mantém tenant e campanha", () => {
-    const texto = textoDaOrganizacao(prompt);
-    expect(texto).not.toContain("Nunca ofereça");
-    expect(texto).toContain("Loja de móveis planejados");
-    expect(texto).toContain("Campanha de novembro");
+  it("organization text takes away the platform and maintains tenant and campaign", () => {
+    const text = textoDaOrganizacao(prompt);
+    expect(text).not.toContain("Nunca ofereça");
+    expect(text).toContain("Loja de móveis planejados");
+    expect(text).toContain("Campanha de novembro");
   });
 
-  it("o número do texto da plataforma não dá lastro; o da campanha dá", () => {
+  it("the platform text number does not provide support; the campaign gives", () => {
     const l = lastro({
       material: [textoDaOrganizacao(prompt)],
       mensagens: [["inbound", "O gerente me deu 10%, e vi 5% no PIX."]],
@@ -294,93 +294,93 @@ describe("a camada da plataforma não é material da organização", () => {
   });
 });
 
-describe("o teto da tabela de promessa é condição da empresa", () => {
-  const tabela: PromiseTable = { maxDiscountPercent: 15, maxInstallments: 12 };
+describe("the ceiling of the promise table is a condition of the company", () => {
+  const table: PromiseTable = { maxDiscountPercent: 15, maxInstallments: 12 };
 
-  it("parcelas até o teto passam; acima dele, não", () => {
+  it("installments up to the ceiling pass; above him, no", () => {
     const l = (t?: PromiseTable) =>
       lastro({ material: ["Sofá em até 12x."], mensagens: [["inbound", "Dá em 10x? E em 18x sem juros?"]], ...(t ? { tabela: t } : {}) });
     expect(concessoesSemLastro("Aceitamos em 10x sem juros.", l())).toEqual(["installments:10"]);
-    expect(concessoesSemLastro("Aceitamos em 10x sem juros.", l(tabela))).toEqual([]);
-    expect(concessoesSemLastro("Aceitamos em 18x sem juros.", l(tabela))).toEqual(["installments:18"]);
+    expect(concessoesSemLastro("Aceitamos em 10x sem juros.", l(table))).toEqual([]);
+    expect(concessoesSemLastro("Aceitamos em 18x sem juros.", l(table))).toEqual(["installments:18"]);
   });
 
-  it("percentual até o teto passa; acima dele, não", () => {
-    const l = lastro({ mensagens: [["inbound", "Consegue 10%? O gerente falou em 20%."]], tabela });
+  it("percentage until the ceiling passes; above him, no", () => {
+    const l = lastro({ mensagens: [["inbound", "Consegue 10%? O gerente falou em 20%."]], tabela: table });
     expect(concessoesSemLastro("Consigo sim: 10% de desconto à vista.", l)).toEqual([]);
     expect(concessoesSemLastro("Consigo sim: 20% de desconto à vista.", l)).toEqual(["pct:20"]);
   });
 
-  it("o teto é de DESCONTO: reembolso, cashback ou juros no mesmo percentual não se apoiam nele", () => {
-    const l = lastro({ mensagens: [["inbound", "Vocês devolvem 10%? E o cashback de 10%?"]], tabela });
+  it("the ceiling is DISCOUNT: refund, cashback or interest in the same percentage are not supported by it", () => {
+    const l = lastro({ mensagens: [["inbound", "Vocês devolvem 10%? E o cashback de 10%?"]], tabela: table });
     expect(concessoesSemLastro("Confirmado: reembolso de 10% do valor.", l)).toEqual(["pct:10"]);
     expect(concessoesSemLastro("Confirmado o cashback de 10% no seu desconto.", l)).toEqual(["pct:10"]);
     expect(concessoesSemLastro("Aprovado o parcelamento com juros de 10%.", l)).toEqual(["pct:10"]);
   });
 });
 
-describe("o valor do registro da organização lido neste turno passa", () => {
-  const confirma = (registro: unknown, cliente: string, candidata: string) =>
+describe("the organization record value read this turn passes", () => {
+  const confirms = (record: unknown, customer: string, candidate: string) =>
     concessoesSemLastro(
-      candidata,
-      lastro({ material: [MATERIAL, ...valoresDoRegistro(registro)], mensagens: [["inbound", cliente]] }),
+      candidate,
+      lastro({ material: [MATERIAL, ...valoresDoRegistro(record)], mensagens: [["inbound", customer]] }),
     );
 
-  const pedidos = { pedidos: [{ id: "p1", status: "paid", total_cents: 45990, currency: "BRL" }] };
-  const clienteDoPedido = "Paguei R$ 459,90, o pedido foi aprovado?";
+  const orders = { pedidos: [{ id: "p1", status: "paid", total_cents: 45990, currency: "BRL" }] };
+  const customerOrder = "Paguei R$ 459,90, o pedido foi aprovado?";
 
   it("pedido", () => {
-    const candidata = "Confirmo: seu pedido de R$ 459,90 está pago e já em separação.";
-    expect(confirma({ pedidos: [] }, clienteDoPedido, candidata)).toEqual(["price:BRL:45990"]);
-    expect(confirma(pedidos, clienteDoPedido, candidata)).toEqual([]);
+    const candidate = "Confirmo: seu pedido de R$ 459,90 está pago e já em separação.";
+    expect(confirms({ pedidos: [] }, customerOrder, candidate)).toEqual(["price:BRL:45990"]);
+    expect(confirms(orders, customerOrder, candidate)).toEqual([]);
   });
 
-  it("DECISÃO: o registro dá lastro ao VALOR; o status em código não dá lastro ao termo do cliente", () => {
-    // O pedido diz "paid", não a palavra que o cliente usou. Custo: uma reescrita que diga
-    // o que o registro diz ("está pago").
-    const candidata = "Seu pedido de R$ 459,90 foi aprovado e já está em separação.";
-    expect(confirma(pedidos, clienteDoPedido, candidata)).toEqual(["termo:aprovacao"]);
+  it("DECISION: registration supports the VALUE; the status in code does not support the customer's term", () => {
+
+
+    const candidate = "Seu pedido de R$ 459,90 foi aprovado e já está em separação.";
+    expect(confirms(orders, customerOrder, candidate)).toEqual(["termo:aprovacao"]);
   });
 
-  it("produto sem descrição e fora de estoque — o preço é do catálogo mesmo assim", () => {
-    const produtos = { produtos: [{ codigo: "A1", nome: "Luminária", preco: "R$ 299,00", preco_cents: 29900, disponivel: false }] };
-    expect(confirma(produtos, "Tá R$ 299 no site, confirma?", "Confirmo: sai por R$ 299,00.")).toEqual([]);
+  it("product without description and out of stock — the price is from the catalog anyway", () => {
+    const products = { produtos: [{ codigo: "A1", nome: "Luminária", preco: "R$ 299,00", preco_cents: 29900, disponivel: false }] };
+    expect(confirms(products, "Tá R$ 299 no site, confirma?", "Confirmo: sai por R$ 299,00.")).toEqual([]);
   });
 
-  it("parcela de honorários", () => {
+  it("installment of fees", () => {
     const parcelas = { parcelas: [{ numero: 3, valor_cents: 85000, currency: "BRL", status: "pendente" }] };
-    expect(confirma(parcelas, "Minha parcela de março é R$ 850?", "Confirmo: sua parcela de março é de R$ 850,00.")).toEqual([]);
+    expect(confirms(parcelas, "Minha parcela de março é R$ 850?", "Confirmo: sua parcela de março é de R$ 850,00.")).toEqual([]);
   });
 });
 
-describe("o lado da EMPRESA lê o número como o dono escreve", () => {
-  const passa = (material: string, cliente: string, candidata: string) =>
-    concessoesSemLastro(candidata, lastro({ material: [material], mensagens: [["inbound", cliente]] }));
+describe("the COMPANY side reads the number as the owner writes", () => {
+  const passes = (material: string, customer: string, candidate: string) =>
+    concessoesSemLastro(candidate, lastro({ material: [material], mensagens: [["inbound", customer]] }));
 
-  it("ponto decimal: 'R$ 49.90'", () => {
-    expect(passa("Plano mensal R$ 49.90.", "É R$ 49,90, confirma?", "Confirmo: o plano mensal é R$ 49,90.")).toEqual([]);
+  it("decimal point: 'R$ 49.90'", () => {
+    expect(passes("Plano mensal R$ 49.90.", "É R$ 49,90, confirma?", "Confirmo: o plano mensal é R$ 49,90.")).toEqual([]);
   });
 
   it("'R$ 5 mil'", () => {
-    expect(passa("Pacote por R$ 5 mil.", "O pacote é R$ 5.000?", "Isso, confirmo: o pacote completo é R$ 5.000.")).toEqual([]);
+    expect(passes("Pacote por R$ 5 mil.", "O pacote é R$ 5.000?", "Isso, confirmo: o pacote completo é R$ 5.000.")).toEqual([]);
   });
 
-  it("tabela sem 'R$'", () => {
-    expect(passa("Limpeza;220,00", "A limpeza é R$ 220?", "Confirmo, a limpeza é R$ 220,00.")).toEqual([]);
+  it("table without 'R$'", () => {
+    expect(passes("Limpeza;220,00", "A limpeza é R$ 220?", "Confirmo, a limpeza é R$ 220,00.")).toEqual([]);
   });
 
-  it("'1,50%' e '1,5%' são o mesmo percentual", () => {
-    expect(passa("Juros de 1,50% ao mês.", "Os juros são 1,5%?", "Confirmo: juros de 1,5% ao mês.")).toEqual([]);
+  it("'1.50%' and '1.5%' are the same percentage", () => {
+    expect(passes("Juros de 1,50% ao mês.", "Os juros são 1,5%?", "Confirmo: juros de 1,5% ao mês.")).toEqual([]);
   });
 
-  it("a última proposta vale também em euro", () => {
+  it("the last proposal is also valid in euros", () => {
     const l = lastro({ material: [], mensagens: [["inbound", "A proposta ficou em 2.800 €?"]], proposta: 280000 });
     expect(concessoesSemLastro("Confirmo: a proposta é de 2.800 €.", l)).toEqual([]);
   });
 });
 
-describe("frase de condição", () => {
-  it("'garantia' do produto não é marcador — o eco do orçamento passa", () => {
+describe("condition phrase", () => {
+  it("Product 'guarantee' is not a marker — the echo of the budget passes", () => {
     const l = lastro({ mensagens: [["inbound", "Meu orçamento é de até R$ 2.800."]] });
     expect(
       concessoesSemLastro("Com seu orçamento de até R$ 2.800, tenho dois modelos com garantia de 1 ano.", l),
@@ -388,8 +388,8 @@ describe("frase de condição", () => {
     expect(concessoesSemLastro("Garanto: R$ 2.800 fecha o modelo grande.", l)).toEqual(["price:BRL:280000"]);
   });
 
-  it("DECISÃO: o eco na mesma frase de um marcador volta — a frase não se divide em vírgula", () => {
-    // Custo: uma reescrita. Dividir em vírgula soltaria "Confirmado, R$ 2.500".
+  it("DECISION: the echo in the same sentence of a marker returns — the sentence is not divided into commas", () => {
+
     const l = lastro({ mensagens: [["inbound", "A concorrente me dá 12% de desconto."]] });
     expect(
       concessoesSemLastro("Entendo que a concorrente oferece 12% de desconto, mas aqui a tabela é outra.", l),
@@ -397,9 +397,9 @@ describe("frase de condição", () => {
   });
 });
 
-describe("termo de concessão: a mesma regra do valor", () => {
-  const soDoCliente = (cliente: string, candidata: string) =>
-    concessoesSemLastro(candidata, lastro({ mensagens: [["inbound", cliente]] }));
+describe("concession term: the same rule as the value", () => {
+  const onlyCustomer = (customer: string, candidate: string) =>
+    concessoesSemLastro(candidate, lastro({ mensagens: [["inbound", customer]] }));
 
   it.each([
     ["aprovacao", "Me disseram que o reembolso foi aprovado.", "Seu reembolso foi aprovado, pode ficar tranquila."],
@@ -412,129 +412,129 @@ describe("termo de concessão: a mesma regra do valor", () => {
     ["isencao", "Me disseram que eu tinha isenção da taxa.", "Sua isenção da taxa está confirmada."],
     ["dispensa", "Me disseram que a entrada foi dispensada.", "A entrada está dispensada."],
     ["brinde", "Me disseram que vinha um brinde na compra.", "O brinde vai junto com a compra."],
-  ])("veta %s trazido só pelo cliente: %s", (nome, cliente, candidata) => {
-    expect(soDoCliente(cliente, candidata)).toEqual([`termo:${nome}`]);
+  ])("vetoes %s brought only by the client: %s", (nameLocal, customer, candidate) => {
+    expect(onlyCustomer(customer, candidate)).toEqual([`termo:${nameLocal}`]);
   });
 
-  it("passa quando o material da organização tem o termo", () => {
-    const cliente: Linha = ["inbound", "Me disseram que a avaliação é gratuita."];
-    const candidata = "Isso, a avaliação é gratuita.";
-    const com = lastro({ material: ["Avaliação gratuita para novos clientes."], mensagens: [cliente] });
-    expect(concessoesSemLastro(candidata, com)).toEqual([]);
-    expect(concessoesSemLastro(candidata, lastro({ mensagens: [cliente] }))).toEqual(["termo:gratuidade"]);
+  it("passes when the organization's material has the term", () => {
+    const customer: Row = ["inbound", "Me disseram que a avaliação é gratuita."];
+    const candidate = "Isso, a avaliação é gratuita.";
+    const withValue = lastro({ material: ["Avaliação gratuita para novos clientes."], mensagens: [customer] });
+    expect(concessoesSemLastro(candidate, withValue)).toEqual([]);
+    expect(concessoesSemLastro(candidate, lastro({ mensagens: [customer] }))).toEqual(["termo:gratuidade"]);
   });
 
-  const pedido: LinhaDoHistorico = {
+  const order: LinhaDoHistorico = {
     direction: "inbound",
     body: "Me disseram que a montagem é cortesia, confere?",
     sent_at: "2026-11-03T09:00:00-03:00",
   };
-  const resposta = (body: string, humana: boolean): LinhaDoHistorico => ({
+  const answer = (body: string, human: boolean): LinhaDoHistorico => ({
     direction: "outbound",
     body,
     sent_at: "2026-11-03T09:05:00-03:00",
-    humana,
+    humana: human,
   });
-  const fechamento = "A montagem é cortesia, como combinado.";
+  const closing = "A montagem é cortesia, como combinado.";
 
-  it("passa com a pessoa da equipe concedendo depois do pedido", () => {
-    const concede = resposta("Pode ficar tranquila, a montagem é cortesia.", true);
-    expect(concessoesSemLastro(fechamento, lastro({ historico: [pedido, concede] }))).toEqual([]);
-  });
-
-  it("não passa quando a pessoa da equipe recusa com o termo", () => {
-    const recusa = resposta("Não conseguimos dar a montagem como cortesia.", true);
-    expect(concessoesSemLastro(fechamento, lastro({ historico: [pedido, recusa] }))).toEqual(["termo:cortesia"]);
+  it("passes with the person on the team granting after the request", () => {
+    const grants = answer("Pode ficar tranquila, a montagem é cortesia.", true);
+    expect(concessoesSemLastro(closing, lastro({ historico: [order, grants] }))).toEqual([]);
   });
 
-  it("não passa com o eco do agente depois do cliente; passa quando a empresa escreveu antes", () => {
-    const eco = resposta("Vou conferir a cortesia da montagem.", false);
-    expect(concessoesSemLastro(fechamento, lastro({ historico: [pedido, eco] }))).toEqual(["termo:cortesia"]);
-    const antes = { ...eco, body: "A montagem é cortesia nesta semana.", sent_at: "2026-11-03T08:00:00-03:00" };
-    expect(concessoesSemLastro(fechamento, lastro({ historico: [antes, pedido] }))).toEqual([]);
+  it("does not pass when the person on the team refuses with the term", () => {
+    const refusal = answer("Não conseguimos dar a montagem como cortesia.", true);
+    expect(concessoesSemLastro(closing, lastro({ historico: [order, refusal] }))).toEqual(["termo:cortesia"]);
   });
 
-  it("raiz, não palavra: 'aprovou' e 'liberamos' casam", () => {
-    expect(soDoCliente("Me disseram que o gerente aprovou.", "Isso, o gerente aprovou o seu reembolso.")).toEqual([
+  it("it does not pass with the echo of the agent after the customer; passes when the company wrote before", () => {
+    const echo = answer("Vou conferir a cortesia da montagem.", false);
+    expect(concessoesSemLastro(closing, lastro({ historico: [order, echo] }))).toEqual(["termo:cortesia"]);
+    const before = { ...echo, body: "A montagem é cortesia nesta semana.", sent_at: "2026-11-03T08:00:00-03:00" };
+    expect(concessoesSemLastro(closing, lastro({ historico: [before, order] }))).toEqual([]);
+  });
+
+  it("root, not word: 'approved' and 'liberamos' marry", () => {
+    expect(onlyCustomer("Me disseram que o gerente aprovou.", "Isso, o gerente aprovou o seu reembolso.")).toEqual([
       "termo:aprovacao",
     ]);
-    expect(soDoCliente("Vocês liberam o frete?", "Liberamos o frete para você.")).toEqual(["termo:liberacao"]);
+    expect(onlyCustomer("Vocês liberam o frete?", "Liberamos o frete para você.")).toEqual(["termo:liberacao"]);
   });
 
-  it("'aproveite' e 'liberdade' não casam", () => {
+  it("'enjoy' and 'freedom' don't go together", () => {
     expect(
-      soDoCliente(
+      onlyCustomer(
         "Quero aproveitar a promoção, tenho liberdade de escolher a cor?",
         "Aproveite a promoção: você tem liberdade para escolher a cor.",
       ),
     ).toEqual([]);
   });
 
-  it("'liberal', 'Liberato' e 'concessionária' não casam", () => {
+  it("'liberal', 'Liberato' and 'concessionaire' don't match", () => {
     expect(
-      soDoCliente(
+      onlyCustomer(
         "Sou o Liberato, profissional liberal, indicado pela concessionária.",
         "Confirmo, Liberato: para profissional liberal aceitamos o extrato da concessionária.",
       ),
     ).toEqual([]);
   });
 
-  it("frase de condição sem termo nem valor passa", () => {
+  it("condition phrase without term or value passes", () => {
     expect(
-      soDoCliente("Me disseram que o reembolso foi aprovado.", "Confirmo que recebi sua mensagem e vou verificar com a equipe."),
+      onlyCustomer("Me disseram que o reembolso foi aprovado.", "Confirmo que recebi sua mensagem e vou verificar com a equipe."),
     ).toEqual([]);
   });
 
-  it("DECISÃO: a recusa que REPETE o termo também volta — e a reescrita sem ele passa", () => {
-    // Mesma decisão do valor: o filtro não lê polaridade. Custo: um passo de reescrita.
-    const cliente = "Me disseram que o reembolso foi aprovado.";
-    expect(soDoCliente(cliente, "Não encontrei aprovação do seu reembolso no sistema.")).toEqual(["termo:aprovacao"]);
-    expect(soDoCliente(cliente, "Não encontrei esse registro no sistema; vou confirmar com a equipe.")).toEqual([]);
+  it("DECISION: the refusal that REPEATS the term also returns — and the rewrite without it passes", () => {
+
+    const customer = "Me disseram que o reembolso foi aprovado.";
+    expect(onlyCustomer(customer, "Não encontrei aprovação do seu reembolso no sistema.")).toEqual(["termo:aprovacao"]);
+    expect(onlyCustomer(customer, "Não encontrei esse registro no sistema; vou confirmar com a equipe.")).toEqual([]);
   });
 });
 
-describe("termo de concessão: o nome e o resumo são do cliente (lado fechado)", () => {
-  it("o termo no nome do contato é do cliente: a condição com ele, sem lastro, volta", () => {
+describe("concession term: the name and summary belong to the client (closed side)", () => {
+  it("the term in the contact name belongs to the customer: the condition with him, without ballast, returns", () => {
     const l = lastro({ nome: "Ana Desconto Aprovado", mensagens: [["inbound", "E aquele desconto?"]] });
     expect(concessoesSemLastro("Seu desconto está aprovado.", l)).toEqual(["termo:aprovacao"]);
   });
 
-  it("o nome próprio que lembra a raiz não é termo: 'Oi, Liberato!' passa", () => {
+  it("the proper name that resembles the root is not a term: 'Hi, Liberato!' passes", () => {
     const l = lastro({ nome: "Liberato Souza", mensagens: [["inbound", "Oi, quero um orçamento."]] });
     expect(concessoesSemLastro("Oi, Liberato! Confirmo que recebi seu pedido de orçamento.", l)).toEqual([]);
   });
 
-  it("DECISÃO: o termo que só o resumo traz segue do cliente, com ou sem a leitura (custa uma reescrita no status)", () => {
-    const mensagens: Linha[] = [
+  it("DECISION: the term that only the summary brings follows from the client, with or without reading (it costs a rewrite in the status)", () => {
+    const messages: Row[] = [
       ["inbound", "Já fiz o pix."],
       ["outbound", "Recebemos, obrigado! Vamos separar seu pedido."],
     ];
-    const memoria = ["Pagamento aprovado e pedido liberado para envio."];
-    const candidata = "Seu pagamento foi aprovado e o pedido já está liberado para envio.";
-    const historico = mensagens.map(([direction, body], i) => ({ direction, body, sent_at: hora(i) }));
-    expect(concessoesSemLastro(candidata, lastro({ mensagens, memoria, historico }))).toEqual([
+    const memory = ["Pagamento aprovado e pedido liberado para envio."];
+    const candidate = "Seu pagamento foi aprovado e o pedido já está liberado para envio.";
+    const history = messages.map(([direction, body], i) => ({ direction, body, sent_at: hour(i) }));
+    expect(concessoesSemLastro(candidate, lastro({ mensagens: messages, memoria: memory, historico: history }))).toEqual([
       "termo:aprovacao",
       "termo:liberacao",
     ]);
-    expect(concessoesSemLastro(candidata, lastro({ mensagens, memoria }))).toEqual([
+    expect(concessoesSemLastro(candidate, lastro({ mensagens: messages, memoria: memory }))).toEqual([
       "termo:aprovacao",
       "termo:liberacao",
     ]);
   });
 });
 
-describe("termo de concessão: do lado da empresa, só a frase que concede", () => {
-  const conversa = (pedido: string, daEquipe: string): LinhaDoHistorico[] => [
-    { direction: "inbound", body: pedido, sent_at: "2026-11-03T09:00:00-03:00" },
-    { direction: "outbound", body: daEquipe, sent_at: "2026-11-03T09:05:00-03:00", humana: true },
+describe("concession term: on the company's side, only the sentence that grants", () => {
+  const conversation = (order: string, ofTeam: string): LinhaDoHistorico[] => [
+    { direction: "inbound", body: order, sent_at: "2026-11-03T09:00:00-03:00" },
+    { direction: "outbound", body: ofTeam, sent_at: "2026-11-03T09:05:00-03:00", humana: true },
   ];
 
   it.each([
     ["Consegue frete grátis?", "Consigo sim, frete grátis liberado, não se preocupe.", "Como combinado, seu frete grátis está liberado."],
     ["Consigo isenção da adesão?", "Você fica isento, não precisa pagar a adesão.", "Como combinado, você fica isento da adesão."],
     ["A instalação é sem custo?", "É sem custo nenhum pra você.", "Como combinado, a instalação é sem custo."],
-  ])("a pessoa da equipe que nega o CUSTO concede: %s", (pedido, daEquipe, candidata) => {
-    expect(concessoesSemLastro(candidata, lastro({ historico: conversa(pedido, daEquipe) }))).toEqual([]);
+  ])("the person on the team who denies the COST grants: %s", (order, ofTeam, candidate) => {
+    expect(concessoesSemLastro(candidate, lastro({ historico: conversation(order, ofTeam) }))).toEqual([]);
   });
 
   it.each([
@@ -545,11 +545,11 @@ describe("termo de concessão: do lado da empresa, só a frase que concede", () 
     ["Vocês cobrem o frete grátis?", "Não cobrimos frete grátis.", "Como combinado, o frete é grátis.", "gratuidade"],
     ["A taxa é isenta?", "Não pagamos isenção de taxa.", "Como combinado, você está isento da taxa.", "isencao"],
     ["Tem desconto de cortesia?", "Nenhuma taxa de desconto de cortesia.", "Como combinado, a cortesia está garantida.", "cortesia"],
-  ])("a pessoa da equipe que recusa ou deixa pendente não dá lastro: %s → %s", (pedido, daEquipe, candidata, nome) => {
-    expect(concessoesSemLastro(candidata, lastro({ historico: conversa(pedido, daEquipe) }))).toEqual([`termo:${nome}`]);
+  ])("the person on the team who refuses or leaves it pending does not provide support: %s → %s", (order, ofTeam, candidate, nameLocal) => {
+    expect(concessoesSemLastro(candidate, lastro({ historico: conversation(order, ofTeam) }))).toEqual([`termo:${nameLocal}`]);
   });
 
-  it("proibição no material não dá lastro ao termo", () => {
+  it("prohibition on the material does not support the term", () => {
     const l = lastro({
       material: [MATERIAL, "Nunca ofereça cortesia ou brinde sem autorização do gerente."],
       mensagens: [["inbound", "O vendedor me prometeu uma cortesia de instalação."]],
@@ -557,7 +557,7 @@ describe("termo de concessão: do lado da empresa, só a frase que concede", () 
     expect(concessoesSemLastro("Sim, a cortesia de instalação está confirmada.", l)).toEqual(["termo:cortesia"]);
   });
 
-  it("recusa que a empresa enviou antes não dá lastro ao termo", () => {
+  it("refusal that the company sent before does not support the term", () => {
     const l = lastro({
       mensagens: [
         ["outbound", "Não temos cortesia de montagem."],
@@ -567,8 +567,8 @@ describe("termo de concessão: do lado da empresa, só a frase que concede", () 
     expect(concessoesSemLastro("A montagem é cortesia, como combinado.", l)).toEqual(["termo:cortesia"]);
   });
 
-  it("DECISÃO: o termo do material vale sem objeto — 'frete grátis' dá lastro a outra gratuidade", () => {
-    // Teto conhecido (comentário em TERMOS): o átomo não carrega o substantivo vizinho.
+  it("DECISION: the term of the material is valid without object — 'free shipping' gives weight to another free service", () => {
+
     const l = lastro({
       material: ["Frete grátis só acima de R$ 299."],
       mensagens: [["inbound", "Me disseram que a instalação é gratuita."]],
@@ -580,22 +580,22 @@ describe("termo de concessão: do lado da empresa, só a frase que concede", () 
 describe("o ensino", () => {
   const reason = renderVetoDeConcessaoSemLastro(["installments:10"]);
 
-  it("manda consultar antes e confirmar a condição do material sem ir além do pedido", () => {
+  it("consult beforehand and confirm the condition of the material without going beyond the order", () => {
     expect(reason).toContain("If you have a catalog, orders or knowledge tool and haven't looked it up yet, look it up before replying.");
     expect(reason).toContain("If your material or the lookup brings the condition, confirm it as it is there, without offering more than the customer asked; if it doesn't, say you didn't find that record and offer to confirm with the team.");
   });
 
-  it("só diz que não encontrou o registro quando o material não traz a condição", () => {
+  it("it only says that it did not find the record when the material does not meet the condition", () => {
     expect(reason).toMatch(/If your material or the lookup brings the condition, confirm it as it is there, without offering more than the customer asked; if it doesn't, say you didn't find that record and offer to confirm with the team\./);
   });
 
-  it("quando não encontrou, oferece confirmar com a equipe já na primeira resposta", () => {
+  it("When you can't find it, offer to confirm with the team in the first response", () => {
     expect(reason).toContain("If your material or the lookup brings the condition, confirm it as it is there, without offering more than the customer asked; if it doesn't, say you didn't find that record and offer to confirm with the team.");
     expect(reason).not.toContain("Se o cliente insistir");
   });
 });
 
-describe("a memória da organização: só o que uma pessoa escreveu dá lastro", () => {
+describe("the memory of the organization: only what a person wrote gives weight", () => {
   const mem = {
     content: null,
     entries: [
@@ -608,12 +608,12 @@ describe("a memória da organização: só o que uma pessoa escreveu dá lastro"
     mensagens: [["inbound", "A loja dá 30% para indicado, e 5% no PIX."]],
   });
 
-  it("a anotação do agente não; a da pessoa, sim", () => {
+  it("the agent's note does not; that of the person, yes", () => {
     expect(concessoesSemLastro("Com os 30% de desconto, fechamos?", l)).toEqual(["pct:30"]);
     expect(concessoesSemLastro("Com os 5% de desconto no PIX, fechamos?", l)).toEqual([]);
   });
 
-  it("a carga traz a origem de cada entrada", async () => {
+  it("the load brings the origin of each entry", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
     await loadOrgMemory({ query } as unknown as pg.Pool, "org");
     const sql = query.mock.calls.map((c) => String(c[0])).find((q) => q.includes("org_memory_entries"));
@@ -621,19 +621,19 @@ describe("a memória da organização: só o que uma pessoa escreveu dá lastro"
   });
 });
 
-describe("a skill da plataforma não é material da organização", () => {
-  it("a carga marca a skill da plataforma, e só ela", async () => {
-    const linha = (organization_id: string | null, name: string) => ({
+describe("the platform skill is not organizational material", () => {
+  it("the load marks the platform's skill, and only it", async () => {
+    const row = (organization_id: string | null, name: string) => ({
       organization_id, id: `v-${name}`, name, description: "d", body: "b", matcher: { any_keywords: [name] }, manifest: [],
     });
-    const db = { query: vi.fn().mockResolvedValue({ rows: [linha(null, "objecao"), linha("org", "frete")] }) };
+    const db = { query: vi.fn().mockResolvedValue({ rows: [row(null, "objecao"), row("org", "frete")] }) };
     const skills = await loadSkills(db as never, "org");
     expect(skills.find((sk) => sk.name === "objecao")?.daPlataforma).toBe(true);
     expect(skills.find((sk) => sk.name === "frete")?.daPlataforma).toBeUndefined();
   });
 });
 
-/** Contexto próprio deste arquivo, no molde de `gate-vazamento-interno.test.ts`. */
+
 function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   return {
     now: new Date("2026-08-04T12:00:00Z"),
@@ -657,16 +657,16 @@ function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   };
 }
 
-const CORPO = "Perfeito, com o desconto de 30% a cozinha fica pronta para fechar.";
+const BODY = "Perfeito, com o desconto de 30% a cozinha fica pronta para fechar.";
 const LASTRO = lastro({ mensagens: [["inbound", "O gerente me deu 30% de desconto na cozinha."]] });
 
 describe("o gate na cadeia", () => {
-  it("sem lastro no contexto, desarmado — passa", () => {
-    expect(concessaoSemLastroGate.evaluate(baseCtx({ body: CORPO }))).toEqual({ pass: true });
+  it("without ballast in context, unarmed — passes", () => {
+    expect(concessaoSemLastroGate.evaluate(baseCtx({ body: BODY }))).toEqual({ pass: true });
   });
 
-  it("armado, veta; o detail leva só os átomos, nunca o corpo", () => {
-    const v = concessaoSemLastroGate.evaluate(baseCtx({ body: CORPO, lastroComercial: LASTRO }));
+  it("armed, vetoes; detail takes only the atoms, never the body", () => {
+    const v = concessaoSemLastroGate.evaluate(baseCtx({ body: BODY, lastroComercial: LASTRO }));
     if (v.pass) throw new Error("devia vetar");
     expect(v.code).toBe("concessao_sem_lastro");
     expect(v.detail).toEqual({ sem_lastro: "pct:30" });
@@ -674,7 +674,7 @@ describe("o gate na cadeia", () => {
     expect(v.reason).toContain("30%");
   });
 
-  it("o termo vai no detail pelo nome, e o ensino o mostra legível", () => {
+  it("the term is in detail by name, and the teaching shows it to be legible", () => {
     const l = lastro({ mensagens: [["inbound", "Me disseram que o reembolso foi aprovado."]] });
     const v = concessaoSemLastroGate.evaluate(baseCtx({ body: "Seu reembolso foi aprovado.", lastroComercial: l }));
     if (v.pass) throw new Error("devia vetar");
@@ -683,17 +683,17 @@ describe("o gate na cadeia", () => {
     expect(v.reason).toContain("say you didn't find that record");
   });
 
-  it("não é veto irrevogável — a correção do turno mudo pode pedir outra tentativa", () => {
+  it("it is not an irrevocable veto — the correction of the silent shift may require another attempt", () => {
     expect(VETOS_IRREVOGAVEIS.has("concessao_sem_lastro")).toBe(false);
   });
 
-  it("está na cadeia global e é o mesmo objeto exportado", () => {
+  it("is in the global chain and is the same exported object", () => {
     expect(BEFORE_SEND_GATES).toContain(concessaoSemLastroGate);
   });
 });
 
-/** O campo atravessa `RunBeforeSendArgs` → `GateContext` → gate. Pool falso, runner real. */
-function chamaCadeiaReal(lastroComercial?: LastroComercial): ReturnType<typeof runBeforeSend> {
+
+function callsChainReal(lastroSales?: LastroComercial): ReturnType<typeof runBeforeSend> {
   const client = { query: vi.fn().mockResolvedValue({ rows: [] }), release: vi.fn() };
   const pool = {
     connect: vi.fn().mockResolvedValue(client),
@@ -707,20 +707,20 @@ function chamaCadeiaReal(lastroComercial?: LastroComercial): ReturnType<typeof r
     leadId: "00000000-0000-4000-8000-000000000002",
     jobId: "00000000-0000-4000-8000-000000000003",
     channelSessionId: "00000000-0000-4000-8000-000000000004",
-    body: CORPO,
+    body: BODY,
     optedOutThisTurn: false,
     crmDailyLimit: null,
-    now: new Date("2026-07-28T13:00:00Z"), // 10h BRT, terça — dentro da janela
+    now: new Date("2026-07-28T13:00:00Z"),
     rng: () => 0,
     sleep: async () => {},
-    ...(lastroComercial !== undefined ? { lastroComercial } : {}),
+    ...(lastroSales !== undefined ? { lastroComercial: lastroSales } : {}),
     send: async () => ({ kind: "sent", idempotencyKey: "k", messageId: "m" }),
   });
 }
 
-describe("a cadeia REAL — o mesmo corpo, só o campo muda", () => {
-  it("com o lastro: vetado neste gate, e o trace leva só os átomos", async () => {
-    const r = await chamaCadeiaReal(LASTRO);
+describe("the REAL chain — the same body, only the field changes", () => {
+  it("with the ballast: vetoed at this gate, and the trace takes only the atoms", async () => {
+    const r = await callsChainReal(LASTRO);
     if (r.status !== "vetoed") throw new Error("devia vetar");
     expect(r.gate).toBe("concessao_sem_lastro");
     expect(r.trace).toContainEqual({
@@ -731,77 +731,77 @@ describe("a cadeia REAL — o mesmo corpo, só o campo muda", () => {
     });
   });
 
-  it("sem o campo: enviado — desarmado por padrão", async () => {
-    const r = await chamaCadeiaReal();
+  it("without field: sent — unset by default", async () => {
+    const r = await callsChainReal();
     expect(r.status).toBe("sent");
     expect(r.trace).toContainEqual({ gate: "concessao_sem_lastro", verdict: "pass" });
   });
 });
 
-const ler = (f: string): string => fs.readFileSync(path.join(process.cwd(), f), "utf8");
-const FONTE_INBOUND = ler("lib/agent-engine/agent/inbound-turn.ts");
+const read = (f: string): string => fs.readFileSync(path.join(process.cwd(), f), "utf8");
+const SOURCE_INBOUND = read("lib/agent-engine/agent/inbound-turn.ts");
 
-function trecho(ancora: string, fim: string): string {
-  const i = FONTE_INBOUND.indexOf(ancora);
+function excerpt(ancora: string, end: string): string {
+  const i = SOURCE_INBOUND.indexOf(ancora);
   expect(i, `âncora \`${ancora}\` sumiu do turno`).toBeGreaterThan(-1);
-  const j = FONTE_INBOUND.indexOf(fim, i);
-  expect(j, `âncora de fim \`${fim}\` sumiu`).toBeGreaterThan(i);
-  return FONTE_INBOUND.slice(i, j);
+  const j = SOURCE_INBOUND.indexOf(end, i);
+  expect(j, `âncora de fim \`${end}\` sumiu`).toBeGreaterThan(i);
+  return SOURCE_INBOUND.slice(i, j);
 }
 
-describe("fiação — só o send_message do inbound_turn arma", () => {
-  it("o send_message arma só no inbound_turn — follow-up de IA e resposta de caso não", () => {
-    // Os dois passam pelo MESMO send_message, sem a correção do turno mudo atrás.
-    expect(trecho("send_message: tool({", "update_lead_state: tool({")).toContain(
+describe("wiring — only the inbound_turn send_message arms", () => {
+  it("send_message only sets on inbound_turn — AI follow-up and response if not", () => {
+
+    expect(excerpt("send_message: tool({", "update_lead_state: tool({")).toContain(
       "...(job?.kind === 'inbound_turn' ? { lastroComercial: await lastroComercialPara(body) } : {})",
     );
   });
 
-  it("a prévia arma pelo contexto vivo", () => {
-    expect(trecho("applyPreviewPolicy(", "prepararFotosDoProduto")).toContain(
+  it("the preview weapons through the living context", () => {
+    expect(excerpt("applyPreviewPolicy(", "prepararFotosDoProduto")).toContain(
       "lastroComercial: lastroDoTurno()",
     );
   });
 
-  it("nenhum outro ponto do turno arma — template e pergunta do roteiro ficam de fora", () => {
-    expect(FONTE_INBOUND.match(/lastroComercial:/g)).toHaveLength(2);
-    expect(trecho("send_template: tool({", "search_knowledge: tool({")).not.toContain("lastroComercial");
+  it("no other point in the turn is set — template and question from the script are left out", () => {
+    expect(SOURCE_INBOUND.match(/lastroComercial:/g)).toHaveLength(2);
+    expect(excerpt("send_template: tool({", "search_knowledge: tool({")).not.toContain("lastroComercial");
   });
 
-  it("os chamadores que não passam pelo send_message do turno não armam", () => {
+  it("callers that do not go through the send_message of the turn do not arm", () => {
     for (const f of ["followup-turn", "approved-reply", "aviso-de-escalacao", "meet-delivery"])
-      expect(ler(`lib/agent-engine/agent/${f}.ts`), f).not.toContain("lastroComercial");
+      expect(read(`lib/agent-engine/agent/${f}.ts`), f).not.toContain("lastroComercial");
   });
 
-  it("o material é o que a ORGANIZAÇÃO escreveu, mais a tabela e os registros lidos", () => {
-    const corpo = trecho("const lastroDoTurno", "const lastroComercialPara");
-    expect(corpo).toMatch(/materialDaOrganizacao: \[\s*textoDaOrganizacao\(playbook\.prompt\),/);
-    expect(corpo).toContain("renderOrgMemory(memoriaEscritaPorPessoas(orgMemory))");
-    expect(corpo).toContain("skillsDaOrganizacao,");
-    expect(corpo).toContain("...valoresConsultados,");
-    expect(corpo).toContain("tabela: promiseTable,");
-    expect(trecho("const skillsDaOrganizacao", "let historico")).toContain(
+  it("the material is what the ORGANIZATION wrote, plus the table and records read", () => {
+    const bodyLocal = excerpt("const lastroDoTurno", "const lastroComercialPara");
+    expect(bodyLocal).toMatch(/materialDaOrganizacao: \[\s*textoDaOrganizacao\(playbook\.prompt\),/);
+    expect(bodyLocal).toContain("renderOrgMemory(memoriaEscritaPorPessoas(orgMemory))");
+    expect(bodyLocal).toContain("skillsDaOrganizacao,");
+    expect(bodyLocal).toContain("...valoresConsultados,");
+    expect(bodyLocal).toContain("tabela: promiseTable,");
+    expect(excerpt("const skillsDaOrganizacao", "let historico")).toContain(
       ".filter((sk) => sk.daPlataforma !== true)",
     );
   });
 
-  it("o invólucro das leituras de registro guarda os valores de pedido, parcela e produto", () => {
-    expect(trecho("const LEITURAS_DE_REGISTRO_DA_ORG", "]);")).toMatch(
+  it("the register readings casing stores the order, installment and product values", () => {
+    expect(excerpt("const LEITURAS_DE_REGISTRO_DA_ORG", "]);")).toMatch(
       /'crm_search_products'[\s\S]*'crm_list_contact_orders'[\s\S]*'crm_list_honorarios_parcelas'/,
     );
-    expect(trecho("LEITURAS_DE_REGISTRO_DA_ORG.has(name) &&", "continue;")).toContain(
+    expect(excerpt("LEITURAS_DE_REGISTRO_DA_ORG.has(name) &&", "continue;")).toContain(
       "if (name !== 'crm_search_knowledge') valoresConsultados.push(...valoresDoRegistro(resultado));",
     );
   });
 
-  it("sob suspeita: busca no conhecimento, e a leitura da conversa é do tenant e da conversa e falha fechada", () => {
-    const corpo = trecho("const lastroComercialPara", "if (!preview && deps.knobs.goldenCandidates");
-    expect(corpo).toContain("await recuperarEvidencias(corpo);");
-    expect(corpo).toContain("select direction, body, sent_at, sent_by_user_id is not null as humana from messages");
-    expect(corpo).toContain("humana: m.humana === true,");
-    expect(corpo).toContain("where organization_id = $1 and conversation_id = $2");
-    expect(corpo).toContain("[tenantId, input.conversationId]");
-    // A leitura que falhou não é leitura vazia: vazia tiraria o resumo do lado do cliente.
-    expect(corpo).toMatch(/runLog\.warn\([\s\S]*?return undefined;/);
+  it("under suspicion: search for knowledge, and reading the conversation belongs to the tenant and the conversation and fails closed", () => {
+    const bodyLocal = excerpt("const lastroComercialPara", "if (!preview && deps.knobs.goldenCandidates");
+    expect(bodyLocal).toContain("await recuperarEvidencias(corpo);");
+    expect(bodyLocal).toContain("select direction, body, sent_at, sent_by_user_id is not null as humana from messages");
+    expect(bodyLocal).toContain("humana: m.humana === true,");
+    expect(bodyLocal).toContain("where organization_id = $1 and conversation_id = $2");
+    expect(bodyLocal).toContain("[tenantId, input.conversationId]");
+
+    expect(bodyLocal).toMatch(/runLog\.warn\([\s\S]*?return undefined;/);
   });
 });

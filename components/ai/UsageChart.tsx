@@ -19,9 +19,9 @@ interface Props {
   payload: UsagePayload;
 }
 
-function formatDateTick(s: string, idioma: string): string {
+function formatDateTick(s: string, language: string): string {
   const d = new Date(`${s}T00:00:00Z`);
-  return d.toLocaleDateString(idioma, {
+  return d.toLocaleDateString(language, {
     day: "2-digit",
     month: "2-digit",
     timeZone: "UTC",
@@ -64,7 +64,7 @@ const tooltipStyle = {
 };
 
 export function UsageChart({ payload }: Props) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagOfLanguage = useTagDeIdioma();
   const t = useT();
   const { series } = payload;
 
@@ -99,7 +99,7 @@ export function UsageChart({ payload }: Props) {
               <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
               <XAxis
                 dataKey="day"
-                tickFormatter={(v) => formatDateTick(v, tagDoIdioma)}
+                tickFormatter={(v) => formatDateTick(v, tagOfLanguage)}
                 tick={{ fontSize: 11 }}
                 tickLine={false}
                 axisLine={false}
@@ -114,7 +114,7 @@ export function UsageChart({ payload }: Props) {
               />
               <Tooltip
                 formatter={(value) => [formatCentsUSD(Number(value)), t("Cost")]}
-                labelFormatter={(label) => formatDateTick(String(label), tagDoIdioma)}
+                labelFormatter={(label) => formatDateTick(String(label), tagOfLanguage)}
                 contentStyle={tooltipStyle}
               />
               <Line
@@ -141,7 +141,7 @@ export function UsageChart({ payload }: Props) {
               <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
               <XAxis
                 dataKey="day"
-                tickFormatter={(v) => formatDateTick(v, tagDoIdioma)}
+                tickFormatter={(v) => formatDateTick(v, tagOfLanguage)}
                 tick={{ fontSize: 11 }}
                 tickLine={false}
                 axisLine={false}
@@ -156,7 +156,7 @@ export function UsageChart({ payload }: Props) {
               />
               <Tooltip
                 formatter={(value) => [formatNumber(Number(value)), t("Tokens")]}
-                labelFormatter={(label) => formatDateTick(String(label), tagDoIdioma)}
+                labelFormatter={(label) => formatDateTick(String(label), tagOfLanguage)}
                 contentStyle={tooltipStyle}
               />
               <Line
@@ -183,7 +183,7 @@ export function UsageChart({ payload }: Props) {
               <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
               <XAxis
                 dataKey="day"
-                tickFormatter={(v) => formatDateTick(v, tagDoIdioma)}
+                tickFormatter={(v) => formatDateTick(v, tagOfLanguage)}
                 tick={{ fontSize: 11 }}
                 tickLine={false}
                 axisLine={false}
@@ -193,21 +193,17 @@ export function UsageChart({ payload }: Props) {
                 tick={{ fontSize: 11 }}
                 tickLine={false}
                 axisLine={false}
-                // O eixo TAMBÉM em segundos. Traduzir só o título e o tooltip
-                // deixaria a régua contradizendo o rótulo — o gráfico diria …
                 tickFormatter={(v: number) =>
                   (v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })
                 }
                 width={40}
               />
               <Tooltip
-                // Segundos, não milissegundos: 17.621 ms não diz nada a quem
-                // atende; 17,6 s diz.
                 formatter={(value, name) => [
                   `${(Number(value) / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`,
                   name,
                 ]}
-                labelFormatter={(label) => formatDateTick(String(label), tagDoIdioma)}
+                labelFormatter={(label) => formatDateTick(String(label), tagOfLanguage)}
                 contentStyle={tooltipStyle}
               />
               <Legend wrapperStyle={{ fontSize: 11 }} />
@@ -244,7 +240,7 @@ export function UsageChart({ payload }: Props) {
               <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
               <XAxis
                 dataKey="day"
-                tickFormatter={(v) => formatDateTick(v, tagDoIdioma)}
+                tickFormatter={(v) => formatDateTick(v, tagOfLanguage)}
                 tick={{ fontSize: 11 }}
                 tickLine={false}
                 axisLine={false}
@@ -259,7 +255,7 @@ export function UsageChart({ payload }: Props) {
               />
               <Tooltip
                 formatter={(value) => [`${Number(value).toFixed(2)}%`, t("Handoff")]}
-                labelFormatter={(label) => formatDateTick(String(label), tagDoIdioma)}
+                labelFormatter={(label) => formatDateTick(String(label), tagOfLanguage)}
                 contentStyle={tooltipStyle}
               />
               <Line

@@ -3,85 +3,85 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "../..");
 
-const DOCUMENTOS = ["README.md", "docs/SETUP.md"];
+const DOCUMENTS = ["README.md", "docs/SETUP.md"];
 
-/** O documento que os outros têm de espelhar. Se ele mudar, os outros o seguem. */
+
 const REFERENCIA = "README.md";
 
-const EXIGIDAS = ["vector", "citext", "pg_trgm"];
+const REQUIRED = ["vector", "citext", "pg_trgm"];
 
 const DIVERGENCIAS_CONGELADAS: ReadonlyArray<{ arquivo: string; motivo: string }> = [];
 
-const DECLARACAO =
+const DECLARATION =
   /create\s+extension\s+(?:if\s+not\s+exists\s+)?([a-z0-9_]+)(?:\s+with\s+schema\s+([a-z0-9_]+))?/gi;
 
-/** A linha que APLICA o schema. Extensão habilitada depois dela é instrução inútil. */
-const APLICA_O_BASELINE = /psql[^\n]*-f\s+supabase\/baseline\.sql/;
 
-interface Declaracao {
+const APPLIES_BASELINE = /psql[^\n]*-f\s+supabase\/baseline\.sql/;
+
+interface Declaration {
   nome: string;
   schema: string | null;
-  /** índice 0-based da linha no arquivo — comparado com outro índice, nunca impresso como "linha N". */
+
   indice: number;
 }
 
-function linhas(doc: string): string[] {
-  return fs.readFileSync(path.join(RAIZ, doc), "utf8").split("\n");
+function rows(doc: string): string[] {
+  return fs.readFileSync(path.join(ROOT, doc), "utf8").split("\n");
 }
 
-function extensoesDeclaradas(doc: string): Declaracao[] {
-  const declaradas: Declaracao[] = [];
-  linhas(doc).forEach((linha, indice) => {
-    // `matchAll` devolve `undefined` por grupo ausente e o repo tem
-    // `noUncheckedIndexedAccess`: o nome é lido com guarda, não com `!`.
-    for (const casamento of linha.matchAll(DECLARACAO)) {
-      const nome = casamento[1];
-      if (!nome) continue;
-      declaradas.push({
-        nome: nome.toLowerCase(),
-        schema: casamento[2]?.toLowerCase() ?? null,
-        indice,
+function extensionsDeclared(doc: string): Declaration[] {
+  const declared: Declaration[] = [];
+  rows(doc).forEach((row, index) => {
+
+
+    for (const matching of row.matchAll(DECLARATION)) {
+      const name = matching[1];
+      if (!name) continue;
+      declared.push({
+        nome: name.toLowerCase(),
+        schema: matching[2]?.toLowerCase() ?? null,
+        indice: index,
       });
     }
   });
-  return declaradas;
+  return declared;
 }
 
-/** Conjunto comparável: nome + schema, ordenado. `public.vector` ≠ `vector` sem schema. */
-function conjunto(doc: string): string[] {
-  return extensoesDeclaradas(doc)
+
+function setValue(doc: string): string[] {
+  return extensionsDeclared(doc)
     .map((d) => `${d.nome}@${d.schema ?? "(sem schema)"}`)
     .sort();
 }
 
-function indiceQueAplicaOBaseline(doc: string): number {
-  return linhas(doc).findIndex((linha) => APLICA_O_BASELINE.test(linha));
+function indexThatAppliesBaseline(doc: string): number {
+  return rows(doc).findIndex((row) => APPLIES_BASELINE.test(row));
 }
 
-function congelado(doc: string): boolean {
+function frozen(doc: string): boolean {
   return DIVERGENCIAS_CONGELADAS.some((d) => d.arquivo === doc);
 }
 
-describe("o bloco de `create extension` do setup diz o mesmo nos três documentos", () => {
-  it("controle: os três documentos existem e a extração acha o bloco", () => {
-    for (const doc of DOCUMENTOS) {
-      expect(fs.existsSync(path.join(RAIZ, doc)), `documento sumiu: ${doc}`).toBe(true);
-      expect(linhas(doc).length, `${doc} está vazio`).toBeGreaterThan(100);
+describe("the `create extension` block in the setup says the same in all three documents", () => {
+  it("control: the three documents exist and the extraction finds the block", () => {
+    for (const doc of DOCUMENTS) {
+      expect(fs.existsSync(path.join(ROOT, doc)), `documento sumiu: ${doc}`).toBe(true);
+      expect(rows(doc).length, `${doc} está vazio`).toBeGreaterThan(100);
     }
 
-    expect(conjunto(REFERENCIA).join(" ")).toBe(
+    expect(setValue(REFERENCIA).join(" ")).toBe(
       ["citext@public", "pg_trgm@public", "vector@public"].join(" "),
     );
   });
 
-  it("⭐ os documentos que ensinam a instalar declaram o MESMO conjunto de extensões", () => {
-    const referencia = conjunto(REFERENCIA).join(" ");
+  it("⭐ the documents that teach how to install declare the SAME set of extensions", () => {
+    const referencia = setValue(REFERENCIA).join(" ");
 
-    const divergentes = DOCUMENTOS.filter((doc) => doc !== REFERENCIA && !congelado(doc))
-      .filter((doc) => conjunto(doc).join(" ") !== referencia)
-      .map((doc) => `${doc} declara [${conjunto(doc).join(", ") || "nada"}]`);
+    const divergentes = DOCUMENTS.filter((doc) => doc !== REFERENCIA && !frozen(doc))
+      .filter((doc) => setValue(doc).join(" ") !== referencia)
+      .map((doc) => `${doc} declara [${setValue(doc).join(", ") || "nada"}]`);
 
     expect(
       divergentes,
@@ -92,76 +92,76 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
     ).toEqual([]);
   });
 
-  it("cada documento cobre o que o schema exige, e com o MESMO schema", () => {
-    const faltando: string[] = [];
-    const schemaErrado: string[] = [];
+  it("each document covers what the schema requires, and with the SAME schema", () => {
+    const missing: string[] = [];
+    const schemaWrong: string[] = [];
 
-    for (const doc of DOCUMENTOS) {
-      if (congelado(doc)) continue; // coberto pela dívida congelada, cobrada no último teste
-      const declaradas = extensoesDeclaradas(doc);
-      const nomes = declaradas.map((d) => d.nome);
+    for (const doc of DOCUMENTS) {
+      if (frozen(doc)) continue;
+      const declared = extensionsDeclared(doc);
+      const names = declared.map((d) => d.nome);
 
-      for (const exigida of EXIGIDAS) {
-        if (!nomes.includes(exigida)) faltando.push(`${doc} → falta \`${exigida}\``);
+      for (const required of REQUIRED) {
+        if (!names.includes(required)) missing.push(`${doc} → falta \`${required}\``);
       }
 
-      for (const d of declaradas) {
-        if (d.schema !== "public") schemaErrado.push(`${doc} → \`${d.nome}\` com schema ${d.schema ?? "nenhum"}`);
+      for (const d of declared) {
+        if (d.schema !== "public") schemaWrong.push(`${doc} → \`${d.nome}\` com schema ${d.schema ?? "nenhum"}`);
       }
     }
 
-    expect(faltando, `extensão exigida pelo schema e ausente do passo manual:\n${faltando.join("\n")}`).toEqual([]);
+    expect(missing, `extensão exigida pelo schema e ausente do passo manual:\n${missing.join("\n")}`).toEqual([]);
     expect(
-      schemaErrado,
-      `extensão habilitada fora de \`public\` — o baseline a referencia em public:\n${schemaErrado.join("\n")}`,
+      schemaWrong,
+      `extensão habilitada fora de \`public\` — o baseline a referencia em public:\n${schemaWrong.join("\n")}`,
     ).toEqual([]);
   });
 
-  it("⭐ o bloco aparece ANTES da linha que aplica o baseline", () => {
-    const problemas: string[] = [];
+  it("⭐ the block appears BEFORE the line that applies the baseline", () => {
+    const problems: string[] = [];
 
-    for (const doc of DOCUMENTOS) {
-      const bloco = extensoesDeclaradas(doc);
-      const baseline = indiceQueAplicaOBaseline(doc);
+    for (const doc of DOCUMENTS) {
+      const block = extensionsDeclared(doc);
+      const baseline = indexThatAppliesBaseline(doc);
 
-      if (bloco.length === 0) {
-        if (!congelado(doc)) problemas.push(`${doc} → não declara extensão nenhuma`);
-        continue; // arquivo congelado sem bloco: a ordem não tem o que medir
-      }
-
-      if (baseline === -1) {
-        problemas.push(`${doc} → declara extensões mas nunca aplica \`supabase/baseline.sql\`: bloco órfão`);
+      if (block.length === 0) {
+        if (!frozen(doc)) problems.push(`${doc} → não declara extensão nenhuma`);
         continue;
       }
 
-      const primeiro = Math.min(...bloco.map((d) => d.indice));
-      if (primeiro >= baseline) {
-        problemas.push(
-          `${doc} → o bloco (índice ${primeiro}) vem DEPOIS da aplicação do baseline (índice ${baseline})`,
+      if (baseline === -1) {
+        problems.push(`${doc} → declara extensões mas nunca aplica \`supabase/baseline.sql\`: bloco órfão`);
+        continue;
+      }
+
+      const first = Math.min(...block.map((d) => d.indice));
+      if (first >= baseline) {
+        problems.push(
+          `${doc} → o bloco (índice ${first}) vem DEPOIS da aplicação do baseline (índice ${baseline})`,
         );
       }
     }
 
     expect(
-      problemas,
-      `o passo de extensões não está onde precisa estar:\n${problemas.join("\n")}\n` +
+      problems,
+      `o passo de extensões não está onde precisa estar:\n${problems.join("\n")}\n` +
         "Extensão habilitada depois do `psql -f supabase/baseline.sql` não habilita nada: o baseline " +
         "já parou em `type public.vector does not exist`.",
     ).toEqual([]);
   });
 
-  it("⭐ extensão que o baseline cria em OUTRO schema não entra no passo manual (o caso pgcrypto)", () => {
-    const criadasForaDoPublic = extensoesDeclaradas("supabase/baseline.sql")
+  it("⭐ extension that the baseline creates in ANOTHER schema does not enter the manual step (the pgcrypto case)", () => {
+    const createdOutOfPublic = extensionsDeclared("supabase/baseline.sql")
       .filter((d) => d.schema !== null && d.schema !== "public")
       .map((d) => d.nome);
-    expect(criadasForaDoPublic, "o baseline não cria mais `pgcrypto` fora de `public` — a régua desta cerca mudou").toContain(
+    expect(createdOutOfPublic, "o baseline não cria mais `pgcrypto` fora de `public` — a régua desta cerca mudou").toContain(
       "pgcrypto",
     );
 
     const anunciadas: string[] = [];
-    for (const doc of DOCUMENTOS) {
-      for (const d of extensoesDeclaradas(doc)) {
-        if (criadasForaDoPublic.includes(d.nome)) {
+    for (const doc of DOCUMENTS) {
+      for (const d of extensionsDeclared(doc)) {
+        if (createdOutOfPublic.includes(d.nome)) {
           anunciadas.push(`${doc} → \`${d.nome}\` (o baseline já a cria, e fora de \`public\`)`);
         }
       }
@@ -174,42 +174,42 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
     ).toEqual([]);
   });
 
-  it("`unaccent` fica de fora do bloco, e o teste guarda o motivo", () => {
-    const comUnaccent = DOCUMENTOS.flatMap((doc) =>
-      extensoesDeclaradas(doc)
+  it("`unaccent` is left out of the block, and the test keeps the reason", () => {
+    const withUnaccent = DOCUMENTS.flatMap((doc) =>
+      extensionsDeclared(doc)
         .filter((d) => d.nome === "unaccent")
         .map(() => `${doc} → \`unaccent\``),
     );
 
     expect(
-      comUnaccent,
-      `\`unaccent\` entrou no passo manual:\n${comUnaccent.join("\n")}\n` +
+      withUnaccent,
+      `\`unaccent\` entrou no passo manual:\n${withUnaccent.join("\n")}\n` +
         "Ela vem pela própria migration 9098 (`create extension if not exists unaccent`), inline.",
     ).toEqual([]);
 
-    // Onde a justificativa é verificável, ela é verificada: se a migration 9098 já
-    // está no tree (o #3924 mergeou), ela tem de criar a extensão por conta própria.
+
+
     const migration9098 = "supabase/migrations/20261103150000_9098_busca_do_inbox_sem_acento.sql";
-    if (fs.existsSync(path.join(RAIZ, migration9098))) {
-      const texto = fs.readFileSync(path.join(RAIZ, migration9098), "utf8");
+    if (fs.existsSync(path.join(ROOT, migration9098))) {
+      const text = fs.readFileSync(path.join(ROOT, migration9098), "utf8");
       expect(
-        texto,
+        text,
         `${migration9098} deixou de habilitar \`unaccent\` inline — aí o doc precisa do passo manual de volta`,
       ).toMatch(/create\s+extension\s+if\s+not\s+exists\s+unaccent/i);
     }
   });
 
-  it("⭐ a dívida congelada se cobra: quem deixou de divergir exige a entrada FORA da lista", () => {
-    const referencia = conjunto(REFERENCIA).join(" ");
+  it("⭐ the frozen debt is recovered: those who no longer disagree demand to be OFF the list", () => {
+    const referencia = setValue(REFERENCIA).join(" ");
     const pagas: string[] = [];
 
-    for (const { arquivo, motivo } of DIVERGENCIAS_CONGELADAS) {
-      expect(motivo, `${arquivo} está congelado sem citar o PR/issue que paga a dívida`).toMatch(/#\d+/);
+    for (const { arquivo: file, motivo: reason } of DIVERGENCIAS_CONGELADAS) {
+      expect(reason, `${file} está congelado sem citar o PR/issue que paga a dívida`).toMatch(/#\d+/);
 
-      if (!fs.existsSync(path.join(RAIZ, arquivo))) continue; // o controle já reprova arquivo sumido
+      if (!fs.existsSync(path.join(ROOT, file))) continue;
 
-      if (conjunto(arquivo).join(" ") === referencia) {
-        pagas.push(`${arquivo} → já declara [${referencia}]`);
+      if (setValue(file).join(" ") === referencia) {
+        pagas.push(`${file} → já declara [${referencia}]`);
       }
     }
 
@@ -221,17 +221,17 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
     ).toEqual([]);
   });
 
-  it("nenhuma entrada congelada é de arquivo que ainda diverge por motivo diferente do registrado", () => {
-    const meioBloco = DIVERGENCIAS_CONGELADAS.filter(({ arquivo }) => {
-      if (!fs.existsSync(path.join(RAIZ, arquivo))) return false;
-      const declaradas = extensoesDeclaradas(arquivo);
-      return declaradas.length > 0 && conjunto(arquivo).join(" ") !== conjunto(REFERENCIA).join(" ");
-    }).map(({ arquivo }) => `${arquivo} declara [${conjunto(arquivo).join(", ")}]`);
+  it("no frozen entry is from a file that still differs for a reason other than that recorded", () => {
+    const mediumBlock = DIVERGENCIAS_CONGELADAS.filter(({ arquivo: file }) => {
+      if (!fs.existsSync(path.join(ROOT, file))) return false;
+      const declared = extensionsDeclared(file);
+      return declared.length > 0 && setValue(file).join(" ") !== setValue(REFERENCIA).join(" ");
+    }).map(({ arquivo: file }) => `${file} declara [${setValue(file).join(", ")}]`);
 
     expect(
-      meioBloco,
+      mediumBlock,
       `arquivo congelado com bloco PARCIAL — a exceção tolera ausência, não divergência parcial:\n` +
-        `${meioBloco.join("\n")}\n` +
+        `${mediumBlock.join("\n")}\n` +
         "Complete o bloco (copie de README.md inteiro) ou corrija o documento.",
     ).toEqual([]);
   });

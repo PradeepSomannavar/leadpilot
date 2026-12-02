@@ -15,34 +15,34 @@ import {
   MOTIVOS_DE_PERDA_DO_COLD_CALL,
 } from "./regras";
 
-const ROTEIRO_PADRAO = roteiroPadrao("pt-BR");
+const SCRIPT_DEFAULT = roteiroPadrao("pt-BR");
 
-const lead = (id: string, etapa: string, tentativas: number, ultima: string | null, criado = "2026-11-01") => ({
+const lead = (id: string, stage: string, attempts: number, last: string | null, created = "2026-11-01") => ({
   id,
-  etapa,
-  tentativas,
-  ultima_tentativa_em: ultima,
-  criado_em: criado,
+  etapa: stage,
+  tentativas: attempts,
+  ultima_tentativa_em: last,
+  criado_em: created,
 });
 
-describe("ordenarFila", () => {
-  it("quem nunca foi tentado vem antes, e quem foi tentado há mais tempo em seguida", () => {
-    const fila = ordenarFila([
+describe("Sort queue", () => {
+  it("Never-attempted leads come first, then the least recently attempted", () => {
+    const queue = ordenarFila([
       lead("recente", "nao-atendeu", 1, "2026-11-03"),
       lead("novo", "na-fila", 0, null),
       lead("antigo", "caixa-postal", 1, "2026-11-01"),
     ]);
-    expect(fila.map((l) => l.id)).toEqual(["novo", "antigo", "recente"]);
+    expect(queue.map((l) => l.id)).toEqual(["novo", "antigo", "recente"]);
   });
 
-  it("follow-up e reunião saem da fila", () => {
-    const fila = ordenarFila([lead("a", "follow-up", 1, null), lead("b", "reuniao-pedida", 1, null)]);
-    expect(fila).toEqual([]);
+  it("Follow-up and meeting leads leave the queue", () => {
+    const queueLocal = ordenarFila([lead("a", "follow-up", 1, null), lead("b", "reuniao-pedida", 1, null)]);
+    expect(queueLocal).toEqual([]);
   });
 });
 
-describe("configDoFunil", () => {
-  it("só o funil marcado é de cold call", () => {
+describe("Pipeline configuration", () => {
+  it("Only the marked pipeline is cold call", () => {
     expect(configDoFunil({ cold_call: { ativo: true, roteiro: "oi" } })).toEqual({ roteiro: "oi" });
     expect(configDoFunil({})).toBeNull();
     expect(configDoFunil(null)).toBeNull();
@@ -50,68 +50,66 @@ describe("configDoFunil", () => {
   });
 });
 
-describe("linhasDoRoteiro", () => {
-  it("aceita os jeitos comuns de escrever as variáveis", () => {
-    const texto = (roteiro: string) =>
-      linhasDoRoteiro(roteiro, { negocio: "Pet Exemplo", quemLiga: "Caio" }).map((l) => l.texto);
-    for (const variavel of ["[nome da empresa]", "[NOME DA EMPRESA]", "[nome do negocio]", "[empresa]", "[nome do lead]", "[cliente]"]) {
-      expect(texto(`- É da ${variavel}?`)).toEqual(["É da Pet Exemplo?"]);
+describe("Script lines", () => {
+  it("Accepts common ways of writing variables", () => {
+    const text = (script: string) =>
+      linhasDoRoteiro(script, { negocio: "Pet Exemplo", quemLiga: "Caio" }).map((l) => l.texto);
+    for (const variable of ["[nome da empresa]", "[NOME DA EMPRESA]", "[nome do negocio]", "[empresa]", "[nome do lead]", "[cliente]"]) {
+      expect(text(`- É da ${variable}?`)).toEqual(["É da Pet Exemplo?"]);
     }
-    expect(texto("- Sou o [meu nome].")).toEqual(["Sou o Caio."]);
-    for (const variavel of ["[nombre del lead]", "[lead name]", "[company name]"]) {
-      expect(texto(`- ${variavel}`)).toEqual(["Pet Exemplo"]);
+    expect(text("- Sou o [meu nome].")).toEqual(["Sou o Caio."]);
+    for (const variableLocal of ["[nombre del lead]", "[lead name]", "[company name]"]) {
+      expect(text(`- ${variableLocal}`)).toEqual(["Pet Exemplo"]);
     }
-    expect(texto("- [tu nombre] / [your name]")).toEqual(["Caio / Caio"]);
+    expect(text("- [tu nombre] / [your name]")).toEqual(["Caio / Caio"]);
   });
 
-  it("o roteiro padrão usa o nome da organização, sem marca fixa", () => {
-    const textos = linhasDoRoteiro(ROTEIRO_PADRAO, { negocio: "Pet", quemLiga: "Caio", suaEmpresa: "Clínica Sol" }).map((l) => l.texto).join(" ");
-    expect(textos).toContain("from Clínica Sol");
-    expect(textos).not.toContain("[sua empresa]");
+  it("The default script uses the organization name without fixed branding", () => {
+    const texts = linhasDoRoteiro(SCRIPT_DEFAULT, { negocio: "Pet", quemLiga: "Caio", suaEmpresa: "Clínica Sol" }).map((l) => l.texto).join(" ");
+    expect(texts).toContain("from Clínica Sol");
+    expect(texts).not.toContain("[sua empresa]");
   });
 
-  it("tira o negrito colado e ainda separa a marca", () => {
+  it("Removes pasted bold and still separates the brand", () => {
     expect(linhasDoRoteiro("- **[Agendou]** Pegar o **e-mail**.", { negocio: "X", quemLiga: "Y" })).toEqual([
       { tipo: "fala", marca: "Agendou", texto: "Pegar o e-mail." },
     ]);
   });
 
-  it("nome com cifrão entra como texto", () => {
+  it("A name containing a dollar sign enters as text", () => {
     expect(linhasDoRoteiro("- [empresa]", { negocio: "R$& Cia", quemLiga: "Y" })[0]).toMatchObject({ texto: "R$& Cia" });
   });
 
-  it("preenche as lacunas e separa título, marca e fala", () => {
-    const linhas = linhasDoRoteiro("# Abertura\n- É da [nome do negócio]?\n- [Resposta positiva] Sou o [seu nome].", {
+  it("Fills gaps and separates title, brand and speech", () => {
+    const rows = linhasDoRoteiro("# Abertura\n- É da [nome do negócio]?\n- [Resposta positiva] Sou o [seu nome].", {
       negocio: "Pet Exemplo",
       quemLiga: "Caio",
     });
-    expect(linhas).toEqual([
+    expect(rows).toEqual([
       { tipo: "titulo", texto: "Abertura" },
       { tipo: "fala", marca: null, texto: "É da Pet Exemplo?" },
       { tipo: "fala", marca: "Resposta positiva", texto: "Sou o Caio." },
     ]);
   });
 
-  it("o roteiro padrão não promete link de reunião e não sobra lacuna sem preencher", () => {
-    const linhas = linhasDoRoteiro(ROTEIRO_PADRAO, { negocio: "X", quemLiga: "Y" });
-    const texto = linhas.map((l) => l.texto).join(" ");
-    expect(texto).not.toMatch(/\[nome do neg|\[seu nome/);
-    expect(texto).not.toMatch(/link/i);
+  it("The default script promises no meeting link and leaves no unfilled gap", () => {
+    const rowsLocal = linhasDoRoteiro(SCRIPT_DEFAULT, { negocio: "X", quemLiga: "Y" });
+    const textLocal = rowsLocal.map((l) => l.texto).join(" ");
+    expect(textLocal).not.toMatch(/\[nome do neg|\[seu nome/);
+    expect(textLocal).not.toMatch(/link/i);
   });
 
-  it("o roteiro padrão é neutro nos três idiomas: não vende produto, e as lacunas se preenchem", () => {
-    // Ele vai para TODA instalação, de qualquer nicho. Vender "atendente de IA no WhatsApp"
-    // aqui era o pitch de quem escreveu o PR, não o do cliente que instala.
-    for (const idioma of ["pt-BR", "es", "en"]) {
-      const roteiro = roteiroPadrao(idioma);
-      expect(roteiro).not.toMatch(/\bIA\b|\bAI\b|WhatsApp|Google Meet|atendente/i);
-      const texto = linhasDoRoteiro(roteiro, { negocio: "Pet Exemplo", quemLiga: "Caio", suaEmpresa: "Clínica Sol" })
+  it("The default script is neutral across three languages without product pitches, and gaps are filled", () => {
+    for (const language of ["pt-BR", "es", "en"]) {
+      const scriptLocal = roteiroPadrao(language);
+      expect(scriptLocal).not.toMatch(/\bIA\b|\bAI\b|WhatsApp|Google Meet|atendente/i);
+      const textLocal2 = linhasDoRoteiro(scriptLocal, { negocio: "Pet Exemplo", quemLiga: "Caio", suaEmpresa: "Clínica Sol" })
         .map((l) => l.texto)
         .join(" ");
-      expect(texto).toContain("Pet Exemplo");
-      expect(texto).toContain("Caio");
-      expect(texto).toContain("Clínica Sol");
-      expect(texto).not.toMatch(/\[(?:nome do lead|nombre del lead|lead name|seu nome|tu nombre|your name|sua empresa|tu empresa|your company)\]/i);
+      expect(textLocal2).toContain("Pet Exemplo");
+      expect(textLocal2).toContain("Caio");
+      expect(textLocal2).toContain("Clínica Sol");
+      expect(textLocal2).not.toMatch(/\[(?:nome do lead|nombre del lead|lead name|seu nome|tu nombre|your name|sua empresa|tu empresa|your company)\]/i);
     }
     expect(roteiroPadrao("es")).toContain("Opening");
     expect(roteiroPadrao("en")).toContain("Opening");
@@ -119,8 +117,8 @@ describe("linhasDoRoteiro", () => {
   });
 });
 
-describe("os resultados", () => {
-  it("todo resultado leva a uma etapa que o funil tem, ou encerra como perdido", () => {
+describe("Outcomes", () => {
+  it("Every outcome reaches an existing pipeline stage or closes as lost", () => {
     const slugs = ETAPAS_DO_COLD_CALL.map((e) => e.slug) as string[];
     for (const r of Object.values(RESULTADOS)) {
       if ("etapa" in r) expect(slugs).toContain(r.etapa);
@@ -129,55 +127,54 @@ describe("os resultados", () => {
   });
 });
 
-describe("como a ligação terminou", () => {
-  const fim = (end_reason: string | null, atendida = false, porMim = false) => ({ end_reason, atendida, porMim });
+describe("How the call ended", () => {
+  const end = (end_reason: string | null, served = false, byMe = false) => ({ end_reason, atendida: served, porMim: byMe });
 
-  it("o lead barrou sem atender: é recusa, mesmo vindo como user_ended", () => {
-    for (const motivo of ["user_ended", "declined", "rejected", "busy", "do_not_disturb"]) {
-      expect(comoTerminou(fim(motivo))).toBe("recusada");
+  it("A lead blocking before answering means rejection even with user_ended", () => {
+    for (const reason of ["user_ended", "declined", "rejected", "busy", "do_not_disturb"]) {
+      expect(comoTerminou(end(reason))).toBe("recusada");
     }
   });
 
-  it("desligar daqui, antes de atenderem, não é recusa", () => {
-    expect(comoTerminou(fim("user_ended", false, true))).toBe("encerrada");
+  it("Hanging up locally before an answer is not rejection", () => {
+    expect(comoTerminou(end("user_ended", false, true))).toBe("encerrada");
   });
 
-  it("depois de atendida, quem desliga só encerra", () => {
-    expect(comoTerminou(fim("user_ended", true))).toBe("encerrada");
+  it("After answering, either side hanging up simply ends the call", () => {
+    expect(comoTerminou(end("user_ended", true))).toBe("encerrada");
   });
 
-  it("tocou até o fim é sem resposta, e motivo desconhecido não vira recusa", () => {
-    expect(comoTerminou(fim("timeout"))).toBe("sem_resposta");
-    expect(comoTerminou(fim("failed"))).toBe("encerrada");
-    expect(comoTerminou(fim(null))).toBe("encerrada");
+  it("Ringing to completion means no answer; an unknown reason is not rejection", () => {
+    expect(comoTerminou(end("timeout"))).toBe("sem_resposta");
+    expect(comoTerminou(end("failed"))).toBe("encerrada");
+    expect(comoTerminou(end(null))).toBe("encerrada");
   });
 });
 
-describe("por onde a ligação sai", () => {
-  const conectado = { configured: true, paired: true };
+describe("Call routing", () => {
+  const connected = { configured: true, paired: true };
 
-  it("canal de voz pareado e contato salvo: sai pelo CRM", () => {
-    expect(caminhoDaLigacao(conectado, "contato")).toBe("crm");
+  it("A paired voice channel and saved contact call through CRM", () => {
+    expect(caminhoDaLigacao(connected, "contato")).toBe("crm");
   });
 
-  it("status que não voltou não vira discador", () => {
+  it("An unreturned status does not become a dialer", () => {
     expect(caminhoDaLigacao(undefined, "contato")).toBe("indefinido");
     expect(caminhoDaLigacao(null, "contato")).toBe("indefinido");
   });
 
-  it("sem canal pareado ou sem contato, abre o discador", () => {
+  it("Without a paired channel or contact, opens the dialer", () => {
     expect(caminhoDaLigacao({ configured: true, paired: false }, "contato")).toBe("discador");
     expect(caminhoDaLigacao({ configured: false, paired: false }, "contato")).toBe("discador");
-    expect(caminhoDaLigacao(conectado, null)).toBe("discador");
+    expect(caminhoDaLigacao(connected, null)).toBe("discador");
   });
 });
 
-describe("quem pediu para não ser incomodado não recebe ligação", () => {
-  // A mesma regra de app/api/v1/voice/calls/route.ts, que o discador `tel:` não atravessa.
-  const conectado = { configured: true, paired: true };
-  const semVoz = { configured: false, paired: false };
+describe("People opting out of contact do not receive calls", () => {
+  const connectedLocal = { configured: true, paired: true };
+  const withoutVoice = { configured: false, paired: false };
 
-  it("os três estados viram motivo; contato comum, nenhum", () => {
+  it("All three states produce reasons; an ordinary contact produces none", () => {
     expect(motivoParaNaoLigar({ is_blocked: true })).toBe("bloqueado");
     expect(motivoParaNaoLigar({ is_personal: true })).toBe("pessoal");
     expect(motivoParaNaoLigar({ is_anonymized: true })).toBe("anonimizado");
@@ -185,22 +182,22 @@ describe("quem pediu para não ser incomodado não recebe ligação", () => {
     expect(motivoParaNaoLigar(null)).toBeNull();
   });
 
-  for (const motivo of ["bloqueado", "pessoal", "anonimizado"] as const) {
-    it(`${motivo}: nem pelo canal de voz, nem pelo discador do aparelho, nem com status indefinido`, () => {
-      expect(caminhoDaLigacao(conectado, "contato", motivo)).toBe("nao-ligar");
-      expect(caminhoDaLigacao(semVoz, "contato", motivo)).toBe("nao-ligar");
-      expect(caminhoDaLigacao(undefined, "contato", motivo)).toBe("nao-ligar");
+  for (const reasonLocal of ["bloqueado", "pessoal", "anonimizado"] as const) {
+    it(`${reasonLocal}: neither through voice channel nor device dialer, including unknown status`, () => {
+      expect(caminhoDaLigacao(connectedLocal, "contato", reasonLocal)).toBe("nao-ligar");
+      expect(caminhoDaLigacao(withoutVoice, "contato", reasonLocal)).toBe("nao-ligar");
+      expect(caminhoDaLigacao(undefined, "contato", reasonLocal)).toBe("nao-ligar");
     });
   }
 
-  it("sem motivo, os dois caminhos seguem como antes", () => {
-    expect(caminhoDaLigacao(conectado, "contato", null)).toBe("crm");
-    expect(caminhoDaLigacao(semVoz, "contato", null)).toBe("discador");
+  it("Without a reason, both paths behave as before", () => {
+    expect(caminhoDaLigacao(connectedLocal, "contato", null)).toBe("crm");
+    expect(caminhoDaLigacao(withoutVoice, "contato", null)).toBe("discador");
   });
 });
 
-describe("resultado de ligação só para quem recebe ligação", () => {
-  it("os três estados recusam; contato comum aceita", () => {
+describe("Call outcomes only for contacts eligible to receive calls", () => {
+  it("All three states reject; ordinary contacts accept", () => {
     expect(aceitaResultadoDaLigacao("bloqueado")).toBe(false);
     expect(aceitaResultadoDaLigacao("pessoal")).toBe(false);
     expect(aceitaResultadoDaLigacao("anonimizado")).toBe(false);
@@ -209,21 +206,21 @@ describe("resultado de ligação só para quem recebe ligação", () => {
   });
 });
 
-describe("comMotivosDoColdCall", () => {
-  it("funil sem lista ganha os três motivos dos resultados que encerram", () => {
+describe("Include cold-call reasons", () => {
+  it("A pipeline without a list gains the three terminal-outcome reasons", () => {
     expect(comMotivosDoColdCall({ cold_call: { ativo: true } })).toEqual({
       cold_call: { ativo: true },
       lost_reasons: ["Not interested", "Wrong number", "Removed from the queue"],
     });
   });
 
-  it("acrescenta só o que falta, e lê o rótulo nos dois formatos", () => {
+  it("Adds only missing reasons and reads labels in both formats", () => {
     expect(comMotivosDoColdCall({ lost_reasons: ["Price", { label: "Wrong number" }] })).toEqual({
       lost_reasons: ["Price", { label: "Wrong number" }, "Not interested", "Removed from the queue"],
     });
   });
 
-  it("nada a fazer devolve null", () => {
+  it("Nothing to do returns null", () => {
     expect(comMotivosDoColdCall({ lost_reasons: [...MOTIVOS_DE_PERDA_DO_COLD_CALL] })).toBeNull();
   });
 });

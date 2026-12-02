@@ -1,6 +1,5 @@
 "use client";
 
-/** O campo do ícone da aba (favicon) — subir, ver e remover. Só na instalação. */
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -13,89 +12,87 @@ import { TAMANHO_MAXIMO_DO_LOGO } from "@/lib/branding/logo";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
-  /** O ícone gravado nesta instalação, já como URL pública. `url: null` = nenhum. */
   readonly iconeDaCamada: { readonly url: string | null };
 }
 
-const ERRO_EM_PORTUGUES: Record<string, string> = {
+const ERROR_IN_PORTUGUESE: Record<string, string> = {
   unauthenticated: "Your session expired. Sign in again to change the tab icon.",
   forbidden_role: "You don't have permission to change the tab icon.",
   mfa_required: "Confirm the second factor in this session and try again.",
   rate_limited: "Too many changes in a row. Try again in a few minutes.",
 };
 
-export function CampoDoIconeDaAba({ iconeDaCamada }: Props) {
+export function CampoDoIconeDaAba({ iconeDaCamada: iconOfLayer }: Props) {
   const t = useT();
   const router = useRouter();
-  const entrada = useRef<HTMLInputElement>(null);
-  const [enviando, setEnviando] = useState(false);
+  const entry = useRef<HTMLInputElement>(null);
+  const [sending, setSending] = useState(false);
   const [, startTransition] = useTransition();
 
-  const [iconeGravado, setIconeGravado] = useState<string | null>(iconeDaCamada.url);
-  const [ultimoDoServidor, setUltimoDoServidor] = useState(iconeDaCamada);
-  if (iconeDaCamada !== ultimoDoServidor) {
-    setUltimoDoServidor(iconeDaCamada);
-    setIconeGravado(iconeDaCamada.url);
+  const [iconStored, setIconStored] = useState<string | null>(iconOfLayer.url);
+  const [lastOfServer, setLastOfServer] = useState(iconOfLayer);
+  if (iconOfLayer !== lastOfServer) {
+    setLastOfServer(iconOfLayer);
+    setIconStored(iconOfLayer.url);
   }
 
-  async function urlDaResposta(resposta: Response): Promise<string | null | undefined> {
-    const corpo = (await resposta.json().catch(() => null)) as {
+  async function urlOfResponse(response: Response): Promise<string | null | undefined> {
+    const bodyLocal = (await response.json().catch(() => null)) as {
       data?: { logo_url?: string | null };
     } | null;
-    return corpo?.data?.logo_url;
+    return bodyLocal?.data?.logo_url;
   }
 
-  async function razaoDaFalha(resposta: Response): Promise<string> {
-    const corpo = (await resposta.json().catch(() => null)) as {
+  async function reasonOfFailure(responseLocal: Response): Promise<string> {
+    const bodyLocal2 = (await responseLocal.json().catch(() => null)) as {
       error?: { code?: string; message?: string };
     } | null;
-    const codigo = corpo?.error?.code ?? "";
+    const codeLocal = bodyLocal2?.error?.code ?? "";
     return t(
-      ERRO_EM_PORTUGUES[codigo] ??
-        corpo?.error?.message ??
+      ERROR_IN_PORTUGUESE[codeLocal] ??
+        bodyLocal2?.error?.message ??
         "We couldn't change the tab icon right now.",
     );
   }
 
-  async function enviar(arquivo: File) {
-    setEnviando(true);
+  async function send(file: File) {
+    setSending(true);
     try {
-      const corpo = new FormData();
-      corpo.set("escopo", "instalacao");
-      corpo.set("peca", "icone");
-      corpo.set("file", arquivo);
-      const resposta = await fetch("/api/v1/marca/logo", { method: "POST", body: corpo });
-      if (!resposta.ok) {
-        toast.error(await razaoDaFalha(resposta));
+      const bodyLocal3 = new FormData();
+      bodyLocal3.set("escopo", "instalacao");
+      bodyLocal3.set("peca", "icone");
+      bodyLocal3.set("file", file);
+      const responseLocal2 = await fetch("/api/v1/marca/logo", { method: "POST", body: bodyLocal3 });
+      if (!responseLocal2.ok) {
+        toast.error(await reasonOfFailure(responseLocal2));
         return;
       }
       toast.success(t("Tab icon updated."));
-      const gravado = await urlDaResposta(resposta);
-      if (gravado !== undefined) setIconeGravado(gravado);
+      const stored = await urlOfResponse(responseLocal2);
+      if (stored !== undefined) setIconStored(stored);
       startTransition(() => router.refresh());
     } finally {
-      setEnviando(false);
-      // Sem isto, escolher o MESMO arquivo de novo não dispara `change`.
-      if (entrada.current) entrada.current.value = "";
+      setSending(false);
+      if (entry.current) entry.current.value = "";
     }
   }
 
-  async function remover() {
-    setEnviando(true);
+  async function remove() {
+    setSending(true);
     try {
-      const resposta = await fetch("/api/v1/marca/logo?escopo=instalacao&peca=icone", {
+      const responseLocal3 = await fetch("/api/v1/marca/logo?escopo=instalacao&peca=icone", {
         method: "DELETE",
       });
-      if (!resposta.ok) {
-        toast.error(await razaoDaFalha(resposta));
+      if (!responseLocal3.ok) {
+        toast.error(await reasonOfFailure(responseLocal3));
         return;
       }
       toast.success(t("Tab icon removed."));
-      const gravado = await urlDaResposta(resposta);
-      if (gravado !== undefined) setIconeGravado(gravado);
+      const storedLocal = await urlOfResponse(responseLocal3);
+      if (storedLocal !== undefined) setIconStored(storedLocal);
       startTransition(() => router.refresh());
     } finally {
-      setEnviando(false);
+      setSending(false);
     }
   }
 
@@ -104,7 +101,7 @@ export function CampoDoIconeDaAba({ iconeDaCamada }: Props) {
       <Label htmlFor="icone-da-aba">{t("App and browser icon")}</Label>
       <div className="flex flex-wrap items-center gap-3">
         <div
-          data-previa-do-icone={iconeGravado ? "arquivo" : "desenhado"}
+          data-previa-do-icone={iconStored ? "arquivo" : "desenhado"}
           className="flex size-10 shrink-0 items-center justify-center rounded-sm border border-border bg-surface"
         >
           {/* <img> e não next/image: a URL é do storage de quem hospeda, e o
@@ -112,30 +109,29 @@ export function CampoDoIconeDaAba({ iconeDaCamada }: Props) {
             arquivo, a prévia é o próprio ícone desenhado que a aba usa. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={iconeGravado ?? ICONE_DESENHADO}
+            src={iconStored ?? ICONE_DESENHADO}
             alt={t("Tab icon")}
             className="size-8 object-contain"
           />
         </div>
         <input
-          ref={entrada}
+          ref={entry}
           id="icone-da-aba"
           type="file"
-          // Filtra o seletor; quem decide o tipo é o farejador de bytes da rota.
           accept="image/png,image/jpeg"
-          disabled={enviando}
+          disabled={sending}
           onChange={(e) => {
-            const arquivo = e.target.files?.[0];
-            if (arquivo) void enviar(arquivo);
+            const fileLocal = e.target.files?.[0];
+            if (fileLocal) void send(fileLocal);
           }}
           className="max-w-xs text-sm file:mr-3 file:cursor-pointer file:rounded-sm file:border file:border-border file:bg-surface-elevated file:px-3 file:py-1.5 file:text-sm"
         />
-        {iconeGravado ? (
+        {iconStored ? (
           <Button
             type="button"
             variant="outline"
-            onClick={() => void remover()}
-            disabled={enviando}
+            onClick={() => void remove()}
+            disabled={sending}
           >
             {t("Remove icon")}
           </Button>

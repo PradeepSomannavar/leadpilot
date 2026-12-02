@@ -22,7 +22,7 @@ const { mutateAsync, useUpdate } = vi.hoisted(() => ({
   useUpdate: { mutateAsync: vi.fn(), isPending: false },
 }));
 
-const comEndereco = {
+const withAddress = {
   id: "33333333-3333-4333-8333-333333333333",
   organization_id: "22222222-2222-4222-8222-222222222222",
   name: "Ana",
@@ -40,14 +40,14 @@ const comEndereco = {
   state: "PR",
 } as unknown as Contact;
 
-function pintar(alvo: Contact) {
-  function Janela() {
-    const [aberto, setAberto] = useState(true);
+function paint(target: Contact) {
+  function Window() {
+    const [openLocal, setOpen] = useState(true);
     return (
-      <EditContactDialog contact={alvo} open={aberto} onOpenChange={setAberto} customFieldDefs={[]} />
+      <EditContactDialog contact={target} open={openLocal} onOpenChange={setOpen} customFieldDefs={[]} />
     );
   }
-  render(<Janela />);
+  render(<Window />);
 }
 
 beforeEach(() => {
@@ -56,10 +56,10 @@ beforeEach(() => {
   mutateAsync.mockResolvedValue({});
 });
 
-describe("endereço pela ficha", () => {
-  it("apagar só o Complemento manda complement: null e mantém o resto", async () => {
+describe("Address through the record", () => {
+  it("Deleting only the complement sends complement: null and preserves the rest", async () => {
     const user = userEvent.setup();
-    pintar(comEndereco);
+    paint(withAddress);
 
     await user.clear(screen.getByLabelText("Address line 2"));
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -70,9 +70,9 @@ describe("endereço pela ficha", () => {
     expect(payload).toMatchObject({ street: "Rua XV de Novembro", city: "Curitiba", state: "PR" });
   });
 
-  it("campo que já estava vazio não entra no payload", async () => {
+  it("A previously empty field does not enter the payload", async () => {
     const user = userEvent.setup();
-    pintar({ ...comEndereco, complement: null } as unknown as Contact);
+    paint({ ...withAddress, complement: null } as unknown as Contact);
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -80,16 +80,16 @@ describe("endereço pela ficha", () => {
     expect(mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty("complement");
   });
 
-  it("UF com três letras é recusada em português, sem PATCH", async () => {
+  it("A three-letter state code is rejected in Portuguese without PATCH", async () => {
     const user = userEvent.setup();
-    pintar(comEndereco);
+    paint(withAddress);
 
     await user.clear(screen.getByLabelText("State"));
     await user.type(screen.getByLabelText("State"), "PAR");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(mutateAsync).not.toHaveBeenCalled();
-    const avisos = screen.getAllByRole("alert").map((n) => n.textContent).join(" ");
-    expect(avisos).toContain("State with 2 letters (e.g.: SP)");
+    const notices = screen.getAllByRole("alert").map((n) => n.textContent).join(" ");
+    expect(notices).toContain("State with 2 letters (e.g.: SP)");
   });
 });

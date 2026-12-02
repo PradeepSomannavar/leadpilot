@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AgentInboxItem } from "@/hooks/ai/useAgentInbox";
 
-const caixa = vi.hoisted(() => ({ data: undefined as unknown }));
-vi.mock("@/hooks/ai/useAgentInbox", () => ({ useAgentInbox: () => ({ data: caixa.data }) }));
+const box = vi.hoisted(() => ({ data: undefined as unknown }));
+vi.mock("@/hooks/ai/useAgentInbox", () => ({ useAgentInbox: () => ({ data: box.data }) }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "user-1", is_platform_admin: false, support: null },
@@ -28,7 +28,7 @@ vi.mock("next/link", () => ({
 
 import { AvisoDePropostaEmDestaque } from "./AvisoDePropostaEmDestaque";
 
-const ANTIGO: AgentInboxItem = {
+const OLD: AgentInboxItem = {
   id: "antigo-1",
   kind: "proposta_pronta_para_revisao",
   severity: "info",
@@ -41,12 +41,10 @@ const ANTIGO: AgentInboxItem = {
   destination: { estado: "indisponivel", orientacao: "" },
 };
 
-const NOVO: AgentInboxItem = {
+const NEW: AgentInboxItem = {
   id: "novo-1",
   kind: "proposta_pronta_para_revisao",
   severity: "info",
-  // O título é DADO (nome da proposta, do cliente): entra como veio, nunca por
-  // t(). Por isso o caso olha a string inteira.
   title: "Proposta da Ana — Condomínio Alvorada",
   body: null,
   ref_kind: "proposal",
@@ -56,143 +54,134 @@ const NOVO: AgentInboxItem = {
   destination: { estado: "disponivel", rotulo: "Open proposal", href: "/app/proposals/prop-nova" },
 };
 
-const DE_OUTRO_KIND: AgentInboxItem = {
-  ...NOVO,
+const OF_OTHER_KIND: AgentInboxItem = {
+  ...NEW,
   id: "novo-2",
   kind: "budget_exceeded",
   title: "Orçamento de IA estourado",
   destination: { estado: "indisponivel", orientacao: "" },
 };
 
-/** Carga da Central: SEMPRE um objeto novo, porque o efeito só refaz com `data` novo. */
-function abertos(items: AgentInboxItem[]) {
+function openItems(items: AgentInboxItem[]) {
   return { items, open_count: items.length, unseen_count: items.length };
 }
 
-const cartao = () => screen.queryByTestId("aviso-proposta-destaque");
+const card = () => screen.queryByTestId("aviso-proposta-destaque");
 
-describe("aviso de proposta em destaque", () => {
+describe("Highlighted proposal notice", () => {
   beforeEach(() => {
-    caixa.data = undefined;
+    box.data = undefined;
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("primeira carga com aviso de proposta NÃO mostra o cartão", () => {
-    // A carga que abre a tela já pode trazer avisos antigos. Mostrar o cartão
-    // aqui é o defeito: o F5 do fim da tarde repetiria um grito de ontem.
-    caixa.data = abertos([ANTIGO]);
+  it("Initial load with a proposal notice does NOT show the card", () => {
+    box.data = openItems([OLD]);
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
-    expect(cartao()).toBeNull();
+    expect(card()).toBeNull();
 
-    // E o polling que devolve a MESMA lista também não pode acordar nada.
-    caixa.data = abertos([ANTIGO]);
+    box.data = openItems([OLD]);
     rerender(<AvisoDePropostaEmDestaque />);
-    expect(cartao()).toBeNull();
+    expect(card()).toBeNull();
   });
 
-  it("a lista que chega DEPOIS da montagem é a primeira carga: aviso antigo não vira cartão", async () => {
-    caixa.data = undefined;
+  it("A list arriving AFTER mount is the initial load: an old notice does not become a card", async () => {
+    box.data = undefined;
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
-    expect(cartao()).toBeNull();
+    expect(card()).toBeNull();
 
-    caixa.data = abertos([ANTIGO]);
+    box.data = openItems([OLD]);
     rerender(<AvisoDePropostaEmDestaque />);
-    expect(cartao()).toBeNull();
+    expect(card()).toBeNull();
 
-    // E o aviso que nasce DEPOIS dessa primeira lista continua gritando.
-    caixa.data = abertos([ANTIGO, NOVO]);
+    box.data = openItems([OLD, NEW]);
     rerender(<AvisoDePropostaEmDestaque />);
     expect(await screen.findByTestId("aviso-proposta-destaque")).toHaveTextContent(
       "Proposta da Ana — Condomínio Alvorada",
     );
   });
 
-  it("carga seguinte com aviso NOVO mostra o cartão com o título e o destino", async () => {
-    caixa.data = abertos([ANTIGO]);
+  it("A subsequent load with a NEW notice shows the card with title and destination", async () => {
+    box.data = openItems([OLD]);
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
-    expect(cartao()).toBeNull();
+    expect(card()).toBeNull();
 
-    caixa.data = abertos([ANTIGO, NOVO]);
+    box.data = openItems([OLD, NEW]);
     rerender(<AvisoDePropostaEmDestaque />);
 
-    const aviso = await screen.findByTestId("aviso-proposta-destaque");
-    expect(aviso).toHaveTextContent("Proposta da Ana — Condomínio Alvorada");
-    expect(aviso).toHaveTextContent("The AI prepared a proposal. Check it before sending.");
+    const notice = await screen.findByTestId("aviso-proposta-destaque");
+    expect(notice).toHaveTextContent("Proposta da Ana — Condomínio Alvorada");
+    expect(notice).toHaveTextContent("The AI prepared a proposal. Check it before sending.");
     expect(screen.getByRole("link", { name: "Open proposal" })).toHaveAttribute(
       "href",
       "/app/proposals/prop-nova",
     );
   });
 
-  it("aviso NOVO de outro kind não mostra o cartão", () => {
-    caixa.data = abertos([ANTIGO]);
+  it("A NEW notice of another kind does not show the card", () => {
+    box.data = openItems([OLD]);
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
 
-    caixa.data = abertos([ANTIGO, DE_OUTRO_KIND]);
+    box.data = openItems([OLD, OF_OTHER_KIND]);
     rerender(<AvisoDePropostaEmDestaque />);
-    expect(cartao()).toBeNull();
+    expect(card()).toBeNull();
   });
 
-  it("Dispensar esconde o cartão, e ele não volta na carga seguinte", async () => {
-    caixa.data = abertos([ANTIGO]);
+  it("Dismissing hides the card and it does not return on the next load", async () => {
+    box.data = openItems([OLD]);
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
-    caixa.data = abertos([ANTIGO, NOVO]);
+    box.data = openItems([OLD, NEW]);
     rerender(<AvisoDePropostaEmDestaque />);
     await screen.findByTestId("aviso-proposta-destaque");
 
     fireEvent.click(await screen.findByTestId("aviso-proposta-dispensar"));
-    expect(cartao()).toBeNull();
+    expect(card()).toBeNull();
 
-    // E a carga seguinte não ressuscita: dispensar vale para o aviso, não só
-    // para o clique.
-    caixa.data = abertos([ANTIGO, NOVO]);
+    box.data = openItems([OLD, NEW]);
     rerender(<AvisoDePropostaEmDestaque />);
-    expect(cartao()).toBeNull();
+    expect(card()).toBeNull();
   });
 
-  it("o cartão é PORTAL para o `document.body`: dentro do `header` com backdrop-blur ele nascia cortado", async () => {
-    caixa.data = abertos([ANTIGO]);
+  it("The card PORTALS into `document.body` — inside a backdrop-blur header it was clipped", async () => {
+    box.data = openItems([OLD]);
     const { rerender } = render(
       <header data-testid="barra-do-topo" className="sticky top-0 backdrop-blur">
         <AvisoDePropostaEmDestaque />
       </header>,
     );
-    caixa.data = abertos([ANTIGO, NOVO]);
+    box.data = openItems([OLD, NEW]);
     rerender(
       <header data-testid="barra-do-topo" className="sticky top-0 backdrop-blur">
         <AvisoDePropostaEmDestaque />
       </header>,
     );
 
-    const aviso = await screen.findByTestId("aviso-proposta-destaque");
-    expect(document.body.contains(aviso)).toBe(true);
-    expect(screen.getByTestId("barra-do-topo").contains(aviso)).toBe(false);
+    const noticeLocal = await screen.findByTestId("aviso-proposta-destaque");
+    expect(document.body.contains(noticeLocal)).toBe(true);
+    expect(screen.getByTestId("barra-do-topo").contains(noticeLocal)).toBe(false);
   });
 
-  it("Abrir proposta também dispensa: o aviso atendido não volta no polling seguinte", async () => {
-    caixa.data = abertos([ANTIGO]);
+  it("Opening a proposal also dismisses it so the handled notice does not return on the next poll", async () => {
+    box.data = openItems([OLD]);
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
-    caixa.data = abertos([ANTIGO, NOVO]);
+    box.data = openItems([OLD, NEW]);
     rerender(<AvisoDePropostaEmDestaque />);
     await screen.findByTestId("aviso-proposta-destaque");
 
     fireEvent.click(screen.getByRole("link", { name: "Open proposal" }));
-    expect(cartao()).toBeNull();
+    expect(card()).toBeNull();
 
-    // A proposta fica aberta na frente da pessoa; o cartão não pode reaparecer
-    // em cima dela trinta segundos depois, quando o polling repete a lista.
-    caixa.data = abertos([ANTIGO, NOVO]);
+    box.data = openItems([OLD, NEW]);
     rerender(<AvisoDePropostaEmDestaque />);
-    expect(cartao()).toBeNull();
+    expect(card()).toBeNull();
   });
 
-  it("no celular o cartão fica ACIMA da barra de abas, pela reserva do rodapé", async () => {
-    caixa.data = abertos([ANTIGO]);
+  it("On mobile, the card stays ABOVE the tab bar using the footer reservation", async () => {
+    box.data = openItems([OLD]);
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
-    caixa.data = abertos([ANTIGO, NOVO]);
+    box.data = openItems([OLD, NEW]);
     rerender(<AvisoDePropostaEmDestaque />);
 
     const c = ((await screen.findByTestId("aviso-proposta-destaque")).getAttribute("class") ?? "").split(/\s+/);
@@ -200,23 +189,23 @@ describe("aviso de proposta em destaque", () => {
     expect(c).toContain("bottom-4");
   });
 
-  it("o cartão NÃO toca som próprio nem notifica o sistema — quem faz isso é o sino", async () => {
+  it("The card makes NO sound or system notification of its own — the bell owns that", async () => {
     const notified: string[] = [];
     vi.stubGlobal(
       "Notification",
       class {
         static permission = "granted";
-        constructor(titulo: string) {
-          notified.push(titulo);
+        constructor(titleLocal: string) {
+          notified.push(titleLocal);
         }
       },
     );
-    let contextoCriado = 0;
+    let contextCreated = 0;
     vi.stubGlobal(
       "AudioContext",
       class {
         createOscillator() {
-          contextoCriado += 1;
+          contextCreated += 1;
           return { connect: () => undefined, start: () => undefined, stop: () => undefined };
         }
         createGain() {
@@ -234,17 +223,15 @@ describe("aviso de proposta em destaque", () => {
       },
     );
 
-    caixa.data = abertos([ANTIGO]);
+    box.data = openItems([OLD]);
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
-    caixa.data = abertos([ANTIGO, NOVO]);
+    box.data = openItems([OLD, NEW]);
     rerender(<AvisoDePropostaEmDestaque />);
 
-    // O CARTÃO aparece (é a notificação)…
     expect(await screen.findByTestId("aviso-proposta-destaque")).toHaveTextContent(
       "Proposta da Ana — Condomínio Alvorada",
     );
-    // …e nada mais dispara por conta própria.
     expect(notified).toEqual([]);
-    expect(contextoCriado).toBe(0);
+    expect(contextCreated).toBe(0);
   });
 });

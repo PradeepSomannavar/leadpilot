@@ -13,7 +13,7 @@ import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { sql, lastLine } from "./gov-helpers";
 
-// ─── fixture: organização própria, para o dreno escopado não ver mais ninguém ──
+
 
 const ORG = "a1749000-0000-4000-8000-000000000001";
 const PIPELINE = "a1749000-5555-4000-8000-000000000001";
@@ -21,15 +21,15 @@ const STAGE = "a1749000-5555-4000-8000-000000000002";
 const CONTACT = "a1749000-3333-4000-8000-000000000001";
 const LEAD = "a1749000-6666-4000-8000-000000000001";
 const RULE = "a1749000-1111-4000-8000-000000000001";
-const RULE_OUTRO_CAMPO = "a1749000-1111-4000-8000-000000000002";
+const RULEOTHERCAMPO = "a1749000-1111-4000-8000-000000000002";
 
-/** A execução da regra, para o contador do caso B. */
-let acoesExecutadas = 0;
+
+let actionsExecuted = 0;
 
 registerAction({
   type: "fake_ok_1749",
   async execute() {
-    acoesExecutadas += 1;
+    actionsExecuted += 1;
     return { type: "fake_ok_1749", status: "success" };
   },
 });
@@ -43,7 +43,7 @@ function sqlLiteral(v: unknown): string {
   if (typeof v === "number") return String(v);
   if (typeof v === "boolean") return v ? "true" : "false";
   if (Array.isArray(v)) {
-    // `consumed_by` é text[]; array de objeto (jsonb) cai no ramo de baixo.
+
     if (v.some((x) => x !== null && typeof x === "object")) return `${sqlString(JSON.stringify(v))}::jsonb`;
     return `ARRAY[${v.map((x) => sqlString(String(x))).join(",")}]::text[]`;
   }
@@ -61,7 +61,7 @@ interface Filter {
   raw?: string;
 }
 
-/** Double mínimo do PostgrestQueryBuilder com o shape do MOTOR + do DRENO. */
+
 class FakeQuery implements PromiseLike<QResult> {
   private mode: "select" | "insert" | "update" | null = null;
   private selectCols = "*";
@@ -85,16 +85,16 @@ class FakeQuery implements PromiseLike<QResult> {
     return this;
   }
 
-  insert(data: Record<string, unknown>, opts?: { onConflict?: string; ignoreDuplicates?: boolean }): this {
+  insert(date: Record<string, unknown>, opts?: { onConflict?: string; ignoreDuplicates?: boolean }): this {
     this.mode = "insert";
-    this.mutationData = data;
+    this.mutationData = date;
     this.insertOpts = opts ?? null;
     return this;
   }
 
-  update(data: Record<string, unknown>): this {
+  update(date: Record<string, unknown>): this {
     this.mode = "update";
-    this.mutationData = data;
+    this.mutationData = date;
     return this;
   }
 
@@ -133,7 +133,7 @@ class FakeQuery implements PromiseLike<QResult> {
     return this;
   }
 
-  /** `next_attempt_at.is.null,next_attempt_at.lte.<iso>` — a única forma do dreno. */
+
   or(raw: string): this {
     this.filters.push({ op: "or", raw });
     return this;
@@ -151,9 +151,9 @@ class FakeQuery implements PromiseLike<QResult> {
   }
 
   async maybeSingle(): Promise<{ data: Record<string, unknown> | null; error: { message: string } | null }> {
-    const { data, error } = await this.execute();
+    const { data: date, error } = await this.execute();
     if (error) return { data: null, error };
-    const rows = (data as Array<Record<string, unknown>>) ?? [];
+    const rows = (date as Array<Record<string, unknown>>) ?? [];
     return { data: rows[0] ?? null, error: null };
   }
 
@@ -168,17 +168,17 @@ class FakeQuery implements PromiseLike<QResult> {
       if (f.op === "lte") return `${prefix}${f.col} <= ${sqlLiteral(f.val)}`;
       if (f.op === "in")
         return `${prefix}${f.col} in (${(f.val as unknown[]).map(sqlLiteral).join(", ")})`;
-      // `or` cru do PostgREST: `col.is.null,col.lte.<iso>` (dreno) e
-      // `is_active.eq.true,is_active.is.null` (motor). Só o que eles emitem.
-      const partes = (f.raw ?? "").split(",").map((p) => {
-        const [col, tipo, ...resto] = p.split(".");
-        const arg = resto.join(".");
-        if (tipo === "is" && arg === "null") return `${prefix}${col} is null`;
-        if (tipo === "eq") return `${prefix}${col} = ${sqlLiteral(arg)}`;
-        if (tipo === "lte") return `${prefix}${col} <= ${sqlLiteral(arg)}`;
+
+
+      const parts = (f.raw ?? "").split(",").map((p) => {
+        const [col, type, ...rest] = p.split(".");
+        const arg = rest.join(".");
+        if (type === "is" && arg === "null") return `${prefix}${col} is null`;
+        if (type === "eq") return `${prefix}${col} = ${sqlLiteral(arg)}`;
+        if (type === "lte") return `${prefix}${col} <= ${sqlLiteral(arg)}`;
         throw new Error(`fakeAdmin: cláusula .or() não suportada: ${p}`);
       });
-      return `(${partes.join(" or ")})`;
+      return `(${parts.join(" or ")})`;
     });
     return ` where ${clausulas.join(" and ")}`;
   }
@@ -212,9 +212,9 @@ class FakeQuery implements PromiseLike<QResult> {
 
   private async execute(): Promise<QResult> {
     try {
-      const precisaLinhas = this.mode === "select" || this.selectAfterMutation;
+      const needsRows = this.mode === "select" || this.selectAfterMutation;
       const inner = this.montarSql();
-      if (!precisaLinhas) {
+      if (!needsRows) {
         sql(`${inner};`);
         return { data: null, error: null };
       }
@@ -222,18 +222,18 @@ class FakeQuery implements PromiseLike<QResult> {
       const envolto = returning
         ? `with w as (${inner} returning ${this.selectCols}) select coalesce(json_agg(w), '[]') from w;`
         : `select coalesce(json_agg(t), '[]') from (${inner}) t;`;
-      // `json_agg` de linha multi-coluna quebra linha entre campos: parse do
-      // texto INTEIRO, não da última linha (como o dreno irmão já documenta).
+
+
       return { data: JSON.parse(sql(envolto) || "[]"), error: null };
     } catch (err) {
       return { data: null, error: { message: (err as Error).message } };
     }
   }
 
-  then<T1 = QResult, T2 = never>(
-    onfulfilled?: ((value: QResult) => T1 | PromiseLike<T1>) | null,
-    onrejected?: ((reason: unknown) => T2 | PromiseLike<T2>) | null,
-  ): PromiseLike<T1 | T2> {
+  then<T_1 = QResult, T_2 = never>(
+    onfulfilled?: ((value: QResult) => T_1 | PromiseLike<T_1>) | null,
+    onrejected?: ((reason: unknown) => T_2 | PromiseLike<T_2>) | null,
+  ): PromiseLike<T_1 | T_2> {
     return this.execute().then(onfulfilled, onrejected);
   }
 }
@@ -267,13 +267,13 @@ function fakeAdmin(): SupabaseClient {
 
 const ctx: HandlerCtx = {
   organization_id: ORG,
-  // `Actor` de usuário exige id string; o id é sintético de propósito (catraca
-  // de identificador de produção) e só serve para a correlação do audit.
+
+
   actor: { type: "user", id: "00000000-0000-4000-8000-000000000174" },
   requestId: "inv-1749-request",
 };
 
-function estadoDoEvento(id: string): {
+function stateOfEvent(id: string): {
   status: string;
   consumed_by: string[];
   payload: Record<string, unknown>;
@@ -283,27 +283,27 @@ function estadoDoEvento(id: string): {
        select status, consumed_by, payload from public.event_log where id = ${sqlString(id)}
      ) t;`,
   );
-  const linhas = JSON.parse(out || "[]") as Array<{
+  const rowsLocal = JSON.parse(out || "[]") as Array<{
     status: string;
     consumed_by: string[] | null;
     payload: Record<string, unknown>;
   }>;
-  if (!linhas.length) throw new Error(`event_log ${id} não existe`);
-  const l = linhas[0]!;
+  if (!rowsLocal.length) throw new Error(`event_log ${id} não existe`);
+  const l = rowsLocal[0]!;
   return { status: l.status, consumed_by: l.consumed_by ?? [], payload: l.payload };
 }
 
-function execucoesDaRegra(regra: string): Array<{ status: string; event_id: string }> {
+function executionsOfRule(rule: string): Array<{ status: string; event_id: string }> {
   const out = sql(
     `select coalesce(json_agg(t), '[]') from (
        select status, event_id from public.automation_rule_runs
-        where rule_id = ${sqlString(regra)} order by created_at
+        where rule_id = ${sqlString(rule)} order by created_at
      ) t;`,
   );
   return JSON.parse(out || "[]");
 }
 
-function ultimoEventoLeadUpdated(): string {
+function lastEventLeadUpdated(): string {
   return lastLine(
     sql(
       `select id from public.event_log
@@ -313,7 +313,7 @@ function ultimoEventoLeadUpdated(): string {
   );
 }
 
-/** O dreno ESCOPADO na organização deste arquivo — só ele toca nas linhas dela. */
+
 async function drenar() {
   return drainEventLog(fakeAdmin(), {
     limit: 50,
@@ -347,7 +347,7 @@ beforeAll(() => {
           '[{"type":"fake_ok_1749"}]'::jsonb, true),
         -- Irmã de controle: mesma forma, outro campo. Serve para provar que a
         -- condição olha o NOME, e não "se o negócio foi editado".
-        ('${RULE_OUTRO_CAMPO}', '${ORG}', 'Título mudou', 'lead.updated',
+        ('${RULEOTHERCAMPO}', '${ORG}', 'Título mudou', 'lead.updated',
           '[{"field":"event.fields","op":"campo_alterado","value":"title"}]'::jsonb,
           '[{"type":"fake_ok_1749"}]'::jsonb, true)
       on conflict do nothing;
@@ -367,84 +367,84 @@ afterAll(() => {
   `);
 });
 
-describe("lead.updated é gatilho de verdade (#1749)", () => {
-  it("a edição do negócio nasce `pending` e o dreno a consome até a regra disparar", async () => {
-    // A edição sai pelo handler REAL: o payload que este teste lê depois é o que
-    // o produto grava, não um objeto que eu montei para passar.
+describe("lead.updated is a real trigger (#1749)", () => {
+  it("the business edition is born `pending` and the drain consumes it until the rule fires", async () => {
+
+
     await updateLeadHandler(fakeAdmin(), ctx, LEAD, { expected_close_date: "2027-03-15" });
 
-    const evento = ultimoEventoLeadUpdated();
-    expect(evento).toBeTruthy();
+    const event = lastEventLeadUpdated();
+    expect(event).toBeTruthy();
 
     expect(
-      estadoDoEvento(evento).status,
+      stateOfEvent(event).status,
       "o lead.updated nasceu fora da fila — o tipo voltou para a lista de registro?",
     ).toBe("pending");
 
-    // O dreno filtrou POR ESTE TIPO (e não por acaso): o registry real assina.
-    const assinados = getRegisteredHandlers().flatMap((h) => h.events);
-    expect(assinados, "o handler de automação não assina lead.updated").toContain("lead.updated");
+
+    const signed = getRegisteredHandlers().flatMap((h) => h.events);
+    expect(signed, "o handler de automação não assina lead.updated").toContain("lead.updated");
     expect(ENTIDADE_ESPERADA_POR_GATILHO["lead.updated"]).toBe("crm_lead");
 
-    const resumo = await drenar();
-    expect(resumo.scanned, "o dreno não pegou o evento — ele não estava na fila").toBeGreaterThan(0);
+    const summary = await drenar();
+    expect(summary.scanned, "o dreno não pegou o evento — ele não estava na fila").toBeGreaterThan(0);
 
-    const depois = estadoDoEvento(evento);
-    expect(depois.status, "o evento não foi drenado").toBe("done");
-    expect(depois.consumed_by).toContain(AUTOMATION_CONSUMER_KEY);
+    const after = stateOfEvent(event);
+    expect(after.status, "o evento não foi drenado").toBe("done");
+    expect(after.consumed_by).toContain(AUTOMATION_CONSUMER_KEY);
 
-    // A REGRA DISPAROU — e foi a da data prevista, não a irmã.
-    const execucoes = execucoesDaRegra(RULE);
-    expect(execucoes.length, "a regra do campo alterado não rodou").toBe(1);
-    expect(execucoes[0]!.event_id).toBe(evento);
-    expect(execucoes[0]!.status).toBe("success");
-    expect(execucoesDaRegra(RULE_OUTRO_CAMPO).length, "a regra do OUTRO campo rodou").toBe(0);
+
+    const executions = executionsOfRule(RULE);
+    expect(executions.length, "a regra do campo alterado não rodou").toBe(1);
+    expect(executions[0]!.event_id).toBe(event);
+    expect(executions[0]!.status).toBe("success");
+    expect(executionsOfRule(RULEOTHERCAMPO).length, "a regra do OUTRO campo rodou").toBe(0);
   });
 
-  it("alterar OUTRO campo entrega o evento e NÃO dispara a regra da data", async () => {
-    const antes = execucoesDaRegra(RULE).length;
-    const okAntes = acoesExecutadas;
+  it("changing ANOTHER field delivers the event and does NOT trigger the date rule", async () => {
+    const before = executionsOfRule(RULE).length;
+    const okBefore = actionsExecuted;
 
     await updateLeadHandler(fakeAdmin(), ctx, LEAD, { title: "Negócio Inv 1749 (renomeado)" });
-    const evento = ultimoEventoLeadUpdated();
-    expect(estadoDoEvento(evento).payload.fields).toEqual(["title"]);
+    const event = lastEventLeadUpdated();
+    expect(stateOfEvent(event).payload.fields).toEqual(["title"]);
 
     await drenar();
 
-    expect(estadoDoEvento(evento).status).toBe("done");
-    expect(execucoesDaRegra(RULE).length, "a regra da data disparou numa edição de título").toBe(antes);
-    // E a irmã (condição `title`) rodou: o evento não foi engolido, foi FILTRADO.
-    expect(execucoesDaRegra(RULE_OUTRO_CAMPO).length).toBe(1);
-    expect(acoesExecutadas, "a ação da regra de título não executou").toBe(okAntes + 1);
+    expect(stateOfEvent(event).status).toBe("done");
+    expect(executionsOfRule(RULE).length, "a regra da data disparou numa edição de título").toBe(before);
+
+    expect(executionsOfRule(RULEOTHERCAMPO).length).toBe(1);
+    expect(actionsExecuted, "a ação da regra de título não executou").toBe(okBefore + 1);
   });
 
-  it("o evento não carrega VALOR de campo — só os nomes (§9)", async () => {
+  it("the event does not carry field VALUE — only the names (§9)", async () => {
     const TITULO = "Negócio Sigiloso 9137";
     await updateLeadHandler(fakeAdmin(), ctx, LEAD, {
       title: TITULO,
       value_cents: 9_876_543,
     });
 
-    const { payload } = estadoDoEvento(ultimoEventoLeadUpdated());
+    const { payload } = stateOfEvent(lastEventLeadUpdated());
     expect(payload.fields).toEqual(expect.arrayContaining(["title", "value_cents"]));
 
-    // A asserção que a issue pede: NENHUM valor de campo no aviso. O título e o
-    // valor são os dois campos de PII que acabaram de mudar.
+
+
     const serializado = JSON.stringify(payload);
     expect(serializado, "o payload do evento carrega o TÍTULO (PII)").not.toContain("Sigiloso");
     expect(serializado, "o payload do evento carrega o VALOR do negócio").not.toContain("9876543");
     expect(serializado, "o payload do evento carrega o valor formatado").not.toContain("9.876");
 
-    // E o que ele carrega é NOME: cada item de `fields` é uma coluna, não um
-    // trecho de texto livre.
-    for (const campo of payload.fields as string[]) {
-      expect(campo).toMatch(/^[a-z][a-z0-9_]*$/);
+
+
+    for (const field of payload.fields as string[]) {
+      expect(field).toMatch(/^[a-z][a-z0-9_]*$/);
     }
   });
 
-  it("salvar sem mudar nada não emite o evento — nenhuma regra acorda", async () => {
-    // O caso 1 gravou esta data; reenviá-la é o "abrir o dossiê e clicar Salvar".
-    const contar = () =>
+  it("saving without changing anything does not emit the event — no rules wake up", async () => {
+
+    const count = () =>
       Number(
         lastLine(
           sql(
@@ -453,37 +453,37 @@ describe("lead.updated é gatilho de verdade (#1749)", () => {
           ),
         ),
       );
-    const eventosAntes = contar();
-    const execucoesAntes = execucoesDaRegra(RULE).length;
+    const eventsBefore = count();
+    const executionsBefore = executionsOfRule(RULE).length;
 
     await updateLeadHandler(fakeAdmin(), ctx, LEAD, { expected_close_date: "2027-03-15" });
     await drenar();
 
-    expect(contar(), "um PATCH sem mudança emitiu lead.updated").toBe(eventosAntes);
-    expect(execucoesDaRegra(RULE).length).toBe(execucoesAntes);
+    expect(count(), "um PATCH sem mudança emitiu lead.updated").toBe(eventsBefore);
+    expect(executionsOfRule(RULE).length).toBe(executionsBefore);
   });
 
-  it("a edição feita por uma regra não dispara regra de novo (anti-laço `rule:`)", async () => {
-    const execucoesAntes = execucoesDaRegra(RULE).length;
+  it("editing a rule does not trigger the rule again (anti-loop `rule:`)", async () => {
+    const executionsBefore = executionsOfRule(RULE).length;
 
     await updateLeadHandler(fakeAdmin(), { ...ctx, requestId: `rule:${RULE}` }, LEAD, {
       expected_close_date: "2027-04-20",
     });
-    const evento = ultimoEventoLeadUpdated();
-    expect(estadoDoEvento(evento).payload.fields).toEqual(["expected_close_date"]);
+    const event = lastEventLeadUpdated();
+    expect(stateOfEvent(event).payload.fields).toEqual(["expected_close_date"]);
 
     await drenar();
 
-    expect(estadoDoEvento(evento).status, "o evento da regra ficou na fila").toBe("done");
-    expect(execucoesDaRegra(RULE).length, "a edição da própria regra disparou a regra").toBe(execucoesAntes);
+    expect(stateOfEvent(event).status, "o evento da regra ficou na fila").toBe("done");
+    expect(executionsOfRule(RULE).length, "a edição da própria regra disparou a regra").toBe(executionsBefore);
   });
 
-  it("o tipo não é registro: `fn_event_log_e_registro('lead.updated')` é falso", () => {
-    // A régua do banco, lida direto — se a migration não fosse aplicada no
-    // teste, é aqui que o motivo aparece sem depender do dreno.
+  it("type is not record: `fn_event_log_e_registro('lead.updated')` is false", () => {
+
+
     expect(lastLine(sql(`select public.fn_event_log_e_registro('lead.updated');`))).toBe("f");
-    // E a prova de que a lista continua servindo para os outros: um tipo de
-    // registro segue `done` no nascimento.
+
+
     expect(lastLine(sql(`select public.fn_event_log_e_registro('lead.bulk_tagged');`))).toBe("t");
   });
 });

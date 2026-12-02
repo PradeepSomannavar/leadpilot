@@ -28,8 +28,8 @@ const CONTACT = "eeb10000-0000-4000-8000-000000000002";
 const SESSION = "eeb10000-0000-4000-8000-000000000003";
 const CONV = "eeb10000-0000-4000-8000-000000000004";
 
-const TETO = 120_000;
-const PERGUNTA = "Eu precisava comprar um pneu para a minha D01";
+const CEILING = 120_000;
+const QUESTION = "Eu precisava comprar um pneu para a minha D01";
 
 type Modules = {
   createInboundTurnHandler: typeof InboundTurn.createInboundTurnHandler;
@@ -41,37 +41,37 @@ type Modules = {
 };
 let m: Modules;
 
-let enviados = 0;
+let sent = 0;
 
-// A régua compara com `now()`, então os instantes são relativos ao relógio real.
-const haSegundos = (s: number): string => new Date(Date.now() - s * 1000).toISOString();
 
-async function inbound(texto: string, em: string, sentAt = em): Promise<string> {
+const agoSeconds = (s: number): string => new Date(Date.now() - s * 1000).toISOString();
+
+async function inbound(text: string, inValue: string, sentAt = inValue): Promise<string> {
   const id = crypto.randomUUID();
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, body, sent_via, sent_at, created_at)
      values ($1,$2,$3,$4,$5,'text','inbound','delivered',$6,'external_device',$8,$7)`,
-    [id, ORG, CONV, SESSION, CONTACT, texto, em, sentAt],
+    [id, ORG, CONV, SESSION, CONTACT, text, inValue, sentAt],
   );
   return id;
 }
 
-async function despacharPeloDrain(msgId: string): Promise<void> {
-  const agente = crypto.randomUUID();
-  const versao = crypto.randomUUID();
+async function dispatchByDrain(msgId: string): Promise<void> {
+  const agent = crypto.randomUUID();
+  const version = crypto.randomUUID();
   await pool.query(
     `insert into ai_agents (id, organization_id, name, system_prompt, kind)
      values ($1, $2, $3, 'você é um atendente', 'mcp_agent')`,
-    [agente, ORG, `Agente resposta descartada ${agente}`],
+    [agent, ORG, `Agente resposta descartada ${agent}`],
   );
   await pool.query(
     `insert into ai_agent_versions (id, organization_id, agent_id, version_number, system_prompt,
                                     provider, model, channel_session_id, status, published_at)
      values ($1, $2, $3, 1, 'você é um atendente', 'anthropic', 'claude-sonnet-4-6', $4, 'published', now())`,
-    [versao, ORG, agente, SESSION],
+    [version, ORG, agent, SESSION],
   );
-  await pool.query(`update ai_agents set published_version_id = $1 where id = $2`, [versao, agente]);
+  await pool.query(`update ai_agents set published_version_id = $1 where id = $2`, [version, agent]);
   await pool.query(
     `insert into event_log (organization_id, event_type, entity_kind, entity_id, payload, status)
      values ($1::uuid, 'ai_agent.dispatch_requested', 'message', $2::uuid,
@@ -88,23 +88,23 @@ async function despacharPeloDrain(msgId: string): Promise<void> {
       m.createLogger(),
     );
   } finally {
-    await pool.query("delete from ai_agents where id = $1", [agente]);
+    await pool.query("delete from ai_agents where id = $1", [agent]);
   }
 }
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-function modelo(chegada: { sentAt?: string } | null) {
-  let chamadas = 0;
+function template(arrival: { sentAt?: string } | null) {
+  let calls = 0;
   return async () => {
-    chamadas += 1;
-    if (chamadas === 1) {
-      if (chegada !== null) {
-        const agora = new Date().toISOString();
-        await despacharPeloDrain(await inbound(PERGUNTA, agora, chegada.sentAt ?? agora));
+    calls += 1;
+    if (calls === 1) {
+      if (arrival !== null) {
+        const now = new Date().toISOString();
+        await dispatchByDrain(await inbound(QUESTION, now, arrival.sentAt ?? now));
       }
       return {
         content: [
@@ -116,7 +116,7 @@ function modelo(chegada: { sentAt?: string } | null) {
           },
         ],
         finishReason: { unified: "tool-calls" as const, raw: undefined },
-        usage: USO,
+        usage: USE,
         warnings: [],
       };
     }
@@ -128,14 +128,14 @@ function modelo(chegada: { sentAt?: string } | null) {
         },
       ],
       finishReason: { unified: "stop" as const, raw: undefined },
-      usage: USO,
+      usage: USE,
       warnings: [],
     };
   };
 }
 
-/** Reivindica o próximo job da fila (tem de ser `jobId`) e o roda até o fim. */
-async function rodarJob(jobId: string, fake: ReturnType<typeof modelo>): Promise<void> {
+
+async function runJob(jobId: string, fake: ReturnType<typeof template>): Promise<void> {
   const [claimed] = await m.queue.claimJobs(pool, { workerId: "descartada", maxConcurrency: 1 });
   expect(claimed?.id).toBe(jobId);
   const handler = m.createInboundTurnHandler({
@@ -147,7 +147,7 @@ async function rodarJob(jobId: string, fake: ReturnType<typeof modelo>): Promise
       notesIndexMaxTokens: 500,
       maxSteps: 12,
       queuedRetryDelayMs: 1000,
-      respostaObsoletaTetoMs: TETO,
+      respostaObsoletaTetoMs: CEILING,
       breaker: {
         exactFailureWarn: 2,
         exactFailureBlock: 5,
@@ -163,14 +163,14 @@ async function rodarJob(jobId: string, fake: ReturnType<typeof modelo>): Promise
       ({
         channel: "captura",
         send: async () => {
-          enviados += 1;
-          return { kind: "sent" as const, idempotencyKey: `k${enviados}`, messageId: `m${enviados}` };
+          sent += 1;
+          return { kind: "sent" as const, idempotencyKey: `k${sent}`, messageId: `m${sent}` };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
         capabilities: () => ({ freeform: true, media: true, audio: true }),
         costPerMessage: () => ({ currency: "BRL", cents: 0 }),
       }) as never,
-    // Dentro da janela anti-ban (7h-22h BRT), como os vizinhos.
+
     clock: () => new Date("2026-07-28T18:00:00Z"),
     sleep: async () => {},
   });
@@ -178,10 +178,10 @@ async function rodarJob(jobId: string, fake: ReturnType<typeof modelo>): Promise
   await m.queue.completeJob(pool, claimed!.id, "descartada");
 }
 
-/** O turno de "Tudo bem?", durante o qual a pergunta chega. */
-async function turnoDuranteOQualAPerguntaChega(chegada: { sentAt?: string }): Promise<void> {
-  await inbound("Oi", haSegundos(20));
-  const msg = await inbound("Tudo bem?", haSegundos(15));
+
+async function shiftDuringWhichQuestionArrives(arrival: { sentAt?: string }): Promise<void> {
+  await inbound("Oi", agoSeconds(20));
+  const msg = await inbound("Tudo bem?", agoSeconds(15));
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "inbound_turn",
     leadId: CONTACT,
@@ -194,16 +194,16 @@ async function turnoDuranteOQualAPerguntaChega(chegada: { sentAt?: string }): Pr
     },
     maxAttempts: 1,
   });
-  await rodarJob(job.id, modelo(chegada));
+  await runJob(job.id, template(arrival));
 }
 
-/** Jobs de turno criados para a pergunta que chegou durante o turno. */
-async function jobsDaPergunta(): Promise<Array<{ id: string; status: string }>> {
+
+async function jobsOfQuestion(): Promise<Array<{ id: string; status: string }>> {
   const { rows } = await pool.query<{ id: string; status: string }>(
     `select j.id, j.status from job_queue j
        join messages msg on msg.id = (j.payload->>'inbound_message_id')::uuid
       where j.organization_id = $1 and j.kind = 'inbound_turn' and msg.body = $2`,
-    [ORG, PERGUNTA],
+    [ORG, QUESTION],
   );
   return rows;
 }
@@ -240,7 +240,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  enviados = 0;
+  sent = 0;
   await pool.query("delete from send_ledger where organization_id = $1", [ORG]);
   await pool.query("delete from messages where organization_id = $1", [ORG]);
   await pool.query("delete from job_queue where organization_id = $1", [ORG]);
@@ -259,53 +259,53 @@ beforeEach(async () => {
   );
 });
 
-// Job deste arquivo que ficasse `running` travaria o `claimJobs` (vagas globais)
-// dos arquivos seguintes.
+
+
 afterAll(async () => {
   await pool.query("delete from job_queue where organization_id = $1", [ORG]);
   await pool.query("delete from event_log where organization_id = $1", [ORG]);
   await pool.end();
 });
 
-describe("a resposta descartada tem quem responda depois", () => {
-  it("descartada a resposta, a pergunta ganha o próprio turno e o cliente recebe uma resposta só", async () => {
-    await turnoDuranteOQualAPerguntaChega({});
-    expect(enviados).toBe(0);
+describe("the discarded answer has someone who will respond later", () => {
+  it("Once the answer is discarded, the question takes its own turn and the customer receives only one answer", async () => {
+    await shiftDuringWhichQuestionArrives({});
+    expect(sent).toBe(0);
 
-    // A pergunta chegou com o turno anterior RODANDO: a coalescência só pega
-    // carona em job pendente, então ela tem job próprio, atrás daquele.
-    const jobs = await jobsDaPergunta();
+
+
+    const jobs = await jobsOfQuestion();
     expect(jobs).toEqual([{ id: expect.any(String), status: "pending" }]);
 
-    await rodarJob(jobs[0]!.id, modelo(null));
-    expect(enviados).toBe(1);
+    await runJob(jobs[0]!.id, template(null));
+    expect(sent).toBe(1);
   });
 
-  it("régua: mensagem reentregue com atraso, mais velha pelo aparelho que a última lida, não é obsoleta", async () => {
-    await inbound("Oi", haSegundos(40));
-    await inbound("Tudo bem?", haSegundos(30));
+  it("ruler: message delivered late, older by the device than the last one read, is not obsolete", async () => {
+    await inbound("Oi", agoSeconds(40));
+    await inbound("Tudo bem?", agoSeconds(30));
     const job = crypto.randomUUID();
     await pool.query(
       `insert into job_queue (id, organization_id, contact_id, kind, payload, status, attempts)
        values ($1,$2,$3,'inbound_turn',$4,'done',1)`,
-      [job, ORG, CONTACT, { conversation_id: CONV, ultima_inbound_vista_em: haSegundos(30) }],
+      [job, ORG, CONTACT, { conversation_id: CONV, ultima_inbound_vista_em: agoSeconds(30) }],
     );
-    // Chegou agora, mas o aparelho diz 35 s atrás.
-    await inbound("mensagem atrasada", haSegundos(2), haSegundos(35));
+
+    await inbound("mensagem atrasada", agoSeconds(2), agoSeconds(35));
     expect(
       await m.regua.respostaFicouObsoleta(
         pool,
         { organizationId: ORG, conversationId: CONV, jobId: job },
-        TETO,
+        CEILING,
       ),
     ).toBe(false);
   });
 
-  it("a reentregue com atraso, que o drain não vai atender, não segura a resposta", async () => {
-    // "Oi" foi há 20 s e "Tudo bem?" há 15 s pelo aparelho; esta é de 17 s atrás.
-    await turnoDuranteOQualAPerguntaChega({ sentAt: haSegundos(17) });
+  it("delivered late, the drain won't respond, it won't hold the response", async () => {
 
-    expect(await jobsDaPergunta()).toEqual([]);
-    expect(enviados).toBe(1);
+    await shiftDuringWhichQuestionArrives({ sentAt: agoSeconds(17) });
+
+    expect(await jobsOfQuestion()).toEqual([]);
+    expect(sent).toBe(1);
   });
 });

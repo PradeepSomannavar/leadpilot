@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 const DIR = join(process.cwd(), ".github/workflows");
 
-const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string }> = {
-  // --- a cadeia que leva o conserto até a VPS ---------------------------------
+const TRIGGER_EXPECTED: Record<string, { condicao: string | null; efeito: string }> = {
+
   "release.yml::abrir-pr-de-release": {
     condicao: "github.event_name == 'workflow_dispatch'",
     efeito:
@@ -78,8 +78,8 @@ const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string
     condicao: null,
     efeito: "São as partes da suíte (typecheck + lint + test:unit); sem elas o `verify` não tem o que ler.",
   },
-  // A suíte foi dividida em partes (tempo medido, ver ci.yml); o nome que a
-  // branch protection exige continua sendo `verify`, agora o agregado.
+
+
   "ci.yml::verify": {
     condicao: "always()",
     efeito:
@@ -160,7 +160,7 @@ const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string
       "obrigatório. Se não rodar, uma imagem sem o driver só aparece quando alguém conecta um MySQL na VPS.",
   },
 
-  // --- e o que legitimamente tem interruptor -----------------------------------
+
   "acolhida.yml::acolher": {
     condicao:
       "github.repository_owner == 'melgarafael' && " +
@@ -181,99 +181,99 @@ const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string
   },
 };
 
-interface JobLido {
+interface JobRead {
   arquivo: string;
   nome: string;
   linha: number;
-  /** A expressão do `if:` na altura do job, normalizada — ou `null` se não há. */
+
   condicao: string | null;
 }
 
-function lerJobs(): JobLido[] {
-  const achados: JobLido[] = [];
+function readJobs(): JobRead[] {
+  const achados: JobRead[] = [];
 
-  for (const arquivo of readdirSync(DIR).filter((f) => /\.ya?ml$/.test(f)).sort()) {
-    const brutas = readFileSync(join(DIR, arquivo), "utf8").split("\n");
-    const linhas = brutas.map((l) => (l.trimStart().startsWith("#") ? "" : l));
+  for (const file of readdirSync(DIR).filter((f) => /\.ya?ml$/.test(f)).sort()) {
+    const raw = readFileSync(join(DIR, file), "utf8").split("\n");
+    const rows = raw.map((l) => (l.trimStart().startsWith("#") ? "" : l));
 
-    const iJobs = linhas.findIndex((l) => /^jobs:\s*$/.test(l));
+    const iJobs = rows.findIndex((l) => /^jobs:\s*$/.test(l));
     if (iJobs === -1) continue;
 
-    for (let i = iJobs + 1; i < linhas.length; i++) {
-      const l = linhas[i]!;
-      if (/^\S/.test(l)) break; // saiu do bloco `jobs:`
+    for (let i = iJobs + 1; i < rows.length; i++) {
+      const l = rows[i]!;
+      if (/^\S/.test(l)) break;
       const m = l.match(/^ {2}([A-Za-z0-9_-]+):\s*$/);
       if (!m) continue;
 
-      let fim = linhas.length;
-      for (let j = i + 1; j < linhas.length; j++) {
-        if (/^\S/.test(linhas[j]!) || /^ {2}[A-Za-z0-9_-]+:\s*$/.test(linhas[j]!)) {
-          fim = j;
+      let end = rows.length;
+      for (let j = i + 1; j < rows.length; j++) {
+        if (/^\S/.test(rows[j]!) || /^ {2}[A-Za-z0-9_-]+:\s*$/.test(rows[j]!)) {
+          end = j;
           break;
         }
       }
 
-      const corpo = linhas.slice(i + 1, fim);
-      const k = corpo.findIndex((x) => /^ {4}if:/.test(x));
-      let condicao: string | null = null;
+      const body = rows.slice(i + 1, end);
+      const k = body.findIndex((x) => /^ {4}if:/.test(x));
+      let condition: string | null = null;
       if (k !== -1) {
-        const partes = [corpo[k]!.replace(/^ {4}if:/, "")];
-        for (let j = k + 1; j < corpo.length && /^ {6,}\S/.test(corpo[j]!); j++) {
-          partes.push(corpo[j]!);
+        const parts = [body[k]!.replace(/^ {4}if:/, "")];
+        for (let j = k + 1; j < body.length && /^ {6,}\S/.test(body[j]!); j++) {
+          parts.push(body[j]!);
         }
-        condicao = partes.join(" ").trim().replace(/\s+/g, " ");
+        condition = parts.join(" ").trim().replace(/\s+/g, " ");
       }
 
-      achados.push({ arquivo, nome: m[1]!, linha: i + 1, condicao });
+      achados.push({ arquivo: file, nome: m[1]!, linha: i + 1, condicao: condition });
     }
   }
 
   return achados;
 }
 
-const jobs = lerJobs();
-const chave = (j: JobLido) => `${j.arquivo}::${j.nome}`;
-const legivel = (c: string | null) => (c === null ? "SEM `if:` de job" : `if: ${c}`);
+const jobs = readJobs();
+const key = (j: JobRead) => `${j.arquivo}::${j.nome}`;
+const readable = (c: string | null) => (c === null ? "SEM `if:` de job" : `if: ${c}`);
 
-describe("nenhum job pode ser desligado por uma condição — `skipped` conta como verde", () => {
-  it("o instrumento está vivo: enxerga os jobs, e enxerga condição onde ela existe", () => {
+describe("no job can be shut down by a condition — `skipped` counts as green", () => {
+  it("the instrument is alive: it sees the jobs, and sees conditions where it exists", () => {
     expect(jobs.length, "jobs lidos em .github/workflows").toBeGreaterThanOrEqual(10);
     expect(
-      jobs.filter((j) => j.condicao !== null).map(chave).sort(),
+      jobs.filter((j) => j.condicao !== null).map(key).sort(),
       "o recorte de `if:` está cego — nenhuma condição foi lida, e o mapa passaria por vacuidade",
     ).not.toEqual([]);
-    // E o inverso: se TUDO virasse condição, a comparação também seria inútil.
+
     expect(jobs.filter((j) => j.condicao === null).length).toBeGreaterThan(0);
   });
 
-  it("todo job declara seu gatilho neste mapa — nenhum entra nem sai sem passar por aqui", () => {
+  it("every job declares its trigger on this map — none enters or leaves without passing through here", () => {
     expect(
-      jobs.map(chave).sort(),
+      jobs.map(key).sort(),
       [
         "Um job apareceu ou sumiu em .github/workflows.",
         "Job novo: acrescente-o a GATILHO_ESPERADO com a condição dele (quase sempre",
         "`condicao: null`, que é o estado seguro) e uma frase dizendo o que se perde",
         "quando ele não roda. Job removido: tire a entrada.",
       ].join("\n"),
-    ).toEqual(Object.keys(GATILHO_ESPERADO).sort());
+    ).toEqual(Object.keys(TRIGGER_EXPECTED).sort());
   });
 
-  it.each(Object.keys(GATILHO_ESPERADO).sort())(
-    "%s dispara exatamente pela condição declarada — nada colado, nada negado",
-    (nome) => {
-      const esperado = GATILHO_ESPERADO[nome]!;
-      const lido = jobs.find((j) => chave(j) === nome);
-      expect(lido, `o job "${nome}" sumiu dos workflows. ${esperado.efeito}`).toBeDefined();
+  it.each(Object.keys(TRIGGER_EXPECTED).sort())(
+    "%s fires exactly for the declared condition — nothing pasted, nothing denied",
+    (name) => {
+      const expected = TRIGGER_EXPECTED[name]!;
+      const read = jobs.find((j) => key(j) === name);
+      expect(read, `o job "${name}" sumiu dos workflows. ${expected.efeito}`).toBeDefined();
 
       expect(
-        lido!.condicao,
+        read!.condicao,
         [
-          `A condição de disparo de "${nome}" mudou.`,
+          `A condição de disparo de "${name}" mudou.`,
           "",
-          esperado.efeito,
+          expected.efeito,
           "",
-          `  esperado: ${legivel(esperado.condicao)}`,
-          `  lido:     ${legivel(lido!.condicao)}   (${lido!.arquivo}:${lido!.linha})`,
+          `  esperado: ${readable(expected.condicao)}`,
+          `  lido:     ${readable(read!.condicao)}   (${read!.arquivo}:${read!.linha})`,
           "",
           "Um job com condição falsa não FALHA — ele não RODA, e `skipped` é lido como",
           "check satisfeito pela branch protection. O verde não significa nada aqui.",
@@ -282,7 +282,7 @@ describe("nenhum job pode ser desligado por uma condição — `skipped` conta c
           "Se você está adaptando o repo para rodar num fork, faça isso NO fork — e não",
           "deixe a adaptação pegar carona no PR de volta (foi o caso do PR #458).",
         ].join("\n"),
-      ).toBe(esperado.condicao);
+      ).toBe(expected.condicao);
     },
   );
 });

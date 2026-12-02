@@ -1,14 +1,14 @@
-/** A ORDEM QUE A TABELA DE CAMPANHAS LEMBRA — por navegador (#4480, item 4 da #3911). */
+
 import { ORDEM_PADRAO, type CriterioDeOrdenacao } from "./tabela-de-campanhas";
 
 export const CHAVE_DA_ORDEM = "meta-ads:ordem-das-campanhas:v1";
 
-const CRITERIOS: readonly CriterioDeOrdenacao[] = ["mais_recentes", "mais_antigas", "status"];
+const CRITERIA: readonly CriterioDeOrdenacao[] = ["mais_recentes", "mais_antigas", "status"];
 
-type Armazenamento = Pick<Storage, "getItem" | "setItem">;
+type StorageLocal = Pick<Storage, "getItem" | "setItem">;
 
-/** O `window.localStorage` do navegador, ou `null` onde ele não existe. */
-export function armazenamentoLocal(): Armazenamento | null {
+
+export function armazenamentoLocal(): StorageLocal | null {
   try {
     return window.localStorage;
   } catch {
@@ -16,15 +16,15 @@ export function armazenamentoLocal(): Armazenamento | null {
   }
 }
 
-/** Só os três critérios que a tabela sabe ordenar; o resto vira o padrão. */
-export function criterioLembrado(valor: unknown): CriterioDeOrdenacao {
-  return typeof valor === "string" && (CRITERIOS as readonly string[]).includes(valor)
-    ? (valor as CriterioDeOrdenacao)
+
+export function criterioLembrado(value: unknown): CriterioDeOrdenacao {
+  return typeof value === "string" && (CRITERIA as readonly string[]).includes(value)
+    ? (value as CriterioDeOrdenacao)
     : ORDEM_PADRAO;
 }
 
-/** O critério lembrado, ou `ORDEM_PADRAO` quando não há memória legível. */
-export function lerOrdemLembrada(storage: Armazenamento | null): CriterioDeOrdenacao {
+
+export function lerOrdemLembrada(storage: StorageLocal | null): CriterioDeOrdenacao {
   if (!storage) return ORDEM_PADRAO;
   try {
     return criterioLembrado(storage.getItem(CHAVE_DA_ORDEM));
@@ -33,14 +33,14 @@ export function lerOrdemLembrada(storage: Armazenamento | null): CriterioDeOrden
   }
 }
 
-/** Grava a escolha. Falha silenciosa de propósito: sem storage, vale só a sessão. */
+
 export function gravarOrdemLembrada(
-  storage: Armazenamento | null,
-  criterio: CriterioDeOrdenacao,
+  storage: StorageLocal | null,
+  criterion: CriterioDeOrdenacao,
 ): void {
   if (!storage) return;
   try {
-    storage.setItem(CHAVE_DA_ORDEM, criterioLembrado(criterio));
+    storage.setItem(CHAVE_DA_ORDEM, criterioLembrado(criterion));
   } catch {
     // Aba privada ou quota cheia: a troca continua valendo até o F5.
   }

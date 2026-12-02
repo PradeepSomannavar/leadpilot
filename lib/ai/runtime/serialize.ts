@@ -9,10 +9,10 @@ const REDACT_KEYS = new Set([
 ]);
 
 /** Nomes de tool cujo resultado `linhas` deve ser RESUMIDO no rastro (D8), nunca o conteúdo. */
-const TOOL_RESULTADO_RESUMIDO = new Set(["crm_consultar_receita"]);
+const TOOL_SUMMARIZED_RESULT = new Set(["crm_consultar_receita"]);
 
 /** Chaves de resultado que, para as tools acima, são resumidas (nunca o array inteiro). */
-const RESULTADO_RESUMIDO = new Set(["linhas"]);
+const SUMMARIZED_RESULT = new Set(["linhas"]);
 
 function redactValue(value: unknown): unknown {
   if (typeof value === "string") {
@@ -42,12 +42,12 @@ export function redigirArgsReceita(args: object): Record<string, unknown> {
   return out;
 }
 
-/** Resume o resultado de `crm_consultar_receita`: `linhas` vira contagem, o resto segue redação normal. */
-function resumirResultadoReceita(result: unknown): unknown {
+
+function summarizeRecordResult(result: unknown): unknown {
   if (result && typeof result === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(result as Record<string, unknown>)) {
-      if (RESULTADO_RESUMIDO.has(k) && Array.isArray(v)) {
+      if (SUMMARIZED_RESULT.has(k) && Array.isArray(v)) {
         out[k] = `[${v.length} items summarized by the trail]`;
       } else {
         out[k] = redactValue(v);
@@ -88,15 +88,15 @@ export function serializeSteps(steps: ReadonlyArray<MinimalStep>): SerializedSte
       const match = results[i];
       const result = match?.output ?? match?.result;
       const toolName = String(call.toolName ?? "unknown");
-      const resumido = TOOL_RESULTADO_RESUMIDO.has(toolName);
+      const summarized = TOOL_SUMMARIZED_RESULT.has(toolName);
       return {
         tool_name: toolName,
-        args: resumido
+        args: summarized
           ? typeof call.input === "object" && call.input !== null
             ? redigirArgsReceita(call.input)
             : "[omitido]"
           : redactValue(call.input ?? {}),
-        result: result === undefined ? undefined : (resumido ? resumirResultadoReceita(result) : redactValue(result)),
+        result: result === undefined ? undefined : (summarized ? summarizeRecordResult(result) : redactValue(result)),
       };
     });
     return {

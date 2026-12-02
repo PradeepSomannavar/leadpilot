@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-type Linha = { id: string; status: string; title: string };
-type Resultado = { data: unknown; error: { message: string } | null };
+type Row = { id: string; status: string; title: string };
+type Result = { data: unknown; error: { message: string } | null };
 
 const state = vi.hoisted(() => ({
   proprios: [] as unknown[],
@@ -18,14 +18,14 @@ vi.mock("@/lib/supabase/server", () => ({
     auth: { getUser: async () => ({ data: { user: { id: "user-a" } }, error: null }) },
     from: (table: string) => {
       const q: Record<string, unknown> = {};
-      let porId = false;
+      let byId = false;
       for (const name of ["select", "order", "limit", "is", "not"]) q[name] = () => q;
       q.eq = (...args: unknown[]) => {
         if (table === "crm_lead_links") state.filtrosVinculo.push(args);
         return q;
       };
       q.in = () => {
-        porId = true;
+        byId = true;
         return q;
       };
       q.maybeSingle = async () =>
@@ -33,9 +33,9 @@ vi.mock("@/lib/supabase/server", () => ({
           ? { data: { organization_id: "org-a", is_anonymized: false }, error: null }
           : { data: null, error: null };
       q.then = (resolve: (v: unknown) => unknown) => {
-        let r: Resultado = { data: [], error: null };
+        let r: Result = { data: [], error: null };
         if (table === "crm_lead_links") r = state.vinculos;
-        if (table === "crm_leads" && porId) {
+        if (table === "crm_leads" && byId) {
           state.leuRelacionados = true;
           r = { data: state.relacionados, error: state.relacionadosErr };
         } else if (table === "crm_leads") r = { data: state.proprios, error: null };
@@ -61,9 +61,9 @@ const run = () =>
   GET(new NextRequest("https://crm.example/api/v1/contacts/contato-b/crm-summary"), {
     params: Promise.resolve({ id: "contato-b" }),
   });
-const ids = async (res: Response) =>
-  ((await res.json()).data.leads as Linha[]).map((l) => l.id);
-const lead = (id: string, status: string): Linha => ({ id, status, title: id });
+const ids = async (response: Response) =>
+  ((await response.json()).data.leads as Row[]).map((l) => l.id);
+const lead = (id: string, status: string): Row => ({ id, status, title: id });
 
 beforeEach(() => {
   state.proprios = [];
@@ -74,23 +74,23 @@ beforeEach(() => {
   state.leuRelacionados = false;
 });
 
-describe("crm-summary — negócio pelo número adicional", () => {
-  it("sem negócio próprio: mostra o negócio em que o contato é pessoa relacionada", async () => {
+describe("crm-summary — business by additional number", () => {
+  it("without own business: shows the business in which the contact is a related person", async () => {
     expect(await ids(await run())).toEqual(["negocio-do-cliente"]);
   });
 
-  it("próprio ABERTO vence: o relacionado nem é lido", async () => {
+  it("OPEN itself wins: the related one is not even read", async () => {
     state.proprios = [lead("proprio-aberto", "open")];
     expect(await ids(await run())).toEqual(["proprio-aberto"]);
     expect(state.leuRelacionados).toBe(false);
   });
 
-  it("próprio só PERDIDO não vence: o negócio aberto do cliente vem na frente", async () => {
+  it("only LOST does not win: the client's open business comes first", async () => {
     state.proprios = [lead("segundo-numero-fechado", "lost")];
     expect(await ids(await run())).toEqual(["negocio-do-cliente", "segundo-numero-fechado"]);
   });
 
-  it("a leitura de vínculos filtra pela organização do contato e pelo tipo de vínculo", async () => {
+  it("link reading filters by contact organization and link type", async () => {
     await run();
     expect(state.filtrosVinculo).toContainEqual(["organization_id", "org-a"]);
     expect(state.filtrosVinculo).toContainEqual(["target_kind", "contact"]);
@@ -98,15 +98,15 @@ describe("crm-summary — negócio pelo número adicional", () => {
     expect(state.filtrosVinculo).toContainEqual(["target_id", "contato-b"]);
   });
 
-  it("falha ao ler os vínculos SOBE como 500, não vira lista vazia", async () => {
+  it("fails to read SOBE links as 500, does not become an empty list", async () => {
     state.vinculos = { data: null, error: { message: "vinculos fora" } };
-    const res = await run();
-    expect(res.status).toBe(500);
+    const response = await run();
+    expect(response.status).toBe(500);
   });
 
-  it("falha ao ler os negócios relacionados SOBE como 500", async () => {
+  it("fails to read related deals GOES UP as 500", async () => {
     state.relacionadosErr = { message: "leads fora" };
-    const res = await run();
-    expect(res.status).toBe(500);
+    const response = await run();
+    expect(response.status).toBe(500);
   });
 });

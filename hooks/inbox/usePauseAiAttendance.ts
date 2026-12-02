@@ -12,7 +12,6 @@ interface PauseResponse {
   data: { paused: boolean; assumiu_ao_pausar: boolean };
 }
 
-/** Pausa o atendimento automático nesta conversa — o lado que faltava do par. */
 export function usePauseAiAttendance() {
   const qc = useQueryClient();
 

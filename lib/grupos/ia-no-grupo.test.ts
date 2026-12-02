@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { grupoLiberaIa } from "./ia-no-grupo";
 
 describe("grupoLiberaIa", () => {
-  it("libera apenas quando a chave está explicitamente ligada", () => {
+  it("releases only explicitly enabled keys", () => {
     expect(grupoLiberaIa(true)).toBe(true);
   });
 
-  it("falha fechada: todo o resto é não responde", () => {
-    const casos: [unknown, string][] = [
+  it("fails closed: everything else means no reply", () => {
+    const cases: [unknown, string][] = [
       [false, "desligada"],
       [null, "coluna nula (linha anterior à migration)"],
       [undefined, "coluna nem veio no SELECT"],
@@ -18,8 +18,8 @@ describe("grupoLiberaIa", () => {
       [{}, "objeto"],
       [NaN, "NaN"],
     ];
-    for (const [valor, rotulo] of casos) {
-      expect(grupoLiberaIa(valor), rotulo).toBe(false);
+    for (const [value, label] of cases) {
+      expect(grupoLiberaIa(value), label).toBe(false);
     }
   });
 });

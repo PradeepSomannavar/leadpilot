@@ -6,23 +6,23 @@ import type { ActionCtx } from "@/lib/automation/types";
 const ORG = "00000000-0000-4000-8000-000000000001";
 const PIPELINE = "00000000-0000-4000-8000-0000000000aa";
 
-function adminFalso(
-  tabelas: Record<string, unknown>,
-  filtros: Array<[string, string, unknown]> = [],
+function adminFake(
+  tables: Record<string, unknown>,
+  filters: Array<[string, string, unknown]> = [],
 ) {
   return {
-    from(tabela: string) {
-      const cadeia: Record<string, unknown> = {};
-      const volta = () => cadeia;
-      cadeia.select = volta;
-      cadeia.order = volta;
-      cadeia.limit = volta;
-      cadeia.eq = (coluna: string, valor: unknown) => {
-        filtros.push([tabela, coluna, valor]);
-        return cadeia;
+    from(table: string) {
+      const chain: Record<string, unknown> = {};
+      const returnValue = () => chain;
+      chain.select = returnValue;
+      chain.order = returnValue;
+      chain.limit = returnValue;
+      chain.eq = (column: string, value: unknown) => {
+        filters.push([table, column, value]);
+        return chain;
       };
-      cadeia.maybeSingle = async () => ({ data: tabelas[tabela] ?? null, error: null });
-      return cadeia;
+      chain.maybeSingle = async () => ({ data: tables[table] ?? null, error: null });
+      return chain;
     },
   } as unknown as ActionCtx["admin"];
 }
@@ -36,7 +36,7 @@ function ctx(admin: ActionCtx["admin"], lead: Record<string, unknown> | undefine
   } as unknown as ActionCtx;
 }
 
-const funil = {
+const pipeline = {
   settings: {
     fields: [
       { key: "servico", label: "Serviço que precisa", type: "select" },
@@ -45,15 +45,15 @@ const funil = {
   },
 };
 
-describe("dadosDoFormularioDoContexto — rótulo do funil no lugar da chave crua", () => {
-  it("campo cadastrado entra pelo rótulo; o não cadastrado segue pela chave", async () => {
-    const admin = adminFalso({
+describe("dadosDoFormularioDoContexto — pipeline labels replace raw keys", () => {
+  it("registered fields use labels; unregistered fields keep keys", async () => {
+    const admin = adminFake({
       webhook_lead_captures: {
         fields: { servico: "projeto_customizado", message: "quero orçamento", qtd: "3" },
         utm: {},
         source_name: "Website",
       },
-      crm_pipelines: funil,
+      crm_pipelines: pipeline,
     });
     const r = await dadosDoFormularioDoContexto(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
     expect(r.dados).toMatchObject({
@@ -66,8 +66,8 @@ describe("dadosDoFormularioDoContexto — rótulo do funil no lugar da chave cru
     expect(r.origemDaAbordagem).toBe("formulario");
   });
 
-  it("o plano B (sem captação) também usa o rótulo", async () => {
-    const admin = adminFalso({ crm_pipelines: funil });
+  it("fallback without a capture also uses labels", async () => {
+    const admin = adminFake({ crm_pipelines: pipeline });
     const r = await dadosDoFormularioDoContexto(
       ctx(admin, { id: "l1", pipeline_id: PIPELINE, custom_fields: { servico: "consultoria" } }),
     );
@@ -75,8 +75,8 @@ describe("dadosDoFormularioDoContexto — rótulo do funil no lugar da chave cru
     expect(r.origemDaAbordagem).toBe("automacao");
   });
 
-  it("sem definição cadastrada, o modelo recebe a chave crua (o que recebia antes)", async () => {
-    const admin = adminFalso({
+  it("without registered definitions, the model receives raw keys as before", async () => {
+    const admin = adminFake({
       webhook_lead_captures: { fields: { servico: "x" }, utm: {}, source_name: "Website" },
       crm_pipelines: { settings: {} },
     });
@@ -84,24 +84,24 @@ describe("dadosDoFormularioDoContexto — rótulo do funil no lugar da chave cru
     expect(r.dados.servico).toBe("x");
   });
 
-  it("lead sem funil no contexto não consulta o banco de funis nem quebra", async () => {
-    const admin = adminFalso({
+  it("lead without a pipeline in context neither queries pipelines nor crashes", async () => {
+    const admin = adminFake({
       webhook_lead_captures: { fields: { servico: "x" }, utm: {}, source_name: "Website" },
     });
     const r = await dadosDoFormularioDoContexto(ctx(admin, { id: "l1" }));
     expect(r.dados.servico).toBe("x");
   });
 
-  it("a leitura do funil filtra a organização (service role não confia em id solto)", async () => {
-    const filtros: Array<[string, string, unknown]> = [];
-    const admin = adminFalso({ crm_pipelines: funil }, filtros);
+  it("pipeline reads filter organization: service role cannot trust a bare ID", async () => {
+    const filters: Array<[string, string, unknown]> = [];
+    const admin = adminFake({ crm_pipelines: pipeline }, filters);
     await dadosDoFormularioDoContexto(ctx(admin, { id: "l1", pipeline_id: PIPELINE }));
-    expect(filtros).toContainEqual(["crm_pipelines", "organization_id", ORG]);
-    expect(filtros).toContainEqual(["crm_pipelines", "id", PIPELINE]);
+    expect(filters).toContainEqual(["crm_pipelines", "organization_id", ORG]);
+    expect(filters).toContainEqual(["crm_pipelines", "id", PIPELINE]);
   });
 
-  it("rótulo que colide com dado do contato não o sobrescreve", async () => {
-    const admin = adminFalso({
+  it("a label colliding with contact data does not overwrite it", async () => {
+    const admin = adminFake({
       webhook_lead_captures: { fields: { nome_do_cliente: "Other" }, utm: {}, source_name: "Website" },
       crm_pipelines: {
         settings: { fields: [{ key: "nome_do_cliente", label: "Name", type: "text" }] },

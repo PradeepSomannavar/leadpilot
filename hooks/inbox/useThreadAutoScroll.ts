@@ -17,7 +17,7 @@ function viewportSize(scroller: HTMLDivElement) {
 }
 
 /** Follow the previous viewport intention, never a distance measured after a new bubble grew. */
-export function useThreadAutoScroll(position: ThreadPosition, soNaCaixa = false) {
+export function useThreadAutoScroll(position: ThreadPosition, onlyInBox = false) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -34,10 +34,9 @@ export function useThreadAutoScroll(position: ThreadPosition, soNaCaixa = false)
     following.current = true;
     scrollingToEnd.current = true;
     setHasNewMessages(false);
-    // Dentro de uma página que rola (Cold Call), `scrollIntoView` arrastaria a página junto.
-    if (soNaCaixa) scrollerRef.current.scrollTo({ top: scrollerRef.current.scrollHeight, behavior });
+    if (onlyInBox) scrollerRef.current.scrollTo({ top: scrollerRef.current.scrollHeight, behavior });
     else bottomRef.current.scrollIntoView({ behavior, block: "end" });
-  }, [soNaCaixa]);
+  }, [onlyInBox]);
 
   const onScroll = useCallback(() => {
     const scroller = scrollerRef.current;

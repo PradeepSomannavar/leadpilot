@@ -1,20 +1,20 @@
-/** O ÍNDICE DA AJUDA DENTRO DO PRODUTO (issue #3567, fatia F1). */
+
 
 import type { NavMetadata } from "@/lib/navigation/catalogo";
 
 export interface ItemDeAjuda {
-  /** Texto do link. É a CHAVE do dicionário — o português é a chave. */
+
   texto: string;
-  /** Rota interna (`/app/...`). O teste confere que a tela existe. */
+
   href: string;
-  /** Uma linha dizendo QUANDO procurar isto — não o que a tela é. */
+
   detalhe: string;
 }
 
 export interface BlocoDeAjuda {
   titulo: string;
   itens: readonly ItemDeAjuda[];
-  /** Só aparece para o dono do servidor (`platform_admins`). */
+
   soParaQuemInstala?: boolean;
 }
 
@@ -92,16 +92,15 @@ export const BLOCOS_DE_AJUDA: readonly BlocoDeAjuda[] = [
   },
 ];
 
-/** Os atalhos regulares são uma projeção da MESMA interface do menu. A porta
- * de instalação tem o gate próprio da página, fora do catálogo do tenant. */
+
 export function blocosVisiveis(
-  ehDonoDoServidor: boolean,
-  destinos: readonly Pick<NavMetadata, "href">[],
+  isServerOwner: boolean,
+  destinations: readonly Pick<NavMetadata, "href">[],
 ): readonly BlocoDeAjuda[] {
-  const visiveis = new Set(destinos.map((destino) => destino.href));
-  return BLOCOS_DE_AJUDA.flatMap((bloco) => {
-    if (bloco.soParaQuemInstala) return ehDonoDoServidor ? [bloco] : [];
-    const itens = bloco.itens.filter((item) => visiveis.has(item.href));
-    return itens.length ? [{ ...bloco, itens }] : [];
+  const visibleItems = new Set(destinations.map((destination) => destination.href));
+  return BLOCOS_DE_AJUDA.flatMap((block) => {
+    if (block.soParaQuemInstala) return isServerOwner ? [block] : [];
+    const items = block.itens.filter((item) => visibleItems.has(item.href));
+    return items.length ? [{ ...block, itens: items }] : [];
   });
 }

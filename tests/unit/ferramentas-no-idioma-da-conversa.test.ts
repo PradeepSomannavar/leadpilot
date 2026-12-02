@@ -2,23 +2,23 @@ import { describe, expect, it } from "vitest";
 
 import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
 
-type ComShape = { shape?: Record<string, { description?: string }> };
+type WithShape = { shape?: Record<string, { description?: string }> };
 
-function descricoes(): Array<{ ferramenta: string; campo: string; texto: string }> {
+function descriptions(): Array<{ ferramenta: string; campo: string; texto: string }> {
   const out: Array<{ ferramenta: string; campo: string; texto: string }> = [];
-  for (const [ferramenta, def] of Object.entries(AGENT_TOOL_DEFS)) {
-    const shape = ((def as { inputSchema?: ComShape }).inputSchema as ComShape | undefined)?.shape ?? {};
-    for (const [campo, schema] of Object.entries(shape)) {
-      if (typeof schema?.description === "string") out.push({ ferramenta, campo, texto: schema.description });
+  for (const [tool, def] of Object.entries(AGENT_TOOL_DEFS)) {
+    const shape = ((def as { inputSchema?: WithShape }).inputSchema as WithShape | undefined)?.shape ?? {};
+    for (const [field, schema] of Object.entries(shape)) {
+      if (typeof schema?.description === "string") out.push({ ferramenta: tool, campo: field, texto: schema.description });
     }
   }
   return out;
 }
 
-describe("ferramentas do agente — idioma", () => {
-  it("nenhum campo manda escrever em português fixo", () => {
-    const fixos = descricoes().filter((d) => /pt-br|em portugu[eê]s/i.test(d.texto));
-    expect(fixos).toEqual([]);
+describe("agent tools — language", () => {
+  it("No field requires writing in fixed Portuguese", () => {
+    const fixed = descriptions().filter((d) => /pt-br|em portugu[eê]s/i.test(d.texto));
+    expect(fixed).toEqual([]);
   });
 
   it.each([
@@ -26,9 +26,9 @@ describe("ferramentas do agente — idioma", () => {
     ["search_knowledge", "query"],
     ["open_human_case", "summary"],
     ["open_human_case", "title"],
-  ])("%s.%s pede o idioma da conversa", (ferramenta, campo) => {
-    const d = descricoes().find((x) => x.ferramenta === ferramenta && x.campo === campo);
-    expect(d, `${ferramenta}.${campo} existe`).toBeDefined();
+  ])("%s.%s asks for the language of the conversation", (tool, field) => {
+    const d = descriptions().find((x) => x.ferramenta === tool && x.campo === field);
+    expect(d, `${tool}.${field} existe`).toBeDefined();
     expect(d!.texto).toMatch(/in the language of the conversation with the lead/i);
   });
 });

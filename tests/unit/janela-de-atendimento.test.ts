@@ -6,71 +6,71 @@ import {
   type JanelaDeAtendimento,
 } from "@/lib/agent-engine/agent/janela-de-atendimento";
 
-const COMERCIAL: JanelaDeAtendimento = {
+const SALES: JanelaDeAtendimento = {
   timezone: "America/Sao_Paulo",
   start: "08:00",
   end: "18:00",
   weekdays: [1, 2, 3, 4, 5],
 };
 
-const triggerCom = (bh: unknown) => ({ events: ["message"], filters: { business_hours: bh } });
+const triggerWith = (bh: unknown) => ({ events: ["message"], filters: { business_hours: bh } });
 
-/** Terça-feira 2026-08-18, no fuso de São Paulo (UTC-3). */
-const terca = (hhmm: string) => new Date(`2026-08-18T${hhmm}:00-03:00`);
+
+const tuesday = (hhmm: string) => new Date(`2026-08-18T${hhmm}:00-03:00`);
 
 describe("lerJanelaDeAtendimento", () => {
-  it("lê a janela declarada na versão publicada", () => {
-    expect(lerJanelaDeAtendimento(triggerCom(COMERCIAL))).toEqual(COMERCIAL);
+  it("reads the window declared in the published version", () => {
+    expect(lerJanelaDeAtendimento(triggerWith(SALES))).toEqual(SALES);
   });
 
-  it("sem business_hours é sem janela (atende sempre)", () => {
-    expect(lerJanelaDeAtendimento(triggerCom(null))).toBeNull();
+  it("no business_hours is no window (always open)", () => {
+    expect(lerJanelaDeAtendimento(triggerWith(null))).toBeNull();
     expect(lerJanelaDeAtendimento({ events: ["message"] })).toBeNull();
     expect(lerJanelaDeAtendimento(null)).toBeNull();
   });
 
-  it("FALHA ABERTA em config quebrada — nunca vira mordaça", () => {
-    const quebradas: unknown[] = [
-      { ...COMERCIAL, timezone: "Marte/Olympus" }, // fuso que o ambiente não conhece
-      { ...COMERCIAL, start: "8h" }, // hora fora do formato
-      { ...COMERCIAL, weekdays: [] }, // nenhum dia
-      { ...COMERCIAL, weekdays: [9, -1] }, // dias fora de 0–6
-      { ...COMERCIAL, start: "22:00", end: "02:00" }, // vira a meia-noite: não suportado
-      { ...COMERCIAL, start: "18:00", end: "18:00" }, // janela de duração zero
+  it("OPEN FAILURE in broken config — never becomes a gag", () => {
+    const broken: unknown[] = [
+      { ...SALES, timezone: "Marte/Olympus" },
+      { ...SALES, start: "8h" },
+      { ...SALES, weekdays: [] },
+      { ...SALES, weekdays: [9, -1] },
+      { ...SALES, start: "22:00", end: "02:00" },
+      { ...SALES, start: "18:00", end: "18:00" },
     ];
-    for (const bh of quebradas) {
-      expect(lerJanelaDeAtendimento(triggerCom(bh))).toBeNull();
+    for (const bh of broken) {
+      expect(lerJanelaDeAtendimento(triggerWith(bh))).toBeNull();
     }
   });
 });
 
 describe("msAteAJanelaAbrir", () => {
-  it("dentro da janela devolve null (o turno segue)", () => {
-    expect(msAteAJanelaAbrir(COMERCIAL, terca("09:30"))).toBeNull();
-    expect(msAteAJanelaAbrir(COMERCIAL, terca("08:00"))).toBeNull(); // borda de abertura
+  it("inside the window returns null (the turn continues)", () => {
+    expect(msAteAJanelaAbrir(SALES, tuesday("09:30"))).toBeNull();
+    expect(msAteAJanelaAbrir(SALES, tuesday("08:00"))).toBeNull();
   });
 
-  it("depois do fechamento espera até a manhã seguinte", () => {
-    // 21:55 de terça — o horário real do defeito. Abre 08:00 de quarta: 10h05.
-    expect(msAteAJanelaAbrir(COMERCIAL, terca("21:55"))).toBe((10 * 60 + 5) * 60_000);
+  it("after closing wait until the next morning", () => {
+
+    expect(msAteAJanelaAbrir(SALES, tuesday("21:55"))).toBe((10 * 60 + 5) * 60_000);
   });
 
-  it("antes da abertura espera só até as 08:00 do mesmo dia", () => {
-    expect(msAteAJanelaAbrir(COMERCIAL, terca("06:30"))).toBe(90 * 60_000);
+  it("Before opening, wait until 08:00 on the same day", () => {
+    expect(msAteAJanelaAbrir(SALES, tuesday("06:30"))).toBe(90 * 60_000);
   });
 
-  it("18:00 em ponto já está fechado (o fim é exclusivo)", () => {
-    expect(msAteAJanelaAbrir(COMERCIAL, terca("18:00"))).toBe((14 * 60) * 60_000);
+  it("18:00 sharp is already closed (the end is exclusive)", () => {
+    expect(msAteAJanelaAbrir(SALES, tuesday("18:00"))).toBe((14 * 60) * 60_000);
   });
 
-  it("sexta à noite pula o fim de semana e cai na segunda", () => {
-    const sextaTarde = new Date("2026-08-21T19:00:00-03:00");
-    // 19h sexta → 08h segunda = 61h.
-    expect(msAteAJanelaAbrir(COMERCIAL, sextaTarde)).toBe(61 * 60 * 60_000);
+  it("Friday night skips the weekend and falls on Monday", () => {
+    const fridayAfternoon = new Date("2026-08-21T19:00:00-03:00");
+
+    expect(msAteAJanelaAbrir(SALES, fridayAfternoon)).toBe(61 * 60 * 60_000);
   });
 
-  it("o fuso da janela é o que vale, não o do servidor", () => {
-    // 23:00 UTC de terça = 20:00 em São Paulo → fechado, abre 08:00 de quarta (12h).
-    expect(msAteAJanelaAbrir(COMERCIAL, new Date("2026-08-18T23:00:00Z"))).toBe(12 * 60 * 60_000);
+  it("the window's time zone is what counts, not the server's", () => {
+
+    expect(msAteAJanelaAbrir(SALES, new Date("2026-08-18T23:00:00Z"))).toBe(12 * 60 * 60_000);
   });
 });

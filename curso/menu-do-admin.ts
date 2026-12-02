@@ -1,19 +1,16 @@
-/** O menu do Admin da plataforma, lido de lib/admin/navegacao.ts. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const ARQUIVO = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "lib", "admin", "navegacao.ts");
+const FILE = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "lib", "admin", "navegacao.ts");
 
 export type ItemDoAdmin = { href: string; rotulo: string };
 
 export function menuDoAdmin(): ItemDoAdmin[] {
-  const fonte = readFileSync(ARQUIVO, "utf8");
-  const itens = [...fonte.matchAll(/\{\s*href:\s*"(\/admin\/[a-z0-9/-]+)",\s*label:\s*"([^"]+)"/g)].map((m) => ({
+  const source = readFileSync(FILE, "utf8");
+  const items = [...source.matchAll(/\{\s*href:\s*"(\/admin\/[a-z0-9/-]+)",\s*label:\s*"([^"]+)"/g)].map((m) => ({
     href: m[1]!,
     rotulo: m[2]!,
   }));
-  if (itens.length === 0) throw new Error(`nenhum item lido do menu do Admin em ${ARQUIVO} — o formato da lista mudou?`);
-  // A Atualização não está no menu do Admin nem no catálogo: a porta é o rodapé de
-  // versão (tests/unit/navegacao-completude.test.ts), e só o dono da instalação a abre.
-  return [...itens, { href: "/app/settings/atualizacao", rotulo: "System update" }];
+  if (items.length === 0) throw new Error(`nenhum item lido do menu do Admin em ${FILE} — o formato da lista mudou?`);
+  return [...items, { href: "/app/settings/atualizacao", rotulo: "System update" }];
 }

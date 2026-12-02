@@ -5,16 +5,11 @@ import { apiClient } from "@/lib/api/client";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
 import type { PrevisaoCarregada } from "@/lib/leads/previsao";
 
-/** A previsão de um funil, com o id do funil que a originou (e `truncado` quando é um recorte). */
 export type PrevisaoDoFunil = PrevisaoCarregada;
 
-/**
- * A previsão ponderada do funil padrão da organização (issue #1535) — é o que
- * o painel "Previsão" de `/app/metrics` mostra.
- */
 export function usePrevisaoFunil() {
-  const funil = useDefaultPipeline(true);
-  const pipelineId = funil.data?.pipeline.id;
+  const pipeline = useDefaultPipeline(true);
+  const pipelineId = pipeline.data?.pipeline.id;
 
   return useQuery({
     queryKey: ["previsao", "funil-padrao", pipelineId],

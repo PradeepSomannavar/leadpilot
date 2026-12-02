@@ -94,7 +94,7 @@ function diffPatch(initial: FormState, current: FormState): AgentPatch {
 }
 
 export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagOfLanguage = useTagDeIdioma();
   const t = useT();
   const query = useAgent(agentId, { initialData });
   const update = useUpdateAgent(agentId);
@@ -108,7 +108,6 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
     agent ? buildFormState(agent) : null,
   );
 
-  // Sync state quando dados frescos chegam (ex: refetch / SSR initialData).
   React.useEffect(() => {
     if (!agent) return;
     setFormState((prev) => prev ?? buildFormState(agent));
@@ -132,7 +131,6 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
   async function handleSave() {
     if (!formState || !baselineState) return;
 
-    // Valida guardrails antes de enviar
     const grCheck = guardrailsSchema.safeParse(formState.guardrails);
     if (!grCheck.success) {
       const flat = grCheck.error.flatten();
@@ -180,7 +178,7 @@ export function AgentEditor({ agentId, initialData, readOnly = false }: Props) {
           <h2 className="text-xl font-semibold tracking-tight">{agent.name}</h2>
           <p className="text-xs text-muted-foreground">
             {agent.is_default ? `${t("Default agent")} · ` : ""}
-            {t("Created on")} {new Date(agent.created_at).toLocaleDateString(tagDoIdioma)}
+            {t("Created on")} {new Date(agent.created_at).toLocaleDateString(tagOfLanguage)}
           </p>
         </div>
         <div className="flex gap-2">

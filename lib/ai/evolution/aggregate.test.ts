@@ -22,7 +22,7 @@ function base(): EvolutionInput {
 }
 
 describe('aggregateEvolution', () => {
-  it('monta a linha do tempo de aprendizado ordenada do mais recente para o mais antigo', () => {
+  it("builds the learning timeline newest first", () => {
     const p = aggregateEvolution({
       ...base(),
       memoryEntries: [{ created_at: '2026-07-01T10:00:00Z', title: 'Nunca prometer prazo' }],
@@ -37,14 +37,14 @@ describe('aggregateEvolution', () => {
     expect(p.learned.timeline[0]!.day).toBe('2026-07-03');
   });
 
-  it('série diária cobre TODOS os dias do intervalo, inclusive os vazios', () => {
+  it("daily series covers ALL interval days including empty ones", () => {
     const p = aggregateEvolution({
       ...base(),
       skillActivations: [{ created_at: '2026-07-02T12:00:00Z', skill_name: 'agendamento' }],
     });
 
-    // Dia sem atividade tem que valer 0, não sumir: buraco no gráfico vira
-    // "acabou o dado", zero vira "não aconteceu".
+
+
     expect(p.activity.series.skill_activations).toEqual([
       { day: '2026-07-01', value: 0 },
       { day: '2026-07-02', value: 1 },
@@ -53,13 +53,13 @@ describe('aggregateEvolution', () => {
     expect(p.activity.by_skill).toEqual({ agendamento: 1 });
   });
 
-  it('conta como "quase acertou" só a busca sem hit cujo melhor candidato ficou ABAIXO do limiar', () => {
+  it("counts near misses only for no-hit searches whose best candidate is BELOW threshold", () => {
     const p = aggregateEvolution({
       ...base(),
       knowledgeSearches: [
-        { created_at: '2026-07-01T10:00:00Z', hits: 0, top_score: 0.703, threshold: 0.72 }, // quase
-        { created_at: '2026-07-01T11:00:00Z', hits: 0, top_score: 0.12, threshold: 0.72 },  // a base não tem
-        { created_at: '2026-07-01T12:00:00Z', hits: 3, top_score: 0.91, threshold: 0.72 },  // achou
+        { created_at: '2026-07-01T10:00:00Z', hits: 0, top_score: 0.703, threshold: 0.72 },
+        { created_at: '2026-07-01T11:00:00Z', hits: 0, top_score: 0.12, threshold: 0.72 },
+        { created_at: '2026-07-01T12:00:00Z', hits: 3, top_score: 0.91, threshold: 0.72 },
         { created_at: '2026-07-01T13:00:00Z', hits: 0, top_score: null, threshold: 0.72 },  // base vazia
       ],
     });
@@ -68,7 +68,7 @@ describe('aggregateEvolution', () => {
     expect(p.gaps.knowledge_empty).toBe(3);
   });
 
-  it('a busca do ATENDENTE não vira pergunta de cliente nem consulta do agente (#1877)', () => {
+  it("a HUMAN-AGENT search is not a customer question or AI-agent query (#1877)", () => {
     const p = aggregateEvolution({
       ...base(),
       knowledgeSearches: [
@@ -84,13 +84,13 @@ describe('aggregateEvolution', () => {
     expect(p.activity.series.knowledge_searches_equipe.map((d) => d.value)).toEqual([1, 0, 0]);
   });
 
-  it('conta certo mesmo quando o driver entrega numeric como STRING', () => {
+  it("counts correctly when the driver returns numeric as STRING", () => {
     const p = aggregateEvolution({
       ...base(),
       knowledgeSearches: [
-        // '0.703' está a 0.017 do limiar => quase acertou.
+
         { created_at: '2026-07-01T10:00:00Z', hits: 0, top_score: '0.703' as never, threshold: '0.72' as never },
-        // '0.12' está longe => a base não tem.
+
         { created_at: '2026-07-01T11:00:00Z', hits: 0, top_score: '0.12' as never, threshold: '0.72' as never },
       ],
     });
@@ -99,7 +99,7 @@ describe('aggregateEvolution', () => {
     expect(p.gaps.knowledge_empty).toBe(2);
   });
 
-  it('não conta quase-acerto ACIMA do limiar, nem trata limiar ausente como corte zero', () => {
+  it("does not count near misses ABOVE threshold or treat absent threshold as zero", () => {
     const p = aggregateEvolution({
       ...base(),
       knowledgeSearches: [
@@ -112,7 +112,7 @@ describe('aggregateEvolution', () => {
     expect(p.gaps.knowledge_empty).toBe(2);
   });
 
-  it('ordena a linha do tempo pela HORA, não pelo bloco de origem, dentro do mesmo dia', () => {
+  it("sorts the timeline by TIME rather than source block within the same day", () => {
     const p = aggregateEvolution({
       ...base(),
       memoryEntries: [{ created_at: '2026-07-02T12:00:00Z', title: 'memoria-12h' }],
@@ -120,13 +120,13 @@ describe('aggregateEvolution', () => {
       skillInstalls: [{ updated_at: '2026-07-02T23:00:00Z', name: 'skill-23h' }],
     });
 
-    // O payload descarta a hora, então a tela não teria como consertar: ou a
-    // ordem nasce certa aqui, ou a "linha do tempo" mente para sempre.
+
+
     expect(p.learned.timeline.map((t) => t.title)).toEqual(['skill-23h', 'memoria-12h', 'proposta-8h']);
     expect(p.learned.timeline.map((t) => t.day)).toEqual(['2026-07-02', '2026-07-02', '2026-07-02']);
   });
 
-  it('aponta os passos do agente que nenhum estágio do pipeline recebe', () => {
+  it("identifies agent steps with no receiving pipeline stage", () => {
     const p = aggregateEvolution({
       ...base(),
       pipelines: [
@@ -135,22 +135,22 @@ describe('aggregateEvolution', () => {
       ],
     });
 
-    // Vendas não recebe qualifying/qualified/negotiating — o agente vai querer
-    // avançar e o card vai ficar parado sem ninguém saber por quê.
+
+
     expect(p.gaps.unmapped_agent_steps).toEqual([
       { pipeline_name: 'Sales', steps: ['qualifying', 'qualified', 'negotiating'] },
     ]);
   });
 
-  it('taxa de handoff é sobre conversas recebidas, e 0 recebidas não vira divisão por zero', () => {
-    const cheio = aggregateEvolution({ ...base(), inboundCount: 200, handoffCount: 20 });
-    expect(cheio.outcome.handoff_rate).toBeCloseTo(0.1);
+  it("handoff rate uses inbound conversations; zero inbound avoids division by zero", () => {
+    const filled = aggregateEvolution({ ...base(), inboundCount: 200, handoffCount: 20 });
+    expect(filled.outcome.handoff_rate).toBeCloseTo(0.1);
 
-    const vazio = aggregateEvolution({ ...base(), inboundCount: 0, handoffCount: 0 });
-    expect(vazio.outcome.handoff_rate).toBe(0);
+    const empty = aggregateEvolution({ ...base(), inboundCount: 0, handoffCount: 0 });
+    expect(empty.outcome.handoff_rate).toBe(0);
   });
 
-  it('conta ganhos e perdas pelas transições terminais do funil do agente', () => {
+  it("counts wins and losses through agent-pipeline terminal transitions", () => {
     const p = aggregateEvolution({
       ...base(),
       stageTransitions: [
@@ -166,7 +166,7 @@ describe('aggregateEvolution', () => {
     expect(p.outcome.stage_transitions).toBe(4);
   });
 
-  it('roteamento sem match entra nas lacunas, não na atividade normal', () => {
+  it("unmatched routing enters gaps rather than normal activity", () => {
     const p = aggregateEvolution({
       ...base(),
       routerDecisions: [
@@ -181,7 +181,7 @@ describe('aggregateEvolution', () => {
     expect(p.gaps.router_failed).toBe(1);
   });
 
-  it('não perde a contagem de um nome que colide com chave herdada de Object', () => {
+  it("does not lose counts for a name colliding with an inherited Object key", () => {
     const p = aggregateEvolution({
       ...base(),
       skillActivations: [
@@ -196,13 +196,13 @@ describe('aggregateEvolution', () => {
     expect(p.activity.by_skill['agendamento']).toBe(1);
   });
 
-  it("turno de número SEM roteador (router_id nulo) não vira lacuna nem atividade do roteador (#4340)", () => {
+  it("a number turn WITHOUT a router (null router_id) creates no router gap or activity (#4340)", () => {
     const p = aggregateEvolution({
       ...base(),
       routerDecisions: [
-        // Um roteador de verdade que não casou: esta é a lacuna real.
+
         { created_at: '2026-07-01T10:00:00Z', outcome: 'no_match', intent_name: null, router_id: 'router-1' },
-        // Número que nunca teve roteador: três turnos, três linhas de rastro.
+
         { created_at: '2026-07-01T11:00:00Z', outcome: 'no_match', intent_name: null, router_id: null },
         { created_at: '2026-07-01T12:00:00Z', outcome: 'no_match', intent_name: null, router_id: null },
         { created_at: '2026-07-02T09:00:00Z', outcome: 'no_match', intent_name: null, router_id: null },
@@ -210,7 +210,7 @@ describe('aggregateEvolution', () => {
     });
 
     expect(p.gaps.router_no_match).toBe(1);
-    const total = p.activity.series.router_decisions.reduce((soma, dia) => soma + dia.value, 0);
+    const total = p.activity.series.router_decisions.reduce((sum, day) => sum + day.value, 0);
     expect(total).toBe(1);
   });
 });

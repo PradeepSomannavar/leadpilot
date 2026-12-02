@@ -27,24 +27,24 @@ vi.mock("@/hooks/channels/usePacingKnobs", () => ({
   useUpdatePacingKnobs: () => ({ mutateAsync: pacing.update, isPending: false }),
 }));
 
-const listagem: {
+const listing: {
   data: ChannelSession[] | undefined;
   isLoading: boolean;
   isError: boolean;
   schemaOutdated: boolean;
 } = { data: [], isLoading: false, isError: false, schemaOutdated: false };
 
-// Só a listagem é dublada: `channelLabel`/`deriveOverallHealth` reais são o que
-// os cartões mostram (mesmo molde de conexoes-excluir-canal.test.tsx).
+
+
 vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
   const real = await original<typeof CanaisModule>();
-  return { ...real, useChannelSessions: () => listagem };
+  return { ...real, useChannelSessions: () => listing };
 });
 
 import { ConnectionsClient } from "@/components/connections/ConnectionsClient";
 import { AntiBanSheet } from "@/components/connections/AntiBanSheet";
 
-function canal(over: Partial<ChannelSession> = {}): ChannelSession {
+function channel(over: Partial<ChannelSession> = {}): ChannelSession {
   return {
     id: "canal-1",
     waha_session_name: "org_1111_aaa",
@@ -82,7 +82,7 @@ const KNOBS: PacingKnobs = {
   ],
 };
 
-function itemDePacing(over: Partial<PacingKnobsItem> = {}): PacingKnobsItem {
+function itemOfPacing(over: Partial<PacingKnobsItem> = {}): PacingKnobsItem {
   return {
     channel_session: {
       id: "canal-1",
@@ -108,11 +108,11 @@ function itemDePacing(over: Partial<PacingKnobsItem> = {}): PacingKnobsItem {
   };
 }
 
-function novoCliente() {
+function newCustomer() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
 
-function wrap(ui: ReactNode, qc: QueryClient = novoCliente()) {
+function wrap(ui: ReactNode, qc: QueryClient = newCustomer()) {
   return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
 }
 
@@ -122,10 +122,10 @@ beforeEach(() => {
   deleteMock.mockReset();
   pacing.lista = [];
   pacing.update.mockReset();
-  listagem.data = [];
-  listagem.isLoading = false;
-  listagem.isError = false;
-  listagem.schemaOutdated = false;
+  listing.data = [];
+  listing.isLoading = false;
+  listing.isError = false;
+  listing.schemaOutdated = false;
 });
 
 afterEach(() => {
@@ -133,10 +133,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("#669 — mexer nos canais invalida AS DUAS listas", () => {
-  it("o funil único (por onde passam criar/excluir/reconectar/health check) invalida channel-sessions e pacing-knobs", async () => {
-    listagem.data = [canal()];
-    const qc = novoCliente();
+describe("#669 — messing with channels invalidates BOTH lists", () => {
+  it("the single funnel (through create/delete/reconnect/health check) invalidates channel-sessions and pacing-knobs", async () => {
+    listing.data = [channel()];
+    const qc = newCustomer();
     const invalidar = vi.spyOn(qc, "invalidateQueries");
 
     render(wrap(<ConnectionsClient wahaConfigured />, qc));
@@ -148,21 +148,21 @@ describe("#669 — mexer nos canais invalida AS DUAS listas", () => {
   });
 });
 
-describe("#669 — painel não morre mudo quando a conexão sumiu da lista", () => {
-  it("com item nulo o painel abre com aviso honesto e as duas saídas, não em branco", () => {
+describe("#669 — panel does not die silent when the connection disappears from the list", () => {
+  it("with null item the panel opens with honest warning and the two outputs, not blank", () => {
     render(wrap(<AntiBanSheet item={null} canWrite onClose={vi.fn()} />));
 
     expect(screen.getByTestId("anti-ban-indisponivel")).toHaveTextContent(
       /It may have been removed, or this list is out of date\./,
     );
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
-    // O "X" do painel também se chama "Fechar"; a saída do rodapé é a do teste.
+
     expect(screen.getByTestId("anti-ban-fechar")).toHaveAccessibleName("Close");
     expect(screen.queryByTestId("anti-ban-form")).toBeNull();
   });
 
-  it("'Tentar de novo' invalida pacing-knobs; 'Fechar' fecha", async () => {
-    const qc = novoCliente();
+  it("'Try again' invalidates pacing-knobs; 'Close' closes", async () => {
+    const qc = newCustomer();
     const invalidar = vi.spyOn(qc, "invalidateQueries");
     const onClose = vi.fn();
 
@@ -177,35 +177,35 @@ describe("#669 — painel não morre mudo quando a conexão sumiu da lista", () 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("quando a lista volta com a conexão, o formulário hidrata e o painel normal assume", async () => {
-    const qc = novoCliente();
+  it("when the list comes back with the connection, the form hydrates and the normal panel takes over", async () => {
+    const qc = newCustomer();
     const onClose = vi.fn();
     const { rerender } = render(
       wrap(<AntiBanSheet item={null} canWrite onClose={onClose} />, qc),
     );
     expect(screen.queryByTestId("anti-ban-form")).toBeNull();
 
-    rerender(wrap(<AntiBanSheet item={itemDePacing()} canWrite onClose={onClose} />, qc));
+    rerender(wrap(<AntiBanSheet item={itemOfPacing()} canWrite onClose={onClose} />, qc));
 
     expect(await screen.findByTestId("anti-ban-form")).toBeInTheDocument();
     expect(screen.queryByTestId("anti-ban-indisponivel")).toBeNull();
   });
 
-  it("controle: com a conexão na lista, o painel normal aparece e o aviso NÃO", async () => {
-    render(wrap(<AntiBanSheet item={itemDePacing()} canWrite onClose={vi.fn()} />));
+  it("control: with the connection in the list, the normal panel appears and the warning NO", async () => {
+    render(wrap(<AntiBanSheet item={itemOfPacing()} canWrite onClose={vi.fn()} />));
 
     expect(await screen.findByTestId("anti-ban-form")).toBeInTheDocument();
     expect(screen.getByText(/Sending protection —/)).toBeInTheDocument();
     expect(screen.queryByTestId("anti-ban-indisponivel")).toBeNull();
   });
 
-  it("ponta a ponta: clicar em 'Proteção de envio' com a lista velha mostra o aviso, não o silêncio", async () => {
-    listagem.data = [canal()];
-    pacing.lista = []; // lista velha: a conexão existe, a ficha de pacing não chegou
+  it("end-to-end: clicking 'Send Protection' with old list shows warning, not silence", async () => {
+    listing.data = [channel()];
+    pacing.lista = [];
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
-    // Antes de abrir, nada de painel fantasma (o Sheet só monta quando pedido).
+
     expect(screen.queryByTestId("anti-ban-indisponivel")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Send protection/ }));

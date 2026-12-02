@@ -586,7 +586,7 @@
     { "file": "lib/auth/cache-curto.ts", "old": "esquecerTudo", "new": "clearAll" },
     { "file": "lib/auth/cache-curto.ts", "old": "OpcoesDoCacheCurto", "new": "ShortCacheOptions" },
     { "file": "lib/auth/cache-curto.ts", "old": "comCacheCurto", "new": "withShortCache" },
-    { "file": "lib/auth/cache-curto.ts", "old": "SessaoDosCookies", "new": "CookieSession" },
+    { "file": "lib/auth/cache-curto.ts", "old": "SessaoDosCookies", "new": "SessionFromCookies" },
     { "file": "lib/auth/cache-curto.ts", "old": "sessaoDosCookies", "new": "cookieSession" },
     { "file": "lib/auth/convite-no-gotrue.ts", "old": "ConfigPublicaDoGoTrue", "new": "GoTruePublicConfig" },
     { "file": "lib/auth/convite-no-gotrue.ts", "old": "lerConfigPublicaDoGoTrue", "new": "readGoTruePublicConfig" },

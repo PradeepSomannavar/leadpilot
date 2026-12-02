@@ -1,23 +1,20 @@
-/**
- * lead_notes — memória durável por lead (F3-05; migration 0015; blueprint órgão 2, a
- * inversão 1:N). O modelo escreve notas via a tool `save_lead_note`;
- */
+
 import { z } from 'zod';
 
 import type { Queryable } from '../queue/queue';
 import { countPayloadTokens } from '../edge/crm/get-lead-context';
 import { findForbiddenKey, zodIssuesSummary } from './lead-state';
 
-/** Whitelist EXATA do que o modelo salva — .strict() rejeita o resto (padrão F2-10). */
+
 export const saveLeadNoteInputSchema = z.strictObject({
   headline: z.string().min(1).max(300),
   body: z.string().min(1).max(4_000),
-  /** ids de notas que ESTA nota substitui (consolidação) — o modelo os vê no índice. */
+
   supersedes: z.array(z.string().min(1).max(64)).max(50).optional(),
 });
 export type SaveLeadNoteInput = z.infer<typeof saveLeadNoteInputSchema>;
 
-/** Uma linha do índice: id (o modelo cita em get_lead_note/supersedes) + headline. */
+
 export interface LeadNoteIndexEntry {
   id: string;
   headline: string;
@@ -43,10 +40,7 @@ function teachInvalidPayload(issues: string): SaveLeadNoteResult {
   };
 }
 
-/**
- * Renderização determinística do índice (headlines + ids) — a MESMA visão que vai ao
- * prompt e que o orçamento mede. Vazio → linha coerente (nunca omite o bloco).
- */
+
 export function renderNotesIndex(entries: LeadNoteIndexEntry[]): string {
   if (entries.length === 0) {
     return '— no notes recorded for this lead.';
@@ -54,12 +48,12 @@ export function renderNotesIndex(entries: LeadNoteIndexEntry[]): string {
   return entries.map((e) => `- [${e.id}] ${e.headline}`).join('\n');
 }
 
-/** Custo em tokens do índice (heurística determinística chars/3,5 — F2-08/F2-17). */
+
 export function estimateIndexTokens(entries: LeadNoteIndexEntry[]): number {
   return countPayloadTokens(renderNotesIndex(entries));
 }
 
-/** Índice das notas do lead (id + headline), da mais antiga para a mais nova. */
+
 export async function getLeadNotesIndex(
   db: Queryable,
   tenantId: string,
@@ -74,7 +68,7 @@ export async function getLeadNotesIndex(
   return rows;
 }
 
-/** Corpo de UMA nota do lead — sob demanda (tool get_lead_note); null se não existe. */
+
 export async function getLeadNoteBody(
   db: Queryable,
   tenantId: string,
@@ -82,7 +76,7 @@ export async function getLeadNoteBody(
   noteId: string,
 ): Promise<string | null> {
   // id::text = $3 (não $3::uuid): um note_id forjado/não-uuid vira MISS limpo (null),
-  // nunca erro de cast 22P02 que derrubaria o job. Filtra por (tenant, lead) primeiro.
+
   const { rows } = await db.query<{ body: string }>(
     'select body from lead_notes where organization_id = $1 and contact_id = $2 and id::text = $3',
     [tenantId, leadId, noteId],
@@ -90,10 +84,7 @@ export async function getLeadNoteBody(
   return rows[0]?.body ?? null;
 }
 
-/**
- * Bloco do ritual de abertura com o índice das notas (SUFIXO — nunca no prefixo
- * cacheável). O orçamento é imposto na ESCRITA, então o índice cabe por
- */
+
 export async function buildNotesIndexBlock(
   db: Queryable,
   tenantId: string,
@@ -103,10 +94,7 @@ export async function buildNotesIndexBlock(
   return renderNotesIndexBlock(await getLeadNotesIndex(db, tenantId, leadId), budgetTokens);
 }
 
-/**
- * O bloco do índice a partir das entradas já lidas — a MESMA receita do turno real,
- * reusada pela prévia quando as notas dela passam do teto inline (preview.ts).
- */
+
 export function renderNotesIndexBlock(entries: LeadNoteIndexEntry[], budgetTokens: number): string {
   const rendered = renderNotesIndex(entries);
   if (entries.length > 0 && estimateIndexTokens(entries) > budgetTokens) {
@@ -118,10 +106,7 @@ ${rendered}`
   return rendered;
 }
 
-/**
- * Aplica um save_lead_note: valida whitelist, remove as notas de `supersedes` e insere a
- * nova — atômico (CTE). O orçamento do índice é medido no estado PÓS-operação;
- */
+
 export async function applySaveLeadNote(
   db: Queryable,
   ids: { tenantId: string; leadId: string },
@@ -139,11 +124,11 @@ export async function applySaveLeadNote(
   const input = parsed.data;
   const superseded = new Set(input.supersedes ?? []);
 
-  // Índice que RESULTARIA: notas atuais menos as substituídas, mais a nova headline.
+
   const current = await getLeadNotesIndex(db, ids.tenantId, ids.leadId);
   const toDelete = current.filter((e) => superseded.has(e.id)).map((e) => e.id);
-  // Placeholder do MESMO comprimento de um uuid (36) para a nota nova: o custo estimado
-  // na escrita bate com o render de leitura (id real), então "cabe no orçamento" no save …
+
+
   const wouldBe: LeadNoteIndexEntry[] = [
     ...current.filter((e) => !superseded.has(e.id)),
     { id: '00000000-0000-0000-0000-000000000000', headline: input.headline },
@@ -159,8 +144,8 @@ export async function applySaveLeadNote(
     };
   }
 
-  // Insert + supersede numa única transação implícita (CTE): a nova nota entra e as
-  // substituídas saem juntas — nunca um estado intermediário fora do orçamento.
+
+
   const { rows } = await db.query<{ id: string; superseded: string }>(
     `with removed as (
        delete from lead_notes

@@ -20,7 +20,7 @@ export interface EphemeralToken {
   expiresAt: string;
 }
 
-/** O prefixo do token efêmero — exportado porque a regra tem UM dono. */
+
 export function buildEphemeralPrefix(runId: string): string {
   return `dsk_run_${runId.slice(0, 8)}_${randomBytes(4).toString("hex")}`;
 }

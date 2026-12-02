@@ -1,24 +1,24 @@
 import type { Lead } from "@/lib/types/leads";
 
-/** Só identificadores rotulados, nunca números de endereço/CPF ou DDD inferido. */
+
 export function dadosDoCardParaContato(lead: Pick<Lead, "custom_fields" | "description" | "tags">) {
   const fields = lead.custom_fields ?? {};
-  function valor(chave: string, rotulo: RegExp): string | undefined {
-    if (typeof fields[chave] === "string" && fields[chave].trim()) return fields[chave].trim();
-    const valores = [
+  function value(key: string, label: RegExp): string | undefined {
+    if (typeof fields[key] === "string" && fields[key].trim()) return fields[key].trim();
+    const values = [
       ...new Set(
         (lead.description ?? "")
           .split(/\r?\n/)
-          .map((linha) => rotulo.exec(linha)?.[1]?.trim())
+          .map((row) => label.exec(row)?.[1]?.trim())
           .filter((v): v is string => !!v),
       ),
     ];
-    // Mais de um telefone exige que o atendente escolha o principal.
-    return valores.length === 1 ? valores[0] : undefined;
+
+    return values.length === 1 ? values[0] : undefined;
   }
   return {
-    email: valor("email", /^\s*e-?mail\s*:\s*(.+)$/i),
-    phone_number: valor(
+    email: value("email", /^\s*e-?mail\s*:\s*(.+)$/i),
+    phone_number: value(
       "phone_number",
       /^\s*(?:telefone(?: original)?(?: \d+)?|celular|whatsapp)\s*:\s*(.+)$/i,
     ),

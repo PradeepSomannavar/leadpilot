@@ -12,7 +12,7 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-// Fixture própria (namespace ffffffff) — org B só p/ provar não-vazamento.
+
 const WH_ORG_B = "ffffffff-0000-4000-8000-000000000002";
 const WH_MANAGER_B = "ffffffff-1111-4000-8000-000000000002";
 const WH_SOURCE = "ffffffff-5555-4000-8000-000000000001";
@@ -36,7 +36,7 @@ beforeAll(() => {
 });
 
 describe("webhook_sources + automation_rules + automation_rule_runs — RLS (migration 0038)", () => {
-  it("manager A cria webhook_source e automation_rule na org A", () => {
+  it("manager A creates webhook_source and automation_rule in org A", () => {
     const insertedSource = writeCountAs(
       GOV_MANAGER,
       `insert into public.webhook_sources
@@ -56,7 +56,7 @@ describe("webhook_sources + automation_rules + automation_rule_runs — RLS (mig
     expect(insertedRule).toBe(1);
   });
 
-  it("manager B (org B) NÃO vê webhook_source/automation_rule da org A", () => {
+  it("manager B (org B) DOES NOT see webhook_source/automation_rule from org A", () => {
     expect(
       countAs(
         WH_MANAGER_B,
@@ -68,7 +68,7 @@ describe("webhook_sources + automation_rules + automation_rule_runs — RLS (mig
     ).toBe(0);
   });
 
-  it("agent A NÃO consegue INSERT em webhook_sources (write é manager+)", () => {
+  it("agent A CANNOT INSERT into webhook_sources (write is manager+)", () => {
     const inserted = writeCountAs(
       GOV_AGENT_A,
       `insert into public.webhook_sources
@@ -79,7 +79,7 @@ describe("webhook_sources + automation_rules + automation_rule_runs — RLS (mig
     expect(inserted).toBe(0);
   });
 
-  it("manager A lê as próprias linhas (1 cada)", () => {
+  it("manager A reads its own lines (1 each)", () => {
     expect(
       countAs(GOV_MANAGER, `select count(*) from public.webhook_sources where id = '${WH_SOURCE}';`),
     ).toBe(1);
@@ -88,7 +88,7 @@ describe("webhook_sources + automation_rules + automation_rule_runs — RLS (mig
     ).toBe(1);
   });
 
-  it("service_role insere automation_rule_runs na org A; manager B não vê, manager A vê", () => {
+  it("service_role inserts automation_rule_runs into org A; manager B doesn't see it, manager A sees it", () => {
     sql(`
       insert into public.automation_rule_runs (id, organization_id, rule_id, status)
         values ('${WH_RUN}', '${GOV_ORG}', '${WH_RULE}', 'success');
@@ -102,7 +102,7 @@ describe("webhook_sources + automation_rules + automation_rule_runs — RLS (mig
     ).toBe(1);
   });
 
-  it("manager A NÃO consegue INSERT direto em automation_rule_runs (select-only p/ authenticated)", () => {
+  it("manager A CANNOT INSERT directly into automation_rule_runs (select-only for authenticated)", () => {
     const inserted = writeCountAs(
       GOV_MANAGER,
       `insert into public.automation_rule_runs (organization_id, rule_id, status)

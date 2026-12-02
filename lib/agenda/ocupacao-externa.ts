@@ -69,48 +69,25 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** Um compromisso externo como a tela o desenha: rótulo, dono e a fatia do recorte. */
 export interface BlocoExternoDaTela {
   id: string;
-  /** `calendar_connections.user_id` — a agenda dona do compromisso. */
   donoId: string | null;
-  /** ISO — começo da fatia visível (nunca antes de `de`). */
   iniciaEm: string;
-  /** ISO — fim da fatia visível (nunca depois de `ate`). */
   terminaEm: string;
 }
 
 export interface RecorteDaAgenda {
   organizationId: string;
-  /** ISO — começo do recorte pedido pela tela. */
   de: string;
-  /** ISO — fim do recorte pedido pela tela (o motor também trata o fim como exclusivo). */
   ate: string;
 }
 
 export interface LeituraDaOcupacaoExterna {
   blocos: BlocoExternoDaTela[];
-  /**
-   * Mensagem do banco, quando a leitura falha. A decisão de derrubar ou não a
-   * tela é de QUEM chama: na rota, sem ocupação a grade fica pobre e sem
-   * agendamento ela fica errada — o `warn` fica lá; na semente, a página segue.
-   *
-   * Pode vir ACOMPANHADO de blocos: a falha de um dono não derruba a ocupação
-   * dos outros (são N leituras). A lista só fica vazia de verdade quando ninguém
-   * tinha o que ocupar — e é isso que os dois casos querem dizer de diferente.
-   */
   erro: string | null;
 }
 
-/**
- * A linha como `fn_agenda_ocupacao_google_do_dono` a entrega — as cinco
- * colunas que a função declara, e só elas.
- *
- * ⚠️ Não há `id` aqui, e não é esquecimento: a função devolve OCUPAÇÃO
- * (início, fim, transparência, situação), nunca identificação do compromisso —
- * nem `id`, nem título. O identificador que a tela usa é derivado (ver abaixo).
- */
-interface LinhaDaOcupacaoDoGoogle {
+interface GoogleOccupancyRow {
   starts_at: string;
   ends_at: string;
   transparency?: string | null;
@@ -118,98 +95,54 @@ interface LinhaDaOcupacaoDoGoogle {
   connection_status?: string | null;
 }
 
-const instante = (iso: string): number => new Date(iso).getTime();
+const instant = (iso: string): number => new Date(iso).getTime();
 
-/** O mais TARDE dos dois instantes — o começo da fatia visível. */
-const maisTarde = (a: string, b: string): string => (instante(a) >= instante(b) ? a : b);
+const later = (a: string, b: string): string => (instant(a) >= instant(b) ? a : b);
 
-/** O mais CEDO dos dois instantes — o fim da fatia visível. */
-const maisCedo = (a: string, b: string): string => (instante(a) <= instante(b) ? a : b);
+const earlier = (a: string, b: string): string => (instant(a) <= instant(b) ? a : b);
 
-/**
- * A ocupação do Google de CADA dono da lista, fatiada no recorte.
- *
- * Leitura única de propósito: a semente e a rota pedem a MESMA coisa, e a
- * resposta é a mesma. Se um dia a regra mudar, muda aqui — não em duas cópias
- * que se separam em silêncio.
- *
- * `donos` é obrigatório: a função é perguntada por dono (`p_owner`), e o dono
- * não se adivinha — a lista vem de quem chama (`donosDaAgenda()` no servidor).
- * Lista vazia devolve zero blocos e NÃO é erro.
- */
 export async function lerOcupacaoExterna(
   supabase: SupabaseClient,
-  recorte: RecorteDaAgenda,
-  donos: readonly string[],
+  slice: RecorteDaAgenda,
+  owners: readonly string[],
 ): Promise<LeituraDaOcupacaoExterna> {
-  if (donos.length === 0) return { blocos: [], erro: null };
+  if (owners.length === 0) return { blocos: [], erro: null };
 
-  // Uma chamada por dono. A MESMA conta do motor de disponibilidade está do
-  // lado de lá: `fn_agenda_ocupacao_google_do_dono` (migration 0260) devolve o
-  // compromisso que COMEÇA antes do fim e TERMINA depois do começo. Comparar só
-  // o começo (`starts_at >= de`) descartava o compromisso que ATRAVESSA o limite
-  // — a grade mostrava livre o horário que a marcação recusa, e quem atende só
-  // descobria no erro (issue #525).
-  const leituras = await Promise.all(
-    donos.map(async (dono) => {
+  const reads = await Promise.all(
+    owners.map(async (owner) => {
       const { data, error } = await supabase.rpc("fn_agenda_ocupacao_google_do_dono", {
-        p_org: recorte.organizationId,
-        p_owner: dono,
-        p_de: recorte.de,
-        p_ate: recorte.ate,
+        p_org: slice.organizationId,
+        p_owner: owner,
+        p_de: slice.de,
+        p_ate: slice.ate,
       });
-      return { dono, linhas: (data ?? []) as unknown as LinhaDaOcupacaoDoGoogle[], error };
+      return { dono: owner, linhas: (data ?? []) as unknown as GoogleOccupancyRow[], error };
     }),
   );
 
-  // Um dono que falha NÃO apaga a ocupação dos outros: a resposta sai com o que
-  // foi lido e com o motivo, e quem chama já registra o `warn`. Devolver a lista
-  // vazia no primeiro erro faria a grade inteira parecer livre de novo — que é
-  // exatamente o defeito que esta leitura existe para consertar.
-  const falhou = leituras.find((leitura) => leitura.error);
+  const failed = reads.find((reading) => reading.error);
 
-  const blocos: BlocoExternoDaTela[] = leituras
-    .filter((leitura) => !leitura.error)
-    .flatMap(({ dono, linhas }) =>
-      linhas
-        // `transparent` no Google é "livre": existe e não ocupa. `cancelled` não
-        // aconteceu. Mesmo filtro da coleta do motor — a regra é uma só. A função
-        // devolve os dois campos justamente para que a decisão fique de um lado
-        // só, aqui, e não espalhada em SQL.
-        .filter((linha) => linha.transparency !== "transparent" && linha.status !== "cancelled")
-        .map((linha) => ({
-          // O identificador é DERIVADO — a função não devolve `id` (é ocupação,
-          // não compromisso). Dono + a fatia visível bastam para a chave do React
-          // e para o `data-` da célula: dois blocos do mesmo dono com a MESMA
-          // fatia são indistinguíveis na tela por definição.
-          id: `${dono}:${fatiaDe(linha.starts_at, recorte)}:${fatiaAte(linha.ends_at, recorte)}`,
-          donoId: dono,
-          // A FATIA VISÍVEL: o bloco não começa antes do recorte nem termina
-          // depois dele. `GradeDaAgenda` atribui cada bloco à coluna do dia pelo
-          // INÍCIO — com o instante cru, o compromisso que vem de ontem cairia
-          // fora de toda coluna desenhada e sumiria da tela de novo.
+  const blocks: BlocoExternoDaTela[] = reads
+    .filter((reading) => !reading.error)
+    .flatMap(({ dono: owner, linhas: rows }) =>
+      rows
+        .filter((row) => row.transparency !== "transparent" && row.status !== "cancelled")
+        .map((row) => ({
+          id: `${owner}:${sliceOf(row.starts_at, slice)}:${sliceUntil(row.ends_at, slice)}`,
+          donoId: owner,
           //
-          // `toISOString()` porque o limite do recorte é texto de QUEM CHAMOU: a
-          // rota aceita `2026-09-16T00:00:00-03:00` (o Zod exige `offset: true`),
-          // e devolver esse literal faria a mesma resposta misturar dois formatos
-          // de data — bloco recortado com offset, bloco inteiro no formato do
-          // PostgREST. Quem lê a lista de fora não tem como saber qual é qual.
-          iniciaEm: fatiaDe(linha.starts_at, recorte),
-          terminaEm: fatiaAte(linha.ends_at, recorte),
+          iniciaEm: sliceOf(row.starts_at, slice),
+          terminaEm: sliceUntil(row.ends_at, slice),
         })),
     );
 
-  // A ordem deixou de vir do banco: são N respostas, uma por dono. Quem desenha
-  // casa bloco com coluna pelo INÍCIO, então a lista sai ordenada por ele.
-  blocos.sort((a, b) => instante(a.iniciaEm) - instante(b.iniciaEm));
+  blocks.sort((a, b) => instant(a.iniciaEm) - instant(b.iniciaEm));
 
-  return { blocos, erro: falhou?.error?.message ?? null };
+  return { blocos: blocks, erro: failed?.error?.message ?? null };
 }
 
-/** O começo da fatia visível — nunca antes do começo do recorte. */
-const fatiaDe = (inicio: string, recorte: RecorteDaAgenda): string =>
-  new Date(maisTarde(inicio, recorte.de)).toISOString();
+const sliceOf = (start: string, slice: RecorteDaAgenda): string =>
+  new Date(later(start, slice.de)).toISOString();
 
-/** O fim da fatia visível — nunca depois do fim do recorte. */
-const fatiaAte = (fim: string, recorte: RecorteDaAgenda): string =>
-  new Date(maisCedo(fim, recorte.ate)).toISOString();
+const sliceUntil = (end: string, slice: RecorteDaAgenda): string =>
+  new Date(earlier(end, slice.ate)).toISOString();

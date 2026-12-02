@@ -1,8 +1,5 @@
-/**
- * Lê um inteiro da resposta do contato para o nó `repeat`.
- * Palavras curtas em pt-BR cobrem o caso "nenhum"/"dois" sem chamar modelo.
- */
-const PALAVRAS: ReadonlyArray<readonly [RegExp, number]> = [
+
+const WORDS: ReadonlyArray<readonly [RegExp, number]> = [
   [/\bnenhum(a)?\b/, 0],
   [/\bzero\b/, 0],
   [/\buma?\b/, 1],
@@ -20,16 +17,16 @@ const PALAVRAS: ReadonlyArray<readonly [RegExp, number]> = [
 
 export function parseReplyCount(body: string | null | undefined, maxCount: number): number | null {
   if (body == null) return null;
-  const texto = body.trim().toLowerCase();
-  if (texto.length === 0) return null;
-  const digitos = texto.match(/\d{1,2}/);
-  if (digitos) {
-    const n = Number.parseInt(digitos[0]!, 10);
+  const text = body.trim().toLowerCase();
+  if (text.length === 0) return null;
+  const digits = text.match(/\d{1,2}/);
+  if (digits) {
+    const n = Number.parseInt(digits[0]!, 10);
     if (!Number.isFinite(n) || n < 0) return null;
     return Math.min(n, maxCount);
   }
-  for (const [rx, n] of PALAVRAS) {
-    if (rx.test(texto)) return Math.min(n, maxCount);
+  for (const [rx, n] of WORDS) {
+    if (rx.test(text)) return Math.min(n, maxCount);
   }
   return null;
 }

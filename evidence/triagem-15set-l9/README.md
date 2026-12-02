@@ -1,265 +1,265 @@
-# Prova em tela do lote 9 da triagem — 15/set/2026
+# On-screen test of batch 9 of the sorting — 15/Sep/2026
 
-As imagens e os registros desta pasta são o lastro da QA visual da integração
-`integracao/triagem-15set-l9`, testada no SHA **`cfdb43575`** (worktree limpo,
-`git status` vazio antes da primeira escrita nesta pasta).
+The images and records in this folder are the basis for the visual QA of the integration
+`integracao/triagem-15set-l9`, tested on SHA **`cfdb43575`** (clean worktree,
+`git status` empty before the first write to this folder).
 
-**Ambiente, o mais perto possível de uma VPS recém-instalada:**
+**Environment, as close as possible to a newly installed VPS:**
 
-- Supabase local em **Postgres 17.6**, projeto próprio (`qa-l9`, portas 5932x), banco
-  montado **só pelo `supabase/baseline.sql`** (`ON_ERROR_STOP=1`, exit 0), sem as
-  migrations. Realtime e PostgREST reiniciados depois do baseline, como no CI.
-- Chave de cifra semeada em `private.app_secrets`, como o `ensure_encryption_key` do
-  `install.sh` faz.
-- Dona criada por `scripts/bootstrap-owner.ts`; onboarding concluído **pela tela**,
-  pulando o opcional (WhatsApp, IA, funil, teste, equipe).
-- `next build` com o `.env.e2e` — **exit 0**, 114 s — e `next start` na porta 3041.
-  **Sem chave de IA, sem Resend, sem Google, sem Meta, sem Redis de pé** (o `.env.e2e`
-  aponta o Upstash para uma porta vazia, como o do CI).
-- Chromium do Playwright com `locale: pt-BR`, `timezoneId: America/Sao_Paulo` e
-  `--lang=pt-BR`. O driver recusava rodar se o `.env.e2e` não apontasse para
+- Supabase location at **Postgres 17.6**, own project (`qa-l9`, ports 5932x), bank
+mounted **only by `supabase/baseline.sql`** (`ON_ERROR_STOP=1`, exit 0), without the
+migrations. Realtime and PostgREST restarted after baseline, as in CI.
+- Cipher key seeded to `private.app_secrets`, like the `ensure_encryption_key` of
+`install.sh` does.
+- Owner created by `scripts/bootstrap-owner.ts`; onboarding completed **on screen**,
+skipping the optional (WhatsApp, AI, pipeline, test, team).
+- `next build` with `.env.e2e` — **exit 0**, 114 s — and `next start` on port 3041.
+**No AI key, no Resend, no Google, no Meta, no Redis standing** (the `.env.e2e`
+points Upstash to an empty port, like the CI).
+- Chromium from Playwright with `locale: pt-BR`, `timezoneId: America/Sao_Paulo` and
+`--lang=pt-BR`. The driver refused to run if `.env.e2e` did not point to
   `http://127.0.0.1:59321`.
-- O cron da VPS foi imitado por um laço local que chama
-  `GET /api/v1/cron/event-log-drain` com `Authorization: Bearer <INTERNAL_SECRET>` a
-  cada 60 s — o mesmo que o `docker/scheduler/entrypoint.sh` instala no `crond`.
-- Hoje é terça, 15/set. A jornada da dona foi publicada pela tela (Equipe ›
-  Atendimento: quarta e quinta, 08:00–18:00).
+- The VPS cron was imitated by a local loop that calls
+  `GET /api/v1/cron/event-log-drain` with `Authorization: Bearer <INTERNAL_SECRET>` every
+every 60 s — the same as `docker/scheduler/entrypoint.sh` installs on `crond`.
+- Today is Tuesday, September 15th. The owner's journey was published on the screen (Team ›
+  Atendimento: Wednesday and Thursday, 08:00–18:00).
 
-## #877 — automações da Agenda disparam quando uma pessoa marca pela tela
+## #877 — Calendar automations trigger when a person marks on the screen
 
-No lote (SHA `cfdb43575`):
+In batch (SHA `cfdb43575`):
 
-- `877-01-regra-quando-horario-marcado-adicionar-tag.png` — Webhooks › Automações ›
-  Nova automação: gatilho "Quando um horário for marcado", ação "Adicionar tag"
-  `marcou-pela-agenda`. O editor também oferece "Quando um horário pendente for
-  confirmado"; o de marcação foi o usado.
-- `877-02-regra-ligada.png` — a regra nasce pausada e é ligada pelo interruptor.
+- `877-01-regra-quando-horario-marcado-adicionar-tag.png` — Webhooks › Automations ›
+New automation: "When an appointment is booked" trigger, "Add tag" action
+`marcou-pela-agenda`. The editor also offers "When a pending time is
+confirmed"; the marking was used.
+- `877-02-regra-ligada.png` — the rule starts paused and is turned on by the switch.
 - `877-03-agenda-marcando-marina-qua-16-10h.png` — contato "Marina Agenda" criado
-  pela tela de Contatos; Agenda › Novo agendamento › Marina › quarta 16 › 10:00.
-- `877-04-marcado-pela-agenda.png` — Confirmar: `POST /api/v1/agenda/agendamentos`
-  → `201`, "Marcado.". O evento `appointment.created` nasceu em `event_log`
-  (lido no banco, não escrito).
-- `877-05-atividade-regra-executou-sucesso.png` — no tick seguinte do cron
-  (05:28:56, `done: 1`), a aba Atividade mostra "Etiquetar quem marcou horário ·
+through the Contacts screen; Agenda › New schedule › Marina › Wednesday 16 › 10:00.
+- `877-04-marcado-pela-agenda.png` — Confirm: `POST /api/v1/agenda/agendamentos`
+→ `201`, "Marked.". The event `appointment.created` was born in `event_log`
+(read in the bank, not written).
+- `877-05-atividade-regra-executou-sucesso.png` — on the next cron tick
+(05:28:56, `done: 1`), the Activity tab shows "Tag who booked an appointment ·
   Sucesso · Adicionar tag".
-- `877-06-contato-com-a-tag-da-regra.png` — Contatos: Marina com a etiqueta
-  `marcou-pela-agenda`.
-- `877-lote-log-do-servidor.txt` — o log inteiro do `next start` do lote tem **zero**
-  "gatilho de automação não foi emitido" e **zero** "violates row-level security
-  policy", e os ticks do cron em que o evento foi drenado.
+- `877-06-contato-com-a-tag-da-regra.png` — Contacts: Marina with the tag
+`marcou-pela-agenda`.
+- `877-lote-log-do-servidor.txt` — the entire batch `next start` log has **zero**
+"automation trigger was not issued" and **zero** "violates row-level security
+policy", and the cron ticks in which the event was drained.
 
-**Controle positivo, na `main` (`b9bc24cf4`)** — worktree destacado próprio,
-`next build` exit 0 (111 s), `next start` na 3042 contra **o mesmo banco**, com a
-mesma regra ligada:
+**Positive control, at `main` (`b9bc24cf4`)** — own highlighted worktree,
+`next build` exit 0 (111 s), `next start` on 3042 against **the same bank**, with the
+same rule linked:
 
-- `877-controle-main-01-marcando-rui-qua-16-11h.png` — contato "Rui Controle Main"
-  criado pela tela da `main`; mesmo painel, quarta 16 › 11:00.
-- `877-controle-main-02-marcado-na-main.png` — `201`, "Marcado.": o compromisso é
-  gravado.
-- `877-controle-main-log-do-servidor.txt` — no mesmo segundo, o servidor da `main`
-  registra `[agenda] gatilho de automação não foi emitido … new row violates
-  row-level security policy for table "event_log"`. No banco, nenhum
-  `appointment.created` para esse compromisso; o dreno da `main` e o do lote não
-  acham nada (`scanned: 0`).
-- `877-controle-main-03-atividade-so-a-execucao-da-marina.png` — a Atividade segue
-  com uma execução só, a da Marina.
-- `877-controle-main-04-rui-sem-tag.png` — Rui sem etiqueta.
+- `877-controle-main-01-marcando-rui-qua-16-11h.png` — contact "Rui Controle Main"
+  created by `main` screen; same panel, Wednesday 16 › 11:00.
+- `877-controle-main-02-marcado-na-main.png` — `201`, "Marked.": the appointment is
+  recorded.
+- `877-controle-main-log-do-servidor.txt` — in the same second, the `main` server
+  logs `[agenda] gatilho de automação não foi emitido … new row violates
+  row-level security policy for table "event_log"`. In the bank, none
+  `appointment.created` for that appointment; the `main` drain and the batch drain are not
+  find nothing (`scanned: 0`).
+- `877-controle-main-03-atividade-so-a-execucao-da-marina.png` — Activity continues
+  with just one execution, that of Marina.
+- `877-controle-main-04-rui-sem-tag.png` — Rui without a label.
 
-A mesma sonda (`grep` pela frase do log) que devolve zero no lote achou a linha na
-`main`: ela não está cega.
+The same probe (`grep` for the log phrase) that returns zero in the batch found the line in the
+`main`: she's not blind.
 
-## #871/#872 — avisos na Central
+## #871/#872 — notices in the Center
 
-O que foi **SQL** e o que foi **código**, com os comandos e os logs, está em
-`871-caminho-sql-x-codigo.txt`. Resumo:
+What was **SQL** and what was **code**, with the commands and logs, is in
+`871-caminho-sql-x-codigo.txt`. Summary:
 
-- **SQL:** o canal WAHA da organização (conectar exige WAHA real); e, para a IA, um
-  agente publicado nesse canal e os despachos `ai_agent.dispatch_requested` cujo
-  `contact_id` não existe (o mesmo cenário do invariante
-  `evento-morto-nao-inunda-a-central`). Nenhum SQL tocou `agent_inbox_items`, nem o
-  status, as tentativas ou o relógio de backoff de um evento.
-- **Código:** as mensagens entraram por `POST /api/v1/webhooks/waha/<token>` com
-  HMAC SHA512, como o WAHA entrega — a ingestão real gravou contato, conversa,
-  mensagens e emitiu os eventos. O `media.persist_requested` morreu **pelo dreno do
-  cron**, tentando baixar do `WAHA_API_BASE_URL` (127.0.0.1:3999, onde nada escuta):
-  falhas às 05:24:56, 05:26:56, 05:30:58, 05:38:59 e morte às 05:55:00, no backoff
-  real de 2/4/8/16 min. Os despachos da IA morreram **no processo real do worker**
-  (`workers/agent-worker/main.ts`): cinco `drain: evento falhou` a cada ~32 s, o
-  último `terminal: true`, pela FK de `job_queue`.
+- **SQL:** the organization's channel WAHA (connecting requires real WAHA); and, for AI, a
+  agent published on this channel and the dispatches `ai_agent.dispatch_requested` whose
+  `contact_id` does not exist (the same scenario as the invariant
+  `evento-morto-nao-inunda-a-central`). No SQL touched `agent_inbox_items`, nor did the
+  status, attempts, or backoff clock of an event.
+- **Code:** messages entered via `POST /api/v1/webhooks/waha/<token>` with
+  HMAC SHA512, as the WAHA delivers — the actual intake recorded contact, conversation,
+  messages and output the events. `media.persist_requested` died **down the drain
+  cron**, trying to download from `WAHA_API_BASE_URL` (127.0.0.1:3999, where nothing listens):
+  failures at 05:24:56, 05:26:56, 05:30:58, 05:38:59 and death at 05:55:00, on backoff
+  actual 2/4/8/16 min. AI dispatches died **in real worker process**
+  (`workers/agent-worker/main.ts`): five `drain: evento falhou` every ~32 s, the
+  last `terminal: true`, for the FK of `job_queue`.
 
 Imagens:
 
-- `871-00-central-antes-da-quinta-tentativa-vazia.png` — com o evento de mídia em 3
-  tentativas, a Central (sino do cabeçalho › Central de avisos) diz "Nenhum aviso em
-  aberto".
-- `871-01-central-aviso-generico-evento-morto.png` — 19 s depois da 5ª falha:
-  "crítico · Um processamento parou de tentar (media.persist_requested)", corpo em
-  português com o motivo, e a única ação é "Marcar resolvido". A palavra
-  "reprocessar" não aparece na página (medido por texto, `false`).
-- `871-02-central-aviso-da-ia-e-generico-coexistem.png` — **com o aviso genérico
-  aberto**, o despacho da IA morre e a Central passa a "Abertos (2)": "A IA deixou de
-  responder uma mensagem de cliente", com "Abra o Inbox e responda as conversas que
-  estão esperando", e o genérico continua lá. Dois botões "Marcar resolvido";
-  "reprocessar" `false`.
-- Dedupe, sem imagem própria: mais **três** despachos com o mesmo defeito morreram
-  às 06:00:58 (4 `dead` no total) e a Central seguiu com **um** aviso da IA e um
-  genérico (contagem por título no banco, no arquivo de texto).
-- `871-03-aviso-da-ia-marcado-resolvido-generico-segue-aberto.png` — "Marcar
-  resolvido" no aviso da IA: `200`, "Abertos (2)" → "Abertos (1)", o genérico
-  intacto.
-- `871-04-depois-de-resolvido-a-proxima-morte-reabre-o-aviso-da-ia.png` — um novo
-  despacho morto (06:03:37) reabre o aviso da IA: "Abertos (2)" de novo, e o antigo
-  fica em Resolvidos. É o que o texto do aviso promete ("marque-o como resolvido
-  para voltar a ser avisado").
+- `871-00-central-antes-da-quinta-tentativa-vazia.png` — with the media event in 3
+  attempts, the Center (header bell › Warning Center) says "No warnings in
+  open".
+- `871-01-central-aviso-generico-evento-morto.png` — 19 s after the 5th failure:
+  "critical · A processing has stopped trying (media.persist_requested)", body in
+  Portuguese with the reason, and the only action is "Mark resolved". The word
+  "reprocess" does not appear on the page (measured by text, `false`).
+- `871-02-central-aviso-da-ia-e-generico-coexistem.png` — **with generic warning
+  open**, the AI dispatch dies and the Central changes to "Open (2)": "The AI has stopped
+reply to a customer message", with "Open Inbox and reply to conversations that
+  are waiting", and the generic is still there. Two "Mark resolved" buttons;
+  "reprocess" `false`.
+- Dedupe, without its own image: **three** more dispatches with the same defect died
+  at 06:00:58 (4 `dead` in total) and the Center followed with **a** warning from the AI and a
+  generic (count by title in the database, in the text file).
+- `871-03-aviso-da-ia-marcado-resolvido-generico-segue-aberto.png` — "Mark
+  resolved" in the AI warning: `200`, "Open (2)" → "Open (1)", the generic
+  intact.
+- `871-04-depois-de-resolvido-a-proxima-morte-reabre-o-aviso-da-ia.png` — a new
+  dead dispatch (06:03:37) reopens the AI warning: "Open (2)" again, and the old one
+  is in Resolved. This is what the warning text promises ("mark it as resolved
+  to be notified again").
 
-**Legível, com ressalva:** o título e a consequência estão em português claro, mas o
-corpo carrega o nome técnico do evento e o motivo cru — `media_persist_v1: fetch
+**Readable, with exception:** the title and consequence are in clear Portuguese, but the
+body carries the technical name of the event and the raw reason — `media_persist_v1: fetch
 failed` e, no da IA, a frase inglesa do Postgres `insert or update on table
-"job_queue" violates foreign key constraint …`. O título genérico também leva
+"job_queue" violates foreign key constraint …`. The generic title also takes
 `(media.persist_requested)`.
 
-**Consertado o corpo, não o título** (`d9a81523e`, branch `triagem/lote-9-qa-consertos`): o
-corpo dos dois avisos de evento morto e o do `midia_nao_lida` da falha permanente começam
-pelo que aconteceu e pelo que a pessoa pode fazer; o nome do evento, as tentativas e o
-motivo cru — sem tradução — ficam no fim, depois de "Detalhe técnico, para quem der
-suporte:". Provado por teste (`tests/unit/aviso-de-evento-morto-le-para-leigo.test.ts`,
-e a falha permanente pelo worker real em `tests/unit/media-derive-worker.test.ts`), **não
-em tela**. O título genérico segue com `(media.persist_requested)`: o invariante
-`aviso-da-ia-nao-some-atras-de-outro-evento-morto` conta avisos por esse título literal, e
-o pre-commit recusa editar invariante.
+**Fixed body, not title** (`d9a81523e`, branch `triagem/lote-9-qa-consertos`): o
+body of the two dead event warnings and the `midia_nao_lida` of the permanent fault start
+for what happened and what the person can do; the name of the event, the attempts and the
+raw reason — without translation — are at the end, after "Technical detail, for those who may
+suporte:". Proven by test (`tests/unit/aviso-de-evento-morto-le-para-leigo.test.ts`,
+and the permanent failure by the real worker at `tests/unit/media-derive-worker.test.ts`), **no
+on screen**. The generic title continues with `(media.persist_requested)`: the invariant
+`aviso-da-ia-nao-some-atras-de-outro-evento-morto` counts warnings by that literal title, and
+pre-commit refuses to edit invariant.
 
-**NÃO MEDIDO:** o aviso `midia_nao_lida` que o #872 passa a abrir quando a
-**derivação** (transcrição/leitura pela IA) estoura por exceção. Chegar lá exige a
-mídia persistida e uma chamada ao provedor de IA que falhe; sem WAHA servindo o
-arquivo e sem chave de IA (uma chave inválida mandaria requisição a um host externo),
-não houve caminho. O "aviso aberto" usado na coexistência foi o `event_dead`
-genérico, não o de mídia.
+**NOT MEASURED:** the warning `midia_nao_lida` that #872 starts to open when the
+**derivation** (transcription/reading by AI) overflows by exception. Getting there requires
+persisted media and a call to the AI provider that fails; without WAHA serving the
+file and without an AI key (an invalid key would send a request to an external host),
+there was no path. The "open warning" used in coexistence was `event_dead`
+generic, not media.
 
-## #875 — seed de demonstração (`scripts/seed-automacoes-e-followups.ts`)
+## #875 — demo seed (`scripts/seed-automacoes-e-followups.ts`)
 
-**(a) Destino remoto:** `875-a-recusa-destino-remoto-sonda-de-rede.txt`. Com
-`NEXT_PUBLIC_SUPABASE_URL=https://exemplo-remoto.invalid`, ambiente limpo (`env -i`)
-e sem `.env.local` no disco: **exit 2**, a frase de recusa, e a sonda de rede
-pré-carregada no processo (`875-a-sonda-rede.cjs.txt`: `fetch`, `http(s).request|get`,
-`net.connect`, `dns.lookup`) registra só o pipe local do `tsx`. **Controle da sonda:**
-o mesmo destino com `--permitir-remoto` (e um `.e2e-creds.json` fictício noutro
-diretório) registra `GET` e depois `POST https://exemplo-remoto.invalid/rest/v1/automation_rules`
-e os `dns.lookup` — a sonda vê requisição quando há. `.invalid` não resolve: nenhum
-host real foi alcançado.
+**(a) Remote destination:** `875-a-recusa-destino-remoto-sonda-de-rede.txt`. With
+`NEXT_PUBLIC_SUPABASE_URL=https://exemplo-remoto.invalid`, clean environment (`env -i`)
+and without `.env.local` on disk: **exit 2**, the refuse phrase, and the network probe
+preloaded in the process (`875-a-sonda-rede.cjs.txt`: `fetch`, `http(s).request|get`,
+`net.connect`, `dns.lookup`) registers only the local pipe of `tsx`. **Probe control:**
+the same destination with `--permitir-remoto` (and a fictitious `.e2e-creds.json` in another
+directory) registers `GET` and then `POST https://exemplo-remoto.invalid/rest/v1/automation_rules`
+and the `dns.lookup` — the probe sees a request when there is one. `.invalid` does not resolve: none
+real host has been reached.
 
-**(b) Supabase local:** `875-b-seed-local-saida.txt` — `seed-e2e-credentials.ts` →
-`seed-crm-vivo.ts` → o seed, duas vezes (exit 0 nas duas; no banco, 3 regras, 3
-execuções e 4 inscrições depois da segunda).
+**(b) Supabase location:** `875-b-seed-local-saida.txt` — `seed-e2e-credentials.ts` →
+`seed-crm-vivo.ts` → the seed, twice (exit 0 both times; in the bank, 3 rules, 3
+executions and 4 inscriptions after the second).
 
-- `875-01-seed-automacoes-tres-regras-ativas.png` — logado como `e2e-manager`, a aba
-  Automações lista as três regras, todas "Ativa", com gatilho e número de ações.
-- `875-02-seed-historico-sucesso-parcial-falha.png` — a Atividade mostra **Sucesso**
-  (há 2 horas: Adicionar tag ✓, Atribuir a um atendente ✓), **Parcial** (há 6 horas:
-  a atribuição ✗ com `user_not_in_org`) e **Falhou** (há 1 dia, "Quem pede orçamento
-  ganha etiqueta": `TypeError: fetch failed`). Cada execução lista as ações da regra a
-  que pertence, e `user_not_in_org` é o erro que `assign-owner.ts` devolve de fato.
-- `875-03-seed-regra-vip-no-editor.png` — a regra VIP abre no editor com a condição
-  no seletor ("Tags do lead contém vip"), não como campo avançado, e as duas ações
-  preenchidas.
+- `875-01-seed-automacoes-tres-regras-ativas.png` — logged in as `e2e-manager`, the tab
+  Automations lists the three rules, all "Active", with trigger and number of actions.
+- `875-02-seed-historico-sucesso-parcial-falha.png` — Activity shows **Success**
+  (2 hours ago: Add tag ✓, Assign to an attendant ✓), **Partial** (6 hours ago:
+  the assignment ✗ with `user_not_in_org`) and **Failed** (1 day ago, "Who requests a quote
+  gets tag": `TypeError: fetch failed`). Each execution lists the rule actions to be
+  that belongs, and `user_not_in_org` is the error that `assign-owner.ts` actually returns.
+- `875-03-seed-regra-vip-no-editor.png` — the VIP rule opens in the editor with the condition
+  in the selector ("Lead tags contain vip"), not as an advanced field, and both actions
+  filled.
 
 **(c) Follow-ups:**
 
-- `875-04-seed-followups-fluxo-ativo.png` — Follow-ups › Fluxos: "Retomada de contato
-  (demonstração)", Ativo, versão publicada.
-- `875-05-seed-followups-fila-com-as-inscricoes.png` — Fila: as quatro inscrições
-  (Ativo, Aguardando resposta, Concluído, Pausado por atendimento humano), com o
-  próximo disparo nas duas vivas.
-- `875-06-seed-followup-dossie-com-trilha.png` — **defeito do lote, reportado e não
-  consertado**, abaixo.
+- `875-04-seed-followups-fluxo-ativo.png` — Follow-ups › Flows: "Resuming contact
+  (demo)", Active, published version.
+- `875-05-seed-followups-fila-com-as-inscricoes.png` — Queue: the four inscriptions
+  (Active, Awaiting response, Completed, Paused by human assistance), with the
+  next shot in the two vivas.
+- `875-06-seed-followup-dossie-com-trilha.png` — **batch defect, reported and not
+  fixed**, below.
 
-### Defeito: a trilha de uma inscrição de demonstração não é coerente
+### Defect: the track of a demo subscription is not coherent
 
-Passo a passo: rode a cadeia de (b), entre como `e2e-manager`, Follow-ups › Fila ›
-"Follow-up · esperando resposta".
+Step by step: turn the chain of (b), enter as `e2e-manager`, Follow-ups › Queue ›
+"Follow-up waiting for response".
 
-1. O cabeçalho diz **Começou 15/09/2026 05:31** (o `created_at` da inscrição, gravado
-   agora), e a trilha "O que já aconteceu" começa em **12/09** e segue em **13/09** —
-   passos anteriores ao início. O seed data os eventos com `daqui(-(i + 2) * DIA)` e
-   não recua o `created_at` da inscrição.
-2. As duas linhas saem como "Passo registrado pelo motor · código: enrolled" e
-   "· código: node_entered" — o `default` de `lib/followup/eventos-legiveis.ts`.
-   `node_entered` não é emitido por nenhum código do repositório; `enrolled` só pela
-   função de falta à consulta do `baseline.sql`.
-3. A inscrição está "Aguardando resposta" em "Retoma o contato", e a trilha termina em
-   "Espera 1 dia", sem nenhum passo de envio.
+1. The header says **Started 15/09/2026 05:31** (the `created_at` of the inscription, engraved
+   now), and the track "What has already happened" starts on **12/09** and continues on **13/09** —
+   steps before starting. The seed dates the events with `daqui(-(i + 2) * DIA)` and
+   does not indent the `created_at` of the inscription.
+2. The two lines come out as "Step registered by motor · code: enrolled" and
+   "· code: node_entered" — the `default` of `lib/followup/eventos-legiveis.ts`.
+   `node_entered` is not emitted by any code in the repository; `enrolled` just for
+   `baseline.sql` missed appointment function.
+3. The application is "Awaiting response" in "Resume contact", and the trail ends in
+   "Wait 1 day", without any shipping steps.
 
-É a mesma classe que o lote consertou no histórico de automações ("só execuções
-possíveis"), no lado dos follow-ups. Direção: gerar a trilha pelo vocabulário que o
-motor escreve (`node_advanced`, `wait_started`, `action_sent`, `handoff_paused`,
-`flow_completed`), coerente com o estado de cada inscrição, com o `created_at` recuado
-para o primeiro passo — e levá-la para `scripts/lib/`, onde um teste pode passar cada
-evento por `descreveEvento` e reprovar o que cair no `default`.
+It is the same class that the batch fixed in the automation history ("only executions
+possible"), on the follow-ups side. Direction: generate the trail through the vocabulary that the
+engine writes (`node_advanced`, `wait_started`, `action_sent`, `handoff_paused`,
+`flow_completed`), consistent with the status of each registration, with `created_at` indented
+to the first step — and take it to `scripts/lib/`, where a test can pass each
+event by `descreveEvento` and reject the one that falls into `default`.
 
-**Consertado em `5a83d292a`** (branch `triagem/lote-9-qa-consertos`). O motor grava a
-trilha por três portas — o tick (`engine.ts`), a conclusão do envio (`turn-bridge.ts`) e a
-reatividade a atendimento humano (`reactivity.ts`) —, e a inscrição manual nasce **sem**
-passo nenhum (`enroll.ts`). A demonstração passou a ter só isso:
+**Fixed in `5a83d292a`** (branch `triagem/lote-9-qa-consertos`). The engine records the
+track through three ports — the tick (`engine.ts`), the send completion (`turn-bridge.ts`), and the
+reactivity to human service (`reactivity.ts`) —, and manual registration is born **without**
+step none (`enroll.ts`). The demonstration now has just this:
 
-- estado e trilha em `scripts/lib/followups-de-demonstracao.ts`, com o `event_type`, o
-  payload e a chave de idempotência (`<nó>:<passos>`) que essas portas gravam, e
-  `started_at`/`updated_at`/`completed_at` coerentes com a trilha;
-- o grafo ganhou o nó "Espera a resposta" (`match_reply`): o motor só grava
-  `waiting_reply` num nó que espera o cliente, então num fluxo que termina na mensagem
-  "Aguardando resposta" é um estado inalcançável;
-- `tests/unit/followups-de-demonstracao-sao-possiveis.test.ts` reencena cada trilha com
-  `runFollowupTick`, `completeTurnForEnrollment` e `applyReactivityEvent` sobre um banco
-  em memória e exige os mesmos passos e o mesmo estado final; confere que todo código é
-  literal de um módulo que insere em `followup_enrollment_events` (achados no código) e
-  que a tela o traduz; e que as datas andam a partir do início. Sabotagens (previsão =
-  observado): `node_entered` no lugar de `wait_started` → 6 vermelhos; primeiro passo
-  2 dias antes do início → 5; "esperando resposta" parada no nó da mensagem → 1.
+- state and track at `scripts/lib/followups-de-demonstracao.ts`, with `event_type`, the
+  payload and the idempotency key (`<nó>:<passos>`) that these ports write to, and
+  `started_at`/`updated_at`/`completed_at` coherent with the track;
+- the graph gained the "Wait for response" node (`match_reply`): the engine only writes
+  `waiting_reply` in a node that waits for the client, then in a flow that ends in the message
+  "Waiting for response" is an unreachable state;
+- `tests/unit/followups-de-demonstracao-sao-possiveis.test.ts` reenacts each track with
+  `runFollowupTick`, `completeTurnForEnrollment` and `applyReactivityEvent` on a bench
+  in memory and requires the same steps and the same final state; checks that all code is
+  literal of a module that inserts into `followup_enrollment_events` (found in the code) and
+  that the screen translates it; and that the dates start from the beginning. Sabotage (forecast =
+  observed): `node_entered` instead of `wait_started` → 6 red; first step
+  2 days before the start → 5; "waiting for response" stopped at message node → 1.
 
-Prova em tela, mesma construção do app (`next build` da árvore de `5a83d292a`, e a tela do dossiê
-não mudou no conserto), Supabase local próprio (`fx-l9-qa`, portas 5972x, Postgres 17.6,
-só o `baseline.sql`), `e2e-manager`, Chromium `pt-BR`/`America/Sao_Paulo`:
+Proof on screen, same construction of the app (`next build` as the `5a83d292a` tree, and the dossier screen
+did not change in the repair), Supabase own location (`fx-l9-qa`, ports 5972x, Postgres 17.6,
+only `baseline.sql`), `e2e-manager`, Chromium `pt-BR`/`America/Sao_Paulo`:
 
-- `875-07-dossie-antes-trilha-impossivel.png` — o seed do SHA `e0b68b70f`: "Começou
-  15/09/2026 06:26", trilha "código: enrolled" em 12/09 e "código: node_entered" em 13/09,
-  "Aguardando resposta" em "Retoma o contato", 2 passos.
-- `875-08-dossie-depois-trilha-do-motor.png` — as linhas do fluxo antigo apagadas **do
-  banco descartável**, e o seed do conserto: "Começou 13/09/2026 22:28", seis passos em
-  ordem a partir do início (Seguiu em frente → Começou a esperar → Seguiu em frente →
-  Pediu ao agente para escrever a mensagem → Mensagem enviada → Começou a esperar), a
-  inscrição em "Espera a resposta". Nenhuma linha "código:". Os outros três dossiês
-  abertos pela mesma sonda (texto, sem imagem): relógio com 2 passos, pausado com
-  "Pausado porque uma pessoa assumiu a conversa" depois da espera, concluído com 8
-  passos terminando em "Fluxo concluído · esgotou as tentativas".
+- `875-07-dossie-antes-trilha-impossivel.png` — the SHA seed `e0b68b70f`: "Started
+  15/09/2026 06:26", track "code: enrolled" on 12/09 and "code: node_entered" on 13/09,
+  "Waiting for response" in "Resume contact", 2 steps.
+- `875-08-dossie-depois-trilha-do-motor.png` — the old flow lines deleted **from the
+  disposable bench**, and the repair seed: "Started 13/09/2026 22:28", six steps in
+  order from the beginning (Moved on → Started waiting → Moved on →
+  Asked the agent to write the message → Message sent → Started waiting), the
+  inscription on "Wait for response". No "code:" line. The other three dossiers
+  opened by the same probe (text, no image): clock with 2 steps, paused with
+  "Paused because someone took over the conversation" after waiting, completed with 8
+  steps ending in "Flow completed · attempts have run out."
 
-**Menores, na mesma saída:** na segunda rodada o seed imprime "3 regras ativas, 0
-execuções no histórico" e "0 inscrições" com 3 e 4 no banco — conta o que a rodada
-gravou e diz que é o estado. E ele manda olhar "abas Regras e Atividade"; a aba se
-chama "Automações".
+**Smaller, in the same output:** in the second round the seed prints "3 active rules, 0
+runs in history" and "0 entries" with 3 and 4 in the bank — counts what the round
+recorded and says it is the state. And he tells you to look at the "Rules and Activity tabs"; the flap if
+called "Automations".
 
-**Consertado** (branch `triagem/lote-9-qa-consertos`, commit do item 2): o resumo relê do
-banco o que existe depois da rodada e diz, ao lado, quantas a rodada criou; e manda olhar
-"Webhooks › abas Automações e Atividade" e "Follow-ups › abas Fluxos e Fila" —
-`tests/unit/resumo-do-seed-diz-o-que-existe.test.ts` lê esses nomes do menu
-(`lib/navigation/catalogo.ts`) e dos `TabsTrigger` das telas. Saída real de duas rodadas
-no Supabase local descartável, com 3 regras, 3 execuções e 4 inscrições no banco:
+**Fixed** (branch `triagem/lote-9-qa-consertos`, item 2 commit): the summary rereads the
+bank what exists after the round and says, next to it, how many the round created; and tell me to look
+"Webhooks › Automations and Activity tabs" and "Follow-ups › Flows and Queue tabs" —
+`tests/unit/resumo-do-seed-diz-o-que-existe.test.ts` reads these names from the menu
+(`lib/navigation/catalogo.ts`) and the `TabsTrigger` of the screens. Actual two-round output
+in Supabase disposable place, with 3 rules, 3 executions and 4 bank entries:
 `875-09-seed-resumo-duas-rodadas.txt`.
 
-## Regressão do lote 8 na árvore combinada
+## Batch 8 regression on combined tree
 
-- `l8-regressao-01-agenda-abre.png` — a Agenda abre, com os dois compromissos em
-  Próximos.
-- `l8-regressao-02-outro-horario-1045-confirmando.png` — Novo agendamento › quinta 17
-  › "Outro horário" › 10:45 › Usar: "Confirmar quinta-feira, 17 de setembro às 10:45".
-  O botão Confirmar em 843–875 px, dentro do painel (0–900), `scrollWidth` 1440 =
-  `clientWidth` 1440. Não confirmado, para não criar outro compromisso.
-- `l8-regressao-03-admin-meta-carrega.png` — `/admin/meta` responde `200` para a dona
-  e abre "Nunca configurado por aqui.".
+- `l8-regressao-01-agenda-abre.png` — the Agenda opens, with the two appointments in
+  Next.
+- `l8-regressao-02-outro-horario-1045-confirmando.png` — New schedule › Thursday 17
+› "Other time" › 10:45 › Use: "Confirm Thursday, September 17th at 10:45".
+The Confirm button at 843–875 px, inside the panel (0–900), `scrollWidth` 1440 =
+`clientWidth` 1440. Not confirmed, so as not to create another appointment.
+- `l8-regressao-03-admin-meta-carrega.png` — `/admin/meta` returns `200` for the owner
+and opens "Never configured here.".
 
-## O que estas imagens NÃO provam
+## What these images DO NOT prove
 
-- O aviso `midia_nao_lida` por exceção na derivação (ver acima).
-- Uma pane da IA por causa orgânica: o despacho morto foi preparado com um contato
-  inexistente. O caminho de morte e de aviso é o de produção; a causa, não.
-- O gatilho "horário pendente confirmado" pela tela: não há tela para um tipo exigir
-  aprovação (medido no lote 8), e o de marcação cobre o mesmo `emit_event`.
-- Remarcar e cancelar pela tela disparando as regras correspondentes.
-- A Central a 400 px e no tema escuro.
+- The `midia_nao_lida` warning for exception in the derivation (see above).
+- An AI breakdown due to organic causes: the dead dispatch was prepared with a contact
+non-existent. The path of death and warning is that of production; the cause, no.
+- The "pending time confirmed" trigger by screen: there is no screen for a type to require
+approval (measured in batch 8), and the marking covers the same `emit_event`.
+- Reschedule and cancel via the screen triggering the corresponding rules.
+- A Central at 400 px and in the dark theme.

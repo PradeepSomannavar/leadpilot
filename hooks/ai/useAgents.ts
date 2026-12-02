@@ -27,10 +27,6 @@ export function useAgentsList(opts?: { initialData?: AgentRow[] }) {
   });
 }
 
-/**
- * Recarrega a lista de agentes depois de uma mutação feita pela tela (duplicar,
- * renomear, pausar, arquivar).
- */
 export function useRecarregarListaDeAgentes() {
   const queryClient = useQueryClient();
   const router = useRouter();

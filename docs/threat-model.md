@@ -4,156 +4,156 @@ project: DeskcommCRM
 status: draft
 last_updated: 2026-07-29
 generated_by: auditoria documental (Claude Code) — leitura de rotas, guards, proxy.ts e lib/env.ts
-confidence: média-alta (superfície e guards são CONFIRMADO por leitura de código; explorabilidade é INFERIDO — nada foi testado contra instância viva)
+confidence: medium-high (surface and guards are CONFIRMED by code inspection; exploitability is INFERRED — nothing was tested against a live instance)
 audited_against: origin/main @ 789dfa6 (v1.0.0, 2026-07-27)
 ---
 
 # Threat model — DeskcommCRM self-host
 
-Complementa [`SECURITY.md`](../SECURITY.md), que é política de *reporte*. Este documento é
-o inventário da **superfície de ataque real**: o que fica exposto quando alguém sobe o
-DeskcommCRM numa VPS com IP público.
+Complements [`SECURITY.md`](../SECURITY.md), which is *reporting* policy. This document is
+the inventory of the **real attack surface**: what is exposed when someone climbs the
+DeskcommCRM on a VPS with public IP.
 
-**Modelo de implantação que muda tudo:** o produto é self-host open-source. O atacante
-tem o **código-fonte completo** — conhece cada rota, cada nome de env var, cada fallback.
-Segurança por obscuridade vale zero aqui. E o operador é tipicamente uma PME sem equipe
-de segurança: um default inseguro não vai ser corrigido por ele.
+**Deployment model that changes everything:** the product is open-source self-host. The attacker
+has the **complete source code** — knows every route, every env var name, every fallback.
+Security through obscurity is worth zero here. And the operator is typically an SME without a team
+security: an insecure default will not be corrected by it.
 
-**Nada aqui foi explorado.** Nenhum ataque foi executado, nenhuma instância foi tocada.
-São conclusões de leitura de código.
+**Nothing here has been explored.** No attacks were performed, no instances were touched.
+These are code reading conclusions.
 
 ---
 
-## 1. Superfície exposta sem sessão
+## 1. Exposed surface without session
 
-`lib/auth/public-paths.ts` define o que passa sem checagem de auth no `proxy.ts`
-(middleware do Next 16). CONFIRMADO:
+`lib/auth/public-paths.ts` defines what passes without auth check in `proxy.ts`
+(Next 16 middleware). CONFIRMED:
 
-| Path | Guard próprio dentro da rota | Rate limit |
+| Path | Own guard inside the route | Rate limit |
 |---|---|---|
 | `/`, `/login`, `/signup`, `/auth/confirm` | Supabase Auth | ❌ |
 | `/team/accept-invite/:token` | HMAC-SHA256 + `timingSafeEqual` (`lib/auth/invite-token.ts`) | ❌ |
-| `/api/v1/health` | nenhum (por design) | ❌ |
+| `/api/v1/health` | none (by design) | ❌ |
 | `/api/v1/webhooks/waha/:token` | HMAC-SHA512 + `timingSafeEqual` (`lib/waha/ingest.ts`) | ❌ |
-| `/api/v1/webhooks/waha` (global, sem token) | só rede interna: requisição com marca de proxy de borda recebe 404 (`chegouPelaBorda`, `lib/http/ip-do-cliente.ts` — régua de cabeçalho, válida nos proxies do kit: Caddy, Traefik, Nginx Proxy Manager, túnel da Cloudflare); depois, o mesmo HMAC. Com a porta do app publicada direto, a camada que vale é a assinatura do remetente (`/admin/sistema`) | ❌ |
-| `/api/v1/webhooks/in/:token` | path token + assinatura opcional | ✅ 60/min por token |
+| `/api/v1/webhooks/waha` (global, no token) | internal network only: request with edge proxy mark receives 404 (`chegouPelaBorda`, `lib/http/ip-do-cliente.ts` — header rule, valid on kit proxies: Caddy, Traefik, Nginx Proxy Manager, Cloudflare tunnel); then the same HMAC. With the app port published directly, the layer that counts is the sender's signature (`/admin/sistema`) | ❌ |
+| `/api/v1/webhooks/in/:token` | path token + optional signature | ✅ 60/min per token |
 | `/api/v1/webhooks/nuvemshop/*` | HMAC | ❌ |
-| `/api/v1/webhooks/cobranca/:provedor` | Stripe: `Stripe-Signature` (HMAC com horário). Asaas: token estático em `asaas-access-token` (sha256 + `timingSafeEqual`); o corpo é só ponteiro e a decisão vem da releitura. Token vazado: o dono gera outro em Admin › Cobrança › Conexão, "Testar e conectar" de novo | ✅ recusas 120/min por IP; Asaas, avisos válidos sem empresa identificada (cliente desconhecido ou leitura que falhou) 120/min por provedor, chave global (acima, 200 sem gravar) |
-| `/api/v1/cron/*` (9 rotas) | `Bearer INTERNAL_CRON_SECRET\|INTERNAL_SECRET`, **fail-closed** | ❌ |
-| `/api/mcp` | `Bearer tok_...` validado contra `api_tokens` (hash SHA256) | ❌ |
-| `/api/v1/mcp-oauth/iniciar/:state` e `/api/v1/mcp-oauth/callback/:servidor` (OAuth por contato, 9095) | o `state` de `mcp_oauth_pedidos`: 256 bits, uso único (consumido por UPDATE condicional ANTES da troca do `code`), 10 min, amarrado a organização, servidor, contato e conversa; o `code` só vira token com o `code_verifier` cifrado daquela linha (PKCE S256). O endereço de retorno é um por servidor e tem de ser o do pedido; o `iss` (RFC 9207), quando vem, tem de ser o emissor dele. Nada da URL escolhe tenant | ✅ 30/min por IP |
+| `/api/v1/webhooks/cobranca/:provedor` | Stripe: `Stripe-Signature` (HMAC with time). Asaas: static token at `asaas-access-token` (sha256 + `timingSafeEqual`); the body is just a pointer and the decision comes from re-reading. Leaked token: the owner generates another one in Admin › Billing › Connection, "Test and connect" again | ✅ 120 refusals/min per IP; Asaas, valid warnings with no company identified (unknown client or failed read) 120/min per provider, global key (above, 200 no write) |
+| `/api/v1/cron/*` (9 routes) | `Bearer INTERNAL_CRON_SECRET\|INTERNAL_SECRET`, **fail-closed** | ❌ |
+| `/api/mcp` | `Bearer tok_...` validated against `api_tokens` (hash SHA256) | ❌ |
+| `/api/v1/mcp-oauth/iniciar/:state` and `/api/v1/mcp-oauth/callback/:servidor` (OAuth by contact, 9095) | o `state` of `mcp_oauth_pedidos`: 256 bits, single use (consumed by conditional UPDATE BEFORE changing the `code`), 10 min, tied to organization, server, contact and conversation; `code` only becomes a token with the encrypted `code_verifier` of that line (PKCE S256). The return address is one per server and must be that of the request; `iss` (RFC 9207), when it comes, must be its sender. None of the URL chooses tenant | ✅ 30/min per IP |
 | `/403`, `/404`, `/500`, `/503`, `/admin/forbidden` | — | ❌ |
 
-**Leitura:** a autenticação de cada superfície está bem construída — HMAC com
-`timingSafeEqual` em 6 módulos distintos, crons fail-closed, bearer só via header
-(nunca query string), plaintext do token nunca persistido. O problema **não é o guard;
-é a ausência de limite de tentativas na frente dele.**
+**Read:** authentication of each surface is well built — HMAC with
+`timingSafeEqual` in 6 different modules, crons fail-closed, bearer only via header
+(never query string), token plaintext never persisted. The problem **isn't the guard;
+is the absence of an attempt limit in front of him.**
 
-### 1.1 O proxy da borda também é superfície (e o túnel, uma borda terceirizada)
+### 1.1 The edge proxy is also a surface (and the tunnel an outsourced edge)
 
-No stack padrão, o `Caddyfile` responde **403** a `/api/v1/webhooks/waha` — o webhook
-global, sem token na URL — antes de chegar ao app. O `docker-compose.traefik.yml`
-reproduz esse bloqueio; o `docker-compose.npm.yml` deixa o roteamento para o painel do
-NPM, e ali o bloqueio é responsabilidade do operador.
+In the standard stack, `Caddyfile` responds **403** to `/api/v1/webhooks/waha` — the webhook
+global, without token in the URL — before reaching the app. The `docker-compose.traefik.yml`
+reproduces this blockage; `docker-compose.npm.yml` leaves the routing to the control panel
+NPM, and there the blocking is the responsibility of the operator.
 
-O `docker-compose.cloudflared.yml` (instalação atrás de NAT, `REVERSE_PROXY=cloudflared`)
-**não tem como impor o 403 pelo compose**: o roteamento é administrado à distância, no
-painel da Cloudflare. Quem recusa é o próprio app: a rota global responde 404 ao que
-chega com marca de proxy de borda, e o túnel marca com `cf-connecting-ip` (ver a linha da
-rota na tabela acima). A assinatura do remetente é opcional e desligada de fábrica
-(`/admin/sistema`); uma regra de WAF no painel é camada extra, opcional.
+The `docker-compose.cloudflared.yml` (installation behind NAT, `REVERSE_PROXY=cloudflared`)
+**there is no way to impose 403 through compose**: routing is managed remotely, in
+Cloudflare panel. The one who refuses is the app itself: the global route responds 404 to what
+arrives with edge proxy mark, and the tunnel marks with `cf-connecting-ip` (see the
+route in the table above). The sender's signature is optional and turned off at the factory
+(`/admin/sistema`); a WAF rule in the dashboard is an extra, optional layer.
 
-Fora isso, o túnel **reduz** a superfície clássica: não publica porta de entrada nenhuma
-(nada de 80/443 escutando), então a varredura de porta e o `network_mode: host` que este
-documento assume como premissa não existem nesse modo. O token do túnel é credencial de
-saída; vazá-lo permite publicar rotas no túnel da conta, e por isso ele nunca aparece em
-log nem em query string.
+Other than that, the tunnel **reduces** the classic surface: it does not publish any entrance door
+(no 80/443 listening), then port scanning and the `network_mode: host` that this
+document assumes as premise do not exist in this mode. The tunnel token is a security credential
+output; leaking it allows you to publish routes in the account tunnel, which is why it never appears in
+log nor in query string.
 
 ---
 
-## 2. Riscos por ordem de exploração
+## 2. Risks in order of exploration
 
-### T1 — Brute force e enumeração sem custo 🔴 CONFIRMADO (ausência), INFERIDO (impacto)
+### T1 — Brute force and enumeration at no cost 🔴 CONFIRMED (absence), INFERRED (impact)
 
-> ## ⚠️ ENDEREÇADO DEPOIS DESTA AUDITORIA — releia antes de agir sobre T1
+> ## ⚠️ ADDRESSED AFTER THIS AUDIT — re-read before acting on T1
 >
-> Este documento foi auditado contra `789dfa6` (2026-07-27), e o front-matter diz isso. O
-> corpo, porém, fala no **presente** — e um leitor decide pelo corpo. Medido em 2026-08-14 na
+> This document has been audited against `789dfa6` (2026-07-27), and the front matter says so. O
+> body, however, speaks in the **present** — and a reader decides for the body. Measured on 2026-08-14 in
 > `main`:
 >
-> - **`lib/auth/rate-limit.ts` existe** e foi escrito para fechar exatamente este risco: o
->   cabeçalho cita a issue #64 e nomeia login, signup, recuperação de senha e aceite de convite.
-> - É usado nos **quatro** pontos que o texto abaixo diz estarem descobertos:
->   `app/actions/auth/signInWithPassword.ts`, `signUp.ts`, `requestPasswordReset.ts` e
->   `app/team/accept-invite/[token]/page.tsx`.
-> - Limites em vigor (`AUTH_LIMITS`): `login` 5 por identificador / 300 s, `signup` 20 por IP /
->   3600 s, `reset` 30 IP e 3 id / 3600 s, `invite_accept` 60 por IP / 3600 s.
-> - **A sub-afirmação "não existe lockout por conta" sobrevive à letra e morre no espírito.** A
->   sonda que o texto usa (`grep lockout|failed_attempts`) devolve **zero** — ainda hoje. Mas
->   `rate-limit.ts:158/165` conta falha de login **por conta**, na chave
->   `auth:login_fail:id:<hash>`. A sonda é cega para o mecanismo que existe, e é o exemplo mais
->   limpo deste documento de por que ausência de sonda não é ausência de defesa.
+> - **`lib/auth/rate-limit.ts` exists** and was written to close exactly this risk: the
+>  header mentions the issue #64 and names login, signup, password recovery and invitation acceptance.
+> - It is used in the **four** points that the text below says are discovered:
+>  `app/actions/auth/signInWithPassword.ts`, `signUp.ts`, `requestPasswordReset.ts` and
+>  `app/team/accept-invite/[token]/page.tsx`.
+> - Limits in effect (`AUTH_LIMITS`): `login` 5 per identifier / 300 s, `signup` 20 per IP /
+>  3600 s, `reset` 30 IP and 3 id / 3600 s, `invite_accept` 60 per IP / 3600 s.
+> - **The sub-statement "there is no lockout on account" survives the letter and dies in spirit.**
+>  probe that the text uses (`grep lockout|failed_attempts`) returns **zero** — even today. But
+>  `rate-limit.ts:158/165` account login failure **by account**, on key
+>  `auth:login_fail:id:<hash>`. The probe is blind to the mechanism that exists, and is the most
+>  clean this document of why the absence of a probe is not the absence of defense.
 >
-> **O veredito 🔴 NÃO foi rebaixado aqui, de propósito.** Rebaixar risco de segurança pede
-> reauditoria com teste contra instância viva, que é o que o próprio `confidence` do
-> front-matter diz nunca ter havido. O que esta nota faz é corrigir os **fatos** e marcar o T1
-> como devendo reauditoria — não decidir por ela.
+> **The verdict 🔴 was NOT downgraded here, on purpose.** Downgrading security risk asks
+> reauditing with testing against a live instance, which is what `confidence` itself does
+> front-matter says there never was. What this note does is correct the **facts** and mark T1
+> as a re-audit should be done — not to decide for it.
 
-`checkRateLimit` existe (`lib/ai/dispatcher/rate-limit.ts`) e é chamado em vários pontos de
-`app/` e `lib/`, o webhook `/api/v1/webhooks/in/:token` entre eles. Reconte, não cite: `grep -rln 'checkRateLimit(' app lib --include='*.ts' | grep -v '\.test\.'`.
+`checkRateLimit` exists (`lib/ai/dispatcher/rate-limit.ts`) and is called at multiple points
+`app/` and `lib/`, the `/api/v1/webhooks/in/:token` webhook between them. Retell, don't quote: `grep -rln 'checkRateLimit(' app lib --include='*.ts' | grep -v '\.test\.'`.
 
-Não há **nenhum** limite de tentativa em:
+There is **no** attempt limit on:
 
-- **`/login`** — e não existe lockout por conta: `grep` por `lockout` / `failed_attempts`
-  não retorna nada. Senha fraca de operador é atacável na velocidade da rede.
-- **`/signup`** — criação de organização em massa; num self-host multi-tenant isso é
-  exaustão de recurso (e de cota de IA, se as chaves forem da instância).
-- **`/team/accept-invite/:token`** — o HMAC é forte, mas sem limite o atacante pode
-  sondar indefinidamente e sem custo, e sem gerar sinal de alerta.
-- **Os 9 crons** — o secret é forte e a comparação é em tempo
-  constante, mas nada limita o volume de tentativas.
-- **`/api/mcp`** — enumeração de bearer token.
+- **`/login`** — and there is no lockout per account: `grep` by `lockout` / `failed_attempts`
+  returns nothing. Weak operator password is attackable at network speed.
+- **`/signup`** — mass organization creation; on a multi-tenant self-host this is
+  resource exhaustion (and AI quota, if the keys are from the instance).
+- **`/team/accept-invite/:token`** — HMAC is strong, but without limit the attacker can
+  probe indefinitely and at no cost, and without generating an alert signal.
+- **The 9 crons** — the secret is strong and the comparison is in time
+  constant, but nothing limits the volume of attempts.
+- **`/api/mcp`** — bearer token enumeration.
 
-**Mitigação recomendada:** aplicar `checkRateLimit` por prefixo no `proxy.ts` (uma passada
-cobre todo o surface público de uma vez) + limite por identificador nas rotas de auth
-(por e-mail no login, não só por IP — IP rotativo é trivial). Custo baixo, a infra já existe.
+**Recommended mitigation:** apply `checkRateLimit` by prefix to `proxy.ts` (one pass
+covers the entire public surface at once) + limit per identifier on auth routes
+(by email at login, not just by IP — rotating IP is trivial). Low cost, the infrastructure already exists.
 
-### T2 — Fallback in-memory do rate limit anula o limite que existe 🟠 CONFIRMADO
+### T2 — Rate limit in-memory fallback overrides the existing limit 🟠 CONFIRMED
 
-`lib/ai/dispatcher/rate-limit.ts:23` — sem `UPSTASH_REDIS_REST_URL`/`_TOKEN` o contador cai
-para um `Map` em memória do processo. Consequências:
+`lib/ai/dispatcher/rate-limit.ts:23` — without `UPSTASH_REDIS_REST_URL`/`_TOKEN` the counter drops
+to a `Map` in process memory. Consequences:
 
-- É o estado **normal de um primeiro deploy** (Upstash é serviço externo; `lib/env.ts:69`
-  trata as duas vars como opcionais em dev e obrigatórias só em produção).
-- Multi-instância ou multi-worker ⇒ limite por processo, não por tenant.
-- O único sinal é um `logger.warn` uma vez por processo. Um operador de PME não vai ver.
+- It is the **normal state of a first deployment** (Upstash is an external service; `lib/env.ts:69`
+  treats both vars as optional in dev and mandatory only in production).
+- Multi-instance or multi-worker ⇒ limit per process, not per tenant.
+- The only signal is a `logger.warn` once per process. An SME operator will not see it.
 
-O stack de produção do kit inclui `serverless-redis-http` + Redis local (visto em
-`docker-compose.prod.yml`), o que resolve — **A CONFIRMAR** se o `install.sh` garante que
-essas duas vars ficam populadas em toda instalação.
+The kit's production stack includes `serverless-redis-http` + Redis local (seen in
+`docker-compose.prod.yml`), which resolves — **TO BE CONFIRMED** if `install.sh` guarantees that
+These two vars are populated throughout the installation.
 
-### T3 — 89 handlers com service role, sem gate de escrita 🟠 CONFIRMADO (contagem)
+### T3 — 89 handlers with service role, without write gate 🟠 CONFIRMED (count)
 
-`createAdminClient` (service role, **bypassa RLS**) é importado em **89 dos 169** route
-handlers de `app/api/**` (dos quais 166 estão sob `/api/v1/`). A regra da doutrina —
+`createAdminClient` (service role, **bypasses RLS**) is imported on **89 of 169** route
+`app/api/**` handlers (of which 166 are under `/api/v1/`). The rule of doctrine —
 "filtre `organization_id` manualmente, resolvido de fonte
-confiável, nunca do body" — é aplicada por revisão humana. Não há lint rule nem teste que
-falhe quando um handler *novo* esquece o filtro.
+reliable, never from the body" — is applied by human review. There is no lint rule or test that
+fail when a *new* handler forgets the filter.
 
-Este é o **pior modo de falha do produto**: vazamento cross-tenant. Duas mitigações reais
-existem: as amostras que li (`admin/tenants`, `webhooks/in/:token`, `team/:user_id`) seguem o
-padrão corretamente, e os **56 arquivos de invariante em `tests/invariants/` rodam no CI**
+This is the **worst product failure mode**: cross-tenant leakage. Two real mitigations
+exist: the samples I read (`admin/tenants`, `webhooks/in/:token`, `team/:user_id`) follow the
+default correctly, and the **56 invariant files in `tests/invariants/` run on CI**
 (job `invariants` → `pnpm test:db`), cobrindo isolamento cross-tenant de verdade. O
-guard-rail existe **e está ligado** — rebaixei de 🔴 para 🟠 por isso.
+guardrail exists **and is on** — I downgraded it from 🔴 to 🟠 for that reason.
 
-**Lacuna residual:** os invariantes provam que os caminhos cobertos isolam; não impedem que
-um handler novo nasça sem filtro e sem invariante correspondente.
+**Residual gap:** invariants prove that covered paths isolate; do not prevent
+a new handler is born without a filter and without a corresponding invariant.
 
-**Mitigação recomendada:** regra de ESLint custom (ou teste que varre o diff) que falhe
-quando um arquivo importa `lib/supabase/admin` sem referenciar `organization_id`. Barato,
-determinístico, e transforma disciplina em gate.
+**Recommended mitigation:** ESLint custom rule (or test that scans diff) that fails
+when a file imports `lib/supabase/admin` without referencing `organization_id`. Cheap,
+deterministic, and transforms discipline into gate.
 
-### T4 — Secret de convite com fallback conhecido 🟠 CONFIRMADO no código, mitigado na prática
+### T4 — Invitation secret with known fallback 🟠 CONFIRMED in code, mitigated in practice
 
 `lib/auth/invite-token.ts:16`:
 
@@ -161,163 +161,163 @@ determinístico, e transforma disciplina em gate.
 INVITE_TOKEN_SECRET → INTERNAL_SECRET → "dev-fallback"
 ```
 
-Se a cadeia chegar em `"dev-fallback"`, qualquer pessoa com o repo público forja um token
-de convite válido — payload inclui `organization_id` e `role`, ou seja: **admin em qualquer
+If the chain reaches `"dev-fallback"`, anyone with the public repo forges a token
+valid invitation — payload includes `organization_id` and `role`, i.e.: **admin on any
 org**.
 
-**Mitigação existente:** `INTERNAL_SECRET` é `required()` em `lib/env.ts:47`, que em
-`NODE_ENV=production` **derruba o boot** se estiver vazio. Então numa instância de produção
-que subiu, o fallback é inalcançável (INFERIDO — depende de o self-host rodar com
-`NODE_ENV=production`, o que é o esperado com `next start`).
+**Existing mitigation:** `INTERNAL_SECRET` is `required()` in `lib/env.ts:47`, which in
+`NODE_ENV=production` **drops boot** if empty. So in a production instance
+that went up, the fallback is unreachable (INFERRED — depends on the self-host running with
+`NODE_ENV=production`, which is as expected with `next start`).
 
-**Residual:** (a) em dev a validação afrouxa e a var vira `""` — e string vazia é falsy,
-então cai no `"dev-fallback"`; (b) `invite-token.ts` lê `process.env` **cru**, contornando
-o Zod, então não herda garantia nenhuma; (c) `INVITE_TOKEN_SECRET` não existe em
-`lib/env.ts` nem em `.env.example`, só em docs de épico.
-Já está rastreado pelo projeto como risco **M4** em `docs/testing/user-journey-map.md` —
-crédito onde é devido.
+**Residual:** (a) in dev the validation is loosened and the var becomes `""` — and the empty string is falsy,
+then it falls to `"dev-fallback"`; (b) `invite-token.ts` reads `process.env` **raw**, bypassing
+the Zod, then, does not inherit any guarantee; (c) `INVITE_TOKEN_SECRET` does not exist in
+`lib/env.ts` nor in `.env.example`, only in epic docs.
+It is already tracked by the project as risk **M4** at `docs/testing/user-journey-map.md` —
+credit where it is due.
 
-**Mitigação recomendada:** eliminar o literal. Falhar alto (`throw`) quando nenhum secret
-existe, em vez de degradar para um valor público.
+**Recommended mitigation:** eliminate the literal. Fail high (`throw`) when no secret
+exists, rather than degrading to a public value.
 
-### T5 — Secrets ausentes do `.env.example` 🟠 CONFIRMADO
+### T5 — Secrets missing from `.env.example` 🟠 CONFIRMED
 
-`IMPERSONATE_COOKIE_SECRET`, `INTERNAL_CRON_SECRET`, `LGPD_SIGNING_KEY` estão em
-`lib/env.ts` e **não** no template. O operador não sabe que precisa gerá-los.
+`IMPERSONATE_COOKIE_SECRET`, `INTERNAL_CRON_SECRET`, `LGPD_SIGNING_KEY` are in
+`lib/env.ts` and **not** in the template. The operator does not know that he needs to generate them.
 
-Como são `required()` (obrigatórios só em produção), o efeito mais provável é falha de boot
-com mensagem clara — que é o comportamento seguro. O risco real é indireto: instalação
-frustrada, operador colando valor fraco ("123456") só para o app subir, ou reaproveitando
-o mesmo valor em todos.
+As they are `required()` (mandatory only in production), the most likely effect is boot failure
+with clear message — which is safe behavior. The real risk is indirect: installation
+frustrated, operator pasting a weak value ("123456") only for the app to go up, or reusing
+the same value for all.
 
-### T6 — SSRF em webhook de saída 🟢 MITIGADO — CONFIRMADO
+### T6 — SSRF in outgoing webhook 🟢 MITIGATED — CONFIRMED
 
 `lib/automation/outbound-url.ts` + `outbound-url.test.ts` + `lib/automation/actions/call-webhook.ts`
-implementam guard de URL de saída, e existe E2E dedicado
-(`tests/e2e/vps-webhook-outbound-ssrf.spec.ts`). É a defesa mais bem feita do repo.
+implement exit URL guard, and there is dedicated E2E
+(`tests/e2e/vps-webhook-outbound-ssrf.spec.ts`). It's the best defense in the repo.
 
-**Ressalva:** esse E2E **não roda no CI** — e é a única prova automatizada do guard.
-`outbound-url.test.ts` é unitário e roda, o que cobre a lógica de decisão; o que não roda é a
-prova de que o egress real está barrado ponta a ponta. Uma regressão na integração passa.
+**Caveat:** this E2E **does not run on CI** — and is the only automated guard test.
+`outbound-url.test.ts` is unitary and runs, which covers the decision logic; what doesn't run is the
+proof that the real egress is barred end to end. A regression in integration passes.
 
-**Segundo egress do servidor (branch das extensões declarativas):** `lib/extensions/download.ts`
-baixa o pacote de uma origem de catálogo que o dono da instalação admitiu. Guarda própria, não a
-de webhook: só HTTPS, sem redirect, sem cookie nem credencial, DNS resolvido uma vez e o endereço
-amarrado à conexão (sem janela de rebinding), endereços especiais IPv4/IPv6 recusados, teto de
-bytes contado no corpo lido e prazo total de 15 s. A exceção HTTP em loopback
-(`EXTENSIONS_LOCAL_CATALOG_ORIGIN`) só vale com o app também em loopback. Para ver o que roda:
+**Second server egress (declarative extensions branch):** `lib/extensions/download.ts`
+downloads the package from a catalog source that the installation owner has admitted. Own custody, not the
+webhook: only HTTPS, no redirect, no cookie or credentials, DNS resolved once and the address
+tied to connection (no rebinding window), special addresses IPv4/IPv6 refused, ceiling
+bytes counted in the read body and total time of 15 s. The HTTP exception in loopback
+(`EXTENSIONS_LOCAL_CATALOG_ORIGIN`) is only valid with the app also in loopback. To see what runs:
 `pnpm exec vitest run lib/extensions/download.test.ts lib/extensions/download-rebinding.test.ts`.
-**Ressalva do mesmo tipo:** o caminho HTTPS real (SNI, certificado, lookup amarrado) não é
-exercitado por nenhum gate — os testes usam HTTP local e um dublê do lookup.
+**Same caveat:** the actual HTTPS path (SNI, certificate, tied lookup) is not
+exercised by no gate — tests use local HTTP and a lookup double.
 
-### T7 — Sem varredura de secret no histórico git 🟡 CONFIRMADO
+### T7 — No secret scan in git history 🟡 CONFIRMED
 
-Sem gitleaks/trufflehog no CI, sem pre-commit hook (`.husky` e `.pre-commit-config.yaml`
-ausentes). `.gitignore` cobre `.env*` corretamente, e essa é a única camada.
+No gitleaks/trufflehog in CI, no pre-commit hook (`.husky` and `.pre-commit-config.yaml`
+absent). `.gitignore` covers `.env*` correctly, and that's the only layer.
 
-Agravante específico deste repo: a doutrina de QA visual **incentiva commitar evidência
-visual**, e há **116 PNGs rastreados** (85 em `evidence/` contando subpastas, 18 em
-`docs/evidence/`, 13 em `loop/checkpoints/evidence/`). Screenshot de tela autenticada pode conter telefone, nome de
-cliente ou token em URL — e várias evidências são explicitamente descritas nos HANDOFFs como
-tiradas em **conta e conversa reais de WhatsApp**. Num repo público, é irreversível.
+Specific aggravating factor of this repo: visual QA doctrine **encourages committing evidence
+visual**, and there are **116 PNGs tracked** (85 in `evidence/` counting subfolders, 18 in
+`docs/evidence/`, 13 in `loop/checkpoints/evidence/`). Screenshot of authenticated screen may contain telephone number, name of
+client or token in URL — and several pieces of evidence are explicitly described in HANDOFFs as
+taken from **real account and conversation by WhatsApp**. In a public repo, it is irreversible.
 
-Não é argumento contra a doutrina de evidência visual, que é boa. É argumento para um passo
-de revisão de PII antes do commit — e `gitleaks` não pega isso, porque não lê imagem.
+It is not an argument against the doctrine of visual evidence, which is good. It's an argument for a step
+of PII review before commit — and `gitleaks` doesn't catch this, because it doesn't read the image.
 
-### T8 — Onde a auditoria é cega ⚪ NÃO IDENTIFICADO
+### T8 — Where the audit is blind ⚪ UNIDENTIFIED
 
-Não avaliado por falta de execução/instância:
+Not evaluated due to lack of execution/instance:
 
-- Se as políticas RLS **realmente** isolam (os invariantes existem para provar; não foram rodados).
-- Postura do container WAHA — `docker-compose.prod.yml` comenta "Core por default, dashboard
-  off", mas exposição de porta e rede não foram verificadas contra instância viva.
-- Config do Caddy (`Caddyfile`) — TLS, headers de segurança, HSTS.
+- If RLS policies **really** isolate (the invariants exist to prove it; they haven't been run).
+- WAHA container posture — `docker-compose.prod.yml` comments "Core by default, dashboard
+off", but port and network exposure were not checked against live instance.
+- Caddy Config (`Caddyfile`) — TLS, security headers, HSTS.
 - Se `next.config.ts` define CSP / security headers.
-- Storage: se o bucket `whatsapp-media` está privado de fato e se a expiração das signed
-  URLs é adequada.
-- Storage, e este é MEDIDO e DECLARADO em vez de "não avaliado": `brand-logos` (migration
-  0158) é o **único bucket público** do repositório — todos os outros nascem
-  `public = false` (inclusive `catalog-photos`, das fotos do catálogo, migration 0390), e
-  quem conta é `tests/invariants/marca-logo.test.ts`, que reprova um segundo bucket público. A exceção existe porque o logo é renderizado num `<img>` da tela de
-  **login**, servida a quem não tem sessão, e URL assinada **vence**: a marca da instalação
-  sumiria da fachada sozinha no dia do vencimento. O que a contém, e o que
-  `tests/invariants/marca-logo.test.ts` reprova quando deixa de valer: bucket **exclusivo**
-  de logo (nada de conversa, export ou base de conhecimento mora nele, então "público" não
-  vaza histórico de cliente), **zero policy** em `storage.objects` citando o bucket
-  (`public = true` abre a LEITURA pelo endpoint `/object/public/...`; INSERT e DELETE
-  continuam só no `service_role`), caminho **não-enumerável** (`<prefixo>/<uuid v4>.<ext>`)
-  e teto de 512 KB. O que entra é decidido pelos **bytes** (`lib/branding/logo-arquivo.ts`),
-  nunca pelo `Content-Type` — `allowed_mime_types` do bucket e `file.type` na rota leem a
-  mesma string que quem sobe escolhe. **SVG é banido**: este repo não define CSP (ver o item
-  acima sobre `next.config.ts`), e SVG navegado direto do endereço da imagem executa script.
-  O que NÃO está coberto: um logo subido é **público para sempre até ser trocado** — quem
-  subir por engano uma arte confidencial precisa removê-la pela tela, e a URL antiga deixa
-  de existir junto com o arquivo (a rota apaga o anterior na troca).
-- Escopo do service role key no Supabase e rotação de chaves.
-- Efetividade do `beforeSend` do Sentry contra PII real.
+- Storage: whether the bucket `whatsapp-media` is actually private and whether the signatures expire
+URLs is suitable.
+- Storage, and this is MEASURED and DECLARED rather than "not measured": `brand-logos` (migration
+  0158) is the **only public bucket** in the repository — all others are born
+`public = false` (including `catalog-photos`, from the catalog photos, migration 0390), and
+the one who counts is `tests/invariants/marca-logo.test.ts`, who disapproves a second public bucket. The exception exists because the logo is rendered on `<img>` of the screen.
+**login**, served to those who do not have a session, and signed URL **wins**: the brand of the installation
+it would disappear from the facade alone on the due date. What contains it, and what
+  `tests/invariants/marca-logo.test.ts` fails when it no longer holds: an **exclusive** bucket
+logo (no conversation, export or knowledge base lives in it, so "public" doesn't
+leaks customer history), **zero policy** in `storage.objects` citing the bucket
+(`public = true` opens READING via endpoint `/object/public/...`; INSERT and DELETE
+continue only at `service_role`), **non-enumerable** path (`<prefixo>/<uuid v4>.<ext>`)
+and a ceiling of 512 KB. What goes in is decided by the **bytes** (`lib/branding/logo-arquivo.ts`),
+never by `Content-Type` — `allowed_mime_types` of the bucket and `file.type` on the route read the
+same string that whoever goes up chooses. **SVG is banned**: this repo does not define CSP (see item
+above about `next.config.ts`), and SVG navigated directly from the image address executes script.
+What is NOT covered: An uploaded logo is **public forever until changed** — who
+mistakenly uploading confidential art needs to be removed from the screen, and the old URL leaves
+to exist together with the file (the route deletes the previous one in the exchange).
+- Scope of the service role key at Supabase and key rotation.
+- Effectiveness of Sentry's `beforeSend` against real PII.
 
 ---
 
-## 3. Sumário de prioridade
+## 3. Priority summary
 
 | # | Risco | Sev | Custo do fix |
 |---|---|---|---|
-| T1 | Sem rate limit em login/signup/convite/crons/MCP | 🔴 | baixo — infra já existe |
-| T2 | Rate limit degrada silenciosamente para memória | 🟠 | baixo |
-| T3 | Service role sem gate de escrita para handler novo | 🟠 | médio (lint rule) — invariantes já cobrem em CI |
-| T4 | `"dev-fallback"` como secret de convite | 🟠 | trivial |
-| T5 | 3 secrets fora do `.env.example` | 🟠 | trivial |
-| T7 | Sem scan de secret no CI + 116 PNGs de evidência sem revisão de PII | 🟡 | baixo |
-| T6 | Guard de SSRF existe; o E2E que o prova não roda no CI | 🟢 | baixo |
+| T1 | No rate limit on login/signup/convite/crons/MCP | 🔴 | bass — infra already exists |
+| T2 | Rate limit silently degrades for memory | 🟠 | bass |
+| T3 | Service role without writing gate for new handler | 🟠 | medium (lint rule) — invariants already cover in CI |
+| T4 | `"dev-fallback"` as invitation secret | 🟠 | trivial |
+| T5 | 3 secrets outside `.env.example` | 🟠 | trivial |
+| T7 | No secret scan in CI + 116 PNGs of evidence without PII review | 🟡 | bass |
+| T6 | SSRF Guard exists; the E2E that proves it does not run on the CI | 🟢 | bass |
 
-## 4.5 Banco externo — receitas prontas (Spec 25, R1)
+## 4.5 External bank — ready-made recipes (Spec 25, R1)
 
-Superfície nova, toda atrás de sessão + `requireRole("admin")` + `requireSupportWrite()`:
+New surface, all behind session + `requireRole("admin")` + `requireSupportWrite()`:
 
-| Path | Guard | Rate limit | O que expõe |
+| Path | Save | Rate limit | What exposes |
 |------|-------|------------|-------------|
-| `PUT /api/v1/external-db/connections/:id/recipes` | admin + requireSupportWrite | `external-db:write` (30/60s) | gravar instâncias de receita (audit: só contagens) |
-| `POST /api/v1/external-db/connections/:id/recipes/preview` | admin + requireSupportWrite | `external-db:write` (30/60s) | executar uma instância, devolve linhas (audit: só contagens) |
-| `crm_consultar_receita` (tool MCP) | agente, `modulo: "banco_externo"` | teto de token do turno | listar/executar instâncias; organização **sempre do `ctx`** |
+| `PUT /api/v1/external-db/connections/:id/recipes` | admin + requireSupportWrite | `external-db:write` (30/60s) | record revenue instances (audit: counts only) |
+| `POST /api/v1/external-db/connections/:id/recipes/preview` | admin + requireSupportWrite | `external-db:write` (30/60s) | run an instance, returns rows (audit: counts only) |
+| `crm_consultar_receita` (tool MCP) | agent, `modulo: "banco_externo"` | shift token ceiling | list/run instances; organization **always from `ctx`** |
 
-Controles: a coluna `receitas` fica FORA da view `external_db_connections_safe` (só `receitas_count` exposta); o prefixo das tabelas entra no SQL quotado com crase (nunca cru); todo valor vai por placeholder `?`; o validador `validarConsultaDeReceita` é a segunda trava (SELECT-only, sem `;`/`--`/`INTO`/`SLEEP(`/etc.); o rastro da execução resume `linhas` (nunca o conteúdo — regra de escopo da D8).
+Controles: the column `receitas` is OUTSIDE the view `external_db_connections_safe` (only `receitas_count` is exposed); the table prefix is included in the SQL quoted with a backtick (never raw); all value goes through placeholder `?`; validator `validarConsultaDeReceita` is the second lock (SELECT-only, without `;`/`--`/`INTO`/`SLEEP(`/etc.); the execution trace summarizes `linhas` (never the content — D8 scope rule).
 
-A receita `wordpress-conteudo` (R2) pode ler, além de `posts`/`postmeta`, as **tabelas de categoria** do WordPress (`terms`, `term_taxonomy`, `term_relationships`) — e só quando o administrador mapeou alguma categoria. Elas passam pela MESMA lista de fontes liberadas (`tabelaLiberada`/`colunasLiberadas`, em `lib/external-db/fontes.ts`), então o administrador precisa liberá-las como qualquer outra tabela: quem não libera, recebe `fonte_nao_liberada` e a consulta não roda. O conteúdo dos termos é dado de terceiro (o autor do site), e ele chega ao agente como NOME de categoria — o mesmo regime do resto da receita: o rastro guarda contagens, nunca o conteúdo.
+The recipe `wordpress-conteudo` (R2) can read, in addition to `posts`/`postmeta`, the **category tables** of WordPress (`terms`, `term_taxonomy`, `term_relationships`) — and only when the administrator has mapped a category. They go through the SAME list of released sources (`tabelaLiberada`/`colunasLiberadas`, in `lib/external-db/fontes.ts`), so the administrator needs to release them like any other table: whoever doesn't release them, receives `fonte_nao_liberada` and the query doesn't run. The content of the terms is provided by a third party (the website author), and it reaches the agent as a category NAME — the same regime as the rest of the recipe: the trail stores counts, never the content.
 
-**Conclusão honesta:** os *mecanismos* de segurança deste projeto são acima da média para
-um CRM open-source — HMAC em tempo constante em toda borda, fail-closed nos crons, hash de
-bearer, RLS com helper central, guard de SSRF testado, LGPD implementada de verdade,
-`beforeSend` higienizando PII, e **56 arquivos de invariante de isolamento rodando em CI**.
+**Honest conclusion:** this project's *security mechanisms* are above average for
+an open-source CRM — HMAC in constant time across the entire edge, fail-closed in crons, hash
+bearer, RLS with central helper, SSRF guard tested, LGPD actually implemented,
+`beforeSend` sanitizing PII, and **56 isolation invariant files running on CI**.
 
-O que falta é estreito e específico: **limite de tentativa na frente dos guards**. Não há
-falha de desenho aqui; há uma camada ausente, e ela é a mais barata de todas as que já foram
-construídas.
+What's missing is narrow and specific: **attempt limit in front of guards**. There is no
+design flaw here; there is a missing layer, and it is the cheapest of all that have been
+built.
 
 ---
 
-## 4.6 Servidores MCP por agente e OAuth por contato (migration 9095)
+## 4.6 Servers MCP per agent and OAuth per contact (migration 9095)
 
-Superfície nova. Guia: [`integracao/mcp-oauth-por-contato.md`](integracao/mcp-oauth-por-contato.md).
+New surface. Guide: [`integracao/mcp-oauth-por-contato.md`](integracao/mcp-oauth-por-contato.md).
 
-| Superfície | Controle | Teste |
+| Surface | Control | Test |
 |---|---|---|
-| Rotas públicas `iniciar/:state` e `callback` | `state` de uso único, expira em 10 min, amarrado ao contato e à conversa; consumo antes da troca; `error=` do AS só depois de consumir; página de desfecho sem dado sensível, sem script, `no-store` e `no-referrer`; rate limit por IP | `lib/mcp/servidor-externo/do-agente/oauth-por-contato.test.ts` |
-| Tokens de terceiro (`contato_mcp_credenciais`), chave e `client_secret` (`ai_agent_mcp_servers`), `code_verifier` (`mcp_oauth_pedidos`) | AES-256-GCM com `AI_CRED_AES_KEY`; tabelas server-side only (RLS sem policy, nenhum GRANT para `anon`/`authenticated`); filtro manual por `organization_id` + `servidor_id` + `contact_id` do turno; token nunca em log, auditoria, `event_log` ou resposta de ferramenta | `tests/invariants/servidores-mcp-por-agente-server-side.test.ts` + marcador de token no teste unitário |
-| Saída para o terceiro (MCP, descoberta, DCR, token, revogação) | o mesmo `fetchDeSaida`: prova textual, DNS sem faixa privada, `redirect: "manual"` dentro da allowlist dos hosts descobertos; S256 obrigatório no cadastro | idem |
-| Link enviado pelo canal | é o link curto da instalação (não expõe parâmetro do OAuth). **Risco residual aceito:** quem tiver o link nos 10 minutos e o login do terceiro vincula a PRÓPRIA conta àquele contato — o mesmo modelo de qualquer "entrar com" enviado por mensagem. O link é de uso único e só serve ao contato e à conversa que o gerou | — |
-| Escrita delegada | desligada por padrão; só `oauth_por_contato`, só ferramenta marcada Escrita pelo admin, só com o token do contato do turno; passa por `wrapMcpTool` (auditoria, papel, escopo) | idem |
+| Public routes `iniciar/:state` and `callback` | `state` single use, expires in 10 min, tied to contact and conversation; consumption before exchange; `error=` from AS only after consuming; end page without sensitive data, without script, `no-store` and `no-referrer`; rate limit per IP | `lib/mcp/servidor-externo/do-agente/oauth-por-contato.test.ts` |
+| Third-party tokens (`contato_mcp_credenciais`), key and `client_secret` (`ai_agent_mcp_servers`), `code_verifier` (`mcp_oauth_pedidos`) | AES-256-GCM with `AI_CRED_AES_KEY`; server-side only tables (RLS without policy, no GRANT for `anon`/`authenticated`); manual filter by `organization_id` + `servidor_id` + `contact_id` of the shift; token never in log, audit, `event_log` or tool response | `tests/invariants/servidores-mcp-por-agente-server-side.test.ts` + token marker in unit test |
+| Output to third party (MCP, discovery, DCR, token, revocation) | the same `fetchDeSaida`: textual proof, DNS without private range, `redirect: "manual"` within the allowlist of discovered hosts; S256 mandatory on registration | ditto |
+| Link sent by channel | is the installation short link (does not expose OAuth parameter). **Residual risk accepted:** whoever has the link in the 10 minutes and the third party's login links their OWN account to that contact — the same model as any "sign in" sent by message. The link is for single use and only serves the contact and conversation that generated it | — |
+| Delegated writing | off by default; only `oauth_por_contato`, only marked tool Written by admin, only with the shift contact token; goes through `wrapMcpTool` (audit, role, scope) | ditto |
 
-**Não feito nesta fatia (declarado):** o callback não reabre o turno; o `state` é guardado em
-claro como chave primária (o `code_verifier` é que prova a posse, e está cifrado).
+**Not done in this slice (declared):** the callback does not reopen the turn; `state` is stored in
+clear as the primary key (the `code_verifier` proves ownership, and is encrypted).
 
-## 4. Perguntas para o responsável
+## 4. Questions for the person in charge
 
-1. O `install.sh` garante `UPSTASH_REDIS_REST_URL`/`_TOKEN` populados em toda instalação?
+1. Does `install.sh` guarantee `UPSTASH_REDIS_REST_URL`/`_TOKEN` populated throughout the installation?
    (decide a severidade de T2)
-2. Alguma instância de produção já rodou sem `INTERNAL_SECRET` definido? (decide se T4 já
-   foi exposto em campo)
-3. Os 116 PNGs de evidência foram revisados quanto a PII antes do commit? Vários são
-   descritos como tirados em conta e conversa reais de WhatsApp.
-4. Existe branch protection exigindo os dois checks do CI verdes no merge? (não é visível
-   no checkout)
-5. Há intenção de pedir pentest externo antes de divulgar a v1.0.0 mais amplamente?
+2. Has any production instance ever run without `INTERNAL_SECRET` defined? (decide whether T4 already
+was exposed in the field)
+3. Were the 116 PNGs pieces of evidence reviewed for PII before commit? Several are
+described as taken from WhatsApp's actual account and conversation.
+4. Is there branch protection requiring the two green CI checks in the merge? (not visible
+at checkout)
+5. Is there any intention to request external pen testing before releasing v1.0.0 more widely?

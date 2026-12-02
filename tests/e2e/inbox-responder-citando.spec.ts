@@ -24,210 +24,197 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-const credenciais = credenciaisSupabaseDeTeste();
-const db = createClient(credenciais.url, credenciais.serviceRole, {
+const credentials = credenciaisSupabaseDeTeste();
+const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
 
-const SUFIXO = randomUUID().slice(0, 8);
-/** As duas conversas semeadas: a primeira é onde se cita, a segunda é a troca. */
-const conversas: string[] = [];
-const contatos: string[] = [];
-let canal = "";
+const SUFFIX = randomUUID().slice(0, 8);
+const conversations: string[] = [];
+const contacts: string[] = [];
+let channel = "";
 let orgId = "";
 
-async function insere(tabela: string, valores: Record<string, unknown>): Promise<string> {
-  const { data, error } = await db.from(tabela).insert(valores).select("id").single();
-  if (error) throw new Error(`${tabela}: ${error.message}`);
-  return (data as { id: string }).id;
+async function insert(table: string, values: Record<string, unknown>): Promise<string> {
+  const { data: date, error } = await db.from(table).insert(values).select("id").single();
+  if (error) throw new Error(`${table}: ${error.message}`);
+  return (date as { id: string }).id;
 }
 
-/** Uma conversa com uma mensagem de entrada — o que a citação precisa existir. */
-async function conversaComMensagem(nome: string, texto: string): Promise<string> {
-  const contato = await insere("contacts", {
+async function conversationWithMessage(name: string, text: string): Promise<string> {
+  const contact = await insert("contacts", {
     organization_id: orgId,
-    name: nome,
+    name: name,
     phone_number: `+5511${randomInt(100000000, 1000000000)}`,
   });
-  const conversa = await insere("conversations", {
+  const conversation = await insert("conversations", {
     organization_id: orgId,
-    contact_id: contato,
-    channel_session_id: canal,
+    contact_id: contact,
+    channel_session_id: channel,
     status: "open",
     last_message_at: new Date().toISOString(),
   });
-  await insere("messages", {
+  await insert("messages", {
     organization_id: orgId,
-    contact_id: contato,
-    conversation_id: conversa,
-    channel_session_id: canal,
+    contact_id: contact,
+    conversation_id: conversation,
+    channel_session_id: channel,
     direction: "inbound",
     type: "text",
     status: "received",
-    body: texto,
+    body: text,
     sent_at: new Date().toISOString(),
-    external_id: `citacao-${SUFIXO}-${randomUUID()}`,
+    external_id: `citacao-${SUFFIX}-${randomUUID()}`,
   });
-  contatos.push(contato);
-  conversas.push(conversa);
-  return conversa;
+  contacts.push(contact);
+  conversations.push(conversation);
+  return conversation;
 }
 
-async function abrirConversa(page: Page, conversaId: string): Promise<void> {
-  await page.goto(`/app/inbox/${conversaId}`);
-  await page.waitForURL(new RegExp(`/app/inbox\\?id=${conversaId}`), { timeout: 60_000 });
+async function openConversation(page: Page, conversationId: string): Promise<void> {
+  await page.goto(`/app/inbox/${conversationId}`);
+  await page.waitForURL(new RegExp(`/app/inbox\\?id=${conversationId}`), { timeout: 60_000 });
   await expect(
-    bolhas(page).first(),
+    bubbles(page).first(),
     "a conversa semeada abriu sem nenhuma bolha de mensagem — a semeadura falhou",
   ).toBeVisible({ timeout: 30_000 });
 }
 
-/** A bolha por IDENTIDADE (`data-testid`), nunca por classe de aparência. */
-const bolhas = (page: Page) => page.getByTestId("message-bubble");
+const bubbles = (page: Page) => page.getByTestId("message-bubble");
 
 test.beforeAll(async () => {
-  // A organização é a do próprio usuário de teste: conversa semeada noutra org
-  // não apareceria para ele, e o caso falharia por RLS parecendo defeito de tela.
-  const { data, error } = await db
+  const { data: date, error } = await db
     .from("user_organizations")
     .select("organization_id")
     .eq("user_id", creds.users.agent!.id)
     .limit(1)
     .maybeSingle();
-  if (error || !data) throw new Error(`organização do agente: ${error?.message ?? "não achei"}`);
-  orgId = (data as { organization_id: string }).organization_id;
+  if (error || !date) throw new Error(`organização do agente: ${error?.message ?? "não achei"}`);
+  orgId = (date as { organization_id: string }).organization_id;
 
-  canal = await insere("channel_sessions", {
+  channel = await insert("channel_sessions", {
     organization_id: orgId,
-    waha_session_name: `citacao-${SUFIXO}`,
-    display_name: `Canal citação ${SUFIXO}`,
+    waha_session_name: `citacao-${SUFFIX}`,
+    display_name: `Canal citação ${SUFFIX}`,
     status: "WORKING",
     webhook_secret_encrypted: "\\x00",
   });
-  await conversaComMensagem(`Cliente citação A ${SUFIXO}`, `Bom dia, queria saber do orçamento ${SUFIXO}`);
-  await conversaComMensagem(`Cliente citação B ${SUFIXO}`, `Olá, é sobre outro assunto ${SUFIXO}`);
+  await conversationWithMessage(`Cliente citação A ${SUFFIX}`, `Bom dia, queria saber do orçamento ${SUFFIX}`);
+  await conversationWithMessage(`Cliente citação B ${SUFFIX}`, `Olá, é sobre outro assunto ${SUFFIX}`);
 });
 
 test.afterAll(async () => {
-  if (conversas.length) await db.from("conversations").delete().in("id", conversas);
-  if (contatos.length) await db.from("contacts").delete().in("id", contatos);
-  if (canal) await db.from("channel_sessions").delete().eq("id", canal);
+  if (conversations.length) await db.from("conversations").delete().in("id", conversations);
+  if (contacts.length) await db.from("contacts").delete().in("id", contacts);
+  if (channel) await db.from("channel_sessions").delete().eq("id", channel);
 });
 
-test.describe("responder citando", () => {
-  test("a barra de respostas rápidas preserva o rascunho e volta a funcionar ao apagar (#3354)", async ({
+test.describe("reply quoting", () => {
+  test("the quick reply bar preserves the draft and works again when deleting (#3354)", async ({
     page,
   }) => {
     await login(page, creds.users.agent!.email);
-    // Precondição pela rota real: recurso pessoal, na mesma sessão que atende.
-    const titulo = `Rascunho ${SUFIXO}`;
-    const corpo = `Resposta preparada ${SUFIXO}`;
-    const criada = await page.request.post("/api/v1/message-templates", {
-      data: { title: titulo, body: corpo, mostrar_na_barra: true },
+    const titulo = `Rascunho ${SUFFIX}`;
+    const body = `Resposta preparada ${SUFFIX}`;
+    const created = await page.request.post("/api/v1/message-templates", {
+      data: { title: titulo, body: body, mostrar_na_barra: true },
     });
-    expect(criada.status()).toBe(201);
-    const { data: recurso } = (await criada.json()) as { data: { id: string } };
+    expect(created.status()).toBe(201);
+    const { data: resource } = (await created.json()) as { data: { id: string } };
     try {
-      await abrirConversa(page, conversas[0]!);
-      const barra = page.getByRole("toolbar", { name: "Quick replies" });
-      const botao = barra.getByRole("button", { name: titulo, exact: true });
-      const campo = page.getByRole("textbox", { name: "Message", exact: true });
+      await openConversation(page, conversations[0]!);
+      const bar = page.getByRole("toolbar", { name: "Quick replies" });
+      const button = bar.getByRole("button", { name: titulo, exact: true });
+      const field = page.getByRole("textbox", { name: "Message", exact: true });
       await page.getByRole("button", { name: "Take over", exact: true }).click();
-      await expect(campo).toBeEditable();
-      await expect(botao).toBeEnabled();
-      const rascunho = "Já confirmo o horário com a equipe";
-      await campo.fill(rascunho);
-      await expect(botao).toBeDisabled();
-      await expect(botao).toHaveAttribute("title", /Envie ou apague o rascunho/);
-      // Clique físico no botão desligado: dispatchEvent/force contornariam a UX.
-      const caixa = await botao.boundingBox();
-      expect(caixa).not.toBeNull();
-      await page.mouse.click(caixa!.x + caixa!.width / 2, caixa!.y + caixa!.height / 2);
-      await expect(campo).toHaveValue(rascunho);
+      await expect(field).toBeEditable();
+      await expect(button).toBeEnabled();
+      const draft = "Já confirmo o horário com a equipe";
+      await field.fill(draft);
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAttribute("title", /Envie ou apague o rascunho/);
+      const box = await button.boundingBox();
+      expect(box).not.toBeNull();
+      await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      await expect(field).toHaveValue(draft);
       fs.mkdirSync("evidence/lote-bugfixes-01a178b3", { recursive: true });
       await page.screenshot({ path: "evidence/lote-bugfixes-01a178b3/rascunho-preservado.png" });
 
-      await campo.fill("");
-      await expect(botao).toBeEnabled();
-      await botao.click();
-      await expect(campo).toHaveValue(corpo);
-      // O comando em andamento continua sendo substituível, como no menu /.
-      await campo.fill("/rascunho");
-      await expect(botao).toBeEnabled();
+      await field.fill("");
+      await expect(button).toBeEnabled();
+      await button.click();
+      await expect(field).toHaveValue(body);
+      await field.fill("/rascunho");
+      await expect(button).toBeEnabled();
       await page.getByRole("listbox", { name: "Script templates" })
         .getByRole("button", { name: new RegExp(titulo) }).click();
-      await expect(campo).toHaveValue(corpo);
-      // O mesmo recurso passa a ter imagem real no Storage pela rota de upload.
-      const upload = await page.request.post(`/api/v1/message-templates/${recurso.id}/midias`, {
+      await expect(field).toHaveValue(body);
+      const upload = await page.request.post(`/api/v1/message-templates/${resource.id}/midias`, {
         multipart: { file: { name: "controle.png", mimeType: "image/png", buffer: Buffer.from(
           "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aT3sAAAAASUVORK5CYII=", "base64",
         ) } },
       });
       expect(upload.status()).toBe(200);
       await page.reload();
-      // A imagem altera o rótulo, mas continua sendo a mesma resposta rápida.
-      const botaoComImagem = barra.getByRole("button", { name: `🖼 ${titulo}`, exact: true });
-      await expect(botaoComImagem).toHaveAttribute("data-recurso-id", recurso.id);
-      await expect(botaoComImagem).toHaveAttribute("data-recurso-tipo", "texto+imagem");
-      await expect(botaoComImagem).toBeEnabled();
-      const quantidadeAntes = await db.from("messages").select("id", { count: "exact", head: true })
-        .eq("organization_id", orgId).eq("conversation_id", conversas[0]!);
-      expect(quantidadeAntes.error).toBeNull();
-      await botaoComImagem.click();
-      const previa = page.getByRole("dialog", { name: "Send attachment", exact: true });
-      await expect(previa).toBeVisible();
-      await expect(previa.getByRole("img").first()).toBeVisible();
-      await expect.poll(() => previa.getByRole("img").first().evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-      await expect(previa.getByRole("textbox", { name: "Caption", exact: true })).toHaveValue(corpo);
-      const quantidadeDepois = await db.from("messages").select("id", { count: "exact", head: true })
-        .eq("organization_id", orgId).eq("conversation_id", conversas[0]!);
-      expect(quantidadeDepois.error).toBeNull();
-      expect(quantidadeDepois.count).toBe(quantidadeAntes.count);
+      const buttonWithImage = bar.getByRole("button", { name: `🖼 ${titulo}`, exact: true });
+      await expect(buttonWithImage).toHaveAttribute("data-recurso-id", resource.id);
+      await expect(buttonWithImage).toHaveAttribute("data-recurso-tipo", "texto+imagem");
+      await expect(buttonWithImage).toBeEnabled();
+      const quantityBefore = await db.from("messages").select("id", { count: "exact", head: true })
+        .eq("organization_id", orgId).eq("conversation_id", conversations[0]!);
+      expect(quantityBefore.error).toBeNull();
+      await buttonWithImage.click();
+      const preview = page.getByRole("dialog", { name: "Send attachment", exact: true });
+      await expect(preview).toBeVisible();
+      await expect(preview.getByRole("img").first()).toBeVisible();
+      await expect.poll(() => preview.getByRole("img").first().evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      await expect(preview.getByRole("textbox", { name: "Caption", exact: true })).toHaveValue(body);
+      const quantityAfter = await db.from("messages").select("id", { count: "exact", head: true })
+        .eq("organization_id", orgId).eq("conversation_id", conversations[0]!);
+      expect(quantityAfter.error).toBeNull();
+      expect(quantityAfter.count).toBe(quantityBefore.count);
       await page.screenshot({ path: "evidence/lote-bugfixes-01a178b3/resposta-com-imagem-sem-enviar.png" });
-      await previa.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(previa).not.toBeVisible();
+      await preview.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(preview).not.toBeVisible();
     } finally {
-      const removida = await page.request.delete(`/api/v1/message-templates/${recurso.id}`);
-      expect(removida.ok(), "limpeza da resposta rápida do próprio caso").toBe(true);
+      const removed = await page.request.delete(`/api/v1/message-templates/${resource.id}`);
+      expect(removed.ok(), "limpeza da resposta rápida do próprio caso").toBe(true);
     }
   });
 
-  test("o botão de responder revela a faixa, e o × a desfaz", async ({ page }) => {
+  test("the reply button reveals the track, and × undoes it", async ({ page }) => {
     await login(page, creds.users.agent!.email);
-    await abrirConversa(page, conversas[0]!);
+    await openConversation(page, conversations[0]!);
 
-    const opcoes = bolhas(page).first().getByRole("button", { name: /Opções da mensagem/i });
-    await bolhas(page).first().hover();
-    await expect(opcoes).toBeVisible();
-    await opcoes.click();
+    const options = bubbles(page).first().getByRole("button", { name: /Opções da mensagem/i });
+    await bubbles(page).first().hover();
+    await expect(options).toBeVisible();
+    await options.click();
     const responder = page.getByRole("menuitem", { name: /Responder a esta mensagem/i });
     await expect(responder).toBeVisible();
     await responder.click();
 
-    // A faixa aparece acima do campo, com o botão de cancelar.
-    const cancelar = page.getByRole("button", { name: /Cancelar resposta/i });
-    await expect(cancelar).toBeVisible();
+    const cancel = page.getByRole("button", { name: /Cancelar resposta/i });
+    await expect(cancel).toBeVisible();
     await page.screenshot({
       path: path.join(EVIDENCE, "responder-citando-faixa.png"),
       fullPage: false,
     });
 
-    await cancelar.click();
-    await expect(cancelar).toHaveCount(0);
+    await cancel.click();
+    await expect(cancel).toHaveCount(0);
   });
 
-  test("trocar de conversa LIMPA a citação", async ({ page }) => {
-    // Sem isto a resposta sairia citando a mensagem de outro cliente — o pior
-    // desfecho possível desta feature, e invisível até acontecer com alguém.
+  test("switch conversations CLEAR the quote", async ({ page }) => {
     await login(page, creds.users.agent!.email);
-    await abrirConversa(page, conversas[0]!);
+    await openConversation(page, conversations[0]!);
 
-    await bolhas(page).first().hover();
-    await bolhas(page).first().getByRole("button", { name: /Opções da mensagem/i }).click();
+    await bubbles(page).first().hover();
+    await bubbles(page).first().getByRole("button", { name: /Opções da mensagem/i }).click();
     await page.getByRole("menuitem", { name: /Responder a esta mensagem/i }).click();
     await expect(page.getByRole("button", { name: /Cancelar resposta/i })).toBeVisible();
 
-    await abrirConversa(page, conversas[1]!);
+    await openConversation(page, conversations[1]!);
 
     await expect(
       page.getByRole("button", { name: /Cancelar resposta/i }),
@@ -237,47 +224,46 @@ test.describe("responder citando", () => {
 });
 
 
-test("Só os seus: abrir livre assume e tentativas seguintes não repetem efeitos", async ({ page }) => {
-  const anterior = await db.from("organizations").select("settings").eq("id", orgId).single();
-  expect(anterior.error).toBeNull();
-  expect((await db.from("organizations").update({ settings: { ...anterior.data!.settings, visibility_mode: "own" } }).eq("id", orgId)).error).toBeNull();
-  const nome = `Claim próprio ${SUFIXO}`;
-  const contato = await insere("contacts", { organization_id: orgId, name: nome, display_name: nome, phone_number: `+55119${randomInt(10_000_000, 100_000_000)}` });
-  contatos.push(contato);
+test("Only yours: free opening assumes and subsequent attempts do not repeat effects", async ({ page }) => {
+  const previous = await db.from("organizations").select("settings").eq("id", orgId).single();
+  expect(previous.error).toBeNull();
+  expect((await db.from("organizations").update({ settings: { ...previous.data!.settings, visibility_mode: "own" } }).eq("id", orgId)).error).toBeNull();
+  const name = `Claim próprio ${SUFFIX}`;
+  const contact = await insert("contacts", { organization_id: orgId, name: name, display_name: name, phone_number: `+55119${randomInt(10_000_000, 100_000_000)}` });
+  contacts.push(contact);
   let leadId: string | undefined;
   try {
-    // Card do próprio atendente: own conserva sua autoridade; não deve tomar card alheio.
-    const etapa = await db.from("crm_stages").select("id,pipeline_id").eq("organization_id", orgId).order("position").limit(1).single();
-    expect(etapa.error).toBeNull();
-    leadId = await insere("crm_leads", { organization_id: orgId, pipeline_id: etapa.data!.pipeline_id, stage_id: etapa.data!.id,
-      title: nome, contact_id: contato, position_in_stage: 0.5, source: "manual", owner_kind: "user", owner_user_id: creds.users.agent!.id });
+    const stage = await db.from("crm_stages").select("id,pipeline_id").eq("organization_id", orgId).order("position").limit(1).single();
+    expect(stage.error).toBeNull();
+    leadId = await insert("crm_leads", { organization_id: orgId, pipeline_id: stage.data!.pipeline_id, stage_id: stage.data!.id,
+      title: name, contact_id: contact, position_in_stage: 0.5, source: "manual", owner_kind: "user", owner_user_id: creds.users.agent!.id });
     await login(page, creds.users.agent!.email);
-    const entrada = { contact_id: contato, channel_session_id: canal };
-    const abertura = await page.request.post("/api/v1/conversations/open-with-contact", { data: entrada });
-    expect(abertura.status()).toBe(200);
-    const id = ((await abertura.json()) as { data: { conversation_id: string } }).data.conversation_id;
-    conversas.push(id);
-    const contagens = async () => {
-      const consultas = await Promise.all([
+    const entrada = { contact_id: contact, channel_session_id: channel };
+    const opening = await page.request.post("/api/v1/conversations/open-with-contact", { data: entrada });
+    expect(opening.status()).toBe(200);
+    const id = ((await opening.json()) as { data: { conversation_id: string } }).data.conversation_id;
+    conversations.push(id);
+    const counts = async () => {
+      const queries = await Promise.all([
         db.from("conversation_assignment_events").select("id", { count: "exact", head: true }).eq("organization_id", orgId).eq("conversation_id", id).eq("reason", "claim"),
         db.from("api_audit_log").select("id", { count: "exact", head: true }).eq("organization_id", orgId).eq("resource_id", id).eq("action", "conversation.claimed"),
         db.from("event_log").select("id", { count: "exact", head: true }).eq("organization_id", orgId).eq("entity_id", id).eq("event_type", "conversation.claimed"),
         db.from("crm_lead_activities").select("id", { count: "exact", head: true }).eq("organization_id", orgId).eq("source_id", id).eq("type", "conversation_claimed"),
       ]);
-      for (const q of consultas) expect(q.error).toBeNull();
-      return consultas.map((q) => q.count);
+      for (const q of queries) expect(q.error).toBeNull();
+      return queries.map((q) => q.count);
     };
-    await expect.poll(contagens).toEqual([1, 1, 1, 1]);
+    await expect.poll(counts).toEqual([1, 1, 1, 1]);
     const disputas = await Promise.all([
       page.request.post(`/api/v1/conversations/${id}/claim`, { data: {} }),
       page.request.post(`/api/v1/conversations/${id}/claim`, { data: {} }),
     ]);
     expect(disputas.map((r) => r.status())).toEqual([409, 409]);
     expect((await page.request.post("/api/v1/conversations/open-with-contact", { data: entrada })).status()).toBe(200);
-    expect(await contagens()).toEqual([1, 1, 1, 1]);
-    const dono = await db.from("conversations").select("assigned_to_user_id").eq("organization_id", orgId).eq("id", id).single();
-    expect(dono.error).toBeNull();
-    expect(dono.data!.assigned_to_user_id).toBe(creds.users.agent!.id);
+    expect(await counts()).toEqual([1, 1, 1, 1]);
+    const owner = await db.from("conversations").select("assigned_to_user_id").eq("organization_id", orgId).eq("id", id).single();
+    expect(owner.error).toBeNull();
+    expect(owner.data!.assigned_to_user_id).toBe(creds.users.agent!.id);
     const card = await db.from("crm_leads").select("owner_user_id").eq("organization_id", orgId).eq("id", leadId).single();
     expect(card.error).toBeNull();
     expect(card.data!.owner_user_id).toBe(creds.users.agent!.id);
@@ -286,7 +272,7 @@ test("Só os seus: abrir livre assume e tentativas seguintes não repetem efeito
     fs.mkdirSync("evidence/lote-bugfixes-01a178b3", { recursive: true });
     await page.screenshot({ path: "evidence/lote-bugfixes-01a178b3/conversa-propria-aberta.png" });
   } finally {
-    expect((await db.from("organizations").update({ settings: anterior.data!.settings }).eq("id", orgId)).error).toBeNull();
+    expect((await db.from("organizations").update({ settings: previous.data!.settings }).eq("id", orgId)).error).toBeNull();
     if (leadId) expect((await db.from("crm_leads").delete().eq("organization_id", orgId).eq("id", leadId)).error).toBeNull();
   }
 });

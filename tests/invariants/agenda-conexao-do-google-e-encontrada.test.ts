@@ -21,18 +21,18 @@ function sql(script: string): string {
   ).trim();
 }
 
-/** A mensagem do Postgres — é ela que distingue "o CHECK barrou" de outro erro. */
-function motivoDoErro(err: unknown): string {
+
+function reasonOfError(err: unknown): string {
   const e = err as { stderr?: Buffer | string; message?: string };
   return String(e.stderr ?? e.message ?? err);
 }
 
 const ORG = "cccccccc-0201-4000-8000-000000000001";
-const DONO = "cccccccc-0201-4000-8000-000000000002";
+const OWNER = "cccccccc-0201-4000-8000-000000000002";
 
 beforeAll(() => {
   sql(`
-    insert into auth.users (id, email) values ('${DONO}', 'dono-conexao@deskcomm.test')
+    insert into auth.users (id, email) values ('${OWNER}', 'dono-conexao@deskcomm.test')
       on conflict (id) do nothing;
     insert into public.organizations (id, slug, display_name, legal_name)
       values ('${ORG}', 'org-conexao-google', 'Org Conexão', 'Org Conexão')
@@ -45,36 +45,36 @@ afterAll(() => {
   sql(`delete from public.calendar_connections where organization_id = '${ORG}';`);
 });
 
-describe("o provider da conexão do Google", () => {
-  it("o CHECK PROÍBE o valor que as três consultas procuravam", () => {
-    const erro = (() => {
+describe("the Google connection provider", () => {
+  it("CHECK PROHIBITS the value that the three queries were looking for", () => {
+    const error = (() => {
       try {
         sql(`
           insert into public.calendar_connections
             (organization_id, user_id, provider, status, account_email)
-          values ('${ORG}', '${DONO}', 'google', 'healthy', 'x@y.z');
+          values ('${ORG}', '${OWNER}', 'google', 'healthy', 'x@y.z');
         `);
         return null;
       } catch (err) {
-        return motivoDoErro(err);
+        return reasonOfError(err);
       }
     })();
-    expect(erro, "o banco aceitou provider='google' — o CHECK deixou de proteger").not.toBeNull();
-    expect(erro).toContain("calendar_connections_provider_check");
+    expect(error, "o banco aceitou provider='google' — o CHECK deixou de proteger").not.toBeNull();
+    expect(error).toContain("calendar_connections_provider_check");
   });
 
-  it("a conexão gravada pelo callback é ENCONTRADA pelo predicado do worker", () => {
+  it("the connection recorded by the callback is FOUND by the worker predicate", () => {
     sql(`
       insert into public.calendar_connections
         (organization_id, user_id, provider, status, account_email, oauth_access_token_encrypted)
-      values ('${ORG}', '${DONO}', 'google_calendar', 'healthy', 'dono@clinica.com.br', '\\xDEADBEEF')
+      values ('${ORG}', '${OWNER}', 'google_calendar', 'healthy', 'dono@clinica.com.br', '\\xDEADBEEF')
       on conflict do nothing;
     `);
 
     const achadas = sql(`
       select count(*) from public.calendar_connections
        where organization_id = '${ORG}'
-         and user_id = '${DONO}'
+         and user_id = '${OWNER}'
          and provider = 'google_calendar'
          and status = 'healthy';
     `).trim();
@@ -85,14 +85,14 @@ describe("o provider da conexão do Google", () => {
     ).toBe("1");
   });
 
-  it("o valor antigo não encontra a linha nova — a divergência era total", () => {
-    const comOValorAntigo = sql(`
+  it("the old value does not find the new line — the divergence was total", () => {
+    const withValueOld = sql(`
       select count(*) from public.calendar_connections
        where organization_id = '${ORG}'
-         and user_id = '${DONO}'
+         and user_id = '${OWNER}'
          and provider = 'google'
          and status = 'healthy';
     `).trim();
-    expect(comOValorAntigo, "o valor antigo achou linha — o CHECK deixou de valer").toBe("0");
+    expect(withValueOld, "o valor antigo achou linha — o CHECK deixou de valer").toBe("0");
   });
 });

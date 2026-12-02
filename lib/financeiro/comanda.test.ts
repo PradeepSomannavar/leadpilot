@@ -7,7 +7,7 @@ const BIA = "22222222-2222-4222-8222-222222222222";
 const MANICURE = "33333333-3333-4333-8333-333333333333";
 const PEDICURE = "44444444-4444-4444-8444-444444444444";
 
-const regra = (over: Partial<RegraDeComissao>): RegraDeComissao => ({
+const rule = (over: Partial<RegraDeComissao>): RegraDeComissao => ({
   attendant_user_id: null,
   event_type_id: null,
   percent: 0,
@@ -15,85 +15,85 @@ const regra = (over: Partial<RegraDeComissao>): RegraDeComissao => ({
 });
 
 describe("percentualDaComissao", () => {
-  it("sem regra nenhuma é zero, e zero é resposta legítima", () => {
+  it("no commission rule legitimately means zero", () => {
     expect(percentualDaComissao([], { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(0);
   });
 
-  it("regra por SERVIÇO vale para quem atender", () => {
-    const regras = [regra({ event_type_id: MANICURE, percent: 30 })];
-    expect(percentualDaComissao(regras, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(30);
-    expect(percentualDaComissao(regras, { attendantUserId: BIA, eventTypeId: MANICURE })).toBe(30);
+  it("SERVICE rules apply to whoever serves", () => {
+    const rules = [rule({ event_type_id: MANICURE, percent: 30 })];
+    expect(percentualDaComissao(rules, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(30);
+    expect(percentualDaComissao(rules, { attendantUserId: BIA, eventTypeId: MANICURE })).toBe(30);
   });
 
-  it("regra por PESSOA vale para o que ela fizer", () => {
-    const regras = [regra({ attendant_user_id: ANA, percent: 40 })];
-    expect(percentualDaComissao(regras, { attendantUserId: ANA, eventTypeId: PEDICURE })).toBe(40);
-    expect(percentualDaComissao(regras, { attendantUserId: BIA, eventTypeId: PEDICURE })).toBe(0);
+  it("PERSON rules apply to whatever they do", () => {
+    const rulesLocal = [rule({ attendant_user_id: ANA, percent: 40 })];
+    expect(percentualDaComissao(rulesLocal, { attendantUserId: ANA, eventTypeId: PEDICURE })).toBe(40);
+    expect(percentualDaComissao(rulesLocal, { attendantUserId: BIA, eventTypeId: PEDICURE })).toBe(0);
   });
 
-  it("PESSOA vence SERVIÇO — a regra sobre quem atende é mais específica", () => {
-    const regras = [
-      regra({ event_type_id: MANICURE, percent: 30 }),
-      regra({ attendant_user_id: ANA, percent: 40 }),
+  it("PERSON overrides SERVICE as the more specific rule", () => {
+    const rulesLocal2 = [
+      rule({ event_type_id: MANICURE, percent: 30 }),
+      rule({ attendant_user_id: ANA, percent: 40 }),
     ];
-    expect(percentualDaComissao(regras, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(40);
+    expect(percentualDaComissao(rulesLocal2, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(40);
   });
 
-  it("PESSOA + SERVIÇO vence as duas, mesmo sendo o MENOR percentual", () => {
-    const regras = [
-      regra({ event_type_id: MANICURE, percent: 30 }),
-      regra({ attendant_user_id: ANA, percent: 40 }),
-      regra({ attendant_user_id: ANA, event_type_id: MANICURE, percent: 10 }),
+  it("PERSON + SERVICE overrides both, even with LOWER percentage", () => {
+    const rulesLocal3 = [
+      rule({ event_type_id: MANICURE, percent: 30 }),
+      rule({ attendant_user_id: ANA, percent: 40 }),
+      rule({ attendant_user_id: ANA, event_type_id: MANICURE, percent: 10 }),
     ];
-    expect(percentualDaComissao(regras, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(10);
+    expect(percentualDaComissao(rulesLocal3, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(10);
   });
 
-  it("a regra exata de OUTRO par não contamina este", () => {
-    const regras = [
-      regra({ attendant_user_id: BIA, event_type_id: MANICURE, percent: 90 }),
-      regra({ event_type_id: MANICURE, percent: 30 }),
+  it("exact rules for OTHER pairs do not affect this pair", () => {
+    const rulesLocal4 = [
+      rule({ attendant_user_id: BIA, event_type_id: MANICURE, percent: 90 }),
+      rule({ event_type_id: MANICURE, percent: 30 }),
     ];
-    expect(percentualDaComissao(regras, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(30);
+    expect(percentualDaComissao(rulesLocal4, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(30);
   });
 
-  it("item sem profissional cai na regra do serviço, nunca na de uma pessoa", () => {
-    const regras = [
-      regra({ attendant_user_id: ANA, percent: 40 }),
-      regra({ event_type_id: MANICURE, percent: 30 }),
+  it("items without professionals use service rules, never person rules", () => {
+    const rulesLocal5 = [
+      rule({ attendant_user_id: ANA, percent: 40 }),
+      rule({ event_type_id: MANICURE, percent: 30 }),
     ];
-    expect(percentualDaComissao(regras, { attendantUserId: null, eventTypeId: MANICURE })).toBe(30);
+    expect(percentualDaComissao(rulesLocal5, { attendantUserId: null, eventTypeId: MANICURE })).toBe(30);
   });
 
-  it("item sem serviço cai na regra da pessoa", () => {
-    const regras = [regra({ attendant_user_id: ANA, percent: 40 })];
-    expect(percentualDaComissao(regras, { attendantUserId: ANA, eventTypeId: null })).toBe(40);
+  it("items without services use person rules", () => {
+    const rulesLocal6 = [rule({ attendant_user_id: ANA, percent: 40 })];
+    expect(percentualDaComissao(rulesLocal6, { attendantUserId: ANA, eventTypeId: null })).toBe(40);
   });
 
-  it("empate no MESMO nível resolve pelo maior — a favor de quem trabalhou", () => {
-    const regras = [
-      regra({ attendant_user_id: ANA, percent: 20 }),
-      regra({ attendant_user_id: ANA, percent: 35 }),
+  it("equal-specificity ties choose the higher percentage", () => {
+    const rulesLocal7 = [
+      rule({ attendant_user_id: ANA, percent: 20 }),
+      rule({ attendant_user_id: ANA, percent: 35 }),
     ];
-    expect(percentualDaComissao(regras, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(35);
+    expect(percentualDaComissao(rulesLocal7, { attendantUserId: ANA, eventTypeId: MANICURE })).toBe(35);
   });
 });
 
 describe("totalDoItem", () => {
-  it("quantidade vezes preço, menos o desconto do item", () => {
+  it("quantity times price minus item discount", () => {
     expect(totalDoItem({ quantidade: 2, precoUnitarioCents: 5000, descontoCents: 1000 })).toBe(9000);
   });
 
-  it("sem desconto é quantidade vezes preço", () => {
+  it("no discount means quantity times price", () => {
     expect(totalDoItem({ quantidade: 3, precoUnitarioCents: 2500, descontoCents: 0 })).toBe(7500);
   });
 
-  it("desconto maior que o item vira zero, nunca crédito", () => {
-    // Um total negativo entraria na soma da comanda abatendo os outros itens —
-    // um desconto que se espalha sem ninguém ter pedido.
+  it("excessive discounts produce zero, never credit", () => {
+
+
     expect(totalDoItem({ quantidade: 1, precoUnitarioCents: 3000, descontoCents: 5000 })).toBe(0);
   });
 
-  it("item de cortesia é zero, e é uma configuração legítima", () => {
+  it("complimentary zero-value items are legitimate", () => {
     expect(totalDoItem({ quantidade: 1, precoUnitarioCents: 0, descontoCents: 0 })).toBe(0);
   });
 });

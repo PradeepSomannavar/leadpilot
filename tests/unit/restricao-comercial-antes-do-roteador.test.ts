@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   emHandoff: vi.fn(async () => false),
-  passagem: vi.fn(async (..._args: unknown[]) => {}),
-  aviso: vi.fn(async (..._args: unknown[]) => ({ avisado: true as const })),
+  passagem: vi.fn(async (...args: unknown[]) => {}),
+  aviso: vi.fn(async (...args: unknown[]) => ({ avisado: true as const })),
   roteador: vi.fn(),
 }));
 vi.mock('@/lib/agent-engine/agent/human-handoff', async (importOriginal) => ({
@@ -36,42 +36,42 @@ const deps = {
   channel: () => ({}),
 } as unknown as InboundTurnDeps;
 
-const CHEGOU_AO_ROTEADOR = new Error('roteador chamado');
+const ARRIVED_TO_ROUTER = new Error('roteador chamado');
 
-function pool(camada: boolean | 'falha', mensagem: string) {
+function pool(layer: boolean | 'falha', message: string) {
   return {
     query: vi.fn(async (sql: string) => {
       if (sql.includes('org_guardrail_layers')) {
-        if (camada === 'falha') throw new Error('banco fora do ar');
-        return { rows: [{ enabled: camada }] };
+        if (layer === 'falha') throw new Error('banco fora do ar');
+        return { rows: [{ enabled: layer }] };
       }
-      if (sql.includes('from messages m')) return { rows: [{ body: mensagem }] };
+      if (sql.includes('from messages m')) return { rows: [{ body: message }] };
       return { rows: [] };
     }),
   };
 }
-const rodar = (p: ReturnType<typeof pool>) =>
+const run = (p: ReturnType<typeof pool>) =>
   createInboundTurnHandler(deps)(job as never, p as never, { workerId: 'worker' });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.roteador.mockRejectedValue(CHEGOU_AO_ROTEADOR);
+  mocks.roteador.mockRejectedValue(ARRIVED_TO_ROUTER);
 });
 
-describe('restrição comercial antes do roteador', () => {
-  it('ligada + pedido de preço: avisa o cliente, passa para a equipe e não chama o roteador', async () => {
-    await rodar(pool(true, 'Quanto custa o óculos?'));
+describe('commercial restriction before the router', () => {
+  it('on + price request: notifies the customer, passes it on to the team and does not call the router', async () => {
+    await run(pool(true, 'Quanto custa o óculos?'));
     expect(mocks.roteador).not.toHaveBeenCalled();
     expect(mocks.aviso).toHaveBeenCalledOnce();
     expect(mocks.aviso.mock.calls[0]?.[2]).toMatchObject({ motivo: 'outro' });
     expect(mocks.passagem).toHaveBeenCalledOnce();
     expect(mocks.passagem.mock.calls[0]?.[2]).toMatchObject({ avisoAoLead: { avisado: true } });
-    // O aviso vem ANTES: é a passagem que arma o silêncio que a cadeia de envio lê.
+
     expect(mocks.aviso.mock.invocationCallOrder[0]).toBeLessThan(mocks.passagem.mock.invocationCallOrder[0]!);
   });
 
-  it('leitura que estoura derruba o turno: ninguém responde e nada é liberado', async () => {
-    await expect(rodar(pool('falha', 'Quanto custa?'))).rejects.toThrow('banco fora do ar');
+  it('reading that overflows knocks down the shift: no one responds and nothing is released', async () => {
+    await expect(run(pool('falha', 'Quanto custa?'))).rejects.toThrow('banco fora do ar');
     expect(mocks.roteador).not.toHaveBeenCalled();
     expect(mocks.aviso).not.toHaveBeenCalled();
     expect(mocks.passagem).not.toHaveBeenCalled();
@@ -80,8 +80,8 @@ describe('restrição comercial antes do roteador', () => {
   it.each([
     ['desligada', false, 'Quanto custa?'],
     ['ligada, mas a mensagem é de agenda', true, 'Pode ser dia 15.10 às 14.30?'],
-  ] as const)('%s: segue para o roteador', async (_caso, camada, mensagem) => {
-    await expect(rodar(pool(camada, mensagem))).rejects.toBe(CHEGOU_AO_ROTEADOR);
+  ] as const)('%s: goes to the router', async (caseValue, layer, message) => {
+    await expect(run(pool(layer, message))).rejects.toBe(ARRIVED_TO_ROUTER);
     expect(mocks.aviso).not.toHaveBeenCalled();
     expect(mocks.passagem).not.toHaveBeenCalled();
   });

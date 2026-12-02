@@ -28,13 +28,13 @@ export interface EntregarAvisoInput {
 }
 
 /** A opção da empresa para a bandeja. Sem resposta válida, `oculto`. */
-async function conteudoDaBandeja(): Promise<ConteudoNaTelaBloqueada> {
+async function contentOfTray(): Promise<ConteudoNaTelaBloqueada> {
   try {
     const r = await fetch("/api/v1/notifications/push", { credentials: "include" });
     if (!r.ok) return "oculto";
     const json = (await r.json()) as { data?: { conteudo?: unknown } | null };
-    const conteudo = conteudoNaTelaBloqueadaWriteSchema.safeParse(json.data?.conteudo);
-    return conteudo.success ? conteudo.data : "oculto";
+    const content = conteudoNaTelaBloqueadaWriteSchema.safeParse(json.data?.conteudo);
+    return content.success ? content.data : "oculto";
   } catch {
     return "oculto";
   }
@@ -68,16 +68,16 @@ export function entregarAviso(input: EntregarAvisoInput): void {
     // O toast fica dentro do app aberto; a bandeja aparece fora dele e segue a
     // opção da empresa, como o push do servidor (`./web_push.ts`).
     void (async () => {
-      const conteudo = input.conteudo ?? (await conteudoDaBandeja());
+      const content = input.conteudo ?? (await contentOfTray());
       const bandeja = redigirParaATelaBloqueada(
         { title: input.title, body: input.body, corpoSemPrevia: input.corpoSemPrevia, icon: input.icon },
-        conteudo,
+        content,
         idioma,
       );
       emitNotification({
         kind: input.kind,
         title: traduzir(bandeja.title, idioma),
-        body: input.corpoDoCliente && conteudo === "nome_e_previa"
+        body: input.corpoDoCliente && content === "nome_e_previa"
           ? bandeja.body
           : traduzir(bandeja.body, idioma),
         tag: input.tag,

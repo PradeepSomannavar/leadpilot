@@ -1,27 +1,19 @@
-const DIA_MS = 86_400_000;
-const DIAS_DA_FAIXA = 7;
+const DAY_MS = 86_400_000;
+const DAYS_OF_BANNER = 7;
 
-/**
- * Quantos dias faltam para o teste grátis acabar, quando a faixa deve aparecer
- * (últimos 7 dias; spec da cobrança §9). `null` = sem faixa:
- */
 export function diasDeTesteRestantes(
-  assinatura: { estado: string; trial_ate: string | null } | null,
-  agora: Date,
+  subscription: { estado: string; trial_ate: string | null } | null,
+  now: Date,
 ): number | null {
-  if (!assinatura || assinatura.estado !== "trial" || !assinatura.trial_ate) return null;
-  const restante = Date.parse(assinatura.trial_ate) - agora.getTime();
-  if (restante <= 0) return null;
-  const dias = Math.ceil(restante / DIA_MS);
-  return dias <= DIAS_DA_FAIXA ? dias : null;
+  if (!subscription || subscription.estado !== "trial" || !subscription.trial_ate) return null;
+  const remaining = Date.parse(subscription.trial_ate) - now.getTime();
+  if (remaining <= 0) return null;
+  const days = Math.ceil(remaining / DAY_MS);
+  return days <= DAYS_OF_BANNER ? days : null;
 }
 
-/**
- * A chave do dicionário da faixa (`{n}` = dias). Com 1, "amanhã" mentiria: o
- * `ceil` dá 1 também para quem tem 2 horas de teste.
- */
-export function fraseDaFaixa(dias: number): string {
-  return dias === 1 ? "Your free trial ends in the next 24 hours." : "Your free trial ends in {n} days.";
+export function fraseDaFaixa(daysLocal: number): string {
+  return daysLocal === 1 ? "Your free trial ends in the next 24 hours." : "Your free trial ends in {n} days.";
 }
 
 export type FaixaDaCobranca =
@@ -33,10 +25,6 @@ export type FaixaDaCobranca =
   | { tipo: "cancelada" }
   | null;
 
-/**
- * A faixa de `/app` (spec da cobrança §9): atraso (com o link que paga em um
- * clique), teste grátis que acabou sem assinatura (sem provedor:
- */
 export function faixaDaCobranca(
   a: {
     estado: string;
@@ -47,19 +35,19 @@ export function faixaDaCobranca(
     link_de_pagamento: string | null;
     provedor: string | null;
   } | null,
-  agora: Date,
-  administra = true,
+  nowLocal: Date,
+  administers = true,
 ): FaixaDaCobranca {
   if (!a) return null;
-  if (!administra) return a.estado === "em_atraso" ? { tipo: "avise_o_admin" } : null;
+  if (!administers) return a.estado === "em_atraso" ? { tipo: "avise_o_admin" } : null;
   if (a.estado === "em_atraso") {
     return a.provedor === null
       ? { tipo: "teste_acabou", desde: a.vencida_desde }
       : { tipo: "atraso", desde: a.vencida_desde, link: a.link_de_pagamento };
   }
-  const periodoEmCurso = a.proximo_vencimento !== null && Date.parse(a.proximo_vencimento) > agora.getTime();
-  if (a.estado === "cancelada") return periodoEmCurso && a.proximo_vencimento ? { tipo: "cancelamento", ate: a.proximo_vencimento } : { tipo: "cancelada" };
-  if (a.cancela_no_fim && periodoEmCurso && a.proximo_vencimento) return { tipo: "cancelamento", ate: a.proximo_vencimento };
-  const dias = diasDeTesteRestantes(a, agora);
-  return dias === null ? null : { tipo: "teste", dias };
+  const periodInProgress = a.proximo_vencimento !== null && Date.parse(a.proximo_vencimento) > nowLocal.getTime();
+  if (a.estado === "cancelada") return periodInProgress && a.proximo_vencimento ? { tipo: "cancelamento", ate: a.proximo_vencimento } : { tipo: "cancelada" };
+  if (a.cancela_no_fim && periodInProgress && a.proximo_vencimento) return { tipo: "cancelamento", ate: a.proximo_vencimento };
+  const daysLocal2 = diasDeTesteRestantes(a, nowLocal);
+  return daysLocal2 === null ? null : { tipo: "teste", dias: daysLocal2 };
 }

@@ -1,54 +1,54 @@
-# Navegação Agrupada — Implementation Plan
+# Grouped Navigation — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Trocar três listas de navegação escritas à mão por um registro único, agrupar o sidebar por objetivo, e travar a organização com um teste que falha o CI quando nasce tela sem porta.
+**Goal:** Swap three handwritten navigation lists for a single record, group the sidebar by goal, and stop the organization with a test that fails the CI when a screen without a port appears.
 
-**Architecture:** `lib/navigation/registry.ts` vira a fonte única de destinos. Sidebar, hubs (`/app/ai`, `/app/settings`) e a paleta ⌘K passam a ser projeções puras dela. Um teste estático cruza `app/app/**/page.tsx` com o registro nos dois sentidos.
+**Architecture:** `lib/navigation/registry.ts` becomes the single source of destinations. Sidebar, hubs (`/app/ai`, `/app/settings`) and the ⌘K palette become pure projections of it. A static test crosses `app/app/**/page.tsx` with the record in both directions.
 
-**Tech Stack:** Next.js 16 App Router · React 19 · TypeScript estrito · Tailwind · Phosphor (via `lib/ui/icons`) · Vitest.
+**Tech Stack:** Next.js 16 App Router · React 19 · TypeScript strict · Tailwind · Phosphor (via `lib/ui/icons`) · Vitest.
 
 **Spec:** `docs/superpowers/specs/2026-08-03-navegacao-agrupada-design.md`
 
 ## Global Constraints
 
-- **Nenhuma URL muda.** Nenhum arquivo de rota sai do lugar, nenhum redirect é criado (spec §7).
-- Ícones **sempre** de `@/lib/ui/icons`, nunca direto de `@phosphor-icons/react` (ADR-05).
-- Sem dependência nova. `cmdk` está fora — a paleta usa `components/ui/dialog` + `input` que já existem.
-- Copy em pt-BR, para dono de PME. "ANÁLISE", não "Observabilidade".
-- `minRole` de cada destino espelha a guarda server-side real da página (spec §4.2).
-- Zero `console.log` merged. `pnpm typecheck` e `pnpm lint` zerados ao fim de cada task.
-- Commits atômicos por task.
+- **No URLs change.** No route files move, no redirects are created (spec §7).
+- Icons **always** from `@/lib/ui/icons`, never direct from `@phosphor-icons/react` (ADR-05).
+- No new dependency. `cmdk` is out — the palette uses `components/ui/dialog` + `input` which already exist.
+- Copy in pt-BR, for SME owners. "ANALYSIS", not "Observability".
+- `minRole` of each destination mirrors the actual server-side guard of the page (spec §4.2).
+- Zero `console.log` merged. `pnpm typecheck` and `pnpm lint` reset at the end of each task.
+- Atomic commits per task.
 
 ---
 
 ## File Structure
 
-**Criar:**
+**Create:**
 
-| Arquivo | Responsabilidade |
+| Archive | Responsibility |
 |---|---|
-| `lib/navigation/registry.ts` | Tipos, `NAV_GROUPS`, `NAV_DESTINATIONS`, e as projeções puras (`canSee`, `sidebarGroups`, `hubSections`, `searchable`) |
-| `components/shell/NavHub.tsx` | Renderiza um hub seccionado a partir do registro. Consumido por `/app/ai` e `/app/settings` |
-| `components/shell/CommandPalette.tsx` | Paleta ⌘K sobre `dialog` + `input` |
-| `app/app/ai/page.tsx` | Hub da IA (a rota não existe hoje) |
-| `tests/unit/navegacao-registry.test.ts` | Projeções puras |
-| `tests/unit/navegacao-completude.test.ts` | **O enforcement**: rota↔registro nos dois sentidos |
+| `lib/navigation/registry.ts` | Types, `NAV_GROUPS`, `NAV_DESTINATIONS`, and pure projections (`canSee`, `sidebarGroups`, `hubSections`, `searchable`) |
+| `components/shell/NavHub.tsx` | Renders a sectioned hub from the registry. Consumed by `/app/ai` and `/app/settings` |
+| `components/shell/CommandPalette.tsx` | ⌘K palette about `dialog` + `input` |
+| `app/app/ai/page.tsx` | AI Hub (the route does not exist today) |
+| `tests/unit/navegacao-registry.test.ts` | Pure projections |
+| `tests/unit/navegacao-completude.test.ts` | **Enforcement**: route↔registration in both directions |
 
-**Modificar:**
+**Modify:**
 
-| Arquivo | Mudança |
+| Archive | Change |
 |---|---|
-| `lib/ui/icons.ts` | +5 ícones: `Funnel`, `BookOpen`, `Key`, `UserCircle`, `ClockCounterClockwise` |
-| `components/shell/Sidebar.tsx` | Deriva do registro; 7 `usePermission` e o if-chain de 7 ramos saem |
+| `lib/ui/icons.ts` | +5 icons: `Funnel`, `BookOpen`, `Key`, `UserCircle`, `ClockCounterClockwise` |
+| `components/shell/Sidebar.tsx` | Derives from the record; 7 `usePermission` and the 7-branch if-chain exit |
 | `app/app/settings/page.tsx` | Deriva do registro, seccionado por jornada |
 | `components/shell/SearchTrigger.tsx` | `console.info` morto → abre a paleta |
 | `app/app/ai/layout.tsx` | Remove `<AiSectionTabs />` |
-| `app/app/templates/page.tsx` | Título → "Respostas rápidas" |
-| `docs/doctrine/sistema-vivo.md` | Linha da porta no Living System Checklist |
-| `CLAUDE.md` | Mesma linha no DoD |
+| `app/app/templates/page.tsx` | Title → "Quick Answers" |
+| `docs/doctrine/sistema-vivo.md` | Door Line in Living System Checklist |
+| `CLAUDE.md` | Same line at DoD |
 
-**Deletar:** `app/app/ai/_components/AiSectionTabs.tsx` — o hub o substitui; era a causa das 6 telas invisíveis.
+**Delete:** `app/app/ai/_components/AiSectionTabs.tsx` — the hub replaces it; it was the cause of the 6 invisible screens.
 
 ---
 
@@ -58,7 +58,7 @@
 - Create: `lib/navigation/registry.ts`, `tests/unit/navegacao-registry.test.ts`
 - Modify: `lib/ui/icons.ts`
 
-**Interfaces produzidas** (o resto do plano depende destes nomes exatos):
+**Produced interfaces** (the rest of the plan depends on these exact names):
 
 ```ts
 export type NavGroupId = "atendimento" | "crm" | "ia" | "canais" | "analise" | "organizacao";
@@ -86,18 +86,18 @@ export function hubSections(group: NavGroupId, isPlatformAdmin: boolean, role: R
 export function searchable(isPlatformAdmin: boolean, role: Role | null): NavDestination[];
 ```
 
-`canSee` é a única lógica de permissão: `isPlatformAdmin || (role && ROLE_RANK[role] >= ROLE_RANK[d.minRole ?? "viewer"])`. É ela que dispensa os sete hooks do Sidebar.
+`canSee` is the only permission logic: `isPlatformAdmin || (role && ROLE_RANK[role] >= ROLE_RANK[d.minRole ?? "viewer"])`. She is the one who dispenses the seven Sidebar hooks.
 
-**Conteúdo do registro** — grupos na ordem da spec §5; `sidebar: true` só no uso diário:
+**Record contents** — groups in the order of spec §5; `sidebar: true` for daily use only:
 
 | group | label | hub |
 |---|---|---|
 | atendimento | ATENDIMENTO | — |
 | crm | CRM | — |
-| ia | AGENTE DE IA | `/app/ai` |
+| ia | AI AGENT | `/app/ai` |
 | canais | CANAIS | — |
-| analise | ANÁLISE | — |
-| organizacao | ORGANIZAÇÃO | `/app/settings` |
+| analyze | ANALYSIS | — |
+| organization | ORGANIZATION | `/app/settings` |
 
 Destinos (`minRole` medido em spec §4.2; `S` = `sidebar: true`):
 
@@ -134,42 +134,42 @@ organizacao    /app/lgpd/requests      LGPD               admin    ScalesSimple 
 organizacao    /app/settings/api-tokens API Tokens        admin    Lock         §Dados e acesso
 ```
 
-Seções: IA usa `Montar o agente` / `Ensinar o agente` / `Acompanhar o agente`. Organização usa `Sua conta` / `Sua empresa` / `Dados e acesso`. O link do hub de Organização (`Configurações`) é injetado pelo sidebar a partir de `NavGroup.hub`, não é um destino duplicado.
+Sections: AI uses `Montar o agente` / `Ensinar o agente` / `Acompanhar o agente`. Organization uses `Sua conta` / `Sua empresa` / `Dados e acesso`. The Organization hub link (`Configurações`) is injected by the sidebar from `NavGroup.hub`, it is not a duplicate target.
 
-- [ ] **Passo 1** — adicionar os 5 ícones em `lib/ui/icons.ts`, mantendo os comentários de seção do arquivo.
-- [ ] **Passo 2** — escrever `tests/unit/navegacao-registry.test.ts` cobrindo: (a) `canSee` nega manager em destino admin e aceita platform admin sempre; (b) `sidebarGroups` devolve só `sidebar:true`, na ordem de `NAV_GROUPS`, e **omite grupo que ficou vazio** pela permissão; (c) `hubSections("ia", …)` devolve as 3 seções na ordem declarada; (d) href duplicado no registro é erro.
-- [ ] **Passo 3** — rodar: `pnpm vitest run tests/unit/navegacao-registry.test.ts`. Esperado: **FAIL** (módulo não existe).
+- [ ] **Step 1** — add the 5 icons to `lib/ui/icons.ts`, keeping the file section comments.
+- [ ] **Step 2** — write `tests/unit/navegacao-registry.test.ts` covering: (a) `canSee` denies manager in destination admin and always accepts platform admin; (b) `sidebarGroups` returns only `sidebar:true`, in the order of `NAV_GROUPS`, and **omits group that was left empty** due to permission; (c) `hubSections("ia", …)` returns the 3 sections in the declared order; (d) duplicate href in the registry is an error.
+- [ ] **Step 3** — run: `pnpm vitest run tests/unit/navegacao-registry.test.ts`. Expected: **FAIL** (module does not exist).
 - [ ] **Passo 4** — escrever `lib/navigation/registry.ts`.
-- [ ] **Passo 5** — rodar o mesmo comando. Esperado: **PASS**.
-- [ ] **Passo 6** — `pnpm typecheck && pnpm lint`; commit `feat(nav): registro único de navegação`.
+- [ ] **Step 5** — run the same command. Expected: **PASS**.
+- [ ] **Step 6** — `pnpm typecheck && pnpm lint`; commit `feat(nav): registro único de navegação`.
 
 ---
 
-### Task 2: O teste que impede a bagunça de voltar
+### Task 2: The test that stops the mess from coming back
 
 **Files:** Create `tests/unit/navegacao-completude.test.ts`
 
 **Consumes:** `NAV_DESTINATIONS` (Task 1).
 
-O teste é o núcleo do pedido "não quero reorganizar toda vez". Dois sentidos:
+Testing is the core of the "I don't want to rearrange every time" request. Two senses:
 
-1. **Toda rota tem porta** — varre `app/app/**/page.tsx`, deriva a rota, ignora segmentos dinâmicos (`[id]`) e o que está em `NAV_ALLOWLIST`. Falha se sobrar rota fora do registro.
-2. **Todo destino existe** — falha se um `href` do registro não tiver `page.tsx` correspondente (link morto).
+1. **Every route has a port** — scans `app/app/**/page.tsx`, derives the route, ignores dynamic segments (`[id]`) and what is in `NAV_ALLOWLIST`. Fails if there is a route left outside the registry.
+2. **Every destination exists** — fails if a `href` in the record does not have a corresponding `page.tsx` (dead link).
 
-**Escopo: `app/app/**` apenas.** O admin de plataforma (`app/admin/`), o onboarding (`app/onboarding/`) e as páginas públicas têm navegação própria e ficam fora — verificado: nenhum deles vive sob `app/app/`.
+**Scope: `app/app/**` only.** The platform admin (`app/admin/`), onboarding (`app/onboarding/`) and public pages have their own navigation and are outside — checked: none of them live under `app/app/`.
 
-`NAV_ALLOWLIST` mora no próprio teste, com **um comentário por entrada** explicando por que aquela rota não é destino de navegação. Entradas iniciais, todas verificadas no HEAD:
+`NAV_ALLOWLIST` lives in the test itself, with **one comment per entry** explaining why that route is not a navigation destination. Initial entries, all checked in HEAD:
 
-- `/app` — `app/app/page.tsx` é `redirect("/app/inbox")`
+- `/app` — `app/app/page.tsx` is `redirect("/app/inbox")`
 - `/app/settings/tenant/whatsapp` — redirect legado para `/app/connections`
-- `/app/team/invite` — sub-fluxo alcançado de dentro de Equipe
+- `/app/team/invite` — sub-flow reached from within Team
 
-Rotas com `[` no path são ignoradas por regra, não por allowlist.
+Routes with `[` in the path are ignored by rule, not by allowlist.
 
-- [ ] **Passo 1** — escrever o teste.
+- [ ] **Step 1** — write the test.
 - [ ] **Passo 2** — rodar: `pnpm vitest run tests/unit/navegacao-completude.test.ts`. Esperado: **PASS**.
-- [ ] **Passo 3 — provar que morde.** Comentar uma entrada do registro (ex.: `/app/ai/usage`), rodar de novo. Esperado: **FAIL** nomeando a rota órfã. Restaurar. *Um teste que nunca ficou vermelho não provou nada* — este passo não é opcional.
-- [ ] **Passo 4** — commit `test(nav): CI falha quando nasce tela sem porta`.
+- [ ] **Step 3 — prove that it bites.** Comment a registry entry (e.g.: `/app/ai/usage`), run again. Expected: **FAIL** naming route orphaned. Restore. *A test that never turns red proves nothing* — this step is not optional.
+- [ ] **Step 4** — commit `test(nav): CI falha quando nasce tela sem porta`.
 
 ---
 
@@ -179,37 +179,37 @@ Rotas com `[` no path são ignoradas por regra, não por allowlist.
 
 **Consumes:** `sidebarGroups` (Task 1).
 
-Some do arquivo: `NAV_ITEMS`, os 7 `usePermission`, o if-chain de 7 ramos (linhas 44-50 e 86-94 do original). Entra: um `useAuth()` e `sidebarGroups(user.is_platform_admin, activeOrg?.role ?? null)`.
+Add from the file: `NAV_ITEMS`, the 7 `usePermission`, the 7-branch if-chain (lines 44-50 and 86-94 of the original). Enter: a `useAuth()` and `sidebarGroups(user.is_platform_admin, activeOrg?.role ?? null)`.
 
-Preservar sem regressão: logo/branding (`branding()`, incluindo o comentário do `<img>` sobre o self-hoster), estado colapsado, `ConnectionHealthDot` em Conexões, `aria-current`, `title` no modo colapsado.
+Preserve without regression: logo/branding (`branding()`, including `<img>`'s comment on self-hoster), collapsed state, `ConnectionHealthDot` in Connections, `aria-current`, `title` in collapsed mode.
 
-**Colapsado:** os títulos de grupo somem (viram `<hr>` separador), os ícones ficam — 6 títulos em 64px de largura seria ilegível.
+**Collapsed:** the group titles disappear (they become `<hr>` separator), the icons remain — 6 titles at 64px wide would be unreadable.
 
-- [ ] **Passo 1** — teste: renderiza títulos na ordem certa; um `agent` não vê o grupo CANAIS inteiro (todos os destinos são manager+); colapsado não renderiza título nenhum.
-- [ ] **Passo 2** — rodar. Esperado: **FAIL**.
+- [ ] **Step 1** — test: renders titles in the right order; a `agent` does not see the entire CHANNELS group (all destinations are manager+); collapsed does not render any title.
+- [ ] **Step 2** — run. Expected: **FAIL**.
 - [ ] **Passo 3** — reescrever o Sidebar.
 - [ ] **Passo 4** — rodar. Esperado: **PASS**. `pnpm typecheck && pnpm lint`.
 - [ ] **Passo 5** — commit `feat(nav): sidebar agrupado por objetivo`.
 
 ---
 
-### Task 4: Hubs por jornada
+### Task 4: Hubs per journey
 
 **Files:** Create `components/shell/NavHub.tsx`, `app/app/ai/page.tsx`; Modify `app/app/settings/page.tsx`, `app/app/ai/layout.tsx`; Delete `app/app/ai/_components/AiSectionTabs.tsx`
 
 **Consumes:** `hubSections` (Task 1).
 
-`NavHub` recebe `{ group, title, subtitle }`, resolve papel via `requireAuth`/`resolveActiveOrg` no server, e renderiza seções com `<h2>` + grade de cards (label + description), seguindo o card que o `settings/page.tsx` já usa — não inventar visual novo.
+`NavHub` receives `{ group, title, subtitle }`, solves the role via `requireAuth`/`resolveActiveOrg` on the server, and renders sections with `<h2>` + card grid (label + description), following the card that `settings/page.tsx` already uses — don't invent a new look.
 
-`app/app/settings/page.tsx` vira uma chamada de `NavHub group="organizacao"`; o `LINKS` hardcoded e os cards duplicados (Conexões, Audit Log) somem.
+`app/app/settings/page.tsx` becomes a call from `NavHub group="organizacao"`; the hardcoded `LINKS` and duplicate cards (Connections, Audit Log) disappear.
 
-`app/app/ai/layout.tsx` perde `<AiSectionTabs />`. Confirmar que `/app/ai` não colide com rota existente antes de criar a page.
+`app/app/ai/layout.tsx` loses `<AiSectionTabs />`. Confirm that `/app/ai` does not collide with an existing route before creating the page.
 
-- [ ] **Passo 1** — teste `tests/unit/nav-hub.test.tsx`: hub de IA renderiza as 3 seções na ordem e não mostra destino acima do papel.
-- [ ] **Passo 2** — rodar. Esperado: **FAIL**.
-- [ ] **Passo 3** — implementar `NavHub`, criar `/app/ai/page.tsx` (verificado: não existe hoje, sem colisão), reescrever `settings/page.tsx`, limpar o layout, deletar `AiSectionTabs.tsx`.
-- [ ] **Passo 4** — rodar suite + `pnpm typecheck && pnpm lint`. O teste da Task 2 deve continuar verde (o hub novo `/app/ai` precisa estar no registro como `hub`, não como destino — ajustar allowlist se necessário, **com comentário**).
-- [ ] **Passo 5** — commit `feat(nav): hubs de IA e Organização por jornada`.
+- [ ] **Step 1** — test `tests/unit/nav-hub.test.tsx`: AI hub renders the 3 sections in order and does not show destination above the paper.
+- [ ] **Step 2** — run. Expected: **FAIL**.
+- [ ] **Step 3** — implement `NavHub`, create `/app/ai/page.tsx` (checked: does not exist today, no collision), rewrite `settings/page.tsx`, clean up the layout, delete `AiSectionTabs.tsx`.
+- [ ] **Step 4** — run suite + `pnpm typecheck && pnpm lint`. The Task 2 test should remain green (the new hub `/app/ai` must be in the registry as `hub`, not as a destination — adjust allowlist if necessary, **with comment**).
+- [ ] **Step 5** — commit `feat(nav): hubs de IA e Organização por jornada`.
 
 ---
 
@@ -219,59 +219,59 @@ Preservar sem regressão: logo/branding (`branding()`, incluindo o comentário d
 
 **Consumes:** `searchable` (Task 1).
 
-Sobre `components/ui/dialog` + `input`. Sem `cmdk`. Busca case/acento-insensível em `label + description`; ↑↓ move, Enter navega (`router.push`), Esc fecha. Vazio mostra os destinos do grupo Atendimento como ponto de partida.
+About `components/ui/dialog` + `input`. No `cmdk`. Case/accent-insensitive search in `label + description`; ↑↓ move, Enter navigates (`router.push`), Esc closes. Empty shows the destinations in the Care group as a starting point.
 
-Escopo v1: **só navegação** — não busca contato, conversa nem lead.
+Scope v1: **navigation only** — does not search for contact, conversation or lead.
 
-Acessibilidade não é opcional: `role="dialog"`, foco no input ao abrir, foco devolvido ao gatilho ao fechar, `aria-activedescendant` no item destacado.
+Accessibility is not optional: `role="dialog"`, focus on input when opening, focus returned to trigger when closing, `aria-activedescendant` on highlighted item.
 
-- [ ] **Passo 1** — teste: digitar "conhec" encontra "Conhecimento"; digitar "orcamento" (sem acento) encontra "Uso e orçamento"; um `agent` não vê resultado que exige admin.
-- [ ] **Passo 2** — rodar. Esperado: **FAIL**.
+- [ ] **Step 1** — test: typing "knowledge" finds "Knowledge"; typing "budget" (without accent) finds "Usage and budget"; a `agent` does not see result that requires admin.
+- [ ] **Step 2** — run. Expected: **FAIL**.
 - [ ] **Passo 3** — implementar a paleta; `SearchTrigger` passa a abri-la (o `console.info` e o `eslint-disable` saem juntos).
 - [ ] **Passo 4** — rodar. Esperado: **PASS**. `pnpm typecheck && pnpm lint`.
-- [ ] **Passo 5** — commit `feat(nav): ⌘K deixa de ser promessa vazia`.
+- [ ] **Step 5** — commit `feat(nav): ⌘K deixa de ser promessa vazia`.
 
 ---
 
-### Task 6: Respostas rápidas + doutrina
+### Task 6: Quick responses + doctrine
 
 **Files:** Modify `app/app/templates/page.tsx`, `docs/doctrine/sistema-vivo.md`, `CLAUDE.md`
 
-Título e subtítulo de `/app/templates` → "Respostas rápidas" (spec §5.1: libera o nome "Templates" para o da Meta, que o PR #105 traz). A URL **não** muda.
+Title and subtitle of `/app/templates` → "Quick responses" (spec §5.1: releases the name "Templates" for that of Meta, which PR #105 brings). The URL **doesn't** change.
 
-No Living System Checklist e no DoD, a linha que faltava:
+In the Living System Checklist and the DoD, the missing line:
 
 ```
 [ ] Por qual porta se chega até mim?  (entrada no registro de navegação, ou allowlist justificada)
 ```
 
-Registrar em `sistema-vivo.md` que o enforcement mecânico previsto na linha 111 **foi acionado** — com o motivo (7 telas alcançáveis só por dentro, 1 órfã) e o artefato (`navegacao-completude.test.ts`), atualizando a tabela de Enforcement.
+Record in `sistema-vivo.md` that the mechanical enforcement provided in line 111 **was triggered** — with the reason (7 screens reachable only from the inside, 1 orphan) and the artifact (`navegacao-completude.test.ts`), updating the Enforcement table.
 
-- [ ] **Passo 1** — aplicar as três edições.
-- [ ] **Passo 2** — `pnpm typecheck && pnpm lint`; commit `docs(nav): a doutrina passa a exigir a porta, não só a tela`.
+- [ ] **Step 1** — apply the three edits.
+- [ ] **Step 2** — `pnpm typecheck && pnpm lint`; commit `docs(nav): a doutrina passa a exigir a porta, não só a tela`.
 
 ---
 
-### Task 7: Prova pela tela (DoD item 12)
+### Task 7: Screen test (DoD item 12)
 
 **Files:** Create `tests/e2e/navegacao.spec.ts`
 
-`curl` não conta — a doutrina de QA Visual exige prova pela tela, como um leigo faria.
+`curl` doesn't count — Visual QA doctrine requires proof on the screen, as a layman would.
 
-- [ ] **Passo 1** — subir ambiente: `next build` + `next start` (não `next dev`), banco do `baseline.sql`, seed via `scripts/seed-e2e-credentials.ts`.
-- [ ] **Passo 2** — spec E2E que loga e prova, **pela tela**: (a) os 6 títulos de grupo aparecem na ordem; (b) "Funis" é alcançável **sem passar por Configurações**; (c) "Conhecimento" é alcançável a partir do hub de IA; (d) ⌘K abre, filtra e navega.
-- [ ] **Passo 3** — rodar; screenshot do sidebar novo e do hub de IA em `.superpowers/evidence/`.
-- [ ] **Passo 4** — rodar a suíte unit inteira + `pnpm typecheck` + `pnpm lint`.
-- [ ] **Passo 5** — commit `test(nav): prova pela tela do sidebar agrupado e dos hubs`.
+- [ ] **Step 1** — raise environment: `next build` + `next start` (not `next dev`), bench from `baseline.sql`, seed via `scripts/seed-e2e-credentials.ts`.
+- [ ] **Step 2** — E2E spec that logs in and proves, **on the screen**: (a) the 6 group titles appear in order; (b) "Funnels" is reachable **without going through Settings**; (c) “Knowledge” is reachable from the AI hub; (d) ⌘K opens, filters and navigates.
+- [ ] **Step 3** — rotate; screenshot of the new sidebar and AI hub at `.superpowers/evidence/`.
+- [ ] **Step 4** — run the entire unit suite + `pnpm typecheck` + `pnpm lint`.
+- [ ] **Step 5** — commit `test(nav): prova pela tela do sidebar agrupado e dos hubs`.
 
 ---
 
-## Ordem e dependências
+## Order and dependencies
 
-Task 1 destrava tudo. 2→3→4→5 dependem só dela e podem ser feitas na ordem escrita. 6 é independente. 7 fecha, depois de 3, 4 e 5.
+Task 1 unlocks everything. 2→3→4→5 depend solely on it and can be done in written order. 6 is independent. 7 closes, after 3, 4 and 5.
 
 ## Definition of Done
 
-Os 9 critérios da spec §12, mais: `pnpm test:unit` verde, `pnpm typecheck` e `pnpm lint` zerados, evidência visual em `.superpowers/evidence/`.
+The 9 criteria of spec §12, plus: `pnpm test:unit` green, `pnpm typecheck` and `pnpm lint` reset, visual evidence at `.superpowers/evidence/`.
 
-**Não fazer push.** O repo tem hook de governança (`DESKCOMM_GOV_PHASE_MERGE`) e push é decisão do Rafael.
+**Do not push.** The repo has a governance hook (`DESKCOMM_GOV_PHASE_MERGE`) and push is Rafael's decision.

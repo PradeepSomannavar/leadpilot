@@ -1,4 +1,4 @@
-/** As quatro formas de UM HUMANO intervir num follow-up em andamento. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
@@ -12,14 +12,14 @@ import { carregaEtapasCitadas, nomesDasEtapas } from "./etapas-citadas";
 import { rotuloDaAresta } from "./eventos-legiveis";
 import type { NomesDeValor } from "./vocabulario";
 
-/** Estados em que o enrollment tem relógio: são os únicos que o motor reclama. */
+
 export const STATUS_COM_RELOGIO = ["active", "waiting_reply"] as const;
 export type StatusComRelogio = (typeof STATUS_COM_RELOGIO)[number];
 
-/** O estado da pausa pedida por uma pessoa. Ver a 0145 para por que não é `paused_handoff`. */
+
 export const STATUS_PAUSA_MANUAL = "paused_manual";
 
-/** Teto do adiamento: o mesmo do nó de espera (`waitConfigSchema`), 90 dias. */
+
 export const ADIAMENTO_MAXIMO_MS = 7_776_000_000;
 
 export function podePausar(status: string): boolean {
@@ -28,19 +28,19 @@ export function podePausar(status: string): boolean {
 export function podeRetomar(status: string): boolean {
   return status === STATUS_PAUSA_MANUAL;
 }
-/** Adiar e pular mexem no relógio e no passo: exigem um enrollment que ainda anda. */
+
 export function podeAdiarOuPular(status: string): boolean {
   return (STATUS_COM_RELOGIO as readonly string[]).includes(status);
 }
 
 // As regras, puras
 
-/** Quanto ainda faltava de espera no instante em que a pausa começou. */
-export function restanteDaEspera(nextEvalAt: string | null, agora: Date): number {
+
+export function restanteDaEspera(nextEvalAt: string | null, now: Date): number {
   if (!nextEvalAt) return 0;
   const t = Date.parse(nextEvalAt);
   if (Number.isNaN(t)) return 0;
-  return Math.max(0, t - agora.getTime());
+  return Math.max(0, t - now.getTime());
 }
 
 export interface PayloadDaPausa {
@@ -48,18 +48,18 @@ export interface PayloadDaPausa {
   restante_ms?: unknown;
 }
 
-/** Para onde a retomada devolve o enrollment. */
+
 export function retomadaApos(
   payload: PayloadDaPausa | null,
-  agora: Date,
+  nowLocal: Date,
 ): { status: StatusComRelogio; next_eval_at: string } {
   const prior = payload?.prior_status;
   const status: StatusComRelogio = prior === "waiting_reply" ? "waiting_reply" : "active";
-  const restante =
+  const remaining =
     typeof payload?.restante_ms === "number" && Number.isFinite(payload.restante_ms) && payload.restante_ms > 0
       ? payload.restante_ms
       : 0;
-  return { status, next_eval_at: new Date(agora.getTime() + restante).toISOString() };
+  return { status, next_eval_at: new Date(nowLocal.getTime() + remaining).toISOString() };
 }
 
 export type EscolhaDeSaida =
@@ -72,51 +72,51 @@ export interface SaidaDoNo {
   quando: string;
 }
 
-/** Por onde o "pular este passo" segue. */
+
 export function escolheSaida(
   edges: FlowEdge[],
   from: string,
-  edgeIdPedido?: string | null,
-  /** O nó de origem — no grafo v2 é ele que conhece o NOME de cada ramo. */
-  origem?: FlowNode,
-  /** Nome das etapas que as regras do nó citam por id. */
-  nomes: NomesDeValor = {},
+  edgeIdRequest?: string | null,
+
+  origin?: FlowNode,
+
+  names: NomesDeValor = {},
 ): EscolhaDeSaida {
-  const candidatas = edges.filter((e) => e.source === from).slice().sort((a, b) => b.priority - a.priority);
-  const opcoes: SaidaDoNo[] = candidatas.map((e) => ({
+  const candidates = edges.filter((e) => e.source === from).slice().sort((a, b) => b.priority - a.priority);
+  const options: SaidaDoNo[] = candidates.map((e) => ({
     edge_id: e.id,
     target_id: e.target,
-    quando: rotuloDaAresta(e, origem, nomes),
+    quando: rotuloDaAresta(e, origin, names),
   }));
 
-  if (candidatas.length === 0) return { ok: false, codigo: "sem_caminho", opcoes };
+  if (candidates.length === 0) return { ok: false, codigo: "sem_caminho", opcoes: options };
 
-  if (edgeIdPedido) {
-    const escolhida = candidatas.find((e) => e.id === edgeIdPedido);
-    // Aresta que não sai DESTE nó é pedido inválido, não "deixa eu escolher por
-    // você": aceitar mandaria o follow-up para um ponto arbitrário do fluxo.
-    return escolhida ? { ok: true, edge: escolhida } : { ok: false, codigo: "caminho_invalido", opcoes };
+  if (edgeIdRequest) {
+    const selected = candidates.find((e) => e.id === edgeIdRequest);
+
+
+    return selected ? { ok: true, edge: selected } : { ok: false, codigo: "caminho_invalido", opcoes: options };
   }
 
-  if (candidatas.length === 1) return { ok: true, edge: candidatas[0]! };
-  return { ok: false, codigo: "escolha_necessaria", opcoes };
+  if (candidates.length === 1) return { ok: true, edge: candidates[0]! };
+  return { ok: false, codigo: "escolha_necessaria", opcoes: options };
 }
 
 export type ValidacaoDoAdiamento =
   | { ok: true; quando: Date }
   | { ok: false; motivo: "data_invalida" | "data_no_passado" | "data_longe_demais" };
 
-export function validaAdiamento(iso: string, agora: Date): ValidacaoDoAdiamento {
+export function validaAdiamento(iso: string, nowLocal2: Date): ValidacaoDoAdiamento {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return { ok: false, motivo: "data_invalida" };
-  // Um minuto de folga: o relógio do navegador e o do servidor não são o mesmo,
-  // e recusar "daqui a 10 segundos" por 2s de deriva seria erro de instrumento.
-  if (t <= agora.getTime() - 60_000) return { ok: false, motivo: "data_no_passado" };
-  if (t - agora.getTime() > ADIAMENTO_MAXIMO_MS) return { ok: false, motivo: "data_longe_demais" };
+
+
+  if (t <= nowLocal2.getTime() - 60_000) return { ok: false, motivo: "data_no_passado" };
+  if (t - nowLocal2.getTime() > ADIAMENTO_MAXIMO_MS) return { ok: false, motivo: "data_longe_demais" };
   return { ok: true, quando: new Date(t) };
 }
 
-// A execução
+
 
 export interface DepsDaIntervencao {
   /** Client da SESSÃO do humano: a RLS continua valendo sobre o enrollment. */
@@ -144,7 +144,7 @@ export interface EnrollmentParaIntervir {
   steps_taken: number;
 }
 
-const COLUNAS = [
+const COLUMNS = [
   "id",
   "status",
   "contact_id",
@@ -175,13 +175,13 @@ export type ResultadoDaIntervencao =
   | { ok: true; enrollment: EnrollmentParaIntervir; status_novo: string; next_eval_at: string | null }
   | FalhaDaIntervencao;
 
-async function carrega(
+async function loads(
   deps: DepsDaIntervencao,
   id: string,
 ): Promise<EnrollmentParaIntervir | null | FalhaDaIntervencao> {
   const { data, error } = await deps.supabase
     .from("followup_enrollments")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", deps.orgId)
     .eq("id", id)
     .maybeSingle();
@@ -198,30 +198,30 @@ interface Patch {
   updated_at: string;
 }
 
-/** O UPDATE que só acontece se o mundo não mudou desde a leitura. */
-async function aplicaPatchComGuarda(
+
+async function appliesPatchWithGuard(
   deps: DepsDaIntervencao,
-  alvo: EnrollmentParaIntervir,
+  targetLocal: EnrollmentParaIntervir,
   patch: Patch,
-  agoraIso: string,
+  nowIso: string,
 ): Promise<{ ok: true } | FalhaDaIntervencao> {
   const { data, error } = await deps.supabase
     .from("followup_enrollments")
     .update(patch)
-    .eq("id", alvo.id)
+    .eq("id", targetLocal.id)
     .eq("organization_id", deps.orgId)
-    .eq("status", alvo.status)
-    .or(`claimed_until.is.null,claimed_until.lt.${agoraIso}`)
+    .eq("status", targetLocal.status)
+    .or(`claimed_until.is.null,claimed_until.lt.${nowIso}`)
     .select("id");
 
   if (error) return { ok: false, codigo: "erro_interno", mensagem: error.message };
   if ((data ?? []).length > 0) return { ok: true };
 
-  const relido = await carrega(deps, alvo.id);
-  if (relido && "ok" in relido) return relido;
-  if (!relido) return { ok: false, codigo: "nao_encontrado", mensagem: "Follow-up not found." };
+  const reread = await loads(deps, targetLocal.id);
+  if (reread && "ok" in reread) return reread;
+  if (!reread) return { ok: false, codigo: "nao_encontrado", mensagem: "Follow-up not found." };
 
-  if (relido.claimed_until && Date.parse(relido.claimed_until) > Date.parse(agoraIso)) {
+  if (reread.claimed_until && Date.parse(reread.claimed_until) > Date.parse(nowIso)) {
     return {
       ok: false,
       codigo: "motor_ocupado",
@@ -236,17 +236,17 @@ async function aplicaPatchComGuarda(
   };
 }
 
-/** O passo no log do motor. */
-async function registraEvento(
+
+async function recordsEvent(
   deps: DepsDaIntervencao,
-  alvo: EnrollmentParaIntervir,
+  targetLocal2: EnrollmentParaIntervir,
   eventType: string,
   payload: Record<string, unknown>,
 ): Promise<void> {
   const { error } = await deps.supabase.from("followup_enrollment_events").insert({
     organization_id: deps.orgId,
-    enrollment_id: alvo.id,
-    node_id: alvo.current_node_id,
+    enrollment_id: targetLocal2.id,
+    node_id: targetLocal2.current_node_id,
     event_type: eventType,
     payload: { ...payload, actor_user_id: deps.userId },
   });
@@ -254,29 +254,29 @@ async function registraEvento(
     logger.error("[followup.intervencao] evento não gravado", {
       erro: error.message,
       requestId: deps.requestId,
-      enrollmentId: alvo.id,
+      enrollmentId: targetLocal2.id,
       eventType,
     });
   }
 }
 
-/** A intervenção na vida do NEGÓCIO, com autor humano. */
-async function registraNaTimeline(
+
+async function recordsInTimeline(
   deps: DepsDaIntervencao,
-  alvo: EnrollmentParaIntervir,
-  tipo: ActivityType,
+  targetLocal3: EnrollmentParaIntervir,
+  typeLocal: ActivityType,
   reason: string,
   payload: Record<string, unknown>,
 ): Promise<void> {
   try {
-    const resolucao = await resolveAlvoDoRetorno(deps.admin, deps.orgId, { contactId: alvo.contact_id });
-    const leadId = resolucao.ok ? resolucao.alvo.leadId : null;
+    const resolution = await resolveAlvoDoRetorno(deps.admin, deps.orgId, { contactId: targetLocal3.contact_id });
+    const leadId = resolution.ok ? resolution.alvo.leadId : null;
 
     if (!leadId) {
       await registraFalhaDeAtividade(deps.admin, {
         organizationId: deps.orgId,
-        leadId: alvo.contact_id,
-        tipo,
+        leadId: targetLocal3.contact_id,
+        tipo: typeLocal,
         origem: "lib/followup/intervencao (no open deal to anchor it)",
         erro: undefined,
         requestId: deps.requestId,
@@ -287,10 +287,10 @@ async function registraNaTimeline(
     const r = await emitLeadActivity(deps.admin, {
       organizationId: deps.orgId,
       leadId,
-      contactId: alvo.contact_id,
-      type: tipo,
+      contactId: targetLocal3.contact_id,
+      type: typeLocal,
       sourceModule: "followup",
-      sourceId: alvo.id,
+      sourceId: targetLocal3.id,
       actor: { type: "user", id: deps.userId },
       reason,
       payload,
@@ -299,7 +299,7 @@ async function registraNaTimeline(
       await registraFalhaDeAtividade(deps.admin, {
         organizationId: deps.orgId,
         leadId,
-        tipo,
+        tipo: typeLocal,
         origem: "lib/followup/intervencao",
         erro: r.error,
         requestId: deps.requestId,
@@ -309,156 +309,156 @@ async function registraNaTimeline(
     logger.error("[followup.intervencao] timeline do negócio falhou", {
       erro: err instanceof Error ? err.message : String(err),
       requestId: deps.requestId,
-      enrollmentId: alvo.id,
+      enrollmentId: targetLocal3.id,
     });
   }
 }
 
-async function abre(
+async function opens(
   deps: DepsDaIntervencao,
   id: string,
-  aceita: (status: string) => boolean,
-  mensagemDeEstado: string,
+  accepted: (status: string) => boolean,
+  messageOfState: string,
 ): Promise<{ ok: true; alvo: EnrollmentParaIntervir } | FalhaDaIntervencao> {
-  const lido = await carrega(deps, id);
-  if (lido && "ok" in lido) return lido;
-  if (!lido) return { ok: false, codigo: "nao_encontrado", mensagem: "Follow-up not found." };
-  if (!aceita(lido.status)) {
-    return { ok: false, codigo: "estado_incompativel", mensagem: mensagemDeEstado };
+  const read = await loads(deps, id);
+  if (read && "ok" in read) return read;
+  if (!read) return { ok: false, codigo: "nao_encontrado", mensagem: "Follow-up not found." };
+  if (!accepted(read.status)) {
+    return { ok: false, codigo: "estado_incompativel", mensagem: messageOfState };
   }
-  return { ok: true, alvo: lido };
+  return { ok: true, alvo: read };
 }
 
 export async function pausaEnrollment(
   deps: DepsDaIntervencao,
   id: string,
 ): Promise<ResultadoDaIntervencao> {
-  const agora = deps.agora ?? new Date();
-  const agoraIso = agora.toISOString();
-  const aberto = await abre(
+  const nowLocal3 = deps.agora ?? new Date();
+  const nowIsoLocal = nowLocal3.toISOString();
+  const open = await opens(
     deps,
     id,
     podePausar,
     "You can only pause a follow-up that's in progress (active or waiting for a reply).",
   );
-  if (!aberto.ok) return aberto;
-  const alvo = aberto.alvo;
+  if (!open.ok) return open;
+  const targetLocal4 = open.alvo;
 
-  const restante = restanteDaEspera(alvo.next_eval_at, agora);
-  const aplicado = await aplicaPatchComGuarda(
+  const remainingLocal = restanteDaEspera(targetLocal4.next_eval_at, nowLocal3);
+  const applied = await appliesPatchWithGuard(
     deps,
-    alvo,
-    { status: STATUS_PAUSA_MANUAL, next_eval_at: null, claimed_until: null, updated_at: agoraIso },
-    agoraIso,
+    targetLocal4,
+    { status: STATUS_PAUSA_MANUAL, next_eval_at: null, claimed_until: null, updated_at: nowIsoLocal },
+    nowIsoLocal,
   );
-  if (!aplicado.ok) return aplicado;
+  if (!applied.ok) return applied;
 
-  await registraEvento(deps, alvo, "paused_manual", {
-    prior_status: alvo.status,
-    prior_next_eval_at: alvo.next_eval_at,
-    restante_ms: restante,
+  await recordsEvent(deps, targetLocal4, "paused_manual", {
+    prior_status: targetLocal4.status,
+    prior_next_eval_at: targetLocal4.next_eval_at,
+    restante_ms: remainingLocal,
   });
-  await registraNaTimeline(
+  await recordsInTimeline(
     deps,
-    alvo,
+    targetLocal4,
     "followup_paused",
     "The automatic flow won't send messages until someone resumes it",
-    { enrollment_id: alvo.id, restante_ms: restante },
+    { enrollment_id: targetLocal4.id, restante_ms: remainingLocal },
   );
 
-  return { ok: true, enrollment: alvo, status_novo: STATUS_PAUSA_MANUAL, next_eval_at: null };
+  return { ok: true, enrollment: targetLocal4, status_novo: STATUS_PAUSA_MANUAL, next_eval_at: null };
 }
 
 export async function retomaEnrollment(
   deps: DepsDaIntervencao,
   id: string,
 ): Promise<ResultadoDaIntervencao> {
-  const agora = deps.agora ?? new Date();
-  const agoraIso = agora.toISOString();
-  const aberto = await abre(deps, id, podeRetomar, "This follow-up isn't paused by a person.");
-  if (!aberto.ok) return aberto;
-  const alvo = aberto.alvo;
+  const nowLocal4 = deps.agora ?? new Date();
+  const nowIsoLocal2 = nowLocal4.toISOString();
+  const openLocal = await opens(deps, id, podeRetomar, "This follow-up isn't paused by a person.");
+  if (!openLocal.ok) return openLocal;
+  const targetLocal5 = openLocal.alvo;
 
-  const { data: eventos } = await deps.supabase
+  const { data: events } = await deps.supabase
     .from("followup_enrollment_events")
     .select("payload")
     .eq("organization_id", deps.orgId)
-    .eq("enrollment_id", alvo.id)
+    .eq("enrollment_id", targetLocal5.id)
     .eq("event_type", "paused_manual")
     .order("created_at", { ascending: false })
     .limit(1);
 
-  const payloadDaPausa = ((eventos ?? [])[0]?.payload ?? null) as PayloadDaPausa | null;
-  const volta = retomadaApos(payloadDaPausa, agora);
+  const payloadFromPause = ((events ?? [])[0]?.payload ?? null) as PayloadDaPausa | null;
+  const returnValue = retomadaApos(payloadFromPause, nowLocal4);
 
-  const aplicado = await aplicaPatchComGuarda(
+  const appliedLocal = await appliesPatchWithGuard(
     deps,
-    alvo,
-    { status: volta.status, next_eval_at: volta.next_eval_at, claimed_until: null, updated_at: agoraIso },
-    agoraIso,
+    targetLocal5,
+    { status: returnValue.status, next_eval_at: returnValue.next_eval_at, claimed_until: null, updated_at: nowIsoLocal2 },
+    nowIsoLocal2,
   );
-  if (!aplicado.ok) return aplicado;
+  if (!appliedLocal.ok) return appliedLocal;
 
-  await registraEvento(deps, alvo, "resumed_manual", {
-    status: volta.status,
-    next_eval_at: volta.next_eval_at,
+  await recordsEvent(deps, targetLocal5, "resumed_manual", {
+    status: returnValue.status,
+    next_eval_at: returnValue.next_eval_at,
   });
-  await registraNaTimeline(deps, alvo, "followup_resumed", "The automatic flow is moving again", {
-    enrollment_id: alvo.id,
-    next_eval_at: volta.next_eval_at,
+  await recordsInTimeline(deps, targetLocal5, "followup_resumed", "The automatic flow is moving again", {
+    enrollment_id: targetLocal5.id,
+    next_eval_at: returnValue.next_eval_at,
   });
 
-  return { ok: true, enrollment: alvo, status_novo: volta.status, next_eval_at: volta.next_eval_at };
+  return { ok: true, enrollment: targetLocal5, status_novo: returnValue.status, next_eval_at: returnValue.next_eval_at };
 }
 
 export async function adiaEnrollment(
   deps: DepsDaIntervencao,
   id: string,
-  quandoIso: string,
+  whenIso: string,
 ): Promise<ResultadoDaIntervencao> {
-  const agora = deps.agora ?? new Date();
-  const agoraIso = agora.toISOString();
+  const nowLocal5 = deps.agora ?? new Date();
+  const nowIsoLocal3 = nowLocal5.toISOString();
 
-  const validacao = validaAdiamento(quandoIso, agora);
-  if (!validacao.ok) {
-    const mensagem =
-      validacao.motivo === "data_invalida"
+  const validation = validaAdiamento(whenIso, nowLocal5);
+  if (!validation.ok) {
+    const messageLocal =
+      validation.motivo === "data_invalida"
         ? "Invalid date."
-        : validacao.motivo === "data_no_passado"
+        : validation.motivo === "data_no_passado"
           ? "Choose a time in the future."
           : "The maximum postponement is 90 days.";
-    return { ok: false, codigo: "adiamento_invalido", mensagem, detalhes: { motivo: validacao.motivo } };
+    return { ok: false, codigo: "adiamento_invalido", mensagem: messageLocal, detalhes: { motivo: validation.motivo } };
   }
 
-  const aberto = await abre(
+  const openLocal2 = await opens(
     deps,
     id,
     podeAdiarOuPular,
     "You can only postpone a follow-up that's in progress (active or waiting for a reply).",
   );
-  if (!aberto.ok) return aberto;
-  const alvo = aberto.alvo;
+  if (!openLocal2.ok) return openLocal2;
+  const targetLocal6 = openLocal2.alvo;
 
-  const novo = validacao.quando.toISOString();
-  const aplicado = await aplicaPatchComGuarda(
+  const newValue = validation.quando.toISOString();
+  const appliedLocal2 = await appliesPatchWithGuard(
     deps,
-    alvo,
-    { next_eval_at: novo, claimed_until: null, updated_at: agoraIso },
-    agoraIso,
+    targetLocal6,
+    { next_eval_at: newValue, claimed_until: null, updated_at: nowIsoLocal3 },
+    nowIsoLocal3,
   );
-  if (!aplicado.ok) return aplicado;
+  if (!appliedLocal2.ok) return appliedLocal2;
 
-  await registraEvento(deps, alvo, "snoozed_manual", {
-    de: alvo.next_eval_at,
-    next_eval_at: novo,
+  await recordsEvent(deps, targetLocal6, "snoozed_manual", {
+    de: targetLocal6.next_eval_at,
+    next_eval_at: newValue,
   });
-  await registraNaTimeline(deps, alvo, "followup_snoozed", "The flow's next step was rescheduled", {
-    enrollment_id: alvo.id,
-    de: alvo.next_eval_at,
-    para: novo,
+  await recordsInTimeline(deps, targetLocal6, "followup_snoozed", "The flow's next step was rescheduled", {
+    enrollment_id: targetLocal6.id,
+    de: targetLocal6.next_eval_at,
+    para: newValue,
   });
 
-  return { ok: true, enrollment: alvo, status_novo: alvo.status, next_eval_at: novo };
+  return { ok: true, enrollment: targetLocal6, status_novo: targetLocal6.status, next_eval_at: newValue };
 }
 
 export async function pulaPassoDoEnrollment(
@@ -466,30 +466,30 @@ export async function pulaPassoDoEnrollment(
   id: string,
   edgeId?: string | null,
 ): Promise<ResultadoDaIntervencao> {
-  const agora = deps.agora ?? new Date();
-  const agoraIso = agora.toISOString();
-  const aberto = await abre(
+  const nowLocal6 = deps.agora ?? new Date();
+  const nowIsoLocal4 = nowLocal6.toISOString();
+  const openLocal3 = await opens(
     deps,
     id,
     podeAdiarOuPular,
     "You can only skip the step of a follow-up that's in progress (active or waiting for a reply).",
   );
-  if (!aberto.ok) return aberto;
-  const alvo = aberto.alvo;
+  if (!openLocal3.ok) return openLocal3;
+  const targetLocal7 = openLocal3.alvo;
 
-  const { data: versao, error: versaoErr } = await deps.supabase
+  const { data: version, error: versionErr } = await deps.supabase
     .from("followup_flow_versions")
     .select("graph")
     .eq("organization_id", deps.orgId)
-    .eq("id", alvo.version_id)
+    .eq("id", targetLocal7.version_id)
     .maybeSingle();
-  if (versaoErr) return { ok: false, codigo: "erro_interno", mensagem: versaoErr.message };
-  if (!versao) {
+  if (versionErr) return { ok: false, codigo: "erro_interno", mensagem: versionErr.message };
+  if (!version) {
     return { ok: false, codigo: "erro_interno", mensagem: "The flow version this follow-up runs on is gone." };
   }
 
-  const grafo = flowGraphSchema.safeParse(versao.graph);
-  if (!grafo.success) {
+  const graphLocal = flowGraphSchema.safeParse(version.graph);
+  if (!graphLocal.success) {
     return {
       ok: false,
       codigo: "erro_interno",
@@ -497,62 +497,62 @@ export async function pulaPassoDoEnrollment(
     };
   }
 
-  const origem = grafo.data.nodes.find((n) => n.id === alvo.current_node_id);
-  // Os nomes só descrevem as opções: falhar a leitura não pode impedir o pulo —
-  // a frase cai em "(não encontrada)" em vez de mostrar o id.
-  const citadas = await carregaEtapasCitadas(deps.supabase, deps.orgId, origem ? [origem] : []);
-  if (!citadas.ok) {
-    logger.warn("[followup.intervencao] nomes das etapas indisponíveis", { enrollment_id: alvo.id, erro: citadas.mensagem });
+  const originLocal = graphLocal.data.nodes.find((n) => n.id === targetLocal7.current_node_id);
+
+
+  const cited = await carregaEtapasCitadas(deps.supabase, deps.orgId, originLocal ? [originLocal] : []);
+  if (!cited.ok) {
+    logger.warn("[followup.intervencao] nomes das etapas indisponíveis", { enrollment_id: targetLocal7.id, erro: cited.mensagem });
   }
-  const escolha = escolheSaida(
-    grafo.data.edges,
-    alvo.current_node_id,
+  const selection = escolheSaida(
+    graphLocal.data.edges,
+    targetLocal7.current_node_id,
     edgeId,
-    origem,
-    citadas.ok ? nomesDasEtapas(citadas.etapas) : {},
+    originLocal,
+    cited.ok ? nomesDasEtapas(cited.etapas) : {},
   );
-  if (!escolha.ok) {
-    const mensagem =
-      escolha.codigo === "sem_caminho"
+  if (!selection.ok) {
+    const messageLocal2 =
+      selection.codigo === "sem_caminho"
         ? "This step has no output in the flow — there's nowhere to skip to."
-        : escolha.codigo === "caminho_invalido"
+        : selection.codigo === "caminho_invalido"
           ? "The chosen path doesn't leave this step."
           : "This step has more than one path. Choose which way to go.";
-    return { ok: false, codigo: escolha.codigo, mensagem, detalhes: { opcoes: escolha.opcoes } };
+    return { ok: false, codigo: selection.codigo, mensagem: messageLocal2, detalhes: { opcoes: selection.opcoes } };
   }
 
-  const destino = escolha.edge.target;
-  const aplicado = await aplicaPatchComGuarda(
+  const destination = selection.edge.target;
+  const appliedLocal3 = await appliesPatchWithGuard(
     deps,
-    alvo,
+    targetLocal7,
     {
-      current_node_id: destino,
-      // `active` + agora: o passo seguinte é avaliado no próximo tick, que é
-      // exatamente o que o motor faria ao avançar sozinho (`advance`).
-      status: "active",
-      next_eval_at: agoraIso,
-      // O passo é CONSUMIDO. Sem isto, o dedup do engine (`${nó}:${passo}`) e o
-      // `resolveWaitPhase` (que olha o passo anterior NESTE nó) leriam a chegada …
-      steps_taken: alvo.steps_taken + 1,
-      claimed_until: null,
-      updated_at: agoraIso,
-    },
-    agoraIso,
-  );
-  if (!aplicado.ok) return aplicado;
+      current_node_id: destination,
 
-  await registraEvento(deps, alvo, "skipped_manual", {
-    from_node_id: alvo.current_node_id,
-    next_node_id: destino,
-    edge_id: escolha.edge.id,
+
+      status: "active",
+      next_eval_at: nowIsoLocal4,
+
+
+      steps_taken: targetLocal7.steps_taken + 1,
+      claimed_until: null,
+      updated_at: nowIsoLocal4,
+    },
+    nowIsoLocal4,
+  );
+  if (!appliedLocal3.ok) return appliedLocal3;
+
+  await recordsEvent(deps, targetLocal7, "skipped_manual", {
+    from_node_id: targetLocal7.current_node_id,
+    next_node_id: destination,
+    edge_id: selection.edge.id,
   });
-  await registraNaTimeline(
+  await recordsInTimeline(
     deps,
-    alvo,
+    targetLocal7,
     "followup_step_skipped",
     "The flow went straight to the next step",
-    { enrollment_id: alvo.id, de: alvo.current_node_id, para: destino },
+    { enrollment_id: targetLocal7.id, de: targetLocal7.current_node_id, para: destination },
   );
 
-  return { ok: true, enrollment: alvo, status_novo: "active", next_eval_at: agoraIso };
+  return { ok: true, enrollment: targetLocal7, status_novo: "active", next_eval_at: nowIsoLocal4 };
 }

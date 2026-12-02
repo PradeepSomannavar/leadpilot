@@ -9,14 +9,14 @@ import { isPublicPath } from "@/lib/auth/public-paths";
 import { readFileSync } from "node:fs";
 
 describe("social OAuth return", () => {
-  it("expõe apenas o landing inerte, nunca a rota protegida de conexões", () => {
+  it("only exposes the inert landing, never the protected route of connections", () => {
     expect(isPublicPath("/auth/social-return")).toBe(true);
     expect(isPublicPath("/auth/social-return/admin")).toBe(false);
     expect(isPublicPath("/app/connections")).toBe(false);
     expect(isPublicPath("/api/v1/channels/social")).toBe(false);
   });
 
-  it("entrega um documento same-origin com destino fixo sem refletir tokens", async () => {
+  it("delivers a same-origin document with a fixed destination without reflecting tokens", async () => {
     const response = await GET(new Request("http://localhost/auth/social-return"));
     const html = await response.text();
     expect(response.status).toBe(200);
@@ -39,11 +39,11 @@ describe("social OAuth return", () => {
     ["?error=access_denied", "/app/connections?aba=sociais&error=1"],
     ["?error=x&connected=facebook", "/app/connections?aba=sociais&error=1"],
     ["", "/app/connections?aba=sociais"],
-  ])("volta %j com o desfecho para %s sem refletir a query", async (query, esperado) => {
+  ])("returns %j with the outcome to %s without reflecting the query", async (query, expected) => {
     const response = await GET(new Request(`http://localhost/auth/social-return${query}`));
     const html = await response.text();
     const script = html.match(/<script>(.*?)<\/script>/)![1]!;
-    expect(script).toBe(`window.location.replace(${JSON.stringify(esperado)});`);
+    expect(script).toBe(`window.location.replace(${JSON.stringify(expected)});`);
     expect(response.headers.get("content-security-policy")).toContain(
       createHash("sha256").update(script).digest("base64"),
     );
@@ -52,7 +52,7 @@ describe("social OAuth return", () => {
     }
   });
 
-  it("aponta novos fluxos de autorização emitidos para o landing", () => {
+  it("points out new authorization flows issued for the landing", () => {
     expect(readFileSync("app/api/v1/channels/social/route.ts", "utf8")).toContain(
       "redirect_url: `${publicBase()}/auth/social-return`",
     );

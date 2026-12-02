@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Guarda de entrada do executor próprio: roda ANTES de todo job, e job que ela
-# recusa não executa nenhum passo (exit != 0 → "the job will not run and will be
-# marked as failed", docs do GitHub sobre ACTIONS_RUNNER_HOOK_JOB_STARTED).
+# Input guard of the executor itself: runs BEFORE every job, and the job that it
+# refuses does not execute any step (exit != 0 → "the job will not run and will
+# be marked as failed", docs from GitHub about ACTIONS_RUNNER_HOOK_JOB_STARTED).
 #
-# Por que a guarda mora AQUI e não no `runs-on` dos workflows: o repositório é
-# público, e num `pull_request` de fork o GitHub roda o workflow da BRANCH DO
-# FORK. Quem abre o PR pode reescrever `runs-on:` para mirar esta máquina — a
-# expressão dos nossos YAML só decide para quem não a edita. Este arquivo é
-# gravado na imagem do executor, fora do alcance de qualquer PR, e é lido pelo
-# processo do runner antes do checkout.
+# Why does the guard live HERE and not in the `runs-on` of the
+# workflows: the repository is public, and in a fork `pull_request` the
+# GitHub runs the FORK BRANCH workflow. Whoever opens the PR can rewrite
+# `runs-on:` to target this machine — the expression of our YAML only
+# decides for those who don't edit it. This file is written to the runner
+# image, out of reach of any PR, and is read by the runner process before checkout.
 #
-# Aceita só o que já exige permissão de escrita no repositório, e nunca de bot:
+# Only accepts what already requires permission to write to the repository, and never from a bot:
 #   - push, workflow_dispatch, schedule, merge_group;
-#   - pull_request cuja branch mora NESTE repositório (não num fork).
-# Recusa todo o resto — inclusive pull_request_target e qualquer evento novo que
-# o GitHub venha a criar. Na dúvida (payload ilegível, campo ausente), recusa.
+#   - pull_request whose branch lives in THIS repository (not in a fork).
+# Refuse everything else — including pull_request_target and any new event
+# that GitHub creates. If in doubt (illegible payload, missing field), refuse.
 set -uo pipefail
 
 REPO_ESPERADO="${DESKCOMM_REPO_ESPERADO:-melgarafael/DeskcommCRM}"
@@ -27,10 +27,10 @@ recusa() {
 [ "${GITHUB_REPOSITORY:-}" = "$REPO_ESPERADO" ] \
   || recusa "repositório '${GITHUB_REPOSITORY:-<vazio>}' não é ${REPO_ESPERADO}"
 
-# Bot nunca: o dependabot abre PR com branch DESTE repositório, então passaria
-# na regra de origem abaixo e rodaria atualização de dependência com o Docker do
-# host. O roteamento dos workflows já o manda ao GitHub; isto vale para quem não
-# segue o roteamento.
+# Bot never: dependabot opens PR with branch FROM THIS repository,
+# then it would pass the origin rule below and run dependency
+# update with the host's Docker. The workflow routing already sends
+# it to GitHub; This applies to those who do not follow the routing.
 case "${GITHUB_ACTOR:-}" in
   *"[bot]") recusa "ator '${GITHUB_ACTOR}' é bot (bots rodam nas máquinas do GitHub)" ;;
 esac

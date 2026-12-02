@@ -24,8 +24,8 @@ export interface DepsDoRitmo {
   lerCanalDaConversa(organizationId: string, conversationId: string): Promise<CanalDaConversa | null>;
   lerCanalDaSessao?(organizationId: string, channelSessionId: string): Promise<CanalDaConversa | null>;
   pacing: {
-    decide(organizationId: string, channelSessionId: string, agora: Date): Promise<DecisaoDeEspacamento>;
-    registraEnvio(organizationId: string, channelSessionId: string, quando: Date): Promise<void>;
+    decide(organizationId: string, channelSessionId: string, now: Date): Promise<DecisaoDeEspacamento>;
+    registraEnvio(organizationId: string, channelSessionId: string, when: Date): Promise<void>;
   };
   sleep(ms: number): Promise<void>;
   agora(): Date;
@@ -39,7 +39,7 @@ export type EntradaDoFreio =
 /** O que `segurarEnvioPorToken` devolve e `registrarEnvioPorToken` consome. */
 export type EnvioSegurado = { channelSessionId: string } | null;
 
-function temRiscoDeBan(provider: string | null): boolean {
+function hasRiskOfBan(provider: string | null): boolean {
   try {
     return capabilitiesOf((provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider).banRisk;
   } catch {
@@ -52,37 +52,37 @@ function temRiscoDeBan(provider: string | null): boolean {
 /** Segura o envio até o número poder mandar, ou recusa com 429. */
 export async function segurarEnvioPorToken(
   deps: DepsDoRitmo,
-  entrada: EntradaDoFreio,
+  entry: EntradaDoFreio,
 ): Promise<EnvioSegurado> {
-  const canal =
-    "channelSessionId" in entrada
+  const channel =
+    "channelSessionId" in entry
       ? await (deps.lerCanalDaSessao
-          ? deps.lerCanalDaSessao(entrada.organizationId, entrada.channelSessionId)
+          ? deps.lerCanalDaSessao(entry.organizationId, entry.channelSessionId)
           : null)
-      : await deps.lerCanalDaConversa(entrada.organizationId, entrada.conversationId);
-  if (!canal || !temRiscoDeBan(canal.provider)) return null;
+      : await deps.lerCanalDaConversa(entry.organizationId, entry.conversationId);
+  if (!channel || !hasRiskOfBan(channel.provider)) return null;
 
-  const agora = deps.agora();
-  const decisao = await deps.pacing.decide(entrada.organizationId, canal.channelSessionId, agora);
-  if (decisao.liberado) return { channelSessionId: canal.channelSessionId };
+  const now = deps.agora();
+  const decision = await deps.pacing.decide(entry.organizationId, channel.channelSessionId, now);
+  if (decision.liberado) return { channelSessionId: channel.channelSessionId };
 
-  const esperaMs = Math.max(0, decisao.liberaEm.getTime() - agora.getTime());
-  if (decisao.motivo === "espacamento" && esperaMs <= ESPERA_MAXIMA_MS) {
-    await deps.sleep(esperaMs);
-    return { channelSessionId: canal.channelSessionId };
+  const waitMs = Math.max(0, decision.liberaEm.getTime() - now.getTime());
+  if (decision.motivo === "espacamento" && waitMs <= ESPERA_MAXIMA_MS) {
+    await deps.sleep(waitMs);
+    return { channelSessionId: channel.channelSessionId };
   }
 
-  const retryAfterSeconds = Math.max(1, Math.ceil(esperaMs / 1000));
-  const liberaEm = decisao.liberaEm.toISOString();
+  const retryAfterSeconds = Math.max(1, Math.ceil(waitMs / 1000));
+  const releasesAt = decision.liberaEm.toISOString();
   // O valor vai no texto, não só em `details`: o servidor MCP devolve ao cliente apenas a
   // mensagem do erro (lib/mcp/server.ts), e um modelo sem o horário não sabe quando voltar.
   throw new ApiError(
     429,
     "rate_limited",
-    { motivo: decisao.motivo, libera_em: liberaEm, retry_after_seconds: retryAfterSeconds },
-    entrada.requestId,
-    decisao.motivo === "teto_diario"
-      ? `This number has reached today's sending limit. Try again after ${liberaEm} (in ${retryAfterSeconds}s).`
+    { motivo: decision.motivo, libera_em: releasesAt, retry_after_seconds: retryAfterSeconds },
+    entry.requestId,
+    decision.motivo === "teto_diario"
+      ? `This number has reached today's sending limit. Try again after ${releasesAt} (in ${retryAfterSeconds}s).`
       : `Sending too fast for this number. Try again in ${retryAfterSeconds}s.`,
   );
 }
@@ -91,11 +91,11 @@ export async function segurarEnvioPorToken(
 export async function registrarEnvioPorToken(
   deps: Pick<DepsDoRitmo, "pacing" | "agora">,
   organizationId: string,
-  segurado: EnvioSegurado,
+  reserved: EnvioSegurado,
   status: string,
 ): Promise<void> {
-  if (!segurado || status === "failed") return;
-  await deps.pacing.registraEnvio(organizationId, segurado.channelSessionId, deps.agora());
+  if (!reserved || status === "failed") return;
+  await deps.pacing.registraEnvio(organizationId, reserved.channelSessionId, deps.agora());
 }
 
 /** As dependências reais. `admin` é service role: toda leitura filtra `organization_id`. */
@@ -108,14 +108,14 @@ export async function depsDoRitmo(admin: SupabaseClient): Promise<DepsDoRitmo> {
         .eq("organization_id", organizationId)
         .eq("id", conversationId)
         .maybeSingle();
-      const linha = data as {
+      const row = data as {
         channel_session_id: string | null;
         channel_sessions: { provider: string | null } | null;
       } | null;
-      if (!linha?.channel_session_id) return null;
+      if (!row?.channel_session_id) return null;
       return {
-        channelSessionId: linha.channel_session_id,
-        provider: linha.channel_sessions?.provider ?? null,
+        channelSessionId: row.channel_session_id,
+        provider: row.channel_sessions?.provider ?? null,
       };
     },
     async lerCanalDaSessao(organizationId, channelSessionId) {
@@ -125,11 +125,11 @@ export async function depsDoRitmo(admin: SupabaseClient): Promise<DepsDoRitmo> {
         .eq("organization_id", organizationId)
         .eq("id", channelSessionId)
         .maybeSingle();
-      const linha = data as { id: string; provider: string | null } | null;
-      if (!linha?.id) return null;
+      const row = data as { id: string; provider: string | null } | null;
+      if (!row?.id) return null;
       return {
-        channelSessionId: linha.id,
-        provider: linha.provider ?? null,
+        channelSessionId: row.id,
+        provider: row.provider ?? null,
       };
     },
     pacing: await criarPacingDoCanal(admin),

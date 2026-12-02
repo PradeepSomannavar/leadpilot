@@ -10,13 +10,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("DeepSeek é aceita na ESCRITA", () => {
-  it("está na lista única de que derivam todas as portas de escrita", () => {
+describe("DeepSeek is accepted in WRITING", () => {
+  it("is in the single list from which all writing ports derive", () => {
     expect(IDS_DE_PROVEDOR).toContain("deepseek");
     expect(ehProvedorSuportado("deepseek")).toBe(true);
   });
 
-  it("o schema de versão de agente aceita provider=deepseek", () => {
+  it("agent version schema accepts provider=deepseek", () => {
     const r = versionCreateSchema.safeParse({
       system_prompt: "Você é um atendente útil e cordial.",
       provider: "deepseek",
@@ -28,8 +28,8 @@ describe("DeepSeek é aceita na ESCRITA", () => {
   });
 });
 
-describe("DeepSeek é executável", () => {
-  it("declara os campos que a tela precisa", () => {
+describe("DeepSeek is executable", () => {
+  it("declares the fields that the screen needs", () => {
     const p = PROVEDOR_POR_ID.get("deepseek");
     expect(p).toBeDefined();
     expect(p!.rotulo.trim().length).toBeGreaterThan(0);
@@ -40,26 +40,26 @@ describe("DeepSeek é executável", () => {
     expect(p!.prefixoDaChave).toBe("sk-…");
   });
 
-  it("o registry de PRODUÇÃO tem a fábrica", () => {
+  it("the PRODUCTION registry has the factory", () => {
     expect(createDefaultRegistry()["deepseek"]).toBeTypeOf("function");
   });
 
-  it("a fábrica honra um endpoint próprio (é OpenAI-compatível)", () => {
-    const modelo = createDefaultRegistry()["deepseek"]!(
+  it("the factory honors its own endpoint (it is OpenAI-compatible)", () => {
+    const template = createDefaultRegistry()["deepseek"]!(
       "sk-de-teste",
       "deepseek-flash",
       "https://gateway.exemplo/v1",
     );
-    expect(modelo).toBeDefined();
+    expect(template).toBeDefined();
   });
 
-  it("o runtime de ENSAIO executa deepseek (buildModel)", () => {
+  it("the TEST runtime runs deepseek (buildModel)", () => {
     expect(() => buildModel("deepseek", "sk-de-teste", "deepseek-flash")).not.toThrow();
   });
 
-  it("o validador de chave conhece deepseek (não cai em unknown_provider)", async () => {
-    // A prova tem de ser um endpoint AUTENTICADO — 401 é a resposta honesta de
-    // chave ruim, e é o que separa "conheço o provedor" de "cai no default".
+  it("key validator knows deepseek (does not fall under unknown_provider)", async () => {
+
+
     vi.stubGlobal(
       "fetch",
       vi.fn(

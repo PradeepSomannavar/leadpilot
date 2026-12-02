@@ -2,34 +2,34 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 import {
-  chaveDeCobranca, comoServidor, criarOrg, criarPlano, criarUsuarios, erroDe, numero, tornarPlatformAdmin, uuid, valor,
+  chaveDeCobranca, comoServidor as asServidor, criarOrg as createOrg, criarPlano as createPlano, criarUsuarios as createUsuarios, erroDe as errorDe, numero, tornarPlatformAdmin, uuid, valor as value,
 } from "./cobranca-helpers";
 
 const P = "c0b00660-0000-4000-8000";
 const org = (n: number) => uuid(P, n);
-const CLIENTE = uuid(P, 101);
-const DONO = uuid(P, 102);
+const CUSTOMER = uuid(P, 101);
+const OWNER = uuid(P, 102);
 const PADRAO = uuid(P, 901);
-const OFERECIDO = uuid(P, 902);
-const SEM_TESTE = uuid(P, 903);
+const OFFERED = uuid(P, 902);
+const WITHOUTTESTE = uuid(P, 903);
 
-/** `estado|plano|dias de teste grátis`, ou `isenta`. */
-function assinatura(orgId: string): string {
-  return valor(`select coalesce((select estado || '|' || plano_id || '|' || round(extract(epoch from (trial_ate - created_at)) / 86400)
+
+function signature(orgId: string): string {
+  return value(`select coalesce((select estado || '|' || plano_id || '|' || round(extract(epoch from (trial_ate - created_at)) / 86400)
                   from public.cobranca_assinaturas where organization_id = '${orgId}'), 'isenta');`);
 }
-const situacao = (orgId: string) =>
-  valor(`select status || '|' || coalesce(suspended_kind, '-') from public.organizations where id = '${orgId}';`);
-const existe = (orgId: string) => numero(`select count(*) from public.organizations where id = '${orgId}';`);
+const status = (orgId: string) =>
+  value(`select status || '|' || coalesce(suspended_kind, '-') from public.organizations where id = '${orgId}';`);
+const exists = (orgId: string) => numero(`select count(*) from public.organizations where id = '${orgId}';`);
 
-function orgComEscolha(id: string, plano: string): string {
+function orgWithChoice(id: string, plan: string): string {
   return `insert into public.organizations (id, slug, legal_name, display_name, created_by, settings)
-            values ('${id}', 'cob-entrada-${id.slice(-3)}', 'x', 'x', '${CLIENTE}', '{"cobranca_signup_plan_id": "${plano}"}'::jsonb)`;
+            values ('${id}', 'cob-entrada-${id.slice(-3)}', 'x', 'x', '${CUSTOMER}', '{"cobranca_signup_plan_id": "${plan}"}'::jsonb)`;
 }
 
-/** Roda `fn` com só estes planos vigentes no papel de padrão e de oferecidos; restaura depois. */
-function comPlanos(p: { padrao: string | null; oferecidos: string[] }, fn: () => void): void {
-  // Em dois comandos: só pode haver UM padrão, e trocar num UPDATE só esbarra no índice.
+
+function withPlans(p: { padrao: string | null; oferecidos: string[] }, fn: () => void): void {
+
   sql(`update public.cobranca_planos set padrao_no_cadastro = false;
        update public.cobranca_planos set padrao_no_cadastro = true where id::text = '${p.padrao ?? ""}';
        update public.cobranca_planos
@@ -43,88 +43,88 @@ function comPlanos(p: { padrao: string | null; oferecidos: string[] }, fn: () =>
 }
 
 beforeAll(() => {
-  criarUsuarios([
-    [CLIENTE, "cliente-entrada-0660@invariant.test"],
-    [DONO, "dono-entrada-0660@invariant.test"],
+  createUsuarios([
+    [CUSTOMER, "cliente-entrada-0660@invariant.test"],
+    [OWNER, "dono-entrada-0660@invariant.test"],
   ]);
-  tornarPlatformAdmin(DONO, "full", DONO);
-  criarPlano({ id: PADRAO, nome: "Sign-up", trialDias: 7, padrao: true });
-  criarPlano({ id: OFERECIDO, nome: "Oferecido", trialDias: 30 });
-  criarPlano({ id: SEM_TESTE, nome: "Sem teste grátis", trialDias: 0 });
+  tornarPlatformAdmin(OWNER, "full", OWNER);
+  createPlano({ id: PADRAO, nome: "Sign-up", trialDias: 7, padrao: true });
+  createPlano({ id: OFFERED, nome: "Oferecido", trialDias: 30 });
+  createPlano({ id: WITHOUTTESTE, nome: "Sem teste grátis", trialDias: 0 });
   chaveDeCobranca("ligado");
 });
 
-describe("0679 — entrada paga na criação da organização", () => {
-  it("⭐ plano de 0 dias (padrão): nasce em trial vencido, SUSPENSA por cobrança e com a entrada pendente", () => {
-    comPlanos({ padrao: SEM_TESTE, oferecidos: [SEM_TESTE] }, () => criarOrg(org(1), "cob-entrada-1", CLIENTE));
-    expect(assinatura(org(1))).toBe(`trial|${SEM_TESTE}|0`);
-    expect(situacao(org(1))).toBe("suspended|cobranca");
-    expect(valor(`select pagamento_inicial_pendente::text from public.cobranca_assinaturas where organization_id = '${org(1)}';`)).toBe("true");
+describe("0679 — entry paid upon creation of the organization", () => {
+  it("⭐ 0-day plan (standard): starts on an expired trial, SUSPENDED due to charges and pending entry", () => {
+    withPlans({ padrao: WITHOUTTESTE, oferecidos: [WITHOUTTESTE] }, () => createOrg(org(1), "cob-entrada-1", CUSTOMER));
+    expect(signature(org(1))).toBe(`trial|${WITHOUTTESTE}|0`);
+    expect(status(org(1))).toBe("suspended|cobranca");
+    expect(value(`select pagamento_inicial_pendente::text from public.cobranca_assinaturas where organization_id = '${org(1)}';`)).toBe("true");
   });
 
-  it("plano com dias de teste: nasce ativa, sem entrada pendente (o controle do caso acima)", () => {
-    criarOrg(org(2), "cob-entrada-2", CLIENTE);
-    expect(assinatura(org(2))).toBe(`trial|${PADRAO}|7`);
-    expect(situacao(org(2))).toBe("active|-");
-    expect(valor(`select pagamento_inicial_pendente::text from public.cobranca_assinaturas where organization_id = '${org(2)}';`)).toBe("false");
+  it("plan with trial days: active, without pending entry (the control case above)", () => {
+    createOrg(org(2), "cob-entrada-2", CUSTOMER);
+    expect(signature(org(2))).toBe(`trial|${PADRAO}|7`);
+    expect(status(org(2))).toBe("active|-");
+    expect(value(`select pagamento_inicial_pendente::text from public.cobranca_assinaturas where organization_id = '${org(2)}';`)).toBe("false");
   });
 
-  it("⭐ fn_create_tenant_with_owner com plano de 0 dias: a org do dono também nasce suspensa", () => {
-    const corpo = JSON.stringify({ display_name: "Entrada 3", slug: "cob-entrada-tenant-3", owner_email: "dono-real-3-0660@invariant.test", plano_id: SEM_TESTE });
-    const id = valor(comoServidor(`select public.fn_create_tenant_with_owner('${DONO}', '${uuid(P, 503)}', '${corpo}'::jsonb, 'abcd')->>'id'`));
-    expect(assinatura(id)).toBe(`trial|${SEM_TESTE}|0`);
-    expect(situacao(id)).toBe("suspended|cobranca");
+  it("⭐ fn_create_tenant_with_owner with 0-day plan: the owner's org is also suspended", () => {
+    const body = JSON.stringify({ display_name: "Entrada 3", slug: "cob-entrada-tenant-3", owner_email: "dono-real-3-0660@invariant.test", plano_id: WITHOUTTESTE });
+    const id = value(asServidor(`select public.fn_create_tenant_with_owner('${OWNER}', '${uuid(P, 503)}', '${body}'::jsonb, 'abcd')->>'id'`));
+    expect(signature(id)).toBe(`trial|${WITHOUTTESTE}|0`);
+    expect(status(id)).toBe("suspended|cobranca");
   });
 
-  it("⭐ plano escolhido no cadastro: vale o escolhido, e o campo transitório some de settings", () => {
-    sql(`${orgComEscolha(org(4), OFERECIDO)};`);
-    expect(assinatura(org(4))).toBe(`trial|${OFERECIDO}|30`);
-    expect(valor(`select (settings ? 'cobranca_signup_plan_id')::text from public.organizations where id = '${org(4)}';`)).toBe("false");
+  it("⭐ plan chosen during registration: the chosen one applies, and the transitional field disappears from settings", () => {
+    sql(`${orgWithChoice(org(4), OFFERED)};`);
+    expect(signature(org(4))).toBe(`trial|${OFFERED}|30`);
+    expect(value(`select (settings ? 'cobranca_signup_plan_id')::text from public.organizations where id = '${org(4)}';`)).toBe("false");
   });
 
-  it("⭐ plano escolhido que não é (mais) oferecido: vale como sem escolha e a org nasce no PADRÃO, sem o campo", () => {
-    comPlanos({ padrao: PADRAO, oferecidos: [PADRAO] }, () => sql(`${orgComEscolha(org(5), OFERECIDO)};`));
-    expect(assinatura(org(5))).toBe(`trial|${PADRAO}|7`);
-    expect(valor(`select (settings ? 'cobranca_signup_plan_id')::text from public.organizations where id = '${org(5)}';`)).toBe("false");
+  it("⭐ chosen plan that is (no longer) offered: it counts as no choice and the org is born in the STANDARD, without the field", () => {
+    withPlans({ padrao: PADRAO, oferecidos: [PADRAO] }, () => sql(`${orgWithChoice(org(5), OFFERED)};`));
+    expect(signature(org(5))).toBe(`trial|${PADRAO}|7`);
+    expect(value(`select (settings ? 'cobranca_signup_plan_id')::text from public.organizations where id = '${org(5)}';`)).toBe("false");
   });
 
-  it("plano escolhido inválido e sem padrão (com oferecido): a mesma recusa de quem não escolheu — plano_obrigatorio", () => {
-    comPlanos({ padrao: null, oferecidos: [OFERECIDO] }, () => {
-      expect(erroDe(orgComEscolha(org(10), SEM_TESTE))).toContain("plano_obrigatorio");
-      expect(erroDe(orgComEscolha(org(11), "nao-e-uuid"))).toContain("plano_obrigatorio");
+  it("plan chosen invalid and without standard (with offered): the same refusal as those who did not choose — mandatory_plan", () => {
+    withPlans({ padrao: null, oferecidos: [OFFERED] }, () => {
+      expect(errorDe(orgWithChoice(org(10), WITHOUTTESTE))).toContain("plano_obrigatorio");
+      expect(errorDe(orgWithChoice(org(11), "nao-e-uuid"))).toContain("plano_obrigatorio");
     });
-    expect(existe(org(10)) + existe(org(11))).toBe(0);
+    expect(exists(org(10)) + exists(org(11))).toBe(0);
   });
 });
 
-describe("doc 146, opção B — quem não tem plano nenhum segue como antes", () => {
-  it("⭐ sem plano nenhum (nem padrão, nem oferecido): o cliente cria a org e ela nasce isenta", () => {
-    comPlanos({ padrao: null, oferecidos: [] }, () => criarOrg(org(6), "cob-entrada-6", CLIENTE));
-    expect(existe(org(6))).toBe(1);
-    expect(assinatura(org(6))).toBe("isenta");
-    expect(situacao(org(6))).toBe("active|-");
+describe("doc 146, option B — those who have no plan continue as before", () => {
+  it("⭐ without any plan (neither standard nor offered): the client creates the org and it is born free", () => {
+    withPlans({ padrao: null, oferecidos: [] }, () => createOrg(org(6), "cob-entrada-6", CUSTOMER));
+    expect(exists(org(6))).toBe(1);
+    expect(signature(org(6))).toBe("isenta");
+    expect(status(org(6))).toBe("active|-");
   });
 
-  it("⭐ plano oferecido e sem padrão: o cadastro sem escolha é recusado com plano_obrigatorio", () => {
-    comPlanos({ padrao: null, oferecidos: [OFERECIDO] }, () => {
-      expect(erroDe(`insert into public.organizations (id, slug, legal_name, display_name, created_by)
-        values ('${org(7)}', 'cob-entrada-7', 'x', 'x', '${CLIENTE}')`)).toContain("plano_obrigatorio");
+  it("⭐ plan offered and without standard: registration without choice is refused with obligatory_plan", () => {
+    withPlans({ padrao: null, oferecidos: [OFFERED] }, () => {
+      expect(errorDe(`insert into public.organizations (id, slug, legal_name, display_name, created_by)
+        values ('${org(7)}', 'cob-entrada-7', 'x', 'x', '${CUSTOMER}')`)).toContain("plano_obrigatorio");
     });
-    expect(existe(org(7))).toBe(0);
+    expect(exists(org(7))).toBe(0);
   });
 
-  it("plano oferecido só ARQUIVADO não conta: segue sem plano nenhum e nasce isenta", () => {
-    sql(`update public.cobranca_planos set arquivado_em = now() where id = '${OFERECIDO}';`);
+  it("plan offered only ARCHIVED does not count: continues without any plan and is born exempt", () => {
+    sql(`update public.cobranca_planos set arquivado_em = now() where id = '${OFFERED}';`);
     try {
-      comPlanos({ padrao: null, oferecidos: [OFERECIDO] }, () => criarOrg(org(8), "cob-entrada-8", CLIENTE));
+      withPlans({ padrao: null, oferecidos: [OFFERED] }, () => createOrg(org(8), "cob-entrada-8", CUSTOMER));
     } finally {
-      sql(`update public.cobranca_planos set arquivado_em = null where id = '${OFERECIDO}';`);
+      sql(`update public.cobranca_planos set arquivado_em = null where id = '${OFFERED}';`);
     }
-    expect(assinatura(org(8))).toBe("isenta");
+    expect(signature(org(8))).toBe("isenta");
   });
 
-  it("com padrão: nasce no padrão", () => {
-    criarOrg(org(9), "cob-entrada-9", CLIENTE);
-    expect(assinatura(org(9))).toBe(`trial|${PADRAO}|7`);
+  it("with pattern: born in the pattern", () => {
+    createOrg(org(9), "cob-entrada-9", CUSTOMER);
+    expect(signature(org(9))).toBe(`trial|${PADRAO}|7`);
   });
 });

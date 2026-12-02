@@ -12,132 +12,132 @@ import {
 } from "@/app/api/v1/cron/data-retention/route";
 import { RETENCAO_MIDIA_DIAS_PISO } from "@/lib/retencao/politica";
 
-const RAIZ = process.cwd();
-const MIGRACAO = join(
-  RAIZ,
+const ROOT = process.cwd();
+const MIGRATION = join(
+  ROOT,
   "supabase",
   "migrations",
   "20261005200301_0557_retencao_de_midia_opt_in_e_marcador.sql",
 );
-const BASELINE = join(RAIZ, "supabase", "baseline.sql");
+const BASELINE = join(ROOT, "supabase", "baseline.sql");
 
-const migracao = readFileSync(MIGRACAO, "utf8");
+const migration = readFileSync(MIGRATION, "utf8");
 const baseline = readFileSync(BASELINE, "utf8");
 
 const adapter = {
   fetchInboundMedia: vi.fn(async () => ({ buffer: new ArrayBuffer(8), mime: "image/jpeg" })),
 };
-let mensagem: Record<string, unknown> | null = null;
-const cadeiaMensagem = {
-  select: () => cadeiaMensagem,
-  eq: () => cadeiaMensagem,
-  maybeSingle: async () => ({ data: mensagem, error: null }),
+let message: Record<string, unknown> | null = null;
+const chainMessage = {
+  select: () => chainMessage,
+  eq: () => chainMessage,
+  maybeSingle: async () => ({ data: message, error: null }),
 };
 
-/** O apêndice do baseline, da marca da 0557 até a função SEGUINTE a ela. */
-const apendice = (() => {
-  const inicio = baseline.indexOf(
+
+const appendix = (() => {
+  const start = baseline.indexOf(
     "-- ---- a limpeza de mídia ganha interruptor, marca a mensagem e obedece à LGPD (migration 0557) ----",
   );
-  expect(inicio).toBeGreaterThan(0);
-  const corpo = baseline.indexOf("create or replace function public.fn_enfileirar_midia_vencida", inicio);
-  expect(corpo).toBeGreaterThan(0);
-  const depois = baseline.indexOf("\ncreate or replace function public.fn_", corpo + 10);
-  return baseline.slice(inicio, depois > 0 ? depois : corpo + 8000);
+  expect(start).toBeGreaterThan(0);
+  const body = baseline.indexOf("create or replace function public.fn_enfileirar_midia_vencida", start);
+  expect(body).toBeGreaterThan(0);
+  const after = baseline.indexOf("\ncreate or replace function public.fn_", body + 10);
+  return baseline.slice(start, after > 0 ? after : body + 8000);
 })();
 
-/** O corpo do passo VENCIDAS — de `1. VENCIDAS` ao `2. ÓRFÃOS`. */
-function corpoDeVencidas(sql: string): string {
-  const inicio = sql.indexOf("1. VENCIDAS");
-  const fim = sql.indexOf("2. ÓRFÃOS", inicio);
-  expect(inicio).toBeGreaterThan(0);
-  expect(fim).toBeGreaterThan(inicio);
-  return sql.slice(inicio, fim);
+
+function bodyOfOverdue(sql: string): string {
+  const start = sql.indexOf("1. VENCIDAS");
+  const end = sql.indexOf("2. ÓRFÃOS", start);
+  expect(start).toBeGreaterThan(0);
+  expect(end).toBeGreaterThan(start);
+  return sql.slice(start, end);
 }
 
-describe("a retenção de mídia existe no schema, das DUAS formas que o self-host aplica", () => {
-  it("a limpeza continua LIGADA para quem já existe: default TRUE e nenhum UPDATE no interruptor", () => {
-    for (const [rotulo, sql] of [
-      ["migration", migracao],
-      ["baseline", apendice],
+describe("media retention exists in the schema, in BOTH ways that the self-host applies", () => {
+  it("cleaning remains ON for those that already exist: default TRUE and no UPDATE on the switch", () => {
+    for (const [label, sql] of [
+      ["migration", migration],
+      ["baseline", appendix],
     ] as const) {
-      expect(sql, rotulo).toContain(
+      expect(sql, label).toContain(
         "add column if not exists media_retention_enforced boolean not null default true",
       );
-      expect(sql, rotulo).not.toMatch(/set\s+media_retention_enforced\s*=/);
+      expect(sql, label).not.toMatch(/set\s+media_retention_enforced\s*=/);
     }
   });
 
-  it("a função só expira organização LIGADA (sem enforced, nada expira)", () => {
-    for (const [rotulo, sql] of [
-      ["migration", migracao],
-      ["baseline", apendice],
+  it("the function only expires ON organization (without enforced, nothing expires)", () => {
+    for (const [label, sql] of [
+      ["migration", migration],
+      ["baseline", appendix],
     ] as const) {
-      const vencidas = corpoDeVencidas(sql);
-      expect(vencidas, rotulo).toContain("and o.media_retention_enforced");
-      // O gate está ANTES do corte, senão ele filtra depois de já ter escolhido.
-      expect(vencidas.indexOf("and o.media_retention_enforced"), rotulo).toBeLessThan(
-        vencidas.indexOf("order by m.created_at"),
+      const overdue = bodyOfOverdue(sql);
+      expect(overdue, label).toContain("and o.media_retention_enforced");
+
+      expect(overdue.indexOf("and o.media_retention_enforced"), label).toBeLessThan(
+        overdue.indexOf("order by m.created_at"),
       );
     }
   });
 
-  it("o piso de 30 dias vale MESMO com valor menor gravado no banco", () => {
-    const piso = "greatest(coalesce(o.media_retention_days, 365), 30)";
-    expect(corpoDeVencidas(migracao)).toContain(piso);
-    expect(corpoDeVencidas(baseline)).toContain(piso);
-    // E o corte usa o MESMO expressão que o marcador grava — uma cópia de cada
-    // lado é como o piso da tela e o piso do banco divergem.
-    expect(migracao).toContain(`'media_retention_days', alvo.retencao_dias`);
+  it("the 30-day floor is valid EVEN with a lower value recorded in the bank", () => {
+    const floor = "greatest(coalesce(o.media_retention_days, 365), 30)";
+    expect(bodyOfOverdue(migration)).toContain(floor);
+    expect(bodyOfOverdue(baseline)).toContain(floor);
+
+
+    expect(migration).toContain(`'media_retention_days', alvo.retencao_dias`);
   });
 
-  it("a mídia expirada perde os DOIS ponteiros, some com a transcrição e fica marcada", () => {
-    for (const [rotulo, sql] of [
-      ["migration", migracao],
-      ["baseline", apendice],
+  it("expired media loses BOTH pointers, disappears with the transcription and is marked", () => {
+    for (const [label, sql] of [
+      ["migration", migration],
+      ["baseline", appendix],
     ] as const) {
-      expect(sql, rotulo).toContain("media_storage_path = null");
-      expect(sql, rotulo).toContain("media_url = null");
-      expect(sql, rotulo).toContain("media_derived_text = null");
-      expect(sql, rotulo).toContain(`'media_status', 'expired'`);
-      expect(sql, rotulo).toContain(`'media_expired_at'`);
+      expect(sql, label).toContain("media_storage_path = null");
+      expect(sql, label).toContain("media_url = null");
+      expect(sql, label).toContain("media_derived_text = null");
+      expect(sql, label).toContain(`'media_status', 'expired'`);
+      expect(sql, label).toContain(`'media_expired_at'`);
     }
   });
 
-  it("pedido LGPD em andamento SUSPENDE a expiração da organização", () => {
-    for (const [rotulo, sql] of [
-      ["migration", migracao],
-      ["baseline", apendice],
+  it("LGPD request in progress SUSPENDS organization expiration", () => {
+    for (const [label, sql] of [
+      ["migration", migration],
+      ["baseline", appendix],
     ] as const) {
-      const vencidas = corpoDeVencidas(sql);
-      expect(vencidas, rotulo).toContain("from public.lgpd_requests r");
-      expect(vencidas, rotulo).toContain("and r.status in ('received', 'processing')");
-      expect(vencidas, rotulo).toContain("r.organization_id = m.organization_id");
+      const overdue = bodyOfOverdue(sql);
+      expect(overdue, label).toContain("from public.lgpd_requests r");
+      expect(overdue, label).toContain("and r.status in ('received', 'processing')");
+      expect(overdue, label).toContain("r.organization_id = m.organization_id");
     }
   });
 
-  it("a poda é em LOTE e SÓ em mensagem: templates e avatares ficam de fora", () => {
-    for (const [rotulo, sql] of [
-      ["migration", migracao],
-      ["baseline", apendice],
+  it("pruning is in BATCH and ONLY in message: templates and avatars are left out", () => {
+    for (const [label, sql] of [
+      ["migration", migration],
+      ["baseline", appendix],
     ] as const) {
-      const vencidas = corpoDeVencidas(sql);
-      expect(vencidas, rotulo).toContain("limit v_lim");
-      expect(vencidas, rotulo).toContain("from public.messages m");
-      expect(vencidas, rotulo).not.toContain("avatar_storage_path");
-      expect(vencidas, rotulo).not.toContain("template");
-      expect(vencidas, rotulo).not.toContain("conversation_notes");
+      const overdue = bodyOfOverdue(sql);
+      expect(overdue, label).toContain("limit v_lim");
+      expect(overdue, label).toContain("from public.messages m");
+      expect(overdue, label).not.toContain("avatar_storage_path");
+      expect(overdue, label).not.toContain("template");
+      expect(overdue, label).not.toContain("conversation_notes");
     }
   });
 });
 
-describe("o dreno em lotes do cron data-retention (#1534)", () => {
-  /** Um PodaDb mínimo: só as irmãs em zero e a fila de mídia pela sequência. */
-  function dbDeMidia(
-    sequencia: Array<{ vencidas: number; orfas?: number; expurgadas?: number }>,
+describe("cron data-retention batch drain (#1534)", () => {
+
+  function dbOfMedia(
+    sequence: Array<{ vencidas: number; orfas?: number; expurgadas?: number }>,
   ): { db: PodaDb; lotes: number[] } {
-    const lotes: number[] = [];
-    const restante = [...sequencia];
+    const batches: number[] = [];
+    const remaining = [...sequence];
     const db: PodaDb = {
       async rpc() {
         return { data: 0, error: null };
@@ -145,56 +145,56 @@ describe("o dreno em lotes do cron data-retention (#1534)", () => {
       async apagarRascunhos() {
         return { data: 0, error: null };
       },
-      async enfileirarMidia(lote) {
-        lotes.push(lote);
-        return { data: restante.shift() ?? { vencidas: 0, orfas: 0 }, error: null };
+      async enfileirarMidia(batch) {
+        batches.push(batch);
+        return { data: remaining.shift() ?? { vencidas: 0, orfas: 0 }, error: null };
       },
     };
-    return { db, lotes };
+    return { db, lotes: batches };
   }
 
-  it("drena em lotes de 1000 com teto de 20 por execução — nunca tudo numa tacada", async () => {
-    const cheia = Array.from({ length: MAX_LOTES + 3 }, () => ({ vencidas: TAMANHO_DO_LOTE, orfas: 0 }));
-    const { db, lotes } = dbDeMidia(cheia);
+  it("drains in batches of 1000 with a cap of 20 per run — never all in one shot", async () => {
+    const full = Array.from({ length: MAX_LOTES + 3 }, () => ({ vencidas: TAMANHO_DO_LOTE, orfas: 0 }));
+    const { db, lotes: batches } = dbOfMedia(full);
     const r = await podarHistorico(db, {});
 
-    expect(lotes).toHaveLength(MAX_LOTES);
-    expect(lotes.every((l) => l === TAMANHO_DO_LOTE)).toBe(true);
+    expect(batches).toHaveLength(MAX_LOTES);
+    expect(batches.every((l) => l === TAMANHO_DO_LOTE)).toBe(true);
     expect(r.lotes_midia).toBe(MAX_LOTES);
     expect(r.midia_enfileirada).toBe(MAX_LOTES * TAMANHO_DO_LOTE);
-    // O teto fecha com trabalho sobrando — e o resultado DIZ isso.
+
     expect(r.midia_tem_resto).toBe(true);
     expect(r.retencao_midia_dias).toBe(RETENCAO_MIDIA_DIAS_PISO);
   });
 
-  it("para no primeiro lote incompleto e soma vencidas + orfas", async () => {
-    const { db, lotes } = dbDeMidia([
+  it("for the first incomplete batch and sum overdue + orphaned", async () => {
+    const { db, lotes: batches } = dbOfMedia([
       { vencidas: TAMANHO_DO_LOTE, orfas: TAMANHO_DO_LOTE },
       { vencidas: 321, orfas: 12 },
     ]);
     const r = await podarHistorico(db, {});
 
-    expect(lotes).toHaveLength(2);
+    expect(batches).toHaveLength(2);
     expect(r.lotes_midia).toBe(2);
     expect(r.midia_enfileirada).toBe(TAMANHO_DO_LOTE * 2 + 321 + 12);
     expect(r.midia_tem_resto).toBe(false);
     expect(r.midia_expurgada).toBe(0);
   });
 
-  it("uma rodada que só enfileirou mídia AUDITA (retention.sweep_run)", async () => {
-    const base = await podarHistorico(dbDeMidia([{ vencidas: 0, orfas: 0 }]).db, {});
+  it("a round that only queued AUDITA media (retention.sweep_run)", async () => {
+    const base = await podarHistorico(dbOfMedia([{ vencidas: 0, orfas: 0 }]).db, {});
     expect(houveEfeito(base)).toBe(false);
     expect(houveEfeito({ ...base, midia_enfileirada: 1 })).toBe(true);
-    // Expurgar LINHA DE FILA de mídia também é mutação (#1765).
+
     expect(houveEfeito({ ...base, midia_expurgada: 1 })).toBe(true);
   });
 });
 
-describe("a rota messages/[id]/media não re-busca do provedor o que expirou", () => {
+describe("the route messages/[id]/media does not re-fetch what has expired from the provider", () => {
   vi.mock("@/lib/supabase/server", () => ({
     createClient: async () => ({
       auth: { getUser: async () => ({ data: { user: { id: "usuario-1" } }, error: null }) },
-      from: () => cadeiaMensagem,
+      from: () => chainMessage,
     }),
   }));
   vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => ({ idioma: "pt-BR" }) }));
@@ -221,9 +221,9 @@ describe("a rota messages/[id]/media não re-busca do provedor o que expirou", (
     }),
   }));
 
-  async function chamada(): Promise<Response> {
+  async function call(): Promise<Response> {
     const { GET } = await import("@/app/api/v1/messages/[id]/media/route");
-    // Request de verdade: a rota lê `?formato=` da URL (F2).
+
     return GET(new Request("http://localhost/api/v1/messages/mensagem-1/media") as never, {
       params: Promise.resolve({ id: "mensagem-1" }),
     });
@@ -231,11 +231,11 @@ describe("a rota messages/[id]/media não re-busca do provedor o que expirou", (
 
   beforeEach(() => {
     adapter.fetchInboundMedia.mockClear();
-    mensagem = null;
+    message = null;
   });
 
-  it("expirada → 410 e NENHUMA chamada ao provedor", async () => {
-    mensagem = {
+  it("expired → 410 and NO call to provider", async () => {
+    message = {
       id: "mensagem-1",
       media_url: null,
       media_storage_path: null,
@@ -244,16 +244,16 @@ describe("a rota messages/[id]/media não re-busca do provedor o que expirou", (
       metadata: { media_status: "expired", media_retention_days: 365 },
     };
 
-    const resposta = await chamada();
-    expect(resposta.status).toBe(410);
+    const answer = await call();
+    expect(answer.status).toBe(410);
     expect(adapter.fetchInboundMedia).not.toHaveBeenCalled();
-    const corpo = (await resposta.json()) as { error?: { code?: string; message?: string } };
-    expect(corpo.error?.code).toBe("media_expired");
-    expect(corpo.error?.message).toContain("days");
+    const body = (await answer.json()) as { error?: { code?: string; message?: string } };
+    expect(body.error?.code).toBe("media_expired");
+    expect(body.error?.message).toContain("days");
   });
 
-  it("sem mídia e SEM marcador continua 404 (o 410 é só do que existiu)", async () => {
-    mensagem = {
+  it("without media and WITHOUT marker continues 404 (the 410 is just what existed)", async () => {
+    message = {
       id: "mensagem-1",
       media_url: null,
       media_storage_path: null,
@@ -262,16 +262,16 @@ describe("a rota messages/[id]/media não re-busca do provedor o que expirou", (
       metadata: null,
     };
 
-    const resposta = await chamada();
-    expect(resposta.status).toBe(404);
+    const answer = await call();
+    expect(answer.status).toBe(404);
     expect(adapter.fetchInboundMedia).not.toHaveBeenCalled();
-    // Mensagem que nunca teve mídia não fala em retenção.
-    const corpo = (await resposta.json()) as { error?: { message?: string } };
-    expect(corpo.error?.message).toBe("Message has no media.");
+
+    const body = (await answer.json()) as { error?: { message?: string } };
+    expect(body.error?.message).toBe("Message has no media.");
   });
 
-  it("mídia ainda não persistida segue indo buscar no provedor (controle)", async () => {
-    mensagem = {
+  it("media not yet persisted continues to fetch it from the provider (control)", async () => {
+    message = {
       id: "mensagem-1",
       media_url: "https://provider.test/a.jpg",
       media_storage_path: null,
@@ -280,8 +280,8 @@ describe("a rota messages/[id]/media não re-busca do provedor o que expirou", (
       metadata: { media_status: "stored" },
     };
 
-    const resposta = await chamada();
-    expect(resposta.status).toBe(200);
+    const answer = await call();
+    expect(answer.status).toBe(200);
     expect(adapter.fetchInboundMedia).toHaveBeenCalledTimes(1);
   });
 });

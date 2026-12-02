@@ -39,7 +39,7 @@ Canonical artifacts: `scan-manifest.json`, `findings.json`, and `coverage.json`.
 
 # Threat model: appointment facts and turn closing
 
-Scope: immutable PR diff `17a67d3da6193f716562ee3adab5c8326a9037ce..1adb4ee9288c35ab4e5bbe9b2ad5a4b2e383e4c1`. Six changed production TypeScript files; tests and documentation are support evidence, not a full repository security audit.
+Scope: immutable PR diff `17a67d3da6193f716562ee3adab5c8326a9037ce..1adb4ee9288c35ab4e5bbe9b2ad5a4b2e383e4c1`. Six changed production TypeScript files; tests and documentation are supporting evidence, not a full repository security audit.
 
 Assets: tenant-private appointment titles, times, meeting links, contact context, persistent checkpoint integrity, and the already-sent customer response. Database integrity remains enforced by the existing native appointment writers.
 

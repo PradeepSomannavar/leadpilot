@@ -6,26 +6,26 @@ import {
   type DbErrorLike,
 } from "@/lib/channels/archived";
 
-/** A forma que o PostgREST devolve — as duas closures precisam falar o mesmo tipo. */
-type Resposta = { data: string[] | null; error: DbErrorLike | null };
 
-const semColuna: DbErrorLike = {
+type Answer = { data: string[] | null; error: DbErrorLike | null };
+
+const withoutColumn: DbErrorLike = {
   code: "42703",
   message: "column channel_sessions_1.archived_at does not exist",
 };
 
 describe("isArchivedColumnMissing", () => {
-  it("reconhece a coluna ausente do 0100", () => {
-    expect(isArchivedColumnMissing(semColuna)).toBe(true);
+  it("recognizes missing column of 0100", () => {
+    expect(isArchivedColumnMissing(withoutColumn)).toBe(true);
   });
 
-  it("42703 de OUTRA coluna não é o nosso caso — erro de verdade não vira fallback", () => {
+  it("42703 from ANOTHER column is not our case — real error does not become fallback", () => {
     expect(
       isArchivedColumnMissing({ code: "42703", message: 'column "locale" does not exist' }),
     ).toBe(false);
   });
 
-  it("erro com outro SQLSTATE não é o nosso caso, nem citando archived_at", () => {
+  it("error with another SQLSTATE is not our case, nor citing archived_at", () => {
     expect(isArchivedColumnMissing({ code: "42501", message: "permission denied archived_at" })).toBe(
       false,
     );
@@ -34,36 +34,36 @@ describe("isArchivedColumnMissing", () => {
 });
 
 describe("queryTolerantToMissingArchived", () => {
-  it("banco em dia: roda só a consulta com o filtro", async () => {
-    const com = vi.fn(async (): Promise<Resposta> => ({ data: ["a"], error: null }));
-    const sem = vi.fn(async (): Promise<Resposta> => ({ data: ["a", "arquivado"], error: null }));
+  it("up-to-date bank: only runs the query with the filter", async () => {
+    const withValue = vi.fn(async (): Promise<Answer> => ({ data: ["a"], error: null }));
+    const without = vi.fn(async (): Promise<Answer> => ({ data: ["a", "arquivado"], error: null }));
 
-    const r = await queryTolerantToMissingArchived(com, sem);
+    const r = await queryTolerantToMissingArchived(withValue, without);
 
     expect(r.data).toEqual(["a"]);
     expect(r.schemaOutdated).toBe(false);
-    expect(sem).not.toHaveBeenCalled();
+    expect(without).not.toHaveBeenCalled();
   });
 
-  it("coluna ausente: repete sem o filtro e SINALIZA — o operador precisa saber que falta migrar", async () => {
-    const com = vi.fn(async (): Promise<Resposta> => ({ data: null, error: semColuna }));
-    const sem = vi.fn(async (): Promise<Resposta> => ({ data: ["a"], error: null }));
+  it("missing column: repeats without the filter and SIGNALS — the operator needs to know that it remains to migrate", async () => {
+    const withValue = vi.fn(async (): Promise<Answer> => ({ data: null, error: withoutColumn }));
+    const without = vi.fn(async (): Promise<Answer> => ({ data: ["a"], error: null }));
 
-    const r = await queryTolerantToMissingArchived(com, sem);
+    const r = await queryTolerantToMissingArchived(withValue, without);
 
     expect(r.data).toEqual(["a"]);
     expect(r.error).toBeNull();
     expect(r.schemaOutdated).toBe(true);
   });
 
-  it("erro de verdade sobe como erro — nada de segunda tentativa que o mascare", async () => {
-    const com = vi.fn(async (): Promise<Resposta> => ({ data: null, error: { code: "42501", message: "permission denied" } }));
-    const sem = vi.fn(async (): Promise<Resposta> => ({ data: ["a"], error: null }));
+  it("A real mistake becomes an error — no second attempt will mask it", async () => {
+    const withValue = vi.fn(async (): Promise<Answer> => ({ data: null, error: { code: "42501", message: "permission denied" } }));
+    const without = vi.fn(async (): Promise<Answer> => ({ data: ["a"], error: null }));
 
-    const r = await queryTolerantToMissingArchived(com, sem);
+    const r = await queryTolerantToMissingArchived(withValue, without);
 
     expect(r.error).toEqual({ code: "42501", message: "permission denied" });
     expect(r.data).toBeNull();
-    expect(sem).not.toHaveBeenCalled();
+    expect(without).not.toHaveBeenCalled();
   });
 });

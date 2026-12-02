@@ -13,11 +13,11 @@ const org = randomUUID();
 const manager = randomUUID();
 const contact = randomUUID();
 
-/** O título LIVRE da criação, com acento e espaço — o que a tela digita. */
-const TITULO_DA_CRIACAO = "  Avaliação inicial — texto livre  ";
-const TITULO_NOVO = "Consulta de retorno";
 
-async function comUsuario<T>(user: string, run: (db: pg.PoolClient) => Promise<T>): Promise<T> {
+const TITULO_OF_CREATION = "  Avaliação inicial — texto livre  ";
+const TITULO_NEW = "Consulta de retorno";
+
+async function withUser<T>(user: string, run: (db: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   try {
     await client.query("begin");
@@ -32,13 +32,13 @@ async function comUsuario<T>(user: string, run: (db: pg.PoolClient) => Promise<T
   }
 }
 
-/** Um compromisso de hoje à frente: desfecho não entra, só o título. */
-async function compromisso(titulo = TITULO_DA_CRIACAO): Promise<string> {
+
+async function commitment(titulo = TITULO_OF_CREATION): Promise<string> {
   const id = randomUUID();
-  const inicio = new Date(Date.now() + 3 * 3_600_000);
+  const start = new Date(Date.now() + 3 * 3_600_000);
   await pool.query(
     "insert into calendar_appointments(id,organization_id,contact_id,owner_user_id,title,starts_at,ends_at,status,time_zone) values($1,$2,$3,$4,$5,$6,$7,'confirmed','America/Sao_Paulo')",
-    [id, org, contact, manager, titulo, inicio, new Date(inicio.getTime() + 3_600_000)],
+    [id, org, contact, manager, titulo, start, new Date(start.getTime() + 3_600_000)],
   );
   return id;
 }
@@ -63,41 +63,41 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
-describe("o título do compromisso é editável pela RPC de transição (#3776)", () => {
-  it("ida e volta: cria com texto livre, altera, e o banco devolve o título NOVO", async () => {
-    const id = await compromisso();
-    const antes = await pool.query("select title, revision, google_local_revision from calendar_appointments where id=$1", [id]);
-    // A criação não é o objeto deste teste, mas sem ela "alterar" não teria de onde partir.
-    expect(antes.rows[0].title).toBe(TITULO_DA_CRIACAO);
+describe("The appointment title is editable by Transition RPC (#3776)", () => {
+  it("round trip: creates with free text, changes, and the bank returns the NEW title", async () => {
+    const id = await commitment();
+    const before = await pool.query("select title, revision, google_local_revision from calendar_appointments where id=$1", [id]);
 
-    const depois = await comUsuario(manager, async (db) => {
-      const r = (await db.query("select fn_appointment_change($1,$2,$3,$4) r", [org, id, 1, { title: TITULO_NOVO }])).rows[0].r;
-      const lido = await db.query("select title from calendar_appointments where id=$1", [id]);
-      return { r, lido: lido.rows[0].title };
+    expect(before.rows[0].title).toBe(TITULO_OF_CREATION);
+
+    const after = await withUser(manager, async (db) => {
+      const r = (await db.query("select fn_appointment_change($1,$2,$3,$4) r", [org, id, 1, { title: TITULO_NEW }])).rows[0].r;
+      const read = await db.query("select title from calendar_appointments where id=$1", [id]);
+      return { r, lido: read.rows[0].title };
     });
 
-    // O retorno da RPC e a LINHA GRAVADA — as duas pontas, não só o `200`.
-    expect(depois.r.title).toBe(TITULO_NOVO);
-    expect(depois.lido).toBe(TITULO_NOVO);
-    // Conteúdo não mexe no COMBINADO: a revisão que o CAS compara fica parada…
-    expect(Number(depois.r.revision)).toBe(1);
-    // …e a revisão que o Google compara ANDA, senão a edição local sumiria na
-    // próxima sincronização.
-    expect(Number(depois.r.google_local_revision)).toBeGreaterThan(Number(antes.rows[0].google_local_revision));
+
+    expect(after.r.title).toBe(TITULO_NEW);
+    expect(after.lido).toBe(TITULO_NEW);
+
+    expect(Number(after.r.revision)).toBe(1);
+
+
+    expect(Number(after.r.google_local_revision)).toBeGreaterThan(Number(before.rows[0].google_local_revision));
   });
 
-  it("`title` com espaços nas pontas é aparado — a grade não desenha o respiro", async () => {
-    const id = await compromisso();
-    const r = await comUsuario(
+  it("`title` with spaces at the ends is trimmed — the grid does not draw the vent", async () => {
+    const id = await commitment();
+    const r = await withUser(
       manager,
       async (db) => (await db.query("select fn_appointment_change($1,$2,1,$3) r", [org, id, { title: "   Retorno   " }])).rows[0].r,
     );
     expect(r.title).toBe("Follow-up");
   });
 
-  it("patch SEM `title` preserva o título — ausente não é vazio", async () => {
-    const id = await compromisso("Título que ninguém tocou");
-    const r = await comUsuario(
+  it("patch WITHOUT `title` preserves title — absent is not empty", async () => {
+    const id = await commitment("Título que ninguém tocou");
+    const r = await withUser(
       manager,
       async (db) => (await db.query("select fn_appointment_change($1,$2,1,$3) r", [org, id, { notes: "anotação interna" }])).rows[0].r,
     );
@@ -105,27 +105,27 @@ describe("o título do compromisso é editável pela RPC de transição (#3776)"
     expect(r.notes).toBe("anotação interna");
   });
 
-  it("título vazio é RECUSA NOMEADA, e o título anterior continua gravado", async () => {
-    const id = await compromisso("Título original");
-    for (const vazio of ["", "   ", null]) {
+  it("empty title is APPOINTED REFUSE, and the previous title remains recorded", async () => {
+    const id = await commitment("Título original");
+    for (const empty of ["", "   ", null]) {
       await expect(
-        comUsuario(manager, async (db) => {
-          await db.query("select fn_appointment_change($1,$2,1,$3)", [org, id, { title: vazio }]);
+        withUser(manager, async (db) => {
+          await db.query("select fn_appointment_change($1,$2,1,$3)", [org, id, { title: empty }]);
         }),
       ).rejects.toMatchObject({ code: "22023", message: expect.stringContaining("appointment_title_empty") });
     }
-    const lido = await pool.query("select title from calendar_appointments where id=$1", [id]);
-    expect(lido.rows[0].title).toBe("Título original");
+    const read = await pool.query("select title from calendar_appointments where id=$1", [id]);
+    expect(read.rows[0].title).toBe("Título original");
   });
 
-  it("CAS intacto: patch de título com `revision` velha é PT409, e nada muda", async () => {
-    const id = await compromisso("Título sob CAS");
+  it("CAS intact: title patch with old `revision` is PT409, and nothing changes", async () => {
+    const id = await commitment("Título sob CAS");
     await expect(
-      comUsuario(manager, async (db) => {
+      withUser(manager, async (db) => {
         await db.query("select fn_appointment_change($1,$2,7,$3)", [org, id, { title: "Não deve entrar" }]);
       }),
     ).rejects.toMatchObject({ code: "PT409" });
-    const lido = await pool.query("select title from calendar_appointments where id=$1", [id]);
-    expect(lido.rows[0].title).toBe("Título sob CAS");
+    const read = await pool.query("select title from calendar_appointments where id=$1", [id]);
+    expect(read.rows[0].title).toBe("Título sob CAS");
   });
 });

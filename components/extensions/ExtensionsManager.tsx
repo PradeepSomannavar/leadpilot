@@ -67,24 +67,17 @@ export function ExtensionsManager({
   const [snapshotFresh, setSnapshotFresh] = useState(false);
   const [storageStatus, setStorageStatus] = useState<"checking" | "ready" | "failed">("checking");
   const [pending, setPending] = useState<PendingReceipt[]>([]);
-  // O aviso de "conexão caiu" é sobre UM recibo, não sobre o carregamento da tela.
   const [uncertainReceiptId, setUncertainReceiptId] = useState<string | null>(null);
   const [configFeedback, setConfigFeedback] = useState<Record<string, string>>({});
-  /** Revisão da instalação que cada card mostrava na leitura anterior (ver `esquecerMensagens`). */
-  const revisoesVistas = useRef<Record<string, number>>({});
-  /**
-   * Alvos desta aba com pedido em voo. Era um indicador de alvo ÚNICO, e toda ação seguinte o
-   * sobrescrevia:
-   */
-  const [emVoo, setEmVoo] = useState<string[]>([]);
-  const ocupado = (alvo: string): boolean => emVoo.includes(alvo);
-  /** Marca o alvo e devolve quem o libera — uma ocorrência por pedido, mesmo com alvos repetidos. */
-  const marcarEmVoo = useCallback((alvo: string): (() => void) => {
-    setEmVoo((atual) => [...atual, alvo]);
+  const revisionsSeenItems = useRef<Record<string, number>>({});
+  const [inFlight, setInFlight] = useState<string[]>([]);
+  const busyLocal = (targetLocal: string): boolean => inFlight.includes(targetLocal);
+  const markInFlight = useCallback((targetLocal2: string): (() => void) => {
+    setInFlight((currentLocal) => [...currentLocal, targetLocal2]);
     return () =>
-      setEmVoo((atual) => {
-        const indice = atual.indexOf(alvo);
-        return indice < 0 ? atual : [...atual.slice(0, indice), ...atual.slice(indice + 1)];
+      setInFlight((currentLocal2) => {
+        const index = currentLocal2.indexOf(targetLocal2);
+        return index < 0 ? currentLocal2 : [...currentLocal2.slice(0, index), ...currentLocal2.slice(index + 1)];
       });
   }, []);
   const [query, setQuery] = useState("");
@@ -119,28 +112,22 @@ export function ExtensionsManager({
     [actorId, organizationId, syncPendingFromStorage],
   );
 
-  /**
-   * A mensagem do card vale enquanto o card for O MESMO: continua na lista e na mesma revisão da
-   * instalação.
-   */
-  const esquecerMensagens = useCallback((installations: InstalledExtensionView[]) => {
-    const anteriores = revisoesVistas.current;
-    const agora = Object.fromEntries(
+  const forgetMessages = useCallback((installations: InstalledExtensionView[]) => {
+    const previousItems = revisionsSeenItems.current;
+    const now = Object.fromEntries(
       installations.map((item) => [item.id, item.installation_revision] as const),
     );
-    revisoesVistas.current = agora;
-    setConfigFeedback((atual) => {
-      const mantidas = Object.entries(atual).filter(([id]) => agora[id] === anteriores[id]);
-      return mantidas.length === Object.keys(atual).length ? atual : Object.fromEntries(mantidas);
+    revisionsSeenItems.current = now;
+    setConfigFeedback((currentLocal3) => {
+      const retained = Object.entries(currentLocal3).filter(([id]) => now[id] === previousItems[id]);
+      return retained.length === Object.keys(currentLocal3).length ? currentLocal3 : Object.fromEntries(retained);
     });
   }, []);
 
   const invalidateContext = useCallback(
     (message: string) => {
-      // O snapshot morreu (outra organização, recibo sem contexto): as mensagens dos cards eram
-      // daquele mundo. Sem isto, a frase de um salvamento feito em A reaparecia sobre o card de B.
       setConfigFeedback({});
-      revisoesVistas.current = {};
+      revisionsSeenItems.current = {};
       setData(null);
       setSnapshotFresh(false);
       setLoading(false);
@@ -150,7 +137,7 @@ export function ExtensionsManager({
     [router, t],
   );
 
-  const carregar = useCallback(
+  const load = useCallback(
     async (quiet = false) => {
       const sequence = ++requestSequence.current;
       const requestedOrganization = organizationId;
@@ -203,9 +190,7 @@ export function ExtensionsManager({
       );
       const validatedData = { ...result.data, operations: validatedOperations };
 
-      // A mensagem do card é do salvamento, não da revisão: ela sobrevive à recarga que o próprio
-      // salvamento dispara (inclusive quando outra sessão desfez uma troca no meio) e é esquecida …
-      esquecerMensagens(validatedData.installations);
+      forgetMessages(validatedData.installations);
       setData(validatedData);
       setLoadError(null);
       setLoading(false);
@@ -224,20 +209,18 @@ export function ExtensionsManager({
       }
       return true;
     },
-    [actorId, esquecerMensagens, invalidateContext, organizationId, syncPendingFromStorage, t],
+    [actorId, forgetMessages, invalidateContext, organizationId, syncPendingFromStorage, t],
   );
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => {
       syncPendingFromStorage();
-      void carregar();
+      void load();
     }, 0);
     const syncOtherTab = (event: StorageEvent) => {
       if (event.key === null || isReceiptStorageKey(event.key, actorId, organizationId)) {
         syncPendingFromStorage();
-        // Outra aba mexeu nos recibos: enviou um pedido ou confirmou um. Nos dois casos o
-        // servidor pode ter mudado, e esta aba seguia mostrando a lista de antes — medido …
-        void carregar(true);
+        void load(true);
       }
     };
     window.addEventListener("storage", syncOtherTab);
@@ -246,28 +229,27 @@ export function ExtensionsManager({
       window.removeEventListener("storage", syncOtherTab);
       activeRequest.current?.abort();
     };
-  }, [actorId, carregar, organizationId, syncPendingFromStorage]);
+  }, [actorId, load, organizationId, syncPendingFromStorage]);
 
   useEffect(() => {
-    const refresh = () => void carregar(true);
+    const refresh = () => void load(true);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     return () => {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [carregar]);
+  }, [load]);
 
   const hasPreparing = data?.operations.some((operation) => operation.status === "preparing");
   useEffect(() => {
     if (!hasPreparing) return;
     const interval = window.setInterval(() => {
-      // ABA OCULTA NÃO CONFERE (refs #2821, a convenção da casa):
       if (document.visibilityState !== "visible") return;
-      void carregar(true);
+      void load(true);
     }, 3_000);
     return () => window.clearInterval(interval);
-  }, [carregar, hasPreparing]);
+  }, [load, hasPreparing]);
 
   const runMutation = useCallback(
     async ({
@@ -315,7 +297,6 @@ export function ExtensionsManager({
           targetKey,
           createdAt: new Date().toISOString(),
         };
-        // A confirmação síncrona precede o fetch: sem recibo durável, não há mutação.
         persistPendingReceipt(window.localStorage, actorId, organizationId, receipt);
         syncPendingFromStorage();
       } catch {
@@ -332,12 +313,10 @@ export function ExtensionsManager({
         };
       }
 
-      const liberar = marcarEmVoo(targetKey);
+      const release = markInFlight(targetKey);
 
-      // `request` não lança: `requestExtensionApi` converte queda de rede e corpo ilegível em
-      // resultado. É o que permite liberar o alvo aqui, e não num `finally` sem prova.
       const result = await request(receipt.id);
-      liberar();
+      release();
       if (!result.ok && result.uncertain) {
         setUncertainReceiptId(receipt.id);
         return result;
@@ -371,14 +350,14 @@ export function ExtensionsManager({
         };
       }
       if (confirmed.status !== "preparing") removeStoredReceipt(receipt.id);
-      await carregar(true);
+      await load(true);
       return { ok: true, data: confirmed };
     },
     [
       actorId,
-      carregar,
+      load,
       invalidateContext,
-      marcarEmVoo,
+      markInFlight,
       organizationId,
       removeStoredReceipt,
       snapshotFresh,
@@ -443,7 +422,6 @@ export function ExtensionsManager({
     toast.success(t("Catalog admitted and available for installation."));
   }, [catalogFile, runMutation, t]);
 
-  /** A instalação mudou em outra sessão antes deste pedido: o estado da tela não vale mais. */
   const staleInstallation = useCallback(
     async (error: { code: string; message: string }): Promise<boolean> => {
       if (error.code === "extension_version_changed") {
@@ -451,22 +429,18 @@ export function ExtensionsManager({
           t("The extension changed in another session. We reloaded the current state; review it before repeating."),
         );
       } else if (error.code === "extension_removed" || error.code === "extension_preparation_in_progress") {
-        // A preparação em curso veio de outra sessão: recarregar traz o recibo para a Atividade
-        // recente, liga o acompanhamento e acende o bloqueio com o motivo.
         toast.warning(t(error.message));
       } else {
         return false;
       }
-      await carregar(true);
+      await load(true);
       return true;
     },
-    [carregar, t],
+    [load, t],
   );
 
   const install = useCallback(
     async (catalogId: string, entry: CatalogEntry, expectedInstallationRevision: number | null) => {
-      // A precondição entra na chave: a mesma versão pedida sobre outra revisão é outra intenção,
-      // e não pode reaproveitar o recibo pendente da anterior.
       const targetKey = `install:${catalogId}:${entry.publisher}:${entry.name}:${entry.version}:${expectedInstallationRevision ?? "none"}`;
       const reinstall =
         expectedInstallationRevision !== null &&
@@ -502,8 +476,6 @@ export function ExtensionsManager({
         }
         return;
       }
-      // A rota responde 200 com o recibo em QUALQUER desfecho; o status é que diz o
-      // que aconteceu.
       if (result.data.status === "failed") {
         toast.error(
           result.data.error_message
@@ -513,8 +485,6 @@ export function ExtensionsManager({
         return;
       }
       if (result.data.status === "cancelled") {
-        // Cancelado durante o download, por outro responsável ou por uma revisão nova do catálogo:
-        // a rota responde 200 com o recibo cancelado, e isso não é sucesso.
         toast.info(
           result.data.error_message
             ? t(result.data.error_message)
@@ -615,16 +585,13 @@ export function ExtensionsManager({
         if (result.error.code === "extension_context_changed") {
           return { ok: false, message: t(result.error.message) };
         }
-        // Removida em outra sessão: o formulário não pode seguir editável sobre ela.
         if (result.error.code === "extension_removed") {
           toast.warning(t(result.error.message));
-          await carregar(true);
+          await load(true);
           return { ok: false, message: "" };
         }
-        // Só a revisão divergente é "outra pessoa alterou". Os outros 409 (o limite de
-        // extensões ativas, por exemplo) têm motivo próprio, e o servidor já o escreve.
         if (result.status === 409 && result.error.code === "extension_revision_conflict") {
-          await carregar(true);
+          await load(true);
           return {
             ok: false,
             message: t(
@@ -634,17 +601,15 @@ export function ExtensionsManager({
         }
         return { ok: false, message: t(result.error.message) };
       }
-      // O tema da extensão é pintado no servidor (`app/app/layout.tsx`), e o layout
-      // não re-renderiza sozinho:
       router.refresh();
       return { ok: true, message: t("Configuration saved.") };
     },
-    [carregar, organizationId, router, runMutation, t],
+    [load, organizationId, router, runMutation, t],
   );
 
   const verifyOperation = useCallback(
     async (operation: ExtensionOperationView) => {
-      const liberar = marcarEmVoo(`operation:${operation.id}`);
+      const releaseLocal = markInFlight(`operation:${operation.id}`);
       let result = await requestExtensionApi<unknown>(
         `/api/v1/extensions/operations/${encodeURIComponent(operation.id)}`,
         { headers: { [EXPECTED_ORGANIZATION_HEADER]: organizationId } },
@@ -657,7 +622,7 @@ export function ExtensionsManager({
           })
         : null;
       if (result.ok && !readReceipt) {
-        liberar();
+        releaseLocal();
         invalidateContext(
           "The server returned a receipt without the expected context. Reload the page before continuing.",
         );
@@ -682,12 +647,11 @@ export function ExtensionsManager({
             publisher: readReceipt.publisher,
             name: readReceipt.name,
             version: readReceipt.version,
-            // O pedido retomado é o MESMO: a precondição é a revisão que a preparação encontrou.
             expected_installation_revision: readReceipt.from_revision,
           }),
         });
       }
-      liberar();
+      releaseLocal();
       if (!result.ok) {
         if (result.error.code === "extension_context_changed") {
           invalidateContext(result.error.message);
@@ -699,7 +663,7 @@ export function ExtensionsManager({
               "We couldn't confirm the verification result. Check the receipt before repeating the action.",
             ),
           );
-          await carregar(true);
+          await load(true);
         } else {
           toast.error(t(result.error.message));
         }
@@ -717,19 +681,19 @@ export function ExtensionsManager({
         );
         return;
       }
-      await carregar(true);
+      await load(true);
     },
-    [carregar, invalidateContext, marcarEmVoo, organizationId, t],
+    [load, invalidateContext, markInFlight, organizationId, t],
   );
 
   const verifyLocalReceipt = useCallback(
     async (receipt: PendingReceipt) => {
-      const liberar = marcarEmVoo(`receipt:${receipt.id}`);
+      const releaseLocal2 = markInFlight(`receipt:${receipt.id}`);
       const result = await requestExtensionApi<unknown>(
         `/api/v1/extensions/operations/${encodeURIComponent(receipt.id)}`,
         { headers: { [EXPECTED_ORGANIZATION_HEADER]: organizationId } },
       );
-      liberar();
+      releaseLocal2();
       if (!result.ok) {
         if (result.error.code === "extension_context_changed") {
           invalidateContext(result.error.message);
@@ -756,14 +720,14 @@ export function ExtensionsManager({
         return;
       }
       removeStoredReceipt(receipt.id);
-      await carregar(true);
+      await load(true);
     },
-    [carregar, invalidateContext, marcarEmVoo, organizationId, removeStoredReceipt, t],
+    [load, invalidateContext, markInFlight, organizationId, removeStoredReceipt, t],
   );
 
   const cancelOperation = useCallback(
     async (operation: ExtensionOperationView) => {
-      const liberar = marcarEmVoo(`cancel:${operation.id}`);
+      const releaseLocal3 = markInFlight(`cancel:${operation.id}`);
       const result = await requestExtensionApi<unknown>(
         `/api/v1/extensions/operations/${encodeURIComponent(operation.id)}/cancel`,
         {
@@ -774,7 +738,7 @@ export function ExtensionsManager({
           },
         },
       );
-      liberar();
+      releaseLocal3();
       if (!result.ok) {
         if (result.error.code === "extension_context_changed") {
           invalidateContext(result.error.message);
@@ -784,7 +748,7 @@ export function ExtensionsManager({
               "We couldn't confirm the cancellation. Check the receipt before repeating the action.",
             ),
           );
-          await carregar(true);
+          await load(true);
         } else {
           toast.error(t(result.error.message));
         }
@@ -820,17 +784,13 @@ export function ExtensionsManager({
       } else if (confirmed.status === "failed") {
         toast.info(t("The preparation had already failed; the receipt was updated."));
       }
-      await carregar(true);
+      await load(true);
     },
-    [carregar, invalidateContext, marcarEmVoo, organizationId, t],
+    [load, invalidateContext, markInFlight, organizationId, t],
   );
 
-  /**
-   * Há preparação desta identidade: um recibo `preparing` na lista OU um pedido desta aba ainda em
-   * voo (o download leva até 15 s, e nesse intervalo a lista ainda não traz o recibo).
-   */
-  const preparando = (catalogId: string, publisher: string, name: string): boolean =>
-    emVoo.some((alvo) => alvo.startsWith(`install:${catalogId}:${publisher}:${name}:`)) ||
+  const preparing = (catalogId: string, publisher: string, name: string): boolean =>
+    inFlight.some((targetLocal3) => targetLocal3.startsWith(`install:${catalogId}:${publisher}:${name}:`)) ||
     (data?.operations ?? []).some(
       (operation) =>
         operation.status === "preparing" &&
@@ -910,7 +870,7 @@ export function ExtensionsManager({
                   : t("Couldn't confirm the current status")}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">{loadError}</p>
-              <Button className="mt-3" variant="outline" size="sm" onClick={() => void carregar()}>
+              <Button className="mt-3" variant="outline" size="sm" onClick={() => void load()}>
                 <ArrowsClockwise aria-hidden />
                 {t("Try again")}
               </Button>
@@ -953,7 +913,7 @@ export function ExtensionsManager({
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">
-                        {tituloDoPedido(receipt.kind, t)} · {receipt.label}
+                        {titleOfRequest(receipt.kind, t)} · {receipt.label}
                       </p>
                       <p className="font-mono text-[11px] text-muted-foreground">{receipt.id}</p>
                       {receipt.id === uncertainReceiptId ? (
@@ -968,10 +928,10 @@ export function ExtensionsManager({
                       variant="outline"
                       size="sm"
                       data-testid={`extension-local-receipt-verify-${receipt.id}`}
-                      disabled={ocupado(`receipt:${receipt.id}`)}
+                      disabled={busyLocal(`receipt:${receipt.id}`)}
                       onClick={() => void verifyLocalReceipt(receipt)}
                     >
-                      {ocupado(`receipt:${receipt.id}`) ? (
+                      {busyLocal(`receipt:${receipt.id}`) ? (
                         <CircleNotch className="animate-spin" aria-hidden />
                       ) : (
                         <ArrowsClockwise aria-hidden />
@@ -995,7 +955,7 @@ export function ExtensionsManager({
               file={catalogFile}
               onFile={selectCatalogFile}
               onSubmit={() => void admitCatalog()}
-              busy={emVoo.some((alvo) => alvo.startsWith("catalog:"))}
+              busy={inFlight.some((targetLocal4) => targetLocal4.startsWith("catalog:"))}
               disabled={!mutationsReady}
               error={catalogError}
               blockedReason={mutationBlockedReason}
@@ -1026,31 +986,29 @@ export function ExtensionsManager({
                       actionsDisabled={!mutationsReady}
                       manageBlockedReason={data.can_manage ? mutationBlockedReason : undefined}
                       supportMode={supportMode}
-                      busy={emVoo.some((alvo) => alvo.startsWith(`configure:${extension.id}:`))}
-                      // A mensagem é da revisão da instalação em que foi dada: remover e reinstalar
-                      // mantêm o id e sobem a revisão, e a frase antiga não volta sobre o card novo.
+                      busy={inFlight.some((targetLocal5) => targetLocal5.startsWith(`configure:${extension.id}:`))}
                       feedback={configFeedback[extension.id] ?? null}
-                      onConfigure={async (alvo, enabled, configuration) => {
-                        setConfigFeedback(({ [alvo.id]: _, ...resto }) => resto);
-                        const { message } = await configure(alvo, enabled, configuration);
-                        setConfigFeedback((atual) => ({ ...atual, [alvo.id]: message }));
+                      onConfigure={async (targetLocal6, enabled, configuration) => {
+                        setConfigFeedback(({ [targetLocal6.id]: _, ...rest }) => rest);
+                        const { message } = await configure(targetLocal6, enabled, configuration);
+                        setConfigFeedback((currentLocal4) => ({ ...currentLocal4, [targetLocal6.id]: message }));
                       }}
                       canInstall={data.can_install}
                       platformBusyAction={
-                        ocupado(`revert:${extension.id}:${extension.installation_revision}`)
+                        busyLocal(`revert:${extension.id}:${extension.installation_revision}`)
                           ? "revert"
-                          : ocupado(`removal:${extension.id}:${extension.installation_revision}`)
+                          : busyLocal(`removal:${extension.id}:${extension.installation_revision}`)
                             ? "remove"
                             : null
                       }
-                      preparationInProgress={preparando(
+                      preparationInProgress={preparing(
                         extension.catalog_id,
                         extension.publisher,
                         extension.name,
                       )}
                       platformBlockedReason={data.can_install ? mutationBlockedReason : undefined}
-                      onRevert={(alvo) => changeInstallation(alvo, "revert")}
-                      onRemove={(alvo) => changeInstallation(alvo, "remove")}
+                      onRevert={(targetLocal7) => changeInstallation(targetLocal7, "revert")}
+                      onRemove={(targetLocal8) => changeInstallation(targetLocal8, "remove")}
                     />
                   ))}
                 </div>
@@ -1083,8 +1041,6 @@ export function ExtensionsManager({
                     const target = `install:${catalog.id}:${entry.publisher}:${entry.name}:${entry.version}:${expected ?? "none"}`;
                     return (
                       <CatalogExtensionCard
-                        // A precondição entra na chave: se outra sessão mudar a instalação, o card
-                        // remonta e fecha um diálogo aberto, em vez de confirmar sobre o estado novo.
                         key={`${catalog.id}:${entry.publisher}:${entry.name}:${entry.version}:${identity.kind}:${expected ?? "none"}`}
                         entry={entry}
                         origin={catalog.origin}
@@ -1092,9 +1048,9 @@ export function ExtensionsManager({
                         actionsDisabled={!mutationsReady}
                         blockedReason={data.can_install ? mutationBlockedReason : undefined}
                         identity={identity}
-                        busy={ocupado(target)}
+                        busy={busyLocal(target)}
                         preparationInProgress={
-                          !emVoo.includes(target) && preparando(catalog.id, entry.publisher, entry.name)
+                          !inFlight.includes(target) && preparing(catalog.id, entry.publisher, entry.name)
                         }
                         onInstall={(expectedRevision) =>
                           void install(catalog.id, entry, expectedRevision)
@@ -1129,15 +1085,15 @@ export function ExtensionsManager({
                   operation.catalog_id &&
                     operation.publisher &&
                     operation.name &&
-                    emVoo.some((alvo) =>
-                      alvo.startsWith(
+                    inFlight.some((targetLocal9) =>
+                      targetLocal9.startsWith(
                         `install:${operation.catalog_id}:${operation.publisher}:${operation.name}:`,
                       ),
                     ),
                 )
               }
               operations={data.operations}
-              ocupado={ocupado}
+              ocupado={busyLocal}
               actionsDisabled={!mutationsReady}
               onVerify={verifyOperation}
               onCancel={cancelOperation}
@@ -1149,7 +1105,6 @@ export function ExtensionsManager({
   );
 }
 
-/** Onde uma entrada do catálogo está em relação ao que já foi instalado (ver `CatalogIdentityState`). */
 function catalogIdentity(
   data: ExtensionListView,
   catalogId: string,
@@ -1184,15 +1139,13 @@ function catalogIdentity(
     : { kind: "absent" };
 }
 
-/** O tipo do pedido pendente: o rótulo sozinho é igual para atualizar, desfazer e remover. */
-function tituloDoPedido(kind: PendingReceipt["kind"], t: (texto: string) => string): string {
+function titleOfRequest(kind: PendingReceipt["kind"], t: (text: string) => string): string {
   switch (kind) {
     case "catalog_admission":
       return t("Catalog admission");
     case "install":
       return t("Installation");
     case "update":
-      // O pedido guardado não sabe a versão de origem; o recibo do servidor diz qual dos dois foi.
       return t("Update or version switch");
     case "revert":
       return t("Undo the last switch");

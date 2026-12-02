@@ -14,7 +14,7 @@ import { sendEmail, type EmailDeliveryError, type TransporteDeEmail } from "@/li
 import { marcaDaSaida } from "@/lib/branding/saida";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-/** Link sempre existe, inclusive quando a instalação não configurou e-mail. */
+
 export async function issueInvite(input: {
   interfaceSettings?: InterfaceSettings;
   email: string;
@@ -27,10 +27,7 @@ export async function issueInvite(input: {
   inviteId?: string;
   issuedAt?: number;
   dispatch?: boolean;
-  /**
-   * O idioma do convite, quando quem chama já o sabe. Ausente, é resolvido pela
-   * organização (`organizations.locale`) → `APP_LOCALE` → `pt-BR` (#4302).
-   */
+
   idioma?: Idioma;
 }) {
   const interfaceSettings = interfaceSettingsSchema.parse(
@@ -54,29 +51,29 @@ export async function issueInvite(input: {
   });
   const acceptUrl = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/team/accept-invite/${token}`;
   let dispatched = false;
-  /** POR QUE O MOTIVO É DEVOLVIDO, e não só o `false`. */
+
   let deliveryError: EmailDeliveryError | undefined;
   let via: TransporteDeEmail | undefined;
-  // Falhas de infraestrutura não desfazem a organização já criada nem o link.
+
   if (input.dispatch !== false) {
     try {
-      const marca = await marcaDaSaida(input.organizationId, { semMemo: true });
-      // A pessoa convidada ainda não tem preferência salva: o idioma vem da
-      // organização que a convidou. Nunca lança — sem banco, sai em pt-BR.
-      const idioma = input.idioma ?? (await idiomaDoEmailDaOrganizacao(input.organizationId));
+      const brand = await marcaDaSaida(input.organizationId, { semMemo: true });
+
+
+      const language = input.idioma ?? (await idiomaDoEmailDaOrganizacao(input.organizationId));
       const message = buildInviteEmail({
         inviterName: input.inviterName,
         orgName: input.orgName,
         acceptUrl,
         role: input.role,
         expiresAt: new Date(exp * 1000),
-        marca,
-        idioma,
+        marca: brand,
+        idioma: language,
       });
       const result = await sendEmail({
         to: email,
         ...message,
-        fromName: marca.nome,
+        fromName: brand.nome,
         tags: [
           { name: "kind", value: "team_invite" },
           { name: "org", value: input.organizationId },
@@ -86,7 +83,7 @@ export async function issueInvite(input: {
       deliveryError = result.ok ? undefined : result.error;
       via = result.via;
     } catch {
-      /* A superfície de recuperação é o link devolvido abaixo. */
+
       deliveryError = "send_failed";
     }
     await audit({

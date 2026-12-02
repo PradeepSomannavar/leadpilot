@@ -1,4 +1,4 @@
-/** REGISTRO DE DRIVERS: o único lugar que sabe qual motor fala com qual banco. */
+
 import { fecharPool as fecharPoolPostgres, fecharTodosOsPools as fecharTodosPostgres, obterPool, testarConexao as testarPostgres } from "./conexao";
 import type { ResultadoDeTeste } from "./conexao";
 import { criarDialetoPostgres, type Dialeto } from "./dialeto";
@@ -9,34 +9,34 @@ import type { ConexaoExterna, TipoBanco } from "./types";
 export type { ResultadoDeTeste };
 
 export interface DriverDeBanco {
-  /** O dialeto de leitura da conexão, já com a regra de fontes liberadas aplicada. */
-  abrirDialeto(conexao: ConexaoExterna): Dialeto;
-  /** Testa a conexão com um cliente descartável (não polui o cache de pools). */
-  testar(conexao: ConexaoExterna): Promise<ResultadoDeTeste>;
+
+  abrirDialeto(connection: ConexaoExterna): Dialeto;
+
+  testar(connectionLocal: ConexaoExterna): Promise<ResultadoDeTeste>;
   /** Derruba o pool da conexão, se houver (editar credencial, desativar, apagar). */
   fecharPool(connectionId: string): Promise<void>;
-  /** Encerra todos os pools do motor (testes e desligamento do processo). */
+
   fecharTodosOsPools(): Promise<void>;
 }
 
 export class DriverIndisponivelError extends Error {
-  constructor(tipo: TipoBanco) {
-    super(`engine driver "${tipo}" isn't installed`);
+  constructor(type: TipoBanco) {
+    super(`engine driver "${type}" isn't installed`);
     this.name = "DriverIndisponivelError";
   }
 }
 
 const postgres: DriverDeBanco = {
-  abrirDialeto: (conexao) =>
-    criarDialetoPostgres(obterPool(conexao), { modo: conexao.sourceMode, fontes: conexao.fontes }),
-  testar: (conexao) => testarPostgres(conexao),
+  abrirDialeto: (connectionLocal2) =>
+    criarDialetoPostgres(obterPool(connectionLocal2), { modo: connectionLocal2.sourceMode, fontes: connectionLocal2.fontes }),
+  testar: (connectionLocal3) => testarPostgres(connectionLocal3),
   fecharPool: (connectionId) => fecharPoolPostgres(connectionId),
   fecharTodosOsPools: () => fecharTodosPostgres(),
 };
 
 const mysql: DriverDeBanco = {
-  abrirDialeto: (conexao) => criarDialetoMysql(conexao, { modo: conexao.sourceMode, fontes: conexao.fontes }),
-  testar: (conexao) => testarConexaoMysql(conexao),
+  abrirDialeto: (connectionLocal4) => criarDialetoMysql(connectionLocal4, { modo: connectionLocal4.sourceMode, fontes: connectionLocal4.fontes }),
+  testar: (connectionLocal5) => testarConexaoMysql(connectionLocal5),
   fecharPool: (connectionId) => fecharPoolMysql(connectionId),
   fecharTodosOsPools: () => fecharTodosOsPoolsMysql(),
 };
@@ -44,29 +44,29 @@ const mysql: DriverDeBanco = {
 /** Os drivers instalados. */
 const DRIVERS: Partial<Record<TipoBanco, DriverDeBanco>> = { postgres, mysql };
 
-function instalados(): DriverDeBanco[] {
+function installed(): DriverDeBanco[] {
   return Object.values(DRIVERS).filter((d): d is DriverDeBanco => d !== undefined);
 }
 
-export function driverDe(tipo: TipoBanco): DriverDeBanco {
-  const driver = DRIVERS[tipo];
-  if (!driver) throw new DriverIndisponivelError(tipo);
+export function driverDe(typeLocal: TipoBanco): DriverDeBanco {
+  const driver = DRIVERS[typeLocal];
+  if (!driver) throw new DriverIndisponivelError(typeLocal);
   return driver;
 }
 
-export function abrirDialeto(conexao: ConexaoExterna): Dialeto {
-  return driverDe(conexao.dbType).abrirDialeto(conexao);
+export function abrirDialeto(connectionLocal6: ConexaoExterna): Dialeto {
+  return driverDe(connectionLocal6.dbType).abrirDialeto(connectionLocal6);
 }
 
-export function testarConexao(conexao: ConexaoExterna): Promise<ResultadoDeTeste> {
-  return driverDe(conexao.dbType).testar(conexao);
+export function testarConexao(connectionLocal7: ConexaoExterna): Promise<ResultadoDeTeste> {
+  return driverDe(connectionLocal7.dbType).testar(connectionLocal7);
 }
 
-/** Fecha o pool dessa conexão em TODOS os drivers: quem chama só tem o id, não sabe o motor. */
+
 export async function fecharPool(connectionId: string): Promise<void> {
-  await Promise.all(instalados().map((d) => d.fecharPool(connectionId)));
+  await Promise.all(installed().map((d) => d.fecharPool(connectionId)));
 }
 
 export async function fecharTodosOsPools(): Promise<void> {
-  await Promise.all(instalados().map((d) => d.fecharTodosOsPools()));
+  await Promise.all(installed().map((d) => d.fecharTodosOsPools()));
 }

@@ -35,9 +35,8 @@ function makeDb({
 }: {
   leads?: Row[];
   stages?: Row[];
-  /** Linhas de `crm_pipelines` — é de lá que vem o `settings` do funil (#1536). */
+
   pipelines?: Row[];
-  /** Simula o `error` que o Postgres devolveria no UPDATE de `crm_leads`. */
   updateError?: { code?: string; message?: string };
 } = {}) {
   const tables: Record<string, Row[]> = {
@@ -59,7 +58,7 @@ function makeDb({
 
     const builder = {
       select: () => {
-        // `update(...).select("id")` continua sendo o update: devolve as linhas que ele alcançou.
+
         if (operation !== "update") operation = "select";
         return builder;
       },
@@ -105,10 +104,10 @@ function makeDb({
             return resolve({ data: null, error: updateError });
           }
           const rows = tables[table] ?? [];
-          const alcancadas: Row[] = [];
+          const reached: Row[] = [];
           for (const row of rows) {
             if (filters.every(([column, value]) => row[column] === value)) {
-              alcancadas.push(row);
+              reached.push(row);
               Object.assign(row, patch);
               const stage = stages.find((candidate) => candidate.id === row.stage_id);
               if (stage?.is_won === true) {
@@ -120,7 +119,7 @@ function makeDb({
               }
             }
           }
-          return resolve({ data: alcancadas.map((row) => ({ id: row.id })), error: null });
+          return resolve({ data: reached.map((row) => ({ id: row.id })), error: null });
         } else if (operation === "insert" && insertRow) {
           (tables[table] ??= []).push(insertRow);
         }
@@ -167,7 +166,7 @@ function baseStages(overrides: Row = {}) {
 describe("encerraDemanda", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("retorna lost_reason_required antes de consultar o banco", async () => {
+  it("returns lost_reason_required before database query", async () => {
     const db = makeDb();
 
     await expect(
@@ -177,7 +176,7 @@ describe("encerraDemanda", () => {
     expect(db.rpcs).toEqual([]);
   });
 
-  it("não usa stage terminal arquivado", async () => {
+  it("does not use archived terminal stage", async () => {
     const db = makeDb({
       leads: [baseLead()],
       stages: baseStages({ is_archived: true }),
@@ -189,13 +188,13 @@ describe("encerraDemanda", () => {
     expect(db.updates).toEqual([]);
   });
 
-  it("entre duas etapas de ganho, escolhe a de menor posição — e não a primeira que o banco devolver", async () => {
-    const SEGUNDA_GANHO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  it("between two won stages chooses lowest position, not first database result", async () => {
+    const SECOND_WON = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     const db = makeDb({
       leads: [baseLead()],
       stages: [
         { id: OPEN_STAGE, organization_id: ORG, pipeline_id: PIPELINE, is_won: false, is_lost: false, is_archived: false, position: 1, name: "Open" },
-        { id: SEGUNDA_GANHO, organization_id: ORG, pipeline_id: PIPELINE, is_won: true, is_lost: false, is_archived: false, position: 9, name: "Pago parcial" },
+        { id: SECOND_WON, organization_id: ORG, pipeline_id: PIPELINE, is_won: true, is_lost: false, is_archived: false, position: 9, name: "Pago parcial" },
         { id: WON_STAGE, organization_id: ORG, pipeline_id: PIPELINE, is_won: true, is_lost: false, is_archived: false, position: 2, name: "Pago" },
       ],
     });
@@ -205,9 +204,9 @@ describe("encerraDemanda", () => {
     expect(db.updates[0]).toMatchObject({ stage_id: WON_STAGE });
   });
 
-  it("entra no TOPO da stage (#3461), preserva a fonte única de evento e fecha como ganho", async () => {
-    // Dois já ganhos, o de MENOR posição no fim da lista: o encerrado entra um
-    // passo acima do primeiro da coluna (2000 − 1000), nunca abaixo do último.
+  it("enters TOP of stage (#3461), preserves single event source and closes as won", async () => {
+
+
     const db = makeDb({
       leads: [
         baseLead(),
@@ -224,7 +223,7 @@ describe("encerraDemanda", () => {
     expect(db.rpcs).toEqual([]);
   });
 
-  it("não alcança lead de outra organização", async () => {
+  it("does not reach another organization's lead", async () => {
     const db = makeDb({
       leads: [baseLead({ organization_id: OTHER_ORG })],
       stages: baseStages(),
@@ -236,7 +235,7 @@ describe("encerraDemanda", () => {
     expect(db.updates).toEqual([]);
   });
 
-  it("é idempotente quando o lead já está ganho", async () => {
+  it("idempotent when lead already won", async () => {
     const lead = baseLead({ status: "won", stage_id: WON_STAGE, closed_at: "2026-08-19T00:00:00.000Z" });
     const db = makeDb({ leads: [lead], stages: baseStages() });
 
@@ -247,26 +246,26 @@ describe("encerraDemanda", () => {
     expect(db.rpcs).toEqual([]);
   });
 
-  it("o fecho humano (sem `travaOtimista`) segue sem trava: não filtra status nem etapa de origem", async () => {
+  it("human closure without `travaOtimista` remains unlocked: no status/source-stage filter", async () => {
     const db = makeDb({ leads: [baseLead()], stages: baseStages() });
-    const filtrosDoUpdate: Array<[string, unknown]> = [];
+    const filtersOfUpdate: Array<[string, unknown]> = [];
     const fromOriginal = db.client.from;
     db.client.from = (table: string) => {
       const b = fromOriginal(table);
       const eqOriginal = b.eq;
-      let ehUpdate = false;
+      let isUpdate = false;
       const updOriginal = b.update;
-      b.update = (v: Row) => ((ehUpdate = true), updOriginal(v));
-      b.eq = (c: string, v: unknown) => (ehUpdate && table === "crm_leads" && filtrosDoUpdate.push([c, v]), eqOriginal(c, v));
+      b.update = (v: Row) => ((isUpdate = true), updOriginal(v));
+      b.eq = (c: string, v: unknown) => (isUpdate && table === "crm_leads" && filtersOfUpdate.push([c, v]), eqOriginal(c, v));
       return b;
     };
 
     await encerraDemanda(db.client as never, ctx, { leadId: LEAD, desfecho: "won" });
 
-    expect(filtrosDoUpdate.map(([c]) => c).sort()).toEqual(["id", "organization_id"]);
+    expect(filtersOfUpdate.map(([c]) => c).sort()).toEqual(["id", "organization_id"]);
   });
 
-  it("com `travaOtimista`: negócio já PERDIDO na leitura do fecho → 409 state_conflict e nenhum update", async () => {
+  it("with `travaOtimista`: already LOST on closure read → 409 state_conflict, no update", async () => {
     const db = makeDb({ leads: [baseLead({ status: "lost", stage_id: LOST_STAGE })], stages: baseStages() });
 
     await expect(
@@ -275,10 +274,10 @@ describe("encerraDemanda", () => {
     expect(db.updates).toEqual([]);
   });
 
-  it("com `travaOtimista`: o card mudou entre a leitura e a escrita → o update não alcança linha e vira 409 state_conflict", async () => {
+  it("with `travaOtimista`: card changed between read/write → zero-row update becomes 409 state_conflict", async () => {
     const db = makeDb({ leads: [baseLead()], stages: baseStages() });
-    // Um humano arrasta o card enquanto o fecho valida a régua (a leitura de settings do funil).
-    // Troca a LINHA (o dublê devolve a linha por referência ao fecho).
+
+
     const fromOriginal = db.client.from;
     db.client.from = (table: string) => {
       if (table === "crm_pipelines") db.tables.crm_leads!.splice(0, 1, baseLead({ stage_id: LOST_STAGE, status: "lost" }));
@@ -291,7 +290,7 @@ describe("encerraDemanda", () => {
     expect(db.tables.crm_leads?.[0]).toMatchObject({ stage_id: LOST_STAGE, status: "lost" });
   });
 
-  it("traduz a recusa do banco por motivo fora do vocabulário em 422 lost_reason_invalid, não 500", async () => {
+  it("database rejection of unknown reason becomes 422 lost_reason_invalid, not 500", async () => {
     const db = makeDb({
       leads: [baseLead()],
       stages: baseStages(),
@@ -307,7 +306,7 @@ describe("encerraDemanda", () => {
     ).rejects.toMatchObject({ code: "lost_reason_invalid", status: 422 });
   });
 
-  const FUNIL_EXIGENTE = [
+  const PIPELINE_DEMANDING = [
     {
       id: PIPELINE,
       organization_id: ORG,
@@ -326,11 +325,11 @@ describe("encerraDemanda", () => {
     },
   ];
 
-  it("fecho como PERDIDO sem o campo exigido: 422 required_fields_missing e nenhum update", async () => {
+  it("closing as LOST without required field: 422 required_fields_missing, no update", async () => {
     const db = makeDb({
       leads: [baseLead({ custom_fields: {} })],
       stages: baseStages(),
-      pipelines: FUNIL_EXIGENTE,
+      pipelines: PIPELINE_DEMANDING,
     });
 
     await expect(
@@ -347,11 +346,11 @@ describe("encerraDemanda", () => {
     expect(db.updates).toEqual([]);
   });
 
-  it("mesmo fecho com o campo preenchido passa (controle negativo do anterior)", async () => {
+  it("same closure with field filled passes (negative control)", async () => {
     const db = makeDb({
       leads: [baseLead({ custom_fields: { concorrente: "ACME" } })],
       stages: baseStages(),
-      pipelines: FUNIL_EXIGENTE,
+      pipelines: PIPELINE_DEMANDING,
     });
 
     const result = await encerraDemanda(db.client as never, ctx, {
@@ -363,11 +362,11 @@ describe("encerraDemanda", () => {
     expect(db.updates[0]).toMatchObject({ lost_reason: "price" });
   });
 
-  it("ganho com motivo exigido ausente: o `won_reason` é o faltando do MESMO contrato", async () => {
+  it("won with missing required reason: `won_reason` missing under SAME contract", async () => {
     const db = makeDb({
       leads: [baseLead()],
       stages: baseStages(),
-      pipelines: FUNIL_EXIGENTE,
+      pipelines: PIPELINE_DEMANDING,
     });
 
     await expect(
@@ -380,11 +379,11 @@ describe("encerraDemanda", () => {
     expect(db.updates).toEqual([]);
   });
 
-  it("ganho com o motivo exigido: grava won_reason NA MESMA escrita que fecha", async () => {
+  it("won with required reason: stores won_reason in SAME closing write", async () => {
     const db = makeDb({
       leads: [baseLead()],
       stages: baseStages(),
-      pipelines: FUNIL_EXIGENTE,
+      pipelines: PIPELINE_DEMANDING,
     });
 
     const result = await encerraDemanda(db.client as never, ctx, {
@@ -397,11 +396,11 @@ describe("encerraDemanda", () => {
     expect(db.updates[0]).toMatchObject({ won_reason: "Renovação", stage_id: WON_STAGE });
   });
 
-  it("motivo de ganho fora da lista do funil: 422 won_reason_invalid antes do update", async () => {
+  it("win reason outside pipeline list: 422 won_reason_invalid before update", async () => {
     const db = makeDb({
       leads: [baseLead()],
       stages: baseStages(),
-      pipelines: FUNIL_EXIGENTE,
+      pipelines: PIPELINE_DEMANDING,
     });
 
     await expect(
@@ -414,7 +413,7 @@ describe("encerraDemanda", () => {
     expect(db.updates).toEqual([]);
   });
 
-  it("ganho SEM exigência e sem lista segue como hoje: fecha sem motivo nenhum (critério 3)", async () => {
+  it("won WITHOUT requirement or list stays as before: closes without reason (criterion 3)", async () => {
     const db = makeDb({
       leads: [baseLead()],
       stages: baseStages(),
@@ -429,7 +428,7 @@ describe("encerraDemanda", () => {
     expect(db.updates[0]).not.toHaveProperty("won_reason");
   });
 
-  it("mantém 500 internal_error para um erro de banco que não é sobre o motivo da perda", async () => {
+  it("retains 500 internal_error for database error unrelated to loss reason", async () => {
     const db = makeDb({
       leads: [baseLead()],
       stages: baseStages(),

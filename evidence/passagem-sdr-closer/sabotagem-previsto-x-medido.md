@@ -1,58 +1,58 @@
-# Sabotagem — #3514 (previsto ANTES de rodar)
+# Sabotage — #3514 (predicted BEFORE running)
 
-Réguas que a entrega promete, e a sabotagem que prova cada uma. Cada perna é
-sabotada nos dois lados que ela tem: o BANCO (a porta) e a AÇÃO (o uso da porta).
+Rules that delivery promises, and the sabotage that proves each one. Each leg is
+sabotaged on both sides: the BANK (the door) and the ACTION (the use of the door).
 
-Arquivos: `lib/automation/actions/assign-owner.ts` e `supabase/baseline.sql`.
-Restauração por cópia do `.bak` + `sha256` conferido a cada sabotagem.
+Arquivos: `lib/automation/actions/assign-owner.ts` and `supabase/baseline.sql`.
+Restoration by copy of `.bak` + `sha256` given for each sabotage.
 
-## Perna 1 — a carteira do contato
+## Leg 1 — the contact's wallet
 
-### S1 · banco: a função volta a recusar ator nulo (a janela da 0799 não existe)
-`supabase/baseline.sql`: o bloco `if v_ator is null then ... if v_origem <> 'automacao'`
-volta a ser `if v_ator is null then raise exception 'carteira_sem_ator'`.
+### S1 · bank: the function returns to rejecting null actor (the 0799 window does not exist)
+`supabase/baseline.sql`: the `if v_ator is null then ... if v_origem <> 'automacao'` block
+returns to `if v_ator is null then raise exception 'carteira_sem_ator'`.
 
-**Previsão:** o invariante reprova em UM caso — "sem ator e com a origem `automacao`,
-o sistema grava a carteira".
+**Prediction:** the invariant fails in ONE case — "without actor and with origin `automacao`,
+the system records the wallet".
 
-**Medido:** **3 reprovados** de 7 (`carteira_sem_ator` em todos). Além do caso
-previsto, os dois seguintes — "viewer/revogado" e "contato de outra org" — também
-falham, e é CORRETO: eles chamam a mesma porta com ator nulo e esperam a recusa
-ESPECÍFICA (`carteira_dono_invalido`, `carteira_contato_de_outra_organizacao`);
-com a porta fechada o motivo chega trocado. A previsão errou o número, não a
-régua: a sabotagem é pega, e as duas falhas extras apontam o mesmo buraco.
+**Measured:** **3 failed** out of 7 (`carteira_sem_ator` in all). Beyond the case
+expected, the next two — "viewer/revoked" and "contact from another org" — also
+fail, and it is CORRECT: they call the same port with null actor and wait for refusal
+SPECIFIC (`carteira_dono_invalido`, `carteira_contato_de_outra_organizacao`);
+with the door closed the reason arrives changed. The forecast got the number wrong, not the
+ruler: the sabotage is caught, and the two extra failures point to the same hole.
 
-### S2 · ação: a ação manda a origem humana em vez da origem do sistema
+### S2 · action: action sends the human origin rather than the system origin
 `p_origem: "automacao"` → `p_origem: "manual"`.
 
-**Previsão:** o unitário "com `contato` ligado…" reprova na asserção dos argumentos.
-**Medido:** exatamente 1 reprovado de 11, esse. ✅
+**Prediction:** the unitary "with `contato` on…" fails in the assertion of arguments.
+**Measured:** exactly 1 fail out of 11, that one. ✅
 
-## Perna 2 — as conversas abertas
+## Leg 2 — open conversations
 
-### S3 · ação: passa também a conversa SEM dono (fila/IA)
-sai o `conversa.assigned_to_user_id !== null &&` do filtro.
+### S3 · action: also passes the conversation WITHOUT owner (queue/AI)
+`conversa.assigned_to_user_id !== null &&` comes out of the filter.
 
-**Previsão:** o unitário de conversas reprova por chamada a MAIS.
-**Medido:** exatamente 1 reprovado de 11, esse. ✅
+**Forecast:** the conversation unit fails due to an MORE call.
+**Measured:** exactly 1 fail out of 11, that one. ✅
 
-### S4 · ação: sai o filtro de status — a conversa ENCERRADA volta a ser alcançável
-sai o `.not("status", "in", ...)`.
+### S4 · action: exits the status filter — the CLOSED conversation becomes reachable again
+`.not("status", "in", ...)` comes out.
 
-**Previsão:** o mesmo unitário reprova na asserção do filtro.
-**Medido:** exatamente 1 reprovado de 11, esse. ✅
+**Prediction:** the same unit fails the filter assertion.
+**Measured:** exactly 1 fail out of 11, that one. ✅
 
-### S5 · ação: a passagem deixa de ser opt-in (o defeito de desenho que a issue proíbe)
-`opcoesDePassagem` devolve `{ contato: true, conversas: true }` sempre.
+### S5 · action: the passage is no longer opt-in (the design defect that the issue prohibits)
+`opcoesDePassagem` returns `{ contato: true, conversas: true }` always.
 
-**Previsão:** reprovam "com as duas opções desligadas" e o `false` explícito.
-**Medido:** **7 reprovados** de 11 — os dois previstos e mais cinco, porque forçar
-a passagem muda o `detail` de todos os casos com as caixas desligadas. A régua
-pega o defeito; o número maior só mostra o alcance dele. ✅
+**Prediction:** disapprove "with both options turned off" and the explicit `false`.
+**Measured:** **7 failed** out of 11 — the two predicted and five more, because forcing
+passing changes the `detail` of all cases with the speakers turned off. The ruler
+catches the defect; the higher number just shows its reach. ✅
 
-## O que a sabotagem NÃO cobriu
-- A conversa fechada no BANCO: o filtro é da consulta, não da `fn_conversation_assign`;
-  o lado do banco da atribuição já era coberto por `rodizio`/`assignment` antes desta
-  entrega e não mudou.
-- Concorrência real na transferência (`p_expected_assignee`): o dublê devolve o que a
-  função devolveria; o comportamento da função não foi alterado.
+## What sabotage DID NOT cover
+- A closed conversation at the BANK: the filter is for the consultation, not for `fn_conversation_assign`;
+the bank side of the assignment was already covered by `rodizio`/`assignment` before this
+delivery and has not changed.
+- Real competition in transfer (`p_expected_assignee`): the stuntman returns what the
+function would return; the behavior of the function has not changed.

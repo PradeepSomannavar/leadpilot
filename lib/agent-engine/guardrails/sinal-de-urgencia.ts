@@ -21,7 +21,7 @@ const URGENCY_PATTERN = new RegExp(
   'i',
 );
 
-/** Normaliza minúsculas + sem diacríticos, mesma disciplina de `human-promise.ts`. */
+
 function normalize(body: string): string {
   return body
     .normalize('NFD')

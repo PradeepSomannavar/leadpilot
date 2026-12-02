@@ -24,7 +24,6 @@ import { MagnifyingGlass, UserCircle } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import type { Contact } from "@/lib/types/contacts";
 
-/** Contato da base ou informado na hora — o que vai no cartão WhatsApp. */
 export interface ContactPickPayload {
   contactId?: string;
   name: string;
@@ -34,13 +33,12 @@ export interface ContactPickPayload {
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Contato da conversa atual — não aparece na lista (não faz sentido compartilhar consigo). */
   excludeContactId?: string | null;
   sending?: boolean;
   onPick: (payload: ContactPickPayload) => void;
 }
 
-function displayName(c: Contact, t: (texto: string) => string = (texto) => texto): string {
+function displayName(c: Contact, t: (text: string) => string = (textLocal) => textLocal): string {
   return rotuloDoContato(c, t);
 }
 
@@ -52,7 +50,7 @@ export function ContactPickerDialog({
   onPick,
 }: Props) {
   const t = useT();
-  const telefoneExemplo = useTelefoneExemplo();
+  const phoneExample = useTelefoneExemplo();
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [manualName, setManualName] = useState("");
@@ -239,7 +237,7 @@ export function ContactPickerDialog({
                 id="manual-contact-phone"
                 value={manualPhone}
                 onChange={(e) => setManualPhone(e.target.value)}
-                placeholder={telefoneExemplo}
+                placeholder={phoneExample}
                 disabled={sending}
               />
             </div>

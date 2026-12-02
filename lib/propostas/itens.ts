@@ -19,44 +19,41 @@ export type ResolverItensResultado =
   | { ok: true; itens: ItemResolvido[]; totalCents: number; pricingStatus: Exclude<PricingStatus, "approved"> }
   | { ok: false; motivo: string };
 
-/**
- * Ponto ÚNICO de resolução de preço de item de proposta — a rota de criação,
- * a rota de edição e a ferramenta MCP da IA chamam esta função e nenhuma …
- */
+
 export async function resolverItensDaProposta(
   db: SupabaseClient,
   organizationId: string,
-  itens: readonly ProposalItemInput[],
-  moedaDaProposta: string,
+  items: readonly ProposalItemInput[],
+  currencyOfProposal: string,
 ): Promise<ResolverItensResultado> {
-  const resolvidos: ItemResolvido[] = [];
-  for (const it of itens) {
+  const resolved: ItemResolvido[] = [];
+  for (const it of items) {
     if (it.product_id) {
-      const doCatalogo = await buscarPrecoDoCatalogo(db, organizationId, it.product_id);
-      if (!doCatalogo) {
+      const ofCatalog = await buscarPrecoDoCatalogo(db, organizationId, it.product_id);
+      if (!ofCatalog) {
         return {
           ok: false,
           motivo: `Product for item "${it.descricao}" not found in this organization's catalog.`,
         };
       }
       // D11 — nunca converte, recusa. Uma conversão silenciosa mudaria o
-      // valor que a pessoa viu no catálogo sem ela perceber.
-      if (doCatalogo.moeda !== moedaDaProposta) {
+
+      if (ofCatalog.moeda !== currencyOfProposal) {
         return {
           ok: false,
-          motivo: `Product for item "${it.descricao}" is in currency ${doCatalogo.moeda}, but this proposal is in ${moedaDaProposta}.`,
+          motivo: `Product for item "${it.descricao}" is in currency ${ofCatalog.moeda}, but this proposal is in ${currencyOfProposal}.`,
         };
       }
-      resolvidos.push({
+      resolved.push({
         product_id: it.product_id,
         descricao: it.descricao,
         quantidade: it.quantidade,
-        preco_unitario_cents: doCatalogo.preco_cents,
+        preco_unitario_cents: ofCatalog.preco_cents,
         desconto_cents: it.desconto_cents,
         position: it.position,
       });
     } else {
-      resolvidos.push({
+      resolved.push({
         product_id: null,
         descricao: it.descricao,
         quantidade: it.quantidade,
@@ -68,8 +65,8 @@ export async function resolverItensDaProposta(
   }
   return {
     ok: true,
-    itens: resolvidos,
-    totalCents: calcularTotal(resolvidos),
-    pricingStatus: calcularPricingStatus(resolvidos),
+    itens: resolved,
+    totalCents: calcularTotal(resolved),
+    pricingStatus: calcularPricingStatus(resolved),
   };
 }

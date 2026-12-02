@@ -1,6 +1,5 @@
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
-/** O RÓTULO de cada tipo de campo personalizado — FONTE ÚNICA (issue #3095). */
 export const ROTULOS_DO_TIPO: Record<CustomFieldDef["type"], string> = {
   text: "Short text",
   textarea: "Long text",
@@ -17,8 +16,7 @@ export const ROTULOS_DO_TIPO: Record<CustomFieldDef["type"], string> = {
   file: "File",
 };
 
-/** O rótulo já traduzido, para as telas. */
-export function rotuloDoTipo(tipo: CustomFieldDef["type"], t: (texto: string) => string, moeda?: string): string {
-  if (tipo === "currency" && moeda) return `${t("Currency")} (${moeda})`;
-  return t(ROTULOS_DO_TIPO[tipo]);
+export function rotuloDoTipo(type: CustomFieldDef["type"], t: (textLocal: string) => string, currencyLocal?: string): string {
+  if (type === "currency" && currencyLocal) return `${t("Currency")} (${currencyLocal})`;
+  return t(ROTULOS_DO_TIPO[type]);
 }

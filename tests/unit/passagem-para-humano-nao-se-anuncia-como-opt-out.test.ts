@@ -10,22 +10,22 @@ import { motivoDoAviso, textoDoAviso } from "@/lib/escalacao/aviso-ao-lead";
 import { motivoCodigoDoTexto } from "@/lib/escalacao/passagem";
 import { retentionCopy, type RetentionContext } from "@/lib/inbox/retention-copy";
 
-const RAIZ = process.cwd();
-const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
-const semComentarios = (src: string) =>
+const ROOT = process.cwd();
+const source = (...parts: string[]) => fs.readFileSync(path.join(ROOT, ...parts), "utf8");
+const withoutComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 const ORG = "00000000-0000-4000-8000-000000000001";
 const LEAD = "00000000-0000-4000-8000-000000000002";
 
-const CTX_DA_COPY: RetentionContext = {
+const CTX_OF_COPY: RetentionContext = {
   window_start_hour: 8,
   window_end_hour: 18,
   allow_sunday: false,
   timezone: "America/Sao_Paulo",
 };
 
-function clienteComTravas(travas: { stopped: boolean; stop_por_handoff: boolean; contato_interno?: boolean }): pg.PoolClient {
+function customerWithTravas(travas: { stopped: boolean; stop_por_handoff: boolean; contato_interno?: boolean }): pg.PoolClient {
   return {
     query: vi.fn(async (sql: string) => {
       const s = String(sql).toLowerCase().trim();
@@ -36,9 +36,9 @@ function clienteComTravas(travas: { stopped: boolean; stop_por_handoff: boolean;
   } as unknown as pg.PoolClient;
 }
 
-function poolDoTeste(cliente: pg.PoolClient): pg.Pool {
+function poolTest(customer: pg.PoolClient): pg.Pool {
   return {
-    connect: vi.fn(async () => cliente),
+    connect: vi.fn(async () => customer),
     query: vi.fn(async (sql: string) => {
       const s = String(sql).toLowerCase().trim();
       if (s.includes("insert into before_send_traces")) return { rows: [{ id: "trace-1" }], rowCount: 1 };
@@ -47,10 +47,10 @@ function poolDoTeste(cliente: pg.PoolClient): pg.Pool {
   } as unknown as pg.Pool;
 }
 
-/** Turno com a CADEIA REAL (`gates` ausente = `BEFORE_SEND_GATES`). */
-function turno(travas: { stopped: boolean; stop_por_handoff: boolean; contato_interno?: boolean }, extras: Partial<RunBeforeSendArgs> = {}) {
-  const cliente = clienteComTravas(travas);
-  const pool = poolDoTeste(cliente);
+
+function shift(travas: { stopped: boolean; stop_por_handoff: boolean; contato_interno?: boolean }, extras: Partial<RunBeforeSendArgs> = {}) {
+  const customer = customerWithTravas(travas);
+  const pool = poolTest(customer);
   const send = vi.fn(async () => ({ kind: "sent" as const, idempotencyKey: "k", messageId: "m" }));
   const args: RunBeforeSendArgs = {
     pool,
@@ -68,61 +68,61 @@ function turno(travas: { stopped: boolean; stop_por_handoff: boolean; contato_in
     send,
     ...extras,
   };
-  return { args, send, cliente };
+  return { args, send, cliente: customer };
 }
 
-describe("#3310 · 1+2 — o gate separa a passagem para a equipe do opt-out real", () => {
-  it("force_human sozinho veta como `atendimento_com_humano`, e o envio não acontece", async () => {
-    const { args, send } = turno({ stopped: true, stop_por_handoff: true });
+describe("#3310 · 1+2 — the gate separates the pass to the team from the actual opt-out", () => {
+  it("force_human alone vetoes it as `atendimento_com_humano`, and sending does not happen", async () => {
+    const { args, send } = shift({ stopped: true, stop_por_handoff: true });
 
     const r = await runBeforeSend(args);
 
     expect(r.status).toBe("vetoed");
     expect(r.status === "vetoed" && r.code).toBe("atendimento_com_humano");
-    // A DECISÃO é a de sempre: o veto não deixa o envio passar.
+
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("a copy do `atendimento_com_humano` é a de handoff, nunca a de opt-out", async () => {
-    const copy = retentionCopy("atendimento_com_humano", CTX_DA_COPY);
+  it("the `atendimento_com_humano` copy is the handoff copy, never the opt-out copy", async () => {
+    const copy = retentionCopy("atendimento_com_humano", CTX_OF_COPY);
 
     expect(copy.kind).toBe("handoff");
     expect(copy.title).toBe("Reply paused: the conversation is with the team");
     expect(copy.description).toContain("Automatic support is paused because the conversation was handed to the team.");
     expect(copy.description).toContain("Return to automatic");
-    // O que NÃO pode estar lá: a acusação de opt-out que a issue mediu.
+
     expect(copy.description).not.toMatch(/pediu para não receber/i);
     expect(copy.description).not.toMatch(/opt-out/i);
   });
 
-  it("is_blocked veta como `contato_bloqueado` e a copy é bit a bit a de hoje", async () => {
-    const { args, send } = turno({ stopped: true, stop_por_handoff: false });
+  it("is_blocked vetoes as `contato_bloqueado` and the copy is bit by bit the one from today", async () => {
+    const { args, send } = shift({ stopped: true, stop_por_handoff: false });
 
     const r = await runBeforeSend(args);
 
     expect(r.status).toBe("vetoed");
     expect(r.status === "vetoed" && r.code).toBe("contato_bloqueado");
     expect(send).not.toHaveBeenCalled();
-    // Bit a bit: nenhuma vírgula mudou para quem pediu para sair.
-    expect(retentionCopy("contato_bloqueado", CTX_DA_COPY)).toEqual({
+
+    expect(retentionCopy("contato_bloqueado", CTX_OF_COPY)).toEqual({
       kind: "compliance",
       title: "Reply blocked for compliance",
       description: "The contact asked not to receive messages (opt-out). Nothing will be sent to them.",
     });
   });
 
-  it("opt-out E handoff juntos: vence o opt-out (a trava que Devolver ao automático não desfaz)", async () => {
-    // O SQL do gate já reduz os dois a `stopPorHandoff: false`; o banco devolve o
-    // que o caso monta. Aqui a linha diz as duas coisas e a leitura é a do banco.
-    const { args } = turno({ stopped: true, stop_por_handoff: false });
+  it("opt-out AND handoff together: opt-out wins (the lock that Return to automatic does not undo)", async () => {
+
+
+    const { args } = shift({ stopped: true, stop_por_handoff: false });
 
     const r = await runBeforeSend(args);
 
     expect(r.status === "vetoed" && r.code).toBe("contato_bloqueado");
   });
 
-  it("etiqueta interna (#2353) E handoff juntos: vence `contato_interno` (Devolver ao automático não a desfaz)", async () => {
-    const { args, send } = turno({ stopped: true, stop_por_handoff: true, contato_interno: true });
+  it("internal tag (#2353) And handoff together: wins `contato_interno` (Returning to automatic does not undo it)", async () => {
+    const { args, send } = shift({ stopped: true, stop_por_handoff: true, contato_interno: true });
 
     const r = await runBeforeSend(args);
 
@@ -130,87 +130,87 @@ describe("#3310 · 1+2 — o gate separa a passagem para a equipe do opt-out rea
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("`optedOutThisTurn` (opt-out já lido no turno) segue `contato_bloqueado`", async () => {
-    const { args } = turno({ stopped: true, stop_por_handoff: true }, { optedOutThisTurn: true });
+  it("`optedOutThisTurn` (opt-out already read in turn) follows `contato_bloqueado`", async () => {
+    const { args } = shift({ stopped: true, stop_por_handoff: true }, { optedOutThisTurn: true });
 
     const r = await runBeforeSend(args);
 
     expect(r.status === "vetoed" && r.code).toBe("contato_bloqueado");
   });
 
-  it("a leitura do banco separa as travas: `force_human` sozinho marca o handoff", () => {
-    const src = semComentarios(fonte("lib", "agent-engine", "guardrails", "before-send.ts"));
-    // O predicado do STOP continua o da main — com a etiqueta interna do #2353
-    // (a decisão não mudou)…
+  it("the bank reading separates the locks: `force_human` alone marks the handoff", () => {
+    const src = withoutComments(source("lib", "agent-engine", "guardrails", "before-send.ts"));
+
+
     expect(src).toMatch(/is_blocked or force_human or is_personal or ai_opt_out or i\.contato_interno\) as stopped/);
-    // …e a segunda coluna é o que distingue o handoff do opt-out.
+
     expect(src).toMatch(
       /force_human and not \(is_blocked or is_personal or ai_opt_out\)\) as stop_por_handoff/,
     );
   });
 });
 
-describe("#3310 · 3 — o pedido de humano só existe quando o cliente pediu", () => {
-  it("`requested_human` continua virando `pediu_humano`", () => {
+describe("#3310 · 3 — the human request only exists when the customer requested", () => {
+  it("`requested_human` keeps turning `pediu_humano`", () => {
     expect(motivoDoAviso("requested_human")).toBe("pediu_humano");
   });
 
-  it("a escalação do agente cai em `outro`, no título e na abertura", () => {
+  it("agent casting falls in `outro`, in the title and opening", () => {
     expect(motivoDoAviso("low_confidence")).toBe("outro");
     expect(motivoDoAviso("critical_stage")).toBe("outro");
 
-    // O texto que o lead recebe: o do `outro`, nunca o de quem pediu.
-    const doOutro = textoDoAviso("outro", { total: 1, disponiveis: 1, nomes: [] } as never, LEAD);
-    const doPedido = textoDoAviso("pediu_humano", { total: 1, disponiveis: 1, nomes: [] } as never, LEAD);
-    expect(doOutro).not.toBe(doPedido);
-    expect(doOutro).not.toMatch(/Sem problema\. Acabei de acionar uma pessoa do time/);
+
+    const doOther = textoDoAviso("outro", { total: 1, disponiveis: 1, nomes: [] } as never, LEAD);
+    const doOrder = textoDoAviso("pediu_humano", { total: 1, disponiveis: 1, nomes: [] } as never, LEAD);
+    expect(doOther).not.toBe(doOrder);
+    expect(doOther).not.toMatch(/Sem problema\. Acabei de acionar uma pessoa do time/);
   });
 
-  it("texto livre (razão que não é código) NÃO vira pedido do cliente", () => {
+  it("free text (reason that it is not code) does NOT become a customer request", () => {
     expect(motivoCodigoDoTexto("não consegui achar a reserva do cliente")).toBe("low_confidence");
     expect(motivoCodigoDoTexto(null)).toBe("low_confidence");
     expect(motivoCodigoDoTexto("  ")).toBe("low_confidence");
     expect(motivoCodigoDoTexto("low_confidence")).toBe("low_confidence");
-    // O código explícito continua passando.
+
     expect(motivoCodigoDoTexto("requested_human")).toBe("requested_human");
   });
 
-  it("o default de `reason` do MCP e de `motivo_codigo` do tool nativo não mente", () => {
-    const mcp = semComentarios(fonte("lib", "mcp", "tools", "handoff.ts"));
+  it("the default of MCP's `reason` and native tool's `motivo_codigo` doesn't lie", () => {
+    const mcp = withoutComments(source("lib", "mcp", "tools", "handoff.ts"));
     expect(mcp).not.toMatch(/default\(["']requested_human["']\)/);
     expect(mcp).toMatch(/reason: z\.string\(\)[\s\S]{0,120}\.optional\(\)/);
-    // O motivo do agente externo que o nosso vocabulário não aceita não vira pedido.
-    const doAgente = mcp.match(/function motivoDoAgenteExterno[\s\S]*?\n\}/)?.[0] ?? "";
-    expect(doAgente).toContain('"low_confidence"');
-    expect(doAgente).not.toContain('"requested_human"');
 
-    const nativo = semComentarios(fonte("lib", "agent-engine", "agent", "human-handoff.ts"));
-    expect(nativo).not.toMatch(/motivo_codigo\s*\?\?\s*['"]requested_human['"]/);
-    expect(nativo).toMatch(/motivo_codigo\s*\?\?\s*['"]low_confidence['"]/);
+    const doAgent = mcp.match(/function motivoDoAgenteExterno[\s\S]*?\n\}/)?.[0] ?? "";
+    expect(doAgent).toContain('"low_confidence"');
+    expect(doAgent).not.toContain('"requested_human"');
+
+    const native = withoutComments(source("lib", "agent-engine", "agent", "human-handoff.ts"));
+    expect(native).not.toMatch(/motivo_codigo\s*\?\?\s*['"]requested_human['"]/);
+    expect(native).toMatch(/motivo_codigo\s*\?\?\s*['"]low_confidence['"]/);
   });
 });
 
-describe("#3310 · entrega da agenda — o motivo do bloqueio é um que o banco aceita", () => {
-  const listas = [
-    ...fonte("supabase", "baseline.sql").matchAll(
+describe("#3310 · delivery of the agenda — the reason for blocking is one that the bank accepts", () => {
+  const lists = [
+    ...source("supabase", "baseline.sql").matchAll(
       /if reason not in \(([^)]*)\) then raise exception 'meet_reason_invalid'/g,
     ),
   ];
-  const aceitos = (listas.at(-1)?.[1] ?? "").split(",").map((v) => v.trim().replace(/^'|'$/g, ""));
+  const accepted = (lists.at(-1)?.[1] ?? "").split(",").map((v) => v.trim().replace(/^'|'$/g, ""));
 
-  it("controle: a lista do banco foi lida", () => {
-    expect(aceitos).toContain("opt_out");
+  it("control: the bank list has been read", () => {
+    expect(accepted).toContain("opt_out");
   });
 
-  it("a pausa por handoff vira `blocked:force_human`, nunca `opt_out`", () => {
+  it("the handoff pause becomes `blocked:force_human`, never `opt_out`", () => {
     expect(motivoDoBloqueioDaEntrega("atendimento_com_humano")).toBe("force_human");
     expect(motivoDoBloqueioDaEntrega("contato_bloqueado")).toBe("opt_out");
   });
 
   it.each(["atendimento_com_humano", "contato_bloqueado", "lgpd_sem_base", "messaging_window_closed", "outro_veto"])(
-    "o motivo de %s está na lista do banco",
+    "the reason %s is on the bank list",
     (code) => {
-      expect(aceitos).toContain(motivoDoBloqueioDaEntrega(code));
+      expect(accepted).toContain(motivoDoBloqueioDaEntrega(code));
     },
   );
 });

@@ -7,7 +7,7 @@ const fakes = vi.hoisted(() => ({
   direcao: "inbound" as string,
 }));
 
-// WebSocket de brinquedo: nenhum byte sai para a OpenAI.
+
 vi.mock("ws", async () => {
   const { EventEmitter: Emissor } = await import("node:events");
   class FakeWs extends Emissor {
@@ -26,11 +26,11 @@ vi.mock("ws", async () => {
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => {
-      const consulta = {
-        select: () => consulta,
-        update: () => consulta,
-        eq: () => consulta,
-        in: () => consulta,
+      const query = {
+        select: () => query,
+        update: () => query,
+        eq: () => query,
+        in: () => query,
         single: async () => ({
           data: {
             id: "chamada-1",
@@ -44,7 +44,7 @@ vi.mock("@/lib/supabase/admin", () => ({
         then: (ok: (r: unknown) => unknown) =>
           Promise.resolve({ data: [{ id: "chamada-1" }], error: null }).then(ok),
       };
-      return consulta;
+      return query;
     },
   }),
 }));
@@ -75,7 +75,7 @@ vi.mock("@/lib/ai/usage/registrar-chamada", () => ({
 import { AudioSocketCallBridge } from "./audioSocketBridge";
 import { handleAudioSocketConnection } from "./index";
 
-function socketDeBrinquedo() {
+function socketOfBrinquedo() {
   const s = new EventEmitter() as EventEmitter & Record<string, unknown>;
   s.setNoDelay = vi.fn();
   s.write = vi.fn();
@@ -85,33 +85,33 @@ function socketDeBrinquedo() {
   return s;
 }
 
-/** Os `type` enviados à OpenAI, na ordem. */
-function enviados(): string[] {
+
+function sent(): string[] {
   return fakes.ultimoWs!.send.mock.calls.map(
     (c) => (JSON.parse(c[0] as string) as { type: string }).type,
   );
 }
 
-/** Dispara o "open" do WebSocket e espera o handler assíncrono terminar. */
-async function abrirSessao() {
+
+async function openSession() {
   fakes.ultimoWs!.emit("open");
-  await vi.waitFor(() => expect(enviados()).toContain("session.update"));
+  await vi.waitFor(() => expect(sent()).toContain("session.update"));
   await new Promise((r) => setTimeout(r, 0));
 }
 
-let ponte: AudioSocketCallBridge | null = null;
+let bridge: AudioSocketCallBridge | null = null;
 afterEach(() => {
-  ponte?.close();
-  ponte = null;
+  bridge?.close();
+  bridge = null;
 });
 beforeEach(() => {
   fakes.ultimoWs = null;
   fakes.direcao = "inbound";
 });
 
-function abrirPonte(falaPrimeiro: boolean | undefined) {
-  const socket = socketDeBrinquedo();
-  ponte = new AudioSocketCallBridge(socket as never, {
+function openBridge(speechFirst: boolean | undefined) {
+  const socket = socketOfBrinquedo();
+  bridge = new AudioSocketCallBridge(socket as never, {
     callId: "call1",
     organizationId: "org1",
     agentInstructions: "Você é a Ana.",
@@ -122,55 +122,55 @@ function abrirPonte(falaPrimeiro: boolean | undefined) {
     onCallEnded: () => {},
     knowledgeSourceIdsPromise: Promise.resolve([]),
     searchKnowledge: async () => ({ trechos: [] }),
-    ...(falaPrimeiro === undefined ? {} : { falaPrimeiro }),
+    ...(speechFirst === undefined ? {} : { falaPrimeiro: speechFirst }),
   });
   return socket;
 }
 
-describe("ponte de voz: quem fala primeiro", () => {
-  it("ligação recebida: a IA abre a conversa logo depois do session.update, antes do áudio acumulado", async () => {
-    const socket = abrirPonte(true);
-    // Áudio do cliente que chega antes da sessão abrir (frame AudioSocket 0x10, 320 bytes).
+describe("voice bridge: who speaks first", () => {
+  it("incoming call: the AI opens the conversation right after session.update, before the accumulated audio", async () => {
+    const socket = openBridge(true);
+
     const frame = Buffer.concat([Buffer.from([0x10, 0x01, 0x40]), Buffer.alloc(320)]);
     socket.emit("data", frame);
 
-    await abrirSessao();
+    await openSession();
 
-    expect(enviados()).toEqual(["session.update", "response.create", "input_audio_buffer.append"]);
-    const sessao = JSON.parse(fakes.ultimoWs!.send.mock.calls[0]![0] as string) as {
+    expect(sent()).toEqual(["session.update", "response.create", "input_audio_buffer.append"]);
+    const session = JSON.parse(fakes.ultimoWs!.send.mock.calls[0]![0] as string) as {
       session: { instructions: string };
     };
-    expect(sessao.session.instructions).toMatch(/^Você é a Ana\./);
-    expect(sessao.session.instructions).toContain("Speak first");
+    expect(session.session.instructions).toMatch(/^Você é a Ana\./);
+    expect(session.session.instructions).toContain("Speak first");
   });
 
-  it("sem falaPrimeiro: espera o cliente, nada de response.create nem da instrução de abertura", async () => {
-    abrirPonte(undefined);
-    await abrirSessao();
+  it("speechlessFirst: wait for the client, no response.create or opening instruction", async () => {
+    openBridge(undefined);
+    await openSession();
 
-    expect(enviados()).toEqual(["session.update"]);
-    const sessao = JSON.parse(fakes.ultimoWs!.send.mock.calls[0]![0] as string) as {
+    expect(sent()).toEqual(["session.update"]);
+    const session = JSON.parse(fakes.ultimoWs!.send.mock.calls[0]![0] as string) as {
       session: { instructions: string };
     };
-    expect(sessao.session.instructions).not.toContain("Speak first");
+    expect(session.session.instructions).not.toContain("Speak first");
   });
 });
 
-describe("o fio: a direção da chamada decide", () => {
-  async function conectar() {
-    const socket = socketDeBrinquedo();
+describe("the wire: the call direction decides", () => {
+  async function connect() {
+    const socket = socketOfBrinquedo();
     await handleAudioSocketConnection(socket as never, "uuid-1", Buffer.alloc(0));
-    await abrirSessao();
-    return enviados();
+    await openSession();
+    return sent();
   }
 
-  it("entrada (inbound): a IA abre a conversa", async () => {
+  it("inbound: AI opens the conversation", async () => {
     fakes.direcao = "inbound";
-    expect(await conectar()).toContain("response.create");
+    expect(await connect()).toContain("response.create");
   });
 
-  it('saída (outbound): espera o "alô" de quem atende', async () => {
+  it('outbound: wait for "hello" from the person answering the phone', async () => {
     fakes.direcao = "outbound";
-    expect(await conectar()).not.toContain("response.create");
+    expect(await connect()).not.toContain("response.create");
   });
 });

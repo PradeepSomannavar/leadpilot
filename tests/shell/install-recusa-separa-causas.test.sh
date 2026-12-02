@@ -1,39 +1,39 @@
 #!/usr/bin/env bash
-# ── install.sh: a recusa de construir SEPARA as causas (#2648) ───────────────
+# ── install.sh: the refusal to build SEPARATES the causes (#2648) ───────────────
 #
-# O DEFEITO: o portão `build_local_permitido` lê o veredito 'indisponivel', e
-# ele JUNTA causas com diagnósticos OPOSTOS — VPS sem o plugin buildx (o
-# Docker instalado pelo apt), registro fora do ar, tag ainda publicando e sonda
-# estourada no `com_prazo 20` caem todos no mesmo veredito. O update.sh já
-# separava isso no preflight (`preflight_atualizacao`); o install.sh citava
-# "o registro de imagens não respondeu" para tudo, e o dono de uma VPS cuja
-# rede está boa ia mexer na rede à toa enquanto o que faltava era o pacote
-# docker-buildx-plugin. Origem: triagem do #2644.
+# THE DEFECT: the `build_local_permitido` gate reads the 'indisponivel' verdict,
+# and it JOINS causes with OPPOSITE diagnoses — VPS without the buildx plugin (the
+# Docker installed by apt), registration down, tag still publishing and probe
+# burst in `com_prazo 20` all fall into the same verdict. update.sh already
+# separated this in preflight (`preflight_atualizacao`); install.sh cited "o registro
+# de imagens não respondeu" for everything, and the owner of a VPS whose network was
+# good would mess with the network for nothing while what was missing was the package
+# docker-buildx-plugin. Origin: triage of #2644.
 #
-# O QUE ESTE ARQUIVO PROVA — o install.sh de ponta a ponta, com docker, curl, apt-cache,
-# crontab e uname substituídos por dublês (nenhum contêiner sobe, nenhum arquivo
-# fora do sandbox):
+# WHAT THIS FILE PROVES — end-to-end install.sh, with
+# docker, curl, apt-cache, crontab and uname replaced with
+# doubles (no containers going up, no files outside the sandbox):
 #
-#   1. VPS SEM BUILDX: TODOS os subcomandos buildx falham e o `up -d` falhou →
-#      a recusa cita o buildx e o pacote que esta VPS tem — e NÃO culpa o
-#      registro (é o defeito da #2648: o veredito único punha os dois no mesmo
-#      balde).
-#   2. REGISTRO FORA (com buildx instalado): a recusa cita o registro — e NÃO
-#      culpa o buildx. O mesmo portão, causa diferente, diagnóstico diferente.
-#   3. PROIBIÇÃO EXPLÍCITA (DESKCOMM_BUILD_LOCAL=0): a recusa diz que quem
-#      opera proibiu — tampouco é culpa do registro.
-#   4. O ESCAPE DE PROPÓSITO continua acima de tudo: sem buildx + registro fora
-#      + DESKCOMM_BUILD_LOCAL=1 → o pedido humano abre o portão e constrói.
-#   5. A ordem no arquivo: o portão decide, e o motivo é consultado DENTRO do
-#      bloco dele, antes do `construir_aqui_e_subir`.
+#   1. VPS WITHOUT BUILDX: ALL buildx subcommands fail and `up -d` failed →
+#      the refusal cites buildx and the package that this VPS
+#      has — and DOES NOT blame the registry (this is the defect
+#      of #2648: the single verdict put both in the same bucket).
+#   2. REGISTRATION OFF (with buildx installed): refusal cites registration — and NO
+#      blame buildx. Same gate, different cause, different diagnosis.
+#   3. EXPLICIT PROHIBITION (DESKCOMM_BUILD_LOCAL=0): refusal says that whoever
+#      opera banned — it's not the registry's fault either.
+#   4. PURPOSE ESCAPE remains above all: no buildx + registration outside
+#      + DESKCOMM_BUILD_LOCAL=1 → the human request opens the gate and builds.
+#   5. The order in the file: the gate decides, and the reason is consulted WITHIN the
+#      his block, before `construir_aqui_e_subir`.
 #
-# A separação é a MESMA que o preflight do update.sh já fazia (checar o plugin
-# antes de atribuir a falha ao registro). O que não se separa de fora —
-# registro fora × tag sem imagens × prazo estourado — é o MESMO código de
-# saída, e o kit nunca adivinha pelo TEXTO do erro; por isso o caso 2 cobre o
-# balde resto com a frase honesta.
+# The separation is the SAME as update.sh's preflight already did (check
+# the plugin before attributing the failure to the registry). What is not
+# separated from the outside — registration out × tag without images ×
+# deadline exceeded — is the SAME exit code, and the kit never guesses from the
+# error TEXT; so the 2 case covers the remaining bucket with the honest phrase.
 #
-# NÃO prova nada sobre uma VPS de verdade: nenhum contêiner sobe.
+# It DOES NOT prove anything about a real VPS: no container goes up.
 #
 #   bash tests/shell/install-recusa-separa-causas.test.sh
 set -uo pipefail
@@ -47,22 +47,22 @@ fi
 trap '[ "${DK_KEEP:-0}" = 1 ] || rm -rf "$WORK"' EXIT
 
 FAILS=0
-check() {  # check <descrição> <comando de verificação...>
+check() {  # check <description> <check command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 
-# ── Dublês ───────────────────────────────────────────────────────────────────
+# ── test doubles ───────────────────────────────── ──────────────────────────────────
 REAL_UNAME="$(command -v uname)"
 mkdir -p "$WORK/bin"
-# docker: registra TODA chamada.
-#   SEM_BUILDX=1     → o plugin não existe: TODO subcomando buildx falha, como
-#                      numa VPS com o Docker do apt (é o caso que o veredito
-#                      único confundia com "registro fora");
-#   REGISTRO_FORA=1  → a sonda `buildx imagetools inspect` falha (registro fora);
-#   UP_D_FORA=1      → o `up -d` do passo 9 falha (imagem do app ausente);
-#   o overlay `docker-compose.build.yml` SEMPRE responde: é o que o
-#   `construir_aqui_e_subir` chama, e ele só é alcançado com o portão aberto.
-# O gatilho é a VARIÁVEL, nunca o texto do erro — é o mesmo critério do kit.
+# docker: records EVERY call.
+#   SEM_BUILDX=1 → plugin does not exist: EVERY buildx subcommand fails, as
+#                      on a VPS with the Docker of the apt (this is the case
+#                      that the single verdict confused with "registro fora");
+#   REGISTRO_FORA=1 → probe `buildx imagetools inspect` fails (registry unavailable);
+#   UP_D_FORA=1 → `up -d` from step 9 fails (app image missing);
+#   the `docker-compose.build.yml` overlay ALWAYS responds: that's what the
+#   `construir_aqui_e_subir` calls, and it is only reached with the gate open. The
+# trigger is the VARIABLE, never the error text — it is the same criteria as the kit.
 cat > "$WORK/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$DOCKER_LOG"
@@ -93,9 +93,9 @@ case "${1:-}" in
 esac
 exit 0
 STUB
-# curl: o pré-voo das imagens publicadas (ghcr_status) responde 200 — o caso
-# fechado é do REGISTRO, e ele é simulado pela sonda do portão acima, que é
-# quem decide construir.
+# curl: the pre-flight of the published images (ghcr_status) answers 200 — the case
+# closed is from the REGISTRY, and it is simulated by the
+# probe at the gate above, which is the one who decides to build.
 cat > "$WORK/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 case "$*" in
@@ -105,7 +105,7 @@ case "$*" in
   *)               printf 200 ;;
 esac
 STUB
-# crontab: nunca o da máquina de quem roda.
+# crontab: never that of the machine that runs it.
 cat > "$WORK/bin/crontab" <<'STUB'
 #!/usr/bin/env bash
 case "${1:-}" in
@@ -114,10 +114,10 @@ case "${1:-}" in
 esac
 exit 0
 STUB
-# apt-cache: o índice de uma VPS Ubuntu com o Docker do apt — o plugin existe
-# como `docker-buildx`; `docker-buildx-plugin` é do repositório do Docker e não
-# está aqui. É o caso em que mandar instalar `docker-buildx-plugin` devolve
-# "E: Não é possível encontrar o pacote" (#2754). Nunca o apt de quem roda.
+# apt-cache: the index of an Ubuntu VPS with apt's Docker — the plugin exists
+# like `docker-buildx`; `docker-buildx-plugin` is from Docker's repository and
+# is not here. This is the case where installing `docker-buildx-plugin` returns
+# "E: Não é possível encontrar o pacote" (#2754). Never the apt of those who drive.
 cat > "$WORK/bin/apt-cache" <<'STUB'
 #!/usr/bin/env bash
 case "${2:-}" in docker-buildx) exit 0 ;; *) exit 100 ;; esac
@@ -135,7 +135,7 @@ mkjwt() {
   printf 'eyJhbG...NiJ9.%s.assinatura' "$payload"
 }
 
-# rodar <nome do caso> [VAR=valor do docker...] → OUT, DOCKERLOG, RC
+# rodar <case name> [VAR=value of docker...] → OUT, DOCKERLOG, RC
 rodar() {
   local caso="$1"; shift
   local raiz="$WORK/$caso" proj="$WORK/$caso/crm"
@@ -161,7 +161,7 @@ ENV
       bash hostgator-setup-kit/install.sh --yes
   ) 2>&1 < /dev/null | sed -E 's/\x1b\[[0-9;]*m//g' > "$OUT" || RC=$?
 }
-# O overlay do build local entrou no log? (é a prova de que CONSTRUIU)
+# Did the local build overlay enter the log? (it's proof that IT BUILT)
 construiu() { grep -q 'docker-compose.build.yml' "$DOCKERLOG"; }
 
 echo "── 1. SEM BUILDX: a recusa cita o buildx — e NÃO culpa o registro"
@@ -217,8 +217,8 @@ check "a função motivo_da_recusa_do_build_local existe no _common.sh" \
 linha_portao="$(grep -n 'if ! build_local_permitido' "$INSTALL" | head -1 | cut -d: -f1)"
 linha_motivo="$(grep -n 'motivo_da_recusa_do_build_local "\$VERSAO_ALVO"' "$INSTALL" | head -1 | cut -d: -f1)"
 linha_build="$(grep -n 'if construir_aqui_e_subir' "$INSTALL" | head -1 | cut -d: -f1)"
-# Mesma lição do install-portao-do-build.test.sh: sem as três linhas nenhum
-# `test -lt` roda — a comparação só acontece com NÚMEROS nos três lados.
+# Same lesson as install-portao-do-build.test.sh: without the three lines, no
+# `test -lt` runs — the comparison only happens with NUMBERS on the three sides.
 ordem_da_separacao() {
   [ -n "$linha_portao" ] && [ -n "$linha_motivo" ] && [ -n "$linha_build" ] || return 1
   [ "$linha_portao" -lt "$linha_motivo" ] && [ "$linha_motivo" -lt "$linha_build" ]

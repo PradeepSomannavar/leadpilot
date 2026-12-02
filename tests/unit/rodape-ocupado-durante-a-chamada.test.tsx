@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const sessao = vi.hoisted(() => ({ valor: {} as Record<string, unknown> }));
+const session = vi.hoisted(() => ({ valor: {} as Record<string, unknown> }));
 
-vi.mock("@/components/voice/VoiceCallContext", () => ({ useVoiceCall: () => sessao.valor }));
+vi.mock("@/components/voice/VoiceCallContext", () => ({ useVoiceCall: () => session.valor }));
 vi.mock("@/hooks/contacts/useContact", () => ({ useContact: () => ({ data: undefined }) }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 vi.mock("@/components/shell/Sidebar", () => ({ Sidebar: () => null }));
 vi.mock("@/components/shell/TopBar", () => ({ TopBar: () => null }));
@@ -33,18 +33,18 @@ import {
   usePecaDoRodape,
 } from "@/lib/ui/rodape-ocupado";
 
-const ACAO = "Delete node";
+const ACTION = "Delete node";
 
-/** Uma segunda peça no mesmo canto — como o atalho flutuante do Inbox. */
-const ATALHO = { dono: "teste/atalho", distancia: 96, altura: 56 };
 
-/** O observador de caixa, que no jsdom existe mas nunca dispara sozinho. */
-class ObservadorDeTeste {
-  static instancias: ObservadorDeTeste[] = [];
+const SHORTCUT = { dono: "teste/atalho", distancia: 96, altura: 56 };
+
+
+class ObservadorOfTest {
+  static instancias: ObservadorOfTest[] = [];
   private readonly aoMedir: () => void;
-  constructor(aoMedir: () => void) {
-    this.aoMedir = aoMedir;
-    ObservadorDeTeste.instancias.push(this);
+  constructor(toMeasure: () => void) {
+    this.aoMedir = toMeasure;
+    ObservadorOfTest.instancias.push(this);
   }
   observe() {}
   disconnect() {}
@@ -53,7 +53,7 @@ class ObservadorDeTeste {
   }
 }
 
-function sessaoEmChamada(): Record<string, unknown> {
+function sessionInCall(): Record<string, unknown> {
   return {
     call: {
       id: "c1",
@@ -74,27 +74,27 @@ function sessaoEmChamada(): Record<string, unknown> {
   };
 }
 
-/** A tela por baixo, na forma do detalhe do follow-up: a AÇÃO fica no fim dela. */
-function Tela({ aoExcluir }: { aoExcluir: () => void }) {
+
+function Screen({ aoExcluir: toDelete }: { aoExcluir: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <p>o miolo da tela</p>
-      <button type="button" onClick={aoExcluir}>
-        {ACAO}
+      <button type="button" onClick={toDelete}>
+        {ACTION}
       </button>
     </div>
   );
 }
 
-function AtalhoDeTeste() {
-  const ancora = usePecaDoRodape(ATALHO);
+function ShortcutOfTest() {
+  const ancora = usePecaDoRodape(SHORTCUT);
   return <div ref={ancora} data-testid="atalho" />;
 }
 
-function arvore({
-  comChamada,
-  comAtalho,
-  aoExcluir,
+function tree({
+  comChamada: withCall,
+  comAtalho: withShortcut,
+  aoExcluir: toDelete,
 }: {
   comChamada: boolean;
   comAtalho: boolean;
@@ -103,40 +103,39 @@ function arvore({
   return (
     <ProvedorDaOcupacaoDoRodape>
       <AppShell sidebarCollapsed={false} podeAtender={false}>
-        <Tela aoExcluir={aoExcluir} />
+        <Screen aoExcluir={toDelete} />
       </AppShell>
-      {/* Irmão da casca, exatamente como o `VoiceCallProvider` monta o painel:
-          ele desenha os `children` primeiro, e o painel DEPOIS. */}
-      {comAtalho ? <AtalhoDeTeste /> : null}
-      {comChamada ? <ActiveCallPanel /> : null}
+      { }
+      {withShortcut ? <ShortcutOfTest /> : null}
+      {withCall ? <ActiveCallPanel /> : null}
     </ProvedorDaOcupacaoDoRodape>
   );
 }
 
-function montar({ comChamada = true, comAtalho = false } = {}) {
-  sessao.valor = comChamada ? sessaoEmChamada() : {};
-  const aoExcluir = vi.fn();
-  const utilitarios = render(arvore({ comChamada, comAtalho, aoExcluir }));
-  const rodape = screen.getByRole("main");
+function build({ comChamada: withCall = true, comAtalho: withShortcut = false } = {}) {
+  session.valor = withCall ? sessionInCall() : {};
+  const toDelete = vi.fn();
+  const utilitarios = render(tree({ comChamada: withCall, comAtalho: withShortcut, aoExcluir: toDelete }));
+  const footer = screen.getByRole("main");
   return {
     ...utilitarios,
-    aoExcluir,
-    rodape,
-    aoExcluirPresente: () => screen.getByRole("button", { name: ACAO }),
+    aoExcluir: toDelete,
+    rodape: footer,
+    aoExcluirPresente: () => screen.getByRole("button", { name: ACTION }),
     painel: () => screen.queryByRole("region", { name: "Call in progress" }),
-    /** O que a casca está descontando agora — o que a tela mostra no inspetor. */
-    reserva: () => Number(rodape.getAttribute("data-rodape-ocupado")),
-    /** A variável que a casca consome, publicada no `<html>`. */
+
+    reserva: () => Number(footer.getAttribute("data-rodape-ocupado")),
+
     variavel: () => document.documentElement.style.getPropertyValue(VARIAVEL_DA_OCUPACAO),
-    redesenhar: (opcoes: { comChamada: boolean; comAtalho: boolean }) =>
-      utilitarios.rerender(arvore({ ...opcoes, aoExcluir })),
+    redesenhar: (options: { comChamada: boolean; comAtalho: boolean }) =>
+      utilitarios.rerender(tree({ ...options, aoExcluir: toDelete })),
   };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  ObservadorDeTeste.instancias = [];
-  vi.stubGlobal("ResizeObserver", ObservadorDeTeste);
+  ObservadorOfTest.instancias = [];
+  vi.stubGlobal("ResizeObserver", ObservadorOfTest);
 });
 
 afterEach(() => {
@@ -144,122 +143,122 @@ afterEach(() => {
   document.documentElement.style.removeProperty(VARIAVEL_DA_OCUPACAO);
 });
 
-describe("com a chamada em andamento", () => {
-  it("o painel ocupa mais que o rodapé, e a casca desconta o que ele ocupa", () => {
-    const { reserva, variavel, rodape } = montar();
-    const ocupacao = ocupacaoDaPeca(PAINEL_DE_CHAMADA);
+describe("with the call in progress", () => {
+  it("the panel occupies more than the baseboard, and the shell discounts what it occupies", () => {
+    const { reserva: reservation, variavel: variable, rodape: footer } = build();
+    const occupancy = ocupacaoDaPeca(PAINEL_DE_CHAMADA);
 
-    // Guarda de vacuidade: se a peça coubesse no `p-6` de sempre, este arquivo
-    // estaria medindo um defeito que não existe — e passaria à toa.
-    expect(ocupacao, "a peça coube no p-6: o caso deixaria de medir a #1305").toBeGreaterThan(
+
+
+    expect(occupancy, "a peça coube no p-6: o caso deixaria de medir a #1305").toBeGreaterThan(
       PISO_DO_RODAPE,
     );
 
-    expect(reserva()).toBeGreaterThanOrEqual(ocupacao);
-    expect(variavel()).toBe(`${reserva()}px`);
-    expect(rodape.getAttribute("style") ?? "").toContain(
+    expect(reservation()).toBeGreaterThanOrEqual(occupancy);
+    expect(variable()).toBe(`${reservation()}px`);
+    expect(footer.getAttribute("style") ?? "").toContain(
       `max(${PISO_DO_RODAPE}px, env(safe-area-inset-bottom, 0px), var(${VARIAVEL_DA_OCUPACAO}, 0px))`,
     );
   });
 
-  it("a ação do rodapé continua clicável", () => {
-    const { aoExcluir, aoExcluirPresente } = montar();
-    const acao = aoExcluirPresente();
-    expect(acao).toBeEnabled();
-    fireEvent.click(acao);
-    expect(aoExcluir).toHaveBeenCalledTimes(1);
+  it("footer action remains clickable", () => {
+    const { aoExcluir: toDelete, aoExcluirPresente: toDeletePresent } = build();
+    const action = toDeletePresent();
+    expect(action).toBeEnabled();
+    fireEvent.click(action);
+    expect(toDelete).toHaveBeenCalledTimes(1);
   });
 
-  it("a posição do painel vem do contrato, não de uma classe dele", () => {
-    const { painel } = montar();
-    const elemento = painel();
-    expect(elemento).not.toBeNull();
-    expect(elemento!.style.bottom).toBe(`${PAINEL_DE_CHAMADA.distancia}px`);
+  it("the panel position comes from the contract, not a class of it", () => {
+    const { painel: panel } = build();
+    const element = panel();
+    expect(element).not.toBeNull();
+    expect(element!.style.bottom).toBe(`${PAINEL_DE_CHAMADA.distancia}px`);
     expect(
-      elemento!.className,
+      element!.className,
       "o painel voltou a escrever a posição do rodapé por conta própria",
     ).not.toMatch(/(?:^|\s)bottom-\d/);
   });
 
-  it("a reserva acompanha a altura MEDIDA — o painel que cresce reserva mais", () => {
-    const { reserva, painel } = montar();
-    const declarada = reserva();
+  it("the reserve follows the MEASURED height — the panel that grows reserves more", () => {
+    const { reserva: reservation, painel: panel } = build();
+    const declarada = reservation();
 
-    // O painel cresce quando a linha de aviso de mídia entra; quem avisa é o
-    // observador de caixa, e é isso que este caso dirige.
-    vi.spyOn(painel()!, "getBoundingClientRect").mockReturnValue({ height: 76 } as DOMRect);
+
+
+    vi.spyOn(panel()!, "getBoundingClientRect").mockReturnValue({ height: 76 } as DOMRect);
     act(() => {
-      for (const observador of ObservadorDeTeste.instancias) observador.disparar();
+      for (const observador of ObservadorOfTest.instancias) observador.disparar();
     });
 
-    expect(reserva()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
-    expect(reserva()).toBeGreaterThan(declarada);
+    expect(reservation()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
+    expect(reservation()).toBeGreaterThan(declarada);
   });
 
-  it("duas peças no mesmo canto: a reserva é a MAIOR, e não a soma", () => {
-    const { reserva } = montar({ comAtalho: true });
-    expect(reserva()).toBe(ocupacaoDaPeca(ATALHO));
-    expect(reserva()).toBeLessThan(ocupacaoDaPeca(ATALHO) + ocupacaoDaPeca(PAINEL_DE_CHAMADA));
+  it("two pieces in the same corner: the reserve is the BIGGEST, not the sum", () => {
+    const { reserva: reservation } = build({ comAtalho: true });
+    expect(reservation()).toBe(ocupacaoDaPeca(SHORTCUT));
+    expect(reservation()).toBeLessThan(ocupacaoDaPeca(SHORTCUT) + ocupacaoDaPeca(PAINEL_DE_CHAMADA));
   });
 
-  it("quando a chamada termina, a reserva volta a zero", () => {
-    const { reserva, redesenhar } = montar();
-    expect(reserva()).toBeGreaterThan(0);
+  it("when the call ends, the reserve returns to zero", () => {
+    const { reserva: reservation, redesenhar } = build();
+    expect(reservation()).toBeGreaterThan(0);
     redesenhar({ comChamada: false, comAtalho: false });
-    expect(reserva()).toBe(0);
+    expect(reservation()).toBe(0);
   });
 });
 
-describe("quando a medida cai para zero", () => {
-  it("com a peça escondida pelo CSS, o zero É medida: a reserva volta ao piso (#3061)", () => {
-    const { reserva, painel } = montar();
-    const elemento = painel()!;
-    const medicao = vi.spyOn(elemento, "getBoundingClientRect");
+describe("when the measurement drops to zero", () => {
+  it("with the piece hidden by CSS, the zero is measured: the reserve returns to the floor (#3061)", () => {
+    const { reserva: reservation, painel: panel } = build();
+    const element = panel()!;
+    const measurement = vi.spyOn(element, "getBoundingClientRect");
 
-    // O painel cresceu (o aviso de mídia apareceu): a reserva acompanha.
-    medicao.mockReturnValue({ height: 76 } as DOMRect);
+
+    measurement.mockReturnValue({ height: 76 } as DOMRect);
     act(() => {
-      for (const observador of ObservadorDeTeste.instancias) observador.disparar();
+      for (const observador of ObservadorOfTest.instancias) observador.disparar();
     });
-    expect(reserva()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
+    expect(reservation()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
 
-    elemento.style.display = "none";
-    medicao.mockReturnValue({ height: 0 } as DOMRect);
+    element.style.display = "none";
+    measurement.mockReturnValue({ height: 0 } as DOMRect);
     act(() => {
-      for (const observador of ObservadorDeTeste.instancias) observador.disparar();
+      for (const observador of ObservadorOfTest.instancias) observador.disparar();
     });
 
-    expect(reserva()).toBe(ocupacaoDaPeca(PAINEL_DE_CHAMADA));
-    // E o piso continua sendo o chão: a peça com altura declarada não desaparece
-    // do rodapé só porque o CSS a escondeu.
-    expect(reserva()).toBeGreaterThan(0);
+    expect(reservation()).toBe(ocupacaoDaPeca(PAINEL_DE_CHAMADA));
+
+
+    expect(reservation()).toBeGreaterThan(0);
   });
 
-  it("sem o CSS esconder, o zero segue sendo 'não houve medição' e a última medida fica", () => {
-    const { reserva, painel } = montar();
-    const elemento = painel()!;
-    const medicao = vi.spyOn(elemento, "getBoundingClientRect");
+  it("without CSS hiding, zero remains 'no measurement' and the last measurement remains", () => {
+    const { reserva: reservation, painel: panel } = build();
+    const element = panel()!;
+    const measurement = vi.spyOn(element, "getBoundingClientRect");
 
-    medicao.mockReturnValue({ height: 76 } as DOMRect);
+    measurement.mockReturnValue({ height: 76 } as DOMRect);
     act(() => {
-      for (const observador of ObservadorDeTeste.instancias) observador.disparar();
+      for (const observador of ObservadorOfTest.instancias) observador.disparar();
     });
-    expect(reserva()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
+    expect(reservation()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
 
-    medicao.mockReturnValue({ height: 0 } as DOMRect);
+    measurement.mockReturnValue({ height: 0 } as DOMRect);
     act(() => {
-      for (const observador of ObservadorDeTeste.instancias) observador.disparar();
+      for (const observador of ObservadorOfTest.instancias) observador.disparar();
     });
-    expect(reserva()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
+    expect(reservation()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
   });
 });
 
-describe("sem chamada nenhuma", () => {
-  it("a casca fica exatamente como sempre foi: nenhuma faixa reservada", () => {
-    const { reserva, variavel, rodape, painel } = montar({ comChamada: false });
-    expect(painel()).toBeNull();
-    expect(reserva()).toBe(0);
-    expect(variavel()).toBe("0px");
-    expect(rodape.getAttribute("style")).toBeNull();
+describe("no call at all", () => {
+  it("the shell stays exactly as it always was: no reserved lane", () => {
+    const { reserva: reservation, variavel: variable, rodape: footer, painel: panel } = build({ comChamada: false });
+    expect(panel()).toBeNull();
+    expect(reservation()).toBe(0);
+    expect(variable()).toBe("0px");
+    expect(footer.getAttribute("style")).toBeNull();
   });
 });

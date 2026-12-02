@@ -7,9 +7,7 @@ import type { ContactsMergeInput } from "@/lib/schemas/contacts";
 export interface ResultadoDaFusao {
   contato_id: string;
   contatos_mesclados: string[];
-  /** `tabela.coluna` → quantas linhas passaram a apontar para o vencedor. */
   repontado: Record<string, number>;
-  /** O que ficou na lápide por colisão de índice único de runtime. */
   nao_repontado: Record<string, number>;
   atividades_emitidas: number;
 }
@@ -21,8 +19,6 @@ export function useMergeContacts() {
       apiClient.post<{ data: ResultadoDaFusao }>("/api/v1/contacts/merge", input),
     onError: showApiError,
     onSuccess: (_data, vars) => {
-      // A fusão mexe em conversa, negócio e timeline, não só no cadastro — por
-      // isso a invalidação é ampla.
       qc.invalidateQueries({ queryKey: ["contacts"] });
       qc.invalidateQueries({ queryKey: ["contact", vars.primary_contact_id] });
       for (const id of vars.secondary_contact_ids) {

@@ -10,7 +10,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: vi.fn(async (
 vi.mock("@/lib/propostas/aviso-de-revisao", () => ({ avisarQuePropostaPrecisaDeRevisao: vi.fn(async () => undefined) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-interface MensagemMock {
+interface MessageMock {
   organization_id?: string;
   conversation_id?: string;
   direction: string;
@@ -22,7 +22,7 @@ interface MensagemMock {
   created_at: string;
 }
 
-interface MundoOpts {
+interface WorldOpts {
   leadDeOutraOrg?: boolean;
   /** Preço que o mock de catalog_products devolve; null = produto não resolve. Default: 5000. */
   precoDoCatalogo?: number | null;
@@ -47,16 +47,16 @@ interface MundoOpts {
   /** Slugs desligados em settings.proposals.modelos_ocultos (C3). */
   modelosOcultos?: string[];
   /** Linhas da tabela messages; default: turno com confirmação válida. */
-  mensagens?: MensagemMock[];
+  mensagens?: MessageMock[];
 }
 
-const RASCUNHO_ID = "99999999-9999-4999-8999-999999999999";
+const DRAFT_ID = "99999999-9999-4999-8999-999999999999";
 
 /** A frase com que o cliente confirma o resumo no turno padrão do mock. */
-const FRASE_PADRAO = "Certo, pode mandar o resumo";
+const SENTENCE_DEFAULT = "Certo, pode mandar o resumo";
 
 /** Briefing que passa na trava: núcleo completo + confirmação do turno. */
-function briefingCompleto() {
+function briefingComplete() {
   return {
     project: { name: "Site da Imobiliária Rio" },
     client: { company: "Imobiliária Rio" },
@@ -69,19 +69,19 @@ function briefingCompleto() {
       decisao_e_orcamento: "O dono decide, faixa de 5 mil",
       referencia: "Gosta do site da Perfil",
     },
-    confirmacao: { frase_do_cliente: FRASE_PADRAO },
+    confirmacao: { frase_do_cliente: SENTENCE_DEFAULT },
   };
 }
 
-function montarMundoDeFerramenta(opts?: MundoOpts) {
+function buildWorldOfTool(opts?: WorldOpts) {
   const leadId = "11111111-1111-4111-8111-111111111111";
   const organizationId = "22222222-2222-4222-8222-222222222222";
   const agentId = "agent-1";
   const conversationId = "55555555-5555-4555-8555-555555555555";
   const productId = "66666666-6666-4666-8666-666666666666";
 
-  let propostaCriada: Record<string, unknown> | null = null;
-  const propostasExcluidas: string[] = [];
+  let proposalCreated: Record<string, unknown> | null = null;
+  const proposalsExcluded: string[] = [];
 
   const settings = {
     proposals: {
@@ -99,7 +99,7 @@ function montarMundoDeFerramenta(opts?: MundoOpts) {
         return { select: () => ({ in: async () => ({ data: [{ chave: "MODULO_PROPOSTAS", valor: "ligado" }], error: null }) }) };
       }
       if (table === "organizations") {
-        const resposta = { data: { settings, timezone: opts?.fusoDaOrganizacao ?? null, currency: opts?.moedaDaOrganizacao ?? "BRL" }, error: null };
+        const response = { data: { settings, timezone: opts?.fusoDaOrganizacao ?? null, currency: opts?.moedaDaOrganizacao ?? "BRL" }, error: null };
         return {
           select: vi.fn(function (this: any) {
             return this;
@@ -107,8 +107,8 @@ function montarMundoDeFerramenta(opts?: MundoOpts) {
           eq: vi.fn(function (this: any) {
             return this;
           }),
-          maybeSingle: vi.fn(async () => resposta),
-          single: vi.fn(async () => resposta),
+          maybeSingle: vi.fn(async () => response),
+          single: vi.fn(async () => response),
         };
       }
       if (table === "crm_leads") {
@@ -133,7 +133,7 @@ function montarMundoDeFerramenta(opts?: MundoOpts) {
       if (table === "crm_proposals") {
         const chain: any = {
           insert: vi.fn((data: unknown) => {
-            propostaCriada = data as Record<string, unknown>;
+            proposalCreated = data as Record<string, unknown>;
             return {
               select: () => ({
                 single: async () =>
@@ -147,14 +147,14 @@ function montarMundoDeFerramenta(opts?: MundoOpts) {
           eq: vi.fn(() => chain),
           maybeSingle: vi.fn(async () =>
             opts?.rascunhoJaExiste
-              ? { data: { id: RASCUNHO_ID }, error: null }
+              ? { data: { id: DRAFT_ID }, error: null }
               : { data: null, error: null },
           ),
           single: vi.fn(async () => ({ data: { id: "proposal-1" }, error: null })),
           delete: vi.fn(() => ({
             eq: () => ({
-              eq: async (_campo: string, id: string) => {
-                propostasExcluidas.push(id);
+              eq: async (_field: string, id: string) => {
+                proposalsExcluded.push(id);
                 return { error: null };
               },
             }),
@@ -163,22 +163,22 @@ function montarMundoDeFerramenta(opts?: MundoOpts) {
         return chain;
       }
       if (table === "catalog_products") {
-        const porCodigo: Record<string, string> = opts?.produtosPorCodigo ?? { "SITE-BASICO": productId };
+        const byCode: Record<string, string> = opts?.produtosPorCodigo ?? { "SITE-BASICO": productId };
         return {
           select: () => ({
             eq: () => ({
               eq: () => ({
                 eq: () => ({
                   maybeSingle: async () => {
-                    const preco = opts?.precoDoCatalogo === undefined ? 5000 : opts.precoDoCatalogo;
-                    return preco === null
+                    const price = opts?.precoDoCatalogo === undefined ? 5000 : opts.precoDoCatalogo;
+                    return price === null
                       ? { data: null, error: null }
-                      : { data: { preco_cents: preco, moeda: opts?.moedaDoCatalogo ?? "BRL" }, error: null };
+                      : { data: { preco_cents: price, moeda: opts?.moedaDoCatalogo ?? "BRL" }, error: null };
                   },
                 }),
               }),
-              in: async (_coluna: string, codigos: string[]) => ({
-                data: codigos.filter((c) => porCodigo[c]).map((c) => ({ id: porCodigo[c], codigo: c })),
+              in: async (_column: string, codes: string[]) => ({
+                data: codes.filter((c) => byCode[c]).map((c) => ({ id: byCode[c], codigo: c })),
                 error: null,
               }),
             }),
@@ -218,16 +218,16 @@ function montarMundoDeFerramenta(opts?: MundoOpts) {
       if (table === "messages") {
         // A trava do briefing lê o turno atual: qualifica pelos `.eq` que o
         // handler manda — linha de outra organização ou conversa nunca conta.
-        const filtros: Record<string, unknown> = {};
-        const cadeia: any = {
-          select: () => cadeia,
-          eq: (coluna: string, valor: unknown) => {
-            filtros[coluna] = valor;
-            return cadeia;
+        const filters: Record<string, unknown> = {};
+        const chainLocal: any = {
+          select: () => chainLocal,
+          eq: (column: string, value: unknown) => {
+            filters[column] = value;
+            return chainLocal;
           },
-          order: () => cadeia,
+          order: () => chainLocal,
           then: (resolve: any) => {
-            const base: MensagemMock[] = opts?.mensagens ?? [
+            const base: MessageMock[] = opts?.mensagens ?? [
               {
                 organization_id: organizationId,
                 conversation_id: conversationId,
@@ -242,27 +242,27 @@ function montarMundoDeFerramenta(opts?: MundoOpts) {
                 conversation_id: conversationId,
                 direction: "inbound",
                 sent_via: "external_device",
-                body: FRASE_PADRAO,
+                body: SENTENCE_DEFAULT,
                 media_derived_text: null,
                 created_at: "2026-09-27T10:01:00.000Z",
               },
             ];
-            const linhas = base.filter((m) =>
-              Object.entries(filtros).every(([col, val]) => m[col as keyof MensagemMock] === val),
+            const rows = base.filter((m) =>
+              Object.entries(filters).every(([col, val]) => m[col as keyof MessageMock] === val),
             );
-            return Promise.resolve({ data: linhas, error: null }).then(resolve);
+            return Promise.resolve({ data: rows, error: null }).then(resolve);
           },
         };
-        return cadeia;
+        return chainLocal;
       }
       if (table === "proposal_templates") {
-        const cadeia: any = {
-          select: () => cadeia,
-          eq: () => cadeia,
+        const chainLocal: any = {
+          select: () => chainLocal,
+          eq: () => chainLocal,
           maybeSingle: async () => ({ data: null, error: null }),
           then: (resolve: any) => Promise.resolve({ data: [], error: null }).then(resolve),
         };
-        return cadeia;
+        return chainLocal;
       }
       throw new Error(`tabela não mockada neste teste: ${table}`);
     }),
@@ -285,10 +285,10 @@ function montarMundoDeFerramenta(opts?: MundoOpts) {
   return {
     leadId, organizationId, agentId, conversationId, productId, ctx,
     get propostaCriada() {
-      return propostaCriada;
+      return proposalCreated;
     },
     get propostasExcluidas() {
-      return propostasExcluidas;
+      return proposalsExcluded;
     },
     get atividadesEmitidas() {
       return vi.mocked(emitLeadActivity).mock.calls.map((c) => c[1]);
@@ -305,16 +305,16 @@ describe("crm_draft_proposal", () => {
   });
 
   it("cria rascunho com drafted_by_agent_id preenchido, a partir do lead_id recebido", async () => {
-    const mundo = montarMundoDeFerramenta();
+    const world = buildWorldOfTool();
     const r = await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
+        lead_id: world.leadId,
         titulo: "Orçamento site",
-        conversation_id: mundo.conversationId,
+        conversation_id: world.conversationId,
         itens: [{ descricao: "Website", quantidade: 1, preco_unitario_cents: 500000 }],
-        briefing: briefingCompleto(),
+        briefing: briefingComplete(),
       },
-      mundo.ctx,
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeUndefined();
     expect((r as { proposal_id?: string }).proposal_id).toBeDefined();
@@ -324,120 +324,120 @@ describe("crm_draft_proposal", () => {
     ["2026-06-16T23:30:00Z", "2026-07-02"],
     ["2026-03-14T23:30:00Z", "2026-03-29"],
     ["2026-10-11T00:30:00+01:00", "2026-10-26"],
-  ])("valid_until omitido: soma 15 dias no calendário da organização a partir de %s (D8)", async (iso, esperado) => {
+  ])("valid_until omitido: soma 15 dias no calendário da organização a partir de %s (D8)", async (iso, expected) => {
     // A ferramenta usa a mesma data da rota, inclusive quando os 15 dias
     // atravessam a entrada ou a saída do horário de verão.
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date(iso));
-      const mundo = montarMundoDeFerramenta({ fusoDaOrganizacao: "Europe/Lisbon" });
+      const world = buildWorldOfTool({ fusoDaOrganizacao: "Europe/Lisbon" });
       const r = await crmDraftProposal.handler(
         {
-          lead_id: mundo.leadId,
+          lead_id: world.leadId,
           titulo: "x",
-          conversation_id: mundo.conversationId,
+          conversation_id: world.conversationId,
           itens: [{ descricao: "Website", quantidade: 1, preco_unitario_cents: 500000 }],
-          briefing: briefingCompleto(),
+          briefing: briefingComplete(),
         },
-        mundo.ctx,
+        world.ctx,
       );
       expect((r as { error?: string }).error).toBeUndefined();
-      expect(mundo.propostaCriada?.valid_until).toBe(esperado);
+      expect(world.propostaCriada?.valid_until).toBe(expected);
     } finally {
       vi.useRealTimers();
     }
   });
 
   it("lead_id de outra organização (ou inexistente): erro devolvido ao modelo, NUNCA exceção", async () => {
-    const mundo = montarMundoDeFerramenta({ leadDeOutraOrg: true });
+    const world = buildWorldOfTool({ leadDeOutraOrg: true });
     const r = await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
+        lead_id: world.leadId,
         titulo: "x",
-        conversation_id: mundo.conversationId,
+        conversation_id: world.conversationId,
         itens: [{ descricao: "item", quantidade: 1, preco_unitario_cents: 100 }],
       },
-      mundo.ctx,
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeDefined();
   });
 
   it("item com product_id: preço vem do catálogo, ignora o preço mandado pela IA (D5)", async () => {
-    const mundo = montarMundoDeFerramenta({ precoDoCatalogo: 5000 });
+    const world = buildWorldOfTool({ precoDoCatalogo: 5000 });
     const r = await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId, titulo: "Com catálogo", conversation_id: mundo.conversationId,
-        itens: [{ product_id: mundo.productId, descricao: "Ignorado", quantidade: 1, preco_unitario_cents: 999999 }],
-        briefing: briefingCompleto(),
+        lead_id: world.leadId, titulo: "Com catálogo", conversation_id: world.conversationId,
+        itens: [{ product_id: world.productId, descricao: "Ignorado", quantidade: 1, preco_unitario_cents: 999999 }],
+        briefing: briefingComplete(),
       },
-      mundo.ctx,
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeUndefined();
-    expect(mundo.propostaCriada?.total_cents).toBe(5000);
-    expect(mundo.propostaCriada?.pricing_status).toBe("catalog");
+    expect(world.propostaCriada?.total_cents).toBe(5000);
+    expect(world.propostaCriada?.pricing_status).toBe("catalog");
   });
 
   it("item sem product_id e sem preco_unitario_cents: cria como 'a definir' (missing)", async () => {
-    const mundo = montarMundoDeFerramenta();
+    const world = buildWorldOfTool();
     const r = await crmDraftProposal.handler(
-      { lead_id: mundo.leadId, titulo: "To be defined", conversation_id: mundo.conversationId, itens: [{ descricao: "x", quantidade: 1 }], briefing: briefingCompleto() },
-      mundo.ctx,
+      { lead_id: world.leadId, titulo: "To be defined", conversation_id: world.conversationId, itens: [{ descricao: "x", quantidade: 1 }], briefing: briefingComplete() },
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeUndefined();
-    expect(mundo.propostaCriada?.pricing_status).toBe("missing");
+    expect(world.propostaCriada?.pricing_status).toBe("missing");
   });
 
   it("negócio já tem rascunho aberto: devolve o id do rascunho existente, não cria outro (§5.3)", async () => {
-    const mundo = montarMundoDeFerramenta({ rascunhoJaExiste: true });
+    const world = buildWorldOfTool({ rascunhoJaExiste: true });
     const r = await crmDraftProposal.handler(
-      { lead_id: mundo.leadId, titulo: "Duplicado", conversation_id: mundo.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }] },
-      mundo.ctx,
+      { lead_id: world.leadId, titulo: "Duplicado", conversation_id: world.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }] },
+      world.ctx,
     );
     const res = r as { error?: string; motivo?: string; rascunho_id?: string };
     expect(res.error).toBeDefined();
     expect(res.motivo).toBe("rascunho_aberto_existe");
     expect(res.rascunho_id).toBeDefined();
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("grava conversation_id, valid_until (default da org) e condicoes (default da org) — D7 + D5", async () => {
-    const mundo = montarMundoDeFerramenta({ defaultValidDays: 10, defaultConditions: "Pagamento à vista." });
+    const world = buildWorldOfTool({ defaultValidDays: 10, defaultConditions: "Pagamento à vista." });
     await crmDraftProposal.handler(
-      { lead_id: mundo.leadId, titulo: "x", conversation_id: mundo.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }], briefing: briefingCompleto() },
-      mundo.ctx,
+      { lead_id: world.leadId, titulo: "x", conversation_id: world.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }], briefing: briefingComplete() },
+      world.ctx,
     );
-    expect(mundo.propostaCriada?.conversation_id).toBe(mundo.conversationId);
-    expect(mundo.propostaCriada?.condicoes).toBe("Pagamento à vista.");
-    expect(mundo.propostaCriada?.valid_until).toBeDefined();
+    expect(world.propostaCriada?.conversation_id).toBe(world.conversationId);
+    expect(world.propostaCriada?.condicoes).toBe("Pagamento à vista.");
+    expect(world.propostaCriada?.valid_until).toBeDefined();
   });
 
   it("emite atividade na timeline E auditoria ao criar o rascunho (D5 — hoje não emite nada)", async () => {
-    const mundo = montarMundoDeFerramenta();
+    const world = buildWorldOfTool();
     await crmDraftProposal.handler(
-      { lead_id: mundo.leadId, titulo: "x", conversation_id: mundo.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }], briefing: briefingCompleto() },
-      mundo.ctx,
+      { lead_id: world.leadId, titulo: "x", conversation_id: world.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }], briefing: briefingComplete() },
+      world.ctx,
     );
-    expect(mundo.atividadesEmitidas.length).toBe(1);
-    expect(mundo.atividadesEmitidas[0]?.type).toBe("proposal_drafted");
-    expect(mundo.auditoriasEmitidas.length).toBe(1);
-    expect(mundo.auditoriasEmitidas[0]?.action).toBe("proposal.drafted");
+    expect(world.atividadesEmitidas.length).toBe(1);
+    expect(world.atividadesEmitidas[0]?.type).toBe("proposal_drafted");
+    expect(world.auditoriasEmitidas.length).toBe(1);
+    expect(world.auditoriasEmitidas[0]?.action).toBe("proposal.drafted");
   });
 
   it("conversation_id que NÃO pertence ao contato do lead (ou é de outra organização): recusado, nada é gravado (revisão C3)", async () => {
-    const mundo = montarMundoDeFerramenta({ conversaNaoPertenceAoContato: true });
+    const world = buildWorldOfTool({ conversaNaoPertenceAoContato: true });
     const r = await crmDraftProposal.handler(
-      { lead_id: mundo.leadId, titulo: "x", conversation_id: mundo.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }] },
-      mundo.ctx,
+      { lead_id: world.leadId, titulo: "x", conversation_id: world.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }] },
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeDefined();
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("corrida: pré-checagem não pega, mas o índice único (23505) do INSERT devolve erro ensinável, não exceção (revisão C3, I4)", async () => {
-    const mundo = montarMundoDeFerramenta({ insercaoColide23505: true });
+    const world = buildWorldOfTool({ insercaoColide23505: true });
     const r = await crmDraftProposal.handler(
-      { lead_id: mundo.leadId, titulo: "x", conversation_id: mundo.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }], briefing: briefingCompleto() },
-      mundo.ctx,
+      { lead_id: world.leadId, titulo: "x", conversation_id: world.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }], briefing: briefingComplete() },
+      world.ctx,
     );
     const res = r as { error?: string; motivo?: string };
     expect(res.error).toBeDefined();
@@ -445,179 +445,179 @@ describe("crm_draft_proposal", () => {
   });
 
   it("falha ao gravar os itens: a proposta recém-criada é APAGADA, não fica rascunho vazio travando o negócio (revisão C3, I2)", async () => {
-    const mundo = montarMundoDeFerramenta({ itensFalham: true });
+    const world = buildWorldOfTool({ itensFalham: true });
     const r = await crmDraftProposal.handler(
-      { lead_id: mundo.leadId, titulo: "x", conversation_id: mundo.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }], briefing: briefingCompleto() },
-      mundo.ctx,
+      { lead_id: world.leadId, titulo: "x", conversation_id: world.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }], briefing: briefingComplete() },
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeDefined();
-    expect(mundo.propostasExcluidas).toEqual(["proposal-1"]);
+    expect(world.propostasExcluidas).toEqual(["proposal-1"]);
   });
 
   it("grava a MOEDA DA ORGANIZAÇÃO na proposta, não sempre BRL (D11)", async () => {
-    const mundo = montarMundoDeFerramenta({ moedaDaOrganizacao: "USD" });
+    const world = buildWorldOfTool({ moedaDaOrganizacao: "USD" });
     const r = await crmDraftProposal.handler(
-      { lead_id: mundo.leadId, titulo: "x", conversation_id: mundo.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }], briefing: briefingCompleto() },
-      mundo.ctx,
+      { lead_id: world.leadId, titulo: "x", conversation_id: world.conversationId, itens: [{ descricao: "x", quantidade: 1, preco_unitario_cents: 100 }], briefing: briefingComplete() },
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeUndefined();
-    expect(mundo.propostaCriada?.moeda).toBe("USD");
+    expect(world.propostaCriada?.moeda).toBe("USD");
   });
 
   it("item de catálogo em moeda diferente da organização: erro devolvido ao modelo, nada é gravado (D11)", async () => {
-    const mundo = montarMundoDeFerramenta({ moedaDaOrganizacao: "BRL", moedaDoCatalogo: "USD", precoDoCatalogo: 5000 });
+    const world = buildWorldOfTool({ moedaDaOrganizacao: "BRL", moedaDoCatalogo: "USD", precoDoCatalogo: 5000 });
     const r = await crmDraftProposal.handler(
-      { lead_id: mundo.leadId, titulo: "x", conversation_id: mundo.conversationId, itens: [{ product_id: mundo.productId, descricao: "x", quantidade: 1 }], briefing: briefingCompleto() },
-      mundo.ctx,
+      { lead_id: world.leadId, titulo: "x", conversation_id: world.conversationId, itens: [{ product_id: world.productId, descricao: "x", quantidade: 1 }], briefing: briefingComplete() },
+      world.ctx,
     );
     expect((r as { error?: string }).error).toContain("Product for item \"x\" is in currency USD, but this proposal is in");
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("product_id que não existe na organização: erro devolvido ao modelo, nada é gravado", async () => {
-    const mundo = montarMundoDeFerramenta({ precoDoCatalogo: null });
+    const world = buildWorldOfTool({ precoDoCatalogo: null });
     const r = await crmDraftProposal.handler(
-      { lead_id: mundo.leadId, titulo: "x", conversation_id: mundo.conversationId, itens: [{ product_id: mundo.productId, descricao: "x", quantidade: 1 }], briefing: briefingCompleto() },
-      mundo.ctx,
+      { lead_id: world.leadId, titulo: "x", conversation_id: world.conversationId, itens: [{ product_id: world.productId, descricao: "x", quantidade: 1 }], briefing: briefingComplete() },
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeDefined();
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("grava template_slug_sugerido quando a IA sugere um modelo válido", async () => {
-    const mundo = montarMundoDeFerramenta();
+    const world = buildWorldOfTool();
     const r = await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Orçamento site",
         itens: [{ descricao: "Site institucional", quantidade: 1 }],
         template_slug_sugerido: "site_institucional",
-        briefing: briefingCompleto(),
+        briefing: briefingComplete(),
       } as never,
-      mundo.ctx,
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeUndefined();
-    expect(mundo.propostaCriada?.template_slug_sugerido).toBe("site_institucional");
+    expect(world.propostaCriada?.template_slug_sugerido).toBe("site_institucional");
   });
 
   it("recusa template_slug_sugerido que não existe no catálogo", async () => {
-    const mundo = montarMundoDeFerramenta();
+    const world = buildWorldOfTool();
     const r = await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Orçamento site",
         itens: [{ descricao: "Site institucional", quantidade: 1 }],
         template_slug_sugerido: "modelo_que_nao_existe",
-        briefing: briefingCompleto(),
+        briefing: briefingComplete(),
       } as never,
-      mundo.ctx,
+      world.ctx,
     );
     expect((r as { error?: string }).error).toEqual(expect.stringContaining("modelo"));
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("slug de modelo que não existe: a recusa lista os modelos válidos DESTA organização (P5, D11)", async () => {
-    const mundo = montarMundoDeFerramenta();
+    const world = buildWorldOfTool();
     const r = (await crmDraftProposal.handler(
       {
         template_slug_sugerido: "imobiliaria",
-        lead_id: mundo.leadId,
+        lead_id: world.leadId,
         titulo: "x",
-        conversation_id: mundo.conversationId,
+        conversation_id: world.conversationId,
         itens: [{ descricao: "x", quantidade: 1 }],
-        briefing: briefingCompleto(),
+        briefing: briefingComplete(),
       },
-      mundo.ctx,
+      world.ctx,
     )) as { error?: string; modelos_validos?: Array<{ slug: string; nome: string }> };
     expect(r.error).toMatch(/imobiliaria/);
     expect(r.modelos_validos?.map((m) => m.slug)).toContain("catalogo_imobiliario");
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("sugestão de modelo desligado é inválida: a recusa lista só os ativos", async () => {
-    const mundo = montarMundoDeFerramenta({ modelosOcultos: ["site_institucional"] });
+    const world = buildWorldOfTool({ modelosOcultos: ["site_institucional"] });
     const r = (await crmDraftProposal.handler(
       {
         template_slug_sugerido: "site_institucional",
-        lead_id: mundo.leadId,
+        lead_id: world.leadId,
         titulo: "x",
-        conversation_id: mundo.conversationId,
+        conversation_id: world.conversationId,
         itens: [{ descricao: "x", quantidade: 1 }],
-        briefing: briefingCompleto(),
+        briefing: briefingComplete(),
       },
-      mundo.ctx,
+      world.ctx,
     )) as { error?: string; modelos_validos?: Array<{ slug: string; nome: string }> };
     expect(r.error).toMatch(/site_institucional/);
     expect(r.modelos_validos?.map((m) => m.slug)).not.toContain("site_institucional");
     expect(r.modelos_validos?.map((m) => m.slug)).toContain("ecommerce");
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("abre o aviso de revisão na Central ao criar o rascunho", async () => {
-    const mundo = montarMundoDeFerramenta();
+    const world = buildWorldOfTool();
     const r = await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Budget",
         itens: [{ descricao: "Item", quantidade: 1 }],
-        briefing: briefingCompleto(),
+        briefing: briefingComplete(),
       },
-      mundo.ctx,
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeUndefined();
     expect(vi.mocked(avisarQuePropostaPrecisaDeRevisao)).toHaveBeenCalledWith(
-      mundo.ctx.supabase,
-      mundo.ctx.organizationId,
+      world.ctx.supabase,
+      world.ctx.organizationId,
       expect.any(String),
     );
   });
 
   it("resolve product_id a partir de produto_codigo quando product_id não foi mandado", async () => {
-    const mundo = montarMundoDeFerramenta();
+    const world = buildWorldOfTool();
     const r = await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Proposal",
         itens: [{ descricao: "Site institucional", quantidade: 1, produto_codigo: "SITE-BASICO" }],
-        briefing: briefingCompleto(),
+        briefing: briefingComplete(),
       } as never,
-      mundo.ctx,
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeUndefined();
     expect(r).toMatchObject({ pricing_status: "catalog" }); // preço veio do catálogo, não "a definir"
   });
 
   it("recusa produto_codigo que não existe na organização, com o código na mensagem", async () => {
-    const mundo = montarMundoDeFerramenta();
+    const world = buildWorldOfTool();
     const r = await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Proposal",
         itens: [{ descricao: "Site institucional", quantidade: 1, produto_codigo: "NAO-EXISTE" }],
-        briefing: briefingCompleto(),
+        briefing: briefingComplete(),
       } as never,
-      mundo.ctx,
+      world.ctx,
     );
     expect(r).toMatchObject({ error: expect.stringContaining("NAO-EXISTE") });
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("product_id explícito vence quando os dois vêm juntos no mesmo item", async () => {
-    const mundo = montarMundoDeFerramenta();
+    const world = buildWorldOfTool();
     const r = await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Proposal",
-        itens: [{ descricao: "Site institucional", quantidade: 1, product_id: mundo.productId, produto_codigo: "OUTRO-CODIGO" }],
-        briefing: briefingCompleto(),
+        itens: [{ descricao: "Site institucional", quantidade: 1, product_id: world.productId, produto_codigo: "OUTRO-CODIGO" }],
+        briefing: briefingComplete(),
       } as never,
-      mundo.ctx,
+      world.ctx,
     );
     // "OUTRO-CODIGO" não existe no mock — se o handler consultasse por código, recusaria.
     // product_id já resolve, então nem consulta: preço do catálogo, sem erro.
@@ -626,107 +626,107 @@ describe("crm_draft_proposal", () => {
   });
 
   it("grava o briefing recebido em briefing_json ao criar o rascunho", async () => {
-    const mundo = montarMundoDeFerramenta();
-    const briefing = briefingCompleto();
+    const world = buildWorldOfTool();
+    const briefing = briefingComplete();
     const r = await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Proposal",
         itens: [{ descricao: "Site institucional", quantidade: 1 }],
         briefing,
       } as never,
-      mundo.ctx,
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeUndefined();
-    expect(mundo.propostaCriada?.briefing_json).toEqual(briefing);
+    expect(world.propostaCriada?.briefing_json).toEqual(briefing);
   });
 
   it("sucesso grava nucleo e confirmacao dentro de briefing_json, sem apagar o resto", async () => {
-    const mundo = montarMundoDeFerramenta();
-    const briefing = briefingCompleto();
+    const world = buildWorldOfTool();
+    const briefing = briefingComplete();
     await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Proposal",
         itens: [{ descricao: "Website", quantidade: 1 }],
         briefing,
       } as never,
-      mundo.ctx,
+      world.ctx,
     );
-    const gravado = mundo.propostaCriada?.briefing_json as Record<string, unknown>;
-    expect(gravado.nucleo).toEqual(briefing.nucleo);
-    expect(gravado.confirmacao).toEqual({ frase_do_cliente: FRASE_PADRAO });
-    expect(gravado.project).toEqual({ name: "Site da Imobiliária Rio" });
-    expect(gravado.client).toEqual({ company: "Imobiliária Rio" });
+    const stored = world.propostaCriada?.briefing_json as Record<string, unknown>;
+    expect(stored.nucleo).toEqual(briefing.nucleo);
+    expect(stored.confirmacao).toEqual({ frase_do_cliente: SENTENCE_DEFAULT });
+    expect(stored.project).toEqual({ name: "Site da Imobiliária Rio" });
+    expect(stored.client).toEqual({ company: "Imobiliária Rio" });
   });
 
   it("sem briefing: recusa com briefing_incompleto, sem insert (a trava da C5)", async () => {
-    const mundo = montarMundoDeFerramenta();
+    const world = buildWorldOfTool();
     const r = (await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Proposal",
         itens: [{ descricao: "Website", quantidade: 1 }],
       },
-      mundo.ctx,
+      world.ctx,
     )) as { error?: string; motivo?: string; faltando?: string[] };
     expect(r.motivo).toBe("briefing_incompleto");
     expect(r.error).toMatch(/Briefing categories missing: Objetivo, Entregas, What the customer already has, Responsabilidades, Deadline, Decision and budget, Reference\. Ask the customer before drafting\./);
     expect(r.faltando).toHaveLength(7);
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("núcleo incompleto: a recusa lista os rótulos do que falta", async () => {
-    const mundo = montarMundoDeFerramenta();
-    const briefing = briefingCompleto();
-    const nucleo = { ...briefing.nucleo, prazo: "", referencia: "  " };
+    const world = buildWorldOfTool();
+    const briefing = briefingComplete();
+    const core = { ...briefing.nucleo, prazo: "", referencia: "  " };
     const r = (await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Proposal",
         itens: [{ descricao: "Website", quantidade: 1 }],
-        briefing: { ...briefing, nucleo },
+        briefing: { ...briefing, nucleo: core },
       } as never,
-      mundo.ctx,
+      world.ctx,
     )) as { error?: string; motivo?: string; faltando?: string[] };
     expect(r.motivo).toBe("briefing_incompleto");
     expect(r.faltando).toEqual(["prazo", "referencia"]);
     expect(r.error).toContain("Deadline");
     expect(r.error).toContain("Reference");
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("sem confirmacao: recusa com sem_confirmacao, sem insert", async () => {
-    const mundo = montarMundoDeFerramenta();
-    const semConfirmacao = { ...briefingCompleto(), confirmacao: undefined };
+    const world = buildWorldOfTool();
+    const withoutConfirmation = { ...briefingComplete(), confirmacao: undefined };
     const r = (await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Proposal",
         itens: [{ descricao: "Website", quantidade: 1 }],
-        briefing: semConfirmacao,
+        briefing: withoutConfirmation,
       } as never,
-      mundo.ctx,
+      world.ctx,
     )) as { error?: string; motivo?: string };
     expect(r.motivo).toBe("sem_confirmacao");
     expect(r.error).toBeDefined();
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("frase que só aparece numa mensagem ANTIGA (antes da última resposta da IA): confirmacao_nao_encontrada", async () => {
-    const mundo = montarMundoDeFerramenta({
+    const world = buildWorldOfTool({
       mensagens: [
         {
           organization_id: "22222222-2222-4222-8222-222222222222",
           conversation_id: "55555555-5555-4555-8555-555555555555",
           direction: "inbound",
           sent_via: "external_device",
-          body: FRASE_PADRAO,
+          body: SENTENCE_DEFAULT,
           media_derived_text: null,
           created_at: "2026-09-27T09:00:00.000Z",
         },
@@ -752,22 +752,22 @@ describe("crm_draft_proposal", () => {
     });
     const r = (await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Proposal",
         itens: [{ descricao: "Website", quantidade: 1 }],
-        briefing: briefingCompleto(),
+        briefing: briefingComplete(),
       } as never,
-      mundo.ctx,
+      world.ctx,
     )) as { error?: string; motivo?: string };
     expect(r.motivo).toBe("confirmacao_nao_encontrada");
-    expect(r.error).toContain(FRASE_PADRAO);
+    expect(r.error).toContain(SENTENCE_DEFAULT);
     expect(r.error).toMatch(/Ask the customer for confirmation; don't repeat the tool with the same sentence\./);
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("áudio sem transcrição no lote: transcricao_pendente", async () => {
-    const mundo = montarMundoDeFerramenta({
+    const world = buildWorldOfTool({
       mensagens: [
         {
           organization_id: "22222222-2222-4222-8222-222222222222",
@@ -793,20 +793,20 @@ describe("crm_draft_proposal", () => {
     });
     const r = (await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Proposal",
         itens: [{ descricao: "Website", quantidade: 1 }],
-        briefing: briefingCompleto(),
+        briefing: briefingComplete(),
       } as never,
-      mundo.ctx,
+      world.ctx,
     )) as { error?: string; motivo?: string };
     expect(r.motivo).toBe("transcricao_pendente");
     expect(r.error).toMatch(/The customer's message is still being transcribed; reply and try again next turn\./);
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
-  const loteComFoto = (statusDaFoto: string | null): MensagemMock[] => [
+  const batchWithPhoto = (statusOfPhoto: string | null): MessageMock[] => [
     {
       organization_id: "22222222-2222-4222-8222-222222222222",
       conversation_id: "55555555-5555-4555-8555-555555555555",
@@ -822,7 +822,7 @@ describe("crm_draft_proposal", () => {
       direction: "inbound",
       sent_via: "external_device",
       type: "image",
-      media_derived_status: statusDaFoto,
+      media_derived_status: statusOfPhoto,
       body: null,
       media_derived_text: null,
       created_at: "2026-09-27T10:01:00.000Z",
@@ -834,41 +834,41 @@ describe("crm_draft_proposal", () => {
       sent_via: "external_device",
       type: "text",
       media_derived_status: null,
-      body: FRASE_PADRAO,
+      body: SENTENCE_DEFAULT,
       media_derived_text: null,
       created_at: "2026-09-27T10:02:00.000Z",
     },
   ];
-  const rascunharCom = (mensagens: MensagemMock[]) => {
-    const mundo = montarMundoDeFerramenta({ mensagens });
+  const draftWith = (messages: MessageMock[]) => {
+    const world = buildWorldOfTool({ mensagens: messages });
     return crmDraftProposal
       .handler(
         {
-          lead_id: mundo.leadId,
-          conversation_id: mundo.conversationId,
+          lead_id: world.leadId,
+          conversation_id: world.conversationId,
           titulo: "Proposal",
           itens: [{ descricao: "Website", quantidade: 1 }],
-          briefing: briefingCompleto(),
+          briefing: briefingComplete(),
         } as never,
-        mundo.ctx,
+        world.ctx,
       )
-      .then((r) => ({ r: r as { error?: string; motivo?: string }, mundo }));
+      .then((r) => ({ r: r as { error?: string; motivo?: string }, mundo: world }));
   };
 
   it("foto com a leitura terminada sem texto (adiada) + a frase em texto: cria o rascunho", async () => {
-    const { r, mundo } = await rascunharCom(loteComFoto("skipped"));
+    const { r, mundo: world } = await draftWith(batchWithPhoto("skipped"));
     expect(r.motivo, `error=${r.error}`).toBeUndefined();
-    expect(mundo.propostaCriada).not.toBeNull();
+    expect(world.propostaCriada).not.toBeNull();
   });
 
   it("controle: foto com a descrição ainda em andamento segue transcricao_pendente", async () => {
-    const { r, mundo } = await rascunharCom(loteComFoto(null));
+    const { r, mundo: world } = await draftWith(batchWithPhoto(null));
     expect(r.motivo).toBe("transcricao_pendente");
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 
   it("isolamento: mensagem de outra organização com a frase não conta como confirmação", async () => {
-    const mundo = montarMundoDeFerramenta({
+    const world = buildWorldOfTool({
       mensagens: [
         {
           organization_id: "22222222-2222-4222-8222-222222222222",
@@ -893,7 +893,7 @@ describe("crm_draft_proposal", () => {
           conversation_id: "55555555-5555-4555-8555-555555555555",
           direction: "inbound",
           sent_via: "external_device",
-          body: FRASE_PADRAO,
+          body: SENTENCE_DEFAULT,
           media_derived_text: null,
           created_at: "2026-09-27T10:02:00.000Z",
         },
@@ -901,17 +901,17 @@ describe("crm_draft_proposal", () => {
     });
     const r = (await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Proposal",
         itens: [{ descricao: "Website", quantidade: 1 }],
-        briefing: briefingCompleto(),
+        briefing: briefingComplete(),
       } as never,
-      mundo.ctx,
+      world.ctx,
     )) as { error?: string; motivo?: string };
     // Se a linha da outra organização contasse, a frase casaria e o rascunho nasceria.
     expect(r.motivo).toBe("confirmacao_nao_encontrada");
-    expect(mundo.propostaCriada).toBeNull();
+    expect(world.propostaCriada).toBeNull();
   });
 });
 
@@ -920,51 +920,51 @@ describe("crm_draft_proposal — prazo do briefing", () => {
     vi.clearAllMocks();
   });
 
-  async function rascunhoComPrazo(prazo: string) {
-    const briefing = briefingCompleto();
-    const mundo = montarMundoDeFerramenta();
+  async function draftWithDeadline(deadline: string) {
+    const briefing = briefingComplete();
+    const world = buildWorldOfTool();
     const r = await crmDraftProposal.handler(
       {
-        lead_id: mundo.leadId,
-        conversation_id: mundo.conversationId,
+        lead_id: world.leadId,
+        conversation_id: world.conversationId,
         titulo: "Proposal",
         itens: [{ descricao: "Website", quantidade: 1, preco_unitario_cents: 500000 }],
-        briefing: { ...briefing, nucleo: { ...briefing.nucleo, prazo } },
+        briefing: { ...briefing, nucleo: { ...briefing.nucleo, prazo: deadline } },
       } as never,
-      mundo.ctx,
+      world.ctx,
     );
     expect((r as { error?: string }).error).toBeUndefined();
-    return mundo.propostaCriada;
+    return world.propostaCriada;
   }
 
   it("\"até 30 dias\" grava prazo_dias_uteis: 30", async () => {
-    const criada = await rascunhoComPrazo("até 30 dias");
-    expect(criada?.prazo_dias_uteis).toBe(30);
+    const created = await draftWithDeadline("até 30 dias");
+    expect(created?.prazo_dias_uteis).toBe(30);
   });
 
   it("\"15 dias úteis\" também conta — o número é o que vale, não o resto da frase", async () => {
-    const criada = await rascunhoComPrazo("Prazo de 15 dias úteis, com entrega em duas etapas");
-    expect(criada?.prazo_dias_uteis).toBe(15);
+    const created = await draftWithDeadline("Prazo de 15 dias úteis, com entrega em duas etapas");
+    expect(created?.prazo_dias_uteis).toBe(15);
   });
 
   it("\"quando der\" grava NULO: sem número no texto, não há prazo a inventar", async () => {
-    const criada = await rascunhoComPrazo("quando der");
-    expect(criada?.prazo_dias_uteis).toBeNull();
+    const created = await draftWithDeadline("quando der");
+    expect(created?.prazo_dias_uteis).toBeNull();
   });
 
   it("as respostas da trava do briefing também ficam nulas (\"cliente_nao_sabe\")", async () => {
-    const criada = await rascunhoComPrazo("cliente_nao_sabe");
-    expect(criada?.prazo_dias_uteis).toBeNull();
+    const created = await draftWithDeadline("cliente_nao_sabe");
+    expect(created?.prazo_dias_uteis).toBeNull();
   });
 
   it("faixa (\"2-3 dias\") fica nula: escolher um dos dois seria chutar campo que vai para o documento", async () => {
-    const criada = await rascunhoComPrazo("2-3 dias");
-    expect(criada?.prazo_dias_uteis).toBeNull();
+    const created = await draftWithDeadline("2-3 dias");
+    expect(created?.prazo_dias_uteis).toBeNull();
   });
 
   it("fora da faixa do schema (0 e 400 dias) fica nulo, e não grava o que a edição recusaria", async () => {
-    expect((await rascunhoComPrazo("0 dias"))?.prazo_dias_uteis).toBeNull();
-    expect((await rascunhoComPrazo("400 dias"))?.prazo_dias_uteis).toBeNull();
+    expect((await draftWithDeadline("0 dias"))?.prazo_dias_uteis).toBeNull();
+    expect((await draftWithDeadline("400 dias"))?.prazo_dias_uteis).toBeNull();
   });
 });
 
@@ -974,8 +974,8 @@ describe("crm_preparar_proposta", () => {
   });
 
   it("devolve modelos, categorias e instrucao", async () => {
-    const mundo = montarMundoDeFerramenta();
-    const r = (await crmPrepararProposta.handler({}, mundo.ctx)) as {
+    const world = buildWorldOfTool();
+    const r = (await crmPrepararProposta.handler({}, world.ctx)) as {
       modelos?: Array<{ slug: string; nome: string; origem: string }>;
       categorias?: Array<{ chave: string; rotulo: string; orientacao: string }>;
       instrucao?: string;
@@ -991,17 +991,17 @@ describe("crm_preparar_proposta", () => {
       "decisao_e_orcamento",
       "referencia",
     ]);
-    for (const categoria of r.categorias ?? []) {
-      expect(categoria.rotulo.trim()).not.toBe("");
-      expect(categoria.orientacao.trim()).not.toBe("");
+    for (const category of r.categorias ?? []) {
+      expect(category.rotulo.trim()).not.toBe("");
+      expect(category.orientacao.trim()).not.toBe("");
     }
     expect(r.instrucao).toMatch(/Ask the customer, in your own words and in the context of the request, whatever is missing from these categories; 'customer doesn't know' and 'not applicable' are valid answers\./);
     expect(r.instrucao).toMatch(/Ask the customer, in your own words and in the context of the request, whatever is missing from these categories; 'customer doesn't know' and 'not applicable' are valid answers\./);
   });
 
   it("devolve só modelos ativos — o desligado some", async () => {
-    const mundo = montarMundoDeFerramenta({ modelosOcultos: ["site_institucional"] });
-    const r = (await crmPrepararProposta.handler({}, mundo.ctx)) as {
+    const world = buildWorldOfTool({ modelosOcultos: ["site_institucional"] });
+    const r = (await crmPrepararProposta.handler({}, world.ctx)) as {
       modelos?: Array<{ slug: string }>;
     };
     expect(r.modelos?.map((m) => m.slug)).not.toContain("site_institucional");
@@ -1009,22 +1009,22 @@ describe("crm_preparar_proposta", () => {
   });
 
   it("com template_slug válido e ativo devolve campos_do_modelo legíveis, sem os calculados", async () => {
-    const mundo = montarMundoDeFerramenta();
-    const r = (await crmPrepararProposta.handler({ template_slug: "site_institucional" }, mundo.ctx)) as {
+    const world = buildWorldOfTool();
+    const r = (await crmPrepararProposta.handler({ template_slug: "site_institucional" }, world.ctx)) as {
       campos_do_modelo?: string[];
     };
     expect(r.campos_do_modelo).toContain("Page list");
     expect(r.campos_do_modelo).toContain("Project goal");
-    for (const calculado of ["Total investment", "Proposal validity (days)", "Approval date", "Client's name", "Client's company or name"]) {
-      expect(r.campos_do_modelo).not.toContain(calculado);
+    for (const calculated of ["Total investment", "Proposal validity (days)", "Approval date", "Client's name", "Client's company or name"]) {
+      expect(r.campos_do_modelo).not.toContain(calculated);
     }
     expect(new Set(r.campos_do_modelo).size).toBe(r.campos_do_modelo?.length);
   });
 
   it("com template_slug desligado ou inexistente: recusa com os válidos", async () => {
-    const mundo = montarMundoDeFerramenta({ modelosOcultos: ["automacao"] });
+    const world = buildWorldOfTool({ modelosOcultos: ["automacao"] });
     for (const slug of ["automacao", "modelo_que_nao_existe"]) {
-      const r = (await crmPrepararProposta.handler({ template_slug: slug }, mundo.ctx)) as {
+      const r = (await crmPrepararProposta.handler({ template_slug: slug }, world.ctx)) as {
         error?: string;
         modelos_validos?: Array<{ slug: string }>;
       };
@@ -1036,17 +1036,17 @@ describe("crm_preparar_proposta", () => {
 
   it("capacidade desligada recusa sem ler modelo nenhum", async () => {
     const supabase: any = {
-      from: (tabela: string) => {
-        if (tabela === "organizations") {
+      from: (tableLocal: string) => {
+        if (tableLocal === "organizations") {
           return {
             select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { settings: { proposals: { enabled: false } } }, error: null }) }) }),
           };
         }
-        throw new Error(`não devia ler ${tabela} com a capacidade desligada`);
+        throw new Error(`não devia ler ${tableLocal} com a capacidade desligada`);
       },
     };
-    const mundo = montarMundoDeFerramenta();
-    const r = await crmPrepararProposta.handler({}, { ...mundo.ctx, supabase });
+    const world = buildWorldOfTool();
+    const r = await crmPrepararProposta.handler({}, { ...world.ctx, supabase });
     expect(r).toEqual({ error: "Proposals are turned off in this organization." });
   });
 });

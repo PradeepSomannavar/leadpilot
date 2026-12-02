@@ -14,33 +14,30 @@ export interface DocumentoRenderizado {
   variaveisFaltando: string[];
 }
 
-/**
- * Uma condicional só aparece sozinha (sem `required`) quando tem PELO MENOS
- * UM dado — spec §7 item 3.
- */
-function condicionalTemAlgumDado(secao: SecaoDoModelo, dados: Record<string, unknown>): boolean {
-  const caminhos = extrairVariaveis(secao.body);
-  if (caminhos.length === 0) return true; // seção condicional sem variável nenhuma: sempre aparece.
-  return substituirVariaveis(secao.body, dados).faltantes.length < caminhos.length;
+
+function conditionalHasAnyValue(section: SecaoDoModelo, data: Record<string, unknown>): boolean {
+  const paths = extrairVariaveis(section.body);
+  if (paths.length === 0) return true;
+  return substituirVariaveis(section.body, data).faltantes.length < paths.length;
 }
 
-export function renderizarDocumento(modelo: ModeloBase, dados: Record<string, unknown>): DocumentoRenderizado {
-  const porId = new Map(modelo.sections.map((s) => [s.id, s]));
-  const secoes: SecaoRenderizada[] = [];
-  const variaveisFaltando: string[] = [];
+export function renderizarDocumento(template: ModeloBase, data: Record<string, unknown>): DocumentoRenderizado {
+  const byId = new Map(template.sections.map((s) => [s.id, s]));
+  const sections: SecaoRenderizada[] = [];
+  const variablesMissing: string[] = [];
 
-  for (const id of modelo.sectionOrder) {
-    const secao = porId.get(id);
-    if (!secao) continue; // sectionOrder citando id fantasma: pula, não lança.
+  for (const id of template.sectionOrder) {
+    const section = byId.get(id);
+    if (!section) continue;
 
-    if (secao.conditional && !secao.required && !condicionalTemAlgumDado(secao, dados)) {
+    if (section.conditional && !section.required && !conditionalHasAnyValue(section, data)) {
       continue; // omitida por inteiro, sem rastro.
     }
 
-    const { textoRenderizado, faltantes } = substituirVariaveis(secao.body, dados);
-    secoes.push({ id: secao.id, title: secao.title, body: textoRenderizado, faltantes });
-    variaveisFaltando.push(...faltantes);
+    const { textoRenderizado: textRendered, faltantes: missing } = substituirVariaveis(section.body, data);
+    sections.push({ id: section.id, title: section.title, body: textRendered, faltantes: missing });
+    variablesMissing.push(...missing);
   }
 
-  return { secoes, variaveisFaltando };
+  return { secoes: sections, variaveisFaltando: variablesMissing };
 }

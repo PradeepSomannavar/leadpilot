@@ -22,12 +22,8 @@ import {
   ShoppingCart,
 } from "@/lib/ui/icons";
 
-/**
- * OS ATALHOS DO CARD (issue #3487) — a faixa de botões que leva o atendente a
- * OUTRO sistema com o dado do cliente já preenchido:
- */
 
-const ICONE_DO_ATALHO: Record<IconeDeAtalho, PhosphorIcon> = {
+const ICON_OF_SHORTCUT: Record<IconeDeAtalho, PhosphorIcon> = {
   telefone: Phone,
   carrinho: ShoppingCart,
   link: LinkIcon,
@@ -39,47 +35,36 @@ const ICONE_DO_ATALHO: Record<IconeDeAtalho, PhosphorIcon> = {
 };
 
 interface Props {
-  /**
-   * O que está gravado em `settings.atalhos` — `unknown` DE PROPÓSITO: o valor
-   * vem de jsonb e pode estar sujo.
-   */
   atalhos: unknown;
-  /** O negócio: `custom_fields` responde por `{{erp_id}}` e afins. */
   lead?: { id?: string | null; custom_fields?: Record<string, unknown> | null } | null;
-  /** O contato do negócio; `null` em negócio sem contato vinculado. */
   contactId?: string | null;
 }
 
-/** A faixa, pronta para o card. Devolve `null` quando não há o que desenhar. */
-export function AtalhosDoNegocio({ atalhos, lead, contactId }: Props) {
-  const temAlgum = Array.isArray(atalhos) && atalhos.length > 0;
-  if (!temAlgum) return null;
-  return <ComContato atalhos={atalhos} lead={lead} contactId={contactId} />;
+export function AtalhosDoNegocio({ atalhos: shortcuts, lead, contactId }: Props) {
+  const hasAny = Array.isArray(shortcuts) && shortcuts.length > 0;
+  if (!hasAny) return null;
+  return <WithContact atalhos={shortcuts} lead={lead} contactId={contactId} />;
 }
 
-function ComContato({ atalhos, lead, contactId }: Props) {
+function WithContact({ atalhos: shortcutsLocal, lead, contactId }: Props) {
   const t = useT();
   const { data } = useContact(contactId ?? "");
-  const contato = data?.data ?? null;
+  const contact = data?.data ?? null;
 
-  const dados = useMemo<DadosDoAtalho>(
+  const dataLocal = useMemo<DadosDoAtalho>(
     () => ({
-      telefone: contato?.phone_number ?? null,
-      // O MESMO resolvedor de nome que o resto do produto usa (`name` vence,
-      // `display_name` do canal é o fallback, identificador técnico nunca vira …
+      telefone: contact?.phone_number ?? null,
       nome:
-        nomeDoContato({ name: contato?.name, display_name: contato?.display_name }) ?? null,
-      email: contato?.email ?? null,
-      // `documento` fica ausente de propósito: o CPF/CNPJ em claro mora no
-      // `custom_fields` (o contato só guarda `cpf_hash`), e é `valorDoMarcador` …
+        nomeDoContato({ name: contact?.name, display_name: contact?.display_name }) ?? null,
+      email: contact?.email ?? null,
       lead: { id: lead?.id ?? null, campos: lead?.custom_fields ?? null },
-      contato: { id: contato?.id ?? null, campos: contato?.custom_fields ?? null },
+      contato: { id: contact?.id ?? null, campos: contact?.custom_fields ?? null },
     }),
-    [contato, lead],
+    [contact, lead],
   );
 
-  const visiveis = useMemo(() => atalhosParaExibir(atalhos, dados), [atalhos, dados]);
-  if (visiveis.length === 0) return null;
+  const visibleItems = useMemo(() => atalhosParaExibir(shortcutsLocal, dataLocal), [shortcutsLocal, dataLocal]);
+  if (visibleItems.length === 0) return null;
 
   return (
     <ul
@@ -87,20 +72,18 @@ function ComContato({ atalhos, lead, contactId }: Props) {
       aria-label={t("Deal shortcuts")}
       data-testid="atalhos-do-negocio"
     >
-      {visiveis.map((atalho) => {
-        const Icone = ICONE_DO_ATALHO[atalho.icone];
+      {visibleItems.map((shortcut) => {
+        const IconLocal = ICON_OF_SHORTCUT[shortcut.icone];
         return (
-          <li key={`${atalho.rotulo}-${atalho.href}`}>
+          <li key={`${shortcut.rotulo}-${shortcut.href}`}>
             <a
-              href={atalho.href}
-              // `http(s)` sai do produto: aba nova e `noopener noreferrer`, que
-              // impede a página de destino de mexer nesta (`window.opener`) e de …
-              {...(atalho.externo ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              data-atalho={atalho.icone}
+              href={shortcut.href}
+              {...(shortcut.externo ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+              data-atalho={shortcut.icone}
               className="inline-flex max-w-full items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-text hover:bg-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              <Icone size={12} weight="regular" aria-hidden className="shrink-0" />
-              <span className="truncate">{atalho.rotulo}</span>
+              <IconLocal size={12} weight="regular" aria-hidden className="shrink-0" />
+              <span className="truncate">{shortcut.rotulo}</span>
             </a>
           </li>
         );

@@ -6,7 +6,7 @@ import {
   RETENCAO_CAPTACAO_DIAS_PISO,
 } from "@/lib/retencao/politica";
 
-interface Pedido {
+interface Order {
   tabela: string;
   op: string;
   limiteRecebido?: string;
@@ -15,24 +15,24 @@ interface Pedido {
   filtrouOrganizacao: boolean;
 }
 
-/** Duble mínimo do client: registra o que foi pedido, devolve o que mandarem. */
-function fakeAdmin(resposta: { data?: { id: string }[]; error?: { message: string } } = {}) {
-  const pedidos: Pedido[] = [];
+
+function fakeAdmin(answer: { data?: { id: string }[]; error?: { message: string } } = {}) {
+  const orders: Order[] = [];
   const admin = {
-    from(tabela: string) {
-      const p: Pedido = { tabela, op: "", filtrouOrganizacao: false };
+    from(table: string) {
+      const p: Order = { tabela: table, op: "", filtrouOrganizacao: false };
       const q: Record<string, unknown> = {
         delete() {
           p.op = "delete";
           return q;
         },
-        lt(coluna: string, valor: string) {
-          p.colunaDoLt = coluna;
-          p.limiteRecebido = valor;
+        lt(column: string, value: string) {
+          p.colunaDoLt = column;
+          p.limiteRecebido = value;
           return q;
         },
-        eq(coluna: string) {
-          if (coluna === "organization_id") p.filtrouOrganizacao = true;
+        eq(column: string) {
+          if (column === "organization_id") p.filtrouOrganizacao = true;
           return q;
         },
         select() {
@@ -43,103 +43,103 @@ function fakeAdmin(resposta: { data?: { id: string }[]; error?: { message: strin
         },
         limit(n: number) {
           p.loteRecebido = n;
-          pedidos.push(p);
+          orders.push(p);
           return Promise.resolve({
-            data: resposta.data ?? [],
-            error: resposta.error ?? null,
+            data: answer.data ?? [],
+            error: answer.error ?? null,
           });
         },
       };
       return q;
     },
   };
-  return { admin: admin as never, pedidos };
+  return { admin: admin as never, pedidos: orders };
 }
 
-/** Quantos dias atrás está o limite que a poda mandou ao banco. */
-function diasNoLimite(iso: string): number {
+
+function daysInLimit(iso: string): number {
   return Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000);
 }
 
-describe("poda do histórico de captação — o piso", () => {
-  it("um horizonte ABAIXO do piso é elevado ao piso, não obedecido", () => {
-    const { admin, pedidos } = fakeAdmin();
+describe("pruning the fundraising history — the floor", () => {
+  it("a horizon BELOW the floor is raised to the floor, not obeyed", () => {
+    const { admin, pedidos: orders } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "1" }).then((r) => {
       expect(r.diasAplicados).toBe(RETENCAO_CAPTACAO_DIAS_PISO);
-      expect(diasNoLimite(pedidos[0]!.limiteRecebido!)).toBe(RETENCAO_CAPTACAO_DIAS_PISO);
+      expect(daysInLimit(orders[0]!.limiteRecebido!)).toBe(RETENCAO_CAPTACAO_DIAS_PISO);
     });
   });
 
-  it("zero não desliga a poda nem apaga tudo — e cai no PADRÃO, não no piso", () => {
+  it("zero does not turn off pruning or erase everything — and it falls into the STANDARD, not the floor", () => {
     const { admin } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "0" }).then((r) => {
       expect(r.diasAplicados).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);
     });
   });
 
-  it("NEGATIVO também cai no padrão — nunca vira uma data no futuro", () => {
-    const { admin, pedidos } = fakeAdmin();
+  it("NEGATIVE also falls into the pattern — it never becomes a date in the future", () => {
+    const { admin, pedidos: orders } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "-30" }).then((r) => {
       expect(r.diasAplicados).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);
-      expect(diasNoLimite(pedidos[0]!.limiteRecebido!)).toBeGreaterThan(0);
+      expect(daysInLimit(orders[0]!.limiteRecebido!)).toBeGreaterThan(0);
     });
   });
 
-  it("um horizonte ACIMA do piso é obedecido — o piso é chão, não teto", () => {
-    const { admin, pedidos } = fakeAdmin();
+  it("a horizon ABOVE the floor is obeyed — the floor is the floor, not the ceiling", () => {
+    const { admin, pedidos: orders } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "365" }).then((r) => {
       expect(r.diasAplicados).toBe(365);
-      expect(diasNoLimite(pedidos[0]!.limiteRecebido!)).toBe(365);
+      expect(daysInLimit(orders[0]!.limiteRecebido!)).toBe(365);
     });
   });
 
-  it("o piso não é generoso demais a ponto de nunca podar", () => {
+  it("the floor is not too generous to the point of never pruning", () => {
     expect(RETENCAO_CAPTACAO_DIAS_PISO).toBeGreaterThanOrEqual(30);
     expect(RETENCAO_CAPTACAO_DIAS_PISO).toBeLessThan(RETENCAO_CAPTACAO_DIAS_PADRAO);
   });
 });
 
-describe("poda do histórico de captação — o que ela NÃO faz", () => {
-  it("não sabe escolher organização — não é apagador dirigido", () => {
-    const { admin, pedidos } = fakeAdmin();
+describe("pruning the fundraising history — what it DOESN’T do", () => {
+  it("doesn’t know how to choose organization — it’s not a directed eraser", () => {
+    const { admin, pedidos: orders } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "365" }).then(() => {
-      expect(pedidos[0]!.filtrouOrganizacao).toBe(false);
+      expect(orders[0]!.filtrouOrganizacao).toBe(false);
     });
   });
 
-  it("varre pela ponta mais velha, por received_at (a coluna do índice da 0174)", () => {
-    const { admin, pedidos } = fakeAdmin();
+  it("scans by the oldest end, by received_at (the index column of 0174)", () => {
+    const { admin, pedidos: orders } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "365" }).then(() => {
-      expect(pedidos[0]!.tabela).toBe("webhook_lead_captures");
-      expect(pedidos[0]!.op).toBe("delete");
-      expect(pedidos[0]!.colunaDoLt).toBe("received_at");
+      expect(orders[0]!.tabela).toBe("webhook_lead_captures");
+      expect(orders[0]!.op).toBe("delete");
+      expect(orders[0]!.colunaDoLt).toBe("received_at");
     });
   });
 
-  it("pede no máximo o tamanho do lote — nunca uma varredura sem teto", () => {
-    const { admin, pedidos } = fakeAdmin();
+  it("asks for a maximum lot size—never a roofless sweep", () => {
+    const { admin, pedidos: orders } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "365", lote: 42 }).then(() => {
-      expect(pedidos[0]!.loteRecebido).toBe(42);
+      expect(orders[0]!.loteRecebido).toBe(42);
     });
   });
 
-  it("lote CHEIO significa fila — a próxima rodada continua", () => {
-    const cheio = Array.from({ length: 10 }, (_, i) => ({ id: `c${i}` }));
-    const { admin } = fakeAdmin({ data: cheio });
+  it("FULL batch means queue — next round continues", () => {
+    const full = Array.from({ length: 10 }, (_, i) => ({ id: `c${i}` }));
+    const { admin } = fakeAdmin({ data: full });
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "365", lote: 10 }).then((r) => {
       expect(r.apagadas).toBe(10);
       expect(r.temMais).toBe(true);
     });
   });
 
-  it("lote com FOLGA significa que acabou", () => {
+  it("batch with CLEARANCE means it is over", () => {
     const { admin } = fakeAdmin({ data: [{ id: "c1" }] });
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "365", lote: 10 }).then((r) => {
       expect(r.temMais).toBe(false);
     });
   });
 
-  it("erro do banco SOBE — a poda não engole a falha (issue #1721)", async () => {
+  it("SOBE bank error — pruning does not swallow the failure (issue #1721)", async () => {
     const { admin } = fakeAdmin({ error: { message: "connection reset" } });
     await expect(podarHistoricoDeCaptacao(admin, { diasBrutos: "365" })).rejects.toThrow(
       /webhook_lead_captures: connection reset/,
@@ -147,23 +147,23 @@ describe("poda do histórico de captação — o que ela NÃO faz", () => {
   });
 });
 
-describe("poda do histórico de captação — a chave ausente e o lixo", () => {
-  it("chave AUSENTE usa o padrão sem aviso — é o caminho de toda instalação que nunca editou .env", () => {
-    const { admin, pedidos } = fakeAdmin();
+describe("pickup history pruning — the missing key and the trash", () => {
+  it("key MISSING uses the default without warning — it is the path of every installation that has never edited .env", () => {
+    const { admin, pedidos: orders } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: undefined }).then((r) => {
       expect(r.diasAplicados).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);
-      expect(diasNoLimite(pedidos[0]!.limiteRecebido!)).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);
+      expect(daysInLimit(orders[0]!.limiteRecebido!)).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);
     });
   });
 
-  it("valor NÃO-NUMÉRICO cai no padrão, não no piso — lixo não encurta a retenção", () => {
+  it("NON-NUMERIC value falls into pattern, not floor — junk does not shorten retention", () => {
     const { admin } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "trezentos" }).then((r) => {
       expect(r.diasAplicados).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);
     });
   });
 
-  it("sufixo silencioso é lixo, não 365 — `365d` não passa como número", () => {
+  it("silent suffix is garbage, not 365 — `365d` does not pass as a number", () => {
     const { admin } = fakeAdmin();
     return podarHistoricoDeCaptacao(admin, { diasBrutos: "365d" }).then((r) => {
       expect(r.diasAplicados).toBe(RETENCAO_CAPTACAO_DIAS_PADRAO);

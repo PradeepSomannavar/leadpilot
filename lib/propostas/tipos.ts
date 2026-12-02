@@ -15,7 +15,7 @@ export interface ProposalItemInput {
 export interface ProposalRow {
   id: string;
   organization_id: string;
-  // D10: sobrevive ao negócio apagado — o FK virou `on delete set null`.
+
   lead_id: string | null;
   contact_id: string | null;
   status: ProposalStatus;
@@ -25,9 +25,9 @@ export interface ProposalRow {
   substitui_id: string | null;
   revision: number;
   total_cents: number;
-  // D3: o desfecho do envio.
+
   message_id: string | null;
   ultima_falha_envio: string | null;
-  // D10: o nome impresso no PDF, para o documento continuar legível órfão.
+
   destinatario_nome: string | null;
 }

@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
-// A campanha não é o assunto desta issue: `null` mantém o caminho na regra de
-// entrada, que é onde o defeito mora.
+
+
 vi.mock("@/lib/campanhas/origem-do-lead", () => ({
   origemDeCampanhaDaConversa: vi.fn(async () => null),
   marcaDaOrigem: vi.fn(() => ({ source: "campanha", source_metadata: {} })),
@@ -24,17 +24,17 @@ import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
 import { formatValorDoNegocio } from "@/lib/money";
 import { regrasDeCliente } from "@/lib/schemas/settings";
 
-const VALOR = formatValorDoNegocio(120_000, "BRL");
+const VALUE = formatValorDoNegocio(120_000, "BRL");
 
 const ORG = "org-1";
-const CONTATO = "contato-1";
-const CONVERSA = "conv-1";
+const CONTACT = "contato-1";
+const CONVERSATION = "conv-1";
 
-const FUNIL_PADRAO = "funil-entrada";
-const FUNIL_CLIENTES = "funil-clientes";
+const PIPELINE_PATTERN = "funil-entrada";
+const PIPELINE_CUSTOMERS = "funil-clientes";
 
-/** O contato do defeito: comprou, nunca agendou. */
-const CONTATO_BASE = {
+
+const CONTACT_BASE = {
   is_blocked: false,
   is_personal: false,
   display_name: "Marina",
@@ -46,7 +46,7 @@ const CONTATO_BASE = {
   tags: [] as string[],
 };
 
-interface VendaNaCena {
+interface SaleInScene {
   id: string;
   pipeline_id: string;
   pipeline_nome: string | null;
@@ -55,26 +55,26 @@ interface VendaNaCena {
   currency: string | null;
 }
 
-interface Cena {
-  /** `contacts.first_service_at` — o critério antigo. */
+interface Scene {
+
   firstServiceAt: string | null;
-  /** `organizations.settings` cru. */
+
   settings: unknown;
-  /** O contato tem negócio ABERTO (passo 2). */
+
   leadAberto?: boolean;
-  /** A última venda ganha, ou `null` (só perdida / nunca comprou). */
-  venda?: VendaNaCena | null;
-  /** Id do funil marcado como `is_client_pipeline`, ou `null` (não marcado). */
+
+  venda?: SaleInScene | null;
+
   funilDeClientes?: string | null;
-  /** Cada leitura resolvida, na ordem: é a prova do custo. */
+
   consultas: string[];
-  /** `fn_nascer_lead_*` chamada quantas vezes. */
+
   nascimentos: number;
-  /** Argumentos da RPC de nascimento. */
+
   argumentos: Record<string, unknown> | null;
 }
 
-function novaCena(parcial: Partial<Cena> = {}): Cena {
+function newScene(parcial: Partial<Scene> = {}): Scene {
   return {
     firstServiceAt: null,
     settings: {
@@ -82,7 +82,7 @@ function novaCena(parcial: Partial<Cena> = {}): Cena {
     },
     leadAberto: false,
     venda: null,
-    funilDeClientes: FUNIL_CLIENTES,
+    funilDeClientes: PIPELINE_CUSTOMERS,
     consultas: [],
     nascimentos: 0,
     argumentos: null,
@@ -90,34 +90,34 @@ function novaCena(parcial: Partial<Cena> = {}): Cena {
   };
 }
 
-function adminFake(c: Cena) {
-  const tabela = (nome: string) => {
-    const filtros: Record<string, unknown> = {};
+function adminFake(c: Scene) {
+  const table = (name: string) => {
+    const filters: Record<string, unknown> = {};
     const chain: Record<string, unknown> = {};
-    const passa = () => chain;
-    chain.select = passa;
-    chain.order = passa;
-    chain.limit = passa;
-    chain.is = passa;
-    chain.eq = (coluna: string, valor: unknown) => {
-      filtros[coluna] = valor;
+    const passes = () => chain;
+    chain.select = passes;
+    chain.order = passes;
+    chain.limit = passes;
+    chain.is = passes;
+    chain.eq = (column: string, value: unknown) => {
+      filters[column] = value;
       return chain;
     };
     chain.maybeSingle = () => {
-      c.consultas.push(nome);
-      if (nome === "contacts") {
+      c.consultas.push(name);
+      if (name === "contacts") {
         return Promise.resolve({
-          data: { ...CONTATO_BASE, first_service_at: c.firstServiceAt, tags: [] },
+          data: { ...CONTACT_BASE, first_service_at: c.firstServiceAt, tags: [] },
           error: null,
         });
       }
-      if (nome === "organizations") {
+      if (name === "organizations") {
         return Promise.resolve({ data: { settings: c.settings }, error: null });
       }
-      if (nome === "crm_leads") {
-        if (filtros.status === "open")
+      if (name === "crm_leads") {
+        if (filters.status === "open")
           return Promise.resolve({ data: c.leadAberto ? { id: "lead-aberto" } : null, error: null });
-        if (filtros.status === "won") {
+        if (filters.status === "won") {
           const v = c.venda;
           return Promise.resolve({
             data: v
@@ -135,29 +135,29 @@ function adminFake(c: Cena) {
         }
         return Promise.resolve({ data: null, error: null });
       }
-      if (nome === "crm_pipelines") {
-        // O nome do funil da venda — leitura de texto, não de roteamento.
-        if (typeof filtros.id === "string")
+      if (name === "crm_pipelines") {
+
+        if (typeof filters.id === "string")
           return Promise.resolve({ data: { name: c.venda?.pipeline_nome ?? null }, error: null });
-        if (filtros.is_client_pipeline === true) {
+        if (filters.is_client_pipeline === true) {
           return Promise.resolve({
             data: c.funilDeClientes ? { id: c.funilDeClientes, settings: {} } : null,
             error: null,
           });
         }
-        if (filtros.is_default === true) {
-          return Promise.resolve({ data: { id: FUNIL_PADRAO, settings: {} }, error: null });
+        if (filters.is_default === true) {
+          return Promise.resolve({ data: { id: PIPELINE_PATTERN, settings: {} }, error: null });
         }
         return Promise.resolve({ data: null, error: null });
       }
-      if (nome === "crm_stages") return Promise.resolve({ data: { id: "etapa-1" }, error: null });
+      if (name === "crm_stages") return Promise.resolve({ data: { id: "etapa-1" }, error: null });
       return Promise.resolve({ data: null, error: null });
     };
     return chain;
   };
 
   return {
-    from: (nome: string) => tabela(nome),
+    from: (name: string) => table(name),
     rpc: async (fn: string, args: Record<string, unknown>) => {
       if (fn === "fn_nascer_lead_da_conversa" || fn === "fn_nascer_lead_da_mensagem") {
         c.nascimentos += 1;
@@ -169,35 +169,35 @@ function adminFake(c: Cena) {
   } as never;
 }
 
-const DADOS = {
+const DATA = {
   organizationId: ORG,
-  contactId: CONTATO,
-  conversationId: CONVERSA,
+  contactId: CONTACT,
+  conversationId: CONVERSATION,
   nomeDoContato: "Marina",
 };
 
-function vendaHa(dias: number, extra: Partial<VendaNaCena> = {}): VendaNaCena {
-  const quando = new Date(Date.now() - dias * 86_400_000).toISOString();
+function saleAgo(days: number, extra: Partial<SaleInScene> = {}): SaleInScene {
+  const when = new Date(Date.now() - days * 86_400_000).toISOString();
   return {
     id: "venda-1",
     pipeline_id: "funil-vendas",
     pipeline_nome: "Sales",
-    closed_at: quando,
+    closed_at: when,
     value_cents: 120_000,
     currency: "BRL",
     ...extra,
   };
 }
 
-function atividadeDoLead() {
-  const chamadas = vi.mocked(emitLeadActivity).mock.calls;
-  return chamadas.length > 0 ? (chamadas[0]![1] as unknown as Record<string, unknown>) : null;
+function activityLead() {
+  const calls = vi.mocked(emitLeadActivity).mock.calls;
+  return calls.length > 0 ? (calls[0]![1] as unknown as Record<string, unknown>) : null;
 }
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("#3644 · a regra pura", () => {
-  const venda: VendaAnterior = {
+describe("#3644 · the pure rule", () => {
+  const sale: VendaAnterior = {
     leadId: "venda-1",
     pipelineId: "funil-vendas",
     pipelineNome: "Sales",
@@ -206,225 +206,225 @@ describe("#3644 · a regra pura", () => {
     moeda: "BRL",
   };
 
-  it("chave DESLIGADA: venda ganha não muda nada (o comportamento antigo)", () => {
-    const d = decidirPelaVenda({ pelaVenda: false, posVendaDias: 30, venda });
+  it("key OFF: sale won doesn't change anything (the old behavior)", () => {
+    const d = decidirPelaVenda({ pelaVenda: false, posVendaDias: 30, venda: sale });
     expect(d).toMatchObject({ cliente: false, posVenda: false, motivo: null });
   });
 
-  it("venda ganha com a chave ligada vira cliente, com o texto da venda", () => {
+  it("sale won with the key turned on becomes a customer, with the sale text", () => {
     const d = decidirPelaVenda({
       pelaVenda: true,
       posVendaDias: 0,
-      venda,
+      venda: sale,
       agora: new Date("2026-10-13T12:00:00.000Z"),
     });
     expect(d).toMatchObject({ cliente: true, posVenda: false, diasDesdeAVenda: 12 });
-    expect(d.motivo).toBe(`Customer wrote again · last sale 12 days ago (Sales, ${VALOR})`);
+    expect(d.motivo).toBe(`Customer wrote again · last sale 12 days ago (Sales, ${VALUE})`);
   });
 
-  it("só perdida (nenhuma ganha) NÃO vira cliente", () => {
+  it("only lost (no wins) DOES NOT become a customer", () => {
     expect(decidirPelaVenda({ pelaVenda: true, posVendaDias: 0, venda: null })).toMatchObject({
       cliente: false,
       posVenda: false,
     });
   });
 
-  it("dentro da janela de pós-venda: nenhum negócio é aberto", () => {
+  it("within the after-sales window: no deals are opened", () => {
     const d = decidirPelaVenda({
       pelaVenda: true,
       posVendaDias: 30,
-      venda,
-      agora: new Date("2026-10-11T12:00:00.000Z"), // 10 dias
+      venda: sale,
+      agora: new Date("2026-10-11T12:00:00.000Z"),
     });
     expect(d).toMatchObject({ cliente: false, posVenda: true, diasDesdeAVenda: 10 });
   });
 
-  it("fora da janela: nasce como cliente", () => {
+  it("outside the window: born as a customer", () => {
     const d = decidirPelaVenda({
       pelaVenda: true,
       posVendaDias: 30,
-      venda,
-      agora: new Date("2026-11-10T12:00:00.000Z"), // 40 dias
+      venda: sale,
+      agora: new Date("2026-11-10T12:00:00.000Z"),
     });
     expect(d).toMatchObject({ cliente: true, posVenda: false, diasDesdeAVenda: 40 });
   });
 
-  it("a borda conta como DENTRO (o último dia da janela não abre card)", () => {
+  it("the edge counts as IN (the last day of the window does not open card)", () => {
     const d = decidirPelaVenda({
       pelaVenda: true,
       posVendaDias: 30,
-      venda,
-      agora: new Date("2026-10-31T12:00:00.000Z"), // exatos 30 dias
+      venda: sale,
+      agora: new Date("2026-10-31T12:00:00.000Z"),
     });
     expect(d).toMatchObject({ posVenda: true, diasDesdeAVenda: 30 });
   });
 
-  it("janela em 0 (o padrão) desliga o pós-venda: o card sempre nasce", () => {
+  it("window set to 0 (the default) turns off aftermarket: the card is always spawned", () => {
     const d = decidirPelaVenda({
       pelaVenda: true,
       posVendaDias: 0,
-      venda,
-      agora: new Date("2026-10-02T12:00:00.000Z"), // 1 dia
+      venda: sale,
+      agora: new Date("2026-10-02T12:00:00.000Z"),
     });
     expect(d).toMatchObject({ cliente: true, posVenda: false, diasDesdeAVenda: 1 });
   });
 
-  it("data ilegível não segura a conversa: vira cliente, sem 'há N dias'", () => {
+  it("illegible date does not hold the conversation: becomes a customer, without 'N days ago'", () => {
     const d = decidirPelaVenda({
       pelaVenda: true,
       posVendaDias: 30,
-      venda: { ...venda, fechadaEm: null },
+      venda: { ...sale, fechadaEm: null },
     });
     expect(d).toMatchObject({ cliente: true, posVenda: false, diasDesdeAVenda: null });
-    expect(d.motivo).toBe(`Customer wrote again · last sale recorded (Sales, ${VALOR})`);
+    expect(d.motivo).toBe(`Customer wrote again · last sale recorded (Sales, ${VALUE})`);
   });
 
-  it("texto da timeline: 'hoje', singular, e sem parêntese vazio", () => {
-    expect(motivoDaVolta(venda, 0)).toBe(`Customer wrote again · last sale today (Sales, ${VALOR})`);
-    expect(motivoDaVolta(venda, 1)).toContain("last sale 1 day ago");
+  it("timeline text: 'today', singular, and without empty parenthesis", () => {
+    expect(motivoDaVolta(sale, 0)).toBe(`Customer wrote again · last sale today (Sales, ${VALUE})`);
+    expect(motivoDaVolta(sale, 1)).toContain("last sale 1 day ago");
     expect(
-      motivoDaVolta({ ...venda, pipelineNome: null, valorCents: null }, 5),
+      motivoDaVolta({ ...sale, pipelineNome: null, valorCents: null }, 5),
     ).toBe("Customer wrote again · last sale 5 days ago");
   });
 
-  it("diasDesde nunca é negativo (relógio torto não vira 'há -3 dias')", () => {
+  it("daysSince is never negative (crooked clock does not turn 'for -3 days')", () => {
     expect(diasDesde("2026-10-10T12:00:00.000Z", new Date("2026-10-01T12:00:00.000Z"))).toBe(0);
     expect(diasDesde(null)).toBeNull();
     expect(diasDesde("não é data")).toBeNull();
   });
 
-  it("configuração torta vira o padrão: chave string e janela fora de 0–365", () => {
-    const lido = regrasDeCliente({
+  it("crooked configuration becomes default: string key and window outside 0–365", () => {
+    const read = regrasDeCliente({
       crm: { cliente_pela_venda: "true", pos_venda_dias: 9999 },
     });
-    expect(lido).toMatchObject({ pelaVenda: false, posVendaDias: 0 });
+    expect(read).toMatchObject({ pelaVenda: false, posVendaDias: 0 });
 
-    // E um jsonb que nem objeto é: tudo desligado, nada lança.
+
     expect(regrasDeCliente("lixo")).toMatchObject({ pelaVenda: false, posVendaDias: 0 });
   });
 });
 
-describe("#3644 · o caminho real (garantirLeadDaConversa)", () => {
-  it("venda ganha + funil de clientes marcado → nasce no funil de CLIENTES, com a venda na timeline", async () => {
-    const c = novaCena({ venda: vendaHa(12) });
-    const r = await garantirLeadDaConversa(adminFake(c), DADOS);
+describe("#3644 · the real path (guaranteeLeadDaConversa)", () => {
+  it("sale won + customer funnel marked → born in the CUSTOMER funnel, with the sale on the timeline", async () => {
+    const c = newScene({ venda: saleAgo(12) });
+    const r = await garantirLeadDaConversa(adminFake(c), DATA);
 
     expect(r).toMatchObject({
       criado: true,
       leadId: "lead-novo",
-      pipelineId: FUNIL_CLIENTES,
+      pipelineId: PIPELINE_CUSTOMERS,
     });
-    // O contrato com o banco: o card nasce no funil de clientes, não no padrão.
-    expect(c.argumentos).toMatchObject({ p_pipeline: FUNIL_CLIENTES });
 
-    const atividade = atividadeDoLead();
-    expect(atividade?.reason).toContain("Customer wrote again · last sale 12 days ago");
-    expect(atividade?.reason).toContain(`(Sales, ${VALOR})`);
-    expect(atividade?.payload).toMatchObject({ cliente: true, venda_anterior_id: "venda-1" });
+    expect(c.argumentos).toMatchObject({ p_pipeline: PIPELINE_CUSTOMERS });
+
+    const activity = activityLead();
+    expect(activity?.reason).toContain("Customer wrote again · last sale 12 days ago");
+    expect(activity?.reason).toContain(`(Sales, ${VALUE})`);
+    expect(activity?.payload).toMatchObject({ cliente: true, venda_anterior_id: "venda-1" });
   });
 
-  it("venda ganha SEM funil de clientes marcado → cai no funil padrão, e o aviso continua", async () => {
-    // O destino não muda quando a organização não marcou um funil de clientes —
-    // mas a timeline DIZ que é recompra, que é o que faltava.
-    const c = novaCena({ venda: vendaHa(12), funilDeClientes: null });
-    const r = await garantirLeadDaConversa(adminFake(c), DADOS);
+  it("sale wins WITHOUT customer funnel marked → falls into the standard funnel, and the warning continues", async () => {
 
-    expect(r).toMatchObject({ criado: true, pipelineId: FUNIL_PADRAO });
-    expect(atividadeDoLead()?.payload).toMatchObject({
+
+    const c = newScene({ venda: saleAgo(12), funilDeClientes: null });
+    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+
+    expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_PATTERN });
+    expect(activityLead()?.payload).toMatchObject({
       cliente: true,
       venda_anterior_id: "venda-1",
     });
   });
 
-  it("CONTROLE · chave desligada: a venda ganha é ignorada e o card volta para a captação", async () => {
-    const c = novaCena({
-      venda: vendaHa(12),
+  it("CONTROL · key off: the won sale is ignored and the card returns to capture", async () => {
+    const c = newScene({
+      venda: saleAgo(12),
       settings: { crm: { cliente_pela_agenda: false, cliente_pela_venda: false } },
     });
-    const r = await garantirLeadDaConversa(adminFake(c), DADOS);
+    const r = await garantirLeadDaConversa(adminFake(c), DATA);
 
-    expect(r).toMatchObject({ criado: true, pipelineId: FUNIL_PADRAO });
-    expect(atividadeDoLead()?.payload).toMatchObject({ cliente: false });
-    expect(atividadeDoLead()?.payload).not.toHaveProperty("venda_anterior_id");
+    expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_PATTERN });
+    expect(activityLead()?.payload).toMatchObject({ cliente: false });
+    expect(activityLead()?.payload).not.toHaveProperty("venda_anterior_id");
   });
 
-  it("CONTROLE · lead frio, sem venda e sem agendamento, continua na captação", async () => {
-    const c = novaCena({ venda: null });
-    const r = await garantirLeadDaConversa(adminFake(c), DADOS);
+  it("CONTROL · cold lead, without sales and without scheduling, continues to be captured", async () => {
+    const c = newScene({ venda: null });
+    const r = await garantirLeadDaConversa(adminFake(c), DATA);
 
-    expect(r).toMatchObject({ criado: true, pipelineId: FUNIL_PADRAO });
-    expect(atividadeDoLead()?.payload).toMatchObject({ cliente: false });
+    expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_PATTERN });
+    expect(activityLead()?.payload).toMatchObject({ cliente: false });
   });
 
-  it("CONTROLE · só negócio PERDIDO não vira cliente (nenhuma venda ganha)", async () => {
-    // A recusa do banco é `status = 'won'`: o dublê devolve `null` para a leitura
-    // de ganho, que é o que o Postgres faria com um lead `lost`.
-    const c = novaCena({ venda: null });
-    const r = await garantirLeadDaConversa(adminFake(c), DADOS);
+  it("CONTROL · only LOST business does not become a customer (no sales won)", async () => {
 
-    expect(r).toMatchObject({ criado: true, pipelineId: FUNIL_PADRAO });
+
+    const c = newScene({ venda: null });
+    const r = await garantirLeadDaConversa(adminFake(c), DATA);
+
+    expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_PATTERN });
   });
 
-  it("CONTROLE · first_service_at continua valendo como hoje (regra da agenda ligada)", async () => {
-    const c = novaCena({
+  it("CONTROL · first_service_at remains valid as it is today (schedule rule on)", async () => {
+    const c = newScene({
       firstServiceAt: "2026-09-01T10:00:00.000Z",
       settings: { crm: { cliente_pela_agenda: true, cliente_pela_venda: false } },
     });
-    const r = await garantirLeadDaConversa(adminFake(c), DADOS);
+    const r = await garantirLeadDaConversa(adminFake(c), DATA);
 
-    expect(r).toMatchObject({ criado: true, pipelineId: FUNIL_CLIENTES });
-    expect(atividadeDoLead()?.reason).toBe("a known customer wrote again");
+    expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_CUSTOMERS });
+    expect(activityLead()?.reason).toBe("a known customer wrote again");
   });
 
-  it("CONTROLE · agenda DESLIGADA com data preenchida não vira cliente (nada afrouxou)", async () => {
-    const c = novaCena({
+  it("CONTROL · diary OFF with filled date does not become a client (nothing has slowed down)", async () => {
+    const c = newScene({
       firstServiceAt: "2026-09-01T10:00:00.000Z",
       settings: { crm: { cliente_pela_agenda: false, cliente_pela_venda: false } },
     });
-    const r = await garantirLeadDaConversa(adminFake(c), DADOS);
+    const r = await garantirLeadDaConversa(adminFake(c), DATA);
 
-    expect(r).toMatchObject({ criado: true, pipelineId: FUNIL_PADRAO });
+    expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_PATTERN });
   });
 
-  it("negócio ABERTO decide antes: 'ja_existe', sem ler venda nem funil", async () => {
-    const c = novaCena({ leadAberto: true, venda: vendaHa(12) });
-    const r = await garantirLeadDaConversa(adminFake(c), DADOS);
+  it("OPEN business decides before: 'already_exists', without reading sale or funnel", async () => {
+    const c = newScene({ leadAberto: true, venda: saleAgo(12) });
+    const r = await garantirLeadDaConversa(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: false, motivo: "ja_existe" });
     expect(c.nascimentos).toBe(0);
-    // Duas leituras: o contato e o negócio aberto. Nada de settings nem venda.
+
     expect(c.consultas).toEqual(["contacts", "crm_leads"]);
   });
 
-  it("pós-venda DENTRO da janela: não abre negócio nenhum, motivo 'pos_venda'", async () => {
-    const c = novaCena({
-      venda: vendaHa(3),
+  it("after-sales INSIDE the window: no business opens, reason 'post_sales'", async () => {
+    const c = newScene({
+      venda: saleAgo(3),
       settings: { crm: { cliente_pela_venda: true, pos_venda_dias: 30 } },
     });
-    const r = await garantirLeadDaConversa(adminFake(c), DADOS);
+    const r = await garantirLeadDaConversa(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: false, motivo: "pos_venda" });
     expect(c.nascimentos).toBe(0);
   });
 
-  it("pós-venda FORA da janela: o card nasce no funil de clientes", async () => {
-    const c = novaCena({
-      venda: vendaHa(40),
+  it("post-sales OUTSIDE the window: the card is born in the customer funnel", async () => {
+    const c = newScene({
+      venda: saleAgo(40),
       settings: { crm: { cliente_pela_venda: true, pos_venda_dias: 30 } },
     });
-    const r = await garantirLeadDaConversa(adminFake(c), DADOS);
+    const r = await garantirLeadDaConversa(adminFake(c), DATA);
 
-    expect(r).toMatchObject({ criado: true, pipelineId: FUNIL_CLIENTES });
+    expect(r).toMatchObject({ criado: true, pipelineId: PIPELINE_CUSTOMERS });
   });
 });
 
-describe("#3644 · o custo por mensagem recebida", () => {
-  it("mensagem de conversa que JÁ tem card custa as MESMAS 2 leituras de antes, com a chave ligada", async () => {
-    const c = novaCena({ leadAberto: true, venda: vendaHa(12) });
+describe("#3644 · the cost per message received", () => {
+  it("conversation message that ALREADY has a card costs the SAME 2 readings as before, with the key on", async () => {
+    const c = newScene({ leadAberto: true, venda: saleAgo(12) });
 
-    // Três mensagens seguidas: o custo não cresce com o número de mensagens —
-    // que é a definição de N+1 que esta entrega não podia introduzir.
-    for (let i = 0; i < 3; i++) await garantirLeadDaConversa(adminFake(c), DADOS);
+
+
+    for (let i = 0; i < 3; i++) await garantirLeadDaConversa(adminFake(c), DATA);
 
     expect(c.consultas).toEqual([
       "contacts", "crm_leads",
@@ -433,11 +433,11 @@ describe("#3644 · o custo por mensagem recebida", () => {
     ]);
   });
 
-  it("criação de card com a chave DESLIGADA não lê venda nenhuma", async () => {
-    const c = novaCena({
+  it("creating a card with the key OFF does not read any sales", async () => {
+    const c = newScene({
       settings: { crm: { cliente_pela_agenda: false, cliente_pela_venda: false } },
     });
-    await garantirLeadDaConversa(adminFake(c), DADOS);
+    await garantirLeadDaConversa(adminFake(c), DATA);
 
     expect(c.consultas).toEqual([
       "contacts",
@@ -445,24 +445,24 @@ describe("#3644 · o custo por mensagem recebida", () => {
       "organizations",
       "crm_pipelines",
       "crm_stages",
-      // #4076: a opção reabrir_perdido_dias do funil de destino — uma leitura por card criado, não por mensagem
+
       "crm_pipelines",
     ]);
   });
 
-  it("criação de card com a chave LIGADA lê uma venda e um nome — número fixo, não por mensagem", async () => {
-    const c = novaCena({ venda: vendaHa(12) });
-    await garantirLeadDaConversa(adminFake(c), DADOS);
+  it("card creation with the key ON reads a sale and a name — fixed number, not by message", async () => {
+    const c = newScene({ venda: saleAgo(12) });
+    await garantirLeadDaConversa(adminFake(c), DATA);
 
     expect(c.consultas).toEqual([
       "contacts",
-      "crm_leads", // negócio aberto
-      "organizations", // as três chaves de settings.crm, numa leitura
-      "crm_leads", // a venda ganha
-      "crm_pipelines", // nome do funil da venda (só para o texto)
-      "crm_pipelines", // funil de clientes
+      "crm_leads",
+      "organizations",
+      "crm_leads",
+      "crm_pipelines",
+      "crm_pipelines",
       "crm_stages",
-      // #4076: a opção reabrir_perdido_dias do funil de destino — uma leitura por card criado, não por mensagem
+
       "crm_pipelines",
     ]);
   });

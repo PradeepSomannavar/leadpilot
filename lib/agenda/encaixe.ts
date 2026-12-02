@@ -1,4 +1,3 @@
-/** O ENCAIXE EM FILA — A VAGA QUE ABRIU VAI PARA UMA PESSOA POR VEZ. */
 import type {
   ConfigDaListaDeEspera,
   InscricaoNaEspera,
@@ -7,16 +6,13 @@ import type {
 } from "./lista-de-espera";
 import { candidatosAoEncaixe, prazoDaOferta, textoDaOferta } from "./lista-de-espera";
 
-/** A oferta que está de pé: quem está com a vaga segurada e até quando. */
 export interface OfertaCorrente {
   esperaId: string;
   contatoId: string;
   compromissoId: string;
-  /** A situação do compromisso segurado: a recusa e a varredura leem antes de soltar. */
   compromissoStatus: string;
   contatoDisponivel: boolean;
   expiraEm: Date;
-  /** O fim do BURACO que abriu, que é o que passa ao próximo da fila. */
   vagaFim: Date;
   startsAt: Date;
   endsAt: Date;
@@ -42,34 +38,22 @@ export type DesfechoDaOferta =
       motivo: "inscricao_mudou" | "contato_indisponivel" | "servico_indisponivel" | "vaga_ja_ocupada";
     };
 
-/**
- * A porta do banco. Uma interface só com o que a decisão precisa, porque o fluxo
- * (oferecer → aceitar/recusar/vencer → próximo) é o que se quer provar passo a …
- */
 export interface PortaDoEncaixe {
-  /** Os prazos da organização. `null` = recurso desligado ou sem prazos escolhidos. */
   config(organizationId: string): Promise<ConfigDaListaDeEspera | null>;
-  /** A vaga, se ela ainda está liberada. `null` = ocupada, apagada ou não cancelada. */
   vaga(organizationId: string, appointmentId: string): Promise<VagaAberta | null>;
-  /** Só quem está `waiting`, com contato que pode ser chamado. */
   fila(organizationId: string): Promise<InscricaoNaEspera[]>;
   servico(organizationId: string, eventTypeId: string): Promise<ServicoDaEspera | null>;
-  /** Antes de segurar: dá para mandar a mensagem agora? */
-  podeAvisar(organizationId: string, contatoId: string): Promise<boolean>;
-  /** Segura a vaga e marca a inscrição numa transação só (`fn_lista_de_espera_ofertar`). */
-  ofertar(pedido: PedidoDeOferta): Promise<DesfechoDaOferta>;
-  /** `false` = a mensagem não saiu. */
-  avisar(organizationId: string, contatoId: string, texto: string): Promise<boolean>;
-  oferta(organizationId: string, esperaId: string): Promise<OfertaCorrente | null>;
-  ofertasVencidas(organizationId: string, agora: Date): Promise<OfertaCorrente[]>;
-  /** Cancela o compromisso segurado, devolvendo o horário. */
-  soltar(organizationId: string, compromissoId: string, motivo: string): Promise<void>;
-  /** `vagaRecusada` = o início da vaga que esta pessoa não quis, para não voltar a ela. */
+  podeAvisar(organizationId: string, contactId: string): Promise<boolean>;
+  ofertar(request: PedidoDeOferta): Promise<DesfechoDaOferta>;
+  avisar(organizationId: string, contactId: string, text: string): Promise<boolean>;
+  oferta(organizationId: string, waitId: string): Promise<OfertaCorrente | null>;
+  ofertasVencidas(organizationId: string, now: Date): Promise<OfertaCorrente[]>;
+  soltar(organizationId: string, appointmentIdLocal: string, reason: string): Promise<void>;
   situar(
     organizationId: string,
-    esperaId: string,
-    situacao: "waiting" | "booked" | "cancelled",
-    vagaRecusada?: Date,
+    waitId: string,
+    status: "waiting" | "booked" | "cancelled",
+    slotRefused?: Date,
   ): Promise<void>;
 }
 
@@ -87,63 +71,61 @@ export type ResultadoDaOferta =
       motivo: "desligada" | "vaga_indisponivel" | "sem_candidato" | "vaga_perto_demais" | "vaga_ja_ocupada";
     };
 
-/** A vaga abriu: chama a primeira pessoa da fila que cabe e pode ser avisada. */
 export async function oferecerVagaQueAbriu(
-  porta: PortaDoEncaixe,
-  entrada: { organizationId: string; appointmentId: string; agora: Date; fimDaVaga?: Date },
+  port: PortaDoEncaixe,
+  entry: { organizationId: string; appointmentId: string; agora: Date; fimDaVaga?: Date },
 ): Promise<ResultadoDaOferta> {
-  const { organizationId, agora } = entrada;
-  const config = await porta.config(organizationId);
+  const { organizationId, agora: now } = entry;
+  const config = await port.config(organizationId);
   if (!config) return { ofertada: false, motivo: "desligada" };
 
-  const aberta = await porta.vaga(organizationId, entrada.appointmentId);
-  if (!aberta) return { ofertada: false, motivo: "vaga_indisponivel" };
-  const vaga = { ...aberta, endsAt: entrada.fimDaVaga ?? aberta.endsAt };
+  const open = await port.vaga(organizationId, entry.appointmentId);
+  if (!open) return { ofertada: false, motivo: "vaga_indisponivel" };
+  const slot = { ...open, endsAt: entry.fimDaVaga ?? open.endsAt };
 
-  const expiraEm = prazoDaOferta(vaga, agora, config);
-  if (!expiraEm) return { ofertada: false, motivo: "vaga_perto_demais" };
+  const expiresAt = prazoDaOferta(slot, now, config);
+  if (!expiresAt) return { ofertada: false, motivo: "vaga_perto_demais" };
 
-  const fila = await porta.fila(organizationId);
-  if (fila.length === 0) return { ofertada: false, motivo: "sem_candidato" };
+  const queue = await port.fila(organizationId);
+  if (queue.length === 0) return { ofertada: false, motivo: "sem_candidato" };
 
-  const servicos = new Map<string, ServicoDaEspera | null>();
-  for (const tipo of new Set(fila.map((i) => i.eventTypeId))) {
-    servicos.set(tipo, await porta.servico(organizationId, tipo));
+  const services = new Map<string, ServicoDaEspera | null>();
+  for (const type of new Set(queue.map((i) => i.eventTypeId))) {
+    services.set(type, await port.servico(organizationId, type));
   }
-  const servicoDe = (tipo: string) => servicos.get(tipo) ?? null;
+  const serviceOf = (type: string) => services.get(type) ?? null;
 
-  for (const { inscricao, servico } of candidatosAoEncaixe(vaga, fila, servicoDe, agora)) {
-    if (!(await porta.podeAvisar(organizationId, inscricao.contactId))) continue;
+  for (const { inscricao: enrollment, servico: service } of candidatosAoEncaixe(slot, queue, serviceOf, now)) {
+    if (!(await port.podeAvisar(organizationId, enrollment.contactId))) continue;
 
-    const desfecho = await porta.ofertar({
+    const outcome = await port.ofertar({
       organizationId,
-      esperaId: inscricao.id,
-      inicio: vaga.startsAt,
-      fim: new Date(vaga.startsAt.getTime() + servico.duracaoMinutos * 60_000),
-      fuso: vaga.timeZone,
-      ownerUserId: vaga.ownerUserId,
-      vagaFim: vaga.endsAt,
-      expiraEm,
+      esperaId: enrollment.id,
+      inicio: slot.startsAt,
+      fim: new Date(slot.startsAt.getTime() + service.duracaoMinutos * 60_000),
+      fuso: slot.timeZone,
+      ownerUserId: slot.ownerUserId,
+      vagaFim: slot.endsAt,
+      expiraEm: expiresAt,
     });
-    if (!desfecho.ok) {
-      if (desfecho.motivo === "vaga_ja_ocupada") return { ofertada: false, motivo: "vaga_ja_ocupada" };
+    if (!outcome.ok) {
+      if (outcome.motivo === "vaga_ja_ocupada") return { ofertada: false, motivo: "vaga_ja_ocupada" };
       continue;
     }
 
-    const texto = textoDaOferta(vaga, servico, expiraEm);
-    if (await porta.avisar(organizationId, inscricao.contactId, texto)) {
+    const text = textoDaOferta(slot, service, expiresAt);
+    if (await port.avisar(organizationId, enrollment.contactId, text)) {
       return {
         ofertada: true,
-        esperaId: inscricao.id,
-        contatoId: inscricao.contactId,
-        compromissoId: desfecho.compromissoId,
-        expiraEm,
-        texto,
+        esperaId: enrollment.id,
+        contatoId: enrollment.contactId,
+        compromissoId: outcome.compromissoId,
+        expiraEm: expiresAt,
+        texto: text,
       };
     }
-    // Vaga segurada para quem não foi avisado é vaga presa: solta e segue a fila.
-    await porta.soltar(organizationId, desfecho.compromissoId, "The slot notification didn't go out.");
-    await porta.situar(organizationId, inscricao.id, "waiting");
+    await port.soltar(organizationId, outcome.compromissoId, "The slot notification didn't go out.");
+    await port.situar(organizationId, enrollment.id, "waiting");
   }
   return { ofertada: false, motivo: "sem_candidato" };
 }
@@ -155,66 +137,61 @@ export type ResultadoDaAceitacao =
       motivo: "sem_oferta" | "oferta_vencida" | "contato_indisponivel" | "vaga_perdida";
     };
 
-/** A pessoa disse SIM. */
 export async function aceitarEncaixe(
-  porta: PortaDoEncaixe,
-  entrada: { organizationId: string; esperaId: string; agora: Date },
-  confirmar: (compromissoId: string) => Promise<boolean>,
+  port: PortaDoEncaixe,
+  entry: { organizationId: string; esperaId: string; agora: Date },
+  confirm: (appointmentIdLocal: string) => Promise<boolean>,
 ): Promise<ResultadoDaAceitacao> {
-  const oferta = await porta.oferta(entrada.organizationId, entrada.esperaId);
-  if (!oferta) return { aceito: false, motivo: "sem_oferta" };
-  if (oferta.expiraEm.getTime() <= entrada.agora.getTime()) {
+  const offer = await port.oferta(entry.organizationId, entry.esperaId);
+  if (!offer) return { aceito: false, motivo: "sem_oferta" };
+  if (offer.expiraEm.getTime() <= entry.agora.getTime()) {
     return { aceito: false, motivo: "oferta_vencida" };
   }
-  if (!oferta.contatoDisponivel) return { aceito: false, motivo: "contato_indisponivel" };
+  if (!offer.contatoDisponivel) return { aceito: false, motivo: "contato_indisponivel" };
 
-  if (!(await confirmar(oferta.compromissoId))) {
-    await porta.situar(entrada.organizationId, entrada.esperaId, "waiting");
+  if (!(await confirm(offer.compromissoId))) {
+    await port.situar(entry.organizationId, entry.esperaId, "waiting");
     return { aceito: false, motivo: "vaga_perdida" };
   }
-  await porta.situar(entrada.organizationId, entrada.esperaId, "booked");
-  return { aceito: true, compromissoId: oferta.compromissoId };
+  await port.situar(entry.organizationId, entry.esperaId, "booked");
+  return { aceito: true, compromissoId: offer.compromissoId };
 }
 
 export interface ResultadoDaRecusa {
-  /** A vaga segurada foi devolvida (mesmo que ninguém da fila a tenha pego). */
   solta: boolean;
-  /** O que aconteceu com a PRÓXIMA pessoa da fila. */
   proximo: ResultadoDaOferta | null;
 }
 
-/** A pessoa disse NÃO (ou a equipe tirou a oferta). */
 export async function recusarEncaixe(
-  porta: PortaDoEncaixe,
-  entrada: { organizationId: string; esperaId: string; definitivo: boolean; agora: Date },
+  port: PortaDoEncaixe,
+  entry: { organizationId: string; esperaId: string; definitivo: boolean; agora: Date },
 ): Promise<ResultadoDaRecusa> {
-  const { organizationId, esperaId, definitivo } = entrada;
-  const oferta = await porta.oferta(organizationId, esperaId);
-  if (!oferta) {
-    if (definitivo) await porta.situar(organizationId, esperaId, "cancelled");
+  const { organizationId, esperaId: waitId, definitivo: final } = entry;
+  const offer = await port.oferta(organizationId, waitId);
+  if (!offer) {
+    if (final) await port.situar(organizationId, waitId, "cancelled");
     return { solta: false, proximo: null };
   }
-  // A confirmação venceu a corrida: a pessoa tem o horário.
-  if (oferta.compromissoStatus === "confirmed") {
-    await porta.situar(organizationId, esperaId, "booked");
+  if (offer.compromissoStatus === "confirmed") {
+    await port.situar(organizationId, waitId, "booked");
     return { solta: false, proximo: null };
   }
 
-  await porta.soltar(
+  await port.soltar(
     organizationId,
-    oferta.compromissoId,
-    definitivo
+    offer.compromissoId,
+    final
       ? "Slot declined: the person no longer wants to be on the list."
       : "Slot declined: the person couldn't make this time.",
   );
-  const proximo = await oferecerVagaQueAbriu(porta, {
+  const next = await oferecerVagaQueAbriu(port, {
     organizationId,
-    appointmentId: oferta.compromissoId,
-    agora: entrada.agora,
-    fimDaVaga: oferta.vagaFim,
+    appointmentId: offer.compromissoId,
+    agora: entry.agora,
+    fimDaVaga: offer.vagaFim,
   });
-  await porta.situar(organizationId, esperaId, definitivo ? "cancelled" : "waiting", oferta.startsAt);
-  return { solta: true, proximo };
+  await port.situar(organizationId, waitId, final ? "cancelled" : "waiting", offer.startsAt);
+  return { solta: true, proximo: next };
 }
 
 export interface ResultadoDaVarredura {
@@ -222,30 +199,27 @@ export interface ResultadoDaVarredura {
   reoferecidas: number;
 }
 
-/** O prazo venceu sem resposta: solta a vaga e chama o próximo. */
 export async function vencerOfertas(
-  porta: PortaDoEncaixe,
-  entrada: { organizationId: string; agora: Date },
+  port: PortaDoEncaixe,
+  entry: { organizationId: string; agora: Date },
 ): Promise<ResultadoDaVarredura> {
-  const { organizationId, agora } = entrada;
-  const vencidas = await porta.ofertasVencidas(organizationId, agora);
-  let reoferecidas = 0;
-  for (const oferta of vencidas) {
-    // Confirmada pela agenda e o fecho da inscrição não aconteceu: recupera aqui.
-    if (oferta.compromissoStatus === "confirmed") {
-      await porta.situar(organizationId, oferta.esperaId, "booked");
+  const { organizationId, agora: now } = entry;
+  const expired = await port.ofertasVencidas(organizationId, now);
+  let reoffered = 0;
+  for (const offer of expired) {
+    if (offer.compromissoStatus === "confirmed") {
+      await port.situar(organizationId, offer.esperaId, "booked");
       continue;
     }
-    await porta.soltar(organizationId, oferta.compromissoId, "Slot offer expired without a reply.");
-    const proximo = await oferecerVagaQueAbriu(porta, {
+    await port.soltar(organizationId, offer.compromissoId, "Slot offer expired without a reply.");
+    const next = await oferecerVagaQueAbriu(port, {
       organizationId,
-      appointmentId: oferta.compromissoId,
-      agora,
-      fimDaVaga: oferta.vagaFim,
+      appointmentId: offer.compromissoId,
+      agora: now,
+      fimDaVaga: offer.vagaFim,
     });
-    if (proximo.ofertada) reoferecidas += 1;
-    // Quem não respondeu volta para a fila: a oferta venceu, a inscrição não.
-    await porta.situar(organizationId, oferta.esperaId, "waiting", oferta.startsAt);
+    if (next.ofertada) reoffered += 1;
+    await port.situar(organizationId, offer.esperaId, "waiting", offer.startsAt);
   }
-  return { vencidas: vencidas.length, reoferecidas };
+  return { vencidas: expired.length, reoferecidas: reoffered };
 }

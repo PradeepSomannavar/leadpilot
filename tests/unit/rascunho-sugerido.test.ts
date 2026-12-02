@@ -11,97 +11,97 @@ import {
   urlDoRascunho,
 } from "@/lib/inbox/rascunho-sugerido";
 
-const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
+const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
-const CONV_A = "aaaaaaaa-1111-4000-8000-000000000001";
+const CONV = "aaaaaaaa-1111-4000-8000-000000000001";
 const CONV_B = "bbbbbbbb-1111-4000-8000-000000000002";
 const DRAFT = "aaaaaaaa-2222-4000-8000-000000000001";
 const USER = "aaaaaaaa-3333-4000-8000-000000000003";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface Filtro {
+interface Filter {
   coluna: string;
-  /** `valor` direto, ou `{ is }` / `{ gt }` para os guardas do UPDATE. */
+
   valor: unknown;
 }
 
-function casa(linha: Linha, filtros: Filtro[]): boolean {
-  return filtros.every((f) => {
-    const atual = linha[f.coluna];
+function home(row: Row, filters: Filter[]): boolean {
+  return filters.every((f) => {
+    const current = row[f.coluna];
     if (f.valor && typeof f.valor === "object" && "is" in (f.valor as object)) {
-      return atual === (f.valor as { is: unknown }).is;
+      return current === (f.valor as { is: unknown }).is;
     }
     if (f.valor && typeof f.valor === "object" && "gt" in (f.valor as object)) {
-      const limite = new Date((f.valor as { gt: string }).gt).getTime();
-      return new Date(String(atual)).getTime() > limite;
+      const limit = new Date((f.valor as { gt: string }).gt).getTime();
+      return new Date(String(current)).getTime() > limit;
     }
-    return atual === f.valor;
+    return current === f.valor;
   });
 }
 
-/** Dublê: mesma cadeia, mesmo predicado, nenhuma resposta inventada. */
-function bancoFake(drafts: Linha[], conversas: Linha[]) {
-  const consultas: Array<{ tabela: string; filtros: Filtro[] }> = [];
 
-  function builder(tabela: string) {
-    const filtros: Filtro[] = [];
-    let inserts: Linha | null = null;
-    let updates: Linha | null = null;
-    const linhas = () => (tabela === "conversation_drafts" ? drafts : conversas);
+function databaseFake(drafts: Row[], conversations: Row[]) {
+  const queries: Array<{ tabela: string; filtros: Filter[] }> = [];
+
+  function builder(table: string) {
+    const filters: Filter[] = [];
+    let inserts: Row | null = null;
+    let updates: Row | null = null;
+    const rows = () => (table === "conversation_drafts" ? drafts : conversations);
 
     const q = {
       select: () => q,
-      insert: (v: Linha) => {
+      insert: (v: Row) => {
         inserts = v;
         return q;
       },
-      update: (v: Linha) => {
+      update: (v: Row) => {
         updates = v;
         return q;
       },
-      eq: (coluna: string, valor: unknown) => {
-        filtros.push({ coluna, valor });
+      eq: (column: string, value: unknown) => {
+        filters.push({ coluna: column, valor: value });
         return q;
       },
-      is: (coluna: string, valor: unknown) => {
-        filtros.push({ coluna, valor: { is: valor } });
+      is: (column: string, value: unknown) => {
+        filters.push({ coluna: column, valor: { is: value } });
         return q;
       },
-      gt: (coluna: string, valor: unknown) => {
-        filtros.push({ coluna, valor: { gt: valor } });
+      gt: (column: string, value: unknown) => {
+        filters.push({ coluna: column, valor: { gt: value } });
         return q;
       },
       maybeSingle: async () => {
-        consultas.push({ tabela, filtros: [...filtros] });
+        queries.push({ tabela: table, filtros: [...filters] });
         if (inserts) {
-          const nova = { id: `00000000-0000-4000-8000-0000000000${drafts.length + 10}`, ...inserts };
-          drafts.push(nova);
-          return { data: { id: nova.id }, error: null };
+          const newValue = { id: `00000000-0000-4000-8000-0000000000${drafts.length + 10}`, ...inserts };
+          drafts.push(newValue);
+          return { data: { id: newValue.id }, error: null };
         }
-        const alvo = linhas().find((l) => casa(l, filtros)) ?? null;
+        const target = rows().find((l) => home(l, filters)) ?? null;
         if (updates) {
-          if (!alvo) return { data: null, error: null };
-          Object.assign(alvo, updates);
-          return { data: { id: alvo.id }, error: null };
+          if (!target) return { data: null, error: null };
+          Object.assign(target, updates);
+          return { data: { id: target.id }, error: null };
         }
-        return { data: alvo, error: null };
+        return { data: target, error: null };
       },
     };
     return q;
   }
 
-  return { cliente: { from: builder } as unknown as SupabaseClient, consultas };
+  return { cliente: { from: builder } as unknown as SupabaseClient, consultas: queries };
 }
 
-const conversaA: Linha = { id: CONV_A, organization_id: ORG_A };
-const conversaB: Linha = { id: CONV_B, organization_id: ORG_B };
+const conversation: Row = { id: CONV, organization_id: ORG };
+const conversationB: Row = { id: CONV_B, organization_id: ORG_B };
 
-function rascunho(overrides: Partial<Linha> = {}): Linha {
+function draft(overrides: Partial<Row> = {}): Row {
   return {
     id: DRAFT,
-    organization_id: ORG_A,
-    conversation_id: CONV_A,
+    organization_id: ORG,
+    conversation_id: CONV,
     body: "Sua cobrança venceu hoje.",
     source: "erp",
     consumed_at: null,
@@ -110,25 +110,25 @@ function rascunho(overrides: Partial<Linha> = {}): Linha {
   };
 }
 
-describe("criarRascunho — a porta da integração", () => {
-  it("cria o rascunho e devolve a URL com os DOIS parâmetros", async () => {
-    const drafts: Linha[] = [];
-    const { cliente } = bancoFake(drafts, [conversaA]);
+describe("createDraft — the door to integration", () => {
+  it("creates the draft and returns the URL with TWO parameters", async () => {
+    const drafts: Row[] = [];
+    const { cliente: customer } = databaseFake(drafts, [conversation]);
 
-    const r = await criarRascunho(cliente, {
-      organizationId: ORG_A,
-      conversationId: CONV_A,
+    const r = await criarRascunho(customer, {
+      organizationId: ORG,
+      conversationId: CONV,
       texto: "  Sua cobrança venceu hoje.  ",
       origem: "erp",
       apiTokenId: "token-1",
     });
 
-    expect(r).toEqual({ ok: true, draftId: "00000000-0000-4000-8000-000000000010", url: urlDoRascunho(CONV_A, "00000000-0000-4000-8000-000000000010") });
-    expect(urlDoRascunho(CONV_A, DRAFT)).toBe(`/app/inbox?id=${CONV_A}&rascunho=${DRAFT}`);
-    // O texto vai SEM espaço de sobra (trim) e com a origem do ERP.
+    expect(r).toEqual({ ok: true, draftId: "00000000-0000-4000-8000-000000000010", url: urlDoRascunho(CONV, "00000000-0000-4000-8000-000000000010") });
+    expect(urlDoRascunho(CONV, DRAFT)).toBe(`/app/inbox?id=${CONV}&rascunho=${DRAFT}`);
+
     expect(drafts[0]).toMatchObject({
-      organization_id: ORG_A,
-      conversation_id: CONV_A,
+      organization_id: ORG,
+      conversation_id: CONV,
       body: "Sua cobrança venceu hoje.",
       source: "erp",
       created_by_api_token_id: "token-1",
@@ -137,32 +137,32 @@ describe("criarRascunho — a porta da integração", () => {
     expect(drafts[0]).not.toHaveProperty("consumed_by_user_id");
   });
 
-  it("janela padrão de 24h, contando da criação", async () => {
-    const drafts: Linha[] = [];
-    const { cliente } = bancoFake(drafts, [conversaA]);
-    const antes = Date.now();
+  it("default window of 24 hours, counting from creation", async () => {
+    const drafts: Row[] = [];
+    const { cliente: customer } = databaseFake(drafts, [conversation]);
+    const before = Date.now();
 
-    await criarRascunho(cliente, {
-      organizationId: ORG_A,
-      conversationId: CONV_A,
+    await criarRascunho(customer, {
+      organizationId: ORG,
+      conversationId: CONV,
       texto: "oi",
       origem: "erp",
     });
 
-    const expira = new Date(String(drafts[0]!.expires_at)).getTime();
+    const expires = new Date(String(drafts[0]!.expires_at)).getTime();
     expect(JANELA_PADRAO_HORAS).toBe(24);
-    expect(expira).toBeGreaterThanOrEqual(antes + 24 * 3_600_000 - 5_000);
-    expect(expira).toBeLessThanOrEqual(antes + 24 * 3_600_000 + 5_000);
+    expect(expires).toBeGreaterThanOrEqual(before + 24 * 3_600_000 - 5_000);
+    expect(expires).toBeLessThanOrEqual(before + 24 * 3_600_000 + 5_000);
   });
 
-  it("NÃO cria rascunho em conversa de outra organização (critério da issue)", async () => {
-    const drafts: Linha[] = [];
-    // A conversa existe, mas é do VIZINHO: o filtro de organização é o que
-    // impede o token de A escrever na casa de B.
-    const { cliente } = bancoFake(drafts, [conversaB]);
+  it("DO NOT create a draft in another organization's conversation (issue's discretion)", async () => {
+    const drafts: Row[] = [];
 
-    const r = await criarRascunho(cliente, {
-      organizationId: ORG_A,
+
+    const { cliente: customer } = databaseFake(drafts, [conversationB]);
+
+    const r = await criarRascunho(customer, {
+      organizationId: ORG,
       conversationId: CONV_B,
       texto: "texto da integração",
       origem: "erp",
@@ -172,167 +172,167 @@ describe("criarRascunho — a porta da integração", () => {
     expect(drafts).toHaveLength(0);
   });
 
-  it("recusa texto vazio, acima do teto e origem vazia SEM tocar o banco", async () => {
-    const drafts: Linha[] = [];
-    const { cliente, consultas } = bancoFake(drafts, [conversaA]);
-    const base = { organizationId: ORG_A, conversationId: CONV_A, origem: "erp" };
+  it("refuses empty text, above the ceiling and empty origin WITHOUT touching the bank", async () => {
+    const drafts: Row[] = [];
+    const { cliente: customer, consultas: queries } = databaseFake(drafts, [conversation]);
+    const base = { organizationId: ORG, conversationId: CONV, origem: "erp" };
 
-    expect(await criarRascunho(cliente, { ...base, texto: "   " })).toEqual({
+    expect(await criarRascunho(customer, { ...base, texto: "   " })).toEqual({
       ok: false,
       motivo: "texto_invalido",
     });
-    expect(await criarRascunho(cliente, { ...base, texto: "x".repeat(TEXTO_MAXIMO + 1) })).toEqual({
+    expect(await criarRascunho(customer, { ...base, texto: "x".repeat(TEXTO_MAXIMO + 1) })).toEqual({
       ok: false,
       motivo: "texto_invalido",
     });
     expect(
-      await criarRascunho(cliente, {
-        organizationId: ORG_A,
-        conversationId: CONV_A,
+      await criarRascunho(customer, {
+        organizationId: ORG,
+        conversationId: CONV,
         texto: "oi",
         origem: "   ",
       }),
     ).toEqual({ ok: false, motivo: "origem_invalida" });
 
-    expect(consultas).toHaveLength(0);
+    expect(queries).toHaveLength(0);
     expect(drafts).toHaveLength(0);
     expect(TEXTO_MAXIMO).toBe(4096);
   });
 });
 
-describe("lerRascunho — o que a caixa de entrada mostra", () => {
-  const ler = (drafts: Linha[], conversationId = CONV_A, draftId = DRAFT) =>
-    lerRascunho(bancoFake(drafts, [conversaA]).cliente, {
-      organizationId: ORG_A,
+describe("readDraft — what the inbox shows", () => {
+  const read = (drafts: Row[], conversationId = CONV, draftId = DRAFT) =>
+    lerRascunho(databaseFake(drafts, [conversation]).cliente, {
+      organizationId: ORG,
       conversationId,
       draftId,
     });
 
-  it("rascunho válido vira sugestão com texto e origem", async () => {
-    const leitura = await ler([rascunho()]);
-    expect(leitura).toEqual({
+  it("Valid draft becomes suggestion with text and origin", async () => {
+    const reading = await read([draft()]);
+    expect(reading).toEqual({
       estado: "sugerido",
       draftId: DRAFT,
-      conversationId: CONV_A,
+      conversationId: CONV,
       texto: "Sua cobrança venceu hoje.",
       origem: "erp",
     });
   });
 
-  it("de OUTRA conversa: recusa, mesmo pertencendo à mesma organização", async () => {
-    expect(await ler([rascunho()], CONV_B)).toEqual({
+  it("from ANOTHER conversation: refusal, even though they belong to the same organization", async () => {
+    expect(await read([draft()], CONV_B)).toEqual({
       estado: "indisponivel",
       motivo: "outra_conversa",
     });
   });
 
-  it("já usado: recusa", async () => {
-    expect(await ler([rascunho({ consumed_at: new Date().toISOString() })])).toEqual({
+  it("already used: refusal", async () => {
+    expect(await read([draft({ consumed_at: new Date().toISOString() })])).toEqual({
       estado: "indisponivel",
       motivo: "usado",
     });
   });
 
-  it("vencido: recusa", async () => {
+  it("defeated: refusal", async () => {
     expect(
-      await ler([rascunho({ expires_at: new Date(Date.now() - 1_000).toISOString() })]),
+      await read([draft({ expires_at: new Date(Date.now() - 1_000).toISOString() })]),
     ).toEqual({ estado: "indisponivel", motivo: "expirado" });
   });
 
-  it("id inexistente na organização: não encontrado", async () => {
-    expect(await ler([])).toEqual({ estado: "indisponivel", motivo: "nao_encontrado" });
+  it("id does not exist in the organization: not found", async () => {
+    expect(await read([])).toEqual({ estado: "indisponivel", motivo: "nao_encontrado" });
   });
 
-  it("rascunho de OUTRA organização também vira não encontrado (RLS + filtro)", async () => {
-    // A linha existe, mas o `organization_id` não casa com o de quem lê.
-    const deOutraOrg = [rascunho({ organization_id: ORG_B })];
-    const { cliente } = bancoFake(deOutraOrg, [conversaA]);
-    const leitura = await lerRascunho(cliente, {
-      organizationId: ORG_A,
-      conversationId: CONV_A,
+  it("draft from ANOTHER organization also becomes not found (RLS + filter)", async () => {
+
+    const ofOtherOrg = [draft({ organization_id: ORG_B })];
+    const { cliente: customer } = databaseFake(ofOtherOrg, [conversation]);
+    const reading = await lerRascunho(customer, {
+      organizationId: ORG,
+      conversationId: CONV,
       draftId: DRAFT,
     });
-    expect(leitura).toEqual({ estado: "indisponivel", motivo: "nao_encontrado" });
+    expect(reading).toEqual({ estado: "indisponivel", motivo: "nao_encontrado" });
   });
 
-  it("UUID malformado nem chega ao banco", async () => {
-    const { cliente, consultas } = bancoFake([rascunho()], [conversaA]);
-    const leitura = await lerRascunho(cliente, {
-      organizationId: ORG_A,
+  it("Malformed UUID doesn't even reach the bank", async () => {
+    const { cliente: customer, consultas: queries } = databaseFake([draft()], [conversation]);
+    const reading = await lerRascunho(customer, {
+      organizationId: ORG,
       conversationId: "conv-nao-uuid",
       draftId: "'; drop table conversation_drafts; --",
     });
-    expect(leitura).toEqual({ estado: "indisponivel", motivo: "nao_encontrado" });
-    expect(consultas).toHaveLength(0);
+    expect(reading).toEqual({ estado: "indisponivel", motivo: "nao_encontrado" });
+    expect(queries).toHaveLength(0);
     expect(ehUuid(DRAFT)).toBe(true);
     expect(ehUuid("abc")).toBe(false);
   });
 });
 
-describe("consumirRascunho — o clique de quem atende", () => {
-  it("marca como usado, com quem usou, e só na conversa certa", async () => {
-    const drafts = [rascunho()];
-    const { cliente } = bancoFake(drafts, [conversaA]);
+describe("consumeRascunho — the click of those who serve", () => {
+  it("mark as used, with who used it, and only in the right conversation", async () => {
+    const drafts = [draft()];
+    const { cliente: customer } = databaseFake(drafts, [conversation]);
 
-    const consumido = await consumirRascunho(cliente, {
-      organizationId: ORG_A,
-      conversationId: CONV_A,
+    const consumed = await consumirRascunho(customer, {
+      organizationId: ORG,
+      conversationId: CONV,
       draftId: DRAFT,
       userId: USER,
     });
 
-    expect(consumido).toBe(true);
+    expect(consumed).toBe(true);
     expect(drafts[0]).toMatchObject({ consumed_by_user_id: USER });
     expect(drafts[0]!.consumed_at).not.toBeNull();
   });
 
-  it("segundo clique não conta dois usos (guarda no próprio UPDATE)", async () => {
-    const drafts = [rascunho({ consumed_at: new Date().toISOString() })];
-    const antes = drafts[0]!.consumed_at;
-    const { cliente } = bancoFake(drafts, [conversaA]);
+  it("second click does not count two uses (save in the UPDATE itself)", async () => {
+    const drafts = [draft({ consumed_at: new Date().toISOString() })];
+    const before = drafts[0]!.consumed_at;
+    const { cliente: customer } = databaseFake(drafts, [conversation]);
 
-    const consumido = await consumirRascunho(cliente, {
-      organizationId: ORG_A,
-      conversationId: CONV_A,
+    const consumed = await consumirRascunho(customer, {
+      organizationId: ORG,
+      conversationId: CONV,
       draftId: DRAFT,
       userId: USER,
     });
 
-    expect(consumido).toBe(false);
-    expect(drafts[0]!.consumed_at).toBe(antes);
+    expect(consumed).toBe(false);
+    expect(drafts[0]!.consumed_at).toBe(before);
   });
 
-  it("rascunho vencido não é consumido agora", async () => {
-    const drafts = [rascunho({ expires_at: new Date(Date.now() - 1_000).toISOString() })];
-    const { cliente } = bancoFake(drafts, [conversaA]);
+  it("Expired draft is not consumed now", async () => {
+    const drafts = [draft({ expires_at: new Date(Date.now() - 1_000).toISOString() })];
+    const { cliente: customer } = databaseFake(drafts, [conversation]);
 
-    const consumido = await consumirRascunho(cliente, {
-      organizationId: ORG_A,
-      conversationId: CONV_A,
+    const consumed = await consumirRascunho(customer, {
+      organizationId: ORG,
+      conversationId: CONV,
       draftId: DRAFT,
       userId: USER,
     });
 
-    expect(consumido).toBe(false);
+    expect(consumed).toBe(false);
     expect(drafts[0]!.consumed_at).toBeNull();
   });
 
-  it("não alcança rascunho de outra conversa nem de outra organização", async () => {
-    const drafts = [rascunho()];
-    const { cliente } = bancoFake(drafts, [conversaA]);
+  it("does not reach a draft of another conversation or another organization", async () => {
+    const drafts = [draft()];
+    const { cliente: customer } = databaseFake(drafts, [conversation]);
 
     expect(
-      await consumirRascunho(cliente, {
-        organizationId: ORG_A,
+      await consumirRascunho(customer, {
+        organizationId: ORG,
         conversationId: CONV_B,
         draftId: DRAFT,
         userId: USER,
       }),
     ).toBe(false);
     expect(
-      await consumirRascunho(cliente, {
+      await consumirRascunho(customer, {
         organizationId: ORG_B,
-        conversationId: CONV_A,
+        conversationId: CONV,
         draftId: DRAFT,
         userId: USER,
       }),

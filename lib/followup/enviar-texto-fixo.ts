@@ -25,7 +25,7 @@ import { classificarMidiaComLegenda, type TipoDeMidiaComLegenda } from "@/lib/me
 import { recusaDeMidiaForaDaJanela } from "@/lib/messaging/media/recusa-de-midia-fora-da-janela";
 import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
 
-function ponteSupabase(admin: SupabaseClient): TurnBridgeAdminClient {
+function bridgeSupabase(admin: SupabaseClient): TurnBridgeAdminClient {
   const base = createSupabaseAdminClient(admin);
   return {
     ...base,
@@ -51,44 +51,38 @@ function ponteSupabase(admin: SupabaseClient): TurnBridgeAdminClient {
   };
 }
 
-/**
- * `run_after` é gravado pelo banco em MICROssegundos (`now()`); o relógio do JS só
- * tem MILIssegundos.
- */
-function fimDoMilissegundoCorrente(): string {
+
+function endOfMillisecondCurrent(): string {
   return new Date(Date.now() + 1).toISOString();
 }
 
-/** Envia o texto fixo do fluxo neste request — sem cron e sem agent-worker. */
+
 export async function enviarTextoFixoPendente(
   admin: SupabaseClient,
-  somenteContactIds?: string[],
+  onlyContactIds?: string[],
 ): Promise<number> {
   const { data: jobs, error } = await admin
     .from("job_queue")
     .select("id, organization_id, contact_id, payload, attempts, max_attempts")
     .eq("kind", "followup_turn")
     .eq("status", "pending")
-    .lt("run_after",fimDoMilissegundoCorrente())
+    .lt("run_after",endOfMillisecondCurrent())
     .order("created_at", { ascending: true })
     .limit(5);
   if (error) throw new Error(error.message);
 
   const workerId=`inline-followup:${randomUUID()}`;
-  /**
-   * Fecha o job. `adiamento` devolve ele a `pending` apontando `retryAt` (sem
-   * gastar tentativa) — é o desfecho de uma espera LEGÍTIMA, não de falha:
-   */
-  async function settle(org:string,id:string,acquiredAt:string,done:boolean,error?:string,adiamento?:{retryAt:string|null;hold:boolean}){
-    const {data:held,error:failure}=await admin.rpc("fn_followup_inline_settle",{p_org:org,p_id:id,p_worker:workerId,p_acquired_at:acquiredAt,p_done:done,p_error:error??null,p_retry_at:adiamento?.retryAt??null,p_hold:adiamento?.hold===true});
+
+  async function settle(org:string,id:string,acquiredAt:string,done:boolean,error?:string,deferral?:{retryAt:string|null;hold:boolean}){
+    const {data:held,error:failure}=await admin.rpc("fn_followup_inline_settle",{p_org:org,p_id:id,p_worker:workerId,p_acquired_at:acquiredAt,p_done:done,p_error:error??null,p_retry_at:deferral?.retryAt??null,p_hold:deferral?.hold===true});
     if(failure) throw failure;
     if(!held) throw new StaleServiceBoundaryError();
   }
-  let enviados = 0;
-  const ponte = ponteSupabase(admin);
-  // Um adapter para o drain inteiro: `criarPacingDoCanal` só monta o objeto (as
-  // leituras moram em `decide`), e refazê-lo por job não compraria nada.
-  const ritmoDoCanal = await criarPacingDoCanal(admin);
+  let sent = 0;
+  const bridge = bridgeSupabase(admin);
+
+
+  const pacingOfChannel = await criarPacingDoCanal(admin);
   for (const job of jobs ?? []) {
     const payload = (job.payload ?? {}) as FollowupJobRequest["payload"];
     const body = payload.fixed_body;
@@ -96,7 +90,7 @@ export async function enviarTextoFixoPendente(
     const nodeId = payload.node_id;
     const contactId = job.contact_id as string | null;
     if (typeof body !== "string" || !body || !enrollmentId || !nodeId || !contactId) continue;
-    if (somenteContactIds && !somenteContactIds.includes(contactId)) continue;
+    if (onlyContactIds && !onlyContactIds.includes(contactId)) continue;
 
     const { data: claimed, error: claimErr } = await admin
       .from("job_queue")
@@ -104,7 +98,7 @@ export async function enviarTextoFixoPendente(
       .eq("id", job.id)
       .eq("organization_id",job.organization_id)
       .eq("status", "pending")
-      .lt("run_after",fimDoMilissegundoCorrente())
+      .lt("run_after",endOfMillisecondCurrent())
       .select("id,locked_by,locked_at")
       .maybeSingle();
     if (claimErr) throw new Error(claimErr.message);
@@ -125,43 +119,43 @@ export async function enviarTextoFixoPendente(
       const boundary = parseServiceBoundary((job.payload as Record<string, unknown>).service_boundary);
       await assertServiceBoundarySupabase(admin, boundary);
       const conversationId = boundary!.conversation_id;
-      // #2734 — MÍDIA DO PASSO DE MENSAGEM, quando o nó de ação a declara:
+
       const mediaUrl =
         typeof payload.fixed_media_url === "string" && payload.fixed_media_url.trim()
           ? payload.fixed_media_url.trim()
           : null;
-      let midia: { type: TipoDeMidiaComLegenda; mime: string } | null = null;
+      let media: { type: TipoDeMidiaComLegenda; mime: string } | null = null;
       if (mediaUrl) {
-        const classificada = classificarMidiaComLegenda(mediaUrl);
-        if (!classificada.ok) {
+        const classified = classificarMidiaComLegenda(mediaUrl);
+        if (!classified.ok) {
           logger.warn("[followup] texto fixo com mídia recusada", {
             organization_id: job.organization_id,
             enrollment_id: enrollmentId,
-            motivo: classificada.motivo,
+            motivo: classified.motivo,
           });
-          // O desfecho VOLTA para o enrollment como `skipped` com o motivo, igual ao
-          // caminho do worker (`runFlowDrivenTurn`):
-          await completeTurnForEnrollment(ponte, job.organization_id, enrollmentId, nodeId, { kind: "skipped", reason: classificada.motivo }, undefined, job.id, jobClaim);
-          await settle(job.organization_id, job.id, jobClaim.acquired_at, true, classificada.motivo);
+
+
+          await completeTurnForEnrollment(bridge, job.organization_id, enrollmentId, nodeId, { kind: "skipped", reason: classified.motivo }, undefined, job.id, jobClaim);
+          await settle(job.organization_id, job.id, jobClaim.acquired_at, true, classified.motivo);
           continue;
         }
-        midia = { type: classificada.type, mime: classificada.mime };
+        media = { type: classified.type, mime: classified.mime };
       }
-      // GATE DE ELEGIBILIDADE — este envio inline BYPASSA `executarTurnoDoAgente`
-      // (é o atalho "sem cron e sem agent-worker"), então precisa da checagem …
-      const elegib = await decidirElegibilidadeDaConversaViaSupabase(admin, {
+
+
+      const eligible = await decidirElegibilidadeDaConversaViaSupabase(admin, {
         organizationId: job.organization_id as string,
         conversationId,
         agora: new Date(),
         ttlMs: ttlDaAutorizacaoMs(process.env),
       });
-      if (elegib !== null && !elegib.permite) {
-        // #3974 — A OPÇÃO POR FLUXO "enviar mesmo com a conversa atribuída".
-        const posse = elegib.motivo === "conversa_de_humano" || elegib.motivo === "conversa_silenciada";
-        let liberadoPelaOpcao = false;
-        if (posse) {
+      if (eligible !== null && !eligible.permite) {
+
+        const ownership = eligible.motivo === "conversa_de_humano" || eligible.motivo === "conversa_silenciada";
+        let releasedByOption = false;
+        if (ownership) {
           try {
-            liberadoPelaOpcao = await liberaEnvioComODonoViaSupabase(admin, {
+            releasedByOption = await liberaEnvioComODonoViaSupabase(admin, {
               organizationId: job.organization_id as string,
               contactId,
               enrollmentId: payload.followup_enrollment_id,
@@ -175,11 +169,11 @@ export async function enviarTextoFixoPendente(
             });
           }
         }
-        if (!liberadoPelaOpcao) {
+        if (!releasedByOption) {
           logger.info("[followup] texto fixo não enviado — conversa não elegível para IA", {
             organization_id: job.organization_id,
             conversation_id: conversationId,
-            motivo: elegib.motivo,
+            motivo: eligible.motivo,
           });
           await settle(job.organization_id,job.id,jobClaim.acquired_at,true);
           continue;
@@ -187,92 +181,92 @@ export async function enviarTextoFixoPendente(
         logger.info("[followup] texto fixo liberado pela opção do fluxo — a conversa está com uma pessoa", {
           organization_id: job.organization_id,
           conversation_id: conversationId,
-          motivo: elegib.motivo,
+          motivo: eligible.motivo,
         });
       }
 
-      // #2877 — A RESTRIÇÃO COMERCIAL, TAMBÉM AQUI. O worker (`followup-turn.ts`)
-      // manda este mesmo `fixed_body` pela cadeia, e quem pegar o job primeiro …
-      const organizacao = job.organization_id as string;
-      if (await restricaoComercialBarra(body, () => comercialExigeHumanoViaSupabase(admin, organizacao), (m, c) => logger.warn(`[followup] ${m}`, { organization_id: organizacao, ...c }))) {
+
+
+      const organization = job.organization_id as string;
+      if (await restricaoComercialBarra(body, () => comercialExigeHumanoViaSupabase(admin, organization), (m, c) => logger.warn(`[followup] ${m}`, { organization_id: organization, ...c }))) {
         logger.info("[followup] texto fixo não enviado — restrição comercial da organização", {
-          organization_id: organizacao,
+          organization_id: organization,
           enrollment_id: enrollmentId,
         });
-        await completeTurnForEnrollment(ponte, organizacao, enrollmentId, nodeId, { kind: "skipped", reason: "The sending was refused by the service rules." }, undefined, job.id, jobClaim);
-        await settle(organizacao, job.id, jobClaim.acquired_at, true, "commercial_requires_human");
+        await completeTurnForEnrollment(bridge, organization, enrollmentId, nodeId, { kind: "skipped", reason: "The sending was refused by the service rules." }, undefined, job.id, jobClaim);
+        await settle(organization, job.id, jobClaim.acquired_at, true, "commercial_requires_human");
         continue;
       }
 
-      // #2658 — AS DUAS RÉGUAS DE HORÁRIO, TAMBÉM AQUI.
-      const adiamento = await decidirAdiamentoPorJanela(admin, {
+
+      const deferralLocal1 = await decidirAdiamentoPorJanela(admin, {
         organizationId: job.organization_id as string,
         contactId,
         conversationId,
         enrollmentId,
       });
-      if (adiamento !== null) {
+      if (deferralLocal1 !== null) {
         logger.info("[followup] texto fixo adiado — fora da janela de disparo", {
           organization_id: job.organization_id,
           conversation_id: conversationId,
           enrollment_id: enrollmentId,
-          motivo: adiamento.reason,
-          next_run_at: adiamento.until.toISOString(),
+          motivo: deferralLocal1.reason,
+          next_run_at: deferralLocal1.until.toISOString(),
         });
-        // O adiamento VOLTA para o enrollment, como no caminho do worker
-        // (`followup-turn.ts`):
+
+
         await completeTurnForEnrollment(
-          ponte,
+          bridge,
           job.organization_id,
           enrollmentId,
           nodeId,
-          { kind: "deferred", until: adiamento.until, reason: adiamento.reason },
+          { kind: "deferred", until: deferralLocal1.until, reason: deferralLocal1.reason },
           undefined,
           job.id,
           jobClaim,
         );
         await settle(job.organization_id, job.id, jobClaim.acquired_at, false, undefined, {
-          retryAt: adiamento.until.toISOString(),
+          retryAt: deferralLocal1.until.toISOString(),
           hold: true,
         });
         continue;
       }
 
       // #2658-bis — O FREIO ANTI-BAN, TAMBÉM AQUI.
-      const sessaoDoRitmo = await canalDaConversa(
+      const sessionOfPacing = await canalDaConversa(
         admin,
         job.organization_id as string,
         conversationId,
         contactId,
       );
-      if (sessaoDoRitmo !== null) {
-        const ritmo = adiamentoPorRitmo(
-          await ritmoDoCanal.decide(
+      if (sessionOfPacing !== null) {
+        const pacing = adiamentoPorRitmo(
+          await pacingOfChannel.decide(
             job.organization_id as string,
-            sessaoDoRitmo,
+            sessionOfPacing,
             new Date(),
           ),
         );
-        if (ritmo !== null) {
+        if (pacing !== null) {
           logger.info("[followup] texto fixo adiado pelo ritmo do canal", {
             organization_id: job.organization_id,
             conversation_id: conversationId,
             enrollment_id: enrollmentId,
-            motivo: ritmo.reason,
-            next_run_at: ritmo.until.toISOString(),
+            motivo: pacing.reason,
+            next_run_at: pacing.until.toISOString(),
           });
           await completeTurnForEnrollment(
-            ponte,
+            bridge,
             job.organization_id,
             enrollmentId,
             nodeId,
-            { kind: "deferred", until: ritmo.until, reason: ritmo.reason },
+            { kind: "deferred", until: pacing.until, reason: pacing.reason },
             undefined,
             job.id,
             jobClaim,
           );
           await settle(job.organization_id, job.id, jobClaim.acquired_at, false, undefined, {
-            retryAt: ritmo.until.toISOString(),
+            retryAt: pacing.until.toISOString(),
             hold: true,
           });
           continue;
@@ -280,14 +274,14 @@ export async function enviarTextoFixoPendente(
       }
 
       const proactiveContext={organizationId:job.organization_id as string,contactId,enrollmentId,nodeId,jobId:job.id,jobClaim};
-      // #3813 — "Quando o contato tiver horário marcado" é escolha do FLUXO,
-      // lida da configuração publicada do follow-up (`ai_agent_versions.followup` …
-      const escolhaDaAgenda = await escolhaDoFluxo(admin, job.organization_id as string, enrollmentId);
+
+
+      const selectionFromCalendar = await escolhaDoFluxo(admin, job.organization_id as string, enrollmentId);
       try {
-        await assertAgendaEffectSupabase(admin, {...proactiveContext, escolhaNoEnvio: escolhaDaAgenda});
+        await assertAgendaEffectSupabase(admin, {...proactiveContext, escolhaNoEnvio: selectionFromCalendar});
       } catch (err) {
-        // Escolha `nao_enviar`: o pulo tem MOTIVO e volta para o enrollment como
-        // `skipped` — o mesmo canal dos outros pulos deste arquivo (mídia …
+
+
         if (!(err instanceof AgendaPuladoError)) throw err;
         logger.info("[followup] texto fixo pulado — contato com horário marcado", {
           organization_id: job.organization_id,
@@ -296,70 +290,70 @@ export async function enviarTextoFixoPendente(
           motivo: MOTIVO_DO_PULO,
           appointment_id: err.protection.appointment_id,
         });
-        await completeTurnForEnrollment(ponte, job.organization_id, enrollmentId, nodeId, { kind: "skipped", reason: MOTIVO_DO_PULO }, undefined, job.id, jobClaim);
+        await completeTurnForEnrollment(bridge, job.organization_id, enrollmentId, nodeId, { kind: "skipped", reason: MOTIVO_DO_PULO }, undefined, job.id, jobClaim);
         await settle(job.organization_id, job.id, jobClaim.acquired_at, true, MOTIVO_DO_PULO);
         continue;
       }
-      // #2734 — CANAL OFICIAL, JANELA FECHADA: a mídia não pode sair (mensagem
-      // livre fora da janela é o 131047), e o texto NÃO sai sozinho no lugar dela …
-      if (midia) {
-        const recusa = await recusaDeMidiaForaDaJanela(admin, {
+
+
+      if (media) {
+        const rejection = await recusaDeMidiaForaDaJanela(admin, {
           organizationId: job.organization_id as string,
           conversationId,
           agora: new Date(),
         });
-        if (recusa) {
+        if (rejection) {
           logger.warn("[followup] mídia do passo recusada fora da janela", {
             organization_id: job.organization_id,
             conversation_id: conversationId,
-            motivo: recusa,
+            motivo: rejection,
           });
-          // Volta para o enrollment como `skipped`, pelo mesmo motivo da recusa de tipo acima.
-          await completeTurnForEnrollment(ponte, job.organization_id, enrollmentId, nodeId, { kind: "skipped", reason: recusa }, undefined, job.id, jobClaim);
-          await settle(job.organization_id, job.id, jobClaim.acquired_at, true, recusa);
+
+          await completeTurnForEnrollment(bridge, job.organization_id, enrollmentId, nodeId, { kind: "skipped", reason: rejection }, undefined, job.id, jobClaim);
+          await settle(job.organization_id, job.id, jobClaim.acquired_at, true, rejection);
           continue;
         }
       }
-      const resultado=await sendWithLedger(supabaseSendLedger(admin),{tenantId:job.organization_id,leadId:contactId,jobId:job.id,seq:1,body},async(key,messageId)=>sendMessageHandler(
+      const result=await sendWithLedger(supabaseSendLedger(admin),{tenantId:job.organization_id,leadId:contactId,jobId:job.id,seq:1,body},async(key,messageId)=>sendMessageHandler(
         admin,
         {organization_id:job.organization_id,actor:{type:"webhook_source",id:enrollmentId},serviceBoundary:boundary,proactiveContext,internalMessageId:messageId,requestId:key},
-        // Com mídia: o `body` é a LEGENDA e o `type` diz ao canal o que é o arquivo
-        // (imagem × PDF). Sem mídia: `type: "text"`, como sempre saiu daqui.
-        (midia
-          ? {conversation_id:conversationId,type:midia.type,body,media_url:mediaUrl,media_mime:midia.mime,metadata:{idempotency_key:key}}
+
+
+        (media
+          ? {conversation_id:conversationId,type:media.type,body,media_url:mediaUrl,media_mime:media.mime,metadata:{idempotency_key:key}}
           : {conversation_id:conversationId,type:"text",body,metadata:{idempotency_key:key}}) as Parameters<typeof sendMessageHandler>[2],
       ));
-      if(resultado.kind!=="sent" && resultado.kind!=="already_sent") throw new Error(`message_${resultado.kind}`);
-      // CONTABILIZA. Sem esta linha o envio não entrava no `pacing_ledger` e o
-      // agente seguia achando o número folgado — o teto protegia metade dele. …
-      if (sessaoDoRitmo !== null) {
-        await ritmoDoCanal.registraEnvio(
+      if(result.kind!=="sent" && result.kind!=="already_sent") throw new Error(`message_${result.kind}`);
+
+
+      if (sessionOfPacing !== null) {
+        await pacingOfChannel.registraEnvio(
           job.organization_id as string,
-          sessaoDoRitmo,
+          sessionOfPacing,
           new Date(),
         );
       }
-      enviados++;
-      await completeTurnForEnrollment(ponte, job.organization_id, enrollmentId, nodeId, {
+      sent++;
+      await completeTurnForEnrollment(bridge, job.organization_id, enrollmentId, nodeId, {
         kind: "sent",
       },undefined,job.id,jobClaim);
       await settle(job.organization_id,job.id,jobClaim.acquired_at,true);
     } catch (err) {
       const message = err instanceof ApiError ? err.message : err instanceof Error ? err.message : String(err);
       logger.warn("[dev.pipeline] envio inline falhou", { error: message });
-      let revogado = false;
+      let revoked = false;
       if (err instanceof StaleServiceBoundaryError) {
-        const {data: fato,error: falhaDeLeitura} = await admin.rpc("fn_autonomous_turn_revoked", {
+        const {data: fact,error: failureOfRead} = await admin.rpc("fn_autonomous_turn_revoked", {
           p_org: job.organization_id, p_job: job.id,
         });
-        if (falhaDeLeitura) throw falhaDeLeitura;
-        revogado = fato === true;
+        if (failureOfRead) throw failureOfRead;
+        revoked = fact === true;
       }
-      if (err instanceof OrgNaoOperanteError || revogado) {
-        // Turno revogado durante pausa/tomada ou suspensão: a inscrição precisa
-        // do rastro de descarte para retomar sem falso worker morto.
-        const { error: falhaDoDescarte } = await admin.rpc("fn_followup_turno_descartado", { p_org: job.organization_id, p_job: job.id });
-        if (falhaDoDescarte) throw falhaDoDescarte;
+      if (err instanceof OrgNaoOperanteError || revoked) {
+
+
+        const { error: failureOfDiscard } = await admin.rpc("fn_followup_turno_descartado", { p_org: job.organization_id, p_job: job.id });
+        if (failureOfDiscard) throw failureOfDiscard;
       }
       await settle(job.organization_id,job.id,jobClaim.acquired_at,err instanceof StaleServiceBoundaryError||err instanceof OrgNaoOperanteError,message,
         err instanceof AgendaDeferredError
@@ -367,5 +361,5 @@ export async function enviarTextoFixoPendente(
           : undefined);
     }
   }
-  return enviados;
+  return sent;
 }

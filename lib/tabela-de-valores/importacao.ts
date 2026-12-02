@@ -7,50 +7,44 @@ import type {
 } from "@/lib/tabela-de-valores/tipos";
 import { TEXTO_DO_MOTIVO, motivosDe } from "@/lib/tabela-de-valores/tipos";
 
-/** A PRÉVIA DA IMPORTAÇÃO — o que entra, o que não entra e por quê. */
 
-/** SHA-256 em hexadecimal, a chave estável do arquivo. */
 export function chaveDoArquivo(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
 export interface OpcoesDaPrevia {
   chave_do_arquivo: string;
-  /** Códigos que já existem na tabela. Vazio quando a tabela ainda vai nascer. */
   codigos_na_tabela?: ReadonlySet<string>;
 }
 
-/** Classifica o que a planilha leu contra o que a tabela já tem. */
 export function montarPrevia(
-  leitura: LeituraDaTabelaDeValores,
-  opcoes: OpcoesDaPrevia,
+  read: LeituraDaTabelaDeValores,
+  options: OpcoesDaPrevia,
 ): PreviaDaTabela {
-  const existentes = opcoes.codigos_na_tabela ?? new Set<string>();
-  const entram: PreviaDaTabela["entram"] = [];
-  const fora: LinhaRecusada[] = [...leitura.fora];
+  const existing = options.codigos_na_tabela ?? new Set<string>();
+  const enter: PreviaDaTabela["entram"] = [];
+  const outside: LinhaRecusada[] = [...read.fora];
 
-  for (const linha of leitura.itens) {
-    if (existentes.has(linha.item.codigo)) {
-      fora.push({
-        linha: linha.linha,
+  for (const row of read.itens) {
+    if (existing.has(row.item.codigo)) {
+      outside.push({
+        linha: row.linha,
         codigo: "ja_existe_na_tabela",
         motivo: TEXTO_DO_MOTIVO.ja_existe_na_tabela,
-        codigo_do_procedimento: linha.item.codigo,
+        codigo_do_procedimento: row.item.codigo,
       });
       continue;
     }
-    entram.push(linha);
+    enter.push(row);
   }
 
-  // A prévia é lida de cima para baixo, na ordem do arquivo: as duas listas se
-  // intercalam, e a tela mostra a linha 2 antes da 7.
-  fora.sort((a, b) => a.linha - b.linha);
+  outside.sort((a, b) => a.linha - b.linha);
 
   return {
-    entram,
-    fora,
-    resumo: motivosDe(fora),
-    total_linhas: entram.length + fora.length,
-    chave_do_arquivo: opcoes.chave_do_arquivo,
+    entram: enter,
+    fora: outside,
+    resumo: motivosDe(outside),
+    total_linhas: enter.length + outside.length,
+    chave_do_arquivo: options.chave_do_arquivo,
   };
 }

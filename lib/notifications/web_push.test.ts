@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { sendNotification, deletados } = vi.hoisted(() => ({
+const { sendNotification, deletados: deleted } = vi.hoisted(() => ({
   sendNotification: vi.fn(),
   deletados: [] as Array<Array<[string, unknown]>>,
 }));
@@ -23,30 +23,30 @@ import {
   enviarPushDaOrg,
 } from "./web_push";
 
-type Inscricao = { id: string; user_id: string; endpoint: string; organization_id?: string; tipos_calados?: string[] };
-type Membro = { user_id: string; role: string; revoked_at: string | null; organization_id?: string };
+type Enrollment = { id: string; user_id: string; endpoint: string; organization_id?: string; tipos_calados?: string[] };
+type Member = { user_id: string; role: string; revoked_at: string | null; organization_id?: string };
 
-const TODOS_ATIVOS: Membro[] = ["u-ana", "u-admin", "u-bruno", "u-carla"].map((user_id) => ({
+const ALL_ACTIVE: Member[] = ["u-ana", "u-admin", "u-bruno", "u-carla"].map((user_id) => ({
   user_id,
   role: "agent",
   revoked_at: null,
 }));
 
-const ORG_PADRAO = { data: { settings: {}, locale: "pt-BR" }, error: null };
+const ORG_DEFAULT = { data: { settings: {}, locale: "pt-BR" }, error: null };
 
-function adminFalso(opts: {
-  /** As inscrições que o banco devolve como capazes de ver; `ampla` só vem do RPC de negócio. */
-  visiveis?: Array<Inscricao & { ampla?: boolean }>;
-  inscricoes?: Inscricao[];
-  membros?: Membro[];
+function adminFake(opts: {
+
+  visiveis?: Array<Enrollment & { ampla?: boolean }>;
+  inscricoes?: Enrollment[];
+  membros?: Member[];
   erroRpc?: { message: string } | null;
   erroMembros?: { message: string } | null;
   org?: { data: unknown; error: { message: string } | null };
 }) {
-  const chamadas: Array<[string, unknown]> = [];
-  const tabelasLidas: string[] = [];
-  const filtrosDaLista: Array<[string, unknown]> = [];
-  const tabelas: Record<string, Array<Record<string, unknown>>> = {
+  const calls: Array<[string, unknown]> = [];
+  const tablesRead: string[] = [];
+  const filtersOfList: Array<[string, unknown]> = [];
+  const tables: Record<string, Array<Record<string, unknown>>> = {
     push_subscriptions: (opts.inscricoes ?? opts.visiveis ?? []).map((l) => ({
       organization_id: "org-1",
       p256dh: "k",
@@ -54,91 +54,91 @@ function adminFalso(opts: {
       tipos_calados: [],
       ...l,
     })),
-    user_organizations: (opts.membros ?? TODOS_ATIVOS).map((m) => ({ organization_id: "org-1", ...m })),
+    user_organizations: (opts.membros ?? ALL_ACTIVE).map((m) => ({ organization_id: "org-1", ...m })),
   };
   const admin = {
     rpc: async (fn: string, args: unknown) => {
-      chamadas.push([fn, args]);
+      calls.push([fn, args]);
       return opts.erroRpc
         ? { data: null, error: opts.erroRpc }
         : { data: (opts.visiveis ?? []).map((l) => ({ ...l, p256dh: "k", auth: "a" })), error: null };
     },
-    from: (tabela: string) => {
-      tabelasLidas.push(tabela);
-      if (tabela === "organizations") {
-        const o = { select: () => o, eq: () => o, maybeSingle: async () => opts.org ?? ORG_PADRAO };
+    from: (table: string) => {
+      tablesRead.push(table);
+      if (table === "organizations") {
+        const o = { select: () => o, eq: () => o, maybeSingle: async () => opts.org ?? ORG_DEFAULT };
         return o;
       }
-      const filtros: Array<[string, unknown]> = [];
-      let dentroDe: [string, readonly unknown[]] | null = null;
-      let apagando = false;
+      const filters: Array<[string, unknown]> = [];
+      let insideOf: [string, readonly unknown[]] | null = null;
+      let deleting = false;
       const q = {
         select: () => q,
         delete: () => {
-          apagando = true;
+          deleting = true;
           return q;
         },
         eq: (c: string, v: unknown) => {
-          filtros.push([c, v]);
+          filters.push([c, v]);
           return q;
         },
         is: (c: string, v: unknown) => {
-          filtros.push([c, v]);
+          filters.push([c, v]);
           return q;
         },
         in: (c: string, v: readonly unknown[]) => {
-          dentroDe = [c, v];
+          insideOf = [c, v];
           return q;
         },
         contains: (c: string, v: unknown) => {
-          filtros.push([`contains:${c}`, v]);
+          filters.push([`contains:${c}`, v]);
           return q;
         },
         then: (resolve: (r: unknown) => void) => {
-          if (apagando) {
-            deletados.push(filtros);
+          if (deleting) {
+            deleted.push(filters);
             return resolve({ error: null });
           }
-          if (tabela === "push_subscriptions") filtrosDaLista.push(...filtros);
-          if (tabela === "user_organizations" && opts.erroMembros) {
+          if (table === "push_subscriptions") filtersOfList.push(...filters);
+          if (table === "user_organizations" && opts.erroMembros) {
             return resolve({ data: null, error: opts.erroMembros });
           }
-          const linhas = (tabelas[tabela] ?? [])
+          const rows = (tables[table] ?? [])
             .filter((l) =>
-              filtros.every(([c, v]) =>
+              filters.every(([c, v]) =>
                 c.startsWith("contains:")
                   ? (v as unknown[]).every((x) => (l[c.slice("contains:".length)] as unknown[] | undefined)?.includes(x))
                   : l[c] === v,
               ),
             )
-            .filter((l) => !dentroDe || dentroDe[1].includes(l[dentroDe[0]]));
-          return resolve({ data: linhas, error: null });
+            .filter((l) => !insideOf || insideOf[1].includes(l[insideOf[0]]));
+          return resolve({ data: rows, error: null });
         },
       };
       return q;
     },
   };
-  return { admin, chamadas, tabelasLidas, filtrosDaLista };
+  return { admin, chamadas: calls, tabelasLidas: tablesRead, filtrosDaLista: filtersOfList };
 }
 
 const payload = { title: "t", body: "b" } as never;
-const enviados = () => sendNotification.mock.calls.map((c) => (c[0] as { endpoint: string }).endpoint);
+const sent = () => sendNotification.mock.calls.map((c) => (c[0] as { endpoint: string }).endpoint);
 
 beforeEach(() => {
   sendNotification.mockReset();
   sendNotification.mockResolvedValue(undefined);
-  deletados.length = 0;
+  deleted.length = 0;
 });
 
-describe("o push segue o vínculo de quem recebe", () => {
-  const inscricoes: Inscricao[] = [
+describe("the push continues the vínculo of quem recebe", () => {
+  const enrollments: Enrollment[] = [
     { id: "s1", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/ana" },
     { id: "s2", user_id: "u-bruno", endpoint: "https://fcm.googleapis.com/fcm/send/bruno" },
   ];
 
-  it("envio da organização: só às inscrições de quem tem vínculo ativo nela", async () => {
-    const { admin } = adminFalso({
-      inscricoes,
+  it("envio of the organizaçãthe: só às inscrições of quem tem vínculo ativo nela", async () => {
+    const { admin } = adminFake({
+      inscricoes: enrollments,
       membros: [
         { user_id: "u-ana", role: "agent", revoked_at: null },
         { user_id: "u-bruno", role: "agent", revoked_at: "2026-10-01T00:00:00Z" },
@@ -146,12 +146,12 @@ describe("o push segue o vínculo de quem recebe", () => {
     });
     const r = await enviarPushDaOrg("org-1", payload, {}, admin as never);
     expect(r).toEqual({ sent: 1, gone: 0 });
-    expect(enviados()).toEqual(["https://fcm.googleapis.com/fcm/send/ana"]);
+    expect(sent()).toEqual(["https://fcm.googleapis.com/fcm/send/ana"]);
   });
 
-  it("vínculo em OUTRA organização não conta", async () => {
-    const { admin } = adminFalso({
-      inscricoes,
+  it("vínculo in OUTRA organizaçãthe nãthe conta", async () => {
+    const { admin } = adminFake({
+      inscricoes: enrollments,
       membros: [{ user_id: "u-bruno", role: "admin", revoked_at: null, organization_id: "org-2" }],
     });
     const r = await enviarPushDaOrg("org-1", payload, {}, admin as never);
@@ -159,9 +159,9 @@ describe("o push segue o vínculo de quem recebe", () => {
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
-  it("envio a uma pessoa: sem vínculo ativo, nada sai", async () => {
-    const { admin } = adminFalso({
-      inscricoes,
+  it("envio the the pessoa: without vínculo ativo, nada leaves", async () => {
+    const { admin } = adminFake({
+      inscricoes: enrollments,
       membros: [{ user_id: "u-bruno", role: "agent", revoked_at: "2026-10-01T00:00:00Z" }],
     });
     vi.mocked(createAdminClient).mockReturnValue(admin as never);
@@ -170,36 +170,36 @@ describe("o push segue o vínculo de quem recebe", () => {
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
-  it("envio a uma pessoa: com vínculo ativo, só as inscrições dela", async () => {
-    const { admin } = adminFalso({ inscricoes });
+  it("envio the the pessoa: with vínculo ativo, só the inscrições dela", async () => {
+    const { admin } = adminFake({ inscricoes: enrollments });
     vi.mocked(createAdminClient).mockReturnValue(admin as never);
     const r = await enviarPushAoUsuario("org-1", "u-bruno", payload);
     expect(r).toEqual({ sent: 1, gone: 0 });
-    expect(enviados()).toEqual(["https://fcm.googleapis.com/fcm/send/bruno"]);
+    expect(sent()).toEqual(["https://fcm.googleapis.com/fcm/send/bruno"]);
   });
 
-  it("envio a uma lista de pessoas: só as inscrições delas", async () => {
-    const { admin } = adminFalso({ inscricoes });
+  it("envio the the lista of pessoas: só the inscrições delas", async () => {
+    const { admin } = adminFake({ inscricoes: enrollments });
     vi.mocked(createAdminClient).mockReturnValue(admin as never);
     const r = await enviarPushDaOrg("org-1", payload, { soUsuarios: ["u-bruno", "u-ana"] });
     expect(r).toEqual({ sent: 2, gone: 0 });
-    expect(enviados().sort()).toEqual(
-      inscricoes.filter((i) => ["u-bruno", "u-ana"].includes(i.user_id)).map((i) => i.endpoint).sort(),
+    expect(sent().sort()).toEqual(
+      enrollments.filter((i) => ["u-bruno", "u-ana"].includes(i.user_id)).map((i) => i.endpoint).sort(),
     );
   });
 
-  it("conversa: quem o banco devolve como capaz de ver, mas sem vínculo ativo, não recebe", async () => {
-    const { admin } = adminFalso({
-      visiveis: inscricoes,
+  it("conversation: quem the database returns how capaz of ver, mas without vínculo ativo, nãthe recebe", async () => {
+    const { admin } = adminFake({
+      visiveis: enrollments,
       membros: [{ user_id: "u-ana", role: "agent", revoked_at: null }],
     });
     const r = await enviarPushAQuemVeAConversa("org-1", "conv-1", payload, undefined, admin as never);
     expect(r).toEqual({ sent: 1, gone: 0 });
-    expect(enviados()).toEqual(["https://fcm.googleapis.com/fcm/send/ana"]);
+    expect(sent()).toEqual(["https://fcm.googleapis.com/fcm/send/ana"]);
   });
 
-  it("com papel mínimo, só quem o alcança recebe (papel desconhecido não alcança)", async () => {
-    const { admin } = adminFalso({
+  it("with role mínimo, só quem the alcançthe recebe (role unknown nãthe alcançthe)", async () => {
+    const { admin } = adminFake({
       inscricoes: [
         { id: "s1", user_id: "u-viewer", endpoint: "https://fcm.googleapis.com/fcm/send/viewer" },
         { id: "s2", user_id: "u-agent", endpoint: "https://fcm.googleapis.com/fcm/send/agent" },
@@ -215,11 +215,11 @@ describe("o push segue o vínculo de quem recebe", () => {
     });
     const r = await enviarPushDaOrg("org-1", payload, { papelMinimo: "agent" }, admin as never);
     expect(r).toEqual({ sent: 2, gone: 0 });
-    expect(enviados().sort()).toEqual(["https://fcm.googleapis.com/fcm/send/admin", "https://fcm.googleapis.com/fcm/send/agent"]);
+    expect(sent().sort()).toEqual(["https://fcm.googleapis.com/fcm/send/admin", "https://fcm.googleapis.com/fcm/send/agent"]);
   });
 
-  it("só sai para serviço de push conhecido, mesmo com a inscrição já gravada", async () => {
-    const { admin } = adminFalso({
+  it("só leaves for serviçthe of push conhecido, same with the inscriçãthe já gravada", async () => {
+    const { admin } = adminFake({
       inscricoes: [
         { id: "s1", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/ana" },
         { id: "s2", user_id: "u-ana", endpoint: "https://exemplo.invalid/ana" },
@@ -228,11 +228,11 @@ describe("o push segue o vínculo de quem recebe", () => {
     });
     const r = await enviarPushDaOrg("org-1", payload, {}, admin as never);
     expect(r).toEqual({ sent: 1, gone: 0 });
-    expect(enviados()).toEqual(["https://fcm.googleapis.com/fcm/send/ana"]);
+    expect(sent()).toEqual(["https://fcm.googleapis.com/fcm/send/ana"]);
   });
 
-  it("falha ao ler os vínculos → ninguém recebe", async () => {
-    const { admin } = adminFalso({ inscricoes, erroMembros: { message: "banco fora" } });
+  it("failure to the read the vínculos → ninguém recebe", async () => {
+    const { admin } = adminFake({ inscricoes: enrollments, erroMembros: { message: "banco fora" } });
     const r = await enviarPushDaOrg("org-1", payload, {}, admin as never);
     expect(r).toEqual({ sent: 0, gone: 0 });
     expect(sendNotification).not.toHaveBeenCalled();
@@ -240,8 +240,8 @@ describe("o push segue o vínculo de quem recebe", () => {
 });
 
 describe("enviarPushAQuemVeAConversa", () => {
-  it("pergunta ao banco quem vê a conversa DO EVENTO e envia só a essas inscrições", async () => {
-    const { admin, chamadas } = adminFalso({
+  it("pergunta to the database quem vê the conversation of the EVENTO and envia só the essas inscrições", async () => {
+    const { admin, chamadas: calls } = adminFake({
       visiveis: [
         { id: "s1", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/1" },
         { id: "s2", user_id: "u-admin", endpoint: "https://fcm.googleapis.com/fcm/send/2" },
@@ -249,20 +249,20 @@ describe("enviarPushAQuemVeAConversa", () => {
     });
     const r = await enviarPushAQuemVeAConversa("org-1", "conv-1", payload, undefined, admin as never);
     expect(r).toEqual({ sent: 2, gone: 0 });
-    expect(chamadas).toEqual([
+    expect(calls).toEqual([
       ["fn_push_inscricoes_que_veem_a_conversa", { p_org: "org-1", p_conversation: "conv-1" }],
     ]);
   });
 
-  it("a lista de quem deve ser avisado só estreita: quem não pode ver não entra por ela", async () => {
-    const { admin } = adminFalso({ visiveis: [{ id: "s1", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/ana" }] });
+  it("the lista of quem deve ser avisado só estreita: quem nãthe pode ver nãthe enters by ela", async () => {
+    const { admin } = adminFake({ visiveis: [{ id: "s1", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/ana" }] });
     const r = await enviarPushAQuemVeAConversa("org-1", "conv-1", payload, ["u-ana", "u-bruno"], admin as never);
     expect(r).toEqual({ sent: 1, gone: 0 });
-    expect(enviados()).toEqual(["https://fcm.googleapis.com/fcm/send/ana"]);
+    expect(sent()).toEqual(["https://fcm.googleapis.com/fcm/send/ana"]);
   });
 
-  it("quem pode ver mas não está na lista decidida não recebe", async () => {
-    const { admin } = adminFalso({
+  it("quem pode ver mas nãthe está in the lista decidida nãthe recebe", async () => {
+    const { admin } = adminFake({
       visiveis: [
         { id: "s1", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/ana" },
         { id: "s2", user_id: "u-carla", endpoint: "https://fcm.googleapis.com/fcm/send/carla" },
@@ -272,10 +272,10 @@ describe("enviarPushAQuemVeAConversa", () => {
     expect(sendNotification).toHaveBeenCalledTimes(1);
   });
 
-  it("inscrição morta (410) é apagada, com a organização no filtro", async () => {
+  it("inscriçãthe morta (410) é apagada, with the organizaçãthe in the filtro", async () => {
     sendNotification.mockReset();
     sendNotification.mockRejectedValueOnce({ statusCode: 410 }).mockResolvedValueOnce(undefined);
-    const { admin } = adminFalso({
+    const { admin } = adminFake({
       visiveis: [
         { id: "morta", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/1" },
         { id: "viva", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/2" },
@@ -283,19 +283,19 @@ describe("enviarPushAQuemVeAConversa", () => {
     });
     const r = await enviarPushAQuemVeAConversa("org-1", "conv-1", payload, undefined, admin as never);
     expect(r).toEqual({ sent: 1, gone: 1 });
-    expect(deletados).toEqual([[["id", "morta"], ["organization_id", "org-1"]]]);
+    expect(deleted).toEqual([[["id", "morta"], ["organization_id", "org-1"]]]);
   });
 
-  it("lista decidida vazia não consulta nem envia nada", async () => {
-    const { admin, chamadas } = adminFalso({ visiveis: [{ id: "s1", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/1" }] });
+  it("lista decidida vazia nãthe consulta nem envia nada", async () => {
+    const { admin, chamadas: calls } = adminFake({ visiveis: [{ id: "s1", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/1" }] });
     const r = await enviarPushAQuemVeAConversa("org-1", "conv-1", payload, [], admin as never);
     expect(r).toEqual({ sent: 0, gone: 0 });
-    expect(chamadas).toEqual([]);
+    expect(calls).toEqual([]);
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
-  it("falha ao perguntar quem vê → ninguém recebe", async () => {
-    const { admin } = adminFalso({ erroRpc: { message: "banco fora" } });
+  it("failure to the perguntar quem vê → ninguém recebe", async () => {
+    const { admin } = adminFake({ erroRpc: { message: "banco fora" } });
     const r = await enviarPushAQuemVeAConversa("org-1", "conv-1", payload, undefined, admin as never);
     expect(r).toEqual({ sent: 0, gone: 0 });
     expect(sendNotification).not.toHaveBeenCalled();
@@ -304,26 +304,26 @@ describe("enviarPushAQuemVeAConversa", () => {
 
 
 describe("enviarPushDaEtapaAQuemVeONegocio", () => {
-  const FIXO = "Negócio entrou em «Pago»";
-  const COM_VALOR = `${FIXO} · R$ 1.250,00`;
-  const textos = {
-    ampla: { title: COM_VALOR, body: "Hoje nesta etapa: 2 (R$ 1.500,00)", corpoSemPrevia: FIXO, tag: "aviso:i1", href: "/app/pipelines/p1?lead=l1" },
-    daCarteira: { title: COM_VALOR, body: FIXO, corpoSemPrevia: FIXO, tag: "aviso:i1", href: "/app/pipelines/p1?lead=l1" },
-    semValor: { title: FIXO, body: FIXO, corpoSemPrevia: FIXO, tag: "aviso:i1", href: "/app/pipelines/p1?lead=l1" },
+  const FIXED = "Negócio entrou em «Pago»";
+  const WITH_VALUE = `${FIXED} · R$ 1.250,00`;
+  const texts = {
+    ampla: { title: WITH_VALUE, body: "Hoje nesta etapa: 2 (R$ 1.500,00)", corpoSemPrevia: FIXED, tag: "aviso:i1", href: "/app/pipelines/p1?lead=l1" },
+    daCarteira: { title: WITH_VALUE, body: FIXED, corpoSemPrevia: FIXED, tag: "aviso:i1", href: "/app/pipelines/p1?lead=l1" },
+    semValor: { title: FIXED, body: FIXED, corpoSemPrevia: FIXED, tag: "aviso:i1", href: "/app/pipelines/p1?lead=l1" },
   };
   const MED = "https://fcm.googleapis.com/fcm/send/med";
-  const DONO = "https://fcm.googleapis.com/fcm/send/dono";
-  const ALHEIO = "https://fcm.googleapis.com/fcm/send/alheio";
+  const OWNER = "https://fcm.googleapis.com/fcm/send/dono";
+  const OTHER = "https://fcm.googleapis.com/fcm/send/alheio";
   // Os três têm vínculo ativo na organização (TODOS_ATIVOS, papel `agent`): o
-  // que separa o que cada um recebe é só `fn_can_view_lead`, não o papel.
-  const INSCRICOES: Inscricao[] = [
+
+  const ENROLLMENTS: Enrollment[] = [
     { id: "s-med", user_id: "u-admin", endpoint: MED },
-    { id: "s-dono", user_id: "u-bruno", endpoint: DONO },
-    { id: "s-alheio", user_id: "u-ana", endpoint: ALHEIO },
+    { id: "s-dono", user_id: "u-bruno", endpoint: OWNER },
+    { id: "s-alheio", user_id: "u-ana", endpoint: OTHER },
   ];
 
-  /** O que chegou a cada inscrição, por endpoint (as chamadas são concorrentes). */
-  function porEndpoint(): Record<string, Record<string, unknown>> {
+
+  function byEndpoint(): Record<string, Record<string, unknown>> {
     return Object.fromEntries(
       sendNotification.mock.calls.map((c) => [
         (c[0] as { endpoint: string }).endpoint,
@@ -332,63 +332,63 @@ describe("enviarPushDaEtapaAQuemVeONegocio", () => {
     );
   }
 
-  it("o valor vai a quem VÊ o negócio; quem não vê recebe a mesma frase de antes", async () => {
+  it("the valor vai the quem VÊ the negócio; quem nãthe vê recebe the mesma frase of before", async () => {
     sendNotification.mockResolvedValue(undefined);
-    const { admin, chamadas, filtrosDaLista } = adminFalso({
-      inscricoes: INSCRICOES,
+    const { admin, chamadas: calls, filtrosDaLista: filtersOfList } = adminFake({
+      inscricoes: ENROLLMENTS,
       visiveis: [
         { id: "s-med", user_id: "u-admin", endpoint: MED, ampla: true },
-        { id: "s-dono", user_id: "u-bruno", endpoint: DONO, ampla: false },
+        { id: "s-dono", user_id: "u-bruno", endpoint: OWNER, ampla: false },
       ],
-      org: comOpcao("nome_e_previa"),
+      org: withOption("nome_e_previa"),
     });
-    const r = await enviarPushDaEtapaAQuemVeONegocio("org-1", "l1", textos, "agent", admin as never);
+    const r = await enviarPushDaEtapaAQuemVeONegocio("org-1", "l1", texts, "agent", admin as never);
     expect(r).toEqual({ sent: 3, gone: 0 });
-    expect(chamadas).toEqual([["fn_push_inscricoes_que_veem_o_negocio", { p_org: "org-1", p_lead: "l1" }]]);
+    expect(calls).toEqual([["fn_push_inscricoes_que_veem_o_negocio", { p_org: "org-1", p_lead: "l1" }]]);
     // Service role: a organização vai junto na leitura das inscrições.
-    expect(filtrosDaLista).toContainEqual(["organization_id", "org-1"]);
+    expect(filtersOfList).toContainEqual(["organization_id", "org-1"]);
 
-    const chegou = porEndpoint();
-    expect(chegou[MED]).toMatchObject({ title: COM_VALOR, body: "Hoje nesta etapa: 2 (R$ 1.500,00)" });
-    expect(chegou[DONO]).toMatchObject({ title: COM_VALOR, body: FIXO });
-    expect(chegou[ALHEIO]).toMatchObject({ title: FIXO, body: FIXO });
+    const arrived = byEndpoint();
+    expect(arrived[MED]).toMatchObject({ title: WITH_VALUE, body: "Hoje nesta etapa: 2 (R$ 1.500,00)" });
+    expect(arrived[OWNER]).toMatchObject({ title: WITH_VALUE, body: FIXED });
+    expect(arrived[OTHER]).toMatchObject({ title: FIXED, body: FIXED });
     // A carteira alheia não vaza para quem não vê o negócio.
-    expect(JSON.stringify(chegou[ALHEIO])).not.toContain("R$");
+    expect(JSON.stringify(arrived[OTHER])).not.toContain("R$");
   });
 
-  it("quem vê, mas não alcança o papel mínimo, continua fora (a régua não alarga a audiência)", async () => {
+  it("quem vê, mas nãthe alcançthe the role mínimo, continues fora (the régua nãthe alarga the audiência)", async () => {
     sendNotification.mockResolvedValue(undefined);
-    const { admin } = adminFalso({
-      inscricoes: INSCRICOES,
-      membros: INSCRICOES.map((i) => ({ user_id: i.user_id, role: "agent", revoked_at: null })),
+    const { admin } = adminFake({
+      inscricoes: ENROLLMENTS,
+      membros: ENROLLMENTS.map((i) => ({ user_id: i.user_id, role: "agent", revoked_at: null })),
       visiveis: [
         { id: "s-med", user_id: "u-admin", endpoint: MED, ampla: true },
-        { id: "s-dono", user_id: "u-bruno", endpoint: DONO, ampla: false },
+        { id: "s-dono", user_id: "u-bruno", endpoint: OWNER, ampla: false },
       ],
-      org: comOpcao("nome_e_previa"),
+      org: withOption("nome_e_previa"),
     });
-    const r = await enviarPushDaEtapaAQuemVeONegocio("org-1", "l1", textos, "manager", admin as never);
+    const r = await enviarPushDaEtapaAQuemVeONegocio("org-1", "l1", texts, "manager", admin as never);
     expect(r).toEqual({ sent: 0, gone: 0 });
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
-  it("falha ao perguntar quem vê: a frase fixa para todos, valor para ninguém", async () => {
+  it("failure to the perguntar quem vê: the frase fixa for all, valor for ninguém", async () => {
     sendNotification.mockResolvedValue(undefined);
-    const { admin } = adminFalso({ inscricoes: INSCRICOES, erroRpc: { message: "banco fora" }, org: comOpcao("nome_e_previa") });
-    const r = await enviarPushDaEtapaAQuemVeONegocio("org-1", "l1", textos, "agent", admin as never);
+    const { admin } = adminFake({ inscricoes: ENROLLMENTS, erroRpc: { message: "banco fora" }, org: withOption("nome_e_previa") });
+    const r = await enviarPushDaEtapaAQuemVeONegocio("org-1", "l1", texts, "agent", admin as never);
     expect(r).toEqual({ sent: 3, gone: 0 });
-    const chegou = porEndpoint();
-    for (const endpoint of [MED, DONO, ALHEIO]) expect(chegou[endpoint]).toMatchObject({ title: FIXO, body: FIXO });
-    expect(JSON.stringify(chegou)).not.toContain("R$");
+    const arrived = byEndpoint();
+    for (const endpoint of [MED, OWNER, OTHER]) expect(arrived[endpoint]).toMatchObject({ title: FIXED, body: FIXED });
+    expect(JSON.stringify(arrived)).not.toContain("R$");
   });
 });
 
-/** O que de fato chegou ao serviço de push (o 2º argumento de `sendNotification`). */
-function enviado(i = 0): Record<string, unknown> {
+
+function sentLocal(i = 0): Record<string, unknown> {
   return JSON.parse(sendNotification.mock.calls[i]![1] as string) as Record<string, unknown>;
 }
 
-const doCliente = {
+const ofCustomer = {
   title: "Ana",
   body: "texto do cliente",
   icon: "https://avatar",
@@ -397,49 +397,49 @@ const doCliente = {
   href: "/app/inbox?id=c1",
 };
 
-const UMA: Inscricao[] = [{ id: "s1", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/1" }];
+const ONE: Enrollment[] = [{ id: "s1", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/1" }];
 
-const comOpcao = (valor: string) => ({
-  data: { settings: { notificacoes: { conteudo_na_tela_bloqueada: valor } }, locale: "pt-BR" },
+const withOption = (value: string) => ({
+  data: { settings: { notificacoes: { conteudo_na_tela_bloqueada: value } }, locale: "pt-BR" },
   error: null,
 });
 
-const entradas = [
+const entries = [
   [
     "enviarPushDaOrg",
-    (admin: unknown) => enviarPushDaOrg("org-1", doCliente, {}, admin as never),
+    (admin: unknown) => enviarPushDaOrg("org-1", ofCustomer, {}, admin as never),
   ],
   [
     "enviarPushAoUsuario",
     (admin: unknown) => {
       vi.mocked(createAdminClient).mockReturnValue(admin as never);
-      return enviarPushAoUsuario("org-1", "u-ana", doCliente);
+      return enviarPushAoUsuario("org-1", "u-ana", ofCustomer);
     },
   ],
   [
     "enviarPushAQuemVeAConversa",
-    (admin: unknown) => enviarPushAQuemVeAConversa("org-1", "conv-1", doCliente, undefined, admin as never),
+    (admin: unknown) => enviarPushAQuemVeAConversa("org-1", "conv-1", ofCustomer, undefined, admin as never),
   ],
 ] as const;
 
-describe.each(entradas)("o funil da tela bloqueada — %s", (_nome, enviar) => {
-  it("modo oculto: sem corpo, sem ícone, título neutro, e o corpo sem prévia nunca sai", async () => {
+describe.each(entries)("o funil da tela bloqueada — %s", (_name, send) => {
+  it("modo oculto: without corpo, without ícone, título neutro, and the corpo without prévia NEVER leaves", async () => {
     sendNotification.mockResolvedValue(undefined);
-    const { admin } = adminFalso({ inscricoes: UMA, visiveis: UMA, org: comOpcao("oculto") });
-    await enviar(admin);
-    const saida = enviado();
-    expect(saida.body).toBe("");
-    expect(saida.title).toBe("New alert");
-    expect(saida).not.toHaveProperty("icon");
-    expect(saida).not.toHaveProperty("corpoSemPrevia");
-    expect(saida).toMatchObject({ tag: "msg:c1", href: "/app/inbox?id=c1" });
+    const { admin } = adminFake({ inscricoes: ONE, visiveis: ONE, org: withOption("oculto") });
+    await send(admin);
+    const output = sentLocal();
+    expect(output.body).toBe("");
+    expect(output.title).toBe("New alert");
+    expect(output).not.toHaveProperty("icon");
+    expect(output).not.toHaveProperty("corpoSemPrevia");
+    expect(output).toMatchObject({ tag: "msg:c1", href: "/app/inbox?id=c1" });
   });
 
-  it("modo nome: o corpo é o declarado sem prévia e o ícone fica", async () => {
+  it("modo name: the corpo é the declarado without prévia and the ícone stays", async () => {
     sendNotification.mockResolvedValue(undefined);
-    const { admin } = adminFalso({ inscricoes: UMA, visiveis: UMA, org: comOpcao("nome") });
-    await enviar(admin);
-    expect(enviado()).toStrictEqual({
+    const { admin } = adminFake({ inscricoes: ONE, visiveis: ONE, org: withOption("nome") });
+    await send(admin);
+    expect(sentLocal()).toStrictEqual({
       title: "Ana",
       body: "New message",
       icon: "https://avatar",
@@ -448,71 +448,71 @@ describe.each(entradas)("o funil da tela bloqueada — %s", (_nome, enviar) => {
     });
   });
 
-  it("leitura da opção falha → sai no modo oculto", async () => {
+  it("reading of the opçãthe failure → leaves in the modo oculto", async () => {
     sendNotification.mockResolvedValue(undefined);
-    const { admin } = adminFalso({ inscricoes: UMA, visiveis: UMA, org: { data: null, error: { message: "fora" } } });
-    await enviar(admin);
-    expect(enviado()).toMatchObject({ title: "New alert", body: "" });
+    const { admin } = adminFake({ inscricoes: ONE, visiveis: ONE, org: { data: null, error: { message: "fora" } } });
+    await send(admin);
+    expect(sentLocal()).toMatchObject({ title: "New alert", body: "" });
   });
 
-  it("sem inscrição nenhuma não lê a opção da empresa", async () => {
-    const { admin, tabelasLidas } = adminFalso({});
-    expect(await enviar(admin)).toEqual({ sent: 0, gone: 0 });
-    expect(tabelasLidas).not.toContain("organizations");
+  it("without inscriçãthe none nãthe lê the opçãthe of the company", async () => {
+    const { admin, tabelasLidas: tablesRead } = adminFake({});
+    expect(await send(admin)).toEqual({ sent: 0, gone: 0 });
+    expect(tablesRead).not.toContain("organizations");
     expect(sendNotification).not.toHaveBeenCalled();
   });
 });
 
-describe("as listas de inscrição", () => {
-  it("da organização filtra pela organização; do usuário, por organização e usuário", async () => {
+describe("the listas of inscriçãthe", () => {
+  it("of the organizaçãthe filtra by the organizaçãthe; of the usuário, by organizaçãthe and usuário", async () => {
     sendNotification.mockResolvedValue(undefined);
-    const org = adminFalso({ inscricoes: UMA });
-    await enviarPushDaOrg("org-1", doCliente, {}, org.admin as never);
+    const org = adminFake({ inscricoes: ONE });
+    await enviarPushDaOrg("org-1", ofCustomer, {}, org.admin as never);
     expect(org.filtrosDaLista).toEqual([["organization_id", "org-1"]]);
 
-    const usuario = adminFalso({ inscricoes: UMA });
-    vi.mocked(createAdminClient).mockReturnValue(usuario.admin as never);
-    await enviarPushAoUsuario("org-1", "u-ana", doCliente);
-    expect(usuario.filtrosDaLista).toEqual([
+    const user = adminFake({ inscricoes: ONE });
+    vi.mocked(createAdminClient).mockReturnValue(user.admin as never);
+    await enviarPushAoUsuario("org-1", "u-ana", ofCustomer);
+    expect(user.filtrosDaLista).toEqual([
       ["organization_id", "org-1"],
       ["user_id", "u-ana"],
     ]);
   });
 });
 
-describe("o aparelho escolhe os tipos de aviso (push_subscriptions.tipos_calados)", () => {
-  // O caso do Adilson (09/11/2026): o celular dele calou "Nova mensagem" e quer
-  // só "Lead atribuído a você"; o computador dele não calou nada.
-  const inscricoes: Inscricao[] = [
+describe("the aparelho escolhe the tipos of aviso (push_subscriptions.tipos_calados)", () => {
+
+
+  const enrollments: Enrollment[] = [
     { id: "s1", user_id: "u-ana", endpoint: "https://web.push.apple.com/celular", tipos_calados: ["message", "handoff"] },
     { id: "s2", user_id: "u-ana", endpoint: "https://fcm.googleapis.com/fcm/send/computador" },
   ];
 
-  it("aviso de um tipo calado não vai ao aparelho que o calou, e vai ao outro", async () => {
-    const { admin } = adminFalso({ visiveis: inscricoes });
+  it("aviso of the tipo calado nãthe vai to the aparelho that the calou, and vai to the outro", async () => {
+    const { admin } = adminFake({ visiveis: enrollments });
     const r = await enviarPushAQuemVeAConversa("org-1", "conv-1", { title: "t", body: "b", tipo: "message" }, undefined, admin as never);
     expect(r).toEqual({ sent: 1, gone: 0 });
-    expect(enviados()).toEqual(["https://fcm.googleapis.com/fcm/send/computador"]);
+    expect(sent()).toEqual(["https://fcm.googleapis.com/fcm/send/computador"]);
   });
 
-  it("tipo que o aparelho NÃO calou chega aos dois (controle)", async () => {
-    const { admin } = adminFalso({ inscricoes });
+  it("tipo that the aparelho NÃthe calou chega aos dois (controle)", async () => {
+    const { admin } = adminFake({ inscricoes: enrollments });
     const r = await enviarPushDaOrg("org-1", { title: "t", body: "b", tipo: "lead_assigned" }, { soUsuario: "u-ana" }, admin as never);
     expect(r).toEqual({ sent: 2, gone: 0 });
   });
 
-  it("aviso sem tipo (sem saldo, proposta para revisar) chega sempre, e nem consulta os calados", async () => {
-    const { admin, filtrosDaLista } = adminFalso({ inscricoes });
+  it("aviso without tipo (without saldo, proposta for revisar) chega sempre, and nem consulta the calados", async () => {
+    const { admin, filtrosDaLista: filtersOfList } = adminFake({ inscricoes: enrollments });
     const r = await enviarPushDaOrg("org-1", { title: "t", body: "b" }, {}, admin as never);
     expect(r).toEqual({ sent: 2, gone: 0 });
-    expect(filtrosDaLista.some(([c]) => c.startsWith("contains:"))).toBe(false);
+    expect(filtersOfList.some(([c]) => c.startsWith("contains:"))).toBe(false);
   });
 
-  it("a consulta dos calados filtra a organização do envio", async () => {
-    const { admin, filtrosDaLista } = adminFalso({ inscricoes });
+  it("the consulta of the calados filtra the organizaçãthe of the envio", async () => {
+    const { admin, filtrosDaLista: filtersOfList } = adminFake({ inscricoes: enrollments });
     await enviarPushDaOrg("org-1", { title: "t", body: "b", tipo: "handoff" }, {}, admin as never);
-    expect(filtrosDaLista).toContainEqual(["contains:tipos_calados", ["handoff"]]);
-    expect(filtrosDaLista.filter(([c]) => c === "organization_id").every(([, v]) => v === "org-1")).toBe(true);
-    expect(enviados()).toEqual(["https://fcm.googleapis.com/fcm/send/computador"]);
+    expect(filtersOfList).toContainEqual(["contains:tipos_calados", ["handoff"]]);
+    expect(filtersOfList.filter(([c]) => c === "organization_id").every(([, v]) => v === "org-1")).toBe(true);
+    expect(sent()).toEqual(["https://fcm.googleapis.com/fcm/send/computador"]);
   });
 });

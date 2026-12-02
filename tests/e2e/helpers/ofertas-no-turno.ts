@@ -12,20 +12,19 @@ const entradaSchema = z.object({
   org: z.uuid(), conversation: z.uuid(), contact: z.uuid(), agent: z.uuid(), channel: z.uuid(),
   texto: z.literal(TEXTO_DO_PAR),
 });
-const leituraSchema = z.object({
+const readingSchema = z.object({
   disponivel: z.literal(true), ofertas_da_campanha: z.array(z.string()),
   estrategia_de_abordagem: z.object({ complementar: z.string().nullable() }),
 });
 type Entrada = z.infer<typeof entradaSchema>;
 
-function exigirLoopback(value: string | undefined, nome: string): string {
+function requireLoopback(value: string | undefined, name: string): string {
   if (!value || !["127.0.0.1", "localhost", "[::1]"].includes(new URL(value).hostname)) {
-    throw new Error(`A prova exige ${nome} de uma bancada QA local.`);
+    throw new Error(`A prova exige ${name} de uma bancada QA local.`);
   }
   return value;
 }
 
-/** Só o modelo e o canal são sintéticos neste modo; handler, SQL, token e tools são reais. */
 export async function medirOfertasNoTurno(pool: pg.Pool, bruto: Entrada) {
   const input = entradaSchema.parse(bruto);
   const { rows: escopo } = await pool.query<{ campaign_id: string; channel_session_id: string }>(
@@ -47,60 +46,59 @@ export async function medirOfertasNoTurno(pool: pg.Pool, bruto: Entrada) {
   ]);
   const { encryptKey } = await import("../../../lib/crypto/aes_gcm");
   const envelope = encryptKey("provedor-controlado-da-prova");
-  const { rowCount: cifradas } = await pool.query(
+  const { rowCount: encrypted } = await pool.query(
     `update ai_provider_credentials k set api_key_encrypted=$3,api_key_iv=$4,api_key_tag=$5,api_key_last4=$6
        from ai_agent_versions v
       where k.organization_id=$1 and v.organization_id=$1 and v.agent_id=$2 and v.status='published'
         and k.id=v.credential_id and k.label like 'Ofertas QA %'`,
     [input.org, input.agent, envelope.ciphertext, envelope.iv, envelope.tag, envelope.last4],
   );
-  if (cifradas !== 1) throw new Error("A versão do agente não tem a credencial própria da fixture.");
+  if (encrypted !== 1) throw new Error("A versão do agente não tem a credencial própria da fixture.");
   const deps: InboundTurnDeps = requestTurnDeps();
-  // Nenhuma autorização é criada aqui: o handler relê o agente e sua revisão a cada efeito.
   const ctx: McpContext = {
     organizationId: input.org, contatoDoTurno: input.contact, role: "ai_operator",
     actor: { type: "ai_agent", id: input.agent, agent_id: input.agent, role: "ai_operator" },
     apiTokenId: randomUUID(), requestId: randomUUID(), supabase: deps.crmCfg.supabase,
   };
-  const direto = leituraSchema.parse(await crmGetProspectingSiteAudit.handler({}, ctx));
-  const contexto = await prospectingConversationContext(pool, input.org, input.conversation);
-  const rotulos = ["Professional website", "Support automation (CRM)", "Automations and integrations (N8N)"];
-  if (!isDeepStrictEqual(direto.ofertas_da_campanha, rotulos) || !direto.estrategia_de_abordagem.complementar ||
-      !contexto.includes(`O que esta campanha vende, em ordem: ${rotulos.join("; ")}.`)) {
+  const direct = readingSchema.parse(await crmGetProspectingSiteAudit.handler({}, ctx));
+  const context = await prospectingConversationContext(pool, input.org, input.conversation);
+  const labels = ["Professional website", "Support automation (CRM)", "Automations and integrations (N8N)"];
+  if (!isDeepStrictEqual(direct.ofertas_da_campanha, labels) || !direct.estrategia_de_abordagem.complementar ||
+      !context.includes(`O que esta campanha vende, em ordem: ${labels.join("; ")}.`)) {
     throw new Error("A configuração real não chegou ao contexto e à ferramenta.");
   }
-  let recebeuContexto = false;
-  let recebeuTool = false;
-  const textos: string[] = [];
+  let receivedContext = false;
+  let receivedTool = false;
+  const texts: string[] = [];
   const [{ createFakeRegistry }, { previewFixtureRegistry }] = await Promise.all([
     import("../../../lib/agent-engine/edge/llm/providers"),
     import("../../../lib/agent-engine/agent/preview-fixture"),
   ]);
-  const auxiliar = previewFixtureRegistry().anthropic!("local-controlled-provider", "fixture");
-  if (typeof auxiliar === "string" || auxiliar.specificationVersion !== "v3") throw new Error("Fixture de modelo incompatível.");
+  const auxiliary = previewFixtureRegistry().anthropic!("local-controlled-provider", "fixture");
+  if (typeof auxiliary === "string" || auxiliary.specificationVersion !== "v3") throw new Error("Fixture de modelo incompatível.");
   deps.llmCfg.anthropicApiKey = "local-controlled-provider";
   deps.embed = async () => ({ embedding: Array(1536).fill(0), promptTokens: 0, model: "fixture" });
   deps.registry = createFakeRegistry(async (options) => {
-    if (!options.tools?.length) return auxiliar.doGenerate(options);
+    if (!options.tools?.length) return auxiliary.doGenerate(options);
     const sistema = options.prompt.flatMap((m) => m.role === "system" ? [m.content] : []).join("\n");
-    const recebeuTextoCru = options.prompt.some((m) => m.role === "user" &&
+    const receivedTextRaw = options.prompt.some((m) => m.role === "user" &&
       m.content.some((p) => p.type === "text" && p.text.includes(input.texto)));
-    if (!sistema.includes(contexto.trim()) || !recebeuTextoCru) {
+    if (!sistema.includes(context.trim()) || !receivedTextRaw) {
       throw new Error("O turno não recebeu o contexto e o texto cru pareados.");
     }
-    recebeuContexto = true;
-    const resultados = options.prompt.flatMap((m) => m.role === "tool" ? m.content : [])
+    receivedContext = true;
+    const results = options.prompt.flatMap((m) => m.role === "tool" ? m.content : [])
       .filter((p) => p.type === "tool-result");
-    const leitura = resultados.find((r) => r.toolName === "crm_get_prospecting_site_audit");
+    const reading = results.find((r) => r.toolName === "crm_get_prospecting_site_audit");
     let toolName = "crm_get_prospecting_site_audit";
     let args: Record<string, unknown> = {};
-    if (leitura) {
-      const recebido = leituraSchema.parse(leitura.output.type === "json" ? leitura.output.value : null);
-      if (!isDeepStrictEqual(recebido, direto)) throw new Error("Agente e chamada direta leram ofertas diferentes.");
-      recebeuTool = true;
+    if (reading) {
+      const received = readingSchema.parse(reading.output.type === "json" ? reading.output.value : null);
+      if (!isDeepStrictEqual(received, direct)) throw new Error("Agente e chamada direta leram ofertas diferentes.");
+      receivedTool = true;
       toolName = "send_message";
-      args = { body: `Podemos trabalhar o site profissional. ${recebido.estrategia_de_abordagem.complementar}` };
-      if (resultados.some((r) => r.toolName === "send_message")) return {
+      args = { body: `Podemos trabalhar o site profissional. ${received.estrategia_de_abordagem.complementar}` };
+      if (results.some((r) => r.toolName === "send_message")) return {
         content: [{ type: "text", text: "Conferência concluída." }],
         finishReason: { unified: "stop", raw: undefined }, warnings: [],
         usage: {
@@ -121,7 +119,7 @@ export async function medirOfertasNoTurno(pool: pg.Pool, bruto: Entrada) {
   deps.channel = () => ({
     channel: "ofertas-qa-controlado",
     send: async (message) => {
-      textos.push(message.body);
+      texts.push(message.body);
       return { kind: "sent", idempotencyKey: `${message.jobId}:${message.seq}`, messageId: randomUUID() };
     },
     sessionHealth: async () => ({ healthy: true, status: "WORKING", since: null }),
@@ -151,15 +149,15 @@ export async function medirOfertasNoTurno(pool: pg.Pool, bruto: Entrada) {
     if (claimed.length !== 1) throw new Error("O instrumento não adquiriu seu job próprio.");
     await createInboundTurnHandler(deps)(claimed[0]!, pool, { workerId: worker });
     await completeJob(pool, job.id, worker);
-    if (!recebeuContexto || !recebeuTool || textos.length !== 1) {
+    if (!receivedContext || !receivedTool || texts.length !== 1) {
       throw new Error("O turno não atravessou contexto, ferramenta e resposta esperados.");
     }
     return {
       tipo: "encadeamento-controlado",
       texto_cru: input.texto, mesma_conversa: true, consulta_direta: true,
-      contexto_visto_pelo_provider: recebeuContexto, tool_vista_pelo_provider: recebeuTool,
-      ofertas: direto.ofertas_da_campanha, complementar: direto.estrategia_de_abordagem.complementar,
-      respostas: textos, modelo_real: false, semantica_aprovada: false, canal_controlado: true,
+      contexto_visto_pelo_provider: receivedContext, tool_vista_pelo_provider: receivedTool,
+      ofertas: direct.ofertas_da_campanha, complementar: direct.estrategia_de_abordagem.complementar,
+      respostas: texts, modelo_real: false, semantica_aprovada: false, canal_controlado: true,
     };
   } finally {
     if (jobId) await pool.query("delete from job_queue where organization_id=$1 and id=$2", [input.org, jobId]);
@@ -167,28 +165,26 @@ export async function medirOfertasNoTurno(pool: pg.Pool, bruto: Entrada) {
   }
 }
 
-// O JSON de entrada tem somente IDs sintéticos e o texto acima; não recebe segredo.
-const indice = process.argv.indexOf("--medir-ofertas-controladas");
-if (indice >= 0) {
-  const executar = async () => {
-    const arquivo = process.argv[indice + 1];
-    const saida = process.argv[indice + 2];
-    if (!arquivo || !saida || /(^|\/)\.env/.test(arquivo)) throw new Error("Informe entrada sintética e recibo de saída.");
-    const dbUrl = exigirLoopback(process.env.E2E_TURNO_DB_URL ?? process.env.SUPABASE_DB_URL, "SUPABASE_DB_URL");
-    exigirLoopback(process.env.NEXT_PUBLIC_SUPABASE_URL, "NEXT_PUBLIC_SUPABASE_URL");
-    if (process.env.SUPABASE_SERVER_URL?.trim()) exigirLoopback(process.env.SUPABASE_SERVER_URL, "SUPABASE_SERVER_URL");
-    // O filho usa a mesma conexão explícita do pai; não carrega arquivo de ambiente.
+const index = process.argv.indexOf("--medir-ofertas-controladas");
+if (index >= 0) {
+  const run = async () => {
+    const file = process.argv[index + 1];
+    const saida = process.argv[index + 2];
+    if (!file || !saida || /(^|\/)\.env/.test(file)) throw new Error("Informe entrada sintética e recibo de saída.");
+    const dbUrl = requireLoopback(process.env.E2E_TURNO_DB_URL ?? process.env.SUPABASE_DB_URL, "SUPABASE_DB_URL");
+    requireLoopback(process.env.NEXT_PUBLIC_SUPABASE_URL, "NEXT_PUBLIC_SUPABASE_URL");
+    if (process.env.SUPABASE_SERVER_URL?.trim()) requireLoopback(process.env.SUPABASE_SERVER_URL, "SUPABASE_SERVER_URL");
     process.env.SUPABASE_DB_URL = dbUrl;
     const pool = new pg.Pool({ connectionString: dbUrl, max: 2, statement_timeout: 10000 });
     try {
-      const resultado = await medirOfertasNoTurno(pool, entradaSchema.parse(JSON.parse(readFileSync(arquivo, "utf8"))));
-      writeFileSync(saida, JSON.stringify(resultado, null, 2));
+      const result = await medirOfertasNoTurno(pool, entradaSchema.parse(JSON.parse(readFileSync(file, "utf8"))));
+      writeFileSync(saida, JSON.stringify(result, null, 2));
     } finally {
       await pool.end();
     }
   };
-  void executar().catch((erro: unknown) => {
-    process.stderr.write(`${erro instanceof Error ? erro.message : "Falha na prova de ofertas."}\n`);
+  void run().catch((error: unknown) => {
+    process.stderr.write(`${error instanceof Error ? error.message : "Falha na prova de ofertas."}\n`);
     process.exitCode = 1;
   });
 }

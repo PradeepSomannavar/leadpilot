@@ -47,7 +47,7 @@ function conversationRow(botSilencedUntil: string | null): Row {
   };
 }
 
-const RPC_PADRAO = {
+const RPC_PATTERN = {
   organization_id: ORG,
   contact_id: CONTACT,
   conversation_id: CONV,
@@ -58,10 +58,10 @@ const RPC_PADRAO = {
   demanda_fechada_em: null,
 };
 
-function dubleDo(botSilencedUntil: string | null, snapshot?: () => Record<string, unknown>) {
+function doubleDo(botSilencedUntil: string | null, snapshot?: () => Record<string, unknown>) {
   const { supabase, capturas } = criarDubleDoHandler({
     conversation: conversationRow(botSilencedUntil),
-    rpcData: snapshot ?? RPC_PADRAO,
+    rpcData: snapshot ?? RPC_PATTERN,
   });
   return { supabase, patches: capturas.patches.conversations! };
 }
@@ -80,11 +80,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('sendMessageHandler — silêncio da IA de 5min após resposta manual humana', () => {
-  it('humano manda mensagem numa conversa sem silêncio → bot_silenced_until vira ~agora+5min', async () => {
+describe('sendMessageHandler — 5min AI silence after human manual response', () => {
+  it('human sends message in a conversation without silence → bot_silenced_until turns ~now+5min', async () => {
     wahaConfigured();
     const ctx: HandlerCtx = { organization_id: ORG, actor: { type: 'user', id: USER }, requestId: 'req-1' };
-    const { supabase, patches } = dubleDo(null);
+    const { supabase, patches } = doubleDo(null);
 
     const before = Date.now();
     await sendMessageHandler(supabase, ctx, input);
@@ -97,10 +97,10 @@ describe('sendMessageHandler — silêncio da IA de 5min após resposta manual h
     expect(silencedUntil).toBeLessThanOrEqual(after + 5 * 60 * 1000 + 1000);
   });
 
-  it('IA envia mensagem (ai_agent) → NÃO mexe em bot_silenced_until', async () => {
+  it('AI sends message (ai_agent) → DO NOT touch bot_silenced_until', async () => {
     wahaConfigured();
     const ctx: HandlerCtx = { organization_id: ORG, actor: { type: 'ai_agent', id: AGENT_RUN, role: 'agent' }, requestId: 'req-2', serviceBoundary: { organization_id: ORG, contact_id: CONTACT, conversation_id: CONV, service_revision: 1, demanda_id: null, demanda_revision: null } };
-    const { supabase, patches } = dubleDo(null);
+    const { supabase, patches } = doubleDo(null);
 
     await sendMessageHandler(supabase, ctx, input);
 
@@ -108,10 +108,10 @@ describe('sendMessageHandler — silêncio da IA de 5min após resposta manual h
     expect(convPatch.bot_silenced_until, 'a IA silenciou a si mesma ao responder').toBeUndefined();
   });
 
-  it('handoff permanente (infinity) já ativo → resposta manual NÃO encurta para 5min', async () => {
+  it('permanent handoff (infinity) already active → manual response DOES NOT shorten to 5min', async () => {
     wahaConfigured();
     const ctx: HandlerCtx = { organization_id: ORG, actor: { type: 'user', id: USER }, requestId: 'req-3' };
-    const { supabase, patches } = dubleDo('infinity');
+    const { supabase, patches } = doubleDo('infinity');
 
     await sendMessageHandler(supabase, ctx, input);
 
@@ -119,11 +119,11 @@ describe('sendMessageHandler — silêncio da IA de 5min após resposta manual h
     expect(convPatch.bot_silenced_until, 'rebaixou o handoff permanente para uma janela de 5min').toBeUndefined();
   });
 
-  it('silêncio finito já maior que 5min (ex.: 30min) → resposta manual não encurta', async () => {
+  it('finite silence longer than 5min (e.g.: 30min) → manual response does not shorten', async () => {
     wahaConfigured();
     const ctx: HandlerCtx = { organization_id: ORG, actor: { type: 'user', id: USER }, requestId: 'req-4' };
     const trintaMin = new Date(Date.now() + 30 * 60 * 1000).toISOString();
-    const { supabase, patches } = dubleDo(trintaMin);
+    const { supabase, patches } = doubleDo(trintaMin);
 
     await sendMessageHandler(supabase, ctx, input);
 
@@ -131,11 +131,11 @@ describe('sendMessageHandler — silêncio da IA de 5min após resposta manual h
     expect(convPatch.bot_silenced_until, 'encurtou um silêncio maior já setado').toBeUndefined();
   });
 
-  it('silêncio finito menor que 5min (ex.: 1min) → resposta manual estende (sliding window)', async () => {
+  it('finite silence less than 5min (e.g.: 1min) → manual response extends (sliding window)', async () => {
     wahaConfigured();
     const ctx: HandlerCtx = { organization_id: ORG, actor: { type: 'user', id: USER }, requestId: 'req-5' };
-    const umMin = new Date(Date.now() + 60 * 1000).toISOString();
-    const { supabase, patches } = dubleDo(umMin);
+    const oneMin = new Date(Date.now() + 60 * 1000).toISOString();
+    const { supabase, patches } = doubleDo(oneMin);
 
     const before = Date.now();
     await sendMessageHandler(supabase, ctx, input);
@@ -147,10 +147,10 @@ describe('sendMessageHandler — silêncio da IA de 5min após resposta manual h
   });
 });
 
-// A guarda do sink é exercitada além da guarda inicial; fetch/WAHA são reais.
-it('sink recusa close/reopen ocorrido depois da primeira leitura e receiver recebe zero', async () => {
+
+it('sink refuses close/reopen occurring after the first reading and receiver receives zero', async () => {
   const received: string[] = [];
-  const receiver = createServer((req, res) => { received.push(req.url ?? ""); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id: { id: 'REAL1' } })); });
+  const receiver = createServer((req, response) => { received.push(req.url ?? ""); response.writeHead(200, { 'content-type': 'application/json' }); response.end(JSON.stringify({ id: { id: 'REAL1' } })); });
   await new Promise<void>((resolve) => receiver.listen(0, '127.0.0.1', resolve));
   try {
     const address = receiver.address(); if (!address || typeof address === 'string') throw new Error('receiver');
@@ -160,28 +160,28 @@ it('sink recusa close/reopen ocorrido depois da primeira leitura e receiver rece
     const ctx: HandlerCtx = { organization_id: ORG, actor: { type: 'ai_agent', id: AGENT_RUN, role: 'agent' }, requestId: 'sink-test', serviceBoundary: boundary };
     for (const changed of [{ status: 'closed', service_revision: 2 }, { status: 'open', service_revision: 3 }]) {
       let reads = 0;
-      const { supabase } = dubleDo(null, () => ({ ...boundary, status: 'open', demanda_fechada_em: null, ...(reads++ === 0 ? {} : changed) }));
+      const { supabase } = doubleDo(null, () => ({ ...boundary, status: 'open', demanda_fechada_em: null, ...(reads++ === 0 ? {} : changed) }));
       await expect(sendMessageHandler(supabase, ctx, input)).rejects.toThrow('service_boundary_stale');
       expect(reads).toBe(2);
       expect(received).toHaveLength(0);
     }
-    // Close/reopen durante resolução assíncrona do destinatário no adapter:
-    // leituras do provider podem ocorrer, mas nenhum envio é aceito.
+
+
     let reads = 0;
-    const late = dubleDo(null, () => ({ ...boundary, status: 'open', demanda_fechada_em: null, service_revision: reads++ < 2 ? 1 : 3 }));
+    const late = doubleDo(null, () => ({ ...boundary, status: 'open', demanda_fechada_em: null, service_revision: reads++ < 2 ? 1 : 3 }));
     await expect(sendMessageHandler(late.supabase, ctx, input)).rejects.toThrow('service_boundary_stale');
     expect(reads).toBe(3);
     expect(received.filter((url) => url.endsWith('/sendText'))).toHaveLength(0);
-    // Controle positivo: o mesmo handler e transporte chegam ao receiver quando vigente.
-    await sendMessageHandler(dubleDo(null).supabase, ctx, input);
+
+    await sendMessageHandler(doubleDo(null).supabase, ctx, input);
     expect(received.filter((url) => url.endsWith("/sendText"))).toHaveLength(1);
   } finally { await new Promise<void>((resolve) => receiver.close(() => resolve())); }
 });
 
 
-it("ação de automação conserva origem durante pacing e dois envios vigentes chegam ao receiver", async () => {
+it("automation action preserves origin during pacing and two current sends arrive at the receiver", async () => {
   const hits: string[] = [];
-  const receiver = createServer((req, res) => { hits.push(req.url ?? ""); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ id: { id: "ACTION" } })); });
+  const receiver = createServer((req, response) => { hits.push(req.url ?? ""); response.writeHead(200, { "content-type": "application/json" }); response.end(JSON.stringify({ id: { id: "ACTION" } })); });
   await new Promise<void>((resolve) => receiver.listen(0, "127.0.0.1", resolve));
   try {
     const address = receiver.address(); if (!address || typeof address === "string") throw new Error("receiver");
@@ -189,7 +189,7 @@ it("ação de automação conserva origem durante pacing e dois envios vigentes 
     vi.stubEnv("WAHA_API_KEY", "local-test");
     const boundary = { organization_id: ORG, contact_id: CONTACT, conversation_id: CONV, service_revision: 1, demanda_id: null, demanda_revision: null };
     let revision = 1;
-    const { supabase } = dubleDo(null, () => ({ ...boundary, service_revision: revision, status: "open", demanda_fechada_em: null }));
+    const { supabase } = doubleDo(null, () => ({ ...boundary, service_revision: revision, status: "open", demanda_fechada_em: null }));
     const ctx = { admin: supabase, organizationId: ORG, ruleId: USER, ruleName: "Test", requestId: "rule-test",
       serviceBoundaries: new Map(), event: { event_type: "lead.created", payload: { service_origin: { kind: "continuation", boundary } } },
       context: { contact: { id: CONTACT, phone_number: "+5531999998888" } } } as unknown as ActionCtx;
@@ -205,7 +205,7 @@ it("ação de automação conserva origem durante pacing e dois envios vigentes 
     revision = 3;
     expect((await action.execute(ctx, config)).status).toBe("failed");
     expect(hits.filter((url) => url.endsWith("/sendText"))).toHaveLength(2);
-    // A outra action conserva origem durante a espera pelo modelo.
+
     revision = 1;
     generation.authorize.mockClear();
     generation.run = async () => { revision = 3; return { ok: true, texto: "Resposta gerada" }; };
@@ -219,13 +219,13 @@ it("ação de automação conserva origem durante pacing e dois envios vigentes 
     expect(generation.authorize).toHaveBeenCalledTimes(1);
     expect(hits.filter((url) => url.endsWith("/sendText"))).toHaveLength(3);
     revision = 3;
-    const antigo = await avisarLeadDoCrm(supabase, { organizationId: ORG, contactId: CONTACT, conversationId: CONV, reason: "Caso antigo", serviceBoundary: boundary });
-    expect(antigo.avisado).toBe(false);
-    expect(antigo.avisado ? null : antigo.porque).not.toMatch(/^(ia_nunca_falou_nesta_conversa|aviso_ja_enviado_na_janela)$/);
+    const old = await avisarLeadDoCrm(supabase, { organizationId: ORG, contactId: CONTACT, conversationId: CONV, reason: "Caso antigo", serviceBoundary: boundary });
+    expect(old.avisado).toBe(false);
+    expect(old.avisado ? null : old.porque).not.toMatch(/^(ia_nunca_falou_nesta_conversa|aviso_ja_enviado_na_janela)$/);
     expect(hits.filter((url) => url.endsWith("/sendText"))).toHaveLength(3);
-    // Aviso humano independente conserva autoria de sistema sem exigir job.
-    const aviso = await avisarLeadDoCrm(supabase, { organizationId: ORG, contactId: CONTACT, conversationId: CONV, reason: "requested_human" });
-    expect(aviso.avisado).toBe(true);
+
+    const notice = await avisarLeadDoCrm(supabase, { organizationId: ORG, contactId: CONTACT, conversationId: CONV, reason: "requested_human" });
+    expect(notice.avisado).toBe(true);
     expect(hits.filter((url) => url.endsWith("/sendText"))).toHaveLength(4);
   } finally { await new Promise<void>((resolve) => receiver.close(() => resolve())); }
 });

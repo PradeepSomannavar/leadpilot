@@ -17,9 +17,9 @@ const pool = new pg.Pool({
 });
 
 const org = randomUUID();
-const sessao = randomUUID();
-// Terça 10h em São Paulo: janela comercial aberta, dia local de 28/07.
-const AGORA = new Date("2026-07-28T13:00:00Z");
+const session = randomUUID();
+
+const NOW = new Date("2026-07-28T13:00:00Z");
 const TZ = "America/Sao_Paulo";
 
 beforeAll(async () => {
@@ -31,17 +31,17 @@ beforeAll(async () => {
   await pool.query(
     `insert into channel_sessions(id,organization_id,provider,waha_session_name,status,webhook_secret_encrypted)
      values($1,$2,'waha','ledger-test','WORKING','\\x00'::bytea)`,
-    [sessao, org],
+    [session, org],
   );
 });
 afterAll(() => pool.end());
 
-async function estado() {
-  return loadPacingState(pool, org, sessao, { now: AGORA, timezone: TZ, numberActivatedAt: null });
+async function state() {
+  return loadPacingState(pool, org, session, { now: NOW, timezone: TZ, numberActivatedAt: null });
 }
 
-describe("a contagem do dia no schema real", () => {
-  it("a coluna `resposta` existe, é booleana, com default false", async () => {
+describe("the count of the day in the real schema", () => {
+  it("column `resposta` exists, is boolean, with default false", async () => {
     const { rows } = await pool.query(
       `select data_type, column_default, is_nullable
          from information_schema.columns
@@ -50,58 +50,58 @@ describe("a contagem do dia no schema real", () => {
     expect(rows).toEqual([{ data_type: "boolean", column_default: "false", is_nullable: "NO" }]);
   });
 
-  it("só o disparo sobe `sentToday`; a resposta não sobe, mas vale para o espaçamento", async () => {
-    const antes = (min: number) => new Date(AGORA.getTime() - min * 60_000);
-    await recordSend(pool, org, sessao, antes(50));
-    await recordSend(pool, org, sessao, antes(40), {});
-    await recordSend(pool, org, sessao, antes(10), { resposta: true });
-    // ontem: não conta em nada de hoje
-    await recordSend(pool, org, sessao, new Date(AGORA.getTime() - 26 * 3_600_000), { resposta: true });
+  it("only the shot goes up `sentToday`; the answer does not go up, but it applies to the spacing", async () => {
+    const before = (min: number) => new Date(NOW.getTime() - min * 60_000);
+    await recordSend(pool, org, session, before(50));
+    await recordSend(pool, org, session, before(40), {});
+    await recordSend(pool, org, session, before(10), { resposta: true });
 
-    const e = await estado();
+    await recordSend(pool, org, session, new Date(NOW.getTime() - 26 * 3_600_000), { resposta: true });
+
+    const e = await state();
     expect(e.sentToday).toBe(2);
-    expect(e.lastSentAt && new Date(e.lastSentAt).getTime()).toBe(AGORA.getTime() - 10 * 60_000);
+    expect(e.lastSentAt && new Date(e.lastSentAt).getTime()).toBe(NOW.getTime() - 10 * 60_000);
   });
 
-  it("o motor, alimentado pelo estado real: disparo barrado com o teto batido, resposta sai", async () => {
-    // Encha o saldo do disparo até o degrau de warm-up do dia 0 (20).
+  it("the engine, powered by the real state: shot blocked with the roof hit, response comes out", async () => {
+
     for (let i = 0; i < 18; i += 1) {
-      await recordSend(pool, org, sessao, new Date(AGORA.getTime() - (200 + i) * 1000));
+      await recordSend(pool, org, session, new Date(NOW.getTime() - (200 + i) * 1000));
     }
-    const e = await estado();
+    const e = await state();
     expect(e.sentToday).toBe(20);
-    const base = { now: AGORA, knobs: PACING_DEFAULTS, state: e, crmDailyLimit: null, rng: () => 0 };
+    const base = { now: NOW, knobs: PACING_DEFAULTS, state: e, crmDailyLimit: null, rng: () => 0 };
     expect(decidePacing(base).allow).toBe(false);
     expect(decidePacing({ ...base, resposta: true }).allow).toBe(true);
-    // prospecção prevalece sobre a resposta: abordagem fria nunca abre o teto
+
     expect(decidePacing({ ...base, resposta: true, prospeccao: true }).allow).toBe(false);
   });
 });
 
 describe("o volume do broadcast no schema real (`recordSends`)", () => {
-  const numero = randomUUID();
-  const DEZ_MIN_ATRAS = new Date(AGORA.getTime() - 10 * 60_000);
-  const hoje = async () =>
-    (await loadPacingState(pool, org, numero, { now: AGORA, timezone: TZ, numberActivatedAt: null })).sentToday;
+  const number = randomUUID();
+  const TEN_MIN_BEHIND = new Date(NOW.getTime() - 10 * 60_000);
+  const today = async () =>
+    (await loadPacingState(pool, org, number, { now: NOW, timezone: TZ, numberActivatedAt: null })).sentToday;
 
   beforeAll(async () => {
     await pool.query(
       `insert into channel_sessions(id,organization_id,provider,waha_session_name,status,webhook_secret_encrypted)
        values($1,$2,'waha','ledger-lote','WORKING','\\x00'::bytea)`,
-      [numero, org],
+      [number, org],
     );
   });
 
-  it("repetir o lote não soma; um relatório maior só completa; outro lote soma", async () => {
-    await recordSends(pool, org, numero, DEZ_MIN_ATRAS, 3, "c1:b1");
-    expect(await hoje()).toBe(3);
-    await recordSends(pool, org, numero, AGORA, 3, "c1:b1");
-    expect(await hoje()).toBe(3);
-    await recordSends(pool, org, numero, AGORA, 5, "c1:b1");
-    expect(await hoje()).toBe(5);
-    await recordSends(pool, org, numero, AGORA, 2, "c1:b1");
-    expect(await hoje()).toBe(5);
-    await recordSends(pool, org, numero, AGORA, 2, "c2:b2");
-    expect(await hoje()).toBe(7);
+  it("repeating the batch does not add up; a larger report only completes; another batch adds", async () => {
+    await recordSends(pool, org, number, TEN_MIN_BEHIND, 3, "c1:b1");
+    expect(await today()).toBe(3);
+    await recordSends(pool, org, number, NOW, 3, "c1:b1");
+    expect(await today()).toBe(3);
+    await recordSends(pool, org, number, NOW, 5, "c1:b1");
+    expect(await today()).toBe(5);
+    await recordSends(pool, org, number, NOW, 2, "c1:b1");
+    expect(await today()).toBe(5);
+    await recordSends(pool, org, number, NOW, 2, "c2:b2");
+    expect(await today()).toBe(7);
   });
 });

@@ -13,30 +13,30 @@ const pool = new pg.Pool({
 });
 
 const ORG = "917e0000-0000-4000-8000-000000000917";
-let funil = "";
-let etapaAberta = "";
-let etapaDePerda = "";
-let etapaComum = "";
+let pipeline = "";
+let stageOpen = "";
+let stageOfLoss = "";
+let stageCommon = "";
 
-/** Dois negócios ABERTOS na etapa de entrada, prontos para o lote. */
-async function doisNegociosAbertos(): Promise<[string, string]> {
+
+async function twoDealsAbertos(): Promise<[string, string]> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into crm_leads (organization_id, pipeline_id, stage_id, title, status)
      values ($1, $2, $3, 'Negócio A', 'open'), ($1, $2, $3, 'Negócio B', 'open')
      returning id`,
-    [ORG, funil, etapaAberta],
+    [ORG, pipeline, stageOpen],
   );
   return [rows[0]!.id, rows[1]!.id];
 }
 
-async function moverEmLote(
+async function moveInBatch(
   ids: string[],
-  etapa: string,
-  motivo: string | null,
+  stage: string,
+  reason: string | null,
 ): Promise<{ rows: number }> {
   const { rows } = await pool.query(
     "select * from fn_mover_leads_em_lote($1, $2, $3, $4)",
-    [ORG, ids, etapa, motivo],
+    [ORG, ids, stage, reason],
   );
   return { rows: rows.length };
 }
@@ -52,18 +52,18 @@ beforeAll(async () => {
      values ($1, 'Comercial', 'comercial-lote-perda', 100) returning id`,
     [ORG],
   );
-  funil = p[0]!.id;
-  const etapa = async (nome: string, slug: string, pos: number, perda: boolean) => {
+  pipeline = p[0]!.id;
+  const stage = async (name: string, slug: string, post: number, loss: boolean) => {
     const { rows } = await pool.query<{ id: string }>(
       `insert into crm_stages (organization_id, pipeline_id, name, slug, position, is_lost)
        values ($1, $2, $3, $4, $5, $6) returning id`,
-      [ORG, funil, nome, slug, pos, perda],
+      [ORG, pipeline, name, slug, post, loss],
     );
     return rows[0]!.id;
   };
-  etapaAberta = await etapa("Income", "entrada-lote", 1, false);
-  etapaComum = await etapa("Negociando", "negociando-lote", 2, false);
-  etapaDePerda = await etapa("Lost", "perdido-lote", 3, true);
+  stageOpen = await stage("Income", "entrada-lote", 1, false);
+  stageCommon = await stage("Negociando", "negociando-lote", 2, false);
+  stageOfLoss = await stage("Lost", "perdido-lote", 3, true);
 });
 
 afterAll(async () => {
@@ -71,25 +71,25 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("o lote para uma etapa de PERDA", () => {
-  it("SEM motivo, o banco recusa o lote inteiro — 23514, a CHECK", async () => {
-    const ids = await doisNegociosAbertos();
-    await expect(moverEmLote(ids, etapaDePerda, null)).rejects.toMatchObject({
+describe("the lot to a LOSS step", () => {
+  it("WITHOUT reason, the bank refuses the entire batch — 23514, CHECK", async () => {
+    const ids = await twoDealsAbertos();
+    await expect(moveInBatch(ids, stageOfLoss, null)).rejects.toMatchObject({
       code: "23514",
       constraint: "crm_leads_lost_reason_required",
     });
 
-    // E a transação única cumpriu a promessa: NENHUM dos dois se moveu.
+
     const { rows } = await pool.query<{ n: string }>(
       "select count(*) as n from crm_leads where id = any($1) and stage_id = $2",
-      [ids, etapaAberta],
+      [ids, stageOpen],
     );
     expect(Number(rows[0]!.n)).toBe(2);
   });
 
-  it("COM motivo, os dois se movem e o motivo fica gravado na MESMA escrita", async () => {
-    const ids = await doisNegociosAbertos();
-    const r = await moverEmLote(ids, etapaDePerda, "price");
+  it("WITH motif, both move and the motif is engraved in the SAME writing", async () => {
+    const ids = await twoDealsAbertos();
+    const r = await moveInBatch(ids, stageOfLoss, "price");
     expect(r.rows).toBe(2);
 
     const { rows } = await pool.query<{ status: string; lost_reason: string; closed_at: string }>(
@@ -97,30 +97,30 @@ describe("o lote para uma etapa de PERDA", () => {
       [ids],
     );
     expect(rows).toHaveLength(2);
-    for (const linha of rows) {
-      expect(linha.status).toBe("lost");
-      expect(linha.lost_reason).toBe("price");
-      expect(linha.closed_at).not.toBeNull();
+    for (const row of rows) {
+      expect(row.status).toBe("lost");
+      expect(row.lost_reason).toBe("price");
+      expect(row.closed_at).not.toBeNull();
     }
   });
 
-  it("motivo fora do vocabulário do funil é recusado — 22023 `lost_reason_invalid`", async () => {
-    // Quando a coluna ENTRA na escrita, `trg_validate_lost_reason_required`
-    // dispara e confere o valor. É a recusa que a rota traduz em 422.
-    const ids = await doisNegociosAbertos();
-    await expect(moverEmLote(ids, etapaDePerda, "moved_to_pipeline_X")).rejects.toMatchObject({
+  it("reason outside the funnel vocabulary is declined — 22023 `lost_reason_invalid`", async () => {
+
+
+    const ids = await twoDealsAbertos();
+    await expect(moveInBatch(ids, stageOfLoss, "moved_to_pipeline_X")).rejects.toMatchObject({
       code: "22023",
     });
   });
 
-  it("motivo estendido pelo FUNIL passa (o vocabulário não é só o canônico)", async () => {
+  it("reason extended by PIPELINE passes (the vocabulary is not just the canonical)", async () => {
     await pool.query(
       `update crm_pipelines set settings = jsonb_set(coalesce(settings, '{}'::jsonb),
          '{lost_reasons}', '["achou_mais_perto"]'::jsonb) where id = $1`,
-      [funil],
+      [pipeline],
     );
-    const ids = await doisNegociosAbertos();
-    const r = await moverEmLote(ids, etapaDePerda, "achou_mais_perto");
+    const ids = await twoDealsAbertos();
+    const r = await moveInBatch(ids, stageOfLoss, "achou_mais_perto");
     expect(r.rows).toBe(2);
     const { rows } = await pool.query<{ lost_reason: string }>(
       "select lost_reason from crm_leads where id = $1",
@@ -130,10 +130,10 @@ describe("o lote para uma etapa de PERDA", () => {
   });
 });
 
-describe("o lote para uma etapa COMUM", () => {
-  it("sem motivo, move normalmente — o caminho em que `$4` sobra no texto do format", async () => {
-    const ids = await doisNegociosAbertos();
-    const r = await moverEmLote(ids, etapaComum, null);
+describe("the batch for a COMMON step", () => {
+  it("for no reason, moves normally — the path where `$4` remains in the format text", async () => {
+    const ids = await twoDealsAbertos();
+    const r = await moveInBatch(ids, stageCommon, null);
     expect(r.rows).toBe(2);
 
     const { rows } = await pool.query<{ status: string; lost_reason: string | null; pos: string }>(
@@ -143,25 +143,25 @@ describe("o lote para uma etapa COMUM", () => {
     );
     expect(rows.map((l) => l.status)).toEqual(["open", "open"]);
     expect(rows.map((l) => l.lost_reason)).toEqual([null, null]);
-    // Posições DISTINTAS — a razão de existir da 0209, que a 0263 não pode ter
-    // quebrado ao acrescentar a coluna condicional à lista do `update`.
+
+
     expect(new Set(rows.map((l) => l.pos)).size).toBe(2);
   });
 
-  it("o motivo APOSENTADO do card não é revalidado quando o lote não manda motivo", async () => {
-    const vocabulario = async (motivos: string[]) =>
+  it("the RETIRED reason for the card is not revalidated when the batch does not send a reason", async () => {
+    const vocabulary = async (reasons: string[]) =>
       pool.query(
         `update crm_pipelines set settings = jsonb_set(coalesce(settings, '{}'::jsonb),
            '{lost_reasons}', $2::jsonb) where id = $1`,
-        [funil, JSON.stringify(motivos)],
+        [pipeline, JSON.stringify(reasons)],
       );
 
-    await vocabulario(["achou_mais_perto"]);
-    const ids = await doisNegociosAbertos();
-    await moverEmLote(ids, etapaDePerda, "achou_mais_perto");
-    await vocabulario([]); // o dono tirou esse motivo da configuração
+    await vocabulary(["achou_mais_perto"]);
+    const ids = await twoDealsAbertos();
+    await moveInBatch(ids, stageOfLoss, "achou_mais_perto");
+    await vocabulary([]);
 
-    const r = await moverEmLote(ids, etapaDePerda, null);
+    const r = await moveInBatch(ids, stageOfLoss, null);
     expect(r.rows).toBe(2);
     const { rows } = await pool.query<{ lost_reason: string }>(
       "select lost_reason from crm_leads where id = any($1)",
@@ -169,8 +169,8 @@ describe("o lote para uma etapa COMUM", () => {
     );
     expect(rows.map((l) => l.lost_reason)).toEqual(["achou_mais_perto", "achou_mais_perto"]);
 
-    const abertos = await doisNegociosAbertos();
-    await expect(moverEmLote(abertos, etapaDePerda, "achou_mais_perto")).rejects.toMatchObject({
+    const open = await twoDealsAbertos();
+    await expect(moveInBatch(open, stageOfLoss, "achou_mais_perto")).rejects.toMatchObject({
       code: "22023",
     });
   });

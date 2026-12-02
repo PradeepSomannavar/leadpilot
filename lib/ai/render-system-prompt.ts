@@ -36,9 +36,9 @@ function formatRetrievedChunks(ctx: BotContext): string {
   if (!ctx.retrieved_chunks.length) return "(no relevant excerpts in the knowledge base)";
   return ctx.retrieved_chunks
     .map((c, i) => {
-      const sim = (c.similarity * 100).toFixed(1);
+      const yes = (c.similarity * 100).toFixed(1);
       const body = c.content.trim().slice(0, 800);
-      return `### Trecho #${i + 1} (similaridade ${sim}%)\n${body}`;
+      return `### Trecho #${i + 1} (similaridade ${yes}%)\n${body}`;
     })
     .join("\n\n");
 }

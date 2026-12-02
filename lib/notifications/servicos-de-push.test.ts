@@ -9,7 +9,7 @@ describe("a inscrição aceita só serviços de push conhecidos", () => {
     ["Apple (Safari)", "https://web.push.apple.com/QGuQyavXutnMH3NIxgxM9Q"],
     ["Mozilla (Firefox)", "https://updates.push.services.mozilla.com/wpush/v2/gAAAAABk-abc"],
     ["Windows (Edge)", "https://wns2-par02p.notify.windows.com/w/?token=BQYAAAD"],
-  ])("aceita %s", (_nome, endpoint) => {
+  ])("aceita %s", (_name, endpoint) => {
     expect(ehServicoDePushConhecido(endpoint)).toBe(true);
   });
 
@@ -29,7 +29,7 @@ describe("a inscrição aceita só serviços de push conhecidos", () => {
     ["credencial na URL", "https://user:senha@fcm.googleapis.com/fcm/send/abc"],
     ["ponto final no host", "https://fcm.googleapis.com./fcm/send/abc"],
     ["não é URL", "fcm.googleapis.com/fcm/send/abc"],
-  ])("recusa %s", (_nome, endpoint) => {
+  ])("recusa %s", (_name, endpoint) => {
     expect(ehServicoDePushConhecido(endpoint)).toBe(false);
   });
 });

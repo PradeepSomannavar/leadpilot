@@ -3,44 +3,44 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = path.resolve(__dirname, "..", "..");
-const COMPOSE = fs.readFileSync(path.join(RAIZ, "docker-compose.prod.yml"), "utf8");
-const MODELO_ENV = fs.readFileSync(path.join(RAIZ, ".env.hostgator.example"), "utf8");
+const ROOT = path.resolve(__dirname, "..", "..");
+const COMPOSE = fs.readFileSync(path.join(ROOT, "docker-compose.prod.yml"), "utf8");
+const TEMPLATE_ENV = fs.readFileSync(path.join(ROOT, ".env.hostgator.example"), "utf8");
 
-/** Bloco de um serviço de topo em `services:`, sem as linhas de comentário. */
-function blocoDoServico(yaml: string, nome: string): string {
-  const linhas = yaml.split("\n");
-  const inicio = linhas.findIndex((l) => l === `  ${nome}:`);
-  if (inicio < 0) return "";
-  const corpo: string[] = [];
-  for (const linha of linhas.slice(inicio + 1)) {
-    if (/^ {0,2}\S/.test(linha)) break;
-    if (!/^\s*#/.test(linha)) corpo.push(linha);
+
+function blockDoService(yaml: string, name: string): string {
+  const rows = yaml.split("\n");
+  const start = rows.findIndex((l) => l === `  ${name}:`);
+  if (start < 0) return "";
+  const body: string[] = [];
+  for (const row of rows.slice(start + 1)) {
+    if (/^ {0,2}\S/.test(row)) break;
+    if (!/^\s*#/.test(row)) body.push(row);
   }
-  return corpo.join("\n");
+  return body.join("\n");
 }
 
-const TETOS = [
+const CEILINGS = [
   { servico: "app", variavel: "APP_MEM_LIMIT", padrao: "768m" },
   { servico: "worker", variavel: "WORKER_MEM_LIMIT", padrao: "512m" },
   { servico: "waha", variavel: "WAHA_MEM_LIMIT", padrao: "1280m" },
 ] as const;
 
-describe("teto de memória configurável pelo .env", () => {
-  it("o leitor enxerga os três serviços (guarda do instrumento)", () => {
-    for (const { servico } of TETOS) {
-      expect(blocoDoServico(COMPOSE, servico), servico).toMatch(/\bimage:/);
+describe("memory ceiling configurable by .env", () => {
+  it("the reader sees the three services (instrument guard)", () => {
+    for (const { servico: service } of CEILINGS) {
+      expect(blockDoService(COMPOSE, service), service).toMatch(/\bimage:/);
     }
   });
 
-  for (const { servico, variavel, padrao } of TETOS) {
-    it(`${servico}: mem_limit lê ${variavel} e cai em ${padrao}`, () => {
-      const tetos = blocoDoServico(COMPOSE, servico).match(/^\s*mem_limit:.*$/gm) ?? [];
-      expect(tetos.map((l) => l.trim())).toEqual([`mem_limit: \${${variavel}:-${padrao}}`]);
+  for (const { servico: service, variavel: variable, padrao: pattern } of CEILINGS) {
+    it(`${service}: mem_limit reads ${variable} and falls on ${pattern}`, () => {
+      const ceilings = blockDoService(COMPOSE, service).match(/^\s*mem_limit:.*$/gm) ?? [];
+      expect(ceilings.map((l) => l.trim())).toEqual([`mem_limit: \${${variable}:-${pattern}}`]);
     });
 
-    it(`${variavel} está documentada no modelo de .env`, () => {
-      expect(MODELO_ENV).toMatch(new RegExp(`^# ${variavel}=\\d+m$`, "m"));
+    it(`${variable} is documented in the .env template`, () => {
+      expect(TEMPLATE_ENV).toMatch(new RegExp(`^# ${variable}=\\d+m$`, "m"));
     });
   }
 });

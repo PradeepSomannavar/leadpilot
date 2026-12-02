@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   try {
     const { getLeadContext } = await import("../lib/agent-engine/edge/crm/get-lead-context");
 
-    // Alvo determinístico: a decisão humana MAIS RECENTE, que veio da interface.
+
     const { rows } = await pool.query<{
       organization_id: string;
       contact_id: string;
@@ -37,35 +37,35 @@ async function main(): Promise<void> {
     if (!recusada) throw new Error("nenhuma recusa registrada — rode a sonda-proxima-acao antes");
     console.info(`recusa registrada: "${recusada.acao}"`);
 
-    // LEITURA ANTES: o contexto do turno já traz a decisão?
-    const antes = await getLeadContext(
+
+    const before = await getLeadContext(
       pool,
       {} as never,
       { tenantId: recusada.organization_id, leadId: recusada.contact_id, fuso: "America/Sao_Paulo" },
       { historyLimit: 20, maxTokens: 1_000 },
     );
-    if (!antes.ok) throw new Error(`getLeadContext falhou: ${antes.error.message}`);
-    const decisaoNoContexto = antes.context.last_human_decision;
+    if (!before.ok) throw new Error(`getLeadContext falhou: ${before.error.message}`);
+    const decisionInContext = before.context.last_human_decision;
     console.info(
-      `1. a decisão está no contexto do rascunho: ${decisaoNoContexto !== null}` +
-        (decisaoNoContexto ? ` (${decisaoNoContexto.decision})` : ""),
+      `1. a decisão está no contexto do rascunho: ${decisionInContext !== null}` +
+        (decisionInContext ? ` (${decisionInContext.decision})` : ""),
     );
 
-    // A ação recusada é a MESMA que o contexto entrega — sem isto, "a decisão
-    // chegou" poderia ser a decisão de outro lead, ou uma antiga.
-    const mesmaAcao = decisaoNoContexto?.action === recusada.acao;
-    console.info(`2. é a MESMA ação que o vendedor recusou: ${mesmaAcao}`);
-    if (decisaoNoContexto) {
-      console.info(`   contexto diz: "${decisaoNoContexto.action}" (${decisaoNoContexto.decision})`);
+
+
+    const sameAction = decisionInContext?.action === recusada.acao;
+    console.info(`2. é a MESMA ação que o vendedor recusou: ${sameAction}`);
+    if (decisionInContext) {
+      console.info(`   contexto diz: "${decisionInContext.action}" (${decisionInContext.decision})`);
     }
 
-    // ATAQUE: o estado plantado à mão, SEM passar pelo caminho de produção.
-    // Aqui a sonda TEM de ficar vermelha — se passar, ela não prova o que diz.
-    const decisaoUsada = ATAQUE
-      ? null // finge que o contexto não trouxe nada
-      : decisaoNoContexto;
 
-    const passou = decisaoUsada !== null && mesmaAcao;
+
+    const decisionUsed = ATAQUE
+      ? null
+      : decisionInContext;
+
+    const passou = decisionUsed !== null && sameAction;
     console.info(
       passou
         ? "PASS   o rascunho recebe a decisão e a instrução de não repropor"

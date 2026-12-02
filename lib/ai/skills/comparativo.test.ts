@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { compararSkill, diffLinhas } from "./comparativo";
 
-describe("compararSkill — o que mudou entre a cópia da org e a versão nova do catálogo", () => {
-  it("corpos idênticos → nada mudou (mudou_em vazio)", () => {
-    const versao = {
+describe("compararSkill — differences between org copy and new catalog version", () => {
+  it("identical bodies → no change (empty mudou_em)", () => {
+    const version = {
       description: "Objeção de frete.",
       body: "Linha um\nLinha dois",
       matcher: { any_keywords: ["frete"] },
     };
-    const r = compararSkill(versao, versao);
+    const r = compararSkill(version, version);
     expect(r.mudou_em).toEqual([]);
     expect(r.descricao_mudou).toBe(false);
     expect(r.matcher_mudou).toBe(false);
@@ -17,7 +17,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
     expect(r.resumo).toBe("Nothing changed between the copy and the catalog.");
   });
 
-  it("descrição divergiu → mudou_em tem 'descricao'", () => {
+  it("description differs → mudou_em contains descricao", () => {
     const r = compararSkill(
       { description: "Objeção de frete.", body: "X", matcher: { any_keywords: ["frete"] } },
       { description: "Objeção de frete v2.", body: "X", matcher: { any_keywords: ["frete"] } },
@@ -26,7 +26,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
     expect(r.resumo).toBe("Only the description changed");
   });
 
-  it("palavra-chave adicionada e removida → matcher_mudou com os nomes exatos", () => {
+  it("keyword added/removed → matcher_mudou with exact names", () => {
     const r = compararSkill(
       { description: "D", body: "X", matcher: { any_keywords: ["frete", "entrega"] } },
       { description: "D", body: "X", matcher: { any_keywords: ["frete", "prazo"] } },
@@ -34,11 +34,11 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
     expect(r.matcher_mudou).toBe(true);
     expect(r.any_adicionadas).toEqual(["prazo"]);
     expect(r.any_removidas).toEqual(["entrega"]);
-    // Passe SÓ nas palavras-chave não muda a descrição nem o corpo.
+
     expect(r.mudou_em).toEqual(["matcher"]);
   });
 
-  it("procedimento ganhou linha → corpo_mudou e conta as linhas adicionadas/removidas", () => {
+  it("procedure gains a line → corpo_mudou counts added/removed lines", () => {
     const r = compararSkill(
       { description: "D", body: "Linha um\nLinha dois", matcher: { any_keywords: ["frete"] } },
       { description: "D", body: "Linha um\nLinha dois\nLinha tres", matcher: { any_keywords: ["frete"] } },
@@ -50,7 +50,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
     expect(r.resumo).toBe("Only o procedimento (corpo) changed");
   });
 
-  it("tudo divergiu → mudou_em com os três campos e resumo nomeado", () => {
+  it("everything differs → mudou_em with all three fields and named summary", () => {
     const r = compararSkill(
       {
         description: "Antiga",
@@ -67,7 +67,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
     expect(r.resumo).toBe("Mudou the description, the activation keywords e o procedimento (corpo)");
   });
 
-  it("duas linhas adicionadas e uma removida no meio do corpo", () => {
+  it("two lines added and one removed in the body middle", () => {
     const r = compararSkill(
       { description: "D", body: "a\nb\nc", matcher: { any_keywords: ["x"] } },
       { description: "D", body: "a\nb2\nc\nz", matcher: { any_keywords: ["x"] } },
@@ -77,7 +77,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
     expect(r.corpo_mudou).toBe(true);
   });
 
-  it("matcher `{}` (default da coluna) não lança: só o lado que tem palavras-chave conta", () => {
+  it("matcher `{}` (column default) does not throw; only the keyword-bearing side counts", () => {
     const r = compararSkill(
       { description: "D", body: "X", matcher: {} },
       { description: "D", body: "X", matcher: { any_keywords: ["frete"] } },
@@ -87,7 +87,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
     expect(r.mudou_em).toEqual(["matcher"]);
   });
 
-  it("etiqueta de ativação (any_tags) nova no catálogo → matcher_mudou e tags_adicionadas", () => {
+  it("new catalog activation tag (any_tags) → matcher_mudou and tags_adicionadas", () => {
     const r = compararSkill(
       { description: "D", body: "X", matcher: { any_keywords: ["frete"] } },
       { description: "D", body: "X", matcher: { any_keywords: ["frete"], any_tags: ["odonto"] } },
@@ -99,7 +99,7 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
     expect(r.mudou_em).toEqual(["matcher"]);
   });
 
-  it("any_tags ausente nos dois lados segue sem diferença (tolerância a skill antiga)", () => {
+  it("any_tags absent on both sides remains equal (legacy-skill tolerance)", () => {
     const r = compararSkill(
       { description: "D", body: "X", matcher: { any_keywords: ["frete"] } },
       { description: "D", body: "X", matcher: { any_keywords: ["frete"] } },
@@ -110,17 +110,17 @@ describe("compararSkill — o que mudou entre a cópia da org e a versão nova d
   });
 });
 
-describe("diffLinhas — LCS por linha do procedimento", () => {
-  it("corpos iguais → 0/0", () => {
+describe("diffLinhas — procedure line LCS", () => {
+  it("equal bodies → 0/0", () => {
     expect(diffLinhas("a\nb", "a\nb")).toEqual({ adicionadas: 0, removidas: 0 });
   });
 
-  it("corpo vazio vs cheio → conta tudo como adicionado", () => {
+  it("empty versus full body counts everything as added", () => {
     expect(diffLinhas("", "a\nb\nc")).toEqual({ adicionadas: 3, removidas: 0 });
   });
 
-  it("reordenar linhas muda o procedimento (ordem importa), e o diff conta", () => {
-    // "b,c" tem LCS 1: reordenar quebra a semelhança sequencial do procedimento.
+  it("reordering lines changes the procedure (order matters) and counts in the diff", () => {
+
     expect(diffLinhas("a\nb\nc", "c\nb\na")).toEqual({ adicionadas: 2, removidas: 2 });
   });
 });

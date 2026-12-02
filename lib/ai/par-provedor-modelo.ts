@@ -1,12 +1,9 @@
-/** O PAR (PROVEDOR, MODELO) É CONFERIDO ANTES DE QUALQUER BYTE SAIR — issue #2377. */
+
 import { logger } from "@/lib/logger";
 import { IDS_DE_PROVEDOR, PROVEDOR_POR_ASSINATURA } from "./pontos/provedores";
 
-/**
- * Endereço que executa o catálogo de OUTRO fabricante: a assinatura (#1672)
- * fala com os modelos da OpenAI (`gpt-5`), então o par se confere como `openai`. …
- */
-const FABRICANTE_DO_ENDERECO: Readonly<Record<string, string>> = {
+
+const ADDRESS_VENDOR: Readonly<Record<string, string>> = {
   [PROVEDOR_POR_ASSINATURA]: "openai",
 };
 
@@ -14,22 +11,16 @@ export type ResultadoDoPar =
   | { valido: true }
   | { valido: false; motivo: string };
 
-/** Provedores que servem QUALQUER id: o prefixo do fabricante é parte do endereço. */
-const AGREGADORES: ReadonlySet<string> = new Set(["openrouter", "requesty", "custom"]);
 
-/**
- * Os provedores diretos, DERIVADOS de `./pontos/provedores.ts` e nunca escritos
- * à mão aqui:
- */
-const PROVEDORES_DIRETOS: ReadonlySet<string> = new Set(
-  IDS_DE_PROVEDOR.filter((id) => !AGREGADORES.has(id)),
+const AGGREGATORS: ReadonlySet<string> = new Set(["openrouter", "requesty", "custom"]);
+
+
+const DIRECT_PROVIDERS: ReadonlySet<string> = new Set(
+  IDS_DE_PROVEDOR.filter((id) => !AGGREGATORS.has(id)),
 );
 
-/**
- * Famílias de modelo que só um fabricante executa — é o que permite recusar um
- * id BARE (`claude-sonnet-5`, sem prefixo) num provedor que não é o dele. …
- */
-const FAMILIAS: ReadonlyArray<{ re: RegExp; provedor: string }> = [
+
+const FAMILIES: ReadonlyArray<{ re: RegExp; provedor: string }> = [
   { re: /^claude[-./]/i, provedor: "anthropic" },
   { re: /^gpt-/i, provedor: "openai" },
   { re: /^o[0-9]/i, provedor: "openai" },
@@ -37,109 +28,106 @@ const FAMILIAS: ReadonlyArray<{ re: RegExp; provedor: string }> = [
   { re: /^deepseek-/i, provedor: "deepseek" },
 ];
 
-/** O provedor que um id pertence — `null` quando não dá para afirmar. */
+
 export function provedorNaturalDoModelo(modelId: string): string | null {
   const id = String(modelId ?? "").trim();
   if (id === "") return null;
-  const nome = parteAposARota(id);
-  if (nome !== null) {
-    const rotulo = id.slice(0, id.indexOf("/")).toLowerCase();
-    return PROVEDORES_DIRETOS.has(rotulo) ? rotulo : null;
+  const name = partAfterRoute(id);
+  if (name !== null) {
+    const label = id.slice(0, id.indexOf("/")).toLowerCase();
+    return DIRECT_PROVIDERS.has(label) ? label : null;
   }
-  return provedorDaFamilia(id);
+  return familyProvider(id);
 }
 
-/** O nome do modelo depois da rota, ou `null` quando o id não traz rota. */
-function parteAposARota(id: string): string | null {
-  const corte = id.indexOf("/");
-  return corte > 0 ? id.slice(corte + 1) : null;
+
+function partAfterRoute(id: string): string | null {
+  const cutoff = id.indexOf("/");
+  return cutoff > 0 ? id.slice(cutoff + 1) : null;
 }
 
-/** O fabricante de um NOME de modelo (`claude-sonnet-5` → anthropic), ou `null`. */
-function provedorDaFamilia(nome: string): string | null {
-  for (const familia of FAMILIAS) {
-    if (familia.re.test(nome)) return familia.provedor;
+
+function familyProvider(name: string): string | null {
+  for (const family of FAMILIES) {
+    if (family.re.test(name)) return family.provedor;
   }
   return null;
 }
 
-/** O par é executável pelo provedor que vai atender a chamada? */
-export function validarParProvedorModelo(provider: unknown, modelId: unknown): ResultadoDoPar {
-  const enderecoBruto = String(provider ?? "").trim().toLowerCase();
-  const provedor = FABRICANTE_DO_ENDERECO[enderecoBruto] ?? enderecoBruto;
-  const modelo = String(modelId ?? "").trim();
 
-  if (provedor === "") {
+export function validarParProvedorModelo(provider: unknown, modelId: unknown): ResultadoDoPar {
+  const rawAddress = String(provider ?? "").trim().toLowerCase();
+  const providerLocal = ADDRESS_VENDOR[rawAddress] ?? rawAddress;
+  const model = String(modelId ?? "").trim();
+
+  if (providerLocal === "") {
     return { valido: false, motivo: "the call's provider was empty — there's no address to go to" };
   }
-  if (modelo === "") {
-    return { valido: false, motivo: `the provider "${provedor}" received no model` };
-  }
-  // Agregador serve id de qualquer fabricante — o prefixo é endereço lá.
-  if (AGREGADORES.has(provedor)) return { valido: true };
-  // Provedor fora do catálogo do produto (proxy antigo, id legado): quem sabe
-  // o que ele executa é quem o cadastrou, não esta régua.
-  if (!PROVEDORES_DIRETOS.has(provedor)) return { valido: true };
-
-  const nome = parteAposARota(modelo);
-  if (nome === null) {
-    // Id BARE: só o nome diz de quem é.
-    const familia = provedorDaFamilia(modelo);
-    if (familia === null || familia === provedor) return { valido: true };
-    return { valido: false, motivo: parErrado(modelo, familia, provedor) };
+  if (model === "") {
+    return { valido: false, motivo: `the provider "${providerLocal}" received no model` };
   }
 
-  const rotulo = modelo.slice(0, modelo.indexOf("/")).toLowerCase();
-  if (!PROVEDORES_DIRETOS.has(rotulo)) {
-    // Rota de agregador ou de fabricante que não conhecemos: conservador.
+  if (AGGREGATORS.has(providerLocal)) return { valido: true };
+
+
+  if (!DIRECT_PROVIDERS.has(providerLocal)) return { valido: true };
+
+  const name = partAfterRoute(model);
+  if (name === null) {
+
+    const family = familyProvider(model);
+    if (family === null || family === providerLocal) return { valido: true };
+    return { valido: false, motivo: wrongPair(model, family, providerLocal) };
+  }
+
+  const label = model.slice(0, model.indexOf("/")).toLowerCase();
+  if (!DIRECT_PROVIDERS.has(label)) {
+
     return { valido: true };
   }
-  if (rotulo !== provedor) {
-    return { valido: false, motivo: parErrado(modelo, rotulo, provedor) };
+  if (label !== providerLocal) {
+    return { valido: false, motivo: wrongPair(model, label, providerLocal) };
   }
-  const familia = provedorDaFamilia(nome);
-  if (familia === null || familia === rotulo) return { valido: true };
-  return { valido: false, motivo: `the route "${rotulo}" announces the model "${nome}", but the name belongs to the "${familia}" family` };
+  const family = familyProvider(name);
+  if (family === null || family === label) return { valido: true };
+  return { valido: false, motivo: `the route "${label}" announces the model "${name}", but the name belongs to the "${family}" family` };
 }
 
-function parErrado(modelo: string, provedorDoModelo: string, provedorDaChamada: string): string {
+function wrongPair(model: string, modelProvider: string, callProvider: string): string {
   return (
-    `the model "${modelo}" belongs to the provider "${provedorDoModelo}", and the call's address is "${provedorDaChamada}" — sending it like this would hand over an id that provider doesn't know`
+    `the model "${model}" belongs to the provider "${modelProvider}", and the call's address is "${callProvider}" — sending it like this would hand over an id that provider doesn't know`
   );
 }
 
-/** ═══ A METADE QUE RESOLVE: DE ONDE SAI O PAR QUANDO NINGUÉM ESCOLHEU ════════ */
 
-/** O provedor do produto quando nem a organização nem o legado disseram nada. */
+
+
 export const PROVEDOR_DE_COMPATIBILIDADE = "anthropic";
 
-/** A lista EXPLÍCITA do legado, por provedor — não um default solto. */
+
 export const MODELOS_DE_COMPATIBILIDADE: Readonly<Record<string, string>> = {
   anthropic: "claude-sonnet-5",
 };
 
-/** De onde saiu o par efetivo — vai para o log estruturado. */
+
 export type OrigemDoParEfetivo =
   | "informado"
   | "padrao_da_organizacao"
   | "compatibilidade_do_provedor"
   | "catalogo_do_provedor";
 
-/** `organizations.settings.llm`, como o painel e o onboarding o gravam. */
+
 export interface LlmDaOrganizacao {
   provider?: unknown;
   default_model?: unknown;
 }
 
 export interface PedidoDoParEfetivo {
-  /** O `model` que veio no corpo (`provedor/modelo` no formato legado). */
+
   modeloInformado?: string | null | undefined;
-  /** O `settings.llm` da organização — lido por quem chama (I/O fora daqui). */
+
   llmDaOrganizacao?: LlmDaOrganizacao | null | undefined;
-  /**
-   * O modelo do catálogo (`ai_models`) do provedor efetivo. Vem como FUNÇÃO de
-   * propósito:
-   */
+
   lerModeloDoCatalogo?: ((provider: string) => Promise<string | null>) | undefined;
 }
 
@@ -147,139 +135,136 @@ export type ResultadoDoParEfetivo =
   | { ok: true; provider: string; model: string; origem: OrigemDoParEfetivo }
   | { ok: false; provider: string; model: string; motivo: string };
 
-/** A rota do id quando ela nomeia um provedor que o produto conhece. */
-function provedorDaRota(id: string): string | null {
-  const corte = id.indexOf("/");
-  if (corte <= 0) return null;
-  const rotulo = id.slice(0, corte).toLowerCase();
-  return PROVEDORES_DIRETOS.has(rotulo) || AGREGADORES.has(rotulo) ? rotulo : null;
+
+function routeProvider(id: string): string | null {
+  const cutoff = id.indexOf("/");
+  if (cutoff <= 0) return null;
+  const label = id.slice(0, cutoff).toLowerCase();
+  return DIRECT_PROVIDERS.has(label) || AGGREGATORS.has(label) ? label : null;
 }
 
-/** O par (endereço, modelo) de um id: a rota manda; sem rota, o endereço manda. */
-function parDoId(id: string, provedorDoEndereco: string): { provider: string; model: string } {
-  const nome = id.trim();
-  const rota = provedorDaRota(nome);
-  if (rota !== null) return { provider: rota, model: nome.slice(nome.indexOf("/") + 1) };
-  return { provider: provedorDoEndereco, model: nome };
+
+function idPair(id: string, addressProvider: string): { provider: string; model: string } {
+  const name = id.trim();
+  const route = routeProvider(name);
+  if (route !== null) return { provider: route, model: name.slice(name.indexOf("/") + 1) };
+  return { provider: addressProvider, model: name };
 }
 
-/** O par de um id GRAVADO como padrão da organização. */
-function parDoPadrao(provider: string, gravado: string): { provider: string; model: string } {
-  if (AGREGADORES.has(provider)) return { provider, model: gravado };
-  const prefixo = `${provider}/`;
-  return { provider, model: gravado.startsWith(prefixo) ? gravado.slice(prefixo.length) : gravado };
+
+function defaultPair(provider: string, recorded: string): { provider: string; model: string } {
+  if (AGGREGATORS.has(provider)) return { provider, model: recorded };
+  const prefix = `${provider}/`;
+  return { provider, model: recorded.startsWith(prefix) ? recorded.slice(prefix.length) : recorded };
 }
 
-/** Resolve o par (provedor, modelo) EFETIVO de quem não escolheu — issue #2377. */
+
 export async function resolverParEfetivo(
-  pedido: PedidoDoParEfetivo,
+  request: PedidoDoParEfetivo,
 ): Promise<ResultadoDoParEfetivo> {
-  const informado = String(pedido.modeloInformado ?? "").trim();
-  const daOrganizacao = String(pedido.llmDaOrganizacao?.provider ?? "")
+  const reported = String(request.modeloInformado ?? "").trim();
+  const fromOrganization = String(request.llmDaOrganizacao?.provider ?? "")
     .trim()
     .toLowerCase();
-  const gravado = String(pedido.llmDaOrganizacao?.default_model ?? "").trim();
-  const provedorDoEndereco = daOrganizacao === "" ? PROVEDOR_DE_COMPATIBILIDADE : daOrganizacao;
+  const recorded = String(request.llmDaOrganizacao?.default_model ?? "").trim();
+  const addressProvider = fromOrganization === "" ? PROVEDOR_DE_COMPATIBILIDADE : fromOrganization;
 
-  // 1 · O que veio no corpo é ESCOLHA: vale a rota do id, e o par é conferido.
-  if (informado !== "") {
-    const par = parDoId(informado, provedorDoEndereco);
-    const conferencia = validarParProvedorModelo(par.provider, par.model);
-    if (!conferencia.valido) {
-      return { ok: false, provider: par.provider, model: par.model, motivo: conferencia.motivo };
+
+  if (reported !== "") {
+    const pair = idPair(reported, addressProvider);
+    const review = validarParProvedorModelo(pair.provider, pair.model);
+    if (!review.valido) {
+      return { ok: false, provider: pair.provider, model: pair.model, motivo: review.motivo };
     }
-    return { ok: true, provider: par.provider, model: par.model, origem: "informado" };
+    return { ok: true, provider: pair.provider, model: pair.model, origem: "informado" };
   }
 
-  // 2 · O padrão da organização, quando ele se sustenta.
-  if (gravado !== "") {
-    const par = parDoPadrao(provedorDoEndereco, gravado);
-    if (validarParProvedorModelo(par.provider, par.model).valido) {
-      return { ok: true, provider: par.provider, model: par.model, origem: "padrao_da_organizacao" };
+
+  if (recorded !== "") {
+    const pair = defaultPair(addressProvider, recorded);
+    if (validarParProvedorModelo(pair.provider, pair.model).valido) {
+      return { ok: true, provider: pair.provider, model: pair.model, origem: "padrao_da_organizacao" };
     }
   }
 
-  // 3 · A compatibilidade explícita DESTE provedor (o legado Anthropic).
-  const compatibilidade = MODELOS_DE_COMPATIBILIDADE[provedorDoEndereco];
+
+  const compatibility = MODELOS_DE_COMPATIBILIDADE[addressProvider];
   if (
-    compatibilidade !== undefined &&
-    validarParProvedorModelo(provedorDoEndereco, compatibilidade).valido
+    compatibility !== undefined &&
+    validarParProvedorModelo(addressProvider, compatibility).valido
   ) {
     return {
       ok: true,
-      provider: provedorDoEndereco,
-      model: compatibilidade,
+      provider: addressProvider,
+      model: compatibility,
       origem: "compatibilidade_do_provedor",
     };
   }
 
-  // 4 · O catálogo do provedor efetivo — a régua da publicação do atendente.
-  const doCatalogo = (await pedido.lerModeloDoCatalogo?.(provedorDoEndereco)) ?? "";
-  if (String(doCatalogo).trim() !== "") {
-    const par = parDoPadrao(provedorDoEndereco, String(doCatalogo).trim());
-    if (validarParProvedorModelo(par.provider, par.model).valido) {
-      return { ok: true, provider: par.provider, model: par.model, origem: "catalogo_do_provedor" };
+
+  const fromCatalog = (await request.lerModeloDoCatalogo?.(addressProvider)) ?? "";
+  if (String(fromCatalog).trim() !== "") {
+    const pair = defaultPair(addressProvider, String(fromCatalog).trim());
+    if (validarParProvedorModelo(pair.provider, pair.model).valido) {
+      return { ok: true, provider: pair.provider, model: pair.model, origem: "catalogo_do_provedor" };
     }
   }
 
   return {
     ok: false,
-    provider: provedorDoEndereco,
+    provider: addressProvider,
     model: "",
     motivo:
-      `this installation is on the provider "${provedorDoEndereco}"${(gravado === "" ? "" : ` and the saved default model ("${gravado}") isn't from it`)} — there's no model from this provider to save. Choose the model in AI Agent › Providers`,
+      `this installation is on the provider "${addressProvider}"${(recorded === "" ? "" : ` and the saved default model ("${recorded}") isn't from it`)} — there's no model from this provider to save. Choose the model in AI Agent › Providers`,
   };
 }
 
-/** Lançado por TODOS os caminhos de execução, sempre ANTES da chamada externa. */
+
 export class ParProvedorModeloInvalidoError extends Error {
   readonly code = "par_provedor_modelo_invalido";
   override readonly name = "ParProvedorModeloInvalidoError";
   constructor(
     readonly provider: string,
     readonly model: string,
-    motivo: string,
+    reason: string,
     readonly purpose?: string,
   ) {
     super(
-      `Invalid provider/model pair${purpose ? ` no ponto "${purpose}"` : ""}: ${motivo}. Fix this point's model in AI Agent → Providers (the pair has to be from the same provider). No call was made.`,
+      `Invalid provider/model pair${purpose ? ` no ponto "${purpose}"` : ""}: ${reason}. Fix this point's model in AI Agent → Providers (the pair has to be from the same provider). No call was made.`,
     );
   }
 }
 
-interface Logador {
-  info(msg: string, campos?: Record<string, unknown>): void;
-  warn(msg: string, campos?: Record<string, unknown>): void;
+interface Logger {
+  info(msg: string, fields?: Record<string, unknown>): void;
+  warn(msg: string, fields?: Record<string, unknown>): void;
 }
 
 export interface RegistroDaResolucao {
   organization_id?: string | undefined;
-  /** O ponto de IA (`sentiment_classify`, `agent_turn`, …). */
+
   purpose: string;
   provider: string;
   model: string;
-  /** De onde veio a escolha: `binding`, `credencial_da_organizacao`, `padrao`, … */
+
   origem: string;
-  /** Só quando o par foi recusado: o porquê, em PT-BR. */
+
   motivo?: string | undefined;
 }
 
-/**
- * O log estruturado da execução: provedor, modelo, propósito e origem da
- * configuração em TODA resolução — é o que permite a tela e o operador dizerem …
- */
-export function logarResolucaoDeModelo(log: Logador, registro: RegistroDaResolucao): void {
-  const campos: Record<string, unknown> = {
-    purpose: registro.purpose,
-    provider: registro.provider,
-    model: registro.model,
-    origem_da_configuracao: registro.origem,
-    ...(registro.organization_id ? { organization_id: registro.organization_id } : {}),
-    ...(registro.motivo ? { motivo: registro.motivo } : {}),
+
+export function logarResolucaoDeModelo(log: Logger, record: RegistroDaResolucao): void {
+  const fields: Record<string, unknown> = {
+    purpose: record.purpose,
+    provider: record.provider,
+    model: record.model,
+    origem_da_configuracao: record.origem,
+    ...(record.organization_id ? { organization_id: record.organization_id } : {}),
+    ...(record.motivo ? { motivo: record.motivo } : {}),
   };
-  if (registro.motivo) log.warn("ia: par provedor+modelo recusado antes da chamada", campos);
-  else log.info("ia: par provedor+modelo validado", campos);
+  if (record.motivo) log.warn("ia: par provedor+modelo recusado antes da chamada", fields);
+  else log.info("ia: par provedor+modelo validado", fields);
 }
 
-/** O logger da pilha antiga (`lib/logger`) e o do seam (`obs/logger`) servem aqui. */
-export const logadorPadrao: Logador = logger;
+
+export const logadorPadrao: Logger = logger;

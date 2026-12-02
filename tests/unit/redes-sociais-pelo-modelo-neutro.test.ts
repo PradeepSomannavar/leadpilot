@@ -19,11 +19,11 @@ import {
 
 import { nomeiaProvider } from "../../scripts/lint-channels.pattern";
 
-async function recusaDe(promessa: Promise<unknown>): Promise<Error> {
+async function refusalOf(promise: Promise<unknown>): Promise<Error> {
   try {
-    await promessa;
-  } catch (erro) {
-    return erro as Error;
+    await promise;
+  } catch (error) {
+    return error as Error;
   }
   throw new Error("o envio foi aceito sem credencial — devia ter recusado");
 }
@@ -36,49 +36,49 @@ const ENVELOPE: OutboundEnvelope = {
   body: "olá",
 };
 
-describe("o catálogo declara o Instagram pelo modelo neutro", () => {
-  it("o Instagram tem as duas portas, e a direta é a preferida", () => {
+describe("the catalog declares Instagram by the neutral model", () => {
+  it("Instagram has both ports, and the direct one is preferred", () => {
     const portas = portasDaRede("instagram");
     expect(portas.map((p) => p.id)).toEqual(["direta", "intermediada"]);
-    // Preferida = a primeira declarada: a decisão do dono é que o parceiro seja
-    // porta OPCIONAL, então a direta vem na frente.
+
+
     expect(portaDaRede("instagram").id).toBe("direta");
   });
 
-  it("a porta direta é declarada SEM transporte — é o que trava o #965", () => {
-    const direta = PORTAS_SOCIAIS.direta;
-    expect(direta.implementada).toBe(false);
-    // `null` porque o CHECK de `channel_sessions.provider` não tem valor para
-    // ela, e `ChannelAdapter.provider` é obrigatório: não há adapter a montar.
-    expect(direta.providerNoBanco).toBeNull();
-    // A resposta útil é `null`, e não uma exceção: quem pergunta "dá para montar
-    // a direta hoje?" recebe "não" sem ter que tratar erro.
+  it("the direct port is declared NO transport — this is what stops #965", () => {
+    const direct = PORTAS_SOCIAIS.direta;
+    expect(direct.implementada).toBe(false);
+
+
+    expect(direct.providerNoBanco).toBeNull();
+
+
     expect(portaDisponivel("instagram")?.id).toBe("intermediada");
   });
 
-  it("a porta intermediada é a que já existe, e é a que grava a coluna", () => {
+  it("the intermediate port is the one that already exists, and is the one that records the column", () => {
     expect(PORTAS_SOCIAIS.intermediada.implementada).toBe(true);
     expect(PORTAS_SOCIAIS.intermediada.providerNoBanco).toBe(SOCIAL_PROVIDER);
   });
 
-  it("rede desconhecida falha alto em vez de devolver lista vazia", () => {
+  it("unknown network fails loud instead of returning empty list", () => {
     expect(() => portasDaRede("orkut")).toThrow(/rede_social_desconhecida: orkut/);
     expect(() => portaDaRede("instagram", "satelite" as never)).toThrow(
       /porta_nao_declarada: instagram\/satelite/,
     );
   });
 
-  it("toda rede do catálogo declara ao menos uma porta", () => {
-    for (const rede of SOCIAL_NETWORKS) {
-      expect(rede.portas.length, `${rede.id} não declarou porta`).toBeGreaterThan(0);
+  it("every network in the catalog declares at least one port", () => {
+    for (const network of SOCIAL_NETWORKS) {
+      expect(network.portas.length, `${network.id} não declarou porta`).toBeGreaterThan(0);
     }
   });
 });
 
-describe("CONTROLE: os canais que já existiam continuam declarados", () => {
-  it("as quinze redes do catálogo continuam lá, com o mesmo atendimento", () => {
-    // A lista é escrita à mão de propósito: é a fotografia do que existia antes
-    // do modelo, e é ela que denuncia uma rede que some numa refatoração.
+describe("CONTROL: channels that already existed continue to be declared", () => {
+  it("the fifteen networks in the catalog are still there, with the same service", () => {
+
+
     expect(SOCIAL_NETWORKS.map((r) => r.id)).toEqual([
       "instagram",
       "facebook",
@@ -100,33 +100,33 @@ describe("CONTROLE: os canais que já existiam continuam declarados", () => {
       "instagram",
       "facebook",
     ]);
-    // `googlebusiness` e `telegram` entram aqui de propósito: são as duas redes
-    // que o produto nomeia sem ter transporte próprio, e o modelo não as toca.
+
+
     expect(inboxSupported("googlebusiness")).toBe(false);
     expect(inboxSupported("telegram")).toBe(false);
   });
 
-  it("o vocabulário de canal da conversa não mudou", () => {
+  it("conversation channel vocabulary has not changed", () => {
     expect([...CANAIS_DE_CONVERSA]).toEqual(["whatsapp", "telegram", "instagram", "facebook"]);
   });
 
-  it("a matriz de capabilities segue respondendo por todos os canais de mensagem", () => {
+  it("the capabilities matrix continues to respond to all message channels", () => {
     expect([...PROVIDERS_DE_MENSAGEM]).toEqual([
       "waha",
       "meta_cloud",
       "zernio",
       "zernio_social",
       "datafy",
-      // O canal do bot do Telegram (#3440) é provider de MENSAGEM, com matriz
-      // de capabilities própria — a matriz continua respondendo por todos.
+
+
       "telegram",
     ]);
     for (const provider of PROVIDERS_DE_MENSAGEM) {
       const caps = capabilitiesOf(provider);
       expect(caps, `${provider} sem capabilities`).toBeTruthy();
     }
-    // O canal social continua com o perfil que estava medido — o modelo não
-    // reescreve física de plataforma nenhuma.
+
+
     expect(capabilitiesOf("zernio_social")).toMatchObject({
       freeformOutsideWindow: false,
       requiresTemplates: false,
@@ -135,16 +135,16 @@ describe("CONTROLE: os canais que já existiam continuam declarados", () => {
   });
 });
 
-describe("o adapter de uma porta sem credencial falha dizendo o que falta", () => {
-  it("sem token, recusa com a REDE e a exigência nomeadas — e não toca a rede", async () => {
-    const enviados: OutboundEnvelope[] = [];
-    const transporte: ChannelAdapter = {
+describe("the adapter for a port without credentials fails saying what is missing", () => {
+  it("no token, refuses with the named NETWORK and requirement — and does not touch the network", async () => {
+    const sent: OutboundEnvelope[] = [];
+    const transport: ChannelAdapter = {
       provider: SOCIAL_PROVIDER,
       resolveRecipient: () => "provider-thread",
       isConfigured: () => true,
       codes: { notConfigured: "x", sendFailed: "y", unknownError: "z" },
       async send(envelope) {
-        enviados.push(envelope);
+        sent.push(envelope);
         return { externalId: "nunca-devia-chegar-aqui" };
       },
     };
@@ -153,53 +153,53 @@ describe("o adapter de uma porta sem credencial falha dizendo o que falta", () =
       plataforma: "instagram",
       porta: "intermediada",
       credencial: { conta: "conta-1", token: null },
-      transporte,
+      transporte: transport,
     });
 
     await expect(adapter.send(ENVELOPE)).rejects.toThrow(PortaSemCredencialError);
     await expect(adapter.send(ENVELOPE)).rejects.toThrow(
       "Instagram: the account's credential (access token) is missing to send through partner connection. Reconnect the account in Social networks.",
     );
-    expect(enviados).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
-  it("sem conta e sem token, diz as DUAS coisas que faltam, na ordem da porta", async () => {
+  it("without account and without token, say the TWO missing things, in the order of the door", async () => {
     const adapter = adaptadorDaPorta({
       plataforma: "instagram",
       porta: "intermediada",
       credencial: null,
     });
-    const erro = await recusaDe(adapter.send(ENVELOPE));
-    expect(erro).toBeInstanceOf(PortaSemCredencialError);
-    expect((erro as PortaSemCredencialError).falta).toEqual(["credencial_da_conta"]);
-    expect(erro.message).toContain("Instagram");
-    expect(erro.message).toContain("the account's credential (access token)");
+    const error = await refusalOf(adapter.send(ENVELOPE));
+    expect(error).toBeInstanceOf(PortaSemCredencialError);
+    expect((error as PortaSemCredencialError).falta).toEqual(["credencial_da_conta"]);
+    expect(error.message).toContain("Instagram");
+    expect(error.message).toContain("the account's credential (access token)");
   });
 
-  it("a recusa não nomeia fornecedor — medido pela própria cerca do invariante 1", async () => {
+  it("refusal does not name supplier — measured by the invariant 1 fence itself", async () => {
     const adapter = adaptadorDaPorta({
       plataforma: "instagram",
       porta: "intermediada",
       credencial: { conta: null, token: null },
     });
-    const erro = await recusaDe(adapter.send(ENVELOPE));
-    expect(nomeiaProvider(erro.message)).toBe(false);
-    expect(erro.message).not.toMatch(/zernio|waha|meta_cloud/i);
+    const error = await refusalOf(adapter.send(ENVELOPE));
+    expect(nomeiaProvider(error.message)).toBe(false);
+    expect(error.message).not.toMatch(/zernio|waha|meta_cloud/i);
   });
 
-  it("os códigos também são neutros: `codes` não pode nomear quem opera a porta", () => {
+  it("codes are also neutral: `codes` cannot name who operates the door", () => {
     const adapter = adaptadorDaPorta({
       plataforma: "instagram",
       porta: "intermediada",
       credencial: { conta: "conta-1", token: "tok" },
     });
-    for (const codigo of Object.values(adapter.codes)) {
-      expect(nomeiaProvider(codigo), `${codigo} nomeia fornecedor`).toBe(false);
+    for (const code of Object.values(adapter.codes)) {
+      expect(nomeiaProvider(code), `${code} nomeia fornecedor`).toBe(false);
     }
     expect(adapter.codes.notConfigured).toBe("porta_sem_credencial");
   });
 
-  it("`isConfigured` responde `true` mesmo sem credencial: quem desiste é o send", async () => {
+  it("`isConfigured` responds `true` even without credentials: the one who gives up is the send", async () => {
     const adapter = adaptadorDaPorta({
       plataforma: "instagram",
       porta: "intermediada",
@@ -209,8 +209,8 @@ describe("o adapter de uma porta sem credencial falha dizendo o que falta", () =
     await expect(adapter.send(ENVELOPE)).rejects.toThrow(PortaSemCredencialError);
   });
 
-  it("com credencial e transporte, delega — e devolve o id do transporte", async () => {
-    const enviar = vi.fn(async () => ({ externalId: "id-do-transporte" }));
+  it("with credential and transport, delegates — and returns the transport ID", async () => {
+    const send = vi.fn(async () => ({ externalId: "id-do-transporte" }));
     const adapter = adaptadorDaPorta({
       plataforma: "instagram",
       porta: "intermediada",
@@ -220,14 +220,14 @@ describe("o adapter de uma porta sem credencial falha dizendo o que falta", () =
         resolveRecipient: () => "provider-thread",
         isConfigured: () => true,
         codes: { notConfigured: "x", sendFailed: "y", unknownError: "z" },
-        send: enviar,
+        send: send,
       },
     });
     await expect(adapter.send(ENVELOPE)).resolves.toEqual({ externalId: "id-do-transporte" });
-    expect(enviar).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledOnce();
   });
 
-  it("com credencial e SEM transporte, recusa dizendo que o transporte falta", async () => {
+  it("with credential and WITHOUT transportation, refuses saying that transportation is missing", async () => {
     const adapter = adaptadorDaPorta({
       plataforma: "instagram",
       porta: "intermediada",
@@ -236,7 +236,7 @@ describe("o adapter de uma porta sem credencial falha dizendo o que falta", () =
     await expect(adapter.send(ENVELOPE)).rejects.toThrow(PortaSemTransporteError);
   });
 
-  it("a porta direta não vira adapter: falta valor no CHECK de `channel_sessions.provider`", () => {
+  it("the direct port does not become an adapter: there is no value in the CHECK of `channel_sessions.provider`", () => {
     expect(() =>
       adaptadorDaPorta({
         plataforma: "instagram",
@@ -249,14 +249,14 @@ describe("o adapter de uma porta sem credencial falha dizendo o que falta", () =
     ).toThrow(/direct connection doesn't have a value in channel_sessions\.provider yet/);
   });
 
-  it("rede sem token nenhum: `exigenciasEmFalta` devolve TUDO o que a porta exige", () => {
+  it("network without any tokens: `exigenciasEmFalta` returns EVERYTHING the port requires", () => {
     expect(exigenciasEmFalta(PORTAS_SOCIAIS.direta, null)).toEqual([
       "conta_autorizada",
       "credencial_da_conta",
     ]);
     expect(exigenciasEmFalta(PORTAS_SOCIAIS.intermediada, { conta: "c", token: "t" })).toEqual([]);
-    // Espaço em branco não é credencial: a coluna às vezes volta com `" "` de um
-    // formulário, e tratar isso como "tem" mandaria a recusa para o transporte.
+
+
     expect(exigenciasEmFalta(PORTAS_SOCIAIS.intermediada, { conta: "c", token: "   " })).toEqual([
       "credencial_da_conta",
     ]);

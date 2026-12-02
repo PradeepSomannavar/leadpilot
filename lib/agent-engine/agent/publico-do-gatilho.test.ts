@@ -9,9 +9,9 @@ import {
   type PublicoDoAgente,
 } from './publico-do-gatilho';
 
-const vazio: FatosDoContato = { etiquetas: [], funisAbertos: [] };
+const empty: FatosDoContato = { etiquetas: [], funisAbertos: [] };
 
-function publico(p: Partial<PublicoDoAgente>): PublicoDoAgente {
+function audience(p: Partial<PublicoDoAgente>): PublicoDoAgente {
   return {
     incluirEtiquetas: [],
     excluirEtiquetas: [],
@@ -23,8 +23,8 @@ function publico(p: Partial<PublicoDoAgente>): PublicoDoAgente {
   };
 }
 
-describe('lerPublicoDoGatilho — a leitura defensiva do jsonb', () => {
-  it('lê as seis listas do filters', () => {
+describe('lerPublicoDoGatilho — defensive jsonb reading', () => {
+  it('reads all six filters lists', () => {
     const p = lerPublicoDoGatilho({
       filters: {
         include_tags: ['Cliente Ativo'],
@@ -45,9 +45,9 @@ describe('lerPublicoDoGatilho — a leitura defensiva do jsonb', () => {
     });
   });
 
-  it('só a lista de origem já é um público (não vira "atende todo mundo")', () => {
+  it('an origin list alone defines an audience, not "serves everyone"', () => {
     expect(lerPublicoDoGatilho({ filters: { exclude_sources: ['prospecting'] } })).toEqual(
-      publico({ excluirOrigens: ['prospecting'] }),
+      audience({ excluirOrigens: ['prospecting'] }),
     );
   });
 
@@ -59,54 +59,54 @@ describe('lerPublicoDoGatilho — a leitura defensiva do jsonb', () => {
     ['listas vazias', { filters: { include_tags: [], exclude_tags: [] } }],
     ['lista que não é lista', { filters: { include_tags: 'cliente' } }],
     ['itens que não são texto', { filters: { include_tags: [1, null, true] } }],
-  ])('%s ⇒ null (atende todo mundo, como antes)', (_c, trigger) => {
+  ])('%s ⇒ null, serving everyone as before', (_c, trigger) => {
     expect(lerPublicoDoGatilho(trigger)).toBeNull();
   });
 
-  it('descarta item vazio, tira espaço de borda e repete sem caixa', () => {
+  it('discards empty items, trims outer whitespace and deduplicates case-insensitively', () => {
     const p = lerPublicoDoGatilho({
       filters: { include_tags: ['  Cliente  ', '', 'cliente', 'VIP'] },
     });
     expect(p?.incluirEtiquetas).toEqual(['Client', 'VIP']);
   });
 
-  it('lista malformada não derruba a lista boa (falha aberta por lista)', () => {
+  it('a malformed list does not crash a valid list; fails open per list', () => {
     const p = lerPublicoDoGatilho({
       filters: { include_tags: 42, exclude_pipeline_ids: ['p1'] },
     });
-    expect(p).toEqual(publico({ excluirFunis: ['p1'] }));
+    expect(p).toEqual(audience({ excluirFunis: ['p1'] }));
   });
 });
 
-describe('passaNoPublico — a decisão', () => {
-  it('sem nenhuma lista, todo contato passa', () => {
-    expect(passaNoPublico(publico({}), vazio)).toBe(true);
+describe('passaNoPublico — decision', () => {
+  it('without lists, every contact passes', () => {
+    expect(passaNoPublico(audience({}), empty)).toBe(true);
   });
 
-  it('include_tags: basta UMA etiqueta da lista', () => {
-    const p = publico({ incluirEtiquetas: ['cliente ativo', 'contrato'] });
+  it('include_tags: ONE listed tag suffices', () => {
+    const p = audience({ incluirEtiquetas: ['cliente ativo', 'contrato'] });
     expect(passaNoPublico(p, { etiquetas: ['contrato'], funisAbertos: [] })).toBe(true);
     expect(passaNoPublico(p, { etiquetas: ['prospect'], funisAbertos: [] })).toBe(false);
   });
 
-  it('etiqueta sem diferença de maiúscula, dos dois lados', () => {
-    const p = publico({ incluirEtiquetas: ['Cliente Ativo'] });
+  it('tag matching is case-insensitive on both sides', () => {
+    const p = audience({ incluirEtiquetas: ['Cliente Ativo'] });
     expect(passaNoPublico(p, { etiquetas: ['cliente ativo'], funisAbertos: [] })).toBe(true);
   });
 
-  it('a EXCLUSÃO VENCE a inclusão — o caso do agente de vendas', () => {
-    const vendas = publico({
+  it('EXCLUSION WINS over inclusion, the sales-agent case', () => {
+    const sales = audience({
       incluirEtiquetas: ['prospect', 'cliente ativo'],
       excluirEtiquetas: ['cliente ativo'],
     });
     expect(
-      passaNoPublico(vendas, { etiquetas: ['cliente ativo'], funisAbertos: [] }),
+      passaNoPublico(sales, { etiquetas: ['cliente ativo'], funisAbertos: [] }),
       'cliente com contrato não pode ser atendido pelo agente de vendas',
     ).toBe(false);
   });
 
-  it('include_pipeline_ids: exige negócio ABERTO em um dos funis', () => {
-    const p = publico({ incluirFunis: ['funil-suporte'] });
+  it('include_pipeline_ids: requires an OPEN deal in a listed pipeline', () => {
+    const p = audience({ incluirFunis: ['funil-suporte'] });
     expect(passaNoPublico(p, { etiquetas: [], funisAbertos: ['funil-suporte'] })).toBe(true);
     expect(
       passaNoPublico(p, { etiquetas: [], funisAbertos: [] }),
@@ -115,8 +115,8 @@ describe('passaNoPublico — a decisão', () => {
     expect(passaNoPublico(p, { etiquetas: [], funisAbertos: ['funil-vendas'] })).toBe(false);
   });
 
-  it('exclude_pipeline_ids: contato SEM card nenhum NÃO é barrado', () => {
-    const p = publico({ excluirFunis: ['funil-vendas'] });
+  it('exclude_pipeline_ids: contacts WITHOUT any card are NOT blocked', () => {
+    const p = audience({ excluirFunis: ['funil-vendas'] });
     expect(
       passaNoPublico(p, { etiquetas: [], funisAbertos: [] }),
       'o número novo, sem card, tem de passar por uma exclusão de funil',
@@ -124,68 +124,68 @@ describe('passaNoPublico — a decisão', () => {
     expect(passaNoPublico(p, { etiquetas: [], funisAbertos: ['funil-vendas'] })).toBe(false);
   });
 
-  it('E entre as listas: cumprir a etiqueta não dispensa o funil', () => {
-    const p = publico({ incluirEtiquetas: ['cliente'], incluirFunis: ['funil-suporte'] });
+  it('AND between lists: matching tags does not waive the pipeline requirement', () => {
+    const p = audience({ incluirEtiquetas: ['cliente'], incluirFunis: ['funil-suporte'] });
     expect(passaNoPublico(p, { etiquetas: ['cliente'], funisAbertos: [] })).toBe(false);
     expect(passaNoPublico(p, { etiquetas: ['cliente'], funisAbertos: ['funil-suporte'] })).toBe(true);
   });
 
-  it('exclude_sources: quem nasceu da prospecção NÃO é atendido; quem chegou sozinho é', () => {
-    const atendimento = publico({ excluirOrigens: ['prospecting'] });
+  it('exclude_sources: excludes prospecting contacts but serves direct arrivals', () => {
+    const customerService = audience({ excluirOrigens: ['prospecting'] });
     expect(
-      passaNoPublico(atendimento, { etiquetas: [], funisAbertos: [], origem: 'prospecting' }),
+      passaNoPublico(customerService, { etiquetas: [], funisAbertos: [], origem: 'prospecting' }),
       'a resposta a uma abordagem fica com o agente da prospecção',
     ).toBe(false);
-    expect(passaNoPublico(atendimento, { etiquetas: [], funisAbertos: [], origem: 'whatsapp' })).toBe(true);
+    expect(passaNoPublico(customerService, { etiquetas: [], funisAbertos: [], origem: 'whatsapp' })).toBe(true);
   });
 
-  it('origem sem diferença de maiúscula, dos dois lados', () => {
-    const p = publico({ excluirOrigens: ['Prospecting'] });
+  it('origin matching is case-insensitive on both sides', () => {
+    const p = audience({ excluirOrigens: ['Prospecting'] });
     expect(passaNoPublico(p, { etiquetas: [], funisAbertos: [], origem: 'PROSPECTING' })).toBe(false);
   });
 
-  it('origem desconhecida: não é barrada por exclusão e não entra em "só estas origens"', () => {
-    expect(passaNoPublico(publico({ excluirOrigens: ['prospecting'] }), vazio)).toBe(true);
-    expect(passaNoPublico(publico({ excluirOrigens: ['prospecting'] }), { ...vazio, origem: '  ' })).toBe(true);
-    expect(passaNoPublico(publico({ incluirOrigens: ['whatsapp'] }), vazio)).toBe(false);
+  it('unknown origins pass exclusion but not "only these origins"', () => {
+    expect(passaNoPublico(audience({ excluirOrigens: ['prospecting'] }), empty)).toBe(true);
+    expect(passaNoPublico(audience({ excluirOrigens: ['prospecting'] }), { ...empty, origem: '  ' })).toBe(true);
+    expect(passaNoPublico(audience({ incluirOrigens: ['whatsapp'] }), empty)).toBe(false);
   });
 
-  it('include_sources: basta UMA origem da lista', () => {
-    const p = publico({ incluirOrigens: ['whatsapp', 'site'] });
-    expect(passaNoPublico(p, { ...vazio, origem: 'site' })).toBe(true);
-    expect(passaNoPublico(p, { ...vazio, origem: 'prospecting' })).toBe(false);
+  it('include_sources: ONE listed origin suffices', () => {
+    const p = audience({ incluirOrigens: ['whatsapp', 'site'] });
+    expect(passaNoPublico(p, { ...empty, origem: 'site' })).toBe(true);
+    expect(passaNoPublico(p, { ...empty, origem: 'prospecting' })).toBe(false);
   });
 
-  it('exclusão de origem vence inclusão de etiqueta', () => {
-    const p = publico({ incluirEtiquetas: ['interessado'], excluirOrigens: ['prospecting'] });
+  it('origin exclusion overrides tag inclusion', () => {
+    const p = audience({ incluirEtiquetas: ['interessado'], excluirOrigens: ['prospecting'] });
     expect(passaNoPublico(p, { etiquetas: ['interessado'], funisAbertos: [], origem: 'prospecting' })).toBe(false);
   });
 
-  it('exclusão de funil vence inclusão de etiqueta', () => {
-    const p = publico({ incluirEtiquetas: ['cliente'], excluirFunis: ['funil-vendas'] });
+  it('pipeline exclusion overrides tag inclusion', () => {
+    const p = audience({ incluirEtiquetas: ['cliente'], excluirFunis: ['funil-vendas'] });
     expect(passaNoPublico(p, { etiquetas: ['cliente'], funisAbertos: ['funil-vendas'] })).toBe(false);
   });
 });
 
-describe('avaliarPublico — a decisão COM o motivo', () => {
-  it('público vazio: passa sem regra de exclusão/inclusão', () => {
-    expect(avaliarPublico(publico({}), vazio)).toEqual({ passa: true, regra: 'passou', valor: null });
+describe('avaliarPublico — decision WITH a reason', () => {
+  it('empty audience passes without exclusion/inclusion rules', () => {
+    expect(avaliarPublico(audience({}), empty)).toEqual({ passa: true, regra: 'passou', valor: null });
   });
 
-  it('exclusão de etiqueta vence a inclusão e devolve a ETIQUETA declarada', () => {
-    const vendas = publico({
+  it('tag exclusion overrides inclusion and returns the declared TAG', () => {
+    const salesLocal = audience({
       incluirEtiquetas: ['prospect', 'cliente ativo'],
       excluirEtiquetas: ['cliente ativo'],
     });
-    expect(avaliarPublico(vendas, { etiquetas: ['Cliente Ativo'], funisAbertos: [] })).toEqual({
+    expect(avaliarPublico(salesLocal, { etiquetas: ['Cliente Ativo'], funisAbertos: [] })).toEqual({
       passa: false,
       regra: 'barrado_por_etiqueta_excluida',
       valor: 'cliente ativo',
     });
   });
 
-  it('exclusão de funil devolve o PIPELINE declarado', () => {
-    const p = publico({ excluirFunis: ['funil-vendas'] });
+  it('pipeline exclusion returns the declared PIPELINE', () => {
+    const p = audience({ excluirFunis: ['funil-vendas'] });
     expect(avaliarPublico(p, { etiquetas: [], funisAbertos: ['funil-vendas'] })).toEqual({
       passa: false,
       regra: 'barrado_por_funil_excluido',
@@ -193,8 +193,8 @@ describe('avaliarPublico — a decisão COM o motivo', () => {
     });
   });
 
-  it('inclusão de etiqueta não cumprida: barra sem valor (nada do contato casou)', () => {
-    const p = publico({ incluirEtiquetas: ['cliente ativo'] });
+  it('unmet tag inclusion blocks without a value; no contact data matched', () => {
+    const p = audience({ incluirEtiquetas: ['cliente ativo'] });
     expect(avaliarPublico(p, { etiquetas: ['prospect'], funisAbertos: [] })).toEqual({
       passa: false,
       regra: 'barrado_por_etiqueta_exigida',
@@ -202,8 +202,8 @@ describe('avaliarPublico — a decisão COM o motivo', () => {
     });
   });
 
-  it('inclusão de funil não cumprida: barra sem valor', () => {
-    const p = publico({ incluirFunis: ['funil-contrato'] });
+  it('unmet pipeline inclusion blocks without a value', () => {
+    const p = audience({ incluirFunis: ['funil-contrato'] });
     expect(avaliarPublico(p, { etiquetas: [], funisAbertos: ['funil-vendas'] })).toEqual({
       passa: false,
       regra: 'barrado_por_funil_exigido',
@@ -211,38 +211,38 @@ describe('avaliarPublico — a decisão COM o motivo', () => {
     });
   });
 
-  it('exclusão de origem devolve a ORIGEM declarada', () => {
-    const p = publico({ excluirOrigens: ['prospecting'] });
-    expect(avaliarPublico(p, { ...vazio, origem: 'Prospecting' })).toEqual({
+  it('origin exclusion returns the declared ORIGIN', () => {
+    const p = audience({ excluirOrigens: ['prospecting'] });
+    expect(avaliarPublico(p, { ...empty, origem: 'Prospecting' })).toEqual({
       passa: false,
       regra: 'barrado_por_origem_excluida',
       valor: 'prospecting',
     });
   });
 
-  it('inclusão de origem não cumprida: barra sem valor', () => {
-    const p = publico({ incluirOrigens: ['whatsapp'] });
-    expect(avaliarPublico(p, { ...vazio, origem: 'prospecting' })).toEqual({
+  it('unmet origin inclusion blocks without a value', () => {
+    const p = audience({ incluirOrigens: ['whatsapp'] });
+    expect(avaliarPublico(p, { ...empty, origem: 'prospecting' })).toEqual({
       passa: false,
       regra: 'barrado_por_origem_exigida',
       valor: null,
     });
   });
 
-  it('CONCORDÂNCIA: em toda a matriz, `passaNoPublico` == `avaliarPublico().passa`', () => {
-    const publicos = [
-      publico({}),
-      publico({ incluirEtiquetas: ['cliente'] }),
-      publico({ excluirEtiquetas: ['cliente'] }),
-      publico({ incluirEtiquetas: ['cliente'], excluirEtiquetas: ['cliente'] }),
-      publico({ incluirFunis: ['p1'], excluirEtiquetas: ['cliente'] }),
-      publico({ incluirEtiquetas: ['cliente'], incluirFunis: ['p1'], excluirFunis: ['p2'] }),
-      publico({ excluirFunis: ['p1'], incluirFunis: ['p1'] }),
-      publico({ excluirOrigens: ['prospecting'] }),
-      publico({ incluirOrigens: ['whatsapp'], excluirEtiquetas: ['cliente'] }),
-      publico({ incluirOrigens: ['prospecting'], excluirOrigens: ['prospecting'] }),
+  it('AGREEMENT: throughout the matrix, `passaNoPublico` == `avaliarPublico().passa`', () => {
+    const audiences = [
+      audience({}),
+      audience({ incluirEtiquetas: ['cliente'] }),
+      audience({ excluirEtiquetas: ['cliente'] }),
+      audience({ incluirEtiquetas: ['cliente'], excluirEtiquetas: ['cliente'] }),
+      audience({ incluirFunis: ['p1'], excluirEtiquetas: ['cliente'] }),
+      audience({ incluirEtiquetas: ['cliente'], incluirFunis: ['p1'], excluirFunis: ['p2'] }),
+      audience({ excluirFunis: ['p1'], incluirFunis: ['p1'] }),
+      audience({ excluirOrigens: ['prospecting'] }),
+      audience({ incluirOrigens: ['whatsapp'], excluirEtiquetas: ['cliente'] }),
+      audience({ incluirOrigens: ['prospecting'], excluirOrigens: ['prospecting'] }),
     ];
-    const fatos: FatosDoContato[] = [
+    const facts: FatosDoContato[] = [
       { etiquetas: [], funisAbertos: [] },
       { etiquetas: [], funisAbertos: [], origem: 'prospecting' },
       { etiquetas: ['cliente'], funisAbertos: ['p1'], origem: 'WhatsApp' },
@@ -252,19 +252,19 @@ describe('avaliarPublico — a decisão COM o motivo', () => {
       { etiquetas: ['outro'], funisAbertos: ['p1', 'p2'] },
       { etiquetas: ['outro'], funisAbertos: ['p3'] },
     ];
-    for (const p of publicos) {
-      for (const f of fatos) {
+    for (const p of audiences) {
+      for (const f of facts) {
         expect(passaNoPublico(p, f), `${JSON.stringify(p)} × ${JSON.stringify(f)}`).toBe(avaliarPublico(p, f).passa);
       }
     }
   });
 });
 
-describe('carregarFatosDoContato — uma consulta, com a organização no filtro', () => {
-  it('lê etiquetas e origem da ficha e os funis dos negócios ABERTOS', async () => {
+describe('carregarFatosDoContato — one query with an organization filter', () => {
+  it('reads record tags and origin plus pipelines of OPEN deals', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [{ tags: ['VIP'], source: 'prospecting', funis: ['p1', 'p2'] }] });
-    const fatos = await carregarFatosDoContato({ query } as never, 'org1', 'contato1');
-    expect(fatos).toEqual({ etiquetas: ['VIP'], funisAbertos: ['p1', 'p2'], origem: 'prospecting' });
+    const factsLocal = await carregarFatosDoContato({ query } as never, 'org1', 'contato1');
+    expect(factsLocal).toEqual({ etiquetas: ['VIP'], funisAbertos: ['p1', 'p2'], origem: 'prospecting' });
 
     const [sql, params] = query.mock.calls[0] as [string, unknown[]];
     expect(params).toEqual(['org1', 'contato1']);
@@ -272,7 +272,7 @@ describe('carregarFatosDoContato — uma consulta, com a organização no filtro
     expect(sql, "só negócio aberto conta como 'estar no funil'").toMatch(/status\s*=\s*'open'/);
   });
 
-  it('contato inexistente devolve fatos vazios (não é erro)', async () => {
+  it('missing contact returns empty facts, not an error', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
     await expect(carregarFatosDoContato({ query } as never, 'org1', 'sumiu')).resolves.toEqual({
       etiquetas: [],
@@ -281,7 +281,7 @@ describe('carregarFatosDoContato — uma consulta, com a organização no filtro
     });
   });
 
-  it('erro de banco SOBE — quem chama deixa a fila re-tentar', async () => {
+  it('database errors PROPAGATE so the caller lets the queue retry', async () => {
     const query = vi.fn().mockRejectedValue(new Error('db fora do ar'));
     await expect(carregarFatosDoContato({ query } as never, 'org1', 'c1')).rejects.toThrow(
       'db fora do ar',

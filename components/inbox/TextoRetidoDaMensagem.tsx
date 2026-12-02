@@ -5,50 +5,47 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 
-/** O botão **Ver texto retido** da mensagem que o CONTATO apagou (#4500). */
-type Estado = "oculto" | "verificando" | "revelado" | "negado" | "indisponivel";
+type State = "oculto" | "verificando" | "revelado" | "negado" | "indisponivel";
 
-export function TextoRetidoDaMensagem({ mensagemId }: { mensagemId: string }) {
+export function TextoRetidoDaMensagem({ mensagemId: messageId }: { mensagemId: string }) {
   const t = useT();
-  const [estado, setEstado] = useState<Estado>("oculto");
-  const [texto, setTexto] = useState<string | null>(null);
+  const [state, setState] = useState<State>("oculto");
+  const [text, setText] = useState<string | null>(null);
 
-  const revelar = async () => {
-    setEstado("verificando");
+  const reveal = async () => {
+    setState("verificando");
     try {
-      const resposta = await fetch(`/api/v1/messages/${mensagemId}/texto-retido`, {
+      const response = await fetch(`/api/v1/messages/${messageId}/texto-retido`, {
         method: "POST",
         headers: { accept: "application/json" },
       });
-      const corpo = (await resposta.json().catch(() => null)) as
+      const body = (await response.json().catch(() => null)) as
         | { data?: { texto?: unknown } }
         | null;
-      const revelado = corpo?.data?.texto;
-      if (resposta.ok && typeof revelado === "string" && revelado.trim()) {
-        setTexto(revelado);
-        setEstado("revelado");
+      const revealed = body?.data?.texto;
+      if (response.ok && typeof revealed === "string" && revealed.trim()) {
+        setText(revealed);
+        setState("revelado");
         return;
       }
-      // 403 é a única resposta que significa "perfil não autorizado"; qualquer
-      // outra (409, 500, rede) é indisponibilidade, não recusa.
-      setEstado(resposta.status === 403 ? "negado" : "indisponivel");
+      setState(response.status === 403 ? "negado" : "indisponivel");
     } catch {
-      setEstado("indisponivel");
+      setState("indisponivel");
     }
   };
 
-  if (estado === "revelado" && texto) {
+  if (state === "revelado" && text) {
     return (
       <p
         data-testid="texto-retido"
         className="whitespace-pre-wrap wrap-anywhere border-t border-current/20 pt-1 leading-snug"
       >
-        {texto}
+        {text}
       </p>
     );
   }
 
-  if (estado === "verificando") {
+  if (state === "verificando") {
     return (
       <p role="status" className="text-[11px] italic leading-snug opacity-80">
         {t("Checking permission…")}
@@ -56,7 +53,7 @@ export function TextoRetidoDaMensagem({ mensagemId }: { mensagemId: string }) {
     );
   }
 
-  if (estado === "negado") {
+  if (state === "negado") {
     return (
       <p role="status" className="text-[11px] italic leading-snug opacity-80">
         {t("You don't have permission to see this text")}
@@ -64,7 +61,7 @@ export function TextoRetidoDaMensagem({ mensagemId }: { mensagemId: string }) {
     );
   }
 
-  if (estado === "indisponivel") {
+  if (state === "indisponivel") {
     return (
       <p role="status" className="text-[11px] italic leading-snug opacity-80">
         {t("Text not available")}
@@ -78,7 +75,7 @@ export function TextoRetidoDaMensagem({ mensagemId }: { mensagemId: string }) {
       size="sm"
       variant="ghost"
       className="h-6 px-2 text-[11px]"
-      onClick={() => void revelar()}
+      onClick={() => void reveal()}
     >
       {t("View withheld text")}
     </Button>

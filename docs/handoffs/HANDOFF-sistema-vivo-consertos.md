@@ -1,403 +1,403 @@
-# HANDOFF — Consertos sob a doutrina do Sistema Vivo
+# HANDOFF — Repairs under the doctrine of the Living System
 
-> Documento **vivo**. Toda afirmação declara o SHA de onde foi medida. Número sem SHA não compara.
+> Document **live**. Every statement states the SHA from which it was measured. Number without SHA does not compare.
 >
 > Base: `origin/main` = **`b9f2ca51`** · branch `fix/sistema-vivo-operador` · worktree `DeskcommCRM-sv`
-> Origem: auditoria do PR #181 ("os três papéis do agente", squash `9249e6f2`) contra
-> [`docs/doctrine/sistema-vivo.md`](../../docs/doctrine/sistema-vivo.md) — 13 agentes, 86 achados,
-> **79 sobreviveram** ao cético, mais 8 do crítico de completude.
+> Source: PR audit #181 ("the three roles of the agent", squash `9249e6f2`) against
+> [`docs/doctrine/sistema-vivo.md`](../../docs/doctrine/sistema-vivo.md) — 13 agents, 86 finds,
+> **79 survived** the skeptic, plus 8 from the completeness critic.
 
 ---
 
-## Por que a base é a main e não a branch da sessão
+## Why is the base the main one and not the session branch
 
-A sessão começou em `feat/indice-de-atrito`, **111 commits atrás** da main. Consertar ali seria
-consertar contra alvo em movimento — e a main já continha o PR #181. Worktree dedicado, criado da
-main, com `node_modules` real.
+The session started at `feat/indice-de-atrito`, **111 commits ago** from main. Fixing it there would be
+fix against moving target — and the main already contained the PR #181. Dedicated Worktree, created from
+main, with `node_modules` real.
 
-**Havia outra sessão viva na máquina** (`397eb824`, rodando vitest e `test:db`). Nenhum processo dela
-foi tocado, e as suítes daqui foram sequenciadas: máquina saturada forja falha, e falha forjada custa
-mais caro que a que ela esconde.
+**There was another live session on the machine** (`397eb824`, running vitest and `test:db`). No lawsuit from her
+was played, and the suites here were sequenced: saturated machine forges failure, and forged failure costs
+more expensive than the one it hides.
 
 ---
 
-## Linha de base, medida antes de tocar em nada (`b9f2ca51`)
+## Baseline, measured before touching anything (`b9f2ca51`)
 
-| medida | valor |
+| measure | value |
 |---|---|
-| `pnpm test:unit` | **310 arquivos / 3209 testes** verdes |
-| `pnpm lint` | 0 erros, 188 warnings |
-| `pnpm typecheck` | limpo |
+| `pnpm test:unit` | **310 files / 3209 tests** green |
+| `pnpm lint` | 0 errors, 188 warnings |
+| `pnpm typecheck` | clean |
 | `pnpm test:e2e` (39 specs) | **111 passed / 4 failed**, 14m1s |
-| specs em `tests/e2e/` × listadas no CI | **39 × 36** |
+| specs at `tests/e2e/` × listed on CI | **39 × 36** |
 
 ---
 
-## Estado final, medido (`8e5dcdac`)
+## Final state, measured (`8e5dcdac`)
 
-| medida | valor | contra o baseline |
+| measure | value | against the baseline |
 |---|---|---|
-| `pnpm test:unit` | **332 arquivos / 3502 testes** verdes | +22 arquivos, +293 casos (55 commits da main + os meus) |
-| `pnpm lint` | 0 erros, 235 warnings | **0 nos meus arquivos** — um import morto que eu deixei foi medido e removido |
-| `pnpm typecheck` | **exit 0** (medido sem pipe) | igual |
-| `pnpm test:db` | Operador **10/10** · chave do turno **4/4** · camadas **8/8** | os de camadas rodam com o baseline em install E update |
-| specs × listadas | 39 × **38 rodam + 1 declarada fora** | soma conferida por gate |
+| `pnpm test:unit` | **332 files / 3502 tests** green | +22 files, +293 cases (55 commits from main + mine) |
+| `pnpm lint` | 0 errors, 235 warnings | **0 in my files** — a dead import I left was measured and removed |
+| `pnpm typecheck` | **exit 0** (measured without pipe) | equal |
+| `pnpm test:db` | Operator **10/10** · shift key **4/4** · layers **8/8** | the layer ones run with the baseline in install E update |
+| specs × listed | 39 × **38 spin + 1 declared out** | sum checked by gate |
 
-> **Sobre "typecheck limpo" no meio da sessão:** eu afirmei isso medindo com `| tail`, que mascara o
-> exit code. Medido sem pipe, estava **quebrado** — num arquivo meu, já commitado. Consertado em
-> `639f0894`. A lição não é nova neste repo e eu a repeti.
+> **About "clear typecheck" mid-session:** I stated this by measuring with `| tail`, which masks the
+> exit code. Measured without a pipe, it was **broken** — in my file, already committed. Fixed in
+> `639f0894`. The lesson is not new in this repo and I repeated it.
 
 ---
 
-## O que foi consertado
+## What was fixed
 
-### 1 · A migration 0129 derrubou três avisos da Central · `2b75d51e`
+### 1 · Migration 0129 dropped three warnings from Central · `2b75d51e`
 
-`agent_inbox_items_kind_check` é derrubada e reconstruída a cada kind novo — sete vezes até aqui — e o
-contrato implícito é que cada reconstrução repita a lista inteira. A 0129 reconstruiu a partir de uma
-lista anterior à 0111 e perdeu **`promise_unfulfilled`** (o aviso do papel Operador),
-`contact_proposal_expired` e `other`.
+`agent_inbox_items_kind_check` is torn down and rebuilt with each new kind — seven times so far — and the
+implicit contract is that each reconstruction repeats the entire list. 0129 was rebuilt from a
+list before 0111 and missed **`promise_unfulfilled`** (the Operator role warning),
+`contact_proposal_expired` and `other`.
 
-- **Medido:** a cadeia termina em **15** valores; o `baseline.sql` tem **18**. O kit self-host nunca
-  foi atingido — quem quebra é o clone que aplica migrations pelo Supabase CLI, o caminho versionado.
-- **Modo de falha:** `insertInboxItem` bate 23514, quem chama captura e emite `log.warn` de propósito,
-  e a Central **para de receber** o sinal. Ninguém vê erro; alguém deixa de ver aviso.
-- **Prova de comportamento** (Postgres real, não leitura de arquivo):
+- **Measured:** the chain ends in **15** values; `baseline.sql` has **18**. The self-host kit never
+  was hit — the one that breaks is the clone that applies migrations via the Supabase CLI, the versioned path.
+- **Failure mode:** `insertInboxItem` hits 23514, the caller captures and issues `log.warn` on purpose,
+  and the Central **stops receiving** the signal. No one sees error; someone stops seeing warning.
+- **Proof of behavior** (Postgres real, not file reading):
 
-  | estado | valores | aceita `promise_unfulfilled`? |
+  | status | values | accept `promise_unfulfilled`? |
   |---|---|---|
-  | após 0124 | 17 | sim |
-  | após 0129 | 15 | **não** — `violates check constraint` |
-  | após 0131 | 18 | sim — `INSERT 0 1` |
+  | after 0124 | 17 | yes |
+  | after 0129 | 15 | **no** — `violates check constraint` |
+  | after 0131 | 18 | yes — `INSERT 0 1` |
 
-- **Gate da classe:** `tests/unit/migrations-nao-encolhem-vocabulario.test.ts`, duas asserções que
-  medem coisas diferentes — monotonicidade (o evento, com allowlist justificada) e
-  cadeia-igual-ao-baseline (a consequência, sem allowlist). Sabotagem: tirar a 0131 → **1**; migration
-  nova que encolhe → **2**. Previsões 1 e 2.
-- **De brinde:** o gate achou a **primeira** instância da classe, que eu não procurava — a 0062, de
-  22/07, perdeu `followup_dead` e foi reparada um dia depois pela 0065 (`reconcile_inbox_kind_check`).
-  A 0129 reincidiu *citando no próprio comentário* a lição que violava: aquela era sobre **blocos**, o
-  mecanismo é sobre **listas**.
+- **Class gate:** `tests/unit/migrations-nao-encolhem-vocabulario.test.ts`, two assertions that
+measure different things — monotonicity (the event, with justified allowlist) and
+string-equals-baseline (the consequence, without allowlist). Sabotage: take out 0131 → **1**; migration
+nova that shrinks → **2**. Predictions 1 and 2.
+- **Toast:** gate found the **first** instance of the class, which I wasn't looking for — 0062, from
+22/07, lost `followup_dead` and was repaired a day later by 0065 (`reconcile_inbox_kind_check`).
+0129 reoffended *citing in her own comment* the lesson she violated: that one was about **blocks**, the
+mechanism is about **lists**.
 
-### 2 · A suíte e2e não rodava num worktree limpo · `fdcf7e80`
+### 2 · The e2e suite did not run on a clean worktree · `fdcf7e80`
 
-`pnpm e2e:build && pnpm test:e2e` — o caminho documentado — morria antes do primeiro teste. As duas
-proteções se anulavam: `envDoE2E()` injetava o ambiente só no `webServer`, e `env-de-teste.ts` caía no
-`.env.local`, que **não existe de propósito** no worktree isolado. O CI não notava porque contorna por
-dois caminhos, um deles `cp .env.e2e .env.local` — recriando o arquivo cuja ausência é a proteção.
+`pnpm e2e:build && pnpm test:e2e` — the documented path — died before the first test. The two
+protections were canceled: `envDoE2E()` injected the environment only into `webServer`, and `env-de-teste.ts` fell into
+`.env.local`, which **does not exist on purpose** in the isolated worktree. The IC didn't notice because it bypassed
+two paths, one of them `cp .env.e2e .env.local` — recreating the file whose absence is the protection.
 
-Prova com uma variável mudada, shell sem credenciais (impresso antes de rodar): antes
-`Sem credenciais do Supabase`; depois **7 passed (24,1s)**.
+Test with a changed variable, shell without credentials (printed before running): before
+`Sem credenciais do Supabase`; then **7 passed (24.1s)**.
 
-### 3 · O alarme de destino mentia no estado misto · `4c8cd222`
+### 3 · Target alarm lied in mixed state · `4c8cd222`
 
-`anunciarDestino` decidia o rótulo só por `c.url`. Mas `dbUrl` cai no `.env.local` sozinha, então com
-`.env.e2e` exportado e um `.env.local` de trabalho no disco a API vai para o local e o **Postgres para
-a produção** — e são 15 arquivos que abrem `pg.Pool` com esse valor. A função criada para tornar
-visível a escrita acidental não cobria o canal que o fallback põe em risco. 10 testes; sabotagens 2 e
-1, previstas 2 e 1; a senha do Postgres nunca vai ao log, com teste próprio.
+`anunciarDestino` decided the label just by `c.url`. But `dbUrl` falls into `.env.local` alone, so with
+`.env.e2e` exported and a working `.env.local` on disk the API goes to local and the **Postgres to
+production** — and there are 15 files that open `pg.Pool` with this value. The function created to make
+visible the accidental writing did not cover the channel that the fallback puts at risk. 10 tests; sabotages 2 and
+1, predicted 2 and 1; Postgres's password never goes into the log, with its own test.
 
-### 4 · O Operador escrevia no CRM depois de o humano assumir · `ec9a6faa`
+### 4 · The Operator wrote to the CRM after the human took over · `ec9a6faa`
 
-**O pior achado da auditoria.** `isLeadInHandoff` guardava três dos quatro handlers de turno e **zero**
-vezes o `operator-turn`. Não foi linha esquecida: a guarda foi posta na *função* de turno, e o Operador
-é um job separado que ela enfileira. E o instante importa — o handoff nasce durante o turno (tool
-`request_human_handoff`) ou depois (o "assumir eu" da tela), então só o início da **execução** lê o
-estado que vale.
+**The worst finding of the audit.** `isLeadInHandoff` kept three of the four shift handlers and **zero**
+times `operator-turn`. It was not a forgotten line: the guard was put on shift *role*, and the Operator
+it's a separate job that she queues. And the moment matters — the handoff is born during the shift (tool
+`request_human_handoff`) or later (the "assume me" of the screen), so only the beginning of **execution** reads the
+state that counts.
 
-- Formato igual ao dos irmãos (registrar o motivo e sair) de propósito: `followup-turn.ts:432` faz
-  exatamente isso. Persistir o desfecho é trabalho separado e vale para os quatro do mesmo jeito.
-- **Prova:** `tests/invariants/operador-nao-pisa-no-humano.test.ts`, 4 casos contra Postgres real
-  (baseline install + update), rodando o **handler**, não afirmando que a linha existe. Os dois braços
-  do `or` têm caso próprio, mais o caso do silêncio **vencido** (na direção oposta: uma guarda que
-  lesse `is not null` silenciaria o papel para sempre). O primeiro caso é a **guarda de vacuidade**.
-- Sabotagem: apagar a guarda → **2 failed | 2 passed**, previsão 2. Os dois casos de handoff caem, o
-  controle e o do silêncio vencido seguem verdes.
+- Format the same as the brothers (register the reason and leave) on purpose: `followup-turn.ts:432` does
+exactly that. Persisting the outcome is a separate task and applies to all four in the same way.
+- **Proof:** `tests/invariants/operador-nao-pisa-no-humano.test.ts`, 4 cases against Postgres real
+(baseline install + update), running **handler**, not asserting that the line exists. The two arms
+of `or` have their own case, plus the case of silence **defeated** (in the opposite direction: a guard who
+reading `is not null` would silence the paper forever). The first case is **vacuity guard**.
+- Sabotage: clear guard → **2 failed | 2 passed**, prediction 2. Both handoff cases fall, the
+control and that of conquered silence remain green.
 
-### 5 · A cobertura do e2e deixa de ser prosa digitada · `ac026651` + `c42b6553`
+### 5 · e2e coverage stops being typed prose · `ac026651` + `c42b6553`
 
-39 arquivos no disco, 36 nas listas, e o passo que existia para declarar a lacuna afirmava "32 de 33".
-As ausentes eram as novas — entre elas `agente-papeis-operador.spec.ts`, a prova de tela do épico dos
-três papéis, apresentada como 7/7 e que **nunca rodou em job nenhum**.
+39 files on disk, 36 in lists, and the step that existed to declare the gap stated "32 of 33".
+The absent ones were the new ones — among them `agente-papeis-operador.spec.ts`, the screen test of the epic of
+three roles, presented as 7/7 and which **never appeared in any job**.
 
-Agora há uma fonte por lista, o summary **conta**, e `tests/unit/e2e-cobertura-completa.test.ts` guarda
-três propriedades com três modos de falha: completude, vigência (filtro que não casa nada deixa o job
-verde) e **consumo** (declarar não é executar). Sabotagens: 1 + 1 + 1, cada uma num teste diferente.
+Now there is one source per list, the summary **counts**, and `tests/unit/e2e-cobertura-completa.test.ts` stores
+three properties with three failure modes: completeness, validity (filter that matches nothing leaves the job
+green) and **consumption** (declaring is not executing). Sabotages: 1 + 1 + 1, each in a different test.
 
-> **Correção da minha própria decisão** (`c42b6553`): eu vi um caso da `prova-painel-provedores` passar
-> e concluí que o arquivo estava verde. Errado — 2 de 6 falhavam, e o caso F3 não podia passar no CI:
-> exige >50 modelos da OpenRouter e o catálogo chegava lá com 2 linhas. A spec passava onde o dado por
-> acaso existe, e ela foi para `FORA_DO_CI` com o motivo medido.
+> **Correction of my own decision** (`c42b6553`): I saw a case from `prova-painel-provedores` pass
+> and I concluded that the file was green. Wrong — 2 out of 6 failed, and case F3 could not pass CI:
+> requires >50 models from OpenRouter and the catalog arrived there with 2 lines. The spec passed where the given by
+> happens to exist, and it went to `FORA_DO_CI` with the measured reason.
 >
-> **E depois voltou** (`12e32806`): a main criou `scripts/seed-e2e-catalogo-openrouter.ts` e o job
-> passou a semeá-lo — o docstring do seed diz exatamente o que eu tinha medido ("a spec media a SORTE
-> do ambiente"). A condição que a excluía deixou de existir. Hoje `FORA_DO_CI` tem um item só,
-> `vps-fresh-onboarding`, que é a P0 da doutrina de QA Visual e depende de infra externa.
+> **And then it came back** (`12e32806`): main created `scripts/seed-e2e-catalogo-openrouter.ts` and the job
+> went on to seed it — the seed's docstring says exactly what I had measured ("a spec measures LUCK
+> from the environment"). The condition that excluded it no longer exists. Today `FORA_DO_CI` has just one item,
+> `vps-fresh-onboarding`, which is P0 of the Visual QA doctrine and depends on external infrastructure.
 
-### 6 · Duas mutações perdiam a auditoria em silêncio · `639f0894`
+### 6 · Two mutations silently lost the audit · `639f0894`
 
-Achado nos **logs** da corrida, não em leitura de código: `invalid input syntax for type uuid:
-"stage_classifier"` em `ai.purpose_binding_updated`. `resource_id` é uuid, `purpose` é chave natural em
-text; audit é fire-and-forget por doutrina, então a gravação seguia, a tela dizia "salvo" e a trilha
-não tinha a linha.
+Found in the **logs** of the race, not when reading code: `invalid input syntax for type uuid:
+"stage_classifier"` in `ai.purpose_binding_updated`. `resource_id` is uuid, `purpose` is a natural key in
+text; audit is fire-and-forget by doctrine, so the recording continued, the screen said "saved" and the track
+there was no line.
 
-Procurando a **classe**, a varredura achou uma segunda ocorrência que ninguém tinha visto:
-`ai.skill_uninstalled` mandava o NOME da skill (`skill_pointers` é chaveada por `(organization_id,
-name)`). Um DELETE perdendo a própria auditoria.
+Looking for the **class**, the scan found a second occurrence that no one had seen:
+`ai.skill_uninstalled` sent the NAME of the skill (`skill_pointers` is keyed by `(organization_id,
+name)`). A DELETE losing the audit itself.
 
-Gate: `tests/unit/audit-resource-id-e-uuid.test.ts` varre as 149 chamadas e exige que todo `resourceId`
-termine em id/Id/_id ou seja `null` — **allowlist, não denylist**, com as 7 exceções legítimas
-declaradas e um teste cobrando que exceção órfã seja removida.
+Gate: `tests/unit/audit-resource-id-e-uuid.test.ts` scans the 149 calls and demands that every `resourceId`
+end in id/Id/_id i.e. `null` — **allowlist, not denylist**, with the 7 legitimate exceptions
+declared and a test demanding that the orphan exception be removed.
 
-### 7 · Três defeitos que só apareceram ao RODAR a suíte · `3ebb6ba5`
+### 7 · Three defects that only appeared when RUNNING the suite · `3ebb6ba5`
 
-- **`escalacao-ciclo` morria em 0ms** porque o re-seed de credenciais (disparado por rotação de TOTP de
-  outra sessão) apaga o bloco `escalacao` do `.e2e-creds.json`. A spec passa a semear a própria
-  precondição. Prova: apaguei o bloco e o teste avançou da linha 124 para a 152.
-- **A mesma spec disparava `tsx --env-file=.env.local`** — o arquivo cuja ausência é a proteção. Única
-  ocorrência **executável** no repo; o gate não a pegava porque sua regex procura `readFileSync`.
-- **A suíte destruía a evidência versionada.** `qa-agente-usa-as-maos.spec.ts` grava em
-  `evidence/ia-360-w4/medicao-vazamento/turnos/`, que é fixture de `projecao-conversador.test.ts`. Sem
-  chave de IA, os 10 cenários voltaram HTTP 400 e o carimbo `rodou: false` cobriu os turnos reais — a
-  medição histórica do vazamento de 30%. Três testes de unidade ficaram vermelhos e o **controle
-  positivo deles** disse por quê. A falha agora vai para `__falhou.json`, ao lado.
-- **O gate passa a medir código, não prosa:** documentar o item acima *dentro* da spec reprovou o gate,
-  porque o comentário citava os dois literais que a regex procura. Comentário não executa. Controle
-  positivo depois de afrouxar: violação real injetada → **2** reprovações (previ 1; são 2 porque o
-  arquivo está nas duas baterias).
+- **`escalacao-ciclo` died in 0ms** because credential re-seeding (triggered by TOTP rotation of
+another session) deletes the `escalacao` block from `.e2e-creds.json`. The spec starts to seed its own
+precondition. Test: I deleted the block and the test advanced from line 124 to 152.
+- **The same spec triggered `tsx --env-file=.env.local`** — the file whose absence is the protection. Unique
+**runnable** occurrence in repo; gate didn't catch it because its regex looks for `readFileSync`.
+- **The suite destroyed versioned evidence.** `qa-agente-usa-as-maos.spec.ts` writes to
+`evidence/ia-360-w4/medicao-vazamento/turnos/`, which is `projecao-conversador.test.ts`'s fixture. Without
+AI key, the 10 scenarios returned HTTP 400 and the `rodou: false` stamp covered the actual shifts — the
+historical leakage measurement of 30%. Three unit tests turned red and the **control
+positive of them** said why. The fault now goes to `__falhou.json`, next door.
+- **The gate starts measuring code, not prose:** documenting the above item *within* the spec failed the gate,
+because the comment cited the two literals that the regex looks for. Comment does not execute. Control
+positive after loosening: real violation injected → **2** failures (I predicted 1; there are 2 because the
+file is on both batteries).
 
 ---
 
-### 8 · O desfecho do Operador passa a existir, e o aviso apura antes de afirmar · `9f5a7ee7`
+### 8 · The Operator's outcome comes into existence, and the warning checks before stating · `9f5a7ee7`
 
-O **P1-C3**, com C1 e C4 junto (a mesma linha de código). O retorno de `runModelCall` era
-descartado, e disso saíam três defeitos: o desfecho não tinha o que persistir (virou `log.info` no
-stdout de um contêiner que o próprio arquivo declara não ser superfície), o aviso da Central usou um
-PROXY — a contagem de promessas **declaradas**, que é fato sobre o Conversador —, e afirmava
-"o sistema ainda não registrou o cumprimento", veredito que nenhuma linha apurava.
+**P1-C3**, with C1 and C4 together (the same line of code). `runModelCall`'s return was
+discarded, and from this came three defects: the outcome had nothing to persist (it became `log.info` in the
+stdout of a container that the file itself declares is not a surface), the Central warning used a
+PROXY — the count of promises **declared**, which is a fact about the Conversator — and stated
+"the system has not yet registered compliance", a verdict that no line confirmed.
 
-Agora `apuraDonoDaPromessa` responde o que o sistema consegue saber: **alguém ficou responsável?**
-(ferramenta chamada neste turno, ou retorno vivo — reusando a MESMA regra que o Radar usa para dizer
-"em voo"). Não responde "foi cumprida?", e nenhuma frase do produto diz que sim.
+Now `apuraDonoDaPromessa` answers what the system can know: **was anyone responsible?**
+(tool called this turn, or live return — reusing the SAME rule that Radar uses to say
+"in flight"). It doesn't answer "was it fulfilled?", and no phrase in the product says yes.
 
-Regra de emissão, com a razão de cada linha: `event_log` **sempre** (mata o `return` mudo e dá
-denominador às três medidas da spec §7); timeline `promise_unowned` **só** quando há promessa sem
-dono (disciplina do `diffCheckpoint` — turno em que o papel agiu já gera as atividades das
-ferramentas dele); Central pelo mesmo critério **menos** o handoff (quem assumiu está com a conversa
-na frente). `insertInboxItem` ganhou dedup por `kind + ref_id`.
+Emission rule, with the reason for each line: `event_log` **always** (kills the silent `return` and gives
+denominator to the three measurements of spec §7); timeline `promise_unowned` **only** when there is a promise without
+owner (discipline of `diffCheckpoint` — shift in which the role acted already generates the activities of
+his tools); Central using the same criteria **minus** the handoff (whoever took over has the conversation
+in front). `insertInboxItem` won dedup for `kind + ref_id`.
 
-Sabotagens: previ 2/1/1/1 e vieram **2/1/2/1** — a terceira reprovou mais que o previsto porque
-minha sabotagem devolvia lista vazia e derrubava dois casos, não um. Errei a previsão, não o
-mecanismo.
+Sabotagens: I predicted 2/1/1/1 and **2/1/2/1** came — the third failed more than expected because
+my sabotage returned an empty list and dropped two cases, not one. I got the prediction wrong, not the
+mechanism.
 
-### 9 · O terceiro papel existe na tela · `da6c250e`
+### 9 · The third role exists on the screen · `da6c250e`
 
-O **P5-C6a**. A cadeia de dez conferências rodava e o dono do negócio não sabia — os gates só
-apareciam num `<details>` fechado dentro do resultado de um teste. Agora há a aba
-**"Confere antes de enviar"**, com as dez na ordem em que rodam, o que cada uma protege, e
-**nenhum interruptor**: nove não se desligam e a tela diz por quê em uma linha cada; as duas que
-custam uma consulta ao modelo dizem o custo e que a decisão mora no servidor — em vez de um switch
-que a tela grava e o motor ignora.
+The **P5-C6a**. The chain of ten conferences was running and the business owner didn't know — the gates were just
+appeared in a closed `<details>` within a test result. Now there's the tab
+**"Check before sending"**, with the ten in the order in which they rotate, what each one protects, and
+**no switch**: nine do not turn off and the screen says why in one line each; the two that
+cost a model query they say the cost and that the decision lives on the server — instead of a switch
+that the screen records and the engine ignores.
 
-A lista de apresentação é duplicada por necessidade (o módulo da cadeia arrasta `pg` e o adaptador
-de canal para o bundle), e o que impede a duplicata de mentir é um teste que importa
-`BEFORE_SEND_GATES` e reprova nos dois sentidos.
+The presentation list is duplicated by necessity (the chain module drags `pg` and the adapter
+channel for the bundle), and what prevents the duplicate from lying is a test that matters
+`BEFORE_SEND_GATES` and fails in both directions.
 
-**Corrigi uma justificativa falsa do plano** em vez de herdá-la: ele mandava usar service role
-porque `before_send_traces` "não tem policy para authenticated" — tem, e o controle positivo é
-`llm_calls`, no mesmo loop do baseline, lido com client de sessão em produção. A agregação de vetos
-fica para a próxima rodada, e virá com client de sessão.
+**Corrected a false justification for the plan** instead of inheriting it: he ordered to use service role
+because `before_send_traces` "has no policy for authenticated" — it does, and the positive control is
+`llm_calls`, in the same loop as the baseline, dealing with the session client in production. The aggregation of vetoes
+It's for the next round, and will come with a session client.
 
-**A sabotagem achou um teste meu que prometia demais:** o caso "mostra todas as conferências da
-cadeia" é auto-referente (renderiza da lista, compara com a lista) e seguiu verde quando removi uma
-conferência. Renomeado para o que ele de fato mede.
+**Sabotage found a test of mine that promised too much:** the case "shows all the conferences of the
+string" is self-referential (renders from the list, compares with the list) and remained green when I removed one
+conference. Renamed for what it actually measures.
 
-### 10 · As duas camadas que custam dinheiro viram escolha da organização · `d41e5133`
+### 10 · The two layers that cost money become the organization's choice · `d41e5133`
 
-O **P5-C6b**, que ontem ficou de fora por não ser honesto sozinho. A ordem foi o ponto: o motor
-passou a ler a escolha **primeiro**, nos TRÊS pontos de consumo (dois no turno do Conversador, um na
-re-entrada determinística — que passa pela mesma cadeia e tinha de honrar a mesma preferência), e só
-então o interruptor entrou na tela.
+**P5-C6b**, who was left out yesterday for not being honest on his own. The order was the point: the engine
+started reading the choice **first**, at the THREE points of consumption (two on the Conversator's turn, one on the
+deterministic re-entry — which goes through the same chain and had to honor the same preference), and only
+then the switch came into the screen.
 
-**Três estados, não dois.** Sem linha vale o ambiente: aplicar a migration não muda o comportamento
-de quem já decidiu no `.env`. Colapsar num booleano com default `false` desligaria as duas camadas de
-toda instalação que as tinha ligadas, no dia do deploy, em silêncio.
+**Three states, not two.** Without a line, the environment is worth it: applying the migration does not change the behavior
+from those who have already decided on `.env`. Collapsing into a boolean with default `false` would turn off both layers of
+every installation that had them turned on, on the day of deployment, in silence.
 
-Tripla completa (0142 + apêndice antes da varredura anon + MANIFEST), `layer` sem CHECK na exceção de
-vocabulário aberto, rota com client de sessão deixando a RLS fazer a tenancy.
+Complete triple (0142 + appendix before anon scan + MANIFEST), `layer` no CHECK on exception of
+open vocabulary, route with session client letting RLS do the tenancy.
 
-### 11 · As três medidas da spec §7 existem, e estão na tela · `d41e5133`
+### 11 · The three measurements from spec §7 exist, and are on the screen · `d41e5133`
 
-Saem do `event_log` que o C3 passou a gravar — o payload foi escolhido para que cada uma seja uma
-contagem, não uma varredura. **"Quitadas" virou "assumidas"**, porque o sistema não sabe se a promessa
-foi cumprida; publicar "quitadas" seria o mesmo defeito do aviso antigo, em forma de número.
+They leave the `event_log` that the C3 started recording — the payload was chosen so that each one is a
+count, not a scan. **"Paid off" became "assumed"**, because the system doesn't know whether the promise
+was fulfilled; publishing "paid off" would be the same defect as the old notice, in the form of a number.
 
-### 12 · O gate da FIAÇÃO — a lacuna que a sabotagem achou · `2cbe84f5`
+### 12 · The WIRING gate — the gap that sabotage found · `2cbe84f5`
 
-Desfiz a leitura da escolha no motor e rodei a rede inteira: **13 testes, nenhum vermelho**. O teste
-puro guardava a regra, o invariante o schema, o componente e o e2e a tela — e ninguém guardava o que
-liga uma coisa na outra. Sem esse gate, o interruptor podia voltar a ser decorativo num refactor, que
-é precisamente o defeito que 6b existe para não cometer.
+I undid the reading of the choice in the engine and ran the entire network: **13 tests, no reds**. The test
+pure kept the rule, the invariant the schema, the component and e2e the screen — and no one kept what
+connect one thing to another. Without this gate, the switch could return to being decorative in a refactor, which
+it is precisely the defect that 6b exists to avoid committing.
 
-### 13 · A chave do turno, o enfileiramento condicional e o silêncio da falha · `01069858`
+### 13 · The shift key, conditional queuing, and failure silence · `01069858`
 
-O **P2**, quatro dos sete consertos. A leitura do Operador era "o mais recente do lead": entre o fim
-do turno N e o claim do job do Operador N cabe o turno N+1 inteiro (a fila ordena por `run_after`, o
-job do Operador nasce com `now()` e o inbound com `now() + 8s`), então ele acordava lendo a declaração
-N+1 — mesma promessa executada duas vezes. A chave sempre viajou no payload e era usada só como campo
-de log: classe **"chave presente, chave não usada"**.
+**P2**, four of the seven repairs. The Operator's reading was "latest in lead": between the end
+of shift N and the job claim of Operator N fits the entire shift N+1 (the queue orders by `run_after`, the
+Operator job is born with `now()` and the inbound with `now() + 8s`), so he woke up reading the declaration
+N+1 — same promise executed twice. The key always traveled in the payload and was used only as a field
+log: class **"key present, key not used"**.
 
-Também: enfileirar passou a ser decisão (era implícita em "sempre", e custava um job, um slot de
-concorrência e a vaga do lead no claim por turno, mesmo com o papel desligado — o default); a falha ao
-enfileirar virou aviso na Central em vez de linha de log; e as duas frases que o repo afirmava e o
-código negava saíram.
+Also: queuing became a decision (it was implicit in "always", and cost one job, one slot
+competition and the lead's place in the claim per shift, even with the role turned off — the default); the failure to
+queuing became a warning in Central instead of a log line; and the two sentences that the repo stated and the
+code denied they left.
 
-**Consertei a fixture da rede vizinha**, sem o que ela passaria a medir nada: o checkpoint tinha
-`job_id = null` e a leitura por chave não o acharia.
+**I fixed the neighboring network fixture**, without which it would measure nothing: the checkpoint had
+`job_id = null` and reading by key would not find it.
 
-Sabotagens: previ 1 e 2, vieram **1 e 3** — o caso do turno órfão também depende da chave, e eu não
-contei com ele.
+Sabotagens: I predicted 1 and 2, **1 and 3** came — the case of the orphan shift also depends on the key, and I didn't
+I counted on him.
 
-### 14 · O segundo turno entra no mapa, e o gate perde o ponto cego · `8e5dcdac`
+### 14 · The second shift enters the map, and the gate loses its blind spot · `8e5dcdac`
 
-O **P4**. O mapa dizia "cadeia de 7 gates" (são 10) e uma chamada de modelo por mensagem (são 2), e
-não conhecia o segundo turno. 21→24 nós, 26→33 arestas, 10→13 faixas, cada aresta com evidência em
-arquivo:linha. O gate filtrava `.architecture.json` e por isso **não olhava o mapa do turno** — foi
-por essa fresta que as frases envelheceram.
+The **P4**. The map said "chain of 7 gates" (there are 10) and one model call per message (there are 2), and
+I didn't know about the second round. 21→24 nodes, 26→33 edges, 10→13 bands, each edge with evidence in
+file:line. The gate filtered `.architecture.json`, so **I did not look at the turn map** — that was
+That's why the sentences got old.
 
-Duas coisas que a sabotagem ensinou: o artefato pronto **reproduzia** a frase "incondicional" que o C4
-tinha acabado de corrigir (o defeito da P4 dentro da própria P4), e a primeira versão do meu gate
-fazia `includes` no JSON inteiro — passava com o nó do Operador apagado, porque o nome do kind aparece
-na prosa de um card. Aceitar menção em vez de peça é medir o proxy.
+Two things that sabotage taught: the finished artifact **reproduced** the phrase "unconditional" that the C4
+I had just fixed it (the P4 defect within the P4 itself), and the first version of my gate
+did `includes` in the entire JSON — passed with the Operator node deleted, because the kind name appears
+in the prose of a card. Accepting mention instead of play is measuring proxy.
 
-## Triagem completa das 4 falhas do e2e
+## Complete screening of the 4 e2e failures
 
-| spec | causa | ação |
+| spec | cause | action |
 |---|---|---|
-| `degradacao-silenciosa:84` | **falha esperada** — `test.fail()`, a catraca da lacuna declarada. Aparece com ✘ e não conta como falha | nenhuma; a catraca está funcionando |
-| `escalacao-ciclo:128` | fixture apagada pelo re-seed + `--env-file=.env.local` | consertado (`3ebb6ba5`) |
-| `prova-painel-provedores:77,139` | F3 exige catálogo de modelos que o CI não semeia | declarada em `FORA_DO_CI` com motivo (`c42b6553`) |
-| `vps-fresh-onboarding:111` | WAHA + Redis + Resend + Nuvemshop | segue fora, declarada — é a P0 da doutrina de QA Visual |
-| `olhar-telas-do-epico:110` | **429 em todas as 7 telas** — não era limitador nenhum deste app: era o SDK do Sentry mandando 2 sessões de release health por navegação para o DSN da comunidade, cuja organização estava suspensa por cota (`x-sentry-rate-limits: 60::organization:suspended`, categoria vazia = todas) | consertado (`77b4a486`) — ver a seção abaixo |
+| `degradacao-silenciosa:84` | **expected failure** — `test.fail()`, gap ratchet declared. Appears with ✘ and does not count as failure | none; the turnstile is working |
+| `escalacao-ciclo:128` | fixture deleted by re-seed + `--env-file=.env.local` | fixed (`3ebb6ba5`) |
+| `prova-painel-provedores:77,139` | F3 requires model catalog that CI does not seed | declared in `FORA_DO_CI` with reason (`c42b6553`) |
+| `vps-fresh-onboarding:111` | WAHA + Redis + Resend + Nuvemshop | remains out, declared — is the P0 of the Visual QA doctrine |
+| `olhar-telas-do-epico:110` | **429 on all 7 screens** — this app was not limiting at all: it was the Sentry SDK sending 2 release health sessions via navigation to the community DSN, whose organization was suspended due to quota (`x-sentry-rate-limits: 60::organization:suspended`, empty category = all) | fixed (`77b4a486`) — see section below |
 
 ---
 
-## O 429 que não era limitador — e as três hipóteses que caíram
+## The 429 that was not limiting — and the three hypotheses that fell
 
-Vale como registro porque o custo esteve todo no **instrumento**, não no defeito.
+It is worth recording because the cost was all in the **instrument**, not in the defect.
 
-> **Convergência independente, registrada porque o git não a registra.** Enquanto esta
-> frente media, outra sessão chegou à MESMA causa raiz e mergeou na `main` o
-> `a60cae2d` (PR #220): `SENTRY_DSN: "off"` no workflow do e2e e no `perf.yml`. O merge
-> da `main` para dentro desta branch **não deu conflito** — as duas correções tocam
-> regiões diferentes do mesmo arquivo —, então a duplicação passaria calada. Os dois
-> consertos são complementares: o dele desliga a telemetria **no ambiente do CI**; o
-> daqui conserta **o produto**, que mandava sessão de toda instalação self-host. Nenhum
-> torna o outro dispensável, e o meu run verde não pegou carona no dele (a branch não
-> tinha as linhas dele; o verde veio do gerador do `.env.e2e`).
+> **Independent convergence, logged because git doesn't log it.** While this
+> media front, another session got to the SAME root cause and merged into `main` the
+> `a60cae2d` (PR #220): `SENTRY_DSN: "off"` in the e2e workflow and `perf.yml`. The merge
+> from `main` into this branch **there was no conflict** — both corrections match
+> different regions of the same file — then the duplication would go unnoticed. The two
+> fixes are complementary: his turns off telemetry **in the CI environment**; the
+> here fixes **the product**, which sent a session for every self-host installation. None
+> makes the other one expendable, and my green run didn't piggyback on his (the branch didn't
+> had his lines; the green came from `.env.e2e`'s generator).
 
-A spec cobra "a tela não cospe erro no console". Reprovava com 429 nas 7 telas, e a
-mensagem que o browser dá para requisição barrada é `Failed to load resource: the
-server responded with a status of 429` — que **não diz quem respondeu**. A spec
-descartava `m.location()`, o relatório do CI não guarda trace, e assim a única cópia
-do endereço morria no listener. Três runs foram gastos adivinhando o dono de um 429
-cuja URL o próprio teste tinha em mãos.
+The spec charges "the screen does not spit out an error on the console". It failed with 429 on the 7 screens, and the
+message that the browser gives for a blocked request is `Failed to load resource: the
+server responded with a status of 429` — which **doesn't say who responded**. The spec
+discarded `m.location()`, the CI report does not store a trace, and thus the only copy
+of the address died in the listener. Three runs were spent guessing the owner of a 429
+whose URL the test itself had at hand.
 
-Hipóteses derrubadas por medição, na ordem:
+Hypotheses debunked by measurement, in order:
 
-1. *"a parte 2 está sobrecarregada"* — caiu de 69 para 53 testes, falha byte-idêntica.
-2. *"as specs anteriores exaurem o contador"* — posta em primeiro lugar, contador
-   limpo, mesmas 7 telas em 429, inclusive a primeira. (E `workers: 1`, então a spec
-   rodou isolada de fato.)
-3. *"é o fallback em memória do limitador"* — foi a pista que eu deixei escrita no
-   workflow. **Medido no job real: 120 quedas para memória, 103 no bucket
-   `auth:login:ip`, contra teto de 1000.** O limitador não barrou nada; o fallback é
-   por chave e por janela, e estava correto.
+1. *"part 2 is overloaded"* — dropped from 69 to 53 tests, byte-identical failure.
+2. *"previous specs exhaust the counter"* — put first, counter
+   clean, same 7 screens out of 429, including the first one. (And `workers: 1`, then the spec
+   it actually ran isolated.)
+3. *"is the fallback in memory of the limiter"* — that was the clue I left written in the
+   workflow. **Measured in real job: 120 drops to memory, 103 to bucket
+   `auth:login:ip`, against a ceiling of 1000.** The limiter did not stop anything; the fallback is
+   by key and by window, and it was correct.
 
-Com a URL capturada, o dono apareceu na primeira medição: `/monitoring`, o túnel do
-Sentry. Percurso de 7 telas: 19 requisições, 17 respostas, **todas 429**, e o corpo de
-cada envelope era `{"type":"session"}` com `errors: 0`.
+With the URL captured, the owner appeared in the first measurement: `/monitoring`, the tunnel of
+Sentry. Path of 7 screens: 19 requests, 17 responses, **all 429**, and the body of
+each envelope was `{"type":"session"}` with `errors: 0`.
 
-**A causa raiz é uma política declarada que não estava em vigor.** `isCommunityDsn`
-diz "no Sentry da comunidade, só erro", e duas torneiras foram fechadas
-(`tracesSampleRate`, `replaysSessionSampleRate`). A terceira ficou fora da conta:
-`browserSessionIntegration` é **default** do `@sentry/browser`, com
-`lifecycle: "route"` — cada navegação fecha uma sessão e abre outra. Passou porque
-`integrations: [x]` **soma** aos defaults do SDK; só a forma de função os substitui, e
-essa diferença não aparece em tipo, em lint, nem em teste que não abra um browser.
+**The root cause is a stated policy that was not in effect.** `isCommunityDsn`
+says "in the community Sentry, only error", and two taps were turned off
+(`tracesSampleRate`, `replaysSessionSampleRate`). The third was left out of account:
+`browserSessionIntegration` is **default** of `@sentry/browser`, with
+`lifecycle: "route"` — each navigation closes one session and opens another. It passed because
+`integrations: [x]` **add** to SDK defaults; only the form of function replaces them, and
+This difference does not appear in type, in lint, or in tests that do not open a browser.
 
-Consertado em `77b4a486`: `integracoesDoCliente` tira a `BrowserSession` quando o DSN
-é o da comunidade (e mantém tudo para quem aponta o próprio Sentry — mesma assimetria
-das amostragens); o `init` passa a função; o gerador do `.env.e2e` escreve
-`SENTRY_DSN=off`, porque a suíte não pode mandar dado ao Sentry de produção do projeto
-nem depender do estado de cobrança de um terceiro. **Consequência aceita e declarada:**
-com `off` a suíte deixa de exercitar a política, então quem a guarda é
-`tests/unit/sentry-comunidade-so-erro.test.ts` (9 casos; sabotagem prevista 2/2/1/1 e
-medida 2/2/1/1).
+Fixed `77b4a486`: `integracoesDoCliente` strips `BrowserSession` when DSN
+is that of the community (and keeps everything for those who point out the Sentry itself — same asymmetry
+sampling); `init` passes the function; `.env.e2e` generator writes
+`SENTRY_DSN=off`, because the suite cannot send data to the project's production Sentry
+nor depend on the billing status of a third party. **Accepted and declared consequence:**
+with `off` the suite stops exercising politics, so whoever guards it is
+`tests/unit/sentry-comunidade-so-erro.test.ts` (9 cases; predicted sabotage 2/2/1/1 and
+measure 2/2/1/1).
 
-Prova de comportamento, mesmo percurso e com o DSN da comunidade ainda ativo: **0
-requisições ao túnel** (eram 19) e spec verde em 44s.
+Behavior test, same route and with the community DSN still active: **0
+requests to the tunnel** (there were 19) and green spec at 44s.
 
-**O que isto deixa em aberto, e não é pequeno:** enquanto a organização do Sentry
-estiver suspensa, a telemetria de comunidade que justifica o DSN default **não entrega
-nada** — erro real de instalação real é descartado no ingest. Isso é decisão de conta,
-fora do código.
+**What this leaves open, and it's not small:** while the Sentry organization
+is suspended, the community telemetry that justifies the default DSN **does not deliver
+nothing** — real installation error is discarded in ingest. This is an account decision,
+outside the code.
 
 ---
 
-## Medido e NÃO consertado (declarado, não escondido)
+## Measured and NOT fixed (declared, not hidden)
 
-| # | o quê | por que ficou |
+| # | what | why did you stay |
 |---|---|---|
-| 1 | **`followup.scheduled` perde auditoria** — `api_audit_log_actor_api_token_id_fkey`, 2× na corrida | Investiguei e a hipótese óbvia está **errada**: `revokeEphemeralToken` faz `update revoked_at`, não delete, e o FK é `ON DELETE SET NULL`; nenhum código do repo apaga de `api_tokens` (sonda com controle positivo: 11 arquivos usam a tabela). É um token id que nunca existiu, e não consegui estabelecer a causa. Fica com a evidência, sem história por cima |
-| ~~2~~ | ~~O desfecho do Operador não é persistido~~ | ✅ `9f5a7ee7` |
-| ~~3~~ | ~~O aviso de promessa afirma sem apurar, e sem dedup~~ | ✅ `9f5a7ee7` |
-| ~~4~~ | ~~O terceiro papel não existe como papel~~ | ✅ `da6c250e` (6a) + `d41e5133` (6b, com o motor lendo a escolha) |
-| ~~5~~ | ~~O mapa vivo não recebeu o Operador~~ | ✅ `8e5dcdac` |
-| 6 | **A projeção nunca arma num agente real** — `turnoProjeta` exige zero ferramenta de catálogo; o pacote "atender" tem 18 e 17 sobrevivem ao passo 6 | **P2-C5, e o cético REPROVOU o plano de execução** (o teste proposto era auto-referente; o conserto muda o prompt de todo agente empacotado e exige prova por turno real, DoD 12). Refazer com as 4 amarras dele antes de aplicar — não é conserto para véspera de PR |
-| 9 | Identificador cru no prompt: índice de notas por uuid (P2-C6) e o `case_id` anunciado na prosa (P2-C7) | planejados e revisados; C7 é aplicável sozinho, C6 muda formato que agentes publicados já aprenderam (a tolerância aos dois formatos é parte do conserto) |
-| ~~7~~ | ~~As três métricas da spec §7~~ | ✅ `d41e5133` — no painel do próprio papel |
-| 8 | Nenhum turno de produção observado com worker real | não houve chave de IA nesta máquina |
+| 1 | **`followup.scheduled` loses audit** — `api_audit_log_actor_api_token_id_fkey`, 2× in the race | I investigated and the obvious hypothesis is **wrong**: `revokeEphemeralToken` does `update revoked_at`, don't delete, and the FK is `ON DELETE SET NULL`; no repo code deletes from `api_tokens` (probe with positive control: 11 files use table). It's a token id that never existed, and I haven't been able to establish the cause. Keep the evidence, without a story on top |
+| ~~2~~ | ~~Operator outcome is not persisted~~ | ✅ `9f5a7ee7` |
+| ~~3~~ | ~~The notice of promise states without verification, and without dedup~~ | ✅ `9f5a7ee7` |
+| ~~4~~ | ~~The third role does not exist as a role~~ | ✅ `da6c250e` (6a) + `d41e5133` (6b, with the engine reading the choice) |
+| ~~5~~ | ~~The live map did not receive the Operator~~ | ✅ `8e5dcdac` |
+| 6 | **Projection never builds on a real agent** — `turnoProjeta` requires zero catalog tools; the "meet" package has 18 and 17 survive step 6 | **P2-C5, and the skeptic FAILED the execution plan** (the proposed test was self-referential; the fix changes the prompt of every packaged agent and requires proof per real turn, DoD 12). Redo it with all 4 of its ties before applying it — it’s not a fix for the day before PR |
+| 9 | Raw identifier in the prompt: index of notes by uuid (P2-C6) and the `case_id` announced in the prose (P2-C7) | planned and reviewed; C7 is applicable alone, C6 changes the format that published agents have already learned (tolerance to both formats is part of the fix) |
+| ~~7~~ | ~~The three spec metrics §7~~ | ✅ `d41e5133` — on the paper panel |
+| 8 | No production shifts observed with real worker | there was no AI key on this machine |
 
 ---
 
-## O que executar em seguida, na ordem
+## What to do next, in order
 
-Cinco planos completos, cada um já passado por um cético (causa raiz, edição, teste, sabotagem com
-contagem prevista e copy em pt-BR). **Ordem entre partições importa** porque P5 e P3 consomem dados que
-P1 e P2 criam.
+Five complete plans, each already run by a skeptic (root cause, editing, testing, sabotage with
+predicted count and copy in pt-BR). **Order between partitions matters** because P5 and P3 consume data that
+P1 and P2 create.
 
-**P1 — o handler do Operador** (`operator-turn.ts`, `repository.ts`, `agent-inbox-copy.ts` + tripla)
-1. `insertInboxItem` ganha chave de dedup opcional — chave certa é `kind + ref_id + status='open'`, não `kind` org-wide (essa engoliria a promessa de outra conversa)
-2. ~~guarda de handoff~~ ✅ `ec9a6faa`
-3. o desfecho passa a existir e o aviso passa a **apurar** antes de afirmar — capturar o retorno de `runModelCall`, ler as tool calls por `steps` (nunca `result.toolCalls`, que é só o último step)
-4. `sem_agente` deixa de pular antes de apurar (é o caminho da instalação fresca)
-5. a falha de capacidade do Operador ganha kind e voz próprios — **atômico**: migration (agora **0132**, a 0131 é minha) + apêndice no bloco único do baseline + MANIFEST + union TS
+**P1 — the Operator handler** (`operator-turn.ts`, `repository.ts`, `agent-inbox-copy.ts` + triple)
+1. `insertInboxItem` gets optional dedup key — right key is `kind + ref_id + status='open'`, not `kind` org-wide (that would swallow the promise of another conversation)
+2. ~~handoff guard~~ ✅ `ec9a6faa`
+3. the outcome comes into existence and the warning begins to **find** before asserting — capture the return of `runModelCall`, read the tool calls by `steps` (never `result.toolCalls`, which is just the last step)
+4. `sem_agente` stops jumping before checking (this is the fresh installation path)
+5. the Operator's capacity failure gains its own kind and voice — **atomic**: migration (now **0132**, 0131 is mine) + appendix in the single baseline block + MANIFEST + union TS
 
-**P2 — o disparo, a chave e o identificador no prompt**
-1. o Operador lê o checkpoint **do seu turno**, pela chave que já viaja (`origin_job_id`, hoje usada só em log)
-2. com o papel desligado, o turno não enfileira nada (hoje toda instalação paga +1 job por turno, ocupando a *lane* do lead)
-3. falha ao enfileirar vira aviso na Central
-4. as duas afirmações falsas saem do repo
-5. a projeção deixa de ser interruptor de turno e passa a ser allowlist de identificador
-6. o índice de notas cita a nota por apelido, não por uuid
-7. o teste passa a medir o **prompt montado**, não a função pura
+**P2 — the trigger, key and identifier in the prompt**
+1. the Operator reads the checkpoint **of his shift**, using the key he already travels (`origin_job_id`, currently used only in logs)
+2. with the paper turned off, the shift does not queue anything (today every installation pays +1 job per shift, occupying the *lane* of the lead)
+3. failure to queue becomes a warning in the Central
+4. the two false statements leave the repo
+5. the projection stops being a shift switch and becomes an identifier allowlist
+6. note index cites note by nickname, not by uuid
+7. the test now measures the **assembled prompt**, not the pure function
 
-**P3 — enforcement** (1 e 2 ✅ feitos; restam 3 a 6: amplitude do gate de mapas, gate de guarda de
-handoff em todo handler, gate de membro morto, gate de dedup na Central)
+**P3 — enforcement** (1 and 2 ✅ done; 3 to 6 left: map gate amplitude, security guard gate
+handoff in every handler, dead member gate, dedup gate in Central)
 
-**P4 — o mapa vivo** (4 itens) · **P5 — o papel aparece na tela** (8 itens, sendo C6 o painel de Segurança)
+**P4 — the living map** (4 items) · **P5 — the paper appears on the screen** (8 items, with C6 being the Security panel)
 
 ---
 
-## Regras desta frente
+## Rules on this front
 
-1. **Commitar antes de sabotar.** Eu perdi dois consertos para um `git checkout` de sabotagem nesta
-   sessão — a lição já estava escrita e eu a repeti.
-2. **Prever a contagem de reprovações antes de rodar.** Reprovar menos que o previsto denuncia
-   mecanismo redundante; reprovar mais denuncia que você não entendeu o que ligou.
-3. **Exit code sem pipe.** `cmd | tail` devolve o exit do `tail`.
-4. **Afrouxar gate exige controle positivo** provando que ele ainda morde.
-5. **Sonda de ausência precisa de controle positivo.** `grep` por um nome chutado devolve 0 e é
-   indistinguível de "não existe" — aconteceu duas vezes aqui (o glob que o zsh comeu, o regex
-   `\bid\b` que não casa `leadId`).
+1. **Commit before sabotage.** I missed two fixes for one sabotage `git checkout` on this one
+   session — the lesson was already written and I repeated it.
+2. **Predict the number of failures before running.** Failing less than expected gives you away
+   redundant mechanism; disapproving more indicates that you did not understand what you called.
+3. **Exit code without pipe.** `cmd | tail` returns the exit of `tail`.
+4. **Loosening the gate requires positive control** proving that it still bites.
+5. **Absence probe needs positive control.** `grep` for a guessed name returns 0 and is
+indistinguishable from "does not exist" — happened twice here (the glob that zsh ate, the regex
+`\bid\b` that doesn't match `leadId`).

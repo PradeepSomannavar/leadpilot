@@ -6,8 +6,6 @@ import { contrasteNoTema, tokenDaClasse } from "@/tests/setup/contraste-do-utili
 
 import { BarraDeContatosEmLote } from "./BarraDeContatosEmLote";
 
-// Polyfills que o Radix Select exige e o jsdom não tem (mesmo padrão de
-// components/kanban/MoveToOtherPipelineDialog.test.tsx).
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
@@ -25,7 +23,7 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   }),
 }));
 
-function mao() {
+function hand() {
   return {
     onAdicionarEtiqueta: vi.fn(),
     onRemoverEtiqueta: vi.fn(),
@@ -35,33 +33,31 @@ function mao() {
   };
 }
 
-describe("BarraDeContatosEmLote", () => {
-  it("sem seleção, a barra não existe", () => {
-    render(<BarraDeContatosEmLote quantidade={0} pendente={false} {...mao()} />);
+describe("Contact batch action bar", () => {
+  it("Without a selection, the bar does not exist", () => {
+    render(<BarraDeContatosEmLote quantidade={0} pendente={false} {...hand()} />);
     expect(screen.queryByTestId("barra-de-contatos-em-lote")).toBeNull();
   });
 
-  it("com 3 selecionados, a barra aparece com a contagem", () => {
-    render(<BarraDeContatosEmLote quantidade={3} pendente={false} {...mao()} />);
+  it("With 3 selected, the bar appears with the count", () => {
+    render(<BarraDeContatosEmLote quantidade={3} pendente={false} {...hand()} />);
     expect(screen.getByTestId("barra-de-contatos-em-lote")).toBeInTheDocument();
     expect(screen.getByText("3 contacts selected")).toBeInTheDocument();
   });
 
-  it("a contagem passa 4.5:1 sobre o fundo da barra nos dois temas", () => {
-    render(<BarraDeContatosEmLote quantidade={3} pendente={false} {...mao()} />);
-    // Medido na prova do #2913 com `text-text-muted` sobre `bg-surface-elevated`:
-    // 4.44:1 no escuro, em texto de 12px.
-    const barra = screen.getByTestId("barra-de-contatos-em-lote");
-    const fundo = tokenDaClasse(barra.className, "bg");
-    const frente = tokenDaClasse(screen.getByText("3 contacts selected").className, "text");
-    for (const tema of ["claro", "escuro"] as const) {
-      expect(contrasteNoTema(frente, fundo, tema), `${frente} sobre ${fundo} no ${tema}`).toBeGreaterThanOrEqual(4.5);
+  it("The count exceeds 4.5:1 against the bar background in both themes", () => {
+    render(<BarraDeContatosEmLote quantidade={3} pendente={false} {...hand()} />);
+    const bar = screen.getByTestId("barra-de-contatos-em-lote");
+    const background = tokenDaClasse(bar.className, "bg");
+    const front = tokenDaClasse(screen.getByText("3 contacts selected").className, "text");
+    for (const theme of ["claro", "escuro"] as const) {
+      expect(contrasteNoTema(front, background, theme), `${front} sobre ${background} no ${theme}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it("adicionar etiqueta: escreve, confirma e delega a etiqueta aparada", async () => {
+  it("Add tag: types, confirms and delegates the trimmed tag", async () => {
     const user = userEvent.setup();
-    const h = mao();
+    const h = hand();
     render(<BarraDeContatosEmLote quantidade={2} pendente={false} {...h} />);
 
     await user.click(screen.getByTestId("lote-mais-acoes"));
@@ -70,13 +66,12 @@ describe("BarraDeContatosEmLote", () => {
     await user.click(screen.getByTestId("lote-tag-confirmar"));
 
     expect(h.onAdicionarEtiqueta).toHaveBeenCalledWith("atraso");
-    // O diálogo fecha e o campo esvazia: a próxima ação não herda a anterior.
     expect(screen.queryByTestId("lote-tag-confirmar")).toBeNull();
   });
 
-  it("remover etiqueta delega pelo caminho do remover, e não do adicionar", async () => {
+  it("Remove tag delegates through removal, not addition", async () => {
     const user = userEvent.setup();
-    const h = mao();
+    const h = hand();
     render(<BarraDeContatosEmLote quantidade={1} pendente={false} {...h} />);
 
     await user.click(screen.getByTestId("lote-mais-acoes"));
@@ -88,9 +83,9 @@ describe("BarraDeContatosEmLote", () => {
     expect(h.onAdicionarEtiqueta).not.toHaveBeenCalled();
   });
 
-  it("mudar responsável: sem destino o confirmar fica desligado; escolhido, devolve o user_id", async () => {
+  it("Change owner: confirmation stays disabled without a destination; selection returns user_id", async () => {
     const user = userEvent.setup();
-    const h = mao();
+    const h = hand();
     render(<BarraDeContatosEmLote quantidade={2} pendente={false} {...h} />);
 
     await user.click(screen.getByTestId("lote-mais-acoes"));
@@ -104,9 +99,9 @@ describe("BarraDeContatosEmLote", () => {
     expect(h.onMudarResponsavel).toHaveBeenCalledWith("user-dono-1");
   });
 
-  it("sem onMudarResponsavel (papel abaixo de manager), o item não aparece", async () => {
+  it("Without onMudarResponsavel for a role below manager, the item does not appear", async () => {
     const user = userEvent.setup();
-    const h = { ...mao(), onMudarResponsavel: undefined };
+    const h = { ...hand(), onMudarResponsavel: undefined };
     render(<BarraDeContatosEmLote quantidade={2} pendente={false} {...h} />);
 
     await user.click(screen.getByTestId("lote-mais-acoes"));
@@ -114,9 +109,9 @@ describe("BarraDeContatosEmLote", () => {
     expect(screen.queryByTestId("lote-mudar-responsavel")).toBeNull();
   });
 
-  it("preencher campo personalizado: chave e valor juntos; sem chave, desligado", async () => {
+  it("Fill custom field: key and value together; disabled without a key", async () => {
     const user = userEvent.setup();
-    const h = mao();
+    const h = hand();
     render(<BarraDeContatosEmLote quantidade={1} pendente={false} {...h} />);
 
     await user.click(screen.getByTestId("lote-mais-acoes"));
@@ -130,9 +125,9 @@ describe("BarraDeContatosEmLote", () => {
     expect(h.onPreencherCampo).toHaveBeenCalledWith("Andamento", "contrato enviado");
   });
 
-  it("limpar seleção delega sem abrir diálogo nenhum", async () => {
+  it("Clearing selection delegates without opening any dialog", async () => {
     const user = userEvent.setup();
-    const h = mao();
+    const h = hand();
     render(<BarraDeContatosEmLote quantidade={4} pendente={false} {...h} />);
 
     await user.click(screen.getByTestId("lote-limpar"));
@@ -141,8 +136,8 @@ describe("BarraDeContatosEmLote", () => {
     expect(h.onAdicionarEtiqueta).not.toHaveBeenCalled();
   });
 
-  it("com o lote pendente, as ações ficam desligadas", () => {
-    render(<BarraDeContatosEmLote quantidade={2} pendente {...mao()} />);
+  it("While the batch is pending, actions stay disabled", () => {
+    render(<BarraDeContatosEmLote quantidade={2} pendente {...hand()} />);
     expect(screen.getByTestId("lote-mais-acoes")).toBeDisabled();
   });
 });

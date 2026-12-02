@@ -2,27 +2,27 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { credenciaisSupabaseDeTeste } from "../../../scripts/lib/env-de-teste";
 
-const CONSERTO = "pnpm exec tsx scripts/seed-e2e-system-update.ts";
+const REPAIR = "pnpm exec tsx scripts/seed-e2e-system-update.ts";
 
-let cliente: SupabaseClient | null = null;
+let customer: SupabaseClient | null = null;
 
-function servico(): SupabaseClient {
-  if (cliente) return cliente;
+function service(): SupabaseClient {
+  if (customer) return customer;
   const c = credenciaisSupabaseDeTeste();
-  cliente = createClient(c.url, c.serviceRole, {
+  customer = createClient(c.url, c.serviceRole, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  return cliente;
+  return customer;
 }
 
-async function idPorEmail(email: string): Promise<string> {
-  const svc = servico();
-  for (let pagina = 1; pagina <= 5; pagina++) {
-    const { data, error } = await svc.auth.admin.listUsers({ page: pagina, perPage: 200 });
+async function idByEmail(email: string): Promise<string> {
+  const svc = service();
+  for (let page = 1; page <= 5; page++) {
+    const { data: date, error } = await svc.auth.admin.listUsers({ page: page, perPage: 200 });
     if (error) throw new Error(`precondição: listUsers falhou (${error.message})`);
-    const achado = data.users.find((u) => u.email === email);
-    if (achado) return achado.id;
-    if (data.users.length < 200) break;
+    const find = date.users.find((u) => u.email === email);
+    if (find) return find.id;
+    if (date.users.length < 200) break;
   }
   throw new Error(
     `precondição: usuário ${email} não existe neste banco. ` +
@@ -31,8 +31,8 @@ async function idPorEmail(email: string): Promise<string> {
 }
 
 export async function afirmarAdminDeTenantPuro(email: string): Promise<void> {
-  const userId = await idPorEmail(email);
-  const svc = servico();
+  const userId = await idByEmail(email);
+  const svc = service();
   const { count, error } = await svc
     .from("platform_admins")
     .select("user_id", { count: "exact", head: true })
@@ -40,8 +40,6 @@ export async function afirmarAdminDeTenantPuro(email: string): Promise<void> {
     .is("revoked_at", null);
   if (error) throw new Error(`precondição: consulta a platform_admins falhou (${error.message})`);
 
-  // `count` nulo é ambíguo (não veio contagem ≠ contagem zero): tratar como 0
-  // deixaria a asserção passar sem ter medido nada. Falha fechada.
   if (count === null) {
     throw new Error(
       `precondição: platform_admins não devolveu contagem para ${email} — ` +
@@ -55,14 +53,14 @@ export async function afirmarAdminDeTenantPuro(email: string): Promise<void> {
         `Esta spec mede o produto de um ADMIN DE TENANT. Promovido, o usuário ganha as ` +
         `superfícies exclusivas do dono (/app/settings/atualizacao, /admin/*, updateBranding) ` +
         `e qualquer asserção que as toque passaria medindo o escape, não o papel.\n` +
-        `Conserto: ${CONSERTO}`,
+        `Conserto: ${REPAIR}`,
     );
   }
 }
 
 export async function afirmarDonoDoServidor(email: string): Promise<void> {
-  const userId = await idPorEmail(email);
-  const svc = servico();
+  const userId = await idByEmail(email);
+  const svc = service();
   const { count, error } = await svc
     .from("platform_admins")
     .select("user_id", { count: "exact", head: true })
@@ -70,7 +68,6 @@ export async function afirmarDonoDoServidor(email: string): Promise<void> {
     .is("revoked_at", null);
   if (error) throw new Error(`precondição: consulta a platform_admins falhou (${error.message})`);
 
-  // Mesma falha fechada da irmã: contagem nula é "não medi", nunca "é zero".
   if (count === null) {
     throw new Error(
       `precondição: platform_admins não devolveu contagem para ${email} — ` +
@@ -79,16 +76,16 @@ export async function afirmarDonoDoServidor(email: string): Promise<void> {
   }
   if (count > 0) return;
 
-  const { error: erroInsert } = await svc.from("platform_admins").insert({
+  const { error: errorInsert } = await svc.from("platform_admins").insert({
     user_id: userId,
     granted_by: userId,
     reason: "precondição e2e — dono do servidor para a bateria do painel da instalação",
   } as never);
-  if (erroInsert) {
+  if (errorInsert) {
     throw new Error(
       `PRECONDIÇÃO NÃO SATISFEITA: ${email} não é dono do servidor e a promoção falhou ` +
-        `(${erroInsert.message}). Esta spec mede o painel da INSTALAÇÃO, que só o dono ` +
-        `alcança. Conserto manual: ${CONSERTO}`,
+        `(${errorInsert.message}). Esta spec mede o painel da INSTALAÇÃO, que só o dono ` +
+        `alcança. Conserto manual: ${REPAIR}`,
     );
   }
 }

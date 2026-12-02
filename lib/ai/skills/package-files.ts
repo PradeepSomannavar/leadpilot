@@ -1,21 +1,18 @@
-/** Herança dos arquivos do pacote quando o TEXTO da skill é salvo (#2047). */
+
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const SKILL_ASSETS_BUCKET = 'skill-assets';
 
-interface EntradaDeManifesto {
+interface ManifestEntry {
   path: string;
 }
 
-/**
- * Paths de arquivo do manifesto. Só entradas com `path` string entram — o
- * filtro é o mesmo de `referenceEntries` (skill-references.ts), porque o …
- */
+
 export function caminhosDoManifesto(manifest: readonly unknown[]): string[] {
   return manifest
     .filter(
-      (m): m is EntradaDeManifesto =>
-        m !== null && typeof m === 'object' && typeof (m as EntradaDeManifesto).path === 'string',
+      (m): m is ManifestEntry =>
+        m !== null && typeof m === 'object' && typeof (m as ManifestEntry).path === 'string',
     )
     .map((m) => m.path);
 }
@@ -30,44 +27,41 @@ export async function copiarArquivosDoPacote(
     manifest: readonly unknown[];
   },
 ): Promise<void> {
-  const caminhos = caminhosDoManifesto(input.manifest);
-  if (caminhos.length === 0) return;
+  const paths = caminhosDoManifesto(input.manifest);
+  if (paths.length === 0) return;
 
   const bucket = deps.admin.storage.from(SKILL_ASSETS_BUCKET);
-  const copiados: string[] = [];
+  const copiedValues: string[] = [];
 
-  for (const caminho of caminhos) {
-    const origem = `${input.organizationId}/${input.name}/${input.deVersionId}/${caminho}`;
-    const destino = `${input.organizationId}/${input.name}/${input.paraVersionId}/${caminho}`;
+  for (const path of paths) {
+    const origin = `${input.organizationId}/${input.name}/${input.deVersionId}/${path}`;
+    const destination = `${input.organizationId}/${input.name}/${input.paraVersionId}/${path}`;
 
-    const { data, error } = await bucket.download(origem);
+    const { data, error } = await bucket.download(origin);
     if (error !== null || data === null) {
-      await removerJaCopiados(bucket, copiados);
-      throw new Error(`couldn't read the file '${caminho}' from the package's previous version (${origem})`);
+      await removeAlreadyCopied(bucket, copiedValues);
+      throw new Error(`couldn't read the file '${path}' from the package's previous version (${origin})`);
     }
-    // arrayBuffer, e não text(): asset é binário (png/pdf) e texto destruiria
-    // o arquivo na ida e na volta.
-    const { error: uploadErr } = await bucket.upload(destino, Buffer.from(await data.arrayBuffer()), {
+
+
+    const { error: uploadErr } = await bucket.upload(destination, Buffer.from(await data.arrayBuffer()), {
       upsert: false,
     });
     if (uploadErr !== null) {
-      await removerJaCopiados(bucket, copiados);
+      await removeAlreadyCopied(bucket, copiedValues);
       throw new Error(
-        `couldn't copy the file '${caminho}' to the package's new version (${destino}): ${uploadErr.message}`,
+        `couldn't copy the file '${path}' to the package's new version (${destination}): ${uploadErr.message}`,
       );
     }
-    copiados.push(destino);
+    copiedValues.push(destination);
   }
 }
 
-/**
- * Limpeza de melhor esforço: se ela falhar, o lixo fica no prefixo de uma
- * versão que NENHUM ponteiro aponta — nunca no caminho de quem joga.
- */
-async function removerJaCopiados(
+
+async function removeAlreadyCopied(
   bucket: ReturnType<SupabaseClient['storage']['from']>,
-  copiados: readonly string[],
+  copiedValues: readonly string[],
 ): Promise<void> {
-  if (copiados.length === 0) return;
-  await bucket.remove([...copiados]).catch(() => undefined);
+  if (copiedValues.length === 0) return;
+  await bucket.remove([...copiedValues]).catch(() => undefined);
 }

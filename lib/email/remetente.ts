@@ -1,20 +1,16 @@
-/**
- * O cabeçalho `From:` com nome de exibição — um lugar só para os dois
- * transportes (`resend.ts` e `smtp.ts`).
- */
-const LIMITE_DO_NOME = 78;
+const LIMIT_OF_NAME = 78;
 
-export function remetenteComNome(endereco: string, nome?: string): string {
-  const limpo = Array.from(
-    (nome ?? "")
+export function remetenteComNome(address: string, name?: string): string {
+  const clean = Array.from(
+    (name ?? "")
       .replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ")
       .replace(/[<>"\\]/g, "")
       .replace(/\s+/g, " ")
       .trim(),
   )
-    .slice(0, LIMITE_DO_NOME)
+    .slice(0, LIMIT_OF_NAME)
     .join("")
     .trim();
-  if (limpo.length === 0) return endereco;
-  return /[()[\]:;@,.]/.test(limpo) ? `"${limpo}" <${endereco}>` : `${limpo} <${endereco}>`;
+  if (clean.length === 0) return address;
+  return /[()[\]:;@,.]/.test(clean) ? `"${clean}" <${address}>` : `${clean} <${address}>`;
 }

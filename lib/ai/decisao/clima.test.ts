@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { medirClima, NIVEIS_DE_CLIMA } from "@/lib/ai/decisao/clima";
 import { registrarFalha } from "@/lib/ai/decisao/disjuntor";
 
-function respostaComScore(score: number): Response {
+function responseWithScore(score: number): Response {
   return new Response(
     JSON.stringify({
       model: "jev-1.13.0",
@@ -16,55 +16,55 @@ function respostaComScore(score: number): Response {
   );
 }
 
-/** O disjuntor é por organização e vive no processo: cada caso usa a sua. */
+
 let seq = 0;
-const novaOrg = () => `org-clima-${++seq}`;
+const newOrg = () => `org-clima-${++seq}`;
 
 describe("medirClima", () => {
   it.each([
     [0, 0],
     [NIVEIS_DE_CLIMA.length - 1, 1],
     [(NIVEIS_DE_CLIMA.length - 1) / 2, 0.5],
-  ])("normaliza o nível %s da escala para %s em 0..1", async (bruto, esperado) => {
+  ])("normalizes scale level %s to %s in 0..1", async (raw, expected) => {
     const r = await medirClima(
-      { organizationId: novaOrg(), mensagem: "oi" },
-      { buscarChave: async () => "tsk_x", fetchImpl: vi.fn().mockResolvedValue(respostaComScore(bruto)) },
+      { organizationId: newOrg(), mensagem: "oi" },
+      { buscarChave: async () => "tsk_x", fetchImpl: vi.fn().mockResolvedValue(responseWithScore(raw)) },
     );
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.score01).toBeCloseTo(esperado, 5);
+    expect(r.score01).toBeCloseTo(expected, 5);
   });
 
-  it("devolve a versão que respondeu e os tokens de entrada E de saída", async () => {
-    // A saída não é cobrada, mas a API a devolve (> 0): gravar zero seria a
-    // telemetria mentindo por omissão.
+  it("returns the answering version and input AND output tokens", async () => {
+
+
     const r = await medirClima(
-      { organizationId: novaOrg(), mensagem: "oi" },
-      { buscarChave: async () => "tsk_x", fetchImpl: vi.fn().mockResolvedValue(respostaComScore(2)) },
+      { organizationId: newOrg(), mensagem: "oi" },
+      { buscarChave: async () => "tsk_x", fetchImpl: vi.fn().mockResolvedValue(responseWithScore(2)) },
     );
     expect(r).toMatchObject({ ok: true, modelo: "jev-1.13.0", tokensDeEntrada: 80, tokensDeSaida: 18 });
   });
 
-  it("o tempo medido é o da chamada ao fornecedor, não o da busca da chave", async () => {
-    // Em Execuções, a IA de sempre cronometra só a chamada. Contar aqui a busca
-    // da chave no banco poria tempo de banco na conta do fornecedor.
+  it("measured time is vendor-call time, not key lookup", async () => {
+
+
     const r = await medirClima(
-      { organizationId: novaOrg(), mensagem: "oi" },
+      { organizationId: newOrg(), mensagem: "oi" },
       {
         buscarChave: async () => {
           await new Promise((ok) => setTimeout(ok, 80));
           return "tsk_x";
         },
-        fetchImpl: vi.fn().mockResolvedValue(respostaComScore(2)),
+        fetchImpl: vi.fn().mockResolvedValue(responseWithScore(2)),
       },
     );
     expect(r.ok).toBe(true);
     expect(r.latenciaMs).toBeLessThan(80);
   });
 
-  it("sem credencial não há nota, nem rede — o chamador segue pelo caminho atual", async () => {
+  it("without credentials, no score or network: the caller follows its current path", async () => {
     const fetchImpl = vi.fn();
-    const r = await medirClima({ organizationId: novaOrg(), mensagem: "oi" }, { buscarChave: async () => null, fetchImpl });
+    const r = await medirClima({ organizationId: newOrg(), mensagem: "oi" }, { buscarChave: async () => null, fetchImpl });
     expect(r, "sem credencial, o clima não é medido aqui — e isso não é um zero").toMatchObject({
       ok: false,
       motivo: "sem_credencial",
@@ -73,21 +73,21 @@ describe("medirClima", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it("com o disjuntor aberto, nada sai para a rede e nem a chave é lida", async () => {
-    const org = novaOrg();
+  it("with an open circuit breaker, no network traffic or key read", async () => {
+    const org = newOrg();
     registrarFalha(org, "limite_de_taxa", Date.now());
-    const buscarChave = vi.fn(async () => "tsk_x");
+    const fetchKey = vi.fn(async () => "tsk_x");
     const fetchImpl = vi.fn();
 
-    const r = await medirClima({ organizationId: org, mensagem: "oi" }, { buscarChave, fetchImpl });
+    const r = await medirClima({ organizationId: org, mensagem: "oi" }, { buscarChave: fetchKey, fetchImpl });
 
     expect(r).toMatchObject({ ok: false, motivo: "disjuntor_aberto", tentouRede: false });
     expect(fetchImpl).not.toHaveBeenCalled();
-    expect(buscarChave).not.toHaveBeenCalled();
+    expect(fetchKey).not.toHaveBeenCalled();
   });
 
-  it("três falhas seguidas abrem o disjuntor; a quarta mensagem não sai", async () => {
-    const org = novaOrg();
+  it("three consecutive failures open the circuit breaker; the fourth message never leaves", async () => {
+    const org = newOrg();
     const fetchImpl = vi.fn().mockImplementation(async () => new Response("{}", { status: 500 }));
     for (let i = 0; i < 3; i++) {
       await medirClima({ organizationId: org, mensagem: "oi" }, { buscarChave: async () => "tsk_x", fetchImpl });
@@ -98,10 +98,10 @@ describe("medirClima", () => {
     expect(r).toMatchObject({ ok: false, motivo: "disjuntor_aberto" });
   });
 
-  it("CPF, telefone e e-mail não saem para o fornecedor (LGPD)", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(respostaComScore(1));
+  it("CPF, phone and email never reach the vendor (LGPD)", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(responseWithScore(1));
     await medirClima(
-      { organizationId: novaOrg(), mensagem: "meu CPF é 123.456.789-09, fone +55 11 98765-4321, a@b.com" },
+      { organizationId: newOrg(), mensagem: "meu CPF é 123.456.789-09, fone +55 11 98765-4321, a@b.com" },
       { buscarChave: async () => "tsk_x", fetchImpl },
     );
     const [, init] = fetchImpl.mock.calls[0]!;
@@ -110,19 +110,19 @@ describe("medirClima", () => {
     expect(state).not.toMatch(/123\.456|98765|a@b\.com/);
   });
 
-  it("score fora da escala não vira nota — vira ausência", async () => {
+  it("an out-of-scale score becomes absence, not a rating", async () => {
     const r = await medirClima(
-      { organizationId: novaOrg(), mensagem: "oi" },
-      { buscarChave: async () => "tsk_x", fetchImpl: vi.fn().mockResolvedValue(respostaComScore(99)) },
+      { organizationId: newOrg(), mensagem: "oi" },
+      { buscarChave: async () => "tsk_x", fetchImpl: vi.fn().mockResolvedValue(responseWithScore(99)) },
     );
     expect(r).toMatchObject({ ok: false, motivo: "resposta_ilegivel", tentouRede: true });
   });
 
-  it("a pergunta enviada tem a escala ORDENADA do pior ao melhor", async () => {
-    // A ordem é o contrato do `score`: o fornecedor devolve a POSIÇÃO na escala,
-    // então inverter os níveis inverteria a nota sem erro nenhum aparecer.
-    const fetchImpl = vi.fn().mockResolvedValue(respostaComScore(2));
-    await medirClima({ organizationId: novaOrg(), mensagem: "oi" }, { buscarChave: async () => "tsk_x", fetchImpl });
+  it("the sent question orders the scale from worst to best", async () => {
+
+
+    const fetchImpl = vi.fn().mockResolvedValue(responseWithScore(2));
+    await medirClima({ organizationId: newOrg(), mensagem: "oi" }, { buscarChave: async () => "tsk_x", fetchImpl });
     const [, init] = fetchImpl.mock.calls[0]!;
     const body = JSON.parse((init as RequestInit).body as string) as {
       questions: { clima: { criteria: string[] } };

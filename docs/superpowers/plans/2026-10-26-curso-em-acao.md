@@ -1,67 +1,67 @@
-# Deskcomm em ação Implementation Plan
+# Deskcomm in action Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use $superpowers-subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use $superpowers-subagent-driven-development to implement this task-by-task plan. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** acrescentar jornadas visuais por nicho ao curso, úteis para apresentação comercial e aprendizado.
+**Goal:** add visual journeys by niche to the course, useful for commercial presentation and learning.
 
-**Architecture:** conteúdo declarativo validado por Zod e manifesto de fotos do curso; renderizador estático dedicado, integrado ao montador e às utilidades atuais. Capturas e provas na bancada isolada, publicação no site existente.
+**Architecture:** declarative content validated by Zod and course photo manifesto; dedicated static renderer, integrated into the current assembler and utilities. Captures and evidence on the isolated bench, publication on the existing website.
 
-**Tech Stack:** TypeScript, Zod, HTML/CSS/JavaScript sem dependências, Playwright e Vitest existentes.
+**Tech Stack:** TypeScript, Zod, HTML/CSS/JavaScript no existing dependencies, Playwright and Vitest.
 
 **Spec:** `docs/superpowers/specs/2026-10-26-curso-em-acao-design.md`.
 
 ## Global Constraints
 
-- Preservar todas as lições existentes, seus hashes, busca, simulador, zoom e progresso.
-- Não adicionar dependências de runtime nem rotas/tabelas ao produto.
-- Conteúdo privado, contas, sessões, tokens e dados de clientes nunca entram nos assets públicos.
-- Nunca executar a semente destrutiva contra hg-vps. Ela só aceita banco local na bancada vps-teste.
-- Foto real não prova uma ação de IA. Roteiros e integrações externas devem ser nomeados com precisão.
-- Usar PT-BR claro e identidade visual do curso, com contraste, foco visível, celular e redução de movimento.
+- Preserve all existing lessons, their hashes, search, simulator, zoom and progress.
+- Do not add runtime dependencies or routes/tables to the product.
+- Private content, accounts, sessions, tokens and customer data never enter public assets.
+- Never run the destructive seed against hg-vps. It only accepts local banks on the vps-test bench.
+- Actual photo does not prove an AI action. Roadmaps and external integrations must be named accurately.
+- Use clear PT-BR and the course's visual identity, with contrast, visible focus, cell phone and movement reduction.
 
-### Task 1: Contrato e interface das jornadas
+### Task 1: Contract and journey interface
 
 **Files:** Create `curso/jornada.ts`, `curso/jornada.test.ts`, `curso/site/demonstracoes.js`, `curso/site/demonstracoes.css`; modify `curso/montar.ts`, `curso/site/app.js`, `curso/site/pagina.html`.
 
-**Interfaces:** consumir schema exato da spec; exportar `Nicho` (Zod + type), `validarJornadas(nichos, modulos, capturas)` para verificar ids, lições e fotos; renderer com uma função fábrica explícita recebendo dados/utilidades do app e expondo reconhecimento de rota, render, pós-render, entradas de busca e título. Fixar as assinaturas concretas no relatório para a tarefa de conteúdo. `captura` identifica uma chave existente do manifesto.
+**Interfaces:** consume exact schema of the spec; export `Nicho` (Zod + type), `validarJornadas(nichos, modulos, capturas)` to check ids, lessons and photos; renderer with an explicit factory function receiving data/utilities from the app and exposing route recognition, render, post-render, search and title inputs. Pin the concrete signatures to the report for the content task. `captura` identifies an existing manifest key.
 
-- [ ] Escrever testes comportamentais para schema e integridade, cobrindo ids repetidos, referência de lição ausente, foto ausente e conteúdo válido. Rodar `pnpm exec vitest run curso/jornada.test.ts` e confirmar falha antes de implementar.
-- [ ] Implementar contrato, leitor do montador e renderer dedicado. Menu e início têm entrada; catálogo permite escolher nicho/história. Cenas com cliente/operação/benefício e foto anotada reutilizam `figura`/`legenda`; modo montagem liga as lições. Não incluir placeholders públicos nem alterar NAV_CATALOG.
-- [ ] Implementar anterior/próximo, linha do tempo, setas (sem capturar teclas em inputs), tela cheia com fallback e saída, copiar link com mensagem de sucesso/falha. Hash inválido recupera catálogo sem erro. A busca inclui histórias e nichos.
-- [ ] Validar com conteúdo de fixture no teste e no navegador; não deixar fixture falsa no conteúdo público. `pnpm exec vitest run curso/jornada.test.ts curso/licoes.test.ts`; `pnpm typecheck`; `pnpm lint`. Registrar limitações de visual que dependem de conteúdo final.
-- [ ] Fazer commit apenas dos arquivos da tarefa e relatório com testes, interfaces e decisões visuais.
+- [ ] Write behavioral tests for schema and integrity, covering repeated ids, missing lesson reference, missing photo, and valid content. Run `pnpm exec vitest run curso/jornada.test.ts` and confirm failure before deploying.
+- [ ] Implement contract, assembler reader and dedicated renderer. Menu and home have input; catalog allows you to choose niche/story. Scenes with customer/operation/benefit and annotated photo reuse `figura`/`legenda`; Montage mode connects the lessons. Do not include public placeholders or change NAV_CATALOG.
+- [ ] Implement previous/next, timeline, arrows (without capturing keys in inputs), full screen with fallback and exit, copy link with success/failure message. Invalid hash retrieves catalog without error. The search includes stories and niches.
+- [ ] Validate with fixture content in the test and in the browser; do not leave fake fixtures in public content. `pnpm exec vitest run curso/jornada.test.ts curso/licoes.test.ts`; `pnpm typecheck`; `pnpm lint`. Record visual limitations that depend on final content.
+- [ ] Commit only the task and report files with tests, interfaces and visual decisions.
 
-### Task 2: Conteúdo dos dez nichos
+### Task 2: Content of the ten niches
 
-**Files:** Create `curso/demonstracoes/{clinicas,e-commerce,imobiliarias,seguros,consorcio,infoprodutos,advocacia,contabilidade,educacao,servicos}.json`; modify `curso/jornada.test.ts` para integridade do catálogo real.
+**Files:** Create `curso/demonstracoes/{clinicas,e-commerce,imobiliarias,seguros,consorcio,infoprodutos,advocacia,contabilidade,educacao,servicos}.json`; modify `curso/jornada.test.ts` for actual catalog integrity.
 
-**Interfaces:** consumir `Nicho` da tarefa 1. Cada nicho tem três jornadas e cada jornada pelo menos quatro cenas. IDs de jornada são únicos no catálogo inteiro, para as chaves de captura não colidirem; usar prefixo do nicho. Começar como `roteiro-demonstrativo` e explicar que as fotos mostram telas reais com dados fictícios e que o atendimento é um roteiro. Não afirmar prova do motor sem evidência da tarefa 3.
+**Interfaces:** consume `Nicho` from task 1. Each niche has three journeys and each journey at least four scenes. IDs of journeys are unique in the entire catalog, so the capture keys do not collide; use niche prefix. Start as `roteiro-demonstrativo` and explain that the photos show real screens with fictitious data and that the service is a script. Do not assert proof of the engine without evidence of task 3.
 
-- [ ] Ler lições reais e fontes canônicas da feature que cada jornada apresenta. Usar capturas existentes para ilustrar recursos enquanto as novas fotos são preparadas; nunca descrever a pessoa/empresa da foto como se já fosse a do roteiro.
-- [ ] Redigir três histórias distintas por nicho, com começo, qualificação, ação e continuidade. Variar entre agenda, funil, tarefa, atendimento humano, caso e integração externa; evitar trinta paráfrases do mesmo texto.
-- [ ] Nomear requisitos e limites de cada história; nenhuma promessa de diagnóstico, aprovação de crédito, consulta universal de pedidos, atualização automática de sistema externo, prazo fiscal ou resultado comercial. Valores e prazos de exemplo devem ser declarados exemplos.
-- [ ] Vincular lições exatas no modo montagem e validar com `pnpm exec vitest run curso/jornada.test.ts curso/licoes.test.ts`; montar curso com `CURSO_BASE=/curso/ pnpm exec tsx curso/montar.ts`.
-- [ ] Fazer commit e relatório de todas as histórias e referências.
+- [ ] Read real lessons and canonical sources of the feature that each journey presents. Use existing captures to illustrate features while new photos are prepared; never describe the person/company in the photo as if it were already the one in the script.
+- [ ] Write three different stories by niche, with beginning, qualification, action and continuity. Vary between agenda, pipeline, task, human service, case and external integration; avoid thirty paraphrases of the same text.
+- [ ] Name requirements and limits for each story; no promise of diagnosis, credit approval, universal order consultation, automatic external system update, tax deadline or commercial result. Example values and deadlines must be stated as examples.
+- [ ] Link exact lessons in assembly mode and validate with `pnpm exec vitest run curso/jornada.test.ts curso/licoes.test.ts`; set up a course with `CURSO_BASE=/curso/ pnpm exec tsx curso/montar.ts`.
+- [ ] Commit and report all stories and references.
 
-### Task 3: Reprodução e capturas próprias
+### Task 3: Playback and own captures
 
-**Files:** Create `curso/capturar-jornadas.ts`, `curso/semear-jornadas.ts` e ajudantes focados se necessário; modify compartilhamento mínimo de `curso/capturar.ts` somente se evitar duplicação, `curso/demonstracoes/*.json` para apontar novas fotos; documentar em `docs/testing/curso-em-acao.md`.
+**Files:** Create `curso/capturar-jornadas.ts`, `curso/semear-jornadas.ts` and focused helpers if necessary; modify minimum sharing of `curso/capturar.ts` only to avoid duplication, `curso/demonstracoes/*.json` to point to new photos; document in `docs/testing/curso-em-acao.md`.
 
-**Interfaces:** nomes de captura `demo-<jornada>--historia--<cena>`. Os scripts novos só aceitam Supabase e app localhost, reutilizam segurança/medição e credenciais privadas da bancada. Não inserir credencial real em semente ou arquivos públicos.
+**Interfaces:** capture names `demo-<jornada>--historia--<cena>`. The new scripts only accept Supabase and localhost app, reuse security/metering and private bench credentials. Do not insert real credentials in seed or public files.
 
-- [ ] Preparar a bancada vps-teste preservando volumes. Reproduzir os pilotos clínica/agenda, pedido via dados externos e infoproduto/caso. Usar a configuração autorizada da Deskcomm Admin para IA sem imprimir ou persistir chaves. Guardar evidência de execução e limites separada dos assets.
-- [ ] Criar receitas de dados fictícios e fotografar as cenas nos estados reais do produto. Distinguir estado semeado, ação executada pelo usuário/ferramenta e execução observada de IA. Usar nomes/contextos coerentes por nicho.
-- [ ] Para ação por IA, medir agente e ferramenta direta no mesmo texto cru; se divergirem, manter rótulo de roteiro e registrar defeito. Não alegar comportamento que a execução não demonstrou.
-- [ ] Validar todas as referências, fotos e geometria, montar e percorrer catálogo/cenas/modo montagem no navegador desktop e celular. Registrar captura visual e ausência de erros.
-- [ ] Fazer commit dos scripts, roteiros e relatório público sanitizado. As fotos/manifesto continuam em saída ignorada até a publicação no site.
+- [ ] Prepare the vps-test bench while preserving volumes. Reproduce clinical pilots/agenda, request via external data and infoproduct/case. Use DeskcommAdmin's authorized configuration for AI without printing or persisting keys. Store evidence of execution and limits separately from assets.
+- [ ] Create recipes from fictitious data and photograph the scenes in the real states of the product. Distinguish seeded state, action performed by user/tool and observed AI execution. Use coherent names/contexts by niche.
+- [ ] For AI action, measure agent and direct tool in the same raw text; if they differ, keep the route label and record the defect. Do not allege behavior that enforcement did not demonstrate.
+- [ ] Validate all references, photos and geometry, assemble and browse the catalog/scenes/assembly mode on the desktop and cell phone browser. Record visual capture and absence of errors.
+- [ ] Commit scripts, scripts and sanitized public report. The photos/manifesto remain ignored until published on the website.
 
-### Task 4: Publicação e verificação final
+### Task 4: Publishing and final verification
 
-**Files:** site `/Users/rafaelmelgaco/deskcomm-site-curso/public/curso/index.html` e `public/curso/capturas/*.jpg`; documentação de evidência no produto e fragmento de release somente se efeito real no operador exigir.
+**Files:** website `/Users/rafaelmelgaco/deskcomm-site-curso/public/curso/index.html` and `public/curso/capturas/*.jpg`; documentation of evidence in the product and release fragment only if real effect on the operator requires it.
 
-**Interfaces:** publicar só HTML e JPEGs referenciados, sem arquivos privados. Preservar 61 módulos existentes sem depender de contagem congelada; medir a contagem no gerado.
+**Interfaces:** publish only referenced HTML and JPEGs, without private files. Preserve 61 existing modules without relying on frozen counting; measure the count on the generated.
 
-- [ ] Rodar testes relevantes, typecheck/lint/build do produto; testes/typecheck/build do site. Validar navegação e decodificar todas as imagens com Playwright, incluindo fluxos existentes.
-- [ ] Fazer revisão independente do diff completo; corrigir achados relevantes e revisar correções.
-- [ ] Abrir PRs com conteúdo exato e evidência; acompanhar checks. Publicar conforme autorização de continuidade já dada e práticas do repositório, sem alterar shared branch diretamente.
-- [ ] Confirmar URL pública `/curso/#acao`, links diretos, imagens, modos e celular após deploy. Relatar entrega e qualquer limitação medida.
+- [ ] Run relevant tests, typecheck/lint/build of the product; site tests/typecheck/build. Validate navigation and decode all images with Playwright, including existing streams.
+- [ ] Perform independent review of the complete diff; correct relevant findings and review corrections.
+- [ ] Open PRs with exact content and evidence; track checks. Publish according to continuity authorization already given and repository practices, without changing the shared branch directly.
+- [ ] Confirm public URL `/curso/#acao`, direct links, images, modes and cell phone after deploy. Report delivery and any measured limitations.

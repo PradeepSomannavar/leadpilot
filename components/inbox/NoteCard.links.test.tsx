@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import { NoteCard } from "./NoteCard";
 import type { Note } from "@/lib/types/messaging";
 
-function nota(over: Partial<Note> = {}): Note {
+function noteLocal(over: Partial<Note> = {}): Note {
   return {
     id: "n1",
     conversation_id: "c1",
@@ -21,11 +21,11 @@ function nota(over: Partial<Note> = {}): Note {
   } as Note;
 }
 
-describe("NoteCard — links no corpo (#4576)", () => {
-  it("endereço na nota vira âncora com nova aba e rel seguro, ao lado da menção realçada", () => {
+describe("NoteCard — links in the body (#4576)", () => {
+  it("An address in a note becomes an anchor with a new tab and safe rel alongside highlighted mentions", () => {
     render(
       <NoteCard
-        note={nota({
+        note={noteLocal({
           body: "@[Ana Lima](mencao:2f9c1d80-0000-0000-0000-000000000000) o boleto está em www.banco.exemplo.com.br/b/9 e vence hoje",
         })}
       />,
@@ -36,12 +36,11 @@ describe("NoteCard — links no corpo (#4576)", () => {
     expect(link).toHaveAttribute("target", "_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
     expect(link.getAttribute("rel")).toContain("noreferrer");
-    // A menção continua saindo como nome realçado, não como token de banco.
     expect(screen.getByText("@Ana Lima")).toBeInTheDocument();
   });
 
-  it("nota sem endereço continua texto puro", () => {
-    const { container } = render(<NoteCard note={nota({ body: "Ligar amanhã\nàs 9h." })} />);
+  it("A note without an address remains plain text", () => {
+    const { container } = render(<NoteCard note={noteLocal({ body: "Ligar amanhã\nàs 9h." })} />);
 
     expect(screen.queryAllByRole("link")).toHaveLength(0);
     expect(container.querySelector("p.whitespace-pre-wrap")?.textContent).toBe(

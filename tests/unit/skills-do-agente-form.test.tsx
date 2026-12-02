@@ -13,48 +13,48 @@ const SKILLS = [
   { name: "objecao-preco", description: "Quando acham caro." },
 ];
 
-function montar(value: string[] | null) {
+function build(value: string[] | null) {
   const onChange = vi.fn();
   render(<SkillsDoAgente skills={SKILLS} value={value} onChange={onChange} />);
   return { onChange };
 }
 
 describe("SkillsDoAgente", () => {
-  it("padrão: 'usar todas' marcado e a lista escondida", () => {
-    montar(null);
+  it("default: 'use all' checked and list hidden", () => {
+    build(null);
     expect((screen.getByTestId("skills-todas") as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByTestId("skills-lista")).toBeNull();
   });
 
-  it("desmarcar 'todas' grava a lista com TODAS marcadas, não vazia", () => {
-    const { onChange } = montar(null);
+  it("unchecking 'all' writes the list with ALL checked, not empty", () => {
+    const { onChange } = build(null);
     fireEvent.click(screen.getByTestId("skills-todas"));
     expect(onChange).toHaveBeenCalledWith(["agendamento", "objecao-preco"]);
   });
 
-  it("marcar 'todas' de volta grava null", () => {
-    const { onChange } = montar(["agendamento"]);
+  it("mark 'all' back writes null", () => {
+    const { onChange } = build(["agendamento"]);
     fireEvent.click(screen.getByTestId("skills-todas"));
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
-  it("com lista própria, desmarcar uma skill grava a lista sem ela", () => {
-    const { onChange } = montar(["agendamento", "objecao-preco"]);
+  it("with its own list, deselecting a skill saves the list without it", () => {
+    const { onChange } = build(["agendamento", "objecao-preco"]);
     fireEvent.click(screen.getByTestId("skill-objecao-preco"));
     expect(onChange).toHaveBeenCalledWith(["agendamento"]);
   });
 
-  it("lista vazia é dita na tela: o agente não carrega skill nenhuma", () => {
-    montar([]);
+  it("empty list is said on the screen: the agent does not carry any skills", () => {
+    build([]);
     expect(screen.getByTestId("skills-nenhuma-marcada").textContent).toContain("this agent loads no skills at all, not even the platform ones.");
-    // A exceção que o runtime cumpre (`skillsPuxadasPeloRoteiro`): a tela não pode
-    // prometer "nenhuma" e o roteiro injetar a skill que ele nomeia.
+
+
     expect(screen.getByTestId("skills-nenhuma-marcada").textContent).toContain("Only a skill pulled in by a support script still applies.");
     expect(screen.getByTestId("skills-lista-propria-aviso").textContent).toContain("A skill pulled in by a support script applies even outside this list.");
   });
 
-  it("nome marcado que não existe mais aparece sinalizado e desmarca a um clique", () => {
-    const { onChange } = montar(["agendamento", "skill-renomeada"]);
+  it("marked name that no longer exists appears flagged and unmarked with one click", () => {
+    const { onChange } = build(["agendamento", "skill-renomeada"]);
     expect(screen.getByTestId("skill-skill-renomeada-inexistente").textContent).toContain("selected, but it no longer exists — unselect it to save again");
     fireEvent.click(screen.getByTestId("skill-skill-renomeada"));
     expect(onChange).toHaveBeenCalledWith(["agendamento"]);

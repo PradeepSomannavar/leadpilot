@@ -5,57 +5,57 @@ import { renderTemplate } from "@/lib/automation/template";
 import { renderizarTextoDeFollowup } from "@/lib/automation/texto-do-followup";
 import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
 
-/** O contexto de render de uma automação, com o idioma/fuso da organização. */
-function contexto(
-  campos: Record<string, unknown>,
-  organizacao: { idioma?: string; fuso?: string } = {},
+
+function context(
+  fields: Record<string, unknown>,
+  organization: { idioma?: string; fuso?: string } = {},
 ): Record<string, unknown> {
   return {
     contact: { name: "Ana", phone_number: "+551****7777" },
-    lead: { title: "Seguro de viagem", custom_fields: campos },
-    __render: organizacao,
+    lead: { title: "Seguro de viagem", custom_fields: fields },
+    __render: organization,
   };
 }
 
-/** O corpo da issue, como quem escreve a regra digita. */
-const CORPO_DA_ISSUE = [
+
+const ISSUE_BODY = [
   "Sua viagem está confirmada.",
   "🔢 Apólice: {{seguro_apolice}}",
   "📞 Assistência 24h: {{seguro_emergencia}}",
 ].join("\n");
 
-describe("(a) a linha do rótulo some quando o campo está vazio", () => {
-  it("⚠️ o corpo da issue, com os DOIS campos vazios, não deixa rótulo nem buraco", () => {
-    const comBlocos = [
+describe("(a) the label line disappears when its field is empty", () => {
+  it("⚠️ issue body with BOTH fields empty leaves neither labels nor gaps", () => {
+    const withBlocks = [
       "Sua viagem está confirmada.",
       "{{#seguro_apolice}}🔢 Apólice: {{seguro_apolice}}{{/seguro_apolice}}",
       "{{#seguro_emergencia}}📞 Assistência 24h: {{seguro_emergencia}}{{/seguro_emergencia}}",
     ].join("\n");
 
-    // Sem o bloco, o que o cliente recebia era isto — rótulo e dois-pontos
-    // pendurados, e a reserva não resolvia (ela imprime texto no lugar).
-    const antes = [
+
+
+    const before = [
       "Sua viagem está confirmada.",
       "🔢 Apólice: {{seguro_apolice}}",
       "📞 Assistência 24h: {{seguro_emergencia}}",
     ].join("\n");
-    expect(renderTemplate(antes, contexto({}))).toBe(
+    expect(renderTemplate(before, context({}))).toBe(
       ["Sua viagem está confirmada.", "🔢 Apólice: ", "📞 Assistência 24h: "].join("\n"),
     );
 
-    // Com o bloco: as duas linhas saem, e a mensagem fica inteira.
-    expect(renderTemplate(comBlocos, contexto({}))).toBe("Sua viagem está confirmada.");
+
+    expect(renderTemplate(withBlocks, context({}))).toBe("Sua viagem está confirmada.");
   });
 
-  it("campo preenchido mantém a linha, e o vizinho vazio some — sem linha em branco no meio", () => {
-    const comBlocos = [
+  it("filled fields retain their lines; empty neighbors disappear without blank lines", () => {
+    const withBlocks = [
       "Sua viagem está confirmada.",
       "{{#seguro_apolice}}🔢 Apólice: {{seguro_apolice}}{{/seguro_apolice}}",
       "{{#seguro_emergencia}}📞 Assistência 24h: {{seguro_emergencia}}{{/seguro_emergencia}}",
       "Qualquer dúvida, fale com a gente.",
     ].join("\n");
 
-    expect(renderTemplate(comBlocos, contexto({ seguro_apolice: "AP-9981" }))).toBe(
+    expect(renderTemplate(withBlocks, context({ seguro_apolice: "AP-9981" }))).toBe(
       [
         "Sua viagem está confirmada.",
         "🔢 Apólice: AP-9981",
@@ -64,8 +64,8 @@ describe("(a) a linha do rótulo some quando o campo está vazio", () => {
     );
   });
 
-  it("o corpo SEM bloco continua idêntico — nada muda para quem já usa", () => {
-    expect(renderTemplate(CORPO_DA_ISSUE, contexto({}))).toBe(
+  it("bodies WITHOUT blocks remain identical for existing users", () => {
+    expect(renderTemplate(ISSUE_BODY, context({}))).toBe(
       ["Sua viagem está confirmada.", "🔢 Apólice: ", "📞 Assistência 24h: "].join("\n"),
     );
   });
@@ -73,77 +73,77 @@ describe("(a) a linha do rótulo some quando o campo está vazio", () => {
 
 describe("(b) block with a value and date in the organization's language on the same line", () => {
   it("`{{#data_inicio}}` + `{{data_inicio|data}}` uses the English date format", () => {
-    const corpo = [
+    const body = [
       "Seguro contratado.",
       "{{#data_inicio}}🗓️ Início: {{data_inicio|data}}{{/data_inicio}}",
       "{{#data_fim}}🗓️ Fim: {{data_fim|data}}{{/data_fim}}",
     ].join("\n");
 
-    expect(renderTemplate(corpo, contexto({ data_inicio: "2026-11-20" }))).toBe(
+    expect(renderTemplate(body, context({ data_inicio: "2026-11-20" }))).toBe(
       ["Seguro contratado.", "🗓️ Início: 11/20/2026"].join("\n"),
     );
   });
 
   it("the same body keeps the English date format in Spanish locale", () => {
-    const corpo = "{{#data_inicio}}Inicio: {{data_inicio|data}}{{/data_inicio}}";
-    expect(renderTemplate(corpo, contexto({ data_inicio: "2026-11-20" }, { idioma: "es" }))).toBe(
+    const body = "{{#data_inicio}}Inicio: {{data_inicio|data}}{{/data_inicio}}";
+    expect(renderTemplate(body, context({ data_inicio: "2026-11-20" }, { idioma: "es" }))).toBe(
       "Inicio: 11/20/2026",
     );
   });
 });
 
-describe("(c) cada tela com a política que ela já usa", () => {
-  it("follow-up (política `remover`) apaga a linha do campo vazio", () => {
-    const texto =
+describe("(c) each screen keeps its existing policy", () => {
+  it("follow-up (`remover` policy) deletes empty-field lines", () => {
+    const text =
       "Oi {{primeiro_nome}}!\n{{#lead.title}}Sobre: {{lead.title}}{{/lead.title}}\nAté logo.";
-    expect(renderizarTextoDeFollowup(texto, { contact: { name: "Ana" } })).toBe(
+    expect(renderizarTextoDeFollowup(text, { contact: { name: "Ana" } })).toBe(
       "Oi Ana!\nAté logo.",
     );
   });
 
-  it("Inbox (política `literal`) MANTÉM a linha: o rascunho mostra o token", () => {
-    const resolvido = resolverVariaveis(
+  it("Inbox (`literal` policy) KEEPS the line: drafts show the token", () => {
+    const resolved = resolverVariaveis(
       "Apólice: {{#seguro_apolice}}{{seguro_apolice}}{{/seguro_apolice}}",
       { lead: { custom_fields: {} } },
       { fonte: "inbox", quandoVazio: "literal" },
     );
-    expect(resolvido.texto).toBe("Apólice: {{seguro_apolice}}");
+    expect(resolved.texto).toBe("Apólice: {{seguro_apolice}}");
   });
 
-  it("campanha (política `pular`) MANTÉM a linha e marca a pessoa", () => {
-    const resolvido = renderizar(
+  it("campaign (`pular` policy) KEEPS the line and flags the recipient", () => {
+    const resolved = renderizar(
       "Apólice: {{#seguro_apolice}}{{lead.seguro_apolice}}{{/seguro_apolice}}",
       { nome: "Ana", lead: {} },
     );
-    expect(resolvido.texto).toContain("{{lead.seguro_apolice}}");
-    expect(resolvido.faltando).toContain("lead.seguro_apolice");
+    expect(resolved.texto).toContain("{{lead.seguro_apolice}}");
+    expect(resolved.faltando).toContain("lead.seguro_apolice");
   });
 });
 
-describe("(d) sintaxe errada não apaga conteúdo", () => {
-  it("`{{#campo}}` sem fechamento fica como texto, e o resto da frase sobrevive", () => {
-    const texto = "Antes {{#seguro_apolice}} depois";
-    expect(renderTemplate(texto, contexto({}))).toBe("Antes {{#seguro_apolice}} depois");
+describe("(d) malformed syntax does not erase content", () => {
+  it("unclosed `{{#campo}}` remains text and preserves the rest of the sentence", () => {
+    const text = "Antes {{#seguro_apolice}} depois";
+    expect(renderTemplate(text, context({}))).toBe("Antes {{#seguro_apolice}} depois");
   });
 
-  it("fechamento de OUTRO nome não fecha o bloco", () => {
-    const texto = "{{#a}}A{{/b}}";
-    expect(renderTemplate(texto, contexto({ a: "1" }))).toBe("{{#a}}A{{/b}}");
-  });
-});
-
-describe("(e) bloco no meio da linha: só o miolo sai, a linha fica", () => {
-  it("texto antes e depois do bloco sobrevive", () => {
-    const texto = "Apólice: {{#seguro_apolice}}nº {{seguro_apolice}}{{/seguro_apolice}} (via app)";
-    expect(renderTemplate(texto, contexto({}))).toBe("Apólice:  (via app)");
+  it("a closing tag with ANOTHER name does not close the block", () => {
+    const text = "{{#a}}A{{/b}}";
+    expect(renderTemplate(text, context({ a: "1" }))).toBe("{{#a}}A{{/b}}");
   });
 });
 
-describe("(f) e-mail: assunto e corpo pelo mesmo render", () => {
-  it("assunto com bloco vazio perde só o trecho condicional", () => {
-    const assunto = "Sua viagem{{#seguro_apolice}} — apólice {{seguro_apolice}}{{/seguro_apolice}}";
-    expect(renderTemplate(assunto, contexto({}))).toBe("Sua viagem");
-    expect(renderTemplate(assunto, contexto({ seguro_apolice: "AP-9981" }))).toBe(
+describe("(e) inline blocks: only the contents disappear; the line stays", () => {
+  it("text before and after the block survives", () => {
+    const text = "Apólice: {{#seguro_apolice}}nº {{seguro_apolice}}{{/seguro_apolice}} (via app)";
+    expect(renderTemplate(text, context({}))).toBe("Apólice:  (via app)");
+  });
+});
+
+describe("(f) email: subject and body use the same renderer", () => {
+  it("subject with an empty block loses only the conditional segment", () => {
+    const subject = "Sua viagem{{#seguro_apolice}} — apólice {{seguro_apolice}}{{/seguro_apolice}}";
+    expect(renderTemplate(subject, context({}))).toBe("Sua viagem");
+    expect(renderTemplate(subject, context({ seguro_apolice: "AP-9981" }))).toBe(
       "Sua viagem — apólice AP-9981",
     );
   });

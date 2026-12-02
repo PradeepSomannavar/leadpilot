@@ -19,8 +19,8 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 const pool = new Pool({ connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT}/postgres`, max: 5 });
 const query = (text: string, args: unknown[] = []) => pool.query(text, args);
 
-/** RPC que exige papel de gestor: mesma sessão JWT que a rota usa (RLS real). */
-async function asUser(user: string, text: string, args: unknown[] = []) {
+
+async function userLocal(user: string, text: string, args: unknown[] = []) {
   const c = await pool.connect();
   try {
     await c.query("begin");
@@ -37,16 +37,16 @@ async function asUser(user: string, text: string, args: unknown[] = []) {
   }
 }
 
-const CONTATO_CLIENTE = "eeeeeeee-5555-4000-8000-000000000001";
-const CONTATO_FORNECEDOR = "eeeeeeee-5555-4000-8000-000000000002";
-const CONTATO_FECHADA = "eeeeeeee-5555-4000-8000-000000000003";
-const CONTATO_ORFA = "eeeeeeee-5555-4000-8000-000000000004";
-const CONV_CLIENTE = "eeeeeeee-6666-4000-8000-000000000001";
-const CONV_FORNECEDOR = "eeeeeeee-6666-4000-8000-000000000002";
-const CONV_FECHADA = "eeeeeeee-6666-4000-8000-000000000003";
-const CONV_ORFA = "eeeeeeee-6666-4000-8000-000000000004";
+const CONTACTCLIENTE = "eeeeeeee-5555-4000-8000-000000000001";
+const CONTACTFORNECEDOR = "eeeeeeee-5555-4000-8000-000000000002";
+const CONTACTFECHADA = "eeeeeeee-5555-4000-8000-000000000003";
+const CONTACTORFA = "eeeeeeee-5555-4000-8000-000000000004";
+const CONV_CUSTOMER = "eeeeeeee-6666-4000-8000-000000000001";
+const CONV_PROVIDER = "eeeeeeee-6666-4000-8000-000000000002";
+const CONV_CLOSED = "eeeeeeee-6666-4000-8000-000000000003";
+const CONV_ORPHAN = "eeeeeeee-6666-4000-8000-000000000004";
 
-const conversa = async (id: string) =>
+const conversation = async (id: string) =>
   (
     await query(
       "select assigned_to_user_id, assignee_kind, status from conversations where organization_id=$1 and id=$2",
@@ -54,8 +54,8 @@ const conversa = async (id: string) =>
     )
   ).rows[0] as { assigned_to_user_id: string | null; assignee_kind: string | null; status: string };
 
-/** Quantos pedidos de rodízio existem para a conversa (qualquer status). */
-const pedidos = async (id: string) =>
+
+const requests = async (id: string) =>
   Number(
     (
       await query(
@@ -65,7 +65,7 @@ const pedidos = async (id: string) =>
     ).rows[0].n,
   );
 
-const eventoDo = async (id: string) =>
+const eventOf = async (id: string) =>
   (
     await query(
       "select status, metadata from event_log where organization_id=$1 and entity_id=$2 and event_type='conversation.routing_requested' order by created_at desc limit 1",
@@ -73,13 +73,13 @@ const eventoDo = async (id: string) =>
     )
   ).rows[0] as { status: string; metadata: Record<string, unknown> } | undefined;
 
-/** Roda o worker REAL contra o Postgres do harness; falha se a ponte engolir erro. */
-async function rodarWorker() {
+
+async function runWorker() {
   const adapter = routingPgSupabase(pool);
   vi.mocked(createAdminClient).mockReturnValue(adapter.client as never);
-  const resultado = await runRoutingWorker({ now: new Date() });
+  const resultLocal = await runRoutingWorker({ now: new Date() });
   expect(adapter.errors).toEqual([]);
-  return resultado;
+  return resultLocal;
 }
 
 beforeAll(() => seedGov());
@@ -101,18 +101,18 @@ beforeEach(async () => {
        values($1,$2,true,4,'{}') on conflict(organization_id,user_id) do update set is_available=true,capacity=4,schedule='{}'`,
     [org, ana],
   );
-  await asUser(manager, "select public.fn_set_channel_routing($1,$2,$3,false)", [org, channel, [ana]]);
+  await userLocal(manager, "select public.fn_set_channel_routing($1,$2,$3,false)", [org, channel, [ana]]);
 
   await query(
-    // Um contato por conversa: `uniq_conversations_1to1_per_contact_session` é
-    // um para um (contato, canal), e as quatro fixtures vivem no mesmo canal.
+
+
     `insert into public.contacts (id, organization_id, display_name, contact_type) values
        ($1,$5,'Liberar Cliente','cliente'),
        ($2,$5,'Liberar Fornecedor','fornecedor'),
        ($3,$5,'Liberar Fechada','cliente'),
        ($4,$5,'Liberar Orfa','cliente')
      on conflict (id) do update set contact_type=excluded.contact_type`,
-    [CONTATO_CLIENTE, CONTATO_FORNECEDOR, CONTATO_FECHADA, CONTATO_ORFA, org],
+    [CONTACTCLIENTE, CONTACTFORNECEDOR, CONTACTFECHADA, CONTACTORFA, org],
   );
 
   await query(
@@ -127,15 +127,15 @@ beforeEach(async () => {
        assigned_to_user_id=excluded.assigned_to_user_id, assignee_kind=excluded.assignee_kind,
        assigned_at=excluded.assigned_at, metadata='{}'::jsonb`,
     [
-      CONV_CLIENTE,
-      CONV_FORNECEDOR,
-      CONV_FECHADA,
-      CONV_ORFA,
+      CONV_CUSTOMER,
+      CONV_PROVIDER,
+      CONV_CLOSED,
+      CONV_ORPHAN,
       org,
-      CONTATO_CLIENTE,
-      CONTATO_FORNECEDOR,
-      CONTATO_FECHADA,
-      CONTATO_ORFA,
+      CONTACTCLIENTE,
+      CONTACTFORNECEDOR,
+      CONTACTFECHADA,
+      CONTACTORFA,
       channel,
       ana,
     ],
@@ -144,85 +144,85 @@ beforeEach(async () => {
   await query("delete from event_log where organization_id=$1 and event_type='conversation.routing_requested'", [org]);
 });
 
-describe("'Liberar' não devolve a conversa ao rodízio (#3937)", () => {
-  it("cliente: liberar tira o dono e NÃO cria pedido; o worker não tem o que drenar", async () => {
-    // Exatamente o que a rota faz: `fn_conversation_assign` com dono nulo e
-    // `reason='release'` (release/route.ts:44-49).
-    await query("select public.fn_conversation_assign($1,$2,null,'release')", [org, CONV_CLIENTE]);
+describe("'Release' does not return conversation to rotation (#3937)", () => {
+  it("customer: release removes the owner and DOES NOT create an order; the worker has nothing to drain", async () => {
 
-    expect(await conversa(CONV_CLIENTE)).toMatchObject({
+
+    await query("select public.fn_conversation_assign($1,$2,null,'release')", [org, CONV_CUSTOMER]);
+
+    expect(await conversation(CONV_CUSTOMER)).toMatchObject({
       assigned_to_user_id: null,
       assignee_kind: null,
       status: "open",
     });
-    // A asserção do DEFEITO: no código antigo o gatilho pedia o rodízio na
-    // MESMA transação e este número era 1.
-    expect(await pedidos(CONV_CLIENTE)).toBe(0);
 
-    const resultado = await rodarWorker();
-    expect(resultado.batch_size).toBe(0);
-    expect(resultado.outcomes.assigned).toBe(0);
-    expect(resultado.outcomes.requeued_no_eligible).toBe(0);
+
+    expect(await requests(CONV_CUSTOMER)).toBe(0);
+
+    const resultLocal = await runWorker();
+    expect(resultLocal.batch_size).toBe(0);
+    expect(resultLocal.outcomes.assigned).toBe(0);
+    expect(resultLocal.outcomes.requeued_no_eligible).toBe(0);
   });
 
-  it("fornecedor: a mesma porta não pede, e a porta de ENTRADA continua recusando", async () => {
-    await query("select public.fn_conversation_assign($1,$2,null,'release')", [org, CONV_FORNECEDOR]);
-    expect(await pedidos(CONV_FORNECEDOR)).toBe(0);
+  it("supplier: the same port does not request, and the INPUT port continues to refuse", async () => {
+    await query("select public.fn_conversation_assign($1,$2,null,'release')", [org, CONV_PROVIDER]);
+    expect(await requests(CONV_PROVIDER)).toBe(0);
 
-    await query("select public.fn_request_channel_routing($1,$2)", [org, CONV_FORNECEDOR]);
-    expect(await eventoDo(CONV_FORNECEDOR)).toMatchObject({ status: "pending" });
+    await query("select public.fn_request_channel_routing($1,$2)", [org, CONV_PROVIDER]);
+    expect(await eventOf(CONV_PROVIDER)).toMatchObject({ status: "pending" });
 
-    const resultado = await rodarWorker();
+    const resultLocal = await runWorker();
 
-    expect(resultado.outcomes.assigned).toBe(0);
-    expect(resultado.outcomes.skipped_contato_fornecedor).toBe(1);
-    expect(await conversa(CONV_FORNECEDOR)).toMatchObject({
+    expect(resultLocal.outcomes.assigned).toBe(0);
+    expect(resultLocal.outcomes.skipped_contato_fornecedor).toBe(1);
+    expect(await conversation(CONV_PROVIDER)).toMatchObject({
       assigned_to_user_id: null,
       assignee_kind: null,
       status: "open",
     });
-    // O evento fecha com motivo próprio: sem isso o pedido voltaria a cada tick.
-    expect(await eventoDo(CONV_FORNECEDOR)).toMatchObject({ status: "done" });
+
+    expect(await eventOf(CONV_PROVIDER)).toMatchObject({ status: "done" });
   });
 
-  it("reabertura continua pedindo rodízio — a régua nova não desligou a entrada", async () => {
-    await query("update public.conversations set status='open' where organization_id=$1 and id=$2", [org, CONV_FECHADA]);
+  it("reopening continues to require rotation — the new ruler did not turn off the entrance", async () => {
+    await query("update public.conversations set status='open' where organization_id=$1 and id=$2", [org, CONV_CLOSED]);
 
-    const evento = await eventoDo(CONV_FECHADA);
-    expect(evento).toMatchObject({ status: "pending" });
-    expect(evento?.metadata).toBeTruthy();
+    const event = await eventOf(CONV_CLOSED);
+    expect(event).toMatchObject({ status: "pending" });
+    expect(event?.metadata).toBeTruthy();
 
-    const resultado = await rodarWorker();
-    expect(resultado.outcomes.assigned).toBe(1);
-    expect(await conversa(CONV_FECHADA)).toMatchObject({ assigned_to_user_id: ana, status: "claimed" });
+    const resultLocal = await runWorker();
+    expect(resultLocal.outcomes.assigned).toBe(1);
+    expect(await conversation(CONV_CLOSED)).toMatchObject({ assigned_to_user_id: ana, status: "claimed" });
   });
 
-  it("número com espera pela IA (#3966): liberar não pede, e a passagem para humano depois continua pedindo", async () => {
-    // A 9333 recriou o mesmo gatilho com um ramo a mais; a 9346 parte do corpo
-    // dela. Este caso prova as duas regras juntas no MESMO número.
+  it("number waiting for AI (#3966): release does not ask, and the transition to human afterwards continues to ask", async () => {
+
+
     await query("update channel_routing_policies set ai_wait_minutes=60 where organization_id=$1 and channel_session_id=$2", [
       org,
       channel,
     ]);
 
-    await query("select public.fn_conversation_assign($1,$2,null,'release')", [org, CONV_CLIENTE]);
-    expect(await pedidos(CONV_CLIENTE)).toBe(0);
+    await query("select public.fn_conversation_assign($1,$2,null,'release')", [org, CONV_CUSTOMER]);
+    expect(await requests(CONV_CUSTOMER)).toBe(0);
 
-    // O UPDATE de `performHumanHandoff`: o marcador muda, e o ramo da 9333 pede.
+
     await query("update public.conversations set last_handoff_at=now() where organization_id=$1 and id=$2", [
       org,
-      CONV_CLIENTE,
+      CONV_CUSTOMER,
     ]);
-    expect(await eventoDo(CONV_CLIENTE)).toMatchObject({ status: "pending" });
+    expect(await eventOf(CONV_CUSTOMER)).toMatchObject({ status: "pending" });
   });
 
-  it("disponibilidade/capacidade da equipe continua acordando a conversa sem dono", async () => {
-    expect(await pedidos(CONV_ORFA)).toBe(0);
+  it("team availability/capacity continues to wake up the conversation without an owner", async () => {
+    expect(await requests(CONV_ORPHAN)).toBe(0);
 
-    // Subir a capacidade é um dos gatilhos que a issue cita: ele NÃO passa pelo
-    // gatilho da conversa, pede por `fn_wake_channel_routing`.
+
+
     await query("update attendant_availability set capacity=5 where organization_id=$1 and user_id=$2", [org, ana]);
 
-    expect(await eventoDo(CONV_ORFA)).toMatchObject({ status: "pending" });
+    expect(await eventOf(CONV_ORPHAN)).toMatchObject({ status: "pending" });
   });
 });

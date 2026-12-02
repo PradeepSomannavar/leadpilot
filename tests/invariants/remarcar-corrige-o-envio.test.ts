@@ -12,8 +12,8 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
-/** Compromisso com o link JÁ ENVIADO — que é o estado em que o defeito mora. */
-async function jaEnviado() {
+
+async function alreadySent() {
   const org = randomUUID();
   const id = randomUUID();
   const contact = randomUUID();
@@ -42,53 +42,53 @@ async function jaEnviado() {
   return { org, id, contact };
 }
 
-const entrega = async (id: string) =>
+const delivery = async (id: string) =>
   (await pool.query("select meeting_delivery d from calendar_appointments where id=$1", [id]))
     .rows[0].d as Record<string, unknown>;
 
-it("⛔ mudar o HORÁRIO de um compromisso já enviado reenfileira a correção", async () => {
-  const f = await jaEnviado();
+it("⛔ changing the TIME of an appointment already sent requeues the correction", async () => {
+  const f = await alreadySent();
   await pool.query(
     "update calendar_appointments set starts_at=starts_at+interval '1 day',ends_at=ends_at+interval '1 day' where id=$1",
     [f.id],
   );
-  const d = await entrega(f.id);
+  const d = await delivery(f.id);
   expect(d.motivo).toBe("remarcado");
   expect(["waiting_for_link", "queued", "stale"]).toContain(d.state);
 });
 
-it("⛔ mudar o FUSO também — é o outro campo que entra no texto", async () => {
-  const f = await jaEnviado();
+it("⛔ change the FUSE too — it’s the other field that goes into the text", async () => {
+  const f = await alreadySent();
   await pool.query("update calendar_appointments set time_zone='America/Manaus' where id=$1", [
     f.id,
   ]);
-  expect((await entrega(f.id)).motivo).toBe("remarcado");
+  expect((await delivery(f.id)).motivo).toBe("remarcado");
 });
 
-it("⛔ mudar só o TÍTULO não manda nada", async () => {
-  // A guarda que impede o conserto de virar defeito novo: reagir a qualquer
-  // `update` na linha faria uma edição de título mandar link ao cliente.
-  const f = await jaEnviado();
+it("⛔ just changing the TITLE doesn’t do anything", async () => {
+
+
+  const f = await alreadySent();
   await pool.query("update calendar_appointments set title='Outro nome' where id=$1", [f.id]);
-  const d = await entrega(f.id);
+  const d = await delivery(f.id);
   expect(d.state).toBe("sent");
   expect(d.motivo).toBeUndefined();
 });
 
-it("⛔ compromisso CANCELADO não recebe correção", async () => {
-  // Avisar cancelamento é outra funcionalidade. Mandar "o horário mudou" de um
-  // compromisso que não existe mais é pior que calar.
-  const f = await jaEnviado();
+it("⛔ CANCELED appointment does not receive correction", async () => {
+
+
+  const f = await alreadySent();
   await pool.query(
     "update calendar_appointments set status='cancelled',cancelled_at=now(),starts_at=starts_at+interval '1 day',ends_at=ends_at+interval '1 day' where id=$1",
     [f.id],
   );
-  expect((await entrega(f.id)).motivo).toBeUndefined();
+  expect((await delivery(f.id)).motivo).toBeUndefined();
 });
 
-it("⛔ ANTIRREPETIÇÃO: duas remarcações seguidas deixam UM job vivo", async () => {
-  // Arrastar o compromisso cinco vezes na grade não pode virar cinco mensagens.
-  const f = await jaEnviado();
+it("⛔ ANTI-REPETITION: two reschedulings in a row leave ONE job alive", async () => {
+
+  const f = await alreadySent();
   await pool.query(
     "update calendar_appointments set starts_at=starts_at+interval '1 day',ends_at=ends_at+interval '1 day' where id=$1",
     [f.id],
@@ -104,10 +104,10 @@ it("⛔ ANTIRREPETIÇÃO: duas remarcações seguidas deixam UM job vivo", async
   expect(vivos.rowCount).toBeLessThanOrEqual(1);
 });
 
-it("CONTROLE: compromisso que NUNCA foi enviado não ganha correção ao ser remarcado", async () => {
-  // Sem este par, um gatilho que disparasse sempre passaria nos casos acima — e
-  // mandaria "o horário mudou" para quem nunca recebeu horário nenhum.
-  const f = await jaEnviado();
+it("CONTROL: appointment that was NEVER sent is not corrected when rescheduled", async () => {
+
+
+  const f = await alreadySent();
   await pool.query("update calendar_appointments set meeting_delivery='{}'::jsonb where id=$1", [
     f.id,
   ]);
@@ -115,5 +115,5 @@ it("CONTROLE: compromisso que NUNCA foi enviado não ganha correção ao ser rem
     "update calendar_appointments set starts_at=starts_at+interval '1 day',ends_at=ends_at+interval '1 day' where id=$1",
     [f.id],
   );
-  expect((await entrega(f.id)).motivo).toBeUndefined();
+  expect((await delivery(f.id)).motivo).toBeUndefined();
 });

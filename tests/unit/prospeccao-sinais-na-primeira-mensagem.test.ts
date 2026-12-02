@@ -10,7 +10,7 @@ import type { Prospect } from "@/lib/prospecting/schema";
 import { siteEfetivo } from "@/lib/prospecting/site-efetivo";
 import { fichaDoGoogle, tipoDeTelefone } from "@/lib/prospecting/sinais-da-empresa";
 
-const AGORA = "2026-11-12T12:00:00.000Z";
+const NOW = "2026-11-12T12:00:00.000Z";
 
 const BASE = {
   key: "k",
@@ -18,7 +18,7 @@ const BASE = {
   emails: [] as string[],
 };
 
-const SEM_SITE_COM_REPUTACAO: Prospect = {
+const WITHOUT_SITE_WITH_REPUTATION: Prospect = {
   ...BASE,
   name: "Clínica Sorriso",
   phone: "+5511999998888",
@@ -31,61 +31,61 @@ const SEM_SITE_COM_REPUTACAO: Prospect = {
   whatsapp: { existe: true, verificado_em: "2026-11-03T09:00:00.000Z" },
 };
 
-/** O caminho REAL do envio: veredito efetivo → estratégia → dados → prompt. */
-function promptDe(p: Prospect) {
-  const site = siteEfetivo(p, AGORA);
-  const estrategia = site
+
+function promptOf(p: Prospect) {
+  const site = siteEfetivo(p, NOW);
+  const strategy = site
     ? estrategiaDoCandidato(p, site, {
         ofertas: ["site"],
         nicho: p.category ?? "",
         status: "queued",
       })
     : null;
-  const dados = montarDadosDeAbordagem(p, site, null);
-  const instrucao = instrucaoDeAbordagemFria(
+  const data = montarDadosDeAbordagem(p, site, null);
+  const instruction = instrucaoDeAbordagemFria(
     "Escreva uma abordagem curta.",
     "segmento e dor",
     undefined,
-    estrategia,
+    strategy,
     false,
   );
   return {
-    dados,
-    ficha: formatarDados(dados),
-    instrucao,
-    prompt: blocoDeModo("prospeccao_fria", "abcd1234", instrucao),
+    dados: data,
+    ficha: formatarDados(data),
+    instrucao: instruction,
+    prompt: blocoDeModo("prospeccao_fria", "abcd1234", instruction),
   };
 }
 
-describe("#4459 — a empresa SEM site leva os outros sinais para a 1ª mensagem", () => {
-  it("o número de avaliações, o nome da rede e o tipo de telefone chegam ao prompt", () => {
-    const { ficha, dados } = promptDe(SEM_SITE_COM_REPUTACAO);
-    // O que o defeito escondia: a CONTAGEM, não só a nota.
-    expect(dados["Google listing"]).toBe("rating 4.9 with 37 reviews");
-    expect(ficha).toContain("rating 4.9 with 37 reviews");
-    // A rede pelo NOME — URL crua o modelo copia ou ignora.
-    expect(dados["Social profiles"]).toBe("Instagram: https://instagram.com/clinicasorriso");
-    expect(ficha).toContain("Instagram");
-    // O tipo de telefone, com a conferência do canal datada.
-    expect(dados["Phone"]).toBe("mobile — with WhatsApp (checked on 03/11/2026)");
-    expect(ficha).toContain("Phone: mobile");
-    // Sem site continua sendo dito — como FATO medido, na linha da auditoria.
-    expect(dados["Audit"]).toBe("No website of their own (checked on 12/11/2026)");
+describe("#4459 — the company WITHOUT a website takes the other signals to the 1st message", () => {
+  it("number of reviews, network name and phone type arrive at the prompt", () => {
+    const { ficha: record, dados: data } = promptOf(WITHOUT_SITE_WITH_REPUTATION);
+
+    expect(data["Google listing"]).toBe("rating 4.9 with 37 reviews");
+    expect(record).toContain("rating 4.9 with 37 reviews");
+
+    expect(data["Social profiles"]).toBe("Instagram: https://instagram.com/clinicasorriso");
+    expect(record).toContain("Instagram");
+
+    expect(data["Phone"]).toBe("mobile — with WhatsApp (checked on 03/11/2026)");
+    expect(record).toContain("Phone: mobile");
+
+    expect(data["Audit"]).toBe("No website of their own (checked on 12/11/2026)");
   });
 
-  it("a instrução autoriza UM desses fatos como motivo, e por nome", () => {
-    const { prompt } = promptDe(SEM_SITE_COM_REPUTACAO);
+  it("the instruction authorizes ONE of these facts as a reason, and by name", () => {
+    const { prompt } = promptOf(WITHOUT_SITE_WITH_REPUTATION);
     expect(prompt).toContain("Reason for contact: choose ONE fact from the profile");
     expect(prompt).toContain("`Audit` (the system's own measurement, on the date written in it), `Google listing` (rating and number of reviews), published `Social profiles` or `Phone`");
-    // "como quem notou", nunca como auditoria nem como lista.
+
     expect(prompt).toContain("say it as someone who noticed");
     expect(prompt).toContain("never as an audit or a list");
-    // E o limite continua explícito: o que não foi coletado não existe.
+
     expect(prompt).toContain("data that isn't in the profile doesn't exist");
   });
 
-  it("sem rastro público: nada inventado, e a conversa abre pela rotina do negócio", () => {
-    const semRastro: Prospect = {
+  it("no public trail: nothing invented, and the conversation opens up to the routine of the business", () => {
+    const withoutTrace: Prospect = {
       ...BASE,
       name: "Oficina do Zé",
       phone: "+551133334444",
@@ -96,50 +96,50 @@ describe("#4459 — a empresa SEM site leva os outros sinais para a 1ª mensagem
       reviews: null,
       socials: [],
     };
-    const { dados, ficha, prompt } = promptDe(semRastro);
-    expect(dados).not.toHaveProperty("Google listing");
-    // Ausência NÃO vira afirmação: "sem avaliações" é sobre o mundo, e o dado
-    // só diz que a busca não trouxe nada.
-    expect(ficha).not.toMatch(/no reviews|0 reviews/i);
+    const { dados: data, ficha: record, prompt } = promptOf(withoutTrace);
+    expect(data).not.toHaveProperty("Google listing");
+
+
+    expect(record).not.toMatch(/no reviews|0 reviews/i);
     expect(prompt).toContain("If the profile doesn't bring `Google listing`, `Social profiles` or `Audit`, DON'T make up a finding:");
     expect(prompt).toMatch(/open with the business's routine \(what it does, where it is\) and offer the conversation without pretending you researched\./);
     expect(prompt).toContain("without pretending you researched");
-    // O telefone FIXO, esse sim, é fato — e é material de conversa.
-    expect(dados["Phone"]).toBe("landline");
+
+    expect(data["Phone"]).toBe("landline");
   });
 
-  it("telefone fixo SEM WhatsApp é o ângulo mais forte: sai com a data da conferência", () => {
+  it("landline WITHOUT WhatsApp is the strongest angle: it comes out with the conference date", () => {
     const p: Prospect = {
-      ...SEM_SITE_COM_REPUTACAO,
+      ...WITHOUT_SITE_WITH_REPUTATION,
       phone: "+551133334444",
       whatsapp: { existe: false, verificado_em: "2026-11-01T08:00:00.000Z" },
     };
-    expect(promptDe(p).dados["Phone"]).toBe(
+    expect(promptOf(p).dados["Phone"]).toBe(
       "landline — without WhatsApp (checked on 01/11/2026)",
     );
   });
 
-  it("número de outro país não vira celular nem fixo — o comprimento não diz o tipo", () => {
+  it("number from another country does not become a cell phone or landline — the length does not indicate the type", () => {
     expect(tipoDeTelefone("+351912345678")).toBeNull();
     expect(tipoDeTelefone(null)).toBeNull();
     expect(tipoDeTelefone("+551133334444")).toBe("fixo");
     expect(tipoDeTelefone("+5511999998888")).toBe("celular");
   });
 
-  it("nota e contagem são independentes: o que não veio não é escrito", () => {
+  it("note and count are independent: what did not come is not written", () => {
     expect(fichaDoGoogle({ rating: 4.9, reviews: null })).toBe("rating 4.9");
     expect(fichaDoGoogle({ rating: null, reviews: 1 })).toBe("1 review");
     expect(fichaDoGoogle({ rating: null, reviews: null })).toBeNull();
   });
 
-  it("a permissão é do ramo FRIO: formulário e automação não ganham o motivo da ficha", () => {
-    for (const origem of ["formulario", "automacao"] as OrigemDaAbordagem[]) {
-      expect(blocoDeModo(origem, "abcd1234", "x")).not.toContain("Reason for contact:");
+  it("the permission is from the FRIO branch: form and automation do not gain the reason for the form", () => {
+    for (const origin of ["formulario", "automacao"] as OrigemDaAbordagem[]) {
+      expect(blocoDeModo(origin, "abcd1234", "x")).not.toContain("Reason for contact:");
     }
   });
 
-  it("a proibição de inventar familiaridade não foi afrouxada pela permissão nova", () => {
-    const { prompt } = promptDe(SEM_SITE_COM_REPUTACAO);
+  it("the prohibition on inventing familiarity was not relaxed by the new permission", () => {
+    const { prompt } = promptOf(WITHOUT_SITE_WITH_REPUTATION);
     expect(prompt).toMatch(/The person did NOT contact the company, did NOT fill in any form and does NOT know you\./);
     expect(prompt).toMatch(/DON'T say or imply that they filled in, asked for, downloaded or signed up for anything\./);
     expect(prompt).toContain("DON'T make up history, interest, a referral or previous contact");

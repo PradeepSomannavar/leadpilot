@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { sendInBubbles } from "@/lib/agent-engine/agent/split-message";
 
 describe("sendInBubbles", () => {
-  it("split off → 1 envio com o corpo inteiro", async () => {
+  it("split off → 1 delivery with the entire body", async () => {
     const send = vi.fn(async () => ({ kind: "sent", messageId: "m" }));
     const sleep = vi.fn(async () => undefined);
     const out = await sendInBubbles("um texto qualquer", { enabled: false, maxChars: 600, send, sleep, jitter: () => 0 });
@@ -14,26 +14,26 @@ describe("sendInBubbles", () => {
     expect(out.kind).toBe("sent");
   });
 
-  it("split on + texto longo → N envios com jitter entre eles", async () => {
+  it("split on + long text → N sends with jitter between them", async () => {
     const send = vi.fn(async () => ({ kind: "sent", messageId: "m" }));
     const sleep = vi.fn(async () => undefined);
     const text = "Primeira ideia aqui.\n\nSegunda ideia aqui.\n\nTerceira ideia aqui.";
     const out = await sendInBubbles(text, { enabled: true, maxChars: 25, send, sleep, jitter: () => 900 });
     expect(send.mock.calls.length).toBeGreaterThanOrEqual(3);
-    expect(sleep).toHaveBeenCalledWith(900); // jitter entre bolhas
+    expect(sleep).toHaveBeenCalledWith(900);
     expect(out.kind).toBe("sent");
   });
 
-  it("chama `antesDaPrimeira` UMA vez, antes do 1º envio, com a 1ª bolha", async () => {
-    // O atraso humano é do TURNO, não de cada bolha: entre bolhas já existe o
-    // jitter anti-ban. Chamá-lo por bolha somaria duas esperas na mesma pausa.
-    const ordem: string[] = [];
+  it("call `antesDaPrimeira` ONCE, before the 1st sending, with the 1st bubble", async () => {
+
+
+    const order: string[] = [];
     const send = vi.fn(async (b: string) => {
-      ordem.push(`send:${b}`);
+      order.push(`send:${b}`);
       return { kind: "sent", messageId: "m" };
     });
-    const antesDaPrimeira = vi.fn(async (b: string) => {
-      ordem.push(`antes:${b}`);
+    const beforeOfFirst = vi.fn(async (b: string) => {
+      order.push(`antes:${b}`);
     });
     const text = "Bolha um aqui.\n\nBolha dois aqui.\n\nBolha três aqui.";
 
@@ -43,15 +43,15 @@ describe("sendInBubbles", () => {
       send,
       sleep: async () => undefined,
       jitter: () => 0,
-      antesDaPrimeira,
+      antesDaPrimeira: beforeOfFirst,
     });
 
-    expect(antesDaPrimeira).toHaveBeenCalledTimes(1);
-    expect(ordem[0]).toBe("antes:Bolha um aqui.");
-    expect(ordem[1]).toBe("send:Bolha um aqui.");
+    expect(beforeOfFirst).toHaveBeenCalledTimes(1);
+    expect(order[0]).toBe("antes:Bolha um aqui.");
+    expect(order[1]).toBe("send:Bolha um aqui.");
   });
 
-  it("sem `antesDaPrimeira` o comportamento é o de sempre", async () => {
+  it("without `antesDaPrimeira` the behavior is as usual", async () => {
     const send = vi.fn(async () => ({ kind: "sent", messageId: "m" }));
     const out = await sendInBubbles("texto", {
       enabled: false,
@@ -64,7 +64,7 @@ describe("sendInBubbles", () => {
     expect(out.kind).toBe("sent");
   });
 
-  it("para no primeiro envio não-sent (veto/falha) e devolve esse outcome", async () => {
+  it("stops at the first non-sent send (veto/failure) and returns this outcome", async () => {
     const send = vi
       .fn()
       .mockResolvedValueOnce({ kind: "sent", messageId: "m1" })
@@ -73,14 +73,14 @@ describe("sendInBubbles", () => {
     const text = "Bolha um aqui.\n\nBolha dois aqui.\n\nBolha três aqui.";
     const out = await sendInBubbles(text, { enabled: true, maxChars: 20, send, sleep, jitter: () => 0 });
     expect(out.kind).toBe("blocked");
-    expect(send).toHaveBeenCalledTimes(2); // parou na 2ª
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
-  const seteParagrafos = ["Opções:", "1. Azul", "2. Verde", "3. Preto", "4. Branco", "5. Rosa", "Qual prefere?"];
+  const sevenParagraphs = ["Opções:", "1. Azul", "2. Verde", "3. Preto", "4. Branco", "5. Rosa", "Qual prefere?"];
 
-  it("com maxBubbles 3, 7 parágrafos saem em 3 envios, o excedente junto na última, na ordem", async () => {
-    const send = vi.fn(async (_b: string) => ({ kind: "sent", messageId: "m" }));
-    await sendInBubbles(seteParagrafos.join("\n\n"), {
+  it("with maxBubbles 3, 7 paragraphs are sent in 3 deliveries, the excess together in the last one, in order", async () => {
+    const send = vi.fn(async (bLocal: string) => ({ kind: "sent", messageId: "m" }));
+    await sendInBubbles(sevenParagraphs.join("\n\n"), {
       enabled: true,
       maxChars: 600,
       maxBubbles: 3,
@@ -91,13 +91,13 @@ describe("sendInBubbles", () => {
     expect(send.mock.calls.map((c) => c[0])).toEqual([
       "Opções:",
       "1. Azul",
-      seteParagrafos.slice(2).join("\n\n"),
+      sevenParagraphs.slice(2).join("\n\n"),
     ]);
   });
 
-  it("com maxBubbles 1, sai uma bolha só com o texto inteiro", async () => {
-    const send = vi.fn(async (_b: string) => ({ kind: "sent", messageId: "m" }));
-    await sendInBubbles(seteParagrafos.join("\n\n"), {
+  it("with maxBubbles 1, a bubble with just the entire text comes out", async () => {
+    const send = vi.fn(async (bLocal: string) => ({ kind: "sent", messageId: "m" }));
+    await sendInBubbles(sevenParagraphs.join("\n\n"), {
       enabled: true,
       maxChars: 600,
       maxBubbles: 1,
@@ -105,14 +105,14 @@ describe("sendInBubbles", () => {
       sleep: async () => undefined,
       jitter: () => 0,
     });
-    expect(send.mock.calls.map((c) => c[0])).toEqual([seteParagrafos.join("\n\n")]);
+    expect(send.mock.calls.map((c) => c[0])).toEqual([sevenParagraphs.join("\n\n")]);
   });
 
-  it("o turno passa o que resta do teto nos DOIS pontos: a pausa humana e o envio", () => {
-    // A pausa é medida pela 1ª bolha do MESMO fatiamento que vai ao canal; com
-    // maxBubbles 1 a 1ª bolha é o texto inteiro, então os dois têm de receber o teto.
-    const turno = readFileSync("lib/agent-engine/agent/inbound-turn.ts", "utf8");
-    expect(turno.match(/Math\.max\(1, maxSendsPerTurn - seq\)/g)?.length).toBe(2);
-    expect(turno).toMatch(/maxBubbles: Math\.max\(1, maxSendsPerTurn - seq\)/);
+  it("the shift passes what remains of the ceiling at TWO points: the human pause and the send", () => {
+
+
+    const shift = readFileSync("lib/agent-engine/agent/inbound-turn.ts", "utf8");
+    expect(shift.match(/Math\.max\(1, maxSendsPerTurn - seq\)/g)?.length).toBe(2);
+    expect(shift).toMatch(/maxBubbles: Math\.max\(1, maxSendsPerTurn - seq\)/);
   });
 });

@@ -9,37 +9,24 @@ import { CalendarDots, FileText, ImageSquare, Plus, UserCircle } from "@/lib/ui/
 
 interface Props {
   disabled?: boolean;
-  /** A ESCOLHA inteira, não o primeiro arquivo (#4364). */
   onPick: (files: File[]) => void;
   onPickContact?: () => void;
-  /**
-   * Abre as mensagens agendadas (#4131). O item aparece em qualquer largura:
-   * é a porta garantida.
-   */
   onAgendar?: () => void;
 }
 
-/** Menu "+" do composer (padrão WhatsApp): Fotos e vídeos / Documento / Contato. */
-export function AttachMenu({ disabled, onPick, onPickContact, onAgendar }: Props) {
+export function AttachMenu({ disabled, onPick, onPickContact, onAgendar: onSchedule }: Props) {
   const t = useT();
   const mediaRef = useRef<HTMLInputElement | null>(null);
   const docRef = useRef<HTMLInputElement | null>(null);
 
   const handle = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // `Array.from` antes de esvaziar o input: `e.target.files` é uma lista VIVA,
-    // e zerar o `value` logo abaixo a esvazia — a fila leria zero arquivo.
     const files = Array.from(e.target.files ?? []);
     if (files.length) onPick(files);
-    e.target.value = ""; // permite re-selecionar o mesmo arquivo
+    e.target.value = "";
   };
 
   return (
     <>
-      {/* Provider LOCAL, como em MessageBubble.tsx: o painel do inbox não tem
-          TooltipProvider ancestral e o Radix lança sem ele — o throw derruba a
-          árvore inteira, não só a dica. Os wrappers (Provider/Tooltip/Trigger)
-          não criam nó nenhum no DOM: quem entra na linha de ações continua
-          sendo o mesmo botão size="icon", e a altura dela não muda. */}
       <TooltipProvider delayDuration={200}>
         <Popover>
           <Tooltip>
@@ -86,11 +73,11 @@ export function AttachMenu({ disabled, onPick, onPickContact, onAgendar }: Props
                 {t("Contact")}
               </button>
             )}
-            {onAgendar && (
+            {onSchedule && (
               <button
                 type="button"
                 className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted lg:min-h-0"
-                onClick={onAgendar}
+                onClick={onSchedule}
               >
                 <CalendarDots size={18} weight="duotone" className="text-primary" aria-hidden />
                 {t("Scheduled messages")}
@@ -99,14 +86,6 @@ export function AttachMenu({ disabled, onPick, onPickContact, onAgendar }: Props
           </PopoverContent>
         </Popover>
       </TooltipProvider>
-      {/* Os inputs vivem FORA do PopoverContent: o Radix desmonta o conteúdo do
-          popover ao fechar, e um input desmontado no meio do clique perde o
-          file picker ("nada acontece"). Aqui os refs seguem válidos após o
-          fechamento — o .click() síncrono no onClick preserva o user-gesture. */}
-      {/* `multiple` nos DOIS: o operador manda vários PDFs (ou várias fotos) de
-          uma vez, como já faz arrastando. Sem ele o seletor do sistema só deixa
-          marcar um arquivo, e o resto do caminho — lista, prévia, envio em
-          sequência — nunca é exercitado por este gesto. */}
       <input
         ref={mediaRef}
         type="file"

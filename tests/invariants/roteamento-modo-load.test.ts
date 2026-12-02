@@ -22,19 +22,19 @@ const query = (text: string, args: unknown[] = []) => pool.query(text, args);
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
-it("modo load: a conversa vai para quem tem menos conversas, onde o rodízio escolheria o outro", async () => {
+it("load mode: the conversation goes to whoever has fewer conversations, where the rotation would choose the other", async () => {
   await query("update organizations set settings=jsonb_set(coalesce(settings,'{}'),'{routing}','{\"mode\":\"load\"}') where id=$1", [org]);
   await query("update conversations set assigned_to_user_id=null,assignee_kind=null,status='open' where organization_id=$1", [org]);
-  // Capacidade 5 para os dois: com folga pequena a ana sairia pelo filtro de
-  // capacidade, e o caso passaria em qualquer modo.
+
+
   for (const user of [ana, bruno]) {
     await query(
       "insert into attendant_availability(organization_id,user_id,is_available,capacity,schedule) values($1,$2,true,5,'{}') on conflict(organization_id,user_id) do update set is_available=true,capacity=5,schedule='{}'",
       [org, user],
     );
   }
-  // Ana com carga 2, bruno com 0 — e o bruno com a atribuição mais recente do
-  // canal, para o rodízio (quem está há mais tempo sem receber) apontar a ana.
+
+
   await query(
     "update conversations set assigned_to_user_id=$1,assigned_to_user_name='Ana',assignee_kind='user',status='claimed' where organization_id=$2 and id=any($3)",
     [ana, org, [second, third]],
@@ -52,6 +52,6 @@ it("modo load: a conversa vai para quem tem menos conversas, onde o rodízio esc
 
   expect(adapter.errors).toEqual([]);
   expect(result.outcomes.assigned).toBe(1);
-  const dono = await query("select assigned_to_user_id from conversations where organization_id=$1 and id=$2", [org, conv]);
-  expect(dono.rows[0].assigned_to_user_id).toBe(bruno);
+  const owner = await query("select assigned_to_user_id from conversations where organization_id=$1 and id=$2", [org, conv]);
+  expect(owner.rows[0].assigned_to_user_id).toBe(bruno);
 });

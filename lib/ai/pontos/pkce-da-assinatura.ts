@@ -1,4 +1,4 @@
-/** Sign in with ChatGPT para apps open source e auto-hospedados (SIWC). */
+
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 export const CLIENTE_DINAMICO_SIWC = "dynamic_agent_client";
@@ -11,7 +11,7 @@ export const ESCOPO_SIWC = "openid profile email offline_access resource.invoke 
 export const NOME_DO_CLIENTE_SIWC = "DeskcommCRM";
 export const CHAVE_DO_HOST_SIWC = "OPENAI_SIWC_EXT_AGENT_HOST_ID";
 
-/** O envelope inteiro continua armazenado cifrado em ai_provider_credentials. */
+
 export interface TokensDoCodex {
   access_token: string;
   refresh_token: string;
@@ -22,17 +22,14 @@ export interface TokensDoCodex {
   scopes?: string[];
   ext_agent_host_id?: string;
   token_type?: string;
-  /** Epoch ms em que o access_token vence. */
+
   expires_at: number | null;
-  /**
-   * Epoch ms a partir de quando ESTE par pode ser rotacionado de novo (#3371,
-   * fatia 5). Gravado na rotação, junto com o `expires_at` do token NOVO.
-   */
+
   proxima_renovacao_em?: number | null;
 }
 
 export type FetchDeToken = (url: string, init?: RequestInit) => Promise<Response>;
-const fetchDaPlataforma: FetchDeToken = (url, init) => fetch(url, init);
+const platformFetch: FetchDeToken = (url, init) => fetch(url, init);
 
 export interface SessaoPkce {
   codeVerifier: string;
@@ -45,7 +42,7 @@ export function gerarNonceSiwc(): string {
   return randomBytes(24).toString("base64url");
 }
 
-/** RFC 7636 §4.1 — 43 a 128 caracteres, sem `=` nem `+`/`/`. */
+
 export function gerarCodeVerifier(): string {
   return randomBytes(48).toString("base64url");
 }
@@ -55,25 +52,25 @@ export function codeChallengeS256(codeVerifier: string): string {
 }
 
 export function criarSessaoPkce(
-  estado: string,
-  opcoes: { nonce: string; clientId?: string; extAgentHostId: string },
+  state: string,
+  options: { nonce: string; clientId?: string; extAgentHostId: string },
 ): SessaoPkce {
   const codeVerifier = gerarCodeVerifier();
   return {
     codeVerifier,
-    estado,
-    nonce: opcoes.nonce,
+    estado: state,
+    nonce: options.nonce,
     url: montarUrlDeAutorizacao({
       codeChallenge: codeChallengeS256(codeVerifier),
-      estado,
-      nonce: opcoes.nonce,
-      ...(opcoes.clientId ? { clientId: opcoes.clientId } : {}),
-      extAgentHostId: opcoes.extAgentHostId,
+      estado: state,
+      nonce: options.nonce,
+      ...(options.clientId ? { clientId: options.clientId } : {}),
+      extAgentHostId: options.extAgentHostId,
     }),
   };
 }
 
-export function montarUrlDeAutorizacao(entrada: {
+export function montarUrlDeAutorizacao(input: {
   codeChallenge: string;
   estado: string;
   nonce: string;
@@ -81,41 +78,41 @@ export function montarUrlDeAutorizacao(entrada: {
   extAgentHostId: string;
   redirectUri?: string;
 }): string {
-  const clientId = entrada.clientId ?? CLIENTE_DINAMICO_SIWC;
-  const parametros = new URLSearchParams({
+  const clientId = input.clientId ?? CLIENTE_DINAMICO_SIWC;
+  const parameters = new URLSearchParams({
     response_type: "code",
     client_id: clientId,
-    redirect_uri: entrada.redirectUri ?? REDIRECT_URI_SIWC,
+    redirect_uri: input.redirectUri ?? REDIRECT_URI_SIWC,
     scope: ESCOPO_SIWC,
     resource: RECURSO_SIWC,
-    nonce: entrada.nonce,
-    ext_agent_host_id: entrada.extAgentHostId,
-    code_challenge: entrada.codeChallenge,
+    nonce: input.nonce,
+    ext_agent_host_id: input.extAgentHostId,
+    code_challenge: input.codeChallenge,
     code_challenge_method: "S256",
-    state: entrada.estado,
+    state: input.estado,
   });
-  if (!entrada.clientId) parametros.set("agent_name_hint", NOME_DO_CLIENTE_SIWC);
-  return `${ENDPOINT_DE_AUTORIZACAO}?${parametros.toString()}`;
+  if (!input.clientId) parameters.set("agent_name_hint", NOME_DO_CLIENTE_SIWC);
+  return `${ENDPOINT_DE_AUTORIZACAO}?${parameters.toString()}`;
 }
 
-/** A instalação mantém um UUID estável na tabela platform_config. */
+
 export function novoHostIdSiwc(): string {
   return `urn:uuid:${randomUUID()}`;
 }
 
 export function lerRetornoColado(
-  texto: string,
+  text: string,
 ): { code: string; state: string; clientId?: string; error?: string } | null {
-  const limpo = texto.trim();
-  const inicio = limpo.indexOf("?");
-  const consulta = inicio >= 0 ? limpo.slice(inicio + 1) : limpo.includes("=") ? limpo : "";
-  if (consulta === "") return null;
-  const parametros = new URLSearchParams(consulta.split("#")[0]);
-  const state = parametros.get("state")?.trim() ?? "";
+  const cleaned = text.trim();
+  const start = cleaned.indexOf("?");
+  const query = start >= 0 ? cleaned.slice(start + 1) : cleaned.includes("=") ? cleaned : "";
+  if (query === "") return null;
+  const parameters = new URLSearchParams(query.split("#")[0]);
+  const state = parameters.get("state")?.trim() ?? "";
   if (state === "") return null;
-  const code = parametros.get("code")?.trim() ?? "";
-  const clientId = parametros.get("client_id")?.trim();
-  const error = parametros.get("error")?.trim();
+  const code = parameters.get("code")?.trim() ?? "";
+  const clientId = parameters.get("client_id")?.trim();
+  const error = parameters.get("error")?.trim();
   if (!code && !error) return null;
   return {
     code,
@@ -131,44 +128,44 @@ export class ErroDeToken extends Error {
   constructor(
     readonly motivo: MotivoDeFalhaDeToken,
     readonly status: number | null,
-    detalhe?: string,
+    detail?: string,
   ) {
-    super(detalhe ?? `token exchange failed (${status ?? "without a reply"})`);
+    super(detail ?? `token exchange failed (${status ?? "without a reply"})`);
     this.name = "ErroDeToken";
   }
 }
 
-export function classificarFalhaDeToken(status: number | null, corpo: unknown): MotivoDeFalhaDeToken {
+export function classificarFalhaDeToken(status: number | null, body: unknown): MotivoDeFalhaDeToken {
   if (status === null) return "rede";
-  const erro = (corpo as { error?: unknown; error_description?: unknown } | null) ?? {};
-  const texto = `${String(erro.error ?? "")} ${String(erro.error_description ?? "")}`.toLowerCase();
-  if (texto.includes("revoked") || texto.includes("revog")) return "refresh_token_revoked";
+  const error = (body as { error?: unknown; error_description?: unknown } | null) ?? {};
+  const text = `${String(error.error ?? "")} ${String(error.error_description ?? "")}`.toLowerCase();
+  if (text.includes("revoked") || text.includes("revog")) return "refresh_token_revoked";
   return "recusado";
 }
 
-async function trocar(entrada: {
+async function replace(input: {
   corpo: Record<string, string>;
   fetchImpl: FetchDeToken;
 }): Promise<TokensDoCodex> {
-  let resposta: Response;
+  let response: Response;
   try {
-    resposta = await entrada.fetchImpl(ENDPOINT_DE_TOKEN, {
+    response = await input.fetchImpl(ENDPOINT_DE_TOKEN, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(entrada.corpo).toString(),
+      body: new URLSearchParams(input.corpo).toString(),
       signal: AbortSignal.timeout(15_000),
     });
-  } catch (erro) {
-    throw new ErroDeToken("rede", null, erro instanceof Error ? erro.message : String(erro));
+  } catch (error) {
+    throw new ErroDeToken("rede", null, error instanceof Error ? error.message : String(error));
   }
 
-  let corpo: unknown = null;
+  let body: unknown = null;
   try {
-    corpo = await resposta.json();
+    body = await response.json();
   } catch {
-    corpo = null;
+    body = null;
   }
-  const dados = corpo as {
+  const data = body as {
     access_token?: unknown;
     refresh_token?: unknown;
     id_token?: unknown;
@@ -177,57 +174,57 @@ async function trocar(entrada: {
     expires_in?: unknown;
   } | null;
   if (
-    !resposta.ok ||
-    typeof dados?.access_token !== "string" ||
-    typeof dados.refresh_token !== "string"
+    !response.ok ||
+    typeof data?.access_token !== "string" ||
+    typeof data.refresh_token !== "string"
   ) {
     throw new ErroDeToken(
-      classificarFalhaDeToken(resposta.ok ? 400 : resposta.status, corpo),
-      resposta.status,
+      classificarFalhaDeToken(response.ok ? 400 : response.status, body),
+      response.status,
     );
   }
-  const segundos = typeof dados.expires_in === "number" ? dados.expires_in : null;
+  const seconds = typeof data.expires_in === "number" ? data.expires_in : null;
   return {
-    access_token: dados.access_token,
-    refresh_token: dados.refresh_token,
-    ...(typeof dados.id_token === "string" ? { id_token: dados.id_token } : {}),
-    ...(typeof dados.token_type === "string" ? { token_type: dados.token_type } : {}),
-    ...(typeof dados.scope === "string" ? { scopes: dados.scope.split(/\s+/).filter(Boolean) } : {}),
-    expires_at: segundos === null ? null : Date.now() + segundos * 1000,
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    ...(typeof data.id_token === "string" ? { id_token: data.id_token } : {}),
+    ...(typeof data.token_type === "string" ? { token_type: data.token_type } : {}),
+    ...(typeof data.scope === "string" ? { scopes: data.scope.split(/\s+/).filter(Boolean) } : {}),
+    expires_at: seconds === null ? null : Date.now() + seconds * 1000,
   };
 }
 
-export function trocarCodigoPorTokens(entrada: {
+export function trocarCodigoPorTokens(input: {
   code: string;
   codeVerifier: string;
   clientId: string;
   redirectUri?: string;
   fetchImpl?: FetchDeToken;
 }): Promise<TokensDoCodex> {
-  return trocar({
-    fetchImpl: entrada.fetchImpl ?? fetchDaPlataforma,
+  return replace({
+    fetchImpl: input.fetchImpl ?? platformFetch,
     corpo: {
       grant_type: "authorization_code",
-      code: entrada.code,
-      redirect_uri: entrada.redirectUri ?? REDIRECT_URI_SIWC,
-      client_id: entrada.clientId,
-      code_verifier: entrada.codeVerifier,
+      code: input.code,
+      redirect_uri: input.redirectUri ?? REDIRECT_URI_SIWC,
+      client_id: input.clientId,
+      code_verifier: input.codeVerifier,
       resource: RECURSO_SIWC,
     },
   });
 }
 
-export function renovarPorRefreshToken(entrada: {
+export function renovarPorRefreshToken(input: {
   refreshToken: string;
   clientId: string;
   fetchImpl?: FetchDeToken;
 }): Promise<TokensDoCodex> {
-  return trocar({
-    fetchImpl: entrada.fetchImpl ?? fetchDaPlataforma,
+  return replace({
+    fetchImpl: input.fetchImpl ?? platformFetch,
     corpo: {
       grant_type: "refresh_token",
-      refresh_token: entrada.refreshToken,
-      client_id: entrada.clientId,
+      refresh_token: input.refreshToken,
+      client_id: input.clientId,
       resource: RECURSO_SIWC,
     },
   });

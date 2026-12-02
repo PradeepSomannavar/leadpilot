@@ -1,34 +1,34 @@
-# Design — Evolução do Harness de Agentes (épico em 5 fases)
+# Design — Agent Harness Evolution (epic in 5 phases)
 
 **Data:** 2026-07-23
-**Status:** Aprovado (design mestre). Cada fase gera seu próprio plano de implementação.
-**Escopo:** Transformar o agente de IA num harness completo e coeso — runtime único, Memória Geral da Org, Skills instaláveis com marketplace, Intent Router configurável e Painel de Evolução. Objetivo de negócio: o harness como moat — o acúmulo de personalização e aprendizado por tenant torna a migração onerosa.
+**Status:** Approved (master design). Each phase generates its own implementation plan.
+**Scope:** Transform the AI agent into a complete and cohesive harness — single runtime, General Org Memory, installable Skills with marketplace, configurable Intent Router and Evolution Panel. Business objective: harness as moat — accumulation of customization and learning per tenant makes migration costly.
 
 ---
 
-## Contexto (estado atual do código)
+## Context (current state of the code)
 
-- **Dois runtimes coexistem**, chaveados por `organizations.settings.ai_dispatch_mode`: o runtime nativo (`lib/ai/runtime/agent.ts`, single-turn, dono do RAG pgvector) e o **agent-engine** (`lib/agent-engine/`, porte do Vendaval, ativo em produção via `workers/agent-worker/main.ts`). Capacidades disjuntas: RAG só no nativo; memória durável, skills situacionais, follow-up, guardrails e flywheel só no engine.
-- **Skills situacionais já funcionam** (`lib/agent-engine/agent/skills.ts` + `skill_versions`/`skill_pointers`): matcher determinístico por keywords (e, opcionalmente, por etiqueta da conversa ou do contato via `any_tags`), índice no prefixo estável cacheável, corpo carregado sob demanda. Skills de plataforma (`org_id null`) com override por tenant já existem no schema — semente do marketplace. O que não existe: pacote (`references/`, `assets/`), upload `.zip`, UI de catálogo.
-- **Memória por lead existe** (`lead_checkpoints`, `lead_notes`, `lead_state`); **memória por org não existe**.
-- **Flywheel com gate humano existe** (`lib/agent-engine/flywheel/live.ts`): juiz avalia turnos reais, distiller propõe bullets de playbook, dono aprova na tela (`flywheel_distiller_proposals`, apply via `lib/ai/apply-proposal.ts`).
-- **Não há roteamento por intenção.** A escolha do agente é `(org, channel_session)` + `priority` + `trigger_config` — `lib/agent-engine/agent/agent-config.ts` `loadPublishedAgentConfig`.
-- **RAG pgvector** (`ai_chunks`, RPC `retrieve_top_k_chunks`, ingestão em `lib/ai/rag/` + `workers/rag-indexer.ts`) é consumido só pelo runtime nativo.
-- **Prefixo estável é doutrina** (`lib/agent-engine/edge/llm/stable-prefix.ts`): tudo que entra no system prompt permanente precisa ser cacheável; conteúdo por-lead vai no sufixo.
+- **Two runtimes coexist**, switched by `organizations.settings.ai_dispatch_mode`: the native runtime (`lib/ai/runtime/agent.ts`, single-turn, owner of RAG pgvector) and the **agent-engine** (`lib/agent-engine/`, port of Vendaval, active in production via `workers/agent-worker/main.ts`). Disjoint capabilities: RAG only in native; durable memory, situational skills, follow-up, guardrails and flywheel only in the engine.
+- **Situational skills already work** (`lib/agent-engine/agent/skills.ts` + `skill_versions`/`skill_pointers`): deterministic matcher by keywords (and, optionally, by conversation or contact tag via `any_tags`), index in the cacheable stable prefix, body loaded on demand. Platform skills (`org_id null`) with override per tenant already exist in the schema — marketplace seed. What doesn't exist: package (`references/`, `assets/`), upload `.zip`, catalog UI.
+- **Memory per lead exists** (`lead_checkpoints`, `lead_notes`, `lead_state`); **memory per org does not exist**.
+- **Flywheel with human gate exists** (`lib/agent-engine/flywheel/live.ts`): judge evaluates real shifts, distiller proposes playbook bullets, owner approves on screen (`flywheel_distiller_proposals`, apply via `lib/ai/apply-proposal.ts`).
+- **There is no routing by intent.** The agent's choice is `(org, channel_session)` + `priority` + `trigger_config` — `lib/agent-engine/agent/agent-config.ts` `loadPublishedAgentConfig`.
+- **RAG pgvector** (`ai_chunks`, RPC `retrieve_top_k_chunks`, ingestion at `lib/ai/rag/` + `workers/rag-indexer.ts`) is consumed only by the native runtime.
+- **Stable prefix is doctrine** (`lib/agent-engine/edge/llm/stable-prefix.ts`): everything that enters the permanent system prompt must be cacheable; per-lead content goes in the suffix.
 
-## Decisões registradas
+## Recorded decisions
 
-1. **Runtime único**: o agent-engine é o harness canônico. Ele absorve o RAG; o runtime nativo sai do caminho de execução (Fase 0).
-2. **Skills v1 sem código executável**: `SKILL.md` + `references/` + `assets/`. Scripts só quando houver sandbox (fora deste épico).
-3. **Memória da Org híbrida**: documento-mãe curado (estilo CLAUDE.md) + entradas de aprendizado individuais (estilo MEMORY.md), ambos versionados e aprovados por humano.
-4. **Ordem de entrega**: Fase 0 → 1 → 2 → 3 → 4, cada fase com valor stand-alone; o painel final só lê artefatos que as fases anteriores depositam.
-5. **RAG como tool** (`search_knowledge`), não injeção automática no prompt — preserva o prefixo estável e deixa o agente decidir quando buscar.
+1. **Single runtime**: the agent-engine is the canonical harness. It absorbs RAG; the native runtime exits the execution path (Phase 0).
+2. **Skills v1 without executable code**: `SKILL.md` + `references/` + `assets/`. Scripts only when there is a sandbox (outside this epic).
+3. **Hybrid Org Memory**: curated parent document (style CLAUDE.md) + individual learning inputs (style MEMORY.md), both human versioned and approved.
+4. **Delivery order**: Phase 0 → 1 → 2 → 3 → 4, each phase with stand-alone value; the final panel only reads artifacts that previous phases deposit.
+5. **RAG as tool** (`search_knowledge`), not automatic injection at prompt — preserves the stable prefix and lets the agent decide when to fetch.
 
 ---
 
-## Arquitetura de camadas de contexto (o "encaixe")
+## Context layer architecture (the "embedding")
 
-A ordem de montagem do system prompt do turno passa a ser:
+The system prompt assembly order for the shift is now:
 
 ```
 PREFIXO ESTÁVEL (cacheável, muda só quando algo é publicado)
@@ -42,81 +42,81 @@ SUFIXO POR-LEAD (muda a cada turno)
   7. Corpos de skills casadas pelo matcher                    ← já existe
 ```
 
-Carga sob demanda além do prompt: `search_knowledge` (RAG), `read_skill_reference` (referências de skill), `get_lead_note` (já existe). Tudo read-only e whitelisted no circuit breaker.
+Load on demand beyond prompt: `search_knowledge` (RAG), `read_skill_reference` (skill references), `get_lead_note` (already exists). Everything read-only and whitelisted in the circuit breaker.
 
 ---
 
-## Fase 0 — Convergência (runtime único)
+## Phase 0 — Convergence (single runtime)
 
-- **Tool `search_knowledge`** no agent-engine: recebe `query`, embeda (`lib/ai/embed.ts`), chama `retrieve_top_k_chunks` com o `active_kb_version_id` do agent e os thresholds do `config` (`rag_top_k`, `rag_similarity_threshold`). Entra em `READ_ONLY_TOOLS` do tool-breaker. Resultado inclui metadados de citação; quando o agente envia mensagem baseada em busca, as citações vão para `messages.metadata.citations` (formato existente de `lib/ai/citations/`).
-- **Dispatch único**: `ai_agent.dispatch_requested` passa a ser consumido só pelo `agent-worker` (`lib/agent-engine/edge/crm/drain.ts`). O dispatcher nativo (`lib/ai/dispatcher/`) e `lib/ai/runtime/agent.ts` são retirados do caminho quente e marcados como depreciados; remoção física em ciclo posterior. `ai_dispatch_mode` deixa de existir como chave de runtime (mantido apenas para o contrato de agentes externos da spec 14, que é outro eixo).
-- **Agents `kind=rag_bot`** rodam no engine com `search_knowledge` habilitada por default.
-- **O que NÃO muda**: pipeline de ingestão RAG (`lib/ai/rag/`, `workers/rag-indexer.ts`), telas de knowledge, credenciais BYOK, orçamento (`ai_budgets`), handoff do engine.
-- **Critério de aceite**: turno real ponta-a-ponta (WhatsApp → engine → resposta com citação de conhecimento) provado na tela; runtime nativo sem tráfego; teste de isolamento RLS intacto.
+- **Tool `search_knowledge`** in the agent-engine: receives `query`, embeds (`lib/ai/embed.ts`), calls `retrieve_top_k_chunks` with the agent's `active_kb_version_id` and the thresholds of `config` (`rag_top_k`, `rag_similarity_threshold`). Enter `READ_ONLY_TOOLS` of tool-breaker. Result includes citation metadata; When agent sends search-based message, quotes go to `messages.metadata.citations` (existing format of `lib/ai/citations/`).
+- **Single Dispatch**: `ai_agent.dispatch_requested` is now consumed only by `agent-worker` (`lib/agent-engine/edge/crm/drain.ts`). The native dispatcher (`lib/ai/dispatcher/`) and `lib/ai/runtime/agent.ts` are removed from the hot path and marked as deprecated; physical removal in a later cycle. `ai_dispatch_mode` no longer exists as a runtime key (maintained only for the spec 14 external agents contract, which is another axis).
+- **Agents `kind=rag_bot`** run on the engine with `search_knowledge` enabled by default.
+- **What DOESN'T change**: RAG ingestion pipeline (`lib/ai/rag/`, `workers/rag-indexer.ts`), knowledge screens, BYOK credentials, budget (`ai_budgets`), engine handoff.
+- **Acceptance criteria**: real end-to-end shift (WhatsApp → engine → response with knowledge citation) proven on screen; native runtime without traffic; RLS insulation test intact.
 
-## Fase 1 — Memória Geral da Org
+## Phase 1 — General Org Memory
 
-- **Schema** (padrão versão-imutável + ponteiro do repo):
-  - `org_memory_versions` — documento-mãe markdown, imutável, `version_number`, `published_at`; ponteiro da versão ativa em tabela própria `org_memory_pointers` (mesmo padrão de `skill_pointers`).
-  - `org_memory_entries` — aprendizados individuais: `title`, `body`, `source` (`manual` | `flywheel`), `status` (`proposed` | `active` | `archived`), `proposal_id` (FK opcional para `flywheel_distiller_proposals`), timestamps. RLS + `organization_id` em ambas.
-- **Injeção**: camada 2 do prefixo estável (ver arquitetura acima), montada em `stable-prefix.ts`: doc-mãe íntegro + entradas `active` renderizadas compactas. Versão publicada nova ⇒ prefixo novo ⇒ invalidação de cache correta e barata.
-- **Flywheel → memória**: o distiller ganha um segundo tipo de proposta (`target: org_memory`). O fluxo de apply existente cria a `org_memory_entry` com `status=active`. Nada vira comportamento sem aprovação humana (doutrina mantida).
-- **UI** `app/app/ai/memory`: editor do documento com histórico de versões e diff; linha do tempo das entradas (aprovar proposta, arquivar, criar manual).
-- **Critério de aceite**: editar memória na tela → publicar → próximo turno de QUALQUER agent da org reflete a regra (prova visível); entrada proposta pelo flywheel aparece na linha do tempo e só entra no prompt após aprovação.
+- **Schema** (immutable-version pattern + repo pointer):
+  - `org_memory_versions` — markdown parent document, immutable, `version_number`, `published_at`; active version pointer in own table `org_memory_pointers` (same pattern as `skill_pointers`).
+  - `org_memory_entries` — individual learnings: `title`, `body`, `source` (`manual` | `flywheel`), `status` (`proposed` | `active` | `archived`), `proposal_id` (optional FK to `flywheel_distiller_proposals`), timestamps. RLS + `organization_id` in both.
+- **Injection**: stable prefix layer 2 (see architecture above), assembled at `stable-prefix.ts`: healthy parent doc + compact rendered `active` inputs. New published version ⇒ new prefix ⇒ correct and cheap cache invalidation.
+- **Flywheel → memory**: the distiller gains a second type of proposal (`target: org_memory`). The existing apply flow creates `org_memory_entry` with `status=active`. Nothing becomes behavior without human approval (maintained doctrine).
+- **UI** `app/app/ai/memory`: document editor with version history and diff; timeline of entries (approve proposal, archive, create manual).
+- **Acceptance criteria**: edit memory on screen → publish → next turn of ANY agent in the org reflects the rule (visible proof); The entry proposed by the flywheel appears in the timeline and only enters the prompt after approval.
 
-## Fase 2 — Skills como pacote instalável + marketplace
+## Phase 2 — Skills as installable package + marketplace
 
-- **Formato do pacote**: diretório com `SKILL.md` (frontmatter: `name`, `description`, `matcher.any_keywords`, `matcher.probe_keywords`) + `references/*.md` + `assets/*` (mídia/documentos enviáveis). Sem executáveis.
-- **Storage**: arquivos do pacote em bucket privado `skill-assets` (`{org_id|platform}/{skill}/{version}/...`); `skill_versions` ganha colunas de manifest (lista de arquivos, tamanhos, hashes). Corpo da skill continua na tabela (fonte do disclosure).
-- **Upload `.zip`**: rota `POST /api/v1/ai/skills/import` — descompacta com limites (tamanho total, nº de arquivos, extensões whitelist), valida frontmatter com Zod, cria `skill_version` nova (imutabilidade preservada; re-upload = versão nova).
-- **Carga em camadas**: índice no prefixo e corpo-sob-matcher já existem; novos degraus: tool read-only `read_skill_reference(skill, path)` (só lê referências de skills atualmente casadas no turno — sem vazamento entre skills) e envio de `assets/` via `send_message` com mídia (depende da Onda 0/2 do épico multimodal para o caminho outbound de mídia; se ainda não estiver pronto, assets ficam atrás de flag).
-- **Marketplace**: UI `app/app/ai/skills` com dois planos — "Instaladas" (da org) e "Catálogo" (skills de plataforma, `org_id null`). Instalar = criar pointer da org; Personalizar = fork para versão própria (override que o schema já suporta). Seed inicial de skills de fábrica por nicho (e-commerce, clínicas, imobiliárias).
-- **Telemetria**: registrar ativação de skill por turno (skill, versão, gatilho hard/probe) — em tabela própria `skill_activations` (consulta direta e barata pelo painel da Fase 4; a tabela `metrics` agregada não dá granularidade por skill/versão).
-- **Critério de aceite**: upar um `.zip` na tela → skill aparece no agente → mensagem com keyword dispara a skill → resposta usa o conteúdo e (se aplicável) envia um asset — tudo provado na tela; skill do catálogo instalável e personalizável em 2 cliques.
+- **Package format**: directory with `SKILL.md` (frontmatter: `name`, `description`, `matcher.any_keywords`, `matcher.probe_keywords`) + `references/*.md` + `assets/*` (sendable media/documents). No executables.
+- **Storage**: package files in private bucket `skill-assets` (`{org_id|platform}/{skill}/{version}/...`); `skill_versions` gets manifest columns (list of files, sizes, hashes). Body of the skill remains in the table (source of disclosure).
+- **Upload `.zip`**: route `POST /api/v1/ai/skills/import` — unzip with limits (total size, number of files, whitelist extensions), validate frontmatter with Zod, create new `skill_version` (immutability preserved; re-upload = new version).
+- **Layered load**: index in prefix and body-under-matcher already exist; new steps: read-only tool `read_skill_reference(skill, path)` (only reads skill references currently matched in the turn — no leakage between skills) and sending `assets/` via `send_message` with media (depends on Wave 0/2 of the multimodal epic for the media outbound path; if it is not ready yet, assets are behind the flag).
+- **Marketplace**: UI `app/app/ai/skills` with two plans — "Installed" (from org) and "Catalog" (platform skills, `org_id null`). Install = create org pointer; Customize = fork for your own version (override that the schema already supports). Initial seed of factory skills by niche (e-commerce, clinics, real estate agencies).
+- **Telemetry**: record skill activation per turn (skill, version, hard/probe trigger) — in its own table `skill_activations` (direct and cheap query via the Phase 4 panel; the aggregated `metrics` table does not provide granularity by skill/version).
+- **Acceptance criteria**: upload a `.zip` on the screen → skill appears on the agent → message with keyword triggers the skill → response uses the content and (if applicable) sends an asset — everything proven on the screen; catalog skill installable and customizable in 2 clicks.
 
-## Fase 3 — Intent Router
+## Phase 3 — Intent Router
 
 - **Schema**:
-  - `ai_routers` — `organization_id`, `name`, `channel_session_id` (unique por sessão), `is_active`, `config` jsonb (`fallback_agent_id`, `classifier_model` default Haiku, `sticky` bool default true, `min_confidence`).
+  - `ai_routers` — `organization_id`, `name`, `channel_session_id` (unique per session), `is_active`, `config` jsonb (`fallback_agent_id`, `classifier_model` default Haiku, `sticky` bool default true, `min_confidence`).
   - `ai_router_members` — `router_id`, `agent_id`, `intent_name`, `intent_description`, `examples text[]`, `position`.
-  - Editáveis direto (sem versões imutáveis na v1); mutações auditadas em `api_audit_log` como as demais.
-- **Runtime** (no `inbound_turn`, antes de `loadPublishedAgentConfig`):
-  1. Guards existentes primeiro — `force_human`, `bot_silenced_until`, STOP/opt-out. Quem pediu humano nunca é classificado.
-  2. Se o canal tem router ativo: classificação com saída estruturada (lista de `intent_name` + descriptions + exemplos + opção `none`), uma chamada barata, orçada como as demais (`run-model-call.ts`).
-  3. **Stickiness**: a conversa grava `active_ai_agent_id`; turnos seguintes mantêm o agent sem reclassificar, exceto se a classificação (rodada em amostra/heurística de mudança de assunto) devolver intenção diferente com confiança ≥ `min_confidence`. Handoff/fechamento limpa a atribuição.
-  4. `none` ou confiança baixa → `fallback_agent_id`; router sem fallback e sem match → sem resposta de IA (comportamento atual de canal sem agent).
-- **Gatilho**: canal com router ⇒ o vínculo `channel_session_id` da versão do agent deixa de ser exigido para os membros do router (o router é a fonte do disparo). Vínculo direto agent↔canal permanece para canais sem router.
-- **Telemetria**: cada decisão gravada (router, intenção detectada, confiança, agent escolhido, sticky ou reclassificado) — auditável na UI do router e insumo do painel.
-- **UI** `app/app/ai/routers`: CRUD do router, seleção de canal, membros com intenção/descrição/exemplos, fallback, teste de classificação ("cole uma mensagem, veja pra quem iria").
-- **Critério de aceite**: duas intenções distintas no mesmo canal roteando para agents diferentes, provado na tela com o log de decisão visível; conversa em andamento não troca de agent sem mudança real de assunto.
+  - Direct editable (no immutable versions in v1); mutations audited in `api_audit_log` like the others.
+- **Runtime** (at `inbound_turn`, before `loadPublishedAgentConfig`):
+  1. Existing guards first — `force_human`, `bot_silenced_until`, STOP/opt-out. Who asked for human is never classified.
+  2. If the channel has an active router: classification with structured output (list of `intent_name` + descriptions + examples + option `none`), a cheap call, budgeted like the others (`run-model-call.ts`).
+  3. **Stickiness**: conversation records `active_ai_agent_id`; subsequent rounds keep the agent without reclassifying, unless the classification (sample round/subject change heuristic) returns different intent with confidence ≥ `min_confidence`. Handoff/closure clears the assignment.
+  4. `none` or low confidence → `fallback_agent_id`; router without fallback and without matching → without AI response (current agentless channel behavior).
+- **Trigger**: channel with router ⇒ the link `channel_session_id` of the agent version is no longer required for router members (the router is the source of the trigger). Direct agent↔channel link remains for routerless channels.
+- **Telemetry**: each decision recorded (router, intent detected, trust, agent chosen, sticky or reclassified) — auditable in the router UI and panel input.
+- **UI** `app/app/ai/routers`: Router CRUD, channel selection, members with intent/description/examples, fallback, classification test ("paste a message, see who it would go to").
+- **Acceptance criteria**: two different intentions on the same channel routing to different agents, proven on the screen with the decision log visible; An ongoing conversation does not change agents without a real change of subject.
 
-## Fase 4 — Painel de Evolução
+## Phase 4 — Evolution Panel
 
-> **CONCLUÍDA em 2026-07-27** (plano `docs/superpowers/plans/2026-07-27-harness-fase4-painel-evolucao.md`, 7 tasks). Entregue: `knowledge_searches` (migration 0086) + telemetria no `searchKnowledge`, a ponte do funil deixando de ser stub, o agregador puro `lib/ai/evolution/aggregate.ts`, a rota `GET /api/v1/ai/evolution` e a tela `app/app/ai/evolution`.
+> **COMPLETED on 2026-07-27** (plan `docs/superpowers/plans/2026-07-27-harness-fase4-painel-evolucao.md`, 7 tasks). Delivered: `knowledge_searches` (migration 0086) + telemetry on `searchKnowledge`, the pipeline bridge no longer a stub, the pure aggregator `lib/ai/evolution/aggregate.ts`, the route `GET /api/v1/ai/evolution` and the screen `app/app/ai/evolution`.
 >
-> **Três itens desta seção ficaram DE FORA, por decisão registrada** (não por esquecimento):
-> - **vereditos do juiz ao longo do tempo** — o veredito é sobre dataset de avaliação, não sobre conversa real do tenant; ao lado de "negócios ganhos" ele se leria como resultado de negócio;
-> - **comparativo antes/depois automático** — a linha do tempo marca as datas e o dono compara nos gráficos; um "melhorou 12%" sobre trinta conversas seria número que mente com aparência de rigor;
-> - **follow-ups executados** — `followup_enrollment_events` não tem evento de execução legível, e a própria seção proíbe coletor novo.
+> **Three items in this section were OFF, by registered decision** (not due to forgetfulness):
+> - **judge verdicts over time** — the verdict is on evaluation dataset, not on actual tenant conversation; next to "business won" it would be read as business results;
+> - **automatic before/after comparison** — the timeline marks the dates and the owner compares them on the graphs; a "12% improvement" over thirty conversations would be a number that lies with the appearance of rigor;
+> - **executed follow-ups** — `followup_enrollment_events` has no readable execution event, and the section itself prohibits new collector.
 >
-> Detalhe do que foi provado (e por qual caminho) no `HANDOFF-harness-evolution.md`.
+> Detail of what was proven (and by what path) in `HANDOFF-harness-evolution.md`.
 
-Leitura dos artefatos depositados pelas fases anteriores — nenhum sistema novo de coleta além do que já foi instrumentado:
+Reading of artifacts deposited by previous phases — no new collection system beyond what has already been instrumented:
 
-- **Linha do tempo de aprendizado**: entradas de memória criadas/aprovadas (Fase 1), propostas do flywheel aplicadas (existente), skills instaladas/atualizadas (Fase 2).
-- **Atividade**: ativações de skill por período, decisões de roteamento por intenção, buscas de conhecimento, follow-ups executados.
-- **Qualidade e resultado**: vereditos do juiz ao longo do tempo (`flywheel_judge_verdicts`), taxa de handoff, funil `lead_state` (won/lost), custo por conversa (`llm_calls`/`metrics`).
-- **UI** `app/app/ai/evolution` (ou aba "Evolução" dentro do agent): cards de resumo + linha do tempo + gráficos de tendência. Comparativos antes/depois ancorados nas datas de aplicação de propostas/memórias.
-- **Critério de aceite**: um tenant consegue responder na tela, sem ajuda, "o que meu agente aprendeu este mês e o que melhorou?".
+- **Learning timeline**: memory entries created/approved (Phase 1), flywheel proposals applied (existing), skills installed/updated (Phase 2).
+- **Activity**: skill activations per period, routing decisions by intention, knowledge searches, follow-ups executed.
+- **Quality and result**: judge's verdicts over time (`flywheel_judge_verdicts`), handoff rate, pipeline `lead_state` (won/lost), cost per conversation (`llm_calls`/`metrics`).
+- **UI** `app/app/ai/evolution` (or "Evolution" tab within the agent): summary cards + timeline + trend graphs. Before/after comparisons anchored in the dates of application of proposals/memories.
+- **Acceptance criteria**: a tenant can answer on the screen, without help, "what did my agent learn this month and what improved?".
 
 ---
 
-## Transversais (valem para toda fase)
+## Transversal (valid for every phase)
 
-- **Migrations**: arquivo versionado em `supabase/migrations/` + apêndice idempotente no `baseline.sql` + linha no MANIFEST (doutrina do repo). Nunca schema sem migration.
-- **Multi-tenancy**: `organization_id` + RLS em toda tabela nova; teste de isolamento no CI.
-- **Teste imediato por peça (protocolo obrigatório do épico)**: nada de testar só no fim da fase. Cada peça de frontend é testada em Playwright no ato — clicando os botões reais — e avaliada também na EXPERIÊNCIA (está completa? está clara? o usuário leigo entende o que é?); qualquer "não" gera correção imediata antes de avançar. Cada peça de backend é testada funcionalmente no ato; quebrou, arruma na hora. Peças front+back são testadas integradas no mesmo esquema.
-- **Handoff doc vivo**: `HANDOFF-harness-evolution.md` na raiz, alimentado constantemente — progressos, testes rodados, bugs achados e corrigidos, o que ficou pra trás, o que foi acrescentado, estado atual do desenvolvimento. Lido no início de toda sessão.
-- **Prova visível**: cada fase fecha com demonstração real na tela (protocolo do repo), não só testes.
-- **Zod** em todo input externo (upload de skill, config de router, edição de memória). Audit log em toda mutação.
-- **Fora de escopo deste épico**: scripts executáveis em skills (precisa de sandbox), roteamento entre canais distintos no mesmo router (1 router = 1 channel_session na v1), feedback CSAT do cliente final (o painel v1 usa sinais já existentes).
+- **Migrations**: versioned file in `supabase/migrations/` + idempotent appendix in `baseline.sql` + line in MANIFEST (repo doctrine). Never schema without migration.
+- **Multi-tenancy**: `organization_id` + RLS on every new table; insulation test on the IC.
+- **Immediate testing per piece (mandatory epic protocol)**: no testing until the end of the phase. Each frontend piece is tested Playwright on the spot — clicking the actual buttons — and also evaluated in EXPERIENCE (is it complete? is it clear? does the lay user understand what it is?); any "no" generates immediate correction before moving forward. Each backend piece is functionally tested on the spot; Broke, fix it right away. Front+back parts are tested integrated in the same scheme.
+- **Handoff live doc**: `HANDOFF-harness-evolution.md` at the root, constantly fed — progress, tests run, bugs found and fixed, what was left behind, what was added, current state of development. Read at the beginning of every session.
+- **Visible proof**: each phase closes with a real on-screen demonstration (repo protocol), not just tests.
+- **Zod** on all external input (skill upload, router config, memory editing). Audit log on every mutation.
+- **Outside the scope of this epic**: executable scripts in skills (needs sandbox), routing between different channels on the same router (1 router = 1 channel_session in v1), CSAT feedback from the end client (the v1 panel uses existing signals).

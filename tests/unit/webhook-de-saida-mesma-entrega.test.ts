@@ -18,8 +18,8 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: deps.support 
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: deps.criarClientDeSessao }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.criarClientAdmin }));
-// O receptor escuta em 127.0.0.1, que os guardas anti-SSRF recusam — e devem.
-// Aqui eles não são o assunto; os testes deles moram em outro lugar.
+// The receiver listens on 127.0.0.1, which the anti-SSRF guards reject — and they should.
+
 vi.mock("@/lib/automation/outbound-url", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   assertSafeOutboundUrl: () => undefined,
@@ -37,83 +37,83 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const EU = "22222222-2222-4222-8222-222222222222";
-const REGRA = "33333333-3333-4333-8333-333333333333";
-const EVENTO = "44444444-4444-4444-8444-444444444444";
+const RULE = "33333333-3333-4333-8333-333333333333";
+const EVENT = "44444444-4444-4444-8444-444444444444";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function bancoFalso(tabelas: Record<string, Linha[]>): SupabaseClient {
-  const cliente = {
-    from(tabela: string) {
-      const filtros: Array<[string, unknown]> = [];
-      let inserida: Linha | null = null;
-      const linhas = (): Linha[] =>
+function databaseFalse(tables: Record<string, Row[]>): SupabaseClient {
+  const customer = {
+    from(table: string) {
+      const filters: Array<[string, unknown]> = [];
+      let inserida: Row | null = null;
+      const rows = (): Row[] =>
         inserida
           ? [inserida]
-          : (tabelas[tabela] ?? []).filter((l) => filtros.every(([c, v]) => l[c] === v));
-      const consulta = {
-        select: () => consulta,
-        order: () => consulta,
-        update: () => consulta,
-        eq: (coluna: string, valor: unknown) => {
-          filtros.push([coluna, valor]);
-          return consulta;
+          : (tables[table] ?? []).filter((l) => filters.every(([c, v]) => l[c] === v));
+      const query = {
+        select: () => query,
+        order: () => query,
+        update: () => query,
+        eq: (column: string, value: unknown) => {
+          filters.push([column, value]);
+          return query;
         },
-        insert: (payload: Linha) => {
+        insert: (payload: Row) => {
           inserida = { id: randomUUID(), ...payload };
-          (tabelas[tabela] ??= []).push(inserida);
-          return consulta;
+          (tables[table] ??= []).push(inserida);
+          return query;
         },
-        maybeSingle: async () => ({ data: linhas()[0] ?? null, error: null }),
-        single: async () => ({ data: linhas()[0] ?? null, error: null }),
-        then: (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
-          Promise.resolve({ data: linhas(), error: null }).then(ok, erro),
+        maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+        single: async () => ({ data: rows()[0] ?? null, error: null }),
+        then: (ok: (v: unknown) => unknown, error?: (e: unknown) => unknown) =>
+          Promise.resolve({ data: rows(), error: null }).then(ok, error),
       };
-      return consulta;
+      return query;
     },
   };
-  return cliente as unknown as SupabaseClient;
+  return customer as unknown as SupabaseClient;
 }
 
-type Recebida = Record<string, string | string[] | undefined>;
-const recebidas: Recebida[] = [];
+type Received = Record<string, string | string[] | undefined>;
+const received: Received[] = [];
 const corpos: Array<{ occurred_at: string; happened_at: string }> = [];
 let url = "";
-let fecharReceptor: () => Promise<void> = async () => undefined;
+let closeReceptor: () => Promise<void> = async () => undefined;
 
 beforeAll(async () => {
-  const server = createServer((req, res) => {
-    const pedacos: Buffer[] = [];
-    req.on("data", (c: Buffer) => pedacos.push(c));
+  const server = createServer((req, response) => {
+    const pieces: Buffer[] = [];
+    req.on("data", (c: Buffer) => pieces.push(c));
     req.on("end", () => {
-      recebidas.push(req.headers);
-      corpos.push(JSON.parse(Buffer.concat(pedacos).toString("utf8")));
-      res.writeHead(200);
-      res.end("ok");
+      received.push(req.headers);
+      corpos.push(JSON.parse(Buffer.concat(pieces).toString("utf8")));
+      response.writeHead(200);
+      response.end("ok");
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : 0;
   url = `http://127.0.0.1:${port}/hook`;
-  fecharReceptor = () => new Promise((resolve) => server.close(() => resolve()));
+  closeReceptor = () => new Promise((resolve) => server.close(() => resolve()));
 });
 
 afterAll(async () => {
-  await fecharReceptor();
+  await closeReceptor();
 });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  recebidas.length = 0;
+  received.length = 0;
   corpos.length = 0;
   deps.support.mockResolvedValue(null);
   deps.role.mockResolvedValue({ ok: true, user: { id: EU, idioma: "pt-BR" }, org: { orgId: ORG } });
 });
 
-function evento(): EventRow & Linha {
+function event(): EventRow & Row {
   return {
-    id: EVENTO,
+    id: EVENT,
     organization_id: ORG,
     event_type: "lead.created",
     entity_kind: "crm_lead",
@@ -126,7 +126,7 @@ function evento(): EventRow & Linha {
   };
 }
 
-function reenviar(runId: string): Promise<Response> {
+function resend(runId: string): Promise<Response> {
   return POST(
     new Request(`http://localhost/api/v1/automation-rules/runs/${runId}/resend`, {
       method: "POST",
@@ -135,71 +135,71 @@ function reenviar(runId: string): Promise<Response> {
   );
 }
 
-describe("webhook de saída: o Reenviar é a mesma entrega (#1529)", () => {
-  it("motor → Reenviar → Reenviar: mesmo Delivery, Attempt 1, 2, 3 e o run novo aponta o original", async () => {
-    const acoes = [
+describe("Outbound webhook: Resend is the same delivery (#1529)", () => {
+  it("engine → Resend → Resend: same Delivery, Attempt 1, 2, 3 and the new run points to the original", async () => {
+    const actions = [
       { type: "acao_inexistente" },
       { type: "call_webhook", config: { url, secret: "s3cr3t" } },
     ];
-    const tabelas: Record<string, Linha[]> = {
+    const tables: Record<string, Row[]> = {
       automation_rules: [
         {
-          id: REGRA,
+          id: RULE,
           organization_id: ORG,
           trigger_event: "lead.created",
           is_active: true,
           name: "Regra de teste",
           conditions: [],
-          // O webhook é a SEGUNDA ação: a posição dele é 1 na lista inteira e
-          // 0 numa lista filtrada só de webhooks — é isso que o caso separa.
-          actions: acoes,
+
+
+          actions: actions,
         },
       ],
-      event_log: [evento()],
+      event_log: [event()],
       automation_rule_runs: [],
     };
-    const banco = bancoFalso(tabelas);
-    deps.criarClientDeSessao.mockResolvedValue(banco);
-    deps.criarClientAdmin.mockReturnValue(banco);
+    const database = databaseFalse(tables);
+    deps.criarClientDeSessao.mockResolvedValue(database);
+    deps.criarClientAdmin.mockReturnValue(database);
 
-    const entrega = idDaEntrega(EVENTO, REGRA, 1, acoes);
+    const delivery = idDaEntrega(EVENT, RULE, 1, actions);
 
-    // 1. O disparo do motor.
-    await runAutomationForEvent(banco, evento());
-    expect(recebidas).toHaveLength(1);
-    expect(recebidas[0]?.["x-webhook-delivery"]).toBe(entrega);
-    expect(recebidas[0]?.["x-webhook-attempt"]).toBe("1");
-    const original = tabelas.automation_rule_runs?.[0];
+
+    await runAutomationForEvent(database, event());
+    expect(received).toHaveLength(1);
+    expect(received[0]?.["x-webhook-delivery"]).toBe(delivery);
+    expect(received[0]?.["x-webhook-attempt"]).toBe("1");
+    const original = tables.automation_rule_runs?.[0];
     if (!original) throw new Error("o motor não gravou o run");
-    const resultadoOriginal = (original.actions_result as Array<{ detail?: Linha }>)[1];
-    expect(resultadoOriginal?.detail).toMatchObject({ delivery_id: entrega, attempt: 1 });
+    const resultOriginal = (original.actions_result as Array<{ detail?: Row }>)[1];
+    expect(resultOriginal?.detail).toMatchObject({ delivery_id: delivery, attempt: 1 });
 
-    // 2. O Reenviar do run original — meses depois do fato (created_at em 2026-01-01).
-    const antesDoReenvio = Date.now();
-    const primeiro = await reenviar(original.id as string);
-    const depoisDoReenvio = Date.now();
-    expect(primeiro.status).toBe(201);
-    expect(recebidas).toHaveLength(2);
-    expect(recebidas[1]?.["x-webhook-delivery"]).toBe(entrega);
-    expect(recebidas[1]?.["x-webhook-attempt"]).toBe("2");
-    // `occurred_at` segue sendo a hora do ENVIO (contrato público); a do fato
-    // vai em `happened_at` e é a mesma no disparo e no Reenviar.
+
+    const beforeResend = Date.now();
+    const first = await resend(original.id as string);
+    const afterResend = Date.now();
+    expect(first.status).toBe(201);
+    expect(received).toHaveLength(2);
+    expect(received[1]?.["x-webhook-delivery"]).toBe(delivery);
+    expect(received[1]?.["x-webhook-attempt"]).toBe("2");
+
+
     expect(corpos.map((c) => c.happened_at)).toEqual(["2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"]);
-    const reenviadoEm = Date.parse(corpos[1]?.occurred_at ?? "");
-    expect(reenviadoEm).toBeGreaterThanOrEqual(antesDoReenvio);
-    expect(reenviadoEm).toBeLessThanOrEqual(depoisDoReenvio);
-    const reenviado = tabelas.automation_rule_runs?.[1];
-    expect((reenviado?.actions_result as Array<{ detail?: Linha }>)[0]?.detail).toMatchObject({
-      delivery_id: entrega,
+    const resentIn = Date.parse(corpos[1]?.occurred_at ?? "");
+    expect(resentIn).toBeGreaterThanOrEqual(beforeResend);
+    expect(resentIn).toBeLessThanOrEqual(afterResend);
+    const resent = tables.automation_rule_runs?.[1];
+    expect((resent?.actions_result as Array<{ detail?: Row }>)[0]?.detail).toMatchObject({
+      delivery_id: delivery,
       attempt: 2,
       resent_from_run_id: original.id,
     });
 
-    // 3. De novo a partir do MESMO run original: conta os dois runs do par.
-    const segundo = await reenviar(original.id as string);
-    expect(segundo.status).toBe(201);
-    expect(recebidas[2]?.["x-webhook-delivery"]).toBe(entrega);
-    expect(recebidas[2]?.["x-webhook-attempt"]).toBe("3");
+
+    const second = await resend(original.id as string);
+    expect(second.status).toBe(201);
+    expect(received[2]?.["x-webhook-delivery"]).toBe(delivery);
+    expect(received[2]?.["x-webhook-attempt"]).toBe("3");
     expect(deps.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "automation.run_resent",
@@ -208,11 +208,11 @@ describe("webhook de saída: o Reenviar é a mesma entrega (#1529)", () => {
     );
   });
 
-  it("ação removida antes do Reenviar: a que herda a posição sai com id novo, não com o da removida", async () => {
-    // Duas ações IGUAIS para a mesma URL — o pior caso: nem a config as separa.
+  it("action removed before Resend: the one that inherits the position leaves with a new id, not the removed one", async () => {
+
     const webhook = { type: "call_webhook", config: { url } };
-    const regra: Linha = {
-      id: REGRA,
+    const rule: Row = {
+      id: RULE,
       organization_id: ORG,
       trigger_event: "lead.created",
       is_active: true,
@@ -220,29 +220,29 @@ describe("webhook de saída: o Reenviar é a mesma entrega (#1529)", () => {
       conditions: [],
       actions: [webhook, webhook],
     };
-    const tabelas: Record<string, Linha[]> = {
-      automation_rules: [regra],
-      event_log: [evento()],
+    const tables: Record<string, Row[]> = {
+      automation_rules: [rule],
+      event_log: [event()],
       automation_rule_runs: [],
     };
-    const banco = bancoFalso(tabelas);
-    deps.criarClientDeSessao.mockResolvedValue(banco);
-    deps.criarClientAdmin.mockReturnValue(banco);
+    const database = databaseFalse(tables);
+    deps.criarClientDeSessao.mockResolvedValue(database);
+    deps.criarClientAdmin.mockReturnValue(database);
 
-    await runAutomationForEvent(banco, evento());
-    const [daPrimeira, daSegunda] = recebidas.map((r) => r["x-webhook-delivery"]);
-    expect(daPrimeira).toBeTypeOf("string");
-    expect(daSegunda).toBeTypeOf("string");
-    expect(daSegunda).not.toBe(daPrimeira);
-    const original = tabelas.automation_rule_runs?.[0];
+    await runAutomationForEvent(database, event());
+    const [ofFirst, ofSecond] = received.map((r) => r["x-webhook-delivery"]);
+    expect(ofFirst).toBeTypeOf("string");
+    expect(ofSecond).toBeTypeOf("string");
+    expect(ofSecond).not.toBe(ofFirst);
+    const original = tables.automation_rule_runs?.[0];
     if (!original) throw new Error("o motor não gravou o run");
 
-    // O operador remove a primeira para reenviar só a segunda, que vira a posição 0.
-    regra.actions = [webhook];
-    const resposta = await reenviar(original.id as string);
-    expect(resposta.status).toBe(201);
-    const doReenvio = recebidas[2]?.["x-webhook-delivery"];
-    expect(doReenvio).not.toBe(daPrimeira);
-    expect(doReenvio).toBe(idDaEntrega(EVENTO, REGRA, 0, [webhook]));
+
+    rule.actions = [webhook];
+    const answer = await resend(original.id as string);
+    expect(answer.status).toBe(201);
+    const resendLocal = received[2]?.["x-webhook-delivery"];
+    expect(resendLocal).not.toBe(ofFirst);
+    expect(resendLocal).toBe(idDaEntrega(EVENT, RULE, 0, [webhook]));
   });
 });

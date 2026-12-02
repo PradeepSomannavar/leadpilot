@@ -2,102 +2,102 @@ import { describe, expect, it } from "vitest";
 
 import { contaDoEventoZernio, inboundPayloadBelongsToSession } from "@/lib/channels/inbound";
 
-const DESTA_SESSAO = "acc_sintetica_desta_sessao";
-const OUTRA_DO_ESPACO = "acc_sintetica_de_outro_numero";
+const OF_SESSION = "acc_sintetica_desta_sessao";
+const OTHER_DO_SPACE = "acc_sintetica_de_outro_numero";
 
-/** Banco dublado: devolve a conta que a sessão tem, e registra se foi perguntado. */
-function banco(contaDaSessao: string | null, erro = false) {
-  const perguntas: string[] = [];
-  const cadeia: Record<string, unknown> = {};
+
+function database(accountOfSession: string | null, error = false) {
+  const questions: string[] = [];
+  const chain: Record<string, unknown> = {};
   for (const m of ["select", "eq"])
-    cadeia[m] = (...a: unknown[]) => {
-      perguntas.push(`${m}:${a.join("=")}`);
-      return cadeia;
+    chain[m] = (...a: unknown[]) => {
+      questions.push(`${m}:${a.join("=")}`);
+      return chain;
     };
-  cadeia.maybeSingle = async () =>
-    erro
+  chain.maybeSingle = async () =>
+    error
       ? { data: null, error: { message: "timeout" } }
-      : { data: { zernio_account_id: contaDaSessao }, error: null };
-  return { admin: { from: () => cadeia } as never, perguntas };
+      : { data: { zernio_account_id: accountOfSession }, error: null };
+  return { admin: { from: () => chain } as never, perguntas: questions };
 }
 
-const entrada = (corpo: Record<string, unknown> | string, provider = "zernio") =>
+const entry = (body: Record<string, unknown> | string, provider = "zernio") =>
   ({
     session: { id: "s1", organization_id: "o1", provider },
-    rawBody: typeof corpo === "string" ? corpo : JSON.stringify(corpo),
+    rawBody: typeof body === "string" ? body : JSON.stringify(body),
     headers: new Headers(),
     secret: "x",
   }) as never;
 
-describe("o WhatsApp do provedor intermediado só aceita evento da SUA conta", () => {
-  it("evento de OUTRA conta do mesmo espaço é recusado — o caso medido", async () => {
-    const { admin } = banco(DESTA_SESSAO);
+describe("the intermediary provider's WhatsApp only accepts events from YOUR account", () => {
+  it("event from ANOTHER account from the same space is declined — the measured case", async () => {
+    const { admin } = database(OF_SESSION);
     expect(
       await inboundPayloadBelongsToSession(
         admin,
-        entrada({ event: "message.sent", account: { id: OUTRA_DO_ESPACO } }),
+        entry({ event: "message.sent", account: { id: OTHER_DO_SPACE } }),
       ),
     ).toBe(false);
   });
 
-  it("evento da própria conta passa — nos três lugares onde o provedor põe a conta", async () => {
-    for (const corpo of [
-      { account: { id: DESTA_SESSAO } },
-      { account: { accountId: DESTA_SESSAO } },
-      { accountId: DESTA_SESSAO },
+  it("account's own event passes — in the three places where the provider puts the account", async () => {
+    for (const body of [
+      { account: { id: OF_SESSION } },
+      { account: { accountId: OF_SESSION } },
+      { accountId: OF_SESSION },
     ]) {
-      const { admin } = banco(DESTA_SESSAO);
-      expect(await inboundPayloadBelongsToSession(admin, entrada(corpo)), JSON.stringify(corpo)).toBe(
+      const { admin } = database(OF_SESSION);
+      expect(await inboundPayloadBelongsToSession(admin, entry(body)), JSON.stringify(body)).toBe(
         true,
       );
     }
   });
 
-  it("a conta da sessão é lida do banco com o filtro de organização", async () => {
-    const { admin, perguntas } = banco(DESTA_SESSAO);
-    await inboundPayloadBelongsToSession(admin, entrada({ account: { id: DESTA_SESSAO } }));
-    expect(perguntas).toContain("eq:organization_id=o1");
-    expect(perguntas).toContain("eq:id=s1");
+  it("session account is read from bank with organization filter", async () => {
+    const { admin, perguntas: questions } = database(OF_SESSION);
+    await inboundPayloadBelongsToSession(admin, entry({ account: { id: OF_SESSION } }));
+    expect(questions).toContain("eq:organization_id=o1");
+    expect(questions).toContain("eq:id=s1");
   });
 
-  it("evento SEM conta passa — recusá-lo cegaria o vigia para `account.disconnected`", async () => {
-    const { admin, perguntas } = banco(DESTA_SESSAO);
-    expect(await inboundPayloadBelongsToSession(admin, entrada({ event: "account.disconnected" }))).toBe(
+  it("NO account event passes — refusing it would blind the watchman to `account.disconnected`", async () => {
+    const { admin, perguntas: questions } = database(OF_SESSION);
+    expect(await inboundPayloadBelongsToSession(admin, entry({ event: "account.disconnected" }))).toBe(
       true,
     );
-    // Sem conta no evento não há o que comparar: nem pergunta ao banco.
-    expect(perguntas).toEqual([]);
+
+    expect(questions).toEqual([]);
   });
 
-  it("mensagem e revisão de modelo SEM conta são recusadas — o provedor sempre a manda nelas", async () => {
+  it("message and model review WITHOUT account are declined — the provider always sends it to them", async () => {
     for (const event of ["message.received", "message.sent", "whatsapp.template.status_updated"]) {
-      const { admin } = banco(DESTA_SESSAO);
-      expect(await inboundPayloadBelongsToSession(admin, entrada({ event })), event).toBe(false);
+      const { admin } = database(OF_SESSION);
+      expect(await inboundPayloadBelongsToSession(admin, entry({ event })), event).toBe(false);
     }
   });
 
-  it("evento de número SEM conta passa a guarda — quem o confere é o número, em `zernioInbound`", async () => {
-    const { admin } = banco(DESTA_SESSAO);
+  it("number event WITHOUT count passes the guard — the number checks it, in `zernioInbound`", async () => {
+    const { admin } = database(OF_SESSION);
     expect(
-      await inboundPayloadBelongsToSession(admin, entrada({ event: "whatsapp.number.suspended", number: {} })),
+      await inboundPayloadBelongsToSession(admin, entry({ event: "whatsapp.number.suspended", number: {} })),
     ).toBe(true);
   });
 
-  it("sessão sem conta RECUSA — falha fechada (a constraint do banco hoje impede este estado)", async () => {
-    const { admin } = banco(null);
+  it("session without account REFUSE — failed closed (the bank constraint currently prevents this state)", async () => {
+    const { admin } = database(null);
     expect(
-      await inboundPayloadBelongsToSession(admin, entrada({ account: { id: OUTRA_DO_ESPACO } })),
+      await inboundPayloadBelongsToSession(admin, entry({ account: { id: OTHER_DO_SPACE } })),
     ).toBe(false);
   });
 
-  it("falha ao ler a sessão LANÇA — nunca vira aceite silencioso", async () => {
-    const { admin } = banco(DESTA_SESSAO, true);
+  it("Reading the session THROWS — never becomes silently accepted", async () => {
+    const { admin } = database(OF_SESSION, true);
     await expect(
-      inboundPayloadBelongsToSession(admin, entrada({ account: { id: OUTRA_DO_ESPACO } })),
+      inboundPayloadBelongsToSession(admin, entry({ account: { id: OTHER_DO_SPACE } })),
     ).rejects.toThrow("zernio_session_lookup_failed");
   });
 
-  it("corpo que não é JSON não derruba a guarda", () => {
+  it("body that is not JSON does not drop the guard", () => {
     expect(contaDoEventoZernio("isto não é json")).toBeNull();
   });
 });

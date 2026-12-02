@@ -1,28 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-interface Consulta {
+interface Query {
   table: string;
   op: "select" | "update";
   payload: Record<string, unknown> | null;
   filtros: Record<string, unknown>;
   colunas: string;
 }
-type ErroDb = { code?: string; message: string } | null;
-interface Resposta {
+type ErrorDb = { code?: string; message: string } | null;
+interface Answer {
   data: unknown;
-  error: ErroDb;
+  error: ErrorDb;
 }
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-/** A organização "de outro cliente", que o corpo do formulário não pode alcançar. */
-const OUTRA_ORG = "99999999-9999-4999-8999-999999999999";
+
+const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
 const USER = "11111111-1111-4111-8111-111111111111";
 
-let responder: (c: Consulta) => Resposta;
-/** Toda UPDATE que o passo mandou — é sobre isto que as asserções falam. */
-let escritas: { orgId: string; settings: Record<string, unknown> }[] = [];
-/** O org id que o `.eq("id", …)` do UPDATE recebeu. */
-let orgIdAtualizado: string | null = null;
+let responder: (c: Query) => Answer;
+
+let writes: { orgId: string; settings: Record<string, unknown> }[] = [];
+
+let orgIdUpdated: string | null = null;
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
@@ -30,7 +30,7 @@ vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(async () => ({ id: USER, email: "dono@qa.local", full_name: "Owner" })),
   resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "QA", role: "admin" })),
 }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse() }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () => {
     throw new Error(
@@ -45,14 +45,14 @@ vi.mock("@/lib/ai/credenciais/guardar", () => ({
 import { salvarChaveDaIa } from "@/app/actions/onboarding/chaveDaIa";
 import { guardarCredencial } from "@/lib/ai/credenciais/guardar";
 
-/** Construtor de consulta no formato do PostgREST: encadeável, thenable. */
-function clienteFalso() {
-  const abrir = (table: string) => {
-    const c: Consulta = { table, op: "select", payload: null, filtros: {}, colunas: "" };
-    const resolver = () => Promise.resolve(responder(c));
+
+function customerFalse() {
+  const open = (table: string) => {
+    const c: Query = { table, op: "select", payload: null, filtros: {}, colunas: "" };
+    const resolve = () => Promise.resolve(responder(c));
     const b = {
-      select: (colunas?: string) => {
-        if (typeof colunas === "string") c.colunas = colunas;
+      select: (columns?: string) => {
+        if (typeof columns === "string") c.colunas = columns;
         return b;
       },
       update: (payload: Record<string, unknown>) => {
@@ -60,43 +60,43 @@ function clienteFalso() {
         c.payload = payload;
         return b;
       },
-      eq: (coluna: string, valor: unknown) => {
-        c.filtros[coluna] = valor;
+      eq: (column: string, value: unknown) => {
+        c.filtros[column] = value;
         return b;
       },
-      is: (coluna: string, valor: unknown) => {
-        c.filtros[`is:${coluna}`] = valor;
+      is: (column: string, value: unknown) => {
+        c.filtros[`is:${column}`] = value;
         return b;
       },
       limit: () => b,
-      single: () => resolver(),
-      maybeSingle: () => resolver(),
-      then: (ok: (r: Resposta) => unknown, no?: (e: unknown) => unknown) => resolver().then(ok, no),
+      single: () => resolve(),
+      maybeSingle: () => resolve(),
+      then: (ok: (r: Answer) => unknown, inValue?: (e: unknown) => unknown) => resolve().then(ok, inValue),
     };
     return b;
   };
-  return { from: abrir } as never;
+  return { from: open } as never;
 }
 
-interface Mundo {
-  /** O modelo curado (`is_default_for_provider`) de cada provedor. */
+interface World {
+
   modelosPorProvedor?: Record<string, string>;
-  /** O `settings` que a organização já tinha antes do passo. */
+
   settings?: Record<string, unknown> | null;
-  /** Erro na leitura do settings. */
-  erroLeitura?: ErroDb;
-  /** A UPDATE casa zero linhas (o modo de falha mudo do PostgREST). */
+
+  erroLeitura?: ErrorDb;
+
   escritaCasaZeroLinhas?: boolean;
 }
 
-function montarBanco(mundo: Mundo = {}) {
-  const modelos = mundo.modelosPorProvedor ?? { anthropic: "claude-sonnet-5" };
-  const settingsAtuais = mundo.settings === undefined ? { llm: { provider: "anthropic", default_model: "claude-sonnet-5" } } : mundo.settings;
+function buildDatabase(world: World = {}) {
+  const templates = world.modelosPorProvedor ?? { anthropic: "claude-sonnet-5" };
+  const settingsCurrent = world.settings === undefined ? { llm: { provider: "anthropic", default_model: "claude-sonnet-5" } } : world.settings;
 
   responder = (c) => {
     if (c.table === "ai_models") {
       const provider = String(c.filtros.provider ?? "");
-      const modelId = modelos[provider];
+      const modelId = templates[provider];
       return {
         data: modelId
           ? [
@@ -116,32 +116,32 @@ function montarBanco(mundo: Mundo = {}) {
     if (c.table === "organizations") {
       if (c.op === "update") {
         const orgId = String(c.filtros.id ?? "");
-        orgIdAtualizado = orgId;
+        orgIdUpdated = orgId;
         const settings = (c.payload?.settings ?? {}) as Record<string, unknown>;
-        if (mundo.escritaCasaZeroLinhas) return { data: null, error: null };
-        escritas.push({ orgId, settings });
+        if (world.escritaCasaZeroLinhas) return { data: null, error: null };
+        writes.push({ orgId, settings });
         return { data: { settings }, error: null };
       }
-      if (mundo.erroLeitura) return { data: null, error: mundo.erroLeitura };
-      return { data: { settings: settingsAtuais }, error: null };
+      if (world.erroLeitura) return { data: null, error: world.erroLeitura };
+      return { data: { settings: settingsCurrent }, error: null };
     }
 
     throw new Error(`tabela não dublada no teste: ${c.table}`);
   };
 }
 
-function formulario(campos: Record<string, string> = {}): FormData {
+function form(fields: Record<string, string> = {}): FormData {
   const fd = new FormData();
   fd.set("provider", "openai");
   fd.set("api_key", "sk-de-teste-1234567");
-  for (const [k, v] of Object.entries(campos)) fd.set(k, v);
+  for (const [k, v] of Object.entries(fields)) fd.set(k, v);
   return fd;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  escritas = [];
-  orgIdAtualizado = null;
+  writes = [];
+  orgIdUpdated = null;
   (guardarCredencial as unknown as { mockResolvedValue: (v: unknown) => void }).mockResolvedValue({
     ok: true,
     id: "cred-1",
@@ -149,36 +149,36 @@ beforeEach(() => {
   });
 });
 
-describe("onboarding: a IA escolhida no passo da chave vale para a empresa inteira", () => {
-  it("#1007: colar a chave da OpenAI grava o PAR — provedor e o modelo do catálogo DELE", async () => {
-    montarBanco({ modelosPorProvedor: { anthropic: "claude-sonnet-5", openai: "gpt-5-mini" } });
+describe("onboarding: the AI chosen in the key step applies to the entire company", () => {
+  it("#1007: Pasting the OpenAI key writes the PAR — provider and DELE catalog model", async () => {
+    buildDatabase({ modelosPorProvedor: { anthropic: "claude-sonnet-5", openai: "gpt-5-mini" } });
 
-    const r = await salvarChaveDaIa(formulario());
+    const r = await salvarChaveDaIa(form());
 
     expect(r.ok).toBe(true);
-    expect(escritas).toHaveLength(1);
-    expect(escritas[0]!.settings.llm).toEqual({
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.settings.llm).toEqual({
       provider: "openai",
       default_model: "gpt-5-mini",
     });
     expect(r.ok && r.padrao).toEqual({ provider: "openai", modelo: "gpt-5-mini" });
   });
 
-  it("o modelo sai do catálogo do provedor escolhido, não do que já estava no settings", async () => {
-    montarBanco({
+  it("the model comes from the chosen provider's catalog, not from what was already in the settings", async () => {
+    buildDatabase({
       settings: { llm: { provider: "anthropic", default_model: "claude-sonnet-5" } },
       modelosPorProvedor: { anthropic: "claude-sonnet-5", openai: "gpt-5-mini" },
     });
 
-    await salvarChaveDaIa(formulario());
+    await salvarChaveDaIa(form());
 
-    const llm = escritas[0]!.settings.llm as Record<string, unknown>;
+    const llm = writes[0]!.settings.llm as Record<string, unknown>;
     expect(llm.default_model).toBe("gpt-5-mini");
     expect(llm.default_model).not.toBe("claude-sonnet-5");
   });
 
-  it("não sobrescreve o resto do settings nem o resto do llm — é MERGE nos dois níveis", async () => {
-    montarBanco({
+  it("does not overwrite the rest of settings or the rest of llm — it is MERGE at both levels", async () => {
+    buildDatabase({
       settings: {
         branding: { accent_hex: "#112233" },
         security: { mfa_required: true },
@@ -193,9 +193,9 @@ describe("onboarding: a IA escolhida no passo da chave vale para a empresa intei
       modelosPorProvedor: { anthropic: "claude-sonnet-5", openai: "gpt-5-mini" },
     });
 
-    await salvarChaveDaIa(formulario());
+    await salvarChaveDaIa(form());
 
-    const s = escritas[0]!.settings;
+    const s = writes[0]!.settings;
     expect(s.branding).toEqual({ accent_hex: "#112233" });
     expect(s.security).toEqual({ mfa_required: true });
     expect(s.onboarding_state).toEqual({ step: "ai" });
@@ -207,49 +207,49 @@ describe("onboarding: a IA escolhida no passo da chave vale para a empresa intei
     });
   });
 
-  it("grava na organização da SESSÃO: o `organization_id` do corpo é ignorado", async () => {
-    montarBanco({ modelosPorProvedor: { anthropic: "claude-sonnet-5", openai: "gpt-5-mini" } });
+  it("writes to the SESSION organization: the `organization_id` of the body is ignored", async () => {
+    buildDatabase({ modelosPorProvedor: { anthropic: "claude-sonnet-5", openai: "gpt-5-mini" } });
 
-    await salvarChaveDaIa(formulario({ organization_id: OUTRA_ORG, org_id: OUTRA_ORG }));
+    await salvarChaveDaIa(form({ organization_id: OTHER_ORG, org_id: OTHER_ORG }));
 
-    expect(orgIdAtualizado).toBe(ORG);
-    expect(escritas.map((e) => e.orgId)).toEqual([ORG]);
+    expect(orgIdUpdated).toBe(ORG);
+    expect(writes.map((e) => e.orgId)).toEqual([ORG]);
   });
 
-  it("catálogo do provedor escolhido VAZIO: não troca o provedor pela metade — e a tela diz por quê", async () => {
-    montarBanco({ modelosPorProvedor: { anthropic: "claude-sonnet-5" } });
+  it("catalog of the chosen provider EMPTY: does not change the provider halfway — and the screen tells you why", async () => {
+    buildDatabase({ modelosPorProvedor: { anthropic: "claude-sonnet-5" } });
 
-    const r = await salvarChaveDaIa(formulario({ provider: "openrouter" }));
+    const r = await salvarChaveDaIa(form({ provider: "openrouter" }));
 
     expect(r.ok).toBe(true);
-    expect(escritas).toHaveLength(0);
+    expect(writes).toHaveLength(0);
     expect(r.ok && r.padrao).toBeNull();
     expect(r.ok && r.aviso).toBe("sem_modelo_no_catalogo");
-    // A chave continua salva: o desfecho principal não é perdido pelo segundo.
+
     expect(r.ok && r.final).toBe("7193");
     expect(guardarCredencial).toHaveBeenCalledTimes(1);
   });
 
-  it("falha nossa ao gravar: a chave segue salva e a tela recebe o aviso, não o silêncio", async () => {
-    montarBanco({
+  it("Our error when recording: the key remains saved and the screen receives the warning, not the silence", async () => {
+    buildDatabase({
       modelosPorProvedor: { anthropic: "claude-sonnet-5", openai: "gpt-5-mini" },
       escritaCasaZeroLinhas: true,
     });
 
-    const r = await salvarChaveDaIa(formulario());
+    const r = await salvarChaveDaIa(form());
 
     expect(r.ok).toBe(true);
     expect(r.ok && r.padrao).toBeNull();
     expect(r.ok && r.aviso).toBe("nao_gravou");
   });
 
-  it("a chave do Jev NÃO vira a IA da empresa: ele decide, não conversa", async () => {
-    montarBanco();
+  it("Jev's key does NOT become the company's AI: he decides, he doesn't talk", async () => {
+    buildDatabase();
 
-    const r = await salvarChaveDaIa(formulario({ provider: "typesafe", api_key: "apikey_de_teste_1234567" }));
+    const r = await salvarChaveDaIa(form({ provider: "typesafe", api_key: "apikey_de_teste_1234567" }));
 
     expect(r.ok).toBe(false);
     expect(guardarCredencial).not.toHaveBeenCalled();
-    expect(escritas).toEqual([]);
+    expect(writes).toEqual([]);
   });
 });

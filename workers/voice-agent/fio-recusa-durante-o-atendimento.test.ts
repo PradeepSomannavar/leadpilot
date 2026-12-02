@@ -18,17 +18,17 @@ vi.mock("ws", async () => {
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => {
-      let mudanca: Record<string, unknown> | null = null;
-      const consulta: Record<string, unknown> = {
-        select: () => consulta,
+      let change: Record<string, unknown> | null = null;
+      const query: Record<string, unknown> = {
+        select: () => query,
         update: (m: Record<string, unknown>) => {
-          mudanca = m;
-          return consulta;
+          change = m;
+          return query;
         },
-        eq: () => consulta,
-        in: (_coluna: string, valores: unknown[]) => {
-          if (mudanca && !valores.includes(fakes.linha.status)) mudanca = null;
-          return consulta;
+        eq: () => query,
+        in: (column: string, values: unknown[]) => {
+          if (change && !values.includes(fakes.linha.status)) change = null;
+          return query;
         },
         single: async () => ({
           data: { id: "chamada-1", organization_id: "org-1", contact_id: null, direction: "inbound", ...fakes.linha },
@@ -36,12 +36,12 @@ vi.mock("@/lib/supabase/admin", () => ({
         }),
         maybeSingle: async () => ({ data: { status: "active" }, error: null }),
         then: (ok: (r: unknown) => unknown) => {
-          const gravou = mudanca !== null;
-          if (mudanca) Object.assign(fakes.linha, mudanca);
-          return Promise.resolve({ data: gravou ? [{ id: "chamada-1" }] : [], error: null }).then(ok);
+          const recorded = change !== null;
+          if (change) Object.assign(fakes.linha, change);
+          return Promise.resolve({ data: recorded ? [{ id: "chamada-1" }] : [], error: null }).then(ok);
         },
       };
-      return consulta;
+      return query;
     },
   }),
 }));
@@ -53,7 +53,7 @@ vi.mock("@/lib/voip/ariClient", () => ({
 }));
 vi.mock("@/lib/ai/agents", () => ({
   getActiveVoiceAgent: async () => {
-    // a recusa pela tela grava AGORA, entre a leitura da linha e o `connected`
+
     Object.assign(fakes.linha, { status: "ended", end_reason: "declined" });
     return { id: "agente-1", systemPrompt: "x", voice: "marin", voiceSpeed: 1, apiKey: "k" };
   },
@@ -67,8 +67,8 @@ vi.mock("@/lib/ai/usage/registrar-chamada", () => ({ registrarChamadaDeIa: async
 
 import { handleAudioSocketConnection } from "./index";
 
-describe("recusa que chega durante o atendimento", () => {
-  it("a linha recusada continua recusada e o worker desliga", async () => {
+describe("refusal that arrives during service", () => {
+  it("the rejected line remains rejected and the worker hangs up", async () => {
     const socket = new EventEmitter() as EventEmitter & Record<string, unknown>;
     Object.assign(socket, { setNoDelay: vi.fn(), write: vi.fn(), end: vi.fn(), destroy: vi.fn(), destroyed: false });
 

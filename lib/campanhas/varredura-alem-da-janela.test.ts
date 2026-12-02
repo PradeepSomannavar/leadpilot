@@ -17,140 +17,140 @@ import {
   rodarUmaRodadaDeCampanha,
 } from "@/lib/campanhas/rodada";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-const AGORA = new Date("2026-10-20T14:00:00.000Z"); // 11h em São Paulo
-const HOJE_CEDO = "2026-10-20T12:37:00.000Z"; // 9h37 em São Paulo
+const NOW = new Date("2026-10-20T14:00:00.000Z");
+const TODAY_EARLY = "2026-10-20T12:37:00.000Z";
 
-function fakeAdmin(tabelas: Record<string, Linha[]>) {
-  const consultas = { campaigns: 0 };
+function fakeAdmin(tables: Record<string, Row[]>) {
+  const queries = { campaigns: 0 };
 
-  const condicao = (texto: string) => {
-    const primeiro = texto.indexOf(".");
-    const segundo = texto.indexOf(".", primeiro + 1);
-    const coluna = texto.slice(0, primeiro);
-    const operador = texto.slice(primeiro + 1, segundo);
-    const valor = texto.slice(segundo + 1);
-    switch (operador) {
+  const condition = (text: string) => {
+    const first = text.indexOf(".");
+    const second = text.indexOf(".", first + 1);
+    const column = text.slice(0, first);
+    const operator = text.slice(first + 1, second);
+    const value = text.slice(second + 1);
+    switch (operator) {
       case "eq":
-        return (l: Linha) => String(l[coluna]) === valor;
+        return (l: Row) => String(l[column]) === value;
       case "gt":
-        return (l: Linha) => l[coluna] != null && String(l[coluna]) > valor;
+        return (l: Row) => l[column] != null && String(l[column]) > value;
       case "gte":
-        return (l: Linha) => l[coluna] != null && String(l[coluna]) >= valor;
+        return (l: Row) => l[column] != null && String(l[column]) >= value;
       case "lt":
-        return (l: Linha) => l[coluna] != null && String(l[coluna]) < valor;
+        return (l: Row) => l[column] != null && String(l[column]) < value;
       case "lte":
-        return (l: Linha) => l[coluna] != null && String(l[coluna]) <= valor;
+        return (l: Row) => l[column] != null && String(l[column]) <= value;
       case "is":
-        return (l: Linha) => (valor === "null" ? l[coluna] == null : String(l[coluna]) === valor);
+        return (l: Row) => (value === "null" ? l[column] == null : String(l[column]) === value);
       case "in": {
-        const valores = valor.replace(/^\(|\)$/g, "").split(",");
-        return (l: Linha) => valores.includes(String(l[coluna]));
+        const values = value.replace(/^\(|\)$/g, "").split(",");
+        return (l: Row) => values.includes(String(l[column]));
       }
       default:
-        throw new Error(`fake: operador «${operador}» não implementado em «${texto}»`);
+        throw new Error(`fake: operador «${operator}» não implementado em «${text}»`);
     }
   };
 
-  /** `a,b` no nível de cima; `and(x,y)` é um grupo fechado. */
-  const disjuncao = (expressao: string): Array<(l: Linha) => boolean> => {
-    const partes: string[] = [];
-    let profundidade = 0;
-    let atual = "";
-    for (const caractere of expressao) {
-      if (caractere === "(") profundidade += 1;
-      if (caractere === ")") profundidade -= 1;
-      if (caractere === "," && profundidade === 0) {
-        partes.push(atual);
-        atual = "";
+
+  const disjunction = (expression: string): Array<(l: Row) => boolean> => {
+    const parts: string[] = [];
+    let depth = 0;
+    let current = "";
+    for (const character of expression) {
+      if (character === "(") depth += 1;
+      if (character === ")") depth -= 1;
+      if (character === "," && depth === 0) {
+        parts.push(current);
+        current = "";
         continue;
       }
-      atual += caractere;
+      current += character;
     }
-    if (atual !== "") partes.push(atual);
-    return partes.map((parte) => {
-      const limpa = parte.trim();
-      if (limpa.startsWith("and(") && limpa.endsWith(")")) {
-        const internas = disjuncao(limpa.slice(4, -1));
-        return (l: Linha) => internas.every((f) => f(l));
+    if (current !== "") parts.push(current);
+    return parts.map((part) => {
+      const clean = part.trim();
+      if (clean.startsWith("and(") && clean.endsWith(")")) {
+        const internal = disjunction(clean.slice(4, -1));
+        return (l: Row) => internal.every((f) => f(l));
       }
-      return condicao(limpa);
+      return condition(clean);
     });
   };
 
-  const de = (tabela: string) => {
-    const filtros: Array<(l: Linha) => boolean> = [];
-    const ordem: Array<{ coluna: string; asc: boolean }> = [];
-    let limite: number | null = null;
-    let inicio = 0;
-    let patch: Linha | null = null;
-    /** Só a VARREDURA (`status = running`) conta: a promoção de agendadas também lê `campaigns`. */
-    let varredura = false;
-    const resolver = () => {
-      if (tabela === "campaigns" && varredura) consultas.campaigns += 1;
-      let linhas = (tabelas[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
-      if (ordem.length > 0) {
-        linhas = [...linhas].sort((a, b) => {
-          for (const { coluna, asc } of ordem) {
-            const va = String(a[coluna] ?? "");
-            const vb = String(b[coluna] ?? "");
+  const from = (table: string) => {
+    const filters: Array<(l: Row) => boolean> = [];
+    const order: Array<{ coluna: string; asc: boolean }> = [];
+    let limit: number | null = null;
+    let start = 0;
+    let patch: Row | null = null;
+
+    let scan = false;
+    const resolve = () => {
+      if (table === "campaigns" && scan) queries.campaigns += 1;
+      let rows = (tables[table] ?? []).filter((l) => filters.every((f) => f(l)));
+      if (order.length > 0) {
+        rows = [...rows].sort((a, b) => {
+          for (const { coluna: column, asc } of order) {
+            const va = String(a[column] ?? "");
+            const vb = String(b[column] ?? "");
             if (va === vb) continue;
             return (asc ? 1 : -1) * (va < vb ? -1 : 1);
           }
           return 0;
         });
       }
-      const fim = limite === null ? undefined : inicio + limite;
-      linhas = linhas.slice(inicio, fim);
-      if (patch) for (const l of linhas) Object.assign(l, patch);
-      return { data: linhas, error: null, count: linhas.length };
+      const end = limit === null ? undefined : start + limit;
+      rows = rows.slice(start, end);
+      if (patch) for (const l of rows) Object.assign(l, patch);
+      return { data: rows, error: null, count: rows.length };
     };
     const b: Record<string, unknown> = new Proxy(
       {},
       {
-        get(_alvo, metodo) {
-          switch (metodo) {
+        get(_target, method) {
+          switch (method) {
             case "then":
-              return (ok: (v: unknown) => unknown) => Promise.resolve(resolver()).then(ok);
+              return (ok: (v: unknown) => unknown) => Promise.resolve(resolve()).then(ok);
             case "maybeSingle":
-              return async () => ({ data: resolver().data[0] ?? null, error: null });
+              return async () => ({ data: resolve().data[0] ?? null, error: null });
             case "update":
-              return (p: Linha) => ((patch = p), b);
+              return (p: Row) => ((patch = p), b);
             case "eq":
-              return (coluna: string, valor: unknown) => {
-                if (coluna === "organizations.status") {
-                  filtros.push((l) => (l.organizations as Linha).status === valor);
+              return (column: string, value: unknown) => {
+                if (column === "organizations.status") {
+                  filters.push((l) => (l.organizations as Row).status === value);
                 } else {
-                  if (coluna === "status" && valor === "running") varredura = true;
-                  filtros.push((l) => l[coluna] === valor);
+                  if (column === "status" && value === "running") scan = true;
+                  filters.push((l) => l[column] === value);
                 }
                 return b;
               };
             case "in":
-              return (coluna: string, valores: unknown[]) => (filtros.push((l) => valores.includes(l[coluna])), b);
+              return (column: string, values: unknown[]) => (filters.push((l) => values.includes(l[column])), b);
             case "or":
-              return (expressao: string) => {
-                const alternativas = disjuncao(expressao);
-                filtros.push((l) => alternativas.some((f) => f(l)));
+              return (expression: string) => {
+                const alternatives = disjunction(expression);
+                filters.push((l) => alternatives.some((f) => f(l)));
                 return b;
               };
             case "order":
-              return (coluna: string, opcoes?: { ascending?: boolean }) => {
-                ordem.push({ coluna, asc: opcoes?.ascending !== false });
+              return (column: string, options?: { ascending?: boolean }) => {
+                order.push({ coluna: column, asc: options?.ascending !== false });
                 return b;
               };
             case "limit":
-              return (n: number) => ((limite = n), b);
+              return (n: number) => ((limit = n), b);
             case "range":
-              return (de: number, ate: number) => ((inicio = de), (limite = ate - de + 1), b);
+              return (from: number, until: number) => ((start = from), (limit = until - from + 1), b);
             case "upsert":
-              // O cursor entre tiques. `onConflict` é `consumer` (PK da tabela).
-              return (p: Linha, _opcoes?: { onConflict?: string }) => {
-                const linhas = (tabelas[tabela] ??= []);
-                const existente = linhas.find((l) => l.consumer === p.consumer);
-                if (existente) Object.assign(existente, p);
-                else linhas.push({ ...p });
+
+              return (p: Row, _options?: { onConflict?: string }) => {
+                const rows = (tables[table] ??= []);
+                const existing = rows.find((l) => l.consumer === p.consumer);
+                if (existing) Object.assign(existing, p);
+                else rows.push({ ...p });
                 return Promise.resolve({ data: [p], error: null });
               };
             default:
@@ -161,50 +161,50 @@ function fakeAdmin(tabelas: Record<string, Linha[]>) {
     );
     return b;
   };
-  return { admin: { from: de } as never, consultas };
+  return { admin: { from: from } as never, consultas: queries };
 }
 
-const campanha = (id: string, startedAt: string, tetoDiario: number | null, canal = "canal-unico"): Linha => ({
+const campaign = (id: string, startedAt: string, dailyLimit: number | null, channel = "canal-unico"): Row => ({
   id,
   organization_id: "org-1",
-  channel_session_id: canal,
+  channel_session_id: channel,
   name: id,
   message_body: "oi",
   content_version: 1,
   intervalo_segundos: null,
   janela_inicio_hora: null,
   janela_fim_hora: null,
-  teto_diario: tetoDiario,
+  teto_diario: dailyLimit,
   teto_horario: null,
   status: "running",
   started_at: startedAt,
   organizations: { status: "active" },
 });
 
-const contato = (id: string, bloqueado = false): Linha => ({
+const contact = (id: string, blocked = false): Row => ({
   id,
   name: "Ana",
   display_name: null,
   phone_number: `+5511900${id.replace(/\D/g, "").padStart(6, "0").slice(-6)}`,
-  is_blocked: bloqueado,
+  is_blocked: blocked,
   is_personal: false,
   is_anonymized: false,
   consent: null,
 });
 
-function cenarioDaIssue() {
-  const esperando = Array.from({ length: 30 }, (_, i) =>
-    campanha(`espera${String(i).padStart(2, "0")}`, new Date(Date.parse(HOJE_CEDO) + i * 1000).toISOString(), 1),
+function scenarioOfIssue() {
+  const awaiting = Array.from({ length: 30 }, (_, i) =>
+    campaign(`espera${String(i).padStart(2, "0")}`, new Date(Date.parse(TODAY_EARLY) + i * 1000).toISOString(), 1),
   );
-  const seguinte = campanha("seguinte", "2026-10-20T13:00:00.000Z", null);
-  const destinatarios: Linha[] = esperando.flatMap((c, i) => [
+  const next = campaign("seguinte", "2026-10-20T13:00:00.000Z", null);
+  const recipients: Row[] = awaiting.flatMap((c, i) => [
     {
       id: `${c.id}-enviado`,
       campaign_id: c.id,
       status: "sent",
-      sent_at: HOJE_CEDO,
+      sent_at: TODAY_EARLY,
       contact_id: `ct-${i}-enviado`,
-      contacts: contato(`ct-${i}-enviado`),
+      contacts: contact(`ct-${i}-enviado`),
     },
     {
       id: `${c.id}-pendente`,
@@ -212,104 +212,104 @@ function cenarioDaIssue() {
       status: "pending",
       sent_at: null,
       contact_id: `ct-${i}-pendente`,
-      contacts: contato(`ct-${i}-pendente`),
+      contacts: contact(`ct-${i}-pendente`),
     },
   ]);
-  const pendenteSeguinte: Linha = {
+  const pendingNext: Row = {
     id: "r-seguinte",
-    campaign_id: seguinte.id,
+    campaign_id: next.id,
     status: "pending",
     sent_at: null,
     contact_id: "ct-seguinte",
-    contacts: contato("ct-seguinte", true),
+    contacts: contact("ct-seguinte", true),
   };
   return {
-    tabelas: { campaigns: [...esperando, seguinte], campaign_recipients: [...destinatarios, pendenteSeguinte] },
-    pendenteSeguinte,
+    tabelas: { campaigns: [...awaiting, next], campaign_recipients: [...recipients, pendingNext] },
+    pendenteSeguinte: pendingNext,
   };
 }
 
-describe("varredura da rodada além da primeira janela (#4495)", () => {
-  it("⭐ as 30 primeiras paradas no próprio ritmo não impedem a avaliação da 31ª", async () => {
-    const { tabelas, pendenteSeguinte } = cenarioDaIssue();
-    const { admin } = fakeAdmin(tabelas);
+describe("round scan beyond the first window (#4495)", () => {
+  it("⭐ first 30 campaigns held by their own pacing do not prevent evaluating the 31st", async () => {
+    const { tabelas: tables, pendenteSeguinte: pendingNext } = scenarioOfIssue();
+    const { admin } = fakeAdmin(tables);
 
-    const r = await rodarUmaRodadaDeCampanha(admin, AGORA);
+    const r = await rodarUmaRodadaDeCampanha(admin, NOW);
 
-    // As 30 esperam o teto diário DELAS (e continuam sem ocupar número)…
+
     expect(r.detalhe.match(/ritmo:teto_diario/g)).toHaveLength(30);
     expect(r.enviadas).toBe(0);
-    // …e a 31ª é avaliada: o contato bloqueado é revalidado e vira `opted_out`.
+
     expect(r.detalhe).toContain("seguinte:pulado:opt_out");
-    expect(pendenteSeguinte.status).toBe("opted_out");
+    expect(pendingNext.status).toBe("opted_out");
     expect(r.pulados).toBe(1);
   });
 
-  it("⭐ a varredura para no teto de números: primeira página cheia, nenhuma leitura a mais", async () => {
-    const quantas = CAMPANHAS_POR_PAGINA + 3;
-    const campanhas = Array.from({ length: quantas }, (_, i) =>
-      campanha(`c${String(i).padStart(2, "0")}`, new Date(Date.parse(HOJE_CEDO) + i * 1000).toISOString(), null, `canal-${i}`),
+  it("⭐ scan stops at the number limit: full first page, no additional read", async () => {
+    const howMany = CAMPANHAS_POR_PAGINA + 3;
+    const campaignsLocal = Array.from({ length: howMany }, (_, i) =>
+      campaign(`c${String(i).padStart(2, "0")}`, new Date(Date.parse(TODAY_EARLY) + i * 1000).toISOString(), null, `canal-${i}`),
     );
-    const destinatarios: Linha[] = campanhas.map((c, i) => ({
+    const recipients: Row[] = campaignsLocal.map((c, i) => ({
       id: `r-${i}`,
       campaign_id: c.id,
       status: "pending",
       sent_at: null,
       contact_id: `ct-${i}`,
-      contacts: contato(`ct-${i}`, true),
+      contacts: contact(`ct-${i}`, true),
     }));
-    const { admin, consultas } = fakeAdmin({ campaigns: campanhas, campaign_recipients: destinatarios });
+    const { admin, consultas: queries } = fakeAdmin({ campaigns: campaignsLocal, campaign_recipients: recipients });
 
-    const r = await rodarUmaRodadaDeCampanha(admin, AGORA);
+    const r = await rodarUmaRodadaDeCampanha(admin, NOW);
 
-    // Um número por campanha e contato bloqueado: cada uma OCUPA o número dela.
+
     expect(r.pulados).toBe(NUMEROS_POR_RODADA);
     expect(r.detalhe.match(/pulado:opt_out/g)).toHaveLength(NUMEROS_POR_RODADA);
-    // O teto é de números atendidos: paginar não pode furar o anti-ban.
-    expect(consultas.campaigns).toBe(1);
+
+    expect(queries.campaigns).toBe(1);
   });
 
-  it("⭐ o orçamento de páginas é o custo máximo por tique, e a rodada diz que varreu até o limite", async () => {
-    const quantas = CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA + 5;
-    const campanhas = Array.from({ length: quantas }, (_, i) =>
-      campanha(`e${String(i).padStart(3, "0")}`, new Date(Date.parse(HOJE_CEDO) + i * 1000).toISOString(), 1),
+  it("⭐ page budget bounds tick cost and the round reports reaching the scan limit", async () => {
+    const howMany = CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA + 5;
+    const campaignsLocal = Array.from({ length: howMany }, (_, i) =>
+      campaign(`e${String(i).padStart(3, "0")}`, new Date(Date.parse(TODAY_EARLY) + i * 1000).toISOString(), 1),
     );
-    const destinatarios: Linha[] = campanhas.flatMap((c, i) => [
-      { id: `${c.id}-enviado`, campaign_id: c.id, status: "sent", sent_at: HOJE_CEDO, contact_id: `ct-${i}-e`, contacts: contato(`ct-${i}-e`) },
-      { id: `${c.id}-pendente`, campaign_id: c.id, status: "pending", sent_at: null, contact_id: `ct-${i}-p`, contacts: contato(`ct-${i}-p`) },
+    const recipients: Row[] = campaignsLocal.flatMap((c, i) => [
+      { id: `${c.id}-enviado`, campaign_id: c.id, status: "sent", sent_at: TODAY_EARLY, contact_id: `ct-${i}-e`, contacts: contact(`ct-${i}-e`) },
+      { id: `${c.id}-pendente`, campaign_id: c.id, status: "pending", sent_at: null, contact_id: `ct-${i}-p`, contacts: contact(`ct-${i}-p`) },
     ]);
-    const { admin, consultas } = fakeAdmin({ campaigns: campanhas, campaign_recipients: destinatarios });
+    const { admin, consultas: queries } = fakeAdmin({ campaigns: campaignsLocal, campaign_recipients: recipients });
 
-    const r = await rodarUmaRodadaDeCampanha(admin, AGORA);
+    const r = await rodarUmaRodadaDeCampanha(admin, NOW);
 
-    expect(consultas.campaigns).toBe(PAGINAS_POR_RODADA);
+    expect(queries.campaigns).toBe(PAGINAS_POR_RODADA);
     expect(r.detalhe.match(/ritmo:teto_diario/g)).toHaveLength(CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA);
     expect(r.detalhe).toContain("varredura:orcamento");
   });
 });
 
-describe("a varredura continua de onde parou, no tique seguinte (#4495)", () => {
-  /** 300 lidas por tique + 5: a 301ª só existe se o cursor atravessar o tique. */
-  const TOTAL = CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA + 5;
-  const INDICE_DA_301 = CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA;
+describe("scan resumes where it stopped on the next tick (#4495)", () => {
 
-  function cenarioLongo() {
-    const campanhas = Array.from({ length: TOTAL }, (_, i) =>
-      campanha(
+  const TOTAL = CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA + 5;
+  const INDEX_OF_301 = CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA;
+
+  function scenarioLong() {
+    const campaignsLocal = Array.from({ length: TOTAL }, (_, i) =>
+      campaign(
         `e${String(i).padStart(3, "0")}`,
-        new Date(Date.parse(HOJE_CEDO) + i * 1000).toISOString(),
+        new Date(Date.parse(TODAY_EARLY) + i * 1000).toISOString(),
         1,
         `canal-${i}`,
       ),
     );
-    const destinatarios: Linha[] = campanhas.flatMap((c, i) => [
+    const recipients: Row[] = campaignsLocal.flatMap((c, i) => [
       {
         id: `${c.id}-enviado`,
         campaign_id: c.id,
         status: "sent",
-        sent_at: HOJE_CEDO,
+        sent_at: TODAY_EARLY,
         contact_id: `ct-${i}-e`,
-        contacts: contato(`ct-${i}-e`),
+        contacts: contact(`ct-${i}-e`),
       },
       {
         id: `${c.id}-pendente`,
@@ -317,75 +317,75 @@ describe("a varredura continua de onde parou, no tique seguinte (#4495)", () => 
         status: "pending",
         sent_at: null,
         contact_id: `ct-${i}-p`,
-        contacts: contato(`ct-${i}-p`, i === INDICE_DA_301),
+        contacts: contact(`ct-${i}-p`, i === INDEX_OF_301),
       },
     ]);
-    const tabelas: Record<string, Linha[]> = { campaigns: campanhas, campaign_recipients: destinatarios };
-    return { campaigns: campanhas, tabelas };
+    const tables: Record<string, Row[]> = { campaigns: campaignsLocal, campaign_recipients: recipients };
+    return { campaigns: campaignsLocal, tabelas: tables };
   }
 
-  /** Os ids avaliados numa rodada, lidos do `detalhe` (`e000:ritmo:teto_diario`). */
-  const avaliadas = (detalhe: string) => new Set([...detalhe.matchAll(/e(\d{3}):/g)].map((m) => m[1]!));
 
-  it("⭐ a 301ª é avaliada no tique seguinte, e o cursor fica gravado onde a varredura parou", async () => {
-    const { tabelas } = cenarioLongo();
-    const { admin, consultas } = fakeAdmin(tabelas);
+  const evaluated = (detail: string) => new Set([...detail.matchAll(/e(\d{3}):/g)].map((m) => m[1]!));
 
-    const primeira = await rodarUmaRodadaDeCampanha(admin, AGORA);
-    expect(primeira.detalhe.match(/ritmo:teto_diario/g)).toHaveLength(TOTAL - 5);
-    expect(primeira.detalhe).toContain("varredura:orcamento");
-    // Custo do tique preservado: dez páginas, nem uma a mais.
-    expect(consultas.campaigns).toBe(PAGINAS_POR_RODADA);
-    // Parou na 300ª, e é isso que o tique seguinte lê.
-    expect(tabelas.watchdog_cursors?.[0]).toMatchObject({
+  it("⭐ the 301st is evaluated next tick and the stored cursor marks the stopping point", async () => {
+    const { tabelas: tables } = scenarioLong();
+    const { admin, consultas: queries } = fakeAdmin(tables);
+
+    const firstLocal = await rodarUmaRodadaDeCampanha(admin, NOW);
+    expect(firstLocal.detalhe.match(/ritmo:teto_diario/g)).toHaveLength(TOTAL - 5);
+    expect(firstLocal.detalhe).toContain("varredura:orcamento");
+
+    expect(queries.campaigns).toBe(PAGINAS_POR_RODADA);
+
+    expect(tables.watchdog_cursors?.[0]).toMatchObject({
       consumer: "campanha:rodada",
       last_event_id: "e299",
     });
 
-    const segunda = await rodarUmaRodadaDeCampanha(admin, new Date(AGORA.getTime() + 60_000));
-    // A 301ª foi LIDA: o contato bloqueado dela é revalidado e vira `opted_out`.
-    expect(segunda.detalhe).toContain("e300:pulado:opt_out");
-    expect(segunda.pulados).toBe(1);
-    // O lote anterior não é relido.
-    expect(segunda.detalhe).not.toContain("e000:");
+    const secondLocal = await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + 60_000));
 
-    // Fechou a volta (página vazia): o cursor volta ao começo, sem laço.
-    expect(tabelas.watchdog_cursors?.[0]).toMatchObject({
+    expect(secondLocal.detalhe).toContain("e300:pulado:opt_out");
+    expect(secondLocal.pulados).toBe(1);
+
+    expect(secondLocal.detalhe).not.toContain("e000:");
+
+
+    expect(tables.watchdog_cursors?.[0]).toMatchObject({
       last_created_at: "1970-01-01T00:00:00.000Z",
       last_event_id: "00000000-0000-0000-0000-000000000000",
     });
 
-    const terceira = await rodarUmaRodadaDeCampanha(admin, new Date(AGORA.getTime() + 120_000));
-    expect(terceira.detalhe).toContain("e000:");
+    const third = await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + 120_000));
+    expect(third.detalhe).toContain("e000:");
   });
 
-  it("⭐ duas rodadas seguidas não repetem o mesmo lote, e a terceira volta ao começo", async () => {
-    const { tabelas } = cenarioLongo();
-    const { admin } = fakeAdmin(tabelas);
+  it("⭐ consecutive rounds use different batches and the third returns to the beginning", async () => {
+    const { tabelas: tables } = scenarioLong();
+    const { admin } = fakeAdmin(tables);
 
-    const primeira = avaliadas((await rodarUmaRodadaDeCampanha(admin, AGORA)).detalhe);
-    const segunda = avaliadas((await rodarUmaRodadaDeCampanha(admin, new Date(AGORA.getTime() + 60_000))).detalhe);
+    const firstLocal = evaluated((await rodarUmaRodadaDeCampanha(admin, NOW)).detalhe);
+    const secondLocal = evaluated((await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + 60_000))).detalhe);
 
-    expect(primeira.size).toBe(CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA);
-    expect(segunda.size).toBeGreaterThan(0);
-    // Nenhuma campanha avaliada nos dois tiques: o lote girou.
-    expect([...segunda].filter((id) => primeira.has(id))).toEqual([]);
-    // E o ciclo fecha em vez de andar para sempre.
-    const terceira = avaliadas((await rodarUmaRodadaDeCampanha(admin, new Date(AGORA.getTime() + 120_000))).detalhe);
-    expect(terceira.has("000")).toBe(true);
-    expect(terceira.size).toBe(CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA);
+    expect(firstLocal.size).toBe(CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA);
+    expect(secondLocal.size).toBeGreaterThan(0);
+
+    expect([...secondLocal].filter((id) => firstLocal.has(id))).toEqual([]);
+
+    const third = evaluated((await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + 120_000))).detalhe);
+    expect(third.has("000")).toBe(true);
+    expect(third.size).toBe(CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA);
   });
 
-  it("⭐ sem campanha ativa a rodada termina em `nada_a_fazer`, e o cursor volta ao começo", async () => {
-    const { campaigns, tabelas } = cenarioLongo();
-    const { admin } = fakeAdmin(tabelas);
+  it("⭐ no active campaigns: round ends with `nada_a_fazer` and resets the cursor", async () => {
+    const { campaigns, tabelas: tables } = scenarioLong();
+    const { admin } = fakeAdmin(tables);
 
-    // Primeiro tique: para no orçamento, deixa cursor no meio da lista.
-    await rodarUmaRodadaDeCampanha(admin, AGORA);
+
+    await rodarUmaRodadaDeCampanha(admin, NOW);
     for (const c of campaigns) c.status = "paused";
 
-    const r = await rodarUmaRodadaDeCampanha(admin, new Date(AGORA.getTime() + 60_000));
+    const r = await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + 60_000));
     expect(r.detalhe).toBe("nada_a_fazer");
-    expect(tabelas.watchdog_cursors?.[0]).toMatchObject({ last_event_id: "00000000-0000-0000-0000-000000000000" });
+    expect(tables.watchdog_cursors?.[0]).toMatchObject({ last_event_id: "00000000-0000-0000-0000-000000000000" });
   });
 });

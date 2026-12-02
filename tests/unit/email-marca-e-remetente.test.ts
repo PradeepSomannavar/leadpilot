@@ -4,7 +4,7 @@ import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
 import type { SmtpConfig } from "@/lib/email/config";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
 
-const MARCA: MarcaDeSaida = {
+const BRAND: MarcaDeSaida = {
   nome: "Vendas Turbo",
   logoUrl: null,
   accent: "#2f6f4e",
@@ -12,19 +12,19 @@ const MARCA: MarcaDeSaida = {
   origens: { nome: "banco", cor: "banco" },
 };
 
-describe("convite de time", () => {
-  const convite = () =>
+describe("team invitation", () => {
+  const invitation = () =>
     buildInviteEmail({
       inviterName: "Ana",
       orgName: "Clínica Bem Viver",
       acceptUrl: "https://crm.exemplo.com.br/team/accept-invite/tok",
       role: "agent",
       expiresAt: new Date("2026-08-20T12:00:00.000Z"),
-      marca: MARCA,
+      marca: BRAND,
     });
 
-  it("assunto e corpo trazem a marca de quem convidou, não a do produto", () => {
-    const { subject, html, text } = convite();
+  it("subject and body bear the brand of the invitee, not that of the product", () => {
+    const { subject, html, text } = invitation();
 
     expect(subject).toContain("Vendas Turbo");
     expect(html).toContain("Vendas Turbo");
@@ -32,74 +32,74 @@ describe("convite de time", () => {
     expect(`${subject} ${html} ${text}`).not.toMatch(/deskcomm/i);
   });
 
-  it("o botão usa o accent E a frente calculada — não um azul fixo", () => {
-    const { html } = convite();
+  it("the button uses the accent AND calculated front — not a fixed blue", () => {
+    const { html } = invitation();
 
-    expect(html).toContain(`background:${MARCA.accent}`);
-    expect(html).toContain(`color:${MARCA.accentFg}`);
-    // `#0ea5e9` era o azul que ninguém escolheu: não pertence à rampa do produto
-    // e não tinha relação com marca nenhuma.
+    expect(html).toContain(`background:${BRAND.accent}`);
+    expect(html).toContain(`color:${BRAND.accentFg}`);
+
+
     expect(html).not.toContain("#0ea5e9");
   });
 
-  it("o resto do corpo vem dos neutros da régua, não de cinzas inventados", () => {
-    const { html } = convite();
+  it("the rest of the body comes from ruler neutrals, not invented grays", () => {
+    const { html } = invitation();
 
     expect(html).toContain(NEUTROS_DE_SAIDA.texto);
     expect(html).toContain(NEUTROS_DE_SAIDA.suave);
-    // Os cinzas de dois design systems diferentes que conviviam no arquivo.
-    for (const orfao of ["#1c1917", "#57534e", "#78716c", "#f5f5f4", "#0c0a09"]) {
-      expect(html).not.toContain(orfao);
+
+    for (const orphan of ["#1c1917", "#57534e", "#78716c", "#f5f5f4", "#0c0a09"]) {
+      expect(html).not.toContain(orphan);
     }
   });
 
-  it("o logo de quem convidou vai no topo, com dimensão em ATRIBUTO", () => {
+  it("the logo of the person invited is at the top, with dimension in ATTRIBUTE", () => {
     const { html } = buildInviteEmail({
       inviterName: "Ana",
       orgName: "Clínica Bem Viver",
       acceptUrl: "https://crm.exemplo.com.br/team/accept-invite/tok",
       role: "agent",
       expiresAt: new Date("2026-08-20T12:00:00.000Z"),
-      marca: { ...MARCA, logoUrl: "https://cdn.exemplo.test/revendedor.png" },
+      marca: { ...BRAND, logoUrl: "https://cdn.exemplo.test/revendedor.png" },
     });
 
     expect(html).toContain('src="https://cdn.exemplo.test/revendedor.png"');
     expect(html).toContain('height="40"');
-    // Legendado com a marca, não com "logo": num leitor de tela (e num cliente
-    // que bloqueia imagem) é o `alt` que diz de quem é o e-mail.
+
+
     expect(html).toContain('alt="Vendas Turbo"');
   });
 
-  it("sem logo configurado o corpo não tem `<img>` nenhum", () => {
-    expect(convite().html).not.toContain("<img");
+  it("without a logo configured, the body has no `<img>`", () => {
+    expect(invitation().html).not.toContain("<img");
   });
 
-  it("URL de logo com aspas não escapa do atributo", () => {
-    // `platform_branding.logo_url` é `text` livre no banco e a tela de marca
-    // ainda não o edita — o valor pode ter vindo de SQL ou de um `.env` colado.
+  it("Logo URL with quotes does not escape attribute", () => {
+
+
     const { html } = buildInviteEmail({
       inviterName: "Ana",
       orgName: "Acme",
       acceptUrl: "https://x/y",
       role: "agent",
       expiresAt: new Date("2026-08-20T12:00:00.000Z"),
-      marca: { ...MARCA, logoUrl: 'https://x/y.png" onerror="alert(1)' },
+      marca: { ...BRAND, logoUrl: 'https://x/y.png" onerror="alert(1)' },
     });
 
     expect(html).not.toContain('onerror="alert(1)"');
     expect(html).toContain("&quot; onerror=&quot;alert(1)");
   });
 
-  it("marca com HTML dentro é escapada no corpo", () => {
-    // O nome vem de um campo que o operador digita numa tela; antes desta fase
-    // o pior caso era o literal "DeskcommCRM" e a questão não existia.
+  it("tag with HTML inside is escaped in the body", () => {
+
+
     const { html } = buildInviteEmail({
       inviterName: "Ana",
       orgName: "Acme",
       acceptUrl: "https://x/y",
       role: "agent",
       expiresAt: new Date("2026-08-20T12:00:00.000Z"),
-      marca: { ...MARCA, nome: '<img src=x onerror="alert(1)">' },
+      marca: { ...BRAND, nome: '<img src=x onerror="alert(1)">' },
     });
 
     expect(html).not.toContain("<img src=x");
@@ -118,35 +118,35 @@ describe("remetente", () => {
   });
 
   afterEach(() => {
-    for (const [chave, valor] of [
+    for (const [key, value] of [
       ["RESEND_API_KEY", ORIGINAIS.key],
       ["RESEND_FROM_EMAIL", ORIGINAIS.from],
     ] as const) {
-      if (valor === undefined) delete process.env[chave];
-      else process.env[chave] = valor;
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
     }
     vi.resetModules();
   });
 
-  it("sem RESEND_FROM_EMAIL não existe remetente — e NUNCA um domínio do produto", async () => {
+  it("without RESEND_FROM_EMAIL there is no sender — and NEVER a product domain", async () => {
     process.env.RESEND_FROM_EMAIL = "";
     const { fromAddress } = await import("@/lib/email/resend");
 
     expect(fromAddress(process.env.RESEND_FROM_EMAIL ?? null, "Vendas Turbo")).toBeNull();
   });
 
-  it("o endereço é do operador e o NOME é da marca", async () => {
+  it("the address belongs to the operator and the NAME belongs to the brand", async () => {
     process.env.RESEND_FROM_EMAIL = "nao-responda@revenda.com.br";
     const { fromAddress } = await import("@/lib/email/resend");
 
     expect(fromAddress("nao-responda@revenda.com.br", "Vendas Turbo")).toBe(
       "Vendas Turbo <nao-responda@revenda.com.br>",
     );
-    // Sem marca não se inventa uma: sai o endereço puro.
+
     expect(fromAddress("nao-responda@revenda.com.br")).toBe("nao-responda@revenda.com.br");
   });
 
-  it("nome de marca não injeta cabeçalho SMTP", async () => {
+  it("brand name does not inject SMTP header", async () => {
     process.env.RESEND_FROM_EMAIL = "nao-responda@revenda.com.br";
     const { fromAddress } = await import("@/lib/email/resend");
 
@@ -156,23 +156,23 @@ describe("remetente", () => {
     );
     expect(sujo).not.toContain("\r");
     expect(sujo).not.toContain("\n");
-    // `<`, `>` e `"` somem, a quebra vira espaço, e o que sobra vai entre aspas:
-    // é um nome só, sem cabeçalho nenhum para o SMTP interpretar.
+
+
     expect(sujo).toBe('"Acme evil@x.com Bcc: vitima@y.com" <nao-responda@revenda.com.br>');
   });
 
-  it("ENDEREÇO com caractere de cabeçalho é recusado — ele virou entrada de tela na 0341", async () => {
+  it("ADDRESS with header character is rejected — it became screen entry in 0341", async () => {
     const { fromAddress } = await import("@/lib/email/resend");
 
     expect(fromAddress("ok@x.com\r\nBcc: vitima@y.com")).toBeNull();
     expect(fromAddress("ok@x.com\nBcc: vitima@y.com")).toBeNull();
     expect(fromAddress('"<evil@x.com>')).toBeNull();
     expect(fromAddress("a@x.com, b@y.com")).toBeNull();
-    // controle positivo: o endereço legítimo continua passando
+
     expect(fromAddress("ok@x.com")).toBe("ok@x.com");
   });
 
-  it("chave configurada mas remetente vazio = NÃO CONFIGURADO, não envio quebrado", async () => {
+  it("key configured but sender empty = NOT CONFIGURED, not sending broken", async () => {
     process.env.RESEND_API_KEY = "re_chave_valida_de_teste";
     process.env.RESEND_FROM_EMAIL = "";
     const { sendEmail, isEmailConfigured } = await import("@/lib/email/resend");
@@ -182,7 +182,7 @@ describe("remetente", () => {
     expect(r).toEqual({ ok: false, error: "not_configured" });
   });
 
-  it("domínio não verificado tem NOME próprio, e não vira 'send_failed' genérico", async () => {
+  it("unverified domain has its own NAME, and does not become generic 'send_failed'", async () => {
     process.env.RESEND_API_KEY = "re_chave_valida_de_teste";
     process.env.RESEND_FROM_EMAIL = "nao-responda@revenda.com.br";
     vi.doMock("resend", () => ({
@@ -203,13 +203,13 @@ describe("remetente", () => {
 
     const r = await sendEmail({ to: "a@b.com", subject: "s", html: "<p>x</p>" });
     expect(r.error).toBe("dominio_nao_verificado");
-    // A mensagem crua continua disponível: falhar fechado na AÇÃO, aberto na
-    // INFORMAÇÃO.
+
+
     expect(r.details).toContain("not verified");
     vi.doUnmock("resend");
   });
 
-  it("limite de envio continua distinguível do resto", async () => {
+  it("sending limit remains distinguishable from the rest", async () => {
     process.env.RESEND_API_KEY = "re_chave_valida_de_teste";
     process.env.RESEND_FROM_EMAIL = "nao-responda@revenda.com.br";
     vi.doMock("resend", () => ({
@@ -231,7 +231,7 @@ describe("remetente", () => {
   });
 });
 
-describe("remetente — SMTP", () => {
+describe("sender — SMTP", () => {
   const config = {
     host: "smtp.revenda.com.br",
     port: 465,
@@ -243,36 +243,36 @@ describe("remetente — SMTP", () => {
     source: "environment" as const,
   };
 
-  it("sem remetente não existe e-mail de saída — e NUNCA um domínio do produto", async () => {
+  it("without a sender there is no outgoing email — and NEVER a product domain", async () => {
     const { formatFromAddress, isSmtpConfigured } = await import("@/lib/email/smtp");
 
     expect(isSmtpConfigured({ ...config, fromEmail: "" })).toBe(false);
     expect(formatFromAddress({ ...config, fromEmail: "" }, "Vendas Turbo")).toBeNull();
   });
 
-  it("o endereço é do operador e o NOME é da marca", async () => {
+  it("the address belongs to the operator and the NAME belongs to the brand", async () => {
     const { formatFromAddress } = await import("@/lib/email/smtp");
 
     expect(formatFromAddress(config, "Vendas Turbo")).toBe(
       "Vendas Turbo <nao-responda@revenda.com.br>",
     );
-    // Sem marca não se inventa uma: sai o endereço puro.
+
     expect(formatFromAddress(config)).toBe("nao-responda@revenda.com.br");
   });
 
-  it("nome de marca não injeta cabeçalho SMTP", async () => {
+  it("brand name does not inject SMTP header", async () => {
     const { formatFromAddress } = await import("@/lib/email/smtp");
 
     const sujo = formatFromAddress(config, 'Acme" <evil@x.com>\r\nBcc: vitima@y.com');
     expect(sujo).not.toContain("\r");
     expect(sujo).not.toContain("\n");
-    // `<`, `>` e `"` somem, a quebra vira espaço, e o que sobra vai entre aspas:
-    // é um nome só, sem cabeçalho nenhum para o SMTP interpretar.
+
+
     expect(sujo).toBe('"Acme evil@x.com Bcc: vitima@y.com" <nao-responda@revenda.com.br>');
   });
 });
 
-describe("roteador de e-mail", () => {
+describe("email router", () => {
   const BASE: SmtpConfig = {
     host: "",
     port: 587,
@@ -283,7 +283,7 @@ describe("roteador de e-mail", () => {
     fromName: "",
     source: "none",
   };
-  const COM_SMTP: SmtpConfig = {
+  const WITH_SMTP: SmtpConfig = {
     ...BASE,
     host: "smtp.revenda.com.br",
     fromEmail: "nao-responda@revenda.com.br",
@@ -292,78 +292,78 @@ describe("roteador de e-mail", () => {
 
   async function rotear(config: SmtpConfig) {
     vi.resetModules();
-    const porSmtp = vi.fn(async () => ({ ok: true, id: "id-smtp" }));
-    const pelaResend = vi.fn(async () => ({ ok: true, id: "id-resend" }));
+    const bySmtp = vi.fn(async () => ({ ok: true, id: "id-smtp" }));
+    const byResend = vi.fn(async () => ({ ok: true, id: "id-resend" }));
     vi.doMock("@/lib/email/config", () => ({ getSmtpConfig: async () => config }));
     vi.doMock("@/lib/email/smtp", async () => ({
       ...(await vi.importActual<Record<string, unknown>>("@/lib/email/smtp")),
-      sendEmail: porSmtp,
+      sendEmail: bySmtp,
     }));
     vi.doMock("@/lib/email/resend", async () => ({
       ...(await vi.importActual<Record<string, unknown>>("@/lib/email/resend")),
-      sendEmail: pelaResend,
+      sendEmail: byResend,
       isEmailConfigured: () => true,
     }));
-    const { sendEmail, transporteDeEmail } = await import("@/lib/email/roteador");
-    const resultado = await sendEmail({ to: "a@b.com", subject: "s", html: "<p>x</p>" });
-    const transporte = await transporteDeEmail();
+    const { sendEmail, transporteDeEmail: transportOfEmail } = await import("@/lib/email/roteador");
+    const result = await sendEmail({ to: "a@b.com", subject: "s", html: "<p>x</p>" });
+    const transport = await transportOfEmail();
     vi.doUnmock("@/lib/email/config");
     vi.doUnmock("@/lib/email/smtp");
     vi.doUnmock("@/lib/email/resend");
     vi.resetModules();
-    return { resultado, transporte, porSmtp, pelaResend };
+    return { resultado: result, transporte: transport, porSmtp: bySmtp, pelaResend: byResend };
   }
 
-  it("com SMTP configurado, o envio sai pelo SMTP", async () => {
-    const { resultado, transporte, porSmtp, pelaResend } = await rotear(COM_SMTP);
+  it("with SMTP configured, the sending goes out via SMTP", async () => {
+    const { resultado: result, transporte: transport, porSmtp: bySmtp, pelaResend: byResend } = await rotear(WITH_SMTP);
 
-    expect(transporte).toBe("smtp");
-    expect(porSmtp).toHaveBeenCalledTimes(1);
-    expect(pelaResend).not.toHaveBeenCalled();
-    // O desfecho diz POR ONDE foi: com dois transportes possíveis, "falhou" sem
-    // isto não diz a quem instalou onde olhar.
-    expect(resultado).toMatchObject({ ok: true, id: "id-smtp", via: "smtp" });
+    expect(transport).toBe("smtp");
+    expect(bySmtp).toHaveBeenCalledTimes(1);
+    expect(byResend).not.toHaveBeenCalled();
+
+
+    expect(result).toMatchObject({ ok: true, id: "id-smtp", via: "smtp" });
   });
 
-  it("sem SMTP configurado, o envio CAI NA RESEND — quem já tinha e-mail não perde", async () => {
-    const { resultado, transporte, porSmtp, pelaResend } = await rotear(BASE);
+  it("without SMTP configured, the sending FALLS ON RESEND — anyone who already had an email won’t miss out", async () => {
+    const { resultado: result, transporte: transport, porSmtp: bySmtp, pelaResend: byResend } = await rotear(BASE);
 
-    expect(transporte).toBe("resend");
-    expect(pelaResend).toHaveBeenCalledTimes(1);
-    expect(porSmtp).not.toHaveBeenCalled();
-    expect(resultado).toMatchObject({ ok: true, id: "id-resend", via: "resend" });
+    expect(transport).toBe("resend");
+    expect(byResend).toHaveBeenCalledTimes(1);
+    expect(bySmtp).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: true, id: "id-resend", via: "resend" });
   });
 
-  it("host sem remetente não é SMTP configurado — e cai na Resend, não no vazio", async () => {
-    const { transporte, pelaResend } = await rotear({ ...COM_SMTP, fromEmail: "" });
+  it("host without sender is not SMTP configured — and it ends up in Resend, not in the void", async () => {
+    const { transporte: transport, pelaResend: byResend } = await rotear({ ...WITH_SMTP, fromEmail: "" });
 
-    expect(transporte).toBe("resend");
-    expect(pelaResend).toHaveBeenCalledTimes(1);
+    expect(transport).toBe("resend");
+    expect(byResend).toHaveBeenCalledTimes(1);
   });
 
-  const ORIGINAIS_DA_RESEND = {
+  const ORIGINAIS_OF_RESEND = {
     key: process.env.RESEND_API_KEY,
     from: process.env.RESEND_FROM_EMAIL,
   };
   afterEach(() => {
-    for (const [chave, valor] of [
-      ["RESEND_API_KEY", ORIGINAIS_DA_RESEND.key],
-      ["RESEND_FROM_EMAIL", ORIGINAIS_DA_RESEND.from],
+    for (const [key, value] of [
+      ["RESEND_API_KEY", ORIGINAIS_OF_RESEND.key],
+      ["RESEND_FROM_EMAIL", ORIGINAIS_OF_RESEND.from],
     ] as const) {
-      if (valor === undefined) delete process.env[chave];
-      else process.env[chave] = valor;
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
     }
     vi.resetModules();
   });
 
-  it("sem NENHUM dos dois, o desfecho continua sendo not_configured", async () => {
+  it("without EITHER of the two, the outcome continues to be not_configured", async () => {
     vi.resetModules();
     vi.doMock("@/lib/email/config", () => ({ getSmtpConfig: async () => BASE }));
     process.env.RESEND_API_KEY = "";
     process.env.RESEND_FROM_EMAIL = "";
-    const { sendEmail, emailConfigurado } = await import("@/lib/email/roteador");
+    const { sendEmail, emailConfigurado: emailConfigured } = await import("@/lib/email/roteador");
 
-    expect(await emailConfigurado()).toBe(false);
+    expect(await emailConfigured()).toBe(false);
     expect(await sendEmail({ to: "a@b.com", subject: "s", html: "x" })).toMatchObject({
       ok: false,
       error: "not_configured",

@@ -8,10 +8,10 @@ import {
   type CampanhaWhatsapp,
 } from "./campanha";
 
-const SESSAO = "33333333-3333-4333-8333-333333333333";
-const OUTRA_SESSAO = "99999999-9999-4999-8999-999999999999";
+const SESSION = "33333333-3333-4333-8333-333333333333";
+const OTHER_SESSION = "99999999-9999-4999-8999-999999999999";
 
-const incorporadoras: CampanhaWhatsapp = {
+const propertyDevelopers: CampanhaWhatsapp = {
   id: "incorporadoras-meta",
   match: { tipo: "contains", valor: "marketing para incorporadoras" },
   segmento: "imobiliario",
@@ -22,73 +22,73 @@ const videos: CampanhaWhatsapp = {
 };
 
 describe("normalizarParaMatch", () => {
-  it("minúsculas, sem acento, espaços colapsados", () => {
+  it("lowercase, no accents, collapsed spaces", () => {
     expect(normalizarParaMatch("  Quero   ORÇAMENTO  para Vídeos ")).toBe("quero orcamento para videos");
   });
 });
 
 describe("casarCampanha", () => {
-  it("teste 8: mensagem de campanha com identificador autorizado → casa", () => {
+  it("test 8: campaign message with authorized identifier matches", () => {
     const c = casarCampanha(
       "Olá! Quero saber mais sobre marketing para incorporadoras",
-      [incorporadoras, videos],
-      SESSAO,
+      [propertyDevelopers, videos],
+      SESSION,
     );
     expect(c?.id).toBe("incorporadoras-meta");
   });
 
-  it("acento/caixa não impedem o match", () => {
+  it("accents and case do not prevent matching", () => {
     expect(
-      casarCampanha("quero saber mais sobre MARKETING PARA INCORPORADORAS", [incorporadoras], SESSAO)?.id,
+      casarCampanha("quero saber mais sobre MARKETING PARA INCORPORADORAS", [propertyDevelopers], SESSION)?.id,
     ).toBe("incorporadoras-meta");
   });
 
-  it("teste 9: 'Boa noite' não casa nenhuma campanha", () => {
-    expect(casarCampanha("Boa noite", [incorporadoras, videos], SESSAO)).toBeNull();
+  it("test 9: 'Boa noite' matches no campaign", () => {
+    expect(casarCampanha("Boa noite", [propertyDevelopers, videos], SESSION)).toBeNull();
   });
 
-  it("mensagem vazia/null → null", () => {
-    expect(casarCampanha(null, [incorporadoras], SESSAO)).toBeNull();
-    expect(casarCampanha("   ", [incorporadoras], SESSAO)).toBeNull();
+  it("empty/null message → null", () => {
+    expect(casarCampanha(null, [propertyDevelopers], SESSION)).toBeNull();
+    expect(casarCampanha("   ", [propertyDevelopers], SESSION)).toBeNull();
   });
 
-  it("starts_with exige o prefixo no começo", () => {
-    expect(casarCampanha("Quero orçamento para vídeos institucionais", [videos], SESSAO)?.id).toBe(
+  it("starts_with requires the prefix at the beginning", () => {
+    expect(casarCampanha("Quero orçamento para vídeos institucionais", [videos], SESSION)?.id).toBe(
       "videos-google",
     );
-    expect(casarCampanha("Antes disso, quero orçamento para vídeos", [videos], SESSAO)).toBeNull();
+    expect(casarCampanha("Antes disso, quero orçamento para vídeos", [videos], SESSION)).toBeNull();
   });
 
-  it("campanha presa a outro canal não casa neste", () => {
-    const presa: CampanhaWhatsapp = { ...incorporadoras, channel_session_id: OUTRA_SESSAO };
-    expect(casarCampanha("marketing para incorporadoras", [presa], SESSAO)).toBeNull();
-    expect(casarCampanha("marketing para incorporadoras", [presa], OUTRA_SESSAO)?.id).toBe(
+  it("a campaign tied to another channel does not match here", () => {
+    const stuck: CampanhaWhatsapp = { ...propertyDevelopers, channel_session_id: OTHER_SESSION };
+    expect(casarCampanha("marketing para incorporadoras", [stuck], SESSION)).toBeNull();
+    expect(casarCampanha("marketing para incorporadoras", [stuck], OTHER_SESSION)?.id).toBe(
       "incorporadoras-meta",
     );
   });
 
-  it("primeira campanha que casa vence", () => {
+  it("first matching campaign wins", () => {
     const a: CampanhaWhatsapp = { id: "a", match: { tipo: "contains", valor: "orçamento" } };
     const b: CampanhaWhatsapp = { id: "b", match: { tipo: "contains", valor: "orçamento para vídeos" } };
-    expect(casarCampanha("quero orçamento para vídeos", [a, b], SESSAO)?.id).toBe("a");
+    expect(casarCampanha("quero orçamento para vídeos", [a, b], SESSION)?.id).toBe("a");
   });
 });
 
 describe("lerCampanhas / schema", () => {
-  it("lê a lista de organizations.settings", () => {
-    const campanhas = lerCampanhas({ campanhas_whatsapp: [incorporadoras] });
-    expect(campanhas).toHaveLength(1);
-    expect(campanhas[0]?.id).toBe("incorporadoras-meta");
+  it("reads the organizations.settings list", () => {
+    const campaigns = lerCampanhas({ campanhas_whatsapp: [propertyDevelopers] });
+    expect(campaigns).toHaveLength(1);
+    expect(campaigns[0]?.id).toBe("incorporadoras-meta");
   });
 
-  it("settings ausente/malformado → lista vazia, nunca lança", () => {
+  it("absent/malformed settings → empty list, never throws", () => {
     expect(lerCampanhas(null)).toEqual([]);
     expect(lerCampanhas({})).toEqual([]);
     expect(lerCampanhas({ campanhas_whatsapp: "lixo" })).toEqual([]);
   });
 
-  it("item malformado é descartado sem derrubar os válidos", () => {
-    const r = parseCampanhas([{ id: "x" }, incorporadoras, { id: "y", match: { tipo: "contains", valor: "ab" } }]);
+  it("discards malformed items without losing valid ones", () => {
+    const r = parseCampanhas([{ id: "x" }, propertyDevelopers, { id: "y", match: { tipo: "contains", valor: "ab" } }]);
     expect(r.map((c) => c.id)).toEqual(["incorporadoras-meta"]);
   });
 });

@@ -43,14 +43,11 @@ const DropdownMenuSubContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>
 >(({ className, collisionPadding = 16, ...props }, ref) => (
-  /* PORTAL, igual ao `DropdownMenuContent` acima — e não é cosmética (#2702). */
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.SubContent
       ref={ref}
       collisionPadding={collisionPadding}
       className={cn(
-        // z-[60] acima do z-50 do menu pai: empate de z-index é empate de
-        // sorte na ordem do DOM, e o submenu tem que ficar POR CIMA do pai.
         "ds-painel z-[60] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg",
         className,
       )}

@@ -1,30 +1,30 @@
-# Prompts das imagens 3D da LP
+# LP 3D Image Prompts
 
-> Para gerar no ChatGPT. **Gere tudo numa sessão só** — é o que garante coerência entre as peças.
-> Ordem importa: gere `mesa-01` primeiro e use como referência visual para as demais.
+> To generate in ChatGPT. **Manage everything in a single session** — this is what guarantees coherence between the pieces.
+> Order matters: generate `mesa-01` first and use it as a visual reference for the others.
 
 ---
 
-## Como usar
+## How to use
 
-> Os nomes nas tabelas abaixo são **como salvar cada arquivo**, e a extensão de imagem
-> não aparece de propósito — nem aqui na explicação.
-> Nenhuma dessas imagens existe no repositório ainda — este documento é a especificação
-> para gerá-las. Escritos com a extensão, eles seriam lidos como prova já entregue pelo
-> guarda `tests/unit/evidencia-citada.test.ts`, que cobra: imagem citada é imagem versionada.
+> The names in the tables below are **how to save each file**, and the image extension
+> does not appear on purpose — not even here in the explanation.
+> None of these images exist in the repository yet — this document is the specification
+> to generate them. Written with the length, they would be read as evidence already delivered by the
+> guard `tests/unit/evidencia-citada.test.ts`, which charges: quoted image is versioned image.
 
 
-1. Abra **uma** conversa nova no ChatGPT e cole o **Bloco de Estilo** abaixo como primeira mensagem, sozinho.
-2. Depois cole um prompt por vez, na ordem deste documento.
-3. Peça sempre **PNG com fundo transparente**. Se vier com fundo, peça *"same image, transparent background"* — não regenere do zero, senão muda a cena.
+1. Open **a** new conversation on ChatGPT and paste the **Style Block** below as the first message, alone.
+2. Then paste one prompt at a time, in the order of this document.
+3. Always ask for **PNG with transparent background**. If it comes with a background, ask for *"same image, transparent background"* — don't regenerate from scratch, otherwise the scene will change.
 4. A partir da segunda imagem, comece com: *"Same style, same camera angle, same lighting and same palette as the previous image."*
-5. Nomeie os arquivos exatamente como o ID de cada bloco.
+5. Name the files exactly like the ID of each block.
 
-**Regra que economiza retrabalho:** nenhuma imagem tem texto. Rótulos, números e nomes entram como HTML por cima. Texto dentro de PNG não é lido por buscador nem por crawler de IA, não pode ser traduzido e serrilha em tela retina.
+**Rule that saves rework:** no image has text. Labels, numbers and names come in as HTML on top. Text inside PNG is not read by search engines or AI crawlers, cannot be translated and is aliased on a retina screen.
 
 ---
 
-## BLOCO DE ESTILO (cole primeiro, sozinho)
+## BLOCK STYLE (paste first, alone)
 
 ```
 You are generating a series of 3D illustrations for a product website. All images
@@ -57,9 +57,9 @@ Confirm you understood and wait for the first image request.
 
 # GRUPO 1 — HERO
 
-## `mesa-01-completa` — a cena de referência
+## `mesa-01-completa` — the reference scene
 
-> Gere esta **primeira**. Todas as outras herdam a câmera e a luz dela.
+> Generate this **first**. All others inherit the camera and light from it.
 
 ```
 An isometric 3D scene: one large rounded-rectangle desk surface floating in
@@ -88,16 +88,16 @@ Composition: the desk occupies the right two-thirds of the frame, with empty
 space on the left. Slight overhang beyond the frame on the right side.
 ```
 
-### Camadas do hero
+### Hero layers
 
-Depois da cena completa, peça cada camada **isolada**, sempre com esta fórmula:
+After the scene is complete, order each layer **isolated**, always with this formula:
 
 ```
 Same scene, same camera, same lighting, same scale. Render ONLY [ELEMENTO].
 Everything else fully transparent. Do not move or resize anything.
 ```
 
-| Arquivo | `[ELEMENTO]` |
+| Archive | `[ELEMENTO]` |
 |---|---|
 | `mesa-01-a-tampo` | `the desk surface and its shadow, with the empty channels carved but unlit` |
 | `mesa-01-b-trilhas` | `the sage green channel floors, glowing softly from within the grooves` |
@@ -106,7 +106,7 @@ Everything else fully transparent. Do not move or resize anything.
 
 ---
 
-# GRUPO 2 — OS DOIS VILÕES
+# GROUP 2 — THE TWO VILLAINS
 
 ## `viloes-01-planilha-bonita`
 
@@ -144,10 +144,10 @@ listening or recording.
 
 ---
 
-# GRUPO 3 — SCROLLYTELLING (a peça central)
+# GROUP 3 — SCROLLYTELLING (the centerpiece)
 
-> Sete estados da **mesma** cena, em close. Gere `cena-00-base` e derive.
-> Aqui a coerência é crítica: se a câmera mudar entre estados, a transição no scroll quebra.
+> Seven states of the **same** scene, in close-up. Generate `cena-00-base` and derive.
+> Here coherence is critical: if the camera changes between states, the transition in the scroll breaks.
 
 ## `cena-00-base` — o enquadramento fechado
 
@@ -164,11 +164,11 @@ Fill the frame with this cluster. This is the base state — everything present,
 nothing active.
 ```
 
-### Os sete estados
+### The seven states
 
-Para cada um, comece com: *"Same close-up scene, same camera, same lighting. Change ONLY what I describe; everything else stays identical."*
+For each one, start with: *"Same close-up scene, same camera, same lighting. Change ONLY what I describe; everything else stays identical."*
 
-| Arquivo | Mudança pedida |
+| Archive | Change requested |
 |---|---|
 | `cena-01-chega` | `The conversation module is now lit sage. A thin flat panel rises just above and behind it, like a card being lifted from the desk, showing blank rounded rows.` |
 | `cena-02-contexto` | `Add a small cluster of thin stacked plates to the left of the agent module, connected to it by a lit sage channel. Three of the plates are slightly pulled out from the stack.` |
@@ -180,13 +180,13 @@ Para cada um, comece com: *"Same close-up scene, same camera, same lighting. Cha
 
 ---
 
-# GRUPO 4 — O TURNO DO AGENTE (vista explodida)
+# GROUP 4 — AGENT’S SHIFT (exploded view)
 
 ## `turno-01-fechado` e `turno-01-aberto`
 
-> Referência do movimento: o cubo do Google CodeWiki que se abre nas próprias faces.
-> **Diferença deliberada:** nada de fundo escuro nem glow azul. Aqui a peça se abre em
-> camadas horizontais, e o "brilho" é ausência de sombra, não luz emitida.
+> Motion reference: the Google CodeWiki cube that opens on its own faces.
+> **Deliberate difference:** no dark background or blue glow. Here the piece opens in
+> horizontal layers, and the "glow" is the absence of shadow, not emitted light.
 
 ```
 Same style, same camera, same lighting and same palette as the previous image.
@@ -248,7 +248,7 @@ Above each column, leave clearly empty space — no labels, no text, nothing.
 That space is reserved for HTML labels.
 ```
 
-> Uma imagem só. As quatro variantes de nicho são trocas de rótulo em HTML, não quatro renders.
+> One image only. The four niche variants are HTML label swaps, not four renders.
 
 ---
 
@@ -272,12 +272,12 @@ the mark differs.
 
 ---
 
-# GRUPO 8 — TEXTURA DE FUNDO (opcional, inspirada no Twenty)
+# GROUP 8 — BACKGROUND TEXTURE (optional, inspired by Twenty)
 
 ## `textura-01-substrato`
 
-> É o achado das referências do Twenty: a paisagem isométrica de micro-retângulos que
-> lê como "o substrato de dados". Usada com opacidade baixa atrás das seções técnicas.
+> This is the finding of Twenty's references: the isometric landscape of micro-rectangles that
+> reads as "the data substrate". Used at low opacity behind technical sections.
 
 ```
 Same style, same lighting and same palette as the previous image.
@@ -296,19 +296,19 @@ Square format, tileable if possible.
 
 ---
 
-## Checklist antes de fechar cada imagem
+## Checklist before closing each image
 
-- [ ] Nenhum texto, número ou letra dentro da imagem
-- [ ] Só as cores da paleta — sem azul, roxo, vermelho puro ou preto
-- [ ] Sem brilho, vidro, cromado ou neon
+- [ ] No text, number or letter inside the image
+- [ ] Only the colors in the palette — no blue, purple, pure red or black
+- [ ] No gloss, glass, chrome or neon
 - [ ] Fundo transparente
-- [ ] Mesmo ângulo de câmera das anteriores
-- [ ] Sombra warm (não cinza-azulada, não preta)
+- [ ] Same camera angle as the previous ones
+- [ ] Warm shade (not blue-gray, not black)
 
-## Se alguma imagem sair fora do padrão
+## If any image is outside the standard
 
-Não tente consertar com um prompt novo do zero — isso muda a cena inteira. Peça a correção específica: *"Same image, but [only the fix]. Do not change anything else."* Se ainda assim divergir, regenere a partir do `mesa-01-completa` como referência anexada.
+Don't try to fix it with a new prompt from scratch — it changes the entire scene. Ask for the specific fix: *"Same image, but [only the fix]. Do not change anything else."* If it still diverges, regenerate from `mesa-01-completa` as the attached reference.
 
 ---
 
-*Escrito em 27 de julho de 2026. Pareado com `lp-plano.md`.*
+*Written on July 27, 2026. Paired with `lp-plano.md`.*

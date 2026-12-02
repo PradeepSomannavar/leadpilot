@@ -62,69 +62,69 @@ Verification: `pnpm typecheck` clean · `pnpm lint` clean (only pre-existing kan
 
 # EPIC-09 — Team & Permissions
 
-> **Para o epic-executor**: leia este arquivo inteiro antes de qualquer wave. As stories estão em ordem de dependência. Cada story = 1 wave. Não pular ordem mesmo que pareça independente — `Deps:` é lei.
+> **For epic-executor**: read this entire file before any wave. The stories are in order of dependency. Each story = 1 wave. Don't skip orders even if they seem independent — `Deps:` is the law.
 
 ## 1. Objetivo
 
-Habilitar admins de tenant a gerir o próprio time: convidar membros por email, aceitar convites com link assinado, alterar roles dentro da hierarquia `viewer<agent<manager<admin`, revogar acessos e administrar `api_tokens` server-to-server. Tudo coberto por RBAC, RLS e audit log canônico.
+Enable tenant admins to manage their own team: invite members by email, accept invitations with a signed link, change roles within the `viewer<agent<manager<admin` hierarchy, revoke access and manage `api_tokens` server-to-server. Everything covered by RBAC, RLS and canonical audit log.
 
 ## 2. Resultado esperado (Definition of Done do Epic)
 
-- [ ] Admin loga em `/app/team` e vê todos os membros do tenant com role, status (online/busy/offline), `last_active` e ações
-- [ ] Admin convida 1-N emails em `/app/team/invite` com role picker; cada email recebe link assinado expirando em 24h
-- [ ] Convidado abre `/team/accept-invite/[token]`: se autenticado e email bate, aceita e cai em `/app/inbox`; se não, redireciona pra signup com email pré-preenchido e finaliza accept após signup
+- [ ] Admin logs into `/app/team` and sees all tenant members with role, status (online/busy/offline), `last_active` and actions
+- [ ] Admin invites 1-N emails at `/app/team/invite` with role picker; each email receives a signed link expiring in 24 hours
+- [ ] Guest opens `/team/accept-invite/[token]`: if authenticated and email hits, accepts and lands at `/app/inbox`; If not, redirect to signup with pre-filled email and finish accept after signup
 - [ ] Admin altera role de membro via `PATCH /api/v1/team/[user_id]/role` (UI dropdown em `/app/team`); registra `member.role_changed` em audit_log
-- [ ] Admin revoga membro via `POST /api/v1/team/[user_id]/revoke`; sessão do revogado expira no próximo refresh; registra `member.revoked`
-- [ ] Admin abre `/app/settings/api-tokens`, cria token (escopos jsonb), vê plaintext UMA vez, e pode revogar
-- [ ] Audit log contém todos os 6 eventos: `member.invited`, `member.accepted`, `member.role_changed`, `member.revoked`, `token.created`, `token.revoked`
-- [ ] Não-admins recebem 403 `forbidden_role` em qualquer rota/endpoint deste epic
-- [ ] RLS isola: admin do tenant A não enxerga membros do tenant B
-- [ ] ADR-09: Resend como provedor transacional default; templates em `lib/email/templates/`
+- [ ] Admin revokes member via `POST /api/v1/team/[user_id]/revoke`; revoked session expires on next refresh; registers `member.revoked`
+- [ ] Admin opens `/app/settings/api-tokens`, creates token (jsonb scopes), sees plaintext ONCE, and can revoke
+- [ ] Audit log contains all 6 events: `member.invited`, `member.accepted`, `member.role_changed`, `member.revoked`, `token.created`, `token.revoked`
+- [ ] Non-admins receive 403 `forbidden_role` on any route/endpoint in this epic
+- [ ] RLS isolates: admin of tenant A does not see members of tenant B
+- [ ] ADR-09: Resend as default transactional provider; templates at `lib/email/templates/`
 
-## 3. Pré-requisitos
+## 3. Prerequisites
 
-- Epics anteriores completos: `EPIC-00`, `EPIC-01`, `EPIC-10`
-- Migrations 0001-0014 aplicadas (Spec 01 §13): `organizations`, `user_organizations`, `api_tokens`, `api_audit_log`, helpers `fn_user_role_in_org`, `fn_role_at_least`, `fn_is_platform_admin`
-- Variáveis de env: `NEXT_PUBLIC_APP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `INVITE_TOKEN_SECRET` (HMAC), `SUPABASE_SERVICE_ROLE_KEY`
-- Server-side `auditLog()` helper já disponível (EPIC-10)
-- `requirePermission(resource, action)` middleware já disponível (EPIC-01)
-- Dev server em `localhost:3001`
-- Playwright MCP conectado
+- Complete previous epics: `EPIC-00`, `EPIC-01`, `EPIC-10`
+- Migrations 0001-0014 applied (Spec 01 §13): `organizations`, `user_organizations`, `api_tokens`, `api_audit_log`, helpers `fn_user_role_in_org`, `fn_role_at_least`, `fn_is_platform_admin`
+- Env variables: `NEXT_PUBLIC_APP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `INVITE_TOKEN_SECRET` (HMAC), `SUPABASE_SERVICE_ROLE_KEY`
+- Server-side `auditLog()` helper now available (EPIC-10)
+- `requirePermission(resource, action)` middleware now available (EPIC-01)
+- Dev server at `localhost:3001`
+- Playwright MCP connected
 
 ## 4. Architecture Contracts
 
-### 4.1 Contracts consumidos (de epics anteriores)
+### 4.1 Contracts consumed (from previous epics)
 
-| Contract ID | Tipo | Origem | Como usar |
+| Contract ID | Type | Origin | How to use |
 |---|---|---|---|
-| `auth.user-session` | session | EPIC-01 | `getServerSession()` em route handlers |
-| `hook.useAuth` | react_hook | EPIC-01 | Pega user + org corrente no client |
-| `hook.usePermission` | react_hook | EPIC-01 | Gate UI por role: `usePermission('user_organizations','invite')` |
-| `middleware.requirePermission` | middleware | EPIC-01 | Wrapper RBAC nas API routes |
+| `auth.user-session` | session | EPIC-01 | `getServerSession()` in route handlers |
+| `hook.useAuth` | react_hook | EPIC-01 | Get current user + org in the client |
+| `hook.usePermission` | react_hook | EPIC-01 | Gate UI by role: `usePermission('user_organizations','invite')` |
+| `middleware.requirePermission` | middleware | EPIC-01 | RBAC wrapper in API routes |
 | `db.user_organizations` | db_table | migration 0004 | RLS via `fn_role_at_least(org,'admin')` |
 | `db.api_tokens` | db_table | migration 0005 | Hash SHA256 + prefix; RLS admin-only |
 | `db.api_audit_log` | db_table | migration 0007 | Append-only via `auditLog()` |
 | `lib.auditLog` | server_helper | EPIC-10 | `auditLog({action, actor_id, organization_id, target, payload})` |
-| `lib.toast` | client_helper | EPIC-00 | Feedback UI via sonner |
-| `app/(app)/layout.tsx` | layout | EPIC-01 | Sidebar + topbar para `/app/team`, `/app/settings/*` |
-| `infra.tanstack-query` | provider | EPIC-00 | `useQuery` / `useMutation` |
+| `lib.toast` | client_helper | EPIC-00 | UI feedback via sonner |
+| `app/(app)/layout.tsx` | layout | EPIC-01 | Sidebar + topbar for `/app/team`, `/app/settings/*` |
+| `infra.tanstack-query` | providers | EPIC-00 | `useQuery` / `useMutation` |
 
-### 4.2 Contracts expostos (consumíveis por epics futuros)
+### 4.2 Exposed Contracts (consumable by future epics)
 
-| Contract ID | Tipo | Wave que expõe | Descrição pra consumidores |
+| Contract ID | Type | Wave exposing | Description for consumers |
 |---|---|---|---|
 | `server-action.inviteMember` | server_action | S-09.01 | `inviteMember({email, role}) => { invite_id, expires_at }` |
-| `api.POST /api/v1/team/invite` | api_route | S-09.01 | Body `{ invitations: [{email, role}] }`; retorna `{ data: { sent, failed } }` |
-| `route./team/accept-invite/[token]` | route | S-09.02 | Aceita HMAC token; redireciona conforme estado de auth |
+| `api.POST /api/v1/team/invite` | api_route | S-09.01 | Body `{ invitations: [{email, role}] }`; returns `{ data: { sent, failed } }` |
+| `route./team/accept-invite/[token]` | route | S-09.02 | HMAC token accepted; redirects according to auth status |
 | `server-action.acceptInvite` | server_action | S-09.02 | `acceptInvite(token) => { organization_id }` |
 | `api.PATCH /api/v1/team/[user_id]/role` | api_route | S-09.03 | Body `{ role }`; admin only |
 | `api.POST /api/v1/team/[user_id]/revoke` | api_route | S-09.04 | Set `revoked_at = now()`; admin only |
-| `route./app/team` | route | S-09.05 | Lista de membros com presence + ações |
+| `route./app/team` | route | S-09.05 | List of members with presence + actions |
 | `hook.useTeamMembers` | react_hook | S-09.05 | `useTeamMembers() => { data: Member[], ... }` |
-| `route./app/team/invite` | route | S-09.06 | Form bulk de convites |
+| `route./app/team/invite` | route | S-09.06 | Invitation bulk form |
 | `route./app/settings/api-tokens` | route | S-09.07 | CRUD tokens admin |
-| `api.POST /api/v1/settings/api-tokens` | api_route | S-09.07 | Cria token; retorna plaintext UMA vez |
-| `api.POST /api/v1/settings/api-tokens/[id]/revoke` | api_route | S-09.07 | Revoga token |
+| `api.POST /api/v1/settings/api-tokens` | api_route | S-09.07 | Creates token; returns plaintext ONCE |
+| `api.POST /api/v1/settings/api-tokens/[id]/revoke` | api_route | S-09.07 | Revoke token |
 | `event.member.invited` | domain_event | S-09.01 | `{ invited_email, role, invited_by }` |
 | `event.member.accepted` | domain_event | S-09.02 | `{ user_id, organization_id }` |
 | `event.member.role_changed` | domain_event | S-09.03 | `{ user_id, old_role, new_role }` |
@@ -132,21 +132,21 @@ Habilitar admins de tenant a gerir o próprio time: convidar membros por email, 
 | `event.token.created` | domain_event | S-09.07 | `{ token_id, prefix, scopes }` |
 | `event.token.revoked` | domain_event | S-09.07 | `{ token_id }` |
 
-## 5. Stories (em ordem de dependência)
+## 5. Stories (in order of dependence)
 
-> Cada story abaixo vira UMA wave do epic-executor. Wave 1 = primeira story; wave N = última. Deps internos respeitados pela ordem.
+> Each story below becomes ONE wave of the epic-executor. Wave 1 = first story; wave N = last. Internal deps respected by order.
 
 ---
 
-### S-09.01 — Invite member: API + Server Action + email transacional
+### S-09.01 — Invite member: API + Server Action + transactional email
 
 **Points**: 4 | **Priority**: P0 | **Deps**: (none) | **FR refs**: Spec 01 §2.2, §5 RBAC `user_organizations.invite`, §6.3 audit `member.invited`
 
-#### Contexto
+#### Context
 
-Primeira pedra do epic: criar a infra de convite. Um admin chama `inviteMember(email, role)` (Server Action ou via API `POST /api/v1/team/invite`) que (a) faz upsert em `user_organizations` com `invited_at = now()`, `accepted_at = null`, role escolhido; (b) gera token HMAC assinado expirando 24h carregando `{ invite_id, email, organization_id, role, exp }`; (c) dispara email transacional via Resend com link `${APP_URL}/team/accept-invite/[token]`. Decisão lockada: **Resend** é o provedor transacional default (ADR-09 — registrar). Templates em `lib/email/templates/invite.tsx` usando React Email.
+First stone of the epic: create the invitation infrastructure. An admin calls `inviteMember(email, role)` (Server Action or via API `POST /api/v1/team/invite`) which (a) upserts `user_organizations` with `invited_at = now()`, `accepted_at = null`, chosen role; (b) generates signed HMAC token expiring 24h by loading `{ invite_id, email, organization_id, role, exp }`; (c) triggers transactional email via Resend with link `${APP_URL}/team/accept-invite/[token]`. Locked decision: **Resend** is the default transactional provider (ADR-09 — register). Templates in `lib/email/templates/invite.tsx` using React Email.
 
-A API aceita array (`invitations: [{email, role}]`) pra reaproveitar no bulk (S-09.06). Erros parciais retornam `{ sent: [...], failed: [{email, reason}] }` 207-style mas com 200 + payload (não usar 207 multistatus — convenção Spec 09).
+The API accepts array (`invitations: [{email, role}]`) to be reused in bulk (S-09.06). Partial errors return `{ sent: [...], failed: [{email, reason}] }` 207-style but with 200 + payload (do not use 207 multistatus — Spec 09 convention).
 
 #### Files to create
 
@@ -155,25 +155,25 @@ A API aceita array (`invitations: [{email, role}]`) pra reaproveitar no bulk (S-
 - `lib/email/templates/invite.tsx` — React Email template
 - `lib/email/send-invite.ts` — `sendInviteEmail({to, link, orgName, inviterName, role})`
 - `app/actions/team/invite-member.ts` — Server Action `inviteMember(input)`
-- `app/api/v1/team/invite/route.ts` — `POST` handler (chama Server Action internamente pra lógica)
+- `app/api/v1/team/invite/route.ts` — `POST` handler (calls Server Action internally for logic)
 - `lib/validators/team.ts` — Zod schemas `InviteInput`, `InviteBulkInput`
-- `docs/adr/ADR-09-email-provider.md` — registra Resend como default
+- `docs/adr/ADR-09-email-provider.md` — registers Resend as default
 
 #### Files to modify
 
-- `.env.example` — adiciona `RESEND_API_KEY`, `EMAIL_FROM`, `INVITE_TOKEN_SECRET`, `NEXT_PUBLIC_APP_URL`
-- `lib/audit/actions.ts` (de EPIC-10) — adiciona `member.invited` na enum se não existir
+- `.env.example` — adds `RESEND_API_KEY`, `EMAIL_FROM`, `INVITE_TOKEN_SECRET`, `NEXT_PUBLIC_APP_URL`
+- `lib/audit/actions.ts` (from EPIC-10) — adds `member.invited` to the enum if it doesn't exist
 
 #### Implementation steps (sequential)
 
 1. Adicionar deps: `pnpm add resend @react-email/components`
-2. Criar HMAC token util (`crypto.createHmac('sha256', secret)`); payload base64url + `.` + signature; `exp` em segundos
-3. Criar Resend client e template
-4. Implementar Server Action: valida via Zod → `requirePermission('user_organizations','invite')` → upsert `user_organizations` ON CONFLICT `(user_id, organization_id)` (mas user_id pode não existir ainda — usar tabela auxiliar `pending_invites` OU armazenar email + null user_id; Spec atual usa user_id NOT NULL — solução: linkar via `auth.users` lookup e se não existir, criar shadow auth user via Supabase admin API com `email_confirm=false`, depois aceitar finaliza confirmação)
-5. Decisão: **criar shadow user via `supabase.auth.admin.inviteUserByEmail` no momento do invite** — Supabase já gera token; usaremos nosso token HMAC custom em paralelo pra carregar role + org context
-6. Disparar email Resend; em caso de falha, marcar `failed[]` mas não rollback DB (admin pode reenviar)
+2. Create an HMAC token utility (`crypto.createHmac('sha256', secret)`); base64url payload + `.` + signature; `exp` in seconds
+3. Create Resend client and template
+4. Implementary Server Action: validate via Zod → `requirePermission('user_organizations','invite')` → upsert `user_organizations` ON CONFLICT `(user_id, organization_id)` (but user_id may not exist yet — use auxiliary table `pending_invites` OR store email + null user_id; Current Spec uses user_id NOT NULL — solution: link via `auth.users` lookup and if it doesn't exist, create shadow auth user via Supabase admin API with `email_confirm=false`, then accept finalizes confirmation)
+5. Decision: **create shadow user via `supabase.auth.admin.inviteUserByEmail` at the time of invite** — Supabase already generates token; we will use our custom HMAC token in parallel to load role + org context
+6. Trigger email Resend; in case of failure, mark `failed[]` but not rollback DB (admin can resend)
 7. Audit log: `auditLog({action:'member.invited', actor_id, organization_id, target_id: invite_row.id, payload:{email, role}})`
-8. Handler API thin: parse → chama action → retorna `{ data }` com formato Spec 09
+8. Handler API thin: parse → calls action → returns `{ data }` with format Spec 09
 
 #### Acceptance Criteria
 
@@ -207,15 +207,15 @@ And após 24h+1s retorna erro "expired"
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | POST `/api/v1/team/invite` com payload válido como admin → 200 + sent[] | Playwright network + DB query |
-| t2 | rbac | Mesmo POST como agent/manager/viewer → 403 forbidden_role | curl com cada token |
+| t1 | api | POST `/api/v1/team/invite` with valid payload as admin → 200 + sent[] | Playwright network + DB query |
+| t2 | rbac | Same POST as agent/manager/viewer → 403 forbidden_role | curl with each token |
 | t3 | db | Row em user_organizations com invited_at, accepted_at=null, role correto | Supabase SQL |
-| t4 | rls | Admin do tenant A não cria invite em tenant B (organization_id mismatch) | DB tentativa direta como admin A com org_id de B → 0 rows |
+| t4 | rls | Tenant A admin does not create invite in tenant B (organization_id mismatch) | DB direct attempt as admin A with org_id of B → 0 rows |
 | t5 | email | Resend recebe call com link contendo token | Mock Resend em test mode + assert call |
-| t6 | crypto | Token HMAC com secret errado falha verify | Unit test |
-| t7 | audit | Linha `member.invited` em api_audit_log com actor_id correto | DB query |
+| t6 | crypto | HMAC token with wrong secret fails verify | Unit test |
+| t7 | audit | Line `member.invited` in api_audit_log with actor_id correct | DB query |
 
 #### Architecture contracts emitted
 
@@ -238,58 +238,58 @@ exposes:
     exports: "signInviteToken, verifyInviteToken"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- ADR-09: **Resend** é provedor transacional default. Trade-off: SDK leve, React Email integration nativa, custo OK pra MVP. Alternativas avaliadas: Postmark (mais caro), AWS SES (boilerplate alto)
-- Token de invite usa HMAC custom em paralelo ao Supabase invite — controlamos role + org sem depender do schema de metadata do Supabase
-- Email failures NÃO fazem rollback do DB; admin reenvia via UI (S-09.05)
+- ADR-09: **Resend** is the default transactional provider. Trade-off: Lightweight SDK, React Native Email integration, OK cost for MVP. Alternatives evaluated: Postmark (more expensive), AWS SES (high boilerplate)
+- Invite token uses HMAC custom in parallel to Supabase invite — we control role + org without depending on Supabase metadata schema
+- Email failures DO NOT roll back the DB; admin resends via UI (S-09.05)
 
 #### Definition of Done
 
-- [ ] Todos os ACs passam em Playwright + Vitest
-- [ ] Typecheck zero erros novos
-- [ ] Lint zero erros novos
-- [ ] Sem warnings no console em dev
+- [ ] All ACs pass Playwright + Vitest
+- [ ] Typecheck zero new errors
+- [ ] Lint zero new errors
+- [ ] No warnings in the console in dev
 - [ ] ADR-09 commitada em `docs/adr/`
 - [ ] Commit `feat(EPIC-09): invite member API + server action [wave 1]`
 - [ ] Architecture contracts no state file
 
 ---
 
-### S-09.02 — Página `/team/accept-invite/[token]` + acceptInvite Server Action
+### S-09.02 — Page `/team/accept-invite/[token]` + acceptInvite Server Action
 
 **Points**: 3 | **Priority**: P0 | **Deps**: S-09.01 | **FR refs**: Spec 01 §2.2 `accepted_at`, §6.3 audit `member.accepted`
 
 #### Contexto
 
-Convidado clica no link do email e cai em `/team/accept-invite/[token]` (rota PÚBLICA — fora de `(app)`). A page server component verifica HMAC. Três fluxos:
-1. Token inválido/expirado → 410 page com botão "Pedir novo convite" que volta pra landing
-2. Usuário JÁ autenticado E email do session === email do invite → mostra confirmação "Aceitar convite pra Org X como agent" → submete Server Action `acceptInvite(token)` → set `accepted_at = now()` → audit `member.accepted` → redirect `/app/inbox`
-3. Usuário NÃO autenticado (ou email mismatch) → redirect `/signup?invite=<token>&email=<email>` (signup do EPIC-01 detecta param `invite` e após signup completo chama `acceptInvite` automaticamente)
+Guest clicks on the email link and lands at `/team/accept-invite/[token]` (PUBLIC route — outside `(app)`). The page server component checks HMAC. Three streams:
+1. Invalid/expired token → 410 page with "Request new invitation" button that returns to the landing
+2. User ALREADY authenticated AND session email === invite email → shows confirmation "Accept invitation to Org X as agent" → submits Server Action `acceptInvite(token)` → set `accepted_at = now()` → audit `member.accepted` → redirect `/app/inbox`
+3. User NOT authenticated (or email mismatch) → redirect `/signup?invite=<token>&email=<email>` (EPIC-01 signup detects param `invite` and after complete signup calls `acceptInvite` automatically)
 
-Edge case: invite já aceito (accepted_at != null) → mostrar mensagem "convite já aceito" com link pra `/app/inbox`. Invite revogado (revoked_at != null) → 410 com mensagem "convite revogado pelo admin".
+Edge case: invite already accepted (accepted_at != null) → show message "invite already accepted" with link to `/app/inbox`. Invite revoked (revoked_at != null) → 410 with message "invitation revoked by admin".
 
 #### Files to create
 
 - `app/(public)/team/accept-invite/[token]/page.tsx` — server component
-- `app/(public)/team/accept-invite/[token]/AcceptForm.tsx` — client component com botão de confirm
+- `app/(public)/team/accept-invite/[token]/AcceptForm.tsx` — client component with confirm button
 - `app/actions/team/accept-invite.ts` — Server Action `acceptInvite(token)`
 - `app/(public)/team/accept-invite/[token]/InvalidTokenView.tsx` — UI de erro
 
 #### Files to modify
 
-- `app/(public)/signup/page.tsx` (EPIC-01) — detectar `?invite=<token>&email=<email>`; após signup success chama `acceptInvite(token)`
-- `middleware.ts` (EPIC-01) — whitelistar `/team/accept-invite/*` como rota pública
+- `app/(public)/signup/page.tsx` (EPIC-01) — detect `?invite=<token>&email=<email>`; after signup success call `acceptInvite(token)`
+- `middleware.ts` (EPIC-01) — whitelist `/team/accept-invite/*` as public route
 
 #### Implementation steps (sequential)
 
-1. Server component lê `params.token`, chama `verifyInviteToken` → retorna payload ou null
+1. Server component reads `params.token`, calls `verifyInviteToken` → returns payload or null
 2. Carrega row `user_organizations` por `id = payload.invite_id`; valida `revoked_at == null` e `accepted_at == null`
-3. Lê session via `getServerSession()`. Se `session.email === payload.email`, renderiza `<AcceptForm>` com infos da org
-4. Se sem session ou mismatch, faz `redirect(\`/signup?invite=\${token}&email=\${email}\`)`
-5. `AcceptForm` chama Server Action; on success router.push('/app/inbox')
+3. Reads session via `getServerSession()`. If `session.email === payload.email`, render `<AcceptForm>` with org info
+4. If without session or mismatch, do `redirect(\`/signup?invite=\${token}&email=\${email}\`)`
+5. `AcceptForm` calls the Server Action; on success router.push('/app/inbox')
 6. Server Action: re-verifica token (defesa em profundidade) → set `accepted_at = now()` no DB com WHERE `revoked_at is null and accepted_at is null` (idempotency-friendly) → audit log `member.accepted`
-7. Modificar signup page do EPIC-01 pra detectar `invite` param e chamar acceptInvite no callback de success
+7. Modify EPIC-01 signup page to detect `invite` stops and call acceptInvite in the success callback
 
 #### Acceptance Criteria
 
@@ -328,15 +328,15 @@ Then 410 view "convite revogado pelo admin"
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | ui | Page renderiza confirmação com nome da org + role | Playwright snapshot |
-| t2 | api | Server Action acceptInvite atualiza accepted_at | DB query antes/depois |
-| t3 | redirect | Sem session → /signup com params | Playwright assertURL |
+| t1 | ui | Page renders confirmation with org name + role | Playwright snapshot |
+| t2 | api | Server Action acceptInvite updates accepted_at | DB query before/after |
+| t3 | redirect | No session → /signup with params | Playwright assertURL |
 | t4 | redirect | Email mismatch → /signup mesmo logado | mock session + assert redirect |
-| t5 | error | Token inválido → InvalidTokenView | Playwright |
-| t6 | audit | member.accepted com actor_id = user que aceitou | DB query |
-| t7 | flow | Signup com ?invite= → após criar conta, accepted_at preenchido automático | E2E Playwright |
+| t5 | error | Invalid token → InvalidTokenView | Playwright |
+| t6 | audit | member.accepted with actor_id = the user who accepted | DB query |
+| t7 | flow | Signup with ?invite= → after creating account, accepted_at auto-filled | E2E Playwright |
 
 #### Architecture contracts emitted
 
@@ -354,18 +354,18 @@ exposes:
     payload: "{ user_id, organization_id, accepted_at }"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- Rota `/team/accept-invite/[token]` vive em `(public)` group, fora do shell autenticado
-- Signup do EPIC-01 ganha contrato de aceitar `?invite=<token>` e auto-chamar `acceptInvite` no success callback
-- Re-verificação de token na Server Action é mandatória (defesa em profundidade contra replays do client)
+- Route `/team/accept-invite/[token]` lives in `(public)` group, outside the authenticated shell
+- EPIC-01 signup wins contract to accept `?invite=<token>` and auto-call `acceptInvite` in success callback
+- Token re-verification in Server Action is mandatory (defense in depth against client replays)
 
 #### Definition of Done
 
-- [ ] Todos os ACs passam em Playwright
+- [ ] All ACs pass Playwright
 - [ ] Typecheck/lint clean
 - [ ] Commit `feat(EPIC-09): accept-invite page + signup integration [wave 2]`
-- [ ] Regression suite de S-09.01 ainda verde
+- [ ] Regression suite from S-09.01 still green
 
 ---
 
@@ -375,7 +375,7 @@ exposes:
 
 #### Contexto
 
-API que permite admin alterar role de um membro. Body: `{ role: 'viewer'|'agent'|'manager'|'admin' }`. Constraints: (a) admin não pode rebaixar a si mesmo se for o único admin do tenant (preservação L-04); (b) alterar role pra um user revogado (revoked_at != null) é 409. Audit log captura `old_role`, `new_role`. Sem UI ainda — UI vem em S-09.05.
+API that allows admin to change a member's role. Body: `{ role: 'viewer'|'agent'|'manager'|'admin' }`. Constraints: (a) admin cannot demote himself if he is the only admin in the tenant (preservation L-04); (b) changing role for a revoked user (revoked_at != null) is 409. Audit log captures `old_role`, `new_role`. No UI yet — UI comes in S-09.05.
 
 #### Files to create
 
@@ -383,15 +383,15 @@ API que permite admin alterar role de um membro. Body: `{ role: 'viewer'|'agent'
 
 #### Files to modify
 
-- `lib/validators/team.ts` — adiciona `RoleChangeInput` Zod schema
+- `lib/validators/team.ts` — add `RoleChangeInput` Zod schema
 
 #### Implementation steps (sequential)
 
 1. Parse + validate body
-2. `requirePermission('user_organizations','role_change')` → 403 se não admin
-3. Carrega row alvo dentro do tenant corrente; 404 se não existe
+2. `requirePermission('user_organizations','role_change')` → 403 if not admin
+3. Loads target row within the current tenant; 404 if it doesn't exist
 4. Se target = self AND new_role != admin AND count(admins ativos) == 1 → 409 `last_admin_protection`
-5. Update + retorna `{ data: { user_id, role } }`
+5. Update + return `{ data: { user_id, role } }`
 6. Audit log com payload `{ old_role, new_role, target_user_id }`
 
 #### Acceptance Criteria
@@ -417,12 +417,12 @@ Then 403 forbidden_role
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | PATCH válido → 200 + role updated | curl + DB |
-| t2 | rbac | Não-admin → 403 | curl |
-| t3 | rls | Admin do tenant A não altera role em tenant B | direct supabase com user A token |
-| t4 | edge | Único admin self-demote → 409 | seed + curl |
+| t1 | api | Valid PATCH → 200 + role updated | curl + DB |
+| t2 | rbac | Non-admin → 403 | curl |
+| t3 | rls | Tenant A admin does not change role in tenant B | direct supabase with user A token |
+| t4 | edge | Single admin self-demote → 409 | seed + curl |
 | t5 | audit | role_changed log com old/new | DB |
 
 #### Architecture contracts emitted
@@ -439,9 +439,9 @@ exposes:
     payload: "{ user_id, old_role, new_role, organization_id }"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- Last-admin protection é regra de produto canônica — replicar em qualquer endpoint que mude role no futuro
+- Last-admin protection is canonical product rule — replicate to any endpoint that changes role in the future
 
 #### Definition of Done
 
@@ -457,9 +457,9 @@ exposes:
 
 #### Contexto
 
-Admin revoga um membro setando `revoked_at = now()`. Mesma proteção last-admin do S-09.03. Sessão do revogado expira no próximo refresh — `fn_user_org_ids()` filtra `where revoked_at is null`, então no próximo middleware tick o user perde acesso ao tenant. Audit log captura.
+Admin revokes a member by setting `revoked_at = now()`. Same last-admin protection as S-09.03. The revoked session expires on the next refresh — `fn_user_org_ids()` filters `where revoked_at is null`, so on the next middleware tick the user loses access to the tenant. Audit log capture.
 
-Idempotente: revogar quem já está revogado retorna 200 com no-op (não 409 — UX melhor pra retries).
+Idempotente: revoking someone who is already revoked returns 200 with no-op (not 409 — better UX for retries).
 
 #### Files to create
 
@@ -469,10 +469,10 @@ Idempotente: revogar quem já está revogado retorna 200 com no-op (não 409 —
 
 1. `requirePermission('user_organizations','revoke')`
 2. Carrega target row
-3. Last-admin protection (mesma lógica de S-09.03)
-4. Update `revoked_at = now()` se ainda null
+3. Last-admin protection (same logic as S-09.03)
+4. Update `revoked_at = now()` if still null
 5. Audit `member.revoked` com `{ target_user_id, was_role }`
-6. Retorna `{ data: { user_id, revoked_at } }`
+6. Return `{ data: { user_id, revoked_at } }`
 
 #### Acceptance Criteria
 
@@ -503,13 +503,13 @@ Then 200 idempotente, sem novo audit log
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | api | Revoke OK → 200 + revoked_at | curl + DB |
-| t2 | rbac | Não-admin → 403 | curl |
-| t3 | session | Revogado perde acesso após refresh | Playwright multi-context |
+| t2 | rbac | Non-admin → 403 | curl |
+| t3 | session | Revoked loses access after refresh | Playwright multi-context |
 | t4 | edge | Last admin self-revoke → 409 | seed + curl |
-| t5 | idempotency | Revoke duplo → 200 sem novo log | curl 2x + DB count |
+| t5 | idempotency | Double revoke → 200 without a new log entry | curl 2x + DB count |
 
 #### Architecture contracts emitted
 
@@ -525,9 +525,9 @@ exposes:
     payload: "{ user_id, organization_id, was_role, revoked_by }"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- Revoke é soft-delete via `revoked_at`. Hard delete só via LGPD pipeline (EPIC-08)
+- Revoke is soft-delete via `revoked_at`. Hard delete only via LGPD pipeline (EPIC-08)
 - Idempotency em revoke prefere UX over strict 409
 
 #### Definition of Done
@@ -537,19 +537,19 @@ exposes:
 
 ---
 
-### S-09.05 — Page `/app/team` (lista membros + presence + ações)
+### S-09.05 — Page `/app/team` (list members + presence + actions)
 
 **Points**: 4 | **Priority**: P0 | **Deps**: S-09.04 | **FR refs**: Spec 01 §5; Screen inventory `/app/team`
 
 #### Contexto
 
-UI consolidada: tabela de membros do tenant corrente com colunas: avatar+nome, email, role (dropdown editável se admin), status (online/busy/offline) baseado em `last_active`, last_active relativo ("2 min atrás"), ações (alterar role, revogar, reenviar convite se pending).
+Consolidated UI: current tenant member table with columns: avatar+name, email, role (editable dropdown if admin), status (online/busy/offline) based on `last_active`, last_active relative ("2 min ago"), actions (change role, revoke, resend invitation if pending).
 
-Status derivado: `online` se `last_active` < 5min, `busy` se < 30min, `offline` caso contrário. `last_active` vem da tabela `user_presence` (assumindo que existe — senão deriva de `auth.users.last_sign_in_at`). Fallback: se não tiver `user_presence` ainda, status fica baseado só em sign_in_at (decisão registrada).
+Derived status: `online` if `last_active` < 5min, `busy` if < 30min, `offline` otherwise. `last_active` comes from table `user_presence` (assuming it exists — otherwise it derives from `auth.users.last_sign_in_at`). Fallback: if you don't have `user_presence` yet, status is based only on sign_in_at (recorded decision).
 
-Presence atualiza via Realtime channel `presence-{org_id}` (Supabase Realtime presence) — mas pra evitar over-engineering nesta wave, usar polling 30s via TanStack Query `refetchInterval`. Realtime presence pode ser fast-follow.
+Presence updates via Realtime channel `presence-{org_id}` (Supabase Realtime presence) — but to avoid over-engineering in this wave, use 30s polling via TanStack Query `refetchInterval`. Realtime presence can be a fast-follow.
 
-Não-admins (manager+) veem a lista mas sem ações de mutate (UI gate via `usePermission`).
+Non-admins (manager+) see the list but without mutate actions (UI gate via `usePermission`).
 
 #### Files to create
 
@@ -560,22 +560,22 @@ Não-admins (manager+) veem a lista mas sem ações de mutate (UI gate via `useP
 - `hooks/useTeamMembers.ts` — TanStack Query hook
 - `hooks/useChangeRole.ts` — mutation
 - `hooks/useRevokeMember.ts` — mutation
-- `hooks/useResendInvite.ts` — mutation (chama `/api/v1/team/invite` com mesmo email/role)
+- `hooks/useResendInvite.ts` — mutation (calls `/api/v1/team/invite` with the same email/role)
 - `app/api/v1/team/route.ts` — `GET` lista membros (com user.email, role, status, last_active)
 - `lib/presence/derive-status.ts` — deriva online/busy/offline
 
 #### Files to modify
 
-- `app/(app)/layout.tsx` (EPIC-01) — adiciona link "Team" na sidebar (se manager+)
+- `app/(app)/layout.tsx` (EPIC-01) — adds "Team" link to sidebar (if manager+)
 
 #### Implementation steps (sequential)
 
-1. `GET /api/v1/team` retorna `{ data: Member[] }` com left join `auth.users` pra pegar email + last_sign_in_at
-2. `useTeamMembers` com `refetchInterval: 30_000`
-3. Tabela renderiza; `usePermission('user_organizations','role_change')` gate dropdowns
-4. `RoleDropdown` chama PATCH; on success invalida query
-5. `MemberActionsMenu`: Revogar → confirm dialog → POST revoke; Reenviar convite (só pending) → POST invite
-6. `derive-status` pure function unit-testável
+1. `GET /api/v1/team` returns `{ data: Member[] }` with a left join on `auth.users` to get email + last_sign_in_at
+2. `useTeamMembers` with `refetchInterval: 30_000`
+3. Render the table; `usePermission('user_organizations','role_change')` gates dropdowns
+4. `RoleDropdown` calls PATCH; invalidate the query on success
+5. `MemberActionsMenu`: Revoke → confirm dialog → POST revoke; Resend invitation (pending only) → POST invite
+6. `derive-status` pure function unit-testable
 
 #### Acceptance Criteria
 
@@ -613,15 +613,15 @@ Then status badge "online" verde
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | ui | Tabela renderiza com 5 membros | Playwright |
+| t1 | ui | Table renders with 5 members | Playwright |
 | t2 | ui | Sidebar mostra "Team" pra manager+, esconde pra agent/viewer | Playwright role-based |
-| t3 | mutation | Role change via dropdown atualiza UI sem reload | Playwright |
-| t4 | mutation | Revoke remove/marca linha | Playwright |
-| t5 | rbac | Manager vê lista, dropdowns disabled | Playwright |
-| t6 | unit | derive-status retorna correto pra <5/<30/>=30 min | Vitest |
-| t7 | api | GET /api/v1/team retorna shape correto | curl |
+| t3 | mutation | Role change via dropdown updates UI without reloading | Playwright |
+| t4 | mutation | Revoke remove/mark line | Playwright |
+| t5 | rbac | Manager sees list, dropdowns disabled | Playwright |
+| t6 | unit | derive-status returns the correct result for <5/<30/>=30 min | Vitest |
+| t7 | api | GET /api/v1/team returns the correct shape | curl |
 
 #### Architecture contracts emitted
 
@@ -648,10 +648,10 @@ exposes:
     id: "lib/presence/derive-status"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- Presence via polling 30s nesta wave; Realtime presence channel é fast-follow (não bloqueante)
-- `last_active` deriva de `auth.users.last_sign_in_at` se `user_presence` não existir ainda
+- Presence via polling 30s in this wave; Realtime presence channel is fast-follow (non-blocking)
+- `last_active` derives from `auth.users.last_sign_in_at` if `user_presence` does not exist yet
 
 #### Definition of Done
 
@@ -668,22 +668,22 @@ exposes:
 
 #### Contexto
 
-Form que permite adicionar 1-N emails (chips com paste-CSV-friendly), um role picker global, botão "Send all". Submete `POST /api/v1/team/invite` com array. Mostra resultado: sent count + failed list inline. Limites: 50 emails por submit (rate limit defensivo).
+Form that allows you to add 1-N emails (paste-CSV-friendly chips), a global role picker, "Send all" button. Submit `POST /api/v1/team/invite` with array. Shows result: sent count + failed list inline. Limits: 50 emails per submit (defensive rate limit).
 
 #### Files to create
 
 - `app/(app)/team/invite/page.tsx` — server component (gate admin)
 - `app/(app)/team/invite/InviteForm.tsx` — client component com EmailChipsInput + RoleSelect
-- `components/forms/EmailChipsInput.tsx` — input que aceita paste de CSV/newline e cria chips com validação inline
+- `components/forms/EmailChipsInput.tsx` — input that accepts CSV/newline paste and creates chips with inline validation
 
 #### Implementation steps (sequential)
 
-1. Page checa permission `user_organizations.invite` server-side — 403 se não admin
-2. `EmailChipsInput`: regex email validation; chips removíveis; paste handler split por `,;\n\s`
-3. `RoleSelect`: dropdown 4 opções
+1. Page checks permission `user_organizations.invite` server-side — 403 if not admin
+2. `EmailChipsInput`: regex email validation; removable chips; paste handler split by `,;\n\s`
+3. `RoleSelect`: dropdown 4 options
 4. Submit: POST com `invitations: chips.map(email => ({email, role}))`
-5. Resultado: success toast com `${sent.length} convites enviados`; failed array renderiza inline com motivo
-6. Após submit OK, limpa chips e dá link pra `/app/team`
+5. Result: success toast with `${sent.length} convites enviados`; failed array renders inline with reason
+6. After submit OK, clean chips and give link to `/app/team`
 
 #### Acceptance Criteria
 
@@ -715,13 +715,13 @@ Then erro "limite de 50 convites por envio"
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | Paste CSV vira chips | Playwright |
 | t2 | rbac | Manager → 403 | Playwright |
 | t3 | flow | Submit bulk → invites criados | Playwright + DB |
 | t4 | edge | 51 emails → erro inline | Playwright |
-| t5 | partial | Mistura válidos+inválidos retorna sent[]+failed[] | Playwright |
+| t5 | partial | Valid+invalid mix returns sent[]+failed[] | Playwright |
 
 #### Architecture contracts emitted
 
@@ -736,9 +736,9 @@ exposes:
     file: "components/forms/EmailChipsInput.tsx"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- Limite 50 por submit é hardcode; tornar config se necessário no futuro
+- Limit 50 per submit is hardcode; make config if needed in future
 
 #### Definition of Done
 
@@ -753,9 +753,9 @@ exposes:
 
 #### Contexto
 
-Admin lista, cria e revoga `api_tokens` server-to-server. Token novo é gerado: `prefix = "dsk_"+random(8)`, `secret = random(32)`, `full = prefix + "_" + secret`, persiste hash SHA256 do `full`. **Plaintext mostrado UMA vez na criação** (modal com botão "Copiar" + warning "não será mostrado novamente"). Revoke seta `revoked_at`. Lista mostra prefix, name, scopes, created_at, last_used_at, status (active/revoked).
+Admin lists, creates and revokes `api_tokens` server-to-server. New token is generated: `prefix = "dsk_"+random(8)`, `secret = random(32)`, `full = prefix + "_" + secret`, persists hash SHA256 of `full`. **Plaintext shown ONCE upon creation** (modal with "Copy" button + warning "will not be shown again"). Revoke arrow `revoked_at`. List shows prefix, name, scopes, created_at, last_used_at, status (active/revoked).
 
-Form de criação: name (label humano), scopes (multi-select de uma lista canônica: `lgpd:execute`, `webhooks:read`, `contacts:write`, etc — Spec 01 §2.4 deve listar; se não, hardcoded por ora), expires_at opcional.
+Creation form: name (human label), scopes (multi-select from a canonical list: `lgpd:execute`, `webhooks:read`, `contacts:write`, etc — Spec 01 §2.4 should list; if not, hardcoded for now), expires_at optional.
 
 #### Files to create
 
@@ -764,15 +764,15 @@ Form de criação: name (label humano), scopes (multi-select de uma lista canôn
 - `app/(app)/settings/api-tokens/CreateTokenDialog.tsx` — modal com form + reveal-once view
 - `app/api/v1/settings/api-tokens/route.ts` — `GET` list + `POST` create
 - `app/api/v1/settings/api-tokens/[id]/revoke/route.ts` — `POST` revoke
-- `lib/api-tokens/generate.ts` — gera prefix+secret+hash
+- `lib/api-tokens/generate.ts` — generates prefix+secret+hash
 
 #### Implementation steps (sequential)
 
-1. `generateApiToken()` retorna `{ prefix, plaintext, hash }` (hash sha256)
-2. POST create: valida → insere com hash → audit `token.created` com payload `{ token_id, prefix, scopes }` → retorna `{ data: { id, prefix, plaintext, scopes, expires_at } }` (única vez!)
-3. GET list: retorna sem plaintext nem hash, só metadata
+1. `generateApiToken()` returns `{ prefix, plaintext, hash }` (sha256 hash)
+2. POST create: validate → insert with hash → audit `token.created` with payload `{ token_id, prefix, scopes }` → return `{ data: { id, prefix, plaintext, scopes, expires_at } }` (only once!)
+3. GET list: returns no plaintext or hash, just metadata
 4. POST revoke: set `revoked_at = now()`; audit `token.revoked`; idempotente
-5. UI: dialog mostra plaintext em `<code>` com botão copy + warning destacado; após fechar, lista re-renderiza sem plaintext
+5. UI: dialog shows plaintext in `<code>` with copy button + warning highlighted; after closing, list re-renders without plaintext
 
 #### Acceptance Criteria
 
@@ -807,14 +807,14 @@ Then plaintext NÃO aparece em lugar nenhum (só prefix)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | ui | Create flow mostra plaintext UMA vez | Playwright |
-| t2 | db | Plaintext nunca persiste; só hash | DB inspect |
+| t1 | ui | Create flow shows plaintext ONCE | Playwright |
+| t2 | db | Plaintext never persists; only hash | DB inspection |
 | t3 | rbac | Manager → 403 | Playwright |
 | t4 | api | Revoke seta revoked_at | curl + DB |
 | t5 | audit | token.created e token.revoked logged | DB |
-| t6 | rls | Admin tenant A não vê tokens tenant B | direct query |
+| t6 | rls | Tenant A admin does not see tenant B tokens | direct query |
 
 #### Architecture contracts emitted
 
@@ -843,58 +843,58 @@ exposes:
     payload: "{ token_id, organization_id }"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- Plaintext é exclusivamente returnado no response do POST create. Nunca em GET, nunca em logs (filtrar via Sentry beforeSend)
-- Hash é SHA256 do plaintext completo (incluindo prefix). Bearer auth middleware (fora deste epic) faz lookup por prefix + verify hash
+- Plaintext is exclusively returned in the POST create response. Never in GET, never in logs (filter via Sentry beforeSend)
+- Hash is SHA256 of the full plaintext (including prefix). Bearer auth middleware (outside this epic) does lookup by prefix + verify hash
 
 #### Definition of Done
 
 - [ ] ACs verde
-- [ ] Plaintext NÃO aparece em logs (verificado em dev console)
+- [ ] Plaintext DOES NOT appear in logs (checked in dev console)
 - [ ] Commit `feat(EPIC-09): api tokens management [wave 7]`
 
 ---
 
-## 6. Regression Suite Cumulativo (esperado ao final)
+## 6. Regression Suite Cumulative (expected at the end)
 
-Ao terminar o epic, a regression suite deve cobrir, no mínimo:
+Upon completion of the epic, the regression suite must cover, at a minimum:
 
-| Categoria | # de tests | Origem |
+| Category | # of tests | Origin |
 |---|---|---|
 | UI rendering | 8 | S-09.05 (table, badges, sidebar), S-09.06 (form), S-09.07 (dialog) |
-| API contracts | 8 | S-09.01 (invite), S-09.03 (role), S-09.04 (revoke), S-09.05 (GET team), S-09.07 (tokens GET/POST/revoke) |
-| RBAC gates (403) | 6 | viewer/agent/manager negados em invite, role, revoke, tokens |
-| RLS isolation | 4 | tenant A não vê membros/tokens de tenant B |
+| API contracts | 8 | S-09.01 (invite), S-09.03 (role), S-09.04 (revoke), S-09.05 (GET team), S-09.07 (GET/POST/revoke tokens) |
+| RBAC gates (403) | 6 | viewer/agent/manager denied in invite, role, revoke, tokens |
+| RLS isolation | 4 | tenant A does not see members/tokens of tenant B |
 | Audit log emission | 6 | member.invited, accepted, role_changed, revoked, token.created, token.revoked |
-| Edge cases | 4 | last-admin protection (×2), token expirado, revoke idempotente |
+| Edge cases | 4 | last-admin protection (×2), expired token, idempotent revoke |
 | **Total** | **36** | |
 
-## 7. Riscos & Mitigações específicos do epic
+## 7. Epic-Specific Risks & Mitigations
 
-| Risco | Severidade | Mitigação |
+| Risk | Severity | Mitigation |
 |---|---|---|
-| Email transacional Resend cair em produção | Alta | Failures em send NÃO fazem rollback do DB; admin reenvia. Monitorar bounce rate. Fallback futuro: Postmark |
-| Token HMAC vazado em log | Alta | Nunca logar token completo; só `invite_id` e `email`. Sentry beforeSend filtra `token` query param |
-| Last-admin lockout | Alta | Proteção em S-09.03 e S-09.04 (count admins ativos == 1) |
-| Revogado mantém sessão antiga até refresh | Média | Aceitável (max 1h via JWT TTL); fast-follow: forçar invalidação via Realtime broadcast |
-| Plaintext de api_token em log/Sentry | Crítica | UI mostra UMA vez via response do POST; nunca persiste; Sentry beforeSend filtra; review obrigatório no PR |
-| Bulk invite spammar (50 emails p/ phishing) | Média | Rate limit por org (10 invites/min), ToS, bounce monitoring |
-| Convite duplicado pra mesmo email gera duplicate user_organizations | Baixa | UNIQUE (user_id, organization_id) já existe; upsert ON CONFLICT atualiza `invited_at` e role |
+| Resend transactional email goes into production | High | Failures in send DO NOT roll back the DB; admin resends. Monitor bounce rate. Future Fallback: Postmark |
+| HMAC token leaked in log | High | Never log in full token; just `invite_id` and `email`. Sentry beforeSend filters `token` query param |
+| Last-admin lockout | High | Protection in S-09.03 and S-09.04 (active admins count == 1) |
+| Revoked keeps old session until refresh | Average | Acceptable (max 1h via JWT TTL); fast-follow: force invalidation via Realtime broadcast |
+| Plaintext from api_token in log/Sentry | Review | UI shows ONCE via POST response; never persists; Sentry beforeSend filters; mandatory review in PR |
+| Bulk invite spammar (50 phishing emails) | Average | Rate limit per org (10 invites/min), ToS, bounce monitoring |
+| Duplicate invitation to the same email generates duplicate user_organizations | Low | UNIQUE (user_id, organization_id) already exists; upsert ON CONFLICT updates `invited_at` and role |
 
-## 8. Decisões arquiteturais novas que este epic introduz
+## 8. New architectural decisions this epic introduces
 
-- **ADR-09**: Resend como provedor de email transacional default (S-09.01)
-- **ADR-09b**: Token de invite usa HMAC custom em paralelo ao Supabase invite — controlamos role + org sem depender de metadata Supabase
-- **ADR-09c**: Last-admin protection é regra de produto canônica em qualquer endpoint que mude/revogue role
-- **ADR-09d**: Revoke é soft-delete via `revoked_at`; hard-delete somente via pipeline LGPD (EPIC-08)
-- **ADR-09e**: API token plaintext returnado UMA vez no response do POST create; nunca persistido em qualquer lugar
-- **ADR-09f**: Presence via polling 30s (TanStack Query `refetchInterval`); Realtime presence channel é fast-follow
-- **Convenção**: rotas públicas relacionadas a accept-invite ficam em `app/(public)/team/accept-invite/[token]`, fora do shell autenticado
+- **ADR-09**: Resend as default transactional email provider (S-09.01)
+- **ADR-09b**: Invite token uses HMAC custom in parallel to Supabase invite — we control role + org without depending on metadata Supabase
+- **ADR-09c**: Last-admin protection is a canonical product rule on any endpoint that changes/revokes role
+- **ADR-09d**: Revoke is soft-delete via `revoked_at`; hard-delete only via pipeline LGPD (EPIC-08)
+- **ADR-09e**: Plaintext API token returned ONCE in POST create response; never persisted anywhere
+- **ADR-09f**: Presence via polling 30s (TanStack Query `refetchInterval`); Realtime presence channel is fast-follow
+- **Convention**: public routes related to accept-invite are at `app/(public)/team/accept-invite/[token]`, outside the authenticated shell
 
 ## 9. Anexos
 
 - Screen flow refs: `docs/design-system/screen-flow/03-screen-inventory.md` rotas `/app/team`, `/app/team/invite`, `/app/settings/api-tokens`, `/team/accept-invite/[token]`
 - Specs refs: 01 §2.2 (`user_organizations`), §2.4 (`api_tokens`), §5 (RBAC matrix), §6.3 (audit `member.*`), §6.2 (`token.*`)
-- Business rules: L-04 (MFA admin), T-04 (platform_admins separação)
-- Reconciliation log: aplicar ADR-09 ao final do epic
+- Business rules: L-04 (MFA admin), T-04 (platform_admins separation)
+- Reconciliation log: apply ADR-09 to end of epic

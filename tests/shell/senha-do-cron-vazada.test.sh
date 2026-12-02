@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Prova que a senha das rotinas que o log do sistema guardou (#1054) é trocada
-# sozinha, UMA vez, sem pedir edição de `.env` — e que a troca não acontece onde
-# quebraria alguém.
+# It proves that the password of the routines that the system log
+# stored (#1054) is changed alone, ONCE, without asking for `.env` to be
+# edited — and that the change does not happen where it would break someone.
 #
 #   bash tests/shell/senha-do-cron-vazada.test.sh
 #
-# O `_common.sh` e o `agent.sh` REAIS são executados. Os dublês ficam no PATH
-# (`docker`, `crontab`, `curl`, `git`, `openssl` fica o real) e registram o que
-# foi chamado. O que se mede é o EFEITO em disco: o `.env`, o arquivo do
-# cabeçalho do cron, o crontab e a marca — não o texto do script.
+# REAL `_common.sh` and `agent.sh` are performed. The stunt doubles stay on
+# the PATH (`docker`, `crontab`, `curl`, `git`, `openssl` is the real one)
+# and record what was called. What is measured is the EFFECT on disk: the
+# `.env`, the cron header file, the crontab and the tag — not the script text.
 #
-# Os scripts chamadores (`update.sh`, `install.sh`) são embrulhos mínimos com o
-# NOME certo, porque é pelo nome (`$0`) que `setup_event_log_drain_cron` decide
-# se é o update.sh — o corpo real deles faz git/pull/baseline, fora do alcance
-# desta prova. O `agent.sh` roda inteiro.
+# Caller scripts (`update.sh`, `install.sh`) are minimal wrappers with
+# the correct NAME, because `setup_event_log_drain_cron` uses that
+# name (`$0`) to identify update.sh. Their real bodies perform
+# git/pull/baseline operations outside this proof's scope. Run `agent.sh` in full.
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -28,8 +28,8 @@ VELHA="segredo-velho-que-foi-pro-syslog-a1b2c3"
 URL="https://crm.exemplo.com.br"
 
 mkdir -p "$WORK/bin"
-# docker: `compose ... exec` é a sonda de saúde (responde healthy); o resto
-# registra a chamada. DOCKER_FALHA_UP=1 faz o `up` falhar.
+# docker: `compose ... exec` is the health probe (answers healthy); the rest
+# records the call. DOCKER_FALHA_UP=1 causes `up` to fail.
 cat > "$WORK/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 case " $* " in
@@ -45,7 +45,7 @@ case "${1:-}" in
   -)  cat > "$DUBLE_LOG/crontab.novo" && mv "$DUBLE_LOG/crontab.novo" "$DUBLE_LOG/crontab" ;;
 esac
 STUB
-# curl: o agent.sh anuncia a versão; a resposta não pede atualização.
+# curl: agent.sh announces the version; the answer does not ask for an update.
 cat > "$WORK/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 prev=""; for a in "$@"; do [ "$prev" = "-H" ] && case "$a" in Authorization:*) printf '%s\n' "$a" >> "$DUBLE_LOG/curl-auth" ;; esac; prev="$a"; done
@@ -56,17 +56,17 @@ cat > "$WORK/bin/git" <<'STUB'
 case "${1:-}" in rev-parse) echo abc1234 ;; esac
 exit 0
 STUB
-# A guarda de arquitetura do `_common.sh` recusa install/update em ARM (o Mac
-# de quem roda a suíte); a VPS de verdade é x86_64.
+# The `_common.sh` architecture guard refuses to
+# install/update on ARM (the Mac running the suite); the real VPS is x86_64.
 cat > "$WORK/bin/uname" <<'STUB'
 #!/usr/bin/env bash
 echo x86_64
 STUB
 chmod +x "$WORK/bin/"*
 
-# Um projeto fresco por cenário. `legado=1` = o crontab tem a linha antiga,
-# com a senha escrita — o estado de toda instalação anterior ao #1054.
-novo_projeto() {  # novo_projeto <nome> <legado:0|1|sem-drain>
+# A fresh project by scenario. `legado=1` = crontab has the old line,
+# with the password written — the state of every installation prior to #1054.
+novo_projeto() {  # novo_projeto <name> <legacy:0|1|no-drain>
   local p="$WORK/$1"
   mkdir -p "$p/proj/hostgator-setup-kit" "$p/log"
   cp "$KIT/_common.sh" "$KIT/_manifestos.sh" "$KIT/_i18n.sh" "$KIT/agent.sh" "$p/proj/hostgator-setup-kit/"
@@ -78,7 +78,7 @@ novo_projeto() {  # novo_projeto <nome> <legado:0|1|sem-drain>
        printf 'Authorization: Bearer %s\n' "$VELHA" > "$p/proj/.env.cron-drain"; chmod 600 "$p/proj/.env.cron-drain" ;;
     sem-drain) : ;;
   esac
-  # Os embrulhos com o NOME que a função confere.
+  # The packages with the NAME that the function confers.
   for nome in update install; do
     cat > "$p/proj/hostgator-setup-kit/$nome.sh" <<ROTEIRO
 set -euo pipefail
@@ -91,7 +91,7 @@ ROTEIRO
   done
 }
 
-rodar() {  # rodar <cenario> <script> [VAR=valor...]
+rodar() {  # rodar <scenario> <script> [VAR=value...]
   local p="$WORK/$1" s="$2"; shift 2
   ( cd "$p/proj" && env PATH="$WORK/bin:$PATH" DUBLE_LOG="$p/log" "$@" bash "hostgator-setup-kit/$s" ) > "$p/log/saida-$s" 2>&1
 }

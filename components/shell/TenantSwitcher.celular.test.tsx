@@ -20,30 +20,28 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { TenantSwitcher } from "./TenantSwitcher";
 
-describe("seletor de organização no celular", () => {
-  it("o nome fica escondido abaixo de md, e o ícone continua clicável", () => {
+describe("Mobile organization selector", () => {
+  it("The name is hidden below md and the icon remains clickable", () => {
     render(<TenantSwitcher />);
-    const botao = screen.getByTestId("tenant-switcher");
+    const button = screen.getByTestId("tenant-switcher");
 
-    const nome = botao.querySelector("span");
-    expect(nome?.textContent).toBe("Studio Mariana Castro");
-    expect(nome?.className).toContain("hidden");
-    expect(nome?.className).toContain("md:inline");
+    const nameLocal = button.querySelector("span");
+    expect(nameLocal?.textContent).toBe("Studio Mariana Castro");
+    expect(nameLocal?.className).toContain("hidden");
+    expect(nameLocal?.className).toContain("md:inline");
   });
 
-  it("o nome NÃO se perde para quem usa leitor de tela", () => {
+  it("The name is NOT lost to screen reader users", () => {
     render(<TenantSwitcher />);
     expect(screen.getByTestId("tenant-switcher").getAttribute("aria-label")).toContain(
       "Studio Mariana Castro",
     );
   });
 
-  it("no desktop nada muda: o nome continua escrito", () => {
+  it("Desktop is unchanged: the name stays written", () => {
     render(<TenantSwitcher />);
-    const nome = screen.getByTestId("tenant-switcher").querySelector("span");
-    // `md:inline` é o que devolve o nome acima de 768px — se sumir, o desktop
-    // regrediu junto com o conserto do celular.
-    expect(nome?.className).toMatch(/md:inline/);
-    expect(nome?.className).toContain("truncate");
+    const nameLocal2 = screen.getByTestId("tenant-switcher").querySelector("span");
+    expect(nameLocal2?.className).toMatch(/md:inline/);
+    expect(nameLocal2?.className).toContain("truncate");
   });
 });

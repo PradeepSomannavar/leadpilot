@@ -1,7 +1,3 @@
-/**
- * Entrada do webhook ÚNICO da instalação: um endpoint para todos os números
- * conectados com um clique (`zernio/webhook-da-instalacao.ts`).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -22,10 +18,9 @@ export type EntradaDaInstalacao =
   | { tipo: "recusa"; status: 401 | 404; motivo: string }
   | { tipo: "ignorar"; motivo: string };
 
-const COLUNAS = "id, organization_id, provider, display_name, phone_number, archived_at";
+const COLUMNS = "id, organization_id, provider, display_name, phone_number, archived_at";
 
-/** O número de um evento `whatsapp.number.*`, ou `null`. */
-function numeroDoEvento(rawBody: string): string | null {
+function numberOfEvent(rawBody: string): string | null {
   try {
     const p = JSON.parse(rawBody) as { event?: unknown; number?: { phoneNumber?: unknown } };
     if (typeof p.event !== "string" || !p.event.startsWith("whatsapp.number.")) return null;
@@ -43,49 +38,46 @@ export async function resolverEntradaDaInstalacao(
   headers: Headers,
 ): Promise<EntradaDaInstalacao> {
   const secret = await segredoDoWebhookDaInstalacao();
-  // Sem webhook registrado, esta entrada não existe: 404, como token desconhecido.
   if (!secret) return { tipo: "recusa", status: 404, motivo: "sem_webhook_da_instalacao" };
   if (!verifyInboundWebhookSignature(CHANNEL_PROVIDER_ZERNIO, rawBody, headers, secret)) {
     return { tipo: "recusa", status: 401, motivo: "bad_signature" };
   }
 
-  const daInstalacao = () =>
+  const ofInstallation = () =>
     admin
       .from("channel_sessions")
-      .select(COLUNAS)
+      .select(COLUMNS)
       .eq("provider", CHANNEL_PROVIDER_ZERNIO)
       .eq("zernio_credencial_da_instalacao", true)
       .is("archived_at", null);
 
-  const conta = contaDoEventoZernio(rawBody);
-  if (conta) {
-    const { data, error } = await daInstalacao().eq("zernio_account_id", conta).limit(2);
+  const account = contaDoEventoZernio(rawBody);
+  if (account) {
+    const { data, error } = await ofInstallation().eq("zernio_account_id", account).limit(2);
     if (error) throw new Error(`account session not read: ${error.message}`);
-    const sessoes = (data ?? []) as SessaoDaEntrada[];
-    if (sessoes.length > 1) {
-      // Uma conta em duas organizações ativas não deveria existir (um perfil por
-      // organização, uma conta por perfil).
+    const sessions = (data ?? []) as SessaoDaEntrada[];
+    if (sessions.length > 1) {
       logger.warn("[entrada-da-instalacao] conta em mais de uma sessão ativa; evento descartado", {
-        sessoes: sessoes.map((s) => s.id),
+        sessoes: sessions.map((s) => s.id),
       });
       return { tipo: "ignorar", motivo: "conta_em_mais_de_uma_sessao" };
     }
-    const [sessao] = sessoes;
-    return sessao
-      ? { tipo: "sessao", sessao, secret }
+    const [session] = sessions;
+    return session
+      ? { tipo: "sessao", sessao: session, secret }
       : { tipo: "ignorar", motivo: "conta_desconhecida" };
   }
 
-  const numero = numeroDoEvento(rawBody);
-  if (numero) {
-    const { data, error } = await daInstalacao();
+  const numberLocal = numberOfEvent(rawBody);
+  if (numberLocal) {
+    const { data, error } = await ofInstallation();
     if (error) throw new Error(`installation sessions not read: ${error.message}`);
-    const doNumero = ((data ?? []) as SessaoDaEntrada[]).filter(
-      (s) => !!s.phone_number && samePhone(s.phone_number, numero),
+    const ofNumber = ((data ?? []) as SessaoDaEntrada[]).filter(
+      (s) => !!s.phone_number && samePhone(s.phone_number, numberLocal),
     );
-    const [sessao] = doNumero;
-    return doNumero.length === 1 && sessao
-      ? { tipo: "sessao", sessao, secret }
+    const [sessionLocal] = ofNumber;
+    return ofNumber.length === 1 && sessionLocal
+      ? { tipo: "sessao", sessao: sessionLocal, secret }
       : { tipo: "ignorar", motivo: "numero_desconhecido" };
   }
 

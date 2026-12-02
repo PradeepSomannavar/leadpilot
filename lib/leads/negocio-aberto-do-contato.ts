@@ -1,22 +1,16 @@
-/**
- * O negócio ABERTO do contato num funil — o DEGRAU que a automação (#958, #992)
- * e a captação por webhook (#3101) compartilham.
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** O que a linha do negócio traz de volta. */
+
 export interface NegocioAbertoNoFunil {
   id: string;
   contact_id: string | null;
   title: string | null;
   custom_fields: Record<string, unknown>;
   stage_id: string | null;
-  /**
-   * O `external_id` que JÁ identifica este card, ou `null` para um card sem
-   * identidade de integração (#3366).
-   */
+
   external_id: string | null;
-  /** A fonte de webhook dona do card, ou `null` (card da conversa, manual...). */
+
   webhook_source_id: string | null;
 }
 

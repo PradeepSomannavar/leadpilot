@@ -12,9 +12,8 @@ export interface Vinculo {
 
 export const VINCULO_VAZIO: Vinculo = { job_title: "", is_decision_maker: false };
 
-/** Cargo e decisor: o que o vínculo pessoa ↔ empresa guarda (issue #3198). */
 export function CamposDoVinculo({
-  valor,
+  valor: valueLocal,
   onChange,
 }: {
   valor: Vinculo;
@@ -27,16 +26,16 @@ export function CamposDoVinculo({
         <Label htmlFor="vinculo-cargo">{t("Job title")}</Label>
         <Input
           id="vinculo-cargo"
-          value={valor.job_title}
+          value={valueLocal.job_title}
           maxLength={200}
-          onChange={(e) => onChange({ ...valor, job_title: e.target.value })}
+          onChange={(e) => onChange({ ...valueLocal, job_title: e.target.value })}
         />
       </div>
       <div className="flex items-center gap-2 pb-2">
         <Switch
           id="vinculo-decisor"
-          checked={valor.is_decision_maker}
-          onCheckedChange={(v) => onChange({ ...valor, is_decision_maker: v })}
+          checked={valueLocal.is_decision_maker}
+          onCheckedChange={(v) => onChange({ ...valueLocal, is_decision_maker: v })}
         />
         <Label htmlFor="vinculo-decisor">{t("Decision maker")}</Label>
       </div>

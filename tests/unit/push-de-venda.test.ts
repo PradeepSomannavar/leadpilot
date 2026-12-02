@@ -38,49 +38,49 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-const plano = (texto: string | null) => texto?.replace(/\s/g, " ") ?? null;
+const plan = (text: string | null) => text?.replace(/\s/g, " ") ?? null;
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function banco(unicos: Record<string, Linha | null>, listas: Record<string, Linha[]> = {}) {
-  const filtros: Array<[string, string, string, unknown]> = [];
+function database(unique: Record<string, Row | null>, lists: Record<string, Row[]> = {}) {
+  const filters: Array<[string, string, string, unknown]> = [];
   return {
-    filtros,
-    from(tabela: string) {
+    filtros: filters,
+    from(table: string) {
       const q: Record<string, unknown> = {};
-      const passa: Array<(l: Linha) => boolean> = [];
-      const anota = (op: string) => (col: string, val: unknown) => {
-        filtros.push([tabela, op, col, val]);
+      const passes: Array<(l: Row) => boolean> = [];
+      const notes = (op: string) => (col: string, val: unknown) => {
+        filters.push([table, op, col, val]);
         return q;
       };
       Object.assign(q, {
         select: () => q,
         eq: (col: string, val: unknown) => {
-          if (col === "owner_user_id") passa.push((l) => l.owner_user_id === val);
-          return anota("eq")(col, val);
+          if (col === "owner_user_id") passes.push((l) => l.owner_user_id === val);
+          return notes("eq")(col, val);
         },
         or: (expr: string) => {
-          const ramos = expr.split(",").map((r) => r.split("."));
-          passa.push((l) => ramos.some(([c, op, v]) => (op === "is" ? l[c!] == null : l[c!] === v)));
-          return anota("or")(expr, undefined);
+          const branches = expr.split(",").map((r) => r.split("."));
+          passes.push((l) => branches.some(([c, op, v]) => (op === "is" ? l[c!] == null : l[c!] === v)));
+          return notes("or")(expr, undefined);
         },
-        is: anota("is"),
-        gte: anota("gte"),
-        in: anota("in"),
+        is: notes("is"),
+        gte: notes("gte"),
+        in: notes("in"),
         limit: () => q,
-        maybeSingle: async () => ({ data: unicos[tabela] ?? null, error: null }),
+        maybeSingle: async () => ({ data: unique[table] ?? null, error: null }),
         then: (ok: (v: unknown) => unknown) =>
-          ok({ data: (listas[tabela] ?? []).filter((l) => passa.every((f) => f(l))), error: null }),
+          ok({ data: (lists[table] ?? []).filter((l) => passes.every((f) => f(l))), error: null }),
       });
       return q;
     },
   };
 }
 
-/** A organização em que todo atendente vê todo negócio. */
-const TODOS_VEEM = { visibility_mode: "all" };
 
-const evento = (event_type: string, payload: Record<string, unknown>, entity_kind = "lead"): EventRow => ({
+const ALL_SEE = { visibility_mode: "all" };
+
+const event = (event_type: string, payload: Record<string, unknown>, entity_kind = "lead"): EventRow => ({
   id: "evt",
   organization_id: ORG,
   event_type,
@@ -100,8 +100,8 @@ beforeEach(() => {
   vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mockClear();
 });
 
-describe("as peças do texto", () => {
-  it("o valor vem do negócio, e negócio sem valor ou sem moeda não tem valor", () => {
+describe("the parts of the text", () => {
+  it("value comes from business, and business without value or without currency has no value", () => {
     expect(valorDoNegocio({ value_cents: 125_000, currency: "BRL" })).toEqual({ cents: 125_000, moeda: "BRL" });
     expect(valorDoNegocio({ value_cents: "125000", currency: "MXN" })).toEqual({ cents: 125_000, moeda: "MXN" });
     expect(valorDoNegocio({ value_cents: 0, currency: "BRL" })).toBeNull();
@@ -109,28 +109,28 @@ describe("as peças do texto", () => {
     expect(valorDoNegocio(null)).toBeNull();
   });
 
-  it("o título ganha o valor depois dele, na moeda do negócio — e sem valor fica como era", () => {
+  it("the title gains value after it, in the currency of the deal — and without value it remains as it was", () => {
     expect(tituloComValor("Negócio entrou em «Pago»", { cents: 125_000, moeda: "BRL" })).toBe(
       `Negócio entrou em «Pago» · ${formatValorDoNegocio(125_000, "BRL")}`,
     );
-    expect(plano(formatValorDoNegocio(125_000, "BRL"))).toBe("R$ 1.250,00");
+    expect(plan(formatValorDoNegocio(125_000, "BRL"))).toBe("R$ 1.250,00");
     expect(tituloComValor("Negócio entrou em «Pago»", null)).toBe("Negócio entrou em «Pago»");
   });
 
 
-  it("'hoje' começa à meia-noite do fuso da organização, não da UTC", () => {
-    // 02:00 UTC do dia 25 ainda é 23:00 do dia 24 em São Paulo (UTC-3).
+  it("'today' starts at midnight in your organization's time zone, not UTC", () => {
+
     expect(inicioDoDia(new Date("2026-09-25T02:00:00Z"), "America/Sao_Paulo").toISOString()).toBe(
       "2026-09-24T03:00:00.000Z",
     );
-    // Fuso torto não derruba o push: cai no padrão.
+
     expect(() => inicioDoDia(new Date(), "Lua/Crateras")).not.toThrow();
   });
 });
 
-describe("a soma do dia", () => {
-  it("etapa: conta negócios únicos com o MESMO aviso e soma só a moeda deste", async () => {
-    const db = banco(
+describe("the sum of the day", () => {
+  it("step: counts unique trades with the SAME notice and adds only the currency of this", async () => {
+    const db = database(
       {},
       {
         agent_inbox_items: [{ ref_id: "l1" }, { ref_id: "l2" }, { ref_id: "l2" }, { ref_id: "l3" }],
@@ -141,35 +141,35 @@ describe("a soma do dia", () => {
         ],
       },
     );
-    const desde = new Date("2026-09-25T03:00:00Z");
-    const r = await entradasDeHoje(db as never, ORG, "Negócio entrou em «Pago»", "BRL", desde);
+    const since = new Date("2026-09-25T03:00:00Z");
+    const r = await entradasDeHoje(db as never, ORG, "Negócio entrou em «Pago»", "BRL", since);
     expect(r).toEqual({ quantidade: 3, totalCents: 150_000 });
-    // Escopo: a organização em TODA leitura (service role), o aviso e o dia.
+
     expect(db.filtros).toContainEqual(["agent_inbox_items", "eq", "organization_id", ORG]);
     expect(db.filtros).toContainEqual(["agent_inbox_items", "eq", "title", "Negócio entrou em «Pago»"]);
-    expect(db.filtros).toContainEqual(["agent_inbox_items", "gte", "created_at", desde.toISOString()]);
+    expect(db.filtros).toContainEqual(["agent_inbox_items", "gte", "created_at", since.toISOString()]);
     expect(db.filtros).toContainEqual(["crm_leads", "eq", "organization_id", ORG]);
     expect(db.filtros).toContainEqual(["crm_leads", "in", "id", ["l1", "l2", "l3"]]);
   });
 
-  it("ganhos: os negócios ganhos desde a meia-noite, da organização", async () => {
-    const db = banco({}, { crm_leads: [{ value_cents: 100_000, currency: "BRL" }, { value_cents: 100_000, currency: "BRL" }] });
-    const desde = new Date("2026-09-25T03:00:00Z");
-    expect(await ganhosDeHoje(db as never, ORG, "BRL", desde, null)).toEqual({ quantidade: 2, totalCents: 200_000 });
+  it("earnings: the business won since midnight, from the organization", async () => {
+    const db = database({}, { crm_leads: [{ value_cents: 100_000, currency: "BRL" }, { value_cents: 100_000, currency: "BRL" }] });
+    const since = new Date("2026-09-25T03:00:00Z");
+    expect(await ganhosDeHoje(db as never, ORG, "BRL", since, null)).toEqual({ quantidade: 2, totalCents: 200_000 });
     expect(db.filtros).toContainEqual(["crm_leads", "eq", "organization_id", ORG]);
     expect(db.filtros).toContainEqual(["crm_leads", "eq", "status", "won"]);
-    expect(db.filtros).toContainEqual(["crm_leads", "gte", "closed_at", desde.toISOString()]);
+    expect(db.filtros).toContainEqual(["crm_leads", "gte", "closed_at", since.toISOString()]);
   });
 
-  it("leitura que falha devolve null — o push sai sem o resumo, nunca deixa de sair", async () => {
-    const quebrado = { from: () => { throw new Error("rede"); } };
-    expect(await entradasDeHoje(quebrado as never, ORG, "t", "BRL", new Date())).toBeNull();
-    expect(await ganhosDeHoje(quebrado as never, ORG, "BRL", new Date(), null)).toBeNull();
+  it("reading that fails returns null — the push exits without the summary, it never fails to exit", async () => {
+    const broken = { from: () => { throw new Error("rede"); } };
+    expect(await entradasDeHoje(broken as never, ORG, "t", "BRL", new Date())).toBeNull();
+    expect(await ganhosDeHoje(broken as never, ORG, "BRL", new Date(), null)).toBeNull();
   });
 });
 
-describe("a régua de quem pode ver o negócio (fn_can_view_lead)", () => {
-  it("o modo gravado: ausente é o padrão, e um valor estranho restringe ao próprio", () => {
+describe("the ruler of who can see the business (fn_can_view_lead)", () => {
+  it("the recorded mode: absent is the default, and an extraneous value restricts it to itself", () => {
     expect(modoDeVisibilidade(null)).toBe("own_and_unassigned");
     expect(modoDeVisibilidade({})).toBe("own_and_unassigned");
     expect(modoDeVisibilidade({ visibility_mode: "all" })).toBe("all");
@@ -177,8 +177,8 @@ describe("a régua de quem pode ver o negócio (fn_can_view_lead)", () => {
     expect(modoDeVisibilidade({ visibility_mode: "tudo" })).toBe("own");
   });
 
-  it("gestão vê a organização; o atendente, só o dele (e o sem dono no modo padrão)", () => {
-    for (const papel of ["viewer", "manager", "admin"]) expect(escopoDoPapel(papel, "own", "u")).toBeNull();
+  it("management sees the organization; the attendant, just his (and the ownerless one in standard mode)", () => {
+    for (const role of ["viewer", "manager", "admin"]) expect(escopoDoPapel(role, "own", "u")).toBeNull();
     expect(escopoDoPapel("agent", "all", "u")).toBeNull();
     expect(escopoDoPapel("agent", "own_and_unassigned", "u")).toEqual({ dono: "u", semDono: true });
     expect(escopoDoPapel("agent", "own", "u")).toEqual({ dono: "u", semDono: false });
@@ -186,12 +186,12 @@ describe("a régua de quem pode ver o negócio (fn_can_view_lead)", () => {
   });
 });
 
-describe("o push que chega ao celular", () => {
+describe("the push that reaches the cell phone", () => {
 
   it.each([[{}], [{ visibility_mode: "own" }]])(
-    "etapa que avisa em carteira fechada (%j): o gerente que VÊ o negócio recebe o valor e o «Hoje nesta etapa»",
+    "stage that notifies in a closed portfolio (%j): the manager who SEES the business receives the value and the «Today in this stage»",
     async (settings) => {
-      const db = banco(
+      const db = database(
         {
           agent_inbox_items: {
             id: "i3", kind: "other", ref_kind: "lead", ref_id: "l1",
@@ -206,27 +206,27 @@ describe("o push que chega ao celular", () => {
         },
       );
       vi.mocked(createAdminClient).mockReturnValue(db as never);
-      await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i3" }, "agent_inbox_item"));
+      await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i3" }, "agent_inbox_item"));
 
-      const enviados = [
+      const sent = [
         ...vi.mocked(enviarPushDaOrg).mock.calls.map((c) => c[1]),
         ...vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls.map((c) => c[2].ampla),
       ];
-      expect(enviados.map((p) => plano(p.title))).toContain("Deal entered «Pago» · R$ 1.250,00");
+      expect(sent.map((p) => plan(p.title))).toContain("Deal entered «Pago» · R$ 1.250,00");
 
-      const [, leadId, textos, papel] = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]!;
-      expect([leadId, papel]).toEqual(["l1", "agent"]);
-      // O que a gestão recebe: o número LITERAL, na moeda do negócio.
-      expect(plano(textos.ampla.title)).toBe("Deal entered «Pago» · R$ 1.250,00");
-      expect(plano(textos.ampla.body)).toBe("Today in this stage: 2 (R$ 1.500,00)");
-      expect(textos.ampla.corpoSemPrevia).toBe(corpoDoAvisoDeEtapa("en"));
+      const [, leadId, texts, role] = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]!;
+      expect([leadId, role]).toEqual(["l1", "agent"]);
+
+      expect(plan(texts.ampla.title)).toBe("Deal entered «Pago» · R$ 1.250,00");
+      expect(plan(texts.ampla.body)).toBe("Today in this stage: 2 (R$ 1.500,00)");
+      expect(texts.ampla.corpoSemPrevia).toBe(corpoDoAvisoDeEtapa("en"));
       expect(db.filtros).toContainEqual(["crm_leads", "eq", "organization_id", ORG]);
     },
   );
 
-  it("o MESMO aviso, sem valor, para quem NÃO vê o negócio — a carteira alheia não vaza", async () => {
+  it("the SAME warning, worthless, for those who DON'T see the deal — other people's wallets don't leak", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      banco(
+      database(
         {
           agent_inbox_items: {
             id: "i5", kind: "other", ref_kind: "lead", ref_id: "l1",
@@ -238,19 +238,19 @@ describe("o push que chega ao celular", () => {
         { agent_inbox_items: [{ ref_id: "l1" }] },
       ) as never,
     );
-    await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i5" }, "agent_inbox_item"));
-    const textos = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
-    expect(textos.semValor).toMatchObject({
+    await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i5" }, "agent_inbox_item"));
+    const texts = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
+    expect(texts.semValor).toMatchObject({
       title: "Deal entered «Pago»",
       body: corpoDoAvisoDeEtapa("en"),
       corpoSemPrevia: corpoDoAvisoDeEtapa("en"),
     });
-    expect(plano(JSON.stringify(textos.semValor))).not.toContain("R$");
+    expect(plan(JSON.stringify(texts.semValor))).not.toContain("R$");
   });
 
-  it("o DONO fora do 'all' leva o valor do negócio dele, mas não a soma do dia (ela é da organização)", async () => {
+  it("the OWNER outside of 'all' takes the value of his business, but not the sum of the day (it belongs to the organization)", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      banco(
+      database(
         {
           agent_inbox_items: {
             id: "i6", kind: "other", ref_kind: "lead", ref_id: "l1",
@@ -265,16 +265,16 @@ describe("o push que chega ao celular", () => {
         },
       ) as never,
     );
-    await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i6" }, "agent_inbox_item"));
-    const textos = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
-    expect(plano(textos.daCarteira.title)).toBe("Deal entered «Pago» · R$ 1.250,00");
-    expect(textos.daCarteira.body).toBe(corpoDoAvisoDeEtapa("en"));
-    expect(plano(JSON.stringify(textos.daCarteira))).not.toContain("Hoje nesta etapa");
+    await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i6" }, "agent_inbox_item"));
+    const texts = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
+    expect(plan(texts.daCarteira.title)).toBe("Deal entered «Pago» · R$ 1.250,00");
+    expect(texts.daCarteira.body).toBe(corpoDoAvisoDeEtapa("en"));
+    expect(plan(JSON.stringify(texts.daCarteira))).not.toContain("Hoje nesta etapa");
   });
 
-  it("negócio sem valor preenchido: o título não ganha «R$ 0» e o corpo não inventa soma", async () => {
+  it("business without value completed: the title does not earn «R$ 0» and the body does not invent sum", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      banco({
+      database({
         agent_inbox_items: {
           id: "i7", kind: "other", ref_kind: "lead", ref_id: "l1",
           title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
@@ -283,23 +283,23 @@ describe("o push que chega ao celular", () => {
         crm_leads: { pipeline_id: "p1", value_cents: 0, currency: "BRL", owner_user_id: "u-dono" },
       }) as never,
     );
-    await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i7" }, "agent_inbox_item"));
-    const textos = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
-    expect(textos.ampla.title).toBe("Deal entered «Pago»");
-    expect(textos.ampla.body).toBe(corpoDoAvisoDeEtapa("en"));
-    expect(textos.daCarteira).toEqual(textos.semValor);
-    expect(plano(JSON.stringify(textos))).not.toContain("R$ 0");
+    await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i7" }, "agent_inbox_item"));
+    const texts = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
+    expect(texts.ampla.title).toBe("Deal entered «Pago»");
+    expect(texts.ampla.body).toBe(corpoDoAvisoDeEtapa("en"));
+    expect(texts.daCarteira).toEqual(texts.semValor);
+    expect(plan(JSON.stringify(texts))).not.toContain("R$ 0");
   });
 
-  it("em 'all' o texto do dono é o da gestão: o que chega ao celular é o de hoje, sem mudança", async () => {
+  it("in 'all' the owner's text is that of the management: what reaches the cell phone is today's text, without change", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      banco(
+      database(
         {
           agent_inbox_items: {
             id: "i8", kind: "other", ref_kind: "lead", ref_id: "l1",
             title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
           },
-          organizations: { locale: "pt-BR", settings: TODOS_VEEM },
+          organizations: { locale: "pt-BR", settings: ALL_SEE },
           crm_leads: { pipeline_id: "p1", value_cents: 125_000, currency: "BRL", owner_user_id: "u-dono" },
         },
         {
@@ -308,15 +308,15 @@ describe("o push que chega ao celular", () => {
         },
       ) as never,
     );
-    await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i8" }, "agent_inbox_item"));
-    const textos = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
-    expect(textos.daCarteira).toEqual(textos.ampla);
-    expect(plano(textos.ampla.body)).toBe("Today in this stage: 2 (R$ 1.500,00)");
+    await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i8" }, "agent_inbox_item"));
+    const texts = vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2];
+    expect(texts.daCarteira).toEqual(texts.ampla);
+    expect(plan(texts.ampla.body)).toBe("Today in this stage: 2 (R$ 1.500,00)");
   });
 
-  it("etapa que avisa sem valor e sem resumo: o texto de antes, intacto", async () => {
+  it("stage that warns of no value and no summary: the text from before, intact", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      banco({
+      database({
         agent_inbox_items: {
           id: "i2", kind: "other", ref_kind: "lead", ref_id: "l1",
           title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"),
@@ -325,18 +325,18 @@ describe("o push que chega ao celular", () => {
         crm_leads: { pipeline_id: "p1", value_cents: 0, currency: "BRL" },
       }) as never,
     );
-    await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i2" }, "agent_inbox_item"));
+    await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i2" }, "agent_inbox_item"));
     expect(vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls[0]![2].ampla).toMatchObject({
       title: "Deal entered «Pago»",
       body: corpoDoAvisoDeEtapa("en"),
     });
   });
 
-  it("lead.won: o valor no título e o dia ao lado do negócio, no idioma da organização", async () => {
+  it("lead.won: the value in the title and the day next to the deal, in the organization's language", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      banco(
+      database(
         {
-          organizations: { locale: "es", timezone: "America/Sao_Paulo", settings: TODOS_VEEM },
+          organizations: { locale: "es", timezone: "America/Sao_Paulo", settings: ALL_SEE },
           crm_leads: { title: "Pedido da Ana", owner_user_id: "u-dono", pipeline_id: "p1", value_cents: 125_000, currency: "BRL" },
         },
         {
@@ -347,9 +347,9 @@ describe("o push que chega ao celular", () => {
         },
       ) as never,
     );
-    await webPushInboundHandler.handle(evento("lead.won", { lead_id: "l1" }));
-    const [org, usuario, payload] = vi.mocked(enviarPushAoUsuario).mock.calls[0]!;
-    expect([org, usuario]).toEqual([ORG, "u-dono"]);
+    await webPushInboundHandler.handle(event("lead.won", { lead_id: "l1" }));
+    const [org, user, payload] = vi.mocked(enviarPushAoUsuario).mock.calls[0]!;
+    expect([org, user]).toEqual([ORG, "u-dono"]);
     expect(payload).toMatchObject({
       title: "Lead won · R$ 1.250,00",
       body: "Pedido da Ana · Won today: 2 (R$ 2.000,00)",
@@ -362,12 +362,12 @@ describe("o push que chega ao celular", () => {
     ["agent", {}, "Won today: 2 (R$ 1.350,00)"],
     ["agent", { visibility_mode: "own" }, "Won today: 1 (R$ 1.250,00)"],
     ["manager", {}, "Won today: 3 (R$ 2.100,00)"],
-  ])("lead.won para um %s (%j): só soma os ganhos que ele veria na tela", async (papel, settings, linha) => {
+  ])("lead.won for a %s (%j): only adds the gains he would see on the screen", async (role, settings, row) => {
     vi.mocked(createAdminClient).mockReturnValue(
-      banco(
+      database(
         {
           organizations: { locale: "pt-BR", settings },
-          user_organizations: { role: papel },
+          user_organizations: { role: role },
           crm_leads: { title: "Pedido da Ana", owner_user_id: "u-dono", pipeline_id: "p1", value_cents: 125_000, currency: "BRL" },
         },
         {
@@ -379,16 +379,16 @@ describe("o push que chega ao celular", () => {
         },
       ) as never,
     );
-    await webPushInboundHandler.handle(evento("lead.won", { lead_id: "l1" }));
+    await webPushInboundHandler.handle(event("lead.won", { lead_id: "l1" }));
     const payload = vi.mocked(enviarPushAoUsuario).mock.calls[0]![2];
-    expect(plano(payload.title)).toBe("Lead won · R$ 1.250,00");
-    expect(plano(payload.body)).toBe(`Pedido da Ana · ${linha}`);
+    expect(plan(payload.title)).toBe("Lead won · R$ 1.250,00");
+    expect(plan(payload.body)).toBe(`Pedido da Ana · ${row}`);
     expect(payload.corpoSemPrevia).toBe("Pedido da Ana");
   });
 
-  it("lead.won: a GESTÃO recebe o ganho de negócio que não é dela, com a soma do dia inteira", async () => {
+  it("lead.won: MANAGEMENT receives the gain from business that is not theirs, with the sum of the entire day", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      banco(
+      database(
         {
           organizations: { locale: "pt-BR", settings: {} },
           crm_leads: { title: "Pedido da Ana", owner_user_id: "u-dono", pipeline_id: "p1", value_cents: 125_000, currency: "BRL" },
@@ -402,21 +402,21 @@ describe("o push que chega ao celular", () => {
         },
       ) as never,
     );
-    await webPushInboundHandler.handle(evento("lead.won", { lead_id: "l1" }));
-    const [org, payload, quem] = vi.mocked(enviarPushDaOrg).mock.calls[0]!;
+    await webPushInboundHandler.handle(event("lead.won", { lead_id: "l1" }));
+    const [org, payload, who] = vi.mocked(enviarPushDaOrg).mock.calls[0]!;
     expect(org).toBe(ORG);
     expect(payload).toMatchObject({
       title: "Lead won · R$ 1.250,00",
       body: "Pedido da Ana · Won today: 3 (R$ 2.100,00)",
       corpoSemPrevia: "Pedido da Ana",
     });
-    // O dono recebe o texto DELE (com a soma que ele vê), então não entra aqui.
-    expect(quem).toEqual({ papelMinimo: "manager", excetoUsuario: "u-dono" });
+
+    expect(who).toEqual({ papelMinimo: "manager", excetoUsuario: "u-dono" });
   });
 
-  it("lead.won de negócio SEM dono: quem gerencia recebe, e ninguém fica com aviso sem destinatário", async () => {
+  it("business lead.won WITHOUT an owner: whoever manages receives it, and no one is left with a notice without a recipient", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      banco(
+      database(
         {
           organizations: { locale: "pt-BR", settings: {} },
           crm_leads: { title: "Pedido da Ana", owner_user_id: null, pipeline_id: "p1", value_cents: 125_000, currency: "BRL" },
@@ -424,7 +424,7 @@ describe("o push que chega ao celular", () => {
         { crm_leads: [{ value_cents: 125_000, currency: "BRL", owner_user_id: null }] },
       ) as never,
     );
-    await webPushInboundHandler.handle(evento("lead.won", { lead_id: "l1" }));
+    await webPushInboundHandler.handle(event("lead.won", { lead_id: "l1" }));
     expect(vi.mocked(enviarPushDaOrg)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![2]).toEqual({ papelMinimo: "manager", excetoUsuario: undefined });
     expect(vi.mocked(enviarPushAoUsuario)).not.toHaveBeenCalled();
@@ -433,26 +433,26 @@ describe("o push que chega ao celular", () => {
   it.each([
     ["lead.assigned", "Lead assigned to you"],
     ["lead.lost", "Lead lost"],
-  ])("%s: o título sai no idioma da organização", async (tipo, titulo) => {
+  ])("%s: the title is in the organization's language", async (type, titulo) => {
     vi.mocked(createAdminClient).mockReturnValue(
-      banco({
+      database({
         organizations: { locale: "es" },
         crm_leads: { title: "Pedido da Ana", owner_user_id: "u-dono", pipeline_id: "p1" },
       }) as never,
     );
-    await webPushInboundHandler.handle(evento(tipo, { lead_id: "l1", to_user_id: "u-dono" }));
+    await webPushInboundHandler.handle(event(type, { lead_id: "l1", to_user_id: "u-dono" }));
     expect(vi.mocked(enviarPushAoUsuario).mock.calls[0]![2]).toMatchObject({ title: titulo, body: "Pedido da Ana" });
   });
 
-  it("menção e mensagem de grupo: o título sai no idioma da organização", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ organizations: { locale: "es" } }) as never);
+  it("mention and group message: the title appears in the organization's language", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ organizations: { locale: "es" } }) as never);
     await webPushInboundHandler.handle(
-      evento("user.mentioned", { to_user_id: "u-1", conversation_id: "c1", body_preview: "nota" }, "conversation_note"),
+      event("user.mentioned", { to_user_id: "u-1", conversation_id: "c1", body_preview: "nota" }, "conversation_note"),
     );
     await webPushInboundHandler.handle(
-      evento("message.group_received", { conversation_id: "c2", body_preview: "oi", type: "text" }, "message"),
+      event("message.group_received", { conversation_id: "c2", body_preview: "oi", type: "text" }, "message"),
     );
-    const titulos = vi.mocked(enviarPushAQuemVeAConversa).mock.calls.map((c) => c[2].title);
-    expect(titulos).toEqual(["You were mentioned", "New message in the group"]);
+    const titles = vi.mocked(enviarPushAQuemVeAConversa).mock.calls.map((c) => c[2].title);
+    expect(titles).toEqual(["You were mentioned", "New message in the group"]);
   });
 });

@@ -4,23 +4,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
 import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 afterEach(cleanup);
 
-function linha(
-  campanhaId: string,
-  criadaEm: string | null,
-  ajustes: Partial<LinhaDeCampanha> = {},
+function row(
+  campaignId: string,
+  createdIn: string | null,
+  adjustments: Partial<LinhaDeCampanha> = {},
 ): LinhaDeCampanha {
   return {
-    campanhaId,
-    nome: campanhaId,
+    campanhaId: campaignId,
+    nome: campaignId,
     status: "ACTIVE",
     veiculacao: "ACTIVE",
     objetivo: "OUTCOME_LEADS",
-    criadaEm,
-    iniciadaEm: criadaEm,
+    criadaEm: createdIn,
+    iniciadaEm: createdIn,
     resultado: { valor: null, custoPorResultado: null, indicador: null },
     gasto: 10,
     impressoes: 100,
@@ -32,64 +32,64 @@ function linha(
     cpc: 0.5,
     hookRate: null,
     thruPlays: null,
-    ...ajustes,
+    ...adjustments,
   };
 }
 
-/** A ordem em que os nomes aparecem no corpo da tabela. */
-function nomesNaTela(): string[] {
-  const corpo = screen.getAllByRole("rowgroup")[1];
-  if (!corpo) throw new Error("esperava o corpo da tabela");
-  return within(corpo)
+
+function namesInScreen(): string[] {
+  const body = screen.getAllByRole("rowgroup")[1];
+  if (!body) throw new Error("esperava o corpo da tabela");
+  return within(body)
     .getAllByRole("row")
-    .map((linha) => (linha.textContent ?? "").trim());
+    .map((row) => (row.textContent ?? "").trim());
 }
 
-/** As três como a plataforma entrega: da mais antiga para a mais nova. */
-const LINHAS_NA_ORDEM_DA_API = [
-  linha("Captação: janeiro", "2024-01-09T11:00:00+0000", { veiculacao: "PAUSED" }),
-  linha("Cadastro: Agenda Cheia", "2026-03-02T08:15:00+0000", { veiculacao: "PAUSED" }),
-  linha("Engajamento: Astra Mídia", "2026-08-14T09:31:10+0000"),
+
+const ROWS_IN_ORDER_OF_API = [
+  row("Captação: janeiro", "2024-01-09T11:00:00+0000", { veiculacao: "PAUSED" }),
+  row("Cadastro: Agenda Cheia", "2026-03-02T08:15:00+0000", { veiculacao: "PAUSED" }),
+  row("Engajamento: Astra Mídia", "2026-08-14T09:31:10+0000"),
 ];
 
-describe("a tabela de campanhas abre na campanha mais recente", () => {
-  it("mostra primeiro a mais nova, mesmo recebendo a ordem da plataforma", () => {
-    render(<TabelaDeCampanhas linhas={LINHAS_NA_ORDEM_DA_API} moeda="BRL" />);
+describe("the campaign table opens to the most recent campaign", () => {
+  it("shows the newest one first, even when receiving the order from the platform", () => {
+    render(<TabelaDeCampanhas linhas={ROWS_IN_ORDER_OF_API} moeda="BRL" />);
 
-    const [primeira] = nomesNaTela();
-    expect(primeira).toContain("Engajamento: Astra Mídia");
-    expect(nomesNaTela()[2]).toContain("Captação: janeiro");
+    const [first] = namesInScreen();
+    expect(first).toContain("Engajamento: Astra Mídia");
+    expect(namesInScreen()[2]).toContain("Captação: janeiro");
   });
 
-  it("o controle existe, com as três ordens", () => {
-    render(<TabelaDeCampanhas linhas={LINHAS_NA_ORDEM_DA_API} moeda="BRL" />);
+  it("control exists, with the three orders", () => {
+    render(<TabelaDeCampanhas linhas={ROWS_IN_ORDER_OF_API} moeda="BRL" />);
 
-    const seletor = screen.getByLabelText("Sort by") as HTMLSelectElement;
-    expect(seletor.value).toBe("mais_recentes");
-    expect([...seletor.options].map((o) => o.value)).toEqual([
+    const selector = screen.getByLabelText("Sort by") as HTMLSelectElement;
+    expect(selector.value).toBe("mais_recentes");
+    expect([...selector.options].map((o) => o.value)).toEqual([
       "mais_recentes",
       "mais_antigas",
       "status",
     ]);
   });
 
-  it("trocar para `mais_antigas` reordena o que está desenhado", () => {
-    render(<TabelaDeCampanhas linhas={LINHAS_NA_ORDEM_DA_API} moeda="BRL" />);
+  it("changing to `mais_antigas` reorders what is drawn", () => {
+    render(<TabelaDeCampanhas linhas={ROWS_IN_ORDER_OF_API} moeda="BRL" />);
 
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "mais_antigas" } });
 
-    const [primeira] = nomesNaTela();
-    expect(primeira).toContain("Captação: janeiro");
-    expect(nomesNaTela()[2]).toContain("Engajamento: Astra Mídia");
+    const [first] = namesInScreen();
+    expect(first).toContain("Captação: janeiro");
+    expect(namesInScreen()[2]).toContain("Engajamento: Astra Mídia");
   });
 
-  it("trocar para `status` põe quem está entregando primeiro", () => {
-    render(<TabelaDeCampanhas linhas={LINHAS_NA_ORDEM_DA_API} moeda="BRL" />);
+  it("switching to `status` puts whoever is delivering first", () => {
+    render(<TabelaDeCampanhas linhas={ROWS_IN_ORDER_OF_API} moeda="BRL" />);
 
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "status" } });
 
-    const [primeira] = nomesNaTela();
-    // Só a de agosto está ACTIVE; as outras duas estão pausadas.
-    expect(primeira).toContain("Engajamento: Astra Mídia");
+    const [first] = namesInScreen();
+
+    expect(first).toContain("Engajamento: Astra Mídia");
   });
 });

@@ -18,7 +18,6 @@ function tabFocused(): boolean {
   return document.visibilityState === "visible" && document.hasFocus();
 }
 
-/** postgres_changes entrega `{ new }`; alguns mocks aninham em `payload`. */
 function rowFromRealtime(payload: unknown): Record<string, unknown> | null {
   if (!payload || typeof payload !== "object") return null;
   const p = payload as {
@@ -34,15 +33,14 @@ function rowFromRealtime(payload: unknown): Record<string, unknown> | null {
 }
 
 
-/** ⚠️ POR QUE ESTA LEITURA PASSA PELA ROTA, E NÃO PELO SUPABASE DO BROWSER. */
-async function contatoDaRota(contactId: string): Promise<Record<string, unknown> | null> {
+async function routeContact(contactId: string): Promise<Record<string, unknown> | null> {
   try {
     const r = await fetch(`/api/v1/contacts/${contactId}`, { credentials: "include" });
     if (!r.ok) return null;
     const json = (await r.json()) as { data?: unknown };
-    const dado = json.data;
-    if (!dado || typeof dado !== "object" || Array.isArray(dado)) return null;
-    return dado as Record<string, unknown>;
+    const value = json.data;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    return value as Record<string, unknown>;
   } catch {
     return null;
   }
@@ -51,11 +49,10 @@ async function contatoDaRota(contactId: string): Promise<Record<string, unknown>
 async function contactNotifyBits(contactId: string): Promise<{
   title: string;
   icon?: string;
-  /** Spec 21, caminho 1: pessoal não entrega aviso — a linha já traz a marca. */
   pessoal: boolean;
 }> {
-  const row = await contatoDaRota(contactId);
-  const pessoal = (row as { is_personal?: boolean } | null)?.is_personal === true;
+  const row = await routeContact(contactId);
+  const personal = (row as { is_personal?: boolean } | null)?.is_personal === true;
   const title = nomeDoContato(row as { display_name?: string | null; name?: string | null } | null) ?? "New message";
   let icon: string | undefined;
   try {
@@ -65,9 +62,8 @@ async function contactNotifyBits(contactId: string): Promise<{
     });
     icon = r.ok ? avatarUrlServivel(r.url, window.location.origin) : undefined;
   } catch {
-    // sem foto: badge da marca
   }
-  return { title, icon, pessoal };
+  return { title, icon, pessoal: personal };
 }
 
 async function contactIdFromRow(
@@ -76,8 +72,6 @@ async function contactIdFromRow(
 ): Promise<string | null> {
   if (typeof row.contact_id === "string") return row.contact_id;
   if (!conversationId) return null;
-  // Mesmo motivo de `contatoDaRota`: pelo client do browser este select voltava
-  // vazio SEM erro, e a mensagem ficava sem nome. A rota autentica no servidor.
   try {
     const r = await fetch(`/api/v1/conversations/${conversationId}`, { credentials: "include" });
     if (!r.ok) return null;
@@ -89,31 +83,27 @@ async function contactIdFromRow(
   }
 }
 
-/**
- * Esta pessoa deve ser avisada desta mensagem, e o que a bandeja do sistema
- * pode mostrar? A regra de quem recebe é a MESMA do push do servidor …
- */
-async function decisaoDoAviso(
+async function noticeDecision(
   conversationId: string | null,
 ): Promise<{ avisar: boolean; conteudo: ConteudoNaTelaBloqueada; canal: string }> {
-  const semResposta = { avisar: true, conteudo: "oculto" as const, canal: "unknown" };
-  if (!conversationId) return semResposta;
+  const withoutResponse = { avisar: true, conteudo: "oculto" as const, canal: "unknown" };
+  if (!conversationId) return withoutResponse;
   try {
     const r = await fetch(`/api/v1/conversations/${conversationId}/aviso-de-mensagem`, {
       credentials: "include",
     });
-    if (!r.ok) return semResposta;
+    if (!r.ok) return withoutResponse;
     const json = (await r.json()) as {
       data?: { avisar?: unknown; conteudo?: unknown; canal?: unknown } | null;
     };
-    const conteudo = conteudoNaTelaBloqueadaWriteSchema.safeParse(json.data?.conteudo);
+    const content = conteudoNaTelaBloqueadaWriteSchema.safeParse(json.data?.conteudo);
     return {
       avisar: json.data?.avisar !== false,
-      conteudo: conteudo.success ? conteudo.data : "oculto",
+      conteudo: content.success ? content.data : "oculto",
       canal: typeof json.data?.canal === "string" ? json.data.canal : "unknown",
     };
   } catch {
-    return semResposta;
+    return withoutResponse;
   }
 }
 
@@ -137,24 +127,20 @@ export function useInboundMessageAlerts(): void {
         openConversationId: getOpenConversationId(conversationId),
         tabFocused: tabFocused(),
         tipo: (payload as { tipo?: unknown }).tipo,
-        // O acervo importado chega por INSERT nesta tabela igual a mensagem
-        // nova (o push do servidor não sai — 0760 —, este aviso não passa pelo …
         metadata: row.metadata,
       })
     ) {
       return;
     }
     void (async () => {
-      const { avisar, conteudo, canal } = await decisaoDoAviso(conversationId);
-      if (!avisar) return;
+      const { avisar: notify, conteudo: content, canal: channel } = await noticeDecision(conversationId);
+      if (!notify) return;
       const contactId = await contactIdFromRow(row, conversationId);
       const bits = contactId
         ? await contactNotifyBits(contactId)
         : { title: "New message" as const, icon: undefined, pessoal: false };
-      // Pessoal não avisa (spec 21, caminho 1): nem toast, nem push de tela —
-      // o choke é aqui, antes do `entregarAviso`; `emit`/`sounds` não mudam.
       if (bits.pessoal) return;
-      const { body, corpoSemPrevia } = corpoDoAvisoDeMensagem(
+      const { body, corpoSemPrevia: bodyWithoutPreview } = corpoDoAvisoDeMensagem(
         typeof row.type === "string" ? row.type : "text",
         typeof row.body === "string" ? row.body : null,
       );
@@ -167,9 +153,9 @@ export function useInboundMessageAlerts(): void {
         tag: conversationId ?? undefined,
         href: conversationId ? `/app/inbox?id=${conversationId}` : undefined,
         icon: bits.icon,
-        corpoSemPrevia,
-        canal,
-        conteudo,
+        corpoSemPrevia: bodyWithoutPreview,
+        canal: channel,
+        conteudo: content,
       });
     })();
   }, []);

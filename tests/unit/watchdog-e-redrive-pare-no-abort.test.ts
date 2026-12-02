@@ -21,7 +21,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function poolVazio(): pg.Pool {
+function poolEmpty(): pg.Pool {
   return { query: vi.fn(async () => ({ rows: [] })) } as unknown as pg.Pool;
 }
 
@@ -55,61 +55,61 @@ function msg(id: string): Msg {
   };
 }
 
-/** Banco falso que DESCOBRE cada consulta pelo vocabulário, como o teste #652. */
-function bancoComFila(fila: Msg[], aoLerElegibilidade: () => void = () => undefined) {
-  const consultas: string[] = [];
+
+function databaseWithQueue(queue: Msg[], toReadEligibility: () => void = () => undefined) {
+  const queries: string[] = [];
   const query = vi.fn(async (sql: string) => {
-    consultas.push(sql);
+    queries.push(sql);
     if (/count\(\*\)/i.test(sql)) return { rows: [{ n: "0" }] };
-    if (/select\s+m\.id/i.test(sql)) return { rows: fila.map((l) => ({ ...l })) };
+    if (/select\s+m\.id/i.test(sql)) return { rows: queue.map((l) => ({ ...l })) };
     if (/select\s+s\.metadata/i.test(sql)) {
-      aoLerElegibilidade();
+      toReadEligibility();
       return { rows: [{ metadata: {}, phone_number: "+5531999990000", operante: true }] };
     }
     return { rows: [] };
   });
-  return { query, consultas };
+  return { query, consultas: queries };
 }
 
-describe("watchdog: abort DURANTE o tick (#2823)", () => {
-  it("encerra o laço na hora — sem herdar os 60 s do intervalo nem deixar timer pendurado", async () => {
+describe("watchdog: abort DURING tick (#2823)", () => {
+  it("ends the loop immediately — without inheriting the 60 s interval or leaving a timer hanging", async () => {
     vi.useFakeTimers();
     const controller = new AbortController();
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
-      controller.abort(); // o SIGTERM chega enquanto o tick ainda roda
+      controller.abort();
       return new Response("[]", { status: 200 });
     });
 
-    let saiu = false;
-    const laco = runSessionWatchdogLoop(poolVazio(), CFG, log, controller.signal).then(() => {
-      saiu = true;
+    let came = false;
+    const loop = runSessionWatchdogLoop(poolEmpty(), CFG, log, controller.signal).then(() => {
+      came = true;
     });
-    await vi.advanceTimersByTimeAsync(0); // o tick inteiro (promessas resolvem nos microtasks)
+    await vi.advanceTimersByTimeAsync(0);
     await Promise.resolve();
 
-    expect(saiu, "o laço entrou na espera com o signal já abortado — o shutdown herda o intervalo").toBe(true);
+    expect(came, "o laço entrou na espera com o signal já abortado — o shutdown herda o intervalo").toBe(true);
     expect(vi.getTimerCount(), "timer da espera que o abort não cancelou").toBe(0);
 
     controller.abort();
-    await laco;
+    await loop;
   });
 });
 
-describe("watchdog: a espera não deixa ouvinte morto (#2823)", () => {
-  it("remove o listener de abort a cada volta — sem acumular um por tick no mesmo signal", async () => {
+describe("watchdog: wait does not leave dead listener (#2823)", () => {
+  it("removes the abort listener every turn — without accumulating one per tick on the same signal", async () => {
     vi.useFakeTimers();
     const controller = new AbortController();
     const add = vi.spyOn(controller.signal, "addEventListener");
     const remove = vi.spyOn(controller.signal, "removeEventListener");
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("[]", { status: 200 }));
 
-    const laco = runSessionWatchdogLoop(poolVazio(), CFG, log, controller.signal);
-    // Duas voltas completas + entrada na terceira espera.
+    const loop = runSessionWatchdogLoop(poolEmpty(), CFG, log, controller.signal);
+
     await vi.advanceTimersByTimeAsync(CFG.intervalMs * 2 + 1);
     expect(add.mock.calls.length).toBeGreaterThanOrEqual(3);
 
-    controller.abort(); // termina a espera em curso e o laço
-    await laco;
+    controller.abort();
+    await loop;
 
     expect(
       remove.mock.calls.length,
@@ -118,13 +118,13 @@ describe("watchdog: a espera não deixa ouvinte morto (#2823)", () => {
   });
 });
 
-describe("redrive: para entre itens, não cancela o envio em voo (#2823)", () => {
-  it("abort DURANTE a espera de elegibilidade: nenhum envio nasce depois do sinal", async () => {
+describe("redrive: for between items, does not cancel in-flight shipping (#2823)", () => {
+  it("abort DURING eligibility wait: no send is born after signal", async () => {
     const controller = new AbortController();
     const send = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ id: { id: "3EB0ABCDEF" } }), { status: 200 }),
     );
-    const { query } = bancoComFila([msg("m-1"), msg("m-2")], () => controller.abort());
+    const { query } = databaseWithQueue([msg("m-1"), msg("m-2")], () => controller.abort());
 
     const reenviadas = await redriveQueued(
       { query } as unknown as pg.Pool,
@@ -137,13 +137,13 @@ describe("redrive: para entre itens, não cancela o envio em voo (#2823)", () =>
     expect(reenviadas).toBe(0);
   });
 
-  it("abort com o envio em voo: POST e recibo são únicos e nenhum segundo item sai", async () => {
+  it("abort with in-flight shipping: POST and receipt are unique and no second item comes out", async () => {
     const controller = new AbortController();
     const send = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
-      controller.abort(); // o SIGTERM chega enquanto o POST está no ar
+      controller.abort();
       return new Response(JSON.stringify({ id: { id: "3EB0ABCDEF" } }), { status: 200 });
     });
-    const { query, consultas } = bancoComFila([msg("m-1"), msg("m-2")]);
+    const { query, consultas: queries } = databaseWithQueue([msg("m-1"), msg("m-2")]);
 
     const reenviadas = await redriveQueued(
       { query } as unknown as pg.Pool,
@@ -155,7 +155,7 @@ describe("redrive: para entre itens, não cancela o envio em voo (#2823)", () =>
     expect(reenviadas, "o lote continuou depois do abort e mandou o item seguinte").toBe(1);
     expect(send).toHaveBeenCalledTimes(1);
     expect(
-      consultas.filter((sql) => sql.includes("set status = 'sent'")),
+      queries.filter((sql) => sql.includes("set status = 'sent'")),
       "o recibo do envio que já saiu tem de ser gravado — uma vez só",
     ).toHaveLength(1);
   });

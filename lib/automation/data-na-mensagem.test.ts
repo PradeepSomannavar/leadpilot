@@ -3,237 +3,237 @@ import { describe, expect, it } from "vitest";
 import { renderTemplate } from "@/lib/automation/template";
 import { renderizarTextoDeFollowup } from "@/lib/automation/texto-do-followup";
 
-/** O contexto de render de uma automação, com o idioma/fuso da organização. */
-function contexto(
-  campos: Record<string, unknown>,
-  organizacao: { idioma?: string; fuso?: string } = {},
+
+function context(
+  fields: Record<string, unknown>,
+  organization: { idioma?: string; fuso?: string } = {},
 ): Record<string, unknown> {
   return {
     contact: { name: "Ana", phone_number: "+5511988887777" },
-    lead: { title: "Reforma da loja", custom_fields: campos },
-    __render: organizacao,
+    lead: { title: "Reforma da loja", custom_fields: fields },
+    __render: organization,
   };
 }
 
-describe("(a) {{campo|data}} formata no idioma da organização", () => {
+describe("(a) {{campo|data}} formats in the organization's language", () => {
   it("English (the product default) returns mm/dd/yyyy", () => {
     expect(
-      renderTemplate("Obra em {{data_inicio|data}}", contexto({ data_inicio: "2026-11-16" })),
+      renderTemplate("Obra em {{data_inicio|data}}", context({ data_inicio: "2026-11-16" })),
     ).toBe("Obra em 11/16/2026");
   });
 
-  it("en-US devolve mm/dd/aaaa — a ordem é do idioma, não do produto", () => {
+  it("en-US returns mm/dd/yyyy — order follows language, not product", () => {
     expect(
       renderTemplate(
         "Works on {{data_inicio|data}}",
-        contexto({ data_inicio: "2026-11-16" }, { idioma: "en-US" }),
+        context({ data_inicio: "2026-11-16" }, { idioma: "en-US" }),
       ),
     ).toBe("Works on 11/16/2026");
   });
 
-  it("es (América Latina, dd/mm/aaaa) mantém dia antes do mês", () => {
+  it("es (Latin America, dd/mm/yyyy) keeps day before month", () => {
     expect(
-      renderTemplate("Obra el {{data_inicio|data}}", contexto({ data_inicio: "2026-11-16" }, { idioma: "es" })),
+      renderTemplate("Obra el {{data_inicio|data}}", context({ data_inicio: "2026-11-16" }, { idioma: "es" })),
     ).toBe("Obra el 11/16/2026");
   });
 
-  it("dia e mês com um dígito saem com zero à esquerda", () => {
+  it("single-digit days and months get leading zeros", () => {
     expect(
-      renderTemplate("{{data_inicio|data}}", contexto({ data_inicio: "2026-03-05" })),
+      renderTemplate("{{data_inicio|data}}", context({ data_inicio: "2026-03-05" })),
     ).toBe("03/05/2026");
   });
 
-  it("o caminho longo funciona igual ao atalho", () => {
+  it("the long path behaves like the shortcut", () => {
     expect(
       renderTemplate(
         "{{lead.custom_fields.data_inicio|data}}",
-        contexto({ data_inicio: "2026-11-16" }),
+        context({ data_inicio: "2026-11-16" }),
       ),
     ).toBe("11/16/2026");
   });
 });
 
-describe("(b) formato explícito {{campo|data:...}}", () => {
-  it("dd/mm/aaaa", () => {
+describe("(b) explicit {{campo|data:...}} format", () => {
+  it("dd/mm/yyyy", () => {
     expect(
-      renderTemplate("{{data_inicio|data:dd/mm/aaaa}}", contexto({ data_inicio: "2026-11-16" })),
+      renderTemplate("{{data_inicio|data:dd/mm/aaaa}}", context({ data_inicio: "2026-11-16" })),
     ).toBe("16/11/2026");
   });
 
-  it("aaaa-mm-dd (o formato de gravação, agora por escolha)", () => {
+  it("yyyy-mm-dd (storage format, now explicitly chosen)", () => {
     expect(
-      renderTemplate("{{data_inicio|data:aaaa-mm-dd}}", contexto({ data_inicio: "2026-11-16" })),
+      renderTemplate("{{data_inicio|data:aaaa-mm-dd}}", context({ data_inicio: "2026-11-16" })),
     ).toBe("2026-11-16");
   });
 
-  it("separador variável: hífen e ponto no dd/mm/aaaa", () => {
+  it("variable separators: hyphens and dots in dd/mm/yyyy", () => {
     expect(
-      renderTemplate("{{data_inicio|data:dd-mm-aaaa}}", contexto({ data_inicio: "2026-11-16" })),
+      renderTemplate("{{data_inicio|data:dd-mm-aaaa}}", context({ data_inicio: "2026-11-16" })),
     ).toBe("16-11-2026");
     expect(
-      renderTemplate("{{data_inicio|data:dd.mm.aaaa}}", contexto({ data_inicio: "2026-11-16" })),
+      renderTemplate("{{data_inicio|data:dd.mm.aaaa}}", context({ data_inicio: "2026-11-16" })),
     ).toBe("16.11.2026");
   });
 
-  it("mm/dd/aaaa explícito ignora o idioma da organização", () => {
+  it("explicit mm/dd/yyyy ignores the organization language", () => {
     expect(
       renderTemplate(
         "{{data_inicio|data:mm/dd/aaaa}}",
-        contexto({ data_inicio: "2026-11-16" }, { idioma: "pt-BR" }),
+        context({ data_inicio: "2026-11-16" }, { idioma: "pt-BR" }),
       ),
     ).toBe("11/16/2026");
   });
 });
 
-describe("(c) valor que não é data ISO sai COMO ESTÁ", () => {
-  it("texto livre não vira Invalid Date", () => {
-    expect(renderTemplate("{{data_inicio|data}}", contexto({ data_inicio: "amanhã" }))).toBe(
+describe("(c) non-ISO-date values pass through UNCHANGED", () => {
+  it("free text does not become Invalid Date", () => {
+    expect(renderTemplate("{{data_inicio|data}}", context({ data_inicio: "amanhã" }))).toBe(
       "amanhã",
     );
   });
 
-  it("data já formatada à mão fica intacta", () => {
-    expect(renderTemplate("{{data_inicio|data}}", contexto({ data_inicio: "16/11/2026" }))).toBe(
+  it("manually formatted dates stay intact", () => {
+    expect(renderTemplate("{{data_inicio|data}}", context({ data_inicio: "16/11/2026" }))).toBe(
       "16/11/2026",
     );
   });
 
-  it("ISO com dia ou mês impossível não é formatado (nada de 31/02)", () => {
-    expect(renderTemplate("{{data_inicio|data}}", contexto({ data_inicio: "2026-02-31" }))).toBe(
+  it("ISO dates with impossible days or months are not formatted (no February 31)", () => {
+    expect(renderTemplate("{{data_inicio|data}}", context({ data_inicio: "2026-02-31" }))).toBe(
       "2026-02-31",
     );
-    expect(renderTemplate("{{data_inicio|data}}", contexto({ data_inicio: "2026-13-01" }))).toBe(
+    expect(renderTemplate("{{data_inicio|data}}", context({ data_inicio: "2026-13-01" }))).toBe(
       "2026-13-01",
     );
   });
 
-  it("campo vazio continua vazio", () => {
-    expect(renderTemplate("X{{data_inicio|data}}Y", contexto({ data_inicio: "" }))).toBe("XY");
-    expect(renderTemplate("X{{data_fim|data}}Y", contexto({}))).toBe("XY");
+  it("empty fields stay empty", () => {
+    expect(renderTemplate("X{{data_inicio|data}}Y", context({ data_inicio: "" }))).toBe("XY");
+    expect(renderTemplate("X{{data_fim|data}}Y", context({}))).toBe("XY");
   });
 });
 
-describe("(d) não regressão: reserva com aspas e modificador desconhecido", () => {
-  it('{{campo|"texto"}} continua trocando vazio pelo texto', () => {
-    expect(renderTemplate('{{data_inicio|"a definir"}}', contexto({ data_inicio: "" }))).toBe(
+describe("(d) no regression: quoted fallback and unknown modifier", () => {
+  it("{{campo|\"texto\"}} still replaces empty values with the fallback text", () => {
+    expect(renderTemplate('{{data_inicio|"a definir"}}', context({ data_inicio: "" }))).toBe(
       "a definir",
     );
-    expect(renderTemplate('{{data_inicio|"a definir"}}', contexto({}))).toBe("a definir");
+    expect(renderTemplate('{{data_inicio|"a definir"}}', context({}))).toBe("a definir");
   });
 
-  it('{{campo|"texto"}} com valor preenchido continua mostrando o valor CRU', () => {
-    // A reserva não é modificador: nada de formatar o que já existia.
+  it("{{campo|\"texto\"}} with a value still displays the RAW value", () => {
+
     expect(
-      renderTemplate('{{data_inicio|"a definir"}}', contexto({ data_inicio: "2026-11-16" })),
+      renderTemplate('{{data_inicio|"a definir"}}', context({ data_inicio: "2026-11-16" })),
     ).toBe("2026-11-16");
   });
 
-  it('espaços dentro da reserva continuam tolerados', () => {
-    expect(renderTemplate('{{data_inicio | "a definir" }}', contexto({}))).toBe("a definir");
+  it("spaces inside the fallback remain tolerated", () => {
+    expect(renderTemplate('{{data_inicio | "a definir" }}', context({}))).toBe("a definir");
   });
 
-  it("modificador desconhecido mantém o token cru, exatamente como hoje", () => {
-    expect(renderTemplate("{{data_inicio|xyz}}", contexto({ data_inicio: "2026-11-16" }))).toBe(
+  it("unknown modifiers preserve the raw token exactly as before", () => {
+    expect(renderTemplate("{{data_inicio|xyz}}", context({ data_inicio: "2026-11-16" }))).toBe(
       "{{data_inicio|xyz}}",
     );
-    expect(renderTemplate("{{data_inicio|maiusculo}}", contexto({}))).toBe(
+    expect(renderTemplate("{{data_inicio|maiusculo}}", context({}))).toBe(
       "{{data_inicio|maiusculo}}",
     );
   });
 
-  it("variável sem modificador continua saindo crua (o defeito é da fatia, não do render)", () => {
-    expect(renderTemplate("{{data_inicio}}", contexto({ data_inicio: "2026-11-16" }))).toBe(
+  it("variables without modifiers still return raw values", () => {
+    expect(renderTemplate("{{data_inicio}}", context({ data_inicio: "2026-11-16" }))).toBe(
       "2026-11-16",
     );
   });
 
-  it("o contexto do render não vaza as opções da organização", () => {
-    expect(renderTemplate("{{nome}}", contexto({}, { idioma: "es" }))).toBe("Ana");
+  it("render context does not leak organization options", () => {
+    expect(renderTemplate("{{nome}}", context({}, { idioma: "es" }))).toBe("Ana");
   });
 });
 
-describe("(e) ISO com hora resolve no fuso da organização", () => {
-  it("23:30 em São Paulo é 02:30 UTC do dia seguinte — e sai como 16/11", () => {
-    // O caso que a entrega exige: formatar em UTC daria 17/11/2026, um dia a mais.
+describe("(e) ISO timestamps resolve in the organization timezone", () => {
+  it("23:30 in São Paulo is 02:30 UTC the next day — rendered as 16/11", () => {
+
     expect(
       renderTemplate(
         "{{data_inicio|data}}",
-        contexto({ data_inicio: "2026-11-17T02:30:00Z" }, { fuso: "America/Sao_Paulo" }),
+        context({ data_inicio: "2026-11-17T02:30:00Z" }, { fuso: "America/Sao_Paulo" }),
       ),
     ).toBe("11/16/2026");
   });
 
-  it("o mesmo instante com deslocamento escrito à mão também cai no dia certo", () => {
+  it("the same instant with an explicit offset also resolves to the correct day", () => {
     expect(
       renderTemplate(
         "{{data_inicio|data}}",
-        contexto({ data_inicio: "2026-11-16T23:30:00-03:00" }, { fuso: "America/Sao_Paulo" }),
+        context({ data_inicio: "2026-11-16T23:30:00-03:00" }, { fuso: "America/Sao_Paulo" }),
       ),
     ).toBe("11/16/2026");
   });
 
-  it("mudar o fuso da organização muda o dia — prova de que o fuso é lido", () => {
-    const valor = "2026-11-17T02:30:00Z";
-    expect(renderTemplate("{{data_inicio|data}}", contexto({ data_inicio: valor }, { fuso: "UTC" }))).toBe(
+  it("changing the organization timezone changes the day, proving the timezone is read", () => {
+    const value = "2026-11-17T02:30:00Z";
+    expect(renderTemplate("{{data_inicio|data}}", context({ data_inicio: value }, { fuso: "UTC" }))).toBe(
       "11/17/2026",
     );
     expect(
       renderTemplate(
         "{{data_inicio|data}}",
-        contexto({ data_inicio: valor }, { fuso: "America/Sao_Paulo" }),
+        context({ data_inicio: value }, { fuso: "America/Sao_Paulo" }),
       ),
     ).toBe("11/16/2026");
   });
 
-  it("hora sem fuso declarado é hora de parede: o dia não escorrega", () => {
+  it("timestamps without a declared timezone are wall-clock time: the day does not shift", () => {
     expect(
-      renderTemplate("{{data_inicio|data}}", contexto({ data_inicio: "2026-11-16T12:00:00" })),
+      renderTemplate("{{data_inicio|data}}", context({ data_inicio: "2026-11-16T12:00:00" })),
     ).toBe("11/16/2026");
   });
 
-  it("a hora é descartada na saída — o cliente lê a data, não o timestamp", () => {
+  it("output discards time: the customer reads the date, not the timestamp", () => {
     expect(
       renderTemplate(
         "{{data_inicio|data}}",
-        contexto({ data_inicio: "2026-11-16T12:00:00Z" }, { fuso: "America/Sao_Paulo" }),
+        context({ data_inicio: "2026-11-16T12:00:00Z" }, { fuso: "America/Sao_Paulo" }),
       ),
     ).toBe("11/16/2026");
   });
 });
 
-describe("(f) mensagem real de automação com duas datas", () => {
-  const campos = {
+describe("(f) real automation message with two dates", () => {
+  const fields = {
     data_inicio: "2026-11-16",
     data_fim: "2026-12-01",
   };
 
-  it("WhatsApp: o corpo do passo sai com as duas datas no formato do cliente", () => {
-    const corpo =
+  it("WhatsApp: the step body includes both dates in the customer's format", () => {
+    const body =
       "Oi {{primeiro_nome}}! Sua reserva é de {{data_inicio|data}} a {{data_fim|data}}. Qualquer coisa, é só responder aqui.";
-    expect(renderTemplate(corpo, contexto(campos))).toBe(
+    expect(renderTemplate(body, context(fields))).toBe(
       "Oi Ana! Sua reserva é de 11/16/2026 a 12/01/2026. Qualquer coisa, é só responder aqui.",
     );
   });
 
-  it("e-mail: assunto e corpo saem com as duas datas, sem token cru sobrando", () => {
-    const assunto = "Reserva confirmada para {{data_inicio|data}}";
-    const corpo =
+  it("email: subject and body include both dates without unresolved tokens", () => {
+    const subject = "Reserva confirmada para {{data_inicio|data}}";
+    const body =
       "<p>Olá, {{nome}}.</p><p>Começamos em {{data_inicio|data}} e terminamos em {{data_fim|data}}.</p>";
-    const assuntoPronto = renderTemplate(assunto, contexto(campos));
-    const corpoPronto = renderTemplate(corpo, contexto(campos));
-    expect(assuntoPronto).toBe("Reserva confirmada para 11/16/2026");
-    expect(corpoPronto).toBe(
+    const subjectReady = renderTemplate(subject, context(fields));
+    const bodyReady = renderTemplate(body, context(fields));
+    expect(subjectReady).toBe("Reserva confirmada para 11/16/2026");
+    expect(bodyReady).toBe(
       "<p>Olá, Ana.</p><p>Começamos em 11/16/2026 e terminamos em 12/01/2026.</p>",
     );
-    expect(corpoPronto).not.toContain("2026-11-16");
-    expect(corpoPronto).not.toContain("{{");
+    expect(bodyReady).not.toContain("2026-11-16");
+    expect(bodyReady).not.toContain("{{");
   });
 
-  it("o follow-up usa o MESMO interpolador (uma data, um formato)", () => {
+  it("follow-up uses the SAME interpolator: one date, one format", () => {
     expect(
       renderizarTextoDeFollowup(
         "Oi {{primeiro_nome}}, sua reserva é {{data_inicio|data}}.",
-        contexto(campos),
+        context(fields),
       ),
     ).toBe("Oi Ana, sua reserva é 11/16/2026.");
   });

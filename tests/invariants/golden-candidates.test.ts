@@ -21,36 +21,36 @@ function sql(script: string): string {
   ).trim();
 }
 
-const ultimaLinha = (saida: string) => saida.split("\n").pop() ?? "";
+const lastRow = (output: string) => output.split("\n").pop() ?? "";
 
-function contarComo(usuario: string, consulta: string): number {
-  const saida = sql(`
+function count(user: string, query: string): number {
+  const output = sql(`
     set role authenticated;
-    select set_config('request.jwt.claims', '{"sub":"${usuario}"}', false);
-    ${consulta}
+    select set_config('request.jwt.claims', '{"sub":"${user}"}', false);
+    ${query}
   `);
-  const n = ultimaLinha(saida);
-  if (!/^\d+$/.test(n)) throw new Error(`saída inesperada do psql: ${saida}`);
+  const n = lastRow(output);
+  if (!/^\d+$/.test(n)) throw new Error(`saída inesperada do psql: ${output}`);
   return Number(n);
 }
 
-const ORG_A = "04280428-0000-4000-8000-00000000000a";
+const ORG = "04280428-0000-4000-8000-00000000000a";
 const ORG_B = "04280428-0000-4000-8000-00000000000b";
-const AGENTE_A = "04280428-1111-4000-8000-00000000000a";
-const AGENTE_B = "04280428-1111-4000-8000-00000000000b";
-const MOTIVO = "probe_matched_without_hard_match";
-/** Marca das linhas semeadas pela poda: só elas entram na conta de quem sobrou. */
-const SKILL_DA_PODA = "poda-0428";
+const AGENT = "04280428-1111-4000-8000-00000000000a";
+const AGENT_B = "04280428-1111-4000-8000-00000000000b";
+const REASON = "probe_matched_without_hard_match";
 
-/** Tenta o `insert` como postgres: 'recusado' se o CHECK barrou; se aceitar, o psql falha e o teste junto. */
-function tentarInserir(valores: string): string {
-  return ultimaLinha(
+const SKILL_OF_PODA = "poda-0428";
+
+
+function tryInsert(values: string): string {
+  return lastRow(
     sql(`
       do $$
       begin
         insert into public.golden_candidates
           (organization_id, job_id, fonte, skill, motivo, estagio_sugerido, estagio_confirmado)
-          values ${valores};
+          values ${values};
         raise exception 'aceitou a linha híbrida';
       exception when check_violation then null;
       end
@@ -63,43 +63,43 @@ function tentarInserir(valores: string): string {
 beforeAll(() => {
   sql(`
     insert into auth.users (id, email) values
-      ('${AGENTE_A}', 'golden-0428-a@invariant.test'),
-      ('${AGENTE_B}', 'golden-0428-b@invariant.test')
+      ('${AGENT}', 'golden-0428-a@invariant.test'),
+      ('${AGENT_B}', 'golden-0428-b@invariant.test')
       on conflict do nothing;
     insert into public.organizations (id, slug, legal_name, display_name) values
-      ('${ORG_A}', 'golden-0428-a', 'Golden 0428 A', 'Golden A'),
+      ('${ORG}', 'golden-0428-a', 'Golden 0428 A', 'Golden A'),
       ('${ORG_B}', 'golden-0428-b', 'Golden 0428 B', 'Golden B')
       on conflict (id) do nothing;
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-      ('${AGENTE_A}', '${ORG_A}', 'agent', now()),
-      ('${AGENTE_B}', '${ORG_B}', 'agent', now())
+      ('${AGENT}', '${ORG}', 'agent', now()),
+      ('${AGENT_B}', '${ORG_B}', 'agent', now())
       on conflict do nothing;
     insert into public.golden_candidates (organization_id, job_id, fonte, skill, motivo)
-    select v.org, gen_random_uuid(), 'skill_match_miss', 'agendar', '${MOTIVO}'
-      from (values ('${ORG_A}'::uuid), ('${ORG_B}'::uuid)) as v(org)
+    select v.org, gen_random_uuid(), 'skill_match_miss', 'agendar', '${REASON}'
+      from (values ('${ORG}'::uuid), ('${ORG_B}'::uuid)) as v(org)
      where not exists (select 1 from public.golden_candidates g where g.organization_id = v.org);
   `);
 });
 
-describe("golden_candidates — isolamento entre organizações", () => {
+describe("golden_candidates — isolation between organizations", () => {
   it.each([
-    ["A", AGENTE_A, ORG_A, ORG_B],
-    ["B", AGENTE_B, ORG_B, ORG_A],
-  ])("o membro de %s lê os da própria organização e ZERO dos do vizinho", (_lado, usuario, propria, vizinha) => {
+    ["A", AGENT, ORG, ORG_B],
+    ["B", AGENT_B, ORG_B, ORG],
+  ])("the member of %s reads his own organization's and ZERO his neighbor's", (side, user, own, neighbor) => {
     expect(
-      contarComo(usuario, `select count(*) from public.golden_candidates where organization_id = '${propria}';`),
+      count(user, `select count(*) from public.golden_candidates where organization_id = '${own}';`),
     ).toBeGreaterThan(0);
     expect(
-      contarComo(usuario, `select count(*) from public.golden_candidates where organization_id = '${vizinha}';`),
+      count(user, `select count(*) from public.golden_candidates where organization_id = '${neighbor}';`),
     ).toBe(0);
-    // Sem filtro, como um cliente do PostgREST pediria a tabela toda.
-    expect(contarComo(usuario, "select count(*) from public.golden_candidates;")).toBe(
-      contarComo(usuario, `select count(*) from public.golden_candidates where organization_id = '${propria}';`),
+
+    expect(count(user, "select count(*) from public.golden_candidates;")).toBe(
+      count(user, `select count(*) from public.golden_candidates where organization_id = '${own}';`),
     );
   });
 
-  it("a anon key não lê nada", () => {
-    const saida = sql(`
+  it("the anon key doesn't read anything", () => {
+    const output = sql(`
       set role anon;
       do $$
       begin
@@ -110,71 +110,71 @@ describe("golden_candidates — isolamento entre organizações", () => {
       $$;
       select 'recusado';
     `);
-    expect(ultimaLinha(saida)).toBe("recusado");
+    expect(lastRow(output)).toBe("recusado");
   });
 
-  it("ninguém com sessão ESCREVE: só o servidor grava o candidato", () => {
+  it("no one with a session WRITE: only the server writes the candidate", () => {
     sql(`
       set role authenticated;
-      select set_config('request.jwt.claims', '{"sub":"${AGENTE_A}"}', false);
+      select set_config('request.jwt.claims', '{"sub":"${AGENT}"}', false);
       do $$
       begin
         insert into public.golden_candidates (organization_id, job_id, fonte, skill, motivo)
-          values ('${ORG_A}', gen_random_uuid(), 'skill_match_miss', 'forjada pela sessão', '${MOTIVO}');
+          values ('${ORG}', gen_random_uuid(), 'skill_match_miss', 'forjada pela sessão', '${REASON}');
       exception when others then null;
       end
       $$;
       do $$
       begin
-        update public.golden_candidates set skill = 'reescrita' where organization_id = '${ORG_A}';
+        update public.golden_candidates set skill = 'reescrita' where organization_id = '${ORG}';
       exception when others then null;
       end
       $$;
       do $$
       begin
-        delete from public.golden_candidates where organization_id = '${ORG_A}';
+        delete from public.golden_candidates where organization_id = '${ORG}';
       exception when others then null;
       end
       $$;
     `);
     expect(
-      ultimaLinha(
+      lastRow(
         sql("select count(*) from public.golden_candidates where skill in ('forjada pela sessão', 'reescrita');"),
       ),
     ).toBe("0");
     expect(
-      ultimaLinha(sql(`select count(*) from public.golden_candidates where organization_id = '${ORG_A}' and skill = 'agendar';`)),
+      lastRow(sql(`select count(*) from public.golden_candidates where organization_id = '${ORG}' and skill = 'agendar';`)),
     ).not.toBe("0");
   });
 });
 
-describe("golden_candidates — a forma da linha", () => {
+describe("golden_candidates — the shape of the line", () => {
   it.each([
-    ["near-miss com estágio", `('${ORG_A}', gen_random_uuid(), 'skill_match_miss', 's', '${MOTIVO}', 'x', null)`],
-    ["near-miss sem motivo", `('${ORG_A}', gen_random_uuid(), 'skill_match_miss', 's', null, null, null)`],
-    ["divergência com skill", `('${ORG_A}', gen_random_uuid(), 'stage_classifier_divergence', 's', null, 'a', 'b')`],
-    ["divergência sem o estágio confirmado", `('${ORG_A}', gen_random_uuid(), 'stage_classifier_divergence', null, null, 'a', null)`],
-    ["fonte desconhecida", `('${ORG_A}', gen_random_uuid(), 'texto_do_cliente', 's', '${MOTIVO}', null, null)`],
-  ])("o CHECK recusa a linha híbrida: %s", (_caso, valores) => {
-    expect(tentarInserir(valores)).toBe("recusado");
+    ["near-miss com estágio", `('${ORG}', gen_random_uuid(), 'skill_match_miss', 's', '${REASON}', 'x', null)`],
+    ["near-miss sem motivo", `('${ORG}', gen_random_uuid(), 'skill_match_miss', 's', null, null, null)`],
+    ["divergência com skill", `('${ORG}', gen_random_uuid(), 'stage_classifier_divergence', 's', null, 'a', 'b')`],
+    ["divergência sem o estágio confirmado", `('${ORG}', gen_random_uuid(), 'stage_classifier_divergence', null, null, 'a', null)`],
+    ["fonte desconhecida", `('${ORG}', gen_random_uuid(), 'texto_do_cliente', 's', '${REASON}', null, null)`],
+  ])("CHECK refuses hybrid line: %s", (caseValue, values) => {
+    expect(tryInsert(values)).toBe("recusado");
   });
 
-  it("o retry do mesmo turno não duplica: uma linha por (job, skill) e uma por job na divergência", () => {
+  it("the retry of the same shift does not duplicate: one line per (job, skill) and one per job in the divergence", () => {
     const job = "04280428-2222-4000-8000-000000000001";
     sql(`
       insert into public.golden_candidates (organization_id, job_id, fonte, skill, motivo)
-        values ('${ORG_A}', '${job}', 'skill_match_miss', 'agendar', '${MOTIVO}') on conflict do nothing;
+        values ('${ORG}', '${job}', 'skill_match_miss', 'agendar', '${REASON}') on conflict do nothing;
       insert into public.golden_candidates (organization_id, job_id, fonte, skill, motivo)
-        values ('${ORG_A}', '${job}', 'skill_match_miss', 'agendar', '${MOTIVO}') on conflict do nothing;
+        values ('${ORG}', '${job}', 'skill_match_miss', 'agendar', '${REASON}') on conflict do nothing;
       insert into public.golden_candidates (organization_id, job_id, fonte, skill, motivo)
-        values ('${ORG_A}', '${job}', 'skill_match_miss', 'orcamento', '${MOTIVO}') on conflict do nothing;
+        values ('${ORG}', '${job}', 'skill_match_miss', 'orcamento', '${REASON}') on conflict do nothing;
       insert into public.golden_candidates (organization_id, job_id, fonte, estagio_sugerido, estagio_confirmado)
-        values ('${ORG_A}', '${job}', 'stage_classifier_divergence', 'a', 'b') on conflict do nothing;
+        values ('${ORG}', '${job}', 'stage_classifier_divergence', 'a', 'b') on conflict do nothing;
       insert into public.golden_candidates (organization_id, job_id, fonte, estagio_sugerido, estagio_confirmado)
-        values ('${ORG_A}', '${job}', 'stage_classifier_divergence', 'a', 'c') on conflict do nothing;
+        values ('${ORG}', '${job}', 'stage_classifier_divergence', 'a', 'c') on conflict do nothing;
     `);
     expect(
-      ultimaLinha(
+      lastRow(
         sql(`select string_agg(fonte || ':' || coalesce(skill, '-'), ',' order by fonte, skill)
                from public.golden_candidates where job_id = '${job}';`),
       ),
@@ -182,49 +182,49 @@ describe("golden_candidates — a forma da linha", () => {
   });
 });
 
-describe("fn_expurgar_candidatos_do_golden — o prazo, com o piso no corpo", () => {
-  function semear(): void {
+describe("fn_expurgar_candidatos_do_golden — the deadline, with the floor on the body", () => {
+  function seed(): void {
     sql(`
-      delete from public.golden_candidates where skill = '${SKILL_DA_PODA}';
+      delete from public.golden_candidates where skill = '${SKILL_OF_PODA}';
       insert into public.golden_candidates (organization_id, job_id, fonte, skill, motivo, created_at) values
-        ('${ORG_A}', gen_random_uuid(), 'skill_match_miss', '${SKILL_DA_PODA}', '${MOTIVO}', now() - interval '10 days'),
-        ('${ORG_A}', gen_random_uuid(), 'skill_match_miss', '${SKILL_DA_PODA}', '${MOTIVO}', now() - interval '40 days'),
-        ('${ORG_B}', gen_random_uuid(), 'skill_match_miss', '${SKILL_DA_PODA}', '${MOTIVO}', now() - interval '120 days');
+        ('${ORG}', gen_random_uuid(), 'skill_match_miss', '${SKILL_OF_PODA}', '${REASON}', now() - interval '10 days'),
+        ('${ORG}', gen_random_uuid(), 'skill_match_miss', '${SKILL_OF_PODA}', '${REASON}', now() - interval '40 days'),
+        ('${ORG_B}', gen_random_uuid(), 'skill_match_miss', '${SKILL_OF_PODA}', '${REASON}', now() - interval '120 days');
     `);
   }
   const restam = () =>
-    Number(ultimaLinha(sql(`select count(*) from public.golden_candidates where skill = '${SKILL_DA_PODA}';`)));
+    Number(lastRow(sql(`select count(*) from public.golden_candidates where skill = '${SKILL_OF_PODA}';`)));
 
-  it(`sem número, vale o padrão (${RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO} dias): só o de 120 dias sai, de qualquer organização`, () => {
-    semear();
+  it(`without a number, the standard applies (${RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO} days): only 120 days are issued, from any organization`, () => {
+    seed();
     sql("select public.fn_expurgar_candidatos_do_golden(null, 1000);");
     expect(restam()).toBe(2);
   });
 
-  it(`abaixo do piso (${RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO} dias) vale o piso: pedir 1 dia não apaga o de 10`, () => {
-    semear();
+  it(`below the floor (${RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO} days) is worth the floor: asking for 1 day does not erase 10`, () => {
+    seed();
     sql("select public.fn_expurgar_candidatos_do_golden(1, 1000);");
     expect(restam()).toBe(1);
   });
 
-  it("o limite do lote vale", () => {
-    semear();
-    expect(ultimaLinha(sql("select public.fn_expurgar_candidatos_do_golden(1, 1);"))).toBe("1");
+  it("the lot limit is valid", () => {
+    seed();
+    expect(lastRow(sql("select public.fn_expurgar_candidatos_do_golden(1, 1);"))).toBe("1");
     expect(restam()).toBe(2);
   });
 
-  it.each(["authenticated", "anon"])("%s não executa a poda — só o service_role", (papel) => {
-    const saida = sql(`
-      set role ${papel};
+  it.each(["authenticated", "anon"])("%s does not perform pruning — only the service_role", (role) => {
+    const output = sql(`
+      set role ${role};
       do $$
       begin
         perform public.fn_expurgar_candidatos_do_golden(30, 1000);
-        raise exception '${papel} executou';
+        raise exception '${role} executou';
       exception when insufficient_privilege then null;
       end
       $$;
       select 'recusado';
     `);
-    expect(ultimaLinha(saida)).toBe("recusado");
+    expect(lastRow(output)).toBe("recusado");
   });
 });

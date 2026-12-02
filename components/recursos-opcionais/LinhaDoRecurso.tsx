@@ -11,7 +11,7 @@ import {
   type RecursoOpcional,
 } from "@/lib/recursos-opcionais/catalogo";
 
-const VARIANTE: Record<EstadoDoRecurso, "success" | "neutral" | "info" | "warning"> = {
+const VARIANT: Record<EstadoDoRecurso, "success" | "neutral" | "info" | "warning"> = {
   ligado: "success",
   desligado: "neutral",
   varia: "info",
@@ -19,47 +19,41 @@ const VARIANTE: Record<EstadoDoRecurso, "success" | "neutral" | "info" | "warnin
   nao_lido: "warning",
 };
 
-/**
- * Uma linha do mapa de recursos opcionais. Só LEITURA: o botão leva à tela onde
- * a chave mora, e é lá que se liga — nunca aqui (doc 80).
- */
 export function LinhaDoRecurso({
-  recurso,
-  estado,
-  rotuloDoEstado,
-  ajustar,
-  idioma,
+  recurso: feature,
+  estado: state,
+  rotuloDoEstado: labelOfState,
+  ajustar: adjust,
+  idioma: language,
 }: {
   recurso: RecursoOpcional;
   estado: EstadoDoRecurso;
-  /** Já traduzido — cada tela escolhe a voz (ex.: "Disponível nesta instalação"). */
   rotuloDoEstado: string;
-  /** `null` = sem botão (não há tela, ou quem vê não pode abri-la). */
   ajustar: string | null;
   idioma: Idioma;
 }) {
   return (
     <li
       className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-start sm:justify-between"
-      data-recurso={recurso.id}
+      data-recurso={feature.id}
     >
       <div className="min-w-0 space-y-1">
-        <p className="font-medium">{traduzir(recurso.nome, idioma)}</p>
-        <p className="text-sm text-muted-foreground">{traduzir(recurso.oQueFaz, idioma)}</p>
-        {recurso.comoLigar && (
-          <p className="text-sm text-muted-foreground">{traduzir(recurso.comoLigar, idioma)}</p>
+        <p className="font-medium">{traduzir(feature.nome, language)}</p>
+        <p className="text-sm text-muted-foreground">{traduzir(feature.oQueFaz, language)}</p>
+        {feature.comoLigar && (
+          <p className="text-sm text-muted-foreground">{traduzir(feature.comoLigar, language)}</p>
         )}
         <p className="text-xs text-muted-foreground">
-          {traduzir(ROTULO_DE_QUEM_DECIDE[recurso.quemDecide], idioma)} ·{" "}
-          {traduzir(ROTULO_DO_PADRAO[recurso.padrao], idioma)}
+          {traduzir(ROTULO_DE_QUEM_DECIDE[feature.quemDecide], language)} ·{" "}
+          {traduzir(ROTULO_DO_PADRAO[feature.padrao], language)}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <Badge variant={VARIANTE[estado]}>{rotuloDoEstado}</Badge>
-        {ajustar && (
+        <Badge variant={VARIANT[state]}>{labelOfState}</Badge>
+        {adjust && (
           <Button asChild size="sm" variant="outline">
-            <Link href={ajustar} aria-label={`${traduzir("Adjust", idioma)}: ${traduzir(recurso.nome, idioma)}`}>
-              {traduzir("Adjust", idioma)}
+            <Link href={adjust} aria-label={`${traduzir("Adjust", language)}: ${traduzir(feature.nome, language)}`}>
+              {traduzir("Adjust", language)}
             </Link>
           </Button>
         )}

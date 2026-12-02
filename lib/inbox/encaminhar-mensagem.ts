@@ -1,4 +1,4 @@
-/** ENCAMINHAR UMA MENSAGEM — o gesto do botão "Encaminhar" do chat (#2835). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -16,8 +16,8 @@ import type { Message } from "@/lib/types/messaging";
 
 type SB = SupabaseClient;
 
-/** As colunas da mensagem de origem que o encaminhamento de fato lê. */
-const COLUNAS_DA_ORIGEM =
+
+const COLUMNS_OF_SOURCE =
   "id, organization_id, conversation_id, type, body, media_url, media_storage_path, media_mime, revoked_at";
 
 export interface MensagemDeOrigem {
@@ -33,21 +33,15 @@ export interface MensagemDeOrigem {
 }
 
 export interface EncaminharParams {
-  /** A mensagem do chat que será encaminhada. */
+
   messageId: string;
-  /** A conversa de destino — existente e acessível à organização. */
+
   conversationIdDestino: string;
-  /**
-   * De ONDE veio o pedido. A rota de encaminhamento é de sessão (navegador), e
-   * é o que permite a regra "a conversa fica com quem atendeu" valer também …
-   */
+
   via: "session" | "token";
 }
 
-/**
- * O motivo pelo qual esta origem NÃO pode ser encaminhada — ou `null` quando
- * nada impede.
- */
+
 export type MotivoNaoEncaminhavel =
   | "apagada"
   | "midia_aguardando"
@@ -55,23 +49,20 @@ export type MotivoNaoEncaminhavel =
   | "midia_indisponivel"
   | "sem_conteudo";
 
-export function motivoParaNaoEncaminhar(origem: MensagemDeOrigem): MotivoNaoEncaminhavel | null {
-  if (origem.revoked_at) return "apagada";
-  // Sem texto e sem mídia NENHUMA — nem a externa, nem o objeto no nosso
-  // Storage: não há o que transportar.
-  if (!origem.body && !origem.media_url && !origem.media_storage_path) return "sem_conteudo";
+export function motivoParaNaoEncaminhar(source: MensagemDeOrigem): MotivoNaoEncaminhavel | null {
+  if (source.revoked_at) return "apagada";
+
+
+  if (!source.body && !source.media_url && !source.media_storage_path) return "sem_conteudo";
   return null;
 }
 
-/**
- * A frase do motivo, por LITERAL — um ramo por código, para o `traduzir`
- * receber texto que o código escreveu (nunca uma chave montada em runtime).
- */
+
 export function mensagemDoMotivo(
-  motivo: MotivoNaoEncaminhavel,
-  t: (texto: string) => string,
+  reason: MotivoNaoEncaminhavel,
+  t: (text: string) => string,
 ): string {
-  switch (motivo) {
+  switch (reason) {
     case "apagada":
       return t("This message was deleted and can't be forwarded.");
     case "midia_aguardando":
@@ -82,8 +73,8 @@ export function mensagemDoMotivo(
       return t(
         "I couldn't prepare this message's media for forwarding. Try again in a moment.",
       );
-    // Sem "tente de novo": esta mídia nunca vai poder ser copiada (ex.: a
-    // proposta em PDF, que mora fora da pasta da conversa).
+
+
     case "midia_indisponivel":
       return t("This media can't be forwarded.");
     case "sem_conteudo":
@@ -91,43 +82,43 @@ export function mensagemDoMotivo(
   }
 }
 
-/** O corpo `input` do envio, montado a partir da mensagem de origem. */
+
 export function montarEntradaDeEncaminhamento(
-  origem: MensagemDeOrigem,
-  conversationIdDestino: string,
-  midia: MidiaParaEncaminhar,
+  source: MensagemDeOrigem,
+  conversationIdDestination: string,
+  media: MidiaParaEncaminhar,
 ): SendMessageInput {
-  const temMidia = midia.tipo === "copia" || midia.tipo === "externa";
-  const entrada: SendMessageInput = {
-    conversation_id: conversationIdDestino,
-    // Com mídia, o tipo é o da origem (image/video/…); só texto é `text`.
-    type: (temMidia ? (origem.type ?? "text") : "text") as SendMessageInput["type"],
+  const hasMedia = media.tipo === "copia" || media.tipo === "externa";
+  const entry: SendMessageInput = {
+    conversation_id: conversationIdDestination,
+
+    type: (hasMedia ? (source.type ?? "text") : "text") as SendMessageInput["type"],
     metadata: {
-      forwarded_from_message_id: origem.id,
-      forwarded_from_conversation_id: origem.conversation_id,
+      forwarded_from_message_id: source.id,
+      forwarded_from_conversation_id: source.conversation_id,
     },
   };
-  if (origem.body) entrada.body = origem.body;
-  // Mídia do NOSSO Storage vai por `media_storage_path` — o handler assina o
-  // objeto e manda a URL assinada. A URL crua do provedor NUNCA viaja daqui.
-  if (midia.tipo === "copia") {
-    entrada.media_storage_path = midia.media_storage_path;
-    if (midia.media_mime) entrada.media_mime = midia.media_mime;
-  } else if (midia.tipo === "externa") {
-    entrada.media_url = midia.media_url;
-    if (midia.media_mime) entrada.media_mime = midia.media_mime;
+  if (source.body) entry.body = source.body;
+
+
+  if (media.tipo === "copia") {
+    entry.media_storage_path = media.media_storage_path;
+    if (media.media_mime) entry.media_mime = media.media_mime;
+  } else if (media.tipo === "externa") {
+    entry.media_url = media.media_url;
+    if (media.media_mime) entry.media_mime = media.media_mime;
   }
-  return entrada;
+  return entry;
 }
 
 /**
  * Lê a mensagem de origem da organização. `404` quando não existe (ou é de
  * outra organização — o filtro por `organization_id` é o que separa os …
  */
-async function lerOrigem(supabase: SB, ctx: HandlerCtx, messageId: string): Promise<MensagemDeOrigem> {
+async function readSource(supabase: SB, ctx: HandlerCtx, messageId: string): Promise<MensagemDeOrigem> {
   const { data, error } = await supabase
     .from("messages")
-    .select(COLUNAS_DA_ORIGEM)
+    .select(COLUMNS_OF_SOURCE)
     .eq("id", messageId)
     .eq("organization_id", ctx.organization_id)
     .maybeSingle();
@@ -146,28 +137,25 @@ async function lerOrigem(supabase: SB, ctx: HandlerCtx, messageId: string): Prom
   return data as unknown as MensagemDeOrigem;
 }
 
-/**
- * Valida o destino e FALHA ALTO quando ele não tem canal que possa enviar
- * (critério c). As três recusas, do mais óbvio ao mais sutil:
- */
-async function validarDestino(
+
+async function validateDestination(
   supabase: SB,
   ctx: HandlerCtx,
-  conversationIdDestino: string,
+  conversationIdDestination: string,
 ): Promise<void> {
-  const t = (texto: string) => traduzir(texto, ctx.idioma ?? "en");
+  const t = (text: string) => traduzir(text, ctx.idioma ?? "en");
 
-  const { data: destino, error: erroDestino } = await supabase
+  const { data: destination, error: errorDestination } = await supabase
     .from("conversations")
     .select("id, channel_session_id")
-    .eq("id", conversationIdDestino)
+    .eq("id", conversationIdDestination)
     .eq("organization_id", ctx.organization_id)
     .maybeSingle();
-  if (erroDestino) {
-    throw new ApiError(500, "internal_error", undefined, ctx.requestId, erroDestino.message);
+  if (errorDestination) {
+    throw new ApiError(500, "internal_error", undefined, ctx.requestId, errorDestination.message);
   }
-  const linha = destino as { id: string; channel_session_id: string | null } | null;
-  if (!linha) {
+  const row = destination as { id: string; channel_session_id: string | null } | null;
+  if (!row) {
     throw new ApiError(
       422,
       "destino_invalido",
@@ -176,7 +164,7 @@ async function validarDestino(
       t("Choose a destination conversation from this organization."),
     );
   }
-  if (!linha.channel_session_id) {
+  if (!row.channel_session_id) {
     throw new ApiError(
       422,
       "destino_sem_canal",
@@ -186,16 +174,16 @@ async function validarDestino(
     );
   }
 
-  const { data: sessao, error: erroSessao } = await supabase
+  const { data: session, error: errorSession } = await supabase
     .from("channel_sessions")
     .select("id, metadata")
-    .eq("id", linha.channel_session_id)
+    .eq("id", row.channel_session_id)
     .eq("organization_id", ctx.organization_id)
     .maybeSingle();
-  if (erroSessao) {
-    throw new ApiError(500, "internal_error", undefined, ctx.requestId, erroSessao.message);
+  if (errorSession) {
+    throw new ApiError(500, "internal_error", undefined, ctx.requestId, errorSession.message);
   }
-  if (!sessao) {
+  if (!session) {
     throw new ApiError(
       422,
       "destino_sem_canal",
@@ -204,7 +192,7 @@ async function validarDestino(
       t("The destination conversation has no sending channel."),
     );
   }
-  if (canalDesativado((sessao as { metadata?: unknown }).metadata)) {
+  if (canalDesativado((session as { metadata?: unknown }).metadata)) {
     throw new ApiError(
       422,
       "canal_desativado",
@@ -215,46 +203,43 @@ async function validarDestino(
   }
 }
 
-/**
- * Encaminha a mensagem `messageId` para a conversa `conversationIdDestino`,
- * pelo MESMO caminho de envio do Inbox (`sendMessageHandler`).
- */
+
 export async function encaminharMensagem(
   supabase: SB,
   ctx: HandlerCtx,
   params: EncaminharParams,
 ): Promise<Message> {
-  const t = (texto: string) => traduzir(texto, ctx.idioma ?? "en");
-  const origem = await lerOrigem(supabase, ctx, params.messageId);
+  const t = (text: string) => traduzir(text, ctx.idioma ?? "en");
+  const source = await readSource(supabase, ctx, params.messageId);
 
-  const motivo = motivoParaNaoEncaminhar(origem);
-  if (motivo) {
-    throw new ApiError(422, "nao_encaminhavel", undefined, ctx.requestId, mensagemDoMotivo(motivo, t));
+  const reason = motivoParaNaoEncaminhar(source);
+  if (reason) {
+    throw new ApiError(422, "nao_encaminhavel", undefined, ctx.requestId, mensagemDoMotivo(reason, t));
   }
 
-  // O destino primeiro: recusar antes de copiar qualquer objeto evita encher a
-  // pasta de uma conversa que nem pode receber.
-  await validarDestino(supabase, ctx, params.conversationIdDestino);
 
-  const midia = await resolverMidiaDoEncaminhamento(origem, params.conversationIdDestino);
-  if (midia.tipo === "aguardando" || midia.tipo === "falhou" || midia.tipo === "fora_da_conversa") {
-    const motivoDaMidia: MotivoNaoEncaminhavel =
-      midia.tipo === "aguardando"
+
+  await validateDestination(supabase, ctx, params.conversationIdDestino);
+
+  const media = await resolverMidiaDoEncaminhamento(source, params.conversationIdDestino);
+  if (media.tipo === "aguardando" || media.tipo === "falhou" || media.tipo === "fora_da_conversa") {
+    const reasonOfMedia: MotivoNaoEncaminhavel =
+      media.tipo === "aguardando"
         ? "midia_aguardando"
-        : midia.tipo === "falhou"
+        : media.tipo === "falhou"
           ? "midia_falhou"
           : "midia_indisponivel";
-    throw new ApiError(422, "nao_encaminhavel", undefined, ctx.requestId, mensagemDoMotivo(motivoDaMidia, t));
+    throw new ApiError(422, "nao_encaminhavel", undefined, ctx.requestId, mensagemDoMotivo(reasonOfMedia, t));
   }
 
   const message = await sendMessageHandler(
     supabase,
     ctx,
-    montarEntradaDeEncaminhamento(origem, params.conversationIdDestino, midia),
+    montarEntradaDeEncaminhamento(source, params.conversationIdDestino, media),
   );
 
-  // Encaminhar é responder: a conversa do destino é assumida pela MESMA regra
-  // do envio normal, quando a empresa ligou "a conversa fica com quem atendeu".
+
+
   await assumirConversaAposEnvio({
     supabase,
     organizationId: ctx.organization_id,

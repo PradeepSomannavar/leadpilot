@@ -3,56 +3,47 @@ import "server-only";
 import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 
-/** BUSCAR O FEED DA REVENDA — de dentro da rede, com a URL escolhida por alguém. */
 
-/** O teto do feed: 8 MB é folgado para 100 mil itens de loja de bairro. */
+
+
 export const TETO_DO_FEED_BYTES = 8 * 1024 * 1024;
 
-/**
- * O prazo da busca INTEIRA — saltos e corpo juntos. Um prazo por salto deixaria
- * um feed com 3 redirecionamentos lentos prender a rota e o cron por 80 s.
- */
-const PRAZO_MS = 20_000;
 
-/** Quantos saltos ainda são "o mesmo link" (http→https, CDN da revenda). */
-const MAXIMO_DE_SALTOS = 3;
+const DEADLINE_MS = 20_000;
+
+
+const MAX_JUMPS = 3;
 
 export type LeituraDoFeedRemoto = { ok: true; texto: string } | { ok: false; motivo: string };
 
-/**
- * Lê aos poucos e PARA ao passar do teto — `null` quando passou.
- * Mesmo desenho de `lerAteOTeto` (lib/catalogo/fotos-por-url.ts).
- */
-async function lerAteOTeto(resposta: Response): Promise<string | null> {
-  const leitor = resposta.body?.getReader();
-  if (!leitor) return "";
-  const decodificador = new TextDecoder();
-  let recebido = 0;
-  let texto = "";
+
+async function readUpToLimit(response: Response): Promise<string | null> {
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const decoder = new TextDecoder();
+  let received = 0;
+  let text = "";
   for (;;) {
-    const { done, value } = await leitor.read();
+    const { done, value } = await reader.read();
     if (done) break;
-    recebido += value.byteLength;
-    if (recebido > TETO_DO_FEED_BYTES) {
-      await leitor.cancel().catch(() => undefined);
+    received += value.byteLength;
+    if (received > TETO_DO_FEED_BYTES) {
+      await reader.cancel().catch(() => undefined);
       return null;
     }
-    texto += decodificador.decode(value, { stream: true });
+    text += decoder.decode(value, { stream: true });
   }
-  return texto + decodificador.decode();
+  return text + decoder.decode();
 }
 
-/**
- * O texto do feed, ou o motivo da recusa. Nunca lança: quem chama decide o que
- * fazer com a falha (a rota responde 422;
- */
+
 export async function buscarFeedDaUrl(url: string): Promise<LeituraDoFeedRemoto> {
-  let destino = url;
-  const prazo = AbortSignal.timeout(PRAZO_MS);
-  for (let salto = 0; salto <= MAXIMO_DE_SALTOS; salto += 1) {
+  let destination = url;
+  const deadline = AbortSignal.timeout(DEADLINE_MS);
+  for (let jump = 0; jump <= MAX_JUMPS; jump += 1) {
     try {
-      assertSafeOutboundUrl(destino);
-      await assertDestinoResolvidoSeguro(new URL(destino).hostname);
+      assertSafeOutboundUrl(destination);
+      await assertDestinoResolvidoSeguro(new URL(destination).hostname);
     } catch {
       return {
         ok: false,
@@ -60,51 +51,51 @@ export async function buscarFeedDaUrl(url: string): Promise<LeituraDoFeedRemoto>
       };
     }
 
-    let resposta: Response;
+    let response: Response;
     try {
-      resposta = await fetch(destino, {
+      response = await fetch(destination, {
         redirect: "manual",
-        signal: prazo,
+        signal: deadline,
         headers: { accept: "application/json, text/csv;q=0.9, */*;q=0.5" },
       });
-    } catch (erro) {
-      const detalhe = erro instanceof Error ? erro.message : String(erro);
-      return { ok: false, motivo: `couldn't fetch the feed (${detalhe.slice(0, 200)})` };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      return { ok: false, motivo: `couldn't fetch the feed (${detail.slice(0, 200)})` };
     }
 
-    // O salto é conferido no PRÓXIMO giro do laço, com a guarda rodando antes
-    // de qualquer requisição ao endereço novo.
-    if (resposta.status >= 300 && resposta.status < 400) {
-      const local = resposta.headers.get("location");
-      if (!local) return { ok: false, motivo: `the source responded ${resposta.status} without a destination` };
-      destino = new URL(local, destino).toString();
+
+
+    if (response.status >= 300 && response.status < 400) {
+      const local = response.headers.get("location");
+      if (!local) return { ok: false, motivo: `the source responded ${response.status} without a destination` };
+      destination = new URL(local, destination).toString();
       continue;
     }
 
-    if (!resposta.ok) {
-      return { ok: false, motivo: `a origem respondeu ${resposta.status}` };
+    if (!response.ok) {
+      return { ok: false, motivo: `a origem respondeu ${response.status}` };
     }
 
-    let texto: string | null;
+    let text: string | null;
     try {
-      texto = await lerAteOTeto(resposta);
-    } catch (erro) {
-      // O prazo também vale para o corpo: origem que manda devagar é abortada aqui.
-      const detalhe = erro instanceof Error ? erro.message : String(erro);
-      return { ok: false, motivo: `couldn't read the feed (${detalhe.slice(0, 200)})` };
+      text = await readUpToLimit(response);
+    } catch (error) {
+
+      const detail = error instanceof Error ? error.message : String(error);
+      return { ok: false, motivo: `couldn't read the feed (${detail.slice(0, 200)})` };
     }
-    if (texto === null) {
+    if (text === null) {
       return {
         ok: false,
         motivo: `o feed passa de ${Math.round(TETO_DO_FEED_BYTES / 1024 / 1024)} MB`,
       };
     }
-    // Página de erro em HTML responderia 200 e um JSON inválido depois:
-    if (/^\s*</.test(texto)) {
+
+    if (/^\s*</.test(text)) {
       return { ok: false, motivo: "the source responded with an HTML page, not a feed" };
     }
-    if (texto.trim() === "") return { ok: false, motivo: "the source responded with an empty feed" };
-    return { ok: true, texto };
+    if (text.trim() === "") return { ok: false, motivo: "the source responded with an empty feed" };
+    return { ok: true, texto: text };
   }
   return { ok: false, motivo: "the feed redirected too many times" };
 }

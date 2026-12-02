@@ -5,21 +5,21 @@ import type { EstadoCalculado } from "@/lib/leads/risk-seed";
 import { observaTravessias } from "@/lib/leads/risk-worker";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
-const AGORA = new Date("2026-09-12T22:00:00Z");
-const RECUSA = 'new row for relation "crm_lead_risk_states" violates check constraint "crm_lead_risk_states_since_no_passado"';
+const NOW = new Date("2026-09-12T22:00:00Z");
+const REFUSAL = 'new row for relation "crm_lead_risk_states" violates check constraint "crm_lead_risk_states_since_no_passado"';
 
 vi.mock("@/lib/env", () => ({
   env: { INTERNAL_CRON_SECRET: "segredo", INTERNAL_SECRET: "" },
 }));
 
-// `vi.hoisted`: a fábrica do mock roda quando a rota é importada, antes das
-// declarações comuns deste arquivo.
-const logado = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }));
-vi.mock("@/lib/logger", () => ({ logger: logado }));
 
-let estados: EstadoCalculado[] = [];
+
+const logged = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }));
+vi.mock("@/lib/logger", () => ({ logger: logged }));
+
+let states: EstadoCalculado[] = [];
 vi.mock("@/lib/leads/risk-seed", () => ({
-  calculaBucketsAtuais: async () => estados,
+  calculaBucketsAtuais: async () => states,
 }));
 
 vi.mock("@/lib/leads/reactivation", () => ({
@@ -29,88 +29,88 @@ vi.mock("@/lib/leads/reactivation", () => ({
   venceReativacoes: async () => ({ vencidas: 0, itensDeCaixa: 0, falhasDeAtividade: 0 }),
 }));
 
-let recusarLead: string | null = null;
-let gravados: string[] = [];
+let refuseLead: string | null = null;
+let recorded: string[] = [];
 
-function adminDuble() {
+function adminDouble() {
   return {
-    from(tabela: string) {
-      if (tabela === "crm_leads") {
+    from(table: string) {
+      if (table === "crm_leads") {
         return {
           select: () => ({ eq: async () => ({ data: [{ organization_id: ORG }], error: null }) }),
         };
       }
-      if (tabela === "crm_lead_risk_states") {
+      if (table === "crm_lead_risk_states") {
         return {
           select: () => ({ eq: async () => ({ data: [], error: null }) }),
-          upsert: async (linha: { lead_id: string }) => {
-            if (linha.lead_id === recusarLead) return { error: { message: RECUSA } };
-            gravados.push(linha.lead_id);
+          upsert: async (row: { lead_id: string }) => {
+            if (row.lead_id === refuseLead) return { error: { message: REFUSAL } };
+            recorded.push(row.lead_id);
             return { error: null };
           },
         };
       }
-      throw new Error(`tabela não modelada no dublê: ${tabela}`);
+      throw new Error(`tabela não modelada no dublê: ${table}`);
     },
   };
 }
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminDuble() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminDouble() }));
 
-function estado(leadId: string): EstadoCalculado {
-  return { leadId, contactId: null, bucket: "em_voo", since: AGORA, coldHours: 72 };
+function state(leadId: string): EstadoCalculado {
+  return { leadId, contactId: null, bucket: "em_voo", since: NOW, coldHours: 72 };
 }
 
-function requisicaoAutorizada(): Parameters<typeof GET>[0] {
-  // O handler só lê `headers.get("authorization")`.
+function requestAuthorized(): Parameters<typeof GET>[0] {
+
   return { headers: new Headers({ authorization: "Bearer segredo" }) } as never;
 }
 
 beforeEach(() => {
-  estados = [estado("lead-recusado"), estado("lead-seguinte")];
-  recusarLead = "lead-recusado";
-  gravados = [];
-  for (const f of Object.values(logado)) f.mockClear();
+  states = [state("lead-recusado"), state("lead-seguinte")];
+  refuseLead = "lead-recusado";
+  recorded = [];
+  for (const f of Object.values(logged)) f.mockClear();
 });
 
-describe("observador de risco: uma gravação recusada", () => {
-  it("⛔ não impede a gravação da travessia seguinte", async () => {
-    const r = await observaTravessias(adminDuble() as never, ORG, AGORA);
-    expect(gravados).toEqual(["lead-seguinte"]);
+describe("Risk Watcher: A Refused Recording", () => {
+  it("⛔ does not prevent recording of the next crossing", async () => {
+    const r = await observaTravessias(adminDouble() as never, ORG, NOW);
+    expect(recorded).toEqual(["lead-seguinte"]);
     expect(r.travessias).toBe(2);
     expect(r.silenciosas).toBe(1);
   });
 
-  it("⛔ é CONTADA e registrada com o lead e o motivo", async () => {
-    const r = await observaTravessias(adminDuble() as never, ORG, AGORA);
+  it("⛔ is COUNTED and recorded with the lead and reason", async () => {
+    const r = await observaTravessias(adminDouble() as never, ORG, NOW);
     expect(r.falhasDeGravacao).toBe(1);
-    expect(logado.error).toHaveBeenCalledWith(
+    expect(logged.error).toHaveBeenCalledWith(
       "risco.gravacao_falhou",
-      expect.objectContaining({ organizationId: ORG, leadId: "lead-recusado", motivo: RECUSA }),
+      expect.objectContaining({ organizationId: ORG, leadId: "lead-recusado", motivo: REFUSAL }),
     );
   });
 });
 
-describe("cron risk-watcher: a contagem chega a quem lê a rodada", () => {
-  it("⛔ a recusa aparece em `gravacoes_falhas`, não some junto com a org", async () => {
-    const resposta = await GET(requisicaoAutorizada());
-    expect(resposta.status).toBe(200);
-    const { data } = (await resposta.json()) as { data: Record<string, number> };
+describe("cron risk-watcher: the count reaches whoever reads the round", () => {
+  it("⛔ the refusal appears in `gravacoes_falhas`, it does not disappear along with the org", async () => {
+    const answer = await GET(requestAuthorized());
+    expect(answer.status).toBe(200);
+    const { data } = (await answer.json()) as { data: Record<string, number> };
     expect(data.organizations_com_erro).toBe(0);
     expect(data.gravacoes_falhas).toBe(1);
     expect(data.travessias).toBe(2);
-    expect(logado.warn).toHaveBeenCalledWith(
+    expect(logged.warn).toHaveBeenCalledWith(
       "[risk-watcher] travessias sem estado gravado",
       expect.objectContaining({ gravacoesFalhas: 1 }),
     );
   });
 
-  it("CONTROLE: rodada sem recusa responde zero e não avisa", async () => {
-    recusarLead = null;
-    const resposta = await GET(requisicaoAutorizada());
-    const { data } = (await resposta.json()) as { data: Record<string, number> };
+  it("CONTROL: round without refusal responds zero and does not warn", async () => {
+    refuseLead = null;
+    const answer = await GET(requestAuthorized());
+    const { data } = (await answer.json()) as { data: Record<string, number> };
     expect(data.gravacoes_falhas).toBe(0);
-    expect(gravados).toEqual(["lead-recusado", "lead-seguinte"]);
-    expect(logado.warn).not.toHaveBeenCalledWith(
+    expect(recorded).toEqual(["lead-recusado", "lead-seguinte"]);
+    expect(logged.warn).not.toHaveBeenCalledWith(
       "[risk-watcher] travessias sem estado gravado",
       expect.anything(),
     );

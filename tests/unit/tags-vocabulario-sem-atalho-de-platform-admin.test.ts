@@ -3,16 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "00000000-0000-4000-8000-0000000000e5";
 
-const estado = vi.hoisted(() => ({ papelNoBanco: "viewer", papelDaMembresia: "viewer" }));
+const state = vi.hoisted(() => ({ papelNoBanco: "viewer", papelDaMembresia: "viewer" }));
 const rpc = vi.hoisted(() => vi.fn());
 const from = vi.hoisted(() => vi.fn());
 const redirecionar = vi.hoisted(() =>
-  vi.fn((destino: string) => {
-    throw new Error(`REDIRECT:${destino}`);
+  vi.fn((destination: string) => {
+    throw new Error(`REDIRECT:${destination}`);
   }),
 );
 
-/** Um platform admin fora do modo de acompanhamento — o caso do atalho. */
+
 const PLATFORM_ADMIN = {
   id: "u-platform-admin",
   email: "pa@example.com",
@@ -24,8 +24,8 @@ const PLATFORM_ADMIN = {
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => PLATFORM_ADMIN,
   requireAuth: async () => PLATFORM_ADMIN,
-  resolveActiveOrg: async () => ({ orgId: ORG, name: "Org", role: estado.papelDaMembresia }),
-  orgAtivaSemPortao: async () => ({ orgId: ORG, name: "Org", role: estado.papelDaMembresia, org_status: "active" }),
+  resolveActiveOrg: async () => ({ orgId: ORG, name: "Org", role: state.papelDaMembresia }),
+  orgAtivaSemPortao: async () => ({ orgId: ORG, name: "Org", role: state.papelDaMembresia, org_status: "active" }),
   mfaEmDivida: async () => false,
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc, from }) }));
@@ -36,25 +36,25 @@ vi.mock("next/navigation", () => ({ redirect: redirecionar, useRouter: () => ({ 
 import { GET, POST } from "@/app/api/v1/tags/vocabulario/route";
 import TagsPage from "@/app/app/settings/tags/page";
 
-/** A página sem `?page`/`?busca` (#2855: ela passou a ler a página do vocabulário). */
-const SEM_BUSCA = { searchParams: Promise.resolve({}) };
 
-/** As RPCs que a rota e a página chamam, na ordem em que chamaram. */
-const chamadas = () => rpc.mock.calls.map((c) => c[0] as string);
+const WITHOUT_SEARCH = { searchParams: Promise.resolve({}) };
 
-function postar(corpo: unknown) {
+
+const calls = () => rpc.mock.calls.map((c) => c[0] as string);
+
+function postar(body: unknown) {
   return POST(
     new NextRequest("http://localhost/api/v1/tags/vocabulario", {
       method: "POST",
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(body),
       headers: { "Content-Type": "application/json" },
     }),
   );
 }
 
 beforeEach(() => {
-  estado.papelNoBanco = "viewer";
-  estado.papelDaMembresia = "viewer";
+  state.papelNoBanco = "viewer";
+  state.papelDaMembresia = "viewer";
   redirecionar.mockClear();
   from.mockReset();
   from.mockImplementation(() => {
@@ -66,7 +66,7 @@ beforeEach(() => {
   });
   rpc.mockReset();
   rpc.mockImplementation(async (fn: string) => {
-    if (fn === "fn_user_role_in_org") return { data: estado.papelNoBanco, error: null };
+    if (fn === "fn_user_role_in_org") return { data: state.papelNoBanco, error: null };
     if (fn === "fn_vocabulario_de_tags") return { data: [], error: null };
     if (fn === "fn_vocabulario_de_tags_pagina") return { data: { items: [], total: 0 }, error: null };
     if (fn === "fn_vocabulario_de_tags_operar") return { data: { contatos: 0 }, error: null };
@@ -74,53 +74,53 @@ beforeEach(() => {
   });
 });
 
-describe("platform admin sem papel de gerente NESTA organização", () => {
-  it("⭐ GET da rota recusa com 403 antes de ler o vocabulário", async () => {
-    const resposta = await GET(new NextRequest("http://localhost/api/v1/tags/vocabulario"));
-    expect(resposta.status).toBe(403);
-    expect(chamadas()).not.toContain("fn_vocabulario_de_tags");
+describe("platform admin without manager role IN THIS organization", () => {
+  it("⭐ GET route refuses with 403 before reading vocabulary", async () => {
+    const answer = await GET(new NextRequest("http://localhost/api/v1/tags/vocabulario"));
+    expect(answer.status).toBe(403);
+    expect(calls()).not.toContain("fn_vocabulario_de_tags");
   });
 
-  it("⭐ POST da rota recusa com 403 antes de chamar a operação", async () => {
-    const resposta = await postar({ acao: "renomear", tag: "vip", destino: "cliente-vip" });
-    expect(resposta.status).toBe(403);
-    expect(chamadas()).not.toContain("fn_vocabulario_de_tags_operar");
+  it("⭐ POST the route refuses with 403 before calling the operation", async () => {
+    const answer = await postar({ acao: "renomear", tag: "vip", destino: "cliente-vip" });
+    expect(answer.status).toBe(403);
+    expect(calls()).not.toContain("fn_vocabulario_de_tags_operar");
   });
 
-  it("⭐ a página manda para /403 em vez de oferecer os três botões", async () => {
-    await expect(TagsPage(SEM_BUSCA)).rejects.toThrow("REDIRECT:/403");
-    expect(chamadas()).not.toContain("fn_vocabulario_de_tags");
-    expect(chamadas()).not.toContain("fn_vocabulario_de_tags_pagina");
+  it("⭐ the page sends to /403 instead of offering the three buttons", async () => {
+    await expect(TagsPage(WITHOUT_SEARCH)).rejects.toThrow("REDIRECT:/403");
+    expect(calls()).not.toContain("fn_vocabulario_de_tags");
+    expect(calls()).not.toContain("fn_vocabulario_de_tags_pagina");
   });
 });
 
-describe("CONTROLE: com papel de gerente a porta abre — senão os casos acima mediriam uma rota quebrada", () => {
+describe("CONTROL: with the role of manager the door opens — otherwise the cases above would mean a broken route", () => {
   beforeEach(() => {
-    estado.papelNoBanco = "manager";
-    estado.papelDaMembresia = "manager";
+    state.papelNoBanco = "manager";
+    state.papelDaMembresia = "manager";
   });
 
-  it("GET devolve 200 e lê o vocabulário", async () => {
-    const resposta = await GET(new NextRequest("http://localhost/api/v1/tags/vocabulario"));
-    expect(resposta.status, await resposta.clone().text()).toBe(200);
-    expect(chamadas()).toContain("fn_vocabulario_de_tags");
+  it("GET returns 200 and reads the vocabulary", async () => {
+    const answer = await GET(new NextRequest("http://localhost/api/v1/tags/vocabulario"));
+    expect(answer.status, await answer.clone().text()).toBe(200);
+    expect(calls()).toContain("fn_vocabulario_de_tags");
   });
 
-  it("POST devolve 200 e chama a operação", async () => {
-    const resposta = await postar({ acao: "renomear", tag: "vip", destino: "cliente-vip" });
-    expect(resposta.status, await resposta.clone().text()).toBe(200);
-    expect(chamadas()).toContain("fn_vocabulario_de_tags_operar");
+  it("POST returns 200 and calls the operation", async () => {
+    const answer = await postar({ acao: "renomear", tag: "vip", destino: "cliente-vip" });
+    expect(answer.status, await answer.clone().text()).toBe(200);
+    expect(calls()).toContain("fn_vocabulario_de_tags_operar");
   });
 
   it.each([
     ["obra123-renomeada", "OBRA123-RENOMEADA"],
     ["Prospecting", "prospecção"],
-  ])("POST renomeia só a caixa de %s para %s sem barrar antes da RPC", async (tag, destino) => {
-    const resposta = await postar({ acao: "renomear", tag, destino });
-    expect(resposta.status, await resposta.clone().text()).toBe(200);
-    const operacoes = rpc.mock.calls.filter(([fn]) => fn === "fn_vocabulario_de_tags_operar");
-    expect(operacoes).toEqual([["fn_vocabulario_de_tags_operar", {
-      p_org: ORG, p_acao: "renomear", p_tag: tag, p_destino: destino, p_cor: null,
+  ])("POST only renames the box from %s to %s without slashing before the RPC", async (tag, destination) => {
+    const answer = await postar({ acao: "renomear", tag, destino: destination });
+    expect(answer.status, await answer.clone().text()).toBe(200);
+    const operations = rpc.mock.calls.filter(([fn]) => fn === "fn_vocabulario_de_tags_operar");
+    expect(operations).toEqual([["fn_vocabulario_de_tags_operar", {
+      p_org: ORG, p_acao: "renomear", p_tag: tag, p_destino: destination, p_cor: null,
     }]]);
   });
 
@@ -129,15 +129,15 @@ describe("CONTROLE: com papel de gerente a porta abre — senão os casos acima 
     { acao: "renomear", tag: " ", destino: "VIP" },
     { acao: "apagar", tag: "vip" },
     { acao: "definir_cor", tag: "vip", cor: "#zzzzzz" },
-  ])("POST conserva a recusa do corpo inválido %j sem chamar a operação", async (corpo) => {
-    const resposta = await postar(corpo);
-    expect(resposta.status, await resposta.clone().text()).toBe(422);
-    expect(chamadas()).not.toContain("fn_vocabulario_de_tags_operar");
+  ])("POST preserves the refusal of the invalid body %j without calling the operation", async (body) => {
+    const answer = await postar(body);
+    expect(answer.status, await answer.clone().text()).toBe(422);
+    expect(calls()).not.toContain("fn_vocabulario_de_tags_operar");
   });
 
-  it("a página lê o vocabulário sem redirecionar", async () => {
-    await TagsPage(SEM_BUSCA);
+  it("the page reads the vocabulary without redirecting", async () => {
+    await TagsPage(WITHOUT_SEARCH);
     expect(redirecionar).not.toHaveBeenCalled();
-    expect(chamadas()).toContain("fn_vocabulario_de_tags_pagina");
+    expect(calls()).toContain("fn_vocabulario_de_tags_pagina");
   });
 });

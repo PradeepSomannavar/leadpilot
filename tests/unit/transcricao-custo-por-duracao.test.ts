@@ -2,46 +2,46 @@ import { describe, expect, it, vi } from "vitest";
 
 import { apiTranscriptionProvider } from "@/lib/messaging/media/transcription";
 
-function fetchQueResponde(corpo: unknown) {
-  return vi.fn(async () => new Response(typeof corpo === "string" ? corpo : JSON.stringify(corpo), {
+function fetchThatResponde(body: unknown) {
+  return vi.fn(async () => new Response(typeof body === "string" ? body : JSON.stringify(body), {
     status: 200,
     headers: { "content-type": "application/json" },
   })) as unknown as typeof fetch;
 }
 
-async function medir(
+async function measure(
   creds: Parameters<typeof apiTranscriptionProvider>[0],
-  corpo: unknown,
+  body: unknown,
 ): Promise<{ texto: string; custoCents?: number | null }> {
-  const p = apiTranscriptionProvider(creds, fetchQueResponde(corpo));
+  const p = apiTranscriptionProvider(creds, fetchThatResponde(body));
   expect(p.transcribeMedindo, "sem transcribeMedindo o worker nunca vê o custo").toBeTypeOf("function");
   return p.transcribeMedindo!(Buffer.from([1, 2, 3]), "audio/ogg");
 }
 
 const WHISPER = { apiKey: "sk-teste", model: "whisper-1" } as const;
 
-describe("whisper-1 na OpenAI: custo pela duração cobrada", () => {
-  it("30 segundos custam 0,3 centavo (US$ 0,006/min), e o texto volta", async () => {
-    const r = await medir(WHISPER, { text: "olá", usage: { type: "duration", seconds: 30 } });
+describe("whisper-1 on OpenAI: cost per duration charged", () => {
+  it("30 seconds costs 0.3 cents ($0.006/min), and the text returns", async () => {
+    const r = await measure(WHISPER, { text: "olá", usage: { type: "duration", seconds: 30 } });
     expect(r.texto).toBe("olá");
     expect(r.custoCents).toBeCloseTo(0.3, 10);
   });
 
-  it("o endereço da OpenAI escrito com /v1 é a mesma OpenAI", async () => {
-    const r = await medir(
+  it("the OpenAI address written with /v1 is the same as OpenAI", async () => {
+    const r = await measure(
       { ...WHISPER, baseUrl: "https://api.openai.com/v1" },
       { text: "olá", usage: { type: "duration", seconds: 60 } },
     );
     expect(r.custoCents).toBeCloseTo(0.6, 10);
   });
 
-  it("sem `usage` o custo continua null — nunca 0", async () => {
-    const r = await medir(WHISPER, { text: "olá" });
+  it("without `usage` the cost remains null — never 0", async () => {
+    const r = await measure(WHISPER, { text: "olá" });
     expect(r.custoCents).toBeNull();
   });
 
-  it("outro servidor que aceita o nome whisper-1 não leva o preço da OpenAI", async () => {
-    const r = await medir(
+  it("another server that accepts the name whisper-1 does not carry the price of OpenAI", async () => {
+    const r = await measure(
       { ...WHISPER, baseUrl: "https://api.groq.com/openai/v1" },
       { text: "olá", usage: { type: "duration", seconds: 30 } },
     );
@@ -52,38 +52,38 @@ describe("whisper-1 na OpenAI: custo pela duração cobrada", () => {
     ["texto", '{"text":"olá","usage":{"type":"duration","seconds":"30"}}'],
     ["negativo", '{"text":"olá","usage":{"type":"duration","seconds":-1}}'],
     ["infinito", '{"text":"olá","usage":{"type":"duration","seconds":1e400}}'],
-  ])("`seconds` fora do formato (%s) dá null, com o texto devolvido e sem exceção", async (_caso, corpo) => {
-    const r = await medir(WHISPER, corpo);
+  ])("`seconds` outside the format (%s) gives null, with the text returned and without exception", async (caseValue, body) => {
+    const r = await measure(WHISPER, body);
     expect(r.texto).toBe("olá");
     expect(r.custoCents).toBeNull();
   });
 
-  it("modelo cobrado por token (gpt-4o-transcribe) não ganha preço por minuto", async () => {
-    const r = await medir(
+  it("token-charged model (gpt-4o-transcribe) does not earn price per minute", async () => {
+    const r = await measure(
       { apiKey: "sk-teste", model: "gpt-4o-transcribe" },
       { text: "olá", usage: { type: "tokens", input_tokens: 10, output_tokens: 2, total_tokens: 12 } },
     );
     expect(r.custoCents).toBeNull();
   });
 
-  it("o custo informado em USD (contrato OpenRouter) vence a duração", async () => {
-    const r = await medir(
+  it("the cost stated in USD (OpenRouter contract) expires the duration", async () => {
+    const r = await measure(
       { ...WHISPER, medirCustoEmUsd: true },
       { text: "olá", usage: { cost: 0.000508, seconds: 30 } },
     );
     expect(r.custoCents).toBeCloseTo(0.0508, 10);
   });
 
-  it("`usage.cost` sem o contrato que o declara em USD não é lido", async () => {
-    const r = await medir(
+  it("`usage.cost` without the contract stating it in USD is not read", async () => {
+    const r = await measure(
       { ...WHISPER, baseUrl: "https://transcricao.exemplo.com/v1" },
       { text: "olá", usage: { cost: 5 } },
     );
     expect(r.custoCents).toBeNull();
   });
 
-  it("transcribe() continua devolvendo só o texto", async () => {
-    const p = apiTranscriptionProvider(WHISPER, fetchQueResponde({ text: "olá", usage: { type: "duration", seconds: 30 } }));
+  it("transcribe() continues to return only the text", async () => {
+    const p = apiTranscriptionProvider(WHISPER, fetchThatResponde({ text: "olá", usage: { type: "duration", seconds: 30 } }));
     await expect(p.transcribe(Buffer.from([1]), "audio/ogg")).resolves.toBe("olá");
   });
 });

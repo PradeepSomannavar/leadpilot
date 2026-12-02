@@ -12,145 +12,145 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const OUTRA_ORG = "99999999-9999-4999-8999-999999999999";
-const ATOR = "22222222-2222-4222-8222-222222222222";
+const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
+const ACTOR = "22222222-2222-4222-8222-222222222222";
 
-interface Linha {
+interface Row {
   id: string;
   organization_id: string;
   status: "open" | "ack" | "resolved";
 }
 
-let tabela: Linha[];
-let erroDoBanco: { message: string } | null;
+let table: Row[];
+let errorDatabase: { message: string } | null;
 
-/** Cliente de mentira que APLICA os `.eq()` — o efeito é o que se mede. */
-function adminFalso() {
+
+function adminFalse() {
   return {
-    from(nome: string) {
-      expect(nome).toBe("agent_inbox_items");
-      const filtros: Array<[keyof Linha, unknown]> = [];
-      let patch: Partial<Linha> | null = null;
-      const cadeia = {
-        update(p: Partial<Linha>) {
+    from(name: string) {
+      expect(name).toBe("agent_inbox_items");
+      const filters: Array<[keyof Row, unknown]> = [];
+      let patch: Partial<Row> | null = null;
+      const chain = {
+        update(p: Partial<Row>) {
           patch = p;
-          return cadeia;
+          return chain;
         },
-        eq(coluna: keyof Linha, valor: unknown) {
-          filtros.push([coluna, valor]);
-          return cadeia;
+        eq(column: keyof Row, value: unknown) {
+          filters.push([column, value]);
+          return chain;
         },
-        // O recorte de destinatário (0689) — os avisos daqui são todos da
-        // empresa; o efeito dele é medido em `central-aviso-com-destinatario`.
+
+
         or() {
-          return cadeia;
+          return chain;
         },
         select() {
-          if (erroDoBanco) return Promise.resolve({ data: null, error: erroDoBanco });
-          const alvo = tabela.filter((linha) => filtros.every(([c, v]) => linha[c] === v));
-          if (patch) for (const linha of alvo) Object.assign(linha, patch);
-          return Promise.resolve({ data: alvo.map((l) => ({ id: l.id })), error: null });
+          if (errorDatabase) return Promise.resolve({ data: null, error: errorDatabase });
+          const target = table.filter((row) => filters.every(([c, v]) => row[c] === v));
+          if (patch) for (const row of target) Object.assign(row, patch);
+          return Promise.resolve({ data: target.map((l) => ({ id: l.id })), error: null });
         },
       };
-      return cadeia;
+      return chain;
     },
   };
 }
 
-const abertosDe = (org: string) =>
-  tabela.filter((l) => l.organization_id === org && l.status === "open").map((l) => l.id);
+const openOf = (org: string) =>
+  table.filter((l) => l.organization_id === org && l.status === "open").map((l) => l.id);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  erroDoBanco = null;
-  tabela = [
+  errorDatabase = null;
+  table = [
     { id: "a1", organization_id: ORG, status: "open" },
     { id: "a2", organization_id: ORG, status: "open" },
     { id: "a3", organization_id: ORG, status: "resolved" },
-    { id: "b1", organization_id: OUTRA_ORG, status: "open" },
+    { id: "b1", organization_id: OTHER_ORG, status: "open" },
   ];
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: ORG, role: "agent", name: "Org" },
-    user: { id: ATOR, idioma: "en" },
+    user: { id: ACTOR, idioma: "en" },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(createAdminClient).mockReturnValue(
-    adminFalso() as unknown as ReturnType<typeof createAdminClient>,
+    adminFalse() as unknown as ReturnType<typeof createAdminClient>,
   );
 });
 
 describe("POST /api/v1/ai/inbox/resolve-all", () => {
-  it("resolve os abertos da org de quem chamou e NÃO encosta na outra organização", async () => {
-    const resposta = await POST();
+  it("resolves the open issues of the org of the person who called and DOES NOT touch the other organization", async () => {
+    const answer = await POST();
 
-    expect(resposta.status).toBe(200);
-    expect((await resposta.json()).data).toEqual({ resolved_count: 2 });
-    expect(abertosDe(ORG), "sobrou aviso aberto na org de quem clicou").toEqual([]);
+    expect(answer.status).toBe(200);
+    expect((await answer.json()).data).toEqual({ resolved_count: 2 });
+    expect(openOf(ORG), "sobrou aviso aberto na org de quem clicou").toEqual([]);
     expect(
-      abertosDe(OUTRA_ORG),
+      openOf(OTHER_ORG),
       "o lote alcançou a organização vizinha — o service role bypassa RLS, o filtro é a única cerca",
     ).toEqual(["b1"]);
-    // A linha já resolvida não entra na conta: `status = 'open'` é predicado, não enfeite.
-    expect(tabela.find((l) => l.id === "a3")!.status).toBe("resolved");
+
+    expect(table.find((l) => l.id === "a3")!.status).toBe("resolved");
   });
 
-  it("audita UMA vez, com a contagem, sem resource_id e correlacionado ao X-Request-Id", async () => {
-    const resposta = await POST();
-    const requestId = resposta.headers.get("X-Request-Id");
+  it("audits ONCE, with the count, without resource_id and correlated to the X-Request-Id", async () => {
+    const answer = await POST();
+    const requestId = answer.headers.get("X-Request-Id");
 
     expect(requestId).toMatch(/^[0-9a-f-]{36}$/);
     expect(audit).toHaveBeenCalledExactlyOnceWith({
       action: "ai.inbox_item_status_changed",
-      actorUserId: ATOR,
+      actorUserId: ACTOR,
       organizationId: ORG,
       resourceType: "agent_inbox_items",
-      // `uuid` no banco: um rótulo aqui derruba o insert e a trilha some em silêncio.
+
       resourceId: null,
       requestId,
       metadata: { status: "resolved", bulk: true, count: 2 },
     });
   });
 
-  it("rodada sem nada aberto responde zero e NÃO audita (não houve mutação)", async () => {
-    tabela = tabela.map((l) => ({ ...l, status: "resolved" as const }));
-    const resposta = await POST();
+  it("round with nothing open responds zero and DOES NOT audit (there was no mutation)", async () => {
+    table = table.map((l) => ({ ...l, status: "resolved" as const }));
+    const answer = await POST();
 
-    expect((await resposta.json()).data).toEqual({ resolved_count: 0 });
+    expect((await answer.json()).data).toEqual({ resolved_count: 0 });
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("erro do banco vira 500 e não afirma que resolveu nada", async () => {
-    erroDoBanco = { message: "boom" };
-    const resposta = await POST();
+  it("bank error turns into 500 and doesn't claim it solved anything", async () => {
+    errorDatabase = { message: "boom" };
+    const answer = await POST();
 
-    expect(resposta.status).toBe(500);
-    expect((await resposta.json()).error.code).toBe("internal_error");
+    expect(answer.status).toBe(500);
+    expect((await answer.json()).error.code).toBe("internal_error");
     expect(audit).not.toHaveBeenCalled();
-    expect(abertosDe(ORG)).toEqual(["a1", "a2"]);
+    expect(openOf(ORG)).toEqual(["a1", "a2"]);
   });
 
-  it("acompanhamento somente-leitura é barrado ANTES de o service role existir", async () => {
+  it("read-only tracking is barred BEFORE the service role exists", async () => {
     vi.mocked(requireSupportWrite).mockResolvedValue(
       new Response(null, { status: 403 }) as Awaited<ReturnType<typeof requireSupportWrite>>,
     );
-    const resposta = await POST();
+    const answer = await POST();
 
-    expect(resposta.status).toBe(403);
+    expect(answer.status).toBe(403);
     expect(createAdminClient).not.toHaveBeenCalled();
-    expect(abertosDe(ORG)).toEqual(["a1", "a2"]);
+    expect(openOf(ORG)).toEqual(["a1", "a2"]);
   });
 
-  it.each([401, 403])("sem papel suficiente (%i) o banco não é tocado", async (status) => {
+  it.each([401, 403])("without enough paper (%i) the bank is not touched", async (status) => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response(null, { status }),
     } as Awaited<ReturnType<typeof requireRole>>);
-    const resposta = await POST();
+    const answer = await POST();
 
-    expect(resposta.status).toBe(status);
+    expect(answer.status).toBe(status);
     expect(requireRole).toHaveBeenCalledWith("agent", expect.any(Object));
     expect(createAdminClient).not.toHaveBeenCalled();
-    expect(abertosDe(ORG)).toEqual(["a1", "a2"]);
+    expect(openOf(ORG)).toEqual(["a1", "a2"]);
   });
 });

@@ -2,23 +2,23 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-const TABELAS_NA_CASCATA = [
+const TABLES_IN_CASCATA = [
   "campaign_recipients",
   "campaign_suppressions",
-  "agent_case_chat_messages", // 0281 — o `body` da consulta interna da equipe sobre o caso
-  "agent_case_events", //  0280 — body/metadata da linha do tempo do caso
-  "agent_cases", //        0280 — title/summary/blocker/context_snapshot
-  "agent_inbox_items", //  0280 — o aviso da Central que embute o texto do caso
-  "contacts", //           0019 — a linha do titular
+  "agent_case_chat_messages",
+  "agent_case_events",
+  "agent_cases",
+  "agent_inbox_items",
+  "contacts",
   "conversations",
   "conversation_notes",
-  "crm_lead_attachments", //9243 — o arquivo vai para a fila e a linha sai
-  "crm_lead_activities", //0071 — payload, metadata e `reason` escrito por LLM
+  "crm_lead_attachments",
+  "crm_lead_activities",
   "crm_leads",
   "crm_proposals",
   "demandas",
   "entregas_de_aviso_de_caso",
-  "messages", //           0019 — corpo, mídia e metadata
+  "messages",
   "orders",
   "passagens_de_atendimento",
   "prospecting_candidates",
@@ -28,31 +28,31 @@ const TABELAS_NA_CASCATA = [
   "contact_phones",
 ] as const;
 
-const TIPOS_RESERVADOS = [
-  "ai.case_closed", //               0279
-  "ai.case_opened", //               0279
-  "ai.case_updated", //              9240 — manda WhatsApp à equipe com comando preso à atualização
-  "appointment.outcome_confirmed", //herdado
-  "contact.birthday", //             0551
-  "contact.phone_added", //          0670
-  "conversation.autonomous_turn_revoked", //0594 — revogação nativa, sessão não pode forjar
-  "conversation.closed", //          9212 — encerramento é do gatilho; forjado, mandaria mensagem pós-atendimento
-  "lead.date_field_due", //          0743
-  "lead.stage_stale", //             9206 — mesma reserva do 0743: só o servidor emite
-  "message.received", //             herdado
+const TYPES_RESERVED = [
+  "ai.case_closed",
+  "ai.case_opened",
+  "ai.case_updated",
+  "appointment.outcome_confirmed",
+  "contact.birthday",
+  "contact.phone_added",
+  "conversation.autonomous_turn_revoked",
+  "conversation.closed",
+  "lead.date_field_due",
+  "lead.stage_stale",
+  "message.received",
 ] as const;
 
-/** Uma coluna de texto do psql (`-tA`) virada lista, sem linha vazia. */
-function linhas(consulta: string): string[] {
-  return sql(consulta)
+
+function rows(query: string): string[] {
+  return sql(query)
     .trim()
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
 }
 
-function tabelasNaCascata(): string[] {
-  return linhas(`
+function tablesInCascata(): string[] {
+  return rows(`
     select distinct m[1]
       from pg_proc p,
            lateral regexp_matches(
@@ -64,8 +64,8 @@ function tabelasNaCascata(): string[] {
   `);
 }
 
-function tiposReservados(): string[] {
-  return linhas(`
+function typesReserved(): string[] {
+  return rows(`
     select distinct m[1]
       from pg_proc p,
            lateral regexp_matches(
@@ -78,18 +78,18 @@ function tiposReservados(): string[] {
   `);
 }
 
-describe("catraca: a cascata de LGPD e a reserva do emit_event não encolhem", () => {
-  it("CONTROLE: a sonda da cascata leu um corpo de verdade", () => {
-    const lidas = tabelasNaCascata();
-    expect(lidas.length, "a cascata não foi lida do banco — sonda cega ou função ausente").toBeGreaterThan(5);
-    expect(lidas, "a cascata não toca `contacts` — isso não é possível").toContain("contacts");
+describe("ratchet: LGPD cascade and emit_event reserve do not shrink", () => {
+  it("CONTROL: the cascade probe read a real body", () => {
+    const read = tablesInCascata();
+    expect(read.length, "a cascata não foi lida do banco — sonda cega ou função ausente").toBeGreaterThan(5);
+    expect(read, "a cascata não toca `contacts` — isso não é possível").toContain("contacts");
   });
 
-  it("nenhuma tabela saiu da cascata", () => {
-    const instaladas = new Set(tabelasNaCascata());
-    const faltando = TABELAS_NA_CASCATA.filter((t) => !instaladas.has(t));
+  it("no tables left the waterfall", () => {
+    const installed = new Set(tablesInCascata());
+    const missing = TABLES_IN_CASCATA.filter((t) => !installed.has(t));
     expect(
-      faltando,
+      missing,
       "Estas tabelas estavam na cascata e não estão mais. Anonimizar devolve SUCESSO e o " +
         "texto sobre a pessoa continua legível — a falha é muda e o SLA é marcado como " +
         "cumprido. Causa típica: uma entrega derivou o corpo da função de uma versão " +
@@ -99,9 +99,9 @@ describe("catraca: a cascata de LGPD e a reserva do emit_event não encolhem", (
     ).toEqual([]);
   });
 
-  it("CATRACA: nenhuma tabela entrou na cascata sem ser declarada aqui", () => {
-    const declaradas = new Set<string>(TABELAS_NA_CASCATA);
-    const sobrando = tabelasNaCascata().filter((t) => !declaradas.has(t));
+  it("RATCHET: no table entered the cascade without being declared here", () => {
+    const declaredLocal = new Set<string>(TABLES_IN_CASCATA);
+    const sobrando = tablesInCascata().filter((t) => !declaredLocal.has(t));
     expect(
       sobrando,
       "A cascata passou a tocar tabela que este arquivo não declara. Se o passo é " +
@@ -110,27 +110,27 @@ describe("catraca: a cascata de LGPD e a reserva do emit_event não encolhem", (
     ).toEqual([]);
   });
 
-  it("CONTROLE: a sonda da reserva do `emit_event` leu a lista de verdade", () => {
+  it("CONTROL: `emit_event` reserve probe actually read the list", () => {
     expect(
-      tiposReservados().length,
+      typesReserved().length,
       "nenhum tipo reservado lido — o `p_event_type in (…)` mudou de forma?",
     ).toBeGreaterThan(1);
   });
 
-  it("nenhum tipo saiu da reserva do `emit_event`", () => {
-    const instalados = new Set(tiposReservados());
-    const faltando = TIPOS_RESERVADOS.filter((t) => !instalados.has(t));
+  it("no type left the `emit_event` reserve", () => {
+    const installedLocal = new Set(typesReserved());
+    const missing = TYPES_RESERVED.filter((t) => !installedLocal.has(t));
     expect(
-      faltando,
+      missing,
       "Estes tipos de evento voltaram a ser emissíveis por quem tem `auth.uid()`. Um " +
         "`ai.case_opened` forjado por login move o funil e acorda o agente em nome de uma " +
         "decisão que ninguém tomou.\n",
     ).toEqual([]);
   });
 
-  it("CATRACA: nenhum tipo entrou na reserva sem ser declarado aqui", () => {
-    const declarados = new Set<string>(TIPOS_RESERVADOS);
-    const sobrando = tiposReservados().filter((t) => !declarados.has(t));
+  it("RATCHET: no type entered the reserve without being declared here", () => {
+    const declared = new Set<string>(TYPES_RESERVED);
+    const sobrando = typesReserved().filter((t) => !declared.has(t));
     expect(
       sobrando,
       "A reserva do `emit_event` cresceu sem passar por aqui. Reservar um tipo é decidir " +

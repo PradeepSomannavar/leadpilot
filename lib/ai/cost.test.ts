@@ -6,38 +6,38 @@ import { computeCostCents, _resetRuntimeCostCacheForTests } from "@/lib/ai/runti
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
-interface LinhaDoCatalogo {
+interface CatalogRow {
   model_id: string;
   input_price_per_million_cents: number | null;
   output_price_per_million_cents: number | null;
 }
 
-interface ConsultaFalsa {
-  select: (...args: unknown[]) => ConsultaFalsa;
-  is: (...args: unknown[]) => ConsultaFalsa;
-  in: (...args: unknown[]) => ConsultaFalsa;
-  limit: (...args: unknown[]) => ConsultaFalsa;
-  then: (resolve: (valor: { data: unknown[]; error: null }) => unknown) => unknown;
+interface FakeQuery {
+  select: (...args: unknown[]) => FakeQuery;
+  is: (...args: unknown[]) => FakeQuery;
+  in: (...args: unknown[]) => FakeQuery;
+  limit: (...args: unknown[]) => FakeQuery;
+  then: (resolve: (value: { data: unknown[]; error: null }) => unknown) => unknown;
 }
 
-function adminFalso(tabelas: Record<string, unknown[]>) {
+function fakeAdmin(tables: Record<string, unknown[]>) {
   return {
-    from: (tabela: string): ConsultaFalsa => {
-      const linhas = tabelas[tabela] ?? [];
-      const consulta = {} as ConsultaFalsa;
-      const encadeia = () => consulta;
-      consulta.select = encadeia;
-      consulta.is = encadeia;
-      consulta.in = encadeia;
-      consulta.limit = encadeia;
-      consulta.then = (resolve) => Promise.resolve({ data: linhas, error: null as null }).then(resolve);
-      return consulta;
+    from: (table: string): FakeQuery => {
+      const rows = tables[table] ?? [];
+      const query = {} as FakeQuery;
+      const chain = () => query;
+      query.select = chain;
+      query.is = chain;
+      query.in = chain;
+      query.limit = chain;
+      query.then = (resolve) => Promise.resolve({ data: rows, error: null as null }).then(resolve);
+      return query;
     },
   };
 }
 
-/** Catálogo de teste: 100/500 centavos por milhão, como o do runtime. */
-const CATALOGO: Record<string, unknown[]> = {
+
+const CATALOG: Record<string, unknown[]> = {
   ai_pricing: [],
   ai_models: [
     {
@@ -50,18 +50,18 @@ const CATALOGO: Record<string, unknown[]> = {
       input_price_per_million_cents: 200,
       output_price_per_million_cents: 1000,
     },
-  ] satisfies LinhaDoCatalogo[],
+  ] satisfies CatalogRow[],
 };
 
 beforeEach(() => {
   vi.mocked(createAdminClient).mockReset();
-  vi.mocked(createAdminClient).mockReturnValue(adminFalso(CATALOGO) as never);
+  vi.mocked(createAdminClient).mockReturnValue(fakeAdmin(CATALOG) as never);
   _resetPricingCacheForTests();
   _resetRuntimeCostCacheForTests();
 });
 
-describe("computeCost — degrau do Claude Haiku 5.5 (#4123)", () => {
-  it("até 100 mil tokens de entrada cobra o preço de sempre", async () => {
+describe("computeCost — Claude Haiku 5.5 tier (#4123)", () => {
+  it("up to 100 thousand input tokens charges the usual price", async () => {
     const cents = await computeCost({
       model: "claude-haiku-5-5",
       promptTokens: 100_000,
@@ -70,18 +70,18 @@ describe("computeCost — degrau do Claude Haiku 5.5 (#4123)", () => {
     expect(cents).toBe(15); // 10 de entrada + 5 de saída
   });
 
-  it("100.001 tokens de entrada multiplicam a chamada inteira por 5", async () => {
+  it("100.001 input tokens multiply the entire call by 5", async () => {
     const cents = await computeCost({
       model: "claude-haiku-5-5",
       promptTokens: 100_001,
       completionTokens: 10_000,
     });
     expect(cents).toBeCloseTo(75.0005, 10);
-    // Fracionado: nenhum arredondamento por chamada foi introduzido junto.
+
     expect(cents).not.toBe(75);
   });
 
-  it("o degrau vale para as três grafias do id", async () => {
+  it("the tier applies to all three id spellings", async () => {
     for (const model of ["claude-haiku-5-5", "claude-haiku-5.5", "anthropic/claude-haiku-5.5:beta"]) {
       expect(
         await computeCost({ model, promptTokens: 100_001, completionTokens: 10_000 }),
@@ -90,7 +90,7 @@ describe("computeCost — degrau do Claude Haiku 5.5 (#4123)", () => {
     }
   });
 
-  it("modelo fora da família (Sonnet 5) acima de 100k não multiplica", async () => {
+  it("a model outside the family (Sonnet 5) above 100k is not multiplied", async () => {
     const cents = await computeCost({
       model: "claude-sonnet-5",
       promptTokens: 100_001,
@@ -99,9 +99,9 @@ describe("computeCost — degrau do Claude Haiku 5.5 (#4123)", () => {
     expect(cents).toBeCloseTo(30.0002, 10);
   });
 
-  it("as duas rotas de custo devolvem o MESMO número para o mesmo uso", async () => {
+  it("both cost paths return the SAME number for the same usage", async () => {
     for (const promptTokens of [1_000, 100_000, 100_001, 250_000]) {
-      const legado = await computeCost({
+      const legacy = await computeCost({
         model: "claude-haiku-5-5",
         promptTokens,
         completionTokens: 2_000,
@@ -112,13 +112,13 @@ describe("computeCost — degrau do Claude Haiku 5.5 (#4123)", () => {
         inputTokens: promptTokens,
         outputTokens: 2_000,
       });
-      expect(legado, `promptTokens=${promptTokens}`).toBeCloseTo(runtime as number, 10);
+      expect(legacy, `promptTokens=${promptTokens}`).toBeCloseTo(runtime as number, 10);
     }
   });
 
-  it("a linha do `ai_pricing` também passa pelo degrau", async () => {
+  it("the ai_pricing row also applies the tier", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      adminFalso({
+      fakeAdmin({
         ai_pricing: [
           {
             model: "claude-haiku-5-5",

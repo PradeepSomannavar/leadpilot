@@ -15,13 +15,13 @@ const pool = new pg.Pool({
 });
 const db = pool as unknown as pg.Pool;
 
-const ORG_A = "0b120000-0000-4000-8000-000000000001";
+const ORG = "0b120000-0000-4000-8000-000000000001";
 const ORG_B = "0b120000-0000-4000-8000-000000000002";
-const PAUSADA_NO_ENVIO = "0b120000-1111-4000-8000-000000000001";
-const PAUSADA_AO_INICIAR = "0b120000-1111-4000-8000-000000000002";
-const RODANDO = "0b120000-1111-4000-8000-000000000003";
-const RASCUNHO = "0b120000-1111-4000-8000-000000000004";
-const DE_OUTRA_ORG = "0b120000-1111-4000-8000-000000000005";
+const PAUSED_IN_SEND = "0b120000-1111-4000-8000-000000000001";
+const PAUSED_TO_START = "0b120000-1111-4000-8000-000000000002";
+const RUNNING = "0b120000-1111-4000-8000-000000000003";
+const DRAFT = "0b120000-1111-4000-8000-000000000004";
+const OF_OTHER_ORG = "0b120000-1111-4000-8000-000000000005";
 
 const CONFIG = {
   agent_id: "0b120000-2222-4000-8000-000000000001",
@@ -36,40 +36,40 @@ const CONFIG = {
   legal_basis_ref: "LIA-teste",
 };
 
-let canalA = "";
-/** Uma conversa de verdade: `conversation_id` é chave estrangeira, e o id inventado não passaria. */
-async function conversa(n: number): Promise<string> {
-  const contato = `0b120000-6666-4000-8000-${String(n).padStart(12, "0")}`;
+let channel = "";
+
+async function conversation(n: number): Promise<string> {
+  const contact = `0b120000-6666-4000-8000-${String(n).padStart(12, "0")}`;
   const conv = `0b120000-4444-4000-8000-${String(n).padStart(12, "0")}`;
   await pool.query(
     "insert into contacts(id,organization_id,display_name) values($1,$2,'Empresa de teste')",
-    [contato, ORG_A],
+    [contact, ORG],
   );
   await pool.query(
     "insert into conversations(id,organization_id,contact_id,channel_session_id,status) values($1,$2,$3,$4,'open')",
-    [conv, ORG_A, contato, canalA],
+    [conv, ORG, contact, channel],
   );
   return conv;
 }
 
-let contador = 0;
-const telefone = () => `+55119999${String(++contador).padStart(5, "0")}`;
+let counter = 0;
+const phone = () => `+55119999${String(++counter).padStart(5, "0")}`;
 const cand = (n: number) => `0b120000-3333-4000-8000-${String(n).padStart(12, "0")}`;
 
-async function campanha(id: string, org: string, status: string, config: unknown) {
+async function campaign(id: string, org: string, status: string, config: unknown) {
   await pool.query(
-    // `channel_session_id` sai do `config`, como o `start` grava: campanha
-    // `running` sem número viola o CHECK da 9221 (#3896).
+
+
     `insert into prospecting_campaigns(id,organization_id,request_id,name,search,status,config,channel_session_id)
      values ($1,$2,gen_random_uuid(),$3,'{}',$4,$5::jsonb,($5::jsonb->>'channel_session_id')::uuid)`,
     [id, org, `c-${id.slice(-3)}`, status, config === null ? null : JSON.stringify(config)],
   );
 }
-async function candidato(
+async function candidate(
   n: number,
   camp: string,
   org: string,
-  campos: {
+  fields: {
     status?: string;
     selected?: boolean;
     error?: string | null;
@@ -86,17 +86,17 @@ async function candidato(
       org,
       camp,
       `place-${n}`,
-      telefone(),
-      campos.status ?? "queued",
-      campos.selected ?? true,
-      campos.error ?? null,
-      campos.conversation ?? null,
-      campos.contact ?? null,
-      campos.salt ? Buffer.alloc(32, 1) : null,
+      phone(),
+      fields.status ?? "queued",
+      fields.selected ?? true,
+      fields.error ?? null,
+      fields.conversation ?? null,
+      fields.contact ?? null,
+      fields.salt ? Buffer.alloc(32, 1) : null,
     ],
   );
 }
-async function estado(n: number) {
+async function state(n: number) {
   const { rows } = await pool.query(
     "select status, selected, error from prospecting_candidates where id = $1",
     [cand(n)],
@@ -108,129 +108,129 @@ beforeAll(async () => {
   await pool.query(
     `insert into organizations(id,slug,legal_name,display_name) values
        ($1,'sel-a','A','A'), ($2,'sel-b','B','B')`,
-    [ORG_A, ORG_B],
+    [ORG, ORG_B],
   );
-  canalA = (
+  channel = (
     await pool.query(
       "insert into channel_sessions(organization_id,waha_session_name,status,webhook_secret_encrypted) values($1,gen_random_uuid()::text,'WORKING',decode('00','hex')) returning id",
-      [ORG_A],
+      [ORG],
     )
   ).rows[0].id;
-  await campanha(PAUSADA_NO_ENVIO, ORG_A, "paused", { ...CONFIG, funnel_entry: "on_send" });
-  await campanha(PAUSADA_AO_INICIAR, ORG_A, "paused", { ...CONFIG, funnel_entry: "on_start" });
-  await campanha(RODANDO, ORG_A, "running", { ...CONFIG, funnel_entry: "on_send" });
-  await campanha(RASCUNHO, ORG_A, "draft", null);
-  await campanha(DE_OUTRA_ORG, ORG_B, "paused", { ...CONFIG, funnel_entry: "on_send" });
+  await campaign(PAUSED_IN_SEND, ORG, "paused", { ...CONFIG, funnel_entry: "on_send" });
+  await campaign(PAUSED_TO_START, ORG, "paused", { ...CONFIG, funnel_entry: "on_start" });
+  await campaign(RUNNING, ORG, "running", { ...CONFIG, funnel_entry: "on_send" });
+  await campaign(DRAFT, ORG, "draft", null);
+  await campaign(OF_OTHER_ORG, ORG_B, "paused", { ...CONFIG, funnel_entry: "on_send" });
 });
 afterAll(() => pool.end());
 
-describe("desmarcar quem está na fila", () => {
-  it("tira da fila só quem está `queued`, com o motivo do operador; quem já teve tentativa não muda", async () => {
-    await candidato(1, PAUSADA_NO_ENVIO, ORG_A, { status: "queued" });
-    await candidato(2, PAUSADA_NO_ENVIO, ORG_A, { status: "sent" });
-    await candidato(3, PAUSADA_NO_ENVIO, ORG_A, { status: "failed", error: "x" });
-    await candidato(4, PAUSADA_NO_ENVIO, ORG_A, { status: "sending" });
+describe("unmark who is in the queue", () => {
+  it("removes only those who are `queued` from the queue, with the operator's reason; Those who have already tried don't change", async () => {
+    await candidate(1, PAUSED_IN_SEND, ORG, { status: "queued" });
+    await candidate(2, PAUSED_IN_SEND, ORG, { status: "sent" });
+    await candidate(3, PAUSED_IN_SEND, ORG, { status: "failed", error: "x" });
+    await candidate(4, PAUSED_IN_SEND, ORG, { status: "sending" });
     const r = await selecionarNaFila(
       db,
-      ORG_A,
-      PAUSADA_NO_ENVIO,
+      ORG,
+      PAUSED_IN_SEND,
       [cand(1), cand(2), cand(3), cand(4)],
       false,
     );
     expect(r.changed_ids).toEqual([cand(1)]);
-    expect(await estado(1)).toEqual({
+    expect(await state(1)).toEqual({
       status: "skipped",
       selected: false,
       error: RAZAO_NAO_SELECIONADA,
     });
-    expect((await estado(2))?.status).toBe("sent");
-    expect((await estado(3))?.status).toBe("failed");
-    expect((await estado(4))?.status).toBe("sending");
+    expect((await state(2))?.status).toBe("sent");
+    expect((await state(3))?.status).toBe("failed");
+    expect((await state(4))?.status).toBe("sending");
   });
 });
 
-describe("marcar de novo", () => {
-  it("no modo `on_send`, devolve à fila a que o operador tirou", async () => {
-    const r = await selecionarNaFila(db, ORG_A, PAUSADA_NO_ENVIO, [cand(1)], true);
+describe("mark again", () => {
+  it("in `on_send` mode, returns to the queue from which the operator took", async () => {
+    const r = await selecionarNaFila(db, ORG, PAUSED_IN_SEND, [cand(1)], true);
     expect(r.changed_ids).toEqual([cand(1)]);
-    expect(await estado(1)).toEqual({ status: "queued", selected: true, error: null });
+    expect(await state(1)).toEqual({ status: "queued", selected: true, error: null });
   });
 
-  it("NÃO ressuscita quem o produto recusou: sem telefone e contato que já existia continuam fora", async () => {
-    await candidato(10, PAUSADA_NO_ENVIO, ORG_A, {
+  it("DO NOT resuscitate those who have been rejected by the product: no telephone number and contact details that already existed are still out", async () => {
+    await candidate(10, PAUSED_IN_SEND, ORG, {
       status: "skipped",
       selected: true,
       error: "Sem telefone brasileiro válido.",
     });
-    await candidato(11, PAUSADA_NO_ENVIO, ORG_A, {
+    await candidate(11, PAUSED_IN_SEND, ORG, {
       status: "skipped",
       selected: true,
       error: "Contato já existe no CRM; atendimento preservado.",
     });
-    const r = await selecionarNaFila(db, ORG_A, PAUSADA_NO_ENVIO, [cand(10), cand(11)], true);
+    const r = await selecionarNaFila(db, ORG, PAUSED_IN_SEND, [cand(10), cand(11)], true);
     expect(r.changed_ids).toEqual([]);
-    expect((await estado(10))?.status).toBe("skipped");
-    expect((await estado(11))?.status).toBe("skipped");
+    expect((await state(10))?.status).toBe("skipped");
+    expect((await state(11))?.status).toBe("skipped");
   });
 
-  it("no modo `on_start`, só volta quem JÁ tem conversa: desmarcada antes de iniciar nunca ganhou contato", async () => {
-    await candidato(20, PAUSADA_AO_INICIAR, ORG_A, {
+  it("in `on_start` mode, only those who ALREADY have a conversation return: unchecked before starting, never gained contact", async () => {
+    await candidate(20, PAUSED_TO_START, ORG, {
       status: "skipped",
       selected: false,
       error: RAZAO_NAO_SELECIONADA,
       conversation: null,
     });
-    await candidato(21, PAUSADA_AO_INICIAR, ORG_A, {
+    await candidate(21, PAUSED_TO_START, ORG, {
       status: "skipped",
       selected: false,
       error: RAZAO_NAO_SELECIONADA,
-      conversation: await conversa(21),
+      conversation: await conversation(21),
     });
-    const r = await selecionarNaFila(db, ORG_A, PAUSADA_AO_INICIAR, [cand(20), cand(21)], true);
+    const r = await selecionarNaFila(db, ORG, PAUSED_TO_START, [cand(20), cand(21)], true);
     expect(r.changed_ids).toEqual([cand(21)]);
-    expect((await estado(20))?.status).toBe("skipped");
-    expect((await estado(21))?.status).toBe("queued");
+    expect((await state(20))?.status).toBe("skipped");
+    expect((await state(21))?.status).toBe("queued");
   });
 });
 
-describe("quem não pode mexer na fila não altera nada", () => {
-  it("campanha RODANDO: 409, e a linha não muda", async () => {
-    await candidato(30, RODANDO, ORG_A, { status: "queued" });
-    await expect(selecionarNaFila(db, ORG_A, RODANDO, [cand(30)], false)).rejects.toMatchObject({
+describe("those who cannot change the queue do not change anything", () => {
+  it("campaign RUNNING: 409, and the line does not change", async () => {
+    await candidate(30, RUNNING, ORG, { status: "queued" });
+    await expect(selecionarNaFila(db, ORG, RUNNING, [cand(30)], false)).rejects.toMatchObject({
       status: 409,
     });
-    expect((await estado(30))?.status).toBe("queued");
+    expect((await state(30))?.status).toBe("queued");
   });
 
-  it("campanha em rascunho: 409 (lá vale o `select` da escolha inicial)", async () => {
-    await expect(selecionarNaFila(db, ORG_A, RASCUNHO, [cand(30)], false)).rejects.toMatchObject({
+  it("campaign in draft: 409 (there is value in the `select` of the initial pick)", async () => {
+    await expect(selecionarNaFila(db, ORG, DRAFT, [cand(30)], false)).rejects.toMatchObject({
       status: 409,
     });
   });
 
-  it("outra organização, com os ids certos, recebe 404 e nada muda", async () => {
-    await candidato(40, PAUSADA_NO_ENVIO, ORG_A, { status: "queued" });
+  it("another organization, with the right ids, receives 404 and nothing changes", async () => {
+    await candidate(40, PAUSED_IN_SEND, ORG, { status: "queued" });
     await expect(
-      selecionarNaFila(db, ORG_B, PAUSADA_NO_ENVIO, [cand(40)], false),
+      selecionarNaFila(db, ORG_B, PAUSED_IN_SEND, [cand(40)], false),
     ).rejects.toMatchObject({ status: 404 });
-    expect((await estado(40))?.status).toBe("queued");
+    expect((await state(40))?.status).toBe("queued");
   });
 
-  it("o SQL cru também recusa a organização errada — a guarda não mora só na leitura de antes", async () => {
+  it("raw SQL also refuses the wrong organization — the guard doesn't just reside in reading before", async () => {
     const { rows } = await pool.query(FILA_DESMARCAR_SQL, [
       ORG_B,
-      PAUSADA_NO_ENVIO,
+      PAUSED_IN_SEND,
       [cand(40)],
       RAZAO_NAO_SELECIONADA,
     ]);
     expect(rows).toHaveLength(0);
-    expect((await estado(40))?.status).toBe("queued");
+    expect((await state(40))?.status).toBe("queued");
   });
 
-  it("o SQL cru não alcança candidato de OUTRA campanha da mesma organização", async () => {
+  it("raw SQL does not reach candidate from ANOTHER campaign from the same organization", async () => {
     const { rows } = await pool.query(FILA_DESMARCAR_SQL, [
-      ORG_A,
-      PAUSADA_AO_INICIAR,
+      ORG,
+      PAUSED_TO_START,
       [cand(40)],
       RAZAO_NAO_SELECIONADA,
     ]);
@@ -238,100 +238,100 @@ describe("quem não pode mexer na fila não altera nada", () => {
   });
 });
 
-describe("excluir as desmarcadas", () => {
+describe("delete unchecked ones", () => {
   beforeAll(async () => {
-    // Desmarcada, sem registro no CRM: pode sair.
-    await candidato(50, PAUSADA_NO_ENVIO, ORG_A, {
+
+    await candidate(50, PAUSED_IN_SEND, ORG, {
       status: "skipped",
       selected: false,
       error: RAZAO_NAO_SELECIONADA,
     });
-    // Desmarcada, mas já virou contato (campanha no modo antigo): NÃO é daqui.
-    await candidato(51, PAUSADA_NO_ENVIO, ORG_A, {
+
+    await candidate(51, PAUSED_IN_SEND, ORG, {
       status: "skipped",
       selected: false,
       error: RAZAO_NAO_SELECIONADA,
-      conversation: await conversa(51),
+      conversation: await conversation(51),
     });
-    // Linha-tomba de quem exerceu opt-out: jamais se apaga.
-    await candidato(52, PAUSADA_NO_ENVIO, ORG_A, {
+
+    await candidate(52, PAUSED_IN_SEND, ORG, {
       status: "skipped",
       selected: false,
       error: RAZAO_NAO_SELECIONADA,
       salt: true,
     });
-    // Recusada pelo produto, e MARCADA: não é escolha do operador.
-    await candidato(53, PAUSADA_NO_ENVIO, ORG_A, {
+
+    await candidate(53, PAUSED_IN_SEND, ORG, {
       status: "skipped",
       selected: true,
       error: "Sem telefone brasileiro válido.",
     });
-    // Marcada e na fila: de jeito nenhum.
-    await candidato(54, PAUSADA_NO_ENVIO, ORG_A, { status: "queued", selected: true });
-    // Da outra organização, desmarcada: intocável por A.
-    await candidato(55, DE_OUTRA_ORG, ORG_B, {
+
+    await candidate(54, PAUSED_IN_SEND, ORG, { status: "queued", selected: true });
+
+    await candidate(55, OF_OTHER_ORG, ORG_B, {
       status: "skipped",
       selected: false,
       error: RAZAO_NAO_SELECIONADA,
     });
   });
 
-  it("apaga SÓ a linha da busca de quem o operador tirou e que nunca virou registro do CRM", async () => {
-    const r = await descartarDesmarcadas(db, ORG_A, PAUSADA_NO_ENVIO);
+  it("ONLY deletes the search line that the operator took and that never became a CRM record", async () => {
+    const r = await descartarDesmarcadas(db, ORG, PAUSED_IN_SEND);
     expect(r.discarded, "só a 50 é descartável neste ponto").toBe(1);
-    expect(await estado(50)).toBeUndefined();
-    expect(await estado(51), "já tem conversa: é registro do CRM").toBeDefined();
-    expect(await estado(52), "linha-tomba de supressão nunca se apaga").toBeDefined();
-    expect(await estado(53), "recusada pelo produto, não escolhida pelo operador").toBeDefined();
-    expect(await estado(54), "marcada e na fila").toBeDefined();
+    expect(await state(50)).toBeUndefined();
+    expect(await state(51), "já tem conversa: é registro do CRM").toBeDefined();
+    expect(await state(52), "linha-tomba de supressão nunca se apaga").toBeDefined();
+    expect(await state(53), "recusada pelo produto, não escolhida pelo operador").toBeDefined();
+    expect(await state(54), "marcada e na fila").toBeDefined();
   });
 
-  it("empresa que já tem CONTATO, mesmo sem conversa nem negócio, também não é apagada", async () => {
-    const contato = "0b120000-6666-4000-8000-000000000099";
+  it("company that already has CONTACT, even without conversation or business, is also not deleted", async () => {
+    const contact = "0b120000-6666-4000-8000-000000000099";
     await pool.query(
       "insert into contacts(id,organization_id,display_name) values($1,$2,'Empresa com contato')",
-      [contato, ORG_A],
+      [contact, ORG],
     );
-    await candidato(56, PAUSADA_NO_ENVIO, ORG_A, {
+    await candidate(56, PAUSED_IN_SEND, ORG, {
       status: "skipped",
       selected: false,
       error: RAZAO_NAO_SELECIONADA,
-      contact: contato,
+      contact: contact,
     });
-    const r = await descartarDesmarcadas(db, ORG_A, PAUSADA_NO_ENVIO);
+    const r = await descartarDesmarcadas(db, ORG, PAUSED_IN_SEND);
     expect(r.discarded).toBe(0);
-    expect(await estado(56)).toBeDefined();
+    expect(await state(56)).toBeDefined();
   });
 
-  it("em RASCUNHO, apaga a desmarcada `new` e preserva a marcada", async () => {
-    await candidato(60, RASCUNHO, ORG_A, { status: "new", selected: false });
-    await candidato(61, RASCUNHO, ORG_A, { status: "new", selected: true });
-    const r = await descartarDesmarcadas(db, ORG_A, RASCUNHO);
+  it("in DRAFT, deletes the unmarked `new` and preserves the marked one", async () => {
+    await candidate(60, DRAFT, ORG, { status: "new", selected: false });
+    await candidate(61, DRAFT, ORG, { status: "new", selected: true });
+    const r = await descartarDesmarcadas(db, ORG, DRAFT);
     expect(r.discarded).toBe(1);
-    expect(await estado(60)).toBeUndefined();
-    expect(await estado(61)).toBeDefined();
+    expect(await state(60)).toBeUndefined();
+    expect(await state(61)).toBeDefined();
   });
 
-  it("a outra organização não perde nada", async () => {
-    expect(await estado(55)).toBeDefined();
+  it("the other organization loses nothing", async () => {
+    expect(await state(55)).toBeDefined();
   });
 
-  it("o SQL cru também respeita organização e campanha", async () => {
+  it("raw SQL also respects organization and campaign", async () => {
     const { rows } = await pool.query(DESCARTAR_DESMARCADAS_SQL, [
-      ORG_A,
-      DE_OUTRA_ORG,
+      ORG,
+      OF_OTHER_ORG,
       RAZAO_NAO_SELECIONADA,
     ]);
     expect(rows).toHaveLength(0);
-    expect(await estado(55)).toBeDefined();
+    expect(await state(55)).toBeDefined();
   });
 
-  it("campanha rodando: 409", async () => {
-    await expect(descartarDesmarcadas(db, ORG_A, RODANDO)).rejects.toMatchObject({ status: 409 });
+  it("campaign running: 409", async () => {
+    await expect(descartarDesmarcadas(db, ORG, RUNNING)).rejects.toMatchObject({ status: 409 });
   });
 
-  it("outra organização: 404", async () => {
-    await expect(descartarDesmarcadas(db, ORG_B, PAUSADA_NO_ENVIO)).rejects.toMatchObject({
+  it("other organization: 404", async () => {
+    await expect(descartarDesmarcadas(db, ORG_B, PAUSED_IN_SEND)).rejects.toMatchObject({
       status: 404,
     });
   });

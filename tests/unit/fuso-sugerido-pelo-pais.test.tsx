@@ -10,7 +10,7 @@ vi.mock("@/app/actions/settings/updateTenant", () => ({
   updateTenant: vi.fn(async () => ({ ok: true })),
 }));
 
-/** O `country: null` da coluna é o Brasil, e o fuso nasce no padrão do produto. */
+
 const BASE: TenantInput = {
   display_name: "Business",
   legal_name: "Empresa Lda",
@@ -25,8 +25,8 @@ const BASE: TenantInput = {
 };
 
 beforeAll(() => {
-  // jsdom não implementa captura de ponteiro — mesmo remédio dos outros testes
-  // que abrem um Select do Radix.
+
+
   const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>;
   proto.hasPointerCapture ??= () => false;
   proto.setPointerCapture ??= () => undefined;
@@ -35,7 +35,7 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-function tela(country: string | null) {
+function screenLocal(country: string | null) {
   render(
     <IdiomaProvider locale="pt-BR">
       <TenantForm initial={{ ...BASE, country }} />
@@ -43,39 +43,39 @@ function tela(country: string | null) {
   );
 }
 
-/** Escolhe um país no seletor e devolve o que o campo de fuso passou a mostrar. */
-async function escolherPais(nome: string) {
+
+async function chooseCountry(name: string) {
   const user = userEvent.setup();
   await user.click(screen.getByLabelText("Country"));
-  await user.click(await screen.findByRole("option", { name: nome }));
+  await user.click(await screen.findByRole("option", { name: name }));
   return screen.getByLabelText("Time zone").textContent ?? "";
 }
 
-describe("o seletor de país sugere o fuso do país escolhido", () => {
-  it("Portugal sugere Europe/Lisbon", async () => {
-    tela(null);
+describe("the country selector suggests the time zone of the chosen country", () => {
+  it("Portugal suggests Europe/Lisbon", async () => {
+    screenLocal(null);
 
-    expect(await escolherPais("Portugal")).toContain("Europe/Lisbon");
+    expect(await chooseCountry("Portugal")).toContain("Europe/Lisbon");
   });
 
-  it("Brasil sugere São Paulo, e Lisboa não aparece", async () => {
-    tela("PT");
+  it("Brazil suggests São Paulo, and Lisbon does not appear", async () => {
+    screenLocal("PT");
 
-    const mostrado = await escolherPais("Brasil");
-    expect(mostrado).toContain("America/Sao_Paulo");
-    expect(mostrado).not.toContain("Europe/Lisbon");
+    const shown = await chooseCountry("Brasil");
+    expect(shown).toContain("America/Sao_Paulo");
+    expect(shown).not.toContain("Europe/Lisbon");
   });
 
-  it("a sugestão pode ser recusada: trocar o fuso depois do país vale", async () => {
-    tela(null);
-    await escolherPais("Portugal");
+  it("the suggestion can be rejected: changing the time zone after the country is valid", async () => {
+    screenLocal(null);
+    await chooseCountry("Portugal");
 
     const user = userEvent.setup();
     await user.click(screen.getByLabelText("Time zone"));
     await user.click(await screen.findByRole("option", { name: "Europe/Madrid" }));
 
-    const mostrado = screen.getByLabelText("Time zone").textContent ?? "";
-    expect(mostrado).toContain("Europe/Madrid");
-    expect(mostrado).not.toContain("Europe/Lisbon");
+    const shown = screen.getByLabelText("Time zone").textContent ?? "";
+    expect(shown).toContain("Europe/Madrid");
+    expect(shown).not.toContain("Europe/Lisbon");
   });
 });

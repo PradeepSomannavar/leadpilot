@@ -11,7 +11,7 @@ const hit = {
 };
 
 describe('searchKnowledge', () => {
-  it('embeda a query e devolve os hits da RPC', async () => {
+  it('embeds query and returns RPC hits', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [hit] });
     const embed = vi.fn().mockResolvedValue({ embedding: [0.1, 0.2], promptTokens: 3, model: 'm' });
     const out = await searchKnowledge(
@@ -24,12 +24,12 @@ describe('searchKnowledge', () => {
       organizationId: 'org1',
       ponto: 'embedding_consultar',
     });
-    // embedding vai à RPC como literal pgvector '[0.1,0.2]'; o limiar do agente
-    // NÃO vai à RPC (vai o piso -1) — o corte agora é aqui, ver testes abaixo.
+
+
     expect(query.mock.calls[0]?.[1]).toEqual(['org1', 'kb1', '[0.1,0.2]', 5, -1]);
   });
 
-  it('erro de embedding vira erro de ENSINO, nunca exceção', async () => {
+  it('embedding errors become TEACHING errors, never exceptions', async () => {
     const embed = vi.fn().mockRejectedValue(new Error('embed_unavailable: no key'));
     const out = await searchKnowledge(
       { query: vi.fn() } as unknown as pg.Pool,
@@ -40,7 +40,7 @@ describe('searchKnowledge', () => {
     if (!out.ok) expect(out.error.code).toBe('knowledge_unavailable');
   });
 
-  it('erro de RPC (pool.query) vira erro de ENSINO, nunca exceção', async () => {
+  it('RPC errors (pool.query) become TEACHING errors, never exceptions', async () => {
     const query = vi.fn().mockRejectedValue(new Error('rpc_error: pgvector dimension mismatch'));
     const embed = vi.fn().mockResolvedValue({ embedding: [0.1, 0.2], promptTokens: 3, model: 'm' });
     const out = await searchKnowledge(
@@ -55,7 +55,7 @@ describe('searchKnowledge', () => {
     }
   });
 
-  it('devolve ao chamador SÓ o que passa do limiar, mesmo pedindo tudo ao banco', async () => {
+  it('returns ONLY results above the threshold, even when requesting all from database', async () => {
     const pool = {
       query: async (sql: string) => {
         if (sql.includes('retrieve_top_k_chunks')) {
@@ -77,11 +77,11 @@ describe('searchKnowledge', () => {
     );
 
     expect(r.ok).toBe(true);
-    // O contrato com o modelo não muda: 0.70 continua fora.
+
     expect(r.ok && r.results.map((h) => h.chunk_id)).toEqual(['c1']);
   });
 
-  it('registra a busca com o top_score REAL, mesmo quando nada passa do limiar', async () => {
+  it('logs search with REAL top_score even when nothing passes threshold', async () => {
     const queries: Array<{ sql: string; params: unknown[] }> = [];
     const pool = {
       query: async (sql: string, params: unknown[] = []) => {
@@ -103,15 +103,15 @@ describe('searchKnowledge', () => {
       { embed: async () => ({ embedding: [0.1, 0.2] }) } as never,
     );
 
-    const registro = queries.find((q) => q.sql.includes('knowledge_searches'));
-    expect(registro, 'a busca não foi registrada').toBeDefined();
-    expect(registro!.params[0]).toBe('org-1');
-    expect(registro!.params).toContain(0.703);
-    expect(registro!.params).toContain(0.72);
-    expect(registro!.params).toEqual(['org-1', 'job-9', 'kb-1', 0, 0.703, 0.72, [], null]);
+    const record = queries.find((q) => q.sql.includes('knowledge_searches'));
+    expect(record, 'a busca não foi registrada').toBeDefined();
+    expect(record!.params[0]).toBe('org-1');
+    expect(record!.params).toContain(0.703);
+    expect(record!.params).toContain(0.72);
+    expect(record!.params).toEqual(['org-1', 'job-9', 'kb-1', 0, 0.703, 0.72, [], null]);
   });
 
-  it('o RPC é chamado com o piso da similaridade, não com o limiar do agente', async () => {
+  it('calls RPC with the similarity floor, not the agent threshold', async () => {
     let paramsRpc: unknown[] = [];
     const pool = {
       query: async (sql: string, params: unknown[] = []) => {
@@ -129,7 +129,7 @@ describe('searchKnowledge', () => {
     expect(paramsRpc[4]).toBe(-1);
   });
 
-  it('falha ao registrar NUNCA derruba a busca — mas GRITA no log', async () => {
+  it('logging failure NEVER crashes search, but SHOUTS in logs', async () => {
     const pool = {
       query: async (sql: string) => {
         if (sql.includes('knowledge_searches')) throw new Error('tabela não existe');
@@ -148,20 +148,20 @@ describe('searchKnowledge', () => {
 
     expect(r.ok).toBe(true);
     expect(r.ok && r.results).toHaveLength(1);
-    // Catch mudo é o pior caso do painel: insert falhando SEMPRE (grant, tipo,
-    // coluna) mostraria "zero buscas", indistinguível de "ninguém buscou".
+
+
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0]?.[1]).toMatchObject({ error: expect.stringContaining('tabela não existe') });
   });
 
-  it('top_score NaN (chunk de embedding zerado) vira null, não envenena a coluna', async () => {
+  it('NaN top_score (zero embedding chunk) becomes null without poisoning the column', async () => {
     const queries: Array<{ sql: string; params: unknown[] }> = [];
     const pool = {
       query: async (sql: string, params: unknown[] = []) => {
         queries.push({ sql, params });
         if (sql.includes('retrieve_top_k_chunks')) {
-          // pgvector devolve NaN na distância de um vetor todo-zero; `numeric`
-          // ACEITA 'NaN', então sem guarda isto grava e o painel mente calado.
+
+
           return { rows: [{ chunk_id: 'c1', knowledge_source_id: null, content: 'lixo', similarity: NaN, metadata: null }] };
         }
         return { rows: [] };
@@ -175,11 +175,11 @@ describe('searchKnowledge', () => {
     );
 
     expect(r.ok && r.results).toHaveLength(0);
-    const registro = queries.find((q) => q.sql.includes('knowledge_searches'));
-    expect(registro!.params[4]).toBeNull();
+    const recordLocal = queries.find((q) => q.sql.includes('knowledge_searches'));
+    expect(recordLocal!.params[4]).toBeNull();
   });
 
-  it('uma linha NaN NÃO anula o top_score das linhas boas da mesma busca', async () => {
+  it('a NaN row does NOT invalidate top_score from valid rows in the same search', async () => {
     const queries: Array<{ sql: string; params: unknown[] }> = [];
     const pool = {
       query: async (sql: string, params: unknown[] = []) => {
@@ -202,11 +202,11 @@ describe('searchKnowledge', () => {
       { embed: async () => ({ embedding: [0.1] }) } as never,
     );
 
-    const registro = queries.find((q) => q.sql.includes('knowledge_searches'));
-    expect(registro!.params[4]).toBe(0.91);
+    const recordLocal2 = queries.find((q) => q.sql.includes('knowledge_searches'));
+    expect(recordLocal2!.params[4]).toBe(0.91);
   });
 
-  it('top_score não depende da ordem das linhas da RPC', async () => {
+  it('top_score does not depend on RPC row order', async () => {
     const queries: Array<{ sql: string; params: unknown[] }> = [];
     const pool = {
       query: async (sql: string, params: unknown[] = []) => {
@@ -229,13 +229,13 @@ describe('searchKnowledge', () => {
       { embed: async () => ({ embedding: [0.1] }) } as never,
     );
 
-    const registro = queries.find((q) => q.sql.includes('knowledge_searches'));
-    expect(registro!.params[4]).toBe(0.71);
+    const recordLocal3 = queries.find((q) => q.sql.includes('knowledge_searches'));
+    expect(recordLocal3!.params[4]).toBe(0.71);
   });
 });
 
 describe('citationsFromHits', () => {
-  it('mapeia hit para o shape Citation da UI (snippet truncado, score)', () => {
+  it('maps hits to the UI Citation shape with truncated snippet and score', () => {
     const citations = citationsFromHits([{ ...hit, content: 'x'.repeat(500) }]);
     expect(citations).toHaveLength(1);
     const c = citations[0]!;
@@ -244,8 +244,8 @@ describe('citationsFromHits', () => {
   });
 });
 
-describe('searchKnowledge — o modelo da pergunta decide com quais trechos comparar', () => {
-  it('materiais: o modelo que embedou a pergunta vai à RPC como filtro', async () => {
+describe('searchKnowledge — query model determines comparison excerpts', () => {
+  it('materials: query embedding model goes to RPC as a filter', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [hit] });
     const embed = vi.fn().mockResolvedValue({
       embedding: [0.1, 0.2], promptTokens: 3, model: 'google/gemini-embedding-001',
@@ -258,7 +258,7 @@ describe('searchKnowledge — o modelo da pergunta decide com quais trechos comp
     expect(query.mock.calls[0]?.[1]?.[5]).toBe('google/gemini-embedding-001');
   });
 
-  it('legado (kbVersionId, só vetores OpenAI) com pergunta do Google: não consulta e não inventa trecho', async () => {
+  it('legacy kbVersionId with OpenAI-only vectors and Google query: no search or invented excerpt', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [hit] });
     const embed = vi.fn().mockResolvedValue({
       embedding: [0.1, 0.2], promptTokens: 3, model: 'google/gemini-embedding-001',

@@ -12,8 +12,6 @@ const KIND_ICON: Record<RetentionKind, typeof ShieldCheck> = {
   protection: ShieldCheck,
   compliance: Scales,
   quality: ArrowsClockwise,
-  // #3310: a conversa está com a EQUIPE — ícone de gente, não de trava. Nada
-  // aqui é conformidade nem correção, e o desenho não pode dizer o contrário.
   handoff: UsersThree,
 };
 
@@ -24,12 +22,8 @@ const KIND_CLASS: Record<RetentionKind, string> = {
   handoff: "border-border bg-muted/40 text-muted-foreground",
 };
 
-/**
- * Aviso de transparência do anti-ban (Operação Visível F2-i): quando a cadeia
- * before_send reteve a resposta do assistente nas últimas 24h, mostra o MOTIVO …
- */
 export function RetentionNotice({ conversationId }: { conversationId: string }) {
-  const localeDaData = useLocaleDeData();
+  const localeOfData = useLocaleDeData();
   const t = useT();
   const { data } = useRetention(conversationId);
   const latest = data?.retentions[0];
@@ -39,7 +33,7 @@ export function RetentionNotice({ conversationId }: { conversationId: string }) 
   const Icon = KIND_ICON[copy.kind];
   const when = formatDistanceToNowStrict(new Date(latest.created_at), {
     addSuffix: true,
-    locale: localeDaData,
+    locale: localeOfData,
   });
 
   return (

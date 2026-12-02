@@ -4,116 +4,116 @@ import ts from "typescript";
 
 import { RAIZ_DO_REPO } from "./varrer-codigo";
 
-export function raizDaCadeia(no: ts.Expression): string | null {
-  let atual: ts.Node = no;
+export function raizDaCadeia(inValue: ts.Expression): string | null {
+  let current: ts.Node = inValue;
   while (true) {
-    if (ts.isIdentifier(atual)) return atual.text;
-    if (ts.isCallExpression(atual)) {
-      atual = atual.expression;
+    if (ts.isIdentifier(current)) return current.text;
+    if (ts.isCallExpression(current)) {
+      current = current.expression;
       continue;
     }
-    if (ts.isPropertyAccessExpression(atual)) {
-      atual = atual.expression;
+    if (ts.isPropertyAccessExpression(current)) {
+      current = current.expression;
       continue;
     }
-    if (ts.isAwaitExpression(atual) || ts.isParenthesizedExpression(atual)) {
-      atual = atual.expression;
+    if (ts.isAwaitExpression(current) || ts.isParenthesizedExpression(current)) {
+      current = current.expression;
       continue;
     }
     return null;
   }
 }
 
-export function caminhoDaCadeia(no: ts.Expression): string | null {
-  const partes: string[] = [];
-  let atual: ts.Node = no;
+export function caminhoDaCadeia(inValue: ts.Expression): string | null {
+  const parts: string[] = [];
+  let current: ts.Node = inValue;
   for (;;) {
-    if (ts.isIdentifier(atual)) {
-      partes.push(atual.text);
-      return partes.reverse().join(".");
+    if (ts.isIdentifier(current)) {
+      parts.push(current.text);
+      return parts.reverse().join(".");
     }
-    if (ts.isPropertyAccessExpression(atual)) {
-      partes.push(atual.name.text);
-      atual = atual.expression;
+    if (ts.isPropertyAccessExpression(current)) {
+      parts.push(current.name.text);
+      current = current.expression;
       continue;
     }
-    if (ts.isParenthesizedExpression(atual)) {
-      atual = atual.expression;
+    if (ts.isParenthesizedExpression(current)) {
+      current = current.expression;
       continue;
     }
     return null;
   }
 }
 
-export function nomesDoClienteAdmin(fonte: ts.SourceFile): Set<string> {
-  const nomes = new Set<string>();
-  const visitar = (no: ts.Node): void => {
-    if (ts.isVariableDeclaration(no) && no.initializer && ts.isIdentifier(no.name)) {
-      let init: ts.Node = no.initializer;
+export function nomesDoClienteAdmin(source: ts.SourceFile): Set<string> {
+  const names = new Set<string>();
+  const visitar = (inValue: ts.Node): void => {
+    if (ts.isVariableDeclaration(inValue) && inValue.initializer && ts.isIdentifier(inValue.name)) {
+      let init: ts.Node = inValue.initializer;
       if (ts.isAwaitExpression(init)) init = init.expression;
       if (
         ts.isCallExpression(init) &&
         ts.isIdentifier(init.expression) &&
         init.expression.text === "createAdminClient"
       ) {
-        nomes.add(no.name.text);
+        names.add(inValue.name.text);
       }
     }
-    ts.forEachChild(no, visitar);
+    ts.forEachChild(inValue, visitar);
   };
-  visitar(fonte);
-  return nomes;
+  visitar(source);
+  return names;
 }
 
-/** O módulo que exporta a fábrica, e o nome exportado. */
-const MODULO_DA_FABRICA = "supabase/admin";
-const NOME_EXPORTADO_DA_FABRICA = "createAdminClient";
 
-function nomeLocalDaFabrica(fonte: ts.SourceFile): string | null {
+const MODULE_OF_FACTORY = "supabase/admin";
+const NAME_EXPORTED_OF_FACTORY = "createAdminClient";
+
+function nameLocalOfFactory(source: ts.SourceFile): string | null {
   let local: string | null = null;
-  for (const decl of fonte.statements) {
+  for (const decl of source.statements) {
     if (!ts.isImportDeclaration(decl) || !ts.isStringLiteral(decl.moduleSpecifier)) continue;
-    if (!decl.moduleSpecifier.text.endsWith(MODULO_DA_FABRICA)) continue;
-    const ligacoes = decl.importClause?.namedBindings;
-    if (ligacoes === undefined || !ts.isNamedImports(ligacoes)) continue;
-    for (const elemento of ligacoes.elements) {
-      const exportado = elemento.propertyName?.text ?? elemento.name.text;
-      if (exportado === NOME_EXPORTADO_DA_FABRICA) local = elemento.name.text;
+    if (!decl.moduleSpecifier.text.endsWith(MODULE_OF_FACTORY)) continue;
+    const calls = decl.importClause?.namedBindings;
+    if (calls === undefined || !ts.isNamedImports(calls)) continue;
+    for (const element of calls.elements) {
+      const exported = element.propertyName?.text ?? element.name.text;
+      if (exported === NAME_EXPORTED_OF_FACTORY) local = element.name.text;
     }
   }
   return local;
 }
 
-/** Uma `interface` declarada no arquivo — os membros e as bases do `extends`. */
-interface DeclaracaoDeInterface {
+
+interface DeclarationOfInterface {
   readonly membros: ts.NodeArray<ts.TypeElement>;
   readonly estende: readonly string[];
 }
 
-/** Uma função declarada no arquivo — o que a prova por CHAMADA precisa dela. */
-interface FuncaoLocal {
+
+interface FunctionLocal {
   readonly no: ts.Node;
   readonly nome: string;
   readonly parametros: ts.NodeArray<ts.ParameterDeclaration>;
   readonly exportada: boolean;
 }
 
-interface EscopoDeTipos {
-  /** Caminho absoluto do arquivo, quando há um: é dele que sai um `./` import. */
+interface ScopeOfTypes {
+
   readonly arquivo: string | null;
-  /** Nome LOCAL da fábrica do cliente admin, quando o arquivo a importa. */
+
   readonly fabrica: string | null;
   readonly aliases: ReadonlyMap<string, ts.TypeNode>;
-  readonly interfaces: ReadonlyMap<string, DeclaracaoDeInterface>;
+  readonly interfaces: ReadonlyMap<string, DeclarationOfInterface>;
   readonly importados: ReadonlyMap<string, { readonly modulo: string; readonly exportado: string }>;
-  readonly funcoes: readonly FuncaoLocal[];
+  readonly funcoes: readonly FunctionLocal[];
 }
 
-/** O nome com que uma função é declarada; `null` para o que não tem nome (nem método). */
-function nomeDeclarado(no: ts.Node): string | null {
-  if (ts.isFunctionDeclaration(no) && no.name !== undefined) return no.name.text;
-  if (ts.isFunctionExpression(no) || ts.isArrowFunction(no)) {
-    const pai: ts.Node | undefined = no.parent;
+
+function nameDeclared(inValue: ts.Node): string | null {
+  if (ts.isFunctionDeclaration(inValue) && inValue.name !== undefined) return inValue.name.text;
+  if (ts.isFunctionExpression(inValue) || ts.isArrowFunction(inValue)) {
+    const pai: ts.Node | undefined = inValue.parent;
     if (pai !== undefined && ts.isVariableDeclaration(pai) && ts.isIdentifier(pai.name)) {
       return pai.name.text;
     }
@@ -121,45 +121,45 @@ function nomeDeclarado(no: ts.Node): string | null {
   return null;
 }
 
-/** A função atravessa a fronteira do arquivo (`export`)? */
-function ehExportado(no: ts.Node): boolean {
-  let alvo: ts.Node | undefined = no;
-  if (ts.isFunctionExpression(no) || ts.isArrowFunction(no)) alvo = no.parent;
-  // a arrow ganha o modificador na DECLARAÇÃO: `export const f = async (…) => …`
-  if (alvo !== undefined && ts.isVariableDeclaration(alvo)) alvo = alvo.parent.parent;
-  if (alvo === undefined || !ts.canHaveModifiers(alvo)) return false;
-  const modificadores = ts.getModifiers(alvo);
+
+function isExported(inValue: ts.Node): boolean {
+  let target: ts.Node | undefined = inValue;
+  if (ts.isFunctionExpression(inValue) || ts.isArrowFunction(inValue)) target = inValue.parent;
+
+  if (target !== undefined && ts.isVariableDeclaration(target)) target = target.parent.parent;
+  if (target === undefined || !ts.canHaveModifiers(target)) return false;
+  const modificadores = ts.getModifiers(target);
   return modificadores?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) === true;
 }
 
 export function ehFuncaoExportadaOuEscapada(
-  nome: string,
-  no: ts.Node,
-  fonte: ts.SourceFile,
+  name: string,
+  inValue: ts.Node,
+  source: ts.SourceFile,
 ): boolean {
-  if (ehExportado(no)) return true;
+  if (isExported(inValue)) return true;
 
-  for (const decl of fonte.statements) {
+  for (const decl of source.statements) {
     if (ts.isExportDeclaration(decl)) {
-      const ligacoes = decl.exportClause;
-      if (ligacoes !== undefined && ts.isNamedExports(ligacoes)) {
-        for (const elem of ligacoes.elements) {
-          const exportado = elem.propertyName?.text ?? elem.name.text;
-          if (exportado === nome) return true;
+      const calls = decl.exportClause;
+      if (calls !== undefined && ts.isNamedExports(calls)) {
+        for (const elem of calls.elements) {
+          const exported = elem.propertyName?.text ?? elem.name.text;
+          if (exported === name) return true;
         }
       }
     }
     if (ts.isExportAssignment(decl)) {
-      if (ts.isIdentifier(decl.expression) && decl.expression.text === nome) {
+      if (ts.isIdentifier(decl.expression) && decl.expression.text === name) {
         return true;
       }
     }
   }
 
-  let escapou = false;
+  let escaped = false;
   const visitar = (n: ts.Node): void => {
-    if (escapou) return;
-    if (ts.isIdentifier(n) && n.text === nome) {
+    if (escaped) return;
+    if (ts.isIdentifier(n) && n.text === name) {
       if (ts.isFunctionDeclaration(n.parent) && n.parent.name === n) return;
       if (ts.isVariableDeclaration(n.parent) && n.parent.name === n) return;
       if (ts.isFunctionExpression(n.parent) && n.parent.name === n) return;
@@ -168,505 +168,505 @@ export function ehFuncaoExportadaOuEscapada(
       while (ts.isParenthesizedExpression(p)) p = p.parent;
       if (ts.isCallExpression(p) && p.expression === n) return;
 
-      escapou = true;
+      escaped = true;
       return;
     }
     ts.forEachChild(n, visitar);
   };
-  visitar(fonte);
-  return escapou;
+  visitar(source);
+  return escaped;
 }
 
-export function escopoDeTipos(fonte: ts.SourceFile): EscopoDeTipos {
+export function escopoDeTipos(source: ts.SourceFile): ScopeOfTypes {
   const aliases = new Map<string, ts.TypeNode>();
-  const interfaces = new Map<string, DeclaracaoDeInterface>();
-  const importados = new Map<string, { modulo: string; exportado: string }>();
-  const funcoes: FuncaoLocal[] = [];
+  const interfaces = new Map<string, DeclarationOfInterface>();
+  const imported = new Map<string, { modulo: string; exportado: string }>();
+  const functions: FunctionLocal[] = [];
 
-  const visitar = (no: ts.Node): void => {
-    if (ts.isTypeAliasDeclaration(no)) aliases.set(no.name.text, no.type);
-    if (ts.isInterfaceDeclaration(no)) {
+  const visitar = (inValue: ts.Node): void => {
+    if (ts.isTypeAliasDeclaration(inValue)) aliases.set(inValue.name.text, inValue.type);
+    if (ts.isInterfaceDeclaration(inValue)) {
       const estende: string[] = [];
-      for (const clausula of no.heritageClauses ?? []) {
-        // Só `extends Identificador`: `extends Algo<T>` e `extends f()` ficam de
-        // fora, e o silêncio aqui erra para o lado da cerca (acusar).
-        for (const base of clausula.types) {
+      for (const clause of inValue.heritageClauses ?? []) {
+
+
+        for (const base of clause.types) {
           if (ts.isIdentifier(base.expression)) estende.push(base.expression.text);
         }
       }
-      interfaces.set(no.name.text, { membros: no.members, estende });
+      interfaces.set(inValue.name.text, { membros: inValue.members, estende });
     }
-    const nome = nomeDeclarado(no);
-    if (nome !== null && ts.isFunctionLike(no)) {
-      funcoes.push({
-        no,
-        nome,
-        parametros: no.parameters,
-        exportada: ehFuncaoExportadaOuEscapada(nome, no, fonte),
+    const name = nameDeclared(inValue);
+    if (name !== null && ts.isFunctionLike(inValue)) {
+      functions.push({
+        no: inValue,
+        nome: name,
+        parametros: inValue.parameters,
+        exportada: ehFuncaoExportadaOuEscapada(name, inValue, source),
       });
     }
-    ts.forEachChild(no, visitar);
+    ts.forEachChild(inValue, visitar);
   };
-  visitar(fonte);
+  visitar(source);
 
-  for (const decl of fonte.statements) {
+  for (const decl of source.statements) {
     if (!ts.isImportDeclaration(decl) || !ts.isStringLiteral(decl.moduleSpecifier)) continue;
-    const ligacoes = decl.importClause?.namedBindings;
-    if (ligacoes === undefined || !ts.isNamedImports(ligacoes)) continue;
-    for (const elemento of ligacoes.elements) {
-      importados.set(elemento.name.text, {
+    const calls = decl.importClause?.namedBindings;
+    if (calls === undefined || !ts.isNamedImports(calls)) continue;
+    for (const element of calls.elements) {
+      imported.set(element.name.text, {
         modulo: decl.moduleSpecifier.text,
-        exportado: elemento.propertyName?.text ?? elemento.name.text,
+        exportado: element.propertyName?.text ?? element.name.text,
       });
     }
   }
 
   return {
-    arquivo: path.isAbsolute(fonte.fileName) ? fonte.fileName : null,
-    fabrica: nomeLocalDaFabrica(fonte),
+    arquivo: path.isAbsolute(source.fileName) ? source.fileName : null,
+    fabrica: nameLocalOfFactory(source),
     aliases,
     interfaces,
-    importados,
-    funcoes,
+    importados: imported,
+    funcoes: functions,
   };
 }
 
-/** As extensões tentadas ao resolver um módulo, na ordem em que o bundler tenta. */
-const EXTENSOES_DE_MODULO = [".ts", ".tsx", "/index.ts", "/index.tsx"] as const;
 
-const escoposLidos = new Map<string, EscopoDeTipos | null>();
+const EXTENSIONS_OF_MODULE = [".ts", ".tsx", "/index.ts", "/index.tsx"] as const;
 
-function escopoDoModulo(modulo: string, deOnde: string | null): EscopoDeTipos | null {
-  const semAlias = modulo.startsWith("@/") ? path.join(RAIZ_DO_REPO, modulo.slice(2)) : null;
+const scopesRead = new Map<string, ScopeOfTypes | null>();
+
+function scopeOfModule(module: string, ofWhere: string | null): ScopeOfTypes | null {
+  const withoutAlias = module.startsWith("@/") ? path.join(RAIZ_DO_REPO, module.slice(2)) : null;
   const base =
-    semAlias ?? (modulo.startsWith(".") && deOnde !== null ? path.resolve(path.dirname(deOnde), modulo) : null);
+    withoutAlias ?? (module.startsWith(".") && ofWhere !== null ? path.resolve(path.dirname(ofWhere), module) : null);
   if (base === null) return null;
 
-  const emCache = escoposLidos.get(base);
-  if (emCache !== undefined) return emCache;
+  const inCache = scopesRead.get(base);
+  if (inCache !== undefined) return inCache;
 
-  let escopo: EscopoDeTipos | null = null;
-  for (const extensao of EXTENSOES_DE_MODULO) {
-    const candidato = base + extensao;
+  let scope: ScopeOfTypes | null = null;
+  for (const extension of EXTENSIONS_OF_MODULE) {
+    const candidate = base + extension;
     try {
-      // `setParentNodes`: `nomeDeclarado` e `ehExportado` sobem por `.parent`.
-      const texto = readFileSync(candidato, "utf8");
-      escopo = escopoDeTipos(ts.createSourceFile(candidato, texto, ts.ScriptTarget.Latest, true));
+
+      const text = readFileSync(candidate, "utf8");
+      scope = escopoDeTipos(ts.createSourceFile(candidate, text, ts.ScriptTarget.Latest, true));
       break;
     } catch {
-      escopo = null; // não existe (ou não deu para ler) — tenta a extensão seguinte
+      scope = null;
     }
   }
-  escoposLidos.set(base, escopo);
-  return escopo;
+  scopesRead.set(base, scope);
+  return scope;
 }
 
-function ehTipoDoClienteAdmin(
-  tipo: ts.TypeNode,
-  escopo: EscopoDeTipos,
-  vistos: ReadonlySet<string> = new Set(),
+function isTypeOfCustomerAdmin(
+  type: ts.TypeNode,
+  scope: ScopeOfTypes,
+  seen: ReadonlySet<string> = new Set(),
 ): boolean {
-  if (!ts.isTypeReferenceNode(tipo) || !ts.isIdentifier(tipo.typeName)) return false;
-  return ehNomeDoClienteAdmin(tipo.typeName.text, tipo, escopo, vistos);
+  if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) return false;
+  return isNameOfCustomerAdmin(type.typeName.text, type, scope, seen);
 }
 
-/** A pergunta acima, pelo NOME do tipo — é o que o salto de arquivo precisa. */
-function ehNomeDoClienteAdmin(
-  nome: string,
+
+function isNameOfCustomerAdmin(
+  name: string,
   referencia: ts.TypeReferenceNode,
-  escopo: EscopoDeTipos,
-  vistos: ReadonlySet<string>,
+  scope: ScopeOfTypes,
+  seen: ReadonlySet<string>,
 ): boolean {
-  if (nome === "ReturnType") {
-    const argumentos = referencia.typeArguments;
-    if (argumentos === undefined || argumentos.length !== 1 || escopo.fabrica === null) return false;
-    const unico = argumentos[0];
+  if (name === "ReturnType") {
+    const args = referencia.typeArguments;
+    if (args === undefined || args.length !== 1 || scope.fabrica === null) return false;
+    const unique = args[0];
     return (
-      unico !== undefined &&
-      ts.isTypeQueryNode(unico) &&
-      ts.isIdentifier(unico.exprName) &&
-      unico.exprName.text === escopo.fabrica
+      unique !== undefined &&
+      ts.isTypeQueryNode(unique) &&
+      ts.isIdentifier(unique.exprName) &&
+      unique.exprName.text === scope.fabrica
     );
   }
-  const chave = `${escopo.arquivo ?? ""}#${nome}`;
-  if (vistos.has(chave)) return false;
-  const proximos = new Set([...vistos, chave]);
+  const key = `${scope.arquivo ?? ""}#${name}`;
+  if (seen.has(key)) return false;
+  const nextLocal = new Set([...seen, key]);
 
-  const alias = escopo.aliases.get(nome);
-  if (alias !== undefined) return ehTipoDoClienteAdmin(alias, escopo, proximos);
+  const alias = scope.aliases.get(name);
+  if (alias !== undefined) return isTypeOfCustomerAdmin(alias, scope, nextLocal);
 
-  // ── o salto de arquivo: `import type { Admin } from "@/lib/waha/ingest"` ──
-  const destino = escopo.importados.get(nome);
-  if (destino === undefined) return false;
-  const deLa = escopoDoModulo(destino.modulo, escopo.arquivo);
-  if (deLa === null) return false;
-  const aliasDeLa = deLa.aliases.get(destino.exportado);
-  if (aliasDeLa === undefined) return false;
-  return ehTipoDoClienteAdmin(aliasDeLa, deLa, proximos);
+
+  const destination = scope.importados.get(name);
+  if (destination === undefined) return false;
+  const ofLa = scopeOfModule(destination.modulo, scope.arquivo);
+  if (ofLa === null) return false;
+  const aliasOfLa = ofLa.aliases.get(destination.exportado);
+  if (aliasOfLa === undefined) return false;
+  return isTypeOfCustomerAdmin(aliasOfLa, ofLa, nextLocal);
 }
 
-function propriedadesDoClienteAdmin(
-  tipo: ts.TypeNode,
-  escopo: EscopoDeTipos,
-  vistos: ReadonlySet<string> = new Set(),
+function propertiesOfCustomerAdmin(
+  type: ts.TypeNode,
+  scope: ScopeOfTypes,
+  seen: ReadonlySet<string> = new Set(),
 ): Set<string> {
-  if (ts.isTypeLiteralNode(tipo)) return membrosDoClienteAdmin(tipo.members, escopo, vistos);
-  if (ts.isTypeReferenceNode(tipo) && ts.isIdentifier(tipo.typeName)) {
-    return propriedadesDoNomeDaInterface(tipo.typeName.text, escopo, vistos);
+  if (ts.isTypeLiteralNode(type)) return membersOfCustomerAdmin(type.members, scope, seen);
+  if (ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName)) {
+    return propertiesOfNameOfInterface(type.typeName.text, scope, seen);
   }
   return new Set();
 }
 
-/** A pergunta acima, pelo NOME do tipo — é o que o salto de arquivo precisa. */
-function propriedadesDoNomeDaInterface(
-  nome: string,
-  escopo: EscopoDeTipos,
-  vistos: ReadonlySet<string>,
+
+function propertiesOfNameOfInterface(
+  name: string,
+  scope: ScopeOfTypes,
+  seen: ReadonlySet<string>,
 ): Set<string> {
-  const chave = `${escopo.arquivo ?? ""}#${nome}`;
-  if (vistos.has(chave)) return new Set();
-  const proximos = new Set([...vistos, chave]);
+  const key = `${scope.arquivo ?? ""}#${name}`;
+  if (seen.has(key)) return new Set();
+  const nextLocal = new Set([...seen, key]);
 
-  const local = escopo.interfaces.get(nome);
-  if (local !== undefined) return membrosHerdadosDaInterface(local, escopo, proximos);
+  const local = scope.interfaces.get(name);
+  if (local !== undefined) return membersHerdadosOfInterface(local, scope, nextLocal);
 
-  const alias = escopo.aliases.get(nome);
-  if (alias !== undefined) return propriedadesDoClienteAdmin(alias, escopo, proximos);
+  const alias = scope.aliases.get(name);
+  if (alias !== undefined) return propertiesOfCustomerAdmin(alias, scope, nextLocal);
 
-  // ── o salto de arquivo: `import type { Pedido } from "@/…"` ──
-  const destino = escopo.importados.get(nome);
-  if (destino === undefined) return new Set();
-  const deLa = escopoDoModulo(destino.modulo, escopo.arquivo);
-  if (deLa === null) return new Set();
-  const interfaceDeLa = deLa.interfaces.get(destino.exportado);
-  if (interfaceDeLa !== undefined) return membrosHerdadosDaInterface(interfaceDeLa, deLa, proximos);
-  const aliasDeLa = deLa.aliases.get(destino.exportado);
-  if (aliasDeLa !== undefined) return propriedadesDoClienteAdmin(aliasDeLa, deLa, proximos);
+
+  const destination = scope.importados.get(name);
+  if (destination === undefined) return new Set();
+  const ofLa = scopeOfModule(destination.modulo, scope.arquivo);
+  if (ofLa === null) return new Set();
+  const interfaceOfLa = ofLa.interfaces.get(destination.exportado);
+  if (interfaceOfLa !== undefined) return membersHerdadosOfInterface(interfaceOfLa, ofLa, nextLocal);
+  const aliasOfLa = ofLa.aliases.get(destination.exportado);
+  if (aliasOfLa !== undefined) return propertiesOfCustomerAdmin(aliasOfLa, ofLa, nextLocal);
   return new Set();
 }
 
-/** Os membros da lista que são o cliente admin pelo TIPO, não pelo nome. */
-function membrosDoClienteAdmin(
-  membros: ts.NodeArray<ts.TypeElement>,
-  escopo: EscopoDeTipos,
-  vistos: ReadonlySet<string>,
+
+function membersOfCustomerAdmin(
+  members: ts.NodeArray<ts.TypeElement>,
+  scope: ScopeOfTypes,
+  seen: ReadonlySet<string>,
 ): Set<string> {
-  const nomes = new Set<string>();
-  for (const membro of membros) {
+  const names = new Set<string>();
+  for (const member of members) {
     if (
-      ts.isPropertySignature(membro) &&
-      membro.type !== undefined &&
-      ts.isIdentifier(membro.name) &&
-      ehTipoDoClienteAdmin(membro.type, escopo, vistos)
+      ts.isPropertySignature(member) &&
+      member.type !== undefined &&
+      ts.isIdentifier(member.name) &&
+      isTypeOfCustomerAdmin(member.type, scope, seen)
     ) {
-      nomes.add(membro.name.text);
+      names.add(member.name.text);
     }
   }
-  return nomes;
+  return names;
 }
 
-/** Os membros de uma `interface` MAIS os que ela herda por `extends`. */
-function membrosHerdadosDaInterface(
-  declaracao: DeclaracaoDeInterface,
-  escopo: EscopoDeTipos,
-  vistos: ReadonlySet<string>,
+
+function membersHerdadosOfInterface(
+  declaration: DeclarationOfInterface,
+  scope: ScopeOfTypes,
+  seen: ReadonlySet<string>,
 ): Set<string> {
-  const nomes = membrosDoClienteAdmin(declaracao.membros, escopo, vistos);
-  for (const base of declaracao.estende) {
-    for (const nome of propriedadesDoNomeDaInterface(base, escopo, vistos)) nomes.add(nome);
+  const names = membersOfCustomerAdmin(declaration.membros, scope, seen);
+  for (const base of declaration.estende) {
+    for (const name of propertiesOfNameOfInterface(base, scope, seen)) names.add(name);
   }
-  return nomes;
+  return names;
 }
 
-export function caminhosDoClienteAdmin(fonte: ts.SourceFile): Set<string> {
-  const escopo = escopoDeTipos(fonte);
-  const caminhos = new Set<string>();
+export function caminhosDoClienteAdmin(source: ts.SourceFile): Set<string> {
+  const scope = escopoDeTipos(source);
+  const paths = new Set<string>();
 
-  const visitar = (no: ts.Node): void => {
-    if (ts.isParameter(no) && no.type !== undefined) {
-      if (ts.isIdentifier(no.name)) {
-        if (ehTipoDoClienteAdmin(no.type, escopo)) {
-          caminhos.add(no.name.text);
+  const visitar = (inValue: ts.Node): void => {
+    if (ts.isParameter(inValue) && inValue.type !== undefined) {
+      if (ts.isIdentifier(inValue.name)) {
+        if (isTypeOfCustomerAdmin(inValue.type, scope)) {
+          paths.add(inValue.name.text);
         } else {
-          for (const propriedade of propriedadesDoClienteAdmin(no.type, escopo)) {
-            caminhos.add(`${no.name.text}.${propriedade}`);
+          for (const property of propertiesOfCustomerAdmin(inValue.type, scope)) {
+            paths.add(`${inValue.name.text}.${property}`);
           }
         }
-      } else if (ts.isObjectBindingPattern(no.name)) {
-        const admins = propriedadesDoClienteAdmin(no.type, escopo);
-        for (const elemento of no.name.elements) {
-          const origem = elemento.propertyName ?? elemento.name;
+      } else if (ts.isObjectBindingPattern(inValue.name)) {
+        const admins = propertiesOfCustomerAdmin(inValue.type, scope);
+        for (const element of inValue.name.elements) {
+          const origin = element.propertyName ?? element.name;
           if (
-            ts.isIdentifier(origem) &&
-            admins.has(origem.text) &&
-            ts.isIdentifier(elemento.name)
+            ts.isIdentifier(origin) &&
+            admins.has(origin.text) &&
+            ts.isIdentifier(element.name)
           ) {
-            caminhos.add(elemento.name.text);
+            paths.add(element.name.text);
           }
         }
       }
     }
-    ts.forEachChild(no, visitar);
+    ts.forEachChild(inValue, visitar);
   };
-  visitar(fonte);
+  visitar(source);
 
-  // 3. a prova por CHAMADA, para o parâmetro sem anotação nenhuma.
-  for (const nome of nomesProvadosPelaChamada(fonte, escopo, caminhos)) caminhos.add(nome);
 
-  return caminhos;
+  for (const name of namesProvadosByCall(source, scope, paths)) paths.add(name);
+
+  return paths;
 }
 
-function nomesProvadosPelaChamada(
-  fonte: ts.SourceFile,
-  escopo: EscopoDeTipos,
-  caminhos: ReadonlySet<string>,
+function namesProvadosByCall(
+  source: ts.SourceFile,
+  scope: ScopeOfTypes,
+  paths: ReadonlySet<string>,
 ): Set<string> {
-  const admins = nomesDoClienteAdmin(fonte);
-  const candidatos = new Set<string>();
+  const admins = nomesDoClienteAdmin(source);
+  const candidates = new Set<string>();
 
-  for (const funcao of escopo.funcoes) {
-    if (funcao.exportada) continue;
-    for (const parametro of funcao.parametros) {
-      if (parametro.type !== undefined || !ts.isIdentifier(parametro.name)) continue;
-      const nome = parametro.name.text;
-      if (candidatos.has(nome)) continue;
-      if (parametroRecebeAdmin(parametro, nome, fonte, escopo, admins, caminhos, new Set())) {
-        candidatos.add(nome);
+  for (const functionValue of scope.funcoes) {
+    if (functionValue.exportada) continue;
+    for (const parameter of functionValue.parametros) {
+      if (parameter.type !== undefined || !ts.isIdentifier(parameter.name)) continue;
+      const name = parameter.name.text;
+      if (candidates.has(name)) continue;
+      if (parameterReceivesAdmin(parameter, name, source, scope, admins, paths, new Set())) {
+        candidates.add(name);
       }
     }
   }
 
   const provados = new Set<string>();
-  for (const nome of candidatos) {
-    if (todasAsFuncoesProvam(nome, fonte, escopo, admins, caminhos)) provados.add(nome);
+  for (const name of candidates) {
+    if (allFunctionsProvam(name, source, scope, admins, paths)) provados.add(name);
   }
   return provados;
 }
 
-function chamadaChamaEstaFuncao(chamada: ts.CallExpression, fnNo: ts.Node, fonte: ts.SourceFile): boolean {
-  if (!ts.isIdentifier(chamada.expression)) return false;
-  const decl = declaracaoDoIdentificador(chamada.expression, fonte);
+function callCallsIsFunction(call: ts.CallExpression, fnIn: ts.Node, source: ts.SourceFile): boolean {
+  if (!ts.isIdentifier(call.expression)) return false;
+  const decl = declaracaoDoIdentificador(call.expression, source);
   if (!decl) return false;
-  if (decl === fnNo) return true;
+  if (decl === fnIn) return true;
   if (ts.isVariableDeclaration(decl)) {
     let init: ts.Node | undefined = decl.initializer;
     while (init && (ts.isParenthesizedExpression(init) || ts.isAwaitExpression(init))) {
       init = init.expression;
     }
-    if (init === fnNo) return true;
+    if (init === fnIn) return true;
   }
   return false;
 }
 
-function chamadasAFuncao(fonte: ts.SourceFile, fn: FuncaoLocal): ts.CallExpression[] {
-  const chamadas: ts.CallExpression[] = [];
-  const visitar = (no: ts.Node, dentro: boolean): void => {
-    if (!dentro && ts.isCallExpression(no) && ts.isIdentifier(no.expression) && no.expression.text === fn.nome) {
-      if (chamadaChamaEstaFuncao(no, fn.no, fonte)) {
-        chamadas.push(no);
+function callsFunction(source: ts.SourceFile, fn: FunctionLocal): ts.CallExpression[] {
+  const callsLocal: ts.CallExpression[] = [];
+  const visitar = (inValue: ts.Node, inside: boolean): void => {
+    if (!inside && ts.isCallExpression(inValue) && ts.isIdentifier(inValue.expression) && inValue.expression.text === fn.nome) {
+      if (callCallsIsFunction(inValue, fn.no, source)) {
+        callsLocal.push(inValue);
       }
     }
-    const dentroAgora = dentro || no === fn.no;
-    ts.forEachChild(no, (filho) => visitar(filho, dentroAgora));
+    const insideNow = inside || inValue === fn.no;
+    ts.forEachChild(inValue, (child) => visitar(child, insideNow));
   };
-  visitar(fonte, false);
-  return chamadas;
+  visitar(source, false);
+  return callsLocal;
 }
 
-function parametroRecebeAdmin(
-  no: ts.Node,
-  nome: string,
-  fonte: ts.SourceFile,
-  escopo: EscopoDeTipos,
+function parameterReceivesAdmin(
+  inValue: ts.Node,
+  name: string,
+  source: ts.SourceFile,
+  scope: ScopeOfTypes,
   admins: ReadonlySet<string>,
-  caminhos: ReadonlySet<string>,
-  vistos: ReadonlySet<string>,
+  paths: ReadonlySet<string>,
+  seen: ReadonlySet<string>,
 ): boolean {
-  const fnNode = funcaoQueContem(no);
+  const fnNode = functionThatContem(inValue);
   if (fnNode === null) return false;
-  const funcao = escopo.funcoes.find((f) => f.no === fnNode);
-  if (funcao === undefined || funcao.exportada) return false;
+  const functionValue = scope.funcoes.find((f) => f.no === fnNode);
+  if (functionValue === undefined || functionValue.exportada) return false;
 
-  const indice = funcao.parametros.findIndex((p) => ts.isIdentifier(p.name) && p.name.text === nome);
-  if (indice < 0) return false;
-  const parametro = funcao.parametros[indice];
-  if (parametro === undefined) return false;
+  const index = functionValue.parametros.findIndex((p) => ts.isIdentifier(p.name) && p.name.text === name);
+  if (index < 0) return false;
+  const parameter = functionValue.parametros[index];
+  if (parameter === undefined) return false;
 
-  if (parametro.type !== undefined) return ehTipoDoClienteAdmin(parametro.type, escopo, vistos);
+  if (parameter.type !== undefined) return isTypeOfCustomerAdmin(parameter.type, scope, seen);
 
-  const chave = `${fonte.fileName}#${fnNode.pos}#${nome}`;
-  if (vistos.has(chave)) return false;
-  const chamadas = chamadasAFuncao(fonte, funcao);
-  if (chamadas.length === 0) return false;
-  const proximos = new Set([...vistos, chave]);
+  const key = `${source.fileName}#${fnNode.pos}#${name}`;
+  if (seen.has(key)) return false;
+  const callsLocal = callsFunction(source, functionValue);
+  if (callsLocal.length === 0) return false;
+  const nextLocal = new Set([...seen, key]);
 
-  // Se o arquivo possui múltiplas funções homônimas com este nome, o argumento omitido (default)
-  // não pode provar para evitar confusão de assinatura entre homônimos
-  const funcoesHomonimas = escopo.funcoes.filter((f) => f.nome === funcao.nome).length > 1;
 
-  return chamadas.every((chamada) => {
-    // Spread desloca as posições: `arguments[indice]` deixa de ser o argumento entregue.
-    if (chamada.arguments.some(ts.isSpreadElement)) return false;
-    const arg = chamada.arguments[indice];
+
+  const functionsHomonimas = scope.funcoes.filter((f) => f.nome === functionValue.nome).length > 1;
+
+  return callsLocal.every((call) => {
+
+    if (call.arguments.some(ts.isSpreadElement)) return false;
+    const arg = call.arguments[index];
     if (arg === undefined) {
-      if (funcoesHomonimas) return false;
+      if (functionsHomonimas) return false;
       return (
-        parametro.initializer !== undefined &&
-        argumentoEntregaAdmin(parametro.initializer, fonte, escopo, admins, caminhos, proximos)
+        parameter.initializer !== undefined &&
+        argumentDeliveryAdmin(parameter.initializer, source, scope, admins, paths, nextLocal)
       );
     }
-    return argumentoEntregaAdmin(arg, fonte, escopo, admins, caminhos, proximos);
+    return argumentDeliveryAdmin(arg, source, scope, admins, paths, nextLocal);
   });
 }
 
-/** O argumento entregue na chamada é o cliente admin — por origem, anotação ou passagem? */
-function argumentoEntregaAdmin(
-  argumento: ts.Expression | undefined,
-  fonte: ts.SourceFile,
-  escopo: EscopoDeTipos,
+
+function argumentDeliveryAdmin(
+  argument: ts.Expression | undefined,
+  source: ts.SourceFile,
+  scope: ScopeOfTypes,
   admins: ReadonlySet<string>,
-  caminhos: ReadonlySet<string>,
-  vistos: ReadonlySet<string>,
+  paths: ReadonlySet<string>,
+  seen: ReadonlySet<string>,
 ): boolean {
-  if (argumento === undefined) return false;
-  // O argumento é um nome: vale a declaração que ele alcança, não o nome no arquivo.
-  if (ts.isIdentifier(argumento)) {
-    const decl = declaracaoDoIdentificador(argumento, fonte);
-    if (decl !== null && !ts.isParameter(decl)) return ehDeclaracaoAdmin(decl, argumento, fonte, escopo, caminhos);
-  } else if (ehReceptorAdmin(argumento, fonte, escopo, caminhos)) {
+  if (argument === undefined) return false;
+
+  if (ts.isIdentifier(argument)) {
+    const decl = declaracaoDoIdentificador(argument, source);
+    if (decl !== null && !ts.isParameter(decl)) return isDeclarationAdmin(decl, argument, source, scope, paths);
+  } else if (ehReceptorAdmin(argument, source, scope, paths)) {
     return true;
   }
-  const caminho = caminhoDaCadeia(argumento);
-  if (caminho === null) return false;
-  if (caminhos.has(caminho)) return true;
-  // O argumento pode ser ele mesmo um parâmetro sem anotação — a passagem em
-  // cadeia (`gravar` chama `aplicar`, que chama `executar`).
-  return !caminho.includes(".") && parametroRecebeAdmin(argumento, caminho, fonte, escopo, admins, caminhos, vistos);
+  const pathLocal = caminhoDaCadeia(argument);
+  if (pathLocal === null) return false;
+  if (paths.has(pathLocal)) return true;
+
+
+  return !pathLocal.includes(".") && parameterReceivesAdmin(argument, pathLocal, source, scope, admins, paths, seen);
 }
 
-/** Todas as funções do arquivo que declaram um parâmetro com este nome o provam. */
-function todasAsFuncoesProvam(
-  nome: string,
-  fonte: ts.SourceFile,
-  escopo: EscopoDeTipos,
+
+function allFunctionsProvam(
+  name: string,
+  source: ts.SourceFile,
+  scope: ScopeOfTypes,
   admins: ReadonlySet<string>,
-  caminhos: ReadonlySet<string>,
+  paths: ReadonlySet<string>,
 ): boolean {
-  const parametroComNome = (funcao: FuncaoLocal): ts.ParameterDeclaration | undefined =>
-    funcao.parametros.find((p) => ts.isIdentifier(p.name) && p.name.text === nome);
+  const parameterWithName = (functionValue: FunctionLocal): ts.ParameterDeclaration | undefined =>
+    functionValue.parametros.find((p) => ts.isIdentifier(p.name) && p.name.text === name);
 
   let declarantes = 0;
-  for (const funcao of escopo.funcoes) {
-    const parametro = parametroComNome(funcao);
-    if (parametro === undefined) continue;
+  for (const functionValue of scope.funcoes) {
+    const parameter = parameterWithName(functionValue);
+    if (parameter === undefined) continue;
     declarantes++;
-    if (funcao.exportada) return false;
-    if (parametro.type !== undefined) {
-      if (!ehTipoDoClienteAdmin(parametro.type, escopo)) return false;
+    if (functionValue.exportada) return false;
+    if (parameter.type !== undefined) {
+      if (!isTypeOfCustomerAdmin(parameter.type, scope)) return false;
       continue;
     }
-    if (!parametroRecebeAdmin(parametro, nome, fonte, escopo, admins, caminhos, new Set())) return false;
+    if (!parameterReceivesAdmin(parameter, name, source, scope, admins, paths, new Set())) return false;
   }
   return declarantes > 0;
 }
 
-export function ehClienteDeServico(raiz: ts.Expression, admins: ReadonlySet<string>): boolean {
-  const nome = raizDaCadeia(raiz);
-  if (nome === null) return false;
-  return nome === "createAdminClient" || admins.has(nome);
+export function ehClienteDeServico(root: ts.Expression, admins: ReadonlySet<string>): boolean {
+  const name = raizDaCadeia(root);
+  if (name === null) return false;
+  return name === "createAdminClient" || admins.has(name);
 }
 
-/** Um passo da cadeia: o método chamado e a chamada que o aplica. */
+
 export interface PassoDaCadeia {
   readonly metodo: string;
   readonly chamada: ts.CallExpression;
 }
 
-export function passosDaCadeia(chamada: ts.CallExpression): PassoDaCadeia[] {
-  const passos: PassoDaCadeia[] = [];
-  let atual: ts.Node = chamada;
+export function passosDaCadeia(call: ts.CallExpression): PassoDaCadeia[] {
+  const steps: PassoDaCadeia[] = [];
+  let current: ts.Node = call;
   for (;;) {
-    const acesso = atual.parent;
-    if (acesso === undefined || !ts.isPropertyAccessExpression(acesso) || acesso.expression !== atual) {
+    const access = current.parent;
+    if (access === undefined || !ts.isPropertyAccessExpression(access) || access.expression !== current) {
       break;
     }
-    const proxima = acesso.parent;
-    if (proxima === undefined || !ts.isCallExpression(proxima) || proxima.expression !== acesso) {
+    const next = access.parent;
+    if (next === undefined || !ts.isCallExpression(next) || next.expression !== access) {
       break;
     }
-    passos.push({ metodo: acesso.name.text, chamada: proxima });
-    atual = proxima;
+    steps.push({ metodo: access.name.text, chamada: next });
+    current = next;
   }
-  return passos;
+  return steps;
 }
 
-function funcaoQueContem(no: ts.Node): ts.Node | null {
-  let atual: ts.Node | undefined = no.parent;
-  while (atual !== undefined) {
+function functionThatContem(inValue: ts.Node): ts.Node | null {
+  let current: ts.Node | undefined = inValue.parent;
+  while (current !== undefined) {
     if (
-      ts.isFunctionDeclaration(atual) ||
-      ts.isFunctionExpression(atual) ||
-      ts.isArrowFunction(atual) ||
-      ts.isMethodDeclaration(atual) ||
-      ts.isConstructorDeclaration(atual)
+      ts.isFunctionDeclaration(current) ||
+      ts.isFunctionExpression(current) ||
+      ts.isArrowFunction(current) ||
+      ts.isMethodDeclaration(current) ||
+      ts.isConstructorDeclaration(current)
     ) {
-      return atual;
+      return current;
     }
-    atual = atual.parent;
+    current = current.parent;
   }
   return null;
 }
 
 export function declaracaoDoIdentificador(
   id: ts.Identifier,
-  fonte: ts.SourceFile,
+  source: ts.SourceFile,
 ): ts.Declaration | null {
-  const nome = id.text;
-  let atual: ts.Node | undefined = id.parent;
+  const name = id.text;
+  let current: ts.Node | undefined = id.parent;
 
-  while (atual !== undefined) {
-    if (ts.isBlock(atual) || ts.isSourceFile(atual)) {
-      for (const stmt of atual.statements) {
+  while (current !== undefined) {
+    if (ts.isBlock(current) || ts.isSourceFile(current)) {
+      for (const stmt of current.statements) {
         if (ts.isVariableStatement(stmt)) {
           for (const decl of stmt.declarationList.declarations) {
             if (decl.name === id) continue;
-            if (ts.isIdentifier(decl.name) && decl.name.text === nome) {
-              // const/let valem para o bloco INTEIRO: a closure escrita antes da
-              // declaração alcança a do bloco, não a do módulo (a posição não decide).
+            if (ts.isIdentifier(decl.name) && decl.name.text === name) {
+
+
               return decl;
             }
             if (ts.isObjectBindingPattern(decl.name)) {
               for (const elem of decl.name.elements) {
                 if (elem.name === id) continue;
-                if (ts.isIdentifier(elem.name) && elem.name.text === nome) {
+                if (ts.isIdentifier(elem.name) && elem.name.text === name) {
                   return elem;
                 }
               }
             }
           }
         }
-        if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.name.text === nome) {
+        if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.name.text === name) {
           if (stmt.name !== id) return stmt;
         }
       }
     }
 
     if (
-      ts.isFunctionDeclaration(atual) ||
-      ts.isFunctionExpression(atual) ||
-      ts.isArrowFunction(atual) ||
-      ts.isMethodDeclaration(atual) ||
-      ts.isConstructorDeclaration(atual)
+      ts.isFunctionDeclaration(current) ||
+      ts.isFunctionExpression(current) ||
+      ts.isArrowFunction(current) ||
+      ts.isMethodDeclaration(current) ||
+      ts.isConstructorDeclaration(current)
     ) {
-      for (const param of atual.parameters) {
+      for (const param of current.parameters) {
         if (param.name === id) continue;
-        if (ts.isIdentifier(param.name) && param.name.text === nome) {
+        if (ts.isIdentifier(param.name) && param.name.text === name) {
           return param;
         }
         if (ts.isObjectBindingPattern(param.name)) {
           for (const elem of param.name.elements) {
             if (elem.name === id) continue;
-            if (ts.isIdentifier(elem.name) && elem.name.text === nome) {
+            if (ts.isIdentifier(elem.name) && elem.name.text === name) {
               return elem;
             }
           }
@@ -674,39 +674,39 @@ export function declaracaoDoIdentificador(
       }
     }
 
-    if (ts.isCatchClause(atual) && atual.variableDeclaration) {
+    if (ts.isCatchClause(current) && current.variableDeclaration) {
       if (
-        atual.variableDeclaration.name !== id &&
-        ts.isIdentifier(atual.variableDeclaration.name) &&
-        atual.variableDeclaration.name.text === nome
+        current.variableDeclaration.name !== id &&
+        ts.isIdentifier(current.variableDeclaration.name) &&
+        current.variableDeclaration.name.text === name
       ) {
-        return atual.variableDeclaration;
+        return current.variableDeclaration;
       }
     }
 
-    if (ts.isForStatement(atual) || ts.isForOfStatement(atual) || ts.isForInStatement(atual)) {
-      if (atual.initializer && ts.isVariableDeclarationList(atual.initializer)) {
-        for (const decl of atual.initializer.declarations) {
+    if (ts.isForStatement(current) || ts.isForOfStatement(current) || ts.isForInStatement(current)) {
+      if (current.initializer && ts.isVariableDeclarationList(current.initializer)) {
+        for (const decl of current.initializer.declarations) {
           if (decl.name === id) continue;
-          if (ts.isIdentifier(decl.name) && decl.name.text === nome) {
+          if (ts.isIdentifier(decl.name) && decl.name.text === name) {
             return decl;
           }
         }
       }
     }
 
-    atual = atual.parent;
+    current = current.parent;
   }
 
   return null;
 }
 
-function ehDeclaracaoAdmin(
+function isDeclarationAdmin(
   decl: ts.Declaration,
   id: ts.Identifier,
-  fonte: ts.SourceFile,
-  escopo: EscopoDeTipos,
-  caminhos: ReadonlySet<string>,
+  source: ts.SourceFile,
+  scope: ScopeOfTypes,
+  paths: ReadonlySet<string>,
 ): boolean {
   if (ts.isVariableDeclaration(decl)) {
     if (!decl.initializer) return false;
@@ -715,15 +715,15 @@ function ehDeclaracaoAdmin(
       init = init.expression;
     }
     if (ts.isCallExpression(init)) {
-      const raiz = raizDaCadeia(init.expression);
-      if (raiz === "createAdminClient" || (escopo.fabrica !== null && raiz === escopo.fabrica)) {
+      const root = raizDaCadeia(init.expression);
+      if (root === "createAdminClient" || (scope.fabrica !== null && root === scope.fabrica)) {
         return true;
       }
     }
     if (ts.isIdentifier(init)) {
-      const outra = declaracaoDoIdentificador(init, fonte);
-      if (outra !== null && outra !== decl) {
-        return ehDeclaracaoAdmin(outra, init, fonte, escopo, caminhos);
+      const other = declaracaoDoIdentificador(init, source);
+      if (other !== null && other !== decl) {
+        return isDeclarationAdmin(other, init, source, scope, paths);
       }
     }
     return false;
@@ -731,29 +731,29 @@ function ehDeclaracaoAdmin(
 
   if (ts.isParameter(decl)) {
     if (decl.type !== undefined) {
-      return ehTipoDoClienteAdmin(decl.type, escopo);
+      return isTypeOfCustomerAdmin(decl.type, scope);
     }
-    const fn = funcaoQueContem(decl);
+    const fn = functionThatContem(decl);
     if (fn === null) return false;
-    const nomeFn = nomeDeclarado(fn);
-    if (nomeFn === null) return false;
-    if (ehFuncaoExportadaOuEscapada(nomeFn, fn, fonte)) return false;
+    const nameFn = nameDeclared(fn);
+    if (nameFn === null) return false;
+    if (ehFuncaoExportadaOuEscapada(nameFn, fn, source)) return false;
 
-    return caminhos.has(id.text);
+    return paths.has(id.text);
   }
 
   if (ts.isBindingElement(decl)) {
     const parent = decl.parent.parent;
     if (ts.isParameter(parent) && parent.type !== undefined) {
-      const props = propriedadesDoClienteAdmin(parent.type, escopo);
-      const origem = decl.propertyName ?? decl.name;
-      if (ts.isIdentifier(origem)) {
-        return props.has(origem.text);
+      const props = propertiesOfCustomerAdmin(parent.type, scope);
+      const origin = decl.propertyName ?? decl.name;
+      if (ts.isIdentifier(origin)) {
+        return props.has(origin.text);
       }
     }
     if (ts.isVariableDeclaration(parent) && parent.initializer !== undefined) {
       if (ts.isIdentifier(decl.name) && decl.name.text === "admin") {
-        return ehReceptorAdmin(parent.initializer, fonte, escopo, caminhos);
+        return ehReceptorAdmin(parent.initializer, source, scope, paths);
       }
     }
   }
@@ -763,36 +763,36 @@ function ehDeclaracaoAdmin(
 
 export function ehReceptorAdmin(
   receptor: ts.Expression,
-  fonte: ts.SourceFile,
-  escopo: EscopoDeTipos = escopoDeTipos(fonte),
-  caminhos: ReadonlySet<string> = caminhosDoClienteAdmin(fonte),
+  source: ts.SourceFile,
+  scope: ScopeOfTypes = escopoDeTipos(source),
+  paths: ReadonlySet<string> = caminhosDoClienteAdmin(source),
 ): boolean {
-  let atual: ts.Expression = receptor;
-  while (ts.isParenthesizedExpression(atual) || ts.isAwaitExpression(atual)) {
-    atual = atual.expression;
+  let current: ts.Expression = receptor;
+  while (ts.isParenthesizedExpression(current) || ts.isAwaitExpression(current)) {
+    current = current.expression;
   }
 
-  // 1. Fábrica inline: createAdminClient() ou admin.schema("public")
-  if (ts.isCallExpression(atual)) {
-    const raiz = raizDaCadeia(atual.expression);
-    if (raiz === "createAdminClient" || (escopo.fabrica !== null && raiz === escopo.fabrica)) {
+
+  if (ts.isCallExpression(current)) {
+    const root = raizDaCadeia(current.expression);
+    if (root === "createAdminClient" || (scope.fabrica !== null && root === scope.fabrica)) {
       return true;
     }
-    if (ts.isPropertyAccessExpression(atual.expression) && atual.expression.name.text === "schema") {
-      return ehReceptorAdmin(atual.expression.expression, fonte, escopo, caminhos);
+    if (ts.isPropertyAccessExpression(current.expression) && current.expression.name.text === "schema") {
+      return ehReceptorAdmin(current.expression.expression, source, scope, paths);
     }
     return false;
   }
 
-  // 2. Acesso à propriedade: p.admin
-  if (ts.isPropertyAccessExpression(atual)) {
-    const base = atual.expression;
-    const propNome = atual.name.text;
+
+  if (ts.isPropertyAccessExpression(current)) {
+    const base = current.expression;
+    const propName = current.name.text;
     if (ts.isIdentifier(base)) {
-      const decl = declaracaoDoIdentificador(base, fonte);
+      const decl = declaracaoDoIdentificador(base, source);
       if (decl && ts.isParameter(decl) && decl.type !== undefined) {
-        const props = propriedadesDoClienteAdmin(decl.type, escopo);
-        return props.has(propNome);
+        const props = propertiesOfCustomerAdmin(decl.type, scope);
+        return props.has(propName);
       }
       if (decl && ts.isVariableDeclaration(decl) && decl.initializer) {
         let init: ts.Expression = decl.initializer;
@@ -801,12 +801,12 @@ export function ehReceptorAdmin(
         }
         if (ts.isObjectLiteralExpression(init)) {
           for (const prop of init.properties) {
-            if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name) && prop.name.text === propNome) {
-              return ehReceptorAdmin(prop.initializer, fonte, escopo, caminhos);
+            if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name) && prop.name.text === propName) {
+              return ehReceptorAdmin(prop.initializer, source, scope, paths);
             }
-            if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === propNome) {
-              const propDecl = declaracaoDoIdentificador(prop.name, fonte);
-              return propDecl ? ehDeclaracaoAdmin(propDecl, prop.name, fonte, escopo, caminhos) : false;
+            if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === propName) {
+              const propDecl = declaracaoDoIdentificador(prop.name, source);
+              return propDecl ? isDeclarationAdmin(propDecl, prop.name, source, scope, paths) : false;
             }
           }
         }
@@ -815,11 +815,11 @@ export function ehReceptorAdmin(
     return false;
   }
 
-  // 3. Identificador direto: admin, cliente
-  if (ts.isIdentifier(atual)) {
-    const decl = declaracaoDoIdentificador(atual, fonte);
+
+  if (ts.isIdentifier(current)) {
+    const decl = declaracaoDoIdentificador(current, source);
     if (decl === null) return false;
-    return ehDeclaracaoAdmin(decl, atual, fonte, escopo, caminhos);
+    return isDeclarationAdmin(decl, current, source, scope, paths);
   }
 
   return false;

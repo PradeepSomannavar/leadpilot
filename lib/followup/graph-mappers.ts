@@ -26,8 +26,8 @@ export function toReactFlow(graph: FlowGraph): { nodes: RFNode[]; edges: RFEdge[
   const nodesById = new Map(graph.nodes.map((n) => [n.id, n]));
   const edges: RFEdge[] = graph.edges.map((e) => {
     const source = nodesById.get(e.source);
-    // `sourceHandle` é DERIVADO, nunca guardado: a verdade da aresta é a
-    // `condition`.
+
+
     const branches = source ? nodeBranches(source) : [];
     const branchId = source ? branchIdForCondition(source, e.condition) : null;
     const sourceHandle = branches.length > 1 && branchId !== null ? branchId : undefined;

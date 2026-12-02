@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { destinoDaVolta, urlDoHub, urlDoPainelDaEmpresa, urlDoWebhookDaCobranca } from "./url";
 
-describe("urlDoWebhookDaCobranca — o provedor só entrega aviso em https público", () => {
+describe("urlDoWebhookDaCobranca — provider delivery requires public https", () => {
   it.each([
     ["https público", "https://crm.cliente.com.br", false, "https://crm.cliente.com.br/api/v1/webhooks/cobranca/stripe"],
     ["a barra final sai", "https://crm.cliente.com.br/", false, "https://crm.cliente.com.br/api/v1/webhooks/cobranca/stripe"],
@@ -11,13 +11,13 @@ describe("urlDoWebhookDaCobranca — o provedor só entrega aviso em https públ
     ["localhost sem o dublê de teste: recusado", "http://localhost:3001", false, null],
     ["⭐ localhost com o dublê de teste ligado: aceito", "http://localhost:3001", true, "http://localhost:3001/api/v1/webhooks/cobranca/stripe"],
     ["vazio", "", true, null],
-  ] as const)("%s", (_caso, base, aceitaLoopback, esperado) => {
-    expect(urlDoWebhookDaCobranca(base, "stripe", aceitaLoopback)).toBe(esperado);
+  ] as const)("%s", (_case, base, acceptsLoopback, expected) => {
+    expect(urlDoWebhookDaCobranca(base, "stripe", acceptsLoopback)).toBe(expected);
   });
 });
 
-describe("a volta do provedor passa pela ponte (cookie de sessão Strict)", () => {
-  it("checkout e portal voltam por /cobranca/volta, nunca direto na tela protegida", () => {
+describe("Provider return uses the bridge because session cookies are Strict", () => {
+  it("Checkout and portal return through /cobranca/volta, never directly to a protected screen", () => {
     expect(urlDoPainelDaEmpresa()).toMatch(/\/cobranca\/volta\?para=painel$/);
     expect(urlDoHub()).toMatch(/\/cobranca\/volta\?para=hub$/);
   });
@@ -30,11 +30,11 @@ describe("a volta do provedor passa pela ponte (cookie de sessão Strict)", () =
     ["para=contratacao", "/cobranca/contratar?retomar=1"],
     ["para=contratacao&voltou=1", "/cobranca/contratar?retomar=1&voltou=1"],
     ["", "/app/settings/billing"],
-  ])("%s → %s", (query, destino) => {
-    expect(destinoDaVolta(new URLSearchParams(query))).toBe(destino);
+  ])("%s → %s", (query, destination) => {
+    expect(destinoDaVolta(new URLSearchParams(query))).toBe(destination);
   });
 
-  it("nada da query é refletido: destino fora da lista cai no painel", () => {
+  it("Reflects no query data: an unlisted destination falls back to the dashboard", () => {
     for (const q of ["para=https://evil.example.com", "para=//evil.example.com", "para=/admin", "voltou=javascript:alert(1)&para=HUB"]) {
       expect(["/app/settings/billing", "/app/settings/billing?voltou=1"]).toContain(destinoDaVolta(new URLSearchParams(q)));
     }

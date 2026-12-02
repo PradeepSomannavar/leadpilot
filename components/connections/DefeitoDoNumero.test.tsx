@@ -6,50 +6,50 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
 import { DefeitoDoNumero, numeroComDefeito } from "./DefeitoDoNumero";
 
-function abrir(status: string, motivo: string | null, locale = "pt-BR") {
+function open(status: string, reason: string | null, locale = "pt-BR") {
   return render(
     <IdiomaProvider locale={locale}>
-      <DefeitoDoNumero status={status} motivo={motivo} />
+      <DefeitoDoNumero status={status} motivo={reason} />
     </IdiomaProvider>,
   );
 }
 
-describe("o defeito do número no cartão de Conexões", () => {
-  it("⭐ não recebe: a linha de alerta diz o quê e o que fazer", () => {
-    abrir("WORKING", DETALHE_NAO_RECEBE);
-    const linha = screen.getByTestId("defeito-do-numero");
-    expect(linha).toHaveAttribute("role", "alert");
-    expect(linha).toHaveTextContent("Meta reports that this number is not receiving messages. Reconnect the number.");
+describe("Number defect on the connections card", () => {
+  it("⭐ Not receiving: the alert row explains the problem and next action", () => {
+    open("WORKING", DETALHE_NAO_RECEBE);
+    const row = screen.getByTestId("defeito-do-numero");
+    expect(row).toHaveAttribute("role", "alert");
+    expect(row).toHaveTextContent("Meta reports that this number is not receiving messages. Reconnect the number.");
   });
 
-  it("⭐ em espanhol", () => {
-    abrir("WORKING", DETALHE_NAO_RECEBE, "es");
+  it("⭐ In Spanish", () => {
+    open("WORKING", DETALHE_NAO_RECEBE, "es");
     expect(screen.getByTestId("defeito-do-numero")).toHaveTextContent(
       "Meta reports that this number is not receiving messages. Reconnect the number.",
     );
   });
 
-  it("envio restrito: o código da plataforma no texto", () => {
-    abrir("WORKING", `${PREFIXO_ENVIO_RESTRITO}131042`, "es");
+  it("Restricted sending: platform code appears in the text", () => {
+    open("WORKING", `${PREFIXO_ENVIO_RESTRITO}131042`, "es");
     expect(screen.getByTestId("defeito-do-numero")).toHaveTextContent(
       "Meta restricted sending from this number (code 131042).",
     );
   });
 
-  it("controle: número inteiro, ou motivo de outro dono, não desenha nada", () => {
-    abrir("WORKING", null);
+  it("Control: a healthy number or another owner's reason renders nothing", () => {
+    open("WORKING", null);
     expect(screen.queryByTestId("defeito-do-numero")).toBeNull();
-    abrir("WORKING", "connection_repair_required");
+    open("WORKING", "connection_repair_required");
     expect(screen.queryByTestId("defeito-do-numero")).toBeNull();
   });
 
-  it("número caído não ganha a linha de defeito — a queda já tem selo e faixa próprios", () => {
-    abrir("FAILED", DETALHE_NAO_RECEBE);
+  it("A disconnected number does not get the defect row — disconnection has its own badge and banner", () => {
+    open("FAILED", DETALHE_NAO_RECEBE);
     expect(screen.queryByTestId("defeito-do-numero")).toBeNull();
     expect(numeroComDefeito("FAILED", DETALHE_NAO_RECEBE)).toBe(false);
   });
 
-  it("o selo troca 'Conectado' por 'Atenção' só no número de pé com defeito", () => {
+  it("The badge changes from connected to attention only for an online number with a defect", () => {
     expect(numeroComDefeito("WORKING", DETALHE_NAO_RECEBE)).toBe(true);
     expect(numeroComDefeito("WORKING", `${PREFIXO_ENVIO_RESTRITO}368`)).toBe(true);
     expect(numeroComDefeito("WORKING", null)).toBe(false);

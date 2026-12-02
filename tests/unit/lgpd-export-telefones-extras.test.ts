@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 const ORG = "org-1";
-const CONTATO = "c1";
+const CONTACT = "c1";
 
-const CONTATO_DO_BANCO = {
-  id: CONTATO,
+const CONTACT_DATABASE = {
+  id: CONTACT,
   name: "Data subject",
   display_name: "Data subject",
   address_book_name: null,
@@ -25,7 +25,7 @@ const CONTATO_DO_BANCO = {
   first_service_at: null,
 };
 
-const EXTRA_DO_BANCO = {
+const EXTRA_DATABASE = {
   phone_number: "+5521977776666",
   tipo: "celular",
   whatsapp: "sim",
@@ -35,8 +35,8 @@ const EXTRA_DO_BANCO = {
   created_at: "2026-10-02T10:00:00.000Z",
 };
 
-/** Mensagens de grupo: uma por caso (principal, extra por número, extra por lid, outro). */
-const MENSAGENS = [
+
+const MESSAGES = [
   {
     id: "msg-principal",
     conversation_id: "conv-g",
@@ -91,16 +91,16 @@ const MENSAGENS = [
   },
 ];
 
-/** Os extras que o banco falso devolve; o caso "sem extra" zera esta lista. */
-let extrasAtuais: Record<string, unknown>[] = [EXTRA_DO_BANCO as Record<string, unknown>];
 
-/** Lê um caminho JSON simples (`metadata->group_sender->>phone`) de uma linha. */
-function caminho(linha: Record<string, unknown>, campo: string): unknown {
-  const partes = campo.split(/->>?/);
-  return partes.slice(1).reduce<unknown>((acc, chave) => {
-    if (acc && typeof acc === "object") return (acc as Record<string, unknown>)[chave];
+let extrasCurrent: Record<string, unknown>[] = [EXTRA_DATABASE as Record<string, unknown>];
+
+
+function path(row: Record<string, unknown>, field: string): unknown {
+  const parts = field.split(/->>?/);
+  return parts.slice(1).reduce<unknown>((acc, key) => {
+    if (acc && typeof acc === "object") return (acc as Record<string, unknown>)[key];
     return undefined;
-  }, linha[partes[0]!]);
+  }, row[parts[0]!]);
 }
 
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
@@ -111,53 +111,53 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
     const org = { legal_name: "Org LTDA", display_name: "Org", country: null, timezone: "America/Sao_Paulo" };
-    const consulta = (tabela: string): unknown => {
-      let colunas: string[] | null = null;
-      const filtrosIn: Array<{ campo: string; valores: unknown[] }> = [];
-      const linhas = (): Record<string, unknown>[] => {
-        if (tabela === "contact_phones") return extrasAtuais;
-        if (tabela !== "messages") return [];
-        // Só casa o que o coletor pede pelo caminho JSON, como o banco faria.
-        return MENSAGENS.filter((m) =>
-          filtrosIn.every((f) => f.valores.includes(caminho(m as Record<string, unknown>, f.campo) as never)),
+    const query = (table: string): unknown => {
+      let columns: string[] | null = null;
+      const filtersIn: Array<{ campo: string; valores: unknown[] }> = [];
+      const rowsLocal = (): Record<string, unknown>[] => {
+        if (table === "contact_phones") return extrasCurrent;
+        if (table !== "messages") return [];
+
+        return MESSAGES.filter((m) =>
+          filtersIn.every((f) => f.valores.includes(path(m as Record<string, unknown>, f.campo) as never)),
         ) as Record<string, unknown>[];
       };
-      const linhaUnica = (): Record<string, unknown> | null => {
-        if (tabela === "organizations") return org;
-        if (tabela !== "contacts" || colunas === null) return null;
-        const pedidas = colunas;
+      const rowSingle = (): Record<string, unknown> | null => {
+        if (table === "organizations") return org;
+        if (table !== "contacts" || columns === null) return null;
+        const requests = columns;
         return Object.fromEntries(
-          Object.entries(CONTATO_DO_BANCO).filter(([k]) => pedidas.includes(k)),
+          Object.entries(CONTACT_DATABASE).filter(([k]) => requests.includes(k)),
         ) as Record<string, unknown>;
       };
       const projetar = (rows: Record<string, unknown>[]) =>
-        colunas === null
+        columns === null
           ? rows
-          : rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => colunas!.includes(k))));
+          : rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => columns!.includes(k))));
       const q: unknown = new Proxy(
         {},
         {
           get(_, prop) {
             if (prop === "then")
-              return (ok: (v: unknown) => unknown, erro: (e: unknown) => unknown) => {
+              return (ok: (v: unknown) => unknown, error: (e: unknown) => unknown) => {
                 const data =
-                  tabela === "organizations"
+                  table === "organizations"
                     ? [org]
-                    : tabela === "messages" || tabela === "contact_phones"
-                      ? projetar(linhas())
+                    : table === "messages" || table === "contact_phones"
+                      ? projetar(rowsLocal())
                       : [];
-                return Promise.resolve({ data, error: null, count: 0 }).then(ok, erro);
+                return Promise.resolve({ data, error: null, count: 0 }).then(ok, error);
               };
             if (prop === "maybeSingle" || prop === "single")
-              return async () => ({ data: linhaUnica(), error: null });
+              return async () => ({ data: rowSingle(), error: null });
             if (prop === "select")
               return (sel?: string) => {
-                if (typeof sel === "string") colunas = sel.split(",").map((c) => c.trim());
+                if (typeof sel === "string") columns = sel.split(",").map((c) => c.trim());
                 return q;
               };
             if (prop === "in")
-              return (campo: string, valores: unknown[]) => {
-                filtrosIn.push({ campo, valores });
+              return (field: string, values: unknown[]) => {
+                filtersIn.push({ campo: field, valores: values });
                 return q;
               };
             return () => q;
@@ -166,21 +166,21 @@ vi.mock("@/lib/supabase/admin", () => ({
       );
       return q;
     };
-    return { from: consulta, rpc: async () => ({ data: null, error: null }) };
+    return { from: query, rpc: async () => ({ data: null, error: null }) };
   },
 }));
 
 import { collectExportData } from "@/lib/lgpd/export-collector";
 
-describe("export LGPD: os telefones extras da ficha", () => {
-  it("o contato do data.json traz os extras com tipo, WhatsApp, rótulo, origem, lid e data", async () => {
+describe("export LGPD: the extra telephone numbers on the list", () => {
+  it("the data.json contact brings extras with type, WhatsApp, label, origin, lid and date", async () => {
     const p = await collectExportData({
       organizationId: ORG,
       requestId: "r1",
-      contactId: CONTATO,
+      contactId: CONTACT,
       externalCustomerId: null,
     });
-    // CONTROLE: a ficha foi lida (senão o caso abaixo vazio por outro motivo).
+
     expect(p.contact?.phone_number).toBe("+5511999998888");
     expect(p.contact?.additional_phones).toEqual([
       {
@@ -195,34 +195,34 @@ describe("export LGPD: os telefones extras da ficha", () => {
     ]);
   });
 
-  it("a mensagem de grupo casada pelo número EXTRA e pelo lid do extra entra na exportação", async () => {
+  it("the group message matched by the EXTRA number and the extra's id is included in the export", async () => {
     const p = await collectExportData({
       organizationId: ORG,
       requestId: "r2",
-      contactId: CONTATO,
+      contactId: CONTACT,
       externalCustomerId: null,
     });
     const ids = p.group_messages_authored.map((m) => m.id).sort();
-    // Principal (CONTROLE: a busca de antes continua valendo) + extra por número + extra por lid.
+
     expect(ids).toEqual(["msg-extra-por-lid", "msg-extra-por-numero", "msg-principal"]);
-    // A mensagem de OUTRO participante não entra.
+
     expect(ids).not.toContain("msg-de-outro");
   });
 
-  it("ficha sem extra não ganha a chave additional_phones (o data.json sai como saía)", async () => {
-    extrasAtuais = [];
+  it("token without extra does not get the additional_phones key (the data.json leaves as it did)", async () => {
+    extrasCurrent = [];
     try {
       const p = await collectExportData({
         organizationId: ORG,
         requestId: "r3",
-        contactId: CONTATO,
+        contactId: CONTACT,
         externalCustomerId: null,
       });
-      // CONTROLE: o contato foi lido; a diferença é só a chave ausente.
+
       expect(p.contact?.phone_number).toBe("+5511999998888");
       expect("additional_phones" in (p.contact ?? {})).toBe(false);
     } finally {
-      extrasAtuais = [EXTRA_DO_BANCO];
+      extrasCurrent = [EXTRA_DATABASE];
     }
   });
 });

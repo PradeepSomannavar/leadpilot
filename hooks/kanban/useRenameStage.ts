@@ -11,10 +11,6 @@ interface RenameArgs {
   name: string;
 }
 
-/**
- * Renomear a etapa direto do cabeçalho da coluna, no board — mesma rota
- * (`PATCH /api/v1/pipelines/:id/stages/:stageId`) que a tela de …
- */
 export function useRenameStage(pipelineId: string) {
   const qc = useQueryClient();
   const queryKey = chaveDoQuadro(pipelineId);

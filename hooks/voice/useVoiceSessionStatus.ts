@@ -11,13 +11,10 @@ interface VoiceSessionStatus {
   jid: string | null;
 }
 
-/** Estado do pareamento de chamada de voz da org — decide se o discador aparece. */
 export function useVoiceSessionStatus() {
   return useQuery({
     queryKey: ["voice", "session-status"],
     queryFn: () => apiClient.get<{ data: VoiceSessionStatus }>("/api/v1/voice/sessions/status"),
-    // Feature opt-in: não vale a pena refetch agressivo, e um erro (feature
-    // desligada em algum ambiente) não pode virar spinner infinito na tela do …
     staleTime: 60_000,
     select: (res) => res.data,
   });

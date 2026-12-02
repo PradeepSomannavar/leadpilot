@@ -5,56 +5,56 @@ import { describe, expect, it } from "vitest";
 
 import { PAPEIS_HUMANOS, ROLE_RANK, ROTULO_DO_PAPEL, type Role } from "@/lib/auth/types";
 
-const RAIZ = join(__dirname, "..", "..");
-const baseline = readFileSync(join(RAIZ, "supabase/baseline.sql"), "utf8");
+const ROOT = join(__dirname, "..", "..");
+const baseline = readFileSync(join(ROOT, "supabase/baseline.sql"), "utf8");
 
-describe("papel do agente publicado", () => {
-  it("senta ENTRE atendente e gerente, nessa ordem", () => {
-    // A faixa é o ponto inteiro do papel: acima do atendente para alcançar o
-    // que ele não alcança, abaixo do gerente para não virar gerente.
+describe("role of the published agent", () => {
+  it("sits BETWEEN attendant and manager, in that order", () => {
+
+
     expect(ROLE_RANK.agent).toBeLessThan(ROLE_RANK.ai_operator);
     expect(ROLE_RANK.ai_operator).toBeLessThan(ROLE_RANK.manager);
   });
 
-  it("NENHUMA pessoa pode recebê-lo — não está na lista de papéis humanos", () => {
+  it("NO person can receive it — not on the human role list", () => {
     expect(PAPEIS_HUMANOS).not.toContain("ai_operator");
   });
 
-  it("o banco também não o aceita para pessoa (CHECK de user_organizations)", () => {
-    // A defesa de verdade é esta: mesmo que o TypeScript afrouxe, a linha não
-    // entra. Lê o CHECK real do baseline — não uma cópia da regra.
+  it("the bank also does not accept it as a person (CHECK of user_organizations)", () => {
+
+
     const m = baseline.match(/user_organizations_role_check[^\n]*/);
     expect(m, "CHECK de user_organizations não encontrado no baseline").not.toBeNull();
     expect(m![0]).not.toContain("ai_operator");
-    // Controle positivo: se o regex parar de casar a linha certa, o teste acima
-    // passaria vacuamente. Este confirma que estamos lendo o CHECK dos papéis.
-    for (const humano of PAPEIS_HUMANOS) {
-      expect(m![0]).toContain(humano);
+
+
+    for (const human of PAPEIS_HUMANOS) {
+      expect(m![0]).toContain(human);
     }
   });
 
-  it("a função de papel do banco NÃO o conhece, e está certo assim", () => {
-    const definicoes = [
+  it("the role function of the bank DOES NOT know you, and that's right", () => {
+    const definitions = [
       ...baseline.matchAll(
         /create or replace function\s+"?public"?\.\s*"?fn_role_at_least"?\s*\([\s\S]*?\$\$;/gi,
       ),
     ];
-    const fn = definicoes.at(-1);
+    const fn = definitions.at(-1);
     expect(fn, "fn_role_at_least não encontrada").not.toBeUndefined();
     expect(fn![0]).not.toContain("ai_operator");
   });
 
-  it("tem rótulo em português para todo papel, inclusive o do agente", () => {
-    for (const papel of Object.keys(ROLE_RANK) as Role[]) {
-      expect(ROTULO_DO_PAPEL[papel]?.trim()).not.toBe("");
-      expect(ROTULO_DO_PAPEL[papel]).not.toContain("_");
+  it("there is a label in Portuguese for all paper, including that of the agent", () => {
+    for (const role of Object.keys(ROLE_RANK) as Role[]) {
+      expect(ROTULO_DO_PAPEL[role]?.trim()).not.toBe("");
+      expect(ROTULO_DO_PAPEL[role]).not.toContain("_");
     }
   });
 
-  it("o token efêmero do agente nasce com este papel (controle positivo)", () => {
-    // Lê o FONTE do mint. Sem isto, trocar o papel gravado no token faria todo
-    // o resto deste arquivo passar descrevendo um mundo que não existe mais.
-    const mint = readFileSync(join(RAIZ, "lib/ai/runtime/mcp_token.ts"), "utf8");
+  it("the agent's ephemeral token is born with this role (positive control)", () => {
+
+
+    const mint = readFileSync(join(ROOT, "lib/ai/runtime/mcp_token.ts"), "utf8");
     expect(mint).toContain('"role:ai_operator"');
     expect(mint).not.toContain('"role:agent"');
   });

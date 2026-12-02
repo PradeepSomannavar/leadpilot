@@ -7,10 +7,7 @@ import { audit } from "@/lib/audit";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PUBLISH_ERROR_CODES, type PublishErrorCode } from "./validation";
 
-/**
- * Quem publicou (se houver). Os três caminhos HUMANOS de publicação passam o
- * actor/requestId;
- */
+
 export interface QuemPublicou {
   actorUserId?: string | null;
   actorApiTokenId?: string | null;
@@ -79,8 +76,8 @@ export async function publishAgentVersion(
     return { ok: false, code: "internal_error", message: "no_row_returned" };
   }
 
-  // #2156, seção 5 — um registro À PARTE do `ai_agent.published` que os
-  // call sites já emitem:
+
+
   void audarMudancaDeChaveJuridica(admin, {
     orgId: params.orgId,
     agentId: params.agentId,
@@ -99,10 +96,7 @@ export async function publishAgentVersion(
   };
 }
 
-/**
- * `ai_agent.legal_handoff_changed` — o registro À PARTE de `ai_agent.published`
- * que marca, sozinho, que a chave por ASSUNTO JURÍDICO do agente mudou …
- */
+
 export async function audarMudancaDeChaveJuridica(
   admin: SupabaseClient,
   params: {
@@ -114,7 +108,7 @@ export async function audarMudancaDeChaveJuridica(
     quemPublicou?: QuemPublicou;
   },
 ): Promise<void> {
-  let anterior = true; // padrão da coluna: ligado
+  let previous = true;
   if (params.previousVersionId) {
     const { data } = await admin
       .from("ai_agent_versions")
@@ -122,10 +116,10 @@ export async function audarMudancaDeChaveJuridica(
       .eq("organization_id", params.orgId)
       .eq("id", params.previousVersionId)
       .maybeSingle();
-    if (typeof data?.handoff_legal_enabled === "boolean") anterior = data.handoff_legal_enabled;
+    if (typeof data?.handoff_legal_enabled === "boolean") previous = data.handoff_legal_enabled;
   }
 
-  if (params.enabled === anterior) return;
+  if (params.enabled === previous) return;
 
   await audit({
     action: "ai_agent.legal_handoff_changed",

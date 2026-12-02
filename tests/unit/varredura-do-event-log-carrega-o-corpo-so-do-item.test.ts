@@ -11,7 +11,7 @@ vi.mock("@/lib/event-log/dispatcher", () => ({
 
 import { drainEventLog } from "@/lib/event-log/drain";
 
-interface Chamada {
+interface Call {
   tabela: string;
   op: "select" | "update" | "insert";
   colunas?: string;
@@ -21,83 +21,83 @@ interface Chamada {
   limite?: number;
 }
 
-function colunasDe(chamada: Chamada): string[] {
-  return (chamada.colunas ?? "")
+function columnsOf(call: Call): string[] {
+  return (call.colunas ?? "")
     .split(",")
     .map((c) => c.trim())
     .filter(Boolean);
 }
 
-interface Corpo {
+interface Body {
   payload: Record<string, unknown>;
   metadata: Record<string, unknown>;
   created_at?: string;
 }
 
-function dublarAdmin(opcoes: {
-  /** O que a varredura devolve — linha SEM `payload`/`metadata`, como o select pede. */
+function dublarAdmin(options: {
+
   lote?: Array<Record<string, unknown>>;
-  /** O corpo que o claim devolve, por id. É o "banco" do teste. */
-  corpos?: Record<string, Corpo>;
+
+  corpos?: Record<string, Body>;
   orgs?: Array<{ id: string; status: string | null }>;
-  /** `true` = outro worker reclamou a linha primeiro: o claim volta vazio. */
+
   claimPerdido?: boolean;
 }) {
-  const chamadas: Chamada[] = [];
+  const calls: Call[] = [];
 
-  const responder = (registro: Chamada) => {
-    if (registro.op === "insert") return { data: null, error: null };
-    if (registro.op === "update") {
-      const ehClaim = registro.dados?.status === "processing";
-      if (!ehClaim) return { data: [{ id: "tocado" }], error: null };
-      if (opcoes.claimPerdido) return { data: [], error: null };
-      const id = registro.filtros.find(([c]) => c === "id")?.[1] as string;
-      const corpo = opcoes.corpos?.[id] ?? { payload: {}, metadata: {} };
-      // O claim devolve a linha COMO ELA ESTÁ no banco — inclusive `attempts` e
-      // `consumed_by`, que o dreno usa dali e não da leitura do lote.
-      const daFila = (opcoes.lote ?? []).find((l) => l.id === id) ?? {};
+  const responder = (record: Call) => {
+    if (record.op === "insert") return { data: null, error: null };
+    if (record.op === "update") {
+      const isClaim = record.dados?.status === "processing";
+      if (!isClaim) return { data: [{ id: "tocado" }], error: null };
+      if (options.claimPerdido) return { data: [], error: null };
+      const id = record.filtros.find(([c]) => c === "id")?.[1] as string;
+      const body = options.corpos?.[id] ?? { payload: {}, metadata: {} };
+
+
+      const ofQueue = (options.lote ?? []).find((l) => l.id === id) ?? {};
       return {
         data: [
           {
             id,
-            consumed_by: daFila.consumed_by ?? [],
-            attempts: daFila.attempts ?? 0,
-            payload: corpo.payload,
-            metadata: corpo.metadata,
-            created_at: corpo.created_at ?? new Date().toISOString(),
+            consumed_by: ofQueue.consumed_by ?? [],
+            attempts: ofQueue.attempts ?? 0,
+            payload: body.payload,
+            metadata: body.metadata,
+            created_at: body.created_at ?? new Date().toISOString(),
           },
         ],
         error: null,
       };
     }
-    if (registro.tabela === "organizations") return { data: opcoes.orgs ?? [], error: null };
-    const pedePresos = registro.filtros.some(([c, v]) => c === "status" && v === "processing");
-    if (pedePresos) return { data: [], error: null };
-    return { data: opcoes.lote ?? [], error: null };
+    if (record.tabela === "organizations") return { data: options.orgs ?? [], error: null };
+    const askPresos = record.filtros.some(([c, v]) => c === "status" && v === "processing");
+    if (askPresos) return { data: [], error: null };
+    return { data: options.lote ?? [], error: null };
   };
 
-  function cadeia(tabela: string) {
-    const registro: Chamada = { tabela, op: "select", filtros: [] };
+  function chain(table: string) {
+    const record: Call = { tabela: table, op: "select", filtros: [] };
     const self: Record<string, unknown> = {
       select: (cols?: string) => {
-        registro.colunas = cols ?? "*";
-        // `.select()` depois de `.update()` é o RETURNING do update.
-        if (registro.op === "select") chamadas.push(registro);
+        record.colunas = cols ?? "*";
+
+        if (record.op === "select") calls.push(record);
         return self;
       },
-      update: (dados: Record<string, unknown>) => {
-        registro.op = "update";
-        registro.dados = dados;
-        chamadas.push(registro);
+      update: (data: Record<string, unknown>) => {
+        record.op = "update";
+        record.dados = data;
+        calls.push(record);
         return self;
       },
       insert: () => {
-        registro.op = "insert";
-        chamadas.push(registro);
+        record.op = "insert";
+        calls.push(record);
         return self;
       },
       eq: (c: string, v: unknown) => {
-        registro.filtros.push([c, v]);
+        record.filtros.push([c, v]);
         return self;
       },
       neq: () => self,
@@ -105,51 +105,51 @@ function dublarAdmin(opcoes: {
       or: () => self,
       in: () => self,
       order: (col: string) => {
-        registro.ordem = col;
+        record.ordem = col;
         return self;
       },
       limit: (n: number) => {
-        registro.limite = n;
+        record.limite = n;
         return self;
       },
       maybeSingle: () => self,
       then: (resolve: (r: unknown) => void) => {
-        resolve(responder(registro));
+        resolve(responder(record));
       },
     };
     return self;
   }
 
-  return { admin: { from: (t: string) => cadeia(t) }, chamadas };
+  return { admin: { from: (t: string) => chain(t) }, chamadas: calls };
 }
 
-function varredura(chamadas: Chamada[]): Chamada {
-  const achada = chamadas.find(
+function scan(calls: Call[]): Call {
+  const found = calls.find(
     (c) =>
       c.tabela === "event_log" &&
       c.op === "select" &&
-      c.filtros.some(([campo, valor]) => campo === "status" && valor === "pending"),
+      c.filtros.some(([field, value]) => field === "status" && value === "pending"),
   );
-  if (!achada) throw new Error("o dreno não varreu a fila");
-  return achada;
+  if (!found) throw new Error("o dreno não varreu a fila");
+  return found;
 }
 
-function claims(chamadas: Chamada[]): Chamada[] {
-  return chamadas.filter(
+function claims(calls: Call[]): Call[] {
+  return calls.filter(
     (c) => c.tabela === "event_log" && c.op === "update" && c.dados?.status === "processing",
   );
 }
 
-function ultimoUpdateDeEvento(chamadas: Chamada[]): Chamada {
-  const updates = chamadas.filter(
+function lastUpdateOfEvent(calls: Call[]): Call {
+  const updates = calls.filter(
     (c) => c.tabela === "event_log" && c.op === "update" && c.dados?.status !== "processing",
   );
-  const ultimo = updates[updates.length - 1];
-  if (!ultimo) throw new Error("o dreno não fechou o estado do evento");
-  return ultimo;
+  const last = updates[updates.length - 1];
+  if (!last) throw new Error("o dreno não fechou o estado do evento");
+  return last;
 }
 
-const LINHA_DA_FILA = {
+const ROW_OF_QUEUE = {
   id: "e1",
   organization_id: "org-1",
   event_type: "knowledge_source.updated",
@@ -159,7 +159,7 @@ const LINHA_DA_FILA = {
   attempts: 0,
 };
 
-const CORPO: Corpo = {
+const BODY: Body = {
   payload: { source_id: "ks-1", operacao: "reindexar" },
   metadata: { enfileirado_por: "tela" },
 };
@@ -171,132 +171,132 @@ beforeEach(() => {
   dispatch.mockResolvedValue([{ consumer_key: "k", status: "ok" }]);
 });
 
-describe("varredura do event_log — o corpo só do item processado (#3878)", () => {
-  it("o lote pede colunas mínimas e o claim é quem pede payload/metadata", async () => {
-    const { admin, chamadas } = dublarAdmin({ lote: [LINHA_DA_FILA], corpos: { e1: CORPO } });
+describe("event_log scan — the body of only the processed item (#3878)", () => {
+  it("the batch requests minimum columns and the claim is the one requesting payload/metadata", async () => {
+    const { admin, chamadas: calls } = dublarAdmin({ lote: [ROW_OF_QUEUE], corpos: { e1: BODY } });
 
     await drainEventLog(admin as never);
 
-    const lote = colunasDe(varredura(chamadas));
-    expect(lote, "a varredura ainda pede o corpo do evento").not.toContain("payload");
-    expect(lote, "a varredura ainda pede o corpo do evento").not.toContain("metadata");
-    expect(lote, "a varredura ainda pede created_at de 50 linhas").not.toContain("created_at");
-    for (const coluna of ["id", "organization_id", "event_type", "consumed_by", "attempts"]) {
-      expect(lote, `a varredura perdeu ${coluna}`).toContain(coluna);
+    const batch = columnsOf(scan(calls));
+    expect(batch, "a varredura ainda pede o corpo do evento").not.toContain("payload");
+    expect(batch, "a varredura ainda pede o corpo do evento").not.toContain("metadata");
+    expect(batch, "a varredura ainda pede created_at de 50 linhas").not.toContain("created_at");
+    for (const column of ["id", "organization_id", "event_type", "consumed_by", "attempts"]) {
+      expect(batch, `a varredura perdeu ${column}`).toContain(column);
     }
 
-    const [claim] = claims(chamadas);
+    const [claim] = claims(calls);
     expect(claim, "o dreno não reclamou a linha").toBeDefined();
-    const doClaim = colunasDe(claim!);
-    for (const coluna of ["payload", "metadata", "created_at", "consumed_by", "attempts"]) {
-      expect(doClaim, `o claim não traz ${coluna} — o handler ficaria sem o corpo`).toContain(
-        coluna,
+    const doClaim = columnsOf(claim!);
+    for (const column of ["payload", "metadata", "created_at", "consumed_by", "attempts"]) {
+      expect(doClaim, `o claim não traz ${column} — o handler ficaria sem o corpo`).toContain(
+        column,
       );
     }
   });
 
-  it("o handler recebe o corpo que veio do claim, e não uma casca vazia", async () => {
-    const { admin } = dublarAdmin({ lote: [LINHA_DA_FILA], corpos: { e1: CORPO } });
+  it("the handler receives the body that came from the claim, not an empty shell", async () => {
+    const { admin } = dublarAdmin({ lote: [ROW_OF_QUEUE], corpos: { e1: BODY } });
 
-    const resumo = await drainEventLog(admin as never);
+    const summary = await drainEventLog(admin as never);
 
     expect(dispatch).toHaveBeenCalledTimes(1);
-    const [linha] = dispatch.mock.calls[0]!;
-    expect(linha).toMatchObject({
+    const [rowLocal] = dispatch.mock.calls[0]!;
+    expect(rowLocal).toMatchObject({
       id: "e1",
-      payload: CORPO.payload,
-      metadata: CORPO.metadata,
+      payload: BODY.payload,
+      metadata: BODY.metadata,
       event_type: "knowledge_source.updated",
     });
-    expect(resumo.done).toBe(1);
-    expect(resumo.failed).toBe(0);
+    expect(summary.done).toBe(1);
+    expect(summary.failed).toBe(0);
   });
 
-  it("fila vazia não faz leitura extra: uma varredura, zero claim", async () => {
-    const { admin, chamadas } = dublarAdmin({ lote: [], corpos: {} });
+  it("empty queue does not do extra reading: one scan, zero claim", async () => {
+    const { admin, chamadas: calls } = dublarAdmin({ lote: [], corpos: {} });
 
-    const resumo = await drainEventLog(admin as never);
+    const summary = await drainEventLog(admin as never);
 
-    expect(resumo.scanned).toBe(0);
-    // As duas leituras de sempre: a varredura de presos (janela de 10 min) e a
-    // da fila. Nenhuma terceira, nenhum claim — fila vazia não paga corpo.
-    const leituras = chamadas.filter((c) => c.tabela === "event_log" && c.op === "select");
-    expect(leituras).toHaveLength(2);
-    expect(leituras.some((c) => !c.colunas)).toBe(false);
-    expect(claims(chamadas)).toHaveLength(0);
+    expect(summary.scanned).toBe(0);
+
+
+    const readings = calls.filter((c) => c.tabela === "event_log" && c.op === "select");
+    expect(readings).toHaveLength(2);
+    expect(readings.some((c) => !c.colunas)).toBe(false);
+    expect(claims(calls)).toHaveLength(0);
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("erro no item não deixa preso em processing: volta a pending com backoff", async () => {
+  it("error in the item does not leave it stuck in processing: returns to pending with backoff", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "error", detail: "boom" }]);
-    const { admin, chamadas } = dublarAdmin({ lote: [LINHA_DA_FILA], corpos: { e1: CORPO } });
+    const { admin, chamadas: calls } = dublarAdmin({ lote: [ROW_OF_QUEUE], corpos: { e1: BODY } });
 
     await drainEventLog(admin as never);
 
-    const fim = ultimoUpdateDeEvento(chamadas);
-    expect(fim.dados?.status).toBe("pending");
-    expect(fim.dados?.attempts).toBe(1);
-    expect(fim.dados?.next_attempt_at, "sem backoff o evento volta no próximo tique").toBeTruthy();
+    const end = lastUpdateOfEvent(calls);
+    expect(end.dados?.status).toBe("pending");
+    expect(end.dados?.attempts).toBe(1);
+    expect(end.dados?.next_attempt_at, "sem backoff o evento volta no próximo tique").toBeTruthy();
   });
 
-  it("no teto de tentativas, o erro continua matando o evento como antes", async () => {
+  it("At the ceiling of attempts, the error continues to kill the event as before", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "error", detail: "boom" }]);
-    const { admin, chamadas } = dublarAdmin({
-      lote: [{ ...LINHA_DA_FILA, attempts: 4 }],
-      corpos: { e1: CORPO },
+    const { admin, chamadas: calls } = dublarAdmin({
+      lote: [{ ...ROW_OF_QUEUE, attempts: 4 }],
+      corpos: { e1: BODY },
     });
 
     await drainEventLog(admin as never);
 
-    const fim = ultimoUpdateDeEvento(chamadas);
-    expect(fim.dados?.status).toBe("dead");
-    expect(fim.dados?.attempts).toBe(5);
+    const end = lastUpdateOfEvent(calls);
+    expect(end.dados?.status).toBe("dead");
+    expect(end.dados?.attempts).toBe(5);
   });
 
-  it("quem perde o claim não processa e não recebe corpo", async () => {
-    const { admin, chamadas } = dublarAdmin({
-      lote: [LINHA_DA_FILA],
-      corpos: { e1: CORPO },
+  it("whoever loses the claim does not process and does not receive a body", async () => {
+    const { admin, chamadas: calls } = dublarAdmin({
+      lote: [ROW_OF_QUEUE],
+      corpos: { e1: BODY },
       claimPerdido: true,
     });
 
-    const resumo = await drainEventLog(admin as never);
+    const summary = await drainEventLog(admin as never);
 
     expect(dispatch).not.toHaveBeenCalled();
-    expect(resumo.scanned).toBe(1);
-    expect(resumo.done).toBe(0);
-    // O claim continua sendo um CAS: só pega quem ainda está `pending`, e é
-    // isso que impede dois workers de processarem o mesmo evento.
-    const [claim] = claims(chamadas);
+    expect(summary.scanned).toBe(1);
+    expect(summary.done).toBe(0);
+
+
+    const [claim] = claims(calls);
     expect(claim!.filtros).toContainEqual(["status", "pending"]);
-    // Nada fecha estado: quem perdeu a corrida não toca na linha.
+
     expect(
-      chamadas.filter(
+      calls.filter(
         (c) => c.tabela === "event_log" && c.op === "update" && c.dados?.status !== "processing",
       ),
     ).toHaveLength(0);
   });
 
-  it("organização parada continua chegando ao handler, e o evento fecha", async () => {
+  it("stopped organization continues to reach the handler, and the event closes", async () => {
     const { admin } = dublarAdmin({
-      lote: [LINHA_DA_FILA],
-      corpos: { e1: CORPO },
+      lote: [ROW_OF_QUEUE],
+      corpos: { e1: BODY },
       orgs: [{ id: "org-1", status: "suspensa" }],
     });
 
     await drainEventLog(admin as never);
 
-    const [, opcoes] = dispatch.mock.calls[0]!;
-    expect(opcoes).toMatchObject({ orgParada: true });
+    const [, options] = dispatch.mock.calls[0]!;
+    expect(options).toMatchObject({ orgParada: true });
   });
 
-  it("a ordem da fila e o limite não mudam", async () => {
-    const { admin, chamadas } = dublarAdmin({ lote: [], corpos: {} });
+  it("queue order and limit do not change", async () => {
+    const { admin, chamadas: calls } = dublarAdmin({ lote: [], corpos: {} });
 
     await drainEventLog(admin as never);
 
-    const lote = varredura(chamadas);
-    expect(lote.ordem).toBe("created_at");
-    expect(lote.limite).toBe(50);
+    const batch = scan(calls);
+    expect(batch.ordem).toBe("created_at");
+    expect(batch.limite).toBe(50);
   });
 });

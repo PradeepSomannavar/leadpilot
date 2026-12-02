@@ -6,11 +6,11 @@ import { CARD_ATTR, EVIDENCE, gotoBoard, login, shotCard, shotPage } from "./qa-
 
 const USER = process.env.E2E_USER ?? "manager";
 
-/** Título do card de 123 caracteres — trunca na tela, então casa por prefixo. */
+
 const LONG_TITLE_PREFIX = "Clínica Vitalis — pacote completo";
 const MAIN_CARD = "Clínica Vitalis — implantes";
 
-/** Todos os cards do seed. A variação de altura entre eles é a métrica da Wave 2. */
+
 const CARDS = [
   MAIN_CARD,
   LONG_TITLE_PREFIX,
@@ -43,13 +43,13 @@ async function main(): Promise<void> {
   await shotCard(page, MAIN_CARD, "wave-0-card-antes.png");
   await shotCard(page, LONG_TITLE_PREFIX, "wave-0-card-titulo-longo-antes.png");
 
-  // Medidas por ferramenta, nunca a olho (§7). A altura constante é a promessa
-  // da Wave 2 — aqui fica registrado quanto ela varia HOJE.
+
+
   const metrics = await page.evaluate(
-    ({ titulos, attr }: { titulos: string[]; attr: string }) => {
+    ({ titulos: titles, attr }: { titulos: string[]; attr: string }) => {
       const out: { title: string; width: number; height: number }[] = [];
       const cards = Array.from(document.querySelectorAll(`[${attr}]`));
-      for (const titulo of titulos) {
+      for (const titulo of titles) {
         for (const card of cards) {
           if (!(card.textContent ?? "").includes(titulo)) continue;
           const r = card.getBoundingClientRect();

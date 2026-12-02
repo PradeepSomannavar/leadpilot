@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 
-/** Colunas de ESTADO da tabela — é o que a trava NÃO protege. */
-const COLUNAS_DE_ESTADO = new Set([
+
+const COLUMNS_OF_STATE = new Set([
   "id",
   "status",
   "published_at",
@@ -16,73 +16,73 @@ const COLUNAS_DE_ESTADO = new Set([
   "provisioning_origin",
 ]);
 
-function colunasDaTabela(sql: string): Set<string> {
-  const colunas = new Set<string>();
+function columnsOfTable(sql: string): Set<string> {
+  const columns = new Set<string>();
 
-  // Bloco `create table ... ai_agent_versions ( ... );`
-  const bloco = /CREATE TABLE IF NOT EXISTS "public"\."ai_agent_versions" \((.*?)\)\s*;/s.exec(sql);
-  if (bloco === null) throw new Error("create table de ai_agent_versions não encontrado");
-  for (const match of (bloco[1] as string).matchAll(/^\s+"(\w+)"\s+"?\w+/gm)) {
-    colunas.add(match[1] as string);
+
+  const block = /CREATE TABLE IF NOT EXISTS "public"\."ai_agent_versions" \((.*?)\)\s*;/s.exec(sql);
+  if (block === null) throw new Error("create table de ai_agent_versions não encontrado");
+  for (const match of (block[1] as string).matchAll(/^\s+"(\w+)"\s+"?\w+/gm)) {
+    columns.add(match[1] as string);
   }
 
   for (const m of sql.matchAll(/alter table\s+(\w+(?:\.\w+)?)\s*([\s\S]*?);/g)) {
-    const tabela = (m[1] as string).split(".").pop() as string;
-    if (tabela !== "ai_agent_versions") continue;
+    const table = (m[1] as string).split(".").pop() as string;
+    if (table !== "ai_agent_versions") continue;
     for (const add of (m[2] as string).matchAll(/add column if not exists (\w+)/g)) {
-      colunas.add(add[1] as string);
+      columns.add(add[1] as string);
     }
   }
 
-  return colunas;
+  return columns;
 }
 
-/** As colunas de CONTEÚDO = todas menos as de estado. */
-function colunasDeConteudo(sql: string): string[] {
-  return [...colunasDaTabela(sql)].filter((c) => !COLUNAS_DE_ESTADO.has(c)).sort();
+
+function columnsOfContent(sql: string): string[] {
+  return [...columnsOfTable(sql)].filter((c) => !COLUMNS_OF_STATE.has(c)).sort();
 }
 
-function colunasProtegidasPelaTrigger(sql: string): string[] {
-  const definicoes = [
+function columnsProtegidasByTrigger(sql: string): string[] {
+  const definitions = [
     ...sql.matchAll(/create or replace function fn_ai_agent_version_content_immutable[\s\S]*?as \$fn\$(.*?)\$fn\$;/gs),
   ];
-  if (definicoes.length === 0) {
+  if (definitions.length === 0) {
     throw new Error("fn_ai_agent_version_content_immutable não definida no baseline");
   }
-  const ultima = definicoes[definicoes.length - 1]?.[0] as string;
-  return [...ultima.matchAll(/new\.(\w+)\s+is distinct from old\.\1/g)]
+  const last = definitions[definitions.length - 1]?.[0] as string;
+  return [...last.matchAll(/new\.(\w+)\s+is distinct from old\.\1/g)]
     .map((m) => m[1] as string)
     .sort();
 }
 
-describe("trigger de imutabilidade × colunas de conteúdo de ai_agent_versions", () => {
+describe("immutability trigger × ai_agent_versions content columns", () => {
   const sql = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
 
-  it("o instrumento acha o que precisa (guarda de vacuidade)", () => {
-    const conteudo = colunasDeConteudo(sql);
-    expect(conteudo.length).toBeGreaterThan(20);
-    expect(conteudo).toContain("proposal_ai_draft_enabled");
-    expect(conteudo).toContain("inbound_debounce_ms");
-    // Skills por agente (9107): a coluna nova tem de entrar no conjunto lido do schema.
-    expect(conteudo).toContain("skill_names");
+  it("the instrument finds what it needs (vacuity guard)", () => {
+    const content = columnsOfContent(sql);
+    expect(content.length).toBeGreaterThan(20);
+    expect(content).toContain("proposal_ai_draft_enabled");
+    expect(content).toContain("inbound_debounce_ms");
+
+    expect(content).toContain("skill_names");
   });
 
-  it("nova coluna de conteúdo sem a trigger cai (controle de DELETE)", () => {
-    const conteudo = colunasDeConteudo(sql);
-    const protegidas = new Set(colunasProtegidasPelaTrigger(sql));
-    const fora = conteudo.filter((c) => !protegidas.has(c));
-    expect(fora, "colunas de conteúdo ausentes da trigger").toEqual([]);
+  it("new content column without trigger falls (DELETE control)", () => {
+    const content = columnsOfContent(sql);
+    const protegidas = new Set(columnsProtegidasByTrigger(sql));
+    const out = content.filter((c) => !protegidas.has(c));
+    expect(out, "colunas de conteúdo ausentes da trigger").toEqual([]);
   });
 
-  it("as duas colunas do relato são protegidas pela ÚLTIMA definição", () => {
-    const protegidas = colunasProtegidasPelaTrigger(sql);
+  it("the two columns of the report are protected by the LAST definition", () => {
+    const protegidas = columnsProtegidasByTrigger(sql);
     expect(protegidas).toContain("proposal_ai_draft_enabled");
     expect(protegidas).toContain("inbound_debounce_ms");
   });
 
-  it("a trigger não protege coluna de estado (cerca não se alarga em vão)", () => {
-    const protegidas = new Set(colunasProtegidasPelaTrigger(sql));
-    const estadoProtegido = [...protegidas].filter((c) => COLUNAS_DE_ESTADO.has(c));
-    expect(estadoProtegido, "coluna de estado entrou na trigger").toEqual([]);
+  it("trigger does not protect status column (fence does not widen in vain)", () => {
+    const protegidas = new Set(columnsProtegidasByTrigger(sql));
+    const stateProtected = [...protegidas].filter((c) => COLUMNS_OF_STATE.has(c));
+    expect(stateProtected, "coluna de estado entrou na trigger").toEqual([]);
   });
 });

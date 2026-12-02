@@ -13,32 +13,32 @@ const sign = (body: string) =>
 describe("verifyMetaSignature", () => {
   const body = JSON.stringify({ object: "whatsapp_business_account" });
 
-  it("aceita a assinatura correta", () => {
+  it("accepts the correct signature", () => {
     expect(verifyMetaSignature(body, sign(body), SECRET)).toBe(true);
   });
 
-  it("recusa corpo adulterado — é a razão de o HMAC existir", () => {
+  it("refuses adulterated body — it's the reason HMAC exists", () => {
     expect(verifyMetaSignature(body + " ", sign(body), SECRET)).toBe(false);
   });
 
-  it("recusa quando o prefixo NÃO é sha256 (o WAHA usa sha512 — não reaproveite)", () => {
+  it("refuses when prefix is NOT sha256 (WAHA uses sha512 — don't reuse)", () => {
     const hex = createHmac("sha256", SECRET).update(body).digest("hex");
     expect(verifyMetaSignature(body, `sha512=${hex}`, SECRET)).toBe(false);
   });
 
-  it("recusa hex sem o prefixo — a Meta SEMPRE manda `sha256=`", () => {
+  it("refuses hex without prefix — Meta ALWAYS sends `sha256=`", () => {
     const hex = createHmac("sha256", SECRET).update(body).digest("hex");
     expect(verifyMetaSignature(body, hex, SECRET)).toBe(false);
   });
 
-  it("assinatura de tamanho errado devolve false, não estoura", () => {
-    // timingSafeEqual lança quando os buffers têm tamanhos diferentes; sem o
-    // guard isso viraria 500 e a Meta re-entregaria o payload em loop.
+  it("wrong size signature returns false, does not overflow", () => {
+
+
     expect(() => verifyMetaSignature(body, "sha256=abcd", SECRET)).not.toThrow();
     expect(verifyMetaSignature(body, "sha256=abcd", SECRET)).toBe(false);
   });
 
-  it("sem header e sem segredo = false (fail-closed)", () => {
+  it("no header and no secret = false (fail-closed)", () => {
     expect(verifyMetaSignature(body, null, SECRET)).toBe(false);
     expect(verifyMetaSignature(body, sign(body), "")).toBe(false);
   });
@@ -47,7 +47,7 @@ describe("verifyMetaSignature", () => {
 describe("verificationChallenge", () => {
   const q = (o: Record<string, string>) => new URLSearchParams(o);
 
-  it("devolve o challenge quando mode e token batem", () => {
+  it("returns the challenge when mode and token match", () => {
     const c = verificationChallenge(
       q({ "hub.mode": "subscribe", "hub.verify_token": "tok", "hub.challenge": "1234" }),
       "tok",
@@ -55,7 +55,7 @@ describe("verificationChallenge", () => {
     expect(c).toBe("1234");
   });
 
-  it("token errado devolve null (o handler responde 403)", () => {
+  it("wrong token returns null (handler responds 403)", () => {
     expect(
       verificationChallenge(
         q({ "hub.mode": "subscribe", "hub.verify_token": "errado", "hub.challenge": "1234" }),
@@ -64,7 +64,7 @@ describe("verificationChallenge", () => {
     ).toBeNull();
   });
 
-  it("mode diferente de subscribe devolve null", () => {
+  it("mode other than subscribe returns null", () => {
     expect(
       verificationChallenge(
         q({ "hub.mode": "unsubscribe", "hub.verify_token": "tok", "hub.challenge": "1234" }),
@@ -73,7 +73,7 @@ describe("verificationChallenge", () => {
     ).toBeNull();
   });
 
-  it("verify token vazio no servidor NUNCA aceita — senão qualquer um verifica", () => {
+  it("verify empty token on the server NEVER accepts — otherwise anyone verifies", () => {
     expect(
       verificationChallenge(
         q({ "hub.mode": "subscribe", "hub.verify_token": "", "hub.challenge": "1234" }),
@@ -84,8 +84,8 @@ describe("verificationChallenge", () => {
 });
 
 describe("parseMetaWebhook", () => {
-  it("extrai mudança de status de template — o evento que a Fase 3a persegue", () => {
-    const eventos = parseMetaWebhook({
+  it("extracts template status change — the event that Phase 3a chases", () => {
+    const events = parseMetaWebhook({
       object: "whatsapp_business_account",
       entry: [
         {
@@ -104,7 +104,7 @@ describe("parseMetaWebhook", () => {
         },
       ],
     });
-    expect(eventos).toEqual([
+    expect(events).toEqual([
       {
         kind: "template_status",
         wabaId: "2434045433735175",
@@ -116,7 +116,7 @@ describe("parseMetaWebhook", () => {
     ]);
   });
 
-  it("cartão de contato inbound vira type contact + sharedContact", () => {
+  it("inbound contact card becomes type contact + sharedContact", () => {
     const [e] = parseMetaWebhook({
       object: "whatsapp_business_account",
       entry: [
@@ -156,8 +156,8 @@ describe("parseMetaWebhook", () => {
     });
   });
 
-  it("extrai status de entrega, inclusive o erro quando falha", () => {
-    const eventos = parseMetaWebhook({
+  it("extract delivery status, including error when failed", () => {
+    const events = parseMetaWebhook({
       object: "whatsapp_business_account",
       entry: [
         {
@@ -181,8 +181,8 @@ describe("parseMetaWebhook", () => {
         },
       ],
     });
-    expect(eventos).toHaveLength(2);
-    expect(eventos[1]).toMatchObject({
+    expect(events).toHaveLength(2);
+    expect(events[1]).toMatchObject({
       kind: "message_status",
       externalId: "wamid.B",
       status: "failed",
@@ -190,20 +190,20 @@ describe("parseMetaWebhook", () => {
     });
   });
 
-  it("campo desconhecido é IGNORADO, não erro — senão a Meta re-entrega em loop", () => {
-    const eventos = parseMetaWebhook({
+  it("unknown field is IGNORED, not error — otherwise Meta re-delivers in loop", () => {
+    const events = parseMetaWebhook({
       object: "whatsapp_business_account",
       entry: [{ id: "w", changes: [{ field: "account_alerts", value: { qualquer: "coisa" } }] }],
     });
-    expect(eventos).toEqual([]);
+    expect(events).toEqual([]);
   });
 
-  it("objeto que não é whatsapp_business_account não produz evento", () => {
+  it("object that is not whatsapp_business_account does not produce event", () => {
     expect(parseMetaWebhook({ object: "page", entry: [{ id: "x" }] })).toEqual([]);
   });
 
-  it("template sem name/language é descartado — não vira linha meia-boca", () => {
-    const eventos = parseMetaWebhook({
+  it("template without name/language is discarded — it does not become a half-assed line", () => {
+    const events = parseMetaWebhook({
       object: "whatsapp_business_account",
       entry: [
         {
@@ -212,10 +212,10 @@ describe("parseMetaWebhook", () => {
         },
       ],
     });
-    expect(eventos).toEqual([]);
+    expect(events).toEqual([]);
   });
 
-  it('rejected_reason "NONE" vira null — achado na prova AO VIVO com a Meta', () => {
+  it('rejected_reason "NONE" becomes null — found in the LIVE test with Meta', () => {
     const [e] = parseMetaWebhook({
       object: "whatsapp_business_account",
       entry: [
@@ -238,7 +238,7 @@ describe("parseMetaWebhook", () => {
     expect(e).toMatchObject({ event: "APPROVED", reason: null });
   });
 
-  it("motivo de recusa DE VERDADE é preservado", () => {
+  it("TRUE reason for refusal is preserved", () => {
     const [e] = parseMetaWebhook({
       object: "whatsapp_business_account",
       entry: [
@@ -261,7 +261,7 @@ describe("parseMetaWebhook", () => {
     expect(e).toMatchObject({ event: "REJECTED", reason: "INVALID_FORMAT" });
   });
 
-  it("envelope vazio ou sem entry não estoura", () => {
+  it("empty envelope or without entry does not burst", () => {
     expect(parseMetaWebhook({})).toEqual([]);
     expect(parseMetaWebhook({ object: "whatsapp_business_account" })).toEqual([]);
   });

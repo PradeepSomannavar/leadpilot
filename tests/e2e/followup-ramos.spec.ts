@@ -9,7 +9,7 @@ import { zoomAte } from "./utils/canvas-do-fluxo";
 const CREDS_PATH = ".e2e-creds.json";
 const ARTIFACTS_DIR = "evidence/followup-vivo";
 
-const PRAZO = 60_000;
+const DEADLINE = 60_000;
 
 interface Creds {
   password: string;
@@ -18,8 +18,6 @@ interface Creds {
 
 function loadCreds(): Creds {
   if (!fs.existsSync(CREDS_PATH)) {
-    // O seed é do maestro (ele rotaciona o TOTP do admin e derruba o run alheio).
-    // Só cai aqui se o arquivo não tiver sido copiado — e aí é melhor falhar alto.
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
   return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
@@ -32,23 +30,23 @@ async function login(page: Page, email: string): Promise<void> {
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
-  await page.waitForURL(/\/app\//, { timeout: PRAZO });
+  await page.waitForURL(/\/app\//, { timeout: DEADLINE });
 }
 
-async function ligar(
+async function call(
   page: Page,
   origem: string,
-  destino: string,
-  ramo?: string,
+  destination: string,
+  branch?: string,
 ): Promise<void> {
-  const seletor = ramo
-    ? `.react-flow__node[data-id="${origem}"] .react-flow__handle.source[data-handleid="${ramo}"]`
+  const selector = branch
+    ? `.react-flow__node[data-id="${origem}"] .react-flow__handle.source[data-handleid="${branch}"]`
     : `.react-flow__node[data-id="${origem}"] .react-flow__handle.source`;
-  const source = page.locator(seletor).first();
-  const target = page.locator(`.react-flow__node[data-id="${destino}"] .react-flow__handle.target`);
+  const source = page.locator(selector).first();
+  const target = page.locator(`.react-flow__node[data-id="${destination}"] .react-flow__handle.target`);
   const sBox = await source.boundingBox();
   const tBox = await target.boundingBox();
-  if (!sBox || !tBox) throw new Error(`handle não encontrado: ${origem}[${ramo}] -> ${destino}`);
+  if (!sBox || !tBox) throw new Error(`handle não encontrado: ${origem}[${branch}] -> ${destination}`);
   await page.mouse.move(sBox.x + sBox.width / 2, sBox.y + sBox.height / 2);
   await page.mouse.down();
   await page.mouse.move(sBox.x + sBox.width / 2 + 5, sBox.y + sBox.height / 2 + 5, { steps: 3 });
@@ -57,7 +55,7 @@ async function ligar(
   await page.waitForTimeout(200);
 }
 
-async function moverNo(page: Page, nodeId: string, x: number, y: number): Promise<void> {
+async function moveIn(page: Page, nodeId: string, x: number, y: number): Promise<void> {
   const card = page.locator(`[data-testid="node-card-${nodeId}"]`);
   const box = await card.boundingBox();
   if (!box) throw new Error(`nó sem bounding box: ${nodeId}`);
@@ -68,8 +66,8 @@ async function moverNo(page: Page, nodeId: string, x: number, y: number): Promis
   await page.waitForTimeout(150);
 }
 
-async function idPorPrefixo(page: Page, prefixo: string): Promise<string[]> {
-  const els = await page.locator(`.react-flow__node[data-id^="${prefixo}-"]`).all();
+async function idByPrefix(page: Page, prefix: string): Promise<string[]> {
+  const els = await page.locator(`.react-flow__node[data-id^="${prefix}-"]`).all();
   const ids: string[] = [];
   for (const el of els) {
     const id = await el.getAttribute("data-id");
@@ -78,200 +76,180 @@ async function idPorPrefixo(page: Page, prefixo: string): Promise<string[]> {
   return ids;
 }
 
-/** Altura real do card, pela ferramenta — nunca a olho. */
-async function alturaDoCard(page: Page, nodeId: string): Promise<number> {
+async function heightOfCard(page: Page, nodeId: string): Promise<number> {
   return page.locator(`[data-testid="node-card-${nodeId}"]`).evaluate((el) => el.getBoundingClientRect().height);
 }
 
-test.describe("condição com várias regras — uma bolinha por regra", () => {
+test.describe("condition with several rules — one marble per rule", () => {
   test.use({ viewport: { width: 1600, height: 1000 } });
   test.setTimeout(420_000);
 
-  test("duas regras dão duas saídas separadas, e dois leads seguem caminhos diferentes", async ({ page }) => {
+  test("two rules give two separate exits, and two leads follow different paths", async ({ page }) => {
     fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
     await login(page, creds.users.manager!.email);
 
-    // ─── 1. fluxo novo ───────────────────────────────────────────────────
-    const nomeDoFluxo = `E2E Ramos ${Date.now()}`;
+    const nameOfFlow = `E2E Ramos ${Date.now()}`;
     await page.goto("/app/ai/followups");
     await page.getByRole("button", { name: "New flow" }).click();
-    const dialogo = page.getByRole("dialog");
-    const campoNome = dialogo.getByLabel("Name");
-    // O Radix anima a abertura e o autoFocus chega DEPOIS do primeiro paint: um
-    // fill no meio disso é engolido e o botão nasce desabilitado.
-    await expect(campoNome).toBeFocused({ timeout: PRAZO });
-    await campoNome.fill(nomeDoFluxo);
-    await expect(campoNome).toHaveValue(nomeDoFluxo);
-    await dialogo.getByRole("button", { name: "Create flow" }).click();
-    await expect(dialogo).not.toBeVisible({ timeout: PRAZO });
-    await page.locator("li", { hasText: nomeDoFluxo }).getByRole("link").click();
-    await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]+$/, { timeout: PRAZO });
+    const dialog = page.getByRole("dialog");
+    const fieldName = dialog.getByLabel("Name");
+    await expect(fieldName).toBeFocused({ timeout: DEADLINE });
+    await fieldName.fill(nameOfFlow);
+    await expect(fieldName).toHaveValue(nameOfFlow);
+    await dialog.getByRole("button", { name: "Create flow" }).click();
+    await expect(dialog).not.toBeVisible({ timeout: DEADLINE });
+    await page.locator("li", { hasText: nameOfFlow }).getByRole("link").click();
+    await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]+$/, { timeout: DEADLINE });
     const flowId = page.url().split("/").pop()!;
-    await expect(page.locator(".react-flow")).toBeVisible({ timeout: PRAZO });
+    await expect(page.locator(".react-flow")).toBeVisible({ timeout: DEADLINE });
 
-    // ─── 2. os nós ───────────────────────────────────────────────────────
     await page.getByTestId("palette-add-trigger").click();
     await page.getByTestId("palette-add-condition").click();
     await page.getByTestId("palette-add-end").click();
     await page.getByTestId("palette-add-end").click();
     await page.getByTestId("palette-add-end").click();
 
-    const [gatilhoId] = await idPorPrefixo(page, "trigger");
-    const [condicaoId] = await idPorPrefixo(page, "condition");
-    const [fimVipId, fimAtrasadoId, fimRestoId] = await idPorPrefixo(page, "end");
-    if (!gatilhoId || !condicaoId || !fimVipId || !fimAtrasadoId || !fimRestoId) {
+    const [triggerId] = await idByPrefix(page, "trigger");
+    const [conditionId] = await idByPrefix(page, "condition");
+    const [endVipId, endLateId, endRestId] = await idByPrefix(page, "end");
+    if (!triggerId || !conditionId || !endVipId || !endLateId || !endRestId) {
       throw new Error("ids de nó ausentes");
     }
 
-    // Estabiliza o zoom antes de qualquer conta em pixels: o fitView re-ajusta a
-    // cada nó medido pela primeira vez e move o alvo no meio do caminho.
     await zoomAte(page, 0.85);
     await page.waitForTimeout(300);
 
     const canvas = await page.getByTestId("flow-canvas").boundingBox();
     if (!canvas) throw new Error("canvas sem bounding box");
-    const em = (dx: number, dy: number): [number, number] => [canvas.x + dx, canvas.y + dy];
-    await moverNo(page, gatilhoId, ...em(160, 60));
-    await moverNo(page, condicaoId, ...em(160, 200));
-    await moverNo(page, fimVipId, ...em(560, 130));
-    await moverNo(page, fimAtrasadoId, ...em(560, 300));
-    await moverNo(page, fimRestoId, ...em(560, 470));
+    const inValue = (dx: number, dy: number): [number, number] => [canvas.x + dx, canvas.y + dy];
+    await moveIn(page, triggerId, ...inValue(160, 60));
+    await moveIn(page, conditionId, ...inValue(160, 200));
+    await moveIn(page, endVipId, ...inValue(560, 130));
+    await moveIn(page, endLateId, ...inValue(560, 300));
+    await moveIn(page, endRestId, ...inValue(560, 470));
 
-    // ─── 3. duas regras, no modo uma-saída-por-regra ─────────────────────
-    const alturaDeUmaSaidaSo = await alturaDoCard(page, gatilhoId);
+    const heightOfOneSaidaOnly = await heightOfCard(page, triggerId);
 
-    await page.locator(`[data-testid="node-card-${condicaoId}"]`).click();
-    const painel = page.getByTestId("node-config-panel");
-    await expect(painel).toBeVisible({ timeout: PRAZO });
+    await page.locator(`[data-testid="node-card-${conditionId}"]`).click();
+    const panel = page.getByTestId("node-config-panel");
+    await expect(panel).toBeVisible({ timeout: DEADLINE });
 
-    await painel.getByRole("combobox", { name: "How the rules decide the path" }).click();
+    await panel.getByRole("combobox", { name: "How the rules decide the path" }).click();
     await page.getByRole("option", { name: "One output per rule" }).click();
 
-    async function preencherRegra(idx: number, nome: string, valor: string): Promise<void> {
-      await painel.getByLabel(`Nome da saída ${idx + 1}`).fill(nome);
-      const bloco = painel.getByTestId(`condition-check-${idx}`);
-      await bloco.getByRole("combobox", { name: "Field" }).click();
+    async function fillRule(idx: number, name: string, value: string): Promise<void> {
+      await panel.getByLabel(`Nome da saída ${idx + 1}`).fill(name);
+      const block = panel.getByTestId(`condition-check-${idx}`);
+      await block.getByRole("combobox", { name: "Field" }).click();
       await page.getByRole("option", { name: "Contact tag", exact: true }).click();
-      await bloco.getByRole("combobox", { name: "Operator" }).click();
+      await block.getByRole("combobox", { name: "Operator" }).click();
       await page.getByRole("option", { name: "has the tag", exact: true }).click();
-      await bloco.getByLabel("Value").fill(valor);
-      await bloco.getByLabel("Value").blur();
+      await block.getByLabel("Value").fill(value);
+      await block.getByLabel("Value").blur();
     }
 
-    await preencherRegra(0, "Tem a etiqueta VIP", "vip");
-    await painel.getByRole("button", { name: "Condition", exact: true }).click();
-    await preencherRegra(1, "Tem a etiqueta atrasado", "atrasado");
+    await fillRule(0, "Tem a etiqueta VIP", "vip");
+    await panel.getByRole("button", { name: "Condition", exact: true }).click();
+    await fillRule(1, "Tem a etiqueta atrasado", "atrasado");
 
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
     await expect(page.getByTestId("node-config-sheet")).toHaveCount(0);
 
-    // ─── 4. A QUEIXA, respondida na tela ─────────────────────────────────
-    const saidas = page.locator(`[data-testid^="node-branch-${condicaoId}-"]`);
-    await expect(saidas).toHaveCount(3); // duas regras + "nenhuma delas"
-    await expect(page.getByTestId(`node-branch-${condicaoId}-regra-1`)).toHaveText("Tem a etiqueta VIP");
-    await expect(page.getByTestId(`node-branch-${condicaoId}-regra-2`)).toHaveText("Tem a etiqueta atrasado");
-    await expect(page.getByTestId(`node-branch-${condicaoId}-else`)).toHaveText("None of them");
+    const exits = page.locator(`[data-testid^="node-branch-${conditionId}-"]`);
+    await expect(exits).toHaveCount(3);
+    await expect(page.getByTestId(`node-branch-${conditionId}-regra-1`)).toHaveText("Tem a etiqueta VIP");
+    await expect(page.getByTestId(`node-branch-${conditionId}-regra-2`)).toHaveText("Tem a etiqueta atrasado");
+    await expect(page.getByTestId(`node-branch-${conditionId}-else`)).toHaveText("None of them");
 
-    // Cada saída tem a SUA bolinha, e são bolinhas distintas — não uma redesenhada.
-    const bolinhas = page.locator(`.react-flow__node[data-id="${condicaoId}"] .react-flow__handle.source`);
+    const bolinhas = page.locator(`.react-flow__node[data-id="${conditionId}"] .react-flow__handle.source`);
     await expect(bolinhas).toHaveCount(3);
-    const yDasBolinhas = await bolinhas.evaluateAll((els) =>
+    const yOfBolinhas = await bolinhas.evaluateAll((els) =>
       els.map((el) => Math.round(el.getBoundingClientRect().top)),
     );
-    expect(new Set(yDasBolinhas).size, `bolinhas empilhadas no mesmo ponto: ${yDasBolinhas}`).toBe(3);
+    expect(new Set(yOfBolinhas).size, `bolinhas empilhadas no mesmo ponto: ${yOfBolinhas}`).toBe(3);
 
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "ramos-01-uma-bolinha-por-regra.png"), fullPage: true });
 
-    // ─── 5. o card cresce, mas quanto? medido, não estimado ──────────────
-    const alturaCom2Regras = await alturaDoCard(page, condicaoId);
-    await page.locator(`[data-testid="node-card-${condicaoId}"]`).click();
-    await expect(painel).toBeVisible({ timeout: PRAZO });
+    const heightWith2Rules = await heightOfCard(page, conditionId);
+    await page.locator(`[data-testid="node-card-${conditionId}"]`).click();
+    await expect(panel).toBeVisible({ timeout: DEADLINE });
     for (let i = 2; i < 5; i++) {
-      await painel.getByRole("button", { name: "Condition", exact: true }).click();
+      await panel.getByRole("button", { name: "Condition", exact: true }).click();
     }
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
-    await expect(saidas).toHaveCount(6); // 5 regras + "nenhuma delas"
-    const alturaCom5Regras = await alturaDoCard(page, condicaoId);
+    await expect(exits).toHaveCount(6);
+    const heightWith5Rules = await heightOfCard(page, conditionId);
     console.info(
-      `[medida] card: 1 saída = ${alturaDeUmaSaidaSo}px · 2 regras = ${alturaCom2Regras}px · 5 regras = ${alturaCom5Regras}px (${(alturaCom5Regras / alturaDeUmaSaidaSo).toFixed(2)}x)`,
+      `[medida] card: 1 saída = ${heightOfOneSaidaOnly}px · 2 regras = ${heightWith2Rules}px · 5 regras = ${heightWith5Rules}px (${(heightWith5Rules / heightOfOneSaidaOnly).toFixed(2)}x)`,
     );
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "ramos-02-altura-com-5-regras.png"), fullPage: true });
-    // Cinco saídas precisam de cinco pontos de ancoragem: existe um piso. O que
-    // não pode é a linha da regra custar caro — daí a régua ser por RAMO.
-    const custoPorRamo = (alturaCom5Regras - alturaDeUmaSaidaSo) / 6;
-    expect(custoPorRamo, `cada ramo custou ${custoPorRamo.toFixed(1)}px de altura`).toBeLessThan(32);
+    const costByBranch = (heightWith5Rules - heightOfOneSaidaOnly) / 6;
+    expect(costByBranch, `cada ramo custou ${costByBranch.toFixed(1)}px de altura`).toBeLessThan(32);
 
-    // Desfaz as 3 regras extras: o resto do teste é sobre as duas primeiras.
-    await page.locator(`[data-testid="node-card-${condicaoId}"]`).click();
-    await expect(painel).toBeVisible({ timeout: PRAZO });
+    await page.locator(`[data-testid="node-card-${conditionId}"]`).click();
+    await expect(panel).toBeVisible({ timeout: DEADLINE });
     for (let i = 0; i < 3; i++) {
-      await painel.getByRole("button", { name: "Remove condition" }).last().click();
+      await panel.getByRole("button", { name: "Remove condition" }).last().click();
     }
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
-    await expect(saidas).toHaveCount(3);
+    await expect(exits).toHaveCount(3);
 
-    // ─── 6. uma aresta por saída, para destinos diferentes ───────────────
-    await ligar(page, gatilhoId, condicaoId); // gatilho tem saída única
-    await ligar(page, condicaoId, fimVipId, "regra-1");
-    await ligar(page, condicaoId, fimAtrasadoId, "regra-2");
-    await ligar(page, condicaoId, fimRestoId, "else");
+    await call(page, triggerId, conditionId);
+    await call(page, conditionId, endVipId, "regra-1");
+    await call(page, conditionId, endLateId, "regra-2");
+    await call(page, conditionId, endRestId, "else");
     await expect(page.locator(".react-flow__edge")).toHaveCount(4);
 
-    // A aresta mostra o NOME do ramo de onde saiu — é isso que responde
-    // "qual aresta sai de qual regra" quando o fluxo tem dez delas.
     await expect(page.locator(".react-flow__edge", { hasText: "Tem a etiqueta VIP" })).toHaveCount(1);
     await expect(page.locator(".react-flow__edge", { hasText: "Tem a etiqueta atrasado" })).toHaveCount(1);
 
-    // ─── 7. publica ──────────────────────────────────────────────────────
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByTestId("dirty-indicator")).toHaveCount(0, { timeout: PRAZO });
+    await expect(page.getByTestId("dirty-indicator")).toHaveCount(0, { timeout: DEADLINE });
     await page.getByTestId("publish-button").click();
-    await expect(page.getByText("Flow published.")).toBeVisible({ timeout: PRAZO });
+    await expect(page.getByText("Flow published.")).toBeVisible({ timeout: DEADLINE });
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "ramos-03-publicado.png"), fullPage: true });
 
-    // ─── 8. A CONSEQUÊNCIA: dois leads, dois caminhos ────────────────────
-    const funisRes = await page.request.get("/api/v1/pipelines");
-    expect(funisRes.ok(), `listar funis: ${funisRes.status()}`).toBe(true);
-    const funis = ((await funisRes.json()) as { data: Array<{ id: string }> }).data;
-    const funilId = funis[0]!.id;
-    const nomeDaEtapa = `E2E Ramos ${Date.now()}`;
-    const etapaRes = await page.request.post(`/api/v1/pipelines/${funilId}/stages`, {
-      data: { name: nomeDaEtapa },
+    const pipelinesRes = await page.request.get("/api/v1/pipelines");
+    expect(pipelinesRes.ok(), `listar funis: ${pipelinesRes.status()}`).toBe(true);
+    const pipelines = ((await pipelinesRes.json()) as { data: Array<{ id: string }> }).data;
+    const pipelineId = pipelines[0]!.id;
+    const nameOfStage = `E2E Ramos ${Date.now()}`;
+    const stageRes = await page.request.post(`/api/v1/pipelines/${pipelineId}/stages`, {
+      data: { name: nameOfStage },
     });
-    expect(etapaRes.ok(), `criar etapa: ${etapaRes.status()} ${await etapaRes.text()}`).toBe(true);
-    const funil = ((await etapaRes.json()) as { data: { etapas: Array<{ id: string; name: string }> } }).data;
-    const etapaCriada = funil.etapas.find((e) => e.name === nomeDaEtapa);
-    expect(etapaCriada, `etapa "${nomeDaEtapa}" não voltou em ${JSON.stringify(funil.etapas)}`).toBeDefined();
-    const etapaId = etapaCriada!.id;
+    expect(stageRes.ok(), `criar etapa: ${stageRes.status()} ${await stageRes.text()}`).toBe(true);
+    const pipeline = ((await stageRes.json()) as { data: { etapas: Array<{ id: string; name: string }> } }).data;
+    const stageCreated = pipeline.etapas.find((e) => e.name === nameOfStage);
+    expect(stageCreated, `etapa "${nameOfStage}" não voltou em ${JSON.stringify(pipeline.etapas)}`).toBeDefined();
+    const stageId = stageCreated!.id;
 
-    async function matricular(nome: string, etiqueta: string): Promise<string> {
-      const contatoRes = await page.request.post("/api/v1/contacts", { data: { display_name: nome } });
-      expect(contatoRes.ok(), `criar contato ${nome}: ${contatoRes.status()}`).toBe(true);
-      const contatoId = ((await contatoRes.json()) as { data: { contact: { id: string } } }).data.contact.id;
+    async function matricular(name: string, label: string): Promise<string> {
+      const contactRes = await page.request.post("/api/v1/contacts", { data: { display_name: name } });
+      expect(contactRes.ok(), `criar contato ${name}: ${contactRes.status()}`).toBe(true);
+      const contactId = ((await contactRes.json()) as { data: { contact: { id: string } } }).data.contact.id;
 
       const leadRes = await page.request.post("/api/v1/leads", {
         data: {
-          pipeline_id: funilId,
-          stage_id: etapaId,
-          title: nome,
-          contact_id: contatoId,
-          tags: [etiqueta],
+          pipeline_id: pipelineId,
+          stage_id: stageId,
+          title: name,
+          contact_id: contactId,
+          tags: [label],
         },
       });
-      expect(leadRes.ok(), `criar lead ${nome}: ${leadRes.status()} ${await leadRes.text()}`).toBe(true);
+      expect(leadRes.ok(), `criar lead ${name}: ${leadRes.status()} ${await leadRes.text()}`).toBe(true);
 
-      const matriculaRes = await page.request.post("/api/v1/ai/followups/enrollments", {
-        data: { pointer_id: flowId, contact_id: contatoId },
+      const registrationRes = await page.request.post("/api/v1/ai/followups/enrollments", {
+        data: { pointer_id: flowId, contact_id: contactId },
       });
-      expect(matriculaRes.ok(), `matricular ${nome}: ${matriculaRes.status()} ${await matriculaRes.text()}`).toBe(true);
-      return ((await matriculaRes.json()) as { data: { id: string } }).data.id;
+      expect(registrationRes.ok(), `matricular ${name}: ${registrationRes.status()} ${await registrationRes.text()}`).toBe(true);
+      return ((await registrationRes.json()) as { data: { id: string } }).data.id;
     }
 
     const carimbo = Date.now();
-    const matriculaVip = await matricular(`E2E Ramos VIP ${carimbo}`, "vip");
-    const matriculaAtrasado = await matricular(`E2E Ramos Atrasado ${carimbo}`, "atrasado");
+    const registrationVip = await matricular(`E2E Ramos VIP ${carimbo}`, "vip");
+    const registrationLate = await matricular(`E2E Ramos Atrasado ${carimbo}`, "atrasado");
 
-    // Ticks suficientes para sair do gatilho, passar pela condição e concluir.
     for (let i = 0; i < 4; i++) {
       const tick = await page.request.post("/api/v1/cron/followup-flow-worker", {
         headers: { authorization: `Bearer ${process.env.INTERNAL_SECRET ?? "e2e-placeholder-nao-e-segredo"}` },
@@ -279,21 +257,20 @@ test.describe("condição com várias regras — uma bolinha por regra", () => {
       expect(tick.ok(), `tick ${i + 1}: ${tick.status()} ${await tick.text()}`).toBe(true);
     }
 
-    const listaRes = await page.request.get("/api/v1/ai/followups/enrollments");
-    expect(listaRes.ok(), `listar matrículas: ${listaRes.status()}`).toBe(true);
-    const lista = ((await listaRes.json()) as {
+    const listRes = await page.request.get("/api/v1/ai/followups/enrollments");
+    expect(listRes.ok(), `listar matrículas: ${listRes.status()}`).toBe(true);
+    const list = ((await listRes.json()) as {
       data: Array<{ id: string; current_node_id: string; status: string }>;
     }).data;
-    const doVip = lista.find((m) => m.id === matriculaVip)!;
-    const doAtrasado = lista.find((m) => m.id === matriculaAtrasado)!;
+    const ofVip = list.find((m) => m.id === registrationVip)!;
+    const ofLate = list.find((m) => m.id === registrationLate)!;
 
     expect(
-      doVip.current_node_id,
-      `VIP parou em ${doVip.current_node_id} (esperado ${fimVipId}); atrasado em ${doAtrasado.current_node_id}`,
-    ).toBe(fimVipId);
-    expect(doAtrasado.current_node_id).toBe(fimAtrasadoId);
-    // O que o defeito impedia: dois leads, o MESMO nó de condição, destinos diferentes.
-    expect(doVip.current_node_id).not.toBe(doAtrasado.current_node_id);
+      ofVip.current_node_id,
+      `VIP parou em ${ofVip.current_node_id} (esperado ${endVipId}); atrasado em ${ofLate.current_node_id}`,
+    ).toBe(endVipId);
+    expect(ofLate.current_node_id).toBe(endLateId);
+    expect(ofVip.current_node_id).not.toBe(ofLate.current_node_id);
 
     await page.goto("/app/ai/followups");
     await page.getByRole("tab", { name: "Queue" }).click();

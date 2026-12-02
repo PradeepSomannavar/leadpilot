@@ -1,14 +1,14 @@
-# Histórico de leads captados + abordagem escrita pela IA + a automação para de mentir
+# History of leads captured + approach written by AI + automation stops lying
 
-Entrega de 2026-08-24. Três coisas, e a terceira nasceu de um relato de uso
-real: uma automação ligada, um lead entrando pelo formulário, e nenhuma
-mensagem chegando ao cliente.
+Delivery from 2026-08-24. Three things, and the third was born from a report of use
+real: an automation turned on, a lead entering the form, and no
+message reaching the customer.
 
-## O relato, reproduzido antes de qualquer conserto
+## The report, reproduced before any repairs
 
-Cenário montado exatamente como a tela o monta (gatilho "contato novo pelo
-webhook" → ação "Enviar mensagem no WhatsApp"), disparado por um POST real na
-URL da fonte e drenado pela mesma rota de cron que o scheduler bate:
+Scenario assembled exactly as the screen assembles it (trigger "new contact via
+webhook" → action "Send message on WhatsApp"), triggered by an actual POST on the
+Source URL and drained via the same cron route that the scheduler hits:
 
 ```
 run.status          = success      ← ✓ verde na aba Atividade
@@ -16,12 +16,12 @@ mensagem.status     = failed
 mensagem.error_code = waha_error
 ```
 
-A causa: `sendMessageHandler` **não lança** quando o envio falha — ele marca a
-linha da mensagem (`failed`, ou deixa em `queued`) e a devolve normalmente,
-porque quem o chama pela tela é o Inbox, que renderiza a bolha com o estado
-dela. A ação da automação só verificava se houve exceção.
+The cause: `sendMessageHandler` **does not launch** when sending fails — it marks the
+message line (`failed`, or leave it at `queued`) and return it normally,
+because the person calling it on the screen is Inbox, which renders the bubble with the status
+her. The automation action only checked if there was an exception.
 
-Depois do conserto, no mesmo instrumento:
+After repair, on the same instrument:
 
 ```
 run.status          = failed
@@ -30,191 +30,191 @@ texto na tela       = "Não conseguimos falar com o serviço de WhatsApp.
 Central de avisos   = 1 item crítico, nomeando a automação
 ```
 
-Dois silêncios vizinhos vieram junto:
+Two neighboring silences came together:
 
-1. **A janela paralela.** A automação avaliava 7h–22h com
-   `new Date().getHours()` — a hora do RELÓGIO DO SERVIDOR. Num contêiner em
-   UTC isso é 4h–19h de Brasília, e uma automação disparada às 19h30 do horário
-   comercial ficava represada até as 4h da manhã. Pior: quem abriu Conexões e
-   mudou a janela do número viu a mudança valer para o agente e não valer para
-   a automação. Agora a janela vem de `channel_knobs`, pela MESMA regra pura
-   (`janelaDeEnvioAberta`) que o agente usa.
-2. **O adiamento invisível.** Quando uma ação pedia adiamento, o motor devolvia
-   `retry` e saía sem gravar linha nenhuma — a aba Atividade ficava vazia. Para
-   quem montou a regra, "não apareceu nada" e "não rodou" eram a mesma tela.
+1. **The parallel window.** Automation evaluated 7am–10pm with
+`new Date().getHours()` — the time of the SERVER CLOCK. In a container in
+UTC, this is 4am–7pm Brasília, and an automation triggered at 7:30pm
+commercial was blocked until 4 am. Worse: who opened Conexões and
+changed the number window saw the change apply to the agent and not apply to
+automation. Now the window comes from `channel_knobs`, by the SAME pure rule
+(`janelaDeEnvioAberta`) that the agent uses.
+2. **The invisible postponement.** When an action requested postponement, the engine returned
+`retry` and exited without recording any lines — the Activity tab was empty. To
+whoever created the rule, "nothing appeared" and "didn't run" were the same screen.
    Migration 0175 acrescenta o estado `adiado`.
 
-## Evidência pela tela
+## Screen evidence
 
 Produzida por `scripts/evidencia-webhooks.ts` contra o rig fresco (Supabase
 local aplicado do `baseline.sql` + `bootstrap`/seed, `next build` + `next
-start`), com o app dirigido por Playwright:
+start`), with the app run by Playwright:
 
-| Imagem | O que prova |
+| Image | What proves |
 |---|---|
-| `evidence/webhooks-historico-e-ia/01-leads-recebidos.png` | A aba nova com a tabela: quem, contato, fonte, quando, origem, resultado — e uma linha **"Não entrou"** ao lado das que viraram lead |
-| `evidence/webhooks-historico-e-ia/02-detalhe-da-captacao.png` | O painel: campos do formulário, data e hora por extenso, página de origem, **endereço IP** e navegador, com o link para o lead |
-| `evidence/webhooks-historico-e-ia/03-atividade-diz-falhou.png` | O conserto do relato: badge **Falhou** e a frase "Não conseguimos falar com o serviço de WhatsApp. Confira se ele está no ar." — onde antes havia ✓ Sucesso |
-| `evidence/webhooks-historico-e-ia/04-acao-mensagem-pela-ia.png` | A ação nova no ENTÃO: agente publicado, número, e o campo "O que a IA deve fazer com os dados" preenchido |
-| `evidence/webhooks-historico-e-ia/05-mobile-390.png` | 390px: filtros empilhados e a tabela rolando DENTRO do próprio container — o corpo da página não rola na horizontal (medido: `scrollWidth` 390 = `clientWidth` 390) |
+| `evidence/webhooks-historico-e-ia/01-leads-recebidos.png` | The new tab with the table: who, contact, source, when, origin, result — and a line **"Did not enter"** next to those that became a lead |
+| `evidence/webhooks-historico-e-ia/02-detalhe-da-captacao.png` | The panel: form fields, date and time in full, source page, **IP address** and browser, with the link to the lead |
+| `evidence/webhooks-historico-e-ia/03-atividade-diz-falhou.png` | Report repair: badge **Failed** and the phrase "We were unable to reach the WhatsApp service. Check if it is online." — where before there was ✓ Success |
+| `evidence/webhooks-historico-e-ia/04-acao-mensagem-pela-ia.png` | The new action in ENTÃO: published agent, number, and the field "What should the AI do with the data" filled in |
+| `evidence/webhooks-historico-e-ia/05-mobile-390.png` | 390px: stacked filters and the table scrolling INSIDE the container itself — the page body does not scroll horizontally (measured: `scrollWidth` 390 = `clientWidth` 390) |
 
-Medidas por ferramenta, não a olho (`getBoundingClientRect` via Playwright): a
-`TabsList` com quatro abas mede **431,94px** em 1440px de viewport — o skeleton
-do primeiro paint foi corrigido de 306px (a medida de três abas) para 432px.
+Measurements by tool, not by eye (`getBoundingClientRect` via Playwright): a
+`TabsList` with four tabs measures **431.94px** in 1440px viewport — the skeleton
+of the first paint was corrected from 306px (the measurement of three tabs) to 432px.
 
-## Living System Checklist — histórico de leads captados
+## Living System Checklist — history of leads captured
 
-- **Quem me alimenta?** `POST /api/v1/webhooks/in/[token]` — em TODOS os
-  desfechos, inclusive nos que recusam (`registrarCaptacao`, chamada em 5
-  pontos da rota).
-- **Quem eu alimento?** Duas peças reais: a aba "Leads recebidos"
-  (`GET /api/v1/lead-captures`) e a ação `send_ai_message`, que lê os campos do
-  formulário por `dadosDoFormularioDoContexto` para dar entrada ao agente.
-- **Que log eu emito?** A própria linha em `webhook_lead_captures` é o registro
-  durável; o `api_audit_log` continua recebendo `webhook.lead_received` e
-  `webhook.inbound_invalid_signature`; falha ao gravar vai para o logger
-  estruturado com a causa nomeada (nunca em silêncio).
-- **Onde apareço na tela?** Aba "Leads recebidos" em `/app/webhooks`, com
-  tabela e painel de detalhe.
-- **Por qual porta se chega?** `/app/webhooks` já está em
-  `lib/navigation/registry.ts` (grupo Canais). A aba é interna à tela.
-- **Mecanismo anti-morte?** A captação recusada é o próprio anti-morte: antes,
-  um formulário mal mapeado devolvia 400 ao site e sumia. Agora ela aparece com
-  o motivo em português e os campos crus.
-- **Onde se configura?** A fonte, na aba "Receber dados" (nome, funil, etapa,
-  segredo, field_map). O que aparece se faltar: o estado vazio explica.
-- **Continuidade IA↔humano?** O histórico é a ENTRADA da IA na abordagem
-  pós-formulário. Na volta, o texto gerado fica no `detail.texto_gerado` do run
-  — é o que permite ajustar a instrução vendo o que ela produziu.
-- **Laço de retorno?** Envio que falha vira `failed` no run **e** aviso crítico
-  na Central (`agent_inbox_items`, kind `message_send_stuck`, o mesmo do cron
-  `recover-stuck-messages` — é o mesmo fato de negócio).
-- **Mapa vivo?** `docs/architecture/ia-360-organizar.architecture.json`: 5
-  peças novas, 7 arestas.
+- **Who feeds me?** `POST /api/v1/webhooks/in/[token]` — in ALL
+  outcomes, including those who refuse (`registrarCaptacao`, call in 5
+  route points).
+- **Who do I feed?** Two real pieces: the "Incoming Leads" tab
+  (`GET /api/v1/lead-captures`) and the action `send_ai_message`, which reads the fields of the
+  form by `dadosDoFormularioDoContexto` to sign in to the agent.
+- **What log do I output?** The line itself at `webhook_lead_captures` is the log
+  durable; `api_audit_log` continues to receive `webhook.lead_received` and
+  `webhook.inbound_invalid_signature`; failure to record goes to logger
+  structured with the named cause (never in silence).
+- **Where do I appear on the screen?** "Incoming Leads" tab in `/app/webhooks`, with
+  table and detail panel.
+- **Which door do you arrive at?** `/app/webhooks` is already in
+  `lib/navigation/registry.ts` (Channels group). The flap is internal to the screen.
+- **Anti-death mechanism?** Rejected capture is anti-death itself: rather,
+  a poorly mapped form returned 400 to the site and disappeared. Now she appears with
+  the motif in Portuguese and the raw fields.
+- **Where is it configured?** The source, in the "Receive data" tab (name, pipeline, stage,
+  secret, field_map). What appears if missing: the empty state explains.
+- **AI↔human continuity?** History is the AI INPUT into the approach
+  post-form. When returning, the generated text is at `detail.texto_gerado` of the run
+  — is what allows you to adjust the instruction by seeing what it produced.
+- **Loopback?** Failed send becomes `failed` no run **and** critical warning
+  in Central (`agent_inbox_items`, kind `message_send_stuck`, the same as cron
+  `recover-stuck-messages` — it's the same business fact).
+- **Live map?** `docs/architecture/ia-360-organizar.architecture.json`: 5
+  new parts, 7 edges.
 
-## Decisões que valem a pena reler antes de mexer
+## Decisions worth re-reading before making changes
 
-**Por que uma tabela nova, e não `webhook_events_log`.** Aquele é arquivo
-FORENSE e é descartável por desenho: o cron `webhook-log-retention` zera
-`raw_body`/`payload_parsed`/`headers` em D+7 e apaga a linha em D+90 (migration
-0163). Foi a decisão certa — numa instalação real ele era 468 MB de um banco de
-545 MB —, mas um histórico de negócio construído sobre ele MENTE a partir do
-sétimo dia: os campos viram `null` e nada na UI distingue "o formulário veio
-vazio" de "o corpo foi descartado ontem". Arquivo de depuração e memória de
-negócio têm ciclos de vida opostos.
+**Why a new table, not `webhook_events_log`.** That's a file
+FORENSIC and is disposable by design: cron `webhook-log-retention` resets
+`raw_body`/`payload_parsed`/`headers` in D+7 and deletes the line in D+90 (migration
+0163). It was the right decision — in a real installation it was 468 MB of a database.
+545 MB — but a business history built on it MIND from the
+seventh day: the fields become `null` and nothing in the UI distinguishes "the form came
+empty" from "the body was discarded yesterday". Debug file and memory
+business have opposite life cycles.
 
-**Por que a RLS exige `manager`.** `fields` é o formulário como a pessoa
-preencheu. A policy de `webhook_events_log` é org-flat sem gate de papel, então
-hoje qualquer `viewer` lê aquela PII direto pelo PostgREST com a anon key —
-mesmo com a rota HTTP exigindo `manager`. A rota não é a única porta.
+**Why does RLS require `manager`.** `fields` is the form as the person
+filled in. `webhook_events_log`'s policy is org-flat without paper gate, so
+today any `viewer` reads that PII directly through PostgREST with the anon key —
+even with the HTTP route requiring `manager`. The route is not the only door.
 
-**Por que a LGPD entra por trigger.** `fn_lgpd_cascade_redact_contact` tem 180
-linhas; um 9º passo exigiria reescrevê-la inteira no apêndice do baseline,
-criando duas cópias que divergem no primeiro conserto. O gancho é a transição
-`is_anonymized false → true` em `contacts`, que roda na mesma transação e
-alcança qualquer caminho que anonimize um contato.
+**Why LGPD is triggered.** `fn_lgpd_cascade_redact_contact` has 180
+lines; a 9th step would require rewriting it entirely in the baseline appendix,
+creating two copies that diverge at the first repair. The hook is the transition
+`is_anonymized false → true` into `contacts`, which runs in the same transaction and
+reaches any path that anonymizes a contact.
 
-**Por que o agente não recebe só um JSON.** Um modelo que recebe
-`{"segmento":"clínica"}` sem mais nada escreve SOBRE o JSON, não com ele.
-Faltam duas coisas, e o prompt declara as duas: a SITUAÇÃO (abordagem fria,
-primeira mensagem, ninguém disse nada — o oposto do turno normal do agente, que
-sempre responde a alguém) e a INTENÇÃO do dono do negócio, que é o campo "O que
-a IA deve fazer com esses dados". É o mesmo desenho do `prompt_hint` de um
-passo de follow-up, que já provou funcionar.
+**Why doesn't the agent just receive a JSON.** A model that receives
+`{"segmento":"clínica"}` without anything else writes OVER the JSON, not with it.
+Two things are missing, and the prompt states both: the SITUATION (cold approach,
+first message, no one said anything — the opposite of the agent's normal shift, which
+always responds to someone) and the INTENTION of the business owner, which is the "What
+what AI should do with this data." It's the same `prompt_hint` drawing of a
+follow-up step, which has already proven to work.
 
-**Por que a ação de IA não tem `send_message` no toolset.** Quem envia é a
-automação, com janela, opt-out e throttle. Dar a ferramenta ao modelo faria
-dele o remetente, e as guardas ficariam dependendo de ele obedecer.
+**Why does the AI action not have `send_message` in the toolset.** The sender is the
+automation, with window, opt-out and throttle. Giving the tool to the model would
+the sender was his, and the guards would depend on him obeying.
 
-## A poda, que era dívida e foi paga
+## The pruning, which was a debt and was paid
 
-O cabeçalho da migration 0174 já DESCREVIA a poda quando ela ainda não existia
-— uma afirmação de estado falsa dentro do próprio artefato, que é o defeito que
-o DoD 16 combate. Ela agora existe:
-`lib/webhooks/retencao-da-captacao.ts`, chamada no MESMO tique do cron
+The migration header 0174 already DESCRIBED the pruning when it did not yet exist
+— a false state claim within the artifact itself, which is the defect that
+the DoD 16 combats. It now exists:
+`lib/webhooks/retencao-da-captacao.ts`, call on the SAME cron tick
 `webhook-log-retention`.
 
-Três decisões que valem reler:
+Three decisions worth re-reading:
 
-  * **Um horizonte só, sem "esvaziar mantendo a linha".** No arquivo forense o
-    corpo é 97% do peso e ninguém o lê depois de uma semana, então esvaziar e
-    manter a linha faz sentido. Aqui a linha É o produto: ou o registro serve
-    inteiro, ou não serve.
-  * **A política vem do módulo canônico**, `lib/retencao/politica.ts` — o mesmo
-    que a poda da fila e o expurgo da auditoria usam. A primeira versão desta
-    poda tinha um `Math.max(dias, 30)` próprio, o que é duplicação sem fonte
-    declarada: duas cópias do piso divergem no primeiro ajuste. E o módulo
-    canônico devolve algo que a versão caseira jogava fora — o AVISO. Sem ele, o
-    operador que escreveu `LEAD_CAPTURE_RETENTION_DAYS=1` veria o número ser
-    elevado em silêncio e descobriria pela ausência de efeito: falha fechada na
-    ação e fechada também na informação, que é o pior dos dois mundos.
-  * **O módulo estava mais certo que eu, e o teste registra isso.** Escrevi o
-    caso do `0` esperando que caísse no piso de 30; `interpretarRetencao` trata
-    `<= 0` como LIXO e resolve para o PADRÃO (365). Está certo: cair no piso
-    encurtaria a retenção de um ano para um mês por causa de um zero digitado.
-    O caso do valor NEGATIVO entrou junto — sem a guarda, `-30` daria um limite
-    30 dias no FUTURO e o `lt(received_at, …)` apagaria o histórico inteiro,
-    inclusive o de hoje.
-  * **Mesmo cron, e não um novo.** Uma rota a mais seria mais uma linha no
-    `entrypoint.sh` do scheduler para alguém esquecer de agendar — o defeito que
-    já custou meses ao `risk-watcher` e ao `routing-worker`.
+  * **A single horizon, without "emptying while maintaining the line".** In the forensic archive the
+body is 97% weight and no one reads it after a week, so emptying and
+Keeping the line makes sense. Here the line IS the product: either the registration serves
+whole, or it won't work.
+  * **The policy comes from the canonical module**, `lib/retencao/politica.ts` — the same
+that queue pruning and audit purging use. The first version of this
+pruning had its own `Math.max(dias, 30)`, which is duplication without a source
+    declarada: two copies of the floor diverge on the first adjustment. And the module
+canonical returns something that the home version threw away — the WARNING. Without it, the
+operator who wrote `LEAD_CAPTURE_RETENTION_DAYS=1` would see the number be
+elevated in silence and would discover by the absence of effect: closed failure in the
+action and also closed in information, which is the worst of both worlds.
+  * **The module was more right than me, and the test records this.** I wrote the
+case of `0` hoping it would fall to the 30 floor; `interpretarRetencao` treats
+`<= 0` as GARBAGE and resolves to DEFAULT (365). That's right: fall to the floor
+would shorten the retention from one year to one month because of a entered zero.
+The case of the NEGATIVE value came together — without the guard, `-30` would give a limit
+    30 days in the FUTURE and `lt(received_at, …)` would erase the entire history,
+    including today.
+  * **Same cron, not a new one.** An extra route would be another line in the
+    `entrypoint.sh` of the scheduler for someone to forget to schedule — the defect that
+    It has already cost `risk-watcher` and `routing-worker` months.
 
-Guardado por `tests/unit/retencao-do-historico-de-captacao.test.ts` (10 casos).
-Sabotado: removendo o `Math.max` do piso, 2 casos reprovam.
+Saved by `tests/unit/retencao-do-historico-de-captacao.test.ts` (10 cases).
+Sabotado: removing `Math.max` from the floor, 2 cases fail.
 
-## O que a revisão adversarial achou (e o que eu tinha errado)
+## What the adversarial review thought (and what I got wrong)
 
-Antes de abrir o PR, seis lentes independentes leram o diff e cada achado passou
-por um cético que tentou derrubá-lo. Saíram **11 achados únicos, 2 refutados, 9
-consertados** — todos meus. Os três que valem ser lidos por quem herdar isto:
+Before opening the PR, six independent lenses read the diff and each finding passed
+by a skeptic who tried to overthrow him. **11 unique findings emerged, 2 refuted, 9
+fixed** — all mine. The three that are worth reading by whoever inherits this:
 
-**1. O defeito consertado ressuscitou um andar acima.** `desfechoDoEnvio` passou
-a devolver `postponed` honestamente, e o AGREGADOR do motor continuava fazendo
-`failed === 0 ? "success"` — então uma ação adiada virava "Sucesso" verde na
-tela, para uma mensagem em `queued` que não chegou ao cliente. É exatamente o
-defeito que esta entrega veio matar, e eu o deixei vivo porque consertei por
-instância em vez de por classe. Guardado agora por `tests/unit/automacao-nao-diz-
-sucesso-para-envio-morto.test.ts` (20 casos, o último comparando a regra do teste
-com o fonte do motor); sabotado devolvendo o ternário antigo, reprova.
+**1. The fixed defect was resurrected one floor above.** `desfechoDoEnvio` passed
+to return `postponed` honestly, and the engine AGGREGATOR kept doing
+`failed === 0 ? "success"` — so a postponed action turned into a green "Success" in the
+screen, for a message at `queued` that did not reach the client. It's exactly the
+defect that this delivery came to kill, and I left it alive because I fixed it for
+instance rather than per class. Saved now by `tests/unit/automacao-nao-diz-
+sucesso-para-envio-morto.test.ts` (20 cases, the last one comparing the test rule
+with the engine source); sabotaged by returning the old ternary, fails.
 
-**2. A instrução do operador e o formulário público moravam na mesma mensagem.**
-Separados só por cabeçalho markdown (`## O que fazer com esses dados`) — que
-qualquer campo forja, e mais perto do fim, que é a posição de mais peso. A
-instrução subiu para o `system` (onde conteúdo público nunca chega) e os dados
-desceram para o `user` dentro de `<dados id="{nonce}">`, com um id aleatório por
-chamada. Não é imunidade — nenhuma mitigação de injeção é —, é a diferença entre
-"duas linhas no campo" e "adivinhar um uuid".
+**2. The operator instruction and the public form lived in the same message.**
+Separated only by markdown header (`## O que fazer com esses dados`) — which
+any field forges, and closer to the end, which is the most weighty position. A
+instruction went up to `system` (where public content never arrives) and data
+descended to `user` inside `<dados id="{nonce}">`, with a random id per
+call. It's not immunity — no injection mitigation is — it's the difference between
+"two lines in the field" and "guess a uuid".
 
-**3. A linha inteira de `contacts` ia para o provedor de LLM.** `buildContext`
-hidrata com `select("*")`, e eu iterava o objeto: `cpf_hash`, `cpf_encrypted`,
-`organization_id`, `created_at` e as flags internas saíam da instalação sob o
-rótulo "o que a pessoa preencheu" — com o modelo instruído a "personalizar de
-verdade" a partir disso. Virou allowlist que itera os campos PERMITIDOS, não os
-presentes: coluna nova em `contacts` amanhã não vaza sozinha.
+**3. `contacts`'s entire line went to the LLM provider.** `buildContext`
+hydrates with `select("*")`, and I iterated the object: `cpf_hash`, `cpf_encrypted`,
+`organization_id`, `created_at` and internal flags left the installation under the
+label "what the person filled out" — with the template instructed to "personalize
+truth" from this. It became an allowlist that iterates the ALLOWED fields, not the
+presentes: new column in `contacts` tomorrow it won't leak by itself.
 
-Mais: IP malformado derrubava o INSERT inteiro (`:::::` passava na minha regex e
-o Postgres recusa); a captação `duplicado` gravava PII sem `contact_id`, fora do
-alcance do gatilho de anonimização; a tela mostrava o código cru da falha da IA
-porque `explicacao` era anulada justamente em `failed`; e erro de consulta se
-apresentava como "Ninguém preencheu seus formulários ainda".
+Mais: Malformed IP dropped the entire INSERT (`:::::` passed my regex and
+Postgres refuses); capture `duplicado` recorded PII without `contact_id`, outside the
+scope of the anonymization trigger; the screen showed the raw code of the AI failure
+because `explicacao` was canceled precisely in `failed`; and query error if
+presented as "No one has filled out their forms yet."
 
-**Duas coisas que só apareceram porque medi, em vez de raciocinar:**
+**Two things that only appeared because I measured, instead of reasoning:**
 
-- `net.isIP`, que peguei como "a ferramenta exata", aceita `fe80::1%eth0` — e o
-  Postgres recusa. Meu comentário afirmava o contrário. As duas saídas estão
-  agora lado a lado em `lib/http/ip-do-cliente.ts`, e o guarda recusa `%` e `/`.
-- O **disclosure foi refutado**, e eu estava prestes a implementá-lo:
-  `insertDisclosureTemplateVersion` e `setDisclosureTemplatePointer` têm ZERO
-  chamadores no repo, então `loadDisclosureTemplate` devolve `null` em toda
-  organização e o gate é no-op em todo envio existente. Mesmo armado, esta ação
-  não escreve em `send_ledger`, então o disclosure continuaria chegando na
-  primeira mensagem do agente. Era código para uma proteção que ninguém tem.
+- `net.isIP`, which I took as "the exact tool", accepts `fe80::1%eth0` — and the
+  Postgres refuses. My comment stated otherwise. The two outputs are
+now side by side at `lib/http/ip-do-cliente.ts`, and the guard refuses `%` and `/`.
+- The **disclosure has been disproved**, and I was about to implement it:
+`insertDisclosureTemplateVersion` and `setDisclosureTemplatePointer` have ZERO
+callers in the repo, then `loadDisclosureTemplate` returns `null` throughout
+organization and the gate is no-op in all existing shipments. Even armed, this action
+does not write to `send_ledger`, then the disclosure would continue arriving at
+first message from the agent. It was code for protection that no one has.
 
-## Um controle que não controla, achado no caminho (NÃO consertado)
+## A control that doesn't control, found along the way (NOT fixed)
 
-`checkDailyLimit` (`lib/automation/throttle.ts`) — o cap diário anti-ban da
-automação — lê `channel_session_warmup`. Essa tabela **não tem escritor nenhum
-no produto**:
+`checkDailyLimit` (`lib/automation/throttle.ts`) — the daily anti-ban cap
+automation — reads `channel_session_warmup`. This table **does not have any writer
+on the product**:
 
 ```bash
 grep -rn "channel_session_warmup" --include='*.ts' app/ lib/ workers/ scripts/
@@ -223,40 +223,40 @@ grep -rn "pacing_ledger" --include='*.ts' lib/ workers/ | grep insert
 #  → lib/agent-engine/pacing/store.ts:132  (o contador que o pacing REAL usa)
 ```
 
-Logo `sent` é sempre `0` e o cap diário da automação **nunca dispara**. O único
-`insert` na tabela em todo o repositório está dentro de
+Therefore `sent` is always `0` and the daily automation cap **never triggers**. The only
+`insert` in the table in the entire repository is within
 `tests/invariants/automation-send-whatsapp.test.ts` — ou seja, o caso que
-"prova" o cap semeia à mão a tabela que ninguém escreve.
+"proves" the cap sows by hand the table that no one writes.
 
-Há um segundo defeito no mesmo lugar: `checkDailyLimit` calcula "hoje" com
-`new Date().toISOString().slice(0,10)` — o dia em **UTC** — e devolve a próxima
-tentativa com `setHours` no fuso do **processo**. É exatamente o defeito de fuso
-que a janela de envio acabou de deixar de ter, sobrevivendo no irmão ao lado.
+There is a second defect in the same place: `checkDailyLimit` calculates "today" with
+`new Date().toISOString().slice(0,10)` — the day in **UTC** — and returns the next
+try with `setHours` in the **process** zone. It's exactly the spindle defect
+that the shipping window just stopped having, surviving in the next brother.
 
-**Por que não consertei:** ligar a automação ao `pacing_ledger` muda o
-comportamento anti-ban real (o cap passaria a valer de fato, onde hoje não
-vale), e isso é frente própria — não algo para entrar junto de uma entrega de
-histórico e abordagem por IA, às vésperas do merge. O que fiz foi não deixar o
-achado invisível: está escrito aqui e no comentário do caso 4 do invariante, com
-os comandos que o reproduzem.
+**Why I didn't fix it:** connecting the automation to `pacing_ledger` changes the
+real anti-ban behavior (the cap would actually come into effect, where today it does not
+worth), and that is its own front — not something to be included with a delivery of
+history and AI approach, on the eve of the merge. What I did was not let the
+invisible finding: it is written here and in the comment on case 4 of the invariant, with
+the commands that reproduce it.
 
-## O que NÃO foi feito (dívida declarada)
+## What was NOT done (debt declared)
 
-- **O agente da abordagem não lê a base de conhecimento (RAG).** `draft-reply`
-  também não lê; a via limpa usa `runModelCall` sem tools. Se a mensagem
-  precisar citar material do negócio, isso é frente própria.
-- **A LGPD alcança a captação pelo `contact_id`, e só por ele.** A revisão
-  sugeriu uma rede a mais — o gatilho alcançar também pela volta do lead
-  (`lead_id in (select id from crm_leads where contact_id = …)`), para não
-  depender de todo call site lembrar do vínculo. Não implementei, e a razão é
-  que procurei um cenário ALCANÇÁVEL hoje sem o vínculo e não achei: depois do
-  conserto da rota, os caminhos com PII passam `contactId`; o formulário que
-  coleta só nome e e-mail cria lead sem contato, mas aí não há contato para
-  anonimizar — a LGPD é indexada por contato, e a pessoa não tem registro. O que
-  a rede cobriria é um call site FUTURO esquecendo. Fica declarado em vez de
-  codificado; quem discordar tem o raciocínio inteiro aqui para decidir
+- **The approach agent does not read the knowledge base (RAG).** `draft-reply`
+doesn't read either; the clean way uses `runModelCall` without tools. If the message
+needing to cite business material, that’s a matter for itself.
+- **LGPD achieves capture by `contact_id`, and only by him.** The review
+suggested an additional network — the trigger also reaches the return of the lead
+(`lead_id in (select id from crm_leads where contact_id = …)`), so as not to
+It depends on every call site remembering the link. I didn't implement it, and the reason is
+that I looked for an REACHABLE scenario today without the bond and I couldn't find it: after the
+route fix, paths with PII pass `contactId`; the form that
+collects only name and email creates lead without contact, but then there is no contact to
+anonymize — LGPD is indexed by contact, and the person has no record. What
+the network would cover is a FUTURE call site forgetting. It is declared instead of
+encoded; Whoever disagrees has the entire reasoning here to decide
   diferente.
-- **Nenhuma spec exercita a IA gerando texto de verdade.** O rig não tem chave
-  de modelo (`.env.e2e` sem `ANTHROPIC_API_KEY`), então a spec prova a
-  CONFIGURAÇÃO pela tela e o caminho de erro; o texto gerado por um modelo real
-  não foi medido em CI.
+- **No spec exercises AI by generating real text.** The rig has no key
+of model (`.env.e2e` without `ANTHROPIC_API_KEY`), then the spec proves the
+CONFIGURATION screen and error path; the text generated by a real model
+was not measured in CI.

@@ -1,6 +1,6 @@
 import type { ToolSet } from "ai";
 
-/** Uma seleção recusada no preflight devolve o turno ao modelo. */
+
 export function apresentacaoEncerraTurno(result: unknown): boolean {
   return !(
     typeof result === "object" &&
@@ -11,10 +11,7 @@ export function apresentacaoEncerraTurno(result: unknown): boolean {
   );
 }
 
-/**
- * O SDK pode executar várias tools do mesmo passo em paralelo. Serializar as
- * execuções preserva a ordem em que ele as iniciou e impede qualquer efeito …
- */
+
 export function terminalizarApresentacaoNoTurno(
   tools: ToolSet,
   name: string,
@@ -48,8 +45,8 @@ export function terminalizarApresentacaoNoTurno(
                   }
                   return result;
                 } catch (error) {
-                  // Depois de uma falha inesperada, o estado do envio pode ser
-                  // incerto. O retry do job e o ledger preservam a idempotência.
+
+
                   terminal = true;
                   activated();
                   throw error;

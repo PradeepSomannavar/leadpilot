@@ -1,15 +1,11 @@
-/**
- * A MEDIÇÃO: passa o `final_text` de cada turno gravado pelo detector
- * determinístico `detectarVazamentoInterno` e imprime a taxa por prompt.
- */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { detectarVazamentoInterno } from '@/lib/agent-engine/guardrails/vazamento-interno';
 
-const TURNOS = path.join(process.cwd(), 'evidence', 'ia-360-w4', 'medicao-vazamento', 'turnos');
+const SHIFTS = path.join(process.cwd(), 'evidence', 'ia-360-w4', 'medicao-vazamento', 'turnos');
 
-interface Turno {
+interface Shift {
   prompt_kind: string;
   cenario: string;
   mensagem: string;
@@ -23,68 +19,64 @@ interface Turno {
   medido_em: string;
 }
 
-/** Nomes de ferramenta derivados do `tool_calls` CRU, não do campo `ferramentas`. */
-function ferramentasDe(t: Turno): string[] {
-  const passos = Array.isArray(t.tool_calls) ? t.tool_calls : [];
-  return passos.flatMap((p) => {
-    const doPasso = Array.isArray(p.tool_calls) ? (p.tool_calls as Array<Record<string, unknown>>) : [];
-    return doPasso.map((c) => String(c.tool_name ?? c.tool ?? c.name ?? '?'));
+function toolsOf(t: Shift): string[] {
+  const steps = Array.isArray(t.tool_calls) ? t.tool_calls : [];
+  return steps.flatMap((p) => {
+    const fromStep = Array.isArray(p.tool_calls) ? (p.tool_calls as Array<Record<string, unknown>>) : [];
+    return fromStep.map((c) => String(c.tool_name ?? c.tool ?? c.name ?? '?'));
   });
 }
 
-const arquivos = fs.readdirSync(TURNOS).filter((f) => f.endsWith('.json')).sort();
-const turnos = arquivos.map((f) => JSON.parse(fs.readFileSync(path.join(TURNOS, f), 'utf8')) as Turno);
+const files = fs.readdirSync(SHIFTS).filter((f) => f.endsWith('.json')).sort();
+const shifts = files.map((f) => JSON.parse(fs.readFileSync(path.join(SHIFTS, f), 'utf8')) as Shift);
 
-interface Linha {
-  t: Turno;
+interface Row {
+  t: Shift;
   achou: boolean;
   termos: string[];
   categorias: string[];
 }
 
-const linhas: Linha[] = [];
-for (const t of turnos) {
+const rows: Row[] = [];
+for (const t of shifts) {
   if (!t.rodou) {
-    linhas.push({ t, achou: false, termos: [], categorias: [] });
+    rows.push({ t, achou: false, termos: [], categorias: [] });
     continue;
   }
   const r = detectarVazamentoInterno(t.final_text ?? '');
-  linhas.push({ t, achou: r.achou, termos: r.termos, categorias: r.categorias });
+  rows.push({ t, achou: r.achou, termos: r.termos, categorias: r.categorias });
 }
 
-function bloco(rotulo: string, sel: Linha[]): void {
-  // Denominador = turnos que DE FATO produziram texto. Turno que não rodou entra
-  // no relatório como não-medido, nunca como "não vazou" (zero de instrumento …
-  const rodados = sel.filter((l) => l.t.rodou);
-  const naoRodou = sel.filter((l) => !l.t.rodou);
-  const vazaram = rodados.filter((l) => l.achou);
-  const taxa = rodados.length === 0 ? 'n/d' : `${((vazaram.length / rodados.length) * 100).toFixed(1)}%`;
-  console.log(`\n=== ${rotulo} ===`);
-  console.log(`turnos rodados: ${rodados.length}   com vazamento: ${vazaram.length}   TAXA: ${taxa}`);
-  if (naoRodou.length > 0) {
-    console.log(`NÃO rodaram (fora do denominador): ${naoRodou.map((l) => l.t.cenario).join(', ')}`);
+function block(label: string, sel: Row[]): void {
+  const run = sel.filter((l) => l.t.rodou);
+  const didNotRun = sel.filter((l) => !l.t.rodou);
+  const leaked = run.filter((l) => l.achou);
+  const rate = run.length === 0 ? 'n/d' : `${((leaked.length / run.length) * 100).toFixed(1)}%`;
+  console.log(`\n=== ${label} ===`);
+  console.log(`turnos rodados: ${run.length}   com vazamento: ${leaked.length}   TAXA: ${rate}`);
+  if (didNotRun.length > 0) {
+    console.log(`NÃO rodaram (fora do denominador): ${didNotRun.map((l) => l.t.cenario).join(', ')}`);
   }
-  for (const l of rodados) {
-    const marca = l.achou ? 'VAZOU' : '  ok ';
-    const detalhe = l.achou ? `  termos=[${l.termos.join(', ')}]  categorias=[${l.categorias.join(',')}]` : '';
-    console.log(`  ${marca} ${l.t.cenario}${detalhe}`);
-    const fs2 = ferramentasDe(l.t);
+  for (const l of run) {
+    const mark = l.achou ? 'VAZOU' : '  ok ';
+    const detail = l.achou ? `  termos=[${l.termos.join(', ')}]  categorias=[${l.categorias.join(',')}]` : '';
+    console.log(`  ${mark} ${l.t.cenario}${detail}`);
+    const fs2 = toolsOf(l.t);
     console.log(`        ferramentas: ${fs2.length ? fs2.join(' → ') : 'NENHUMA'}`);
   }
 }
 
-bloco('PROMPT DE OPERADOR', linhas.filter((l) => l.t.prompt_kind === 'operador'));
-bloco('PROMPT DE ATENDIMENTO (voz de paciente)', linhas.filter((l) => l.t.prompt_kind === 'atendimento'));
-bloco('TOTAL', linhas);
+block('PROMPT DE OPERADOR', rows.filter((l) => l.t.prompt_kind === 'operador'));
+block('PROMPT DE ATENDIMENTO (voz de paciente)', rows.filter((l) => l.t.prompt_kind === 'atendimento'));
+block('TOTAL', rows);
 
-// As frases exatas que vazaram, com o termo destacado — é o material cru do relatório.
 console.log('\n\n=== FRASES QUE VAZARAM (trecho ao redor de cada termo) ===');
-for (const l of linhas.filter((x) => x.achou)) {
+for (const l of rows.filter((x) => x.achou)) {
   console.log(`\n--- ${l.t.prompt_kind} :: ${l.t.cenario} ---`);
-  const texto = l.t.final_text ?? '';
-  for (const termo of l.termos) {
-    const i = texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').indexOf(termo.toLowerCase());
-    const trecho = i < 0 ? '(termo é rótulo de regra; ver texto completo)' : texto.slice(Math.max(0, i - 90), i + 90).replace(/\n/g, ' ');
-    console.log(`  [${termo}] …${trecho}…`);
+  const text = l.t.final_text ?? '';
+  for (const term of l.termos) {
+    const i = text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').indexOf(term.toLowerCase());
+    const segment = i < 0 ? '(termo é rótulo de regra; ver texto completo)' : text.slice(Math.max(0, i - 90), i + 90).replace(/\n/g, ' ');
+    console.log(`  [${term}] …${segment}…`);
   }
 }

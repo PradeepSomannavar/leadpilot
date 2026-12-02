@@ -13,7 +13,7 @@ import {
 import { montarChecklist, type ItemDoRaioX, type RaioXDoSite } from "@/lib/prospecting/site-classify";
 import { auditarSite, textoVisivel, type VerificadorDeHost } from "@/lib/prospecting/site-fetch";
 
-const antigo = {
+const old = {
   semTags: (t: string) => t.replace(/<[^>]+>/g, " "),
   semBlocos: (h: string) => h.replace(/<(script|style|noscript)[^>]*>.*?<\/\1>/gis, " "),
   titulo: (h: string) => /<title[^>]*>(.*?)<\/title>/is.exec(h)?.[1] ?? null,
@@ -27,37 +27,37 @@ const antigo = {
   conteudoMisto: (h: string) => /(?:\ssrc=["']http:\/\/|<link[^>]+href=["']http:\/\/)/i.test(h),
 };
 
-// ─── cópia da implementação anterior de site-fetch.ts / site-classify.ts ─────
-function extrairPrimeiroAntigo(html: string, padrao: RegExp): string | null {
-  const m = padrao.exec(html);
+
+function extractFirstOld(html: string, pattern: RegExp): string | null {
+  const m = pattern.exec(html);
   return m?.[1] ? m[1].replace(/\s+/g, " ").trim() || null : null;
 }
 
-function montarResumoAntigo(html: string): string | null {
-  const partes: string[] = [];
-  const titulo = extrairPrimeiroAntigo(html, /<title[^>]*>(.*?)<\/title>/is);
-  if (titulo) partes.push(`Title: ${titulo}`);
-  const descricao =
-    extrairPrimeiroAntigo(html, /<meta[^>]+name=["']description["\'][^>]+content=["'](.*?)["']/is) ??
-    extrairPrimeiroAntigo(html, /<meta[^>]+content=["'](.*?)["\'][^>]+name=["']description["']/is);
-  if (descricao) partes.push(`Description: ${descricao}`);
-  const cabecalhos = [...html.matchAll(/<h[12][^>]*>(.*?)<\/h[12]>/gis)]
+function buildSummaryOld(html: string): string | null {
+  const parts: string[] = [];
+  const titulo = extractFirstOld(html, /<title[^>]*>(.*?)<\/title>/is);
+  if (titulo) parts.push(`Title: ${titulo}`);
+  const description =
+    extractFirstOld(html, /<meta[^>]+name=["']description["\'][^>]+content=["'](.*?)["']/is) ??
+    extractFirstOld(html, /<meta[^>]+content=["'](.*?)["\'][^>]+name=["']description["']/is);
+  if (description) parts.push(`Description: ${description}`);
+  const headers = [...html.matchAll(/<h[12][^>]*>(.*?)<\/h[12]>/gis)]
     .map((m) => (m[1] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .slice(0, 6);
-  if (cabecalhos.length > 0) partes.push(`Headers: ${cabecalhos.join(" | ")}`);
-  const corpo = html
+  if (headers.length > 0) parts.push(`Headers: ${headers.join(" | ")}`);
+  const bodyLocal = html
     .replace(/<(script|style|noscript)[^>]*>.*?<\/\1>/gis, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 1200);
-  if (corpo) partes.push(`Trecho: ${corpo}`);
-  if (partes.length === 0) return null;
-  return partes.join("\n").slice(0, 1200);
+  if (bodyLocal) parts.push(`Trecho: ${bodyLocal}`);
+  if (parts.length === 0) return null;
+  return parts.join("\n").slice(0, 1200);
 }
 
-function textoVisivelAntigo(html: string): string {
+function textVisibleOld(html: string): string {
   return (html || "")
     .replace(/<(script|style|noscript)[^>]*>.*?<\/\1>/gis, " ")
     .replace(/<[^>]+>/g, " ")
@@ -65,14 +65,14 @@ function textoVisivelAntigo(html: string): string {
     .trim();
 }
 
-const TITULOS_VAZIOS = new Set(["home", "index", "start", "inicio", "untitled"]);
-function montarChecklistAntigo(html: string): RaioXDoSite {
-  const fonte = html || "";
-  const minusculo = fonte.toLowerCase();
-  const temWhatsapp = minusculo.includes("wa.me/") || minusculo.includes("api.whatsapp.com");
-  const presente: Array<[ItemDoRaioX, boolean]> = [
-    ["whatsapp", temWhatsapp || minusculo.includes("whatsapp")],
-    ["tel", minusculo.includes('href="tel:') || minusculo.includes("href='tel:") || temWhatsapp],
+const TITLES_EMPTY = new Set(["home", "index", "start", "inicio", "untitled"]);
+function buildChecklistOld(html: string): RaioXDoSite {
+  const source = html || "";
+  const minusculo = source.toLowerCase();
+  const hasWhatsapp = minusculo.includes("wa.me/") || minusculo.includes("api.whatsapp.com");
+  const present: Array<[ItemDoRaioX, boolean]> = [
+    ["whatsapp", hasWhatsapp || minusculo.includes("whatsapp")],
+    ["tel", minusculo.includes('href="tel:') || minusculo.includes("href='tel:") || hasWhatsapp],
     ["mailto", minusculo.includes("mailto:")],
     ["social", minusculo.includes("instagram.com") || minusculo.includes("facebook.com")],
     [
@@ -80,35 +80,35 @@ function montarChecklistAntigo(html: string): RaioXDoSite {
       minusculo.includes("google.com/maps") ||
         minusculo.includes("maps.google") ||
         minusculo.includes("<address") ||
-        /\b\d{5}-\d{3}\b/.test(fonte),
+        /\b\d{5}-\d{3}\b/.test(source),
     ],
     ["fotos", (minusculo.match(/<img\b/g) ?? []).length >= 3],
     [
       "titulo",
       (() => {
-        const m = /<title[^>]*>(.*?)<\/title>/is.exec(fonte);
-        const texto = (m?.[1] ?? "").replace(/\s+/g, " ").trim();
-        return texto.length > 0 && !TITULOS_VAZIOS.has(texto.toLowerCase());
+        const m = /<title[^>]*>(.*?)<\/title>/is.exec(source);
+        const text = (m?.[1] ?? "").replace(/\s+/g, " ").trim();
+        return text.length > 0 && !TITLES_EMPTY.has(text.toLowerCase());
       })(),
     ],
     [
       "description",
-      /<meta[^>]+name=["']description["\'][^>]+content=["'](.{30,})["']/i.test(fonte),
+      /<meta[^>]+name=["']description["\'][^>]+content=["'](.{30,})["']/i.test(source),
     ],
     ["favicon", /rel=["'](?:shortcut )?icon/i.test(minusculo)],
   ];
   return {
-    tem: presente.filter(([, ok]) => ok).map(([nome]) => nome),
-    falta: presente.filter(([, ok]) => !ok).map(([nome]) => nome),
+    tem: present.filter(([, ok]) => ok).map(([name]) => name),
+    falta: present.filter(([, ok]) => !ok).map(([name]) => name),
   };
 }
 
-const AGORA = "2026-10-10T12:00:00.000Z";
-const LIBERADO: VerificadorDeHost = async () => {};
+const NOW = "2026-10-10T12:00:00.000Z";
+const RELEASED: VerificadorDeHost = async () => {};
 const responde = (body: string) =>
   (async () => new Response(body, { status: 200 })) as unknown as typeof fetch;
 
-const PAGINAS: Record<string, string> = {
+const PAGES: Record<string, string> = {
   "a dos testes de auditoria": `<html><head><meta name="viewport" content="width=device-width">
 <title>Clínica Vitta - Estética em Sorocaba</title>
 <meta name="description" content="Estética avançada com mais de dez anos de experiência e agenda aberta todos os dias">
@@ -144,29 +144,29 @@ body{font-family:serif}.a>.b{color:red}${".x{margin:0}".repeat(500)}</style>
 <body><p>Texto</p></body></html>`,
 };
 
-describe("leitura do HTML: mesmo resultado da leitura anterior", () => {
-  for (const [nome, html] of Object.entries(PAGINAS)) {
-    it(`página normal (${nome}): resumo, texto visível e checklist iguais`, async () => {
-      const v = await auditarSite("https://site.test/", AGORA, responde(html), LIBERADO);
-      expect(v.conteudo_resumo).toBe(montarResumoAntigo(html));
-      expect(textoVisivel(html)).toBe(textoVisivelAntigo(html));
-      expect(montarChecklist(html)).toEqual(montarChecklistAntigo(html));
-      expect(v.problemas.includes("conteudo-misto")).toBe(antigo.conteudoMisto(html));
+describe("HTML reading: same result as previous reading", () => {
+  for (const [name, html] of Object.entries(PAGES)) {
+    it(`normal page (${name}): summary, visible text and checklist the same`, async () => {
+      const v = await auditarSite("https://site.test/", NOW, responde(html), RELEASED);
+      expect(v.conteudo_resumo).toBe(buildSummaryOld(html));
+      expect(textoVisivel(html)).toBe(textVisibleOld(html));
+      expect(montarChecklist(html)).toEqual(buildChecklistOld(html));
+      expect(v.problemas.includes("conteudo-misto")).toBe(old.conteudoMisto(html));
     });
   }
 
-  it("as páginas normais exercitam o que mudou", () => {
-    const todas = Object.values(PAGINAS);
-    expect(todas.filter((h) => antigo.nomeAntes(h)).length).toBeGreaterThan(1);
-    expect(todas.filter((h) => !antigo.nomeAntes(h) && antigo.conteudoAntes(h)).length).toBeGreaterThan(1);
-    expect(todas.some((h) => antigo.conteudoMisto(h))).toBe(true);
-    expect(todas.some((h) => antigo.descricaoLonga(h))).toBe(true);
-    expect(todas.some((h) => !antigo.descricaoLonga(h) && antigo.nomeAntes(h))).toBe(true);
+  it("normal pages exercise what changed", () => {
+    const all = Object.values(PAGES);
+    expect(all.filter((h) => old.nomeAntes(h)).length).toBeGreaterThan(1);
+    expect(all.filter((h) => !old.nomeAntes(h) && old.conteudoAntes(h)).length).toBeGreaterThan(1);
+    expect(all.some((h) => old.conteudoMisto(h))).toBe(true);
+    expect(all.some((h) => old.descricaoLonga(h))).toBe(true);
+    expect(all.some((h) => !old.descricaoLonga(h) && old.nomeAntes(h))).toBe(true);
   });
 
-  // Entrada sorteada de pedaços de tag (semente fixa): pega toda divergência de
-  // borda — aberturas aninhadas, `>` dentro do valor, quebra de linha, caixa.
-  const PEDACOS = [
+
+
+  const PIECES = [
     "<meta", "<META", " ", "x", ">", "<", '"', "'", "\n", "<>",
     ' name="description"', " name='description'", ' NAME="Description"', "name=\"description'",
     ' content="', " content='", "content=\"", "abcdefghijklmnopqrstuvwxyz0123456789",
@@ -180,51 +180,51 @@ describe("leitura do HTML: mesmo resultado da leitura anterior", () => {
       return s / 2147483648;
     };
   }
-  it("entrada sorteada: cada leitura devolve o mesmo que a expressão anterior", () => {
+  it("drawn input: each reading returns the same as the previous expression", () => {
     const acaso = sorteio(3745);
-    for (let rodada = 0; rodada < 4000; rodada++) {
+    for (let round = 0; round < 4000; round++) {
       const n = 1 + Math.floor(acaso() * 24);
       let h = "";
-      for (let i = 0; i < n; i++) h += PEDACOS[Math.floor(acaso() * PEDACOS.length)];
-      const ctx = { rodada, h };
-      expect({ ...ctx, r: semTags(h) }).toEqual({ ...ctx, r: antigo.semTags(h) });
-      expect({ ...ctx, r: semBlocosDeScript(h) }).toEqual({ ...ctx, r: antigo.semBlocos(h) });
-      expect({ ...ctx, r: conteudoDoTitulo(h) }).toEqual({ ...ctx, r: antigo.titulo(h) });
-      expect({ ...ctx, r: conteudosDeH1H2(h) }).toEqual({ ...ctx, r: antigo.h1h2(h) });
-      expect({ ...ctx, r: descricaoComNomeAntes(h) }).toEqual({ ...ctx, r: antigo.nomeAntes(h) });
-      expect({ ...ctx, r: descricaoComConteudoAntes(h) }).toEqual({ ...ctx, r: antigo.conteudoAntes(h) });
-      expect({ ...ctx, r: temDescricaoLonga(h) }).toEqual({ ...ctx, r: antigo.descricaoLonga(h) });
+      for (let i = 0; i < n; i++) h += PIECES[Math.floor(acaso() * PIECES.length)];
+      const ctx = { rodada: round, h };
+      expect({ ...ctx, r: semTags(h) }).toEqual({ ...ctx, r: old.semTags(h) });
+      expect({ ...ctx, r: semBlocosDeScript(h) }).toEqual({ ...ctx, r: old.semBlocos(h) });
+      expect({ ...ctx, r: conteudoDoTitulo(h) }).toEqual({ ...ctx, r: old.titulo(h) });
+      expect({ ...ctx, r: conteudosDeH1H2(h) }).toEqual({ ...ctx, r: old.h1h2(h) });
+      expect({ ...ctx, r: descricaoComNomeAntes(h) }).toEqual({ ...ctx, r: old.nomeAntes(h) });
+      expect({ ...ctx, r: descricaoComConteudoAntes(h) }).toEqual({ ...ctx, r: old.conteudoAntes(h) });
+      expect({ ...ctx, r: temDescricaoLonga(h) }).toEqual({ ...ctx, r: old.descricaoLonga(h) });
       expect({ ...ctx, r: /\ssrc=["']http:\/\//i.test(h) || temLinkComHrefHttp(h) }).toEqual({
         ...ctx,
-        r: antigo.conteudoMisto(h),
+        r: old.conteudoMisto(h),
       });
     }
   });
 });
 
-describe("leitura do HTML: tempo proporcional ao tamanho da página", () => {
-  const TAMANHO = 200_000; // MAX_BODY_BYTES de site-fetch.ts
-  const repetir = (pedaco: string) => pedaco.repeat(Math.ceil(TAMANHO / pedaco.length)).slice(0, TAMANHO);
-  const FORMAS: Record<string, string> = {
-    "abertura de script repetida sem fechamento": repetir("<script>"),
-    "abertura de style repetida sem fechamento": repetir("<style>"),
-    "abertura de noscript sem >": repetir("<noscript "),
-    "abertura de script sem >": repetir("<script "),
-    "sinal de menor repetido": repetir("<"),
-    "tag sem >": repetir("<a "),
-    "title aberto": repetir("<title>"),
-    "title sem >": repetir("<title "),
-    "h1 aberto": repetir("<h1>"),
-    "h2 sem >": repetir("<h2 "),
-    "meta com atributos repetidos": repetir('<meta name="description" '),
-    "meta com conteúdo repetido": repetir('<meta content="x" '),
-    "meta com nome e conteúdo repetidos": repetir('<meta name="description" content="'),
-    "link sem >": repetir("<link "),
+describe("HTML reading: time proportional to page size", () => {
+  const SIZE = 200_000;
+  const repeat = (piece: string) => piece.repeat(Math.ceil(SIZE / piece.length)).slice(0, SIZE);
+  const FORMS: Record<string, string> = {
+    "abertura de script repetida sem fechamento": repeat("<script>"),
+    "abertura de style repetida sem fechamento": repeat("<style>"),
+    "abertura de noscript sem >": repeat("<noscript "),
+    "abertura de script sem >": repeat("<script "),
+    "sinal de menor repetido": repeat("<"),
+    "tag sem >": repeat("<a "),
+    "title aberto": repeat("<title>"),
+    "title sem >": repeat("<title "),
+    "h1 aberto": repeat("<h1>"),
+    "h2 sem >": repeat("<h2 "),
+    "meta com atributos repetidos": repeat('<meta name="description" '),
+    "meta com conteúdo repetido": repeat('<meta content="x" '),
+    "meta com nome e conteúdo repetidos": repeat('<meta name="description" content="'),
+    "link sem >": repeat("<link "),
   };
-  for (const [nome, html] of Object.entries(FORMAS)) {
-    it(`lê página grande e malformada em tempo proporcional ao tamanho (${nome})`, async () => {
+  for (const [name, html] of Object.entries(FORMS)) {
+    it(`reads large, malformed page in time proportional to size (${name})`, async () => {
       const t0 = performance.now();
-      await auditarSite("https://site.test/", AGORA, responde(html), LIBERADO);
+      await auditarSite("https://site.test/", NOW, responde(html), RELEASED);
       textoVisivel(html);
       montarChecklist(html);
       expect(performance.now() - t0).toBeLessThan(200);

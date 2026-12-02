@@ -1,4 +1,3 @@
-/** O NÚMERO QUE A LIGAÇÃO DISCA É O QUE O WHATSAPP REGISTROU, NÃO O DO CADASTRO. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -11,13 +10,10 @@ import {
   type ChannelSessionRef,
 } from "@/lib/channels";
 
-/** Quanto a ligação espera o canal responder antes de discar o cadastro. */
 export const PRAZO_DA_CONSULTA_MS = 4_000;
 
 export interface NumeroDiscavel {
-  /** Só dígitos, sem `+` — a forma que `POST /api/sessions/{sid}/calls` recebe. */
   digitos: string;
-  /** `whatsapp` = confirmado pelo canal; `cadastro` = fallback sem confirmação. */
   fonte: "whatsapp" | "cadastro";
 }
 
@@ -25,11 +21,11 @@ export async function resolverNumeroDiscavel(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: SupabaseClient<any>,
   organizationId: string,
-  telefone: string,
+  phoneLocal: string,
   deps: { adapterDe?: (provider: ChannelProvider) => ChannelAdapter; prazoMs?: number } = {},
 ): Promise<NumeroDiscavel> {
-  const doCadastro: NumeroDiscavel = { digitos: telefone.replace(/\D/g, ""), fonte: "cadastro" };
-  const adapterDe = deps.adapterDe ?? getAdapter;
+  const ofRegistration: NumeroDiscavel = { digitos: phoneLocal.replace(/\D/g, ""), fonte: "cadastro" };
+  const adapterOf = deps.adapterDe ?? getAdapter;
 
   const { data } = await supabase
     .from("channel_sessions")
@@ -39,39 +35,35 @@ export async function resolverNumeroDiscavel(
     .is("archived_at", null)
     .in("provider", [...PROVIDERS_DE_MENSAGEM])
     .limit(10);
-  const sessoes = (data ?? []) as ChannelSessionRef[];
-  if (sessoes.length === 0) return doCadastro;
+  const sessions = (data ?? []) as ChannelSessionRef[];
+  if (sessions.length === 0) return ofRegistration;
 
-  // Qualquer sessão que saiba responder serve: a pergunta é ao diretório da
-  // plataforma, e a resposta não depende de qual conta perguntou.
-  const procurar = async (): Promise<string | null> => {
-    for (const sessao of sessoes) {
+  const search = async (): Promise<string | null> => {
+    for (const session of sessions) {
       let adapter: ChannelAdapter;
       try {
-        adapter = adapterDe(sessao.provider);
+        adapter = adapterOf(session.provider);
       } catch {
         continue;
       }
       if (!adapter.resolveRegisteredPhone || !adapter.isConfigured()) continue;
-      const sessionRef = resolveSessionRef(sessao);
+      const sessionRef = resolveSessionRef(session);
       if (!sessionRef) continue;
-      const digitos = await adapter
-        .resolveRegisteredPhone({ organizationId, sessionRef, phone: telefone })
+      const digits = await adapter
+        .resolveRegisteredPhone({ organizationId, sessionRef, phone: phoneLocal })
         .catch(() => null);
-      if (digitos) return digitos;
+      if (digits) return digits;
     }
     return null;
   };
 
-  // A consulta que estoura o prazo segue em segundo plano e é descartada: é
-  // leitura, não tem efeito a desfazer.
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const prazo = new Promise<null>((resolve) => {
+  const deadline = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), deps.prazoMs ?? PRAZO_DA_CONSULTA_MS);
   });
   try {
-    const digitos = await Promise.race([procurar(), prazo]);
-    return digitos ? { digitos, fonte: "whatsapp" } : doCadastro;
+    const digitsLocal = await Promise.race([search(), deadline]);
+    return digitsLocal ? { digitos: digitsLocal, fonte: "whatsapp" } : ofRegistration;
   } finally {
     clearTimeout(timer);
   }

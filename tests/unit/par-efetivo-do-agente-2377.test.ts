@@ -19,16 +19,16 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
 
-/** Nunca chame este leitor num teste que não seja o do degrau do catálogo. */
-const leitorProibido = async (): Promise<string | null> => {
+
+const readerProhibited = async (): Promise<string | null> => {
   throw new Error("o catálogo não deveria ter sido lido neste caso");
 };
 
 describe("resolverParEfetivo — OpenAI", () => {
-  it("instalação nova: o par sai do padrão da organização, inteiro", async () => {
+  it("new installation: the pair leaves the organization's standard, in one piece", async () => {
     const r = await resolverParEfetivo({
       llmDaOrganizacao: { provider: "openai", default_model: "gpt-5.6-luna" },
-      lerModeloDoCatalogo: leitorProibido,
+      lerModeloDoCatalogo: readerProhibited,
     });
     expect(r).toMatchObject({
       ok: true,
@@ -38,22 +38,22 @@ describe("resolverParEfetivo — OpenAI", () => {
     });
   });
 
-  it("atualização: o prefixo do próprio provedor no gravado não vira modelo", async () => {
+  it("update: the provider's own prefix in the record does not become a model", async () => {
     const r = await resolverParEfetivo({
       llmDaOrganizacao: { provider: "openai", default_model: "openai/gpt-5.4" },
-      lerModeloDoCatalogo: leitorProibido,
+      lerModeloDoCatalogo: readerProhibited,
     });
     expect(r).toMatchObject({ ok: true, provider: "openai", model: "gpt-5.4" });
   });
 
-  it("configuração legada (openai + claude-sonnet-5) vai ao catálogo, nunca ao Claude", async () => {
-    const lidos: string[] = [];
+  it("legacy configuration (openai + claude-sonnet-5) goes to the catalog, never to Claude", async () => {
+    const read: string[] = [];
     const r = await resolverParEfetivo({
-      // É LITERALMENTE o par da issue: o gatilho semeou o par da Anthropic e o
-      // instalador antigo trocou só o provedor.
+
+
       llmDaOrganizacao: { provider: "openai", default_model: "claude-sonnet-5" },
       lerModeloDoCatalogo: async (provider) => {
-        lidos.push(provider);
+        read.push(provider);
         return "gpt-5.6-terra";
       },
     });
@@ -63,11 +63,11 @@ describe("resolverParEfetivo — OpenAI", () => {
       model: "gpt-5.6-terra",
       origem: "catalogo_do_provedor",
     });
-    // O catálogo é consultado do provedor EFETIVO, não do dono do id gravado.
-    expect(lidos).toEqual(["openai"]);
+
+    expect(read).toEqual(["openai"]);
   });
 
-  it("configuração legada sem catálogo legível RECUSA, em vez de gravar Claude", async () => {
+  it("legacy configuration without readable catalog REFUSE instead of recording Claude", async () => {
     const r = await resolverParEfetivo({
       llmDaOrganizacao: { provider: "openai", default_model: "claude-sonnet-5" },
       lerModeloDoCatalogo: async () => null,
@@ -80,34 +80,34 @@ describe("resolverParEfetivo — OpenAI", () => {
     expect(r.motivo).not.toContain('"anthropic"');
   });
 
-  it("id BARE de outra família é recusado: o par tem de fechar com o endereço", async () => {
+  it("BARE id of another family is rejected: the pair must close with the address", async () => {
     const r = await resolverParEfetivo({
       modeloInformado: "claude-sonnet-5",
       llmDaOrganizacao: { provider: "openai", default_model: "gpt-5.6-luna" },
-      lerModeloDoCatalogo: leitorProibido,
+      lerModeloDoCatalogo: readerProhibited,
     });
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    // A mensagem carrega os dois lados — é ela que a API devolve com 422.
+
     expect(r.motivo).toContain("anthropic");
     expect(r.motivo).toContain("openai");
   });
 
-  it("nenhum degrau devolve Claude numa instalação OpenAI", async () => {
-    const entradas = [
+  it("no step returns Claude in an OpenAI installation", async () => {
+    const entries = [
       { llmDaOrganizacao: { provider: "openai", default_model: "claude-sonnet-5" } },
       { llmDaOrganizacao: { provider: "openai", default_model: "gpt-5.6-luna" } },
       { llmDaOrganizacao: { provider: "openai", default_model: null } },
       { llmDaOrganizacao: { provider: "openai" } },
       { llmDaOrganizacao: null },
     ];
-    for (const entrada of entradas) {
-      if (entrada.llmDaOrganizacao === null) continue;
+    for (const entry of entries) {
+      if (entry.llmDaOrganizacao === null) continue;
       const r = await resolverParEfetivo({
-        ...entrada,
+        ...entry,
         lerModeloDoCatalogo: async () => "gpt-5.6-terra",
       });
-      expect(r.ok, JSON.stringify(entrada)).toBe(true);
+      expect(r.ok, JSON.stringify(entry)).toBe(true);
       if (!r.ok) continue;
       expect(r.provider).toBe("openai");
       expect(r.model).not.toContain("claude");
@@ -116,10 +116,10 @@ describe("resolverParEfetivo — OpenAI", () => {
 });
 
 describe("resolverParEfetivo — Anthropic", () => {
-  it("instalação nova: o padrão da organização vence", async () => {
+  it("Fresh Installation: Organization Standard Wins", async () => {
     const r = await resolverParEfetivo({
       llmDaOrganizacao: { provider: "anthropic", default_model: "claude-haiku-4-5" },
-      lerModeloDoCatalogo: leitorProibido,
+      lerModeloDoCatalogo: readerProhibited,
     });
     expect(r).toMatchObject({
       ok: true,
@@ -129,12 +129,12 @@ describe("resolverParEfetivo — Anthropic", () => {
     });
   });
 
-  it("o legado Anthropic continua valendo — como compatibilidade EXPLÍCITA do provedor", async () => {
-    const semPadrao = await resolverParEfetivo({
+  it("Anthropic legacy continues to apply — like EXPLICIT provider compatibility", async () => {
+    const withoutPattern = await resolverParEfetivo({
       llmDaOrganizacao: { provider: "anthropic" },
-      lerModeloDoCatalogo: leitorProibido,
+      lerModeloDoCatalogo: readerProhibited,
     });
-    expect(semPadrao).toMatchObject({
+    expect(withoutPattern).toMatchObject({
       ok: true,
       provider: "anthropic",
       model: "claude-sonnet-5",
@@ -144,10 +144,10 @@ describe("resolverParEfetivo — Anthropic", () => {
 });
 
 describe("resolverParEfetivo — OpenRouter", () => {
-  it("o `/` do id do agregador não troca o provedor da empresa", async () => {
+  it("the `/` of the aggregator id does not change the company's provider", async () => {
     const r = await resolverParEfetivo({
       llmDaOrganizacao: { provider: "openrouter", default_model: "anthropic/claude-sonnet-5" },
-      lerModeloDoCatalogo: leitorProibido,
+      lerModeloDoCatalogo: readerProhibited,
     });
     expect(r).toMatchObject({
       ok: true,
@@ -157,7 +157,7 @@ describe("resolverParEfetivo — OpenRouter", () => {
     });
   });
 
-  it("sem padrão, o catálogo sincronizado do agregador resolve o par", async () => {
+  it("without pattern, the aggregator's synchronized catalog resolves the pair", async () => {
     const r = await resolverParEfetivo({
       llmDaOrganizacao: { provider: "openrouter" },
       lerModeloDoCatalogo: async (provider) =>
@@ -171,11 +171,11 @@ describe("resolverParEfetivo — OpenRouter", () => {
     });
   });
 
-  it("o modelo INFORMADO no corpo é escolha, e vale a rota do id", async () => {
+  it("the INFORMED model in the body is a choice, and the id route is valid", async () => {
     const r = await resolverParEfetivo({
       modeloInformado: "anthropic/claude-sonnet-4-6",
       llmDaOrganizacao: { provider: "openrouter", default_model: "openai/gpt-5-mini" },
-      lerModeloDoCatalogo: leitorProibido,
+      lerModeloDoCatalogo: readerProhibited,
     });
     expect(r).toMatchObject({
       ok: true,
@@ -186,71 +186,71 @@ describe("resolverParEfetivo — OpenRouter", () => {
   });
 });
 
-/** Inserts capturados por tabela, na ordem em que a rota os fez. */
-let gravados: Record<string, Record<string, unknown>[]>;
-/** `organizations.settings.llm` da instalação sob teste. */
-let llmDaOrganizacao: unknown;
-/** Linhas de `ai_models` do provedor — o catálogo da instalação. */
-let catalogo: Record<string, unknown>[];
+
+let recorded: Record<string, Record<string, unknown>[]>;
+
+let llmOfOrganization: unknown;
+
+let catalog: Record<string, unknown>[];
 
 function adminFake() {
-  gravados = {};
-  const cliente = {
-    from(tabela: string) {
-      const fila = (gravados[tabela] ??= []);
-      const cadeia: Record<string, unknown> = {};
-      const devolve = () => cadeia;
-      cadeia.insert = (payload: Record<string, unknown>) => {
-        fila.push(payload);
-        return devolve();
+  recorded = {};
+  const customer = {
+    from(table: string) {
+      const queue = (recorded[table] ??= []);
+      const chain: Record<string, unknown> = {};
+      const returns = () => chain;
+      chain.insert = (payload: Record<string, unknown>) => {
+        queue.push(payload);
+        return returns();
       };
-      cadeia.update = (payload: Record<string, unknown>) => {
-        fila.push({ __rollback: payload });
-        return devolve();
+      chain.update = (payload: Record<string, unknown>) => {
+        queue.push({ __rollback: payload });
+        return returns();
       };
-      cadeia.select = () => devolve();
-      cadeia.eq = () => devolve();
-      cadeia.is = () => devolve();
-      cadeia.in = () => devolve();
-      cadeia.order = () => devolve();
-      cadeia.limit = () => devolve();
-      cadeia.maybeSingle = async () =>
-        tabela === "organizations"
-          ? { data: { settings: { llm: llmDaOrganizacao } }, error: null }
+      chain.select = () => returns();
+      chain.eq = () => returns();
+      chain.is = () => returns();
+      chain.in = () => returns();
+      chain.order = () => returns();
+      chain.limit = () => returns();
+      chain.maybeSingle = async () =>
+        table === "organizations"
+          ? { data: { settings: { llm: llmOfOrganization } }, error: null }
           : { data: null, error: null };
-      cadeia.single = async () => {
-        const payload = fila[fila.length - 1] ?? {};
-        return { data: { id: `${tabela}-id`, organization_id: ORG, ...payload }, error: null };
+      chain.single = async () => {
+        const payload = queue[queue.length - 1] ?? {};
+        return { data: { id: `${table}-id`, organization_id: ORG, ...payload }, error: null };
       };
-      cadeia.then = (resolver: (valor: unknown) => unknown) =>
+      chain.then = (resolve: (value: unknown) => unknown) =>
         Promise.resolve(
-          tabela === "ai_models" ? { data: catalogo, error: null } : { data: null, error: null },
-        ).then(resolver);
-      return cadeia;
+          table === "ai_models" ? { data: catalog, error: null } : { data: null, error: null },
+        ).then(resolve);
+      return chain;
     },
   };
-  return cliente;
+  return customer;
 }
 
-function post(corpo: unknown): NextRequest {
+function post(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/ai/agents", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-function gravado(tabela: string): Record<string, unknown> {
-  const fila = gravados[tabela];
-  const linha = fila?.[fila.length - 1];
-  if (linha === undefined) throw new Error(`a rota não gravou nada em ${tabela}`);
-  return linha;
+function recordedLocal(table: string): Record<string, unknown> {
+  const queue = recorded[table];
+  const row = queue?.[queue.length - 1];
+  if (row === undefined) throw new Error(`a rota não gravou nada em ${table}`);
+  return row;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  llmDaOrganizacao = null;
-  catalogo = [];
+  llmOfOrganization = null;
+  catalog = [];
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   vi.mocked(tetoDeEscritaDoToken).mockResolvedValue(null);
   vi.mocked(resolveAuthDual).mockResolvedValue({
@@ -263,24 +263,24 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReturnValue(adminFake() as never);
 });
 
-describe("POST /api/v1/ai/agents — o par efetivo gravado (issue #2377)", () => {
-  it("instalação legada (openai + claude-sonnet-5) grava OpenAI, nunca Claude", async () => {
-    llmDaOrganizacao = { provider: "openai", default_model: "claude-sonnet-5" };
-    catalogo = [{ model_id: "gpt-5.6-luna", supports_tools: true, is_default_for_provider: true }];
+describe("POST /api/v1/ai/agents — the effective pair recorded (issue #2377)", () => {
+  it("legacy installation (openai + claude-sonnet-5) writes OpenAI, never Claude", async () => {
+    llmOfOrganization = { provider: "openai", default_model: "claude-sonnet-5" };
+    catalog = [{ model_id: "gpt-5.6-luna", supports_tools: true, is_default_for_provider: true }];
 
-    const res = await (
+    const response = await (
       await import("@/app/api/v1/ai/agents/route")
     ).POST(post({ name: "Tobias", system_prompt: "Você é o Tobias, atendente da loja." }));
 
-    expect(res.status, await res.clone().text()).toBe(201);
-    expect(gravado("ai_agents").model).toBe("openai/gpt-5.6-luna");
-    const versao = gravado("ai_agent_versions");
-    expect(versao.provider).toBe("openai");
-    expect(versao.model).toBe("gpt-5.6-luna");
-    // A régua inteira: nenhuma linha gravada cita a Anthropic.
-    expect(JSON.stringify(gravados)).not.toContain("claude");
-    expect(JSON.stringify(gravados)).not.toContain("anthropic");
-    // Segue sendo criação de mcp_agent pelo corpo legado.
+    expect(response.status, await response.clone().text()).toBe(201);
+    expect(recordedLocal("ai_agents").model).toBe("openai/gpt-5.6-luna");
+    const version = recordedLocal("ai_agent_versions");
+    expect(version.provider).toBe("openai");
+    expect(version.model).toBe("gpt-5.6-luna");
+
+    expect(JSON.stringify(recorded)).not.toContain("claude");
+    expect(JSON.stringify(recorded)).not.toContain("anthropic");
+
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "ai_agent.created",
@@ -289,26 +289,26 @@ describe("POST /api/v1/ai/agents — o par efetivo gravado (issue #2377)", () =>
     );
   });
 
-  it("sem par sustentável a criação é RECUSADA antes de qualquer insert", async () => {
-    llmDaOrganizacao = { provider: "openai", default_model: "claude-sonnet-5" };
-    catalogo = [];
+  it("without sustainable pair creation is REFUSED before any insertion", async () => {
+    llmOfOrganization = { provider: "openai", default_model: "claude-sonnet-5" };
+    catalog = [];
 
-    const res = await (
+    const response = await (
       await import("@/app/api/v1/ai/agents/route")
     ).POST(post({ name: "Tobias", system_prompt: "Você é o Tobias, atendente da loja." }));
 
-    expect(res.status, await res.clone().text()).toBe(422);
-    const corpo = (await res.json()) as { error?: { message?: string } };
-    expect(corpo.error?.message).toContain("openai");
-    expect(gravados.ai_agents).toBeUndefined();
-    expect(gravados.ai_agent_versions).toBeUndefined();
+    expect(response.status, await response.clone().text()).toBe(422);
+    const body = (await response.json()) as { error?: { message?: string } };
+    expect(body.error?.message).toContain("openai");
+    expect(recorded.ai_agents).toBeUndefined();
+    expect(recorded.ai_agent_versions).toBeUndefined();
   });
 
-  it("o log da criação diz provedor, modelo, finalidade e origem — e só isso", async () => {
-    llmDaOrganizacao = { provider: "openai", default_model: "gpt-5.6-luna" };
+  it("the creation log says provider, model, purpose and origin — and that's it", async () => {
+    llmOfOrganization = { provider: "openai", default_model: "gpt-5.6-luna" };
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     try {
-      const res = await (
+      const response = await (
         await import("@/app/api/v1/ai/agents/route")
       ).POST(
         post({
@@ -317,22 +317,22 @@ describe("POST /api/v1/ai/agents — o par efetivo gravado (issue #2377)", () =>
           model: "anthropic/claude-haiku-4-5",
         }),
       );
-      expect(res.status, await res.clone().text()).toBe(201);
-      const linhas = log.mock.calls
-        .map(([primeira]) => String(primeira))
-        .filter((linha) => linha.includes("par provedor+modelo"));
-      expect(linhas).toHaveLength(1);
-      const registro = JSON.parse(linhas[0]!) as Record<string, unknown>;
-      expect(registro).toMatchObject({
+      expect(response.status, await response.clone().text()).toBe(201);
+      const rows = log.mock.calls
+        .map(([first]) => String(first))
+        .filter((row) => row.includes("par provedor+modelo"));
+      expect(rows).toHaveLength(1);
+      const record = JSON.parse(rows[0]!) as Record<string, unknown>;
+      expect(record).toMatchObject({
         purpose: "agent_turn",
         provider: "anthropic",
         model: "claude-haiku-4-5",
         origem_da_configuracao: "informado",
         organization_id: ORG,
       });
-      // Nem chave, nem prompt, nem telefone, nem conteúdo de conversa.
-      expect(linhas[0]).not.toContain("secreto");
-      expect(linhas[0]).not.toContain("sk-");
+
+      expect(rows[0]).not.toContain("secreto");
+      expect(rows[0]).not.toContain("sk-");
     } finally {
       log.mockRestore();
     }

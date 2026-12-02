@@ -10,7 +10,7 @@ import { renovarToken } from "./token";
 import { VERSAO_DA_API_DO_GOOGLE_ADS } from "./versao-da-api";
 
 const BASE = "https://googleads.googleapis.com";
-const PRAZO_MS = 15_000;
+const DEADLINE_MS = 15_000;
 
 export type FalhaDaApiGoogle =
   | "sem_developer_token"
@@ -30,7 +30,7 @@ export interface ConexaoGoogleParaApi {
   loginCustomerId: string | null;
 }
 
-const soDigitos = (v: string) => v.replace(/\D/g, "");
+const onlyDigits = (v: string) => v.replace(/\D/g, "");
 
 /** Lê a autorização e a conta da organização. Nunca devolve o token para o browser. */
 export async function lerConexaoGoogleParaApi(
@@ -44,18 +44,18 @@ export async function lerConexaoGoogleParaApi(
     .eq("platform", "google_ads")
     .maybeSingle();
   if (error) return { ok: false, falha: "transitorio", detalhe: "Reading the connection failed." };
-  const linha = data as {
+  const row = data as {
     google_refresh_token_encrypted: string | null;
     google_customer_id: string | null;
     google_login_customer_id: string | null;
   } | null;
-  if (!linha?.google_refresh_token_encrypted || !linha.google_customer_id)
+  if (!row?.google_refresh_token_encrypted || !row.google_customer_id)
     return {
       ok: false,
       falha: "sem_conexao",
       detalhe: "Connect Google and provide the ad account first.",
     };
-  const refreshToken = await decryptWebhookSecret(admin, linha.google_refresh_token_encrypted);
+  const refreshToken = await decryptWebhookSecret(admin, row.google_refresh_token_encrypted);
   if (!refreshToken)
     return {
       ok: false,
@@ -66,15 +66,15 @@ export async function lerConexaoGoogleParaApi(
     ok: true,
     dados: {
       refreshToken,
-      customerId: soDigitos(linha.google_customer_id),
-      loginCustomerId: linha.google_login_customer_id
-        ? soDigitos(linha.google_login_customer_id)
+      customerId: onlyDigits(row.google_customer_id),
+      loginCustomerId: row.google_login_customer_id
+        ? onlyDigits(row.google_login_customer_id)
         : null,
     },
   };
 }
 
-const erroDoGoogle = z.object({
+const errorOfGoogle = z.object({
   error: z
     .object({
       code: z.number().optional(),
@@ -88,29 +88,29 @@ const erroDoGoogle = z.object({
 /** Traduz a recusa do Google no que a pessoa precisa fazer. */
 export function classificarRecusa(
   status: number,
-  corpo: unknown,
+  body: unknown,
 ): { falha: FalhaDaApiGoogle; detalhe: string } {
-  const lido = erroDoGoogle.safeParse(corpo);
-  const mensagem = lido.success ? (lido.data.error.message ?? "") : "";
-  const bruto = JSON.stringify(corpo ?? "");
+  const read = errorOfGoogle.safeParse(body);
+  const message = read.success ? (read.data.error.message ?? "") : "";
+  const raw = JSON.stringify(body ?? "");
   if (status === 429 || status >= 500)
     return {
       falha: "transitorio",
       detalhe: `Google unavailable right now (HTTP ${status}). Try again.`,
     };
-  if (/SCOPE_INSUFFICIENT|insufficient authentication scopes/i.test(bruto))
+  if (/SCOPE_INSUFFICIENT|insufficient authentication scopes/i.test(raw))
     return {
       falha: "reconectar",
       detalhe:
         "The Google authorization doesn't include Google Ads. Click Reconnect and authorize again.",
     };
-  if (/DEVELOPER_TOKEN_NOT_APPROVED|DEVELOPER_TOKEN_PROHIBITED/.test(bruto))
+  if (/DEVELOPER_TOKEN_NOT_APPROVED|DEVELOPER_TOKEN_PROHIBITED/.test(raw))
     return {
       falha: "sem_developer_token",
       detalhe:
         "This installation's developer token hasn't been approved by Google for real accounts yet.",
     };
-  if (status === 401 || status === 403 || /USER_PERMISSION_DENIED|CUSTOMER_NOT_ENABLED/.test(bruto))
+  if (status === 401 || status === 403 || /USER_PERMISSION_DENIED|CUSTOMER_NOT_ENABLED/.test(raw))
     return {
       falha: "sem_permissao",
       detalhe:
@@ -118,14 +118,14 @@ export function classificarRecusa(
     };
   return {
     falha: "recusado",
-    detalhe: mensagem.slice(0, 300) || `Google recusou (HTTP ${status}).`,
+    detalhe: message.slice(0, 300) || `Google recusou (HTTP ${status}).`,
   };
 }
 
-async function chamar(
-  conexao: ConexaoGoogleParaApi,
-  caminho: string,
-  corpo: unknown,
+async function call(
+  connection: ConexaoGoogleParaApi,
+  path: string,
+  body: unknown,
 ): Promise<RespostaDaApiGoogle<unknown>> {
   const app = configuracaoDoGoogleAds("google_ads");
   if (!app)
@@ -135,7 +135,7 @@ async function chamar(
       detalhe:
         "This installation doesn't have GOOGLE_ADS_DEVELOPER_TOKEN. Without it, the action ID can only be entered by hand.",
     };
-  const token = await renovarToken(app, conexao.refreshToken, { agora: new Date() });
+  const token = await renovarToken(app, connection.refreshToken, { agora: new Date() });
   if (!token.ok)
     return {
       ok: false,
@@ -147,31 +147,31 @@ async function chamar(
     authorization: `Bearer ${token.token.access_token}`,
     "developer-token": app.developerToken,
   };
-  if (conexao.loginCustomerId) headers["login-customer-id"] = conexao.loginCustomerId;
-  let resposta: Response;
+  if (connection.loginCustomerId) headers["login-customer-id"] = connection.loginCustomerId;
+  let response: Response;
   try {
-    resposta = await fetch(
-      `${BASE}/${VERSAO_DA_API_DO_GOOGLE_ADS}/customers/${conexao.customerId}/${caminho}`,
+    response = await fetch(
+      `${BASE}/${VERSAO_DA_API_DO_GOOGLE_ADS}/customers/${connection.customerId}/${path}`,
       {
         method: "POST",
         headers,
-        body: JSON.stringify(corpo),
-        signal: AbortSignal.timeout(PRAZO_MS),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(DEADLINE_MS),
         cache: "no-store",
       },
     );
   } catch {
     return { ok: false, falha: "transitorio", detalhe: "No response from Google. Try again." };
   }
-  const json = await resposta.json().catch(() => null);
-  if (!resposta.ok) {
-    const recusa = classificarRecusa(resposta.status, json);
+  const json = await response.json().catch(() => null);
+  if (!response.ok) {
+    const refusal = classificarRecusa(response.status, json);
     logger.warn("[google-ads.api] chamada recusada", {
-      caminho: caminho.split(":")[0],
-      status: resposta.status,
-      falha: recusa.falha,
+      caminho: path.split(":")[0],
+      status: response.status,
+      falha: refusal.falha,
     });
-    return { ok: false, ...recusa };
+    return { ok: false, ...refusal };
   }
   return { ok: true, dados: json };
 }
@@ -187,7 +187,7 @@ export interface AcaoDeConversao {
   primaria: boolean;
 }
 
-const linhaDeAcao = z.object({
+const rowOfAction = z.object({
   conversionAction: z
     .object({
       id: z.union([z.string(), z.number()]).transform(String),
@@ -202,18 +202,18 @@ const linhaDeAcao = z.object({
 
 /** Só as ações que aceitam importação offline de cliques (`UPLOAD_CLICKS`). */
 export async function listarAcoesDeConversao(
-  conexao: ConexaoGoogleParaApi,
+  connection: ConexaoGoogleParaApi,
 ): Promise<RespostaDaApiGoogle<AcaoDeConversao[]>> {
-  const resposta = await chamar(conexao, "googleAds:search", {
+  const response = await call(connection, "googleAds:search", {
     query:
       "SELECT conversion_action.id, conversion_action.name, conversion_action.category, conversion_action.type, conversion_action.status, conversion_action.primary_for_goal FROM conversion_action WHERE conversion_action.type = 'UPLOAD_CLICKS' AND conversion_action.status != 'REMOVED' ORDER BY conversion_action.name",
   });
-  if (!resposta.ok) return resposta;
-  const resultados = z
+  if (!response.ok) return response;
+  const results = z
     .object({ results: z.array(z.unknown()).optional() })
-    .safeParse(resposta.dados);
-  const acoes = (resultados.success ? (resultados.data.results ?? []) : []).flatMap((r) => {
-    const l = linhaDeAcao.safeParse(r);
+    .safeParse(response.dados);
+  const actions = (results.success ? (results.data.results ?? []) : []).flatMap((r) => {
+    const l = rowOfAction.safeParse(r);
     if (!l.success) return [];
     const a = l.data.conversionAction;
     return [
@@ -227,43 +227,43 @@ export async function listarAcoesDeConversao(
       },
     ];
   });
-  return { ok: true, dados: acoes };
+  return { ok: true, dados: actions };
 }
 
 /** Sufixo curto contra colisão de nome com ações que já existem na conta. */
-export function sufixoDaAcao(aleatorio: () => number = Math.random): string {
-  const alfabeto = "abcdefghjkmnpqrstuvwxyz23456789";
+export function sufixoDaAcao(random: () => number = Math.random): string {
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
   let s = "";
-  for (let i = 0; i < 5; i++) s += alfabeto[Math.floor(aleatorio() * alfabeto.length)];
+  for (let i = 0; i < 5; i++) s += alphabet[Math.floor(random() * alphabet.length)];
   return s;
 }
 
 export async function criarAcaoDeConversao(
-  conexao: ConexaoGoogleParaApi,
-  pedido: { nome: string; categoria: string; incluirEmConversoes: boolean; sufixo?: string },
+  connection: ConexaoGoogleParaApi,
+  request: { nome: string; categoria: string; incluirEmConversoes: boolean; sufixo?: string },
 ): Promise<RespostaDaApiGoogle<{ id: string; nome: string }>> {
-  const nome = `${pedido.nome.trim().slice(0, 80)} #${pedido.sufixo ?? sufixoDaAcao()}`;
-  const resposta = await chamar(conexao, "conversionActions:mutate", {
+  const name = `${request.nome.trim().slice(0, 80)} #${request.sufixo ?? sufixoDaAcao()}`;
+  const response = await call(connection, "conversionActions:mutate", {
     operations: [
       {
         create: {
-          name: nome,
+          name: name,
           type: "UPLOAD_CLICKS",
-          category: pedido.categoria,
+          category: request.categoria,
           status: "ENABLED",
-          primaryForGoal: pedido.incluirEmConversoes,
+          primaryForGoal: request.incluirEmConversoes,
           countingType: "ONE_PER_CLICK",
           valueSettings: { alwaysUseDefaultValue: false, defaultValue: 0 },
         },
       },
     ],
   });
-  if (!resposta.ok) return resposta;
-  const lida = z
+  if (!response.ok) return response;
+  const readLocal = z
     .object({ results: z.array(z.object({ resourceName: z.string() })).min(1) })
-    .safeParse(resposta.dados);
-  const id = lida.success
-    ? /conversionActions\/(\d+)$/.exec(lida.data.results[0]!.resourceName)?.[1]
+    .safeParse(response.dados);
+  const id = readLocal.success
+    ? /conversionActions\/(\d+)$/.exec(readLocal.data.results[0]!.resourceName)?.[1]
     : null;
   if (!id)
     return {
@@ -271,7 +271,7 @@ export async function criarAcaoDeConversao(
       falha: "transitorio",
       detalhe: "Google didn't return the ID of the created action.",
     };
-  return { ok: true, dados: { id, nome } };
+  return { ok: true, dados: { id, nome: name } };
 }
 
 // ── Métricas de campanha ────────────────────────────────────────────────────
@@ -286,7 +286,7 @@ export interface CampanhaGoogle {
   conversoes: number;
 }
 
-const linhaDeCampanha = z.object({
+const rowOfCampaign = z.object({
   campaign: z.object({
     id: z.union([z.string(), z.number()]).transform(String),
     name: z.string().default(""),
@@ -302,42 +302,42 @@ const linhaDeCampanha = z.object({
     .default({}),
 });
 
-const numero = (v: string | number | undefined) => {
+const number = (v: string | number | undefined) => {
   const n = Number(v ?? 0);
   return Number.isFinite(n) ? n : 0;
 };
 
 /** Datas em YYYY-MM-DD, no fuso da conta de anúncios (é como o Google agrega). */
 export async function lerCampanhas(
-  conexao: ConexaoGoogleParaApi,
-  periodo: { de: string; ate: string },
+  connection: ConexaoGoogleParaApi,
+  period: { de: string; ate: string },
 ): Promise<RespostaDaApiGoogle<CampanhaGoogle[]>> {
   const data = /^\d{4}-\d{2}-\d{2}$/;
-  if (!data.test(periodo.de) || !data.test(periodo.ate))
+  if (!data.test(period.de) || !data.test(period.ate))
     return { ok: false, falha: "recusado", detalhe: "Invalid period." };
-  const resposta = await chamar(conexao, "googleAds:search", {
-    query: `SELECT campaign.id, campaign.name, campaign.status, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM campaign WHERE segments.date BETWEEN '${periodo.de}' AND '${periodo.ate}' AND campaign.status != 'REMOVED' ORDER BY metrics.cost_micros DESC LIMIT 200`,
+  const response = await call(connection, "googleAds:search", {
+    query: `SELECT campaign.id, campaign.name, campaign.status, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM campaign WHERE segments.date BETWEEN '${period.de}' AND '${period.ate}' AND campaign.status != 'REMOVED' ORDER BY metrics.cost_micros DESC LIMIT 200`,
   });
-  if (!resposta.ok) return resposta;
-  const resultados = z
+  if (!response.ok) return response;
+  const results = z
     .object({ results: z.array(z.unknown()).optional() })
-    .safeParse(resposta.dados);
-  const campanhas = (resultados.success ? (resultados.data.results ?? []) : []).flatMap((r) => {
-    const l = linhaDeCampanha.safeParse(r);
+    .safeParse(response.dados);
+  const campaigns = (results.success ? (results.data.results ?? []) : []).flatMap((r) => {
+    const l = rowOfCampaign.safeParse(r);
     if (!l.success) return [];
     return [
       {
         id: l.data.campaign.id,
         nome: l.data.campaign.name,
         status: l.data.campaign.status,
-        impressoes: numero(l.data.metrics.impressions),
-        cliques: numero(l.data.metrics.clicks),
-        custo: numero(l.data.metrics.costMicros) / 1_000_000,
-        conversoes: numero(l.data.metrics.conversions),
+        impressoes: number(l.data.metrics.impressions),
+        cliques: number(l.data.metrics.clicks),
+        custo: number(l.data.metrics.costMicros) / 1_000_000,
+        conversoes: number(l.data.metrics.conversions),
       },
     ];
   });
-  return { ok: true, dados: campanhas };
+  return { ok: true, dados: campaigns };
 }
 
 // ── Recursos de mensagem (WhatsApp) ─────────────────────────────────────────
@@ -349,7 +349,7 @@ export interface RecursoDeMensagem {
   telefone: string | null;
 }
 
-const linhaDeRecurso = z.object({
+const rowOfResource = z.object({
   asset: z
     .object({
       id: z.union([z.string(), z.number()]).transform(String),
@@ -372,18 +372,18 @@ const linhaDeRecurso = z.object({
  * restringe este recurso por lista de permissão na API:
  */
 export async function listarRecursosDeMensagem(
-  conexao: ConexaoGoogleParaApi,
+  connection: ConexaoGoogleParaApi,
 ): Promise<RespostaDaApiGoogle<RecursoDeMensagem[]>> {
-  const resposta = await chamar(conexao, "googleAds:search", {
+  const response = await call(connection, "googleAds:search", {
     query:
       "SELECT asset.id, asset.name, asset.business_message_asset.starter_message, asset.business_message_asset.whatsapp_info.country_code, asset.business_message_asset.whatsapp_info.phone_number FROM asset WHERE asset.type = 'BUSINESS_MESSAGE'",
   });
-  if (!resposta.ok) return resposta;
-  const resultados = z
+  if (!response.ok) return response;
+  const results = z
     .object({ results: z.array(z.unknown()).optional() })
-    .safeParse(resposta.dados);
-  const recursos = (resultados.success ? (resultados.data.results ?? []) : []).flatMap((r) => {
-    const l = linhaDeRecurso.safeParse(r);
+    .safeParse(response.dados);
+  const resources = (results.success ? (results.data.results ?? []) : []).flatMap((r) => {
+    const l = rowOfResource.safeParse(r);
     const msg = l.success ? l.data.asset.businessMessageAsset?.starterMessage?.trim() : "";
     if (!l.success || !msg) return [];
     const w = l.data.asset.businessMessageAsset?.whatsappInfo;
@@ -396,5 +396,5 @@ export async function listarRecursosDeMensagem(
       },
     ];
   });
-  return { ok: true, dados: recursos };
+  return { ok: true, dados: resources };
 }

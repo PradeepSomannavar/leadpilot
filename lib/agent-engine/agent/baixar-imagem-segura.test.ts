@@ -2,19 +2,19 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, it, vi } from "vitest";
 
-const rede = vi.hoisted(() => ({ opcoes: [] as Array<{ agent?: unknown }> }));
+const network = vi.hoisted(() => ({ opcoes: [] as Array<{ agent?: unknown }> }));
 
 vi.mock("node:dns/promises", () => {
   const lookup = async () => [{ address: "93.184.216.34", family: 4 }];
   return { lookup, default: { lookup } };
 });
-// A requisição real (só neste mock): guarda as opções e falha, sem abrir conexão.
+
 vi.mock("node:https", () => {
-  const request = (_url: URL, opcoes: { agent?: unknown }) => {
-    rede.opcoes.push(opcoes);
+  const request = (_url: URL, options: { agent?: unknown }) => {
+    network.opcoes.push(options);
     const req = {
-      on(evento: string, ouvir: (erro: Error) => void) {
-        if (evento === "error") queueMicrotask(() => ouvir(new Error("sem rede no teste")));
+      on(event: string, listen: (errorLocal: Error) => void) {
+        if (event === "error") queueMicrotask(() => listen(new Error("sem rede no teste")));
         return req;
       },
       end() {},
@@ -34,60 +34,60 @@ import {
   type RespostaDeRede,
 } from "./baixar-imagem-segura";
 
-// Nenhum teste deste arquivo abre conexão nem consulta DNS de verdade: as dependências
-// de rede entram por `deps`, e a versão real roda só sobre os mocks acima.
+
+
 
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 1)]);
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]);
 const WEBP = Buffer.concat([Buffer.from("RIFF"), Buffer.from([0, 0, 0, 0]), Buffer.from("WEBP"), Buffer.alloc(16, 1)]);
-const IP_PUBLICO = "93.184.216.34";
+const IP_AUDIENCE = "93.184.216.34";
 
-function resposta(
-  partes: Buffer[],
-  opcoes: { status?: number; contentType?: string | undefined } = {},
+function reply(
+  parts: Buffer[],
+  optionsLocal: { status?: number; contentType?: string | undefined } = {},
 ) {
-  const contador = { lidos: 0, descartado: false };
-  const corpo = (async function* () {
-    for (const parte of partes) {
-      contador.lidos += 1;
-      yield parte;
+  const counter = { lidos: 0, descartado: false };
+  const body = (async function* () {
+    for (const part of parts) {
+      counter.lidos += 1;
+      yield part;
     }
   })();
   const resp: RespostaDeRede = {
-    status: opcoes.status ?? 200,
-    contentType: "contentType" in opcoes ? opcoes.contentType : "image/jpeg",
-    corpo,
+    status: optionsLocal.status ?? 200,
+    contentType: "contentType" in optionsLocal ? optionsLocal.contentType : "image/jpeg",
+    corpo: body,
     descartar: () => {
-      contador.descartado = true;
+      counter.descartado = true;
     },
   };
-  return { resp, contador };
+  return { resp, contador: counter };
 }
 
-function deps(resp: RespostaDeRede, ips: string[] = [IP_PUBLICO]) {
-  const requisitar = vi.fn(async () => resp);
-  const resolver = vi.fn(async () => ips.map((address) => ({ address, family: 4 })));
-  return { deps: { requisitar, resolver } as DepsDeDownload, requisitar, resolver };
+function deps(resp: RespostaDeRede, ips: string[] = [IP_AUDIENCE]) {
+  const requestLocal = vi.fn(async () => resp);
+  const resolve = vi.fn(async () => ips.map((address) => ({ address, family: 4 })));
+  return { deps: { requisitar: requestLocal, resolver: resolve } as DepsDeDownload, requisitar: requestLocal, resolver: resolve };
 }
 
 const URL_JPG = "https://exemplo.test/receitas/casa-1.jpg";
 
-describe("baixarImagemSegura — o IP validado é o IP da conexão (sem rebinding)", () => {
-  it("o resolver é chamado UMA vez e a conexão vai para o IP da checagem, com o hostname da URL", async () => {
-    const { resp } = resposta([JPEG]);
-    const requisitar = vi.fn(async () => resp);
-    // Se o DNS fosse consultado de novo, devolveria um IP interno. Não pode ser usado.
-    const resolver = vi
+describe("baixarImagemSegura — the validated IP is the connection IP, without rebinding", () => {
+  it("resolves ONCE and connects to the checked IP using the URL hostname", async () => {
+    const { resp } = reply([JPEG]);
+    const requestLocal2 = vi.fn(async () => resp);
+
+    const resolveLocal = vi
       .fn()
-      .mockResolvedValueOnce([{ address: IP_PUBLICO, family: 4 }])
+      .mockResolvedValueOnce([{ address: IP_AUDIENCE, family: 4 }])
       .mockResolvedValue([{ address: "10.0.0.5", family: 4 }]);
 
-    const r = await baixarImagemSegura(URL_JPG, { requisitar, resolver } as DepsDeDownload);
+    const r = await baixarImagemSegura(URL_JPG, { requisitar: requestLocal2, resolver: resolveLocal } as DepsDeDownload);
 
-    expect(resolver).toHaveBeenCalledTimes(1);
-    expect(requisitar).toHaveBeenCalledTimes(1);
-    const args = (requisitar.mock.calls[0] as unknown as [unknown])[0] as { url: URL; ip: string; family: number; timeoutMs: number };
-    expect(args.ip).toBe(IP_PUBLICO);
+    expect(resolveLocal).toHaveBeenCalledTimes(1);
+    expect(requestLocal2).toHaveBeenCalledTimes(1);
+    const args = (requestLocal2.mock.calls[0] as unknown as [unknown])[0] as { url: URL; ip: string; family: number; timeoutMs: number };
+    expect(args.ip).toBe(IP_AUDIENCE);
     expect(args.family).toBe(4);
     expect(args.url.hostname).toBe("exemplo.test");
     expect(args.timeoutMs).toBe(8000);
@@ -95,34 +95,34 @@ describe("baixarImagemSegura — o IP validado é o IP da conexão (sem rebindin
   });
 });
 
-describe("baixarImagemSegura — a requisição real", () => {
-  it("não usa o pool global: a conexão presa ao IP validado não serve a outra requisição", async () => {
-    rede.opcoes.length = 0;
+describe("baixarImagemSegura — the real request", () => {
+  it("does not use the global pool: a connection pinned to a validated IP cannot serve another request", async () => {
+    network.opcoes.length = 0;
     const r = await baixarImagemSegura("https://exemplo.test/x.jpg");
     expect(r).toEqual({ ok: false, motivo: "download_falhou" });
-    expect(rede.opcoes).toHaveLength(1);
-    expect(rede.opcoes[0]!.agent).toBe(false);
+    expect(network.opcoes).toHaveLength(1);
+    expect(network.opcoes[0]!.agent).toBe(false);
   });
 });
 
-describe("baixarImagemSegura — destino interno é recusado antes de conectar", () => {
+describe("baixarImagemSegura — rejects internal destinations before connecting", () => {
   it.each([
     ["metadado de nuvem (literal)", "http://169.254.169.254/x.jpg"],
     ["localhost", "http://localhost/x.png"],
     ["IP privado literal", "https://10.0.0.5/x.webp"],
     ["IPv6 literal", "https://[::1]/x.jpg"],
-    // Faixas que só a conferência do IP literal pega: a guarda textual não as conhece.
+
     ["faixa compartilhada (literal)", "https://100.64.0.1/x.jpg"],
     ["metadado em faixa compartilhada (literal)", "https://100.100.100.200/x.jpg"],
     ["faixa de benchmark (literal)", "https://198.18.0.1/x.jpg"],
     ["multicast (literal)", "https://224.0.0.1/x.jpg"],
-  ])("recusa %s sem resolver nem conectar", async (_nome, url) => {
-    const { resp } = resposta([JPEG]);
-    const { deps: d, requisitar, resolver } = deps(resp);
+  ])("rejects %s without resolving or connecting", async (_name, url) => {
+    const { resp } = reply([JPEG]);
+    const { deps: d, requisitar: requestLocal3, resolver: resolveLocal2 } = deps(resp);
     const r = await baixarImagemSegura(url, d);
     expect(r.ok).toBe(false);
-    expect(requisitar).not.toHaveBeenCalled();
-    expect(resolver).not.toHaveBeenCalled();
+    expect(requestLocal3).not.toHaveBeenCalled();
+    expect(resolveLocal2).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -130,59 +130,59 @@ describe("baixarImagemSegura — destino interno é recusado antes de conectar",
     ["rede do compose", ["10.0.0.5"]],
     ["loopback", ["127.0.0.1"]],
     ["IPv6 loopback", ["::1"]],
-    ["um interno entre públicos", [IP_PUBLICO, "10.0.0.5", "93.184.216.35"]],
-  ])("domínio público que resolve para %s é recusado", async (_nome, ips) => {
-    const { resp } = resposta([JPEG]);
-    const { deps: d, requisitar } = deps(resp, ips);
+    ["um interno entre públicos", [IP_AUDIENCE, "10.0.0.5", "93.184.216.35"]],
+  ])("rejects a public domain resolving to %s", async (_nameLocal, ips) => {
+    const { resp } = reply([JPEG]);
+    const { deps: d, requisitar: requestLocal4 } = deps(resp, ips);
     const r = await baixarImagemSegura(URL_JPG, d);
     expect(r).toEqual({ ok: false, motivo: "destino_interno" });
-    expect(requisitar).not.toHaveBeenCalled();
+    expect(requestLocal4).not.toHaveBeenCalled();
   });
 
-  it("DNS que falha é recusa, não conexão às cegas", async () => {
-    const { resp } = resposta([JPEG]);
-    const requisitar = vi.fn(async () => resp);
-    const resolver = vi.fn(async () => {
+  it("DNS failure means rejection, not a blind connection", async () => {
+    const { resp } = reply([JPEG]);
+    const requestLocal5 = vi.fn(async () => resp);
+    const resolveLocal3 = vi.fn(async () => {
       throw new Error("ENOTFOUND");
     });
-    const r = await baixarImagemSegura(URL_JPG, { requisitar, resolver } as DepsDeDownload);
+    const r = await baixarImagemSegura(URL_JPG, { requisitar: requestLocal5, resolver: resolveLocal3 } as DepsDeDownload);
     expect(r).toEqual({ ok: false, motivo: "dns_falhou" });
-    expect(requisitar).not.toHaveBeenCalled();
+    expect(requestLocal5).not.toHaveBeenCalled();
   });
 });
 
-describe("baixarImagemSegura — redirect nunca é seguido", () => {
-  it.each([301, 302, 307])("status %i vira redirect_recusado, uma única requisição", async (status) => {
-    const { resp, contador } = resposta([], { status, contentType: undefined });
-    const { deps: d, requisitar } = deps(resp);
+describe("baixarImagemSegura — never follows redirects", () => {
+  it.each([301, 302, 307])("status %i becomes redirect_recusado, with a single request", async (status) => {
+    const { resp, contador: counterLocal } = reply([], { status, contentType: undefined });
+    const { deps: d, requisitar: requestLocal6 } = deps(resp);
     const r = await baixarImagemSegura(URL_JPG, d);
     expect(r).toEqual({ ok: false, motivo: "redirect_recusado" });
-    expect(requisitar).toHaveBeenCalledTimes(1);
-    expect(contador.descartado).toBe(true);
+    expect(requestLocal6).toHaveBeenCalledTimes(1);
+    expect(counterLocal.descartado).toBe(true);
   });
 
-  it("só 200 passa: 404 vira status_nao_200", async () => {
-    const { resp } = resposta([JPEG], { status: 404 });
+  it("only 200 passes: 404 becomes status_nao_200", async () => {
+    const { resp } = reply([JPEG], { status: 404 });
     const { deps: d } = deps(resp);
     expect(await baixarImagemSegura(URL_JPG, d)).toEqual({ ok: false, motivo: "status_nao_200" });
   });
 });
 
-describe("baixarImagemSegura — conteúdo conferido: tipo declarado, extensão e bytes mágicos", () => {
-  it("content-type text/html numa URL .jpg vira conteudo_nao_e_imagem", async () => {
-    const { resp } = resposta([JPEG], { contentType: "text/html" });
+describe("baixarImagemSegura — checks declared type, extension and magic bytes", () => {
+  it("content-type text/html at a .jpg URL becomes conteudo_nao_e_imagem", async () => {
+    const { resp } = reply([JPEG], { contentType: "text/html" });
     const { deps: d } = deps(resp);
     expect(await baixarImagemSegura(URL_JPG, d)).toEqual({ ok: false, motivo: "conteudo_nao_e_imagem" });
   });
 
-  it("content-type image/png numa URL .jpg é divergência com a extensão", async () => {
-    const { resp } = resposta([JPEG], { contentType: "image/png" });
+  it("content-type image/png at a .jpg URL conflicts with the extension", async () => {
+    const { resp } = reply([JPEG], { contentType: "image/png" });
     const { deps: d } = deps(resp);
     expect(await baixarImagemSegura(URL_JPG, d)).toEqual({ ok: false, motivo: "conteudo_nao_e_imagem" });
   });
 
-  it("content-type image/png com bytes de JPEG numa URL .png é recusado pelos bytes", async () => {
-    const { resp } = resposta([JPEG], { contentType: "image/png" });
+  it("rejects content-type image/png with JPEG bytes at a .png URL based on bytes", async () => {
+    const { resp } = reply([JPEG], { contentType: "image/png" });
     const { deps: d } = deps(resp);
     expect(await baixarImagemSegura("https://exemplo.test/x.png", d)).toEqual({
       ok: false,
@@ -190,20 +190,20 @@ describe("baixarImagemSegura — conteúdo conferido: tipo declarado, extensão 
     });
   });
 
-  it("content-type com parâmetro (image/jpeg; charset=binary) passa", async () => {
-    const { resp } = resposta([JPEG], { contentType: "image/jpeg; charset=binary" });
+  it("accepts content-type parameters (image/jpeg; charset=binary)", async () => {
+    const { resp } = reply([JPEG], { contentType: "image/jpeg; charset=binary" });
     const { deps: d } = deps(resp);
     expect(await baixarImagemSegura(URL_JPG, d)).toEqual({ ok: true, bytes: JPEG, mime: "image/jpeg" });
   });
 
-  it("PNG e WebP com bytes mágicos corretos passam", async () => {
-    const png = resposta([PNG], { contentType: "image/png" });
+  it("accepts PNG and WebP with correct magic bytes", async () => {
+    const png = reply([PNG], { contentType: "image/png" });
     expect(await baixarImagemSegura("https://exemplo.test/x.png", deps(png.resp).deps)).toEqual({
       ok: true,
       bytes: PNG,
       mime: "image/png",
     });
-    const webp = resposta([WEBP], { contentType: "image/webp" });
+    const webp = reply([WEBP], { contentType: "image/webp" });
     expect(await baixarImagemSegura("https://exemplo.test/x.webp", deps(webp.resp).deps)).toEqual({
       ok: true,
       bytes: WEBP,
@@ -212,50 +212,50 @@ describe("baixarImagemSegura — conteúdo conferido: tipo declarado, extensão 
   });
 });
 
-describe("baixarImagemSegura — teto de 5 MB: para de ler ao passar", () => {
-  it("corpo acima do teto aborta sem ler o resto", async () => {
-    const pedaco = Buffer.alloc(1024 * 1024, 0xff);
-    const partes = Array.from({ length: 10 }, () => pedaco);
-    const { resp, contador } = resposta(partes);
+describe("baixarImagemSegura — 5 MB cap: stops reading when exceeded", () => {
+  it("an oversized body aborts without reading the rest", async () => {
+    const chunk = Buffer.alloc(1024 * 1024, 0xff);
+    const partsLocal = Array.from({ length: 10 }, () => chunk);
+    const { resp, contador: counterLocal2 } = reply(partsLocal);
     const { deps: d } = deps(resp);
     const r = await baixarImagemSegura(URL_JPG, d);
     expect(r).toEqual({ ok: false, motivo: "imagem_grande_demais" });
-    // 5 MB cabem em 5 pedaços; o 6º estoura o teto, e os 4 últimos nunca são lidos.
-    expect(contador.lidos).toBe(6);
-    expect(contador.descartado).toBe(true);
+
+    expect(counterLocal2.lidos).toBe(6);
+    expect(counterLocal2.descartado).toBe(true);
   });
 
-  it("lerComTeto aceita exatamente o teto", async () => {
-    const pedaco = Buffer.alloc(TETO_DE_BYTES_DA_IMAGEM, 1);
-    const corpo = (async function* () {
-      yield pedaco;
+  it("lerComTeto accepts exactly the cap", async () => {
+    const chunkLocal = Buffer.alloc(TETO_DE_BYTES_DA_IMAGEM, 1);
+    const bodyLocal = (async function* () {
+      yield chunkLocal;
     })();
-    const r = await lerComTeto(corpo, TETO_DE_BYTES_DA_IMAGEM, () => undefined);
+    const r = await lerComTeto(bodyLocal, TETO_DE_BYTES_DA_IMAGEM, () => undefined);
     expect(r.ok).toBe(true);
   });
 });
 
-describe("baixarImagemSegura — falha de rede é recusa, não exceção", () => {
-  it("requisitar que lança vira download_falhou", async () => {
-    const requisitar = vi.fn(async () => {
+describe("baixarImagemSegura — network failure means rejection, not an exception", () => {
+  it("a throwing requester becomes download_falhou", async () => {
+    const requestLocal7 = vi.fn(async () => {
       throw new Error("ECONNRESET");
     });
-    const resolver = vi.fn(async () => [{ address: IP_PUBLICO, family: 4 }]);
-    const r = await baixarImagemSegura(URL_JPG, { requisitar, resolver } as DepsDeDownload);
+    const resolveLocal4 = vi.fn(async () => [{ address: IP_AUDIENCE, family: 4 }]);
+    const r = await baixarImagemSegura(URL_JPG, { requisitar: requestLocal7, resolver: resolveLocal4 } as DepsDeDownload);
     expect(r).toEqual({ ok: false, motivo: "download_falhou" });
   });
 });
 
-describe("guardarImagemNaConversa — nome pelo conteúdo, caminho da conversa, 409 é ok", () => {
-  function storage(erro: { message: string; statusCode?: string } | null) {
-    const upload = vi.fn(async () => ({ error: erro }));
+describe("guardarImagemNaConversa — content-based name, conversation path, 409 is fine", () => {
+  function storage(errorLocal2: { message: string; statusCode?: string } | null) {
+    const upload = vi.fn(async () => ({ error: errorLocal2 }));
     const from = vi.fn(() => ({ upload }));
     return { admin: { storage: { from } }, upload, from };
   }
   const T = "aaaaaaaa-0000-4000-8000-000000000001";
   const C = "cccccccc-0000-4000-8000-000000000001";
 
-  it("grava em whatsapp-media/<tenant>/<conversa>/externa-<hash>.jpg, sem upsert", async () => {
+  it("writes whatsapp-media/<tenant>/<conversa>/externa-<hash>.jpg without upsert", async () => {
     const { admin, upload, from } = storage(null);
     const hash = createHash("sha256").update(JPEG).digest("hex").slice(0, 16);
     const r = await guardarImagemNaConversa(admin, { tenantId: T, conversationId: C, bytes: JPEG, mime: "image/jpeg" });
@@ -267,19 +267,19 @@ describe("guardarImagemNaConversa — nome pelo conteúdo, caminho da conversa, 
     expect(r).toEqual({ ok: true, storagePath: `${T}/${C}/externa-${hash}.jpg`, mime: "image/jpeg" });
   });
 
-  it("409 (já existe) é sucesso: a mesma imagem não duplica arquivo", async () => {
+  it("409 (already exists) means success: the same image does not duplicate the file", async () => {
     const { admin } = storage({ message: "The resource already exists", statusCode: "409" });
     const r = await guardarImagemNaConversa(admin, { tenantId: T, conversationId: C, bytes: JPEG, mime: "image/jpeg" });
     expect(r.ok).toBe(true);
   });
 
-  it("outro erro do Storage vira storage_falhou", async () => {
+  it("other Storage errors become storage_falhou", async () => {
     const { admin } = storage({ message: "bucket offline", statusCode: "500" });
     const r = await guardarImagemNaConversa(admin, { tenantId: T, conversationId: C, bytes: JPEG, mime: "image/jpeg" });
     expect(r).toEqual({ ok: false, motivo: "storage_falhou" });
   });
 
-  it("caminho que sai da conversa é recusado antes do upload", async () => {
+  it("rejects paths outside the conversation before uploading", async () => {
     const { admin, upload } = storage(null);
     const r = await guardarImagemNaConversa(admin, {
       tenantId: T,

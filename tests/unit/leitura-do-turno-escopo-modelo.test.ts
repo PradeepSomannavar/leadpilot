@@ -10,29 +10,29 @@ import type { McpContext } from "@/lib/mcp/types";
 import { crmRenderMessageTemplate } from "@/lib/mcp/tools/operacao";
 import { ORG_ID, makeDb, negocio } from "@/tests/helpers/stages-db-double";
 
-const MODELO = "66666666-6666-4666-8666-666666666666";
-const DO_TURNO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const OUTRO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const NEGOCIO_DO_TURNO = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const NEGOCIO_DO_OUTRO = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-const NEGOCIO_SEM_CONTATO = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-const NEGOCIO_INEXISTENTE = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+const TEMPLATE = "66666666-6666-4666-8666-666666666666";
+const SHIFT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const OTHER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const DEAL_SHIFT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const DEAL_OTHER = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const DEAL_WITHOUT_CONTACT = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+const DEAL_NONEXISTENT = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
-function banco() {
+function database() {
   const db = makeDb({
     leads: [
-      negocio(NEGOCIO_DO_TURNO, "s1", { contact_id: DO_TURNO }),
-      negocio(NEGOCIO_DO_OUTRO, "s1", { contact_id: OUTRO }),
-      negocio(NEGOCIO_SEM_CONTATO, "s1", { contact_id: null }),
+      negocio(DEAL_SHIFT, "s1", { contact_id: SHIFT }),
+      negocio(DEAL_OTHER, "s1", { contact_id: OTHER }),
+      negocio(DEAL_WITHOUT_CONTACT, "s1", { contact_id: null }),
     ],
     contacts: [
-      { id: DO_TURNO, organization_id: ORG_ID, name: "Ana", phone_number: "+5511900000001", email: null },
-      { id: OUTRO, organization_id: ORG_ID, name: "Bruno", phone_number: "+5511900000002", email: null },
+      { id: SHIFT, organization_id: ORG_ID, name: "Ana", phone_number: "+5511900000001", email: null },
+      { id: OTHER, organization_id: ORG_ID, name: "Bruno", phone_number: "+5511900000002", email: null },
     ],
   });
   (db.tabelas as unknown as Record<string, unknown[]>).message_templates = [
     {
-      id: MODELO,
+      id: TEMPLATE,
       organization_id: ORG_ID,
       owner_user_id: null,
       title: "Saudação",
@@ -42,7 +42,7 @@ function banco() {
   return db;
 }
 
-function ctx(db: ReturnType<typeof makeDb>, contatoDoTurno?: string): McpContext {
+function ctx(db: ReturnType<typeof makeDb>, contactShift?: string): McpContext {
   return {
     organizationId: ORG_ID,
     role: "ai_operator",
@@ -50,16 +50,16 @@ function ctx(db: ReturnType<typeof makeDb>, contatoDoTurno?: string): McpContext
     apiTokenId: "tok-1",
     requestId: "req-1",
     supabase: db.client as unknown as SupabaseClient,
-    ...(contatoDoTurno ? { contatoDoTurno } : {}),
+    ...(contactShift ? { contatoDoTurno: contactShift } : {}),
   };
 }
 
-type Pedido = Parameters<typeof crmRenderMessageTemplate.handler>[0];
+type Order = Parameters<typeof crmRenderMessageTemplate.handler>[0];
 
-async function preencher(pedido: Omit<Pedido, "template_id">, contatoDoTurno?: string) {
+async function fill(order: Omit<Order, "template_id">, contactShift?: string) {
   return (await crmRenderMessageTemplate.handler(
-    { template_id: MODELO, ...pedido } as Pedido,
-    ctx(banco(), contatoDoTurno),
+    { template_id: TEMPLATE, ...order } as Order,
+    ctx(database(), contactShift),
   )) as Record<string, unknown>;
 }
 
@@ -67,71 +67,71 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("crm_render_message_template com contato do turno", () => {
-  it("⭐ contact_id de outro contato é recusado, e nada dele sai", async () => {
-    const r = await preencher({ contact_id: OUTRO }, DO_TURNO);
+describe("crm_render_message_template with shift contact", () => {
+  it("⭐ contact_id of another contact is rejected, and nothing comes out of it", async () => {
+    const r = await fill({ contact_id: OTHER }, SHIFT);
 
     expect(r).toMatchObject({ permitido: false, motivo: "fora_da_conversa" });
     expect(JSON.stringify(r)).not.toContain("Bruno");
     expect(JSON.stringify(r)).not.toContain("+5511900000002");
   });
 
-  it("⭐ lead_id de negócio de outro contato é recusado", async () => {
-    const r = await preencher({ lead_id: NEGOCIO_DO_OUTRO }, DO_TURNO);
+  it("⭐ other contact's deal lead_id is declined", async () => {
+    const r = await fill({ lead_id: DEAL_OTHER }, SHIFT);
 
     expect(r).toMatchObject({ permitido: false, motivo: "fora_da_conversa" });
     expect(JSON.stringify(r)).not.toContain("Bruno");
   });
 
-  it("⭐ contact_id do turno com lead_id de outro contato também é recusado", async () => {
-    const r = await preencher({ contact_id: DO_TURNO, lead_id: NEGOCIO_DO_OUTRO }, DO_TURNO);
+  it("⭐ contact_id of shift with lead_id of other contact is also declined", async () => {
+    const r = await fill({ contact_id: SHIFT, lead_id: DEAL_OTHER }, SHIFT);
 
     expect(r).toMatchObject({ permitido: false, motivo: "fora_da_conversa" });
   });
 
-  it("negócio inexistente e negócio sem contato dão a MESMA recusa do negócio alheio", async () => {
-    const alheio = await preencher({ lead_id: NEGOCIO_DO_OUTRO }, DO_TURNO);
-    const inexistente = await preencher({ lead_id: NEGOCIO_INEXISTENTE }, DO_TURNO);
-    const semContato = await preencher({ lead_id: NEGOCIO_SEM_CONTATO }, DO_TURNO);
+  it("non-existent business and contactless business give the SAME refusal as other people's business", async () => {
+    const alheio = await fill({ lead_id: DEAL_OTHER }, SHIFT);
+    const nonexistent = await fill({ lead_id: DEAL_NONEXISTENT }, SHIFT);
+    const withoutContact = await fill({ lead_id: DEAL_WITHOUT_CONTACT }, SHIFT);
 
-    expect(inexistente).toEqual(alheio);
-    expect(semContato).toEqual(alheio);
+    expect(nonexistent).toEqual(alheio);
+    expect(withoutContact).toEqual(alheio);
   });
 
-  it("sem contact_id nem lead_id, preenche com o contato do turno", async () => {
-    const r = await preencher({}, DO_TURNO);
+  it("without contact_id or lead_id, fill in with the shift contact", async () => {
+    const r = await fill({}, SHIFT);
 
     expect(r.texto).toBe("Olá Ana, seu telefone é +5511900000001");
   });
 
-  it("contact_id do turno preenche normalmente", async () => {
-    const r = await preencher({ contact_id: DO_TURNO }, DO_TURNO);
+  it("shift contact_id fills normally", async () => {
+    const r = await fill({ contact_id: SHIFT }, SHIFT);
 
     expect(r.texto).toBe("Olá Ana, seu telefone é +5511900000001");
   });
 
-  it("lead_id igual ao contato do turno é a confusão contato × negócio: preenche com o contato", async () => {
-    const r = await preencher({ lead_id: DO_TURNO }, DO_TURNO);
+  it("lead_id equal to the shift contact is the contact × business confusion: fill in with the contact", async () => {
+    const r = await fill({ lead_id: SHIFT }, SHIFT);
 
     expect(r.texto).toBe("Olá Ana, seu telefone é +5511900000001");
   });
 
-  it("lead_id de negócio do turno preenche com o contato dele", async () => {
-    const r = await preencher({ lead_id: NEGOCIO_DO_TURNO }, DO_TURNO);
+  it("shift business lead_id fills in with his contact", async () => {
+    const r = await fill({ lead_id: DEAL_SHIFT }, SHIFT);
 
     expect(r.texto).toBe("Olá Ana, seu telefone é +5511900000001");
   });
 });
 
-describe("crm_render_message_template fora do turno — nada muda", () => {
-  it("o integrador preenche com qualquer contato da organização", async () => {
-    const r = await preencher({ contact_id: OUTRO });
+describe("crm_render_message_template out of turn — nothing changes", () => {
+  it("the integrator fills in any contact in the organization", async () => {
+    const r = await fill({ contact_id: OTHER });
 
     expect(r.texto).toBe("Olá Bruno, seu telefone é +5511900000002");
   });
 
-  it("e com qualquer negócio da organização", async () => {
-    const r = await preencher({ lead_id: NEGOCIO_DO_OUTRO });
+  it("and with any business of the organization", async () => {
+    const r = await fill({ lead_id: DEAL_OTHER });
 
     expect(r.texto).toBe("Olá Bruno, seu telefone é +5511900000002");
   });

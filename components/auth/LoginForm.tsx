@@ -17,7 +17,7 @@ import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-esp
 export function LoginForm({ next, email }: { next?: string; email?: string }) {
   const t = useT();
   const router = useRouter();
-  const { pendente: isPending, semResposta, enviar } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -34,7 +34,7 @@ export function LoginForm({ next, email }: { next?: string; email?: string }) {
     setServerError(null);
     // Server Action redirects on success — no return value reaches here.
     // On failure, an error discriminator is returned and rendered inline.
-    void enviar(() => signInWithPassword(values, next), (res) => {
+    void send(() => signInWithPassword(values, next), (res) => {
       if (!res) {
         // Should be unreachable (redirect throws), but guard anyway.
         router.replace(next || "/app");
@@ -92,7 +92,6 @@ export function LoginForm({ next, email }: { next?: string; email?: string }) {
             aria-pressed={showPassword}
             onClick={() => setShowPassword((visible) => !visible)}
           >
-            {/* Nome em sr-only, não aria-label: getByLabel(/senha/i) casa aria-label e acharia o botão junto do campo. */}
             <span className="sr-only">{t(showPassword ? "Hide password" : "Show password")}</span>
             {showPassword ? <EyeSlash size={20} aria-hidden /> : <Eye size={20} aria-hidden />}
           </button>
@@ -109,7 +108,7 @@ export function LoginForm({ next, email }: { next?: string; email?: string }) {
           {serverError}
         </div>
       )}
-      {semResposta && <AvisoSemResposta />}
+      {withoutResponse && <AvisoSemResposta />}
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? t("Signing in...") : t("Log in")}
       </Button>

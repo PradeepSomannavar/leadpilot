@@ -17,135 +17,135 @@ vi.mock("@/lib/logger", () => ({
 
 const ORG = "44444444-4444-4444-8444-444444444444";
 
-describe("a regra: 107 turnos, UM aviso", () => {
-  it("⭐ a primeira recusa ABRE; as 106 seguintes ATUALIZAM o mesmo item", () => {
-    const decisoes = [];
+describe("the rule: 107 turns, ONE warning", () => {
+  it("⭐ the first refusal OPENS; the following 106 UPDATE the same item", () => {
+    const decisions = [];
     let item: ItemDaAssinaturaAberto | null = null;
-    for (let turno = 0; turno < 107; turno += 1) {
+    for (let shift = 0; shift < 107; shift += 1) {
       const decisao = avaliarAvisoDaAssinatura(
         { conectada: false, recusa: "refresh_token_revoked" },
         item,
       );
-      decisoes.push(decisao);
-      // O que o aplicador faria depois de cada decisão.
+      decisions.push(decisao);
+
       if (decisao.acao === "abrir") item = { id: "item-1", body: decisao.corpo };
       if (decisao.acao === "atualizar") item = { id: "item-1", body: decisao.corpo };
     }
 
-    expect(decisoes.filter((d) => d.acao === "abrir")).toHaveLength(1);
-    expect(decisoes.filter((d) => d.acao === "atualizar")).toHaveLength(106);
-    expect(decisoes[0]?.acao).toBe("abrir");
-    expect(decisoes.slice(1).every((d) => d.acao === "atualizar")).toBe(true);
-    if (decisoes[0]?.acao !== "abrir") throw new Error("primeira decisão não abriu");
-    expect(decisoes[0].titulo).toBe(TITULO_DO_AVISO_DE_ASSINATURA);
-    // O corpo fala com quem atende, e diz que a cota não é o problema: foi a
-    // primeira hipótese de quem olhou o caso.
-    expect(decisoes[0].corpo).toContain("the AI doesn't reply to customers");
-    expect(decisoes[0].corpo).toContain("The subscription quota is NOT the problem");
-    // O rótulo cru da fatia 3 vira frase — `refresh_token_revoked` não pode
-    // aparecer na tela de quem administra um negócio.
-    expect(decisoes[0].corpo).not.toContain("refresh_token_revoked");
-    expect(decisoes[0].corpo).toContain("OpenAI revoked the account's access");
+    expect(decisions.filter((d) => d.acao === "abrir")).toHaveLength(1);
+    expect(decisions.filter((d) => d.acao === "atualizar")).toHaveLength(106);
+    expect(decisions[0]?.acao).toBe("abrir");
+    expect(decisions.slice(1).every((d) => d.acao === "atualizar")).toBe(true);
+    if (decisions[0]?.acao !== "abrir") throw new Error("primeira decisão não abriu");
+    expect(decisions[0].titulo).toBe(TITULO_DO_AVISO_DE_ASSINATURA);
+
+
+    expect(decisions[0].corpo).toContain("the AI doesn't reply to customers");
+    expect(decisions[0].corpo).toContain("The subscription quota is NOT the problem");
+
+
+    expect(decisions[0].corpo).not.toContain("refresh_token_revoked");
+    expect(decisions[0].corpo).toContain("OpenAI revoked the account's access");
   });
 
-  it("⭐ o login voltando RESOLVE o item aberto — e nada acontece se ele não existia", () => {
-    const resolvida = avaliarAvisoDaAssinatura({ conectada: true, recusa: null }, {
+  it("⭐ returning login RESOLVES the open item — and nothing happens if it didn't exist", () => {
+    const resolved = avaliarAvisoDaAssinatura({ conectada: true, recusa: null }, {
       id: "item-1",
       body: corpoDoAvisoDeAssinatura("invalid_grant"),
     });
-    expect(resolvida.acao).toBe("resolver");
+    expect(resolved.acao).toBe("resolver");
 
     expect(avaliarAvisoDaAssinatura({ conectada: true, recusa: null }, null)).toEqual({
       acao: "nada",
     });
   });
 
-  it("⭐ o motivo chega no formato que o turno passa (`falha:<rótulo>`), não só o rótulo puro", () => {
-    // `run-model-call.ts` grava `${r.motivo}:${r.motivoDetalhe}`; o mapa era
-    // consultado pela string inteira e todo aviso real dizia "sem motivo".
-    const corpo = corpoDoAvisoDeAssinatura("falha:refresh_token_revoked");
-    expect(corpo).toContain("OpenAI revoked the account's access — someone disconnected, or the token was changed outside of here");
-    expect(corpo).not.toContain("the login renewal failed for no identified reason");
+  it("⭐ the reason arrives in the format that the shift passes (`falha:<rótulo>`), not just the pure label", () => {
+
+
+    const body = corpoDoAvisoDeAssinatura("falha:refresh_token_revoked");
+    expect(body).toContain("OpenAI revoked the account's access — someone disconnected, or the token was changed outside of here");
+    expect(body).not.toContain("the login renewal failed for no identified reason");
     expect(corpoDoAvisoDeAssinatura("falha")).toContain("the login renewal failed for no identified reason");
   });
 
-  it("recusa que NÃO é de login não anuncia conta desconectada", () => {
+  it("refusal that is NOT login does not announce disconnected account", () => {
     expect(avaliarAvisoDaAssinatura({ conectada: false, recusa: null }, null)).toEqual({
       acao: "nada",
     });
   });
 });
 
-describe("o aplicador: o item é UM na Central", () => {
+describe("the applicator: the item is ONE in the Central", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("⭐ dois turnos seguidos: um INSERT só, e o segundo é UPDATE", async () => {
+  it("⭐ two shifts in a row: one INSERT only, and the second is UPDATE", async () => {
     const db = new FakeSupabase();
 
-    const primeiro = await sincronizarAvisoDaAssinatura(db as never, {
+    const first = await sincronizarAvisoDaAssinatura(db as never, {
       organizationId: ORG,
       conectada: false,
       recusa: "falha:refresh_token_revoked",
     });
-    const segundo = await sincronizarAvisoDaAssinatura(db as never, {
+    const second = await sincronizarAvisoDaAssinatura(db as never, {
       organizationId: ORG,
       conectada: false,
       recusa: "falha:refresh_token_revoked",
     });
 
-    expect(primeiro).toBe("aberto");
-    expect(segundo).toBe("atualizado");
+    expect(first).toBe("aberto");
+    expect(second).toBe("atualizado");
     const insercoes = db.operacoes.filter((o) => o.tipo === "insert");
     expect(insercoes, "107 turnos = 107 avisos").toHaveLength(1);
     expect(insercoes[0]?.dados).toMatchObject({
       organization_id: ORG,
       kind: KIND_ASSINATURA_DESCONECTADA,
-      // `critical`: o cliente já está sem resposta. É o alarme que a Central
-      // reserva para o que já custou cliente.
+
+
       severity: "critical",
       status: "open",
       title: TITULO_DO_AVISO_DE_ASSINATURA,
     });
-    // Nem `ref_kind` nem `ref_id`: o botão é o da tela de Credenciais.
+
     expect(insercoes[0]?.dados).not.toHaveProperty("ref_kind");
     expect(insercoes[0]?.dados).not.toHaveProperty("ref_id");
     expect(db.linha?.kind).toBe("assinatura_desconectada");
   });
 
-  it("⭐ quando o login volta, o MESMO item fecha sozinho", async () => {
+  it("⭐ when login comes back, the SAME item closes by itself", async () => {
     const db = new FakeSupabase();
     await sincronizarAvisoDaAssinatura(db as never, {
       organizationId: ORG,
       conectada: false,
       recusa: "token_expired",
     });
-    const idDoItem = db.linha?.id;
-    expect(idDoItem).toBeDefined();
+    const idOfItem = db.linha?.id;
+    expect(idOfItem).toBeDefined();
 
-    const desfecho = await sincronizarAvisoDaAssinatura(db as never, {
+    const outcome = await sincronizarAvisoDaAssinatura(db as never, {
       organizationId: ORG,
       conectada: true,
       recusa: null,
     });
 
-    expect(desfecho).toBe("resolvido");
+    expect(outcome).toBe("resolvido");
     expect(db.linha?.status).toBe("resolved");
-    expect(db.linha?.id).toBe(idDoItem);
+    expect(db.linha?.id).toBe(idOfItem);
     expect(String(db.linha?.body)).toContain("the account's login was renewed and the AI is replying again.");
-    // Fechar não cria um segundo item.
+
     expect(db.operacoes.filter((o) => o.tipo === "insert")).toHaveLength(1);
   });
 
-  it("sem item aberto e com o login bom, não escreve nada", async () => {
+  it("without an item open and with a good login, nothing is written", async () => {
     const db = new FakeSupabase();
-    const desfecho = await sincronizarAvisoDaAssinatura(db as never, {
+    const outcome = await sincronizarAvisoDaAssinatura(db as never, {
       organizationId: ORG,
       conectada: true,
       recusa: null,
     });
-    expect(desfecho).toBe("sem_mudanca");
+    expect(outcome).toBe("sem_mudanca");
     expect(db.operacoes.filter((o) => o.tipo !== "select")).toHaveLength(0);
   });
 });

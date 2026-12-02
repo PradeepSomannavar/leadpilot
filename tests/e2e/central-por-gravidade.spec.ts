@@ -11,23 +11,22 @@ const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
 const password = `Local-${randomUUID()}!`;
-const dias = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+const days = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 
-/** Criados de propósito na ordem inversa da gravidade: o crítico é o mais velho. */
-const AVISOS = [
-  { severity: "info", title: "Informativo de hoje", created_at: dias(0) },
-  { severity: "warn", title: "Atenção de ontem", created_at: dias(1) },
-  { severity: "warn", title: "Atenção de três dias", created_at: dias(3) },
-  { severity: "critical", title: "Crítico de dez dias", created_at: dias(10) },
+const NOTICES = [
+  { severity: "info", title: "Informativo de hoje", created_at: days(0) },
+  { severity: "warn", title: "Atenção de ontem", created_at: days(1) },
+  { severity: "warn", title: "Atenção de três dias", created_at: days(3) },
+  { severity: "critical", title: "Crítico de dez dias", created_at: days(10) },
 ];
-const AVISOS_TITULOS = AVISOS.map((a) => a.title);
+const NOTICES_TITLES = NOTICES.map((a) => a.title);
 
-let usuario = { id: "", email: "" };
+let user = { id: "", email: "" };
 let org = "";
 
 async function login(page: Page) {
   await page.goto("/login");
-  await page.getByLabel(/e-?mail/i).fill(usuario.email);
+  await page.getByLabel(/e-?mail/i).fill(user.email);
   await page.getByLabel(/senha/i).fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
@@ -35,9 +34,9 @@ async function login(page: Page) {
 
 test.beforeAll(async () => {
   const email = `gravidade-${randomUUID()}@invariant.test`;
-  const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error || !data.user) throw error;
-  usuario = { id: data.user.id, email };
+  const { data: date, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error || !date.user) throw error;
+  user = { id: date.user.id, email };
 
   const o = await db
     .from("organizations")
@@ -53,14 +52,14 @@ test.beforeAll(async () => {
   org = o.data.id;
   const m = await db.from("user_organizations").insert({
     organization_id: org,
-    user_id: usuario.id,
+    user_id: user.id,
     role: "agent",
     accepted_at: new Date().toISOString(),
   });
   if (m.error) throw m.error;
   const a = await db
     .from("agent_inbox_items")
-    .insert(AVISOS.map((x) => ({ ...x, organization_id: org, kind: "handoff", status: "open" })));
+    .insert(NOTICES.map((x) => ({ ...x, organization_id: org, kind: "handoff", status: "open" })));
   if (a.error) throw a.error;
 });
 
@@ -69,45 +68,44 @@ test.afterAll(async () => {
     const r = await db.from("organizations").delete().eq("id", org);
     if (r.error) throw r.error;
   }
-  if (usuario.id) {
-    const r = await db.auth.admin.deleteUser(usuario.id);
+  if (user.id) {
+    const r = await db.auth.admin.deleteUser(user.id);
     if (r.error) throw r.error;
   }
 });
 
-test("o crítico antigo abre a lista; entre iguais, o mais recente vem antes", async ({ page }, info) => {
+test("the ancient critic opens the list; among equals, the most recent comes first", async ({ page }, info) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page);
   await page.goto("/app/ai/inbox");
 
-  const linhas = page.getByTestId("inbox-item");
-  await expect(linhas).toHaveCount(AVISOS.length);
-  const titulos = (await linhas.allTextContents()).map(
-    (texto) => AVISOS_TITULOS.find((t) => texto.includes(t)) ?? "?",
+  const rows = page.getByTestId("inbox-item");
+  await expect(rows).toHaveCount(NOTICES.length);
+  const titles = (await rows.allTextContents()).map(
+    (text) => NOTICES_TITLES.find((t) => text.includes(t)) ?? "?",
   );
-  expect(titulos).toEqual([
+  expect(titles).toEqual([
     "Crítico de dez dias",
     "Atenção de ontem",
     "Atenção de três dias",
     "Informativo de hoje",
   ]);
 
-  // A frase que explica a ordem: visível, legível e só na fila aberta.
-  const frase = page.getByText("Most severe first; ties broken by most recent.");
-  await expect(frase).toBeVisible();
-  const medida = await frase.evaluate((el) => {
+  const phrase = page.getByText("Most severe first; ties broken by most recent.");
+  await expect(phrase).toBeVisible();
+  const measurement = await phrase.evaluate((el) => {
     const r = el.getBoundingClientRect();
     return { largura: r.width, altura: r.height, cabe: el.scrollWidth <= el.clientWidth };
   });
-  expect(medida.cabe).toBe(true);
-  expect(medida.altura).toBeGreaterThan(0);
+  expect(measurement.cabe).toBe(true);
+  expect(measurement.altura).toBeGreaterThan(0);
 
-  const pasta = info.outputPath("gravidade");
-  mkdirSync(pasta, { recursive: true });
-  await page.screenshot({ path: `${pasta}/central.png`, fullPage: true });
+  const folder = info.outputPath("gravidade");
+  mkdirSync(folder, { recursive: true });
+  await page.screenshot({ path: `${folder}/central.png`, fullPage: true });
 
   await page.getByRole("tab", { name: "Resolved" }).click();
   await expect(page.getByText("No resolved notifications")).toBeVisible();
-  await expect(frase).toHaveCount(0);
+  await expect(phrase).toHaveCount(0);
 });

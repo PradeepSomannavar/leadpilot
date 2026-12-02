@@ -6,12 +6,12 @@ vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: h.decifra }));
 
 import { chaveDaInstalacao, zernioCredsForAccountId } from "./credentials";
 
-function db(linha: Record<string, unknown> | null) {
+function db(row: Record<string, unknown> | null) {
   const q = {
     select: () => q,
     eq: () => q,
     is: () => q,
-    maybeSingle: async () => ({ data: linha, error: null }),
+    maybeSingle: async () => ({ data: row, error: null }),
   };
   return { from: () => q } as never;
 }
@@ -24,8 +24,8 @@ beforeEach(() => {
   h.decifra.mockResolvedValue("chave-propria");
 });
 
-describe("chaveDaInstalacao", () => {
-  it("lê pelo resolvedor e tira os espaços; vazia é `null`", async () => {
+describe("Installation key", () => {
+  it("Reads through the resolver and trims spaces; empty means `null`", async () => {
     expect(await chaveDaInstalacao()).toBe("chave-da-instalacao");
     expect(h.valor).toHaveBeenCalledWith("ZERNIO_PLATFORM_API_KEY");
     h.valor.mockResolvedValue({ valor: "  ", fonte: "ambiente" });
@@ -34,7 +34,7 @@ describe("chaveDaInstalacao", () => {
 });
 
 describe("zernioCredsForAccountId", () => {
-  it("sessão pela instalação fala com a chave da instalação, sem decifrar nada", async () => {
+  it("An installation session uses the installation key without decrypting anything", async () => {
     const creds = await zernioCredsForAccountId(
       db({
         zernio_account_id: "conta-1",
@@ -51,7 +51,7 @@ describe("zernioCredsForAccountId", () => {
     expect(h.decifra).not.toHaveBeenCalled();
   });
 
-  it("sessão pela instalação sem a chave configurada: `null` (o chamador cai no .env)", async () => {
+  it("An installation session without a configured key returns `null` so the caller falls back to .env", async () => {
     h.valor.mockResolvedValue({ valor: null, fonte: "ausente" });
     expect(
       await zernioCredsForAccountId(
@@ -65,7 +65,7 @@ describe("zernioCredsForAccountId", () => {
     ).toBeNull();
   });
 
-  it("sessão com chave própria segue lendo a cópia cifrada dela", async () => {
+  it("An own-key session still reads its encrypted copy", async () => {
     const creds = await zernioCredsForAccountId(
       db({
         zernio_account_id: "conta-1",

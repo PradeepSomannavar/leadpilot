@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 
 const ORG_PUB = "eeee0000-0000-4000-8000-000000000001";
-const ORG_SEM = "eeee0000-0000-4000-8000-000000000002";
+const ORGWITHOUT = "eeee0000-0000-4000-8000-000000000002";
 const ORG_ARQ = "eeee0000-0000-4000-8000-000000000003";
 
-/** Réplica FIEL do predicado do engine (agent-config.ts): join em published + não arquivado. */
-function engineTemDono(org: string): boolean {
+
+function engineHasOwner(org: string): boolean {
   return (
     sql(`
       select exists(
@@ -19,7 +19,7 @@ function engineTemDono(org: string): boolean {
   );
 }
 
-/** Réplica FIEL do predicado novo do worker embutido (ai-response-worker.ts). */
+
 function embutidoCede(org: string): boolean {
   return (
     sql(`
@@ -33,18 +33,18 @@ function embutidoCede(org: string): boolean {
   );
 }
 
-function semear(): void {
+function seed(): void {
   sql(`
     insert into public.organizations (id, slug, legal_name, display_name) values
       ('${ORG_PUB}', 'eng-pub', 'Engine Publicado', 'Eng Pub'),
-      ('${ORG_SEM}', 'eng-sem', 'Engine Sem Publicacao', 'Eng Sem'),
+      ('${ORGWITHOUT}', 'eng-sem', 'Engine Sem Publicacao', 'Eng Sem'),
       ('${ORG_ARQ}', 'eng-arq', 'Engine Arquivado', 'Eng Arq')
       on conflict do nothing;
 
     insert into public.ai_agents (id, organization_id, name, system_prompt, is_active)
       values
         ('eeee1111-0000-4000-8000-000000000001', '${ORG_PUB}', 'Publicado', 'p', true),
-        ('eeee1111-0000-4000-8000-000000000002', '${ORG_SEM}', 'Só rascunho', 'p', true),
+        ('eeee1111-0000-4000-8000-000000000002', '${ORGWITHOUT}', 'Só rascunho', 'p', true),
         ('eeee1111-0000-4000-8000-000000000003', '${ORG_ARQ}', 'Arquivado', 'p', true)
       on conflict do nothing;
 
@@ -74,39 +74,39 @@ function semear(): void {
   `);
 }
 
-describe("#129 — um dono por resposta", () => {
-  it("o cenário foi semeado (guarda de vacuidade)", () => {
-    semear();
-    expect(sql(`select count(*) from public.ai_agents where organization_id in ('${ORG_PUB}','${ORG_SEM}','${ORG_ARQ}');`)).toBe("3");
+describe("#129 — one owner per response", () => {
+  it("the scenario was sown (emptiness guard)", () => {
+    seed();
+    expect(sql(`select count(*) from public.ai_agents where organization_id in ('${ORG_PUB}','${ORGWITHOUT}','${ORG_ARQ}');`)).toBe("3");
   });
 
-  it("org com versão publicada: o engine é dono e o embutido CEDE", () => {
-    semear();
-    expect(engineTemDono(ORG_PUB)).toBe(true);
+  it("org with published version: the engine is proprietary and the built-in CEDE", () => {
+    seed();
+    expect(engineHasOwner(ORG_PUB)).toBe(true);
     expect(embutidoCede(ORG_PUB)).toBe(true);
   });
 
-  it("org sem publicação: o engine NÃO é dono e o embutido segue respondendo", () => {
-    // O caso que impede a trava de silenciar a IA de quem nunca publicou — sem
-    // `published_version_id` o engine não seleciona agente nenhum.
-    semear();
-    expect(engineTemDono(ORG_SEM)).toBe(false);
+  it("org without publication: the engine is NOT owned and the built-in continues to respond", () => {
+
+
+    seed();
+    expect(engineHasOwner(ORGWITHOUT)).toBe(false);
     expect(
-      embutidoCede(ORG_SEM),
+      embutidoCede(ORGWITHOUT),
       "ceder aqui deixaria a organização sem NENHUM runtime respondendo",
     ).toBe(false);
   });
 
-  it("agente arquivado não conta para nenhum dos dois", () => {
-    semear();
-    expect(engineTemDono(ORG_ARQ)).toBe(false);
+  it("filed agent does not count for either", () => {
+    seed();
+    expect(engineHasOwner(ORG_ARQ)).toBe(false);
     expect(embutidoCede(ORG_ARQ)).toBe(false);
   });
 
-  it("os dois predicados PARTICIONAM: nunca ambos, nunca nenhum", () => {
-    semear();
-    for (const org of [ORG_PUB, ORG_SEM, ORG_ARQ]) {
-      expect(engineTemDono(org), `org ${org}: os dois lados discordaram`).toBe(embutidoCede(org));
+  it("the two predicates PARTICIPATE: never both, never neither", () => {
+    seed();
+    for (const org of [ORG_PUB, ORGWITHOUT, ORG_ARQ]) {
+      expect(engineHasOwner(org), `org ${org}: os dois lados discordaram`).toBe(embutidoCede(org));
     }
   });
 });

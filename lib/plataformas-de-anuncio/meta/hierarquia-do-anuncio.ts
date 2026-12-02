@@ -1,21 +1,21 @@
-/** O NOME do anúncio, do conjunto e da campanha — a partir do id do anúncio. */
+
 import { logger } from "@/lib/logger";
 import type { ResultadoDeLeitura } from "../types";
 import { classificarErroGraph, montarUrl } from "./insights";
 
-const TEMPO_LIMITE_MS = 20_000;
+const TIME_LIMIT_MS = 20_000;
 
-/** Os três nomes, e nada mais. */
-const CAMPOS = "name,adset{id,name},campaign{id,name}";
 
-/** A forma do objeto de anúncio no fio — só o pedaço que se pediu. */
-interface AnuncioCru {
+const FIELDS = "name,adset{id,name},campaign{id,name}";
+
+
+interface AdRaw {
   name?: string;
   adset?: { id?: string; name?: string };
   campaign?: { id?: string; name?: string };
 }
 
-interface ErroGraph {
+interface ErrorGraph {
   error?: { code?: number; message?: string };
 }
 
@@ -29,60 +29,60 @@ export interface HierarquiaDoAnuncio {
   campaignName: string | null;
 }
 
-const texto = (v: unknown): string | null =>
+const text = (v: unknown): string | null =>
   typeof v === "string" && v.trim() !== "" ? v.trim() : null;
 
 export async function lerHierarquiaDoAnuncio(
   token: string,
   adId: string,
 ): Promise<ResultadoDeLeitura<HierarquiaDoAnuncio>> {
-  const url = montarUrl(encodeURIComponent(adId), { fields: CAMPOS });
+  const url = montarUrl(encodeURIComponent(adId), { fields: FIELDS });
 
-  let resposta: Response;
+  let response: Response;
   try {
-    resposta = await fetch(url, {
+    response = await fetch(url, {
       method: "GET",
       // O token vai no HEADER, nunca na query: mesma regra de `insights.ts` e do
       // anti-pattern 12 — token em URL vaza para log de proxy e breadcrumb.
       headers: { authorization: `Bearer ${token}` },
       cache: "no-store",
-      signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
+      signal: AbortSignal.timeout(TIME_LIMIT_MS),
     });
-  } catch (erro) {
+  } catch (error) {
     return {
       ok: false,
       falha: "transitorio",
-      detalhe: erro instanceof Error ? erro.message : "network failure",
+      detalhe: error instanceof Error ? error.message : "network failure",
     };
   }
 
-  const corpo = await resposta.text().catch(() => "");
+  const body = await response.text().catch(() => "");
 
-  if (!resposta.ok) {
-    let codigo: number | null = null;
-    let mensagem = corpo.slice(0, 400);
+  if (!response.ok) {
+    let code: number | null = null;
+    let message = body.slice(0, 400);
     try {
-      const json = JSON.parse(corpo) as ErroGraph;
-      if (typeof json.error?.code === "number") codigo = json.error.code;
-      if (json.error?.message) mensagem = json.error.message;
+      const json = JSON.parse(body) as ErrorGraph;
+      if (typeof json.error?.code === "number") code = json.error.code;
+      if (json.error?.message) message = json.error.message;
     } catch {
       // Corpo não-JSON num erro é gateway/WAF no meio. Fica o texto cru.
     }
-    const falha = classificarErroGraph(resposta.status, codigo);
+    const failure = classificarErroGraph(response.status, code);
     // O id do anúncio entra no log; o token, nunca — nem a `url`, que carrega o
     // id e nada mais, mas cujo hábito de registrar é o que vaza o token no dia …
     logger.warn("[ads.meta.hierarquia] leitura recusada", {
       ad_id: adId,
-      status: resposta.status,
-      codigo,
-      falha,
+      status: response.status,
+      codigo: code,
+      falha: failure,
     });
-    return { ok: false, falha, detalhe: mensagem };
+    return { ok: false, falha: failure, detalhe: message };
   }
 
-  let json: AnuncioCru;
+  let json: AdRaw;
   try {
-    json = JSON.parse(corpo) as AnuncioCru;
+    json = JSON.parse(body) as AdRaw;
   } catch {
     return { ok: false, falha: "transitorio", detalhe: "unreadable response from the platform" };
   }
@@ -91,11 +91,11 @@ export async function lerHierarquiaDoAnuncio(
     ok: true,
     dados: {
       adId,
-      adName: texto(json.name),
-      adsetId: texto(json.adset?.id),
-      adsetName: texto(json.adset?.name),
-      campaignId: texto(json.campaign?.id),
-      campaignName: texto(json.campaign?.name),
+      adName: text(json.name),
+      adsetId: text(json.adset?.id),
+      adsetName: text(json.adset?.name),
+      campaignId: text(json.campaign?.id),
+      campaignName: text(json.campaign?.name),
     },
   };
 }

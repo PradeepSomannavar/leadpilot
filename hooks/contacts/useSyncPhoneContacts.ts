@@ -4,7 +4,6 @@ import type { ApiErrorBody } from "@/lib/api/types";
 import { randomId } from "@/lib/random-id";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-/** O mesmo resumo de `ResumoDaAgenda` (lib/contacts/agenda-do-celular.ts), em forma de contrato da API. */
 export interface ResumoDaAgenda {
   lidos: number;
   importados: number;
@@ -12,13 +11,11 @@ export interface ResumoDaAgenda {
   ignorados: number;
   erros: number;
   truncado: boolean;
-  /** A linha da agenda por onde o PRÓXIMO clique começa, ou `null` quando acabou. */
   proximo_offset: number | null;
 }
 
 export interface PedidoDeSync {
   channelSessionId: string;
-  /** O `proximo_offset` do clique anterior; ausente = primeiro clique. */
   offset?: number;
 }
 
@@ -48,8 +45,6 @@ export function useSyncPhoneContacts() {
       return (parsed as { data: ResumoDaAgenda }).data;
     },
     onSuccess: () => {
-      // Contatos novos mudam a lista inteira (qualquer página/filtro) — e a
-      // chave `["contacts", "duplicates"]` do painel de duplicados é FILHA …
       qc.invalidateQueries({ queryKey: ["contacts"] });
     },
   });

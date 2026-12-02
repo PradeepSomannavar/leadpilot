@@ -6,7 +6,7 @@ import type { IntentVerdict } from '@/lib/agent-engine/agent/intent-classifier';
 import type { FatosDoContato, PublicoDoAgente } from '@/lib/agent-engine/agent/publico-do-gatilho';
 import type { LoadedRouter, RouterMember } from '@/lib/agent-engine/agent/router-config';
 
-/** Config mínima válida — só o agentId importa aqui. */
+
 function fakeConfig(agentId: string): PublishedAgentConfig {
   return {
     agentId,
@@ -57,8 +57,8 @@ const input = {
   stickyIntent: null,
 };
 
-/** A fila que a seleção devolve no caso da issue: o vendedor perde, o suporte ganha. */
-const ESCOLHA_COM_RASTRO: EscolhaDoNumero = {
+
+const CHOICE_WITH_TRACE: EscolhaDoNumero = {
   config: fakeConfig('suporte'),
   motivo: 'publico_liberou',
   rastro: {
@@ -85,45 +85,45 @@ const ESCOLHA_COM_RASTRO: EscolhaDoNumero = {
   },
 };
 
-function depsCom(escolha: EscolhaDoNumero) {
+function depsWith(choice: EscolhaDoNumero) {
   const info = vi.fn();
   return {
     deps: {
       log: { info, warn: vi.fn(), error: vi.fn() },
       loadActiveRouter: vi.fn().mockResolvedValue(null),
-      escolherAgenteDoNumero: vi.fn().mockResolvedValue(escolha),
+      escolherAgenteDoNumero: vi.fn().mockResolvedValue(choice),
     } as never,
     info,
   };
 }
 
-const linhaDoRastro = (info: ReturnType<typeof vi.fn>) =>
+const rowTrace = (info: ReturnType<typeof vi.fn>) =>
   info.mock.calls.find((c) => String(c[0]).includes('público do agente'));
 
-describe('rastro do público na resolução do turno (#3722)', () => {
-  it('a resolução carrega o rastro da seleção (quem foi considerado)', async () => {
-    const { deps } = depsCom(ESCOLHA_COM_RASTRO);
+describe('audience trail in turn resolution (#3722)', () => {
+  it('the resolution carries the trace of the selection (who was considered)', async () => {
+    const { deps } = depsWith(CHOICE_WITH_TRACE);
     const out = await resolveTurnAgent({} as never, {} as never, input, deps);
 
     expect(out.outcome).toBe('no_router');
     expect(out.config?.agentId).toBe('suporte');
-    expect(out.rastroDoPublico).toEqual(ESCOLHA_COM_RASTRO.rastro);
+    expect(out.rastroDoPublico).toEqual(CHOICE_WITH_TRACE.rastro);
   });
 
-  it('o log do turno nomeia o candidato barrado, a regra e o item — com campos, não frase', async () => {
-    const { deps, info } = depsCom(ESCOLHA_COM_RASTRO);
+  it('the shift log names the barred candidate, the rule and the item — with fields, not phrase', async () => {
+    const { deps, info } = depsWith(CHOICE_WITH_TRACE);
     await resolveTurnAgent({} as never, {} as never, input, deps);
 
-    const chamada = linhaDoRastro(info);
-    expect(chamada, 'o turno tem de registrar quem foi considerado').toBeDefined();
-    const campos = chamada![1] as {
+    const call = rowTrace(info);
+    expect(call, 'o turno tem de registrar quem foi considerado').toBeDefined();
+    const fields = call![1] as {
       escolhido: string | null;
       contatoAvaliado: boolean;
       candidatos: Record<string, unknown>[];
     };
-    expect(campos.escolhido).toBe('suporte');
-    expect(campos.contatoAvaliado).toBe(true);
-    expect(campos.candidatos).toEqual([
+    expect(fields.escolhido).toBe('suporte');
+    expect(fields.contatoAvaliado).toBe(true);
+    expect(fields.candidatos).toEqual([
       {
         agente: 'Vendedor',
         posicao: 0,
@@ -136,32 +136,32 @@ describe('rastro do público na resolução do turno (#3722)', () => {
     ]);
   });
 
-  it('o rastro registra em log não leva dado do contato — só o item DECLARADO na config', async () => {
-    const { deps, info } = depsCom(ESCOLHA_COM_RASTRO);
+  it('the trail recorded in the log does not contain contact data — only the item DECLARED in the config', async () => {
+    const { deps, info } = depsWith(CHOICE_WITH_TRACE);
     await resolveTurnAgent({} as never, {} as never, input, deps);
 
-    const campos = linhaDoRastro(info)![1] as Record<string, unknown>;
-    // Nada de lista de etiquetas do contato nem telefone/nome: a disciplina de
-    // PII do logger é do call site, e este é o call site.
-    expect(Object.keys(campos).sort()).toEqual(
+    const fields = rowTrace(info)![1] as Record<string, unknown>;
+
+
+    expect(Object.keys(fields).sort()).toEqual(
       ['candidatos', 'contactId', 'contatoAvaliado', 'conversationId', 'escolhido', 'tenantId'].sort(),
     );
-    expect(JSON.stringify(campos)).not.toContain('5511');
+    expect(JSON.stringify(fields)).not.toContain('5511');
   });
 
-  it('número sem público declarado: nenhum rastro, nenhuma linha nova no log', async () => {
-    const semRastro: EscolhaDoNumero = { config: fakeConfig('unico'), motivo: 'primeiro_da_fila' };
-    const { deps, info } = depsCom(semRastro);
+  it('number with no public declared: no trace, no new lines in the log', async () => {
+    const withoutTrace: EscolhaDoNumero = { config: fakeConfig('unico'), motivo: 'primeiro_da_fila' };
+    const { deps, info } = depsWith(withoutTrace);
     const out = await resolveTurnAgent({} as never, {} as never, input, deps);
 
     expect(out.config?.agentId).toBe('unico');
     expect(out.rastroDoPublico).toBeUndefined();
-    expect(linhaDoRastro(info), 'quem não usa o público não ganha log novo por turno').toBeUndefined();
+    expect(rowTrace(info), 'quem não usa o público não ganha log novo por turno').toBeUndefined();
   });
 });
 
-/** Público com as seis listas vazias — cada caso preenche só o que mede. */
-function publicoCom(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
+
+function publicWith(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
   return {
     incluirEtiquetas: [],
     excluirEtiquetas: [],
@@ -173,11 +173,11 @@ function publicoCom(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
   };
 }
 
-function membro(agentId: string, intentName: string, pub: PublicoDoAgente | null = null): RouterMember {
+function member(agentId: string, intentName: string, pub: PublicoDoAgente | null = null): RouterMember {
   return { agentId, intentName, intentDescription: intentName, examples: [], publico: pub } as RouterMember;
 }
 
-function routerCom(members: RouterMember[], over: Partial<LoadedRouter> = {}): LoadedRouter {
+function routerWith(members: RouterMember[], over: Partial<LoadedRouter> = {}): LoadedRouter {
   return {
     id: 'router-1',
     name: 'R',
@@ -191,28 +191,28 @@ function routerCom(members: RouterMember[], over: Partial<LoadedRouter> = {}): L
   };
 }
 
-/** Config publicada do agente, com o público que a versão declara. */
-function configCom(agentId: string, pub: PublicoDoAgente | null = null): PublishedAgentConfig {
+
+function configWith(agentId: string, pub: PublicoDoAgente | null = null): PublishedAgentConfig {
   return { ...fakeConfig(agentId), publico: pub } as PublishedAgentConfig;
 }
 
-const SEM_LEAD_ABERTO: FatosDoContato = { etiquetas: [], funisAbertos: [], origem: 'whatsapp' };
+const WITHOUT_LEAD_OPEN: FatosDoContato = { etiquetas: [], funisAbertos: [], origem: 'whatsapp' };
 
-function cenario(op: {
+function scenario(op: {
   router: LoadedRouter;
   verdict?: IntentVerdict | null;
   fatos?: FatosDoContato | Error;
   configs?: Record<string, PublishedAgentConfig | null>;
-  /** O agente publicado da SESSÃO (regra 5, quando o router não tem fallback). */
+
   sessao?: PublishedAgentConfig | null;
 }) {
   const classifyIntent = vi.fn().mockResolvedValue(op.verdict ?? null);
-  const carregarFatosDoPublico = vi.fn(async () => {
+  const loadFactsDoPublic = vi.fn(async () => {
     if (op.fatos instanceof Error) throw op.fatos;
-    return op.fatos ?? SEM_LEAD_ABERTO;
+    return op.fatos ?? WITHOUT_LEAD_OPEN;
   });
   const loadPublishedAgentConfigById = vi.fn(
-    async (_db: unknown, _org: string, id: string) => op.configs?.[id] ?? null,
+    async (db: unknown, org: string, id: string) => op.configs?.[id] ?? null,
   );
   const loadPublishedAgentConfig = vi.fn().mockResolvedValue(op.sessao ?? null);
   const info = vi.fn();
@@ -222,78 +222,78 @@ function cenario(op: {
     modo: Promise.resolve('comparacao' as const),
     observar: vi.fn(),
   };
-  const consultarJev = vi.fn(
-    (_db: unknown, _entrada: { membros: RouterMember[] }, _deps?: unknown) => jev,
+  const queryJev = vi.fn(
+    (db: unknown, entry: { membros: RouterMember[] }, depsLocal?: unknown) => jev,
   );
   const deps = {
     log: { info, warn: vi.fn(), error: vi.fn() },
     loadActiveRouter: vi.fn().mockResolvedValue(op.router),
     classifyIntent,
-    carregarFatosDoPublico,
+    carregarFatosDoPublico: loadFactsDoPublic,
     carregarFatosDoCrmDoContato: vi.fn().mockResolvedValue({
       fatos: { funis: [], etiquetas: [], funisOmitidos: 0, etiquetasOmitidas: 0 },
       motivo: null,
     }),
     loadPublishedAgentConfigById,
     loadPublishedAgentConfig,
-    consultarJev,
+    consultarJev: queryJev,
     agenteDaCampanha: vi.fn().mockResolvedValue(null),
     registrarDecisao: vi.fn().mockResolvedValue(undefined),
     temIaDeSempre: vi.fn().mockResolvedValue(true),
   } as never;
-  return { deps, classifyIntent, carregarFatosDoPublico, info, consultarJev, loadPublishedAgentConfigById };
+  return { deps, classifyIntent, carregarFatosDoPublico: loadFactsDoPublic, info, consultarJev: queryJev, loadPublishedAgentConfigById };
 }
 
-/** A lista de membros que o CLASSIFICADOR recebeu no turno. */
-function membrosOferecidosAoClassificador(classifyIntent: ReturnType<typeof vi.fn>): string[] {
-  const entrada = classifyIntent.mock.calls[0]![2] as { router: LoadedRouter };
-  return entrada.router.members.map((m) => m.agentId);
+
+function membersOfferedToClassifier(classifyIntent: ReturnType<typeof vi.fn>): string[] {
+  const entryLocal = classifyIntent.mock.calls[0]![2] as { router: LoadedRouter };
+  return entryLocal.router.members.map((m) => m.agentId);
 }
 
-const COM_CLIENTE_ATIVO: FatosDoContato = { etiquetas: ['cliente ativo'], funisAbertos: [], origem: 'whatsapp' };
+const WITH_CUSTOMER_ACTIVE: FatosDoContato = { etiquetas: ['cliente ativo'], funisAbertos: [], origem: 'whatsapp' };
 
-describe('público do agente no ROTEADOR (#3722, fatia 2)', () => {
-  it('1. membro barrado pelo público NÃO é oferecido ao classificador (pergunta montada sem ele)', async () => {
-    const router = routerCom([
-      membro('vendas', 'vendas', publicoCom({ excluirEtiquetas: ['cliente ativo'] })),
-      membro('suporte', 'suporte'),
+describe('agent public in ROUTER (#3722, slice 2)', () => {
+  it('1. member barred by the public is NOT offered to the classifier (question assembled without it)', async () => {
+    const router = routerWith([
+      member('vendas', 'vendas', publicWith({ excluirEtiquetas: ['cliente ativo'] })),
+      member('suporte', 'suporte'),
     ]);
-    const { deps, classifyIntent, consultarJev } = cenario({
+    const { deps, classifyIntent, consultarJev: queryJev } = scenario({
       router,
-      fatos: COM_CLIENTE_ATIVO,
+      fatos: WITH_CUSTOMER_ACTIVE,
       verdict: { intentName: 'suporte', confidence: 0.9 },
-      configs: { suporte: configCom('suporte') },
+      configs: { suporte: configWith('suporte') },
     });
 
     const out = await resolveTurnAgent({} as never, {} as never, input, deps);
 
-    expect(membrosOferecidosAoClassificador(classifyIntent)).toEqual(['suporte']);
-    // O Jev recebe a MESMA lista: ele escolhe a intenção, e não pode escolher
-    // quem o público barrou.
-    const entradaDoJev = consultarJev.mock.calls[0]![1] as { membros: RouterMember[] };
-    expect(entradaDoJev.membros.map((m) => m.agentId)).toEqual(['suporte']);
+    expect(membersOfferedToClassifier(classifyIntent)).toEqual(['suporte']);
+
+
+    const entryJev = queryJev.mock.calls[0]![1] as { membros: RouterMember[] };
+    expect(entryJev.membros.map((m) => m.agentId)).toEqual(['suporte']);
     expect(out.config?.agentId).toBe('suporte');
     expect(out.outcome).toBe('classified');
   });
 
-  it('2. todos os membros barrados: nenhum modelo é chamado, nenhum agente assume, rastro diz `publico_barrou`', async () => {
-    const bloqueio = publicoCom({ excluirEtiquetas: ['cliente ativo'] });
-    const router = routerCom(
-      [membro('vendas', 'vendas', bloqueio), membro('suporte', 'suporte', bloqueio)],
+  it('2. all members barred: no model is called, no agent takes over, trace says `publico_barrou`', async () => {
+    const lock = publicWith({ excluirEtiquetas: ['cliente ativo'] });
+    const router = routerWith(
+      [member('vendas', 'vendas', lock), member('suporte', 'suporte', lock)],
       { fallbackAgentId: 'fallback' },
     );
-    const { deps, classifyIntent, consultarJev, info, loadPublishedAgentConfigById } = cenario({
+    const { deps, classifyIntent, consultarJev: queryJev, info, loadPublishedAgentConfigById } = scenario({
       router,
-      fatos: COM_CLIENTE_ATIVO,
+      fatos: WITH_CUSTOMER_ACTIVE,
       verdict: { intentName: 'vendas', confidence: 0.9 },
-      // O fallback também é do público de cliente: ele NÃO pode assumir.
-      configs: { fallback: configCom('fallback', bloqueio) },
+
+      configs: { fallback: configWith('fallback', lock) },
     });
 
     const out = await resolveTurnAgent({} as never, {} as never, input, deps);
 
     expect(classifyIntent, 'sem membro elegível não há o que perguntar').not.toHaveBeenCalled();
-    expect(consultarJev, 'nem o Jev é perguntado').not.toHaveBeenCalled();
+    expect(queryJev, 'nem o Jev é perguntado').not.toHaveBeenCalled();
     expect(loadPublishedAgentConfigById, 'o fallback foi avaliado e barrado').toHaveBeenCalledWith(
       expect.anything(), 'org-1', 'fallback',
     );
@@ -303,7 +303,7 @@ describe('público do agente no ROTEADOR (#3722, fatia 2)', () => {
       origem: 'roteador',
       motivo: 'publico_barrou',
       contatoAvaliado: true,
-      // Dois MEMBROS + o fallback: todos avaliados e barrados.
+
       barrados: 3,
       escolhidoAgentId: null,
     });
@@ -312,21 +312,21 @@ describe('público do agente no ROTEADOR (#3722, fatia 2)', () => {
       ['suporte', 'barrado_por_etiqueta_excluida'],
       ['fallback', 'barrado_por_etiqueta_excluida'],
     ]);
-    const linha = info.mock.calls.find((c) => String(c[0]).includes('membros do roteador considerados'));
-    expect(linha?.[1]).toMatchObject({ origem: 'roteador', barrados: 3, motivo: 'publico_barrou' });
+    const row = info.mock.calls.find((c) => String(c[0]).includes('membros do roteador considerados'));
+    expect(row?.[1]).toMatchObject({ origem: 'roteador', barrados: 3, motivo: 'publico_barrou' });
   });
 
-  it('3. fallback barrado pelo público não assume: a conversa fica sem dono e o silêncio é registrado', async () => {
-    const router = routerCom(
-      [membro('vendas', 'vendas', publicoCom({ incluirEtiquetas: ['cliente ativo'] }))],
+  it('3. fallback blocked by the public does not assume: the conversation is left without an owner and the silence is registered', async () => {
+    const router = routerWith(
+      [member('vendas', 'vendas', publicWith({ incluirEtiquetas: ['cliente ativo'] }))],
       { fallbackAgentId: 'fallback' },
     );
-    const { deps, classifyIntent } = cenario({
+    const { deps, classifyIntent } = scenario({
       router,
-      fatos: COM_CLIENTE_ATIVO,
-      // Nenhuma das intenções se aplica: o caminho é o fallback.
+      fatos: WITH_CUSTOMER_ACTIVE,
+
       verdict: { intentName: null, confidence: 0.2 },
-      configs: { fallback: configCom('fallback', publicoCom({ excluirEtiquetas: ['cliente ativo'] })) },
+      configs: { fallback: configWith('fallback', publicWith({ excluirEtiquetas: ['cliente ativo'] })) },
     });
 
     const out = await resolveTurnAgent({} as never, {} as never, input, deps);
@@ -342,19 +342,19 @@ describe('público do agente no ROTEADOR (#3722, fatia 2)', () => {
     expect(out.rastroDoPublico?.barrados).toBe(1);
   });
 
-  it('4. agente grudado que deixou de ser elegível perde a vez, e o turno cai em quem o público aceita', async () => {
-    const router = routerCom(
+  it('4. stuck agent who is no longer eligible loses his turn, and the turn falls to whoever the public accepts', async () => {
+    const router = routerWith(
       [
-        membro('vendas', 'vendas', publicoCom({ excluirEtiquetas: ['cliente ativo'] })),
-        membro('suporte', 'suporte', publicoCom({ incluirEtiquetas: ['cliente ativo'] })),
+        member('vendas', 'vendas', publicWith({ excluirEtiquetas: ['cliente ativo'] })),
+        member('suporte', 'suporte', publicWith({ incluirEtiquetas: ['cliente ativo'] })),
       ],
       { sticky: true },
     );
-    const { deps, classifyIntent } = cenario({
+    const { deps, classifyIntent } = scenario({
       router,
-      fatos: COM_CLIENTE_ATIVO,
+      fatos: WITH_CUSTOMER_ACTIVE,
       verdict: { intentName: 'suporte', confidence: 0.9 },
-      configs: { suporte: configCom('suporte', publicoCom({ incluirEtiquetas: ['cliente ativo'] })) },
+      configs: { suporte: configWith('suporte', publicWith({ incluirEtiquetas: ['cliente ativo'] })) },
     });
 
     const out = await resolveTurnAgent(
@@ -364,30 +364,30 @@ describe('público do agente no ROTEADOR (#3722, fatia 2)', () => {
       deps,
     );
 
-    // O grudado (vendas) não está mais na lista oferecida: a conversa é
-    // reclassificada para o suporte em vez de ficar com o vendedor.
-    expect(membrosOferecidosAoClassificador(classifyIntent)).toEqual(['suporte']);
+
+
+    expect(membersOfferedToClassifier(classifyIntent)).toEqual(['suporte']);
     expect(out.config?.agentId).toBe('suporte');
-    // Sem o grudado na lista, a escolha volta ao conjunto elegível: é a regra 3
-    // (classificação) de novo, não uma reclassificação de uma sticky inválida.
+
+
     expect(out.outcome).toBe('classified');
   });
 
-  it('4b. agente grudado barrado e classificador falhando: NÃO fica com o grudado — o fallback elegível assume', async () => {
-    const router = routerCom(
+  it('4b. stuck agent blocked and classifier failing: DOES NOT get stuck — eligible fallback takes over', async () => {
+    const router = routerWith(
       [
-        membro('vendas', 'vendas', publicoCom({ excluirEtiquetas: ['cliente ativo'] })),
-        membro('suporte', 'suporte'),
+        member('vendas', 'vendas', publicWith({ excluirEtiquetas: ['cliente ativo'] })),
+        member('suporte', 'suporte'),
       ],
       { sticky: true, fallbackAgentId: 'suporte-fb' },
     );
-    const { deps } = cenario({
+    const { deps } = scenario({
       router,
-      fatos: COM_CLIENTE_ATIVO,
-      // `null` = o classificador falhou. Na regra 4 de antes, isso MANTÉM o
-      // agente grudado; com o público, o grudado barrado não tem vez.
+      fatos: WITH_CUSTOMER_ACTIVE,
+
+
       verdict: null,
-      configs: { 'suporte-fb': configCom('suporte-fb') },
+      configs: { 'suporte-fb': configWith('suporte-fb') },
     });
 
     const out = await resolveTurnAgent(
@@ -401,67 +401,67 @@ describe('público do agente no ROTEADOR (#3722, fatia 2)', () => {
     expect(out.outcome).toBe('classifier_failed');
   });
 
-  it('5a. contato sem lead aberto e membro com `include_pipeline_ids` NÃO passa (só estes funis exige card aberto)', async () => {
-    const router = routerCom([
-      membro('funil-vendas', 'vendas', publicoCom({ incluirFunis: ['funil-vendas'] })),
-      membro('sem-funil', 'suporte'),
+  it('5a. contact without open lead and member with `include_pipeline_ids` DOES NOT pass (only these funnels require an open card)', async () => {
+    const router = routerWith([
+      member('funil-vendas', 'vendas', publicWith({ incluirFunis: ['funil-vendas'] })),
+      member('sem-funil', 'suporte'),
     ]);
-    const { deps, classifyIntent } = cenario({
+    const { deps, classifyIntent } = scenario({
       router,
-      fatos: SEM_LEAD_ABERTO,
+      fatos: WITHOUT_LEAD_OPEN,
       verdict: { intentName: 'suporte', confidence: 0.9 },
-      configs: { 'sem-funil': configCom('sem-funil') },
+      configs: { 'sem-funil': configWith('sem-funil') },
     });
 
     const out = await resolveTurnAgent({} as never, {} as never, input, deps);
 
-    expect(membrosOferecidosAoClassificador(classifyIntent)).toEqual(['sem-funil']);
+    expect(membersOfferedToClassifier(classifyIntent)).toEqual(['sem-funil']);
     expect(out.config?.agentId).toBe('sem-funil');
   });
 
-  it('5b. contato sem lead aberto e membro com `exclude_pipeline_ids` PASSA (a exclusão não cala quem chega)', async () => {
-    const router = routerCom([
-      membro('nao-suporte', 'vendas', publicoCom({ excluirFunis: ['funil-suporte'] })),
+  it('5b. contact without open lead and member with `exclude_pipeline_ids` PASSES (exclusion does not silence those who arrive)', async () => {
+    const router = routerWith([
+      member('nao-suporte', 'vendas', publicWith({ excluirFunis: ['funil-suporte'] })),
     ]);
-    const { deps, classifyIntent } = cenario({
+    const { deps, classifyIntent } = scenario({
       router,
-      fatos: SEM_LEAD_ABERTO,
+      fatos: WITHOUT_LEAD_OPEN,
       verdict: { intentName: 'vendas', confidence: 0.9 },
-      configs: { 'nao-suporte': configCom('nao-suporte') },
+      configs: { 'nao-suporte': configWith('nao-suporte') },
     });
 
     const out = await resolveTurnAgent({} as never, {} as never, input, deps);
 
-    expect(membrosOferecidosAoClassificador(classifyIntent)).toEqual(['nao-suporte']);
+    expect(membersOfferedToClassifier(classifyIntent)).toEqual(['nao-suporte']);
     expect(out.config?.agentId).toBe('nao-suporte');
   });
 
-  it('6. org sem nenhum público configurado: comportamento de hoje e ZERO leitura dos fatos do contato', async () => {
-    const router = routerCom([membro('vendas', 'vendas'), membro('suporte', 'suporte')]);
-    const { deps, classifyIntent, carregarFatosDoPublico } = cenario({
+  it('6. org without any audience configured: today\'s behavior and ZERO reading of contact facts', async () => {
+    const router = routerWith([member('vendas', 'vendas'), member('suporte', 'suporte')]);
+    const { deps, classifyIntent, carregarFatosDoPublico: loadFactsDoPublic } = scenario({
       router,
       verdict: { intentName: 'vendas', confidence: 0.9 },
-      configs: { vendas: configCom('vendas') },
+      configs: { vendas: configWith('vendas') },
     });
 
     const out = await resolveTurnAgent({} as never, {} as never, input, deps);
 
-    expect(carregarFatosDoPublico, 'quem não configurou público não paga consulta').not.toHaveBeenCalled();
-    expect(membrosOferecidosAoClassificador(classifyIntent)).toEqual(['vendas', 'suporte']);
+    expect(loadFactsDoPublic, 'quem não configurou público não paga consulta').not.toHaveBeenCalled();
+    expect(membersOfferedToClassifier(classifyIntent)).toEqual(['vendas', 'suporte']);
     expect(out.config?.agentId).toBe('vendas');
     expect(out.outcome).toBe('classified');
     expect(out.rastroDoPublico, 'sem público não há rastro').toBeUndefined();
   });
 
-  it('erro ao LER os fatos do contato não decide no escuro: a resolução rejeita (a fila re-tenta)', async () => {
-    const router = routerCom([
-      membro('vendas', 'vendas', publicoCom({ excluirEtiquetas: ['cliente ativo'] })),
+  it('error when READING the facts of the contact does not decide in the dark: the resolution rejects (the queue re-tries)', async () => {
+    const router = routerWith([
+      member('vendas', 'vendas', publicWith({ excluirEtiquetas: ['cliente ativo'] })),
     ]);
-    const { deps, classifyIntent } = cenario({
+    const { deps, classifyIntent } = scenario({
       router,
       fatos: new Error('banco fora'),
       verdict: { intentName: 'vendas', confidence: 0.9 },
-      configs: { vendas: configCom('vendas') },
+      configs: { vendas: configWith('vendas') },
     });
 
     await expect(resolveTurnAgent({} as never, {} as never, input, deps)).rejects.toMatchObject({

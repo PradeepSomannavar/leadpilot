@@ -4,27 +4,27 @@ import { join } from "node:path";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const RAIZ = join(__dirname, "..", "..");
-const DIR_CRON = join(RAIZ, "app", "api", "v1", "cron");
+const ROOT = join(__dirname, "..", "..");
+const DIR_CRON = join(ROOT, "app", "api", "v1", "cron");
 
-function rotasDeCron(): string[] {
+function routesOfCron(): string[] {
   return readdirSync(DIR_CRON, { withFileTypes: true })
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
     .sort();
 }
 
-export function auditsIncondicionais(fonte: string, nomeDoArquivo: string): number[] {
-  const arquivo = ts.createSourceFile(nomeDoArquivo, fonte, ts.ScriptTarget.Latest, true);
+export function auditsIncondicionais(source: string, nameDoFile: string): number[] {
+  const file = ts.createSourceFile(nameDoFile, source, ts.ScriptTarget.Latest, true);
   const infratoras: number[] = [];
 
-  const souChamadaDeAudit = (no: ts.Node): boolean =>
-    ts.isCallExpression(no) && ts.isIdentifier(no.expression) && no.expression.text === "audit";
+  const souCallOfAudit = (inValue: ts.Node): boolean =>
+    ts.isCallExpression(inValue) && ts.isIdentifier(inValue.expression) && inValue.expression.text === "audit";
 
-  const visitar = (no: ts.Node): void => {
-    if (souChamadaDeAudit(no)) {
-      let pai: ts.Node | undefined = no.parent;
-      let sobCondicao = false;
+  const visitar = (inValue: ts.Node): void => {
+    if (souCallOfAudit(inValue)) {
+      let pai: ts.Node | undefined = inValue.parent;
+      let underCondition = false;
       while (pai && !ts.isSourceFile(pai)) {
         if (
           ts.isIfStatement(pai) ||
@@ -34,46 +34,46 @@ export function auditsIncondicionais(fonte: string, nomeDoArquivo: string): numb
             (pai.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
               pai.operatorToken.kind === ts.SyntaxKind.BarBarToken))
         ) {
-          sobCondicao = true;
+          underCondition = true;
           break;
         }
         pai = pai.parent;
       }
-      if (!sobCondicao) {
-        infratoras.push(arquivo.getLineAndCharacterOfPosition(no.getStart(arquivo)).line + 1);
+      if (!underCondition) {
+        infratoras.push(file.getLineAndCharacterOfPosition(inValue.getStart(file)).line + 1);
       }
     }
-    ts.forEachChild(no, visitar);
+    ts.forEachChild(inValue, visitar);
   };
 
-  visitar(arquivo);
+  visitar(file);
   return infratoras;
 }
 
-describe("rotas de cron × auditoria condicional (a CLASSE)", () => {
-  const rotas = rotasDeCron();
+describe("cron routes × conditional audit (the CLASS)", () => {
+  const routes = routesOfCron();
 
-  it("o instrumento enxerga as rotas e as chamadas (controle positivo)", () => {
-    expect(rotas.length).toBeGreaterThan(10);
-    const comAudit = rotas.filter((r) =>
+  it("the instrument sees the routes and calls (positive control)", () => {
+    expect(routes.length).toBeGreaterThan(10);
+    const withAudit = routes.filter((r) =>
       readFileSync(join(DIR_CRON, r, "route.ts"), "utf8").includes("audit("),
     );
-    expect(comAudit.length).toBeGreaterThanOrEqual(6);
+    expect(withAudit.length).toBeGreaterThanOrEqual(6);
   });
 
-  it.each(rotasDeCron())("%s não chama audit() fora de condição", (rota) => {
-    const caminho = join(DIR_CRON, rota, "route.ts");
-    const linhas = auditsIncondicionais(readFileSync(caminho, "utf8"), caminho);
+  it.each(routesOfCron())("%s does not call audit() outside of condition", (route) => {
+    const path = join(DIR_CRON, route, "route.ts");
+    const rows = auditsIncondicionais(readFileSync(path, "utf8"), path);
     expect(
-      linhas,
-      `app/api/v1/cron/${rota}/route.ts chama audit() incondicionalmente na(s) linha(s) ` +
-        `${linhas.join(", ")}. Um cron de minuto em minuto que audita sempre grava ~43.200 ` +
+      rows,
+      `app/api/v1/cron/${route}/route.ts chama audit() incondicionalmente na(s) linha(s) ` +
+        `${rows.join(", ")}. Um cron de minuto em minuto que audita sempre grava ~43.200 ` +
         `linhas/mês numa instalação parada, numa tabela append-only. A guarda certa é ` +
         `"auditar quando houve efeito" — nunca "parar de auditar".`,
     ).toEqual([]);
   });
 
-  it("o instrumento acusa a violação quando ela existe (controle negativo)", () => {
+  it("the instrument indicates the violation when it exists (negative control)", () => {
     const sabotado = `
       import { audit } from "@/lib/audit";
       export async function GET() {
@@ -84,9 +84,9 @@ describe("rotas de cron × auditoria condicional (a CLASSE)", () => {
     expect(auditsIncondicionais(sabotado, "sabotado.ts")).toHaveLength(1);
   });
 
-  it("audit no corpo do try (caminho NORMAL) continua sendo infração", () => {
-    // A fresta que a permissão a `catch` poderia abrir: envolver a chamada de
-    // sempre num `try` e chamá-la de condicional. O `try` roda sempre.
+  it("audit in the try body (NORMAL path) remains an infraction", () => {
+
+
     const sabotado = `
       import { audit } from "@/lib/audit";
       export async function GET() {
@@ -99,19 +99,19 @@ describe("rotas de cron × auditoria condicional (a CLASSE)", () => {
     expect(auditsIncondicionais(sabotado, "sabotado-try.ts")).toHaveLength(1);
   });
 
-  it("o instrumento não confunde comentário com código (controle do controle)", () => {
-    const prosa = `
+  it("the instrument does not confuse comments with code (control control)", () => {
+    const prose = `
       // A regra é: só chamar audit({...}) quando houve efeito, nunca fora de if (...).
       export const x = 1;`;
-    expect(auditsIncondicionais(prosa, "prosa.ts")).toEqual([]);
+    expect(auditsIncondicionais(prose, "prosa.ts")).toEqual([]);
   });
 });
 
-const SEGREDO = "segredo-de-cron-do-teste";
+const SECRET = "segredo-de-cron-do-teste";
 
 vi.mock("@/lib/env", () => ({
   env: {
-    INTERNAL_CRON_SECRET: SEGREDO,
+    INTERNAL_CRON_SECRET: SECRET,
     INTERNAL_SECRET: "",
     JOB_QUEUE_RETENTION_DAYS: "",
     AUDIT_LOG_RETENTION_DAYS: "",
@@ -121,60 +121,60 @@ vi.mock("@/lib/env", () => ({
 const auditou = vi.fn();
 vi.mock("@/lib/audit", () => ({ audit: (...args: unknown[]) => auditou(...args) }));
 
-const rodarRouting = vi.fn();
-vi.mock("@/lib/routing/worker", () => ({ runRoutingWorker: () => rodarRouting() }));
+const runRouting = vi.fn();
+vi.mock("@/lib/routing/worker", () => ({ runRoutingWorker: () => runRouting() }));
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => {
-      const cadeia: Record<string, unknown> = {};
+      const chain: Record<string, unknown> = {};
       for (const metodo of ["update", "eq", "or"]) {
-        cadeia[metodo] = () => cadeia;
+        chain[metodo] = () => chain;
       }
-      cadeia.select = async () => ({ data: [], error: null });
-      return cadeia;
+      chain.select = async () => ({ data: [], error: null });
+      return chain;
     },
   }),
 }));
 
-function requisicaoAutorizada(): Parameters<
+function requestAuthorized(): Parameters<
   typeof import("@/app/api/v1/cron/routing-worker/route").GET
 >[0] {
-  // As rotas só leem `headers.get("authorization")`; montar um `NextRequest` de
-  // verdade traria o runtime do Next para dentro de um teste que não o exercita.
-  return { headers: new Headers({ authorization: `Bearer ${SEGREDO}` }) } as never;
+
+
+  return { headers: new Headers({ authorization: `Bearer ${SECRET}` }) } as never;
 }
 
-describe("routing-worker — audita quando drenou, cala quando não drenou", () => {
+describe("routing-worker — audits when drained, shuts up when not drained", () => {
   beforeEach(() => {
     auditou.mockClear();
-    rodarRouting.mockReset();
+    runRouting.mockReset();
   });
 
-  it("tick vazio (batch_size 0, sem erro) NÃO audita", async () => {
-    rodarRouting.mockResolvedValue({ batch_size: 0, outcomes: {}, errors: [] });
+  it("empty tick (batch_size 0, no error) DOES NOT audit", async () => {
+    runRouting.mockResolvedValue({ batch_size: 0, outcomes: {}, errors: [] });
     const { GET } = await import("@/app/api/v1/cron/routing-worker/route");
-    const resposta = await GET(requisicaoAutorizada());
-    expect(resposta.status).toBe(200);
+    const answer = await GET(requestAuthorized());
+    expect(answer.status).toBe(200);
     expect(auditou).not.toHaveBeenCalled();
   });
 
-  it("tick que drenou um evento AUDITA (a direção que não pode se perder)", async () => {
-    rodarRouting.mockResolvedValue({ batch_size: 1, outcomes: { assigned: 1 }, errors: [] });
+  it("tick that drained an AUDITA event (the direction that cannot be lost)", async () => {
+    runRouting.mockResolvedValue({ batch_size: 1, outcomes: { assigned: 1 }, errors: [] });
     const { GET } = await import("@/app/api/v1/cron/routing-worker/route");
-    await GET(requisicaoAutorizada());
+    await GET(requestAuthorized());
     expect(auditou).toHaveBeenCalledTimes(1);
     expect(auditou.mock.calls[0]?.[0]).toMatchObject({ action: "routing.worker_run" });
   });
 
-  it("falha de leitura do event_log AUDITA mesmo com batch_size 0", async () => {
-    rodarRouting.mockResolvedValue({
+  it("AUDITA event_log reading failure even with batch_size 0", async () => {
+    runRouting.mockResolvedValue({
       batch_size: 0,
       outcomes: {},
       errors: ["event_log_pull_failed: timeout"],
     });
     const { GET } = await import("@/app/api/v1/cron/routing-worker/route");
-    await GET(requisicaoAutorizada());
+    await GET(requestAuthorized());
     expect(auditou).toHaveBeenCalledTimes(1);
   });
 });

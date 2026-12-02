@@ -7,7 +7,7 @@ const pool = new pg.Pool({
 });
 afterAll(() => pool.end());
 
-async function novaOrganizacao(): Promise<string> {
+async function newOrganization(): Promise<string> {
   const org = randomUUID();
   await pool.query(
     "insert into organizations(id,slug,legal_name,display_name) values($1,$2,'Campanha por número','Campanha por número')",
@@ -16,7 +16,7 @@ async function novaOrganizacao(): Promise<string> {
   return org;
 }
 
-async function canal(org: string, archived = false): Promise<string> {
+async function channel(org: string, archived = false): Promise<string> {
   const id = randomUUID();
   await pool.query(
     "insert into channel_sessions(id,organization_id,waha_session_name,webhook_secret_encrypted,archived_at) values($1,$2,$3,'\\\\x00'::bytea,$4)",
@@ -25,7 +25,7 @@ async function canal(org: string, archived = false): Promise<string> {
   return id;
 }
 
-async function campanha(
+async function campaign(
   org: string,
   channelSessionId: string | null,
   status: "draft" | "running" | "paused" = "draft",
@@ -46,21 +46,21 @@ async function campanha(
   return id;
 }
 
-/** Sobe a campanha para `running` pelo mesmo UPDATE que a rota faz. */
-function ativar(org: string, id: string) {
+
+function activate(org: string, id: string) {
   return pool.query(
     "update prospecting_campaigns set status='running',updated_at=now() where organization_id=$1 and id=$2",
     [org, id],
   );
 }
 
-describe("uma campanha de prospecção em andamento por NÚMERO (banco real)", () => {
-  it("GREEN: duas campanhas running em conexões DIFERENTES convivem na mesma organização", async () => {
-    const org = await novaOrganizacao();
-    const a = await campanha(org, await canal(org));
-    const b = await campanha(org, await canal(org));
-    await expect(ativar(org, a)).resolves.toBeDefined();
-    await expect(ativar(org, b)).resolves.toBeDefined();
+describe("an ongoing prospecting campaign by NUMBER (real bank)", () => {
+  it("GREEN: two campaigns running in DIFFERENT connections coexist in the same organization", async () => {
+    const org = await newOrganization();
+    const a = await campaign(org, await channel(org));
+    const b = await campaign(org, await channel(org));
+    await expect(activate(org, a)).resolves.toBeDefined();
+    await expect(activate(org, b)).resolves.toBeDefined();
     const { rows } = await pool.query<{ total: number }>(
       "select count(*)::int as total from prospecting_campaigns where organization_id=$1 and status='running'",
       [org],
@@ -68,68 +68,68 @@ describe("uma campanha de prospecção em andamento por NÚMERO (banco real)", (
     expect(rows[0]?.total).toBe(2);
   });
 
-  it("LADO OPOSTO (a): duas no MESMO número continuam bloqueadas, pelo índice do número", async () => {
-    const org = await novaOrganizacao();
-    const numero = await canal(org);
-    const a = await campanha(org, numero);
-    const b = await campanha(org, numero);
-    await ativar(org, a);
-    await expect(ativar(org, b)).rejects.toMatchObject({ code: "23505" });
-    await expect(ativar(org, b)).rejects.toThrow(/prospecting_one_running_canal/);
+  it("OPPOSITE SIDE (a): two in the SAME number remain blocked, by the number index", async () => {
+    const org = await newOrganization();
+    const number = await channel(org);
+    const a = await campaign(org, number);
+    const b = await campaign(org, number);
+    await activate(org, a);
+    await expect(activate(org, b)).rejects.toMatchObject({ code: "23505" });
+    await expect(activate(org, b)).rejects.toThrow(/prospecting_one_running_canal/);
   });
 
-  it("LADO OPOSTO (b): pausar libera o número para outra campanha", async () => {
-    const org = await novaOrganizacao();
-    const numero = await canal(org);
-    const a = await campanha(org, numero, "running");
-    const b = await campanha(org, numero);
-    await expect(ativar(org, b)).rejects.toMatchObject({ code: "23505" });
+  it("OPPOSITE SIDE (b): pausing releases the number for another campaign", async () => {
+    const org = await newOrganization();
+    const number = await channel(org);
+    const a = await campaign(org, number, "running");
+    const b = await campaign(org, number);
+    await expect(activate(org, b)).rejects.toMatchObject({ code: "23505" });
     await pool.query(
       "update prospecting_campaigns set status='paused' where organization_id=$1 and id=$2",
       [org, a],
     );
-    await expect(ativar(org, b)).resolves.toBeDefined();
+    await expect(activate(org, b)).resolves.toBeDefined();
   });
 
-  it("LADO OPOSTO (c): campanha running de OUTRA organização não ocupa este número", async () => {
-    const orgA = await novaOrganizacao();
-    const orgB = await novaOrganizacao();
-    const numeroA = await canal(orgA);
-    const numeroB = await canal(orgB);
-    const daB = await campanha(orgB, numeroB);
-    await ativar(orgB, daB);
-    const daA = await campanha(orgA, numeroA);
-    await expect(ativar(orgA, daA)).resolves.toBeDefined();
+  it("OPPOSITE SIDE (c): ANOTHER organization's running campaign does not occupy this number", async () => {
+    const orgLocal = await newOrganization();
+    const orgB = await newOrganization();
+    const numberLocal = await channel(orgLocal);
+    const numberB = await channel(orgB);
+    const ofB = await campaign(orgB, numberB);
+    await activate(orgB, ofB);
+    const ofValue = await campaign(orgLocal, numberLocal);
+    await expect(activate(orgLocal, ofValue)).resolves.toBeDefined();
     const { rows } = await pool.query<{ total: number }>(
       "select count(*)::int as total from prospecting_campaigns where organization_id=$1 and status='running'",
-      [orgA],
+      [orgLocal],
     );
     expect(rows[0]?.total).toBe(1);
   });
 
-  it("LADO OPOSTO (f): `running` sem conexão é estado impossível (CHECK), e conexão arquivada não serve", async () => {
-    const org = await novaOrganizacao();
-    await expect(campanha(org, null, "running")).rejects.toMatchObject({ code: "23514" });
-    const arquivada = await canal(org, true);
+  it("OPPOSITE SIDE (f): `running` no connection is impossible state (CHECK), and archived connection is useless", async () => {
+    const org = await newOrganization();
+    await expect(campaign(org, null, "running")).rejects.toMatchObject({ code: "23514" });
+    const archivedLocal = await channel(org, true);
     const { rows } = await pool.query<{ ok: boolean }>(
       "select (archived_at is null) as ok from channel_sessions where organization_id=$1 and id=$2",
-      [org, arquivada],
+      [org, archivedLocal],
     );
     expect(rows[0]?.ok).toBe(false);
   });
 
-  it("o índice por ORGANIZAÇÃO não existe mais: a troca de chave é do schema", async () => {
+  it("the index by ORGANIZATION no longer exists: the key exchange is from the schema", async () => {
     const { rows } = await pool.query<{ indexname: string }>(
       "select indexname from pg_indexes where schemaname='public' and tablename='prospecting_campaigns'",
     );
-    const nomes = rows.map((r) => r.indexname);
-    expect(nomes).toContain("prospecting_one_running_canal");
-    expect(nomes).not.toContain("prospecting_one_running_org");
+    const names = rows.map((r) => r.indexname);
+    expect(names).toContain("prospecting_one_running_canal");
+    expect(names).not.toContain("prospecting_one_running_org");
   });
 
-  it("backfill: a coluna nasce do `config->>'channel_session_id'` para campanha que já existia", async () => {
-    // A migration já rodou neste banco; o que se prova é a FORMA da coluna que
-    // o backfill deixou: uuid, nula só onde não havia número válido.
+  it("backfill: the column is born from `config->>'channel_session_id'` for a campaign that already existed", async () => {
+
+
     const { rows } = await pool.query<{ tipo: string; anulavel: string }>(
       "select data_type as tipo, is_nullable as anulavel from information_schema.columns where table_schema='public' and table_name='prospecting_campaigns' and column_name='channel_session_id'",
     );

@@ -4,77 +4,77 @@ import { describe, expect, it } from "vitest";
 
 import { CHANNEL_SESSION_REF_COLUMNS } from "@/lib/channels/session-ref";
 
-const RAIZ = process.cwd();
-const DIR = path.join(RAIZ, "lib/channels");
+const ROOT = process.cwd();
+const DIR = path.join(ROOT, "lib/channels");
 
-const COLUNAS_DE_REF = CHANNEL_SESSION_REF_COLUMNS.split(",")
+const COLUMNS_OF_REF = CHANNEL_SESSION_REF_COLUMNS.split(",")
   .map((c) => c.trim())
   .filter((c) => c !== "provider");
 
-function arquivosTs(dir: string): string[] {
+function filesTs(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) return arquivosTs(p);
+    if (e.isDirectory()) return filesTs(p);
     return e.isFile() && p.endsWith(".ts") ? [p] : [];
   });
 }
 
-interface Consulta {
+interface Query {
   arquivo: string;
-  /** Função que CONTÉM a cadeia — âncora estável da leitura legítima (a linha anda). */
+
   funcao: string;
   linha: number;
-  /** Filtros da cadeia em si — é onde o escopo de tenant tem de estar. */
+
   filtros: string[];
-  /** Filtros da cadeia MAIS os do terminal. Ver o comentário abaixo. */
+
   filtrosComTerminal: string[];
 }
 
-/** `.eq("x", …)`, `.is(ARCHIVED_AT, null)` → nome da coluna filtrada. */
-function colunasFiltradas(trecho: string): string[] {
-  return [...trecho.matchAll(/\.(?:eq|is|in|neq|match)\(\s*(?:"([a-z_]+)"|(ARCHIVED_AT))/g)].map(
+
+function columnsFiltradas(excerpt: string): string[] {
+  return [...excerpt.matchAll(/\.(?:eq|is|in|neq|match)\(\s*(?:"([a-z_]+)"|(ARCHIVED_AT))/g)].map(
     (m) => m[1] ?? "archived_at",
   );
 }
 
-function consultas(fonte: string, arquivo: string): Consulta[] {
-  const out: Consulta[] = [];
-  const marca = '.from("channel_sessions")';
-  let i = fonte.indexOf(marca);
+function queries(source: string, file: string): Query[] {
+  const out: Query[] = [];
+  const brand = '.from("channel_sessions")';
+  let i = source.indexOf(brand);
   while (i !== -1) {
-    const fim = fonte.indexOf(";", i);
-    const cadeia = fonte.slice(i, fim === -1 ? fonte.length : fim);
+    const end = source.indexOf(";", i);
+    const chain = source.slice(i, end === -1 ? source.length : end);
 
-    const antes = fonte.slice(Math.max(0, i - 200), i);
-    const nasceEmClosure = /=\s*\([^)]*\)\s*=>[\s\S]{0,120}$/.test(antes);
-    const fim2 = nasceEmClosure && fim !== -1 ? fonte.indexOf(";", fim + 1) : fim;
-    const comTerminal = fonte.slice(i, fim2 === -1 ? fonte.length : fim2);
+    const before = source.slice(Math.max(0, i - 200), i);
+    const isbornInClosure = /=\s*\([^)]*\)\s*=>[\s\S]{0,120}$/.test(before);
+    const end2 = isbornInClosure && end !== -1 ? source.indexOf(";", end + 1) : end;
+    const withTerminal = source.slice(i, end2 === -1 ? source.length : end2);
 
     out.push({
-      arquivo: path.relative(RAIZ, arquivo),
-      funcao: funcaoQueContem(fonte, i),
-      linha: fonte.slice(0, i).split("\n").length,
-      filtros: colunasFiltradas(cadeia),
-      filtrosComTerminal: colunasFiltradas(comTerminal),
+      arquivo: path.relative(ROOT, file),
+      funcao: functionThatContem(source, i),
+      linha: source.slice(0, i).split("\n").length,
+      filtros: columnsFiltradas(chain),
+      filtrosComTerminal: columnsFiltradas(withTerminal),
     });
-    i = fonte.indexOf(marca, i + marca.length);
+    i = source.indexOf(brand, i + brand.length);
   }
   return out;
 }
 
-/** Nome da função que CONTÉM a posição `pos` — a âncora das leituras legítimas. */
-function funcaoQueContem(fonte: string, pos: number): string {
-  const antes = fonte.slice(0, pos);
-  const nomes = [...antes.matchAll(/(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)/g)];
-  return nomes.length > 0 ? nomes[nomes.length - 1]![1]! : "(fora de função)";
+
+function functionThatContem(source: string, post: number): string {
+  const before = source.slice(0, post);
+  const names = [...before.matchAll(/(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)/g)];
+  return names.length > 0 ? names[names.length - 1]![1]! : "(fora de função)";
 }
 
-const TODAS = arquivosTs(DIR).flatMap((a) => consultas(fs.readFileSync(a, "utf8"), a));
+const ALL = filesTs(DIR).flatMap((a) => queries(fs.readFileSync(a, "utf8"), a));
 
-const LEITURAS_LEGITIMAS: ReadonlyArray<{
+const READINGS_LEGITIMAS: ReadonlyArray<{
   arquivo: string;
   funcao: string;
-  /** O conjunto EXATO de filtros da cadeia. Filtro novo ⇒ a declaração vence. */
+
   filtros: readonly string[];
   motivo: string;
 }> = [
@@ -94,9 +94,9 @@ const LEITURAS_LEGITIMAS: ReadonlyArray<{
   },
 ];
 
-/** A consulta é EXATAMENTE a declarada (arquivo + função + conjunto de filtros)? */
-function ehLeituraLegitima(c: Consulta): boolean {
-  return LEITURAS_LEGITIMAS.some(
+
+function isReadingLegitimate(c: Query): boolean {
+  return READINGS_LEGITIMAS.some(
     (l) =>
       l.arquivo === c.arquivo &&
       l.funcao === c.funcao &&
@@ -105,24 +105,24 @@ function ehLeituraLegitima(c: Consulta): boolean {
   );
 }
 
-describe("lib/channels: consulta a channel_sessions por identificador do provider", () => {
-  it("a varredura enxerga alguma consulta (senão ela mede o vazio)", () => {
-    expect(TODAS.length).toBeGreaterThanOrEqual(5);
-    expect(COLUNAS_DE_REF).toContain("meta_phone_number_id");
-    expect(COLUNAS_DE_REF).toContain("zernio_account_id");
-    expect(COLUNAS_DE_REF).not.toContain("provider");
+describe("lib/channels: queries channel_sessions by provider identifier", () => {
+  it("the scan sees some query (otherwise it measures the void)", () => {
+    expect(ALL.length).toBeGreaterThanOrEqual(5);
+    expect(COLUMNS_OF_REF).toContain("meta_phone_number_id");
+    expect(COLUMNS_OF_REF).toContain("zernio_account_id");
+    expect(COLUMNS_OF_REF).not.toContain("provider");
   });
 
-  it("quem filtra por identificador do provider filtra organization_id também", () => {
-    const faltando = TODAS.filter(
+  it("whoever filters by provider identifier also filters organization_id", () => {
+    const missing = ALL.filter(
       (c) =>
-        c.filtros.some((f) => COLUNAS_DE_REF.includes(f)) &&
+        c.filtros.some((f) => COLUMNS_OF_REF.includes(f)) &&
         !c.filtros.includes("organization_id") &&
-        !ehLeituraLegitima(c),
+        !isReadingLegitimate(c),
     ).map((c) => `${c.arquivo}:${c.linha} (filtros: ${c.filtros.join(", ") || "nenhum"})`);
 
     expect(
-      faltando,
+      missing,
       "Este client é de service role e BYPASSA RLS. Identificador de provider não é " +
         "único por si só: com duas linhas, maybeSingle() devolve data:null + PGRST116 " +
         "e quem descarta o error cai no fallback do .env — a mensagem sai pela conta " +
@@ -131,30 +131,30 @@ describe("lib/channels: consulta a channel_sessions por identificador do provide
     ).toEqual([]);
   });
 
-  it("toda leitura legítima declarada casa UMA consulta real que ainda precisa dela", () => {
-    const orfas = LEITURAS_LEGITIMAS.filter(
-      (l) => TODAS.filter((c) => c.arquivo === l.arquivo && c.funcao === l.funcao).length !== 1,
-    ).map((l) => `${l.arquivo}::${l.funcao} (consultas: ${TODAS.filter(
+  it("every declared legitimate read matches ONE real query that still needs it", () => {
+    const orfas = READINGS_LEGITIMAS.filter(
+      (l) => ALL.filter((c) => c.arquivo === l.arquivo && c.funcao === l.funcao).length !== 1,
+    ).map((l) => `${l.arquivo}::${l.funcao} (consultas: ${ALL.filter(
       (c) => c.arquivo === l.arquivo && c.funcao === l.funcao,
     ).length})`);
     expect(orfas, "declaração sem consulta correspondente").toEqual([]);
 
-    const semEfeito = LEITURAS_LEGITIMAS.filter((l) => {
-      const c = TODAS.find((x) => x.arquivo === l.arquivo && x.funcao === l.funcao);
-      return !c || c.filtros.includes("organization_id") || !ehLeituraLegitima(c);
+    const withoutEffect = READINGS_LEGITIMAS.filter((l) => {
+      const c = ALL.find((x) => x.arquivo === l.arquivo && x.funcao === l.funcao);
+      return !c || c.filtros.includes("organization_id") || !isReadingLegitimate(c);
     }).map((l) => `${l.arquivo}::${l.funcao}`);
-    expect(semEfeito, "declaração que não está cobrindo nada (a consulta já filtra organização, ou os filtros mudaram)").toEqual([]);
+    expect(withoutEffect, "declaração que não está cobrindo nada (a consulta já filtra organização, ou os filtros mudaram)").toEqual([]);
   });
 
-  it("quem filtra por identificador do provider recorta os ATIVOS", () => {
-    const semRecorte = TODAS.filter(
+  it("whoever filters by provider identifier cuts the ASSETS", () => {
+    const withoutCrop = ALL.filter(
       (c) =>
-        c.filtros.some((f) => COLUNAS_DE_REF.includes(f)) &&
+        c.filtros.some((f) => COLUMNS_OF_REF.includes(f)) &&
         !c.filtrosComTerminal.includes("archived_at"),
     ).map((c) => `${c.arquivo}:${c.linha}`);
 
     expect(
-      semRecorte,
+      withoutCrop,
       "Filtre `archived_at is null` (use queryTolerantToMissingArchived, para o " +
         "clone sem a migration 0106 não quebrar): é o MESMO recorte dos índices " +
         "channel_sessions_meta_phone_number_id_ativo_unique e " +
@@ -163,18 +163,18 @@ describe("lib/channels: consulta a channel_sessions por identificador do provide
   });
 });
 
-describe("lib/channels: o erro da resolução não pode virar caminho feliz", () => {
-  const fontes = [
+describe("lib/channels: resolution error cannot become happy path", () => {
+  const sources = [
     "lib/channels/meta/credentials.ts",
     "lib/channels/zernio/credentials.ts",
     "lib/channels/meta/ingest.ts",
   ];
 
-  for (const rel of fontes) {
-    it(`${rel} lê o error da consulta e lança`, () => {
-      const fonte = fs.readFileSync(path.join(RAIZ, rel), "utf8");
-      expect(fonte).toMatch(/const \{ data, error \} = await queryTolerantToMissingArchived/);
-      expect(fonte).toMatch(/if \(error\) \{\s*throw new Error\(/);
+  for (const rel of sources) {
+    it(`${rel} reads the query error and throws`, () => {
+      const source = fs.readFileSync(path.join(ROOT, rel), "utf8");
+      expect(source).toMatch(/const \{ data, error \} = await queryTolerantToMissingArchived/);
+      expect(source).toMatch(/if \(error\) \{\s*throw new Error\(/);
     });
   }
 });

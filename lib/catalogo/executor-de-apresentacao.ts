@@ -16,7 +16,7 @@ import {
 type BeforeSendBase = Omit<RunBeforeSendArgs, "body" | "send"> & { jobId: string };
 
 export interface MaterializedCatalogPresentationMedia {
-  /** Caminho já materializado dentro da pasta da conversa em `whatsapp-media`. */
+
   storagePath: string;
 }
 
@@ -25,26 +25,23 @@ export interface CatalogPresentationExecutionArgs {
   beforeSend: BeforeSendBase;
   conversationId: string;
   jobClaim?: JobClaim;
-  /** Quantas mensagens físicas deste turno já ocupam o teto antes desta apresentação. */
+
   sendsAlreadyCounted: number;
   maxSendsPerTurn: number;
-  /**
-   * Copia a mídia privada do catálogo para a pasta da conversa. O executor
-   * preserva o MIME e o kind preparados;
-   */
+
   materializeMedia: (
     payload: Extract<PreparedCatalogPresentationPayload, { kind: "audio" | "image" }>,
   ) => Promise<MaterializedCatalogPresentationMedia>;
-  /** true interrompe antes de começar o próximo item; nunca corta um item no meio. */
+
   interruptedBetweenItems?: (input: {
     completed_item_index: number;
     next_item_index: number;
     next_product_id: string;
     next_product_code: string;
   }) => Promise<boolean>;
-  /** Pausa antes de cada nova mensagem física, inclusive dentro do mesmo item. */
+
   pausedBeforeSend?: () => Promise<boolean>;
-  /** Seams de teste; produção usa os contratos canônicos. */
+
   contracts?: {
     beforeSend?: typeof runBeforeSend;
     reconcileAcceptedSend?: typeof reconcileAcceptedSend;
@@ -90,7 +87,7 @@ export type CatalogPresentationExecutionResult =
       reason: "vetoed";
       gate: string;
       code: string;
-      /** O erro instrutivo do gate, o mesmo que o modelo leria no send_message. */
+
       message: string;
       next_allowed_at?: Date;
       steps: CatalogPresentationExecutedStep[];
@@ -112,7 +109,7 @@ function validCount(value: number): boolean {
   return Number.isInteger(value) && value >= 0;
 }
 
-/** Executa um plano já validado, uma mensagem física por vez e na ordem preparada. */
+
 export async function executeCatalogPresentationSerial(
   plan: CatalogPresentationPlan,
   args: CatalogPresentationExecutionArgs,
@@ -245,8 +242,8 @@ export async function executeCatalogPresentationSerial(
         reason: guarded.outcome.kind,
         outcome: guarded.outcome,
         steps,
-        // queued/failed/unavailable ainda pertencem a ESTE seq no ledger; um
-        // replay precisa reconciliar ou repetir a mesma intenção, nunca pulá-la.
+
+
         next_seq: seq,
       };
     }

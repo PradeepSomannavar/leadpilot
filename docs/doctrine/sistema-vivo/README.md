@@ -1,85 +1,85 @@
-# Sistema Vivo — Manual de Arquitetura
+# Sistema Vivo — Architecture Manual
 
-> Um método para construir software que **não deixa nada morrer dentro dele**.
+> A method for building software that **doesn't let anything die inside it**.
 
-Este é o manual. A **lei curta e verificável** vive em [`../sistema-vivo.md`](../sistema-vivo.md) — é ela que o Definition of Done cobra e o CI vigia. O manual existe para responder *por quê*, e para que a doutrina possa ser adotada por um sistema que não é este.
-
----
-
-## Para quem é
-
-- **Quem implementa uma peça** neste sistema (ou em outro que adote a doutrina) e precisa saber onde ela se conecta. → capítulos 2 e 8.
-- **Quem projeta um sistema novo** e quer o método antes do código. → capítulos 1 a 7, em ordem.
-- **Quem quer entender o raciocínio** sem intenção de implementar. → capítulo 1, depois 3.
+This is the manual. The **short and verifiable law** lives in [`../sistema-vivo.md`](../sistema-vivo.md) — it is what the Definition of Done enforces and the IC watches over. The manual exists to answer *why*, and so that the doctrine can be adopted by a system that is not this one.
 
 ---
 
-## A convenção plugável
+## Who is it for
 
-Cada capítulo tem duas partes, sempre nesta ordem:
+- **Whoever implements a piece** in this system (or another that adopts the doctrine) and needs to know where it connects. → chapters 2 and 8.
+- **Who designs a new system** and wants the method before the code. → chapters 1 to 7, in order.
+- **Who wants to understand the reasoning** without the intention of implementing it. → chapter 1, then 3.
 
-| Parte | Conteúdo | Ao publicar | Ao adotar |
+---
+
+## The pluggable convention
+
+Each chapter has two parts, always in this order:
+
+| Part | Content | When publishing | When adopting |
 |---|---|---|---|
-| **Princípio** | Universal. Vale para qualquer software que atenda pessoas. Não cita tabela, arquivo ou framework. | É isto que sai. | É isto que você lê. |
-| **Aplicação de referência** | Como o DeskcommCRM materializa o princípio. Cita tabela, arquivo, teste. | Fica de fora, ou entra como estudo de caso nomeado. | Você **reescreve** esta seção para o seu sistema. |
+| **Principle** | Universal. It applies to any software that serves people. Does not mention table, file or framework. | This is what comes out. | This is what you read. |
+| **Reference application** | How DeskcommCRM materializes the principle. Quote table, file, test. | It is left out, or it is included as a named case study. | You **rewrite** this section for your system. |
 
-A separação não é estética. É o que permite que a doutrina seja verdadeira em mais de um lugar: um princípio que só se sustenta citando `crm_leads` nunca foi um princípio, era uma descrição.
+The separation is not aesthetic. This is what allows the doctrine to be true in more than one place: a principle that can only be supported by citing `crm_leads` was never a principle, it was a description.
 
-**Regra de escrita:** se você precisou nomear um artefato do repositório para a frase fazer sentido, ela pertence à Aplicação de referência. Se ela sobrevive sem nenhum nome próprio, é Princípio.
+**Writing rule:** if you needed to name a repository artifact for the sentence to make sense, it belongs to the reference Application. If it survives without any proper name, it is Principle.
 
 ---
 
-## Os capítulos
+## The chapters
 
-| # | Capítulo | Responde |
+| # | Chapter | Reply |
 |---|---|---|
-| 1 | [Fundamentos](01-fundamentos.md) | O que é um sistema, e por que o comportamento não está nas peças |
-| 2 | [A lei dos invariantes](02-lei-dos-invariantes.md) | As 7 propriedades que toda peça precisa ter |
-| 3 | [A medida do propósito](03-medida-do-proposito.md) | Como medir o que o sistema promete, e não o que é fácil contar |
-| 4 | [Fronteira de autoridade](04-fronteira-de-autoridade.md) | Quem decide o quê entre IA, humano e sistema — e onde isso vaza |
-| 5 | [A unidade de demanda](05-unidade-de-demanda.md) | Por que o objeto central é o problema, não o cliente |
-| 6 | [O tempo do sistema](06-tempo-do-sistema.md) | Onde tempo real ajuda, onde ele destrói |
-| 7 | [O projeto como sistema](07-o-projeto-como-sistema.md) | Adoção, contribuição e sustentação sob os mesmos invariantes |
-| 8 | [Aplicação](08-aplicacao.md) | O checklist, as receitas e os gates |
+| 1 | [Fundamentals](01-fundamentos.md) | What is a system, and why the behavior is not in the parts |
+| 2 | [The law of invariants](02-lei-dos-invariantes.md) | The 7 properties that every piece needs to have |
+| 3 | [The measure of purpose](03-medida-do-proposito.md) | How to measure what the system promises, not what is easy to count |
+| 4 | [Authority boundary](04-fronteira-de-autoridade.md) | Who decides what between AI, human and system — and where it leaks |
+| 5 | [The unit of demand](05-unidade-de-demanda.md) | Why the central object is the problem, not the customer |
+| 6 | [System time](06-tempo-do-sistema.md) | Where real time helps, where it destroys |
+| 7 | [The project as a system](07-o-projeto-como-sistema.md) | Adoption, contribution and support under the same invariants |
+| 8 | [Application](08-aplicacao.md) | The checklist, recipes and gates |
 
-**Ordem sugerida na primeira leitura:** 1 → 2 → 8. Os capítulos 3 a 7 aprofundam um invariante cada e podem ser lidos sob demanda.
-
----
-
-## Precedência
-
-Quando duas fontes discordarem, vale nesta ordem:
-
-1. **A lei** — [`../sistema-vivo.md`](../sistema-vivo.md). É o texto que o DoD cobra e o CI verifica.
-2. **Este manual** — o racional e a extensão da lei.
-3. **Doutrinas irmãs** — [`../restricao-de-canal.md`](../restricao-de-canal.md), [`../separacao-fala-e-operacao.md`](../separacao-fala-e-operacao.md), que aplicam a lei a um eixo específico.
-
-Se o manual contradiz a lei, a lei ganha e **o manual está com defeito** — corrija-o na mesma sessão. Doutrina que diverge de si mesma deixa de ser consultada em uma semana.
+**Suggested order for first reading:** 1 → 2 → 8. Chapters 3 to 7 delve into one invariant each and can be read on demand.
 
 ---
 
-## Adotar isto em outro sistema
+## Precedence
 
-O manual foi escrito para viajar. O caminho mínimo:
+When two sources disagree, it applies in this order:
 
-1. Copie `docs/doctrine/sistema-vivo/` e `docs/doctrine/sistema-vivo.md`.
-2. **Reescreva todas as seções "Aplicação de referência"** para os artefatos do seu sistema. Enquanto elas citarem o DeskcommCRM, a doutrina é decoração.
-3. Declare o propósito do seu sistema em **estado terminal**, não em atividade (capítulo 3). Sem isso, nada mais funciona.
-4. Escolha a sua unidade de demanda (capítulo 5).
-5. Ligue **um** gate mecânico no CI antes de qualquer outro — o mais barato que reprova de verdade (capítulo 8). Doutrina sem gate é intenção.
+1. **The law** — [`../sistema-vivo.md`](../sistema-vivo.md). It is the text that the DoD charges and the CI verifies.
+2. **This manual** — the rationale and extent of the law.
+3. **Sister doctrines** — [`../restricao-de-canal.md`](../restricao-de-canal.md), [`../separacao-fala-e-operacao.md`](../separacao-fala-e-operacao.md), which apply the law to a specific axis.
 
-Do 1 ao 5 é meio dia de trabalho e é o que separa "temos uma doutrina" de "a doutrina está valendo".
+If the manual contradicts the law, the law wins and **the manual is defective** — fix it in the same session. Doctrine that diverges from itself stops being consulted within a week.
 
 ---
 
-## Estado
+## Adopt this on another system
+
+The manual was written for traveling. The minimum path:
+
+1. Copy `docs/doctrine/sistema-vivo/` and `docs/doctrine/sistema-vivo.md`.
+2. **Rewrite all "Reference Application"** sections for your system artifacts. As long as they quote DeskcommCRM, the doctrine is decoration.
+3. State the purpose of your system in **terminal state**, not in activity (chapter 3). Without this, nothing else works.
+4. Choose your demand unit (chapter 5).
+5. Turn on **one** mechanical gate on the IC before any other — the cheapest one that actually fails (chapter 8). Gateless doctrine is intention.
+
+From 1 to 5 is half a day's work and is what separates "we have a doctrine" from "the doctrine is valid".
+
+---
+
+## Status
 
 | | |
 |---|---|
-| **Versão** | 1.0 |
+| **Version** | 1.0 |
 | **Criado** | 2026-08-06 |
-| **Lei correspondente** | [`../sistema-vivo.md`](../sistema-vivo.md) |
-| **Skill operacional** | `.claude/skills/sistema-vivo/SKILL.md` |
-| **Implementação de referência** | DeskcommCRM |
+| **Corresponding law** | [`../sistema-vivo.md`](../sistema-vivo.md) |
+| **Operational skill** | `.claude/skills/sistema-vivo/SKILL.md` |
+| **Reference implementation** | DeskcommCRM |
 
-**Ao mudar a lei, este manual desatualiza.** O capítulo 2 é o espelho direto de `../sistema-vivo.md` — mudou um invariante lá, atualize aqui na mesma sessão, ou os dois textos começam a mentir um sobre o outro.
+**By changing the law, this manual becomes outdated.** Chapter 2 is a direct mirror of `../sistema-vivo.md` — changed an invariant there, update it here in the same session, or the two texts start lying about each other.

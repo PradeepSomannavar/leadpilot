@@ -10,12 +10,12 @@ import {
   tipoSugerido,
 } from "@/lib/webhooks/campo-da-captacao";
 
-describe("chaveCadastravel", () => {
-  it("aceita o que o formulário costuma mandar", () => {
+describe("Registrable key", () => {
+  it("Accepts typical form submissions", () => {
     for (const k of ["servico", "Phone", "campo_1", "idv"])
       expect(chaveCadastravel(k)).toBe(true);
   });
-  it("recusa o que customFieldSchema recusa (não cria definição que a API rejeitaria)", () => {
+  it("Rejects what customFieldSchema rejects instead of creating API-invalid definitions", () => {
     for (const k of [
       "e-mail",
       "campo 1",
@@ -29,14 +29,14 @@ describe("chaveCadastravel", () => {
   });
 });
 
-describe("rotuloSugerido", () => {
-  it("troca _ por espaço e põe a primeira maiúscula", () =>
+describe("Suggested label", () => {
+  it("Replaces underscores with spaces and capitalizes the first letter", () =>
     expect(rotuloSugerido("servico_desejado")).toBe("Servico desejado"));
-  it("ignora _ à esquerda", () => expect(rotuloSugerido("_origem")).toBe("Origem"));
-  it("chave só de símbolos volta como veio", () => expect(rotuloSugerido("___")).toBe("___"));
+  it("Ignores leading underscores", () => expect(rotuloSugerido("_origem")).toBe("Origem"));
+  it("Symbol-only keys remain unchanged", () => expect(rotuloSugerido("___")).toBe("___"));
 });
 
-describe("tipoSugerido", () => {
+describe("Suggested type", () => {
   it.each([
     ["maria@example.com", "email"],
     ["https://site.example/x", "url"],
@@ -50,13 +50,13 @@ describe("tipoSugerido", () => {
     ["quero um orçamento", "text"],
     ["x".repeat(81), "textarea"],
     ["linha 1\nlinha 2", "textarea"],
-  ])("%s → %s", (valor, tipo) => expect(tipoSugerido(valor)).toBe(tipo));
-  it("valor que não é texto", () => {
+  ])("%s → %s", (value, typeLocal) => expect(tipoSugerido(value)).toBe(typeLocal));
+  it("Nontext values", () => {
     expect(tipoSugerido(true)).toBe("boolean");
     expect(tipoSugerido(7)).toBe("number");
     expect(tipoSugerido(null)).toBe("text");
   });
-  it("todo tipo devolvido é um que a tela oferece", () => {
+  it("Every returned type is offered on screen", () => {
     for (const v of [
       "a@b.co",
       "http://x.y",
@@ -71,46 +71,46 @@ describe("tipoSugerido", () => {
   });
 });
 
-describe("comNovoCampo", () => {
-  const existentes = [{ key: "servico", label: "Service", type: "text" as const }];
+describe("Add new field", () => {
+  const existing = [{ key: "servico", label: "Service", type: "text" as const }];
 
-  it("acrescenta no fim e preserva o que já existia, na ordem", () => {
-    const r = comNovoCampo(existentes, "cidade", " Cidade ", "text");
+  it("Appends while preserving existing order", () => {
+    const r = comNovoCampo(existing, "cidade", " Cidade ", "text");
     expect(r).toEqual({
       ok: true,
-      fields: [...existentes, { key: "cidade", label: "Cidade", type: "text" }],
+      fields: [...existing, { key: "cidade", label: "Cidade", type: "text" }],
     });
   });
-  it("o que grava passa em customFieldSchema (a server action não vai recusar)", () => {
+  it("Saved output passes customFieldSchema so the server action accepts", () => {
     const r = comNovoCampo([], "cidade", "City", "text");
     expect(r.ok && r.fields.every((f) => customFieldSchema.safeParse(f).success)).toBe(true);
   });
-  it("não duplica chave já cadastrada", () =>
-    expect(comNovoCampo(existentes, "servico", "Other", "text")).toEqual({
+  it("Does not duplicate existing keys", () =>
+    expect(comNovoCampo(existing, "servico", "Other", "text")).toEqual({
       ok: false,
       motivo: "ja_cadastrado",
     }));
-  it("recusa chave que a API recusaria", () =>
-    expect(comNovoCampo(existentes, "e-mail", "Email", "email")).toEqual({
+  it("Rejects API-invalid keys", () =>
+    expect(comNovoCampo(existing, "e-mail", "Email", "email")).toEqual({
       ok: false,
       motivo: "chave_invalida",
     }));
-  it("recusa rótulo vazio", () =>
-    expect(comNovoCampo(existentes, "cidade", "   ", "text")).toEqual({
+  it("Rejects empty labels", () =>
+    expect(comNovoCampo(existing, "cidade", "   ", "text")).toEqual({
       ok: false,
       motivo: "rotulo_vazio",
     }));
-  it("respeita o teto de campos do funil", () => {
-    const cheio = Array.from({ length: MAX_CAMPOS_DO_FUNIL }, (_, i) => ({
+  it("Respects the pipeline field limit", () => {
+    const full = Array.from({ length: MAX_CAMPOS_DO_FUNIL }, (_, i) => ({
       key: `c${i}`,
       label: `C${i}`,
       type: "text" as const,
     }));
-    expect(comNovoCampo(cheio, "novo", "New", "text")).toEqual({ ok: false, motivo: "limite" });
+    expect(comNovoCampo(full, "novo", "New", "text")).toEqual({ ok: false, motivo: "limite" });
   });
-  it("não muda a lista recebida", () => {
-    const antes = [...existentes];
-    comNovoCampo(existentes, "cidade", "City", "text");
-    expect(existentes).toEqual(antes);
+  it("Does not mutate the input list", () => {
+    const before = [...existing];
+    comNovoCampo(existing, "cidade", "City", "text");
+    expect(existing).toEqual(before);
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useLocaleDaOrgAtiva: () => "pt-BR" }));
 vi.mock("@/hooks/contacts/useTelefoneExemplo", () => ({
   useTelefoneExemplo: () => "+595 981 000 000",
@@ -10,130 +10,124 @@ vi.mock("@/hooks/contacts/useTelefoneExemplo", () => ({
 
 import { FormularioDaDefinicao, type CorpoDoModelo } from "./FormularioDaDefinicao";
 
-function montar() {
-  const enviados: CorpoDoModelo[] = [];
-  const { container } = render(<FormularioDaDefinicao onEnviar={(c) => enviados.push(c)} />);
-  // Sem nome o botão já nasce desabilitado — o nome não é o que este arquivo mede.
+function mount() {
+  const sentItems: CorpoDoModelo[] = [];
+  const { container } = render(<FormularioDaDefinicao onEnviar={(c) => sentItems.push(c)} />);
   fireEvent.change(screen.getByLabelText("Template name"), { target: { value: "boas_vindas" } });
-  return { container, enviados, corpo: screen.getByLabelText("Content") };
+  return { container, enviados: sentItems, corpo: screen.getByLabelText("Content") };
 }
 
-const contador = (container: HTMLElement, campo: string) =>
-  container.querySelector<HTMLElement>(`[data-contador="${campo}"]`);
-const erro = (container: HTMLElement, campo: string) =>
-  container.querySelector<HTMLElement>(`[data-erro-do-campo="${campo}"]`);
-const enviar = () => screen.getByRole("button", { name: "Submit for review" });
+const counter = (container: HTMLElement, field: string) =>
+  container.querySelector<HTMLElement>(`[data-contador="${field}"]`);
+const errorLocal = (container: HTMLElement, fieldLocal: string) =>
+  container.querySelector<HTMLElement>(`[data-erro-do-campo="${fieldLocal}"]`);
+const send = () => screen.getByRole("button", { name: "Submit for review" });
 
-describe("o contador do corpo", () => {
-  it("mostra `1024/1024` no limite e deixa enviar", () => {
-    const { container, enviados, corpo } = montar();
+describe("Body counter", () => {
+  it("Shows `1024/1024` at the limit and allows sending", () => {
+    const { container, enviados: sentItemsLocal, corpo: body } = mount();
 
-    fireEvent.change(corpo, { target: { value: "a".repeat(1024) } });
+    fireEvent.change(body, { target: { value: "a".repeat(1024) } });
 
-    expect(contador(container, "corpo")?.textContent).toBe("1024/1024");
-    expect(contador(container, "corpo")?.getAttribute("data-excedido")).toBeNull();
-    expect(erro(container, "corpo")).toBeNull();
-    expect(enviar()).toBeEnabled();
-    fireEvent.click(enviar());
-    expect(enviados).toHaveLength(1);
+    expect(counter(container, "corpo")?.textContent).toBe("1024/1024");
+    expect(counter(container, "corpo")?.getAttribute("data-excedido")).toBeNull();
+    expect(errorLocal(container, "corpo")).toBeNull();
+    expect(send()).toBeEnabled();
+    fireEvent.click(send());
+    expect(sentItemsLocal).toHaveLength(1);
   });
 
-  it("em `1025` o contador mostra o estouro e vira ERRO visível que BLOQUEIA", () => {
-    const { container, enviados, corpo } = montar();
+  it("At `1025`, the counter shows overflow as a visible BLOCKING ERROR", () => {
+    const { container, enviados: sentItemsLocal2, corpo: bodyLocal } = mount();
 
-    fireEvent.change(corpo, { target: { value: "a".repeat(1025) } });
+    fireEvent.change(bodyLocal, { target: { value: "a".repeat(1025) } });
 
-    // O texto NÃO é mais cortado no `onChange`: quem digita 1025 precisa VER que
-    // passou, e não descobrir que o campo parou de aceitar no meio da palavra.
-    expect((corpo as HTMLTextAreaElement).value).toHaveLength(1025);
-    expect(contador(container, "corpo")?.textContent).toBe("1025/1024");
-    expect(contador(container, "corpo")?.getAttribute("data-excedido")).toBe("true");
+    expect((bodyLocal as HTMLTextAreaElement).value).toHaveLength(1025);
+    expect(counter(container, "corpo")?.textContent).toBe("1025/1024");
+    expect(counter(container, "corpo")?.getAttribute("data-excedido")).toBe("true");
 
-    const mensagem = erro(container, "corpo");
-    expect(mensagem, "o campo culpado tem de dizer o que estourou").not.toBeNull();
-    expect(mensagem?.textContent).toContain("1025");
-    expect(mensagem?.textContent).toContain("1024");
+    const message = errorLocal(container, "corpo");
+    expect(message, "o campo culpado tem de dizer o que estourou").not.toBeNull();
+    expect(message?.textContent).toContain("1025");
+    expect(message?.textContent).toContain("1024");
 
-    expect(enviar()).toBeDisabled();
-    fireEvent.click(enviar());
-    expect(enviados).toHaveLength(0);
+    expect(send()).toBeDisabled();
+    fireEvent.click(send());
+    expect(sentItemsLocal2).toHaveLength(0);
   });
 
-  it("voltar para dentro do limite libera o envio de novo", () => {
-    const { container, enviados, corpo } = montar();
+  it("Returning within the limit enables sending again", () => {
+    const { container, enviados: sentItemsLocal3, corpo: bodyLocal2 } = mount();
 
-    fireEvent.change(corpo, { target: { value: "a".repeat(1025) } });
-    expect(enviar()).toBeDisabled();
+    fireEvent.change(bodyLocal2, { target: { value: "a".repeat(1025) } });
+    expect(send()).toBeDisabled();
 
-    fireEvent.change(corpo, { target: { value: "a".repeat(1024) } });
-    expect(erro(container, "corpo")).toBeNull();
-    expect(enviar()).toBeEnabled();
-    fireEvent.click(enviar());
-    expect(enviados).toHaveLength(1);
+    fireEvent.change(bodyLocal2, { target: { value: "a".repeat(1024) } });
+    expect(errorLocal(container, "corpo")).toBeNull();
+    expect(send()).toBeEnabled();
+    fireEvent.click(send());
+    expect(sentItemsLocal3).toHaveLength(1);
   });
 });
 
-describe("os outros campos também contam", () => {
-  it("rodapé e cabeçalho mostram o próprio limite e o próprio erro", () => {
-    const { container } = montar();
+describe("Other fields count too", () => {
+  it("Footer and header show their own limit and error", () => {
+    const { container } = mount();
 
     fireEvent.change(screen.getByLabelText("Footer"), { target: { value: "b".repeat(61) } });
     fireEvent.change(screen.getByLabelText("Text header"), {
       target: { value: "c".repeat(61) },
     });
 
-    expect(contador(container, "rodape")?.textContent).toBe("61/60");
-    expect(contador(container, "cabecalhoTexto")?.textContent).toBe("61/60");
-    expect(erro(container, "rodape")).not.toBeNull();
-    expect(erro(container, "cabecalhoTexto")).not.toBeNull();
-    expect(enviar()).toBeDisabled();
+    expect(counter(container, "rodape")?.textContent).toBe("61/60");
+    expect(counter(container, "cabecalhoTexto")?.textContent).toBe("61/60");
+    expect(errorLocal(container, "rodape")).not.toBeNull();
+    expect(errorLocal(container, "cabecalhoTexto")).not.toBeNull();
+    expect(send()).toBeDisabled();
   });
 });
 
-describe("as variáveis do corpo", () => {
-  it("variável sem exemplo BLOQUEIA o envio apontando o número", () => {
-    const { container, enviados, corpo } = montar();
+describe("Body variables", () => {
+  it("A variable without an example BLOCKS sending and identifies the number", () => {
+    const { container, enviados: sentItemsLocal4, corpo: bodyLocal3 } = mount();
 
-    fireEvent.change(corpo, { target: { value: "Olá {{1}}, seu pedido {{2}} saiu" } });
+    fireEvent.change(bodyLocal3, { target: { value: "Olá {{1}}, seu pedido {{2}} saiu" } });
 
-    // O campo de exemplo aparece junto com a variável — o operador vê a exigência.
     expect(screen.getByLabelText("Value example 1")).toBeTruthy();
     expect(screen.getByLabelText("Value example 2")).toBeTruthy();
 
-    // Uma mensagem POR variável sem amostra — as duas, com o número de cada.
-    const avisos = () =>
+    const notices = () =>
       Array.from(container.querySelectorAll('[data-erro-do-campo="exemploDaVariavel"]'))
         .map((e) => e.textContent ?? "")
         .join(" | ");
-    expect(avisos()).toContain("1");
-    expect(avisos()).toContain("2");
-    expect(enviar()).toBeDisabled();
+    expect(notices()).toContain("1");
+    expect(notices()).toContain("2");
+    expect(send()).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText("Value example 1"), {
       target: { value: "Ana" },
     });
-    // Ainda falta a 2: continuar bloqueado, e apontando SÓ a 2.
-    expect(avisos()).toContain("2");
-    expect(avisos()).not.toContain("variável 1 ");
-    expect(enviar()).toBeDisabled();
+    expect(notices()).toContain("2");
+    expect(notices()).not.toContain("variável 1 ");
+    expect(send()).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText("Value example 2"), {
       target: { value: "1234" },
     });
-    expect(erro(container, "exemploDaVariavel")).toBeNull();
-    expect(enviar()).toBeEnabled();
-    fireEvent.click(enviar());
-    expect(enviados).toHaveLength(1);
+    expect(errorLocal(container, "exemploDaVariavel")).toBeNull();
+    expect(send()).toBeEnabled();
+    fireEvent.click(send());
+    expect(sentItemsLocal4).toHaveLength(1);
   });
 
-  it("corpo sem variável não pede exemplo nenhum", () => {
-    const { container, enviados, corpo } = montar();
+  it("A body without variables requires no examples", () => {
+    const { container, enviados: sentItemsLocal5, corpo: bodyLocal4 } = mount();
 
-    fireEvent.change(corpo, { target: { value: "Só texto, sem variável" } });
+    fireEvent.change(bodyLocal4, { target: { value: "Só texto, sem variável" } });
 
-    expect(erro(container, "exemploDaVariavel")).toBeNull();
+    expect(errorLocal(container, "exemploDaVariavel")).toBeNull();
     expect(screen.queryByLabelText("Value example 1")).toBeNull();
-    fireEvent.click(enviar());
-    expect(enviados).toHaveLength(1);
+    fireEvent.click(send());
+    expect(sentItemsLocal5).toHaveLength(1);
   });
 });

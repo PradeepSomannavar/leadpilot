@@ -1,222 +1,222 @@
 ---
 tipo: investigacao-de-risco
-epico: painel de administração da instalação
+epico: installation administration dashboard
 medido_em: worktree /Users/rafaelmelgaco/wt/painel-admin
 branch: feat/painel-de-administracao
 sha: b264bd2d65539cb415f09f1e64742cdea6eb719a
 data: 2026-09-17
-papel: adversário do desenho — o que o transforma em problema
+papel: design adversary — what turns it into a problem
 ---
 
-# Painel de administração — risco, segurança e modos de falha
+# Admin Panel — Risk, Security, and Failure Modes
 
-**O que este documento é.** Uma leitura adversarial do épico "guardar e editar as
-credenciais e knobs da instalação pela tela". Não avalia se o épico vale a pena;
-assume que sim e procura o que o quebra.
+**What this document is.** An adversarial reading of the epic "Save and Edit the
+credentials and installation knobs on the screen". It doesn't evaluate whether the epic is worth it;
+assume so and look for what breaks it.
 
-**Régua de honestidade.** Cada risco é marcado **MEDIDO** (li o código/rodei o
-comando, e a evidência está citada em `arquivo:linha`) ou **HIPOTÉTICO** (deriva de
-um desenho que ainda não existe). A seção final diz o que eu **não** medi.
+**Ruler of honesty.** Each line is marked **MEASURED** (I read the code/ran the
+command, and the evidence is cited in `arquivo:linha`) or **HYPOTHETICAL** (derived from
+a drawing that does not yet exist). The final section tells you what I **didn't** measure.
 
-**Nada foi explorado.** Nenhum ataque foi executado contra instância viva. Vale a
-mesma ressalva de `docs/threat-model.md`.
+**Nothing was exploited.** No attacks were performed against a live instance. Worth it
+same caveat as `docs/threat-model.md`.
 
 ---
 
-## Sumário — o que quebra o épico se for ignorado
+## Summary — which breaks the epic if ignored
 
 | # | Risco | Sev | Estado |
 |---|---|---|---|
-| R1 | A cifra que o precedente usa guarda a chave **no mesmo banco** que o cifrado | 🔴 | MEDIDO |
-| R2 | Perder a chave torna todo segredo irrecuperável, e **não há rotação** | 🔴 | MEDIDO |
-| R3 | O wrapper de auditoria grava `metadata` livre — corpo de requisição vira linha imutável | 🟠 | MEDIDO (ver R6) |
-| R4 | Concentração: o painel vira o alvo único, e o gate de identidade hoje é só senha | 🟠 | MEDIDO |
-| R5 | Config vinda do banco pode derrubar o app inteiro se o resolvedor lançar | 🟠 | MEDIDO (precedente) |
-| R6 | Vazamento por Sentry / logger / mensagem de erro | 🟠 | MEDIDO |
-| R7 | Tabela nova em `public` nasce **concedida a `anon`** | 🟠 | MEDIDO |
-| R8 | Confundir configuração de INSTALAÇÃO com a de ORGANIZAÇÃO = escalada de privilégio | 🟠 | HIPOTÉTICO (desenho) |
-| R9 | Superfície de extensões: SSRF, bomba, prototype pollution, XSS de manifesto | 🟡 | MEDIDO (guarda existe) |
+| R1 | The cipher that the previous one uses keeps the key **in the same bank** as the cipher | 🔴 | MEASURE |
+| R2 | Losing the key makes every secret unrecoverable, and **no rotation** | 🔴 | MEASURE |
+| R3 | Audit wrapper writes free `metadata` — request body becomes immutable line | 🟠 | MEASUREMENT (see R6) |
+| R4 | Concentration: the panel becomes the single target, and the identity gate is now just password | 🟠 | MEASURE |
+| R5 | Config coming from the bank can bring down the entire app if the resolver launches | 🟠 | MEASURE (precedent) |
+| R6 | Leak by Sentry/logger/error message | 🟠 | MEASURE |
+| R7 | New table at `public` is born **granted to `anon`** | 🟠 | MEASURE |
+| R8 | Confusing INSTALLATION configuration with ORGANIZATION = privilege escalation | 🟠 | HYPOTHETICAL (drawing) |
+| R9 | Extensions surface: SSRF, bomb, prototype pollution, manifest XSS | 🟡 | MEASURE (guard exists) |
 
 ---
 
-## R1 — A cifra do precedente guarda a chave DENTRO do banco 🔴 MEDIDO
+## R1 — The previous cipher keeps the key INSIDE the bank 🔴 MEASURE
 
-### O que é
+### What is it
 
-O repo tem **duas** cifras de segredo, e elas têm propriedades de segurança
-**opostas**. O épico precisa escolher conscientemente, e o precedente mais próximo
+The repo has **two** secret ciphers, and they have security properties
+**opposites**. The epic needs to choose consciously, and the closest precedent
 escolheu a pior das duas.
 
-**Cifra A — AES-256-GCM na aplicação.** `lib/crypto/aes_gcm.ts`. Chave em
+**Cipher A — AES-256-GCM in application.** `lib/crypto/aes_gcm.ts`. Key in
 `process.env.AI_CRED_AES_KEY`, 32 bytes base64 (`aes_gcm.ts:22-43`). IV de 12 bytes
-aleatório por segredo (`:58`), tag de 16 (`:61-64`). Grava `ciphertext`, `iv`, `tag`
-como `bytea` e um `last4` para a UI (`:65`). **A chave nunca toca o banco.**
+random by secret (`:58`), tag of 16 (`:61-64`). Writes `ciphertext`, `iv`, `tag`
+like `bytea` and a `last4` for the UI (`:65`). **The key never touches the seat.**
 
 **Cifra B — `pgp_sym_encrypt` dentro do Postgres.** `fn_encrypt_oauth` /
 `fn_decrypt_oauth`, migration `supabase/migrations/20260718150000_0041_webhook_secret_encryption.sql:47-70`.
-`cipher-algo=aes256`. A chave vem de `private.fn_oauth_key()` (`0041:33-43`), que lê,
-nesta ordem: a GUC `app.nuvemshop_oauth_key`, e — quando ela não existe — **a coluna
-`value` da tabela `private.app_secrets`, em texto claro** (`0041:24-28`).
+`cipher-algo=aes256`. The key comes from `private.fn_oauth_key()` (`0041:33-43`), which reads,
+in this order: the GUC `app.nuvemshop_oauth_key`, and — when it does not exist — **the column
+`value` from table `private.app_secrets`, in clear text** (`0041:24-28`).
 
-### A evidência de que a chave mora no banco na instalação real
+### Evidence that the key lives in the bank on the actual installation
 
-`hostgator-setup-kit/_common.sh:1019-1036` — `ensure_encryption_key()` gera a chave
-com `openssl rand -hex 32`, escreve no `.env` **e a semeia no banco**:
+`hostgator-setup-kit/_common.sh:1019-1036` — `ensure_encryption_key()` generates the key
+with `openssl rand -hex 32`, write to `.env` **and sow it in the bank**:
 
 ```bash
 psql_run -c "insert into private.app_secrets (name, value) values ('nuvemshop_oauth_key', '${key}') ..."
 ```
 
-O comentário no próprio script diz o porquê (`_common.sh:1031-1032`): *"Semeia no
-banco — é de lá que as funções de cifra leem (Supabase não permite configurar a
-chave via parâmetro de banco)."* É decisão consciente, forçada pelo Supabase cloud
+The comment in the script itself says why (`_common.sh:1031-1032`): *"Seed in
+bank — this is where the cipher functions read from (Supabase does not allow you to configure the
+key via bank parameter)."* It's a conscious decision, forced by Supabase cloud
 (`0041:19-22` registra o `42501`).
 
-### Por que isso importa para ESTE épico
+### Why does this matter for THIS epic
 
-A pergunta central do briefing — *"se a chave que cifra vive no `.env` e o cifrado
-vive no banco, o que um atacante com só um dos dois consegue?"* — tem **duas
+The central question of the briefing — *"if the key that encrypts lives in `.env` and the encrypted
+lives on the bench, what can a striker with just one of the two achieve?"* — he has **two
 respostas diferentes** neste repo:
 
 | Atacante tem | Cifra A (`AI_CRED_AES_KEY`) | Cifra B (`fn_encrypt_oauth`) |
 |---|---|---|
-| Só o banco (dump, `service_role`, SQL injection, réplica) | **nada** — só ciphertext, IV e tag | **tudo** — a chave está em `private.app_secrets` |
-| Só o `.env` (leitura de arquivo no host) | chave sem ciphertext | chave sem ciphertext |
-| Backup do kit (`hostgator-setup-kit/backup.sh:19`) | só ciphertext | **tudo** |
+| Only the bank (dump, `service_role`, SQL injection, replica) | **nothing** — just ciphertext, IV and tag | **all** — the key is at `private.app_secrets` |
+| Only `.env` (reading file on host) | key without ciphertext | key without ciphertext |
+| Kit backup (`hostgator-setup-kit/backup.sh:19`) | ciphertext only | **everything** |
 
-O `backup.sh` roda `pg_dump` pela **conexão de schema** (`url_do_schema()`,
-`_common.sh:433-435`) **sem** `--schema=public` — de propósito, para o backup não sair
-parcial (`backup.sh:15-18`). Consequência não declarada em lugar nenhum: **o arquivo
-`backups/db-*.sql.gz` contém a chave mestra em texto claro, na mesma linha de dump que
-o material cifrado com ela.** Um backup vazado é a perda total dos segredos de cifra B.
+`backup.sh` runs `pg_dump` via the **schema connection** (`url_do_schema()`,
+`_common.sh:433-435`) **without** `--schema=public` — on purpose, so the backup doesn't go out
+partial (`backup.sh:15-18`). Consequence not stated anywhere: **the file
+`backups/db-*.sql.gz` contains the master key in clear text, on the same dump line as
+the material encrypted with it.** A leaked backup is the total loss of the B cipher secrets.
 
-(`scripts/backup-db.sh:26` usa `--schema=public` e por isso **não** leva a chave — ver R2.)
+(`scripts/backup-db.sh:26` uses `--schema=public` and therefore **doesn't** take the key — see R2.)
 
-### O precedente que o épico vai clonar escolheu a cifra B
+### The precedent that the epic will clone chose the cipher B
 
-`supabase/migrations/20260827200000_0201_credencial_do_google_pela_tela.sql` é o
-molde mais próximo do que este épico quer: um singleton de credencial **de
-instalação**, editável pela tela. O desenho dele é **excelente em tudo menos nisto**:
+`supabase/migrations/20260827200000_0201_credencial_do_google_pela_tela.sql` is the
+closest mold to what this epic wants: a singleton of credential **de
+installation**, editable on the screen. His drawing is **excellent in everything except this**:
 
-- `0201:48-56` — tabela `platform_google_oauth`, singleton com `check (id = 1)`.
+- `0201:48-56` — table `platform_google_oauth`, singleton with `check (id = 1)`.
 - `0201:64-67` — `enable row level security` + `revoke all ... from anon, authenticated`
-  + `grant` só ao `service_role`. RLS ligada com **zero policies**, e o cabeçalho
-  (`0201:21-32`) explica: *"uma tabela com RLS ligada, sem policy nenhuma e com os
-  grants de `anon`/`authenticated` revogados não é servida de jeito nenhum"*. Isto é
-  a mitigação certa para R7 e deve ser copiada literalmente.
-- `0201:33-42` — **e aqui está o problema**: escolhe `fn_encrypt_oauth` e rejeita o
-  AES-GCM explicitamente (*"é de escopo de ORGANIZAÇÃO e exposta por view"*). O
-  argumento dado é de **superfície** (não criar função `security definer` nova), e ele
-  é bom. Mas o argumento de **separação de chave** não foi feito, e é o que decide.
+  + `grant` only `service_role`. RLS linked with **zero policies**, and the header
+  (`0201:21-32`) explains: *"a table with RLS turned on, without any policy and with the
+  grants from revoked `anon`/`authenticated` are not served at all"*. This is
+  the right mitigation for R7 and should be copied verbatim.
+- `0201:33-42` — **and here's the problem**: choose `fn_encrypt_oauth` and reject the
+  AES-GCM explicitly (*"is ORGANIZATION scoped and exposed by view"*). O
+  given argument is **surface** (do not create `security definer` new function), and it
+  It's good. But the **key separation** argument hasn't been made, and that's what decides.
 
-O resultado medido: o `client_secret` do app OAuth do Google desta instalação — que
-o próprio comentário diz que *"permite a QUALQUER UM trocar códigos e refresh tokens
-em nome desta instalação, isto é, ler a agenda de todos os atendentes"* (`0201:28-32`)
-— está guardado com uma chave que mora na tabela ao lado.
+The measured result: the `client_secret` of the app OAuth of the Google of this installation — which
+the comment itself says that *"allows ANYONE to exchange codes and refresh tokens
+on behalf of this installation, that is, read the agenda of all attendants"* (`0201:28-32`)
+— is stored with a key that lives on the table next to it.
 
-### Gravidade
+### Gravity
 
-🔴. Não porque a cifra B seja fraca (AES-256 é AES-256), mas porque ela **não compra
-a propriedade pela qual se cifra**. Cifrar at-rest existe para que alcançar o banco
-não seja alcançar os segredos. Na cifra B, alcançar o banco **é** alcançar os segredos.
-E o épico multiplica o que está atrás dessa porta: hoje é um `client_secret` do Google;
-depois será a chave de IA, o `X-Api-Key` do WAHA, o token do Resend, o token do Upstash.
+🔴. Not because the B cipher is weak (AES-256 is AES-256), but because it **does not buy
+the property by which it is encrypted**. At-rest encryption exists to reach the bank
+is not to reach the secrets. In cipher B, reaching the bank **is** reaching the secrets.
+And the epic multiplies what is behind that door: today is a `client_secret` of Google;
+then it will be the AI key, `X-Api-Key` from WAHA, the Resend token, the Upstash token.
 
-### Mitigação concreta
+### Concrete mitigation
 
-1. **O painel usa a cifra A (AES-GCM na aplicação), com uma chave própria** — não
-   reaproveite `AI_CRED_AES_KEY`, que é de escopo de organização e tem outro ciclo de
-   vida. Uma env nova, ex. `PLATFORM_SECRETS_AES_KEY`, gerada pelo `install.sh` e
-   gravada **só no `.env`**.
-2. **A chave da instalação não é semeada no banco.** Se o painel precisar de uma
-   função SQL, ela recebe o material já cifrado — nunca a chave.
-3. **Copie de `0201` a forma da tabela** (singleton, RLS ligada, zero policies, grants
-   revogados de `anon`/`authenticated`, só `service_role`). Essa parte do precedente é
-   a melhor do repo.
-4. **Documente no `backup.sh`** que o dump contém segredos cifrados **e não contém**
-   a chave — e que o operador precisa guardar o `.env` separado, senão cai em R2.
+1. **The panel uses cipher A (AES-GCM in the application), with its own key** — no
+   reuse `AI_CRED_AES_KEY`, which is within the scope of the organization and has another cycle of
+   life. A new env, e.g. `PLATFORM_SECRETS_AES_KEY`, generated by `install.sh` and
+   recorded **only on `.env`**.
+2. **The installation key is not seeded in the bank.** If the panel requires a
+   SQL function, it receives the already encrypted material — never the key.
+3. **Copy from `0201` the form of the table** (singleton, RLS on, zero policies, grants
+   revoked from `anon`/`authenticated`, only `service_role`). This part of the precedent is
+   the best in the repo.
+4. **Document in `backup.sh`** that the dump contains encrypted secrets **and does not**
+   the key — and that the operator needs to keep `.env` separately, otherwise it will fall into R2.
 
 ---
 
-## R2 — Perder a chave é perder tudo, e rotação não existe 🔴 MEDIDO
+## R2 — Losing the key means losing everything, and rotation doesn't exist 🔴 MEASURE
 
-### O que é
+### What is it
 
-Nenhuma das duas cifras tem versionamento de chave nem caminho de re-cifragem.
-Medido: `grep -rn "rotateKey\|key_version\|kid" lib/ app/` devolve **zero**. O
-único uso da palavra "rotação" no repo é `tests/unit/credenciais-ia-rotacao.test.ts`,
-e ele testa **rotação do SEGREDO** (trocar a chave de API do provedor de IA pela
-tela, `PATCH /api/v1/ai/credentials/:id`) — **não** rotação da chave de cifra.
+Neither cipher has key versioning nor a re-encryption path.
+Measured: `grep -rn "rotateKey\|key_version\|kid" lib/ app/` returns **zero**. The
+only use of the word "rotation" in the repo is `tests/unit/credenciais-ia-rotacao.test.ts`,
+and it tests **SECRET rotation** (swapping the AI provider's API key for the
+screen, `PATCH /api/v1/ai/credentials/:id`) — **no** rotation of the cipher key.
 
-O kit é explícito sobre a consequência, num comentário e não num mecanismo
+The kit is explicit about the consequence, in a comment and not in a mechanism
 (`hostgator-setup-kit/_common.sh:1016-1018`):
 
-> *"Idempotente: reusa a chave do `.env` se existir (**trocá-la invalidaria dados
-> já cifrados**); gera se ausente e appenda ao `.env`."*
+> *"Idempotent: reuses `.env`'s key if it exists (**changing it would invalidate data
+> already encrypted**); generate if absent and append to `.env`."*
 
-### Os três modos de perda, todos alcançáveis por operador leigo
+### The three loss modes, all achievable by the lay operator
 
-1. **`.env` perdido / recriado.** `ensure_encryption_key()` não acha
-   `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` no `.env`, **gera uma nova** e a semeia no
-   banco com `on conflict do update` (`_common.sh:1026-1036`) — **sobrescrevendo a
-   chave antiga**. Todo segredo cifrado antes vira lixo indecifrável, e o único
-   sinal é um `✓` verde dizendo que a chave foi gerada. Para `AI_CRED_AES_KEY` é
-   pior: não há sequer a semeadura no banco, e o `decryptKey` só vai lançar
-   `Unsupported state or unable to authenticate data` no primeiro uso.
-2. **Restauração de backup parcial.** `scripts/backup-db.sh:26` usa
-   `--schema=public` — `private.app_secrets` **não** entra. Restaurar esse dump num
-   banco novo devolve ciphertext sem chave.
-3. **Migração de VPS.** O operador leva o dump e esquece o `.env`.
+1. **`.env` lost / recreated.** `ensure_encryption_key()` don't think so
+   `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` in `.env`, **generates a new one** and sows it in
+   bank with `on conflict do update` (`_common.sh:1026-1036`) — **overwriting the
+   old key**. Every previously encrypted secret becomes indecipherable rubbish, and the only
+   signal is a green `✓` saying that the key has been generated. For `AI_CRED_AES_KEY` is
+   pior: there isn't even a seeding on the bench, and `decryptKey` will only launch
+   `Unsupported state or unable to authenticate data` on first use.
+2. **Partial backup restore.** `scripts/backup-db.sh:26` uses
+   `--schema=public` — `private.app_secrets` **doesn't** enter. Restore this dump to a
+   new bank returns ciphertext without key.
+3. **VPS migration.** The operator takes the dump and forgets `.env`.
 
-### Por que isso muda de categoria com este épico
+### Why does this change categories with this epic
 
-Hoje o que se perde é recuperável colando a credencial de novo: são poucos
-segredos, e quem os tem é o dono. **O épico transforma o painel no lugar onde TODA
-credencial da instalação mora.** Perder a chave passa a significar "a instalação
-inteira precisa ser reconfigurada do zero, e o operador não sabe quais eram as
-credenciais" — porque o painel é exatamente o produto que fez ele parar de
-guardá-las em outro lugar.
+Today, what is lost can be recovered by pasting the credential again: there are few
+secrets, and whoever has them is the owner. **The epic turns the panel into the place where ALL
+installation credential expires.** Losing the key now means "the installation
+entire system needs to be reconfigured from scratch, and the operator does not know what the
+credentials" — because the panel is exactly the product that stopped him from
+store them elsewhere.
 
-E a falha é **silenciosa por construção**: a decifragem só falha no momento de
-USAR o segredo (mandar a mensagem, chamar a IA), não no momento de abrir o painel.
-O painel mostra "Chave do WhatsApp: ✓ configurada" lendo a existência da linha, e o
-envio falha em outro lugar, horas depois.
+And the failure is **silent by construction**: decryption only fails at the moment of
+USE the secret (send the message, call the AI), not when opening the panel.
+The panel shows "WhatsApp Key: ✓ configured" reading the existence of the line, and the
+shipping fails elsewhere, hours later.
 
-### Mitigação concreta
+### Concrete mitigation
 
-1. **Versione a chave na linha.** Uma coluna `key_version smallint not null` ao
-   lado do ciphertext. Sem ela, rotação é impossível para sempre; com ela, é uma
-   migration de backfill depois.
-2. **Guarde uma prova de chave, não o segredo.** Uma linha-canário cifrada com a
-   chave corrente. O `/api/v1/health` (ou o painel, no carregamento) tenta decifrá-la:
-   falhou ⇒ a tela diz *"a chave que protege suas credenciais mudou — os segredos
-   guardados não podem mais ser lidos"*, ANTES de o WhatsApp parar de enviar.
-3. **`ensure_encryption_key()` não pode gerar chave nova em silêncio quando já
-   existe material cifrado no banco.** Hoje ele faz: é a diferença entre
-   "instalação nova" e "operador apagou o `.env`", e ele não pergunta. A guarda é
-   uma contagem — se há linha cifrada e não há chave, **pare e avise**, não gere.
-4. **O `backup.sh` do kit precisa dizer que o `.env` faz parte do backup.** Ele
-   hoje salva banco + sessões do WhatsApp e não menciona o arquivo sem o qual o
-   banco é indecifrável.
+1. **Version the key in the row.** A column `key_version smallint not null` at the
+ciphertext side. Without it, rotation is forever impossible; with her, it's a
+backfill migration later.
+2. **Keep a proof of key, not the secret.** A canary line encrypted with the
+current key. `/api/v1/health` (or the panel, when loading) tries to decipher it:
+failed ⇒ screen says *"the key protecting your credentials has changed — the secrets
+saved can no longer be read"*, BEFORE WhatsApp stops sending.
+3. **`ensure_encryption_key()` cannot generate a new key silently when already
+there is encrypted material in the bank.** Today he does: it is the difference between
+"new installation" and "operator deleted `.env`", and he doesn't ask. The guard is
+a count — if there is an encrypted line and there is no key, **stop and warn**, do not generate.
+4. **The `backup.sh` of the kit needs to say that the `.env` is part of the backup.** It
+today saves bank + WhatsApp sessions and does not mention the file without which the
+bank is indecipherable.
 
 ---
 
-## R3 — O audit log grava `metadata` livre, e é append-only por 5 anos 🟠 MEDIDO
+## R3 — The audit log records `metadata` free, and is append-only for 5 years 🟠 MEASURED
 
-### A resposta direta à pergunta do briefing
+### The direct answer to the briefing question
 
-> *"O audit log de hoje gravaria o valor de um campo de credencial se o painel
-> usasse o wrapper padrão?"*
+> *"Today's audit log would record the value of a credential field if the dashboard
+> use the default wrapper?"*
 
-**Sim, se o handler passar o campo — e o wrapper não faz nada para impedir.**
+**Yes, if the handler passes the field — and the wrapper does nothing to stop it.**
 
 `lib/audit/index.ts:43` declara `metadata?: Record<string, unknown>`; `:91` insere
-`metadata: { ...entry.metadata, ...supportMetadata }` **verbatim**. Não há
-allowlist, denylist, truncagem nem redação em lugar nenhum do caminho. O único
-higienizador do módulo é `hashEmail()` (`:174`), e ele precisa ser **chamado pelo
-handler** — o wrapper não o aplica.
+`metadata: { ...entry.metadata, ...supportMetadata }` **verbatim**. There is no
+allowlist, denylist, truncation or redaction anywhere in the path. The only
+module sanitizer is `hashEmail()` (`:174`), and it needs to be **called by
+handler** — the wrapper does not apply it.
 
-### E o padrão perigoso já está no repo
+### And the dangerous pattern is already in the repo
 
 `app/api/v1/agenda/configuracao/route.ts:52`:
 
@@ -228,15 +228,15 @@ void audit({
 });
 ```
 
-Ali é inofensivo (`parsed.data` são prazos em minutos). Mas é **o molde que um
-implementador do painel vai copiar**, porque é o único exemplo de "auditar a
-mudança de configuração" no repo. Aplicado a um `PATCH /api/v1/platform/secrets`
-com `{ waha_api_key: "..." }`, ele escreve a credencial em claro no banco.
+It's harmless there (`parsed.data` these are deadlines in minutes). But it is **the mold that a
+panel implementer will copy**, because it is the only example of "audit the
+configuration change" in the repo. Applied to a `PATCH /api/v1/platform/secrets`
+with `{ waha_api_key: "..." }`, he writes the credential in clear on the bank.
 
-### Por que é pior que um log qualquer
+### Why is it worse than any log
 
-`api_audit_log` é **append-only por schema** — a doutrina do CLAUDE.md descreve, e
-os grants do baseline confirmam (`supabase/baseline.sql:4550-4552`):
+`api_audit_log` is **append-only by schema** — the CLAUDE.md doctrine describes, and
+the baseline grants confirm (`supabase/baseline.sql:4550-4552`):
 
 ```
 GRANT SELECT,INSERT,REFERENCES,TRIGGER,TRUNCATE ON TABLE "public"."api_audit_log" TO "anon";
@@ -244,43 +244,43 @@ GRANT SELECT,INSERT,REFERENCES,TRIGGER,TRUNCATE ... TO "authenticated";
 GRANT SELECT,INSERT,REFERENCES,TRIGGER,TRUNCATE ... TO "service_role";
 ```
 
-**Nenhum `UPDATE`, nenhum `DELETE`.** Um segredo que entra ali não sai: as únicas
-saídas são (a) o expurgo de retenção, cujo default é **5 anos**, e (b) `TRUNCATE`,
-que destrói a trilha inteira. Rotacionar a credencial vazada é o único conserto
-real — e o operador leigo não vai saber que precisa.
+**No `UPDATE`, no `DELETE`.** A secret that goes in there doesn't come out: the only
+outputs are (a) retention purge, which defaults to **5 years**, and (b) `TRUNCATE`,
+which destroys the entire trail. Rotating the leaked credential is the only fix
+real — and the layman operator won't know he needs it.
 
-Agravante de alcance: a policy `audit_log_select`
-(`supabase/baseline.sql:4031`) libera a leitura para `fn_is_platform_admin()` **ou**
-para quem é `admin` da organização da linha. Se o painel carimbar um
-`organization_id` nas linhas de configuração de INSTALAÇÃO (o reflexo natural,
-porque quase toda chamada a `audit()` no repo carimba), **todo admin de tenant
-daquela organização passa a ler o `metadata`** — que é o vetor do R8.
+An aggravating scope factor: policy `audit_log_select`
+(`supabase/baseline.sql:4031`) allows reads for `fn_is_platform_admin()` **or**
+for anyone who is `admin` of the line organization. If the panel stamps a
+`organization_id` in the INSTALLATION configuration lines (the natural reflection,
+because almost every call to `audit()` in the repo stamps), **every tenant admin
+of that organization starts to read `metadata`** — which is the vector of R8.
 
-### Mitigação concreta
+### Concrete mitigation
 
-1. **Auditar o FATO, nunca o VALOR.** `metadata: { campos_alterados: ["waha_api_key"],
-   last4: "…9f2a" }`. O que a auditoria precisa responder é *quem mudou o quê e
-   quando*, não *para qual valor*.
-2. **Um gate, não uma regra.** Um teste que varre o AST das rotas do painel e
-   reprova `metadata: parsed.data` / `metadata: body` — o repo já tem exatamente
-   essa forma de guarda em `tests/unit/cron-audita-so-quando-ha-efeito.test.ts`,
-   que varre toda rota de `app/api/v1/cron/`. Copie a forma.
-3. **`organization_id` NULL nas linhas de configuração de instalação**, para que
-   `audit_log_select` as entregue só ao platform admin. Medido: com
-   `organization_id IS NULL`, o segundo ramo da policy não casa (`NULL IN (...)`
-   não é verdadeiro), então sobra `fn_is_platform_admin()`. Isto é uma propriedade
-   que o desenho precisa **escolher**, não herdar.
+1. **Audit the FACT, never the VALUE.** `metadata: { campos_alterados: ["waha_api_key"],
+   last4: "…9f2a" }`. What the audit needs to answer is *who changed what and
+when*, not *for what value*.
+2. **A gate, not a rule.** A test that scans the AST of panel routes and
+fails `metadata: parsed.data` / `metadata: body` — the repo already has exactly
+this way of guarding `tests/unit/cron-audita-so-quando-ha-efeito.test.ts`,
+which scans the entire route of `app/api/v1/cron/`. Copy the shape.
+3. **`organization_id` NULL in the installation configuration lines**, so that
+`audit_log_select` only deliver them to the platform admin. Measured: with
+`organization_id IS NULL`, the second branch of the policy does not match (`NULL IN (...)`
+is not true), then `fn_is_platform_admin()` is left. This is a property
+that the design needs to **choose**, not inherit.
 
 ---
 
-## R4 — Concentração de valor com identidade provada só por senha 🟠 MEDIDO
+## R4 — Concentration of value with identity proven only by password 🟠 MEASUREMENT
 
-### O que é
+### What is it
 
-O briefing está certo: o painel vira o alvo mais valioso da instalação. O que a
-medição acrescenta é **quão barato está o gate hoje**.
+The briefing is right: the panel becomes the installation's most valuable target. What to
+measurement adds is **how cheap the gate is today**.
 
-`lib/auth/requirePlatformAdmin.ts:56-61` — o `aal2` é **condicional**:
+`lib/auth/requirePlatformAdmin.ts:56-61` — `aal2` is **conditional**:
 
 ```ts
 if (paRow.mfa_required) {
@@ -289,431 +289,431 @@ if (paRow.mfa_required) {
 }
 ```
 
-E o CLAUDE.md declara que `bootstrap-owner.ts` grava `mfa_required = false`
-**explícito**. Logo, na instalação self-host recém-criada — o cenário do produto —
-**`/admin/*` inteiro é protegido por senha e nada mais**.
+And CLAUDE.md declares that `bootstrap-owner.ts` records `mfa_required = false`
+**explicit**. Therefore, in the newly created self-host installation — the product scenario —
+**`/admin/*` integer is password protected and nothing else**.
 
-O mesmo formato aparece na porta das extensões, `lib/extensions/http.ts:80`:
+The same format appears in the extension port, `lib/extensions/http.ts:80`:
 
 ```ts
 if ((platform.mfa_required && (await sessionAal()) !== "aal2") || (await mfaEmDivida())) {
 ```
 
-Instalar uma extensão — que é executar código novo na instalação — está sob a
-mesma condicional.
+Installing an extension — which is running new code upon installation — falls under the
+same conditional.
 
-**Isto NÃO é crítica da decisão de produto.** Tornar o MFA opcional foi a decisão
-certa: o comentário de `lib/auth/politica-mfa.ts:6-18` documenta o dano medido
-(bloqueador de tela cheia como sétimo passo não anunciado do wizard). O problema
-não é o cadastro ser opcional; é **a prova de identidade na hora da ação** ter sido
-amarrada à mesma chave.
+**This is NOT a criticism of the product decision.** Making MFA optional was the decision
+certa: `lib/auth/politica-mfa.ts:6-18`'s comment documents the measured damage
+(full screen blocker as unannounced seventh step of the wizard). The problem
+Registration is not optional; is **proof of identity at the time of the action** having been
+tied to the same key.
 
-### O precedente que resolve, e ele já está no repo
+### The precedent that resolves, and it is already in the repo
 
-`app/actions/auth/politicaDeMfa.ts:136` — `desativarMfaDaConta()` exige `aal2`
-**incondicionalmente**, e o comentário (`:82-85`) dá o argumento inteiro:
+`app/actions/auth/politicaDeMfa.ts:136` — `desativarMfaDaConta()` requires `aal2`
+**unconditionally**, and the comment (`:82-85`) gives the entire argument:
 
-> *"EXIGE TER PROVADO O FATOR NESTA SESSÃO (`aal2`). Sem isso, uma sessão roubada —
-> que é exatamente o cenário que a verificação em duas etapas existe para conter —
-> desligaria a proteção com um clique. É a mesma razão pela qual trocar senha pede
-> a senha atual."*
+> *"REQUIRES TO HAVE PROVED THE FACTOR IN THIS SESSION (`aal2`). Without this, a stolen session —
+> which is exactly the scenario that two-step verification exists to counter —
+> would turn off protection with one click. It's the same reason why changing your password asks
+> the current password."*
 
-A régua ali não é "o MFA é obrigatório?". É: **quando a ação destrói ou exporta a
-própria proteção, quem TEM fator prova, sempre.** É a mesma assimetria que o
-CLAUDE.md marca entre CADASTRAR e PROVAR (`mfaEmDivida()` não consulta a política).
+The rule there is not "is MFA mandatory?". It is: **when the action destroys or exports the
+own protection, whoever HAS the factor proves it, always.** It's the same asymmetry that the
+CLAUDE.md mark between REGISTER and PROVE (`mfaEmDivida()` does not consult the policy).
 
-### A régua que eu proponho para o painel
+### The ruler I propose for the panel
 
-Três faixas, e o critério de cada uma é **o que a ação faz com o segredo**, não o
-papel de quem a executa:
+Three tracks, and the criteria for each is **what the action does with the secret**, not what
+role of whoever executes it:
 
-| Faixa | Ações | Exigência |
+| Track | Actions | Requirement |
 |---|---|---|
-| **Leitura de estado** | "a chave do WAHA está configurada? `…9f2a`, atualizada em 12/03" | platform admin. Nada mais. |
-| **Escrita de segredo** | gravar/trocar uma credencial, instalar extensão, mudar a origem do catálogo | `aal2` **se a pessoa tem fator cadastrado** — a régua do `mfaEmDivida()`, não a da política |
-| **Exportação / revelação** | mostrar um segredo em claro, exportar o `.env`, desligar a cifra | `aal2` **sempre**, e se não há fator cadastrado a ação **não existe** na tela |
+| **Status reading** | "is the WAHA key configured? `…9f2a`, updated on 12/03" | platformadmin. Nothing more. |
+| **Secret writing** | save/change a credential, install extension, change catalog origin | `aal2` **if the person has a registered factor** — the `mfaEmDivida()` rule, not the policy rule |
+| **Export / revelation** | show a secret in the clear, export `.env`, turn off the cipher | `aal2` **always**, and if there is no factor registered, the action **does not exist** on the screen |
 
-O argumento para a terceira linha ser diferente: uma ação que revela o segredo
-guardado é o equivalente exato de `desativarMfaDaConta()` — ela desfaz a proteção
-que o painel inteiro existe para dar. Se o precedente aceita bloquear ali, aceita
-aqui.
+The argument for the third line being different: an action that reveals the secret
+saved is the exact equivalent of `desativarMfaDaConta()` — it undoes the protection
+that the entire panel exists to give. If the precedent accepts blocking there, it accepts
+here.
 
-E o argumento para a **faixa de exportação simplesmente não existir sem fator**:
-o painel não precisa devolver segredo em claro para ser útil. `platform_google_oauth`
-já provou isso — `0201:57-59`: *"O segredo nunca volta ao browser; a tela devolve
-apenas se existe."* **Copie essa propriedade e a terceira faixa some sozinha**, o
-que é melhor que protegê-la.
+And the argument for the **export range simply not existing without a factor**:
+the panel does not need to return clear secrecy to be useful. `platform_google_oauth`
+you've already proven this — `0201:57-59`: *"The secret never returns to the browser; the screen returns
+only if it exists."* **Copy this property and the third track disappears by itself**, the
+which is better than protecting her.
 
-### Mitigação concreta
+### Concrete mitigation
 
-1. Segredo **nunca** volta ao browser. A tela devolve presença + `last4` + quando
-   mudou. (Precedente: `0201:57-59`; `ai_provider_credentials_safe`, baseline:1215.)
-2. Escrita de segredo exige `aal2` para quem tem fator, pela régua do `mfaEmDivida()`.
-3. Um aviso **na própria tela**, não num doc: *"esta tela guarda as chaves da sua
-   instalação. Ligar a verificação em duas etapas protege todas elas."* É o lugar
-   onde pedir MFA finalmente faz sentido para o usuário — porque ele está vendo o
-   que tem a perder. É o oposto de pedi-lo no passo 7 de um wizard.
+1. Secret **never** returns to the browser. The screen returns presence + `last4` + when
+   changed. (Precedent: `0201:57-59`; `ai_provider_credentials_safe`, baseline:1215.)
+2. Secret writing requires `aal2` for those who have a factor, according to the `mfaEmDivida()` rule.
+3. A warning **on the screen itself**, not in a doc: *"this screen stores the keys to your
+   installation. Turning on two-step verification protects them all."* It's the place
+   where asking for MFA finally makes sense to the user — because they are seeing the
+   what you have to lose. It's the opposite of asking for it in step 7 of a wizard.
 
 ---
 
-## R5 — Configuração vinda do banco pode derrubar o app inteiro 🟠 MEDIDO (precedente)
+## R5 — Configuration coming from the bank can bring down the entire app 🟠 MEASUREMENT (precedent)
 
-### A doutrina que já existe
+### The doctrine that already exists
 
-`lib/env.ts:37-48`, sobre `diasDeRetencao`:
+`lib/env.ts:37-48`, about `diasDeRetencao`:
 
-> *"`z.coerce.number().int().positive()` lança para `=0`, que é justamente o que o
-> operador da VPS escreve quando quer desligar a poda — e `lib/env.ts` roda no
-> import do Next, então o throw vira 500 em TODAS as telas, com o contêiner
-> `healthy` e nada dizendo o porquê. **Falha fechada na AÇÃO** (o valor inválido
-> não vale) **e aberta na INFORMAÇÃO** (o app sobe e diz alto o que ignorou)."*
+> *"`z.coerce.number().int().positive()` throws to `=0`, which is exactly what the
+> VPS operator writes when he wants to turn off pruning — and `lib/env.ts` runs on
+> import from Next, so the throw becomes 500 on ALL screens, with the container
+> `healthy` and nothing saying why. **ACTION closed failure** (invalid value
+> not valid) **and open in INFORMATION** (the app goes up and says out loud what you ignored)."*
 
-`lib/branding/instalacao.ts` é o mesmo princípio aplicado a config que vem do
-BANCO, que é o caso deste épico. O CLAUDE.md sela: *"Resolvedor NUNCA lança —
-`branding()` roda em `app/layout.tsx`, e um throw ali é 500 em todas as telas."*
+`lib/branding/instalacao.ts` is the same principle applied to config that comes from
+BANK, which is the case of this epic. The CLAUDE.md seals: *"Resolver NEVER launches —
+`branding()` runs on `app/layout.tsx`, and a throw there is 500 on all screens."*
 
-### Os quatro modos de falha que o painel PRECISA ter resposta para
+### The four failure modes that the panel MUST respond to
 
-| Modo | O que o painel faz hoje se copiar mal | O que precisa fazer |
+| Mode | What does the panel do today if it copies poorly | What you need to do |
 |---|---|---|
-| **Banco fora** | leitura de config lança no layout ⇒ 500 em toda tela, contêiner `healthy` | cair para o valor do `.env`, renderizar, e dizer na tela que está no piso |
-| **Valor lixo** (jsonb editado à mão, coluna com texto inválido) | Zod lança no resolvedor | recusar o VALOR (não a leitura), usar o default, registrar o motivo |
-| **Decifragem falha** (R2) | `decryptKey` lança `unable to authenticate data` dentro do render | tratar como "credencial ausente", com a causa dita: *chave mudou*, não *não configurado* — **as duas precisam ser distinguíveis na tela**, senão o operador recadastra e o problema volta |
-| **Rollback do `agent.sh`** | ver abaixo — é o pior e o menos óbvio | manter o `.env` escrito |
+| **Bank outside** | reading config launches in layout ⇒ 500 on entire screen, container `healthy` | drop to the value of `.env`, render, and say on the screen that it is on the floor |
+| **Garbage value** (hand-edited jsonb, column with invalid text) | Zod Launches in Resolver | refuse the VALUE (not the reading), use the default, record the reason |
+| **Decryption failed** (R2) | `decryptKey` throws `unable to authenticate data` inside the render | treat as "missing credential", with the cause being: *key changed*, not *not configured* — **both must be distinguishable on the screen**, otherwise the operator re-registers and the problem returns |
+| **Rollback from `agent.sh`** | see below — it's the worst and least obvious | keep `.env` written |
 
-### O modo de falha que só este repo tem, e que quase ninguém previria
+### The failure mode that only this repo has, and that almost no one would predict
 
-`lib/branding/instalacao.ts:15-22`, textual:
+`lib/branding/instalacao.ts:15-22`, verbatim:
 
-> *"O `agent.sh` do kit, em falha de update, reverte só a IMAGEM (`APP_IMAGE`) — não
-> o schema, não o `git checkout`. E o `update.sh` aplica o baseline ANTES de puxar a
-> imagem. Ou seja: **o rollback põe CÓDIGO ANTIGO sobre BANCO NOVO por construção**.
-> Código antigo não conhece esta tabela; se a marca só existisse aqui, ela SUMIRIA
-> no meio de um rollback — o pior momento possível para o cliente descobrir mais um
-> problema."*
+> *"The `agent.sh` of the kit, if the update fails, only reverts the IMAGE (`APP_IMAGE`) — no
+> the schema, not the `git checkout`. And `update.sh` applies the baseline BEFORE pulling the
+> image. In other words: **the rollback puts OLD CODE over NEW BANK by construction**.
+> Old code does not know this table; If the brand only existed here, it would DISAPPEAR
+> in the middle of a rollback — the worst possible time for the customer to discover yet another
+> problem."*
 
-Traduzido para este épico: **um update que falha e reverte devolve uma imagem que
-não conhece a tabela de credenciais.** Se o painel for a única fonte, a instalação
-volta sem chave de IA, sem token do WAHA, sem Resend — no exato momento em que o
-operador já está lidando com um update quebrado. O WhatsApp para.
+Translated into this epic: **an update that fails and rolls back returns an image that
+does not know the credentials table.** If the dashboard is the only source, the installation
+returns without AI key, without WAHA token, without Resend — at the exact moment the
+operator is already dealing with a broken update. The WhatsApp stops.
 
-É por isso que a doutrina de marca própria diz *"o banco está ACIMA do `.env`"* e
-**ao mesmo tempo** *"`APP_NAME`/`APP_LOGO_URL` são semente e piso de rollback"*. As
-duas metades são uma coisa só, e quem copiar só a primeira produz esta falha.
+This is why the private label doctrine says *"the bank is ABOVE the `.env`"* and
+**at the same time** *"`APP_NAME`/`APP_LOGO_URL` are seed and rollback floor"*. The
+two halves are one thing, and anyone who copies only the first produces this failure.
 
-### Mitigação concreta
+### Concrete mitigation
 
-1. **O `.env` continua sendo escrito.** Toda gravação no painel escreve o banco
-   (fonte) **e** reflete no `.env` (piso de rollback) — como o kit já faz para marca.
-   Segredo cifrado no banco, segredo em claro no `.env` **que já era o lugar dele**:
-   isto não piora nada, e é o que sobrevive ao rollback.
-2. **Resolvedor não lança, nunca.** Mesma forma de `lib/branding/instalacao.ts`.
-3. **A degradação é VISÍVEL.** `platform_branding` tem colunas `fallback_at` e
-   `fallback_reason` (`lib/branding/instalacao.ts:75-76, 199-214`) em vez de um
-   `logger.warn` — porque um warn num contêiner ninguém lê. Copie a forma: o painel
-   precisa de um campo que diga *quando* degradou e *por quê*, lido pela tela.
+1. **The `.env` continues to be written.** Every recording on the panel writes the bank
+   (source) **e** reflects on `.env` (rollback floor) — as the kit already does for the brand.
+   Encrypted secret in the bank, clear secret in `.env` **which was already his place**:
+   This doesn't make anything worse, and it's what survives the rollback.
+2. **Resolver doesn't launch, ever.** Same way as `lib/branding/instalacao.ts`.
+3. **Degradation is VISIBLE.** `platform_branding` has columns `fallback_at` and
+   `fallback_reason` (`lib/branding/instalacao.ts:75-76, 199-214`) instead of a
+   `logger.warn` — because a warn in a container no one reads it. Copy the shape: the panel
+   needs a field that says *when* it degraded and *why*, read by the screen.
 
 ---
 
-## R6 — Vazamento: Sentry, logger, erro devolvido 🟠 MEDIDO
+## R6 — Leak: Sentry, logger, error returned 🟠 MEASURED
 
-### O que está BEM feito e deve ser preservado
+### What is WELL done and should be preserved
 
-`lib/sentry/scrub.ts` é bom, e o cabeçalho conta por que existe (`:1-12`): a lógica
-vivia triplicada e ninguém percebeu que transação, span e breadcrumb têm hooks
-próprios — *"o canal sem sanitização era justamente o de 100% de amostragem"*.
+`lib/sentry/scrub.ts` is good, and the header tells why it exists (`:1-12`): the logic
+lived in triplicate and no one realized that transaction, span and breadcrumb have hooks
+own — *"the channel without sanitization was precisely the one with 100% sampling"*.
 
-Cobertura medida: `beforeSend`, `beforeSendTransaction`, `beforeSendSpan`,
-`beforeBreadcrumb` (`scrub.ts:152-187`). Headers sensíveis são apagados **por padrão
-e não por lista** (`:46-50`, regex `authorization|cookie|api[-_]?key|token|secret|password|credential`)
-— exatamente o desenho certo para um painel de credenciais, porque um header novo
-nasce protegido. `sendDefaultPii: false` (`sentry.server.config.ts:18`).
+Measured coverage: `beforeSend`, `beforeSendTransaction`, `beforeSendSpan`,
+`beforeBreadcrumb` (`scrub.ts:152-187`). Sensitive headers are deleted **by default
+and not by list** (`:46-50`, regex `authorization|cookie|api[-_]?key|token|secret|password|credential`)
+— exactly the right design for a credentials panel, because a new header
+born protected. `sendDefaultPii: false` (`sentry.server.config.ts:18`).
 
-### Os três buracos que este épico abre
+### The three holes that this epic opens
 
-**(a) O corpo da requisição não é tocado por hook nenhum.** `scrubEventUrls`
-(`scrub.ts:130-145`) limpa `request.url`, `request.query_string`, `request.headers`
-e `transaction`. **`request.data` — o corpo — não aparece no arquivo.** Confirmável:
-`grep -n "request.data\|\.data\b" lib/sentry/scrub.ts`. Hoje isso é seguro por
-acidente feliz: com `sendDefaultPii: false`, o SDK não anexa corpo. Mas é uma
-propriedade de **configuração do terceiro**, não uma defesa deste repo, e este épico
-é o primeiro em que o corpo de um POST é a credencial inteira. Se alguém ligar
-`sendDefaultPii` (ou o SDK mudar o default), a chave do WAHA vai para o Sentry **da
-comunidade** — porque o DSN default é o do projeto (`lib/sentry/dsn.ts:16-22`).
+**(a) The request body is not touched by any hook.** `scrubEventUrls`
+(`scrub.ts:130-145`) clears `request.url`, `request.query_string`, `request.headers`
+and `transaction`. **`request.data` — the body — does not appear in the file.** Confirmable:
+`grep -n "request.data\|\.data\b" lib/sentry/scrub.ts`. Today this is safe for
+happy accident: with `sendDefaultPii: false`, the SDK doesn't attach body. But it is a
+property of **third party configuration**, not a defense of this repo, and this epic
+is the first where the body of a POST is the entire credential. If someone calls
+`sendDefaultPii` (or the SDK changes the default), the WAHA key goes to Sentry **da
+community** — because the default DSN is that of the project (`lib/sentry/dsn.ts:16-22`).
 
-**(b) `enableLogs: true` em quatro lugares, sem `beforeSendLog`.** Medido:
+**(b) `enableLogs: true` in four places, without `beforeSendLog`.** Measured:
 `sentry.server.config.ts:17`, `sentry.edge.config.ts:15`,
 `instrumentation-client.ts:31`, `workers/agent-worker/main.ts:50`. `sentryScrubHooks`
-não tem `beforeSendLog`. **Isto é HIPOTÉTICO hoje** e eu meço o porquê: `grep -rn
-"Sentry.logger" --include="*.ts" --include="*.tsx"` devolve **1 linha, e ela é um
-comentário** (`next.config.ts:139`, sobre tree-shaking) — **nenhum call site**:
-nada escreve nesse canal. Mas é literalmente a
-mesma classe de buraco que o cabeçalho do `scrub.ts` descreve ter custado a issue
-#100: um canal ligado, sem hook, esperando o primeiro emissor. Se o painel logar
-qualquer coisa por ali, sai cru.
+there is no `beforeSendLog`. **This is HYPOTHETICAL today** and I measure why: `grep -rn
+"Sentry.logger" --include="*.ts" --include="*.tsx"` returns **1 line, and it is a
+comment** (`next.config.ts:139`, about tree-shaking) — **no call sites**:
+nothing writes on this channel. But it is literally the
+same class of hole that the `scrub.ts` header describes as having cost the issue
+#100: a channel connected, without a hook, waiting for the first sender. If the panel logs
+anything there comes out raw.
 
-**(c) O logger não redige — a proibição é um comentário.** `lib/logger.ts:8`:
-*"Never log secrets, raw tokens, message bodies, CPF, or phone numbers."* E
-`:13-20`: `JSON.stringify({level, msg, ts, ...ctx})`, com
-`LogContext = Record<string, unknown>` (`:11`). **Nenhuma redação.** Um
-`logger.error("falha ao validar chave", { chave })` escreve a chave em claro no
-stdout do contêiner, onde ela fica em `docker logs` até a rotação do daemon. O
-anti-pattern nº 14 do CLAUDE.md proíbe `console.log`, mas `logger.error` é o
-caminho **recomendado** — e ele não protege.
+**(c) The logger does not redact — the ban is a comment.** `lib/logger.ts:8`:
+*"Never log secrets, raw tokens, message bodies, CPF, or phone numbers."* And
+`:13-20`: `JSON.stringify({level, msg, ts, ...ctx})`, with
+`LogContext = Record<string, unknown>` (`:11`). **No writing.** One
+`logger.error("falha ao validar chave", { chave })` writes the key in clear
+stdout of the container, where it stays at `docker logs` until the daemon rotates. O
+CLAUDE.md's anti-pattern #14 prohibits `console.log`, but `logger.error` is the
+**recommended** path — and it does not protect.
 
-**(d) `fail()` devolve `details` verbatim ao browser.** `lib/api/wrappers.ts:65-80`:
-`details?: unknown`, serializado direto na resposta. O padrão dominante no repo é
-`details: parsed.error.flatten().fieldErrors` (medido em 8 rotas, ex.
-`app/api/v1/tasks/route.ts:77`), que carrega **mensagens** e não valores — seguro.
-Mas `details` é `unknown` e nada impede `details: parsed.error.issues`, onde alguns
-tipos de issue do Zod carregam o campo `received`. Num painel de credenciais, um
-`received` é a credencial.
+**(d) `fail()` returns `details` verbatim to the browser.** `lib/api/wrappers.ts:65-80`:
+`details?: unknown`, serialized directly in the response. The dominant pattern in the repo is
+`details: parsed.error.flatten().fieldErrors` (measured on 8 routes, e.g.
+`app/api/v1/tasks/route.ts:77`), which carries **messages** and not values — safe.
+But `details` is `unknown` and nothing stops `details: parsed.error.issues`, where some
+Zod issue types carry the `received` field. In a credentials panel, a
+`received` is the credential.
 
-### Mitigação concreta
+### Concrete mitigation
 
-1. **Uma função de redação no caminho, não uma regra no comentário.** Um
-   `redigirSegredos(ctx)` aplicado dentro do `logger` (não por quem chama), casando
-   pelo mesmo critério de `isSensitiveHeader` — que já existe e já é "por padrão,
-   não por lista" (`scrub.ts:46`). Reuse-o.
-2. **`beforeSendLog` somado a `sentryScrubHooks`**, antes de o primeiro emissor
-   existir. O arquivo já é o ponto único e diz isso (`scrub.ts:11`).
-3. **O painel nunca põe valor de campo em `details`.** A mensagem de erro diz o
-   campo, nunca o conteúdo: *"a chave do WAHA foi recusada pelo servidor"*, não
-   *"`sk-…` inválida"*.
-4. **Um teste de fumaça que vale mais que os três acima:** mande uma credencial
-   sintética reconhecível (ex. `CANARIO-NAO-DEVE-VAZAR-a1b2`) pelo painel, force um
-   erro, e varra `docker logs`, o payload do Sentry e a resposta HTTP pela string.
-   É o único jeito de provar ausência de vazamento em vez de argumentá-la.
+1. **A write function in the path, not a rule in the comment.** A
+   `redigirSegredos(ctx)` applied within `logger` (not by the caller), marrying
+   by the same criteria as `isSensitiveHeader` — which already exists and is already "by default,
+   not by list" (`scrub.ts:46`). Reuse it.
+2. **`beforeSendLog` added to `sentryScrubHooks`**, before the first sender
+exist. The file is already the single point and says this (`scrub.ts:11`).
+3. **The panel never sets a field value to `details`.** The error message says the
+   field, never the content: *"WAHA's key was refused by the server"*, no
+   *"`sk-…` invalid"*.
+4. **A smoke test that is worth more than the three above:** send a credential
+   synthetic name (e.g. `CANARIO-NAO-DEVE-VAZAR-a1b2`) by the panel, force a
+   error, and scan `docker logs`, the Sentry payload, and the HTTP response for the string.
+   It's the only way to prove the absence of a leak instead of arguing it.
 
 ---
 
-## R7 — Tabela nova em `public` nasce CONCEDIDA a `anon` 🟠 MEDIDO
+## R7 — New table in `public` is born GRANTED to `anon` 🟠 MEASURED
 
-### Os caminhos que chegam ao banco hoje
+### The paths that reach the bank today
 
-Enumerados, como o briefing pede:
+Listed, as the briefing requests:
 
-| Caminho | Quem alcança | O que o desenho do painel precisa fazer |
+| Path | Who reaches | What Panel Design Needs to Do |
 |---|---|---|
-| **PostgREST + anon key** | qualquer pessoa com o browser aberto — a anon key **vai para o cliente** | a tabela do painel **não pode ser servida**: RLS ligada, ZERO policies, grants revogados |
-| **PostgREST + JWT `authenticated`** | qualquer usuário logado de qualquer tenant | idem — nenhuma policy, nenhum grant |
-| **`service_role`** | o servidor. Bypassa RLS por construção | filtro manual + `requirePlatformAdmin()` na rota, sempre |
-| **Função `security definer` em `public`** | exposta como RPC ao PostgREST se os grants não forem revogados | de preferência **não criar nenhuma** (foi o que `0201` fez) |
-| **`psql` / dump / réplica** | quem tem a connection string | ver R1 — é aqui que a cifra tinha de pagar, e não paga |
+| **PostgREST + anon key** | anyone with a browser open — the anon key **goes to the client** | panel table **cannot be served**: RLS on, ZERO policies, grants revoked |
+| **PostgREST + JWT `authenticated`** | any logged in user from any tenant | ditto — no policy, no grant |
+| **`service_role`** | the server. RLS bypass for construction | manual filter + `requirePlatformAdmin()` on the route, always |
+| **Function `security definer` in `public`** | exposed as RPC to PostgREST if grants are not revoked | preferably **not create any** (that's what `0201` did) |
+| **`psql` /dump/replica** | who has the connection string | see R1 — this is where the cipher had to pay, and didn't |
 
-### O que faz este risco ser real e não teórico
+### What makes this risk real and not theoretical
 
-Duas armadilhas medidas, e **as duas já morderam este repo**:
+Two traps measured, and **both of them have already bitten this repo**:
 
-**(a) Função.** `tests/invariants/hardening-definer-varredura.test.ts:14-32`: o
+**(a) Function.** `tests/invariants/hardening-definer-varredura.test.ts:14-32`: o
 `ALTER DEFAULT PRIVILEGES ... GRANT ALL ON FUNCTIONS TO anon` do baseline
-(`supabase/baseline.sql:4716`) vale para **todo apêndice novo**, e concede grant
-**direto**, que `revoke all ... from public` não remove. No dia em que a varredura
-foi escrita, **8 das 25** `security definer` de `public` tinham EXECUTE para `anon`
-**com os seis gates obrigatórios verdes** — entre elas `fn_publish_ai_agent_version`,
-que escreve e recebe o org por argumento sem checar membership.
+(`supabase/baseline.sql:4716`) applies to **every new appendix**, and grants grant
+**direct**, which `revoke all ... from public` does not remove. On the day the scan
+was written, **8 of the 25** `security definer` of `public` had EXECUTE for `anon`
+**with the six mandatory green gates** — including `fn_publish_ai_agent_version`,
+which writes and receives the org by argument without checking membership.
 
-**(b) Tabela.** O mesmo vale para tabelas, e o repo registra o erro literal
+**(b) Table.** The same goes for tables, and the repo logs the literal error
 (`supabase/baseline.sql:11605-11609`):
 
-> *"TABELA NOVA NASCE CONCEDIDA, e não só função: o `ALTER DEFAULT PRIVILEGES ...
-> GRANT ALL ON TABLES TO anon/authenticated` deste mesmo baseline vale para toda
-> tabela criada depois dele. **A primeira versão deste bloco dizia 'nenhuma função
-> nova, então não há grant a revogar' — leitura errada da doutrina**, que fala de
-> FUNÇÃO."*
+> *"NEW TABLE IS BORN GRANTED, and not just function: the `ALTER DEFAULT PRIVILEGES ...
+> GRANT ALL ON TABLES TO anon/authenticated` from this same baseline is valid for all
+> table created after it. **The first version of this block said 'no function
+> is new, so there is no grant to revoke' — a misreading of the doctrine**, which speaks of
+> FUNCTION."*
 
-Ou seja: alguém que conhecia a doutrina do CLAUDE.md a aplicou e **ainda assim**
-criou uma tabela concedida, porque a doutrina fala de função e o default alcança
-tabela. O painel cria pelo menos uma tabela nova em `public`.
+In other words: someone who knew the CLAUDE.md doctrine applied it and **still**
+created a granted table, because the doctrine talks about function and the default reaches
+table. The panel creates at least one new table at `public`.
 
-### Mitigação concreta
+### Concrete mitigation
 
-1. **Copie `0201:64-67` literalmente** — `enable row level security` + `revoke all
-   from anon, authenticated` + `grant` só a `service_role`. Zero policies. O
-   raciocínio está em `0201:21-32` e é o melhor do repo: *"uma tabela 'protegida por
-   policy' depende de a policy estar certa; uma tabela com RLS ligada, sem policy
-   nenhuma e com os grants revogados **não é servida de jeito nenhum**."*
-2. **Copie também o TESTE.** `tests/invariants/credencial-do-google-e-server-side.test.ts`
-   já é o molde exato, e as asserções dele são as certas: `anon` sem privilégio
-   nenhum (`:109`), `authenticated` idem (`:113`), **`service_role` com privilégio
-   como controle positivo da sonda** (`:118`), `anon` barrado com *permission denied*
-   e não com zero linhas (`:130`), RLS ligada como segundo degrau *"para o dia em
-   que o grant voltar"* (`:145`), nenhuma policy (`:153`), e a coluna cifrada que não
-   se lê em claro (`:167`). Um teste novo do painel que não tenha o controle positivo
-   (`:118`) é uma sonda que pode estar cega.
-3. **Se o painel criar qualquer função em `public`**, os DOIS revokes (`from public`
-   e `from anon`), e a varredura de `hardening-definer-varredura` já a pega — ela
-   varre todas, não uma lista.
+1. **Copy `0201:64-67` literally** — `enable row level security` + `revoke all
+   from anon, authenticated` + `grant` only to `service_role`. Zero policies. The
+reasoning is in `0201:21-32` and is the best in the repo: *"a table 'protected by
+policy' depends on whether the policy is right; a table with RLS turned on, without policy
+none and with the grants revoked **it is not served at all**."*
+2. **Also copy the TEST.** `tests/invariants/credencial-do-google-e-server-side.test.ts`
+is already the exact template, and his assertions are the right ones: `anon` no privilege
+none (`:109`), `authenticated` ditto (`:113`), **`service_role` with privilege
+as probe positive control** (`:118`), `anon` barred with *permission denied*
+and not with zero lines (`:130`), RLS connected as second rung *"for the day
+that the grant returns"* (`:145`), no policy (`:153`), and the encrypted column that does not
+reads clearly (`:167`). A new panel test that does not have positive control
+(`:118`) is a probe that may be blunt.
+3. **If the panel creates any function in `public`**, BOTH revokes (`from public`
+and `from anon`), and `hardening-definer-varredura`'s scan already catches it — it
+scans them all, not a list.
 
 ---
 
-## R8 — Confundir INSTALAÇÃO com ORGANIZAÇÃO 🟠 HIPOTÉTICO (o desenho ainda não existe)
+## R8 — Confusing INSTALLATION with ORGANIZATION 🟠 HYPOTHETICAL (the design does not exist yet)
 
-### Por que isto é a falha mais fácil de cometer
+### Why this is the easiest mistake to make
 
-O CLAUDE.md já separa os dois escopos na marca própria (`platform_branding` vs
-`organizations.settings.branding`), e `0201:11-19` repete o critério para a
-credencial do Google:
+CLAUDE.md already separates the two scopes in the private label (`platform_branding` vs
+`organizations.settings.branding`), and `0201:11-19` repeats the criteria for the
+Google credential:
 
 > *"O `redirect_uri` sai de `NEXT_PUBLIC_APP_URL`, o `install.sh` grava o par no
-> `.env` da VPS, e o app OAuth é registrado no console do Google pelo dono da
-> instalação. **É uma VPS por cliente: a credencial pareia 1:1 com a instalação.**"*
+> `.env` of the VPS, and the app OAuth is registered on the Google console by the owner of the
+> installation. **It is one VPS per customer: the credential pairs 1:1 with the installation.**"*
 
-O teste do escopo, portanto: **quem paga a conta e quem responde pelo cadastro no
-terceiro?** Chave de IA, token do WAHA, Resend, Redis, catálogo de extensões — todos
-são da INSTALAÇÃO. A tentação de pendurar em `organizations.settings` é grande
-porque `settings` é `jsonb` livre e não exige migration.
+The scope test, therefore: **who pays the bill and who is responsible for registering on the
+third party?** AI key, WAHA token, Resend, Redis, extension catalog — all
+are from the INSTALLATION. The temptation to hang on `organizations.settings` is great
+because `settings` is `jsonb` free and does not require migration.
 
-`ai_provider_credentials` é o contra-exemplo **legítimo**: ela é de organização
-porque a chave é comprada pelo tenant. Ter as duas formas no repo é exatamente o
-que torna a confusão provável.
+`ai_provider_credentials` is the **legitimate** counterexample: it belongs to the organization
+because the key is purchased by the tenant. Having both forms in the repo is exactly what
+which makes confusion likely.
 
-### O caminho de escalada, se a confusão acontecer
+### The climbing path if confusion happens
 
-Um `admin` de tenant (nível 4 dentro da organização dele) alcançando configuração
-da instalação escala para controle da VPS inteira: trocar a origem do catálogo de
-extensões, trocar o endereço do WAHA, ler a chave de IA paga pelo dono. Num
-self-host de VPS única isso costuma ser inofensivo (uma org só), **mas o produto é
-multi-tenant desde o dia 1** e a doutrina diz isso na primeira linha de convenções.
+A tenant `admin` (level 4 within his organization) achieving configuration
+of the scaled installation to control the entire VPS: change the origin of the catalog
+extensions, change the WAHA address, read the AI key paid by the owner. Num
+single VPS self-host this is usually harmless (one org), **but the product is
+multi-tenant since day 1** and the doctrine says so in the first line of conventions.
 
-Três formas concretas de a confusão acontecer, todas baratas de cometer:
+Three concrete ways for confusion to happen, all cheap to commit:
 
-1. **A rota usa `requireRole("admin")` em vez de `requirePlatformAdmin()`.**
-   `requireRole` é o guard dominante do repo — é o que um implementador digita por
-   reflexo. Ele verifica papel **dentro do tenant**.
-2. **A Server Action não reencontra o gate.** Medido, e já aconteceu:
-   `app/actions/settings/updateBranding.ts:45-57` documenta que *"Server Action NÃO
-   é rota: não passa por `requireRole` (cujo `mfaEmDivida` tem um call site só, que
-   serve apenas `/api/v1`) e não passa pelo layout de `/admin` — e não existe
-   `middleware.ts` neste repo para cobrir a diferença. **Um POST direto na action,
-   com uma sessão `aal1` de um platform admin, entrava.**"* E a linha seguinte é a
-   que mais importa para este épico: *"ao contrário da marca por organização, aqui o
-   banco NÃO tem como fechar o buraco — a escrita vai pelo `service_role`, e o
-   Postgres não enxerga o AAL de uma sessão do GoTrue."*
+1. **The route uses `requireRole("admin")` instead of `requirePlatformAdmin()`.**
+`requireRole` is the repo's dominant guard — it's what an implementer types by
+reflection. It checks role **within the tenant**.
+2. **Server Action does not find the gate again.** Measured, and it already happened:
+`app/actions/settings/updateBranding.ts:45-57` documents that *"Server Action is NOT
+is a route: it does not pass through `requireRole` (whose `mfaEmDivida` has only one call site, which
+only serves `/api/v1`) and does not go through the layout of `/admin` — and there is no
+`middleware.ts` in this repo to cover the difference. **A POST directly to the action,
+with a `aal1` session from a platform admin, it would enter.**"* And the next line is the
+that matters most for this epic: *"unlike brand by organization, here the
+bank there is NO way to close the hole — the writing goes through `service_role`, and the
+Postgres does not see the AAL of a GoTrue session."*
 3. **O audit carimba `organization_id`** e, pela policy `audit_log_select`
    (baseline:4031), entrega o `metadata` a todo admin daquele tenant — ver R3.
 
-### Mitigação concreta
+### Concrete mitigation
 
-1. **Tabela separada, nome que declara o escopo** — `platform_*`, como
-   `platform_branding` e `platform_google_oauth`. Sem `organization_id`. A ausência
-   da coluna é a defesa: não há como filtrar errado uma coluna que não existe.
-2. **`requirePlatformAdmin()` dentro de CADA Server Action e CADA rota do painel**,
-   não só no layout. O guard no layout protege a tela; o POST direto não passa por
-   ela. Este é um erro já pago uma vez neste repo.
-3. **`organization_id: null` nas linhas de auditoria de configuração de instalação.**
-4. **Um invariante que reprove a coluna** — se alguém acrescentar `organization_id`
-   à tabela do painel, o teste falha. Barato e determinístico.
+1. **Separate table, name that declares scope** — `platform_*`, like
+   `platform_branding` and `platform_google_oauth`. No `organization_id`. The absence
+   of the column is the defense: there is no way to wrongly filter a column that does not exist.
+2. **`requirePlatformAdmin()` within EACH Server Action and EACH panel route**,
+   not just in the layout. The guard in the layout protects the screen; direct POST does not go through
+   her. This is a bug already paid once in this repo.
+3. **`organization_id: null` in the installation configuration audit lines.**
+4. **An invariant that fails the column** — if someone adds `organization_id`
+   to the panel table, the test fails. Cheap and deterministic.
 
 ### LGPD
 
-Chave de API não é dado pessoal, então o painel em si não amplia superfície de
-titular. **Uma exceção que o desenho precisa tratar:** `updated_by uuid` (que
-`0201:52` tem) é dado de usuário, e o cascade de anonimização do CLAUDE.md não
-conhece essa tabela. Se o dono da instalação exercer direito de exclusão, um
-`updated_by` órfão sobra apontando para um usuário que não existe mais. Resolva como
-a doutrina já resolve: **preservar o timestamp, anonimizar o ator**, ou `on delete
-set null`. É pequeno, mas é o tipo de coisa que só aparece em auditoria.
+API key is not personal data, so the panel itself does not expand the access surface
+holder. **An exception that the design needs to handle:** `updated_by uuid` (which
+`0201:52` has) is user data, and CLAUDE.md's anonymization cascade does not
+know this table. If the owner of the facility exercises the right of exclusion, a
+`updated_by` leftover orphan pointing to a user that no longer exists. Solve how
+the doctrine already resolves: **preserve the timestamp, anonymize the actor**, or `on delete
+set null`. It's small, but it's the kind of thing that only shows up in an audit.
 
 ---
 
-## R9 — A superfície das extensões 🟡 MEDIDO (a guarda existe e é boa)
+## R9 — The surface of the extensions 🟡 MEASUREMENT (the guard exists and is good)
 
-**A spec EXISTE neste worktree**: `docs/specs/extensoes-declarativas-v1.md`,
-datada de 16/set/2026, com instalação/configuração/recuperação declaradas como
-implementadas e provadas em tela.
+**The spec EXISTS in this worktree**: `docs/specs/extensoes-declarativas-v1.md`,
+dated 16/Sep/2026, with installation/configuration/recovery declared as
+implemented and tested on screen.
 
-### O que já está fechado — e é preciso dizer, senão o relatório infla o risco
+### What is already closed — and it must be said, otherwise the report inflates the risk
 
-| Vetor do briefing | Estado | Evidência |
+| Briefing vector | Status | Evidence |
 |---|---|---|
-| **ZIP bomb** | não se aplica | o formato é **JSON, sem ZIP**, por contrato (spec, "Contrato do documento"). Transporte comprimido é **recusado** |
-| **JSON bomb** | fechado | `lib/extensions/strict-json.ts` — teto de bytes (`:156`), profundidade 12, 20.000 nós, 32 props/objeto; pacote 64 KiB, catálogo 512 KiB |
-| **Prototype pollution** | fechado, em dois lugares | `strict-json.ts:13` e `manifest.ts:88`, ambos `new Set(["__proto__","prototype","constructor"])`; `manifest.ts:317` ainda recusa objeto com protótipo trocado |
-| **XSS por texto de manifesto** | fechado por contrato | *"sem HTML, script, SQL, CSS, expressões ou URLs de assets. **Texto é renderizado como texto**"*; ícone é enum fechado de 3 valores, não URL |
-| **SSRF** | guarda dedicada | `lib/extensions/download.ts`: só HTTPS (`:71`), origem exata sem credencial/query (`:27`), endereços especiais recusados (`:88`), **DNS resolvido uma vez e amarrado à conexão** (`pinnedLookup`, `:127`) — fecha rebinding —, sem redirect, teto de bytes no corpo lido (`:150`), prazo total 15 s (`:17`) |
-| **Chave duplicada / NUL / Unicode malformado** | recusados antes do banco | contrato da spec; `strict-json.ts` |
+| **ZIP bomb** | does not apply | the format is **JSON, no ZIP**, by contract (spec, "Document contract"). Compressed transport is **refused** |
+| **JSON bomb** | closed | `lib/extensions/strict-json.ts` — byte ceiling (`:156`), depth 12, 20,000 nodes, 32 props/object; package 64 KiB, catalog 512 KiB |
+| **Prototype pollution** | closed, in two places | `strict-json.ts:13` and `manifest.ts:88`, both `new Set(["__proto__","prototype","constructor"])`; `manifest.ts:317` still rejects object with changed prototype |
+| **XSS by manifest text** | closed by contract | *"no HTML, script, SQL, CSS, expressions or URLs of assets. **Text is rendered as text**"*; icon is 3-valued closed enum, not URL |
+| **SSRF** | dedicated guard | `lib/extensions/download.ts`: HTTPS only (`:71`), exact origin without credential/query (`:27`), special addresses refused (`:88`), **DNS resolved once and tied to the connection** (`pinnedLookup`, `:127`) — closes rebinding —, no redirect, byte ceiling in body read (`:150`), total deadline 15 s (`:17`) |
+| **Duplicate key / NUL / Malformed Unicode** | refused before the bank | spec contract; `strict-json.ts` |
 
-Isto é melhor que a média e não deve ser reaberto.
+This is better than average and should not be reopened.
 
-### O helper anti-SSRF de webhook é reaproveitável? Não — e não deveria ser
+### Is the webhook anti-SSRF helper reusable? No — and it shouldn't be
 
-`lib/automation/outbound-url.ts` é **textual**, e o cabeçalho declara os dois tetos
-(`:1-14`): (1) literais IPv6 são bloqueados **por inteiro**, porque uma regex
-parcial não pega `[::ffff:127.0.0.1]` nem `[fc00::1]`; (2) **não resolve nome** — quem
-julga o IP é `assertDestinoResolvidoSeguro` (`lib/automation/outbound-ip.ts`),
-chamado logo depois em `call-webhook.ts`.
+`lib/automation/outbound-url.ts` is **textual**, and the header declares the two ceilings
+(`:1-14`): (1) IPv6 literals are blocked **entirely**, because a regex
+partial does not take `[::ffff:127.0.0.1]` nor `[fc00::1]`; (2) **does not resolve name** — who
+judges the IP is `assertDestinoResolvidoSeguro` (`lib/automation/outbound-ip.ts`),
+called shortly after at `call-webhook.ts`.
 
-Essa dupla tem uma **janela de rebinding** entre a resolução que julga e a resolução
-que conecta. `lib/extensions/download.ts` não tem, porque amarra o endereço à
-conexão (`pinnedLookup`). **A guarda das extensões é a mais forte das duas** — então
-o painel deve usar a das extensões, não a de webhook. Reaproveitar a de webhook aqui
-seria regressão.
+This duo has a **rebinding window** between the resolution they judge and the resolution
+that connects. `lib/extensions/download.ts` doesn't have it, because it ties the address to the
+connection (`pinnedLookup`). **The extension guard is the stronger of the two** — so
+the panel must use the extensions one, not the webhook one. Reuse the webhook here
+it would be regression.
 
-### O que o épico ACRESCENTA, e é onde mora o risco restante
+### What the epic ADDS, and that's where the remaining risk lies
 
-1. **Admitir origem de catálogo vira ação de tela.** Hoje o gate é
-   `lib/extensions/http.ts:80`, com o mesmo `aal2` condicional do R4. Digitar uma
-   origem é escolher de quem esta instalação aceita conteúdo — pertence à faixa
-   "escrita de segredo" da régua do R4, no mínimo.
-2. **Nenhum gate exercita o caminho HTTPS real.** O `docs/threat-model.md` diz
-   textualmente, no adendo de T6: *"o caminho HTTPS real (SNI, certificado, lookup
-   amarrado) não é exercitado por nenhum gate — os testes usam HTTP local e um dublê
-   do lookup."* E o E2E de SSRF de webhook (`tests/e2e/vps-webhook-outbound-ssrf.spec.ts`)
-   **não roda no CI**. A lógica está provada; a integração não.
-3. **`EXTENSIONS_LOCAL_CATALOG_ORIGIN` é uma exceção HTTP-em-loopback**
-   (`lib/env.ts:78-80`), condicionada a a URL do app também ser loopback
-   (`download.ts:47-57`). O desenho está certo. O risco é o painel oferecer esse
-   campo na tela: um knob que **desliga HTTPS** não pode ser editável pela tela — ele
-   é de laboratório e tem de continuar só no `.env`.
+1. **Admit catalog origin becomes a screen action.** Today the gate is
+   `lib/extensions/http.ts:80`, with the same `aal2` conditional as R4. Enter a
+   origin is to choose from whom this installation accepts content — belongs to the range
+   "secret writing" of the R4 ruler, at the very least.
+2. **No gate exercises the real HTTPS path.** `docs/threat-model.md` says
+   verbatim, in the T6 addendum: *"the real HTTPS path (SNI, certificate, lookup
+   tied) is not exercised by any gate — tests use local HTTP and a double
+   lookup."* And webhook SSRF E2E (`tests/e2e/vps-webhook-outbound-ssrf.spec.ts`)
+   **does not run on CI**. The logic is proven; integration is not.
+3. **`EXTENSIONS_LOCAL_CATALOG_ORIGIN` is an HTTP-in-loopback exception**
+   (`lib/env.ts:78-80`), conditional on the app's URL also being loopback
+   (`download.ts:47-57`). The drawing is right. The risk is that the panel offers this
+   on-screen field: a knob that **turns off HTTPS** cannot be editable on the screen — it
+   It's from the laboratory and has to continue only at `.env`.
 
-### Mitigação concreta
+### Concrete mitigation
 
-1. Admitir origem de catálogo entra na faixa de escrita da régua do R4.
-2. Knobs que **enfraquecem uma guarda** (`EXTENSIONS_LOCAL_CATALOG_ORIGIN` é o caso
-   conhecido) ficam **fora do painel**, por lista explícita e testada. Um painel que
-   edita "todo knob do `.env`" acaba editando este.
-3. Antes de o painel expor a admissão de catálogo, ponha o E2E de SSRF no CI — é o
-   único momento em que alguém vai priorizar isso, e o custo é baixo.
+1. Admit catalog origin enters the writing range of the R4 ruler.
+2. Knobs that **weaken a guard** (`EXTENSIONS_LOCAL_CATALOG_ORIGIN` is the case
+   known) are **outside the panel**, per explicit and tested list. A panel that
+   edits "every knob from `.env`" ends up editing this one.
+3. Before the panel displays catalog admission, put the SSRF E2E on the CI — it is the
+   The only time someone will prioritize this, and the cost is low.
 
 ---
 
-## O que eu NÃO medi
+## What I DIDN'T measure
 
-Declarado para que ninguém leia ausência de achado como ausência de risco:
+Declared so that no one reads absence of finding as absence of risk:
 
-1. **Nada foi explorado.** Nenhum ataque executado, nenhuma instância viva tocada,
-   nenhum teste rodado. Tudo aqui é leitura de código no SHA `b264bd2d6`. Não rodei
+1. **Nothing has been exploited.** No attacks performed, no live instances touched,
+no tests run. Everything here is reading code in SHA `b264bd2d6`. I didn't ride
    `pnpm test:db`, `test:unit` nem qualquer gate.
-2. **Não confirmei se `service_role` alcança `private.app_secrets`.** Medi que o
-   baseline faz `revoke all on schema private from public` (`:6006-6007`) e que
-   `ALTER DEFAULT PRIVILEGES` só cobre `public` — mas não rodei
-   `information_schema.role_table_grants` num banco real para provar. **O R1 não
-   depende disso**: o `pg_dump` do `backup.sh` roda pela conexão de schema, e o
-   `psql_run` do kit já escreve na tabela — as duas coisas medidas.
-3. **Não medi o comportamento real do SDK do Sentry** quanto a anexar `request.data`
-   com `sendDefaultPii: false`. Li a config e o scrub; a garantia vem da
-   documentação do terceiro, não de medição minha. O item (a) do R6 está marcado
-   como propriedade de configuração justamente por isso.
-4. **Não medi se o canal de Logs do Sentry (`enableLogs: true`) envia algo hoje.**
-   Medi que `Sentry.logger` tem **zero** call sites (a única ocorrência da string é
-   um comentário em `next.config.ts:139`) e que não há `beforeSendLog`.
-   Isso torna o item (b) do R6 hipotético — e eu o marquei assim.
-5. **Não li as 89 rotas que usam `createAdminClient`** (contagem do
-   `docs/threat-model.md` T3, não minha). Não sei se alguma já vaza segredo.
-6. **Não auditei `lib/extensions/service.ts` inteiro** — 350+ linhas. Medi o
-   contrato, o parser, o download e o gate de HTTP. A lógica de instalação/ativação
-   não foi lida.
-7. **Não avaliei a superfície de tela**: CSP, headers de segurança, autocomplete de
-   formulário de senha, se o valor digitado fica no estado do React após o submit, e
-   se o campo de credencial é `type="password"`. **É lacuna relevante** — o
-   `docs/threat-model.md` T8 registra que *"se `next.config.ts` define CSP"* nunca
-   foi verificado, e o item de SVG do mesmo T8 afirma que **este repo não define
-   CSP**. Um painel de credenciais sem CSP merece medição própria.
-8. **Não medi o tamanho real do audit log** com `metadata` grande, nem o custo do
-   expurgo de retenção sobre ele.
-9. **Não verifiquei o `install.sh` inteiro** — só `ensure_encryption_key()` e o
-   `url_do_schema()`/`psql_run` que ela usa.
-10. **Não medi rotação de `AI_CRED_AES_KEY`** além de constatar a ausência de
-    `key_version`/`kid` por `grep`. Pode existir um caminho manual documentado em
-    algum runbook que eu não li.
+2. **I have not confirmed that `service_role` reaches `private.app_secrets`.** I measured that the
+baseline does `revoke all on schema private from public` (`:6006-6007`) and that
+`ALTER DEFAULT PRIVILEGES` only covers `public` — but I didn't run it
+`information_schema.role_table_grants` on a real bench to prove it. **R1 does not
+depends on this**: `pg_dump` of `backup.sh` runs via the schema connection, and the
+`psql_run` from the kit already writes in the table — both things measured.
+3. **I have not measured the actual behavior of the Sentry SDK** regarding attaching `request.data`
+with `sendDefaultPii: false`. I read the config and scrub; the guarantee comes from
+Third party documentation, not my measurement. Item (a) of R6 is marked
+as a configuration property precisely for this reason.
+4. **I haven't measured whether the Sentry Logs channel (`enableLogs: true`) sends anything today.**
+I measured that `Sentry.logger` has **zero** call sites (the only occurrence of the string is
+a comment at `next.config.ts:139`) and that there is no `beforeSendLog`.
+This makes part (b) of R6 hypothetical — and I marked it as such.
+5. **I didn't read the 89 routes that use `createAdminClient`** (count of
+`docs/threat-model.md` T3, not mine). I don't know if anyone is already leaking a secret.
+6. **I did not audit the entire `lib/extensions/service.ts`** — 350+ lines. Average
+contract, parser, download and HTTP gate. The installation/activation logic
+was not read.
+7. **I didn't evaluate the screen surface**: CSP, security headers, autocomplete
+password form, if the entered value remains in the React state after submit, and
+if the credential field is `type="password"`. **It is a relevant gap** — the
+`docs/threat-model.md` T8 records that *"if `next.config.ts` defines CSP"* never
+has been verified, and the SVG item from the same T8 states that **this repo does not define
+CSP**. A credentials dashboard without CSP deserves measurement of its own.
+8. **I did not measure the actual size of the audit log** with `metadata` large, nor the cost of
+purge of retention on it.
+9. **I didn't check the entire `install.sh`** — just `ensure_encryption_key()` and the
+`url_do_schema()`/`psql_run` that she uses.
+10. **I did not measure rotation of `AI_CRED_AES_KEY`** in addition to noting the absence of
+`key_version`/`kid` by `grep`. There may be a manual path documented in
+some runbook I haven't read.

@@ -20,21 +20,21 @@ import {
 } from "@/lib/auth/cache-curto";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-const relogio = { agora: Date.UTC(2026, 10, 11, 12, 0, 0) };
-const EXPIRACAO_DO_TOKEN_S = Math.floor(relogio.agora / 1000) + 3600;
+const clock = { agora: Date.UTC(2026, 10, 11, 12, 0, 0) };
+const EXPIRATION_TOKEN_S = Math.floor(clock.agora / 1000) + 3600;
 
-const estado = {
-  /** idas a `/auth/v1/user` — a conta que o item 1 da #4326 quer derrubar. */
+const state = {
+  /** calls to `/auth/v1/user` — the account item 1 of #4326 wants to remove. */
   usuarios: 0,
-  /** chamadas a `fn_is_platform_admin` — autorização, que NÃO pode ser cacheada. */
+
   admins: 0,
-  /** idas a `/auth/v1/token` — a renovação que o auth-js faz dentro da margem. */
+
   renovacoes: 0,
   goTrue: "ok" as "ok" | "revogado",
 };
 
-function json(corpo: unknown, status = 200): Response {
-  return new Response(JSON.stringify(corpo), {
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json" },
   });
@@ -42,12 +42,12 @@ function json(corpo: unknown, status = 200): Response {
 
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
-function tokenDeAcesso(exp: number): string {
+function tokenOfAccess(exp: number): string {
   return `${b64({ alg: "HS256" })}.${b64({ sub: USER_ID, exp })}.assinatura`;
 }
 
-function cookieDeSessao(): { name: string; value: string } {
-  const token = tokenDeAcesso(EXPIRACAO_DO_TOKEN_S);
+function cookieOfSession(): { name: string; value: string } {
+  const token = tokenOfAccess(EXPIRATION_TOKEN_S);
   return {
     name: "sb-deskcomm-auth",
     value: `base64-${b64({
@@ -55,61 +55,61 @@ function cookieDeSessao(): { name: string; value: string } {
       refresh_token: "refresh-de-teste",
       token_type: "bearer",
       expires_in: 3600,
-      expires_at: EXPIRACAO_DO_TOKEN_S,
+      expires_at: EXPIRATION_TOKEN_S,
       user: { id: USER_ID, email: "membro@example.com", user_metadata: {}, app_metadata: {} },
     })}`,
   };
 }
 
-/** O GoTrue e o PostgREST dublados no único ponto que o SDK enxerga. */
+
 function dublarSupabase() {
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (entrada) => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (entry) => {
     const url =
-      typeof entrada === "string"
-        ? entrada
-        : entrada instanceof URL
-          ? entrada.href
-          : (entrada as Request).url;
+      typeof entry === "string"
+        ? entry
+        : entry instanceof URL
+          ? entry.href
+          : (entry as Request).url;
     if (url.includes("/auth/v1/user")) {
-      estado.usuarios += 1;
-      if (estado.goTrue === "revogado") {
+      state.usuarios += 1;
+      if (state.goTrue === "revogado") {
         return json({ code: 401, msg: "invalid JWT: session revoked" }, 401);
       }
       return json({ id: USER_ID, email: "membro@example.com", user_metadata: {}, app_metadata: {} });
     }
     if (url.includes("/auth/v1/token")) {
-      estado.renovacoes += 1;
+      state.renovacoes += 1;
       return json({
-        access_token: tokenDeAcesso(EXPIRACAO_DO_TOKEN_S + 3600),
+        access_token: tokenOfAccess(EXPIRATION_TOKEN_S + 3600),
         refresh_token: "refresh-renovado",
         token_type: "bearer",
         expires_in: 3600,
-        expires_at: EXPIRACAO_DO_TOKEN_S + 3600,
+        expires_at: EXPIRATION_TOKEN_S + 3600,
         user: { id: USER_ID, email: "membro@example.com", user_metadata: {}, app_metadata: {} },
       });
     }
     if (url.includes("/rpc/fn_is_platform_admin")) {
-      estado.admins += 1;
+      state.admins += 1;
       return json(true);
     }
     return json({ code: 404, msg: `sem dublê para ${url}` }, 404);
   });
 }
 
-async function pedir(caminho: string, cookie: { name: string; value: string } | null = cookieDeSessao()) {
+async function ask(path: string, cookie: { name: string; value: string } | null = cookieOfSession()) {
   const { proxy } = await import("@/proxy");
   const headers: Record<string, string> = {};
   if (cookie) headers.cookie = `${cookie.name}=${cookie.value}`;
-  return proxy(new NextRequest(`https://crm.exemplo${caminho}`, { headers }));
+  return proxy(new NextRequest(`https://crm.exemplo${path}`, { headers }));
 }
 
 beforeEach(() => {
-  estado.usuarios = 0;
-  estado.admins = 0;
-  estado.renovacoes = 0;
-  estado.goTrue = "ok";
-  relogio.agora = Date.UTC(2026, 10, 11, 12, 0, 0);
-  vi.spyOn(Date, "now").mockImplementation(() => relogio.agora);
+  state.usuarios = 0;
+  state.admins = 0;
+  state.renovacoes = 0;
+  state.goTrue = "ok";
+  clock.agora = Date.UTC(2026, 10, 11, 12, 0, 0);
+  vi.spyOn(Date, "now").mockImplementation(() => clock.agora);
   esquecerTudo();
   dublarSupabase();
 });
@@ -119,120 +119,120 @@ afterEach(() => {
   esquecerTudo();
 });
 
-describe("#4326 item 1 — o proxy valida a identidade uma vez por janela", () => {
-  it("duas requisições dentro da janela fazem UMA ida ao /auth/v1/user", async () => {
-    const primeira = await pedir("/app/inbox");
-    const segunda = await pedir("/app/inbox");
+describe("#4326 item 1 — proxy validates identity once per window", () => {
+  it("two requests within the window make ONE trip to /auth/v1/user", async () => {
+    const first = await ask("/app/inbox");
+    const second = await ask("/app/inbox");
 
-    expect(primeira.headers.get("x-middleware-next")).toBe("1");
-    expect(segunda.headers.get("x-middleware-next")).toBe("1");
-    expect(estado.usuarios).toBe(1);
+    expect(first.headers.get("x-middleware-next")).toBe("1");
+    expect(second.headers.get("x-middleware-next")).toBe("1");
+    expect(state.usuarios).toBe(1);
   });
 
-  it("para /api/ a segunda requisição da janela também não volta ao GoTrue", async () => {
-    // O poll da casca (30 s) é o caso mais caro do produto — e não é caminho público.
-    const primeira = await pedir("/api/v1/conversations/counts");
-    const segunda = await pedir("/api/v1/conversations/counts");
+  it("for /api/ the second request from the window also does not return to GoTrue", async () => {
 
-    expect(primeira.status).toBe(200);
-    expect(segunda.status).toBe(200);
-    expect(estado.usuarios).toBe(1);
+    const first = await ask("/api/v1/conversations/counts");
+    const second = await ask("/api/v1/conversations/counts");
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(state.usuarios).toBe(1);
   });
 
-  it("uma navegação inteira — documento + 8 chamadas da casca — faz UMA ida ao GoTrue", async () => {
+  it("an entire navigation — document + 8 shell calls — makes ONE trip to GoTrue", async () => {
     for (let i = 0; i < 9; i += 1) {
-      await pedir("/api/v1/conversations/counts");
+      await ask("/api/v1/conversations/counts");
     }
-    expect(estado.usuarios).toBe(1);
+    expect(state.usuarios).toBe(1);
   });
 
-  it("passada a janela, o proxy volta a validar", async () => {
-    await pedir("/app/inbox");
-    await pedir("/app/inbox");
-    expect(estado.usuarios).toBe(1);
+  it("After the window, the proxy validates again", async () => {
+    await ask("/app/inbox");
+    await ask("/app/inbox");
+    expect(state.usuarios).toBe(1);
 
-    relogio.agora += TTL_CURTO_MS + 1;
-    await pedir("/app/inbox");
-    expect(estado.usuarios).toBe(2);
+    clock.agora += TTL_CURTO_MS + 1;
+    await ask("/app/inbox");
+    expect(state.usuarios).toBe(2);
   });
 
-  it("sessão revogada não passa DEPOIS da janela", async () => {
-    await pedir("/app/inbox");
-    expect(estado.usuarios).toBe(1);
+  it("revoked session does not pass AFTER window", async () => {
+    await ask("/app/inbox");
+    expect(state.usuarios).toBe(1);
 
-    // Revogação no GoTrue (sair de todos os aparelhos, usuário desativado…).
-    estado.goTrue = "revogado";
 
-    const dentroDaJanela = await pedir("/app/inbox");
-    expect(dentroDaJanela.headers.get("x-middleware-next")).toBe("1");
-    expect(estado.usuarios).toBe(1);
+    state.goTrue = "revogado";
 
-    // Passada a janela, o proxy volta ao GoTrue e a sessão revogada cai.
-    relogio.agora += TTL_CURTO_MS + 1;
-    const depoisDaJanela = await pedir("/app/inbox");
-    expect(estado.usuarios).toBe(2);
-    expect(depoisDaJanela.status).toBe(307);
-    expect(depoisDaJanela.headers.get("location")).toContain("/login");
+    const insideOfWindow = await ask("/app/inbox");
+    expect(insideOfWindow.headers.get("x-middleware-next")).toBe("1");
+    expect(state.usuarios).toBe(1);
+
+
+    clock.agora += TTL_CURTO_MS + 1;
+    const afterOfWindow = await ask("/app/inbox");
+    expect(state.usuarios).toBe(2);
+    expect(afterOfWindow.status).toBe(307);
+    expect(afterOfWindow.headers.get("location")).toContain("/login");
   });
 
-  it("logout: sem cookie de sessão o cache não serve nada — a requisição cai em /login", async () => {
-    await pedir("/app/inbox");
-    expect(estado.usuarios).toBe(1);
+  it("logout: without session cookie the cache is useless — the request lands in /login", async () => {
+    await ask("/app/inbox");
+    expect(state.usuarios).toBe(1);
 
-    // O `signOut` apaga os cookies de sessão; o cache ainda tem a identidade.
-    const depoisDoLogout = await pedir("/app/inbox", null);
 
-    expect(depoisDoLogout.status).toBe(307);
-    expect(depoisDoLogout.headers.get("location")).toContain("/login");
-    // Sem cookie não há chave de cache: nada foi reaproveitado.
-    expect(estado.usuarios).toBe(1);
+    const afterDoLogout = await ask("/app/inbox", null);
+
+    expect(afterDoLogout.status).toBe(307);
+    expect(afterDoLogout.headers.get("location")).toContain("/login");
+
+    expect(state.usuarios).toBe(1);
   });
 
-  it("logout: o invalidarSessao da saída derruba a entrada mesmo com o cookie reapresentado", async () => {
-    const cookie = cookieDeSessao();
-    await pedir("/app/inbox", cookie);
-    expect(estado.usuarios).toBe(1);
+  it("logout: invalidatingSession of the exit drops the entry even with the cookie re-presented", async () => {
+    const cookie = cookieOfSession();
+    await ask("/app/inbox", cookie);
+    expect(state.usuarios).toBe(1);
 
-    const sessao = sessaoDosCookies([cookie]);
-    expect(sessao).not.toBeNull();
-    invalidarSessao(sessao!.chave);
+    const session = sessaoDosCookies([cookie]);
+    expect(session).not.toBeNull();
+    invalidarSessao(session!.chave);
 
-    await pedir("/app/inbox", cookie);
-    expect(estado.usuarios).toBe(2);
+    await ask("/app/inbox", cookie);
+    expect(state.usuarios).toBe(2);
   });
 
-  it("invalidarUsuario (sair de todos os aparelhos, MFA novo) derruba a entrada que o proxy escreveu", async () => {
-    await pedir("/app/inbox");
-    expect(estado.usuarios).toBe(1);
+  it("invalidateUser (log out of all devices, new MFA) drops the entry that the proxy wrote", async () => {
+    await ask("/app/inbox");
+    expect(state.usuarios).toBe(1);
 
     invalidarUsuario(USER_ID);
 
-    await pedir("/app/inbox");
-    expect(estado.usuarios).toBe(2);
+    await ask("/app/inbox");
+    expect(state.usuarios).toBe(2);
   });
 
-  it("dentro da margem de renovação do auth-js o proxy não serve o cache: volta ao GoTrue e renova", async () => {
-    const exp = EXPIRACAO_DO_TOKEN_S * 1000;
-    relogio.agora = exp - 100_000; // fora da margem: grava a entrada
-    await pedir("/app/inbox");
-    expect(estado.usuarios).toBe(1);
-    expect(estado.renovacoes).toBe(0);
+  it("within the auth-js renewal margin, the proxy does not serve the cache: go back to GoTrue and renew", async () => {
+    const exp = EXPIRATION_TOKEN_S * 1000;
+    clock.agora = exp - 100_000;
+    await ask("/app/inbox");
+    expect(state.usuarios).toBe(1);
+    expect(state.renovacoes).toBe(0);
 
-    relogio.agora = exp - 80_000; // dentro da margem, com a entrada ainda viva
-    const dentroDaMargem = await pedir("/app/inbox");
-    expect(dentroDaMargem.headers.get("x-middleware-next")).toBe("1");
-    expect(estado.renovacoes).toBe(1);
-    expect(estado.usuarios).toBe(2);
+    clock.agora = exp - 80_000;
+    const insideOfMargem = await ask("/app/inbox");
+    expect(insideOfMargem.headers.get("x-middleware-next")).toBe("1");
+    expect(state.renovacoes).toBe(1);
+    expect(state.usuarios).toBe(2);
   });
 
-  it("a AUTORIZAÇÃO continua sendo decidida por requisição, mesmo com a identidade em cache", async () => {
-    const primeira = await pedir("/admin/tenants");
-    const segunda = await pedir("/admin/tenants");
+  it("AUTHORIZATION continues to be decided by request, even with the identity in cache", async () => {
+    const first = await ask("/admin/tenants");
+    const second = await ask("/admin/tenants");
 
-    expect(primeira.headers.get("x-middleware-next")).toBe("1");
-    expect(segunda.headers.get("x-middleware-next")).toBe("1");
-    // Identidade: uma vez. Permissão de plataforma: uma por requisição.
-    expect(estado.usuarios).toBe(1);
-    expect(estado.admins).toBe(2);
+    expect(first.headers.get("x-middleware-next")).toBe("1");
+    expect(second.headers.get("x-middleware-next")).toBe("1");
+
+    expect(state.usuarios).toBe(1);
+    expect(state.admins).toBe(2);
   });
 });

@@ -7,15 +7,12 @@ import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { useRefetchDeSeguranca, type RefetchDeSeguranca } from "@/hooks/realtime/useRefetchDeSeguranca";
 import type { TimelineItemView } from "@/lib/types/contacts";
 
-/** A timeline do dossiê, viva. */
 export interface TimelineAoVivo {
   itens: TimelineItemView[];
   isLoading: boolean;
   isError: boolean;
-  /** Ids que chegaram por realtime NESTE mount. */
   chegouAoVivo: Set<string>;
   realtimeStatus: string;
-  /** A rede que cura a perda e denuncia a falha — ver o hook. */
   seguranca: RefetchDeSeguranca;
 }
 
@@ -29,8 +26,7 @@ async function fetchTimeline(leadId: string): Promise<TimelineItemView[]> {
   return res as unknown as TimelineItemView[];
 }
 
-/** O id da atividade dentro do payload do postgres_changes. */
-function idDoEvento(payload: unknown): string | null {
+function eventId(payload: unknown): string | null {
   if (!payload || typeof payload !== "object") return null;
   const p = payload as { new?: { id?: unknown } };
   return typeof p.new?.id === "string" ? p.new.id : null;
@@ -42,10 +38,8 @@ export function useLeadTimeline(
 ): TimelineAoVivo {
   const qc = useQueryClient();
   const queryKey = ["timeline", leadId] as const;
-  const [chegouAoVivo, setChegouAoVivo] = useState<Set<string>>(new Set());
-  // `useRef` para o Set não virar dependência do callback e o canal não
-  // re-assinar a cada evento — re-assinar perderia eventos na janela.
-  const recebidos = useRef<Set<string>>(new Set());
+  const [arrivedLive, setArrivedLive] = useState<Set<string>>(new Set());
+  const received = useRef<Set<string>>(new Set());
 
   const query = useQuery({
     queryKey,
@@ -56,17 +50,15 @@ export function useLeadTimeline(
   const onChange = useCallback(
     (payload: unknown) => {
       qc.invalidateQueries({ queryKey });
-      const id = idDoEvento(payload);
-      if (!id || recebidos.current.has(id)) return;
-      recebidos.current.add(id);
-      setChegouAoVivo(new Set(recebidos.current));
+      const id = eventId(payload);
+      if (!id || received.current.has(id)) return;
+      received.current.add(id);
+      setArrivedLive(new Set(received.current));
     },
     [qc, queryKey],
   );
 
-  // O EIXO É O LEAD, e o comentário anterior aqui dizia o contrário com um
-  // argumento bom — o que é pior que não ter comentário, porque faz o próximo …
-  const { status, ultimaEntrega } = useRealtimeChannel({
+  const { status, ultimaEntrega: lastDelivery } = useRealtimeChannel({
     name: leadId ? `timeline-${leadId}` : "timeline-disabled",
     postgresChanges: leadId
       ? {
@@ -79,14 +71,12 @@ export function useLeadTimeline(
     onChange,
     enabled: !!leadId,
   });
-  void contactId; // a rota usa; o canal não consegue (filtro simples).
+  void contactId;
 
-  // A REDE, aqui pelo mesmo motivo do board e com um agravante: o dossiê está
-  // INTEIRAMENTE quebrado quando a entrega morre — a timeline nunca recupera …
-  const seguranca = useRefetchDeSeguranca<TimelineItemView[]>({
+  const security = useRefetchDeSeguranca<TimelineItemView[]>({
     queryKey,
     assinatura: (d) => `${d?.length ?? 0}:${d?.[0]?.id ?? ""}`,
-    ultimaEntrega,
+    ultimaEntrega: lastDelivery,
     enabled: !!leadId,
   });
 
@@ -94,8 +84,8 @@ export function useLeadTimeline(
     itens: query.data ?? [],
     isLoading: query.isLoading,
     isError: query.isError,
-    chegouAoVivo,
+    chegouAoVivo: arrivedLive,
     realtimeStatus: status,
-    seguranca,
+    seguranca: security,
   };
 }

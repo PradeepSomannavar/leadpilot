@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const deps = vi.hoisted(() => ({ audit: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 
-const consulta = vi.hoisted(() => ({
+const query = vi.hoisted(() => ({
   horarios: vi.fn(async () => ({
     ok: true,
     publicouHorarios: true,
@@ -19,8 +19,8 @@ const consulta = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/agenda/consulta", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  horariosLivresDaOrg: consulta.horarios,
-  coletaOQueOcupa: consulta.ocupacao,
+  horariosLivresDaOrg: query.horarios,
+  coletaOQueOcupa: query.ocupacao,
 }));
 
 import { marcarAgendamentoHandler } from "@/app/api/v1/agenda/agendamentos/_handler";
@@ -28,31 +28,31 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
-const DONO = "00000000-0000-4000-8000-0000000000aa";
-const OUTRO = "00000000-0000-4000-8000-0000000000bb";
-const TIPO = "00000000-0000-4000-8000-0000000000dd";
-const INICIO = "2026-09-21T13:00:00.000Z";
+const OWNER = "00000000-0000-4000-8000-0000000000aa";
+const OTHER = "00000000-0000-4000-8000-0000000000bb";
+const TYPE = "00000000-0000-4000-8000-0000000000dd";
+const START = "2026-09-21T13:00:00.000Z";
 
-const tipoDe = (donoPadrao: string | null) => ({
-  id: TIPO,
+const typeOf = (ownerDefault: string | null) => ({
+  id: TYPE,
   name: "Consultation",
   is_active: true,
   duration_minutes: 30,
-  default_owner_user_id: donoPadrao,
+  default_owner_user_id: ownerDefault,
   requires_confirmation: false,
   location_kind: "none",
   location_details: null,
 });
 
-function sbDeTeste(
-  tipo: Record<string, unknown>,
-  opcaoLigada: boolean | null,
-  chamadas: string[],
-  inseridos: Record<string, unknown>[],
+function sbOfTest(
+  typeLocal: Record<string, unknown>,
+  optionEnabled: boolean | null,
+  calls: string[],
+  inserted: Record<string, unknown>[],
 ) {
-  const criado = {
+  const created = {
     id: "00000000-0000-4000-8000-0000000000ee",
-    starts_at: INICIO,
+    starts_at: START,
     ends_at: "2026-09-21T13:30:00.000Z",
     status: "confirmed",
     time_zone: "America/Sao_Paulo",
@@ -61,8 +61,8 @@ function sbDeTeste(
     meeting_url: null,
   };
   const api = {
-    from(tabela: string) {
-      chamadas.push(`from:${tabela}`);
+    from(table: string) {
+      calls.push(`from:${table}`);
       const q = {
         select: () => q,
         eq: () => q,
@@ -70,144 +70,144 @@ function sbDeTeste(
         order: () => q,
         limit: () => q,
         maybeSingle: async () => ({
-          data: tabela === "calendar_event_types" ? tipo : null,
+          data: table === "calendar_event_types" ? typeLocal : null,
           error: null,
         }),
-        single: async () => ({ data: criado, error: null }),
-        insert: (linha: Record<string, unknown>) => {
-          chamadas.push(`inserir:${tabela}`);
-          inseridos.push(linha);
+        single: async () => ({ data: created, error: null }),
+        insert: (row: Record<string, unknown>) => {
+          calls.push(`inserir:${table}`);
+          inserted.push(row);
           return q;
         },
         update: () => {
-          chamadas.push(`atualizar:${tabela}`);
+          calls.push(`atualizar:${table}`);
           return q;
         },
         delete: () => q,
       };
       return q;
     },
-    async rpc(nome: string) {
-      chamadas.push(`rpc:${nome}`);
-      if (nome === "fn_colegas_podem_mexer_na_agenda") return { data: opcaoLigada, error: null };
+    async rpc(nameLocal: string) {
+      calls.push(`rpc:${nameLocal}`);
+      if (nameLocal === "fn_colegas_podem_mexer_na_agenda") return { data: optionEnabled, error: null };
       return { data: null, error: null };
     },
   };
   return api as unknown as SupabaseClient;
 }
 
-const ctxDe = (papel: string, quem = DONO): HandlerCtx =>
+const ctxOf = (roleLocal: string, who = OWNER): HandlerCtx =>
   ({
     organization_id: ORG,
     requestId: "req-978",
-    actor: { type: "user", id: quem, role: papel },
+    actor: { type: "user", id: who, role: roleLocal },
   }) as unknown as HandlerCtx;
 
-const ctxDaIA = (): HandlerCtx =>
+const ctxFromAi = (): HandlerCtx =>
   ({
     organization_id: ORG,
     requestId: "req-978",
     actor: { type: "ai_agent", id: "run-1", role: "agent" },
   }) as unknown as HandlerCtx;
 
-const pedido = { event_type_id: TIPO, starts_at: INICIO } as const;
+const request = { event_type_id: TYPE, starts_at: START } as const;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  consulta.horarios.mockResolvedValue({
+  query.horarios.mockResolvedValue({
     ok: true,
     publicouHorarios: true,
     fusoDaRegra: "America/Sao_Paulo",
     slots: [
-      { inicio: new Date(INICIO), fim: new Date("2026-09-21T13:30:00.000Z") },
+      { inicio: new Date(START), fim: new Date("2026-09-21T13:30:00.000Z") },
     ],
   });
-  consulta.ocupacao.mockResolvedValue({ ok: true, ocupados: [] });
+  query.ocupacao.mockResolvedValue({ ok: true, ocupados: [] });
 });
 
-it("Atendente com o responsável de OUTRO no corpo, opção desligada: recusa SEM escrita", async () => {
-  const chamadas: string[] = [];
-  const inseridos: Record<string, unknown>[] = [];
-  const sb = sbDeTeste(tipoDe(null), false, chamadas, inseridos);
+it("attendant with ANOTHER assignee in body and option disabled: rejects WITHOUT writes", async () => {
+  const callsLocal: string[] = [];
+  const insertedLocal: Record<string, unknown>[] = [];
+  const sb = sbOfTest(typeOf(null), false, callsLocal, insertedLocal);
 
   await expect(
-    marcarAgendamentoHandler(sb, ctxDe("agent", DONO), { ...pedido, owner_user_id: OUTRO }),
+    marcarAgendamentoHandler(sb, ctxOf("agent", OWNER), { ...request, owner_user_id: OTHER }),
   ).rejects.toMatchObject({ status: 403, code: "appointment_do_colega" });
 
-  // A prova que importa: nada foi inserido e nada foi auditado.
-  expect(inseridos).toHaveLength(0);
-  expect(chamadas).not.toContain("inserir:calendar_appointments");
+
+  expect(insertedLocal).toHaveLength(0);
+  expect(callsLocal).not.toContain("inserir:calendar_appointments");
   expect(deps.audit).not.toHaveBeenCalled();
 });
 
-it("Atendente com o responsável HERDADO do tipo (de um colega), opção desligada: recusa SEM escrita", async () => {
-  const chamadas: string[] = [];
-  const inseridos: Record<string, unknown>[] = [];
-  const sb = sbDeTeste(tipoDe(OUTRO), false, chamadas, inseridos);
+it("attendant with a colleague INHERITED from the type and option disabled: rejects WITHOUT writes", async () => {
+  const callsLocal2: string[] = [];
+  const insertedLocal2: Record<string, unknown>[] = [];
+  const sb = sbOfTest(typeOf(OTHER), false, callsLocal2, insertedLocal2);
 
-  await expect(marcarAgendamentoHandler(sb, ctxDe("agent", DONO), pedido)).rejects.toMatchObject({
+  await expect(marcarAgendamentoHandler(sb, ctxOf("agent", OWNER), request)).rejects.toMatchObject({
     status: 403,
     code: "appointment_do_colega",
   });
 
-  expect(inseridos).toHaveLength(0);
-  expect(chamadas).not.toContain("inserir:calendar_appointments");
+  expect(insertedLocal2).toHaveLength(0);
+  expect(callsLocal2).not.toContain("inserir:calendar_appointments");
   expect(deps.audit).not.toHaveBeenCalled();
 });
 
-it("Atendente marcando para SI, opção desligada: passa", async () => {
-  const chamadas: string[] = [];
-  const inseridos: Record<string, unknown>[] = [];
-  const sb = sbDeTeste(tipoDe(null), false, chamadas, inseridos);
+it("attendant scheduling for SELF with option disabled: passes", async () => {
+  const callsLocal3: string[] = [];
+  const insertedLocal3: Record<string, unknown>[] = [];
+  const sb = sbOfTest(typeOf(null), false, callsLocal3, insertedLocal3);
 
-  await marcarAgendamentoHandler(sb, ctxDe("agent", DONO), { ...pedido, owner_user_id: DONO });
+  await marcarAgendamentoHandler(sb, ctxOf("agent", OWNER), { ...request, owner_user_id: OWNER });
 
-  expect(inseridos).toHaveLength(1);
-  expect(inseridos[0]).toMatchObject({ owner_user_id: DONO });
+  expect(insertedLocal3).toHaveLength(1);
+  expect(insertedLocal3[0]).toMatchObject({ owner_user_id: OWNER });
 });
 
-it("Atendente com o responsável de OUTRO no corpo, opção LIGADA: passa como sempre", async () => {
-  const chamadas: string[] = [];
-  const inseridos: Record<string, unknown>[] = [];
-  const sb = sbDeTeste(tipoDe(null), true, chamadas, inseridos);
+it("attendant with ANOTHER assignee in body and option ENABLED: passes as before", async () => {
+  const callsLocal4: string[] = [];
+  const insertedLocal4: Record<string, unknown>[] = [];
+  const sb = sbOfTest(typeOf(null), true, callsLocal4, insertedLocal4);
 
-  await marcarAgendamentoHandler(sb, ctxDe("agent", DONO), { ...pedido, owner_user_id: OUTRO });
+  await marcarAgendamentoHandler(sb, ctxOf("agent", OWNER), { ...request, owner_user_id: OTHER });
 
-  expect(inseridos).toHaveLength(1);
-  expect(inseridos[0]).toMatchObject({ owner_user_id: OUTRO });
+  expect(insertedLocal4).toHaveLength(1);
+  expect(insertedLocal4[0]).toMatchObject({ owner_user_id: OTHER });
 });
 
-it("Gerente com o responsável de um colega no corpo, opção desligada: passa", async () => {
-  const chamadas: string[] = [];
-  const inseridos: Record<string, unknown>[] = [];
-  const sb = sbDeTeste(tipoDe(null), false, chamadas, inseridos);
+it("manager with a colleague as assignee in body and option disabled: passes", async () => {
+  const callsLocal5: string[] = [];
+  const insertedLocal5: Record<string, unknown>[] = [];
+  const sb = sbOfTest(typeOf(null), false, callsLocal5, insertedLocal5);
 
-  await marcarAgendamentoHandler(sb, ctxDe("manager", DONO), { ...pedido, owner_user_id: OUTRO });
+  await marcarAgendamentoHandler(sb, ctxOf("manager", OWNER), { ...request, owner_user_id: OTHER });
 
-  expect(inseridos).toHaveLength(1);
-  expect(inseridos[0]).toMatchObject({ owner_user_id: OUTRO });
+  expect(insertedLocal5).toHaveLength(1);
+  expect(insertedLocal5[0]).toMatchObject({ owner_user_id: OTHER });
 });
 
-it("IA marcando para um colega, opção desligada: passa (não é Atendente)", async () => {
-  const chamadas: string[] = [];
-  const inseridos: Record<string, unknown>[] = [];
-  const sb = sbDeTeste(tipoDe(null), false, chamadas, inseridos);
+it("AI scheduling for a colleague with option disabled: passes (not an attendant)", async () => {
+  const callsLocal6: string[] = [];
+  const insertedLocal6: Record<string, unknown>[] = [];
+  const sb = sbOfTest(typeOf(null), false, callsLocal6, insertedLocal6);
 
-  await marcarAgendamentoHandler(sb, ctxDaIA(), { ...pedido, owner_user_id: OUTRO });
+  await marcarAgendamentoHandler(sb, ctxFromAi(), { ...request, owner_user_id: OTHER });
 
-  expect(inseridos).toHaveLength(1);
-  expect(inseridos[0]).toMatchObject({ owner_user_id: OUTRO });
+  expect(insertedLocal6).toHaveLength(1);
+  expect(insertedLocal6[0]).toMatchObject({ owner_user_id: OTHER });
 });
 
-it("Tipo sem responsável e sem responsável no corpo: 422 (a falta vem antes da regra do colega)", async () => {
-  const chamadas: string[] = [];
-  const inseridos: Record<string, unknown>[] = [];
-  const sb = sbDeTeste(tipoDe(null), false, chamadas, inseridos);
+it("type without assignee and no body assignee: 422 (missing value precedes colleague rule)", async () => {
+  const callsLocal7: string[] = [];
+  const insertedLocal7: Record<string, unknown>[] = [];
+  const sb = sbOfTest(typeOf(null), false, callsLocal7, insertedLocal7);
 
-  await expect(marcarAgendamentoHandler(sb, ctxDe("agent", DONO), pedido)).rejects.toMatchObject({
+  await expect(marcarAgendamentoHandler(sb, ctxOf("agent", OWNER), request)).rejects.toMatchObject({
     status: 422,
     code: "agenda_sem_responsavel",
   });
 
-  expect(inseridos).toHaveLength(0);
+  expect(insertedLocal7).toHaveLength(0);
 });

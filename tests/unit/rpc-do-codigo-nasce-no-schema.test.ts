@@ -4,8 +4,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const DIRS_DE_CODIGO = ["app", "lib", "workers", "components", "hooks", "scripts"];
+const ROOT = process.cwd();
+const DIRS_OF_CODE = ["app", "lib", "workers", "components", "hooks", "scripts"];
 const SUPABASE = "supabase";
 const BASELINE = "supabase/baseline.sql";
 
@@ -19,82 +19,82 @@ const CONGELADAS: Record<string, { degradacao: string; porque: string }> = {
   },
 };
 
-const CONTROLES_NO_CODIGO = [
+const CONTROLS_IN_CODE = [
   "fn_user_role_in_org", // app/api/v1/contacts/_handler.ts
   "fn_conversation_assign", // app/api/v1/conversations/[id]/assign/route.ts
 ];
 
-const CONTROLES_NO_SCHEMA = [
-  ...CONTROLES_NO_CODIGO,
-  // Sem chamada literal no código (é um dos nomes que o sítio dinâmico de
-  // `data-retention` pode passar), mas com obrigação de continuar declarada:
+const CONTROLS_IN_SCHEMA = [
+  ...CONTROLS_IN_CODE,
+
+
   "fn_expurgar_auditoria_vencida",
 ];
 
-type Projecoes = { codigo: string; comentario: string; texto: string };
+type Projections = { codigo: string; comentario: string; texto: string };
 
 type Modo = "codigo" | "linha" | "bloco" | "simples" | "dupla" | "crase" | "dolar";
 
-type Linguagem = "ts" | "sql";
+type Language = "ts" | "sql";
 
-function projetar(fonte: string, linguagem: Linguagem = "ts"): Projecoes {
-  const codigo = fonte.split("");
-  const comentario = new Array<string>(fonte.length).fill(" ");
-  const texto = new Array<string>(fonte.length).fill(" ");
+function projetar(source: string, language: Language = "ts"): Projections {
+  const code = source.split("");
+  const comment = new Array<string>(source.length).fill(" ");
+  const text = new Array<string>(source.length).fill(" ");
   let modo: Modo = "codigo";
-  let fechaDolar = "";
+  let closesDollar = "";
 
-  for (let i = 0; i < fonte.length; i += 1) {
-    const c = fonte.charAt(i);
-    const prox = fonte.charAt(i + 1);
+  for (let i = 0; i < source.length; i += 1) {
+    const c = source.charAt(i);
+    const prox = source.charAt(i + 1);
 
     if (modo === "codigo") {
-      const abreLinha = linguagem === "sql" ? c === "-" && prox === "-" : c === "/" && prox === "/";
-      if (abreLinha) {
-        codigo[i] = " ";
-        codigo[i + 1] = " ";
-        comentario[i] = c;
-        comentario[i + 1] = prox;
+      const opensRow = language === "sql" ? c === "-" && prox === "-" : c === "/" && prox === "/";
+      if (opensRow) {
+        code[i] = " ";
+        code[i + 1] = " ";
+        comment[i] = c;
+        comment[i + 1] = prox;
         modo = "linha";
         i += 1;
         continue;
       }
       if (c === "/" && prox === "*") {
-        codigo[i] = " ";
-        codigo[i + 1] = " ";
-        comentario[i] = c;
-        comentario[i + 1] = prox;
+        code[i] = " ";
+        code[i + 1] = " ";
+        comment[i] = c;
+        comment[i + 1] = prox;
         modo = "bloco";
         i += 1;
         continue;
       }
-      if (linguagem === "sql") {
+      if (language === "sql") {
         if (c === "$") {
-          const fecha = /^\$[A-Za-z0-9_]*\$/.exec(fonte.slice(i))?.[0];
-          if (fecha) {
-            fechaDolar = fecha;
+          const closes = /^\$[A-Za-z0-9_]*\$/.exec(source.slice(i))?.[0];
+          if (closes) {
+            closesDollar = closes;
             modo = "dolar";
-            for (let k = 0; k < fecha.length; k += 1) {
-              texto[i + k] = fecha.charAt(k);
-              codigo[i + k] = " ";
+            for (let k = 0; k < closes.length; k += 1) {
+              text[i + k] = closes.charAt(k);
+              code[i + k] = " ";
             }
-            i += fecha.length - 1;
+            i += closes.length - 1;
             continue;
           }
         }
         if (c === "'") {
           modo = "simples";
-          codigo[i] = " ";
-          texto[i] = c;
+          code[i] = " ";
+          text[i] = c;
         }
-        continue; // `"` continua em `codigo`: identificador, não string
+        continue;
       }
       if (c === "'") modo = "simples";
       else if (c === '"') modo = "dupla";
       else if (c === "`") modo = "crase";
       if (modo !== "codigo") {
-        codigo[i] = " ";
-        texto[i] = c;
+        code[i] = " ";
+        text[i] = c;
       }
       continue;
     }
@@ -104,60 +104,60 @@ function projetar(fonte: string, linguagem: Linguagem = "ts"): Projecoes {
         modo = "codigo";
         continue;
       }
-      codigo[i] = " ";
-      comentario[i] = c;
+      code[i] = " ";
+      comment[i] = c;
       continue;
     }
 
     if (modo === "bloco") {
       if (c === "*" && prox === "/") {
-        codigo[i] = " ";
-        codigo[i + 1] = " ";
-        comentario[i] = c;
-        comentario[i + 1] = prox;
+        code[i] = " ";
+        code[i + 1] = " ";
+        comment[i] = c;
+        comment[i + 1] = prox;
         i += 1;
         modo = "codigo";
         continue;
       }
-      // Inclusive `\n`: sem apagar em `codigo` o caractere nasce em DUAS
-      // projeções e a partição do teste seguinte fica vermelha.
-      codigo[i] = " ";
-      comentario[i] = c;
+
+
+      code[i] = " ";
+      comment[i] = c;
       continue;
     }
 
     if (modo === "dolar") {
-      if (fonte.startsWith(fechaDolar, i)) {
-        for (let k = 0; k < fechaDolar.length; k += 1) {
-          texto[i + k] = fechaDolar.charAt(k);
-          codigo[i + k] = " ";
+      if (source.startsWith(closesDollar, i)) {
+        for (let k = 0; k < closesDollar.length; k += 1) {
+          text[i + k] = closesDollar.charAt(k);
+          code[i + k] = " ";
         }
-        i += fechaDolar.length - 1;
+        i += closesDollar.length - 1;
         modo = "codigo";
-        fechaDolar = "";
+        closesDollar = "";
         continue;
       }
-      texto[i] = c;
-      codigo[i] = " ";
+      text[i] = c;
+      code[i] = " ";
       continue;
     }
 
-    // Dentro de string: o caractere pertence ao texto. Em `ts` a barra
-    // invertida escapa o delimitador seguinte; em SQL quem escapa é `''`.
-    texto[i] = c;
-    codigo[i] = " ";
-    if (c === "\\" && linguagem === "ts") {
-      const escapado = fonte.charAt(i + 1);
+
+
+    text[i] = c;
+    code[i] = " ";
+    if (c === "\\" && language === "ts") {
+      const escapado = source.charAt(i + 1);
       if (escapado) {
-        texto[i + 1] = escapado;
-        codigo[i + 1] = " ";
+        text[i + 1] = escapado;
+        code[i + 1] = " ";
         i += 1;
       }
       continue;
     }
-    if (linguagem === "sql" && c === "'" && prox === "'") {
-      texto[i + 1] = prox;
-      codigo[i + 1] = " ";
+    if (language === "sql" && c === "'" && prox === "'") {
+      text[i + 1] = prox;
+      code[i + 1] = " ";
       i += 1;
       continue;
     }
@@ -166,107 +166,107 @@ function projetar(fonte: string, linguagem: Linguagem = "ts"): Projecoes {
     }
   }
 
-  return { codigo: codigo.join(""), comentario: comentario.join(""), texto: texto.join("") };
+  return { codigo: code.join(""), comentario: comment.join(""), texto: text.join("") };
 }
 
-function listar(dir: string, extensao: RegExp): string[] {
+function list(dir: string, extension: RegExp): string[] {
   const achados: string[] = [];
-  let entradas: Dirent[];
+  let entries: Dirent[];
   try {
-    entradas = readdirSync(path.join(RAIZ, dir), { withFileTypes: true });
+    entries = readdirSync(path.join(ROOT, dir), { withFileTypes: true });
   } catch {
-    return achados; // o diretório pode não existir no checkout — não é erro do gate
+    return achados;
   }
-  for (const entrada of entradas) {
-    if (entrada.name.startsWith(".") || entrada.name === "node_modules") continue;
-    const relativo = `${dir}/${entrada.name}`;
-    if (entrada.isDirectory()) achados.push(...listar(relativo, extensao));
-    else if (extensao.test(entrada.name)) achados.push(relativo);
+  for (const entry of entries) {
+    if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+    const relativo = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) achados.push(...list(relativo, extension));
+    else if (extension.test(entry.name)) achados.push(relativo);
   }
   return achados;
 }
 
-function ler(relativo: string): string {
-  return readFileSync(path.join(RAIZ, relativo), "utf8");
+function read(relativo: string): string {
+  return readFileSync(path.join(ROOT, relativo), "utf8");
 }
 
-function linhaEm(texto: string, posicao: number): number {
-  return texto.slice(0, posicao).split("\n").length;
+function rowIn(text: string, position: number): number {
+  return text.slice(0, position).split("\n").length;
 }
 
-type Chamada = { nome: string; arquivo: string; linha: number; linhaDaChamada: number };
+type Call = { nome: string; arquivo: string; linha: number; linhaDaChamada: number };
 
-const RE_ABRE = /\.rpc\s*\(/g;
+const RE_OPENS = /\.rpc\s*\(/g;
 
 const DELIMITADORES = ["'", '"', "`"];
 
-function lerLiteral(fonte: string, inicio: number): string | null {
-  const delim = fonte.charAt(inicio);
+function readLiteral(source: string, start: number): string | null {
+  const delim = source.charAt(start);
   if (!DELIMITADORES.includes(delim)) return null;
-  let nome = "";
-  for (let i = inicio + 1; i < fonte.length; i += 1) {
-    const c = fonte.charAt(i);
+  let name = "";
+  for (let i = start + 1; i < source.length; i += 1) {
+    const c = source.charAt(i);
     if (c === "\\") {
-      nome += fonte.charAt(i + 1);
+      name += source.charAt(i + 1);
       i += 1;
       continue;
     }
-    if (c === delim) return nome.includes("${") ? null : nome;
+    if (c === delim) return name.includes("${") ? null : name;
     if (c === "\n") return null;
-    nome += c;
+    name += c;
   }
   return null;
 }
 
-// Pula um comentário que esteja entre o `(` e o literal (`.rpc(/* c */ "nome")`).
-// Sem isto a chamada cairia em `dinamicas` e o gate ficaria falso-verde.
-function pularComentario(fonte: string, posicao: number): number {
-  if (fonte.startsWith("//", posicao)) {
-    const fim = fonte.indexOf("\n", posicao);
-    return fim === -1 ? fonte.length : fim + 1;
+
+
+function skipComment(source: string, position: number): number {
+  if (source.startsWith("//", position)) {
+    const end = source.indexOf("\n", position);
+    return end === -1 ? source.length : end + 1;
   }
-  if (fonte.startsWith("/*", posicao)) {
-    const fim = fonte.indexOf("*/", posicao + 2);
-    return fim === -1 ? fonte.length : fim + 2;
+  if (source.startsWith("/*", position)) {
+    const end = source.indexOf("*/", position + 2);
+    return end === -1 ? source.length : end + 2;
   }
-  return posicao;
+  return position;
 }
 
-function varrerCodigo(): { chamadas: Chamada[]; dinamicas: Chamada[]; cruas: number } {
-  const chamadas: Chamada[] = [];
-  const dinamicas: Chamada[] = [];
+function scanCode(): { chamadas: Call[]; dinamicas: Call[]; cruas: number } {
+  const calls: Call[] = [];
+  const dynamic: Call[] = [];
   let cruas = 0;
 
-  for (const arquivo of DIRS_DE_CODIGO.flatMap((d) => listar(d, /\.(ts|tsx)$/))) {
-    const fonte = ler(arquivo);
-    const { codigo } = projetar(fonte);
-    cruas += codigo.match(RE_ABRE)?.length ?? 0;
+  for (const file of DIRS_OF_CODE.flatMap((d) => list(d, /\.(ts|tsx)$/))) {
+    const source = read(file);
+    const { codigo: code } = projetar(source);
+    cruas += code.match(RE_OPENS)?.length ?? 0;
 
-    for (const m of codigo.matchAll(RE_ABRE)) {
-      const inicio = m.index ?? 0;
-      const linhaDaChamada = linhaEm(fonte, inicio);
+    for (const m of code.matchAll(RE_OPENS)) {
+      const start = m.index ?? 0;
+      const rowOfCall = rowIn(source, start);
 
-      let j = inicio + m[0].length;
+      let j = start + m[0].length;
       for (;;) {
-        while (j < fonte.length && /\s/.test(fonte.charAt(j)) && /\s/.test(codigo.charAt(j))) j += 1;
-        const depoisDoComentario = pularComentario(fonte, j);
-        if (depoisDoComentario === j) break;
-        j = depoisDoComentario;
+        while (j < source.length && /\s/.test(source.charAt(j)) && /\s/.test(code.charAt(j))) j += 1;
+        const afterDoComment = skipComment(source, j);
+        if (afterDoComment === j) break;
+        j = afterDoComment;
       }
 
-      const nome = lerLiteral(fonte, j);
-      if (nome === null) {
-        dinamicas.push({ arquivo, nome: "(dinâmico)", linha: linhaEm(fonte, j), linhaDaChamada });
+      const name = readLiteral(source, j);
+      if (name === null) {
+        dynamic.push({ arquivo: file, nome: "(dinâmico)", linha: rowIn(source, j), linhaDaChamada: rowOfCall });
         continue;
       }
-      chamadas.push({ arquivo, nome, linha: linhaEm(fonte, j), linhaDaChamada });
+      calls.push({ arquivo: file, nome: name, linha: rowIn(source, j), linhaDaChamada: rowOfCall });
     }
   }
 
-  return { chamadas, dinamicas, cruas };
+  return { chamadas: calls, dinamicas: dynamic, cruas };
 }
 
-type Declaracoes = {
+type Declarations = {
   nomes: Set<string>;
   citada: Set<string>;
   colada: Set<string>;
@@ -274,11 +274,11 @@ type Declaracoes = {
   foraDePublic: Set<string>;
 };
 
-const RE_DECLARACAO = /create\s+(?:or\s+replace\s+)?function\s+([A-Za-z0-9_".]+)\s*\(/gi;
+const RE_DECLARATION = /create\s+(?:or\s+replace\s+)?function\s+([A-Za-z0-9_".]+)\s*\(/gi;
 
-function varrerSchema(): Declaracoes {
-  const arquivos = [BASELINE, ...listar(`${SUPABASE}/migrations`, /\.sql$/)];
-  const d: Declaracoes = {
+function scanSchema(): Declarations {
+  const files = [BASELINE, ...list(`${SUPABASE}/migrations`, /\.sql$/)];
+  const d: Declarations = {
     nomes: new Set(),
     citada: new Set(),
     colada: new Set(),
@@ -286,81 +286,81 @@ function varrerSchema(): Declaracoes {
     foraDePublic: new Set(),
   };
 
-  for (const arquivo of arquivos) {
-    const { codigo } = projetar(ler(arquivo), "sql");
-    for (const m of codigo.matchAll(RE_DECLARACAO)) {
+  for (const file of files) {
+    const { codigo: code } = projetar(read(file), "sql");
+    for (const m of code.matchAll(RE_DECLARATION)) {
       const bruto = m[1] ?? "";
-      const partes = bruto.split(".").map((p) => p.replace(/"/g, ""));
-      const nome = partes[partes.length - 1] ?? "";
-      if (!nome) continue;
-      if (partes.length > 1 && (partes[0] ?? "") !== "public") {
+      const parts = bruto.split(".").map((p) => p.replace(/"/g, ""));
+      const name = parts[parts.length - 1] ?? "";
+      if (!name) continue;
+      if (parts.length > 1 && (parts[0] ?? "") !== "public") {
         d.foraDePublic.add(bruto.replace(/"/g, ""));
         continue;
       }
-      d.nomes.add(nome);
-      if (partes.length === 1) d.semEsquema.add(nome);
-      else if (bruto.includes('"')) d.citada.add(nome);
-      else d.colada.add(nome);
+      d.nomes.add(name);
+      if (parts.length === 1) d.semEsquema.add(name);
+      else if (bruto.includes('"')) d.citada.add(name);
+      else d.colada.add(name);
     }
   }
 
   return d;
 }
 
-const { chamadas, dinamicas } = varrerCodigo();
-const schema = varrerSchema();
+const { chamadas: calls, dinamicas: dynamic } = scanCode();
+const schema = scanSchema();
 
-describe("todo `.rpc(\"nome\")` do código nasce no schema versionado", () => {
-  it("controle positivo: a varredura do código acha as chamadas que existem", () => {
-    expect(chamadas.length).toBeGreaterThan(100);
+describe("all `.rpc(\"nome\")` of the code is born in the versioned schema", () => {
+  it("positive control: code scanning finds calls that exist", () => {
+    expect(calls.length).toBeGreaterThan(100);
 
-    const nomes = new Set(chamadas.map((c) => c.nome));
-    for (const controle of CONTROLES_NO_CODIGO) {
+    const names = new Set(calls.map((c) => c.nome));
+    for (const control of CONTROLS_IN_CODE) {
       expect(
-        nomes.has(controle),
-        `a varredura não viu \`${controle}\`, que é chamada literal no código — o extrator quebrou`,
+        names.has(control),
+        `a varredura não viu \`${control}\`, que é chamada literal no código — o extrator quebrou`,
       ).toBe(true);
     }
   });
 
-  it("controle positivo: a varredura do schema acha as declarações que existem", () => {
+  it("positive control: schema scanning finds declarations that exist", () => {
     expect(schema.nomes.size).toBeGreaterThan(100);
 
-    for (const controle of CONTROLES_NO_SCHEMA) {
+    for (const control of CONTROLS_IN_SCHEMA) {
       expect(
-        schema.nomes.has(controle),
-        `\`${controle}\` não foi vista no schema — o extrator do .sql quebrou (ou a função foi removida)`,
+        schema.nomes.has(control),
+        `\`${control}\` não foi vista no schema — o extrator do .sql quebrou (ou a função foi removida)`,
       ).toBe(true);
     }
   });
 
-  it("controle: nome entre `.rpc(` e a linha seguinte continua sendo lido (sítio do #556)", () => {
-    const multiLinha = chamadas.filter((c) => c.linha !== c.linhaDaChamada);
+  it("control: name between `.rpc(` and the next line continues to be read (site #556)", () => {
+    const multiRow = calls.filter((c) => c.linha !== c.linhaDaChamada);
     expect(
-      multiLinha.length,
+      multiRow.length,
       "nenhuma chamada multi-linha foi reconhecida: o `.rpc(` e o nome em linhas diferentes é o formato do #556 e não pode ficar invisível",
     ).toBeGreaterThan(0);
   });
 
-  it("armadilha (1): menção em comentário não conta como chamada — `//` e `/* */`", () => {
-    const nomes = new Set(chamadas.map((c) => c.nome));
+  it("trap (1): mention in comment does not count as call — `//` and `/* */`", () => {
+    const names = new Set(calls.map((c) => c.nome));
 
-    const linha = ler("app/api/v1/admin/dashboard/kpis/route.ts").split("\n")[91] ?? "";
-    expect(linha, "a menção de controle mudou de lugar — atualize este teste e o cabeçalho").toContain(
+    const row = read("app/api/v1/admin/dashboard/kpis/route.ts").split("\n")[91] ?? "";
+    expect(row, "a menção de controle mudou de lugar — atualize este teste e o cabeçalho").toContain(
       "fn_admin_ai_budget_warning_count",
     );
-    expect(linha).toContain("//");
-    expect(nomes.has("fn_admin_ai_budget_warning_count")).toBe(false);
+    expect(row).toContain("//");
+    expect(names.has("fn_admin_ai_budget_warning_count")).toBe(false);
     expect(schema.nomes.has("fn_admin_ai_budget_warning_count")).toBe(false);
 
-    // `/* */` — a menção existe no arquivo, em bloco, e também não pode contar.
-    const bloco = ler("app/api/v1/agenda/google/callback/route.ts");
-    expect(bloco).toContain("fn_encrypt_oauth");
-    const semBloco = projetar(bloco).codigo;
-    expect(semBloco).not.toContain("fn_encrypt_oauth");
+
+    const block = read("app/api/v1/agenda/google/callback/route.ts");
+    expect(block).toContain("fn_encrypt_oauth");
+    const withoutBlock = projetar(block).codigo;
+    expect(withoutBlock).not.toContain("fn_encrypt_oauth");
   });
 
-  it("armadilha (2): identificador citado (`\"public\".\"fn_x\"`) segue sendo exercitado", () => {
+  it("trap (2): cited identifier (`\"public\".\"fn_x\"`) continues to be exercised", () => {
     expect(
       schema.citada.size,
       "nenhuma declaração na forma citada do pg_dump: um extrator que só entenda `public.fn_x(` volta a nascer falso-ausente",
@@ -368,83 +368,83 @@ describe("todo `.rpc(\"nome\")` do código nasce no schema versionado", () => {
     expect(schema.colada.size).toBeGreaterThan(0);
   });
 
-  it("o scanner não come código: `//` dentro de string com URL sobrevive", () => {
-    const citados: { arquivo: string; linha: number; conteudo: string }[] = [];
-    for (const arquivo of DIRS_DE_CODIGO.flatMap((d) => listar(d, /\.(ts|tsx)$/))) {
-      if (citados.length >= 5) break;
-      const { texto, comentario } = projetar(ler(arquivo));
-      const linhasDeComentario = comentario.split("\n");
-      for (const [i, conteudo] of texto.split("\n").entries()) {
-        const url = /https:\/\/[^\s"'`)]+/.exec(conteudo)?.[0];
+  it("the scanner does not eat code: `//` inside string with URL survives", () => {
+    const cited: { arquivo: string; linha: number; conteudo: string }[] = [];
+    for (const file of DIRS_OF_CODE.flatMap((d) => list(d, /\.(ts|tsx)$/))) {
+      if (cited.length >= 5) break;
+      const { texto: text, comentario: comment } = projetar(read(file));
+      const rowsOfComment = comment.split("\n");
+      for (const [i, content] of text.split("\n").entries()) {
+        const url = /https:\/\/[^\s"'`)]+/.exec(content)?.[0];
         if (url === undefined) continue;
-        // Se o `//` da URL tivesse aberto comentário, o corpo da URL estaria na
-        // projeção de comentário — e o resto do arquivo teria sido comido.
+
+
         expect(
-          (linhasDeComentario[i] ?? "").includes(url),
-          `${arquivo}:${i + 1} — o \`//\` da URL dentro de string virou abertura de comentário`,
+          (rowsOfComment[i] ?? "").includes(url),
+          `${file}:${i + 1} — o \`//\` da URL dentro de string virou abertura de comentário`,
         ).toBe(false);
-        citados.push({ arquivo, linha: i + 1, conteudo });
+        cited.push({ arquivo: file, linha: i + 1, conteudo: content });
         break;
       }
     }
 
-    expect(citados.length, "nenhuma URL em string para servir de controle").toBeGreaterThan(0);
-    for (const { arquivo, linha, conteudo } of citados) {
+    expect(cited.length, "nenhuma URL em string para servir de controle").toBeGreaterThan(0);
+    for (const { arquivo: file, linha: row, conteudo: content } of cited) {
       expect(
-        conteudo.includes("://"),
-        `${arquivo}:${linha} — o corte descartou o corpo da string`,
+        content.includes("://"),
+        `${file}:${row} — o corte descartou o corpo da string`,
       ).toBe(true);
     }
   });
 
-  it("partição de caracteres: código, comentário e string cobrem o arquivo uma vez cada", () => {
-    const amostra = [
-      ...DIRS_DE_CODIGO.flatMap((d) => listar(d, /\.(ts|tsx)$/)).slice(0, 40),
+  it("character partition: code, comment and string cover the file once each", () => {
+    const sample = [
+      ...DIRS_OF_CODE.flatMap((d) => list(d, /\.(ts|tsx)$/)).slice(0, 40),
       BASELINE,
-      `${SUPABASE}/migrations/${(listar(`${SUPABASE}/migrations`, /\.sql$/)[0] ?? "").split("/").pop() ?? ""}`,
+      `${SUPABASE}/migrations/${(list(`${SUPABASE}/migrations`, /\.sql$/)[0] ?? "").split("/").pop() ?? ""}`,
     ];
 
-    for (const arquivo of amostra) {
-      const fonte = ler(arquivo);
-      const { codigo, comentario, texto } = projetar(fonte, arquivo.endsWith(".sql") ? "sql" : "ts");
-      expect(codigo.length).toBe(fonte.length);
-      expect(comentario.length).toBe(fonte.length);
-      expect(texto.length).toBe(fonte.length);
+    for (const file of sample) {
+      const source = read(file);
+      const { codigo: code, comentario: comment, texto: text } = projetar(source, file.endsWith(".sql") ? "sql" : "ts");
+      expect(code.length).toBe(source.length);
+      expect(comment.length).toBe(source.length);
+      expect(text.length).toBe(source.length);
 
-      let perdidos = 0;
-      let duplicados = 0;
-      for (let i = 0; i < fonte.length; i += 1) {
-        const c = fonte.charAt(i);
+      let lost = 0;
+      let duplicates = 0;
+      for (let i = 0; i < source.length; i += 1) {
+        const c = source.charAt(i);
         if (c === " " || c === "\n" || c === "\t") continue;
-        const donos = [codigo, comentario, texto].filter((p) => p.charAt(i) === c).length;
-        if (donos === 0) perdidos += 1;
-        if (donos > 1) duplicados += 1;
+        const owners = [code, comment, text].filter((p) => p.charAt(i) === c).length;
+        if (owners === 0) lost += 1;
+        if (owners > 1) duplicates += 1;
       }
-      expect(`${perdidos}/${duplicados}`, `${arquivo}: 0/0 — caractere perdido ou contado duas vezes no scanner`).toBe(
+      expect(`${lost}/${duplicates}`, `${file}: 0/0 — caractere perdido ou contado duas vezes no scanner`).toBe(
         "0/0",
       );
     }
   });
 
-  it("nenhum nome chamado fica órfão do schema (fora da allowlist)", () => {
-    const orfas = chamadas.filter((c) => !schema.nomes.has(c.nome) && !(c.nome in CONGELADAS));
+  it("no named name is orphaned from the schema (outside the allowlist)", () => {
+    const orfas = calls.filter((c) => !schema.nomes.has(c.nome) && !(c.nome in CONGELADAS));
     if (orfas.length === 0) return;
 
-    const porNome = new Map<string, string[]>();
+    const byName = new Map<string, string[]>();
     for (const o of orfas) {
-      const sítios = porNome.get(o.nome) ?? [];
-      sítios.push(`${o.arquivo}:${o.linha}`);
-      porNome.set(o.nome, sítios);
+      const sTios = byName.get(o.nome) ?? [];
+      sTios.push(`${o.arquivo}:${o.linha}`);
+      byName.set(o.nome, sTios);
     }
 
-    const relatorio = [...porNome.entries()]
+    const report = [...byName.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([nome, sítios]) => `  ${nome}  (${sítios.join(", ")})`)
+      .map(([name, sTios]) => `  ${name}  (${sTios.join(", ")})`)
       .join("\n");
 
     throw new Error(
-      `\n\n${porNome.size} nome(s) de \`.rpc()\` sem declaração em \`${BASELINE}\` nem em \`${SUPABASE}/migrations/\`:\n\n` +
-        `${relatorio}\n\n` +
+      `\n\n${byName.size} nome(s) de \`.rpc()\` sem declaração em \`${BASELINE}\` nem em \`${SUPABASE}/migrations/\`:\n\n` +
+        `${report}\n\n` +
         "O PostgREST responde `PGRST202` no clique (function not found) e o erro quase nunca é tratado.\n" +
         "Conserte de um dos dois lados:\n" +
         "  · crie/renomeie a função numa migração, ou\n" +
@@ -454,51 +454,51 @@ describe("todo `.rpc(\"nome\")` do código nasce no schema versionado", () => {
     );
   });
 
-  it("a allowlist só encolhe: cada congelada ainda é chamada, ainda falta, e ainda tem motivo", () => {
-    for (const [nome, entrada] of Object.entries(CONGELADAS)) {
-      const sítios = chamadas.filter((c) => c.nome === nome);
+  it("the allowlist only shrinks: each freeze is still called, still missing, and there's still a reason", () => {
+    for (const [name, entry] of Object.entries(CONGELADAS)) {
+      const sTios = calls.filter((c) => c.nome === name);
       expect(
-        sítios.length,
-        `\`${nome}\` está na allowlist mas não é mais chamada no código (${DIRS_DE_CODIGO.join("|")}) — entrada morta, remova`,
+        sTios.length,
+        `\`${name}\` está na allowlist mas não é mais chamada no código (${DIRS_OF_CODE.join("|")}) — entrada morta, remova`,
       ).toBeGreaterThan(0);
 
       expect(
-        schema.nomes.has(nome),
-        `\`${nome}\` virou função de verdade no schema — remova a entrada da allowlist (ela só encolhe)`,
+        schema.nomes.has(name),
+        `\`${name}\` virou função de verdade no schema — remova a entrada da allowlist (ela só encolhe)`,
       ).toBe(false);
 
       expect(
-        entrada.porque.trim().length,
-        `\`${nome}\`: motivo escrito é obrigatório na allowlist, com o motivo e o caminho de degradação`,
+        entry.porque.trim().length,
+        `\`${name}\`: motivo escrito é obrigatório na allowlist, com o motivo e o caminho de degradação`,
       ).toBeGreaterThan(30);
 
-      const citado = /^([\w./[\]-]+\.tsx?):(\d+)$/.exec(entrada.degradacao);
+      const citedLocal = /^([\w./[\]-]+\.tsx?):(\d+)$/.exec(entry.degradacao);
       expect(
-        citado,
-        `\`${nome}\`: degradação precisa ser \`arquivo:linha\` (recebido: ${entrada.degradacao})`,
+        citedLocal,
+        `\`${name}\`: degradação precisa ser \`arquivo:linha\` (recebido: ${entry.degradacao})`,
       ).not.toBeNull();
-      const arquivo = citado?.[1] ?? "";
-      const linha = Number(citado?.[2] ?? "0");
+      const file = citedLocal?.[1] ?? "";
+      const row = Number(citedLocal?.[2] ?? "0");
 
       expect(
-        sítios.some((s) => s.arquivo === arquivo),
-        `\`${nome}\`: a degradação citada está em ${arquivo}, que não é um dos arquivos que chamam o nome (${sítios
+        sTios.some((s) => s.arquivo === file),
+        `\`${name}\`: a degradação citada está em ${file}, que não é um dos arquivos que chamam o nome (${sTios
           .map((s) => s.arquivo)
           .join(", ")})`,
       ).toBe(true);
 
-      const total = ler(arquivo).split("\n").length;
+      const total = read(file).split("\n").length;
       expect(
-        linha,
-        `\`${nome}\`: ${entrada.degradacao} passou do fim do arquivo (${total} linhas) — a citação envelheceu`,
+        row,
+        `\`${name}\`: ${entry.degradacao} passou do fim do arquivo (${total} linhas) — a citação envelheceu`,
       ).toBeLessThanOrEqual(total);
-      expect(linha).toBeGreaterThan(0);
+      expect(row).toBeGreaterThan(0);
     }
   });
 
-  it("o gate declara o que não vê: nome dinâmico continua fora do escopo", () => {
+  it("gate declares what it does not see: dynamic name remains out of scope", () => {
     expect(
-      dinamicas.length,
+      dynamic.length,
       "nenhuma chamada dinâmica foi classificada: o extrator pode estar lendo variável como literal, ou o sítio documentado no cabeçalho saiu",
     ).toBeGreaterThan(0);
   });

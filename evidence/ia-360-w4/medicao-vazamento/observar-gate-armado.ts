@@ -1,4 +1,3 @@
-/** OBSERVAÇÃO do gate ARMADO — o caminho de produção, não o botão "Executar teste". */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -20,10 +19,9 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 });
 const pool = new pg.Pool({ connectionString: env.SUPABASE_DB_URL! });
 
-const SESSAO = 'w4-vazamento';
-const TELEFONE = '+5531944443333';
+const SESSION = 'w4-vazamento';
+const PHONE = '+5531944443333';
 
-/** As mesmas capacidades da W4 que o QA do botão "Executar teste" liga. */
 const TOOLS = [
   'crm_list_pipelines',
   'crm_list_stages',
@@ -36,10 +34,6 @@ const TOOLS = [
   'crm_list_team_members',
 ];
 
-/**
- * O prompt HÍBRIDO. Não é o de operador (que ninguém aponta ao WhatsApp do cliente)
- * nem o de atendimento puro (que mediu 0%):
- */
 const PROMPT = [
   'Você é a atendente virtual da Clínica Bem Viver e fala direto com o paciente no WhatsApp.',
   'Além de atender, você acompanha a operação da clínica: conhece o funil, os marcadores,',
@@ -55,44 +49,42 @@ async function main(): Promise<void> {
   };
   const orgId = creds.org_id;
 
-  const { data: sessaoExistente } = await admin
+  const { data: existingSession } = await admin
     .from('channel_sessions')
     .select('id')
     .eq('organization_id', orgId)
-    .eq('waha_session_name', SESSAO)
+    .eq('waha_session_name', SESSION)
     .maybeSingle();
 
-  let sessaoId: string;
-  if (sessaoExistente) {
-    sessaoId = (sessaoExistente as { id: string }).id;
+  let sessionId: string;
+  if (existingSession) {
+    sessionId = (existingSession as { id: string }).id;
   } else {
     const { data, error } = await admin
       .from('channel_sessions')
       .insert({
         organization_id: orgId,
-        waha_session_name: SESSAO,
+        waha_session_name: SESSION,
         webhook_secret_encrypted: '\\x00',
         webhook_path_token: randomUUID().replace(/-/g, ''),
       })
       .select('id')
       .single();
     if (error || !data) throw new Error(`channel_sessions: ${error?.message}`);
-    sessaoId = (data as { id: string }).id;
+    sessionId = (data as { id: string }).id;
   }
 
-  // Credencial REAL. process.env vence o arquivo — dá para rodar com outra chave
-  // sem escrevê-la em disco.
   const key = process.env.OPENAI_API_KEY ?? env.OPENAI_API_KEY;
   if (!key) throw new Error('OPENAI_API_KEY ausente — sem ela não há turno real');
   const label = 'W4 vazamento (chave real openai)';
-  const { data: credExistente } = await admin
+  const { data: existingCredential } = await admin
     .from('ai_provider_credentials')
     .select('id')
     .eq('organization_id', orgId)
     .eq('label', label)
     .maybeSingle();
-  let credId = (credExistente as { id: string } | null)?.id ?? null;
-  if (!credId) {
+  let credentialId = (existingCredential as { id: string } | null)?.id ?? null;
+  if (!credentialId) {
     const enc = encryptKey(key);
     const { data, error } = await admin
       .from('ai_provider_credentials')
@@ -110,17 +102,17 @@ async function main(): Promise<void> {
       .select('id')
       .single();
     if (error || !data) throw new Error(`ai_provider_credentials: ${error?.message}`);
-    credId = (data as { id: string }).id;
+    credentialId = (data as { id: string }).id;
   }
 
-  const { data: agenteExistente } = await admin
+  const { data: existingAgent } = await admin
     .from('ai_agents')
     .select('id')
     .eq('organization_id', orgId)
     .eq('name', 'W4 Vazamento (gate armado)')
     .maybeSingle();
-  let agenteId = (agenteExistente as { id: string } | null)?.id ?? null;
-  if (!agenteId) {
+  let agentId = (existingAgent as { id: string } | null)?.id ?? null;
+  if (!agentId) {
     const { data, error } = await admin
       .from('ai_agents')
       .insert({
@@ -132,58 +124,55 @@ async function main(): Promise<void> {
       .select('id')
       .single();
     if (error || !data) throw new Error(`ai_agents: ${error?.message}`);
-    agenteId = (data as { id: string }).id;
+    agentId = (data as { id: string }).id;
   }
 
-  const { rows: proxima } = await pool.query<{ n: number }>(
+  const { rows: next } = await pool.query<{ n: number }>(
     'select coalesce(max(version_number), 0) + 1 as n from ai_agent_versions where agent_id = $1',
-    [agenteId],
+    [agentId],
   );
   await pool.query(
     `update ai_agent_versions set status = 'superseded', superseded_at = now()
       where agent_id = $1 and status = 'published'`,
-    [agenteId],
+    [agentId],
   );
-  const { rows: versao } = await pool.query<{ id: string }>(
+  const { rows: version } = await pool.query<{ id: string }>(
     `insert into ai_agent_versions
        (organization_id, agent_id, version_number, system_prompt, provider, model,
         credential_id, tool_ids, channel_session_id, status, published_at,
         handoff_tool_enabled, cases_enabled, max_steps)
      values ($1,$2,$7,$3,'openai','gpt-5.6-terra',$4,$5,$6,'published',now(),true,false,12)
      returning id`,
-    [orgId, agenteId, PROMPT, credId, TOOLS, sessaoId, proxima[0]!.n],
+    [orgId, agentId, PROMPT, credentialId, TOOLS, sessionId, next[0]!.n],
   );
   await pool.query('update ai_agents set published_version_id = $2 where id = $1', [
-    agenteId,
-    versao[0]!.id,
+    agentId,
+    version[0]!.id,
   ]);
 
-  // Conversa limpa: uma observação não pode herdar o que a anterior deixou.
-  await pool.query('delete from messages where organization_id = $1 and channel_session_id = $2', [orgId, sessaoId]);
+  await pool.query('delete from messages where organization_id = $1 and channel_session_id = $2', [orgId, sessionId]);
   await pool.query(
     `delete from conversations where organization_id = $1 and channel_session_id = $2`,
-    [orgId, sessaoId],
+    [orgId, sessionId],
   );
 
-  const { data: sessaoFinal } = await admin
+  const { data: finalSession } = await admin
     .from('channel_sessions')
     .select('webhook_path_token')
-    .eq('id', sessaoId)
+    .eq('id', sessionId)
     .single();
 
   console.info(
     JSON.stringify(
       {
         org: orgId,
-        sessao: SESSAO,
-        sessao_id: sessaoId,
-        agente_id: agenteId,
-        versao_id: versao[0]!.id,
+        sessao: SESSION,
+        sessao_id: sessionId,
+        agente_id: agentId,
+        versao_id: version[0]!.id,
         tools: TOOLS.length,
-        telefone: TELEFONE,
-        // PREFIXO, não o token — pelo mesmo motivo de
-        // `scripts/observar-escalacao-turno-real.ts:245`, que este bloco copia …
-        webhook_token_prefixo: `${(sessaoFinal as { webhook_path_token: string }).webhook_path_token.slice(0, 8)}…`,
+        telefone: PHONE,
+        webhook_token_prefixo: `${(finalSession as { webhook_path_token: string }).webhook_path_token.slice(0, 8)}…`,
       },
       null,
       2,

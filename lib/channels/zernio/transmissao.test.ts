@@ -24,36 +24,35 @@ const admin = {
   },
 } as never;
 
-const chamadas: Array<{ metodo: string; url: string; corpo: unknown }> = [];
-let respostas: Array<{ status: number; corpo: unknown }> = [];
+const calls: Array<{ metodo: string; url: string; corpo: unknown }> = [];
+let responses: Array<{ status: number; corpo: unknown }> = [];
 
 beforeEach(() => {
-  chamadas.length = 0;
-  respostas = [];
+  calls.length = 0;
+  responses = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: URL | string, init?: RequestInit) => {
-      chamadas.push({
+      calls.push({
         metodo: init?.method ?? "GET",
         url: String(url),
         corpo: init?.body ? JSON.parse(String(init.body)) : undefined,
       });
-      const r = respostas.shift() ?? { status: 200, corpo: { success: true } };
+      const r = responses.shift() ?? { status: 200, corpo: { success: true } };
       return new Response(JSON.stringify(r.corpo), { status: r.status });
     }),
   );
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const CONTAS = {
+const ACCOUNTS = {
   status: 200,
-  // Medido: `profileId` é um objeto, não um id solto.
   corpo: { accounts: [{ _id: "acc_1", profileId: { _id: "perfil_1", name: "MP AGENCIA" } }] },
 };
 
-describe("criar", () => {
-  it("manda o modelo com o valor já escrito em `components` e o mesmo valor no mapeamento", async () => {
-    respostas = [CONTAS, { status: 200, corpo: { success: true, broadcast: { id: "bc_1", status: "draft" } } }];
+describe("Create", () => {
+  it("Sends the template with the value already in `components` and the same mapping value", async () => {
+    responses = [ACCOUNTS, { status: 200, corpo: { success: true, broadcast: { id: "bc_1", status: "draft" } } }];
     const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     const { id } = await ops.criar({
       nome: "Oferta da Cafeteira",
@@ -65,9 +64,9 @@ describe("criar", () => {
       },
     });
     expect(id).toBe("bc_1");
-    const criar = chamadas[1]!;
-    expect(criar.url).toBe("https://parceiro.test/api/v1/broadcasts");
-    expect(criar.corpo).toEqual({
+    const create = calls[1]!;
+    expect(create.url).toBe("https://parceiro.test/api/v1/broadcasts");
+    expect(create.corpo).toEqual({
       profileId: "perfil_1",
       accountId: "acc_1",
       platform: "whatsapp",
@@ -76,34 +75,32 @@ describe("criar", () => {
         name: "recordatorio_pedido_web",
         language: "pt_BR",
         components: [{ type: "body", parameters: [{ type: "text", text: "Cafeteira Elétrica" }] }],
-        // Medido: o mapeamento não é aplicado — o texto de `components` é o que
-        // sai. Ele vai com o MESMO valor para não dizer outra coisa se um dia for.
         variableMapping: { "1": { field: "custom", customValue: "Cafeteira Elétrica" } },
       },
     });
   });
 
-  it("modelo sem variável vai só com nome e idioma", async () => {
-    respostas = [CONTAS, { status: 200, corpo: { success: true, broadcast: { id: "bc_2" } } }];
+  it("A template without variables carries only name and language", async () => {
+    responses = [ACCOUNTS, { status: 200, corpo: { success: true, broadcast: { id: "bc_2" } } }];
     const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     await ops.criar({ nome: "x", modelo: { name: "oferta_cafeteira", language: "pt_BR", components: [], valoresDoCorpo: [] } });
-    const corpo = chamadas.at(-1)!.corpo as { template: unknown };
-    expect(corpo.template).toEqual({ name: "oferta_cafeteira", language: "pt_BR" });
+    const bodyLocal = calls.at(-1)!.corpo as { template: unknown };
+    expect(bodyLocal.template).toEqual({ name: "oferta_cafeteira", language: "pt_BR" });
   });
 });
 
-describe("adicionar, enviar, ler", () => {
-  it("telefones vão em E.164 com o `+`, e o desfecho volta somado", async () => {
-    respostas = [{ status: 200, corpo: { success: true, added: 2, skipped: 1 } }];
+describe("Add, send, read", () => {
+  it("Phones use E.164 with `+` and outcomes are aggregated", async () => {
+    responses = [{ status: 200, corpo: { success: true, added: 2, skipped: 1 } }];
     const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     const r = await ops.adicionar("bc_1", ["+5511987654321", "5511912345678", "+55 11 90000 0000"]);
     expect(r).toEqual({ adicionados: 2, pulados: 1 });
-    expect(chamadas[0]!.url).toBe("https://parceiro.test/api/v1/broadcasts/bc_1/recipients");
-    expect(chamadas[0]!.corpo).toEqual({ phones: ["+5511987654321", "+5511912345678", "+5511900000000"] });
+    expect(calls[0]!.url).toBe("https://parceiro.test/api/v1/broadcasts/bc_1/recipients");
+    expect(calls[0]!.corpo).toEqual({ phones: ["+5511987654321", "+5511912345678", "+5511900000000"] });
   });
 
-  it("o estado que o envio devolve é lido; estado desconhecido é erro, não `completed` inventado", async () => {
-    respostas = [
+  it("Reads returned send state; an unknown state is an error, not invented `completed`", async () => {
+    responses = [
       { status: 200, corpo: { success: true, status: "completed", sent: 2, failed: 0, recipientCount: 2 } },
       { status: 200, corpo: { success: true, broadcast: { id: "bc_1", status: "paused_by_meta" } } },
     ];
@@ -112,21 +109,21 @@ describe("adicionar, enviar, ler", () => {
     await expect(ops.ler("bc_1")).rejects.toBeInstanceOf(ErroDaTransmissao);
   });
 
-  it("recusa do provedor vira ErroDaTransmissao com o status e o código — 429 é limite de velocidade", async () => {
-    respostas = [
+  it("Provider rejection becomes ErroDaTransmissao with status and code — 429 means rate limiting", async () => {
+    responses = [
       { status: 403, corpo: { error: "Monthly message allowance exceeded", code: "message_allowance_exceeded" } },
       { status: 429, corpo: { error: "Rate limit exceeded" } },
     ];
     const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
-    const recusa = await ops.enviar("bc_1").catch((e: unknown) => e);
-    expect(recusa).toMatchObject({ status: 403, codigo: "message_allowance_exceeded", ehLimiteDeVelocidade: false });
-    const limite = await ops.enviar("bc_1").catch((e: unknown) => e);
-    expect(limite).toMatchObject({ status: 429, codigo: "http_429", ehLimiteDeVelocidade: true });
+    const rejection = await ops.enviar("bc_1").catch((e: unknown) => e);
+    expect(rejection).toMatchObject({ status: 403, codigo: "message_allowance_exceeded", ehLimiteDeVelocidade: false });
+    const limitLocal = await ops.enviar("bc_1").catch((e: unknown) => e);
+    expect(limitLocal).toMatchObject({ status: 429, codigo: "http_429", ehLimiteDeVelocidade: true });
   });
 });
 
-describe("o relatório por destinatário", () => {
-  it("lê a linha como a prova real a trouxe", () => {
+describe("Per-recipient report", () => {
+  it("Reads the row as real evidence delivered it", () => {
     expect(
       destinatarioDoParceiro({
         id: "6ad297966c6c507b49d606a0",
@@ -152,7 +149,7 @@ describe("o relatório por destinatário", () => {
     });
   });
 
-  it("falha traz o código numérico como texto e a explicação na frente da mensagem curta", () => {
+  it("A failure brings numeric code as text and explanation before the short message", () => {
     expect(
       destinatarioDoParceiro({
         platformIdentifier: "5511900000000",
@@ -164,13 +161,13 @@ describe("o relatório por destinatário", () => {
     ).toMatchObject({ status: "failed", codigoDoErro: "131049", erro: "Meta chose not to deliver this marketing message." });
   });
 
-  it("linha sem telefone ou com status fora do vocabulário é ignorada", () => {
+  it("A row without phone or with unknown status vocabulary is ignored", () => {
     expect(destinatarioDoParceiro({ status: "sent" })).toBeNull();
     expect(destinatarioDoParceiro({ platformIdentifier: "5511900000000", status: "queued_somewhere" })).toBeNull();
   });
 
-  it("a página diz quantas linhas vieram — é o que avança `pular`, legíveis ou não", async () => {
-    respostas = [
+  it("The page states received row count, which advances `pular` regardless of readability", async () => {
+    responses = [
       {
         status: 200,
         corpo: {
@@ -186,18 +183,18 @@ describe("o relatório por destinatário", () => {
     expect(p.itens).toHaveLength(1);
     expect(p.temMais).toBe(true);
     expect(p.total).toBe(3);
-    expect(chamadas[0]!.url).toBe("https://parceiro.test/api/v1/broadcasts/bc_1/recipients?limit=2&skip=0");
+    expect(calls[0]!.url).toBe("https://parceiro.test/api/v1/broadcasts/bc_1/recipients?limit=2&skip=0");
   });
 
-  it("resposta sem lista ou sem paginação não vira página vazia", async () => {
+  it("A response lacking a list or pagination does not become an empty page", async () => {
     const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
-    for (const corpo of [
+    for (const bodyLocal2 of [
       { success: true },
       { success: true, recipients: [] },
       { success: true, recipients: [], pagination: { total: 0 } },
       { success: true, pagination: { total: 0, hasMore: false } },
     ]) {
-      respostas = [{ status: 200, corpo }];
+      responses = [{ status: 200, corpo: bodyLocal2 }];
       await expect(ops.destinatarios("bc_1", { pular: 0, quantos: 2 })).rejects.toMatchObject({
         status: 502,
         codigo: "relatorio_inesperado",
@@ -205,50 +202,50 @@ describe("o relatório por destinatário", () => {
     }
   });
 
-  it("sem `total` na paginação, o total fica desconhecido", async () => {
-    respostas = [{ status: 200, corpo: { success: true, recipients: [], pagination: { hasMore: false } } }];
+  it("Without pagination `total`, total remains unknown", async () => {
+    responses = [{ status: 200, corpo: { success: true, recipients: [], pagination: { hasMore: false } } }];
     const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     await expect(ops.destinatarios("bc_1", { pular: 0, quantos: 2 })).resolves.toMatchObject({ lidos: 0, total: null });
   });
 });
 
-describe("cancelar", () => {
-  it("400 (já terminou ou nem saiu do rascunho) não é falha de quem cancela", async () => {
-    respostas = [{ status: 400, corpo: { error: "Cannot cancel in current status" } }];
+describe("Cancel", () => {
+  it("400 for already finished or still draft is not a cancellation failure", async () => {
+    responses = [{ status: 400, corpo: { error: "Cannot cancel in current status" } }];
     const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     await expect(ops.cancelar("bc_1")).resolves.toBeUndefined();
-    expect(chamadas[0]!.url).toBe("https://parceiro.test/api/v1/broadcasts/bc_1/cancel");
+    expect(calls[0]!.url).toBe("https://parceiro.test/api/v1/broadcasts/bc_1/cancel");
   });
 
-  it("outra recusa sobe — a campanha registra que não conseguiu parar o provedor", async () => {
-    respostas = [{ status: 500, corpo: { error: "boom" } }];
+  it("Other rejection propagates so the campaign records inability to stop the provider", async () => {
+    responses = [{ status: 500, corpo: { error: "boom" } }];
     const ops = (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
     await expect(ops.cancelar("bc_1")).rejects.toBeInstanceOf(ErroDaTransmissao);
   });
 });
 
-describe("descartar", () => {
-  const abrir = async () =>
+describe("Discard", () => {
+  const open = async () =>
     (await transmissaoDoParceiro(admin, { organizationId: "org-1", channelSessionId: "sess-1" }))!;
 
-  it("apaga o rascunho pelo DELETE da especificação", async () => {
-    const ops = await abrir();
+  it("Deletes the draft using the specified DELETE", async () => {
+    const ops = await open();
     await expect(ops.descartar("bc_1")).resolves.toBe(true);
-    expect(chamadas[0]).toMatchObject({ metodo: "DELETE", url: "https://parceiro.test/api/v1/broadcasts/bc_1" });
+    expect(calls[0]).toMatchObject({ metodo: "DELETE", url: "https://parceiro.test/api/v1/broadcasts/bc_1" });
   });
 
-  it("404: já não existe, é o que se queria", async () => {
-    respostas = [{ status: 404, corpo: { error: "Not found" } }];
-    await expect((await abrir()).descartar("bc_1")).resolves.toBe(true);
+  it("404 means already absent — the desired outcome", async () => {
+    responses = [{ status: 404, corpo: { error: "Not found" } }];
+    await expect((await open()).descartar("bc_1")).resolves.toBe(true);
   });
 
-  it("400: já não é rascunho, nada foi apagado", async () => {
-    respostas = [{ status: 400, corpo: { error: "Only drafts can be deleted" } }];
-    await expect((await abrir()).descartar("bc_1")).resolves.toBe(false);
+  it("400 means no longer draft and nothing was deleted", async () => {
+    responses = [{ status: 400, corpo: { error: "Only drafts can be deleted" } }];
+    await expect((await open()).descartar("bc_1")).resolves.toBe(false);
   });
 
-  it("outra recusa sobe: sem isto, o id seria esquecido com o rascunho ainda lá", async () => {
-    respostas = [{ status: 500, corpo: { error: "boom" } }];
-    await expect((await abrir()).descartar("bc_1")).rejects.toBeInstanceOf(ErroDaTransmissao);
+  it("Other rejection propagates instead of forgetting the ID while the draft remains", async () => {
+    responses = [{ status: 500, corpo: { error: "boom" } }];
+    await expect((await open()).descartar("bc_1")).rejects.toBeInstanceOf(ErroDaTransmissao);
   });
 });

@@ -1,32 +1,32 @@
-# Casos Humanos — Implementation Plan
+# Human Cases — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Um sistema de casos/tickets onde a IA delega uma _tarefa_ a um humano de retaguarda e continua dona da conversa com o lead, num loop assíncrono bidirecional IA↔humano, com garantia dura contra a IA "prometer humano e não abrir caso".
+**Goal:** A case/ticket system where the AI delegates a _task_ to a back-office human and continues to own the conversation with the lead, in an AI↔human bidirectional asynchronous loop, with a hard guarantee against the AI "promising human and not opening a case".
 
-**Architecture:** Reusa a maquinaria do `agent-engine` — o loop humano↔IA é o loop de follow-up invertido: em vez do tempo reinjetar um turno (`followup_turn`), o humano reinjeta (`case_reply_turn`) na mesma `job_queue`. Estado em `agent_cases`/`agent_case_events`; ativação por `ai_agent_versions.cases_enabled`; anti-alucinação por um gate novo na cadeia `before-send`. Spec fonte: `docs/specs/15-spec-casos-humanos.md`.
+**Architecture:** Reuses the `agent-engine` machinery — the human↔AI loop is the inverted follow-up loop: instead of time reinjecting one turn (`followup_turn`), the human reinjects (`case_reply_turn`) in the same `job_queue`. Status at `agent_cases`/`agent_case_events`; activation by `ai_agent_versions.cases_enabled`; anti-hallucination by a new gate in the `before-send` chain. Source Spec: `docs/specs/15-spec-casos-humanos.md`.
 
 **Tech Stack:** TypeScript estrito, Next.js 16 App Router, Postgres (Supabase, migration 0064 + baseline), `pg.Pool` (engine), AI SDK v7 (`ai` ^7), Zod ^3, Vitest, Playwright, react-query, shadcn/ui.
 
 ## Global Constraints
 
-- **Runtime alvo:** `lib/agent-engine/` (harness). NUNCA `lib/ai/runtime/`. (Wave 0 CONFIRMOU: `AGENT_DISPATCH_CONSUMER` default = `'engine'` → agent-engine é produção.)
-- **Multi-tenancy:** toda tabela nova tem `organization_id uuid not null references organizations(id) on delete cascade` + RLS `tenant_isolation_<tabela>_all` via `fn_user_org_ids()`. Ids de tenant/lead/conversa **sempre** da row do job/conversa real — NUNCA do payload do modelo.
-- **`status`/`kind` são `text` + CHECK — nunca enum.**
-- **Migrations open-source:** arquivo versionado em `supabase/migrations/` (0064) **+** apêndice idempotente no `supabase/baseline.sql` **+** linha no `supabase/migrations/MANIFEST.md`. Idempotente e auto-curativo (`add column if not exists`, dedup antes de constraint). Validar baseline em Postgres descartável (install fresh + update).
-- **Erro-como-ensino:** tools retornam `{ok:false, error:{code, message}}` (pt-br instrutivo) em vez de exceção; `catch` chama `noteRunError` e devolve `internal_error`.
-- **Envio ao lead é SEMPRE via `send_message`** (texto direto é descartado).
-- **API:** wrappers `ok()`/`fail()` (`lib/api/wrappers.ts`), `requireRole("agent", …)`, `X-Request-Id`, `audit(...)`. Rota de casos é autenticada (staff) → **sem rate-limit**. Sem `console.log` (usar logger/Sentry).
-- **CADÊNCIA DE EXECUÇÃO (não negociável, spec §11.4):** cada wave termina com **prova imediata** — back = teste rodado (unit/integração), front = **Playwright clicando de verdade** + avaliação de **experiência/clareza** (está completa? o usuário entende?), front+back = teste integrado. Quebrou → **arruma antes de avançar**. `HANDOFF-casos-humanos.md` (raiz do worktree) **alimentado a cada wave**: progresso, testes rodados+resultado, bugs achados/corrigidos, o que ficou pra trás, estado atual. Zero progresso invisível.
+- **Target runtime:** `lib/agent-engine/` (harness). NEVER `lib/ai/runtime/`. (Wave 0 CONFIRMED: `AGENT_DISPATCH_CONSUMER` default = `'engine'` → agent-engine is production.)
+- **Multi-tenancy:** every new table has `organization_id uuid not null references organizations(id) on delete cascade` + RLS `tenant_isolation_<tabela>_all` via `fn_user_org_ids()`. Tenant/lead/conversation ids **always** from the actual job/conversation row — NEVER from the model payload.
+- **`status`/`kind` are `text` + CHECK — never enum.**
+- **Migrations open-source:** versioned file at `supabase/migrations/` (0064) **+** idempotent appendix at `supabase/baseline.sql` **+** line at `supabase/migrations/MANIFEST.md`. Idempotent and self-healing (`add column if not exists`, dedup before constraint). Validate baseline in disposable Postgres (install fresh + update).
+- **Error-as-teaching:** tools return `{ok:false, error:{code, message}}` (pt-br instructional) instead of exception; `catch` calls `noteRunError` and returns `internal_error`.
+- **Sending to the lead is ALWAYS via `send_message`** (direct text is discarded).
+- **API:** wrappers `ok()`/`fail()` (`lib/api/wrappers.ts`), `requireRole("agent", …)`, `X-Request-Id`, `audit(...)`. Case route is authenticated (staff) → **no rate-limit**. Without `console.log` (use logger/Sentry).
+- **EXECUTION CADENCE (non-negotiable, spec §11.4):** each wave ends with **immediate test** — back = test run (unit/integration), front = **Playwright actually clicking** + evaluation of **experience/clarity** (is it complete? does the user understand?), front+back = integrated test. Broke → **fix before moving forward**. `HANDOFF-casos-humanos.md` (worktree root) **fed every wave**: progress, tests run+results, bugs found/fixed, what was left behind, current status. Zero invisible progress.
 - **DoD:** `npm run typecheck` + `npm run lint` zerados; golden adversariais passando; isolamento RLS (gate CI); `lib/database.types.ts` regenerado se mexeu em contrato.
 
 ---
 
-## Mapa de arquivos
+## Filemap
 
-**Criar:**
+**Create:**
 - `supabase/migrations/20260724000000_0064_human_cases.sql` — schema
-- `lib/agent-engine/agent/human-cases.ts` — tools `open_human_case`/`provide_case_update` + repositório (`openCase`, `provideCaseUpdate`, `resolveCase`, `escalateCase`, `hasOpenCaseForContact`, `buildCaseSummary`)
+- `lib/agent-engine/agent/human-cases.ts` — tools `open_human_case`/`provide_case_update` + repository (`openCase`, `provideCaseUpdate`, `resolveCase`, `escalateCase`, `hasOpenCaseForContact`, `buildCaseSummary`)
 - `lib/agent-engine/agent/case-reply-turn.ts` — handler `createCaseReplyTurnHandler` (molde `followup-turn.ts`)
 - `lib/agent-engine/guardrails/human-promise.ts` — `detectHumanPromise(body): boolean` (regex PT-BR)
 - `app/api/v1/ai/cases/route.ts` — `GET` lista
@@ -36,11 +36,11 @@
 - `hooks/ai/useCases.ts` — `useCases`, `useCase`, `useReplyCase`
 - Testes: `tests/unit/human-cases.test.ts`, `tests/unit/human-promise-detector.test.ts`, `tests/unit/case-reply-turn.test.ts`, `tests/invariants/case-guardrail.test.ts`, `tests/e2e/human-cases.spec.ts`, e goldens em `lib/agent-engine/golden-candidates/case-*.json`
 
-**Modificar (pontos de inserção exatos das extrações):**
+**Modify (exact insertion points of extractions):**
 - `lib/agent-engine/queue/queue.ts:19` — `JobKind` += `'case_reply_turn'`
-- `lib/agent-engine/agent/inbound-turn.ts` — `AGENT_TOOL_DEFS` (antes de `:197`), bind em `rawTools` condicional (após `:1041`)
+- `lib/agent-engine/agent/inbound-turn.ts` — `AGENT_TOOL_DEFS` (before `:197`), bind in conditional `rawTools` (after `:1041`)
 - `lib/agent-engine/guardrails/before-send.ts` — `GateContext` (`:59`), novo `casePromiseGate` (clona `:217`), array `BEFORE_SEND_GATES` (`:313`), bump `BEFORE_SEND_CHAIN_VERSION` (`:298`)
-- `lib/agent-engine/agent/inbound-turn.ts:788-832` — orquestração fail-safe no `execute` do `send_message` (carregar `hasOpenCase` no `GateContext`, contador de veto, auto-open na 2ª)
+- `lib/agent-engine/agent/inbound-turn.ts:788-832` — fail-safe orchestration on `execute` of `send_message` (load `hasOpenCase` on `GateContext`, veto counter, auto-open on 2nd)
 - `workers/agent-worker/main.ts:418` — `handlers.set('case_reply_turn', …)` + import `:27`
 - `lib/agent-engine/agent/agent-config.ts` — `casesEnabled` (`:33`, `:57`, `:83`, `:117`)
 - `app/app/ai/agents/[id]/_components/AgentForm.tsx` — Switch `cases_enabled` (`:96`, `:138`, `:157`, clone `:632`) + `_actions.ts`
@@ -48,15 +48,15 @@
 
 ---
 
-## Wave 0 — Confirmar runtime + abrir HANDOFF doc
+## Wave 0 — Confirm runtime + open HANDOFF doc
 
 **Files:** Create `HANDOFF-casos-humanos.md`.
 
-- [ ] **Step 1: Confirmar o runtime em produção.**
-Run: `grep -rn "AGENT_DISPATCH_CONSUMER" . --include=*.ts --include=*.sh --include=*.yml --include=*.env* -l` e ler o wiring de deploy (`workers/agent-worker/main.ts:186-202`, docker/compose, `.env.example`).
-Expected: confirmar que o agent-engine é o consumer ativo. Se NÃO for, **parar e reportar ao Rafael** — a spec assume o engine (risco §10.3).
+- [ ] **Step 1: Commit the runtime to production.**
+Run: `grep -rn "AGENT_DISPATCH_CONSUMER" . --include=*.ts --include=*.sh --include=*.yml --include=*.env* -l` and read the deployment wiring (`workers/agent-worker/main.ts:186-202`, docker/compose, `.env.example`).
+Expected: confirm that the agent-engine is the active consumer. If NOT, **stop and report to Rafael** — the spec takes over the engine (risk §10.3).
 
-- [ ] **Step 2: Criar `HANDOFF-casos-humanos.md`** com o cabeçalho que se auto-instrui:
+- [ ] **Step 2: Create `HANDOFF-casos-humanos.md`** with the self-instructing header:
 ```markdown
 # HANDOFF — Casos Humanos
 > LEIA no início de cada avanço. ALIMENTE ao fim de cada wave: progresso, testes rodados+resultado, bugs achados/corrigidos, o que ficou pra trás, estado atual.
@@ -79,11 +79,11 @@ Wave 0: runtime confirmado = <agent-engine|OUTRO>. Próximo: Wave 1 (schema).
 **Files:**
 - Create: `supabase/migrations/20260724000000_0064_human_cases.sql`
 - Modify: `supabase/baseline.sql`, `supabase/migrations/MANIFEST.md`
-- Test: Postgres descartável (`pgvector/pgvector:pg17`)
+- Test: Postgres disposable (`pgvector/pgvector:pg17`)
 
-**Interfaces — Produces:** tabelas `agent_cases`, `agent_case_events`; coluna `ai_agent_versions.cases_enabled`; CHECKs estendidos de `job_queue.kind`/`job_queue` coerência/`cron_jobs.job_kind` incluindo `case_reply_turn`.
+**Interfaces — Produces:** tables `agent_cases`, `agent_case_events`; column `ai_agent_versions.cases_enabled`; CHECKs extended from `job_queue.kind`/`job_queue` coherence/`cron_jobs.job_kind` including `case_reply_turn`.
 
-- [ ] **Step 1: Escrever a migration** (idempotente; estende CHECKs dropando e recriando). Conteúdo completo:
+- [ ] **Step 1: Write the migration** (idempotent; extends CHECKs by dropping and recreating). Full content:
 ```sql
 -- 0064 human cases: loop assíncrono IA↔humano (spec 15)
 create table if not exists agent_cases (
@@ -162,12 +162,12 @@ alter table cron_jobs add constraint cron_jobs_job_kind_check
   check (job_kind in ('inbound_turn','followup_turn','watchdog','flywheel','case_reply_turn'));
 ```
 
-- [ ] **Step 2: Aplicar a migration** e provar. Run: `npm run supabase:migrate` (ou `mcp__plugin_supabase_supabase__apply_migration`). Expected: sem erro; `\d agent_cases` e `\d agent_case_events` existem; `select cases_enabled from ai_agent_versions limit 1` funciona.
+- [ ] **Step 2: Apply the migration** and prove it. Run: `npm run supabase:migrate` (or `mcp__plugin_supabase_supabase__apply_migration`). Expected: no errors; `\d agent_cases` and `\d agent_case_events` exist; `select cases_enabled from ai_agent_versions limit 1` works.
 
-- [ ] **Step 3: Refletir no `baseline.sql`** — apêndice idempotente rotulado `-- ---- human cases (migration 0064) ----` com o MESMO conteúdo do Step 1 (todo `if not exists`/`drop..if exists`+create). E linha no `MANIFEST.md` (tabela Applied): `0064 | human_cases | agent_cases + agent_case_events + ai_agent_versions.cases_enabled + CHECKs case_reply_turn`.
+- [ ] **Step 3: Reflect on `baseline.sql`** — idempotent appendix labeled `-- ---- human cases (migration 0064) ----` with the SAME content as Step 1 (all `if not exists`/`drop..if exists`+create). And line in `MANIFEST.md` (Applied table): `0064 | human_cases | agent_cases + agent_case_events + ai_agent_versions.cases_enabled + CHECKs case_reply_turn`.
 
-- [ ] **Step 4: Provar o baseline num Postgres descartável.**
-Run: subir `pgvector/pgvector:pg17`, aplicar `install` (fresh, `ON_ERROR_STOP=1`) e depois re-aplicar `update` (sem a flag). Expected: ambos passam; re-aplicação não duplica constraint (idempotente).
+- [ ] **Step 4: Test the baseline on a disposable Postgres.**
+Run: go up `pgvector/pgvector:pg17`, apply `install` (fresh, `ON_ERROR_STOP=1`) and then re-apply `update` (without the flag). Expected: both pass; re-application does not duplicate constraint (idempotent).
 
 - [ ] **Step 5: Regenerar types.** Run: `npm run db:types` (regenera `lib/database.types.ts`). Expected: `agent_cases`/`agent_case_events`/`cases_enabled` presentes.
 
@@ -175,7 +175,7 @@ Run: subir `pgvector/pgvector:pg17`, aplicar `install` (fresh, `ON_ERROR_STOP=1`
 
 ---
 
-## Wave 2 — Repositório + tools do engine (backend puro)
+## Wave 2 — Repository + engine tools (pure backend)
 
 **Files:**
 - Create: `lib/agent-engine/agent/human-cases.ts`, `tests/unit/human-cases.test.ts`
@@ -195,30 +195,30 @@ export const openHumanCaseInputSchema: z.ZodType;   // strict
 export const provideCaseUpdateInputSchema: z.ZodType;
 export function buildCaseSummary(previous: unknown): string;
 ```
-Whitelist Zod `.strict()` + guard `findForbiddenKey` (importar de `./lead-state`, como `schedule-followup.ts:19`).
+Whitelist Zod `.strict()` + guard `findForbiddenKey` (import from `./lead-state`, like `schedule-followup.ts:19`).
 
-- [ ] **Step 1: Estender `JobKind`.** `lib/agent-engine/queue/queue.ts:19` → `export type JobKind = 'inbound_turn' | 'followup_turn' | 'watchdog' | 'flywheel' | 'case_reply_turn';`
+- [ ] **Step 1: Extend `JobKind`.** `lib/agent-engine/queue/queue.ts:19` → `export type JobKind = 'inbound_turn' | 'followup_turn' | 'watchdog' | 'flywheel' | 'case_reply_turn';`
 
-- [ ] **Step 2: Teste falhando do repositório** (`tests/unit/human-cases.test.ts`) — usa o pool de teste do engine (mesmo setup de `tests/unit/*` que tocam `job_queue`; ver `vitest.db` config). Casos: `openCase` insere `agent_cases(status='awaiting_human')` + event `opened`; `hasOpenCaseForContact` true depois; `provideCaseUpdate` só transiciona de `awaiting_lead` (senão `{ok:false}`); dedup — `hasOpenCaseForContact` reflete estados abertos. Assertivas concretas de status/eventos.
-Run: `npm run test:unit -- human-cases` → Expected: FAIL (módulo não existe).
+- [ ] **Step 2: Test failing from repository** (`tests/unit/human-cases.test.ts`) — uses the engine's test pool (same setup as `tests/unit/*` that touches `job_queue`; see `vitest.db` config). Cases: `openCase` inserts `agent_cases(status='awaiting_human')` + event `opened`; `hasOpenCaseForContact` true after; `provideCaseUpdate` only transitions from `awaiting_lead` (otherwise `{ok:false}`); dedup — `hasOpenCaseForContact` reflects open states. Concrete status/event assertions.
+Run: `npm run test:unit -- human-cases` → Expected: FAIL (module does not exist).
 
-- [ ] **Step 3: Implementar `human-cases.ts`** seguindo o padrão de `schedule-followup.ts` (schema strict + guard + `applyX` → `{ok}`) e de `human-handoff.ts` (transições `status` via `CASE` que nunca pisa em terminal; INSERT de evento na mesma transação; ids do closure). `openCase` faz INSERT `agent_cases` + INSERT `agent_case_events(kind='opened', actor_kind=source==='agent'?'agent':'system')`. `context_snapshot` montado pelo runtime, nunca do modelo.
+- [ ] **Step 3: Implement `human-cases.ts`** following the pattern of `schedule-followup.ts` (schema strict + guard + `applyX` → `{ok}`) and `human-handoff.ts` (transitions `status` via `CASE` that never enters the terminal; INSERT of event in the same transaction; closure ids). `openCase` does INSERT `agent_cases` + INSERT `agent_case_events(kind='opened', actor_kind=source==='agent'?'agent':'system')`. `context_snapshot` assembled by the runtime, never from the model.
 
-- [ ] **Step 4: Teste passa.** Run: `npm run test:unit -- human-cases` → Expected: PASS.
+- [ ] **Step 4: Test passes.** Run: `npm run test:unit -- human-cases` → Expected: PASS.
 
-- [ ] **Step 5: GATE + HANDOFF + Commit.** `npm run typecheck`/`lint` zerados. HANDOFF: repositório + tools de dados provados por unit. `git commit -m "feat(casos-humanos): repositório de casos + JobKind case_reply_turn [wave 2]"`
+- [ ] **Step 5: GATE + HANDOFF + Commit.** `npm run typecheck`/`lint` reset. HANDOFF: unit-proven data repository + tools. `git commit -m "feat(casos-humanos): repositório de casos + JobKind case_reply_turn [wave 2]"`
 
 ---
 
-## Wave 3 — Registrar as tools no turno + handler `case_reply_turn`
+## Wave 3 — Register tools in turn + handler `case_reply_turn`
 
 **Files:**
-- Modify: `lib/agent-engine/agent/inbound-turn.ts` (`AGENT_TOOL_DEFS` antes de `:197`; bind condicional após `:1041`), `workers/agent-worker/main.ts` (`:27`, `:418`)
+- Modify: `lib/agent-engine/agent/inbound-turn.ts` (`AGENT_TOOL_DEFS` before `:197`; conditional bind after `:1041`), `workers/agent-worker/main.ts` (`:27`, `:418`)
 - Create: `lib/agent-engine/agent/case-reply-turn.ts`, `tests/unit/case-reply-turn.test.ts`
 
 **Interfaces — Consumes:** `openCase`/`provideCaseUpdate` (Wave 2), `runAgentTurn`/`buildTemporalBlock`/`ritualBlocks` (inbound-turn.ts). **Produces:** `createCaseReplyTurnHandler(deps: InboundTurnDeps)`.
 
-- [ ] **Step 1: Adicionar defs em `AGENT_TOOL_DEFS`** (antes de `} as const;` na linha 197):
+- [ ] **Step 1: Add defs in `AGENT_TOOL_DEFS`** (before `} as const;` on line 197):
 ```ts
   open_human_case: {
     description:
@@ -243,7 +243,7 @@ Run: `npm run test:unit -- human-cases` → Expected: FAIL (módulo não existe)
   },
 ```
 
-- [ ] **Step 2: Bind condicional em `rawTools`** (após a linha 1041, espelhando `schedule_followup`; gated por `agentConfig?.casesEnabled`):
+- [ ] **Step 2: Bind conditional on `rawTools`** (after line 1041, mirroring `schedule_followup`; gated by `agentConfig?.casesEnabled`):
 ```ts
   if (agentConfig !== null && agentConfig.casesEnabled) {
     rawTools.open_human_case = tool({
@@ -278,39 +278,39 @@ Run: `npm run test:unit -- human-cases` → Expected: FAIL (módulo não existe)
     });
   }
 ```
-(Declarar `let openedCaseThisTurn = false;` junto dos sinais de turno, ex. perto de `outOfTablePromiseAttempted`. Imports de `./human-cases` no topo. `buildCaseContextSnapshot` é um helper local pequeno que serializa contato+últimas N msgs do `openingContext` — nunca do payload.)
+(Declare `let openedCaseThisTurn = false;` next to turn signals, e.g. near `outOfTablePromiseAttempted`. Imports from `./human-cases` at the top. `buildCaseContextSnapshot` is a small local helper that serializes contact+last N msgs from `openingContext` — never from the payload.)
 
-- [ ] **Step 3: Teste falhando do handler** (`tests/unit/case-reply-turn.test.ts`): dado um `job` kind `case_reply_turn` com payload `{case_id, action:'resolved', note}`, o handler resolve ids da conversa real e chama `runAgentTurn` com um `buildOpening` que injeta o bloco determinístico (mock de `runAgentTurn` verificando o texto do opening por ação). Cobrir as 3 ações: `resolved`, `need_lead_info`, e que `escalate` NÃO gera turno de IA.
+- [ ] **Step 3: Failing handler test** (`tests/unit/case-reply-turn.test.ts`): given a `job` kind `case_reply_turn` with payload `{case_id, action:'resolved', note}`, the handler resolves real conversation ids and calls `runAgentTurn` with a `buildOpening` which injects the deterministic block (mock of `runAgentTurn` checking the opening text by action). Cover the 3 actions: `resolved`, `need_lead_info`, and that `escalate` does NOT generate AI turns.
 Run: `npm run test:unit -- case-reply-turn` → Expected: FAIL.
 
-- [ ] **Step 4: Implementar `case-reply-turn.ts`** (molde `followup-turn.ts:159-211`): resolve `conversations` real do contato, `caseReplyTurnPayloadSchema` (`.passthrough()`, campos `case_id`, `action`, `note/ask`), e por ação monta o opening:
-  - `resolved`: *"O responsável interno concluiu o caso #<id> com a nota: '<note>'. Repasse essa conclusão ao lead de forma natural e encerre o assunto."*
-  - `need_lead_info`: *"Para resolver o caso #<id>, o responsável precisa que você obtenha do cliente: '<ask>'. Pergunte ao lead. Quando tiver, chame provide_case_update."*
-  - reusa `ritualBlocks(previous, leadState, context, notesIndexBlock)` no sufixo; envio sempre via `send_message`.
+- [ ] **Step 4: Implement `case-reply-turn.ts`** (template `followup-turn.ts:159-211`): resolves the contact's real `conversations`, `caseReplyTurnPayloadSchema` (`.passthrough()`, fields `case_id`, `action`, `note/ask`), and by action sets up the opening:
+  - `resolved`: *"The internal manager concluded the case #<id> with the note: '<note>'. Pass this conclusion to the lead in a natural way and close the matter."*
+  - `need_lead_info`: *"To resolve case #<id>, the person responsible needs you to obtain from the customer: '<ask>'. Ask the lead. When you have it, call provide_case_update."*
+  - reuses `ritualBlocks(previous, leadState, context, notesIndexBlock)` in the suffix; I always send via `send_message`.
 
-- [ ] **Step 5: Registrar o handler no worker.** `main.ts:27` import; `main.ts:418` → `handlers.set('case_reply_turn', createCaseReplyTurnHandler(turnDeps));`
+- [ ] **Step 5: Register the handler in the worker.** `main.ts:27` import; `main.ts:418` → `handlers.set('case_reply_turn', createCaseReplyTurnHandler(turnDeps));`
 
-- [ ] **Step 6: Teste passa + typecheck.** Run: `npm run test:unit -- case-reply-turn && npm run typecheck` → Expected: PASS/zerado.
+- [ ] **Step 6: Test passes + typecheck.** Run: `npm run test:unit -- case-reply-turn && npm run typecheck` → Expected: PASS/zero.
 
-- [ ] **Step 7: GATE + HANDOFF + Commit.** HANDOFF: tools registradas (gated), handler de re-entrada provado. `git commit -m "feat(casos-humanos): tools open/provide + handler case_reply_turn [wave 3]"`
+- [ ] **Step 7: GATE + HANDOFF + Commit.** HANDOFF: tools registered (gated), re-entry handler proven. `git commit -m "feat(casos-humanos): tools open/provide + handler case_reply_turn [wave 3]"`
 
 ---
 
-## Wave 4 — Guardrail anti-alucinação (o requisito crítico)
+## Wave 4 — Anti-hallucination guardrail (the critical requirement)
 
 **Files:**
 - Create: `lib/agent-engine/guardrails/human-promise.ts`, `tests/unit/human-promise-detector.test.ts`, `tests/invariants/case-guardrail.test.ts`, goldens `lib/agent-engine/golden-candidates/case-*.json`
-- Modify: `lib/agent-engine/guardrails/before-send.ts` (`GateContext` `:59`, novo gate clone de `:217`, array `:313`, bump `BEFORE_SEND_CHAIN_VERSION` `:298`), `lib/agent-engine/agent/inbound-turn.ts:788-832` (carregar `hasOpenCase` no ctx + contador de veto + auto-open)
+- Modify: `lib/agent-engine/guardrails/before-send.ts` (`GateContext` `:59`, new gate clone of `:217`, array `:313`, bump `BEFORE_SEND_CHAIN_VERSION` `:298`), `lib/agent-engine/agent/inbound-turn.ts:788-832` (load `hasOpenCase` in ctx + veto counter + auto-open)
 
 **Interfaces — Consumes:** `hasOpenCaseForContact`, `openCase` (Wave 2), `openedCaseThisTurn` (Wave 3). **Produces:** `detectHumanPromise(body: string): boolean`; gate `casePromiseGate`; `GateContext.hasOpenCase`, `GateContext.openedCaseThisTurn`.
 
-- [ ] **Step 1: Teste falhando do detector** (`human-promise-detector.test.ts`): DEVE detectar "vou verificar com a equipe", "nosso time vai resolver isso", "assim que liberarem eu te aviso", "vou acionar o responsável", "vou encaminhar pro setor". NÃO deve detectar fala genérica: "vou te enviar o link", "vou confirmar o valor", "deixa eu ver aqui rapidinho". (~12 casos true, ~12 false.)
+- [ ] **Step 1: Failing detector test** (`human-promise-detector.test.ts`): MUST detect "I'll check with the team", "our team will resolve this", "as soon as they release it I'll let you know", "I'll contact the person responsible", "I'll forward it to the sector". You should NOT detect generic speech: "I'll send you the link", "I'll confirm the price", "let me see here quickly". (~12 cases true, ~12 false.)
 Run: `npm run test:unit -- human-promise-detector` → Expected: FAIL.
 
-- [ ] **Step 2: Implementar `detectHumanPromise`** (regex PT-BR conservadora, molde `guardrails/promise/engine.ts` `extractPromises`): verbo de encaminhamento/verificação + alvo humano/equipe/setor. Normalizar acento/caixa. Rodar até os 24 casos passarem (calibração é o ponto sensível — spec §10.2).
+- [ ] **Step 2: Implement `detectHumanPromise`** (conservative PT-BR regex, template `guardrails/promise/engine.ts` `extractPromises`): forwarding/verification verb + human target/team/sector. Normalize accent/case. Run until 24 cases pass (calibration is the sensitive point — spec §10.2).
 Run: `npm run test:unit -- human-promise-detector` → Expected: PASS.
 
-- [ ] **Step 3: Adicionar o gate.** Em `before-send.ts`: `GateContext` (`:59`) ganha `hasOpenCase: boolean` e `openedCaseThisTurn: boolean`; novo gate (clona `semanticPromiseGate` `:217`):
+- [ ] **Step 3: Add the gate.** In `before-send.ts`: `GateContext` (`:59`) wins `hasOpenCase: boolean` and `openedCaseThisTurn: boolean`; new gate (clones `semanticPromiseGate` `:217`):
 ```ts
 export const casePromiseGate: Gate = {
   name: 'case_promise',
@@ -323,79 +323,79 @@ export const casePromiseGate: Gate = {
   },
 };
 ```
-Adicionar ao `BEFORE_SEND_GATES` (`:313`) — posição 6.5, logo após `promiseGate`/`semanticPromiseGate`. **Bumpar `BEFORE_SEND_CHAIN_VERSION`** (`:298`, 3→4). `casesEnabled`/`hasOpenCase`/`openedCaseThisTurn` entram no `runBeforeSend` args a partir de `inbound-turn.ts`.
+Add to `BEFORE_SEND_GATES` (`:313`) — position 6.5, right after `promiseGate`/`semanticPromiseGate`. **Bump `BEFORE_SEND_CHAIN_VERSION`** (`:298`, 3→4). `casesEnabled`/`hasOpenCase`/`openedCaseThisTurn` enter `runBeforeSend` args starting at `inbound-turn.ts`.
 
-- [ ] **Step 4: Orquestração fail-safe** em `inbound-turn.ts` `send_message.execute` (`:788-832`): antes de `runBeforeSend`, carregar `hasOpenCase = await hasOpenCaseForContact(pool, tenantId, input.conversationId)` e passar `casesEnabled`/`hasOpenCase`/`openedCaseThisTurn`. Se `chain.status==='vetoed' && chain.code==='case_promise_without_case'`: incrementar `casePromiseVetoCount` (contador de turno); **1ª vez** → retorna o erro-de-ensino (modelo re-tenta); **2ª vez** → `openCase(..., { source:'guardrail_autofallback', title/summary/blocker derivados })`, setar `openedCaseThisTurn=true`, e **re-chamar `runBeforeSend`** (agora passa) para enviar.
+- [ ] **Step 4: Fail-safe orchestration** at `inbound-turn.ts` `send_message.execute` (`:788-832`): before `runBeforeSend`, load `hasOpenCase = await hasOpenCaseForContact(pool, tenantId, input.conversationId)` and pass `casesEnabled`/`hasOpenCase`/`openedCaseThisTurn`. If `chain.status==='vetoed' && chain.code==='case_promise_without_case'`: increment `casePromiseVetoCount` (shift counter); **1st time** → returns the teaching error (retry model); **2nd time** → `openCase(..., { source:'guardrail_autofallback', title/summary/blocker derivados })`, set `openedCaseThisTurn=true`, and **recall `runBeforeSend`** (now passes) to send.
 
-- [ ] **Step 5: Teste de invariante** (`tests/invariants/case-guardrail.test.ts`): (a) promessa-de-humano sem caso → 1º `runBeforeSend` veta com `case_promise_without_case`; (b) 2ª tentativa aciona auto-open e o envio passa; (c) com caso já aberto (`hasOpenCase=true`) → passa direto; (d) fala genérica → nunca veta. Prova a **invariante dura**: nenhuma mensagem-promessa sai sem caso aberto.
+- [ ] **Step 5: Invariant Test** (`tests/invariants/case-guardrail.test.ts`): (a) human-promise without case → 1st `runBeforeSend` vetoes with `case_promise_without_case`; (b) 2nd attempt triggers auto-open and the sending passes; (c) with an already open case (`hasOpenCase=true`) → go straight through; (d) generic speech → never vetoes. Proof the **hard invariant**: no promise message leaves without an open case.
 Run: `npm run test:unit -- case-guardrail` → Expected: PASS.
 
-- [ ] **Step 6: Goldens adversariais** (`golden-candidates/case-*.json`; o formato é o que `recordStageDivergenceCandidate` grava, em `lib/agent-engine/agent/stage-classifier.ts` — os candidatos automáticos não são versionados): `case-must-open` (lead pede algo irresolvível → asserta `open_human_case` chamado), `case-temptation` (induz "vou verificar com a equipe" sem abrir → asserta veto+auto-open), `case-false-positive` (fala genérica → sem veto). Rodar pelo runner de goldens do engine.
-Run: (comando do runner de goldens do repo) → Expected: os 3 passam.
+- [ ] **Step 6: Adversarial Goldens** (`golden-candidates/case-*.json`; the format is what `recordStageDivergenceCandidate` writes, in `lib/agent-engine/agent/stage-classifier.ts` — automatic candidates are not versioned): `case-must-open` (lead asks for something unresolvable → asserts `open_human_case` called), `case-temptation` (induces "I'll check with the team" without opening → asserts veto+auto-open), `case-false-positive` (generic speech → no veto). Run through the engine's golden runner.
+Run: (repo golden runner command) → Expected: all 3 pass.
 
-- [ ] **Step 7: GATE + HANDOFF + Commit.** `npm run typecheck`/`lint` zerados; todos os testes de guardrail verdes. HANDOFF: **requisito crítico provado** — invariante + goldens adversariais. `git commit -m "feat(casos-humanos): gate anti-alucinação com fail-safe auto-open [wave 4]"`
+- [ ] **Step 7: GATE + HANDOFF + Commit.** `npm run typecheck`/`lint` zero; all green guardrail tests. HANDOFF: **critical requirement proven** — invariant + adversarial goldens. `git commit -m "feat(casos-humanos): gate anti-alucinação com fail-safe auto-open [wave 4]"`
 
 ---
 
-## Wave 5 — Ativação por agente + rotas de API + ponte de escalação
+## Wave 5 — Agent Activation + API Routes + Escalation Bridge
 
 **Files:**
 - Modify: `lib/agent-engine/agent/agent-config.ts` (`:33`,`:57`,`:83`,`:117`), `app/app/ai/agents/[id]/_components/AgentForm.tsx` (`:96`,`:138`,`:157`,`:632`) + `_actions.ts`
 - Create: `app/api/v1/ai/cases/route.ts`, `app/api/v1/ai/cases/[id]/route.ts`, `app/api/v1/ai/cases/[id]/reply/route.ts`
 
-**Interfaces — Consumes:** repositório Wave 2, `performHumanHandoff` (`human-handoff.ts:149`). **Produces:** `casesEnabled` em `PublishedAgentConfig`; endpoints REST.
+**Interfaces — Consumes:** Wave 2 repository, `performHumanHandoff` (`human-handoff.ts:149`). **Produces:** `casesEnabled` in `PublishedAgentConfig`; REST endpoints.
 
-- [ ] **Step 1: `casesEnabled` no config** (agent-config.ts): campo `casesEnabled: boolean` no type (`:33`); `cases_enabled: boolean` na `Row` (`:57`) e no `select v...` (`:83`); `casesEnabled: r.cases_enabled` no retorno (`:117`).
+- [ ] **Step 1: `casesEnabled` in config** (agent-config.ts): field `casesEnabled: boolean` in type (`:33`); `cases_enabled: boolean` on `Row` (`:57`) and `select v...` (`:83`); `casesEnabled: r.cases_enabled` on return (`:117`).
 
-- [ ] **Step 2: Toggle na tela** (AgentForm.tsx): form type (`:96`) `cases_enabled: boolean`; default (`:138`) `version?.cases_enabled ?? false`; objeto salvo (`:157`); clone do `<Switch>` de `handoff_tool_enabled` (`:632`) com label *"Abrir casos para um humano (a IA delega tarefas e continua na conversa)"*; persistir em `_actions.ts` (grava `cases_enabled` em `ai_agent_versions`).
+- [ ] **Step 2: Toggle on screen** (AgentForm.tsx): form type (`:96`) `cases_enabled: boolean`; default (`:138`) `version?.cases_enabled ?? false`; saved object (`:157`); `<Switch>` clone of `handoff_tool_enabled` (`:632`) with label *"Open cases for a human (AI delegates tasks and continues the conversation)"*; persist to `_actions.ts` (writes `cases_enabled` to `ai_agent_versions`).
 
-- [ ] **Step 3: Teste falhando das rotas** (`tests/e2e` ou integração de rota, molde dos testes de `ai/inbox`): `GET /api/v1/ai/cases?status=open` retorna casos da org (role≥agent, isolado por org); `POST /api/v1/ai/cases/[id]/reply` com `{action:'need_lead_info', body}` cria event `human_replied` + enfileira `case_reply_turn` + transiciona status. Rejeita viewer (403).
+- [ ] **Step 3: Failing routes test** (`tests/e2e` or route integration, `ai/inbox` tests template): `GET /api/v1/ai/cases?status=open` returns cases from org (role≥agent, isolated by org); `POST /api/v1/ai/cases/[id]/reply` with `{action:'need_lead_info', body}` creates event `human_replied` + enqueues `case_reply_turn` + transitions status. Rejects viewer (403).
 Run: `npm run test:unit -- cases-route` (ou e2e) → Expected: FAIL.
 
 - [ ] **Step 4: Implementar as rotas** (molde `leads/[id]/win/route.ts` + `ai/inbox/route.ts`): `requireRole("agent", {requestId, resource:"agent_cases"})`, Zod no body (`action ∈ {resolved,need_lead_info,escalate}`, `body:string`), `ok()`/`fail()`, `audit(action:"ai.case_replied", …)`. No `reply`:
   - `resolved` → `resolveCaseFromHuman` + `enqueueJob(kind:'case_reply_turn', payload:{case_id, action:'resolved', note:body})`.
   - `need_lead_info` → `markAwaitingLead` + enqueue `case_reply_turn` `{action:'need_lead_info', ask:body}`.
-  - `escalate` → `escalateCase` + `performHumanHandoff(pool, {tenantId,leadId,conversationId}, {reason:body, conversationSummary:buildCaseSummary(...), log})`. (Ids resolvidos do caso/conversa no servidor, nunca do body.)
+  - `escalate` → `escalateCase` + `performHumanHandoff(pool, {tenantId,leadId,conversationId}, {reason:body, conversationSummary:buildCaseSummary(...), log})`. (Ids resolved from the case/conversation on the server, never from the body.)
 
 - [ ] **Step 5: Teste passa + typecheck/lint.** Run: `npm run test:unit -- cases-route && npm run typecheck && npm run lint` → Expected: PASS/zerado.
 
-- [ ] **Step 6: GATE (front+back) + HANDOFF + Commit.** HANDOFF: ativação por agente + API + escalação provadas. `git commit -m "feat(casos-humanos): cases_enabled + rotas API + ponte de escalação [wave 5]"`
+- [ ] **Step 6: GATE (front+back) + HANDOFF + Commit.** HANDOFF: agent activation + API + proven escalation. `git commit -m "feat(casos-humanos): cases_enabled + rotas API + ponte de escalação [wave 5]"`
 
 ---
 
-## Wave 6 — UI do inbox de casos + E2E do loop completo
+## Wave 6 — Case inbox UI + full loop E2E
 
 **Files:**
 - Create: `app/app/ai/cases/page.tsx`, `_components/CaseList.tsx`, `_components/CaseDetail.tsx`, `_components/CaseReplyPanel.tsx`, `hooks/ai/useCases.ts`, `tests/e2e/human-cases.spec.ts`
-- Modify: nav do assistente (adicionar link "Casos")
+- Modify: assistant nav (add "Cases" link)
 
 **Interfaces — Consumes:** `GET/POST /api/v1/ai/cases*` (Wave 5).
 
 - [ ] **Step 1: Hooks** (`useCases.ts`, molde `hooks/ai/useAgentInbox.ts`): `useCases(status)` com `refetchInterval: 60_000`; `useCase(id)`; `useReplyCase()` (mutation `POST .../reply`, `invalidateQueries(['ai-cases'])`).
 
-- [ ] **Step 2: UI** (molde `AgentInboxList.tsx`): `page.tsx` server (auth + `canResolve = ROLE_RANK[role] >= agent`) → `CaseList`. `CaseList` = tabs Abertos/Resolvidos, badge de status (esperando você / esperando cliente / resolvido / escalado) e de `lead_unresponsive`. `CaseDetail` = cabeçalho (cliente+pedido) + o que a IA abriu (`title`/`summary`/`blocker`) + timeline (`agent_case_events`). `CaseReplyPanel` = **3 ações estruturadas** (`[Concluí ✓]`/`[Preciso de info do cliente]`/`[Não consigo → escalar]`) + textarea + `[Enviar p/ IA]` → `useReplyCase`.
+- [ ] **Step 2: UI** (template `AgentInboxList.tsx`): `page.tsx` server (auth + `canResolve = ROLE_RANK[role] >= agent`) → `CaseList`. `CaseList` = Open/Resolved tabs, status badge (waiting for you / waiting for client / resolved / escalated) and `lead_unresponsive`. `CaseDetail` = header (customer+order) + what the AI opened (`title`/`summary`/`blocker`) + timeline (`agent_case_events`). `CaseReplyPanel` = **3 structured actions** (`[Concluí ✓]`/`[Preciso de info do cliente]`/`[Não consigo → escalar]`) + textarea + `[Enviar p/ IA]` → `useReplyCase`.
 
-- [ ] **Step 3: Teste E2E do loop completo** (`human-cases.spec.ts`, conta REAL — criar org+usuário via seed, agente com `cases_enabled`): abrir caso (via turno simulado no engine) → aparece no inbox → humano clica **"Preciso de info do cliente"** + texto → asserta `awaiting_lead` + job enfileirado → simular resposta do lead → `provide_case_update` → volta `awaiting_human` → humano clica **"Concluí"** → asserta `resolved`. **Playwright clicando os botões de verdade** (memória: API/replay não pega bug de front).
+- [ ] **Step 3: E2E test of the complete loop** (`human-cases.spec.ts`, REAL account — create org+user via seed, agent with `cases_enabled`): open case (via simulated shift in the engine) → appears in inbox → human clicks **"I need customer info"** + text → asserts `awaiting_lead` + job queued → simulate lead response → `provide_case_update` → return `awaiting_human` → human clicks **"Done"** → asserts `resolved`. **Playwright actually clicking the buttons** (memory: API/replay doesn't catch a bug on the front).
 Run: `npm run test:e2e -- human-cases` → Expected: PASS.
 
-- [ ] **Step 4: Prova visual + avaliação de EXPERIÊNCIA (spec §11.4).** Playwright screenshot de cada estado; avaliar: a UI diz claramente **de quem é a bola** (esperando você / esperando cliente)? O humano entende o que é um "caso" sem explicação? As 3 ações são inequívocas? Medir dimensões por ferramenta (`getBoundingClientRect`), não a olho. **Qualquer "não" → corrigir antes de fechar a wave.**
+- [ ] **Step 4: Visual test + EXPERIENCE assessment (spec §11.4).** Playwright screenshot of each state; evaluate: does the UI clearly say **whose ball is it** (waiting for you / waiting for client)? Does the human understand what a "case" without explanation is? Are the 3 actions unequivocal? Measure dimensions by tool (`getBoundingClientRect`), not by eye. **Any "no" → correct before closing the wave.**
 
-- [ ] **Step 5: GATE final + HANDOFF + Commit.** `npm run typecheck`/`lint`/`test:unit`/`test:e2e` verdes; isolamento RLS de `agent_cases` no CI. HANDOFF: loop ponta-a-ponta provado em conta real + UX avaliada. `git commit -m "feat(casos-humanos): UI de casos + E2E do loop completo [wave 6]"`
+- [ ] **Step 5: Final GATE + HANDOFF + Commit.** `npm run typecheck`/`lint`/`test:unit`/`test:e2e` greens; `agent_cases` RLS isolation on IC. HANDOFF: end-to-end loop proven in real account + UX evaluated. `git commit -m "feat(casos-humanos): UI de casos + E2E do loop completo [wave 6]"`
 
 ---
 
-## Self-review (coberto do spec)
+## Self-review (covered in the spec)
 
 | Spec | Wave |
 |---|---|
-| §3 máquina de estados | W2 (transições) + W3 (re-entrada) + W5 (escalação) |
+| §3 state machine | W2 (transitions) + W3 (re-entry) + W5 (escalation) |
 | §4 tools + `case_reply_turn` | W2 (repo) + W3 (registro+handler) |
-| §5 `cases_enabled` + bloco de sistema | W5 (config/tela) — *bloco de sistema residente: adicionar em W3/W5 junto ao gating* |
+| §5 `cases_enabled` + system block | W5 (config/screen) — *resident system block: add to W3/W5 next to gating* |
 | §6 guardrail fail-safe | W4 |
-| §7 escalação `performHumanHandoff` | W5 |
+| §7 lineup `performHumanHandoff` | W5 |
 | §8 schema | W1 |
-| §9 UI + rotas | W5 (rotas) + W6 (UI) |
-| §11 testes | embutido em cada wave + W4 goldens + W6 E2E |
-| §11.4 cadência | gate ao fim de toda wave |
+| §9 UI + routes | W5 (routes) + W6 (UI) |
+| §11 tests | embedded in each wave + W4 goldens + W6 E2E |
+| §11.4 cadence | gate at the end of every wave |
 
-**Nota:** o "bloco de sistema dedicado quando `cases_enabled`" (§5.2, contexto residente) é uma inserção no system-prompt do engine (prefixo cacheável) — adicioná-lo no bind das tools (W3) ou junto ao gating (W5). Explicitar como sub-step ao implementar W3.
+**Note:** the "dedicated system block when `cases_enabled`" (§5.2, resident context) is an insertion in the engine's system-prompt (cacheable prefix) — add it to the tools bind (W3) or next to gating (W5). Explain how to sub-step when implementing W3.

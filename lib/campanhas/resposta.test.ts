@@ -6,64 +6,64 @@ import {
   type DestinatarioCandidato,
 } from "./resposta";
 
-const AGORA = new Date("2026-09-18T12:00:00.000Z");
+const NOW = new Date("2026-09-18T12:00:00.000Z");
 
-function enviado(over: Partial<DestinatarioCandidato> & { hAtras: number }): DestinatarioCandidato {
+function sent(over: Partial<DestinatarioCandidato> & { hAtras: number }): DestinatarioCandidato {
   return {
     id: over.id ?? "r1",
     status: over.status ?? "sent",
-    sent_at: new Date(AGORA.getTime() - over.hAtras * 3_600_000).toISOString(),
+    sent_at: new Date(NOW.getTime() - over.hAtras * 3_600_000).toISOString(),
     replied_at: over.replied_at ?? null,
   };
 }
 
-describe("a qual envio esta resposta responde", () => {
-  it("fecha o envio mais recente dentro da janela", () => {
-    const escolhido = destinatarioQueEssaRespostaFecha(
-      [enviado({ id: "velho", hAtras: 40 }), enviado({ id: "novo", hAtras: 2 })],
-      AGORA,
+describe("which send this response answers", () => {
+  it("closes the most recent send within the window", () => {
+    const chosen = destinatarioQueEssaRespostaFecha(
+      [sent({ id: "velho", hAtras: 40 }), sent({ id: "novo", hAtras: 2 })],
+      NOW,
     );
-    expect(escolhido?.id).toBe("novo");
+    expect(chosen?.id).toBe("novo");
   });
 
-  it("72 horas é a borda: dentro conta, fora não", () => {
-    const dentro = destinatarioQueEssaRespostaFecha([enviado({ hAtras: 71 })], AGORA);
-    expect(dentro).not.toBeNull();
-    const fora = destinatarioQueEssaRespostaFecha([enviado({ hAtras: 73 })], AGORA);
-    // Sem a janela, uma mensagem de meses depois viraria "resposta à campanha" e
-    // a taxa de resposta subiria sozinha com o tempo.
-    expect(fora).toBeNull();
+  it("72-hour boundary: inside counts, outside does not", () => {
+    const inside = destinatarioQueEssaRespostaFecha([sent({ hAtras: 71 })], NOW);
+    expect(inside).not.toBeNull();
+    const outside = destinatarioQueEssaRespostaFecha([sent({ hAtras: 73 })], NOW);
+
+
+    expect(outside).toBeNull();
     expect(JANELA_DE_ATRIBUICAO_MS).toBe(72 * 3_600_000);
   });
 
-  it("quem já respondeu não responde de novo — evento repetido não duplica métrica", () => {
-    const linhas = [enviado({ hAtras: 2, replied_at: "2026-09-18T10:00:00.000Z" })];
-    expect(destinatarioQueEssaRespostaFecha(linhas, AGORA)).toBeNull();
+  it("already-replied recipients do not reply again: repeated events do not duplicate metrics", () => {
+    const rows = [sent({ hAtras: 2, replied_at: "2026-09-18T10:00:00.000Z" })];
+    expect(destinatarioQueEssaRespostaFecha(rows, NOW)).toBeNull();
   });
 
-  it("só promove quem SAIU: pendente, falho, pulado e cancelado não viram resposta", () => {
+  it("promotes only SENT recipients: pending, failed, skipped and cancelled never become replies", () => {
     for (const status of ["pending", "queued", "sending", "failed", "skipped", "cancelled"]) {
-      expect(destinatarioQueEssaRespostaFecha([enviado({ hAtras: 1, status })], AGORA), status).toBeNull();
+      expect(destinatarioQueEssaRespostaFecha([sent({ hAtras: 1, status })], NOW), status).toBeNull();
     }
     for (const status of ["sent", "delivered", "read"]) {
-      expect(destinatarioQueEssaRespostaFecha([enviado({ hAtras: 1, status })], AGORA), status).not.toBeNull();
+      expect(destinatarioQueEssaRespostaFecha([sent({ hAtras: 1, status })], NOW), status).not.toBeNull();
     }
   });
 
-  it("envio POSTERIOR à resposta não é o que ela responde", () => {
-    // Acontece de verdade: o ack e o inbound chegam quase juntos, e a ordem de
-    // processamento não é a ordem do relógio.
-    const linhas = [enviado({ id: "depois", hAtras: -1 }), enviado({ id: "antes", hAtras: 3 })];
-    expect(destinatarioQueEssaRespostaFecha(linhas, AGORA)?.id).toBe("antes");
+  it("sends AFTER the response are not what it answers", () => {
+
+
+    const rows = [sent({ id: "depois", hAtras: -1 }), sent({ id: "antes", hAtras: 3 })];
+    expect(destinatarioQueEssaRespostaFecha(rows, NOW)?.id).toBe("antes");
   });
 
-  it("linha sem carimbo de envio, ou com data corrompida, é ignorada em vez de explodir", () => {
-    const semData: DestinatarioCandidato = { id: "x", status: "sent", sent_at: null, replied_at: null };
-    const lixo: DestinatarioCandidato = { id: "y", status: "sent", sent_at: "ontem", replied_at: null };
-    expect(destinatarioQueEssaRespostaFecha([semData, lixo], AGORA)).toBeNull();
+  it("missing send timestamps or corrupt dates are ignored without crashing", () => {
+    const withoutDate: DestinatarioCandidato = { id: "x", status: "sent", sent_at: null, replied_at: null };
+    const garbage: DestinatarioCandidato = { id: "y", status: "sent", sent_at: "ontem", replied_at: null };
+    expect(destinatarioQueEssaRespostaFecha([withoutDate, garbage], NOW)).toBeNull();
   });
 
-  it("lista vazia não escolhe ninguém", () => {
-    expect(destinatarioQueEssaRespostaFecha([], AGORA)).toBeNull();
+  it("empty lists select nobody", () => {
+    expect(destinatarioQueEssaRespostaFecha([], NOW)).toBeNull();
   });
 });

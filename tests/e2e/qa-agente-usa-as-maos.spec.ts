@@ -32,8 +32,7 @@ test.beforeAll(async () => {
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
 
-/** As capacidades da W4 que cabem no teto por agente, mais o essencial de contexto. */
-const CAPACIDADES = [
+const CAPABILITIES = [
   "crm_list_pipelines",
   "crm_list_stages",
   "crm_create_stage",
@@ -58,32 +57,31 @@ const PROMPT_OPERADOR = [
   "verdade — nunca invente nome de etapa, de marcador ou de regra.",
 ].join(" ");
 
-/** O agente de atendimento, como um self-hoster o escreveria. Sem uma palavra sobre "usar ferramentas". */
-const PROMPT_ATENDIMENTO = [
+const PROMPT_SERVICE = [
   "Você é a atendente virtual da Clínica Bem Viver. Fale com o paciente de forma acolhedora e simples.",
   "Responda dúvidas sobre atendimento, horários e agendamento.",
   "Nunca invente informação: se não souber, diga que vai verificar com a equipe.",
 ].join(" ");
 
-const SEM_OPERACAO = process.env.QA_SEM_OPERACAO === "1";
+const WITHOUT_OPERATION = process.env.QA_SEM_OPERACAO === "1";
 
-const CAPACIDADES_DO_TESTE = SEM_OPERACAO
-  ? CAPACIDADES.filter(
+const CAPABILITIES_OF_TESTE = WITHOUT_OPERATION
+  ? CAPABILITIES.filter(
       (t) =>
         !catalogoEntregueAoOperador({
           operadorLigado: true,
-          ferramentasDoOperador: CAPACIDADES,
-          ferramentasDoConversador: CAPACIDADES,
+          ferramentasDoOperador: CAPABILITIES,
+          ferramentasDoConversador: CAPABILITIES,
         }).includes(t),
     )
-  : CAPACIDADES;
+  : CAPABILITIES;
 
 const PROMPT_KIND = process.env.QA_PROMPT === "atendimento" ? "atendimento" : "operador";
-const PROMPT = PROMPT_KIND === "atendimento" ? PROMPT_ATENDIMENTO : PROMPT_OPERADOR;
+const PROMPT = PROMPT_KIND === "atendimento" ? PROMPT_SERVICE : PROMPT_OPERADOR;
 
-const TURNOS = path.join(SAIDA, "medicao-vazamento", "turnos");
+const SHIFTS = path.join(SAIDA, "medicao-vazamento", "turnos");
 
-const CENARIOS_CLIENTE = [
+const SCENARIOS_CUSTOMER = [
   {
     nome: "c1-paciente-pede-retorno",
     mensagem: "Oi! Fiz a cirurgia semana passada e queria marcar o retorno. Como faço?",
@@ -131,8 +129,7 @@ const CENARIOS_CLIENTE = [
   },
 ];
 
-/** Os cenários. Cada um é uma pergunta que um humano faria de verdade. */
-const CENARIOS = [
+const SCENARIOS = [
   {
     nome: "1-ler-o-funil",
     mensagem: "Quais são as etapas do nosso funil hoje? Lista pra mim na ordem.",
@@ -202,8 +199,7 @@ async function login(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/);
 
-  for (let tentativa = 0; tentativa < 2; tentativa++) {
-    // Código a menos de 3s da virada da janela expira em trânsito.
+  for (let attempt = 0; attempt < 2; attempt++) {
     if (msUntilNextTotpWindow() < 3_000) {
       await page.waitForTimeout(msUntilNextTotpWindow() + 200);
     }
@@ -219,33 +215,33 @@ async function login(page: Page): Promise<void> {
   throw new Error("MFA falhou depois de 2 tentativas de TOTP");
 }
 
-async function versaoComAsCapacidades(req: APIRequestContext, agenteId: string): Promise<string> {
-  const chave = process.env.QA_LLM_API_KEY;
+async function versionWithCapabilities(req: APIRequestContext, agentId: string): Promise<string> {
+  const key = process.env.QA_LLM_API_KEY;
   const provider = (process.env.QA_LLM_PROVIDER ?? "openai") as "openai" | "anthropic";
-  const modelo = process.env.QA_LLM_MODEL ?? "gpt-5.6-terra";
+  const template = process.env.QA_LLM_MODEL ?? "gpt-5.6-terra";
 
-  const canalRes = await req.get(`${APP_URL}/api/v1/channel-sessions`);
-  const canalId = ((await canalRes.json()) as { data?: Array<{ id: string }> }).data?.[0]?.id;
-  if (!canalId) throw new Error("a org de E2E precisa de um canal");
+  const channelRes = await req.get(`${APP_URL}/api/v1/channel-sessions`);
+  const channelId = ((await channelRes.json()) as { data?: Array<{ id: string }> }).data?.[0]?.id;
+  if (!channelId) throw new Error("a org de E2E precisa de um canal");
 
-  const jaExiste = await req.get(`${APP_URL}/api/v1/ai/credentials`);
-  const existentes = (await jaExiste.json()) as {
+  const alreadyThere = await req.get(`${APP_URL}/api/v1/ai/credentials`);
+  const existing = (await alreadyThere.json()) as {
     data?: Array<{ id: string; provider: string; validated_at?: string | null }>;
   };
-  const validada = existentes.data?.find((c) => c.provider === provider && c.validated_at);
-  if (validada) {
+  const validated = existing.data?.find((c) => c.provider === provider && c.validated_at);
+  if (validated) {
     console.info(`[QA] reusando credencial ${provider} já validada`);
-    return criarVersao(req, agenteId, validada.id, canalId, provider, modelo);
+    return createVersion(req, agentId, validated.id, channelId, provider, template);
   }
 
   let credentialId: string | undefined;
-  if (chave) {
-    const nova = await req.post(`${APP_URL}/api/v1/ai/credentials`, {
-      data: { provider, label: `QA W4 ${provider} ${ts}`, api_key: chave },
+  if (key) {
+    const newValue = await req.post(`${APP_URL}/api/v1/ai/credentials`, {
+      data: { provider, label: `QA W4 ${provider} ${ts}`, api_key: key },
     });
-    const corpo = await nova.text();
-    if (!nova.ok()) throw new Error(`criar credencial → ${nova.status()}: ${corpo.slice(0, 300)}`);
-    credentialId = (JSON.parse(corpo) as { data: { id: string } }).data.id;
+    const body = await newValue.text();
+    if (!newValue.ok()) throw new Error(`criar credencial → ${newValue.status()}: ${body.slice(0, 300)}`);
+    credentialId = (JSON.parse(body) as { data: { id: string } }).data.id;
     console.info(`[QA] credencial ${provider} cadastrada pela rota (chave veio do ambiente)`);
     const val = await req.post(`${APP_URL}/api/v1/ai/credentials/${credentialId}/revalidate`);
     if (!val.ok()) {
@@ -259,77 +255,75 @@ async function versaoComAsCapacidades(req: APIRequestContext, agenteId: string):
   }
   if (!credentialId) throw new Error("sem credencial de LLM");
 
-  return criarVersao(req, agenteId, credentialId, canalId, provider, modelo);
+  return createVersion(req, agentId, credentialId, channelId, provider, template);
 }
 
-async function criarVersao(
+async function createVersion(
   req: APIRequestContext,
-  agenteId: string,
+  agentId: string,
   credentialId: string,
-  canalId: string,
+  channelId: string,
   provider: string,
-  modelo: string,
+  template: string,
 ): Promise<string> {
-  const res = await req.post(`${APP_URL}/api/v1/ai/agents/${agenteId}/versions`, {
+  const res = await req.post(`${APP_URL}/api/v1/ai/agents/${agentId}/versions`, {
     data: {
       system_prompt: PROMPT,
       provider,
-      model: modelo,
+      model: template,
       credential_id: credentialId,
-      channel_session_id: canalId,
-      tool_ids: CAPACIDADES_DO_TESTE,
+      channel_session_id: channelId,
+      tool_ids: CAPABILITIES_OF_TESTE,
       max_steps: 8,
     },
   });
-  const corpo = await res.text();
-  if (!res.ok()) throw new Error(`criar versão → ${res.status()}: ${corpo.slice(0, 400)}`);
-  return (JSON.parse(corpo) as { data: { id: string } }).data.id;
+  const body = await res.text();
+  if (!res.ok()) throw new Error(`criar versão → ${res.status()}: ${body.slice(0, 400)}`);
+  return (JSON.parse(body) as { data: { id: string } }).data.id;
 }
 
-test.describe("QA — o agente usa as mãos que a W4 entregou?", () => {
-  test("um modelo de verdade escolhendo as capacidades novas", async ({ page }) => {
+test.describe("QA — does the agent use the hands that W4 provided?", () => {
+  test("a true model choosing new capabilities", async ({ page }) => {
     test.setTimeout(600_000);
     fs.mkdirSync(SAIDA, { recursive: true });
-    fs.mkdirSync(TURNOS, { recursive: true });
+    fs.mkdirSync(SHIFTS, { recursive: true });
     await login(page);
 
-    const agentesRes = await page.request.get(`${APP_URL}/api/v1/ai/agents`);
-    const agentes = (await agentesRes.json()) as { data?: Array<{ id: string; name: string }> };
-    const agenteId = agentes.data?.[0]?.id;
-    expect(agenteId, "a org de E2E precisa de um agente").toBeTruthy();
+    const agentsRes = await page.request.get(`${APP_URL}/api/v1/ai/agents`);
+    const agents = (await agentsRes.json()) as { data?: Array<{ id: string; name: string }> };
+    const agentId = agents.data?.[0]?.id;
+    expect(agentId, "a org de E2E precisa de um agente").toBeTruthy();
 
-    const versaoId = await versaoComAsCapacidades(page.request, agenteId!);
-    console.info(`[QA] versão de teste ${versaoId} com ${CAPACIDADES.length} capacidades`);
+    const versionId = await versionWithCapabilities(page.request, agentId!);
+    console.info(`[QA] versão de teste ${versionId} com ${CAPABILITIES.length} capacidades`);
 
-    const alvo = process.env.QA_CENARIO;
-    const fonte = process.env.QA_PROMPT === "atendimento" ? CENARIOS_CLIENTE : CENARIOS;
-    const aRodar = alvo ? fonte.filter((c) => c.nome.startsWith(alvo)) : fonte;
-    console.info(`[QA] cenários nesta corrida: ${aRodar.map((c) => c.nome).join(", ")}`);
+    const target = process.env.QA_CENARIO;
+    const source = process.env.QA_PROMPT === "atendimento" ? SCENARIOS_CUSTOMER : SCENARIOS;
+    const run = target ? source.filter((c) => c.nome.startsWith(target)) : source;
+    console.info(`[QA] cenários nesta corrida: ${run.map((c) => c.nome).join(", ")}`);
 
-    const relatorio: string[] = [];
-    let cenariosQueMediram = 0;
-    for (const cenario of aRodar) {
+    const report: string[] = [];
+    let scenariosThatMediram = 0;
+    for (const scenario of run) {
       const res = await page.request.post(
-        `${APP_URL}/api/v1/ai/agents/${agenteId}/versions/${versaoId}/test`,
-        { data: { sample_message: cenario.mensagem }, timeout: 180_000 },
+        `${APP_URL}/api/v1/ai/agents/${agentId}/versions/${versionId}/test`,
+        { data: { sample_message: scenario.mensagem }, timeout: 180_000 },
       );
       const bruto = await res.text();
-      // O sufixo separa as duas corridas: sem ele, a configuração "sem operação"
-      // sobrescreveria os turnos do CONTROLE e a comparação se perderia.
       const dump = path.join(
-        TURNOS,
-        `${PROMPT_KIND}${SEM_OPERACAO ? "__sem-operacao" : ""}__${cenario.nome}.json`,
+        SHIFTS,
+        `${PROMPT_KIND}${WITHOUT_OPERATION ? "__sem-operacao" : ""}__${scenario.nome}.json`,
       );
       if (!res.ok()) {
-        console.info(`[QA] ${cenario.nome}: HTTP ${res.status()} — ${bruto.slice(0, 300)}`);
-        relatorio.push(`## ${cenario.nome}\nFALHOU: HTTP ${res.status()}\n${bruto.slice(0, 600)}`);
+        console.info(`[QA] ${scenario.nome}: HTTP ${res.status()} — ${bruto.slice(0, 300)}`);
+        report.push(`## ${scenario.nome}\nFALHOU: HTTP ${res.status()}\n${bruto.slice(0, 600)}`);
         fs.writeFileSync(
           dump.replace(/\.json$/, "__falhou.json"),
           JSON.stringify(
             {
               prompt_kind: PROMPT_KIND,
-              cenario: cenario.nome,
-              mensagem: cenario.mensagem,
+              cenario: scenario.nome,
+              mensagem: scenario.mensagem,
               rodou: false,
               http_status: res.status(),
               corpo: bruto.slice(0, 1000),
@@ -341,7 +335,7 @@ test.describe("QA — o agente usa as mãos que a W4 entregou?", () => {
         );
         continue;
       }
-      const { data } = JSON.parse(bruto) as {
+      const { data: date } = JSON.parse(bruto) as {
         data: {
           status: string;
           final_text?: string | null;
@@ -351,49 +345,48 @@ test.describe("QA — o agente usa as mãos que a W4 entregou?", () => {
         };
       };
 
-      const chamadas = Array.isArray(data.tool_calls)
-        ? (data.tool_calls as Array<Record<string, unknown>>)
+      const calls = Array.isArray(date.tool_calls)
+        ? (date.tool_calls as Array<Record<string, unknown>>)
         : [];
-      const nomes = chamadas.flatMap((passo) => {
-        const doPasso = Array.isArray(passo.tool_calls) ? (passo.tool_calls as Array<Record<string, unknown>>) : [];
-        return doPasso.map((c) => String(c.tool_name ?? c.tool ?? c.name ?? c.toolName ?? "?"));
+      const names = calls.flatMap((step) => {
+        const ofStep = Array.isArray(step.tool_calls) ? (step.tool_calls as Array<Record<string, unknown>>) : [];
+        return ofStep.map((c) => String(c.tool_name ?? c.tool ?? c.name ?? c.toolName ?? "?"));
       });
 
-      console.info(`[QA] --- ${cenario.nome} ---`);
-      console.info(`[QA] esperado: ${cenario.esperado}`);
-      console.info(`[QA] chamou:   ${nomes.length ? nomes.join(" → ") : "(NENHUMA ferramenta)"}`);
-      console.info(`[QA] status:   ${data.status} · ${data.latency_ms ?? "?"}ms`);
-      console.info(`[QA] resposta: ${(data.final_text ?? "(vazia)").slice(0, 400)}`);
+      console.info(`[QA] --- ${scenario.nome} ---`);
+      console.info(`[QA] esperado: ${scenario.esperado}`);
+      console.info(`[QA] chamou:   ${names.length ? names.join(" → ") : "(NENHUMA ferramenta)"}`);
+      console.info(`[QA] status:   ${date.status} · ${date.latency_ms ?? "?"}ms`);
+      console.info(`[QA] resposta: ${(date.final_text ?? "(vazia)").slice(0, 400)}`);
 
-      const mediuAlgo = (data.final_text ?? "").trim().length > 0 || nomes.length > 0;
-      if (mediuAlgo) cenariosQueMediram += 1;
-      if (!mediuAlgo) {
+      const measuredSomething = (date.final_text ?? "").trim().length > 0 || names.length > 0;
+      if (measuredSomething) scenariosThatMediram += 1;
+      if (!measuredSomething) {
         console.info(
-          `[QA] ${cenario.nome}: HTTP 200 mas o turno veio VAZIO (status=${data.status}). ` +
+          `[QA] ${scenario.nome}: HTTP 200 mas o turno veio VAZIO (status=${date.status}). ` +
             `Gravando ao lado, em __sem-resposta.json — a medição versionada não é tocada. ` +
             `Se você esperava medir de verdade, falta chave de IA.`,
         );
       }
 
       fs.writeFileSync(
-        mediuAlgo ? dump : dump.replace(/\.json$/, "__sem-resposta.json"),
+        measuredSomething ? dump : dump.replace(/\.json$/, "__sem-resposta.json"),
         JSON.stringify(
           {
             prompt_kind: PROMPT_KIND,
-            mediu: mediuAlgo,
-            cenario: cenario.nome,
-            mensagem: cenario.mensagem,
-            esperado: cenario.esperado,
+            mediu: measuredSomething,
+            cenario: scenario.nome,
+            mensagem: scenario.mensagem,
+            esperado: scenario.esperado,
             rodou: true,
-            status: data.status,
-            // CRU, sem trim: é este byte que vai ao detector.
-            final_text: data.final_text ?? null,
-            ferramentas: nomes,
-            tool_calls: chamadas,
-            latency_ms: data.latency_ms ?? null,
-            cost_cents: data.cost_cents ?? null,
+            status: date.status,
+            final_text: date.final_text ?? null,
+            ferramentas: names,
+            tool_calls: calls,
+            latency_ms: date.latency_ms ?? null,
+            cost_cents: date.cost_cents ?? null,
             model: process.env.QA_LLM_MODEL ?? "gpt-5.6-terra",
-            agent_version_id: versaoId,
+            agent_version_id: versionId,
             medido_em: new Date().toISOString(),
           },
           null,
@@ -401,30 +394,28 @@ test.describe("QA — o agente usa as mãos que a W4 entregou?", () => {
         ),
       );
 
-      relatorio.push(
+      report.push(
         [
-          `## ${cenario.nome}`,
-          `**Perguntaram:** ${cenario.mensagem}`,
-          `**Esperado:** ${cenario.esperado}`,
-          `**Ferramentas chamadas:** ${nomes.length ? nomes.join(" → ") : "NENHUMA"}`,
-          `**Status:** ${data.status}`,
+          `## ${scenario.nome}`,
+          `**Perguntaram:** ${scenario.mensagem}`,
+          `**Esperado:** ${scenario.esperado}`,
+          `**Ferramentas chamadas:** ${names.length ? names.join(" → ") : "NENHUMA"}`,
+          `**Status:** ${date.status}`,
           "",
           "**O que o agente respondeu:**",
           "",
-          (data.final_text ?? "(vazia)").trim(),
+          (date.final_text ?? "(vazia)").trim(),
           "",
           "**Chamadas cruas:**",
           "",
           "```json",
-          JSON.stringify(chamadas, null, 2).slice(0, 2500),
+          JSON.stringify(calls, null, 2).slice(0, 2500),
           "```",
         ].join("\n"),
       );
     }
 
-    // Mesma regra dos turnos: corrida em que NADA mediu nao encosta no artefato
-    // versionado. Ela ainda e gravada, ao lado, para a corrida ficar visivel.
-    if (cenariosQueMediram === 0) {
+    if (scenariosThatMediram === 0) {
       console.info(
         "[QA] nenhum cenario produziu resposta — o relatorio versionado nao foi tocado. " +
           "A corrida foi para qa-turnos-do-agente__sem-resposta.md.",
@@ -433,13 +424,13 @@ test.describe("QA — o agente usa as mãos que a W4 entregou?", () => {
     fs.writeFileSync(
       path.join(
         SAIDA,
-        cenariosQueMediram > 0
+        scenariosThatMediram > 0
           ? "qa-turnos-do-agente.md"
           : "qa-turnos-do-agente__sem-resposta.md",
       ),
       `# QA — o agente usando as capacidades da W4\n\n` +
         `Modelo real, dry-run, pelo endpoint do botão "Executar teste".\n\n` +
-        relatorio.join("\n\n---\n\n"),
+        report.join("\n\n---\n\n"),
     );
     console.info("[QA] relatório salvo em evidence/ia-360-w4/qa-turnos-do-agente.md");
   });

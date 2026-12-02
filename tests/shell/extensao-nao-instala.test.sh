@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# O comando de extensão do kit PREPARA, e não instala — e isto é uma cerca, não um comentário.
+# The kit's extension command PREPARES, not installs — and that's a fence, not a comment.
 #
-# A decisão (DEC-007, escolha 2) foi que o comando seja cliente da mesma porta que a tela usa.
-# Medido em `lib/extensions/http.ts:41-93`, essa porta exige sessão com verificação em duas
-# etapas, que um script no servidor não tem. Dar uma a ele significaria poder de plataforma
-# atrás de um segredo em arquivo — a "segunda porta" que a decisão recusou.
+# The decision (DEC-007, choose 2) was that the command is a client of the same port that
+# the screen uses. Measured in `lib/extensions/http.ts:41-93`, this port requires session
+# with two-step verification, which a server-side script does not have. Giving him one would
+# mean platform power behind a secret on file — the "segunda porta" that the ruling refused.
 #
-# O risco real não é o script de hoje: é o de amanhã. Alguém com pressa acrescenta um `curl`
-# para a rota de instalação, ou pega a service key do `.env` e escreve no banco, e a partir dali
-# a auditoria passa a registrar instalação atribuída a quem não a fez. Este arquivo reprova isso.
+# The real risk is not today's script: it is tomorrow's. Someone in a hurry adds a `curl` to the
+# installation route, or takes the `.env` service key and writes it to the database, and from there the
+# audit starts recording the installation attributed to those who didn't do it. This file disproves that.
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -35,7 +35,7 @@ do
   fi
 done
 
-# Controle positivo da sonda: se o grep estiver quebrado, tudo acima passa sem medir nada.
+# Positive probe control: if the grep is broken, everything above passes without measuring anything.
 if grep -q 'catalogo.json' "$SCRIPT"; then
   ok "controle: a sonda enxerga texto que EXISTE no script"
 else
@@ -55,10 +55,10 @@ grep -qF "I couldn't download the catalog from https://origem.invalida.test/cata
   && ok "a mensagem diz o que houve, em português" \
   || erro "a mensagem de falha não explica nada a quem opera"
 
-# A validação de FORMA, exercida direto — sem rede.
-# A primeira versão deste caso chamava `baixar_para` com um caminho local e passava pelo
-# motivo errado: o `curl` recusa o protocolo antes de a validação rodar, então tirar a
-# validação inteira do script NÃO deixava este teste vermelho. Medido com sabotagem.
+# FORM validation, exercised directly — without a network. The first version of
+# this case called `baixar_para` with a local path and passed for the wrong
+# reason: `curl` refuses the protocol before validation runs, so removing the
+# entire validation from the script did NOT make this test red. Measured with sabotage.
 eval "$(sed -n '/^catalogo_tem_forma()/,/^}/p' "$SCRIPT")"
 
 bom="$(mktemp)"; echo '{"format_version":1,"origin":"https://x.test","revision":1,"entries":[]}' > "$bom"

@@ -6,28 +6,28 @@ import { instalarInstrumento } from "../e2e/helpers/instrumento-da-pagina";
 
 type Ouvinte = (arg: unknown) => void;
 
-/** A superfície mínima que o instrumento usa de uma `Page`. */
-class SuperficieFalsa {
+
+class SurfaceFalse {
   private readonly ouvintes = new Map<string, Set<Ouvinte>>();
 
-  on(evento: string, ouvinte: Ouvinte): this {
-    if (!this.ouvintes.has(evento)) this.ouvintes.set(evento, new Set());
-    this.ouvintes.get(evento)!.add(ouvinte);
+  on(event: string, ouvinte: Ouvinte): this {
+    if (!this.ouvintes.has(event)) this.ouvintes.set(event, new Set());
+    this.ouvintes.get(event)!.add(ouvinte);
     return this;
   }
 
-  removeListener(evento: string, ouvinte: Ouvinte): this {
-    this.ouvintes.get(evento)?.delete(ouvinte);
+  removeListener(event: string, ouvinte: Ouvinte): this {
+    this.ouvintes.get(event)?.delete(ouvinte);
     return this;
   }
 
-  emitir(evento: string, argumento: unknown): void {
-    for (const ouvinte of [...(this.ouvintes.get(evento) ?? [])]) ouvinte(argumento);
+  emitir(event: string, argument: unknown): void {
+    for (const ouvinte of [...(this.ouvintes.get(event) ?? [])]) ouvinte(argument);
   }
 
   totalDeOuvintes(): number {
     let total = 0;
-    for (const conjunto of this.ouvintes.values()) total += conjunto.size;
+    for (const setValue of this.ouvintes.values()) total += setValue.size;
     return total;
   }
 
@@ -36,74 +36,74 @@ class SuperficieFalsa {
   }
 }
 
-describe("o instrumento da página (issue #1374)", () => {
-  it("aloca um ouvinte por evento — dois no total, nunca pilha por chamada", () => {
-    const superficie = new SuperficieFalsa();
-    instalarInstrumento(superficie.comoPagina());
-    expect(superficie.totalDeOuvintes()).toBe(2);
+describe("the page instrument (issue #1374)", () => {
+  it("allocates one listener per event — two total, never stacks per call", () => {
+    const surface = new SurfaceFalse();
+    instalarInstrumento(surface.comoPagina());
+    expect(surface.totalDeOuvintes()).toBe(2);
 
-    // Segunda chamada na MESMA superfície dobra (é chamada por teste, com página
-    // própria); o que não pode é uma chamada guardar mais que um por evento.
-    instalarInstrumento(superficie.comoPagina());
-    expect(superficie.totalDeOuvintes()).toBe(4);
+
+
+    instalarInstrumento(surface.comoPagina());
+    expect(surface.totalDeOuvintes()).toBe(4);
   });
 
-  it("coleta pageerror e console com o conteúdo que a spec anexa", () => {
-    const superficie = new SuperficieFalsa();
-    const instrumento = instalarInstrumento(superficie.comoPagina());
+  it("collects pageerror and console with the content that the spec attaches", () => {
+    const surface = new SurfaceFalse();
+    const instrument = instalarInstrumento(surface.comoPagina());
 
-    superficie.emitir("pageerror", new Error("hydration failed"));
-    superficie.emitir("console", {
+    surface.emitir("pageerror", new Error("hydration failed"));
+    surface.emitir("console", {
       type: () => "error",
       text: () => "Warning: text content did not match",
     });
 
-    expect(instrumento.erros).toEqual(["hydration failed"]);
-    expect(instrumento.console).toEqual(["error: Warning: text content did not match"]);
-    instrumento.encerrar();
+    expect(instrument.erros).toEqual(["hydration failed"]);
+    expect(instrument.console).toEqual(["error: Warning: text content did not match"]);
+    instrument.encerrar();
   });
 
-  it("encerrar() libera OS DOIS ouvintes — sem vazamento entre testes", () => {
-    const superficie = new SuperficieFalsa();
-    const instrumento = instalarInstrumento(superficie.comoPagina());
-    instrumento.encerrar();
+  it("terminate() releases BOTH listeners — no leakage between tests", () => {
+    const surface = new SurfaceFalse();
+    const instrument = instalarInstrumento(surface.comoPagina());
+    instrument.encerrar();
 
     expect(
-      superficie.totalDeOuvintes(),
+      surface.totalDeOuvintes(),
       "ouvinte sobrando depois do encerrar(): o próximo teste herdaria a escuta do anterior",
     ).toBe(0);
 
-    // Evento emitido DEPOIS de encerrar não contamina a coleta do instrumento —
-    // a lista congelou no momento da liberação.
-    superficie.emitir("pageerror", new Error("tarde demais"));
-    expect(instrumento.erros).toEqual([]);
+
+
+    surface.emitir("pageerror", new Error("tarde demais"));
+    expect(instrument.erros).toEqual([]);
   });
 
-  it("encerrar() é idempotente — o try/finally de duas camadas não estoura", () => {
-    const superficie = new SuperficieFalsa();
-    const instrumento = instalarInstrumento(superficie.comoPagina());
+  it("terminate() is idempotent — two-layer try/finally does not overflow", () => {
+    const surface = new SurfaceFalse();
+    const instrument = instalarInstrumento(surface.comoPagina());
     expect(() => {
-      instrumento.encerrar();
-      instrumento.encerrar();
+      instrument.encerrar();
+      instrument.encerrar();
     }).not.toThrow();
-    expect(superficie.totalDeOuvintes()).toBe(0);
+    expect(surface.totalDeOuvintes()).toBe(0);
   });
 
-  it("superfície sem removeListener não derruba o finally", () => {
-    const semRemocao = {
+  it("surface without removeListener does not drop finally", () => {
+    const withoutRemoval = {
       on: () => undefined,
     } as unknown as Page;
-    const instrumento = instalarInstrumento(semRemocao);
-    expect(() => instrumento.encerrar()).not.toThrow();
+    const instrument = instalarInstrumento(withoutRemoval);
+    expect(() => instrument.encerrar()).not.toThrow();
   });
 
-  it("o teto de mensagens é real — console furioso não vira log infinito", () => {
-    const superficie = new SuperficieFalsa();
-    const instrumento = instalarInstrumento(superficie.comoPagina());
+  it("the message ceiling is real — furious console does not become infinite log", () => {
+    const surface = new SurfaceFalse();
+    const instrument = instalarInstrumento(surface.comoPagina());
     for (let i = 0; i < 120; i += 1) {
-      superficie.emitir("console", { type: () => "log", text: () => `msg ${i}` });
+      surface.emitir("console", { type: () => "log", text: () => `msg ${i}` });
     }
-    expect(instrumento.console).toHaveLength(50);
-    instrumento.encerrar();
+    expect(instrument.console).toHaveLength(50);
+    instrument.encerrar();
   });
 });

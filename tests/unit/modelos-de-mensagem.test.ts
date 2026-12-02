@@ -22,7 +22,7 @@ function deps(db: ReturnType<typeof makeDb>): DepsDaOperacao {
   };
 }
 
-function comModelo(corpo: string, contato?: Record<string, unknown>) {
+function withTemplate(body: string, contact?: Record<string, unknown>) {
   const db = makeDb();
   (db.tabelas as unknown as Record<string, unknown[]>).message_templates = [
     {
@@ -30,10 +30,10 @@ function comModelo(corpo: string, contato?: Record<string, unknown>) {
       organization_id: ORG_ID,
       owner_user_id: null,
       title: "Boas-vindas",
-      body: corpo,
+      body: body,
     },
   ];
-  (db.tabelas as unknown as Record<string, unknown[]>).contacts = contato ? [contato] : [];
+  (db.tabelas as unknown as Record<string, unknown[]>).contacts = contact ? [contact] : [];
   return db;
 }
 
@@ -41,9 +41,9 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("preencher modelo — {{nome}} pela régua de nomeDoContato", () => {
-  it("⭐ {{nome}} resolve pelo display_name quando o contato do WhatsApp tem name nulo", async () => {
-    const contato = {
+describe("fill in template — {{name}} using the contactName ruler", () => {
+  it("⭐ {{name}} resolves to display_name when the WhatsApp contact has a null name", async () => {
+    const contact = {
       id: "c-wpp",
       organization_id: ORG_ID,
       name: null,
@@ -51,7 +51,7 @@ describe("preencher modelo — {{nome}} pela régua de nomeDoContato", () => {
       phone_number: "+5511999998888",
       email: null,
     };
-    const db = comModelo("Olá {{nome}}, tudo bem?", contato);
+    const db = withTemplate("Olá {{nome}}, tudo bem?", contact);
 
     const r = await preencherModeloDeMensagem(deps(db), {
       templateId: "t-boasvindas",
@@ -62,8 +62,8 @@ describe("preencher modelo — {{nome}} pela régua de nomeDoContato", () => {
     expect(r.lacunas).toEqual([]);
   });
 
-  it("quando existe name, ele ganha de display_name (mesma régua de nomeDoContato)", async () => {
-    const contato = {
+  it("when name exists, it beats display_name (same ruler as contactName)", async () => {
+    const contact = {
       id: "c-misto",
       organization_id: ORG_ID,
       name: "Marcos",
@@ -71,7 +71,7 @@ describe("preencher modelo — {{nome}} pela régua de nomeDoContato", () => {
       phone_number: "+5511999998888",
       email: null,
     };
-    const db = comModelo("Olá {{nome}}, tudo bem?", contato);
+    const db = withTemplate("Olá {{nome}}, tudo bem?", contact);
 
     const r = await preencherModeloDeMensagem(deps(db), {
       templateId: "t-boasvindas",
@@ -82,18 +82,18 @@ describe("preencher modelo — {{nome}} pela régua de nomeDoContato", () => {
     expect(r.lacunas).toEqual([]);
   });
 
-  it("name nulo e display_name vazio: {{nome}} vira lacuna, não string vazia escondida", async () => {
-    // Sem nome de gente e sem pushName, a régua devolve `null` e o render
-    // trata como lacuna — o operador VÊ o que falta antes de mandar.
-    const contato = {
+  it("null name and empty display_name: {{nome}} becomes a gap, not an empty hidden string", async () => {
+
+
+    const contact = {
       id: "c-sem-nome",
       organization_id: ORG_ID,
       name: null,
-      display_name: "Contato 543134@lid", // identificador técnico: a régua recusa
+      display_name: "Contato 543134@lid",
       phone_number: "+5511999998888",
       email: null,
     };
-    const db = comModelo("Olá {{nome}}, tudo bem?", contato);
+    const db = withTemplate("Olá {{nome}}, tudo bem?", contact);
 
     const r = await preencherModeloDeMensagem(deps(db), {
       templateId: "t-boasvindas",
@@ -104,8 +104,8 @@ describe("preencher modelo — {{nome}} pela régua de nomeDoContato", () => {
     expect(r.lacunas).toEqual(["nome"]);
   });
 
-  it("com texto de reserva, o nome vazio sai a reserva e não vira lacuna", async () => {
-    const contato = {
+  it("with reservation text, the empty name leaves the reservation and does not become a gap", async () => {
+    const contact = {
       id: "c-sem-nome",
       organization_id: ORG_ID,
       name: null,
@@ -113,7 +113,7 @@ describe("preencher modelo — {{nome}} pela régua de nomeDoContato", () => {
       phone_number: "+5511999998888",
       email: null,
     };
-    const db = comModelo('Olá {{nome|"aluno"}}, tudo bem?', contato);
+    const db = withTemplate('Olá {{nome|"aluno"}}, tudo bem?', contact);
 
     const r = await preencherModeloDeMensagem(deps(db), {
       templateId: "t-boasvindas",
@@ -124,8 +124,8 @@ describe("preencher modelo — {{nome}} pela régua de nomeDoContato", () => {
     expect(r.lacunas).toEqual([]);
   });
 
-  it("{{saudacao}} sem instante do envio volta intacta — e é lacuna, como era quando saía vazia", async () => {
-    const contato = {
+  it("{{saudacao}} without the moment of sending it comes back intact — and it is empty, as it was when it came out empty", async () => {
+    const contact = {
       id: "c-misto",
       organization_id: ORG_ID,
       name: "Marcos",
@@ -133,7 +133,7 @@ describe("preencher modelo — {{nome}} pela régua de nomeDoContato", () => {
       phone_number: "+5511999998888",
       email: null,
     };
-    const db = comModelo("{{saudacao}}, {{nome}}!", contato);
+    const db = withTemplate("{{saudacao}}, {{nome}}!", contact);
 
     const r = await preencherModeloDeMensagem(deps(db), {
       templateId: "t-boasvindas",

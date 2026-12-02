@@ -17,7 +17,6 @@ import { aiAccessUpdateSchema, type AiAccessMode } from "@/lib/ai/elegibilidade/
 
 interface Access { mode: AiAccessMode; test_phone_numbers: string[] }
 
-/** Mesma porta em todos os tipos de conexão; telefones acessíveis só a administradores. */
 export function ChannelAiAccess({ channelId, phoneTesting = true }: { channelId: string; phoneTesting?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -32,12 +31,6 @@ export function ChannelAiAccess({ channelId, phoneTesting = true }: { channelId:
       {mode && <Badge variant={mode === "open" ? "neutral" : "warning"}>
         {mode === "pre_go_live" ? (phoneTesting ? t("AI in test mode") : t("AI paused")) : mode === "open" ? t("AI open to the public") : t("AI restricted by source")}
       </Badge>}
-      {/* A frase inteira por número, e não `${n} ${t("números…")}` montado por
-          pedaços: com um único testador o cartão dizia "1 números de teste
-          autorizados" — achado olhando a tela, que é o único jeito de achar
-          concordância. E montar por pedaços não sobrevive à tradução: em
-          espanhol a forma muda junto. Lista vazia é o estado inicial de todo
-          canal novo e merece a frase que diz o que fazer, não um "0". */}
       {mode === "pre_go_live" && <p className="text-xs text-muted-foreground">
         {(() => {
           if (!phoneTesting) return t("Messages arrive for human support. AI is paused on this channel.");
@@ -72,7 +65,7 @@ export function ChannelAiAccess({ channelId, phoneTesting = true }: { channelId:
 
 function AccessForm({ channelId, initial, onClose, phoneTesting }: { channelId: string; initial: Access; onClose: () => void; phoneTesting: boolean }) {
   const t = useT();
-  const telefoneExemplo = useTelefoneExemplo();
+  const phoneExample = useTelefoneExemplo();
   const id = useId();
   const qc = useQueryClient();
   const [numbers, setNumbers] = useState(initial.test_phone_numbers.join("\n"));
@@ -85,8 +78,7 @@ function AccessForm({ channelId, initial, onClose, phoneTesting }: { channelId: 
       mode, test_phone_numbers: phoneTesting ? numbers.split("\n").map(n => n.trim()).filter(Boolean) : [],
     });
     if (!parsed.success) {
-      // O exemplo é o do país da organização, não um celular brasileiro escrito na frase.
-      setError(t("Use one phone number with country code per line, for example {exemplo}.").replace("{exemplo}", () => telefoneExemplo));
+      setError(t("Use one phone number with country code per line, for example {exemplo}.").replace("{exemplo}", () => phoneExample));
       return;
     }
     setBusy(true);
@@ -120,7 +112,7 @@ function AccessForm({ channelId, initial, onClose, phoneTesting }: { channelId: 
         <Textarea id={id} rows={6} value={numbers} disabled={busy}
           onChange={e => { setNumbers(e.target.value); setError(null); }}
           aria-invalid={Boolean(error)} aria-describedby={`${id}-help`}
-          placeholder={telefoneExemplo} />
+          placeholder={phoneExample} />
         <p id={`${id}-help`} className="text-sm text-muted-foreground">
           {t("One phone number with country code per line. An empty list in test mode blocks all automatic replies.")}
         </p>

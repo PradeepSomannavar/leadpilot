@@ -1,7 +1,7 @@
-/**
- * Helpers de SQL cru pro E2E de jornada completa (Task 8.3):
- * `tests/e2e/followup-journey.spec.ts`.
- */
+
+
+
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 import pg from "pg";
@@ -39,8 +39,8 @@ async function main(): Promise<void> {
 
   try {
     switch (cmd) {
-      // ---- prepara os fixtures de agente pra PUBLICAR (não só salvar draft)
-      // ---- — a credential nasce sem validated_at e a sessão nasce 'STARTING' …
+
+
       case "prepare-agent-fixtures": {
         const creds = loadCreds();
         const fixtures = creds.followup_agent_fixtures;
@@ -58,8 +58,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- seed-silent-contact <thresholdMinutes> <tag> — contato novo +
-      // ---- conversa cujo last_inbound_at já é mais velho que o threshold do …
+
+
       case "seed-silent-contact": {
         const thresholdMinutes = Number(args[0]);
         const tag = args[1] ?? "journey";
@@ -84,8 +84,8 @@ async function main(): Promise<void> {
         );
         const conversationId = convRows[0]!.id;
 
-        // A MENSAGEM PRECISA EXISTIR, e carimbada — mesma correção feita em
-        // `e2e-elegibilidade-helpers.ts`, e pelo mesmo motivo.
+
+
         await pool.query(
           `insert into messages
              (organization_id, conversation_id, channel_session_id, contact_id,
@@ -103,8 +103,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- abrir-caso <conversationId> [source] — abre um agent_case como o
-      // ---- agente abre, e é setup legítimo:
+
+
       case "abrir-caso": {
         const conversationId = args[0];
         const source = args[1] ?? "agent";
@@ -128,8 +128,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- fechar-caso <caseId> — o outro lado do laço. O UPDATE de status
-      // ---- dispara `ai.case_closed`, que cancela o follow-up nascido dele.
+
+
       case "fechar-caso": {
         const caseId = args[0];
         if (!caseId) throw new Error("caseId obrigatório");
@@ -143,7 +143,7 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- fast-forward-enrollment <enrollmentId> — pula o relógio:
+
       case "fast-forward-enrollment": {
         const enrollmentId = args[0];
         if (!enrollmentId) throw new Error("enrollmentId obrigatório");
@@ -166,8 +166,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- find-enrollment <orgId> <pointerId> <contactId> — usado logo
-      // ---- após a varredura de silêncio pra descobrir o id que ela criou …
+
+
       case "find-enrollment": {
         const [orgId, pointerId, contactId] = args;
         if (!orgId || !pointerId || !contactId)
@@ -182,8 +182,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- find-job <contactId> <purpose> — última linha de job_queue
-      // ---- (kind='followup_turn') que o engine REALMENTE enfileirou pro …
+
+
       case "find-job": {
         const [contactId, purpose] = args;
         if (!contactId || !purpose) throw new Error("contactId, purpose obrigatórios");
@@ -197,8 +197,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- simulate-inbound <orgId> <conversationId> <contactId> <channelSessionId> <body>
-      // ---- — insere a mensagem inbound + atualiza a conversa + emite …
+
+
       case "simulate-inbound": {
         const [orgId, conversationId, contactId, channelSessionId, body] = args;
         if (!orgId || !conversationId || !contactId || !channelSessionId || !body) {
@@ -264,8 +264,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- cleanup-flow-enrollments <pointerId> — apaga TODOS os enrollments
-      // ---- de um pointer, não só o do contato desta run.
+
+
       case "cleanup-flow-enrollments": {
         const pointerId = args[0];
         if (!pointerId) throw new Error("pointerId obrigatório");
@@ -281,8 +281,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- cleanup-contact <contactId> — apaga o que a jornada semeou
-      // ---- (mensagens → eventos de enrollment → enrollments → conversas → …
+
+
       case "cleanup-contact": {
         const contactId = args[0];
         if (!contactId) throw new Error("contactId obrigatório");

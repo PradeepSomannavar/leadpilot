@@ -1,33 +1,33 @@
 #!/usr/bin/env bash
-# Prova a rede do Supabase self-hosted no mesmo host (SUPABASE_DOCKER_NETWORK).
+# Test the Supabase network self-hosted on the same host (SUPABASE_DOCKER_NETWORK).
 #
 #   bash tests/shell/rede-supabase-self-hosted.test.sh
 #
-# Problema: com o Supabase em outro compose no mesmo servidor, o SUPABASE_DB_URL
-# aponta para `supabase-db`, nome que só resolve dentro da rede desse compose.
-# `docker network connect` feito à mão some a cada `up -d` que recria o contêiner
-# — inclusive o da atualização pela tela, que vê o worker cair e faz rollback.
+# Problem: with Supabase in another compose on the same server, SUPABASE_DB_URL points
+# to `supabase-db`, a name that only resolves within the network of that compose.
+# Handmade `docker network connect` disappears with each `up -d` that recreates the
+# container — including the update from the screen, which sees the worker fall and rolls back.
 #
-# O que está sob prova:
-#   1. Sem a variável, dc()/dc_files() não mudam (instalação existente intacta).
-#   2. Com a variável e a rede existindo, dc() leva o overlay e dc_files() ensina
-#      o mesmo comando.
-#   3. Com a variável mas a rede inexistente, o overlay NÃO entra (uma rede
+# What is under test:
+#   1. Without the variable, dc()/dc_files() do not change (existing installation intact).
+#   2. With the variable and network existing, dc() takes the overlay and dc_files() teaches
+#      the same command.
+#   3. With the variable but the network non-existent, the overlay does NOT enter (a network
 #      `external` ausente derrubaria o `up` inteiro).
-#   4. O install.sh (gêmeo, roda antes do clone) anda junto com o _common.sh.
+#   4. The install.sh (twin, runs before the clone) runs together with the _common.sh.
 #   5. O overlay liga app, worker, scheduler e voice-agent a uma rede externa.
-#   6. pg_container (psql/pg_dump do kit) usa a mesma rede quando
-#      PSQL_DOCKER_NETWORK está vazia — e PSQL_DOCKER_NETWORK, quando existe, vence.
-#   7. Chave declarada com a rede ausente avisa; sem a chave, silêncio.
+#   6. pg_container (psql/pg_dump from kit) uses the same network when
+#      PSQL_DOCKER_NETWORK is empty — and PSQL_DOCKER_NETWORK, when it exists, wins.
+#   7. Key declared with missing network warns; without the key, silence.
 #
-# `docker` é um dublê: registra os argumentos e só reconhece a rede em REDES_OK.
+# `docker` is a double: it records the arguments and only recognizes the network at REDES_OK.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 KIT="$REPO_ROOT/hostgator-setup-kit"
 FAILS=0
 
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   if "${@:2}"; then printf "  ✓ %s\n" "$1"; else printf "  ✗ %s\n" "$1"; FAILS=$((FAILS + 1)); fi
 }
 
@@ -45,7 +45,7 @@ STUB
 chmod +x "$WORK/bin/docker"
 DOCKER_LOG="$WORK/docker.log"
 
-roda_kit() {  # roda_kit <ENV=valor...> -- <comando>   (a partir da raiz do repositório)
+roda_kit() {  # roda_kit <ENV=value...> -- <command> (from repository root)
   local -a envs=()
   while [ "$1" != "--" ]; do envs+=("$1"); shift; done
   shift

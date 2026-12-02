@@ -8,7 +8,7 @@ import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
 import type { Contact } from "@/lib/types/contacts";
 
-/** O `patch` da API, espiado — é o corpo do PATCH que a rota receberia. */
+
 const patch = vi.fn();
 const get = vi.fn();
 
@@ -19,11 +19,11 @@ vi.mock("@/lib/api/client", () => ({
     patch: (...args: unknown[]) => patch(...args),
   },
 }));
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
+
+
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  // A ficha lê o país da org; o painel, o papel do usuário (podeCriarTarefa).
+
   useActiveOrg: () => ({ currency: "BRL", country: null, orgId: "org-1" }),
   useAuth: () => ({ user: { support: null }, activeOrg: null }),
 }));
@@ -41,11 +41,11 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
   useContactTagVocabulary: () => ({ data: [] }),
 }));
 
-const CONTATO_ID = "c0nt4t0-0000-4000-8000-000000000305";
+const CONTACT_ID = "c0nt4t0-0000-4000-8000-000000000305";
 
-/** O contato que a ficha abre: FORNECEDOR gravado na coluna. */
-const CONTATO_FORNECEDOR = {
-  id: CONTATO_ID,
+
+const CONTACT_PROVIDER = {
+  id: CONTACT_ID,
   organization_id: "org-1",
   name: "Operadora Sul",
   display_name: null,
@@ -74,21 +74,21 @@ const CONTATO_FORNECEDOR = {
   ai_opt_out: false,
 } satisfies Contact;
 
-/** O mesmo contato, cliente (o default da coluna). */
-const CONTATO_CLIENTE = { ...CONTATO_FORNECEDOR, contact_type: "cliente" } satisfies Contact;
 
-function envolver(ui: ReactNode) {
+const CONTACT_CUSTOMER = { ...CONTACT_PROVIDER, contact_type: "cliente" } satisfies Contact;
+
+function involve(ui: ReactNode) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
-/** O corpo do PATCH que o `Salvar` mandou (prova o que a rota receberia). */
-function corpoDoPatch(): Record<string, unknown> {
+
+function bodyPatch(): Record<string, unknown> {
   expect(patch, "a ficha não mandou PATCH nenhum").toHaveBeenCalled();
-  const [, enviado] = patch.mock.calls.at(-1) as [string, Record<string, unknown>];
-  return enviado;
+  const [, sent] = patch.mock.calls.at(-1) as [string, Record<string, unknown>];
+  return sent;
 }
 
 beforeEach(() => {
@@ -97,7 +97,7 @@ beforeEach(() => {
   Element.prototype.releasePointerCapture = vi.fn();
   Element.prototype.scrollIntoView = vi.fn();
   patch.mockReset();
-  patch.mockResolvedValue({ data: { contact: CONTATO_FORNECEDOR } });
+  patch.mockResolvedValue({ data: { contact: CONTACT_PROVIDER } });
   get.mockReset();
   get.mockResolvedValue({
     data: { leads: [], orders: [], activities: [], demandas: [], fatos: [], historico: [] },
@@ -108,76 +108,76 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("ficha do contato — o seletor de tipo (issue 3005, fatia 1)", () => {
-  it("abre com o tipo da COLUNA, e não com o padrão", async () => {
-    envolver(<EditContactDialog contact={CONTATO_FORNECEDOR} open onOpenChange={vi.fn()} />);
+describe("contact card — the type selector (issue 3005, slice 1)", () => {
+  it("opens with the COLUMN type, not the default", async () => {
+    involve(<EditContactDialog contact={CONTACT_PROVIDER} open onOpenChange={vi.fn()} />);
 
-    // O gatilho do Radix mostra o valor atual: 'fornecedor' gravado aparece —
-    // se o diálogo abrisse sempre 'cliente', este caso cai.
-    const gatilho = await screen.findByRole("combobox", { name: "Contact type" });
-    expect(gatilho).toHaveTextContent("Supplier");
+
+
+    const trigger = await screen.findByRole("combobox", { name: "Contact type" });
+    expect(trigger).toHaveTextContent("Supplier");
   });
 
-  it("trocar para Fornecedor e salvar persiste o tipo no PATCH", async () => {
+  it("changing to Supplier and saving persists the type in PATCH", async () => {
     const user = userEvent.setup({ delay: null });
-    envolver(<EditContactDialog contact={CONTATO_CLIENTE} open onOpenChange={vi.fn()} />);
+    involve(<EditContactDialog contact={CONTACT_CUSTOMER} open onOpenChange={vi.fn()} />);
 
-    // Cliente gravado: o gatilho abre em Cliente (o default do banco).
-    const gatilho = await screen.findByRole("combobox", { name: "Contact type" });
-    expect(gatilho).toHaveTextContent("Client");
 
-    await user.click(gatilho);
+    const trigger = await screen.findByRole("combobox", { name: "Contact type" });
+    expect(trigger).toHaveTextContent("Client");
+
+    await user.click(trigger);
     await user.click(await screen.findByRole("option", { name: "Supplier" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(patch).toHaveBeenCalled());
-    // O caminho de escrita da ficha: o tipo VAI no payload, com o valor escolhido.
-    expect(patch.mock.calls.at(-1)?.[0]).toBe(`/api/v1/contacts/${CONTATO_ID}`);
-    expect(corpoDoPatch().contact_type).toBe("fornecedor");
+
+    expect(patch.mock.calls.at(-1)?.[0]).toBe(`/api/v1/contacts/${CONTACT_ID}`);
+    expect(bodyPatch().contact_type).toBe("fornecedor");
   });
 
-  it("salvar sem mexer no seletor mantém cliente (o padrão não vira fornecedor)", async () => {
+  it("saving without touching the selector keeps the customer (the default does not become a supplier)", async () => {
     const user = userEvent.setup({ delay: null });
-    envolver(<EditContactDialog contact={CONTATO_CLIENTE} open onOpenChange={vi.fn()} />);
+    involve(<EditContactDialog contact={CONTACT_CUSTOMER} open onOpenChange={vi.fn()} />);
 
     await screen.findByRole("combobox", { name: "Contact type" });
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(patch).toHaveBeenCalled());
-    expect(corpoDoPatch().contact_type).toBe("cliente");
+    expect(bodyPatch().contact_type).toBe("cliente");
   });
 });
 
-/** A conversa do painel — o mesmo formato que a rota de conversas devolve. */
-function conversaCom(tipo: string) {
+
+function conversationWith(type: string) {
   return {
     id: "cv-3005",
     organization_id: "org-1",
-    contact_id: CONTATO_ID,
+    contact_id: CONTACT_ID,
     tags: [],
     contacts: {
-      id: CONTATO_ID,
+      id: CONTACT_ID,
       display_name: "Operadora Sul",
       name: null,
       phone_number: "5511999",
       tags: [],
-      contact_type: tipo,
+      contact_type: type,
     },
   } as unknown as React.ComponentProps<typeof CRMSidePanel>["conversation"];
 }
 
-describe("painel da conversa — o selo do tipo (issue 3005, fatia 1)", () => {
-  it("mostra 'Fornecedor' para quem a coluna marca como fornecedor", async () => {
-    envolver(<CRMSidePanel conversation={conversaCom("fornecedor")} />);
+describe("conversation panel — the seal of sorts (issue 3005, slice 1)", () => {
+  it("shows 'Supplier' for whom the column marks as supplier", async () => {
+    involve(<CRMSidePanel conversation={conversationWith("fornecedor")} />);
 
     expect(await screen.findByText("Supplier")).toBeTruthy();
   });
 
-  it("não carimba 'cliente' em toda conversa — o padrão não tem selo", async () => {
-    envolver(<CRMSidePanel conversation={conversaCom("cliente")} />);
+  it("does not stamp 'customer' on every conversation — the pattern does not have a stamp", async () => {
+    involve(<CRMSidePanel conversation={conversationWith("cliente")} />);
 
-    // O cartão do contato renderizou (o nome está lá) e NÃO há selo de tipo:
-    // um selo em toda conversa não informaria nada (a régua do "Pessoal").
+
+
     expect(await screen.findByText("Operadora Sul")).toBeTruthy();
     expect(screen.queryByText("Supplier")).toBeNull();
   });

@@ -2,15 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const OUTRA_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const OTHER_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const USER = "11111111-1111-4111-8111-111111111111";
 const EMAIL = "atendente@exemplo.invalid";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-const estado = vi.hoisted(() => ({
-  team_invites: [] as Linha[],
-  organizations: [] as Linha[],
+const state = vi.hoisted(() => ({
+  team_invites: [] as Row[],
+  organizations: [] as Row[],
   inserts: 0,
   emailOk: false,
   serviceRole: true,
@@ -19,7 +19,7 @@ const estado = vi.hoisted(() => ({
   rpcs: [] as string[],
 }));
 
-const USUARIO_DO_DUBLÊ = {
+const USER_DO_DUBL = {
   id: "11111111-1111-4111-8111-111111111111",
   email: "dono@qa.local",
   full_name: "Dona",
@@ -29,15 +29,15 @@ const USUARIO_DO_DUBLÊ = {
 };
 
 vi.mock("next/navigation", () => ({
-  redirect: (destino: string) => {
-    throw new Error(`REDIRECT:${destino}`);
+  redirect: (destination: string) => {
+    throw new Error(`REDIRECT:${destination}`);
   },
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ set: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/audit", () => ({
   audit: async () => undefined,
-  isServiceRoleConfigured: () => estado.serviceRole,
+  isServiceRoleConfigured: () => state.serviceRole,
 }));
 vi.mock("@/lib/branding/saida", () => ({
   NEUTROS_DE_SAIDA: { texto: "#111111", suave: "#666666", fundo: "#f5f5f5", linha: "#dddddd" },
@@ -51,91 +51,91 @@ vi.mock("@/lib/branding/saida", () => ({
 }));
 vi.mock("@/lib/email/roteador", () => ({
   sendEmail: async () =>
-    estado.emailOk ? { ok: true, via: "smtp" } : { ok: false, error: "not_configured" },
+    state.emailOk ? { ok: true, via: "smtp" } : { ok: false, error: "not_configured" },
 }));
 vi.mock("@/lib/supabase/cookie-secure", () => ({ cookieSecure: () => false }));
 vi.mock("@/lib/auth/cache-curto", () => ({
   invalidarOrg: () => undefined,
   invalidarUsuario: () => undefined,
 }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso() }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => clienteFalso() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse() }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerFalse() }));
 vi.mock("@/lib/auth/server", () => ({
-  loadAuthUser: async () => USUARIO_DO_DUBLÊ,
-  resolveActiveOrg: async () => estado.orgDoOnboarding,
+  loadAuthUser: async () => USER_DO_DUBL,
+  resolveActiveOrg: async () => state.orgDoOnboarding,
 }));
 vi.mock("@/lib/auth/require-role", () => ({
-  requireRole: async () => ({ ok: true, user: USUARIO_DO_DUBLÊ, org: estado.orgDaLeitura }),
+  requireRole: async () => ({ ok: true, user: USER_DO_DUBL, org: state.orgDaLeitura }),
 }));
 
-interface Consulta {
+interface Query {
   table: string;
   op: "select" | "insert" | "update" | "delete" | null;
   filtros: Array<[string, unknown]>;
-  payload: Linha | null;
+  payload: Row | null;
 }
 
-function clienteFalso() {
-  const abrir = (table: string) => {
-    const q: Consulta = { table, op: null, filtros: [], payload: null };
-    const linhasDa = (): Linha[] => {
-      if (table === "team_invites") return estado.team_invites;
-      if (table === "organizations") return estado.organizations;
+function customerFalse() {
+  const open = (table: string) => {
+    const q: Query = { table, op: null, filtros: [], payload: null };
+    const rowsOf = (): Row[] => {
+      if (table === "team_invites") return state.team_invites;
+      if (table === "organizations") return state.organizations;
       return [];
     };
-    const casa = (l: Linha) => q.filtros.every(([coluna, valor]) => l[coluna] === valor);
+    const home = (l: Row) => q.filtros.every(([column, value]) => l[column] === value);
 
-    const executar = (): { data: unknown; error: unknown } => {
-      const linhas = linhasDa();
+    const run = (): { data: unknown; error: unknown } => {
+      const rows = rowsOf();
       if (q.op === "insert") {
-        estado.inserts += 1;
+        state.inserts += 1;
         if (table === "team_invites") {
-          const novo = q.payload as Linha;
-          const pendenteIgual = linhas.some(
+          const newValue = q.payload as Row;
+          const pendingIgual = rows.some(
             (l) =>
-              l.organization_id === novo.organization_id &&
-              String(l.email).toLowerCase() === String(novo.email).toLowerCase() &&
+              l.organization_id === newValue.organization_id &&
+              String(l.email).toLowerCase() === String(newValue.email).toLowerCase() &&
               l.accepted_at == null &&
               l.revoked_at == null,
           );
-          if (pendenteIgual) {
+          if (pendingIgual) {
             throw new Error(
               'duplicate key value violates unique constraint "team_invites_um_pendente_por_email_idx"',
             );
           }
-          const agora = new Date().toISOString();
-          const linha: Linha = {
-            created_at: agora,
-            last_sent_at: agora,
+          const now = new Date().toISOString();
+          const row: Row = {
+            created_at: now,
+            last_sent_at: now,
             resend_count: 0,
             email_dispatched: false,
             accepted_at: null,
             accepted_by: null,
             revoked_at: null,
             revoked_by: null,
-            ...novo,
+            ...newValue,
           };
-          linhas.push(linha);
-          return { data: [linha], error: null };
+          rows.push(row);
+          return { data: [row], error: null };
         }
-        const linha = { ...(q.payload as Linha) };
-        linhas.push(linha);
-        return { data: [linha], error: null };
+        const row = { ...(q.payload as Row) };
+        rows.push(row);
+        return { data: [row], error: null };
       }
       if (q.op === "update") {
-        const alvo = linhas.filter(casa);
-        for (const l of alvo) Object.assign(l, q.payload);
-        return { data: alvo, error: null };
+        const target = rows.filter(home);
+        for (const l of target) Object.assign(l, q.payload);
+        return { data: target, error: null };
       }
       if (q.op === "delete") {
-        const alvo = linhas.filter(casa);
-        for (const l of alvo) {
-          const i = linhas.indexOf(l);
-          if (i >= 0) linhas.splice(i, 1);
+        const target = rows.filter(home);
+        for (const l of target) {
+          const i = rows.indexOf(l);
+          if (i >= 0) rows.splice(i, 1);
         }
-        return { data: alvo, error: null };
+        return { data: target, error: null };
       }
-      return { data: linhas.filter(casa), error: null };
+      return { data: rows.filter(home), error: null };
     };
 
     const b: Record<string, unknown> = {
@@ -143,12 +143,12 @@ function clienteFalso() {
         if (q.op === null) q.op = "select";
         return b;
       },
-      insert: (payload: Linha) => {
+      insert: (payload: Row) => {
         q.op = "insert";
         q.payload = payload;
         return b;
       },
-      update: (payload: Linha) => {
+      update: (payload: Row) => {
         q.op = "update";
         q.payload = payload;
         return b;
@@ -157,38 +157,38 @@ function clienteFalso() {
         q.op = "delete";
         return b;
       },
-      eq: (coluna: string, valor: unknown) => {
-        q.filtros.push([coluna, valor]);
+      eq: (column: string, value: unknown) => {
+        q.filtros.push([column, value]);
         return b;
       },
-      is: (coluna: string, valor: unknown) => {
-        q.filtros.push([coluna, valor]);
+      is: (column: string, value: unknown) => {
+        q.filtros.push([column, value]);
         return b;
       },
       order: () => b,
       limit: () => b,
       maybeSingle: async () => {
-        const r = executar();
-        return { data: (r.data as Linha[])[0] ?? null, error: r.error };
+        const r = run();
+        return { data: (r.data as Row[])[0] ?? null, error: r.error };
       },
       single: async () => {
-        const r = executar();
-        return { data: (r.data as Linha[])[0] ?? null, error: r.error };
+        const r = run();
+        return { data: (r.data as Row[])[0] ?? null, error: r.error };
       },
-      then: (ok: (v: unknown) => unknown, no?: (e: unknown) => unknown) =>
-        Promise.resolve(executar()).then(ok, no),
+      then: (ok: (v: unknown) => unknown, inValue?: (e: unknown) => unknown) =>
+        Promise.resolve(run()).then(ok, inValue),
     };
     return b;
   };
 
   return {
-    from: abrir,
-    rpc: async (nome: string) => {
-      estado.rpcs.push(nome);
-      if (nome === "fn_accept_team_invite") {
+    from: open,
+    rpc: async (name: string) => {
+      state.rpcs.push(name);
+      if (name === "fn_accept_team_invite") {
         return { data: { id: "membership-1", changed: true }, error: null };
       }
-      // `fn_limite_do_plano` → null = sem limite de assentos nesta instalação.
+
       return { data: null, error: null };
     },
     auth: {
@@ -206,8 +206,8 @@ import { POST as convidarPelaAbaMembros } from "@/app/api/v1/team/invite/route";
 import { aplicarConvite } from "@/lib/auth/aplicar-convite";
 import { verifyInviteToken } from "@/lib/auth/invite-token";
 
-/** O `redirect` terminal do sucesso é sinal, não falha: engole só ele. */
-async function convidarNoOnboarding(payload: {
+
+async function inviteInOnboarding(payload: {
   invitations: { email: string; role: "viewer" | "agent" | "manager" | "admin" }[];
   skip?: boolean;
 }) {
@@ -219,35 +219,35 @@ async function convidarNoOnboarding(payload: {
   }
 }
 
-/** Lê a aba Membros como o manager/admin da org ativa. */
-async function abaMembros(): Promise<
+
+async function tabMembers(): Promise<
   Array<{ id: string; email: string; role: string; status: string; accept_url: string | null }>
 > {
-  const res = await listarConvites(new NextRequest("http://localhost/api/v1/team/invites"));
-  const body = (await res.json()) as { data: never[] };
+  const response = await listarConvites(new NextRequest("http://localhost/api/v1/team/invites"));
+  const body = (await response.json()) as { data: never[] };
   return body.data;
 }
 
-function tokenDoLink(acceptUrl: string): string {
+function tokenLink(acceptUrl: string): string {
   return acceptUrl.split("/team/accept-invite/")[1] ?? "";
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  estado.team_invites = [];
-  estado.organizations = [{ id: ORG, onboarding_state: {}, onboarded_at: null }];
-  estado.inserts = 0;
-  estado.emailOk = false;
-  estado.serviceRole = true;
-  estado.orgDoOnboarding = { orgId: ORG, name: "Empresa do Onboarding", role: "admin" };
-  estado.orgDaLeitura = { orgId: ORG, name: "Empresa do Onboarding", role: "admin" };
-  estado.rpcs = [];
+  state.team_invites = [];
+  state.organizations = [{ id: ORG, onboarding_state: {}, onboarded_at: null }];
+  state.inserts = 0;
+  state.emailOk = false;
+  state.serviceRole = true;
+  state.orgDoOnboarding = { orgId: ORG, name: "Empresa do Onboarding", role: "admin" };
+  state.orgDaLeitura = { orgId: ORG, name: "Empresa do Onboarding", role: "admin" };
+  state.rpcs = [];
 });
 
-describe("convite do onboarding vira linha em team_invites", () => {
-  it("⭐ convite do passo 6 grava a linha e aparece na aba Membros (o defeito da #4055)", async () => {
-    // Instalação sem e-mail: é o caso da issue (v1.101.0 em VPS sem SMTP).
-    const r = await convidarNoOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
+describe("onboarding invitation becomes a line in team_invites", () => {
+  it("⭐ invitation from step 6 saves the line and appears in the Members tab (the defect in #4055)", async () => {
+
+    const r = await inviteInOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
 
     expect(r).toEqual({
       ok: true,
@@ -256,116 +256,116 @@ describe("convite do onboarding vira linha em team_invites", () => {
       undelivered: [{ email: EMAIL, accept_url: expect.stringContaining("/team/accept-invite/") }],
     });
 
-    // Sem o conserto, `estado.team_invites` fica VAZIO aqui — o RED literal.
-    expect(estado.team_invites).toHaveLength(1);
-    const linha = estado.team_invites[0]!;
-    expect(linha).toMatchObject({
+
+    expect(state.team_invites).toHaveLength(1);
+    const row = state.team_invites[0]!;
+    expect(row).toMatchObject({
       organization_id: ORG,
       email: EMAIL,
       role: "agent",
       invited_by: USER,
       email_dispatched: false,
     });
-    expect(Date.parse(String(linha.expires_at))).toBeGreaterThan(Date.now());
+    expect(Date.parse(String(row.expires_at))).toBeGreaterThan(Date.now());
 
-    // O link copiado na tela carrega o `id` DA LINHA — é o que torna revogar e
-    // aceitar possíveis depois (token não é órfão).
+
+
     const payload = verifyInviteToken(
-      tokenDoLink((r?.ok ? r.undelivered?.[0]?.accept_url : "") ?? ""),
+      tokenLink((r?.ok ? r.undelivered?.[0]?.accept_url : "") ?? ""),
     );
     expect(payload).not.toBeNull();
-    expect(payload?.invite_id).toBe(linha.id);
+    expect(payload?.invite_id).toBe(row.id);
     expect(payload?.email).toBe(EMAIL);
     expect(payload?.organization_id).toBe(ORG);
     expect(payload?.role).toBe("agent");
 
-    // A aba Membros (leitura) mostra o convite pendente com link copiável.
-    const membros = await abaMembros();
-    expect(membros).toHaveLength(1);
-    expect(membros[0]).toMatchObject({ id: linha.id, email: EMAIL, role: "agent", status: "pendente" });
-    expect(membros[0]?.accept_url).toContain("/team/accept-invite/");
+
+    const members = await tabMembers();
+    expect(members).toHaveLength(1);
+    expect(members[0]).toMatchObject({ id: row.id, email: EMAIL, role: "agent", status: "pendente" });
+    expect(members[0]?.accept_url).toContain("/team/accept-invite/");
   });
 
-  it("com e-mail configurado o convite sai e a linha nasce como enviada", async () => {
-    estado.emailOk = true;
+  it("With the email configured, the invitation goes out and the line appears as sent", async () => {
+    state.emailOk = true;
 
-    await convidarNoOnboarding({ invitations: [{ email: EMAIL, role: "manager" }] });
+    await inviteInOnboarding({ invitations: [{ email: EMAIL, role: "manager" }] });
 
-    expect(estado.team_invites).toHaveLength(1);
-    expect(estado.team_invites[0]).toMatchObject({
+    expect(state.team_invites).toHaveLength(1);
+    expect(state.team_invites[0]).toMatchObject({
       email: EMAIL,
       role: "manager",
       email_dispatched: true,
     });
-    const membros = await abaMembros();
-    expect(membros[0]?.status).toBe("pendente");
+    const members = await tabMembers();
+    expect(members[0]?.status).toBe("pendente");
   });
 });
 
-describe("lado oposto (a) — o convite pela aba Membros continua igual", () => {
-  it("POST /api/v1/team/invite grava a linha pelo mesmo caminho canônico", async () => {
-    const res = await convidarPelaAbaMembros(
+describe("opposite side (a) — the invitation through the Members tab remains the same", () => {
+  it("POST /api/v1/team/invite writes the line to the same canonical path", async () => {
+    const response = await convidarPelaAbaMembros(
       new NextRequest("http://localhost/api/v1/team/invite", {
         method: "POST",
         body: JSON.stringify({ invitations: [{ email: EMAIL, role: "agent" }] }),
       }),
     );
 
-    expect(res.status).toBe(201);
-    expect(estado.team_invites).toHaveLength(1);
-    expect(estado.team_invites[0]).toMatchObject({ email: EMAIL, role: "agent", invited_by: USER });
-    expect((await abaMembros())[0]?.email).toBe(EMAIL);
+    expect(response.status).toBe(201);
+    expect(state.team_invites).toHaveLength(1);
+    expect(state.team_invites[0]).toMatchObject({ email: EMAIL, role: "agent", invited_by: USER });
+    expect((await tabMembers())[0]?.email).toBe(EMAIL);
   });
 });
 
-describe("lado oposto (b) — o mesmo e-mail duas vezes não duplica", () => {
-  it("o segundo convite RENOVA a linha pendente (mesmo id, resend_count 1)", async () => {
-    await convidarNoOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
-    const primeiro = { ...estado.team_invites[0]! };
+describe("opposite side (b) — the same email twice does not duplicate", () => {
+  it("the second invite RENEWS the pending row (same id, resend_count 1)", async () => {
+    await inviteInOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
+    const first = { ...state.team_invites[0]! };
 
-    await convidarNoOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
+    await inviteInOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
 
-    // O dublê recusa INSERT duplicado (índice único parcial): se a action
-    // tentasse inserir de novo, este teste estouraria em vez de passar.
-    expect(estado.team_invites).toHaveLength(1);
-    expect(estado.team_invites[0]?.id).toBe(primeiro.id);
-    expect(estado.team_invites[0]?.resend_count).toBe(1);
-    expect(estado.inserts).toBe(1);
+
+
+    expect(state.team_invites).toHaveLength(1);
+    expect(state.team_invites[0]?.id).toBe(first.id);
+    expect(state.team_invites[0]?.resend_count).toBe(1);
+    expect(state.inserts).toBe(1);
   });
 });
 
-describe("lado oposto (c) — revogar funciona para o convite do onboarding", () => {
-  it("o admin revoga e o link deixa de valer", async () => {
-    const r = await convidarNoOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
+describe("opposite side (c) — revoke works for onboarding invite", () => {
+  it("the admin revokes it and the link is no longer valid", async () => {
+    const r = await inviteInOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
     const link = r?.ok ? (r.undelivered?.[0]?.accept_url ?? "") : "";
-    const payload = verifyInviteToken(tokenDoLink(link));
-    const linha = estado.team_invites[0]!;
+    const payload = verifyInviteToken(tokenLink(link));
+    const row = state.team_invites[0]!;
 
-    const res = await revogarConvite(
-      new NextRequest(`http://localhost/api/v1/team/invites/${String(linha.id)}/revoke`, {
+    const response = await revogarConvite(
+      new NextRequest(`http://localhost/api/v1/team/invites/${String(row.id)}/revoke`, {
         method: "POST",
       }),
-      { params: Promise.resolve({ id: String(linha.id) }) },
+      { params: Promise.resolve({ id: String(row.id) }) },
     );
 
-    expect(res.status).toBe(200);
-    expect(estado.team_invites[0]?.revoked_at).not.toBeNull();
+    expect(response.status).toBe(200);
+    expect(state.team_invites[0]?.revoked_at).not.toBeNull();
 
-    // Revogado = o aceite recusa, apesar do token assinado e no prazo.
+
     if (!payload) throw new Error("o link do onboarding não decodificou");
     expect(await aplicarConvite({ userId: USER, payload })).toEqual({
       ok: false,
       motivo: "invalid_or_expired",
     });
-    expect(estado.rpcs).not.toContain("fn_accept_team_invite");
+    expect(state.rpcs).not.toContain("fn_accept_team_invite");
   });
 });
 
-describe("lado oposto (d) — aceitar o convite do onboarding cria o membro", () => {
-  it("o token do onboarding casa com a linha e fecha o convite como aceito", async () => {
-    const r = await convidarNoOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
+describe("opposite side (d) — accepting the onboarding invitation creates the member", () => {
+  it("the onboarding token matches the line and closes the invitation as accepted", async () => {
+    const r = await inviteInOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
     const payload = verifyInviteToken(
-      tokenDoLink((r?.ok ? r.undelivered?.[0]?.accept_url : "") ?? ""),
+      tokenLink((r?.ok ? r.undelivered?.[0]?.accept_url : "") ?? ""),
     );
     if (!payload) throw new Error("o link do onboarding não decodificou");
 
@@ -375,53 +375,53 @@ describe("lado oposto (d) — aceitar o convite do onboarding cria o membro", ()
       mudou: true,
     });
 
-    expect(estado.rpcs).toContain("fn_accept_team_invite");
-    expect(estado.team_invites[0]?.accepted_at).not.toBeNull();
-    expect(estado.team_invites[0]?.accepted_by).toBe(USER);
-    // Aceito sai da lista de pendentes da aba Membros (status derivado).
-    expect((await abaMembros())[0]?.status).toBe("aceito");
+    expect(state.rpcs).toContain("fn_accept_team_invite");
+    expect(state.team_invites[0]?.accepted_at).not.toBeNull();
+    expect(state.team_invites[0]?.accepted_by).toBe(USER);
+
+    expect((await tabMembers())[0]?.status).toBe("aceito");
   });
 });
 
-describe("lado oposto (e) — outra organização não vê o convite", () => {
-  it("manager da org B lê zero convites da org A", async () => {
-    await convidarNoOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
-    estado.orgDaLeitura = { orgId: OUTRA_ORG, name: "Outra Empresa", role: "manager" };
+describe("opposite side (e) — other organization does not see the invitation", () => {
+  it("manager from org B reads zero invitations from org A", async () => {
+    await inviteInOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
+    state.orgDaLeitura = { orgId: OTHER_ORG, name: "Outra Empresa", role: "manager" };
 
-    expect(await abaMembros()).toEqual([]);
+    expect(await tabMembers()).toEqual([]);
   });
 });
 
-describe("lado oposto (f) — onboarding pulado não grava nada", () => {
-  it("pular o passo 6 não cria linha nem insere", async () => {
-    await convidarNoOnboarding({ invitations: [], skip: true });
+describe("opposite side (f) — skipped onboarding does not record anything", () => {
+  it("Skipping step 6 does not create line or insert", async () => {
+    await inviteInOnboarding({ invitations: [], skip: true });
 
-    expect(estado.team_invites).toEqual([]);
-    expect(estado.inserts).toBe(0);
+    expect(state.team_invites).toEqual([]);
+    expect(state.inserts).toBe(0);
   });
 });
 
-describe("lado oposto (g) — e-mail inválido continua recusado", () => {
-  it("endereço sem domínio volta invalid_input e não grava", async () => {
-    const r = await convidarNoOnboarding({
+describe("opposite side (g) — invalid email remains declined", () => {
+  it("address without domain returns invalid_input and does not record", async () => {
+    const r = await inviteInOnboarding({
       invitations: [{ email: "atendente@", role: "agent" }],
     });
 
     expect(r?.ok).toBe(false);
     expect(r && !r.ok && r.error).toBe("invalid_input");
-    expect(estado.team_invites).toEqual([]);
-    expect(estado.inserts).toBe(0);
+    expect(state.team_invites).toEqual([]);
+    expect(state.inserts).toBe(0);
   });
 });
 
-describe("sem service-role — degrada para só-token, como a rota canônica", () => {
-  it("o link continua valendo e a aba Membros fica vazia (nada a listar)", async () => {
-    estado.serviceRole = false;
+describe("no service-role — degrades to token-only, like the canonical route", () => {
+  it("the link is still valid and the Members tab is empty (nothing to list)", async () => {
+    state.serviceRole = false;
 
-    const r = await convidarNoOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
+    const r = await inviteInOnboarding({ invitations: [{ email: EMAIL, role: "agent" }] });
 
     expect(r?.ok).toBe(true);
     expect(r?.ok && r.undelivered?.[0]?.accept_url).toContain("/team/accept-invite/");
-    expect(estado.team_invites).toEqual([]);
+    expect(state.team_invites).toEqual([]);
   });
 });

@@ -4,10 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { Conversation } from "@/lib/types/messaging";
 
-/**
- * O mínimo que a lista precisa de cada conversa do contato — o que a rota
- * `GET /api/v1/conversations?contact_id=…` já devolve (`SELECT_COLS` do …
- */
 export type ConversaDoContato = Pick<
   Conversation,
   "id" | "channel_session_id" | "status" | "last_message_at" | "assigned_to_user_name"
@@ -19,7 +15,6 @@ export type ConversaDoContato = Pick<
   } | null;
 };
 
-/** AS OUTRAS CONVERSAS DO MESMO CONTATO (#4312, defeito 3). */
 export function useConversasDoContato(contactId: string | null | undefined, enabled: boolean) {
   return useQuery({
     queryKey: ["conversas-do-contato", contactId],

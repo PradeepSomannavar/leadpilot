@@ -1,12 +1,9 @@
-/** O CHANGELOG é TELA DE PRODUTO, e a tela tem um teto em BYTES. */
 import type { Fragmento } from "./fragmento";
 import { montarSecao } from "./montar-secao";
 import { extractChangelogRange, extractChangelogSection } from "../system/changelog";
 
-/** Número que nenhuma release vai usar — marca a seção simulada. */
-const VERSAO_SIMULADA = "9.9.9";
+const VERSION_SIMULATED = "9.9.9";
 
-/** O teto real, lido de onde ele é APLICADO. */
 export function tetoDoAgente(agentSh: string): number {
   const m = /git show\s+"?\$\{?LATEST_TAG\}?"?:CHANGELOG\.md[^\n]*head -c (\d+)/.exec(agentSh);
   if (!m) {
@@ -18,11 +15,7 @@ export function tetoDoAgente(agentSh: string): number {
   return Number(m[1]);
 }
 
-/**
- * O rótulo que o `awk` do agente procura para PARAR de imprimir, lido do
- * próprio `agent.sh` pelo mesmo motivo que o teto é.
- */
-export function rotuloDeParadaDoAgente(agentSh: string): (versao: string) => string {
+export function rotuloDeParadaDoAgente(agentSh: string): (version: string) => string {
   const m = /awk -v cur="([^"]*)"/.exec(agentSh);
   if (!m?.[1]?.includes("${CURRENT#v}")) {
     throw new Error(
@@ -30,168 +23,137 @@ export function rotuloDeParadaDoAgente(agentSh: string): (versao: string) => str
         "versão instalada, esta medição precisa acompanhar em vez de ser apagada.",
     );
   }
-  return (versao: string) => m[1]!.replace("${CURRENT#v}", versao);
+  return (versionLocal: string) => m[1]!.replace("${CURRENT#v}", versionLocal);
 }
 
-interface Secao {
-  /** `1.4.0`, ou `null` para o bloco `[Não lançado]`. */
+interface Section {
   versao: string | null;
-  /** O texto da seção, do `## [` até o `## [` seguinte (exclusive). */
   texto: string;
 }
 
-/** Quebra o arquivo em cabeçalho + seções, na ordem em que aparecem. */
-function fatiar(raw: string): { cabecalho: string; secoes: Secao[] } {
-  const linhas = raw.split("\n");
-  const cortes: number[] = [];
-  linhas.forEach((linha, i) => {
-    if (/^##\s+\[/.test(linha)) cortes.push(i);
+function sliceLocal(raw: string): { cabecalho: string; secoes: Section[] } {
+  const rows = raw.split("\n");
+  const cuts: number[] = [];
+  rows.forEach((row, i) => {
+    if (/^##\s+\[/.test(row)) cuts.push(i);
   });
-  if (cortes.length === 0) throw new Error("nenhuma seção `## [...]` no CHANGELOG.md");
+  if (cuts.length === 0) throw new Error("nenhuma seção `## [...]` no CHANGELOG.md");
 
-  const cabecalho = linhas.slice(0, cortes[0]!).join("\n") + "\n";
-  const secoes: Secao[] = cortes.map((inicio, i) => {
-    const fim = cortes[i + 1] ?? linhas.length;
-    const m = /^##\s+\[([^\]]+)\]/.exec(linhas[inicio]!);
-    const rotulo = m?.[1] ?? "";
+  const header = rows.slice(0, cuts[0]!).join("\n") + "\n";
+  const sections: Section[] = cuts.map((start, i) => {
+    const end = cuts[i + 1] ?? rows.length;
+    const m = /^##\s+\[([^\]]+)\]/.exec(rows[start]!);
+    const label = m?.[1] ?? "";
     return {
-      versao: /^\d+\.\d+\.\d+$/.test(rotulo) ? rotulo : null,
-      texto: linhas.slice(inicio, fim).join("\n") + (fim < linhas.length ? "\n" : ""),
+      versao: /^\d+\.\d+\.\d+$/.test(label) ? label : null,
+      texto: rows.slice(start, end).join("\n") + (end < rows.length ? "\n" : ""),
     };
   });
-  return { cabecalho, secoes };
+  return { cabecalho: header, secoes: sections };
 }
 
-/**
- * O arquivo como ele fica DEPOIS de cortar a release — que é a única forma em
- * que a VPS o vê.
- */
-function comoFicaNaTag(raw: string, versaoFutura: string): string {
-  const { cabecalho, secoes } = fatiar(raw);
-  const naoLancado = secoes.find((s) => s.versao === null);
-  const numeradas = secoes.filter((s) => s.versao !== null);
-  const corpo = naoLancado ? naoLancado.texto.split("\n").slice(1).join("\n").replace(/^\n+/, "") : "";
+function asStaysInTag(raw: string, versionFuture: string): string {
+  const { cabecalho: headerLocal, secoes: sectionsLocal } = sliceLocal(raw);
+  const notReleased = sectionsLocal.find((s) => s.versao === null);
+  const numbered = sectionsLocal.filter((s) => s.versao !== null);
+  const body = notReleased ? notReleased.texto.split("\n").slice(1).join("\n").replace(/^\n+/, "") : "";
   return (
-    cabecalho +
+    headerLocal +
     "## [Não lançado]\n\n" +
-    `## [${versaoFutura}] — 2099-01-01\n\n` +
-    corpo +
-    numeradas.map((s) => s.texto).join("")
+    `## [${versionFuture}] — 2099-01-01\n\n` +
+    body +
+    numbered.map((s) => s.texto).join("")
   );
 }
 
-/** O arquivo como ele ficará na TAG, com a seção que os fragmentos produzem. */
-function comSecaoMontada(raw: string, fragmentos: readonly Fragmento[]): string {
-  const { cabecalho, secoes } = fatiar(raw);
-  const numeradas = secoes.filter((s) => s.versao !== null);
+function withSectionAssembled(raw: string, fragments: readonly Fragmento[]): string {
+  const { cabecalho: headerLocal2, secoes: sectionsLocal2 } = sliceLocal(raw);
+  const numberedLocal = sectionsLocal2.filter((s) => s.versao !== null);
   return (
-    cabecalho +
+    headerLocal2 +
     "## [Não lançado]\n\n" +
-    montarSecao(fragmentos, VERSAO_SIMULADA, "2099-01-01").texto +
+    montarSecao(fragments, VERSION_SIMULATED, "2099-01-01").texto +
     "\n\n" +
-    numeradas.map((s) => s.texto).join("")
+    numberedLocal.map((s) => s.texto).join("")
   );
 }
 
-/** Exatamente o que o agente manda: os primeiros N bytes do arquivo. */
-function comoChegaNaVps(texto: string, teto: number): string {
-  return Buffer.from(texto, "utf8").subarray(0, teto).toString("utf8");
+function asArrivesInVps(text: string, limit: number): string {
+  return Buffer.from(text, "utf8").subarray(0, limit).toString("utf8");
 }
 
-/**
- * A versão logo ABAIXO de `versao` no arquivo — a que o dono da VPS tem
- * instalada no caso comum (uma release de atraso), e onde o `awk` do agente …
- */
-function versaoSeguinte(texto: string, versao: string): string | null {
-  const { secoes } = fatiar(texto);
-  const i = secoes.findIndex((s) => s.versao === versao);
+function versionNext(textLocal: string, versionLocal2: string): string | null {
+  const { secoes: sectionsLocal3 } = sliceLocal(textLocal);
+  const i = sectionsLocal3.findIndex((s) => s.versao === versionLocal2);
   if (i === -1) return null;
-  return secoes[i + 1]?.versao ?? null;
+  return sectionsLocal3[i + 1]?.versao ?? null;
 }
 
-/** O payload EXATO do agente, derivado do `agent.sh` em vez de somado à mão: */
-function comoOAgenteEmite(tagueado: string, instalada: string, teto: number, agentSh: string): string {
-  const parada = rotuloDeParadaDoAgente(agentSh)(instalada);
-  const saida: string[] = [];
-  for (const linha of tagueado.split("\n")) {
-    saida.push(linha);
-    // `index($0, cur) == 1 { print; exit }`: imprime a linha do cabeçalho e para.
-    if (linha.startsWith(parada)) break;
+function asTheAgentEmits(tagged: string, installed: string, limitLocal: number, agentSh: string): string {
+  const stopped = rotuloDeParadaDoAgente(agentSh)(installed);
+  const output: string[] = [];
+  for (const rowLocal of tagged.split("\n")) {
+    output.push(rowLocal);
+    if (rowLocal.startsWith(stopped)) break;
   }
-  // `awk` termina TODO registro com `\n`, inclusive o último.
-  return Buffer.from(saida.join("\n") + "\n", "utf8").subarray(0, teto).toString("utf8");
+  return Buffer.from(output.join("\n") + "\n", "utf8").subarray(0, limitLocal).toString("utf8");
 }
 
-/** Onde a seção `versao` termina, em bytes, dentro de `texto`. */
-function fimDaSecao(texto: string, versao: string): number {
-  const { cabecalho, secoes } = fatiar(texto);
-  let offset = Buffer.byteLength(cabecalho, "utf8");
-  for (const s of secoes) {
-    const tam = Buffer.byteLength(s.texto, "utf8");
-    if (s.versao === versao) return offset + tam;
-    offset += tam;
+function endOfSection(textLocal2: string, versionLocal3: string): number {
+  const { cabecalho: headerLocal3, secoes: sectionsLocal4 } = sliceLocal(textLocal2);
+  let offset = Buffer.byteLength(headerLocal3, "utf8");
+  for (const s of sectionsLocal4) {
+    const size = Buffer.byteLength(s.texto, "utf8");
+    if (s.versao === versionLocal3) return offset + size;
+    offset += size;
   }
-  throw new Error(`seção [${versao}] não encontrada`);
+  throw new Error(`seção [${versionLocal3}] não encontrada`);
 }
 
 export interface Candidata {
-  /** Aparece no nome do caso de teste e na mensagem de falha. */
   nome: string;
-  /** A versão cuja seção se mede dentro de `texto`. */
   versao: string;
-  /** O arquivo inteiro, na forma em que a VPS o veria. */
   texto: string;
-  /** O que fazer quando esta candidata estourar — depende de QUEM pode pagar. */
   conserto: string;
 }
 
-/**
- * As candidatas que o AUTOR DO PR responde por — as duas que ele pode enxugar
- * sozinho, sem depender de release nem de fragmento de terceiro.
- */
 export function candidatasDoPr(raw: string): Candidata[] {
-  const candidatas: Candidata[] = [];
-  const { secoes } = fatiar(raw);
+  const candidates: Candidata[] = [];
+  const { secoes: sectionsLocal5 } = sliceLocal(raw);
 
-  const maisNova = secoes.find((s) => s.versao !== null);
-  if (maisNova) {
-    candidatas.push({
-      nome: `a seção numerada mais nova [${maisNova.versao}]`,
-      versao: maisNova.versao!,
+  const moreNew = sectionsLocal5.find((s) => s.versao !== null);
+  if (moreNew) {
+    candidates.push({
+      nome: `a seção numerada mais nova [${moreNew.versao}]`,
+      versao: moreNew.versao!,
       texto: raw,
-      // A mensagem não afirma se esta seção já foi taggeada — ela não sabe, e o
-      // conserto certo depende disso: antes da tag, enxugar resolve;
       conserto:
         "Se a tag desta versão ainda NÃO foi cortada, enxugue a seção. Se já foi, o texto " +
         "congelou na tag e o conserto é uma versão nova — editar aqui não alcança quem já leu.",
     });
   }
 
-  const naoLancado = secoes.find((s) => s.versao === null);
-  const temConteudo =
-    naoLancado !== undefined && naoLancado.texto.split("\n").slice(1).join("").trim().length > 0;
-  if (temConteudo) {
-    candidatas.push({
+  const notReleasedLocal = sectionsLocal5.find((s) => s.versao === null);
+  const hasContent =
+    notReleasedLocal !== undefined && notReleasedLocal.texto.split("\n").slice(1).join("").trim().length > 0;
+  if (hasContent) {
+    candidates.push({
       nome: "o [Não lançado], como ele sairá na PRÓXIMA release",
-      versao: VERSAO_SIMULADA,
-      texto: comoFicaNaTag(raw, VERSAO_SIMULADA),
+      versao: VERSION_SIMULATED,
+      texto: asStaysInTag(raw, VERSION_SIMULATED),
       conserto: "Enxugue os itens de [Não lançado].",
     });
   }
 
-  return candidatas;
+  return candidates;
 }
 
-/**
- * A candidata da CASA: a seção que os fragmentos acumulados em `.changes/` vão
- * produzir na próxima release.
- */
-export function candidataDoAcervo(raw: string, fragmentos: readonly Fragmento[]): Candidata | null {
-  if (fragmentos.length === 0) return null;
+export function candidataDoAcervo(raw: string, fragmentsLocal: readonly Fragmento[]): Candidata | null {
+  if (fragmentsLocal.length === 0) return null;
   return {
-    nome: `a seção que os ${fragmentos.length} fragmento(s) de .changes/ vão produzir`,
-    versao: VERSAO_SIMULADA,
-    texto: comSecaoMontada(raw, fragmentos),
+    nome: `a seção que os ${fragmentsLocal.length} fragmento(s) de .changes/ vão produzir`,
+    versao: VERSION_SIMULATED,
+    texto: withSectionAssembled(raw, fragmentsLocal),
     conserto:
       "O acervo é dívida da casa, não do PR: o conserto é CORTAR RELEASE (`pnpm release:cortar`), " +
       "que consome os fragmentos. Enxugar fragmento de terceiro é trabalho de quem não o escreveu.",
@@ -203,67 +165,56 @@ export interface Medida {
   conserto: string;
   /** O `head -c` do `agent.sh`. */
   teto: number;
-  /** Byte em que a seção termina dentro do arquivo tagueado. */
   fim: number;
-  /** `teto - fim`: o que ainda cabe antes do corte. Pode ser negativo. */
   folga: number;
-  /** Bytes da seção em si — a régua do aviso, derivada do próprio texto. */
   tamanhoDaSecao: number;
   cabe: boolean;
-  /** `extractChangelogRange().completa` sobre o payload exato do agente. */
   completa: boolean | null;
-  /**
-   * O bloco `### ⚠️ Requer atenção` ainda existe depois do corte.
-   * `null` quando a seção não tem aviso — versão sem ação manual não precisa.
-   */
   avisoSobrevive: boolean | null;
 }
 
-/** Uma passada só sobre a candidata; quem julga são os chamadores. */
-export function medir(candidata: Candidata, agentSh: string): Medida {
-  const { nome, conserto, versao, texto } = candidata;
-  const teto = tetoDoAgente(agentSh);
-  const fim = fimDaSecao(texto, versao);
+export function medir(candidate: Candidata, agentSh: string): Medida {
+  const { nome: name, conserto: fix, versao: versionLocal4, texto: textLocal3 } = candidate;
+  const limitLocal2 = tetoDoAgente(agentSh);
+  const endLocal = endOfSection(textLocal3, versionLocal4);
 
-  const { secoes } = fatiar(texto);
-  const secao = secoes.find((s) => s.versao === versao);
-  const tamanhoDaSecao = Buffer.byteLength(secao?.texto ?? "", "utf8");
+  const { secoes: sectionsLocal6 } = sliceLocal(textLocal3);
+  const section = sectionsLocal6.find((s) => s.versao === versionLocal4);
+  const sizeOfSection = Buffer.byteLength(section?.texto ?? "", "utf8");
 
-  const instalada = versaoSeguinte(texto, versao);
-  const completa =
-    instalada === null
+  const installedLocal = versionNext(textLocal3, versionLocal4);
+  const complete =
+    installedLocal === null
       ? null
-      : extractChangelogRange(comoOAgenteEmite(texto, instalada, teto, agentSh), versao, instalada)
+      : extractChangelogRange(asTheAgentEmits(textLocal3, installedLocal, limitLocal2, agentSh), versionLocal4, installedLocal)
           .completa;
 
-  const inteiro = extractChangelogSection(texto, versao);
-  if (inteiro === null) throw new Error(`a seção [${versao}] não foi extraída do arquivo completo`);
-  const avisoSobrevive =
-    inteiro.requiresAttention === null
+  const whole = extractChangelogSection(textLocal3, versionLocal4);
+  if (whole === null) throw new Error(`a seção [${versionLocal4}] não foi extraída do arquivo completo`);
+  const noticeSurvives =
+    whole.requiresAttention === null
       ? null
-      : extractChangelogSection(comoChegaNaVps(texto, teto), versao)?.requiresAttention != null;
+      : extractChangelogSection(asArrivesInVps(textLocal3, limitLocal2), versionLocal4)?.requiresAttention != null;
 
   return {
-    nome,
-    conserto,
-    teto,
-    fim,
-    folga: teto - fim,
-    tamanhoDaSecao,
-    cabe: fim <= teto,
-    completa,
-    avisoSobrevive,
+    nome: name,
+    conserto: fix,
+    teto: limitLocal2,
+    fim: endLocal,
+    folga: limitLocal2 - endLocal,
+    tamanhoDaSecao: sizeOfSection,
+    cabe: endLocal <= limitLocal2,
+    completa: complete,
+    avisoSobrevive: noticeSurvives,
   };
 }
 
 export interface VereditoDoAcervo {
-  /** Alguma das três réguas já degradou a tela do operador. */
   reprova: boolean;
-  /** Ainda cabe, mas outro ciclo igual a este não caberia. */
   avisa: boolean;
 }
 
 export function vereditoDoAcervo(m: Medida): VereditoDoAcervo {
-  const reprova = !m.cabe || m.completa === false || m.avisoSobrevive === false;
-  return { reprova, avisa: !reprova && m.folga < m.tamanhoDaSecao };
+  const rejects = !m.cabe || m.completa === false || m.avisoSobrevive === false;
+  return { reprova: rejects, avisa: !rejects && m.folga < m.tamanhoDaSecao };
 }

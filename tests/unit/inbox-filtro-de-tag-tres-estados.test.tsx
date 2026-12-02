@@ -7,9 +7,9 @@ import type * as CanaisModule from "@/hooks/channels/useChannelSessions";
 import type { ActiveOrg } from "@/lib/auth/types";
 
 const activeOrgRef: { current: ActiveOrg | null } = { current: null };
-/** `undefined` = consulta em voo (ou desabilitada por `enabled: !!orgId`). */
+/** `undefined` = query in flight (or disabled by `enabled: !!orgId`). */
 const tagsRef: { current: string[] | undefined } = { current: undefined };
-const tagsDoContatoRef: { current: string[] | undefined } = { current: undefined };
+const tagsContactRef: { current: string[] | undefined } = { current: undefined };
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ activeOrg: activeOrgRef.current }),
@@ -18,7 +18,7 @@ vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
   const real = await original<typeof CanaisModule>();
   return { ...real, useChannelSessions: () => ({ data: [] }) };
 });
-/** Dublês que RESPEITAM `enabled: !!orgId`, como os hooks de verdade. */
+
 vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useConversationTagVocabulary: (orgId: string | null) => ({
     data: orgId ? tagsRef.current : undefined,
@@ -26,79 +26,79 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
 }));
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
   useContactTagVocabulary: (orgId: string | null) => ({
-    data: orgId ? tagsDoContatoRef.current : undefined,
+    data: orgId ? tagsContactRef.current : undefined,
   }),
 }));
 vi.mock("@/hooks/inbox/useConversationCounts", () => ({
   useConversationCounts: () => ({ data: { fila: 1 } }),
 }));
 
-const GATILHO = "Filter by tag";
-const gatilho = () => screen.queryByLabelText(GATILHO);
+const TRIGGER = "Filter by tag";
+const trigger = () => screen.queryByLabelText(TRIGGER);
 const base: InboxFiltersValue = { tab: "unassigned", search: "", onlyUnread: false };
 
 beforeEach(() => {
-  // Radix em jsdom: captura de ponteiro e rolagem até o item não existem aqui.
+
   Element.prototype.hasPointerCapture = vi.fn(() => false);
   Element.prototype.setPointerCapture = vi.fn();
   Element.prototype.releasePointerCapture = vi.fn();
   Element.prototype.scrollIntoView = vi.fn();
   activeOrgRef.current = null;
   tagsRef.current = undefined;
-  tagsDoContatoRef.current = undefined;
+  tagsContactRef.current = undefined;
 });
 afterEach(cleanup);
 
-async function abreOMenu() {
+async function opensMenu() {
   const user = userEvent.setup({ delay: null });
-  await user.click(screen.getByRole("button", { name: GATILHO }));
+  await user.click(screen.getByRole("button", { name: TRIGGER }));
   return user;
 }
 
-describe("(a) ainda não sei — org nula / consultas em voo", () => {
-  it("com filtro aplicado: o gatilho está na tela, mostra a etiqueta e limpa", async () => {
+describe("(a) I don't know yet — null org / in-flight queries", () => {
+  it("with filter applied: trigger is on screen, shows label and clears", async () => {
     const onChange = vi.fn();
     render(<InboxFilters value={{ ...base, tag: "vip" }} onChange={onChange} />);
 
-    // O gatilho existe E diz qual filtro está valendo — não é um botão mudo.
-    const botao = gatilho();
-    expect(botao).not.toBeNull();
-    expect(botao!.textContent).toContain("vip");
 
-    const user = await abreOMenu();
-    // Enquanto não sei, o menu diz que está carregando em vez de fingir lista.
+    const button = trigger();
+    expect(button).not.toBeNull();
+    expect(button!.textContent).toContain("vip");
+
+    const user = await opensMenu();
+
     expect(screen.getByText("Loading tags…")).toBeInTheDocument();
-    // E a etiqueta aplicada continua desmarcável no próprio menu.
-    const opcao = screen.getByRole("menuitemcheckbox", { name: /vip/ });
-    expect(opcao).toHaveAttribute("aria-checked", "true");
-    await user.click(opcao);
+
+    const option = screen.getByRole("menuitemcheckbox", { name: /vip/ });
+    expect(option).toHaveAttribute("aria-checked", "true");
+    await user.click(option);
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ tag: undefined, tagMode: undefined }),
     );
   });
 
-  it('com filtro aplicado: o item "Todas as tags" também desfaz o filtro', async () => {
+  it('with filter applied: the "All tags" item also undoes the filter', async () => {
     const onChange = vi.fn();
     render(<InboxFilters value={{ ...base, tag: "vip" }} onChange={onChange} />);
-    const user = await abreOMenu();
+    const user = await opensMenu();
     await user.click(screen.getByRole("menuitem", { name: "All tags" }));
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ tag: undefined, tagMode: undefined }),
     );
   });
 
-  it("sem filtro: a barra não quebra e o gatilho anuncia o carregamento", async () => {
+  it("no filter: the bar does not break and the trigger announces loading", async () => {
     render(<InboxFilters value={base} onChange={() => {}} />);
-    // A busca do topo continua na tela — a barra inteira não depende do vocabulário.
-    expect(screen.getByLabelText("Search conversations")).toBeInTheDocument();
-    expect(gatilho()).not.toBeNull();
 
-    await abreOMenu();
+    expect(screen.getByLabelText("Search conversations")).toBeInTheDocument();
+    expect(trigger()).not.toBeNull();
+
+    await opensMenu();
     expect(screen.getByText("Loading tags…")).toBeInTheDocument();
     expect(screen.queryAllByRole("menuitemcheckbox")).toHaveLength(0);
   });
 
-  it("org resolvida mas as duas consultas ainda em voo: mesmo estado, mesmo gatilho", () => {
+  it("org resolved but both queries still in flight: same state, same trigger", () => {
     activeOrgRef.current = {
       orgId: "org-1",
       name: "Org",
@@ -106,12 +106,12 @@ describe("(a) ainda não sei — org nula / consultas em voo", () => {
       visibility_mode: "all",
     };
     render(<InboxFilters value={{ ...base, tag: "vip" }} onChange={() => {}} />);
-    expect(gatilho()).not.toBeNull();
+    expect(trigger()).not.toBeNull();
   });
 });
 
-describe("(b) sei, e está vazio", () => {
-  it("sem filtro: continua sem seletor, como hoje", () => {
+describe("(b) I know, and it is empty", () => {
+  it("no filter: continues without selector, like today", () => {
     activeOrgRef.current = {
       orgId: "org-1",
       name: "Org",
@@ -119,12 +119,12 @@ describe("(b) sei, e está vazio", () => {
       visibility_mode: "all",
     };
     tagsRef.current = [];
-    tagsDoContatoRef.current = [];
+    tagsContactRef.current = [];
     render(<InboxFilters value={base} onChange={() => {}} />);
-    expect(gatilho()).toBeNull();
+    expect(trigger()).toBeNull();
   });
 
-  it("com filtro aplicado: o gatilho fica, com a etiqueta visível e desfazível", async () => {
+  it("with filter applied: the trigger remains, with the label visible and undoable", async () => {
     activeOrgRef.current = {
       orgId: "org-1",
       name: "Org",
@@ -132,21 +132,21 @@ describe("(b) sei, e está vazio", () => {
       visibility_mode: "all",
     };
     tagsRef.current = [];
-    tagsDoContatoRef.current = [];
+    tagsContactRef.current = [];
     const onChange = vi.fn();
     render(<InboxFilters value={{ ...base, tag: "apagada" }} onChange={onChange} />);
 
-    expect(gatilho()!.textContent).toContain("apagada");
-    const user = await abreOMenu();
-    // Sem "Carregando": o vocabulário é conhecido (e vazio) — a etiqueta é órfã.
+    expect(trigger()!.textContent).toContain("apagada");
+    const user = await opensMenu();
+
     expect(screen.queryByText("Loading tags…")).toBeNull();
     await user.click(screen.getByRole("menuitemcheckbox", { name: /apagada/ }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ tag: undefined }));
   });
 });
 
-describe("(c) sei, e tem itens", () => {
-  it("o seletor aparece com as opções das duas caixas", async () => {
+describe("(c) I know, and there are items", () => {
+  it("the selector appears with the options of the two boxes", async () => {
     activeOrgRef.current = {
       orgId: "org-1",
       name: "Org",
@@ -154,19 +154,19 @@ describe("(c) sei, e tem itens", () => {
       visibility_mode: "all",
     };
     tagsRef.current = ["retorno"];
-    tagsDoContatoRef.current = ["vip"];
+    tagsContactRef.current = ["vip"];
     render(<InboxFilters value={base} onChange={() => {}} />);
 
-    expect(gatilho()).not.toBeNull();
-    await abreOMenu();
+    expect(trigger()).not.toBeNull();
+    await opensMenu();
     expect(screen.queryByText("Loading tags…")).toBeNull();
     expect(screen.getByRole("menuitemcheckbox", { name: /retorno/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitemcheckbox", { name: /vip/ })).toBeInTheDocument();
   });
 });
 
-describe("o menu aberto sobrevive a re-render do pai", () => {
-  it("re-render com value/onChange novos NÃO fecha o menu", async () => {
+describe("open menu survives re-render from parent", () => {
+  it("re-render with new value/onChange DOES NOT close the menu", async () => {
     activeOrgRef.current = {
       orgId: "org-1",
       name: "Org",
@@ -174,19 +174,19 @@ describe("o menu aberto sobrevive a re-render do pai", () => {
       visibility_mode: "all",
     };
     tagsRef.current = ["vip"];
-    tagsDoContatoRef.current = [];
+    tagsContactRef.current = [];
     const { rerender } = render(<InboxFilters value={base} onChange={() => {}} />);
-    await abreOMenu();
+    await opensMenu();
     expect(screen.getByRole("menuitemcheckbox", { name: /vip/ })).toBeInTheDocument();
 
-    // Um re-render do pai: objeto novo de filtros e callback novo, como
-    // `InboxLayout` faz a cada mudança de estado.
+
+
     rerender(<InboxFilters value={{ ...base }} onChange={() => {}} />);
 
     expect(screen.getByRole("menuitemcheckbox", { name: /vip/ })).toBeInTheDocument();
   });
 
-  it("o filtro virando vazio com o menu aberto NÃO arranca o menu da tela", async () => {
+  it("the filter turning empty with the menu open DOES NOT remove the menu from the screen", async () => {
     activeOrgRef.current = {
       orgId: "org-1",
       name: "Org",
@@ -194,12 +194,12 @@ describe("o menu aberto sobrevive a re-render do pai", () => {
       visibility_mode: "all",
     };
     tagsRef.current = ["vip"];
-    tagsDoContatoRef.current = [];
+    tagsContactRef.current = [];
     const { rerender } = render(<InboxFilters value={base} onChange={() => {}} />);
-    await abreOMenu();
+    await opensMenu();
 
     tagsRef.current = [];
-    tagsDoContatoRef.current = [];
+    tagsContactRef.current = [];
     rerender(<InboxFilters value={{ ...base }} onChange={() => {}} />);
 
     expect(screen.getByRole("menuitem", { name: "All tags" })).toBeInTheDocument();

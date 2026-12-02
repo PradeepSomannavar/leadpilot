@@ -12,7 +12,7 @@ export interface PaginaDeDados {
   offset: number;
 }
 
-interface DadosResponse {
+interface DataResponse {
   data: PaginaDeDados;
 }
 
@@ -46,8 +46,6 @@ export function useDadosExternos(p: ParametrosDeDados, opts?: { enabled?: boolea
   return useQuery({
     queryKey: dadosExternosQueryKey(p),
     enabled: opts?.enabled ?? true,
-    // Trocar de página mantém a grade anterior enquanto a nova chega — sem isso
-    // a tabela pisca para "vazio" entre cliques de paginação.
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -63,7 +61,7 @@ export function useDadosExternos(p: ParametrosDeDados, opts?: { enabled?: boolea
         p.schema,
       )}/${encodeURIComponent(p.tabela)}`;
       try {
-        const res = await apiClient.get<DadosResponse>(`${base}?${params.toString()}`);
+        const res = await apiClient.get<DataResponse>(`${base}?${params.toString()}`);
         return res.data;
       } catch (err) {
         showApiError(err);

@@ -1,6 +1,4 @@
-/** O endereço da pessoa física no contato (#3494). */
 
-/** Os sete campos, na ordem em que aparecem na tela e no banco. */
 export const CAMPOS_DO_ENDERECO = [
   "zip_code",
   "street",
@@ -25,20 +23,17 @@ export const ENDERECO_VAZIO: EnderecoDoContato = {
   state: "",
 };
 
-/** Os dígitos do CEP, ou `null` quando não há CEP consultável. */
-export function normalizarCep(bruto: string | null | undefined): string | null {
-  const digitos = (bruto ?? "").replace(/\D/g, "");
-  return digitos.length === 8 ? digitos : null;
+export function normalizarCep(raw: string | null | undefined): string | null {
+  const digits = (raw ?? "").replace(/\D/g, "");
+  return digits.length === 8 ? digits : null;
 }
 
-/** `01310100` → `01310-100`. Fora dos 8 dígitos, devolve o que veio. */
-export function formatarCep(digitos: string): string {
-  const limpos = digitos.replace(/\D/g, "");
-  if (limpos.length !== 8) return digitos;
-  return `${limpos.slice(0, 5)}-${limpos.slice(5)}`;
+export function formatarCep(digitsLocal: string): string {
+  const cleanItems = digitsLocal.replace(/\D/g, "");
+  if (cleanItems.length !== 8) return digitsLocal;
+  return `${cleanItems.slice(0, 5)}-${cleanItems.slice(5)}`;
 }
 
-/** O recorte da resposta da BrasilAPI que interessa ao contato. */
 export interface CepConsultado {
   cep?: string | null;
   street?: string | null;
@@ -47,32 +42,29 @@ export interface CepConsultado {
   state?: string | null;
 }
 
-/** Só os campos que a resposta REALMENTE trouxe — vazio não apaga o que existe. */
-export function enderecoDoCep(resposta: CepConsultado): Partial<EnderecoDoContato> {
-  const campos: Partial<EnderecoDoContato> = {};
-  const cep = normalizarCep(resposta.cep);
-  if (cep) campos.zip_code = formatarCep(cep);
-  const street = resposta.street?.trim();
-  if (street) campos.street = street;
-  const district = resposta.district?.trim();
-  if (district) campos.district = district;
-  const city = resposta.city?.trim();
-  if (city) campos.city = city;
-  const state = resposta.state?.trim().toUpperCase();
-  if (state) campos.state = state;
-  return campos;
+export function enderecoDoCep(response: CepConsultado): Partial<EnderecoDoContato> {
+  const fields: Partial<EnderecoDoContato> = {};
+  const cep = normalizarCep(response.cep);
+  if (cep) fields.zip_code = formatarCep(cep);
+  const street = response.street?.trim();
+  if (street) fields.street = street;
+  const district = response.district?.trim();
+  if (district) fields.district = district;
+  const city = response.city?.trim();
+  if (city) fields.city = city;
+  const state = response.state?.trim().toUpperCase();
+  if (state) fields.state = state;
+  return fields;
 }
 
-/** Aplica o que o CEP trouxe sobre o endereço já digitado. */
 export function comEnderecoDoCep(
-  atual: EnderecoDoContato,
-  resposta: CepConsultado,
+  current: EnderecoDoContato,
+  responseLocal: CepConsultado,
 ): EnderecoDoContato {
-  return { ...atual, ...enderecoDoCep(resposta) };
+  return { ...current, ...enderecoDoCep(responseLocal) };
 }
 
-/** `true` quando há QUALQUER campo preenchido — a ficha mostra a seção por isto. */
-export function temEndereco(endereco: Partial<EnderecoDoContato> | null | undefined): boolean {
-  if (!endereco) return false;
-  return CAMPOS_DO_ENDERECO.some((campo) => Boolean(endereco[campo]?.trim()));
+export function temEndereco(address: Partial<EnderecoDoContato> | null | undefined): boolean {
+  if (!address) return false;
+  return CAMPOS_DO_ENDERECO.some((field) => Boolean(address[field]?.trim()));
 }

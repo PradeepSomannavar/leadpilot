@@ -21,8 +21,8 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
   useContactTagVocabulary: () => ({ data: [] }),
 }));
-// Uma contagem POR ABA, para o caso de contadores poder acusar uma troca de
-// chave: `automatico` é a da "Automático", `fila` é a da "Fila".
+
+
 vi.mock("@/hooks/inbox/useConversationCounts", () => ({
   useConversationCounts: () => ({
     data: { fila: 3, mine: 2, all: 5, automatico: 7, closed: 4, archived: 1 },
@@ -31,8 +31,8 @@ vi.mock("@/hooks/inbox/useConversationCounts", () => ({
 
 const VALUE: InboxFiltersValue = { tab: "ai", search: "", onlyUnread: false };
 
-/** O rótulo de cada aba, sem o contador que vem colado no `textContent`. */
-function abasRenderizadas(): string[] {
+
+function tabsRenderizadas(): string[] {
   return screen
     .getAllByRole("tab")
     .map((el) => (el.textContent ?? "").replace(/\d+$/, "").trim());
@@ -43,10 +43,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("as seis abas, na ordem pedida pela #2498", () => {
-  it("Automático, Fila, Minhas, Todas, Fechadas, Arquivadas — nessa ordem", () => {
+describe("the six tabs, in the order requested by #2498", () => {
+  it("Automatic, Queue, My, All, Closed, Archived — in that order", () => {
     render(<InboxFilters value={VALUE} onChange={() => {}} />);
-    expect(abasRenderizadas()).toEqual([
+    expect(tabsRenderizadas()).toEqual([
       "Automatic",
       "Queue",
       "Mine",
@@ -56,12 +56,12 @@ describe("as seis abas, na ordem pedida pela #2498", () => {
     ]);
   });
 
-  it("os VALUES e os rótulos são os MESMOS de antes, só reordenados", () => {
-    const fonte = readFileSync("components/inbox/InboxFilters.tsx", "utf8");
-    const pares = [...fonte.matchAll(/\{\s*value:\s*"(\w+)",\s*label:\s*"([^"]+)"\s*\}/g)].map(
+  it("the VALUES and labels are the SAME as before, just reordered", () => {
+    const source = readFileSync("components/inbox/InboxFilters.tsx", "utf8");
+    const pairs = [...source.matchAll(/\{\s*value:\s*"(\w+)",\s*label:\s*"([^"]+)"\s*\}/g)].map(
       ([, value, label]) => `${value}=${label}`,
     );
-    expect(pares).toEqual([
+    expect(pairs).toEqual([
       "ai=Automatic",
       "unassigned=Queue",
       "mine=Mine",
@@ -71,7 +71,7 @@ describe("as seis abas, na ordem pedida pela #2498", () => {
     ]);
   });
 
-  it("cada aba continua com o SEU contador (nada trocou de chave)", () => {
+  it("each tab continues with ITS counter (nothing has changed keys)", () => {
     render(<InboxFilters value={VALUE} onChange={() => {}} />);
     expect(screen.getByRole("tab", { name: /^Automatic/ })).toHaveTextContent("7");
     expect(screen.getByRole("tab", { name: /^Queue/ })).toHaveTextContent("3");
@@ -82,8 +82,8 @@ describe("as seis abas, na ordem pedida pela #2498", () => {
   });
 });
 
-describe("só a ordem muda — as permissões continuam quem eram", () => {
-  it("manager vê as seis, com 'Todas' no meio", () => {
+describe("only the order changes — permissions remain who they were", () => {
+  it("manager sees the six, with 'All' in the middle", () => {
     expect(visibleInboxTabs("manager", "all")).toEqual([
       "ai",
       "unassigned",
@@ -94,9 +94,9 @@ describe("só a ordem muda — as permissões continuam quem eram", () => {
     ]);
   });
 
-  it("agent em modo own* segue SEM 'Todas' — e com as outras cinco na ordem nova", () => {
-    // A regra de visão é filtrar, não reordenar: quem perde 'all' perde só ela,
-    // e a ordem que sobra é a mesma que todo mundo vê.
+  it("agent in own* mode follows WITHOUT 'All' — and with the other five in the new order", () => {
+
+
     expect(visibleInboxTabs("agent", "own")).toEqual([
       "ai",
       "unassigned",
@@ -106,7 +106,7 @@ describe("só a ordem muda — as permissões continuam quem eram", () => {
     ]);
   });
 
-  it("agent com visibility 'all' tem as seis, 'Todas' na posição dela", () => {
+  it("agent with visibility 'all' has the six, 'All' in its position", () => {
     expect(visibleInboxTabs("agent", "all")).toEqual([
       "ai",
       "unassigned",
@@ -117,11 +117,11 @@ describe("só a ordem muda — as permissões continuam quem eram", () => {
     ]);
   });
 
-  it("a aba ativa continua podendo ser QUALQUER uma das seis", () => {
-    // A faixa é navegável por seta (`moveTab` anda pelo array): uma ordem nova
-    // que embaralhasse os índices devolveria o operador à vizinha errada.
+  it("the active tab can still be ANY of the six", () => {
+
+
     render(<InboxFilters value={{ ...VALUE, tab: "closed" }} onChange={() => {}} />);
-    const ativa = screen.getByRole("tab", { selected: true });
-    expect(ativa.textContent ?? "").toMatch(/^Closed/);
+    const active = screen.getByRole("tab", { selected: true });
+    expect(active.textContent ?? "").toMatch(/^Closed/);
   });
 });

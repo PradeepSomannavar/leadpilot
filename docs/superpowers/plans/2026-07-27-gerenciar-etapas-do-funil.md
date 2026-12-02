@@ -1,58 +1,58 @@
-# Gerenciar as etapas do funil — Implementation Plan
+# Manage pipeline stages — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recomendado) ou superpowers:executing-plans. Steps usam checkbox (`- [ ]`).
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Steps use checkbox (`- [ ]`).
 
-**Goal:** o dono do negócio consegue montar o funil dele — renomear, criar, reordenar e arquivar etapas, e dizer qual é a de fechamento e a de perda — sem pedir ajuda a quem instalou o sistema.
+**Goal:** the business owner can set up his pipeline — rename, create, reorder and archive stages, and say which is the closing and losing stages — without asking for help from those who installed the system.
 
-**Por que existe:** hoje **nenhuma tela do produto escreve em `crm_stages`**. O gatilho `trg_seed_default_pipeline_for_org` (`baseline.sql:684`) semeia um funil "Pedidos" com oito etapas de **e-commerce** em toda organização criada — então uma clínica abre o sistema e vê *"Carrinho abandonado", "Aguardando pagamento", "Em separacao", "Pos-venda"*. Ela não tem como corrigir. E a tela de mapeamento (entregue em 2026-07-27) tem duas linhas — «cliente fechou» e «cliente desistiu» — que respondem *"quem montou o funil precisa marcar a etapa de ganho"*, apontando para uma configuração que não existe em lugar nenhum.
+**Why it exists:** Today **no product screen writes `crm_stages`**. The trigger `trg_seed_default_pipeline_for_org` (`baseline.sql:684`) seeds an "Orders" pipeline with eight steps of **e-commerce** in every organization created — then a clinic opens the system and sees *"Abandoned cart", "Awaiting payment", "In separation", "After-sale"*. She can't fix it. And the mapping screen (delivered on 2026-07-27) has two lines — «customer closed» and «customer gave up» — that respond *"whoever set up the pipeline needs to mark the earning stage"*, pointing to a configuration that doesn't exist anywhere.
 
-**Escopo, e por que nesta ordem:** este plano cobre **as etapas**, não a criação de funis. Criar um segundo funil sem conseguir montar as etapas dele entrega uma casca vazia; e o funil semeado já existe em toda organização, então editá-lo resolve a dor de quem instalou hoje. Criação de funil é a continuação natural, e fica mais simples depois desta.
+**Scope, and why in this order:** This plan covers **the steps**, not creating funnels. Creating a second pipeline without being able to assemble its steps delivers an empty shell; and the seeded pipeline already exists in every organization, so editing it solves the pain for those who installed it today. pipeline creation is the natural continuation, and it gets simpler after this.
 
-**Architecture:** uma seção nova em `app/app/settings/tenant/pipelines` (a mesma tela que já ganhou o mapeamento), com uma rota REST por operação. As regras de negócio ficam numa camada pura testável (`lib/leads/stage-editing.ts`), no mesmo desenho que `lib/leads/agent-mapping.ts` provou funcionar: **validar antes do banco**, porque erro de constraint cru é incompreensível para quem não programa.
+**Architecture:** a new section in `app/app/settings/tenant/pipelines` (the same screen that has already been mapped), with one REST route per operation. The business rules are in a pure testable layer (`lib/leads/stage-editing.ts`), in the same design that `lib/leads/agent-mapping.ts` proved to work: **validate before the bank**, because a raw constraint error is incomprehensible to anyone who doesn't program.
 
-**Tech Stack:** Next.js 16 App Router · TypeScript estrito · Supabase (RLS) · Zod · shadcn/ui · `midpoint()` de `lib/kanban/fractional-indexing.ts`
+**Tech Stack:** Next.js 16 App Router · TypeScript strict · Supabase (RLS) · Zod · shadcn/ui · `midpoint()` from `lib/kanban/fractional-indexing.ts`
 
 ## Global Constraints
 
-**As seis regras do banco que a feature inteira tem que respeitar.** Não são sugestões — são índices e FKs que já existem, e cada uma vira comportamento de tela:
+**The six bank rules that the entire feature must respect.** These are not suggestions — they are indexes and FKs that already exist, and each one becomes screen behavior:
 
-1. **`crm_leads_stage_id_fkey ... ON DELETE RESTRICT`** — uma etapa com negócios **não pode ser apagada**. Por isso a operação é *arquivar*, nunca *excluir*, e arquivar precisa dizer para onde vão os negócios.
-2. **`uniq_crm_stages_pipeline_won`** e **`uniq_crm_stages_pipeline_lost`** (índices parciais, `where is_won/is_lost and not is_archived`) — **no máximo UMA** etapa de ganho e UMA de perda por funil. Marcar uma nova exige desmarcar a antiga, e **a ordem importa**: desmarcar antes de marcar, senão o índice recusa. É exatamente a lição da feature de mapeamento — lá o mesmo erro gerava `23505` cru na cara do usuário.
-3. **`uniq_crm_stages_pipeline_slug`** — o `slug` é único por funil. Renomear tem que decidir o que fazer com o slug (ver Task 1).
-4. **`crm_stages_hint_coerente_com_won_lost`** (migration 0084) — etapa marcada como ganho só aceita o passo «cliente fechou» do agente, e vice-versa. **Desmarcar o ganho de uma etapa que representa esse passo viola o CHECK.**
-5. **`crm_stages_agent_stage_hint_check`** — vocabulário fechado do `agent_stage_hint`.
-6. **`position numeric`** — reordenação por *fractional indexing*, com `midpoint()` (existe nos dois lados: `lib/kanban/fractional-indexing.ts:7` e a função SQL em `baseline.sql:879`). **Nunca `int`**, nunca renumerar a lista inteira.
+1. **`crm_leads_stage_id_fkey ... ON DELETE RESTRICT`** — a step with business **cannot be deleted**. That's why the operation is *archive*, never *delete*, and archiving needs to say where the business goes.
+2. **`uniq_crm_stages_pipeline_won`** and **`uniq_crm_stages_pipeline_lost`** (partial indices, `where is_won/is_lost and not is_archived`) — **at most ONE** gain and ONE loss stage per pipeline. Marking a new one requires unmarking the old one, and **the order matters**: unmark it before marking it, otherwise the index will refuse it. This is exactly the lesson of the mapping feature — there the same error would generate a raw `23505` in the user's face.
+3. **`uniq_crm_stages_pipeline_slug`** — `slug` is unique per pipeline. Renaming has to decide what to do with the slug (see Task 1).
+4. **`crm_stages_hint_coerente_com_won_lost`** (migration 0084) — step marked as won only accepts the agent's “customer closed” step, and vice versa. **Unchecking the gain of a step that represents that step violates CHECK.**
+5. **`crm_stages_agent_stage_hint_check`** — `agent_stage_hint` closed vocabulary.
+6. **`position numeric`** — reordering by *fractional indexing*, with `midpoint()` (exists on both sides: `lib/kanban/fractional-indexing.ts:7` and the SQL function in `baseline.sql:879`). **Never `int`**, never renumber the entire list.
 
-**Além disso:**
-- `organization_id` do JWT, nunca do body. `requireRole` — papel **manager** (mesmo da tela de mapeamento e do painel, para o ciclo não quebrar por permissão: já aconteceu).
-- Zod em todo input. `ok()`/`fail()` — e `ok()` **já envelopa em `{data}`**; `ok({data:x})` é double-nest e é defeito.
-- Audit em toda mutação.
-- **Zero jargão na tela:** nunca "stage", "slug", "pipeline", "position", "is_won". O vocabulário fixado pelas duas telas anteriores é **"etapa do funil"** e **"passo do atendimento"**.
-- Sem `console.log`. Exit code capturado direto, nunca por `| tail`.
+**Additionally:**
+- `organization_id` from JWT, never from the body. `requireRole` — **manager** role (even from the mapping screen and panel, so the cycle doesn't break due to permission: it's already happened).
+- Zod on every input. `ok()`/`fail()` — and `ok()` **already enveloped in `{data}`**; `ok({data:x})` is double-nest and is defect.
+- Audit on every mutation.
+- **Zero jargon on screen:** never "stage", "slug", "pipeline", "position", "is_won". The vocabulary fixed by the two previous screens is **"pipeline stage"** and **"service step"**.
+- Without `console.log`. Exit code captured directly, never by `| tail`.
 
 ---
 
-## Estrutura de arquivos
+## File structure
 
-| Arquivo | Responsabilidade |
+| Archive | Responsibility |
 |---|---|
-| `lib/leads/stage-editing.ts` | Regras puras: validar renomear/criar/arquivar/marcar, e calcular a ordem dos `UPDATE`s quando a marcação de ganho/perda muda de dono |
+| `lib/leads/stage-editing.ts` | Pure rules: validate rename/create/archive/mark, and calculate the order of `UPDATE`s when the gain/loss mark changes ownership |
 | `app/api/v1/pipelines/[id]/stages/route.ts` | `POST` cria etapa |
-| `app/api/v1/pipelines/[id]/stages/[stageId]/route.ts` | `PATCH` renomeia / marca ganho-perda / reordena · `DELETE` arquiva (com destino dos negócios) |
-| `app/app/settings/tenant/pipelines/_stages.tsx` | A seção de etapas |
-| `hooks/pipelines/useStages.ts` | Leitura e mutações (molde de `hooks/pipelines/useAgentMapping.ts`) |
+| `app/api/v1/pipelines/[id]/stages/[stageId]/route.ts` | `PATCH` rename / mark gain-loss / reorder · `DELETE` archive (with business destination) |
+| `app/app/settings/tenant/pipelines/_stages.tsx` | The steps section |
+| `hooks/pipelines/useStages.ts` | Reading and mutations (`hooks/pipelines/useAgentMapping.ts` template) |
 
 ---
 
-### Task 1: Regras puras da edição de etapas
+### Task 1: Pure step editing rules
 
 **Files:** Create `lib/leads/stage-editing.ts` · Test `lib/leads/stage-editing.test.ts`
 
 **Interfaces:**
-- Consumes: `LEAD_STAGES` e `ROTULO_DO_PASSO` de `@/lib/leads/agent-mapping` (reuse — **não crie segunda tradução dos passos**); `midpoint` de `@/lib/kanban/fractional-indexing`.
+- Consumes: `LEAD_STAGES` and `ROTULO_DO_PASSO` of `@/lib/leads/agent-mapping` (reuse — **do not create a second translation of the steps**); `midpoint` from `@/lib/kanban/fractional-indexing`.
 - Produces: `validarNomeDeEtapa`, `slugDeNome`, `validarMarcacao`, `updatesDeMarcacao`, `posicaoEntre`, `validarArquivamento`.
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -177,79 +177,79 @@ describe('validarArquivamento', () => {
 
 - [ ] **Step 2: Rodar e ver falhar** — `npx vitest run lib/leads/stage-editing.test.ts` → FAIL ("Cannot find module").
 
-- [ ] **Step 3: Implementar.** Duas decisões que o teste fixa e que você não deve inverter:
-  - **O `slug` NÃO muda ao renomear.** Ele é chave técnica com índice único; trocá-lo em renomeação quebraria qualquer referência externa e forçaria tratar colisão a cada edição de texto. O nome é o que o usuário vê; o slug nasce com a etapa e morre com ela. Escreva isso no cabeçalho.
-  - **Mensagens de erro são texto de tela** — português de dono de negócio, citando o **nome** da etapa, nunca o id nem o nome da constraint.
+- [ ] **Step 3: Implement.** Two decisions that the test fixes and that you should not reverse:
+  - **The `slug` DOES NOT change when renaming.** It is a technical key with a unique index; changing it on rename would break any external reference and force collision handling with each text edit. The name is what the user sees; the slug is born with the stage and dies with it. Write this in the header.
+  - **Error messages are screen text** — business owner's Portuguese, citing the **name** of the step, never the id or name of the constraint.
 
-- [ ] **Step 4: Rodar e ver passar** — 18/18.
+- [ ] **Step 4: Spin and watch** — 18/18.
 
-- [ ] **Step 5: Sabotar cada regra**, uma por vez, **confirmando por `grep` que a mutilação entrou no arquivo antes de ler o resultado**. Prefira mutações não-explosivas (remover um `push`, alargar uma condição, inverter uma ordem): sabotagem que vermelha por `TypeError` prova só que a linha executa.
+- [ ] **Step 5: Sabotage each rule**, one at a time, **confirming from `grep` that the mangling entered the file before reading the result**. Prefer non-explosive mutations (remove a `push`, extend a condition, reverse an order): sabotage that red by `TypeError` only proves that the line executes.
 
 - [ ] **Step 6: Commit** — `feat(funil): regras puras da edicao de etapas`
 
 ---
 
-### Task 2: API das etapas
+### Task 2: Steps API
 
 **Files:** Create `app/api/v1/pipelines/[id]/stages/route.ts` e `.../[stageId]/route.ts` · Testes ao lado
 
 **Interfaces:**
-- Consumes: as seis funções da Task 1; `requireRole`, `ok`/`fail`, `createClient` de `@/lib/supabase/server`.
-- Produces: `POST /stages` (cria) · `PATCH /stages/[stageId]` (renomeia, marca, reordena) · `DELETE /stages/[stageId]` (arquiva com destino).
+- Consumes: the six functions of Task 1; `requireRole`, `ok`/`fail`, `createClient` of `@/lib/supabase/server`.
+- Produces: `POST /stages` (creates) · `PATCH /stages/[stageId]` (renames, flags, reorders) · `DELETE /stages/[stageId]` (archives with a destination).
 
-- [ ] **Step 1: Escrever os testes que falham.** Cobertura obrigatória, e o primeiro é o que mais importa:
-  - **Etapa de OUTRA organização → 404, e nenhum `UPDATE` emitido.** Não basta assertar o status: prove que o banco não foi tocado. Use um dublê que **aplique os filtros de verdade** — um dublê de linha fixa deixaria este teste passar mesmo com o filtro de `organization_id` apagado da rota, e aí ele pareceria proteger sem proteger.
-  - Papel abaixo de manager → 403, **asserindo o papel exigido** (`expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager")`) num caminho com auth OK. Um teste que mocka a checagem para falhar sempre passa com qualquer papel.
-  - Marcação movendo de dono → **os dois `UPDATE`s em sequência, desmarcar primeiro**, medido com folga real entre início e fim (execução paralela produziria os dois inícios antes do primeiro fim).
-  - Arquivar etapa com negócios sem destino → 422 com a contagem na mensagem.
-  - Arquivar com destino → os negócios mudam de etapa **antes** de a etapa ser arquivada.
-  - `23505` do índice único → 409 com frase em português, **asserindo também `not.toContain("unique")`**: sem essa metade, um 500 devolvendo a mensagem crua do Postgres também conteria o nome da etapa e passaria.
+- [ ] **Step 1: Write the tests that fail.** Mandatory coverage, and the first one is what matters most:
+  - **Step from ANOTHER organization → 404, and no `UPDATE` issued.** It is not enough to assert the status: prove that the bank was not touched. Use a stunt double who **actually applies the filters** — a landline stunt double would let this test pass even with the `organization_id` filter removed from the route, and then it would appear to protect without protecting.
+  - Role below manager → 403, **asserting the required role** (`expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager")`) in a path with auth OK. A test that mocks the check to fail always passes with any paper.
+  - Marking moving from owner → **the two `UPDATE`s in sequence, unmark first**, measured with actual gap between start and end (parallel execution would produce both starts before the first end).
+  - Archive step with business without destination → 422 with the count in the message.
+  - Archive with destination → deals change stages **before** the stage is archived.
+  - `23505` of the single index → 409 with a sentence in Portuguese, **also asserting `not.toContain("unique")`**: without this half, a 500 returning the raw message from Postgres would also contain the name of the step and would pass.
 
-- [ ] **Step 2: Rodar e ver falhar.**
+- [ ] **Step 2: Run and watch fail.**
 
 - [ ] **Step 3: Implementar.** Regras:
-  - Validar **antes** de tocar o banco. As constraints são rede de segurança, não primeira linha.
-  - Aplicar os `UPDATE`s **em sequência**, na ordem que a Task 1 devolve. Paralelizar reintroduz a colisão com o índice único.
-  - Ao arquivar com destino: **mover os negócios primeiro, arquivar depois**. A ordem inversa deixaria negócios apontando para etapa arquivada se a segunda escrita falhasse.
+  - Validate **before** touching the bank. Constraints are a safety net, not a first line.
+  - Apply the `UPDATE`s **in sequence**, in the order that Task 1 returns. Parallelizing reintroduces the collision with the unique index.
+  - When filing with destination: **move deals first, file later**. The reverse order would leave deals pointing to the archived stage if the second write failed.
   - Audit: `pipeline.stage_created`, `pipeline.stage_updated`, `pipeline.stage_archived`.
 
-- [ ] **Step 4: Rodar e ver passar.**
+- [ ] **Step 4: Rotate and watch it pass.**
 
-- [ ] **Step 5: Provar contra o banco real.** Num funil de teste criado para isto: criar etapa, renomear, mover a marcação de ganho de uma etapa para outra **numa única requisição** (é o caso que o índice único pune), arquivar com destino conferindo que os negócios andaram. **Meça as recusas do banco, não as afirme** — tente marcar duas etapas como ganho por fora e capture o código do erro. Apague o funil de teste e confirme as contagens antes/depois.
+- [ ] **Step 5: Prove against the real bank.** In a test pipeline created for this: create stage, rename, move the gain marking from one stage to another **in a single request** (this is the case that the single index punishes), archive with destination checking that the business has progressed. **Measure bank declines, don't assert them** — try marking two steps as outside wins and capturing the error code. Turn off the test pipeline and confirm the before/after counts.
 
 - [ ] **Step 6: Commit** — `feat(funil): API de criacao, edicao e arquivamento de etapas`
 
 ---
 
-### Task 3: A tela das etapas
+### Task 3: The steps screen
 
 **Files:** Create `app/app/settings/tenant/pipelines/_stages.tsx` e `hooks/pipelines/useStages.ts` · Modify `_client.tsx`
 
-- [ ] **Step 1: O hook**, no molde de `hooks/pipelines/useAgentMapping.ts` (react-query + `apiClient`). **Após qualquer erro do servidor, releia** antes de deixar o usuário tentar de novo — não há concorrência otimista, e duas abas editando geram "o último ganha".
+- [ ] **Step 1: The hook**, along the lines of `hooks/pipelines/useAgentMapping.ts` (react-query + `apiClient`). **After any server error, re-read** before letting the user try again — there is no optimistic competition, and two tab edits generate "last one wins".
 
-- [ ] **Step 2: A seção.** Uma lista das etapas na ordem do funil, cada linha com: o nome (editável no lugar), um seletor de "esta é a etapa de fechamento / de perda / nenhuma das duas", e a ação de arquivar. Mais um botão de acrescentar etapa ao fim.
+- [ ] **Step 2: The section.** A list of the steps in pipeline order, each line with: the name (editable in place), a selector for "this is the close/loss/neither step", and the archive action. Another add step button at the end.
 
-Textos obrigatórios, porque são o que torna a tela auto-explicativa:
+Mandatory texts, because they are what makes the screen self-explanatory:
 
-> Topo: *"Estas são as colunas do seu quadro, na ordem em que o cliente avança. Você pode renomear, criar, reordenar e arquivar."*
+> Top: *"These are the columns on your board, in the order the customer progresses. You can rename, create, reorder and archive."*
 
-> Ao marcar fechamento: *"Só uma etapa pode ser a de fechamento. Marcar esta desmarca «{nome da atual}»."* — mostre o nome, não um aviso genérico.
+> When marking closure: *"Only one step can be closing. Checking this deselects «{name of current}»."* — show the name, not a generic warning.
 
-> Ao arquivar etapa com negócios: *"{N} negócios estão nesta etapa. Para onde eles vão?"* com o seletor. **Nunca ofereça arquivar e perder o rastro.**
+> When archiving step with deals: *"{N} deals are in this step. Where do they go?"* with the selector. **Never offer to archive and lose track.**
 
-**Regras de comportamento:**
-- **Etapa que representa um passo do agente não pode ter a marcação de fechamento removida** — a tela explica citando o passo e **oferece o link para a tela de mapeamento**, que é onde se desfaz o vínculo. As duas telas se referenciam.
-- **A última etapa do funil não pode ser arquivada** — explique por quê (o funil ficaria sem coluna nenhuma), não desabilite mudo.
-- Renomear salva ao confirmar (Enter ou blur), não a cada tecla.
-- Reordenar por arrastar; se o arrastar não couber no tempo desta task, **botões de subir/descer resolvem e são honestos** — melhor uma interação simples que funciona do que arrastar pela metade.
+**Rules of behavior:**
+- **Step that represents an agent step cannot have the closing marking removed** — the screen explains it by citing the step and **offers the link to the mapping screen**, which is where the link is broken. The two screens reference each other.
+- **The last stage of the pipeline cannot be archived** — explain why (the pipeline would have no columns at all), do not disable mute.
+- Rename saves on confirmation (Enter or blur), not on each keystroke.
+- Reorder by dragging; If dragging doesn't fit into the time for this task, **up/down buttons solve the problem and are honest** — better a simple interaction that works than half-hearted dragging.
 
-- [ ] **Step 3: Ligar as duas pontas.** A linha «cliente fechou» / «cliente desistiu` da tela de mapeamento hoje diz *"Quem montou o funil precisa marcar a etapa de ganho"*. Passa a **linkar para esta seção**. É o que fecha o segundo ciclo: o mapeamento aponta a falta, esta tela resolve.
+- [ ] **Step 3: Connect the two ends.** The line «customer closed» / «customer gave up` on the mapping screen today says *"Whoever set up the pipeline needs to mark the gain stage"*. Now **link to this section**. This is what closes the second cycle: the mapping points out the lack, this screen resolves it.
 
-- [ ] **Step 4: Typecheck e lint** — 0 nos dois.
+- [ ] **Step 4: Typecheck and lint** — 0 in both.
 
-- [ ] **Step 5: Prova pela tela, clicando (gate).** Servidor de produção, login como **manager**. Prove: renomear uma etapa e ver persistir após recarregar; criar etapa nova e vê-la no fim; mover a marcação de fechamento de uma etapa para outra e **conferir no banco** que só uma ficou marcada; arquivar uma etapa com negócios escolhendo destino e conferir que os negócios andaram; tentar desmarcar o fechamento de uma etapa vinculada a um passo do agente e ver a explicação **com o link funcionando**. Meça o front por ferramenta (`getBoundingClientRect`), nunca a olho. **Restaure o funil ao estado inicial** e confirme por consulta.
+- [ ] **Step 5: Test on the screen, clicking (gate).** Production server, login as **manager**. Try it: rename a step and see it persist after reloading; create a new stage and see it at the end; move the closing marking from one stage to another and **check on the bench** that only one was marked; archive a stage with business choosing destination and check how the business progressed; try to uncheck the closing of a step linked to an agent step and see the explanation **with the link working**. Measure the front using a tool (`getBoundingClientRect`), never by eye. **Restore the pipeline to its initial state** and confirm by consultation.
 
-  **AVALIE A EXPERIÊNCIA, e isto é gate:** uma dona de clínica que abriu o sistema e viu "Carrinho abandonado" consegue transformar isso no funil dela sozinha? Ela entende o que é a "etapa de fechamento"? Qualquer "não" vira correção **antes** de reportar.
+**RATE THE EXPERIENCE, and this is gate:** can a clinic owner who opened the system and saw "Abandoned Cart" transform this into her pipeline alone? Does she understand what the “closing step” is? Any “no” becomes a correction **before** reporting.
 
 - [ ] **Step 6: Commit** — `feat(funil): tela de gerenciamento das etapas`
 
@@ -257,20 +257,20 @@ Textos obrigatórios, porque são o que torna a tela auto-explicativa:
 
 ### Task 4: Fechamento
 
-- [ ] **Step 1: Mapa vivo** — `docs/architecture/agent-turn.workflow.json` (o rastreado; **não toque** em `deskcomm-system.*` nem `flywheel-proposal.*`, que são untracked de outra sessão). A tela entra com ao menos 2 arestas, e uma tem que ser `tela de etapas → mapa do funil` — as duas se completam. Rode o validador e re-renderize o HTML.
+- [ ] **Step 1: Live map** — `docs/architecture/agent-turn.workflow.json` (the tracked one; **do not touch** `deskcomm-system.*` nor `flywheel-proposal.*`, which are untracked from another session). The screen has at least 2 edges, and one has to be `tela de etapas → mapa do funil` — the two complement each other. Run the validator and re-render the HTML.
 
-- [ ] **Step 2: A prova do ciclo completo, que é a razão da feature existir.** Numa organização **recém-criada** (o gatilho semeia "Pedidos" com nomes de e-commerce): renomeie as etapas para o vocabulário de uma clínica, marque a de fechamento, mapeie os passos do agente na tela de mapeamento, e prove que o agente move o card para a etapa que você nomeou. **Declare o caminho de cada afirmação** — "chamei a função que o turno chama, com o pool real" e "passei por HTTP com sessão" são coisas diferentes. Apague a organização de teste e confirme as contagens.
+- [ ] **Step 2: Proof of the complete cycle, which is the reason the feature exists.** In a **newly created** organization (the trigger sows "Orders" with e-commerce names): rename the steps to the vocabulary of a clinic, mark the closing step, map the agent's steps on the mapping screen, and prove that the agent moves the card to the step you named. **Declare the path of each statement** — "I called the function that the shift calls, with the real pool" and "I went through HTTP with session" are different things. Delete the test organization and confirm the counts.
 
-- [ ] **Step 3: Verificação final** — `npm run typecheck`, `npm run lint`, `npx vitest run`, `npm run test:db`, `npm run build`, cada um com exit code capturado direto.
+- [ ] **Step 3: Final check** — `npm run typecheck`, `npm run lint`, `npx vitest run`, `npm run test:db`, `npm run build`, each with exit code captured directly.
 
-- [ ] **Step 4: Handoff** atualizado, registrando também o que ficou de fora (abaixo).
+- [ ] **Step 4: Handoff** updated, also recording what was left out (below).
 
 ---
 
-## Fora de escopo, com razão declarada
+## Out of scope, with reason stated
 
-**Criação e arquivamento de FUNIS.** O gatilho garante que toda organização nasce com um, e editar as etapas dele resolve a dor de quem instalou hoje. Um segundo funil só faz sentido para quem já dominou o primeiro — e depois desta feature ele é quase de graça, porque a metade difícil (etapas) já existe. É a continuação natural.
+**Creation and archiving of FUNIS.** The trigger ensures that every organization is born with one, and editing its steps solves the pain for those who installed it today. A second pipeline only makes sense for those who have already mastered the first — and after this feature it is almost free, because the difficult half (steps) already exists. It is the natural continuation.
 
-**Vocabulário do funil** (`crm_pipelines.vocabulary`, que renomeia "lead/negócio/ganho/perdido"). Já existe editor, hoje restrito a admin. Mexer nele junto misturaria duas conversas na mesma tela.
+**pipeline Vocabulary** (`crm_pipelines.vocabulary`, which renames "lead/deal/gain/lost"). There is already an editor, currently restricted to admin. Touching it together would mix two conversations on the same screen.
 
-**Sugerir nomes de etapa por nicho** ("clínica: Avaliação, Orçamento, Agendado"). Tentador e perigoso: é a mesma adivinhação que o cabeçalho de `lib/leads/agent-stage-sync.ts` proíbe. Se entrar um dia, tem que ser **sugestão que o usuário confirma**, nunca aplicação automática — e é uma feature de onboarding, não de configuração.
+**Suggest stage names by niche** ("clinic: Assessment, Budget, Scheduled"). Tempting and dangerous: it's the same guesswork that `lib/leads/agent-stage-sync.ts`'s header prohibits. If it happens one day, it has to be a **suggestion that the user confirms**, never automatic application — and it is an onboarding feature, not a configuration feature.

@@ -1,76 +1,76 @@
-# Seam de Canais (Fases 0–2) — Implementation Plan
+# Channel Seam (Phases 0–2) — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Abrir o seam de canal no DeskcommCRM — capabilities declarativas, WAHA como primeiro adapter, `provider` no schema e lint anti-vazamento — **sem alterar um único comportamento visível ao usuário**.
+**Goal:** Open the channel seam in DeskcommCRM — declarative capabilities, WAHA as the first adapter, `provider` in the schema and anti-leak lint — **without changing a single behavior visible to the user**.
 
-**Architecture:** Features param de conhecer providers e passam a perguntar **capacidades** (`lib/channels/capabilities.ts`). O WAHA vira o primeiro `ChannelAdapter`; toda a lógica de negócio (pacing, janela, gates) fica fora dos adapters. A cadeia `before_send` já existente ganha consciência de capability sem mudar de ordem nem de versão de comportamento. Ver a doutrina em `docs/doctrine/restricao-de-canal.md`.
+**Architecture:** Features stop knowing providers and start asking **capabilities** (`lib/channels/capabilities.ts`). The WAHA becomes the first `ChannelAdapter`; all business logic (pacing, window, gates) is outside the adapters. The existing `before_send` chain gains capability awareness without changing order or behavior version. See the doctrine at `docs/doctrine/restricao-de-canal.md`.
 
-**Tech Stack:** Next.js 16 App Router, TypeScript 6 estrito, Vitest (`npm run test:unit`), Playwright (`npm run test:e2e`), Supabase/Postgres com RLS.
+**Tech Stack:** Next.js 16 App Router, TypeScript 6 strict, Vitest (`npm run test:unit`), Playwright (`npm run test:e2e`), Supabase/Postgres with RLS.
 
 ## Global Constraints
 
-- **Zero mudança de comportamento nas Fases 0–2.** Toda saída observável (mensagem enviada, ordem dos gates, veredito, linha no banco) é idêntica antes e depois. Isto é o critério de aceite, não uma meta.
-- **Baseline de regressão gravado ANTES da Task 1** e re-conferido ao fim de cada task (ver Task 0).
-- Nenhum arquivo fora de `lib/channels/` pode conter as strings `waha`, `WAHA`, `graph.facebook.com` ou `meta_cloud` após a Task 7. Exceções: migrations, `lib/database.types.ts`, testes de canal, e o próprio `lib/waha/` enquanto existir.
-- Toda mudança de schema sai como migration versionada em `supabase/migrations/` **+** apêndice idempotente em `supabase/baseline.sql` **+** linha em `supabase/migrations/MANIFEST.md` (doutrina de migrations, `CLAUDE.md`).
-- Commits atômicos por task. Nenhuma task começa com a anterior não provada.
-- Toda task alimenta `HANDOFF-canais-oficial.md` na raiz — o que mudou, o que provei, o que quebrou.
-- `pnpm typecheck` e `pnpm lint` zerados ao fim de cada task. **Nunca validar com `| tail`** (o exit code vira o do `tail` — falso verde). Use `set -o pipefail` + `$?`; **nunca `${PIPESTATUS[0]}`**, que no zsh expande para string vazia.
-- **Filtrar teste com `pnpm run test:unit -- <nome>` é FALSO VERDE.** Medido: `pnpm run test:unit -- arquivo-que-nao-existe-xyz` → `1046 passed, exit 0`. O `--` do pnpm faz o vitest ignorar o filtro e rodar a suíte inteira — ou seja, o step "rode e veja falhar" do TDD reportaria PASS com o arquivo inexistente. Use sempre **`pnpm exec vitest run <filtro>`**.
+- **Zero behavior change in Phases 0–2.** All observable output (message sent, gate order, verdict, line in the bank) is identical before and after. This is the acceptance criteria, not an meta.
+- **Regression baseline recorded BEFORE Task 1** and re-checked at the end of each task (see Task 0).
+- No file outside of `lib/channels/` may contain the strings `waha`, `WAHA`, `graph.facebook.com` or `meta_cloud` after Task 7. Exceptions: migrations, `lib/database.types.ts`, channel tests, and `lib/waha/` itself while it exists.
+- Every schema change comes out as a versioned migration in `supabase/migrations/` **+** idempotent appendix in `supabase/baseline.sql` **+** line in `supabase/migrations/MANIFEST.md` (migrations doctrine, `CLAUDE.md`).
+- Atomic commits per task. No task starts with the previous one unproven.
+- Every task feeds `HANDOFF-canais-oficial.md` at the root — what changed, what I proved, what broke.
+- `pnpm typecheck` and `pnpm lint` reset at the end of each task. **Never validate with `| tail`** (the exit code becomes `tail` — false green). Use `set -o pipefail` + `$?`; **never `${PIPESTATUS[0]}`**, which in zsh expands to empty string.
+- **Filter test with `pnpm run test:unit -- <nome>` is FALSE GREEN.** Measured: `pnpm run test:unit -- arquivo-que-nao-existe-xyz` → `1046 passed, exit 0`. pnpm's `--` makes vitest ignore the filter and run the entire suite — that is, TDD's "run and see fail" step would report PASS with the file non-existent. Always use **`pnpm exec vitest run <filtro>`**.
 
-> ✅ **`tests/invariants/` VOLTOU a gatear o CI — corrigido na `main` durante a execução deste plano.**
+> ✅ **`tests/invariants/` GATED the CI AGAIN — corrected in `main` during the execution of this plan.**
 >
-> Histórico, porque a mudança de premissa importa: em `0ea9f4b` (base desta branch) o
-> `ci.yml` rodava só `typecheck` + `lint` + `test:unit`, e **nenhum** workflow invocava
-> `test:db` — 56 arquivos de invariante, incluindo `rls-isolation.test.ts`, ficavam fora
-> do gate de PR. Isso foi medido e reportado. Outra frente consertou em `ce93ab0`
-> ("CI prova o isolamento RLS") + `696f083` ("projeto exige Node 22 — a suíte de
-> invariantes nunca rodou no 20"), já integrados aqui via merge.
+> History, because the change of premise matters: at `0ea9f4b` (base of this branch) the
+> `ci.yml` only ran `typecheck` + `lint` + `test:unit`, and **no** workflow invoked
+> `test:db` — 56 invariant files, including `rls-isolation.test.ts`, were left out
+> do PR gate. This was measured and reported. Another front fixed it at `ce93ab0`
+> ("CI proves RLS isolation") + `696f083` ("project requires Node 22 — the
+> invariants never ran on 20"), already integrated here via merge.
 >
-> Estado atual: o CI tem **dois jobs obrigatórios** — `verify` (typecheck/lint/test:unit)
-> e `invariants` (`pnpm test:db`, que sobe Postgres, aplica o `baseline.sql` em install e
-> update, e roda os invariantes).
+> Current state: CI has **two required jobs** — `verify` (typecheck/lint/test:unit)
+> and `invariants` (`pnpm test:db`, which goes up Postgres, applies `baseline.sql` in install and
+> update, and run the invariants).
 >
-> Consequência para este plano: a **Task 6 pode e deve ficar em `tests/invariants/`** — é
-> invariante de banco de verdade e agora gateia PR. As Tasks 1–5, que testam constante e
-> função pura, seguem em `tests/unit/` porque não precisam de Postgres e rodam em segundos.
-> **Ao fechar a Task 6, rode `pnpm test:db` localmente** — é o único caminho que exercita
-> o `baseline.sql` que o self-hoster aplica de verdade.
+> Consequence for this plan: **Task 6 can and should be at `tests/invariants/`** — it is
+> real bank invariant and now gates PR. Tasks 1–5, which test constant and
+> pure function, they follow `tests/unit/` because they don't need Postgres and they run in seconds.
+> **When closing Task 6, run `pnpm test:db` locally** — it's the only way to exercise
+> the `baseline.sql` that the self-hoster actually applies.
 
 ---
 
-## Estrutura de arquivos
+## File structure
 
-| Arquivo | Responsabilidade |
+| Archive | Responsibility |
 |---|---|
-| `lib/channels/capabilities.ts` | **Criar.** Descritor declarativo por provider. Único arquivo que conhece a diferença entre os mundos. |
+| `lib/channels/capabilities.ts` | **Create.** Declarative descriptor by provider. The only archive that knows the difference between the worlds. |
 | `lib/channels/types.ts` | **Criar.** `ChannelAdapter`, `OutboundEnvelope`, `InboundEvent`, `ChannelProvider`. |
-| `lib/channels/index.ts` | **Criar.** `getAdapter(provider)` — resolução fail-closed. |
-| `lib/channels/adapters/waha.ts` | **Criar.** Implementa `ChannelAdapter` delegando ao `lib/waha/*` existente. Sem regra de negócio. |
-| `lib/agent-engine/pacing/engine.ts` | **Modificar.** `decidePacing` passa a receber `banRisk` e desarmar só o que é anti-ban. |
+| `lib/channels/index.ts` | **Create.** `getAdapter(provider)` — fail-closed resolution. |
+| `lib/channels/adapters/waha.ts` | **Create.** Implements `ChannelAdapter` by delegating to the existing `lib/waha/*`. No business rules. |
+| `lib/agent-engine/pacing/engine.ts` | **Modify.** `decidePacing` now receives `banRisk` and disarms only what is anti-ban. |
 | `app/api/v1/messages/_handler.ts` | **Modificar.** Passa a resolver o adapter em vez de `getWahaClient()` direto. |
-| `scripts/lint-channels.ts` | **Criar.** Reprova nome de provider fora de `lib/channels/`. |
-| `tests/unit/channel-capability-matrix.test.ts` | **Criar.** Matriz exaustiva capability × provider. **Em `tests/unit/`, não `tests/invariants/`** — ver aviso abaixo. |
+| `scripts/lint-channels.ts` | **Create.** Deprecate provider name outside of `lib/channels/`. |
+| `tests/unit/channel-capability-matrix.test.ts` | **Create.** Exhaustive capability × provider matrix. **In `tests/unit/`, not `tests/invariants/`** — see warning below. |
 | `tests/unit/pacing-cortesia-vs-antiban.test.ts` | **Criar.** O invariante 3 da doutrina. |
 
 ---
 
-## Task 0: Baseline de regressão — a foto do "antes"
+## Task 0: Regression baseline — the “before” photo
 
 **Files:**
 - Create: `HANDOFF-canais-oficial.md`
 - Create: `evidence/canais/baseline/` (screenshots + traces)
 
 **Interfaces:**
-- Consumes: nada (é o primeiro).
-- Produces: `evidence/canais/baseline/` — a referência contra a qual **toda** task posterior se compara.
+- Consumes: nothing (it's the first).
+- Produces: `evidence/canais/baseline/` — the benchmark against which **every** subsequent task compares.
 
-> **Por que primeiro:** as Fases 0–2 não criam nenhum botão. Provar "não regrediu" exige a foto do antes. Sem ela, "está igual" é afirmação, não medição.
+> **Why first:** Phases 0–2 do not create any buttons. Proving "it didn't regress" requires a before photo. Without it, "it's the same" is a statement, not a measurement.
 
 - [ ] **Step 1: Subir o ambiente fresco estilo VPS**
 
-Receita da doutrina de QA Visual (`CLAUDE.md`). Postgres pg17 com `supabase/baseline.sql`, **não** as migrations:
+Visual QA doctrine recipe (`CLAUDE.md`). Postgres pg17 with `supabase/baseline.sql`, **not** migrations:
 
 ```bash
 cd ~/DeskcommCRM-canais
@@ -81,25 +81,25 @@ npx tsx scripts/bootstrap-owner.ts
 npx tsx scripts/seed-e2e-credentials.ts   # gera .e2e-creds.json (gitignored)
 ```
 
-- [ ] **Step 2: Subir WAHA local e a app em modo produção**
+- [ ] **Step 2: Upload WAHA location and the app in production mode**
 
-`next dev` não serve — compila lento e o Turbopack quebra `cookies()`.
+`next dev` is useless — it compiles slowly and Turbopack breaks `cookies()`.
 
 ```bash
 docker compose up -d          # WAHA na 3030
 npm run build && npm run start &
 ```
 
-- [ ] **Step 3: Rodar a suíte inteira e gravar o resultado**
+- [ ] **Step 3: Run the entire suite and save the result**
 
-Sem `set -o pipefail`, `$?` depois de um pipe é o exit do `tee` — a receita original
-registrava `exit=0` com a suíte vermelha, e o falso verde da baseline contaminaria as 7
-tasks seguintes. **Não use `${PIPESTATUS[0]}` aqui:** essa variável é do bash, e no zsh
-(shell padrão do Mac do time) ela expande para **string vazia** — medido, gravou `exit=`
-no `unit.txt`. Com `pipefail`, `$?` é o exit da suíte nos dois shells.
+Without `set -o pipefail`, `$?` after a pipe is the exit of `tee` — the original recipe
+registered `exit=0` with the red suite, and the false green from the baseline would contaminate the 7
+following tasks. **Do not use `${PIPESTATUS[0]}` here:** this variable is from bash, and in zsh
+(default team Mac shell) it expands to **empty string** — measured, recorded `exit=`
+at `unit.txt`. With `pipefail`, `$?` is the exit of the suite in both shells.
 
-E a e2e roda **em série**: com 5 workers sobre fixtures compartilhadas o log não distingue
-flake de defeito (medido na Task 0.1: 15 vermelhos em paralelo, 4 em série).
+And e2e runs **in series**: with 5 workers on shared fixtures the log does not distinguish
+defect flake (measured in Task 0.1: 15 reds in parallel, 4 in series).
 
 ```bash
 set -o pipefail
@@ -113,36 +113,36 @@ E2E_PORT=3007 pnpm exec playwright test --workers=1 2>&1 | tee evidence/canais/b
 echo "exit=$?" >> evidence/canais/baseline/e2e.txt
 ```
 
-Expected: ambos verdes. **Se algo já está vermelho na `main`, PARE** — conserte ou registre no HANDOFF antes de seguir; senão você não sabe se quebrou depois.
+Expected: both green. **If something is already red on `main`, STOP** — fix it or register it in HANDOFF before moving on; otherwise you don't know if it broke later.
 
-- [ ] **Step 4: Viver a jornada WAHA como usuário e gravar**
+- [ ] **Step 4: Live the WAHA journey as a user and record**
 
-Playwright dirigindo o frontend com a conta real de `.e2e-creds.json`. Screenshot em cada parada:
+Playwright running the frontend with `.e2e-creds.json`'s real account. Screenshot at each stop:
 
 1. login → `evidence/canais/baseline/01-login.png`
 2. conectar WhatsApp (QR aparece) → `evidence/canais/baseline/02-qr.png`
 3. inbox com conversa → `evidence/canais/baseline/03-inbox.png`
-4. enviar texto pelo inbox → `evidence/canais/baseline/04-texto-enviado.png`
-5. enviar áudio → `evidence/canais/baseline/05-audio-enviado.png`
+4. send text via inbox → `evidence/canais/baseline/04-texto-enviado.png`
+5. send audio → `evidence/canais/baseline/05-audio-enviado.png`
 6. agendar follow-up → `evidence/canais/baseline/06-followup.png`
 7. Radar de Risco carregado → `evidence/canais/baseline/07-radar.png`
 
 - [ ] **Step 5: Gravar o trace da cadeia before_send**
 
-`before_send_traces.trace` é um **array jsonb** de `{gate, verdict, code?, detail?}` — não colunas. E a tabela exige `job_id` de `job_queue`: **só grava em turno de agente de IA**, nunca em envio manual pelo inbox. Portanto a jornada do Step 4 **precisa incluir um turno do agente respondendo** (mandar um inbound e deixar a IA responder), senão este CSV sai vazio e não prova nada.
+`before_send_traces.trace` is a **jsonb array** of `{gate, verdict, code?, detail?}` — not columns. And the table requires `job_id` of `job_queue`: **only records during AI agent shift**, never when manually sent via inbox. Therefore, the Step 4 journey **needs to include a turn for the agent to respond** (send an inbound and let the AI respond), otherwise this CSV comes out empty and proves nothing.
 
 ```bash
 psql "$DATABASE_URL" -c "\copy (select e->>'gate' as gate, e->>'verdict' as verdict, coalesce(e->>'code','') as code from before_send_traces t, jsonb_array_elements(t.trace) e order by t.created_at, (e->>'gate')) to 'evidence/canais/baseline/gates.csv' csv header"
 wc -l evidence/canais/baseline/gates.csv
 ```
 
-Expected: **mais que 1 linha** (o header). Se vier só o header, o agente não rodou — volte ao Step 4 e provoque um turno de IA antes de seguir. Um baseline vazio passa em qualquer `diff` e não prova nada.
+Expected: **more than 1 line** (the header). If only the header comes, the agent did not rotate — go back to Step 4 and trigger an AI turn before moving on. An empty baseline passes any `diff` and proves nothing.
 
-Este CSV é a prova mais dura do plano: **a sequência de gates avaliados não pode mudar** nas Fases 0–2.
+This CSV is the hardest test of the plan: **the sequence of evaluated gates cannot change** in Phases 0–2.
 
 - [ ] **Step 6: Escrever o HANDOFF inicial**
 
-`HANDOFF-canais-oficial.md` com: data, SHA base (`git rev-parse --short HEAD`), o que a baseline cobre, o que ficou de fora e por quê.
+`HANDOFF-canais-oficial.md` with: date, base SHA (`git rev-parse --short HEAD`), what the baseline covers, what was left out and why.
 
 - [ ] **Step 7: Commit**
 
@@ -153,7 +153,7 @@ git commit -m "test(canais): baseline de regressão da jornada WAHA antes do sea
 
 ---
 
-## Task 1: Cortesia deixa de ser anti-ban
+## Task 1: Courtesy stops being anti-ban
 
 **Files:**
 - Modify: `lib/agent-engine/pacing/engine.ts` (`decidePacing`, `PacingInput`)
@@ -161,11 +161,11 @@ git commit -m "test(canais): baseline de regressão da jornada WAHA antes do sea
 
 **Interfaces:**
 - Consumes: `PacingKnobs` de `lib/agent-engine/pacing/defaults.ts` (inalterado).
-- Produces: `PacingInput` ganha o campo **opcional** `banRisk?: boolean` (default `true`). Task 5 passa `caps.banRisk` aqui.
+- Produces: `PacingInput` gets the **optional** field `banRisk?: boolean` (default `true`). Task 5 passes `caps.banRisk` here.
 
-> **Decisão de desenho:** não separamos `PacingKnobs` em dois tipos. Um flag em `decidePacing` + o teste abaixo entrega o mesmo invariante com 1/5 do diff — e diff menor é menos conflito com as outras sessões ativas no repo. O invariante é o teste, não a forma (ver `docs/doctrine/restricao-de-canal.md`, invariante 3).
+> **Design decision:** we did not separate `PacingKnobs` into two types. A flag in `decidePacing` + the test below delivers the same invariant with 1/5 the diff — and smaller diff is less conflict with the other active sessions in the repo. The invariant is the test, not the form (see `docs/doctrine/restricao-de-canal.md`, invariant 3).
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/unit/pacing-cortesia-vs-antiban.test.ts
@@ -224,19 +224,19 @@ describe('cortesia não é anti-ban', () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e confirmar que falha**
+- [ ] **Step 2: Run and confirm failure**
 
 ```bash
 pnpm exec vitest run pacing-cortesia-vs-antiban
 ```
 
-Expected: **FAIL, e especificamente no 2º caso** (`o cap de warm-up DESARMA`) — hoje o cap veta mesmo sem risco de ban. Os casos 1, 3 e 4 devem passar já de cara, porque descrevem o comportamento atual.
+Expected: **FAIL, and specifically in the 2nd case** (`o cap de warm-up DESARMA`) — today the cap vetoes even without the risk of ban. Cases 1, 3 and 4 should pass right away, because they describe the current behavior.
 
-Se o 2º caso **passar** de primeira, o teste não está provando nada: `banRisk` está sendo ignorado silenciosamente (campo extra num objeto não gera erro em runtime). Verifique que `PacingInput` realmente ganhou o campo antes de seguir — um teste que nunca ficou vermelho não é prova.
+If the 2nd case **passes** the first time, the test is not proving anything: `banRisk` is being silently ignored (extra field in an object does not generate an error at runtime). Verify that `PacingInput` actually won the field before moving on — a test that never turned red is not proof.
 
-- [ ] **Step 3: Implementar o mínimo**
+- [ ] **Step 3: Implement the minimum**
 
-Em `lib/agent-engine/pacing/engine.ts`, adicionar `banRisk?: boolean` a `PacingInput` e, dentro de `decidePacing`, curto-circuitar **só** as regras anti-ban:
+In `lib/agent-engine/pacing/engine.ts`, add `banRisk?: boolean` to `PacingInput` and, inside `decidePacing`, short-circuit **only** the anti-ban rules:
 
 ```ts
 const banRisk = input.banRisk ?? true;   // default preserva o comportamento atual
@@ -246,9 +246,9 @@ if (banRisk) {
 }
 ```
 
-Ordem importa: a checagem de janela **não pode** ficar dentro do `if`.
+Order matters: the window check **cannot** be inside `if`.
 
-- [ ] **Step 4: Rodar e confirmar que passa**
+- [ ] **Step 4: Run and confirm that passes**
 
 ```bash
 pnpm exec vitest run pacing-cortesia-vs-antiban   # 3 passed
@@ -256,9 +256,9 @@ npm run test:unit                                  # suíte inteira, sem regress
 npm run typecheck && npm run lint
 ```
 
-- [ ] **Step 5: Provar na tela que nada mudou**
+- [ ] **Step 5: Prove on the screen that nothing has changed**
 
-Re-rodar a jornada da Task 0 (passos 4 e 5). Comparar `gates.csv` novo com a baseline: **devem ser idênticos** (`diff`). Screenshots visualmente iguais.
+Re-run the Task 0 journey (steps 4 and 5). Compare new `gates.csv` with the baseline: **they must be identical** (`diff`). Visually identical screenshots.
 
 - [ ] **Step 6: HANDOFF + commit**
 
@@ -277,10 +277,10 @@ git commit -m "fix(canais): horário comercial deixa de ser desarmado junto com 
 - Test: `tests/invariants/channel-capability-matrix.test.ts`
 
 **Interfaces:**
-- Consumes: nada.
-- Produces: `ChannelProvider = 'waha' | 'meta_cloud'`; `ChannelCapabilities`; `CHANNEL_CAPABILITIES: Record<ChannelProvider, ChannelCapabilities>`; `capabilitiesOf(provider): ChannelCapabilities` (lança em provider desconhecido — fail-closed).
+- Consumes: nothing.
+- Produces: `ChannelProvider = 'waha' | 'meta_cloud'`; `ChannelCapabilities`; `CHANNEL_CAPABILITIES: Record<ChannelProvider, ChannelCapabilities>`; `capabilitiesOf(provider): ChannelCapabilities` (launches on unknown provider — fail-closed).
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/invariants/channel-capability-matrix.test.ts
@@ -325,7 +325,7 @@ describe('matriz capability × provider é exaustiva', () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e confirmar que falha**
+- [ ] **Step 2: Run and confirm failure**
 
 ```bash
 pnpm exec vitest run channel-capability-matrix
@@ -391,7 +391,7 @@ export function capabilitiesOf(provider: ChannelProvider): ChannelCapabilities {
 }
 ```
 
-- [ ] **Step 4: Rodar e confirmar que passa**
+- [ ] **Step 4: Run and confirm that passes**
 
 ```bash
 pnpm exec vitest run channel-capability-matrix   # 4 passed
@@ -407,26 +407,26 @@ git commit -m "feat(canais): descritor de capabilities por provider, fail-closed
 
 ---
 
-## Task 3: `ChannelAdapter` e o WAHA como primeira implementação
+## Task 3: `ChannelAdapter` and WAHA as the first implementation
 
 **Files:**
 - Create: `lib/channels/adapters/waha.ts`
 - Create: `lib/channels/index.ts`
-- Modify: `lib/channels/types.ts` (acrescenta as interfaces de transporte)
+- Modify: `lib/channels/types.ts` (adds transport interfaces)
 - Test: `tests/unit/channel-adapter-waha.test.ts`
 
 **Interfaces:**
 - Consumes: `ChannelProvider` (Task 2); `getWahaClient`, `wahaSendPlanFor`, `resolveWahaChatId`, `parseWahaMessageId` de `lib/waha/*`.
 - Produces:
-  - `OutboundEnvelope = { sessionRef: string; to: string; kind: 'text'|'image'|'video'|'audio'|'file'; body?: string; media?: OutboundMedia }` — `OutboundMedia` é reusado de `lib/waha/media-send.ts`, não redefinido.
-  - `RecipientInput = { isGroup: boolean; groupChatId: string | null; phoneNumber: string | null | undefined; waIdentity: string | null | undefined }` — espelha `ResolveWahaChatIdInput` (`lib/waha/send.ts:20`) para que o adapter possa repassar sem adaptar. Defina-o em `types.ts`; **não** o importe de `lib/waha/` (o seam não pode depender do provider).
+  - `OutboundEnvelope = { sessionRef: string; to: string; kind: 'text'|'image'|'video'|'audio'|'file'; body?: string; media?: OutboundMedia }` — `OutboundMedia` is reused from `lib/waha/media-send.ts`, not redefined.
+  - `RecipientInput = { isGroup: boolean; groupChatId: string | null; phoneNumber: string | null | undefined; waIdentity: string | null | undefined }` — mirrors `ResolveWahaChatIdInput` (`lib/waha/send.ts:20`) so that the adapter can forward without adapting. Set it to `types.ts`; **do not** import it from `lib/waha/` (the seam cannot depend on the provider).
   - `ChannelAdapter = { provider; send(env): Promise<{ externalId: string | null }>; resolveRecipient(input): string | null }`
-  - **`InboundEvent` NÃO entra nesta task.** Ele só ganha consumidor na Fase 3b (parse de webhook da Meta); criá-lo agora é tipo especulativo. A tabela "Estrutura de arquivos" o menciona como destino final de `types.ts`, não como escopo da Task 3.
-  - `getAdapter(provider: ChannelProvider): ChannelAdapter` — lança em provider desconhecido.
+  - **`InboundEvent` DOES NOT enter this task.** It only gains a consumer in Phase 3b (Meta webhook parse); creating it now is kind of speculative. The "File Structure" table mentions it as the final destination of `types.ts`, not as the scope of Task 3.
+  - `getAdapter(provider: ChannelProvider): ChannelAdapter` — launches on unknown provider.
 
-> O adapter é **burro de propósito**. Se você sentir vontade de escrever um `if` sobre janela de 24h ou cap diário aqui dentro, o desenho vazou — essa regra pertence à cadeia `before_send`.
+> The adapter is **dumb on purpose**. If you feel like writing a `if` about the 24-hour window or daily cap here, the drawing has been leaked — this rule belongs to the `before_send` chain.
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/unit/channel-adapter-waha.test.ts
@@ -455,7 +455,7 @@ describe('adapter WAHA', () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e confirmar que falha**
+- [ ] **Step 2: Run and confirm failure**
 
 ```bash
 pnpm exec vitest run channel-adapter-waha
@@ -465,7 +465,7 @@ Expected: FAIL com "Cannot find module '@/lib/channels'".
 
 - [ ] **Step 3: Implementar**
 
-`lib/channels/adapters/waha.ts` delega tudo — **não reescreva a lógica**, reuse `lib/waha/*`:
+`lib/channels/adapters/waha.ts` delegates everything — **don't rewrite the logic**, reuse `lib/waha/*`:
 
 ```ts
 import { getWahaClient } from '@/lib/waha/client';
@@ -506,7 +506,7 @@ export function getAdapter(provider: ChannelProvider): ChannelAdapter {
 export type { ChannelAdapter, ChannelProvider } from './types';
 ```
 
-- [ ] **Step 4: Rodar e confirmar que passa**
+- [ ] **Step 4: Run and confirm that passes**
 
 ```bash
 pnpm exec vitest run channel-adapter-waha    # 3 passed
@@ -522,28 +522,28 @@ git commit -m "feat(canais): ChannelAdapter com WAHA como primeira implementaç�
 
 ---
 
-## Task 4: O handler de envio passa a usar o adapter
+## Task 4: The send handler now uses the adapter
 
 **Files:**
 - Modify: `app/api/v1/messages/_handler.ts:219-305`
-- Test: reusa `tests/invariants/automation-send-whatsapp.test.ts` (não deve mudar de resultado)
+- Test: reuse `tests/invariants/automation-send-whatsapp.test.ts` (should not change results)
 
 **Interfaces:**
 - Consumes: `getAdapter` (Task 3), `capabilitiesOf` (Task 2).
-- Produces: `ChannelAdapter` ganha `isConfigured(): boolean` e `codes: { notConfigured: string; sendFailed: string }` (ver "Correção de contrato" abaixo). Fora isso, nada novo. **Esta task é invisível de fora — esse é o ponto.**
+- Produces: `ChannelAdapter` wins `isConfigured(): boolean` and `codes: { notConfigured: string; sendFailed: string }` (see "Contract Correction" below). Other than that, nothing new. **This task is invisible from the outside — that's the point.**
 
-### Correção de contrato (achada na Task 3, obrigatória antes de codar)
+### Contract correction (found in Task 3, mandatory before coding)
 
 `send()` devolvendo `{ externalId: null }` **colapsa dois desfechos que o handler trata de forma diferente**:
 
-| Situação | Comportamento atual (`_handler.ts`) |
+| Situation | Current behavior (`_handler.ts`) |
 |---|---|
-| `getWahaClient()` devolve `null` | mensagem fica **`queued`** + `metadata.queued_reason = 'waha_not_configured'`. **Nada é enviado.** |
-| Enviou, mas `parseWahaMessageId` não achou id | `status: 'sent'`, `external_id: null`, `ack: 0` |
+| `getWahaClient()` returns `null` | message is **`queued`** + `metadata.queued_reason = 'waha_not_configured'`. **Nothing is sent.** |
+| Sent, but `parseWahaMessageId` couldn't find the id | `status: 'sent'`, `external_id: null`, `ack: 0` |
 
-Com o contrato original, a primeira viraria `sent` sem ter saído. Isso é perda de mensagem, não refactor.
+With the original contract, the first would become `sent` without having left. This is a loss of message, not refactoring.
 
-**A correção:** o adapter expõe o estado *antes* do envio, espelhando o `if (!waha)` de hoje um-para-um — e **carrega seus próprios códigos de erro**:
+**The fix:** the adapter exposes the state *before* sending, mirroring today's `if (!waha)` one-to-one — and **loads its own error codes**:
 
 ```ts
 // lib/channels/types.ts — acrescentar a ChannelAdapter
@@ -563,109 +563,109 @@ isConfigured: () => getWahaClient() !== null,
 codes: { notConfigured: 'waha_not_configured', sendFailed: 'waha_error' },
 ```
 
-Repare que isto **não é um estado novo**: é o mesmo pre-check que o handler já faz, movido para trás do seam. E resolve de antemão o conflito que a Task 7 teria com os literais `waha_not_configured` / `waha_error` em `_handler.ts`.
+Note that this **is not a new state**: it is the same pre-check that the handler already does, moved behind the seam. And it resolves beforehand the conflict that Task 7 would have with the literals `waha_not_configured` / `waha_error` in `_handler.ts`.
 
-Escreva o teste do `isConfigured` (com `vi.stubEnv` nos dois estados) **antes** de tocar no handler.
+Write the `isConfigured` test (with `vi.stubEnv` in both states) **before** touching the handler.
 
-> Esta é a task de maior risco do plano: é o caminho de produção de todo envio. O critério não é "os testes passam", é "o `gates.csv` e as telas batem com a baseline".
+> This is the highest risk task in the plan: it is the production path for every shipment. The criterion is not "the tests pass", it is "the `gates.csv` and the screens match the baseline".
 
-> ⚠️ **Esta task foi decomposta em 5 sub-tasks (4a–4e), uma substituição por vez.**
+> ⚠️ **This task has been broken down into 5 sub-tasks (4a–4e), one substitution at a time.**
 >
-> Motivo, medido: o **único** teste que exercita `sendMessageHandler` é
-> `tests/invariants/automation-send-whatsapp.test.ts`, que (a) está numa pasta excluída
-> do CI e (b) importa `sql`/`seedGov` de `./gov-helpers`, ou seja **exige Postgres real**.
-> O caminho de envio central do produto não tem hoje nenhuma rede que gateie um PR.
+> Reason, measured: the **only** test that exercises `sendMessageHandler` is
+> `tests/invariants/automation-send-whatsapp.test.ts`, which is in a deleted folder
+> from the CI and (b) imports `sql`/`seedGov` from `./gov-helpers`, that is, **requires Postgres real**.
+> The product's central shipping path currently has no network that gates a PR.
 >
-> Refatorar caminho crítico sem rede é apostar. A rede vem **primeiro** (4a), e só então
-> cada chamada é trocada isoladamente — para que, se algo quebrar, o culpado seja
-> um `git diff` de 5 linhas e não de 50.
+> Refactoring critical path without networking is gambling. The network comes **first** (4a), and only then
+> each call is switched in isolation — so if something breaks, the culprit is
+> a `git diff` of 5 lines and not 50.
 
-### Os 6 desfechos do handler (enumerados do código, `_handler.ts:219-318`)
+### The 6 handler outcomes (listed in the code, `_handler.ts:219-318`)
 
-A **ordem** entre eles é parte do comportamento: sem WAHA configurado e sem telefone, o
-resultado é `waha_not_configured`, **não** `missing_phone_number`.
+The **order** between them is part of the behavior: without WAHA configured and without a phone, the
+result is `waha_not_configured`, **not** `missing_phone_number`.
 
-| # | Condição | Resultado no banco |
+| # | Condition | Result at the bank |
 |---|---|---|
 | 1 | `getWahaClient()` → null | `status` continua `queued`; `metadata.queued_reason = 'waha_not_configured'` |
-| 2 | sem `chatId` resolvível | `status: 'failed'`, `error_code: 'missing_phone_number'` |
-| 3 | sessão ausente ou `status !== 'WORKING'` | `queued`; `metadata.queued_reason = 'channel_session_not_working'` |
+| 2 | without `chatId` solvable | `status: 'failed'`, `error_code: 'missing_phone_number'` |
+| 3 | missing session or `status !== 'WORKING'` | `queued`; `metadata.queued_reason = 'channel_session_not_working'` |
 | 4 | tem `media_storage_path` → `sendMedia` | `status: 'sent'`, `external_id`, `ack: 0` |
-| 5 | sem mídia → `sendMessage` | `status: 'sent'`, `external_id`, `ack: 0` |
-| 6 | envio lança | `status: 'failed'`, `error_code: 'waha_error'` \| `'storage_sign_failed'` |
+| 5 | no media → `sendMessage` | `status: 'sent'`, `external_id`, `ack: 0` |
+| 6 | shipping launches | `status: 'failed'`, `error_code: 'waha_error'` \| `'storage_sign_failed'` |
 
 ---
 
-- [ ] **Task 4a — a rede de segurança (nenhuma linha de produção muda)**
+- [ ] **Task 4a — the safety net (no production lines change)**
 
-Criar `tests/unit/messages-handler-desfechos.test.ts` com **um caso por desfecho acima**, escritos contra o código **atual**, com um fake de `SupabaseClient` próprio e enxuto.
+Create `tests/unit/messages-handler-desfechos.test.ts` with **one case per outcome above**, written against the **current** code, with its own and lean fake `SupabaseClient`.
 
-Não reuse o fake de `automation-send-whatsapp.test.ts`: ele arrasta `gov-helpers` e Postgres real. Duplicar scaffolding de teste é o preço certo por um teste que roda no CI em 2 segundos.
+Don't reuse the fake `automation-send-whatsapp.test.ts`: it drags `gov-helpers` and Postgres real. Duplicating test scaffolding is the right price for a test that runs on the CI in 2 seconds.
 
-Asserte o **estado final da linha** (`status`, `error_code`, `metadata.queued_reason`, `external_id`, `ack`) — não a sequência de chamadas internas. Teste que asserta chamadas trava o refactor que ele deveria proteger.
+Assert the **end-of-line state** (`status`, `error_code`, `metadata.queued_reason`, `external_id`, `ack`) — not the internal call sequence. Testing that asserts calls crashes the refactor that it is supposed to protect.
 
 ```bash
 pnpm exec vitest run messages-handler-desfechos
 ```
 
-Expected: **6 passed** contra o código atual, sem tocar em `_handler.ts`.
-Depois, **sabote cada desfecho** (troque um `error_code`, inverta a ordem dos `if`) e confirme que o caso certo vermelhece. Rede que não pega nada não é rede.
+Expected: **6 passed** against the current code, without touching `_handler.ts`.
+Then, **sabotage each outcome** (swap a `error_code`, reverse the order of the `if`) and confirm that the right case appears. A network that doesn't catch anything is not a network.
 
 Commit: `test(canais): fixa os 6 desfechos do handler de envio antes do refactor`
 
-- [ ] **Task 4b — trocar SÓ `resolveWahaChatId`**
+- [ ] **Task 4b — change ONLY `resolveWahaChatId`**
 
-Uma substituição: `resolveWahaChatId({...})` → `adapter.resolveRecipient({...})`.
-Nada mais. `getWahaClient()`, `sendMedia`, `sendMessage`, `parseWahaMessageId` ficam intocados.
+A replacement: `resolveWahaChatId({...})` → `adapter.resolveRecipient({...})`.
+Nothing more. `getWahaClient()`, `sendMedia`, `sendMessage`, `parseWahaMessageId` are untouched.
 
 ```bash
 pnpm exec vitest run messages-handler-desfechos   # 6 passed
 pnpm run test:unit && pnpm run typecheck && pnpm run lint
 ```
 
-Commit próprio.
+Own commit.
 
-- [ ] **Task 4c — trocar SÓ o pre-check de configuração**
+- [ ] **Task 4c — change ONLY the configuration pre-check**
 
 `const waha = getWahaClient(); if (!waha)` → `if (!adapter.isConfigured())`, e o literal
 `"waha_not_configured"` → `adapter.codes.notConfigured`.
 
-**Atenção ao desfecho 4/5:** o corpo do `else` ainda usa a variável `waha`. Mantenha o
-`getWahaClient()` vivo por enquanto (é a Task 4d que o remove) ou o TypeScript acusa —
-e resista a "aproveitar e já trocar", que é como micro-passo vira macro-passo.
+**Attention to outcome 4/5:** the body of `else` still uses the variable `waha`. Keep the
+`getWahaClient()` alive for now (it's Task 4d that removes him) or TypeScript accuses —
+and resist "taking advantage and changing", which is how a micro-step becomes a macro-step.
 
 ```bash
 pnpm exec vitest run messages-handler-desfechos   # 6 passed
 pnpm run test:unit && pnpm run typecheck && pnpm run lint
 ```
 
-Commit próprio.
+Own commit.
 
 - [ ] **Task 4d — trocar o envio propriamente dito**
 
 `waha.sendMedia(...)` / `waha.sendMessage(...)` + `parseWahaMessageId(...)` → `adapter.send({...})`, e `"waha_error"` → `adapter.codes.sendFailed`. Aqui `getWahaClient()` sai do handler.
 
-`storage_sign_failed` **continua literal no handler** — é falha de Storage nossa, não do canal, e a URL assinada é montada antes de qualquer coisa tocar o adapter.
+`storage_sign_failed` **continues literal in the handler** — it's our Storage fault, not the channel's, and the signed URL is assembled before anything touches the adapter.
 
-> **Alerta da Task 4a que NÃO procede — não "conserte" isto.** A 4a observou que
-> `WahaClient.sendMedia` inclui o corpo da resposta na mensagem de erro (`waha_500: boom`)
-> e `sendMessage` não (`waha_500`), e concluiu que a 4d teria de escolher uma das duas.
-> **Não tem.** Conferido em `lib/channels/adapters/waha.ts`: o `send` do adapter **preserva
+> **Alert from Task 4a that DOES NOT proceed — do not "fix" this.** 4a noted that
+> `WahaClient.sendMedia` includes the response body in the error message (`waha_500: boom`)
+> and `sendMessage` did not (`waha_500`), and concluded that the 4d would have to choose one of the two.
+> **No.** Checked at `lib/channels/adapters/waha.ts`: the `send` of the adapter **preserves
 > o branch** — chama `client.sendMedia` ou `client.sendMessage` exatamente como o handler
-> faz hoje. O erro sobe do mesmo método, com a mesma mensagem. A assimetria atravessa o
-> seam intacta, que é o desejado nas Fases 0–2. Uniformizar seria a mudança de
-> comportamento que este plano proíbe.
+> does it today. The error comes up from the same method, with the same message. The asymmetry crosses the
+> seam intact, which is desired in Phases 0–2. Uniformizing would be a change of
+> behavior that this plan prohibits.
 
 ```bash
 pnpm exec vitest run messages-handler-desfechos   # 6 passed
 pnpm run test:unit && pnpm run typecheck && pnpm run lint
 ```
 
-Commit próprio.
+Own commit.
 
-- [ ] **Task 4e — a prova no mundo real**
+- [ ] **Task 4e — real-world testing**
 
-Só agora a jornada. Antes disto, nada saiu de `vitest`.
+Only now the journey. Before this, nothing came out of `vitest`.
 
 ```bash
 CANAIS_EVIDENCE_DIR=evidence/canais/task4 pnpm exec playwright test --config tests/journeys/playwright.config.ts
@@ -673,11 +673,11 @@ CANAIS_EVIDENCE_DIR=evidence/canais/task4 pnpm exec playwright test --config tes
 diff evidence/canais/baseline/gates.csv evidence/canais/task4/gates.csv
 ```
 
-Expected: **`diff` vazio** e a jornada verde. Qualquer linha diferente = regressão: pare, ache a causa raiz e **não commite por cima**.
+Expected: **`diff` empty** and the green journey. Any different line = regression: stop, find the root cause and **don't commit it**.
 
-Confira também, no banco, que uma mensagem enviada pela tela chegou com `status='sent'` e `external_id` não-nulo — o `gates.csv` não cobre o caminho manual do inbox.
+Also check, at the bank, that a message sent via the screen arrived with `status='sent'` and `external_id` non-null — `gates.csv` does not cover the manual inbox path.
 
-Commit final: `refactor(canais): handler de envio fala com ChannelAdapter, não com WAHA`
+Final commit: `refactor(canais): handler de envio fala com ChannelAdapter, não com WAHA`
 
 ---
 
@@ -689,21 +689,21 @@ Commit final: `refactor(canais): handler de envio fala com ChannelAdapter, não 
 
 **Interfaces:**
 - Consumes: `capabilitiesOf` (Task 2), `banRisk` em `decidePacing` (Task 1).
-- Produces: veredito de gate ganha `skipped: 'not_applicable'` como terceiro estado, ao lado de `pass` e veto; `GateContext` ganha `provider: ChannelProvider`.
+- Produces: gate verdict wins `skipped: 'not_applicable'` as third estate, alongside `pass` and veto; `GateContext` wins `provider: ChannelProvider`.
 
-### Três premissas do plano original que estavam ERRADAS (conferidas no código)
+### Three premises of the original plan that were WRONG (checked in the code)
 
-1. **`pacingGate` não é exportado.** `before-send.ts:304` é `const pacingGate: Gate = {`, sem `export` — diferente de `lgpdGate`, `promiseGate` e os outros, que são exportados. Você precisa **exportá-lo** para testá-lo direto (é o que os irmãos já fazem, então não é exceção de estilo), ou testar através de `BEFORE_SEND_GATES`. Prefira exportar: teste de gate isolado é o padrão do repo (`tests/invariants/case-guardrail.test.ts`).
+1. **`pacingGate` is not exported.** `before-send.ts:304` is `const pacingGate: Gate = {`, without `export` — unlike `lgpdGate`, `promiseGate` and the others, which are exported. You need to **export it** to test it directly (that's what the brothers already do, so it's no style exception), or test it through `BEFORE_SEND_GATES`. Prefer export: isolated gate test is the repo default (`tests/invariants/case-guardrail.test.ts`).
 
-2. **`GateContext` não tem `provider`.** Confira o shape real em `before-send.ts:62-...`: tem `now`, `body`, `optedOut`, `pacing`, `spinning`, `promise`, `semanticPromise`, `disclosure`. Você precisa **acrescentar** `provider: ChannelProvider`.
+2. **`GateContext` doesn't have `provider`.** Check the real shape in `before-send.ts:62-...`: it has `now`, `body`, `optedOut`, `pacing`, `spinning`, `promise`, `semanticPromise`, `disclosure`. You need to **add** `provider: ChannelProvider`.
 
-3. **O construtor de produção do ctx fica no mesmo arquivo, por volta de `before-send.ts:507`** (`spinning: { knobs: spinningKnobs, window }`). É lá que `provider` precisa ser preenchido — e, como a coluna `channel_sessions.provider` só chega na **Task 6**, fixe `'waha'` com comentário, exatamente como a Task 4b fez em `_handler.ts:220`. A Task 6 troca o literal pelo valor do banco.
+3. **The ctx production constructor is in the same file, around `before-send.ts:507`** (`spinning: { knobs: spinningKnobs, window }`). That's where `provider` needs to be filled in — and, as the `channel_sessions.provider` column only arrives in **Task 6**, fix `'waha'` with a comment, exactly as Task 4b did in `_handler.ts:220`. Task 6 exchanges the literal for the bank value.
 
-**Consequência importante:** em produção o provider continua `'waha'`, logo `banRisk` continua `true` e **nada muda de comportamento** — o `gates.csv` tem que sair idêntico à baseline de novo. O ramo `banRisk: false` é exercitado só pelos testes desta task, injetando `provider: 'meta_cloud'` no ctx. Isso é esperado e é o desenho: o canal que o desarma de verdade nasce na Fase 3b.
+**Important consequence:** in production the provider continues `'waha'`, so `banRisk` continues `true` and **nothing changes its behavior** — `gates.csv` must come out identical to the baseline again. The `banRisk: false` branch is exercised only by testing this task, injecting `provider: 'meta_cloud'` into ctx. This is expected and is the design: the channel that truly disarms it is born in Phase 3b.
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
-O repo **não tem fixture compartilhada** de `GateContext` — cada teste de gate monta a sua (ver `tests/invariants/case-guardrail.test.ts:32`). Siga o mesmo padrão:
+The repo **has no shared fixture** from `GateContext` — each gate test builds its own (see `tests/invariants/case-guardrail.test.ts:32`). Follow the same pattern:
 
 ```ts
 // tests/unit/gate-pacing-capability.test.ts
@@ -740,35 +740,35 @@ describe('gate de pacing respeita a capability do canal', () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e confirmar que falha**
+- [ ] **Step 2: Run and confirm failure**
 
 ```bash
 pnpm exec vitest run gate-pacing-capability
 ```
 
-Expected: FAIL — `skipped` ainda não existe no tipo do veredito.
+Expected: FAIL — `skipped` does not yet exist in the verdict type.
 
 - [ ] **Step 3: Implementar**
 
-Adicionar `skipped?: 'not_applicable'` ao tipo de veredito, e no `pacingGate`:
+Add `skipped?: 'not_applicable'` to the verdict type, and `pacingGate`:
 
 ```ts
 const caps = capabilitiesOf(ctx.provider);
 if (!caps.banRisk) return { pass: true, skipped: 'not_applicable' };
 ```
 
-Propagar `skipped` até a escrita em `before_send_traces` — um gate que não se aplica **aparece no trace**, não some dele (invariante 4 da doutrina).
+Propagate `skipped` until the writing in `before_send_traces` — a gate that does not apply **appears in the trace**, does not disappear from it (invariant 4 of the doctrine).
 
-- [ ] **Step 4: Rodar e confirmar que passa**
+- [ ] **Step 4: Run and confirm that passes**
 
 ```bash
 pnpm exec vitest run gate-pacing-capability   # 2 passed
 npm run test:unit && npm run typecheck && npm run lint
 ```
 
-- [ ] **Step 5: Provar que o WAHA não mudou**
+- [ ] **Step 5: Prove that WAHA has not changed**
 
-Rejogar a jornada; `diff` do `gates.csv` contra a baseline. Como nenhuma sessão é `meta_cloud` ainda, o CSV tem que ser **idêntico**.
+Replay the journey; `diff` of `gates.csv` against the baseline. Since no session is `meta_cloud` yet, the CSV has to be **identical**.
 
 - [ ] **Step 6: HANDOFF + commit**
 
@@ -779,20 +779,20 @@ git commit -m "feat(canais): pacing desarma por capability e registra skipped no
 
 ---
 
-## Task 6: `provider` no schema
+## Task 6: `provider` in schema
 
 **Files:**
 - Create: `supabase/migrations/<timestamp>_00NN_channel_provider.sql`
-- Modify: `supabase/baseline.sql` (apêndice idempotente no fim)
+- Modify: `supabase/baseline.sql` (idempotent appendix at the end)
 - Modify: `supabase/migrations/MANIFEST.md`
 - Modify: `lib/database.types.ts` (regenerar)
 - Test: `tests/invariants/channel-provider-schema.test.ts`
 
 **Interfaces:**
-- Consumes: nada.
+- Consumes: nothing.
 - Produces: `channel_sessions.provider` (`'waha' | 'meta_cloud'`, default `'waha'`), `meta_phone_number_id`, `meta_waba_id`, `meta_token_encrypted`.
 
-- [ ] **Step 1: Descobrir o próximo número sequencial**
+- [ ] **Step 1: Find the next sequential number**
 
 ```bash
 ls supabase/migrations/ | tail -3
@@ -828,7 +828,7 @@ create unique index if not exists channel_sessions_org_phone_uniq
   where phone_number is not null;
 ```
 
-- [ ] **Step 3: Escrever o teste de invariante**
+- [ ] **Step 3: Write the invariant test**
 
 ```ts
 // tests/invariants/channel-provider-schema.test.ts — roda via npm run test:db
@@ -844,7 +844,7 @@ it('duas sessões com o mesmo telefone na mesma org são rejeitadas', async () =
 });
 ```
 
-- [ ] **Step 4: Aplicar e provar que sessões existentes sobreviveram**
+- [ ] **Step 4: Apply and prove that existing sessions survived**
 
 ```bash
 psql "$DATABASE_URL" -c "select count(*) from channel_sessions"          # ANTES
@@ -853,11 +853,11 @@ psql "$DATABASE_URL" -c "select provider, count(*) from channel_sessions group b
 npm run test:db
 ```
 
-Expected: toda linha pré-existente com `provider='waha'`; contagem total **inalterada**.
+Expected: every pre-existing line with `provider='waha'`; total count **unchanged**.
 
-- [ ] **Step 5: Espelhar no baseline e provar num Postgres descartável**
+- [ ] **Step 5: Mirror the baseline and prove on a disposable Postgres**
 
-Acrescentar o mesmo SQL ao apêndice do `supabase/baseline.sql` com o rótulo `-- ---- channel provider (migration 00NN) ----`, e validar os dois caminhos do kit self-host:
+Add the same SQL to the `supabase/baseline.sql` appendix with the label `-- ---- channel provider (migration 00NN) ----`, and validate the two self-host kit paths:
 
 ```bash
 docker run -d --name pgtest -e POSTGRES_PASSWORD=x -p 55432:5432 pgvector/pgvector:pg17
@@ -865,7 +865,7 @@ psql "postgres://postgres:x@localhost:55432/postgres" -v ON_ERROR_STOP=1 -f supa
 psql "postgres://postgres:x@localhost:55432/postgres" -f supabase/baseline.sql                     # update (re-aplica)
 ```
 
-Expected: ambos sem erro. **Este passo não é opcional** — migration que não chega ao baseline não chega aos self-hosters.
+Expected: both without error. **This step is not optional** — migration that does not reach the baseline does not reach the self-hosters.
 
 - [ ] **Step 6: MANIFEST + regenerar tipos + commit**
 
@@ -884,14 +884,14 @@ git commit -m "feat(canais): provider em channel_sessions + tagged union e unici
 - Modify: `package.json` (script `lint:channels`, e incluir em `gov:verify`)
 
 **Interfaces:**
-- Consumes: nada.
-- Produces: `npm run lint:channels` — exit 1 se um nome de provider aparecer fora de `lib/channels/`.
+- Consumes: nothing.
+- Produces: `npm run lint:channels` — exit 1 if a provider name appears outside `lib/channels/`.
 
-> É este lint que garante o invariante 1 da doutrina **daqui para frente**, sem depender de ninguém lembrar. O repo ainda não tem nenhum lint desse tipo — o `scripts/lint-pacing.ts` citado no comentário de `lib/agent-engine/pacing/defaults.ts` **não existe aqui** (ficou no repo do harness). Este é o primeiro.
+> It is this lint that guarantees invariant 1 of the doctrine **from now on**, without depending on anyone remembering it. The repo does not yet have any lint of this type — the `scripts/lint-pacing.ts` mentioned in `lib/agent-engine/pacing/defaults.ts`'s comment **does not exist here** (it was in the harness repo). This is the first.
 
 - [ ] **Step 1: Escrever o lint**
 
-`.nvmrc` fixa node 20, onde `fs.globSync` não existe — por isso a varredura é um walk recursivo de 8 linhas em vez de glob. Sem dependência nova.
+`.nvmrc` fixes node 20, where `fs.globSync` does not exist — so the scan is an 8-line recursive walk instead of a glob. No new dependency.
 
 ```ts
 // scripts/lint-channels.ts
@@ -925,19 +925,19 @@ if (offenders.length) {
 console.log('lint-channels: ok');
 ```
 
-- [ ] **Step 2: Rodar e ver a lista real de infratores**
+- [ ] **Step 2: Rotate and see the real list of offenders**
 
 ```bash
 npx tsx scripts/lint-channels.ts
 ```
 
-Expected: FALHA, listando os arquivos que ainda vazam (esperados: `lib/ai/runtime/agent.ts`, `app/api/v1/channel-sessions/*`, `app/onboarding/connect-whatsapp/page.tsx`, `lib/agent-engine/edge/crm/session-reconciler.ts`). **Anote a lista no HANDOFF** — ela é o escopo exato do próximo passo.
+Expected: FAILS, listing files that still leak (expected: `lib/ai/runtime/agent.ts`, `app/api/v1/channel-sessions/*`, `app/onboarding/connect-whatsapp/page.tsx`, `lib/agent-engine/edge/crm/session-reconciler.ts`). **Note the list in HANDOFF** — it is the exact scope of the next step.
 
-- [ ] **Step 3: Limpar cada infrator**
+- [ ] **Step 3: Clear each offender**
 
-Um por vez, rodando o lint entre cada um. Trocar import direto de `lib/waha/*` por `getAdapter()` / `capabilitiesOf()`. Onde for texto de UI ("conectar WhatsApp"), trocar por cópia neutra de canal.
+One at a time, running the lint between each one. Swap direct import from `lib/waha/*` to `getAdapter()` / `capabilitiesOf()`. Where it is UI text ("connect WhatsApp"), replace with channel-neutral copy.
 
-- [ ] **Step 4: Verde e ligado ao CI**
+- [ ] **Step 4: Green and connected to IC**
 
 ```bash
 npx tsx scripts/lint-channels.ts            # ok
@@ -948,9 +948,9 @@ Acrescentar a `package.json`: `"lint:channels": "tsx scripts/lint-channels.ts"` 
 
 - [ ] **Step 5: A prova final da Fase — jornada completa + diff contra a baseline**
 
-Repetir Task 0 passos 3–5 inteiros. Critério de aceite da Fase 0–2:
-- `unit.txt` e `e2e.txt`: mesmos testes verdes (mais os novos)
-- `gates.csv`: **idêntico** à baseline
+Repeat Task 0 steps 3–5 whole. Phase 0–2 acceptance criteria:
+- `unit.txt` and `e2e.txt`: same green tests (plus new ones)
+- `gates.csv`: **identical** to baseline
 - screenshots: visualmente iguais
 
 - [ ] **Step 6: HANDOFF de fechamento + commit**
@@ -979,11 +979,11 @@ git commit -m "feat(canais): lint reprova nome de provider fora de lib/channels"
 
 ---
 
-## Fases seguintes (planos próprios)
+## Next phases (own plans)
 
-Cada uma vira seu próprio arquivo em `docs/superpowers/plans/`, escrito **depois** que a anterior estiver verde e vivida:
+Each one becomes its own file at `docs/superpowers/plans/`, written **after** the previous one is green and vivid:
 
-- **Fase 3a** — `deriveTemplateContract` + sync por webhook + tela de templates. *Bloqueia a 3b: o contrato tem que existir antes do sender.*
-- **Fase 3b** — adapter Meta Cloud (send + webhook + mídia), credenciais BYO coladas à mão. **Requer recurso externo:** App Meta + número de teste + URL pública de webhook.
-- **Fase 4** — gate `messaging-window`, fallback de template no follow-up, proposta de template pelo agente.
-- **Fase 5 — credencial por sessão, com tela** (NÃO Embedded Signup; ver `docs/doctrine/restricao-de-canal.md`, seção "Embedded Signup não cabe em self-host").
+- **Phase 3a** — `deriveTemplateContract` + sync via webhook + template screen. *Blocks 3b: the contract must exist before the sender.*
+- **Phase 3b** — adapter Meta Cloud (send + webhook + media), hand-pasted BYO credentials. **Requires external resource:** App Meta + trial number + public webhook URL.
+- **Phase 4** — gate `messaging-window`, template fallback in follow-up, template proposal by the agent.
+- **Phase 5 — credential per session, with screen** (NOT Embedded Signup; see `docs/doctrine/restricao-de-canal.md`, section "Embedded Signup does not fit in self-host").

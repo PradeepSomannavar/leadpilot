@@ -63,7 +63,7 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
 
     // A mensagem é validada ANTES de abrir: depois de aberta, um corpo
     // inválido deixaria nascer uma conversa vazia.
-    const mensagem = sendMessageSchema.parse({
+    const messageLocal = sendMessageSchema.parse({
       conversation_id: "00000000-0000-0000-0000-000000000000",
       type: input.type,
       body: input.body,
@@ -73,23 +73,23 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
 
     // Abrir conversa com pessoal é escrita para fora da operação (spec 21,
     // etapa 12):
-    let candidato: string | null = input.contact_id ?? null;
-    if (!candidato && input.phone_number?.trim()) {
-      const achado = await encontrarContatoPorTelefone(
+    let candidate: string | null = input.contact_id ?? null;
+    if (!candidate && input.phone_number?.trim()) {
+      const found = await encontrarContatoPorTelefone(
         ctx.supabase,
         ctx.organizationId,
         input.phone_number.trim(),
       );
-      candidato = achado?.id ?? null;
+      candidate = found?.id ?? null;
     }
-    if (candidato) {
-      const { data: alvo } = await ctx.supabase
+    if (candidate) {
+      const { data: target } = await ctx.supabase
         .from("contacts")
         .select("is_personal")
         .eq("organization_id", ctx.organizationId)
-        .eq("id", candidato)
+        .eq("id", candidate)
         .maybeSingle();
-      if ((alvo as { is_personal?: boolean } | null)?.is_personal === true) {
+      if ((target as { is_personal?: boolean } | null)?.is_personal === true) {
         return {
           permitido: false,
           motivo: "contato_pessoal",
@@ -125,8 +125,8 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
     }
 
     // Freio anti-ban do número (#1491): aplicar ANTES de criar ou reabrir a conversa.
-    const ritmo = await depsDoRitmo(createAdminClient());
-    const segurado = await segurarEnvioPorToken(ritmo, {
+    const pacing = await depsDoRitmo(createAdminClient());
+    const reserved = await segurarEnvioPorToken(pacing, {
       organizationId: ctx.organizationId,
       channelSessionId: input.channel_session_id,
       requestId: ctx.requestId,
@@ -141,7 +141,7 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
       name: input.name,
     });
 
-    const parsed = { ...mensagem, conversation_id: opened.conversation_id };
+    const parsed = { ...messageLocal, conversation_id: opened.conversation_id };
 
     const message = await sendMessageHandler(
       ctx.supabase,
@@ -152,7 +152,7 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
       },
       parsed,
     );
-    await registrarEnvioPorToken(ritmo, ctx.organizationId, segurado, message.status);
+    await registrarEnvioPorToken(pacing, ctx.organizationId, reserved, message.status);
 
     const response = {
       contact_id: opened.contact_id,

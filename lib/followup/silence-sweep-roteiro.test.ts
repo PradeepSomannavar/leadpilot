@@ -7,60 +7,60 @@ import { createSupabaseGatilhoLeadDb } from "./gatilho-lead";
 import { createSupabaseGatilhoRetornoDb } from "./gatilho-retorno";
 import { createSupabaseSilenceSweepDb, runSilenceSweep, type SilenceSweepDb } from "./silence-sweep";
 
-const SILENCIO = { kind: "silence", params: { threshold_minutes: 60 } };
+const SILENCE = { kind: "silence", params: { threshold_minutes: 60 } };
 
 describe("loadActiveSilencePointers", () => {
-  it("não devolve roteiro de atendimento, mesmo com gatilho de silêncio", async () => {
-    const linhas = [
-      { id: "p-followup", organization_id: "o", active_version_id: "v1", trigger_config: SILENCIO, surface: "followup" },
-      { id: "p-roteiro", organization_id: "o", active_version_id: "v2", trigger_config: SILENCIO, surface: "atendimento" },
+  it("excludes service scripts despite silence triggers", async () => {
+    const rows = [
+      { id: "p-followup", organization_id: "o", active_version_id: "v1", trigger_config: SILENCE, surface: "followup" },
+      { id: "p-roteiro", organization_id: "o", active_version_id: "v2", trigger_config: SILENCE, surface: "atendimento" },
     ];
-    const cadeia = {
-      select: () => cadeia,
-      eq: () => cadeia,
-      not: async () => ({ data: linhas, error: null }),
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      not: async () => ({ data: rows, error: null }),
     };
-    const admin = { from: () => cadeia } as unknown as SupabaseClient;
+    const admin = { from: () => chain } as unknown as SupabaseClient;
     const pointers = await createSupabaseSilenceSweepDb(admin).loadActiveSilencePointers();
     expect(pointers.map((p) => p.id)).toEqual(["p-followup"]);
   });
 });
 
-/** Cliente fake que devolve, para `followup_flow_pointers`, um follow-up e um roteiro com o MESMO gatilho. */
-function adminCom(trigger: unknown): SupabaseClient {
-  const linhas = [
+
+function adminWith(trigger: unknown): SupabaseClient {
+  const rowsLocal = [
     { id: "p-followup", organization_id: "o", active_version_id: "v1", trigger_config: trigger, surface: "followup" },
     { id: "p-roteiro", organization_id: "o", active_version_id: "v2", trigger_config: trigger, surface: "atendimento" },
   ];
-  const cadeia = {
-    select: () => cadeia,
-    eq: () => cadeia,
-    not: async () => ({ data: linhas, error: null }),
+  const chainLocal = {
+    select: () => chainLocal,
+    eq: () => chainLocal,
+    not: async () => ({ data: rowsLocal, error: null }),
   };
-  return { from: () => cadeia } as unknown as SupabaseClient;
+  return { from: () => chainLocal } as unknown as SupabaseClient;
 }
 
-describe("os outros produtores do relógio também não carregam roteiro", () => {
-  const ETAPA = "11111111-1111-4111-8111-111111111111";
+describe("other clock producers also exclude scripts", () => {
+  const STAGE = "11111111-1111-4111-8111-111111111111";
   it.each([
-    ["etapa", () => createSupabaseGatilhoEtapaDb(adminCom({ kind: "stage_change", params: { stage_id: ETAPA } })).carregaPointersDeEtapa("o")],
-    ["caso", () => createSupabaseGatilhoCasoDb(adminCom({ kind: "case_opened" })).carregaPointersDeCaso("o")],
-    ["lead", () => createSupabaseGatilhoLeadDb(adminCom({ kind: "lead_created" })).carregaPointersDeLead("o")],
+    ["etapa", () => createSupabaseGatilhoEtapaDb(adminWith({ kind: "stage_change", params: { stage_id: STAGE } })).carregaPointersDeEtapa("o")],
+    ["caso", () => createSupabaseGatilhoCasoDb(adminWith({ kind: "case_opened" })).carregaPointersDeCaso("o")],
+    ["lead", () => createSupabaseGatilhoLeadDb(adminWith({ kind: "lead_created" })).carregaPointersDeLead("o")],
     [
       "retorno",
       () =>
         createSupabaseGatilhoRetornoDb(
-          adminCom({ kind: "inbound_after_silence", params: { threshold_minutes: 120 } }),
+          adminWith({ kind: "inbound_after_silence", params: { threshold_minutes: 120 } }),
         ).carregaPointersDeRetorno("o"),
     ],
-  ])("gatilho de %s", async (_nome, carregar) => {
-    const pointers = (await carregar()) as Array<{ id: string }>;
+  ])("trigger kind %s", async (_name, load) => {
+    const pointers = (await load()) as Array<{ id: string }>;
     expect(pointers.map((p) => p.id)).toEqual(["p-followup"]);
   });
 });
 
 describe("runSilenceSweep", () => {
-  it("um pointer que falha é pulado; os outros seguem sendo varridos", async () => {
+  it("failed pointers skip while others continue scanning", async () => {
     const insert = vi.fn(async (input: { pointer_id: string }) => {
       if (input.pointer_id === "p-ruim") throw new Error("23514 roteiro de atendimento só roda como coletando");
       return { inserted: true };
@@ -79,13 +79,13 @@ describe("runSilenceSweep", () => {
       loadContactIdsEmCooldown: async () => new Set(),
       insertEnrollment: insert,
     };
-    const resumo = await runSilenceSweep({
+    const summary = await runSilenceSweep({
       db,
       gateDb: { loadEnabledPublishedFollowupAgents: async () => [] },
       clock: () => new Date("2026-09-23T12:00:00Z"),
     });
-    expect(resumo.pointers_failed).toBe(1);
-    expect(resumo.enrolled).toBe(1);
+    expect(summary.pointers_failed).toBe(1);
+    expect(summary.enrolled).toBe(1);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ pointer_id: "p-bom" }));
   });
 });

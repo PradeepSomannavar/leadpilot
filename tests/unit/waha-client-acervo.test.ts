@@ -14,46 +14,46 @@ let server: Server;
 let base = "";
 let urls: string[] = [];
 let headers: Array<string | string[] | undefined> = [];
-let forcarStatus: number | null = null;
-/** Corpo 200 que NÃO é lista: o canal respondeu, mas não o que o paginador espera. */
-let corpoForcado: string | null = null;
-let midia: unknown = fx.midia.disponivel;
-let mensagensExtras: unknown[] = [];
-/** Atraso da resposta de mídia, para medir o teto do download. */
-let atrasoDaMidia = 0;
-/** Manda o cabeçalho e o começo do corpo já, e o resto só depois do atraso. */
-let corpoPelaMetade = false;
+let forkStatus: number | null = null;
+
+let bodyForcado: string | null = null;
+let media: unknown = fx.midia.disponivel;
+let messagesExtras: unknown[] = [];
+
+let delayOfMedia = 0;
+
+let bodyByHalf = false;
 
 beforeAll(async () => {
-  server = createServer((req, res) => {
+  server = createServer((req, response) => {
     urls.push(req.url ?? "");
     headers.push(req.headers["x-api-key"]);
-    res.setHeader("content-type", "application/json");
-    if (forcarStatus) {
-      res.statusCode = forcarStatus;
-      return res.end("{}");
+    response.setHeader("content-type", "application/json");
+    if (forkStatus) {
+      response.statusCode = forkStatus;
+      return response.end("{}");
     }
-    if (corpoForcado !== null) return res.end(corpoForcado);
+    if (bodyForcado !== null) return response.end(bodyForcado);
     const u = new URL(req.url ?? "", "http://x");
-    if (u.pathname === "/api/s1/chats") return res.end(JSON.stringify(fx.chats));
+    if (u.pathname === "/api/s1/chats") return response.end(JSON.stringify(fx.chats));
     const m = u.pathname.match(/^\/api\/s1\/chats\/([^/]+)\/messages$/);
-    if (m) return res.end(JSON.stringify([...(fx.messages[decodeURIComponent(m[1] ?? "")] ?? []), ...mensagensExtras]));
+    if (m) return response.end(JSON.stringify([...(fx.messages[decodeURIComponent(m[1] ?? "")] ?? []), ...messagesExtras]));
     if (/^\/api\/s1\/chats\/[^/]+\/messages\/[^/]+$/.test(u.pathname)) {
-      if (atrasoDaMidia > 0 && corpoPelaMetade) {
-        res.write('{"media":');
-        const t = setTimeout(() => res.end(JSON.stringify(midia) + "}"), atrasoDaMidia);
-        res.on("close", () => clearTimeout(t));
+      if (delayOfMedia > 0 && bodyByHalf) {
+        response.write('{"media":');
+        const t = setTimeout(() => response.end(JSON.stringify(media) + "}"), delayOfMedia);
+        response.on("close", () => clearTimeout(t));
         return;
       }
-      if (atrasoDaMidia > 0) {
-        const t = setTimeout(() => res.end(JSON.stringify(midia)), atrasoDaMidia);
-        res.on("close", () => clearTimeout(t));
+      if (delayOfMedia > 0) {
+        const t = setTimeout(() => response.end(JSON.stringify(media)), delayOfMedia);
+        response.on("close", () => clearTimeout(t));
         return;
       }
-      return res.end(JSON.stringify(midia));
+      return response.end(JSON.stringify(media));
     }
-    res.statusCode = 404;
-    res.end("{}");
+    response.statusCode = 404;
+    response.end("{}");
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -62,21 +62,21 @@ afterAll(() => new Promise<void>((r) => server.close(() => r())));
 beforeEach(() => {
   urls = [];
   headers = [];
-  forcarStatus = null;
-  corpoForcado = null;
-  midia = fx.midia.disponivel;
-  mensagensExtras = [];
-  atrasoDaMidia = 0;
-  corpoPelaMetade = false;
+  forkStatus = null;
+  bodyForcado = null;
+  media = fx.midia.disponivel;
+  messagesExtras = [];
+  delayOfMedia = 0;
+  bodyByHalf = false;
 });
 
-const novo = () => new WahaClient(base, "chave");
+const newValue = () => new WahaClient(base, "chave");
 
 describe("listarConversas", () => {
-  it("pagina por offset, lê id string e id._serialized, e exclui grupo e status", async () => {
-    const r = await novo().listarConversas("s1", { limit: 50, offset: 100 });
-    // Ordem ESTÁVEL por id: o cursor da importação é uma posição nesta lista, e a ordem
-    // padrão (por última mensagem) muda a cada mensagem nova, pulando conversa.
+  it("page by offset, reads id string and id._serialized, and excludes group and status", async () => {
+    const r = await newValue().listarConversas("s1", { limit: 50, offset: 100 });
+
+
     expect(urls[0]).toBe("/api/s1/chats?limit=50&offset=100&sortBy=id&sortOrder=asc");
     expect(headers[0]).toBe("chave");
     expect(r).toEqual([
@@ -85,23 +85,23 @@ describe("listarConversas", () => {
     ]);
   });
 
-  it("status diferente de 200 vira waha_chats_<status>", async () => {
-    forcarStatus = 502;
-    await expect(novo().listarConversas("s1", { limit: 1, offset: 0 })).rejects.toThrow("waha_chats_502");
+  it("status other than 200 becomes waha_chats_<status>", async () => {
+    forkStatus = 502;
+    await expect(newValue().listarConversas("s1", { limit: 1, offset: 0 })).rejects.toThrow("waha_chats_502");
   });
 
   it.each(["{}", '{"error":"x"}', "null", "lixo"])(
-    "200 que não é lista vira waha_chats_invalido (%s), não lista vazia",
-    async (corpo) => {
-      corpoForcado = corpo;
-      await expect(novo().listarConversas("s1", { limit: 1, offset: 0 })).rejects.toThrow("waha_chats_invalido");
+    "200 that is not a list becomes waha_chats_invalido (%s), not an empty list",
+    async (body) => {
+      bodyForcado = body;
+      await expect(newValue().listarConversas("s1", { limit: 1, offset: 0 })).rejects.toThrow("waha_chats_invalido");
     },
   );
 });
 
 describe("paginaDeConversas", () => {
-  it("diz quantas leu do canal e a posição de cada 1:1, mesmo com grupo e status no meio", async () => {
-    const r = await novo().paginaDeConversas("s1", { limit: 4, offset: 10 });
+  it("tells you how many you read from the channel and the position of each 1:1, even with group and status in the middle", async () => {
+    const r = await newValue().paginaDeConversas("s1", { limit: 4, offset: 10 });
     expect(r.lidas).toBe(4);
     expect(r.conversas).toEqual([
       { chatId: "5511900000001@s.whatsapp.net", ultimaEm: 1760000300, posicao: 10 },
@@ -109,16 +109,16 @@ describe("paginaDeConversas", () => {
     ]);
   });
 
-  it("página só de grupo: nenhuma conversa, mas lidas > 0 (não é o fim)", async () => {
-    corpoForcado = JSON.stringify([{ id: "120363000000000001@g.us" }, { id: "status@broadcast" }]);
-    const r = await novo().paginaDeConversas("s1", { limit: 2, offset: 0 });
+  it("group-only page: no conversations, but reads > 0 (not the end)", async () => {
+    bodyForcado = JSON.stringify([{ id: "120363000000000001@g.us" }, { id: "status@broadcast" }]);
+    const r = await newValue().paginaDeConversas("s1", { limit: 2, offset: 0 });
     expect(r).toEqual({ conversas: [], lidas: 2 });
   });
 });
 
 describe("listarMensagens", () => {
-  it("pede sem mídia, do mais antigo ao mais novo, filtrando por data no servidor", async () => {
-    const r = await novo().listarMensagens("s1", "5511900000001@s.whatsapp.net", { limit: 20, offset: 0, desde: 0 });
+  it("Orders without media, from oldest to newest, filtering by date on the server", async () => {
+    const r = await newValue().listarMensagens("s1", "5511900000001@s.whatsapp.net", { limit: 20, offset: 0, desde: 0 });
     const u = new URL(urls[0] ?? "", "http://x");
     expect(u.pathname).toBe("/api/s1/chats/5511900000001%40s.whatsapp.net/messages");
     expect(u.searchParams.get("downloadMedia")).toBe("false");
@@ -136,8 +136,8 @@ describe("listarMensagens", () => {
     expect(r[2]?.hasMedia).toBe(true);
   });
 
-  it("filtra timestamp >= desde também localmente", async () => {
-    const r = await novo().listarMensagens("s1", "5511900000001@s.whatsapp.net", {
+  it("filters timestamp >= since also locally", async () => {
+    const r = await newValue().listarMensagens("s1", "5511900000001@s.whatsapp.net", {
       limit: 20,
       offset: 0,
       desde: 1760000300,
@@ -145,30 +145,30 @@ describe("listarMensagens", () => {
     expect(r.map((m) => m.timestamp)).toEqual([1760000300, 1760000400]);
   });
 
-  it("preserva remoteJidAlt do chat @lid", async () => {
-    const r = await novo().listarMensagens("s1", "111111111111111@lid", { limit: 20, offset: 0, desde: 0 });
+  it("preserves remoteJidAlt from @lid chat", async () => {
+    const r = await newValue().listarMensagens("s1", "111111111111111@lid", { limit: 20, offset: 0, desde: 0 });
     expect(r).toHaveLength(2);
     expect(r[0]?._data?.key?.remoteJidAlt).toBe("5511900000002@s.whatsapp.net");
   });
 
-  it("descarta item que o schema recusa sem derrubar a lista", async () => {
-    mensagensExtras = [{ id: "x", timestamp: 1760000999, body: 42 }, "lixo", null];
-    const r = await novo().listarMensagens("s1", "111111111111111@lid", { limit: 20, offset: 0, desde: 0 });
+  it("discards item that the schema rejects without dropping the list", async () => {
+    messagesExtras = [{ id: "x", timestamp: 1760000999, body: 42 }, "lixo", null];
+    const r = await newValue().listarMensagens("s1", "111111111111111@lid", { limit: 20, offset: 0, desde: 0 });
     expect(r).toHaveLength(2);
   });
 
-  it("status diferente de 200 vira waha_messages_<status>", async () => {
-    forcarStatus = 500;
-    await expect(novo().listarMensagens("s1", "a@lid", { limit: 1, offset: 0, desde: 0 })).rejects.toThrow(
+  it("status other than 200 becomes waha_messages_<status>", async () => {
+    forkStatus = 500;
+    await expect(newValue().listarMensagens("s1", "a@lid", { limit: 1, offset: 0, desde: 0 })).rejects.toThrow(
       "waha_messages_500",
     );
   });
 
   it.each(["{}", '{"error":"x"}', "null", "lixo"])(
-    "200 que não é lista vira waha_messages_invalido (%s), não fim da conversa",
-    async (corpo) => {
-      corpoForcado = corpo;
-      await expect(novo().listarMensagens("s1", "a@lid", { limit: 1, offset: 0, desde: 0 })).rejects.toThrow(
+    "200 that is not a list becomes waha_messages_invalido (%s), not the end of the conversation",
+    async (body) => {
+      bodyForcado = body;
+      await expect(newValue().listarMensagens("s1", "a@lid", { limit: 1, offset: 0, desde: 0 })).rejects.toThrow(
         "waha_messages_invalido",
       );
     },
@@ -176,22 +176,22 @@ describe("listarMensagens", () => {
 });
 
 describe("paginaDeMensagens", () => {
-  it("lidas conta o que o canal devolveu, inclusive o que o schema recusou", async () => {
-    mensagensExtras = [{ id: "x", timestamp: 1760000999, body: 42 }, "lixo", null];
-    const r = await novo().paginaDeMensagens("s1", "111111111111111@lid", { limit: 20, offset: 0, desde: 0 });
+  it("read tells what the channel returned, including what the schema rejected", async () => {
+    messagesExtras = [{ id: "x", timestamp: 1760000999, body: 42 }, "lixo", null];
+    const r = await newValue().paginaDeMensagens("s1", "111111111111111@lid", { limit: 20, offset: 0, desde: 0 });
     expect(r.mensagens).toHaveLength(2);
     expect(r.lidas).toBe(5);
   });
 
-  it("página toda recusada pelo schema: nenhuma mensagem, mas lidas > 0 (não é o fim)", async () => {
-    corpoForcado = JSON.stringify([{ id: "x", timestamp: 1, body: 42 }, "lixo"]);
-    const r = await novo().paginaDeMensagens("s1", "a@lid", { limit: 2, offset: 0, desde: 0 });
+  it("entire page rejected by schema: no message, but read > 0 (not the end)", async () => {
+    bodyForcado = JSON.stringify([{ id: "x", timestamp: 1, body: 42 }, "lixo"]);
+    const r = await newValue().paginaDeMensagens("s1", "a@lid", { limit: 2, offset: 0, desde: 0 });
     expect(r).toEqual({ mensagens: [], lidas: 2 });
   });
 
-  it("fim da conversa: lista vazia, lidas 0", async () => {
-    corpoForcado = "[]";
-    expect(await novo().paginaDeMensagens("s1", "a@lid", { limit: 2, offset: 0, desde: 0 })).toEqual({
+  it("end of conversation: empty list, read 0", async () => {
+    bodyForcado = "[]";
+    expect(await newValue().paginaDeMensagens("s1", "a@lid", { limit: 2, offset: 0, desde: 0 })).toEqual({
       mensagens: [],
       lidas: 0,
     });
@@ -199,8 +199,8 @@ describe("paginaDeMensagens", () => {
 });
 
 describe("baixarMidiaDaMensagem", () => {
-  it("devolve a url quando o arquivo está disponível", async () => {
-    const r = await novo().baixarMidiaDaMensagem(
+  it("returns the url when the file is available", async () => {
+    const r = await newValue().baixarMidiaDaMensagem(
       "s1",
       "5511900000001@s.whatsapp.net",
       "false_5511900000001@s.whatsapp.net_AAA003",
@@ -209,9 +209,9 @@ describe("baixarMidiaDaMensagem", () => {
     expect(r).toEqual({ url: "http://waha.test/api/files/AAA003.jpeg", erro: false });
   });
 
-  it("devolve { url: null, erro: true } quando vem media.error", async () => {
-    midia = fx.midia.expirada;
-    const r = await novo().baixarMidiaDaMensagem(
+  it("returns { url: null, error: true } when media.error comes", async () => {
+    media = fx.midia.expirada;
+    const r = await newValue().baixarMidiaDaMensagem(
       "s1",
       "5511900000001@s.whatsapp.net",
       "false_222222222222222@lid_AAA004",
@@ -219,21 +219,21 @@ describe("baixarMidiaDaMensagem", () => {
     expect(r).toEqual({ url: null, erro: true });
   });
 
-  it("status diferente de 200 vira waha_media_<status>", async () => {
-    forcarStatus = 404;
-    await expect(novo().baixarMidiaDaMensagem("s1", "a@lid", "m")).rejects.toThrow("waha_media_404");
+  it("status other than 200 becomes waha_media_<status>", async () => {
+    forkStatus = 404;
+    await expect(newValue().baixarMidiaDaMensagem("s1", "a@lid", "m")).rejects.toThrow("waha_media_404");
   });
 
-  it("respeita o teto de tempo pedido por quem chama (o prazo da rodada)", async () => {
-    atrasoDaMidia = 2_000;
-    const inicio = Date.now();
-    await expect(novo().baixarMidiaDaMensagem("s1", "a@lid", "m", { tetoMs: 100 })).rejects.toThrow("waha_timeout");
-    expect(Date.now() - inicio).toBeLessThan(1_500);
+  it("respects the time limit requested by the caller (the round deadline)", async () => {
+    delayOfMedia = 2_000;
+    const start = Date.now();
+    await expect(newValue().baixarMidiaDaMensagem("s1", "a@lid", "m", { tetoMs: 100 })).rejects.toThrow("waha_timeout");
+    expect(Date.now() - start).toBeLessThan(1_500);
   });
 
-  it("estouro do teto durante a leitura do corpo é tempo esgotado, não 'sem URL'", async () => {
-    atrasoDaMidia = 2_000;
-    corpoPelaMetade = true;
-    await expect(novo().baixarMidiaDaMensagem("s1", "a@lid", "m", { tetoMs: 200 })).rejects.toThrow("waha_timeout");
+  it("ceiling overflow while reading body is timed out, not 'no URL'", async () => {
+    delayOfMedia = 2_000;
+    bodyByHalf = true;
+    await expect(newValue().baixarMidiaDaMensagem("s1", "a@lid", "m", { tetoMs: 200 })).rejects.toThrow("waha_timeout");
   });
 });

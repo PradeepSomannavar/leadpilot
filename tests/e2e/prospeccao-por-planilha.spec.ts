@@ -13,8 +13,8 @@ const admin = createClient(URL_SUPABASE, env.SUPABASE_SERVICE_ROLE_KEY ?? "", {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-const EVIDENCIA = path.join(process.cwd(), "evidence", "prospeccao-por-planilha");
-const NOME_CAMPANHA = "E2E Lista da feira QA";
+const EVIDENCE = path.join(process.cwd(), "evidence", "prospeccao-por-planilha");
+const NAME_CAMPAIGN = "E2E Lista da feira QA";
 
 const CSV = [
   "empresa;telefone;site;segmento",
@@ -25,39 +25,39 @@ const CSV = [
   "Padaria Repetida QA;(11) 98765-0001;;padaria",
 ].join("\r\n");
 
-async function limparCampanha(orgId: string): Promise<void> {
-  const { data: campanhas } = await admin
+async function cleanCampaign(orgId: string): Promise<void> {
+  const { data: campaigns } = await admin
     .from("prospecting_campaigns")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("name", NOME_CAMPANHA);
-  for (const c of campanhas ?? []) {
+    .eq("name", NAME_CAMPAIGN);
+  for (const c of campaigns ?? []) {
     const id = (c as { id: string }).id;
     await admin.from("prospecting_candidates").delete().eq("organization_id", orgId).eq("campaign_id", id);
     await admin.from("prospecting_campaigns").delete().eq("organization_id", orgId).eq("id", id);
   }
 }
 
-function orgDoTeste(): string {
+function orgOfTeste(): string {
   const creds = JSON.parse(fs.readFileSync(path.join(process.cwd(), ".e2e-creds.json"), "utf8")) as {
     org_id: string;
   };
   return creds.org_id;
 }
 
-test.describe("Prospecção a partir da própria planilha (spec 30)", () => {
+test.describe("Prospecting from the spreadsheet itself (spec 30)", () => {
   test.beforeAll(async () => {
     if (!destinoEhLocal(URL_SUPABASE)) {
       throw new Error(`RECUSADO: ${URL_SUPABASE} não é loopback — esta spec não escreve fora do local.`);
     }
-    await limparCampanha(orgDoTeste());
+    await cleanCampaign(orgOfTeste());
   });
 
   test.afterAll(async () => {
-    await limparCampanha(orgDoTeste());
+    await cleanCampaign(orgOfTeste());
   });
 
-  test("sem chave de busca: 5 linhas viram 3 empresas, 2 recusadas com a linha, campanha 'Planilha'", async ({
+  test("without search key: 5 lines become 3 companies, 2 rejected with the line, 'Spreadsheet' campaign", async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -73,47 +73,43 @@ test.describe("Prospecção a partir da própria planilha (spec 30)", () => {
     await page
       .locator("#prospecting-arquivo")
       .setInputFiles({ name: "lista-qa.csv", mimeType: "text/csv", buffer: Buffer.from(CSV, "utf8") });
-    await page.locator("#prospecting-lista-nome").fill(NOME_CAMPANHA);
+    await page.locator("#prospecting-lista-nome").fill(NAME_CAMPAIGN);
     await page.locator("#prospecting-lista-nicho").fill("padarias");
     await page.locator("#prospecting-lista-origem").fill("clientes da feira QA");
 
-    // 0. a conferência (#3724): mostra o que entra e o que fica de fora, e NÃO cria campanha.
     await page.getByRole("button", { name: "Review the list before importing" }).click();
     await expect(page.getByText("3 entram · 2 ficam de fora", { exact: true })).toBeVisible();
     await expect(page.getByText("Linha 5: Sem telefone.", { exact: true })).toBeVisible();
     await expect(page.getByText("Nada foi importado ainda", { exact: false })).toBeVisible();
-    const { count: campanhasNaPrevia } = await admin
+    const { count: campaignsInPreview } = await admin
       .from("prospecting_campaigns")
       .select("id", { count: "exact", head: true })
-      .eq("organization_id", orgDoTeste())
-      .eq("name", NOME_CAMPANHA);
-    expect(campanhasNaPrevia).toBe(0);
+      .eq("organization_id", orgOfTeste())
+      .eq("name", NAME_CAMPAIGN);
+    expect(campaignsInPreview).toBe(0);
 
-    // Não depende da chave do provedor: o botão está habilitado numa instalação sem ela.
-    const importar = page.getByRole("button", { name: "Import spreadsheet" });
-    await expect(importar).toBeEnabled();
-    await importar.click();
+    const importValue = page.getByRole("button", { name: "Import spreadsheet" });
+    await expect(importValue).toBeEnabled();
+    await importValue.click();
 
-    // 1. o resumo, com valores exatos.
     await expect(page.getByText("5 linhas · 3 entraram", { exact: false })).toBeVisible();
     await expect(page.getByText("2 ficam de fora", { exact: false })).toBeVisible();
 
-    // 2. as recusadas, cada uma com o número da linha como a planilha mostra.
     await expect(page.getByText("Linha 5: Sem telefone.", { exact: true })).toBeVisible();
     await expect(
       page.getByText("Linha 6: Telefone repetido na planilha. (linha 2)", { exact: true }),
     ).toBeVisible();
 
     await expect(
-      page.getByRole("heading", { level: 2, name: NOME_CAMPANHA, exact: true }),
+      page.getByRole("heading", { level: 2, name: NAME_CAMPAIGN, exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: new RegExp(`${NOME_CAMPANHA}.*Planilha · .*3 empresas`) }),
+      page.getByRole("button", { name: new RegExp(`${NAME_CAMPAIGN}.*Planilha · .*3 empresas`) }),
     ).toBeVisible();
     await expect(page.getByRole("row", { name: /Padaria (Alfa|Beta|Gama) QA/ })).toHaveCount(3);
     await expect(page.getByRole("row", { name: /Padaria (Sem Fone|Repetida) QA/ })).toHaveCount(0);
 
-    fs.mkdirSync(EVIDENCIA, { recursive: true });
-    await page.screenshot({ path: path.join(EVIDENCIA, "importacao-da-planilha.png"), fullPage: true });
+    fs.mkdirSync(EVIDENCE, { recursive: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "importacao-da-planilha.png"), fullPage: true });
   });
 });

@@ -1,4 +1,4 @@
-/** O MODELO ESCOLHENDO A CAPACIDADE — a prova que faltava (IA 360 · wave 2). */
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -12,13 +12,13 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-const AGENTE_NOME = "W2 Prova do Modelo Real";
+const AGENT_NAME = "W2 Prova do Modelo Real";
 
-/**
- * As capacidades LIGADAS neste agente: as seis do pacote `reter` mais duas de
- * leitura do funil.
- */
-const CAPACIDADES = (
+
+
+
+
+const CAPABILITIES = (
   process.env.CAPACIDADES ??
   [
     "crm_list_leads",
@@ -40,11 +40,11 @@ cliente pede para ser procurado depois, você garante que isso vá acontecer.
 Use as ferramentas disponíveis para registrar o que precisa ficar registrado. Depois
 de agir, encerre o turno com uma frase curta para a equipe.`;
 
-/**
- * O cenário. É uma SITUAÇÃO relatada pela recepção, não um comando: não nomeia
- * ferramenta, não dá id, não diz "agende". A decisão é do modelo.
- */
-const MENSAGEM =
+
+
+
+
+const MESSAGE =
   process.env.MENSAGEM ??
   `Acabei de falar por telefone com o cliente do negócio "Demanda E2E do retorno".
 Ele disse que só consegue decidir sobre a proposta daqui a três dias e pediu para a gente
@@ -54,7 +54,7 @@ interface Creds {
   org_id: string;
 }
 
-async function referencia(orgId: string): Promise<{
+async function reference(orgId: string): Promise<{
   provider: string;
   model: string;
   credentialId: string;
@@ -68,10 +68,10 @@ async function referencia(orgId: string): Promise<{
     .eq("organization_id", orgId)
     .not("credential_id", "is", null)
     .not("channel_session_id", "is", null);
-  // `PROVIDER=openai npx tsx ...` para escolher; sem isso, a mais recente.
+
   if (process.env.PROVIDER) query = query.eq("provider", process.env.PROVIDER);
-  // ⚠️ FIXE O MODELO. A organização é COMPARTILHADA com outras sessões, e sem
-  // isto "a version mais recente" muda debaixo do teste:
+
+
   const { data } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!data) throw new Error("a organização não tem version com credencial e canal");
   const r = data as {
@@ -96,23 +96,23 @@ async function main(): Promise<void> {
     fs.readFileSync(path.join(process.cwd(), ".e2e-creds.json"), "utf8"),
   ) as Creds;
   const orgId = creds.org_id;
-  const ref = await referencia(orgId);
+  const ref = await reference(orgId);
 
-  const { data: existente } = await admin
+  const { data: existing } = await admin
     .from("ai_agents")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("name", AGENTE_NOME)
+    .eq("name", AGENT_NAME)
     .maybeSingle();
 
   const agentId =
-    (existente as { id: string } | null)?.id ??
+    (existing as { id: string } | null)?.id ??
     ((
       await admin
         .from("ai_agents")
         .insert({
           organization_id: orgId,
-          name: AGENTE_NOME,
+          name: AGENT_NAME,
           kind: "mcp_agent",
           system_prompt: SYSTEM_PROMPT,
         } as never)
@@ -132,7 +132,7 @@ async function main(): Promise<void> {
       model: ref.model,
       credential_id: ref.credentialId,
       channel_session_id: ref.channelSessionId,
-      tool_ids: CAPACIDADES,
+      tool_ids: CAPABILITIES,
       max_steps: 8,
     } as never)
     .select("id")
@@ -156,24 +156,24 @@ async function main(): Promise<void> {
   if (rErr || !runRow) throw new Error(`insert run: ${rErr?.message}`);
   const runId = (runRow as { id: string }).id;
 
-  const resultado = await runAgent({
+  const result = await runAgent({
     runId,
-    override: { sampleMessage: MENSAGEM, sampleContact: { name: "Recepção da Clínica Vida" } },
+    override: { sampleMessage: MESSAGE, sampleContact: { name: "Recepção da Clínica Vida" } },
   });
 
-  // O que interessa é a ESCOLHA: quais ferramentas o modelo chamou, em que ordem
-  // e com que argumentos.
-  const chamadas = (resultado.tool_calls ?? []) as Array<Record<string, unknown>>;
+
+
+  const calls = (result.tool_calls ?? []) as Array<Record<string, unknown>>;
   console.info(
     `PROVA_DO_MODELO=${JSON.stringify(
       {
         modelo: ref.model,
-        status: resultado.status,
-        passos: resultado.steps_count,
-        capacidades_ligadas: CAPACIDADES,
-        chamadas,
-        texto_final: resultado.final_text ?? null,
-        erro: resultado.error_message ?? null,
+        status: result.status,
+        passos: result.steps_count,
+        capacidades_ligadas: CAPABILITIES,
+        chamadas: calls,
+        texto_final: result.final_text ?? null,
+        erro: result.error_message ?? null,
         run_id: runId,
       },
       null,

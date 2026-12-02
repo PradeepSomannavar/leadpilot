@@ -37,8 +37,8 @@ export async function finalizeRun(input: FinalizeRunInput): Promise<void> {
   };
   if (input.tokensIn !== undefined) updateRow.tokens_in = input.tokensIn;
   if (input.tokensOut !== undefined) updateRow.tokens_out = input.tokensOut;
-  // Custo desconhecido (null) fica fora do UPDATE: `cost_cents` é NOT NULL
-  // DEFAULT 0, e gravar null faria o UPDATE inteiro falhar em silêncio.
+
+
   if (input.costCents != null) updateRow.cost_cents = input.costCents;
   if (input.latencyMs !== undefined) updateRow.latency_ms = input.latencyMs;
   if (input.stepsCount !== undefined) updateRow.steps_count = input.stepsCount;
@@ -111,7 +111,7 @@ export interface SendFinalResponseInput {
   supabase: SupabaseClient;
   organizationId: string;
   runId: string;
-  /** A linha em `ai_agents`. Separado de `runId` pela mesma razão do `Actor`: */
+
   agentId: string;
   conversationId: string;
   text: string;

@@ -1,4 +1,4 @@
-/** Segundo tenant para o NEGATIVO de realtime (cenário 9 da §7). */
+
 
 import { createClient } from "@supabase/supabase-js";
 import * as crypto from "node:crypto";
@@ -7,14 +7,14 @@ import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-tenant-b", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-tenant-b", credentials);
 const env = {
-  NEXT_PUBLIC_SUPABASE_URL: credenciais.url,
-  SUPABASE_SERVICE_ROLE_KEY: credenciais.serviceRole,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: credenciais.anonKey,
-  NEXT_PUBLIC_APP_URL: credenciais.appUrl,
-  SUPABASE_DB_URL: credenciais.dbUrl,
+  NEXT_PUBLIC_SUPABASE_URL: credentials.url,
+  SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
+  NEXT_PUBLIC_APP_URL: credentials.appUrl,
+  SUPABASE_DB_URL: credentials.dbUrl,
 } as Record<string, string>;
 
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -28,8 +28,8 @@ const EMAIL = "e2e-b-manager@deskcomm.test";
 const PASSWORD = "E2E!Test1234";
 const LEAD_TITLE = "Lead do Tenant B — nao pode vazar";
 
-/** TOTP RFC-6238 — o produto EXIGE 2FA de admin, e a tela de LGPD é admin-only. */
-function gerarTotp(secretBase32: string): string {
+
+function generateTotp(secretBase32: string): string {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   let bits = "";
   for (const c of secretBase32.replace(/=+$/, "").toUpperCase()) {
@@ -44,21 +44,21 @@ function gerarTotp(secretBase32: string): string {
   return ((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
 }
 
-/**
- * Enrola TOTP para o admin do tenant B. Sem isto o produto — corretamente —
- * prende o admin na tela "sua conta exige 2FA", com o menu vazio, e nenhuma …
- */
+
+
+
+
 async function ensureTotp(
   userId: string,
-  anterior: { factor_id: string; secret: string } | null,
+  previous: { factor_id: string; secret: string } | null,
 ): Promise<{ factor_id: string; secret: string }> {
   const { data: listed, error: listErr } = await admin.auth.admin.mfa.listFactors({ userId });
   if (listErr) throw new Error(`listFactors: ${listErr.message}`);
   const factors = listed?.factors ?? [];
 
-  if (anterior && factors.some((f) => f.id === anterior.factor_id && f.status === "verified")) {
-    console.info(`[seed-b] TOTP reaproveitado: ${anterior.factor_id}`);
-    return anterior;
+  if (previous && factors.some((f) => f.id === previous.factor_id && f.status === "verified")) {
+    console.info(`[seed-b] TOTP reaproveitado: ${previous.factor_id}`);
+    return previous;
   }
   for (const f of factors) {
     const { error } = await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId });
@@ -78,12 +78,12 @@ async function ensureTotp(
   const secret = enrolled.totp.secret;
   const { data: challenge, error: chErr } = await anon.auth.mfa.challenge({ factorId: enrolled.id });
   if (chErr || !challenge) throw new Error(`mfa.challenge: ${chErr?.message}`);
-  const { error: verErr } = await anon.auth.mfa.verify({
+  const { error: seeErr } = await anon.auth.mfa.verify({
     factorId: enrolled.id,
     challengeId: challenge.id,
-    code: gerarTotp(secret),
+    code: generateTotp(secret),
   });
-  if (verErr) throw new Error(`mfa.verify: ${verErr.message}`);
+  if (seeErr) throw new Error(`mfa.verify: ${seeErr.message}`);
   await anon.auth.signOut();
   console.info(`[seed-b] TOTP enrolado: ${enrolled.id}`);
   return { factor_id: enrolled.id, secret };
@@ -161,8 +161,8 @@ async function ensureMembership(userId: string, orgId: string): Promise<void> {
 }
 
 async function ensureBoard(orgId: string): Promise<{ pipelineId: string; leadId: string }> {
-  // A plataforma já provisiona um pipeline default ao criar a org (e há unique
-  // parcial em (organization_id) where is_default).
+
+
   const { data: pipe, error: pErr } = await admin
     .from("crm_pipelines")
     .select("id")
@@ -218,12 +218,12 @@ async function ensureBoard(orgId: string): Promise<{ pipelineId: string; leadId:
  * Pegada de LGPD DESCARTÁVEL no tenant B — para ensaiar o ciclo de anonimização
  * sem tocar na org compartilhada, onde um `store_redact` atingiria 55 contatos …
  */
-async function ensurePegadaLgpd(
+async function ensureFootprintLgpd(
   orgId: string,
   pipelineId: string,
   stageId: string,
 ): Promise<{ contactId: string; leadId: string; activityId: string; requestId: string }> {
-  const NOME_B = "Titular Descartavel Tenant B";
+  const NAME_B = "Titular Descartavel Tenant B";
   const TEL_B = "+5511960009999";
 
   const { data: cExist, error: cErr } = await admin
@@ -233,10 +233,10 @@ async function ensurePegadaLgpd(
     .eq("phone_number", TEL_B)
     .maybeSingle();
   if (cErr) throw new Error(`buscar contato B: ${cErr.message}`);
-  const contatoLinha = {
+  const contactRow = {
     organization_id: orgId,
-    name: NOME_B,
-    display_name: NOME_B,
+    name: NAME_B,
+    display_name: NAME_B,
     email: "titular.b@descartavel.test",
     phone_number: TEL_B,
     source: "manual",
@@ -246,10 +246,10 @@ async function ensurePegadaLgpd(
   let contactId: string;
   if (cExist) {
     contactId = (cExist as { id: string }).id;
-    const { error } = await admin.from("contacts").update(contatoLinha as never).eq("id", contactId);
+    const { error } = await admin.from("contacts").update(contactRow as never).eq("id", contactId);
     if (error) throw new Error(`atualizar contato B: ${error.message}`);
   } else {
-    const { data, error } = await admin.from("contacts").insert(contatoLinha as never).select("id").single();
+    const { data, error } = await admin.from("contacts").insert(contactRow as never).select("id").single();
     if (error || !data) throw new Error(`criar contato B: ${error?.message}`);
     contactId = (data as { id: string }).id;
   }
@@ -262,7 +262,7 @@ async function ensurePegadaLgpd(
     .maybeSingle();
   if (lErr) throw new Error(`buscar lead B: ${lErr.message}`);
   let leadId: string;
-  const leadLinha = {
+  const leadRow = {
     organization_id: orgId,
     pipeline_id: pipelineId,
     stage_id: stageId,
@@ -277,24 +277,24 @@ async function ensurePegadaLgpd(
   };
   if (lExist) {
     leadId = (lExist as { id: string }).id;
-    const { error } = await admin.from("crm_leads").update(leadLinha as never).eq("id", leadId);
+    const { error } = await admin.from("crm_leads").update(leadRow as never).eq("id", leadId);
     if (error) throw new Error(`atualizar lead B: ${error.message}`);
   } else {
-    const { data, error } = await admin.from("crm_leads").insert(leadLinha as never).select("id").single();
+    const { data, error } = await admin.from("crm_leads").insert(leadRow as never).select("id").single();
     if (error || !data) throw new Error(`criar lead B: ${error?.message}`);
     leadId = (data as { id: string }).id;
   }
 
-  const atividadeLinha = {
+  const activityRow = {
     organization_id: orgId,
     lead_id: leadId,
     contact_id: contactId,
     source_module: "ai",
     type: "ai_turn",
     actor_kind: "ai",
-    reason: `Titular ${NOME_B} confirmou o telefone ${TEL_B}.`,
+    reason: `Titular ${NAME_B} confirmou o telefone ${TEL_B}.`,
     evidence: { trace_ids: ["trace_b_001"], run_ids: ["run_b_001"] },
-    payload: { resumo: `${NOME_B} pediu retorno`, telefone: TEL_B },
+    payload: { resumo: `${NAME_B} pediu retorno`, telefone: TEL_B },
     metadata: { canal: "whatsapp" },
   };
   const { data: aExist, error: aErr } = await admin
@@ -309,22 +309,22 @@ async function ensurePegadaLgpd(
     activityId = (aExist as { id: string }).id;
     const { error } = await admin
       .from("crm_lead_activities")
-      .update(atividadeLinha as never)
+      .update(activityRow as never)
       .eq("id", activityId);
     if (error) throw new Error(`atualizar atividade B: ${error.message}`);
   } else {
     const { data, error } = await admin
       .from("crm_lead_activities")
-      .insert(atividadeLinha as never)
+      .insert(activityRow as never)
       .select("id")
       .single();
     if (error || !data) throw new Error(`criar atividade B: ${error?.message}`);
     activityId = (data as { id: string }).id;
   }
 
-  // store_redact: o ÚNICO tipo que a UI conhece hoje. Aqui é seguro porque o
-  // tenant é descartável e só tem este titular.
-  const reqLinha = {
+
+
+  const reqRow = {
     organization_id: orgId,
     request_type: "store_redact",
     source: "manual",
@@ -343,10 +343,10 @@ async function ensurePegadaLgpd(
   let requestId: string;
   if (rExist) {
     requestId = (rExist as { id: string }).id;
-    const { error } = await admin.from("lgpd_requests").update(reqLinha as never).eq("id", requestId);
+    const { error } = await admin.from("lgpd_requests").update(reqRow as never).eq("id", requestId);
     if (error) throw new Error(`atualizar request B: ${error.message}`);
   } else {
-    const { data, error } = await admin.from("lgpd_requests").insert(reqLinha as never).select("id").single();
+    const { data, error } = await admin.from("lgpd_requests").insert(reqRow as never).select("id").single();
     if (error || !data) throw new Error(`criar request B: ${error?.message}`);
     requestId = (data as { id: string }).id;
   }
@@ -368,9 +368,9 @@ async function main(): Promise<void> {
     .order("position")
     .limit(1)
     .maybeSingle();
-  const pegada = await ensurePegadaLgpd(orgId, pipelineId, (stageB as { id: string }).id);
-  const anterior = (creds.tenant_b as { totp?: { factor_id: string; secret: string } } | undefined)?.totp ?? null;
-  const totp = await ensureTotp(userId, anterior);
+  const footprint = await ensureFootprintLgpd(orgId, pipelineId, (stageB as { id: string }).id);
+  const previousLocal = (creds.tenant_b as { totp?: { factor_id: string; secret: string } } | undefined)?.totp ?? null;
+  const totp = await ensureTotp(userId, previousLocal);
 
   creds.tenant_b = {
     org_id: orgId,
@@ -383,7 +383,7 @@ async function main(): Promise<void> {
     lead_title: LEAD_TITLE,
     role: "admin",
     totp,
-    lgpd: pegada,
+    lgpd: footprint,
   };
   fs.writeFileSync(CREDS_PATH, JSON.stringify(creds, null, 2));
   console.info(`\n✅ Tenant B pronto: org=${orgId} pipeline=${pipelineId}`);

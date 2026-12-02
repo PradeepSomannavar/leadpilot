@@ -1,138 +1,138 @@
-# Spec 17 — Índice de Atrito
+# Spec 17 — Friction Index
 
-> Medir o propósito declarado. Doutrina: [`../doctrine/sistema-vivo/03-medida-do-proposito.md`](../doctrine/sistema-vivo/03-medida-do-proposito.md).
+> Measure the stated purpose. Doctrine: [`../doctrine/sistema-vivo/03-medida-do-proposito.md`](../doctrine/sistema-vivo/03-medida-do-proposito.md).
 
-**Estado:** mapeamento concluído · implementação não iniciada
-**Medido em:** `96678e21`
-
----
-
-## 1. O problema que esta spec resolve
-
-O propósito do sistema é **resolver o relacionamento cliente↔empresa com o menor atrito possível para os dois lados**. Hoje não existe nenhum número para "atrito".
-
-O que existe é `GET /api/v1/metrics/attendants` → `won`, `lost`, `conversations_handled`, `avg_first_response_seconds`, e o funil por estágio. Todas medem **atividade e conversão**.
-
-A consequência concreta, e não é hipotética: **um agente que insiste seis vezes converte mais e queima relacionamento — e nos painéis atuais aparece como o melhor agente da organização.** `agent_cases.followup_attempts` já conta a insistência, e nenhuma tela lê essa coluna.
+**Status:** mapping completed · deployment not started
+**Measured at:** `96678e21`
 
 ---
 
-## 2. O achado central do mapeamento
+## 1. The problem this spec solves
 
-**A maior parte do índice já é derivável dos dados de hoje.** De 13 componentes especificados na doutrina:
+The purpose of the system is to **resolve the customer↔company relationship with as little friction as possible for both sides**. Today there is no number for “friction.”
 
-| Classe | Qtd | Significado |
-|---|---|---|
-| ✅ **Derivável hoje** | 8 | Só falta consulta + tela |
-| ◐ **Precisa de definição** | 3 | O dado existe; falta decidir a régua |
-| ✗ **Precisa de instrumentação** | 2 | Não há como derivar do que existe |
+What exists is `GET /api/v1/metrics/attendants` → `won`, `lost`, `conversations_handled`, `avg_first_response_seconds`, and the pipeline by stage. They all measure **activity and conversion**.
 
-Nenhum componente exige mudança de schema no caminho quente.
+The concrete consequence, and it is not hypothetical: **an agent who insists six times converts more and burns relationships — and in the current panels appears as the best agent in the organization.** `agent_cases.followup_attempts` already counts the insistence, and no screen reads this column.
 
 ---
 
-## 3. Mapeamento componente a componente
+## 2. The central finding of the mapping
 
-### 3.1 Lado do cliente
+**Most of the index is already derivable from today's data.** From 13 components specified in the doctrine:
 
-| Componente | Estado | Fonte |
+| Class | Qty | Meaning |
 |---|---|---|
-| **Turnos até o desfecho** | ✅ | `count(messages)` por `conversation_id` entre `agent_cases.opened_at` e `closed_at` |
-| **Opt-out** | ✅ | `contacts.is_blocked` + `blocked_at` (gravado pela detecção de STOP no inbound) |
-| **Pedido explícito de humano** | ✅ | `crm_lead_activities` tipo `handoff_triggered` + `conversations.last_handoff_reason` + `contacts.force_human` |
-| **Insistência do agente** ⭐ | ✅ | `agent_cases.followup_attempts` — **coluna já existe e nenhuma tela a lê** |
-| **Abandono** | ◐ | Derivável: sem `inbound` após a última `outbound` e sem desfecho. **Falta definir a janela por canal** |
-| **Reabertura** | ◐ | Novo `agent_cases` na mesma `conversation_id` em janela curta. **Falta definir a janela**; e só cobre casos, não leads (dependência do cap. 5) |
-| **Tempo até a 1ª resposta *útil*** | ◐ | `avg_first_response_seconds` já existe, mas mede a **primeira** resposta, não a útil. **Falta definir "útil"** — proposta em §5 |
-| **Repetição da mesma pergunta** | ✗ | Exige comparação semântica entre mensagens `inbound` da mesma demanda. Infra de embedding existe (`lib/ai/embed.ts`); o cálculo não |
-| **Espera não comunicada** | ✗ | Depende de o sistema conhecer o próprio prazo — não existe (dívida do cap. 6.6) |
+| ✅ **Deriivable today** | 8 | All that’s missing is consultation + screen |
+| ◐ **Needs definition** | 3 | The data exists; the ruler remains to be decided |
+| ✗ **Needs instrumentation** | 2 | There is no way to derive from what exists |
 
-### 3.2 Lado da empresa
-
-| Componente | Estado | Fonte |
-|---|---|---|
-| **Intervenções humanas por desfecho** | ✅ | `messages.sent_via = 'user'` · `agent_case_events.actor_kind = 'human'` |
-| **Vetos por execução** | ✅ | `before_send_traces` por `job_id` — já tem `vetoed_gate` e `vetoed_code` |
-| **Retrabalho** | ✅ | `agent_case_events.kind = 'escalated'` + `human_action = 'escalate'` |
-| **Espera na fila humana** | ✅ | `agent_cases.opened_at` → primeiro evento `human_replied`. Alternativa: `conversations.assigned_at` → primeira `messages` com `sent_via = 'user'` |
-| **Tempo humano por desfecho** | ◐ | Aproximável por soma de intervalos entre eventos de ator humano no mesmo caso. **É proxy, e a spec deve dizê-lo no rótulo** |
-
-### 3.3 Achado não previsto na doutrina — resposta por fora do sistema
-
-`messages.sent_via` tem três valores que importam, e o terceiro não estava previsto:
-
-| Valor | Quem escreve | O que significa |
-|---|---|---|
-| `ai` | `app/api/v1/messages/_handler.ts:302` (ator ≠ user) | O agente respondeu |
-| `user` | mesmo handler (ator = user) | Humano respondeu **pelo sistema** |
-| `external_device` | `lib/waha/ingest.ts:407,611` | Humano respondeu **pelo celular, fora do sistema** ⚠️ |
-
-**`external_device` é uma métrica de atrito da empresa** — e possivelmente a mais honesta que existe. Ela mede quantas vezes o operador contornou a ferramenta. Um sistema com atrito baixo para a empresa tem essa contagem caindo; um sistema que atrapalha tem essa contagem subindo, e nenhum outro indicador denuncia isso.
-
-Incluir como componente próprio: **taxa de contorno** = `external_device ÷ (user + external_device)`.
+No components require schema changes in the hot path.
 
 ---
 
-## 4. Os pares eficiência/dano
+## 3. Component-to-component mapping
 
-Regra 3.3 da doutrina: toda métrica de eficiência é publicada ao lado da contra-métrica que denuncia seu custo, no mesmo painel e com o mesmo destaque.
+### 3.1 Client side
 
-| Eficiência (já existe) | Contra-métrica (a construir) | Estado |
+| Component | Status | Source |
 |---|---|---|
-| `won` / taxa de conversão | Turnos até desfecho · opt-outs · insistência média | ✅ derivável |
-| `conversations_handled` | Abandono · reabertura | ◐ definição |
-| `avg_first_response_seconds` | Repetição da mesma pergunta | ✗ instrumentação |
-| Automação (% sem humano) | Pedidos de humano · **taxa de contorno** · **repetição depois da passagem** | ✅ derivável |
-| Custo por conversa | Tempo humano por desfecho | ◐ proxy |
+| **Turns until the end** | ✅ | `count(messages)` by `conversation_id` between `agent_cases.opened_at` and `closed_at` |
+| **Opt-out** | ✅ | `contacts.is_blocked` + `blocked_at` (recorded by STOP detection in inbound) |
+| **Explicit human request** | ✅ | `crm_lead_activities` type `handoff_triggered` + `conversations.last_handoff_reason` + `contacts.force_human` |
+| **Agent's insistence** ⭐ | ✅ | `agent_cases.followup_attempts` — **column already exists and no screen reads it** |
+| **Abandonment** | ◐ | Derivable: no `inbound` after the last `outbound` and no outcome. **No need to define the window per channel** |
+| **Reopening** | ◐ | New `agent_cases` in the same `conversation_id` in a short window. **Window needs to be defined**; and only covers cases, not leads (dependency on ch. 5) |
+| **Time until 1st response *useful*** | ◐ | `avg_first_response_seconds` already exists, but it measures the **first** answer, not the useful one. **"Useful" remains to be defined** — proposal in §5 |
+| **Repetition of the same question** | ✗ | Requires semantic comparison between messages `inbound` of the same demand. Embedding infrastructure exists (`lib/ai/embed.ts`); the calculation does not |
+| **Waiting not communicated** | ✗ | It depends on the system knowing its own deadline — it does not exist (debt from chapter 6.6) |
 
-**A repetição depois da passagem** (migration 0294) é o laço de retorno da entrega de contexto na
-passagem para humano: das passagens em que o cliente VOLTOU a falar nas 24 h seguintes, em quantas
-ele teve de repetir o que já tinha dito (limiar 0,7, o mesmo do índice de repergunta). Se o
-briefing chega a quem assume, ela cai; se não chega, não muda. Numerador e denominador viajam
-separados (`repeticao_pos_passagem` / `passagens_medidas`) porque é a borda que transforma
-denominador zero em `—`, e não em `0%`. Para ver a régua em vigor sem confiar nesta linha:
+### 3.2 Company side
+
+| Component | Status | Source |
+|---|---|---|
+| **Human interventions by outcome** | ✅ | `messages.sent_via = 'user'` · `agent_case_events.actor_kind = 'human'` |
+| **Vetos due to execution** | ✅ | `before_send_traces` by `job_id` — already has `vetoed_gate` and `vetoed_code` |
+| **Rework** | ✅ | `agent_case_events.kind = 'escalated'` + `human_action = 'escalate'` |
+| **Wait in the human line** | ✅ | `agent_cases.opened_at` → first event `human_replied`. Alternative: `conversations.assigned_at` → first `messages` with `sent_via = 'user'` |
+| **Human time per outcome** | ◐ | Approximable by summing intervals between human actor events in the same case. **It's a proxy, and the spec must say so on the label** |
+
+### 3.3 Finding not foreseen in doctrine — response outside the system
+
+`messages.sent_via` has three values that matter, and the third was not foreseen:
+
+| Value | Who writes | What does it mean |
+|---|---|---|
+| `ai` | `app/api/v1/messages/_handler.ts:302` (actor ≠ user) | The agent responded |
+| `user` | same handler (actor = user) | Human responded **through the system** |
+| `external_device` | `lib/waha/ingest.ts:407,611` | Human responded **on his cell phone, outside the system** ⚠️ |
+
+**`external_device` is a company attrition metric** — and possibly the most honest one out there. It measures how many times the operator went around the tool. A system with low friction for the company has this count falling; a system that gets in the way has this count rising, and no other indicator reveals this.
+
+Include as own component: **contour rate** = `external_device ÷ (user + external_device)`.
+
+---
+
+## 4. The efficiency/damage pairs
+
+Rule 3.3 of the doctrine: every efficiency metric is published alongside the counter-metric that reports its cost, in the same panel and with the same prominence.
+
+| Efficiency (already exists) | Counter-metric (to be built) | Status |
+|---|---|---|
+| `won` / conversion rate | Shifts until outcome · opt-outs · medium insistence | ✅ derivable |
+| `conversations_handled` | Abandonment · reopening | ◐ definition |
+| `avg_first_response_seconds` | Repeating the same question | ✗ instrumentation |
+| Automation (% without human) | Human requests · **contour rate** · **repeat after pass** | ✅ derivable |
+| Cost per conversation | Human time by outcome | ◐ proxy |
+
+**The repetition after the pass** (migration 0294) is the context delivery loopback in the
+transition to human: of the passages in which the customer RETURNED speaking in the following 24 hours, in how many
+he had to repeat what he had already said (threshold 0.7, the same as the requestion index). If the
+briefing reaches those who take over, it falls; if it doesn't arrive, it doesn't change. Numerator and denominator travel
+separated (`repeticao_pos_passagem` / `passagens_medidas`) because it is the edge that transforms
+zero denominator in `—`, not in `0%`. To see the rule in effect without trusting this line:
 `grep -n "repeticao_pos_passagem" -B24 supabase/baseline.sql | head -40`.
 
 ---
 
-## 5. Decisões pendentes
+## 5. Pending decisions
 
-Três réguas precisam ser fixadas antes da implementação. Nenhuma tem resposta óbvia e todas afetam comparabilidade histórica.
+Three rules need to be fixed before implementation. None have an obvious answer and all affect historical comparability.
 
-**5.1 O que é "primeira resposta útil".** Proposta: a primeira `outbound` do agente que **não** é apenas acusar recebimento. Operacionalização barata, sem modelo: a primeira `outbound` que ocorre **depois** de o agente ter chamado alguma ferramenta de leitura ou escrita no mesmo turno — ou seja, a primeira resposta que teve trabalho por trás. Descarta "Olá! Já vou verificar" sem precisar classificar texto.
+**5.1 What is "first useful response".** Proposal: the agent's first `outbound` that **isn't** just acknowledging receipt. Cheap operationalization, without model: the first `outbound` that occurs **after** the agent has called some reading or writing tool in the same turn — that is, the first response that had work behind it. Discards "Hello! I'll check" without having to classify text.
 
-**5.2 A janela de abandono.** Depende do canal: em WhatsApp, 48h sem resposta significa outra coisa que em e-mail. Proposta: knob por canal, começando em 72h, e a decisão fica em `channel_knobs` — o que satisfaz o invariante 6 (configuração com superfície).
+**5.2 The abandonment window.** It depends on the channel: in WhatsApp, 48 hours without a response means something different than in an email. Proposal: knob per channel, starting at 72h, and the decision is `channel_knobs` — which satisfies invariant 6 (configuration with surface).
 
-**5.3 O denominador.** A doutrina exige que seja o **desfecho por demanda**, e a demanda ainda não é entidade de primeira classe (cap. 5). `agent_cases` é o embrião mais próximo — tem `opened_at`, `closed_at`, `status` com desfecho e vínculo com conversa e lead.
+**5.3 The denominator.** The doctrine requires that it be the **outcome by demand**, and the demand is not yet a first-class entity (ch. 5). `agent_cases` is the closest embryo — it has `opened_at`, `closed_at`, `status` with an outcome and link to conversation and lead.
 
-**Decisão recomendada:** usar `agent_cases` como denominador da Fase 1, **rotulando explicitamente** que o índice cobre demandas que passaram por caso — não o total. Um índice com escopo declarado é honesto; um índice que finge cobrir tudo destrói a comparação quando o escopo mudar.
+**Recommended decision:** use `agent_cases` as the denominator for Phase 1, **explicitly labeling** that the index covers demands that passed by case — not the total. An index with declared scope is honest; an index that pretends to cover everything destroys the comparison when the scope changes.
 
 ---
 
-## 6. Faseamento
+## 6. Phasing
 
-**Fase 1 — o que já é derivável (nenhuma mudança de schema).**
-Os 8 componentes ✅ + a taxa de contorno. Uma função de agregação e uma tela. Entrega o par eficiência/dano completo para conversão e automação, que são os dois com maior risco de otimização perversa.
+**Phase 1 — what is already derivable (no schema changes).**
+The 8 components ✅ + the contour rate. An aggregation function and a screen. It delivers the full efficiency/damage pair for conversion and automation, which are the two most at risk of perverse optimization.
 
-**Fase 2 — as definições.** Fixar 5.1, 5.2 e 5.3; `channel_knobs` ganha a janela de abandono com superfície de configuração.
+**Phase 2 — definitions.** Fix 5.1, 5.2 and 5.3; `channel_knobs` gets the dropout window with configuration surface.
 
-**Fase 3 — a instrumentação.** Repetição semântica (usa a infra de embedding existente) e, dependente do cap. 6.6, espera não comunicada.
+**Phase 3 — instrumentation.** Semantic repetition (uses the existing embedding infrastructure) and, depending on the chapter. 6.6, unreported wait.
 
-**Fase 4 — o denominador definitivo.** Migrar para a entidade de demanda quando o cap. 5 for implementado.
+**Phase 4 — the ultimate denominator.** Migrate to the demand entity when the cap. 5 is implemented.
 
 ---
 
 ## 7. Living System Checklist
 
-| Pergunta | Resposta |
+| Question | Answer |
 |---|---|
 | Quem me alimenta? | `messages` · `agent_cases` · `agent_case_events` · `before_send_traces` · `contacts` · `crm_lead_activities` |
-| Quem eu alimento? | Tela de métricas (`/app/metrics`) · e o flywheel, como sinal de qualidade por agente |
-| Que registro eu emito? | Nenhum — é agregação de leitura. **Justificado:** não muta estado |
-| Onde apareço na tela? | `/app/metrics`, ao lado das métricas de eficiência que ele já mostra — nunca em aba separada (regra 3.3: separados, a de eficiência vence sempre) |
-| Por qual porta se chega? | `/app/metrics` já está em `lib/navigation/registry.ts` |
-| Qual meu anti-morte? | N/A — peça de leitura. **Justificado** |
-| Onde se configura? | Janela de abandono em `channel_knobs`, com tela (Fase 2) |
-| Qual a continuidade IA↔humano? | N/A — não participa do turno |
-| **Qual meu laço de retorno?** | **É o laço.** O índice por agente alimenta o flywheel: agente com atrito alto e conversão alta é candidato a revisão. Sem isso, esta spec seria um painel — invariante 7 |
-| Atualizei o mapa? | Pendente na implementação |
+| Who do I feed? | Metrics screen (`/app/metrics`) · and the flywheel, as a sign of quality per agent |
+| What registration do I issue? | None — it is read aggregation. **Justified:** does not change status |
+| Where do I appear on screen? | `/app/metrics`, alongside the efficiency metrics that it already shows — never in a separate tab (rule 3.3: separately, efficiency always wins) |
+| Which door do you arrive through? | `/app/metrics` is already at `lib/navigation/registry.ts` |
+| What's my anti-death? | N/A — reading piece. **Justified** |
+| Where is it configured? | Abandonment window at `channel_knobs`, with screen (Phase 2) |
+| What is the AI↔human continuity? | N/A — does not participate in the shift |
+| **What is my return loop?** | **It's the loop.** The per-agent index feeds the flywheel: agent with high friction and high conversion is a candidate for review. Without it, this spec would be a panel — invariant 7 |
+| Did I update the map? | Pending implementation |

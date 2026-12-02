@@ -1,55 +1,55 @@
 #!/usr/bin/env bash
-# ── #1266 — a guarda do #1042 NÃO pode matar a recuperação do #1060/#1143 ─────
+# ── #1266 — guarding #1042 cannot kill #1060/#1143 recovery ─────
 #
-# O DEFEITO, e por que os dois testes que já existiam não o pegaram:
+# THE DEFECT, and why the two tests that already existed did not catch it:
 #
-#   A guarda de arquitetura (#1042) estava no TOPO do `source _common.sh`, e
-#   saía com `exit 1` assim que `uname -m` não era uma arquitetura publicada.
-#   A recuperação
-#   por build local (#1060/#1143, `construir_aqui_e_subir` + o overlay
-#   `docker-compose.build.yml`) vive bem DEPOIS, no corpo do update.sh. As duas
-#   mudanças tinham teste verde ISOLADAMENTE — `arquitetura-kit.test.sh` prova
-#   que a recusa acontece; nenhum teste rodava `update.sh` de ponta a ponta com
-#   um `uname` de arquitetura sem imagem. Juntas, a recusa matava o script na
-#   primeira linha e a recuperação ficava inalcançável: quem JÁ TINHA uma
-#   instalação nessa arquitetura funcionando ficava sem poder rodar `update.sh`
-#   nunca mais, sem bandeira.
+#   The architecture guard (#1042) ran at the TOP of `source
+#   _common.sh`, invoking `exit 1` whenever `uname -m` was
+#   not a published architecture. Local-build recovery
+#   (#1060/#1143, `construir_aqui_e_subir` + the
+#   `docker-compose.build.yml` overlay) runs much LATER in
+#   update.sh. Both changes passed their ISOLATED tests —
+#   `arquitetura-kit.test.sh` proves rejection; no test ran
+#   `update.sh` end to end with an unpublished `uname`. Together,
+#   rejection terminated the script immediately and made recovery
+#   unreachable: users with EXISTING working installations on that
+#   architecture could never run `update.sh` again, without any indication.
 #
-# O QUE ESTE ARQUIVO PROVA, e o que NÃO prova:
+# WHAT THIS FILE PROVES, AND WHAT IT DOESN’T PROVE:
 #
-#   Prova que com `uname -m` = riscv64 (arquitetura ainda não publicada) e uma instalação que JÁ EXISTE
-#   (compose + `.env`), o `update.sh` ALCANÇA o caminho de recuperação: o
-#   `docker compose -f docker-compose.build.yml build` é executado e o update
-#   termina com o CRM no ar. Prova também que uma instalação NOVA em riscv64
-#   continua recusada com a mensagem atual, ARM64 nova é aceita e x86_64 não mudou
-#   nada.
+#   It proves that with `uname -m` = riscv64 (architecture not yet published)
+#   and an installation that ALREADY EXISTS (compose + `.env`), `update.sh`
+#   REACHES the recovery path: `docker compose -f docker-compose.build.yml
+#   build` is executed and the update ends with the CRM up and running. It also
+#   proves that a NEW installation in riscv64 continues to be rejected with the
+#   current message, ARM64 new is accepted and x86_64 has not changed anything.
 #
-#   NÃO prova nada numa VPS de verdade: `docker`, `curl`, `crontab`, `psql`
-#   e `uname` são dublês, o repositório git é descartável (mktemp) e nenhum
-#   contêiner sobe. O que se prova é o CAMINHO DO SCRIPT, que é onde as duas
-#   mudanças se cruzavam.
+#   It DOESN'T prove anything on a real VPS: `docker`, `curl`,
+#   `crontab`, `psql` and `uname` are duplicates, the git
+#   repository is disposable (mktemp) and no container goes up. What is
+#   proven is the SCRIPT PATH, which is where the two changes intersect.
 #
 #   bash tests/shell/guarda-arm-nao-mata-a-recuperacao.test.sh
 set -uo pipefail
-# Isolamento do git: um GIT_DIR herdado (suíte rodada de dentro de um hook ou
-# de um `rebase --exec`) manda por cima de todo `cd`/`git init` dos repositórios
-# descartáveis abaixo e escreve no repositório de quem roda. Zera o ambiente
-# local do git e dá a identidade por ambiente: nenhum teste aqui mede o autor.
+# Git isolation: an inherited GIT_DIR (suite run from within a hook or a
+# `rebase --exec`) overrides all `cd`/`git init` from the disposable repositories
+# below and writes to the repository of the person running it. Clear the environment
+# git local and gives the identity by environment: no test here measures the author.
 unset $(git rev-parse --local-env-vars)
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t.t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t.t
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
-# O namespace das imagens publicado, lido da FONTE (_common.sh) em vez de
-# repetido aqui: o que este arquivo mede independe de quem publica as imagens.
+# The published image namespace, read from the SOURCE (_common.sh) rather than
+# repeated here: what this file measures is independent of who publishes the images.
 NS="$(sed -n 's/^IMG_NS="\(.*\)"$/\1/p' "$REPO_ROOT/hostgator-setup-kit/_common.sh" | head -1)"
 [ -n "$NS" ] || { echo "não consegui ler IMG_NS de _common.sh"; exit 1; }
 export NS
 
 WORK="$(mktemp -d)"
-# Guarda de raio de ação: com TMPDIR apontando para diretório inexistente o
-# `mktemp` acima falha e WORK fica VAZIA — aí "$WORK/bin/docker" vira
-# /bin/docker e os dublês abaixo sobrescrevem os binários da máquina de quem
-# roda. Sem sandbox próprio não há prova honesta: para antes de plantar nada.
+# Range guard: with TMPDIR pointing to non-existent directory the
+# `mktemp` above fails and WORK is EMPTY — then "$WORK/bin/docker" becomes
+# /bin/docker and the doubles below overwrite the binaries of the machine running
+# it. Without your own sandbox there is no honest proof: stop before planting anything.
 if [ -z "$WORK" ] || [ ! -d "$WORK" ] || [ "$WORK" = / ]; then
   echo "abortado: mktemp -d não devolveu um sandbox (WORK='$WORK') — TMPDIR inválido?" >&2
   exit 1
@@ -58,25 +58,25 @@ trap '[ "${DK_KEEP:-0}" = 1 ] || rm -rf "$WORK"' EXIT
 
 REAL_UNAME="$(command -v uname)"
 FAILS=0
-check() {  # check <descrição> <comando de verificação...>
+check() {  # check <description> <check command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
-nao_contem() { ! grep -q -- "$1" "$2"; }  # nao_contem <texto> <arquivo>
+nao_contem() { ! grep -q -- "$1" "$2"; }  # nao_contem <text> <file>
 
-# ── Dublês ───────────────────────────────────────────────────────────────────
+# ── test doubles ───────────────────────────────── ──────────────────────────────────
 mkdir -p "$WORK/bin"
-# O `docker` é o teatro inteiro desta prova. Ele:
-#   * registra CADA chamada em $DOCKER_LOG (é por isso que se prova que o
-#     overlay de build local foi MESMO invocado, e não que a mensagem apareceu);
-#   * FAZ FALHAR o `pull` e o `up -d` das IMAGENS PUBLICADAS quando a
-#     arquitetura não tem manifest — é o "no matching manifest" que o #1143
-#     existe para consertar, reproduzido pelo código de SAÍDA, nunca por texto
-#     em inglês;
-#   * faz o `build` e o `up -d` do OVERLAY (`-f docker-compose.build.yml`)
-#     terem sucesso, porque é o que o `construir_aqui_e_subir` exige para seguir:
-#     as imagens construídas aqui estão no disco e o overlay traz
-#     `pull_policy: never`, então o segundo `up` sobe o que foi construído;
-#   * responde 'healthy' ao probe do app, para o update.sh fechar com sucesso.
+# `docker` is the entire theater of this event. He:
+#   * logs EVERY call to $DOCKER_LOG (that's why it is proven that the
+#     local build overlay was REALLY invoked, not that the message appeared);
+#   * CAUSES `pull` and `up -d` of PUBLISHED IMAGES to FAIL when
+#     architecture has no manifest — it is the "no
+#     matching manifest" that #1143 exists to fix,
+#     reproduced by the OUTPUT code, never by English text;
+#   * makes OVERLAY's `build` and `up -d` (`-f docker-compose.build.yml`)
+#     succeed, because that's what `construir_aqui_e_subir` requires to
+#     follow: the images built here are on disk and the overlay brings
+#     `pull_policy: never`, so the second `up` uploads what was built;
+#   * responds 'healthy' to the app probe, for update.sh to close successfully.
 cat > "$WORK/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$DOCKER_LOG"
@@ -102,23 +102,23 @@ case " $* " in
 esac
 exit 0
 STUB
-# `crontab` guarda a tabela num arquivo: o update.sh instala a linha do agente
-# no fim, e escrever no crontab real de quem roda a suíte não é aceitável.
+# `crontab` stores the table in a file: update.sh installs the agent line at the
+# end, and writing to the real crontab of whoever runs the suite is not acceptable.
 cat > "$WORK/bin/crontab" <<'STUB'
 #!/usr/bin/env bash
 [ "${1:-}" = "-l" ] && { [ -f "$FAKE_CRONTAB" ] && cat "$FAKE_CRONTAB"; exit 0; }
 [ "${1:-}" = "-" ] && { cat > "$FAKE_CRONTAB"; exit 0; }
 exit 0
 STUB
-# flock não existe no macOS e o kit depende dele; a exclusão mútua não está sob
-# prova aqui, então este dublê só deixa passar.
+# flock does not exist on macOS and kit depends on it; mutual
+# exclusion is not under proof here, so this stunt just lets it slide.
 cat > "$WORK/bin/flock" <<'STUB'
 #!/usr/bin/env bash
 exit 0
 STUB
-# curl: o update.sh pede a release mais recente ao GitHub. A resposta tem de ser
-# a MESMA JSON que a API devolve, com a tag que o fixture tem — senão o
-# `ultima_release_estavel` não encontra nada e o script morre por outro motivo.
+# curl: update.sh requests the latest release from GitHub. The answer has to be
+# the SAME JSON that the API returns, with the tag that the fixture has —
+# otherwise `ultima_release_estavel` finds nothing and the script dies for another reason.
 cat > "$WORK/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 case "$*" in
@@ -127,17 +127,17 @@ case "$*" in
   *) printf '{"tag_name":"v0.9.0"}' ;;
 esac
 STUB
-# `uname -m` é a ARQUITETURA que o teste escolhe, e é o único uso dublado: o
-# resto de `uname` vai para o binário real. A guarda do #1042 e o veredito
-# novo (#1266) leem exatamente isto.
+# `uname -m` is the ARCHITECTURE that the test chooses, and is the
+# only dubbed use: the rest of `uname` goes to the real binary.
+# The custody of #1042 and the new verdict (#1266) read exactly this.
 cat > "$WORK/bin/uname" <<STUB
 #!/usr/bin/env bash
 [ "\$*" = "-m" ] && { printf '%s\n' "\${FAKE_ARCH:-x86_64}"; exit 0; }
 exec "$REAL_UNAME" "\$@"
 STUB
-# `docker compose` é o que o kit chama; e o `psql` nunca chega a rodar porque
-# o baseline do fixture é um SELECT — mas o dublê existe para que, se um dia
-# chegar, ele não vá ao banco de quem roda a suíte.
+# `docker compose` is what the kit calls it; and `psql` never gets to run
+# because the fixture's baseline is a SELECT — but the double exists so that,
+# if it ever arrives, it doesn't go to the database of whoever runs the suite.
 cat > "$WORK/bin/psql" <<'STUB'
 #!/usr/bin/env bash
 exit 0
@@ -147,12 +147,12 @@ export DOCKER_LOG="$WORK/docker.log" FAKE_CRONTAB="$WORK/crontab.txt"
 export PATH="$WORK/bin:$PATH"
 
 # ── Fixture ──────────────────────────────────────────────────────────────────
-# Uma instalação REAL do kit: o kit dentro do projeto, compose, `.env`, baseline
-# e um repo git descartável com uma tag publicada. `com_env` = 1 é a instalação
-# que JÁ EXISTE (o caso da issue); `com_env` = 0 é a instalação NOVA, em que o
-# clone ainda não tem `.env` nenhum — que é como o install.sh chega ao
-# `source _common.sh` na prática.
-montar_instalacao() {  # montar_instalacao <raiz> <0|1 sem .env> [WAHA_IMAGE]
+# A REAL installation of the kit: the kit within the project, compose,
+# `.env`, baseline, and a disposable git repo with a published tag.
+# `com_env` = 1 is the installation that ALREADY EXISTS (the case of the
+# issue); `com_env` = 0 is the NEW installation, in which the clone does not yet
+# have any `.env` — which is how install.sh gets to `source _common.sh` in practice.
+montar_instalacao() {  # montar_instalacao <root> <0|1 without .env> [WAHA_IMAGE]
   local raiz="$1" sem_env="${2:-0}" waha="${3:-devlikeapro/waha:latest-2026.7.2}" proj="$1/deskcommcrm"
   mkdir -p "$proj"
   cp -RL "$REPO_ROOT/hostgator-setup-kit" "$proj/"
@@ -170,18 +170,18 @@ INTERNAL_SECRET=segredo
 NUVEMSHOP_OAUTH_ENCRYPTION_KEY=chave
 ENV
     chmod 600 "$proj/.env"
-    # O marcador que o install.sh grava com a stack no ar (#1778). Esta fixture
-    # representa uma instalação que JÁ PASSOU pelo instalador, então ela tem o
-    # marcador — e, mesmo sem ele, teria o contêiner do projeto, que é o outro
-    # sinal de instalação real. Sem esta linha o `docker ps -a -q` do dublê (que
-    # devolve vazio) faria esta prova medir uma instalação NOVA, que não é o caso
-    # que ela existe para provar.
+    # The marker that install.sh records with the stack in the air (#1778). This
+    # fixture represents an installation that has ALREADY PASSED through the
+    # installer, so it has the marker — and even without it, it would have the
+    # project container, which is the other sign of a real installation. Without
+    # this line, the test doubles's `docker ps -a -q` (which returns empty) would make
+    # this test measure a NEW installation, which is not the case it exists to prove.
     printf 'instalado_em=2026-09-27T00:00:00Z\nversao=0.9.0\n' > "$proj/.deskcomm-instalado"
     chmod 600 "$proj/.deskcomm-instalado"
   fi
-  # O overlay do #1143 precisa EXISTIR no projeto: o `construir_aqui_e_subir`
-  # passa `-f $COMPOSE_BUILD` para o compose, e um `-f` de arquivo inexistente
-  # morre antes de qualquer construção.
+  # The #1143 overlay must EXIST in the project:
+  # `construir_aqui_e_subir` passes `-f $COMPOSE_BUILD` to
+  # compose, and a non-existent file `-f` dies before any construction.
   cp "$REPO_ROOT/docker-compose.build.yml" "$proj/"
   (
     cd "$proj" || exit 1
@@ -195,12 +195,12 @@ ENV
   ) >/dev/null 2>&1
 }
 
-# rodar_update <raiz> <arch> <0|1 sem imagem publicada> <saída> → RC global
+# rodar_update <root> <arch> <0|1 no image published> <output> → Global RC
 #
-# A invocação é RELATIVA (`bash deskcommcrm/hostgator-setup-kit/update.sh`) de
-# propósito: com o caminho absoluto o `cd` do `enter_project` não mudaria nada
-# e a prova mediria menos. `--to v0.9.0 --force` fixa o alvo, para o teste não
-# depender de nenhum tag novo. `< /dev/null` evita travar num `read -p`.
+# The invocation is RELATIVE (`bash deskcommcrm/hostgator-setup-kit/update.sh`) on
+# purpose: with the absolute path the `cd` of `enter_project` would not change
+# anything and the proof would measure less. `--to v0.9.0 --force` fixes the target, so
+# the test does not depend on any new tags. `< /dev/null` avoids braking in a `read -p`.
 rodar_update() {
   local raiz="$1" arch="$2" sem_imagem="$3" saida="$4"
   : > "$DOCKER_LOG"
@@ -214,10 +214,10 @@ rodar_update() {
 # ─────────────────────────────────────────────────────────────────────────────
 echo '── 1. A RECUPERAÇÃO: riscv64 numa instalação que JÁ EXISTE alcança a'
 echo '      recuperação por build local, e não morrer na guarda do #1042'
-# É o relato da issue, palavra por palavra: um clone de ARM, com o CRM no ar,
-# e o `bash hostgator-setup-kit/update.sh` não passando de "Procurando
-# atualizações". As três asserções juntas são a prova: a guarda deixou passar,
-# o overlay de build foi MESMO executado, e o update terminou bem.
+# This is the issue's report, word for word: an ARM clone, with the CRM in the
+# air, and the `bash hostgator-setup-kit/update.sh` being nothing more than
+# "Procurando atualizações". The three assertions together are proof: the guard
+# missed it, the build overlay was REALLY executed, and the update ended well.
 R1="$WORK/caso1"; mkdir -p "$R1"; montar_instalacao "$R1" 0
 OUT1="$WORK/saida1.txt"
 rodar_update "$R1" riscv64 1 "$OUT1"; RC1="$RC"
@@ -227,14 +227,14 @@ check "a guarda em vez de recusar AVISA que a instalação já existe" \
   grep -qF 'this installation ALREADY EXISTS' "$OUT1"
 check "a arquitetura encontrada é dita ao dono (riscv64)" \
   grep -q 'riscv64' "$OUT1"
-# O update.sh relê o _common.sh depois do checkout (update.sh, passo 3), e a
-# guarda roda de novo no topo dele: sem a trava por processo, o mesmo aviso
-# saía duas vezes na mesma atualização.
+# update.sh rereads _common.sh after checkout (update.sh, step
+# 3), and the guard runs again on top of it: without the process
+# lock, the same warning would come out twice in the same update.
 check "o aviso sai UMA vez só, mesmo com a releitura do _common.sh depois do checkout" \
   test "$(grep -cF 'this installation ALREADY EXISTS' "$OUT1")" -eq 1
-# O gatilho do #1143 é o CÓDIGO DE SAÍDA de quem falhou, e o seu conserto é o
-# `dc -f $COMPOSE_BUILD build`. Provar pelo log do docker (e não por uma
-# mensagem) é o que separa "construiu" de "disse que ia construir".
+# The trigger of #1143 is the EXIT CODE of the person who failed, and its
+# fix is `dc -f $COMPOSE_BUILD build`. Proving from docker's log (and not
+# from a message) is what separates "construiu" from "disse que ia construir".
 check "a recuperação por build local foi EXECUTADA (docker compose ... -f docker-compose.build.yml build)" \
   grep -q -- '-f docker-compose.build.yml build' "$DOCKER_LOG"
 check "e o serviço subiu pelo mesmo overlay" \
@@ -242,17 +242,17 @@ check "e o serviço subiu pelo mesmo overlay" \
 check "a atualização terminou com o CRM no ar" \
   grep -qF '✓ Update complete — app live and healthy' "$OUT1"
 check "o update.sh saiu com 0 (rc=$RC1)" test "$RC1" -eq 0
-# O aviso de recuperação não pode virar a recusa de uma instalação nova.
+# The recovery warning cannot refuse a new installation.
 check "a saída NÃO traz a recusa de instalação nova" \
   nao_contem 'Use an x86_64/amd64 or ARM64/aarch64 VPS' "$OUT1"
 
 # ─────────────────────────────────────────────────────────────────────────────
 echo
 echo '── 2. A GUARDA CONTINUA: instalação NOVA numa arquitetura sem imagem é recusada'
-# Contrapeso obrigatório, e é o motivo de a guarda não ter sido removida: numa
-# instalação nova não existe build local para recuperar — não há imagem, não há
-# `.env`, e o `construir_aqui_e_subir` só é alcançado DEPOIS do provisionamento
-# do banco. O que muda é que a recusa volta a ser a do #1042, com a causa certa.
+# Mandatory counterweight, and it's the reason the guard wasn't removed: in a new
+# installation there is no local build to recover — there is no image, there is no
+# `.env`, and `construir_aqui_e_subir` is only reached AFTER database provisioning.
+# What changes is that the refusal is once again that of #1042, with the right cause.
 R2="$WORK/caso2"; mkdir -p "$R2"; montar_instalacao "$R2" 1
 OUT2="$WORK/saida2.txt"
 rodar_update "$R2" riscv64 1 "$OUT2"; RC2="$RC"
@@ -269,9 +269,9 @@ check "a instalação NOVA em arquitetura sem imagem NÃO tenta construir imagen
 # ─────────────────────────────────────────────────────────────────────────────
 echo
 echo '── 3. x86_64 NÃO MUDA: nem a guarda nem a recuperação aparecem'
-# Um `dc pull` que funciona é o caminho de sempre; sem imagem local para
-# construir e sem a guarda, o `construir_aqui_e_subir` nem é chamado. É o que
-# garante que em amd64 continua valendo exatamente o que valia antes.
+# A `dc pull` that works is the usual way; With no local image to build and
+# no guard, `construir_aqui_e_subir` isn't even called. This is what
+# guarantees that on amd64 it continues to be worth exactly what it was worth before.
 R3="$WORK/caso3"; mkdir -p "$R3"; montar_instalacao "$R3" 0
 OUT3="$WORK/saida3.txt"
 rodar_update "$R3" x86_64 0 "$OUT3"; RC3="$RC"
@@ -286,9 +286,9 @@ check "em x86_64 a atualização pullou a imagem do app" \
 # ─────────────────────────────────────────────────────────────────────────────
 echo
 echo '── 3b. ARM64 acompanha as próximas versões pelas imagens multiarch publicadas'
-# Simula uma instalação ARM já existente: update.sh atualiza as imagens
-# próprias do CRM pela mesma tag, preserva a imagem ARM do WAHA gravada no
-# .env, e usa pull do registry sem tentar compilar na VPS.
+# Simulates an existing ARM installation: update.sh updates CRM's
+# own images using the same tag, preserves WAHA's ARM image saved in
+# .env, and uses registry pull without trying to compile on the VPS.
 R3B="$WORK/caso3b"; mkdir -p "$R3B"
 montar_instalacao "$R3B" 0 devlikeapro/waha:noweb-arm-2026.7.2
 OUT3B="$WORK/saida3b.txt"
@@ -313,8 +313,8 @@ check "a atualização preserva o WAHA ARM64 escolhido na instalação" \
 # ─────────────────────────────────────────────────────────────────────────────
 echo
 echo '── 3c. ARM64 que já roda com o WAHA amd64 do install.sh antigo passa para o NOWEB ARM64'
-# O install.sh antigo gravava `latest-2026.7.2`, cujo índice só tem linux/amd64.
-# A troca mora em `gravar_imagens`, que o update.sh chama depois de reler o kit.
+# The old install.sh wrote `latest-2026.7.2`, whose index only has linux/amd64.
+# The swap lives in `gravar_imagens`, which update.sh calls after rereading the kit.
 R3C="$WORK/caso3c"; mkdir -p "$R3C"
 montar_instalacao "$R3C" 0 '"devlikeapro/waha:latest-2026.7.2"'
 OUT3C="$WORK/saida3c.txt"
@@ -341,9 +341,9 @@ check "em x86_64 o WAHA amd64 não muda" \
 # ─────────────────────────────────────────────────────────────────────────────
 echo
 echo '── 4. A DECISÃO, isolada: a função pura que decide'
-# As respostas, sem `uname` e sem disco — é o que permite ao gate ler a decisão
-# sem montar instalação nenhuma. amd64 e arm64 são nativas; só uma arquitetura
-# sem imagem depende de haver instalação anterior para recuperar.
+# The answers, without `uname` and without disk — is what allows the gate to read
+# the decision without setting up any installation. amd64 and arm64 are native; only
+# an imageless architecture depends on there being a previous installation to recover.
 R4="$WORK/caso4"; mkdir -p "$R4"
 OUT4="$R4/veredito.txt"
 (
@@ -372,13 +372,13 @@ check "arquitetura sem imagem em instalação existente → recuperar" \
 # ─────────────────────────────────────────────────────────────────────────────
 echo
 echo '── 5. RECUPERAÇÃO: um kit antigo ainda protege arquiteturas sem imagem'
-# O update.sh dá `source` no _common.sh que está NO DISCO antes do checkout da
-# versão nova. Para arquitetura sem imagem publicada, a guarda antiga protege
-# instalações novas. Uma instalação existente pode trocar o código à mão uma
-# vez e então usar a recuperação por build local.
+# The update.sh gives `source` on the _common.sh that is ON DISK
+# before the new version checkout. For architecture without a
+# published image, the old guard protects new installations. An existing
+# installation can swap code by hand once and then use local build recovery.
 #
-# O kit "velho" é o do próprio PR com a detecção de instalação desligada, que
-# é exatamente o comportamento da guarda antiga do #1042: recusa RISC-V sem olhar nada.
+# The "velho" kit is PR's own with installation detection turned off, which is exactly
+# the behavior of the #1042 old guard: it refuses RISC-V without looking at anything.
 R5="$WORK/caso5"; mkdir -p "$R5"; montar_instalacao "$R5" 0
 (
   cd "$R5/deskcommcrm" || exit 1
@@ -397,7 +397,7 @@ check "com o kit velho no disco, nem --to/--force passam da guarda (rc=$RC5A, e 
   test "$RC5A" -ne 0
 check "e o que ele lê é a recusa do #1042" \
   grep -qF 'Use an x86_64/amd64 or ARM64/aarch64 VPS' "$OUT5A"
-# Depois de trocar manualmente o código para a versão que contém a recuperação.
+# After manually switching the code to the version containing the recovery.
 : > "$DOCKER_LOG"; RC5B=0
 ( cd "$R5/deskcommcrm" && git checkout --quiet v0.9.0 && \
   env FAKE_ARCH=riscv64 ARM_SEM_IMAGEM=1 \

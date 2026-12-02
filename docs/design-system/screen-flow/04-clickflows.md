@@ -1,5 +1,5 @@
 ---
-title: Clickflows — Diagramas de Fluxo
+title: Clickflows — Flow Diagrams
 parent: README.md
 fonte: 02-journeys.md + Sub-PRDs
 version: 0.1
@@ -8,7 +8,7 @@ date: 2026-04-28
 
 # 04 — Clickflows
 
-> Diagramas Mermaid `flowchart` dos fluxos críticos. Decisões com `{}`, telas/estados com `()`. Cada fluxo cobre caminho feliz + falhas principais.
+> Mermaid Diagrams `flowchart` of critical flows. Decisions with `{}`, screens/states with `()`. Each flow covers happy path + major failures.
 
 ---
 
@@ -146,7 +146,7 @@ flowchart TD
 
 ---
 
-## 4.5 LGPD redact com cascade
+## 4.5 LGPD redact with cascade
 
 ```mermaid
 flowchart TD

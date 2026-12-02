@@ -3,13 +3,13 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/** A contagem que "chega" do servidor de dados. `null` = ainda não chegou. */
-let contagens: { fila: number } | null = null;
+
+let counts: { fila: number } | null = null;
 
 vi.mock("@/hooks/inbox/useConversationCounts", () => ({
-  useConversationCounts: () => ({ data: contagens }),
+  useConversationCounts: () => ({ data: counts }),
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     activeOrg: { orgId: "org-1", role: "manager", visibility_mode: "all" },
@@ -32,7 +32,7 @@ vi.mock("@/components/inbox/SeletorDeAtendente", () => ({
 import { InboxFilters } from "@/components/inbox/InboxFilters";
 
 type PropsDoInbox = Parameters<typeof InboxFilters>[0];
-const FILTRO = {
+const FILTER = {
   tab: "unassigned",
   search: "",
   assigned_to: null,
@@ -43,46 +43,46 @@ const FILTRO = {
 } as unknown as PropsDoInbox["value"];
 
 beforeEach(() => {
-  contagens = null;
+  counts = null;
 });
 afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
 });
 
-describe("Inbox › o badge das abas hidrata sem divergir da contagem (#3736)", () => {
-  it("controle: o HTML do servidor sai SEM o badge (não há contagem no servidor)", () => {
-    contagens = { fila: 41 };
-    const html = renderToString(<InboxFilters value={FILTRO} onChange={() => {}} />);
+describe("Inbox › the badge on the tabs hydrates without differing from the count (#3736)", () => {
+  it("control: the server HTML comes out WITHOUT the badge (there is no count on the server)", () => {
+    counts = { fila: 41 };
+    const html = renderToString(<InboxFilters value={FILTER} onChange={() => {}} />);
     expect(html).toContain("Queue");
     expect(html, "o servidor passou a imprimir a contagem: a divergência volta").not.toContain(
       "tabular-nums",
     );
   });
 
-  it("a contagem chega DURANTE a hidratação: nenhum erro recuperável, e o badge aparece depois", async () => {
-    const html = renderToString(<InboxFilters value={FILTRO} onChange={() => {}} />);
-    // A resposta da consulta chega entre o HTML e a hidratação — a janela do #418.
-    contagens = { fila: 41 };
+  it("the count arrives DURING hydration: no recoverable error, and the badge appears afterwards", async () => {
+    const html = renderToString(<InboxFilters value={FILTER} onChange={() => {}} />);
 
-    const erros: unknown[] = [];
+    counts = { fila: 41 };
+
+    const errors: unknown[] = [];
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     const container = document.createElement("div");
     container.innerHTML = html;
     document.body.appendChild(container);
 
     await act(async () => {
-      hydrateRoot(container, <InboxFilters value={FILTRO} onChange={() => {}} />, {
-        onRecoverableError: (erro) => erros.push(erro),
+      hydrateRoot(container, <InboxFilters value={FILTER} onChange={() => {}} />, {
+        onRecoverableError: (error) => errors.push(error),
       });
     });
 
-    expect(erros, "o React teve de recuperar a árvore: o badge divergiu do HTML").toEqual([]);
+    expect(errors, "o React teve de recuperar a árvore: o badge divergiu do HTML").toEqual([]);
     expect(
       consoleError.mock.calls.filter((c) => /hydrat/i.test(String(c[0]))),
     ).toEqual([]);
 
-    // E o badge NÃO foi escondido para sempre: depois de montar, a contagem está lá.
+
     expect(container.querySelectorAll(".tabular-nums").length).toBe(1);
     expect(container.textContent).toContain("41");
   });

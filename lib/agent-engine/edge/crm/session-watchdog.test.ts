@@ -8,15 +8,15 @@ import { INTERVALO_ENTRE_RETIDOS_MS, espacarRetidos } from "./session-watchdog";
 
 const iso = (d: Date[]): string[] => d.map((x) => x.toISOString());
 
-describe("espacarRetidos: os retornos liberados não saem todos no mesmo instante (doc 109)", () => {
-  it("os já vencidos saem um a cada intervalo, a partir de agora", () => {
-    const agora = new Date("2026-10-06T15:00:00Z"); // 12h em São Paulo
-    const devidos = [
+describe("espacarRetidos: released follow-ups do not all send at once (doc 109)", () => {
+  it("overdue items leave one per interval starting now", () => {
+    const now = new Date("2026-10-06T15:00:00Z");
+    const dueItems = [
       new Date("2026-10-06T13:00:00Z"),
       new Date("2026-10-06T14:00:00Z"),
       new Date("2026-10-06T14:00:00Z"),
     ];
-    expect(iso(espacarRetidos(devidos, agora, PACING_DEFAULTS))).toEqual([
+    expect(iso(espacarRetidos(dueItems, now, PACING_DEFAULTS))).toEqual([
       "2026-10-06T15:00:00.000Z",
       "2026-10-06T15:05:00.000Z",
       "2026-10-06T15:10:00.000Z",
@@ -24,29 +24,29 @@ describe("espacarRetidos: os retornos liberados não saem todos no mesmo instant
     expect(INTERVALO_ENTRE_RETIDOS_MS).toBe(5 * 60_000);
   });
 
-  it("o que cairia fora da janela de disparo vai para a abertura dela, e não se amontoa", () => {
-    const agora = new Date("2026-10-07T00:50:00Z"); // 21h50 em São Paulo; a janela fecha às 22h
-    const devidos = [1, 2, 3, 4].map(() => new Date("2026-10-06T20:00:00Z"));
-    expect(iso(espacarRetidos(devidos, agora, PACING_DEFAULTS))).toEqual([
+  it("an item outside the send window moves to its opening without piling up", () => {
+    const now = new Date("2026-10-07T00:50:00Z");
+    const dueItems = [1, 2, 3, 4].map(() => new Date("2026-10-06T20:00:00Z"));
+    expect(iso(espacarRetidos(dueItems, now, PACING_DEFAULTS))).toEqual([
       "2026-10-07T00:50:00.000Z",
       "2026-10-07T00:55:00.000Z",
-      "2026-10-07T10:00:00.000Z", // 7h do dia seguinte
+      "2026-10-07T10:00:00.000Z",
       "2026-10-07T10:05:00.000Z",
     ]);
   });
 
-  it("o que ainda não venceu mantém o próprio horário", () => {
-    const agora = new Date("2026-10-06T15:00:00Z");
-    const devidos = [new Date("2026-10-06T14:00:00Z"), new Date("2026-10-06T18:00:00Z")];
-    expect(iso(espacarRetidos(devidos, agora, PACING_DEFAULTS))).toEqual([
+  it("items not yet due keep their own time", () => {
+    const now = new Date("2026-10-06T15:00:00Z");
+    const dueItems = [new Date("2026-10-06T14:00:00Z"), new Date("2026-10-06T18:00:00Z")];
+    expect(iso(espacarRetidos(dueItems, now, PACING_DEFAULTS))).toEqual([
       "2026-10-06T15:00:00.000Z",
       "2026-10-06T18:00:00.000Z",
     ]);
   });
 });
 
-describe("o item da trava de número novo diz que os retornos pararam", () => {
-  it("explica a pausa e a liberação em inglês", () => {
+describe("the new-number hold item explains that follow-ups stopped", () => {
+  it("explains the pause and release in English", () => {
     expect(TITULO_DO_GO_LIVE).toBe("New number awaiting release (go-live)");
     expect(CORPO_DO_GO_LIVE).toContain("Automatic follow-ups from this number are paused until you release it.");
     expect(textoDoGoLive("en")).toEqual({ title: TITULO_DO_GO_LIVE, body: CORPO_DO_GO_LIVE });

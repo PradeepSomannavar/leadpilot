@@ -7,64 +7,64 @@ import { ApiError } from "@/lib/api/types";
 import { getConversationHandler } from "@/app/api/v1/conversations/_handler";
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 
-const RAIZ = process.cwd();
-const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
-const semComentarios = (src: string) =>
+const ROOT = process.cwd();
+const source = (...parts: string[]) => fs.readFileSync(path.join(ROOT, ...parts), "utf8");
+const withoutComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-const LISTA = semComentarios(fonte("app", "api", "v1", "conversations", "_handler.ts"));
-const CONTAS = semComentarios(fonte("app", "api", "v1", "conversations", "counts", "route.ts"));
-const HISTORICO = semComentarios(fonte("app", "api", "v1", "messages", "_handler.ts"));
+const LIST = withoutComments(source("app", "api", "v1", "conversations", "_handler.ts"));
+const ACCOUNTS = withoutComments(source("app", "api", "v1", "conversations", "counts", "route.ts"));
+const HISTORY = withoutComments(source("app", "api", "v1", "messages", "_handler.ts"));
 
-describe("lista do inbox esconde pessoal (critério 1)", () => {
-  it("a query principal exclui os contatos pessoais", () => {
-    expect(LISTA).toMatch(/idsDeContatosPessoais/);
-    expect(LISTA).toMatch(/\.not\("contact_id",\s*"in"/);
+describe("inbox list hides personal (criterion 1)", () => {
+  it("the main query excludes personal contacts", () => {
+    expect(LIST).toMatch(/idsDeContatosPessoais/);
+    expect(LIST).toMatch(/\.not\("contact_id",\s*"in"/);
   });
 
-  it("a primitiva de ids é a mesma da busca (uma régua só)", () => {
-    expect(LISTA).toMatch(/export async function idsDeContatosPessoais/);
-    expect(LISTA).toMatch(/\.eq\("is_personal",\s*true\)/);
-  });
-});
-
-describe("busca zera para pessoal (critério 2: nome, telefone e prévia)", () => {
-  it("a subconsulta de contatos filtra pessoal", () => {
-    expect(LISTA).toMatch(/\.eq\("is_personal",\s*false\)/);
-  });
-
-  it("a prévia segue coberta pelo .not da query principal", () => {
-    // Sem ids casados a busca por conteúdo segue sozinha — mas a conversa de
-    // pessoal nunca está na query principal para ser achada por ela.
-    expect(LISTA).toMatch(/\.not\("contact_id",\s*"in"/);
+  it("the ids primitive is the same as the search (just one ruler)", () => {
+    expect(LIST).toMatch(/export async function idsDeContatosPessoais/);
+    expect(LIST).toMatch(/\.eq\("is_personal",\s*true\)/);
   });
 });
 
-describe("contagem cai junto com a lista (critério 3)", () => {
-  it("toda contagem nasce com a mesma exclusão", () => {
-    expect(CONTAS).toMatch(/idsDeContatosPessoais/);
-    expect(CONTAS).toMatch(/\.not\("contact_id",\s*"in"/);
+describe("zero search for personnel (criterion 2: name, telephone number and preview)", () => {
+  it("contacts subquery filters personal", () => {
+    expect(LIST).toMatch(/\.eq\("is_personal",\s*false\)/);
+  });
+
+  it("the preview is still covered by the .not of the main query", () => {
+
+
+    expect(LIST).toMatch(/\.not\("contact_id",\s*"in"/);
   });
 });
 
-describe("link direto e histórico recusam (defesa em profundidade)", () => {
-  interface EloLeitura {
-    eq(coluna: string, valor: unknown): EloLeitura;
-    limit(n: number): EloLeitura;
+describe("count drops along with the list (criterion 3)", () => {
+  it("every count is born with the same exclusion", () => {
+    expect(ACCOUNTS).toMatch(/idsDeContatosPessoais/);
+    expect(ACCOUNTS).toMatch(/\.not\("contact_id",\s*"in"/);
+  });
+});
+
+describe("direct link and history refuse (defense in depth)", () => {
+  interface EloReading {
+    eq(column: string, value: unknown): EloReading;
+    limit(n: number): EloReading;
     maybeSingle(): Promise<{ data: unknown; error: null }>;
   }
-  function banco(conversa: unknown) {
-    const q: EloLeitura = {
+  function database(conversation: unknown) {
+    const q: EloReading = {
       eq: () => q,
       limit: () => q,
       async maybeSingle() {
-        return { data: conversa, error: null };
+        return { data: conversation, error: null };
       },
     };
     return { from: () => ({ select: () => q }) } as never;
   }
-  function bancoHistorico(pessoal: boolean) {
-    const q: EloLeitura & {
+  function databaseHistory(personal: boolean) {
+    const q: EloReading & {
       then(ok: (v: { data: unknown[]; error: null }) => unknown): unknown;
     } = {
       eq: () => q,
@@ -74,7 +74,7 @@ describe("link direto e histórico recusam (defesa em profundidade)", () => {
       },
       then(ok) {
         return Promise.resolve(
-          ok({ data: [{ contact_id: "ct-1", is_personal: pessoal }], error: null }),
+          ok({ data: [{ contact_id: "ct-1", is_personal: personal }], error: null }),
         );
       },
     };
@@ -88,19 +88,19 @@ describe("link direto e histórico recusam (defesa em profundidade)", () => {
     actor: { type: "user", id: "user-1" },
   } as never;
 
-  const conversaPessoal = {
+  const conversationPersonal = {
     id: "conversa-1",
     organization_id: "11111111-1111-4111-8111-111111111111",
     contacts: { is_personal: true },
   };
-  const conversaNormal = {
+  const conversationNormal = {
     id: "conversa-1",
     organization_id: "11111111-1111-4111-8111-111111111111",
     contacts: { is_personal: false },
   };
 
-  it("GET da conversa pessoal dá 404 (some até por link direto)", async () => {
-    const err = await getConversationHandler(banco(conversaPessoal), ctx, "conversa-1").catch(
+  it("GET from personal conversation gives 404 (even disappears via direct link)", async () => {
+    const err = await getConversationHandler(database(conversationPersonal), ctx, "conversa-1").catch(
       (e: unknown) => e,
     );
     expect(err).toBeInstanceOf(ApiError);
@@ -108,13 +108,13 @@ describe("link direto e histórico recusam (defesa em profundidade)", () => {
     expect((err as ApiError).code).toBe("not_found");
   });
 
-  it("GET da conversa normal continua abrindo", async () => {
-    const conv = await getConversationHandler(banco(conversaNormal), ctx, "conversa-1");
+  it("GET from normal conversation keeps opening", async () => {
+    const conv = await getConversationHandler(database(conversationNormal), ctx, "conversa-1");
     expect((conv as { id: string }).id).toBe("conversa-1");
   });
 
-  it("histórico da conversa pessoal é recusado com o mesmo 404", async () => {
-    const err = await listMessagesHandler(bancoHistorico(true), ctx, "conversa-1", {
+  it("Personal conversation history is declined with the same 404", async () => {
+    const err = await listMessagesHandler(databaseHistory(true), ctx, "conversa-1", {
       limit: 50,
     } as never).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
@@ -122,8 +122,8 @@ describe("link direto e histórico recusam (defesa em profundidade)", () => {
     expect((err as ApiError).status).toBe(404);
   });
 
-  it("o corte do histórico está no fonte (duas consultas planas, antes de tudo)", () => {
-    expect(HISTORICO).toMatch(/\.select\("contact_id"\)/);
-    expect(HISTORICO).toMatch(/\.select\("is_personal"\)/);
+  it("the history cut is in the source (two flat queries, first of all)", () => {
+    expect(HISTORY).toMatch(/\.select\("contact_id"\)/);
+    expect(HISTORY).toMatch(/\.select\("is_personal"\)/);
   });
 });

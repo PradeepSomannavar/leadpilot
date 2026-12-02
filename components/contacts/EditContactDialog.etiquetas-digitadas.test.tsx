@@ -14,8 +14,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-/** O contato aberto no diálogo — sem telefone, para o payload ser só as tags. */
-const CONTATO = {
+const CONTACT = {
   id: "ct-2732",
   organization_id: "org-1",
   name: "Joana Prado",
@@ -44,26 +43,25 @@ const CONTATO = {
   ai_opt_out: false,
 } satisfies Contact;
 
-function envolver(ui: ReactNode) {
+function wrap(ui: ReactNode) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
-/** O `fetch` do PATCH, com o corpo que a rota devolveria. */
-let buscar: ReturnType<typeof vi.fn>;
+let search: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-  buscar = vi.fn(async (entrada: unknown) => {
-    const url = typeof entrada === "string" ? entrada : String((entrada as Request)?.url ?? "");
-    const corpo = url.includes("/api/v1/contact-tags") ? { data: [] } : { data: { contact: CONTATO } };
-    return new Response(JSON.stringify(corpo), {
+  search = vi.fn(async (entry: unknown) => {
+    const url = typeof entry === "string" ? entry : String((entry as Request)?.url ?? "");
+    const bodyLocal = url.includes("/api/v1/contact-tags") ? { data: [] } : { data: { contact: CONTACT } };
+    return new Response(JSON.stringify(bodyLocal), {
       status: 200,
       headers: { "content-type": "application/json" },
     });
   });
-  vi.stubGlobal("fetch", buscar);
+  vi.stubGlobal("fetch", search);
 });
 
 afterEach(() => {
@@ -71,37 +69,35 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-/** O corpo do PATCH que o diálogo mandou (prova o que a rota receberia). */
-function corpoDoPatch(): Record<string, unknown> {
-  const chamada = buscar.mock.calls.find(([url]) => String(url).includes("/api/v1/contacts/"));
-  expect(chamada, "o diálogo não mandou PATCH nenhum").toBeTruthy();
-  const init = chamada?.[1] as RequestInit | undefined;
+function bodyOfPatch(): Record<string, unknown> {
+  const call = search.mock.calls.find(([url]) => String(url).includes("/api/v1/contacts/"));
+  expect(call, "o diálogo não mandou PATCH nenhum").toBeTruthy();
+  const init = call?.[1] as RequestInit | undefined;
   expect(String(init?.method).toUpperCase()).toBe("PATCH");
   return JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
 }
 
-describe("EditContactDialog · etiquetas digitadas sem Enter (issue #2732)", () => {
-  it("digitar uma etiqueta NOVA e salvar sem Enter grava a etiqueta", async () => {
+describe("EditContactDialog · typed tags without Enter (issue #2732)", () => {
+  it("Typing a NEW tag and saving without Enter saves the tag", async () => {
     const user = userEvent.setup();
-    envolver(
-      <EditContactDialog contact={CONTATO} open onOpenChange={vi.fn()} vocabulario={["vip"]} />,
+    wrap(
+      <EditContactDialog contact={CONTACT} open onOpenChange={vi.fn()} vocabulario={["vip"]} />,
     );
 
     await user.type(screen.getByLabelText("Add tag"), "cliente diamante");
-    // A opção de criar apareceu — e é este o caso em que o texto sumia ao salvar.
     expect(screen.getByTestId("criar-etiqueta")).toHaveTextContent("cliente diamante");
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(buscar).toHaveBeenCalled());
-    expect(corpoDoPatch().tags).toEqual(["cliente diamante"]);
+    await waitFor(() => expect(search).toHaveBeenCalled());
+    expect(bodyOfPatch().tags).toEqual(["cliente diamante"]);
   });
 
-  it("digitar uma etiqueta que JÁ EXISTE, sem Enter, grava uma só", async () => {
+  it("Typing an EXISTING tag without Enter saves only one", async () => {
     const user = userEvent.setup();
-    envolver(
+    wrap(
       <EditContactDialog
-        contact={CONTATO}
+        contact={CONTACT}
         open
         onOpenChange={vi.fn()}
         vocabulario={["cliente ouro"]}
@@ -109,24 +105,21 @@ describe("EditContactDialog · etiquetas digitadas sem Enter (issue #2732)", () 
     );
 
     await user.type(screen.getByLabelText("Add tag"), "cliente ouro");
-    // Já existe: o campo nem oferece "Criar etiqueta".
     expect(screen.queryByTestId("criar-etiqueta")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(buscar).toHaveBeenCalled());
-    // Uma só entrada: sem segunda "cliente ouro".
-    expect(corpoDoPatch().tags).toEqual(["cliente ouro"]);
+    await waitFor(() => expect(search).toHaveBeenCalled());
+    expect(bodyOfPatch().tags).toEqual(["cliente ouro"]);
   });
 
-  it("gravar reusa a grafia existente nesse caminho (acento sobrevive)", async () => {
+  it("Saving reuses existing spelling through this path, preserving accents", async () => {
     const user = userEvent.setup();
-    envolver(
+    wrap(
       <EditContactDialog
-        contact={CONTATO}
+        contact={CONTACT}
         open
         onOpenChange={vi.fn()}
-        // A grafia que o banco da organização já guarda.
         vocabulario={["são paulo"]}
       />,
     );
@@ -134,16 +127,15 @@ describe("EditContactDialog · etiquetas digitadas sem Enter (issue #2732)", () 
     await user.type(screen.getByLabelText("Add tag"), "sao paulo");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(buscar).toHaveBeenCalled());
-    // "são paulo" e não "sao paulo": prova o reuso, e não uma variante nova.
-    expect(corpoDoPatch().tags).toEqual(["são paulo"]);
+    await waitFor(() => expect(search).toHaveBeenCalled());
+    expect(bodyOfPatch().tags).toEqual(["são paulo"]);
   });
 
-  it("o Enter continua virando chip na ficha, com uma só entrada no PATCH", async () => {
+  it("Enter still creates a chip in the record with a single PATCH entry", async () => {
     const user = userEvent.setup();
-    envolver(
+    wrap(
       <EditContactDialog
-        contact={CONTATO}
+        contact={CONTACT}
         open
         onOpenChange={vi.fn()}
         vocabulario={["são paulo"]}
@@ -152,60 +144,56 @@ describe("EditContactDialog · etiquetas digitadas sem Enter (issue #2732)", () 
 
     await user.type(screen.getByLabelText("Add tag"), "sao paulo{Enter}");
 
-    // O chip está na ficha (e só um): a sugestão some porque já foi escolhida.
     expect(screen.getByLabelText("Remove tag são paulo")).toBeInTheDocument();
     expect(screen.queryByTestId("sugestao-sao paulo")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(buscar).toHaveBeenCalled());
-    expect(corpoDoPatch().tags).toEqual(["são paulo"]);
+    await waitFor(() => expect(search).toHaveBeenCalled());
+    expect(bodyOfPatch().tags).toEqual(["são paulo"]);
   });
 });
 
-function montar(contact: Contact, open: boolean) {
+function mount(contact: Contact, open: boolean) {
   return (
-    <QueryClientProvider client={qcFixo}>
+    <QueryClientProvider client={qcFixed}>
       <EditContactDialog contact={contact} open={open} onOpenChange={vi.fn()} vocabulario={["vip"]} />
     </QueryClientProvider>
   );
 }
-const qcFixo = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+const qcFixed = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 
-/** Os corpos dos PATCH do contato, na ordem em que saíram. */
 function patches(): Record<string, unknown>[] {
-  return buscar.mock.calls
+  return search.mock.calls
     .filter(([url]) => String(url).includes("/api/v1/contacts/"))
     .map(([, init]) =>
       JSON.parse(String((init as RequestInit | undefined)?.body ?? "{}")),
     ) as Record<string, unknown>[];
 }
 
-describe("EditContactDialog · o pendente não sobrevive a fechar o diálogo (ficha, #2831)", () => {
-  it("digitar, CANCELAR, reabrir e salvar NÃO grava o texto cancelado", async () => {
+describe("EditContactDialog · pending input does not survive closing the dialog (record, #2831)", () => {
+  it("Typing, CANCELING, reopening and saving does NOT save canceled text", async () => {
     const user = userEvent.setup();
-    const r = render(montar(CONTATO, true));
+    const r = render(mount(CONTACT, true));
     await user.type(screen.getByLabelText("Add tag"), "cliente cancelado");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    r.rerender(montar(CONTATO, false));
-    r.rerender(montar(CONTATO, true));
+    r.rerender(mount(CONTACT, false));
+    r.rerender(mount(CONTACT, true));
     expect(screen.getByLabelText("Add tag")).toHaveValue("");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(buscar).toHaveBeenCalled());
-    expect(corpoDoPatch().tags).toEqual([]);
+    await waitFor(() => expect(search).toHaveBeenCalled());
+    expect(bodyOfPatch().tags).toEqual([]);
   });
 
-  it("salvar sem Enter, reabrir, REMOVER o chip e salvar remove a etiqueta", async () => {
+  it("Saving without Enter, reopening, REMOVING the chip and saving removes the tag", async () => {
     const user = userEvent.setup();
-    const r = render(montar(CONTATO, true));
+    const r = render(mount(CONTACT, true));
     await user.type(screen.getByLabelText("Add tag"), "cliente diamante");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    // Os PATCHES, não o total de `fetch`: desde a #3144 a ficha também LÊ o
-    // vocabulário a cada tecla, e contar tudo misturaria leitura com escrita.
     await waitFor(() => expect(patches()).toHaveLength(1));
-    const salvo = { ...CONTATO, tags: ["cliente diamante"] };
-    r.rerender(montar(salvo, false));
-    r.rerender(montar(salvo, true));
+    const saved = { ...CONTACT, tags: ["cliente diamante"] };
+    r.rerender(mount(saved, false));
+    r.rerender(mount(saved, true));
     await user.click(screen.getByLabelText("Remove tag cliente diamante"));
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(patches()).toHaveLength(2));

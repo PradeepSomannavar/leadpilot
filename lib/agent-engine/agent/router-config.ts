@@ -1,7 +1,4 @@
-/**
- * Loader do Intent Router (Fase 3 do épico harness — spec 2026-07-23,
- * migration 0085).
- */
+
 import type pg from 'pg';
 import { CLASSIFIER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES } from '@/lib/ai/classifier-context';
 
@@ -12,25 +9,13 @@ export interface RouterMember {
   intentName: string;
   intentDescription: string;
   examples: string[];
-  /**
-   * Nome do agente (`ai_agents.name`) — só para o rastro do público (#3722).
-   * Ausente nos dublês que montam o membro à mão; o rastro cai no `agentId`.
-   */
+
   agentName?: string;
-  /**
-   * O PÚBLICO que a versão publicada do agente declara no `trigger_config`
-   * (#3722, fatia 2). `null`/ausente = atende todo mundo.
-   */
+
   publico?: PublicoDoAgente | null;
-  /**
-   * Fluxo de atendimento que COMEÇA quando esta intenção casa (migration 0394; 0237 na branch do autor).
-   * `null`/ausente = só roteia agente, como antes.
-   */
+
   flowPointerId?: string | null;
-  /**
-   * Funil/etapa de DESTINO desta intenção (#2155): quando casa, o card sai do
-   * funil de entrada e vai para o funil do produto (mesma transferência das …
-   */
+
   destinationPipelineId?: string | null;
   destinationStageId?: string | null;
 }
@@ -38,23 +23,17 @@ export interface RouterMember {
 export interface LoadedRouter {
   id: string;
   name: string;
-  /**
-   * `null` = "Automático": o seam decide (painel de provedores, senão o padrão
-   * da organização).
-   */
+
   classifierModel: string | null;
-  /** Provedor do classificador, quando o roteador escolhe um diferente do da org. */
+
   classifierProvider: string | null;
   sticky: boolean;
   minConfidence: number;
   contextMessageCount?: number;
   fallbackAgentId: string | null;
-  /**
-   * A frase que o CLIENTE lê quando o classificador troca quem atende sozinho
-   * (#4363, `ai_routers.passagem_ao_cliente`).
-   */
+
   passagemAoCliente?: string | null;
-  /** Regras administrativas por remetente; validadas antes de escolher o agente. */
+
   senderRoutes?: unknown;
   members: RouterMember[];
 }
@@ -64,22 +43,19 @@ interface RouterRow {
   name: string;
   config: Record<string, unknown> | null;
   fallback_agent_id: string | null;
-  /** `null` em roteador criado antes da 9367 — o comportamento é o de antes. */
+
   passagem_ao_cliente?: string | null;
 }
 
-/** Teto da coluna (CHECK da 9367). Texto maior que isto é lixo de escrita, não frase. */
+
 export const LIMITE_DA_PASSAGEM_AO_CLIENTE = 1200;
 
-/**
- * A frase da passagem automática, pronta para uso — ou `null` quando não há
- * frase.
- */
-export function normalizarPassagemAoCliente(texto: string | null | undefined): string | null {
-  if (typeof texto !== 'string') return null;
-  const limpo = texto.trim();
-  if (limpo === '') return null;
-  return limpo.slice(0, LIMITE_DA_PASSAGEM_AO_CLIENTE);
+
+export function normalizarPassagemAoCliente(text: string | null | undefined): string | null {
+  if (typeof text !== 'string') return null;
+  const clean = text.trim();
+  if (clean === '') return null;
+  return clean.slice(0, LIMITE_DA_PASSAGEM_AO_CLIENTE);
 }
 
 interface MemberRow {
@@ -171,8 +147,8 @@ export async function loadActiveRouter(
       intentName: m.intent_name,
       intentDescription: m.intent_description,
       examples: m.examples ?? [],
-      // `?? undefined`: a coluna é do join; dublê antigo que não a traz cai no
-      // `agentId` do rastro, sem inventar nome.
+
+
       agentName: m.agent_name ?? undefined,
       publico: lerPublicoDoGatilho(m.trigger_config),
       flowPointerId: m.flow_pointer_id,

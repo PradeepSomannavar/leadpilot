@@ -15,20 +15,20 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const AGENT = "55555555-5555-4555-8555-555555555555";
-const VERSAO = "99999999-9999-4999-8999-999999999999";
-const PROMPT_ANTIGO = "Você é o Tobias, atendente da loja.";
+const VERSION = "99999999-9999-4999-8999-999999999999";
+const PROMPT_OLD = "Você é o Tobias, atendente da loja.";
 
-/** O que foi efetivamente escrito em `ai_agents`. `null` = nada. */
-let gravado: Record<string, unknown> | null;
 
-function agente(over: Record<string, unknown> = {}) {
+let recorded: Record<string, unknown> | null;
+
+function agentLocal(over: Record<string, unknown> = {}) {
   return {
     id: AGENT,
     organization_id: ORG,
     name: "Tobias",
     description: null,
     model: "anthropic/claude-sonnet-4-6",
-    system_prompt: PROMPT_ANTIGO,
+    system_prompt: PROMPT_OLD,
     is_active: true,
     is_default: true,
     kind: "rag_bot",
@@ -44,19 +44,19 @@ function agente(over: Record<string, unknown> = {}) {
   };
 }
 
-function admin(linha: Record<string, unknown>) {
+function admin(row: Record<string, unknown>) {
   const q = (op: "select" | "update", patch?: Record<string, unknown>) => {
     const enc = {
       select: () => enc,
       eq: () => enc,
       is: () => enc,
-      maybeSingle: async () => ({ data: linha, error: null }),
+      maybeSingle: async () => ({ data: row, error: null }),
       single: async () => {
         if (op === "update") {
-          gravado = patch ?? {};
-          return { data: { ...linha, ...patch }, error: null };
+          recorded = patch ?? {};
+          return { data: { ...row, ...patch }, error: null };
         }
-        return { data: linha, error: null };
+        return { data: row, error: null };
       },
     };
     return enc;
@@ -77,95 +77,95 @@ function autenticar() {
   } as never);
 }
 
-async function patch(corpo: Record<string, unknown>, linha: Record<string, unknown>) {
+async function patch(body: Record<string, unknown>, row: Record<string, unknown>) {
   autenticar();
-  vi.mocked(createAdminClient).mockReturnValue(admin(linha) as never);
+  vi.mocked(createAdminClient).mockReturnValue(admin(row) as never);
   const { PATCH } = await import("@/app/api/v1/ai/agents/[id]/route");
   const req = new NextRequest(`http://localhost/api/v1/ai/agents/${AGENT}`, {
     method: "PATCH",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
-  const res = await PATCH(req, { params: Promise.resolve({ id: AGENT }) } as never);
-  return { status: res.status, corpo: await res.json() };
+  const response = await PATCH(req, { params: Promise.resolve({ id: AGENT }) } as never);
+  return { status: response.status, corpo: await response.json() };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  gravado = null;
+  recorded = null;
 });
 
-describe("PATCH /api/v1/ai/agents/:id — conteúdo de versão publicada não se edita pelo cadastro", () => {
-  it("⭐ recusa system_prompt quando o agente tem versão publicada", async () => {
+describe("PATCH /api/v1/ai/agents/:id — content of published version is not edited by registration", () => {
+  it("⭐ refuses system_prompt when the agent has a published version", async () => {
     const r = await patch(
       { system_prompt: "Texto NOVO que o dono acredita ter publicado" },
-      agente({ published_version_id: VERSAO }),
+      agentLocal({ published_version_id: VERSION }),
     );
 
-    // O que não pode acontecer é 200: a tela conclui "salvou" e o motor segue
-    // com o prompt anterior, sem erro em lugar nenhum.
+
+
     expect(r.status).toBe(409);
-    expect(gravado, "gravou em ai_agents um prompt que o motor não lê").toBeNull();
-    // A mensagem tem de ENSINAR o caminho, e é a mesma frase que o trigger do
-    // banco já usa — duas frases diferentes para a mesma regra confundem.
+    expect(recorded, "gravou em ai_agents um prompt que o motor não lê").toBeNull();
+
+
     expect(String(r.corpo.error.message)).toMatch(/vers/i);
     expect(r.corpo.error.code).toBe("state_conflict");
   });
 
-  it("recusa também o modelo — ele é conteúdo de versão do mesmo jeito", async () => {
+  it("also refuses the model — it is version content just the same", async () => {
     const r = await patch(
       { model: "anthropic/claude-haiku-4-5" },
-      agente({ published_version_id: VERSAO }),
+      agentLocal({ published_version_id: VERSION }),
     );
     expect(r.status, JSON.stringify(r.corpo)).toBe(409);
-    expect(gravado).toBeNull();
+    expect(recorded).toBeNull();
   });
 
-  it("⭐ o rag_bot SEM versão publicada continua editando pelo cadastro", async () => {
-    const r = await patch({ system_prompt: "Texto novo do atendente, com pelo menos vinte caracteres." }, agente({ published_version_id: null }));
+  it("⭐ rag_bot WITHOUT published version continues editing through registration", async () => {
+    const r = await patch({ system_prompt: "Texto novo do atendente, com pelo menos vinte caracteres." }, agentLocal({ published_version_id: null }));
 
     expect(r.status, JSON.stringify(r.corpo)).toBe(200);
-    expect(gravado).toMatchObject({ system_prompt: "Texto novo do atendente, com pelo menos vinte caracteres." });
+    expect(recorded).toMatchObject({ system_prompt: "Texto novo do atendente, com pelo menos vinte caracteres." });
   });
 
-  it("o que NÃO é conteúdo de versão continua editável com versão publicada", async () => {
-    // Nome, descrição e ligar/desligar moram em `ai_agents` e não têm par na
-    // versão — recusá-los junto trocaria um defeito por outro.
+  it("What is NOT version content remains editable with published version", async () => {
+
+
     const r = await patch(
       { name: "Tobias II", is_active: false },
-      agente({ published_version_id: VERSAO }),
+      agentLocal({ published_version_id: VERSION }),
     );
 
     expect(r.status).toBe(200);
-    expect(gravado).toMatchObject({ name: "Tobias II", is_active: false });
-    expect(gravado).not.toHaveProperty("system_prompt");
+    expect(recorded).toMatchObject({ name: "Tobias II", is_active: false });
+    expect(recorded).not.toHaveProperty("system_prompt");
   });
 
-  it("⭐ o agente de VOZ publicado edita o prompt pelo cadastro — é a coluna que o motor de voz lê", async () => {
+  it("⭐ the published VOICE agent edits the prompt through registration — this is the column that the voice engine reads", async () => {
     const r = await patch(
       { system_prompt: "Texto novo da ligação, com pelo menos vinte caracteres." },
-      agente({ channel: "voice", published_version_id: VERSAO }),
+      agentLocal({ channel: "voice", published_version_id: VERSION }),
     );
 
     expect(r.status, JSON.stringify(r.corpo)).toBe(200);
-    expect(gravado).toMatchObject({
+    expect(recorded).toMatchObject({
       system_prompt: "Texto novo da ligação, com pelo menos vinte caracteres.",
     });
   });
 
-  it("o agente de WhatsApp publicado continua recusado quando o canal vem declarado", async () => {
+  it("the published WhatsApp agent remains refused when the channel is declared", async () => {
     const r = await patch(
       { system_prompt: "Texto NOVO que o dono acredita ter publicado" },
-      agente({ channel: "whatsapp", published_version_id: VERSAO }),
+      agentLocal({ channel: "whatsapp", published_version_id: VERSION }),
     );
 
     expect(r.status, JSON.stringify(r.corpo)).toBe(409);
-    expect(gravado).toBeNull();
+    expect(recorded).toBeNull();
   });
 });
 
-function elementosDaPagina(fonte: string) {
-  const ast = ts.createSourceFile("page.tsx", fonte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+function elementsOfPage(source: string) {
+  const ast = ts.createSourceFile("page.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const elements: ts.JsxSelfClosingElement[] = [];
   const calls: ts.CallExpression[] = [];
   const visit = (node: ts.Node) => {
@@ -176,8 +176,8 @@ function elementosDaPagina(fonte: string) {
   visit(ast);
   return { ast, elements, calls };
 }
-function editorLegadoSoNoRamoDeVoz(fonte: string): boolean {
-  const { elements } = elementosDaPagina(fonte);
+function editorLegacyOnlyInBranchOfVoice(source: string): boolean {
+  const { elements } = elementsOfPage(source);
   const legados = elements.filter(n => n.tagName.getText() === "AgentEditorClient");
   return legados.every(node => {
     let pai: ts.Node | undefined = node.parent;
@@ -188,8 +188,8 @@ function editorLegadoSoNoRamoDeVoz(fonte: string): boolean {
     return false;
   });
 }
-function recoveryGuard(fonte: string): ts.Expression {
-  const { elements } = elementosDaPagina(fonte);
+function recoveryGuard(source: string): ts.Expression {
+  const { elements } = elementsOfPage(source);
   const recovery = elements.filter(n => n.tagName.getText() === "LegacyRecovery");
   expect(recovery).toHaveLength(1);
   let parent: ts.Node | undefined = recovery[0]!.parent;
@@ -197,29 +197,29 @@ function recoveryGuard(fonte: string): ts.Expression {
   if (!parent || !ts.isJsxExpression(parent) || !parent.expression) throw new Error("recuperação sem condição");
   return parent.expression;
 }
-/** Evaluate only the Boolean UI guard, not arbitrary source or component code. */
-function mostraRecuperacao(node: ts.Expression, agent: { kind: string | null; published_version_id: string | null }): unknown {
-  if (ts.isParenthesizedExpression(node)) return mostraRecuperacao(node.expression, agent);
+
+function showsRecovery(node: ts.Expression, agent: { kind: string | null; published_version_id: string | null }): unknown {
+  if (ts.isParenthesizedExpression(node)) return showsRecovery(node.expression, agent);
   if (ts.isJsxSelfClosingElement(node)) return true;
   if (ts.isStringLiteral(node)) return node.text;
   if (ts.isPropertyAccessExpression(node) && node.expression.getText() === "agent") return agent[node.name.text as keyof typeof agent];
-  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) return !mostraRecuperacao(node.operand, agent);
+  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) return !showsRecovery(node.operand, agent);
   if (ts.isBinaryExpression(node)) {
-    const left = mostraRecuperacao(node.left, agent);
+    const left = showsRecovery(node.left, agent);
     switch (node.operatorToken.kind) {
-      case ts.SyntaxKind.QuestionQuestionToken: return left ?? mostraRecuperacao(node.right, agent);
-      case ts.SyntaxKind.AmpersandAmpersandToken: return left && mostraRecuperacao(node.right, agent);
-      case ts.SyntaxKind.ExclamationEqualsEqualsToken: return left !== mostraRecuperacao(node.right, agent);
+      case ts.SyntaxKind.QuestionQuestionToken: return left ?? showsRecovery(node.right, agent);
+      case ts.SyntaxKind.AmpersandAmpersandToken: return left && showsRecovery(node.right, agent);
+      case ts.SyntaxKind.ExclamationEqualsEqualsToken: return left !== showsRecovery(node.right, agent);
     }
   }
   throw new Error(`Condição não reconhecida pelo instrumento: ${node.getText()}`);
 }
 
-describe("a TELA usa o editor de versões e limita recuperação ao legado não publicado", () => {
-  const fonte = readFileSync(join(process.cwd(), "app/app/ai/agents/[id]/page.tsx"), "utf8");
+describe("TELA uses the version editor and limits recovery to unpublished legacy", () => {
+  const source = readFileSync(join(process.cwd(), "app/app/ai/agents/[id]/page.tsx"), "utf8");
 
-  it("editor de versões recebe a seleção baseada no pointer publicado", () => {
-    const { elements, calls } = elementosDaPagina(fonte);
+  it("version editor receives selection based on published pointer", () => {
+    const { elements, calls } = elementsOfPage(source);
     const tabs = elements.filter(n => n.tagName.getText() === "AgentTabs");
     expect(tabs).toHaveLength(1);
     const attrs = tabs[0]!.attributes.properties.filter(ts.isJsxAttribute);
@@ -229,38 +229,38 @@ describe("a TELA usa o editor de versões e limita recuperação ao legado não 
     expect(selector).toHaveLength(1);
     expect(selector[0]!.arguments[0]!.getText()).toBe("versions");
     expect(selector[0]!.arguments[1]!.getText()).toContain("agent.published_version_id");
-    expect(editorLegadoSoNoRamoDeVoz(fonte)).toBe(true);
+    expect(editorLegacyOnlyInBranchOfVoice(source)).toBe(true);
   });
 
-  it("o motor de voz lê a coluna que o editor legado grava — o que sustenta a exceção", () => {
+  it("the voice engine reads the column that the legacy editor writes — which supports the exception", () => {
     const agents = readFileSync(join(process.cwd(), "lib/ai/agents.ts"), "utf8");
-    const corpo = /export async function getActiveVoiceAgent[\s\S]*?\n}/.exec(agents)?.[0] ?? "";
-    expect(corpo, "não achei getActiveVoiceAgent — o instrumento cegou").not.toBe("");
-    expect(corpo).toMatch(/\.from\(\s*["']ai_agents["']\s*\)/);
-    expect(corpo).toMatch(/select\([^)]*system_prompt/);
+    const body = /export async function getActiveVoiceAgent[\s\S]*?\n}/.exec(agents)?.[0] ?? "";
+    expect(body, "não achei getActiveVoiceAgent — o instrumento cegou").not.toBe("");
+    expect(body).toMatch(/\.from\(\s*["']ai_agents["']\s*\)/);
+    expect(body).toMatch(/select\([^)]*system_prompt/);
     expect(
-      corpo,
+      body,
       "o motor de voz passou a resolver por versão publicada: a exceção do editor " +
         "legado em page.tsx perdeu o motivo e tem de sair",
     ).not.toMatch(/published_version_id/);
   });
 
-  it("agente publicado de qualquer kind não volta à recuperação; legado sem versão continua alcançável", () => {
-    const guard = recoveryGuard(fonte);
+  it("published agent of any kind does not return to recovery; Unversioned legacy remains achievable", () => {
+    const guard = recoveryGuard(source);
     for (const kind of ["rag_bot", "mcp_agent", null])
-      expect(mostraRecuperacao(guard, { kind, published_version_id: VERSAO })).toBe(false);
-    expect(mostraRecuperacao(guard, { kind: "rag_bot", published_version_id: null })).toBe(true);
-    expect(mostraRecuperacao(guard, { kind: "mcp_agent", published_version_id: null })).toBe(false);
+      expect(showsRecovery(guard, { kind, published_version_id: VERSION })).toBe(false);
+    expect(showsRecovery(guard, { kind: "rag_bot", published_version_id: null })).toBe(true);
+    expect(showsRecovery(guard, { kind: "mcp_agent", published_version_id: null })).toBe(false);
   });
 
-  it("controle negativo: ignorar o pointer volta a oferecer recuperação a um agente publicado", () => {
-    const sabotado = fonte.replace(/&&\s*!agent\.published_version_id/, "");
-    expect(sabotado).not.toBe(fonte);
-    expect(mostraRecuperacao(recoveryGuard(sabotado), { kind: "rag_bot", published_version_id: VERSAO })).toBe(true);
+  it("negative control: ignoring the pointer returns to offering recovery to a published agent", () => {
+    const sabotado = source.replace(/&&\s*!agent\.published_version_id/, "");
+    expect(sabotado).not.toBe(source);
+    expect(showsRecovery(recoveryGuard(sabotado), { kind: "rag_bot", published_version_id: VERSION })).toBe(true);
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

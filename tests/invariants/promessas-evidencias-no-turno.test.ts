@@ -20,7 +20,7 @@ const pool = new pg.Pool({
   port: Number(process.env.TEST_DB_PORT ?? 54329),
   database: "postgres",
   user: "postgres",
-  password: "postgres", // Credenciais públicas do Postgres efêmero de teste.
+  password: "postgres",
   max: 6,
 });
 beforeAll(async () => {
@@ -156,7 +156,7 @@ async function kb(
   );
   return { source, version, chunk };
 }
-it("a guarda da prévia recebe o acervo consultado, mas não o de outra organização", async () => {
+it("the custodian of the preview receives the consulted collection, but not that of another organization", async () => {
   const f = await replyFixture(pool);
   const knowledge = await kb(
     f,

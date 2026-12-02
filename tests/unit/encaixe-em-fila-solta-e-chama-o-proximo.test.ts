@@ -16,20 +16,20 @@ import type {
 } from "@/lib/agenda/lista-de-espera";
 
 const ORG = "org-1";
-const FUSO = "America/Sao_Paulo";
-/** Terça 03/11/2026, 09:00 em São Paulo. */
-const VAGA_INICIO = new Date("2026-11-03T12:00:00.000Z");
-const AGORA = new Date("2026-11-03T09:00:00.000Z");
+const TIMEZONE = "America/Sao_Paulo";
+
+const SLOT_START = new Date("2026-11-03T12:00:00.000Z");
+const NOW = new Date("2026-11-03T09:00:00.000Z");
 const CONFIG: ConfigDaListaDeEspera = {
   ativa: true,
   prazo_maximo_minutos: 90,
   margem_antes_minutos: 10,
   prazo_minimo_minutos: 20,
 };
-/** Quem confirma, no lugar da porta de alteração da agenda. */
-const confirmaSempre = async () => true;
 
-interface CompromissoFalso {
+const confirmsAlways = async () => true;
+
+interface CommitmentFalse {
   id: string;
   startsAt: Date;
   endsAt: Date;
@@ -37,7 +37,7 @@ interface CompromissoFalso {
   status: "pending" | "confirmed" | "cancelled";
 }
 
-function inscricao(id: string, over: Partial<InscricaoNaEspera> = {}): InscricaoNaEspera {
+function registration(id: string, over: Partial<InscricaoNaEspera> = {}): InscricaoNaEspera {
   return {
     id,
     contactId: `contato-${id}`,
@@ -52,15 +52,15 @@ function inscricao(id: string, over: Partial<InscricaoNaEspera> = {}): Inscricao
   };
 }
 
-function servico(over: Partial<ServicoDaEspera> = {}): ServicoDaEspera {
+function service(over: Partial<ServicoDaEspera> = {}): ServicoDaEspera {
   return { eventTypeId: "limpeza", nome: "Limpeza", duracaoMinutos: 60, avisoMinimoMinutos: 0, ...over };
 }
 
-/** A fila e os compromissos como o fluxo os vê. `chamadas` registra a ORDEM. */
-function criarPorta(estado: {
+
+function createPort(state: {
   fila: InscricaoNaEspera[];
   servicos?: Record<string, ServicoDaEspera>;
-  compromissos?: Map<string, CompromissoFalso>;
+  compromissos?: Map<string, CommitmentFalse>;
   colisao?: boolean;
   inscricaoMudou?: boolean;
   semAviso?: readonly string[];
@@ -68,182 +68,182 @@ function criarPorta(estado: {
   config?: ConfigDaListaDeEspera | null;
   situacoes?: Map<string, string>;
 }) {
-  const compromissos =
-    estado.compromissos ??
-    new Map<string, CompromissoFalso>([
+  const appointments =
+    state.compromissos ??
+    new Map<string, CommitmentFalse>([
       [
         "vaga-1",
         {
           id: "vaga-1",
-          startsAt: VAGA_INICIO,
-          endsAt: new Date(VAGA_INICIO.getTime() + 60 * 60_000),
+          startsAt: SLOT_START,
+          endsAt: new Date(SLOT_START.getTime() + 60 * 60_000),
           ownerUserId: "doutora-ana",
           status: "cancelled",
         },
       ],
     ]);
-  const situacoes =
-    estado.situacoes ??
-    new Map<string, string>(estado.fila.map((i) => [i.id, "waiting"] as const));
-  const servicos = estado.servicos ?? { limpeza: servico() };
-  const chamadas: string[] = [];
+  const statuses =
+    state.situacoes ??
+    new Map<string, string>(state.fila.map((i) => [i.id, "waiting"] as const));
+  const services = state.servicos ?? { limpeza: service() };
+  const calls: string[] = [];
   const segurados: PedidoDeOferta[] = [];
-  let proximoId = 0;
+  let nextId = 0;
 
-  const esperaIdDono = new Map<string, string>();
-  const prazos = new Map<string, Date>();
+  const waitIdOwner = new Map<string, string>();
+  const deadlines = new Map<string, Date>();
   const buracos = new Map<string, Date>();
-  const recusadas = new Map<string, Date>();
+  const refused = new Map<string, Date>();
 
-  const ofertaCorrente = (esperaId: string) => {
-    for (const [id, c] of compromissos) {
+  const offerCurrent = (waitId: string) => {
+    for (const [id, c] of appointments) {
       if (c.status !== "pending") continue;
-      // O rastro liga a vaga segurada de volta à inscrição.
-      if (esperaIdDono.get(id) !== esperaId) continue;
+
+      if (waitIdOwner.get(id) !== waitId) continue;
       return {
-        esperaId,
-        contatoId: `contato-${esperaId}`,
+        esperaId: waitId,
+        contatoId: `contato-${waitId}`,
         compromissoId: id,
         compromissoStatus: c.status as string,
         contatoDisponivel: true,
-        expiraEm: prazos.get(id) ?? new Date(0),
+        expiraEm: deadlines.get(id) ?? new Date(0),
         vagaFim: buracos.get(id) ?? c.endsAt,
         startsAt: c.startsAt,
         endsAt: c.endsAt,
         ownerUserId: c.ownerUserId,
-        timeZone: FUSO,
+        timeZone: TIMEZONE,
       };
     }
     return null;
   };
 
-  const porta: PortaDoEncaixe & { chamadas: string[]; segurados: PedidoDeOferta[] } = {
-    chamadas,
+  const port: PortaDoEncaixe & { chamadas: string[]; segurados: PedidoDeOferta[] } = {
+    chamadas: calls,
     segurados,
     async config() {
-      return estado.config === undefined ? CONFIG : estado.config;
+      return state.config === undefined ? CONFIG : state.config;
     },
-    async vaga(_org, appointmentId) {
-      const c = compromissos.get(appointmentId);
+    async vaga(org, appointmentId) {
+      const c = appointments.get(appointmentId);
       if (!c || c.status !== "cancelled") return null;
-      const vaga: VagaAberta = {
+      const slot: VagaAberta = {
         appointmentId: c.id,
         startsAt: c.startsAt,
         endsAt: c.endsAt,
         ownerUserId: c.ownerUserId,
-        timeZone: FUSO,
+        timeZone: TIMEZONE,
       };
-      return vaga;
+      return slot;
     },
     async fila() {
-      return estado.fila
-        .filter((i) => situacoes.get(i.id) === "waiting")
-        .map((i) => ({ ...i, vagaRecusadaInicio: recusadas.get(i.id) ?? null }));
+      return state.fila
+        .filter((i) => statuses.get(i.id) === "waiting")
+        .map((i) => ({ ...i, vagaRecusadaInicio: refused.get(i.id) ?? null }));
     },
-    async servico(_org, eventTypeId) {
-      return servicos[eventTypeId] ?? null;
+    async servico(org, eventTypeId) {
+      return services[eventTypeId] ?? null;
     },
-    async podeAvisar(_org, contatoId) {
-      return !estado.semAviso?.includes(contatoId);
+    async podeAvisar(org, contactId) {
+      return !state.semAviso?.includes(contactId);
     },
-    async ofertar(pedido) {
-      chamadas.push(`ofertar:${pedido.esperaId}`);
-      if (estado.colisao) return { ok: false, motivo: "vaga_ja_ocupada" };
-      if (estado.inscricaoMudou) return { ok: false, motivo: "inscricao_mudou" };
-      segurados.push(pedido);
-      const id = `hold-${(proximoId += 1)}`;
-      compromissos.set(id, {
+    async ofertar(order) {
+      calls.push(`ofertar:${order.esperaId}`);
+      if (state.colisao) return { ok: false, motivo: "vaga_ja_ocupada" };
+      if (state.inscricaoMudou) return { ok: false, motivo: "inscricao_mudou" };
+      segurados.push(order);
+      const id = `hold-${(nextId += 1)}`;
+      appointments.set(id, {
         id,
-        startsAt: pedido.inicio,
-        endsAt: pedido.fim,
-        ownerUserId: pedido.ownerUserId,
+        startsAt: order.inicio,
+        endsAt: order.fim,
+        ownerUserId: order.ownerUserId,
         status: "pending",
       });
-      esperaIdDono.set(id, pedido.esperaId);
-      prazos.set(id, pedido.expiraEm);
-      buracos.set(id, pedido.vagaFim);
-      situacoes.set(pedido.esperaId, "offered");
+      waitIdOwner.set(id, order.esperaId);
+      deadlines.set(id, order.expiraEm);
+      buracos.set(id, order.vagaFim);
+      statuses.set(order.esperaId, "offered");
       return { ok: true, compromissoId: id };
     },
-    async avisar(_org, contatoId) {
-      chamadas.push(`avisar:${contatoId}`);
-      return !estado.avisoFalha?.includes(contatoId);
+    async avisar(org, contactId) {
+      calls.push(`avisar:${contactId}`);
+      return !state.avisoFalha?.includes(contactId);
     },
-    async oferta(_org, esperaId) {
-      if (situacoes.get(esperaId) !== "offered") return null;
-      return ofertaCorrente(esperaId);
+    async oferta(org, waitId) {
+      if (statuses.get(waitId) !== "offered") return null;
+      return offerCurrent(waitId);
     },
-    async ofertasVencidas(_org, agora) {
-      const vencidas = [];
-      for (const i of estado.fila) {
-        if (situacoes.get(i.id) !== "offered") continue;
-        const oferta = ofertaCorrente(i.id);
-        if (oferta && oferta.expiraEm.getTime() <= agora.getTime()) vencidas.push(oferta);
+    async ofertasVencidas(org, now) {
+      const overdue = [];
+      for (const i of state.fila) {
+        if (statuses.get(i.id) !== "offered") continue;
+        const offer = offerCurrent(i.id);
+        if (offer && offer.expiraEm.getTime() <= now.getTime()) overdue.push(offer);
       }
-      return vencidas;
+      return overdue;
     },
-    async soltar(_org, compromissoId, _motivo) {
-      chamadas.push(`soltar:${compromissoId}`);
-      const c = compromissos.get(compromissoId);
+    async soltar(org, commitmentId, reason) {
+      calls.push(`soltar:${commitmentId}`);
+      const c = appointments.get(commitmentId);
       if (c && c.status === "pending") c.status = "cancelled";
     },
-    async situar(_org, esperaId, situacao, vagaRecusada) {
-      chamadas.push(`situar:${esperaId}:${situacao}`);
-      situacoes.set(esperaId, situacao);
-      if (vagaRecusada) recusadas.set(esperaId, vagaRecusada);
+    async situar(org, waitId, status, slotRecusada) {
+      calls.push(`situar:${waitId}:${status}`);
+      statuses.set(waitId, status);
+      if (slotRecusada) refused.set(waitId, slotRecusada);
     },
   };
 
-  return porta;
+  return port;
 }
 
-let fila: InscricaoNaEspera[];
+let queue: InscricaoNaEspera[];
 
 beforeEach(() => {
-  fila = [inscricao("a"), inscricao("b")];
+  queue = [registration("a"), registration("b")];
 });
 
-describe("oferecer a vaga que abriu", () => {
-  it("segura o horário para a primeira pessoa da fila que cabe", async () => {
-    const porta = criarPorta({ fila });
-    const r = await oferecerVagaQueAbriu(porta, {
+describe("offer the vacancy that opened", () => {
+  it("holds the time for the first person in line who fits", async () => {
+    const port = createPort({ fila: queue });
+    const r = await oferecerVagaQueAbriu(port, {
       organizationId: ORG,
       appointmentId: "vaga-1",
-      agora: AGORA,
+      agora: NOW,
     });
 
     expect(r.ofertada).toBe(true);
     if (!r.ofertada) return;
     expect(r.esperaId).toBe("a");
     expect(r.contatoId).toBe("contato-a");
-    expect(r.expiraEm.getTime()).toBe(AGORA.getTime() + 90 * 60_000);
+    expect(r.expiraEm.getTime()).toBe(NOW.getTime() + 90 * 60_000);
     expect(r.texto).toContain("Limpeza");
-    // A vaga segurada dura o SERVIÇO, não o buraco inteiro.
-    expect(porta.segurados[0]?.inicio.getTime()).toBe(VAGA_INICIO.getTime());
-    expect(porta.segurados[0]?.fim.getTime()).toBe(VAGA_INICIO.getTime() + 60 * 60_000);
-    expect(porta.segurados[0]?.ownerUserId).toBe("doutora-ana");
-    expect(porta.chamadas).toEqual(["ofertar:a", "avisar:contato-a"]);
+
+    expect(port.segurados[0]?.inicio.getTime()).toBe(SLOT_START.getTime());
+    expect(port.segurados[0]?.fim.getTime()).toBe(SLOT_START.getTime() + 60 * 60_000);
+    expect(port.segurados[0]?.ownerUserId).toBe("doutora-ana");
+    expect(port.chamadas).toEqual(["ofertar:a", "avisar:contato-a"]);
   });
 
-  it("com a organização desligada, ou sem prazos, nada é lido nem segurado", async () => {
-    const porta = criarPorta({ fila, config: null });
-    const r = await oferecerVagaQueAbriu(porta, { organizationId: ORG, appointmentId: "vaga-1", agora: AGORA });
+  it("with the organization offline, or without deadlines, nothing is read or held", async () => {
+    const port = createPort({ fila: queue, config: null });
+    const r = await oferecerVagaQueAbriu(port, { organizationId: ORG, appointmentId: "vaga-1", agora: NOW });
     expect(r).toEqual({ ofertada: false, motivo: "desligada" });
-    expect(porta.chamadas).toEqual([]);
+    expect(port.chamadas).toEqual([]);
   });
 
-  it("quem não pode ser avisado agora não recebe a vaga: chama o próximo", async () => {
-    const porta = criarPorta({ fila, semAviso: ["contato-a"] });
-    const r = await oferecerVagaQueAbriu(porta, { organizationId: ORG, appointmentId: "vaga-1", agora: AGORA });
+  it("Those who cannot be notified now do not receive the vacancy: call the next person", async () => {
+    const port = createPort({ fila: queue, semAviso: ["contato-a"] });
+    const r = await oferecerVagaQueAbriu(port, { organizationId: ORG, appointmentId: "vaga-1", agora: NOW });
     expect(r.ofertada && r.esperaId).toBe("b");
-    expect(porta.chamadas).not.toContain("ofertar:a");
+    expect(port.chamadas).not.toContain("ofertar:a");
   });
 
-  it("aviso que não saiu solta a vaga, devolve a pessoa e segue a fila", async () => {
-    const porta = criarPorta({ fila, avisoFalha: ["contato-a"] });
-    const r = await oferecerVagaQueAbriu(porta, { organizationId: ORG, appointmentId: "vaga-1", agora: AGORA });
+  it("notice that the vacancy has not been released, send the person back and follow the line", async () => {
+    const port = createPort({ fila: queue, avisoFalha: ["contato-a"] });
+    const r = await oferecerVagaQueAbriu(port, { organizationId: ORG, appointmentId: "vaga-1", agora: NOW });
     expect(r.ofertada && r.esperaId).toBe("b");
-    expect(porta.chamadas).toEqual([
+    expect(port.chamadas).toEqual([
       "ofertar:a",
       "avisar:contato-a",
       "soltar:hold-1",
@@ -253,289 +253,289 @@ describe("oferecer a vaga que abriu", () => {
     ]);
   });
 
-  it("pula quem não cabe e chama o próximo — o primeiro da fila não é o primeiro que serve", async () => {
-    fila = [inscricao("a", { eventTypeId: "longo" }), inscricao("b")];
-    const porta = criarPorta({
-      fila,
+  it("Skip whoever doesn't fit and call the next one - the first in line is not the first to fit", async () => {
+    queue = [registration("a", { eventTypeId: "longo" }), registration("b")];
+    const port = createPort({
+      fila: queue,
       servicos: {
-        limpeza: servico(),
-        longo: servico({ eventTypeId: "longo", duracaoMinutos: 90 }),
+        limpeza: service(),
+        longo: service({ eventTypeId: "longo", duracaoMinutos: 90 }),
       },
     });
-    const r = await oferecerVagaQueAbriu(porta, {
+    const r = await oferecerVagaQueAbriu(port, {
       organizationId: ORG,
       appointmentId: "vaga-1",
-      agora: AGORA,
+      agora: NOW,
     });
     expect(r.ofertada && r.esperaId).toBe("b");
   });
 
-  it("sem ninguém que caiba, NINGUÉM fica com o horário segurado", async () => {
-    fila = [inscricao("a", { antecedenciaMinimaHoras: 72 })];
-    const porta = criarPorta({ fila });
-    const r = await oferecerVagaQueAbriu(porta, {
+  it("without anyone who can fit in, NOBODY has their schedule insured", async () => {
+    queue = [registration("a", { antecedenciaMinimaHoras: 72 })];
+    const port = createPort({ fila: queue });
+    const r = await oferecerVagaQueAbriu(port, {
       organizationId: ORG,
       appointmentId: "vaga-1",
-      agora: AGORA,
+      agora: NOW,
     });
     expect(r).toEqual({ ofertada: false, motivo: "sem_candidato" });
-    expect(porta.chamadas).toEqual([]);
-    expect(porta.segurados).toHaveLength(0);
+    expect(port.chamadas).toEqual([]);
+    expect(port.segurados).toHaveLength(0);
   });
 
-  it("compromisso que não está desmarcado não abre vaga", async () => {
-    const porta = criarPorta({
-      fila,
+  it("appointment that is not canceled does not open a vacancy", async () => {
+    const port = createPort({
+      fila: queue,
       compromissos: new Map([
-        ["vaga-1", { id: "vaga-1", startsAt: VAGA_INICIO, endsAt: VAGA_INICIO, ownerUserId: null, status: "confirmed" }],
+        ["vaga-1", { id: "vaga-1", startsAt: SLOT_START, endsAt: SLOT_START, ownerUserId: null, status: "confirmed" }],
       ]),
     });
-    const r = await oferecerVagaQueAbriu(porta, { organizationId: ORG, appointmentId: "vaga-1", agora: AGORA });
+    const r = await oferecerVagaQueAbriu(port, { organizationId: ORG, appointmentId: "vaga-1", agora: NOW });
     expect(r).toEqual({ ofertada: false, motivo: "vaga_indisponivel" });
   });
 
-  it("vaga que começa em 20 minutos não é oferecida", async () => {
-    const inicio = new Date(AGORA.getTime() + 20 * 60_000);
-    const porta = criarPorta({
-      fila,
+  it("vacancy that starts in 20 minutes is not offered", async () => {
+    const start = new Date(NOW.getTime() + 20 * 60_000);
+    const port = createPort({
+      fila: queue,
       compromissos: new Map([
         [
           "vaga-1",
-          { id: "vaga-1", startsAt: inicio, endsAt: new Date(inicio.getTime() + 60 * 60_000), ownerUserId: null, status: "cancelled" },
+          { id: "vaga-1", startsAt: start, endsAt: new Date(start.getTime() + 60 * 60_000), ownerUserId: null, status: "cancelled" },
         ],
       ]),
     });
-    const r = await oferecerVagaQueAbriu(porta, { organizationId: ORG, appointmentId: "vaga-1", agora: AGORA });
+    const r = await oferecerVagaQueAbriu(port, { organizationId: ORG, appointmentId: "vaga-1", agora: NOW });
     expect(r).toEqual({ ofertada: false, motivo: "vaga_perto_demais" });
   });
 
-  it("se outra marcação pegou o instante, o encaixe desiste em vez de prometer", async () => {
-    const porta = criarPorta({ fila, colisao: true });
-    const r = await oferecerVagaQueAbriu(porta, { organizationId: ORG, appointmentId: "vaga-1", agora: AGORA });
+  it("if another marking caught the instant, the fitting gives up instead of promising", async () => {
+    const port = createPort({ fila: queue, colisao: true });
+    const r = await oferecerVagaQueAbriu(port, { organizationId: ORG, appointmentId: "vaga-1", agora: NOW });
     expect(r).toEqual({ ofertada: false, motivo: "vaga_ja_ocupada" });
   });
 
-  it("inscrição que saiu da fila na corrida não segura nada", async () => {
-    const porta = criarPorta({ fila, inscricaoMudou: true });
-    const r = await oferecerVagaQueAbriu(porta, { organizationId: ORG, appointmentId: "vaga-1", agora: AGORA });
+  it("registration that left the queue in the race does not hold anything", async () => {
+    const port = createPort({ fila: queue, inscricaoMudou: true });
+    const r = await oferecerVagaQueAbriu(port, { organizationId: ORG, appointmentId: "vaga-1", agora: NOW });
     expect(r).toEqual({ ofertada: false, motivo: "sem_candidato" });
-    expect(porta.segurados).toHaveLength(0);
+    expect(port.segurados).toHaveLength(0);
   });
 });
 
-describe("a pessoa respondeu SIM", () => {
-  it("confirma o compromisso segurado e tira a inscrição da fila", async () => {
-    const porta = criarPorta({ fila });
-    const oferta = await oferecerVagaQueAbriu(porta, {
+describe("the person answered YES", () => {
+  it("confirms the insured appointment and removes the registration from the queue", async () => {
+    const port = createPort({ fila: queue });
+    const offer = await oferecerVagaQueAbriu(port, {
       organizationId: ORG,
       appointmentId: "vaga-1",
-      agora: AGORA,
+      agora: NOW,
     });
-    expect(oferta.ofertada).toBe(true);
-    if (!oferta.ofertada) return;
+    expect(offer.ofertada).toBe(true);
+    if (!offer.ofertada) return;
 
-    const confirmados: string[] = [];
+    const confirmedLocal: string[] = [];
     const r = await aceitarEncaixe(
-      porta,
-      { organizationId: ORG, esperaId: oferta.esperaId, agora: AGORA },
+      port,
+      { organizationId: ORG, esperaId: offer.esperaId, agora: NOW },
       async (id) => {
-        confirmados.push(id);
+        confirmedLocal.push(id);
         return true;
       },
     );
-    expect(r).toEqual({ aceito: true, compromissoId: oferta.compromissoId });
-    expect(confirmados).toEqual([oferta.compromissoId]);
-    expect(porta.chamadas).toContain(`situar:${oferta.esperaId}:booked`);
+    expect(r).toEqual({ aceito: true, compromissoId: offer.compromissoId });
+    expect(confirmedLocal).toEqual([offer.compromissoId]);
+    expect(port.chamadas).toContain(`situar:${offer.esperaId}:booked`);
   });
 
-  it("compromisso que caiu antes do SIM NÃO vira aceito, e a pessoa volta à fila", async () => {
-    const porta = criarPorta({ fila });
-    const oferta = await oferecerVagaQueAbriu(porta, { organizationId: ORG, appointmentId: "vaga-1", agora: AGORA });
-    if (!oferta.ofertada) throw new Error("esperava oferta");
+  it("commitment that fell before the YES NO becomes accepted, and the person returns to the queue", async () => {
+    const port = createPort({ fila: queue });
+    const offer = await oferecerVagaQueAbriu(port, { organizationId: ORG, appointmentId: "vaga-1", agora: NOW });
+    if (!offer.ofertada) throw new Error("esperava oferta");
 
     const r = await aceitarEncaixe(
-      porta,
-      { organizationId: ORG, esperaId: oferta.esperaId, agora: AGORA },
+      port,
+      { organizationId: ORG, esperaId: offer.esperaId, agora: NOW },
       async () => false,
     );
     expect(r).toEqual({ aceito: false, motivo: "vaga_perdida" });
-    expect(porta.chamadas).not.toContain(`situar:${oferta.esperaId}:booked`);
-    expect(porta.chamadas).toContain(`situar:${oferta.esperaId}:waiting`);
+    expect(port.chamadas).not.toContain(`situar:${offer.esperaId}:booked`);
+    expect(port.chamadas).toContain(`situar:${offer.esperaId}:waiting`);
   });
 
-  it("SIM depois do prazo NÃO confirma — a vaga pode já ter ido para o próximo", async () => {
-    const porta = criarPorta({ fila });
-    const oferta = await oferecerVagaQueAbriu(porta, {
+  it("YES after the deadline NO confirm — the vacancy may have already gone to the next person", async () => {
+    const port = createPort({ fila: queue });
+    const offer = await oferecerVagaQueAbriu(port, {
       organizationId: ORG,
       appointmentId: "vaga-1",
-      agora: AGORA,
+      agora: NOW,
     });
-    if (!oferta.ofertada) throw new Error("esperava oferta");
+    if (!offer.ofertada) throw new Error("esperava oferta");
 
-    const depois = new Date(oferta.expiraEm.getTime() + 1);
-    let confirmou = false;
+    const after = new Date(offer.expiraEm.getTime() + 1);
+    let confirmed = false;
     const r = await aceitarEncaixe(
-      porta,
-      { organizationId: ORG, esperaId: oferta.esperaId, agora: depois },
+      port,
+      { organizationId: ORG, esperaId: offer.esperaId, agora: after },
       async () => {
-        confirmou = true;
+        confirmed = true;
         return true;
       },
     );
     expect(r).toEqual({ aceito: false, motivo: "oferta_vencida" });
-    expect(confirmou).toBe(false);
+    expect(confirmed).toBe(false);
   });
 
-  it("SIM sem oferta de pé não inventa compromisso", async () => {
-    const porta = criarPorta({ fila });
-    const r = await aceitarEncaixe(porta, { organizationId: ORG, esperaId: "a", agora: AGORA }, confirmaSempre);
+  it("YES without a standing offer, do not invent a commitment", async () => {
+    const port = createPort({ fila: queue });
+    const r = await aceitarEncaixe(port, { organizationId: ORG, esperaId: "a", agora: NOW }, confirmsAlways);
     expect(r).toEqual({ aceito: false, motivo: "sem_oferta" });
   });
 });
 
-describe("a pessoa respondeu NÃO", () => {
-  it("solta a vaga, chama o PRÓXIMO e só então devolve ela à fila", async () => {
-    const porta = criarPorta({ fila });
-    const oferta = await oferecerVagaQueAbriu(porta, {
+describe("the person replied NO", () => {
+  it("release the vacancy, call the NEXT person and only then return it to the queue", async () => {
+    const port = createPort({ fila: queue });
+    const offer = await oferecerVagaQueAbriu(port, {
       organizationId: ORG,
       appointmentId: "vaga-1",
-      agora: AGORA,
+      agora: NOW,
     });
-    if (!oferta.ofertada) throw new Error("esperava oferta");
-    expect(oferta.esperaId).toBe("a");
+    if (!offer.ofertada) throw new Error("esperava oferta");
+    expect(offer.esperaId).toBe("a");
 
-    const r = await recusarEncaixe(porta, {
+    const r = await recusarEncaixe(port, {
       organizationId: ORG,
       esperaId: "a",
       definitivo: false,
-      agora: AGORA,
+      agora: NOW,
     });
 
     expect(r.solta).toBe(true);
     expect(r.proximo?.ofertada).toBe(true);
     if (!r.proximo?.ofertada) return;
-    // O laço que este teste existe para impedir: a mesma pessoa de novo.
+
     expect(r.proximo.esperaId).toBe("b");
 
-    // A ORDEM, medida: soltou → ofereceu ao próximo → reativou quem recusou.
-    const indiceSoltar = porta.chamadas.indexOf(`soltar:${oferta.compromissoId}`);
-    const indiceProximo = porta.chamadas.indexOf("ofertar:b");
-    const indiceReativar = porta.chamadas.indexOf("situar:a:waiting");
-    expect(indiceSoltar).toBeGreaterThanOrEqual(0);
-    expect(indiceProximo).toBeGreaterThan(indiceSoltar);
-    expect(indiceReativar).toBeGreaterThan(indiceProximo);
+
+    const indexRelease = port.chamadas.indexOf(`soltar:${offer.compromissoId}`);
+    const indexNext = port.chamadas.indexOf("ofertar:b");
+    const indexReactivate = port.chamadas.indexOf("situar:a:waiting");
+    expect(indexRelease).toBeGreaterThanOrEqual(0);
+    expect(indexNext).toBeGreaterThan(indexRelease);
+    expect(indexReactivate).toBeGreaterThan(indexNext);
   });
 
-  it("a vaga NÃO encolhe: o próximo enxerga o buraco original, não o serviço de quem recusou", async () => {
-    fila = [inscricao("a", { eventTypeId: "curto" }), inscricao("b")];
-    const porta = criarPorta({
-      fila,
-      servicos: { curto: servico({ eventTypeId: "curto", duracaoMinutos: 30 }), limpeza: servico() },
+  it("the vacancy DOES NOT shrink: the next person sees the original hole, not the job of the person who refused", async () => {
+    queue = [registration("a", { eventTypeId: "curto" }), registration("b")];
+    const port = createPort({
+      fila: queue,
+      servicos: { curto: service({ eventTypeId: "curto", duracaoMinutos: 30 }), limpeza: service() },
     });
-    const oferta = await oferecerVagaQueAbriu(porta, { organizationId: ORG, appointmentId: "vaga-1", agora: AGORA });
-    if (!oferta.ofertada) throw new Error("esperava oferta");
-    expect(porta.segurados[0]?.fim.getTime()).toBe(VAGA_INICIO.getTime() + 30 * 60_000);
+    const offer = await oferecerVagaQueAbriu(port, { organizationId: ORG, appointmentId: "vaga-1", agora: NOW });
+    if (!offer.ofertada) throw new Error("esperava oferta");
+    expect(port.segurados[0]?.fim.getTime()).toBe(SLOT_START.getTime() + 30 * 60_000);
 
-    const r = await recusarEncaixe(porta, { organizationId: ORG, esperaId: "a", definitivo: false, agora: AGORA });
+    const r = await recusarEncaixe(port, { organizationId: ORG, esperaId: "a", definitivo: false, agora: NOW });
     expect(r.proximo?.ofertada && r.proximo.esperaId).toBe("b");
-    expect(porta.segurados[1]?.fim.getTime()).toBe(VAGA_INICIO.getTime() + 60 * 60_000);
+    expect(port.segurados[1]?.fim.getTime()).toBe(SLOT_START.getTime() + 60 * 60_000);
   });
 
-  it("a vaga recusada não volta a quem a recusou quando o próximo também recusa", async () => {
-    const porta = criarPorta({ fila });
-    await oferecerVagaQueAbriu(porta, { organizationId: ORG, appointmentId: "vaga-1", agora: AGORA });
-    await recusarEncaixe(porta, { organizationId: ORG, esperaId: "a", definitivo: false, agora: AGORA });
-    const r = await recusarEncaixe(porta, { organizationId: ORG, esperaId: "b", definitivo: false, agora: AGORA });
+  it("the refused place does not go back to the person who refused it when the next person also refuses", async () => {
+    const port = createPort({ fila: queue });
+    await oferecerVagaQueAbriu(port, { organizationId: ORG, appointmentId: "vaga-1", agora: NOW });
+    await recusarEncaixe(port, { organizationId: ORG, esperaId: "a", definitivo: false, agora: NOW });
+    const r = await recusarEncaixe(port, { organizationId: ORG, esperaId: "b", definitivo: false, agora: NOW });
     expect(r.proximo).toEqual({ ofertada: false, motivo: "sem_candidato" });
-    expect(porta.chamadas.filter((c) => c === "ofertar:a")).toHaveLength(1);
+    expect(port.chamadas.filter((c) => c === "ofertar:a")).toHaveLength(1);
   });
 
-  it("'não quero mais encaixe' tira a pessoa da fila em vez de reativá-la", async () => {
-    const porta = criarPorta({ fila });
-    const oferta = await oferecerVagaQueAbriu(porta, {
+  it("'I don't want to fit in anymore' takes the person out of the queue instead of reactivating them", async () => {
+    const port = createPort({ fila: queue });
+    const offer = await oferecerVagaQueAbriu(port, {
       organizationId: ORG,
       appointmentId: "vaga-1",
-      agora: AGORA,
+      agora: NOW,
     });
-    if (!oferta.ofertada) throw new Error("esperava oferta");
+    if (!offer.ofertada) throw new Error("esperava oferta");
 
-    await recusarEncaixe(porta, { organizationId: ORG, esperaId: "a", definitivo: true, agora: AGORA });
-    expect(porta.chamadas).toContain("situar:a:cancelled");
-    expect(porta.chamadas).not.toContain("situar:a:waiting");
+    await recusarEncaixe(port, { organizationId: ORG, esperaId: "a", definitivo: true, agora: NOW });
+    expect(port.chamadas).toContain("situar:a:cancelled");
+    expect(port.chamadas).not.toContain("situar:a:waiting");
   });
 
-  it("sem oferta de pé não há vaga para soltar", async () => {
-    const porta = criarPorta({ fila });
-    const r = await recusarEncaixe(porta, {
+  it("without a standing offer there is no vacancy to release", async () => {
+    const port = createPort({ fila: queue });
+    const r = await recusarEncaixe(port, {
       organizationId: ORG,
       esperaId: "a",
       definitivo: false,
-      agora: AGORA,
+      agora: NOW,
     });
     expect(r).toEqual({ solta: false, proximo: null });
   });
 });
 
-describe("a oferta venceu sem resposta", () => {
-  it("solta a vaga, chama o próximo e devolve quem não respondeu à fila", async () => {
-    const porta = criarPorta({ fila });
-    const oferta = await oferecerVagaQueAbriu(porta, {
+describe("the offer expired without response", () => {
+  it("release the vacancy, call the next one and return those who did not respond to the queue", async () => {
+    const port = createPort({ fila: queue });
+    const offer = await oferecerVagaQueAbriu(port, {
       organizationId: ORG,
       appointmentId: "vaga-1",
-      agora: AGORA,
+      agora: NOW,
     });
-    if (!oferta.ofertada) throw new Error("esperava oferta");
+    if (!offer.ofertada) throw new Error("esperava oferta");
 
-    const depois = new Date(oferta.expiraEm.getTime() + 60_000);
-    const r = await vencerOfertas(porta, { organizationId: ORG, agora: depois });
+    const after = new Date(offer.expiraEm.getTime() + 60_000);
+    const r = await vencerOfertas(port, { organizationId: ORG, agora: after });
 
     expect(r.vencidas).toBe(1);
     expect(r.reoferecidas).toBe(1);
-    expect(porta.chamadas).toContain(`soltar:${oferta.compromissoId}`);
-    expect(porta.chamadas).toContain("ofertar:b");
-    expect(porta.chamadas).toContain("situar:a:waiting");
+    expect(port.chamadas).toContain(`soltar:${offer.compromissoId}`);
+    expect(port.chamadas).toContain("ofertar:b");
+    expect(port.chamadas).toContain("situar:a:waiting");
   });
 
-  it("vencida que não acha próximo deixa o horário LIVRE — vazio e disponível é melhor que preso", async () => {
-    fila = [inscricao("a")];
-    const porta = criarPorta({ fila });
-    const oferta = await oferecerVagaQueAbriu(porta, {
+  it("loser who doesn't think it's close leaves the time FREE — empty and available is better than stuck", async () => {
+    queue = [registration("a")];
+    const port = createPort({ fila: queue });
+    const offer = await oferecerVagaQueAbriu(port, {
       organizationId: ORG,
       appointmentId: "vaga-1",
-      agora: AGORA,
+      agora: NOW,
     });
-    if (!oferta.ofertada) throw new Error("esperava oferta");
+    if (!offer.ofertada) throw new Error("esperava oferta");
 
-    const r = await vencerOfertas(porta, {
+    const r = await vencerOfertas(port, {
       organizationId: ORG,
-      agora: new Date(oferta.expiraEm.getTime() + 60_000),
+      agora: new Date(offer.expiraEm.getTime() + 60_000),
     });
     expect(r).toEqual({ vencidas: 1, reoferecidas: 0 });
   });
 
-  it("compromisso confirmado cujo fecho não aconteceu vira `booked`, não volta à fila", async () => {
-    const compromissos = new Map<string, CompromissoFalso>([
-      ["vaga-1", { id: "vaga-1", startsAt: VAGA_INICIO, endsAt: new Date(VAGA_INICIO.getTime() + 3_600_000), ownerUserId: "x", status: "cancelled" }],
+  it("confirmed appointment whose closing did not happen becomes `booked`, does not return to the queue", async () => {
+    const appointments = new Map<string, CommitmentFalse>([
+      ["vaga-1", { id: "vaga-1", startsAt: SLOT_START, endsAt: new Date(SLOT_START.getTime() + 3_600_000), ownerUserId: "x", status: "cancelled" }],
     ]);
-    const porta = criarPorta({ fila, compromissos });
-    const oferta = await oferecerVagaQueAbriu(porta, { organizationId: ORG, appointmentId: "vaga-1", agora: AGORA });
-    if (!oferta.ofertada) throw new Error("esperava oferta");
-    const hold = compromissos.get(oferta.compromissoId);
+    const port = createPort({ fila: queue, compromissos: appointments });
+    const offer = await oferecerVagaQueAbriu(port, { organizationId: ORG, appointmentId: "vaga-1", agora: NOW });
+    if (!offer.ofertada) throw new Error("esperava oferta");
+    const hold = appointments.get(offer.compromissoId);
     if (hold) hold.status = "pending";
-    const r0 = await porta.oferta(ORG, oferta.esperaId);
+    const r0 = await port.oferta(ORG, offer.esperaId);
     expect(r0?.compromissoStatus).toBe("pending");
 
-    porta.ofertasVencidas = async () => [{ ...r0!, compromissoStatus: "confirmed" }];
-    const r = await vencerOfertas(porta, { organizationId: ORG, agora: new Date(oferta.expiraEm.getTime() + 60_000) });
+    port.ofertasVencidas = async () => [{ ...r0!, compromissoStatus: "confirmed" }];
+    const r = await vencerOfertas(port, { organizationId: ORG, agora: new Date(offer.expiraEm.getTime() + 60_000) });
     expect(r).toEqual({ vencidas: 1, reoferecidas: 0 });
-    expect(porta.chamadas).toContain("situar:a:booked");
-    expect(porta.chamadas).not.toContain(`soltar:${oferta.compromissoId}`);
+    expect(port.chamadas).toContain("situar:a:booked");
+    expect(port.chamadas).not.toContain(`soltar:${offer.compromissoId}`);
   });
 
-  it("nada vencido não mexe em nada", async () => {
-    const porta = criarPorta({ fila });
-    const r = await vencerOfertas(porta, { organizationId: ORG, agora: AGORA });
+  it("Nothing won doesn't change anything", async () => {
+    const port = createPort({ fila: queue });
+    const r = await vencerOfertas(port, { organizationId: ORG, agora: NOW });
     expect(r).toEqual({ vencidas: 0, reoferecidas: 0 });
-    expect(porta.chamadas).toEqual([]);
+    expect(port.chamadas).toEqual([]);
   });
 });

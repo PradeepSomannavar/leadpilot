@@ -1,13 +1,13 @@
-# Prova em tela da Agenda — pelo maestro, depois dos consertos
+# On-screen test of the Agenda — by the conductor, after repairs
 
-**Régua:** worktree `/Users/rafaelmelgaco/wt/cal-integra` (meu), `integra/w0`
-@ `90c6bb1f`, árvore limpa. App de **produção** (`next build` + `next start`) na
-3012, contra o stack isolado `deskcomm-cal` (54421). Login pelo formulário,
-navegação por clique.
+**Ruler:** worktree `/Users/rafaelmelgaco/wt/cal-integra` (mine), `integra/w0`
+@ `90c6bb1f`, clean tree. **production app** (`next build` + `next start`) on
+3012, against the isolated stack `deskcomm-cal` (54421). Login using the form,
+click navigation.
 
-## Os dois defeitos que eu tinha achado — MORTOS
+## The two defects I had found — DEAD
 
-### DEFEITO 1 · o botão "Novo agendamento" estava inerte
+### DEFECT 1 · the "New schedule" button was inactive
 
 ```
 ANTES                              DEPOIS
@@ -17,12 +17,12 @@ não estava disabled                motivo VISÍVEL em texto:
 (clique não fazia nada)            229 nós antes → 229 depois (não clicável)
 ```
 
-Deixou de ser **controle decorativo** e passou a ser **indisponibilidade
-declarada**. E o motivo está em **texto ao lado**, não no `title` — decisão do
-VPS que foi além da minha instrução: *atributo de hover não existe para quem usa
-toque, e o dono de clínica está no celular*.
+It stopped being **decorative control** and became **unavailability
+declared**. And the reason is in **text on the side**, not in `title` — decision of the
+VPS that went beyond my instructions: *hover attribute does not exist for those who use it
+ring, and the clinic owner is on the cell phone*.
 
-### DEFEITO 2 · a preposição capitalizada em pt-br
+### DEFECT 2 · the capitalized preposition in pt-br
 
 ```
 ANTES     "23 De Ago — 29 De Ago"          (e "Terça-Feira, 25 De Ago" na coluna)
@@ -30,13 +30,13 @@ DEPOIS    "23 de ago — 29 de ago"
 varredura por  /\d\s+De\s+\w|-Feira/  →  false
 ```
 
-Eu reportei **uma** instância; ele foi procurar a **classe** e eram **quatro** —
-duas delas visíveis no screenshot que ele mesmo tinha olhado uma hora antes.
+I reported **one** instance; he went to look for the **class** and there were **four** —
+two of them visible in the screenshot he himself had looked at an hour before.
 
-## O que exercitei agora, e passou
+## What I exercised now, and it passed
 
-As três visões trocam por clique, e o rótulo do período muda certo em cada uma —
-**com a capitalização correta nas três**:
+The three views change by clicking, and the period label changes correctly in each one —
+**with the correct capitalization in all three**:
 
 ```
 Dia     →  "26 de agosto"
@@ -44,11 +44,11 @@ Semana  →  "23 de ago — 29 de ago"
 Mês     →  "Agosto de 2026"
 ```
 
-## O que continua NÃO provado, e por quê
+## What remains UNproven, and why
 
-Marcar, remarcar, cancelar, filtro por pessoa com dado real e histórico
-**dependem da frente 1** (API), que ainda não expôs rota. A grade não foi
-exercitada com dado real pelo mesmo motivo.
+Book, reschedule, cancel, filter by person with real and historical data
+**depend on front 1** (API), which has not yet exposed a route. The grid was not
+exercised with real data for the same reason.
 
-Pela **DECISÃO 21**, isso não bloqueia o fechamento da frente 1 — mas a entrega
-inteira só fecha quando a spec da frente 2 provar esse fluxo em tela.
+According to **DECISION 21**, this does not block the closure of front 1 — but the delivery
+The entire process only closes when the front spec 2 proves this flow on screen.

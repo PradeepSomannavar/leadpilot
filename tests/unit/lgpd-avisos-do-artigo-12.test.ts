@@ -12,7 +12,7 @@ import {
 } from "@/lib/lgpd/avisos-do-artigo-12";
 import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
 
-const MARCA: MarcaDeSaida = {
+const BRAND: MarcaDeSaida = {
   nome: "Silva & Filhos",
   logoUrl: null,
   accent: "#2f6f4e",
@@ -20,69 +20,69 @@ const MARCA: MarcaDeSaida = {
   origens: { nome: "banco", cor: "banco" },
 };
 
-const RECEBIDO = new Date("2026-09-10T12:00:00Z");
-const PRAZO = prazoDeUmMes(RECEBIDO);
+const RECEIVED = new Date("2026-09-10T12:00:00Z");
+const DEADLINE = prazoDeUmMes(RECEIVED);
 
-/** O aviso de Portugal — o único país que chega a este módulo (ver o cabeçalho). */
-function aviso(Extra: Partial<AvisoArt12> = {}): AvisoArt12 {
+
+function notice(Extra: Partial<AvisoArt12> = {}): AvisoArt12 {
   return {
     desfecho: "apagamento",
     requestId: "abcd1234-ef00-4000-8000-000000000000",
-    marca: MARCA,
+    marca: BRAND,
     perfil: perfilDoPais("PT"),
-    prazoDeUmMes: PRAZO,
-    recebidoEm: RECEBIDO,
-    // O envio acontece no dia seguinte ao recebimento: dentro do prazo, salvo
-    // quando o caso diz o contrário.
+    prazoDeUmMes: DEADLINE,
+    recebidoEm: RECEIVED,
+
+
     agora: new Date("2026-09-11T12:00:00Z"),
     ...Extra,
   };
 }
 
-describe("o prazo de um mês do art. 12.º", () => {
-  it("é contado do recebimento, e a data de fora é a do calendário", () => {
+describe("the one month period of art. 12th", () => {
+  it("is counted from receipt, and the outside date is that of the calendar", () => {
     expect(prazoDeUmMes(new Date("2026-09-10T12:00:00Z")).toISOString()).toBe(
       "2026-10-10T12:00:00.000Z",
     );
   });
 
-  it("um mês sem esse dia existe (31/01 → 03/03) — o prazo não estoura no calendário", () => {
-    // `setUTCMonth` normaliza o overflow. Um prazo que virasse "erro de data" seria prazo
-    // perdido no calendário, não no atendimento.
+  it("a month without this day exists (01/31 → 03/03) — the deadline does not exceed the calendar", () => {
+
+
     expect(prazoDeUmMes(new Date("2026-01-31T00:00:00Z")).toISOString()).toBe(
       "2026-03-03T00:00:00.000Z",
     );
   });
 
-  it("dentro do prazo é até o fim do dia do vencimento; depois, não", () => {
-    expect(dentroDoPrazoDeUmMes(RECEBIDO, new Date("2026-10-10T23:59:00Z"))).toBe(true);
-    expect(dentroDoPrazoDeUmMes(RECEBIDO, new Date("2026-10-11T00:00:01Z"))).toBe(false);
+  it("within the deadline is until the end of the due date; then, no", () => {
+    expect(dentroDoPrazoDeUmMes(RECEIVED, new Date("2026-10-10T23:59:00Z"))).toBe(true);
+    expect(dentroDoPrazoDeUmMes(RECEIVED, new Date("2026-10-11T00:00:01Z"))).toBe(false);
   });
 });
 
-describe("recusa e prorrogação exigem o motivo escrito", () => {
-  it("recusa sem motivo LANÇA — o e-mail pela metade é pior que o e-mail ausente", () => {
-    expect(() => montarAvisoArt12(aviso({ desfecho: "recusa", motivo: null }))).toThrow(
+describe("refusal and extension require written reason", () => {
+  it("refusal without reason LANCE — a half-written email is worse than a missing email", () => {
+    expect(() => montarAvisoArt12(notice({ desfecho: "recusa", motivo: null }))).toThrow(
       MotivoObrigatorio,
     );
-    expect(() => montarAvisoArt12(aviso({ desfecho: "recusa", motivo: "   " }))).toThrow(
-      MotivoObrigatorio,
-    );
-  });
-
-  it("prorrogação sem motivo LANÇA", () => {
-    expect(() => montarAvisoArt12(aviso({ desfecho: "prorrogacao", motivo: undefined }))).toThrow(
+    expect(() => montarAvisoArt12(notice({ desfecho: "recusa", motivo: "   " }))).toThrow(
       MotivoObrigatorio,
     );
   });
 
-  it("o apagamento não tem motivo a declarar — o n.º 3 não pede razão de nada", () => {
-    expect(() => montarAvisoArt12(aviso({ desfecho: "apagamento" }))).not.toThrow();
+  it("extension without reason LANCE", () => {
+    expect(() => montarAvisoArt12(notice({ desfecho: "prorrogacao", motivo: undefined }))).toThrow(
+      MotivoObrigatorio,
+    );
   });
 
-  it("com motivo, o texto leva a razão E o prazo de um mês", () => {
+  it("the deletion has no reason to declare — paragraph 3 does not ask for a reason for anything", () => {
+    expect(() => montarAvisoArt12(notice({ desfecho: "apagamento" }))).not.toThrow();
+  });
+
+  it("with reason, the text gives the reason AND the deadline of one month", () => {
     const t = montarAvisoArt12(
-      aviso({ desfecho: "recusa", motivo: "a identidade não ficou comprovada nos autos" }),
+      notice({ desfecho: "recusa", motivo: "a identidade não ficou comprovada nos autos" }),
     );
     expect(t.html).toContain("a identidade não ficou comprovada nos autos");
     expect(t.text).toContain("a identidade não ficou comprovada nos autos");
@@ -90,9 +90,9 @@ describe("recusa e prorrogação exigem o motivo escrito", () => {
     expect(t.subject).toContain("#abcd1234");
   });
 
-  it("a prorrogação leva o motivo E a data nova", () => {
+  it("the extension has the reason AND the new date", () => {
     const t = montarAvisoArt12(
-      aviso({
+      notice({
         desfecho: "prorrogacao",
         motivo: "a terceira pessoa envolvida ainda não respondeu",
         novaData: new Date("2026-11-10T12:00:00Z"),
@@ -103,28 +103,28 @@ describe("recusa e prorrogação exigem o motivo escrito", () => {
     expect(t.html).toContain("10/11/2026");
   });
 
-  it("o motivo entra ESCAPADO — ele vem do operador e o e-mail é HTML", () => {
+  it("the reason is ESCAPED — it comes from the operator and the email is HTML", () => {
     const t = montarAvisoArt12(
-      aviso({ desfecho: "recusa", motivo: 'não comprovou: <script>alert("x")</script>' }),
+      notice({ desfecho: "recusa", motivo: 'não comprovou: <script>alert("x")</script>' }),
     );
     expect(t.html).not.toContain("<script>alert");
     expect(t.html).toContain("&lt;script&gt;");
-    // O texto puro é texto: ali o script não é perigo, e o motivo fica legível como foi escrito.
+
     expect(t.text).toContain('<script>alert("x")</script>');
   });
 });
 
-describe("o e-mail de apagamento é honesto quanto ao prazo", () => {
-  it("dentro do prazo: afirma o cumprimento, com a data-limite", () => {
-    const t = montarAvisoArt12(aviso({ agora: new Date("2026-09-20T12:00:00Z") }));
+describe("the deletion email is honest about the deadline", () => {
+  it("within the deadline: affirms compliance, with the deadline", () => {
+    const t = montarAvisoArt12(notice({ agora: new Date("2026-09-20T12:00:00Z") }));
 
     expect(t.html).toContain("<p>Fulfilled within one month of receipt (by 10/10/2026, UTC), as the law requires for erasure.</p>");
     expect(t.text).toContain("Your request was fulfilled within one month of receipt (by");
   });
 
-  it("fora do prazo: NÃO afirma cumprimento — diz quando o prazo terminou", () => {
-    // O prazo de um mês venceu em 10/10; a cascata terminou dez dias depois.
-    const t = montarAvisoArt12(aviso({ agora: new Date("2026-10-20T12:00:00Z") }));
+  it("outside the deadline: DOES NOT state compliance — says when the deadline has passed", () => {
+
+    const t = montarAvisoArt12(notice({ agora: new Date("2026-10-20T12:00:00Z") }));
 
     expect(t.html, "o e-mail afirmou um prazo que ele não cumpriu").not.toContain(
       "dentro do prazo",
@@ -135,19 +135,19 @@ describe("o e-mail de apagamento é honesto quanto ao prazo", () => {
   });
 });
 
-describe("o texto é o de FORA do Brasil — o ramo brasileiro saiu inteiro", () => {
-  const fonte = readFileSync(join(process.cwd(), "lib", "lgpd", "avisos-do-artigo-12.ts"), "utf8");
-  const codigo = fonte
+describe("the text is OUT OF Brazil — the Brazilian branch left in one piece", () => {
+  const source = readFileSync(join(process.cwd(), "lib", "lgpd", "avisos-do-artigo-12.ts"), "utf8");
+  const code = source
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .replace(/(^|[^:])\/\/[^\n]*/g, "$1 ");
 
-  it("não existe mais `mensagemDoBrasil` nem linha `pt-BR` no módulo", () => {
-    expect(codigo, "o ramo brasileiro do texto voltou").not.toContain("mensagemDoBrasil");
-    expect(codigo, "há linha em pt-BR no módulo do aviso").not.toContain("pt-BR");
+  it("there is no longer `mensagemDoBrasil` or `pt-BR` line in the module", () => {
+    expect(code, "o ramo brasileiro do texto voltou").not.toContain("mensagemDoBrasil");
+    expect(code, "há linha em pt-BR no módulo do aviso").not.toContain("pt-BR");
   });
 
   it("the erasure notice is sent in English", () => {
-    const t = montarAvisoArt12(aviso());
+    const t = montarAvisoArt12(notice());
 
     expect(t.html).toContain('<html lang="en">');
     expect(t.subject).toContain("Your personal data request was fulfilled");
@@ -155,33 +155,33 @@ describe("o texto é o de FORA do Brasil — o ramo brasileiro saiu inteiro", ()
     expect(t.text).toContain("Your request to erase personal data was fulfilled");
   });
 
-  it("o rótulo da linha da lei vem do PERFIL — `Direito exercido`, não `Base legal` fixo", () => {
-    const t = montarAvisoArt12(aviso({ desfecho: "recusa", motivo: "pedido duplicado" }));
+  it("lawline label comes from PROFILE — `Direito exercido`, not fixed `Base legal`", () => {
+    const t = montarAvisoArt12(notice({ desfecho: "recusa", motivo: "pedido duplicado" }));
 
     expect(t.html).toContain("Right exercised: RGPD art. 15.º");
     expect(t.html, "o rótulo fixo voltou ao e-mail").not.toContain("Legal basis");
     expect(t.text).toContain("Right exercised: RGPD art. 15.º");
   });
 
-  it("país sem lei revisada não cita lei nenhuma — nem a brasileira", () => {
-    const t = montarAvisoArt12(aviso({ perfil: { ...perfilDoPais("PT"), lei: null } }));
+  it("country without revised law does not cite any law — not even the Brazilian one", () => {
+    const t = montarAvisoArt12(notice({ perfil: { ...perfilDoPais("PT"), lei: null } }));
 
     expect(t.html).not.toContain("RGPD");
     expect(t.html).not.toContain("Legal basis");
   });
 
-  it("nenhum texto leva o nome do produto — quem opera é a marca do cliente", () => {
-    for (const desfecho of ["apagamento", "recusa", "prorrogacao"] as const) {
+  it("no text bears the name of the product — the client’s brand operates", () => {
+    for (const outcome of ["apagamento", "recusa", "prorrogacao"] as const) {
       const t = montarAvisoArt12(
-        aviso({ desfecho, motivo: desfecho === "apagamento" ? null : "motivo declarado" }),
+        notice({ desfecho: outcome, motivo: outcome === "apagamento" ? null : "motivo declarado" }),
       );
       expect(t.html).toContain("Silva &amp; Filhos");
       expect(`${t.subject}${t.html}${t.text}`).not.toContain("Deskcomm");
     }
   });
 
-  it("o html leva a marca no tom de texto da casa, não em cor solta", () => {
-    const t = montarAvisoArt12(aviso());
+  it("the html is branded in the text tone of the house, not in a loose color", () => {
+    const t = montarAvisoArt12(notice());
     expect(t.html).toContain(NEUTROS_DE_SAIDA.texto);
   });
 });

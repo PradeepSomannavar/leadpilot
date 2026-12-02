@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const auditSpy = vi.fn();
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: (e: unknown) => auditSpy(e) }));
 
-const CONEXAO = {
+const CONNECTION = {
   id: "conn-1",
   organizationId: "00000000-0000-4000-8000-000000000001",
   dbType: "postgres",
@@ -16,24 +16,24 @@ const CONEXAO = {
   sourceMode: "all",
   fontes: [],
 };
-const dialeto = {
+const dialect = {
   listarTabelas: async () => [],
   colunasDaTabela: async () => new Set(["id", "cpf"]),
   lerTabela: async () => ({ colunas: ["id"], linhas: [{ id: "1" }], limite: 20, offset: 0 }),
   catalogoCompleto: async () => [],
 };
 vi.mock("@/lib/external-db/acesso", () => ({
-  abrirAcesso: async () => ({ ok: true, conexao: CONEXAO, dialeto }),
+  abrirAcesso: async () => ({ ok: true, conexao: CONNECTION, dialeto: dialect }),
 }));
 
-/** Só a lista de conexões ativas: `.from().select().eq().eq().order()`. */
+
 function supabaseFake() {
-  const cadeia = {
-    select: () => cadeia,
-    eq: () => cadeia,
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
     order: async () => ({ data: [{ id: "conn-1", label: "Outro CRM" }], error: null }),
   };
-  return { from: () => cadeia };
+  return { from: () => chain };
 }
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => supabaseFake() }));
 
@@ -48,7 +48,7 @@ const ARGS = {
 };
 
 const auth = {
-  organizationId: CONEXAO.organizationId,
+  organizationId: CONNECTION.organizationId,
   role: "ai_operator",
   actor: { type: "ai_agent", id: "ag-1", role: "ai_operator" },
   apiTokenId: "tok",
@@ -57,22 +57,22 @@ const auth = {
 
 function argsAuditados(): unknown {
   expect(auditSpy).toHaveBeenCalledOnce();
-  const evento = auditSpy.mock.lastCall![0] as { args: unknown; success: boolean };
-  // Controle: a chamada chegou ao handler e deu certo — senão o caso ficaria
-  // verde por auditar uma recusa sem args.
-  expect(evento.success).toBe(true);
-  return evento.args;
+  const event = auditSpy.mock.lastCall![0] as { args: unknown; success: boolean };
+
+
+  expect(event.success).toBe(true);
+  return event.args;
 }
 
 beforeEach(() => auditSpy.mockClear());
 
-describe("consulta ao banco externo: o valor do filtro não vai ao audit", () => {
-  it("pelo turno do agente", async () => {
+describe("query to the external bank: the filter value does not go to the audit", () => {
+  it("by the agent's shift", async () => {
     const supabase = supabaseFake();
-    const montadas = pickToolsFromMcp({
+    const mounted = pickToolsFromMcp({
       supabase: supabase as never,
       ctx: {
-        organizationId: CONEXAO.organizationId,
+        organizationId: CONNECTION.organizationId,
         role: "ai_operator",
         actor: { type: "ai_agent", id: "ag-1" },
         apiTokenId: "tok",
@@ -85,7 +85,7 @@ describe("consulta ao banco externo: o valor do filtro não vai ao audit", () =>
       modulosLigados: ["banco_externo"],
       handoffSignal: { triggered: false },
     });
-    const { execute } = montadas.crm_query_external_data as unknown as {
+    const { execute } = mounted.crm_query_external_data as unknown as {
       execute: (a: unknown) => Promise<unknown>;
     };
     await execute(ARGS);
@@ -95,12 +95,12 @@ describe("consulta ao banco externo: o valor do filtro não vai ao audit", () =>
     expect(args).toMatchObject({ tabela: "clientes", filtros: [{ coluna: "cpf", operador: "eq" }] });
   });
 
-  it("pelo servidor MCP público", async () => {
+  it("by public MCP server", async () => {
     const server = createMcpServer(auth, "req-1", ["banco_externo"]);
-    const [cliente, servidor] = InMemoryTransport.createLinkedPair();
-    await server.connect(servidor);
+    const [customer, serverLocal] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverLocal);
     const client = new Client({ name: "teste", version: "0.0.0" });
-    await client.connect(cliente);
+    await client.connect(customer);
     await client.callTool({ name: "crm_query_external_data", arguments: ARGS });
     await client.close();
 

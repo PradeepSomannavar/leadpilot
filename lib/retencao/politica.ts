@@ -402,39 +402,39 @@ export interface RetencaoInterpretada {
  * do piso: um prazo enorme não pode derrubar o cron com `timestamp out of range`.
  */
 export function interpretarRetencao(
-  bruto: string | undefined,
-  opcoes: { readonly chave: string; readonly padrao: number; readonly piso: number },
+  raw: string | undefined,
+  options: { readonly chave: string; readonly padrao: number; readonly piso: number },
 ): RetencaoInterpretada {
-  const texto = (bruto ?? "").trim();
-  if (texto === "") return { dias: opcoes.padrao, aviso: null };
+  const text = (raw ?? "").trim();
+  if (text === "") return { dias: options.padrao, aviso: null };
 
   // `Number()` e não `parseInt`: `parseInt("90dias")` devolve 90 em silêncio, e
   // aceitar sufixo faria `JOB_QUEUE_RETENTION_DAYS=90d` virar 90 sem o operador
   // saber que o `d` foi ignorado. Aqui ele é lixo, e lixo tem aviso.
-  const numero = Number(texto);
-  if (!Number.isFinite(numero) || !Number.isInteger(numero) || numero <= 0) {
+  const number = Number(text);
+  if (!Number.isFinite(number) || !Number.isInteger(number) || number <= 0) {
     return {
-      dias: opcoes.padrao,
+      dias: options.padrao,
       aviso:
-        `${opcoes.chave}="${texto}" isn't a whole number of days — using the default of ${opcoes.padrao} days.`,
+        `${options.chave}="${text}" isn't a whole number of days — using the default of ${options.padrao} days.`,
     };
   }
 
-  if (numero < opcoes.piso) {
+  if (number < options.piso) {
     return {
-      dias: opcoes.piso,
+      dias: options.piso,
       aviso:
-        `${opcoes.chave}=${numero} is below the floor of ${opcoes.piso} days — using ${opcoes.piso}.`,
+        `${options.chave}=${number} is below the floor of ${options.piso} days — using ${options.piso}.`,
     };
   }
 
-  if (numero > RETENCAO_TETO_DIAS) {
+  if (number > RETENCAO_TETO_DIAS) {
     return {
       dias: RETENCAO_TETO_DIAS,
       aviso:
-        `${opcoes.chave}=${numero} is above the cap of ${RETENCAO_TETO_DIAS} days — using ${RETENCAO_TETO_DIAS}.`,
+        `${options.chave}=${number} is above the cap of ${RETENCAO_TETO_DIAS} days — using ${RETENCAO_TETO_DIAS}.`,
     };
   }
 
-  return { dias: numero, aviso: null };
+  return { dias: number, aviso: null };
 }

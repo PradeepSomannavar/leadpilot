@@ -5,30 +5,30 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-const RAIZ = process.cwd();
-const PRELUDE = readFileSync(join(RAIZ, "scripts", "selfhost-prelude.sql"), "utf8");
-const BASELINE = readFileSync(join(RAIZ, "supabase", "baseline.sql"), "utf8");
+const ROOT = process.cwd();
+const PRELUDE = readFileSync(join(ROOT, "scripts", "selfhost-prelude.sql"), "utf8");
+const BASELINE = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
 
-const BANCO = "inv_unaccent_em_extensions";
+const DATABASE = "inv_unaccent_em_extensions";
 const ORG = "39180000-0000-4000-8000-0000000099aa";
 
 afterAll(() => {
-  sql(`drop database if exists ${BANCO} with (force);`);
+  sql(`drop database if exists ${DATABASE} with (force);`);
 });
 
-/** Roda no banco próprio, com a saída das DDLs descartada. */
-function noBanco(script: string): string {
-  return sql([`\\c ${BANCO}`, "set client_min_messages = warning;", script].join("\n"));
+
+function inDatabase(script: string): string {
+  return sql([`\\c ${DATABASE}`, "set client_min_messages = warning;", script].join("\n"));
 }
 
-function aplicarBaseline(): void {
-  noBanco(["\\o /dev/null", BASELINE, "\\o"].join("\n"));
+function applyBaseline(): void {
+  inDatabase(["\\o /dev/null", BASELINE, "\\o"].join("\n"));
 }
 
-describe("busca sem acento com unaccent em outro schema", () => {
-  it("install e update deixam a busca funcionando com a extensão em `extensions`", () => {
-    sql(`drop database if exists ${BANCO} with (force);\ncreate database ${BANCO};`);
-    noBanco(
+describe("search without accent with unaccent in another schema", () => {
+  it("install and update leave the search working with the extension in `extensions`", () => {
+    sql(`drop database if exists ${DATABASE} with (force);\ncreate database ${DATABASE};`);
+    inDatabase(
       [
         "\\o /dev/null",
         PRELUDE,
@@ -38,20 +38,20 @@ describe("busca sem acento com unaccent em outro schema", () => {
     );
 
     const schema = () =>
-      noBanco(`select n.nspname from pg_extension e
+      inDatabase(`select n.nspname from pg_extension e
                  join pg_namespace n on n.oid = e.extnamespace
                 where e.extname = 'unaccent';`)
         .split("\n")
         .at(-1);
     expect(schema()).toBe("extensions");
 
-    aplicarBaseline(); // install (o transporte roda com ON_ERROR_STOP=1)
-    aplicarBaseline(); // update: reaplicar não pode recriar a função quebrada
+    applyBaseline();
+    applyBaseline();
 
-    // A extensão NÃO foi movida — mover quebraria quem mais depende dela.
+
     expect(schema()).toBe("extensions");
 
-    const linhas = noBanco(`
+    const rows = inDatabase(`
       insert into public.organizations (id, slug, legal_name, display_name)
         values ('${ORG}', 'unaccent-em-extensions', 'x', 'x');
       insert into public.contacts (organization_id, display_name)
@@ -63,8 +63,8 @@ describe("busca sem acento com unaccent em outro schema", () => {
        where schemaname = 'public' and indexname = 'idx_contacts_busca_sem_acento_trgm';
     `).split("\n");
 
-    expect(linhas).toContain("f=Andreia");
-    expect(linhas).toContain("achou=1");
-    expect(linhas).toContain("indice=1");
+    expect(rows).toContain("f=Andreia");
+    expect(rows).toContain("achou=1");
+    expect(rows).toContain("indice=1");
   }, 300_000);
 });

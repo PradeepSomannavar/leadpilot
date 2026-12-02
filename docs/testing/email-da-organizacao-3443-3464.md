@@ -1,40 +1,40 @@
-# Conta de e-mail da organização e diagnóstico do domínio
+# Organization email account and domain diagnostics
 
-Trabalho de @webtecnica nos #3443 e #3464, trazido pelo #3560. Refs #3287 e #3441.
+Work by @webtecnica at #3443 and #3464, brought by #3560. Refs #3287 and #3441.
 
-## Contrato
+## Contract
 
-Em Configurações › Marca, quem administra a empresa conecta a conta Resend dela, com um From verificado para envio. A linha em Configurações › Recursos opcionais leva até lá. A conexão usa `fromAddress`, a mesma régua do envio, e exige uma chave com permissão de consultar domínios (Full Access). O servidor resolve tenant, papel, suporte somente leitura e MFA; o navegador não escolhe organização nem o domínio consultado. A chave fica cifrada em tabela própria, sem policies e sem privilégios do navegador, e a tela recebe só From e last4. Erro de banco na conexão ou na desconexão não volta em texto bruto.
+In Settings › Brand, whoever manages the company connects their Resend account, with a verified From for sending. The line in Settings › Optional features takes you there. The connection uses `fromAddress`, the same ruler as the sending, and requires a key with permission to query domains (Full Access). The server resolves tenant, role, read-only support, and MFA; the browser does not choose the organization or the queried domain. The key is encrypted in its own table, without policies or browser privileges, and the screen only receives From and last4. Bank error on connection or disconnection does not return in raw text.
 
-Só a AUSÊNCIA de linha permite o envio da automação cair no transporte da instalação. Falha de leitura, de cifra ou de dados interrompe a saída com o motivo `conta_de_email_indisponivel`, sem trocar o remetente. E-mail de sistema (convite, senha, LGPD) continua no roteador da instalação.
+Only the ABSENCE of a line allows the automation to be sent during installation transport. Read, cipher or data failure interrupts the output with the reason `conta_de_email_indisponivel`, without changing the sender. System email (invitation, password, LGPD) remains on the installation router.
 
-O diagnóstico parte do From conectado e dos registros oficiais da mesma conta, com Return-Path personalizado e TXT/MX/CNAME, e separa registro ausente de consulta inconclusiva. O estado verificado na Resend e o DNS observado aparecem separados. Nenhum dos dois promete entrega na caixa de entrada.
+The diagnosis starts from the connected From and the official records of the same account, with personalized Return-Path and TXT/MX/CNAME, and separates missing record from inconclusive query. The verified status in Resend and the observed DNS appear separately. Neither promises delivery to your inbox.
 
-## O que foi medido, e em qual árvore
+## What was measured, and on which tree
 
-**Merge com a main `4d5305a8d` (07/11/2026), na vps-teste:**
+**Merge with main `4d5305a8d` (07/11/2026), in vps-teste:**
 
-- `pnpm test:db`: install e update do baseline combinado, 609 arquivos, 4.893 casos passando, 1 falha esperada e 1 pulado. Inclui `conta-resend-da-organizacao-e-server-side` e o registro em `PROVA_PROPRIA` de `rls-completude-varredura`.
+- `pnpm test:db`: install and update the combined baseline, 609 files, 4,893 cases passing, 1 expected failure and 1 skipped. Includes `conta-resend-da-organizacao-e-server-side` and the record at `PROVA_PROPRIA` of `rls-completude-varredura`.
 - `pnpm test:shell`: verde.
-- Tipos: a CLI do Supabase 2.122.0, sobre o baseline combinado, gera para `organization_resend_accounts` exatamente o bloco que está em `lib/database.types.ts`. O arquivo não foi regenerado inteiro: a geração completa difere da main em 44 objetos que não são deste PR (o arquivo da main está atrás do baseline).
-- `pnpm typecheck` inteiro morreu no teto de 6 GB de heap da VPS (exit 134), como a main. O typecheck dirigido, com `tsconfig.typecheck.json` restrito aos arquivos tocados, passou sem erro (3.516 arquivos alcançados). O inteiro fica com o `verify` do CI.
+- Types: the CLI of Supabase 2.122.0, based on the combined baseline, generates for `organization_resend_accounts` exactly the block that is in `lib/database.types.ts`. The file was not regenerated in its entirety: the complete generation differs from main in 44 objects that are not from this PR (the main file is behind the baseline).
+- `pnpm typecheck` the whole thing died in the 6 GB heap ceiling of the VPS (exit 134), like the main one. The directed typecheck, with `tsconfig.typecheck.json` restricted to touched files, passed without error (3,516 files reached). The integer remains with the `verify` of the CI.
 
-**Banco real, fonte `86e09872c` (27/10/2026).** PostgreSQL 17 limitado a 1 GiB e 1 CPU, com `ON_ERROR_STOP=1` nos dois modos: install e update deram 15 casos passando cada um. Como controle, `GRANT ALL` ao `service_role` no molde reprovou exatamente os 2 casos de ACL e de TRUNCATE, com os outros 13 passando. A fixture de banco usa bytes artificiais: ela prova formato opaco, ACL e RLS, não AES. Testes de unidade separados cifram e decifram com a implementação real.
+**Real database, source `86e09872c` (10/27/2026).** PostgreSQL 17 limited to 1 GiB and 1 CPU, with `ON_ERROR_STOP=1` in both modes: install and update gave 15 cases passing each. As a control, `GRANT ALL` to `service_role` in the template failed exactly the 2 cases of ACL and TRUNCATE, with the other 13 passing. The bench fixture uses artificial bytes: it proves opaque format, ACL and RLS, not AES. Separate unit tests encrypt and decrypt with the actual implementation.
 
-**CI, head `d531c6ebe` (27/10/2026).** A jornada da spec `conta-resend-da-organizacao.spec.ts` passou em 53,2 s na parte 2, e os invariantes próprios passaram em Postgres 15 e 17. O check `invariants` reprovou só pela falta do registro em `PROVA_PROPRIA`, autorizado no doc 223 e aplicado depois. Esse CI não vale para heads posteriores.
+**CI, head `d531c6ebe` (27/10/2026).** The journey of the spec `conta-resend-da-organizacao.spec.ts` passed in 53.2 s in part 2, and the invariants themselves passed in Postgres 15 and 17. The check `invariants` failed only due to the lack of registration in `PROVA_PROPRIA`, authorized in doc 223 and applied later. This IC is not valid for later heads.
 
-**Transporte.** SDK real 6.33 enviou HTTP a um receiver local com chaves e destinatários sintéticos: From, To, Reply-To, corpo e hash do Authorization distintos por tenant. A main hoje declara `resend` ^6.35.0, então o CI do head é quem exercita a versão canônica.
+**Transport.** Real SDK 6.33 sent HTTP to a local receiver with synthetic keys and recipients: From, To, Reply-To, Authorization body and hash distinct per tenant. Main today declares `resend` ^6.35.0, so the head CI is the one exercising the canonical version.
 
 ## Limites
 
-- Não há prova de entrega paga, de caixa postal nem de conta Resend real. É de propósito: sem envio pago e sem chave de produção.
-- A cifra de produção não é medida pela fixture de banco.
-- Conta ilegível não ganha alerta visual próprio: a tela segue mostrando a conta como configurada, porque a projeção segura não decifra. O motivo aparece na aba Atividade da regra.
-- A linha em Recursos opcionais não lê o estado da conta. Mostra "Veja na tela dele", como as demais chaves que moram na tela do assunto.
-- SMTP próprio por organização não faz parte desta entrega.
+- There is no proof of paid delivery, postal box or real Resend account. It's on purpose: no shipping paid and no production key.
+- The production figure is not measured by the bench fixture.
+- An illegible account does not receive its own visual alert: the screen continues to show the account as configured, because the secure projection cannot decrypt it. The reason appears in the rule's Activity tab.
+- The line under Optional features does not read account status. It shows "See on his screen", like the other keys that live on the subject's screen.
+- Organization's own SMTP is not part of this delivery.
 
-## Como a jornada roda no CI
+## How the journey runs on CI
 
-A spec está na parte 2, que é semeada. O dublê `scripts/duble-saas-e2e.mjs` fica de pé na porta 3997 pelo job inteiro e atende tanto a SDK da plataforma quanto a da organização; só a parte 2 publica `RESEND_BASE_URL`. A parte 4 segue sem chave, com os mesmos serviços. Recibos guardam só o SHA256 do Authorization. PNG e recibo só são escritos depois de todas as assertivas e do cleanup.
+The spec is in part 2, which is seeded. The stuntman `scripts/duble-saas-e2e.mjs` stands at door 3997 for the entire job and serves both the platform and organization SDK; only part 2 publishes `RESEND_BASE_URL`. Part 4 continues without a key, with the same services. Receipts only store the SHA256 of Authorization. PNG and receipt are only written after all the assertions and the cleanup.
 
-Ela percorre: menu até Marca; From inválido sem HTTP; quatro recusas próprias sem gravar; conexão e recarga sem a chave; DNS ausente separado de verified; ação `send_email` real com banco e receiver; cifra ilegível sem fallback; dois tenants do mesmo admin; desconexão que conserva a vizinha.
+It scrolls through: menu to Brand; From invalid without HTTP; four own refusals without recording; connection and recharging without the key; Missing DNS separated from verified; `send_email` real action with bench and receiver; unreadable cipher without fallback; two tenants from the same admin; disconnection that preserves the neighbor.

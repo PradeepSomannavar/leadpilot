@@ -23,12 +23,12 @@ vi.mock("@/lib/branding/organizacao", () => ({
 const U = "11111111-1111-4111-8111-111111111111";
 const O = "22222222-2222-4222-8222-222222222222";
 
-function cliente(pedidos: string[], linhas: Record<string, { data: unknown; error: unknown }>, explode: string[] = []) {
+function customer(orders: string[], rows: Record<string, { data: unknown; error: unknown }>, explode: string[] = []) {
   return {
     from(t: string) {
-      pedidos.push(t);
+      orders.push(t);
       if (explode.includes(t)) throw new Error(`explodiu ${t}`);
-      const r = async () => linhas[t] ?? { data: null, error: null };
+      const r = async () => rows[t] ?? { data: null, error: null };
       const q: Record<string, unknown> = {};
       for (const m of ["select", "eq", "is", "order", "limit", "in"]) q[m] = () => q;
       q.maybeSingle = r;
@@ -38,29 +38,29 @@ function cliente(pedidos: string[], linhas: Record<string, { data: unknown; erro
   };
 }
 
-const rejeicoes: unknown[] = [];
-const anotaRejeicao = (e: unknown) => { rejeicoes.push(e); };
-process.on("unhandledRejection", anotaRejeicao);
-afterAll(() => { process.off("unhandledRejection", anotaRejeicao); });
-beforeEach(() => { vi.resetModules(); vi.clearAllMocks(); rejeicoes.length = 0; });
+const rejections: unknown[] = [];
+const notesRejection = (e: unknown) => { rejections.push(e); };
+process.on("unhandledRejection", notesRejection);
+afterAll(() => { process.off("unhandledRejection", notesRejection); });
+beforeEach(() => { vi.resetModules(); vi.clearAllMocks(); rejections.length = 0; });
 
-describe("casca do /app: leituras paralelas não mudam a ordem dos erros nem deixam promessa órfã", () => {
-  it("loadAuthUser: erro de permissão E de suporte juntos -> o de permissão vence", async () => {
-    const pedidos: string[] = [];
+describe("/app shell: parallel reads do not change the order of errors or leave an orphan promise", () => {
+  it("loadAuthUser: permission AND support error together -> permission expires", async () => {
+    const orders: string[] = [];
     vi.mocked(createClient).mockResolvedValue({
-      ...cliente(pedidos, { user_organizations: { data: null, error: { code: "X", message: "boom" } } }),
+      ...customer(orders, { user_organizations: { data: null, error: { code: "X", message: "boom" } } }),
       rpc: async () => ({ data: null, error: { message: "rpc caiu" } }),
       auth: { getUser: async () => ({ data: { user: { id: U, user_metadata: {} } }, error: null }) },
     } as never);
     const { loadAuthUser } = await import("@/lib/auth/server");
     await expect(loadAuthUser()).rejects.toThrow(/auth_permissions_unavailable/);
     await new Promise((r) => setTimeout(r, 10));
-    expect(rejeicoes).toEqual([]);
+    expect(rejections).toEqual([]);
   });
 
-  it("loadAuthUser: so o suporte falha -> lança a mensagem do suporte", async () => {
+  it("loadAuthUser: only support fails -> throws support message", async () => {
     vi.mocked(createClient).mockResolvedValue({
-      ...cliente([], { user_organizations: { data: [], error: null } }),
+      ...customer([], { user_organizations: { data: [], error: null } }),
       rpc: async () => ({ data: null, error: { message: "rpc caiu" } }),
       auth: { getUser: async () => ({ data: { user: { id: U, user_metadata: {} } }, error: null }) },
     } as never);
@@ -68,38 +68,38 @@ describe("casca do /app: leituras paralelas não mudam a ordem dos erros nem dei
     await expect(loadAuthUser()).rejects.toThrow(/administrative support session/i);
   });
 
-  it("loadAuthUser: sem sessao -> null e nenhuma leitura nem RPC", async () => {
-    const pedidos: string[] = [];
+  it("loadAuthUser: no session -> null and no reading or RPC", async () => {
+    const orders: string[] = [];
     const rpc = vi.fn();
     vi.mocked(createClient).mockResolvedValue({
-      ...cliente(pedidos, {}), rpc,
+      ...customer(orders, {}), rpc,
       auth: { getUser: async () => ({ data: { user: null }, error: { name: "AuthSessionMissingError" } }) },
     } as never);
     const { loadAuthUser } = await import("@/lib/auth/server");
     await expect(loadAuthUser()).resolves.toBeNull();
-    expect(pedidos).toEqual([]);
+    expect(orders).toEqual([]);
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("exigenciaDeMfa: nao-admin sem org nao le nada; admin com org le as duas", async () => {
+  it("Mfa requirement: non-admin without org does not read anything; admin with org read both", async () => {
     const p1: string[] = [];
-    vi.mocked(createAdminClient).mockReturnValue(cliente(p1, {}) as never);
-    const { exigenciaDeMfa } = await import("@/lib/auth/server");
-    await exigenciaDeMfa("agent", false, U, undefined);
+    vi.mocked(createAdminClient).mockReturnValue(customer(p1, {}) as never);
+    const { exigenciaDeMfa: exigenciaOfMfa } = await import("@/lib/auth/server");
+    await exigenciaOfMfa("agent", false, U, undefined);
     expect(p1).toEqual([]);
     const p2: string[] = [];
-    vi.mocked(createAdminClient).mockReturnValue(cliente(p2, {
+    vi.mocked(createAdminClient).mockReturnValue(customer(p2, {
       platform_admins: { data: { mfa_required: true }, error: null },
     }) as never);
-    const r = await exigenciaDeMfa("agent", true, U, O);
+    const r = await exigenciaOfMfa("agent", true, U, O);
     expect(p2.sort()).toEqual(["organizations", "platform_admins"]);
     expect(r.bloqueia).toBe(true);
   });
 
   for (const modo of ["explode", "erro"] as const) {
-    it(`AppLayout: org suspensa redireciona mesmo com o tema ${modo}; sem rejeição órfã`, async () => {
-      const pedidos: string[] = [];
-      vi.mocked(createAdminClient).mockReturnValue(cliente(pedidos, {
+    it(`AppLayout: org suspended redirects even with theme ${modo}; no orphan rejection`, async () => {
+      const orders: string[] = [];
+      vi.mocked(createAdminClient).mockReturnValue(customer(orders, {
         organizations: { data: { onboarded_at: "2026-01-01", status: "suspended", settings: null }, error: null },
         organization_extensions: { data: null, error: { message: "sem tabela" } },
       }, modo === "explode" ? ["organization_extensions"] : []) as never);
@@ -113,7 +113,7 @@ describe("casca do /app: leituras paralelas não mudam a ordem dos erros nem dei
       const { default: AppLayout } = await import("@/app/app/layout");
       await expect(AppLayout({ children: null }) as Promise<unknown>).rejects.toThrow("REDIRECT:/account-suspended");
       await new Promise((r) => setTimeout(r, 10));
-      expect(rejeicoes).toEqual([]);
+      expect(rejections).toEqual([]);
       vi.doUnmock("@/lib/auth/server");
     });
   }

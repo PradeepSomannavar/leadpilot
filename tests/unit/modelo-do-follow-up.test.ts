@@ -5,13 +5,13 @@ import type { LinhaDeBinding } from "@/lib/ai/pontos/resolver";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-/** O que o turno do agente passa ao seam: o modelo e o provider da versão publicada. */
-const DO_AGENTE = {
+
+const DO_AGENT = {
   model: "claude-sonnet-5",
   llmOverride: { provider: "anthropic", credentialId: null },
 } as const;
 
-const ESCOLHA_DO_PAINEL: LinhaDeBinding = {
+const CHOICE_PANEL: LinhaDeBinding = {
   purpose: "followup_turn",
   provider: "openai",
   credential_id: null,
@@ -20,8 +20,8 @@ const ESCOLHA_DO_PAINEL: LinhaDeBinding = {
   is_enabled: true,
 };
 
-function poolFalso(bindings: Record<string, LinhaDeBinding> = {}) {
-  const linhas: unknown[][] = [];
+function poolFalse(bindings: Record<string, LinhaDeBinding> = {}) {
+  const rows: unknown[][] = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     if (sql.includes("settings->'llm'")) {
       return { rows: [{ llm: { provider: "anthropic", default_model: "claude-padrao-da-org" } }] };
@@ -32,18 +32,18 @@ function poolFalso(bindings: Record<string, LinhaDeBinding> = {}) {
     }
     if (sql.includes("from ai_provider_credentials")) return { rows: [] };
     if (sql.includes("insert into llm_calls")) {
-      linhas.push(params);
+      rows.push(params);
       return { rows: [{ id: "call-1" }] };
     }
     return { rows: [] };
   });
-  return { pool: { query } as never, linhas };
+  return { pool: { query } as never, linhas: rows };
 }
 
 function registrySpiao() {
-  const chamadas: Array<{ provider: string; apiKey: string; modelId: string }> = [];
-  const fabrica = (provider: string) => (apiKey: string, modelId: string) => {
-    chamadas.push({ provider, apiKey, modelId });
+  const calls: Array<{ provider: string; apiKey: string; modelId: string }> = [];
+  const factory = (provider: string) => (apiKey: string, modelId: string) => {
+    calls.push({ provider, apiKey, modelId });
     return {
       specificationVersion: "v3",
       provider,
@@ -59,75 +59,75 @@ function registrySpiao() {
       }),
     } as never;
   };
-  return { chamadas, registry: { anthropic: fabrica("anthropic"), openai: fabrica("openai") } };
+  return { chamadas: calls, registry: { anthropic: factory("anthropic"), openai: factory("openai") } };
 }
 
 const CFG = { anthropicApiKey: "chave-anthropic", openaiApiKey: "chave-openai", cacheTtl: "1h" as const };
 
-async function chamar(purpose: string, bindings: Record<string, LinhaDeBinding> = {}) {
-  const { registry, chamadas } = registrySpiao();
-  const { pool, linhas } = poolFalso(bindings);
+async function call(purpose: string, bindings: Record<string, LinhaDeBinding> = {}) {
+  const { registry, chamadas: calls } = registrySpiao();
+  const { pool, linhas: rows } = poolFalse(bindings);
   const r = await runModelCall(
     pool,
     CFG,
-    { tenantId: ORG, purpose, ...DO_AGENTE, messages: [{ role: "user", content: "retome a conversa" }] },
+    { tenantId: ORG, purpose, ...DO_AGENT, messages: [{ role: "user", content: "retome a conversa" }] },
     { registry },
   );
-  return { r, chamadas, linhas };
+  return { r, chamadas: calls, linhas: rows };
 }
 
-/** As colunas do INSERT de sucesso em `run-model-call.ts`: purpose é a 5ª, provider a 6ª, model a 7ª, origem a 14ª. */
-const coluna = { purpose: 4, provider: 5, model: 6, origem: 13 } as const;
+
+const column = { purpose: 4, provider: 5, model: 6, origem: 13 } as const;
 
 describe("followup_turn no seam", () => {
-  it("com escolha no painel: a fábrica recebe o modelo do painel, com o provider e a chave dele", async () => {
-    const { r, chamadas, linhas } = await chamar("followup_turn", { followup_turn: ESCOLHA_DO_PAINEL });
+  it("with choice on the panel: the factory receives the panel model, with the provider and its key", async () => {
+    const { r, chamadas: calls, linhas: rows } = await call("followup_turn", { followup_turn: CHOICE_PANEL });
 
-    expect(chamadas).toHaveLength(1);
-    expect(chamadas[0]).toEqual({ provider: "openai", apiKey: "chave-openai", modelId: "gpt-5.6-luna" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toEqual({ provider: "openai", apiKey: "chave-openai", modelId: "gpt-5.6-luna" });
     expect(r.origem).toBe("binding");
-    // A linha de custo sai no ponto próprio — é o que separa o gasto do
-    // follow-up do da resposta na tela e na consulta por `purpose`.
-    expect(linhas).toHaveLength(1);
-    expect(linhas[0]![coluna.purpose]).toBe("followup_turn");
-    expect(linhas[0]![coluna.provider]).toBe("openai");
-    expect(linhas[0]![coluna.model]).toBe("gpt-5.6-luna");
-    expect(linhas[0]![coluna.origem]).toBe("binding");
+
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]![column.purpose]).toBe("followup_turn");
+    expect(rows[0]![column.provider]).toBe("openai");
+    expect(rows[0]![column.model]).toBe("gpt-5.6-luna");
+    expect(rows[0]![column.origem]).toBe("binding");
   });
 
-  it("sem escolha: o modelo da versão publicada, com a origem de sempre", async () => {
-    const { r, chamadas, linhas } = await chamar("followup_turn");
+  it("no choice: the model of the published version, with the same origin", async () => {
+    const { r, chamadas: calls, linhas: rows } = await call("followup_turn");
 
-    expect(chamadas).toEqual([{ provider: "anthropic", apiKey: "chave-anthropic", modelId: "claude-sonnet-5" }]);
+    expect(calls).toEqual([{ provider: "anthropic", apiKey: "chave-anthropic", modelId: "claude-sonnet-5" }]);
     expect(r.origem).toBe("agente_publicado");
-    expect(linhas[0]![coluna.purpose]).toBe("followup_turn");
-    expect(linhas[0]![coluna.origem]).toBe("agente_publicado");
+    expect(rows[0]![column.purpose]).toBe("followup_turn");
+    expect(rows[0]![column.origem]).toBe("agente_publicado");
   });
 
-  it("escolha DESLIGADA: volta à versão publicada", async () => {
-    const { chamadas, r } = await chamar("followup_turn", {
-      followup_turn: { ...ESCOLHA_DO_PAINEL, is_enabled: false },
+  it("choose OFF: return to the published version", async () => {
+    const { chamadas: calls, r } = await call("followup_turn", {
+      followup_turn: { ...CHOICE_PANEL, is_enabled: false },
     });
-    expect(chamadas).toEqual([{ provider: "anthropic", apiKey: "chave-anthropic", modelId: "claude-sonnet-5" }]);
+    expect(calls).toEqual([{ provider: "anthropic", apiKey: "chave-anthropic", modelId: "claude-sonnet-5" }]);
     expect(r.origem).toBe("agente_publicado");
   });
 
-  it("controle: `agent_turn` com o mesmo binding gravado para ele segue no modelo do agente", async () => {
-    // Sem este caso, um seam que aplicasse o binding a qualquer ponto passaria
-    // em tudo acima — e trocaria o modelo de quem opera o CRM.
-    const { chamadas, r, linhas } = await chamar("agent_turn", {
-      agent_turn: { ...ESCOLHA_DO_PAINEL, purpose: "agent_turn" },
-      followup_turn: ESCOLHA_DO_PAINEL,
+  it("control: `agent_turn` with the same binding recorded for it remains in the agent model", async () => {
+
+
+    const { chamadas: calls, r, linhas: rows } = await call("agent_turn", {
+      agent_turn: { ...CHOICE_PANEL, purpose: "agent_turn" },
+      followup_turn: CHOICE_PANEL,
     });
-    expect(chamadas).toEqual([{ provider: "anthropic", apiKey: "chave-anthropic", modelId: "claude-sonnet-5" }]);
+    expect(calls).toEqual([{ provider: "anthropic", apiKey: "chave-anthropic", modelId: "claude-sonnet-5" }]);
     expect(r.origem).toBe("agente_publicado");
-    expect(linhas[0]![coluna.purpose]).toBe("agent_turn");
+    expect(rows[0]![column.purpose]).toBe("agent_turn");
   });
 
-  it("o binding do follow-up não vaza para a resposta ao cliente", async () => {
-    // O cenário real: o painel tem a escolha SÓ do follow-up. A resposta lê o
-    // binding do PRÓPRIO ponto e não acha nada.
-    const { chamadas } = await chamar("agent_turn", { followup_turn: ESCOLHA_DO_PAINEL });
-    expect(chamadas).toEqual([{ provider: "anthropic", apiKey: "chave-anthropic", modelId: "claude-sonnet-5" }]);
+  it("the follow-up binding does not leak into the response to the client", async () => {
+
+
+    const { chamadas: calls } = await call("agent_turn", { followup_turn: CHOICE_PANEL });
+    expect(calls).toEqual([{ provider: "anthropic", apiKey: "chave-anthropic", modelId: "claude-sonnet-5" }]);
   });
 });

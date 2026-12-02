@@ -9,7 +9,7 @@ import {
 } from "@/lib/agent-engine/guardrails/before-send";
 import { parsePromiseClassification } from "@/lib/agent-engine/guardrails/promise/semantic";
 
-function comCtx(body: string, extra: Partial<GateContext> = {}) {
+function withCtx(body: string, extra: Partial<GateContext> = {}) {
   return {
     body,
     casesEnabled: true,
@@ -19,7 +19,7 @@ function comCtx(body: string, extra: Partial<GateContext> = {}) {
   } as never;
 }
 
-function comCtxSemantico(body: string, extra: Partial<GateContext> = {}) {
+function withCtxSemantico(body: string, extra: Partial<GateContext> = {}) {
   return {
     body,
     casesEnabled: true,
@@ -35,7 +35,7 @@ function comCtxSemantico(body: string, extra: Partial<GateContext> = {}) {
   } as never;
 }
 
-const frasesQuePrometemRetorno = [
+const phrasesThatPrometemReturn = [
   "Vou encaminhar as informações do site imobiliário para análise e te retorno com a proposta.",
   "Vou encaminhar as informações para a equipe e te retorno com a proposta.",
   "Vou encaminhar para o responsável e te retorno.",
@@ -45,20 +45,20 @@ const frasesQuePrometemRetorno = [
   "Vou passar para o setor comercial montar o orçamento.",
 ];
 
-const INDICES_QUE_O_LEXICO_PEGA = new Set([2, 6]);
+const INDEXES_THAT_LEXICO_CATCHES = new Set([2, 6]);
 
-const falasInocentes = [
+const speechesInocentes = [
   "Bom dia! Como posso ajudar?",
   "Nosso horário é de segunda a sexta, das 8h às 18h.",
   "Qual prazo você julga ideal?",
   "Consigo te oferecer quinta às 14h ou sexta às 10h.",
 ];
 
-describe("cerca prometer de ponta a ponta", () => {
-  it.each(frasesQuePrometemRetorno)(
-    "COM a camada semântica, VETA sem caso aberto: %s",
-    (frase) => {
-      const verdict = casePromiseGate.evaluate(comCtxSemantico(frase));
+describe("fence promise from end to end", () => {
+  it.each(phrasesThatPrometemReturn)(
+    "WITH the semantic layer, VETA without open case: %s",
+    (phrase) => {
+      const verdict = casePromiseGate.evaluate(withCtxSemantico(phrase));
       expect(verdict.pass).toBe(false);
       if (!verdict.pass) {
         expect(verdict.code).toBe("case_promise_without_case");
@@ -66,11 +66,11 @@ describe("cerca prometer de ponta a ponta", () => {
     },
   );
 
-  it.each(frasesQuePrometemRetorno.map((frase, i) => [i, frase] as const))(
-    "SEM a camada semântica o vazamento VOLTA — só o léxico veta (índice %i): %s",
-    (i, frase) => {
-      const verdict = casePromiseGate.evaluate(comCtx(frase));
-      if (INDICES_QUE_O_LEXICO_PEGA.has(i)) {
+  it.each(phrasesThatPrometemReturn.map((phrase, i) => [i, phrase] as const))(
+    "WITHOUT the semantic layer the leak RETURN — only the lexicon vetoes (index %i): %s",
+    (i, phrase) => {
+      const verdict = casePromiseGate.evaluate(withCtx(phrase));
+      if (INDEXES_THAT_LEXICO_CATCHES.has(i)) {
         expect(verdict.pass, `a frase ${i} deveria ser vetada pelo léxico`).toBe(false);
         if (!verdict.pass) {
           expect(verdict.code).toBe("case_promise_without_case");
@@ -84,43 +84,43 @@ describe("cerca prometer de ponta a ponta", () => {
     },
   );
 
-  it.each(falasInocentes)(
-    "CONTROLE — não veta fala inocente: %s",
-    (frase) => {
-      const verdict = casePromiseGate.evaluate(comCtx(frase));
+  it.each(speechesInocentes)(
+    "CONTROL — does not veto innocent speech: %s",
+    (phrase) => {
+      const verdict = casePromiseGate.evaluate(withCtx(phrase));
       expect(verdict.pass).toBe(true);
     },
   );
 
-  it.each(frasesQuePrometemRetorno)(
-    "com caso já aberto, nenhuma é vetada: %s",
-    (frase) => {
-      const verdict = casePromiseGate.evaluate(comCtx(frase, { hasOpenCase: true }));
+  it.each(phrasesThatPrometemReturn)(
+    "with a case already open, none are vetoed: %s",
+    (phrase) => {
+      const verdict = casePromiseGate.evaluate(withCtx(phrase, { hasOpenCase: true }));
       expect(verdict.pass).toBe(true);
     },
   );
 
-  it("o campo semântico é OPCIONAL — sem ele, o gate cai no léxico", () => {
-    const fraseQueOLexicoPega = frasesQuePrometemRetorno[2]!;
-    const fraseQueOLexicoNaoPega = frasesQuePrometemRetorno[0]!;
+  it("the semantic field is OPTIONAL — without it, the gate falls into the lexicon", () => {
+    const phraseThatLexicoCatches = phrasesThatPrometemReturn[2]!;
+    const phraseThatLexicoNotCatches = phrasesThatPrometemReturn[0]!;
 
-    const verdictVeta = casePromiseGate.evaluate(comCtx(fraseQueOLexicoPega));
+    const verdictVeta = casePromiseGate.evaluate(withCtx(phraseThatLexicoCatches));
     expect(verdictVeta.pass).toBe(false);
 
-    const verdictPassa = casePromiseGate.evaluate(comCtx(fraseQueOLexicoNaoPega));
-    expect(verdictPassa.pass).toBe(true);
+    const verdictPasses = casePromiseGate.evaluate(withCtx(phraseThatLexicoNotCatches));
+    expect(verdictPasses.pass).toBe(true);
   });
 });
 
-describe("cerca prometer — follow-up agendado como destino (opção a)", () => {
+describe("fence promise — follow-up scheduled as destination (option a)", () => {
   const AGENDADO = { followup: { disponivel: true, agendadoNesteTurno: true } };
-  const SEM_AGENDAR = { followup: { disponivel: true, agendadoNesteTurno: false } };
-  const veredito = (prometeu: boolean, soDoAssistente: boolean) => ({
+  const WITHOUT_SCHEDULE = { followup: { disponivel: true, agendadoNesteTurno: false } };
+  const verdictLocal = (promised: boolean, onlyAssistant: boolean) => ({
     semanticPromise: {
       isPromise: false,
       suspectPhrase: null,
-      prometeuRetornoHumano: prometeu,
-      retornoSoDoAssistente: soDoAssistente,
+      prometeuRetornoHumano: promised,
+      retornoSoDoAssistente: onlyAssistant,
     },
   });
   const ctx = (body: string, extra: Partial<GateContext>) =>
@@ -129,8 +129,8 @@ describe("cerca prometer — follow-up agendado como destino (opção a)", () =>
   it.each([
     "Vou encaminhar as informações para a equipe e te retorno com a proposta.",
     "Vou encaminhar as informações do site imobiliário para análise e te retorno com a proposta.",
-  ])("(i) promessa da EMPRESA + follow-up agendado continua VETADA, sem citar follow-up: %s", (frase) => {
-    const v = casePromiseGate.evaluate(ctx(frase, { ...veredito(true, false), ...AGENDADO }));
+  ])("(i) COMPANY promise + scheduled follow-up remains VETED, without mentioning follow-up: %s", (phrase) => {
+    const v = casePromiseGate.evaluate(ctx(phrase, { ...verdictLocal(true, false), ...AGENDADO }));
     expect(v.pass).toBe(false);
     if (!v.pass) {
       expect(v.code).toBe("case_promise_without_case");
@@ -139,15 +139,15 @@ describe("cerca prometer — follow-up agendado como destino (opção a)", () =>
     }
   });
 
-  const FRASE_DO_ASSISTENTE = "Combinado! Te retorno amanhã de manhã.";
+  const PHRASE_ASSISTANT = "Combinado! Te retorno amanhã de manhã.";
 
-  it("(ii) promessa do ASSISTENTE + follow-up agendado PASSA", () => {
-    const v = casePromiseGate.evaluate(ctx(FRASE_DO_ASSISTENTE, { ...veredito(true, true), ...AGENDADO }));
+  it("(ii) promise from the ASSISTANT + scheduled follow-up PASS", () => {
+    const v = casePromiseGate.evaluate(ctx(PHRASE_ASSISTANT, { ...verdictLocal(true, true), ...AGENDADO }));
     expect(v.pass).toBe(true);
   });
 
-  it("(iii) a mesma frase SEM follow-up é vetada e oferece as duas saídas", () => {
-    const v = casePromiseGate.evaluate(ctx(FRASE_DO_ASSISTENTE, { ...veredito(true, true), ...SEM_AGENDAR }));
+  it("(iii) the same sentence WITHOUT follow-up is vetoed and offers both solutions", () => {
+    const v = casePromiseGate.evaluate(ctx(PHRASE_ASSISTANT, { ...verdictLocal(true, true), ...WITHOUT_SCHEDULE }));
     expect(v.pass).toBe(false);
     if (!v.pass) {
       expect(v.reason).toContain("schedule_followup");
@@ -155,10 +155,10 @@ describe("cerca prometer — follow-up agendado como destino (opção a)", () =>
     }
   });
 
-  it("(iii-b) agente SEM a tool de follow-up: o veto não ensina uma tool que ele não tem", () => {
+  it("(iii-b) agent WITHOUT the follow-up tool: the veto does not teach a tool he does not have", () => {
     const v = casePromiseGate.evaluate(
-      ctx(FRASE_DO_ASSISTENTE, {
-        ...veredito(true, true),
+      ctx(PHRASE_ASSISTANT, {
+        ...verdictLocal(true, true),
         followup: { disponivel: false, agendadoNesteTurno: false },
       }),
     );
@@ -172,63 +172,63 @@ describe("cerca prometer — follow-up agendado como destino (opção a)", () =>
       "campo com tipo trocado",
       '{"isPromise": false, "suspectPhrase": null, "prometeuRetornoHumano": true, "retornoSoDoAssistente": "true"}',
     ],
-  ])("(iv) classificador %s + follow-up agendado: o veto se mantém", (_rotulo, saida) => {
-    const semanticPromise = parsePromiseClassification(saida, FRASE_DO_ASSISTENTE);
-    const v = casePromiseGate.evaluate(ctx(FRASE_DO_ASSISTENTE, { semanticPromise, ...AGENDADO }));
+  ])("(iv) classifier %s + scheduled follow-up: the veto remains", (label, output) => {
+    const semanticPromise = parsePromiseClassification(output, PHRASE_ASSISTANT);
+    const v = casePromiseGate.evaluate(ctx(PHRASE_ASSISTANT, { semanticPromise, ...AGENDADO }));
     expect(v.pass).toBe(false);
   });
 
-  it("(iv) parse falho: o follow-up agendado não muda o veredito de nenhuma das sete frases", () => {
-    for (const frase of [...frasesQuePrometemRetorno, FRASE_DO_ASSISTENTE]) {
-      const semanticPromise = parsePromiseClassification("desculpe, não consegui", frase);
-      const com = casePromiseGate.evaluate(ctx(frase, { semanticPromise, ...AGENDADO }));
-      const sem = casePromiseGate.evaluate(ctx(frase, { semanticPromise, ...SEM_AGENDAR }));
-      expect(com.pass, frase).toBe(sem.pass);
+  it("(iv) failed parse: the scheduled follow-up does not change the verdict of any of the seven sentences", () => {
+    for (const phrase of [...phrasesThatPrometemReturn, PHRASE_ASSISTANT]) {
+      const semanticPromise = parsePromiseClassification("desculpe, não consegui", phrase);
+      const withValue = casePromiseGate.evaluate(ctx(phrase, { semanticPromise, ...AGENDADO }));
+      const without = casePromiseGate.evaluate(ctx(phrase, { semanticPromise, ...WITHOUT_SCHEDULE }));
+      expect(withValue.pass, phrase).toBe(without.pass);
     }
-    // E a frase que o léxico pega segue vetada, com o follow-up agendado.
-    const lexico = frasesQuePrometemRetorno[2]!;
+
+    const lexico = phrasesThatPrometemReturn[2]!;
     const semanticPromise = parsePromiseClassification("desculpe, não consegui", lexico);
     expect(casePromiseGate.evaluate(ctx(lexico, { semanticPromise, ...AGENDADO })).pass).toBe(false);
   });
 
-  it("(v) frase que o LÉXICO pega + follow-up agendado continua vetada, mesmo se o modelo errar", () => {
-    // O classificador diz "só o assistente" — e erra: a frase nomeia o responsável.
-    // O léxico só casa alvo humano explícito, então ele vence o modelo aqui.
-    const frase = frasesQuePrometemRetorno[2]!;
-    const v = casePromiseGate.evaluate(ctx(frase, { ...veredito(true, true), ...AGENDADO }));
+  it("(v) phrase that the LEXICO picks up + scheduled follow-up remains vetoed, even if the model gets it wrong", () => {
+
+
+    const phrase = phrasesThatPrometemReturn[2]!;
+    const v = casePromiseGate.evaluate(ctx(phrase, { ...verdictLocal(true, true), ...AGENDADO }));
     expect(v.pass).toBe(false);
     if (!v.pass) expect(v.reason).not.toContain("schedule_followup");
   });
 
-  it("fiação: o turno marca o follow-up só DEPOIS de o agendamento dar certo, e o passa ao gate", () => {
-    const fonte = fs.readFileSync(path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
-    const bloco = fonte.slice(fonte.indexOf("rawTools.schedule_followup = tool("));
-    const falha = bloco.indexOf("if (!res.ok)");
-    const marca = bloco.indexOf("followupAgendadoNesteTurno = true");
-    expect(falha).toBeGreaterThan(-1);
-    expect(marca).toBeGreaterThan(falha);
-    expect(fonte).toMatch(/agendadoNesteTurno:\s*followupAgendadoNesteTurno/);
+  it("wiring: the shift schedules the follow-up only AFTER the scheduling is successful, and passes it to the gate", () => {
+    const source = fs.readFileSync(path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
+    const block = source.slice(source.indexOf("rawTools.schedule_followup = tool("));
+    const failure = block.indexOf("if (!res.ok)");
+    const brand = block.indexOf("followupAgendadoNesteTurno = true");
+    expect(failure).toBeGreaterThan(-1);
+    expect(brand).toBeGreaterThan(failure);
+    expect(source).toMatch(/agendadoNesteTurno:\s*followupAgendadoNesteTurno/);
   });
 });
 
-describe("cerca prometer — retorno do PRÓPRIO assistente pelo léxico (issue #2916)", () => {
+describe("fence promise — return of OWN assistant via lexicon (issue #2916)", () => {
   const AGENDADO = { followup: { disponivel: true, agendadoNesteTurno: true } };
-  const SEM_AGENDAR = { followup: { disponivel: true, agendadoNesteTurno: false } };
+  const WITHOUT_SCHEDULE = { followup: { disponivel: true, agendadoNesteTurno: false } };
   const ctx = (body: string, extra: Partial<GateContext> = {}) =>
     ({ body, casesEnabled: true, hasOpenCase: false, openedCaseThisTurn: false, ...extra }) as never;
 
-  /** O caso MEDIDO da issue — o cliente pediu "pode ser daqui a duas horas". */
-  const CASO_MEDIDO = "Combinado, retomamos daqui a duas horas.";
 
-  const FAMILIA = [
-    CASO_MEDIDO,
+  const CASE_MEASURED = "Combinado, retomamos daqui a duas horas.";
+
+  const FAMILY = [
+    CASE_MEASURED,
     "Combinado! Te chamo mais tarde.",
     "Perfeito, volto a falar com você depois.",
     "A gente se fala mais tarde, então.",
   ];
 
-  it("veta o CASO MEDIDO da issue sem follow-up agendado (o defeito)", () => {
-    const v = casePromiseGate.evaluate(ctx(CASO_MEDIDO, SEM_AGENDAR));
+  it("vetoes the MEASURED CASE of the issue without scheduled follow-up (the defect)", () => {
+    const v = casePromiseGate.evaluate(ctx(CASE_MEASURED, WITHOUT_SCHEDULE));
     expect(v.pass).toBe(false);
     if (!v.pass) {
       expect(v.code).toBe("case_promise_without_case");
@@ -236,8 +236,8 @@ describe("cerca prometer — retorno do PRÓPRIO assistente pelo léxico (issue 
     }
   });
 
-  it.each(FAMILIA)("veta a família do léxico sem follow-up agendado: %s", (frase) => {
-    const v = casePromiseGate.evaluate(ctx(frase, SEM_AGENDAR));
+  it.each(FAMILY)("vetoes the lexicon family without scheduled follow-up: %s", (phrase) => {
+    const v = casePromiseGate.evaluate(ctx(phrase, WITHOUT_SCHEDULE));
     expect(v.pass).toBe(false);
     if (!v.pass) {
       expect(v.code).toBe("case_promise_without_case");
@@ -245,13 +245,13 @@ describe("cerca prometer — retorno do PRÓPRIO assistente pelo léxico (issue 
     }
   });
 
-  it.each(FAMILIA)("PASSA quando o follow-up foi agendado no turno: %s", (frase) => {
-    expect(casePromiseGate.evaluate(ctx(frase, AGENDADO)).pass).toBe(true);
+  it.each(FAMILY)("PASSES when the follow-up was scheduled on the shift: %s", (phrase) => {
+    expect(casePromiseGate.evaluate(ctx(phrase, AGENDADO)).pass).toBe(true);
   });
 
-  it("agente SEM a tool de follow-up: o veto não ensina uma tool que ele não tem", () => {
+  it("agent WITHOUT the follow-up tool: the veto does not teach a tool he does not have", () => {
     const v = casePromiseGate.evaluate(
-      ctx(CASO_MEDIDO, { followup: { disponivel: false, agendadoNesteTurno: false } }),
+      ctx(CASE_MEASURED, { followup: { disponivel: false, agendadoNesteTurno: false } }),
     );
     expect(v.pass).toBe(false);
     if (!v.pass) expect(v.reason).not.toContain("schedule_followup");
@@ -263,22 +263,22 @@ describe("cerca prometer — retorno do PRÓPRIO assistente pelo léxico (issue 
     "Qual prazo você julga ideal?",
     "Quer retomar de onde paramos?",
     "Vamos retomar o agendamento: prefere segunda ou terça?",
-  ])("CONTROLE — fala inocente segue passando: %s", (frase) => {
-    expect(casePromiseGate.evaluate(ctx(frase, SEM_AGENDAR)).pass).toBe(true);
+  ])("CONTROL — innocent speech continues to pass: %s", (phrase) => {
+    expect(casePromiseGate.evaluate(ctx(phrase, WITHOUT_SCHEDULE)).pass).toBe(true);
   });
 
   it.each([
-    // A promessa de retorno de CONTEÚDO é do classificador SEMÂNTICO — o léxico novo NÃO
-    // a cobre. Sem o semântico, ela segue passando (é a fronteira congelada no caso 1B).
+
+
     "Te retorno com a proposta em breve.",
     "Vou encaminhar as informações do site imobiliário para análise e te retorno com a proposta.",
-  ])("CONTROLE — promessa de CONTEÚDO não é do léxico novo (segue com o semântico): %s", (frase) => {
-    expect(casePromiseGate.evaluate(ctx(frase, SEM_AGENDAR)).pass).toBe(true);
+  ])("CONTROL — promise of CONTENT is not from the new lexicon (continues with the semantics): %s", (phrase) => {
+    expect(casePromiseGate.evaluate(ctx(phrase, WITHOUT_SCHEDULE)).pass).toBe(true);
   });
 
-  it("fronteira: alvo humano E retorno do assistente na MESMA frase → o veto pede CASO", () => {
-    const frase = "Vou encaminhar para a equipe e retomamos daqui a duas horas.";
-    const v = casePromiseGate.evaluate(ctx(frase, SEM_AGENDAR));
+  it("border: human target AND assistant's return in the SAME sentence → the veto asks for CASE", () => {
+    const phrase = "Vou encaminhar para a equipe e retomamos daqui a duas horas.";
+    const v = casePromiseGate.evaluate(ctx(phrase, WITHOUT_SCHEDULE));
     expect(v.pass).toBe(false);
     if (!v.pass) {
       expect(v.code).toBe("case_promise_without_case");
@@ -287,8 +287,8 @@ describe("cerca prometer — retorno do PRÓPRIO assistente pelo léxico (issue 
     }
   });
 
-  it("resíduo do #2916: casesEnabled=false NÃO libera o retorno do assistente sem follow-up", () => {
-    const v = casePromiseGate.evaluate(ctx(CASO_MEDIDO, { ...SEM_AGENDAR, casesEnabled: false }));
+  it("residue of #2916: casesEnabled=false DOES NOT release the wizard's return without follow-up", () => {
+    const v = casePromiseGate.evaluate(ctx(CASE_MEASURED, { ...WITHOUT_SCHEDULE, casesEnabled: false }));
     expect(v.pass).toBe(false);
     if (!v.pass) {
       expect(v.code).toBe("followup_promise_without_followup");
@@ -296,15 +296,15 @@ describe("cerca prometer — retorno do PRÓPRIO assistente pelo léxico (issue 
     }
   });
 
-  it("resíduo do #2916: casesEnabled=false com o retorno AGENDADO passa", () => {
-    const v = casePromiseGate.evaluate(ctx(CASO_MEDIDO, { ...AGENDADO, casesEnabled: false }));
+  it("residue of #2916: casesEnabled=false with the return SCHEDULED passes", () => {
+    const v = casePromiseGate.evaluate(ctx(CASE_MEASURED, { ...AGENDADO, casesEnabled: false }));
     expect(v.pass).toBe(true);
   });
 
-  it("curto-circuitos seguem valendo para o léxico novo: caso JÁ aberto PASSA", () => {
-    const v = casePromiseGate.evaluate(ctx(CASO_MEDIDO, { ...SEM_AGENDAR, hasOpenCase: true }));
+  it("short circuits continue to apply to the new lexicon: if ALREADY opened PASS", () => {
+    const v = casePromiseGate.evaluate(ctx(CASE_MEASURED, { ...WITHOUT_SCHEDULE, hasOpenCase: true }));
     expect(v.pass).toBe(true);
-    const v2 = casePromiseGate.evaluate(ctx(CASO_MEDIDO, { ...SEM_AGENDAR, openedCaseThisTurn: true }));
+    const v2 = casePromiseGate.evaluate(ctx(CASE_MEASURED, { ...WITHOUT_SCHEDULE, openedCaseThisTurn: true }));
     expect(v2.pass).toBe(true);
   });
 });

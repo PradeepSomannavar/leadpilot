@@ -19,7 +19,7 @@ const { buildMcpTurnTools } = await import("@/lib/agent-engine/edge/crm/mcp-tool
 
 const TOOLS = ["crm_schedule_followup", "crm_list_followups", "crm_cancel_followup"];
 
-const supabaseSemServidorExterno = {
+const supabaseWithoutServerExterno = {
   from: () => ({
     select: () => ({
       eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
@@ -27,10 +27,10 @@ const supabaseSemServidorExterno = {
   }),
 };
 
-async function idsEntreguesAoModelo(followup: unknown): Promise<string[]> {
+async function idsDeliveredToTemplate(followup: unknown): Promise<string[]> {
   const agentConfig = { agentId: "agente-1", toolIds: TOOLS, pipelineIds: [], followup };
   const out = await buildMcpTurnTools(
-    { supabase: supabaseSemServidorExterno as never },
+    { supabase: supabaseWithoutServerExterno as never },
     { organizationId: "org-1", jobId: "job-1", contactId: null },
     agentConfig as never,
     { warn: vi.fn() } as never,
@@ -44,20 +44,20 @@ beforeEach(() => {
   pickToolsFromMcp.mockClear();
 });
 
-describe("buildMcpTurnTools respeita followup.callback_enabled", () => {
-  it("desligado: o criador de retorno não chega ao modelo; consultar e cancelar ficam", async () => {
-    const ids = await idsEntreguesAoModelo({ enabled: true, callback_enabled: false });
+describe("buildMcpTurnTools respects followup.callback_enabled", () => {
+  it("off: return creator does not reach the model; consult and cancel are", async () => {
+    const ids = await idsDeliveredToTemplate({ enabled: true, callback_enabled: false });
     expect(ids).not.toContain("crm_schedule_followup");
     expect(ids).toEqual(["crm_list_followups", "crm_cancel_followup"]);
   });
 
-  it("controle: versão legada sem o campo entrega as três", async () => {
-    const ids = await idsEntreguesAoModelo({ enabled: false, flow_pointer_ids: [] });
+  it("control: legacy version without the field delivers all three", async () => {
+    const ids = await idsDeliveredToTemplate({ enabled: false, flow_pointer_ids: [] });
     expect(ids).toEqual(TOOLS);
   });
 
-  it("controle: ligado explícito entrega as três", async () => {
-    const ids = await idsEntreguesAoModelo({ enabled: false, callback_enabled: true });
+  it("control: explicit on delivers all three", async () => {
+    const ids = await idsDeliveredToTemplate({ enabled: false, callback_enabled: true });
     expect(ids).toEqual(TOOLS);
   });
 });

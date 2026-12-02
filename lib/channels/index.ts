@@ -1,7 +1,3 @@
-/**
- * A porta de entrada do seam. Feature nenhuma importa `lib/waha/*` direto —
- * pede o adapter do provider da conversa e o descritor de capabilities.
- */
 import { datafyAdapter } from "./adapters/datafy";
 import { metaCloudAdapter } from "./adapters/meta-cloud";
 import { telegramAdapter } from "./adapters/telegram";
@@ -10,10 +6,6 @@ import { socialAdapter } from "./social/adapter";
 import { zernioAdapter } from "./adapters/zernio";
 import type { ChannelAdapter, ChannelProvider, ProviderDeMensagem } from "./types";
 
-/**
- * Um adapter por provider de MENSAGEM. `wacalls` não entra: ele não endereça
- * destinatário nem envia envelope — ver `ProviderDeMensagem` em `./types`.
- */
 const ADAPTERS: Record<ProviderDeMensagem, ChannelAdapter | null> = {
   waha: wahaAdapter,
   meta_cloud: metaCloudAdapter,
@@ -33,10 +25,6 @@ export function getAdapter(provider: ChannelProvider): ChannelAdapter {
   return adapter;
 }
 
-/**
- * Os providers cujo adapter sabe perguntar se um número TEM conta
- * (`numeroTemConta`). Derivado dos adapters, não de uma lista à
- */
 export function provedoresQueConferemNumero(): ProviderDeMensagem[] {
   return (Object.keys(ADAPTERS) as ProviderDeMensagem[]).filter(
     (p) => typeof ADAPTERS[p]?.numeroTemConta === "function",

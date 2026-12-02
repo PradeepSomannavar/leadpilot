@@ -1,7 +1,6 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-/** A CHAVE QUE FAZ O MATERIAL VIRAR CONHECIMENTO — dita na tela, resolvida ali. */
 import { useState } from "react";
 import Link from "next/link";
 import { KeyRound, CheckCircle2, TriangleAlert } from "lucide-react";
@@ -28,11 +27,11 @@ import type { EstadoDaChave } from "@/lib/ai/embeddings/estado";
 
 export type { EstadoDaChave };
 
-type ProvedorDaChave = "openai" | "openrouter" | "google";
+type ProviderOfKey = "openai" | "openrouter" | "google";
 
-const NOME_DO_PROVEDOR: Record<ProvedorDaBase, string> = { openai: "OpenAI", google: "Google" };
+const NAME_OF_PROVIDER: Record<ProvedorDaBase, string> = { openai: "OpenAI", google: "Google" };
 
-const ONDE_PEGAR: Record<ProvedorDaChave, { url: string; texto: string; placeholder: string }> = {
+const WHERE_GET: Record<ProviderOfKey, { url: string; texto: string; placeholder: string }> = {
   openai: {
     url: "https://platform.openai.com/api-keys",
     texto: "platform.openai.com/api-keys",
@@ -48,56 +47,52 @@ const ONDE_PEGAR: Record<ProvedorDaChave, { url: string; texto: string; placehol
 
 interface Props {
   estado: EstadoDaChave;
-  /** Chamado depois de cadastrar uma chave, para a tela recarregar o estado. */
   onChaveCadastrada: () => void;
 }
 
-export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
+export function ChaveDeConhecimento({ estado: state, onChaveCadastrada: onKeyRegistered }: Props) {
   const t = useT();
-  const [abrindo, setAbrindo] = useState(false);
-  // A base já tem família e a chave dela sumiu: o cadastro começa nela.
-  const semChave = estado.familia_sem_chave;
-  const [provedor, setProvedor] = useState<ProvedorDaChave>(semChave ?? "openai");
-  const [rotulo, setRotulo] = useState("");
-  const [chave, setChave] = useState("");
-  const [enviando, setEnviando] = useState(false);
-  const nomeDaChave =
-    provedor === "openrouter"
+  const [opening, setOpening] = useState(false);
+  const withoutKey = state.familia_sem_chave;
+  const [providerLocal, setProvider] = useState<ProviderOfKey>(withoutKey ?? "openai");
+  const [labelLocal, setLabel] = useState("");
+  const [keyLocal, setKey] = useState("");
+  const [sending, setSending] = useState(false);
+  const nameOfKey =
+    providerLocal === "openrouter"
       ? t("OpenRouter key")
-      : provedor === "google"
+      : providerLocal === "google"
         ? t("Google key")
         : t("OpenAI key");
 
-  async function cadastrar() {
-    if (chave.trim().length < 8) {
+  async function register() {
+    if (keyLocal.trim().length < 8) {
       toast.error(t("Paste the whole key before saving."));
       return;
     }
-    setEnviando(true);
+    setSending(true);
     try {
       await apiClient.post("/api/v1/ai/credentials", {
-        provider: provedor,
-        label: rotulo.trim() || nomeDaChave,
-        api_key: chave.trim(),
+        provider: providerLocal,
+        label: labelLocal.trim() || nameOfKey,
+        api_key: keyLocal.trim(),
       });
       toast.success(t("Key saved. We're checking it with the provider — this takes a few seconds."));
-      setChave("");
-      setAbrindo(false);
-      // Quem recarrega até a validação voltar é o `refetchInterval` do hook:
-      onChaveCadastrada();
+      setKey("");
+      setOpening(false);
+      onKeyRegistered();
     } catch (err) {
       showApiError(err);
     } finally {
-      setEnviando(false);
+      setSending(false);
     }
   }
 
-  // A chave existe e ainda não serve: a validação com o provedor está em curso.
-  const conferindo =
-    !estado.pode_indexar &&
-    estado.credenciais_embedding.some((c) => c.is_active && !c.validated_at && !c.validation_error);
+  const checking =
+    !state.pode_indexar &&
+    state.credenciais_embedding.some((c) => c.is_active && !c.validated_at && !c.validation_error);
 
-  if (conferindo) {
+  if (checking) {
     return (
       <div
         data-testid="conhecimento-chave-conferindo"
@@ -109,7 +104,7 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
     );
   }
 
-  if (estado.pode_indexar) {
+  if (state.pode_indexar) {
     return (
       <div
         data-testid="conhecimento-chave-ok"
@@ -118,27 +113,25 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
         <CheckCircle2 className="h-3.5 w-3.5 text-success-fg" aria-hidden />
         <span>
           {t("Ready to prepare material.")}{" "}
-          {estado.chave_em_uso ? (
+          {state.chave_em_uso ? (
             <>
               {t("Using the key")}{" "}
-              <span className="font-medium text-foreground">{estado.chave_em_uso}</span>.
+              <span className="font-medium text-foreground">{state.chave_em_uso}</span>.
             </>
           ) : (
-            // `explicacao` e `avisos` vêm do servidor, de catálogos fechados
-            // (`EXPLICACAO_DA_ORIGEM` em `lib/ai/embeddings/chave.ts`).
-            estado.explicacao ? t(estado.explicacao) : null
+            state.explicacao ? t(state.explicacao) : null
           )}
         </span>
-        {estado.avisos.map((a) => (
+        {state.avisos.map((a) => (
           <span key={a} className="w-full text-warning-fg">
             {t(a)}
           </span>
         ))}
-        {estado.provedor ? (
-          <TrocaDeProvedor
-            atual={estado.provedor}
-            destino={estado.pode_trocar_para}
-            onTrocado={onChaveCadastrada}
+        {state.provedor ? (
+          <ChangeOfProvider
+            atual={state.provedor}
+            destino={state.pode_trocar_para}
+            onTrocado={onKeyRegistered}
           />
         ) : null}
       </div>
@@ -154,16 +147,15 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
         <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning-fg" aria-hidden />
         <div className="space-y-1">
           <h3 className="text-sm font-medium">
-            {semChave === "google"
+            {withoutKey === "google"
               ? t("The knowledge base is prepared by Google, and the Google key is no longer usable")
-              : semChave === "openai"
+              : withoutKey === "openai"
                 ? t("The knowledge base is prepared by OpenAI, and there's no usable OpenAI key left")
                 : t("An embedding key is missing for the agent to learn your material")}
           </h3>
           <p className="text-xs text-text-muted">
-            {semChave
-              ? // Falha aberta na informação: outra chave cadastrada NÃO assume
-              // sozinha — perguntar com outro modelo não acharia nada do que …
+            {withoutKey
+              ?
                 t(
                   "The agent can't query the material until this is resolved. Keys from another provider aren't used on their own: material that's already prepared can only be found with the same provider. Register the key again or switch providers, which rebuilds the knowledge base.",
                 )
@@ -173,15 +165,15 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
           </p>
         </div>
       </div>
-      {semChave ? (
-        <TrocaDeProvedor
-          atual={semChave}
-          destino={estado.pode_trocar_para}
-          onTrocado={onChaveCadastrada}
+      {withoutKey ? (
+        <ChangeOfProvider
+          atual={withoutKey}
+          destino={state.pode_trocar_para}
+          onTrocado={onKeyRegistered}
         />
       ) : null}
 
-      {abrindo ? (
+      {opening ? (
         <div className="space-y-3">
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">{t("Embedding key provider")}</legend>
@@ -191,9 +183,9 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
                   type="radio"
                   name="embedding-provider"
                   value="openai"
-                  checked={provedor === "openai"}
-                  onChange={() => setProvedor("openai")}
-                  disabled={enviando}
+                  checked={providerLocal === "openai"}
+                  onChange={() => setProvider("openai")}
+                  disabled={sending}
                 />
                 OpenAI
               </label>
@@ -203,9 +195,9 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
                   name="embedding-provider"
                   value="openrouter"
                   data-testid="conhecimento-provedor-openrouter"
-                  checked={provedor === "openrouter"}
-                  onChange={() => setProvedor("openrouter")}
-                  disabled={enviando}
+                  checked={providerLocal === "openrouter"}
+                  onChange={() => setProvider("openrouter")}
+                  disabled={sending}
                 />
                 OpenRouter
               </label>
@@ -215,9 +207,9 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
                   name="embedding-provider"
                   value="google"
                   data-testid="conhecimento-provedor-google"
-                  checked={provedor === "google"}
-                  onChange={() => setProvedor("google")}
-                  disabled={enviando}
+                  checked={providerLocal === "google"}
+                  onChange={() => setProvider("google")}
+                  disabled={sending}
                 />
                 Google
               </label>
@@ -230,33 +222,33 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
             <Label htmlFor="chave-rotulo">{t("What you want to call this key")}</Label>
             <Input
               id="chave-rotulo"
-              value={rotulo}
-              onChange={(e) => setRotulo(e.target.value)}
-              placeholder={nomeDaChave}
-              disabled={enviando}
+              value={labelLocal}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder={nameOfKey}
+              disabled={sending}
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="chave-valor">{nomeDaChave}</Label>
+            <Label htmlFor="chave-valor">{nameOfKey}</Label>
             <Input
               id="chave-valor"
               data-testid="conhecimento-chave-input"
               type="password"
-              placeholder={ONDE_PEGAR[provedor].placeholder}
-              value={chave}
-              onChange={(e) => setChave(e.target.value)}
-              disabled={enviando}
+              placeholder={WHERE_GET[providerLocal].placeholder}
+              value={keyLocal}
+              onChange={(e) => setKey(e.target.value)}
+              disabled={sending}
               autoComplete="off"
             />
             <p className="text-xs text-text-muted">
               {t("You get it from")}{" "}
               <a
-                href={ONDE_PEGAR[provedor].url}
+                href={WHERE_GET[providerLocal].url}
                 target="_blank"
                 rel="noreferrer"
                 className="font-medium text-foreground underline underline-offset-4"
               >
-                {ONDE_PEGAR[provedor].texto}
+                {WHERE_GET[providerLocal].texto}
               </a>
               . {t("It's stored encrypted and never appears on screen again.")}
             </p>
@@ -264,13 +256,13 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
           <div className="flex gap-2">
             <Button
               size="sm"
-              onClick={cadastrar}
-              disabled={enviando}
+              onClick={register}
+              disabled={sending}
               data-testid="conhecimento-chave-salvar"
             >
-              {enviando ? t("Saving…") : t("Save key")}
+              {sending ? t("Saving…") : t("Save key")}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setAbrindo(false)} disabled={enviando}>
+            <Button variant="outline" size="sm" onClick={() => setOpening(false)} disabled={sending}>
               {t("Cancel")}
             </Button>
           </div>
@@ -280,7 +272,7 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => setAbrindo(true)}
+            onClick={() => setOpening(true)}
             data-testid="conhecimento-cadastrar-chave"
           >
             <KeyRound className="mr-2 h-3.5 w-3.5" aria-hidden />
@@ -301,49 +293,45 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
   );
 }
 
-/**
- * "Quem prepara a base" + a troca. O diálogo é o aviso: trocar refaz a base
- * inteira, e até o indexador terminar o agente não acha o que ainda não foi …
- */
-function TrocaDeProvedor({
-  atual,
-  destino,
-  onTrocado,
+function ChangeOfProvider({
+  atual: current,
+  destino: destination,
+  onTrocado: onSwitched,
 }: {
   atual: ProvedorDaBase;
   destino: ProvedorDaBase | null;
   onTrocado: () => void;
 }) {
   const t = useT();
-  const [aberto, setAberto] = useState(false);
-  const [trocando, setTrocando] = useState(false);
+  const [openLocal, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
 
-  async function trocar() {
-    if (!destino) return;
-    setTrocando(true);
+  async function switchLocal() {
+    if (!destination) return;
+    setSwitching(true);
     try {
       const r = await apiClient.put<{ data: { fila: { total: number; emitidos: number } | null } }>(
         "/api/v1/ai/knowledge/provedor",
-        { provedor: destino },
+        { provedor: destination },
       );
-      const fila = r.data.fila;
-      if (fila && fila.emitidos < fila.total) {
+      const queue = r.data.fila;
+      if (queue && queue.emitidos < queue.total) {
         toast.warning(
           t("Provider switched, but part of the material didn't enter the queue. Use “Prepare everything again”."),
         );
-      } else if (!fila) {
+      } else if (!queue) {
         toast.warning(
           t("Provider switched, but the knowledge base didn't start rebuilding. Use “Prepare everything again”."),
         );
       } else {
         toast.success(t("Provider switched. The knowledge base is being rebuilt."));
       }
-      setAberto(false);
-      onTrocado();
+      setOpen(false);
+      onSwitched();
     } catch (err) {
       showApiError(err);
     } finally {
-      setTrocando(false);
+      setSwitching(false);
     }
   }
 
@@ -351,19 +339,19 @@ function TrocaDeProvedor({
     <span data-testid="conhecimento-provedor" className="flex w-full flex-wrap items-center gap-2">
       <span>
         {t("Who prepares the knowledge base:")}{" "}
-        <span className="font-medium text-foreground">{NOME_DO_PROVEDOR[atual]}</span>.
+        <span className="font-medium text-foreground">{NAME_OF_PROVIDER[current]}</span>.
       </span>
-      {destino ? (
+      {destination ? (
         <Button
           size="sm"
           variant="outline"
           className="h-7 text-xs"
-          onClick={() => setAberto(true)}
+          onClick={() => setOpen(true)}
           data-testid="conhecimento-trocar-provedor"
         >
-          {destino === "google" ? t("Switch to Google") : t("Switch to OpenAI")}
+          {destination === "google" ? t("Switch to Google") : t("Switch to OpenAI")}
         </Button>
-      ) : atual === "openai" ? (
+      ) : current === "openai" ? (
         <span>
           {t("To use Google, register its key in")}{" "}
           <Link
@@ -375,11 +363,11 @@ function TrocaDeProvedor({
           .
         </span>
       ) : null}
-      <AlertDialog open={aberto} onOpenChange={(v) => !trocando && setAberto(v)}>
+      <AlertDialog open={openLocal} onOpenChange={(v) => !switching && setOpen(v)}>
         <AlertDialogContent data-testid="conhecimento-trocar-provedor-dialogo">
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {destino === "google"
+              {destination === "google"
                 ? t("Switching to Google rebuilds the entire knowledge base")
                 : t("Switching to OpenAI rebuilds the entire knowledge base")}
             </AlertDialogTitle>
@@ -390,16 +378,16 @@ function TrocaDeProvedor({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={trocando}>{t("Cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={switching}>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault();
-                void trocar();
+                void switchLocal();
               }}
-              disabled={trocando}
+              disabled={switching}
               data-testid="conhecimento-trocar-provedor-confirmar"
             >
-              {trocando ? t("Switching…") : t("Switch and rebuild the knowledge base")}
+              {switching ? t("Switching…") : t("Switch and rebuild the knowledge base")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -4,11 +4,11 @@ import userEvent from "@testing-library/user-event";
 
 import { ApiError } from "@/lib/api/types";
 
-type Tradutor = (texto: string) => string;
+type Translator = (text: string) => string;
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => ((texto: string) => texto) as Tradutor }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => ((textLocal: string) => textLocal) as Translator }));
 
-const { sendMutate, noteMutate, erroDoEnvio } = vi.hoisted(() => ({
+const { sendMutate, noteMutate, erroDoEnvio: errorOfSending } = vi.hoisted(() => ({
   sendMutate: vi.fn(),
   noteMutate: vi.fn(),
   erroDoEnvio: { valor: null as unknown },
@@ -16,9 +16,9 @@ const { sendMutate, noteMutate, erroDoEnvio } = vi.hoisted(() => ({
 
 vi.mock("@/hooks/inbox/useSendMessage", () => ({
   useSendMessage: () => ({
-    mutate: (entrada: unknown, opcoes?: { onError?: (e: unknown) => void }) => {
-      sendMutate(entrada);
-      if (erroDoEnvio.valor) opcoes?.onError?.(erroDoEnvio.valor);
+    mutate: (entry: unknown, options?: { onError?: (e: unknown) => void }) => {
+      sendMutate(entry);
+      if (errorOfSending.valor) options?.onError?.(errorOfSending.valor);
     },
     isPending: false,
   }),
@@ -44,8 +44,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 vi.mock("@/lib/inbox/clipboard-image", () => ({ imagemDoClipboard: vi.fn(() => null) }));
 vi.mock("@/lib/notifications/mentions", () => ({
   embutirMencoes: vi.fn((body: string) => body),
-  podarMencoesDaEdicao: vi.fn((_antes: string, _depois: string, m: unknown) => m),
-  podarMencoes: vi.fn((_texto: string, m: unknown) => m),
+  podarMencoesDaEdicao: vi.fn((_before: string, _after: string, m: unknown) => m),
+  podarMencoes: vi.fn((_text: string, m: unknown) => m),
   resolverMencao: vi.fn(() => null),
 }));
 vi.mock("@/lib/messaging/contact-card", () => ({ resolveSharedContact: vi.fn() }));
@@ -75,75 +75,71 @@ vi.mock("@/components/inbox/composer/EmojiButton", () => ({ EmojiButton: () => n
 
 import { Composer } from "./Composer";
 
-const CONVERSA = "conv-1";
-const CONVERSA_NOVA = "conv-nova";
+const CONVERSATION = "conv-1";
+const CONVERSATION_NEW = "conv-nova";
 
-/** A recusa real da rota, com o detalhe que a #3732 passou a mandar. */
-function recusaComContinua(nome: string | null, propria = false) {
+function rejectionWithContinues(nameLocal: string | null, own = false) {
   return new ApiError(
     409,
     "conversa_em_numero_de_outro_atendente",
     {
       channel_session_id: "sessao-do-colega",
-      conversa_que_continua: { id: CONVERSA_NOVA, nome, propria },
+      conversa_que_continua: { id: CONVERSATION_NEW, nome: nameLocal, propria: own },
     },
     "req-3732",
     "Esta conversa está no número de outro atendente.",
   );
 }
 
-function renderComposer(onAbrirConversa: (id: string) => void = vi.fn()) {
-  const vista = render(
-    <Composer conversationId={CONVERSA} onAbrirConversa={onAbrirConversa} />,
+function renderComposer(onOpenConversation: (id: string) => void = vi.fn()) {
+  const view = render(
+    <Composer conversationId={CONVERSATION} onAbrirConversa={onOpenConversation} />,
   );
-  return { ...vista, onAbrirConversa };
+  return { ...view, onAbrirConversa: onOpenConversation };
 }
 
 beforeEach(() => {
   sendMutate.mockReset();
   noteMutate.mockReset();
-  erroDoEnvio.valor = null;
+  errorOfSending.valor = null;
 });
 
-describe("#3732 — a recusa do envio leva para a conversa que continua", () => {
-  it("⭐ a faixa diz para onde ir e o botão abre a conversa nova", async () => {
-    erroDoEnvio.valor = recusaComContinua("Bruno Vendedor");
-    const { onAbrirConversa } = renderComposer();
+describe("#3732 — send rejection leads to the continuing conversation", () => {
+  it("⭐ The banner states where to go and its button opens the new conversation", async () => {
+    errorOfSending.valor = rejectionWithContinues("Bruno Vendedor");
+    const { onAbrirConversa: onOpenConversationLocal } = renderComposer();
 
-    const campo = screen.getByLabelText("Message") as HTMLTextAreaElement;
-    fireEvent.change(campo, { target: { value: "bom dia" } });
+    const field = screen.getByLabelText("Message") as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: "bom dia" } });
     await userEvent.click(screen.getByLabelText("Send"));
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
-    const faixa = screen.getByTestId("conversa-continua-em-outro-numero");
-    expect(faixa).toHaveTextContent("on Bruno Vendedor's number");
-    expect(faixa).toHaveTextContent("Open that conversation to reply.");
+    const banner = screen.getByTestId("conversa-continua-em-outro-numero");
+    expect(banner).toHaveTextContent("on Bruno Vendedor's number");
+    expect(banner).toHaveTextContent("Open that conversation to reply.");
 
     await userEvent.click(screen.getByRole("button", { name: "Open the conversation" }));
-    expect(onAbrirConversa).toHaveBeenCalledWith(CONVERSA_NOVA);
+    expect(onOpenConversationLocal).toHaveBeenCalledWith(CONVERSATION_NEW);
   });
 
-  it("a caixa fica TRAVADA enquanto a faixa está de pé", async () => {
-    erroDoEnvio.valor = recusaComContinua("Ana Vendedora", true);
+  it("The box stays LOCKED while the banner is present", async () => {
+    errorOfSending.valor = rejectionWithContinues("Ana Vendedora", true);
     renderComposer();
 
-    const campo = screen.getByLabelText("Message") as HTMLTextAreaElement;
-    fireEvent.change(campo, { target: { value: "bom dia" } });
+    const fieldLocal = screen.getByLabelText("Message") as HTMLTextAreaElement;
+    fireEvent.change(fieldLocal, { target: { value: "bom dia" } });
     await userEvent.click(screen.getByLabelText("Send"));
 
-    // Depois da recusa: o campo desabilitado — é o MESMO `isDisabled` de
-    // sempre (o que trava campo, anexo, emoji e envio), não um segundo caminho.
     expect(screen.getByLabelText("Message")).toBeDisabled();
     expect(screen.getByLabelText("Send")).toBeDisabled();
 
-    // E a frase é a do PRÓPRIO número, não a de outra pessoa.
     expect(screen.getByTestId("conversa-continua-em-outro-numero")).toHaveTextContent(
       "This conversation continues on your number, in another conversation with the same contact.",
     );
   });
 
-  it("CONTROLE: recusa sem a conversa que continua não monta faixa nenhuma", async () => {
-    erroDoEnvio.valor = new ApiError(
+  it("CONTROL: rejection without a continuing conversation mounts no banner", async () => {
+    errorOfSending.valor = new ApiError(
       409,
       "conversa_em_numero_de_outro_atendente",
       { channel_session_id: "sessao-do-colega" },
@@ -152,8 +148,8 @@ describe("#3732 — a recusa do envio leva para a conversa que continua", () => 
     );
     renderComposer();
 
-    const campo = screen.getByLabelText("Message") as HTMLTextAreaElement;
-    fireEvent.change(campo, { target: { value: "bom dia" } });
+    const fieldLocal2 = screen.getByLabelText("Message") as HTMLTextAreaElement;
+    fireEvent.change(fieldLocal2, { target: { value: "bom dia" } });
     await userEvent.click(screen.getByLabelText("Send"));
 
     expect(screen.queryByTestId("conversa-continua-em-outro-numero")).toBeNull();

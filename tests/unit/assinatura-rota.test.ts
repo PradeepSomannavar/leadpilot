@@ -11,7 +11,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const estado: { settings: Record<string, unknown>; erroDeLeitura: boolean; updates: unknown[] } = {
+const state: { settings: Record<string, unknown>; erroDeLeitura: boolean; updates: unknown[] } = {
   settings: {},
   erroDeLeitura: false,
   updates: [],
@@ -23,15 +23,15 @@ vi.mock("@/lib/supabase/admin", () => ({
       select: () => ({
         eq: () => ({
           maybeSingle: async () =>
-            estado.erroDeLeitura
+            state.erroDeLeitura
               ? { data: null, error: { message: "falhou" } }
-              : { data: { settings: estado.settings }, error: null },
+              : { data: { settings: state.settings }, error: null },
         }),
       }),
       update: (patch: { settings: Record<string, unknown> }) => ({
         eq: async () => {
-          estado.updates.push(patch);
-          estado.settings = patch.settings;
+          state.updates.push(patch);
+          state.settings = patch.settings;
           return { error: null };
         },
       }),
@@ -41,7 +41,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 const { GET, PATCH } = await import("@/app/api/v1/settings/assinatura/route");
 
-function sessao(role: Role) {
+function session(role: Role) {
   const user: AuthUser = {
     id: "22222222-2222-4222-8222-222222222222",
     email: "a@example.com",
@@ -58,34 +58,34 @@ function sessao(role: Role) {
   );
 }
 
-const patch = (corpo: unknown) =>
+const patch = (body: unknown) =>
   PATCH(
     new NextRequest("http://localhost/api/v1/settings/assinatura", {
       method: "PATCH",
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(body),
       headers: { "content-type": "application/json" },
     }),
   );
 
 beforeEach(() => {
-  estado.settings = { routing: { mode: "round_robin" }, campanhas: { x: 1 } };
-  estado.erroDeLeitura = false;
-  estado.updates = [];
+  state.settings = { routing: { mode: "round_robin" }, campanhas: { x: 1 } };
+  state.erroDeLeitura = false;
+  state.updates = [];
   vi.mocked(audit).mockClear();
 });
 
-describe("/api/v1/settings/assinatura", () => {
-  it("GET sem a chave devolve o padrão: tudo desligado", async () => {
-    sessao("manager");
-    const corpo = await (await GET()).json();
-    expect(corpo.data).toEqual({ humanos: false, ia: false, nome_ia: "Assistente Virtual", por_agente: false });
+describe("/api/v1/settings/signature", () => {
+  it("GET without the key returns the default: all off", async () => {
+    session("manager");
+    const body = await (await GET()).json();
+    expect(body.data).toEqual({ humanos: false, ia: false, nome_ia: "Assistente Virtual", por_agente: false });
   });
 
-  it("PATCH grava a chave SEM apagar as outras, e audita", async () => {
-    sessao("manager");
+  it("PATCH records the key WITHOUT erasing the others, and audits", async () => {
+    session("manager");
     const res = await patch({ humanos: true, ia: true, nome_ia: "Bia" });
     expect(res.status).toBe(200);
-    expect(estado.settings).toEqual({
+    expect(state.settings).toEqual({
       routing: { mode: "round_robin" },
       campanhas: { x: 1 },
       assinatura_mensagens: { humanos: true, ia: true, nome_ia: "Bia", por_agente: false },
@@ -95,18 +95,18 @@ describe("/api/v1/settings/assinatura", () => {
     );
   });
 
-  it("PATCH grava o interruptor `por_agente` (#3310), e o GET o devolve", async () => {
-    sessao("manager");
+  it("PATCH writes switch `por_agente` (#3310), and GET returns it", async () => {
+    session("manager");
     expect((await patch({ humanos: false, ia: true, nome_ia: "Bia", por_agente: true })).status).toBe(200);
-    expect(estado.settings.assinatura_mensagens).toEqual({ humanos: false, ia: true, nome_ia: "Bia", por_agente: true });
+    expect(state.settings.assinatura_mensagens).toEqual({ humanos: false, ia: true, nome_ia: "Bia", por_agente: true });
     expect((await (await GET()).json()).data.por_agente).toBe(true);
   });
 
-  it("PATCH sem `por_agente` (cliente anterior ao #3310) mantém o que está gravado", async () => {
-    sessao("manager");
-    estado.settings = { assinatura_mensagens: { humanos: true, ia: true, nome_ia: "Bia", por_agente: true } };
+  it("PATCH without `por_agente` (client before #3310) keeps what is recorded", async () => {
+    session("manager");
+    state.settings = { assinatura_mensagens: { humanos: true, ia: true, nome_ia: "Bia", por_agente: true } };
     expect((await patch({ humanos: true, ia: true, nome_ia: "Bia 2" })).status).toBe(200);
-    expect(estado.settings.assinatura_mensagens).toEqual({ humanos: true, ia: true, nome_ia: "Bia 2", por_agente: true });
+    expect(state.settings.assinatura_mensagens).toEqual({ humanos: true, ia: true, nome_ia: "Bia 2", por_agente: true });
   });
 
   it.each([
@@ -115,22 +115,22 @@ describe("/api/v1/settings/assinatura", () => {
     ["quebra de linha", { humanos: true, ia: true, nome_ia: "Bia\nBot" }],
     ["nome vazio", { humanos: true, ia: true, nome_ia: "   " }],
     ["booleano como texto", { humanos: "true", ia: true, nome_ia: "Bia" }],
-  ])("PATCH recusa %s (422) e não grava", async (_rotulo, corpo) => {
-    sessao("manager");
-    expect((await patch(corpo)).status).toBe(422);
-    expect(estado.updates).toHaveLength(0);
+  ])("PATCH refuses %s (422) and does not write", async (label, body) => {
+    session("manager");
+    expect((await patch(body)).status).toBe(422);
+    expect(state.updates).toHaveLength(0);
   });
 
-  it("leitura que falhou NÃO vira gravação (apagaria o settings inteiro)", async () => {
-    sessao("manager");
-    estado.erroDeLeitura = true;
+  it("Failed reading does NOT become recording (it would delete the entire settings)", async () => {
+    session("manager");
+    state.erroDeLeitura = true;
     expect((await patch({ humanos: true, ia: false, nome_ia: "Bia" })).status).toBe(500);
-    expect(estado.updates).toHaveLength(0);
+    expect(state.updates).toHaveLength(0);
   });
 
-  it("atendente (agent) não liga a assinatura da organização", async () => {
-    sessao("agent");
+  it("attendant (agent) does not connect the organization's signature", async () => {
+    session("agent");
     expect((await patch({ humanos: true, ia: true, nome_ia: "Bia" })).status).toBe(403);
-    expect(estado.updates).toHaveLength(0);
+    expect(state.updates).toHaveLength(0);
   });
 });

@@ -30,13 +30,13 @@ const { POST: TESTE } = await import("@/app/api/v1/ai/cases/alerta/teste/route")
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const USER = "22222222-2222-4222-8222-222222222222";
-const CANAL = "33333333-3333-4333-8333-333333333333";
-const MODELO = "44444444-4444-4444-8444-444444444444";
-const TELEFONE = "+5531900000001";
+const CHANNEL = "33333333-3333-4333-8333-333333333333";
+const TEMPLATE = "44444444-4444-4444-8444-444444444444";
+const PHONE = "+5531900000001";
 
-const CORPO = { channel_session_id: CANAL, telefone: TELEFONE, rotulo: null, ligado: true, modelo_id: MODELO };
+const BODY = { channel_session_id: CHANNEL, telefone: PHONE, rotulo: null, ligado: true, modelo_id: TEMPLATE };
 
-function cliente(opts: { rpcErro?: string; config?: Record<string, unknown> | null } = {}) {
+function customer(opts: { rpcErro?: string; config?: Record<string, unknown> | null } = {}) {
   const rpc = vi.fn(async () =>
     opts.rpcErro ? { data: null, error: { message: opts.rpcErro } } : { data: {}, error: null },
   );
@@ -69,81 +69,81 @@ beforeEach(() => {
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true, limit: 3, count: 1 } as never);
 });
 
-describe("PUT — o modelo escolhido", () => {
-  it("o modelo que serve vai para o RPC como `p_modelo`, e a auditoria o registra", async () => {
-    const { rpc } = cliente();
-    vi.mocked(carregarModeloDoAviso).mockResolvedValue({ ok: true, modelo: { id: MODELO } } as never);
-    const r = await PUT(put(CORPO));
+describe("PUT — the chosen model", () => {
+  it("the model that serves goes to the RPC as `p_modelo`, and the audit records it", async () => {
+    const { rpc } = customer();
+    vi.mocked(carregarModeloDoAviso).mockResolvedValue({ ok: true, modelo: { id: TEMPLATE } } as never);
+    const r = await PUT(put(BODY));
     expect(r.status).toBe(200);
-    // A organização da SESSÃO, nunca do corpo.
+
     expect(carregarModeloDoAviso).toHaveBeenCalledWith(expect.anything(), {
       organizationId: ORG,
-      channelSessionId: CANAL,
-      modeloId: MODELO,
+      channelSessionId: CHANNEL,
+      modeloId: TEMPLATE,
     });
-    expect(rpc).toHaveBeenCalledWith("fn_definir_aviso_de_caso", expect.objectContaining({ p_modelo: MODELO }));
-    const entrada = vi.mocked(audit).mock.calls[0]![0] as { metadata: Record<string, unknown> };
-    expect(entrada.metadata.modelo).toBe(MODELO);
+    expect(rpc).toHaveBeenCalledWith("fn_definir_aviso_de_caso", expect.objectContaining({ p_modelo: TEMPLATE }));
+    const entry = vi.mocked(audit).mock.calls[0]![0] as { metadata: Record<string, unknown> };
+    expect(entry.metadata.modelo).toBe(TEMPLATE);
   });
 
-  it("sem modelo, o RPC recebe `null` — é o que limpa o modelo de uma conexão antiga", async () => {
-    const { rpc } = cliente();
-    await PUT(put({ ...CORPO, modelo_id: null }));
+  it("without template, RPC receives `null` — this is what clears the template of an old connection", async () => {
+    const { rpc } = customer();
+    await PUT(put({ ...BODY, modelo_id: null }));
     expect(carregarModeloDoAviso).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledWith("fn_definir_aviso_de_caso", expect.objectContaining({ p_modelo: null }));
   });
 
-  it("cada motivo da regra vira recusa própria, ANTES do banco e sem auditoria", async () => {
-    const casos = [
+  it("each reason for the rule becomes its own refusal, BEFORE the bank and without audit", async () => {
+    const cases = [
       ["outra_conexao", 422, "aviso_modelo_invalido", "doesn't belong to the chosen connection"],
       ["inexistente", 422, "aviso_modelo_invalido", "no longer exists in this account"],
       ["nao_aprovado", 422, "aviso_modelo_invalido", "is not approved yet"],
       ["variaveis", 422, "aviso_modelo_invalido", "needs exactly one variable"],
       ["indeterminado", 503, "unavailable", "Try again in a moment"],
     ] as const;
-    for (const [motivo, status, code, frase] of casos) {
+    for (const [reason, status, code, phrase] of cases) {
       vi.clearAllMocks();
       vi.mocked(requireRole).mockResolvedValue({
         ok: true,
         user: { id: USER, idioma: "pt-BR" },
         org: { orgId: ORG, name: "Org", role: "admin" },
       } as never);
-      const { rpc } = cliente();
-      vi.mocked(carregarModeloDoAviso).mockResolvedValue({ ok: false, motivo } as never);
-      const r = await PUT(put(CORPO));
-      const corpo = (await r.json()) as { error: { code: string; message: string } };
-      expect(r.status, motivo).toBe(status);
-      expect(corpo.error.code, motivo).toBe(code);
-      expect(corpo.error.message, motivo).toContain(frase);
-      expect(rpc, motivo).not.toHaveBeenCalled();
-      expect(audit, motivo).not.toHaveBeenCalled();
+      const { rpc } = customer();
+      vi.mocked(carregarModeloDoAviso).mockResolvedValue({ ok: false, motivo: reason } as never);
+      const r = await PUT(put(BODY));
+      const bodyLocal = (await r.json()) as { error: { code: string; message: string } };
+      expect(r.status, reason).toBe(status);
+      expect(bodyLocal.error.code, reason).toBe(code);
+      expect(bodyLocal.error.message, reason).toContain(phrase);
+      expect(rpc, reason).not.toHaveBeenCalled();
+      expect(audit, reason).not.toHaveBeenCalled();
     }
   });
 
-  it("a recusa do BANCO (modelo de outra organização ou conexão) tem código próprio", async () => {
-    cliente({ rpcErro: "erro: aviso_de_caso_modelo_invalido" });
-    vi.mocked(carregarModeloDoAviso).mockResolvedValue({ ok: true, modelo: { id: MODELO } } as never);
-    const r = await PUT(put(CORPO));
+  it("the BANK's refusal (model from another organization or connection) has its own code", async () => {
+    customer({ rpcErro: "erro: aviso_de_caso_modelo_invalido" });
+    vi.mocked(carregarModeloDoAviso).mockResolvedValue({ ok: true, modelo: { id: TEMPLATE } } as never);
+    const r = await PUT(put(BODY));
     expect(r.status).toBe(422);
     expect(((await r.json()) as { error: { code: string } }).error.code).toBe("aviso_modelo_invalido");
   });
 
-  it("modelo que não é uuid nem chega à regra", async () => {
-    const { rpc } = cliente();
-    const r = await PUT(put({ ...CORPO, modelo_id: "aviso_da_equipe" }));
+  it("model that is not uuid and does not reach the rule", async () => {
+    const { rpc } = customer();
+    const r = await PUT(put({ ...BODY, modelo_id: "aviso_da_equipe" }));
     expect(r.status).toBe(422);
     expect(carregarModeloDoAviso).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
 });
 
-describe("POST /teste — o modelo SALVO", () => {
+describe("POST /test — the SAVED model", () => {
   const req = () => new NextRequest("http://localhost/api/v1/ai/cases/alerta/teste", { method: "POST" });
 
-  it("vai para o teste, que prova o caminho do aviso real", async () => {
-    cliente({ config: { channel_session_id: CANAL, telefone_destino: TELEFONE, modelo_id: MODELO } });
+  it("goes to the test, which proves the path of real warning", async () => {
+    customer({ config: { channel_session_id: CHANNEL, telefone_destino: PHONE, modelo_id: TEMPLATE } });
     vi.mocked(enviarAvisoDeTeste).mockResolvedValue({ enviado: true, destinoMascarado: "••••0001", externalId: null });
     await TESTE(req());
-    expect(vi.mocked(enviarAvisoDeTeste).mock.calls[0]![1]).toMatchObject({ channelSessionId: CANAL, modeloId: MODELO });
+    expect(vi.mocked(enviarAvisoDeTeste).mock.calls[0]![1]).toMatchObject({ channelSessionId: CHANNEL, modeloId: TEMPLATE });
   });
 });

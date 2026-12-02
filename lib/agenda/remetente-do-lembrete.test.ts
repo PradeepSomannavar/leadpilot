@@ -7,8 +7,8 @@ import {
 } from "@/lib/channels/capabilities";
 import { decidirRemetenteDoLembrete, type CanalDoLembrete } from "./remetente-do-lembrete";
 
-const agora = new Date("2026-10-09T15:00:00Z");
-const canal = (id: string, patch: Partial<CanalDoLembrete> = {}): CanalDoLembrete => ({
+const now = new Date("2026-10-09T15:00:00Z");
+const channel = (id: string, patch: Partial<CanalDoLembrete> = {}): CanalDoLembrete => ({
   id,
   provider: DEFAULT_CHANNEL_PROVIDER,
   status: "WORKING",
@@ -16,17 +16,17 @@ const canal = (id: string, patch: Partial<CanalDoLembrete> = {}): CanalDoLembret
   lastInboundAt: null,
   ...patch,
 });
-const clinica = canal("clinica");
-const cursos = canal("cursos");
-describe("remetente da reserva, sem depender da ordem do banco", () => {
+const clinic = channel("clinica");
+const courses = channel("cursos");
+describe("reservation sender, independent of database ordering", () => {
   it.each([
-    [clinica, cursos],
-    [cursos, clinica],
-  ])("canal indicado ganha com lista %j", (...canais) => {
-    expect(decidirRemetenteDoLembrete(canais, "clinica", agora).canal?.id).toBe("clinica");
+    [clinic, courses],
+    [courses, clinic],
+  ])("the specified channel wins with list %j", (...channels) => {
+    expect(decidirRemetenteDoLembrete(channels, "clinica", now).canal?.id).toBe("clinica");
   });
-  it("dois canais sem vínculo impedem envio", () => {
-    expect(decidirRemetenteDoLembrete([cursos, clinica], null, agora)).toEqual({
+  it("two channels without a link prevent sending", () => {
+    expect(decidirRemetenteDoLembrete([courses, clinic], null, now)).toEqual({
       canal: null,
       motivo: "remetente_ambiguo",
     });
@@ -37,69 +37,64 @@ describe("remetente da reserva, sem depender da ordem do banco", () => {
     { metadata: { disabled: true } },
     { provider: CHANNEL_PROVIDER_WACALLS },
     { provider: "desconhecido" },
-  ])("canal indicado indisponível %j nunca troca pelo outro", (patch) => {
-    expect(decidirRemetenteDoLembrete([canal("clinica", patch), cursos], "clinica", agora)).toEqual(
+  ])("unavailable specified channel %j never switches to another", (patch) => {
+    expect(decidirRemetenteDoLembrete([channel("clinica", patch), courses], "clinica", now)).toEqual(
       { canal: null, motivo: "canal_indicado_indisponivel" },
     );
   });
-  it("canal indicado desaparecido nunca troca", () => {
-    expect(decidirRemetenteDoLembrete([cursos], "clinica", agora).motivo).toBe(
+  it("a missing specified channel never switches", () => {
+    expect(decidirRemetenteDoLembrete([courses], "clinica", now).motivo).toBe(
       "canal_indicado_indisponivel",
     );
   });
-  it("único automático elegível preserva organizações com um número", () => {
+  it("one eligible automatic channel preserves single-number organizations", () => {
     expect(
       decidirRemetenteDoLembrete(
-        [clinica, canal("voz", { provider: CHANNEL_PROVIDER_WACALLS })],
+        [clinic, channel("voz", { provider: CHANNEL_PROVIDER_WACALLS })],
         null,
-        agora,
+        now,
       ).canal?.id,
     ).toBe("clinica");
   });
-  it("janela fechada no indicado não autoriza canal de outro setor", () => {
-    const fechado = canal("clinica", { provider: CHANNEL_PROVIDER_META });
-    expect(decidirRemetenteDoLembrete([fechado, cursos], "clinica", agora).motivo).toBe(
+  it("a closed window on the specified channel does not authorize another sector's channel", () => {
+    const closed = channel("clinica", { provider: CHANNEL_PROVIDER_META });
+    expect(decidirRemetenteDoLembrete([closed, courses], "clinica", now).motivo).toBe(
       "canal_fora_da_janela_24h",
     );
-    expect(decidirRemetenteDoLembrete([fechado, cursos], null, agora).canal?.id).toBe("cursos");
+    expect(decidirRemetenteDoLembrete([closed, courses], null, now).canal?.id).toBe("cursos");
   });
-  it("janela aberta e limite de 24h usam a régua nativa", () => {
-    const aberto = canal("clinica", {
+  it("the open window and 24h limit use the native rule", () => {
+    const open = channel("clinica", {
       provider: CHANNEL_PROVIDER_META,
       lastInboundAt: "2026-10-08T15:00:01Z",
     });
-    expect(decidirRemetenteDoLembrete([aberto], "clinica", agora).canal?.id).toBe("clinica");
+    expect(decidirRemetenteDoLembrete([open], "clinica", now).canal?.id).toBe("clinica");
     expect(
       decidirRemetenteDoLembrete(
-        [{ ...aberto, lastInboundAt: "2026-10-08T15:00:00Z" }],
+        [{ ...open, lastInboundAt: "2026-10-08T15:00:00Z" }],
         "clinica",
-        agora,
+        now,
       ).motivo,
     ).toBe("canal_fora_da_janela_24h");
   });
-  it("fora da janela, com UM número certo, diz qual é — para o modelo aprovado", () => {
-    // O campo não autoriza texto livre: `canal` segue nulo. Ele só diz por qual
-    // número um modelo aprovado do tipo ainda pode sair.
-    const fechado = canal("clinica", { provider: CHANNEL_PROVIDER_META });
-    const fora = (r: ReturnType<typeof decidirRemetenteDoLembrete>) => (r.canal ? undefined : r.foraDaJanela);
-    expect(decidirRemetenteDoLembrete([fechado], "clinica", agora).canal).toBeNull();
-    expect(fora(decidirRemetenteDoLembrete([fechado], "clinica", agora))?.id).toBe("clinica");
-    expect(fora(decidirRemetenteDoLembrete([fechado], null, agora))?.id).toBe("clinica");
-    const outro = canal("cursos", { provider: CHANNEL_PROVIDER_META });
-    // Dois números fora da janela: nenhum é "o" remetente.
-    expect(fora(decidirRemetenteDoLembrete([fechado, outro], null, agora))).toBeUndefined();
-    // Indicado indisponível nunca vira candidato.
-    expect(fora(decidirRemetenteDoLembrete([canal("clinica", { provider: CHANNEL_PROVIDER_META, status: "STOPPED" })], "clinica", agora))).toBeUndefined();
+  it("outside the window with ONE certain number, identifies it for an approved template", () => {
+    const closed = channel("clinica", { provider: CHANNEL_PROVIDER_META });
+    const outside = (r: ReturnType<typeof decidirRemetenteDoLembrete>) => (r.canal ? undefined : r.foraDaJanela);
+    expect(decidirRemetenteDoLembrete([closed], "clinica", now).canal).toBeNull();
+    expect(outside(decidirRemetenteDoLembrete([closed], "clinica", now))?.id).toBe("clinica");
+    expect(outside(decidirRemetenteDoLembrete([closed], null, now))?.id).toBe("clinica");
+    const other = channel("cursos", { provider: CHANNEL_PROVIDER_META });
+    expect(outside(decidirRemetenteDoLembrete([closed, other], null, now))).toBeUndefined();
+    expect(outside(decidirRemetenteDoLembrete([channel("clinica", { provider: CHANNEL_PROVIDER_META, status: "STOPPED" })], "clinica", now))).toBeUndefined();
   });
-  it("fora da janela, a preferência pelo canal do contato (#2594) também escolhe o número do modelo", () => {
-    const oficial = canal("oficial", { provider: CHANNEL_PROVIDER_META });
-    const social = canal("social", { provider: CHANNEL_PROVIDER_SOCIAL });
-    const fora = (r: ReturnType<typeof decidirRemetenteDoLembrete>) => (r.canal ? undefined : r.foraDaJanela);
-    // Com telefone, o de telefone; sem telefone informado, nenhuma preferência — e dois é ambíguo.
-    expect(fora(decidirRemetenteDoLembrete([social, oficial], null, agora, "+5511900000000"))?.id).toBe("oficial");
-    expect(fora(decidirRemetenteDoLembrete([social, oficial], null, agora))).toBeUndefined();
+  it("outside the window, contact-channel preference (#2594) also selects the template number", () => {
+    const official = channel("oficial", { provider: CHANNEL_PROVIDER_META });
+    const social = channel("social", { provider: CHANNEL_PROVIDER_SOCIAL });
+    const outside = (r: ReturnType<typeof decidirRemetenteDoLembrete>) => (r.canal ? undefined : r.foraDaJanela);
+    expect(outside(decidirRemetenteDoLembrete([social, official], null, now, "+5511900000000"))?.id).toBe("oficial");
+    expect(outside(decidirRemetenteDoLembrete([social, official], null, now))).toBeUndefined();
   });
-  it("zero canais falha de maneira explícita", () => {
-    expect(decidirRemetenteDoLembrete([], null, agora).motivo).toBe("sem_canal");
+  it("zero channels fails explicitly", () => {
+    expect(decidirRemetenteDoLembrete([], null, now).motivo).toBe("sem_canal");
   });
 });

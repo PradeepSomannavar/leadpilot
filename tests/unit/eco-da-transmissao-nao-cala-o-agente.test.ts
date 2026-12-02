@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ops: { tabela: string; op: string; payload?: unknown }[] = [];
-let conversaExistente: { id: string; contact_id: string } | null = null;
+let conversationExisting: { id: string; contact_id: string } | null = null;
 
-/** O builder do PostgREST, encadeável — só o bastante para a ingestão andar. */
-function chain(tabela: string, op: string, payload?: unknown): Record<string, unknown> {
+
+function chain(table: string, op: string, payload?: unknown): Record<string, unknown> {
   const proxy: Record<string, unknown> = new Proxy(
     {},
     {
-      get(_t, prop) {
+      get(t, prop) {
         if (prop === "maybeSingle" || prop === "single") {
-          if (tabela === "conversations" && op === "select") return async () => ({ data: conversaExistente, error: null });
-          if (tabela === "contacts" && op === "select") return async () => ({ data: null, error: null });
+          if (table === "conversations" && op === "select") return async () => ({ data: conversationExisting, error: null });
+          if (table === "contacts" && op === "select") return async () => ({ data: null, error: null });
           return async () => ({ data: { id: "msg-1" }, error: null });
         }
         if (prop === "then") return (ok: (v: unknown) => unknown) => ok({ data: [{ id: "row-1" }], error: null });
@@ -19,19 +19,19 @@ function chain(tabela: string, op: string, payload?: unknown): Record<string, un
       },
     },
   ) as Record<string, unknown>;
-  ops.push({ tabela, op, payload });
+  ops.push({ tabela: table, op, payload });
   return proxy;
 }
 
 const admin = {
-  rpc: async (nome: string) => ({
-    data: nome === "fn_upsert_wa_contact" ? "contact-1" : nome === "fn_upsert_wa_conversation" ? "conv-1" : null,
+  rpc: async (name: string) => ({
+    data: name === "fn_upsert_wa_contact" ? "contact-1" : name === "fn_upsert_wa_conversation" ? "conv-1" : null,
     error: null,
   }),
-  from: (tabela: string) => ({
-    select: () => chain(tabela, "select"),
-    insert: (payload: unknown) => chain(tabela, "insert", payload),
-    update: (payload: unknown) => chain(tabela, "update", payload),
+  from: (table: string) => ({
+    select: () => chain(table, "select"),
+    insert: (payload: unknown) => chain(table, "insert", payload),
+    update: (payload: unknown) => chain(table, "update", payload),
   }),
 } as never;
 
@@ -54,10 +54,10 @@ import { ingestZernioInbound } from "@/lib/channels/zernio/ingest";
 import { parseZernioInbound } from "@/lib/channels/zernio/webhook";
 import { pausarIaPorAtendimentoManual } from "@/lib/escalacao/atendimento-manual";
 
-const ENTRADA = { organizationId: "org-1", channelSessionId: "sess-1" };
+const ENTRY = { organizationId: "org-1", channelSessionId: "sess-1" };
 
-/** Forma do `message.sent` da especificação do provedor, com o que a prova real trouxe no corpo. */
-const saida = (message: Record<string, unknown> = {}) => ({
+
+const output = (message: Record<string, unknown> = {}) => ({
   id: "evt_1",
   event: "message.sent",
   account: { id: "acc_1" },
@@ -78,7 +78,7 @@ const saida = (message: Record<string, unknown> = {}) => ({
   },
 });
 
-const ECO: EcoDaTransmissao = {
+const ECHO: EcoDaTransmissao = {
   campanhaId: "camp-1",
   destinatarioId: "dest-1",
   corpo: "Olá! 👋 Aqui é da Loja Exemplo, sobre o seu pedido da Cafeteira Elétrica.",
@@ -88,29 +88,29 @@ const ECO: EcoDaTransmissao = {
   transmissaoId: "6ad297966c6c507b49d6069a",
 };
 
-function insertDaMensagem(): Record<string, unknown> {
+function insertOfMessage(): Record<string, unknown> {
   return ops.find((o) => o.tabela === "messages" && o.op === "insert")?.payload as Record<string, unknown>;
 }
 
 beforeEach(() => {
   ops.length = 0;
-  conversaExistente = null;
+  conversationExisting = null;
   vi.mocked(ecoDaTransmissao).mockReset();
   vi.mocked(ligarEcoAoDestinatario).mockClear();
   vi.mocked(pausarIaPorAtendimentoManual).mockClear();
 });
 
-describe("o aviso de saída diz de onde ela veio", () => {
-  it("lê `sentVia` e `broadcastId` da saída", () => {
-    const m = parseZernioInbound(saida());
+describe("the exit notice says where she came from", () => {
+  it("reads `sentVia` and `broadcastId` from output", () => {
+    const m = parseZernioInbound(output());
     expect(m?.direction).toBe("outbound");
     expect(m?.sentVia).toBe("broadcast");
     expect(m?.broadcastId).toBe("6ad297966c6c507b49d6069a");
   });
 
-  it("na entrada os dois ficam de fora — nenhuma transmissão produz mensagem do cliente", () => {
+  it("at the entrance, both are left out — no transmission produces a message from the client", () => {
     const m = parseZernioInbound({
-      ...saida({ direction: "incoming", sender: { phoneNumber: "+5511912345678" } }),
+      ...output({ direction: "incoming", sender: { phoneNumber: "+5511912345678" } }),
       event: "message.received",
     });
     expect(m?.direction).toBe("inbound");
@@ -119,21 +119,21 @@ describe("o aviso de saída diz de onde ela veio", () => {
   });
 });
 
-describe("o eco de uma transmissão de campanha", () => {
-  it("⭐ nasce com o texto do modelo, como mensagem da campanha, e liga ao destinatário", async () => {
-    vi.mocked(ecoDaTransmissao).mockResolvedValue(ECO);
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: saida() });
+describe("the echo of a campaign broadcast", () => {
+  it("⭐ is created with the template text, as the campaign message, and connects to the recipient", async () => {
+    vi.mocked(ecoDaTransmissao).mockResolvedValue(ECHO);
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: output() });
 
     expect(r.status).toBe("ingested");
     expect(vi.mocked(ecoDaTransmissao)).toHaveBeenCalledWith(admin, {
       organizationId: "org-1",
       transmissaoId: "6ad297966c6c507b49d6069a",
       contactId: "contact-1",
-      // O outro lado da saída (`conversation.participantId`), para achar pela lista.
+
       telefone: "+5511912345678",
     });
-    const ins = insertDaMensagem();
-    expect(ins.body).toBe(ECO.corpo);
+    const ins = insertOfMessage();
+    expect(ins.body).toBe(ECHO.corpo);
     expect(ins.type).toBe("template");
     expect(ins.template_name).toBe("recordatorio_pedido_web");
     expect(ins.sent_via).toBe("automation");
@@ -143,38 +143,38 @@ describe("o eco de uma transmissão de campanha", () => {
       campaign_recipient_id: "dest-1",
       provider_broadcast_id: "6ad297966c6c507b49d6069a",
     });
-    expect(vi.mocked(ligarEcoAoDestinatario)).toHaveBeenCalledWith(admin, ECO, {
+    expect(vi.mocked(ligarEcoAoDestinatario)).toHaveBeenCalledWith(admin, ECHO, {
       id: "msg-1",
       conversationId: "conv-1",
       enviadaEm: "2026-10-16T21:31:04.508Z",
     });
   });
 
-  it("⭐ não cala o agente — a transmissão não é uma pessoa respondendo pelo celular", async () => {
-    vi.mocked(ecoDaTransmissao).mockResolvedValue(ECO);
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: saida() });
+  it("⭐ does not silence the agent — the transmission is not a person responding on a cell phone", async () => {
+    vi.mocked(ecoDaTransmissao).mockResolvedValue(ECHO);
+    await ingestZernioInbound(admin, { ...ENTRY, payload: output() });
     expect(vi.mocked(pausarIaPorAtendimentoManual)).not.toHaveBeenCalled();
   });
 
-  it("na conversa já associada à thread, o eco também liga ao destinatário", async () => {
-    conversaExistente = { id: "conv-antiga", contact_id: "contact-antigo" };
-    vi.mocked(ecoDaTransmissao).mockResolvedValue(ECO);
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: saida() });
+  it("in the conversation already associated with the thread, the echo also connects to the recipient", async () => {
+    conversationExisting = { id: "conv-antiga", contact_id: "contact-antigo" };
+    vi.mocked(ecoDaTransmissao).mockResolvedValue(ECHO);
+    await ingestZernioInbound(admin, { ...ENTRY, payload: output() });
     expect(vi.mocked(ecoDaTransmissao)).toHaveBeenCalledWith(admin, expect.objectContaining({ contactId: "contact-antigo" }));
     expect(vi.mocked(ligarEcoAoDestinatario)).toHaveBeenCalledWith(
       admin,
-      ECO,
+      ECHO,
       expect.objectContaining({ conversationId: "conv-antiga" }),
     );
     expect(vi.mocked(pausarIaPorAtendimentoManual)).not.toHaveBeenCalled();
   });
 });
 
-describe("transmissão que não é de campanha nenhuma (criada no painel do provedor)", () => {
-  it("mantém o texto que veio e também não cala o agente", async () => {
+describe("broadcast that is not from any campaign (created in the provider panel)", () => {
+  it("keeps the text that came and also doesn't silence the agent", async () => {
     vi.mocked(ecoDaTransmissao).mockResolvedValue(null);
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: saida() });
-    const ins = insertDaMensagem();
+    await ingestZernioInbound(admin, { ...ENTRY, payload: output() });
+    const ins = insertOfMessage();
     expect(ins.body).toBe("[Template: recordatorio_pedido_web]");
     expect(ins.sent_via).toBe("external_device");
     expect(vi.mocked(ligarEcoAoDestinatario)).not.toHaveBeenCalled();
@@ -182,14 +182,14 @@ describe("transmissão que não é de campanha nenhuma (criada no painel do prov
   });
 });
 
-describe("controle: a saída comum feita de fora do CRM", () => {
-  it("segue calando o agente — quem respondeu pelo celular está atendendo", async () => {
+describe("control: the common output done from outside the CRM", () => {
+  it("continues to keep the agent silent — whoever responded on the cell phone is answering the phone", async () => {
     await ingestZernioInbound(admin, {
-      ...ENTRADA,
-      payload: saida({ sentVia: null, broadcastId: null, text: "te paso el precio" }),
+      ...ENTRY,
+      payload: output({ sentVia: null, broadcastId: null, text: "te paso el precio" }),
     });
     expect(vi.mocked(ecoDaTransmissao)).not.toHaveBeenCalled();
     expect(vi.mocked(pausarIaPorAtendimentoManual)).toHaveBeenCalledTimes(1);
-    expect(insertDaMensagem().body).toBe("te paso el precio");
+    expect(insertOfMessage().body).toBe("te paso el precio");
   });
 });

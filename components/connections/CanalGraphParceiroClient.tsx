@@ -14,14 +14,10 @@ import { nomeDoCanal } from "@/lib/channels/estado";
 import { useT } from "@/hooks/i18n/useT";
 import { ChannelAiAccess } from "./ChannelAiAccess";
 
-/**
- * Conectar um número pelo parceiro que espelha a Cloud API — recorte do PR
- * #1130, de @vgamkt.
- */
 
-const ROTA = "/api/v1/channels/graph-partner";
+const ROUTE = "/api/v1/channels/graph-partner";
 
-interface Estado {
+interface State {
   label: string;
   connected: boolean;
   channel_session_id: string | null;
@@ -35,21 +31,20 @@ interface Estado {
   webhook_url: string | null;
 }
 
-/** Campo somente-leitura com botão de copiar — o que o operador cola do outro lado. */
-function ParaColar({ rotulo, valor }: { rotulo: string; valor: string }) {
+function ToPaste({ rotulo: labelLocal, valor: valueLocal }: { rotulo: string; valor: string }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {rotulo}
+        {labelLocal}
       </span>
       <div className="flex items-center gap-2">
-        <code className="flex-1 overflow-x-auto rounded-md bg-muted px-2 py-1.5 text-xs">{valor}</code>
+        <code className="flex-1 overflow-x-auto rounded-md bg-muted px-2 py-1.5 text-xs">{valueLocal}</code>
         <Button
           size="sm"
           variant="outline"
           onClick={async () => {
-            await copyToClipboard(valor);
+            await copyToClipboard(valueLocal);
             toast.success(t("Copied."));
           }}
         >
@@ -63,48 +58,46 @@ function ParaColar({ rotulo, valor }: { rotulo: string; valor: string }) {
 export function CanalGraphParceiroClient() {
   const t = useT();
   const qc = useQueryClient();
-  // Falha de leitura não trava a tela: sem estado, o formulário continua servindo.
-  const { data: estado = null } = useQuery({
+  const { data: state = null } = useQuery({
     queryKey: ["canal-graph-parceiro"],
-    queryFn: async () => (await apiClient.get<{ data: Estado }>(ROTA)).data,
+    queryFn: async () => (await apiClient.get<{ data: State }>(ROUTE)).data,
   });
   const [token, setToken] = useState("");
-  const [segredo, setSegredo] = useState("");
-  const [salvando, setSalvando] = useState<"token" | "segredo" | null>(null);
+  const [secret, setSecret] = useState("");
+  const [saving, setSaving] = useState<"token" | "segredo" | null>(null);
 
-  const carregar = () => qc.invalidateQueries({ queryKey: ["canal-graph-parceiro"] });
+  const load = () => qc.invalidateQueries({ queryKey: ["canal-graph-parceiro"] });
 
-  const conectar = async () => {
-    setSalvando("token");
+  const connect = async () => {
+    setSaving("token");
     try {
-      await apiClient.post(ROTA, { token });
-      // O token sai da memória da tela assim que é gravado: ele não volta num GET.
+      await apiClient.post(ROUTE, { token });
       setToken("");
       toast.success(t("Channel connected."));
-      await carregar();
+      await load();
     } catch (e) {
       toast.error(e instanceof Error ? t(e.message) : t("Couldn't connect."));
     } finally {
-      setSalvando(null);
+      setSaving(null);
     }
   };
 
-  const gravarSegredo = async () => {
-    setSalvando("segredo");
+  const saveSecret = async () => {
+    setSaving("segredo");
     try {
-      await apiClient.patch(ROTA, { signing_secret: segredo });
-      setSegredo("");
+      await apiClient.patch(ROUTE, { signing_secret: secret });
+      setSecret("");
       toast.success(t("Secret saved. The channel will now receive messages."));
-      await carregar();
+      await load();
     } catch (e) {
       toast.error(e instanceof Error ? t(e.message) : t("Couldn't save the secret."));
     } finally {
-      setSalvando(null);
+      setSaving(null);
     }
   };
 
-  const rotulo = estado?.label ?? t("partner provider");
-  const conectado = estado?.connected ?? false;
+  const labelLocal2 = state?.label ?? t("partner provider");
+  const connectedLocal = state?.connected ?? false;
 
   return (
     <div className="flex flex-col gap-4" data-testid="canal-graph-parceiro">
@@ -112,7 +105,7 @@ export function CanalGraphParceiroClient() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold">
-              {t("Connect via")} {rotulo}
+              {t("Connect via")} {labelLocal2}
             </h3>
             <p className="text-xs text-muted-foreground">
               {t(
@@ -120,23 +113,23 @@ export function CanalGraphParceiroClient() {
               )}
             </p>
           </div>
-          {conectado ? (
+          {connectedLocal ? (
             <Badge variant="secondary">{t("Connected")}</Badge>
           ) : (
             <Badge variant="outline">{t("Not connected")}</Badge>
           )}
         </div>
 
-        {conectado && (
+        {connectedLocal && (
           <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
-            <p className="font-medium">{nomeDoCanal(estado ?? {}, t)}</p>
+            <p className="font-medium">{nomeDoCanal(state ?? {}, t)}</p>
             <p className="text-xs text-muted-foreground">
-              {estado?.phone_number ?? t("no number provided")} · {estado?.status ?? "—"}
+              {state?.phone_number ?? t("no number provided")} · {state?.status ?? "—"}
             </p>
           </div>
         )}
 
-        {estado?.channel_session_id && <ChannelAiAccess channelId={estado.channel_session_id} />}
+        {state?.channel_session_id && <ChannelAiAccess channelId={state.channel_session_id} />}
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="graph-parceiro-token">{t("Access token")}</Label>
@@ -145,7 +138,7 @@ export function CanalGraphParceiroClient() {
             type="password"
             value={token}
             onChange={(e) => setToken(e.target.value)}
-            placeholder={estado?.has_token ? t("saved — fill in to replace it") : "sk_live_…"}
+            placeholder={state?.has_token ? t("saved — fill in to replace it") : "sk_live_…"}
             autoComplete="off"
           />
           <p className="text-xs text-muted-foreground">
@@ -156,8 +149,8 @@ export function CanalGraphParceiroClient() {
         </div>
 
         <div>
-          <Button onClick={conectar} disabled={salvando !== null || token.trim().length < 20}>
-            {salvando === "token" ? t("Verifying…") : conectado ? t("Reconnect") : t("Connect")}
+          <Button onClick={connect} disabled={saving !== null || token.trim().length < 20}>
+            {saving === "token" ? t("Verifying…") : connectedLocal ? t("Reconnect") : t("Connect")}
           </Button>
           <p className="mt-1.5 text-xs text-muted-foreground">
             {t("The credential is tested against the provider before it's saved.")}
@@ -165,12 +158,10 @@ export function CanalGraphParceiroClient() {
         </div>
       </Card>
 
-      {/* Só depois de conectar: antes disso não há URL a mostrar, e um passo 2
-          vazio faz parecer que falta algo que ainda não podia existir. */}
-      {conectado && estado?.webhook_url && (
+      {connectedLocal && state?.webhook_url && (
         <Card
           className={
-            estado.has_signing_secret
+            state.has_signing_secret
               ? "flex flex-col gap-4 p-4"
               : "flex flex-col gap-4 border-warning/40 bg-warning-bg p-4"
           }
@@ -184,33 +175,33 @@ export function CanalGraphParceiroClient() {
                 )}
               </p>
             </div>
-            {estado.has_signing_secret ? (
+            {state.has_signing_secret ? (
               <Badge variant="secondary">{t("Receiving")}</Badge>
             ) : (
               <Badge variant="outline">{t("Not receiving")}</Badge>
             )}
           </div>
 
-          <ParaColar rotulo={t("Webhook URL")} valor={estado.webhook_url} />
+          <ToPaste rotulo={t("Webhook URL")} valor={state.webhook_url} />
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="graph-parceiro-segredo">{t("Signing secret")}</Label>
             <Input
               id="graph-parceiro-segredo"
               type="password"
-              value={segredo}
-              onChange={(e) => setSegredo(e.target.value)}
-              placeholder={estado.has_signing_secret ? t("saved — fill in to replace it") : "whsec_…"}
+              value={secret}
+              onChange={(e) => setSecret(e.target.value)}
+              placeholder={state.has_signing_secret ? t("saved — fill in to replace it") : "whsec_…"}
               autoComplete="off"
             />
           </div>
           <div>
             <Button
               variant="outline"
-              onClick={gravarSegredo}
-              disabled={salvando !== null || !segredo.trim().startsWith("whsec_")}
+              onClick={saveSecret}
+              disabled={saving !== null || !secret.trim().startsWith("whsec_")}
             >
-              {salvando === "segredo" ? t("Saving…") : t("Save")}
+              {saving === "segredo" ? t("Saving…") : t("Save")}
             </Button>
           </div>
         </Card>

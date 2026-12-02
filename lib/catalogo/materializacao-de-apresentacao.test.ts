@@ -14,13 +14,13 @@ import { prepareCatalogPresentationPayloads } from "@/lib/catalogo/preparo-de-ap
 import type { CatalogPresentationSnapshotResult } from "@/lib/catalogo/snapshot-de-apresentacao";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
-const OUTRA_ORG = "aaaaaaaa-0000-4000-8000-000000000002";
-const CONVERSA = "bbbbbbbb-0000-4000-8000-000000000001";
-const PRODUTO_FOTO = "cccccccc-0000-4000-8000-000000000001";
-const PRODUTO_AUDIO = "cccccccc-0000-4000-8000-000000000002";
-const FOTO_JPG = `${ORG}/${PRODUTO_FOTO}/11111111-2222-4333-8444-555555555555.jpg`;
-const FOTO_PNG = `${ORG}/${PRODUTO_FOTO}/66666666-7777-4888-8999-000000000000.png`;
-const AUDIO = `${ORG}/${PRODUTO_AUDIO}/99999999-aaaa-4bbb-8ccc-dddddddddddd.ogg`;
+const OTHER_ORG = "aaaaaaaa-0000-4000-8000-000000000002";
+const CONVERSATION = "bbbbbbbb-0000-4000-8000-000000000001";
+const PHOTO_PRODUCT = "cccccccc-0000-4000-8000-000000000001";
+const AUDIO_PRODUCT = "cccccccc-0000-4000-8000-000000000002";
+const PHOTO_JPG = `${ORG}/${PHOTO_PRODUCT}/11111111-2222-4333-8444-555555555555.jpg`;
+const PHOTO_PNG = `${ORG}/${PHOTO_PRODUCT}/66666666-7777-4888-8999-000000000000.png`;
+const AUDIO = `${ORG}/${AUDIO_PRODUCT}/99999999-aaaa-4bbb-8ccc-dddddddddddd.ogg`;
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
@@ -38,14 +38,14 @@ function blob(bytes: Uint8Array, type: string): Blob {
   return new Blob([bytes.slice().buffer as ArrayBuffer], { type });
 }
 
-function productWithPhotos(path = FOTO_JPG): ResolvedCatalogPresentation {
+function productWithPhotos(path = PHOTO_JPG): ResolvedCatalogPresentation {
   return {
-    product_id: PRODUTO_FOTO,
+    product_id: PHOTO_PRODUCT,
     product_code: "FOTO",
     product_name: "Produto com foto",
     price_cents: 1000,
     currency: "BRL",
-    photo_storage_paths: [path, FOTO_PNG],
+    photo_storage_paths: [path, PHOTO_PNG],
     presentation: {
       enabled: true,
       kind: "text",
@@ -61,7 +61,7 @@ function productWithPhotos(path = FOTO_JPG): ResolvedCatalogPresentation {
 
 function productWithAudio(mime = MIME_DO_AUDIO_DA_APRESENTACAO): ResolvedCatalogPresentation {
   return {
-    product_id: PRODUTO_AUDIO,
+    product_id: AUDIO_PRODUCT,
     product_code: "AUDIO",
     product_name: "Produto com áudio",
     price_cents: 2000,
@@ -104,8 +104,8 @@ function persisted(
 
 function storageFixture() {
   const objects = new Map<string, Blob>([
-    [`catalog-photos\u0000${FOTO_JPG}`, blob(JPEG, "image/jpeg")],
-    [`catalog-photos\u0000${FOTO_PNG}`, blob(PNG, "image/png")],
+    [`catalog-photos\u0000${PHOTO_JPG}`, blob(JPEG, "image/jpeg")],
+    [`catalog-photos\u0000${PHOTO_PNG}`, blob(PNG, "image/png")],
     [`catalog-presentation-media\u0000${AUDIO}`, blob(OGG_OPUS, "audio/ogg")],
   ]);
   const downloads: Array<[string, string]> = [];
@@ -140,13 +140,13 @@ function storageFixture() {
 
 const input = {
   organizationId: ORG,
-  conversationId: CONVERSA,
+  conversationId: CONVERSATION,
   sendsAlreadyCounted: 0,
   maxSendsPerTurn: 10,
 };
 
-describe("materialização de mídia do snapshot de apresentação", () => {
-  it("não toca o storage sem o recibo de snapshot persistido", async () => {
+describe("presentation snapshot media materialization", () => {
+  it("never touches storage without a persisted-snapshot receipt", async () => {
     const f = storageFixture();
 
     const result = await materializeCatalogPresentationSnapshotMedia(
@@ -160,7 +160,7 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     expect(f.storage.copy).not.toHaveBeenCalled();
   });
 
-  it("materializa fotos e áudio na ordem do snapshot, com bucket e identidade preservados", async () => {
+  it("materializes photos and audio in snapshot order, preserving bucket and identity", async () => {
     const f = storageFixture();
     const snapshot = persisted();
 
@@ -183,14 +183,14 @@ describe("materialização de mídia do snapshot de apresentação", () => {
       ["AUDIO", 1, 1, "audio"],
     ]);
     expect(f.copies.map((copy) => [copy.source_bucket, copy.source_path])).toEqual([
-      ["catalog-photos", FOTO_JPG],
-      ["catalog-photos", FOTO_PNG],
+      ["catalog-photos", PHOTO_JPG],
+      ["catalog-photos", PHOTO_PNG],
       ["catalog-presentation-media", AUDIO],
     ]);
     expect(f.copies.every((copy) => copy.destination_bucket === BUCKET_DA_MIDIA_DA_CONVERSA)).toBe(
       true,
     );
-    expect(f.copies.every((copy) => copy.destination_path.startsWith(`${ORG}/${CONVERSA}/`))).toBe(
+    expect(f.copies.every((copy) => copy.destination_path.startsWith(`${ORG}/${CONVERSATION}/`))).toBe(
       true,
     );
     expect(
@@ -200,7 +200,7 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     ).toEqual(["image", "image", "audio"]);
   });
 
-  it("faz o preflight do teto antes de ler ou copiar qualquer objeto", async () => {
+  it("performs capacity preflight before reading or copying objects", async () => {
     const f = storageFixture();
 
     const result = await materializeCatalogPresentationSnapshotMedia(
@@ -217,12 +217,12 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     expect(f.storage.copy).not.toHaveBeenCalled();
   });
 
-  it("isola tenants e produtos antes de tocar o storage", async () => {
+  it("isolates tenants and products before touching storage", async () => {
     const f = storageFixture();
-    const alheia = `${OUTRA_ORG}/${PRODUTO_FOTO}/11111111-2222-4333-8444-555555555555.jpg`;
+    const other = `${OTHER_ORG}/${PHOTO_PRODUCT}/11111111-2222-4333-8444-555555555555.jpg`;
 
     const result = await materializeCatalogPresentationSnapshotMedia(
-      persisted([productWithPhotos(alheia)], ["FOTO"]),
+      persisted([productWithPhotos(other)], ["FOTO"]),
       input,
       f.storage,
     );
@@ -235,7 +235,7 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     expect(f.storage.copy).not.toHaveBeenCalled();
   });
 
-  it("recusa MIME de áudio fora do contrato antes de tocar o storage", async () => {
+  it("rejects out-of-contract audio MIME before touching storage", async () => {
     const f = storageFixture();
 
     const result = await materializeCatalogPresentationSnapshotMedia(
@@ -252,7 +252,7 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     expect(f.storage.copy).not.toHaveBeenCalled();
   });
 
-  it("valida MIME e assinatura de todas as fontes antes da primeira cópia", async () => {
+  it("validates all source MIME types and signatures before the first copy", async () => {
     const f = storageFixture();
     f.objects.set(`catalog-presentation-media\u0000${AUDIO}`, blob(JPEG, "audio/ogg"));
 
@@ -270,7 +270,7 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     expect(f.storage.copy).not.toHaveBeenCalled();
   });
 
-  it("retry e cópia repetida usam o mesmo destino e aceitam 409 somente com bytes idênticos", async () => {
+  it("retries and repeated copies use the same destination; 409 accepted only for identical bytes", async () => {
     const f = storageFixture();
     const snapshot = persisted([productWithPhotos()], ["FOTO"]);
 
@@ -286,7 +286,7 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     );
   });
 
-  it("não chama conflito com bytes diferentes de idempotente", async () => {
+  it("conflicts with different bytes are not idempotent", async () => {
     const f = storageFixture();
     const snapshot = persisted([productWithPhotos()], ["FOTO"]);
     const first = await materializeCatalogPresentationSnapshotMedia(snapshot, input, f.storage);
@@ -302,7 +302,7 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     });
   });
 
-  it("recusa 409 com MIME igual e bytes diferentes", async () => {
+  it("rejects 409 with identical MIME but different bytes", async () => {
     const f = storageFixture();
     const snapshot = persisted([productWithPhotos()], ["FOTO"]);
     const first = await materializeCatalogPresentationSnapshotMedia(snapshot, input, f.storage);
@@ -321,7 +321,7 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     });
   });
 
-  it("não chama conflito com MIME diferente de idempotente mesmo se os bytes forem iguais", async () => {
+  it("different MIME is not idempotent even with identical bytes", async () => {
     const f = storageFixture();
     const snapshot = persisted([productWithPhotos()], ["FOTO"]);
     const first = await materializeCatalogPresentationSnapshotMedia(snapshot, input, f.storage);
@@ -340,12 +340,12 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     });
   });
 
-  it("para na falha de cópia e o retry reaproveita apenas o prefixo comprovado", async () => {
+  it("stops on copy failure; retries reuse only the verified prefix", async () => {
     const f = storageFixture();
     const originalCopy = f.storage.copy;
     let failSecondOnce = true;
     f.storage.copy = vi.fn(async (copyInput) => {
-      if (copyInput.source_path === FOTO_PNG && failSecondOnce) {
+      if (copyInput.source_path === PHOTO_PNG && failSecondOnce) {
         failSecondOnce = false;
         return { error: { message: "storage indisponível", statusCode: 503 } };
       }
@@ -368,10 +368,10 @@ describe("materialização de mídia do snapshot de apresentação", () => {
   });
 
   it.each([
-    ["foto", [productWithPhotos()], ["FOTO"], `catalog-photos\u0000${FOTO_JPG}`],
+    ["foto", [productWithPhotos()], ["FOTO"], `catalog-photos\u0000${PHOTO_JPG}`],
     ["áudio", [productWithAudio()], ["AUDIO"], `catalog-presentation-media\u0000${AUDIO}`],
   ] as const)(
-    "usa a cópia da conversa, sem copiar de novo, se a origem de %s sumiu",
+    "reuses the conversation copy without recopying when the %s source disappears",
     async (_kind, products, codes, sourceKey) => {
       const f = storageFixture();
       const snapshot = persisted([...products], [...codes]);
@@ -393,10 +393,10 @@ describe("materialização de mídia do snapshot de apresentação", () => {
   );
 
   it.each([
-    ["foto", [productWithPhotos()], ["FOTO"], `catalog-photos\u0000${FOTO_JPG}`],
+    ["foto", [productWithPhotos()], ["FOTO"], `catalog-photos\u0000${PHOTO_JPG}`],
     ["áudio", [productWithAudio()], ["AUDIO"], `catalog-presentation-media\u0000${AUDIO}`],
   ] as const)(
-    "falha fechado se a origem de %s sumiu e a cópia da conversa também",
+    "fails closed when both the %s source and conversation copy disappear",
     async (_kind, products, codes, sourceKey) => {
       const f = storageFixture();
       const snapshot = persisted([...products], [...codes]);
@@ -413,7 +413,7 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     },
   );
 
-  it("mídia já entregue não precisa de origem nem de cópia", async () => {
+  it("delivered media needs neither source nor copy", async () => {
     const f = storageFixture();
     const snapshot = persisted([productWithAudio()], ["AUDIO"]);
     f.objects.delete(`catalog-presentation-media\u0000${AUDIO}`);
@@ -435,13 +435,13 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     expect(f.downloads).toEqual([]);
   });
 
-  it("não aceita no lugar da origem uma cópia com assinatura inválida", async () => {
+  it("invalid-signature copies cannot replace the source", async () => {
     const f = storageFixture();
     const snapshot = persisted([productWithPhotos()], ["FOTO"]);
     const first = await materializeCatalogPresentationSnapshotMedia(snapshot, input, f.storage);
     expect(first.ok).toBe(true);
     const destination = f.copies[0]!.destination_path;
-    f.objects.delete(`catalog-photos\u0000${FOTO_JPG}`);
+    f.objects.delete(`catalog-photos\u0000${PHOTO_JPG}`);
     f.objects.set(
       `${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000${destination}`,
       blob(new Uint8Array([1, 2, 3, 4]), "image/jpeg"),
@@ -456,17 +456,17 @@ describe("materialização de mídia do snapshot de apresentação", () => {
     expect(f.copies).toHaveLength(2);
   });
 
-  it("não reutiliza objeto materializado no caminho de outro tenant", async () => {
+  it("never reuses materialized objects in another tenant's path", async () => {
     const f = storageFixture();
     const snapshot = persisted([productWithPhotos()], ["FOTO"]);
     const first = await materializeCatalogPresentationSnapshotMedia(snapshot, input, f.storage);
     expect(first.ok).toBe(true);
     const destination = f.copies[0]!.destination_path;
     const object = f.objects.get(`${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000${destination}`)!;
-    f.objects.delete(`catalog-photos\u0000${FOTO_JPG}`);
+    f.objects.delete(`catalog-photos\u0000${PHOTO_JPG}`);
     f.objects.delete(`${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000${destination}`);
     f.objects.set(
-      `${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000${destination.replace(ORG, OUTRA_ORG)}`,
+      `${BUCKET_DA_MIDIA_DA_CONVERSA}\u0000${destination.replace(ORG, OTHER_ORG)}`,
       object,
     );
 

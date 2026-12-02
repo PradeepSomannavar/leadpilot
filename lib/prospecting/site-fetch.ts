@@ -1,4 +1,3 @@
-/** Fetch de auditoria de site — fase de rede do enriquecimento (spec 24, §3.2). */
 import { lookup as lookupDns } from "node:dns/promises";
 import { isIP } from "node:net";
 
@@ -31,24 +30,16 @@ import { LIMITE_TENTATIVAS } from "@/lib/prospecting/site-efetivo";
 const TIMEOUT_MS = 8000;
 const MAX_REDIRECTS = 5;
 const MAX_BODY_BYTES = 200_000;
-const LIMITE_LENTO_MS = 5000;
-const MAX_CHARS_RESUMO = 1200;
-/**
- * Prazo do LOTE de auditoria (todos os sites juntos). Um site pode pendurar
- * mesmo com `AbortSignal.timeout` (medido na VPS:
- */
+const LIMIT_SLOW_MS = 5000;
+const MAX_CHARS_SUMMARY = 1200;
 export const PRAZO_DO_LOTE_MS = 60_000;
-const UA_NAVEGADOR =
+const UA_BROWSER =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
-/**
- * True para literal IP que nunca pode ser alvo de fetch. Delegado à guarda da
- * casa (`ipEhEspecial`, que cobre mais faixas que a lista própria que morava …
- */
 export function enderecoInterno(ip: string): boolean {
-  const alvo = ip.replace(/^\[(.*)\]$/, "$1");
-  if (isIP(alvo) === 0) return false;
-  return ipEhEspecial(alvo);
+  const target = ip.replace(/^\[(.*)\]$/, "$1");
+  if (isIP(target) === 0) return false;
+  return ipEhEspecial(target);
 }
 
 /** Guarda SSRF — parte pura (sem DNS): sintaxe, protocolo e credencial. */
@@ -68,47 +59,44 @@ export function recusarSSRF(url: string | null | undefined): string | null {
   return null;
 }
 
-function ehFalhaDeDns(erro: unknown): boolean {
-  const texto = String((erro as { cause?: unknown })?.cause ?? erro).toLowerCase();
+function isFailureOfDns(error: unknown): boolean {
+  const text = String((error as { cause?: unknown })?.cause ?? error).toLowerCase();
   return (
-    texto.includes("getaddrinfo") ||
-    texto.includes("enotfound") ||
-    texto.includes("eai_again") ||
-    texto.includes("nameresolution")
+    text.includes("getaddrinfo") ||
+    text.includes("enotfound") ||
+    text.includes("eai_again") ||
+    text.includes("nameresolution")
   );
 }
 
-function codigoSsl(erro: unknown): string | null {
-  const causa = String(
-    (erro as { cause?: { code?: string; message?: string } })?.cause?.code ??
-      (erro as { cause?: { message?: string } })?.cause?.message ??
-      (erro as Error)?.message ??
+function codeSsl(errorLocal: unknown): string | null {
+  const causeLocal = String(
+    (errorLocal as { cause?: { code?: string; message?: string } })?.cause?.code ??
+      (errorLocal as { cause?: { message?: string } })?.cause?.message ??
+      (errorLocal as Error)?.message ??
       "",
   );
   const m = /(CERT_[A-Z_]+|DEPTH_ZERO_SELF_SIGNED_CERT|UNABLE_TO_VERIFY_LEAF_SIGNATURE|ERR_TLS_CERT_ALTNAME_INVALID)/.exec(
-    causa,
+    causeLocal,
   );
   return m?.[1] ?? null;
 }
 
-/** Verifica o host pela guarda da casa. Injetável para testes determinísticos. */
 export type VerificadorDeHost = (hostname: string) => Promise<void>;
 
-/** `lookup` injetável de DNS (fake nos testes, `node:dns/promises` em produção). */
 export type FuncaoLookup = (
   hostname: string,
-  opcoes: { all: true },
+  options: { all: true },
 ) => Promise<Array<{ address: string }>>;
 
-/** Verificador padrão com NXDOMAIN separado de dúvida de rede (spec 24): */
 export function criarVerificadorPadrao(lookupFn: FuncaoLookup = lookupDns): VerificadorDeHost {
   return async (hostname: string) => {
     const literal = hostname.replace(/^\[(.*)\]$/, "$1");
     if (isIP(literal) !== 0) return assertDestinoResolvidoSeguro(hostname);
     try {
       await lookupFn(hostname, { all: true });
-    } catch (erro) {
-      if ((erro as { code?: string } | null)?.code === "ENOTFOUND") {
+    } catch (errorLocal2) {
+      if ((errorLocal2 as { code?: string } | null)?.code === "ENOTFOUND") {
         throw new Error("unsafe_url:dns_nxdomain");
       }
       throw new Error("unsafe_url:dns_failed");
@@ -117,85 +105,81 @@ export function criarVerificadorPadrao(lookupFn: FuncaoLookup = lookupDns): Veri
   };
 }
 
-const verificadorPadrao: VerificadorDeHost = criarVerificadorPadrao();
+const verifierDefault: VerificadorDeHost = criarVerificadorPadrao();
 
-async function hostLiberado(
+async function hostReleased(
   url: string,
-  verificar: VerificadorDeHost = verificadorPadrao,
+  verify: VerificadorDeHost = verifierDefault,
 ): Promise<string | null> {
-  const bloqueioPuro = recusarSSRF(url);
-  if (bloqueioPuro) return bloqueioPuro === "url-invalida" ? "url-invalida" : "rede-interna";
+  const lockPure = recusarSSRF(url);
+  if (lockPure) return lockPure === "url-invalida" ? "url-invalida" : "rede-interna";
   try {
-    await verificar(new URL(url).hostname);
-  } catch (erro) {
-    // Preserva a mensagem da casa (`unsafe_url:private_ip`,
-    // `unsafe_url:dns_nxdomain` vs `unsafe_url:dns_failed`):
-    const mensagem = erro instanceof Error ? erro.message : String(erro);
-    return mensagem.includes("unsafe_url:") ? mensagem : "rede-interna";
+    await verify(new URL(url).hostname);
+  } catch (errorLocal3) {
+    const messageLocal = errorLocal3 instanceof Error ? errorLocal3.message : String(errorLocal3);
+    return messageLocal.includes("unsafe_url:") ? messageLocal : "rede-interna";
   }
   return null;
 }
 
-async function lerLimitado(res: Response): Promise<string> {
-  const leitor = res.body?.getReader();
-  if (!leitor) return "";
+async function readLimited(res: Response): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return "";
   const decoder = new TextDecoder();
-  let recebido = 0;
-  let texto = "";
+  let received = 0;
+  let textLocal = "";
   for (;;) {
-    const { done, value } = await leitor.read();
+    const { done, value } = await reader.read();
     if (done) break;
-    recebido += value.byteLength;
-    if (recebido > MAX_BODY_BYTES) {
-      await leitor.cancel().catch(() => undefined);
+    received += value.byteLength;
+    if (received > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
       break;
     }
-    texto += decoder.decode(value, { stream: true });
+    textLocal += decoder.decode(value, { stream: true });
   }
-  texto += decoder.decode();
-  return texto.slice(0, MAX_BODY_BYTES);
+  textLocal += decoder.decode();
+  return textLocal.slice(0, MAX_BODY_BYTES);
 }
 
-interface Busca {
+interface Search {
   finalUrl: string;
   status: number;
   html: string;
   ms: number;
-  /** O servidor respondeu com um DESAFIO anti-robô (`cf-mitigated`): barrou o nosso IP, não o visitante. */
   desafioAntiRobo?: boolean;
 }
 
-/** Resposta de erro que NÃO é prova de defeito do site: é o NOSSO acesso barrado. */
-function medicaoBarrada(b: Pick<Busca, "status" | "desafioAntiRobo">): boolean {
+function measurementBlocked(b: Pick<Search, "status" | "desafioAntiRobo">): boolean {
   return statusBloqueiaMedicao(b.status) || b.desafioAntiRobo === true;
 }
 
-async function buscar(
-  urlInicial: string,
+async function search(
+  urlInitial: string,
   fetchFn: typeof fetch = fetch,
-  verificar: VerificadorDeHost = verificadorPadrao,
-): Promise<Busca> {
-  let atual = urlInicial.startsWith("http://") || urlInicial.startsWith("https://")
-    ? urlInicial
-    : `https://${urlInicial}`;
+  verifyLocal: VerificadorDeHost = verifierDefault,
+): Promise<Search> {
+  let current = urlInitial.startsWith("http://") || urlInitial.startsWith("https://")
+    ? urlInitial
+    : `https://${urlInitial}`;
   const t0 = Date.now();
-  for (let salto = 0; salto <= MAX_REDIRECTS; salto++) {
-    const bloqueio = await hostLiberado(atual, verificar);
-    if (bloqueio) throw Object.assign(new Error(bloqueio), { bloqueioSSRF: bloqueio });
-    const res = await fetchFn(atual, {
+  for (let skip = 0; skip <= MAX_REDIRECTS; skip++) {
+    const lock = await hostReleased(current, verifyLocal);
+    if (lock) throw Object.assign(new Error(lock), { bloqueioSSRF: lock });
+    const res = await fetchFn(current, {
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { "User-Agent": UA_NAVEGADOR },
+      headers: { "User-Agent": UA_BROWSER },
     });
-    const destino = res.headers.get("location");
-    if (res.status >= 300 && res.status < 400 && destino) {
+    const destination = res.headers.get("location");
+    if (res.status >= 300 && res.status < 400 && destination) {
       await res.body?.cancel().catch(() => undefined);
-      atual = new URL(destino, atual).href;
+      current = new URL(destination, current).href;
       continue;
     }
-    const html = await lerLimitado(res);
+    const html = await readLimited(res);
     return {
-      finalUrl: res.url || atual,
+      finalUrl: res.url || current,
       status: res.status,
       html,
       ms: Date.now() - t0,
@@ -205,272 +189,230 @@ async function buscar(
   throw new Error("redirects-demais");
 }
 
-/**
- * A mesma página abre por https? Uma sonda só, pelo mesmo caminho seguro de
- * `buscar` (guarda de rede e redirects revalidados).
- */
-async function httpsAbre(
+async function httpsOpens(
   urlHttp: string,
   fetchFn: typeof fetch,
-  verificar: VerificadorDeHost,
+  verifyLocal2: VerificadorDeHost,
 ): Promise<boolean> {
   try {
-    const alvo = new URL(urlHttp);
-    alvo.protocol = "https:";
-    const r = await buscar(alvo.href, fetchFn, verificar);
+    const targetLocal = new URL(urlHttp);
+    targetLocal.protocol = "https:";
+    const r = await search(targetLocal.href, fetchFn, verifyLocal2);
     return r.status < 400 && r.finalUrl.toLowerCase().startsWith("https://");
   } catch {
     return false;
   }
 }
 
-function normalizar(texto: string | null): string | null {
-  return texto ? texto.replace(/\s+/g, " ").trim() || null : null;
+function normalize(textLocal2: string | null): string | null {
+  return textLocal2 ? textLocal2.replace(/\s+/g, " ").trim() || null : null;
 }
 
-function montarResumo(html: string): string | null {
-  const partes: string[] = [];
-  const titulo = normalizar(conteudoDoTitulo(html));
-  if (titulo) partes.push(`Title: ${titulo}`);
-  const descricao =
-    normalizar(descricaoComNomeAntes(html)) ?? normalizar(descricaoComConteudoAntes(html));
-  if (descricao) partes.push(`Description: ${descricao}`);
-  const cabecalhos = conteudosDeH1H2(html)
+function mountSummary(html: string): string | null {
+  const parts: string[] = [];
+  const title = normalize(conteudoDoTitulo(html));
+  if (title) parts.push(`Title: ${title}`);
+  const description =
+    normalize(descricaoComNomeAntes(html)) ?? normalize(descricaoComConteudoAntes(html));
+  if (description) parts.push(`Description: ${description}`);
+  const headersLocal = conteudosDeH1H2(html)
     .map((c) => semTags(c).replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .slice(0, 6);
-  if (cabecalhos.length > 0) partes.push(`Headers: ${cabecalhos.join(" | ")}`);
-  const corpo = textoVisivel(html).slice(0, MAX_CHARS_RESUMO);
-  if (corpo) partes.push(`Trecho: ${corpo}`);
-  if (partes.length === 0) return null;
-  return partes.join("\n").slice(0, MAX_CHARS_RESUMO);
+  if (headersLocal.length > 0) parts.push(`Headers: ${headersLocal.join(" | ")}`);
+  const bodyLocal = textoVisivel(html).slice(0, MAX_CHARS_SUMMARY);
+  if (bodyLocal) parts.push(`Trecho: ${bodyLocal}`);
+  if (parts.length === 0) return null;
+  return parts.join("\n").slice(0, MAX_CHARS_SUMMARY);
 }
 
-/**
- * O texto que um visitante lê, sem tags, scripts e estilos. Serve ao teste do
- * checklist inconclusivo (página montada por JavaScript):
- */
 export function textoVisivel(html: string): string {
   return semTags(semBlocosDeScript(html || ""))
     .replace(/\s+/g, " ")
     .trim();
 }
 
-function anoDesatualizado(html: string): string | null {
-  const anos = [...html.matchAll(/(?:©|&copy;|copyright)\D{0,20}(20\d{2})/gi)]
+function yearOutdated(html: string): string | null {
+  const years = [...html.matchAll(/(?:©|&copy;|copyright)\D{0,20}(20\d{2})/gi)]
     .map((m) => Number(m[1]))
     .filter((n) => Number.isInteger(n));
-  if (anos.length === 0) return null;
-  const recente = Math.max(...anos);
-  const atual = new Date().getFullYear();
-  return recente <= atual - 2 ? `sem-atualizacao-desde-${recente}` : null;
+  if (years.length === 0) return null;
+  const recent = Math.max(...years);
+  const currentLocal = new Date().getFullYear();
+  return recent <= currentLocal - 2 ? `sem-atualizacao-desde-${recent}` : null;
 }
 
-/** Audita um site e devolve o veredito pronto para `data.site`. */
 export async function auditarSite(
   url: string,
-  agoraIso: string,
+  nowIso: string,
   fetchFn: typeof fetch = fetch,
-  verificar: VerificadorDeHost = verificadorPadrao,
-  tentativasAnteriores = 0,
+  verifyLocal3: VerificadorDeHost = verifierDefault,
+  attemptsPreviousItems = 0,
 ): Promise<SiteEnrichment> {
-  // Portão puro antes de qualquer rede: Instagram/WhatsApp/linktree e afins
-  // nunca foram site — as linhas antigas (de antes do veredito no insert) …
-  const puro = vereditoPuro(url, agoraIso);
-  if (puro) return { ...puro, tentativas: tentativasAnteriores };
-  const falha = (
-    classe: SiteEnrichment["classe"],
-    problemas: string[] = [],
-    provisorio = false,
-    tentativas = tentativasAnteriores,
+  const pure = vereditoPuro(url, nowIso);
+  if (pure) return { ...pure, tentativas: attemptsPreviousItems };
+  const failure = (
+    classLocal: SiteEnrichment["classe"],
+    problems: string[] = [],
+    provisional = false,
+    attempts = attemptsPreviousItems,
   ): SiteEnrichment => ({
-    ver: 1, classe, problemas, checklist: { tem: [], falta: [] },
+    ver: 1, classe: classLocal, problemas: problems, checklist: { tem: [], falta: [] },
     final_url: null, http_status: null, tempo_ms: 0,
-    conteudo_resumo: null, pagespeed: null, verificado_em: agoraIso,
-    provisorio, tentativas,
+    conteudo_resumo: null, pagespeed: null, verificado_em: nowIso,
+    provisorio: provisional, tentativas: attempts,
   });
-  /**
-   * Não conseguimos olhar: o veredito é `nao-medido`, e o único caminho para
-   * definitivo é o TETO DE TENTATIVAS — nunca a conclusão de que o site está …
-   */
-  const naoMedido = (
-    tentativas: number,
-    problema: "medicao-bloqueada" | "medicao-instavel",
+  const notMeasured = (
+    attemptsLocal: number,
+    problem: "medicao-bloqueada" | "medicao-instavel",
   ): SiteEnrichment =>
-    falha("nao-medido", [problema], tentativas + 1 < LIMITE_TENTATIVAS, tentativas + 1);
+    failure("nao-medido", [problem], attemptsLocal + 1 < LIMITE_TENTATIVAS, attemptsLocal + 1);
 
-  const tentar = async (): Promise<SiteEnrichment> => {
-    let busca: Busca;
+  const retry = async (): Promise<SiteEnrichment> => {
+    let searchLocal: Search;
     try {
-      busca = await buscar(url, fetchFn, verificar);
-    } catch (erro) {
-      const bloqueio = (erro as { bloqueioSSRF?: string })?.bloqueioSSRF ?? "";
-      // Sintaxe inválida ou IP privado/literal interno: inalcançável da
-      // internet pública — definitivo e citável (nada há para reverificar).
-      if (bloqueio === "url-invalida" || bloqueio === "rede-interna" || bloqueio.includes("private_ip")) {
-        return falha("fora-do-ar", ["fora-do-ar"]);
+      searchLocal = await search(url, fetchFn, verifyLocal3);
+    } catch (errorLocal4) {
+      const lockLocal = (errorLocal4 as { bloqueioSSRF?: string })?.bloqueioSSRF ?? "";
+      if (lockLocal === "url-invalida" || lockLocal === "rede-interna" || lockLocal.includes("private_ip")) {
+        return failure("fora-do-ar", ["fora-do-ar"]);
       }
-      // Domínio NÃO EXISTE (NXDOMAIN com certeza do resolvedor): prova, não
-      // dúvida — definitivo e citável na hora, sem retry.
-      if (bloqueio.includes("dns_nxdomain")) {
-        return falha("fora-do-ar", ["dns-morto"], false, tentativasAnteriores + 1);
+      if (lockLocal.includes("dns_nxdomain")) {
+        return failure("fora-do-ar", ["dns-morto"], false, attemptsPreviousItems + 1);
       }
-      // DNS que não resolveu: passageiro até prova em contrário.
-      if (bloqueio.includes("dns_")) return naoMedido(tentativasAnteriores, "medicao-instavel");
-      const mensagem = erro instanceof Error ? erro.message : String(erro);
-      if (mensagem === "redirects-demais") return falha("site-ruim", []);
-      if (codigoSsl(erro)) return falha("ssl-invalido", ["ssl-invalido"]);
-      if (ehFalhaDeDns(erro)) return naoMedido(tentativasAnteriores, "medicao-instavel");
-      // Transitória (timeout, reset): UMA nova tentativa antes de declarar.
+      if (lockLocal.includes("dns_")) return notMeasured(attemptsPreviousItems, "medicao-instavel");
+      const messageLocal2 = errorLocal4 instanceof Error ? errorLocal4.message : String(errorLocal4);
+      if (messageLocal2 === "redirects-demais") return failure("site-ruim", []);
+      if (codeSsl(errorLocal4)) return failure("ssl-invalido", ["ssl-invalido"]);
+      if (isFailureOfDns(errorLocal4)) return notMeasured(attemptsPreviousItems, "medicao-instavel");
       await new Promise((r) => setTimeout(r, 1000));
       try {
-        busca = await buscar(url, fetchFn, verificar);
+        searchLocal = await search(url, fetchFn, verifyLocal3);
       } catch {
-        return naoMedido(tentativasAnteriores, "medicao-instavel");
+        return notMeasured(attemptsPreviousItems, "medicao-instavel");
       }
     }
 
-    const html = busca.html;
-    const minusculo = html.toLowerCase();
-    const problemas: string[] = [];
-    if (busca.status >= 400) {
-      // Firewall/limite/anti-robô: quem não passou fomos nós, não o site.
-      if (medicaoBarrada(busca)) return naoMedido(tentativasAnteriores, "medicao-bloqueada");
+    const html = searchLocal.html;
+    const lowercase = html.toLowerCase();
+    const problemsLocal: string[] = [];
+    if (searchLocal.status >= 400) {
+      if (measurementBlocked(searchLocal)) return notMeasured(attemptsPreviousItems, "medicao-bloqueada");
       return {
-        ver: 1, classe: "site-ruim", problemas: [`http-${busca.status}`],
-        checklist: montarChecklist(html), final_url: busca.finalUrl.slice(0, 500),
-        http_status: busca.status, tempo_ms: busca.ms,
-        conteudo_resumo: montarResumo(html), pagespeed: null, verificado_em: agoraIso,
-        provisorio: false, tentativas: tentativasAnteriores,
+        ver: 1, classe: "site-ruim", problemas: [`http-${searchLocal.status}`],
+        checklist: montarChecklist(html), final_url: searchLocal.finalUrl.slice(0, 500),
+        http_status: searchLocal.status, tempo_ms: searchLocal.ms,
+        conteudo_resumo: mountSummary(html), pagespeed: null, verificado_em: nowIso,
+        provisorio: false, tentativas: attemptsPreviousItems,
       };
     }
-    if (busca.ms > LIMITE_LENTO_MS) problemas.push("lento");
-    if (busca.finalUrl.toLowerCase().startsWith("http://")) {
-      // O endereço que o Google mostra abre sem cadeado. Mas "o site não tem https" só é
-      // verdade se a versão https também NÃO abre:
-      problemas.push((await httpsAbre(busca.finalUrl, fetchFn, verificar)) ? "http-sem-redirecionar" : "sem-https");
+    if (searchLocal.ms > LIMIT_SLOW_MS) problemsLocal.push("lento");
+    if (searchLocal.finalUrl.toLowerCase().startsWith("http://")) {
+      problemsLocal.push((await httpsOpens(searchLocal.finalUrl, fetchFn, verifyLocal3)) ? "http-sem-redirecionar" : "sem-https");
     }
-    else if (/\ssrc=["']http:\/\//i.test(html) || temLinkComHrefHttp(html)) problemas.push("conteudo-misto");
-    if (!minusculo.includes("viewport")) problemas.push("nao-mobile");
-    if (html.trim().length < MINIMO_CHARS_PAGINA_REAL) problemas.push("quase-vazia");
-    const construtor = detectarConstrutor(busca.finalUrl, html);
-    if (construtor) problemas.push(`construtor-${construtor}`);
-    const parado = anoDesatualizado(html);
-    if (parado) problemas.push(parado);
+    else if (/\ssrc=["']http:\/\//i.test(html) || temLinkComHrefHttp(html)) problemsLocal.push("conteudo-misto");
+    if (!lowercase.includes("viewport")) problemsLocal.push("nao-mobile");
+    if (html.trim().length < MINIMO_CHARS_PAGINA_REAL) problemsLocal.push("quase-vazia");
+    const builder = detectarConstrutor(searchLocal.finalUrl, html);
+    if (builder) problemsLocal.push(`construtor-${builder}`);
+    const stopped = yearOutdated(html);
+    if (stopped) problemsLocal.push(stopped);
 
-    // Construtor que monta a página por JavaScript entrega um HTML quase vazio:
     const checklist = montarChecklist(html, {
-      inconclusivo: construtor !== null && textoVisivel(html).length < MINIMO_CHARS_PAGINA_REAL,
+      inconclusivo: builder !== null && textoVisivel(html).length < MINIMO_CHARS_PAGINA_REAL,
     });
-    // `falta-*` NÃO entra em `problemas`: item de checklist é melhoria, não
-    // defeito medido — e `problemas` é o que a classe e a copy citam.
 
-    const erro: ErroDeRede | undefined = undefined;
-    const classe = derivarClasse({
+    const errorLocal5: ErroDeRede | undefined = undefined;
+    const classLocal2 = derivarClasse({
       agregador: false,
       semSite: false,
-      erro,
-      urlFinal: busca.finalUrl,
-      problemas,
+      erro: errorLocal5,
+      urlFinal: searchLocal.finalUrl,
+      problemas: problemsLocal,
     });
 
     return {
-      ver: 1, classe, problemas,
-      checklist, final_url: busca.finalUrl.slice(0, 500),
-      http_status: busca.status, tempo_ms: busca.ms,
-      conteudo_resumo: montarResumo(html), pagespeed: null, verificado_em: agoraIso,
-      provisorio: false, tentativas: tentativasAnteriores,
+      ver: 1, classe: classLocal2, problemas: problemsLocal,
+      checklist, final_url: searchLocal.finalUrl.slice(0, 500),
+      http_status: searchLocal.status, tempo_ms: searchLocal.ms,
+      conteudo_resumo: mountSummary(html), pagespeed: null, verificado_em: nowIso,
+      provisorio: false, tentativas: attemptsPreviousItems,
     };
   };
 
   try {
-    return await tentar();
+    return await retry();
   } catch {
-    // Erro inesperado: não provamos nada sobre o site — não medido, e não
-    // "fora do ar" (a versão anterior citava a empresa por causa disto).
-    return falha("nao-medido", ["medicao-instavel"], false, tentativasAnteriores + 1);
+    return failure("nao-medido", ["medicao-instavel"], false, attemptsPreviousItems + 1);
   }
 }
 
-/**
- * O teto de tentativas e o intervalo entre elas moram em `site-efetivo.ts`
- * (client-safe, porque o contador da tela lê a mesma régua).
- */
 export {
   deveReverificar,
   INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN,
   LIMITE_TENTATIVAS,
 } from "@/lib/prospecting/site-efetivo";
 
-/**
- * Roda N auditorias com paralelismo limitado, sem derrubar o lote por 1 falha
- * (cada item sempre resolve um veredito — nunca rejeita).
- */
 export async function auditarSites(
   urls: string[],
-  agoraIso: string,
-  paralelismo = 6,
+  nowIsoLocal: string,
+  parallelism = 6,
   fetchFn: typeof fetch = fetch,
-  verificar: VerificadorDeHost = verificadorPadrao,
-  tentativasAnteriores: number[] | number = 0,
-  prazoMs = PRAZO_DO_LOTE_MS,
+  verifyLocal4: VerificadorDeHost = verifierDefault,
+  attemptsPreviousItemsLocal: number[] | number = 0,
+  deadlineMs = PRAZO_DO_LOTE_MS,
 ): Promise<SiteEnrichment[]> {
-  const saidas: SiteEnrichment[] = new Array(urls.length);
-  const abortadorDoLote = new AbortController();
-  const relogioDoLote = setTimeout(() => abortadorDoLote.abort(), prazoMs);
-  const anteriorDe = (i: number) =>
-    Array.isArray(tentativasAnteriores) ? (tentativasAnteriores[i] ?? 0) : tentativasAnteriores;
-  // Quem não coube no prazo do lote NÃO teve fetch concluído: não há evidência de nada,
-  // então fica PROVISÓRIO e a tentativa NÃO é consumida.
-  const provisorioDe = (i: number): SiteEnrichment => {
-    const anterior = anteriorDe(i);
+  const outputs: SiteEnrichment[] = new Array(urls.length);
+  const abortControllerOfBatch = new AbortController();
+  const clockOfBatch = setTimeout(() => abortControllerOfBatch.abort(), deadlineMs);
+  const previousOf = (i: number) =>
+    Array.isArray(attemptsPreviousItemsLocal) ? (attemptsPreviousItemsLocal[i] ?? 0) : attemptsPreviousItemsLocal;
+  const provisionalOf = (i: number): SiteEnrichment => {
+    const previous = previousOf(i);
     return {
       ver: 1, classe: "nao-medido", problemas: ["medicao-instavel"],
       checklist: { tem: [], falta: [] }, final_url: null, http_status: null,
-      tempo_ms: 0, conteudo_resumo: null, pagespeed: null, verificado_em: agoraIso,
-      provisorio: true, tentativas: anterior,
+      tempo_ms: 0, conteudo_resumo: null, pagespeed: null, verificado_em: nowIsoLocal,
+      provisorio: true, tentativas: previous,
     };
   };
-  let proximo = 0;
-  const operarios = Array.from({ length: Math.max(1, Math.min(paralelismo, urls.length)) }, async () => {
+  let next = 0;
+  const workers = Array.from({ length: Math.max(1, Math.min(parallelism, urls.length)) }, async () => {
     for (;;) {
-      const i = proximo++;
+      const i = next++;
       if (i >= urls.length) break;
-      if (abortadorDoLote.signal.aborted) {
-        // Fora do prazo: o próximo tick continua daqui.
-        saidas[i] = provisorioDe(i);
+      if (abortControllerOfBatch.signal.aborted) {
+        outputs[i] = provisionalOf(i);
         continue;
       }
-      const anterior = anteriorDe(i);
+      const previousLocal = previousOf(i);
       try {
-        // Quando o prazo do lote estoura, o item sai provisório (`provisorioDe`) em vez
-        // de pendurar o lote. ATENÇÃO:
-        saidas[i] = await Promise.race([
-          auditarSite(urls[i]!, agoraIso, fetchFn, verificar, anterior),
+        outputs[i] = await Promise.race([
+          auditarSite(urls[i]!, nowIsoLocal, fetchFn, verifyLocal4, previousLocal),
           new Promise<SiteEnrichment>((resolve) => {
-            abortadorDoLote.signal.addEventListener(
+            abortControllerOfBatch.signal.addEventListener(
               "abort",
-              () => resolve(provisorioDe(i)),
+              () => resolve(provisionalOf(i)),
               { once: true },
             );
           }),
         ]);
       } catch {
-        saidas[i] = {
+        outputs[i] = {
           ver: 1, classe: "nao-medido", problemas: ["medicao-instavel"],
           checklist: { tem: [], falta: [] }, final_url: null, http_status: null,
-          tempo_ms: 0, conteudo_resumo: null, pagespeed: null, verificado_em: agoraIso,
-          provisorio: true, tentativas: anterior + 1,
+          tempo_ms: 0, conteudo_resumo: null, pagespeed: null, verificado_em: nowIsoLocal,
+          provisorio: true, tentativas: previousLocal + 1,
         };
       }
     }
   });
   try {
-    await Promise.all(operarios);
+    await Promise.all(workers);
   } finally {
-    clearTimeout(relogioDoLote);
+    clearTimeout(clockOfBatch);
   }
-  return saidas;
+  return outputs;
 }
 
 export { hostDeSite };

@@ -17,19 +17,19 @@ vi.mock("@/lib/supabase/admin", () => ({
       from: () => ({ createSignedUrl: async () => ({ data: null, error: null }) }),
     },
     from: () => {
-      const alvo: Record<string, unknown> = {
+      const target: Record<string, unknown> = {
         maybeSingle: async () => ({ data: null, error: null }),
       };
-      alvo.select = () => alvo;
-      alvo.eq = () => alvo;
-      alvo.is = () => alvo;
-      return alvo;
+      target.select = () => target;
+      target.eq = () => target;
+      target.is = () => target;
+      return target;
     },
   }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
-const PLANO = {
+const PLAN = {
   id: CONV,
   organization_id: ORG,
   contact_id: CONTACT,
@@ -59,39 +59,39 @@ const ctx: HandlerCtx = {
   requestId: "req-4524",
 };
 
-function urlAssinada(nome: string): string {
+function urlSigned(name: string): string {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://test-placeholder.invalid";
-  return `${base}/storage/v1/object/sign/whatsapp-media/${nome}`;
+  return `${base}/storage/v1/object/sign/whatsapp-media/${name}`;
 }
 
-/** Documento como a issue manda, para o ramo `media_url` do handler. */
-function documento(over: Partial<SendMessageInput> = {}): SendMessageInput {
+
+function document(over: Partial<SendMessageInput> = {}): SendMessageInput {
   return {
     conversation_id: CONV,
     type: "document",
-    media_url: urlAssinada("9f2c1a7b3d.pdf"),
+    media_url: urlSigned("9f2c1a7b3d.pdf"),
     media_mime: "application/pdf",
     ...over,
   } as SendMessageInput;
 }
 
-function respostaWaha(id: string) {
-  return vi.fn(async (..._args: unknown[]) => Response.json({ id }));
+function answerWaha(id: string) {
+  return vi.fn(async (...args: unknown[]) => Response.json({ id }));
 }
 
-/** O corpo que foi para o WAHA no `sendFile`. */
-function corpoDoEnvio(fetchMock: { mock: { calls: unknown[][] } }): Record<string, unknown> {
-  const chamada = fetchMock.mock.calls.find((c) => String(c[0] ?? "").includes("/api/sendFile"));
-  expect(chamada, "o documento saiu por /api/sendFile").toBeTruthy();
-  return JSON.parse(String((chamada?.[1] as RequestInit | undefined)?.body ?? "{}")) as Record<
+
+function bodySend(fetchMock: { mock: { calls: unknown[][] } }): Record<string, unknown> {
+  const call = fetchMock.mock.calls.find((c) => String(c[0] ?? "").includes("/api/sendFile"));
+  expect(call, "o documento saiu por /api/sendFile").toBeTruthy();
+  return JSON.parse(String((call?.[1] as RequestInit | undefined)?.body ?? "{}")) as Record<
     string,
     unknown
   >;
 }
 
-function arquivoDoEnvio(fetchMock: { mock: { calls: unknown[][] } }): Record<string, unknown> {
-  const corpo = corpoDoEnvio(fetchMock);
-  return (corpo.file ?? {}) as Record<string, unknown>;
+function fileDoSend(fetchMock: { mock: { calls: unknown[][] } }): Record<string, unknown> {
+  const body = bodySend(fetchMock);
+  return (body.file ?? {}) as Record<string, unknown>;
 }
 
 beforeEach(() => {
@@ -104,163 +104,163 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("documento por media_url chega com o nome escolhido (#4524)", () => {
-  it("RED da issue: corpo com `metadata.media_filename` sai com ESSE nome, nunca `file`", async () => {
-    const fetchMock = respostaWaha("MEDIA1");
+describe("document by media_url arrives with the chosen name (#4524)", () => {
+  it("RED issue: body with `metadata.media_filename` comes out with THAT name, never `file`", async () => {
+    const fetchMock = answerWaha("MEDIA1");
     vi.stubGlobal("fetch", fetchMock);
 
-    const { supabase } = criarDubleDoHandler({ conversation: PLANO });
+    const { supabase } = criarDubleDoHandler({ conversation: PLAN });
     const msg = await sendMessageHandler(
       supabase,
       ctx,
-      documento({ metadata: { media_filename: "Diagnostico-Clinica-Exemplo.pdf" } }),
+      document({ metadata: { media_filename: "Diagnostico-Clinica-Exemplo.pdf" } }),
     );
 
     expect(msg.status).toBe("sent");
-    const arquivo = arquivoDoEnvio(fetchMock);
-    expect(arquivo.filename).toBe("Diagnostico-Clinica-Exemplo.pdf");
-    expect(String(arquivo.filename).toLowerCase()).not.toBe("file");
+    const file = fileDoSend(fetchMock);
+    expect(file.filename).toBe("Diagnostico-Clinica-Exemplo.pdf");
+    expect(String(file.filename).toLowerCase()).not.toBe("file");
   });
 
-  it("campo novo `media_filename` vence a metadata e a URL", async () => {
-    const fetchMock = respostaWaha("MEDIA2");
+  it("new field `media_filename` wins over metadata and URL", async () => {
+    const fetchMock = answerWaha("MEDIA2");
     vi.stubGlobal("fetch", fetchMock);
 
     const { supabase } = createSupabase();
     await sendMessageHandler(
       supabase,
       ctx,
-      documento({
+      document({
         media_filename: "Contrato assinado.pdf",
         metadata: { media_filename: "Da metadata.pdf" },
       }),
     );
 
-    expect(arquivoDoEnvio(fetchMock).filename).toBe("Contrato assinado.pdf");
+    expect(fileDoSend(fetchMock).filename).toBe("Contrato assinado.pdf");
   });
 
-  it("sem nome nenhum, o último segmento da URL vira o nome", async () => {
-    const fetchMock = respostaWaha("MEDIA3");
+  it("without any name, the last segment of the URL becomes the name", async () => {
+    const fetchMock = answerWaha("MEDIA3");
     vi.stubGlobal("fetch", fetchMock);
 
     const { supabase } = createSupabase();
-    await sendMessageHandler(supabase, ctx, documento());
+    await sendMessageHandler(supabase, ctx, document());
 
-    expect(arquivoDoEnvio(fetchMock).filename).toBe("9f2c1a7b3d.pdf");
+    expect(fileDoSend(fetchMock).filename).toBe("9f2c1a7b3d.pdf");
   });
 
-  it("URL sem extensão não vira nome sem sentido: reserva legível pelo MIME", async () => {
-    const fetchMock = respostaWaha("MEDIA4");
+  it("URL without extension does not become a meaningless name: MIME-readable reservation", async () => {
+    const fetchMock = answerWaha("MEDIA4");
     vi.stubGlobal("fetch", fetchMock);
 
     const { supabase } = createSupabase();
-    await sendMessageHandler(supabase, ctx, documento({ media_url: urlAssinada("9f2c1a7b3d") }));
+    await sendMessageHandler(supabase, ctx, document({ media_url: urlSigned("9f2c1a7b3d") }));
 
-    expect(arquivoDoEnvio(fetchMock).filename).toBe("documento.pdf");
+    expect(fileDoSend(fetchMock).filename).toBe("documento.pdf");
   });
 
-  it("acento e espaço chegam intactos ao payload", async () => {
-    const fetchMock = respostaWaha("MEDIA5");
+  it("accent and space arrive intact in the payload", async () => {
+    const fetchMock = answerWaha("MEDIA5");
     vi.stubGlobal("fetch", fetchMock);
 
     const { supabase } = createSupabase();
     await sendMessageHandler(
       supabase,
       ctx,
-      documento({ media_filename: "Orçamento Ação 2026.pdf" }),
+      document({ media_filename: "Orçamento Ação 2026.pdf" }),
     );
 
-    expect(arquivoDoEnvio(fetchMock).filename).toBe("Orçamento Ação 2026.pdf");
+    expect(fileDoSend(fetchMock).filename).toBe("Orçamento Ação 2026.pdf");
   });
 
-  it("SEGURANÇA: nome com `../` não atravessa — nem no payload, nem na linha", async () => {
-    const fetchMock = respostaWaha("MEDIA6");
+  it("SECURITY: name with `../` does not cross — neither in the payload nor in the line", async () => {
+    const fetchMock = answerWaha("MEDIA6");
     vi.stubGlobal("fetch", fetchMock);
 
     const { supabase, capturas } = createSupabase();
-    await sendMessageHandler(supabase, ctx, documento({ media_filename: "../../etc/passwd.pdf" }));
+    await sendMessageHandler(supabase, ctx, document({ media_filename: "../../etc/passwd.pdf" }));
 
-    const nome = String(arquivoDoEnvio(fetchMock).filename);
-    expect(nome).toBe("passwd.pdf");
-    expect(nome).not.toContain("..");
-    expect(nome).not.toContain("/");
+    const name = String(fileDoSend(fetchMock).filename);
+    expect(name).toBe("passwd.pdf");
+    expect(name).not.toContain("..");
+    expect(name).not.toContain("/");
 
-    const linha = capturas.inserts.messages?.at(-1) ?? {};
-    expect(JSON.stringify(linha.metadata)).not.toContain("..");
+    const row = capturas.inserts.messages?.at(-1) ?? {};
+    expect(JSON.stringify(row.metadata)).not.toContain("..");
   });
 
-  it("CONTROLE POSITIVO: requisição ANTIGA (sem o campo novo) é aceita e sai", async () => {
-    const fetchMock = respostaWaha("MEDIA7");
+  it("POSITIVE CONTROL: OLD request (without the new field) is accepted and exits", async () => {
+    const fetchMock = answerWaha("MEDIA7");
     vi.stubGlobal("fetch", fetchMock);
 
     const { supabase, capturas } = createSupabase();
-    const msg = await sendMessageHandler(supabase, ctx, documento());
+    const msg = await sendMessageHandler(supabase, ctx, document());
 
     expect(msg.status).toBe("sent");
     expect(fetchMock.mock.calls.some((c) => String(c[0] ?? "").includes("/api/sendFile"))).toBe(
       true,
     );
-    // A linha antiga NÃO ganha `media_filename` no JSONB: sem o campo novo,
-    // nada de novo é gravado.
-    const linha = capturas.inserts.messages?.at(-1) ?? {};
-    expect(linha.metadata as Record<string, unknown> | undefined).not.toHaveProperty(
+
+
+    const row = capturas.inserts.messages?.at(-1) ?? {};
+    expect(row.metadata as Record<string, unknown> | undefined).not.toHaveProperty(
       "media_filename",
     );
-    // E o objeto no Storage não é renomeado: a URL que viajou é a mesma.
-    expect(arquivoDoEnvio(fetchMock).url).toBe(urlAssinada("9f2c1a7b3d.pdf"));
+
+    expect(fileDoSend(fetchMock).url).toBe(urlSigned("9f2c1a7b3d.pdf"));
   });
 
-  it("nome vazio, só barras ou gigante: envio sai, com reserva legível", async () => {
-    for (const nomeExplicito of ["", "   ", "///", `${"a".repeat(600)}.pdf`]) {
-      const fetchMock = respostaWaha("MEDIA8");
+  it("empty name, just bars or giant: shipping goes out, with legible reservation", async () => {
+    for (const nameExplicit of ["", "   ", "///", `${"a".repeat(600)}.pdf`]) {
+      const fetchMock = answerWaha("MEDIA8");
       vi.stubGlobal("fetch", fetchMock);
 
       const { supabase } = createSupabase();
       const msg = await sendMessageHandler(
         supabase,
         ctx,
-        documento({ media_filename: nomeExplicito }),
+        document({ media_filename: nameExplicit }),
       );
 
-      expect(msg.status, `entrada: ${JSON.stringify(nomeExplicito.slice(0, 12))}`).toBe("sent");
-      const nome = String(arquivoDoEnvio(fetchMock).filename);
-      expect(nome.length).toBeGreaterThan(0);
-      expect(nome).not.toContain("/");
-      expect(nome.toLowerCase()).not.toBe("file");
-      if (nomeExplicito.endsWith(".pdf")) expect(nome.endsWith(".pdf")).toBe(true);
+      expect(msg.status, `entrada: ${JSON.stringify(nameExplicit.slice(0, 12))}`).toBe("sent");
+      const name = String(fileDoSend(fetchMock).filename);
+      expect(name.length).toBeGreaterThan(0);
+      expect(name).not.toContain("/");
+      expect(name.toLowerCase()).not.toBe("file");
+      if (nameExplicit.endsWith(".pdf")) expect(name.endsWith(".pdf")).toBe(true);
     }
   });
 
-  it("a linha guarda o nome DECLARADO — o cartão e o download contam a mesma história", async () => {
-    const fetchMock = respostaWaha("MEDIA9");
+  it("the line bears the name DECLARED — the card and the download tell the same story", async () => {
+    const fetchMock = answerWaha("MEDIA9");
     vi.stubGlobal("fetch", fetchMock);
 
     const { supabase, capturas } = createSupabase();
-    await sendMessageHandler(supabase, ctx, documento({ media_filename: "Laudo final.pdf" }));
+    await sendMessageHandler(supabase, ctx, document({ media_filename: "Laudo final.pdf" }));
 
-    const linha = capturas.inserts.messages?.at(-1) ?? {};
-    expect((linha.metadata as Record<string, unknown>).media_filename).toBe("Laudo final.pdf");
+    const row = capturas.inserts.messages?.at(-1) ?? {};
+    expect((row.metadata as Record<string, unknown>).media_filename).toBe("Laudo final.pdf");
   });
 
-  it("o nome não muda a URL nem o MIME do objeto enviado", async () => {
-    const fetchMock = respostaWaha("MEDIA10");
+  it("the name does not change the URL or MIME of the sent object", async () => {
+    const fetchMock = answerWaha("MEDIA10");
     vi.stubGlobal("fetch", fetchMock);
 
     const { supabase } = createSupabase();
     await sendMessageHandler(
       supabase,
       ctx,
-      documento({ media_filename: "Outro nome.pdf", media_mime: "application/pdf" }),
+      document({ media_filename: "Outro nome.pdf", media_mime: "application/pdf" }),
     );
 
-    const arquivo = arquivoDoEnvio(fetchMock);
-    expect(arquivo.url).toBe(urlAssinada("9f2c1a7b3d.pdf"));
-    expect(arquivo.mimetype).toBe("application/pdf");
-    expect(arquivo.filename).toBe("Outro nome.pdf");
+    const file = fileDoSend(fetchMock);
+    expect(file.url).toBe(urlSigned("9f2c1a7b3d.pdf"));
+    expect(file.mimetype).toBe("application/pdf");
+    expect(file.filename).toBe("Outro nome.pdf");
   });
 });
 
-/** Dublê novo por caso: capturas de um teste não vazam para o outro. */
+
 function createSupabase() {
-  return criarDubleDoHandler({ conversation: PLANO });
+  return criarDubleDoHandler({ conversation: PLAN });
 }

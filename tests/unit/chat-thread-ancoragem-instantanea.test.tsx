@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Message } from "@/lib/types/messaging";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   mensagens: [] as unknown[],
   carregando: false,
   passagens: [] as unknown[],
@@ -12,10 +12,10 @@ const estado = vi.hoisted(() => ({
 
 vi.mock("@/hooks/inbox/useMessagesRealtime", () => ({
   useMessagesRealtime: () => ({
-    // `data: undefined` durante o carregamento é o que o `useInfiniteQuery`
-    // devolve de verdade — e é o que faz o ChatThread desenhar o esqueleto.
-    data: estado.carregando ? undefined : { pages: [{ data: estado.mensagens }] },
-    isLoading: estado.carregando,
+
+
+    data: state.carregando ? undefined : { pages: [{ data: state.mensagens }] },
+    isLoading: state.carregando,
     isError: false,
     hasNextPage: false,
     isFetchingNextPage: false,
@@ -25,7 +25,7 @@ vi.mock("@/hooks/inbox/useMessagesRealtime", () => ({
 }));
 vi.mock("@/hooks/inbox/useConversationNotes", () => ({ useConversationNotes: () => [] }));
 vi.mock("@/hooks/inbox/usePassagensDaConversa", () => ({
-  usePassagensDaConversa: () => estado.passagens,
+  usePassagensDaConversa: () => state.passagens,
 }));
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({
   useClaimConversation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -36,7 +36,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({ role: "agent" }),
   useUser: () => ({ id: "u-1" }),
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
 vi.mock("@/components/inbox/MessageBubble", () => ({ MessageBubble: () => <div /> }));
 vi.mock("@/components/inbox/NoteCard", () => ({ NoteCard: () => null }));
@@ -44,7 +44,7 @@ vi.mock("@/components/inbox/PassagemCard", () => ({ PassagemCard: () => null }))
 
 import { ChatThread } from "@/components/inbox/ChatThread";
 
-function mensagem(n: number): Message {
+function message(n: number): Message {
   return {
     id: `m-${n}`,
     sent_at: new Date(Date.UTC(2026, 8, 24, 12, n)).toISOString(),
@@ -52,37 +52,37 @@ function mensagem(n: number): Message {
   } as unknown as Message;
 }
 
-// O ChatThread usa `useAlterarMensagem` (react-query) desde o #1626; o `wrapper`
-// do RTL é mantido no `rerender`, e o cliente é um só por teste.
+
+
 let qc: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={qc}>{children}</QueryClientProvider>
 );
 
-function comGeometriaDoFio(): () => void {
+function withGeometryWire(): () => void {
   const medidos = { scrollHeight: 1028, scrollTop: 0, clientHeight: 720 };
   const originais = {
     scrollHeight: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollHeight"),
     scrollTop: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollTop"),
     clientHeight: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight"),
   };
-  for (const [propriedade, valor] of Object.entries(medidos)) {
-    Object.defineProperty(HTMLElement.prototype, propriedade, {
+  for (const [property, value] of Object.entries(medidos)) {
+    Object.defineProperty(HTMLElement.prototype, property, {
       configurable: true,
-      get: () => valor,
+      get: () => value,
       set: () => {},
     });
   }
   return () => {
-    for (const [propriedade, descritor] of Object.entries(originais)) {
-      if (descritor) Object.defineProperty(HTMLElement.prototype, propriedade, descritor);
-      else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[propriedade];
+    for (const [property, descritor] of Object.entries(originais)) {
+      if (descritor) Object.defineProperty(HTMLElement.prototype, property, descritor);
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[property];
     }
   };
 }
 
-/** Uma passagem de verdade: o cartão "por que a IA passou para você". */
-function passagem(criadoEm: string): unknown {
+
+function handoff(createdIn: string): unknown {
   return {
     id: "pg-1",
     origem: "pedido_explicito",
@@ -95,7 +95,7 @@ function passagem(criadoEm: string): unknown {
     cliente_avisado: null,
     aviso_motivo_codigo: null,
     caso_id: null,
-    criado_em: criadoEm,
+    criado_em: createdIn,
     reconhecido_em: null,
     reconhecido_por: null,
   };
@@ -104,76 +104,76 @@ function passagem(criadoEm: string): unknown {
 const rolar = vi.fn();
 const original = Element.prototype.scrollIntoView;
 
-/** O `behavior` de cada chamada, em ordem. */
-function comportamentos(): unknown[] {
+
+function behaviors(): unknown[] {
   return rolar.mock.calls.map((c) => (c[0] as ScrollIntoViewOptions).behavior);
 }
 
-describe("ChatThread: ancoragem ao fim", () => {
+describe("ChatThread: anchoring to the end", () => {
   beforeEach(() => {
     qc = new QueryClient();
     rolar.mockClear();
-    estado.mensagens = [];
-    estado.carregando = false;
-    estado.passagens = [];
+    state.mensagens = [];
+    state.carregando = false;
+    state.passagens = [];
     Element.prototype.scrollIntoView = rolar;
   });
   afterEach(() => {
     Element.prototype.scrollIntoView = original;
   });
 
-  it("abre a conversa com histórico indo ao fim SEM animação", () => {
-    estado.mensagens = [mensagem(1), mensagem(2)];
+  it("opens the conversation with history going to the end WITHOUT animation", () => {
+    state.mensagens = [message(1), message(2)];
     render(<ChatThread conversationId="c-1" />, { wrapper });
     expect(rolar).toHaveBeenCalledWith({ behavior: "auto", block: "end" });
-    expect(comportamentos()).not.toContain("smooth");
+    expect(behaviors()).not.toContain("smooth");
   });
 
-  it("mensagem nova, depois da abertura, rola suave", () => {
-    estado.mensagens = [mensagem(1)];
+  it("new message, after opening, scrolls smoothly", () => {
+    state.mensagens = [message(1)];
     const { rerender } = render(<ChatThread conversationId="c-1" />, { wrapper });
     rolar.mockClear();
-    estado.mensagens = [mensagem(1), mensagem(2)];
+    state.mensagens = [message(1), message(2)];
     rerender(<ChatThread conversationId="c-1" />);
-    expect(comportamentos()).toEqual(["smooth"]);
+    expect(behaviors()).toEqual(["smooth"]);
   });
 
-  it("conversa que abre vazia: o primeiro conteúdo que chega ainda é a abertura (auto)", () => {
+  it("conversation that opens empty: the first content that arrives is still the opening (auto)", () => {
     const { rerender } = render(<ChatThread conversationId="c-1" />, { wrapper });
-    estado.mensagens = [mensagem(1)];
+    state.mensagens = [message(1)];
     rerender(<ChatThread conversationId="c-1" />);
-    expect(comportamentos()).toEqual(["auto"]);
+    expect(behaviors()).toEqual(["auto"]);
   });
 
-  it("trocar de conversa volta a abrir instantâneo", () => {
-    estado.mensagens = [mensagem(1)];
+  it("switching conversations opens again snapshot", () => {
+    state.mensagens = [message(1)];
     const { rerender } = render(<ChatThread conversationId="c-1" />, { wrapper });
     rolar.mockClear();
     rerender(<ChatThread conversationId="c-2" />);
-    expect(comportamentos()).toEqual(["auto"]);
+    expect(behaviors()).toEqual(["auto"]);
   });
 
-  it("cartão de passagem antes das mensagens: o fio termina rolado até o fim", () => {
-    const restaurarGeometria = comGeometriaDoFio();
+  it("passing card before messages: the thread ends rolled to the end", () => {
+    const restoreGeometry = withGeometryWire();
     try {
-      // 1. as passagens resolveram; a consulta de mensagens ainda está no ar.
-      estado.carregando = true;
-      estado.passagens = [passagem(new Date(Date.UTC(2026, 8, 24, 12, 3)).toISOString())];
+
+      state.carregando = true;
+      state.passagens = [handoff(new Date(Date.UTC(2026, 8, 24, 12, 3)).toISOString())];
       const { rerender } = render(<ChatThread conversationId="c-1" />, { wrapper });
-      // O esqueleto está na tela: nenhum ref do fio existe, logo nada rolou.
+
       expect(rolar).not.toHaveBeenCalled();
 
-      // 2. as mensagens chegam e o fio de verdade é montado.
-      estado.carregando = false;
-      estado.mensagens = [mensagem(1), mensagem(2)];
+
+      state.carregando = false;
+      state.mensagens = [message(1), message(2)];
       rerender(<ChatThread conversationId="c-1" />);
 
       expect(
-        comportamentos(),
+        behaviors(),
         "sem a ancoragem, o fio fica no topo e 'Assumir e responder' fica abaixo da dobra",
       ).toEqual(["auto"]);
     } finally {
-      restaurarGeometria();
+      restoreGeometry();
     }
   });
 });

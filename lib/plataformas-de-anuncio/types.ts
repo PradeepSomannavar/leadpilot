@@ -91,8 +91,8 @@ export interface CredencialDeConversao {
 /** O contrato que todo transporte de conversão cumpre. */
 export interface TransporteDeConversao {
   plataforma: PlataformaDeAnuncio;
-  consultar?(credencial: CredencialDeConversao, protocolo: string): Promise<ResultadoDeEnvio>;
-  enviar(credencial: CredencialDeConversao, conversao: ConversaoOffline): Promise<ResultadoDeEnvio>;
+  consultar?(credential: CredencialDeConversao, protocol: string): Promise<ResultadoDeEnvio>;
+  enviar(credential: CredencialDeConversao, conversion: ConversaoOffline): Promise<ResultadoDeEnvio>;
 }
 
 // O EIXO DE LEITURA (0214) — métricas da conta de anúncios, para a tela

@@ -10,7 +10,7 @@ import {
   validaPadraoDoCampo,
 } from "@/lib/leads/padrao-do-campo";
 
-/** O campo do exemplo da issue: "Idades das crianças" = `2,9`. */
+
 const IDADES = {
   key: "idades",
   label: "Idades das crianças",
@@ -19,21 +19,21 @@ const IDADES = {
   mensagem_padrao: "Use só números separados por vírgula, ex.: 2,9",
 };
 
-describe("validaPadraoDoCampo — sem padrão, o campo é o de sempre", () => {
-  it("ausência de `padrao` deixa o valor livre, seja ele qual for", () => {
+describe("validatePadraoDoCampo — no default, the field is the same as usual", () => {
+  it("absence of `padrao` leaves the value free, whatever it may be", () => {
     expect(
       validaPadraoDoCampo({ key: "obs", label: "Notes" }, "qualquer coisa digitada"),
     ).toEqual({
       ok: true,
     });
     expect(validaPadraoDoCampo({ key: "obs", padrao: undefined }, 42)).toEqual({ ok: true });
-    // O `mensagem_padrao` sozinho não restringe nada: ele só EXPLICA a regra.
+
     expect(
       validaPadraoDoCampo({ key: "obs", mensagem_padrao: "só números" }, "texto livre"),
     ).toEqual({ ok: true });
   });
 
-  it("o exemplo da issue: `2,9` casa, `dois` e `123` não casam", () => {
+  it("the example from the issue: `2,9` matches, `dois` and `123` do not match", () => {
     expect(validaPadraoDoCampo(IDADES, "2,9")).toEqual({ ok: true });
     expect(validaPadraoDoCampo(IDADES, "2")).toEqual({ ok: true });
     expect(validaPadraoDoCampo(IDADES, "1,2,3,4")).toEqual({ ok: true });
@@ -42,21 +42,21 @@ describe("validaPadraoDoCampo — sem padrão, o campo é o de sempre", () => {
     expect(validaPadraoDoCampo(IDADES, " 2,9 ")).toEqual({ ok: false, motivo: "fora_do_padrao" });
   });
 
-  it("valor em branco ou nulo continua livre: obrigatoriedade é outra régua", () => {
+  it("blank or null value remains free: mandatory is another rule", () => {
     expect(validaPadraoDoCampo(IDADES, "")).toEqual({ ok: true });
     expect(validaPadraoDoCampo(IDADES, "   ")).toEqual({ ok: true });
     expect(validaPadraoDoCampo(IDADES, null)).toEqual({ ok: true });
     expect(validaPadraoDoCampo(IDADES, undefined)).toEqual({ ok: true });
   });
 
-  it("número e booleano são validados como texto; objeto e lista FECHAM", () => {
+  it("number and boolean are validated as text; object and list CLOSE", () => {
     expect(validaPadraoDoCampo(IDADES, 29)).toEqual({ ok: true });
     expect(validaPadraoDoCampo({ key: "x", padrao: "^(sim|nao)$" }, true)).toEqual({
       ok: false,
       motivo: "fora_do_padrao",
     });
-    // Não há como casar formato de texto com estrutura: recusa, nunca "deixa
-    // passar porque não deu para testar".
+
+
     expect(validaPadraoDoCampo(IDADES, ["2", "9"])).toEqual({
       ok: false,
       motivo: "fora_do_padrao",
@@ -68,26 +68,26 @@ describe("validaPadraoDoCampo — sem padrão, o campo é o de sempre", () => {
   });
 });
 
-describe("regex inválida configurada — falha FECHADA e legível", () => {
-  const QUEBRADO = { key: "idades", label: "Idades", padrao: "^\\d{1,2(" };
+describe("invalid regex configured — failure CLOSED and readable", () => {
+  const BROKEN = { key: "idades", label: "Idades", padrao: "^\\d{1,2(" };
 
-  it("não lança: a porta fecha com motivo, o form não derruba", () => {
-    expect(() => validaPadraoDoCampo(QUEBRADO, "2,9")).not.toThrow();
-    expect(validaPadraoDoCampo(QUEBRADO, "2,9")).toEqual({ ok: false, motivo: "padrao_invalido" });
+  it("does not launch: the door closes with reason, the form does not drop", () => {
+    expect(() => validaPadraoDoCampo(BROKEN, "2,9")).not.toThrow();
+    expect(validaPadraoDoCampo(BROKEN, "2,9")).toEqual({ ok: false, motivo: "padrao_invalido" });
   });
 
-  it("não vira 'aceita tudo': o regex quebrado recusa, não aprova", () => {
-    expect(validaPadraoDoCampo(QUEBRADO, "qualquer coisa")).toEqual({
+  it("does not become 'accept all': the broken regex refuses, does not approve", () => {
+    expect(validaPadraoDoCampo(BROKEN, "qualquer coisa")).toEqual({
       ok: false,
       motivo: "padrao_invalido",
     });
-    // O campo fica BLOQUEADO até a correção — inclusive para valor em branco:
-    // falha fechada é falha fechada, não "só para o que eu não gostei".
-    expect(validaPadraoDoCampo(QUEBRADO, "")).toEqual({ ok: false, motivo: "padrao_invalido" });
-    expect(validaPadraoDoCampo(QUEBRADO, null)).toEqual({ ok: false, motivo: "padrao_invalido" });
+
+
+    expect(validaPadraoDoCampo(BROKEN, "")).toEqual({ ok: false, motivo: "padrao_invalido" });
+    expect(validaPadraoDoCampo(BROKEN, null)).toEqual({ ok: false, motivo: "padrao_invalido" });
   });
 
-  it('`padrao` em branco também fecha: `new RegExp("")` casa com tudo', () => {
+  it('`padrao` blank also closes: `new RegExp("")` matches everything', () => {
     expect(validaPadraoDoCampo({ key: "x", padrao: "" }, "qualquer coisa")).toEqual({
       ok: false,
       motivo: "padrao_invalido",
@@ -99,41 +99,41 @@ describe("regex inválida configurada — falha FECHADA e legível", () => {
   });
 });
 
-describe("mensagemDaRecusa — a frase é DO CAMPO, nunca a genérica", () => {
-  it("fora do padrão: a `mensagem_padrao` do campo", () => {
-    const [recusa] = recusasDePadrao([IDADES], { idades: "dois" });
-    expect(recusa).toBeDefined();
-    expect(mensagemDaRecusa(recusa!)).toBe(IDADES.mensagem_padrao);
-    expect(mensagemDaRecusa(recusa!)).not.toBe(MENSAGEM_DE_FORA_DO_PADRAO);
+describe("messageOfRefusal — the phrase is FROM THE FIELD, never generic", () => {
+  it("non-standard: the `mensagem_padrao` of the field", () => {
+    const [refusal] = recusasDePadrao([IDADES], { idades: "dois" });
+    expect(refusal).toBeDefined();
+    expect(mensagemDaRecusa(refusal!)).toBe(IDADES.mensagem_padrao);
+    expect(mensagemDaRecusa(refusal!)).not.toBe(MENSAGEM_DE_FORA_DO_PADRAO);
   });
 
-  it("sem `mensagem_padrao`, a genérica — e ela existe nos três catálogos", () => {
-    const [recusa] = recusasDePadrao([{ key: "idades", padrao: "^\\d+$" }], { idades: "abc" });
-    expect(mensagemDaRecusa(recusa!)).toBe(MENSAGEM_DE_FORA_DO_PADRAO);
+  it("without `mensagem_padrao`, the generic one — and it exists in the three catalogs", () => {
+    const [refusal] = recusasDePadrao([{ key: "idades", padrao: "^\\d+$" }], { idades: "abc" });
+    expect(mensagemDaRecusa(refusal!)).toBe(MENSAGEM_DE_FORA_DO_PADRAO);
   });
 
-  it("regex quebrada usa a frase de CONFIGURAÇÃO, não a de formato", () => {
-    const [recusa] = recusasDePadrao(
+  it("broken regex uses CONFIG phrase, not format phrase", () => {
+    const [refusal] = recusasDePadrao(
       [{ key: "idades", padrao: "^\\d{1,2(", mensagem_padrao: IDADES.mensagem_padrao }],
       { idades: "2,9" },
     );
-    expect(recusa?.motivo).toBe("padrao_invalido");
-    expect(mensagemDaRecusa(recusa!)).toBe(MENSAGEM_DE_PADRAO_INVALIDO);
-    expect(mensagemDaRecusa(recusa!)).not.toBe(IDADES.mensagem_padrao);
+    expect(refusal?.motivo).toBe("padrao_invalido");
+    expect(mensagemDaRecusa(refusal!)).toBe(MENSAGEM_DE_PADRAO_INVALIDO);
+    expect(mensagemDaRecusa(refusal!)).not.toBe(IDADES.mensagem_padrao);
   });
 });
 
-describe("recusasDePadrao — o lote que a API e a IA mandam", () => {
-  it("só as chaves ESCREVÍDAS e COM definição são avaliadas", () => {
+describe("refusalsDePadrao — the batch that the API and AI send", () => {
+  it("only WRITTEN and WITH definition keys are evaluated", () => {
     expect(recusasDePadrao([], { idades: "dois" })).toEqual([]);
     expect(recusasDePadrao([{ key: "outro", label: "Other" }], { idades: "dois" })).toEqual([]);
     expect(recusasDePadrao([IDADES], { outro: "dois" })).toEqual([]);
-    // Chave sem valor na escrita não é avaliada (o PATCH manda só o que mudou).
+
     expect(recusasDePadrao([IDADES], {})).toEqual([]);
     expect(recusasDePadrao([IDADES], undefined)).toEqual([]);
   });
 
-  it("carrega campo, rótulo, motivo e a mensagem configurada", () => {
+  it("loads field, label, reason and configured message", () => {
     expect(recusasDePadrao([IDADES], { idades: "dois" })).toEqual([
       {
         campo: "idades",
@@ -142,29 +142,29 @@ describe("recusasDePadrao — o lote que a API e a IA mandam", () => {
         mensagemPadrao: IDADES.mensagem_padrao,
       },
     ]);
-    // Sem rótulo lido, a própria chave serve de rótulo.
+
     expect(recusasDePadrao([{ key: "idades", padrao: "^\\d+$" }], { idades: "x" })).toEqual([
       { campo: "idades", rotulo: "idades", motivo: "fora_do_padrao" },
     ]);
   });
 
-  it("o mesmo campo em dois funis: o valor tem de casar TODOS os padrões", () => {
-    const doisFunis = [
+  it("the same field in two funnels: the value must match ALL patterns", () => {
+    const twoPipelines = [
       { key: "idades", label: "Idades", padrao: "^\\d{1,2}$" },
       { key: "idades", label: "Idades (import)", padrao: "^\\d{1,2},\\d{1,2}$" },
     ];
-    // "2,9" casa o segundo mas não o primeiro → recusa, com o rótulo de quem
-    // recusou.
-    expect(recusasDePadrao(doisFunis, { idades: "2,9" })).toEqual([
+
+
+    expect(recusasDePadrao(twoPipelines, { idades: "2,9" })).toEqual([
       { campo: "idades", rotulo: "Idades", motivo: "fora_do_padrao" },
     ]);
-    // "2" casa o primeiro mas não o segundo → recusa pelo segundo.
-    expect(recusasDePadrao(doisFunis, { idades: "2" })).toEqual([
+
+    expect(recusasDePadrao(twoPipelines, { idades: "2" })).toEqual([
       { campo: "idades", rotulo: "Idades (import)", motivo: "fora_do_padrao" },
     ]);
   });
 
-  it("vários campos fora do padrão saem todos, na ordem dos valores", () => {
+  it("several non-standard fields are all output, in order of values", () => {
     const defs = [IDADES, { key: "localizador", label: "Localizador", padrao: "^[A-Z0-9]{6}$" }];
     expect(
       recusasDePadrao(defs, { idades: "dois", localizador: "abc" }).map((r) => r.campo),
@@ -173,33 +173,33 @@ describe("recusasDePadrao — o lote que a API e a IA mandam", () => {
   });
 });
 
-// ─── O CR do #2814: julgar o que MUDOU, e cada ficha com os seus campos ─────
 
-describe("camposQueMudaram — o mapa que o PATCH manda contra o que está gravado", () => {
-  it("chave com o MESMO valor fica fora do julgamento", () => {
-    // O caso medido: o diálogo manda o mapa inteiro, `idades` já estava "dois".
+
+describe("campoQueMudaram — the map that PATCH sends against what is recorded", () => {
+  it("key with the SAME value is out of judgment", () => {
+
     expect(camposQueMudaram({ tem_criancas: "nao", idades: "dois" }, { tem_criancas: "nao", idades: "dois" })).toEqual({});
   });
 
-  it("a chave que mudou entra, com o valor novo", () => {
+  it("the key that changed enters, with the new value", () => {
     expect(camposQueMudaram({ idades: "x" }, { idades: "2,9" })).toEqual({ idades: "x" });
   });
 
-  it("campo novo entra; campo que sumiu não vira recusa", () => {
+  it("new field enters; field that disappeared does not become a refusal", () => {
     expect(camposQueMudaram({ entrega: "15 dias" }, {})).toEqual({ entrega: "15 dias" });
-    // O mapa do PATCH é substituição: a chave ausente será APAGADA, e não há
-    // formato a cobrar de um valor que deixa de existir.
+
+
     expect(camposQueMudaram({}, { idades: "dois" })).toEqual({});
   });
 
-  it("sem estado anterior legível tudo é novidade — o comportamento antigo", () => {
+  it("without previous readable state everything is new — the old behavior", () => {
     expect(camposQueMudaram({ idades: "dois" }, null)).toEqual({ idades: "dois" });
     expect(camposQueMudaram({ idades: "dois" }, "lixo")).toEqual({ idades: "dois" });
     expect(camposQueMudaram(undefined, { idades: "dois" })).toEqual({});
   });
 });
 
-describe("defsDoPadraoDoFunil — o escopo separa as duas fichas (#2852)", () => {
+describe("defsDoPadraoDoFunil — the scope separates the two tokens (#2852)", () => {
   const settings = {
     fields: [
       { key: "idades", label: "Idades", type: "text", padrao: "^\\d+$" },
@@ -207,16 +207,16 @@ describe("defsDoPadraoDoFunil — o escopo separa as duas fichas (#2852)", () =>
     ],
   };
 
-  it("sem escopo declarado, o padrão vale para o NEGÓCIO — o de sempre", () => {
+  it("without a declared scope, the standard applies to BUSINESS — business as usual", () => {
     expect(defsDoPadraoDoFunil(settings).map((d) => d.key)).toEqual(["idades"]);
     expect(defsDoPadraoDoFunil(settings, "negocio").map((d) => d.key)).toEqual(["idades"]);
   });
 
-  it("na ficha do contato só entram os campos `contato`", () => {
+  it("Only the fields `contato` are included in the contact form", () => {
     expect(defsDoPadraoDoFunil(settings, "contato").map((d) => d.key)).toEqual(["aniversario"]);
   });
 
-  it("leitura torta continua fail-open", () => {
+  it("crooked reading continues fail-open", () => {
     expect(defsDoPadraoDoFunil(null, "contato")).toEqual([]);
     expect(defsDoPadraoDoFunil({ fields: "x" }, "contato")).toEqual([]);
   });

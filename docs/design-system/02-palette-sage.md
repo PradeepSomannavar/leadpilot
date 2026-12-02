@@ -1,108 +1,108 @@
-# 02 — Paleta Sage
+# 02 — Sage Palette
 
 > **Source of truth:** `app/design/lib/tokens.ts` → `PALETTES.sage`
 
-## Filosofia da paleta
+## Palette philosophy
 
-Sage é verde-erva desaturado: o suficiente pra ter personalidade vegetal, longe o suficiente pra não evocar o cliché "wellness/saúde mental". O DeskcommCRM é uma ferramenta de **trabalho operacional**, e Sage projeta:
+Sage is a desaturated grassy green: enough to have a vegetal personality, far enough away not to evoke the "wellness/mental health" cliché. DeskcommCRM is an **operational work** tool, and Sage designs:
 
-- **Calma sem fragilidade** — saturação ≤ 30% no accent 500 evita a sensação clínica.
-- **Confiança warm** — neutros greige (warm-gray, base bege/oliva) ao invés de slate/zinc, que carregam tom corporativo frio.
-- **Anti-genérico** — 80%+ dos CRMs SaaS usam blue/indigo/violet. Sage diverge sem cair em cores de risco (laranja, vermelho, rosa).
-- **Funcional em monitores 8h/dia** — luminosidade calibrada pra não cansar; backgrounds nunca puro `#fff` (offwhite warm) nem puro `#000` (very-dark warm).
+- **Calm without fragility** — saturation ≤ 30% in accent 500 avoids clinical sensation.
+- **Warm confidence** — greige neutrals (warm-gray, beige/olive base) instead of slate/zinc, which carry a cold corporate tone.
+- **Anti-generic** — 80%+ of CRMs SaaS use blue/indigo/violet. Sage diverges without falling into risky colors (orange, red, pink).
+- **Functional on monitors 8h/day** — brightness calibrated so as not to tire; backgrounds are never pure `#fff` (offwhite warm) nor pure `#000` (very-dark warm).
 
-A paleta tem **dois temas desenhados independentemente**, não invertidos. Light não é dark com inversão de luminosidade; cada um foi calibrado pra contraste e conforto na sua direção.
+The palette has **two independently designed themes**, not inverted. Light is not dark with luminosity inversion; Each has been calibrated for contrast and driving comfort.
 
-## Light theme — accent (Sage verde)
+## Light theme — accent (Sage green)
 
-| Stop | Hex | Uso prescrito |
+| Stop | Hex | Prescribed use |
 |------|-----|---------------|
-| 50 | `#f3f6f1` | Background de hover muito sutil, soft chip background |
-| 100 | `#e4ebe0` | `--ds-accent-soft` — bg de badge accent, hover de nav-link, focus ring outer |
-| 200 | `#c8d6c1` | Borders de elementos accent secundários |
-| 300 | `#a4ba9a` | Disabled state do accent, decorative dividers |
-| 400 | `#82a077` | Hover de elementos accent claros |
-| 500 | `#67885d` | **Brand accent canônico** — botão primary bg, link, focus ring color |
-| 600 | `#506d48` | Hover de primary button (escurece) |
-| 700 | `#41573b` | Pressed state de primary button |
-| 800 | `#374731` | Texto sobre fundos accent claros (a11y AAA) |
-| 900 | `#2f3c2b` | — (raramente usado em light) |
-| 950 | `#171f15` | — (uso extremo, evite) |
+| 50 | `#f3f6f1` | Very subtle hover background, soft chip background |
+| 100 | `#e4ebe0` | `--ds-accent-soft` — badge accent bg, nav-link hover, focus ring outer |
+| 200 | `#c8d6c1` | Secondary accent element borders |
+| 300 | `#a4ba9a` | Disabled state of accent, decorative dividers |
+| 400 | `#82a077` | Clear accent elements hover |
+| 500 | `#67885d` | **Canonical brand accent** — button primary bg, link, focus ring color |
+| 600 | `#506d48` | Primary button hover (darkens) |
+| 700 | `#41573b` | Pressed state of primary button |
+| 800 | `#374731` | Text on light accent backgrounds (a11y AAA) |
+| 900 | `#2f3c2b` | — (rarely used in light) |
+| 950 | `#171f15` | — (extreme use, avoid) |
 
-## Light theme — neutral greige
+## Light theme — neutral gray
 
-| Stop | Hex | Uso prescrito |
+| Stop | Hex | Prescribed use |
 |------|-----|---------------|
 | 50 | `#faf9f6` | `--ds-bg` — page background (offwhite warm) |
-| 100 | `#f3f1ec` | Background de seções, alt-row de tabela |
+| 100 | `#f3f1ec` | Sections background, table alt-row |
 | 200 | `#e7e3da` | `--ds-border` — borders default |
-| 300 | `#d2cdbf` | Borders mais firmes, divider de tabela |
-| 400 | `#a9a395` | Placeholder text, ícone disabled |
-| 500 | `#7d786c` | Texto utilitário (timestamp, helper) |
-| 600 | `#5d594f` | `--ds-text-muted` — texto secundário, label |
-| 700 | `#46433b` | Texto importante mas não primary |
-| 800 | `#2e2c26` | Heading secundário |
-| 900 | `#1c1a16` | `--ds-text` — texto primary (corpo, headings) |
-| 950 | `#0e0d0a` | Texto extremamente alto contraste (raro) |
+| 300 | `#d2cdbf` | Tighter borders, table divider |
+| 400 | `#a9a395` | Placeholder text, disabled icon |
+| 500 | `#7d786c` | Utility text (timestamp, helper) |
+| 600 | `#5d594f` | `--ds-text-muted` — secondary text, label |
+| 700 | `#46433b` | Important but not primary text |
+| 800 | `#2e2c26` | Secondary Heading |
+| 900 | `#1c1a16` | `--ds-text` — primary text (body, headings) |
+| 950 | `#0e0d0a` | Extremely high contrast text (rare) |
 
-**Surfaces light:**
-- `bg`: `#faf9f6` — página
-- `surface`: `#ffffff` — cards e superfícies elevadas (puro branco)
+**Light surfaces:**
+- `bg`: `#faf9f6` — page
+- `surface`: `#ffffff` — cards and raised surfaces (pure white)
 - `surfaceElevated`: `#f5f3ee` — alt-bg, header, dropdown bg
 - `text`: `#1c1a16` / `textMuted`: `#5d594f` / `border`: `#e7e3da`
 
-## Dark theme — accent (Sage verde, ajustado)
+## Dark theme — accent (Sage green, adjusted)
 
-| Stop | Hex | Uso prescrito |
+| Stop | Hex | Prescribed use |
 |------|-----|---------------|
-| 50 | `#f3f6f1` | Texto sobre fundo accent escuro (raro) |
+| 50 | `#f3f6f1` | Text on dark accent background (rare) |
 | 100 | `#e4ebe0` | — |
 | 200 | `#c8d6c1` | — |
-| 300 | `#a4ba9a` | Hover state em link |
-| 400 | `#82a077` | **Brand accent em dark** — primary button bg, link, focus |
-| 500 | `#67885d` | Versão "calma" do accent em dark, alguns hovers |
-| 600 | `#506d48` | Hover ainda mais escuro (raro) |
-| 700 | `#41573b` | Border accent em dark |
+| 300 | `#a4ba9a` | Hover state in link |
+| 400 | `#82a077` | **Brand accent in dark** — primary button bg, link, focus |
+| 500 | `#67885d` | "Calm" version of the accent in dark, some hovers |
+| 600 | `#506d48` | Even Darker Hover (Rare) |
+| 700 | `#41573b` | Border accent in dark |
 | 800 | `#374731` | Soft accent bg (badges) |
-| 900 | `#2f3c2b` | Soft accent bg (mais discreto) |
-| 950 | `#171f15` | Background quase invisível (decorativo) |
+| 900 | `#2f3c2b` | Soft accent bg (more discreet) |
+| 950 | `#171f15` | Almost invisible background (decorative) |
 
-> **Nota:** em dark, o "primary" sobe pro stop 400 (mais luminoso) pra preservar contraste sobre fundos escuros.
+> **Note:** in dark, the "primary" goes up to stop 400 (brighter) to preserve contrast on dark backgrounds.
 
-## Dark theme — neutral greige
+## Dark theme — neutral gray
 
-| Stop | Hex | Uso prescrito |
+| Stop | Hex | Prescribed use |
 |------|-----|---------------|
-| 50 | `#f5f4ef` | `--ds-text` — texto primary em dark |
-| 100 | `#e6e4dc` | Texto sobre surface escuro (alta hierarquia) |
-| 200 | `#bbb8ac` | Texto importante em dark |
-| 300 | `#8e8b7f` | `--ds-text-muted` — texto secundário |
+| 50 | `#f5f4ef` | `--ds-text` — primary text in dark |
+| 100 | `#e6e4dc` | Text on dark surface (high hierarchy) |
+| 200 | `#bbb8ac` | Important text in dark |
+| 300 | `#8e8b7f` | `--ds-text-muted` — secondary text |
 | 400 | `#605e54` | Placeholder, helper |
 | 500 | `#444239` | Disabled |
 | 600 | `#33312a` | `--ds-border` — borders default |
 | 700 | `#272620` | `--ds-surface-elevated` — header, dropdown |
 | 800 | `#1d1c17` | `--ds-surface` — cards |
 | 900 | `#161510` | `--ds-bg` — page background (very-dark warm) |
-| 950 | `#0c0b08` | Voids decorativos (raro) |
+| 950 | `#0c0b08` | Decorative voids (rare) |
 
-**Surfaces dark:**
-- `bg`: `#161510` — página (NÃO `#000` nem `#0a0a0a`; warm-tinted)
+**Dark surfaces:**
+- `bg`: `#161510` — page (NOT `#000` nor `#0a0a0a`; warm-tinted)
 - `surface`: `#1d1c17` — cards
 - `surfaceElevated`: `#272620` — header, dropdown
 - `text`: `#f5f4ef` / `textMuted`: `#8e8b7f` / `border`: `#33312a`
 
-## Estados (success / warning / error / info)
+## States (success / warning / error / info)
 
-Estados têm versões light e dark calibradas. Saturação fica ≤ 55% em light, ≤ 65% em dark (mantém calma).
+States have calibrated light and dark versions. Saturation is ≤ 55% in light, ≤ 65% in dark (keeps calm).
 
-| Estado | Light | Dark | Uso |
+| Status | Light | Dark | Usage |
 |--------|-------|------|-----|
-| `success` | `#5a8a5f` | `#82a077` | Confirmação positiva, status "ativo", "lido" |
-| `warning` | `#b07a2b` | `#d09455` | Atenção sem urgência, SLA próximo de vencer |
-| `error` | `#a94a3c` | `#c87263` | Erro, ação destrutiva, SLA estourado |
-| `info` | `#4a7a93` | `#7da9bf` | Mensagem informativa, dica |
+| `success` | `#5a8a5f` | `#82a077` | Positive confirmation, "active", "read" status |
+| `warning` | `#b07a2b` | `#d09455` | Attention without urgency, SLA close to expiry |
+| `error` | `#a94a3c` | `#c87263` | Error, destructive action, SLA exceeded |
+| `info` | `#4a7a93` | `#7da9bf` | Informational message, tip |
 
-**Como aplicar estados (3 padrões):**
+**How to apply states (3 patterns):**
 
 ```css
 /* 1. Como bg de badge: estado a 14% transparência + estado como fg */
@@ -120,44 +120,44 @@ Estados têm versões light e dark calibradas. Saturação fica ≤ 55% em light
 
 ## Contraste WCAG
 
-Validações realizadas pela paleta:
+Validations performed by the palette:
 
-| Combinação | Ratio | Nível | OK pra |
+| Combination | Ratio | Level | OK to |
 |------------|-------|-------|--------|
 | `text` (`#1c1a16`) sobre `bg` (`#faf9f6`) | ~14.8:1 | AAA | Prosa longa, body text |
 | `text-muted` (`#5d594f`) sobre `bg` | ~6.7:1 | AA+ | Secondary, helper, timestamps |
-| `accent-500` (`#67885d`) sobre `bg` | ~4.6:1 | AA | Texto UI 14px+, botão primary |
-| `accent-700` (`#41573b`) sobre `accent-soft` | ~7.2:1 | AAA | Link em chip, label sobre badge |
+| `accent-500` (`#67885d`) about `bg` | ~4.6:1 | AA | UI text 14px+, primary button |
+| `accent-700` (`#41573b`) about `accent-soft` | ~7.2:1 | AAA | Link on chip, label on badge |
 | Dark: `text` (`#f5f4ef`) sobre `bg` (`#161510`) | ~14.1:1 | AAA | Body text |
 | Dark: `accent-400` (`#82a077`) sobre `bg` | ~5.9:1 | AA+ | Link, primary |
 | `error` light (`#a94a3c`) sobre `bg` | ~4.7:1 | AA | UI text 14px+ |
 
 **Regras:**
-- Body text e prosa: AAA mínimo (`text` + `bg`).
-- UI text 14px+: AA mínimo (4.5:1).
-- Componentes não-textuais (borders, ícones): AA UI mínimo (3:1).
-- Nunca usar `text-muted` para texto em prosa longa (apenas labels, helpers, timestamps).
+- Body text and prose: AAA minimum (`text` + `bg`).
+- UI text 14px+: Minimum AA (4.5:1).
+- Non-textual components (borders, icons): Minimum AA UI (3:1).
+- Never use `text-muted` for long prose text (only labels, helpers, timestamps).
 
-## Anti-padrões — como NÃO usar Sage
+## Anti-patterns — how NOT to use Sage
 
-❌ **Saturar accent além de 600.** Stops 700–950 só pra texto em fundo claro accent, nunca como bg de área grande.
+❌ **Saturate accent beyond 600.** Stops 700–950 only for text on a light accent background, never with large area bg.
 
-❌ **Accent como bg de toda a sidebar.** Sidebar é greige (`surface` ou `surface-elevated`). Accent na sidebar fica como hover-state e active-state apenas.
+❌ **Accent as bg of the entire sidebar.** Sidebar is greige (`surface` or `surface-elevated`). Accent in the sidebar becomes hover-state and active-state only.
 
-❌ **Accent em texto de longa leitura.** Body de e-mail, descrição de pedido, prosa de doc — tudo `text` (`#1c1a16`). Accent só em link, label de status, ações.
+❌ **Accent in long-read text.** Email body, order description, doc prose — all `text` (`#1c1a16`). Accent only on link, status label, actions.
 
-❌ **`#000` ou `#fff` puro.** Texto preto puro contra bg warm-offwhite cria vibração; use `#1c1a16` e `#faf9f6`.
+❌ **`#000` or `#fff` pure.** Pure black text against bg warm-offwhite creates vibrancy; use `#1c1a16` and `#faf9f6`.
 
-❌ **Misturar Sage com cores fora dos estados.** Não importe roxo, azul-bandeira, ciano — não fazem parte do sistema. Se precisa diferenciar tags do usuário, use stops do greige + 1 acento; se precisa de cores categóricas (gráfico), abrir RFC.
+❌ **Mix Sage with colors outside the states.** Don't mind purple, flag blue, cyan — they are not part of the system. If you need to differentiate user tags, use greige stops + 1 accent; If you need categorical colors (graphic), open RFC.
 
-❌ **Gradients accent → accent.** Sage não usa gradients; use solid + shadow se precisar profundidade.
+❌ **Gradients accent → accent.** Sage does not use gradients; use solid + shadow if you need depth.
 
-## Acessibilidade (visão de cor)
+## Accessibility (color vision)
 
-Sage foi escolhida também por segurança em deficiências de visão:
+Sage was also chosen for safety in vision impairments:
 
-- **Deuteranopia** (verde-cego, ~6% homens): Sage 500 vira marrom-acinzentado dessaturado; mantém 4.2:1 contra bg, ainda AA. Diferenciação verde-vermelho dos estados (success vs error) preservada porque error é warm-red (não puro green/red).
+- **Deuteranopia** (blind green, ~6% men): Sage 500 turns desaturated gray-brown; maintains 4.2:1 against bg, still AA. Green-red differentiation of states (success vs error) preserved because error is warm-red (not pure green/red).
 - **Protanopia** (vermelho-cego): comportamento similar; Sage 500 vira amarelo-oliva.
-- **Tritanopia** (azul-amarelo, raro): menos afetada — Sage permanece reconhecível como verde dessaturado.
+- **Tritanopia** (blue-yellow, rare): least affected — Sage remains recognizable as desaturated green.
 
-Em todos os casos, **nunca dependa só de cor pra comunicar estado**. Use ícone Phosphor + cor + label de texto. Ex: badge de SLA estourado tem cor error, ícone `Warning`, e texto "Vencido há 2h".
+In all cases, **never rely on color alone to communicate status**. Use Phosphor icon + color + text label. Ex: expired SLA badge has error color, icon `Warning`, and text "Expired 2 hours ago".

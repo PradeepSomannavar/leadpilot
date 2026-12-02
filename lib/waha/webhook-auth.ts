@@ -29,8 +29,6 @@ export function authenticateWahaWebhook(input: WahaWebhookAuthInput): WahaWebhoo
         ? envSecret
         : null;
 
-  // A exigência tem DUAS camadas, com a mesma divisão de papéis da política de
-  // cadastro:
   const required = exigirAssinaturaNoWebhookDaInstalacao(
     env.WAHA_WEBHOOK_REQUIRE_SIGNATURE === "true",
   );

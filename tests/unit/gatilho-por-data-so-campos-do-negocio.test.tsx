@@ -11,9 +11,9 @@ beforeAll(() => {
   proto.scrollIntoView ??= () => undefined;
 });
 
-const FUNIL = "ffffffff-0000-4000-8000-00000000000f";
+const PIPELINE = "ffffffff-0000-4000-8000-00000000000f";
 const ORG = "22222222-2222-4222-8222-222222222222";
-const REGRA = "33333333-3333-4333-8333-333333333333";
+const RULE = "33333333-3333-4333-8333-333333333333";
 
 const SETTINGS = {
   fields: [
@@ -39,14 +39,14 @@ vi.mock("@/hooks/webhooks/useAutomationRules", () => ({
 vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
   useWebhookSources: () => ({ data: { data: [] } }),
   usePipelines: () => ({
-    data: { data: [{ id: FUNIL, name: "Ateliê", is_default: true, settings: SETTINGS }] },
+    data: { data: [{ id: PIPELINE, name: "Ateliê", is_default: true, settings: SETTINGS }] },
   }),
   usePipelineStages: () => ({ data: undefined }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined), isServiceRoleConfigured: () => true }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/webhooks/secrets", () => ({
-  encryptRuleActionSecrets: async (_admin: unknown, actions: unknown) => actions,
+  encryptRuleActionSecrets: async (admin: unknown, actions: unknown) => actions,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/auth/require-role", () => ({
@@ -58,24 +58,24 @@ vi.mock("@/lib/auth/require-role", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    from: (tabela: string) => {
-      const linha = () =>
-        tabela === "crm_pipelines" ? { settings: SETTINGS } : { id: REGRA, ...(h.gravada ?? {}) };
-      const cadeia = {
-        select: () => cadeia,
-        eq: () => cadeia,
+    from: (table: string) => {
+      const row = () =>
+        table === "crm_pipelines" ? { settings: SETTINGS } : { id: RULE, ...(h.gravada ?? {}) };
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
         insert: () => {
           h.escreveu = true;
-          return cadeia;
+          return chain;
         },
         update: () => {
           h.escreveu = true;
-          return cadeia;
+          return chain;
         },
-        maybeSingle: async () => ({ data: linha(), error: null }),
-        single: async () => ({ data: linha(), error: null }),
+        maybeSingle: async () => ({ data: row(), error: null }),
+        single: async () => ({ data: row(), error: null }),
       };
-      return cadeia;
+      return chain;
     },
   }),
 }));
@@ -88,31 +88,31 @@ import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
 import { GATILHO_DE_DATA_DO_FUNIL } from "@/lib/automation/gatilho-de-data-do-funil";
 import { MENSAGEM_CAMPO_DE_DATA_DO_CONTATO } from "@/lib/automation/campo-do-gatilho-de-data";
 
-const ACOES = [{ type: "add_tag", config: { tags: ["aviso"] } }];
+const ACTIONS = [{ type: "add_tag", config: { tags: ["aviso"] } }];
 
-function comCliente(ui: React.ReactNode) {
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={cliente}>{ui}</QueryClientProvider>);
+function withCustomer(ui: React.ReactNode) {
+  const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={customer}>{ui}</QueryClientProvider>);
 }
 
-async function opcoesDoCombobox(combobox: HTMLElement): Promise<string[]> {
+async function optionsDoCombobox(combobox: HTMLElement): Promise<string[]> {
   fireEvent.click(combobox);
-  const lista = await screen.findByRole("listbox");
-  return within(lista)
+  const list = await screen.findByRole("listbox");
+  return within(list)
     .getAllByRole("option")
     .map((o) => o.textContent ?? "");
 }
 
-describe("os seletores de 'Campo de data' não oferecem campo do contato", () => {
-  it("⭐ RuleEditor: Entrega e Casamento, nunca Nascimento", async () => {
-    const regra: AutomationRuleRow = {
-      id: REGRA,
+describe("'Date field' selectors do not offer contact field", () => {
+  it("⭐ RuleEditor: Delivery and Marriage, never Birth", async () => {
+    const rule: AutomationRuleRow = {
+      id: RULE,
       organization_id: ORG,
       name: "Avisar a entrega",
       trigger_event: GATILHO_DE_DATA_DO_FUNIL,
       conditions: [],
-      actions: ACOES,
-      trigger_config: { pipeline_id: FUNIL, campo: "entrega", dias: 3 },
+      actions: ACTIONS,
+      trigger_config: { pipeline_id: PIPELINE, campo: "entrega", dias: 3 },
       is_active: false,
       last_run_at: null,
       run_count: 0,
@@ -121,19 +121,19 @@ describe("os seletores de 'Campo de data' não oferecem campo do contato", () =>
       last_change_actor_kind: null,
       last_change_at: null,
     };
-    comCliente(<RuleEditor open onOpenChange={vi.fn()} rule={regra} />);
+    withCustomer(<RuleEditor open onOpenChange={vi.fn()} rule={rule} />);
 
     const combobox = (await screen.findAllByRole("combobox")).find((c) =>
       (c.textContent ?? "").includes("Entrega"),
     );
     expect(combobox, "o select do campo de data não apareceu com o campo gravado").toBeDefined();
-    const opcoes = await opcoesDoCombobox(combobox!);
+    const options = await optionsDoCombobox(combobox!);
 
-    expect(opcoes).toEqual(["Entrega", "Casamento"]);
+    expect(options).toEqual(["Entrega", "Casamento"]);
   });
 
-  it("⭐ Designer (PainelDoGatilho): Entrega e Casamento, nunca Nascimento", async () => {
-    comCliente(
+  it("⭐ Designer (PainelDoGatilho): Delivery and Wedding, never Birth", async () => {
+    withCustomer(
       <PainelDoGatilho
         dados={{
           kind: "gatilho",
@@ -142,7 +142,7 @@ describe("os seletores de 'Campo de data' não oferecem campo do contato", () =>
             fonte: null,
             umaVezPorContato: false,
             repetirAposHoras: "",
-            data: { pipeline_id: FUNIL, campo: "", dias: "3" },
+            data: { pipeline_id: PIPELINE, campo: "", dias: "3" },
             tempo: { dias: "7", direcao: "da_equipe", proteger_pela_agenda: false },
           },
         }}
@@ -151,19 +151,19 @@ describe("os seletores de 'Campo de data' não oferecem campo do contato", () =>
       />,
     );
 
-    const opcoes = await opcoesDoCombobox(screen.getByRole("combobox", { name: "Date field" }));
+    const options = await optionsDoCombobox(screen.getByRole("combobox", { name: "Date field" }));
 
-    expect(opcoes).toEqual(["Entrega", "Casamento"]);
+    expect(options).toEqual(["Entrega", "Casamento"]);
   });
 });
 
-describe("o servidor recusa o gatilho por data num campo do contato", () => {
+describe("the server refuses the trigger by date in a contact field", () => {
   beforeEach(() => {
     h.gravada = null;
     h.escreveu = false;
   });
 
-  function criar(campo: string) {
+  function create(field: string) {
     return POST(
       new NextRequest("https://crm.exemplo/api/v1/automation-rules", {
         method: "POST",
@@ -171,70 +171,70 @@ describe("o servidor recusa o gatilho por data num campo do contato", () => {
           name: "Aniversário",
           trigger_event: GATILHO_DE_DATA_DO_FUNIL,
           conditions: [],
-          actions: ACOES,
-          trigger_config: { pipeline_id: FUNIL, campo, dias: 0 },
+          actions: ACTIONS,
+          trigger_config: { pipeline_id: PIPELINE, campo: field, dias: 0 },
         }),
       }),
     );
   }
 
-  function atualizar(corpo: unknown) {
+  function update(body: unknown) {
     return PATCH(
-      new NextRequest(`https://crm.exemplo/api/v1/automation-rules/${REGRA}`, {
+      new NextRequest(`https://crm.exemplo/api/v1/automation-rules/${RULE}`, {
         method: "PATCH",
-        body: JSON.stringify(corpo),
+        body: JSON.stringify(body),
       }),
-      { params: Promise.resolve({ id: REGRA }) },
+      { params: Promise.resolve({ id: RULE }) },
     );
   }
 
-  it("⭐ POST com campo do contato: 422 com a frase legível, nada gravado", async () => {
-    const res = await criar("nascimento");
-    const corpo = (await res.json()) as { error: { message: string } };
+  it("⭐ POST with contact field: 422 with the phrase readable, nothing recorded", async () => {
+    const response = await create("nascimento");
+    const body = (await response.json()) as { error: { message: string } };
 
-    expect(res.status).toBe(422);
-    expect(corpo.error.message).toBe(MENSAGEM_CAMPO_DE_DATA_DO_CONTATO);
+    expect(response.status).toBe(422);
+    expect(body.error.message).toBe(MENSAGEM_CAMPO_DE_DATA_DO_CONTATO);
     expect(h.escreveu).toBe(false);
   });
 
-  it("controle: POST com campo do negócio (declarado ou sem escopo) passa", async () => {
-    expect((await criar("entrega")).status).toBe(201);
-    expect((await criar("casamento")).status).toBe(201);
+  it("control: POST with business field (declared or without scope) passes", async () => {
+    expect((await create("entrega")).status).toBe(201);
+    expect((await create("casamento")).status).toBe(201);
   });
 
-  it("⭐ PATCH: religar regra antiga apontada para o contato é recusado", async () => {
+  it("⭐ PATCH: reconnect old rule pointed to the contact is refused", async () => {
     h.gravada = {
       trigger_event: GATILHO_DE_DATA_DO_FUNIL,
-      trigger_config: { pipeline_id: FUNIL, campo: "nascimento", dias: 0 },
-      actions: ACOES,
+      trigger_config: { pipeline_id: PIPELINE, campo: "nascimento", dias: 0 },
+      actions: ACTIONS,
     };
-    const res = await atualizar({ is_active: true });
+    const response = await update({ is_active: true });
 
-    expect(res.status).toBe(422);
+    expect(response.status).toBe(422);
     expect(h.escreveu).toBe(false);
   });
 
-  it("⭐ PATCH: trocar o campo para um do contato é recusado", async () => {
+  it("⭐ PATCH: changing the field to one of the contact is refused", async () => {
     h.gravada = {
       trigger_event: GATILHO_DE_DATA_DO_FUNIL,
-      trigger_config: { pipeline_id: FUNIL, campo: "entrega", dias: 0 },
-      actions: ACOES,
+      trigger_config: { pipeline_id: PIPELINE, campo: "entrega", dias: 0 },
+      actions: ACTIONS,
     };
-    const res = await atualizar({ trigger_config: { pipeline_id: FUNIL, campo: "nascimento", dias: 0 } });
+    const response = await update({ trigger_config: { pipeline_id: PIPELINE, campo: "nascimento", dias: 0 } });
 
-    expect(res.status).toBe(422);
+    expect(response.status).toBe(422);
     expect(h.escreveu).toBe(false);
   });
 
-  it("controle: desligar a regra antiga não é barrado", async () => {
+  it("control: turning off the old rule is not blocked", async () => {
     h.gravada = {
       trigger_event: GATILHO_DE_DATA_DO_FUNIL,
-      trigger_config: { pipeline_id: FUNIL, campo: "nascimento", dias: 0 },
-      actions: ACOES,
+      trigger_config: { pipeline_id: PIPELINE, campo: "nascimento", dias: 0 },
+      actions: ACTIONS,
     };
-    const res = await atualizar({ is_active: false });
+    const response = await update({ is_active: false });
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(h.escreveu).toBe(true);
   });
 });

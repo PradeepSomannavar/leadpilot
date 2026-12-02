@@ -1,7 +1,3 @@
-/**
- * O webhook ÚNICO da instalação: um endpoint no provedor para todos os números
- * conectados com um clique, em vez de uma assinatura por número.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -16,53 +12,44 @@ import { EVENTOS_DO_WEBHOOK, apagarWebhook } from "./conexao-pela-instalacao";
 export const CHAVE_DO_SEGREDO = "ZERNIO_PLATFORM_WEBHOOK_SECRET";
 export const CHAVE_DO_ID = "ZERNIO_PLATFORM_WEBHOOK_ID";
 
-/** Teto do provedor para `profileIds` numa assinatura. */
 export const MAXIMO_DE_PERFIS_NO_FILTRO = 50;
 
-/** Onde o provedor entrega. Público, sem token: quem autentica é a assinatura. */
 export const CAMINHO_DA_ENTRADA_DA_INSTALACAO = "/api/v1/webhooks/canal-da-instalacao";
 
-/** O segredo em vigor, ou `null` quando a instalação ainda não registrou o webhook. */
 export async function segredoDoWebhookDaInstalacao(): Promise<string | null> {
   return (await valorDaInstalacao(CHAVE_DO_SEGREDO)).valor;
 }
 
-/** O id da assinatura que a instalação registrou, ou `null`. */
 export async function idDoWebhookDaInstalacao(): Promise<string | null> {
   return (await valorDaInstalacao(CHAVE_DO_ID)).valor;
 }
 
-/** O segredo, gerado na primeira vez. `novo` = acabou de nascer (nenhuma assinatura o conhece). */
-async function garantirSegredo(): Promise<{ segredo: string; novo: boolean }> {
-  const atual = await segredoDoWebhookDaInstalacao();
-  if (atual) return { segredo: atual, novo: false };
-  const gerado = randomBytes(32).toString("hex");
-  const ficou = await gravarSeAusente(CHAVE_DO_SEGREDO, gerado, { ehSegredo: true });
-  if (!ficou)
+async function ensureSecret(): Promise<{ segredo: string; novo: boolean }> {
+  const current = await segredoDoWebhookDaInstalacao();
+  if (current) return { segredo: current, novo: false };
+  const generated = randomBytes(32).toString("hex");
+  const stayed = await gravarSeAusente(CHAVE_DO_SEGREDO, generated, { ehSegredo: true });
+  if (!stayed)
     throw new Error("the installation's webhook secret wasn't saved (encryption unavailable?)");
-  return { segredo: ficou, novo: true };
+  return { segredo: stayed, novo: true };
 }
 
-/**
- * Os perfis das conexões de um clique ATIVAS, ordenados e sem repetição. A
- * sessão que está saindo (`excluirSessao`) já não conta:
- */
 export async function perfisDaInstalacao(
   admin: SupabaseClient,
-  excluirSessao?: string,
+  deleteSession?: string,
 ): Promise<string[]> {
-  let consulta = admin
+  let query = admin
     .from("channel_sessions")
     .select("id, zernio_profile_id")
     .eq("provider", CHANNEL_PROVIDER_ZERNIO)
     .eq("zernio_credencial_da_instalacao", true)
     .is("archived_at", null)
     .not("zernio_profile_id", "is", null);
-  if (excluirSessao) consulta = consulta.neq("id", excluirSessao);
-  const { data, error } = await consulta;
+  if (deleteSession) query = query.neq("id", deleteSession);
+  const { data, error } = await query;
   if (error) throw new Error(`installation connections not read: ${error.message}`);
-  const perfis = ((data ?? []) as { zernio_profile_id: string }[]).map((l) => l.zernio_profile_id);
-  return [...new Set(perfis)].sort();
+  const profiles = ((data ?? []) as { zernio_profile_id: string }[]).map((l) => l.zernio_profile_id);
+  return [...new Set(profiles)].sort();
 }
 
 const webhooksSchema = z.object({
@@ -71,82 +58,77 @@ const webhooksSchema = z.object({
   ),
 });
 
-interface Alvo {
-  /** Presente: cria a assinatura se faltar e mantém a URL em dia. Ausente (remoção): só ajusta a que existe. */
+interface Target {
   url?: string;
   nome: string;
 }
 
-/** Uma passada: deixa a assinatura no provedor com ESTES perfis. Devolve o id, ou `null` se não há assinatura. */
-async function aplicar(
-  chave: string,
-  alvo: Alvo,
-  segredo: { valor: string; novo: boolean },
-  perfis: string[],
+async function apply(
+  key: string,
+  target: Target,
+  secretLocal: { valor: string; novo: boolean },
+  profilesLocal: string[],
 ): Promise<string | null> {
-  const { webhooks } = webhooksSchema.parse(await pedirAoProvedor(chave, "webhooks/settings"));
-  const gravado = await idDoWebhookDaInstalacao();
-  let achada =
-    webhooks.find((w) => w._id === gravado) ??
-    (alvo.url ? webhooks.find((w) => w.url === alvo.url) : undefined);
+  const { webhooks } = webhooksSchema.parse(await pedirAoProvedor(key, "webhooks/settings"));
+  const stored = await idDoWebhookDaInstalacao();
+  let found =
+    webhooks.find((w) => w._id === stored) ??
+    (target.url ? webhooks.find((w) => w.url === target.url) : undefined);
 
-  // Segredo recém-gerado e uma assinatura antiga na mesma URL: ela assina com um
-  // segredo que ninguém mais tem, e toda entrega seria recusada. Sai e nasce outra.
-  if (achada && segredo.novo) {
-    await apagarWebhook(chave, achada._id);
-    achada = undefined;
+  if (found && secretLocal.novo) {
+    await apagarWebhook(key, found._id);
+    found = undefined;
   }
 
-  if (perfis.length === 0) {
-    if (achada && achada.isActive !== false) {
+  if (profilesLocal.length === 0) {
+    if (found && found.isActive !== false) {
       await pedirAoProvedor(
-        chave,
+        key,
         "webhooks/settings",
-        { webhookId: achada._id, isActive: false },
+        { webhookId: found._id, isActive: false },
         "PUT",
       );
     }
-    return achada?._id ?? null;
+    return found?._id ?? null;
   }
 
-  // Acima do teto, sem filtro (lista vazia = todos os perfis): ver o cabeçalho.
-  const filtro = perfis.length > MAXIMO_DE_PERFIS_NO_FILTRO ? [] : perfis;
-  if (filtro.length === 0) {
+  const filter = profilesLocal.length > MAXIMO_DE_PERFIS_NO_FILTRO ? [] : profilesLocal;
+  if (filter.length === 0) {
     logger.warn("[webhook-da-instalacao] mais perfis que o teto do filtro; assinatura sem filtro", {
-      perfis: perfis.length,
+      perfis: profilesLocal.length,
       teto: MAXIMO_DE_PERFIS_NO_FILTRO,
     });
   }
 
   let id: string;
-  if (achada) {
+  if (found) {
     await pedirAoProvedor(
-      chave,
+      key,
       "webhooks/settings",
       {
-        webhookId: achada._id,
-        profileIds: filtro,
+        webhookId: found._id,
+        profileIds: filter,
         isActive: true,
-        ...(alvo.url ? { url: alvo.url } : {}),
+        ...(target.url ? { url: target.url } : {}),
       },
       "PUT",
     );
-    id = achada._id;
+    id = found._id;
   } else {
-    if (!alvo.url) return null;
-    const criada = z.object({ webhook: z.object({ _id: z.string() }) }).parse(
-      await pedirAoProvedor(chave, "webhooks/settings", {
-        name: alvo.nome.slice(0, 50),
-        url: alvo.url,
-        secret: segredo.valor,
+    if (!target.url) return null;
+    const created = z.object({ webhook: z.object({ _id: z.string() }) }).parse(
+      await pedirAoProvedor(key, "webhooks/settings", {
+        name: target.nome.slice(0, 50),
+        url: target.url,
+        secret: secretLocal.valor,
         events: [...EVENTOS_DO_WEBHOOK],
-        profileIds: filtro,
+        profileIds: filter,
         isActive: true,
       }),
     );
-    id = criada.webhook._id;
+    id = created.webhook._id;
   }
-  if (id !== gravado) {
+  if (id !== stored) {
     const r = await gravarPelaTela(CHAVE_DO_ID, id, { ehSegredo: false, ator: null });
     if (!r.ok)
       logger.warn("[webhook-da-instalacao] id da assinatura não gravado", { motivo: r.motivo });
@@ -154,26 +136,25 @@ async function aplicar(
   return id;
 }
 
-/** Deixa o webhook da instalação com os perfis das conexões ativas. */
 export async function sincronizarWebhookDaInstalacao(
   admin: SupabaseClient,
-  chave: string,
-  alvo: Alvo & { excluirSessao?: string },
+  keyLocal: string,
+  targetLocal: Target & { excluirSessao?: string },
 ): Promise<string | null> {
-  const { segredo, novo } = await garantirSegredo();
-  let perfis = await perfisDaInstalacao(admin, alvo.excluirSessao);
+  const { segredo: secretLocal2, novo: newLocal } = await ensureSecret();
+  let profilesLocal2 = await perfisDaInstalacao(admin, targetLocal.excluirSessao);
   let id: string | null = null;
-  for (let passada = 0; passada < 3; passada++) {
-    id = await aplicar(chave, alvo, { valor: segredo, novo: novo && passada === 0 }, perfis);
-    const depois = await perfisDaInstalacao(admin, alvo.excluirSessao);
-    if (depois.join() === perfis.join()) return perfis.length ? id : null;
-    perfis = depois;
+  for (let previous = 0; previous < 3; previous++) {
+    id = await apply(keyLocal, targetLocal, { valor: secretLocal2, novo: newLocal && previous === 0 }, profilesLocal2);
+    const after = await perfisDaInstalacao(admin, targetLocal.excluirSessao);
+    if (after.join() === profilesLocal2.join()) return profilesLocal2.length ? id : null;
+    profilesLocal2 = after;
   }
   logger.warn(
     "[webhook-da-instalacao] conexões mudando durante a sincronização; a próxima corrige",
     {
-      perfis: perfis.length,
+      perfis: profilesLocal2.length,
     },
   );
-  return perfis.length ? id : null;
+  return profilesLocal2.length ? id : null;
 }

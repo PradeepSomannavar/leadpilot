@@ -2,59 +2,59 @@ import { describe, expect, it } from "vitest";
 
 import { decidirPosse } from "./posse";
 
-function decisao(papel: string | null, donoDaConversa: boolean, contatoNaCarteira: boolean) {
-  return decidirPosse({ papel, acao: "carteira", donoDaConversa, contatoNaCarteira, carteiraDeOutro: false });
+function decision(role: string | null, ownerOfConversation: boolean, contactInPortfolio: boolean) {
+  return decidirPosse({ papel: role, acao: "carteira", donoDaConversa: ownerOfConversation, contatoNaCarteira: contactInPortfolio, carteiraDeOutro: false });
 }
 
-describe("#3746 — quem pode mexer no cliente", () => {
-  it("`agent` dono da CONVERSA pode", () => {
-    expect(decisao("agent", true, false)).toEqual({ pode: true, motivo: "conversa" });
+describe("#3746 — who may modify the customer", () => {
+  it("`agent` owning the CONVERSATION is allowed", () => {
+    expect(decision("agent", true, false)).toEqual({ pode: true, motivo: "conversa" });
   });
 
-  it("`agent` com o CONTATO na carteira dele pode", () => {
-    expect(decisao("agent", false, true)).toEqual({ pode: true, motivo: "carteira" });
+  it("`agent` with the CONTACT in their portfolio is allowed", () => {
+    expect(decision("agent", false, true)).toEqual({ pode: true, motivo: "carteira" });
   });
 
-  it("⭐ `agent` que não é dono de nada NÃO pode", () => {
-    expect(decisao("agent", false, false)).toEqual({ pode: false, motivo: "fora_da_posse" });
+  it("⭐ `agent` owning neither is NOT allowed", () => {
+    expect(decision("agent", false, false)).toEqual({ pode: false, motivo: "fora_da_posse" });
   });
 
-  it("as duas posses ao mesmo tempo continuam podendo (o OR não tem ordem)", () => {
-    expect(decisao("agent", true, true).pode).toBe(true);
+  it("both ownership facts still allow access: OR is order-independent", () => {
+    expect(decision("agent", true, true).pode).toBe(true);
   });
 
-  it("`manager` pode sem posse nenhuma — anti-regressão do que já funcionava", () => {
-    expect(decisao("manager", false, false)).toEqual({ pode: true, motivo: "papel" });
+  it("`manager` without ownership is allowed, preserving existing behavior", () => {
+    expect(decision("manager", false, false)).toEqual({ pode: true, motivo: "papel" });
   });
 
-  it("`admin` pode sem posse nenhuma", () => {
-    expect(decisao("admin", false, false)).toEqual({ pode: true, motivo: "papel" });
+  it("`admin` without ownership is allowed", () => {
+    expect(decision("admin", false, false)).toEqual({ pode: true, motivo: "papel" });
   });
 
-  it("`viewer` não pode, mesmo com o contato na carteira dele", () => {
-    expect(decisao("viewer", false, true)).toEqual({ pode: false, motivo: "fora_da_posse" });
+  it("`viewer` is denied even with the contact in their portfolio", () => {
+    expect(decision("viewer", false, true)).toEqual({ pode: false, motivo: "fora_da_posse" });
   });
 
-  it("papel ausente/desconhecido não pode — falha fechada", () => {
-    expect(decisao(null, false, false).pode).toBe(false);
-    expect(decisao("papel-que-nao-existe", false, false).pode).toBe(false);
+  it("absent/unknown roles are denied: fail closed", () => {
+    expect(decision(null, false, false).pode).toBe(false);
+    expect(decision("papel-que-nao-existe", false, false).pode).toBe(false);
   });
 });
 
-describe("doc 250 — a carteira de OUTRO vendedor não sai pela conversa", () => {
-  const deOutro = (papel: string, acao: "carteira" | "follow_up") =>
-    decidirPosse({ papel, acao, donoDaConversa: true, contatoNaCarteira: false, carteiraDeOutro: true });
+describe("doc 250 — conversation ownership cannot remove another seller's portfolio", () => {
+  const ofOther = (role: string, action: "carteira" | "follow_up") =>
+    decidirPosse({ papel: role, acao: action, donoDaConversa: true, contatoNaCarteira: false, carteiraDeOutro: true });
 
-  it("⭐ 1-B: `agent` com a conversa NÃO tira o cliente da carteira de um colega", () => {
-    expect(deOutro("agent", "carteira")).toEqual({ pode: false, motivo: "carteira_de_outro" });
+  it("⭐ 1-B: conversation-owning `agent` cannot take a colleague's portfolio customer", () => {
+    expect(ofOther("agent", "carteira")).toEqual({ pode: false, motivo: "carteira_de_outro" });
   });
 
-  it("2-A: no follow-up a conversa basta, mesmo com o cliente na carteira de outro", () => {
-    expect(deOutro("agent", "follow_up")).toEqual({ pode: true, motivo: "conversa" });
+  it("2-A: conversation ownership suffices for follow-up even with another portfolio owner", () => {
+    expect(ofOther("agent", "follow_up")).toEqual({ pode: true, motivo: "conversa" });
   });
 
-  it("CONTROLE: `manager` tira o cliente da carteira de um colega", () => {
-    expect(deOutro("manager", "carteira")).toEqual({ pode: true, motivo: "papel" });
+  it("CONTROL: `manager` can remove a colleague's portfolio customer", () => {
+    expect(ofOther("manager", "carteira")).toEqual({ pode: true, motivo: "papel" });
   });
 
 });

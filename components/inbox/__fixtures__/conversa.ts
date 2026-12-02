@@ -1,4 +1,3 @@
-/** Conversa mínima VÁLIDA para testar `ConversationListItem`. */
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
 const conversation: ConversationWithContact = {
@@ -33,10 +32,7 @@ const conversation: ConversationWithContact = {
   bot_silenced_until: null,
   last_handoff_at: null,
   comando_da_conversa: "aguardando",
-  // O número do exemplo tem quem atenda (#4012): a fixture é a conversa da fila
-  // por silêncio/dono, não por falta de agente.
   automatico_da_conversa: true,
-  // A conversa do exemplo NÃO está marcada como exemplo para a IA (#3006):
   usable_for_rag: false,
   contacts: {
     id: "contact-1",
@@ -51,8 +47,6 @@ const conversation: ConversationWithContact = {
   channel_sessions: {
     phone_number: "+5521988880000",
     display_name: "WhatsApp",
-    // Sem nomear o provider (doutrina restrição-de-canal) — o teste não
-    // pergunta pela capacidade dele, um rótulo neutro basta.
     provider: "canal-de-teste",
   },
 };

@@ -15,14 +15,14 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 const ORG = "org-0001";
-const CONVERSA = "conv-0001";
-const AUTOR = "autor-0001";
+const CONVERSATION = "conv-0001";
+const AUTHOR = "autor-0001";
 const ANA_LIMA = "ana-lima-0001";
 const ANA_SOUZA = "ana-souza-0002";
 const CARLOS = "carlos-0003";
 
-const MEMBROS: Record<string, { email: string; full_name: string }> = {
-  [AUTOR]: { email: "autor@clinica.com", full_name: "Autor da Nota" },
+const MEMBERS: Record<string, { email: string; full_name: string }> = {
+  [AUTHOR]: { email: "autor@clinica.com", full_name: "Autor da Nota" },
   [ANA_LIMA]: { email: "ana.lima@clinica.com", full_name: "Ana Lima" },
   [ANA_SOUZA]: { email: "souza@clinica.com", full_name: "Ana Souza" },
   [CARLOS]: { email: "carlos@clinica.com", full_name: "Carlos Dias" },
@@ -33,53 +33,53 @@ interface Emissao {
   args: Record<string, unknown>;
 }
 
-let emissões: Emissao[];
-let idasAoAuth: string[];
+let emissEs: Emissao[];
+let idasToAuth: string[];
 
-/** Cliente falso que APPLICA o mínimo que a rota usa: conversa existe, nota insere. */
-function clientFalso() {
+
+function clientFalse() {
   return {
-    from(tabela: string) {
-      if (tabela === "conversations") {
-        const cadeia = {
-          select: () => cadeia,
-          eq: () => cadeia,
-          maybeSingle: async () => ({ data: { id: CONVERSA }, error: null }),
+    from(table: string) {
+      if (table === "conversations") {
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          maybeSingle: async () => ({ data: { id: CONVERSATION }, error: null }),
         };
-        return cadeia;
+        return chain;
       }
-      if (tabela === "conversation_notes") {
-        const cadeia = {
-          insert: () => cadeia,
-          select: () => cadeia,
-          single: async () => ({ data: { id: "nota-0001", conversation_id: CONVERSA }, error: null }),
+      if (table === "conversation_notes") {
+        const chain = {
+          insert: () => chain,
+          select: () => chain,
+          single: async () => ({ data: { id: "nota-0001", conversation_id: CONVERSATION }, error: null }),
         };
-        return cadeia;
+        return chain;
       }
-      throw new Error(`[teste] tabela inesperada na rota de notas: ${tabela}`);
+      throw new Error(`[teste] tabela inesperada na rota de notas: ${table}`);
     },
   };
 }
 
-/** O admin: membership da org, auth por id e o `rpc` que é o que se mede. */
-function adminFalso() {
+
+function adminFalse() {
   return {
-    from(tabela: string) {
-      if (tabela !== "user_organizations") {
-        throw new Error(`[teste] tabela inesperada no admin: ${tabela}`);
+    from(table: string) {
+      if (table !== "user_organizations") {
+        throw new Error(`[teste] tabela inesperada no admin: ${table}`);
       }
-      const cadeia = {
-        select: () => cadeia,
-        eq: () => cadeia,
-        is: async () => ({ data: Object.keys(MEMBROS).map((user_id) => ({ user_id })), error: null }),
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        is: async () => ({ data: Object.keys(MEMBERS).map((user_id) => ({ user_id })), error: null }),
       };
-      return cadeia;
+      return chain;
     },
     auth: {
       admin: {
         getUserById: async (id: string) => {
-          idasAoAuth.push(id);
-          const u = MEMBROS[id];
+          idasToAuth.push(id);
+          const u = MEMBERS[id];
           return {
             data: {
               user: { id, email: u?.email ?? null, user_metadata: { full_name: u?.full_name ?? null } },
@@ -88,96 +88,96 @@ function adminFalso() {
         },
       },
     },
-    rpc: async (nome: string, args: Record<string, unknown>) => {
-      emissões.push({ nome, args });
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      emissEs.push({ nome: name, args });
       return { data: null, error: null };
     },
   };
 }
 
-async function criarNota(body: string): Promise<Response> {
+async function createNote(body: string): Promise<Response> {
   const req = new Request("http://localhost/api/v1/conversations/conv-0001/notes", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ body }),
   });
-  return POST(req as unknown as NextRequest, { params: Promise.resolve({ id: CONVERSA }) });
+  return POST(req as unknown as NextRequest, { params: Promise.resolve({ id: CONVERSATION }) });
 }
 
 const alvos = () =>
-  emissões.map((e) => (e.args.p_payload as { to_user_id: string }).to_user_id).sort();
+  emissEs.map((e) => (e.args.p_payload as { to_user_id: string }).to_user_id).sort();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  emissões = [];
-  idasAoAuth = [];
+  emissEs = [];
+  idasToAuth = [];
   vi.mocked(requireSupportWrite).mockResolvedValue(null as never);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: ORG, role: "agent", name: "Clínica" },
-    user: { id: AUTOR, idioma: "en", full_name: "Autor da Nota" },
+    user: { id: AUTHOR, idioma: "en", full_name: "Autor da Nota" },
   } as Awaited<ReturnType<typeof requireRole>>);
-  vi.mocked(createClient).mockResolvedValue(clientFalso() as never);
-  vi.mocked(createAdminClient).mockReturnValue(adminFalso() as never);
+  vi.mocked(createClient).mockResolvedValue(clientFalse() as never);
+  vi.mocked(createAdminClient).mockReturnValue(adminFalse() as never);
 });
 
-describe("POST /notes — menção de atendente (#2372)", () => {
-  it("corpo estrutural → emite para o id ESCOLHIDO, nunca para a colega de mesmo nome", async () => {
-    const resposta = await criarNota(`Fala com @[Ana Lima](mencao:${ANA_LIMA}) sobre o orçamento.`);
+describe("POST /notes — attendant mention (#2372)", () => {
+  it("structural body → sends to the CHOSEN id, never to the colleague with the same name", async () => {
+    const answer = await createNote(`Fala com @[Ana Lima](mencao:${ANA_LIMA}) sobre o orçamento.`);
 
-    expect(resposta.status).toBe(201);
-    expect(emissões.map((e) => e.nome)).toEqual(["emit_event"]);
+    expect(answer.status).toBe(201);
+    expect(emissEs.map((e) => e.nome)).toEqual(["emit_event"]);
     expect(alvos()).toEqual([ANA_LIMA]);
     expect(alvos()).not.toContain(ANA_SOUZA);
-    // E a ida ao auth some neste caminho: o id está no corpo, não há o que
-    // perguntar sobre nome ou e-mail de ninguém.
-    expect(idasAoAuth).toEqual([]);
+
+
+    expect(idasToAuth).toEqual([]);
   });
 
-  it("o preview do aviso sai LEGÍVEL: `@Ana Lima`, sem resto de token", async () => {
-    await criarNota(`Fala com @[Ana Lima](mencao:${ANA_LIMA}) sobre o orçamento.`);
+  it("the warning preview comes out READIBLE: `@Ana Lima`, without token remainder", async () => {
+    await createNote(`Fala com @[Ana Lima](mencao:${ANA_LIMA}) sobre o orçamento.`);
 
-    const payload = emissões[0]!.args.p_payload as { body_preview: string; conversation_id: string };
+    const payload = emissEs[0]!.args.p_payload as { body_preview: string; conversation_id: string };
     expect(payload.body_preview).toBe("Fala com @Ana Lima sobre o orçamento.");
     expect(payload.body_preview).not.toContain("mencao:");
-    expect(payload.conversation_id).toBe(CONVERSA);
+    expect(payload.conversation_id).toBe(CONVERSATION);
   });
 
-  it("nota escrita à mão continua notificando pelo caminho textual de sempre", async () => {
-    await criarNota("fala com @carlos sobre o orçamento");
+  it("handwritten note continues to notify in the usual textual way", async () => {
+    await createNote("fala com @carlos sobre o orçamento");
 
     expect(alvos()).toEqual([CARLOS]);
-    // caminho legado: vai ao auth de cada membro da org para comparar nome/e-mail
-    expect(idasAoAuth).toEqual([ANA_LIMA, ANA_SOUZA, CARLOS]);
+
+    expect(idasToAuth).toEqual([ANA_LIMA, ANA_SOUZA, CARLOS]);
   });
 
-  it("id de FORA da empresa no token não gera aviso nem ida ao auth", async () => {
-    const resposta = await criarNota("olha isso @[Intrusa](mencao:outra-org-0009)");
+  it("id OUTSIDE the company in the token does not generate a warning or a trip to auth", async () => {
+    const answer = await createNote("olha isso @[Intrusa](mencao:outra-org-0009)");
 
-    expect(resposta.status).toBe(201);
-    expect(emissões).toEqual([]);
-    expect(idasAoAuth).toEqual([]);
+    expect(answer.status).toBe(201);
+    expect(emissEs).toEqual([]);
+    expect(idasToAuth).toEqual([]);
   });
 
-  it("quem escreve a nota não avisa a si mesmo pelo token", async () => {
-    await criarNota(`lembrete para @[Autor](mencao:${AUTOR})`);
-    expect(emissões).toEqual([]);
+  it("whoever writes the note does not notify himself by the token", async () => {
+    await createNote(`lembrete para @[Autor](mencao:${AUTHOR})`);
+    expect(emissEs).toEqual([]);
   });
 
-  it("sem menção nenhuma, não emite nada", async () => {
-    await criarNota("cliente ligou reclamando");
-    expect(emissões).toEqual([]);
+  it("without any mention, does not emit anything", async () => {
+    await createNote("cliente ligou reclamando");
+    expect(emissEs).toEqual([]);
   });
 
-  it("a menção APAGADA não deixa rastro: o corpo que chega sem ela não avisa ninguém (#2463)", async () => {
-    await criarNota("fala com sobre o orçamento");
+  it("the DELETED mention leaves no trace: the body that arrives without it does not notify anyone (#2463)", async () => {
+    await createNote("fala com sobre o orçamento");
 
-    expect(emissões).toEqual([]);
-    expect(idasAoAuth).toEqual([]);
+    expect(emissEs).toEqual([]);
+    expect(idasToAuth).toEqual([]);
   });
 
-  it("duas menções, uma removida antes de salvar: só o id que ficou no corpo é avisado", async () => {
-    await criarNota(`fala com @[Ana Lima](mencao:${ANA_LIMA}) e sobre o orçamento`);
+  it("two mentions, one removed before saving: only the id that remained in the body is notified", async () => {
+    await createNote(`fala com @[Ana Lima](mencao:${ANA_LIMA}) e sobre o orçamento`);
 
     expect(alvos()).toEqual([ANA_LIMA]);
     expect(alvos()).not.toContain(CARLOS);

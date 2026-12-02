@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
 
-/** A empresa ligou a apresentação do catálogo? Nunca lança: erro = desligada. */
+
 export async function apresentacaoDoCatalogoLigada(
   admin: SupabaseClient,
   organizationId: string,
@@ -11,15 +11,12 @@ export async function apresentacaoDoCatalogoLigada(
   return (await capacidadesDaOrganizacao(admin, organizationId)).includes("apresentacao_do_catalogo");
 }
 
-/**
- * Oferecer `present_catalog_items` neste turno? Só com a capacidade ligada E ao
- * menos uma apresentação ativa:
- */
+
 export async function apresentacaoOferecidaNoTurno(
   admin: SupabaseClient,
   db: Queryable,
   organizationId: string,
-  log: { warn: (mensagem: string, contexto?: Record<string, unknown>) => void },
+  log: { warn: (message: string, context?: Record<string, unknown>) => void },
 ): Promise<boolean> {
   if (!(await apresentacaoDoCatalogoLigada(admin, organizationId))) return false;
   try {
@@ -31,9 +28,9 @@ export async function apresentacaoOferecidaNoTurno(
       [organizationId],
     );
     return rows[0]?.ativa === true;
-  } catch (erro) {
+  } catch (error) {
     log.warn("apresentação do catálogo: consulta falhou, ferramenta não oferecida", {
-      erro: erro instanceof Error ? erro.message.slice(0, 120) : String(erro),
+      erro: error instanceof Error ? error.message.slice(0, 120) : String(error),
     });
     return false;
   }

@@ -9,58 +9,55 @@ import { channelBrand } from "@/lib/channels/presentation";
 
 const CSS = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
 
-const CANAIS = ["whatsapp", "instagram", "messenger", "telegram"] as const;
+const CHANNELS = ["whatsapp", "instagram", "messenger", "telegram"] as const;
 
-/** Lê o bloco cujo seletor está SOZINHO na linha — `includes` pegaria variantes. */
-function blocoDe(seletor: string): Map<string, string> {
-  const linhas = CSS.split("\n");
-  const inicio = linhas.findIndex((l) => l.trim() === `${seletor} {`);
-  if (inicio === -1) throw new Error(`não achei o bloco \`${seletor} {\` no globals.css`);
+function blockOf(selector: string): Map<string, string> {
+  const rows = CSS.split("\n");
+  const start = rows.findIndex((l) => l.trim() === `${selector} {`);
+  if (start === -1) throw new Error(`não achei o bloco \`${selector} {\` no globals.css`);
   const decls = new Map<string, string>();
-  for (let i = inicio + 1; i < linhas.length; i += 1) {
-    const linha = (linhas[i] ?? "").trim();
-    if (linha === "}") return decls;
-    if (!linha.startsWith("--")) continue;
-    const corte = linha.indexOf(":");
-    decls.set(linha.slice(0, corte).trim(), linha.slice(corte + 1).replace(/;$/, "").trim());
+  for (let i = start + 1; i < rows.length; i += 1) {
+    const row = (rows[i] ?? "").trim();
+    if (row === "}") return decls;
+    if (!row.startsWith("--")) continue;
+    const cutoff = row.indexOf(":");
+    decls.set(row.slice(0, cutoff).trim(), row.slice(cutoff + 1).replace(/;$/, "").trim());
   }
-  throw new Error(`o bloco \`${seletor}\` não fecha`);
+  throw new Error(`o bloco \`${selector}\` não fecha`);
 }
 
-describe("marcaDoCanal", () => {
-  it("cada rede tem ícone, nome e o próprio token de cor", () => {
-    for (const canal of CANAIS) {
-      const marca = marcaDoCanal(canal);
-      expect(marca.id, canal).toBe(canal);
-      expect(marca.Icone, `${canal} sem ícone`).not.toBeNull();
-      expect(marca.cor).toBe(`var(--color-canal-${canal})`);
+describe("Channel branding", () => {
+  it("Each network has an icon, name and its own color token", () => {
+    for (const channel of CHANNELS) {
+      const brand = marcaDoCanal(channel);
+      expect(brand.id, channel).toBe(channel);
+      expect(brand.Icone, `${channel} sem ícone`).not.toBeNull();
+      expect(brand.cor).toBe(`var(--color-canal-${channel})`);
     }
   });
 
-  it("o Telegram (o exemplo da issue) sai azul, com logo próprio", () => {
+  it("Telegram, the issue example, is blue with its own logo", () => {
     expect(marcaDoCanal("telegram").cor).toBe("var(--color-canal-telegram)");
     expect(marcaDoCanal("telegram").rotulo).toBe("Telegram");
   });
 
-  it("canal desconhecido não quebra: neutro e SEM ícone", () => {
-    const marca = marcaDoCanal("orkut");
-    expect(marca.id).toBe("unknown");
-    expect(marca.Icone).toBeNull();
-    expect(marca.cor).toBe("var(--color-text-muted)");
+  it("An unknown channel does not crash: neutral and WITHOUT an icon", () => {
+    const brandLocal = marcaDoCanal("orkut");
+    expect(brandLocal.id).toBe("unknown");
+    expect(brandLocal.Icone).toBeNull();
+    expect(brandLocal.cor).toBe("var(--color-text-muted)");
   });
 
-  it("rede nova no futuro cai no fallback sem exigir mudança em quem chama", () => {
-    // O mapa é fechado; o que o aviso recebe é uma string qualquer vinda do
-    // banco. Nenhuma delas pode lançar.
-    for (const nome of ["tiktok", "", "WHATSAPP", "__proto__", "constructor"]) {
-      expect(() => marcaDoCanal(nome)).not.toThrow();
-      expect(marcaDoCanal(nome).Icone).toBeNull();
+  it("A future network uses fallback without caller changes", () => {
+    for (const name of ["tiktok", "", "WHATSAPP", "__proto__", "constructor"]) {
+      expect(() => marcaDoCanal(name)).not.toThrow();
+      expect(marcaDoCanal(name).Icone).toBeNull();
     }
     expect(marcaDoCanal(undefined).id).toBe("unknown");
     expect(marcaDoCanal(null).id).toBe("unknown");
   });
 
-  it("channelBrand traduz a rede do Telegram, e não o transporte", () => {
+  it("channelBrand translates the Telegram network, not the transport", () => {
     expect(channelBrand({ provider: "zernio_social", social_platform: "telegram" })).toBe(
       "telegram",
     );
@@ -68,54 +65,52 @@ describe("marcaDoCanal", () => {
   });
 });
 
-describe("rotuloAcessivelDoCanal", () => {
-  it("diz o canal em TEXTO (não só por cor) em inglês", () => {
+describe("Accessible channel label", () => {
+  it("States the channel in English TEXT, not only color", () => {
     expect(rotuloAcessivelDoCanal(marcaDoCanal("whatsapp"), "en")).toBe("Channel: WhatsApp");
   });
 
-  it("sem canal conhecido, o rótulo é o genérico — não 'Canal: Canal'", () => {
+  it("Without a known channel, uses a generic label, not a duplicated channel label", () => {
     expect(rotuloAcessivelDoCanal(marcaDoCanal("orkut"), "en")).toBe("Channel");
   });
 
 });
 
-describe("tokens de cor do canal no globals.css", () => {
-  it("existem no :root, no escopo claro e no escuro — mesma lista nos três", () => {
-    const raiz = blocoDe(":root");
-    const claro = blocoDe('[data-theme="light"]');
-    const escuro = blocoDe('[data-theme="dark"]');
-    for (const canal of CANAIS) {
-      const token = `--color-canal-${canal}`;
-      expect(raiz.get(token), `${token} ausente no :root`).toMatch(/^#[0-9a-f]{6}$/i);
-      // O espelho do tema claro é obrigatório: uma subárvore clara dentro de
-      // página escura herdaria o tom escuro.
-      expect(claro.get(token)).toBe(raiz.get(token));
-      expect(escuro.get(token), `${token} ausente no escuro`).toMatch(/^#[0-9a-f]{6}$/i);
+describe("Channel color tokens in globals.css", () => {
+  it("Exist in :root, light and dark scopes with the same list", () => {
+    const root = blockOf(":root");
+    const light = blockOf('[data-theme="light"]');
+    const dark = blockOf('[data-theme="dark"]');
+    for (const channelLocal of CHANNELS) {
+      const token = `--color-canal-${channelLocal}`;
+      expect(root.get(token), `${token} ausente no :root`).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(light.get(token)).toBe(root.get(token));
+      expect(dark.get(token), `${token} ausente no escuro`).toMatch(/^#[0-9a-f]{6}$/i);
     }
   });
 
-  it("cada cor é legível no fundo do PRÓPRIO tema (piso de componente, 3:1)", () => {
-    for (const [seletor, tema] of [
+  it("Each color is readable against its OWN theme background at the 3:1 component threshold", () => {
+    for (const [selectorLocal, theme] of [
       [":root", "claro"],
       ['[data-theme="dark"]', "escuro"],
     ] as const) {
-      const bloco = blocoDe(seletor);
-      const fundo = bloco.get("--color-bg");
-      expect(fundo, `${seletor} sem --color-bg`).toMatch(/^#[0-9a-f]{6}$/i);
-      for (const canal of CANAIS) {
-        const cor = bloco.get(`--color-canal-${canal}`)!;
-        const razao = razaoDeContraste(cor, fundo!);
-        expect(razao, `${canal} no tema ${tema}: ${cor} sobre ${fundo} = ${razao.toFixed(2)}:1`).
+      const block = blockOf(selectorLocal);
+      const background = block.get("--color-bg");
+      expect(background, `${selectorLocal} sem --color-bg`).toMatch(/^#[0-9a-f]{6}$/i);
+      for (const channelLocal2 of CHANNELS) {
+        const color = block.get(`--color-canal-${channelLocal2}`)!;
+        const reason = razaoDeContraste(color, background!);
+        expect(reason, `${channelLocal2} no tema ${theme}: ${color} sobre ${background} = ${reason.toFixed(2)}:1`).
           toBeGreaterThanOrEqual(PISOS.componente);
       }
     }
   });
 
-  it("o escuro não é o claro copiado: cada canal tem tom desenhado para o tema", () => {
-    const claro = blocoDe(":root");
-    const escuro = blocoDe('[data-theme="dark"]');
-    for (const canal of CANAIS) {
-      expect(escuro.get(`--color-canal-${canal}`)).not.toBe(claro.get(`--color-canal-${canal}`));
+  it("Dark is not copied from light: every channel has a theme-specific tone", () => {
+    const lightLocal = blockOf(":root");
+    const darkLocal = blockOf('[data-theme="dark"]');
+    for (const channelLocal3 of CHANNELS) {
+      expect(darkLocal.get(`--color-canal-${channelLocal3}`)).not.toBe(lightLocal.get(`--color-canal-${channelLocal3}`));
     }
   });
 });

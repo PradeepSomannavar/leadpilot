@@ -1,25 +1,16 @@
-/**
- * OS DOIS RANKINGS DE NEGÓCIOS GANHOS — etiquetas que mais vendem e clientes que
- * mais compram, mostrados dentro da tela de Faturamento (#4280;
- */
 
-/** A linha do negócio como a rota a lê — nada além do que a conta precisa. */
 export interface NegocioBruto {
   id: string;
-  /** `won`, `lost` ou `open` — a conta rejeita tudo que não é `won`. */
   status: string | null;
   value_cents: number | null;
   currency: string | null;
   contact_id: string | null;
   tags: string[] | null;
-  /** A data da venda. Nulo = não há como recortar; fica fora (e é contado). */
   closed_at: string | null;
 }
 
-/** Quantas linhas cada ranking devolve. Corte de LISTA, não de total. */
 export const LIMITE_DE_LINHAS = 10;
 
-/** O contato como a tela precisa dele para escrever o nome (do recurso embutido). */
 export interface ContatoDoRelatorio {
   id: string;
   display_name: string | null;
@@ -27,258 +18,211 @@ export interface ContatoDoRelatorio {
   phone_number: string | null;
 }
 
-/** Uma linha do ranking de tags. */
 export interface LinhaDeTag {
   tag: string;
   centavos: number;
   negocios: number;
 }
 
-/** Uma linha do ranking de clientes — o nome é resolvido pela tela. */
 export interface LinhaDeCliente {
   contact_id: string;
   centavos: number;
   negocios: number;
 }
 
-/** O que ficou fora da conta, com nome e quantidade. */
 export interface ExcluidosDoRelatorio {
-  /** Ganhos da janela cuja moeda não é a da organização. */
   outra_moeda: number;
-  /** Ganhos (`status = 'won'`) sem `closed_at` — medido pela rota. */
   sem_data_de_ganho: number;
 }
 
-/** A resposta inteira de `GET /api/v1/reports/comercial`. */
 export interface RelatorioComercial {
   janela: {
-    /** Primeiro dia civil, inclusivo. */
     de: string;
-    /** Último dia civil, INCLUSIVO. */
     ate: string;
-    /** Fuso da ORGANIZAÇÃO usado no recorte. */
     tz: string;
-    /** O recorte efetivo no banco: `[from, to)`. */
     from: string;
     to: string;
   };
-  /** `true` quando `de`/`ate` não vieram na query e o mês corrente foi usado. */
   padrao: boolean;
-  /** Moeda da organização — a unidade dos valores dos rankings. */
   moeda: string;
-  /** Quantos negócios ganhos entraram nos rankings (inclui os sem valor). */
   negocios_ganhos: number;
-  /** Quantos desses vieram com `value_cents` nulo — não é zero, é ausência. */
   negocios_sem_valor: number;
-  /** (b) Ranking por tag do negócio. */
   tags: LinhaDeTag[];
-  /** (b) Soma das etiquetagens: um negócio de duas tags conta em duas linhas. */
   total_etiquetagens: number;
-  /** (c) Ranking por contato. */
   clientes: LinhaDeCliente[];
-  /** Ganhos da janela sem contato — fora da lista de clientes por definição. */
   negocios_sem_contato: number;
   excluidos: ExcluidosDoRelatorio;
-  /** `true` quando o período não tem NENHUM negócio ganho. */
   sem_dados: boolean;
-  /** `nenhum_negocio_ganho_no_periodo` — a razão, para a tela não inventar uma. */
   motivo: string | null;
-  /** A leitura parou no teto de páginas: os números são piso. */
   truncado: boolean;
-  /** Só quando há o que declarar (piso, ganho sem valor); senão `null`. */
   nota: string | null;
 }
 
-/**
- * O corpo de `GET /api/v1/reports/comercial`: o relatório + os nomes dos
- * contatos que aparecem no ranking.
- */
 export interface RespostaDoRelatorioComercial extends RelatorioComercial {
-  /** `contact_id` → o que a tela precisa para escrever o nome (ou null). */
   contatos: Record<string, ContatoDoRelatorio | null>;
 }
 
-/** Centavos que uma coluna pode somar. */
-function centavos(valor: number | null | undefined): number {
-  if (typeof valor !== "number" || !Number.isFinite(valor)) return 0;
-  return Math.max(0, Math.round(valor));
+function cents(value: number | null | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.round(value));
 }
 
-/** A moeda do negócio; sem moeda própria, a da organização (a régua da fatia 1). */
-function moedaDoNegocio(negocio: NegocioBruto, moedaDaOrganizacao: string): string {
-  return negocio.currency?.trim() || moedaDaOrganizacao;
+function currencyOfDeal(deal: NegocioBruto, currencyOfOrganization: string): string {
+  return deal.currency?.trim() || currencyOfOrganization;
 }
 
-/** Tags normalizadas e sem repetição DENTRO do mesmo negócio. */
-function tagsDoNegocio(tags: string[] | null): string[] {
-  const vistas = new Set<string>();
-  for (const bruta of tags ?? []) {
-    if (typeof bruta !== "string") continue;
-    const tag = bruta.trim().toLowerCase();
-    if (tag !== "") vistas.add(tag);
+function tagsOfDeal(tags: string[] | null): string[] {
+  const seenItems = new Set<string>();
+  for (const raw of tags ?? []) {
+    if (typeof raw !== "string") continue;
+    const tag = raw.trim().toLowerCase();
+    if (tag !== "") seenItems.add(tag);
   }
-  return [...vistas];
+  return [...seenItems];
 }
 
-/**
- * O negócio foi GANHO dentro da janela? `closed_at` é a data da venda, e a
- * comparação é de INSTANTE contra o intervalo semiaberto `[from, to)` — o …
- */
-function dentroDaJanela(closedAt: string | null, janela: RelatorioComercial["janela"]): boolean {
+function insideOfWindow(closedAt: string | null, window: RelatorioComercial["janela"]): boolean {
   if (typeof closedAt !== "string" || closedAt === "") return false;
-  const quando = Date.parse(closedAt);
-  const de = Date.parse(janela.from);
-  const ate = Date.parse(janela.to);
-  if (!Number.isFinite(quando) || !Number.isFinite(de) || !Number.isFinite(ate)) return false;
-  return quando >= de && quando < ate;
+  const when = Date.parse(closedAt);
+  const of = Date.parse(window.from);
+  const until = Date.parse(window.to);
+  if (!Number.isFinite(when) || !Number.isFinite(of) || !Number.isFinite(until)) return false;
+  return when >= of && when < until;
 }
 
-/** Comparação estável, independente de locale (o servidor não ordena por idioma). */
-function compararTexto(a: string, b: string): number {
+function compareText(a: string, b: string): number {
   if (a === b) return 0;
   return a < b ? -1 : 1;
 }
 
-interface Acumulado {
+interface Accumulated {
   centavos: number;
   negocios: number;
 }
 
-/**
- * A conta inteira. Pura e determinística: mesma entrada, mesma saída — inclusive
- * a ordem, que é o que o desempate por chave garante.
- */
-export function montarRelatorioComercial(entrada: {
+export function montarRelatorioComercial(entry: {
   negocios: readonly NegocioBruto[];
   moedaDaOrganizacao: string;
   janela: RelatorioComercial["janela"];
   padrao?: boolean;
-  /** Ganhos (`won`) sem `closed_at`, contados pela rota numa consulta própria. */
   semDataDeGanho?: number;
   truncado?: boolean;
 }): RelatorioComercial {
-  const moeda = entrada.moedaDaOrganizacao;
-  const porTag = new Map<string, Acumulado>();
-  const porCliente = new Map<string, Acumulado>();
+  const currencyLocal = entry.moedaDaOrganizacao;
+  const byTag = new Map<string, Accumulated>();
+  const byCustomer = new Map<string, Accumulated>();
 
-  let negociosGanhos = 0;
-  let negociosSemValor = 0;
-  let negociosSemContato = 0;
-  let totalEtiquetagens = 0;
-  let outraMoeda = 0;
+  let dealsWon = 0;
+  let dealsWithoutValue = 0;
+  let dealsWithoutContact = 0;
+  let totalTagAssignments = 0;
+  let otherCurrency = 0;
 
-  for (const negocio of entrada.negocios) {
-    // Duas guardas, e as duas de propósito: a rota já filtra `status = 'won'` e
-    // a janela no SQL, mas a conta NÃO confia no filtro de quem chamou — um …
-    if (negocio.status !== "won") continue;
-    if (!dentroDaJanela(negocio.closed_at, entrada.janela)) continue;
+  for (const dealLocal of entry.negocios) {
+    if (dealLocal.status !== "won") continue;
+    if (!insideOfWindow(dealLocal.closed_at, entry.janela)) continue;
 
-    if (moedaDoNegocio(negocio, moeda) !== moeda) {
-      // Moeda diferente: fora dos dois rankings, e contada para ser declarada.
-      outraMoeda += 1;
+    if (currencyOfDeal(dealLocal, currencyLocal) !== currencyLocal) {
+      otherCurrency += 1;
       continue;
     }
 
-    negociosGanhos += 1;
-    const valor = centavos(negocio.value_cents);
-    if (negocio.value_cents === null || negocio.value_cents === undefined) {
-      negociosSemValor += 1;
+    dealsWon += 1;
+    const valueLocal = cents(dealLocal.value_cents);
+    if (dealLocal.value_cents === null || dealLocal.value_cents === undefined) {
+      dealsWithoutValue += 1;
     }
 
-    for (const tag of tagsDoNegocio(negocio.tags)) {
-      const atual = porTag.get(tag) ?? { centavos: 0, negocios: 0 };
-      atual.centavos += valor;
-      atual.negocios += 1;
-      porTag.set(tag, atual);
-      totalEtiquetagens += 1;
+    for (const tag of tagsOfDeal(dealLocal.tags)) {
+      const current = byTag.get(tag) ?? { centavos: 0, negocios: 0 };
+      current.centavos += valueLocal;
+      current.negocios += 1;
+      byTag.set(tag, current);
+      totalTagAssignments += 1;
     }
 
-    if (!negocio.contact_id) {
-      negociosSemContato += 1;
+    if (!dealLocal.contact_id) {
+      dealsWithoutContact += 1;
       continue;
     }
-    const cliente = porCliente.get(negocio.contact_id) ?? { centavos: 0, negocios: 0 };
-    cliente.centavos += valor;
-    cliente.negocios += 1;
-    porCliente.set(negocio.contact_id, cliente);
+    const customer = byCustomer.get(dealLocal.contact_id) ?? { centavos: 0, negocios: 0 };
+    customer.centavos += valueLocal;
+    customer.negocios += 1;
+    byCustomer.set(dealLocal.contact_id, customer);
   }
 
-  const tags: LinhaDeTag[] = [...porTag.entries()]
-    .map(([tag, conta]) => ({ tag, centavos: conta.centavos, negocios: conta.negocios }))
+  const tags: LinhaDeTag[] = [...byTag.entries()]
+    .map(([tag, account]) => ({ tag, centavos: account.centavos, negocios: account.negocios }))
     .sort(
       (a, b) =>
-        b.centavos - a.centavos || b.negocios - a.negocios || compararTexto(a.tag, b.tag),
+        b.centavos - a.centavos || b.negocios - a.negocios || compareText(a.tag, b.tag),
     )
     .slice(0, LIMITE_DE_LINHAS);
 
-  const clientes: LinhaDeCliente[] = [...porCliente.entries()]
-    .map(([contact_id, conta]) => ({
+  const customers: LinhaDeCliente[] = [...byCustomer.entries()]
+    .map(([contact_id, accountLocal]) => ({
       contact_id,
-      centavos: conta.centavos,
-      negocios: conta.negocios,
+      centavos: accountLocal.centavos,
+      negocios: accountLocal.negocios,
     }))
     .sort(
       (a, b) =>
         b.centavos - a.centavos ||
         b.negocios - a.negocios ||
-        compararTexto(a.contact_id, b.contact_id),
+        compareText(a.contact_id, b.contact_id),
     )
     .slice(0, LIMITE_DE_LINHAS);
 
-  const truncado = entrada.truncado === true;
-  const semDados = negociosGanhos === 0 && outraMoeda === 0;
+  const truncated = entry.truncado === true;
+  const withoutData = dealsWon === 0 && otherCurrency === 0;
 
   return {
-    janela: entrada.janela,
-    padrao: entrada.padrao === true,
-    moeda,
-    negocios_ganhos: negociosGanhos,
-    negocios_sem_valor: negociosSemValor,
+    janela: entry.janela,
+    padrao: entry.padrao === true,
+    moeda: currencyLocal,
+    negocios_ganhos: dealsWon,
+    negocios_sem_valor: dealsWithoutValue,
     tags,
-    total_etiquetagens: totalEtiquetagens,
-    clientes,
-    negocios_sem_contato: negociosSemContato,
+    total_etiquetagens: totalTagAssignments,
+    clientes: customers,
+    negocios_sem_contato: dealsWithoutContact,
     excluidos: {
-      outra_moeda: outraMoeda,
-      sem_data_de_ganho: Math.max(0, Math.round(entrada.semDataDeGanho ?? 0)),
+      outra_moeda: otherCurrency,
+      sem_data_de_ganho: Math.max(0, Math.round(entry.semDataDeGanho ?? 0)),
     },
-    sem_dados: semDados,
-    motivo: semDados ? "nenhum_negocio_ganho_no_periodo" : null,
-    truncado,
-    nota: notaDoRelatorio({
-      truncado,
-      negociosGanhos,
-      negociosSemValor,
-      outraMoeda,
+    sem_dados: withoutData,
+    motivo: withoutData ? "nenhum_negocio_ganho_no_periodo" : null,
+    truncado: truncated,
+    nota: noteOfReport({
+    truncado: truncated,
+      negociosGanhos: dealsWon,
+      negociosSemValor: dealsWithoutValue,
+      outraMoeda: otherCurrency,
     }),
   };
 }
 
-/**
- * A frase que impede o número de mentir por omissão. `null` quando não há nada
- * a declarar — nota que aparece sempre deixa de ser lida.
- */
-function notaDoRelatorio(entrada: {
+function noteOfReport(entryLocal: {
   truncado: boolean;
   negociosGanhos: number;
   negociosSemValor: number;
   outraMoeda: number;
 }): string | null {
-  const partes: string[] = [];
-  if (entrada.truncado) {
-    partes.push(
+  const parts: string[] = [];
+  if (entryLocal.truncado) {
+    parts.push(
       "Reading stopped at the page cap: the numbers are a floor, not the period's total.",
     );
   }
-  if (entrada.negociosSemValor > 0) {
-    partes.push(
-      `${entrada.negociosSemValor} deal(s) won in the period without an amount filled in add up to 0.00 — it isn't a zero sale, it's a missing amount.`,
+  if (entryLocal.negociosSemValor > 0) {
+    parts.push(
+      `${entryLocal.negociosSemValor} deal(s) won in the period without an amount filled in add up to 0.00 — it isn't a zero sale, it's a missing amount.`,
     );
   }
-  if (entrada.outraMoeda > 0) {
-    partes.push(
-      `${entrada.outraMoeda} deal(s) won in another currency were left out: the rankings add up in the company's currency and don't convert.`,
+  if (entryLocal.outraMoeda > 0) {
+    parts.push(
+      `${entryLocal.outraMoeda} deal(s) won in another currency were left out: the rankings add up in the company's currency and don't convert.`,
     );
   }
-  return partes.length === 0 ? null : partes.join(" ");
+  return parts.length === 0 ? null : parts.join(" ");
 }

@@ -22,13 +22,13 @@ const admin: SupabaseClient = createClient(
   { auth: { autoRefreshToken: false, persistSession: false } },
 );
 
-function segredoInterno(): string {
+function secretInternal(): string {
   const s = env.INTERNAL_SECRET?.trim();
   if (!s) throw new Error("INTERNAL_SECRET não encontrado no ambiente de teste");
   return s;
 }
 
-function baterNoRelogio(segredo: string): number {
+function beatInClock(secret: string): number {
   const saida = execFileSync(
     "curl",
     [
@@ -36,7 +36,7 @@ function baterNoRelogio(segredo: string): number {
       "-X",
       "POST",
       "-H",
-      `Authorization: Bearer ${segredo}`,
+      `Authorization: Bearer ${secret}`,
       "-o",
       "/dev/null",
       "-w",
@@ -48,8 +48,7 @@ function baterNoRelogio(segredo: string): number {
   return Number.parseInt(saida.trim(), 10);
 }
 
-/** Fluxo mínimo: espera → fim. Um enrollment vencido em `w1` deve chegar em `e1`. */
-const GRAFO_MINIMO = {
+const GRAPH_MINIMUM = {
   nodes: [
     {
       id: "w1",
@@ -69,68 +68,68 @@ const GRAFO_MINIMO = {
   edges: [{ id: "w1-e1", source: "w1", target: "e1", priority: 0, condition: { type: "always" } }],
 };
 
-const marca = Date.now();
+const brand = Date.now();
 let orgId = "";
 let enrollmentId = "";
 
-interface LinhaDoEnrollment {
+interface RowOfEnrollment {
   current_node_id: string;
   status: string;
   steps_taken: number;
   next_eval_at: string | null;
 }
 
-async function lerEnrollment(): Promise<LinhaDoEnrollment> {
-  const { data, error } = await admin
+async function readEnrollment(): Promise<RowOfEnrollment> {
+  const { data: date, error } = await admin
     .from("followup_enrollments")
     .select("current_node_id, status, steps_taken, next_eval_at")
     .eq("id", enrollmentId)
     .single();
   if (error) throw new Error(`leitura do enrollment falhou: ${error.message}`);
-  return data as LinhaDoEnrollment;
+  return date as RowOfEnrollment;
 }
 
-async function semear<T>(tabela: string, linha: Record<string, unknown>): Promise<T> {
-  const { data, error } = await admin
-    .from(tabela)
-    .insert(linha as never)
+async function seed<T>(table: string, row: Record<string, unknown>): Promise<T> {
+  const { data: date, error } = await admin
+    .from(table)
+    .insert(row as never)
     .select("id")
     .single();
-  if (error) throw new Error(`insert em ${tabela} falhou: ${error.message}`);
-  return data as T;
+  if (error) throw new Error(`insert em ${table} falhou: ${error.message}`);
+  return date as T;
 }
 
-test.describe("Relógio HTTP — a batida de um cron externo faz o follow-up andar", () => {
+test.describe("HTTP clock — hitting an external cron makes the follow-up tick", () => {
   test.describe.configure({ mode: "serial", timeout: 180_000 });
 
   test.beforeAll(async () => {
     const creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
     orgId = creds.org_id;
 
-    const contato = await semear<{ id: string }>("contacts", {
+    const contact = await seed<{ id: string }>("contacts", {
       organization_id: orgId,
-      display_name: `Relógio E2E ${marca}`,
+      display_name: `Relógio E2E ${brand}`,
     });
-    const versao = await semear<{ id: string }>("followup_flow_versions", {
+    const version = await seed<{ id: string }>("followup_flow_versions", {
       organization_id: orgId,
-      graph: GRAFO_MINIMO,
+      graph: GRAPH_MINIMUM,
     });
-    const ponteiro = await semear<{ id: string }>("followup_flow_pointers", {
+    const pointer = await seed<{ id: string }>("followup_flow_pointers", {
       organization_id: orgId,
-      name: `Relógio E2E ${marca}`,
+      name: `Relógio E2E ${brand}`,
       status: "active",
-      active_version_id: versao.id,
+      active_version_id: version.id,
       handoff_policy: "pause",
       trigger_config: { kind: "manual" },
     });
 
-    const { data: fronteiraBruta, error: erroFronteira } = await admin.rpc("fn_service_begin", {
+    const { data: boundaryBruta, error: errorBoundary } = await admin.rpc("fn_service_begin", {
       p_org: orgId,
-      p_contact: contato.id,
+      p_contact: contact.id,
     });
-    if (erroFronteira) throw new Error(`fn_service_begin: ${erroFronteira.message}`);
-    const bruta = fronteiraBruta as Record<string, unknown>;
-    const fronteira = {
+    if (errorBoundary) throw new Error(`fn_service_begin: ${errorBoundary.message}`);
+    const bruta = boundaryBruta as Record<string, unknown>;
+    const boundary = {
       organization_id: bruta.organization_id,
       contact_id: bruta.contact_id,
       conversation_id: bruta.conversation_id,
@@ -139,13 +138,13 @@ test.describe("Relógio HTTP — a batida de um cron externo faz o follow-up and
       demanda_revision: bruta.demanda_revision,
     };
 
-    const enrollment = await semear<{ id: string }>("followup_enrollments", {
+    const enrollment = await seed<{ id: string }>("followup_enrollments", {
       organization_id: orgId,
-      pointer_id: ponteiro.id,
-      version_id: versao.id,
-      contact_id: contato.id,
-      conversation_id: fronteira.conversation_id,
-      service_boundary: fronteira,
+      pointer_id: pointer.id,
+      version_id: version.id,
+      contact_id: contact.id,
+      conversation_id: boundary.conversation_id,
+      service_boundary: boundary,
       current_node_id: "w1",
       status: "active",
       next_eval_at: new Date(Date.now() - 60_000).toISOString(),
@@ -155,38 +154,35 @@ test.describe("Relógio HTTP — a batida de um cron externo faz o follow-up and
 
   test.afterAll(async () => {
     if (enrollmentId) await admin.from("followup_enrollments").delete().eq("id", enrollmentId);
-    await admin.from("followup_flow_pointers").delete().eq("name", `Relógio E2E ${marca}`);
-    await admin.from("contacts").delete().eq("display_name", `Relógio E2E ${marca}`);
+    await admin.from("followup_flow_pointers").delete().eq("name", `Relógio E2E ${brand}`);
+    await admin.from("contacts").delete().eq("display_name", `Relógio E2E ${brand}`);
   });
 
-  test("segredo errado é recusado — e o relógio NÃO anda", async () => {
-    const antes = await lerEnrollment();
-    expect(antes.current_node_id, "pré-condição: o enrollment começa parado no nó de espera").toBe(
+  test("Wrong secret is refused — and the clock DOES NOT tick", async () => {
+    const before = await readEnrollment();
+    expect(before.current_node_id, "pré-condição: o enrollment começa parado no nó de espera").toBe(
       "w1",
     );
 
-    const codigo = baterNoRelogio("segredo-errado-de-proposito");
-    expect(codigo, "batida sem o segredo certo tem de ser recusada").toBe(403);
+    const code = beatInClock("segredo-errado-de-proposito");
+    expect(code, "batida sem o segredo certo tem de ser recusada").toBe(403);
 
-    // ⚠️ O 403 é SINTOMA, não a propriedade. Uma rota que respondesse 403 e
-    // rodasse o tick assim mesmo passaria numa asserção só de status.
-    const depois = await lerEnrollment();
+    const after = await readEnrollment();
     expect(
-      depois,
+      after,
       "a batida foi recusada mas o follow-up andou — a recusa não está protegendo nada",
-    ).toEqual(antes);
+    ).toEqual(before);
   });
 
-  test("⭐ com o segredo certo, as batidas movem o enrollment até o fim", async () => {
-    const inicial = await lerEnrollment();
-    expect(inicial.current_node_id, "ainda parado depois da batida recusada").toBe("w1");
+  test("⭐ with the right secret, the beats move the enrollment to the end", async () => {
+    const initial = await readEnrollment();
+    expect(initial.current_node_id, "ainda parado depois da batida recusada").toBe("w1");
 
-    // ── batida 1: executa o `wait` e AGENDA a espera ──────────────────────
-    expect(baterNoRelogio(segredoInterno()), "a batida autorizada tem de ser aceita").toBe(200);
+    expect(beatInClock(secretInternal()), "a batida autorizada tem de ser aceita").toBe(200);
 
-    const agendado = await lerEnrollment();
+    const agendado = await readEnrollment();
     expect(agendado.steps_taken, "a primeira batida não executou o nó de espera").toBeGreaterThan(
-      inicial.steps_taken,
+      initial.steps_taken,
     );
     expect(agendado.current_node_id, "o wait ainda não venceu — não pode ter avançado").toBe("w1");
     expect(
@@ -194,19 +190,17 @@ test.describe("Relógio HTTP — a batida de um cron externo faz o follow-up and
       "a espera não foi agendada para o futuro",
     ).toBeGreaterThan(Date.now());
 
-    // ── o tempo passa (o cron externo bate de novo, minutos depois) ───────
     const { error } = await admin
       .from("followup_enrollments")
       .update({ next_eval_at: new Date(Date.now() - 1_000).toISOString() })
       .eq("id", enrollmentId);
     if (error) throw new Error(`adiantar o relógio do fixture falhou: ${error.message}`);
 
-    // ── batida 2: agora sim, AVANÇA ──────────────────────────────────────
-    expect(baterNoRelogio(segredoInterno()), "a segunda batida tem de ser aceita").toBe(200);
+    expect(beatInClock(secretInternal()), "a segunda batida tem de ser aceita").toBe(200);
 
-    const final = await lerEnrollment();
-    expect(final.current_node_id, "o fluxo não chegou ao nó final").toBe("e1");
-    expect(final.steps_taken, "o segundo passo não foi contado").toBeGreaterThan(
+    const end = await readEnrollment();
+    expect(end.current_node_id, "o fluxo não chegou ao nó final").toBe("e1");
+    expect(end.steps_taken, "o segundo passo não foi contado").toBeGreaterThan(
       agendado.steps_taken,
     );
   });

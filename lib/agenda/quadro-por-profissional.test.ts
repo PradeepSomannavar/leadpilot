@@ -8,145 +8,144 @@ import {
   quadroDisponivel,
 } from "./quadro-por-profissional";
 
-const FUSO = "America/Sao_Paulo";
-const DIA = "2026-09-16";
+const TIMEZONE = "America/Sao_Paulo";
+const DAY = "2026-09-16";
 
-describe("quadroDisponivel", () => {
-  it("só com dois ou mais profissionais com agenda (doc 307)", () => {
+describe("board availability", () => {
+  it("only with two or more professionals with calendars (doc 307)", () => {
     expect([0, 1, 2, 5].map(quadroDisponivel)).toEqual([false, false, true, true]);
   });
 });
 
-describe("colunasDoQuadro", () => {
-  it("cobre da primeira hora até o FIM da última, no passo pedido", () => {
-    const colunas = colunasDoQuadro(8, 9, 30);
-    expect(colunas.map((c) => c.rotulo)).toEqual(["08:00", "08:30", "09:00", "09:30"]);
-    expect(colunas.map((c) => c.cheia)).toEqual([true, false, true, false]);
+describe("board columns", () => {
+  it("covers from the first hour to the END of the last at the requested step", () => {
+    const columns = colunasDoQuadro(8, 9, 30);
+    expect(columns.map((c) => c.rotulo)).toEqual(["08:00", "08:30", "09:00", "09:30"]);
+    expect(columns.map((c) => c.cheia)).toEqual([true, false, true, false]);
   });
 
-  it("muda de largura com o passo — 15 min dá o dobro de colunas de 30", () => {
+  it("width changes with the step — 15 min gives twice as many columns as 30", () => {
     expect(colunasDoQuadro(7, 21, 15)).toHaveLength(colunasDoQuadro(7, 21, 30).length * 2);
     expect(colunasDoQuadro(7, 21, 60)).toHaveLength(15);
   });
 });
 
-describe("minutoNoDia", () => {
-  it("lê a hora de parede no fuso da agenda, não em UTC", () => {
-    expect(minutoNoDia(new Date("2026-09-16T08:30:00-03:00"), DIA, FUSO)).toBe(8 * 60 + 30);
+describe("minute within the day", () => {
+  it("reads wall-clock time in the calendar timezone, not UTC", () => {
+    expect(minutoNoDia(new Date("2026-09-16T08:30:00-03:00"), DAY, TIMEZONE)).toBe(8 * 60 + 30);
   });
 
-  it("prende antes do dia em 0 e depois do dia em 1440", () => {
-    expect(minutoNoDia(new Date("2026-09-15T23:00:00-03:00"), DIA, FUSO)).toBe(0);
-    expect(minutoNoDia(new Date("2026-09-17T01:00:00-03:00"), DIA, FUSO)).toBe(24 * 60);
+  it("clamps before the day to 0 and after the day to 1440", () => {
+    expect(minutoNoDia(new Date("2026-09-15T23:00:00-03:00"), DAY, TIMEZONE)).toBe(0);
+    expect(minutoNoDia(new Date("2026-09-17T01:00:00-03:00"), DAY, TIMEZONE)).toBe(24 * 60);
   });
 });
 
-describe("posicionarNaLinha", () => {
-  const colunas = colunasDoQuadro(8, 11, 30); // 08:00 … 11:30, 8 colunas
+describe("position within a row", () => {
+  const columns = colunasDoQuadro(8, 11, 30);
 
-  const pedaco = (item: string, de: string, ate: string) => ({
+  const piece = (item: string, from: string, until: string) => ({
     item,
-    comeca: `${DIA}T${de}:00-03:00`,
-    termina: `${DIA}T${ate}:00-03:00`,
+    comeca: `${DAY}T${from}:00-03:00`,
+    termina: `${DAY}T${until}:00-03:00`,
   });
 
-  it("começa na coluna do horário e ocupa as colunas da duração", () => {
-    const { posicoes, faixas } = posicionarNaLinha(
-      [pedaco("revisao", "09:00", "10:30")],
-      colunas,
+  it("starts in the time column and occupies columns for the duration", () => {
+    const { posicoes: positions, faixas: ranges } = posicionarNaLinha(
+      [piece("revisao", "09:00", "10:30")],
+      columns,
       30,
-      DIA,
-      FUSO,
+      DAY,
+      TIMEZONE,
     );
-    expect(faixas).toBe(1);
-    expect(posicoes).toEqual([{ item: "revisao", coluna: 2, colunas: 3, faixa: 0 }]);
+    expect(ranges).toBe(1);
+    expect(positions).toEqual([{ item: "revisao", coluna: 2, colunas: 3, faixa: 0 }]);
   });
 
-  it("empilha em faixas diferentes os que se encavalam — dois carros às 8h aparecem os dois", () => {
-    const { posicoes, faixas } = posicionarNaLinha(
-      [pedaco("carro-1", "08:00", "08:30"), pedaco("carro-2", "08:00", "09:00"), pedaco("carro-3", "09:00", "09:30")],
-      colunas,
+  it("stacks overlaps in separate lanes — both cars at 08:00 appear", () => {
+    const { posicoes: positions, faixas: ranges } = posicionarNaLinha(
+      [piece("carro-1", "08:00", "08:30"), piece("carro-2", "08:00", "09:00"), piece("carro-3", "09:00", "09:30")],
+      columns,
       30,
-      DIA,
-      FUSO,
+      DAY,
+      TIMEZONE,
     );
-    expect(faixas).toBe(2);
-    const porItem = Object.fromEntries(posicoes.map((p) => [p.item, p]));
-    expect(porItem["carro-1"]!.faixa).not.toBe(porItem["carro-2"]!.faixa);
-    // O terceiro começa quando os dois acabaram: volta para a primeira faixa livre.
-    expect(porItem["carro-3"]!.faixa).toBe(0);
+    expect(ranges).toBe(2);
+    const byItem = Object.fromEntries(positions.map((p) => [p.item, p]));
+    expect(byItem["carro-1"]!.faixa).not.toBe(byItem["carro-2"]!.faixa);
+    expect(byItem["carro-3"]!.faixa).toBe(0);
   });
 
-  it("recorta nas bordas da janela e descarta o que fica inteiro fora dela", () => {
-    const { posicoes } = posicionarNaLinha(
-      [pedaco("cedo", "07:00", "08:30"), pedaco("noite", "19:00", "20:00")],
-      colunas,
+  it("clips at window edges and discards entries entirely outside", () => {
+    const { posicoes: positions } = posicionarNaLinha(
+      [piece("cedo", "07:00", "08:30"), piece("noite", "19:00", "20:00")],
+      columns,
       30,
-      DIA,
-      FUSO,
+      DAY,
+      TIMEZONE,
     );
-    expect(posicoes).toEqual([{ item: "cedo", coluna: 0, colunas: 1, faixa: 0 }]);
+    expect(positions).toEqual([{ item: "cedo", coluna: 0, colunas: 1, faixa: 0 }]);
   });
 
-  it("um compromisso de 10 minutos não some: ocupa ao menos uma coluna", () => {
-    const { posicoes } = posicionarNaLinha([pedaco("rapido", "10:10", "10:20")], colunas, 30, DIA, FUSO);
-    expect(posicoes).toEqual([{ item: "rapido", coluna: 4, colunas: 1, faixa: 0 }]);
+  it("a 10-minute appointment does not disappear: occupies at least one column", () => {
+    const { posicoes: positions } = posicionarNaLinha([piece("rapido", "10:10", "10:20")], columns, 30, DAY, TIMEZONE);
+    expect(positions).toEqual([{ item: "rapido", coluna: 4, colunas: 1, faixa: 0 }]);
   });
 
-  it("de outro dia não entra na linha deste dia", () => {
-    const { posicoes } = posicionarNaLinha(
+  it("another day's appointment does not enter this day's row", () => {
+    const { posicoes: positions } = posicionarNaLinha(
       [{ item: "ontem", comeca: "2026-09-15T09:00:00-03:00", termina: "2026-09-15T10:00:00-03:00" }],
-      colunas,
+      columns,
       30,
-      DIA,
-      FUSO,
+      DAY,
+      TIMEZONE,
     );
-    expect(posicoes).toEqual([]);
+    expect(positions).toEqual([]);
   });
 });
 
-describe("livresPorColuna", () => {
-  const colunas = colunasDoQuadro(8, 9, 30); // 08:00 08:30 09:00 09:30
+describe("available slots by column", () => {
+  const columns = colunasDoQuadro(8, 9, 30); // 08:00 08:30 09:00 09:30
 
-  it("põe cada horário do motor na coluna em que ele começa, com o rótulo do horário", () => {
-    const oferta = livresPorColuna(
+  it("places each engine time in its starting column with its time label", () => {
+    const offer = livresPorColuna(
       [
         { instante: "2026-09-16T08:45:00-03:00", rotulo: "08:45" },
         { instante: "2026-09-16T09:30:00-03:00", rotulo: "09:30" },
       ],
-      colunas,
+      columns,
       30,
-      DIA,
-      FUSO,
+      DAY,
+      TIMEZONE,
     );
-    expect(oferta.map((o) => o?.rotulo ?? null)).toEqual([null, "08:45", null, "09:30"]);
+    expect(offer.map((o) => o?.rotulo ?? null)).toEqual([null, "08:45", null, "09:30"]);
   });
 
-  it("com dois na mesma coluna, a coluna oferece o mais cedo", () => {
-    const oferta = livresPorColuna(
+  it("with two times in one column, offers the earlier one", () => {
+    const offer = livresPorColuna(
       [
         { instante: "2026-09-16T08:15:00-03:00", rotulo: "08:15" },
         { instante: "2026-09-16T08:00:00-03:00", rotulo: "08:00" },
       ],
-      colunas,
+      columns,
       30,
-      DIA,
-      FUSO,
+      DAY,
+      TIMEZONE,
     );
-    expect(oferta[0]?.rotulo).toBe("08:00");
+    expect(offer[0]?.rotulo).toBe("08:00");
   });
 
-  it("ignora horário de outro dia e fora da janela — o quadro não oferece o que não desenha", () => {
-    const oferta = livresPorColuna(
+  it("ignores times on another day or outside the window — the board does not offer what it cannot draw", () => {
+    const offer = livresPorColuna(
       [
         { instante: "2026-09-17T08:00:00-03:00", rotulo: "08:00" },
         { instante: "2026-09-16T14:00:00-03:00", rotulo: "14:00" },
       ],
-      colunas,
+      columns,
       30,
-      DIA,
-      FUSO,
+      DAY,
+      TIMEZONE,
     );
-    expect(oferta.every((o) => o === null)).toBe(true);
+    expect(offer.every((o) => o === null)).toBe(true);
   });
 });

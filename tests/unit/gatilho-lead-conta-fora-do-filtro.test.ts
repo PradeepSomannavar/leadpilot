@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-const fora = vi.hoisted(() => ({ n: 0 as number | undefined }));
+const out = vi.hoisted(() => ({ n: 0 as number | undefined }));
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/followup/agent-followup-gate", () => ({ createSupabaseFollowupGateDb: () => ({}) }));
@@ -14,7 +14,7 @@ vi.mock("@/lib/followup/gatilho-lead", () => ({
     skipped_existing: 0,
     sem_contato: 0,
     vindos_de_planilha: 0,
-    fora_do_filtro: fora.n,
+    fora_do_filtro: out.n,
   }),
   createSupabaseGatilhoLeadDb: () => ({}),
 }));
@@ -22,7 +22,7 @@ vi.mock("@/lib/followup/gatilho-lead", () => ({
 import { followupGatilhoLeadHandler } from "@/lib/followup/gatilho-lead.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
-const linha: EventRow = {
+const row: EventRow = {
   id: "evt-1",
   organization_id: "11111111-1111-4111-8111-111111111111",
   event_type: "lead.created",
@@ -34,16 +34,16 @@ const linha: EventRow = {
   attempts: 0,
 };
 
-describe("gatilho de negócio criado: quem o filtro barrou aparece no detalhe (#4587)", () => {
-  it("fora_do_filtro entra no detail com a contagem", async () => {
-    fora.n = 2;
-    const r = await followupGatilhoLeadHandler.handle(linha);
+describe("business trigger created: who the filter blocked appears in the detail (#4587)", () => {
+  it("outside_of_filtro enters the detail with the count", async () => {
+    out.n = 2;
+    const r = await followupGatilhoLeadHandler.handle(row);
     expect(r.detail).toContain("fora_do_filtro=2");
   });
 
-  it("sem filtro barrando, aparece zero (e não some)", async () => {
-    fora.n = undefined;
-    const r = await followupGatilhoLeadHandler.handle(linha);
+  it("without a barring filter, zero appears (and does not disappear)", async () => {
+    out.n = undefined;
+    const r = await followupGatilhoLeadHandler.handle(row);
     expect(r.detail).toContain("fora_do_filtro=0");
   });
 });

@@ -6,10 +6,10 @@ import { test, expect, type Page } from "./helpers/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
-const RAIZ = path.resolve(__dirname, "../..");
-const NOME_DO_FLUXO = "Fluxo publicado por fora (QA visual)";
+const ROOT = path.resolve(__dirname, "../..");
+const NAME_OF_FLOW = "Fluxo publicado por fora (QA visual)";
 
-const GRAFO_NO_AR = {
+const GRAPH_IN_AR = {
   nodes: [
     { id: "n1", type: "trigger", label: "Começo publicado", position: { x: 0, y: 0 }, config: {} },
     {
@@ -44,21 +44,21 @@ function admin() {
   return createClient(c.url, c.serviceRole, { auth: { persistSession: false } });
 }
 
-async function entrar(page: Page, creds: Creds) {
-  const usuario = creds.users.manager!;
+async function signIn(page: Page, creds: Creds) {
+  const user = creds.users.manager!;
   await page.goto("/login");
-  await page.getByLabel(/e-?mail/i).fill(usuario.email);
+  await page.getByLabel(/e-?mail/i).fill(user.email);
   await page.getByLabel(/senha/i).fill(creds.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
-test("o fluxo publicado por fora do construtor abre com os nós que estão no ar", async ({
+test("the flow published outside the constructor opens with the nodes that are in the air", async ({
   page,
 }) => {
   test.setTimeout(120_000);
   const creds = JSON.parse(
-    fs.readFileSync(path.join(RAIZ, ".e2e-creds.json"), "utf8"),
+    fs.readFileSync(path.join(ROOT, ".e2e-creds.json"), "utf8"),
   ) as Creds;
   const db = admin();
 
@@ -66,70 +66,66 @@ test("o fluxo publicado por fora do construtor abre com os nós que estão no ar
     .from("followup_flow_pointers")
     .delete()
     .eq("organization_id", creds.org_id)
-    .eq("name", NOME_DO_FLUXO);
+    .eq("name", NAME_OF_FLOW);
 
-  const { data: ponteiro, error: erroPonteiro } = await db
+  const { data: pointer, error: errorPointer } = await db
     .from("followup_flow_pointers")
     .insert({
       organization_id: creds.org_id,
-      name: NOME_DO_FLUXO,
+      name: NAME_OF_FLOW,
       status: "active",
       draft_graph: null,
       trigger_config: { kind: "manual" },
     } as never)
     .select("id")
     .single();
-  if (erroPonteiro) throw new Error(`followup_flow_pointers: ${erroPonteiro.message}`);
-  const ponteiroId = (ponteiro as { id: string }).id;
+  if (errorPointer) throw new Error(`followup_flow_pointers: ${errorPointer.message}`);
+  const pointerId = (pointer as { id: string }).id;
 
-  const { data: versao, error: erroVersao } = await db
+  const { data: version, error: errorVersion } = await db
     .from("followup_flow_versions")
     .insert({
       organization_id: creds.org_id,
-      pointer_id: ponteiroId,
-      graph: GRAFO_NO_AR,
+      pointer_id: pointerId,
+      graph: GRAPH_IN_AR,
     } as never)
     .select("id")
     .single();
-  if (erroVersao) throw new Error(`followup_flow_versions: ${erroVersao.message}`);
+  if (errorVersion) throw new Error(`followup_flow_versions: ${errorVersion.message}`);
 
   await db
     .from("followup_flow_pointers")
-    .update({ active_version_id: (versao as { id: string }).id } as never)
-    .eq("id", ponteiroId);
+    .update({ active_version_id: (version as { id: string }).id } as never)
+    .eq("id", pointerId);
 
-  // Precondição explícita: se o rascunho não estiver NULL, o caso não exercita
-  // nada — passaria pelo caminho trivial e o verde não valeria.
-  const { data: conferido } = await db
+  const { data: checked } = await db
     .from("followup_flow_pointers")
     .select("draft_graph, active_version_id")
-    .eq("id", ponteiroId)
+    .eq("id", pointerId)
     .single();
   expect(
-    (conferido as { draft_graph: unknown }).draft_graph,
+    (checked as { draft_graph: unknown }).draft_graph,
     "o rascunho não está nulo — o cenário do defeito não foi montado",
   ).toBeNull();
 
-  // ─── A TELA ──────────────────────────────────────────────────────────────
-  await entrar(page, creds);
-  await page.goto(`/app/ai/followups/${ponteiroId}`);
+  await signIn(page, creds);
+  await page.goto(`/app/ai/followups/${pointerId}`);
   await expect(page.getByTestId("flow-builder-shell")).toBeVisible({ timeout: 25_000 });
   await expect(page.getByTestId("flow-canvas")).toBeVisible({ timeout: 20_000 });
 
-  const cartoes = page.locator('[data-testid^="node-card-"]');
+  const cards = page.locator('[data-testid^="node-card-"]');
   await expect(
-    cartoes.first(),
+    cards.first(),
     "o construtor abriu VAZIO num fluxo que está publicado e rodando",
   ).toBeVisible({ timeout: 20_000 });
   expect(
-    await cartoes.count(),
+    await cards.count(),
     "o canvas não desenhou os três nós da versão que está no ar",
   ).toBe(3);
 
   await expect(page.getByTestId("node-card-n1")).toContainText("Começo publicado");
   await expect(page.getByTestId("node-card-n3")).toContainText("Fim publicado");
 
-  // Geometria por ferramenta: nó no DOM com área zero é nó que ninguém vê.
   const area = await page
     .getByTestId("node-card-n2")
     .evaluate((el) => {
@@ -139,6 +135,6 @@ test("o fluxo publicado por fora do construtor abre com os nós que estão no ar
   expect(area, "o nó está no DOM mas não tem área na tela").toBeGreaterThan(1000);
 
   await page.screenshot({
-    path: path.join(RAIZ, "evidence/followup-publicado-abre-cheio.png"),
+    path: path.join(ROOT, "evidence/followup-publicado-abre-cheio.png"),
   });
 });

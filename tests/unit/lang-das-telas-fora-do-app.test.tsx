@@ -55,7 +55,7 @@ vi.mock("@/app/app/lgpd/requests/RequestsTable", () => ({ RequestsTable: () => n
 vi.mock("@/app/app/lgpd/requests/[id]/_client", () => ({ LgpdRequestDetail: () => null }));
 vi.mock("@/app/onboarding/_components/OutrasOrganizacoes", () => ({ OutrasOrganizacoes: () => null }));
 
-const TELAS: Array<[string, () => Promise<ReactElement>]> = [
+const SCREENS: Array<[string, () => Promise<ReactElement>]> = [
   ["/403", async () => (await import("@/app/403/page")).default()],
   ["/500", async () => (await import("@/app/500/page")).default()],
   [
@@ -78,22 +78,22 @@ const TELAS: Array<[string, () => Promise<ReactElement>]> = [
   ],
 ];
 
-describe("tela fora do app: o lang do documento é o idioma em que ela foi escrita", () => {
+describe("screen outside the app: the lang of the document is the language in which it was written", () => {
   beforeEach(() => {
-    // O que o layout raiz entrega antes da hidratação.
+
     document.documentElement.lang = "pt-BR";
   });
 
-  it.each(TELAS)("%s: the lang stays English-only", async (_rota, montar) => {
+  it.each(SCREENS)("%s: the lang stays English-only", async (route, build) => {
     locale.valor = "en";
-    const emEspanhol = render(await montar());
-    const textoEs = emEspanhol.container.textContent;
+    const inSpanish = render(await build());
+    const textEs = inSpanish.container.textContent;
     expect(document.documentElement.lang).toBe("en");
-    emEspanhol.unmount();
+    inSpanish.unmount();
 
     locale.valor = "pt-BR";
-    const fallbackEnglish = render(await montar());
+    const fallbackEnglish = render(await build());
     expect(document.documentElement.lang).toBe("en");
-    expect(fallbackEnglish.container.textContent).toBe(textoEs);
+    expect(fallbackEnglish.container.textContent).toBe(textEs);
   });
 });

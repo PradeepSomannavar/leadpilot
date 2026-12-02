@@ -1,4 +1,4 @@
-/** A recusa de uma operação de domínio virando `Response`. */
+
 import { ApiError } from "@/lib/api/types";
 import { fail } from "@/lib/api/wrappers";
 

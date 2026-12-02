@@ -1,21 +1,15 @@
-/**
- * O nome que o DESTINATÁRIO vê quando um documento entra por `media_url`
- * (#4524).
- */
+
 import {
   CHAVE_DO_NOME_NA_METADATA,
   INVISIVEIS_DO_NOME,
   NOME_DE_ARQUIVO_MAX,
 } from "./nome-de-arquivo";
 
-/**
- * O nome que o canal inventa quando nenhum é enviado. Deixá-lo passar seria
- * devolver o defeito da #4524 pela porta dos fundos — inclusive quando o …
- */
-const NOME_DO_CANAL = "file";
 
-/** Extensão que o MIME sugere, para o nome de reserva. */
-const EXTENSAO_POR_MIME: Record<string, string> = {
+const NAME_OF_CHANNEL = "file";
+
+
+const EXTENSION_BY_MIME: Record<string, string> = {
   "application/pdf": "pdf",
   "application/zip": "zip",
   "application/msword": "doc",
@@ -33,138 +27,135 @@ const EXTENSAO_POR_MIME: Record<string, string> = {
   "text/csv": "csv",
 };
 
-function tipoDoMime(mime: string | null | undefined): string {
+function typeOfMime(mime: string | null | undefined): string {
   return (mime ?? "").split(";")[0]!.trim().toLowerCase();
 }
 
 /** O nome de reserva: legível e com a extensão que o MIME permite inferir. */
 export function nomeDeReserva(mime?: string | null): string {
-  const tipo = tipoDoMime(mime);
-  const extensao = EXTENSAO_POR_MIME[tipo];
-  const base = tipo.startsWith("image/")
+  const type = typeOfMime(mime);
+  const extension = EXTENSION_BY_MIME[type];
+  const base = type.startsWith("image/")
     ? "imagem"
-    : tipo.startsWith("video/")
+    : type.startsWith("video/")
       ? "video"
-      : tipo.startsWith("audio/")
+      : type.startsWith("audio/")
         ? "audio"
         : "documento";
-  return extensao ? `${base}.${extensao}` : base;
+  return extension ? `${base}.${extension}` : base;
 }
 
-/** O último segmento de um caminho ou URL, sem query/fragmento e decodificado. */
-export function ultimoSegmentoDoCaminho(bruta: string): string | null {
-  const semConsulta = bruta.split(/[?#]/, 1)[0] ?? "";
-  // Esquema e host ficam de fora: `https://armazenamento.exemplo/` não tem
-  // último segmento — sem isto o HOST viraria o nome do documento.
-  const inicioDoCaminho = semConsulta.indexOf("/", semConsulta.indexOf("://") + 3);
-  const caminho =
-    semConsulta.includes("://") && inicioDoCaminho >= 0
-      ? semConsulta.slice(inicioDoCaminho)
-      : semConsulta;
-  let decodificada = caminho;
+
+export function ultimoSegmentoDoCaminho(raw: string): string | null {
+  const withoutQuery = raw.split(/[?#]/, 1)[0] ?? "";
+
+
+  const startOfPath = withoutQuery.indexOf("/", withoutQuery.indexOf("://") + 3);
+  const path =
+    withoutQuery.includes("://") && startOfPath >= 0
+      ? withoutQuery.slice(startOfPath)
+      : withoutQuery;
+  let decoded = path;
   try {
-    decodificada = decodeURIComponent(caminho);
+    decoded = decodeURIComponent(path);
   } catch {
-    // `%` solto não é escape válido: o nome fica como veio em vez de virar 500.
-    decodificada = caminho;
+
+    decoded = path;
   }
-  const partes = decodificada.split(/[\\/]+/).filter((parte) => parte.length > 0);
-  return partes[partes.length - 1] ?? null;
+  const parts = decoded.split(/[\\/]+/).filter((part) => part.length > 0);
+  return parts[parts.length - 1] ?? null;
 }
 
-/** Extensão "de verdade": ponto com 1–10 caracteres alfanuméricos no fim. */
-export function temExtensao(nome: string): boolean {
-  const ponto = nome.lastIndexOf(".");
-  if (ponto <= 0) return false;
-  return /^[A-Za-z0-9]{1,10}$/.test(nome.slice(ponto + 1));
+
+export function temExtensao(name: string): boolean {
+  const point = name.lastIndexOf(".");
+  if (point <= 0) return false;
+  return /^[A-Za-z0-9]{1,10}$/.test(name.slice(point + 1));
 }
 
-/**
- * Corte no teto de tamanho SEM perder a extensão: um nome gigante vira um nome
- * curto com o mesmo `.pdf`, não um `.pd` truncado no meio.
- */
-function cortarPreservandoExtensao(nome: string): string {
-  const caracteres = Array.from(nome);
-  if (caracteres.length <= NOME_DE_ARQUIVO_MAX) return nome;
-  const corteSimples = () => caracteres.slice(0, NOME_DE_ARQUIVO_MAX).join("").trim();
-  if (!temExtensao(nome)) return corteSimples();
-  const ponto = nome.lastIndexOf(".");
-  const extensao = nome.slice(ponto);
-  const base = Array.from(nome.slice(0, ponto))
-    .slice(0, NOME_DE_ARQUIVO_MAX - Array.from(extensao).length)
+
+function truncatePreservingExtension(name: string): string {
+  const characters = Array.from(name);
+  if (characters.length <= NOME_DE_ARQUIVO_MAX) return name;
+  const cutSimple = () => characters.slice(0, NOME_DE_ARQUIVO_MAX).join("").trim();
+  if (!temExtensao(name)) return cutSimple();
+  const point = name.lastIndexOf(".");
+  const extension = name.slice(point);
+  const base = Array.from(name.slice(0, point))
+    .slice(0, NOME_DE_ARQUIVO_MAX - Array.from(extension).length)
     .join("")
     .trim();
-  return base ? `${base}${extensao}` : corteSimples();
+  return base ? `${base}${extension}` : cutSimple();
 }
 
 /** Nome seguro para o destinatário, ou `null` quando não sobra nome nenhum. */
-export function nomeDeArquivoSeguro(bruto: unknown): string | null {
-  if (typeof bruto !== "string") return null;
-  const semInvisiveis = bruto.replace(INVISIVEIS_DO_NOME, "").trim();
-  if (!semInvisiveis) return null;
+export function nomeDeArquivoSeguro(rawLocal: unknown): string | null {
+  if (typeof rawLocal !== "string") return null;
+  const withoutInvisible = rawLocal.replace(INVISIVEIS_DO_NOME, "").trim();
+  if (!withoutInvisible) return null;
 
-  let decodificado = semInvisiveis;
+  let decodedLocal = withoutInvisible;
   try {
-    decodificado = decodeURIComponent(semInvisiveis);
+    decodedLocal = decodeURIComponent(withoutInvisible);
   } catch {
-    // `%` solto não é escape válido: o nome fica como veio em vez de virar 500.
-    decodificado = semInvisiveis;
+
+    decodedLocal = withoutInvisible;
   }
 
-  const semProibidos = decodificado
-    // Caractere que sistema de arquivos recusa (Windows/Android) ou que quebra
-    // o cabeçalho do canal.
+  const withoutForbidden = decodedLocal
+
+
     .replace(/[<>:"|?*]/g, "")
     .trim();
 
-  // Travessia e diretório: o nome é o ÚLTIMO segmento, sempre.
-  const partes = semProibidos.split(/[\\/]+/).filter((parte) => parte.length > 0);
-  const ultimo = partes[partes.length - 1];
-  if (!ultimo) return null;
 
-  const semTravessia = ultimo
-    // Sobra de travessia que veio sem barra (`..nome`, `nome..pdf`).
+  const parts = withoutForbidden.split(/[\\/]+/).filter((part) => part.length > 0);
+  const last = parts[parts.length - 1];
+  if (!last) return null;
+
+  const withoutTraversal = last
+
     .replace(/\.{2,}/g, ".")
-    // Ponto nas pontas: `..`/`.` não são nome, e nome oculto não é o que a
-    // pessoa reconhece no celular.
+
+
     .replace(/^\.+/, "")
     .replace(/\.+$/, "")
     .trim();
-  if (!semTravessia) return null;
+  if (!withoutTraversal) return null;
 
-  const cortado = cortarPreservandoExtensao(semTravessia);
-  return cortado ? cortado : null;
+  const truncated = truncatePreservingExtension(withoutTraversal);
+  return truncated ? truncated : null;
 }
 
 export interface NomeDoDocumentoParaEnvio {
-  /** Campo novo do `sendMessageSchema` (`media_filename`). */
+
   nomeExplicito?: unknown;
-  /** `metadata` da requisição — é dela que sai `media_filename` (#2613). */
+
   metadata?: unknown;
-  /** A `media_url` do envio, quando houver. */
+
   url?: string | null;
-  /** `media_mime`, para o nome de reserva ganhar extensão. */
+
   mime?: string | null;
 }
 
-/** O nome que vai no payload do canal. Sempre devolve uma string legível: */
-export function nomeDoDocumentoParaEnvio(entrada: NomeDoDocumentoParaEnvio): string {
-  const daMetadata =
-    entrada.metadata && typeof entrada.metadata === "object" && !Array.isArray(entrada.metadata)
-      ? (entrada.metadata as Record<string, unknown>)[CHAVE_DO_NOME_NA_METADATA]
+
+export function nomeDoDocumentoParaEnvio(entry: NomeDoDocumentoParaEnvio): string {
+  const ofMetadata =
+    entry.metadata && typeof entry.metadata === "object" && !Array.isArray(entry.metadata)
+      ? (entry.metadata as Record<string, unknown>)[CHAVE_DO_NOME_NA_METADATA]
       : undefined;
 
-  for (const candidato of [entrada.nomeExplicito, daMetadata]) {
-    const nome = nomeDeArquivoSeguro(candidato);
-    if (nome && nome.toLowerCase() !== NOME_DO_CANAL) return nome;
+  for (const candidate of [entry.nomeExplicito, ofMetadata]) {
+    const name = nomeDeArquivoSeguro(candidate);
+    if (name && name.toLowerCase() !== NAME_OF_CHANNEL) return name;
   }
 
-  // Último segmento da URL só serve quando tem extensão: `<hash>` sem ponto não
-  // diz nada a quem recebe, e a reserva diz ("documento.pdf").
-  const daUrl = entrada.url
-    ? nomeDeArquivoSeguro(ultimoSegmentoDoCaminho(entrada.url) ?? "")
-    : null;
-  if (daUrl && temExtensao(daUrl) && daUrl.toLowerCase() !== NOME_DO_CANAL) return daUrl;
 
-  return nomeDeReserva(entrada.mime);
+
+  const ofUrl = entry.url
+    ? nomeDeArquivoSeguro(ultimoSegmentoDoCaminho(entry.url) ?? "")
+    : null;
+  if (ofUrl && temExtensao(ofUrl) && ofUrl.toLowerCase() !== NAME_OF_CHANNEL) return ofUrl;
+
+  return nomeDeReserva(entry.mime);
 }

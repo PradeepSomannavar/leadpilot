@@ -16,15 +16,10 @@ function nullableCount(value: unknown): value is number | null {
   return value === null || (typeof value === "number" && Number.isInteger(value) && value >= 0);
 }
 
-/**
- * Tipos que um mesmo pedido pode devolver. Instalar e atualizar passam pela mesma rota, e quem
- * decide entre os dois é o banco (a identidade já estava instalada ou não).
- */
 export function compatibleKinds(kind: ExtensionOperationKind): readonly ExtensionOperationKind[] {
   return kind === "install" || kind === "update" ? ["install", "update"] : [kind];
 }
 
-/** Validação client-side: o cast genérico do fetch não prova o JSON recebido. */
 export function parseExtensionOperationView(value: unknown): ExtensionOperationView | null {
   if (typeof value !== "object" || value === null) return null;
   const operation = value as Record<string, unknown>;
@@ -59,7 +54,6 @@ export function operationMatchesOrganization(
   operation: ExtensionOperationView,
   organizationId: string,
 ): boolean {
-  // Espelho de `extension_operations_scope`: configurar é da organização; o resto, da plataforma.
   if (!ehOperacaoDaPlataforma(operation.kind)) return operation.organization_id === organizationId;
   return operation.organization_id === null;
 }

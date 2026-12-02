@@ -10,19 +10,17 @@ vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefine
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => useUpdate }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
-// Salvar RELÊ a ficha antes do PATCH. Por padrão a releitura devolve o mesmo
-// contato que a tela pintou; o caso da gravação concorrente troca o retorno.
-vi.mock("@/lib/api/client", () => ({ apiClient: { get: getContato } }));
-const { mutateAsync, useUpdate, getContato } = vi.hoisted(() => ({
+vi.mock("@/lib/api/client", () => ({ apiClient: { get: getContact } }));
+const { mutateAsync, useUpdate, getContato: getContact } = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
   useUpdate: { mutateAsync: vi.fn(), isPending: false },
   getContato: vi.fn(),
 }));
 
-const USUARIO = "22222222-2222-4222-8222-222222222222";
-const AGENTE = "11111111-1111-4111-8111-111111111111";
+const USER = "22222222-2222-4222-8222-222222222222";
+const AGENT = "11111111-1111-4111-8111-111111111111";
 
-function contato(custom_fields: Record<string, unknown>): Contact {
+function contact(custom_fields: Record<string, unknown>): Contact {
   return {
     id: "33333333-3333-4333-8333-333333333333",
     organization_id: "44444444-4444-4444-8444-444444444444",
@@ -32,12 +30,12 @@ function contato(custom_fields: Record<string, unknown>): Contact {
   } as unknown as Contact;
 }
 
-function pintar(c: Contact, podeEditar = true) {
-  getContato.mockResolvedValue({ data: c });
-  render(<DiagnosticoDoContato contato={c} podeEditar={podeEditar} usuarioId={USUARIO} />);
+function paint(c: Contact, canEdit = true) {
+  getContact.mockResolvedValue({ data: c });
+  render(<DiagnosticoDoContato contato={c} podeEditar={canEdit} usuarioId={USER} />);
 }
 
-function corpo(): Record<string, unknown> {
+function body(): Record<string, unknown> {
   expect(mutateAsync).toHaveBeenCalledTimes(1);
   return (mutateAsync.mock.calls[0]?.[0] as { custom_fields: Record<string, unknown> }).custom_fields;
 }
@@ -48,46 +46,45 @@ beforeEach(() => {
   mutateAsync.mockResolvedValue({});
 });
 
-describe("salvar o diagnóstico manda o custom_fields completo", () => {
-  it("⭐ os link_* e os campos da organização voltam intactos no PATCH", async () => {
+describe("Saving the diagnosis sends complete custom_fields", () => {
+  it("⭐ link_* and organization fields return intact in PATCH", async () => {
     const user = userEvent.setup();
-    const antes = {
+    const before = {
       link_instagram: "instagram.com/padaria",
       link_bio: "paginadelinks.exemplo.com/padaria",
       convenio: "Unimed",
       numero_de_filiais: 3,
-      // Valor que a tela não sabe ler (não é texto): não pode sumir.
       link_site: 42,
     };
-    pintar(contato(antes));
+    paint(contact(before));
 
     await user.type(screen.getByLabelText("Diagnostics"), "Sem cardápio online.");
     await user.type(screen.getByLabelText("Segment"), "Padaria");
     await user.click(screen.getByRole("button", { name: "Save diagnosis" }));
 
-    const enviado = corpo();
-    expect(enviado).toMatchObject({
-      ...antes,
+    const sent = body();
+    expect(sent).toMatchObject({
+      ...before,
       segmento: "Padaria",
       diag_resumo: "Sem cardápio online.",
-      diag_por: `usuario:${USUARIO}`,
+      diag_por: `usuario:${USER}`,
     });
-    expect(typeof enviado.diag_em).toBe("string");
+    expect(typeof sent.diag_em).toBe("string");
   });
 
-  it("o Link na bio é editável aqui e entra como link_bio", async () => {
+  it("The bio link is editable here and enters as link_bio", async () => {
     const user = userEvent.setup();
-    pintar(contato({ convenio: "Unimed" }));
+    paint(contact({ convenio: "Unimed" }));
 
     await user.type(screen.getByLabelText("Link in bio"), "paginadelinks.exemplo.com/loja");
     await user.click(screen.getByRole("button", { name: "Save diagnosis" }));
 
-    expect(corpo()).toEqual({ convenio: "Unimed", link_bio: "paginadelinks.exemplo.com/loja" });
+    expect(body()).toEqual({ convenio: "Unimed", link_bio: "paginadelinks.exemplo.com/loja" });
   });
 
-  it("CNPJ inválido não salva e avisa no campo", async () => {
+  it("Invalid CNPJ does not save and warns in the field", async () => {
     const user = userEvent.setup();
-    pintar(contato({}));
+    paint(contact({}));
 
     await user.type(screen.getByLabelText("CNPJ"), "11.222.333/0001-00");
     await user.click(screen.getByRole("button", { name: "Save diagnosis" }));
@@ -96,95 +93,93 @@ describe("salvar o diagnóstico manda o custom_fields completo", () => {
     expect(screen.getByText("Invalid tax ID (CNPJ).")).toBeTruthy();
   });
 
-  it("CNPJ válido vai sem máscara", async () => {
+  it("Valid CNPJ is sent without a mask", async () => {
     const user = userEvent.setup();
-    pintar(contato({}));
+    paint(contact({}));
 
     await user.type(screen.getByLabelText("CNPJ"), "11.222.333/0001-81");
     await user.click(screen.getByRole("button", { name: "Save diagnosis" }));
 
-    expect(corpo()).toEqual({ documento_cnpj: "11222333000181" });
+    expect(body()).toEqual({ documento_cnpj: "11222333000181" });
   });
 });
 
-describe("o selo Escrito pela IA", () => {
-  it("⭐ aparece quando diag_por é de um agente", () => {
-    pintar(contato({ diag_resumo: "Agenda com buracos.", diag_por: `agente:${AGENTE}` }));
+describe("AI authorship badge", () => {
+  it("⭐ Appears when diag_por belongs to an agent", () => {
+    paint(contact({ diag_resumo: "Agenda com buracos.", diag_por: `agente:${AGENT}` }));
     expect(screen.getByText("Written by the AI")).toBeTruthy();
     expect(screen.getByLabelText("Diagnostics")).toHaveProperty("value", "Agenda com buracos.");
   });
 
-  it("não aparece quando quem escreveu foi a equipe", () => {
-    pintar(contato({ diag_resumo: "Agenda com buracos.", diag_por: `usuario:${USUARIO}` }));
+  it("Does not appear when the team wrote it", () => {
+    paint(contact({ diag_resumo: "Agenda com buracos.", diag_por: `usuario:${USER}` }));
     expect(screen.queryByText("Written by the AI")).toBeNull();
   });
 
-  it("também aparece para quem só lê", () => {
-    pintar(contato({ diag_resumo: "Agenda com buracos.", diag_por: `agente:${AGENTE}` }), false);
+  it("Also appears for read-only users", () => {
+    paint(contact({ diag_resumo: "Agenda com buracos.", diag_por: `agente:${AGENT}` }), false);
     expect(screen.getByText("Written by the AI")).toBeTruthy();
   });
 });
 
-describe("quem não pode editar só lê", () => {
-  it("mostra os valores e nenhum formulário", () => {
-    pintar(contato({ segmento: "Padaria", diag_oferta: "Cardápio pelo WhatsApp." }), false);
+describe("Users without edit permission can only read", () => {
+  it("Shows values without any form", () => {
+    paint(contact({ segmento: "Padaria", diag_oferta: "Cardápio pelo WhatsApp." }), false);
     expect(screen.getByText("Padaria")).toBeTruthy();
     expect(screen.getByText("Cardápio pelo WhatsApp.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save diagnosis" })).toBeNull();
   });
 
-  it("sem nada preenchido, diz isso", () => {
-    pintar(contato({ convenio: "Unimed" }), false);
+  it("Reports when nothing is filled", () => {
+    paint(contact({ convenio: "Unimed" }), false);
     expect(screen.getByText("Nothing filled in yet.")).toBeTruthy();
   });
 });
 
-describe("salvar relê a ficha: o que outro caminho gravou não some", () => {
-  it("⭐ link e diagnóstico gravados por outro caminho depois da leitura sobrevivem", async () => {
+describe("Saving rereads the record: values saved elsewhere do not disappear", () => {
+  it("⭐ Links and diagnosis saved elsewhere after reading survive", async () => {
     const user = userEvent.setup();
-    pintar(contato({ convenio: "Unimed" }));
-    // Enquanto a pessoa escrevia, o "Completar fichas" gravou o site e a IA
-    // gravou o diagnóstico. A releitura do salvar já vê os dois.
-    getContato.mockResolvedValue({
-      data: contato({
+    paint(contact({ convenio: "Unimed" }));
+    getContact.mockResolvedValue({
+      data: contact({
         convenio: "Unimed",
         link_site: "exemplo.com.br",
         diag_resumo: "Texto da IA.",
-        diag_por: `agente:${AGENTE}`,
+        diag_por: `agente:${AGENT}`,
       }),
     });
 
     await user.type(screen.getByLabelText("Team notes"), "Ligar depois das 14h.");
     await user.click(screen.getByRole("button", { name: "Save diagnosis" }));
 
-    expect(getContato).toHaveBeenCalledWith("/api/v1/contacts/33333333-3333-4333-8333-333333333333");
-    expect(corpo()).toEqual({
+    expect(getContact).toHaveBeenCalledWith("/api/v1/contacts/33333333-3333-4333-8333-333333333333");
+    expect(body()).toEqual({
       convenio: "Unimed",
       link_site: "exemplo.com.br",
       diag_resumo: "Texto da IA.",
-      diag_por: `agente:${AGENTE}`,
+      diag_por: `agente:${AGENT}`,
       diag_observacoes: "Ligar depois das 14h.",
     });
   });
 
-  it("⭐ editar um link não apaga outro link que a tela não sabe ler", async () => {
+  it("⭐ Editing a link does not delete another link the screen cannot read", async () => {
     const user = userEvent.setup();
-    pintar(contato({ link_site: 42, convenio: "Unimed" }));
+    paint(contact({ link_site: 42, convenio: "Unimed" }));
 
     await user.type(screen.getByLabelText("Link in bio"), "paginadelinks.exemplo.com/loja");
     await user.click(screen.getByRole("button", { name: "Save diagnosis" }));
 
-    expect(corpo()).toEqual({
+    expect(body()).toEqual({
       link_site: 42,
       convenio: "Unimed",
       link_bio: "paginadelinks.exemplo.com/loja",
     });
   });
 
-  it("a releitura falhou: nada é gravado", async () => {
+  it("Rereading failed: nothing is saved", async () => {
     const user = userEvent.setup();
-    pintar(contato({}));
-    getContato.mockRejectedValue(new Error("rede"));
+    paint(contact({}));
+    getContact.mockRejectedValue(new Error("rede"));
 
     await user.type(screen.getByLabelText("Segment"), "Padaria");
     await user.click(screen.getByRole("button", { name: "Save diagnosis" }));

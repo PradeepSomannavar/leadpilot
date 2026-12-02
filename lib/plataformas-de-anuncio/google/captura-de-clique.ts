@@ -16,10 +16,10 @@ export type { ClickRefCriado };
 export async function criarClickRef(
   admin: SupabaseClient,
   organizationId: string,
-  clique: string | IdentificadoresGoogle,
+  click: string | IdentificadoresGoogle,
   queryRaw: Record<string, string>,
 ): Promise<ClickRefCriado | null> {
-  const ids = lerIdentificadoresGoogle(typeof clique === "string" ? { gclid: clique } : clique);
+  const ids = lerIdentificadoresGoogle(typeof click === "string" ? { gclid: click } : click);
   if (!ids) return null;
   return criarClickRefNaTabela(admin, "google_ads_click_refs", organizationId, {
     gclid: ids.gclid ?? null,

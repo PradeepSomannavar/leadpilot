@@ -8,8 +8,7 @@ import { SidebarContent } from "@/components/shell/Sidebar";
 import { DotsThree, List } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-/** A gaveta de navegação do celular. */
-export function GavetaDeNavegacao({ comoAba = false }: { comoAba?: boolean }) {
+export function GavetaDeNavegacao({ comoAba: asTab = false }: { comoAba?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
 
@@ -19,21 +18,18 @@ export function GavetaDeNavegacao({ comoAba = false }: { comoAba?: boolean }) {
         <Button
           type="button"
           variant="ghost"
-          size={comoAba ? undefined : "icon"}
+          size={asTab ? undefined : "icon"}
           className={cn(
-            comoAba
-              ? // Como aba: ocupa a vaga inteira na fila do rodapé, ícone em
-                // cima e rótulo embaixo, igual às outras quatro.
+            asTab
+              ?
                 "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1 text-muted-foreground"
-              : // Como hambúrguer: 44px de alvo, e só no celular — acima de `md`
-                // a barra lateral já está na tela.
+              :
                 "h-11 w-11 md:hidden",
           )}
-          // Como aba, o nome acessível é o rótulo visível "Mais".
-          aria-label={comoAba ? undefined : t("Open navigation")}
+          aria-label={asTab ? undefined : t("Open navigation")}
         >
-          {comoAba ? <DotsThree size={22} aria-hidden /> : <List size={22} aria-hidden />}
-          {comoAba ? (
+          {asTab ? <DotsThree size={22} aria-hidden /> : <List size={22} aria-hidden />}
+          {asTab ? (
             <span className="w-full truncate text-center text-[10px] leading-tight">
               {t("More")}
             </span>
@@ -55,7 +51,6 @@ export function GavetaDeNavegacao({ comoAba = false }: { comoAba?: boolean }) {
   );
 }
 
-/** Navegação mobile do app autenticado — o hambúrguer da barra de cima. */
 export function MobileSidebar() {
   return <GavetaDeNavegacao />;
 }

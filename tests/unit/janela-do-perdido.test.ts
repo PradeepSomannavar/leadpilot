@@ -8,28 +8,28 @@ import {
   perdidoDentroDaJanela,
 } from "@/lib/leads/janela-do-perdido";
 
-const AGORA = new Date("2026-11-05T12:00:00.000Z");
+const NOW = new Date("2026-11-05T12:00:00.000Z");
 
-describe("diasParaReabrirPerdido — a opção, ou null quando está desligada", () => {
-  it("chave ausente é DESLIGADA — todo funil de hoje cai aqui", () => {
+describe("daysToReopenLost — the option, or null when it is off", () => {
+  it("missing key is OFF — all funnel today falls here", () => {
     expect(diasParaReabrirPerdido({})).toBeNull();
     expect(diasParaReabrirPerdido(null)).toBeNull();
     expect(diasParaReabrirPerdido(undefined)).toBeNull();
   });
 
-  it("`0` é DESLIGADO, não 'reabra o de hoje'", () => {
+  it("`0` is OFF, do not 'reopen today's'", () => {
     expect(diasParaReabrirPerdido({ reabrir_perdido_dias: 0 })).toBeNull();
   });
 
-  it("valor dentro da faixa é o número configurado", () => {
+  it("value within the range is the configured number", () => {
     expect(diasParaReabrirPerdido({ reabrir_perdido_dias: DIAS_MINIMO_PARA_REABRIR })).toBe(1);
     expect(diasParaReabrirPerdido({ reabrir_perdido_dias: DIAS_PADRAO_PARA_REABRIR })).toBe(30);
     expect(diasParaReabrirPerdido({ reabrir_perdido_dias: DIAS_MAXIMO_PARA_REABRIR })).toBe(3650);
   });
 
-  it("fora da faixa, fracionário ou texto NÃO abre janela nenhuma", () => {
-    // Linha editada à mão não pode virar janela infinita: um número absurdo
-    // reabriria um card de outra década como se a conversa continuasse.
+  it("out of range, fractional or text DOES NOT open any window", () => {
+
+
     expect(diasParaReabrirPerdido({ reabrir_perdido_dias: -1 })).toBeNull();
     expect(
       diasParaReabrirPerdido({ reabrir_perdido_dias: DIAS_MAXIMO_PARA_REABRIR + 1 }),
@@ -41,23 +41,23 @@ describe("diasParaReabrirPerdido — a opção, ou null quando está desligada",
   });
 });
 
-describe("perdidoDentroDaJanela — a data da perda, contra a janela", () => {
-  it("perdido há 5 minutos está dentro de 30 dias", () => {
-    expect(perdidoDentroDaJanela("2026-11-05T11:55:00.000Z", 30, AGORA)).toBe(true);
+describe("lostInsideTheWindow — the date of the loss, against the window", () => {
+  it("lost 5 minutes ago is within 30 days", () => {
+    expect(perdidoDentroDaJanela("2026-11-05T11:55:00.000Z", 30, NOW)).toBe(true);
   });
 
-  it("perdido há 60 dias está FORA de 30 — é o caso que a issue exige criar card novo", () => {
-    expect(perdidoDentroDaJanela("2026-09-06T12:00:00.000Z", 30, AGORA)).toBe(false);
+  it("lost 60 days ago is OUT of 30 — this is the case where the issue requires creating a new card", () => {
+    expect(perdidoDentroDaJanela("2026-09-06T12:00:00.000Z", 30, NOW)).toBe(false);
   });
 
-  it("o limite é INCLUSIVO: exatamente 30 dias atrás ainda reabre", () => {
-    expect(perdidoDentroDaJanela("2026-10-06T12:00:00.000Z", 30, AGORA)).toBe(true);
-    expect(perdidoDentroDaJanela("2026-10-06T11:59:59.999Z", 30, AGORA)).toBe(false);
+  it("the limit is INCLUSIVE: exactly 30 days ago it still reopens", () => {
+    expect(perdidoDentroDaJanela("2026-10-06T12:00:00.000Z", 30, NOW)).toBe(true);
+    expect(perdidoDentroDaJanela("2026-10-06T11:59:59.999Z", 30, NOW)).toBe(false);
   });
 
-  it("data ausente ou ilegível conta como FORA — não se inventa recência", () => {
-    expect(perdidoDentroDaJanela(null, 30, AGORA)).toBe(false);
-    expect(perdidoDentroDaJanela(undefined, 30, AGORA)).toBe(false);
-    expect(perdidoDentroDaJanela("ontem", 30, AGORA)).toBe(false);
+  it("missing or illegible date counts as OUT — recency is not invented", () => {
+    expect(perdidoDentroDaJanela(null, 30, NOW)).toBe(false);
+    expect(perdidoDentroDaJanela(undefined, 30, NOW)).toBe(false);
+    expect(perdidoDentroDaJanela("ontem", 30, NOW)).toBe(false);
   });
 });

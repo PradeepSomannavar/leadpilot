@@ -21,11 +21,11 @@ import {
 } from "@/lib/agent-engine/agent/preview";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
-const PRODUTO = "bbbbbbbb-0000-4000-8000-000000000001";
-const CAPA = `${ORG}/${PRODUTO}/11111111-2222-4333-8444-555555555555.jpg`;
-const SEGUNDA = `${ORG}/${PRODUTO}/66666666-7777-4888-8999-000000000000.png`;
+const PRODUCT = "bbbbbbbb-0000-4000-8000-000000000001";
+const COVER = `${ORG}/${PRODUCT}/11111111-2222-4333-8444-555555555555.jpg`;
+const SECOND = `${ORG}/${PRODUCT}/66666666-7777-4888-8999-000000000000.png`;
 
-/** O MESMO contexto que `preview.test.ts` usa — gates em paz, sem gate de pacing. */
+
 const gate = (): GateContext => ({
   now: new Date("2026-09-07T15:00:00Z"),
   body: "iPhone 15 por R$ 5.499",
@@ -59,11 +59,11 @@ const preview = () =>
     result: newPreviewResult(),
   }) as TurnPreview;
 
-/** Banco falso no formato que `prepararFotosDoProduto` lê: `catalog_products`. */
-function catalogo(produtos: Record<string, { fotos: string[] } | undefined>) {
-  const query = vi.fn(async (_sql: string, valores: unknown[]) => {
-    const linha = produtos[String(valores[1])];
-    return { rows: linha ? [{ id: PRODUTO, fotos: linha.fotos }] : [] };
+
+function catalog(products: Record<string, { fotos: string[] } | undefined>) {
+  const query = vi.fn(async (sql: string, values: unknown[]) => {
+    const row = products[String(values[1])];
+    return { rows: row ? [{ id: PRODUCT, fotos: row.fotos }] : [] };
   });
   return { db: { query } as never, query };
 }
@@ -71,24 +71,24 @@ function catalogo(produtos: Record<string, { fotos: string[] } | undefined>) {
 const definition = () =>
   tool({
     inputSchema: z.object({ body: z.string(), produto_codigo: z.string().optional() }),
-    // O executor original do envio real: NUNCA pode rodar dentro do preview.
+
     execute: vi.fn(async () => ({ ok: true })),
   });
 
-function cenario(
+function scenario(
   db: never,
-  opts: { copiar?: (origem: string, destino: string) => Promise<boolean>; semPreparador?: boolean } = {},
+  opts: { copiar?: (origin: string, destination: string) => Promise<boolean>; semPreparador?: boolean } = {},
 ) {
   const p = preview();
   const original = definition();
-  const copiar = opts.copiar ?? (async () => true);
-  const preparar = opts.semPreparador
+  const copy = opts.copiar ?? (async () => true);
+  const prepare = opts.semPreparador
     ? undefined
-    : (codigo: string) =>
-        prepararFotosDoProduto(db, copiar, {
+    : (code: string) =>
+        prepararFotosDoProduto(db, copy, {
           tenantId: ORG,
           conversationId: PASTA_DE_TESTE_DE_MIDIA,
-          codigo,
+          codigo: code,
         });
   const tools = applyPreviewPolicy(
     { send_message: original },
@@ -97,22 +97,22 @@ function cenario(
     () => [],
     undefined,
     undefined,
-    preparar,
+    prepare,
   );
-  const chamar = (args: unknown) =>
+  const call = (args: unknown) =>
     tools.send_message!.execute!(args, { toolCallId: "test", messages: [], context: undefined });
-  return { p, chamar, original, copiar };
+  return { p, chamar: call, original, copiar: copy };
 }
 
-describe("dry-run prepara a mídia do produto como o envio real (#2490)", () => {
-  it("produto com fotos: resolve no catálogo, prepara as duas e registra os anexos previstos", async () => {
-    const { db } = catalogo({ IP15: { fotos: [CAPA, SEGUNDA] } });
-    const { p, chamar, original } = cenario(db);
+describe("dry-run prepares product media like actual shipping (#2490)", () => {
+  it("product with photos: resolve in the catalogue, prepare both and register the expected attachments", async () => {
+    const { db } = catalog({ IP15: { fotos: [COVER, SECOND] } });
+    const { p, chamar: call, original } = scenario(db);
 
-    const r = await chamar({ body: "iPhone 15 por R$ 5.499", produto_codigo: "IP15" });
+    const r = await call({ body: "iPhone 15 por R$ 5.499", produto_codigo: "IP15" });
 
     expect(r.ok).toBe(true);
-    // A cadeia do envio real rodou: candidato registrado, executor não.
+
     expect(p.result.candidates).toHaveLength(1);
     expect(original.execute).not.toHaveBeenCalled();
     expect(p.result.impediments).toEqual([]);
@@ -138,33 +138,33 @@ describe("dry-run prepara a mídia do produto como o envio real (#2490)", () => 
     ]);
   });
 
-  it("a cópia sai para a pasta de TESTE — nunca para a pasta de uma conversa", async () => {
-    const { db } = catalogo({ IP15: { fotos: [CAPA] } });
+  it("the copy goes to the TEST folder — never to a conversation folder", async () => {
+    const { db } = catalog({ IP15: { fotos: [COVER] } });
     const copias: Array<[origem: string, destino: string]> = [];
-    const { chamar } = cenario(db, {
-      copiar: async (origem, destino) => {
-        copias.push([origem, destino]);
+    const { chamar: call } = scenario(db, {
+      copiar: async (origin, destination) => {
+        copias.push([origin, destination]);
         return true;
       },
     });
 
-    await chamar({ body: "Segue a foto", produto_codigo: "IP15" });
+    await call({ body: "Segue a foto", produto_codigo: "IP15" });
 
     expect(copias).toEqual([
-      [CAPA, `${ORG}/${PASTA_DE_TESTE_DE_MIDIA}/catalogo-11111111-2222-4333-8444-555555555555.jpg`],
+      [COVER, `${ORG}/${PASTA_DE_TESTE_DE_MIDIA}/catalogo-11111111-2222-4333-8444-555555555555.jpg`],
     ]);
-    // O sandbox não tem conversa: anexo em pasta de conversa seria efeito
-    // permanente num lugar que a issue manda deixar intocado.
-    expect(copias.every(([, destino]) => destino.startsWith(`${ORG}/${PASTA_DE_TESTE_DE_MIDIA}/`))).toBe(
+
+
+    expect(copias.every(([, destination]) => destination.startsWith(`${ORG}/${PASTA_DE_TESTE_DE_MIDIA}/`))).toBe(
       true,
     );
   });
 
-  it("produto sem fotos: segue com o texto e AVISA que nenhuma imagem sairia", async () => {
-    const { db } = catalogo({ SEMFOTO: { fotos: [] } });
-    const { p, chamar } = cenario(db);
+  it("product without photos: continues with the text and NOTICES that no image would appear", async () => {
+    const { db } = catalog({ SEMFOTO: { fotos: [] } });
+    const { p, chamar: call } = scenario(db);
 
-    await chamar({ body: "Temos o item", produto_codigo: "SEMFOTO" });
+    await call({ body: "Temos o item", produto_codigo: "SEMFOTO" });
 
     expect(p.result.candidates).toHaveLength(1);
     expect(p.result.impediments).toEqual([]);
@@ -179,11 +179,11 @@ describe("dry-run prepara a mídia do produto como o envio real (#2490)", () => 
     expect(p.result.warnings.map((w) => w.code)).toContain("midia_sem_fotos");
   });
 
-  it("código inexistente: falha EXPLÍCITA, nenhum candidato — o dry-run fica vermelho", async () => {
-    const { db } = catalogo({});
-    const { p, chamar, original } = cenario(db);
+  it("non-existent code: EXPLICIT failure, no candidate — dry-run turns red", async () => {
+    const { db } = catalog({});
+    const { p, chamar: call, original } = scenario(db);
 
-    const r = await chamar({ body: "Segue a foto", produto_codigo: "NAO-EXISTE" });
+    const r = await call({ body: "Segue a foto", produto_codigo: "NAO-EXISTE" });
 
     expect(r.ok).toBe(false);
     expect(p.result.candidates).toEqual([]);
@@ -193,13 +193,13 @@ describe("dry-run prepara a mídia do produto como o envio real (#2490)", () => 
     expect(p.result.midia[0]?.falha?.code).toBe("produto_nao_encontrado");
   });
 
-  it("foto que não copiou: falha com o erro, NÃO degrada para só texto", async () => {
-    const { db } = catalogo({ IP15: { fotos: [CAPA, SEGUNDA] } });
-    const { p, chamar } = cenario(db, { copiar: async (origem) => origem !== CAPA });
+  it("photo that did not copy: fails with error, DOES NOT degrade to text only", async () => {
+    const { db } = catalog({ IP15: { fotos: [COVER, SECOND] } });
+    const { p, chamar: call } = scenario(db, { copiar: async (origin) => origin !== COVER });
 
-    const r = await chamar({ body: "Segue a foto", produto_codigo: "IP15" });
+    const r = await call({ body: "Segue a foto", produto_codigo: "IP15" });
 
-    // O envio real degradaria (sai o texto sem a capa); o TESTE não passa pano.
+
     expect(r.ok).toBe(false);
     expect(p.result.candidates).toEqual([]);
     expect(p.result.impediments[0]?.code).toBe("midia_nao_preparada");
@@ -207,23 +207,23 @@ describe("dry-run prepara a mídia do produto como o envio real (#2490)", () => 
     expect(p.result.midia[0]?.falha?.code).toBe("midia_nao_preparada");
   });
 
-  it("sem produto_codigo nenhuma preparação roda — como no envio real", async () => {
-    const { db, query } = catalogo({ IP15: { fotos: [CAPA] } });
-    const copiar = vi.fn(async () => true);
-    const { p, chamar } = cenario(db, { copiar });
+  it("without product_code no preparation runs — as in actual shipping", async () => {
+    const { db, query } = catalog({ IP15: { fotos: [COVER] } });
+    const copy = vi.fn(async () => true);
+    const { p, chamar: call } = scenario(db, { copiar: copy });
 
-    await chamar({ body: "Olá, posso ajudar?" });
+    await call({ body: "Olá, posso ajudar?" });
 
-    expect(copiar).not.toHaveBeenCalled();
+    expect(copy).not.toHaveBeenCalled();
     expect(query).not.toHaveBeenCalled();
     expect(p.result.midia).toEqual([]);
     expect(p.result.candidates).toHaveLength(1);
   });
 
-  it("produto_codigo SEM preparador injetado não atravessa o teste como aprovado", async () => {
-    const { p, chamar } = cenario(catalogo({ IP15: { fotos: [CAPA] } }).db, { semPreparador: true });
+  it("product_codigo WITHOUT injected preparer does not pass the test as approved", async () => {
+    const { p, chamar: call } = scenario(catalog({ IP15: { fotos: [COVER] } }).db, { semPreparador: true });
 
-    const r = await chamar({ body: "Segue a foto", produto_codigo: "IP15" });
+    const r = await call({ body: "Segue a foto", produto_codigo: "IP15" });
 
     expect(r.ok).toBe(false);
     expect(p.result.candidates).toEqual([]);
@@ -231,17 +231,17 @@ describe("dry-run prepara a mídia do produto como o envio real (#2490)", () => 
     expect(p.result.midia[0]?.falha?.code).toBe("midia_nao_preparada");
   });
 
-  it("fia a prévia ao caminho de produção: o turno injeta prepararFotosDoProduto", () => {
-    const fonte = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
-    const inicio = fonte.indexOf("applyPreviewPolicy(");
-    const fim = fonte.indexOf(": rawTools;", inicio);
-    expect(inicio).toBeGreaterThan(-1);
-    expect(fim).toBeGreaterThan(inicio);
-    const bloco = fonte.slice(inicio, fim);
-    expect(bloco).toContain("prepararFotosDoProduto(pool, copiarFotoNoStorage(");
-    expect(bloco).toContain(`conversationId: PASTA_DE_TESTE_DE_MIDIA`);
-    // E o envio real continua com a dele — a prévia não pode tê-la substituído.
-    const send = fonte.slice(fonte.indexOf("send_message: tool({"), fonte.indexOf("update_lead_state: tool({"));
+  it("preview the production path: the shift injects prepareFotosDoProduto", () => {
+    const source = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
+    const start = source.indexOf("applyPreviewPolicy(");
+    const end = source.indexOf(": rawTools;", start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const block = source.slice(start, end);
+    expect(block).toContain("prepararFotosDoProduto(pool, copiarFotoNoStorage(");
+    expect(block).toContain(`conversationId: PASTA_DE_TESTE_DE_MIDIA`);
+
+    const send = source.slice(source.indexOf("send_message: tool({"), source.indexOf("update_lead_state: tool({"));
     expect(send).toContain("prepararFotosDoProduto(pool, copiarFotoNoStorage(runLog),");
   });
 });

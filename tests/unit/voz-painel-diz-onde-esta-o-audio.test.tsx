@@ -1,15 +1,15 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const sessao = vi.hoisted(() => ({ valor: {} as Record<string, unknown> }));
-vi.mock("@/components/voice/VoiceCallContext", () => ({ useVoiceCall: () => sessao.valor }));
+const session = vi.hoisted(() => ({ valor: {} as Record<string, unknown> }));
+vi.mock("@/components/voice/VoiceCallContext", () => ({ useVoiceCall: () => session.valor }));
 vi.mock("@/hooks/contacts/useContact", () => ({ useContact: () => ({ data: undefined }) }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import { ActiveCallPanel } from "@/components/voice/ActiveCallPanel";
 
-function emLigacao(over: Record<string, unknown> = {}) {
-  sessao.valor = {
+function inCall(over: Record<string, unknown> = {}) {
+  session.valor = {
     call: {
       id: "c1",
       contact_id: null,
@@ -33,49 +33,49 @@ function emLigacao(over: Record<string, unknown> = {}) {
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("o aviso de mídia do painel", () => {
-  it("áudio noutra aba: diz isso e oferece trazer para cá", () => {
-    emLigacao({ midiaEmOutraAba: true, estadoDaMidia: "ociosa" });
+describe("the dashboard media notice", () => {
+  it("audio in another tab: say that and offer to bring it here", () => {
+    inCall({ midiaEmOutraAba: true, estadoDaMidia: "ociosa" });
     expect(screen.getByText("This call's audio is open in another tab")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Listen here" }));
-    expect(sessao.valor.ouvirAqui).toHaveBeenCalledTimes(1);
+    expect(session.valor.ouvirAqui).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("No audio: the voice channel didn't open")).toBeNull();
   });
 
-  it("canal que abriu e caiu diz 'caiu', não 'não abriu'", () => {
-    emLigacao({ estadoDaMidia: "caiu" });
+  it("channel that opened and crashed says 'crashed', not 'didn't open'", () => {
+    inCall({ estadoDaMidia: "caiu" });
     expect(screen.getByText("The audio dropped")).toBeVisible();
     expect(screen.queryByText("No audio: the voice channel didn't open")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Reconnect audio" }));
-    expect(sessao.valor.ouvirAqui).toHaveBeenCalledTimes(1);
+    expect(session.valor.ouvirAqui).toHaveBeenCalledTimes(1);
   });
 
-  it("canal que nunca abriu mantém o aviso grave e oferece tentar de novo", () => {
-    emLigacao({ estadoDaMidia: "sem_rota" });
+  it("channel that never opened keeps the serious warning and offers to try again", () => {
+    inCall({ estadoDaMidia: "sem_rota" });
     expect(screen.getByText("No audio: the voice channel didn't open")).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
   });
 
-  it("abertura que falhou avisa já com o telefone tocando, e oferece tentar de novo", () => {
-    emLigacao({
+  it("Failed opening alerts you with the phone ringing and offers to try again", () => {
+    inCall({
       estadoDaMidia: "falhou",
       call: { id: "c1", contact_id: null, direction: "outbound", peer_phone: "553198966398", status: "ringing", answered_at: null },
     });
     expect(screen.getByText("I couldn't open the audio. Check your microphone.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(sessao.valor.ouvirAqui).toHaveBeenCalledTimes(1);
+    expect(session.valor.ouvirAqui).toHaveBeenCalledTimes(1);
   });
 
-  it("com áudio, nenhum aviso", () => {
-    emLigacao({ estadoDaMidia: "com_audio" });
+  it("with audio, no warning", () => {
+    inCall({ estadoDaMidia: "com_audio" });
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("encerrando: o botão fica desabilitado — o segundo clique não sai", () => {
-    emLigacao({ encerrando: true });
-    const botao = screen.getByRole("button", { name: "End call" });
-    expect(botao).toBeDisabled();
-    fireEvent.click(botao);
-    expect(sessao.valor.hangUp).not.toHaveBeenCalled();
+  it("closing: the button is disabled — the second click does not come out", () => {
+    inCall({ encerrando: true });
+    const button = screen.getByRole("button", { name: "End call" });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(session.valor.hangUp).not.toHaveBeenCalled();
   });
 });

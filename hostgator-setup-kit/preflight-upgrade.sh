@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Pré-voo somente-leitura para uma instalação cuja cópia do update.sh é antiga.
-# Execute a partir de um clone NOVO do mesmo fork, antes do updater antigo.
+# Read-only preflight to an installation whose copy of update.sh is
+# old. Run from a NEW clone of the same fork, before the old updater.
 set -euo pipefail
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$KIT_DIR/_common.sh"
@@ -27,8 +27,8 @@ INSTALLATION="$(readlink -f -- "$INSTALLATION")" || exit 2
   exit 2
 }
 
-# load_env interpreta os valores como DADOS, não executa o .env. Fica num
-# processo isolado e não imprime nem registra nenhuma credencial.
+# load_env interprets the values as DATA, does not execute the .env. It
+# is an isolated process and does not print or record any credentials.
 load_env "$INSTALLATION/.env"
 PLATAFORMA="$(plataforma_oci_do_host "$(uname -m 2>/dev/null || true)")" || {
   printf 'No native image for this host; the preflight check cannot approve the update.\n' >&2

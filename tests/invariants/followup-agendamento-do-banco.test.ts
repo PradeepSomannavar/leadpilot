@@ -20,20 +20,20 @@ const pool = new pg.Pool({
   max: 4,
 });
 
-const pointersCriados: string[] = [];
+const pointersCreated: string[] = [];
 
 afterAll(async () => {
-  if (pointersCriados.length > 0) {
-    await pool.query(`delete from followup_flow_pointers where id = any($1::uuid[])`, [pointersCriados]);
+  if (pointersCreated.length > 0) {
+    await pool.query(`delete from followup_flow_pointers where id = any($1::uuid[])`, [pointersCreated]);
   }
   await pool.end();
 });
 
-/** O processo 1 SEGUNDO à frente do banco — o desvio real é de dezenas de ms. */
-const UM_SEGUNDO_A_FRENTE = () => new Date(Date.now() + 1_000);
 
-/** `next_eval_at` gravado é futuro em relação ao relógio do BANCO? */
-async function gravouFuturo(enrollmentId: string): Promise<{ futuro: boolean; delta_ms: number }> {
+const ONE_SECOND_FRONT = () => new Date(Date.now() + 1_000);
+
+
+async function recordedFuture(enrollmentId: string): Promise<{ futuro: boolean; delta_ms: number }> {
   const { rows } = await pool.query<{ delta_ms: string }>(
     `select extract(epoch from (next_eval_at - now())) * 1000 as delta_ms
        from followup_enrollments where id = $1`,
@@ -43,10 +43,10 @@ async function gravouFuturo(enrollmentId: string): Promise<{ futuro: boolean; de
   return { futuro: delta > 0, delta_ms: delta };
 }
 
-// ---- cenário mínimo ----
+
 
 let seq = 0;
-async function cenario(): Promise<{
+async function scenario(): Promise<{
   org: string;
   contactId: string;
   leadId: string;
@@ -56,26 +56,26 @@ async function cenario(): Promise<{
 }> {
   seq += 1;
   const org = `bbbbbb${String(seq).padStart(2, "0")}-0000-4000-8000-00000000000b`;
-  const marca = `${Date.now()}${Math.floor(Math.random() * 10_000)}`;
+  const brand = `${Date.now()}${Math.floor(Math.random() * 10_000)}`;
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2, $3, $4) on conflict (id) do nothing`,
-    [org, `relogio-${marca}`.slice(0, 40), "Relógio", "Relógio"],
+    [org, `relogio-${brand}`.slice(0, 40), "Relógio", "Relógio"],
   );
-  const { rows: contato } = await pool.query<{ id: string }>(
+  const { rows: contact } = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, display_name) values ($1, 'Contato do Relógio') returning id`,
     [org],
   );
   const { rows: pipe } = await pool.query<{ id: string }>(
     `insert into crm_pipelines (organization_id, name, slug) values ($1, 'Funil', $2) returning id`,
-    [org, `rel-${marca}`.slice(0, 40)],
+    [org, `rel-${brand}`.slice(0, 40)],
   );
-  const { rows: etapa } = await pool.query<{ id: string }>(
+  const { rows: stage } = await pool.query<{ id: string }>(
     `insert into crm_stages (organization_id, pipeline_id, name, slug, position) values ($1, $2, 'Proposta', $3, 1000) returning id`,
-    [org, pipe[0]!.id, `rele-${marca}`.slice(0, 40)],
+    [org, pipe[0]!.id, `rele-${brand}`.slice(0, 40)],
   );
   const { rows: lead } = await pool.query<{ id: string }>(
     `insert into crm_leads (organization_id, pipeline_id, stage_id, contact_id, title) values ($1, $2, $3, $4, 'Negócio') returning id`,
-    [org, pipe[0]!.id, etapa[0]!.id, contato[0]!.id],
+    [org, pipe[0]!.id, stage[0]!.id, contact[0]!.id],
   );
   const graph: FlowGraph = {
     nodes: [
@@ -93,21 +93,21 @@ async function cenario(): Promise<{
      values ($1, $2, 'active', $3, $4) returning id`,
     [
       org,
-      `Relogio ${marca}`,
+      `Relogio ${brand}`,
       version[0]!.id,
-      JSON.stringify({ kind: "stage_change", params: { stage_id: etapa[0]!.id } }),
+      JSON.stringify({ kind: "stage_change", params: { stage_id: stage[0]!.id } }),
     ],
   );
-  pointersCriados.push(pointer[0]!.id);
+  pointersCreated.push(pointer[0]!.id);
 
   const { rows: sess } = await pool.query<{ id: string }>(
     `insert into channel_sessions (organization_id, waha_session_name, status, webhook_secret_encrypted)
      values ($1, $2, 'WORKING', '\\x00'::bytea) returning id`,
-    [org, `relogio-${marca}`],
+    [org, `relogio-${brand}`],
   );
   const { rows: agent } = await pool.query<{ id: string }>(
     `insert into ai_agents (organization_id, name, system_prompt) values ($1, $2, 'prompt') returning id`,
-    [org, `Agente Relogio ${marca}`],
+    [org, `Agente Relogio ${brand}`],
   );
   await pool.query(
     `insert into ai_agent_versions
@@ -118,15 +118,15 @@ async function cenario(): Promise<{
 
   return {
     org,
-    contactId: contato[0]!.id,
+    contactId: contact[0]!.id,
     leadId: lead[0]!.id,
-    etapaDestino: etapa[0]!.id,
+    etapaDestino: stage[0]!.id,
     pointerId: pointer[0]!.id,
     versionId: version[0]!.id,
   };
 }
 
-function gatilhoDb(): GatilhoEtapaDb {
+function triggerDb(): GatilhoEtapaDb {
   return {
     async carregaPointersDeEtapa(orgId) {
       const { rows } = await pool.query<{
@@ -166,8 +166,8 @@ function gatilhoDb(): GatilhoEtapaDb {
       return rows[0] ? noDeGatilhoDoGrafo(rows[0].graph) : null;
     },
     async insereEnrollment(input) {
-      const comRelogio = input.next_eval_at !== undefined && input.next_eval_at !== null;
-      const sql = comRelogio
+      const withClock = input.next_eval_at !== undefined && input.next_eval_at !== null;
+      const sql = withClock
         ? `insert into followup_enrollments
              (organization_id, pointer_id, version_id, contact_id, current_node_id, status, agent_id, next_eval_at)
            values ($1,$2,$3,$4,$5,'active',$6,$7) returning id`
@@ -182,7 +182,7 @@ function gatilhoDb(): GatilhoEtapaDb {
         input.current_node_id,
         input.agent_id,
       ];
-      if (comRelogio) args.push(input.next_eval_at);
+      if (withClock) args.push(input.next_eval_at);
       try {
         const { rows } = await pool.query<{ id: string }>(sql, args);
         return { inserted: true, id: rows[0]!.id };
@@ -192,7 +192,7 @@ function gatilhoDb(): GatilhoEtapaDb {
       }
     },
     async insereEventoDoEnrollment() {
-      /* irrelevante para esta guarda */
+
     },
   };
 }
@@ -211,11 +211,11 @@ function gateDb(): FollowupGateDb {
   };
 }
 
-describe("agendar 'para agora' usa o relógio do BANCO — nascimento", () => {
-  it("gatilho de etapa: o enrollment nasce vencido mesmo com o processo 1s adiantado", async () => {
-    const c = await cenario();
+describe("scheduling 'for now' uses the BANK clock — birth", () => {
+  it("stage trigger: the enrollment is due even with the process 1s in advance", async () => {
+    const c = await scenario();
     const s = await aplicaGatilhoDeEtapa(
-      { db: gatilhoDb(), gateDb: gateDb(), clock: UM_SEGUNDO_A_FRENTE },
+      { db: triggerDb(), gateDb: gateDb(), clock: ONE_SECOND_FRONT },
       {
         id: "d0000000-0000-4000-8000-000000000001",
         organization_id: c.org,
@@ -234,19 +234,19 @@ describe("agendar 'para agora' usa o relógio do BANCO — nascimento", () => {
       `select id from followup_enrollments where pointer_id = $1 and contact_id = $2`,
       [c.pointerId, c.contactId],
     );
-    const veredito = await gravouFuturo(rows[0]!.id);
+    const verdict = await recordedFuture(rows[0]!.id);
     expect(
-      veredito.futuro,
-      `next_eval_at ficou ${veredito.delta_ms} ms no FUTURO em relação ao now() do banco — ` +
+      verdict.futuro,
+      `next_eval_at ficou ${verdict.delta_ms} ms no FUTURO em relação ao now() do banco — ` +
         "o instante veio do relógio do processo, e o claim (que compara com now()) vai pular este " +
         "enrollment até o tick seguinte. Agende omitindo a coluna (default now(), migration 0147).",
     ).toBe(false);
   });
 });
 
-describe("agendar 'para agora' usa o relógio do BANCO — retomada", () => {
-  it("reactivity: acordar por inbound não grava instante do processo", async () => {
-    const c = await cenario();
+describe("scheduling 'for now' uses the BANK clock — resume", () => {
+  it("reactivity: waking up via inbound does not record the process", async () => {
+    const c = await scenario();
     const { rows: enr } = await pool.query<{ id: string }>(
       `insert into followup_enrollments
          (organization_id, pointer_id, version_id, contact_id, current_node_id, status, next_eval_at, steps_taken)
@@ -283,17 +283,17 @@ describe("agendar 'para agora' usa o relógio do BANCO — retomada", () => {
         return rows[0]!.agora;
       },
       async updateEnrollment(id: string, orgId: string, patch: EnrollmentPatch) {
-        const campos = Object.entries(patch).filter(([, v]) => v !== undefined);
-        if (campos.length === 0) return;
-        const set = campos.map(([k], i) => `${k} = $${i + 3}`).join(", ");
+        const fields = Object.entries(patch).filter(([, v]) => v !== undefined);
+        if (fields.length === 0) return;
+        const set = fields.map(([k], i) => `${k} = $${i + 3}`).join(", ");
         await pool.query(
           `update followup_enrollments set ${set} where id = $1 and organization_id = $2`,
-          [id, orgId, ...campos.map(([, v]) => v)],
+          [id, orgId, ...fields.map(([, v]) => v)],
         );
       },
     };
 
-    const s = await applyReactivityEvent(db, UM_SEGUNDO_A_FRENTE, {
+    const s = await applyReactivityEvent(db, ONE_SECOND_FRONT, {
       id: "d0000000-0000-4000-8000-000000000002",
       organization_id: c.org,
       event_type: "message.received",
@@ -306,10 +306,10 @@ describe("agendar 'para agora' usa o relógio do BANCO — retomada", () => {
     } as EventRow);
     expect(s.reacted).toBe(1);
 
-    const veredito = await gravouFuturo(enrollmentId);
+    const verdict = await recordedFuture(enrollmentId);
     expect(
-      veredito.futuro,
-      `next_eval_at ficou ${veredito.delta_ms} ms no FUTURO — o lead RESPONDEU e o follow-up vai ` +
+      verdict.futuro,
+      `next_eval_at ficou ${verdict.delta_ms} ms no FUTURO — o lead RESPONDEU e o follow-up vai ` +
         "esperar o tick seguinte para reagir. Leia o relógio do banco (fn_agora(), migration 0147).",
     ).toBe(false);
   });

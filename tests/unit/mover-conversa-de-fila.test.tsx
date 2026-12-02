@@ -11,10 +11,10 @@ const h = vi.hoisted(() => ({
   ],
 }));
 
-const put = vi.fn(async (_url: string, _corpo: unknown) => ({
+const put = vi.fn(async (urlLocal: string, bodyLocal: unknown) => ({
   data: { id: "conversa-1", sector_id: "fila-suporte", redistribuiu: false },
 }));
-const get = vi.fn(async (_url: string) => ({ data: h.filas }));
+const get = vi.fn(async (urlLocal: string) => ({ data: h.filas }));
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
@@ -45,13 +45,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-function comQuery(ui: React.ReactElement) {
+function withQuery(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
-function comMenu(ui: React.ReactElement) {
-  return comQuery(
+function withMenu(ui: React.ReactElement) {
+  return withQuery(
     <DropdownMenu open>
       <DropdownMenuTrigger asChild>
         <button type="button" data-testid="gatilho-do-menu">
@@ -72,48 +72,48 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
-describe("#3876 — o item do ⋯ só existe para quem a rota aceita", () => {
-  it("agent com o módulo ligado vê o item", () => {
-    comMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
+describe("#3876 — the ⋯ item only exists for those who accept the route", () => {
+  it("agent with the module turned on sees the item", () => {
+    withMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
     expect(screen.getByTestId("acao-mover-para-fila").textContent).toContain("Move to queue");
   });
 
-  it("o separador vem junto com o item — e some junto, sem dobrar o do menu", () => {
-    const visto = comMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
+  it("the separator comes with the item — and disappears together, without doubling the menu", () => {
+    const visa = withMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
     expect(screen.getByTestId("separador-mover-para-fila")).toBeTruthy();
-    visto.unmount();
+    visa.unmount();
 
-    // Módulo desligado é o padrão: nem item, nem separador sobrando.
+
     h.modulos = [];
-    comMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
+    withMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
     expect(screen.queryByTestId("acao-mover-para-fila")).toBeNull();
     expect(screen.queryByTestId("separador-mover-para-fila")).toBeNull();
   });
 
-  it("viewer NÃO vê: a rota responderia 403", () => {
+  it("viewer DOES NOT see: route would respond 403", () => {
     h.papel = "viewer";
-    comMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
+    withMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
     expect(screen.queryByTestId("acao-mover-para-fila")).toBeNull();
   });
 
-  it("módulo Setores desligado NÃO vê: a rota responderia 404", () => {
+  it("Sectors off module DOES NOT see: the route would respond 404", () => {
     h.modulos = [];
-    comMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
+    withMenu(<ItemMoverParaFila encerrada={false} onAbrir={vi.fn()} />);
     expect(screen.queryByTestId("acao-mover-para-fila")).toBeNull();
   });
 
-  it("conversa encerrada NÃO vê: a rota responderia 409", () => {
-    comMenu(<ItemMoverParaFila encerrada onAbrir={vi.fn()} />);
+  it("conversation closed DO NOT see: route would respond 409", () => {
+    withMenu(<ItemMoverParaFila encerrada onAbrir={vi.fn()} />);
     expect(screen.queryByTestId("acao-mover-para-fila")).toBeNull();
   });
 
-  it("a régua é a mesma das três recusas da rota", () => {
+  it("the ruler is the same as the three route refusals", () => {
     expect(podeMoverParaFila({ papel: "agent", modulos: ["setores"], encerrada: false })).toBe(true);
     expect(podeMoverParaFila({ papel: "viewer", modulos: ["setores"], encerrada: false })).toBe(false);
     expect(podeMoverParaFila({ papel: "agent", modulos: [], encerrada: false })).toBe(false);
     expect(podeMoverParaFila({ papel: "agent", modulos: ["setores"], encerrada: true })).toBe(false);
-    // Plataforma não depende de módulo ligado? Depende: a rota confere o módulo
-    // ANTES de autorizar (404 para instalação que não tem Setores).
+
+
     expect(
       podeMoverParaFila({ papel: "viewer", modulos: ["setores"], encerrada: false, plataformaAdmin: true }),
     ).toBe(true);
@@ -123,9 +123,9 @@ describe("#3876 — o item do ⋯ só existe para quem a rota aceita", () => {
   });
 });
 
-describe("#3876 — o diálogo grava a fila pelo PUT que já existia", () => {
-  it("manda PUT .../sector com o sector_id escolhido", async () => {
-    comQuery(
+describe("#3876 — the dialog writes the PUT queue that already existed", () => {
+  it("send PUT .../sector with the chosen sector_id", async () => {
+    withQuery(
       <DialogoMoverParaFila
         conversationId="conversa-1"
         filaAtual="fila-comercial"
@@ -134,8 +134,8 @@ describe("#3876 — o diálogo grava a fila pelo PUT que já existia", () => {
       />,
     );
 
-    const suporte = await screen.findByRole("button", { name: /Suporte/ });
-    fireEvent.click(suporte);
+    const support = await screen.findByRole("button", { name: /Suporte/ });
+    fireEvent.click(support);
     fireEvent.click(screen.getByRole("button", { name: "Move" }));
 
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
@@ -144,8 +144,8 @@ describe("#3876 — o diálogo grava a fila pelo PUT que já existia", () => {
     });
   });
 
-  it("mostra a cor da fila (migration 9084) e marca a fila atual", async () => {
-    comQuery(
+  it("shows the queue color (migration 9084) and marks the current queue", async () => {
+    withQuery(
       <DialogoMoverParaFila
         conversationId="conversa-1"
         filaAtual="fila-comercial"
@@ -155,20 +155,20 @@ describe("#3876 — o diálogo grava a fila pelo PUT que já existia", () => {
     );
 
     await screen.findByRole("button", { name: /Comercial/ });
-    const ponto = document.querySelector('[data-cor-da-fila="fila-comercial"]') as HTMLElement | null;
-    expect(ponto).not.toBeNull();
-    expect(ponto?.style.backgroundColor).toBe("rgb(255, 136, 0)");
-    // Fila sem cor não desenha ponto nenhum: "sem cor" não é "cinza".
+    const point = document.querySelector('[data-cor-da-fila="fila-comercial"]') as HTMLElement | null;
+    expect(point).not.toBeNull();
+    expect(point?.style.backgroundColor).toBe("rgb(255, 136, 0)");
+
     expect(document.querySelector('[data-cor-da-fila="fila-suporte"]')).toBeNull();
     expect(screen.getAllByText("Current queue")).toHaveLength(1);
   });
 
-  it("o botão Mover fica desabilitado até uma fila ser escolhida", async () => {
-    comQuery(
+  it("the Move button is disabled until a queue is chosen", async () => {
+    withQuery(
       <DialogoMoverParaFila conversationId="conversa-1" filaAtual={null} aberto onAbertoChange={vi.fn()} />,
     );
-    const mover = await screen.findByRole("button", { name: "Move" });
-    expect(mover.hasAttribute("disabled")).toBe(true);
+    const move = await screen.findByRole("button", { name: "Move" });
+    expect(move.hasAttribute("disabled")).toBe(true);
     expect(put).not.toHaveBeenCalled();
   });
 });

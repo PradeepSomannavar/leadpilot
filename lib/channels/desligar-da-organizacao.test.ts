@@ -6,7 +6,7 @@ vi.mock("@/lib/channels/meta/webhook-override", () => ({ desfazerWebhookDoNumero
 
 import { inventarioDaLapide } from "./desligar-da-organizacao";
 
-const linha = (over: Record<string, unknown>) => ({
+const row = (over: Record<string, unknown>) => ({
   id: "c",
   provider: "waha",
   waha_session_name: null,
@@ -16,14 +16,14 @@ const linha = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-describe("inventarioDaLapide", () => {
-  it("sessão por QR mantém o nome da sessão — volta a ser desligável", () => {
-    const inv = inventarioDaLapide([linha({ id: "qr", waha_session_name: "s-1" })]);
+describe("Tombstone inventory", () => {
+  it("A QR session keeps its session name and becomes disconnectable again", () => {
+    const inv = inventarioDaLapide([row({ id: "qr", waha_session_name: "s-1" })]);
     expect(inv.canais).toEqual([{ id: "qr", provider: "waha", wahaSessionName: "s-1", meta: null }]);
   });
 
-  it("número oficial: o phone_number_id fica, o token não — vai ao registro como credencial perdida", () => {
-    const inv = inventarioDaLapide([linha({ id: "of", provider: "meta_cloud", meta_phone_number_id: "1555" })]);
+  it("Official number: phone_number_id remains, token does not and is recorded as lost credentials", () => {
+    const inv = inventarioDaLapide([row({ id: "of", provider: "meta_cloud", meta_phone_number_id: "1555" })]);
     expect(inv.canais[0]!.meta).toEqual({
       phoneNumberId: "1555",
       token: null,
@@ -31,15 +31,15 @@ describe("inventarioDaLapide", () => {
     });
   });
 
-  it("voz: a sessão da linha de voz não arquivada; a arquivada não conta", () => {
+  it("Voice: uses the unarchived voice session; archived sessions do not count", () => {
     expect(
       inventarioDaLapide([
-        linha({ id: "v-velha", provider: "wacalls", wacalls_session_id: "voz-velha", archived_at: "2026-01-01" }),
-        linha({ id: "v", provider: "wacalls", wacalls_session_id: "voz-atual" }),
+        row({ id: "v-velha", provider: "wacalls", wacalls_session_id: "voz-velha", archived_at: "2026-01-01" }),
+        row({ id: "v", provider: "wacalls", wacalls_session_id: "voz-atual" }),
       ]).sessaoDeVoz,
     ).toBe("voz-atual");
     expect(
-      inventarioDaLapide([linha({ provider: "wacalls", wacalls_session_id: "x", archived_at: "2026-01-01" })])
+      inventarioDaLapide([row({ provider: "wacalls", wacalls_session_id: "x", archived_at: "2026-01-01" })])
         .sessaoDeVoz,
     ).toBeNull();
   });

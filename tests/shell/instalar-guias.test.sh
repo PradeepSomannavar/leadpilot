@@ -1,43 +1,43 @@
 #!/usr/bin/env bash
-# Prova do scripts/instalar-guias.sh num HOME descartável e com um "repositório" local no
-# lugar do GitHub — nada aqui toca as pastas de skills de quem roda o teste.
+# scripts/instalar-guias.sh test in a disposable HOME and with a local "repositório"
+# in place of GitHub — nothing here touches the skills folders of whoever runs the test.
 #
 #   bash tests/shell/instalar-guias.test.sh
 #
-# O que está sob prova:
-#   1. Instala: cada guia deskcomm-* vira link nas três pastas globais que os CLIs leem
-#      (~/.claude/skills, ~/.agents/skills, ~/.gemini/config/skills), e só os deskcomm-*.
-#      A cópia é esparsa (só .agents/skills), e a saída diz que nada se atualiza sozinho
-#      e como chamar o guia em cada CLI.
-#   2. Não sobrescreve skill da pessoa com o mesmo nome — avisa e pula.
-#   3. Atualiza: uma mudança no repositório chega pelo link depois de rodar de novo.
-#   4. --fonte DIR aponta para um clone local.
-#   5. --remover apaga só o que o script criou; a skill da pessoa fica.
-#   6. Opção inválida.
-#   7. Guia renomeado na fonte sai das três pastas (não fica link quebrado).
-#   8. Sem link simbólico (Windows): copia, marca, atualiza e remove as cópias.
-#   9. Execução interrompida entre o clone e o sparse-checkout se cura na seguinte.
-#  10. sparse-checkout que falha num clone novo não deixa a cópia pela metade.
-#  11. "nenhum guia" diz como sair dali.
-#  12. Edição à mão pela pasta global não trava a atualização.
-#  13. DESKCOMM_GUIAS_HOME: pasta alheia é recusada intacta; caminho relativo vira absoluto.
-#  14. --help imprime o cabeçalho INTEIRO — também pelo pipe que o README ensina —, e ele não
-#      promete o que --fonte não cumpre.
-#  15. --fonte com link segue a árvore viva do clone (é a exceção que o cabeçalho declara).
-#  16. Cópia feita por uma versão anterior (sem a marca) é adotada, não recusada.
-#  17. A adoção não passa por um clone de trabalho — um caso por sinal que a segura.
-#  18. --remover apaga o que este script ligou e poupa o link que a pessoa fez à mão.
-#  19. O comando de desfazer que o README e a nota da versão ensinam roda de verdade.
-#  20. Trocar de fonte (cópia → --fonte, e o inverso) não deixa guia da fonte anterior ligado,
-#      nem para a varredura nem para o --remover — e o link feito à mão segue intacto.
-#  21. Uma troca de fonte interrompida no meio não tira do --remover o que ela já ligou.
+# What is under test:
+#   1. Installs: each deskcomm-* guide becomes a link in the three global folders that CLIs read
+#      (~/.claude/skills, ~/.agents/skills, ~/.gemini/config/skills), and
+#      only deskcomm-*. The copy is sparse (just .agents/skills), and the
+#      output says that nothing updates itself and how to call the guide in each CLI.
+#   2. Do not overwrite the skill of the person with the same name — warn and skip.
+#   3. Update: a change to the repository arrives via the link after running again.
+#   4. --fonte DIR points to a local clone.
+#   5. --remover only deletes what the script created; the person's skill remains.
+#   6. Invalid option.
+#   7. Guide renamed in the source leaves the three folders (no broken link).
+#   8. No symbolic link (Windows): Copy, mark, update, and remove copies.
+#   9. Execution interrupted between the clone and sparse-checkout is cured in the next one.
+#  10. sparse-checkout that fails on a new clone does not leave the copy half finished.
+#  11. "nenhum guia" tells you how to get out of there.
+#  12. Editing by hand via the global folder does not stop the update.
+#  13. DESKCOMM_GUIAS_HOME: foreign folder is rejected intact; relative path becomes absolute.
+#  14. --help prints the ENTIRE header — also through the pipe that the README teaches —, and it does not
+#      promises what --fonte does not deliver.
+#  15. --fonte with link follows the clone's living tree (it's the exception that the header declares).
+#  16. Copy made by a previous version (without the mark) is adopted, not rejected.
+#  17. Adoption does not involve a work clone — a case that holds it back.
+#  18. --remover deletes what this script linked and saves the link that the person made by hand.
+#  19. The undo command that the README and the release note teach actually works.
+#  20. Changing sources (copy → --fonte, and vice versa) does not leave the previous source's guide on,
+#      neither for scanning nor for --remover — and the handmade link remains intact.
+#  21. A font change interrupted in the middle does not take away from --remover what it has already called.
 set -uo pipefail
-# Isolamento do git: um GIT_DIR herdado (suíte rodada de dentro de um hook ou de um
-# `rebase --exec`) manda por cima de todo `cd`/`git -C` dos repositórios descartáveis
-# abaixo, e init/commit/config caem no repositório de quem roda — foi uma escrita de
-# `user.*` assim que assinou como "Pessoa <alguem@fork.dev>" 829 commits da main a
-# partir de 10/09/2026. Zera o ambiente local do git (o idioma do próprio git) e dá a
-# identidade por ambiente: nenhum teste aqui mede o autor.
+# Git isolation: an inherited GIT_DIR (suite run from within a hook or a `rebase
+# --exec`) overrides all `cd`/`git -C` from the disposable repositories below,
+# and init/commit/config falls into the repository of whoever runs it — it was
+# written by `user.*` as soon as it was signed as "Pessoa <alguem@fork.dev>" 829
+# commits from main from from 10/09/2026. Zeroes the local git environment (git's own
+# language) and gives the identity by environment: no test here measures the author.
 unset $(git rev-parse --local-env-vars)
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t.t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t.t
 
@@ -54,7 +54,7 @@ export HOME="$TMP/home"; mkdir -p "$HOME"
 REAL_GIT="$(command -v git)"; export REAL_GIT
 REAL_LN="$(command -v ln)"; export REAL_LN
 
-# ── um "DeskcommCRM" mínimo: dois guias e uma skill que não é guia ────────────
+# ── a minimum "DeskcommCRM": two guides and one skill that is not a guide ────────────
 montar_repo() {  # montar_repo <pasta>
   local r="$1" n
   mkdir -p "$r"
@@ -67,15 +67,15 @@ montar_repo() {  # montar_repo <pasta>
   git -C "$r" add -A && git -C "$r" commit -q -m base
 }
 
-# Cada caso de 7 em diante começa do zero: HOME e repositório próprios.
-cenario() {  # cenario <nome> → HOME, DESKCOMM_REPO_URL e $repo novos
+# Each case from 7 onwards starts from scratch: own HOME and repository.
+cenario() {  # cenario <name> → HOME, DESKCOMM_REPO_URL and $repo new
   export HOME="$TMP/$1/home"; mkdir -p "$HOME"
   repo="$TMP/$1/repo"; montar_repo "$repo"
   export DESKCOMM_REPO_URL="file://$repo"
 }
 
-# Um git que se comporta como o de verdade, menos no sparse-checkout.
-git_falso() {  # git_falso <pasta> <corpo-do-desvio>
+# A git that behaves like the real thing, except for sparse-checkout.
+git_falso() {  # git_falso <folder> <deviation-body>
   mkdir -p "$1"
   # shellcheck disable=SC2016  # o "$@" e o "$REAL_GIT" são do script gerado, não daqui
   printf '#!/usr/bin/env bash\nfor a in "$@"; do [ "$a" = sparse-checkout ] && { %s; }; done\nexec "$REAL_GIT" "$@"\n' "$2" > "$1/git"
@@ -133,8 +133,8 @@ echo "7. guia renomeado na fonte"
 cenario renomeado
 bash "$SCRIPT" >/dev/null 2>&1
 mkdir -p "$HOME/.claude/skills/deskcomm-meu"; echo "meu" > "$HOME/.claude/skills/deskcomm-meu/SKILL.md"
-# A variante que importa é o LINK: a pasta da pessoa não tem a marca e nunca passou por "nosso",
-# mas um link para o `deskcomm-*` de OUTRO repositório passava — e a varredura o apagava.
+# The variant that matters is the LINK: the person's folder doesn't have the tag and never went
+# through "nosso", but a link to `deskcomm-*` from ANOTHER repository went through — and the scan deleted it.
 outro="$TMP/renomeado/outro-repo/.agents/skills/deskcomm-meu-fork"
 mkdir -p "$outro"; echo "fork" > "$outro/SKILL.md"
 ln -s "$outro" "$HOME/.claude/skills/deskcomm-meu-fork"
@@ -165,7 +165,7 @@ echo "9. execução interrompida no sparse-checkout"
 cenario interrompido
 # shellcheck disable=SC2016  # o $PPID é o do git falso: o script que o chamou
 git_falso "$TMP/git-mata" 'kill -KILL "$PPID"; exit 130'
-{ PATH="$TMP/git-mata:$PATH" bash "$SCRIPT" >/dev/null 2>&1; } 2>/dev/null; code=$?   # o aviso "Killed" é do bash de fora
+{ PATH="$TMP/git-mata:$PATH" bash "$SCRIPT" >/dev/null 2>&1; } 2>/dev/null; code=$?   # the "Killed" warning is from outside bash
 checa "[ $code != 0 ]" "(pré-condição) a primeira execução morre no meio"
 saida="$(bash "$SCRIPT" 2>&1)"; code=$?
 checa "[ $code = 0 ] && [ -f \"\$HOME/.claude/skills/deskcomm-instalar/SKILL.md\" ]" "a execução seguinte se cura e liga os guias"
@@ -214,17 +214,17 @@ mkdir -p "$TMP/relativo/cwd"
 checa "[ -f \"\$HOME/.claude/skills/deskcomm-instalar/SKILL.md\" ]" "caminho relativo: o link resolve (vira absoluto)"
 
 echo "14. --help"
-# Pelo pipe o script chega pela entrada padrão e `$0` vale `bash`: um --help que relê o próprio
-# arquivo saía vazio, com exit 0, justamente no caminho que o README ensina.
+# Through the pipe, the script arrives via standard input and `$0` is worth `bash`: a --help that
+# rereads the file itself would come out empty, with exit 0, precisely in the path that the README teaches.
 for modo in arquivo pipe; do
   if [ "$modo" = arquivo ]; then saida="$(bash "$SCRIPT" --help 2>&1)"; code=$?
-  # Pela entrada padrão, sem `cat |`: com pipefail, o `cat` leva SIGPIPE quando o bash sai do --help
-  # antes de ler tudo, e o 141 dele mascarava o exit do script (medido num contêiner com pipe de 8 KB).
+  # By standard input, without `cat |`: with pipefail, `cat` takes SIGPIPE when bash exits --help before
+  # reading everything, and its 141 masked the script's exit (measured in a container with a pipe of 8 KB).
   else saida="$(bash -s -- --help < "$SCRIPT" 2>&1)"; code=$?; fi
   checa "[ $code = 0 ]" "($modo) sai com 0"
   checa "grep -qF 'instalar-guias.sh — deixa os guias' <<<\"\$saida\"" "($modo) imprime a primeira linha do cabeçalho"
-  # O recorte por número de linha já comeu o fim do cabeçalho uma vez: o aviso do Claude Code é a
-  # ÚLTIMA linha, e é ele que diz a quem edita um guia para usar --fonte.
+  # Cutting by line number has already eaten the end of the header once: Claude Code's
+  # warning is the LAST line, and it is he who tells whoever edits a guide to use --fonte.
   checa "grep -qF 'deve rodar com \`--fonte .\` naquele clone' <<<\"\$saida\"" "($modo) imprime a ÚLTIMA linha do cabeçalho (o aviso do Claude Code)"
   checa "! grep -qF 'set -euo pipefail' <<<\"\$saida\"" "($modo) para no fim do cabeçalho, não despeja o código"
   checa "grep -qF 'a exceção é' <<<\"\$saida\"" "($modo) o cabeçalho declara a exceção de --fonte em vez de prometer que nada se atualiza"
@@ -241,8 +241,8 @@ checa "grep -q 'versão editada sem rodar de novo' \"\$HOME/.claude/skills/deskc
 echo "16. cópia de uma versão anterior do script"
 cenario copia-sem-marca
 bash "$SCRIPT" >/dev/null 2>&1
-# O que a versão anterior deixava: o mesmo clone raso e esparso, só que sem a marca — ela ainda
-# não a gravava. Tirar a marca reproduz esse estado sem prender o teste a um SHA.
+# What the previous version left: the same shallow and sparse clone, only without the brand — it
+# still didn't record it. Removing the tag reproduces this state without locking the test to a SHA.
 git -C "$HOME/.deskcomm/guias" config --unset deskcomm.guias
 antes="$(git -C "$HOME/.deskcomm/guias" rev-parse HEAD)"
 sed -i.bak 's/versão 1/versão 2/' "$repo/.agents/skills/deskcomm-instalar/SKILL.md"
@@ -252,15 +252,15 @@ checa "[ $code = 0 ] && ! grep -q 'não mexo nela' <<<\"\$saida\"" "a cópia sem
 checa "grep -q 'versão 2' \"\$HOME/.claude/skills/deskcomm-instalar/SKILL.md\" && [ \"\$(git -C \"\$HOME/.deskcomm/guias\" rev-parse HEAD)\" != \"\$antes\" ]" "e a versão nova chega (os guias não congelam no dia da instalação)"
 checa "[ \"\$(git -C \"\$HOME/.deskcomm/guias\" config --get deskcomm.guias)\" = true ]" "a marca fica gravada, e a execução seguinte não reprecisa adotar"
 
-# Os quatro sinais que seguram a adoção, um caso para cada um. O clone do caso 13 falha em DOIS
-# ao mesmo tempo (é completo E sujo), então ele não distingue qual deles reprovou: medido em
-# 2026-09-16, dava para apagar a checagem de raso, a de limpo ou a de remoto, uma de cada vez,
-# e os 56 casos de então seguiam verdes nas três. Cada clone abaixo falha em UM sinal só, e é
-# assim que a sabotagem de um sinal aponta para o caso dele.
+# The four signs that hold back adoption, one case for each. The clone of the 13 case
+# fails in TWO at the same time (it is complete AND dirty), so it does not distinguish
+# which one failed: measured in 2026-09-16, it was possible to delete the shallow, clean or
+# remote check, one at a time, and the 56 cases then remained green in all three. Each clone
+# below fails on only ONE signal, and this is how the sabotage of a signal points to his case.
 echo "17. a adoção não passa por um clone de trabalho"
 cenario adocao-apontada
-# O sinal da d9: pasta apontada à mão nunca é adotada. Este clone tem a cara da cópia do script
-# — raso, do mesmo repositório e limpo NESTE instante — e mesmo assim é de quem o apontou.
+# The sign of d9: hand-pointed folder is never adopted. This clone looks like a copy of the script —
+# shallow, from the same repository and clean at THIS moment — and yet it belongs to the person who pointed it out.
 trabalho="$TMP/adocao-apontada/meu-clone"; git clone -q --depth 1 "file://$repo" "$trabalho"
 git -C "$trabalho" checkout -qb minha-feature
 saida="$(DESKCOMM_GUIAS_HOME="$trabalho" bash "$SCRIPT" 2>&1)"; code=$?
@@ -296,16 +296,16 @@ checa "grep -q 'ok: 6 ligação' <<<\"\$saida\" && [ -L \"\$HOME/.claude/skills/
 
 echo "19. o comando de desfazer que a documentação ensina"
 cenario documentacao
-# Não é grep de frase: o comando é EXTRAÍDO do documento e EXECUTADO, trocando só o curl pelo
-# script deste repo. `| bash --remover` — o que os dois documentos diziam — faz o próprio bash
-# recusar a opção, e nada do que está instalado sai.
-# O fragmento some quando a release é cortada, e o mesmo texto passa a viver no CHANGELOG (o
-# corte copia o corpo). Por isso a varredura é por documento QUE MENCIONA o comando, com piso
-# de dois — senão, no dia do corte, o gate viraria verde por não ter mais o que ler.
+# It's not phrase grep: the command is EXTRACTED from the document and EXECUTED, just
+# replacing curl with the script from this repo. `| bash --remover` — what both documents said
+# — makes bash itself refuse the option, and nothing that is installed comes out. The fragment
+# disappears when the release is cut, and the same text lives in the CHANGELOG (the cut copies
+# the body). That's why the scan is per document THAT MENTIONS the command, with a floor of two —
+# otherwise, on the day of the cut, the gate would turn green because there was no more to read.
 documentos=0
 for doc in "$RAIZ/README.md" "$RAIZ/CHANGELOG.md" "$RAIZ"/.changes/*.md; do
   [ -f "$doc" ] || continue
-  # No CHANGELOG a entrada mais nova é a de cima: o primeiro casamento é o que se ensina hoje.
+  # In CHANGELOG the newest entry is the one at the top: the first marriage is what is taught today.
   desfaz="$(grep -o 'bash[^`]*--remover' "$doc" | head -1)"
   [ -n "$desfaz" ] || continue
   documentos=$((documentos + 1))
@@ -313,10 +313,10 @@ for doc in "$RAIZ/README.md" "$RAIZ/CHANGELOG.md" "$RAIZ"/.changes/*.md; do
   saida="$(cat "$SCRIPT" | eval "$desfaz" 2>&1)"; code=$?
   checa "[ $code = 0 ] && [ ! -e \"\$HOME/.agents/skills/deskcomm-instalar\" ]" "o comando de $(basename "$doc") desfaz de verdade (é: $desfaz)"
 done
-# O README (LeadPilot, só em inglês) não ensina mais a instalar os guias; o comando segue no CHANGELOG.
+# The README (LeadPilot, only in English) no longer teaches how to install the guides; the command follows in CHANGELOG.
 checa "[ $documentos -ge 1 ]" "o comando foi lido de pelo menos um documento (guarda de vacuidade)"
 
-# Os deskcomm-* que sobraram nas três pastas, fora o link que a pessoa fez à mão.
+# The deskcomm-* that remained in the three folders, apart from the link that the person made by hand.
 # shellcheck disable=SC2329  # chamada de dentro das condições que o `checa` avalia
 guias_que_sobraram() {
   local d a
@@ -327,7 +327,7 @@ guias_que_sobraram() {
     done
   done
 }
-guia_extra() {  # guia_extra <clone> — um guia que só esse clone tem
+guia_extra() {  # guia_extra <clone> — a guide that only this clone has
   mkdir -p "$1/.agents/skills/deskcomm-extra"
   printf -- "---\nname: deskcomm-extra\ndescription: 'guia extra'\n---\n" > "$1/.agents/skills/deskcomm-extra/SKILL.md"
 }
@@ -337,7 +337,7 @@ cenario troca-de-fonte
 fork_troca="$TMP/troca-de-fonte/outro-repo/.agents/skills/deskcomm-meu-fork"
 mkdir -p "$fork_troca" "$HOME/.agents/skills"; echo fork > "$fork_troca/SKILL.md"
 ln -s "$fork_troca" "$HOME/.agents/skills/deskcomm-meu-fork"
-bash "$SCRIPT" >/dev/null 2>&1   # a cópia: deskcomm-instalar e deskcomm-prompt
+bash "$SCRIPT" >/dev/null 2>&1   # copy: deskcomm-instalar and deskcomm-prompt
 menor="$TMP/troca-de-fonte/clone-menor"; git clone -q "$repo" "$menor"
 git -C "$menor" rm -rq .agents/skills/deskcomm-prompt
 bash "$SCRIPT" --fonte "$menor" >/dev/null 2>&1
@@ -348,7 +348,7 @@ bash "$SCRIPT" --remover >/dev/null 2>&1; code=$?
 checa "[ $code = 0 ] && [ -z \"\$(guias_que_sobraram)\" ]" "e o --remover seguinte não deixa guia nenhum nas três pastas"
 maior="$TMP/troca-de-fonte/clone-maior"; git clone -q "$repo" "$maior"; guia_extra "$maior"
 bash "$SCRIPT" --fonte "$maior" >/dev/null 2>&1
-bash "$SCRIPT" >/dev/null 2>&1   # de volta à cópia, que não tem o deskcomm-extra
+bash "$SCRIPT" >/dev/null 2>&1   # back to the copy, which doesn't have deskcomm-extra
 for dest in .claude/skills .agents/skills .gemini/config/skills; do
   checa "[ ! -e \"\$HOME/$dest/deskcomm-extra\" ] && [ ! -L \"\$HOME/$dest/deskcomm-extra\" ]" "--fonte com o deskcomm-extra → cópia: ele sai de ~/$dest na hora da troca"
 done

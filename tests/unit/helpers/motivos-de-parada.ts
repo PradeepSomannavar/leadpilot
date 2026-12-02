@@ -21,7 +21,7 @@ export type Varredura = {
 
 export type Produtor = {
   arquivo: string;
-  /** Literais do produtor que NÃO têm frase, com o motivo declarado. */
+
   excecoes?: { motivo: string; porque: string }[];
 };
 
@@ -38,259 +38,259 @@ export type OpcoesDaVarredura = {
 };
 
 export type Cobranca = {
-  /** Motivos que chegam na tela e não têm frase no mapa. */
+
   faltando: Ocorrencia[];
-  /** Origens dinâmicas usadas no código e não declaradas. */
+
   dinamicasSemDeclaracao: Dinamica[];
-  /** Declaração que não bate mais com o código (origem, `porque` ou exceção). */
+
   declaracoesQuebradas: string[];
 };
 
-/** Formato de código: `membro_indeterminado`, `no_tags`, `unknown_action`. */
-const CODIGO = /^[a-z][a-z0-9_]*$/;
 
-/** Canal `error`: o que tem cara de código por contrato. */
-const SUFIXO_DE_CODIGO = /\.(reason|code|motivo)$/;
+const CODE = /^[a-z][a-z0-9_]*$/;
 
-const MINIMO_DE_PORQUE = 20;
 
-function ehArquivoFonte(nome: string): boolean {
-  if (!nome.endsWith(".ts") || nome.endsWith(".d.ts")) return false;
-  if (nome.includes(".test.")) return false;
+const SUFFIX_OF_CODE = /\.(reason|code|motivo)$/;
+
+const MINIMUM_OF_WHY = 20;
+
+function isFileSource(name: string): boolean {
+  if (!name.endsWith(".ts") || name.endsWith(".d.ts")) return false;
+  if (name.includes(".test.")) return false;
   return true;
 }
 
-function listarFontes(dir: string): string[] {
-  const saida: string[] = [];
-  if (!fs.existsSync(dir)) return saida;
-  for (const entrada of fs.readdirSync(dir, { withFileTypes: true })) {
-    const caminho = path.join(dir, entrada.name);
-    if (entrada.isDirectory()) {
-      if (entrada.name === "__tests__" || entrada.name === "node_modules") continue;
-      saida.push(...listarFontes(caminho));
+function listSources(dir: string): string[] {
+  const output: string[] = [];
+  if (!fs.existsSync(dir)) return output;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const pathLocal = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === "__tests__" || entry.name === "node_modules") continue;
+      output.push(...listSources(pathLocal));
       continue;
     }
-    if (ehArquivoFonte(entrada.name)) saida.push(caminho);
+    if (isFileSource(entry.name)) output.push(pathLocal);
   }
-  return saida;
+  return output;
 }
 
-function textoLiteral(no: ts.Expression): string | null {
-  if (ts.isStringLiteral(no)) return no.text;
-  if (ts.isNoSubstitutionTemplateLiteral(no)) return no.text;
+function textLiteral(inValue: ts.Expression): string | null {
+  if (ts.isStringLiteral(inValue)) return inValue.text;
+  if (ts.isNoSubstitutionTemplateLiteral(inValue)) return inValue.text;
   return null;
 }
 
-function propriedades(obj: ts.ObjectLiteralExpression): Map<string, ts.Expression> {
+function properties(obj: ts.ObjectLiteralExpression): Map<string, ts.Expression> {
   const props = new Map<string, ts.Expression>();
-  for (const membro of obj.properties) {
-    if (!ts.isPropertyAssignment(membro)) continue;
-    if (ts.isIdentifier(membro.name) || ts.isStringLiteral(membro.name)) {
-      props.set(membro.name.text, membro.initializer);
+  for (const member of obj.properties) {
+    if (!ts.isPropertyAssignment(member)) continue;
+    if (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)) {
+      props.set(member.name.text, member.initializer);
     }
   }
   return props;
 }
 
-function analisarResultado(
+function analyzeResult(
   obj: ts.ObjectLiteralExpression,
-  arquivo: string,
+  file: string,
   sf: ts.SourceFile,
-  saida: Varredura,
+  output: Varredura,
 ): void {
-  const props = propriedades(obj);
+  const props = properties(obj);
   const detalhe = props.get("detail");
-  const temError = props.has("error");
-  // Resultado de ação: tem `status` e tem ou o detalhe ou o erro.
-  if (!props.has("status") || (!detalhe && !temError)) return;
-  saida.resultados += 1;
+  const hasError = props.has("error");
 
-  const linhaDe = (no: ts.Node) => sf.getLineAndCharacterOfPosition(no.getStart(sf)).line + 1;
+  if (!props.has("status") || (!detalhe && !hasError)) return;
+  output.resultados += 1;
+
+  const rowOf = (inValue: ts.Node) => sf.getLineAndCharacterOfPosition(inValue.getStart(sf)).line + 1;
   const detalheObj = detalhe && ts.isObjectLiteralExpression(detalhe) ? detalhe : null;
-  const propsDoDetalhe = detalheObj ? propriedades(detalheObj) : new Map<string, ts.Expression>();
-  // Quem monta `explicacao` já escreveu a frase: não há o que cobrar do mapa.
-  const isento = propsDoDetalhe.has("explicacao");
+  const propsOfDetalhe = detalheObj ? properties(detalheObj) : new Map<string, ts.Expression>();
 
-  const motivo = propsDoDetalhe.get("reason");
+  const isento = propsOfDetalhe.has("explicacao");
+
+  const motivo = propsOfDetalhe.get("reason");
   if (motivo) {
-    const texto = textoLiteral(motivo);
-    if (texto !== null) {
-      const ocorrencia = { motivo: texto, arquivo, linha: linhaDe(motivo) };
-      if (isento) saida.isentos.push(ocorrencia);
-      else if (CODIGO.test(texto)) saida.literais.push(ocorrencia);
+    const text = textLiteral(motivo);
+    if (text !== null) {
+      const incident = { motivo: text, arquivo: file, linha: rowOf(motivo) };
+      if (isento) output.isentos.push(incident);
+      else if (CODE.test(text)) output.literais.push(incident);
     } else if (!isento) {
-      saida.dinamicas.push({
+      output.dinamicas.push({
         expressao: motivo.getText(sf),
-        arquivo,
-        linha: linhaDe(motivo),
+        arquivo: file,
+        linha: rowOf(motivo),
         canal: "reason",
       });
     }
   }
 
-  const erro = props.get("error");
-  if (erro && !isento) {
-    const texto = textoLiteral(erro);
-    if (texto !== null) {
-      if (CODIGO.test(texto)) saida.literais.push({ motivo: texto, arquivo, linha: linhaDe(erro) });
+  const error = props.get("error");
+  if (error && !isento) {
+    const text = textLiteral(error);
+    if (text !== null) {
+      if (CODE.test(text)) output.literais.push({ motivo: text, arquivo: file, linha: rowOf(error) });
     } else {
-      const expressao = erro.getText(sf);
-      if (ts.isTemplateExpression(erro) || SUFIXO_DE_CODIGO.test(expressao)) {
-        saida.dinamicas.push({ expressao, arquivo, linha: linhaDe(erro), canal: "error" });
+      const expression = error.getText(sf);
+      if (ts.isTemplateExpression(error) || SUFFIX_OF_CODE.test(expression)) {
+        output.dinamicas.push({ expressao: expression, arquivo: file, linha: rowOf(error), canal: "error" });
       }
     }
   }
 }
 
-function varrerArquivo(caminho: string, raizDoProjeto: string, saida: Varredura): void {
-  const conteudo = fs.readFileSync(caminho, "utf8");
-  const tipo = caminho.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  const sf = ts.createSourceFile(caminho, conteudo, ts.ScriptTarget.Latest, true, tipo);
-  const arquivo = path.relative(raizDoProjeto, caminho).split(path.sep).join("/");
-  const visitar = (no: ts.Node): void => {
-    if (ts.isObjectLiteralExpression(no)) analisarResultado(no, arquivo, sf, saida);
-    ts.forEachChild(no, visitar);
+function scanFile(pathLocal: string, rootOfProject: string, output: Varredura): void {
+  const content = fs.readFileSync(pathLocal, "utf8");
+  const type = pathLocal.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const sf = ts.createSourceFile(pathLocal, content, ts.ScriptTarget.Latest, true, type);
+  const file = path.relative(rootOfProject, pathLocal).split(path.sep).join("/");
+  const visitar = (inValue: ts.Node): void => {
+    if (ts.isObjectLiteralExpression(inValue)) analyzeResult(inValue, file, sf, output);
+    ts.forEachChild(inValue, visitar);
   };
   visitar(sf);
 }
 
-export function varrerMotivosDeParada(opcoes: OpcoesDaVarredura): Varredura {
-  const saida: Varredura = { arquivosVarridos: 0, resultados: 0, literais: [], dinamicas: [], isentos: [] };
-  const arquivos = opcoes.raizes
-    .flatMap((raiz) => listarFontes(path.join(opcoes.raizDoProjeto, raiz)))
+export function varrerMotivosDeParada(options: OpcoesDaVarredura): Varredura {
+  const output: Varredura = { arquivosVarridos: 0, resultados: 0, literais: [], dinamicas: [], isentos: [] };
+  const files = options.raizes
+    .flatMap((root) => listSources(path.join(options.raizDoProjeto, root)))
     .sort();
-  for (const arquivo of arquivos) {
-    saida.arquivosVarridos += 1;
-    varrerArquivo(arquivo, opcoes.raizDoProjeto, saida);
+  for (const file of files) {
+    output.arquivosVarridos += 1;
+    scanFile(file, options.raizDoProjeto, output);
   }
-  return saida;
+  return output;
 }
 
-/** Literais que o produtor de uma origem dinâmica pode devolver como código. */
+
 export function literaisDoProdutor(
-  raizDoProjeto: string,
-  arquivoDoProdutor: string,
+  rootOfProject: string,
+  fileOfProducer: string,
 ): Ocorrencia[] {
-  const caminho = path.join(raizDoProjeto, arquivoDoProdutor);
-  const conteudo = fs.readFileSync(caminho, "utf8");
-  const tipo = caminho.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  const sf = ts.createSourceFile(caminho, conteudo, ts.ScriptTarget.Latest, true, tipo);
-  const saida: Ocorrencia[] = [];
-  const visitar = (no: ts.Node): void => {
-    if (ts.isObjectLiteralExpression(no)) {
-      for (const [nome, valor] of propriedades(no)) {
-        if (nome !== "reason" && nome !== "motivo") continue;
-        const texto = textoLiteral(valor);
-        if (texto === null || !CODIGO.test(texto)) continue;
-        saida.push({
-          motivo: texto,
-          arquivo: arquivoDoProdutor,
-          linha: sf.getLineAndCharacterOfPosition(valor.getStart(sf)).line + 1,
+  const pathLocal = path.join(rootOfProject, fileOfProducer);
+  const content = fs.readFileSync(pathLocal, "utf8");
+  const type = pathLocal.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const sf = ts.createSourceFile(pathLocal, content, ts.ScriptTarget.Latest, true, type);
+  const output: Ocorrencia[] = [];
+  const visitar = (inValue: ts.Node): void => {
+    if (ts.isObjectLiteralExpression(inValue)) {
+      for (const [name, value] of properties(inValue)) {
+        if (name !== "reason" && name !== "motivo") continue;
+        const text = textLiteral(value);
+        if (text === null || !CODE.test(text)) continue;
+        output.push({
+          motivo: text,
+          arquivo: fileOfProducer,
+          linha: sf.getLineAndCharacterOfPosition(value.getStart(sf)).line + 1,
         });
       }
     }
-    ts.forEachChild(no, visitar);
+    ts.forEachChild(inValue, visitar);
   };
   visitar(sf);
-  return saida;
+  return output;
 }
 
 export function cobrarFrases(
-  varredura: Varredura,
-  mapa: Record<string, string> | Map<string, string>,
+  scan: Varredura,
+  map: Record<string, string> | Map<string, string>,
   origens: DeclaracaoDeOrigem[],
-  raizDoProjeto: string,
+  rootOfProject: string,
 ): Cobranca {
-  const temFrase = (motivo: string): boolean =>
-    mapa instanceof Map ? mapa.has(motivo) : Object.prototype.hasOwnProperty.call(mapa, motivo);
-  const faltando = varredura.literais.filter((ocorrencia) => !temFrase(ocorrencia.motivo));
-  const dinamicasSemDeclaracao = varredura.dinamicas.filter(
+  const hasPhrase = (motivo: string): boolean =>
+    map instanceof Map ? map.has(motivo) : Object.prototype.hasOwnProperty.call(map, motivo);
+  const missing = scan.literais.filter((incident) => !hasPhrase(incident.motivo));
+  const dynamicWithoutDeclaration = scan.dinamicas.filter(
     (dinamica) =>
       !origens.some(
-        (origem) => origem.arquivo === dinamica.arquivo && origem.expressao === dinamica.expressao,
+        (origin) => origin.arquivo === dinamica.arquivo && origin.expressao === dinamica.expressao,
       ),
   );
 
-  const declaracoesQuebradas: string[] = [];
-  for (const origem of origens) {
-    const usada = varredura.dinamicas.some(
-      (dinamica) => dinamica.arquivo === origem.arquivo && dinamica.expressao === origem.expressao,
+  const declarationsBroken: string[] = [];
+  for (const origin of origens) {
+    const used = scan.dinamicas.some(
+      (dinamica) => dinamica.arquivo === origin.arquivo && dinamica.expressao === origin.expressao,
     );
-    if (!usada) {
-      declaracoesQuebradas.push(
-        `${origem.arquivo}: declaração de \`${origem.expressao}\`, que o código não emite mais`,
+    if (!used) {
+      declarationsBroken.push(
+        `${origin.arquivo}: declaração de \`${origin.expressao}\`, que o código não emite mais`,
       );
     }
-    if (origem.porque.trim().length < MINIMO_DE_PORQUE) {
-      declaracoesQuebradas.push(
-        `${origem.arquivo}: \`${origem.expressao}\` está declarada sem dizer por quê`,
+    if (origin.porque.trim().length < MINIMUM_OF_WHY) {
+      declarationsBroken.push(
+        `${origin.arquivo}: \`${origin.expressao}\` está declarada sem dizer por quê`,
       );
     }
-    if (!origem.produtor) continue;
+    if (!origin.produtor) continue;
 
-    const doProdutor = literaisDoProdutor(raizDoProjeto, origem.produtor.arquivo);
-    const excecoes = origem.produtor.excecoes ?? [];
-    for (const ocorrencia of doProdutor) {
-      const isenta = excecoes.some((excecao) => excecao.motivo === ocorrencia.motivo);
-      if (!isenta && !temFrase(ocorrencia.motivo)) faltando.push(ocorrencia);
+    const ofProducer = literaisDoProdutor(rootOfProject, origin.produtor.arquivo);
+    const exceptions = origin.produtor.excecoes ?? [];
+    for (const incident of ofProducer) {
+      const exempt = exceptions.some((exception) => exception.motivo === incident.motivo);
+      if (!exempt && !hasPhrase(incident.motivo)) missing.push(incident);
     }
-    for (const excecao of excecoes) {
-      if (!doProdutor.some((ocorrencia) => ocorrencia.motivo === excecao.motivo)) {
-        declaracoesQuebradas.push(
-          `${origem.produtor.arquivo}: exceção declarada para "${excecao.motivo}", que o produtor não emite mais`,
+    for (const exception of exceptions) {
+      if (!ofProducer.some((incident) => incident.motivo === exception.motivo)) {
+        declarationsBroken.push(
+          `${origin.produtor.arquivo}: exceção declarada para "${exception.motivo}", que o produtor não emite mais`,
         );
       }
-      if (excecao.porque.trim().length < MINIMO_DE_PORQUE) {
-        declaracoesQuebradas.push(
-          `${origem.produtor.arquivo}: a exceção "${excecao.motivo}" está declarada sem dizer por quê`,
+      if (exception.porque.trim().length < MINIMUM_OF_WHY) {
+        declarationsBroken.push(
+          `${origin.produtor.arquivo}: a exceção "${exception.motivo}" está declarada sem dizer por quê`,
         );
       }
     }
   }
 
-  return { faltando, dinamicasSemDeclaracao, declaracoesQuebradas };
+  return { faltando: missing, dinamicasSemDeclaracao: dynamicWithoutDeclaration, declaracoesQuebradas: declarationsBroken };
 }
 
 export function lerMapaDeMotivos(
-  raizDoProjeto: string,
-  arquivoDaTela: string,
-  nomeDaTabela = "MOTIVO_DA_PARADA",
+  rootOfProject: string,
+  fileOfScreen: string,
+  nameOfTable = "MOTIVO_DA_PARADA",
 ): Map<string, string> {
-  const caminho = path.join(raizDoProjeto, arquivoDaTela);
+  const pathLocal = path.join(rootOfProject, fileOfScreen);
   const sf = ts.createSourceFile(
-    caminho,
-    fs.readFileSync(caminho, "utf8"),
+    pathLocal,
+    fs.readFileSync(pathLocal, "utf8"),
     ts.ScriptTarget.Latest,
     true,
     ts.ScriptKind.TSX,
   );
-  const mapa = new Map<string, string>();
+  const map = new Map<string, string>();
   for (const stmt of sf.statements) {
     if (!ts.isVariableStatement(stmt)) continue;
     for (const decl of stmt.declarationList.declarations) {
-      if (!ts.isIdentifier(decl.name) || decl.name.text !== nomeDaTabela) continue;
+      if (!ts.isIdentifier(decl.name) || decl.name.text !== nameOfTable) continue;
       if (!decl.initializer) continue;
       let init: ts.Node = decl.initializer;
       while (ts.isAsExpression(init) || ts.isSatisfiesExpression(init)) init = init.expression;
       if (!ts.isObjectLiteralExpression(init)) continue;
-      for (const [chave, valor] of propriedades(init)) {
-        mapa.set(chave, textoLiteral(valor) ?? "");
+      for (const [key, value] of properties(init)) {
+        map.set(key, textLiteral(value) ?? "");
       }
     }
   }
-  return mapa;
+  return map;
 }
 
-/** Lista `motivo → arquivo:linha` para a mensagem de reprovação. */
-export function descrever(ocorrencias: Ocorrencia[]): string {
-  const porMotivo = new Map<string, string[]>();
-  for (const ocorrencia of ocorrencias) {
-    const lugares = porMotivo.get(ocorrencia.motivo) ?? [];
-    lugares.push(`${ocorrencia.arquivo}:${ocorrencia.linha}`);
-    porMotivo.set(ocorrencia.motivo, lugares);
+
+export function descrever(incidents: Ocorrencia[]): string {
+  const byMotivo = new Map<string, string[]>();
+  for (const incident of incidents) {
+    const places = byMotivo.get(incident.motivo) ?? [];
+    places.push(`${incident.arquivo}:${incident.linha}`);
+    byMotivo.set(incident.motivo, places);
   }
-  return [...porMotivo.entries()]
+  return [...byMotivo.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([motivo, lugares]) => `  ${motivo} → ${[...new Set(lugares)].join(", ")}`)
+    .map(([motivo, places]) => `  ${motivo} → ${[...new Set(places)].join(", ")}`)
     .join("\n");
 }

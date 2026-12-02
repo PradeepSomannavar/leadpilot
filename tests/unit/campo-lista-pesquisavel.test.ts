@@ -13,16 +13,16 @@ import {
 } from "@/lib/leads/campos-pesquisaveis";
 import { customFieldSchema } from "@/lib/schemas/settings";
 
-/** A lista do exemplo da issue: destinos com apelidos em várias grafias. */
-const DESTINOS: OpcaoPesquisavel[] = [
+
+const DESTINATIONS: OpcaoPesquisavel[] = [
   { value: "maceio-al", label: "Maceió (AL)", aliases: ["maceio", "mcz"] },
   { value: "gramado-rs", label: "Gramado (RS)" },
   { value: "nova-york", label: "New York", aliases: ["New York", "NY", "NYC"] },
 ];
 
-describe("(a) o tipo grava e lê o valor padronizado", () => {
-  it("a definição `searchable_select` sobrevive ao round-trip do schema e da leitura do funil", () => {
-    const definicao = {
+describe("(a) the type writes and reads the standardized value", () => {
+  it("the `searchable_select` definition survives the round-trip of the schema and funnel reading", () => {
+    const definition = {
       key: "destino",
       label: "Destino",
       type: "searchable_select",
@@ -32,111 +32,111 @@ describe("(a) o tipo grava e lê o valor padronizado", () => {
         { value: "gramado-rs", label: "Gramado (RS)" },
       ],
     };
-    const parsed = customFieldSchema.safeParse(definicao);
+    const parsed = customFieldSchema.safeParse(definition);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
-    // O schema não pode DESCARTAR `aliases`/`allow_new` (z.object sem eles os
-    // removeria em silêncio — a lista perderia apelidos e a válvula).
+
+
     expect(parsed.data.options?.[0]?.aliases).toEqual(["maceio", "mcz"]);
     expect(parsed.data.allow_new).toBe(false);
 
-    // E o mesmo caminho que o card/dossiê/IA leem devolve a definição inteira.
-    const lidos = camposDoFunil({ fields: [definicao] });
-    expect(lidos).toHaveLength(1);
-    expect(lidos[0]?.type).toBe("searchable_select");
-    expect(lidos[0]?.options?.[0]?.aliases).toEqual(["maceio", "mcz"]);
+
+    const read = camposDoFunil({ fields: [definition] });
+    expect(read).toHaveLength(1);
+    expect(read[0]?.type).toBe("searchable_select");
+    expect(read[0]?.options?.[0]?.aliases).toEqual(["maceio", "mcz"]);
   });
 
-  it("grava o `value` canônico, não o texto digitado", () => {
-    // As três grafias do relatório apontam para a MESMA opção.
-    expect(valorCanonico(DESTINOS, "maceio")).toBe("maceio-al");
-    expect(valorCanonico(DESTINOS, "MACEIÓ")).toBe("maceio-al");
-    expect(valorCanonico(DESTINOS, "Maceio")).toBe("maceio-al");
-    // E por apelido de outra opção.
-    expect(valorCanonico(DESTINOS, "ny")).toBe("nova-york");
-    expect(valorCanonico(DESTINOS, " new  york ")).toBe("nova-york");
-    // O que não é opção não tem canônico.
-    expect(valorCanonico(DESTINOS, "Paris")).toBeNull();
+  it("writes the canonical `value`, not the typed text", () => {
+
+    expect(valorCanonico(DESTINATIONS, "maceio")).toBe("maceio-al");
+    expect(valorCanonico(DESTINATIONS, "MACEIÓ")).toBe("maceio-al");
+    expect(valorCanonico(DESTINATIONS, "Maceio")).toBe("maceio-al");
+
+    expect(valorCanonico(DESTINATIONS, "ny")).toBe("nova-york");
+    expect(valorCanonico(DESTINATIONS, " new  york ")).toBe("nova-york");
+
+    expect(valorCanonico(DESTINATIONS, "Paris")).toBeNull();
   });
 });
 
-describe("(b) valor fora da lista é recusado — a política escolhida", () => {
-  const campo = customFieldSchema.parse({
+describe("(b) value outside the list is rejected — the policy chosen", () => {
+  const field = customFieldSchema.parse({
     key: "destino",
     label: "Destino",
     type: "searchable_select",
-    options: DESTINOS,
+    options: DESTINATIONS,
   });
 
-  it("RECUSA (`fora_da_lista`) o valor que não casa e não tem `allow_new`", () => {
-    const r = validarValorPesquisavel(campo, "Paris");
+  it("REFUSE (`fora_da_lista`) the value that does not match and does not have `allow_new`", () => {
+    const r = validarValorPesquisavel(field, "Paris");
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivo).toBe("fora_da_lista");
   });
 
-  it("normaliza o valor que casa — grava o canônico, não a grafia digitada", () => {
-    const r = validarValorPesquisavel(campo, "maceió");
+  it("normalizes the matching value — records the canonical, not the typed spelling", () => {
+    const r = validarValorPesquisavel(field, "maceió");
     expect(r).toEqual({ ok: true, valor: "maceio-al" });
   });
 
-  it("com `allow_new` ligado, aceita o valor novo aparado", () => {
-    const comNovo = { ...campo, allow_new: true };
-    const r = validarValorPesquisavel(comNovo, "  Paris  ");
+  it("with `allow_new` on, accepts the new trimmed value", () => {
+    const withNew = { ...field, allow_new: true };
+    const r = validarValorPesquisavel(withNew, "  Paris  ");
     expect(r).toEqual({ ok: true, valor: "Paris" });
   });
 
-  it("vazio nunca é recusado — limpar é escrita válida", () => {
-    expect(validarValorPesquisavel(campo, "")).toEqual({ ok: true, valor: "" });
-    expect(validarValorPesquisavel(campo, null)).toEqual({ ok: true, valor: null });
-    expect(validarValorPesquisavel(campo, undefined)).toEqual({ ok: true, valor: undefined });
+  it("empty is never refused — clear is valid writing", () => {
+    expect(validarValorPesquisavel(field, "")).toEqual({ ok: true, valor: "" });
+    expect(validarValorPesquisavel(field, null)).toEqual({ ok: true, valor: null });
+    expect(validarValorPesquisavel(field, undefined)).toEqual({ ok: true, valor: undefined });
   });
 
-  it("NÃO muda o comportamento de nenhum tipo que já existe", () => {
-    const texto = customFieldSchema.parse({ key: "obs", label: "Obs", type: "text" });
-    // Um `select`/`text` grava o valor cru como sempre; nada passa pela régua.
-    expect(validarValorPesquisavel(texto, "qualquer coisa")).toEqual({
+  it("DOES NOT change behavior of any kind that already exists", () => {
+    const text = customFieldSchema.parse({ key: "obs", label: "Obs", type: "text" });
+
+    expect(validarValorPesquisavel(text, "qualquer coisa")).toEqual({
       ok: true,
       valor: "qualquer coisa",
     });
   });
 });
 
-describe("(c) a busca por prefixo acha a opção certa", () => {
-  it("ignora caixa, acento e espaço", () => {
-    const achados = buscarOpcoes(DESTINOS, "mace");
+describe("(c) the search by prefix finds the right option", () => {
+  it("ignore case, accent and space", () => {
+    const achados = buscarOpcoes(DESTINATIONS, "mace");
     expect(achados.map((o) => o.value)).toContain("maceio-al");
-    expect(buscarOpcoes(DESTINOS, "MACEIÓ").map((o) => o.value)).toContain("maceio-al");
-    expect(buscarOpcoes(DESTINOS, "gramado").map((o) => o.value)).toContain("gramado-rs");
-    expect(buscarOpcoes(DESTINOS, "new york").map((o) => o.value)).toContain("nova-york");
+    expect(buscarOpcoes(DESTINATIONS, "MACEIÓ").map((o) => o.value)).toContain("maceio-al");
+    expect(buscarOpcoes(DESTINATIONS, "gramado").map((o) => o.value)).toContain("gramado-rs");
+    expect(buscarOpcoes(DESTINATIONS, "new york").map((o) => o.value)).toContain("nova-york");
   });
 
-  it("acha por APELIDO", () => {
-    expect(buscarOpcoes(DESTINOS, "nyc").map((o) => o.value)).toContain("nova-york");
-    expect(buscarOpcoes(DESTINOS, "mcz").map((o) => o.value)).toContain("maceio-al");
+  it("find it by NAME", () => {
+    expect(buscarOpcoes(DESTINATIONS, "nyc").map((o) => o.value)).toContain("nova-york");
+    expect(buscarOpcoes(DESTINATIONS, "mcz").map((o) => o.value)).toContain("maceio-al");
   });
 
-  it("põe o prefixo antes do 'contém' e respeita o limite", () => {
-    const lista: OpcaoPesquisavel[] = [
-      { value: "x", label: "Alagoas — Maceió" }, // contém
-      { value: "maceio-al", label: "Maceió (AL)" }, // prefixo
+  it("put the prefix before 'contains' and respect the limit", () => {
+    const list: OpcaoPesquisavel[] = [
+      { value: "x", label: "Alagoas — Maceió" },
+      { value: "maceio-al", label: "Maceió (AL)" },
     ];
-    const achados = buscarOpcoes(lista, "mace");
+    const achados = buscarOpcoes(list, "mace");
     expect(achados[0]?.value).toBe("maceio-al");
-    expect(buscarOpcoes(lista, "mace", 1)).toHaveLength(1);
+    expect(buscarOpcoes(list, "mace", 1)).toHaveLength(1);
   });
 
-  it("termo vazio devolve o começo da lista (o autocompletar abre com algo)", () => {
-    expect(buscarOpcoes(DESTINOS, "").length).toBe(DESTINOS.length);
+  it("empty term returns the beginning of the list (autocomplete opens with something)", () => {
+    expect(buscarOpcoes(DESTINATIONS, "").length).toBe(DESTINATIONS.length);
   });
 });
 
-describe("(d) a importação cria as opções em lote sem duplicar", () => {
-  it("lê `value,label,apelidos` e acrescenta à lista existente", () => {
+describe("(d) import creates the options in batch without duplicating", () => {
+  it("reads `value,label,apelidos` and adds to existing list", () => {
     const r = importarOpcoesCsv(
       [{ value: "maceio-al", label: "Maceió (AL)" }],
       [
-        "value,label,aliases", // cabeçalho ignorado
+        "value,label,aliases",
         "gramado-rs,Gramado (RS)",
         "nova-york,Nova York,New York;NY;NYC",
       ].join("\n"),
@@ -151,17 +151,17 @@ describe("(d) a importação cria as opções em lote sem duplicar", () => {
     expect(r.ignoradas).toEqual([]);
   });
 
-  it("NÃO duplica: nem o que já existe, nem a repetição dentro do próprio arquivo", () => {
+  it("DOES NOT duplicate: neither what already exists, nor repetition within the file itself", () => {
     const r = importarOpcoesCsv(
       [{ value: "maceio-al", label: "Maceió (AL)" }],
       ["Maceió (AL)", "maceio-al", "GRAMA"].join("\n"),
     );
-    // As duas grafias de Maceió já existentes são ignoradas.
+
     expect(r.adicionadas.map((o) => o.value)).toEqual(["GRAMA"]);
     expect(r.ignoradas).toEqual(["Maceió (AL)", "maceio-al"]);
   });
 
-  it("label vazio cai no value; linhas em branco somem", () => {
+  it("empty label falls into value; blank lines disappear", () => {
     const r = importarOpcoesCsv([], "salvador, \n\n   \nrecife");
     expect(r.opcoes).toEqual([
       { value: "salvador", label: "salvador" },
@@ -170,14 +170,14 @@ describe("(d) a importação cria as opções em lote sem duplicar", () => {
   });
 });
 
-describe("normalização (base de tudo)", () => {
-  it("colapsa caixa, acento e espaço", () => {
+describe("normalization (basis of everything)", () => {
+  it("collapses box, accent and space", () => {
     expect(normalizarParaBusca("  MACEIÓ  ")).toBe("maceio");
     expect(normalizarParaBusca("Nova   York")).toBe("nova york");
     expect(normalizarParaBusca("Action")).toBe("action");
   });
 
-  it("`opcoesDoCampo` só lê o que o campo tem", () => {
+  it("`opcoesDoCampo` only reads what the field has", () => {
     expect(opcoesDoCampo({ options: undefined })).toEqual([]);
     expect(opcoesDoCampo({ options: [{ value: "a", label: "A" }] })[0]).toEqual({
       value: "a",
@@ -186,36 +186,36 @@ describe("normalização (base de tudo)", () => {
   });
 });
 
-describe("(e) o exportar CSV fecha o ciclo com a importação", () => {
-  it("escreve `value,label,apelidos` com o cabeçalho que a importação pula", () => {
-    const csv = exportarOpcoesCsv(DESTINOS);
-    const linhas = csv.split("\n");
-    expect(linhas[0]).toBe("value,label,apelidos");
-    expect(linhas[1]).toBe("maceio-al,Maceió (AL),maceio;mcz");
-    expect(linhas[2]).toBe("gramado-rs,Gramado (RS),");
-    // Sem apelidos a coluna fica vazia — e a linha termina ali.
-    expect(linhas).toHaveLength(DESTINOS.length + 2); // +0. o cabeçalho, +1. o \n final
+describe("(e) CSV export closes the cycle with import", () => {
+  it("writes `value,label,apelidos` with the header that the import skips", () => {
+    const csv = exportarOpcoesCsv(DESTINATIONS);
+    const rows = csv.split("\n");
+    expect(rows[0]).toBe("value,label,apelidos");
+    expect(rows[1]).toBe("maceio-al,Maceió (AL),maceio;mcz");
+    expect(rows[2]).toBe("gramado-rs,Gramado (RS),");
+
+    expect(rows).toHaveLength(DESTINATIONS.length + 2);
   });
 
-  it("o que sai VOLTA pelo importar: mesmos `value`s, rótulos e apelidos, sem duplicar", () => {
-    const csv = exportarOpcoesCsv(DESTINOS);
+  it("what comes out COMES BACK through import: same `value`s, labels and nicknames, without duplication", () => {
+    const csv = exportarOpcoesCsv(DESTINATIONS);
     const r = importarOpcoesCsv([], csv);
     expect(r.ignoradas).toEqual([]);
-    expect(r.adicionadas).toEqual(DESTINOS);
-    expect(r.opcoes).toEqual(DESTINOS);
-    // E reimportar o próprio arquivo num funil que já tem a lista não duplica
-    // nada: é o ciclo "exportar, editar fora, reimportar" sem susto.
-    const deNovo = importarOpcoesCsv(DESTINOS, csv);
-    expect(deNovo.adicionadas).toEqual([]);
-    expect(deNovo.opcoes).toEqual(DESTINOS);
+    expect(r.adicionadas).toEqual(DESTINATIONS);
+    expect(r.opcoes).toEqual(DESTINATIONS);
+
+
+    const ofNew = importarOpcoesCsv(DESTINATIONS, csv);
+    expect(ofNew.adicionadas).toEqual([]);
+    expect(ofNew.opcoes).toEqual(DESTINATIONS);
   });
 
-  it("lista vazia exporta só o cabeçalho — o arquivo continua sendo um CSV válido", () => {
+  it("empty list exports just the header — the file remains a valid CSV", () => {
     expect(exportarOpcoesCsv([])).toBe("value,label,apelidos\n");
   });
 });
 
-describe("(f) o modo múltiplo grava uma LISTA de valores canônicos (#3182)", () => {
+describe("(f) multimode writes a LIST of canonical values (#3182)", () => {
   const FORNECEDORES = customFieldSchema.parse({
     key: "fornecedores",
     label: "Fornecedores",
@@ -228,43 +228,43 @@ describe("(f) o modo múltiplo grava uma LISTA de valores canônicos (#3182)", (
     ],
   });
 
-  it("o schema e a leitura do funil NÃO descartam `multiple`", () => {
+  it("schema and funnel reading DO NOT discard `multiple`", () => {
     expect(FORNECEDORES.multiple).toBe(true);
-    const lidos = camposDoFunil({ fields: [FORNECEDORES] });
-    expect(lidos[0]?.multiple).toBe(true);
+    const read = camposDoFunil({ fields: [FORNECEDORES] });
+    expect(read[0]?.multiple).toBe(true);
   });
 
-  it("canonicaliza ITEM A ITEM e devolve a lista de `value` canônicos", () => {
-    // Duas grafias escolhidas na tela: o rótulo e um apelido de caixa trocada.
+  it("canonicalizes ITEM TO ITEM and returns the list of canonical `value`", () => {
+
     expect(validarValorPesquisavel(FORNECEDORES, ["Consolidadora A", "b"])).toEqual({
       ok: true,
       valor: ["consolidadora-a", "operadora-b"],
     });
   });
 
-  it("recusa a escrita por UM item que não casa, sem `allow_new`", () => {
+  it("refuses to write for ONE item that does not match, without `allow_new`", () => {
     const r = validarValorPesquisavel(FORNECEDORES, ["consolidadora-a", "Fornecedor X"]);
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivo).toBe("fora_da_lista");
   });
 
-  it("com `allow_new`, o item novo passa aparado — e só ele", () => {
-    const comNovo = { ...FORNECEDORES, allow_new: true };
-    expect(validarValorPesquisavel(comNovo, ["Consolidadora A", "  Fornecedor X  "])).toEqual({
+  it("with `allow_new`, the new item is trimmed — and only it", () => {
+    const withNew = { ...FORNECEDORES, allow_new: true };
+    expect(validarValorPesquisavel(withNew, ["Consolidadora A", "  Fornecedor X  "])).toEqual({
       ok: true,
       valor: ["consolidadora-a", "Fornecedor X"],
     });
   });
 
-  it("duas grafias da MESMA opção viram um item só (a lista é canônica)", () => {
+  it("two spellings of the SAME option become a single item (the list is canonical)", () => {
     expect(validarValorPesquisavel(FORNECEDORES, ["Consolidadora A", "consolidadora-a"])).toEqual({
       ok: true,
       valor: ["consolidadora-a"],
     });
   });
 
-  it("lista vazia e `null` nunca são recusados — limpar é escrita válida", () => {
+  it("empty list and `null` are never rejected — clear is valid writing", () => {
     expect(validarValorPesquisavel(FORNECEDORES, [])).toEqual({ ok: true, valor: [] });
     expect(validarValorPesquisavel(FORNECEDORES, null)).toEqual({ ok: true, valor: null });
     expect(validarValorPesquisavel(FORNECEDORES, undefined)).toEqual({
@@ -273,14 +273,14 @@ describe("(f) o modo múltiplo grava uma LISTA de valores canônicos (#3182)", (
     });
   });
 
-  it("sem `multiple`, o tipo segue de valor único: array continua recusado", () => {
-    const unico = customFieldSchema.parse({
+  it("without `multiple`, the type remains single-valued: array remains rejected", () => {
+    const unique = customFieldSchema.parse({
       key: "fornecedor",
       label: "Supplier",
       type: "searchable_select",
       options: [{ value: "consolidadora-a", label: "Consolidadora A" }],
     });
-    const r = validarValorPesquisavel(unico, ["consolidadora-a"]);
+    const r = validarValorPesquisavel(unique, ["consolidadora-a"]);
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivo).toBe("fora_da_lista");

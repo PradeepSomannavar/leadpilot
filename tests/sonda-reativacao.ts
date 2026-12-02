@@ -33,7 +33,7 @@ async function main(): Promise<void> {
     position_in_stage: 1,
   });
 
-  const proposta = async () => {
+  const proposal = async () => {
     const { data } = await admin
       .from("crm_lead_reactivations")
       .select("status, expires_at, draft")
@@ -43,7 +43,7 @@ async function main(): Promise<void> {
       .maybeSingle();
     return data as { status: string; expires_at: string; draft: string | null } | null;
   };
-  const linhas = async () => {
+  const rows = async () => {
     const { data } = await admin
       .from("crm_lead_activities")
       .select("type")
@@ -52,15 +52,15 @@ async function main(): Promise<void> {
     return ((data ?? []) as Array<{ type: string }>).map((a) => a.type);
   };
 
-  // ── 1. o negócio esfria e a proposta nasce junto ─────────────────────────
-  const r1 = await observaTravessias(admin, ORG);
-  const p1 = await proposta();
-  const prazoHoras = p1 ? (new Date(p1.expires_at).getTime() - Date.now()) / 3_600_000 : 0;
-  console.info(`1. esfriou · propostas nesta passada: ${r1.propostas}`);
-  console.info(`   proposta: ${p1?.status} · prazo de ${prazoHoras.toFixed(1)}h · rascunho: ${p1?.draft ?? "(vazio — o agente preenche depois)"}`);
-  console.info(`   timeline: ${JSON.stringify(await linhas())}`);
 
-  // ── 2. rodar de novo NÃO cria segunda proposta ───────────────────────────
+  const r1 = await observaTravessias(admin, ORG);
+  const p1 = await proposal();
+  const deadlineHours = p1 ? (new Date(p1.expires_at).getTime() - Date.now()) / 3_600_000 : 0;
+  console.info(`1. esfriou · propostas nesta passada: ${r1.propostas}`);
+  console.info(`   proposta: ${p1?.status} · prazo de ${deadlineHours.toFixed(1)}h · rascunho: ${p1?.draft ?? "(vazio — o agente preenche depois)"}`);
+  console.info(`   timeline: ${JSON.stringify(await rows())}`);
+
+
   const r2 = await observaTravessias(admin, ORG);
   const { count } = await admin
     .from("crm_lead_reactivations")
@@ -78,7 +78,7 @@ async function main(): Promise<void> {
     .eq("status", "pending");
   if (prepErr) throw new Error(`preparação do vencimento falhou: ${prepErr.message}`);
 
-  const antesDoItem = (
+  const beforeItem = (
     await admin
       .from("agent_inbox_items")
       .select("*", { count: "exact", head: true })
@@ -87,7 +87,7 @@ async function main(): Promise<void> {
   ).count;
 
   const v = await venceReativacoes(admin, ORG);
-  const p3 = await proposta();
+  const p3 = await proposal();
   const { data: item } = await admin
     .from("agent_inbox_items")
     .select("title")
@@ -97,10 +97,10 @@ async function main(): Promise<void> {
 
   console.info(`3. venceu · ${v.vencidas} vencida(s) · proposta agora: ${p3?.status}`);
   console.info(`   saiu do card? ${p3?.status !== "pending" ? "SIM" : "NÃO ← defeito"}`);
-  console.info(`   timeline: ${JSON.stringify(await linhas())}`);
-  console.info(`   item de caixa (${antesDoItem} → ${v.itensDeCaixa ? "criado" : "reusado/existente"}): ${item?.title ?? "NENHUM ← defeito"}`);
+  console.info(`   timeline: ${JSON.stringify(await rows())}`);
+  console.info(`   item de caixa (${beforeItem} → ${v.itensDeCaixa ? "criado" : "reusado/existente"}): ${item?.title ?? "NENHUM ← defeito"}`);
 
-  // ── 4. vencer de novo não repete ─────────────────────────────────────────
+
   const v2 = await venceReativacoes(admin, ORG);
   console.info(`4. segunda passada de vencimento: ${v2.vencidas} (tem que ser 0)`);
 

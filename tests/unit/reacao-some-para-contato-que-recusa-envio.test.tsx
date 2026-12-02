@@ -7,7 +7,7 @@ import type { Message } from "@/lib/types/messaging";
 
 vi.mock("@/hooks/inbox/useMessagesRealtime", () => ({
   useMessagesRealtime: () => ({
-    data: { pages: [{ data: [mensagem] }] },
+    data: { pages: [{ data: [message] }] },
     isLoading: false, isError: false, hasNextPage: false, isFetchingNextPage: false,
     fetchNextPage: vi.fn(), refetch: vi.fn(),
   }),
@@ -29,7 +29,7 @@ vi.mock("@/components/inbox/PassagemCard", () => ({ PassagemCard: () => null }))
 
 import { ChatThread } from "@/components/inbox/ChatThread";
 
-const mensagem = {
+const message = {
   id: "m-1", organization_id: "o1", conversation_id: "c-1", channel_session_id: "s1",
   contact_id: "ct1", external_id: "false_5511@c.us_ABC", type: "text", direction: "inbound",
   status: "delivered", body: "Oi", sent_via: "external_device", sent_by_user_id: null,
@@ -37,25 +37,25 @@ const mensagem = {
   metadata: {}, revoked_at: null, reply_to_message_id: null,
 } as unknown as Message;
 
-function abrir(contatoRecusaEnvio: boolean) {
+function open(contactRefusalSend: boolean) {
   const qc = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
-  render(<ChatThread conversationId="c-1" provider="waha" onResponder={() => undefined} contatoRecusaEnvio={contatoRecusaEnvio} />, { wrapper });
+  render(<ChatThread conversationId="c-1" provider="waha" onResponder={() => undefined} contatoRecusaEnvio={contactRefusalSend} />, { wrapper });
 }
 
-describe("reação no fio x contato que recusa envio", () => {
+describe("reaction on the wire x contact that refuses shipping", () => {
   it.each([
     [false, 5],
     [true, 0],
-  ])("contatoRecusaEnvio=%s mostra %i emojis no menu", async (recusa, quantos) => {
+  ])("contactRefusalShip=%s shows %i emojis in the menu", async (refusal, howMany) => {
     Element.prototype.scrollIntoView = vi.fn();
     const user = userEvent.setup();
-    abrir(recusa);
+    open(refusal);
     await user.click(screen.getByRole("button", { name: "Message options" }));
-    expect(screen.queryAllByRole("menuitem", { name: /^Reagir com / })).toHaveLength(quantos);
-    // O menu continua: só a reação sai.
+    expect(screen.queryAllByRole("menuitem", { name: /^Reagir com / })).toHaveLength(howMany);
+
     expect(screen.getByRole("menuitem", { name: /Reply/ })).toBeInTheDocument();
   });
 });

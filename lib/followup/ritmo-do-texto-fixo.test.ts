@@ -13,80 +13,80 @@ const BASE = {
 };
 
 describe("adiamentoPorRitmo", () => {
-  it("liberado → null (envia agora)", () => {
+  it("authorized sending returns null", () => {
     expect(adiamentoPorRitmo({ liberado: true })).toBeNull();
   });
 
-  it("teto_diario → daily_cap, o MESMO código do caminho do worker", () => {
-    const liberaEm = new Date("2026-10-16T03:00:00Z");
-    expect(adiamentoPorRitmo({ liberado: false, motivo: "teto_diario", liberaEm })).toEqual({
-      until: liberaEm,
+  it("teto_diario maps to worker-identical daily_cap", () => {
+    const releasesIn = new Date("2026-10-16T03:00:00Z");
+    expect(adiamentoPorRitmo({ liberado: false, motivo: "teto_diario", liberaEm: releasesIn })).toEqual({
+      until: releasesIn,
       reason: "daily_cap",
     });
   });
 
   it("espacamento → pacing_throttle", () => {
-    const liberaEm = new Date("2026-10-15T12:00:01.200Z");
-    expect(adiamentoPorRitmo({ liberado: false, motivo: "espacamento", liberaEm })).toEqual({
-      until: liberaEm,
+    const releasesInLocal = new Date("2026-10-15T12:00:01.200Z");
+    expect(adiamentoPorRitmo({ liberado: false, motivo: "espacamento", liberaEm: releasesInLocal })).toEqual({
+      until: releasesInLocal,
       reason: "pacing_throttle",
     });
   });
 });
 
-describe("adiamentoPorRitmo sobre a regra real", () => {
-  const agora = new Date("2026-10-15T15:00:00Z");
+describe("adiamentoPorRitmo uses actual pacing rules", () => {
+  const now = new Date("2026-10-15T15:00:00Z");
 
-  it("número novo que já bateu o teto de warm-up (20/dia) adia até a virada local", () => {
-    const decisao = decidirEspacamento({
+  it("new numbers at 20/day warmup cap defer to local midnight", () => {
+    const decision = decidirEspacamento({
       ...BASE,
-      agora,
-      estado: { lastSentAt: null, sentToday: 20, numberActivatedAt: agora },
+      agora: now,
+      estado: { lastSentAt: null, sentToday: 20, numberActivatedAt: now },
       crmDailyLimit: null,
     });
-    const adiamento = adiamentoPorRitmo(decisao);
+    const deferral = adiamentoPorRitmo(decision);
 
-    expect(adiamento?.reason).toBe("daily_cap");
-    // Não é `agora + 24h`: é a meia-noite LOCAL seguinte, quando o contador zera.
-    expect(adiamento!.until.getTime()).toBeGreaterThan(agora.getTime());
+    expect(deferral?.reason).toBe("daily_cap");
+
+    expect(deferral!.until.getTime()).toBeGreaterThan(now.getTime());
   });
 
-  it("envio há 200 ms adia pelo espaçamento de 1,2 s, não pelo teto", () => {
-    const decisao = decidirEspacamento({
+  it("sends 200ms ago defer by 1.2s spacing, not daily cap", () => {
+    const decisionLocal = decidirEspacamento({
       ...BASE,
-      agora,
+      agora: now,
       estado: {
-        lastSentAt: new Date(agora.getTime() - 200),
+        lastSentAt: new Date(now.getTime() - 200),
         sentToday: 1,
         numberActivatedAt: new Date("2026-01-01T00:00:00Z"),
       },
       crmDailyLimit: null,
     });
-    const adiamento = adiamentoPorRitmo(decisao);
+    const deferralLocal1 = adiamentoPorRitmo(decisionLocal);
 
-    expect(adiamento?.reason).toBe("pacing_throttle");
-    expect(adiamento!.until.getTime()).toBe(agora.getTime() - 200 + PACING_DEFAULTS.throttleMs);
+    expect(deferralLocal1?.reason).toBe("pacing_throttle");
+    expect(deferralLocal1!.until.getTime()).toBe(now.getTime() - 200 + PACING_DEFAULTS.throttleMs);
   });
 
-  it("número formado, dentro do teto e espaçado: libera", () => {
-    const decisao = decidirEspacamento({
+  it("warmed, spaced, under-cap numbers release", () => {
+    const decisionLocal2 = decidirEspacamento({
       ...BASE,
-      agora,
+      agora: now,
       estado: {
-        lastSentAt: new Date(agora.getTime() - 60_000),
+        lastSentAt: new Date(now.getTime() - 60_000),
         sentToday: 3,
         numberActivatedAt: new Date("2026-01-01T00:00:00Z"),
       },
       crmDailyLimit: 1000,
     });
 
-    expect(adiamentoPorRitmo(decisao)).toBeNull();
+    expect(adiamentoPorRitmo(decisionLocal2)).toBeNull();
   });
 
-  it("o teto do CRM é respeitado mesmo com o número formado", () => {
-    const decisao = decidirEspacamento({
+  it("CRM caps also constrain warmed numbers", () => {
+    const decisionLocal3 = decidirEspacamento({
       ...BASE,
-      agora,
+      agora: now,
       estado: {
         lastSentAt: null,
         sentToday: 50,
@@ -95,6 +95,6 @@ describe("adiamentoPorRitmo sobre a regra real", () => {
       crmDailyLimit: 50,
     });
 
-    expect(adiamentoPorRitmo(decisao)?.reason).toBe("daily_cap");
+    expect(adiamentoPorRitmo(decisionLocal3)?.reason).toBe("daily_cap");
   });
 });

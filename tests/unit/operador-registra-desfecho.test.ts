@@ -6,75 +6,75 @@ import {
   nomesDasFerramentasChamadas,
 } from "@/lib/agent-engine/agent/operator-turn";
 
-/** O caso base: papel ligado, com mão, rodou, e nada aconteceu. */
-const RODOU_COM_MAO = {
+
+const RAN_WITH_HAND = {
   ferramentasChamadas: [] as readonly string[],
   temRetornoVivo: false,
   operadorRodou: true,
   operadorTemFerramentas: true,
 };
 
-describe("apuraDonoDaPromessa — quem ficou responsável", () => {
-  it("ferramenta chamada neste turno assume a promessa", () => {
+describe("apuraDonoDaPromessa — who was responsible", () => {
+  it("tool called this turn takes the promise", () => {
     expect(
-      apuraDonoDaPromessa({ ...RODOU_COM_MAO, ferramentasChamadas: ["crm_schedule_followup"] }),
+      apuraDonoDaPromessa({ ...RAN_WITH_HAND, ferramentasChamadas: ["crm_schedule_followup"] }),
     ).toEqual({ assumida: true, por: "ferramenta_do_operador" });
   });
 
-  it("caso esperando uma pessoa assume a promessa — a pergunta já está com a equipe", () => {
-    expect(apuraDonoDaPromessa({ ...RODOU_COM_MAO, temCasoAberto: true })).toEqual({
+  it("If waiting, a person makes the promise — the question is already with the team", () => {
+    expect(apuraDonoDaPromessa({ ...RAN_WITH_HAND, temCasoAberto: true })).toEqual({
       assumida: true,
       por: "caso_aberto",
     });
   });
 
-  it("retorno já agendado assume a promessa, mesmo sem o turno agir", () => {
-    expect(apuraDonoDaPromessa({ ...RODOU_COM_MAO, temRetornoVivo: true })).toEqual({
+  it("return already scheduled assumes the promise, even without the shift taking action", () => {
+    expect(apuraDonoDaPromessa({ ...RAN_WITH_HAND, temRetornoVivo: true })).toEqual({
       assumida: true,
       por: "retorno_agendado",
     });
   });
 
-  it("ORDEM: ferramenta E retorno juntos — vence a ferramenta deste turno", () => {
+  it("ORDER: tool AND return together — this turn's tool wins", () => {
     expect(
       apuraDonoDaPromessa({
-        ...RODOU_COM_MAO,
+        ...RAN_WITH_HAND,
         ferramentasChamadas: ["crm_move_lead_stage"],
         temRetornoVivo: true,
       }),
     ).toEqual({ assumida: true, por: "ferramenta_do_operador" });
   });
 
-  it("retorno vivo assume mesmo com o Operador PULADO — o papel desligado não desfaz o que existe", () => {
+  it("live feedback takes over even with the SKIP Operator — the disconnected role does not undo what exists", () => {
     expect(
-      apuraDonoDaPromessa({ ...RODOU_COM_MAO, temRetornoVivo: true, operadorRodou: false }),
+      apuraDonoDaPromessa({ ...RAN_WITH_HAND, temRetornoVivo: true, operadorRodou: false }),
     ).toEqual({ assumida: true, por: "retorno_agendado" });
   });
 
-  it("rodou, tinha mão, e não agiu — ninguém assumiu", () => {
-    expect(apuraDonoDaPromessa(RODOU_COM_MAO)).toEqual({
+  it("spun, had a hand, and didn't act - no one assumed", () => {
+    expect(apuraDonoDaPromessa(RAN_WITH_HAND)).toEqual({
       assumida: false,
       porque: "operador_nao_agiu",
     });
   });
 
-  it("ORDEM: rodou SEM capacidade marcada — vence `operador_sem_ferramentas`", () => {
-    expect(apuraDonoDaPromessa({ ...RODOU_COM_MAO, operadorTemFerramentas: false })).toEqual({
+  it("ORDER: ran WITHOUT marked capacity — expires `operador_sem_ferramentas`", () => {
+    expect(apuraDonoDaPromessa({ ...RAN_WITH_HAND, operadorTemFerramentas: false })).toEqual({
       assumida: false,
       porque: "operador_sem_ferramentas",
     });
   });
 
-  it("não rodou e não há retorno — ninguém assumiu, e o motivo é outro", () => {
+  it("it didn’t work and there is no return — no one assumed it, and the reason is something else", () => {
     expect(
-      apuraDonoDaPromessa({ ...RODOU_COM_MAO, operadorRodou: false, operadorTemFerramentas: false }),
+      apuraDonoDaPromessa({ ...RAN_WITH_HAND, operadorRodou: false, operadorTemFerramentas: false }),
     ).toEqual({ assumida: false, porque: "operador_nao_rodou" });
   });
 });
 
-describe("nomesDasFerramentasChamadas — de onde se lê a ação", () => {
-  it("conta chamada do PRIMEIRO passo — o caso que `result.toolCalls` perderia", () => {
-    const saida = {
+describe("namesOfCallTools — where the action is read from", () => {
+  it("account called from the FIRST step — the case that `result.toolCalls` would lose", () => {
+    const output = {
       result: {
         steps: [
           { toolCalls: [{ toolName: "crm_schedule_followup" }] },
@@ -82,11 +82,11 @@ describe("nomesDasFerramentasChamadas — de onde se lê a ação", () => {
         ],
       },
     };
-    expect(nomesDasFerramentasChamadas(saida)).toEqual(["crm_schedule_followup"]);
+    expect(nomesDasFerramentasChamadas(output)).toEqual(["crm_schedule_followup"]);
   });
 
-  it("junta os passos, na ordem", () => {
-    const saida = {
+  it("join the steps in order", () => {
+    const output = {
       result: {
         steps: [
           { toolCalls: [{ toolName: "crm_update_lead" }] },
@@ -94,51 +94,51 @@ describe("nomesDasFerramentasChamadas — de onde se lê a ação", () => {
         ],
       },
     };
-    expect(nomesDasFerramentasChamadas(saida)).toEqual(["crm_update_lead", "crm_move_lead_stage"]);
+    expect(nomesDasFerramentasChamadas(output)).toEqual(["crm_update_lead", "crm_move_lead_stage"]);
   });
 
-  it("sem chamada de modelo (saída nula) devolve lista vazia, não estoura", () => {
-    // O caminho do papel ligado sem capacidade marcada: `mcp` é null e o modelo
-    // nunca é chamado. Estourar aqui derrubaria o job por causa do registro.
+  it("no template call (null output) returns empty list, does not overflow", () => {
+
+
     expect(nomesDasFerramentasChamadas(null)).toEqual([]);
   });
 
-  it("passo sem toolCalls não conta como ação", () => {
+  it("step without toolCalls does not count as action", () => {
     expect(nomesDasFerramentasChamadas({ result: { steps: [{}, {}] } })).toEqual([]);
   });
 });
 
-describe("apurarComRetorno — o fio entre a busca e a regra", () => {
-  const entrada = {
+describe("apurarComRetorno — the thread between the search and the rule", () => {
+  const entry = {
     ferramentasChamadas: [] as readonly string[],
     operadorRodou: true,
     operadorTemFerramentas: true,
     conversationId: "conv",
   };
-  const semCaso = async () => false;
+  const withoutCase = async () => false;
 
-  it("retorno VIVO no banco vira `retorno_agendado` — o fio carrega", async () => {
-    const dono = await apurarComRetorno({} as never, "org", "lead", 1, entrada, async () => ({
+  it("LIVE return on the bank becomes `retorno_agendado` — the wire charges", async () => {
+    const owner = await apurarComRetorno({} as never, "org", "lead", 1, entry, async () => ({
       id: "r-1",
-    }), semCaso);
-    expect(dono, "sem o fio, a Central volta a acusar quem acabou de agendar").toEqual({
+    }), withoutCase);
+    expect(owner, "sem o fio, a Central volta a acusar quem acabou de agendar").toEqual({
       assumida: true,
       por: "retorno_agendado",
     });
   });
 
-  it("SEM retorno no banco, o desfecho é outro — a sonda distingue", async () => {
-    const dono = await apurarComRetorno({} as never, "org", "lead", 1, entrada, async () => null, semCaso);
-    expect(dono).not.toEqual({ assumida: true, por: "retorno_agendado" });
+  it("WITHOUT a return in the bank, the outcome is different — the probe distinguishes", async () => {
+    const owner = await apurarComRetorno({} as never, "org", "lead", 1, entry, async () => null, withoutCase);
+    expect(owner).not.toEqual({ assumida: true, por: "retorno_agendado" });
   });
 
-  it("caso aberto NA CONVERSA do turno vira `caso_aberto` — o fio carrega a conversa", async () => {
-    const perguntas: string[] = [];
-    const dono = await apurarComRetorno({} as never, "org", "lead", 1, entrada, async () => null, async (t, c) => {
-      perguntas.push(`${t}/${c}`);
+  it("open case IN CONVERSATION of the turn becomes `caso_aberto` — the thread carries the conversation", async () => {
+    const questions: string[] = [];
+    const owner = await apurarComRetorno({} as never, "org", "lead", 1, entry, async () => null, async (t, c) => {
+      questions.push(`${t}/${c}`);
       return true;
     });
-    expect(dono).toEqual({ assumida: true, por: "caso_aberto" });
-    expect(perguntas).toEqual(["org/conv"]);
+    expect(owner).toEqual({ assumida: true, por: "caso_aberto" });
+    expect(questions).toEqual(["org/conv"]);
   });
 });

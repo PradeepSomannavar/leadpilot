@@ -1,4 +1,3 @@
-/** TAGS DE CONTATO INTERNO (#2353) — a régua de "este contato não é negócio". */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -6,21 +5,16 @@ import { tagsInternasDaOrg } from "@/lib/schemas/settings";
 
 import { normalizarTags } from "./tag-normalizada";
 
-/** O contato tem alguma etiqueta da lista interna? */
 export function ehContatoInterno(
-  tagsDoContato: readonly string[] | null | undefined,
-  tagsInternas: readonly string[] | null | undefined,
+  tagsOfContact: readonly string[] | null | undefined,
+  tagsInternal: readonly string[] | null | undefined,
 ): boolean {
-  const internas = new Set(normalizarTags(tagsInternas ?? []));
-  if (internas.size === 0) return false;
-  return normalizarTags(tagsDoContato ?? []).some((tag) => internas.has(tag));
+  const internal = new Set(normalizarTags(tagsInternal ?? []));
+  if (internal.size === 0) return false;
+  return normalizarTags(tagsOfContact ?? []).some((tag) => internal.has(tag));
 }
 
-/**
- * A MESMA régua de `ehContatoInterno`, escrita em SQL — para os predicados que
- * decidem o envio ANTES de existir um contato em JS.
- */
-export function sqlContatoInterno(referenciaDoContato: string): string {
+export function sqlContatoInterno(referenceOfContact: string): string {
   return `exists (
   select 1
     from organizations o
@@ -29,8 +23,8 @@ export function sqlContatoInterno(referenciaDoContato: string): string {
            then o.settings -> 'crm' -> 'internal_contact_tags'
            else '[]'::jsonb end
     ) as interna(valor)
-    cross join lateral unnest(${referenciaDoContato}.tags) as do_contato(etiqueta)
-   where o.id = ${referenciaDoContato}.organization_id
+    cross join lateral unnest(${referenceOfContact}.tags) as do_contato(etiqueta)
+   where o.id = ${referenceOfContact}.organization_id
      and left(lower(btrim(interna.valor)), 40) <> ''
      and left(lower(btrim(do_contato.etiqueta)), 40) = left(lower(btrim(interna.valor)), 40)
 )`;

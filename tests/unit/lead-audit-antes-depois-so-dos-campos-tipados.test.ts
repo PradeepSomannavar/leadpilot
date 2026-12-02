@@ -27,8 +27,8 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 const ORG = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
 
-/** O estado ANTES da edição: PII de sobra nos campos de texto. */
-const ANTES = {
+
+const BEFORE = {
   id: LEAD,
   organization_id: ORG,
   contact_id: null,
@@ -44,7 +44,7 @@ const ANTES = {
   updated_at: "2026-09-15T12:00:00.000Z",
 };
 
-const PATCH_CHEIO = {
+const PATCH_FULL = {
   value_cents: 2500,
   currency: "USD",
   expected_close_date: "2027-01-15",
@@ -53,28 +53,28 @@ const PATCH_CHEIO = {
   custom_fields: { cpf: "999.888.777-66" },
 };
 
-/** Banco falso: ler devolve o estado, gravar nele o atualiza. */
-function bancoFalso() {
-  const banco: Record<string, unknown> = { ...ANTES };
 
-  const from = (tabela: string) => {
-    if (tabela !== "crm_leads") throw new Error(`tabela inesperada: ${tabela}`);
+function databaseFalse() {
+  const database: Record<string, unknown> = { ...BEFORE };
+
+  const from = (table: string) => {
+    if (table !== "crm_leads") throw new Error(`tabela inesperada: ${table}`);
     return {
       select: () => {
-        const leitura: Record<string, unknown> = {};
-        leitura.eq = () => leitura;
-        leitura.maybeSingle = async () => ({ data: { ...banco }, error: null });
-        return leitura;
+        const reading: Record<string, unknown> = {};
+        reading.eq = () => reading;
+        reading.maybeSingle = async () => ({ data: { ...database }, error: null });
+        return reading;
       },
-      update: (valores: Record<string, unknown>) => {
-        const escrita: Record<string, unknown> = {};
-        escrita.eq = () => escrita;
-        escrita.select = () => escrita;
-        escrita.maybeSingle = async () => {
-          Object.assign(banco, valores);
-          return { data: { ...banco }, error: null };
+      update: (values: Record<string, unknown>) => {
+        const write: Record<string, unknown> = {};
+        write.eq = () => write;
+        write.select = () => write;
+        write.maybeSingle = async () => {
+          Object.assign(database, values);
+          return { data: { ...database }, error: null };
         };
-        return escrita;
+        return write;
       },
     };
   };
@@ -94,24 +94,24 @@ const ctx: HandlerCtx = {
   idioma: "en",
 };
 
-function chamadaLeadUpdated(): { metadata: Record<string, unknown> } {
-  const chamadas = vi.mocked(audit).mock.calls.filter(([entrada]) => entrada.action === "lead.updated");
-  expect(chamadas.length, "o handler não gravou lead.updated (controle)").toBe(1);
-  return { metadata: chamadas[0]![0].metadata ?? {} };
+function callLeadUpdated(): { metadata: Record<string, unknown> } {
+  const calls = vi.mocked(audit).mock.calls.filter(([entry]) => entry.action === "lead.updated");
+  expect(calls.length, "o handler não gravou lead.updated (controle)").toBe(1);
+  return { metadata: calls[0]![0].metadata ?? {} };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("o antes-e-depois que a auditoria de lead.updated guarda", () => {
-  it("carrega o par antes/depois dos campos tipados que mudaram", async () => {
-    await updateLeadHandler(bancoFalso() as never, ctx, LEAD, PATCH_CHEIO);
+describe("the before-and-after the lead.updated audit keeps", () => {
+  it("loads the pair before/after the typed fields that changed", async () => {
+    await updateLeadHandler(databaseFalse() as never, ctx, LEAD, PATCH_FULL);
 
-    const { metadata } = chamadaLeadUpdated();
-    const valores = metadata.valores as Record<string, { antes: unknown; depois: unknown }>;
+    const { metadata } = callLeadUpdated();
+    const values = metadata.valores as Record<string, { antes: unknown; depois: unknown }>;
 
-    expect(valores).toEqual({
+    expect(values).toEqual({
       value_cents: { antes: 1000, depois: 2500 },
       currency: { antes: "BRL", depois: "USD" },
       expected_close_date: { antes: "2026-11-30", depois: "2027-01-15" },
@@ -127,44 +127,44 @@ describe("o antes-e-depois que a auditoria de lead.updated guarda", () => {
         "custom_fields",
       ]),
     );
-    // O responsável e a etapa não mudaram: não podem aparecer inventados.
-    expect(valores).not.toHaveProperty("owner_user_id");
-    expect(valores).not.toHaveProperty("owner_agent_id");
+
+    expect(values).not.toHaveProperty("owner_user_id");
+    expect(values).not.toHaveProperty("owner_agent_id");
   });
 
-  it("não deixa PII vazar para o audit", async () => {
-    await updateLeadHandler(bancoFalso() as never, ctx, LEAD, PATCH_CHEIO);
+  it("does not let PII leak to the audit", async () => {
+    await updateLeadHandler(databaseFalse() as never, ctx, LEAD, PATCH_FULL);
 
-    const { metadata } = chamadaLeadUpdated();
-    const tudo = JSON.stringify(metadata);
+    const { metadata } = callLeadUpdated();
+    const everything = JSON.stringify(metadata);
 
-    // CONTROLE: o payload existe e carrega valores — senão os `not.toContain`
-    // abaixo passariam por não haver nada para vazar.
-    expect(tudo).toContain("value_cents");
 
-    // O título É O NOME DO CLIENTE; a descrição, o CPF em `custom_fields` e
-    // as tags são dado do titular/tenant. Nenhum byte deles pode aparecer.
-    expect(tudo).not.toContain("Carlos");
-    expect(tudo).not.toContain("Outro título");
-    expect(tudo).not.toContain("Pediu orçamento");
-    expect(tudo).not.toContain("123.456.789-00");
-    expect(tudo).not.toContain("999.888.777-66");
-    expect(tudo).not.toContain("vip");
 
-    const valores = metadata.valores as Record<string, unknown>;
-    for (const colunaDeTexto of ["title", "description", "tags", "custom_fields"]) {
-      expect(valores, `a coluna de texto "${colunaDeTexto}" entrou no par antes/depois`).not.toHaveProperty(
-        colunaDeTexto,
+    expect(everything).toContain("value_cents");
+
+
+
+    expect(everything).not.toContain("Carlos");
+    expect(everything).not.toContain("Outro título");
+    expect(everything).not.toContain("Pediu orçamento");
+    expect(everything).not.toContain("123.456.789-00");
+    expect(everything).not.toContain("999.888.777-66");
+    expect(everything).not.toContain("vip");
+
+    const values = metadata.valores as Record<string, unknown>;
+    for (const columnOfText of ["title", "description", "tags", "custom_fields"]) {
+      expect(values, `a coluna de texto "${columnOfText}" entrou no par antes/depois`).not.toHaveProperty(
+        columnOfText,
       );
     }
   });
 
-  it("edição só de texto não ganha par nenhum", async () => {
-    await updateLeadHandler(bancoFalso() as never, ctx, LEAD, {
+  it("text-only editing doesn't win any favors", async () => {
+    await updateLeadHandler(databaseFalse() as never, ctx, LEAD, {
       title: "Título novo sem nada tipado junto",
     });
 
-    const { metadata } = chamadaLeadUpdated();
+    const { metadata } = callLeadUpdated();
     expect(metadata.fields).toEqual(["title"]);
     expect(metadata).not.toHaveProperty("valores");
   });

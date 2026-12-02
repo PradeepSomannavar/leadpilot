@@ -8,7 +8,7 @@ vi.mock("@/lib/leads/agent-activity", () => ({ emitAgentActivityForContact: vi.f
 import { runVoiceCallsBridgeLoop } from "./events-bridge";
 import { loadEnv } from "../agent-engine/env";
 
-it("a validação do worker preserva a credencial de voz configurada", () => {
+it("Worker validation preserves configured voice credentials", () => {
   const env = loadEnv({
     NODE_ENV: "test",
     SUPABASE_DB_URL: "postgres://postgres:postgres@127.0.0.1:54322/postgres",
@@ -20,8 +20,8 @@ it("a validação do worker preserva a credencial de voz configurada", () => {
   expect(env.WACALLS_API_TOKEN).toBe("token-de-teste");
 });
 
-it("a ponte conecta ao servidor que exige Bearer e encerra a conexão no shutdown", async () => {
-  const servidor = createServer((req, res) => {
+it("Bridge connects to Bearer-authenticated server and closes on shutdown", async () => {
+  const server = createServer((req, res) => {
     if (req.headers.authorization !== "Bearer token-de-teste") {
       res.writeHead(401).end();
       return;
@@ -29,16 +29,16 @@ it("a ponte conecta ao servidor que exige Bearer e encerra a conexão no shutdow
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     res.write(": conectado\n\n");
   });
-  await new Promise<void>((resolve) => servidor.listen(0, "127.0.0.1", resolve));
-  const porta = (servidor.address() as AddressInfo).port;
-  const controle = new AbortController();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const entry = (server.address() as AddressInfo).port;
+  const control = new AbortController();
   const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const configuracao = {
-    baseUrl: `http://127.0.0.1:${porta}`,
+  const configuration = {
+    baseUrl: `http://127.0.0.1:${entry}`,
     apiToken: "token-de-teste",
     maxBackoffMs: 1000,
   };
-  const loop = runVoiceCallsBridgeLoop({} as pg.Pool, configuracao, log as never, controle.signal);
+  const loop = runVoiceCallsBridgeLoop({} as pg.Pool, configuration, log as never, control.signal);
   try {
     await vi.waitFor(
       () => expect(log.info).toHaveBeenCalledWith("wacalls: conectado ao stream de eventos", {}),
@@ -46,9 +46,9 @@ it("a ponte conecta ao servidor que exige Bearer e encerra a conexão no shutdow
     );
     expect(log.error).not.toHaveBeenCalled();
   } finally {
-    controle.abort();
+    control.abort();
     await loop;
-    servidor.closeAllConnections();
-    await new Promise<void>((resolve) => servidor.close(() => resolve()));
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });

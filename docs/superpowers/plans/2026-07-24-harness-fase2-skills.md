@@ -1,24 +1,24 @@
-# Fase 2 — Skills Instaláveis + Marketplace Implementation Plan
+# Phase 2 — Installable Skills + Marketplace Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Evoluir as skills situacionais do agente de "playbook texto" para PACOTE instalável (`SKILL.md` + `references/` + `assets/`, sem código executável), com upload de `.zip`, um marketplace servindo skills de fábrica por nicho, e telemetria de ativação — mantendo o mecanismo de disclosure progressivo que já funciona.
+**Goal:** Evolve the agent's situational skills from "text playbook" to installable PACKAGE (`SKILL.md` + `references/` + `assets/`, without executable code), with `.zip` upload, a marketplace serving factory skills by niche, and activation telemetry — maintaining the progressive disclosure mechanism that already works.
 
-**Architecture:** Reusa o schema versão-imutável+ponteiro (`skill_versions`/`skill_pointers`) e o runtime matcher (`lib/agent-engine/agent/skills.ts`) já existentes. Acrescenta: manifest de arquivos na versão, bucket `skill-assets`, parser de pacote `.zip` (módulo puro), rotas de import/list/install/uninstall, tool `read_skill_reference` no turno, tabela `skill_activations`, tela `app/app/ai/skills` e seed de plataforma. Decisão de design: **instalar do catálogo = fork-on-install** (a org ganha sua própria `skill_version` copiada da de plataforma) — não mexe na cláusula de tenant do `setSkillPointer` e mantém o loader inalterado. **"Personalizar" na v1 = re-enviar um `.zip` com o mesmo `name`** (o import cria uma `skill_version` nova da org e move o pointer; o loader já faz a versão da org vencer a de plataforma no mesmo nome — o override que a spec pede, sem editor in-app). Editor in-app de body fica para uma fase futura.
+**Architecture:** Reuses the existing version-immutable+pointer schema (`skill_versions`/`skill_pointers`) and runtime matcher (`lib/agent-engine/agent/skills.ts`). Adds: file manifest in version, bucket `skill-assets`, package parser `.zip` (pure module), import/list/install/uninstall routes, tool `read_skill_reference` in turn, table `skill_activations`, screen `app/app/ai/skills` and platform seed. Design decision: **install from catalog = fork-on-install** (the org gets its own `skill_version` copied from the platform one) — does not change the `setSkillPointer` tenant clause and keeps the loader unchanged. **"Customize" in v1 = re-send a `.zip` with the same `name`** (the import creates a new `skill_version` from the org and moves the pointer; the loader already makes the org version beat the platform version with the same name — the override that the spec asks for, without an in-app editor). In-app body editor is for a future phase.
 
-**Tech Stack:** Postgres/Supabase (RLS + Storage), pg Pool no engine, Next.js App Router + React Query + `apiClient`, Zod, `fflate` (unzip, dep nova zero-dependência), Vitest, Playwright.
+**Tech Stack:** Postgres/Supabase (RLS + Storage), pg Pool in engine, Next.js App Router + React Query + `apiClient`, Zod, `fflate` (unzip, dep new zero-dependency), Vitest, Playwright.
 
 ## Global Constraints
 
-- **Doutrina de migrations**: próximo número livre = **0068** (maior real em todas as branches = 0067; convenção do repo é incrementar do maior, não preencher buracos). Arquivo `supabase/migrations/<ts>_0068_*.sql` idempotente + apêndice idempotente no `baseline.sql` + linha no `MANIFEST.md` (declarando o NNNN e a verificação anti-colisão entre branches). Buckets de Storage vão no bloco de storage do fim do baseline.
-- **Sem código executável nas skills (decisão da spec)**: pacote = `SKILL.md` + `references/*.md` + `assets/*`. Nada roda. O que a v1 NÃO faz: enviar `assets/` como mídia (depende do outbound multimodal de outra branch) — assets são armazenados + manifestados, o ENVIO fica atrás de flag/deferido; a tool `read_skill_reference` cobre só `references/` (texto).
-- **RLS em toda tabela nova**; teste de isolamento cobre as tabelas novas. Skills de plataforma (`organization_id null`) precisam de policy SELECT extra `organization_id is null` para o catálogo ser legível por cliente user-scoped (hoje só o service role lê plataforma).
-- **Service role bypassa RLS**: toda query e todo path de storage carrega `organization_id` de fonte confiável (`requireRole`/row do job), nunca do body. Path de storage: `{org_id}/{skill}/{version}/...` para skills de org; `platform/{skill}/{version}/...` para plataforma.
-- **Prefixo estável é sagrado**: o índice de skills (name+description) continua no prefixo; corpos e referências carregam sob demanda. Ordenação estável (`name` asc) preservada.
-- **API**: `ok()`/`fail()` de `@/lib/api/wrappers` — `ok()` já embrulha em `{data}`, nunca `ok({data:...})`. Zod em todo input. `requireRole` + `audit` em mutação.
-- **Limites de segurança do `.zip`** (input não-confiável): tamanho total ≤ 5 MB, ≤ 64 arquivos, cada arquivo ≤ 1 MB descomprimido, sem path traversal (`..`, path absoluto), extensões de asset em whitelist. Zip-bomb: recusar se a soma dos tamanhos descomprimidos passar o teto ANTES de materializar.
-- **Teste imediato por peça** (protocolo do épico): front = Playwright clicando + avaliação de experiência (leigo entende?), qualquer "não" corrige antes de seguir; back = teste funcional na hora; nunca acumular pro fim. **Ambiente compartilhado**: antes de provas reais, inventariar processos vivos (`lsof -iTCP:3000/-iTCP:8787` + `ps -o lstart`) e coordenar com o Rafael; o worker de prova é o do REPO PRINCIPAL (não worktree). Limpar dado de teste do banco/storage compartilhado ao fim.
-- **Handoff vivo** `HANDOFF-harness-evolution.md` alimentado ao fim de CADA task. Doutrina **sistema vivo** (`docs/doctrine/sistema-vivo.md`): a peça skills entra no mapa `docs/architecture/` com ≥2 arestas. Nunca `cmd | tail`; `graphify query` antes de ler código; copy pt-br; commits `feat(harness-f2): ...`.
+- **Migrations doctrine**: next free number = **0068** (largest real in all branches = 0067; repo convention is to increment from the largest, not fill holes). Idempotent file `supabase/migrations/<ts>_0068_*.sql` + idempotent appendage in `baseline.sql` + line in `MANIFEST.md` (declaring NNNN and anti-collision check between branches). Storage Buckets go in the storage block at the end of the baseline.
+- **No executable code in skills (spec decision)**: package = `SKILL.md` + `references/*.md` + `assets/*`. Nothing runs. What v1 DOES NOT do: send `assets/` as media (depends on multimodal outbound from another branch) — assets are stored + manifested, SEND is behind flag/deferred; the `read_skill_reference` tool only covers `references/` (text).
+- **RLS on every new table**; insulation test covers new tables. Platform skills (`organization_id null`) need an extra policy SELECT `organization_id is null` for the catalog to be readable by a user-scoped client (today only the service role reads platform).
+- **Service role bypassa RLS**: every query and every storage path loads `organization_id` from a trusted source (`requireRole`/row of the job), never from the body. Storage path: `{org_id}/{skill}/{version}/...` for org skills; `platform/{skill}/{version}/...` for platform.
+- **Stable prefix is sacred**: the skill index (name+description) remains in the prefix; Bodies and references load on demand. Stable ordering (`name` asc) preserved.
+- **API**: `ok()`/`fail()` of `@/lib/api/wrappers` — `ok()` already wraps in `{data}`, never `ok({data:...})`. Zod on every input. `requireRole` + `audit` changing.
+- **`.zip`** security limits (untrusted input): total size ≤ 5 MB, ≤ 64 files, each file ≤ 1 MB uncompressed, no path traversal (`..`, absolute path), whitelisted asset extensions. Zip-bomb: refuse if the sum of the uncompressed sizes passes the ceiling BEFORE materializing.
+- **Immediate test per piece** (epic protocol): front = Playwright clicking + experience evaluation (layman understands?), any "no" corrects before moving on; back = functional test on time; never accumulate to the end. **Shared environment**: before real tests, inventory live processes (`lsof -iTCP:3000/-iTCP:8787` + `ps -o lstart`) and coordinate with Rafael; the proof worker is the one from the MAIN REPO (not worktree). Clear test data from the shared bank/storage at the end.
+- **Live Handoff** `HANDOFF-harness-evolution.md` fed at the end of EACH task. Doctrine **living system** (`docs/doctrine/sistema-vivo.md`): the skills piece enters the map `docs/architecture/` with ≥2 edges. Never `cmd | tail`; `graphify query` before reading code; copy pt-br; commits `feat(harness-f2): ...`.
 
 ---
 
@@ -26,15 +26,15 @@
 
 **Files:**
 - Create: `supabase/migrations/<timestamp>_0068_skills_marketplace.sql`
-- Modify: `supabase/baseline.sql` (apêndice schema + bloco storage; array do loop RLS)
+- Modify: `supabase/baseline.sql` (schema appendix + storage block; RLS loop array)
 - Modify: `supabase/migrations/MANIFEST.md`
 - Modify: `tests/invariants/rls-isolation.test.ts`
 - Modify: `lib/database.types.ts` (regenerado)
 
 **Interfaces:**
-- Produces: `skill_versions` ganha `manifest jsonb not null default '[]'` (lista `{path,size,sha256,kind}`) e `forked_from_version_id uuid null references skill_versions(id) on delete set null`; tabela nova `skill_activations` (`organization_id`, `skill_name`, `skill_version_id`, `trigger` `hard|probe`, `job_id`, `created_at`); bucket privado `skill-assets`; policy SELECT de catálogo em `skill_versions`/`skill_pointers` para `organization_id is null`.
+- Produces: `skill_versions` wins `manifest jsonb not null default '[]'` (list `{path,size,sha256,kind}`) and `forked_from_version_id uuid null references skill_versions(id) on delete set null`; new table `skill_activations` (`organization_id`, `skill_name`, `skill_version_id`, `trigger` `hard|probe`, `job_id`, `created_at`); private bucket `skill-assets`; policy SELECT from catalog at `skill_versions`/`skill_pointers` to `organization_id is null`.
 
-- [ ] **Step 1: Escrever a migration** (`<timestamp>` = use um timestamp após `20260724010000`, ex.: `20260724120000`):
+- [ ] **Step 1: Write the migration** (`<timestamp>` = use a timestamp after `20260724010000`, e.g.: `20260724120000`):
 
 ```sql
 -- 0068: Skills instaláveis + marketplace (Fase 2 do épico harness — spec 2026-07-23).
@@ -86,7 +86,7 @@ create policy catalog_read_skill_pointers on skill_pointers for select
   to authenticated using (organization_id is null);
 ```
 
-- [ ] **Step 2: Bloco de bucket no `baseline.sql`** (no bloco de storage do fim do arquivo, após os buckets existentes; a migration acima NÃO cria bucket — buckets vivem só no baseline/bloco storage por serem infra de Storage, seguindo o padrão do repo). Adicionar:
+- [ ] **Step 2: Bucket block in `baseline.sql`** (in the storage block at the end of the file, after the existing buckets; the migration above does NOT create a bucket — buckets only live in the baseline/storage block because they are Storage infrastructure, following the repo pattern). To add:
 
 ```sql
 -- ---- bucket de assets de skills (migration 0068) ----
@@ -111,32 +111,32 @@ create policy "skill_assets_read" on storage.objects for select to authenticated
 -- Escrita/DELETE de assets é sempre via service role (rota de import) — sem policy de write.
 ```
 
-- [ ] **Step 3: Apêndice schema no `baseline.sql`** — o conteúdo do Step 1 (ALTERs + skill_activations + policies), verbatim e idempotente, precedido de:
+- [ ] **Step 3: Appendix schema in `baseline.sql`** — the content of Step 1 (ALTERs + skill_activations + policies), verbatim and idempotent, preceded by:
 
 ```sql
 -- ---- skills instaláveis: manifest + skill_activations + catálogo (migration 0068) ----
 ```
 
-- [ ] **Step 4: Linha no MANIFEST** (`supabase/migrations/MANIFEST.md`):
+- [ ] **Step 4: Line in MANIFEST** (`supabase/migrations/MANIFEST.md`):
 
 ```
 | `20260724120000` | `0068_skills_marketplace` | Épico Harness (F2): `skill_versions` ganha `manifest` (lista de arquivos {path,size,sha256,kind}) + `forked_from_version_id`; tabela `skill_activations` (telemetria hard/probe por turno); bucket `skill-assets` (privado, 5MB); policy SELECT de catálogo (`organization_id is null`) em skill_versions/pointers p/ o marketplace ser legível user-scoped. RLS `tenant_isolation` em skill_activations. NNNN=0068 (maior real era 0067; verificado em todas as branches). `database.types.ts` regenerado. |
 ```
 
-- [ ] **Step 5: Aplicar e provar idempotência** (banco dev cloud — `SUPABASE_DB_URL` do `.env.local`; se a role do env não tiver privilégio de DDL, aplicar via `supabase db query --linked` como na Fase 1):
+- [ ] **Step 5: Apply and prove idempotence** (cloud dev database — `SUPABASE_DB_URL` from `.env.local`; if the env role does not have DDL privileges, apply via `supabase db query --linked` as in Phase 1):
 
-Run: aplicar o arquivo; depois re-aplicar → sem erro. `psql "$DBURL" -tAc "select count(*) from skill_activations;"` → `0`. `psql "$DBURL" -tAc "select id from storage.buckets where id='skill-assets';"` → 1 linha.
+Run: apply the file, then reapply it → no errors. `psql "$DBURL" -tAc "select count(*) from skill_activations;"` → `0`. `psql "$DBURL" -tAc "select id from storage.buckets where id='skill-assets';"` → 1 row.
 
-- [ ] **Step 6: Regenerar types** (padrão da Fase 1 — regenerar do banco e, se vier poluído com tabelas de outras branches, reduzir o diff ao que 0068 adiciona: colunas de `skill_versions` + tabela `skill_activations`). `npm run typecheck` → exit 0.
+- [ ] **Step 6: Regenerate types** (Standard from Phase 1 — regenerate from the database and, if it is polluted with tables from other branches, reduce the diff to what 0068 adds: columns from `skill_versions` + table `skill_activations`). `npm run typecheck` → exit 0.
 
-- [ ] **Step 7: Teste de isolamento RLS** — em `tests/invariants/rls-isolation.test.ts`: adicionar `"skill_activations"` ao array `TABLES` e semear 1 linha por org no `beforeAll` (usar as constantes `ORG_A`/`ORG_B` existentes):
+- [ ] **Step 7: RLS isolation test** — at `tests/invariants/rls-isolation.test.ts`: add `"skill_activations"` to array `TABLES` and seed 1 row per org in `beforeAll` (use existing `ORG_A`/`ORG_B` constants):
 
 ```sql
 insert into skill_activations (organization_id, skill_name, trigger) values ('<ORG_A>', 's', 'hard');
 insert into skill_activations (organization_id, skill_name, trigger) values ('<ORG_B>', 's', 'hard');
 ```
 
-Run: `npm run test:db` (docker) OU o smoke manual do padrão da Fase 1 (cross-tenant count=0, own-org ≥1).
+Run: `npm run test:db` (docker) OR the manual smoke from the Phase 1 default (cross-tenant count=0, own-org ≥1).
 
 - [ ] **Step 8: Commit**
 
@@ -147,17 +147,17 @@ git commit -m "feat(harness-f2): schema skills instaláveis (0068) — manifest,
 
 ---
 
-### Task 2: Expor `version_id` no loader de skills
+### Task 2: Expose `version_id` in the skill loader
 
 **Files:**
 - Modify: `lib/agent-engine/agent/skills.ts` (`LoadedSkill` ~L64, `loadSkills` SELECT ~L158)
-- Test: `lib/agent-engine/agent/skills.test.ts` (estender; se não existir, criar com o caso abaixo)
+- Test: `lib/agent-engine/agent/skills.test.ts` (extend; if it doesn't exist, create it with the case below)
 
 **Interfaces:**
-- Consumes: schema de `skill_versions` (tem `id`).
-- Produces: `LoadedSkill` ganha `versionId: string`; `loadSkills` passa a selecionar `v.id`. Consumido pela telemetria (Task 6). Assinaturas de `loadSkills`/`renderSkillIndex`/`matchSkills`/`renderMatchedSkillBodies` inalteradas exceto o campo novo.
+- Consumes: `skill_versions` schema (has `id`).
+- Produces: `LoadedSkill` gains `versionId: string`; `loadSkills` now selects `v.id`. Consumed by telemetry (Task 6). Signatures of `loadSkills`/`renderSkillIndex`/`matchSkills`/`renderMatchedSkillBodies` remain unchanged except for the new field.
 
-- [ ] **Step 1: Teste que falha**
+- [ ] **Step 1: Test that fails**
 
 ```ts
 // lib/agent-engine/agent/skills.test.ts — caso novo
@@ -172,12 +172,12 @@ it('loadSkills expõe versionId de cada skill', async () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — `npx vitest run lib/agent-engine/agent/skills.test.ts` → FAIL (`versionId` undefined).
+- [ ] **Step 2: Run and confirm failure** — `npx vitest run lib/agent-engine/agent/skills.test.ts` → FAIL (`versionId` undefined).
 
 - [ ] **Step 3: Implementar** — em `skills.ts`:
   - `LoadedSkill`: adicionar `versionId: string;`.
   - `loadSkills` SELECT: incluir `v.id`: `select v.id, v.organization_id, v.name, v.description, v.body, v.matcher from skill_pointers p join skill_versions v on v.id = p.version_id where ...`.
-  - No monte do `Map`, incluir `versionId: r.id` no objeto `LoadedSkill`.
+  - In the `Map` pile, include `versionId: r.id` in the `LoadedSkill` object.
 
 - [ ] **Step 4: Verde + typecheck + commit**
 
@@ -190,7 +190,7 @@ git commit -m "feat(harness-f2): loadSkills expõe versionId (pré-requisito da 
 
 ---
 
-### Task 3: Parser de pacote de skill (`.zip` → objeto validado)
+### Task 3: Skill package parser (`.zip` → object validated)
 
 **Files:**
 - Modify: `package.json` (add `fflate`)
@@ -216,9 +216,9 @@ export type ParseSkillResult =
 export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult;
 ```
 
-- [ ] **Step 1: Add dep** — `npm install fflate` (é dep de runtime, zero-dependency). Confirmar em `package.json` `dependencies`.
+- [ ] **Step 1: Add dep** — `npm install fflate` (it's runtime dep, zero-dependency). Confirm at `package.json` `dependencies`.
 
-- [ ] **Step 2: Testes que falham**
+- [ ] **Step 2: Tests that fail**
 
 ```ts
 // lib/ai/skills/package.test.ts
@@ -286,9 +286,9 @@ describe('parseSkillPackage', () => {
 });
 ```
 
-- [ ] **Step 3: Rodar e ver falhar** — `npx vitest run lib/ai/skills/package.test.ts` → FAIL (módulo não existe).
+- [ ] **Step 3: Run and see failure** — `npx vitest run lib/ai/skills/package.test.ts` → FAIL (module does not exist).
 
-- [ ] **Step 4: Implementar** (`lib/ai/skills/package.ts`) — regras: frontmatter YAML mínimo parseado à mão (só os campos `name`, `description`, `matcher.any_keywords`, `matcher.probe_keywords` — NÃO adicionar dep de YAML; um parser de frontmatter simples de chaves conhecidas basta e é mais seguro que YAML arbitrário), validado com `skillMatcherSchema` (reusar de `lib/agent-engine/agent/skills.ts` — exportá-lo se não estiver exportado) + Zod para name/description; `body` = tudo após o segundo `---`, com `validateSkillBody` (≤200 linhas — reusar); arquivos sob `references/` = kind `reference`, sob `assets/` = kind `asset`, extensões de asset em whitelist (`png,jpg,jpeg,webp,gif,pdf,mp3,ogg,mp4`), demais paths recusados; limites (≤64 arquivos, ≤5MB total, cada ≤1MB, sem `..`/absolutos); `sha256` via `node:crypto`. Erros como `{ ok:false, error:{ code, message } }` em pt-br.
+- [ ] **Step 4: Implement** (`lib/ai/skills/package.ts`) — rules: minimal hand-parsed YAML frontmatter (only fields `name`, `description`, `matcher.any_keywords`, `matcher.probe_keywords` — DO NOT add YAML dep; a simple frontmatter parser with known keys is sufficient and safer than arbitrary YAML), validated with `skillMatcherSchema` (reuse from `lib/agent-engine/agent/skills.ts` — export it if not exported) + Zod for name/description; `body` = everything after the second `---`, with `validateSkillBody` (≤200 lines — reuse); files under `references/` = kind `reference`, under `assets/` = kind `asset`, asset extensions in whitelist (`png,jpg,jpeg,webp,gif,pdf,mp3,ogg,mp4`), other paths refused; limits (≤64 files, ≤5MB total, each ≤1MB, no `..`/absolutes); `sha256` via `node:crypto`. Errors like `{ ok:false, error:{ code, message } }` in pt-br.
 
 - [ ] **Step 5: Verde + typecheck + commit**
 
@@ -299,7 +299,7 @@ git add package.json package-lock.json lib/ai/skills/package.ts lib/ai/skills/pa
 git commit -m "feat(harness-f2): parser de pacote de skill (.zip → SKILL.md + references + assets, com limites)"
 ```
 
-(Se o repo usa pnpm/npm lockfile diferente, ajustar o path do lockfile no `git add`.)
+(If the repo uses a different pnpm/npm lockfile, adjust the lockfile path in `git add`.)
 
 ---
 
@@ -310,8 +310,8 @@ git commit -m "feat(harness-f2): parser de pacote de skill (.zip → SKILL.md + 
 - Test: `lib/ai/skills/install.test.ts`
 
 **Interfaces:**
-- Consumes: `ParsedSkillPackage` (Task 3); `insertSkillVersion`/`setSkillPointer` de `lib/agent-engine/agent/skills.ts` (nota: `insertSkillVersion` precisa aceitar `manifest` — estendê-lo nesta task, mantendo compat); admin Supabase client (`createAdminClient`) para storage; pg Pool.
-- Produces (Task 5 consome):
+- Consumes: `ParsedSkillPackage` (Task 3); `insertSkillVersion`/`setSkillPointer` of `lib/agent-engine/agent/skills.ts` (note: `insertSkillVersion` needs to accept `manifest` — extend it in this task, keeping compat); admin Supabase client (`createAdminClient`) for storage; pg Pool.
+- Produces (consumed by Task 5):
 
 ```ts
 export async function importSkillPackage(deps: { db: pg.Pool; admin: SupabaseClient }, input: {
@@ -323,13 +323,13 @@ export async function installPlatformSkill(deps: { db: pg.Pool }, input: {
 }): Promise<{ versionId: string }>;   // fork-on-install: copia a skill_version de plataforma (name) para uma da org + pointer, forked_from_version_id preenchido
 ```
 
-- [ ] **Step 1: Testes que falham** — cobrir: (a) `importSkillPackage` sobe cada arquivo do pkg para o path `{org}/{skill}/{versionId}/{path}` e cria a `skill_version` com o `manifest` do pkg + pointer da org (mock do admin client no padrão dos testes de rota `app/api/v1/ai/memory/`; mock do pg pool capturando o insert); (b) `installPlatformSkill` lê a versão de plataforma pelo `name`, insere uma `skill_version` da org com o mesmo body/manifest e `forked_from_version_id` = id da versão de plataforma, e mode o pointer da org; (c) org_id nunca vem do pkg — é sempre `input.organizationId`.
+- [ ] **Step 1: Failing tests** — cover: (a) `importSkillPackage` uploads each file of the pkg to the path `{org}/{skill}/{versionId}/{path}` and creates the `skill_version` with the pkg's `manifest` + org pointer (admin client mock in the pattern of the route tests `app/api/v1/ai/memory/`; pg pool mock capturing the insert); (b) `installPlatformSkill` reads the platform version by `name`, inserts an org `skill_version` with the same body/manifest and `forked_from_version_id` = platform version id, and moves the org pointer; (c) org_id never comes from the pkg — it is always `input.organizationId`.
 
 Run: `npx vitest run lib/ai/skills/install.test.ts` → FAIL.
 
-- [ ] **Step 2: Estender `insertSkillVersion`** (`skills.ts`) para aceitar `manifest?: unknown[]` e `forkedFromVersionId?: string | null`, gravando nas colunas novas (default `[]`/null — compat com chamadas existentes).
+- [ ] **Step 2: Extend `insertSkillVersion`** (`skills.ts`) to accept `manifest?: unknown[]` and `forkedFromVersionId?: string | null`, writing to the new columns (default `[]`/null — compatible with existing calls).
 
-- [ ] **Step 3: Implementar `install.ts`.** `importSkillPackage`: para cada `f` em `pkg.files`, `admin.storage.from('skill-assets').upload(\`${organizationId}/${pkg.name}/${versionId}/${f.path}\`, Buffer.from(f.bytes), { upsert: false })`; em falha, remover os já subidos e lançar; depois `insertSkillVersion(db, { tenantId: organizationId, name, description, body, matcher, manifest: pkg.files.map(f=>f.entry), forkedFromVersionId: null })` + `setSkillPointer`. Ordem: gerar o versionId ANTES (a `insertSkillVersion` retorna a versão; para o path do storage precisar do id, ou inserir a versão primeiro e então subir arquivos com o id retornado — inverter a ordem: insere versão → sobe arquivos → set pointer; se o upload falhar, a versão órfã é inofensiva, mas logar). `installPlatformSkill`: `select` da versão de plataforma (`where organization_id is null and name=$1` na `skill_pointers`→`skill_versions`), `insertSkillVersion(tenantId=org, ..., forkedFromVersionId=platformVersionId)`, `setSkillPointer(org, name, novaVersao)`.
+- [ ] **Step 3: Implement `install.ts`.** `importSkillPackage`: for each `f` in `pkg.files`, `admin.storage.from('skill-assets').upload(\`${organizationId}/${pkg.name}/${versionId}/${f.path}\`, Buffer.from(f.bytes), { upsert: false })`; on failure, remove those already raised and launch; then `insertSkillVersion(db, { tenantId: organizationId, name, description, body, matcher, manifest: pkg.files.map(f=>f.entry), forkedFromVersionId: null })` + `setSkillPointer`. Order: generate the versionId BEFORE (the `insertSkillVersion` returns the version; for the storage path needs the id, or insert the version first and then upload files with the returned id — reverse the order: insert version → upload files → set pointer; if the upload fails, the orphan version is harmless, but log). `installPlatformSkill`: `select` of platform version (`where organization_id is null and name=$1` on `skill_pointers`→`skill_versions`), `insertSkillVersion(tenantId=org, ..., forkedFromVersionId=platformVersionId)`, `setSkillPointer(org, name, novaVersao)`.
 
 - [ ] **Step 4: Verde + typecheck + commit**
 
@@ -342,30 +342,30 @@ git commit -m "feat(harness-f2): import de pacote (storage+manifest) e fork-on-i
 
 ---
 
-### Task 5: Rotas API de skills
+### Task 5: Skill API routes
 
 **Files:**
-- Create: `app/api/v1/ai/skills/route.ts` (GET: instaladas + catálogo)
+- Create: `app/api/v1/ai/skills/route.ts` (GET: installed + catalog)
 - Create: `app/api/v1/ai/skills/import/route.ts` (POST multipart)
-- Create: `app/api/v1/ai/skills/[name]/install/route.ts` (POST: instalar do catálogo)
+- Create: `app/api/v1/ai/skills/[name]/install/route.ts` (POST: install from catalog)
 - Create: `app/api/v1/ai/skills/[name]/route.ts` (DELETE: remover pointer da org / desinstalar)
 - Test: `app/api/v1/ai/skills/route.test.ts`, `app/api/v1/ai/skills/import/route.test.ts`
 
 **Interfaces:**
 - Consumes: `importSkillPackage`/`installPlatformSkill` (Task 4); `parseSkillPackage` (Task 3); `requireRole`, `ok`/`fail`, `audit`, `createAdminClient`, molde multipart de `app/api/v1/ai/knowledge/sources/upload/route.ts`.
-- Produces (Task 7 consome):
-  - `GET /api/v1/ai/skills` → `ok({ installed: [{ name, description, version_id, source: 'manual'|'catalog', updated_at }], catalog: [{ name, description }] })` (role `agent`; `installed` = skills da org resolvidas; `catalog` = skills de plataforma NÃO instaladas pela org). Auditar não.
-  - `POST /api/v1/ai/skills/import` multipart `file=<zip>` → `ok({ name, version_id })` (role `manager`; parseSkillPackage → importSkillPackage; erro de parse vira `fail(error.code, error.message, 422)`; audit `ai.skill_imported`).
+- Produces (consumed by Task 7):
+  - `GET /api/v1/ai/skills` → `ok({ installed: [{ name, description, version_id, source: 'manual'|'catalog', updated_at }], catalog: [{ name, description }] })` (roll `agent`; `installed` = org skills resolved; `catalog` = platform skills NOT installed by the org). Audit no.
+  - `POST /api/v1/ai/skills/import` multipart `file=<zip>` → `ok({ name, version_id })` (role `manager`; parseSkillPackage → importSkillPackage; parse errors become `fail(error.code, error.message, 422)`; audit `ai.skill_imported`).
   - `POST /api/v1/ai/skills/[name]/install` → `ok({ version_id })` (role `manager`; installPlatformSkill; audit `ai.skill_installed`).
-  - `DELETE /api/v1/ai/skills/[name]` → `ok({ name })` (role `manager`; remove o `skill_pointers` da org para esse name — a skill some do agente; audit `ai.skill_uninstalled`). NÃO apaga versões (histórico imutável).
+  - `DELETE /api/v1/ai/skills/[name]` → `ok({ name })` (role `manager`; removes the `skill_pointers` from the org for that name — the skill disappears from the agent; audit `ai.skill_uninstalled`). DO NOT delete versions (immutable history).
 
-- [ ] **Step 1: Ler os moldes** — `app/api/v1/ai/knowledge/sources/upload/route.ts` (multipart), `app/api/v1/ai/memory/route.ts` (GET+audit). Adicionar as 3 novas ações ao union `AuditAction` em `lib/audit/actions.ts` (`ai.skill_imported`, `ai.skill_installed`, `ai.skill_uninstalled`).
+- [ ] **Step 1: Read the templates** — `app/api/v1/ai/knowledge/sources/upload/route.ts` (multipart), `app/api/v1/ai/memory/route.ts` (GET+audit). Add the 3 new actions to the union `AuditAction` in `lib/audit/actions.ts` (`ai.skill_imported`, `ai.skill_installed`, `ai.skill_uninstalled`).
 
-- [ ] **Step 2: Testes que falham** — `route.test.ts`: GET retorna `installed`/`catalog` separados corretamente (mock admin); `import/route.test.ts`: POST com um zip válido (montado com `fflate` no teste) chama importSkillPackage e responde `{data:{name,version_id}}` sem double-nest; zip inválido → 422 com o code do parser; org sempre do `requireRole`, nunca do form. (mock de `requireRole` + `createAdminClient` no padrão dos testes de `app/api/v1/ai/memory/`.)
+- [ ] **Step 2: Tests that fail** — `route.test.ts`: GET returns `installed`/`catalog` correctly separated (mock admin); `import/route.test.ts`: POST with a valid zip (mounted with `fflate` in the test) calls importSkillPackage and responds `{data:{name,version_id}}` without double-nest; invalid zip → 422 with parser code; org always from `requireRole`, never from form. (mock of `requireRole` + `createAdminClient` in the `app/api/v1/ai/memory/` test pattern.)
 
 Run: `npx vitest run app/api/v1/ai/skills` → FAIL.
 
-- [ ] **Step 3: Implementar as 4 rotas** seguindo os moldes (Zod nos inputs; `organization_id` sempre de `requireRole`; parse multipart nativo; `fail("validation_failed",...,422,{requestId,details})`).
+- [ ] **Step 3: Implement the 4 routes** following the templates (Zod in the inputs; `organization_id` always from `requireRole`; native multipart parse; `fail("validation_failed",...,422,{requestId,details})`).
 
 - [ ] **Step 4: Verde + typecheck + lint + commit**
 
@@ -383,18 +383,18 @@ git commit -m "feat(harness-f2): API de skills (import .zip, listar instaladas+c
 **Files:**
 - Modify: `lib/agent-engine/agent/inbound-turn.ts` (AGENT_TOOL_DEFS; rawTools; ponto do `matchSkills` ~L1134-1143)
 - Modify: `lib/agent-engine/agent/tool-breaker.ts` (READ_ONLY_TOOLS)
-- Create: `lib/agent-engine/agent/skill-references.ts` (helper que lê uma reference do storage por skill casada no turno)
+- Create: `lib/agent-engine/agent/skill-references.ts` (helper that reads a reference from the storage per skill matched in the turn)
 - Test: `lib/agent-engine/agent/skill-references.test.ts`
 
 **Interfaces:**
-- Consumes: `skillMatch.matched` (com `versionId` da Task 2); `manifest` da `skill_version` (paths das references); admin storage client para baixar a reference.
-- Produces: tool `read_skill_reference(skill_name, ref_path)` — só lê references de skills CASADAS neste turno (sem vazamento entre skills), retorna o texto (ou erro de ensino); `skill_activations` gravada (uma linha por skill casada `trigger='hard'` + uma por near-miss `trigger='probe'`) no ponto do `matchSkills`, fire-and-forget (falha só loga).
+- Consumes: `skillMatch.matched` (with `versionId` from Task 2); `manifest` da `skill_version` (paths of references); admin storage client to download the reference.
+- Produces: tool `read_skill_reference(skill_name, ref_path)` — only reads MARRIED skill references this turn (no leakage between skills), returns the text (or teaching error); `skill_activations` recorded (one line per skill matched `trigger='hard'` + one per near-miss `trigger='probe'`) at the `matchSkills` point, fire-and-forget (failure only logs in).
 
-- [ ] **Step 1: READ_ONLY_TOOLS** — adicionar `'read_skill_reference'` em `tool-breaker.ts` (com teste, padrão da Fase 0).
+- [ ] **Step 1: READ_ONLY_TOOLS** — add `'read_skill_reference'` to `tool-breaker.ts` (with test, Phase 0 pattern).
 
-- [ ] **Step 2: Helper + tool** — `skill-references.ts` expõe `readSkillReference(deps, { matchedSkills, skillName, refPath })`: valida que `skillName` está em `matchedSkills` (senão erro de ensino `skill_not_active`), valida que `refPath` está no `manifest` da skill como kind `reference` (senão `reference_not_found`), baixa do storage (`admin.storage.from('skill-assets').download(...)`) e devolve o texto. Def estática em `AGENT_TOOL_DEFS` (prefixo estável); executa por closure em `rawTools`; gate: só entra quando há ≥1 skill casada com references.
+- [ ] **Step 2: Helper + tool** — `skill-references.ts` exposes `readSkillReference(deps, { matchedSkills, skillName, refPath })`: validates that `skillName` is in `matchedSkills` (otherwise teaching error `skill_not_active`), validates that `refPath` is in `manifest` of the skill as kind `reference` (otherwise `reference_not_found`), downloads it from storage (`admin.storage.from('skill-assets').download(...)`) and returns the text. Static def at `AGENT_TOOL_DEFS` (stable prefix); execute by closure in `rawTools`; gate: only enters when there is ≥1 skill matched with references.
 
-- [ ] **Step 3: Telemetria** — no ponto do `matchSkills` (~L1134-1143), após montar `skillMatch`, inserir fire-and-forget:
+- [ ] **Step 3: Telemetry** — at the `matchSkills` point (~L1134-1143), after mounting `skillMatch`, insert fire-and-forget:
 
 ```ts
 // Fase 2: telemetria de ativação de skill (hard match + near-miss probe).
@@ -415,9 +415,9 @@ try {
 }
 ```
 
-(`missCandidates` traz `{ skill, reason }` — usar `m.skill`; se precisar do versionId do near-miss, ele não está no `missCandidates` hoje, então `null` é aceitável — near-miss é sinal, não ativação plena.)
+(`missCandidates` brings `{ skill, reason }` — use `m.skill`; if you need the versionId of near-miss, it is not at `missCandidates` today, so `null` is acceptable — near-miss is signal, not full activation.)
 
-- [ ] **Step 4: Verde + typecheck + suite do engine + commit**
+- [ ] **Step 4: Green + typecheck + engine suite + commit**
 
 Run: `npx vitest run lib/agent-engine` → PASS (byte-identidade do prefixo intacta); `npm run typecheck` → 0.
 
@@ -436,16 +436,16 @@ git commit -m "feat(harness-f2): tool read_skill_reference + telemetria skill_ac
 - Modify: `components/shell/Sidebar.tsx` (item "Skills da IA" → `/app/ai/skills`), `hooks/auth/AuthProvider.tsx` (`ai.skills.view: manager`, `ai.skills.manage: manager`)
 
 **Interfaces:**
-- Consumes: API da Task 5; padrões de `app/app/ai/memory` (server guard + initialData) e `hooks/ai/useOrgMemory.ts` (React Query + apiClient). Query key `["skills"]`.
-- Produces: tela com duas seções — **Instaladas** (cards de skill com nome, descrição, origem manual/catálogo, botão Desinstalar) e **Catálogo** (skills de plataforma não instaladas, botão Instalar) — e um botão "Enviar skill (.zip)" que faz upload multipart para `/import`.
+- Consumes: Task 5 API; patterns of `app/app/ai/memory` (server guard + initialData) and `hooks/ai/useOrgMemory.ts` (React Query + apiClient). Query key `["skills"]`.
+- Produces: screen with two sections — **Installed** (skill cards with name, description, manual source/catalog, Uninstall button) and **Catalog** (platform skills not installed, Install button) — and a "Submit skill (.zip)" button that uploads multipart to `/import`.
 
-- [ ] **Step 1: Hooks** (`hooks/ai/useSkills.ts`) — `useSkills(initial?)` (GET), `useInstallSkill()` (POST install), `useUninstallSkill()` (DELETE), `useImportSkill()` (POST multipart com `FormData`). Todos invalidam `["skills"]`. Padrão exato de `useOrgMemory.ts`.
+- [ ] **Step 1: Hooks** (`hooks/ai/useSkills.ts`) — `useSkills(initial?)` (GET), `useInstallSkill()` (POST install), `useUninstallSkill()` (DELETE), `useImportSkill()` (POST multipart with `FormData`). All invalidate `["skills"]`. Exact pattern of `useOrgMemory.ts`.
 
-- [ ] **Step 2: Page + client** — `page.tsx` espelha `memory/page.tsx` (auth, guard manager, fetch inicial). `_client.tsx`: seção "Skills instaladas" (empty state ensina "instale do catálogo ou envie um .zip"), seção "Catálogo" (cards com Instalar), botão de upload (input file `.zip` → useImportSkill; toast de sucesso/erro com a mensagem do parser). Copy pt-br de leigo, visual consistente com as telas de IA vizinhas. Sub-título: "Habilidades especializadas que seus agentes carregam só quando a conversa pede — instale prontas do catálogo ou envie a sua." Incluir um texto curto de ajuda explicando que **para personalizar uma skill instalada, basta reenviar um `.zip` com o mesmo nome** (a sua versão passa a valer no lugar da do catálogo) — sem editor in-app nesta fase.
+- [ ] **Step 2: Page + client** — `page.tsx` mirrors `memory/page.tsx` (auth, guard manager, initial fetch). `_client.tsx`: "Installed skills" section (empty state teaches "install from catalog or send a .zip"), "Catalog" section (cards with Install), upload button (input file `.zip` → useImportSkill; success/error toast with parser message). Layman's pt-br copy, visual consistent with neighboring AI screens. Subtitle: "Specialized skills your agents bring to bear only when the conversation calls for it — install ready-made from the catalog or send your own." Include a short help text explaining that **to customize an installed skill, simply resend a `.zip` with the same name** (your version will be valid instead of the one in the catalogue) — no in-app editor at this stage.
 
-- [ ] **Step 3: Sidebar + permissões** — item "Skills da IA" junto de "Memória da IA"; permissões declaradas em `AuthProvider` consumidas via `usePermission` (padrão da Fase 1 T6 — sem gate inline duplicado).
+- [ ] **Step 3: Sidebar + permissions** — item "AI Skills" next to "AI Memory"; permissions declared in `AuthProvider` consumed via `usePermission` (Phase 1 T6 default — no duplicate inline gate).
 
-- [ ] **Step 4: Teste em Playwright (CLICANDO — protocolo).** Login manager (`.e2e-creds.json`; se aponta p/ ambiente local desligado, usar os users e2e no cloud com a senha do arquivo — ver HANDOFF). Fluxo: abrir a tela → ver o catálogo (após Task 8 haver seed) → Instalar uma skill do catálogo → ela aparece em Instaladas → Desinstalar. E: enviar um `.zip` de skill (montar um zip mínimo válido localmente) → aparece em Instaladas. Avaliar experiência (leigo entende o que é uma "skill"? o catálogo convida?). Qualquer "não" → corrigir. Screenshot `f2-skills-tela.png`. **Cleanup**: remover do banco/storage as skills de teste que a org instalou/enviou; confirmar.
+- [ ] **Step 4: Test on Playwright (CLICKING — protocol).** Login manager (`.e2e-creds.json`; if it points to a disconnected local environment, use the e2e users in the cloud with the file password — see HANDOFF). Flow: open the screen → view the catalog (after Task 8 there is a seed) → Install a skill from the catalog → it appears in Installed → Uninstall. E: send a skill `.zip` (assemble a locally valid minimum zip) → appears in Installed. Evaluate experience (does laypeople understand what a "skill" is? Does the catalog invite you?). Any "no" → fix. Screenshot `f2-skills-tela.png`. **Cleanup**: remove from the bank/storage the test skills that the org installed/sent; confirm.
 
 - [ ] **Step 5: Verde + commit**
 
@@ -458,21 +458,21 @@ git commit -m "feat(harness-f2): marketplace de skills (instaladas + catálogo +
 
 ---
 
-### Task 8: Seed de skills de plataforma por nicho
+### Task 8: Seed platform skills by niche
 
 **Files:**
 - Create: `supabase/migrations/<timestamp>_0069_seed_platform_skills.sql`
-- Modify: `supabase/baseline.sql` (apêndice), `supabase/migrations/MANIFEST.md`
+- Modify: `supabase/baseline.sql` (appendix), `supabase/migrations/MANIFEST.md`
 
 **Interfaces:**
 - Consumes: `skill_versions`/`skill_pointers` (org_id null = plataforma).
-- Produces: 2 skills de fábrica bem-feitas (qualidade > quantidade), idempotentes, visíveis no catálogo de toda org: ex. `objecao-preco` (contornar objeção de preço — nicho vendas/genérico) e `agendamento` (marcar horário — nicho clínicas/serviços). Cada uma: `SKILL.md` inline no SQL como `insert into skill_versions (organization_id=null, name, description, body, matcher, manifest='[]')` + `insert into skill_pointers (organization_id=null, name, version_id)`, idempotente (`on conflict do nothing` no pointer; versão só inserida se o pointer ainda não existir — usar um `where not exists` guard).
+- Produces: 2 well-made factory skills (quality > quantity), idempotent, visible in the catalog of the entire org: e.g. `objecao-preco` (overcome price objection — niche sales/generic) and `agendamento` (book an appointment — niche clinics/services). Each: `SKILL.md` inline in SQL as `insert into skill_versions (organization_id=null, name, description, body, matcher, manifest='[]')` + `insert into skill_pointers (organization_id=null, name, version_id)`, idempotent (`on conflict do nothing` in the pointer; version only inserted if the pointer does not yet exist — use a `where not exists` guard).
 
-- [ ] **Step 1: Escrever o seed** (idempotente — não duplica em re-aplicação; a imutabilidade da versão + unique do pointer garantem, mas o guard `where not exists (select 1 from skill_pointers where organization_id is null and name=...)` evita versões órfãs em re-run). Bodies de qualidade (≤200 linhas, pt-br, com if-then situacional real; matcher com `any_keywords` fortes).
+- [ ] **Step 1: Write the seed** (idempotent — does not duplicate on re-application; the + unique version of the pointer guarantees immutability, but the guard `where not exists (select 1 from skill_pointers where organization_id is null and name=...)` prevents orphaned versions on re-run). Quality bodies (≤200 lines, pt-br, with real situational if-then; matcher with strong `any_keywords`).
 
-- [ ] **Step 2: MANIFEST + baseline apêndice** (mesmo padrão; NNNN=0069).
+- [ ] **Step 2: MANIFEST + baseline appendix** (same pattern; NNNN=0069).
 
-- [ ] **Step 3: Aplicar + provar** — aplicar; `psql -tAc "select name from skill_pointers where organization_id is null order by name;"` → as 2 skills; re-aplicar → sem duplicação.
+- [ ] **Step 3: Apply + prove** — apply; `psql -tAc "select name from skill_pointers where organization_id is null order by name;"` → the 2 skills; re-apply → no duplication.
 
 - [ ] **Step 4: Commit**
 
@@ -486,15 +486,15 @@ git commit -m "feat(harness-f2): seed de skills de plataforma (catálogo inicial
 ### Task 9: Prova real ponta-a-ponta + fechamento
 
 **Files:**
-- Modify: `HANDOFF-harness-evolution.md`; `docs/architecture/` (skills no mapa vivo, ≥2 arestas: tela/import→skill, skill→turno)
+- Modify: `HANDOFF-harness-evolution.md`; `docs/architecture/` (skills in the live map, ≥2 edges: screen/import→skill, skill→turn)
 
 **Interfaces:**
-- Consumes: tudo das Tasks 1-8; ambiente dev (dev server + worker do REPO PRINCIPAL; sessão WAHA real; agente publicado; crédito Anthropic).
+- Consumes: everything from Tasks 1-8; dev environment (dev server + worker from MAIN REPO; session WAHA real; published agent; credit Anthropic).
 
 - [ ] **Step 1: Suite completa** — `npm run typecheck` → 0; `npm run lint` → 0; `npx vitest run` → PASS.
 
-- [ ] **Step 2: Coordenação de ambiente** (lição das fases anteriores) — inventariar processos vivos; worker de prova = repo principal; registrar estado do agente/config ANTES.
+- [ ] **Step 2: Environment coordination** (lesson from previous phases) — inventory living processes; proof worker = main repo; register agent/config state BEFORE.
 
-- [ ] **Step 3: Prova real.** (a) Pela TELA: instalar uma skill do catálogo (ex.: `objecao-preco`) OU enviar um `.zip` com uma skill que tenha uma `reference` e uma keyword verificável. (b) Do WhatsApp real, mandar uma mensagem que dispare a keyword da skill. (c) PROVA: a resposta reflete o conteúdo do corpo da skill (que só carrega no match) — comportamento que o agente NÃO teria sem a skill instalada; e se a skill tem reference, verificar no log do worker que `read_skill_reference` foi chamada. (d) Verificar `skill_activations`: `select skill_name, trigger from skill_activations where organization_id=... order by created_at desc` mostra a ativação `hard` da skill no turno. (e) Contra-prova: mandar mensagem SEM a keyword → a skill NÃO ativa (sem linha `hard` para ela), provando o disclosure sob demanda.
-- [ ] **Step 4: Avaliação de experiência** — o catálogo/tela é claro para um leigo? A skill mudou a resposta de forma perceptível e correta? Qualquer "não" → corrigir antes de fechar.
-- [ ] **Step 5: Fechar** — screenshots (tela + conversa) como evidência; **restaurar** config do agente e **remover** skills de teste da org (banco + storage) — mas MANTER o seed de plataforma (é catálogo, não lixo); skills no mapa vivo; atualizar `HANDOFF-harness-evolution.md`; commit `docs(harness-f2): fase 2 fechada com prova real`.
+- [ ] **Step 3: Real test.** (a) From the SCREEN: install a skill from the catalog (e.g.: `objecao-preco`) OR send a `.zip` with a skill that has a `reference` and a verifiable keyword. (b) From the real WhatsApp, send a message that triggers the skill keyword. (c) PROOF: the response reflects the content of the skill body (which only loads in the match) — behavior that the agent would NOT have without the skill installed; and if the skill has a reference, check the worker log that `read_skill_reference` was called. (d) Check `skill_activations`: `select skill_name, trigger from skill_activations where organization_id=... order by created_at desc` shows the `hard` activation of the skill in the turn. (e) Counter-proof: send a message WITHOUT the keyword → the skill is NOT active (no line `hard` for it), proving disclosure on demand.
+- [ ] **Step 4: Experience assessment** — is the catalog/screen clear to a layman? Did the skill change the answer in a noticeable and correct way? Any "no" → correct before closing.
+- [ ] **Step 5: Close** — screenshots (screen + conversation) as evidence; **restore** agent config and **remove** test skills from the org (bank + storage) — but KEEP the platform seed (it's catalog, not trash); skills on the living map; update `HANDOFF-harness-evolution.md`; commit `docs(harness-f2): fase 2 fechada com prova real`.

@@ -42,8 +42,8 @@ async function inbound(id = conversation, at?: string, direction = "inbound") {
 async function state(id = conversation) {
   return (await pool.query("select * from conversations where id=$1", [id])).rows[0];
 }
-// A proteção de execução exige o lease real que o worker recebe da fila.
-// Mantemos o assunto testado; só o preparo do turno deixa de inventar JobRow.
+
+
 async function withClaimedJob(
   kind: "inbound_turn" | "followup_turn",
   ct: string,
@@ -87,8 +87,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await pool.end();
 });
-describe("transição real de atendimento", () => {
-  it("duas entradas concorrentes criam uma única demanda; fechar preserva N:N e exige desfecho CAS", async () => {
+describe("real transition of care", () => {
+  it("two competing inputs create a single demand; close preserves N:N and requires CAS outcome", async () => {
     await Promise.all([inbound(), inbound()]);
     const c = await state();
     expect(
@@ -124,10 +124,10 @@ describe("transição real de atendimento", () => {
       ]),
     ).rejects.toMatchObject({ code: "PT409" });
   });
-  it("atrasada reabre pela ordem de CHEGADA; saída não reabre e a reabertura é uma só", async () => {
+  it("late reopens in order of ARRIVAL; exit does not reopen and the reopening is only one", async () => {
     const closed = await state();
-    // 0228 coalesce trabalho ativo por org/conversa. Arma backoff futuro para
-    // provar que a reabertura acorda a fila, sem exigir evento duplicado.
+
+
     const pending = (
       await pool.query(
         `update event_log set next_attempt_at=now()+interval '1 hour'
@@ -138,14 +138,14 @@ describe("transição real de atendimento", () => {
       )
     ).rows;
     expect(pending).toHaveLength(1);
-    const carimbo = async (id: string) =>
+    const stamp = async (id: string) =>
       (await pool.query("select service_revision from messages where id=$1", [id])).rows[0]
         .service_revision;
-    // A fronteira do episódio encerrado, lida enquanto ele ainda está encerrado.
+
     const old = await readCurrentServiceBoundary(pool, GOV_ORG, conversation);
 
-    // Saída não reabre nada: o `fn_service_inbound` devolve cedo em
-    // `m.direction <> 'inbound'` e a fila não é rearmada.
+
+
     await inbound(conversation, undefined, "outbound");
     expect((await state()).status).toBe("closed");
     const stillWaiting = (
@@ -156,18 +156,18 @@ describe("transição real de atendimento", () => {
     ).rows[0];
     expect(stillWaiting.next_attempt_at).toEqual(pending[0].next_attempt_at);
 
-    const atrasada = await inbound(conversation, "2000-01-01");
-    // Com a conversa JÁ reaberta, o guard volta a valer: esta segunda atrasada
-    // (sent_at igual ao fechamento) não cria episódio nenhum.
-    const segundaAtrasada = await inbound(conversation, closed.service_closed_at.toISOString());
+    const late = await inbound(conversation, "2000-01-01");
+
+
+    const secondLate = await inbound(conversation, closed.service_closed_at.toISOString());
 
     const reopened = await state();
     expect(reopened.status).toBe("open");
     expect(Number(reopened.service_revision)).toBe(Number(closed.service_revision) + 1);
     expect(reopened.current_demanda_id).not.toBe(closed.current_demanda_id);
-    expect(await carimbo(atrasada), "a atrasada que reabriu entra no episódio novo").not.toBeNull();
+    expect(await stamp(late), "a atrasada que reabriu entra no episódio novo").not.toBeNull();
     expect(
-      await carimbo(segundaAtrasada),
+      await stamp(secondLate),
       "a segunda atrasada, com a conversa já aberta, fica fora do episódio",
     ).toBeNull();
     await expect(requireCurrentServiceBoundary(pool, old)).rejects.toThrow(
@@ -195,7 +195,7 @@ describe("transição real de atendimento", () => {
     });
     expect(routing[0].next_attempt_at.getTime()).toBeLessThan(pending[0].next_attempt_at.getTime());
   });
-  it("duas entradas concorrentes reabrem a conversa fechada uma vez só", async () => {
+  it("two competing entries reopen the closed conversation once", async () => {
     await close();
     const closed = await state();
     const old = await readCurrentServiceBoundary(pool, GOV_ORG, conversation);
@@ -208,9 +208,9 @@ describe("transição real de atendimento", () => {
       "service_boundary_stale",
     );
   });
-  it("CAS de close obsoleto não fecha nova revisão; escopo forjado é recusado", async () => {
-    // PT409, não 40001 (migration 0514): revisão obsoleta é recusa PERMANENTE, e
-    // 40001 vira HTTP 500 na REST, que é reexecutado sem fim no self-hosted.
+  it("Obsolete close CAS does not close new revision; forged scope is refused", async () => {
+
+
     await expect(
       pool.query("select fn_service_status($1,$2,'closed',1)", [GOV_ORG, conversation]),
     ).rejects.toMatchObject({ code: "PT409", message: "service_stale" });
@@ -231,7 +231,7 @@ describe("transição real de atendimento", () => {
       ),
     ).rejects.toMatchObject({ code: "23503" });
   });
-  it("encerrar demanda invalida só o assunto selecionado; a próxima entrada cria outra", async () => {
+  it("closing demand invalidates only the selected subject; the next entry creates another", async () => {
     const before = await readCurrentServiceBoundary(pool, GOV_ORG, conversation);
     if (!before) throw new Error("boundary");
     await pool.query("select fn_demanda_encerrar($1,$2,$3,'perdida',$4)", [
@@ -246,7 +246,7 @@ describe("transição real de atendimento", () => {
     await inbound();
     expect((await state()).current_demanda_id).not.toBe(before.demanda_id);
   });
-  it("tenant B real não alcança conversa nem pode forjar inbound na conversa A", async () => {
+  it("real tenant B cannot reach conversation nor can forge inbound conversation A", async () => {
     const org = randomUUID(),
       ct = randomUUID(),
       session = randomUUID();
@@ -272,7 +272,7 @@ describe("transição real de atendimento", () => {
       ),
     ).rejects.toMatchObject({ code: "23503" });
   });
-  it("memória operacional deixa checkpoint/diálogo antigo; fatos duráveis permanecem", async () => {
+  it("operational memory leaves old checkpoint/dialog; durable facts remain", async () => {
     const old = await state();
     await pool.query(
       "insert into lead_checkpoints(organization_id,contact_id,commitments,objections,next_action,rolling_summary) values($1,$2,'[]','[]','Cobrar pedido antigo','Pendência antiga')",
@@ -316,7 +316,7 @@ describe("transição real de atendimento", () => {
     ).toContain("manhã");
     expect((await state()).current_demanda_id).not.toBe(old.current_demanda_id);
   });
-  it("origem autorizada usa snapshot CAS: evento antigo não atravessa fechar/reabrir", async () => {
+  it("authorized source uses CAS snapshot: old event does not cross close/reopen", async () => {
     const { rows } = await pool.query("select fn_service_observe($1,$2) snapshot", [
       GOV_ORG,
       contact,
@@ -334,7 +334,7 @@ describe("transição real de atendimento", () => {
     ]);
     expect(started.rows[0].boundary.contact_id).toBe(contact);
   });
-  it("primeira iniciativa cria sem demanda; legado ganha início sem certificar mensagens antigas", async () => {
+  it("first initiative creates without demand; legacy begins without certifying old messages", async () => {
     const ct = randomUUID();
     await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,$3)", [
       ct,
@@ -386,7 +386,7 @@ describe("transição real de atendimento", () => {
     expect(reopened.status).toBe("open");
     expect(reopened.demanda_id).toBeNull();
   });
-  it("grupo coerente persiste sem demanda/reabertura; tenant forjado continua recusado", async () => {
+  it("coherent group persists without demand/reopening; forged tenant remains refused", async () => {
     const group = randomUUID();
     await pool.query(
       "insert into conversations(id,organization_id,channel_session_id,contact_id,is_group,group_chat_id,status) values($1,$2,$3,$4,true,'123@g.us','closed')",
@@ -405,19 +405,19 @@ describe("transição real de atendimento", () => {
     ).toBeNull();
     await expect(insert(randomUUID())).rejects.toMatchObject({ code: "23503" });
   });
-  it("colisão de conversas não aborta a fusão: mensagem passa inteira, a conversa fica na lápide e é anunciada", async () => {
+  it("collision of conversations does not abort the merge: the message passes in one piece, the conversation remains on the tombstone and is announced", async () => {
     const a = randomUUID(),
       b = randomUUID();
-    const convA = randomUUID(),
+    const conv = randomUUID(),
       convB = randomUUID();
     await pool.query(
       "insert into contacts(id,organization_id,display_name) values($1,$3,'A'),($2,$3,'B')",
       [a, b, GOV_ORG],
     );
-    // As duas pontas na MESMA sessão de canal — a forma da duplicata real.
+
     await pool.query(
       "insert into conversations(id,organization_id,contact_id,channel_session_id,status) values($1,$2,$3,$4,'open')",
-      [convA, GOV_ORG, a, GOV_SESSION],
+      [conv, GOV_ORG, a, GOV_SESSION],
     );
     await pool.query(
       "insert into conversations(id,organization_id,contact_id,channel_session_id,status) values($1,$2,$3,$4,'closed')",
@@ -439,16 +439,16 @@ describe("transição real de atendimento", () => {
       [GOV_ORG, b, convB, revB],
     );
 
-    const resultado = (
+    const resultLocal = (
       await pool.query("select fn_mesclar_contatos($1,$2,$3) as r", [GOV_ORG, a, [b]])
     ).rows[0].r as {
       repontado: Record<string, number>;
       nao_repontado: Record<string, number>;
     };
 
-    expect(resultado.repontado["messages.contact_id"], "as mensagens passam inteiras").toBe(2);
+    expect(resultLocal.repontado["messages.contact_id"], "as mensagens passam inteiras").toBe(2);
     expect(
-      resultado.nao_repontado["conversations.contact_id"],
+      resultLocal.nao_repontado["conversations.contact_id"],
       "a conversa que colide fica para trás — e a função DIZ quantas",
     ).toBe(1);
     expect(
@@ -466,10 +466,10 @@ describe("transição real de atendimento", () => {
       "o perdedor virou lápide apontando para quem ficou",
     ).toBe(a);
 
-    // A fronteira do vencedor não herda o checkpoint que ficou na outra conversa.
-    const fronteira = await readCurrentServiceBoundary(pool, GOV_ORG, convA);
-    if (!fronteira) throw new Error("fronteira do vencedor ausente");
-    await withClaimedJob("inbound_turn", a, fronteira, async () => {
+
+    const boundaryLocal = await readCurrentServiceBoundary(pool, GOV_ORG, conv);
+    if (!boundaryLocal) throw new Error("fronteira do vencedor ausente");
+    await withClaimedJob("inbound_turn", a, boundaryLocal, async () => {
       expect(
         await latestCheckpoint(pool, GOV_ORG, a),
         "o checkpoint amarrado à conversa da lápide não entra na fronteira do vencedor",
@@ -477,7 +477,7 @@ describe("transição real de atendimento", () => {
     });
   });
 
-  it("checkpoint vigente sem demanda é recuperado; fechar/reabrir o exclui", async () => {
+  it("current checkpoint without demand is recovered; close/reopen deletes it", async () => {
     await close();
     await pool.query("select fn_service_begin($1,$2,$3)", [GOV_ORG, contact, GOV_SESSION]);
     const current = await readCurrentServiceBoundary(pool, GOV_ORG, conversation);
@@ -500,7 +500,7 @@ describe("transição real de atendimento", () => {
       expect(await latestCheckpoint(pool, GOV_ORG, contact)).toBeNull();
     });
   });
-  it("memória inclui duas entradas pós-fechamento fora de ordem, excluindo passado", async () => {
+  it("memory includes two post-closing entries out of order, excluding past", async () => {
     await close();
     const ended = await state();
     const floor = ended.service_closed_at.getTime();
@@ -525,7 +525,7 @@ describe("transição real de atendimento", () => {
     expect(JSON.stringify(result)).toContain("ENTRADA_T1_ATRASADA");
     expect(JSON.stringify(result)).not.toContain("PASSADO_EXCLUIDO");
   });
-  it("mescla e inbound concorrentes terminam sem inverter FK/mutex e sem mensagem na lápide", async () => {
+  it("merge and inbound competitors end without inverting FK/mutex and without a message on the tombstone", async () => {
     const winner = randomUUID();
     await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,$3)", [
       winner,
@@ -570,7 +570,7 @@ describe("transição real de atendimento", () => {
   });
 });
 
-it("resposta stale e aviso são atômicos: falha no aviso permite retry sem duplicar", async () => {
+it("stale response and warning are atomic: warning failure allows retry without duplication", async () => {
   const caseId = randomUUID();
   await pool.query(
     "insert into agent_cases(id,organization_id,conversation_id,title,summary,blocker) values($1,$2,$3,'Caso','Resumo','Humano')",

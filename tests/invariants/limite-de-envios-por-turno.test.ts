@@ -27,7 +27,7 @@ const SESSION = "dddddddd-0000-4000-8000-000000000003";
 const CONV = "dddddddd-0000-4000-8000-000000000004";
 const MSG = "dddddddd-0000-4000-8000-000000000005";
 
-interface EnvioCapturado {
+interface SendCapturado {
   body: string;
 }
 
@@ -39,10 +39,10 @@ type Modules = {
 };
 let m: Modules;
 
-let enviados: EnvioCapturado[] = [];
-/** Todo resultado de tool que o modelo VIU — inclui repetição entre steps, de propósito
- * (o que importa é que o bloqueio apareceu em algum lugar, não em qual exatamente). */
-let resultadosVistos: unknown[] = [];
+let sent: SendCapturado[] = [];
+
+
+let resultsSeen: unknown[] = [];
 
 const CHECKPOINT = JSON.stringify({
   commitments: [],
@@ -51,47 +51,47 @@ const CHECKPOINT = JSON.stringify({
   rolling_summary: "turno de teste",
 });
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-function modeloQueInsisteEmMandar(n: number, rotulo: string) {
-  let chamadas = 0;
+function templateThatInsisteInSend(n: number, label: string) {
+  let calls = 0;
   return async (opts: { prompt?: unknown }) => {
     const msgs = (opts.prompt ?? []) as Array<{ role: string; content?: unknown }>;
     for (const msg of msgs) {
       if (!Array.isArray(msg.content)) continue;
-      for (const parte of msg.content as Array<Record<string, unknown>>) {
-        if (parte.type === "tool-result") resultadosVistos.push(parte.output ?? parte);
+      for (const part of msg.content as Array<Record<string, unknown>>) {
+        if (part.type === "tool-result") resultsSeen.push(part.output ?? part);
       }
     }
-    if (chamadas < n) {
-      chamadas += 1;
+    if (calls < n) {
+      calls += 1;
       return {
         content: [
           {
             type: "tool-call" as const,
-            toolCallId: `c${chamadas}`,
+            toolCallId: `c${calls}`,
             toolName: "send_message",
-            input: JSON.stringify({ body: `pergunta de qualificação número ${chamadas} (${rotulo})` }),
+            input: JSON.stringify({ body: `pergunta de qualificação número ${calls} (${label})` }),
           },
         ],
         finishReason: { unified: "tool-calls" as const, raw: undefined },
-        usage: USO,
+        usage: USE,
         warnings: [],
       };
     }
     return {
       content: [{ type: "text" as const, text: CHECKPOINT }],
       finishReason: { unified: "stop" as const, raw: undefined },
-      usage: USO,
+      usage: USE,
       warnings: [],
     };
   };
 }
 
-function montaHandler(doGenerate: unknown, maxSendsPerTurn?: number) {
+function buildsHandler(ofGenerate: unknown, maxSendsPerTurn?: number) {
   return m.createInboundTurnHandler({
     crmCfg: { supabase: {} as never },
     llmCfg: { anthropicApiKey: "fake" } as never,
@@ -112,26 +112,26 @@ function montaHandler(doGenerate: unknown, maxSendsPerTurn?: number) {
       },
     },
     log: m.createLogger(),
-    registry: m.createFakeRegistry(doGenerate as never),
+    registry: m.createFakeRegistry(ofGenerate as never),
     channel: () =>
       ({
         channel: "captura",
-        send: async (i: EnvioCapturado) => {
-          enviados.push(i);
-          return { kind: "sent" as const, idempotencyKey: `k${enviados.length}`, messageId: `m${enviados.length}` };
+        send: async (i: SendCapturado) => {
+          sent.push(i);
+          return { kind: "sent" as const, idempotencyKey: `k${sent.length}`, messageId: `m${sent.length}` };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
         capabilities: () => ({ freeform: true, media: true, audio: true }),
         costPerMessage: () => ({ currency: "BRL", cents: 0 }),
       }) as never,
-    // Terça, 15h BRT: dentro da janela anti-ban (7h-22h) — sem isso o gate `pacing`
-    // vetaria por horário, e o teste mediria o motivo errado.
+
+
     clock: () => new Date("2026-07-28T18:00:00Z"),
     sleep: async () => {},
   });
 }
 
-async function rodaTurno(handler: ReturnType<typeof montaHandler>): Promise<Error | null> {
+async function wheelShift(handler: ReturnType<typeof buildsHandler>): Promise<Error | null> {
   await pool.query("update job_queue set status = 'done' where status = 'pending'");
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "inbound_turn",
@@ -205,42 +205,42 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  enviados = [];
-  resultadosVistos = [];
+  sent = [];
+  resultsSeen = [];
 });
 
-describe("turno completo — send_message chamado repetidamente pelo modelo", () => {
-  it("o modelo insiste 5x e só as 2 primeiras (o teto) saem pro canal", async () => {
-    const erro = await rodaTurno(montaHandler(modeloQueInsisteEmMandar(5, "caso-a"), 2));
-    expect(erro).toBeNull();
+describe("full turn — send_message called repeatedly by the model", () => {
+  it("the model insists 5x and only the first 2 (the ceiling) come out into the canal", async () => {
+    const error = await wheelShift(buildsHandler(templateThatInsisteInSend(5, "caso-a"), 2));
+    expect(error).toBeNull();
 
-    // O teto é o que decide QUANTAS mensagens físicas chegam ao lead — não o modelo.
-    expect(enviados).toHaveLength(2);
-    expect(enviados.map((e) => e.body)).toEqual([
+
+    expect(sent).toHaveLength(2);
+    expect(sent.map((e) => e.body)).toEqual([
       "pergunta de qualificação número 1 (caso-a)",
       "pergunta de qualificação número 2 (caso-a)",
     ]);
 
-    // E o modelo RECEBEU o motivo do bloqueio — sem isto, "bloqueou" não distingue de
-    // "engoliu em silêncio", que é o mesmo defeito medido em produção com outra cara.
-    const vistos = JSON.stringify(resultadosVistos);
-    expect(vistos).toMatch(/max_sends_per_turn/);
-    expect(vistos).toMatch(/encerre o turno/);
+
+
+    const seen = JSON.stringify(resultsSeen);
+    expect(seen).toMatch(/max_sends_per_turn/);
+    expect(seen).toMatch(/encerre o turno/);
   });
 
-  it("sem o knob explícito, o teto padrão (DEFAULT_MAX_SENDS_PER_TURN) ainda protege", async () => {
+  it("without the explicit knob, the default ceiling (DEFAULT_MAX_SENDS_PER_TURN) still protects", async () => {
     const { DEFAULT_MAX_SENDS_PER_TURN } = await import("@/lib/agent-engine/agent/inbound-turn");
-    const erro = await rodaTurno(
-      montaHandler(modeloQueInsisteEmMandar(DEFAULT_MAX_SENDS_PER_TURN + 3, "caso-b")),
+    const error = await wheelShift(
+      buildsHandler(templateThatInsisteInSend(DEFAULT_MAX_SENDS_PER_TURN + 3, "caso-b")),
     );
-    expect(erro).toBeNull();
-    expect(enviados).toHaveLength(DEFAULT_MAX_SENDS_PER_TURN);
+    expect(error).toBeNull();
+    expect(sent).toHaveLength(DEFAULT_MAX_SENDS_PER_TURN);
   });
 
-  it("dentro do teto, nada é bloqueado — a rede não aperta quem manda pouco", async () => {
-    const erro = await rodaTurno(montaHandler(modeloQueInsisteEmMandar(2, "caso-c"), 3));
-    expect(erro).toBeNull();
-    expect(enviados).toHaveLength(2);
-    expect(JSON.stringify(resultadosVistos)).not.toMatch(/max_sends_per_turn/);
+  it("Inside the ceiling, nothing is blocked — the network does not squeeze those who command little", async () => {
+    const error = await wheelShift(buildsHandler(templateThatInsisteInSend(2, "caso-c"), 3));
+    expect(error).toBeNull();
+    expect(sent).toHaveLength(2);
+    expect(JSON.stringify(resultsSeen)).not.toMatch(/max_sends_per_turn/);
   });
 });

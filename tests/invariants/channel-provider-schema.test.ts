@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-function novaOrg(slug: string): string {
+function newOrg(slug: string): string {
   sql(`
     insert into public.organizations (slug, legal_name, display_name)
     values ('${slug}', 'inv 0087', 'inv 0087');
@@ -12,30 +12,30 @@ function novaOrg(slug: string): string {
   return sql(`select id from public.organizations where slug = '${slug}'`).trim();
 }
 
-/** Insere uma sessão como service_role (RLS fora do caminho — o alvo é a constraint). */
+
 function insertSession(org: string, cols: Record<string, string>): string {
-  const nomes = ["organization_id", "webhook_secret_encrypted", ...Object.keys(cols)];
+  const names = ["organization_id", "webhook_secret_encrypted", ...Object.keys(cols)];
   const vals = [`'${org}'`, `'\\x00'::bytea`, ...Object.values(cols)];
   return sql(`
-    insert into public.channel_sessions (${nomes.join(", ")})
+    insert into public.channel_sessions (${names.join(", ")})
     values (${vals.join(", ")});
     select 'ok';
   `);
 }
 
-function erroDe(fn: () => unknown): string {
+function errorOf(fn: () => unknown): string {
   try {
     fn();
   } catch (e) {
-    // execFileSync joga o stderr do psql em `stderr`; a mensagem do Error só traz o exit.
+
     const err = e as { stderr?: Buffer | string; message?: string };
     return String(err.stderr ?? "") + String(err.message ?? "");
   }
   throw new Error("o INSERT passou — a trava não existe neste banco");
 }
 
-describe("0087 · o canal da sessão chega ao clone", () => {
-  it("a coluna existe no baseline, com default 'waha' e not null", () => {
+describe("0087 · the session channel reaches the clone", () => {
+  it("the column exists in the baseline, with default 'waha' and not null", () => {
     expect(
       sql(`select column_default, is_nullable from information_schema.columns
             where table_schema = 'public' and table_name = 'channel_sessions'
@@ -43,7 +43,7 @@ describe("0087 · o canal da sessão chega ao clone", () => {
     ).toBe("'waha'::text|NO");
   });
 
-  it("as três colunas do ramo meta_cloud existem", () => {
+  it("the three columns of the meta_cloud branch exist", () => {
     const cols = sql(`select column_name from information_schema.columns
                        where table_schema = 'public' and table_name = 'channel_sessions'
                          and column_name like 'meta\\_%' order by 1`).split("\n");
@@ -58,73 +58,73 @@ describe("0087 · o canal da sessão chega ao clone", () => {
     ]);
   });
 
-  it("waha_session_name deixou de ser obrigatório — senão meta_cloud é inexprimível", () => {
+  it("waha_session_name is no longer mandatory — otherwise meta_cloud is inexpressible", () => {
     expect(
       sql(`select attnotnull from pg_attribute
             where attrelid = 'public.channel_sessions'::regclass and attname = 'waha_session_name'`),
     ).toBe("f");
   });
 
-  it("sessão meta_cloud sem meta_phone_number_id é RECUSADA pelo banco", () => {
-    const org = novaOrg(`inv-0087-a-${Date.now()}`);
-    const msg = erroDe(() =>
+  it("meta_cloud session without meta_phone_number_id is REFUSED by bank", () => {
+    const org = newOrg(`inv-0087-a-${Date.now()}`);
+    const msg = errorOf(() =>
       insertSession(org, { provider: `'meta_cloud'`, waha_session_name: "null" }),
     );
     expect(msg).toMatch(/channel_sessions_provider_ref_check/);
   });
 
-  it("sessão waha sem waha_session_name é RECUSADA — a união vale nos DOIS ramos", () => {
-    const org = novaOrg(`inv-0087-b-${Date.now()}`);
-    const msg = erroDe(() => insertSession(org, { waha_session_name: "null" }));
+  it("waha session without waha_session_name is REFUSED — the union is valid in BOTH branches", () => {
+    const org = newOrg(`inv-0087-b-${Date.now()}`);
+    const msg = errorOf(() => insertSession(org, { waha_session_name: "null" }));
     expect(msg).toMatch(/channel_sessions_provider_ref_check/);
   });
 
-  it("provider fora do vocabulário é RECUSADO", () => {
-    const org = novaOrg(`inv-0087-c-${Date.now()}`);
-    const msg = erroDe(() =>
+  it("provider outside the vocabulary is REFUSED", () => {
+    const org = newOrg(`inv-0087-c-${Date.now()}`);
+    const msg = errorOf(() =>
       insertSession(org, { provider: `'canal_inexistente'`, waha_session_name: `'s-c'` }),
     );
     expect(msg).toMatch(/channel_sessions_provider_check/);
   });
 
-  it("o mesmo número em DOIS providers na mesma org é RECUSADO", () => {
-    const org = novaOrg(`inv-0087-d-${Date.now()}`);
-    const fone = `'+5531999998888'`;
-    insertSession(org, { waha_session_name: `'s-d1'`, phone_number: fone });
-    const msg = erroDe(() =>
+  it("the same number in TWO providers in the same org is REFUSED", () => {
+    const org = newOrg(`inv-0087-d-${Date.now()}`);
+    const phone = `'+5531999998888'`;
+    insertSession(org, { waha_session_name: `'s-d1'`, phone_number: phone });
+    const msg = errorOf(() =>
       insertSession(org, {
         provider: `'meta_cloud'`,
         waha_session_name: "null",
         meta_phone_number_id: `'123456'`,
-        phone_number: fone,
+        phone_number: phone,
       }),
     );
     expect(msg).toMatch(/channel_sessions_phone_per_org_unique/);
   });
 
-  it("o vocabulário do CHECK é o mesmo do ChannelProvider em lib/channels/types.ts", () => {
+  it("CHECK vocabulary is the same as ChannelProvider in lib/channels/types.ts", () => {
     const def = sql(`select pg_get_constraintdef(oid) from pg_constraint
                       where conrelid = 'public.channel_sessions'::regclass
                         and conname = 'channel_sessions_provider_check'`);
-    const doBanco = [...def.matchAll(/'([^']+)'::text/g)].map((m) => m[1]!).sort();
-    expect(doBanco.length).toBeGreaterThan(0);
+    const ofDatabase = [...def.matchAll(/'([^']+)'::text/g)].map((m) => m[1]!).sort();
+    expect(ofDatabase.length).toBeGreaterThan(0);
 
-    const fonte = readFileSync("lib/channels/types.ts", "utf8");
-    const decl = /type\s+ChannelProvider\s*=([^;]*);/s.exec(fonte);
+    const source = readFileSync("lib/channels/types.ts", "utf8");
+    const decl = /type\s+ChannelProvider\s*=([^;]*);/s.exec(source);
     if (!decl) {
       throw new Error(
         "extrator: não achei `type ChannelProvider = ...` em lib/channels/types.ts. " +
           "Corrigir o extrator é o conserto; apagar a asserção NÃO.",
       );
     }
-    const doTs = [...decl[1]!.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]!).sort();
-    expect(doTs.length).toBeGreaterThan(0);
+    const ofTs = [...decl[1]!.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]!).sort();
+    expect(ofTs.length).toBeGreaterThan(0);
 
-    expect(doTs).toEqual(doBanco);
+    expect(ofTs).toEqual(ofDatabase);
   });
 
-  it("o arquivo do webhook aceita o robô do Telegram (9342): o corpo cru não se perde", () => {
-    const org = novaOrg(`inv-0087-tg-${Date.now()}`);
+  it("the webhook file accepts the Telegram robot (9342): the raw body is not lost", () => {
+    const org = newOrg(`inv-0087-tg-${Date.now()}`);
     expect(
       sql(`
         insert into public.webhook_events_log (organization_id, provider, raw_body, valid_signature, status, received_at)
@@ -132,18 +132,18 @@ describe("0087 · o canal da sessão chega ao clone", () => {
         select count(*) from public.webhook_events_log where organization_id = '${org}' and provider = 'telegram';
       `).split("\n").pop(),
     ).toBe("1");
-    // E a guarda continua: provedor que ninguém decidiu segue recusado.
-    const msg = erroDe(() =>
+
+    const msg = errorOf(() =>
       sql(`insert into public.webhook_events_log (organization_id, provider, raw_body, valid_signature, status, received_at)
            values ('${org}', 'canal_inexistente', '{}', true, 'received', now()); select 'ok';`),
     );
     expect(msg).toMatch(/webhook_events_log_provider_check/);
   });
 
-  it("sessões meta_cloud convivem: a UNIQUE de waha_session_name não barra NULLs", () => {
-    // Consequência do `drop not null` que passa despercebida até o segundo número
-    // Cloud API não entrar: no Postgres NULLs são distintos entre si numa UNIQUE.
-    const org = novaOrg(`inv-0087-e-${Date.now()}`);
+  it("meta_cloud sessions coexist: the UNIQUE of waha_session_name does not bar NULLs", () => {
+
+
+    const org = newOrg(`inv-0087-e-${Date.now()}`);
     insertSession(org, {
       provider: `'meta_cloud'`,
       waha_session_name: "null",

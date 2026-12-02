@@ -29,12 +29,12 @@ vi.mock("@/lib/agent-engine/edge/crm/send-ledger", () => ({
 
 const ORG = "org-1";
 const LEAD = "lead-1";
-const CONVERSA = "conversa-1";
-const CANAL = "canal-1";
-const MODELO_ID = "22222222-2222-4222-8222-222222222222";
-const HORA = 3_600_000;
+const CONVERSATION = "conversa-1";
+const CHANNEL = "canal-1";
+const TEMPLATE_ID = "22222222-2222-4222-8222-222222222222";
+const HOUR = 3_600_000;
 
-const boundary = { organization_id: ORG, contact_id: LEAD, conversation_id: CONVERSA, service_revision: 1, demanda_id: null, demanda_revision: null };
+const boundary = { organization_id: ORG, contact_id: LEAD, conversation_id: CONVERSATION, service_revision: 1, demanda_id: null, demanda_revision: null };
 
 function job(payload: Record<string, unknown>): JobRow {
   return {
@@ -62,28 +62,28 @@ function job(payload: Record<string, unknown>): JobRow {
   } as JobRow;
 }
 
-const CORPO = "Olá! Ainda pensando na cafeteira? Sai por R$ 169,90. Quer que a gente reserve?";
+const BODY = "Olá! Ainda pensando na cafeteira? Sai por R$ 169,90. Quer que a gente reserve?";
 
-interface Cenario {
-  /** corpo em `message_templates` (texto pronto) */
+interface Scenario {
+
   texto?: string;
-  /** a linha do modelo do canal, ou ausente */
+
   modelo?: { status: string; texto?: string };
-  /** último inbound da conversa, em horas atrás (`null` = nunca escreveu) */
+
   ultimoInboundHa?: number | null;
-  /** o contato, para as variáveis de nome */
+
   contato?: { name: string | null; display_name?: string | null };
-  /** `custom_fields` do negócio mais recente */
+
   negocio?: Record<string, unknown>;
 }
 
-function fakePool(c: Cenario) {
+function fakePool(c: Scenario) {
   const query = vi.fn(async (sql: string): Promise<{ rows: Array<Record<string, unknown>> }> => {
     if (sql.includes("d.fechada_em::text")) return { rows: [{ ...boundary, status: "open", demanda_fechada_em: null }] };
-    // A ordem importa: a definição da conexão e a janela citam outras tabelas no corpo.
+
     if (/from meta_templates t/.test(sql)) {
       return c.modelo
-        ? { rows: [{ components: [{ type: "BODY", text: c.modelo.texto ?? CORPO }], parameter_format: "POSITIONAL", status: c.modelo.status }] }
+        ? { rows: [{ components: [{ type: "BODY", text: c.modelo.texto ?? BODY }], parameter_format: "POSITIONAL", status: c.modelo.status }] }
         : { rows: [] };
     }
     if (/select name, language from meta_templates/.test(sql)) {
@@ -91,17 +91,17 @@ function fakePool(c: Cenario) {
     }
     if (/from message_templates/.test(sql)) return { rows: c.texto ? [{ body: c.texto }] : [] };
     if (/from channel_sessions s/.test(sql)) {
-      const ha = c.ultimoInboundHa;
+      const ago = c.ultimoInboundHa;
       return {
-        rows: [{ provider: "zernio", last_inbound_at: ha === null || ha === undefined ? null : new Date(Date.now() - ha * HORA) }],
+        rows: [{ provider: "zernio", last_inbound_at: ago === null || ago === undefined ? null : new Date(Date.now() - ago * HOUR) }],
       };
     }
-    if (/from conversations/.test(sql)) return { rows: [{ id: CONVERSA, channel_session_id: CANAL, archived_at: null }] };
+    if (/from conversations/.test(sql)) return { rows: [{ id: CONVERSATION, channel_session_id: CHANNEL, archived_at: null }] };
     if (/select name, display_name from contacts/.test(sql)) {
       return { rows: c.contato ? [{ display_name: null, ...c.contato }] : [] };
     }
     if (/select custom_fields from crm_leads/.test(sql)) return { rows: c.negocio ? [{ custom_fields: c.negocio }] : [] };
-    // A inscrição viva que o handler consulta ANTES do envio (guard da #1913).
+
     if (sql.includes("select current_node_id, status from followup_enrollments")) {
       return { rows: [{ current_node_id: "passo", status: "active" }] };
     }
@@ -111,33 +111,33 @@ function fakePool(c: Cenario) {
 }
 
 function deps() {
-  const send = vi.fn(async (_input: Record<string, unknown>) => ({ ok: true }));
-  const completeFollowupTurn = vi.fn(async () => undefined);
+  const send = vi.fn(async (input: Record<string, unknown>) => ({ ok: true }));
+  const completeFollowUpTurn = vi.fn(async () => undefined);
   const d = {
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
     crmCfg: {},
     llmCfg: {},
     knobs: {},
     channel: () => ({ send }),
-    completeFollowupTurn,
+    completeFollowupTurn: completeFollowUpTurn,
   } as never;
-  return { d, send, completeFollowupTurn };
+  return { d, send, completeFollowupTurn: completeFollowUpTurn };
 }
 
-function resultado(completeFollowupTurn: ReturnType<typeof vi.fn>): { kind: string; reason?: string } {
-  const entrada = (completeFollowupTurn.mock.calls[0] as unknown[] | undefined)?.[1] as { result: { kind: string; reason?: string } } | undefined;
-  return entrada?.result ?? { kind: "(não chamou)" };
+function result(completeFollowUpTurn: ReturnType<typeof vi.fn>): { kind: string; reason?: string } {
+  const entry = (completeFollowUpTurn.mock.calls[0] as unknown[] | undefined)?.[1] as { result: { kind: string; reason?: string } } | undefined;
+  return entry?.result ?? { kind: "(não chamou)" };
 }
 
-let criarHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
+let createHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
 
 beforeAll(async () => {
-  ({ createFollowupTurnHandler: criarHandler } = await import("@/lib/agent-engine/agent/followup-turn"));
+  ({ createFollowupTurnHandler: createHandler } = await import("@/lib/agent-engine/agent/followup-turn"));
 }, 60_000);
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-10-20T15:00:00.000Z")); // terça, 12h em São Paulo
+  vi.setSystemTime(new Date("2026-10-20T15:00:00.000Z"));
 });
 afterAll(() => {
   vi.useRealTimers();
@@ -148,46 +148,46 @@ beforeEach(() => {
   runAgentTurn.mockClear();
 });
 
-describe("passo `template` apontado para um modelo aprovado do canal", () => {
-  it("⭐ sai como MODELO: a cadeia sabe que é modelo e o canal recebe nome e idioma", async () => {
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(job({ template_id: MODELO_ID }), fakePool({ modelo: { status: "APPROVED" }, ultimoInboundHa: 72 }), { workerId: "w1" });
+describe("step `template` pointed to an approved model of the channel", () => {
+  it("⭐ comes out as a MODEL: the chain knows that you are a model and the channel receives a name and language", async () => {
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(job({ template_id: TEMPLATE_ID }), fakePool({ modelo: { status: "APPROVED" }, ultimoInboundHa: 72 }), { workerId: "w1" });
 
     expect(runBeforeSend).toHaveBeenCalledTimes(1);
-    const cadeia = runBeforeSend.mock.calls[0]![0];
-    expect(cadeia.isTemplate).toBe(true);
-    expect(cadeia.body).toBe(CORPO);
+    const chain = runBeforeSend.mock.calls[0]![0];
+    expect(chain.isTemplate).toBe(true);
+    expect(chain.body).toBe(BODY);
     expect(send.mock.calls[0]![0].template).toEqual({ name: "lembrete_cafeteira", language: "es", values: {} });
-    expect(resultado(completeFollowupTurn).kind).toBe("sent");
+    expect(result(completeFollowUpTurn).kind).toBe("sent");
   });
 
-  it("modelo ainda em análise: o passo é pulado com o motivo, sem tocar na cadeia", async () => {
-    const { d, completeFollowupTurn } = deps();
-    await criarHandler(d)(job({ template_id: MODELO_ID }), fakePool({ modelo: { status: "PENDING" } }), { workerId: "w1" });
+  it("model still under analysis: the step is skipped with the reason, without touching the chain", async () => {
+    const { d, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(job({ template_id: TEMPLATE_ID }), fakePool({ modelo: { status: "PENDING" } }), { workerId: "w1" });
 
     expect(runBeforeSend).not.toHaveBeenCalled();
-    const r = resultado(completeFollowupTurn);
+    const r = result(completeFollowUpTurn);
     expect(r.kind).toBe("skipped");
     expect(r.reason).toContain("PENDING");
   });
 
-  it("modelo com variável e SEM origem escolhida no passo: pulado, e o motivo diz qual", async () => {
-    const { d, completeFollowupTurn } = deps();
-    await criarHandler(d)(
-      job({ template_id: MODELO_ID }),
+  it("model with variable and WITHOUT origin chosen in step: skipped, and the reason says which", async () => {
+    const { d, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(
+      job({ template_id: TEMPLATE_ID }),
       fakePool({ modelo: { status: "APPROVED", texto: "Hola {{1}}, ¿seguís interesado?" } }),
       { workerId: "w1" },
     );
 
     expect(runBeforeSend).not.toHaveBeenCalled();
-    const r = resultado(completeFollowupTurn);
+    const r = result(completeFollowUpTurn);
     expect(r.kind).toBe("skipped");
     expect(r.reason).toContain("{{1}} without a source");
   });
 
-  it("controle: texto pronto de Ajustes → Modelos continua saindo como TEXTO", async () => {
+  it("control: ready text from Settings → Templates continues to appear as TEXT", async () => {
     const { d, send } = deps();
-    await criarHandler(d)(job({ template_id: MODELO_ID }), fakePool({ texto: "oi, tudo bem?" }), { workerId: "w1" });
+    await createHandler(d)(job({ template_id: TEMPLATE_ID }), fakePool({ texto: "oi, tudo bem?" }), { workerId: "w1" });
 
     expect(runBeforeSend).toHaveBeenCalledTimes(1);
     expect(runBeforeSend.mock.calls[0]![0].isTemplate).toBeUndefined();
@@ -195,73 +195,73 @@ describe("passo `template` apontado para um modelo aprovado do canal", () => {
   });
 });
 
-describe("plano B da mensagem por IA (`fallback_template_id`)", () => {
-  const PASSO_IA = { prompt_hint: "Retomá la charla", fallback_template_id: MODELO_ID };
+describe("AI message plan B (`fallback_template_id`)", () => {
+  const STEP_IA = { prompt_hint: "Retomá la charla", fallback_template_id: TEMPLATE_ID };
 
-  it("⭐ janela de 24 h FECHADA: sai o modelo aprovado e a IA não é chamada", async () => {
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(job(PASSO_IA), fakePool({ modelo: { status: "APPROVED" }, ultimoInboundHa: 30 }), { workerId: "w1" });
+  it("⭐ 24 hour window CLOSED: the approved model leaves and the AI is not called", async () => {
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(job(STEP_IA), fakePool({ modelo: { status: "APPROVED" }, ultimoInboundHa: 30 }), { workerId: "w1" });
 
     expect(runAgentTurn).not.toHaveBeenCalled();
     expect(runBeforeSend.mock.calls[0]![0].isTemplate).toBe(true);
     expect(send.mock.calls[0]![0].template).toEqual({ name: "lembrete_cafeteira", language: "es", values: {} });
-    expect(resultado(completeFollowupTurn).kind).toBe("sent");
+    expect(result(completeFollowUpTurn).kind).toBe("sent");
   });
 
-  it("⭐ janela ABERTA: a IA escreve, como sempre — o plano B não passa na frente", async () => {
+  it("⭐ OPEN window: the AI writes, as always — plan B doesn’t get ahead", async () => {
     const { d } = deps();
-    await criarHandler(d)(job(PASSO_IA), fakePool({ modelo: { status: "APPROVED" }, ultimoInboundHa: 2 }), { workerId: "w1" });
+    await createHandler(d)(job(STEP_IA), fakePool({ modelo: { status: "APPROVED" }, ultimoInboundHa: 2 }), { workerId: "w1" });
 
     expect(runAgentTurn).toHaveBeenCalledTimes(1);
     expect(runBeforeSend).not.toHaveBeenCalled();
   });
 
-  it("plano B apontado para texto pronto (legado): segue para a IA, que é o que sempre fez", async () => {
-    // Texto livre seria recusado pela mesma janela fechada — trocá-lo pela IA
-    // não perderia nada, e pular a IA por ele seria regressão.
+  it("plan B aimed at ready text (legacy): goes to AI, which is what it has always done", async () => {
+
+
     const { d } = deps();
-    await criarHandler(d)(job(PASSO_IA), fakePool({ texto: "oi", ultimoInboundHa: 30 }), { workerId: "w1" });
+    await createHandler(d)(job(STEP_IA), fakePool({ texto: "oi", ultimoInboundHa: 30 }), { workerId: "w1" });
 
     expect(runAgentTurn).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("passo `template` com variáveis, preenchidas pelo contato e pelo negócio", () => {
-  const PEDIDO = "Olá {{1}}! Recebemos seu pedido: {{2}} por {{3}}.";
-  const MAPA = {
+describe("step `template` with variables, filled by the contact and the deal", () => {
+  const ORDER = "Olá {{1}}! Recebemos seu pedido: {{2}} por {{3}}.";
+  const MAP = {
     "1": { kind: "contact_first_name" },
     "2": { kind: "lead_custom", key: "produto_nome" },
     "3": { kind: "lead_custom", key: "preco_texto" },
   };
-  const NEGOCIO = { produto_nome: "Cafeteira Elétrica", preco_texto: "R$ 189,90", produto: "cafeteira-eletrica" };
+  const DEAL = { produto_nome: "Cafeteira Elétrica", preco_texto: "R$ 189,90", produto: "cafeteira-eletrica" };
 
-  it("⭐ cada {{n}} sai com o dado do contato e do negócio — no corpo e no que o canal recebe", async () => {
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(
-      job({ template_id: MODELO_ID, template_values: MAPA }),
-      fakePool({ modelo: { status: "APPROVED", texto: PEDIDO }, contato: { name: "Maria José Pereira" }, negocio: NEGOCIO }),
+  it("⭐ each {{n}} leaves with the contact and business data — in the body and in what the channel receives", async () => {
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(
+      job({ template_id: TEMPLATE_ID, template_values: MAP }),
+      fakePool({ modelo: { status: "APPROVED", texto: ORDER }, contato: { name: "Maria José Pereira" }, negocio: DEAL }),
       { workerId: "w1" },
     );
 
     expect(runBeforeSend).toHaveBeenCalledTimes(1);
-    const cadeia = runBeforeSend.mock.calls[0]![0];
-    expect(cadeia.isTemplate).toBe(true);
-    // Os gates de conteúdo avaliam o texto que o cliente lê, não o marcador.
-    expect(cadeia.body).toBe("Olá Maria! Recebemos seu pedido: Cafeteira Elétrica por R$ 189,90.");
+    const chain = runBeforeSend.mock.calls[0]![0];
+    expect(chain.isTemplate).toBe(true);
+
+    expect(chain.body).toBe("Olá Maria! Recebemos seu pedido: Cafeteira Elétrica por R$ 189,90.");
     expect(send.mock.calls[0]![0].template).toEqual({
       name: "lembrete_cafeteira",
       language: "es",
       values: { "1": "Maria", "2": "Cafeteira Elétrica", "3": "R$ 189,90" },
     });
-    expect(resultado(completeFollowupTurn).kind).toBe("sent");
+    expect(result(completeFollowUpTurn).kind).toBe("sent");
   });
 
-  it("campo vazio no negócio deste contato: pulado, sem parâmetro em branco, e o motivo nomeia o campo", async () => {
-    const { d, completeFollowupTurn } = deps();
-    await criarHandler(d)(
-      job({ template_id: MODELO_ID, template_values: MAPA }),
+  it("empty field in this contact's deal: skipped, no blank parameter, and the reason names the field", async () => {
+    const { d, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(
+      job({ template_id: TEMPLATE_ID, template_values: MAP }),
       fakePool({
-        modelo: { status: "APPROVED", texto: PEDIDO },
+        modelo: { status: "APPROVED", texto: ORDER },
         contato: { name: "Maria" },
         negocio: { preco_texto: "R$ 189,90" },
       }),
@@ -269,73 +269,73 @@ describe("passo `template` com variáveis, preenchidas pelo contato e pelo negó
     );
 
     expect(runBeforeSend).not.toHaveBeenCalled();
-    const r = resultado(completeFollowupTurn);
+    const r = result(completeFollowUpTurn);
     expect(r.kind).toBe("skipped");
     expect(r.reason).toContain('deal field "produto_nome"');
   });
 
-  it("contato sem nome de gente (só o número): o {{1}} do nome não sai em branco", async () => {
-    const { d, completeFollowupTurn } = deps();
-    await criarHandler(d)(
-      job({ template_id: MODELO_ID, template_values: MAPA }),
-      fakePool({ modelo: { status: "APPROVED", texto: PEDIDO }, contato: { name: "+5511987654321" }, negocio: NEGOCIO }),
+  it("contact without personal name (just the number): the {{1}} in the name is not left blank", async () => {
+    const { d, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(
+      job({ template_id: TEMPLATE_ID, template_values: MAP }),
+      fakePool({ modelo: { status: "APPROVED", texto: ORDER }, contato: { name: "+5511987654321" }, negocio: DEAL }),
       { workerId: "w1" },
     );
 
     expect(runBeforeSend).not.toHaveBeenCalled();
-    expect(resultado(completeFollowupTurn).reason).toContain("contact's first name");
+    expect(result(completeFollowUpTurn).reason).toContain("contact's first name");
   });
 
-  it("valor com quebra de linha vira uma linha só — a plataforma recusa parâmetro com \\n", async () => {
+  it("value with line break becomes a single line — the platform refuses parameter with \\n", async () => {
     const { d, send } = deps();
-    await criarHandler(d)(
-      job({ template_id: MODELO_ID, template_values: MAPA }),
+    await createHandler(d)(
+      job({ template_id: TEMPLATE_ID, template_values: MAP }),
       fakePool({
-        modelo: { status: "APPROVED", texto: PEDIDO },
+        modelo: { status: "APPROVED", texto: ORDER },
         contato: { name: "Ana" },
-        negocio: { ...NEGOCIO, produto_nome: "Cafeteira\n   elétrica   inox" },
+        negocio: { ...DEAL, produto_nome: "Cafeteira\n   elétrica   inox" },
       }),
       { workerId: "w1" },
     );
 
-    const enviado = send.mock.calls[0]![0].template as { values: Record<string, string> };
-    expect(enviado.values["2"]).toBe("Cafeteira elétrica inox");
+    const sent = send.mock.calls[0]![0].template as { values: Record<string, string> };
+    expect(sent.values["2"]).toBe("Cafeteira elétrica inox");
   });
 
-  it("o plano B da IA não tem mapa: modelo com variável segue recusado ali", async () => {
-    const { d, completeFollowupTurn } = deps();
-    await criarHandler(d)(
-      job({ prompt_hint: "Retomá la charla", fallback_template_id: MODELO_ID }),
-      fakePool({ modelo: { status: "APPROVED", texto: PEDIDO }, ultimoInboundHa: 30, contato: { name: "Ana" }, negocio: NEGOCIO }),
+  it("AI plan B has no map: model with variable remains rejected there", async () => {
+    const { d, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(
+      job({ prompt_hint: "Retomá la charla", fallback_template_id: TEMPLATE_ID }),
+      fakePool({ modelo: { status: "APPROVED", texto: ORDER }, ultimoInboundHa: 30, contato: { name: "Ana" }, negocio: DEAL }),
       { workerId: "w1" },
     );
 
     expect(runBeforeSend).not.toHaveBeenCalled();
-    expect(resultado(completeFollowupTurn).kind).toBe("skipped");
+    expect(result(completeFollowUpTurn).kind).toBe("skipped");
   });
 });
 
-describe("passo de texto fixo com mídia (#2734)", () => {
-  const URL_DA_MIDIA = "https://cdn.exemplo.com/oferta.png";
+describe("fixed text pass with media (#2734)", () => {
+  const URL_OF_MEDIA = "https://cdn.exemplo.com/oferta.png";
 
-  it("⭐ janela de 24 h FECHADA: o passo é pulado com o motivo e o canal não é chamado — nem com o texto", async () => {
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(
-      job({ fixed_body: "Olha a oferta", fixed_media_url: URL_DA_MIDIA }),
+  it("⭐ 24 hour window CLOSED: the step is skipped with the reason and the channel is not called — not even with the text", async () => {
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(
+      job({ fixed_body: "Olha a oferta", fixed_media_url: URL_OF_MEDIA }),
       fakePool({ ultimoInboundHa: 30 }),
       { workerId: "w1" },
     );
 
     expect(send).not.toHaveBeenCalled();
     expect(runBeforeSend).not.toHaveBeenCalled();
-    const r = resultado(completeFollowupTurn);
+    const r = result(completeFollowUpTurn);
     expect(r.kind).toBe("skipped");
     expect(r.reason).toContain("This channel's 24-hour window is closed:");
   });
 
-  it("URL de tipo não identificável: o passo é RECUSADO com o motivo, sem tocar na cadeia", async () => {
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(
+  it("Unidentifiable type URL: step is REFUSED with reason without touching string", async () => {
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(
       job({ fixed_body: "Segue o contrato", fixed_media_url: "https://cdn.exemplo.com/contrato-sem-tipo" }),
       fakePool({ ultimoInboundHa: 2 }),
       { workerId: "w1" },
@@ -343,14 +343,14 @@ describe("passo de texto fixo com mídia (#2734)", () => {
 
     expect(send).not.toHaveBeenCalled();
     expect(runBeforeSend).not.toHaveBeenCalled();
-    const r = resultado(completeFollowupTurn);
+    const r = result(completeFollowUpTurn);
     expect(r.kind).toBe("skipped");
     expect(r.reason).toContain("an image");
   });
 
-  it("#2972 — o `.docx` deixou de ser recusa: sai como mídia, com o texto de legenda", async () => {
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(
+  it("#2972 — `.docx` is no longer a refusal: it comes out as media, with the caption text", async () => {
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(
       job({ fixed_body: "Segue o contrato", fixed_media_url: "https://cdn.exemplo.com/contrato.docx" }),
       fakePool({ ultimoInboundHa: 2 }),
       { workerId: "w1" },
@@ -358,20 +358,20 @@ describe("passo de texto fixo com mídia (#2734)", () => {
 
     expect(send).toHaveBeenCalledTimes(1);
     expect(runBeforeSend).toHaveBeenCalled();
-    const r = resultado(completeFollowupTurn);
+    const r = result(completeFollowUpTurn);
     expect(r.kind).toBe("sent");
   });
 
-  it("controle: janela ABERTA — sai como mídia, com o texto de legenda", async () => {
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(
-      job({ fixed_body: "Olha a oferta", fixed_media_url: URL_DA_MIDIA }),
+  it("control: OPEN window — outputs as media, with caption text", async () => {
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(
+      job({ fixed_body: "Olha a oferta", fixed_media_url: URL_OF_MEDIA }),
       fakePool({ ultimoInboundHa: 2 }),
       { workerId: "w1" },
     );
 
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0]![0]).toMatchObject({ body: "Olha a oferta", media: { url: URL_DA_MIDIA, mime: "image/png", type: "image" } });
-    expect(resultado(completeFollowupTurn).kind).toBe("sent");
+    expect(send.mock.calls[0]![0]).toMatchObject({ body: "Olha a oferta", media: { url: URL_OF_MEDIA, mime: "image/png", type: "image" } });
+    expect(result(completeFollowUpTurn).kind).toBe("sent");
   });
 });

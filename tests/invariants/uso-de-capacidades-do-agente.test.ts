@@ -12,17 +12,17 @@ const pool = new pg.Pool({
   max: 2,
 });
 
-const ORG_A = "a5500000-0000-4000-8000-000000000001";
+const ORG = "a5500000-0000-4000-8000-000000000001";
 const ORG_B = "a5500000-0000-4000-8000-000000000002";
-const SESSION_A = "a5500000-0000-4000-8000-000000000010";
+const SESSION = "a5500000-0000-4000-8000-000000000010";
 const SESSION_B = "a5500000-0000-4000-8000-000000000011";
-const AGENTE = "a5500000-0000-4000-8000-000000000020";
-const AGENTE_VIZINHO = "a5500000-0000-4000-8000-000000000021";
-const AGENTE_ORG_B = "a5500000-0000-4000-8000-000000000022";
-const VERSAO = "a5500000-0000-4000-8000-000000000030";
+const AGENT = "a5500000-0000-4000-8000-000000000020";
+const AGENT_NEIGHBOR = "a5500000-0000-4000-8000-000000000021";
+const AGENT_ORG_B = "a5500000-0000-4000-8000-000000000022";
+const VERSION = "a5500000-0000-4000-8000-000000000030";
 
-/** Um run e as chamadas de tool que ele auditou. */
-interface RunFalso {
+
+interface RunFalse {
   id: string;
   agentId: string;
   orgId: string;
@@ -31,10 +31,10 @@ interface RunFalso {
   chamadas: Array<{ tool: string; ok: boolean }>;
 }
 
-const RUNS: RunFalso[] = [
+const RUNS: RunFalse[] = [
   {
     id: "a5500000-0000-4000-8000-000000000100",
-    agentId: AGENTE, orgId: ORG_A, diasAtras: 1,
+    agentId: AGENT, orgId: ORG, diasAtras: 1,
     chamadas: [
       { tool: "crm_get_lead", ok: true },
       { tool: "crm_get_lead", ok: true },
@@ -43,35 +43,35 @@ const RUNS: RunFalso[] = [
   },
   {
     id: "a5500000-0000-4000-8000-000000000101",
-    agentId: AGENTE, orgId: ORG_A, diasAtras: 2, dryRun: true,
+    agentId: AGENT, orgId: ORG, diasAtras: 2, dryRun: true,
     chamadas: [
       { tool: "crm_get_lead", ok: true },
       { tool: "crm_move_lead_stage", ok: false },
     ],
   },
   {
-    // Fora da janela de 7 dias usada nos casos.
+
     id: "a5500000-0000-4000-8000-000000000102",
-    agentId: AGENTE, orgId: ORG_A, diasAtras: 40,
+    agentId: AGENT, orgId: ORG, diasAtras: 40,
     chamadas: [{ tool: "crm_get_lead", ok: true }],
   },
   {
-    // Mesmo tenant, OUTRO agente — não pode entrar na conta.
+
     id: "a5500000-0000-4000-8000-000000000103",
-    agentId: AGENTE_VIZINHO, orgId: ORG_A, diasAtras: 1,
+    agentId: AGENT_NEIGHBOR, orgId: ORG, diasAtras: 1,
     chamadas: [{ tool: "crm_get_lead", ok: true }, { tool: "crm_get_lead", ok: true }],
   },
   {
-    // Outro tenant — não pode entrar na conta.
+
     id: "a5500000-0000-4000-8000-000000000104",
-    agentId: AGENTE_ORG_B, orgId: ORG_B, diasAtras: 1,
+    agentId: AGENT_ORG_B, orgId: ORG_B, diasAtras: 1,
     chamadas: [{ tool: "crm_get_lead", ok: true }],
   },
 ];
 
 async function seedOrg(orgId: string, slug: string, sessionId: string): Promise<void> {
-  // Um parâmetro por coluna: `slug` e os nomes não têm o mesmo tipo, e reusar
-  // $2 nas três faz o pg deduzir tipos conflitantes.
+
+
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name)
      values ($1, $2, $3, $4) on conflict (id) do nothing`,
@@ -84,36 +84,36 @@ async function seedOrg(orgId: string, slug: string, sessionId: string): Promise<
   );
 }
 
-async function seedAgente(id: string, orgId: string, nome: string): Promise<void> {
+async function seedAgent(id: string, orgId: string, name: string): Promise<void> {
   await pool.query(
     `insert into ai_agents (id, organization_id, name, system_prompt)
      values ($1, $2, $3, 'system') on conflict (id) do nothing`,
-    [id, orgId, nome],
+    [id, orgId, name],
   );
 }
 
 beforeAll(async () => {
-  await seedOrg(ORG_A, "uso-cap-a", SESSION_A);
+  await seedOrg(ORG, "uso-cap-a", SESSION);
   await seedOrg(ORG_B, "uso-cap-b", SESSION_B);
-  await seedAgente(AGENTE, ORG_A, "Agente observado");
-  await seedAgente(AGENTE_VIZINHO, ORG_A, "Agente vizinho");
-  await seedAgente(AGENTE_ORG_B, ORG_B, "Agente de outro tenant");
+  await seedAgent(AGENT, ORG, "Agente observado");
+  await seedAgent(AGENT_NEIGHBOR, ORG, "Agente vizinho");
+  await seedAgent(AGENT_ORG_B, ORG_B, "Agente de outro tenant");
 
-  const VERSAO_POR_AGENTE = new Map<string, string>([
-    [AGENTE, VERSAO],
-    [AGENTE_VIZINHO, "a5500000-0000-4000-8000-000000000031"],
-    [AGENTE_ORG_B, "a5500000-0000-4000-8000-000000000032"],
+  const VERSION_BY_AGENT = new Map<string, string>([
+    [AGENT, VERSION],
+    [AGENT_NEIGHBOR, "a5500000-0000-4000-8000-000000000031"],
+    [AGENT_ORG_B, "a5500000-0000-4000-8000-000000000032"],
   ]);
-  for (const [agentId, versaoId] of VERSAO_POR_AGENTE) {
-    const orgDoAgente = agentId === AGENTE_ORG_B ? ORG_B : ORG_A;
-    const sessaoDoAgente = agentId === AGENTE_ORG_B ? SESSION_B : SESSION_A;
+  for (const [agentId, versionId] of VERSION_BY_AGENT) {
+    const orgOfAgent = agentId === AGENT_ORG_B ? ORG_B : ORG;
+    const sessionOfAgent = agentId === AGENT_ORG_B ? SESSION_B : SESSION;
     await pool.query(
       `insert into ai_agent_versions
          (id, organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status, tool_ids)
        values ($1, $2, $3, 1, 'system', 'anthropic', 'claude-sonnet-4-6', $4, 'published',
                array['crm_get_lead','crm_move_lead_stage','crm_list_leads'])
        on conflict (id) do nothing`,
-      [versaoId, orgDoAgente, agentId, sessaoDoAgente],
+      [versionId, orgOfAgent, agentId, sessionOfAgent],
     );
   }
 
@@ -127,14 +127,14 @@ beforeAll(async () => {
         run.id,
         run.orgId,
         run.agentId,
-        VERSAO_POR_AGENTE.get(run.agentId)!,
+        VERSION_BY_AGENT.get(run.agentId)!,
         run.dryRun ?? false,
         String(run.diasAtras),
       ],
     );
 
-    for (const chamada of run.chamadas) {
-      // Mesmo shape que `auditMcpToolCall` escreve.
+    for (const call of run.chamadas) {
+
       await pool.query(
         `insert into api_audit_log
            (organization_id, action, resource_type, resource_id, request_id, metadata, created_at)
@@ -143,44 +143,44 @@ beforeAll(async () => {
         [
           run.orgId,
           run.id,
-          JSON.stringify({ tool_name: chamada.tool, success: chamada.ok, duration_ms: 5 }),
+          JSON.stringify({ tool_name: call.tool, success: call.ok, duration_ms: 5 }),
           String(run.diasAtras),
         ],
       );
     }
   }
 
-  // Ruído: audit de OUTRA ação, no mesmo run. Não é uso de capacidade.
+
   await pool.query(
     `insert into api_audit_log
        (organization_id, action, resource_type, request_id, metadata, created_at)
      values ($1, 'ai.handoff_triggered', 'conversation', $2, '{"tool_name":"crm_get_lead"}'::jsonb, now())`,
-    [ORG_A, RUNS[0]!.id],
+    [ORG, RUNS[0]!.id],
   );
 });
 
 afterAll(async () => {
   await pool.query(`delete from api_audit_log where organization_id = any($1::uuid[])`, [
-    [ORG_A, ORG_B],
+    [ORG, ORG_B],
   ]);
   await pool.query(`delete from ai_agent_runs where organization_id = any($1::uuid[])`, [
-    [ORG_A, ORG_B],
+    [ORG, ORG_B],
   ]);
   await pool.query(`delete from ai_agent_versions where organization_id = any($1::uuid[])`, [
-    [ORG_A, ORG_B],
+    [ORG, ORG_B],
   ]);
   await pool.query(`delete from ai_agents where organization_id = any($1::uuid[])`, [
-    [ORG_A, ORG_B],
+    [ORG, ORG_B],
   ]);
   await pool.end();
 });
 
-async function usar(orgId: string, agentId: string, dias: number) {
+async function use(orgId: string, agentId: string, days: number) {
   const { rows } = await pool.query(
     `select tool_name, total, falhas, em_teste, ultima_vez
        from fn_agent_tool_usage($1::uuid, $2::uuid, now() - ($3 || ' days')::interval)
       order by tool_name`,
-    [orgId, agentId, String(dias)],
+    [orgId, agentId, String(days)],
   );
   return rows as Array<{
     tool_name: string;
@@ -192,63 +192,63 @@ async function usar(orgId: string, agentId: string, dias: number) {
 }
 
 describe("fn_agent_tool_usage", () => {
-  it("conta uso, falha e execução de teste por capacidade", async () => {
-    const linhas = await usar(ORG_A, AGENTE, 7);
-    const porNome = new Map(linhas.map((l) => [l.tool_name, l]));
+  it("counts usage, failure and test execution by capacity", async () => {
+    const rowsLocal = await use(ORG, AGENT, 7);
+    const byName = new Map(rowsLocal.map((l) => [l.tool_name, l]));
 
-    // crm_get_lead: 2 usos reais (run 100) + 1 em teste (run 101) = 3, sem falha.
-    expect(porNome.get("crm_get_lead")).toMatchObject({
+
+    expect(byName.get("crm_get_lead")).toMatchObject({
       total: "3",
       falhas: "0",
       em_teste: "1",
     });
 
-    // crm_move_lead_stage: 1 real + 1 em teste, ambas falharam.
-    expect(porNome.get("crm_move_lead_stage")).toMatchObject({
+
+    expect(byName.get("crm_move_lead_stage")).toMatchObject({
       total: "2",
       falhas: "2",
       em_teste: "1",
     });
   });
 
-  it("não conta a chamada de outro agente da MESMA organização", async () => {
-    // O vizinho fez 2 chamadas de crm_get_lead na janela. Se elas vazassem, o
-    // total do agente observado seria 5, não 3.
-    const linhas = await usar(ORG_A, AGENTE, 7);
-    expect(linhas.find((l) => l.tool_name === "crm_get_lead")!.total).toBe("3");
+  it("does not count a call from another agent from the SAME organization", async () => {
 
-    const doVizinho = await usar(ORG_A, AGENTE_VIZINHO, 7);
-    expect(doVizinho.find((l) => l.tool_name === "crm_get_lead")!.total).toBe("2");
+
+    const rowsLocal = await use(ORG, AGENT, 7);
+    expect(rowsLocal.find((l) => l.tool_name === "crm_get_lead")!.total).toBe("3");
+
+    const ofNeighbor = await use(ORG, AGENT_NEIGHBOR, 7);
+    expect(ofNeighbor.find((l) => l.tool_name === "crm_get_lead")!.total).toBe("2");
   });
 
-  it("não conta chamada de outra organização", async () => {
-    const linhas = await usar(ORG_B, AGENTE_ORG_B, 7);
-    expect(linhas.find((l) => l.tool_name === "crm_get_lead")!.total).toBe("1");
+  it("does not count calls from another organization", async () => {
+    const rowsLocal = await use(ORG_B, AGENT_ORG_B, 7);
+    expect(rowsLocal.find((l) => l.tool_name === "crm_get_lead")!.total).toBe("1");
 
-    // E pedir o agente do tenant A passando a org B não devolve nada — o
-    // filtro é por (organização, agente), não só por agente.
-    expect(await usar(ORG_B, AGENTE, 7)).toEqual([]);
+
+
+    expect(await use(ORG_B, AGENT, 7)).toEqual([]);
   });
 
-  it("a janela corta pelo início da execução", async () => {
-    const janelaCurta = await usar(ORG_A, AGENTE, 7);
-    const janelaLonga = await usar(ORG_A, AGENTE, 90);
-    expect(janelaCurta.find((l) => l.tool_name === "crm_get_lead")!.total).toBe("3");
-    // O run de 40 dias atrás entra só na janela longa.
-    expect(janelaLonga.find((l) => l.tool_name === "crm_get_lead")!.total).toBe("4");
+  it("the window cuts to the beginning of execution", async () => {
+    const windowShort = await use(ORG, AGENT, 7);
+    const windowLong = await use(ORG, AGENT, 90);
+    expect(windowShort.find((l) => l.tool_name === "crm_get_lead")!.total).toBe("3");
+
+    expect(windowLong.find((l) => l.tool_name === "crm_get_lead")!.total).toBe("4");
   });
 
-  it("audit de outra ação não vira uso de capacidade", async () => {
-    // Há uma linha 'ai.handoff_triggered' com tool_name no metadata, no mesmo
-    // run. Se a função filtrasse só por request_id, viraria um uso fantasma.
-    const linhas = await usar(ORG_A, AGENTE, 7);
-    const total = linhas.reduce((acc, l) => acc + Number(l.total), 0);
+  it("audit of another action does not become capacity use", async () => {
+
+
+    const rowsLocal = await use(ORG, AGENT, 7);
+    const total = rowsLocal.reduce((acc, l) => acc + Number(l.total), 0);
     expect(total).toBe(5);
   });
 
-  it("agente sem nenhuma execução devolve lista vazia, não erro", async () => {
-    const semUso = "a5500000-0000-4000-8000-0000000000ff";
-    await seedAgente(semUso, ORG_A, "Agente recém-criado");
-    expect(await usar(ORG_A, semUso, 30)).toEqual([]);
+  it("agent without any execution returns empty list, not error", async () => {
+    const withoutUse = "a5500000-0000-4000-8000-0000000000ff";
+    await seedAgent(withoutUse, ORG, "Agente recém-criado");
+    expect(await use(ORG, withoutUse, 30)).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@ import { createFakeRegistry } from '../edge/llm/providers';
 import { MARCA_DA_CONSULTA_INTERNA } from './conversa-do-caso/contexto';
 import { INSTRUCAO_DO_PEDIDO_HUMANO } from './proposta-sob-pedido';
 
-/** Cenário sintético exclusivo da jornada3281; só existe no provider de QA. */
+
 export const CENARIO_DE_SILENCIO_ASSISTIDO = '[cenario-ui-silencio-3281]';
 export function previewFixtureRegistry() {
   return createFakeRegistry(async (options) => {
@@ -19,10 +19,10 @@ export function previewFixtureRegistry() {
       | { type: 'tool-call'; toolCallId: string; toolName: string; input: string }
     > = [];
     if (options.tools?.length && text.includes(CENARIO_DE_SILENCIO_ASSISTIDO)) {
-      // A mesma conversa só ganha texto quando o motor inclui o pedido humano.
-      // Não há contador global de chamadas nem alteração do cenário comum.
-      const pedido = JSON.stringify(INSTRUCAO_DO_PEDIDO_HUMANO).slice(1, -1);
-      if (text.includes(pedido)) {
+
+
+      const request = JSON.stringify(INSTRUCAO_DO_PEDIDO_HUMANO).slice(1, -1);
+      if (text.includes(request)) {
         content.push({
           type: 'tool-call',
           toolCallId: randomUUID(),
@@ -33,7 +33,7 @@ export function previewFixtureRegistry() {
         content.push({ type: 'text', text: '' });
       }
     } else if (!options.tools?.length) {
-      // A CONSULTA INTERNA DO CASO vem ANTES dos ramos de JSON.
+
       const value = text.includes(MARCA_DA_CONSULTA_INTERNA)
         ? "From what's recorded, the customer asked for a discount above the policy. The AI got stuck because the policy allows up to 10%."
         : text.includes('Turno interno de memória')
@@ -57,8 +57,8 @@ export function previewFixtureRegistry() {
               rolling_summary: 'Proposed reply for human review.',
               declaracao: { promessas: [] },
             };
-      // Prosa sai como prosa; os ramos de JSON continuam serializados. Um
-      // `JSON.stringify` cego poria a resposta do chat entre aspas na tela.
+
+
       content.push({ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) });
     } else {
       const has = (name: string) =>

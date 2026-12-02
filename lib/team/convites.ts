@@ -1,4 +1,3 @@
-/** Convite de time como REGISTRO, não só como token. */
 import type { EmailDeliveryError } from "@/lib/email/roteador";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -39,10 +38,6 @@ export interface ConviteDeTime {
   revoked_at: string | null;
 }
 
-/**
- * Reconstrói o link de aceite de uma linha pendente. O token é stateless — não
- * o guardamos —, então re-assinamos com os campos da linha.
- */
 export function linkDeAceite(row: ConviteDeTime): string {
   const token = signInviteToken({
     invite_id: row.id,
@@ -57,7 +52,7 @@ export function linkDeAceite(row: ConviteDeTime): string {
   return `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/team/accept-invite/${token}`;
 }
 
-interface EmitirParams {
+interface EmitParams {
   organizationId: string;
   orgName: string;
   email: string;
@@ -72,29 +67,20 @@ export interface ResultadoEmissao {
   convite: ConviteDeTime;
   accept_url: string;
   email_dispatched: boolean;
-  /**
-   * Por que o e-mail não saiu, quando não saiu. Vocabulário de
-   * `lib/email/roteador.ts`. NÃO é gravado na linha do convite:
-   */
   email_error?: EmailDeliveryError;
-  /** true = renovou uma linha pendente que já existia (reenvio). */
   renovado: boolean;
 }
 
-/**
- * Emite (ou renova) um convite: assina o token, dispara o e-mail, audita
- * `member.invited` (tudo dentro de `issueInvite`) e grava/atualiza a linha em …
- */
 export async function emitirConvite(
   admin: SupabaseClient,
-  params: EmitirParams,
+  params: EmitParams,
 ): Promise<ResultadoEmissao> {
   const email = params.email.trim().toLowerCase();
   const interfaceSettings = interfaceSettingsSchema.parse(
     params.interfaceSettings ?? INTERFACE_COMPLETA,
   );
 
-  const { data: pendente } = await admin
+  const { data: pending } = await admin
     .from("team_invites")
     .select("id, resend_count")
     .eq("organization_id", params.organizationId)
@@ -103,10 +89,10 @@ export async function emitirConvite(
     .is("revoked_at", null)
     .maybeSingle();
 
-  const inviteId = (pendente?.id as string | undefined) ?? randomUUID();
+  const inviteId = (pending?.id as string | undefined) ?? randomUUID();
   const issuedAt = Math.floor(Date.now() / 1000);
 
-  const emitido = await issueInvite({
+  const issued = await issueInvite({
     email,
     role: params.role,
     interfaceSettings,
@@ -127,15 +113,15 @@ export async function emitirConvite(
     interface_settings: interfaceSettings,
     invited_by: params.inviterId,
     inviter_name: params.inviterName,
-    email_dispatched: emitido.email_dispatched,
+    email_dispatched: issued.email_dispatched,
     last_sent_at: nowIso,
-    expires_at: emitido.expires_at,
+    expires_at: issued.expires_at,
   };
 
-  const { data: row, error } = pendente
+  const { data: row, error } = pending
     ? await admin
         .from("team_invites")
-        .update({ ...base, resend_count: (pendente.resend_count as number) + 1 })
+        .update({ ...base, resend_count: (pending.resend_count as number) + 1 })
         .eq("id", inviteId)
         .select("*")
         .single()
@@ -149,17 +135,13 @@ export async function emitirConvite(
 
   return {
     convite: row as ConviteDeTime,
-    accept_url: emitido.accept_url,
-    email_dispatched: emitido.email_dispatched,
-    email_error: emitido.email_error,
-    renovado: !!pendente,
+    accept_url: issued.accept_url,
+    email_dispatched: issued.email_dispatched,
+    email_error: issued.email_error,
+    renovado: !!pending,
   };
 }
 
-/**
- * Reenvia um convite que já existe: re-assina o token com o `invite_id` da
- * linha, dispara o e-mail de novo, audita `member.invited` (via `issueInvite`) …
- */
 export async function reenviarConvite(
   admin: SupabaseClient,
   params: {
@@ -170,29 +152,29 @@ export async function reenviarConvite(
     requestId: string;
   },
 ): Promise<ResultadoEmissao | null> {
-  const { convite } = params;
-  const emitido = await issueInvite({
-    email: convite.email,
-    role: convite.role,
-    interfaceSettings: convite.interface_settings,
-    organizationId: convite.organization_id,
+  const { convite: invitation } = params;
+  const issuedLocal = await issueInvite({
+    email: invitation.email,
+    role: invitation.role,
+    interfaceSettings: invitation.interface_settings,
+    organizationId: invitation.organization_id,
     orgName: params.orgName,
     inviterId: params.actorId,
     inviterName: params.actorName,
     requestId: params.requestId,
-    inviteId: convite.id,
+    inviteId: invitation.id,
     issuedAt: Math.floor(Date.now() / 1000),
   });
 
   const { data: row, error } = await admin
     .from("team_invites")
     .update({
-      email_dispatched: emitido.email_dispatched,
+      email_dispatched: issuedLocal.email_dispatched,
       last_sent_at: new Date().toISOString(),
-      expires_at: emitido.expires_at,
-      resend_count: convite.resend_count + 1,
+      expires_at: issuedLocal.expires_at,
+      resend_count: invitation.resend_count + 1,
     })
-    .eq("id", convite.id)
+    .eq("id", invitation.id)
     .is("accepted_at", null)
     .is("revoked_at", null)
     .select("*")
@@ -203,9 +185,9 @@ export async function reenviarConvite(
 
   return {
     convite: row as ConviteDeTime,
-    accept_url: emitido.accept_url,
-    email_dispatched: emitido.email_dispatched,
-    email_error: emitido.email_error,
+    accept_url: issuedLocal.accept_url,
+    email_dispatched: issuedLocal.email_dispatched,
+    email_error: issuedLocal.email_error,
     renovado: true,
   };
 }

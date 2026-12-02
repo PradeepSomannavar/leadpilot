@@ -4,7 +4,7 @@ import { createBrasilApiClient, mapBrasilApiToCompanyFields } from "@/lib/brasil
 import { formatCnpj, normalizeCnpj, normalizePersonName } from "@/lib/crm-b2b/normalize";
 import { applyMapping, suggestColumnMapping } from "@/lib/crm-b2b/spreadsheet";
 
-const VALIDOS: Array<[string, unknown, string]> = [
+const VALID_ITEMS: Array<[string, unknown, string]> = [
   ["numérico com máscara", "11.222.333/0001-81", "11222333000181"],
   ["numérico sem máscara", "11222333000181", "11222333000181"],
   ["numérico como número", 11222333000181, "11222333000181"],
@@ -13,7 +13,7 @@ const VALIDOS: Array<[string, unknown, string]> = [
   ["alfanumérico em minúsculas", "12.abc.345/01de-35", "12ABC34501DE35"],
 ];
 
-const INVALIDOS: Array<[string, unknown]> = [
+const INVALID_ITEMS: Array<[string, unknown]> = [
   ["numérico com o DV errado e máscara certa", "11.222.333/0001-00"],
   ["numérico com o DV errado, sem máscara", "11222333000100"],
   ["numérico com o segundo dígito errado", "11.222.333/0001-80"],
@@ -26,15 +26,15 @@ const INVALIDOS: Array<[string, unknown]> = [
 ];
 
 describe("normalizeCnpj", () => {
-  it.each(VALIDOS)("aceita o CNPJ %s", (_caso, entrada, esperado) => {
-    expect(normalizeCnpj(entrada)).toBe(esperado);
+  it.each(VALID_ITEMS)("Accepts CNPJ %s", (_case, entry, expected) => {
+    expect(normalizeCnpj(entry)).toBe(expected);
   });
 
-  it.each(INVALIDOS)("recusa o CNPJ %s", (_caso, entrada) => {
-    expect(normalizeCnpj(entrada)).toBeNull();
+  it.each(INVALID_ITEMS)("Rejects CNPJ %s", (_caseLocal, entryLocal) => {
+    expect(normalizeCnpj(entryLocal)).toBeNull();
   });
 
-  it("devolve o alfanumérico em MAIÚSCULA, que é a forma que a Receita publica", () => {
+  it("Returns alphanumeric CNPJ in Receita-published UPPERCASE format", () => {
     expect(normalizeCnpj("12abc34501de35")).toBe("12ABC34501DE35");
   });
 
@@ -42,13 +42,13 @@ describe("normalizeCnpj", () => {
     ["11222333000181", "11.222.333/0001-81"],
     ["12ABC34501DE35", "12.ABC.345/01DE-35"],
     ["12abc34501de35", "12.ABC.345/01DE-35"],
-  ])("formatCnpj devolve a máscara visual de %s", (entrada, esperado) => {
-    expect(formatCnpj(entrada)).toBe(esperado);
+  ])("formatCnpj returns the visual mask of %s", (entryLocal2, expectedLocal) => {
+    expect(formatCnpj(entryLocal2)).toBe(expectedLocal);
   });
 });
 
 describe("normalizePersonName", () => {
-  it("remove acento e colapsa espaços", () => {
+  it("Removes accents and collapses spaces", () => {
     expect(normalizePersonName("  José   da Silva ")).toBe("jose da silva");
   });
 });
@@ -65,7 +65,7 @@ describe("suggestColumnMapping", () => {
 });
 
 describe("applyMapping", () => {
-  it("extrai campos pela coluna mapeada", () => {
+  it("Extracts fields through mapped columns", () => {
     const headers = ["Razão", "CNPJ", "Name", "Fone"];
     const mapping = {
       legal_name: "Razão",
@@ -80,14 +80,14 @@ describe("applyMapping", () => {
 });
 
 describe("BrasilAPI client", () => {
-  it("invalid_cnpj sem chamar rede", async () => {
+  it("invalid_cnpj without network access", async () => {
     const client = createBrasilApiClient({ fetchFn: vi.fn() as unknown as typeof fetch });
     const r = await client.lookupCnpj("123");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.code).toBe("invalid_cnpj");
   });
 
-  it("mapeia 404", async () => {
+  it("Maps 404", async () => {
     const fetchFn = vi.fn().mockResolvedValue({ ok: false, status: 404 });
     const client = createBrasilApiClient({ fetchFn: fetchFn as unknown as typeof fetch });
     const r = await client.lookupCnpj("11222333000181");
@@ -95,7 +95,7 @@ describe("BrasilAPI client", () => {
     if (!r.ok) expect(r.code).toBe("not_found");
   });
 
-  it("mapBrasilApiToCompanyFields preenche razão social", () => {
+  it("mapBrasilApiToCompanyFields fills the legal name", () => {
     const fields = mapBrasilApiToCompanyFields({
       razao_social: "ACME LTDA",
       nome_fantasia: "Acme",

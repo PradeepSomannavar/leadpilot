@@ -5,57 +5,57 @@ import { describe, expect, it } from "vitest";
 
 const baseline = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
 
-/** Só o SQL executável entra nas asserções. */
-function semComentarios(sql: string): string {
+
+function withoutComments(sql: string): string {
   return sql.replace(/--[^\n]*/g, "");
 }
 
-/** O bloco do lembrete, do rótulo dele até o próximo rótulo de apêndice. */
-const bloco = (() => {
+
+const block = (() => {
   const i = baseline.indexOf("-- ---- lembrete nasce desligado");
   expect(i, "o bloco do lembrete sumiu do baseline").toBeGreaterThan(-1);
-  const resto = baseline.slice(i + 10);
-  const j = resto.indexOf("-- ---- ");
-  return semComentarios(resto.slice(0, j === -1 ? undefined : j));
+  const rest = baseline.slice(i + 10);
+  const j = rest.indexOf("-- ---- ");
+  return withoutComments(rest.slice(0, j === -1 ? undefined : j));
 })();
 
-describe("o lembrete sobrevive a um update.sh", () => {
-  it("o desligamento em massa está sob guarda, e não solto", () => {
-    // A guarda é o `column_default`: pelo VALOR da coluna é impossível separar
-    // "ninguém escolheu" de "o operador ligou" — as duas são `true`.
-    expect(bloco).toMatch(/column_default/);
-    expect(bloco).toMatch(/is distinct from\s+'false'/);
+describe("reminder survives an update.sh", () => {
+  it("the mass shutdown is under guard, not loose", () => {
+
+
+    expect(block).toMatch(/column_default/);
+    expect(block).toMatch(/is distinct from\s+'false'/);
   });
 
-  it("o UPDATE está DENTRO do `if`, não ao lado dele", () => {
-    // Uma guarda que existe mas não envolve o update é decoração. Aqui o que se
-    // cobra é a ordem do texto executável: `if` ... `update` ... `end if`.
-    expect(bloco).toMatch(
+  it("the UPDATE is INSIDE the `if`, not next to it", () => {
+
+
+    expect(block).toMatch(
       /if v_default is distinct from 'false' then[\s\S]{0,400}update public\.calendar_event_types[\s\S]{0,200}end if;/,
     );
   });
 
-  it("o default é lido ANTES de ser gravado", () => {
-    // Invertido, a condição seria sempre falsa e um clone pré-0194 nunca
-    // receberia a correção de histórico que a 0194 existe para fazer.
-    const posLeitura = bloco.indexOf("select column_default");
-    const posEscrita = bloco.indexOf("alter column reminder_enabled set default false");
-    expect(posLeitura, "a leitura do default sumiu").toBeGreaterThan(-1);
-    expect(posEscrita, "a gravação do default sumiu").toBeGreaterThan(-1);
-    expect(posLeitura).toBeLessThan(posEscrita);
+  it("the default is read BEFORE being written", () => {
+
+
+    const postReading = block.indexOf("select column_default");
+    const postWrite = block.indexOf("alter column reminder_enabled set default false");
+    expect(postReading, "a leitura do default sumiu").toBeGreaterThan(-1);
+    expect(postWrite, "a gravação do default sumiu").toBeGreaterThan(-1);
+    expect(postReading).toBeLessThan(postWrite);
   });
 
-  it("o default continua sendo false — nascer ligado inscreveria todo mundo", () => {
-    expect(bloco).toMatch(/alter column reminder_enabled set default false/);
+  it("the default remains false — being born on would enroll everyone", () => {
+    expect(block).toMatch(/alter column reminder_enabled set default false/);
   });
 });
 
-describe("nenhum outro apêndice desliga configuração em massa sem guarda", () => {
-  it("não há `set reminder_enabled = false` solto em lugar nenhum do baseline", () => {
-    const inteiro = semComentarios(baseline);
-    const ocorrencias = [...inteiro.matchAll(/set reminder_enabled = false/g)];
+describe("no other appendage turns off bulk configuration without guard", () => {
+  it("there is no `set reminder_enabled = false` loose anywhere in the baseline", () => {
+    const whole = withoutComments(baseline);
+    const incidents = [...whole.matchAll(/set reminder_enabled = false/g)];
     expect(
-      ocorrencias.length,
+      incidents.length,
       "mais de um lugar desliga o lembrete — o segundo não passa pela guarda",
     ).toBe(1);
   });

@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# preflight.sh — o ambiente está mentindo hoje?
+# preflight.sh — is the environment lying today?
 #
 #   bash triagem/instrumentos/preflight.sh [raiz-do-repo]
 #
-# Três vezes num dia o ambiente devolveu número falso. Este script checa e REPORTA
-# (não conserta nada):
-#   1. node_modules por symlink — serve ao vitest e MENTE no tsc;
-#   2. dependência declarada no package.json e ausente do node_modules;
-#   3. docker vivo, sondado com a operação que se vai usar (`docker ps`), com teto;
-#   4. `timeout` ausente (macOS) — e quais scripts do repo dependem dele;
-#   5. o checkout principal não é a main.
+# Three times in one day the environment returned a false
+# number. This script checks and REPORTS (doesn't fix anything):
+#   1. node_modules by symlink — serves vitest and MENTE in tsc;
+#   2. dependency declared on package.json and absent from node_modules;
+#   3. live docker, probed with the operation actually used (`docker ps`), with a time limit;
+#   4. `timeout` missing (macOS) — and which scripts in the repo depend on it;
+#   5. the main checkout is not main.
 #
-# Cada linha é OK, AVISO ou NÃO MEDIDO. NÃO MEDIDO nunca é "está fora".
-# Saída: 0 = tudo OK · 1 = há AVISO (o ambiente mente em algo) · 2 = só NÃO MEDIDO.
+# Each line is OK, WARNING, or NOT MEASURED. UNMEASURED is never "está fora". Output: 0 =
+# everything OK · 1 = there is WARNING (the environment lies in something) · 2 = just NOT MEASURED.
 #
-# bash, não zsh: nada aqui itera `$VAR` por espaço — listas vão para arquivo e
-# são lidas com `while read -r`, com `wc -l` impresso como controle.
+# bash, not zsh: nothing here iterates `$VAR` for space — lists go to
+# file and are read with `while read -r`, with `wc -l` printed as control.
 set -uo pipefail
 
 RAIZ="${1:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
@@ -28,7 +28,7 @@ aviso(){ printf 'AVISO       %s\n' "$1"; avisos=$((avisos+1)); }
 nm()   { printf 'NÃO MEDIDO  %s\n' "$1"; nao_medidos=$((nao_medidos+1)); }
 det()  { printf '            %s\n' "$1"; }
 
-# ── 1. node_modules por symlink ──────────────────────────────────────────────
+# ── 1. node_modules by symlink ─────────────────────── ───────────────────────
 if [ -L "$RAIZ/node_modules" ]; then
   aviso "node_modules é SYMLINK ($(readlink "$RAIZ/node_modules"))"
   det "o vitest resolve por ele; o tsc NÃO — typecheck local aqui não é autoridade, o do CI é"
@@ -38,7 +38,7 @@ else
   nm "não há node_modules em $RAIZ"
 fi
 
-# ── 2. dependência declarada e ausente ───────────────────────────────────────
+# ── 2. declared and absent dependency ───────────────────────────────────────
 if [ -f "$RAIZ/package.json" ] && [ -e "$RAIZ/node_modules" ]; then
   python3 - "$RAIZ/package.json" > "$TMP/deps" <<'PY'
 import json, sys
@@ -57,8 +57,8 @@ PY
     fi
   done < "$TMP/deps"
   n_aus=$(wc -l < "$TMP/ausentes" | tr -d ' ')
-  # Controle positivo: se NENHUMA declarada está presente, o instrumento está cego
-  # (caminho errado, node_modules vazio) — isso não é "faltam todas".
+  # Positive control: if NONE declared is present, the instrument is
+  # blind (wrong path, node_modules empty) — this is not "faltam todas".
   if [ "$total" -eq 0 ] || [ "$presentes" -eq 0 ]; then
     nm "dependências: $total declaradas, $presentes presentes — a sonda não enxerga o node_modules"
   elif [ "$n_aus" -gt 0 ]; then
@@ -72,9 +72,9 @@ else
   nm "sem package.json ou sem node_modules em $RAIZ"
 fi
 
-# ── 3. docker vivo, pela operação que se vai usar ────────────────────────────
-# `docker info` respondeu na hora num dia em que `docker ps` levou 2219s. E o teto
-# é do próprio bash: `timeout` não existe no macOS.
+# ── 3. docker alive, for the operation that will be used ────────────────────────────
+# `docker info` responded instantly on a day when `docker ps` took 2219s.
+# And the ceiling is from bash itself: `timeout` does not exist on macOS.
 if ! command -v docker >/dev/null 2>&1; then
   nm "docker não está no PATH"
 else
@@ -105,8 +105,8 @@ else
   git -C "$RAIZ" grep -l -E "$PADRAO" -- '*.sh' 'loop/hooks/*' ':!triagem/instrumentos/**' > "$TMP/usa_timeout" 2>/dev/null
   rc=$?
   n=$(wc -l < "$TMP/usa_timeout" | tr -d ' ')
-  # Controle no MESMO padrão: ele tem de casar uma chamada sabida. Sem isto, "0
-  # scripts" lê igual para "ninguém usa" e para "o padrão está quebrado".
+  # Control in the SAME pattern: it has to match a known call. Without this,
+  # "0 scripts" reads the same as "ninguém usa" and "o padrão está quebrado".
   if ! printf 'if x; then timeout 5 docker ps; fi\n' | grep -qE "$PADRAO"; then
     aviso "\`timeout\` AUSENTE; quem depende dele: NÃO MEDIDO (o padrão de busca não casa nem o controle)"
   elif [ "$rc" -gt 1 ]; then
@@ -119,7 +119,7 @@ else
   fi
 fi
 
-# ── 5. o checkout principal não é a main ─────────────────────────────────────
+# ── 5. the main checkout is not main ─────────────────────────────────────
 principal="$(git -C "$RAIZ" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
 if [ -z "$principal" ]; then
   nm "git worktree list não devolveu o checkout principal"

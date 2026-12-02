@@ -1,4 +1,3 @@
-/** Semente do módulo Módulos (Admin) (/admin/modulos). */
 import { type Contexto, ha, semErro } from "../semear-demonstracao";
 
 export async function semear(c: Contexto) {

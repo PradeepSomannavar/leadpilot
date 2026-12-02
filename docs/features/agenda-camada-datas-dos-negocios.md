@@ -1,98 +1,98 @@
-# Agenda — camada "Datas dos negócios"
+# Agenda — "Business dates" layer
 
-A Agenda responde "o que está marcado". Esta camada acrescenta a outra pergunta de
-quem trabalha com data: **que negócio tem data neste dia**. Ela lê os campos de data
-do **negócio** — os mesmos que a aba Calendário do funil usa — e desenha o negócio no
-dia de cada data, acima da grade. Os rótulos são os que o funil declara.
+The Agenda responds to “what is marked”. This layer adds another question of
+who works with dates: **what business has a date on this day**. It reads the date fields
+of the **business** — the same ones that the pipeline Calendar tab uses — and draws the business in
+day of each date, above the grid. The labels are what the pipeline declares.
 
-É a primeira fatia da #3221: a escolha é de cada pessoa, na própria tela, e é
-**lembrada** — ligada/desligada, funil, campo e campo-fim voltam como ela deixou,
-em qualquer aparelho. A configuração pelo administrador e os dias do meio de um
-intervalo seguem na issue.
+It's the first slice of #3221: the choice is up to each person, on their own screen, and it's
+**remembered** — on/off, pipeline, field and end-field return as she left them,
+on any device. Configuration by the administrator and the middle days of a
+interval follow in the issue.
 
-## Como se usa
+## How to use
 
-1. Na Agenda, o interruptor **Datas dos negócios** fica acima da grade. Ele nasce
-   **desligado**: sem escolha, não há item e não há consulta.
-2. Ligado, escolha o **funil** e o **campo de data**. Só aparecem funis que
-   declaram campo de data do negócio; só aparecem campos do tipo *data* do escopo
-   *negócio*.
-3. Opcionalmente, escolha um **segundo campo** (por exemplo, o retorno). O negócio
-   passa a aparecer também no dia desse campo.
-4. Cada item mostra o título do negócio, o rótulo do campo ("Embarque",
-   "Retorno"), o funil e a etapa. Clicar abre o negócio no funil, onde a data é
-   editada.
-5. A escolha é **lembrada por pessoa**: fechar a Agenda e voltar (aqui ou em
-   outro aparelho) reabre a camada como você deixou. Desligar não apaga a
-   escolha — religar volta ao mesmo funil e campo.
+1. In the Calendar, the **Business Dates** switch is above the grid. He is born
+   **off**: no choice, no item and no query.
+2. On, choose the **pipeline** and **date field**. Only funnels appear that
+   declare business date field; only fields of type *date* of the scope appear
+   *business*.
+3. Optionally, choose a **second field** (for example, the return). The business
+   It also appears on the day of this field.
+4. Each item shows the deal title, the field label ("Shipment",
+   "Return"), the pipeline and the stage. Clicking opens the deal in the pipeline, where the date is
+   edited.
+5. The choice is **remembered by person**: close the Agenda and return (here or in
+   another device) reopens the layer as you left it. Turning off does not turn off the
+   choice — rebind back to the same pipeline and field.
 
-## A escolha é guardada no `user_metadata` da pessoa
+## The choice is saved in the person's `user_metadata`
 
-O sítio é o `raw_user_meta_data` do Supabase, sob `camada_datas_dos_negocios` —
-o mesmo onde o perfil grava idioma e fuso e onde `lembretes_de_tarefa` mora.
-Sem migration, por PESSOA e não por navegador (a largura das colunas do Inbox é
-o caso oposto: ali a escolha é do monitor), e fora de `organizations.settings`,
-que seria a escolha de um valendo para os colegas da empresa.
+The site is `raw_user_meta_data` of Supabase, under `camada_datas_dos_negocios` —
+the same where the profile records language and zone and where `lembretes_de_tarefa` lives.
+Without migration, per PERSON and not per browser (the width of Inbox columns is
+the opposite case: there the choice is made by the monitor), and outside of `organizations.settings`,
+which would be a worthwhile choice for colleagues in the company.
 
-Na leitura, a escolha é **saneada contra os funis que a pessoa pode escolher
-hoje**: funil arquivado, campo que sumiu e id inválido voltam ao padrão, e a
-pessoa escolhe de novo — a Agenda nunca abre com erro por causa do que ficou
-gravado. `ligada` é a única que sobrevive a essas quedas: quem ligou a camada
-quis vê-la ligada, e o que não existe mais é só o funil/campo.
+In reading, the choice is **sanitized against the funnels that the person can choose
+today**: archived pipeline, missing field and invalid id return to default, and the
+person chooses again — the Agenda never opens with an error because of what was left
+recorded. `ligada` is the only one that survives these falls: whoever turned on the layer
+I wanted to see it connected, and what no longer exists is just the pipeline/field.
 
-## Limites, de propósito
+## Limits, on purpose
 
-- **Só leitura.** A camada não cria, move nem altera negócio, não ocupa horário
-  livre, não entra em `crm_find_free_slots` e não gera lembrete.
-- **Nada por padrão.** Nenhum campo é escolhido por heurística de nome
-  (`data_inicio`, `data_fim`): a escolha é explícita, na tela.
-- **Um item por dia.** Início e fim no mesmo dia viram uma ocorrência com os dois
-  rótulos. Os dias do meio de um intervalo não entram: a camada marca datas, não
-  ocupação.
-- **Campo renomeado ou removido** deixa de valer: a camada esquece a escolha e
-  volta a pedir o campo, com o motivo à vista (o servidor responde
-  `campo_nao_e_data`). O esquecimento também é gravado — a visita seguinte não
+- **Read only.** The layer does not create, move or change business, it does not occupy time
+  free, does not enter `crm_find_free_slots` and does not generate a reminder.
+- **Nothing by default.** No fields are chosen by name heuristic
+  (`data_inicio`, `data_fim`): the choice is explicit, on the screen.
+- **One item per day.** Start and end on the same day saw an occurrence with both
+  labels. The days in the middle of a range are not included: the layer marks dates, not
+occupation.
+- **Field renamed or removed** is no longer valid: the layer forgets the choice and
+asks for the field again, with the reason visible (the server responds
+`campo_nao_e_data`). Forgetting is also recorded — the next visit is not
   repete o 422.
-- **Data que não existe no calendário** (`2026-02-31`, `2026-13-01`) é recusa
-  explícita: o servidor responde `data_de_calendario_invalida` (422) antes de
-  consultar o banco, e a camada diz o motivo — em vez de mostrar uma grade vazia
-  que se confundiria com "nenhum negócio neste período". Os parâmetros passam
-  pelo schema canônico `datasDosNegociosQuerySchema` (`lib/schemas/agenda.ts`):
-  `pipeline_id` é UUID, `campo`/`campo_fim` seguem a régua da escrita do funil e
-  `de`/`ate` são dias de calendário reais, com `de <= ate`.
-- **Recorte = o que a grade desenha.** Dia, semana ou mês, os mesmos dias das colunas
-  da grade, qualquer que seja o fuso do navegador.
-- **Teto de 500 negócios com data dentro do recorte**, em ordem de data. Passou disso,
-  a camada avisa que há mais; um funil grande com datas antigas não consome esse teto.
-- **Data cheia usa o fuso do servidor.** Valor com hora, vindo de API ou de importação,
-  cai no dia do carimbo no fuso do processo, não no da organização, e perto da
-  meia-noite pode aparecer no dia vizinho ou ficar de fora da consulta. Valor de dia
-  puro (`YYYY-MM-DD`) não tem esse limite.
-- A leitura usa a lista de funis e a visibilidade que a pessoa já tem no CRM; quem
-  não enxerga o funil não enxerga a data.
+- **Date that does not exist in the calendar** (`2026-02-31`, `2026-13-01`) is a refusal
+explicit: the server responds `data_de_calendario_invalida` (422) before
+query the database, and the layer tells you why — instead of showing an empty grid
+which would be confused with "no business in this period". The parameters pass
+by the canonical schema `datasDosNegociosQuerySchema` (`lib/schemas/agenda.ts`):
+`pipeline_id` is UUID, `campo`/`campo_fim` follow the pipeline writing ruler and
+`de`/`ate` are real calendar days, with `de <= ate`.
+- **Cropping = what the grid draws.** Day, week or month, the same days as the columns
+of the grid, whatever the browser zone.
+- **Ceiling of 500 trades with date within the cut-out**, in date order. It's gone from that,
+the layer warns you that there is more; a large pipeline with old dates does not consume this ceiling.
+- **Full date uses the server time zone.** Value with time, coming from API or import,
+falls on the day of the stamp in the process zone, not the organization's, and close to the
+midnight may appear the next day or be left out of the appointment. Day value
+pure (`YYYY-MM-DD`) does not have this limit.
+- Reading uses the list of funnels and the visibility that the person already has in the CRM; who
+can't see the pipeline, can't see the date.
 
 ## Living System Checklist
 
 1. Entrada: `funisComCamposDeData` (`lib/agenda/datas-dos-negocios.ts`), alimentada
-   pelo RSC da Agenda com os funis da organização.
-2. Saída: `itensDaCamada` → `GET /api/v1/agenda/datas-dos-negocios` →
+by Agenda CSR with the organization's funnels.
+2. Output: `itensDaCamada` → `GET /api/v1/agenda/datas-dos-negocios` →
    `CamadaDatasDosNegocios` (`app/app/agenda/_components/`).
-3. Registro: nenhum. A camada não escreve — sem auditoria, sem evento, sem fila.
+3. Registration: none. The layer doesn't write — no auditing, no event, no queue.
 4. Visibilidade: `requireRole("viewer", { resource: "crm_leads" })` + policy
    `crm_leads_select` → `fn_can_view_lead` (`supabase/baseline.sql`).
-5. Porta: interruptor na própria Agenda (`data-testid="camada-datas-alternar"`),
-   acima da grade.
-6. Anti-morte: campo que sumiu responde `campo_nao_e_data` e a tela volta a pedir a
-   escolha; falha de rede mostra motivo e não inventa item; lista vazia é dita como
+5. Port: switch on the Agenda itself (`data-testid="camada-datas-alternar"`),
+above the grid.
+6. Anti-death: field that disappeared responds `campo_nao_e_data` and the screen asks again to
+choice; network failure shows reason and does not invent item; empty list is said to be
    vazia.
-7. Configuração: nenhuma nova. Os campos vêm do `settings.fields` do funil; nada de
+7. Configuration: none new. The fields come from the `settings.fields` of the pipeline; nothing
    env, credencial ou migration.
-8. Continuidade: não mexe em compromisso, histórico, remarcação nem ocupação do
-   Google — a grade recebe exatamente a mesma lista de antes.
-9. Retorno: o item leva ao negócio (`/app/pipelines/<funil>?lead=<id>`), que é onde
-   a data é corrigida; a volta é a própria Agenda.
+8. Continuity: does not affect commitment, history, rescheduling or occupancy of the
+Google — the grid receives exactly the same list as before.
+9. Return: the item leads to the business (`/app/pipelines/<funil>?lead=<id>`), which is where
+the date is corrected; the return is the Agenda itself.
 10. Mapa: `docs/architecture/agenda-camada-datas-dos-negocios.architecture.json`.
-11. Prova: `tests/unit/datas-dos-negocios-na-agenda.test.ts`,
+11. Proof: `tests/unit/datas-dos-negocios-na-agenda.test.ts`,
     `tests/unit/agenda-camada-datas-dos-negocios.test.tsx`,
     `tests/unit/agenda-camada-datas-desligada-e-igual.test.tsx` e
     `app/api/v1/agenda/datas-dos-negocios/route.test.ts`.

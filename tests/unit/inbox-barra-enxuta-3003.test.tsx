@@ -5,15 +5,15 @@ import { describe, expect, it, vi } from "vitest";
 import { ConversationHeader } from "@/components/inbox/ConversationHeader";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   auth: { user: { id: "u1", support: null, is_platform_admin: true } } as Record<string, unknown>,
   automaticoDaOrg: true as boolean | undefined,
-  /** `JITSI_SERVER_URL` da instalação: `null` = recurso opt-in desligado. */
+
   servidorDeVideo: "https://meet.exemplo.com.br" as string | null,
 }));
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useAuth: () => estado.auth,
+  useAuth: () => state.auth,
   usePermission: () => true,
 }));
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({
@@ -44,7 +44,7 @@ vi.mock("@/hooks/inbox/useSnoozeConversation", () => ({
   }),
 }));
 vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
-  useAutomaticoAtivo: () => ({ data: estado.automaticoDaOrg }),
+  useAutomaticoAtivo: () => ({ data: state.automaticoDaOrg }),
 }));
 vi.mock("@/hooks/voice/useVoiceSessionStatus", () => ({
   useVoiceSessionStatus: () => ({ data: { configured: true, paired: true } }),
@@ -53,11 +53,11 @@ vi.mock("@/components/voice/VoiceCallContext", () => ({
   useVoiceCall: () => ({ call: null, startCall: vi.fn() }),
 }));
 vi.mock("@/lib/video/jitsi", () => ({
-  servidorDeVideo: () => estado.servidorDeVideo,
+  servidorDeVideo: () => state.servidorDeVideo,
   novaSala: () => "sala-de-teste",
-  urlDaSala: (servidor: string | null, sala: string) => (servidor ? `${servidor}/${sala}` : null),
+  urlDaSala: (server: string | null, room: string) => (server ? `${server}/${room}` : null),
 }));
-// Listas da API (participantes, diretório de pessoas): fronteira de rede.
+
 vi.mock("@/hooks/inbox/useParticipantesDaConversa", () => ({
   useParticipantesDaConversa: () => ({ data: [] }),
   useConvidarParticipante: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
@@ -67,14 +67,14 @@ vi.mock("@/hooks/inbox/useParticipantesDaConversa", () => ({
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [] }),
 }));
-// Peças que só ocupam lugar: não são ação deste cabeçalho.
+
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("@/components/inbox/FaixaDaCarteira", () => ({ FaixaDaCarteira: () => null }));
 vi.mock("@/components/inbox/ReassignDialog", () => ({ ReassignDialog: () => null }));
 vi.mock("@/components/inbox/JanelaSelo", () => ({ JanelaSelo: () => null }));
 vi.mock("@/components/inbox/ChannelLogo", () => ({ ChannelLogo: () => null }));
 
-const ACOES = [
+const ACTIONS = [
   { id: "buscar-na-conversa", rotulo: "Search this conversation" },
   { id: "acao-assumir", rotulo: "Take over" },
   { id: "acao-liberar", rotulo: "Release" },
@@ -95,7 +95,7 @@ const ACOES = [
   { id: "desmarcar-pessoal", rotulo: "Unmark personal" },
 ] as const;
 
-const CONTATO = {
+const CONTACT = {
   id: "contato-1",
   display_name: "Fulana",
   name: null,
@@ -107,20 +107,20 @@ const CONTATO = {
   force_human: false,
 };
 
-interface Cenario {
+interface Scenario {
   nome: string;
   conversa?: Record<string, unknown>;
   contato?: Record<string, unknown>;
   auth?: Record<string, unknown>;
   automaticoDaOrg?: boolean | undefined;
   servidorDeVideo?: string | null;
-  /** O que fica À VISTA — as ações do dia a dia. */
+
   visiveis: string[];
-  /** O que mora no ⋯ — cada uma com ícone, nome e guia. */
+
   noMenu: string[];
 }
 
-const FILA: Cenario = {
+const QUEUE: Scenario = {
   nome: "fila — conversa aberta e sem dono",
   visiveis: ["buscar-na-conversa", "acao-assumir", "acao-transferir", "acao-fechar"],
   noMenu: [
@@ -135,7 +135,7 @@ const FILA: Cenario = {
   ],
 };
 
-const MINHA_TRAVADA: Cenario = {
+const MY_TRAVADA: Scenario = {
   nome: "minha, com o automático calado — o estado que devolve as duas voltas",
   conversa: {
     assigned_to_user_id: "u1",
@@ -162,7 +162,7 @@ const MINHA_TRAVADA: Cenario = {
   ],
 };
 
-const ENCERRADA: Cenario = {
+const CLOSED: Scenario = {
   nome: "encerrada — o par Fechar/Reabrir vira Reabrir, e adiar sai de cena",
   conversa: { status: "closed" },
   visiveis: ["buscar-na-conversa", "acao-assumir", "acao-reabrir"],
@@ -177,7 +177,7 @@ const ENCERRADA: Cenario = {
   ],
 };
 
-const COM_DONO_AUTO_DE_PE: Cenario = {
+const WITH_OWNER_AUTO_OF_PE: Scenario = {
   nome: "com dono e o automático de pé — pausar é gesto PRÓPRIO aqui",
   conversa: { assigned_to_user_id: "u2", assignee_kind: "user" },
   visiveis: ["buscar-na-conversa", "acao-assumir", "acao-transferir", "acao-fechar"],
@@ -195,7 +195,7 @@ const COM_DONO_AUTO_DE_PE: Cenario = {
   ],
 };
 
-const PESSOAL: Cenario = {
+const PERSONAL: Scenario = {
   nome: "contato marcado como pessoal — o par do menu inverte",
   contato: { is_personal: true },
   visiveis: ["buscar-na-conversa", "acao-assumir", "acao-transferir", "acao-fechar"],
@@ -211,17 +211,17 @@ const PESSOAL: Cenario = {
   ],
 };
 
-const CENARIOS = [FILA, MINHA_TRAVADA, COM_DONO_AUTO_DE_PE, ENCERRADA, PESSOAL];
+const SCENARIOS = [QUEUE, MY_TRAVADA, WITH_OWNER_AUTO_OF_PE, CLOSED, PERSONAL];
 
-function montar(cenario: Cenario, abrirMenu = true) {
-  estado.auth = cenario.auth ?? {
+function build(scenario: Scenario, openMenu = true) {
+  state.auth = scenario.auth ?? {
     user: { id: "u1", support: null, is_platform_admin: true },
     activeOrg: { orgId: "org-1", role: "manager" },
   };
-  estado.automaticoDaOrg = cenario.automaticoDaOrg ?? true;
-  estado.servidorDeVideo = cenario.servidorDeVideo === undefined ? "https://meet.exemplo.com.br" : cenario.servidorDeVideo;
+  state.automaticoDaOrg = scenario.automaticoDaOrg ?? true;
+  state.servidorDeVideo = scenario.servidorDeVideo === undefined ? "https://meet.exemplo.com.br" : scenario.servidorDeVideo;
 
-  const conversa = {
+  const conversation = {
     id: "conv-1",
     organization_id: "org-1",
     contact_id: "contato-1",
@@ -235,161 +235,161 @@ function montar(cenario: Cenario, abrirMenu = true) {
     is_group: false,
     last_inbound_at: null,
     tags: [],
-    contacts: { ...CONTATO, ...cenario.contato },
+    contacts: { ...CONTACT, ...scenario.contato },
     channel_sessions: null,
-    ...cenario.conversa,
+    ...scenario.conversa,
   } as unknown as ConversationWithContact;
 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const resultado = render(
+  const result = render(
     <QueryClientProvider client={client}>
-      <ConversationHeader conversation={conversa} onBuscar={() => {}} />
+      <ConversationHeader conversation={conversation} onBuscar={() => {}} />
     </QueryClientProvider>,
   );
 
-  // Radix DropdownMenuTrigger abre no `pointerdown` (não no `click`) — a mesma
-  // receita de `tests/unit/snooze-button.test.tsx`.
-  if (abrirMenu) {
+
+
+  if (openMenu) {
     fireEvent.pointerDown(screen.getByTestId("menu-de-acoes"), {
       button: 0,
       ctrlKey: false,
       pointerId: 1,
     });
   }
-  return resultado;
+  return result;
 }
 
-/** O conteúdo do ⋯, uma vez aberto. Ele é PORTAL: mora fora do header. */
-async function conteudoDoMenu(): Promise<HTMLElement> {
+
+async function contentMenu(): Promise<HTMLElement> {
   return await screen.findByTestId("menu-de-acoes-conteudo");
 }
 
-/** Separa o que está à vista do que está no menu, por PERTENCIMENTO ao DOM. */
-function separar(header: HTMLElement, menu: HTMLElement) {
-  const visiveis: string[] = [];
-  const noMenu: string[] = [];
-  for (const acao of ACOES) {
-    const el = screen.queryByTestId(acao.id);
+
+function separate(header: HTMLElement, menu: HTMLElement) {
+  const visible: string[] = [];
+  const inMenu: string[] = [];
+  for (const action of ACTIONS) {
+    const el = screen.queryByTestId(action.id);
     if (el === null) continue;
-    if (menu.contains(el)) noMenu.push(acao.id);
-    else if (header.contains(el)) visiveis.push(acao.id);
+    if (menu.contains(el)) inMenu.push(action.id);
+    else if (header.contains(el)) visible.push(action.id);
   }
-  return { visiveis: visiveis.sort(), noMenu: noMenu.sort() };
+  return { visiveis: visible.sort(), noMenu: inMenu.sort() };
 }
 
-describe("#3003 — a barra enxuta: as ações do dia a dia ficam, o resto vai para o ⋯", () => {
-  for (const cenario of CENARIOS) {
-    it(`${cenario.nome}: ${cenario.visiveis.length} à vista, ${cenario.noMenu.length} no menu — e nenhuma a menos`, async () => {
-      const { container } = montar(cenario);
+describe("#3003 — the lean bar: everyday actions stay, the rest goes to the ⋯", () => {
+  for (const scenario of SCENARIOS) {
+    it(`${scenario.nome}: ${scenario.visiveis.length} in sight, ${scenario.noMenu.length} in the menu — and none less`, async () => {
+      const { container } = build(scenario);
       const header = container.firstElementChild;
       expect(header, "o cabeçalho não renderizou").toBeTruthy();
-      const menu = await conteudoDoMenu();
+      const menu = await contentMenu();
 
-      const { visiveis, noMenu } = separar(header as HTMLElement, menu);
+      const { visiveis: visible, noMenu: inMenu } = separate(header as HTMLElement, menu);
 
-      // O CONJUNTO EXATO, dos dois lados. Ação apagada do componente encolhe as
-      // duas listas; ação que ficou nos dois lugares aparece nas duas.
-      expect(visiveis, `as ações à vista do cenário "${cenario.nome}" mudaram`).toEqual(
-        [...cenario.visiveis].sort(),
+
+
+      expect(visible, `as ações à vista do cenário "${scenario.nome}" mudaram`).toEqual(
+        [...scenario.visiveis].sort(),
       );
-      expect(noMenu, `as ações do menu no cenário "${cenario.nome}" mudaram`).toEqual(
-        [...cenario.noMenu].sort(),
+      expect(inMenu, `as ações do menu no cenário "${scenario.nome}" mudaram`).toEqual(
+        [...scenario.noMenu].sort(),
       );
 
-      // A conta da issue: no máximo QUATRO ações do dia a dia à vista (a busca é
-      // ferramenta de leitura, e é a quarta). A `main` oferecia 12 de uma vez.
-      const acoesAVista = visiveis.filter((id) => id !== "buscar-na-conversa");
+
+
+      const actionsView = visible.filter((id) => id !== "buscar-na-conversa");
       expect(
-        acoesAVista.length,
-        `a barra voltou a encher: ${acoesAVista.length} ações à vista — a issue pede 3 ou 4`,
+        actionsView.length,
+        `a barra voltou a encher: ${actionsView.length} ações à vista — a issue pede 3 ou 4`,
       ).toBeLessThanOrEqual(4);
 
-      // E o menu não é enfeite: ele carrega o resto, com nome.
-      expect(noMenu.length, "o menu ficou vazio — as ações sumiram, não mudaram de lugar").toBeGreaterThan(4);
+
+      expect(inMenu.length, "o menu ficou vazio — as ações sumiram, não mudaram de lugar").toBeGreaterThan(4);
     });
   }
 
-  it("a união dos cenários cobre o INVENTÁRIO inteiro — é aqui que a ação removida do componente reprova", () => {
+  it("union of scenarios covers the entire INVENTORY — this is where the action removed from the component fails", () => {
     const vistas = new Set<string>();
-    for (const cenario of CENARIOS) {
-      for (const id of [...cenario.visiveis, ...cenario.noMenu]) vistas.add(id);
+    for (const scenario of SCENARIOS) {
+      for (const id of [...scenario.visiveis, ...scenario.noMenu]) vistas.add(id);
     }
     expect(
-      [...ACOES].map((a) => a.id).filter((id) => !vistas.has(id)),
+      [...ACTIONS].map((a) => a.id).filter((id) => !vistas.has(id)),
       "ação do inventário que nenhum cenário oferece: ela saiu do componente, não do estado",
     ).toEqual([]);
-    expect(vistas.size, "a união não pode ser maior que o inventário").toBe(ACOES.length);
+    expect(vistas.size, "a união não pode ser maior que o inventário").toBe(ACTIONS.length);
   });
 
-  it("o menu ⋯ não é opcional: sem ele, toda ação secundária desaparece da tela", async () => {
-    montar(FILA, false);
-    const gatilho = screen.getByTestId("menu-de-acoes");
-    expect(gatilho, "o cabeçalho não tem o menu ⋯ — as ações secundárias não têm para onde ir").toBeTruthy();
-    // Alcançável por nome, como qualquer outro controle do cabeçalho.
-    expect(screen.getByRole("button", { name: "More actions" })).toBe(gatilho);
-    // Alvo de dedo no celular: 44px (`w-11`, e `h-11` vem do `size="sm"`);
-    // o `w-8` só a partir de `lg`. Sem prefixo, o ⋯ volta a ter 32px no toque.
-    expect(gatilho.className.split(/\s+/)).toContain("w-11");
-    expect(gatilho.className.split(/\s+/)).not.toContain("w-8");
+  it("the menu ⋯ is not optional: without it, all secondary actions disappear from the screen", async () => {
+    build(QUEUE, false);
+    const trigger = screen.getByTestId("menu-de-acoes");
+    expect(trigger, "o cabeçalho não tem o menu ⋯ — as ações secundárias não têm para onde ir").toBeTruthy();
+
+    expect(screen.getByRole("button", { name: "More actions" })).toBe(trigger);
+
+
+    expect(trigger.className.split(/\s+/)).toContain("w-11");
+    expect(trigger.className.split(/\s+/)).not.toContain("w-8");
   });
 });
 
-describe("#3003 — cada item do menu tem ícone, nome e uma guia que diz o EFEITO", () => {
-  for (const cenario of CENARIOS) {
-    it(`${cenario.nome}: os ${cenario.noMenu.length} itens do ⋯`, async () => {
-      montar(cenario);
-      const menu = await conteudoDoMenu();
+describe("#3003 — each menu item has an icon, name and a tab that says the EFFECT", () => {
+  for (const scenario of SCENARIOS) {
+    it(`${scenario.nome}: os ${scenario.noMenu.length} itens do ⋯`, async () => {
+      build(scenario);
+      const menu = await contentMenu();
 
-      for (const id of cenario.noMenu) {
+      for (const id of scenario.noMenu) {
         const item = within(menu).getByTestId(id);
-        const nome = (item.getAttribute("aria-label") ?? item.textContent ?? "").trim();
-        expect(nome, `item sem nome no menu: ${item.outerHTML}`).not.toBe("");
+        const name = (item.getAttribute("aria-label") ?? item.textContent ?? "").trim();
+        expect(name, `item sem nome no menu: ${item.outerHTML}`).not.toBe("");
 
-        // ÍCONE: o `<svg>` do Phosphor. É o que a issue pede ("com ícone e nome")
-        // e é o que diferencia a linha de menu de um botão empilhado.
+
+
         expect(
           item.querySelector("svg"),
-          `"${nome}" está no menu sem ícone — a issue pede ícone e nome`,
+          `"${name}" está no menu sem ícone — a issue pede ícone e nome`,
         ).not.toBeNull();
 
-        const guia = (item.getAttribute("title") ?? "").trim();
-        expect(guia, `"${nome}" não tem guia curta no menu (#3003)`).not.toBe("");
-        expect(guia, `a guia de "${nome}" repete o rótulo em vez de dizer o efeito`).not.toBe(nome.trim());
-        expect(guia.length, `a guia de "${nome}" não é de uma linha`).toBeLessThan(160);
+        const guide = (item.getAttribute("title") ?? "").trim();
+        expect(guide, `"${name}" não tem guia curta no menu (#3003)`).not.toBe("");
+        expect(guide, `a guia de "${name}" repete o rótulo em vez de dizer o efeito`).not.toBe(name.trim());
+        expect(guide.length, `a guia de "${name}" não é de uma linha`).toBeLessThan(160);
       }
     });
   }
 
-  it("o menu não repete a barra: nenhuma ação aparece nos dois lugares", async () => {
-    const { container } = montar(FILA);
-    const menu = await conteudoDoMenu();
-    const { visiveis, noMenu } = separar(container.firstElementChild as HTMLElement, menu);
+  it("the menu does not repeat the bar: no actions appear in both places", async () => {
+    const { container } = build(QUEUE);
+    const menu = await contentMenu();
+    const { visiveis: visible, noMenu: inMenu } = separate(container.firstElementChild as HTMLElement, menu);
     expect(
-      visiveis.filter((id) => noMenu.includes(id)),
+      visible.filter((id) => inMenu.includes(id)),
       "ação duplicada: ela está na barra E no menu",
     ).toEqual([]);
   });
 });
 
-describe("#3003 — o menu respeita as MESMAS condições da barra", () => {
-  it("sem servidor de vídeo na instalação, o item de vídeo não existe (o guarda ficou no componente)", async () => {
-    montar({ ...FILA, servidorDeVideo: null });
-    const menu = await conteudoDoMenu();
+describe("#3003 — the menu respects the SAME conditions as the bar", () => {
+  it("without video server in the installation, the video item does not exist (the guard remained in the component)", async () => {
+    build({ ...QUEUE, servidorDeVideo: null });
+    const menu = await contentMenu();
     expect(
       within(menu).queryByTestId("btn-videochamada"),
       "o menu prometeu uma videochamada que a instalação não tem",
     ).toBeNull();
   });
 
-  it("sem telefone no contato, o item de chamada não existe", async () => {
-    montar({ ...FILA, contato: { phone_number: null } });
-    const menu = await conteudoDoMenu();
+  it("without phone number in contact, call item does not exist", async () => {
+    build({ ...QUEUE, contato: { phone_number: null } });
+    const menu = await contentMenu();
     expect(within(menu).queryByTestId("acao-chamar")).toBeNull();
   });
 
-  it("na conversa já arquivada, 'Arquivar' sai do menu — arquivar de novo não é gesto", async () => {
-    montar({
-      ...FILA,
+  it("in the already archived conversation, 'Archive' leaves the menu — archiving again is not a gesture", async () => {
+    build({
+      ...QUEUE,
       conversa: { status: "archived" },
       visiveis: ["buscar-na-conversa", "acao-assumir", "acao-reabrir"],
       noMenu: [
@@ -401,27 +401,27 @@ describe("#3003 — o menu respeita as MESMAS condições da barra", () => {
         "marcar-pessoal",
       ],
     });
-    const menu = await conteudoDoMenu();
+    const menu = await contentMenu();
     expect(within(menu).queryByTestId("acao-arquivar")).toBeNull();
     expect(within(menu).queryByTestId("marcar-pessoal")).toBeTruthy();
   });
 });
 
-describe("#3003 — a folha aberta pelo ⋯ não deixa o menu preso aberto", () => {
-  it("Reservar serviço: ao fechar a folha, o ⋯ está fechado e a página não fica aria-hidden", async () => {
+describe("#3003 — the sheet opened by ⋯ does not leave the stuck menu open", () => {
+  it("Book service: when closing the page, the ⋯ is closed and the page is not aria-hidden", async () => {
     const fetchDublado = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(
         new Response(JSON.stringify({ data: [] }), { status: 200, headers: { "content-type": "application/json" } }),
       );
     try {
-      montar(FILA);
-      const menu = await conteudoDoMenu();
+      build(QUEUE);
+      const menu = await contentMenu();
       fireEvent.click(within(menu).getByTestId("acao-reservar-servico"));
-      const folha = await screen.findByRole("dialog");
-      expect(within(folha).getAllByText("Book service").length).toBeGreaterThan(0);
+      const sheet = await screen.findByRole("dialog");
+      expect(within(sheet).getAllByText("Book service").length).toBeGreaterThan(0);
 
-      fireEvent.keyDown(folha, { key: "Escape" });
+      fireEvent.keyDown(sheet, { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
       expect(

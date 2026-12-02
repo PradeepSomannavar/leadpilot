@@ -1,8 +1,7 @@
 /**
- * Canonical icon map. Toda feature importa daqui — não direto de @phosphor-icons/react.
- * ADR-05 (Spec 09 §12). Permite swap futuro sem big-bang refactor.
+ * Canonical icon map. Every feature imports from here — never directly from @phosphor-icons/react.
+ * ADR-05 (Spec 09 §12). Enables a future swap without a big-bang refactor.
  */
-
 export {
   // navigation (inbox icon = Tray in Phosphor)
   Tray as Inbox,
@@ -28,9 +27,9 @@ export {
   Gauge,
   WifiSlash,
   Clock,
-  // marca da instalação (o revendedor troca nome e cor do produto)
+  // Installation branding (the reseller changes the product name and color)
   Palette,
-  // anúncios (Análise → Meta Ads). Megaphone e não outro ChartX:
+  // Ads (Analytics → Meta Ads). Megaphone, not another ChartX:
   Megaphone,
   // health dashboard
   WifiHigh,
@@ -39,11 +38,11 @@ export {
   Dot,
   // actions
   ArrowBendUpLeft,
-  // encaminhar (#2835): a seta espelhada do "Responder" — mesma família,
-  // mesmo peso, para os dois gestos da bolha lerem como par.
+  // forward (#2835): mirrored arrow for "Reply" — same family,
+  // same weight, so both bubble gestures read as a pair.
   ArrowBendUpRight,
-  // videochamada (#2440): ícone de câmera, não Video (que no Phosphor é a
-  // janela de player) — junto do Phone do DialButton, a família é a mesma.
+  // video call (#2440): camera icon, not Video (which is the
+  // player window in Phosphor) — same family as DialButton's Phone.
   VideoCamera,
   List,
   Bell,
@@ -69,7 +68,7 @@ export {
   Copy,
   DownloadSimple,
   Archive,
-  // origem de uma captação de formulário (página, IP, link para o lead)
+  // origin of a form capture (page, IP, link to the lead)
   Globe,
   ArrowSquareOut,
   Tray,
@@ -85,7 +84,7 @@ export {
   EyeSlash,
   ChartBar,
   ClockCountdown,
-  // painéis de evolução / aprendizado
+  // progress / learning dashboards
   ChartLineUp,
   Lightbulb,
   // theme
@@ -120,7 +119,7 @@ export {
   GitBranch,
   Flag,
   TreeStructure,
-  // reordenar por arrastar e soltar (#3244): a alça da lista de respostas rápidas
+  // reorder by drag and drop (#3244): the handle for the quick-reply list
   DotsSixVertical as DragHandle,
   // misc
   DotsThree,
@@ -136,17 +135,17 @@ export {
   PuzzlePiece,
   UploadSimple,
   Signpost,
-  // atualização de versão
+  // version update
   ArrowCircleUp,
-  // navegação agrupada (registro em lib/navigation/registry.ts)
+  // grouped navigation (registry in lib/navigation/registry.ts)
   Funnel,
   BookOpen,
   Key,
   UserCircle,
   ClockCounterClockwise,
-  // inbox no celular: voltar para a lista e abrir a ficha do contato
+  // mobile inbox: return to the list and open the contact record
   IdentificationCard,
-  // agenda (o barril não tinha NENHUM ícone de calendário até aqui)
+  // calendar (the barrel had no calendar icon at all until now)
   CalendarBlank,
   CalendarDots,
   CalendarPlus,
@@ -155,11 +154,11 @@ export {
   GoogleLogo,
   MapPin,
   ArrowsOutSimple,
-  // Construtor de cadências — mesma família da interface.
+  // Cadence builder — same family as the interface.
   Hourglass, Lightning, Minus, StopCircle, CheckSquare, ArrowLeft,
-  // /admin/modulos: módulo opcional com tabela própria (ADR-0002)
+  // /admin/modulos: optional module with its own table (ADR-0002)
   Stack,
-  // atalhos do card (#3487): carrinho do app de pedidos e o link genérico.
+  // order-card shortcuts (#3487): app cart and generic link.
   ShoppingCart,
   LinkSimple as LinkIcon,
 } from "@phosphor-icons/react/dist/ssr";

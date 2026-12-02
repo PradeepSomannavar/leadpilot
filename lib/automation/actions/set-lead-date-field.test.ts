@@ -7,65 +7,65 @@ import { audit } from "@/lib/audit";
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/set-lead-date-field";
 
-const auditoria = vi.mocked(audit);
+const auditLocal = vi.mocked(audit);
 
-type Resposta = { data: unknown; error: { message: string } | null };
+type Response = { data: unknown; error: { message: string } | null };
 
-function adminFalso(entregas: Record<string, Resposta | (() => Resposta)>) {
-  const tabelasLidas: string[] = [];
+function adminFake(deliveries: Record<string, Response | (() => Response)>) {
+  const tablesRead: string[] = [];
   const rpc: Array<{ nome: string; args: Record<string, unknown> }> = [];
-  let respostaDoRpc: Resposta = { data: { data_toxina: "2026-03-09" }, error: null };
+  let rpcResponse: Response = { data: { data_toxina: "2026-03-09" }, error: null };
 
-  const cadeia = (tabela: string) => {
+  const chain = (table: string) => {
     const api: Record<string, unknown> = {};
-    for (const metodo of ["select", "eq", "order", "limit", "in"]) {
-      api[metodo] = () => api;
+    for (const method of ["select", "eq", "order", "limit", "in"]) {
+      api[method] = () => api;
     }
     api.maybeSingle = async () => {
-      const entrega = entregas[tabela] ?? { data: null, error: null };
-      return typeof entrega === "function" ? entrega() : entrega;
+      const delivery = deliveries[table] ?? { data: null, error: null };
+      return typeof delivery === "function" ? delivery() : delivery;
     };
-    // Consulta aguardada sem terminal (`await admin.from(...).select(...)`) não
-    // acontece nesta ação, mas o `then` evita um falso "não é promessa".
-    api.then = (ok: (v: Resposta) => unknown, erro: (e: unknown) => unknown) => {
-      const entrega = entregas[tabela] ?? { data: null, error: null };
-      return Promise.resolve(typeof entrega === "function" ? entrega() : entrega).then(ok, erro);
+
+
+    api.then = (ok: (v: Response) => unknown, error: (e: unknown) => unknown) => {
+      const delivery = deliveries[table] ?? { data: null, error: null };
+      return Promise.resolve(typeof delivery === "function" ? delivery() : delivery).then(ok, error);
     };
     return api;
   };
 
   const admin = {
-    from: (tabela: string) => {
-      tabelasLidas.push(tabela);
-      return cadeia(tabela);
+    from: (table: string) => {
+      tablesRead.push(table);
+      return chain(table);
     },
-    rpc: async (nome: string, args: Record<string, unknown>) => {
-      rpc.push({ nome, args });
-      return respostaDoRpc;
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      rpc.push({ nome: name, args });
+      return rpcResponse;
     },
   };
 
   return {
     admin: admin as unknown as ActionCtx["admin"],
-    tabelasLidas,
+    tabelasLidas: tablesRead,
     rpc,
-    responderRpc: (resposta: Resposta) => {
-      respostaDoRpc = resposta;
+    responderRpc: (response: Response) => {
+      rpcResponse = response;
     },
   };
 }
 
-const FUNIL = "11111111-1111-4111-8111-111111111111";
-const CONFIG = { pipeline_id: FUNIL, campo: "data_toxina" };
+const PIPELINE = "11111111-1111-4111-8111-111111111111";
+const CONFIG = { pipeline_id: PIPELINE, campo: "data_toxina" };
 
-/** O funil com o campo de data do negócio declarado (a mesma forma do settings). */
-const SETTINGS_COM_DATA = {
+
+const SETTINGS_WITH_DATE = {
   fields: [{ key: "data_toxina", label: "Data da toxina", type: "date" }],
 };
 
-function ctxDe(
+function ctxOf(
   admin: ActionCtx["admin"],
-  contexto: Record<string, unknown>,
+  context: Record<string, unknown>,
 ): ActionCtx {
   return {
     admin,
@@ -84,62 +84,62 @@ function ctxDe(
       consumed_by: [],
       attempts: 0,
     },
-    context: contexto,
+    context: context,
   };
 }
 
-const COMPROMISSO = { id: "ap-1", starts_at: "2026-03-10T02:30:00Z", contact_id: "c-1" };
+const APPOINTMENT = { id: "ap-1", starts_at: "2026-03-10T02:30:00Z", contact_id: "c-1" };
 
-describe("set_lead_date_field: o dia do atendimento no campo do negócio", () => {
-  beforeEach(() => auditoria.mockClear());
+describe("set_lead_date_field: appointment date in the deal field", () => {
+  beforeEach(() => auditLocal.mockClear());
 
-  it("grava o dia do relógio da ORGANIZAÇÃO (23h30 de Brasília não vira o dia seguinte)", async () => {
-    const fake = adminFalso({
+  it("writes the ORGANIZATION's calendar day: 23:30 in Brasília does not become the next day", async () => {
+    const fake = adminFake({
       organizations: { data: { timezone: "America/Sao_Paulo" }, error: null },
-      crm_pipelines: { data: { settings: SETTINGS_COM_DATA }, error: null },
+      crm_pipelines: { data: { settings: SETTINGS_WITH_DATE }, error: null },
       crm_leads: { data: { id: "lead-aberto" }, error: null },
     });
 
-    const resultado = await getAction("set_lead_date_field")!.execute(
-      ctxDe(fake.admin, { appointment: COMPROMISSO, contact: { id: "c-1" } }),
+    const result = await getAction("set_lead_date_field")!.execute(
+      ctxOf(fake.admin, { appointment: APPOINTMENT, contact: { id: "c-1" } }),
       CONFIG,
     );
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       type: "set_lead_date_field",
       status: "success",
       detail: { lead_id: "lead-aberto", campo: "data_toxina", data: "2026-03-09" },
     });
-    // A escrita é a função do banco (0502), não um merge montado aqui.
+
     expect(fake.rpc).toEqual([
       {
         nome: "fn_lead_anotar_campos",
         args: { p_org: "org-1", p_lead: "lead-aberto", p_campos: { data_toxina: "2026-03-09" } },
       },
     ]);
-    expect(auditoria).toHaveBeenCalledTimes(1);
+    expect(auditLocal).toHaveBeenCalledTimes(1);
   });
 
-  it("sem negócio no evento, grava no card ABERTO do contato no funil escolhido", async () => {
-    const fake = adminFalso({
+  it("without a deal in the event, writes to the contact's OPEN card in the chosen pipeline", async () => {
+    const fake = adminFake({
       organizations: { data: { timezone: "America/Sao_Paulo" }, error: null },
-      crm_pipelines: { data: { settings: SETTINGS_COM_DATA }, error: null },
-      // `negocioAbertoDoContato`: o card aberto do contato NAQUELE funil.
+      crm_pipelines: { data: { settings: SETTINGS_WITH_DATE }, error: null },
+
       crm_leads: { data: { id: "lead-c-1" }, error: null },
     });
 
-    const resultado = await getAction("set_lead_date_field")!.execute(
-      ctxDe(fake.admin, { appointment: COMPROMISSO, contact: { id: "c-1" } }),
+    const result = await getAction("set_lead_date_field")!.execute(
+      ctxOf(fake.admin, { appointment: APPOINTMENT, contact: { id: "c-1" } }),
       CONFIG,
     );
 
-    expect(resultado.status).toBe("success");
+    expect(result.status).toBe("success");
     expect(fake.rpc[0]?.args.p_lead).toBe("lead-c-1");
     expect(fake.tabelasLidas).toContain("crm_leads");
   });
 
-  it("campo que não é DATA do negócio não é gravado — a varredura nunca o leria", async () => {
-    const fake = adminFalso({
+  it("a field that is not a deal DATE is not written because the scan would never read it", async () => {
+    const fake = adminFake({
       organizations: { data: { timezone: "America/Sao_Paulo" }, error: null },
       crm_pipelines: {
         data: { settings: { fields: [{ key: "data_toxina", label: "Obs", type: "text" }] } },
@@ -148,32 +148,32 @@ describe("set_lead_date_field: o dia do atendimento no campo do negócio", () =>
       crm_leads: { data: { id: "lead-aberto" }, error: null },
     });
 
-    const resultado = await getAction("set_lead_date_field")!.execute(
-      ctxDe(fake.admin, { appointment: COMPROMISSO, contact: { id: "c-1" } }),
+    const result = await getAction("set_lead_date_field")!.execute(
+      ctxOf(fake.admin, { appointment: APPOINTMENT, contact: { id: "c-1" } }),
       CONFIG,
     );
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       type: "set_lead_date_field",
       status: "skipped",
       detail: { reason: "campo_nao_e_data" },
     });
     expect(fake.rpc).toEqual([]);
-    expect(auditoria).not.toHaveBeenCalled();
+    expect(auditLocal).not.toHaveBeenCalled();
   });
 
-  it("sem compromisso no contexto não grava nada (a data do atendimento não é 'hoje')", async () => {
-    const fake = adminFalso({
+  it("without an appointment in context, writes nothing: the appointment date is not 'today'", async () => {
+    const fake = adminFake({
       organizations: { data: { timezone: "America/Sao_Paulo" }, error: null },
-      crm_pipelines: { data: { settings: SETTINGS_COM_DATA }, error: null },
+      crm_pipelines: { data: { settings: SETTINGS_WITH_DATE }, error: null },
     });
 
-    const resultado = await getAction("set_lead_date_field")!.execute(
-      ctxDe(fake.admin, { lead: { id: "lead-1", pipeline_id: FUNIL } }),
+    const result = await getAction("set_lead_date_field")!.execute(
+      ctxOf(fake.admin, { lead: { id: "lead-1", pipeline_id: PIPELINE } }),
       CONFIG,
     );
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       type: "set_lead_date_field",
       status: "skipped",
       detail: { reason: "sem_compromisso" },
@@ -181,15 +181,15 @@ describe("set_lead_date_field: o dia do atendimento no campo do negócio", () =>
     expect(fake.rpc).toEqual([]);
   });
 
-  it("não inscreve ninguém em follow-up: a vaga de 'um follow-up vivo por contato' fica livre", async () => {
-    const fake = adminFalso({
+  it("enrolls nobody in follow-up, leaving the one-live-follow-up slot available", async () => {
+    const fake = adminFake({
       organizations: { data: { timezone: "America/Sao_Paulo" }, error: null },
-      crm_pipelines: { data: { settings: SETTINGS_COM_DATA }, error: null },
+      crm_pipelines: { data: { settings: SETTINGS_WITH_DATE }, error: null },
       crm_leads: { data: { id: "lead-aberto" }, error: null },
     });
 
     await getAction("set_lead_date_field")!.execute(
-      ctxDe(fake.admin, { appointment: COMPROMISSO, contact: { id: "c-1" } }),
+      ctxOf(fake.admin, { appointment: APPOINTMENT, contact: { id: "c-1" } }),
       CONFIG,
     );
 

@@ -3,75 +3,75 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const ler = (p: string) => readFileSync(join(RAIZ, p), "utf8");
+const ROOT = process.cwd();
+const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
-const ROTEIRO = ler("hostgator-setup-kit/CLAUDE.md");
-const GUIA = ler(".agents/skills/deskcomm-instalar/SKILL.md");
-const REFERENCIAS = [
+const SCRIPT = read("hostgator-setup-kit/CLAUDE.md");
+const GUIDE = read(".agents/skills/deskcomm-instalar/SKILL.md");
+const REFERENCES = [
   "o-que-a-instalacao-pede",
   "problemas-e-armadilhas",
   "scripts-do-kit",
   "dominio-e-dns",
   "supabase",
   "agencia",
-].map((n) => ler(`.agents/skills/deskcomm-instalar/references/${n}.md`));
-const GUIA_INTEIRO = [GUIA, ...REFERENCIAS].join("\n");
-const INSTALL = ler("hostgator-setup-kit/install.sh");
+].map((n) => read(`.agents/skills/deskcomm-instalar/references/${n}.md`));
+const GUIDE_WHOLE = [GUIDE, ...REFERENCES].join("\n");
+const INSTALL = read("hostgator-setup-kit/install.sh");
 
-/** As frases que, faltando, custam uma instalação inteira. */
-const FRASES_QUE_SALVAM = [
-  "Session pooler", // a connection string certa (a Direct é só IPv6)
-  /registro A|\bA record\b/i, // the DNS prerequisite, in either migration language
-  "SUPABASE_ACCESS_TOKEN", // o caminho que configura os links dos e-mails
-  "OpenRouter", // os três provedores, não só a Anthropic
+
+const PHRASES_THAT_SALVAM = [
+  "Session pooler",
+  /registro A|\bA record\b/i,
+  "SUPABASE_ACCESS_TOKEN",
+  "OpenRouter",
   "SENTRY_DSN=off",
   "*_PULL_POLICY",
 ];
 
-/** Afirmações que já foram verdade e o código contradiz hoje. */
-const FRASES_VENCIDAS = [
-  "no primeiro login o CRM pede", // MFA deixou de ser forçado
-  "pede a verificação em duas etapas", // idem, no banner do install.sh
-  "por padrão os erros desta instalação são enviados", // a pergunta tem padrão NÃO enviar
+
+const PHRASES_OVERDUE = [
+  "no primeiro login o CRM pede",
+  "pede a verificação em duas etapas",
+  "por padrão os erros desta instalação são enviados",
 ];
 
-describe("roteiro do kit × guia de instalação", () => {
-  it("o roteiro aponta para o guia embutido", () => {
-    expect(ROTEIRO).toContain(".agents/skills/deskcomm-instalar/SKILL.md");
+describe("kit script × installation guide", () => {
+  it("the script points to the built-in guide", () => {
+    expect(SCRIPT).toContain(".agents/skills/deskcomm-instalar/SKILL.md");
   });
 
-  it.each(FRASES_QUE_SALVAM)("a frase %j está no roteiro E no guia", (frase) => {
-    for (const [nome, texto] of [["roteiro", ROTEIRO], ["guia", GUIA_INTEIRO]] as const) {
-      if (typeof frase === "string") {
-        expect(texto, `${nome} sem: ${frase}`).toContain(frase);
+  it.each(PHRASES_THAT_SALVAM)("the phrase %j is in the script AND in the guide", (phrase) => {
+    for (const [name, text] of [["roteiro", SCRIPT], ["guia", GUIDE_WHOLE]] as const) {
+      if (typeof phrase === "string") {
+        expect(text, `${name} sem: ${phrase}`).toContain(phrase);
       } else {
-        expect(texto.replaceAll("**", ""), `${nome} sem: ${frase}`).toMatch(frase);
+        expect(text.replaceAll("**", ""), `${name} sem: ${phrase}`).toMatch(phrase);
       }
     }
   });
 
-  it("os dois dizem que a verificação em duas etapas é opcional", () => {
-    const opcional = /duas etapas é opcional|two-factor verification is optional/i;
-    expect(ROTEIRO).toMatch(opcional);
-    expect(GUIA).toMatch(opcional);
+  it("they both say two-step verification is optional", () => {
+    const optional = /duas etapas é opcional|two-factor verification is optional/i;
+    expect(SCRIPT).toMatch(optional);
+    expect(GUIDE).toMatch(optional);
   });
 
-  it.each(FRASES_VENCIDAS)("a afirmação vencida %j não sobreviveu em lugar nenhum", (frase) => {
-    for (const [nome, texto] of [
-      ["hostgator-setup-kit/CLAUDE.md", ROTEIRO],
-      ["deskcomm-instalar", GUIA_INTEIRO],
+  it.each(PHRASES_OVERDUE)("the expired statement %j has not survived anywhere", (phrase) => {
+    for (const [name, text] of [
+      ["hostgator-setup-kit/CLAUDE.md", SCRIPT],
+      ["deskcomm-instalar", GUIDE_WHOLE],
       ["hostgator-setup-kit/install.sh", INSTALL],
     ] as const) {
-      const linhasQueAfirmam = texto
+      const rowsThatAfirmam = text
         .split("\n")
-        // Citar o erro passado ("o banner dizia…") é permitido; afirmar, não.
-        .filter((l) => l.includes(frase) && !/dizia|era a regra|mediu|afirmava/.test(l));
-      expect(linhasQueAfirmam, `${nome} ainda afirma: ${frase}`).toEqual([]);
+
+        .filter((l) => l.includes(phrase) && !/dizia|era a regra|mediu|afirmava/.test(l));
+      expect(rowsThatAfirmam, `${name} ainda afirma: ${phrase}`).toEqual([]);
     }
   });
 
-  it("o banner final do install.sh reflete a escolha de telemetria em vez de afirmar um padrão", () => {
+  it("install.sh's final banner reflects the choice of telemetry rather than asserting a default", () => {
     expect(INSTALL).toContain("telemetria_no_banner()");
     expect(INSTALL).toMatch(/if \[ "\$\{SENTRY_DSN:-\}" = "off" \]/);
   });

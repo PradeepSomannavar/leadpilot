@@ -35,16 +35,16 @@ function receipt(kind: ExtensionOperationKind = "configure") {
   };
 }
 
-describe("recibo de operação recebido pela UI", () => {
-  it("rejeita JSON que omite organization_id ou os campos da troca", () => {
+describe("Operation receipt received by the UI", () => {
+  it("Rejects JSON omitting organization_id or switch fields", () => {
     const { organization_id: _, ...missing } = receipt();
     expect(parseExtensionOperationView(missing)).toBeNull();
-    const { from_revision: __, ...semRevisao } = receipt("update");
-    expect(parseExtensionOperationView(semRevisao)).toBeNull();
+    const { from_revision: __, ...withoutRevision } = receipt("update");
+    expect(parseExtensionOperationView(withoutRevision)).toBeNull();
     expect(parseExtensionOperationView({ ...receipt("removal"), organizations_affected: -1 })).toBeNull();
     expect(parseExtensionOperationView({ ...receipt("update"), actor_id: "não-é-uuid" })).toBeNull();
-    const { actor_id: ___, ...semAutor } = receipt("update");
-    expect(parseExtensionOperationView(semAutor)).toBeNull();
+    const { actor_id: ___, ...withoutAuthor } = receipt("update");
+    expect(parseExtensionOperationView(withoutAuthor)).toBeNull();
     expect(parseExtensionOperationView({ ...receipt("update"), actor_id: null })).not.toBeNull();
     expect(
       parseExtensionOperationView({
@@ -57,7 +57,7 @@ describe("recibo de operação recebido pela UI", () => {
     ).not.toBeNull();
   });
 
-  it("exige organização exata para configuração", () => {
+  it("Requires the exact organization for configuration", () => {
     const kinds = ["configure"] as const;
     expect(expectedOperation(receipt(), { id: ID, kinds, organizationId: ORG })).not.toBeNull();
     expect(
@@ -72,7 +72,7 @@ describe("recibo de operação recebido pela UI", () => {
     expect(expectedOperation(receipt("install"), { id: ID, kinds, organizationId: ORG })).toBeNull();
   });
 
-  it("aceita organização nula para toda operação de plataforma, inclusive as de versão", () => {
+  it("Accepts a null organization for every platform operation, including version operations", () => {
     for (const kind of ["catalog_admission", "install", "update", "revert", "removal"] as const) {
       expect(operationMatchesOrganization(receipt(kind), ORG), kind).toBe(true);
       expect(
@@ -85,7 +85,7 @@ describe("recibo de operação recebido pela UI", () => {
     ).toBeNull();
   });
 
-  it("o pedido de instalação aceita a resposta de atualização, e só ele", () => {
+  it("Only an installation request accepts an update response", () => {
     expect(compatibleKinds("install")).toEqual(["install", "update"]);
     expect(compatibleKinds("update")).toEqual(["install", "update"]);
     expect(compatibleKinds("revert")).toEqual(["revert"]);
@@ -101,7 +101,7 @@ describe("recibo de operação recebido pela UI", () => {
     ).toBeNull();
   });
 
-  it("exige o mesmo UUID solicitado", () => {
+  it("Requires the same requested UUID", () => {
     expect(
       expectedOperation(receipt(), {
         id: "00000000-0000-4000-8000-000000000099",

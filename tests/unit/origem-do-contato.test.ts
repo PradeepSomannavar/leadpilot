@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { origemDoContato } from "@/lib/leads/origem-do-contato";
 
-describe("os quatro níveis da origem", () => {
-  it("lê o caminho do site, que grava UTM crua", () => {
+describe("the four levels of origin", () => {
+  it("reads the site path, which writes raw UTM", () => {
     const r = origemDoContato(
       {
         origem: "site",
@@ -24,7 +24,7 @@ describe("os quatro níveis da origem", () => {
     expect(r.semPosicionamentoDeAnuncio).toBe(false);
   });
 
-  it("lê o caminho do anúncio, que grava o nome que a plataforma devolveu", () => {
+  it("reads the ad path, which records the name that the platform returned", () => {
     const r = origemDoContato(
       {
         ad_platform: "meta_ads",
@@ -40,9 +40,9 @@ describe("os quatro níveis da origem", () => {
     expect(r.anuncio).toBe("Criativo 07");
   });
 
-  it("a UTM vence o nome da plataforma no MESMO nível", () => {
-    // Quem escreveu o link escolheu o nome; o da plataforma é o que sobra
-    // quando ninguém escreveu nada.
+  it("UTM beats platform name at the SAME level", () => {
+
+
     const r = origemDoContato(
       { utm_campaign: "promo-junina", campaign_name: "Campanha 8127364" },
       "whatsapp",
@@ -50,24 +50,24 @@ describe("os quatro níveis da origem", () => {
     expect(r.campanha).toBe("promo-junina");
   });
 
-  it("`ad_title` cobre o anúncio enquanto a hierarquia não é resolvida", () => {
+  it("`ad_title` covers the ad while the hierarchy is not resolved", () => {
     const r = origemDoContato({ ad_platform: "meta_ads", ad_title: "Fale agora" }, "whatsapp");
     expect(r.anuncio).toBe("Fale agora");
   });
 
-  it("valor em branco não conta como valor — a ficha esconderia a linha", () => {
+  it("blank value does not count as value — the form would hide the line", () => {
     const r = origemDoContato({ utm_campaign: "promo", utm_adset: "   " }, "whatsapp");
     expect(r.campanha).toBe("promo");
     expect(r.conjunto).toBeNull();
   });
 
-  it("sem metadata nenhum, a origem cai na coluna do contato", () => {
+  it("without any metadata, the origin falls in the contact column", () => {
     expect(origemDoContato(null, "whatsapp").origem).toBe("whatsapp");
     expect(origemDoContato(undefined, "importacao").campanha).toBeNull();
     expect(origemDoContato({}, "webhook").origem).toBe("webhook");
   });
 
-  it("valor que não é texto no jsonb é ignorado, não estampado", () => {
+  it("non-text value in jsonb is ignored, not stamped", () => {
     const r = origemDoContato({ utm_campaign: 42, utm_adset: null, utm_ad: true }, "whatsapp");
     expect(r.campanha).toBeNull();
     expect(r.conjunto).toBeNull();
@@ -75,22 +75,22 @@ describe("os quatro níveis da origem", () => {
   });
 });
 
-describe("o posicionamento que não existe no clique-para-WhatsApp", () => {
-  it("contato de anúncio sem posicionamento: a ficha precisa explicar", () => {
+describe("the positioning that doesn’t exist in click-to-WhatsApp", () => {
+  it("ad contact without placement: the form needs to explain", () => {
     const r = origemDoContato({ ad_platform: "meta_ads", ad_title: "Fale agora" }, "whatsapp");
     expect(r.semPosicionamentoDeAnuncio).toBe(true);
   });
 
-  it("origem de SITE sem posicionamento não é o mesmo caso", () => {
+  it("origin of SITE without positioning is not the same case", () => {
     const r = origemDoContato({ ad_platform: "site", utm_campaign: "promo" }, "whatsapp");
     expect(r.semPosicionamentoDeAnuncio).toBe(false);
   });
 
-  it("contato que não veio de anúncio nenhum não ganha explicação", () => {
+  it("contact that did not come from any advertisement does not receive an explanation", () => {
     expect(origemDoContato({}, "whatsapp").semPosicionamentoDeAnuncio).toBe(false);
   });
 
-  it("anúncio COM posicionamento pela URL não ganha explicação", () => {
+  it("ad WITH positioning by URL is not explained", () => {
     const r = origemDoContato(
       { ad_platform: "meta_ads", utm_placement: "facebook_feed" },
       "whatsapp",
@@ -99,8 +99,8 @@ describe("o posicionamento que não existe no clique-para-WhatsApp", () => {
   });
 });
 
-describe("a origem deduzida pelo horário do clique", () => {
-  it("a marca da inferência chega à ficha", () => {
+describe("the origin deduced by the time of the click", () => {
+  it("the inference mark reaches the record", () => {
     const r = origemDoContato(
       { ad_platform: "site", utm_source: "site", origem_inferida_por: "horario" },
       "site",
@@ -108,7 +108,7 @@ describe("a origem deduzida pelo horário do clique", () => {
     expect(r.inferidaPorHorario).toBe(true);
   });
 
-  it("a origem que veio no código não é dedução", () => {
+  it("the origin that came in the code is not deduction", () => {
     expect(origemDoContato({ ad_platform: "site", utm_source: "site" }, "site").inferidaPorHorario).toBe(false);
   });
 });

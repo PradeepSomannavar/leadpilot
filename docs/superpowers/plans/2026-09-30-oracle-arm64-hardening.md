@@ -154,7 +154,7 @@
 
 - [ ] **Step 1: Write failing runbook tests** for version pinning, preflight diagnostics, VCN + Ubuntu firewall ports (80/443, optional 7881/UDP, 5060/UDP and 10000–10200/UDP), backups and restore rehearsal, and refusal to claim live calls from image manifests alone.
 - [ ] **Step 2: Run** the new test; expected failure.
-- [ ] **Step 3: Write/update docs** reflecting actual CLI behavior, native ARM constraints and the 2-OCPU/12-GB capacity caveat. Include an acceptance log for UI+direct-tool AI agreement, Supabase/RLS, WhatsApp message/media/session restart, WaCalls call, SIP call, backup/restore and resource use; each starts “não executado” until evidence exists. Explicitly state GitHub commits do not auto-deploy without a separately configured workflow; no customer VPS changes in this implementation.
+- [ ] **Step 3: Write/update docs** reflecting actual CLI behavior, native ARM constraints and the 2-OCPU/12-GB capacity caveat. Include an acceptance log for UI+direct-tool AI agreement, Supabase/RLS, WhatsApp message/media/session restart, WaCalls call, SIP call, backup/restore and resource use; each starts “not executed” until evidence exists. Explicitly state GitHub commits do not auto-deploy without a separately configured workflow; no customer VPS changes in this implementation.
 - [ ] **Step 4: Run** `pnpm gov:verify`, `pnpm test:shell`, relevant `pnpm test:db`/`pnpm test:e2e` only if schema/UI changed, and native AMD64/ARM64 artifact checks. Record the results and any external checks that cannot run without Oracle, number/WAHA/AI or SIP credentials.
 - [ ] **Step 5: Commit** docs/tests, review the branch against `origin/main`, and prepare a PR only after the user-owned fork destination is verified.
 

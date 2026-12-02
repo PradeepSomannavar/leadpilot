@@ -12,77 +12,77 @@ import {
 interface Chamada {
   toolName: string;
   input: Record<string, unknown>;
-  /** Ausente = a chamada não tem resultado (lançou ou veio com argumento inválido). */
+
   output?: unknown;
 }
 
-function passo(chamadas: Chamada[]) {
+function step(calls: Chamada[]) {
   return {
-    toolCalls: chamadas.map((c, i) => ({ toolCallId: `c${i}`, toolName: c.toolName, input: c.input })),
-    toolResults: chamadas
+    toolCalls: calls.map((c, i) => ({ toolCallId: `c${i}`, toolName: c.toolName, input: c.input })),
+    toolResults: calls
       .filter((c) => "output" in c)
       .map((c, i) => ({ toolCallId: `c${i}`, toolName: c.toolName, input: c.input, output: c.output })),
   };
 }
 
-const ENVIADA = { ok: true, status: "enviada", message_id: "m1" };
-const NEUTRO = "Funcionamos de segunda a sexta, das 9h às 18h.";
-const PROMESSA_DE_HUMANO = "Vou chamar alguém da equipe para te atender.";
-const PROMESSA_DE_RETORNO = "Combinado, retomamos amanhã às 9h.";
+const SENT = { ok: true, status: "enviada", message_id: "m1" };
+const NEUTRAL = "Funcionamos de segunda a sexta, das 9h às 18h.";
+const PROMISE_OF_HUMAN = "Vou chamar alguém da equipe para te atender.";
+const PROMISE_OF_RETURN = "Combinado, retomamos amanhã às 9h.";
 
-const envio = (body: string, extra: Record<string, unknown> = {}, output: unknown = ENVIADA): Chamada => ({
+const send = (body: string, extra: Record<string, unknown> = {}, output: unknown = SENT): Chamada => ({
   toolName: "send_message",
   input: { body, ...extra },
   output,
 });
-const final = (body: string, output: unknown = ENVIADA) => envio(body, { encerra_turno: true }, output);
+const final = (body: string, output: unknown = SENT) => send(body, { encerra_turno: true }, output);
 
-function para(
-  passos: ReturnType<typeof passo>[],
-  opcoes: { casoAberto?: boolean; retornoAgendado?: boolean; keywords?: string[] } = {},
+function forValue(
+  stepsLocal: ReturnType<typeof step>[],
+  options: { casoAberto?: boolean; retornoAgendado?: boolean; keywords?: string[] } = {},
 ): boolean {
-  const parada = criarParadaAposEnvioFinal({
-    handoffKeywords: opcoes.keywords ?? [],
-    casoAbertoNesteTurno: () => opcoes.casoAberto ?? false,
-    retornoAgendadoNesteTurno: () => opcoes.retornoAgendado ?? false,
+  const stop = criarParadaAposEnvioFinal({
+    handoffKeywords: options.keywords ?? [],
+    casoAbertoNesteTurno: () => options.casoAberto ?? false,
+    retornoAgendadoNesteTurno: () => options.retornoAgendado ?? false,
   });
-  return parada({ steps: passos as never }) as boolean;
+  return stop({ steps: stepsLocal as never }) as boolean;
 }
 
-describe("PARA — envio aceito, marcado como final e sem ação anunciada", () => {
-  it("envio único 'enviada' com encerra_turno e corpo neutro", () => {
-    expect(para([passo([final(NEUTRO)])])).toBe(true);
+describe("STOPS — accepted send marked final without an announced action", () => {
+  it("single 'enviada' send with encerra_turno and a neutral body", () => {
+    expect(forValue([step([final(NEUTRAL)])])).toBe(true);
   });
 
-  it("'aceita_aguardando_canal' também é envio aceito", () => {
-    expect(para([passo([final(NEUTRO, { ok: true, status: "aceita_aguardando_canal" })])])).toBe(true);
+  it("'aceita_aguardando_canal' is also an accepted send", () => {
+    expect(forValue([step([final(NEUTRAL, { ok: true, status: "aceita_aguardando_canal" })])])).toBe(true);
   });
 
-  it("dois envios aceitos no passo, um deles marcado", () => {
-    expect(para([passo([envio("Oi, tudo bem?"), final(NEUTRO)])])).toBe(true);
+  it("two accepted sends in a step, one marked final", () => {
+    expect(forValue([step([send("Oi, tudo bem?"), final(NEUTRAL)])])).toBe(true);
   });
 
-  it("promessa de humano com request_human_handoff ok num passo anterior", () => {
+  it("human promise with successful request_human_handoff in a previous step", () => {
     const handoff: Chamada = { toolName: "request_human_handoff", input: {}, output: { ok: true, status: "handed_off" } };
-    expect(para([passo([handoff]), passo([final(PROMESSA_DE_HUMANO)])])).toBe(true);
+    expect(forValue([step([handoff]), step([final(PROMISE_OF_HUMAN)])])).toBe(true);
   });
 
-  it("promessa de humano com caso aberto neste turno", () => {
-    expect(para([passo([final(PROMESSA_DE_HUMANO)])], { casoAberto: true })).toBe(true);
+  it("human promise with a case opened this turn", () => {
+    expect(forValue([step([final(PROMISE_OF_HUMAN)])], { casoAberto: true })).toBe(true);
   });
 
-  it("promessa de retorno com follow-up agendado neste turno", () => {
-    expect(para([passo([final(PROMESSA_DE_RETORNO)])], { retornoAgendado: true })).toBe(true);
+  it("return promise with follow-up scheduled this turn", () => {
+    expect(forValue([step([final(PROMISE_OF_RETURN)])], { retornoAgendado: true })).toBe(true);
   });
 });
 
-describe("NÃO PARA — sem marca, sem envio aceito, ou passo misto", () => {
-  it("sem a marca", () => {
-    expect(para([passo([envio(NEUTRO)])])).toBe(false);
+describe("DOES NOT STOP — no marker, no accepted send, or mixed step", () => {
+  it("without the marker", () => {
+    expect(forValue([step([send(NEUTRAL)])])).toBe(false);
   });
 
   it("encerra_turno: false", () => {
-    expect(para([passo([envio(NEUTRO, { encerra_turno: false })])])).toBe(false);
+    expect(forValue([step([send(NEUTRAL, { encerra_turno: false })])])).toBe(false);
   });
 
   it.each([
@@ -90,179 +90,179 @@ describe("NÃO PARA — sem marca, sem envio aceito, ou passo misto", () => {
     ["duplicate_suppressed"],
     ["case_promise_without_case"],
     ["circuit_breaker_blocked"],
-  ])("envio recusado (%s) volta ao modelo", (code) => {
-    expect(para([passo([final(NEUTRO, { ok: false, error: { code, message: "x" } })])])).toBe(false);
+  ])("rejected send (%s) returns to the model", (code) => {
+    expect(forValue([step([final(NEUTRAL, { ok: false, error: { code, message: "x" } })])])).toBe(false);
   });
 
-  it("'enviada' com `aviso` (foto que faltou) volta ao modelo", () => {
-    expect(para([passo([final(NEUTRO, { ...ENVIADA, aviso: "1 foto(s) não puderam ser enviadas" })])])).toBe(false);
+  it("'enviada' with `aviso` for a missing photo returns to the model", () => {
+    expect(forValue([step([final(NEUTRAL, { ...SENT, aviso: "1 foto(s) não puderam ser enviadas" })])])).toBe(false);
   });
 
-  it("status 'simulated' (prévia) não é envio aceito", () => {
-    expect(para([passo([final(NEUTRO, { ok: true, status: "simulated" })])])).toBe(false);
+  it("'simulated' status in preview is not an accepted send", () => {
+    expect(forValue([step([final(NEUTRAL, { ok: true, status: "simulated" })])])).toBe(false);
   });
 
-  it("passo com send_message + update_lead_state", () => {
-    const estado: Chamada = { toolName: "update_lead_state", input: { stage: "contacted" }, output: { ok: true } };
-    expect(para([passo([final(NEUTRO), estado])])).toBe(false);
+  it("step with send_message + update_lead_state", () => {
+    const state: Chamada = { toolName: "update_lead_state", input: { stage: "contacted" }, output: { ok: true } };
+    expect(forValue([step([final(NEUTRAL), state])])).toBe(false);
   });
 
-  it("chamada sem resultado (toolResults < toolCalls)", () => {
-    expect(para([passo([final(NEUTRO), { toolName: "send_message", input: { body: "x" } }])])).toBe(false);
+  it("call without a result (toolResults < toolCalls)", () => {
+    expect(forValue([step([final(NEUTRAL), { toolName: "send_message", input: { body: "x" } }])])).toBe(false);
   });
 
-  it("dois envios marcados, um recusado", () => {
-    const recusado = final("Outra coisa", { ok: false, error: { code: "spinning", message: "x" } });
-    expect(para([passo([final(NEUTRO), recusado])])).toBe(false);
+  it("two marked sends, one rejected", () => {
+    const rejected = final("Outra coisa", { ok: false, error: { code: "spinning", message: "x" } });
+    expect(forValue([step([final(NEUTRAL), rejected])])).toBe(false);
   });
 
-  it("passo sem chamadas", () => {
-    expect(para([passo([])])).toBe(false);
+  it("step without calls", () => {
+    expect(forValue([step([])])).toBe(false);
   });
 
-  it("nenhum passo", () => {
-    expect(para([])).toBe(false);
+  it("no steps", () => {
+    expect(forValue([])).toBe(false);
   });
 });
 
-describe("NÃO PARA — a TRAVA: o corpo anuncia uma ação que ainda falta", () => {
-  it("'Vou chamar alguém da equipe…' sem passagem nem caso", () => {
-    expect(para([passo([final(PROMESSA_DE_HUMANO)])])).toBe(false);
+describe("DOES NOT STOP — the LOCK: body announces an unfinished action", () => {
+  it("'Vou chamar alguém da equipe…' without handoff or case", () => {
+    expect(forValue([step([final(PROMISE_OF_HUMAN)])])).toBe(false);
   });
 
-  it("o mesmo corpo com request_human_handoff RECUSADO antes (payload inválido)", () => {
-    const recusada: Chamada = {
+  it("same body with an earlier REJECTED request_human_handoff due to invalid payload", () => {
+    const rejectedLocal: Chamada = {
       toolName: "request_human_handoff",
       input: {},
       output: { ok: false, error: { code: "invalid_payload", message: "x" } },
     };
-    expect(para([passo([recusada]), passo([final(PROMESSA_DE_HUMANO)])])).toBe(false);
+    expect(forValue([step([rejectedLocal]), step([final(PROMISE_OF_HUMAN)])])).toBe(false);
   });
 
-  it("'retomamos amanhã às 9h' sem follow-up", () => {
-    expect(para([passo([final(PROMESSA_DE_RETORNO)])])).toBe(false);
+  it("'retomamos amanhã às 9h' without follow-up", () => {
+    expect(forValue([step([final(PROMISE_OF_RETURN)])])).toBe(false);
   });
 
-  it("promessa de HUMANO só com follow-up agendado — o follow-up não libera humano", () => {
-    expect(para([passo([final(PROMESSA_DE_HUMANO)])], { retornoAgendado: true })).toBe(false);
+  it("HUMAN promise with only a scheduled follow-up: follow-up does not authorize human promises", () => {
+    expect(forValue([step([final(PROMISE_OF_HUMAN)])], { retornoAgendado: true })).toBe(false);
   });
 
-  it("'vou confirmar com o Fulano' com handoff_keywords ['Fulano']", () => {
-    const corpo = "Vou confirmar com o Fulano e te falo.";
-    expect(para([passo([final(corpo)])], { keywords: ["Fulano"] })).toBe(false);
-    // Controle: sem a palavra-chave o nome próprio não é alvo humano.
-    expect(para([passo([final(corpo)])])).toBe(true);
+  it("'vou confirmar com o Fulano' with handoff_keywords ['Fulano']", () => {
+    const bodyLocal = "Vou confirmar com o Fulano e te falo.";
+    expect(forValue([step([final(bodyLocal)])], { keywords: ["Fulano"] })).toBe(false);
+
+    expect(forValue([step([final(bodyLocal)])])).toBe(true);
   });
 
-  it("'Vou verificar os horários de quinta e já te aviso' (enrolação de agenda)", () => {
-    expect(para([passo([final("Vou verificar os horários de quinta e já te aviso.")])])).toBe(false);
+  it("'Vou verificar os horários de quinta e já te aviso' (calendar stalling)", () => {
+    expect(forValue([step([final("Vou verificar os horários de quinta e já te aviso.")])])).toBe(false);
   });
 
-  it("a trava olha TODOS os envios do passo, não só o marcado", () => {
-    expect(para([passo([envio(PROMESSA_DE_HUMANO), final(NEUTRO)])])).toBe(false);
+  it("lock examines ALL step sends, not only the marked one", () => {
+    expect(forValue([step([send(PROMISE_OF_HUMAN), final(NEUTRAL)])])).toBe(false);
   });
 
-  it("promessa de humano no passo 1 sem marca, corpo neutro marcado no passo 2", () => {
-    expect(para([passo([envio(PROMESSA_DE_HUMANO)]), passo([final(NEUTRO)])])).toBe(false);
-    // Controle: a passagem com ok entre os dois cumpre a promessa, e aí para.
+  it("unmarked human promise in step 1, marked neutral body in step 2", () => {
+    expect(forValue([step([send(PROMISE_OF_HUMAN)]), step([final(NEUTRAL)])])).toBe(false);
+
     const handoff: Chamada = { toolName: "request_human_handoff", input: {}, output: { ok: true } };
     expect(
-      para([passo([envio(PROMESSA_DE_HUMANO)]), passo([handoff]), passo([final(NEUTRO)])]),
+      forValue([step([send(PROMISE_OF_HUMAN)]), step([handoff]), step([final(NEUTRAL)])]),
     ).toBe(true);
   });
 
-  it("promessa de retorno num passo anterior também segura", () => {
-    expect(para([passo([envio(PROMESSA_DE_RETORNO)]), passo([final(NEUTRO)])])).toBe(false);
+  it("a return promise in a previous step also prevents stopping", () => {
+    expect(forValue([step([send(PROMISE_OF_RETURN)]), step([final(NEUTRAL)])])).toBe(false);
   });
 
-  it("envio RECUSADO num passo anterior não conta: o corpo não saiu", () => {
-    const recusado = envio(PROMESSA_DE_HUMANO, {}, { ok: false, error: { code: "spinning", message: "x" } });
-    expect(para([passo([recusado]), passo([final(NEUTRO)])])).toBe(true);
-  });
-});
-
-describe("envioAnunciaAcaoSeguinte — a regra de liberação do casePromiseGate", () => {
-  const nada = { humanoAcionado: false, retornoGarantido: false };
-
-  it("corpo neutro não anuncia nada", () => {
-    expect(envioAnunciaAcaoSeguinte(NEUTRO, [], nada)).toBe(false);
-  });
-
-  it("humano acionado libera a promessa de humano", () => {
-    expect(envioAnunciaAcaoSeguinte(PROMESSA_DE_HUMANO, [], nada)).toBe(true);
-    expect(envioAnunciaAcaoSeguinte(PROMESSA_DE_HUMANO, [], { humanoAcionado: true, retornoGarantido: true })).toBe(false);
-  });
-
-  it("retorno garantido libera a promessa de retorno, e só ela", () => {
-    expect(envioAnunciaAcaoSeguinte(PROMESSA_DE_RETORNO, [], { humanoAcionado: false, retornoGarantido: true })).toBe(false);
-    expect(envioAnunciaAcaoSeguinte(PROMESSA_DE_HUMANO, [], { humanoAcionado: false, retornoGarantido: true })).toBe(true);
-  });
-
-  it("agenda nunca é liberada: a ação anunciada é do próprio laço", () => {
-    const agenda = "Vou verificar os horários de quinta e já te aviso.";
-    expect(envioAnunciaAcaoSeguinte(agenda, [], { humanoAcionado: true, retornoGarantido: true })).toBe(true);
+  it("a REJECTED send in a previous step does not count; its body was not sent", () => {
+    const rejectedLocal2 = send(PROMISE_OF_HUMAN, {}, { ok: false, error: { code: "spinning", message: "x" } });
+    expect(forValue([step([rejectedLocal2]), step([final(NEUTRAL)])])).toBe(true);
   });
 });
 
-describe("contrato do AI SDK — stopWhen recebe os steps com input e output", () => {
-  const USO = {
+describe("envioAnunciaAcaoSeguinte — casePromiseGate release rule", () => {
+  const nothing = { humanoAcionado: false, retornoGarantido: false };
+
+  it("neutral bodies announce nothing", () => {
+    expect(envioAnunciaAcaoSeguinte(NEUTRAL, [], nothing)).toBe(false);
+  });
+
+  it("triggering a human releases the human promise", () => {
+    expect(envioAnunciaAcaoSeguinte(PROMISE_OF_HUMAN, [], nothing)).toBe(true);
+    expect(envioAnunciaAcaoSeguinte(PROMISE_OF_HUMAN, [], { humanoAcionado: true, retornoGarantido: true })).toBe(false);
+  });
+
+  it("guaranteed return releases only the return promise", () => {
+    expect(envioAnunciaAcaoSeguinte(PROMISE_OF_RETURN, [], { humanoAcionado: false, retornoGarantido: true })).toBe(false);
+    expect(envioAnunciaAcaoSeguinte(PROMISE_OF_HUMAN, [], { humanoAcionado: false, retornoGarantido: true })).toBe(true);
+  });
+
+  it("calendar promises are never released; the announced action belongs to the loop", () => {
+    const calendar = "Vou verificar os horários de quinta e já te aviso.";
+    expect(envioAnunciaAcaoSeguinte(calendar, [], { humanoAcionado: true, retornoGarantido: true })).toBe(true);
+  });
+});
+
+describe("AI SDK contract — stopWhen receives steps with input and output", () => {
+  const USAGE = {
     inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
     outputTokens: { total: 1, text: 1, reasoning: 0 },
   };
 
-  async function rodar(pararQuando: StopCondition<ToolSet> | undefined): Promise<number> {
-    let chamadas = 0;
+  async function run(stopWhenLocal: StopCondition<ToolSet> | undefined): Promise<number> {
+    let callsLocal = 0;
     const factory = createFakeRegistry(async () => {
-      chamadas += 1;
-      if (chamadas === 1) {
+      callsLocal += 1;
+      if (callsLocal === 1) {
         return {
           content: [
             {
               type: "tool-call" as const,
               toolCallId: "c1",
               toolName: "send_message",
-              input: JSON.stringify({ body: NEUTRO, encerra_turno: true }),
+              input: JSON.stringify({ body: NEUTRAL, encerra_turno: true }),
             },
           ],
           finishReason: { unified: "tool-calls" as const, raw: undefined },
-          usage: USO,
+          usage: USAGE,
           warnings: [],
         };
       }
       return {
         content: [{ type: "text" as const, text: "terminei" }],
         finishReason: { unified: "stop" as const, raw: undefined },
-        usage: USO,
+        usage: USAGE,
         warnings: [],
       };
     }).anthropic;
     if (!factory) throw new Error("o provedor fake não existe");
-    // `ToolSet`, como o seam (`runModelCall`) tipa as ferramentas do turno.
+
     const tools: ToolSet = {
       send_message: tool({
         inputSchema: z.object({ body: z.string() }).extend(CAMPO_ENCERRA_TURNO),
-        execute: async () => ENVIADA,
+        execute: async () => SENT,
       }),
     };
     await generateText({
       model: factory("k", "m"),
       prompt: "oi",
       tools,
-      stopWhen: pararQuando === undefined ? stepCountIs(5) : [stepCountIs(5), pararQuando],
+      stopWhen: stopWhenLocal === undefined ? stepCountIs(5) : [stepCountIs(5), stopWhenLocal],
     });
-    return chamadas;
+    return callsLocal;
   }
 
-  it("com o predicado, o laço para depois do envio final: 1 chamada ao modelo", async () => {
-    const parada = criarParadaAposEnvioFinal({
+  it("with predicate, the loop stops after the final send: 1 model call", async () => {
+    const stopLocal = criarParadaAposEnvioFinal({
       handoffKeywords: [],
       casoAbertoNesteTurno: () => false,
       retornoAgendadoNesteTurno: () => false,
     });
-    expect(await rodar(parada)).toBe(1);
+    expect(await run(stopLocal)).toBe(1);
   });
 
-  it("sem o predicado, o modelo é chamado de novo só para encerrar: 2 chamadas", async () => {
-    expect(await rodar(undefined)).toBe(2);
+  it("without predicate, the model is called again just to finish: 2 calls", async () => {
+    expect(await run(undefined)).toBe(2);
   });
 });

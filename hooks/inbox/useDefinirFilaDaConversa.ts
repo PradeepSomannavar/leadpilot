@@ -5,10 +5,6 @@ import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-/**
- * A FILA DE UMA CONVERSA (#3876) — o consumidor que faltava do
- * `PUT /api/v1/conversations/[id]/sector`.
- */
 export function useDefinirFilaDaConversa() {
   const qc = useQueryClient();
   const t = useT();
@@ -28,9 +24,6 @@ export function useDefinirFilaDaConversa() {
     onError: (err, args) => {
       qc.invalidateQueries({ queryKey: ["conversations"] });
       qc.invalidateQueries({ queryKey: ["conversation", args.conversationId] });
-      // O erro NÃO vira toast aqui: quem chamou é o diálogo de "Mover para
-      // fila", e ele mostra a mesma frase ao lado do botão — onde o gesto
-      // começou. Dois avisos para a mesma falha ensinam a ignorar os dois.
     },
     onSuccess: (_res, args) => {
       qc.invalidateQueries({ queryKey: ["conversations"] });

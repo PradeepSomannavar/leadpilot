@@ -11,13 +11,13 @@ import {
   type CandidatoDaAudiencia,
 } from "./elegibilidade";
 
-function candidato(over: Partial<CandidatoDaAudiencia> = {}): CandidatoDaAudiencia {
+function candidate(over: Partial<CandidatoDaAudiencia> = {}): CandidatoDaAudiencia {
   return {
     contactId: over.contactId ?? "c1",
     nome: "nome" in over ? (over.nome ?? null) : "Ana Souza",
     telefone: "telefone" in over ? (over.telefone ?? null) : "+5511900000001",
-    // Mesmo motivo do telefone: `email: null` é caso testado, e `?? default` o
-    // apagaria.
+
+
     email: "email" in over ? (over.email ?? null) : null,
     bloqueado: over.bloqueado ?? false,
     anonimizado: over.anonimizado ?? false,
@@ -28,7 +28,7 @@ function candidato(over: Partial<CandidatoDaAudiencia> = {}): CandidatoDaAudienc
 
 const RENDER_OK = (c: CandidatoDaAudiencia) => ({ texto: `Oi ${c.nome}`, faltando: [] as string[] });
 
-/** O contexto mínimo: sem exclusão, sem compromisso, hash previsível. */
+
 function ctx(over: Partial<Parameters<typeof classificarAudiencia>[1]> = {}) {
   return {
     excluidosAMao: new Set<string>(),
@@ -40,42 +40,42 @@ function ctx(over: Partial<Parameters<typeof classificarAudiencia>[1]> = {}) {
   };
 }
 
-describe("vetos por pessoa", () => {
-  it("quem pediu para parar é o primeiro veto, mesmo sem telefone", () => {
-    // A ordem não é estética: dizer "sem telefone" para quem pediu para parar
-    // mentiria sobre o motivo de não ter recebido.
-    expect(motivoParaExcluir(candidato({ bloqueado: true, telefone: null }))).toBe("opt_out");
+describe("per-person vetoes", () => {
+  it("opt-out is the first veto even without a phone", () => {
+
+
+    expect(motivoParaExcluir(candidate({ bloqueado: true, telefone: null }))).toBe("opt_out");
   });
 
-  it("contato pessoal veta com motivo próprio, depois do opt-out (spec 21)", () => {
-    expect(motivoParaExcluir(candidato({ pessoal: true }))).toBe("contato_pessoal");
-    // Quem pediu para parar continua sendo opt-out, mesmo marcado como pessoal.
-    expect(motivoParaExcluir(candidato({ pessoal: true, bloqueado: true }))).toBe("opt_out");
+  it("personal contacts have a distinct veto after opt-out (spec 21)", () => {
+    expect(motivoParaExcluir(candidate({ pessoal: true }))).toBe("contato_pessoal");
+
+    expect(motivoParaExcluir(candidate({ pessoal: true, bloqueado: true }))).toBe("opt_out");
   });
 
-  it("a saída de pessoal na rodada é `personal`, nunca `opted_out` (D7)", () => {
+  it("personal-contact exit status is `personal`, never `opted_out` (D7)", () => {
     expect(statusDaSaida("contato_pessoal")).toBe("personal");
     expect(statusDaSaida("opt_out")).toBe("opted_out");
     expect(statusDaSaida("sem_telefone")).toBe("skipped");
   });
 
-  it("anonimizado e recusa de marketing vetam", () => {
-    expect(motivoParaExcluir(candidato({ anonimizado: true }))).toBe("anonimizado");
-    expect(motivoParaExcluir(candidato({ recusouMarketing: true }))).toBe("recusou_marketing");
+  it("anonymization and marketing refusal veto sending", () => {
+    expect(motivoParaExcluir(candidate({ anonimizado: true }))).toBe("anonimizado");
+    expect(motivoParaExcluir(candidate({ recusouMarketing: true }))).toBe("recusou_marketing");
   });
 
-  it("telefone ausente, vazio ou fora do E.164 não vira envio", () => {
-    expect(motivoParaExcluir(candidato({ telefone: null }))).toBe("sem_telefone");
-    expect(motivoParaExcluir(candidato({ telefone: "   " }))).toBe("sem_telefone");
-    expect(motivoParaExcluir(candidato({ telefone: "48 99999-0000" }))).toBe("telefone_invalido");
-    expect(motivoParaExcluir(candidato({ telefone: "5548999990000" }))).toBe("telefone_invalido");
+  it("absent, empty or non-E.164 phones never result in sending", () => {
+    expect(motivoParaExcluir(candidate({ telefone: null }))).toBe("sem_telefone");
+    expect(motivoParaExcluir(candidate({ telefone: "   " }))).toBe("sem_telefone");
+    expect(motivoParaExcluir(candidate({ telefone: "48 99999-0000" }))).toBe("telefone_invalido");
+    expect(motivoParaExcluir(candidate({ telefone: "5548999990000" }))).toBe("telefone_invalido");
   });
 
-  it("contato completo passa", () => {
-    expect(motivoParaExcluir(candidato())).toBeNull();
+  it("complete contact passes", () => {
+    expect(motivoParaExcluir(candidate())).toBeNull();
   });
 
-  it("recusa de marketing só conta quando REGISTRADA", () => {
+  it("marketing refusal counts only when RECORDED", () => {
     expect(recusouMarketing(null)).toBe(false);
     expect(recusouMarketing({ marketing: { granted_at: null } })).toBe(false);
     expect(recusouMarketing({ marketing: { declined_at: "2026-01-01T00:00:00Z" } })).toBe(true);
@@ -83,164 +83,164 @@ describe("vetos por pessoa", () => {
   });
 });
 
-describe("base legal", () => {
-  it("interesse legítimo SEM referência da LIA não vale", () => {
+describe("legal basis", () => {
+  it("legitimate interest WITHOUT an LIA reference is invalid", () => {
     expect(baseLegalValida({ baseLegal: "legitimate_interest", liaRef: null })).toBe(false);
     expect(baseLegalValida({ baseLegal: "legitimate_interest", liaRef: "  " })).toBe(false);
     expect(baseLegalValida({ baseLegal: "legitimate_interest", liaRef: "LIA-2026-01" })).toBe(true);
   });
 
-  it("consentimento vale; qualquer outra coisa não", () => {
+  it("consent is valid; everything else is not", () => {
     expect(baseLegalValida({ baseLegal: "consent", liaRef: null })).toBe(true);
     expect(baseLegalValida({ baseLegal: "porque_sim", liaRef: "x" })).toBe(false);
   });
 });
 
-describe("classificação da lista", () => {
-  it("dois cadastros com o MESMO telefone: o segundo é duplicado", () => {
-    const linhas = classificarAudiencia(
+describe("list classification", () => {
+  it("two records with the SAME phone: the second is a duplicate", () => {
+    const rows = classificarAudiencia(
       [
-        candidato({ contactId: "a", telefone: "+5548999990000" }),
-        candidato({ contactId: "b", telefone: "+5548999990000" }),
+        candidate({ contactId: "a", telefone: "+5548999990000" }),
+        candidate({ contactId: "b", telefone: "+5548999990000" }),
       ],
       ctx(),
     );
-    expect(linhas.map((l) => l.motivo)).toEqual([null, "duplicado"]);
+    expect(rows.map((l) => l.motivo)).toEqual([null, "duplicado"]);
   });
 
-  it("quem está em campanha viva fica de fora — três variantes não vão para a mesma pessoa", () => {
-    const linhas = classificarAudiencia([candidato({ contactId: "a" })], ctx({ jaEmCampanha: new Set(["a"]) }));
-    expect(linhas[0]!.motivo).toBe("ja_em_campanha");
+  it("live-campaign recipients are excluded: three variants do not reach one person", () => {
+    const rows = classificarAudiencia([candidate({ contactId: "a" })], ctx({ jaEmCampanha: new Set(["a"]) }));
+    expect(rows[0]!.motivo).toBe("ja_em_campanha");
   });
 
-  it("incluir à mão não fura opt-out: o veto por pessoa vem antes do 'já em campanha'", () => {
-    const linhas = classificarAudiencia(
-      [candidato({ contactId: "a", bloqueado: true })],
+  it("manual inclusion cannot bypass opt-out: per-person veto precedes existing-campaign checks", () => {
+    const rows = classificarAudiencia(
+      [candidate({ contactId: "a", bloqueado: true })],
       ctx({ jaEmCampanha: new Set(["a"]) }),
     );
-    expect(linhas[0]!.motivo).toBe("opt_out");
+    expect(rows[0]!.motivo).toBe("opt_out");
   });
 
-  it("excluído à mão vence tudo — foi uma decisão explícita do operador", () => {
-    const linhas = classificarAudiencia([candidato({ contactId: "a" })], ctx({ excluidosAMao: new Set(["a"]) }));
-    expect(linhas[0]!.motivo).toBe("excluido_manualmente");
+  it("manual exclusion takes precedence as an explicit operator decision", () => {
+    const rows = classificarAudiencia([candidate({ contactId: "a" })], ctx({ excluidosAMao: new Set(["a"]) }));
+    expect(rows[0]!.motivo).toBe("excluido_manualmente");
   });
 
-  it("variável sem valor exclui em vez de mandar texto com buraco", () => {
-    const linhas = classificarAudiencia(
-      [candidato({ contactId: "a", nome: null })],
+  it("missing variable values exclude recipients rather than sending incomplete text", () => {
+    const rows = classificarAudiencia(
+      [candidate({ contactId: "a", nome: null })],
       ctx({ renderizar: () => ({ texto: "Olá {{nome}}", faltando: ["nome"] }) }),
     );
-    expect(linhas[0]!.motivo).toBe("variavel_ausente");
-    expect(linhas[0]!.corpo).toBeNull();
+    expect(rows[0]!.motivo).toBe("variavel_ausente");
+    expect(rows[0]!.corpo).toBeNull();
   });
 
-  it("o excluído NÃO ocupa o endereço: quem vem depois com o mesmo número ainda pode receber", () => {
-    // Senão um bloqueado no topo da lista silenciaria o gêmeo válido logo abaixo.
-    const linhas = classificarAudiencia(
+  it("excluded contacts do NOT claim the address: later contacts sharing the number can receive", () => {
+
+    const rows = classificarAudiencia(
       [
-        candidato({ contactId: "a", telefone: "+5548999990000", bloqueado: true }),
-        candidato({ contactId: "b", telefone: "+5548999990000" }),
+        candidate({ contactId: "a", telefone: "+5548999990000", bloqueado: true }),
+        candidate({ contactId: "b", telefone: "+5548999990000" }),
       ],
       ctx(),
     );
-    expect(linhas.map((l) => l.motivo)).toEqual(["opt_out", null]);
+    expect(rows.map((l) => l.motivo)).toEqual(["opt_out", null]);
   });
 
-  it("o elegível sai com o corpo pronto", () => {
-    const linhas = classificarAudiencia([candidato({ nome: "Ana" })], ctx());
-    expect(linhas[0]).toMatchObject({ elegivel: true, motivo: null, corpo: "Oi Ana" });
+  it("eligible recipients have ready-to-send bodies", () => {
+    const rows = classificarAudiencia([candidate({ nome: "Ana" })], ctx());
+    expect(rows[0]).toMatchObject({ elegivel: true, motivo: null, corpo: "Oi Ana" });
   });
 
-  it("quem está na lista de exclusão da operação fica de fora — e isso não é opt-out", () => {
-    // A suppression é decisão de quem opera; o opt-out é do titular. Quem está
-    // suprimido não recebe CAMPANHA, mas continua sendo atendido se escrever.
-    const linhas = classificarAudiencia(
-      [candidato({ contactId: "a", telefone: "+5548999990000" })],
+  it("operation suppression-list members are excluded, but this is not opt-out", () => {
+
+
+    const rows = classificarAudiencia(
+      [candidate({ contactId: "a", telefone: "+5548999990000" })],
       ctx({ suprimidos: new Set(["h:+5548999990000"]) }),
     );
-    expect(linhas[0]!.motivo).toBe("suprimido");
+    expect(rows[0]!.motivo).toBe("suprimido");
   });
 
-  it("conta os motivos para a prévia", () => {
-    const linhas = classificarAudiencia(
+  it("counts preview exclusion reasons", () => {
+    const rows = classificarAudiencia(
       [
-        candidato({ contactId: "a", bloqueado: true }),
-        candidato({ contactId: "b", bloqueado: true }),
-        candidato({ contactId: "c", telefone: null }),
-        candidato({ contactId: "d" }),
+        candidate({ contactId: "a", bloqueado: true }),
+        candidate({ contactId: "b", bloqueado: true }),
+        candidate({ contactId: "c", telefone: null }),
+        candidate({ contactId: "d" }),
       ],
       ctx(),
     );
-    expect(contarExclusoes(linhas)).toEqual({ opt_out: 2, sem_telefone: 1 });
+    expect(contarExclusoes(rows)).toEqual({ opt_out: 2, sem_telefone: 1 });
   });
 });
 
-describe("audiência do canal de e-mail", () => {
-  it("sem e-mail sai como `sem_email`, mesmo tendo telefone", () => {
-    expect(motivoParaExcluir(candidato({ email: null, telefone: "+5511900000001" }), "email")).toBe(
+describe("email-channel audience", () => {
+  it("no email returns `sem_email` even with a phone", () => {
+    expect(motivoParaExcluir(candidate({ email: null, telefone: "+5511900000001" }), "email")).toBe(
       "sem_email",
     );
-    expect(motivoParaExcluir(candidato({ email: "   " }), "email")).toBe("sem_email");
+    expect(motivoParaExcluir(candidate({ email: "   " }), "email")).toBe("sem_email");
   });
 
-  it("e-mail fora do formato de envio tem motivo próprio", () => {
-    expect(motivoParaExcluir(candidato({ email: "ana.empresa.test" }), "email")).toBe(
+  it("malformed email addresses have a dedicated reason", () => {
+    expect(motivoParaExcluir(candidate({ email: "ana.empresa.test" }), "email")).toBe(
       "email_invalido",
     );
-    expect(motivoParaExcluir(candidato({ email: "ana@empresa" }), "email")).toBe("email_invalido");
-    expect(motivoParaExcluir(candidato({ email: " Ana@Empresa.test " }), "email")).toBeNull();
+    expect(motivoParaExcluir(candidate({ email: "ana@empresa" }), "email")).toBe("email_invalido");
+    expect(motivoParaExcluir(candidate({ email: " Ana@Empresa.test " }), "email")).toBeNull();
   });
 
-  it("contato sem telefone PODE receber e-mail, e o contrário também vale", () => {
-    const semTelefone = candidato({ telefone: null, email: "ana@empresa.test" });
-    expect(motivoParaExcluir(semTelefone, "email")).toBeNull();
-    expect(motivoParaExcluir(semTelefone, "whatsapp")).toBe("sem_telefone");
-    const semEmail = candidato({ telefone: "+5511900000001", email: null });
-    expect(motivoParaExcluir(semEmail, "whatsapp")).toBeNull();
-    expect(motivoParaExcluir(semEmail, "email")).toBe("sem_email");
+  it("contacts without phones CAN receive email and vice versa", () => {
+    const withoutPhone = candidate({ telefone: null, email: "ana@empresa.test" });
+    expect(motivoParaExcluir(withoutPhone, "email")).toBeNull();
+    expect(motivoParaExcluir(withoutPhone, "whatsapp")).toBe("sem_telefone");
+    const withoutEmail = candidate({ telefone: "+5511900000001", email: null });
+    expect(motivoParaExcluir(withoutEmail, "whatsapp")).toBeNull();
+    expect(motivoParaExcluir(withoutEmail, "email")).toBe("sem_email");
   });
 
-  it("a lista conta só quem tem e-mail e INFORMA quantos ficaram de fora", () => {
-    const linhas = classificarAudiencia(
+  it("counts only email-capable recipients and REPORTS exclusions", () => {
+    const rows = classificarAudiencia(
       [
-        candidato({ contactId: "c1", email: "ana@empresa.test", telefone: null }),
-        candidato({ contactId: "c2", email: "bruno@empresa.test" }),
-        candidato({ contactId: "c3", email: null }),
-        candidato({ contactId: "c4", email: "   " }),
+        candidate({ contactId: "c1", email: "ana@empresa.test", telefone: null }),
+        candidate({ contactId: "c2", email: "bruno@empresa.test" }),
+        candidate({ contactId: "c3", email: null }),
+        candidate({ contactId: "c4", email: "   " }),
       ],
       ctx({ canal: "email" }),
     );
-    const elegiveis = linhas.filter((l) => l.elegivel);
-    expect(elegiveis.map((l) => normalizarEmail(l.candidato.email))).toEqual([
+    const eligible = rows.filter((l) => l.elegivel);
+    expect(eligible.map((l) => normalizarEmail(l.candidato.email))).toEqual([
       "ana@empresa.test",
       "bruno@empresa.test",
     ]);
-    expect(linhas.length - elegiveis.length).toBe(2);
-    expect(contarExclusoes(linhas)).toEqual({ sem_email: 2 });
+    expect(rows.length - eligible.length).toBe(2);
+    expect(contarExclusoes(rows)).toEqual({ sem_email: 2 });
   });
 
-  it("dois cadastros com o mesmo e-mail recebem uma vez só — a unicidade é do canal", () => {
-    const linhas = classificarAudiencia(
+  it("two records sharing email receive once: uniqueness follows the channel", () => {
+    const rows = classificarAudiencia(
       [
-        candidato({ contactId: "c1", email: "Ana@Empresa.test" }),
-        candidato({ contactId: "c2", email: "ana@empresa.test " }),
+        candidate({ contactId: "c1", email: "Ana@Empresa.test" }),
+        candidate({ contactId: "c2", email: "ana@empresa.test " }),
       ],
       ctx({ canal: "email" }),
     );
-    expect(linhas.filter((l) => l.elegivel)).toHaveLength(1);
-    expect(contarExclusoes(linhas)).toEqual({ duplicado: 1 });
+    expect(rows.filter((l) => l.elegivel)).toHaveLength(1);
+    expect(contarExclusoes(rows)).toEqual({ duplicado: 1 });
   });
 
-  it("o WhatsApp continua contando por telefone — não regride", () => {
-    const linhas = classificarAudiencia(
+  it("WhatsApp still counts by phone without regression", () => {
+    const rows = classificarAudiencia(
       [
-        candidato({ contactId: "c1", telefone: "+5511900000001", email: null }),
-        candidato({ contactId: "c2", telefone: null, email: "bruno@empresa.test" }),
+        candidate({ contactId: "c1", telefone: "+5511900000001", email: null }),
+        candidate({ contactId: "c2", telefone: null, email: "bruno@empresa.test" }),
       ],
       ctx(),
     );
-    expect(linhas.filter((l) => l.elegivel)).toHaveLength(1);
-    expect(contarExclusoes(linhas)).toEqual({ sem_telefone: 1 });
+    expect(rows.filter((l) => l.elegivel)).toHaveLength(1);
+    expect(contarExclusoes(rows)).toEqual({ sem_telefone: 1 });
   });
 });

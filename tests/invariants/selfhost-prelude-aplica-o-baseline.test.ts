@@ -5,36 +5,36 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-const RAIZ = process.cwd();
-const PRELUDE = readFileSync(join(RAIZ, "scripts", "selfhost-prelude.sql"), "utf8");
-const BASELINE = readFileSync(join(RAIZ, "supabase", "baseline.sql"), "utf8");
+const ROOT = process.cwd();
+const PRELUDE = readFileSync(join(ROOT, "scripts", "selfhost-prelude.sql"), "utf8");
+const BASELINE = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
 
-const BANCO = "inv_selfhost_prelude";
-const FIM = "SELFHOST-BASELINE-APLICADO";
+const DATABASE = "inv_selfhost_prelude";
+const END = "SELFHOST-BASELINE-APLICADO";
 
 afterAll(() => {
-  sql(`drop database if exists ${BANCO} with (force);`);
+  sql(`drop database if exists ${DATABASE} with (force);`);
 });
 
 describe("prelude do self-host", () => {
-  it("prelude + baseline aplicam com ON_ERROR_STOP num Postgres vazio", () => {
-    sql(`drop database if exists ${BANCO} with (force);\ncreate database ${BANCO};`);
-    // `\o /dev/null`: as milhares de linhas de "CREATE TABLE"/"ALTER…" não
-    // interessam; a prova é a marca final, que só sai se nada parou antes.
-    const saida = sql(
+  it("prelude + baseline apply with ON_ERROR_STOP in an empty Postgres", () => {
+    sql(`drop database if exists ${DATABASE} with (force);\ncreate database ${DATABASE};`);
+
+
+    const output = sql(
       [
-        `\\c ${BANCO}`,
+        `\\c ${DATABASE}`,
         "set client_min_messages = warning;",
         "\\o /dev/null",
         PRELUDE,
         BASELINE,
         "\\o",
-        `select '${FIM}';`,
+        `select '${END}';`,
       ].join("\n"),
     );
     expect(
-      saida.split("\n").at(-1),
+      output.split("\n").at(-1),
       "o baseline não chegou ao fim depois do prelude do self-host",
-    ).toBe(FIM);
+    ).toBe(END);
   }, 180_000);
 });

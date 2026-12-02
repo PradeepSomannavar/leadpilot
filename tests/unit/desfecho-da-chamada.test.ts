@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { recusaDaChamada, rotuloDaRecusa } from "../../lib/mcp/desfecho-da-chamada";
 
-describe("recusaDaChamada — os formatos do catálogo", () => {
-  it("`{ erro, mensagem }` (dados externos, receitas, conhecimento)", () => {
+describe("refusalOfCall — the catalog formats", () => {
+  it("`{ erro, mensagem }` (external data, recipes, knowledge)", () => {
     expect(
       recusaDaChamada({ erro: "sem_destino", mensagem: "nenhum funil nesta receita." }),
     ).toEqual({ codigo: "sem_destino", mensagem: "nenhum funil nesta receita.", origem: "erro" });
   });
 
-  it("`{ erro }` sem mensagem usa o próprio código como texto", () => {
+  it("`{ erro }` without message uses the code itself as text", () => {
     expect(recusaDaChamada({ erro: "tabela_nao_encontrada" })).toEqual({
       codigo: "tabela_nao_encontrada",
       mensagem: "tabela_nao_encontrada",
@@ -17,13 +17,13 @@ describe("recusaDaChamada — os formatos do catálogo", () => {
     });
   });
 
-  it("`{ permitido: false, motivo }` (escopo de contato e de funil)", () => {
+  it("`{ permitido: false, motivo }` (contact and funnel scope)", () => {
     expect(
       recusaDaChamada({ permitido: false, motivo: "fora_da_conversa", mensagem: "não é seu." }),
     ).toEqual({ codigo: "fora_da_conversa", mensagem: "não é seu.", origem: "permitido" });
   });
 
-  it("`{ error: string }` (o que a ponte devolve ao modelo)", () => {
+  it("`{ error: string }` (what the bridge returns to the model)", () => {
     expect(recusaDaChamada({ error: "circuit_breaker_same_tool" })).toEqual({
       codigo: "circuit_breaker_same_tool",
       mensagem: "circuit_breaker_same_tool",
@@ -31,7 +31,7 @@ describe("recusaDaChamada — os formatos do catálogo", () => {
     });
   });
 
-  it("`{ error: { code, message } }` — guarda o código e a mensagem", () => {
+  it("`{ error: { code, message } }` — stores the code and message", () => {
     expect(recusaDaChamada({ ok: false, error: { code: "x", message: "sem canal" } })).toEqual({
       codigo: "x",
       mensagem: "sem canal",
@@ -47,7 +47,7 @@ describe("recusaDaChamada — os formatos do catálogo", () => {
     });
   });
 
-  it("escrita sem desfecho tem código próprio — não é sucesso nem falha comum", () => {
+  it("writing without an outcome has its own code — it is neither success nor common failure", () => {
     expect(recusaDaChamada({ error: "prazo", resultado_incerto: true, mensagem: "sem desfecho" })).toEqual({
       codigo: "resultado_incerto",
       mensagem: "sem desfecho",
@@ -55,7 +55,7 @@ describe("recusaDaChamada — os formatos do catálogo", () => {
     });
   });
 
-  it("texto solto não vira código — `motivo` só recebe código legível por máquina", () => {
+  it("Loose text does not become code — `motivo` only receives machine-readable code", () => {
     expect(recusaDaChamada({ error: "Negócio não encontrado nesta organização." })).toEqual({
       codigo: null,
       mensagem: "Negócio não encontrado nesta organização.",
@@ -63,7 +63,7 @@ describe("recusaDaChamada — os formatos do catálogo", () => {
     });
   });
 
-  describe("sucesso continua sucesso (controle positivo contra vacuidade)", () => {
+  describe("success remains success (positive control against emptiness)", () => {
     it.each([
       { lead: { id: "l1" } },
       { lead: { id: "l1" }, erro: null },
@@ -72,26 +72,26 @@ describe("recusaDaChamada — os formatos do catálogo", () => {
       [1, 2, 3],
       null,
       "texto",
-    ])("%j", (resultado) => {
-      expect(recusaDaChamada(resultado)).toBeNull();
+    ])("%j", (result) => {
+      expect(recusaDaChamada(result)).toBeNull();
     });
   });
 });
 
-describe("rotuloDaRecusa — o nome que o painel já lê", () => {
-  it("recusa de escopo mantém `contato_da_conversa:`", () => {
+describe("labelOfRecusa — the name that the panel already reads", () => {
+  it("scope refusal keeps `contato_da_conversa:`", () => {
     expect(
       rotuloDaRecusa({ codigo: "fora_da_conversa", mensagem: "x", origem: "permitido" }),
     ).toBe("contato_da_conversa:fora_da_conversa");
   });
 
-  it("as demais usam `recusa_da_ferramenta:` — sem_destino não é recusa de contato", () => {
+  it("the rest use `recusa_da_ferramenta:` — sem_destination is not refusal of contact", () => {
     expect(rotuloDaRecusa({ codigo: "sem_destino", mensagem: "x", origem: "erro" })).toBe(
       "recusa_da_ferramenta:sem_destino",
     );
   });
 
-  it("sem código, o rótulo leva a mensagem", () => {
+  it("without code, the label carries the message", () => {
     expect(rotuloDaRecusa({ codigo: null, mensagem: "sem canal", origem: "error" })).toBe(
       "recusa_da_ferramenta:sem canal",
     );

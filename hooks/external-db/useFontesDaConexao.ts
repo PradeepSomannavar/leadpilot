@@ -12,20 +12,19 @@ export interface FontesDaConexao {
   sources: Fonte[];
 }
 
-interface FontesResponse {
+interface SourcesResponse {
   data: FontesDaConexao;
 }
 
 export const fontesQueryKey = (connectionId: string) =>
   ["external-db", "connections", connectionId, "sources"] as const;
 
-/** A lista salva (qualquer autenticado lê; só o admin grava). */
 export function useFontesDaConexao(connectionId: string) {
   return useQuery({
     queryKey: fontesQueryKey(connectionId),
     queryFn: async () => {
       try {
-        const res = await apiClient.get<FontesResponse>(`/api/v1/external-db/connections/${connectionId}/sources`);
+        const res = await apiClient.get<SourcesResponse>(`/api/v1/external-db/connections/${connectionId}/sources`);
         return res.data;
       } catch (err) {
         showApiError(err);
@@ -35,11 +34,10 @@ export function useFontesDaConexao(connectionId: string) {
   });
 }
 
-/** Troca o modo E a lista inteira de uma vez (a rota é idempotente: o mesmo corpo grava o mesmo estado). */
-export async function salvarFontes(connectionId: string, corpo: FontesDaConexao): Promise<FontesDaConexao> {
-  const res = await apiClient.put<FontesResponse>(`/api/v1/external-db/connections/${connectionId}/sources`, {
-    source_mode: corpo.source_mode,
-    sources: corpo.sources,
+export async function salvarFontes(connectionId: string, body: FontesDaConexao): Promise<FontesDaConexao> {
+  const res = await apiClient.put<SourcesResponse>(`/api/v1/external-db/connections/${connectionId}/sources`, {
+    source_mode: body.source_mode,
+    sources: body.sources,
   });
   return res.data;
 }

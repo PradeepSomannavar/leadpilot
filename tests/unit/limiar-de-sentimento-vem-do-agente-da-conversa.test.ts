@@ -29,90 +29,90 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const MSG = "22222222-2222-4222-8222-222222222222";
 const CONV = "33333333-3333-4333-8333-333333333333";
 
-/** O número de WhatsApp da clínica e o da assistência técnica. */
-const SESSAO_CLINICA = "44444444-4444-4444-8444-444444444444";
-const SESSAO_TECNICA = "55555555-5555-4555-8555-555555555555";
-/** Uma sessão sem agente publicado nenhum — o canal recém-conectado. */
-const SESSAO_ORFA = "66666666-6666-4666-8666-666666666666";
 
-const AGENTE_CLINICA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const AGENTE_TECNICA = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const VERSAO_CLINICA = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const VERSAO_TECNICA = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const SESSION_CLINIC = "44444444-4444-4444-8444-444444444444";
+const SESSION_TECHNICAL = "55555555-5555-4555-8555-555555555555";
 
-/** Cliente triste é sinal de problema: escala quase sempre. */
-const LIMIAR_CLINICA = 0.9;
-/** Cliente irritado é o cliente NORMAL: quase nunca escala. */
-const LIMIAR_TECNICA = 0.1;
-/** O default do produto, quando não há agente resolvível. */
-const LIMIAR_PADRAO = 0.3;
-/** A nota do classificador — de propósito ENTRE os dois limiares. */
-const NOTA = 0.5;
+const SESSION_ORPHAN = "66666666-6666-4666-8666-666666666666";
 
-type Linha = Record<string, unknown>;
+const AGENT_CLINIC = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const AGENT_TECHNICAL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const VERSION_CLINIC = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const VERSION_TECHNICAL = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
-interface Banco {
-  messages: Linha[];
-  conversations: Linha[];
-  ai_agents: Linha[];
-  ai_agent_versions: Linha[];
+
+const THRESHOLD_CLINIC = 0.9;
+
+const THRESHOLD_TECHNICAL = 0.1;
+
+const THRESHOLD_PATTERN = 0.3;
+
+const NOTE = 0.5;
+
+type Row = Record<string, unknown>;
+
+interface Database {
+  messages: Row[];
+  conversations: Row[];
+  ai_agents: Row[];
+  ai_agent_versions: Row[];
 }
 
-interface Chamada {
+interface Call {
   op: string;
   args: unknown[];
 }
 
-function fazerAdmin(banco: Banco, rpcs: Linha[]) {
-  const from = (tabela: string) => {
-    const chamadas: Chamada[] = [];
+function doAdmin(database: Database, rpcs: Row[]) {
+  const from = (table: string) => {
+    const calls: Call[] = [];
 
-    const resolver = (): { data: Linha[]; error: null } => {
-      let linhas = [...((banco as unknown as Record<string, Linha[]>)[tabela] ?? [])];
-      for (const c of chamadas) {
+    const resolve = (): { data: Row[]; error: null } => {
+      let rows = [...((database as unknown as Record<string, Row[]>)[table] ?? [])];
+      for (const c of calls) {
         if (c.op === "eq") {
           const [col, val] = c.args as [string, unknown];
-          linhas = linhas.filter((l) => l[col] === val);
+          rows = rows.filter((l) => l[col] === val);
         } else if (c.op === "is") {
           const [col, val] = c.args as [string, unknown];
-          linhas = linhas.filter((l) => (l[col] ?? null) === val);
+          rows = rows.filter((l) => (l[col] ?? null) === val);
         } else if (c.op === "in") {
           const [col, vals] = c.args as [string, unknown[]];
-          linhas = linhas.filter((l) => vals.includes(l[col]));
+          rows = rows.filter((l) => vals.includes(l[col]));
         }
       }
-      const ordens = chamadas.filter((c) => c.op === "order");
-      if (ordens.length > 0) {
-        linhas.sort((a, b) => {
-          for (const o of ordens) {
+      const orders = calls.filter((c) => c.op === "order");
+      if (orders.length > 0) {
+        rows.sort((a, b) => {
+          for (const o of orders) {
             const [col, opts] = o.args as [string, { ascending?: boolean } | undefined];
             const asc = opts?.ascending !== false;
             const va = a[col];
             const vb = b[col];
             if (va === vb) continue;
-            const menor = (va as never) < (vb as never) ? -1 : 1;
-            return asc ? menor : -menor;
+            const smaller = (va as never) < (vb as never) ? -1 : 1;
+            return asc ? smaller : -smaller;
           }
           return 0;
         });
       }
-      return { data: linhas, error: null };
+      return { data: rows, error: null };
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = new Proxy(
       {},
       {
-        get: (_alvo, prop: string) => {
+        get: (target, prop: string) => {
           if (prop === "maybeSingle" || prop === "single") {
-            return () => Promise.resolve({ data: resolver().data[0] ?? null, error: null });
+            return () => Promise.resolve({ data: resolve().data[0] ?? null, error: null });
           }
           if (prop === "then") {
-            return (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
-              Promise.resolve(resolver()).then(ok, falha);
+            return (ok: (v: unknown) => unknown, failure?: (e: unknown) => unknown) =>
+              Promise.resolve(resolve()).then(ok, failure);
           }
           return (...args: unknown[]) => {
-            chamadas.push({ op: prop, args });
+            calls.push({ op: prop, args });
             return chain;
           };
         },
@@ -123,48 +123,48 @@ function fazerAdmin(banco: Banco, rpcs: Linha[]) {
 
   return {
     from,
-    rpc: (nome: string, args: Linha) => {
-      rpcs.push({ nome, ...args });
+    rpc: (name: string, args: Row) => {
+      rpcs.push({ nome: name, ...args });
       return Promise.resolve({ data: null, error: null });
     },
   };
 }
 
-interface Cenario {
-  /** Em qual número de WhatsApp a conversa está. */
+interface Scenario {
+
   sessaoDaConversa: string;
-  /** Stickiness do router gravada em `conversations.active_ai_agent_id`. */
+
   agenteGrudado?: string | null;
-  /** Só o agente legado da clínica, sem versão publicada (instalação nova). */
+
   somenteLegado?: boolean;
-  /** Os dois agentes pausados pelo dono — a equipe atende sozinha. */
+
   todosPausados?: boolean;
 }
 
-function montarBanco(c: Cenario): Banco {
-  const clinica: Linha = {
-    id: AGENTE_CLINICA,
+function buildDatabase(c: Scenario): Database {
+  const clinic: Row = {
+    id: AGENT_CLINIC,
     organization_id: ORG,
-    config: { sentiment_threshold: LIMIAR_CLINICA },
+    config: { sentiment_threshold: THRESHOLD_CLINIC },
     kind: "rag_bot",
     is_active: true,
     is_default: true,
     priority: 0,
     created_at: "2026-01-01T00:00:00.000Z",
-    published_version_id: c.somenteLegado === true ? null : VERSAO_CLINICA,
+    published_version_id: c.somenteLegado === true ? null : VERSION_CLINIC,
     archived_at: null,
     paused_at: c.todosPausados === true ? "2026-09-25T17:21:17.840Z" : null,
   };
-  const tecnica: Linha = {
-    id: AGENTE_TECNICA,
+  const technical: Row = {
+    id: AGENT_TECHNICAL,
     organization_id: ORG,
-    config: { sentiment_threshold: LIMIAR_TECNICA },
+    config: { sentiment_threshold: THRESHOLD_TECHNICAL },
     kind: "mcp_agent",
     is_active: true,
     is_default: false,
     priority: 0,
     created_at: "2026-06-01T00:00:00.000Z",
-    published_version_id: VERSAO_TECNICA,
+    published_version_id: VERSION_TECHNICAL,
     archived_at: null,
     paused_at: c.todosPausados === true ? "2026-09-25T17:21:17.840Z" : null,
   };
@@ -186,61 +186,61 @@ function montarBanco(c: Cenario): Banco {
         organization_id: ORG,
         channel_session_id: c.sessaoDaConversa,
         active_ai_agent_id: c.agenteGrudado ?? null,
-        // O embed que o portão de elegibilidade lê: sem status a empresa não
-        // opera, e o worker pula antes de classificar (a régua do handoff).
+
+
         organizations: { status: "active" },
       },
     ],
-    ai_agents: c.somenteLegado === true ? [clinica] : [clinica, tecnica],
+    ai_agents: c.somenteLegado === true ? [clinic] : [clinic, technical],
     ai_agent_versions: [
       {
-        id: VERSAO_CLINICA,
+        id: VERSION_CLINIC,
         organization_id: ORG,
-        agent_id: AGENTE_CLINICA,
-        channel_session_id: SESSAO_CLINICA,
+        agent_id: AGENT_CLINIC,
+        channel_session_id: SESSION_CLINIC,
         status: "published",
       },
       {
-        id: VERSAO_TECNICA,
+        id: VERSION_TECHNICAL,
         organization_id: ORG,
-        agent_id: AGENTE_TECNICA,
-        channel_session_id: SESSAO_TECNICA,
+        agent_id: AGENT_TECHNICAL,
+        channel_session_id: SESSION_TECHNICAL,
         status: "published",
       },
     ],
   };
 }
 
-const evento = {
+const event = {
   id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
   organization_id: ORG,
   entity_id: MSG,
   payload: { message_id: MSG, conversation_id: CONV },
 } as unknown as EventRow;
 
-/** O que o worker fez de observável: alertas emitidos e dono do custo. */
-async function rodar(c: Cenario): Promise<{
-  alertas: Linha[];
+
+async function run(c: Scenario): Promise<{
+  alertas: Row[];
   limiarDoAlerta: number | null;
   agenteDoCusto: string | null;
 }> {
-  const rpcs: Linha[] = [];
+  const rpcs: Row[] = [];
   vi.mocked(createAdminClient).mockReturnValue(
-    fazerAdmin(montarBanco(c), rpcs) as unknown as ReturnType<typeof createAdminClient>,
+    doAdmin(buildDatabase(c), rpcs) as unknown as ReturnType<typeof createAdminClient>,
   );
 
-  const resultado = await processSentiment(evento);
-  expect(resultado.skipped, `o worker desistiu: ${resultado.reason ?? "-"}`).toBe(false);
+  const result = await processSentiment(event);
+  expect(result.skipped, `o worker desistiu: ${result.reason ?? "-"}`).toBe(false);
 
-  const alertas = rpcs.filter((r) => r["p_event_type"] === "ai.sentiment_alert");
-  const meta = alertas[0]?.["p_metadata"] as { threshold?: number } | undefined;
-  const chamadasDeLog = vi.mocked(logInvocation).mock.calls;
-  const ultima = chamadasDeLog[chamadasDeLog.length - 1]?.[0];
+  const alerts = rpcs.filter((r) => r["p_event_type"] === "ai.sentiment_alert");
+  const meta = alerts[0]?.["p_metadata"] as { threshold?: number } | undefined;
+  const callsOfLog = vi.mocked(logInvocation).mock.calls;
+  const last = callsOfLog[callsOfLog.length - 1]?.[0];
 
   return {
-    alertas,
+    alertas: alerts,
     limiarDoAlerta: meta?.threshold ?? null,
-    agenteDoCusto: ultima?.agent_id ?? null,
+    agenteDoCusto: last?.agent_id ?? null,
   };
 }
 
@@ -251,68 +251,68 @@ beforeEach(() => {
     modelId: "anthropic/claude-haiku-4-5",
   } as unknown as Awaited<ReturnType<typeof resolverModeloDoPonto>>);
   vi.mocked(generateObject).mockResolvedValue({
-    object: { sentiment_score: NOTA, reasoning_short: "cliente reclamando de recorrência" },
+    object: { sentiment_score: NOTE, reasoning_short: "cliente reclamando de recorrência" },
     usage: { inputTokens: 10, outputTokens: 5 },
   } as unknown as Awaited<ReturnType<typeof generateObject>>);
 });
 
-describe("limiar de sentimento — o agente da conversa é quem manda (#486)", () => {
-  it("o cenário sabe distinguir os dois limiares (controle positivo)", () => {
-    // Sem esta cerca, alguém que iguale os limiares faz TODOS os casos abaixo
-    // passarem sem conseguir separar comportamento nenhum.
-    expect(LIMIAR_TECNICA).toBeLessThan(NOTA);
-    expect(LIMIAR_CLINICA).toBeGreaterThan(NOTA);
-    expect(LIMIAR_PADRAO).toBeLessThan(NOTA);
+describe("feeling threshold — the conversational agent is in charge (#486)", () => {
+  it("the scenario knows how to distinguish the two thresholds (positive control)", () => {
+
+
+    expect(THRESHOLD_TECHNICAL).toBeLessThan(NOTE);
+    expect(THRESHOLD_CLINIC).toBeGreaterThan(NOTE);
+    expect(THRESHOLD_PATTERN).toBeLessThan(NOTE);
   });
 
-  it("conversa no número da assistência técnica usa o limiar DELA, não o do agente mais antigo", async () => {
-    const r = await rodar({ sessaoDaConversa: SESSAO_TECNICA });
+  it("conversation on the help desk number uses HER threshold, not that of the most senior agent", async () => {
+    const r = await run({ sessaoDaConversa: SESSION_TECHNICAL });
 
     expect(
       r.alertas,
-      `escalou uma conversa de assistência técnica com nota ${NOTA}: o limiar que valeu foi ${r.limiarDoAlerta} (o do agente da clínica), não o ${LIMIAR_TECNICA} configurado no agente que atende este número`,
+      `escalou uma conversa de assistência técnica com nota ${NOTE}: o limiar que valeu foi ${r.limiarDoAlerta} (o do agente da clínica), não o ${THRESHOLD_TECHNICAL} configurado no agente que atende este número`,
     ).toHaveLength(0);
     expect(
       r.agenteDoCusto,
       "o custo da classificação foi atribuído ao agente errado na tela de consumo de IA",
-    ).toBe(AGENTE_TECNICA);
+    ).toBe(AGENT_TECHNICAL);
   });
 
-  it("conversa no número da clínica continua escalando pelo limiar da clínica", async () => {
-    // Guarda de vacuidade: um conserto que passasse a devolver sempre o último
-    // agente, ou sempre o padrão do produto, apagaria a escalação desta org.
-    const r = await rodar({ sessaoDaConversa: SESSAO_CLINICA });
+  it("Conversation on the clinic number keeps escalating through the clinic threshold", async () => {
+
+
+    const r = await run({ sessaoDaConversa: SESSION_CLINIC });
 
     expect(r.alertas, "a clínica deixou de ser avisada de um cliente insatisfeito").toHaveLength(1);
-    expect(r.limiarDoAlerta).toBe(LIMIAR_CLINICA);
-    expect(r.agenteDoCusto).toBe(AGENTE_CLINICA);
+    expect(r.limiarDoAlerta).toBe(THRESHOLD_CLINIC);
+    expect(r.agenteDoCusto).toBe(AGENT_CLINIC);
   });
 
-  it("stickiness do router vence a sessão — o agente que já atende a conversa é o dono do limiar", async () => {
-    // O Intent Router grava `conversations.active_ai_agent_id`; o agente-membro
-    // pode não ter vínculo com a channel_session do turno (quem tem é o ROUTER).
-    const r = await rodar({
-      sessaoDaConversa: SESSAO_CLINICA,
-      agenteGrudado: AGENTE_TECNICA,
+  it("router stickiness wins the session — the agent already answering the conversation is the owner of the threshold", async () => {
+
+
+    const r = await run({
+      sessaoDaConversa: SESSION_CLINIC,
+      agenteGrudado: AGENT_TECHNICAL,
     });
 
     expect(
       r.alertas,
-      `o limiar em vigor foi ${r.limiarDoAlerta}, e quem atende esta conversa é o agente da técnica (${LIMIAR_TECNICA})`,
+      `o limiar em vigor foi ${r.limiarDoAlerta}, e quem atende esta conversa é o agente da técnica (${THRESHOLD_TECHNICAL})`,
     ).toHaveLength(0);
-    expect(r.agenteDoCusto).toBe(AGENTE_TECNICA);
+    expect(r.agenteDoCusto).toBe(AGENT_TECHNICAL);
   });
 
-  it("organização de um agente legado só continua usando o limiar dele", async () => {
-    const r = await rodar({ sessaoDaConversa: SESSAO_ORFA, somenteLegado: true });
+  it("organization of a legacy agent only continues using its threshold", async () => {
+    const r = await run({ sessaoDaConversa: SESSION_ORPHAN, somenteLegado: true });
 
     expect(r.alertas, "a única configuração de limiar da org deixou de valer").toHaveLength(1);
-    expect(r.limiarDoAlerta).toBe(LIMIAR_CLINICA);
-    expect(r.agenteDoCusto).toBe(AGENTE_CLINICA);
+    expect(r.limiarDoAlerta).toBe(THRESHOLD_CLINIC);
+    expect(r.agenteDoCusto).toBe(AGENT_CLINIC);
   });
 
-  it("conversa que não resolve agente nenhum cai no padrão do produto, nunca no do vizinho", async () => {
-    const r = await rodar({ sessaoDaConversa: SESSAO_ORFA });
+  it("conversation that doesn't resolve any agent falls into the product's standard, never into the neighbor's", async () => {
+    const r = await run({ sessaoDaConversa: SESSION_ORPHAN });
 
     expect(
       r.alertas,
@@ -325,18 +325,18 @@ describe("limiar de sentimento — o agente da conversa é quem manda (#486)", (
   });
 });
 
-describe("sem nenhum agente no ar, o sentimento não roda", () => {
-  it("agentes pausados: não classifica, não cobra e não dispara o aviso de 'não há atendente'", async () => {
-    const rpcs: Linha[] = [];
+describe("without any agent in the air, the feeling doesn't work", () => {
+  it("agents paused: does not classify, does not charge and does not trigger the 'no attendant' warning", async () => {
+    const rpcs: Row[] = [];
     vi.mocked(createAdminClient).mockReturnValue(
-      fazerAdmin(montarBanco({ sessaoDaConversa: SESSAO_CLINICA, todosPausados: true }), rpcs) as unknown as ReturnType<
+      doAdmin(buildDatabase({ sessaoDaConversa: SESSION_CLINIC, todosPausados: true }), rpcs) as unknown as ReturnType<
         typeof createAdminClient
       >,
     );
 
-    const resultado = await processSentiment(evento);
+    const result = await processSentiment(event);
 
-    expect(resultado).toMatchObject({ skipped: true, reason: "nenhum_agente_no_ar" });
+    expect(result).toMatchObject({ skipped: true, reason: "nenhum_agente_no_ar" });
     expect(generateObject).not.toHaveBeenCalled();
     expect(rpcs.filter((r) => r["p_event_type"] === "ai.sentiment_alert")).toHaveLength(0);
   });

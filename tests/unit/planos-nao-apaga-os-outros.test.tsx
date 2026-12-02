@@ -12,10 +12,10 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 import { apiClient } from "@/lib/api/client";
 import { PlanosDeTarefa } from "@/app/app/tasks/planos/_client";
 
-function plano(id: string, nome: string) {
+function plan(id: string, name: string) {
   return {
     id,
-    nome,
+    nome: name,
     descricao: null,
     passos: [
       {
@@ -30,10 +30,10 @@ function plano(id: string, nome: string) {
   };
 }
 
-function montar() {
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function build() {
+  const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={customer}>
       <PlanosDeTarefa />
     </QueryClientProvider>,
   );
@@ -46,42 +46,42 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe("Tarefas › Planos não grava uma lista que a tela não leu", () => {
-  it("com a leitura falhando, não deixa criar plano — e avisa em vez de dizer 'nenhum plano'", async () => {
+describe("Tasks › Plans does not record a list that the screen has not read", () => {
+  it("with the reading failing, it doesn't allow a plan to be created — and warns instead of saying 'no plan'", async () => {
     vi.mocked(apiClient.get).mockRejectedValue(new Error("falha de rede"));
-    montar();
+    build();
 
     await screen.findByText(/Couldn't load the plans\./);
     expect(screen.queryByText("No plans registered yet.")).toBeNull();
 
-    const novo = screen.getByRole("button", { name: "New plan" });
-    expect(novo).toBeDisabled();
+    const newValue = screen.getByRole("button", { name: "New plan" });
+    expect(newValue).toBeDisabled();
 
-    // Mesmo se o clique chegar, nada é enviado.
-    fireEvent.click(novo);
+
+    fireEvent.click(newValue);
     expect(screen.queryByLabelText("Plan name")).toBeNull();
     expect(apiClient.patch).not.toHaveBeenCalled();
   });
 
-  it("com a leitura ainda em curso, 'Novo plano' fica desativado", async () => {
+  it("with reading still in progress, 'New plan' is deactivated", async () => {
     vi.mocked(apiClient.get).mockReturnValue(new Promise(() => undefined) as never);
-    montar();
+    build();
 
     expect(screen.getByRole("button", { name: "New plan" })).toBeDisabled();
   });
 
-  it("controle: com a lista lida, excluir um plano preserva o outro", async () => {
+  it("control: with the list read, deleting one plan preserves the other", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({
-      data: { planos: [plano("a", "Plano A"), plano("b", "Plano B")] },
+      data: { planos: [plan("a", "Plano A"), plan("b", "Plano B")] },
     } as never);
-    montar();
+    build();
 
     await screen.findByText("Plano A");
     expect(screen.getByRole("button", { name: "New plan" })).toBeEnabled();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
     await waitFor(() => expect(apiClient.patch).toHaveBeenCalledTimes(1));
-    const [, corpo] = vi.mocked(apiClient.patch).mock.calls[0]!;
-    expect((corpo as { planos: Array<{ id: string }> }).planos.map((p) => p.id)).toEqual(["b"]);
+    const [, body] = vi.mocked(apiClient.patch).mock.calls[0]!;
+    expect((body as { planos: Array<{ id: string }> }).planos.map((p) => p.id)).toEqual(["b"]);
   });
 });

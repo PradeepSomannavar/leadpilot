@@ -1,6 +1,6 @@
 // @vitest-environment node
-// Rota de API, sem DOM. Sob jsdom, `req.formData()` lança AssertionError no Node 26 (medido:
-// 11 casos com 422); em ambiente `node` o mesmo teste passa nos Node 22 e 26.
+
+
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
 
@@ -19,10 +19,10 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({ createLeadHandler: vi.fn() }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const ANA = "11111111-1111-4111-8111-111111111111";
-const FUNIL = "33333333-3333-4333-8333-333333333333";
-const ETAPA = "44444444-4444-4444-8444-444444444444";
+const PIPELINE = "33333333-3333-4333-8333-333333333333";
+const STAGE = "44444444-4444-4444-8444-444444444444";
 
-function sessao(papel: Role) {
+function session(role: Role) {
   const user: AuthUser = {
     id: ANA,
     email: "ana@example.com",
@@ -30,34 +30,34 @@ function sessao(papel: Role) {
     avatar_url: null,
     is_platform_admin: false,
     idioma: "en" as const,
-    organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
+    organizations: [{ organization_id: ORG, organization_name: "Org", role: role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
-    ROLE_RANK[papel] >= ROLE_RANK[min]
-      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: papel } }
+    ROLE_RANK[role] >= ROLE_RANK[min]
+      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: role } }
       : { ok: false, response: fail("forbidden_role", `Requer role >= ${min}.`, 403, {}) },
   );
 }
 
-/** Dublê de `contacts` que anota os INSERTs — é como se conta duplicata. */
-function fazerSupabase(existente: { id: string } | null) {
-  const inseridos: Record<string, unknown>[] = [];
-  const from = (tabela: string) => {
+
+function doSupabase(existing: { id: string } | null) {
+  const inserted: Record<string, unknown>[] = [];
+  const from = (table: string) => {
     const elo: Record<string, unknown> = {};
     for (const m of ["select", "eq", "in", "limit", "order"]) elo[m] = () => elo;
-    elo.insert = (linha: Record<string, unknown>) => {
-      if (tabela === "contacts") inseridos.push(linha);
+    elo.insert = (row: Record<string, unknown>) => {
+      if (table === "contacts") inserted.push(row);
       return elo;
     };
-    elo.single = () => Promise.resolve({ data: { id: `novo-${inseridos.length}` }, error: null });
-    elo.maybeSingle = () => Promise.resolve({ data: existente, error: null });
+    elo.single = () => Promise.resolve({ data: { id: `novo-${inserted.length}` }, error: null });
+    elo.maybeSingle = () => Promise.resolve({ data: existing, error: null });
     return elo;
   };
   vi.mocked(createClient).mockResolvedValue({ from } as never);
-  return { inseridos };
+  return { inseridos: inserted };
 }
 
-interface EtapaDoFunil {
+interface StagePipeline {
   id: string;
   position: number;
   pipeline_id: string;
@@ -67,181 +67,181 @@ interface EtapaDoFunil {
   is_lost: boolean;
 }
 
-/** Etapa aberta, deste funil e desta org — só o que difere disso é escrito. */
-function etapa(diferente: Partial<EtapaDoFunil> & { id: string; position: number }): EtapaDoFunil {
+
+function stage(different: Partial<StagePipeline> & { id: string; position: number }): StagePipeline {
   return {
-    pipeline_id: FUNIL,
+    pipeline_id: PIPELINE,
     organization_id: ORG,
     is_archived: false,
     is_won: false,
     is_lost: false,
-    ...diferente,
+    ...different,
   };
 }
 
-function fazerSupabaseComEtapas(etapas: EtapaDoFunil[]) {
-  const inseridos: Record<string, unknown>[] = [];
-  const consultadas: string[] = [];
-  const from = (tabela: string) => {
-    consultadas.push(tabela);
-    const filtros: [string, unknown][] = [];
-    let ordenadaPor: string | null = null;
-    let teto = Number.POSITIVE_INFINITY;
+function doSupabaseWithStages(stages: StagePipeline[]) {
+  const inserted: Record<string, unknown>[] = [];
+  const consulted: string[] = [];
+  const from = (table: string) => {
+    consulted.push(table);
+    const filters: [string, unknown][] = [];
+    let ordenadaBy: string | null = null;
+    let ceiling = Number.POSITIVE_INFINITY;
     const elo: Record<string, unknown> = {};
     for (const m of ["select", "in"]) elo[m] = () => elo;
-    elo.eq = (coluna: string, valor: unknown) => {
-      filtros.push([coluna, valor]);
+    elo.eq = (column: string, value: unknown) => {
+      filters.push([column, value]);
       return elo;
     };
-    elo.order = (coluna: string) => {
-      ordenadaPor = coluna;
+    elo.order = (column: string) => {
+      ordenadaBy = column;
       return elo;
     };
     elo.limit = (n: number) => {
-      teto = n;
+      ceiling = n;
       return elo;
     };
-    elo.insert = (linha: Record<string, unknown>) => {
-      if (tabela === "contacts") inseridos.push(linha);
+    elo.insert = (row: Record<string, unknown>) => {
+      if (table === "contacts") inserted.push(row);
       return elo;
     };
-    elo.single = () => Promise.resolve({ data: { id: `novo-${inseridos.length}` }, error: null });
+    elo.single = () => Promise.resolve({ data: { id: `novo-${inserted.length}` }, error: null });
     elo.maybeSingle = () => {
-      if (tabela !== "crm_stages") return Promise.resolve({ data: null, error: null });
-      const campo = (linha: EtapaDoFunil, coluna: string) =>
-        (linha as unknown as Record<string, unknown>)[coluna];
-      const restantes = etapas.filter((linha) =>
-        filtros.every(([coluna, valor]) => campo(linha, coluna) === valor),
+      if (table !== "crm_stages") return Promise.resolve({ data: null, error: null });
+      const field = (row: StagePipeline, column: string) =>
+        (row as unknown as Record<string, unknown>)[column];
+      const restantes = stages.filter((row) =>
+        filters.every(([column, value]) => field(row, column) === value),
       );
-      const coluna = ordenadaPor;
-      if (coluna) restantes.sort((a, b) => Number(campo(a, coluna)) - Number(campo(b, coluna)));
-      const escolhida = restantes.slice(0, teto)[0];
-      return Promise.resolve({ data: escolhida ? { id: escolhida.id } : null, error: null });
+      const column = ordenadaBy;
+      if (column) restantes.sort((a, b) => Number(field(a, column)) - Number(field(b, column)));
+      const chosen = restantes.slice(0, ceiling)[0];
+      return Promise.resolve({ data: chosen ? { id: chosen.id } : null, error: null });
     };
     return elo;
   };
   vi.mocked(createClient).mockResolvedValue({ from } as never);
-  return { inseridos, consultadas };
+  return { inseridos: inserted, consultadas: consulted };
 }
 
-function pedido(csv: string, campos: Record<string, string | null> = {}) {
+function order(csv: string, fields: Record<string, string | null> = {}) {
   const B = "----deskcommTesteDeImportacao";
-  const parte = (nome: string, valor: string, arquivo?: string) =>
-    `--${B}\r\nContent-Disposition: form-data; name="${nome}"` +
-    (arquivo ? `; filename="${arquivo}"\r\nContent-Type: text/csv` : "") +
-    `\r\n\r\n${valor}\r\n`;
+  const part = (name: string, value: string, file?: string) =>
+    `--${B}\r\nContent-Disposition: form-data; name="${name}"` +
+    (file ? `; filename="${file}"\r\nContent-Type: text/csv` : "") +
+    `\r\n\r\n${value}\r\n`;
 
-  let corpo = parte("file", csv, "leads.csv");
-  const funil = campos.pipeline_id === null ? null : (campos.pipeline_id ?? FUNIL);
-  const etapa = campos.stage_id === null ? null : (campos.stage_id ?? ETAPA);
-  if (funil !== null) corpo += parte("pipeline_id", funil);
-  if (etapa !== null) corpo += parte("stage_id", etapa);
-  corpo += `--${B}--\r\n`;
+  let body = part("file", csv, "leads.csv");
+  const pipeline = fields.pipeline_id === null ? null : (fields.pipeline_id ?? PIPELINE);
+  const stage = fields.stage_id === null ? null : (fields.stage_id ?? STAGE);
+  if (pipeline !== null) body += part("pipeline_id", pipeline);
+  if (stage !== null) body += part("stage_id", stage);
+  body += `--${B}--\r\n`;
 
   return pedidoComTamanho("http://x/api/v1/leads/import", {
     method: "POST",
     headers: { "content-type": `multipart/form-data; boundary=${B}` },
-    body: corpo,
+    body: body,
   });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  sessao("agent");
+  session("agent");
   vi.mocked(createLeadHandler).mockResolvedValue({ id: "lead" } as never);
 });
 
 describe("POST /api/v1/leads/import", () => {
-  it("cria um negócio por linha, com a ORG da sessão", async () => {
-    fazerSupabase(null);
+  it("creates one business per line, with the ORG of the session", async () => {
+    doSupabase(null);
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
-    const res = await POST(await pedido("nome,valor\nAna,100\nBruno,200"));
+    const response = await POST(await order("nome,valor\nAna,100\nBruno,200"));
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(vi.mocked(createLeadHandler)).toHaveBeenCalledTimes(2);
     for (const [, ctx] of vi.mocked(createLeadHandler).mock.calls) {
       expect((ctx as { organization_id: string }).organization_id).toBe(ORG);
     }
   });
 
-  // O gatilho de follow-up "Lead criado" lê essa marca para não inscrever a
-  // planilha inteira de uma vez (`lib/followup/gatilho-lead.ts`).
-  it("marca cada linha como vinda de planilha", async () => {
-    fazerSupabase(null);
+
+
+  it("marks each line as coming from the spreadsheet", async () => {
+    doSupabase(null);
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
-    await POST(await pedido("nome,valor\nAna,100"));
+    await POST(await order("nome,valor\nAna,100"));
 
     expect(vi.mocked(createLeadHandler).mock.calls[0]![2]).toMatchObject({ via_planilha: true });
   });
 
-  it("não decide a moeda: deixa para a da organização", async () => {
-    fazerSupabase(null);
+  it("does not decide the currency: leaves it to the organization", async () => {
+    doSupabase(null);
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
-    await POST(await pedido("nome,valor\nAna,100"));
+    await POST(await order("nome,valor\nAna,100"));
 
     const [, , input] = vi.mocked(createLeadHandler).mock.calls[0]!;
     expect(input).not.toHaveProperty("currency");
   });
 
-  it("uma linha ruim não derruba as outras — e o motivo volta com o número da linha", async () => {
-    fazerSupabase(null);
+  it("a bad line doesn't take down the others — and the reason comes back with the line number", async () => {
+    doSupabase(null);
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
-    const res = await POST(await pedido("nome,valor\nAna,100\nBruno,doze mil\nCarla,300"));
-    const corpo = (await res.json()) as { data: { criados: number; erros: { linha: number }[] } };
+    const response = await POST(await order("nome,valor\nAna,100\nBruno,doze mil\nCarla,300"));
+    const body = (await response.json()) as { data: { criados: number; erros: { linha: number }[] } };
 
-    expect(corpo.data.criados).toBe(2);
-    expect(corpo.data.erros.map((e) => e.linha)).toEqual([3]);
+    expect(body.data.criados).toBe(2);
+    expect(body.data.erros.map((e) => e.linha)).toEqual([3]);
   });
 
-  it("uma ETAPA de outra organização derruba a importação inteira, e cedo", async () => {
-    // Se a etapa não é desta org, ela não será na linha 2 nem na 300. Seguir
-    // gastaria 300 tentativas para colher 300 vezes o mesmo erro.
-    fazerSupabase(null);
+  it("one STAGE from another organization knocks down the entire import, and soon", async () => {
+
+
+    doSupabase(null);
     vi.mocked(createLeadHandler).mockRejectedValue(
       new ApiError(404, "not_found", undefined, "rid", "Stage not found."),
     );
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
-    const res = await POST(await pedido("nome\nAna\nBruno\nCarla"));
+    const response = await POST(await order("nome\nAna\nBruno\nCarla"));
 
-    expect(res.status).toBe(404);
+    expect(response.status).toBe(404);
     expect(vi.mocked(createLeadHandler)).toHaveBeenCalledTimes(1);
   });
 
-  it("o mesmo telefone em três linhas vira UM contato", async () => {
-    const espiao = fazerSupabase(null);
+  it("the same telephone number on three lines becomes ONE contact", async () => {
+    const spy = doSupabase(null);
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
     await POST(
-      await pedido(
+      await order(
         "nome,telefone\nAna,11988887777\nAna (2),(11) 98888-7777\nAna (3),+5511988887777",
       ),
     );
 
-    expect(espiao.inseridos).toHaveLength(1);
+    expect(spy.inseridos).toHaveLength(1);
   });
 
-  it("contato que já existe é REUSADO, não duplicado", async () => {
-    const espiao = fazerSupabase({ id: "contato-existente" });
+  it("contact that already exists is REUSED, not duplicated", async () => {
+    const spy = doSupabase({ id: "contato-existente" });
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
-    await POST(await pedido("nome,telefone\nAna,11988887777"));
+    await POST(await order("nome,telefone\nAna,11988887777"));
 
-    expect(espiao.inseridos).toHaveLength(0);
+    expect(spy.inseridos).toHaveLength(0);
     expect(vi.mocked(createLeadHandler).mock.calls[0]![2]).toMatchObject({
       contact_id: "contato-existente",
     });
   });
 
-  it("audita o GESTO, não só os 300 lead.created soltos", async () => {
-    fazerSupabase(null);
+  it("audits the GESTO, not just the 300 loose lead.created", async () => {
+    doSupabase(null);
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
-    await POST(await pedido("nome\nAna\nBruno"));
+    await POST(await order("nome\nAna\nBruno"));
 
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -252,104 +252,104 @@ describe("POST /api/v1/leads/import", () => {
     );
   });
 
-  it("sem funil escolhido, 422 antes de ler o arquivo", async () => {
-    fazerSupabase(null);
+  it("no funnel chosen, 422 before reading file", async () => {
+    doSupabase(null);
     const { POST } = await import("@/app/api/v1/leads/import/route");
-    const res = await POST(await pedido("nome\nAna", { pipeline_id: null, stage_id: null }));
-    expect(res.status).toBe(422);
+    const response = await POST(await order("nome\nAna", { pipeline_id: null, stage_id: null }));
+    expect(response.status).toBe(422);
     expect(vi.mocked(createLeadHandler)).not.toHaveBeenCalled();
   });
 
-  it("planilha sem coluna que nomeie o negócio é recusada com 422", async () => {
-    fazerSupabase(null);
+  it("spreadsheet without a column that names the business is rejected with 422", async () => {
+    doSupabase(null);
     const { POST } = await import("@/app/api/v1/leads/import/route");
-    const res = await POST(await pedido("valor,origem\n100,site"));
-    expect(res.status).toBe(422);
+    const response = await POST(await order("valor,origem\n100,site"));
+    expect(response.status).toBe(422);
     expect(vi.mocked(createLeadHandler)).not.toHaveBeenCalled();
   });
 
-  it("sem stage_id no form (o caminho REAL do ImportarLeads.tsx) entra na primeira etapa do funil", async () => {
-    fazerSupabaseComEtapas([etapa({ id: ETAPA, position: 1000 })]);
+  it("without stage_id in the form (the REAL path of ImportarLeads.tsx) enters the first stage of the funnel", async () => {
+    doSupabaseWithStages([stage({ id: STAGE, position: 1000 })]);
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
-    const res = await POST(await pedido("nome\nAna", { stage_id: null }));
+    const response = await POST(await order("nome\nAna", { stage_id: null }));
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(vi.mocked(createLeadHandler)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(createLeadHandler).mock.calls[0]![2]).toMatchObject({
-      pipeline_id: FUNIL,
-      stage_id: ETAPA,
+      pipeline_id: PIPELINE,
+      stage_id: STAGE,
     });
   });
 
-  it("sem stage_id e sem etapa ABERTA no funil, 422 — e o 422 é o do fallback, não o da guarda velha", async () => {
-    const espiao = fazerSupabaseComEtapas([etapa({ id: "so-ganho", position: 500, is_won: true })]);
+  it("without stage_id and without OPEN stage in the funnel, 422 — and 422 is the fallback one, not the old guard one", async () => {
+    const spy = doSupabaseWithStages([stage({ id: "so-ganho", position: 500, is_won: true })]);
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
-    const res = await POST(await pedido("nome\nAna", { stage_id: null }));
-    const corpo = (await res.json()) as { error: { message: string } };
+    const response = await POST(await order("nome\nAna", { stage_id: null }));
+    const body = (await response.json()) as { error: { message: string } };
 
-    expect(res.status).toBe(422);
-    expect(espiao.consultadas).toContain("crm_stages");
-    expect(corpo.error.message).toBe("This pipeline has no open stages.");
+    expect(response.status).toBe(422);
+    expect(spy.consultadas).toContain("crm_stages");
+    expect(body.error.message).toBe("This pipeline has no open stages.");
     expect(vi.mocked(createLeadHandler)).not.toHaveBeenCalled();
   });
 
-  it("etapa de OUTRA ORGANIZAÇÃO com position menor não é escolhida", async () => {
-    fazerSupabaseComEtapas([
-      etapa({
+  it("step from ANOTHER ORGANIZATION with lower position is not chosen", async () => {
+    doSupabaseWithStages([
+      stage({
         id: "de-outra-org",
         position: 100,
         organization_id: "99999999-9999-4999-8999-999999999999",
       }),
-      etapa({ id: ETAPA, position: 1000 }),
+      stage({ id: STAGE, position: 1000 }),
     ]);
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
-    const res = await POST(await pedido("nome\nAna", { stage_id: null }));
+    const response = await POST(await order("nome\nAna", { stage_id: null }));
 
-    expect(res.status).toBe(200);
-    expect(vi.mocked(createLeadHandler).mock.calls[0]![2]).toMatchObject({ stage_id: ETAPA });
+    expect(response.status).toBe(200);
+    expect(vi.mocked(createLeadHandler).mock.calls[0]![2]).toMatchObject({ stage_id: STAGE });
   });
 
-  it("etapa de GANHO com position menor não é escolhida — a planilha não nasce vendida", async () => {
-    fazerSupabaseComEtapas([
-      etapa({ id: "pago", position: 500, is_won: true }),
-      etapa({ id: ETAPA, position: 1000 }),
+  it("GAIN step with lower position is not chosen — the spreadsheet is not sold", async () => {
+    doSupabaseWithStages([
+      stage({ id: "pago", position: 500, is_won: true }),
+      stage({ id: STAGE, position: 1000 }),
     ]);
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
-    const res = await POST(await pedido("nome\nAna", { stage_id: null }));
+    const response = await POST(await order("nome\nAna", { stage_id: null }));
 
-    expect(res.status).toBe(200);
-    expect(vi.mocked(createLeadHandler).mock.calls[0]![2]).toMatchObject({ stage_id: ETAPA });
+    expect(response.status).toBe(200);
+    expect(vi.mocked(createLeadHandler).mock.calls[0]![2]).toMatchObject({ stage_id: STAGE });
   });
 
-  it("etapa de PERDA com position menor não é escolhida — a planilha não nasce perdida", async () => {
-    // Pior que o ganho: o trigger de perda aborta a linha com
-    // `lost_reason_required`, e a rota devolveria 200 com "0 leads criados".
-    fazerSupabaseComEtapas([
-      etapa({ id: "cancelado", position: 500, is_lost: true }),
-      etapa({ id: ETAPA, position: 1000 }),
+  it("LOSS step with smaller position is not chosen — the spreadsheet is not born lost", async () => {
+
+
+    doSupabaseWithStages([
+      stage({ id: "cancelado", position: 500, is_lost: true }),
+      stage({ id: STAGE, position: 1000 }),
     ]);
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
-    const res = await POST(await pedido("nome\nAna", { stage_id: null }));
+    const response = await POST(await order("nome\nAna", { stage_id: null }));
 
-    expect(res.status).toBe(200);
-    expect(vi.mocked(createLeadHandler).mock.calls[0]![2]).toMatchObject({ stage_id: ETAPA });
+    expect(response.status).toBe(200);
+    expect(vi.mocked(createLeadHandler).mock.calls[0]![2]).toMatchObject({ stage_id: STAGE });
   });
 
-  it("viewer não importa", async () => {
-    sessao("viewer");
-    fazerSupabase(null);
+  it("viewer doesn't matter", async () => {
+    session("viewer");
+    doSupabase(null);
     const { POST } = await import("@/app/api/v1/leads/import/route");
-    const res = await POST(await pedido("nome\nAna"));
-    expect(res.status).toBe(403);
+    const response = await POST(await order("nome\nAna"));
+    expect(response.status).toBe(403);
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

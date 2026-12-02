@@ -14,20 +14,20 @@ import {
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const SESS = "22222222-2222-4222-8222-222222222222";
-const G1 = "1@g.us";
-const G2 = "2@g.us";
-const G3_ORFAO = "3@g.us"; // ligado no banco, mas fora da resposta fixa de listGroups (G1/G2)
+const G_1 = "1@g.us";
+const G_2 = "2@g.us";
+const G_3_ORPHAN = "3@g.us";
 
 function deps(
   opts: {
     ligados?: string[];
     capability?: "full" | "none";
     confirma?: boolean;
-    /** Grupos com a chave da IA ligada (`ia_responde = true`). */
+
     iaLiberado?: string[];
   } = {},
 ) {
-  const linhas = new Map<
+  const rows = new Map<
     string,
     {
       group_chat_id: string;
@@ -38,7 +38,7 @@ function deps(
     }
   >();
   for (const g of opts.ligados ?? []) {
-    linhas.set(g, {
+    rows.set(g, {
       group_chat_id: g,
       subject: null,
       enabled: true,
@@ -53,27 +53,27 @@ function deps(
         sessionRef: "s1",
         groupsCapability: opts.capability ?? "full",
       })),
-      listarLinhas: vi.fn(async () => [...linhas.values()]),
-      contarLigados: vi.fn(async () => [...linhas.values()].filter((l) => l.enabled).length),
+      listarLinhas: vi.fn(async () => [...rows.values()]),
+      contarLigados: vi.fn(async () => [...rows.values()].filter((l) => l.enabled).length),
       gravarLinha: vi.fn(async (_o, _s, row) => {
-        // Como no banco: linha NOVA nasce com a chave da IA no default
-        // (desligada); upsert de linha existente não toca nela.
-        const anterior = linhas.get(row.group_chat_id);
-        linhas.set(row.group_chat_id, { ...row, ia_responde: anterior?.ia_responde ?? false });
+
+
+        const previous = rows.get(row.group_chat_id);
+        rows.set(row.group_chat_id, { ...row, ia_responde: previous?.ia_responde ?? false });
         return { id: "row-" + row.group_chat_id };
       }),
-      definirIa: vi.fn(async (_o, _s, chatId, valor) => {
-        const l = linhas.get(chatId);
-        // Mesma régua do banco: a atualização só alcança linha LIGADA. Grupo
-        // sem linha (nunca ligado) ou desligado → null.
+      definirIa: vi.fn(async (_o, _s, chatId, value) => {
+        const l = rows.get(chatId);
+
+
         if (!l || !l.enabled) return null;
-        linhas.set(chatId, { ...l, ia_responde: valor });
+        rows.set(chatId, { ...l, ia_responde: value });
         return { id: "row-" + chatId };
       }),
     },
     listGroups: vi.fn(async () => [
-      { chatId: G1, subject: "Cliente A" },
-      { chatId: G2, subject: "Família" },
+      { chatId: G_1, subject: "Cliente A" },
+      { chatId: G_2, subject: "Família" },
     ]),
     setGroupIntake: vi.fn(async () => opts.confirma ?? true),
     audit: vi.fn(async () => {}),
@@ -84,34 +84,34 @@ function deps(
 const base = { organizationId: ORG, channelSessionId: SESS, subject: "Cliente A", actorUserId: "u1", requestId: "r1" };
 
 describe("listarGruposDoNumero", () => {
-  it("junta a lista do WhatsApp com o estado gravado; o padrão é desligado", async () => {
-    const r = await listarGruposDoNumero(deps({ ligados: [G1] }), { organizationId: ORG, channelSessionId: SESS });
+  it("merges WhatsApp groups with stored state, disabled by default", async () => {
+    const r = await listarGruposDoNumero(deps({ ligados: [G_1] }), { organizationId: ORG, channelSessionId: SESS });
     expect(r).toEqual([
-      { chatId: G1, subject: "Cliente A", enabled: true, enabledAt: "2026-09-23T00:00:00.000Z", presente: true, iaResponde: false },
-      { chatId: G2, subject: "Família", enabled: false, enabledAt: null, presente: true, iaResponde: false },
+      { chatId: G_1, subject: "Cliente A", enabled: true, enabledAt: "2026-09-23T00:00:00.000Z", presente: true, iaResponde: false },
+      { chatId: G_2, subject: "Família", enabled: false, enabledAt: null, presente: true, iaResponde: false },
     ]);
   });
-  it("#2729: a chave da IA vem junto de cada grupo, e o padrão é DESLIGADO", async () => {
-    const r = await listarGruposDoNumero(deps({ ligados: [G1], iaLiberado: [G1] }), {
+  it("#2729: every group includes AI key, DISABLED by default", async () => {
+    const r = await listarGruposDoNumero(deps({ ligados: [G_1], iaLiberado: [G_1] }), {
       organizationId: ORG,
       channelSessionId: SESS,
     });
     expect(r.map((g) => [g.chatId, g.iaResponde])).toEqual([
-      [G1, true],
-      [G2, false],
+      [G_1, true],
+      [G_2, false],
     ]);
   });
-  it("canal sem capacidade de grupos é recusado", async () => {
+  it("rejects channels lacking group capability", async () => {
     await expect(listarGruposDoNumero(deps({ capability: "none" }), { organizationId: ORG, channelSessionId: SESS }))
       .rejects.toMatchObject({ code: "canal_sem_grupos" });
   });
-  it("grupo ligado que o número já deixou continua na lista, marcado presente=false, para poder ser desligado", async () => {
-    const r = await listarGruposDoNumero(deps({ ligados: [G1, G3_ORFAO] }), {
+  it("enabled groups the number left remain present=false for deactivation", async () => {
+    const r = await listarGruposDoNumero(deps({ ligados: [G_1, G_3_ORPHAN] }), {
       organizationId: ORG,
       channelSessionId: SESS,
     });
     expect(r).toContainEqual({
-      chatId: G3_ORFAO,
+      chatId: G_3_ORPHAN,
       subject: null,
       enabled: true,
       enabledAt: "2026-09-23T00:00:00.000Z",
@@ -119,107 +119,107 @@ describe("listarGruposDoNumero", () => {
       iaResponde: false,
     });
   });
-  it("grupo DESLIGADO que o número já deixou não aparece — não há nada para desligar", async () => {
+  it("disabled departed groups disappear; nothing to deactivate", async () => {
     const r = await listarGruposDoNumero(deps(), { organizationId: ORG, channelSessionId: SESS });
     expect(r).toHaveLength(2);
   });
 });
 
 describe("alternarGrupo", () => {
-  it("ligar o PRIMEIRO grupo liga o recebimento no WhatsApp, grava e audita", async () => {
+  it("enabling FIRST group enables WhatsApp intake, persists and audits", async () => {
     const d = deps();
-    await expect(alternarGrupo(d, { ...base, groupChatId: G1, ligar: true })).resolves.toEqual({ enabled: true });
+    await expect(alternarGrupo(d, { ...base, groupChatId: G_1, ligar: true })).resolves.toEqual({ enabled: true });
     expect(d.setGroupIntake).toHaveBeenCalledWith(expect.anything(), "s1", true);
     expect(d.audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "channel.group_enabled", organizationId: ORG, actorUserId: "u1" }),
     );
   });
-  it("I1: ligar um SEGUNDO grupo TAMBÉM confere o filtro — cura o filtro que derivou (sessão recriada)", async () => {
-    const d = deps({ ligados: [G2] });
-    await alternarGrupo(d, { ...base, groupChatId: G1, ligar: true });
+  it("I1: SECOND groups also verify filter, repairing recreated-session drift", async () => {
+    const d = deps({ ligados: [G_2] });
+    await alternarGrupo(d, { ...base, groupChatId: G_1, ligar: true });
     expect(d.setGroupIntake).toHaveBeenCalledWith(expect.anything(), "s1", true);
   });
-  it("I1: com grupos já ligados e o filtro sem confirmar, o novo grupo NÃO fica ligado", async () => {
-    const d = deps({ ligados: [G2], confirma: false });
-    await expect(alternarGrupo(d, { ...base, groupChatId: G1, ligar: true })).rejects.toMatchObject({
+  it("I1: unconfirmed intake filters prevent enabling new groups", async () => {
+    const d = deps({ ligados: [G_2], confirma: false });
+    await expect(alternarGrupo(d, { ...base, groupChatId: G_1, ligar: true })).rejects.toMatchObject({
       code: "filtro_nao_confirmado",
     });
     expect(d.db.gravarLinha).not.toHaveBeenCalled();
   });
-  it("desligar o ÚLTIMO grupo volta a ignorar grupos", async () => {
-    const d = deps({ ligados: [G1] });
-    await expect(alternarGrupo(d, { ...base, groupChatId: G1, ligar: false })).resolves.toEqual({ enabled: false });
+  it("disabling LAST group resumes ignoring groups", async () => {
+    const d = deps({ ligados: [G_1] });
+    await expect(alternarGrupo(d, { ...base, groupChatId: G_1, ligar: false })).resolves.toEqual({ enabled: false });
     expect(d.setGroupIntake).toHaveBeenCalledWith(expect.anything(), "s1", false);
     expect(d.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "channel.group_disabled" }));
   });
-  it("sem confirmação do WhatsApp, o grupo NÃO fica ligado e nada é gravado", async () => {
+  it("no WhatsApp confirmation means no enablement or writes", async () => {
     const d = deps({ confirma: false });
-    await expect(alternarGrupo(d, { ...base, groupChatId: G1, ligar: true })).rejects.toBeInstanceOf(GrupoError);
+    await expect(alternarGrupo(d, { ...base, groupChatId: G_1, ligar: true })).rejects.toBeInstanceOf(GrupoError);
     expect(d.db.gravarLinha).not.toHaveBeenCalled();
     expect(d.audit).not.toHaveBeenCalled();
   });
-  it("id que não é de grupo é recusado antes de qualquer efeito", async () => {
+  it("nongroup ids reject before effects", async () => {
     const d = deps();
     await expect(alternarGrupo(d, { ...base, groupChatId: "5521999990000@c.us", ligar: true })).rejects.toThrow();
     expect(d.setGroupIntake).not.toHaveBeenCalled();
   });
-  it("aceita chat id de grupo no formato legado com hífen (medido no servidor real)", async () => {
+  it("accepts legacy hyphenated group chat ids measured on real servers", async () => {
     const d = deps();
-    const comHifen = "123-456@g.us";
-    await expect(alternarGrupo(d, { ...base, groupChatId: comHifen, ligar: true })).resolves.toEqual({
+    const withHyphen = "123-456@g.us";
+    await expect(alternarGrupo(d, { ...base, groupChatId: withHyphen, ligar: true })).resolves.toEqual({
       enabled: true,
     });
   });
-  it("se setGroupIntake LANÇA (timeout/rede), trata como recusa: nada fica ligado nem gravado", async () => {
+  it("throwing setGroupIntake rejects without enabling or persisting", async () => {
     const d = deps();
     d.setGroupIntake = vi.fn(async () => {
       throw new Error("timeout de rede");
     });
-    await expect(alternarGrupo(d, { ...base, groupChatId: G1, ligar: true })).rejects.toBeInstanceOf(GrupoError);
-    await expect(alternarGrupo(d, { ...base, groupChatId: G1, ligar: true })).rejects.toMatchObject({
+    await expect(alternarGrupo(d, { ...base, groupChatId: G_1, ligar: true })).rejects.toBeInstanceOf(GrupoError);
+    await expect(alternarGrupo(d, { ...base, groupChatId: G_1, ligar: true })).rejects.toMatchObject({
       code: "filtro_nao_confirmado",
     });
     expect(d.db.gravarLinha).not.toHaveBeenCalled();
     expect(d.audit).not.toHaveBeenCalled();
   });
 
-  it("I1: religar grupo já ligado reconfere o filtro (o no-op, se houver, é do transporte, sem escrita)", async () => {
-    const d = deps({ ligados: [G1] });
-    await expect(alternarGrupo(d, { ...base, groupChatId: G1, ligar: true })).resolves.toEqual({ enabled: true });
+  it("I1: reenabling enabled groups rechecks intake without redundant database writes", async () => {
+    const d = deps({ ligados: [G_1] });
+    await expect(alternarGrupo(d, { ...base, groupChatId: G_1, ligar: true })).resolves.toEqual({ enabled: true });
     expect(d.setGroupIntake).toHaveBeenCalledWith(expect.anything(), "s1", true);
   });
 
-  it("C1: desligar grupo já desligado, com outro grupo ligado, não mexe no filtro", async () => {
-    const d = deps({ ligados: [G2] });
-    await expect(alternarGrupo(d, { ...base, groupChatId: G1, ligar: false })).resolves.toEqual({ enabled: false });
+  it("C1: disabling already-disabled groups with another enabled group leaves filter unchanged", async () => {
+    const d = deps({ ligados: [G_2] });
+    await expect(alternarGrupo(d, { ...base, groupChatId: G_1, ligar: false })).resolves.toEqual({ enabled: false });
     expect(d.setGroupIntake).not.toHaveBeenCalled();
     expect(d.audit).toHaveBeenCalledWith(
       expect.objectContaining({ metadata: expect.objectContaining({ filtro_trocado: false }) }),
     );
   });
 
-  it("I1: desligar grava a linha ANTES de mexer no filtro — escrita falhando não desliga o WhatsApp", async () => {
-    const d = deps({ ligados: [G1] });
+  it("I1: disabling persists BEFORE filter changes; write failures leave WhatsApp intact", async () => {
+    const d = deps({ ligados: [G_1] });
     d.db.gravarLinha = vi.fn(async () => {
       throw new Error("banco fora do ar");
     });
-    await expect(alternarGrupo(d, { ...base, groupChatId: G1, ligar: false })).rejects.toThrow("banco fora do ar");
+    await expect(alternarGrupo(d, { ...base, groupChatId: G_1, ligar: false })).rejects.toThrow("banco fora do ar");
     expect(d.setGroupIntake).not.toHaveBeenCalled();
     expect(d.audit).not.toHaveBeenCalled();
   });
 
-  it("I1: falha ao desligar o filtro DEPOIS da escrita não lança ao chamador; vira log e entra na auditoria", async () => {
-    const d = deps({ ligados: [G1] });
-    const aviso = vi.spyOn(logger, "warn").mockImplementation(() => {});
+  it("I1: postwrite filter-disable failures log/audit without throwing", async () => {
+    const d = deps({ ligados: [G_1] });
+    const notice = vi.spyOn(logger, "warn").mockImplementation(() => {});
     d.setGroupIntake = vi.fn(async () => false);
-    const r = await alternarGrupo(d, { ...base, groupChatId: G1, ligar: false });
+    const r = await alternarGrupo(d, { ...base, groupChatId: G_1, ligar: false });
     expect(r).toEqual({ enabled: false });
-    // A linha JÁ FOI gravada como desligada — é o estado correto, mesmo com o
-    // filtro do WhatsApp ainda ligado.
+
+
     expect(d.db.gravarLinha).toHaveBeenCalledWith(
       ORG,
       SESS,
-      expect.objectContaining({ group_chat_id: G1, enabled: false }),
+      expect.objectContaining({ group_chat_id: G_1, enabled: false }),
     );
     expect(d.audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -227,72 +227,72 @@ describe("alternarGrupo", () => {
         metadata: expect.objectContaining({ filtro_trocado: true, filtro_desligado: false }),
       }),
     );
-    expect(aviso).toHaveBeenCalled();
-    aviso.mockRestore();
+    expect(notice).toHaveBeenCalled();
+    notice.mockRestore();
   });
 
-  it("I1: exceção ao desligar o filtro DEPOIS da escrita também não lança, e a causa vai para o log/auditoria", async () => {
-    const d = deps({ ligados: [G1] });
-    const aviso = vi.spyOn(logger, "warn").mockImplementation(() => {});
+  it("I1: postwrite filter-disable exceptions also log/audit without throwing", async () => {
+    const d = deps({ ligados: [G_1] });
+    const noticeLocal = vi.spyOn(logger, "warn").mockImplementation(() => {});
     d.setGroupIntake = vi.fn(async () => {
       throw new Error("transporte reiniciando");
     });
-    const r = await alternarGrupo(d, { ...base, groupChatId: G1, ligar: false });
+    const r = await alternarGrupo(d, { ...base, groupChatId: G_1, ligar: false });
     expect(r).toEqual({ enabled: false });
     expect(d.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: expect.objectContaining({ filtro_desligado: false, motivo_falha_do_filtro: "transporte reiniciando" }),
       }),
     );
-    expect(aviso).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ causa: "transporte reiniciando" }));
-    aviso.mockRestore();
+    expect(noticeLocal).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ causa: "transporte reiniciando" }));
+    noticeLocal.mockRestore();
   });
 });
 
 describe("definirIaDoGrupo", () => {
-  const ia = { organizationId: ORG, channelSessionId: SESS, groupChatId: G1, actorUserId: "u1", requestId: "r1" };
+  const ai = { organizationId: ORG, channelSessionId: SESS, groupChatId: G_1, actorUserId: "u1", requestId: "r1" };
 
-  it("liga a chave num grupo LIGADO, sem tocar no filtro do WhatsApp, e audita", async () => {
-    const d = deps({ ligados: [G1] });
-    await expect(definirIaDoGrupo(d, { ...ia, iaResponde: true })).resolves.toEqual({ ia_responde: true });
-    expect(d.db.definirIa).toHaveBeenCalledWith(ORG, SESS, G1, true);
-    // A chave é local: o transporte não é perguntado nem reiniciado.
+  it("enables AI on ENABLED groups without changing intake, and audits", async () => {
+    const d = deps({ ligados: [G_1] });
+    await expect(definirIaDoGrupo(d, { ...ai, iaResponde: true })).resolves.toEqual({ ia_responde: true });
+    expect(d.db.definirIa).toHaveBeenCalledWith(ORG, SESS, G_1, true);
+
     expect(d.setGroupIntake).not.toHaveBeenCalled();
     expect(d.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "channel.group_ai_enabled",
         organizationId: ORG,
         actorUserId: "u1",
-        metadata: expect.objectContaining({ group_chat_id: G1, ia_responde: true }),
+        metadata: expect.objectContaining({ group_chat_id: G_1, ia_responde: true }),
       }),
     );
   });
 
-  it("desliga a chave e audita o desligar", async () => {
-    const d = deps({ ligados: [G1], iaLiberado: [G1] });
-    await expect(definirIaDoGrupo(d, { ...ia, iaResponde: false })).resolves.toEqual({ ia_responde: false });
+  it("disables AI key and audits", async () => {
+    const d = deps({ ligados: [G_1], iaLiberado: [G_1] });
+    await expect(definirIaDoGrupo(d, { ...ai, iaResponde: false })).resolves.toEqual({ ia_responde: false });
     expect(d.audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "channel.group_ai_disabled", metadata: expect.objectContaining({ ia_responde: false }) }),
     );
-    // A chave não muda quem está na inbox: o grupo continua ligado.
-    const lista = await listarGruposDoNumero(d, { organizationId: ORG, channelSessionId: SESS });
-    expect(lista.find((g) => g.chatId === G1)).toMatchObject({ enabled: true, iaResponde: false });
+
+    const list = await listarGruposDoNumero(d, { organizationId: ORG, channelSessionId: SESS });
+    expect(list.find((g) => g.chatId === G_1)).toMatchObject({ enabled: true, iaResponde: false });
   });
 
-  it("grupo DESLIGADO (ou nunca ligado) é recusado: nada a liberar, nada gravado", async () => {
+  it("disabled/never-enabled groups reject without writes", async () => {
     const d = deps({ ligados: [] });
-    await expect(definirIaDoGrupo(d, { ...ia, iaResponde: true })).rejects.toMatchObject({ code: "grupo_desligado" });
+    await expect(definirIaDoGrupo(d, { ...ai, iaResponde: true })).rejects.toMatchObject({ code: "grupo_desligado" });
     expect(d.audit).not.toHaveBeenCalled();
   });
 
-  it("id que não é de grupo é recusado antes de qualquer efeito", async () => {
-    const d = deps({ ligados: [G1] });
-    await expect(definirIaDoGrupo(d, { ...ia, groupChatId: "5521999990000@c.us", iaResponde: true })).rejects.toThrow();
+  it("nongroup ids reject before effects", async () => {
+    const d = deps({ ligados: [G_1] });
+    await expect(definirIaDoGrupo(d, { ...ai, groupChatId: "5521999990000@c.us", iaResponde: true })).rejects.toThrow();
     expect(d.db.definirIa).not.toHaveBeenCalled();
   });
 
-  it("canal sem capacidade de grupos é recusado", async () => {
-    const d = deps({ ligados: [G1], capability: "none" });
-    await expect(definirIaDoGrupo(d, { ...ia, iaResponde: true })).rejects.toMatchObject({ code: "canal_sem_grupos" });
+  it("rejects channels lacking group capability", async () => {
+    const d = deps({ ligados: [G_1], capability: "none" });
+    await expect(definirIaDoGrupo(d, { ...ai, iaResponde: true })).rejects.toMatchObject({ code: "canal_sem_grupos" });
   });
 });

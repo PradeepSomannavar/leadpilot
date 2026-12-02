@@ -38,11 +38,11 @@ export type LocalizedText = { "pt-BR": string; es?: string };
 export type ExtensionConfiguration = {
   density: "comfortable" | "compact";
   show_description: boolean;
-  /** A paleta de tema escolhida (opcional) — o "qual paleta" da organização. */
+
   theme?: PaletaDeTema;
 };
 
-/** Um objeto que o módulo DECLARA. O host é quem compila isto em tabela (ADR-0005, D3). */
+
 export type ObjetoDeclarado = {
   slug: string;
   rotulo: LocalizedText;
@@ -64,7 +64,7 @@ export type ExtensionManifest = {
   host_api: { min: number; max: number };
   permissions: ExtensionPermission[];
   dependencies: [];
-  /** `none` no perfil declarativo; no perfil `data`, os objetos que o host vai compilar. */
+
   data: { mode: "none" } | { mode: "declarado"; objetos: ObjetoDeclarado[] };
   display: {
     title: LocalizedText;
@@ -72,10 +72,7 @@ export type ExtensionManifest = {
     category: "productivity" | "sales" | "service";
     icon: "ListChecks" | "BookOpen" | "Lightbulb";
   };
-  /**
-   * A configuração padrão da organização. O perfil de DADOS não tem card para configurar, então
-   * vem vazia — e o tipo diz isso, em vez de o schema aceitar uma forma que o tipo nega.
-   */
+
   configuration: ExtensionConfiguration | Record<string, never>;
   contributions: {
     crm_cards?: Array<{
@@ -86,7 +83,7 @@ export type ExtensionManifest = {
       blocks: Array<{ heading: LocalizedText; body: LocalizedText }>;
       action: { label: LocalizedText; capability: ExtensionCapability };
     }>;
-    /** Um tema opcional que a organização pode escolher para pintar o produto. */
+
     theme?: TemaDeExtensao;
   };
 };
@@ -94,10 +91,7 @@ export type ExtensionManifest = {
 export type CatalogEntry = Pick<
   ExtensionManifest,
   "publisher" | "name" | "version" | "license" | "host_api" | "display" | "permissions"
-> & { sha256: string; byte_length: number   /**
- * Metadado de LOJA. Mora aqui, e não no manifesto, por duas razões que se somam
- * (ADR-0003, D3):
- */
+> & { sha256: string; byte_length: number
   publisher_label?: string;
   homepage?: string;
   repository?: string;
@@ -190,26 +184,23 @@ export const configurationSchema = z
   .object({
     density: z.enum(["comfortable", "compact"]),
     show_description: z.boolean(),
-    // A paleta escolhida pela organização. Ausente = quem nunca escolheu tema.
+
     theme: z.enum(PALETAS_DE_TEMA).optional(),
   })
   .strict();
 
-/**
- * Era uma tupla de um elemento. Virou lista para o pacote poder pedir mais de uma porta
- * (ADR-0003) — e continua fechada:
- */
+
 const permissionsSchema = z
   .array(z.enum(EXTENSION_PERMISSIONS))
   .min(1)
   .max(EXTENSION_PERMISSIONS.length)
-  .refine((lista) => new Set(lista).size === lista.length, {
+  .refine((list) => new Set(list).size === list.length, {
     message: "permissao repetida",
   });
 const dependenciesSchema: z.ZodType<[]> = z.tuple([]);
 
-/** Os objetos declarados. O vocabulário de tipos é FECHADO e espelha o do compilador no banco: */
-const objetosDeclaradosSchema = z
+
+const objectsDeclaredSchema = z
   .object({
     mode: z.literal("declarado"),
     objetos: z
@@ -246,7 +237,7 @@ const objetosDeclaradosSchema = z
                     // Allowlist de entidades do núcleo, igual à do compilador.
                     entidade: z.literal("contato"),
                     obrigatorio: z.boolean().optional(),
-                    // Onda 1a: só `cascata`. `anula` espera o `set null (coluna)` do compilador.
+
                     ao_apagar: z.literal("cascata").optional(),
                   })
                   .strict(),
@@ -272,7 +263,7 @@ const manifestSchema: z.ZodType<ExtensionManifest> = z
     host_api: hostApiSchema,
     permissions: permissionsSchema,
     dependencies: dependenciesSchema,
-    data: z.union([objetosDeclaradosSchema, z.object({ mode: z.literal("none") }).strict()]),
+    data: z.union([objectsDeclaredSchema, z.object({ mode: z.literal("none") }).strict()]),
     display: displaySchema,
     configuration: z.union([configurationSchema, z.object({}).strict()]),
     contributions: z
@@ -281,8 +272,8 @@ const manifestSchema: z.ZodType<ExtensionManifest> = z
           .array(
             z
               .object({
-                // O id vai para a URL do guia (`?card=`) e para o data-testid: mesma forma de
-                // slug do publicador e do nome, e não texto livre.
+
+
                 id: slugSchema,
                 title: localizedTextSchema(EXTENSION_LIMITS.titleCharacters),
                 description: localizedTextSchema(EXTENSION_LIMITS.descriptionCharacters),
@@ -437,10 +428,7 @@ function isJsonbSafeString(value: string) {
   return true;
 }
 
-/**
- * JSONB já perdeu os bytes e a notação numérica do documento admitido. Esta validação
- * conserva os limites estruturais do parser externo sem fabricar um novo teto de transporte …
- */
+
 function validateSnapshotStructure(root: unknown) {
   const pending: Array<{ value: unknown; containerDepth: number }> = [
     { value: root, containerDepth: 0 },
@@ -512,7 +500,7 @@ function validateSnapshotStructure(root: unknown) {
   }
 }
 
-/** O manifesto tem configuração de CARD, ou veio vazio (perfil de dados)? */
+
 export function temConfiguracaoDeCard(
   configuration: ExtensionManifest["configuration"],
 ): configuration is ExtensionConfiguration {
@@ -551,28 +539,28 @@ export function checkCompatibility(subject: CompatibilitySubject): Compatibility
   }
   if (
     subject.permissions.length === 0 ||
-    subject.permissions.some((permissao) => !EXTENSION_PERMISSIONS.includes(permissao))
+    subject.permissions.some((permissionLocal) => !EXTENSION_PERMISSIONS.includes(permissionLocal))
   ) {
     return incompatible("permission_unsupported");
   }
   if (subject.dependencies !== undefined && subject.dependencies.length !== 0) {
     return incompatible("dependency_unsupported");
   }
-  const capacidades = subject.contributions?.crm_cards?.map((card) => card.action.capability) ?? [];
-  if (capacidades.some((capacidade) => !EXTENSION_CAPABILITIES.includes(capacidade))) {
+  const capabilities = subject.contributions?.crm_cards?.map((card) => card.action.capability) ?? [];
+  if (capabilities.some((capabilityLocal) => !EXTENSION_CAPABILITIES.includes(capabilityLocal))) {
     return incompatible("capability_unsupported");
   }
-  // Cobertura: usar uma porta sem tê-la declarado esconderia de quem aceita a extensão
-  // exatamente a informação que a tela existe para mostrar.
-  const declaradas = new Set<ExtensionPermission>(subject.permissions);
-  if (capacidades.some((capacidade) => !declaradas.has(permissaoDaCapacidade(capacidade)))) {
+
+
+  const declared = new Set<ExtensionPermission>(subject.permissions);
+  if (capabilities.some((capabilityLocal2) => !declared.has(permissaoDaCapacidade(capabilityLocal2)))) {
     return incompatible("permission_unsupported");
   }
   // Um tema declarado sem a permissão que o anuncia fica invisível para quem vai aceitar a
   // extensão — a mesma regra de cobertura dos cards, para a contribuição de tema.
   if (
     subject.contributions?.theme !== undefined &&
-    !declaradas.has("theme.apply")
+    !declared.has("theme.apply")
   ) {
     return incompatible("permission_unsupported");
   }

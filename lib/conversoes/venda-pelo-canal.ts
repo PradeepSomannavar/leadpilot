@@ -1,7 +1,3 @@
-/**
- * "Enviar vendas pelo canal da conversa" — a chave da venda pelo canal
- * intermediado (decisão do dono no doc 76, PR #1819).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export function vendaPeloCanalLigada(settings: unknown): boolean {
@@ -11,7 +7,6 @@ export function vendaPeloCanalLigada(settings: unknown): boolean {
   return (conversions as Record<string, unknown>).report_via_channel === true;
 }
 
-/** Lê a chave da organização. LANÇA quando a leitura falha: quem chama espera e tenta de novo. */
 export async function lerVendaPeloCanal(
   admin: SupabaseClient,
   organizationId: string,

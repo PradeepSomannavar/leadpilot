@@ -17,7 +17,7 @@ const TEMPLATE = {
   values: { "1": "Ana", "2": "1234" },
 };
 
-function envio(extra: Record<string, unknown> = {}) {
+function send(extra: Record<string, unknown> = {}) {
   return {
     tenantId: "org-1",
     leadId: "lead-1",
@@ -30,8 +30,8 @@ function envio(extra: Record<string, unknown> = {}) {
 }
 
 function adapter() {
-  // O pool e o cfg não são exercitados: `sendTurnMessage` é o seam, e é ele que
-  // este teste observa.
+
+
   return new WahaChannelAdapter({} as never, {} as never);
 }
 
@@ -40,29 +40,29 @@ beforeEach(() => {
   sendTurnMessage.mockResolvedValue({ kind: "sent", idempotencyKey: "k", crmMessageId: "m" });
 });
 
-describe("WahaChannelAdapter — o template não pode cair no caminho", () => {
-  it("repassa o template ao sink, com nome, idioma e valores intactos", async () => {
-    await adapter().send(envio({ template: TEMPLATE }));
+describe("WahaChannelAdapter — template cannot fall into the path", () => {
+  it("passes the template to the sink, with name, language and values intact", async () => {
+    await adapter().send(send({ template: TEMPLATE }));
 
-    const recebido = sendTurnMessage.mock.calls[0]?.[2] as { template?: unknown };
-    expect(recebido.template).toEqual(TEMPLATE);
+    const received = sendTurnMessage.mock.calls[0]?.[2] as { template?: unknown };
+    expect(received.template).toEqual(TEMPLATE);
   });
 
-  it("o corpo RENDERIZADO acompanha o template — é o que os gates avaliaram", async () => {
-    // A borda usa o `body` para o registro e para qualquer canal que só saiba texto.
-    // Mandar o template sem o corpo renderizado gravaria a mensagem vazia no histórico.
-    await adapter().send(envio({ template: TEMPLATE }));
+  it("the RENDERED body accompanies the template — this is what the gates evaluated", async () => {
 
-    const recebido = sendTurnMessage.mock.calls[0]?.[2] as { body?: string };
-    expect(recebido.body).toBe("Olá Ana, seu pedido 1234 foi confirmado.");
+
+    await adapter().send(send({ template: TEMPLATE }));
+
+    const received = sendTurnMessage.mock.calls[0]?.[2] as { body?: string };
+    expect(received.body).toBe("Olá Ana, seu pedido 1234 foi confirmado.");
   });
 
-  it("envio de texto comum segue SEM o campo — 'ausente' e 'vazio' não são o mesmo", async () => {
-    // A borda decide `type: 'template'` pela PRESENÇA do campo. Um objeto vazio no
-    // lugar de `undefined` marcaria toda mensagem de texto como template.
-    await adapter().send(envio());
+  it("Ordinary text sending follows WITHOUT the field — 'absent' and 'empty' are not the same", async () => {
 
-    const recebido = sendTurnMessage.mock.calls[0]?.[2] as { template?: unknown };
-    expect(recebido.template).toBeUndefined();
+
+    await adapter().send(send());
+
+    const received = sendTurnMessage.mock.calls[0]?.[2] as { template?: unknown };
+    expect(received.template).toBeUndefined();
   });
 });

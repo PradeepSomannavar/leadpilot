@@ -6,13 +6,13 @@ import { CENARIO_DE_SILENCIO_ASSISTIDO, previewFixtureRegistry } from "./preview
 import { createFakeRegistry } from "../edge/llm/providers";
 import { INSTRUCAO_DO_PEDIDO_HUMANO, previaContinuaAtePropor } from "./proposta-sob-pedido";
 
-// O provider só reporta estes términos; "interrupted" é do SDK (ai >= 7.0.156), não do provider.
+
 type TerminoDoProvider = Exclude<FinishReason, "interrupted">;
 
-async function gerar(system: string, messages: ModelMessage[]) {
+async function generate(system: string, messages: ModelMessage[]) {
   const factory = previewFixtureRegistry().anthropic;
   if (!factory) throw new Error("O provedor controlado do cenário não existe.");
-  const corpos: string[] = [];
+  const bodies: string[] = [];
   await generateText({
     model: factory("local-test-key", "test-model"),
     system,
@@ -21,40 +21,40 @@ async function gerar(system: string, messages: ModelMessage[]) {
       send_message: tool({
         inputSchema: z.object({ body: z.string() }),
         execute: async ({ body }) => {
-          corpos.push(body);
+          bodies.push(body);
           return { ok: true };
         },
       }),
     },
   });
-  return corpos;
+  return bodies;
 }
 
 const inbound: ModelMessage = { role: "user", content: "Bom dia! Como posso ajudar?" };
 
-describe("provider de QA mantém silêncio até receber o pedido humano", () => {
-  it("a primeira chamada da jornada fica em silêncio", async () => {
-    expect(await gerar(CENARIO_DE_SILENCIO_ASSISTIDO, [inbound])).toEqual([]);
+describe("QA provider remains silent until receiving a human request", () => {
+  it("journey's first call stays silent", async () => {
+    expect(await generate(CENARIO_DE_SILENCIO_ASSISTIDO, [inbound])).toEqual([]);
   });
 
-  it("o mesmo texto passa a propor com a instrução humana na conversa", async () => {
-    expect(await gerar(CENARIO_DE_SILENCIO_ASSISTIDO, [
+  it("the same text starts proposing with human instructions in the conversation", async () => {
+    expect(await generate(CENARIO_DE_SILENCIO_ASSISTIDO, [
       inbound,
       { role: "user", content: INSTRUCAO_DO_PEDIDO_HUMANO },
     ])).toEqual(["Good morning! Can I help with your order?"]);
   });
 
-  it("o cenário comum preserva sua resposta anterior", async () => {
-    expect(await gerar("Ajude com informações confirmadas.", [inbound])).toEqual([
+  it("ordinary scenario preserves its previous response", async () => {
+    expect(await generate("Ajude com informações confirmadas.", [inbound])).toEqual([
       "Hi! I can help with the service information. What would you like to know?",
     ]);
   });
 });
 
-describe("resultado vazio do SDK real só admite pedido humano quando terminou em stop", () => {
+describe("empty real-SDK output permits human request only after stop termination", () => {
   it.each<TerminoDoProvider>([
     "stop", "content-filter", "error", "other", "length", "tool-calls",
-  ])("preserva e decide pelo término %s do provider controlado", async (finishReason) => {
+  ])("preserves and decides using controlled-provider finish reason %s", async (finishReason) => {
     const factory = createFakeRegistry(async () => ({
       content: [],
       finishReason: { unified: finishReason, raw: undefined },
@@ -69,7 +69,7 @@ describe("resultado vazio do SDK real só admite pedido humano quando terminou e
       model: factory("local-test-key", "test-model"),
       messages: [inbound],
     });
-    // Não é uma exceção: o SDK entrega o resultado vazio e o motivo à política.
+
     expect(result.text).toBe("");
     expect(result.finishReason).toBe(finishReason);
     expect(previaContinuaAtePropor({

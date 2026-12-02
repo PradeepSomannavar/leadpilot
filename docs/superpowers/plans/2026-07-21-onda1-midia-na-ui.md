@@ -1,29 +1,29 @@
-# Onda 1 — Mídia Real na UI do Inbox Implementation Plan
+# Wave 1 — Real Media in the Inbox Implementation Plan UI
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Toda mídia recebida aparece DE VERDADE no chat: imagem com lightbox, vídeo playável, áudio com player estilo WhatsApp, figurinha inline e documento como card de download — substituindo os placeholders do `MessageBubble`.
+**Goal:** All received media REALLY appears in the chat: image with lightbox, playable video, audio with WhatsApp style player, inline sticker and document as download card — replacing the `MessageBubble` placeholders.
 
-**Architecture:** Componentes novos em `components/inbox/media/` (um por tipo + dispatcher `MediaRenderer`), todos consumindo `GET /api/v1/messages/{id}/media` (Onda 0) DIRETO como `src` — o browser segue o 302 pra signed URL; cookie de sessão vai junto (same-origin). Nenhuma mudança de backend. Âncora de UX: WhatsApp Web.
+**Architecture:** New components in `components/inbox/media/` (one per type + dispatcher `MediaRenderer`), all consuming `GET /api/v1/messages/{id}/media` (Wave 0) DIRECT as `src` — the browser follows 302 for signed URL; session cookie goes with it (same-origin). No backend changes. UX Anchor: WhatsApp Web.
 
 **Tech Stack:** React 19 client components, Tailwind + tokens do design system (Sage), shadcn Dialog (lightbox), Phosphor via `@/lib/ui/icons`, Vitest + @testing-library/react (jsdom).
 
 ## Global Constraints
 
-- Spec mestre: `docs/superpowers/specs/2026-07-21-inbox-multimodal-design.md` (Onda 1). Épico: handoff `HANDOFF-inbox-multimodal.md` (protocolo de prova visível — OBRIGATÓRIO).
-- `src` de mídia é SEMPRE `/api/v1/messages/{id}/media` — NUNCA `media_url` (URL do WAHA) nem signed URL construída no cliente.
-- Ícones SÓ via `@/lib/ui/icons` (ADR-05) — se faltar ícone, adicionar ao wrapper.
-- Player de áudio: play/pause, barra de progresso "seekável", tempo `m:ss`, velocidade ciclando 1x → 1.5x → 2x.
-- Figurinha: inline ~síntese WhatsApp (imagem ~160px, SEM bolha de fundo quando não há body).
-- Documento: card com nome do arquivo (da extensão/mime), tamanho formatado (`formatBytes`) e download.
-- Estados obrigatórios em todo tipo visual: carregando (skeleton) e erro ("Mídia indisponível", ícone + texto, sem quebrar a bolha).
-- Caption: mensagem com `body` E mídia renderiza a mídia EM CIMA e o texto embaixo (padrão WhatsApp).
-- Sem nova dependência npm. Sem `console.log`. Typecheck/lint/testes verdes por task (nunca validar via `cmd | tail`).
-- Prova final: Playwright na conversa REAL (5 mídias da Onda 0), medidas por ferramenta (`getBoundingClientRect`), console limpo, screenshots em `.superpowers/evidence/`.
+- Master Spec: `docs/superpowers/specs/2026-07-21-inbox-multimodal-design.md` (Wave 1). Epic: handoff `HANDOFF-inbox-multimodal.md` (visible proof protocol — MANDATORY).
+- `src` media is ALWAYS `/api/v1/messages/{id}/media` — NEVER `media_url` (URL of WAHA) nor signed URL built into the client.
+- Icons ONLY via `@/lib/ui/icons` (ADR-05) — if icon is missing, add to wrapper.
+- Audio player: play/pause, searchable progress bar, time `m:ss`, cycling speed 1x → 1.5x → 2x.
+- Stick: inline ~synthesis WhatsApp (image ~160px, WITHOUT background bubble when there is no body).
+- Document: card with file name (extension/mime), formatted size (`formatBytes`) and download.
+- Mandatory states in all visual types: loading (skeleton) and error ("Media unavailable", icon + text, without breaking the bubble).
+- Caption: message with `body` And media renders the media ON TOP and the text below (default WhatsApp).
+- No new npm dependency. Without `console.log`. Typecheck/lint/green tests per task (never validate via `cmd | tail`).
+- Final test: Playwright in REAL conversation (5 media from Wave 0), measurements by tool (`getBoundingClientRect`), clean console, screenshots in `.superpowers/evidence/`.
 
 ---
 
-### Task 1: Utilitários de mídia (`media-utils.ts`)
+### Task 1: Media Utilities (`media-utils.ts`)
 
 **Files:**
 - Create: `components/inbox/media/media-utils.ts`
@@ -33,9 +33,9 @@
 - Produces (consumidos pelas tasks 2-5):
   - `mediaSrc(messageId: string): string` → `/api/v1/messages/${messageId}/media`
   - `formatBytes(bytes: number | null | undefined): string` → `"—"` | `"853 B"` | `"41,6 KB"` | `"12,6 MB"` (pt-BR, 1 casa decimal, base 1024)
-  - `mediaFileLabel(mime: string | null, storagePath: string | null): string` → rótulo tipo `"PDF"`, `"MP4"`, `"Arquivo"` (extensão do storagePath em maiúsculas; senão sufixo do mime; senão `"Arquivo"`)
+  - `mediaFileLabel(mime: string | null, storagePath: string | null): string` → label like `"PDF"`, `"MP4"`, `"Arquivo"` (extension of storagePath in capital letters; otherwise mime suffix; otherwise `"Arquivo"`)
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/unit/inbox-media-utils.test.ts
@@ -81,10 +81,10 @@ describe("mediaFileLabel", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run tests/unit/inbox-media-utils.test.ts`
-Expected: FAIL (módulo não existe).
+Expected: FAIL (module does not exist).
 
 - [ ] **Step 3: Implementar**
 
@@ -119,10 +119,10 @@ export function mediaFileLabel(mime: string | null, storagePath: string | null):
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `npx vitest run tests/unit/inbox-media-utils.test.ts`
-Expected: PASS. (Se `formatBytes(41598)` divergir na casa decimal, o TESTE está certo — ajuste a implementação, não o teste: 41598/1024 = 40,6.)
+Expected: PASS. (If `formatBytes(41598)` differs in the decimal place, the TEST is right — adjust the implementation, not the test: 41598/1024 = 40.6.)
 
 - [ ] **Step 5: Commit**
 
@@ -133,7 +133,7 @@ git commit -m "feat(inbox-media): utilitários de mídia (mediaSrc, formatBytes,
 
 ---
 
-### Task 2: Imagem com lightbox + Figurinha
+### Task 2: Image with lightbox + Sticker
 
 **Files:**
 - Create: `components/inbox/media/ImageMedia.tsx`
@@ -145,7 +145,7 @@ git commit -m "feat(inbox-media): utilitários de mídia (mediaSrc, formatBytes,
 - Consumes: `mediaSrc` (Task 1), `Dialog/DialogContent/DialogTitle` de `@/components/ui/dialog`, `ImageIcon` de `@/lib/ui/icons`, `Skeleton` de `@/components/ui/skeleton`.
 - Produces: `<ImageMedia messageId alt />`, `<StickerMedia messageId />`, `<MediaUnavailable kind="Imagem" | ... />` (fallback compartilhado pelas tasks 3-5).
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 ```tsx
 // tests/unit/inbox-media-image.test.tsx
@@ -185,12 +185,12 @@ describe("StickerMedia", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run tests/unit/inbox-media-image.test.tsx`
-Expected: FAIL (módulos não existem).
+Expected: FAIL (modules do not exist).
 
-- [ ] **Step 3: Implementar os três componentes**
+- [ ] **Step 3: Implement the three components**
 
 ```tsx
 // components/inbox/media/MediaUnavailable.tsx
@@ -289,10 +289,10 @@ export function StickerMedia({ messageId }: { messageId: string }) {
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `npx vitest run tests/unit/inbox-media-image.test.tsx`
-Expected: PASS (4 testes). Se `toBeInTheDocument` não existir, confira que o setup de testes já importa `@testing-library/jest-dom` (padrão do repo — ver `vitest.config`/`tests/setup`); siga o padrão dos testes `.tsx` existentes (ex.: `tests/unit/inbox-filters-scope.test.tsx`).
+Expected: PASS (4 tests). If `toBeInTheDocument` does not exist, check that the test setup already imports `@testing-library/jest-dom` (repo default — see `vitest.config`/`tests/setup`); follow the pattern of existing `.tsx` tests (e.g.: `tests/unit/inbox-filters-scope.test.tsx`).
 
 - [ ] **Step 5: Typecheck + commit**
 
@@ -304,7 +304,7 @@ git commit -m "feat(inbox-media): ImageMedia com lightbox, StickerMedia e fallba
 
 ---
 
-### Task 3: Player de áudio estilo WhatsApp
+### Task 3: WhatsApp style audio player
 
 **Files:**
 - Create: `components/inbox/media/AudioPlayer.tsx`
@@ -312,9 +312,9 @@ git commit -m "feat(inbox-media): ImageMedia com lightbox, StickerMedia e fallba
 
 **Interfaces:**
 - Consumes: `mediaSrc` (Task 1), `Play`/`Pause` de `@/lib/ui/icons`, `MediaUnavailable` (Task 2), `cn` de `@/lib/utils`.
-- Produces: `<AudioPlayer messageId isOutbound />` — play/pause, progresso seekável (`<input type="range">`), tempo `m:ss`, velocidade 1x→1.5x→2x.
+- Produces: `<AudioPlayer messageId isOutbound />` — play/pause, seekable progress (`<input type="range">`), time `m:ss`, speed 1x→1.5x→2x.
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 ```tsx
 // tests/unit/inbox-media-audio.test.tsx
@@ -363,10 +363,10 @@ describe("AudioPlayer", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run tests/unit/inbox-media-audio.test.tsx`
-Expected: FAIL (módulo não existe).
+Expected: FAIL (module does not exist).
 
 - [ ] **Step 3: Implementar**
 
@@ -501,10 +501,10 @@ export function AudioPlayer({ messageId, isOutbound }: Props) {
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `npx vitest run tests/unit/inbox-media-audio.test.tsx`
-Expected: PASS (3 testes).
+Expected: PASS (3 tests).
 
 - [ ] **Step 5: Typecheck + commit**
 
@@ -516,19 +516,19 @@ git commit -m "feat(inbox-media): AudioPlayer estilo WhatsApp (seek, tempo, 1x/1
 
 ---
 
-### Task 4: Vídeo + card de documento
+### Task 4: Video + document card
 
 **Files:**
 - Create: `components/inbox/media/VideoMedia.tsx`
 - Create: `components/inbox/media/DocumentCard.tsx`
-- Modify: `lib/ui/icons.ts` (adicionar `DownloadSimple` ao bloco de exports, em ordem com os vizinhos)
+- Modify: `lib/ui/icons.ts` (add `DownloadSimple` to the exports block, in order with neighbors)
 - Test: `tests/unit/inbox-media-docvideo.test.tsx`
 
 **Interfaces:**
 - Consumes: `mediaSrc`/`formatBytes`/`mediaFileLabel` (Task 1), `FileText`/`DownloadSimple` de `@/lib/ui/icons`, `MediaUnavailable` (Task 2).
 - Produces: `<VideoMedia messageId />`, `<DocumentCard messageId mime sizeBytes storagePath isOutbound />`.
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 ```tsx
 // tests/unit/inbox-media-docvideo.test.tsx
@@ -574,14 +574,14 @@ describe("DocumentCard", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run tests/unit/inbox-media-docvideo.test.tsx`
-Expected: FAIL (módulos não existem).
+Expected: FAIL (modules do not exist).
 
-- [ ] **Step 3: Implementar (+ ícone)**
+- [ ] **Step 3: Implement (+ icon)**
 
-Em `lib/ui/icons.ts`, adicionar `DownloadSimple,` ao bloco `// actions` (mesmo export list dos vizinhos `PaperPlaneTilt`, `Check`…).
+In `lib/ui/icons.ts`, add `DownloadSimple,` to the `// actions` block (same export list as neighbors `PaperPlaneTilt`, `Check`…).
 
 ```tsx
 // components/inbox/media/VideoMedia.tsx
@@ -656,10 +656,10 @@ export function DocumentCard({ messageId, mime, sizeBytes, storagePath, isOutbou
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `npx vitest run tests/unit/inbox-media-docvideo.test.tsx`
-Expected: PASS (3 testes).
+Expected: PASS (3 tests).
 
 - [ ] **Step 5: Typecheck + commit**
 
@@ -671,18 +671,18 @@ git commit -m "feat(inbox-media): VideoMedia e DocumentCard (+ ícone DownloadSi
 
 ---
 
-### Task 5: `MediaRenderer` + integração no `MessageBubble`
+### Task 5: `MediaRenderer` + integration into `MessageBubble`
 
 **Files:**
 - Create: `components/inbox/media/MediaRenderer.tsx`
-- Modify: `components/inbox/MessageBubble.tsx` (remover `MediaPlaceholder` L19-34 e o uso na L87; integrar renderer; caso figurinha sem bolha)
+- Modify: `components/inbox/MessageBubble.tsx` (remove `MediaPlaceholder` L19-34 and use in L87; integrate renderer; sticker case without bubble)
 - Test: `tests/unit/inbox-media-renderer.test.tsx`
 
 **Interfaces:**
-- Consumes: todos os componentes das tasks 2-4; `Message` de `@/lib/types/messaging`.
-- Produces: `<MediaRenderer message />` — dispatcher por `message.type`; `MessageBubble` renderiza mídia acima do body (caption) e figurinha sem moldura.
+- Consumes: all components of tasks 2-4; `Message` from `@/lib/types/messaging`.
+- Produces: `<MediaRenderer message />` — dispatcher by `message.type`; `MessageBubble` renders media above the body (caption) and sticker without a frame.
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 ```tsx
 // tests/unit/inbox-media-renderer.test.tsx
@@ -756,10 +756,10 @@ describe("MessageBubble com mídia", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run tests/unit/inbox-media-renderer.test.tsx`
-Expected: FAIL (MediaRenderer não existe).
+Expected: FAIL (MediaRenderer does not exist).
 
 - [ ] **Step 3: Implementar o dispatcher**
 
@@ -804,13 +804,13 @@ export function MediaRenderer({ message }: { message: Message }) {
 }
 ```
 
-- [ ] **Step 4: Integrar no `MessageBubble`**
+- [ ] **Step 4: Integrate into `MessageBubble`**
 
 Em `components/inbox/MessageBubble.tsx`:
 
-1. Remover a função `MediaPlaceholder` (L19-34) e os imports que ficarem órfãos (`ImageIcon`, `MusicNote` — manter `FileText` só se ainda usado; conferir).
-2. Adicionar import: `import { MediaRenderer } from "@/components/inbox/media/MediaRenderer";`
-3. Calcular no corpo do componente (após `isFailed`):
+1. Remove the function `MediaPlaceholder` (L19-34) and any orphaned imports (`ImageIcon`, `MusicNote` — keep `FileText` only if still used; check).
+2. Add import: `import { MediaRenderer } from "@/components/inbox/media/MediaRenderer";`
+3. Calculate in the component body (after `isFailed`):
 
 ```tsx
   const hasMedia = Boolean(message.media_url);
@@ -818,7 +818,7 @@ Em `components/inbox/MessageBubble.tsx`:
   const isBareSticker = hasMedia && message.type === "sticker" && !message.body;
 ```
 
-4. Trocar a moldura externa da bolha — a `div` interna com classes `max-w-[75%] rounded-2xl px-3 py-2...` passa a ser condicional:
+4. Change the bubble's outer frame — the inner `div` with classes `max-w-[75%] rounded-2xl px-3 py-2...` becomes conditional:
 
 ```tsx
       <div
@@ -837,7 +837,7 @@ Em `components/inbox/MessageBubble.tsx`:
       >
 ```
 
-5. Substituir o bloco do body + placeholder (L83-87) por: mídia PRIMEIRO, caption depois:
+5. Replace the body + placeholder block (L83-87) with: media FIRST, caption later:
 
 ```tsx
         {hasMedia && (
@@ -851,14 +851,14 @@ Em `components/inbox/MessageBubble.tsx`:
         )}
 ```
 
-6. O rodapé (hora/ack) permanece como está — em `isBareSticker` ele continua visível abaixo da figurinha (aceitável; WhatsApp faz o mesmo com hora sobreposta, não replicar overlay).
+6. The footer (time/ack) remains as it is — at `isBareSticker` it remains visible below the sticker (acceptable; WhatsApp does the same with superimposed time, does not replicate overlay).
 
-- [ ] **Step 5: Rodar e ver passar + suíte completa**
+- [ ] **Step 5: Rotate and watch + complete suite**
 
 Run: `npx vitest run tests/unit/inbox-media-renderer.test.tsx`
-Expected: PASS (7 testes).
+Expected: PASS (7 tests).
 Run: `npm run typecheck` e `npx vitest run`
-Expected: zerado / todos verdes (nenhum teste antigo referencia `MediaPlaceholder`).
+Expected: zero / all green (no old tests reference `MediaPlaceholder`).
 
 - [ ] **Step 6: Commit**
 
@@ -869,37 +869,37 @@ git commit -m "feat(inbox-media): MediaRenderer integrado ao MessageBubble (capt
 
 ---
 
-### Task 6: Prova E2E real (Playwright) + medidas + HANDOFF
+### Task 6: Real E2E proof (Playwright) + measurements + HANDOFF
 
 **Files:**
 - Modify: `HANDOFF-inbox-multimodal.md`
-- Evidência: `.superpowers/evidence/inbox-multimodal-onda1-*.png`
+- Evidence: `.superpowers/evidence/inbox-multimodal-onda1-*.png`
 
 **Interfaces:**
-- Consumes: dev server + conversa real da Onda 0 (5 mídias persistidas, conversa `bcb64692-…`).
+- Consumes: dev server + real conversation from Wave 0 (5 media persisted, conversation `bcb64692-…`).
 
-- [ ] **Step 1: Ambiente e navegação**
+- [ ] **Step 1: Environment and navigation**
 
-Dev server + WAHA já rodando (Onda 0). Login admin E2E (TOTP em `.e2e-creds.json`), abrir `/app/inbox?id=<conversa real>`.
+Dev server + WAHA already running (Wave 0). E2E admin login (TOTP at `.e2e-creds.json`), open `/app/inbox?id=<conversa real>`.
 
-- [ ] **Step 2: Prova visual + funcional de cada tipo**
+- [ ] **Step 2: Visual + functional proof of each type**
 
-Na conversa real, com Playwright:
-- Screenshot da thread completa (imagem, vídeo, áudio, figurinha, documento renderizados de verdade).
-- Clicar na imagem → lightbox abre → screenshot → fechar.
-- Clicar play no áudio → aguardar ~2s → `browser_evaluate` em `document.querySelector("audio")`: `currentTime > 0` E `paused === false`. Clicar no botão de velocidade → `playbackRate === 1.5`.
-- Vídeo: `readyState >= 1` (metadata carregada) e `duration > 0`.
-- Documento: link com `href` correto e `target="_blank"`.
+In real conversation, with Playwright:
+- Screenshot of the complete thread (image, video, audio, sticker, document actually rendered).
+- Click on the image → lightbox opens → screenshot → close.
+- Click play on the audio → wait ~2s → `browser_evaluate` in `document.querySelector("audio")`: `currentTime > 0` And `paused === false`. Click on the speed button → `playbackRate === 1.5`.
+- Video: `readyState >= 1` (metadata loaded) and `duration > 0`.
+- Document: link with correct `href` and `target="_blank"`.
 
-- [ ] **Step 3: Medidas por ferramenta (não a olho)**
+- [ ] **Step 3: Measurements by tool (not by eye)**
 
-`browser_evaluate` com `getBoundingClientRect()`: imagem na bolha ≤ 288px de altura (max-h-72); figurinha ~160px; player de áudio ~240px de largura; NENHUM elemento estourando a largura da bolha (`bubble.width ≥ media.width`). Reportar os números no HANDOFF.
+`browser_evaluate` with `getBoundingClientRect()`: image in bubble ≤ 288px high (max-h-72); sticker ~160px; audio player ~240px wide; NO elements bursting the width of the bubble (`bubble.width ≥ media.width`). Report the numbers in HANDOFF.
 
 - [ ] **Step 4: Console limpo + UX check**
 
-`browser_console_messages`: nenhum erro novo (401 pré-existente de `crm_leads` no CRMSidePanel não conta — registrado no épico anterior). Avaliar experiência: skeleton aparece? lightbox fecha com Esc? player responde rápido? Se algo estiver ruim, CORRIGIR antes de reportar.
+`browser_console_messages`: no new errors (pre-existing 401 from `crm_leads` on CRMSidePanel does not count — logged in previous epic). Evaluate experience: skeleton appears? lightbox closes with Esc? player responds quickly? If something is bad, FIX it before reporting it.
 
-- [ ] **Step 5: Suíte final + HANDOFF + commit**
+- [ ] **Step 5: Final suite + HANDOFF + commit**
 
 ```bash
 npm run typecheck
@@ -907,12 +907,12 @@ npm run lint
 npx vitest run
 ```
 
-Expected: tudo verde. Atualizar `HANDOFF-inbox-multimodal.md` (Onda 1 → ✅ com provas e medidas) e commitar.
+Expected: all green. Update `HANDOFF-inbox-multimodal.md` (Wave 1 → ✅ with proofs and measurements) and commit.
 
 ---
 
 ## Self-review (feito na escrita)
 
-- **Cobertura do spec (Onda 1):** imagem+lightbox (T2), vídeo (T4), áudio player com velocidade (T3), figurinha inline sem bolha (T2+T5), documento com nome/tamanho/download (T4), caption (T5), estados loading/erro (T2, compartilhado), src só via endpoint (T1, global constraint). React Query para signed URL não é necessário — o endpoint é usado como src direto e o browser gerencia o 302 (decisão registrada; simplificação sobre o texto do spec, mesmo contrato).
-- **Sem placeholders:** todo step tem código/comando/expected concretos.
-- **Consistência de tipos:** `mediaSrc`/`formatBytes`/`mediaFileLabel` (T1) usados com os mesmos nomes em T2-T5; `MediaUnavailable` definido em T2 e consumido em T3-T4; props de `DocumentCard` idênticas em T4 e T5.
+- **Spec coverage (Wave 1):** image+lightbox (T2), video (T4), audio player with speed (T3), inline sticker without bubble (T2+T5), document with name/size/download (T4), caption (T5), loading/error states (T2, shared), src only via endpoint (T1, global constraint). React Query for signed URL is not necessary — the endpoint is used as direct src and the browser manages the 302 (recorded decision; simplification over spec text, same contract).
+- **No placeholders:** every step has concrete code/command/expected.
+- **Consistency of types:** `mediaSrc`/`formatBytes`/`mediaFileLabel` (T1) used with the same names in T2-T5; `MediaUnavailable` set in T2 and consumed in T3-T4; `DocumentCard` props identical in T4 and T5.

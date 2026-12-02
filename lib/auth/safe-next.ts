@@ -9,7 +9,7 @@ export function safeNext(next: string | undefined | null, fallback: string): str
   // "//host" e "/\host" são protocol-relative: o browser sai do site.
   if (next.startsWith("//") || next.startsWith("/\\")) return fallback;
 
-  // Barra invertida vira barra em vários agentes — normaliza antes de decidir.
+
   if (next.includes("\\")) return fallback;
 
   // Controle (0x00–0x1F, 0x7F) e espaço permitem contrabandear cabeçalho ou

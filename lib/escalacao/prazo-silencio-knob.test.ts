@@ -2,31 +2,31 @@ import { describe, expect, it } from "vitest";
 
 import { lerPrazoDoSilencioManualMinutos } from "@/lib/escalacao/atendimento-manual";
 
-const PADRAO_MIN = 60;
+const DEFAULT_MIN = 60;
 
-function comValor(valor: unknown): unknown {
-  return { routing: { manual_reply_silence_minutes: valor } };
+function withValue(value: unknown): unknown {
+  return { routing: { manual_reply_silence_minutes: value } };
 }
 
-describe("lerPrazoDoSilencioManualMinutos — ajuste por empresa", () => {
-  it("SEM o ajuste mantém o prazo documentado de 60 minutos", () => {
-    expect(lerPrazoDoSilencioManualMinutos({})).toBe(PADRAO_MIN);
-    expect(lerPrazoDoSilencioManualMinutos({ routing: {} })).toBe(PADRAO_MIN);
-    expect(lerPrazoDoSilencioManualMinutos(null)).toBe(PADRAO_MIN);
-    expect(lerPrazoDoSilencioManualMinutos(undefined)).toBe(PADRAO_MIN);
-    expect(lerPrazoDoSilencioManualMinutos(comValor(null))).toBe(PADRAO_MIN);
+describe("lerPrazoDoSilencioManualMinutos — company preference", () => {
+  it("WITHOUT preference retains documented 60-minute deadline", () => {
+    expect(lerPrazoDoSilencioManualMinutos({})).toBe(DEFAULT_MIN);
+    expect(lerPrazoDoSilencioManualMinutos({ routing: {} })).toBe(DEFAULT_MIN);
+    expect(lerPrazoDoSilencioManualMinutos(null)).toBe(DEFAULT_MIN);
+    expect(lerPrazoDoSilencioManualMinutos(undefined)).toBe(DEFAULT_MIN);
+    expect(lerPrazoDoSilencioManualMinutos(withValue(null))).toBe(DEFAULT_MIN);
   });
 
-  it("lê minutos inteiros", () => {
-    expect(lerPrazoDoSilencioManualMinutos(comValor(15))).toBe(15);
-    expect(lerPrazoDoSilencioManualMinutos(comValor(30))).toBe(30);
+  it("reads integer minutes", () => {
+    expect(lerPrazoDoSilencioManualMinutos(withValue(15))).toBe(15);
+    expect(lerPrazoDoSilencioManualMinutos(withValue(30))).toBe(30);
   });
 
-  it("os limites da faixa (5 min a 24 h) valem; um passo fora deles é o padrão", () => {
-    expect(lerPrazoDoSilencioManualMinutos(comValor(4))).toBe(PADRAO_MIN);
-    expect(lerPrazoDoSilencioManualMinutos(comValor(5))).toBe(5);
-    expect(lerPrazoDoSilencioManualMinutos(comValor(1440))).toBe(1440);
-    expect(lerPrazoDoSilencioManualMinutos(comValor(1441))).toBe(PADRAO_MIN);
+  it("accepts 5-minute to 24-hour boundaries; outside uses default", () => {
+    expect(lerPrazoDoSilencioManualMinutos(withValue(4))).toBe(DEFAULT_MIN);
+    expect(lerPrazoDoSilencioManualMinutos(withValue(5))).toBe(5);
+    expect(lerPrazoDoSilencioManualMinutos(withValue(1440))).toBe(1440);
+    expect(lerPrazoDoSilencioManualMinutos(withValue(1441))).toBe(DEFAULT_MIN);
   });
 
   it.each([
@@ -39,7 +39,7 @@ describe("lerPrazoDoSilencioManualMinutos — ajuste por empresa", () => {
     ["lixo com numero", "15 min"],
     ["NaN", Number.NaN],
     ["Infinity", Number.POSITIVE_INFINITY],
-  ])("valor inválido (%s) cai no padrão de 60 min", (_rotulo, valor) => {
-    expect(lerPrazoDoSilencioManualMinutos(comValor(valor))).toBe(PADRAO_MIN);
+  ])("invalid value (%s) uses 60-minute default", (_label, valueLocal) => {
+    expect(lerPrazoDoSilencioManualMinutos(withValue(valueLocal))).toBe(DEFAULT_MIN);
   });
 });

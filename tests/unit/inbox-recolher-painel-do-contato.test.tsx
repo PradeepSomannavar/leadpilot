@@ -4,18 +4,18 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const get = vi.hoisted(() => vi.fn());
-const togglePainelDoContato = vi.hoisted(() => vi.fn(async () => undefined));
+const togglePanelContact = vi.hoisted(() => vi.fn(async () => undefined));
 
-vi.mock("@/app/actions/inbox/togglePainelDoContato", () => ({ togglePainelDoContato }));
+vi.mock("@/app/actions/inbox/togglePainelDoContato", () => ({ togglePainelDoContato: togglePanelContact }));
 
 const ORG = "00000000-0000-4000-8000-0000000005aa";
-const CONTATO = "c0000000-0000-4000-8000-000000000001";
-const CONVERSA = "cv-1";
+const CONTACT = "c0000000-0000-4000-8000-000000000001";
+const CONVERSATION = "cv-1";
 
-const conversa = {
-  id: CONVERSA,
+const conversation = {
+  id: CONVERSATION,
   organization_id: ORG,
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   channel_session_id: "cs-1",
   status: "open",
   tags: [],
@@ -27,7 +27,7 @@ const conversa = {
   unread_count_for_assignee: 0,
   channel_sessions: { provider: "waha" },
   contacts: {
-    id: CONTATO,
+    id: CONTACT,
     display_name: "Fulana",
     name: null,
     phone_number: "5511999",
@@ -36,7 +36,7 @@ const conversa = {
   },
 };
 
-const resumo = {
+const summary = {
   data: {
     leads: [
       {
@@ -66,7 +66,7 @@ const resumo = {
 get.mockImplementation(async (url?: string) => {
   const bruto = url ?? "";
   if (bruto === "/api/v1/ai/automatico-ativo") return { data: { ativo: false } };
-  if (bruto.includes("crm-summary")) return resumo;
+  if (bruto.includes("crm-summary")) return summary;
   return { data: [] };
 });
 
@@ -79,7 +79,7 @@ vi.mock("@/lib/api/client", () => ({
 }));
 vi.mock("@/hooks/inbox/useConversationsRealtime", () => ({
   useConversationsRealtime: () => ({
-    data: { pages: [{ data: [conversa] }] },
+    data: { pages: [{ data: [conversation] }] },
     realtimeStatus: "ok",
     seguranca: { divergencias: 0 },
   }),
@@ -97,8 +97,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
+
+
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
@@ -114,7 +114,7 @@ vi.mock("@/hooks/inbox/useClaimConversation", () => ({
 vi.mock("@/hooks/inbox/useCloseConversation", () => ({
   useCloseConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// As irmãs do Inbox não são o alvo e trazem fetch próprio: ficam de fora da conta.
+
 vi.mock("@/components/inbox/ConversationList", () => ({ ConversationList: () => null }));
 vi.mock("@/components/inbox/InboxFilters", () => ({ InboxFilters: () => null }));
 vi.mock("@/components/inbox/ChatThread", () => ({ ChatThread: () => null }));
@@ -126,7 +126,7 @@ vi.mock("@/components/inbox/ShortcutsHelpDialog", () => ({ ShortcutsHelpDialog: 
 vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ JanelaFechadaAviso: () => null }));
 vi.mock("@/components/inbox/NumeroForaDoAr", () => ({ NumeroForaDoAr: () => null }));
 vi.mock("@/components/inbox/PainelIniciarConversa", () => ({ BotaoIniciarConversa: () => null }));
-// Dependências do painel (o painel em si é REAL: é ele que desenha o controle).
+
 vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
   useDefaultPipeline: () => ({ data: null, isError: false, isLoading: false }),
 }));
@@ -146,7 +146,7 @@ vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: (
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 
 beforeAll(() => {
-  // A faixa `xl` é onde a ficha existe como coluna (`lg`/`md` não têm ficha).
+
   Object.defineProperty(window, "innerWidth", { value: 1440, configurable: true, writable: true });
   Element.prototype.getBoundingClientRect = function (): DOMRect {
     return {
@@ -168,121 +168,121 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  togglePainelDoContato.mockClear();
+  togglePanelContact.mockClear();
   window.localStorage.clear();
 });
 
-function montar(painelRecolhidoInicial = false) {
+function build(panelRecolhidoInitial = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <InboxLayout initialSelectedId={CONVERSA} painelRecolhidoInicial={painelRecolhidoInicial} />
+      <InboxLayout initialSelectedId={CONVERSATION} painelRecolhidoInicial={panelRecolhidoInitial} />
     </QueryClientProvider>,
   );
 }
 
-/** A GRADE — é ela quem redistribui a largura entre lista, conversa e ficha. */
-function grade(): HTMLElement {
+
+function grid(): HTMLElement {
   const el = document.querySelector<HTMLElement>("[data-realtime-status]");
   if (!el) throw new Error("a grade do Inbox não renderizou");
   return el;
 }
 
-const trilhaDaFicha = "xl:grid-cols-[272px_1fr_296px]";
-const trilhaDoTrilho = "xl:grid-cols-[272px_1fr_2.75rem]";
+const trailOfRecord = "xl:grid-cols-[272px_1fr_296px]";
+const trailRail = "xl:grid-cols-[272px_1fr_2.75rem]";
 
-const botaoRecolher = () => screen.getByRole("button", { name: "Collapse contact panel" });
-const botaoExpandir = () => screen.getByRole("button", { name: "Expand contact panel" });
+const buttonCollect = () => screen.getByRole("button", { name: "Collapse contact panel" });
+const buttonExpand = () => screen.getByRole("button", { name: "Expand contact panel" });
 
-describe("Inbox — recolher o painel do contato (#3004)", () => {
-  it("aberto: o painel desenha o conteúdo e o controle no alto", async () => {
-    montar();
+describe("Inbox — collapse contact panel (#3004)", () => {
+  it("open: panel draws content and control at the top", async () => {
+    build();
     await screen.findByTestId("inbox-demandas");
     expect(screen.queryByTestId("inbox-painel-recolhido")).toBeNull();
-    expect(grade().className).toContain(trilhaDaFicha);
-    expect(grade().className).not.toContain(trilhaDoTrilho);
-    // O controle nomeia o que ele FAZ (recolher), não o estado.
-    expect(botaoRecolher()).toBeInTheDocument();
+    expect(grid().className).toContain(trailOfRecord);
+    expect(grid().className).not.toContain(trailRail);
+
+    expect(buttonCollect()).toBeInTheDocument();
   });
 
-  it("clicar recolhe o painel inteiro: só o trilho fica, e a conversa ganha a largura", async () => {
+  it("clicking collapses the entire panel: only the track remains, and the conversation gains width", async () => {
     const user = userEvent.setup();
-    montar();
+    build();
     await screen.findByTestId("inbox-demandas");
 
-    await user.click(botaoRecolher());
+    await user.click(buttonCollect());
 
-    // O conteúdo do painel sumiu — não é uma seção interna, é o painel todo.
+
     expect(screen.queryByTestId("inbox-demandas")).toBeNull();
     expect(screen.queryByText("Recent deals")).toBeNull();
-    // E ficou o trilho, com a porta de volta.
+
     expect(screen.getByTestId("inbox-painel-recolhido")).toBeInTheDocument();
-    expect(botaoExpandir()).toBeInTheDocument();
-    // A grade devolve a largura: a trilha da ficha vira o trilho estreito.
-    await waitFor(() => expect(grade().className).toContain(trilhaDoTrilho));
-    expect(grade().className).not.toContain(trilhaDaFicha);
-    // E a preferência vai para o servidor — o mesmo caminho do recolher da
-    // esquerda (`toggleSidebar`), com o estado ATUAL.
-    expect(togglePainelDoContato).toHaveBeenCalledWith(false);
+    expect(buttonExpand()).toBeInTheDocument();
+
+    await waitFor(() => expect(grid().className).toContain(trailRail));
+    expect(grid().className).not.toContain(trailOfRecord);
+
+
+    expect(togglePanelContact).toHaveBeenCalledWith(false);
   });
 
-  it("clicar de novo traz o painel de volta, com a ficha na largura de antes", async () => {
+  it("clicking again brings the panel back, with the tab at the same width as before", async () => {
     const user = userEvent.setup();
-    montar();
+    build();
     await screen.findByTestId("inbox-demandas");
 
-    await user.click(botaoRecolher());
+    await user.click(buttonCollect());
     await waitFor(() => expect(screen.getByTestId("inbox-painel-recolhido")).toBeInTheDocument());
 
-    await user.click(botaoExpandir());
+    await user.click(buttonExpand());
 
-    // O painel inteiro volta.
+
     expect(screen.queryByTestId("inbox-painel-recolhido")).toBeNull();
     expect(await screen.findByTestId("inbox-demandas")).toBeInTheDocument();
-    await waitFor(() => expect(grade().className).toContain(trilhaDaFicha));
-    expect(grade().className).not.toContain(trilhaDoTrilho);
-    // Segundo clique: grava o estado ATUAL já recolhido.
-    expect(togglePainelDoContato).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(grid().className).toContain(trailOfRecord));
+    expect(grid().className).not.toContain(trailRail);
+
+    expect(togglePanelContact).toHaveBeenLastCalledWith(true);
   });
 
-  it("a preferência do servidor vence na primeira pintura: nasce recolhido", async () => {
-    montar(true);
+  it("the server's preference wins in the first painting: he is born collected", async () => {
+    build(true);
     expect(await screen.findByTestId("inbox-painel-recolhido")).toBeInTheDocument();
     expect(screen.queryByTestId("inbox-demandas")).toBeNull();
-    expect(grade().className).toContain(trilhaDoTrilho);
-    // Nada foi gravado só por abrir a tela.
-    expect(togglePainelDoContato).not.toHaveBeenCalled();
+    expect(grid().className).toContain(trailRail);
+
+    expect(togglePanelContact).not.toHaveBeenCalled();
   });
 
-  it("a divisória da ficha some quando não há ficha para ajustar", async () => {
+  it("the plug divider disappears when there is no plug to adjust", async () => {
     const user = userEvent.setup();
-    montar();
+    build();
     await screen.findByTestId("inbox-demandas");
-    // Duas alças abertas (lista + ficha).
+
     expect(screen.getAllByRole("separator")).toHaveLength(2);
 
-    await user.click(botaoRecolher());
+    await user.click(buttonCollect());
 
-    // Recolhido resta só a da lista: a ficha não está na grade.
+
     expect(screen.getAllByRole("separator")).toHaveLength(1);
   });
-  it("recolhido com a divisória ajustada (xl): o estilo inline troca a ficha pelo trilho", async () => {
-    // Com largura salva, quem manda é o `style` da grade, não a classe: é o
-    // ramo que os casos acima (sem ajuste) não alcançam.
+  it("collapsed with the divider adjusted (xl): the inline style swaps the plug for the rail", async () => {
+
+
     window.localStorage.setItem("inbox:divisorias:xl", JSON.stringify({ lista: 300, ficha: 320 }));
-    montar(true);
+    build(true);
     await screen.findByTestId("inbox-painel-recolhido");
     await waitFor(() =>
-      expect(grade().style.gridTemplateColumns).toBe("300px minmax(0px, 1fr) 2.75rem"),
+      expect(grid().style.gridTemplateColumns).toBe("300px minmax(0px, 1fr) 2.75rem"),
     );
   });
 
-  it("recolhido numa tela sem ficha em coluna (768–1279px): nenhuma trilha vazia à direita", async () => {
+  it("collapsed on a column-less screen (768–1279px): no empty track on the right", async () => {
     window.innerWidth = 1000;
     try {
       window.localStorage.setItem("inbox:divisorias:md", JSON.stringify({ lista: 320, ficha: 300 }));
-      montar(true);
-      await waitFor(() => expect(grade().style.gridTemplateColumns).toBe("320px minmax(0px, 1fr)"));
+      build(true);
+      await waitFor(() => expect(grid().style.gridTemplateColumns).toBe("320px minmax(0px, 1fr)"));
     } finally {
       window.innerWidth = 1440;
     }

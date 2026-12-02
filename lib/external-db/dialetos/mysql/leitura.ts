@@ -11,63 +11,60 @@ export async function lerTabelaMysql(
   pool: PoolMysql,
   database: string,
   pedido: PedidoDeLeitura,
-  permitidas: ReadonlySet<string>,
-  opcoes: { limiteMax?: number } = {},
+  allowed: ReadonlySet<string>,
+  options: { limiteMax?: number } = {},
 ): Promise<ResultadoDeLeitura> {
-  // No MySQL o "schema" da API é o banco da conexão; qualquer outro não existe aqui.
+
   if (pedido.schema !== database) throw new LeituraInvalidaError("schema_inexistente");
-  const { text, values, limite, offset } = montarConsultaCom(SINTAXE_MYSQL, pedido, permitidas, opcoes);
+  const { text, values, limite: limit, offset } = montarConsultaCom(SINTAXE_MYSQL, pedido, allowed, options);
   const resultado = await consultarMysql<Record<string, unknown>>(pool, text, values);
   return {
     colunas: resultado.fields.map((f) => f.name),
     linhas: resultado.rows.map((l) => serializarLinha(l, "0x")),
-    limite,
+    limite: limit,
     offset,
   };
 }
 
-/**
- * Executa uma receita pronta: o SQL já vem montado com placeholders `?` e os
- * valores ligados.
- */
+
 export async function executarReceitaMysql(
   pool: PoolMysql,
   _database: string,
-  consulta: { sql: string; valores: unknown[]; tabelas: string[]; colunasPorTabela: Record<string, string[]> },
+  query: { sql: string; valores: unknown[]; tabelas: string[]; colunasPorTabela: Record<string, string[]> },
   maxResponseBytes: number,
-  opcoes: { limiteMax: number },
+  optionsLocal: { limiteMax: number },
 ): Promise<ResultadoDeLeitura & { truncado: boolean }> {
-  const resultado = await consultarMysql<Record<string, unknown>>(pool, consulta.sql, consulta.valores);
+  const resultado = await consultarMysql<Record<string, unknown>>(pool, query.sql, query.valores);
 
-  const colunas = resultado.fields.map((f) => f.name);
+  const columns = resultado.fields.map((f) => f.name);
   let linhas = resultado.rows.map((l) => serializarLinha(l, "0x"));
 
-  // Corte pelo teto de itens da receita (opcoes.limiteMax).
-  const limiteMax = Math.max(1, Math.floor(opcoes.limiteMax) || 1);
-  let truncado = false;
-  if (linhas.length > limiteMax) {
-    linhas = linhas.slice(0, limiteMax);
-    truncado = true;
+
+  const limitMax = Math.max(1, Math.floor(optionsLocal.limiteMax) || 1);
+  let truncated = false;
+  if (linhas.length > limitMax) {
+    linhas = linhas.slice(0, limitMax);
+    truncated = true;
   }
 
-  // Teto de bytes da resposta: mesmo mecanismo da tool crm_query_external_data.
-  const linhasDevolvidas: Record<string, unknown>[] = [];
+
+  const rowsReturned: Record<string, unknown>[] = [];
   let bytes = 0;
-  for (const linha of linhas) {
-    const tamanho = JSON.stringify(linha).length;
-    if (linhasDevolvidas.length > 0 && bytes + tamanho > maxResponseBytes) {
-      truncado = true;
+  for (const row of linhas) {
+    const size = JSON.stringify(row).length;
+    if (rowsReturned.length > 0 && bytes + size > maxResponseBytes) {
+      truncated = true;
       break;
     }
-    linhasDevolvidas.push(linha);
-    bytes += tamanho;
+    rowsReturned.push(row);
+    bytes += size;
   }
 
   return {
-    colunas,
-    linhas: linhasDevolvidas,
-    limite: limiteMax,
+    colunas: columns,
+    linhas: rowsReturned,
+    limite: limitMax,
     offset: 0,
-    truncado,
+    truncado: truncated,
   };
 }

@@ -1,4 +1,4 @@
-/** Exportar e importar um fluxo como ARQUIVO — o mesmo fluxo em outra conta. */
+
 import { z } from "zod";
 
 import { triggerConfigSchema, FOLLOWUP_FLOW_SURFACES, type TriggerConfig } from "./api-schemas";
@@ -8,31 +8,28 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 
 import { MAX_FOLLOWUP_FLOW_NAME } from "./nome-da-copia";
 
-/** Identifica o arquivo. Mudar quebra todo arquivo já exportado — não mude. */
+
 export const FORMATO_DO_ARQUIVO = "followup_flow" as const;
-/** Sobe quando o envelope muda de forma incompatível. O GRAFO tem o versionamento próprio (v1/v2 dos ramos). */
+
 export const VERSAO_DO_FORMATO = 1 as const;
 
-/** Teto do corpo da importação. Um grafo no limite (60 nós, 120 arestas) fica muito abaixo disto. */
+
 export const TAMANHO_MAXIMO_DO_ARQUIVO = 512 * 1024;
 
 export const HANDOFF_POLICIES = ["pause", "cancel", "allow"] as const;
 
-const nomesSchema = z.record(z.string().uuid(), z.string().min(1).max(200));
+const namesSchema = z.record(z.string().uuid(), z.string().min(1).max(200));
 
-/**
- * O que acompanha o grafo para a importação conseguir achar a coisa certa em
- * outra conta. Tudo opcional:
- */
+
 export const referenciasSchema = z.strictObject({
-  /** id → «Etapa · Funil», o mesmo rótulo que a tela mostra. */
-  stages: nomesSchema.optional(),
-  /** id → título do modelo (Ajustes › Modelos) ou nome do modelo aprovado do canal. */
-  templates: nomesSchema.optional(),
-  /** id → nome do fluxo (o `proximo_fluxo` de um roteiro). */
-  flows: nomesSchema.optional(),
-  /** id → nome do tipo de compromisso (gatilho de falta). */
-  event_types: nomesSchema.optional(),
+
+  stages: namesSchema.optional(),
+
+  templates: namesSchema.optional(),
+
+  flows: namesSchema.optional(),
+
+  event_types: namesSchema.optional(),
 });
 export type Referencias = z.infer<typeof referenciasSchema>;
 
@@ -44,7 +41,7 @@ export const arquivoDeFluxoSchema = z.strictObject({
     name: z.string().trim().min(1).max(MAX_FOLLOWUP_FLOW_NAME),
     surface: z.enum(FOLLOWUP_FLOW_SURFACES).optional(),
     handoff_policy: z.enum(HANDOFF_POLICIES).default("pause"),
-    // #3974 — opção do fluxo; ausente no arquivo antigo vale `false`.
+
     send_when_assigned: z.boolean().default(false),
     trigger_config: triggerConfigSchema.default({ kind: "manual" }),
     graph: flowGraphSchema,
@@ -53,7 +50,7 @@ export const arquivoDeFluxoSchema = z.strictObject({
 });
 export type ArquivoDeFluxo = z.infer<typeof arquivoDeFluxoSchema>;
 
-/** O fluxo como o ponteiro guarda — a entrada da exportação. */
+
 export interface FluxoParaExportar {
   name: string;
   surface: string | null;
@@ -63,7 +60,7 @@ export interface FluxoParaExportar {
   graph: FlowGraph;
 }
 
-/** Nomes das linhas da organização de ORIGEM que o grafo cita (a rota busca). */
+
 export interface NomesDaOrigem {
   stages: Map<string, string>;
   templates: Map<string, string>;
@@ -71,9 +68,9 @@ export interface NomesDaOrigem {
   event_types: Map<string, string>;
 }
 
-// ─── Leitura das referências de um grafo ────────────────────────────────────
 
-/** Todo id de linha da organização que o grafo e o gatilho citam, por tipo. */
+
+
 export interface IdsCitados {
   stages: Set<string>;
   templates: Set<string>;
@@ -137,44 +134,41 @@ export function idsCitados(graph: FlowGraph, trigger: TriggerConfig | null): Ids
   return ids;
 }
 
-// ─── Exportação ─────────────────────────────────────────────────────────────
 
-function mapaParaRegistro(
+
+function mapForRecord(
   ids: Set<string>,
-  nomes: Map<string, string>,
+  names: Map<string, string>,
 ): Record<string, string> | undefined {
-  const registro: Record<string, string> = {};
+  const recordLocal: Record<string, string> = {};
   for (const id of ids) {
-    const nome = nomes.get(id);
-    if (nome) registro[id] = nome.slice(0, 200);
+    const nameLocal = names.get(id);
+    if (nameLocal) recordLocal[id] = nameLocal.slice(0, 200);
   }
-  return Object.keys(registro).length > 0 ? registro : undefined;
+  return Object.keys(recordLocal).length > 0 ? recordLocal : undefined;
 }
 
-/**
- * Monta o arquivo. O gatilho que não parseia (jsonb escrito por fora) sai como
- * `manual` — exportar um gatilho que a importação recusaria entregaria um …
- */
+
 export function montarArquivoDeFluxo(
-  fluxo: FluxoParaExportar,
-  nomes: NomesDaOrigem,
-  agora: Date,
+  flowLocal: FluxoParaExportar,
+  namesLocal: NomesDaOrigem,
+  now: Date,
 ): ArquivoDeFluxo {
-  const gatilho = triggerConfigSchema.safeParse(fluxo.trigger_config ?? { kind: "manual" });
-  const trigger_config: TriggerConfig = gatilho.success ? gatilho.data : { kind: "manual" };
-  const handoff = (HANDOFF_POLICIES as readonly string[]).includes(fluxo.handoff_policy)
-    ? (fluxo.handoff_policy as (typeof HANDOFF_POLICIES)[number])
+  const triggerLocal = triggerConfigSchema.safeParse(flowLocal.trigger_config ?? { kind: "manual" });
+  const trigger_config: TriggerConfig = triggerLocal.success ? triggerLocal.data : { kind: "manual" };
+  const handoff = (HANDOFF_POLICIES as readonly string[]).includes(flowLocal.handoff_policy)
+    ? (flowLocal.handoff_policy as (typeof HANDOFF_POLICIES)[number])
     : "pause";
-  const surface = (FOLLOWUP_FLOW_SURFACES as readonly string[]).includes(fluxo.surface ?? "")
-    ? (fluxo.surface as (typeof FOLLOWUP_FLOW_SURFACES)[number])
+  const surface = (FOLLOWUP_FLOW_SURFACES as readonly string[]).includes(flowLocal.surface ?? "")
+    ? (flowLocal.surface as (typeof FOLLOWUP_FLOW_SURFACES)[number])
     : undefined;
 
-  const citados = idsCitados(fluxo.graph, trigger_config);
+  const cited = idsCitados(flowLocal.graph, trigger_config);
   const references: Referencias = {};
-  const stages = mapaParaRegistro(citados.stages, nomes.stages);
-  const templates = mapaParaRegistro(citados.templates, nomes.templates);
-  const flows = mapaParaRegistro(citados.flows, nomes.flows);
-  const event_types = mapaParaRegistro(citados.event_types, nomes.event_types);
+  const stages = mapForRecord(cited.stages, namesLocal.stages);
+  const templates = mapForRecord(cited.templates, namesLocal.templates);
+  const flows = mapForRecord(cited.flows, namesLocal.flows);
+  const event_types = mapForRecord(cited.event_types, namesLocal.event_types);
   if (stages) references.stages = stages;
   if (templates) references.templates = templates;
   if (flows) references.flows = flows;
@@ -183,22 +177,22 @@ export function montarArquivoDeFluxo(
   return {
     format: FORMATO_DO_ARQUIVO,
     version: VERSAO_DO_FORMATO,
-    exported_at: agora.toISOString(),
+    exported_at: now.toISOString(),
     flow: {
-      name: fluxo.name.trim().slice(0, MAX_FOLLOWUP_FLOW_NAME) || "Flow",
+      name: flowLocal.name.trim().slice(0, MAX_FOLLOWUP_FLOW_NAME) || "Flow",
       ...(surface ? { surface } : {}),
       handoff_policy: handoff,
-      send_when_assigned: fluxo.send_when_assigned === true,
+      send_when_assigned: flowLocal.send_when_assigned === true,
       trigger_config,
-      graph: fluxo.graph,
+      graph: flowLocal.graph,
     },
     ...(Object.keys(references).length > 0 ? { references } : {}),
   };
 }
 
-/** Nome do arquivo baixado: o nome do fluxo sem o que um sistema de arquivos recusa. */
-export function nomeDoArquivo(nomeDoFluxo: string): string {
-  const base = nomeDoFluxo
+
+export function nomeDoArquivo(nameOfFlow: string): string {
+  const base = nameOfFlow
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-zA-Z0-9 _-]+/g, "")
@@ -209,13 +203,13 @@ export function nomeDoArquivo(nomeDoFluxo: string): string {
   return `${base || "fluxo"}.fluxo.json`;
 }
 
-// ─── Importação ─────────────────────────────────────────────────────────────
 
-/** O que a organização de DESTINO tem, por id → nome. A rota lê; aqui só se compara. */
+
+
 export interface ContextoDaConta {
   stages: Map<string, string>;
   templates: Map<string, string>;
-  /** Membros ativos (aceitos, não revogados). */
+
   users: Set<string>;
   flows: Map<string, string>;
   event_types: Map<string, string>;
@@ -232,16 +226,13 @@ export type CodigoDaPendencia =
   | "proximo_fluxo_remapeado"
   | "gatilho_trocado_para_manual";
 
-/**
- * Uma coisa que a pessoa precisa saber depois da importação. `bloqueia` = o fluxo
- * não pode ir ao ar sem ela resolver (a própria publicação recusa ou o envio …
- */
+
 export interface Pendencia {
   codigo: CodigoDaPendencia;
   bloqueia: boolean;
-  /** Nó afetado (id e rótulo como o canvas mostra). Ausente = é do gatilho. */
+
   no?: { id: string; label: string };
-  /** Nome da coisa no arquivo de origem, quando ele trouxe. */
+
   referencia?: string;
 }
 
@@ -251,83 +242,77 @@ export interface ResultadoDaImportacao {
   pendencias: Pendencia[];
 }
 
-/**
- * Acha a linha daqui que corresponde a um id de fora. `null` = não há UMA só.
- * Compara sem acento e sem caixa:
- */
-function normalizar(texto: string): string {
-  return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+
+function normalizeLocal(text: string): string {
+  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
 }
 
 export function resolverPorNome(
-  nome: string | undefined,
-  daqui: Map<string, string>,
+  nameLocal2: string | undefined,
+  fromNow: Map<string, string>,
 ): string | null {
-  if (!nome) return null;
-  const alvo = normalizar(nome);
-  const exatos = [...daqui].filter(([, n]) => normalizar(n) === alvo);
-  if (exatos.length === 1) return exatos[0]![0];
-  if (exatos.length > 1) return null;
-  // Etapa: o rótulo é «Etapa · Funil». Sem o funil igual, a etapa sozinha só
-  // vale quando é única na conta — duas «Proposta» em funis diferentes é pendência.
-  const [soEtapa] = nome.split(" · ");
-  if (!soEtapa || soEtapa === nome) return null;
-  const alvoEtapa = normalizar(soEtapa);
-  const pelaEtapa = [...daqui].filter(([, n]) => normalizar(n.split(" · ")[0] ?? n) === alvoEtapa);
-  return pelaEtapa.length === 1 ? pelaEtapa[0]![0] : null;
+  if (!nameLocal2) return null;
+  const target = normalizeLocal(nameLocal2);
+  const exact = [...fromNow].filter(([, n]) => normalizeLocal(n) === target);
+  if (exact.length === 1) return exact[0]![0];
+  if (exact.length > 1) return null;
+
+
+  const [onlyStage] = nameLocal2.split(" · ");
+  if (!onlyStage || onlyStage === nameLocal2) return null;
+  const targetStage = normalizeLocal(onlyStage);
+  const byStage = [...fromNow].filter(([, n]) => normalizeLocal(n.split(" · ")[0] ?? n) === targetStage);
+  return byStage.length === 1 ? byStage[0]![0] : null;
 }
 
-type Resolucao = { tipo: "mantido" } | { tipo: "remapeado"; id: string } | { tipo: "ausente" };
+type Resolution = { tipo: "mantido" } | { tipo: "remapeado"; id: string } | { tipo: "ausente" };
 
-function resolver(
+function resolve(
   id: string,
-  daqui: Map<string, string>,
-  nomesDeFora: Record<string, string> | undefined,
-): Resolucao {
-  if (daqui.has(id)) return { tipo: "mantido" };
-  const remapeado = resolverPorNome(nomesDeFora?.[id], daqui);
-  return remapeado ? { tipo: "remapeado", id: remapeado } : { tipo: "ausente" };
+  fromNowLocal: Map<string, string>,
+  namesOfOutside: Record<string, string> | undefined,
+): Resolution {
+  if (fromNowLocal.has(id)) return { tipo: "mantido" };
+  const remapped = resolverPorNome(namesOfOutside?.[id], fromNowLocal);
+  return remapped ? { tipo: "remapeado", id: remapped } : { tipo: "ausente" };
 }
 
-/**
- * Confere cada referência do arquivo contra a conta e devolve o grafo PRONTO para
- * gravar como rascunho, mais o que a pessoa precisa saber. Nunca lança:
- */
-export function reconciliarComAConta(
-  arquivo: ArquivoDeFluxo,
-  conta: ContextoDaConta,
-): ResultadoDaImportacao {
-  const refs = arquivo.references ?? {};
-  const pendencias: Pendencia[] = [];
-  const noRef = (node: FlowNode) => ({ id: node.id, label: node.label });
 
-  const nodes: FlowNode[] = arquivo.flow.graph.nodes.map((node) => {
+export function reconciliarComAConta(
+  file: ArquivoDeFluxo,
+  account: ContextoDaConta,
+): ResultadoDaImportacao {
+  const refs = file.references ?? {};
+  const pendingItems: Pendencia[] = [];
+  const inRef = (node: FlowNode) => ({ id: node.id, label: node.label });
+
+  const nodes: FlowNode[] = file.flow.graph.nodes.map((node) => {
     switch (node.type) {
       case "move_lead": {
         const id = node.config.stage_id;
-        if (!id.trim()) return node; // rascunho sem destino: o publish já cobra
-        const r = resolver(id, conta.stages, refs.stages);
+        if (!id.trim()) return node;
+        const r = resolve(id, account.stages, refs.stages);
         if (r.tipo === "mantido") return node;
         if (r.tipo === "remapeado") {
-          pendencias.push({
+          pendingItems.push({
             codigo: "etapa_remapeada",
             bloqueia: false,
-            no: noRef(node),
+            no: inRef(node),
             referencia: refs.stages?.[id],
           });
           return { ...node, config: { ...node.config, stage_id: r.id } };
         }
-        pendencias.push({
+        pendingItems.push({
           codigo: "etapa_nao_encontrada",
           bloqueia: true,
-          no: noRef(node),
+          no: inRef(node),
           referencia: refs.stages?.[id],
         });
         return { ...node, config: { ...node.config, stage_id: "" } };
       }
 
       case "condition": {
-        let mudou = false;
+        let changed = false;
         const checks = node.config.checks.map((check) => {
           if (
             check.field !== "lead_stage" ||
@@ -336,113 +321,113 @@ export function reconciliarComAConta(
           ) {
             return check;
           }
-          const r = resolver(check.value, conta.stages, refs.stages);
+          const r = resolve(check.value, account.stages, refs.stages);
           if (r.tipo === "mantido") return check;
           if (r.tipo === "remapeado") {
-            mudou = true;
-            pendencias.push({
+            changed = true;
+            pendingItems.push({
               codigo: "etapa_remapeada",
               bloqueia: false,
-              no: noRef(node),
+              no: inRef(node),
               referencia: refs.stages?.[check.value],
             });
             return { ...check, value: r.id };
           }
-          // Fica o id de fora: o `validate-publish` recusa (`check_stage_not_found`)
-          // e a tela da condição mostra a regra para a pessoa escolher a etapa.
-          pendencias.push({
+
+
+          pendingItems.push({
             codigo: "etapa_nao_encontrada",
             bloqueia: true,
-            no: noRef(node),
+            no: inRef(node),
             referencia: refs.stages?.[check.value],
           });
           return check;
         });
-        return mudou ? { ...node, config: { ...node.config, checks } } : node;
+        return changed ? { ...node, config: { ...node.config, checks } } : node;
       }
 
       case "action": {
         if (node.config.mode === "template") {
           const id = node.config.template_id;
-          const r = resolver(id, conta.templates, refs.templates);
+          const r = resolve(id, account.templates, refs.templates);
           if (r.tipo === "mantido") return node;
           if (r.tipo === "remapeado") {
-            pendencias.push({
+            pendingItems.push({
               codigo: "modelo_remapeado",
               bloqueia: false,
-              no: noRef(node),
+              no: inRef(node),
               referencia: refs.templates?.[id],
             });
             return { ...node, config: { ...node.config, template_id: r.id } };
           }
-          // O modo `template` exige um id (uuid) — não há "vazio" válido. Fica o
-          // de fora, e a pendência BLOQUEIA:
-          pendencias.push({
+
+
+          pendingItems.push({
             codigo: "modelo_nao_encontrado",
             bloqueia: true,
-            no: noRef(node),
+            no: inRef(node),
             referencia: refs.templates?.[id],
           });
           return node;
         }
         if (node.config.mode === "ai_message" && node.config.fallback_template_id) {
           const id = node.config.fallback_template_id;
-          const r = resolver(id, conta.templates, refs.templates);
+          const r = resolve(id, account.templates, refs.templates);
           if (r.tipo === "mantido") return node;
           if (r.tipo === "remapeado") {
-            pendencias.push({
+            pendingItems.push({
               codigo: "modelo_remapeado",
               bloqueia: false,
-              no: noRef(node),
+              no: inRef(node),
               referencia: refs.templates?.[id],
             });
             return { ...node, config: { ...node.config, fallback_template_id: r.id } };
           }
-          // Opcional: sai. Se a espera longa exigir plano B, o publish cobra
-          // (`long_wait_needs_template`) — a régua de lá, não uma segunda aqui.
-          pendencias.push({
+
+
+          pendingItems.push({
             codigo: "modelo_reserva_removido",
             bloqueia: false,
-            no: noRef(node),
+            no: inRef(node),
             referencia: refs.templates?.[id],
           });
-          const { fallback_template_id: _removido, ...resto } = node.config;
-          return { ...node, config: resto };
+          const { fallback_template_id: _removed, ...rest } = node.config;
+          return { ...node, config: rest };
         }
         return node;
       }
 
       case "internal_task": {
-        const alvo = node.config.atribuir_a;
-        if (typeof alvo !== "object" || conta.users.has(alvo.usuario_id)) return node;
-        // Pessoa de outra conta não tem nome portável (e-mail não sai no arquivo).
-        // `dono_do_lead` é o valor que não depende de quem está na equipe hoje.
-        pendencias.push({ codigo: "responsavel_trocado", bloqueia: false, no: noRef(node) });
+        const targetLocal = node.config.atribuir_a;
+        if (typeof targetLocal !== "object" || account.users.has(targetLocal.usuario_id)) return node;
+
+
+        pendingItems.push({ codigo: "responsavel_trocado", bloqueia: false, no: inRef(node) });
         return { ...node, config: { ...node.config, atribuir_a: "dono_do_lead" } };
       }
 
       case "end": {
-        const fim = node.config.ao_finalizar;
-        if (fim?.tipo !== "proximo_fluxo") return node;
-        const r = resolver(fim.fluxo, conta.flows, refs.flows);
+        const end = node.config.ao_finalizar;
+        if (end?.tipo !== "proximo_fluxo") return node;
+        const r = resolve(end.fluxo, account.flows, refs.flows);
         if (r.tipo === "mantido") return node;
         if (r.tipo === "remapeado") {
-          pendencias.push({
+          pendingItems.push({
             codigo: "proximo_fluxo_remapeado",
             bloqueia: false,
-            no: noRef(node),
-            referencia: refs.flows?.[fim.fluxo],
+            no: inRef(node),
+            referencia: refs.flows?.[end.fluxo],
           });
           return {
             ...node,
             config: { ...node.config, ao_finalizar: { tipo: "proximo_fluxo", fluxo: r.id } },
           };
         }
-        pendencias.push({
+        pendingItems.push({
           codigo: "proximo_fluxo_removido",
           bloqueia: false,
-          no: noRef(node),
-          referencia: refs.flows?.[fim.fluxo],
+          no: inRef(node),
+          referencia: refs.flows?.[end.fluxo],
         });
         return { ...node, config: { ...node.config, ao_finalizar: { tipo: "nada" } } };
       }
@@ -452,21 +437,21 @@ export function reconciliarComAConta(
     }
   });
 
-  let trigger_config: TriggerConfig = arquivo.flow.trigger_config;
+  let trigger_config: TriggerConfig = file.flow.trigger_config;
   if (trigger_config.kind === "stage_change") {
     const id = trigger_config.params.stage_id;
-    const r = resolver(id, conta.stages, refs.stages);
+    const r = resolve(id, account.stages, refs.stages);
     if (r.tipo === "remapeado") {
-      pendencias.push({
+      pendingItems.push({
         codigo: "etapa_remapeada",
         bloqueia: false,
         referencia: refs.stages?.[id],
       });
       trigger_config = { ...trigger_config, params: { stage_id: r.id } };
     } else if (r.tipo === "ausente") {
-      // `stage_change` exige uma etapa (uuid) que exista; manual é o gatilho que
-      // não dispara sozinho — o mais seguro para um fluxo que acabou de chegar.
-      pendencias.push({
+
+
+      pendingItems.push({
         codigo: "gatilho_trocado_para_manual",
         bloqueia: true,
         referencia: refs.stages?.[id],
@@ -479,73 +464,64 @@ export function reconciliarComAConta(
       };
     }
   } else if (trigger_config.kind === "appointment_no_show") {
-    const pedidos = trigger_config.params?.event_type_ids ?? [];
-    const daqui: string[] = [];
-    let faltou = false;
-    for (const id of pedidos) {
-      const r = resolver(id, conta.event_types, refs.event_types);
-      if (r.tipo === "mantido") daqui.push(id);
-      else if (r.tipo === "remapeado") daqui.push(r.id);
-      else faltou = true;
+    const requests = trigger_config.params?.event_type_ids ?? [];
+    const fromNowLocal2: string[] = [];
+    let missing = false;
+    for (const id of requests) {
+      const r = resolve(id, account.event_types, refs.event_types);
+      if (r.tipo === "mantido") fromNowLocal2.push(id);
+      else if (r.tipo === "remapeado") fromNowLocal2.push(r.id);
+      else missing = true;
     }
-    // Lista vazia quer dizer "todo tipo de compromisso" — tirar só os ausentes
-    // ALARGARIA o gatilho em silêncio. Um ausente basta para voltar a manual.
-    if (faltou) {
-      pendencias.push({ codigo: "gatilho_trocado_para_manual", bloqueia: true });
+
+
+    if (missing) {
+      pendingItems.push({ codigo: "gatilho_trocado_para_manual", bloqueia: true });
       trigger_config = {
         kind: "manual",
         ...(trigger_config.cancel_on_reply !== undefined
           ? { cancel_on_reply: trigger_config.cancel_on_reply }
           : {}),
       };
-    } else if (pedidos.length > 0) {
-      trigger_config = { ...trigger_config, params: { event_type_ids: daqui } };
+    } else if (requests.length > 0) {
+      trigger_config = { ...trigger_config, params: { event_type_ids: fromNowLocal2 } };
     }
   }
 
-  return { graph: { ...arquivo.flow.graph, nodes }, trigger_config, pendencias };
+  return { graph: { ...file.flow.graph, nodes }, trigger_config, pendencias: pendingItems };
 }
 
-/**
- * Nome livre para o fluxo importado (`unique (organization_id, name)`). O nome do
- * arquivo vence; ocupado, ganha « (importado)» e depois « (importado N)».
- */
-export function nomeDoImportado(original: string, ocupados: Iterable<string>): string {
-  const taken = new Set(ocupados);
-  const raiz = original.trim().slice(0, MAX_FOLLOWUP_FLOW_NAME) || "Imported flow";
-  if (!taken.has(raiz)) return raiz;
+
+export function nomeDoImportado(original: string, occupied: Iterable<string>): string {
+  const taken = new Set(occupied);
+  const root = original.trim().slice(0, MAX_FOLLOWUP_FLOW_NAME) || "Imported flow";
+  if (!taken.has(root)) return root;
   for (let n = 1; n < 1000; n++) {
-    const sufixo = n === 1 ? " (importado)" : ` (importado ${n})`;
-    const nome =
-      raiz.length + sufixo.length <= MAX_FOLLOWUP_FLOW_NAME
-        ? raiz + sufixo
-        : raiz.slice(0, MAX_FOLLOWUP_FLOW_NAME - sufixo.length) + sufixo;
-    if (!taken.has(nome)) return nome;
+    const suffix = n === 1 ? " (importado)" : ` (importado ${n})`;
+    const nameLocal3 =
+      root.length + suffix.length <= MAX_FOLLOWUP_FLOW_NAME
+        ? root + suffix
+        : root.slice(0, MAX_FOLLOWUP_FLOW_NAME - suffix.length) + suffix;
+    if (!taken.has(nameLocal3)) return nameLocal3;
   }
-  return `${raiz.slice(0, 71)} ${randomId().slice(0, 8)}`.slice(0, MAX_FOLLOWUP_FLOW_NAME);
+  return `${root.slice(0, 71)} ${randomId().slice(0, 8)}`.slice(0, MAX_FOLLOWUP_FLOW_NAME);
 }
 
-// `Record<Idioma, …>`: idioma novo promovido no registro obriga a escolher o locale aqui.
-const LOCALE_DO_ZOD: Record<Idioma, () => { localeError: z.core.$ZodErrorMap }> = {
+
+const LOCALE_OF_ZOD: Record<Idioma, () => { localeError: z.core.$ZodErrorMap }> = {
   en: z.locales.en,
 };
 
-/**
- * O idioma das mensagens GENÉRICAS do Zod numa leitura
- * (`schema.safeParse(x, zodNoIdioma(idioma))`).
- */
-export function zodNoIdioma(idioma: Idioma): { error: z.core.$ZodErrorMap } {
+
+export function zodNoIdioma(language: Idioma): { error: z.core.$ZodErrorMap } {
   // ponytail: locale `pt` do Zod é português de Portugal («Demasiado pequeno»); troque por mapa próprio se alguém tropeçar.
-  return { error: LOCALE_DO_ZOD[idioma]().localeError };
+  return { error: LOCALE_OF_ZOD[language]().localeError };
 }
 
-/**
- * Os problemas de um arquivo recusado, um por linha, com o caminho até o campo
- * («flow.graph.nodes.3.config.duration_ms: …»).
- */
-export function problemasDoArquivo(erro: z.ZodError, limite = 20): string[] {
-  return erro.issues.slice(0, limite).map((issue) => {
-    const caminho = issue.path.map(String).join(".");
-    return caminho ? `${caminho}: ${issue.message}` : issue.message;
+
+export function problemasDoArquivo(errorLocal: z.ZodError, limit = 20): string[] {
+  return errorLocal.issues.slice(0, limit).map((issue) => {
+    const pathLocal = issue.path.map(String).join(".");
+    return pathLocal ? `${pathLocal}: ${issue.message}` : issue.message;
   });
 }

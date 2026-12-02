@@ -18,10 +18,10 @@ function sql(script: string): string {
   ).trim();
 }
 
-/** Tenta gravar como service_role (a RLS não é o assunto aqui). Devolve se entrou. */
-function marca(campos: string): boolean {
+
+function brand(fields: string): boolean {
   try {
-    sql(`insert into public.calendar_appointments ${campos};`);
+    sql(`insert into public.calendar_appointments ${fields};`);
     return true;
   } catch {
     return false;
@@ -29,21 +29,21 @@ function marca(campos: string): boolean {
 }
 
 const ORG = "dd000000-0000-4000-8000-00000000000a";
-const DONO = "dd000000-1111-4000-8000-000000000001";
-const OUTRO_DONO = "dd000000-1111-4000-8000-000000000002";
-const QUANDO = "2026-11-10 14:00:00+00";
+const OWNER = "dd000000-1111-4000-8000-000000000001";
+const OTHERDONO = "dd000000-1111-4000-8000-000000000002";
+const WHEN = "2026-11-10 14:00:00+00";
 
-function base(dono: string | null, inicio: string, fim: string, status = "confirmed"): string {
-  const d = dono === null ? "null" : `'${dono}'`;
+function base(owner: string | null, start: string, end: string, status = "confirmed"): string {
+  const d = owner === null ? "null" : `'${owner}'`;
   return `(organization_id, owner_user_id, title, starts_at, ends_at, status)
-          values ('${ORG}', ${d}, 'compromisso', '${inicio}', '${fim}', '${status}')`;
+          values ('${ORG}', ${d}, 'compromisso', '${start}', '${end}', '${status}')`;
 }
 
 beforeAll(() => {
   sql(`
     insert into auth.users (id, email) values
-      ('${DONO}', 'dup-dono@invariant.test'),
-      ('${OUTRO_DONO}', 'dup-outro@invariant.test')
+      ('${OWNER}', 'dup-dono@invariant.test'),
+      ('${OTHERDONO}', 'dup-outro@invariant.test')
       on conflict (id) do nothing;
     insert into public.organizations (id, slug, legal_name, display_name)
       values ('${ORG}', 'agenda-dup', 'Agenda Dup', 'Agenda Dup')
@@ -52,44 +52,44 @@ beforeAll(() => {
   `);
 });
 
-describe("a guarda barra o duplo clique", () => {
-  it("o primeiro compromisso entra (controle positivo)", () => {
-    expect(marca(base(DONO, QUANDO, "2026-11-10 15:00:00+00"))).toBe(true);
+describe("the guard bars the double click", () => {
+  it("the first appointment enters (positive control)", () => {
+    expect(brand(base(OWNER, WHEN, "2026-11-10 15:00:00+00"))).toBe(true);
   });
 
-  it("o segundo, mesmo dono e MESMO INSTANTE, é recusado", () => {
-    expect(marca(base(DONO, QUANDO, "2026-11-10 15:00:00+00"))).toBe(false);
+  it("the second, same owner and SAME INSTANT, is refused", () => {
+    expect(brand(base(OWNER, WHEN, "2026-11-10 15:00:00+00"))).toBe(false);
   });
 
-  it("mas cancelar o primeiro LIBERA o instante — a guarda é só sobre o que está de pé", () => {
+  it("but canceling the first RELEASES the instant — the guard is only over what is standing", () => {
     sql(`
       update public.calendar_appointments
          set status = 'cancelled', cancelled_at = now()
-       where organization_id = '${ORG}' and owner_user_id = '${DONO}';
+       where organization_id = '${ORG}' and owner_user_id = '${OWNER}';
     `);
-    expect(marca(base(DONO, QUANDO, "2026-11-10 15:00:00+00"))).toBe(true);
+    expect(brand(base(OWNER, WHEN, "2026-11-10 15:00:00+00"))).toBe(true);
   });
 });
 
-describe("o que a guarda NÃO barra — e é aqui que ela se distingue da que foi recusada", () => {
-  it("o ENCAIXE por sobreposição continua permitido: 14h-15h e 14h30-15h30, mesmo dono", () => {
-    // Se alguém trocar este índice por `exclude using gist`, os testes de barrar
-    // acima continuam verdes e SÓ este fica vermelho. Ele é a régua.
+describe("what custody DOES NOT bar — and this is where it distinguishes itself from what was refused", () => {
+  it("FITTING by overlapping remains permitted: 2pm-3pm and 2:30pm-3:30pm, same owner", () => {
+
+
     expect(
-      marca(base(DONO, "2026-11-10 14:30:00+00", "2026-11-10 15:30:00+00")),
+      brand(base(OWNER, "2026-11-10 14:30:00+00", "2026-11-10 15:30:00+00")),
     ).toBe(true);
   });
 
-  it("dois atendentes DIFERENTES no mesmo instante: os dois entram", () => {
-    expect(marca(base(OUTRO_DONO, QUANDO, "2026-11-10 15:00:00+00"))).toBe(true);
+  it("two DIFFERENT attendants at the same moment: they both enter", () => {
+    expect(brand(base(OTHERDONO, WHEN, "2026-11-10 15:00:00+00"))).toBe(true);
   });
 
-  it("o mesmo dono em instante diferente: entra", () => {
-    expect(marca(base(DONO, "2026-11-10 16:00:00+00", "2026-11-10 17:00:00+00"))).toBe(true);
+  it("the same owner at a different time: enter", () => {
+    expect(brand(base(OWNER, "2026-11-10 16:00:00+00", "2026-11-10 17:00:00+00"))).toBe(true);
   });
 
-  it("dois SEM dono no mesmo instante entram os dois — alcance declarado, não descuido", () => {
-    expect(marca(base(null, "2026-11-10 18:00:00+00", "2026-11-10 19:00:00+00"))).toBe(true);
-    expect(marca(base(null, "2026-11-10 18:00:00+00", "2026-11-10 19:00:00+00"))).toBe(true);
+  it("two WITHOUT an owner at the same moment both enter — declared range, not carelessness", () => {
+    expect(brand(base(null, "2026-11-10 18:00:00+00", "2026-11-10 19:00:00+00"))).toBe(true);
+    expect(brand(base(null, "2026-11-10 18:00:00+00", "2026-11-10 19:00:00+00"))).toBe(true);
   });
 });

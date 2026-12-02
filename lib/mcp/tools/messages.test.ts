@@ -16,8 +16,8 @@ import { registrarEnvioPorToken, segurarEnvioPorToken } from "@/lib/messaging/ri
 import { crmSendWhatsappMessage } from "./messages";
 
 const mockedSend = vi.mocked(sendMessageHandler);
-const mockedSegurar = vi.mocked(segurarEnvioPorToken);
-const mockedRegistrar = vi.mocked(registrarEnvioPorToken);
+const mockedReserve = vi.mocked(segurarEnvioPorToken);
+const mockedRegister = vi.mocked(registrarEnvioPorToken);
 
 const ORG_ID = "11111111-1111-4111-8111-111111111111";
 const CONVERSATION_ID = "44444444-4444-4444-8444-444444444444";
@@ -36,14 +36,14 @@ const input = { conversation_id: CONVERSATION_ID, body: "Hi!", type: "text" } as
 
 beforeEach(() => {
   mockedSend.mockReset();
-  mockedSegurar.mockReset();
-  mockedRegistrar.mockClear();
+  mockedReserve.mockReset();
+  mockedRegister.mockClear();
 });
 
-describe("crm_send_whatsapp_message — freio anti-ban do número", () => {
-  it("passa pelo freio ANTES de enviar e conta o envio que saiu", async () => {
-    const segurado = { channelSessionId: SESSION_ID };
-    mockedSegurar.mockResolvedValue(segurado);
+describe("crm_send_whatsapp_message — freio anti-ban of the número", () => {
+  it("passes by the freio before of enviar and conta the envio that saiu", async () => {
+    const reserved = { channelSessionId: SESSION_ID };
+    mockedReserve.mockResolvedValue(reserved);
     mockedSend.mockResolvedValue({
       id: "m1",
       status: "sent",
@@ -54,21 +54,21 @@ describe("crm_send_whatsapp_message — freio anti-ban do número", () => {
 
     await crmSendWhatsappMessage.handler(input, ctx);
 
-    expect(mockedSegurar).toHaveBeenCalledWith(expect.anything(), {
+    expect(mockedReserve).toHaveBeenCalledWith(expect.anything(), {
       organizationId: ORG_ID,
       conversationId: CONVERSATION_ID,
       requestId: "req-1",
     });
-    expect(mockedSegurar.mock.invocationCallOrder[0]!).toBeLessThan(
+    expect(mockedReserve.mock.invocationCallOrder[0]!).toBeLessThan(
       mockedSend.mock.invocationCallOrder[0]!,
     );
-    expect(mockedRegistrar).toHaveBeenCalledWith(expect.anything(), ORG_ID, segurado, "sent");
+    expect(mockedRegister).toHaveBeenCalledWith(expect.anything(), ORG_ID, reserved, "sent");
   });
 
-  it("quando o freio recusa, a mensagem NÃO sai", async () => {
-    mockedSegurar.mockRejectedValue(new ApiError(429, "rate_limited", undefined, "req-1"));
+  it("when the freio rejection, the message NÃthe leaves", async () => {
+    mockedReserve.mockRejectedValue(new ApiError(429, "rate_limited", undefined, "req-1"));
     await expect(crmSendWhatsappMessage.handler(input, ctx)).rejects.toBeInstanceOf(ApiError);
     expect(mockedSend).not.toHaveBeenCalled();
-    expect(mockedRegistrar).not.toHaveBeenCalled();
+    expect(mockedRegister).not.toHaveBeenCalled();
   });
 });

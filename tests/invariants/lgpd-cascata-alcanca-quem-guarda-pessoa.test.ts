@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/** Colunas cujo nome indica conteúdo DA pessoa. `_hash` fora; `_encrypted` dentro. */
+
 const PADRAO_PII =
   "(^|_)(name|full_name|phone|whatsapp|email|address|street|cpf|cnpj|birth|notes|note|body|content|title|subject)($|_)";
 
-const DIVIDA_LGPD_CONHECIDA: Record<string, string> = {
+const DEBT_LGPD_KNOWN: Record<string, string> = {
   calendar_appointments:
     "Achado do levantamento 13 §2 (QAVivo/maestro). Guarda title e notes do compromisso. " +
     "Conserto DESPACHADO ao Arquiteto — sai desta lista no mesmo commit que acrescentar a tabela à cascata.",
@@ -46,8 +46,8 @@ const DIVIDA_LGPD_CONHECIDA: Record<string, string> = {
     "e o passo nunca foi acrescentado. Sai quando for.",
 };
 
-/** Tabelas no escopo: FK para contacts E coluna de conteúdo pessoal. */
-function tabelasComDadoDePessoa(): string[] {
+
+function tablesWithDadoOfPerson(): string[] {
   return sql(`
     with fk as (
       select c.conrelid::regclass::text t
@@ -70,7 +70,7 @@ function tabelasComDadoDePessoa(): string[] {
     .filter(Boolean);
 }
 
-function tabelasNaCascata(): string[] {
+function tablesInCascata(): string[] {
   return sql(`
     select distinct m[1]
       from pg_proc p,
@@ -101,31 +101,31 @@ function tabelasNaCascata(): string[] {
     .filter(Boolean);
 }
 
-describe("LGPD: a cascata alcança toda tabela que guarda dado de pessoa", () => {
-  it("CONTROLE: o mecanismo enxerga `contacts` — se não enxergar, o verde não vale nada", () => {
-    expect(tabelasComDadoDePessoa()).toContain("contacts");
+describe("LGPD: the cascade reaches every table that stores person data", () => {
+  it("CONTROL: the mechanism sees `contacts` — if it doesn't see it, green is worthless", () => {
+    expect(tablesWithDadoOfPerson()).toContain("contacts");
   });
 
-  it("CONTROLE: a cascata foi lida do banco e tem corpo", () => {
-    // Uma regex que não casa nada devolve lista vazia, e lista vazia faria TODA
-    // tabela do escopo virar infratora — vermelho por instrumento, não por defeito.
-    const naCascata = tabelasNaCascata();
-    expect(naCascata.length).toBeGreaterThanOrEqual(5);
-    expect(naCascata).toContain("contacts");
+  it("CONTROL: the cascade was read from the bank and has body", () => {
+
+
+    const inCascata = tablesInCascata();
+    expect(inCascata.length).toBeGreaterThanOrEqual(5);
+    expect(inCascata).toContain("contacts");
   });
 
-  it("CONTROLE: o redator0227 ativo alcança ai_reply_drafts pelo corpo instalado", () => {
-    expect(tabelasNaCascata()).toContain("ai_reply_drafts");
+  it("CONTROL: active drafter0227 reaches ai_reply_drafts by installed body", () => {
+    expect(tablesInCascata()).toContain("ai_reply_drafts");
   });
 
-  it("nenhuma tabela NOVA guarda dado de pessoa fora da cascata", () => {
-    const escopo = tabelasComDadoDePessoa();
-    const cobertas = new Set(tabelasNaCascata());
-    const foraDaCascata = escopo.filter((t) => !cobertas.has(t));
-    const novas = foraDaCascata.filter((t) => !(t in DIVIDA_LGPD_CONHECIDA));
+  it("no NEW table stores person data outside the cascade", () => {
+    const scope = tablesWithDadoOfPerson();
+    const cobertas = new Set(tablesInCascata());
+    const outOfCascata = scope.filter((t) => !cobertas.has(t));
+    const newValues = outOfCascata.filter((t) => !(t in DEBT_LGPD_KNOWN));
 
     expect(
-      novas,
+      newValues,
       "Tabela com FK para `contacts` e coluna de conteúdo pessoal, fora de " +
         "`fn_lgpd_cascade_redact_contact`. Anonimizar devolve SUCESSO e o dado " +
         "continua legível — a falha é muda e o SLA é marcado como cumprido. " +
@@ -134,11 +134,11 @@ describe("LGPD: a cascata alcança toda tabela que guarda dado de pessoa", () =>
     ).toEqual([]);
   });
 
-  it("CATRACA: a dívida não guarda tabela que já foi consertada nem que não existe", () => {
-    const escopo = new Set(tabelasComDadoDePessoa());
-    const cobertas = new Set(tabelasNaCascata());
-    const obsoletas = Object.keys(DIVIDA_LGPD_CONHECIDA).filter(
-      (t) => !escopo.has(t) || cobertas.has(t),
+  it("RATCHET: debt does not keep a table that has already been fixed or that does not exist", () => {
+    const scope = new Set(tablesWithDadoOfPerson());
+    const cobertas = new Set(tablesInCascata());
+    const obsoletas = Object.keys(DEBT_LGPD_KNOWN).filter(
+      (t) => !scope.has(t) || cobertas.has(t),
     );
     expect(
       obsoletas,
@@ -148,10 +148,10 @@ describe("LGPD: a cascata alcança toda tabela que guarda dado de pessoa", () =>
     ).toEqual([]);
   });
 
-  it("CATRACA: toda entrada da dívida tem razão escrita", () => {
-    const semRazao = Object.entries(DIVIDA_LGPD_CONHECIDA)
-      .filter(([, razao]) => razao.trim().length < 40)
+  it("RATCHET: every debt entry has a written reason", () => {
+    const withoutReason = Object.entries(DEBT_LGPD_KNOWN)
+      .filter(([, reason]) => reason.trim().length < 40)
       .map(([t]) => t);
-    expect(semRazao, "Entrada sem justificativa — lista à mão sem razão é o defeito de novo.").toEqual([]);
+    expect(withoutReason, "Entrada sem justificativa — lista à mão sem razão é o defeito de novo.").toEqual([]);
   });
 });

@@ -14,22 +14,22 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-const LIDO = "d0d0d0d0-0419-4000-8000-000000000001";
-const CORPO = "d0d0d0d0-0419-4000-8000-000000000002";
-const OUTRO = "d0d0d0d0-0419-4000-8000-000000000003";
-const CONSUMO = "d0d0d0d0-0419-4000-8000-000000000004";
+const READ = "d0d0d0d0-0419-4000-8000-000000000001";
+const BODY = "d0d0d0d0-0419-4000-8000-000000000002";
+const OTHER = "d0d0d0d0-0419-4000-8000-000000000003";
+const CONSUMPTION = "d0d0d0d0-0419-4000-8000-000000000004";
 
-const contar = (id: string) => `select count(*) from public.conversation_drafts where id = '${id}';`;
+const count = (id: string) => `select count(*) from public.conversation_drafts where id = '${id}';`;
 
-function inserir(comToken = false): string {
+function insert(withToken = false): string {
   return `insert into public.conversation_drafts
-    (organization_id, conversation_id, body, source, expires_at${comToken ? ", created_by_api_token_id" : ""})
-    values ('${GOV_ORG}', '${GOV_CONV_UNASSIGNED}', 'sugerido', 'erp', now() + interval '1 hour'${comToken ? ", gen_random_uuid()" : ""})`;
+    (organization_id, conversation_id, body, source, expires_at${withToken ? ", created_by_api_token_id" : ""})
+    values ('${GOV_ORG}', '${GOV_CONV_UNASSIGNED}', 'sugerido', 'erp', now() + interval '1 hour'${withToken ? ", gen_random_uuid()" : ""})`;
 }
 
-function consumir(id: string, por: string): string {
+function consume(id: string, by: string): string {
   return `update public.conversation_drafts
-     set consumed_at = now(), consumed_by_user_id = '${por}'
+     set consumed_at = now(), consumed_by_user_id = '${by}'
    where id = '${id}'`;
 }
 
@@ -37,61 +37,61 @@ beforeAll(() => {
   seedGov();
   sql(`
     insert into public.conversation_drafts (id, organization_id, conversation_id, body, source, expires_at) values
-      ('${LIDO}',    '${GOV_ORG}', '${GOV_CONV_UNASSIGNED}', 'a', 'erp', now() + interval '1 hour'),
-      ('${CORPO}',   '${GOV_ORG}', '${GOV_CONV_UNASSIGNED}', 'b', 'erp', now() + interval '1 hour'),
-      ('${OUTRO}',   '${GOV_ORG}', '${GOV_CONV_UNASSIGNED}', 'c', 'erp', now() + interval '1 hour'),
-      ('${CONSUMO}', '${GOV_ORG}', '${GOV_CONV_UNASSIGNED}', 'd', 'erp', now() + interval '1 hour')
+      ('${READ}',    '${GOV_ORG}', '${GOV_CONV_UNASSIGNED}', 'a', 'erp', now() + interval '1 hour'),
+      ('${BODY}',   '${GOV_ORG}', '${GOV_CONV_UNASSIGNED}', 'b', 'erp', now() + interval '1 hour'),
+      ('${OTHER}',   '${GOV_ORG}', '${GOV_CONV_UNASSIGNED}', 'c', 'erp', now() + interval '1 hour'),
+      ('${CONSUMPTION}', '${GOV_ORG}', '${GOV_CONV_UNASSIGNED}', 'd', 'erp', now() + interval '1 hour')
       on conflict (id) do nothing;
   `);
 });
 
-describe("0419 — conversation_drafts: papel por operação", () => {
-  it("viewer NÃO lê o rascunho", () => {
-    expect(countAs(GOV_VIEWER, contar(LIDO))).toBe(0);
+describe("0419 — conversation_drafts: role per operation", () => {
+  it("viewer DOES NOT read the draft", () => {
+    expect(countAs(GOV_VIEWER, count(READ))).toBe(0);
   });
 
-  it("CONTROLE POSITIVO: agent, manager e admin leem", () => {
-    expect(countAs(GOV_AGENT_A, contar(LIDO))).toBe(1);
-    expect(countAs(GOV_MANAGER, contar(LIDO))).toBe(1);
-    expect(countAs(GOV_ADMIN, contar(LIDO))).toBe(1);
+  it("POSITIVE CONTROL: agent, manager and admin read", () => {
+    expect(countAs(GOV_AGENT_A, count(READ))).toBe(1);
+    expect(countAs(GOV_MANAGER, count(READ))).toBe(1);
+    expect(countAs(GOV_ADMIN, count(READ))).toBe(1);
   });
 
-  it("viewer NÃO cria rascunho", () => {
-    expect(writeCountAs(GOV_VIEWER, inserir())).toBe(0);
+  it("viewer DOES NOT create draft", () => {
+    expect(writeCountAs(GOV_VIEWER, insert())).toBe(0);
   });
 
-  it("CONTROLE POSITIVO: agent cria rascunho pela sessão", () => {
-    expect(writeCountAs(GOV_AGENT_A, inserir())).toBe(1);
+  it("POSITIVE CONTROL: agent creates draft across the session", () => {
+    expect(writeCountAs(GOV_AGENT_A, insert())).toBe(1);
   });
 
-  it("agent NÃO forja a origem de token", () => {
-    expect(writeCountAs(GOV_AGENT_A, inserir(true))).toBe(0);
+  it("agent does NOT forge token origin", () => {
+    expect(writeCountAs(GOV_AGENT_A, insert(true))).toBe(0);
   });
 
-  it("agent NÃO edita o corpo sem consumir", () => {
+  it("agent DOES NOT edit the body without consuming", () => {
     expect(
-      writeCountAs(GOV_AGENT_A, `update public.conversation_drafts set body = 'forjado' where id = '${CORPO}'`),
+      writeCountAs(GOV_AGENT_A, `update public.conversation_drafts set body = 'forjado' where id = '${BODY}'`),
     ).toBe(0);
-    expect(sql(`select body from public.conversation_drafts where id = '${CORPO}';`)).toBe("b");
+    expect(sql(`select body from public.conversation_drafts where id = '${BODY}';`)).toBe("b");
   });
 
-  it("agent NÃO consome em nome de outro atendente", () => {
-    expect(writeCountAs(GOV_AGENT_A, consumir(OUTRO, GOV_AGENT_B))).toBe(0);
+  it("agent DOES NOT consume on behalf of another agent", () => {
+    expect(writeCountAs(GOV_AGENT_A, consume(OTHER, GOV_AGENT_B))).toBe(0);
   });
 
-  it("viewer NÃO consome", () => {
-    expect(writeCountAs(GOV_VIEWER, consumir(CONSUMO, GOV_VIEWER))).toBe(0);
+  it("viewer DOES NOT consume", () => {
+    expect(writeCountAs(GOV_VIEWER, consume(CONSUMPTION, GOV_VIEWER))).toBe(0);
   });
 
-  it("CONTROLE POSITIVO: agent consome como ele mesmo — e só uma vez", () => {
-    expect(writeCountAs(GOV_AGENT_A, `${consumir(CONSUMO, GOV_AGENT_A)} and consumed_at is null`)).toBe(1);
-    expect(writeCountAs(GOV_AGENT_A, consumir(CONSUMO, GOV_AGENT_A))).toBe(0);
+  it("POSITIVE CONTROL: agent consumes as himself — and only once", () => {
+    expect(writeCountAs(GOV_AGENT_A, `${consume(CONSUMPTION, GOV_AGENT_A)} and consumed_at is null`)).toBe(1);
+    expect(writeCountAs(GOV_AGENT_A, consume(CONSUMPTION, GOV_AGENT_A))).toBe(0);
   });
 
-  it("ninguém apaga pela sessão — nem admin (sem GRANT de DELETE)", () => {
+  it("no one deletes through the session — not even admin (without DELETE GRANT)", () => {
     expect(() =>
-      writeCountAs(GOV_ADMIN, `delete from public.conversation_drafts where id = '${CORPO}'`),
+      writeCountAs(GOV_ADMIN, `delete from public.conversation_drafts where id = '${BODY}'`),
     ).toThrow(/permission denied/);
-    expect(sql(contar(CORPO))).toBe("1");
+    expect(sql(count(BODY))).toBe("1");
   });
 });

@@ -1,5 +1,5 @@
 ---
-title: Empty States & Errors — Catálogo
+title: Empty States & Errors — Catalog
 parent: README.md
 fonte: Sub-PRDs + UX research
 version: 0.1
@@ -8,253 +8,253 @@ date: 2026-04-28
 
 # 06 — Empty States & Errors
 
-> Catálogo padronizado em PT-BR. Toda tela com estado `empty | error | no-permission | loading-failed` deve usar uma destas composições. Ícones do Phosphor Icons (consistência com design-system base).
+> Standardized catalog in PT-BR. Every screen with state `empty | error | no-permission | loading-failed` must use one of these compositions. Phosphor Icons icons (consistency with base design-system).
 
-## Princípios
+## Principles
 
-1. **Sempre dizer o porquê**: nunca "Erro" sem motivo acionável.
-2. **Sempre oferecer ação**: primária + secundária quando possível.
-3. **Tom direto, não infantil**: "Sem conversas" > "Ops! Nenhuma conversa por aqui :)".
+1. **Always say why**: Never "Error" without actionable reason.
+2. **Always offer action**: primary + secondary when possible.
+3. **Direct tone, not childish**: "No conversations" > "Oops! No conversations here :)".
 4. **Request ID em erros server**: facilita suporte (Sub-PRD 01 §3.8).
-5. **Reduce-motion respeitado**: sem ilustrações animadas pra quem optou.
+5. **Reduce-motion respected**: no animated illustrations for those who opted.
 
-## Formato de cada entrada
+## Format of each entry
 
-`Tela / contexto` · **Ícone Phosphor** · **Headline** · **Sub-copy** · **Ação primária** · **Ação secundária**
+`Tela / contexto` · **Phosphor Icon** · **Headline** · **Sub-copy** · **Primary Action** · **Secondary Action**
 
 ---
 
 ## A. Empty states (estado vazio benigno)
 
 ### A1. Primeira conversa — `/app/inbox`
-- Ícone: `ChatCircleDots`
-- Headline: **Nenhuma conversa ainda**
-- Sub-copy: Quando um cliente mandar mensagem no WhatsApp, ela aparece aqui. Verifique se o número está conectado.
-- Primária: `Ver conexão WhatsApp` → `/app/integrations/whatsapp`
-- Secundária: `Convidar atendentes` → `/app/team/invite`
+- Icon: `ChatCircleDots`
+- Headline: **No conversation yet**
+- Sub-copy: When a customer sends a message to WhatsApp, it appears here. Check if the number is connected.
+- Primary: `Ver conexão WhatsApp` → `/app/integrations/whatsapp`
+- Secondary: `Convidar atendentes` → `/app/team/invite`
 
-### A2. Filtro sem resultados — `/app/inbox?filter=unread`
-- Ícone: `MagnifyingGlass`
-- Headline: **Sem mensagens não lidas**
-- Sub-copy: Você está em dia. Quer ver todas as conversas?
-- Primária: `Ver todas` → reset filter
-- Secundária: —
+### A2. Filter with no results — `/app/inbox?filter=unread`
+- Icon: `MagnifyingGlass`
+- Headline: **No unread messages**
+- Sub-copy: You're up to date. Want to see all conversations?
+- Primary: `Ver todas` → reset filter
+- Secondary: —
 
-### A3. Pipeline vazio — `/app/pipelines/[id]`
-- Ícone: `Kanban`
-- Headline: **Sem cards neste pipeline**
-- Sub-copy: Pedidos chegam automaticamente quando a Nuvemshop confirma vendas. Você também pode criar manualmente.
-- Primária: `Criar lead manual`
-- Secundária: `Ver conexão Nuvemshop` → `/app/integrations/nuvemshop`
+### A3. Empty pipeline — `/app/pipelines/[id]`
+- Icon: `Kanban`
+- Headline: **No cards in this pipeline**
+- Sub-copy: Orders arrive automatically when Nuvemshop confirms sales. You can also create manually.
+- Primary: `Criar lead manual`
+- Secondary: `Ver conexão Nuvemshop` → `/app/integrations/nuvemshop`
 
 ### A4. Coluna Kanban vazia (inline)
-- Ícone: `ArrowDown` cinza claro
-- Headline: **Arraste cards pra cá**
+- Icon: `ArrowDown` light gray
+- Headline: **Drag cards here**
 - Sub-copy: —
-- Sem CTAs (estado decorativo).
+- Without CTAs (decorative state).
 
-### A5. Lista de contacts vazia — `/app/contacts`
-- Ícone: `Users`
-- Headline: **Nenhum contato**
-- Sub-copy: Contatos são criados automaticamente quando você recebe mensagens ou sincroniza pedidos da Nuvemshop.
-- Primária: `Criar contato manual`
-- Secundária: `Sincronizar Nuvemshop` → `/app/integrations/nuvemshop/sync`
+### A5. Empty contact list — `/app/contacts`
+- Icon: `Users`
+- Headline: **No contact**
+- Sub-copy: Contacts are automatically created when you receive messages or sync orders from Nuvemshop.
+- Primary: `Criar contato manual`
+- Secondary: `Sincronizar Nuvemshop` → `/app/integrations/nuvemshop/sync`
 
 ### A6. Audit log vazio — `/app/audit`
-- Ícone: `ListMagnifyingGlass`
-- Headline: **Nenhuma ação registrada no período**
+- Icon: `ListMagnifyingGlass`
+- Headline: **No actions recorded in the period**
 - Sub-copy: Tente expandir o intervalo de datas ou remover filtros.
-- Primária: `Limpar filtros`
-- Secundária: —
+- Primary: `Limpar filtros`
+- Secondary: —
 
-### A7. LGPD sem pedidos — `/app/lgpd/requests`
-- Ícone: `ShieldCheck`
+### A7. LGPD no orders — `/app/lgpd/requests`
+- Icon: `ShieldCheck`
 - Headline: **Nenhum pedido LGPD pendente**
-- Sub-copy: Pedidos chegam via Nuvemshop ou direto pelo titular. Você terá D+7 (export) ou D+15 (anonimização) pra responder.
-- Primária: `Solicitar anonimização manual` → `/app/lgpd/redact`
-- Secundária: `Ver framework LGPD` (link doc)
+- Sub-copy: Orders arrive via Nuvemshop or directly from the owner. You will have D+7 (export) or D+15 (anonymization) to respond.
+- Primary: `Solicitar anonimização manual` → `/app/lgpd/redact`
+- Secondary: `Ver framework LGPD` (doc link)
 
 ### A8. Merge queue vazia — `/app/contacts/merge-queue`
-- Ícone: `GitMerge`
-- Headline: **Nada pra mesclar**
-- Sub-copy: Quando o sistema encontrar contatos potencialmente duplicados, eles aparecem aqui pra você decidir.
-- Sem CTAs.
+- Icon: `GitMerge`
+- Headline: **Nothing to merge**
+- Sub-copy: When the system finds potentially duplicate contacts, they appear here for you to decide.
+- Without CTAs.
 
-### A9. Sem sessões WhatsApp — `/app/integrations/whatsapp`
-- Ícone: `WhatsappLogo`
-- Headline: **Nenhum número conectado**
-- Sub-copy: Conecte um número WhatsApp pra começar a receber mensagens. Recomendamos número exclusivo, não pessoal.
-- Primária: `Conectar número` → `/app/integrations/whatsapp/new`
-- Secundária: `Ler boas práticas anti-banimento` (link doc)
+### A9. No sessions WhatsApp — `/app/integrations/whatsapp`
+- Icon: `WhatsappLogo`
+- Headline: **No number connected**
+- Sub-copy: Connect a number WhatsApp to start receiving messages. We recommend unique number, not personal.
+- Primary: `Conectar número` → `/app/integrations/whatsapp/new`
+- Secondary: `Ler boas práticas anti-banimento` (doc link)
 
 ### A10. AI usage 0 — `/app/ai/usage`
-- Ícone: `Robot`
-- Headline: **Sem uso de IA neste mês**
-- Sub-copy: A IA começa a responder assim que você conecta um número WhatsApp e ativa um agent.
-- Primária: `Configurar agent` → `/app/ai/agents`
-- Secundária: —
+- Icon: `Robot`
+- Headline: **No use of AI this month**
+- Sub-copy: The AI starts responding as soon as you connect a WhatsApp number and activate an agent.
+- Primary: `Configurar agent` → `/app/ai/agents`
+- Secondary: —
 
 ---
 
-## B. Errors (falha do sistema)
+## B. Errors (system failure)
 
-### B1. 404 — Página não encontrada — `/_not-found`
-- Ícone: `Question`
-- Headline: **Não encontramos essa página**
-- Sub-copy: O endereço pode estar errado ou o item pode ter sido removido.
-- Primária: `Voltar pra inbox` → `/app/inbox`
-- Secundária: `Ir pra início` → `/`
+### B1. 404 — Page not found — `/_not-found`
+- Icon: `Question`
+- Headline: **We couldn't find this page**
+- Sub-copy: The address may be wrong or the item may have been removed.
+- Primary: `Voltar pra inbox` → `/app/inbox`
+- Secondary: `Ir pra início` → `/`
 
-### B2. 403 — Sem permissão — `/403`
-- Ícone: `Lock`
-- Headline: **Você não tem acesso a esta área**
-- Sub-copy: Seu papel atual (`{role}`) não permite ver isso. Peça ao admin do tenant pra conceder acesso.
-- Primária: `Voltar` → router.back()
-- Secundária: `Ir pra inbox` → `/app/inbox`
+### B2. 403 — No permission — `/403`
+- Icon: `Lock`
+- Headline: **You do not have access to this area**
+- Sub-copy: Your current role (`{role}`) does not allow you to see this. Ask the tenant admin to grant access.
+- Primary: `Voltar` → router.back()
+- Secondary: `Ir pra inbox` → `/app/inbox`
 
-### B3. 500 — Erro de servidor — `/_error`
-- Ícone: `Warning`
-- Headline: **Algo deu errado do nosso lado**
-- Sub-copy: Já fomos notificados. Se persistir, mande este código pro suporte: **`{request_id}`**
-- Primária: `Tentar novamente` → reload
-- Secundária: `Voltar pra inbox` → `/app/inbox`
+### B3. 500 — Server error — `/_error`
+- Icon: `Warning`
+- Headline: **Something went wrong on our end**
+- Sub-copy: We have already been notified. If it persists, send this code to support: **`{request_id}`**
+- Primary: `Tentar novamente` → reload
+- Secondary: `Voltar pra inbox` → `/app/inbox`
 
-### B4. 503 — Serviço indisponível — `/503`
-- Ícone: `CloudSlash`
-- Headline: **Estamos com instabilidade agora**
-- Sub-copy: Algumas dependências estão fora do ar. Mensagens novas podem demorar pra aparecer. Acompanhe o status: status.deskcomm.com
-- Primária: `Tentar novamente em 30s`
-- Secundária: `Ver status` → external link
+### B4. 503 — Service unavailable — `/503`
+- Icon: `CloudSlash`
+- Headline: **We are experiencing instability now**
+- Sub-copy: Some dependencies are down. New messages may take a while to appear. Track status: status.deskcomm.com
+- Primary: `Tentar novamente em 30s`
+- Secondary: `Ver status` → external link
 
-### B5. Network offline — banner global PWA-like
-- Ícone: `WifiSlash`
-- Headline: **Sem internet**
-- Sub-copy: Suas mudanças serão enviadas quando a conexão voltar.
-- Banner persistente top-of-page até reconectar; sem botões.
+### B5. Network offline — PWA-like global banner
+- Icon: `WifiSlash`
+- Headline: **No internet**
+- Sub-copy: Your changes will be sent when the connection returns.
+- Persistent top-of-page banner until reconnected; no buttons.
 
-### B6. Permission denied (modal contextual)
-- Ícone: `Lock`
-- Headline: **Ação não permitida**
-- Sub-copy: Seu papel `{role}` não pode `{action}`. Peça pro admin do tenant.
-- Primária: `Entendi`
-- Secundária: —
+### B6. Permission denied (contextual modal)
+- Icon: `Lock`
+- Headline: **Action not allowed**
+- Sub-copy: Your role `{role}` cannot `{action}`. Ask the tenant admin.
+- Primary: `Entendi`
+- Secondary: —
 
-### B7. Subscription expired (Fase SaaS)
-- Ícone: `CreditCard`
-- Headline: **Assinatura expirada**
-- Sub-copy: Reative a assinatura pra continuar atendendo. Suas conversas estão preservadas.
-- Primária: `Atualizar pagamento` → `/app/settings/billing`
-- Secundária: `Falar com suporte`
+### B7. Subscription expired (SaaS Phase)
+- Icon: `CreditCard`
+- Headline: **Subscription expired**
+- Sub-copy: Reactivate the subscription to continue serving. Their conversations are preserved.
+- Primary: `Atualizar pagamento` → `/app/settings/billing`
+- Secondary: `Falar com suporte`
 
-### B8. Realtime reconnecting — banner inline (Sub-PRD 04 §3.12)
-- Ícone: `ArrowsClockwise` (animado, exceto reduce-motion)
-- Headline: **Reconectando…**
-- Sub-copy: Mensagens novas vão aparecer assim que a conexão voltar.
-- Banner amarelo top-of-content, dismissível após reconexão (vira verde "Reconectado" 3s).
+### B8. Realtime reconnecting — inline banner (Sub-PRD 04 §3.12)
+- Icon: `ArrowsClockwise` (animated except reduce-motion)
+- Headline: **Reconnecting…**
+- Sub-copy: New messages will appear as soon as the connection returns.
+- Yellow top-of-content banner, dismissible after reconnection (turns green "Reconnected" 3s).
 
-### B9. WAHA session FAILED — banner em sessão
-- Ícone: `WhatsappLogo` cinza + badge erro
-- Headline: **Sessão {phone} caiu**
-- Sub-copy: O WhatsApp Web foi desconectado no telefone. Refaça o pareamento pra continuar.
-- Primária: `Reconectar QR` → `/app/integrations/whatsapp/[id]/qr`
-- Secundária: `Ver runbook` (link)
+### B9. WAHA session FAILED — banner in session
+- Icon: `WhatsappLogo` gray + error badge
+- Headline: **Session {phone} crashed**
+- Sub-copy: WhatsApp Web has been disconnected on the phone. Re-pair to continue.
+- Primary: `Reconectar QR` → `/app/integrations/whatsapp/[id]/qr`
+- Secondary: `Ver runbook` (link)
 
 ### B10. Nuvemshop token_expired
-- Ícone: `Storefront` + warning
-- Headline: **Conexão com Nuvemshop expirou**
-- Sub-copy: Pedidos novos não estão sendo importados. Reconecte em 1 minuto.
-- Primária: `Reconectar` → `/app/integrations/nuvemshop/connect`
-- Secundária: `Ignorar até amanhã`
+- Icon: `Storefront` + warning
+- Headline: **Connection to Nuvemshop has expired**
+- Sub-copy: New orders are not being imported. Reconnect in 1 minute.
+- Primary: `Reconectar` → `/app/integrations/nuvemshop/connect`
+- Secondary: `Ignorar até amanhã`
 
 ### B11. AI budget exhausted
-- Ícone: `Robot` + warning
-- Headline: **Orçamento mensal de IA atingido**
-- Sub-copy: Bot está {throttle: respondendo só com modelo econômico | desligado}. Aumente o limite ou aguarde dia 1º.
-- Primária: `Aumentar limite` → `/app/ai/budget`
-- Secundária: `Manter desligado`
+- Icon: `Robot` + warning
+- Headline: **Monthly AI Budget Reached**
+- Sub-copy: Bot is {throttle: responding only with economic model | off}. Increase the limit or wait for the 1st.
+- Primary: `Aumentar limite` → `/app/ai/budget`
+- Secondary: `Manter desligado`
 
-### B12. LGPD request expired (D+7 estourado)
-- Ícone: `Clock` vermelho
-- Headline: **SLA estourado — D+{N}**
-- Sub-copy: Este pedido deveria ter sido respondido em D+7. Escale pro super-admin imediatamente.
-- Primária: `Aprovar agora`
-- Secundária: `Notificar super-admin`
+### B12. LGPD request expired (D+7 overflowed)
+- Icon: `Clock` red
+- Headline: **SLA exceeded — D+{N}**
+- Sub-copy: This request should have been answered on D+7. Escalate to super-admin immediately.
+- Primary: `Aprovar agora`
+- Secondary: `Notificar super-admin`
 
-### B13. Idempotency conflict (mostrado em form)
-- Ícone: `Warning`
-- Headline: **Já enviamos esta operação antes**
-- Sub-copy: Use idempotency-key diferente ou recarregue a página.
-- Primária: `Recarregar`
-- Secundária: —
+### B13. Idempotency conflict (shown in form)
+- Icon: `Warning`
+- Headline: **We have submitted this operation before**
+- Sub-copy: Use different idempotency-key or reload the page.
+- Primary: `Recarregar`
+- Secondary: —
 
-### B14. Rate limit excedido
-- Ícone: `HourglassMedium`
-- Headline: **Muitas requisições**
-- Sub-copy: Aguarde {retry_after}s e tente de novo.
-- Banner inline que conta regressivamente.
+### B14. Rate limit exceeded
+- Icon: `HourglassMedium`
+- Headline: **Too many requests**
+- Sub-copy: Please wait {retry_after}s and try again.
+- Inline banner that counts down.
 
 ### B15. Drag-drop conflict (toast)
-- Ícone: `ArrowsClockwise`
-- Headline: **Card mudou enquanto você arrastava**
-- Sub-copy: Atualizamos a posição. Tente arrastar de novo se necessário.
-- Toast 5s, sem ação.
+- Icon: `ArrowsClockwise`
+- Headline: **Card changed while dragging**
+- Sub-copy: We update the position. Try dragging again if necessary.
+- Toast 5s, no action.
 
 ### B16. Send failed (bubble-level)
-- Ícone: `WarningCircle` em vermelho dentro do bubble
-- Headline (inline): **Falha ao enviar**
-- Sub-copy (tooltip): {error_code} — toque pra reenviar
-- Primária: tap reenvia
-- Secundária: long-press → menu "Excluir"
+- Icon: `WarningCircle` in red inside the bubble
+- Headline (inline): **Failed to send**
+- Sub-copy (tooltip): {error_code} — tap to resend
+- Primary: tap resend
+- Secondary: long-press → "Delete" menu
 
 ---
 
-## C. Estados especiais (não são empty nem error)
+## C. Special states (not empty or error)
 
 ### C1. Loading (skeleton)
-- Padrão: skeleton blocks com `animate-pulse` (`prefers-reduced-motion: no-preference`); estáticos pra reduce-motion.
-- Threshold pra mostrar: >300ms (evita flash em rede rápida).
+- Default: skeleton blocks with `animate-pulse` (`prefers-reduced-motion: no-preference`); static to reduce-motion.
+- Threshold to display: >300ms (avoids flash on fast network).
 
 ### C2. Optimistic UI failed (rollback)
-- Toast 5s "Não conseguimos salvar — desfizemos a mudança"
-- Sem botão; só informativo.
+- Toast 5s "We couldn't save — we undo the change"
+- No button; just informative.
 
-### C3. No-permission inline (campo desabilitado)
-- Tooltip: "Apenas {role+} pode editar"
+### C3. No-permission inline (field disabled)
+- Tooltip: "Only {role+} can edit"
 - Cursor `not-allowed`.
 
 ### C4. Anonymized contact opened
-- Banner roxo top: **Contato anonimizado em {date}** — Os dados pessoais foram removidos por solicitação LGPD.
-- Sem CTAs (irreversível).
+- Top purple banner: **Contact anonymized on {date}** — Personal data was removed at LGPD's request.
+- Without CTAs (irreversible).
 
 ### C5. Blocked contact (STOP detected)
-- Banner vermelho-claro: **Cliente solicitou parar (STOP)** — Envios automáticos estão bloqueados. Você ainda pode responder manualmente.
-- Primária: `Desbloquear` (manager+)
+- Light red banner: **Customer requested STOP** — Automatic shipments are blocked. You can still respond manually.
+- Primary: `Desbloquear` (manager+)
 
 ### C6. Manager mode supervisor
-- Banner roxo: **Modo Supervisor** — Composer desabilitado. Suas visualizações estão sendo auditadas.
-- Sem CTAs.
+- Purple banner: **Supervisor Mode** — Composer disabled. Your views are being audited.
+- Without CTAs.
 
 ### C7. Window 24h expired
-- Banner amber no header da thread: **Última mensagem do cliente há {N}h** — Envios fora da janela de 24h podem violar a política do WhatsApp.
-- Primária: continua permitindo envio (não bloqueia)
+- Amber banner in thread header: **Last message from customer {N}h ago** — Submissions outside the 24-hour window may violate WhatsApp policy.
+- Primary: continues to allow sending (does not block)
 
 ---
 
 ## D. Tom de voz padronizado (PT-BR)
 
-| Não usar | Usar |
+| Do not use | Use |
 |---|---|
-| "Ops! Algo deu errado :(" | "Algo deu errado do nosso lado" |
-| "Você não pode fazer isso" | "Seu papel atual não permite" |
-| "Recarregue a página" | "Tente novamente" |
-| "Erro 500" sem contexto | "Algo deu errado — código {request_id}" |
-| Emojis em erros | Texto + ícone Phosphor |
+| "Oops! Something went wrong :(" | "Something went wrong on our side" |
+| "You Can't Do This" | "Your current role doesn't allow it" |
+| "Reload the page" | "Try again" |
+| "Error 500" without context | "Something went wrong — code {request_id}" |
+| Emojis in errors | Text + Phosphor icon |
 | Frases passivas longas | Frases curtas, ativas |
 
-## E. Acessibilidade dos estados
+## E. Accessibility of the states
 
-- Empty/error têm `role="status"` (anúncio screen reader)
-- Banners de reconexão têm `role="alert"` + `aria-live="polite"`
-- Toasts têm `role="status"` ou `role="alert"` conforme severidade
-- Foco move pra ação primária quando estado vira ativo
-- Cores nunca são o único sinal: ícone + texto + cor
+- Empty/error have `role="status"` (screen reader ad)
+- Reconnect banners have `role="alert"` + `aria-live="polite"`
+- Toasts have `role="status"` or `role="alert"` depending on severity
+- Focus moves to primary action when status becomes active
+- Colors are never the only signal: icon + text + color

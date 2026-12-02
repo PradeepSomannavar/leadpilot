@@ -12,8 +12,8 @@ function getRedis(): Redis | null {
   if (_redis) return _redis;
   const url = env.UPSTASH_REDIS_REST_URL;
   const token = env.UPSTASH_REDIS_REST_TOKEN;
-  // A FORMA do valor é conferida antes de virar cliente. Sem isto, um `.env`
-  // com as aspas sobrando constrói um cliente que falha em TODA chamada:
+
+
   const config = validarConfigRedisRest(url, token);
   if (!config.ok) {
     if (!_fallbackWarned) {
@@ -24,8 +24,8 @@ function getRedis(): Redis | null {
     }
     return null;
   }
-  // `retry: false`: com Redis inalcançável (URL errada, rede caída), o default
-  // do SDK re-tenta com backoff e cada chamada passa a custar SEGUNDOS.
+
+
   _redis = new Redis({ url, token, retry: false });
   return _redis;
 }
@@ -36,21 +36,21 @@ interface MemBucket {
 }
 const _memBuckets = new Map<string, MemBucket>();
 
-/** VARREDURA DAS JANELAS VENCIDAS — sem ela o mapa cresce para sempre. */
-const VARRE_A_CADA = 128;
-let _chamadasDesdeAVarredura = 0;
 
-function varrerVencidas(agora: number): void {
-  for (const [chave, balde] of _memBuckets) {
-    if (balde.expiresAt <= agora) _memBuckets.delete(chave);
+const SCAN_EVERY = 128;
+let _callsSinceScan = 0;
+
+function scanExpired(now: number): void {
+  for (const [key, bucket] of _memBuckets) {
+    if (bucket.expiresAt <= now) _memBuckets.delete(key);
   }
 }
 
 function memIncrement(key: string, windowSec: number): number {
   const now = Date.now();
-  if (++_chamadasDesdeAVarredura >= VARRE_A_CADA) {
-    _chamadasDesdeAVarredura = 0;
-    varrerVencidas(now);
+  if (++_callsSinceScan >= SCAN_EVERY) {
+    _callsSinceScan = 0;
+    scanExpired(now);
   }
   const existing = _memBuckets.get(key);
   if (!existing || existing.expiresAt <= now) {
@@ -61,7 +61,7 @@ function memIncrement(key: string, windowSec: number): number {
   return existing.count;
 }
 
-/** Só para teste: quantas chaves o contador em memória guarda NESTE instante. */
+
 export function __chavesEmMemoriaParaTeste(): number {
   return _memBuckets.size;
 }
@@ -112,24 +112,24 @@ export async function checkRateLimit(
   };
 }
 
-/** Lê o contador SEM incrementar (issue #64). */
+
 export async function peekRateLimit(bucket: string, windowSec: number): Promise<number> {
   const windowStart = Math.floor(Date.now() / (windowSec * 1000));
   const key = `${bucket}:${windowStart}`;
 
-  const emMemoria = (): number => {
+  const inMemory = (): number => {
     const existing = _memBuckets.get(key);
     return !existing || existing.expiresAt <= Date.now() ? 0 : existing.count;
   };
 
   const redis = getRedis();
-  if (!redis) return emMemoria();
+  if (!redis) return inMemory();
   try {
     const value = await redis.get<number | string>(key);
-    const noRedis = value == null ? 0 : Number(value);
-    // O MAIOR DOS DOIS, e não o do Redis — issue #185.
-    return Math.max(noRedis, emMemoria());
+    const inRedis = value == null ? 0 : Number(value);
+
+    return Math.max(inRedis, inMemory());
   } catch {
-    return emMemoria();
+    return inMemory();
   }
 }

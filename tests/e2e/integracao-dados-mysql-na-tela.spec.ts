@@ -10,19 +10,19 @@ import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 import { AVISO_ESCRITA } from "../../lib/external-db/dialetos/mysql/grants";
 
-const credenciais = credenciaisSupabaseDeTeste();
-const db = createClient(credenciais.url, credenciais.serviceRole, { auth: { persistSession: false } });
+const credentials = credenciaisSupabaseDeTeste();
+const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 
-const EVIDENCIA = path.join(process.cwd(), "evidence", "banco-externo-mysql-na-tela");
-function evidencia(nome: string): string {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  return path.join(EVIDENCIA, nome);
+const EVIDENCE = path.join(process.cwd(), "evidence", "banco-externo-mysql-na-tela");
+function evidence(name: string): string {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  return path.join(EVIDENCE, name);
 }
 
-const sufixo = randomUUID().slice(0, 6);
-const NOME_MYSQL = `Conexão E2E mysql ${sufixo}`;
-const NOME_PG = `Conexão E2E pg ${sufixo}`;
-const CHAVE_MODULO = "MODULO_BANCO_EXTERNO";
+const suffix = randomUUID().slice(0, 6);
+const NAME_MYSQL = `Conexão E2E mysql ${suffix}`;
+const NAME_PG = `Conexão E2E pg ${suffix}`;
+const KEY_MODULE = "MODULO_BANCO_EXTERNO";
 
 test.use({ viewport: { width: 1600, height: 900 } });
 test.describe.configure({ timeout: 300_000 });
@@ -30,10 +30,10 @@ test.describe.configure({ timeout: 300_000 });
 let creds: CredsE2E;
 let idMysql: string;
 let idPg: string;
-let moduloAntes: string | null = null;
+let moduleBefore: string | null = null;
 
-async function semearConexao(dados: Record<string, unknown>): Promise<string> {
-  const criada = await db
+async function seedConnection(date: Record<string, unknown>): Promise<string> {
+  const created = await db
     .from("external_db_connections")
     .insert({
       organization_id: (await orgId()),
@@ -46,12 +46,12 @@ async function semearConexao(dados: Record<string, unknown>): Promise<string> {
       password_tag: "\\x00",
       source_mode: "list",
       sources: [],
-      ...dados,
+      ...date,
     })
     .select("id")
     .single();
-  if (criada.error ?? !criada.data) throw criada.error ?? new Error("não semeou a conexão");
-  return (criada.data as { id: string }).id;
+  if (created.error ?? !created.data) throw created.error ?? new Error("não semeou a conexão");
+  return (created.data as { id: string }).id;
 }
 
 async function orgId(): Promise<string> {
@@ -63,63 +63,63 @@ async function orgId(): Promise<string> {
 test.beforeAll(async () => {
   creds = lerCreds();
 
-  const modulo = await db.from("platform_config").select("valor").eq("chave", CHAVE_MODULO).maybeSingle();
-  if (modulo.error) throw modulo.error;
-  moduloAntes = (modulo.data?.valor as string | null) ?? null;
-  const ligar = await db
+  const mod = await db.from("platform_config").select("valor").eq("chave", KEY_MODULE).maybeSingle();
+  if (mod.error) throw mod.error;
+  moduleBefore = (mod.data?.valor as string | null) ?? null;
+  const call = await db
     .from("platform_config")
-    .upsert({ chave: CHAVE_MODULO, valor: "ligado", eh_segredo: false, semeado_do_env: false }, { onConflict: "chave" });
-  if (ligar.error) throw ligar.error;
+    .upsert({ chave: KEY_MODULE, valor: "ligado", eh_segredo: false, semeado_do_env: false }, { onConflict: "chave" });
+  if (call.error) throw call.error;
 
-  idMysql = await semearConexao({
-    label: NOME_MYSQL,
+  idMysql = await seedConnection({
+    label: NAME_MYSQL,
     db_type: "mysql",
     port: 3306,
     last_test_ok: true,
     last_test_aviso: AVISO_ESCRITA,
   });
-  idPg = await semearConexao({ label: NOME_PG, db_type: "postgres" });
+  idPg = await seedConnection({ label: NAME_PG, db_type: "postgres" });
 });
 
 test.afterAll(async () => {
   await db.from("external_db_connections").delete().in("id", [idMysql, idPg]);
-  if (moduloAntes === null) {
-    await db.from("platform_config").delete().eq("chave", CHAVE_MODULO);
+  if (moduleBefore === null) {
+    await db.from("platform_config").delete().eq("chave", KEY_MODULE);
   } else {
     await db.from("platform_config").upsert(
-      { chave: CHAVE_MODULO, valor: moduloAntes, eh_segredo: false, semeado_do_env: false },
+      { chave: KEY_MODULE, valor: moduleBefore, eh_segredo: false, semeado_do_env: false },
       { onConflict: "chave" },
     );
   }
 });
 
-test.describe("Motor e aviso na tela", () => {
-  test("1. a lista mostra o selo do motor e o aviso só onde há aviso", async ({ page }) => {
+test.describe("Engine and on-screen warning", () => {
+  test("1. The list shows the engine seal and warning only where there is a warning", async ({ page }) => {
     creds = await loginComoAdmin(page, creds);
     await page.goto("/app/integracao-dados");
-    const cartaoMysql = page.locator("div.p-4", { has: page.getByRole("link", { name: NOME_MYSQL }) });
-    await expect(cartaoMysql.getByText("MySQL", { exact: true })).toBeVisible();
-    await expect(cartaoMysql.getByText(AVISO_ESCRITA)).toBeVisible();
-    const cartaoPg = page.locator("div.p-4", { has: page.getByRole("link", { name: NOME_PG }) });
-    await expect(cartaoPg.getByText("PostgreSQL", { exact: true })).toBeVisible();
-    await expect(cartaoPg.getByText(AVISO_ESCRITA)).toHaveCount(0);
-    await page.screenshot({ path: evidencia("01-lista.png") });
+    const cardMysql = page.locator("div.p-4", { has: page.getByRole("link", { name: NAME_MYSQL }) });
+    await expect(cardMysql.getByText("MySQL", { exact: true })).toBeVisible();
+    await expect(cardMysql.getByText(AVISO_ESCRITA)).toBeVisible();
+    const cardPg = page.locator("div.p-4", { has: page.getByRole("link", { name: NAME_PG }) });
+    await expect(cardPg.getByText("PostgreSQL", { exact: true })).toBeVisible();
+    await expect(cardPg.getByText(AVISO_ESCRITA)).toHaveCount(0);
+    await page.screenshot({ path: evidence("01-lista.png") });
   });
 
-  test("2. editar mostra o motor travado e a porta dele", async ({ page }) => {
+  test("2. edit shows the engine locked and its door", async ({ page }) => {
     creds = await loginComoAdmin(page, creds);
     await page.goto("/app/integracao-dados");
-    const cartaoMysql = page.locator("div.p-4", { has: page.getByRole("link", { name: NOME_MYSQL }) });
-    await cartaoMysql.getByRole("button", { name: "Edit" }).click();
+    const cardMysql = page.locator("div.p-4", { has: page.getByRole("link", { name: NAME_MYSQL }) });
+    await cardMysql.getByRole("button", { name: "Edit" }).click();
     await expect(page.locator("#ext-motor")).toBeDisabled();
     await expect(page.locator("#ext-motor")).toContainText("MySQL");
     await expect(page.getByText(/O tipo de banco não muda depois de criado/)).toBeVisible();
     await expect(page.locator("#ext-port")).toHaveValue("3306");
-    await page.screenshot({ path: evidencia("02-editar.png") });
+    await page.screenshot({ path: evidence("02-editar.png") });
     await page.keyboard.press("Escape");
   });
 
-  test("3. criar sugere a porta do motor, mas não mexe na que a pessoa digitou", async ({ page }) => {
+  test("3. create suggests the engine port, but does not change what the person typed", async ({ page }) => {
     creds = await loginComoAdmin(page, creds);
     await page.goto("/app/integracao-dados");
     await page.getByRole("button", { name: "New connection" }).click();
@@ -132,16 +132,14 @@ test.describe("Motor e aviso na tela", () => {
     await page.getByTestId("como-criar-acesso").locator("summary").click();
     await expect(page.getByTestId("como-criar-acesso").getByText(/CREATE USER 'crm_leitura'/)).toBeVisible();
     await expect(page.getByTestId("como-criar-acesso").getByText(/GRANT SELECT ON NOME_DO_BANCO/)).toBeVisible();
-    // Visível não é caber: com o guia aberto, o comando mais longo já empurrou o
-    // formulário 104px para fora da janela (scrollWidth 639 > clientWidth 510).
-    const largura = await page.getByRole("dialog").evaluate((d) => ({ scrollWidth: d.scrollWidth, clientWidth: d.clientWidth }));
-    expect(largura.scrollWidth, `a janela rola na horizontal: ${JSON.stringify(largura)}`).toBeLessThanOrEqual(largura.clientWidth);
-    await page.screenshot({ path: evidencia("03-guia-aberto.png") });
+    const width = await page.getByRole("dialog").evaluate((d) => ({ scrollWidth: d.scrollWidth, clientWidth: d.clientWidth }));
+    expect(width.scrollWidth, `a janela rola na horizontal: ${JSON.stringify(width)}`).toBeLessThanOrEqual(width.clientWidth);
+    await page.screenshot({ path: evidence("03-guia-aberto.png") });
     await page.locator("#ext-port").fill("3307");
     await page.locator("#ext-motor").click();
     await page.getByRole("option", { name: "PostgreSQL" }).click();
     await expect(page.getByTestId("como-criar-acesso")).toHaveCount(0);
     await expect(page.locator("#ext-port")).toHaveValue("3307");
-    await page.screenshot({ path: evidencia("03-novo.png") });
+    await page.screenshot({ path: evidence("03-novo.png") });
   });
 });

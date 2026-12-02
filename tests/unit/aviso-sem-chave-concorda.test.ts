@@ -7,19 +7,19 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 
 const FORM = readFileSync(join(process.cwd(), "app/onboarding/setup-ai/_form.tsx"), "utf8");
-const PREFIXO = /\{t\("([^"]+)"\)\}\s*\{provedorLegivel\(/.exec(FORM)?.[1];
-const INICIOS_DO_PROVEDOR = ["da", "from the AI chosen for the installation"];
+const PREFIX = /\{t\("([^"]+)"\)\}\s*\{provedorLegivel\(/.exec(FORM)?.[1];
+const INICIOS_OF_PROVIDER = ["da", "from the AI chosen for the installation"];
 
-describe("aviso de onboarding sem chave de IA", () => {
-  it("o formulário ainda monta a frase com um prefixo + provedorLegivel()", () => {
-    expect(PREFIXO, "o padrão t(\"…\") {provedorLegivel(…)} sumiu do _form.tsx").toBeTruthy();
+describe("AI Keyless Onboarding Notice", () => {
+  it("the form still assembles the sentence with a prefix + providerLegivel()", () => {
+    expect(PREFIX, "o padrão t(\"…\") {provedorLegivel(…)} sumiu do _form.tsx").toBeTruthy();
   });
 
-  it.each(IDIOMAS)("%s: o prefixo não termina em preposição (provedorLegivel já traz a sua)", (idioma) => {
-    const prefixo = traduzir(PREFIXO ?? "", idioma).trim();
-    for (const inicio of INICIOS_DO_PROVEDOR) {
-      const frase = `${prefixo} ${traduzir(inicio, idioma)}`;
-      expect(frase).not.toMatch(/\b(de|da|do|del)\s+(de|da|do|del)\b/i);
+  it.each(IDIOMAS)("%s: the prefix does not end in a preposition (providerLegivel already has its own)", (idioma) => {
+    const prefix = traduzir(PREFIX ?? "", idioma).trim();
+    for (const start of INICIOS_OF_PROVIDER) {
+      const phrase = `${prefix} ${traduzir(start, idioma)}`;
+      expect(phrase).not.toMatch(/\b(de|da|do|del)\s+(de|da|do|del)\b/i);
     }
   });
 });

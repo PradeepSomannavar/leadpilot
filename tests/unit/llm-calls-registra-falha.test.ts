@@ -4,7 +4,7 @@ import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 
-function poolQueGrava(paramsDaOrg: Record<string, unknown> = {}) {
+function poolThatWrites(paramsOfOrg: Record<string, unknown> = {}) {
   const inserts: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     if (sql.includes("settings->'llm'")) {
@@ -14,7 +14,7 @@ function poolQueGrava(paramsDaOrg: Record<string, unknown> = {}) {
             llm: {
               provider: "anthropic",
               default_model: "claude-padrao",
-              params: paramsDaOrg,
+              params: paramsOfOrg,
               enabled_models: [],
               monthly_budget_cents: null,
             },
@@ -33,134 +33,134 @@ function poolQueGrava(paramsDaOrg: Record<string, unknown> = {}) {
   return { pool: { query } as never, inserts };
 }
 
-/** Registry cuja fábrica devolve um modelo que SEMPRE falha do jeito pedido. */
-function registryQueFalha(erro: unknown) {
-  const fabrica = () =>
+
+function registryThatFailure(error: unknown) {
+  const factoryLocal = () =>
     ({
       specificationVersion: "v3",
       provider: "anthropic",
       modelId: "claude-padrao",
       doGenerate: async () => {
-        throw erro;
+        throw error;
       },
     }) as never;
-  return { anthropic: fabrica, openai: fabrica, google: fabrica, openrouter: fabrica };
+  return { anthropic: factoryLocal, openai: factoryLocal, google: factoryLocal, openrouter: factoryLocal };
 }
 
-const CHAVE_SENTINELA = "sk-CHAVE-QUE-NUNCA-PODE-VAZAR-9f3a2b";
-const cfg = { anthropicApiKey: CHAVE_SENTINELA, cacheTtl: "1h" as const };
+const KEY_SENTINELA = "sk-CHAVE-QUE-NUNCA-PODE-VAZAR-9f3a2b";
+const cfg = { anthropicApiKey: KEY_SENTINELA, cacheTtl: "1h" as const };
 
-async function chamarComErro(erro: unknown) {
-  const { pool, inserts } = poolQueGrava();
-  let lancou: unknown = null;
+async function callWithError(error: unknown) {
+  const { pool, inserts } = poolThatWrites();
+  let launched: unknown = null;
   try {
     await runModelCall(
       pool,
       cfg,
       { tenantId: ORG, purpose: "agent_turn", messages: [{ role: "user", content: "oi" }] },
-      { registry: registryQueFalha(erro) },
+      { registry: registryThatFailure(error) },
     );
   } catch (e) {
-    lancou = e;
+    launched = e;
   }
-  const linhaDeErro = inserts.find((i) => i.sql.includes("'erro'"));
-  return { inserts, lancou, linhaDeErro };
+  const rowOfError = inserts.find((i) => i.sql.includes("'erro'"));
+  return { inserts, lancou: launched, linhaDeErro: rowOfError };
 }
 
-describe("a chamada que falha vira linha no log", () => {
-  it("grava uma linha em llm_calls quando o provedor recusa", async () => {
-    const { linhaDeErro } = await chamarComErro(new Error("401 Unauthorized: invalid api key"));
+describe("the failed call becomes a line in the log", () => {
+  it("writes a line to llm_calls when the provider refuses", async () => {
+    const { linhaDeErro: rowOfError } = await callWithError(new Error("401 Unauthorized: invalid api key"));
     expect(
-      linhaDeErro,
+      rowOfError,
       "provedor recusou e nada foi gravado — é o buraco original, não uma regressão qualquer",
     ).toBeDefined();
-    expect(linhaDeErro!.params).toContain(ORG);
-    expect(linhaDeErro!.params).toContain("agent_turn");
+    expect(rowOfError!.params).toContain(ORG);
+    expect(rowOfError!.params).toContain("agent_turn");
   });
 
-  it("o erro CONTINUA subindo para quem chamou", async () => {
-    // Gravar e engolir trocaria uma falha invisível por uma silenciosa, que é
-    // pior: o worker acharia que o turno deu certo e não reagendaria.
-    const { lancou } = await chamarComErro(new Error("401 Unauthorized"));
-    expect(lancou).toBeInstanceOf(Error);
+  it("the error CONTINUES to appear for the caller", async () => {
+
+
+    const { lancou: launched } = await callWithError(new Error("401 Unauthorized"));
+    expect(launched).toBeInstanceOf(Error);
   });
 
-  it("não grava linha de SUCESSO quando falhou", async () => {
-    // Duas linhas por chamada inflariam o contador de uso e o teto de
-    // orçamento passaria a disparar antes da hora.
-    const { inserts } = await chamarComErro(new Error("boom"));
+  it("does not write SUCCESS line when failed", async () => {
+
+
+    const { inserts } = await callWithError(new Error("boom"));
     expect(inserts.filter((i) => i.sql.includes("'ok'"))).toHaveLength(0);
     expect(inserts).toHaveLength(1);
   });
 
-  it("não cobra tokens nem custo de uma chamada que não aconteceu", async () => {
-    const { linhaDeErro } = await chamarComErro(new Error("boom"));
-    // input_tokens/output_tokens são zero literais no SQL; o custo é null —
-    // "não sei" e não "de graça", a mesma doutrina de cost_cents.
-    expect(linhaDeErro!.sql).toMatch(/0, 0, 0, 0, null/);
+  it("does not charge tokens or costs for a call that did not happen", async () => {
+    const { linhaDeErro: rowOfError } = await callWithError(new Error("boom"));
+
+
+    expect(rowOfError!.sql).toMatch(/0, 0, 0, 0, null/);
   });
 });
 
-describe("a classificação separa os problemas que exigem conversas diferentes", () => {
-  const codigoDe = async (erro: unknown): Promise<string> => {
-    const { linhaDeErro } = await chamarComErro(erro);
-    // O código é o 9º parâmetro do insert de falha (ver registrarFalha).
-    return String(linhaDeErro!.params[8]);
+describe("classification separates problems that require different conversations", () => {
+  const codeOf = async (error: unknown): Promise<string> => {
+    const { linhaDeErro: rowOfError } = await callWithError(error);
+
+    return String(rowOfError!.params[8]);
   };
 
-  it("chave recusada", async () => {
-    expect(await codigoDe(new Error("401 Unauthorized"))).toBe("credencial_recusada");
-    expect(await codigoDe(new Error("invalid api key provided"))).toBe("credencial_recusada");
-    expect(await codigoDe(Object.assign(new Error("nope"), { statusCode: 403 }))).toBe(
+  it("key refused", async () => {
+    expect(await codeOf(new Error("401 Unauthorized"))).toBe("credencial_recusada");
+    expect(await codeOf(new Error("invalid api key provided"))).toBe("credencial_recusada");
+    expect(await codeOf(Object.assign(new Error("nope"), { statusCode: 403 }))).toBe(
       "credencial_recusada",
     );
   });
 
-  it("modelo que não existe", async () => {
-    expect(await codigoDe(new Error("model not found: gpt-9"))).toBe("modelo_inexistente");
-    expect(await codigoDe(Object.assign(new Error("x"), { statusCode: 404 }))).toBe(
+  it("model that does not exist", async () => {
+    expect(await codeOf(new Error("model not found: gpt-9"))).toBe("modelo_inexistente");
+    expect(await codeOf(Object.assign(new Error("x"), { statusCode: 404 }))).toBe(
       "modelo_inexistente",
     );
   });
 
-  it("limite ou saldo", async () => {
-    expect(await codigoDe(new Error("rate limit exceeded"))).toBe("limite_ou_saldo");
-    expect(await codigoDe(new Error("insufficient credits"))).toBe("limite_ou_saldo");
-    expect(await codigoDe(Object.assign(new Error("x"), { statusCode: 429 }))).toBe(
+  it("limit or balance", async () => {
+    expect(await codeOf(new Error("rate limit exceeded"))).toBe("limite_ou_saldo");
+    expect(await codeOf(new Error("insufficient credits"))).toBe("limite_ou_saldo");
+    expect(await codeOf(Object.assign(new Error("x"), { statusCode: 429 }))).toBe(
       "limite_ou_saldo",
     );
   });
 
-  it("provedor fora do ar", async () => {
-    expect(await codigoDe(Object.assign(new Error("x"), { statusCode: 503 }))).toBe(
+  it("provider offline", async () => {
+    expect(await codeOf(Object.assign(new Error("x"), { statusCode: 503 }))).toBe(
       "provedor_indisponivel",
     );
-    expect(await codigoDe(new Error("fetch failed"))).toBe("provedor_indisponivel");
+    expect(await codeOf(new Error("fetch failed"))).toBe("provedor_indisponivel");
   });
 
-  it("o que não se encaixa vira desconhecido, e não um chute", async () => {
-    // Classificar tudo em algum balde conhecido seria pior que admitir que não
-    // sabemos: o operador seguiria a instrução errada com confiança.
-    expect(await codigoDe(new Error("algo completamente inesperado"))).toBe("erro_desconhecido");
+  it("what doesn't fit becomes unknown, not a guess", async () => {
+
+
+    expect(await codeOf(new Error("algo completamente inesperado"))).toBe("erro_desconhecido");
   });
 
-  it("provedores diferentes com o MESMO problema recebem o mesmo código", async () => {
-    const anthropic = await codigoDe(new Error("authentication_error: invalid x-api-key"));
-    const openai = await codigoDe(Object.assign(new Error("Incorrect API key"), { status: 401 }));
+  it("different providers with the SAME problem receive the same code", async () => {
+    const anthropic = await codeOf(new Error("authentication_error: invalid x-api-key"));
+    const openai = await codeOf(Object.assign(new Error("Incorrect API key"), { status: 401 }));
     expect(anthropic).toBe(openai);
   });
 });
 
-describe("o que NUNCA pode entrar no log", () => {
-  it("a mensagem de erro é truncada", async () => {
-    const { linhaDeErro } = await chamarComErro(new Error("x".repeat(5000)));
-    expect(String(linhaDeErro!.params[9]).length).toBeLessThanOrEqual(500);
+describe("what can NEVER enter the log", () => {
+  it("the error message is truncated", async () => {
+    const { linhaDeErro: rowOfError } = await callWithError(new Error("x".repeat(5000)));
+    expect(String(rowOfError!.params[9]).length).toBeLessThanOrEqual(500);
   });
 
-  it("o conteúdo da conversa não vai junto", async () => {
-    // Mensagem de erro de provedor às vezes ecoa o corpo da requisição, e
-    // conteúdo de mensagem é PII neste repo.
-    const { pool, inserts } = poolQueGrava();
+  it("the content of the conversation does not go together", async () => {
+
+
+    const { pool, inserts } = poolThatWrites();
     await runModelCall(
       pool,
       cfg,
@@ -169,29 +169,29 @@ describe("o que NUNCA pode entrar no log", () => {
         purpose: "agent_turn",
         messages: [{ role: "user", content: "meu CPF é 123.456.789-00" }],
       },
-      { registry: registryQueFalha(new Error("boom")) },
+      { registry: registryThatFailure(new Error("boom")) },
     ).catch(() => {});
-    const tudo = JSON.stringify(inserts);
-    expect(tudo).not.toContain("123.456.789-00");
-    expect(tudo).not.toContain("CPF");
+    const everything = JSON.stringify(inserts);
+    expect(everything).not.toContain("123.456.789-00");
+    expect(everything).not.toContain("CPF");
   });
 
-  it("a chave do provedor não vai junto", async () => {
-    const { pool, inserts } = poolQueGrava();
+  it("the provider key does not come with it", async () => {
+    const { pool, inserts } = poolThatWrites();
     await runModelCall(
       pool,
       cfg,
       { tenantId: ORG, purpose: "agent_turn", messages: [{ role: "user", content: "oi" }] },
-      { registry: registryQueFalha(new Error("boom")) },
+      { registry: registryThatFailure(new Error("boom")) },
     ).catch(() => {});
-    expect(JSON.stringify(inserts)).not.toContain(CHAVE_SENTINELA);
+    expect(JSON.stringify(inserts)).not.toContain(KEY_SENTINELA);
   });
 });
 
-describe("a origem da escolha viaja com o log", () => {
-  it("o sucesso registra de onde veio a decisão de usar aquele modelo", async () => {
-    // É o que transforma o log de "o que aconteceu" em "por que aconteceu".
-    const { pool, inserts } = poolQueGrava();
+describe("the origin of the choice travels with the log", () => {
+  it("success records where the decision to use that model came from", async () => {
+
+    const { pool, inserts } = poolThatWrites();
     const okRegistry = {
       anthropic: () =>
         ({
@@ -218,21 +218,21 @@ describe("a origem da escolha viaja com o log", () => {
     expect(inserts[0]!.params).toContain("padrao_da_organizacao");
   });
 
-  it("a falha também registra a origem", async () => {
-    const { linhaDeErro } = await chamarComErro(new Error("boom"));
-    expect(linhaDeErro!.params).toContain("padrao_da_organizacao");
+  it("the failure also records the origin", async () => {
+    const { linhaDeErro: rowOfError } = await callWithError(new Error("boom"));
+    expect(rowOfError!.params).toContain("padrao_da_organizacao");
   });
 });
 
-describe("teto de saída de chamadas auxiliares", () => {
+describe("auxiliary call outgoing ceiling", () => {
   it.each([
     [undefined, 2200, 2200],
     [1000, 2200, 1000],
     [3200, undefined, 3200],
   ])(
-    "configuração %s e pedido %s chegam ao provedor como %s",
+    "configuration %s and request %s arrive at the provider as %s",
     async (configured, requested, expected) => {
-      const { pool } = poolQueGrava(
+      const { pool } = poolThatWrites(
         configured === undefined ? {} : { maxOutputTokens: configured },
       );
       let received: unknown;
@@ -266,9 +266,9 @@ describe("teto de saída de chamadas auxiliares", () => {
   );
 });
 
-describe("cancelamento de chamada auxiliar", () => {
-  it("interrompe o provedor e registra a falha sem devolver uma resposta tardia", async () => {
-    const { pool, inserts } = poolQueGrava();
+describe("auxiliary call cancellation", () => {
+  it("stops the provider and logs the failure without returning a late response", async () => {
+    const { pool, inserts } = poolThatWrites();
     const controller = new AbortController();
     let entered!: () => void;
     const started = new Promise<void>((resolve) => {
@@ -282,7 +282,7 @@ describe("cancelamento de chamada auxiliar", () => {
         doGenerate: async ({ abortSignal }: { abortSignal?: AbortSignal }) => {
           expect(abortSignal).toBeDefined();
           entered();
-          return new Promise((_resolve, reject) => {
+          return new Promise((resolveLocal, reject) => {
             abortSignal!.addEventListener("abort", () => reject(abortSignal!.reason), {
               once: true,
             });
@@ -308,8 +308,8 @@ describe("cancelamento de chamada auxiliar", () => {
     expect(inserts[0]!.params).toContain("prospecting_agent_setup_chat");
   });
 
-  it("não inicia uma chamada já cancelada e preserva seu registro de falha", async () => {
-    const { pool, inserts } = poolQueGrava();
+  it("does not initiate an already canceled call and preserves its failure record", async () => {
+    const { pool, inserts } = poolThatWrites();
     const factory = vi.fn();
     await expect(
       runModelCall(

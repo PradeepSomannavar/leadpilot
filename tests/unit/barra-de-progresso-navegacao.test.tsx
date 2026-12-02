@@ -16,12 +16,12 @@ describe("BarraDeProgressoNavegacao", () => {
     mockPathname = "/app/inbox";
   });
 
-  it("permanece oculta na montagem inicial", () => {
+  it("remains hidden during initial assembly", () => {
     const { container } = render(<BarraDeProgressoNavegacao />);
     expect(container.firstChild).toBeNull();
   });
 
-  it("ativa imediatamente no clique em um link para outra rota interna", () => {
+  it("activates immediately when clicking a link to another internal route", () => {
     const { container } = render(
       <div>
         <BarraDeProgressoNavegacao />
@@ -32,11 +32,11 @@ describe("BarraDeProgressoNavegacao", () => {
     const link = screen.getByRole("link", { name: "Contatos" });
     fireEvent.click(link);
 
-    const barra = container.querySelector("[aria-hidden='true']");
-    expect(barra).not.toBeNull();
+    const bar = container.querySelector("[aria-hidden='true']");
+    expect(bar).not.toBeNull();
   });
 
-  it("não ativa ao clicar em link para a mesma rota atual", () => {
+  it("does not activate when clicking on link to the same current route", () => {
     const { container } = render(
       <div>
         <BarraDeProgressoNavegacao />
@@ -47,21 +47,21 @@ describe("BarraDeProgressoNavegacao", () => {
     const link = screen.getByText("Inbox Atual");
     fireEvent.click(link);
 
-    const barra = container.querySelector("[aria-hidden='true']");
-    expect(barra).toBeNull();
+    const bar = container.querySelector("[aria-hidden='true']");
+    expect(bar).toBeNull();
   });
 
-  it("continua sabendo onde está DEPOIS de navegar", () => {
-    const arvore = () => (
+  it("you still know where you are AFTER browsing", () => {
+    const tree = () => (
       <div>
         <BarraDeProgressoNavegacao />
         <a href="/app/contacts">Contatos</a>
       </div>
     );
-    const { container, rerender } = render(arvore());
+    const { container, rerender } = render(tree());
 
     mockPathname = "/app/contacts";
-    rerender(arvore());
+    rerender(tree());
 
     fireEvent.click(screen.getByRole("link", { name: "Contatos" }));
 

@@ -1,7 +1,4 @@
-/**
- * Receita `tabela-direta`: lê uma TABELA PLANA do banco externo, uma linha por
- * item, uma coluna por dado.
- */
+
 import { z } from "zod";
 
 import { precoNumero } from "./preco";
@@ -10,22 +7,19 @@ import { alvoDeLike } from "./taxonomia";
 import { ErroDeFiltroDesconhecido } from "./erros";
 import type { DefinicaoDeReceita } from "./tipos";
 
-const TABELA_REGEX = /^[A-Za-z0-9_]{1,64}$/;
-const COLUNA_REGEX = /^[A-Za-z0-9_]{1,64}$/;
+const TABLE_REGEX = /^[A-Za-z0-9_]{1,64}$/;
+const COLUMN_REGEX = /^[A-Za-z0-9_]{1,64}$/;
 
-/** Teto desta fatia: o C2 (custo em tokens de uma resposta de receita) não foi medido. */
+
 export const TETO_ITENS_TABELA_DIRETA = 5;
 
-/** Quantos campos o administrador pode mapear numa instância. */
+
 export const MAX_CAMPOS_TABELA_DIRETA = 15;
 
-/**
- * As chaves que a SAÍDA já usa. O administrador não pode mapear um dado com
- * um destes nomes: a coluna dele colidiria com a do post.
- */
+
 export const CHAVES_RESERVADAS_TABELA_DIRETA = ["id", "titulo", "link"] as const;
 
-/** Um campo da tabela mapeado (uma coluna → um dado na saída). */
+
 export interface CampoMapeadoTabelaDireta {
   chave: string;
   rotulo: string;
@@ -34,38 +28,38 @@ export interface CampoMapeadoTabelaDireta {
   filtro: FiltroDeCampoTabelaDireta;
 }
 
-/** O que fica de fora da lista: uma coluna e os valores que somem. */
+
 export interface EsconderQuandoTabelaDireta {
   coluna: string;
   valores: string[];
 }
 
-/** A regra "só mostrar quando": uma coluna deve igualar um valor. */
+
 export interface SoMostrarQuandoTabelaDireta {
   coluna: string;
   valor: string;
 }
 
-/** O que o admin preenche na tela: tabela, coluna do id, coluna do título, campos e regras de exclusão/inclusão. */
-const colunaSchema = z
+
+const columnSchema = z
   .string()
   .min(1, "Write the column name in the table.")
   .max(64)
   .regex(
-    COLUNA_REGEX,
+    COLUMN_REGEX,
     "Use only letters, numbers and underscore in the column name.",
   );
 
-const tabelaSchema = z
+const tableSchema = z
   .string()
   .min(1, "Write the table name in the database.")
   .max(64)
   .regex(
-    TABELA_REGEX,
+    TABLE_REGEX,
     "Use only letters, numbers and underscore in the table name.",
   );
 
-const campoSchema = z
+const fieldSchema = z
   .object({
     chave: z
       .string()
@@ -80,20 +74,20 @@ const campoSchema = z
       .trim()
       .min(1, "Write a label for the data.")
       .max(40, "The label can have at most 40 characters."),
-    coluna: colunaSchema,
+    coluna: columnSchema,
     tipo: z.enum(["texto", "numero", "preco"]),
     filtro: z.enum(["nenhum", "contem", "igual", "minimo", "maximo"]),
   })
   .strict()
-  .superRefine((campo, ctx) => {
-    if (campo.filtro === "contem" && campo.tipo !== "texto") {
+  .superRefine((field, ctx) => {
+    if (field.filtro === "contem" && field.tipo !== "texto") {
       ctx.addIssue({
         code: "custom",
         path: ["filtro"],
         message: "The content filter only applies to a text field.",
       });
     }
-    if ((campo.filtro === "minimo" || campo.filtro === "maximo") && campo.tipo === "texto") {
+    if ((field.filtro === "minimo" || field.filtro === "maximo") && field.tipo === "texto") {
       ctx.addIssue({
         code: "custom",
         path: ["filtro"],
@@ -102,16 +96,16 @@ const campoSchema = z
     }
   });
 
-const soMostrarQuandoSchema = z
+const onlyShowWhenSchema = z
   .object({
-    coluna: colunaSchema,
+    coluna: columnSchema,
     valor: z.string().min(1, "Write the value that should appear."),
   })
   .strict();
 
-const esconderQuandoSchema = z
+const hideWhenSchema = z
   .object({
-    coluna: colunaSchema,
+    coluna: columnSchema,
     valores: z
       .array(z.string().min(1).max(60))
       .min(1, "Write at least one value to hide.")
@@ -119,34 +113,34 @@ const esconderQuandoSchema = z
   })
   .strict();
 
-/** O que o admin preenche na tela. */
+
 export const PARAMETROS_FIXOS_TABELA_DIRETA = z
   .object({
-    tabela: tabelaSchema,
-    coluna_id: colunaSchema,
-    coluna_titulo: colunaSchema,
+    tabela: tableSchema,
+    coluna_id: columnSchema,
+    coluna_titulo: columnSchema,
     campos: z
-      .array(campoSchema)
+      .array(fieldSchema)
       .min(1, "Map at least one piece of data from the table.")
       .max(MAX_CAMPOS_TABELA_DIRETA, "Map at most 15 data fields."),
-    so_mostrar_quando: soMostrarQuandoSchema.optional(),
-    esconder_quando: esconderQuandoSchema.optional(),
+    so_mostrar_quando: onlyShowWhenSchema.optional(),
+    esconder_quando: hideWhenSchema.optional(),
   })
   .strict()
-  .superRefine((fixos, ctx) => {
-    // A chave é o nome do dado na saída: ela tem de ser ÚNICA entre os campos e
-    // não pode ser uma das reservadas (id, titulo, link).
-    const vistas = new Set<string>();
-    fixos.campos.forEach((campo, i) => {
-      if (vistas.has(campo.chave)) {
+  .superRefine((fixed, ctx) => {
+
+
+    const seen = new Set<string>();
+    fixed.campos.forEach((fieldLocal, i) => {
+      if (seen.has(fieldLocal.chave)) {
         ctx.addIssue({
           code: "custom",
           path: ["campos", i, "chave"],
           message: "Each piece of data has only one key. Choose another key for one of them.",
         });
       }
-      vistas.add(campo.chave);
-      if ((CHAVES_RESERVADAS_TABELA_DIRETA as readonly string[]).includes(campo.chave)) {
+      seen.add(fieldLocal.chave);
+      if ((CHAVES_RESERVADAS_TABELA_DIRETA as readonly string[]).includes(fieldLocal.chave)) {
         ctx.addIssue({
           code: "custom",
           path: ["campos", i, "chave"],
@@ -156,7 +150,7 @@ export const PARAMETROS_FIXOS_TABELA_DIRETA = z
     });
   });
 
-/** O que o agente preenche na conversa. */
+
 export const PARAMETROS_DA_BUSCA_TABELA_DIRETA = z
   .object({
     filtros: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
@@ -170,10 +164,10 @@ export const PARAMETROS_DA_BUSCA_TABELA_DIRETA = z
   })
   .strict();
 
-type BuscaTabelaDireta = z.output<typeof PARAMETROS_DA_BUSCA_TABELA_DIRETA>;
+type DirectTableSearch = z.output<typeof PARAMETROS_DA_BUSCA_TABELA_DIRETA>;
 
-/** Os fixos como a receita os lê (o que chegou da tela/banco, já validado pelo Zod). */
-interface FixosDaReceita {
+
+interface RecipeConstants {
   tabela?: string;
   coluna_id?: string;
   coluna_titulo?: string;
@@ -182,72 +176,69 @@ interface FixosDaReceita {
   esconder_quando?: EsconderQuandoTabelaDireta;
 }
 
-/** A descrição dos FILTROS que a instância aceita, derivada dos fixos. */
-export function descreverFiltrosDaInstanciaTabelaDireta(fixos: unknown): string {
-  const f = (fixos ?? {}) as FixosDaReceita;
-  const partes: string[] = [];
-  for (const campo of f.campos ?? []) {
-    if (campo.filtro === "nenhum") continue;
-    partes.push(`${campo.chave} (${campo.rotulo}, ${campo.filtro})`);
+
+export function descreverFiltrosDaInstanciaTabelaDireta(fixedLocal: unknown): string {
+  const f = (fixedLocal ?? {}) as RecipeConstants;
+  const parts: string[] = [];
+  for (const fieldLocal2 of f.campos ?? []) {
+    if (fieldLocal2.filtro === "nenhum") continue;
+    parts.push(`${fieldLocal2.chave} (${fieldLocal2.rotulo}, ${fieldLocal2.filtro})`);
   }
-  if (partes.length === 0) return "available filters: no filter set up";
-  return `available filters: ${partes.join("; ")}`;
+  if (parts.length === 0) return "available filters: no filter set up";
+  return `available filters: ${parts.join("; ")}`;
 }
 
-/** A busca bate com o mapeamento da instância? */
-export function validarFiltrosDaBuscaTabelaDireta(fixos: unknown, busca: unknown): void {
-  const f = (fixos ?? {}) as FixosDaReceita;
-  const b = (busca ?? {}) as { filtros?: Record<string, string | number> };
-  const filtros = b.filtros;
-  if (!filtros) return;
 
-  const disponiveis = new Map<string, { rotulo: string; filtro: string }>();
-  for (const campo of f.campos ?? []) disponiveis.set(campo.chave, { rotulo: campo.rotulo, filtro: campo.filtro });
+export function validarFiltrosDaBuscaTabelaDireta(fixedLocal2: unknown, search: unknown): void {
+  const f = (fixedLocal2 ?? {}) as RecipeConstants;
+  const b = (search ?? {}) as { filtros?: Record<string, string | number> };
+  const filters = b.filtros;
+  if (!filters) return;
 
-  for (const [chave, valor] of Object.entries(filtros)) {
-    const dado = disponiveis.get(chave);
-    if (!dado) {
+  const available = new Map<string, { rotulo: string; filtro: string }>();
+  for (const fieldLocal3 of f.campos ?? []) available.set(fieldLocal3.chave, { rotulo: fieldLocal3.rotulo, filtro: fieldLocal3.filtro });
+
+  for (const [key, value] of Object.entries(filters)) {
+    const data = available.get(key);
+    if (!data) {
       throw new ErroDeFiltroDesconhecido(
-        chave,
-        `The filter "${chave}" doesn't exist in this recipe. ${descreverFiltrosDaInstanciaTabelaDireta(fixos)}`,
+        key,
+        `The filter "${key}" doesn't exist in this recipe. ${descreverFiltrosDaInstanciaTabelaDireta(fixedLocal2)}`,
       );
     }
-    if (dado.filtro === "nenhum") {
+    if (data.filtro === "nenhum") {
       throw new ErroDeFiltroDesconhecido(
-        chave,
-        `The field "${chave}" (${dado.rotulo}) can't be filtered in this recipe. ${descreverFiltrosDaInstanciaTabelaDireta(fixos)}`,
+        key,
+        `The field "${key}" (${data.rotulo}) can't be filtered in this recipe. ${descreverFiltrosDaInstanciaTabelaDireta(fixedLocal2)}`,
       );
     }
-    if ((dado.filtro === "minimo" || dado.filtro === "maximo") && typeof valor !== "number") {
+    if ((data.filtro === "minimo" || data.filtro === "maximo") && typeof value !== "number") {
       throw new ErroDeFiltroDesconhecido(
-        chave,
-        `The filter "${chave}" (${dado.rotulo}) expects a number, and received text.`,
+        key,
+        `The filter "${key}" (${data.rotulo}) expects a number, and received text.`,
       );
     }
-    if ((dado.filtro === "contem" || dado.filtro === "igual") && typeof valor !== "string") {
+    if ((data.filtro === "contem" || data.filtro === "igual") && typeof value !== "string") {
       throw new ErroDeFiltroDesconhecido(
-        chave,
-        `The filter "${chave}" (${dado.rotulo}) expects text, and received a number.`,
+        key,
+        `The filter "${key}" (${data.rotulo}) expects text, and received a number.`,
       );
     }
   }
 }
 
-/** O tipo do dado: como o valor é lido e como ele pode ser filtrado. */
+
 export type TipoDeCampoTabelaDireta = "texto" | "numero" | "preco";
 
-/** O filtro que o agente pode pedir sobre um campo. */
+
 export type FiltroDeCampoTabelaDireta = "nenhum" | "contem" | "igual" | "minimo" | "maximo";
 
-/**
- * A comparação numérica de um campo: o valor é texto, e o filtro de
- * mínimo/máximo compara como número.
- */
-function comparacaoNumerica(campo: CampoMapeadoTabelaDireta, alias: string): string {
-  if (campo.tipo === "preco") {
-    return precoNumero(`${alias}.${quotarIdentificadorMysql(campo.coluna)}`);
+
+function comparisonNumeric(fieldLocal4: CampoMapeadoTabelaDireta, alias: string): string {
+  if (fieldLocal4.tipo === "preco") {
+    return precoNumero(`${alias}.${quotarIdentificadorMysql(fieldLocal4.coluna)}`);
   }
-  return `CAST(${alias}.${quotarIdentificadorMysql(campo.coluna)} AS DECIMAL(10,2))`;
+  return `CAST(${alias}.${quotarIdentificadorMysql(fieldLocal4.coluna)} AS DECIMAL(10,2))`;
 }
 
 export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
@@ -262,113 +253,113 @@ export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
   parametrosFixos: PARAMETROS_FIXOS_TABELA_DIRETA,
   parametrosDaBusca: PARAMETROS_DA_BUSCA_TABELA_DIRETA,
   descreverFiltros: descreverFiltrosDaInstanciaTabelaDireta,
-  tabelas: (fixos) => {
-    const f = (fixos ?? {}) as FixosDaReceita;
+  tabelas: (fixedLocal3) => {
+    const f = (fixedLocal3 ?? {}) as RecipeConstants;
     return [f.tabela ?? ""];
   },
-  colunas: (fixos) => {
-    const f = (fixos ?? {}) as FixosDaReceita;
-    const colunas: string[] = [f.coluna_id ?? "", f.coluna_titulo ?? ""];
-    for (const campo of f.campos ?? []) colunas.push(campo.coluna);
-    if (f.so_mostrar_quando?.coluna) colunas.push(f.so_mostrar_quando.coluna);
-    if (f.esconder_quando?.coluna) colunas.push(f.esconder_quando.coluna);
-    return { [f.tabela ?? ""]: colunas };
+  colunas: (fixedLocal4) => {
+    const f = (fixedLocal4 ?? {}) as RecipeConstants;
+    const columns: string[] = [f.coluna_id ?? "", f.coluna_titulo ?? ""];
+    for (const fieldLocal5 of f.campos ?? []) columns.push(fieldLocal5.coluna);
+    if (f.so_mostrar_quando?.coluna) columns.push(f.so_mostrar_quando.coluna);
+    if (f.esconder_quando?.coluna) columns.push(f.esconder_quando.coluna);
+    return { [f.tabela ?? ""]: columns };
   },
-  montar: (fixos, busca, limite) => {
-    const f = (fixos ?? {}) as FixosDaReceita;
-    const tabela = quotarIdentificadorMysql(f.tabela ?? "");
-    const colunaId = quotarIdentificadorMysql(f.coluna_id ?? "");
-    const colunaTitulo = quotarIdentificadorMysql(f.coluna_titulo ?? "");
-    const campos = (f.campos ?? []).filter((c) => /^[a-z][a-z0-9_]{0,31}$/.test(c.chave));
-    const soMostrar = f.so_mostrar_quando;
-    const esconder = f.esconder_quando;
+  montar: (fixedLocal5, searchLocal, limit) => {
+    const f = (fixedLocal5 ?? {}) as RecipeConstants;
+    const table = quotarIdentificadorMysql(f.tabela ?? "");
+    const columnId = quotarIdentificadorMysql(f.coluna_id ?? "");
+    const columnTitle = quotarIdentificadorMysql(f.coluna_titulo ?? "");
+    const fields = (f.campos ?? []).filter((c) => /^[a-z][a-z0-9_]{0,31}$/.test(c.chave));
+    const onlyShow = f.so_mostrar_quando;
+    const hide = f.esconder_quando;
 
-    // A busca bate com o mapeamento? Se não bater, é ERRO — nunca silêncio.
-    validarFiltrosDaBuscaTabelaDireta({ ...f }, busca);
 
-    const valores: unknown[] = [];
-    const marcador = (v: unknown): string => {
-      valores.push(v === undefined ? null : v);
+    validarFiltrosDaBuscaTabelaDireta({ ...f }, searchLocal);
+
+    const values: unknown[] = [];
+    const marker = (v: unknown): string => {
+      values.push(v === undefined ? null : v);
       return `?`;
     };
 
-    // ─── 1. A SAÍDA ──────────────────────────────────────────────────────────
-    // O contrato: id, título, cada campo mapeado pela chave.
-    const colunas: string[] = [`${colunaId} as id`, `${colunaTitulo} as titulo`];
 
-    for (const campo of campos) {
-      // O PREÇO é lido com a conversão robusta; os outros campos saem como o banco gravou.
-      const expressao =
-        campo.tipo === "preco"
-          ? precoNumero(`t.${quotarIdentificadorMysql(campo.coluna)}`)
-          : `t.${quotarIdentificadorMysql(campo.coluna)}`;
-      colunas.push(`${expressao} as ${quotarIdentificadorMysql(campo.chave)}`);
+
+    const columnsLocal: string[] = [`${columnId} as id`, `${columnTitle} as titulo`];
+
+    for (const fieldLocal6 of fields) {
+
+      const expression =
+        fieldLocal6.tipo === "preco"
+          ? precoNumero(`t.${quotarIdentificadorMysql(fieldLocal6.coluna)}`)
+          : `t.${quotarIdentificadorMysql(fieldLocal6.coluna)}`;
+      columnsLocal.push(`${expression} as ${quotarIdentificadorMysql(fieldLocal6.chave)}`);
     }
 
-    // ─── 2. AS JUNÇÕES ───────────────────────────────────────────────────────
-    // Não há JOIN: a receita lê uma única tabela plana.
-    const juncoes: string[] = [];
 
-    // ─── 3. ONDE ─────────────────────────────────────────────────────────────
-    const clausulas: string[] = [];
 
-    // Só mostrar quando a coluna é igual ao valor.
-    if (soMostrar?.coluna?.trim() && soMostrar.valor.trim().length > 0) {
-      clausulas.push(
-        `${quotarIdentificadorMysql(soMostrar.coluna.trim())} = ${marcador(soMostrar.valor.trim())}`,
+    const joins: string[] = [];
+
+
+    const clauses: string[] = [];
+
+
+    if (onlyShow?.coluna?.trim() && onlyShow.valor.trim().length > 0) {
+      clauses.push(
+        `${quotarIdentificadorMysql(onlyShow.coluna.trim())} = ${marker(onlyShow.valor.trim())}`,
       );
     }
 
-    // Esconder quando a coluna está entre os valores.
-    if (esconder?.coluna?.trim() && esconder.valores.length > 0) {
-      const valoresEscondidos = esconder.valores
+
+    if (hide?.coluna?.trim() && hide.valores.length > 0) {
+      const valuesHidden = hide.valores
         .map((v) => v.trim())
         .filter((v) => v.length > 0)
         .slice(0, 10);
-      if (valoresEscondidos.length > 0) {
-        const marcas = valoresEscondidos.map((v) => marcador(v)).join(", ");
-        const coluna = quotarIdentificadorMysql(esconder.coluna.trim());
-        // `NULL not in (...)` é NULL, não verdadeiro: sem o `is null`, o item
-        // sem situação preenchida sumiria junto com os escondidos.
-        clausulas.push(`(${coluna} is null or ${coluna} not in (${marcas}))`);
+      if (valuesHidden.length > 0) {
+        const markers = valuesHidden.map((v) => marker(v)).join(", ");
+        const column = quotarIdentificadorMysql(hide.coluna.trim());
+
+
+        clauses.push(`(${column} is null or ${column} not in (${markers}))`);
       }
     }
 
-    // Filtros do agente sobre os campos mapeados.
-    const b = (busca ?? {}) as BuscaTabelaDireta;
-    const filtros = b.filtros ?? {};
-    for (const campo of campos) {
-      const valor = filtros[campo.chave];
-      if (valor === undefined) continue;
-      if (campo.filtro === "contem") {
-        clausulas.push(
-          `lower(t.${quotarIdentificadorMysql(campo.coluna)}) like ${marcador(alvoDeLike(String(valor)))} escape '!'`,
+
+    const b = (searchLocal ?? {}) as DirectTableSearch;
+    const filtersLocal = b.filtros ?? {};
+    for (const fieldLocal7 of fields) {
+      const valueLocal = filtersLocal[fieldLocal7.chave];
+      if (valueLocal === undefined) continue;
+      if (fieldLocal7.filtro === "contem") {
+        clauses.push(
+          `lower(t.${quotarIdentificadorMysql(fieldLocal7.coluna)}) like ${marker(alvoDeLike(String(valueLocal)))} escape '!'`,
         );
-      } else if (campo.filtro === "igual") {
-        clausulas.push(
-          `t.${quotarIdentificadorMysql(campo.coluna)} = ${marcador(String(valor))}`,
+      } else if (fieldLocal7.filtro === "igual") {
+        clauses.push(
+          `t.${quotarIdentificadorMysql(fieldLocal7.coluna)} = ${marker(String(valueLocal))}`,
         );
-      } else if (campo.filtro === "minimo") {
-        clausulas.push(`(${comparacaoNumerica(campo, "t")}) >= ${marcador(valor)}`);
-      } else if (campo.filtro === "maximo") {
-        clausulas.push(`(${comparacaoNumerica(campo, "t")}) <= ${marcador(valor)}`);
+      } else if (fieldLocal7.filtro === "minimo") {
+        clauses.push(`(${comparisonNumeric(fieldLocal7, "t")}) >= ${marker(valueLocal)}`);
+      } else if (fieldLocal7.filtro === "maximo") {
+        clauses.push(`(${comparisonNumeric(fieldLocal7, "t")}) <= ${marker(valueLocal)}`);
       }
     }
 
-    // Cada parte só entra quando tem texto, e sem espaço nas pontas:
-    const where = clausulas.length > 0 ? `where ${clausulas.join(" and ")}` : "";
+
+    const where = clauses.length > 0 ? `where ${clauses.join(" and ")}` : "";
     const sql = [
-      `select ${colunas.join(", ")}`,
-      `from ${tabela} t`,
-      ...juncoes,
+      `select ${columnsLocal.join(", ")}`,
+      `from ${table} t`,
+      ...joins,
       where,
-      `order by ${colunaId}`,
-      `limit ${marcador(limite ?? TETO_ITENS_TABELA_DIRETA)}`,
+      `order by ${columnId}`,
+      `limit ${marker(limit ?? TETO_ITENS_TABELA_DIRETA)}`,
     ]
       .filter(Boolean)
       .join(" ");
 
-    return { sql, valores };
+    return { sql, valores: values };
   },
   tetoDeItens: TETO_ITENS_TABELA_DIRETA,
 };

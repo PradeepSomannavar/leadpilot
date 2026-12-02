@@ -9,16 +9,16 @@ import {
   type FatosDaTelaDeAviso,
 } from "@/lib/escalacao/estado-do-aviso";
 
-const AGORA = new Date("2026-09-18T12:00:00.000Z");
-const CANAL_QR = "11111111-1111-4111-8111-111111111111";
-const CANAL_OFICIAL = "22222222-2222-4222-8222-222222222222";
+const NOW = new Date("2026-09-18T12:00:00.000Z");
+const CHANNEL_QR = "11111111-1111-4111-8111-111111111111";
+const CHANNEL_OFFICIAL = "22222222-2222-4222-8222-222222222222";
 
-/** O estado SAUDÁVEL: uma conexão por QR escolhida, URL pública, agente com casos. */
-function fatos(patch: Partial<FatosDaTelaDeAviso> = {}): FatosDaTelaDeAviso {
+
+function facts(patch: Partial<FatosDaTelaDeAviso> = {}): FatosDaTelaDeAviso {
   return {
     conexoes: [
       {
-        id: CANAL_QR,
+        id: CHANNEL_QR,
         nome: "Plantão",
         status: "WORKING",
         aceitaMensagemLivre: true,
@@ -26,7 +26,7 @@ function fatos(patch: Partial<FatosDaTelaDeAviso> = {}): FatosDaTelaDeAviso {
       },
     ],
     config: {
-      channelSessionId: CANAL_QR,
+      channelSessionId: CHANNEL_QR,
       telefone: "+5531998966398",
       rotulo: "Ana's on-call shift",
       ligado: true,
@@ -37,15 +37,15 @@ function fatos(patch: Partial<FatosDaTelaDeAviso> = {}): FatosDaTelaDeAviso {
     atendimentoExterno: false,
     descarte: { ignoradas: 0, ultimaEm: null },
     aquecimento: null,
-    agora: AGORA,
+    agora: NOW,
     ...patch,
   };
 }
 
-const codigos = (f: FatosDaTelaDeAviso) => avisosDaTela(f).map((a) => a.codigo);
+const codes = (f: FatosDaTelaDeAviso) => avisosDaTela(f).map((a) => a.codigo);
 
-describe("o telefone de aviso", () => {
-  it("aceita só E.164 — a MESMA forma do CHECK do banco", () => {
+describe("the warning phone", () => {
+  it("accepts only E.164 — the SAME form as the bank CHECK", () => {
     expect(telefoneDeAvisoValido("+5531998966398")).toBe(true);
     expect(telefoneDeAvisoValido("5531998966398")).toBe(false);
     expect(telefoneDeAvisoValido("+0531998966398")).toBe(false);
@@ -53,39 +53,39 @@ describe("o telefone de aviso", () => {
     expect(telefoneDeAvisoValido("+5531998966398123456")).toBe(false);
   });
 
-  it("normaliza o que a pessoa digita para a forma que o banco aceita", () => {
+  it("normalizes what the person types to the form that the bank accepts", () => {
     expect(normalizarTelefoneDeAviso("(31) 99896-6398")).toBe("+31998966398");
     expect(normalizarTelefoneDeAviso("+55 31 99896-6398")).toBe("+5531998966398");
-    // Campo vazio não vira `+`: um `+` sozinho reprovaria na validação e diria à
-    // pessoa que ela digitou algo errado quando ela não digitou nada.
+
+
     expect(normalizarTelefoneDeAviso("")).toBe("");
     expect(normalizarTelefoneDeAviso("   ")).toBe("");
   });
 });
 
-describe("pode ligar o aviso?", () => {
-  it("sim quando há conexão que manda texto livre, número válido e endereço público", () => {
-    expect(podeLigarOAviso(fatos())).toBe(true);
+describe("Can you turn on the warning?", () => {
+  it("yes when there is a connection that sends free text, a valid number and a public address", () => {
+    expect(podeLigarOAviso(facts())).toBe(true);
   });
 
-  it("não sem endereço público — o link do aviso não abriria nada", () => {
-    expect(podeLigarOAviso(fatos({ urlPublicaOk: false }))).toBe(false);
+  it("not without a public address — the warning link would not open anything", () => {
+    expect(podeLigarOAviso(facts({ urlPublicaOk: false }))).toBe(false);
   });
 
-  it("não sem número válido", () => {
-    const f = fatos();
+  it("no without valid number", () => {
+    const f = facts();
     expect(
       podeLigarOAviso({ ...f, config: { ...f.config!, telefone: "31998966398" } }),
     ).toBe(false);
   });
 
-  it("não quando a conexão escolhida não manda texto livre", () => {
+  it("not when the chosen connection does not send free text", () => {
     expect(
       podeLigarOAviso(
-        fatos({
+        facts({
           conexoes: [
             {
-              id: CANAL_OFICIAL,
+              id: CHANNEL_OFFICIAL,
               nome: "Oficial",
               status: "WORKING",
               aceitaMensagemLivre: false,
@@ -93,7 +93,7 @@ describe("pode ligar o aviso?", () => {
             },
           ],
           config: {
-            channelSessionId: CANAL_OFICIAL,
+            channelSessionId: CHANNEL_OFFICIAL,
             telefone: "+5531998966398",
             rotulo: null,
             ligado: false,
@@ -103,25 +103,25 @@ describe("pode ligar o aviso?", () => {
     ).toBe(false);
   });
 
-  it("não quando a conexão escolhida sumiu da lista (removida)", () => {
-    const f = fatos();
+  it("not when the chosen connection disappeared from the list (removed)", () => {
+    const f = facts();
     expect(podeLigarOAviso({ ...f, config: { ...f.config!, channelSessionId: null } })).toBe(false);
   });
 });
 
-describe("os estados que bloqueiam", () => {
-  it("nenhuma conexão — o estado de toda VPS recém-instalada", () => {
-    const lista = avisosDaTela(fatos({ conexoes: [], config: null, aquecimento: null }));
-    expect(lista[0]?.codigo).toBe("sem_conexao");
-    expect(lista[0]?.bloqueia).toBe(true);
+describe("the states that block", () => {
+  it("no connection — the status of every newly installed VPS", () => {
+    const list = avisosDaTela(facts({ conexoes: [], config: null, aquecimento: null }));
+    expect(list[0]?.codigo).toBe("sem_conexao");
+    expect(list[0]?.bloqueia).toBe(true);
   });
 
-  it("só canal oficial — ele não serve para aviso interno, e a tela diz isso", () => {
-    const lista = avisosDaTela(
-      fatos({
+  it("only official channel — it is not used for internal warning, and the screen says so", () => {
+    const list = avisosDaTela(
+      facts({
         conexoes: [
           {
-            id: CANAL_OFICIAL,
+            id: CHANNEL_OFFICIAL,
             nome: "Oficial",
             status: "WORKING",
             aceitaMensagemLivre: false,
@@ -131,220 +131,220 @@ describe("os estados que bloqueiam", () => {
         config: null,
       }),
     );
-    expect(lista.map((a) => a.codigo)).toContain("so_canal_oficial");
-    expect(lista.find((a) => a.codigo === "so_canal_oficial")?.bloqueia).toBe(true);
-    // E NÃO acusa "nenhuma conexão": há conexão, ela é que não serve.
-    expect(lista.map((a) => a.codigo)).not.toContain("sem_conexao");
+    expect(list.map((a) => a.codigo)).toContain("so_canal_oficial");
+    expect(list.find((a) => a.codigo === "so_canal_oficial")?.bloqueia).toBe(true);
+
+    expect(list.map((a) => a.codigo)).not.toContain("sem_conexao");
   });
 
-  describe("o número oficial com modelo aprovado (migration 9094)", () => {
-    const MODELO = { id: "33333333-3333-4333-8333-333333333333", nome: "aviso_da_equipe", idioma: "pt_BR", corpo: "Aviso: {{1}}" };
-    const oficial = (modelos: (typeof MODELO)[]) => ({
-      id: CANAL_OFICIAL,
+  describe("the official number with approved model (migration 9094)", () => {
+    const TEMPLATE = { id: "33333333-3333-4333-8333-333333333333", nome: "aviso_da_equipe", idioma: "pt_BR", corpo: "Aviso: {{1}}" };
+    const official = (templates: (typeof TEMPLATE)[]) => ({
+      id: CHANNEL_OFFICIAL,
       nome: "Oficial",
       status: "WORKING",
       aceitaMensagemLivre: false,
       atendeClientes: false,
-      modelos,
+      modelos: templates,
     });
-    const configOficial = (modeloId: string | null) => ({
-      channelSessionId: CANAL_OFICIAL,
+    const configOfficial = (templateId: string | null) => ({
+      channelSessionId: CHANNEL_OFFICIAL,
       telefone: "+5531900000001",
       rotulo: null,
       ligado: false,
-      modeloId,
+      modeloId: templateId,
     });
 
-    it("com um modelo que serve, o oficial já não é 'seus números não servem'", () => {
-      const lista = avisosDaTela(fatos({ conexoes: [oficial([MODELO])], config: null }));
-      expect(lista.map((a) => a.codigo)).not.toContain("so_canal_oficial");
+    it("with a model that fits, the official is no longer 'your numbers don't fit'", () => {
+      const list = avisosDaTela(facts({ conexoes: [official([TEMPLATE])], config: null }));
+      expect(list.map((a) => a.codigo)).not.toContain("so_canal_oficial");
     });
 
-    it("escolhido COM o modelo que serve: liga, e nada bloqueia", () => {
-      const f = fatos({ conexoes: [oficial([MODELO])], config: configOficial(MODELO.id) });
+    it("chosen WITH the model it fits: it turns on, and nothing blocks it", () => {
+      const f = facts({ conexoes: [official([TEMPLATE])], config: configOfficial(TEMPLATE.id) });
       expect(podeLigarOAviso(f)).toBe(true);
       expect(avisosDaTela(f).filter((a) => a.bloqueia)).toEqual([]);
     });
 
-    it("escolhido SEM modelo, ou com um que não serve mais: trava, e diz por quê", () => {
-      for (const modeloId of [null, "44444444-4444-4444-8444-444444444444"]) {
-        const f = fatos({ conexoes: [oficial([MODELO])], config: configOficial(modeloId) });
-        expect(podeLigarOAviso(f), String(modeloId)).toBe(false);
-        const aviso = avisosDaTela(f).find((a) => a.codigo === "oficial_sem_modelo");
-        expect(aviso, String(modeloId)).toMatchObject({ bloqueia: true, dados: { conexao: "Oficial", modelos: 1 } });
+    it("chosen WITHOUT a model, or with one that no longer works: it stops, and says why", () => {
+      for (const templateId of [null, "44444444-4444-4444-8444-444444444444"]) {
+        const f = facts({ conexoes: [official([TEMPLATE])], config: configOfficial(templateId) });
+        expect(podeLigarOAviso(f), String(templateId)).toBe(false);
+        const notice = avisosDaTela(f).find((a) => a.codigo === "oficial_sem_modelo");
+        expect(notice, String(templateId)).toMatchObject({ bloqueia: true, dados: { conexao: "Oficial", modelos: 1 } });
       }
     });
 
-    it("o bloqueio do modelo vem ANTES dos alertas — quem trava lê primeiro", () => {
-      const f = fatos({
-        conexoes: [{ ...oficial([MODELO]), atendeClientes: true }],
-        config: configOficial(null),
+    it("model blocking comes BEFORE alerts — whoever gets stuck reads it first", () => {
+      const f = facts({
+        conexoes: [{ ...official([TEMPLATE]), atendeClientes: true }],
+        config: configOfficial(null),
       });
-      const codigos = avisosDaTela(f).map((a) => a.codigo);
-      expect(codigos.indexOf("oficial_sem_modelo")).toBeLessThan(codigos.indexOf("conexao_atende_clientes"));
+      const codes = avisosDaTela(f).map((a) => a.codigo);
+      expect(codes.indexOf("oficial_sem_modelo")).toBeLessThan(codes.indexOf("conexao_atende_clientes"));
     });
 
-    it("conexão de texto livre ignora o modelo: liga sem ele", () => {
-      expect(podeLigarOAviso(fatos())).toBe(true);
-      expect(avisosDaTela(fatos()).map((a) => a.codigo)).not.toContain("oficial_sem_modelo");
+    it("free text connection ignores model: connects without it", () => {
+      expect(podeLigarOAviso(facts())).toBe(true);
+      expect(avisosDaTela(facts()).map((a) => a.codigo)).not.toContain("oficial_sem_modelo");
     });
   });
 
-  it("sem endereço público — bloqueia, porque o link do aviso não abriria nada", () => {
-    const lista = avisosDaTela(fatos({ urlPublicaOk: false }));
-    expect(lista.find((a) => a.codigo === "sem_endereco_publico")?.bloqueia).toBe(true);
+  it("without public address — blocks, because the warning link would not open anything", () => {
+    const list = avisosDaTela(facts({ urlPublicaOk: false }));
+    expect(list.find((a) => a.codigo === "sem_endereco_publico")?.bloqueia).toBe(true);
   });
 
-  it("a conexão escolhida foi removida — o banco desligou sozinho e a tela conta", () => {
-    const f = fatos();
-    const lista = avisosDaTela({
+  it("the chosen connection was removed — the bank disconnected by itself and the account screen", () => {
+    const f = facts();
+    const list = avisosDaTela({
       ...f,
       config: { ...f.config!, channelSessionId: null, ligado: false },
     });
-    expect(lista.map((a) => a.codigo)).toContain("conexao_removida");
+    expect(list.map((a) => a.codigo)).toContain("conexao_removida");
   });
 
-  it("a conexão ARQUIVADA some da lista e conta a mesma frase", () => {
-    const f = fatos();
-    const lista = avisosDaTela({ ...f, conexoes: [] });
-    expect(lista.map((a) => a.codigo)).toContain("conexao_removida");
+  it("the ARCHIVED connection disappears from the list and says the same sentence", () => {
+    const f = facts();
+    const list = avisosDaTela({ ...f, conexoes: [] });
+    expect(list.map((a) => a.codigo)).toContain("conexao_removida");
   });
 });
 
-describe("os estados que alertam sem bloquear", () => {
-  it("a conexão que atende clientes é permitida — decisão do dono, com alerta", () => {
-    const f = fatos();
-    const lista = avisosDaTela({
+describe("the states that alert without blocking", () => {
+  it("connection serving customers is allowed — owner's decision, with alert", () => {
+    const f = facts();
+    const list = avisosDaTela({
       ...f,
       conexoes: [{ ...f.conexoes[0]!, atendeClientes: true }],
     });
-    const aviso = lista.find((a) => a.codigo === "conexao_atende_clientes");
-    expect(aviso).toBeDefined();
-    expect(aviso?.bloqueia).toBe(false);
+    const notice = list.find((a) => a.codigo === "conexao_atende_clientes");
+    expect(notice).toBeDefined();
+    expect(notice?.bloqueia).toBe(false);
     expect(podeLigarOAviso({ ...f, conexoes: [{ ...f.conexoes[0]!, atendeClientes: true }] })).toBe(
       true,
     );
   });
 
-  it("conexão fora do ar: alerta, não bloqueio — os avisos esperam até 24 h", () => {
-    const f = fatos();
-    const lista = avisosDaTela({
+  it("connection down: alert, not blocking — warnings wait up to 24 hours", () => {
+    const f = facts();
+    const list = avisosDaTela({
       ...f,
       conexoes: [{ ...f.conexoes[0]!, status: "STOPPED" }],
     });
-    expect(lista.find((a) => a.codigo === "conexao_fora_do_ar")?.bloqueia).toBe(false);
+    expect(list.find((a) => a.codigo === "conexao_fora_do_ar")?.bloqueia).toBe(false);
   });
 
-  it("nenhum agente com casos ligados — nenhum aviso vai sair por ninguém", () => {
-    expect(codigos(fatos({ agentesPublicados: { total: 2, comCasos: 0, assistidos: 0 } }))).toContain(
+  it("no agents with connected cases — no warning will go out from anyone", () => {
+    expect(codes(facts({ agentesPublicados: { total: 2, comCasos: 0, assistidos: 0 } }))).toContain(
       "casos_desligados",
     );
-    // Zero agente publicado é a mesma frase: ninguém está autorizado a abrir caso.
-    expect(codigos(fatos({ agentesPublicados: { total: 0, comCasos: 0, assistidos: 0 } }))).toContain(
+
+    expect(codes(facts({ agentesPublicados: { total: 0, comCasos: 0, assistidos: 0 } }))).toContain(
       "casos_desligados",
     );
   });
 
-  it("todos os agentes em modo assistido — eles sugerem, não abrem caso sozinhos", () => {
-    expect(codigos(fatos({ agentesPublicados: { total: 2, comCasos: 2, assistidos: 2 } }))).toContain(
+  it("all agents in assisted mode — they suggest, do not open case alone", () => {
+    expect(codes(facts({ agentesPublicados: { total: 2, comCasos: 2, assistidos: 2 } }))).toContain(
       "agente_assistido",
     );
-    // Um assistido entre dois NÃO alerta: o outro abre caso, e o alerta seria falso.
+
     expect(
-      codigos(fatos({ agentesPublicados: { total: 2, comCasos: 2, assistidos: 1 } })),
+      codes(facts({ agentesPublicados: { total: 2, comCasos: 2, assistidos: 1 } })),
     ).not.toContain("agente_assistido");
   });
 
-  it("não medir não é medir zero: `null` não inventa alerta nenhum", () => {
-    const lista = codigos(fatos({ agentesPublicados: null }));
-    expect(lista).not.toContain("casos_desligados");
-    expect(lista).not.toContain("agente_assistido");
+  it("not measuring is not measuring zero: `null` does not invent any alert", () => {
+    const list = codes(facts({ agentesPublicados: null }));
+    expect(list).not.toContain("casos_desligados");
+    expect(list).not.toContain("agente_assistido");
   });
 
-  it("organização em atendimento externo — quem conduz não abre caso aqui", () => {
-    expect(codigos(fatos({ atendimentoExterno: true }))).toContain("atendimento_externo");
+  it("organization in external service — whoever conducts it does not open a case here", () => {
+    expect(codes(facts({ atendimentoExterno: true }))).toContain("atendimento_externo");
   });
 });
 
-describe("os estados que só informam", () => {
-  it("aquecimento: a tela mostra o teto do dia do número que ela recomendou", () => {
-    const lista = avisosDaTela(
-      fatos({ aquecimento: { enviadosHoje: 7, teto: 20, fimEm: "2026-10-12T00:00:00.000Z" } }),
+describe("states that only report", () => {
+  it("warm-up: the screen shows the day's ceiling of the number she recommended", () => {
+    const list = avisosDaTela(
+      facts({ aquecimento: { enviadosHoje: 7, teto: 20, fimEm: "2026-10-12T00:00:00.000Z" } }),
     );
-    const aviso = lista.find((a) => a.codigo === "aquecimento");
-    expect(aviso?.dados).toMatchObject({ enviadosHoje: 7, teto: 20 });
-    expect(aviso?.bloqueia).toBe(false);
+    const notice = list.find((a) => a.codigo === "aquecimento");
+    expect(notice?.dados).toMatchObject({ enviadosHoje: 7, teto: 20 });
+    expect(notice?.bloqueia).toBe(false);
   });
 
-  it("número fora do aquecimento (sem teto) não vira alerta", () => {
+  it("number not heated (no roof) does not become an alert", () => {
     expect(
-      codigos(fatos({ aquecimento: { enviadosHoje: 300, teto: null, fimEm: null } })),
+      codes(facts({ aquecimento: { enviadosHoje: 300, teto: null, fimEm: null } })),
     ).not.toContain("aquecimento");
   });
 
-  it("descarte recente aparece — é o que impede o silêncio de parecer defeito", () => {
-    const ontem = new Date(AGORA.getTime() - 24 * 3600_000).toISOString();
-    const lista = avisosDaTela(fatos({ descarte: { ignoradas: 3, ultimaEm: ontem } }));
-    const aviso = lista.find((a) => a.codigo === "descarte_acontecendo");
-    expect(aviso?.dados).toMatchObject({ ignoradas: 3, ultimaEm: ontem, comandos: 0 });
+  it("recent disposal appears — this is what prevents silence from seeming like a defect", () => {
+    const yesterday = new Date(NOW.getTime() - 24 * 3600_000).toISOString();
+    const list = avisosDaTela(facts({ descarte: { ignoradas: 3, ultimaEm: yesterday } }));
+    const notice = list.find((a) => a.codigo === "descarte_acontecendo");
+    expect(notice?.dados).toMatchObject({ ignoradas: 3, ultimaEm: yesterday, comandos: 0 });
   });
 
-  it("com a resposta pelo WhatsApp ligada, o descarte avisa a tela para ensinar o comando", () => {
-    const ontem = new Date(AGORA.getTime() - 24 * 3600_000).toISOString();
-    const base = fatos();
-    const lista = avisosDaTela(fatos({
-      descarte: { ignoradas: 3, ultimaEm: ontem },
+  it("with the WhatsApp response turned on, the discard prompts the screen to teach the command", () => {
+    const yesterday = new Date(NOW.getTime() - 24 * 3600_000).toISOString();
+    const base = facts();
+    const list = avisosDaTela(facts({
+      descarte: { ignoradas: 3, ultimaEm: yesterday },
       config: { ...base.config!, respostaWhatsappHabilitada: true },
     }));
-    expect(lista.find((a) => a.codigo === "descarte_acontecendo")?.dados).toMatchObject({ comandos: 1 });
+    expect(list.find((a) => a.codigo === "descarte_acontecendo")?.dados).toMatchObject({ comandos: 1 });
   });
 
-  it("descarte VELHO não aparece — o contador é acumulado, e a janela é a recência", () => {
-    const antigo = new Date(
-      AGORA.getTime() - (JANELA_DO_DESCARTE_DIAS + 1) * 24 * 3600_000,
+  it("discard OLD does not appear — the counter is accumulated, and the window is recency", () => {
+    const old = new Date(
+      NOW.getTime() - (JANELA_DO_DESCARTE_DIAS + 1) * 24 * 3600_000,
     ).toISOString();
-    expect(codigos(fatos({ descarte: { ignoradas: 3, ultimaEm: antigo } }))).not.toContain(
+    expect(codes(facts({ descarte: { ignoradas: 3, ultimaEm: old } }))).not.toContain(
       "descarte_acontecendo",
     );
   });
 
-  it("contador sem data não aparece — número sem quando não responde nada", () => {
-    expect(codigos(fatos({ descarte: { ignoradas: 9, ultimaEm: null } }))).not.toContain(
+  it("counter without date does not appear — number without when it does not respond at all", () => {
+    expect(codes(facts({ descarte: { ignoradas: 9, ultimaEm: null } }))).not.toContain(
       "descarte_acontecendo",
     );
   });
 });
 
-describe("a ordem e a completude", () => {
-  it("o que bloqueia vem antes do que só alerta", () => {
-    const lista = avisosDaTela(
-      fatos({
+describe("order and completeness", () => {
+  it("what blocks comes before what only alerts", () => {
+    const list = avisosDaTela(
+      facts({
         urlPublicaOk: false,
         atendimentoExterno: true,
-        descarte: { ignoradas: 2, ultimaEm: AGORA.toISOString() },
+        descarte: { ignoradas: 2, ultimaEm: NOW.toISOString() },
       }),
     );
-    const primeiroSemBloqueio = lista.findIndex((a) => !a.bloqueia);
-    const ultimoComBloqueio = lista.map((a) => a.bloqueia).lastIndexOf(true);
-    expect(ultimoComBloqueio).toBeLessThan(primeiroSemBloqueio);
+    const firstWithoutLock = list.findIndex((a) => !a.bloqueia);
+    const lastWithLock = list.map((a) => a.bloqueia).lastIndexOf(true);
+    expect(lastWithLock).toBeLessThan(firstWithoutLock);
   });
 
-  it("a instalação saudável não mostra alerta nenhum", () => {
-    expect(avisosDaTela(fatos())).toEqual([]);
+  it("healthy installation shows no alert", () => {
+    expect(avisosDaTela(facts())).toEqual([]);
   });
 
-  it("nenhum código sai da tupla declarada", () => {
-    const lista = avisosDaTela(
-      fatos({
+  it("no code leaves the declared tuple", () => {
+    const list = avisosDaTela(
+      facts({
         conexoes: [],
         config: null,
         urlPublicaOk: false,
         agentesPublicados: { total: 0, comCasos: 0, assistidos: 0 },
         atendimentoExterno: true,
-        descarte: { ignoradas: 1, ultimaEm: AGORA.toISOString() },
+        descarte: { ignoradas: 1, ultimaEm: NOW.toISOString() },
       }),
     );
-    expect(lista.length).toBeGreaterThan(0);
-    for (const aviso of lista) expect(typeof aviso.codigo).toBe("string");
+    expect(list.length).toBeGreaterThan(0);
+    for (const notice of list) expect(typeof notice.codigo).toBe("string");
   });
 });

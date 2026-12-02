@@ -2,12 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { membros } = vi.hoisted(() => ({
+const { membros: members } = vi.hoisted(() => ({
   membros: [
     { user_id: "ana-lima-0001", role: "agent", full_name: "Ana Lima" },
     { user_id: "ana-souza-0002", role: "agent", full_name: "Ana Souza" },
     { user_id: "carlos-0003", role: "agent", full_name: "Carlos Dias" },
-    // Cadastro sem nome (service role fora do ar): não pode sumir da lista.
+
     { user_id: "sem-nome-0004", role: "agent", full_name: null },
   ],
 }));
@@ -22,20 +22,20 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: uploadMock, isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
-  // Sem grupo (#3245): a barra e o slash-menu são os de antes dos grupos.
+
   useGruposDeRespostas: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [], isLoading: false }) }));
 vi.mock("@/hooks/inbox/useDraftReply", () => ({
   useDraftReply: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
-  useAssignableMembers: () => ({ data: membros, isLoading: false }),
+  useAssignableMembers: () => ({ data: members, isLoading: false }),
 }));
-// O seletor de transferência lê a MESMA lista (`membros`) do compositor: é o que
-// deixa o teste afirmar que os dois pontos mostram o MESMO rótulo.
+
+
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "eu-mesmo-0000" } }),
-  // A escolha de contato do Composer lê o país da organização (o exemplo do telefone); sem organização, o Brasil.
+
   usePaisDaOrgAtiva: () => null,
 }));
 vi.mock("@/hooks/inbox/useTransferConversation", () => ({
@@ -49,7 +49,7 @@ vi.mock("@/hooks/channels/useChannelSessions", () => ({
   channelLabel: () => "canal",
 }));
 
-// O Radix (Dialog e Select) exige recursos que o jsdom não tem.
+
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
@@ -69,130 +69,130 @@ function renderComposer() {
   );
 }
 
-function abrirModoNota() {
+function openModoNote() {
   renderComposer();
   fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
   return screen.getByLabelText(/Message/i);
 }
 
-async function digitar(texto: string) {
-  const campo = screen.getByLabelText(/Message/i);
-  fireEvent.change(campo, { target: { value: texto } });
-  return campo;
+async function type(text: string) {
+  const field = screen.getByLabelText(/Message/i);
+  fireEvent.change(field, { target: { value: text } });
+  return field;
 }
 
-async function listaDeMencao() {
+async function listMention() {
   return await screen.findByRole("listbox", { name: /Agents to mention/i });
 }
 
-describe("Composer — menção de atendentes em nota interna", () => {
+describe("Composer — mention of attendants in internal note", () => {
   beforeEach(() => {
     sendMock.mockClear();
     createNoteMock.mockClear();
     uploadMock.mockClear();
   });
 
-  it("@ na nota abre a lista da org e filtra pelo que foi digitado", async () => {
-    abrirModoNota();
-    await digitar("fala com @an");
+  it("@ in the note opens the org list and filters by what was typed", async () => {
+    openModoNote();
+    await type("fala com @an");
 
-    const lista = await listaDeMencao();
-    expect(within(lista).getByRole("option", { name: /ana lima/i })).toBeInTheDocument();
-    expect(within(lista).getByRole("option", { name: /ana souza/i })).toBeInTheDocument();
-    expect(within(lista).queryByRole("option", { name: /carlos/i })).not.toBeInTheDocument();
+    const list = await listMention();
+    expect(within(list).getByRole("option", { name: /ana lima/i })).toBeInTheDocument();
+    expect(within(list).getByRole("option", { name: /ana souza/i })).toBeInTheDocument();
+    expect(within(list).queryByRole("option", { name: /carlos/i })).not.toBeInTheDocument();
 
-    // A query morre no espaço (`@carlos d` não é gatilho): o filtro é pelo
-    // pedaço depois do `@`, e o que vem depois do espaço é frase.
-    await digitar("fala com @carlos");
-    const filtrada = await listaDeMencao();
-    expect(within(filtrada).queryByRole("option", { name: /ana lima/i })).not.toBeInTheDocument();
-    expect(within(filtrada).getByRole("option", { name: /carlos dias/i })).toBeInTheDocument();
+
+
+    await type("fala com @carlos");
+    const filtered = await listMention();
+    expect(within(filtered).queryByRole("option", { name: /ana lima/i })).not.toBeInTheDocument();
+    expect(within(filtered).getByRole("option", { name: /carlos dias/i })).toBeInTheDocument();
   });
 
-  it("quem não tem nome no cadastro continua na lista — com o rótulo único, nunca com o id (#3023)", async () => {
-    abrirModoNota();
-    await digitar("@");
+  it("Those who do not have a name in the registry remain on the list — with the unique label, never with the ID (#3023)", async () => {
+    openModoNote();
+    await type("@");
 
-    const lista = await listaDeMencao();
-    const opcao = within(lista).getByRole("option", { name: /agent 3ck9/i });
-    expect(opcao.textContent).toBe("Agent 3CK9");
-    expect(opcao.textContent).not.toMatch(/sem-nome/);
-    expect(opcao.textContent).not.toMatch(/sem-no/);
+    const list = await listMention();
+    const option = within(list).getByRole("option", { name: /agent 3ck9/i });
+    expect(option.textContent).toBe("Agent 3CK9");
+    expect(option.textContent).not.toMatch(/sem-nome/);
+    expect(option.textContent).not.toMatch(/sem-no/);
   });
 
-  it("escolher quem não tem nome põe o rótulo no campo e o id SÓ no token (#3023)", async () => {
-    abrirModoNota();
-    const campo = await digitar("fala com @");
-    const lista = await listaDeMencao();
-    fireEvent.click(within(lista).getByRole("option", { name: /agent 3ck9/i }));
+  it("choosing someone who doesn't have a name puts the label in the field and the id ONLY in the token (#3023)", async () => {
+    openModoNote();
+    const field = await type("fala com @");
+    const list = await listMention();
+    fireEvent.click(within(list).getByRole("option", { name: /agent 3ck9/i }));
 
-    // O campo mostra o mesmo rótulo — nada de `mencao:sem-nome…` no texto.
-    expect(campo).toHaveValue("fala com @Agent 3CK9 ");
+
+    expect(field).toHaveValue("fala com @Agent 3CK9 ");
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     await waitFor(() => expect(createNoteMock).toHaveBeenCalled());
-    const enviado = createNoteMock.mock.calls[0]![0] as { body: string };
-    // O id viaja no token (é assim que a notificação acerta a pessoa); o RÓTULO
-    // que a tela e a nota mostram não é o id.
-    expect(enviado.body).toBe("fala com @[Agent 3CK9](mencao:sem-nome-0004)");
+    const sent = createNoteMock.mock.calls[0]![0] as { body: string };
+
+
+    expect(sent.body).toBe("fala com @[Agent 3CK9](mencao:sem-nome-0004)");
   });
 
-  it("escolher grava no corpo o id da ESCOLHIDA — e o da colega de mesmo nome não", async () => {
-    abrirModoNota();
-    // O `@` vem NO FIM do que se digitou: é assim que o cursor chega lá na tela
-    // (e é o que o teste tem de reproduzir — o gatilho é relativo ao cursor).
-    const campo = await digitar("fala com @an");
-    const lista = await listaDeMencao();
-    fireEvent.click(within(lista).getByRole("option", { name: /ana lima/i }));
+  it("choosing records the ID of the CHOSEN on its body — and that of the colleague with the same name does not", async () => {
+    openModoNote();
 
-    // O campo mostra NOME, não token: quem escreve não lê `mencao:2f9c…`.
-    expect(campo).toHaveValue("fala com @Ana Lima ");
 
-    // Continua a frase depois de escolher — o `@` já não está aberto.
-    fireEvent.change(campo, { target: { value: "fala com @Ana Lima sobre o orçamento" } });
+    const field = await type("fala com @an");
+    const list = await listMention();
+    fireEvent.click(within(list).getByRole("option", { name: /ana lima/i }));
+
+
+    expect(field).toHaveValue("fala com @Ana Lima ");
+
+
+    fireEvent.change(field, { target: { value: "fala com @Ana Lima sobre o orçamento" } });
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     await waitFor(() => expect(createNoteMock).toHaveBeenCalled());
-    const enviado = createNoteMock.mock.calls[0]![0] as { conversation_id: string; body: string };
-    expect(enviado.conversation_id).toBe("conv-1");
-    expect(enviado.body).toBe("fala com @[Ana Lima](mencao:ana-lima-0001) sobre o orçamento");
-    expect(enviado.body).not.toContain("ana-souza-0002");
-    // Nada sai para o cliente por conta disto.
+    const sent = createNoteMock.mock.calls[0]![0] as { conversation_id: string; body: string };
+    expect(sent.conversation_id).toBe("conv-1");
+    expect(sent.body).toBe("fala com @[Ana Lima](mencao:ana-lima-0001) sobre o orçamento");
+    expect(sent.body).not.toContain("ana-souza-0002");
+
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("setas escolhem e Enter fecha a menção em vez de salvar a nota", async () => {
-    abrirModoNota();
-    const campo = await digitar("oi @an");
-    await listaDeMencao();
+  it("arrows choose and Enter closes the mention instead of saving the note", async () => {
+    openModoNote();
+    const field = await type("oi @an");
+    await listMention();
 
-    fireEvent.keyDown(campo, { key: "ArrowDown" });
-    fireEvent.keyDown(campo, { key: "Enter" });
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    fireEvent.keyDown(field, { key: "Enter" });
 
     expect(createNoteMock).not.toHaveBeenCalled();
-    expect(campo).toHaveValue("oi @Ana Souza "); // primeira seta = segunda da lista
+    expect(field).toHaveValue("oi @Ana Souza ");
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("Esc fecha a lista e aí o Enter salva a nota de sempre", async () => {
-    abrirModoNota();
-    const campo = await digitar("oi @an");
-    await listaDeMencao();
+  it("Esc closes the list and then Enter saves the usual note", async () => {
+    openModoNote();
+    const field = await type("oi @an");
+    await listMention();
 
-    fireEvent.keyDown(campo, { key: "Escape" });
+    fireEvent.keyDown(field, { key: "Escape" });
     expect(screen.queryByRole("listbox", { name: /Agents to mention/i })).not.toBeInTheDocument();
 
-    fireEvent.keyDown(campo, { key: "Enter" });
+    fireEvent.keyDown(field, { key: "Enter" });
     expect(createNoteMock).toHaveBeenCalledWith(
       expect.objectContaining({ conversation_id: "conv-1", body: "oi @an" }),
       expect.anything(),
     );
   });
 
-  it("em RESPOSTA o @ não abre lista nenhuma: menção é assunto de nota", () => {
+  it("in RESPONSE the @ does not open any list: mention is a subject of note", () => {
     renderComposer();
-    const campo = screen.getByLabelText(/Message/i);
-    fireEvent.change(campo, { target: { value: "oi @an" } });
+    const field = screen.getByLabelText(/Message/i);
+    fireEvent.change(field, { target: { value: "oi @an" } });
 
     expect(screen.queryByRole("listbox", { name: /Agents to mention/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
@@ -203,8 +203,8 @@ describe("Composer — menção de atendentes em nota interna", () => {
     expect(createNoteMock).not.toHaveBeenCalled();
   });
 
-  it("nota sem @ nenhum continua saindo igual, sem token algum", () => {
-    abrirModoNota();
+  it("note without @ none continues to come out the same, without any token", () => {
+    openModoNote();
     fireEvent.change(screen.getByLabelText(/Message/i), { target: { value: "cliente ligou" } });
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
@@ -215,40 +215,40 @@ describe("Composer — menção de atendentes em nota interna", () => {
   });
 });
 
-describe("o rótulo do atendente sem nome, num lugar só (#3023)", () => {
-  it("a lista de transferência mostra o mesmo rótulo — nunca os dígitos do user_id", async () => {
+describe("the nameless attendant's label, in one place (#3023)", () => {
+  it("transfer list shows the same label — never the user_id digits", async () => {
     const qc = new QueryClient();
     render(
       <QueryClientProvider client={qc}>
         <ReassignDialog conversationId="conv-1" open onOpenChange={() => {}} />
       </QueryClientProvider>,
     );
-    const gatilho = document.getElementById("reassign-target");
-    expect(gatilho).not.toBeNull();
-    fireEvent.click(gatilho as HTMLElement);
+    const trigger = document.getElementById("reassign-target");
+    expect(trigger).not.toBeNull();
+    fireEvent.click(trigger as HTMLElement);
 
-    const lista = await screen.findByRole("listbox");
-    const rotulos = within(lista)
+    const list = await screen.findByRole("listbox");
+    const labels = within(list)
       .getAllByRole("option")
       .map((o) => o.textContent ?? "");
 
-    // A MESMA régua das outras telas: nome, senão e-mail, senão `Agent` +
-    // sufixo do hash do id — aqui, `Agent 3CK9` para `sem-nome-0004`.
-    expect(rotulos.some((r) => r.includes("Agent 3CK9"))).toBe(true);
-    // A régua da issue: NENHUM caminho renderiza os 8 primeiros dígitos.
-    for (const rotulo of rotulos) {
-      expect(rotulo).not.toMatch(/sem-nome|ana-lima|ana-souza|carlos/);
+
+
+    expect(labels.some((r) => r.includes("Agent 3CK9"))).toBe(true);
+
+    for (const label of labels) {
+      expect(label).not.toMatch(/sem-nome|ana-lima|ana-souza|carlos/);
     }
   });
 
-  it("o helper é a fonte: nome cadastrado passa; vazio, em branco ou nulo cai no rótulo único", () => {
-    const t = (chave: string) => chave;
+  it("the helper is the source: registered name passes; empty, blank or null falls into the single label", () => {
+    const t = (key: string) => key;
     expect(rotuloDoAtendente("Ana Lima", t)).toBe("Ana Lima");
     expect(rotuloDoAtendente(null, t)).toBe("Agent with no name");
     expect(rotuloDoAtendente(undefined, t)).toBe("Agent with no name");
-    // `"   "` não é nome de ninguém: sem o trim a opção sairia em branco.
+
     expect(rotuloDoAtendente("   ", t)).toBe("Agent with no name");
-    // O rótulo não é derivado do id: o id não entra na função.
+
     expect(rotuloDoAtendente(null, t)).not.toMatch(/sem-nome-0004/);
   });
 });

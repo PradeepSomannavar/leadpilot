@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
   apagado: { data: false, error: null } as { data: unknown; error: { message: string } | null },
 }));
@@ -21,7 +21,7 @@ vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 import { ingestMetaAppContactSync } from "@/lib/channels/meta/ingest";
 import type { AppContactSyncEvent } from "@/lib/channels/meta/webhook";
 
-function adminFalso(): SupabaseClient {
+function adminFalse(): SupabaseClient {
   const from = (table: string) => {
     if (table === "channel_sessions") {
       const chain: Record<string, unknown> = {
@@ -46,16 +46,16 @@ function adminFalso(): SupabaseClient {
     throw new Error(`tabela inesperada: ${table}`);
   };
   const rpc = async (name: string, args: Record<string, unknown>) => {
-    estado.rpcs.push({ name, args });
-    if (name === "fn_titular_apagado_a_pedido") return estado.apagado;
+    state.rpcs.push({ name, args });
+    if (name === "fn_titular_apagado_a_pedido") return state.apagado;
     if (name === "fn_upsert_wa_contact") return { data: "contact-novo", error: null };
     return { data: null, error: null };
   };
   return { from, rpc } as unknown as SupabaseClient;
 }
 
-/** O evento da Meta: o número X continua na agenda do celular, com nome. */
-const CONTATO_DA_AGENDA: AppContactSyncEvent = {
+
+const CONTACT_OF_CALENDAR: AppContactSyncEvent = {
   kind: "app_contact_sync",
   wabaId: "waba-1",
   phoneNumberId: "phone-1",
@@ -64,54 +64,54 @@ const CONTATO_DA_AGENDA: AppContactSyncEvent = {
   action: "add",
 };
 
-const DONO = { organizationId: "org-1" } as never;
+const OWNER = { organizationId: "org-1" } as never;
 
-const naoCriouContato = () =>
-  expect(estado.rpcs.filter((r) => r.name === "fn_upsert_wa_contact")).toEqual([]);
+const notCreatedContact = () =>
+  expect(state.rpcs.filter((r) => r.name === "fn_upsert_wa_contact")).toEqual([]);
 
 beforeEach(() => {
-  estado.rpcs = [];
-  estado.apagado = { data: false, error: null };
+  state.rpcs = [];
+  state.apagado = { data: false, error: null };
 });
 
-describe("smb_app_state_sync e o titular apagado a pedido", () => {
-  it("titular apagado: ignora e não recria o contato", async () => {
-    estado.apagado = { data: true, error: null };
+describe("smb_app_state_sync and holder deleted on request", () => {
+  it("holder deleted: ignores and does not recreate the contact", async () => {
+    state.apagado = { data: true, error: null };
 
-    const r = await ingestMetaAppContactSync(adminFalso(), CONTATO_DA_AGENDA, DONO);
+    const r = await ingestMetaAppContactSync(adminFalse(), CONTACT_OF_CALENDAR, OWNER);
 
-    naoCriouContato();
+    notCreatedContact();
     expect(r).toEqual({ status: "ignored", reason: "titular_apagado_a_pedido" });
-    // Mesma assinatura do importador de histórico, com o telefone canônico do CRM.
-    expect(estado.rpcs.find((x) => x.name === "fn_titular_apagado_a_pedido")?.args).toMatchObject({
+
+    expect(state.rpcs.find((x) => x.name === "fn_titular_apagado_a_pedido")?.args).toMatchObject({
       p_org: "org-1",
       p_telefone: "+5519999999999",
       p_lid: null,
     });
   });
 
-  it("a pergunta falha: falha fechada, sem criar contato", async () => {
-    estado.apagado = { data: null, error: { message: "boom" } };
+  it("the question fails: failed closed, without creating contact", async () => {
+    state.apagado = { data: null, error: { message: "boom" } };
 
-    const r = await ingestMetaAppContactSync(adminFalso(), CONTATO_DA_AGENDA, DONO);
+    const r = await ingestMetaAppContactSync(adminFalse(), CONTACT_OF_CALENDAR, OWNER);
 
-    naoCriouContato();
+    notCreatedContact();
     expect(r.status).toBe("failed");
   });
 
-  it("resposta sem booleano: falha fechada, sem criar contato", async () => {
-    estado.apagado = { data: null, error: null };
+  it("response without boolean: failure closed, without creating contact", async () => {
+    state.apagado = { data: null, error: null };
 
-    const r = await ingestMetaAppContactSync(adminFalso(), CONTATO_DA_AGENDA, DONO);
+    const r = await ingestMetaAppContactSync(adminFalse(), CONTACT_OF_CALENDAR, OWNER);
 
-    naoCriouContato();
+    notCreatedContact();
     expect(r.status).toBe("failed");
   });
 
-  it("controle: titular não apagado segue o fluxo de hoje e grava o nome da agenda", async () => {
-    const r = await ingestMetaAppContactSync(adminFalso(), CONTATO_DA_AGENDA, DONO);
+  it("control: undeleted holder follows today's flow and records the name of the agenda", async () => {
+    const r = await ingestMetaAppContactSync(adminFalse(), CONTACT_OF_CALENDAR, OWNER);
 
     expect(r).toEqual({ status: "synced", contactId: "contact-novo" });
-    expect(estado.rpcs.some((x) => x.name === "fn_upsert_wa_contact")).toBe(true);
+    expect(state.rpcs.some((x) => x.name === "fn_upsert_wa_contact")).toBe(true);
   });
 });

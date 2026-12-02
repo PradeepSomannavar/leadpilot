@@ -5,17 +5,17 @@ import type { Tables } from "@/lib/database.types";
 import type * as Oauth from "@/lib/mcp/servidor-externo/do-agente/oauth";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
-const AGENTE = "a9e1c111-0000-4000-8000-000000000001";
-const SERVIDOR = "5e5e5e5e-0000-4000-8000-000000000001";
-const ID_NOVO = "5e5e5e5e-0000-4000-8000-0000000000aa";
-const ANTIGO = "https://mcp-antigo.example.com/mcp";
+const AGENT = "a9e1c111-0000-4000-8000-000000000001";
+const SERVER = "5e5e5e5e-0000-4000-8000-000000000001";
+const ID_NEW = "5e5e5e5e-0000-4000-8000-0000000000aa";
+const OLD = "https://mcp-antigo.example.com/mcp";
 
-let banco: BancoEmMemoria;
-/** O endpoint gravado no banco no instante em que a revogação foi chamada. */
-const revogacoes: Array<{ servidorEndpoint: string; noBanco: unknown }> = [];
-const registros: Array<{ redirectUri: string; nomeDoCliente: string }> = [];
-/** A linha com o tipo de PRODUÇÃO: um nome de coluna inventado não compila. */
-const ORGANIZACAO: Pick<Tables<"organizations">, "id" | "display_name" | "legal_name"> = {
+let database: BancoEmMemoria;
+
+const revocations: Array<{ servidorEndpoint: string; noBanco: unknown }> = [];
+const records: Array<{ redirectUri: string; nomeDoCliente: string }> = [];
+
+const ORGANIZATION: Pick<Tables<"organizations">, "id" | "display_name" | "legal_name"> = {
   id: ORG,
   display_name: "Clínica Sorriso",
   legal_name: "Sorriso Odontologia Ltda",
@@ -27,13 +27,13 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/impersonate/support", () => ({ supportWriteError: () => null }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => banco.cliente }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => database.cliente }));
 vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: async () => ({ nome: "Branding" }) }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/lib/mcp/servidor-externo/do-agente/revogacao", () => ({
-  revogarAcessosDoServidor: async (_db: unknown, servidor: { endpoint: string }) => {
-    revogacoes.push({ servidorEndpoint: servidor.endpoint, noBanco: banco.tabelas.ai_agent_mcp_servers![0]!.endpoint });
+  revogarAcessosDoServidor: async (db: unknown, server: { endpoint: string }) => {
+    revocations.push({ servidorEndpoint: server.endpoint, noBanco: database.tabelas.ai_agent_mcp_servers![0]!.endpoint });
     return 1;
   },
 }));
@@ -52,37 +52,37 @@ vi.mock("@/lib/mcp/servidor-externo/do-agente/oauth", async (original) => ({
       metodosDeAutenticacaoNoToken: ["none"],
     };
   },
-  registrarCliente: async (_url: string, entrada: { redirectUri: string; nomeDoCliente: string }) => {
-    registros.push({ redirectUri: entrada.redirectUri, nomeDoCliente: entrada.nomeDoCliente });
+  registrarCliente: async (url: string, entry: { redirectUri: string; nomeDoCliente: string }) => {
+    records.push({ redirectUri: entry.redirectUri, nomeDoCliente: entry.nomeDoCliente });
     return "cliente-novo";
   },
 }));
 
 import { salvarServidorMcpDoAgente } from "@/app/actions/agents/servidoresMcpDoAgente";
 
-function entrada(p: Partial<{ nome: string; endpoint: string; modo: string; oauthClientId: string }> = {}) {
-  return { nome: "Casa", endpoint: ANTIGO, modo: "oauth_por_contato", ...p };
+function entry(p: Partial<{ nome: string; endpoint: string; modo: string; oauthClientId: string }> = {}) {
+  return { nome: "Casa", endpoint: OLD, modo: "oauth_por_contato", ...p };
 }
 
 beforeEach(() => {
-  revogacoes.length = 0;
-  registros.length = 0;
-  const o = new URL(ANTIGO).origin;
-  banco = bancoEmMemoria({
-    ai_agents: [{ id: AGENTE, organization_id: ORG }],
-    organizations: [{ ...ORGANIZACAO }],
+  revocations.length = 0;
+  records.length = 0;
+  const o = new URL(OLD).origin;
+  database = bancoEmMemoria({
+    ai_agents: [{ id: AGENT, organization_id: ORG }],
+    organizations: [{ ...ORGANIZATION }],
     ai_agent_mcp_servers: [
       {
-        id: SERVIDOR,
+        id: SERVER,
         organization_id: ORG,
-        agent_id: AGENTE,
+        agent_id: AGENT,
         nome: "Casa",
         slug: "casa",
-        endpoint: ANTIGO,
+        endpoint: OLD,
         modo_autenticacao: "oauth_por_contato",
         oauth_client_id: "cliente-antigo",
         oauth_metadados: {
-          recurso: ANTIGO,
+          recurso: OLD,
           emissor: o,
           authorization_endpoint: `${o}/authorize`,
           token_endpoint: `${o}/token`,
@@ -99,39 +99,39 @@ beforeEach(() => {
   });
 });
 
-describe("editar a origem dos tokens revoga os acessos com a configuração antiga, antes de gravar", () => {
-  it("endereço novo: revoga com o endereço ANTIGO, ainda gravado no banco", async () => {
-    const r = await salvarServidorMcpDoAgente(AGENTE, SERVIDOR, entrada({ endpoint: "https://mcp-novo.example.com/mcp" }));
+describe("editing the origin of the tokens revokes access with the old configuration, before recording", () => {
+  it("new address: revokes with the OLD address, still registered in the bank", async () => {
+    const r = await salvarServidorMcpDoAgente(AGENT, SERVER, entry({ endpoint: "https://mcp-novo.example.com/mcp" }));
     expect(r.ok).toBe(true);
-    expect(revogacoes).toEqual([{ servidorEndpoint: ANTIGO, noBanco: ANTIGO }]);
-    expect(banco.tabelas.ai_agent_mcp_servers![0]!.endpoint).toBe("https://mcp-novo.example.com/mcp");
+    expect(revocations).toEqual([{ servidorEndpoint: OLD, noBanco: OLD }]);
+    expect(database.tabelas.ai_agent_mcp_servers![0]!.endpoint).toBe("https://mcp-novo.example.com/mcp");
   });
 
-  it("client_id novo ou saída do modo OAuth também revogam", async () => {
-    await salvarServidorMcpDoAgente(AGENTE, SERVIDOR, entrada({ oauthClientId: "outro-cliente" }));
-    expect(revogacoes).toHaveLength(1);
-    banco.tabelas.ai_agent_mcp_servers![0]!.oauth_client_id = "cliente-antigo";
-    await salvarServidorMcpDoAgente(AGENTE, SERVIDOR, entrada({ modo: "nenhuma" }));
-    expect(revogacoes).toHaveLength(2);
+  it("new client_id or exiting OAuth mode also revokes", async () => {
+    await salvarServidorMcpDoAgente(AGENT, SERVER, entry({ oauthClientId: "outro-cliente" }));
+    expect(revocations).toHaveLength(1);
+    database.tabelas.ai_agent_mcp_servers![0]!.oauth_client_id = "cliente-antigo";
+    await salvarServidorMcpDoAgente(AGENT, SERVER, entry({ modo: "nenhuma" }));
+    expect(revocations).toHaveLength(2);
   });
 
-  it("controle: trocar só o nome não revoga nada", async () => {
-    const r = await salvarServidorMcpDoAgente(AGENTE, SERVIDOR, entrada({ nome: "Casa Nova", oauthClientId: "cliente-antigo" }));
+  it("control: changing just the name does not revoke anything", async () => {
+    const r = await salvarServidorMcpDoAgente(AGENT, SERVER, entry({ nome: "Casa Nova", oauthClientId: "cliente-antigo" }));
     expect(r.ok).toBe(true);
-    expect(revogacoes).toEqual([]);
+    expect(revocations).toEqual([]);
   });
 });
 
-describe("servidor novo: o DCR registra o endereço de retorno DESTE servidor", () => {
-  it("com o id reservado pela tela, que vira o id do servidor", async () => {
-    const r = await salvarServidorMcpDoAgente(AGENTE, null, entrada({ nome: "Other", endpoint: "https://mcp-novo.example.com/mcp" }), ID_NOVO);
-    expect(r.ok && r.data.id).toBe(ID_NOVO);
-    expect(registros).toEqual([
+describe("new server: DCR records the return address of THIS server", () => {
+  it("with the id reserved by the screen, which becomes the server id", async () => {
+    const r = await salvarServidorMcpDoAgente(AGENT, null, entry({ nome: "Other", endpoint: "https://mcp-novo.example.com/mcp" }), ID_NEW);
+    expect(r.ok && r.data.id).toBe(ID_NEW);
+    expect(records).toEqual([
       {
-        redirectUri: expect.stringMatching(new RegExp(`/api/v1/mcp-oauth/callback/${ID_NOVO}$`)),
+        redirectUri: expect.stringMatching(new RegExp(`/api/v1/mcp-oauth/callback/${ID_NEW}$`)),
       nomeDoCliente: "Branding — Clínica Sorriso",
       },
     ]);
-    expect(r.ok && r.data.redirectUri).toBe(registros[0]!.redirectUri);
+    expect(r.ok && r.data.redirectUri).toBe(records[0]!.redirectUri);
   });
 });

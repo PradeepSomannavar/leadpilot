@@ -12,8 +12,8 @@ import {
 } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
 import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
 
-/** As três campanhas como a plataforma devolve: das mais antigas para as novas. */
-const CAMPANHAS_NA_ORDEM_DA_API: CampanhaCrua[] = [
+
+const CAMPAIGNS_IN_ORDER_OF_API: CampanhaCrua[] = [
   {
     id: "antiga",
     name: "Captação: janeiro",
@@ -44,12 +44,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function ids(linhas: { campanhaId: string }[]): string[] {
-  return linhas.map((linha) => linha.campanhaId);
+function ids(rows: { campanhaId: string }[]): string[] {
+  return rows.map((row) => row.campanhaId);
 }
 
-/** Uma linha pronta, para exercitar só a ordenação (sem cruzar nada). */
-function linha(ajustes: Partial<LinhaDeCampanha> = {}): LinhaDeCampanha {
+
+function row(adjustments: Partial<LinhaDeCampanha> = {}): LinhaDeCampanha {
   return {
     campanhaId: "x",
     nome: "x",
@@ -69,27 +69,27 @@ function linha(ajustes: Partial<LinhaDeCampanha> = {}): LinhaDeCampanha {
     cpc: null,
     hookRate: null,
     thruPlays: null,
-    ...ajustes,
+    ...adjustments,
   };
 }
 
-describe("ordem padrão: da campanha mais recente para a mais antiga", () => {
-  it("inverte a ordem da plataforma em vez de repassá-la", () => {
-    const linhas = montarTabelaDeCampanhas(CAMPANHAS_NA_ORDEM_DA_API, []);
-    // O defeito: antes saía ["antiga", "meio", "nova"] — a ordem da API, com a
-    // campanha que está rodando no FIM da tabela.
-    expect(ids(linhas)).toEqual(["nova", "meio", "antiga"]);
+describe("Default order: from newest to oldest campaign", () => {
+  it("reverses the platform order instead of replaying it", () => {
+    const rows = montarTabelaDeCampanhas(CAMPAIGNS_IN_ORDER_OF_API, []);
+
+
+    expect(ids(rows)).toEqual(["nova", "meio", "antiga"]);
   });
 
-  it("é a ordem com que a tabela abre quando ninguém escolheu nada", () => {
+  it("is the order in which the table opens when no one has chosen anything", () => {
     expect(ORDEM_PADRAO).toBe("mais_recentes");
-    // Chamar sem critério tem de dar exatamente o que `montarTabela` devolve.
-    const montadas = montarTabelaDeCampanhas(CAMPANHAS_NA_ORDEM_DA_API, []);
-    expect(ids(ordenarCampanhas(montadas))).toEqual(ids(montadas));
+
+    const mounted = montarTabelaDeCampanhas(CAMPAIGNS_IN_ORDER_OF_API, []);
+    expect(ids(ordenarCampanhas(mounted))).toEqual(ids(mounted));
   });
 
-  it("desempata por `start_time` quando o `created_time` é o mesmo", () => {
-    const mesmoDia: CampanhaCrua[] = [
+  it("breaks the tie by `start_time` when `created_time` is the same", () => {
+    const sameDay: CampanhaCrua[] = [
       {
         id: "comecou-antes",
         name: "B",
@@ -103,58 +103,58 @@ describe("ordem padrão: da campanha mais recente para a mais antiga", () => {
         start_time: "2026-06-01T10:00:00+0000",
       },
     ];
-    expect(ids(montarTabelaDeCampanhas(mesmoDia, []))).toEqual([
+    expect(ids(montarTabelaDeCampanhas(sameDay, []))).toEqual([
       "comecou-depois",
       "comecou-antes",
     ]);
   });
 
-  it("campanha sem `created_time` nenhum vai para o FIM, nunca para o topo", () => {
-    const semData: LinhaDeInsightCrua = {
+  it("campaign without `created_time` none goes to the END, never to the top", () => {
+    const withoutData: LinhaDeInsightCrua = {
       campaign_id: "orfa",
       campaign_name: "Campanha apagada",
       spend: "50.00",
     };
-    const linhas = montarTabelaDeCampanhas(CAMPANHAS_NA_ORDEM_DA_API, [semData]);
-    expect(ids(linhas)).toEqual(["nova", "meio", "antiga", "orfa"]);
+    const rows = montarTabelaDeCampanhas(CAMPAIGNS_IN_ORDER_OF_API, [withoutData]);
+    expect(ids(rows)).toEqual(["nova", "meio", "antiga", "orfa"]);
   });
 
-  it("sem `created_time`, ainda ordena pelo `start_time` quando ele veio", () => {
-    const semCriacao: CampanhaCrua[] = [
+  it("without `created_time`, still orders by `start_time` when it came", () => {
+    const withoutCreation: CampanhaCrua[] = [
       { id: "antiga", name: "A", start_time: "2025-01-05T10:00:00+0000" },
       { id: "nova", name: "B", start_time: "2026-07-05T10:00:00+0000" },
     ];
-    expect(ids(montarTabelaDeCampanhas(semCriacao, []))).toEqual(["nova", "antiga"]);
+    expect(ids(montarTabelaDeCampanhas(withoutCreation, []))).toEqual(["nova", "antiga"]);
   });
 
-  it("sem data em ninguém, preserva a ordem em que as linhas foram montadas", () => {
-    // Conta cujo payload venha sem os dois campos: ordenar não pode embaralhar
-    // nada. A ordem de montagem (insights primeiro) é o desempate estável.
-    const semDatas = CAMPANHAS_NA_ORDEM_DA_API.map((c) => ({
+  it("no date on anyone, preserves the order in which the lines were assembled", () => {
+
+
+    const withoutDates = CAMPAIGNS_IN_ORDER_OF_API.map((c) => ({
       ...c,
       created_time: undefined,
       start_time: undefined,
     }));
-    expect(ids(montarTabelaDeCampanhas(semDatas, []))).toEqual(["antiga", "meio", "nova"]);
+    expect(ids(montarTabelaDeCampanhas(withoutDates, []))).toEqual(["antiga", "meio", "nova"]);
   });
 
-  it("não muda o array recebido", () => {
-    const original = montarTabelaDeCampanhas(CAMPANHAS_NA_ORDEM_DA_API, []);
-    const copia = ids(original);
+  it("does not change the received array", () => {
+    const original = montarTabelaDeCampanhas(CAMPAIGNS_IN_ORDER_OF_API, []);
+    const copy = ids(original);
     ordenarCampanhas(original, "mais_antigas");
-    expect(ids(original)).toEqual(copia);
+    expect(ids(original)).toEqual(copy);
   });
 });
 
-describe("as outras ordens que a tela oferece", () => {
-  const montadas = (): LinhaDeCampanha[] => montarTabelaDeCampanhas(CAMPANHAS_NA_ORDEM_DA_API, []);
+describe("the other orders that the screen offers", () => {
+  const mounted = (): LinhaDeCampanha[] => montarTabelaDeCampanhas(CAMPAIGNS_IN_ORDER_OF_API, []);
 
-  it("`mais_antigas` inverte sem jogar as linhas sem data para o topo", () => {
-    const comOrfa = ordenarCampanhas([
-      ...montadas(),
-      linha({ campanhaId: "orfa", criadaEm: null, iniciadaEm: null }),
+  it("`mais_antigas` inverts without throwing lines without dates to the top", () => {
+    const withOrphan = ordenarCampanhas([
+      ...mounted(),
+      row({ campanhaId: "orfa", criadaEm: null, iniciadaEm: null }),
     ]);
-    expect(ids(ordenarCampanhas(comOrfa, "mais_antigas"))).toEqual([
+    expect(ids(ordenarCampanhas(withOrphan, "mais_antigas"))).toEqual([
       "antiga",
       "meio",
       "nova",
@@ -162,22 +162,22 @@ describe("as outras ordens que a tela oferece", () => {
     ]);
   });
 
-  it("`status` põe quem está entregando primeiro, e dentro do grupo o mais recente", () => {
-    const linhas = [
-      linha({ campanhaId: "pausada-nova", veiculacao: "PAUSED", criadaEm: "2026-08-01T00:00:00+0000" }),
-      linha({ campanhaId: "ativa-velha", veiculacao: "ACTIVE", criadaEm: "2024-01-01T00:00:00+0000" }),
-      // Status ACTIVE no cadastro com entrega barrada pelo pai: não está
-      // entregando, então NÃO entra no grupo das ativas.
-      linha({
+  it("`status` puts who is delivering first, and within the group the most recent", () => {
+    const rows = [
+      row({ campanhaId: "pausada-nova", veiculacao: "PAUSED", criadaEm: "2026-08-01T00:00:00+0000" }),
+      row({ campanhaId: "ativa-velha", veiculacao: "ACTIVE", criadaEm: "2024-01-01T00:00:00+0000" }),
+
+
+      row({
         campanhaId: "campanha-pausada",
         status: "ACTIVE",
         veiculacao: "CAMPAIGN_PAUSED",
         criadaEm: "2026-07-01T00:00:00+0000",
       }),
-      linha({ campanhaId: "sem-cadastro", status: null, veiculacao: null, criadaEm: null, iniciadaEm: null }),
-      linha({ campanhaId: "ativa-nova", veiculacao: "ACTIVE", criadaEm: "2026-08-20T00:00:00+0000" }),
+      row({ campanhaId: "sem-cadastro", status: null, veiculacao: null, criadaEm: null, iniciadaEm: null }),
+      row({ campanhaId: "ativa-nova", veiculacao: "ACTIVE", criadaEm: "2026-08-20T00:00:00+0000" }),
     ];
-    expect(ids(ordenarCampanhas(linhas, "status"))).toEqual([
+    expect(ids(ordenarCampanhas(rows, "status"))).toEqual([
       "ativa-nova",
       "ativa-velha",
       "pausada-nova",
@@ -186,16 +186,16 @@ describe("as outras ordens que a tela oferece", () => {
     ]);
   });
 
-  it("ordem desconhecida cai na padrão em vez de devolver a ordem de entrada", () => {
-    // O critério vem de um `select`, mas `ordenarCampanhas` é público: um valor
-    // inválido não pode virar "ordem nenhuma" em silêncio.
-    const criterioInvalido = "gasto" as unknown as "mais_recentes";
-    expect(ids(ordenarCampanhas(montadas(), criterioInvalido))).toEqual(["nova", "meio", "antiga"]);
+  it("unknown order falls into default instead of returning the incoming order", () => {
+
+
+    const criterionInvalido = "gasto" as unknown as "mais_recentes";
+    expect(ids(ordenarCampanhas(mounted(), criterionInvalido))).toEqual(["nova", "meio", "antiga"]);
   });
 });
 
-describe("a data vem do pedido de campanhas", () => {
-  it("pede `created_time` e `start_time` na MESMA leitura de campanhas", async () => {
+describe("the date comes from the campaign request", () => {
+  it("asks for `created_time` and `start_time` in the SAME campaign reading", async () => {
     const urls: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -219,22 +219,22 @@ describe("a data vem do pedido de campanhas", () => {
       }),
     );
 
-    const leitura = await lerCampanhas("token-de-teste", "act_1");
+    const reading = await lerCampanhas("token-de-teste", "act_1");
 
-    const pedido = urls[0] ?? "";
-    expect(pedido).toContain("created_time");
-    expect(pedido).toContain("start_time");
-    // Uma leitura só: os dois campos pegam carona na chamada que já existia.
+    const order = urls[0] ?? "";
+    expect(order).toContain("created_time");
+    expect(order).toContain("start_time");
+
     expect(urls).toHaveLength(1);
 
-    if (!leitura.ok) throw new Error(`leitura falhou: ${leitura.detalhe}`);
-    const [campanha] = leitura.dados;
-    if (!campanha) throw new Error("esperava uma campanha");
-    expect(campanha.created_time).toBe("2026-08-14T09:31:10+0000");
+    if (!reading.ok) throw new Error(`leitura falhou: ${reading.detalhe}`);
+    const [campaign] = reading.dados;
+    if (!campaign) throw new Error("esperava uma campanha");
+    expect(campaign.created_time).toBe("2026-08-14T09:31:10+0000");
 
-    // E a data chega na linha da tabela, que é onde a ordenação a usa.
-    const [linhaMontada] = montarTabelaDeCampanhas(leitura.dados, []);
-    expect(linhaMontada?.criadaEm).toBe("2026-08-14T09:31:10+0000");
-    expect(linhaMontada?.iniciadaEm).toBe("2026-08-15T09:31:10+0000");
+
+    const [rowMounted] = montarTabelaDeCampanhas(reading.dados, []);
+    expect(rowMounted?.criadaEm).toBe("2026-08-14T09:31:10+0000");
+    expect(rowMounted?.iniciadaEm).toBe("2026-08-15T09:31:10+0000");
   });
 });

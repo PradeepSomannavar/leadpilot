@@ -22,14 +22,14 @@ const pool = new pg.Pool({
 
 const ORG = "0a145810-0000-4000-8000-000000000001";
 let f: FixtureDeOfertas;
-/** O início do "dia" da prova: uma hora atrás, para a mensagem da fixture cair dentro. */
-const inicioDoDia = () => new Date(Date.now() - 60 * 60 * 1000);
 
-async function primeiraBolha(set: string) {
+const startOfDay = () => new Date(Date.now() - 60 * 60 * 1000);
+
+async function firstBubble(set: string) {
   await pool.query(`update messages set ${set} where id=$1`, [f.historicalMessage]);
 }
-const contar = (canal = f.channel, desde = inicioDoDia()) =>
-  abordagensComMidiaDesde(pool, f.org, canal, desde);
+const count = (channel = f.channel, since = startOfDay()) =>
+  abordagensComMidiaDesde(pool, f.org, channel, since);
 
 beforeAll(async () => {
   await pool.query(
@@ -37,7 +37,7 @@ beforeAll(async () => {
     [ORG],
   );
   f = await criarFixtureDeOfertas(pool, ORG);
-  // A fixture representa uma abordagem já feita: carimba a tentativa de agora.
+
   await pool.query("update prospecting_candidates set attempted_at=now() where id=$1", [f.candidate]);
 });
 
@@ -50,24 +50,24 @@ afterAll(async () => {
   }
 });
 
-describe("a contagem do teto é o que saiu com arquivo por este número, hoje", () => {
-  it("abordagem só de texto não conta", async () => {
-    expect(await contar()).toBe(0);
+describe("the ceiling count is what came out with this number, today", () => {
+  it("text-only approach doesn't count", async () => {
+    expect(await count()).toBe(0);
   });
 
-  it.each(["image", "video", "document"])("abordagem com %s conta", async (tipo) => {
-    await primeiraBolha(`type='${tipo}', status='sent'`);
-    expect(await contar()).toBe(1);
+  it.each(["image", "video", "document"])("approach with %s account", async (type) => {
+    await firstBubble(`type='${type}', status='sent'`);
+    expect(await count()).toBe(1);
   });
 
-  it("a que a plataforma recusou (failed) não conta: não chegou a ninguém", async () => {
-    await primeiraBolha("type='image', status='failed'");
-    expect(await contar()).toBe(0);
+  it("the one that the platform refused (failed) does not count: it did not reach anyone", async () => {
+    await firstBubble("type='image', status='failed'");
+    expect(await count()).toBe(0);
   });
 
-  it("outro número não conta, nem a abordagem de antes do início do dia", async () => {
-    await primeiraBolha("type='image', status='sent'");
-    expect(await contar("0a145810-0000-4000-8000-0000000000ff")).toBe(0);
-    expect(await contar(f.channel, new Date(Date.now() + 60 * 1000))).toBe(0);
+  it("another number doesn't count, nor does the approach from before the start of the day", async () => {
+    await firstBubble("type='image', status='sent'");
+    expect(await count("0a145810-0000-4000-8000-0000000000ff")).toBe(0);
+    expect(await count(f.channel, new Date(Date.now() + 60 * 1000))).toBe(0);
   });
 });

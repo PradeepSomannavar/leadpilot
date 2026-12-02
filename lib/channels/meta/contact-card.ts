@@ -1,11 +1,6 @@
-/**
- * Cartão de contato no formato da API oficial (`type: "contacts"`) — saída e
- * entrada.
- */
 import type { SharedContact } from "@/lib/messaging/contact-card";
 import { normalizePhoneForDisplay, phoneToWhatsappId } from "@/lib/messaging/contact-card";
 
-/** Cartão de contato no formato da WhatsApp Cloud API (`type: "contacts"`). */
 export function metaContactsPayload(name: string, phone: string) {
   const display = normalizePhoneForDisplay(phone);
   const waid = phoneToWhatsappId(display);
@@ -25,7 +20,6 @@ export function metaContactsPayload(name: string, phone: string) {
   ];
 }
 
-/** Extrai o primeiro contato de um payload inbound da Meta (`type: "contacts"`). */
 export function parseMetaInboundContact(raw: Record<string, unknown>): SharedContact | null {
   const arr = raw.contacts;
   if (!Array.isArray(arr) || arr.length === 0) return null;

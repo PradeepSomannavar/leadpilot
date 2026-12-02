@@ -8,50 +8,43 @@ import { caixasSemRevelador, REVELADOR_DE_CAIXA } from "./helpers/caixa-ssr";
 import { instalarInstrumento } from "./helpers/instrumento-da-pagina";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const TELA = "/app/settings/atendimento";
+const SCREEN = "/app/settings/atendimento";
 
 interface Creds {
   password: string;
   users: Record<string, { email: string } | undefined>;
 }
 
-function lerCreds(): Creds {
-  const precisa = (): boolean => {
+function readCreds(): Creds {
+  const needs = (): boolean => {
     if (!fs.existsSync(CREDS_PATH)) return true;
     const c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
     return !c.users?.manager;
   };
-  if (precisa()) execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
+  if (needs()) execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
 }
 
-/** Mesmo caminho das irmãs (`distribuicao-atendimento`, `agenda-portao-de-hidratacao`). */
-async function entrar(page: Page, email: string, senha: string): Promise<void> {
+async function signIn(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
-interface EstadoDoSsr {
-  /** Caixas de revelação ainda no documento (`<div hidden id="S:N">`). */
+interface StateOfSsr {
   staged: string[];
-  /** Caixas cujo id NÃO aparece em nenhum `$RC`/`$RR`/`$RS` do documento. */
   stagedSemRevelador: string[];
-  /** Quantas cópias do testid alvo existem — 2 é o sintoma da issue. */
   alvo: number;
-  /** Quantos scripts do documento carregam `$RC(`, `$RR(` ou `$RS(`. */
   scriptsReveladores: number;
 }
 
-/** O estado da caixa, lido do DOM como ele está — sem esperar, sem interferir. */
-async function medirEstado(pagina: Page): Promise<EstadoDoSsr> {
-  const { staged, reveladores, alvo } = await pagina.evaluate((fonte) => {
-    const revelador = new RegExp(fonte);
+async function measureState(pageLocal: Page): Promise<StateOfSsr> {
+  const { staged, reveladores, alvo: target } = await pageLocal.evaluate((source) => {
+    const revelador = new RegExp(source);
     return {
       staged: Array.from(document.querySelectorAll('div[hidden][id^="S:"]'), (el) => el.id),
-      // Só os scripts reveladores saem do navegador: o payload RSC é grande.
       reveladores: Array.from(document.scripts, (s) => s.textContent ?? "").filter((t) => revelador.test(t)),
       alvo: document.querySelectorAll('[data-testid="opcao-modo-manual"]').length,
     };
@@ -59,98 +52,97 @@ async function medirEstado(pagina: Page): Promise<EstadoDoSsr> {
   return {
     staged,
     stagedSemRevelador: caixasSemRevelador(staged, reveladores),
-    alvo,
+    alvo: target,
     scriptsReveladores: reveladores.length,
   };
 }
 
-test.describe("a caixa do streaming SSR não fica órfã (issue #1374)", () => {
-  test("sem JavaScript: o servidor manda UM, e toda caixa S:N vem com o seu revelador", async ({ page, context, browser }, testInfo) => {
-    const creds = lerCreds();
-    // O login É JavaScript (formulário que autentica); o estado dele é que
-    // viaja para o contexto sem JS — a navegação medida é a da issue.
-    await entrar(page, creds.users.manager!.email, creds.password);
-    const estado = await context.storageState();
+test.describe("the SSR streaming box is not orphaned (issue #1374)", () => {
+  test("without JavaScript: the server sends ONE, and every S:N box comes with its developer", async ({ page, context, browser }, testInfo) => {
+    const creds = readCreds();
+    await signIn(page, creds.users.manager!.email, creds.password);
+    const state = await context.storageState();
 
-    // dispensa-da-espera: contexto SEM JavaScript — os reveladores do streaming não rodam, a caixa `S:` nunca fecharia e a espera estouraria o teto; este caso mede justamente essa caixa.
-    const semJs = await browser.newContext({
+
+    // dispensa-da-espera: JavaScript is disabled, so streaming reveal scripts cannot close the S: box; this case measures that box.
+    const withoutJs = await browser.newContext({
       javaScriptEnabled: false,
-      storageState: estado,
+      storageState: state,
       baseURL: testInfo.project.use.baseURL as string | undefined,
     });
     try {
-      const pagina = await semJs.newPage();
-      const instrumento = instalarInstrumento(pagina);
+      const pageLocal = await withoutJs.newPage();
+      const instrument = instalarInstrumento(pageLocal);
       try {
-        await pagina.goto(TELA);
-        const estadoSsr = await medirEstado(pagina);
+        await pageLocal.goto(SCREEN);
+        const stateSsr = await measureState(pageLocal);
 
         await testInfo.attach("estado-ssr-sem-js", {
-          body: JSON.stringify(estadoSsr, null, 2),
+          body: JSON.stringify(stateSsr, null, 2),
           contentType: "application/json",
         });
         await testInfo.attach("instrumento-da-pagina-sem-js", {
-          body: JSON.stringify({ erros: instrumento.erros, console: instrumento.console }, null, 2),
+          body: JSON.stringify({ erros: instrument.erros, console: instrument.console }, null, 2),
           contentType: "application/json",
         });
 
         expect(
-          estadoSsr.alvo,
+          stateSsr.alvo,
           "o servidor mandou DOIS o testid alvo sem nenhum script ter rodado — " +
             "é o ramo '2 sem JS → o servidor mandou dois' do experimento da issue #1374: " +
-            `estados medidos: ${JSON.stringify(estadoSsr)}`,
+            `estados medidos: ${JSON.stringify(stateSsr)}`,
         ).toBeLessThanOrEqual(1);
         expect(
-          estadoSsr.stagedSemRevelador,
+          stateSsr.stagedSemRevelador,
           "caixa S:N SEM revelador ($RC/$RR/$RS) no documento — o invariante quebrado da issue #1374: " +
             "a caixa nunca seria revelada nem drenada. Caixas e reveladores medidos: " +
-            `${JSON.stringify({ staged: estadoSsr.staged, scriptsReveladores: estadoSsr.scriptsReveladores })}`,
+            `${JSON.stringify({ staged: stateSsr.staged, scriptsReveladores: stateSsr.scriptsReveladores })}`,
         ).toEqual([]);
         expect(
-          instrumento.erros,
+          instrument.erros,
           "pageerror com JavaScript DESLIGADO — nenhum script da página rodou, " +
-            "então este erro não vem da página medida: " + JSON.stringify(instrumento.erros),
+            "então este erro não vem da página medida: " + JSON.stringify(instrument.erros),
         ).toEqual([]);
       } finally {
-        instrumento.encerrar();
-        await pagina.close();
+        instrument.encerrar();
+        await pageLocal.close();
       }
     } finally {
-      await semJs.close();
+      await withoutJs.close();
     }
   });
 
-  test("com JavaScript: a caixa drenou — nenhuma sobra e o testid alvo casa UM", async ({ page }, testInfo) => {
-    const creds = lerCreds();
-    const instrumento = instalarInstrumento(page);
+  test("with JavaScript: the box is drained — no leftovers and the target testid matches ONE", async ({ page }, testInfo) => {
+    const creds = readCreds();
+    const instrument = instalarInstrumento(page);
     try {
-      await entrar(page, creds.users.manager!.email, creds.password);
-      await page.goto(TELA);
+      await signIn(page, creds.users.manager!.email, creds.password);
+      await page.goto(SCREEN);
       await page.getByTestId("opcao-modo-manual").first().waitFor({ timeout: 30_000 });
-      const estadoSsr = await medirEstado(page);
+      const stateSsr = await measureState(page);
 
       await testInfo.attach("estado-ssr-com-js", {
-        body: JSON.stringify(estadoSsr, null, 2),
+        body: JSON.stringify(stateSsr, null, 2),
         contentType: "application/json",
       });
       await testInfo.attach("instrumento-da-pagina-com-js", {
-        body: JSON.stringify({ erros: instrumento.erros, console: instrumento.console }, null, 2),
+        body: JSON.stringify({ erros: instrument.erros, console: instrument.console }, null, 2),
         contentType: "application/json",
       });
 
       expect(
-        estadoSsr.staged,
+        stateSsr.staged,
         "caixa <div hidden id=\"S:N\"> sobrou depois da carga — ela ficaria órfã no " +
           `<body> para sempre, com uma cópia da página dentro (issue #1374). Estado: ` +
-          `${JSON.stringify(estadoSsr)}`,
+          `${JSON.stringify(stateSsr)}`,
       ).toEqual([]);
       expect(
-        estadoSsr.alvo,
+        stateSsr.alvo,
         "o testid alvo casa MAIS DE UM — é exatamente o sintoma da issue #1374 " +
-          "(todo getByTestId casa dois). Estado: " + JSON.stringify(estadoSsr),
+          "(todo getByTestId casa dois). Estado: " + JSON.stringify(stateSsr),
       ).toBe(1);
     } finally {
-      instrumento.encerrar();
+      instrument.encerrar();
     }
   });
 });

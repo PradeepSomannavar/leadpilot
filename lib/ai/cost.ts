@@ -55,62 +55,53 @@ export interface ComputeCostInput {
   completionTokens?: number;
   /** For embedding-only models, treat tokens as embedding tokens. */
   embeddingTokens?: number;
-  /**
-   * Instante da chamada. Sem ele, agora. Os ids com promoção datada (e o
-   * prefixo `provider/`) usam o corte de `costCents`, não a linha da tabela.
-   */
+
   em?: Date;
 }
 
-/**
- * Preço do catálogo (`ai_models`), a tabela que o cron `sync-model-catalog`
- * mantém e a ÚNICA onde chega preço de modelo da OpenRouter.
- */
-async function precoDoCatalogo(
-  modelo: string,
+
+async function catalogPrice(
+  model: string,
 ): Promise<{ prompt: number; completion: number } | null> {
   const admin = createAdminClient();
-  // Duas formas do mesmo id: como veio, e sem o prefixo de provider.
-  const semPrefixo = modelo.includes("/") ? modelo.slice(modelo.indexOf("/") + 1) : modelo;
+
+  const withoutPrefix = model.includes("/") ? model.slice(model.indexOf("/") + 1) : model;
   const { data } = await admin
     .from("ai_models")
     .select("model_id, input_price_per_million_cents, output_price_per_million_cents")
-    .in("model_id", [modelo, semPrefixo])
+    .in("model_id", [model, withoutPrefix])
     .is("deprecated_at", null)
     .limit(2);
 
-  const linhas = (data ?? []) as Array<{
+  const rows = (data ?? []) as Array<{
     model_id: string;
     input_price_per_million_cents: number | null;
     output_price_per_million_cents: number | null;
   }>;
-  // Preferir a correspondência EXATA: `llama-3.3-70b-instruct` pode existir em
-  // mais de um provedor com preços diferentes, e o id completo é quem desempata.
-  const linha = linhas.find((l) => l.model_id === modelo) ?? linhas[0];
-  if (!linha) return null;
-  // Catálogo que conhece o modelo mas não tem preço (as duas taxas null) não é
-  // melhor que ausência: devolver 0 aqui seria inventar "de graça".
-  if (linha.input_price_per_million_cents == null && linha.output_price_per_million_cents == null) {
+
+
+  const row = rows.find((l) => l.model_id === model) ?? rows[0];
+  if (!row) return null;
+
+
+  if (row.input_price_per_million_cents == null && row.output_price_per_million_cents == null) {
     return null;
   }
-  const prompt = toNumber(linha.input_price_per_million_cents);
-  const completion = toNumber(linha.output_price_per_million_cents);
+  const prompt = toNumber(row.input_price_per_million_cents);
+  const completion = toNumber(row.output_price_per_million_cents);
   return { prompt, completion };
 }
 
-/**
- * Returns cost in **cents** (fracionado, sem arredondar). `null` quando nenhum
- * catálogo conhece o modelo, nunca 0:
- */
+
 export async function computeCost(input: ComputeCostInput): Promise<number | null> {
-  // Degrau do Haiku 5.5 (#4123): acima de 100 mil tokens de ENTRADA a chamada
-  // inteira (entrada, saída e cache) custa 5×.
-  const comDegrau = (cents: number) =>
+
+
+  const withTier = (cents: number) =>
     cents * multiplicadorDoDegrau(input.model, input.promptTokens);
 
-  // Ids com promoção datada guardam no catálogo a tarifa posterior à promo
-  // (0649, 0703).
-  const pelaVirada = costCentsComVirada(
+
+
+  const byRollover = costCentsComVirada(
     input.model,
     {
       inputTokens: input.promptTokens ?? 0,
@@ -118,22 +109,22 @@ export async function computeCost(input: ComputeCostInput): Promise<number | nul
     },
     input.em ?? new Date(),
   );
-  if (pelaVirada !== null) return comDegrau(pelaVirada);
+  if (byRollover !== null) return withTier(byRollover);
 
   const pricing = await loadPricing();
   const row = pricing.get(input.model);
   if (!row) {
-    // `ai_pricing` não conhece: tenta o catálogo, que é onde o cron grava e
-    // onde a OpenRouter chega.
-    const doCatalogo = await precoDoCatalogo(input.model);
-    if (!doCatalogo) return null;
+
+
+    const fromCatalog = await catalogPrice(input.model);
+    if (!fromCatalog) return null;
     const cents =
-      ((input.promptTokens ?? 0) * doCatalogo.prompt) / 1_000_000 +
-      ((input.completionTokens ?? 0) * doCatalogo.completion) / 1_000_000;
-    return comDegrau(cents);
+      ((input.promptTokens ?? 0) * fromCatalog.prompt) / 1_000_000 +
+      ((input.completionTokens ?? 0) * fromCatalog.completion) / 1_000_000;
+    return withTier(cents);
   }
 
-  // Linha sem taxa nenhuma não é preço: é a mesma ausência do catálogo.
+
   if (
     row.prompt_cents_per_million_tokens === null &&
     row.completion_cents_per_million_tokens === null &&
@@ -154,7 +145,7 @@ export async function computeCost(input: ComputeCostInput): Promise<number | nul
     (completionTokens * completionRate) / 1_000_000 +
     (embeddingTokens * embeddingRate) / 1_000_000;
 
-  return comDegrau(cents);
+  return withTier(cents);
 }
 
 /** Test-only: drop the in-memory pricing cache. */

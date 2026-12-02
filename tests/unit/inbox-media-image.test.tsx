@@ -5,56 +5,56 @@ import { ImageMedia } from "@/components/inbox/media/ImageMedia";
 import { StickerMedia } from "@/components/inbox/media/StickerMedia";
 
 describe("ImageMedia", () => {
-  it("renderiza a imagem apontando pro endpoint de mídia", () => {
+  it("render the image pointing to the media endpoint", () => {
     render(<ImageMedia messageId="m1" alt="Image received" />);
     const img = screen.getByAltText("Image received");
     expect(img).toHaveAttribute("src", "/api/v1/messages/m1/media");
   });
 
-  it("desabilita o botão até a imagem carregar", () => {
+  it("disable the button until the image loads", () => {
     render(<ImageMedia messageId="m1" alt="Image received" />);
     const btn = screen.getByRole("button", { name: /Zoom image/i });
     expect(btn).toBeDisabled();
   });
 
-  it("habilita o botão após a imagem carregar", () => {
+  it("enable the button after the image loads", () => {
     render(<ImageMedia messageId="m1" alt="Image received" />);
     const btn = screen.getByRole("button", { name: /Zoom image/i });
     fireEvent.load(screen.getByAltText("Image received"));
     expect(btn).not.toBeDisabled();
   });
 
-  it("abre o lightbox ao clicar depois que carrega", () => {
+  it("opens the lightbox on click after it loads", () => {
     render(<ImageMedia messageId="m1" alt="Image received" />);
     fireEvent.load(screen.getByAltText("Image received"));
     fireEvent.click(screen.getByRole("button", { name: /Zoom image/i }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("mostra fallback quando a imagem falha", () => {
+  it("shows fallback when image fails", () => {
     render(<ImageMedia messageId="m1" alt="Image received" />);
     fireEvent.error(screen.getByAltText("Image received"));
     expect(screen.getByText("Media unavailable")).toBeInTheDocument();
   });
 
-  // Relato de 09/11/2026: a foto não tinha download em ponto nenhum do CRM.
-  it("[DISCRIMINA] a miniatura carregada tem 'Baixar imagem' pelo ?baixar=1", () => {
+
+  it("[DISCRIMINATE] the uploaded thumbnail has 'Download image' by ?download=1", () => {
     render(<ImageMedia messageId="m1" alt="Image received" />);
     fireEvent.load(screen.getByAltText("Image received"));
     const link = screen.getByRole("link", { name: /Download image/i });
     expect(link).toHaveAttribute("href", "/api/v1/messages/m1/media?baixar=1");
   });
 
-  it("[DISCRIMINA] a foto ampliada tem o botão 'Baixar'", () => {
+  it("[DISCRIMINATE] the enlarged photo has the 'Download' button", () => {
     render(<ImageMedia messageId="m1" alt="Image received" />);
     fireEvent.load(screen.getByAltText("Image received"));
     fireEvent.click(screen.getByRole("button", { name: /Zoom image/i }));
-    const dialogo = screen.getByRole("dialog");
-    const link = Array.from(dialogo.querySelectorAll("a")).find((a) => a.textContent === "Download");
+    const dialogLocal = screen.getByRole("dialog");
+    const link = Array.from(dialogLocal.querySelectorAll("a")).find((a) => a.textContent === "Download");
     expect(link).toHaveAttribute("href", "/api/v1/messages/m1/media?baixar=1");
   });
 
-  it("enquanto carrega não oferece baixar, e a mídia de nota (outra rota) nunca oferece", () => {
+  it("While Loading doesn't offer to download, and Note Media (another route) never offers", () => {
     const { unmount } = render(<ImageMedia messageId="m1" alt="Image received" />);
     expect(screen.queryByRole("link", { name: /Download image/i })).toBeNull();
     unmount();
@@ -65,19 +65,19 @@ describe("ImageMedia", () => {
 });
 
 describe("StickerMedia", () => {
-  it("renderiza skeleton enquanto carregando", () => {
+  it("render skeleton while loading", () => {
     render(<StickerMedia messageId="m2" />);
     const skeleton = document.querySelector("[data-esqueleto]");
     expect(skeleton).toBeInTheDocument();
   });
 
-  it("renderiza a figurinha sem moldura de bolha", () => {
+  it("render the sticker without bubble frame", () => {
     render(<StickerMedia messageId="m2" />);
     const img = screen.getByAltText("Sticker");
     expect(img).toHaveAttribute("src", "/api/v1/messages/m2/media");
   });
 
-  it("remove skeleton após carregar", () => {
+  it("remove skeleton after loading", () => {
     render(<StickerMedia messageId="m2" />);
     const img = screen.getByAltText("Sticker");
     fireEvent.load(img);
@@ -85,7 +85,7 @@ describe("StickerMedia", () => {
     expect(skeleton).not.toBeInTheDocument();
   });
 
-  it("mostra caixa estável no erro (h-40 w-40)", () => {
+  it("shows stable box on error (h-40 w-40)", () => {
     render(<StickerMedia messageId="m2" />);
     const img = screen.getByAltText("Sticker");
     fireEvent.error(img);
@@ -95,53 +95,53 @@ describe("StickerMedia", () => {
   });
 });
 
-describe("ImageMedia — zoom da imagem ampliada", () => {
+describe("ImageMedia — enlarged image zoom", () => {
   const ALT = "Image received";
 
-  function abrirLightbox() {
+  function openLightbox() {
     render(<ImageMedia messageId="m1" alt={ALT} />);
     fireEvent.load(screen.getByAltText(ALT));
     fireEvent.click(screen.getByRole("button", { name: /Zoom image/i }));
     return screen.getByRole("dialog");
   }
 
-  /** A imagem de dentro do modal — não a miniatura da bolha, que tem o mesmo alt. */
-  function imagemAmpliada(dialog: HTMLElement) {
+
+  function imageAmpliada(dialog: HTMLElement) {
     return within(dialog).getByAltText(ALT) as HTMLImageElement;
   }
 
-  it("(a) a miniatura abre o lightbox e preserva alt/DialogTitle", () => {
-    const dialog = abrirLightbox();
+  it("(a) thumbnail opens lightbox and preserves alt/DialogTitle", () => {
+    const dialog = openLightbox();
     expect(dialog).toBeInTheDocument();
     expect(within(dialog).getByRole("heading", { name: ALT })).toBeInTheDocument();
-    expect(imagemAmpliada(dialog)).toHaveAttribute("alt", ALT);
+    expect(imageAmpliada(dialog)).toHaveAttribute("alt", ALT);
   });
 
-  it("(b) o clique na imagem ampliada aplica a escala 2×", () => {
-    const dialog = abrirLightbox();
-    fireEvent.click(imagemAmpliada(dialog));
-    expect(imagemAmpliada(dialog).style.transform).toBe("scale(2)");
+  it("(b) clicking on the enlarged image applies the 2× scale", () => {
+    const dialog = openLightbox();
+    fireEvent.click(imageAmpliada(dialog));
+    expect(imageAmpliada(dialog).style.transform).toBe("scale(2)");
   });
 
-  it("(c) o segundo clique devolve a imagem ao tamanho original", () => {
-    const dialog = abrirLightbox();
-    fireEvent.click(imagemAmpliada(dialog));
-    // Sem esta linha o caso passaria por VÁCUO: nunca teria havido escala para
-    // remover, e um componente sem zoom nenhum também deixaria `transform` vazio.
-    expect(imagemAmpliada(dialog).style.transform).toBe("scale(2)");
-    fireEvent.click(imagemAmpliada(dialog));
-    expect(imagemAmpliada(dialog).style.transform).toBe("");
+  it("(c) the second click returns the image to its original size", () => {
+    const dialog = openLightbox();
+    fireEvent.click(imageAmpliada(dialog));
+
+
+    expect(imageAmpliada(dialog).style.transform).toBe("scale(2)");
+    fireEvent.click(imageAmpliada(dialog));
+    expect(imageAmpliada(dialog).style.transform).toBe("");
   });
 
-  it("(d) o botão de fechar continua fechando o lightbox", () => {
-    abrirLightbox();
+  it("(d) the close button keeps closing the lightbox", () => {
+    openLightbox();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("(e) clicar na imagem não fecha o diálogo", () => {
-    const dialog = abrirLightbox();
-    fireEvent.click(imagemAmpliada(dialog));
+  it("(e) clicking on the image does not close the dialog", () => {
+    const dialog = openLightbox();
+    fireEvent.click(imageAmpliada(dialog));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

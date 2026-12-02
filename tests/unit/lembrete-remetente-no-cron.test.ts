@@ -1,5 +1,5 @@
-/** Caminho real do cron com transporte capturado. O dublê aplica os filtros;
- * assim consulta cruzada não passa apenas porque uma linha fixa foi devolvida. */
+
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";
 
@@ -21,39 +21,39 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     rpc: async () => ({ data: 0, error: null }),
     from(table: string) {
-      const filtros: Array<(r: Record<string, unknown>) => boolean> = [];
-      let escrito: Record<string, unknown> | null = null;
+      const filters: Array<(r: Record<string, unknown>) => boolean> = [];
+      let written: Record<string, unknown> | null = null;
       let inserido: Record<string, unknown> | null = null;
-      let limite = Infinity;
-      function resultado(unico = false) {
+      let limit = Infinity;
+      function result(unique = false) {
         if (m.erro === table) return { data: null, error: { message: "falha simulada" } };
         const rows = (m.rows[table] ?? [])
-          .filter((r) => filtros.every((f) => f(r)))
-          .slice(0, limite);
-        if (escrito) {
-          for (const r of rows) Object.assign(r, escrito);
+          .filter((r) => filters.every((f) => f(r)))
+          .slice(0, limit);
+        if (written) {
+          for (const r of rows) Object.assign(r, written);
           m.ordem.push(`update:${table}`);
         }
         if (inserido) {
-          const novo = { id: `novo-${m.rows[table]?.length ?? 0}`, ...inserido };
-          (m.rows[table] ??= []).push(novo);
+          const newValue = { id: `novo-${m.rows[table]?.length ?? 0}`, ...inserido };
+          (m.rows[table] ??= []).push(newValue);
           m.ordem.push(`insert:${table}`);
-          return { data: novo, error: null };
+          return { data: newValue, error: null };
         }
-        return { data: unico ? (rows[0] ?? null) : rows, error: null };
+        return { data: unique ? (rows[0] ?? null) : rows, error: null };
       }
       const q = {
         select: () => q,
         eq(k: string, v: unknown) {
-          if (!k.includes(".")) filtros.push((r) => r[k] === v);
+          if (!k.includes(".")) filters.push((r) => r[k] === v);
           return q;
         },
         is(k: string, v: unknown) {
-          filtros.push((r) => r[k] === v);
+          filters.push((r) => r[k] === v);
           return q;
         },
         in(k: string, v: unknown[]) {
-          filtros.push((r) => v.includes(r[k]));
+          filters.push((r) => v.includes(r[k]));
           return q;
         },
         not: () => q,
@@ -62,20 +62,20 @@ vi.mock("@/lib/supabase/admin", () => ({
         order: () => q,
         or: () => q,
         limit(n: number) {
-          limite = n;
+          limit = n;
           return q;
         },
         update(v: Record<string, unknown>) {
-          escrito = v;
+          written = v;
           return q;
         },
         insert(v: Record<string, unknown>) {
           inserido = v;
           return q;
         },
-        maybeSingle: async () => resultado(true),
+        maybeSingle: async () => result(true),
         then(r: (x: unknown) => unknown) {
-          return Promise.resolve(resultado()).then(r);
+          return Promise.resolve(result()).then(r);
         },
       };
       return q;
@@ -83,19 +83,19 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 import { GET } from "@/app/api/v1/cron/agenda-reminder/route";
-function linhas(tabela: string) {
-  const rows = m.rows[tabela];
-  if (!rows) throw new Error(`Fixture ausente: ${tabela}`);
+function rowsLocal(tableLocal: string) {
+  const rows = m.rows[tableLocal];
+  if (!rows) throw new Error(`Fixture ausente: ${tableLocal}`);
   return rows;
 }
-function linha(tabela: string, indice = 0) {
-  const row = linhas(tabela)[indice];
-  if (!row) throw new Error(`Linha de fixture ausente: ${tabela}[${indice}]`);
+function rowLocal(tableLocal: string, index = 0) {
+  const row = rowsLocal(tableLocal)[index];
+  if (!row) throw new Error(`Linha de fixture ausente: ${tableLocal}[${index}]`);
   return row;
 }
-const rodar = () => GET(new Request("http://localhost/api/v1/cron/agenda-reminder") as never);
-const reserva = () => linha("calendar_appointments", 0);
-const tipo = () => reserva().calendar_event_types as Record<string, unknown>;
+const run = () => GET(new Request("http://localhost/api/v1/cron/agenda-reminder") as never);
+const reservation = () => rowLocal("calendar_appointments", 0);
+const type = () => reservation().calendar_event_types as Record<string, unknown>;
 beforeEach(() => {
   vi.clearAllMocks();
   m.erro = null;
@@ -104,7 +104,7 @@ beforeEach(() => {
     m.ordem.push("enviar");
     return { id: "msg", status: "queued" };
   });
-  m.conversa.mockImplementation(async (_a, _org, _contato, canal) => `conversa-${canal}`);
+  m.conversa.mockImplementation(async (_a, org, contact, channel) => `conversa-${channel}`);
   m.rows = {
     organizations: [{ id: "org", timezone: "America/Sao_Paulo", locale: "pt-BR" }],
     calendar_appointments: [
@@ -152,88 +152,88 @@ beforeEach(() => {
     agent_inbox_items: [],
   };
 });
-describe("cron escolhe remetente antes de qualquer envio ou carimbo", () => {
-  it("reserva vinculada sai pela clínica mesmo com cursos primeiro", async () => {
-    expect((await rodar()).status).toBe(200);
+describe("cron chooses sender before any sending or stamping", () => {
+  it("linked reservation leaves through the clinic even with courses first", async () => {
+    expect((await run()).status).toBe(200);
     expect(m.conversa).toHaveBeenCalledWith(expect.anything(), "org", "cliente", "clinica");
     expect(m.enviar).toHaveBeenCalledTimes(1);
     expect(m.ordem.indexOf("update:calendar_appointments")).toBeLessThan(m.ordem.indexOf("enviar"));
   });
-  it("configuração do tipo vence conversa diferente", async () => {
-    tipo().reminder_channel_session_id = "cursos";
-    await rodar();
+  it("type setting wins different conversation", async () => {
+    type().reminder_channel_session_id = "cursos";
+    await run();
     expect(m.conversa).toHaveBeenCalledWith(expect.anything(), "org", "cliente", "cursos");
   });
-  it("reserva manual com serviço configurado envia pelo canal indicado", async () => {
-    reserva().conversation_id = null;
-    tipo().reminder_channel_session_id = "clinica";
-    await rodar();
+  it("manual reservation with configured service sends via the indicated channel", async () => {
+    reservation().conversation_id = null;
+    type().reminder_channel_session_id = "clinica";
+    await run();
     expect(m.enviar).toHaveBeenCalledTimes(1);
     expect(m.conversa.mock.calls.at(0)?.[3]).toBe("clinica");
   });
-  it("manual ambígua não envia/carimba; duas rodadas mantêm um aviso", async () => {
-    reserva().conversation_id = null;
-    await rodar();
-    await rodar();
+  it("ambiguous manual does not send/stamp; two rounds keep a warning", async () => {
+    reservation().conversation_id = null;
+    await run();
+    await run();
     expect(m.enviar).not.toHaveBeenCalled();
-    expect(reserva().reminder_sent_offsets_minutes).toEqual([]);
-    expect(linhas("agent_inbox_items")).toHaveLength(1);
-    expect(linha("agent_inbox_items", 0)).toMatchObject({
+    expect(reservation().reminder_sent_offsets_minutes).toEqual([]);
+    expect(rowsLocal("agent_inbox_items")).toHaveLength(1);
+    expect(rowLocal("agent_inbox_items", 0)).toMatchObject({
       status: "open",
       ref_id: "reserva",
       kind: "other",
     });
   });
-  it("corrigir configuração fecha aviso e envia na próxima rodada", async () => {
-    reserva().conversation_id = null;
-    await rodar();
-    tipo().reminder_channel_session_id = "clinica";
-    await rodar();
-    expect(linha("agent_inbox_items", 0).status).toBe("resolved");
+  it("correct configuration closes warning and sends in the next round", async () => {
+    reservation().conversation_id = null;
+    await run();
+    type().reminder_channel_session_id = "clinica";
+    await run();
+    expect(rowLocal("agent_inbox_items", 0).status).toBe("resolved");
     expect(m.enviar).toHaveBeenCalledTimes(1);
   });
   it.each(["organization_id", "contact_id"])(
-    "conversa com %s diferente nunca libera fallback",
-    async (campo) => {
-      linha("conversations", 0)[campo] = "outro";
-      await rodar();
+    "conversation with different %s never releases fallback",
+    async (field) => {
+      rowLocal("conversations", 0)[field] = "outro";
+      await run();
       expect(m.enviar).not.toHaveBeenCalled();
-      expect(reserva().reminder_sent_offsets_minutes).toEqual([]);
+      expect(reservation().reminder_sent_offsets_minutes).toEqual([]);
     },
   );
-  it("canal configurado de outra organização não envia", async () => {
-    tipo().reminder_channel_session_id = "fora";
-    linhas("channel_sessions").push({
+  it("channel configured from another organization does not send", async () => {
+    type().reminder_channel_session_id = "fora";
+    rowsLocal("channel_sessions").push({
       id: "fora",
       organization_id: "outra",
       provider: DEFAULT_CHANNEL_PROVIDER,
       status: "WORKING",
       archived_at: null,
     });
-    await rodar();
+    await run();
     expect(m.enviar).not.toHaveBeenCalled();
   });
   it.each(["conversations", "channel_sessions"])(
-    "erro em %s não é ausência e não libera fallback",
+    "error in %s is not absence and does not release fallback",
     async (table) => {
       m.erro = table;
-      await rodar();
+      await run();
       expect(m.enviar).not.toHaveBeenCalled();
-      expect(reserva().reminder_sent_offsets_minutes).toEqual([]);
+      expect(reservation().reminder_sent_offsets_minutes).toEqual([]);
     },
   );
-  it("canal ligado fora do ar não usa o outro setor", async () => {
-    linha("channel_sessions", 1).status = "STOPPED";
-    await rodar();
+  it("channel switched off air does not use the other sector", async () => {
+    rowLocal("channel_sessions", 1).status = "STOPPED";
+    await run();
     expect(m.enviar).not.toHaveBeenCalled();
   });
-  it("bloqueio e carimbo anteriores continuam sendo respeitados", async () => {
-    linha("contacts", 0).is_blocked = true;
-    await rodar();
+  it("Previous blocking and stamping continue to be respected", async () => {
+    rowLocal("contacts", 0).is_blocked = true;
+    await run();
     expect(m.enviar).not.toHaveBeenCalled();
-    linha("contacts", 0).is_blocked = false;
-    reserva().reminder_sent_offsets_minutes = [60];
-    await rodar();
+    rowLocal("contacts", 0).is_blocked = false;
+    reservation().reminder_sent_offsets_minutes = [60];
+    await run();
     expect(m.enviar).not.toHaveBeenCalled();
   });
 });

@@ -5,33 +5,33 @@ import { describe, expect, it, vi } from "vitest";
 
 import { sendInBubbles } from "@/lib/agent-engine/agent/split-message";
 
-describe("o atraso humano NÃO substitui o throttle anti-ban entre bolhas", () => {
-  it("com o atraso ligado, toda pausa entre bolhas continua sendo paga", async () => {
+describe("human delay does NOT replace anti-ban throttle between bubbles", () => {
+  it("with the delay turned on, every pause between bubbles continues to be paid", async () => {
     const sleep = vi.fn(async () => undefined);
     const send = vi.fn(async () => ({ kind: "sent", messageId: "m" }));
-    // `antesDaPrimeira` presente = o recurso LIGADO, que é o estado de produção.
-    const antesDaPrimeira = vi.fn(async () => undefined);
-    const texto = "Bolha um aqui.\n\nBolha dois aqui.\n\nBolha três aqui.";
 
-    await sendInBubbles(texto, {
+    const beforeOfFirst = vi.fn(async () => undefined);
+    const text = "Bolha um aqui.\n\nBolha dois aqui.\n\nBolha três aqui.";
+
+    await sendInBubbles(text, {
       enabled: true,
       maxChars: 20,
       send,
       sleep,
       jitter: () => 1500,
-      antesDaPrimeira,
+      antesDaPrimeira: beforeOfFirst,
     });
 
-    const bolhas = send.mock.calls.length;
-    expect(bolhas).toBeGreaterThanOrEqual(3);
+    const bubbles = send.mock.calls.length;
+    expect(bubbles).toBeGreaterThanOrEqual(3);
 
-    expect(sleep.mock.calls).toEqual(Array.from({ length: bolhas - 1 }, () => [1500]));
+    expect(sleep.mock.calls).toEqual(Array.from({ length: bubbles - 1 }, () => [1500]));
 
-    // E o atraso humano não roubou uma das pausas: ele é do TURNO, uma vez só.
-    expect(antesDaPrimeira).toHaveBeenCalledTimes(1);
+
+    expect(beforeOfFirst).toHaveBeenCalledTimes(1);
   });
 
-  it("o atraso humano não usa o `sleep` do jitter — as duas esperas têm donos diferentes", async () => {
+  it("human delay does not use jitter's `sleep` — the two waits have different owners", async () => {
     const sleep = vi.fn(async () => undefined);
     const send = vi.fn(async () => ({ kind: "sent", messageId: "m" }));
 
@@ -45,89 +45,89 @@ describe("o atraso humano NÃO substitui o throttle anti-ban entre bolhas", () =
     });
 
     expect(send).toHaveBeenCalledTimes(1);
-    // Uma bolha ⇒ zero pausa de jitter, mesmo com o atraso humano ligado.
+
     expect(sleep).not.toHaveBeenCalled();
   });
 
-  it("sem o atraso ligado, o jitter é exatamente o de antes — nenhum chamador regride", async () => {
+  it("Without delay turned on, jitter is exactly as before — no callers regress", async () => {
     const sleep = vi.fn(async () => undefined);
     const send = vi.fn(async () => ({ kind: "sent", messageId: "m" }));
-    const texto = "Bolha um aqui.\n\nBolha dois aqui.\n\nBolha três aqui.";
+    const text = "Bolha um aqui.\n\nBolha dois aqui.\n\nBolha três aqui.";
 
-    await sendInBubbles(texto, { enabled: true, maxChars: 20, send, sleep, jitter: () => 1500 });
+    await sendInBubbles(text, { enabled: true, maxChars: 20, send, sleep, jitter: () => 1500 });
 
-    const bolhas = send.mock.calls.length;
-    expect(sleep.mock.calls).toEqual(Array.from({ length: bolhas - 1 }, () => [1500]));
+    const bubbles = send.mock.calls.length;
+    expect(sleep.mock.calls).toEqual(Array.from({ length: bubbles - 1 }, () => [1500]));
   });
 });
 
-const FONTE_INBOUND = fs.readFileSync(
+const SOURCE_INBOUND = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
   "utf8",
 );
 
-describe("fiação — o \"digitando…\" cobre o turno inteiro até a 1ª bolha", () => {
-  it("acende no INÍCIO do trabalho (antes dos auxiliares e do modelo), só em turno que fala com o lead", () => {
-    const modelo = FONTE_INBOUND.indexOf("    const turn = await runModelCall(");
-    const auxiliares = FONTE_INBOUND.indexOf("await Promise.all([", FONTE_INBOUND.indexOf("    let jailbreakLevel: JailbreakLevel = 'none';"));
-    const inicio = FONTE_INBOUND.indexOf("  let mcpCleanup: (() => Promise<void>) | null = null;\n  try {");
-    expect(modelo).toBeGreaterThan(-1);
+describe("wiring — the \"typing…\" covers the entire turn until the 1st bubble", () => {
+  it("lights up at the START of work (before the assistants and the model), only during the shift when talking to the lead", () => {
+    const template = SOURCE_INBOUND.indexOf("    const turn = await runModelCall(");
+    const auxiliares = SOURCE_INBOUND.indexOf("await Promise.all([", SOURCE_INBOUND.indexOf("    let jailbreakLevel: JailbreakLevel = 'none';"));
+    const start = SOURCE_INBOUND.indexOf("  let mcpCleanup: (() => Promise<void>) | null = null;\n  try {");
+    expect(template).toBeGreaterThan(-1);
     expect(auxiliares).toBeGreaterThan(-1);
-    expect(inicio).toBeGreaterThan(-1);
-    const acende = FONTE_INBOUND.indexOf("pararDigitando = manterDigitando(", inicio);
-    expect(acende).toBeGreaterThan(inicio);
+    expect(start).toBeGreaterThan(-1);
+    const acende = SOURCE_INBOUND.indexOf("pararDigitando = manterDigitando(", start);
+    expect(acende).toBeGreaterThan(start);
     expect(acende).toBeLessThan(auxiliares);
-    expect(acende).toBeLessThan(modelo);
-    expect(FONTE_INBOUND.slice(inicio, acende)).toMatch(
+    expect(acende).toBeLessThan(template);
+    expect(SOURCE_INBOUND.slice(start, acende)).toMatch(
       /if \(channel\?\.signalTyping && turnoVaiFalarComOLead\(liveJob\(\)\)\) \{\s*$/,
     );
   });
 
-  it("para de renovar antes de toda bolha sair e no `finally` do turno", () => {
-    // Renovar depois da mensagem leria como uma segunda resposta a caminho.
-    const envios = FONTE_INBOUND.match(/send: \(finalBody: string\) => \{\n\s*pararDigitando\(\);/g) ?? [];
-    const todos = FONTE_INBOUND.match(/send: \(finalBody: string\) => \{/g) ?? [];
-    expect(todos.length).toBeGreaterThan(0);
-    expect(envios.length).toBe(todos.length);
-    expect(FONTE_INBOUND).toMatch(/\} finally \{\n\s*\/\/[^\n]*\n\s*pararDigitando\(\);\n\s*await mcpCleanup\?\.\(\);/);
+  it("stops renewing before every bubble leaves and at `finally` of the shift", () => {
+
+    const sends = SOURCE_INBOUND.match(/send: \(finalBody: string\) => \{\n\s*pararDigitando\(\);/g) ?? [];
+    const all = SOURCE_INBOUND.match(/send: \(finalBody: string\) => \{/g) ?? [];
+    expect(all.length).toBeGreaterThan(0);
+    expect(sends.length).toBe(all.length);
+    expect(SOURCE_INBOUND).toMatch(/\} finally \{\n\s*\/\/[^\n]*\n\s*pararDigitando\(\);\n\s*await mcpCleanup\?\.\(\);/);
   });
 
-  it("a passagem para a equipe para de renovar ANTES do aviso de escalação sair", () => {
-    const tool = FONTE_INBOUND.indexOf("    request_human_handoff: tool({");
+  it("team ticket stops renewing BEFORE roster notice goes out", () => {
+    const tool = SOURCE_INBOUND.indexOf("    request_human_handoff: tool({");
     expect(tool).toBeGreaterThan(-1);
-    const aviso = FONTE_INBOUND.indexOf("avisarLeadDaEscalacao(", tool);
-    expect(aviso).toBeGreaterThan(tool);
-    expect(FONTE_INBOUND.slice(tool, aviso)).toMatch(/^\s*pararDigitando\(\);$/m);
+    const notice = SOURCE_INBOUND.indexOf("avisarLeadDaEscalacao(", tool);
+    expect(notice).toBeGreaterThan(tool);
+    expect(SOURCE_INBOUND.slice(tool, notice)).toMatch(/^\s*pararDigitando\(\);$/m);
   });
 });
 
-describe("fiação — a espera humana é paga UMA vez por turno", () => {
-  it("`esperaForaDoLock` abre com a guarda do flag e a arma antes de esperar", () => {
-    const i = FONTE_INBOUND.indexOf("esperaForaDoLock: async (): Promise<void> => {");
+describe("wiring — human wait is paid ONCE per shift", () => {
+  it("`esperaForaDoLock` opens with flag guard and weapon before waiting", () => {
+    const i = SOURCE_INBOUND.indexOf("esperaForaDoLock: async (): Promise<void> => {");
     expect(i).toBeGreaterThan(-1);
-    const janela = FONTE_INBOUND.slice(i, i + 400);
-    // Ordem importa: guardar DEPOIS de esperar não impediria a segunda espera.
-    expect(janela).toMatch(/if \(jaEsperouComoHumano\) return;\s*\n\s*jaEsperouComoHumano = true;/);
+    const window = SOURCE_INBOUND.slice(i, i + 400);
+
+    expect(window).toMatch(/if \(jaEsperouComoHumano\) return;\s*\n\s*jaEsperouComoHumano = true;/);
   });
 
-  it("o flag é do TURNO — declarado no closure do turno, nunca em módulo", () => {
-    // Em escopo de módulo ele vazaria entre turnos e entre tenants: o 2º cliente
-    // do processo deixaria de receber a pausa.
-    expect(FONTE_INBOUND).toMatch(/^ {2}let jaEsperouComoHumano = false;$/m);
+  it("the flag is from TURNO — declared in the closure of the turn, never in a module", () => {
+
+
+    expect(SOURCE_INBOUND).toMatch(/^ {2}let jaEsperouComoHumano = false;$/m);
   });
 
-  it("o call site mantém o jitter anti-ban entre bolhas, sem a pausa humana dentro do lock", () => {
-    const doSendMessage = FONTE_INBOUND.indexOf("send_message: tool({");
-    expect(doSendMessage).toBeGreaterThan(-1);
-    const i = FONTE_INBOUND.indexOf("send: (finalBody: string) =>", doSendMessage);
+  it("the call site maintains the anti-ban jitter between bubbles, without the human pause inside the lock", () => {
+    const ofSendMessage = SOURCE_INBOUND.indexOf("send_message: tool({");
+    expect(ofSendMessage).toBeGreaterThan(-1);
+    const i = SOURCE_INBOUND.indexOf("send: (finalBody: string) =>", ofSendMessage);
     expect(i).toBeGreaterThan(-1);
-    const janela = FONTE_INBOUND.slice(i, i + 3600);
-    expect(janela).not.toContain(": tool({");
-    expect(janela).toMatch(/const jitter = \(\) =>/);
-    expect(janela).toMatch(/pacingDoTurno\?\.knobs\.throttleMs \?\? 1200/);
-    expect(janela).toMatch(/Math\.floor\(Math\.random\(\) \* \(pacingDoTurno\?\.knobs\.jitterMaxMs \?\? 800\)\)/);
-    expect(janela).toContain("sendInBubbles(texto, {");
-    expect(janela).not.toContain("antesDaPrimeira:");
-    expect(janela).not.toContain("esperarComoHumano(");
+    const window = SOURCE_INBOUND.slice(i, i + 3600);
+    expect(window).not.toContain(": tool({");
+    expect(window).toMatch(/const jitter = \(\) =>/);
+    expect(window).toMatch(/pacingDoTurno\?\.knobs\.throttleMs \?\? 1200/);
+    expect(window).toMatch(/Math\.floor\(Math\.random\(\) \* \(pacingDoTurno\?\.knobs\.jitterMaxMs \?\? 800\)\)/);
+    expect(window).toContain("sendInBubbles(texto, {");
+    expect(window).not.toContain("antesDaPrimeira:");
+    expect(window).not.toContain("esperarComoHumano(");
   });
 });

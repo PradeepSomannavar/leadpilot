@@ -10,10 +10,9 @@ const BASE = {
   nomeDoTipo: "Limpeza de pele",
 };
 
-describe("payloadDoAviso", () => {
-  it("carrega horário, situação, tipo e local — e mantém o contrato antigo", () => {
-    // A linha real traz o endereço e o link; eles NÃO podem chegar ao evento.
-    const linha = {
+describe("notice payload", () => {
+  it("carries time, status, type, and location while preserving the old contract", () => {
+    const row = {
       starts_at: "2026-09-02T13:00:00.000Z",
       ends_at: "2026-09-02T13:30:00.000Z",
       status: "confirmed",
@@ -23,7 +22,7 @@ describe("payloadDoAviso", () => {
     };
     const payload = payloadDoAviso({
       ...BASE,
-      compromisso: linha,
+      compromisso: row,
       tipo: { slug: "limpeza-de-pele", name: "Limpeza de pele" },
       leadIds: ["eee00000-0000-4000-8000-00000000000e"],
     });
@@ -40,18 +39,17 @@ describe("payloadDoAviso", () => {
       tipo: { slug: "limpeza-de-pele", nome: "Limpeza de pele" },
       lead_ids: ["eee00000-0000-4000-8000-00000000000e"],
     });
-    // O responsável NUNCA mora aqui: o opt-in é da ação `call_webhook`.
     expect(payload).not.toHaveProperty("owner");
     expect(payload).not.toHaveProperty("owner_user_id");
   });
 
-  it("o endereço escrito e o link da reunião nunca entram no evento", () => {
-    const linha = {
+  it("the written address and meeting link never enter the event", () => {
+    const row = {
       location_kind: "in_person",
       location_details: "Sala 2 — Rua das Flores, 100",
       meeting_url: "https://meet.example.com/x",
     };
-    const payload = payloadDoAviso({ ...BASE, compromisso: linha });
+    const payload = payloadDoAviso({ ...BASE, compromisso: row });
 
     expect(payload.local).toEqual({ tipo: "in_person" });
     expect(payload).not.toHaveProperty("meeting_url");
@@ -59,7 +57,7 @@ describe("payloadDoAviso", () => {
     expect(JSON.stringify(payload)).not.toContain("meet.example.com");
   });
 
-  it("`situacao` é a coluna, `transicao` é o caminho — remarcar não muda a situação", () => {
+  it("`situacao` is the column, `transicao` is the path — rescheduling does not change status", () => {
     const payload = payloadDoAviso({
       ...BASE,
       transicao: "rescheduled",
@@ -70,9 +68,7 @@ describe("payloadDoAviso", () => {
     expect(payload.situacao).toBe("confirmed");
   });
 
-  it("sem leitura da linha, os campos novos viram `null` e as chaves continuam lá", () => {
-    // O contrato não muda de FORMA conforme o banco respondeu: o receptor
-    // programa contra as chaves, não contra o sucesso da consulta.
+  it("without reading the row, new fields become `null` and keys remain", () => {
     const payload = payloadDoAviso({ ...BASE, compromisso: null, tipo: null, leadIds: [] });
 
     expect(payload.inicio).toBeNull();
@@ -82,13 +78,12 @@ describe("payloadDoAviso", () => {
     expect(payload).toMatchObject({
       appointment_id: BASE.appointmentId,
       time_zone: "America/Sao_Paulo",
-      // O nome que o emissor tinha em mãos é o fallback do tipo.
       tipo: { slug: null, nome: "Limpeza de pele" },
       local: { tipo: null },
     });
   });
 
-  it("lead_ids não repete o mesmo negócio", () => {
+  it("lead_ids does not duplicate the same deal", () => {
     const id = "eee00000-0000-4000-8000-00000000000e";
     const payload = payloadDoAviso({ ...BASE, leadIds: [id, id] });
     expect(payload.lead_ids).toEqual([id]);

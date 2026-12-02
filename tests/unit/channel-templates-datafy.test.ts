@@ -16,10 +16,10 @@ const CREDS = {
   token: "sk_live_abc",
 };
 
-const ESCOPO = { organizationId: "org-1", sessionRef: "106540352242922" };
+const SCOPE = { organizationId: "org-1", sessionRef: "106540352242922" };
 
-/** Uma página da coleção de modelos, na forma em que a plataforma a devolve. */
-const resposta = (data: unknown[]) =>
+
+const answer = (data: unknown[]) =>
   new Response(JSON.stringify({ data }), { status: 200 });
 
 beforeEach(() => {
@@ -31,8 +31,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("modelos do parceiro Graph-compatível", () => {
-  it("lista pela WABA, com o token do parceiro, e traduz o vocabulário", async () => {
+describe("Graph-compatible partner templates", () => {
+  it("list by WABA, with the partner token, and translates the vocabulary", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -50,7 +50,7 @@ describe("modelos do parceiro Graph-compatível", () => {
       ),
     );
 
-    const r = await graphPartnerTemplateOps.list(ESCOPO);
+    const r = await graphPartnerTemplateOps.list(SCOPE);
 
     expect(r).toEqual([
       {
@@ -68,7 +68,7 @@ describe("modelos do parceiro Graph-compatível", () => {
     expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer sk_live_abc");
   });
 
-  it("cria na coleção da WABA com os componentes em MAIÚSCULA", async () => {
+  it("creates in the WABA collection with components in UPPERCASE", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ name: "novo", language: "pt_BR", status: "PENDING" }), {
         status: 200,
@@ -76,7 +76,7 @@ describe("modelos do parceiro Graph-compatível", () => {
     );
 
     const r = await graphPartnerTemplateOps.create({
-      ...ESCOPO,
+      ...SCOPE,
       draft: {
         name: "novo",
         language: "pt_BR",
@@ -94,24 +94,24 @@ describe("modelos do parceiro Graph-compatível", () => {
     expect(body.name).toBe("novo");
   });
 
-  it("apaga UMA variante: resolve o id por nome+idioma e manda o hsm_id junto do name", async () => {
+  it("delete ONE variant: resolve the id by name+language and send the hsm_id next to the name", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
-        // O filtro `name` devolve o nome em TODOS os idiomas — dois ids.
-        resposta([
+
+        answer([
           { id: "5400801403478858", name: "antigo", language: "pt_BR" },
           { id: "900000000000001", name: "antigo", language: "en_US" },
         ]),
       )
       .mockResolvedValueOnce(new Response(JSON.stringify({ success: true }), { status: 200 }));
 
-    await graphPartnerTemplateOps.remove({ ...ESCOPO, name: "antigo", language: "pt_BR" });
+    await graphPartnerTemplateOps.remove({ ...SCOPE, name: "antigo", language: "pt_BR" });
 
-    const [consulta] = fetchSpy.mock.calls[0]!;
-    expect(String(consulta)).toContain("/message_templates?limit=100");
-    expect(String(consulta)).toContain("fields=id,name,language");
-    expect(String(consulta)).toContain("&name=antigo");
+    const [query] = fetchSpy.mock.calls[0]!;
+    expect(String(query)).toContain("/message_templates?limit=100");
+    expect(String(query)).toContain("fields=id,name,language");
+    expect(String(query)).toContain("&name=antigo");
     const [url, init] = fetchSpy.mock.calls[1]!;
     expect(String(url)).toBe(
       "https://cloud.example.test/v1/366634483210360/message_templates?name=antigo&hsm_id=5400801403478858",
@@ -119,26 +119,26 @@ describe("modelos do parceiro Graph-compatível", () => {
     expect(init?.method).toBe("DELETE");
   });
 
-  it("sem a variante na conta não há id — e sem id nada sai daqui", async () => {
-    // O caminho antigo (DELETE pelo nome) apagaria o pt_BR junto com o en_US.
-    // Aqui a consulta acha SÓ a en_US, e a recusa vem antes de qualquer DELETE.
+  it("without the variant in the account there is no id — and without an id nothing leaves here", async () => {
+
+
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(resposta([{ id: "900000000000001", name: "antigo", language: "en_US" }]));
+      .mockResolvedValue(answer([{ id: "900000000000001", name: "antigo", language: "en_US" }]));
 
     await expect(
-      graphPartnerTemplateOps.remove({ ...ESCOPO, name: "antigo", language: "pt_BR" }),
+      graphPartnerTemplateOps.remove({ ...SCOPE, name: "antigo", language: "pt_BR" }),
     ).rejects.toThrow(/graph_partner_template_variante_ausente/);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(fetchSpy.mock.calls.every(([url, init]) => init?.method !== "DELETE")).toBe(true);
   });
 
-  it("⭐ edita a variante por ID — POST no nó dela, nunca na coleção", async () => {
-    const NOVOS = [{ type: "BODY", text: "Oi {{1}}" }];
+  it("⭐ edit the variant by ID — POST to its node, never to the collection", async () => {
+    const NEW = [{ type: "BODY", text: "Oi {{1}}" }];
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
-        resposta([
+        answer([
           { id: "777", name: "boas_vindas", language: "pt_BR" },
           { id: "888", name: "boas_vindas", language: "en_US" },
           { id: "999", name: "outro", language: "pt_BR" },
@@ -152,32 +152,32 @@ describe("modelos do parceiro Graph-compatível", () => {
       );
 
     const r = await graphPartnerTemplateOps.update({
-      ...ESCOPO,
+      ...SCOPE,
       name: "boas_vindas",
       language: "pt_BR",
-      patch: { components: NOVOS },
+      patch: { components: NEW },
     });
 
-    const [consulta] = fetchSpy.mock.calls[0]!;
-    expect(String(consulta)).toContain("&name=boas_vindas");
+    const [query] = fetchSpy.mock.calls[0]!;
+    expect(String(query)).toContain("&name=boas_vindas");
     const [url, init] = fetchSpy.mock.calls[1]!;
-    // O caminho da edição é SÓ o id, sem o waba_id (OpenAPI `editar-template`).
+
     expect(String(url)).toBe("https://cloud.example.test/v1/777");
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(String(init?.body))).toEqual({ components: NOVOS });
-    // O nó não devolve o idioma (ele identifica a variante e não muda): ele
-    // volta de quem chamou, que o escolheu na tela.
+    expect(JSON.parse(String(init?.body))).toEqual({ components: NEW });
+
+
     expect(r).toMatchObject({ name: "boas_vindas", language: "pt_BR" });
   });
 
-  it("sem a variante escolhida a edição também não sai do lugar", async () => {
+  it("Without the chosen variant, the edition will not move either.", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(resposta([{ id: "888", name: "boas_vindas", language: "en_US" }]));
+      .mockResolvedValue(answer([{ id: "888", name: "boas_vindas", language: "en_US" }]));
 
     await expect(
       graphPartnerTemplateOps.update({
-        ...ESCOPO,
+        ...SCOPE,
         name: "boas_vindas",
         language: "pt_BR",
         patch: { components: [{ type: "BODY", text: "Oi" }] },
@@ -189,8 +189,8 @@ describe("modelos do parceiro Graph-compatível", () => {
     ).toBe(true);
   });
 
-  it("pagina pelo `next` do mesmo host, e nunca leva o token para outro", async () => {
-    const pagina = (next: string | undefined, name: string) =>
+  it("pages through `next` on the same host, and never takes the token to another", async () => {
+    const page = (next: string | undefined, name: string) =>
       new Response(
         JSON.stringify({
           data: [{ name, language: "pt_BR", status: "APPROVED", components: [] }],
@@ -200,11 +200,11 @@ describe("modelos do parceiro Graph-compatível", () => {
       );
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(pagina("https://cloud.example.test/v1/366634483210360/message_templates?after=X", "a"))
-      .mockResolvedValueOnce(pagina("https://coletor.invalid/rouba?after=Y", "b"))
-      .mockResolvedValueOnce(pagina(undefined, "c"));
+      .mockResolvedValueOnce(page("https://cloud.example.test/v1/366634483210360/message_templates?after=X", "a"))
+      .mockResolvedValueOnce(page("https://coletor.invalid/rouba?after=Y", "b"))
+      .mockResolvedValueOnce(page(undefined, "c"));
 
-    const r = await graphPartnerTemplateOps.list(ESCOPO);
+    const r = await graphPartnerTemplateOps.list(SCOPE);
 
     expect(r.map((t) => t.name)).toEqual(["a", "b"]);
     expect(fetchSpy).toHaveBeenCalledTimes(2);
@@ -214,10 +214,10 @@ describe("modelos do parceiro Graph-compatível", () => {
     ]);
   });
 
-  it("erro da API sobe com o código do status", async () => {
+  it("API error comes up with status code", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ error: { message: "nome inválido" } }), { status: 400 }),
     );
-    await expect(graphPartnerTemplateOps.list(ESCOPO)).rejects.toThrow(/graph_partner_template/);
+    await expect(graphPartnerTemplateOps.list(SCOPE)).rejects.toThrow(/graph_partner_template/);
   });
 });

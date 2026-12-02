@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Um único mock de `runBeforeSend` para os DOIS emissores (escalação e resposta
-// aprovada): guarda os args recebidos num array compartilhado e devolve "sent".
-const argsDeRunBeforeSend = vi.hoisted(() => ({ values: [] as Array<Record<string, unknown>> }));
+
+
+const argsOfRunBeforeSend = vi.hoisted(() => ({ values: [] as Array<Record<string, unknown>> }));
 vi.mock("@/lib/agent-engine/guardrails/before-send", () => ({
   runBeforeSend: vi.fn(async (args: Record<string, unknown>) => {
-    argsDeRunBeforeSend.values.push(args);
+    argsOfRunBeforeSend.values.push(args);
     return { status: "sent", outcome: { kind: "sent" }, trace: [] };
   }),
   loadChannelKnobs: vi.fn(),
@@ -29,50 +29,50 @@ import { createClient } from "@/lib/supabase/server";
 import { GET as getRetention } from "@/app/api/v1/conversations/[id]/retention/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
-/** Cliente que responde por TABELA; toda cadeia devolve a si mesma. */
-function cliente(porTabela: Record<string, unknown>) {
+
+function customer(byTable: Record<string, unknown>) {
   return {
     auth: { getUser: async () => ({ data: { user: { id: "u" } }, error: null }) },
-    from: (tabela: string) => {
-      const resposta = { data: porTabela[tabela] ?? null, error: null };
-      const cadeia: unknown = new Proxy(
+    from: (table: string) => {
+      const answer = { data: byTable[table] ?? null, error: null };
+      const chain: unknown = new Proxy(
         {},
         {
-          get: (_alvo, chave) =>
-            chave === "then"
-              ? (ok: (v: unknown) => unknown) => Promise.resolve(resposta).then(ok)
-              : chave === "maybeSingle"
-                ? async () => resposta
-                : () => cadeia,
+          get: (target, key) =>
+            key === "then"
+              ? (ok: (v: unknown) => unknown) => Promise.resolve(answer).then(ok)
+              : key === "maybeSingle"
+                ? async () => answer
+                : () => chain,
         },
       );
-      return cadeia;
+      return chain;
     },
   } as never;
 }
 
-async function retencoes(tabelas: Record<string, unknown>) {
+async function retentionsLocal(tables: Record<string, unknown>) {
   vi.mocked(createClient).mockResolvedValue(
-    cliente({
-      conversations: { id: "c", contact_id: "k", channel_session_id: CANAL },
+    customer({
+      conversations: { id: "c", contact_id: "k", channel_session_id: CHANNEL },
       channel_knobs: null,
       organizations: { timezone: "America/Sao_Paulo" },
-      ...tabelas,
+      ...tables,
     }),
   );
-  const res = await getRetention(new NextRequest("http://localhost/api/v1/conversations/c/retention"), {
+  const response = await getRetention(new NextRequest("http://localhost/api/v1/conversations/c/retention"), {
     params: Promise.resolve({ id: "c" }),
   });
-  const corpo = (await res.json()) as {
+  const body = (await response.json()) as {
     data: { retentions: Array<{ vetoed_code: string }>; context: { window_start_hour: number; window_end_hour: number } };
   };
-  return corpo.data;
+  return body.data;
 }
 
-/** Resposta 0-24, disparo 7-22 — o par que separa os dois tipos a 3h. */
-const JANELAS = {
+
+const WINDOWS = {
   channel_knobs: {
     window_start_hour: 7,
     window_end_hour: 22,
@@ -84,30 +84,30 @@ const JANELAS = {
   organizations: { timezone: "America/Sao_Paulo" },
 };
 
-describe("retenção: o 'aberta agora' usa a janela da RESPOSTA", () => {
+describe("retention: 'open now' uses the RESPONSE window", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.mocked(loadAuthUser).mockResolvedValue({ idioma: "pt-BR" } as never);
     vi.mocked(orgAtivaSemPortao).mockResolvedValue({ orgId: ORG, org_status: "active" } as never);
   });
 
-  it("resposta retida por outside_window some quando a janela de RESPOSTA está aberta (3h)", async () => {
-    // Janela de disparo (7-22) fechada às 3h; janela de resposta (0-24) aberta.
-    // resposta=outside_window 03:00, agora 03:00, nada enviado depois.
-    vi.useFakeTimers({ now: new Date("2026-09-20T06:00:00Z"), toFake: ["Date"] }); // 03h em São Paulo
-    const { retentions: r } = await retencoes({
-      ...JANELAS,
+  it("response retained by outside_window disappears when the RESPONSE window is open (3h)", async () => {
+
+
+    vi.useFakeTimers({ now: new Date("2026-09-20T06:00:00Z"), toFake: ["Date"] });
+    const { retentions: r } = await retentionsLocal({
+      ...WINDOWS,
       before_send_traces: [{ vetoed_code: "outside_window", created_at: "2026-09-20T06:00:00Z" }],
       messages: null,
     });
-    // A resposta foi desbloqueada pela janela de resposta aberta — o trace
-    // some. Se a rota usasse window_*, diria "fora da janela" (disparo fechado).
+
+
     expect(r).toEqual([]);
   });
 
-  it("resposta retida por outside_window FICA quando a janela de RESPOSTA fechou, mesmo com a de disparo aberta", async () => {
-    vi.useFakeTimers({ now: new Date("2026-09-20T14:00:00Z"), toFake: ["Date"] }); // 11h em São Paulo
-    const { retentions: r } = await retencoes({
+  it("response retained by outside_window STAYS when the RESPONSE window has closed, even with the trigger window open", async () => {
+    vi.useFakeTimers({ now: new Date("2026-09-20T14:00:00Z"), toFake: ["Date"] });
+    const { retentions: r } = await retentionsLocal({
       channel_knobs: {
         window_start_hour: 7,
         window_end_hour: 22,
@@ -124,17 +124,17 @@ describe("retenção: o 'aberta agora' usa a janela da RESPOSTA", () => {
   });
 });
 
-describe("retenção: o tipo do envio decide qual janela avalia", () => {
+describe("retention: the type of submission decides which window is evaluated", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.mocked(loadAuthUser).mockResolvedValue({ idioma: "pt-BR" } as never);
     vi.mocked(orgAtivaSemPortao).mockResolvedValue({ orgId: ORG, org_status: "active" } as never);
   });
 
-  it("disparo retido às 3h NÃO é resolvido pela janela de RESPOSTA aberta", async () => {
-    vi.useFakeTimers({ now: new Date("2026-09-20T06:00:00Z"), toFake: ["Date"] }); // 03h São Paulo
-    const { retentions: r, context } = await retencoes({
-      ...JANELAS,
+  it("Trigger held at 3am is NOT resolved by the RESPONSE window open", async () => {
+    vi.useFakeTimers({ now: new Date("2026-09-20T06:00:00Z"), toFake: ["Date"] });
+    const { retentions: r, context } = await retentionsLocal({
+      ...WINDOWS,
       before_send_traces: [
         {
           vetoed_code: "outside_window",
@@ -145,16 +145,16 @@ describe("retenção: o tipo do envio decide qual janela avalia", () => {
       messages: null,
     });
     expect(r.map((t) => t.vetoed_code)).toEqual(["outside_window"]);
-    // E a copy da tela nomeia a janela DELE (7h-22h), não a de resposta.
+
     expect(context.window_start_hour).toBe(7);
     expect(context.window_end_hour).toBe(22);
   });
 
-  it("disparo some quando a janela de DISPARO abre, mesmo com a de resposta fechada", async () => {
-    // Resposta [0-6] fechada às 11h; disparo [7-22] aberto. Se a rota ainda
-    // julgasse pelo tipo errado, o disparo continuaria "retido" à toa.
-    vi.useFakeTimers({ now: new Date("2026-09-20T14:00:00Z"), toFake: ["Date"] }); // 11h São Paulo
-    const { retentions: r } = await retencoes({
+  it("trigger disappears when the TRIGGER window opens, even with the response window closed", async () => {
+
+
+    vi.useFakeTimers({ now: new Date("2026-09-20T14:00:00Z"), toFake: ["Date"] });
+    const { retentions: r } = await retentionsLocal({
       channel_knobs: {
         window_start_hour: 7,
         window_end_hour: 22,
@@ -176,11 +176,11 @@ describe("retenção: o tipo do envio decide qual janela avalia", () => {
     expect(r).toEqual([]);
   });
 
-  it("trace legado (tipo_envio nulo) continua contando como RESPOSTA", async () => {
-    // Linha anterior à 0535: sem tipo gravado, o sentido de antes — resposta.
-    vi.useFakeTimers({ now: new Date("2026-09-20T06:00:00Z"), toFake: ["Date"] }); // 03h São Paulo
-    const { retentions: r, context } = await retencoes({
-      ...JANELAS,
+  it("legacy trace (null send_type) continues to count as RESPONSE", async () => {
+
+    vi.useFakeTimers({ now: new Date("2026-09-20T06:00:00Z"), toFake: ["Date"] });
+    const { retentions: r, context } = await retentionsLocal({
+      ...WINDOWS,
       before_send_traces: [
         {
           vetoed_code: "outside_window",
@@ -200,27 +200,27 @@ vi.mock("@/lib/escalacao/disponibilidade", () => ({
   expectativaDeAtendimento: vi.fn(async () => ({ quem: null, frase: "" })),
 }));
 vi.mock("@/lib/escalacao/aviso-ao-lead", () => ({
-  textoDoAviso: vi.fn((_motivo: unknown, _quem: unknown, _id: string, idioma?: string | null) =>
+  textoDoAviso: vi.fn((reason: unknown, who: unknown, id: string, idioma?: string | null) =>
     idioma === "es" ? "Aviso em espanhol" : "Uma pessoa irá te atender.",
   ),
 }));
 
 import { avisarLeadDaEscalacao } from "@/lib/agent-engine/agent/aviso-de-escalacao";
 
-const poolSimples = {
+const poolSimple = {
   query: async () => ({ rows: [] }),
 } as never;
 
-describe("aviso de escalação: envia como RESPOSTA quando quem pediu escreveu", () => {
-  it("repassa `resposta: true` a runBeforeSend", async () => {
-    const antes = argsDeRunBeforeSend.values.length;
+describe("escalation notice: sends as a RESPONSE when the person who requested it wrote", () => {
+  it("passes `resposta: true` to runBeforeSend", async () => {
+    const before = argsOfRunBeforeSend.values.length;
     await avisarLeadDaEscalacao(
-      poolSimples,
+      poolSimple,
       {
         tenantId: ORG,
         leadId: "33333333-3333-4333-8333-333333333333",
         conversationId: "44444444-4444-4444-8444-444444444444",
-        channelSessionId: CANAL,
+        channelSessionId: CHANNEL,
         jobId: "job",
       },
       {
@@ -231,9 +231,9 @@ describe("aviso de escalação: envia como RESPOSTA quando quem pediu escreveu",
         log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,
       },
     );
-    const nova = argsDeRunBeforeSend.values.slice(antes);
-    expect(nova).toHaveLength(1);
-    expect(nova[0]?.resposta).toBe(true);
+    const newValue = argsOfRunBeforeSend.values.slice(before);
+    expect(newValue).toHaveLength(1);
+    expect(newValue[0]?.resposta).toBe(true);
   });
 });
 
@@ -244,7 +244,7 @@ vi.mock("@/lib/ai/replies/delivery", () => ({
   assertApprovedReplyPg: vi.fn(async () => ({
     contact_id: "33333333-3333-4333-8333-333333333333",
     conversation_id: "44444444-4444-4444-8444-444444444444",
-    channel_session_id: CANAL,
+    channel_session_id: CHANNEL,
     draft_id: "55555555-5555-4555-8555-555555555555",
     body: "Respondi a sua mensagem.",
     agent_id: "66666666-6666-4666-8666-666666666666",
@@ -252,7 +252,7 @@ vi.mock("@/lib/ai/replies/delivery", () => ({
   assertApprovedReplyReceiptPg: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/atendimento/fronteira-server", () => ({
-  withServiceJob: vi.fn(async (_db: unknown, _job: unknown, action: () => Promise<unknown>) => action()),
+  withServiceJob: vi.fn(async (db: unknown, job: unknown, action: () => Promise<unknown>) => action()),
 }));
 vi.mock("@/lib/channels/runtime", () => ({
   createRuntimeSendChannel: vi.fn(() => ({ send: vi.fn() })),
@@ -266,15 +266,15 @@ vi.mock("@/lib/agent-engine/guardrails/lgpd/legal-basis", () => ({
 
 import { createApprovedReplyHandler } from "@/lib/agent-engine/agent/approved-reply";
 
-const poolDaAprovada = {
+const poolOfApproved = {
   query: async () => ({
     rows: [{ source: null, consent: null, is_anonymized: false, daily_message_limit: null }],
   }),
 } as never;
 
-describe("resposta aprovada: envia como RESPOSTA a mensagem recebida", () => {
-  it("repassa `resposta: true` a runBeforeSend", async () => {
-    const antes = argsDeRunBeforeSend.values.length;
+describe("approved response: sends the received message as a RESPONSE", () => {
+  it("passes `resposta: true` to runBeforeSend", async () => {
+    const before = argsOfRunBeforeSend.values.length;
     const handle = createApprovedReplyHandler({
       crmCfg: {} as never,
       log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -290,10 +290,10 @@ describe("resposta aprovada: envia como RESPOSTA a mensagem recebida", () => {
         claim_acquired_at: new Date("2026-09-20T05:59:00Z"),
         payload: {},
       } as never,
-      poolDaAprovada,
+      poolOfApproved,
     );
-    const nova = argsDeRunBeforeSend.values.slice(antes);
-    expect(nova).toHaveLength(1);
-    expect(nova[0]?.resposta).toBe(true);
+    const newValue = argsOfRunBeforeSend.values.slice(before);
+    expect(newValue).toHaveLength(1);
+    expect(newValue[0]?.resposta).toBe(true);
   });
 });

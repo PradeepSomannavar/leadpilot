@@ -48,7 +48,7 @@ export interface CatalogPresentationStorage {
 }
 
 export interface MaterializedCatalogPresentationPayload {
-  /** A referência preserva a identidade e a ordem produzidas pelo preflight. */
+
   payload: PreparedCatalogPresentationPayload;
   materialized_media?: {
     kind: "audio" | "image";
@@ -108,7 +108,7 @@ interface ValidatedMedia {
   location: MediaLocation;
   bytes: Uint8Array;
   destinationPath: string;
-  /** A origem sumiu e a cópia já materializada na conversa foi conferida no lugar dela. */
+
   fromExistingCopy: boolean;
 }
 
@@ -243,8 +243,8 @@ async function validateSource(
   const destinationPath = destinationFor(organizationId, conversationId, payload);
   const source = await storage.download(payload.media.bucket, payload.media.storage_path);
   let data = source.data;
-  // A origem some quando o dono troca ou apaga a mídia do produto com a
-  // apresentação adiada (pausa, fila, janela).
+
+
   let fromExistingCopy = false;
   if (source.error || !data) {
     const copy = await storage.download(BUCKET_DA_MIDIA_DA_CONVERSA, destinationPath);
@@ -340,7 +340,7 @@ async function copyValidated(
       };
 }
 
-/** Materializa a mídia de um snapshot que já voltou do commit do job. */
+
 export async function materializeCatalogPresentationSnapshotMedia(
   persisted: CatalogPresentationSnapshotResult,
   input: {
@@ -348,10 +348,7 @@ export async function materializeCatalogPresentationSnapshotMedia(
     conversationId: string;
     sendsAlreadyCounted: number;
     maxSendsPerTurn: number;
-    /**
-     * `item_index:step_index` das mídias que o cliente já recebeu (send_ledger
-     * aceito). A retomada nunca as reenvia, então não precisa da origem delas.
-     */
+
     alreadySent?: ReadonlySet<string>;
   },
   storage: CatalogPresentationStorage = productionStorage(),

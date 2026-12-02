@@ -8,36 +8,36 @@ import { describe, expect, it } from "vitest";
 import { mensagemDaRecusaDeLeitura } from "@/lib/agenda/google/calendar-executor";
 import { GoogleHttpError, googleTransport } from "@/lib/agenda/google/transport";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 
-function catchDaFuncao(caminho: string, nome: string, marcador: string): string {
-  const texto = readFileSync(join(RAIZ, caminho), "utf8");
-  const fonte = ts.createSourceFile(caminho, texto, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+function catchOfFunction(path: string, name: string, marcador: string): string {
+  const text = readFileSync(join(ROOT, path), "utf8");
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const catches: string[] = [];
 
-  const visita = (no: ts.Node): void => {
-    if (ts.isFunctionDeclaration(no) && no.name?.text === nome) {
-      const procuraCatch = (filho: ts.Node): void => {
-        if (ts.isCatchClause(filho)) catches.push(filho.getText(fonte));
-        ts.forEachChild(filho, procuraCatch);
+  const visit = (inValue: ts.Node): void => {
+    if (ts.isFunctionDeclaration(inValue) && inValue.name?.text === name) {
+      const searchesCatch = (child: ts.Node): void => {
+        if (ts.isCatchClause(child)) catches.push(child.getText(source));
+        ts.forEachChild(child, searchesCatch);
       };
-      procuraCatch(no);
+      searchesCatch(inValue);
       return;
     }
-    ts.forEachChild(no, visita);
+    ts.forEachChild(inValue, visit);
   };
 
-  visita(fonte);
-  const resultado = catches.find((bloco) => bloco.includes(marcador)) ?? "";
+  visit(source);
+  const result = catches.find((block) => block.includes(marcador)) ?? "";
   expect(
-    resultado,
-    `não encontrei em ${nome} o catch responsável por ${marcador}`,
+    result,
+    `não encontrei em ${name} o catch responsável por ${marcador}`,
   ).not.toBe("");
-  return resultado;
+  return result;
 }
 
-async function recusaNaLeitura(): Promise<unknown> {
-  const corpo = {
+async function refusalInReading(): Promise<unknown> {
+  const body = {
     error: {
       code: 400,
       status: "INVALID_ARGUMENT",
@@ -52,7 +52,7 @@ async function recusaNaLeitura(): Promise<unknown> {
     },
   };
   const api = googleTransport("test-token", async () =>
-    new Response(JSON.stringify(corpo), {
+    new Response(JSON.stringify(body), {
       status: 400,
       headers: { "content-type": "application/json; charset=UTF-8" },
     }),
@@ -69,36 +69,36 @@ async function recusaNaLeitura(): Promise<unknown> {
     })
     .then(
       () => null,
-      (erro: unknown) => erro,
+      (error: unknown) => error,
     );
 }
 
-describe("erros do Google são sanitizados no ponto que os persiste", () => {
-  it("a leitura incremental preserva motivo/status sem persistir texto humano", async () => {
-    const erro = await recusaNaLeitura();
-    expect(erro).toBeInstanceOf(GoogleHttpError);
+describe("Google errors are sanitized at the point where they persist", () => {
+  it("incremental reading preserves motive/status without persisting human text", async () => {
+    const error = await refusalInReading();
+    expect(error).toBeInstanceOf(GoogleHttpError);
 
-    const mensagem = mensagemDaRecusaDeLeitura(erro);
-    expect(mensagem).toContain("invalid");
-    expect(mensagem).toContain("HTTP 400");
-    expect(mensagem).not.toContain("maria.souza@exemplo.test");
-    expect(mensagem).not.toContain("Invalid attendee");
-    expect(mensagem).not.toContain("Consulta de rotina");
-    expect(mensagem).not.toContain("@");
+    const message = mensagemDaRecusaDeLeitura(error);
+    expect(message).toContain("invalid");
+    expect(message).toContain("HTTP 400");
+    expect(message).not.toContain("maria.souza@exemplo.test");
+    expect(message).not.toContain("Invalid attendee");
+    expect(message).not.toContain("Consulta de rotina");
+    expect(message).not.toContain("@");
   });
 
-  it("erro local de leitura continua com frase genérica, sem ecoar detalhe livre", () => {
-    const mensagem = mensagemDaRecusaDeLeitura(
+  it("local reading error continues with generic phrase, without echoing free detail", () => {
+    const message = mensagemDaRecusaDeLeitura(
       new Error("segredo interno maria.souza@exemplo.test"),
     );
-    expect(mensagem).toBe(
+    expect(message).toBe(
       "The reading didn't finish. Try syncing again in the settings.",
     );
-    expect(mensagem).not.toContain("@");
+    expect(message).not.toContain("@");
   });
 
-  it("a publicação persiste a função sanitizada no catch real, não e.message", () => {
-    const catchReal = catchDaFuncao(
+  it("post persists the sanitized function in the actual catch, not e.message", () => {
+    const catchReal = catchOfFunction(
       "lib/agenda/google/sync-executor.ts",
       "reconcileAppointment",
       "mensagemDaRecusaDePublicacao",
@@ -108,8 +108,8 @@ describe("erros do Google são sanitizados no ponto que os persiste", () => {
     expect(catchReal).not.toMatch(/\be\.message\b/);
   });
 
-  it("a leitura persiste a função sanitizada no catch real, não e.message", () => {
-    const catchReal = catchDaFuncao(
+  it("read persists the sanitized function in the actual catch, not e.message", () => {
+    const catchReal = catchOfFunction(
       "lib/agenda/google/calendar-executor.ts",
       "syncCalendar",
       "mensagemDaRecusaDeLeitura",

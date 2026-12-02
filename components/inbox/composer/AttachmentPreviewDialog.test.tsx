@@ -1,33 +1,32 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import { AttachmentPreviewDialog } from "./AttachmentPreviewDialog";
 import { anexoLevaLegenda, indiceDaLegenda } from "@/components/inbox/media/legenda-do-anexo";
 
-const arquivo = (nome: string, tipo: string) =>
-  new File([new Uint8Array([1, 2, 3])], nome, { type: tipo });
+const fileLocal = (nameLocal: string, typeLocal: string) =>
+  new File([new Uint8Array([1, 2, 3])], nameLocal, { type: typeLocal });
 
-const AUDIO = arquivo("recado.ogg", "audio/ogg");
-const IMAGEM = arquivo("tabela.jpg", "image/jpeg");
-const VIDEO = arquivo("tour.mp4", "video/mp4");
-const DOCUMENTO = arquivo("contrato.pdf", "application/pdf");
+const AUDIO = fileLocal("recado.ogg", "audio/ogg");
+const IMAGE = fileLocal("tabela.jpg", "image/jpeg");
+const VIDEO = fileLocal("tour.mp4", "video/mp4");
+const DOCUMENT = fileLocal("contrato.pdf", "application/pdf");
 
-/** CAMPOS_QUE_LEVAM: os três tipos que o canal entrega COM legenda. */
-const CAMPOS_QUE_LEVAM: [string, File][] = [
-  ["imagem", IMAGEM],
+const FIELDS_THAT_CARRY: [string, File][] = [
+  ["imagem", IMAGE],
   ["vídeo", VIDEO],
-  ["documento", DOCUMENTO],
+  ["documento", DOCUMENT],
 ];
 
-function montar(files: File[], legendaInicial: string | null = null, notaInterna = false) {
+function mount(files: File[], captionInitial: string | null = null, noteInternal = false) {
   const onSend = vi.fn();
   render(
     <AttachmentPreviewDialog
       files={files}
-      legendaInicial={legendaInicial}
-      notaInterna={notaInterna}
+      legendaInicial={captionInitial}
+      notaInterna={noteInternal}
       sending={false}
       onCancel={vi.fn()}
       onSend={onSend}
@@ -36,78 +35,74 @@ function montar(files: File[], legendaInicial: string | null = null, notaInterna
   return { onSend, enviar: () => fireEvent.click(screen.getByRole("button", { name: "Send" })) };
 }
 
-describe("o diálogo pede legenda só onde ela chega (#3151)", () => {
-  it("⭐ anexo de ÁUDIO: o campo de legenda não é renderizado", () => {
-    montar([AUDIO]);
+describe("The dialog requests a caption only where it is delivered (#3151)", () => {
+  it("⭐ AUDIO attachment: the caption field is not rendered", () => {
+    mount([AUDIO]);
 
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.queryByLabelText("Caption")).toBeNull();
     expect(screen.queryByPlaceholderText("Caption (optional)")).toBeNull();
   });
 
-  it("⭐ áudio com a legenda inicial do recurso: o envio NÃO leva texto", () => {
-    const { onSend, enviar } = montar([AUDIO], "Segue o áudio do preço");
+  it("⭐ Audio with the feature's initial caption does NOT carry text when sent", () => {
+    const { onSend, enviar: send } = mount([AUDIO], "Segue o áudio do preço");
 
-    enviar();
+    send();
 
     expect(onSend).toHaveBeenCalledWith("");
   });
 
-  it.each(CAMPOS_QUE_LEVAM)(
-    "CONTROLE: %s mantém o campo e a legenda digitada chega ao onSend",
-    (_tipo, file) => {
-      const { onSend, enviar } = montar([file]);
+  it.each(FIELDS_THAT_CARRY)(
+    "CONTROL: %s keeps the field and the typed caption reaches onSend",
+    (_type, file) => {
+      const { onSend, enviar: sendLocal } = mount([file]);
 
       fireEvent.change(screen.getByLabelText("Caption"), { target: { value: "  Olha isso  " } });
-      enviar();
+      sendLocal();
 
       expect(onSend).toHaveBeenCalledWith("Olha isso");
     },
   );
 
-  it("CONTROLE: fila MISTA (imagem + áudio) mantém o campo e a legenda inicial", () => {
-    const { onSend, enviar } = montar([IMAGEM, AUDIO], "Olha a tabela");
+  it("CONTROL: a MIXED queue of image + audio keeps the field and initial caption", () => {
+    const { onSend, enviar: sendLocal2 } = mount([IMAGE, AUDIO], "Olha a tabela");
 
     expect(screen.getByLabelText("Caption")).toHaveValue("Olha a tabela");
-    enviar();
+    sendLocal2();
 
     expect(onSend).toHaveBeenCalledWith("Olha a tabela");
   });
 
-  it("CONTROLE: fila MISTA com o ÁUDIO na frente também mantém o campo", () => {
-    // A capa é o áudio, mas a imagem da fila leva a legenda: o campo não pode
-    // sumir só porque a CAPA não a leva.
-    const { onSend, enviar } = montar([AUDIO, IMAGEM], "Olha a tabela");
+  it("CONTROL: a MIXED queue starting with AUDIO also keeps the field", () => {
+    const { onSend, enviar: sendLocal3 } = mount([AUDIO, IMAGE], "Olha a tabela");
 
     expect(screen.getByLabelText("Caption")).toHaveValue("Olha a tabela");
-    enviar();
+    sendLocal3();
 
     expect(onSend).toHaveBeenCalledWith("Olha a tabela");
   });
 
-  it("CONTROLE: NOTA INTERNA com áudio mantém o campo — o texto é o corpo da nota", () => {
-    // A nota não sai pelo canal: o corpo aparece ao lado do áudio no card da
-    // nota. Esconder o campo aqui tiraria o texto da nota, não um texto morto.
-    const { onSend, enviar } = montar([AUDIO], null, true);
+  it("CONTROL: an INTERNAL NOTE with audio keeps the field — text is the note body", () => {
+    const { onSend, enviar: sendLocal4 } = mount([AUDIO], null, true);
 
     fireEvent.change(screen.getByLabelText("Caption"), { target: { value: " Ouvir antes de ligar " } });
-    enviar();
+    sendLocal4();
 
     expect(onSend).toHaveBeenCalledWith("Ouvir antes de ligar");
   });
 });
 
-describe("a régua pura do envio (#3151)", () => {
-  it("anexoLevaLegenda: áudio não leva; imagem, vídeo e documento levam", () => {
+describe("The pure sending rule (#3151)", () => {
+  it("anexoLevaLegenda: audio has no caption; image, video and document do", () => {
     expect(anexoLevaLegenda(AUDIO)).toBe(false);
-    expect(anexoLevaLegenda(IMAGEM)).toBe(true);
+    expect(anexoLevaLegenda(IMAGE)).toBe(true);
     expect(anexoLevaLegenda(VIDEO)).toBe(true);
-    expect(anexoLevaLegenda(DOCUMENTO)).toBe(true);
+    expect(anexoLevaLegenda(DOCUMENT)).toBe(true);
   });
 
-  it("indiceDaLegenda: o PRIMEIRO que a aceita — e `-1` quando nenhum aceita", () => {
-    expect(indiceDaLegenda([IMAGEM, AUDIO])).toBe(0);
-    expect(indiceDaLegenda([AUDIO, IMAGEM])).toBe(1);
+  it("indiceDaLegenda: the FIRST accepting item, or `-1` when none accepts", () => {
+    expect(indiceDaLegenda([IMAGE, AUDIO])).toBe(0);
+    expect(indiceDaLegenda([AUDIO, IMAGE])).toBe(1);
     expect(indiceDaLegenda([AUDIO, AUDIO])).toBe(-1);
     expect(indiceDaLegenda([])).toBe(-1);
   });

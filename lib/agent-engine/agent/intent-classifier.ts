@@ -1,7 +1,4 @@
-/**
- * Classificador de intenção do Intent Router (Fase 3 — Task 3). Roda um modelo
- * BARATO (router.classifierModel, config da org via ai_routers) pelo MESMO seam …
- */
+
 import type pg from 'pg';
 
 import { extrairObjetoJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
@@ -15,32 +12,23 @@ import type { LoadedRouter, RouterMember } from './router-config';
 export interface IntentVerdict {
   intentName: string | null;
   confidence: number;
-  /**
-   * A saída não era uma resposta: sem JSON, JSON inválido, sem intenção, ou uma
-   * intenção fora da lista.
-   */
+
   falhou?: true;
 }
 
 export type { ClassifierContextMessage } from '@/lib/ai/classifier-context';
 
-/** Instrução final fixa — pede JSON estrito, marcador estável pros testes/prompt. */
+
 const JSON_INSTRUCTION =
   'Reply ONLY JSON: {"intent": "<exact name of an intent from the list or none>", "confidence": <0 to 1>}';
 
-/**
- * `recentMessages` é histórico curto (poucas mensagens, mais antiga → mais
- * recente), NUNCA a conversa inteira:
- */
+
 export function buildClassifierPrompt(
   members: RouterMember[],
   signal: string,
   recentMessages: ClassifierContextMessage[] = [],
-  /**
-   * Fatos do CRM do contato (#3917): funis/etapas com negócio ABERTO e
-   * etiquetas.
-   */
-  fatosDoCrm?: FatosDoCrm | null,
+
+  factsOfCrm?: FatosDoCrm | null,
 ): string {
   const list = members
     .map((m) => {
@@ -48,7 +36,7 @@ export function buildClassifierPrompt(
       return `- ${m.intentName}: ${m.intentDescription}.${examples}`;
     })
     .join('\n');
-  const contexto =
+  const context =
     recentMessages.length > 0
       ? [
           '',
@@ -56,24 +44,24 @@ export function buildClassifierPrompt(
           ...contextoDoClassificador(recentMessages, 16).map((m) => `${m.direction === 'inbound' ? 'Lead' : 'Agent'}: ${m.body}`),
         ]
       : [];
-  // Entre o histórico e a mensagem: são fatos do CONTATO (quem ele é), não do
-  // turno.
-  const textoDosFatos = formatarFatosDoCrm(fatosDoCrm);
-  const fatos =
-    textoDosFatos === ''
+
+
+  const textOfFacts = formatarFatosDoCrm(factsOfCrm);
+  const facts =
+    textOfFacts === ''
       ? []
       : [
           '',
           CABECALHO_DOS_FATOS_NO_PROMPT,
-          textoDosFatos,
+          textOfFacts,
         ];
   return [
     'You\'re an auxiliary intent classifier (you DON\'T reply to the lead).',
     'Possible intents:',
     list,
     '- none: none of the intents above applies.',
-    ...contexto,
-    ...fatos,
+    ...context,
+    ...facts,
     '',
     'Lead message to classify:',
     signal,
@@ -82,10 +70,7 @@ export function buildClassifierPrompt(
   ].join('\n');
 }
 
-/**
- * Parse tolerante via `extrairJsonDoTexto` (cerca de código, prosa em volta e
- * repetição do objeto).
- */
+
 export function parseIntentVerdict(text: string, members: RouterMember[]): IntentVerdict {
   const nullVerdict: IntentVerdict = { intentName: null, confidence: 0, falhou: true };
 
@@ -116,18 +101,15 @@ export async function classifyIntent(
   llmCfg: LlmEdgeConfig,
   input: {
     tenantId: string;
-    /** null quando não há contact_id real (ex.: classificação de teste na UI) — vira contact_id null em llm_calls, nunca um uuid inventado (violaria a FK). */
+
     leadId: string | null;
-    /** null quando não há job_queue real por trás da chamada (mesma razão de leadId). */
+
     jobId: string | null;
     router: LoadedRouter;
     signal: string;
-    /** Últimas mensagens ANTERIORES ao signal, mais antiga → mais recente. Default []. */
+
     recentMessages?: ClassifierContextMessage[];
-    /**
-     * Fatos do CRM do contato (#3917). Quem lê o banco é o CHAMADOR
-     * (`resolve-turn-agent.ts`), não este módulo:
-     */
+
     fatosDoCrm?: FatosDoCrm | null;
   },
   deps: ClassifyIntentDeps,
@@ -142,10 +124,10 @@ export async function classifyIntent(
         leadId: input.leadId,
         jobId: input.jobId,
         purpose: 'intent_router',
-        // Sem modelo próprio ("Automático"), não passa nenhum: o seam resolve
-        // pelo painel de provedores ou pelo padrão da organização.
+
+
         ...(input.router.classifierModel ? { model: input.router.classifierModel } : {}),
-        // Sem isto, o modelo do roteador viaja para o provedor da ORG:
+
         ...(input.router.classifierProvider
           ? { llmOverride: { provider: input.router.classifierProvider } }
           : {}),
@@ -160,7 +142,7 @@ export async function classifyIntent(
     );
     return parseIntentVerdict(result.text, input.router.members);
   } catch (err) {
-    // Falha do classificador NUNCA derruba o turno — chamador cai no fallback do router.
+
     deps.log.warn('intent-classifier: falha ao classificar intenção — turno cai no fallback', {
       error: err instanceof Error ? err.message : String(err),
     });

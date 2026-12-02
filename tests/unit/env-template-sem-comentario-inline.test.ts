@@ -5,30 +5,30 @@ import { describe, expect, it } from "vitest";
 
 const TEMPLATE = ".env.hostgator.example";
 
-/** Uma linha `CHAVE=valor`, ignorando comentário solto e linha vazia. */
-const ATRIBUICAO = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
 
-/** Valor entre aspas é lido inteiro pelo parser — `#` ali dentro é conteúdo. */
-function citado(valor: string): boolean {
-  const v = valor.trim();
+const ASSIGNMENT = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
+
+
+function cited(value: string): boolean {
+  const v = value.trim();
   return v.length > 1 && v[0] === v[v.length - 1] && (v[0] === '"' || v[0] === "'");
 }
 
-describe("template de produção × parser do kit", () => {
-  it("nenhuma chave tem comentário na mesma linha do valor", () => {
-    const texto = readFileSync(join(process.cwd(), TEMPLATE), "utf8");
+describe("production template × kit parser", () => {
+  it("no key has a comment on the same line as the value", () => {
+    const text = readFileSync(join(process.cwd(), TEMPLATE), "utf8");
 
-    const ofensoras = texto
+    const ofensoras = text
       .split("\n")
-      .map((linha, i) => ({ linha, numero: i + 1 }))
-      .filter(({ linha }) => {
-        const m = ATRIBUICAO.exec(linha);
+      .map((row, i) => ({ linha: row, numero: i + 1 }))
+      .filter(({ linha: row }) => {
+        const m = ASSIGNMENT.exec(row);
         if (!m) return false;
-        const valor = m[2] ?? "";
-        if (citado(valor)) return false;
-        return /\s+#/.test(valor);
+        const value = m[2] ?? "";
+        if (cited(value)) return false;
+        return /\s+#/.test(value);
       })
-      .map(({ linha, numero }) => `${TEMPLATE}:${numero}  ${linha.trim()}`);
+      .map(({ linha: row, numero: number }) => `${TEMPLATE}:${number}  ${row.trim()}`);
 
     expect(
       ofensoras,

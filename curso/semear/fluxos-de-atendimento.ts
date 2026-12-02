@@ -1,14 +1,10 @@
-/**
- * Semente do módulo "Fluxos de atendimento" (Agente de IA › Ver tudo em IA ›
- * Fluxos de atendimento, /app/ai/atendimento).
- */
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 
-const fluxoId = (n: number) => `f1c00100-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const FLUXOS = [1, 2].map(fluxoId);
+const flowId = (n: number) => `f1c00100-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const FLOWS = [1, 2].map(flowId);
 
-type Pergunta = {
+type Question = {
   id: string;
   rotulo: string;
   key: string;
@@ -19,11 +15,10 @@ type Pergunta = {
   sugerido?: string;
 };
 
-/** Início → perguntas → Fim, da esquerda para a direita, com as ligações que o roteiro aceita ("always"). */
-function grafo(gatilhos: string[], perguntas: Pergunta[], fim: Record<string, unknown>) {
-  const nos = [
+function graph(triggers: string[], questions: Question[], end: Record<string, unknown>) {
+  const nodes = [
     { id: "inicio", type: "trigger", label: demo("Start"), config: {} },
-    ...perguntas.map((p) => ({
+    ...questions.map((p) => ({
       id: p.id,
       type: "collect",
       label: demo(p.rotulo),
@@ -37,43 +32,43 @@ function grafo(gatilhos: string[], perguntas: Pergunta[], fim: Record<string, un
         ...(p.sugerido ? { question: demo(p.sugerido) } : {}),
       },
     })),
-    { id: "fim", type: "end", label: demo("End"), config: fim },
-  ].map((no, i) => ({ ...no, position: { x: i * 280, y: 0 } }));
+    { id: "fim", type: "end", label: demo("End"), config: end },
+  ].map((inValue, i) => ({ ...inValue, position: { x: i * 280, y: 0 } }));
   return {
-    nodes: nos,
-    edges: nos.slice(1).map((no, i) => ({
-      id: `e-${nos[i]!.id}-${no.id}`,
-      source: nos[i]!.id,
-      target: no.id,
+    nodes: nodes,
+    edges: nodes.slice(1).map((inValue, i) => ({
+      id: `e-${nodes[i]!.id}-${inValue.id}`,
+      source: nodes[i]!.id,
+      target: inValue.id,
       priority: 0,
       condition: { type: "always" },
     })),
-    settings: { max_tentativas_pergunta: 3, gatilhos: gatilhos.map((g) => demo(g)), expira_em_horas: 48 },
+    settings: { max_tentativas_pergunta: 3, gatilhos: triggers.map((g) => demo(g)), expira_em_horas: 48 },
   };
 }
 
 export async function limpar(c: Contexto) {
-  semErro(await c.db.from("followup_flow_pointers").delete().eq("organization_id", c.org).in("id", FLUXOS), "limpar roteiros");
+  semErro(await c.db.from("followup_flow_pointers").delete().eq("organization_id", c.org).in("id", FLOWS), "limpar roteiros");
 }
 
 export async function semear(c: Contexto) {
-  const { db, org, pessoa } = c;
+  const { db, org, pessoa: person } = c;
   semErro(
     await db.from("platform_config").upsert(
-      { chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: pessoa.helena },
+      { chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: person.helena },
       { onConflict: "chave" },
     ),
     "ligar o módulo Fluxos de atendimento",
   );
   await limpar(c);
 
-  const ROTEIROS = [
+  const SCRIPTS = [
     {
       n: 1,
       nome: "Primeira consulta · cadastro do paciente",
       publicar: true,
       atualizado: ha(3 * 24 * 60),
-      grafo: grafo(
+      grafo: graph(
         ["primeira consulta", "primeira vez", "paciente novo"],
         [
           { id: "cpf", rotulo: "CPF", key: "cpf", pergunta: "Qual é o seu CPF?", tipo: "cpf" },
@@ -84,7 +79,6 @@ export async function semear(c: Contexto) {
             key: "convenio",
             pergunta: "Vai usar convênio ou particular?",
             tipo: "select",
-            // nomes de operadora não se traduzem
             opcoes: [demo("Particular"), "Unimed", "Bradesco Saúde", "SulAmérica"],
           },
           {
@@ -108,7 +102,7 @@ export async function semear(c: Contexto) {
       nome: "Convênio · conferir a carteirinha",
       publicar: false,
       atualizado: ha(5 * 60),
-      grafo: grafo(
+      grafo: graph(
         ["carteirinha", "guia do convênio"],
         [
           { id: "carteirinha", rotulo: "Número da carteirinha", key: "carteirinha", pergunta: "Qual é o número da sua carteirinha?", tipo: "text" },
@@ -119,21 +113,20 @@ export async function semear(c: Contexto) {
     },
   ];
 
-  for (const r of ROTEIROS) {
-    // surface e gatilho manual: o CHECK followup_flow_pointers_roteiro_so_manual exige os dois juntos
+  for (const r of SCRIPTS) {
     semErro(
       await db.from("followup_flow_pointers").insert({
-        id: fluxoId(r.n), organization_id: org, name: demo(r.nome), surface: "atendimento",
+        id: flowId(r.n), organization_id: org, name: demo(r.nome), surface: "atendimento",
         trigger_config: { kind: "manual" }, draft_graph: r.grafo,
       }),
       `roteiro ${r.nome}`,
     );
     if (r.publicar) {
       exigir(
-        await db.rpc("fn_publish_followup_flow_version", { p_org: org, p_pointer: fluxoId(r.n), p_graph: r.grafo, p_created_by: pessoa.helena }),
+        await db.rpc("fn_publish_followup_flow_version", { p_org: org, p_pointer: flowId(r.n), p_graph: r.grafo, p_created_by: person.helena }),
         `publicar ${r.nome}`,
       );
     }
-    semErro(await db.from("followup_flow_pointers").update({ updated_at: r.atualizado }).eq("id", fluxoId(r.n)), `data de ${r.nome}`);
+    semErro(await db.from("followup_flow_pointers").update({ updated_at: r.atualizado }).eq("id", flowId(r.n)), `data de ${r.nome}`);
   }
 }

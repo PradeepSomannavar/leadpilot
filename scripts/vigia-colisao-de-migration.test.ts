@@ -8,8 +8,8 @@ const BASE = [
   "supabase/migrations/20260917034929_0268_regra.sql",
 ];
 
-describe("identidade", () => {
-  it("lê o timestamp e o NNNN do nome", () => {
+describe("identity", () => {
+  it("reads the timestamp and NNNN from the name", () => {
     expect(identidade("supabase/migrations/20260915193743_0263_x.sql")).toEqual({
       ts: "20260915193743",
       nnnn: "0263",
@@ -17,119 +17,119 @@ describe("identidade", () => {
     });
   });
 
-  it("devolve null para nome fora do padrão — sem NNNN não há o que medir", () => {
+  it("returns null for a nonstandard name; without NNNN there is nothing to measure", () => {
     expect(identidade("supabase/migrations/leia-me.sql")).toBeNull();
     expect(identidade("supabase/migrations/0263_sem_timestamp.sql")).toBeNull();
   });
 });
 
-describe("colisoes", () => {
-  it("acha o NNNN tomado e NOMEIA quem o tomou", () => {
+describe("collisions", () => {
+  it("finds an occupied NNNN and NAMES its owner", () => {
     const r = colisoes(["supabase/migrations/20260930120000_0263_meu.sql"], BASE);
     expect(r).toEqual([{ nnnn: "0263", meu: "20260930120000_0263_meu.sql", tomadoPor: "20260915193743_0263_etapa_de_perda.sql" }]);
   });
 
-  it("acha o timestamp repetido, que é a identidade que o Supabase usa", () => {
+  it("finds a repeated timestamp, the identity Supabase uses", () => {
     const r = colisoes(["supabase/migrations/20260916120000_0999_meu.sql"], BASE);
     expect(r[0]).toMatchObject({ ts: "20260916120000", tomadoPor: "20260916120000_0266_transferencia.sql" });
   });
 
-  it("número livre não vira aviso — é o anti-falso-vermelho", () => {
+  it("a free number produces no warning, preventing false failures", () => {
     expect(colisoes(["supabase/migrations/20260930120000_0300_meu.sql"], BASE)).toEqual([]);
   });
 
-  it("o MESMO arquivo em ambos os lados não é disputa", () => {
-    // PR já mesclado em parte, ou que a base já contém: caminho idêntico é o
-    // mesmo arquivo. Contar isso como colisão acusaria quem não fez nada.
+  it("the SAME file on both sides is not a collision", () => {
+
+
     expect(colisoes([BASE[0]!], BASE)).toEqual([]);
   });
 
-  it("PR sem migration não produz aviso nenhum", () => {
+  it("a PR without migrations produces no warnings", () => {
     expect(colisoes([], BASE)).toEqual([]);
   });
 });
 
-describe("proximoLivre", () => {
-  it("é o maior da base + 1, e não o último da listagem", () => {
+describe("next available number", () => {
+  it("uses the highest base number plus one, not the last listing entry", () => {
     expect(proximoLivre(BASE)).toBe("0269");
   });
 });
 
-describe("corpoDoAviso", () => {
-  const corpo = corpoDoAviso(colisoes(["supabase/migrations/20260930120000_0263_meu.sql"], BASE), BASE);
+describe("warning body", () => {
+  const bodyLocal = corpoDoAviso(colisoes(["supabase/migrations/20260930120000_0263_meu.sql"], BASE), BASE);
 
-  it("carrega o marcador que reencontra o comentário anterior", () => {
-    expect(corpo.startsWith(MARCADOR)).toBe(true);
+  it("includes the marker that locates the previous comment", () => {
+    expect(bodyLocal.startsWith(MARCADOR)).toBe(true);
   });
 
-  it("diz o número, quem o tomou e o próximo livre", () => {
-    expect(corpo).toContain("0263");
-    expect(corpo).toContain("20260915193743_0263_etapa_de_perda.sql");
-    expect(corpo).toContain("0269");
+  it("states the number, its owner and the next available number", () => {
+    expect(bodyLocal).toContain("0263");
+    expect(bodyLocal).toContain("20260915193743_0263_etapa_de_perda.sql");
+    expect(bodyLocal).toContain("0269");
   });
 
-  it("não culpa quem contribuiu", () => {
-    expect(corpo).toContain("não é um erro seu");
+  it("does not blame the contributor", () => {
+    expect(bodyLocal).toContain("não é um erro seu");
   });
 
-  it("declara o que NÃO mede", () => {
-    expect(corpo, "sem a ressalva, o silêncio sobre ordem semântica lê como aprovação").toContain(
+  it("declares what it does NOT measure", () => {
+    expect(bodyLocal, "sem a ressalva, o silêncio sobre ordem semântica lê como aprovação").toContain(
       "ordem semântica",
     );
   });
 });
 
-describe("acao — um comentário por PR, editado, nunca repetido", () => {
-  const corpo = "x";
+describe("action: one edited comment per PR, never duplicates", () => {
+  const bodyLocal2 = "x";
 
-  it("sem colisão e sem comentário anterior: não fala", () => {
+  it("no collision and no previous comment: stays silent", () => {
     expect(acao(null, null)).toEqual({ tipo: "nada" });
   });
 
-  it("colisão nova: cria", () => {
-    expect(acao(null, corpo)).toEqual({ tipo: "criar", corpo });
+  it("new collision: creates a comment", () => {
+    expect(acao(null, bodyLocal2)).toEqual({ tipo: "criar", corpo: bodyLocal2 });
   });
 
-  it("mesmo estado na rodada seguinte: NÃO comenta de novo", () => {
-    expect(acao({ id: 7, body: corpo }, corpo)).toEqual({ tipo: "nada" });
+  it("unchanged state next round: does NOT comment again", () => {
+    expect(acao({ id: 7, body: bodyLocal2 }, bodyLocal2)).toEqual({ tipo: "nada" });
   });
 
-  it("estado mudou: edita o mesmo comentário", () => {
-    expect(acao({ id: 7, body: "outro" }, corpo)).toEqual({ tipo: "editar", id: 7, corpo });
+  it("changed state: edits the same comment", () => {
+    expect(acao({ id: 7, body: "outro" }, bodyLocal2)).toEqual({ tipo: "editar", id: 7, corpo: bodyLocal2 });
   });
 
-  it("colisão resolvida: o aviso vira 'resolvido' — não fica afirmando o que já não vale", () => {
-    // Achado 8 da revisão do #1268: a primeira versão deixava o comentário
-    // dizendo "o número foi tomado" num PR que já tinha renumerado.
-    const r = acao({ id: 7, body: corpo }, null);
+  it("resolved collision: marks the warning resolved instead of retaining a stale claim", () => {
+
+
+    const r = acao({ id: 7, body: bodyLocal2 }, null);
     expect(r.tipo).toBe("editar");
     expect(r.id).toBe(7);
     expect(r.corpo).toContain("Resolved");
     expect(r.corpo).toContain(MARCADOR);
   });
 
-  it("já está 'resolvido': não reescreve a cada rodada", () => {
+  it("already resolved: does not rewrite every round", () => {
     expect(acao({ id: 7, body: corpoResolvido() }, null)).toEqual({ tipo: "nada" });
   });
 });
 
-describe("juntaPaginas — o bug que matou a primeira versão no 16º PR", () => {
-  it("uma página só continua funcionando", () => {
+describe("juntaPaginas: the bug that killed the first version at PR 16", () => {
+  it("a single page still works", () => {
     expect(juntaPaginas<{ id: number }>('[{"id":1},{"id":2}]')).toEqual([{ id: 1 }, { id: 2 }]);
   });
 
-  it("DUAS páginas viram uma lista — era aqui que o JSON.parse morria", () => {
-    const duasPaginas = '[{"id":1},{"id":2}]\n[{"id":3}]';
-    expect(() => JSON.parse(duasPaginas), "controle: o parse ingênuo tem de morrer").toThrow();
-    expect(juntaPaginas<{ id: number }>(duasPaginas)).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
+  it("TWO pages become one list, where JSON.parse previously failed", () => {
+    const twoPages = '[{"id":1},{"id":2}]\n[{"id":3}]';
+    expect(() => JSON.parse(twoPages), "controle: o parse ingênuo tem de morrer").toThrow();
+    expect(juntaPaginas<{ id: number }>(twoPages)).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
   });
 
-  it("saída vazia vira lista vazia, não exceção", () => {
+  it("empty output becomes an empty list, not an exception", () => {
     expect(juntaPaginas("")).toEqual([]);
     expect(juntaPaginas("\n\n")).toEqual([]);
   });
 
-  it("objeto por linha (sem colchetes) também é aceito", () => {
+  it("one object per line without brackets is also accepted", () => {
     expect(juntaPaginas<{ id: number }>('{"id":1}\n{"id":2}')).toEqual([{ id: 1 }, { id: 2 }]);
   });
 });

@@ -8,10 +8,10 @@ import {
   variaveisSemExemplo,
 } from "@/lib/channels/limites-do-modelo";
 
-const t = (texto: string) => texto;
+const t = (text: string) => text;
 
-describe("os limites do modelo, com a fonte declarada", () => {
-  it("corpo 1024, cabeçalho e rodapé 60, botão 25 — os números da plataforma", () => {
+describe("the limits of the model, with the declared source", () => {
+  it("body 1024, header and footer 60, button 25 — the platform numbers", () => {
     expect(LIMITES_DO_MODELO).toEqual({
       corpo: 1024,
       cabecalhoTexto: 60,
@@ -23,7 +23,7 @@ describe("os limites do modelo, com a fonte declarada", () => {
     });
   });
 
-  it("no limite EXATO não há excesso — a fronteira é inclusiva", () => {
+  it("at the EXACT limit there is no excess — the border is inclusive", () => {
     expect(
       problemasDoModelo({
         corpo: "a".repeat(1024),
@@ -34,23 +34,23 @@ describe("os limites do modelo, com a fonte declarada", () => {
     ).toEqual([]);
   });
 
-  it("um caractere além vira UMA linha, com o campo culpado e o excesso", () => {
+  it("one character beyond becomes ONE line, with the guilty field and the excess", () => {
     expect(problemasDoModelo({ corpo: "a".repeat(1025) })).toEqual([
       { campo: "corpo", atual: 1025, limite: 1024, excesso: 1 },
     ]);
   });
 
-  it("cabeçalho, rodapé e texto de botão têm o seu próprio culpado", () => {
-    const problemas = problemasDoModelo({
+  it("header, footer and button text have their own culprit", () => {
+    const problems = problemasDoModelo({
       cabecalhoTexto: "a".repeat(61),
       rodape: "b".repeat(62),
       botoes: [{ texto: "ok" }, { texto: "c".repeat(30) }],
     });
-    expect(problemas).toContainEqual({ campo: "cabecalhoTexto", atual: 61, limite: 60, excesso: 1 });
-    expect(problemas).toContainEqual({ campo: "rodape", atual: 62, limite: 60, excesso: 2 });
-    // O botão é apontado pelo ÍNDICE (1-based): "o segundo botão" é o que o
-    // operador vê na tela, não uma posição de array.
-    expect(problemas).toContainEqual({
+    expect(problems).toContainEqual({ campo: "cabecalhoTexto", atual: 61, limite: 60, excesso: 1 });
+    expect(problems).toContainEqual({ campo: "rodape", atual: 62, limite: 60, excesso: 2 });
+
+
+    expect(problems).toContainEqual({
       campo: "textoDoBotao",
       atual: 30,
       limite: 25,
@@ -59,7 +59,7 @@ describe("os limites do modelo, com a fonte declarada", () => {
     });
   });
 
-  it("URL longa e botões demais também são excesso declarado", () => {
+  it("Long URL and too many buttons are also declared excess", () => {
     const onze = Array.from({ length: 11 }, () => ({ texto: "ok" }));
     expect(problemasDoModelo({ botoes: onze })).toContainEqual({
       campo: "botoes",
@@ -72,7 +72,7 @@ describe("os limites do modelo, com a fonte declarada", () => {
     );
   });
 
-  it("imagem do cabeçalho: 5 MB é o teto", () => {
+  it("header image: 5 MB is the ceiling", () => {
     expect(problemasDoModelo({ cabecalhoImagemBytes: 5 * 1024 * 1024 })).toEqual([]);
     expect(problemasDoModelo({ cabecalhoImagemBytes: 5 * 1024 * 1024 + 1 })).toEqual([
       { campo: "imagemDoCabecalho", atual: 5 * 1024 * 1024 + 1, limite: 5 * 1024 * 1024, excesso: 1 },
@@ -80,67 +80,67 @@ describe("os limites do modelo, com a fonte declarada", () => {
   });
 });
 
-describe("as variáveis do corpo exigem exemplo", () => {
-  it("conta as variáveis DISTINTAS, pelo maior índice", () => {
+describe("body variables require example", () => {
+  it("counts the DISTINCT variables, by the highest index", () => {
     expect(numerosDoCorpo("")).toEqual([]);
     expect(numerosDoCorpo("Oi {{1}}, oi de novo {{1}}")).toEqual([1]);
     expect(numerosDoCorpo("Oi {{1}} e {{2}}")).toEqual([1, 2]);
   });
 
-  it("variável sem exemplo é apontada pelo NÚMERO", () => {
+  it("variable without example is indicated by NUMBER", () => {
     expect(variaveisSemExemplo("Olá {{1}}, pedido {{2}}", ["Ana"])).toEqual([2]);
     expect(problemasDoModelo({ corpo: "Olá {{1}}, pedido {{2}}", exemplos: ["Ana"] })).toEqual([
       { campo: "exemploDaVariavel", atual: 0, limite: 1, excesso: 1, variavel: 2 },
     ]);
   });
 
-  it("exemplo em branco conta como ausente — a revisão recusa amostra vazia", () => {
+  it("blank sample counts as missing — review rejects empty sample", () => {
     expect(variaveisSemExemplo("Olá {{1}} e {{2}}", ["Ana", "   "])).toEqual([2]);
     expect(variaveisSemExemplo("Olá {{1}} e {{2}}", ["Ana", ""])).toEqual([2]);
   });
 
-  it("sem exemplo nenhum, todas faltam", () => {
+  it("without any example, they are all missing", () => {
     expect(variaveisSemExemplo("Olá {{1}} e {{2}}", [])).toEqual([1, 2]);
     expect(variaveisSemExemplo("Olá {{1}} e {{2}}", undefined)).toEqual([1, 2]);
   });
 
-  it("a variável SALTEADA é apontada — {{1}} e {{3}} deixa o 2 sem amostra", () => {
+  it("the variable SKIPED is pointed out — {{1}} and {{3}} leaves 2 unsampled", () => {
     expect(variaveisSemExemplo("Olá {{1}} e {{3}}", ["Ana", "", "Carlos"])).toEqual([2]);
   });
 
-  it("texto sem variável não pede exemplo", () => {
+  it("text without variable does not ask for example", () => {
     expect(variaveisSemExemplo("Só texto", [])).toEqual([]);
   });
 });
 
-describe("a mensagem diz QUAL campo e QUAL número", () => {
-  it("nomeia o campo do excesso, com o atual e o limite", () => {
-    const texto = textoDoProblema({ campo: "corpo", atual: 1500, limite: 1024, excesso: 476 }, t);
-    expect(texto).toContain("body");
-    expect(texto).toContain("1500");
-    expect(texto).toContain("1024");
+describe("the message says WHICH field and WHICH number", () => {
+  it("names the excess field, with the current and the limit", () => {
+    const text = textoDoProblema({ campo: "corpo", atual: 1500, limite: 1024, excesso: 476 }, t);
+    expect(text).toContain("body");
+    expect(text).toContain("1500");
+    expect(text).toContain("1024");
   });
 
-  it("no botão, diz o número do botão", () => {
-    const texto = textoDoProblema(
+  it("on the button, it says the button number", () => {
+    const text = textoDoProblema(
       { campo: "textoDoBotao", atual: 30, limite: 25, excesso: 5, botao: 2 },
       t,
     );
-    expect(texto).toContain("2");
-    expect(texto).toContain("25");
+    expect(text).toContain("2");
+    expect(text).toContain("25");
   });
 
-  it("na variável, diz o número da variável", () => {
-    const texto = textoDoProblema(
+  it("in the variable, says the variable number", () => {
+    const text = textoDoProblema(
       { campo: "exemploDaVariavel", atual: 0, limite: 1, excesso: 1, variavel: 3 },
       t,
     );
-    expect(texto).toContain("3");
-    expect(texto.toLowerCase()).toContain("no example");
+    expect(text).toContain("3");
+    expect(text.toLowerCase()).toContain("no example");
   });
 
-  it("a tradução recebida é a que sai — a chave é o texto em português", () => {
-    const espanhol = (chave: string) => `ES:${chave}`;
-    expect(textoDoProblema({ campo: "corpo", atual: 2, limite: 1, excesso: 1 }, espanhol)).toContain("ES:");
+  it("the translation received is the one that comes out — the key is the Portuguese text", () => {
+    const spanish = (key: string) => `ES:${key}`;
+    expect(textoDoProblema({ campo: "corpo", atual: 2, limite: 1, excesso: 1 }, spanish)).toContain("ES:");
   });
 });

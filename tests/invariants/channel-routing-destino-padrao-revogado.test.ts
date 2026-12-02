@@ -8,7 +8,7 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 import { seedGov, GOV_ORG as org, GOV_AGENT_A as ana, GOV_AGENT_B as bruno, GOV_MANAGER as manager, GOV_SESSION as channel, GOV_CONV_UNASSIGNED as conv } from "./gov-helpers";
 const pool = new Pool({ connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT}/postgres`, max: 5 });
 const query = (text: string, args: unknown[] = []) => pool.query(text, args);
-async function asUser(user: string, text: string, args: unknown[] = []) {
+async function userLocal(user: string, text: string, args: unknown[] = []) {
   const c = await pool.connect();
   try {
     await c.query("begin"); await c.query("set local role authenticated");
@@ -22,15 +22,15 @@ const disponibilizar = (user: string) =>
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
-it("revogar o destino padrão solta o vínculo, e o número volta a distribuir pelo modo entre os responsáveis", async () => {
+it("revoking the default destination releases the link, and the number is distributed again across the mode among those responsible", async () => {
   await query("update conversations set assigned_to_user_id=null,assignee_kind=null,status='open' where organization_id=$1", [org]);
   await disponibilizar(ana); await disponibilizar(bruno);
   await query("update organizations set settings=jsonb_set(coalesce(settings,'{}'::jsonb),'{routing}','{\"mode\":\"manual\"}') where id=$1", [org]);
-  await asUser(manager, "select fn_set_channel_routing($1,$2,$3,false,$4,$5) result", [org, channel, [ana], "round_robin", bruno]);
-  // Revogação é UPDATE (revoked_at), não DELETE: o ON DELETE SET NULL da FK não dispara.
+  await userLocal(manager, "select fn_set_channel_routing($1,$2,$3,false,$4,$5) result", [org, channel, [ana], "round_robin", bruno]);
+
   await query("update user_organizations set revoked_at=now() where organization_id=$1 and user_id=$2", [org, bruno]);
-  const regra = await query("select default_assignee_user_id from channel_routing_policies where organization_id=$1 and channel_session_id=$2", [org, channel]);
-  expect(regra.rows[0].default_assignee_user_id).toBeNull();
+  const rule = await query("select default_assignee_user_id from channel_routing_policies where organization_id=$1 and channel_session_id=$2", [org, channel]);
+  expect(rule.rows[0].default_assignee_user_id).toBeNull();
   await query("delete from event_log where organization_id=$1 and event_type='conversation.routing_requested'", [org]);
   await query("select fn_request_channel_routing($1,$2)", [org, conv]);
   const adapter = routingPgSupabase(pool); vi.mocked(createAdminClient).mockReturnValue(adapter.client as never);

@@ -26,18 +26,18 @@ const CAPTURES = [
 test.use({ trace: "on" });
 
 let atores: AtoresDasExtensoes | undefined;
-let catalogo: CatalogoDeExtensoes | undefined;
+let catalog: CatalogoDeExtensoes | undefined;
 let receiver: CatalogoInterrompido | undefined;
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
-  await page.getByLabel(/senha/i).fill(senha);
+  await page.getByLabel(/senha/i).fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
-async function trocarOrganizacao(page: Page, organizationId: string): Promise<void> {
+async function switchOrganization(page: Page, organizationId: string): Promise<void> {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.getByTestId("tenant-switcher").click();
   const item = page.getByTestId(`tenant-switcher-item-${organizationId}`);
@@ -45,13 +45,13 @@ async function trocarOrganizacao(page: Page, organizationId: string): Promise<vo
     await page.keyboard.press("Escape");
     return;
   }
-  const novoDocumento = page.waitForEvent("load", { timeout: 60_000 });
+  const newDocument = page.waitForEvent("load", { timeout: 60_000 });
   await item.click({ noWaitAfter: true });
-  await novoDocumento;
+  await newDocument;
   await expect(page).toHaveURL(/\/app\/inbox(?:[?#]|$)/);
 }
 
-async function semOverflowHorizontal(page: Page): Promise<void> {
+async function withoutOverflowHorizontal(page: Page): Promise<void> {
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
@@ -61,16 +61,16 @@ async function semOverflowHorizontal(page: Page): Promise<void> {
 
 async function capturar(page: Page, testInfo: TestInfo, name: (typeof CAPTURES)[number]) {
   const path = `${EVIDENCE}/${name}`;
-  await semOverflowHorizontal(page);
+  await withoutOverflowHorizontal(page);
   await page.screenshot({ path, fullPage: true });
   await testInfo.attach(name.replace(/\.png$/, ""), { path, contentType: "image/png" });
 }
 
-async function contarInstalacoes(name: string): Promise<number> {
+async function countFacilities(name: string): Promise<number> {
   const { count, error } = await atores!.db
     .from("extension_installations")
     .select("id", { count: "exact", head: true })
-    .eq("publisher", catalogo!.pacote.publisher)
+    .eq("publisher", catalog!.pacote.publisher)
     .eq("name", name);
   if (error) throw new Error(error.message);
   return count ?? 0;
@@ -81,56 +81,56 @@ test.beforeAll(async () => {
   await mkdir(EVIDENCE, { recursive: true });
   await Promise.all(CAPTURES.map((name) => rm(`${EVIDENCE}/${name}`, { force: true })));
   atores = await criarAtoresDasExtensoes();
-  catalogo = await criarCatalogoDeExtensoes(atores.db, EVIDENCE);
+  catalog = await criarCatalogoDeExtensoes(atores.db, EVIDENCE);
 });
 
 test.afterAll(async () => {
   await receiver?.encerrar();
-  await catalogo?.limpar();
+  await catalog?.limpar();
   await atores?.limpar();
 });
 
-test("recupera preparação em HTTP real e mantém tema, idioma e fallback legíveis", async ({
+test("recovers real HTTP staging and keeps theme, language and fallback readable", async ({
   page,
 }, testInfo) => {
   test.setTimeout(240_000);
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
-  const observar = (target: Page, label: string) => {
+  const observe = (target: Page, label: string) => {
     target.on("pageerror", (error) => pageErrors.push(`${label}: ${error.message}`));
     target.on("console", (message) => {
       if (message.type() === "error") consoleErrors.push(`${label}: ${message.text()}`);
     });
   };
-  observar(page, "gestão principal");
+  observe(page, "gestão principal");
 
   let catalogId = "";
   let receiptCancelado = "";
-  let receiptInterrompido = "";
+  let receiptInterrupted = "";
 
-  await test.step("admite o catálogo real e registra tema escuro e fallback em espanhol", async () => {
+  await test.step("supports real catalog and registers dark theme and fallback in Spanish", async () => {
     await login(page, atores!.usuarios.owner.email, atores!.senha);
     await page.goto("/app/extensions");
-    await trocarOrganizacao(page, atores!.organizacaoA);
+    await switchOrganization(page, atores!.organizacaoA);
     await page.goto("/app/extensions");
     await expect(page.getByTestId("extension-catalog-admission")).toBeVisible({ timeout: 30_000 });
-    await page.getByTestId("extension-catalog-file").setInputFiles(catalogo!.catalogo);
+    await page.getByTestId("extension-catalog-file").setInputFiles(catalog!.catalogo);
     await page.getByTestId("extension-catalog-submit").click();
     await expect(page.getByText("Catalog admitted and available for installation.")).toBeVisible();
     await page.getByRole("tab", { name: "Catalog", exact: true }).click();
     await expect(
       page.getByTestId(
-        `extension-install-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
+        `extension-install-${catalog!.pacote.publisher}-${catalog!.pacote.name}-${catalog!.pacote.version}`,
       ),
     ).toBeVisible();
 
-    const { data, error } = await atores!.db
+    const { data: date, error } = await atores!.db
       .from("extension_catalogs")
       .select("id")
-      .eq("origin", catalogo!.origem)
+      .eq("origin", catalog!.origem)
       .single();
     if (error) throw new Error(error.message);
-    catalogId = data.id as string;
+    catalogId = date.id as string;
 
     const theme = page.getByRole("button", { name: /^Tema:/ });
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -138,7 +138,6 @@ test("recupera preparação em HTTP real e mantém tema, idioma e fallback legí
       await theme.click();
     }
     await expect(theme).toHaveAttribute("aria-label", /Tema: dark/);
-    // O produto marca o tema no atributo (lib/theme.tsx: setAttribute("data-theme")), não em classe.
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await capturar(page, testInfo, "recuperacao-dark.png");
 
@@ -164,25 +163,25 @@ test("recupera preparação em HTTP real e mantém tema, idioma e fallback legí
     await page.getByRole("tab", { name: "Catalog", exact: true }).click();
   });
 
-  await test.step("cancela em outra aba enquanto o download continua aberto", async () => {
-    await catalogo!.desligar();
-    receiver = await iniciarCatalogoInterrompido(catalogo!);
+  await test.step("cancel in another tab while the download remains open", async () => {
+    await catalog!.desligar();
+    receiver = await iniciarCatalogoInterrompido(catalog!);
 
-    const pedido = page.waitForRequest(
+    const order = page.waitForRequest(
       (request) =>
         request.method() === "POST" && request.url().endsWith("/api/v1/extensions/install"),
     );
-    const respostaDaInstalacao = page.waitForResponse(
+    const responseOfInstallation = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
         response.url().endsWith("/api/v1/extensions/install"),
     );
     await page
       .getByTestId(
-        `extension-install-${catalogo!.pacote.publisher}-${catalogo!.pacote.name}-${catalogo!.pacote.version}`,
+        `extension-install-${catalog!.pacote.publisher}-${catalog!.pacote.name}-${catalog!.pacote.version}`,
       )
       .click();
-    receiptCancelado = (await pedido).headers()["idempotency-key"] ?? "";
+    receiptCancelado = (await order).headers()["idempotency-key"] ?? "";
     expect(receiptCancelado).toMatch(/^[0-9a-f-]{36}$/);
     await receiver!.esperarDownloadPausado();
     expect(receiver!.downloadPausadoContinuaAberto()).toBe(true);
@@ -190,90 +189,90 @@ test("recupera preparação em HTTP real e mantém tema, idioma e fallback legí
 
     await expect
       .poll(async () => {
-        const { data } = await atores!.db
+        const { data: date } = await atores!.db
           .from("extension_operations")
           .select("status")
           .eq("id", receiptCancelado)
           .maybeSingle();
-        return data?.status;
+        return date?.status;
       })
       .toBe("preparing");
 
-    const abaCancelamento = await page.context().newPage();
-    observar(abaCancelamento, "cancelamento em outra aba");
-    await abaCancelamento.goto("/app/extensions");
-    const operacao = abaCancelamento.getByTestId(`extension-operation-${receiptCancelado}`);
-    await expect(operacao).toContainText("Preparando", { timeout: 30_000 });
-    const respostaDoCancelamento = abaCancelamento.waitForResponse(
+    const tabCancellation = await page.context().newPage();
+    observe(tabCancellation, "cancelamento em outra aba");
+    await tabCancellation.goto("/app/extensions");
+    const operation = tabCancellation.getByTestId(`extension-operation-${receiptCancelado}`);
+    await expect(operation).toContainText("Preparando", { timeout: 30_000 });
+    const responseOfCancellation = tabCancellation.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
         response.url().endsWith(`/api/v1/extensions/operations/${receiptCancelado}/cancel`),
     );
-    await abaCancelamento.getByTestId(`extension-operation-cancel-${receiptCancelado}`).click();
-    const cancelada = await respostaDoCancelamento;
-    expect(cancelada.status()).toBe(200);
-    expect((await cancelada.json()) as unknown).toMatchObject({
+    await tabCancellation.getByTestId(`extension-operation-cancel-${receiptCancelado}`).click();
+    const canceled = await responseOfCancellation;
+    expect(canceled.status()).toBe(200);
+    expect((await canceled.json()) as unknown).toMatchObject({
       data: { id: receiptCancelado, status: "cancelled" },
     });
     expect(receiver!.downloadPausadoContinuaAberto()).toBe(true);
     expect(receiver!.estatisticas().downloadPausadoFinalizado).toBe(false);
-    await expect(operacao).toContainText("Canceled");
+    await expect(operation).toContainText("Canceled");
     await expect(
-      abaCancelamento.getByText("Preparation canceled. This request won't install the extension."),
+      tabCancellation.getByText("Preparation canceled. This request won't install the extension."),
     ).toBeVisible();
 
     receiver!.liberarDownloadPausado();
-    const conclusaoTardia = await respostaDaInstalacao;
-    expect(conclusaoTardia.status()).toBe(200);
-    expect((await conclusaoTardia.json()) as unknown).toMatchObject({
+    const conclusionTardia = await responseOfInstallation;
+    expect(conclusionTardia.status()).toBe(200);
+    expect((await conclusionTardia.json()) as unknown).toMatchObject({
       data: { id: receiptCancelado, status: "cancelled", installation_id: null },
     });
     await expect(page.getByTestId(`extension-local-receipt-${receiptCancelado}`)).toHaveCount(0);
-    await expect.poll(() => contarInstalacoes(catalogo!.pacote.name)).toBe(0);
-    await capturar(abaCancelamento, testInfo, "recuperacao-cancelada.png");
-    await abaCancelamento.close();
+    await expect.poll(() => countFacilities(catalog!.pacote.name)).toBe(0);
+    await capturar(tabCancellation, testInfo, "recuperacao-cancelada.png");
+    await tabCancellation.close();
   });
 
-  await test.step("socket interrompido falha visivelmente e oferece uma nova tentativa", async () => {
-    const pedido = page.waitForRequest(
+  await test.step("interrupted socket visibly fails and offers a retry", async () => {
+    const order = page.waitForRequest(
       (request) =>
         request.method() === "POST" && request.url().endsWith("/api/v1/extensions/install"),
     );
-    const respostaDaInstalacao = page.waitForResponse(
+    const responseOfInstallation = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
         response.url().endsWith("/api/v1/extensions/install"),
     );
     await page
       .getByTestId(
-        `extension-install-${catalogo!.pacote.publisher}-${catalogo!.pacoteAlterado.name}-${catalogo!.pacote.version}`,
+        `extension-install-${catalog!.pacote.publisher}-${catalog!.pacoteAlterado.name}-${catalog!.pacote.version}`,
       )
       .click();
-    receiptInterrompido = (await pedido).headers()["idempotency-key"] ?? "";
-    expect(receiptInterrompido).toMatch(/^[0-9a-f-]{36}$/);
+    receiptInterrupted = (await order).headers()["idempotency-key"] ?? "";
+    expect(receiptInterrupted).toMatch(/^[0-9a-f-]{36}$/);
     await receiver!.esperarSocketInterrompido();
-    const falha = await respostaDaInstalacao;
-    expect(falha.status()).toBe(200);
-    expect((await falha.json()) as unknown).toMatchObject({
+    const failure = await responseOfInstallation;
+    expect(failure.status()).toBe(200);
+    expect((await failure.json()) as unknown).toMatchObject({
       data: {
-        id: receiptInterrompido,
+        id: receiptInterrupted,
         status: "failed",
         installation_id: null,
         error_code: "extension_download_failed",
       },
     });
 
-    const operacao = page.getByTestId(`extension-operation-${receiptInterrompido}`);
-    await expect(operacao).toContainText("Failed", { timeout: 30_000 });
-    await expect(operacao).toContainText("We couldn't download the extension package.");
-    await expect(operacao).toContainText("tente a instalação novamente");
-    await expect(page.getByTestId(`extension-local-receipt-${receiptInterrompido}`)).toHaveCount(0);
+    const operation = page.getByTestId(`extension-operation-${receiptInterrupted}`);
+    await expect(operation).toContainText("Failed", { timeout: 30_000 });
+    await expect(operation).toContainText("We couldn't download the extension package.");
+    await expect(operation).toContainText("tente a instalação novamente");
+    await expect(page.getByTestId(`extension-local-receipt-${receiptInterrupted}`)).toHaveCount(0);
     await expect(
       page.getByTestId(
-        `extension-install-${catalogo!.pacote.publisher}-${catalogo!.pacoteAlterado.name}-${catalogo!.pacote.version}`,
+        `extension-install-${catalog!.pacote.publisher}-${catalog!.pacoteAlterado.name}-${catalog!.pacote.version}`,
       ),
     ).toBeEnabled();
-    await expect.poll(() => contarInstalacoes(catalogo!.pacoteAlterado.name)).toBe(0);
+    await expect.poll(() => countFacilities(catalog!.pacoteAlterado.name)).toBe(0);
     expect(receiver!.estatisticas()).toMatchObject({
       downloadPausadoFinalizado: true,
       socketsInterrompidos: 1,
@@ -282,13 +281,13 @@ test("recupera preparação em HTTP real e mantém tema, idioma e fallback legí
     await capturar(page, testInfo, "recuperacao-interrompida.png");
   });
 
-  const { data: operacoes, error: erroOperacoes } = await atores!.db
+  const { data: operations, error: errorOperations } = await atores!.db
     .from("extension_operations")
     .select("id,status,error_code,installation_id")
-    .in("id", [receiptCancelado, receiptInterrompido])
+    .in("id", [receiptCancelado, receiptInterrupted])
     .order("id");
-  if (erroOperacoes) throw new Error(erroOperacoes.message);
-  expect(operacoes).toEqual(
+  if (errorOperations) throw new Error(errorOperations.message);
+  expect(operations).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         id: receiptCancelado,
@@ -296,7 +295,7 @@ test("recupera preparação em HTTP real e mantém tema, idioma e fallback legí
         installation_id: null,
       }),
       expect.objectContaining({
-        id: receiptInterrompido,
+        id: receiptInterrupted,
         status: "failed",
         error_code: "extension_download_failed",
         installation_id: null,
@@ -310,7 +309,7 @@ test("recupera preparação em HTTP real e mantém tema, idioma e fallback legí
       {
         catalog_id: catalogId,
         cancelled_receipt: receiptCancelado,
-        interrupted_receipt: receiptInterrompido,
+        interrupted_receipt: receiptInterrupted,
         receiver: receiver!.estatisticas(),
       },
       null,

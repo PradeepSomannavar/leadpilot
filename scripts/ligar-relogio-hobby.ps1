@@ -1,14 +1,14 @@
-# Liga o relógio de quem não tem agendador: imprime os comandos
-# (não grava secrets sozinho).
-# Uso: .\scripts\ligar-relogio-hobby.ps1 -AppUrl https://SEU-DOMINIO [-Repo owner/repo]
+# Enables the clock for installations without a scheduler: prints the commands
+# (does not write secrets automatically).
+# Usage: .\scripts\ligar-relogio-hobby.ps1 -AppUrl https://SEU-DOMINIO [-Repo owner/repo]
 param(
   [Parameter(Mandatory = $true)][string]$AppUrl,
   [string]$Repo = ""
 )
 
-# Mesmo fallback do irmão `ligar-relogio-hobby.sh`: sem -Repo, o repositório sai
-# do `gh`, e o placeholder só entra quando não vier nada. Um literal como default
-# seria um valor que nunca funciona para quem rodar sem passar o parâmetro.
+# Same fallback as `ligar-relogio-hobby.sh`: without -Repo, resolve the repository
+# through `gh`, using the placeholder only if nothing is returned. A literal default
+# would never work for anyone running this without supplying the parameter.
 if (-not $Repo -and (Get-Command gh -ErrorAction SilentlyContinue)) {
   $Repo = gh repo view --json nameWithOwner -q .nameWithOwner 2>$null
 }

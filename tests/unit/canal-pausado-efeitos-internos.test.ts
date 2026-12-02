@@ -3,18 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { canalDoEventoDesativado } from "@/lib/channels/desativado";
 
-// ─── O canal ────────────────────────────────────────────────────────────────
-const canal = { desativado: true, leituraFalha: false };
 
-/** Cadeia estreita o bastante para a régua, larga o bastante para não travar. */
-function cadeiaDoCanal() {
+const channel = { desativado: true, leituraFalha: false };
+
+
+function chainOfChannel() {
   const self: Record<string, unknown> = {
     select: () => self,
     eq: () => self,
     maybeSingle: async () => {
-      if (canal.leituraFalha) throw new Error("leitura falhou (dublê)");
+      if (channel.leituraFalha) throw new Error("leitura falhou (dublê)");
       return {
-        data: canal.desativado ? { metadata: { disabled: true } } : { metadata: {} },
+        data: channel.desativado ? { metadata: { disabled: true } } : { metadata: {} },
         error: null,
       };
     },
@@ -22,8 +22,8 @@ function cadeiaDoCanal() {
   return self;
 }
 
-/** Qualquer outra tabela: linha nula, para o caminho vermelho não explodir. */
-function cadeiaQualquer() {
+
+function chainAny() {
   const self: Record<string, unknown> = {
     select: () => self,
     eq: () => self,
@@ -37,8 +37,8 @@ function cadeiaQualquer() {
 
 function adminDublho() {
   return {
-    from: (tabela: string) =>
-      tabela === "channel_sessions" ? cadeiaDoCanal() : cadeiaQualquer(),
+    from: (table: string) =>
+      table === "channel_sessions" ? chainOfChannel() : chainAny(),
   } as never;
 }
 
@@ -46,27 +46,27 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => adminDublho(),
 }));
 
-// ─── 1. push ────────────────────────────────────────────────────────────────
-const enviarPushDaOrg = vi.fn(async (_org: string, _payload: unknown) => ({ sent: 1, gone: 0 }));
-const enviarPushAQuemVeAConversa = vi.fn(async (_org: string, _conv: string, _payload: unknown) => ({
+
+const sendPushOfOrg = vi.fn(async (orgLocal: string, payloadLocal: unknown) => ({ sent: 1, gone: 0 }));
+const sendPushWhoVeConversation = vi.fn(async (orgLocal: string, convLocal: string, payloadLocal: unknown) => ({
   sent: 1,
   gone: 0,
 }));
 vi.mock("@/lib/notifications/web_push", () => ({
-  enviarPushDaOrg: (org: string, payload: unknown) => enviarPushDaOrg(org, payload),
+  enviarPushDaOrg: (org: string, payload: unknown) => sendPushOfOrg(org, payload),
   enviarPushAQuemVeAConversa: (org: string, conv: string, payload: unknown) =>
-    enviarPushAQuemVeAConversa(org, conv, payload),
+    sendPushWhoVeConversation(org, conv, payload),
   enviarPushAoUsuario: async () => ({ sent: 0, gone: 0 }),
 }));
 vi.mock("@/lib/notifications/vapid", () => ({ vapidPronto: () => true }));
 vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: async () => ({ nome: "Branding" }) }));
 
-// ─── 2. reatividade do fluxo ────────────────────────────────────────────────
-const applyReactivityEvent = vi.fn(async (_db: unknown, _clock: unknown, _row: unknown) => ({
+
+const applyReactivityEvent = vi.fn(async (dbLocal: unknown, clockLocal: unknown, rowLocal: unknown) => ({
   matched: true,
   reacted: 1,
 }));
-const aplicarTextoNosFollowups = vi.fn(async (_admin: unknown, _opts: unknown) => undefined);
+const applyTextInFollowups = vi.fn(async (adminLocal: unknown, optsLocal: unknown) => undefined);
 vi.mock("@/lib/followup/reactivity", () => ({
   applyReactivityEvent: (db: unknown, clock: unknown, row: unknown) =>
     applyReactivityEvent(db, clock, row),
@@ -74,13 +74,13 @@ vi.mock("@/lib/followup/reactivity", () => ({
 }));
 vi.mock("@/lib/followup/aplicar-inbound", () => ({
   aplicarTextoNosFollowups: (admin: unknown, opts: unknown) =>
-    aplicarTextoNosFollowups(admin, opts),
+    applyTextInFollowups(admin, opts),
   avancarFollowupsAtivosDoContato: async () => undefined,
   textoDoPayloadInbound: () => "oi",
 }));
 
-// ─── 3. gatilho de retorno ──────────────────────────────────────────────────
-const aplicaGatilhoDeRetorno = vi.fn(async (_deps: unknown, _row: unknown) => ({
+
+const appliesTriggerOfReturn = vi.fn(async (depsLocal: unknown, rowLocal: unknown) => ({
   matched: true, enrolled: 1, contact_id: "contato-1",
   pointers_armados: 1, skipped_stale_origin: 0, skipped_existing: 0,
   pointers_barrados_pelo_gate: 0, skipped_gap: 0, skipped_humano: 0,
@@ -88,23 +88,23 @@ const aplicaGatilhoDeRetorno = vi.fn(async (_deps: unknown, _row: unknown) => ({
 }));
 vi.mock("@/lib/followup/gatilho-retorno", () => ({
   EVENTO_DE_RETORNO: "message.received",
-  aplicaGatilhoDeRetorno: (deps: unknown, row: unknown) => aplicaGatilhoDeRetorno(deps, row),
+  aplicaGatilhoDeRetorno: (deps: unknown, row: unknown) => appliesTriggerOfReturn(deps, row),
   createSupabaseGatilhoRetornoDb: () => ({}),
 }));
 vi.mock("@/lib/followup/agent-followup-gate", () => ({
   createSupabaseFollowupGateDb: () => ({}),
 }));
 
-// ─── 4. automação (o webhook de saída) ──────────────────────────────────────
-const runAutomationForEvent = vi.fn(async (_admin: unknown, _row: unknown) => ({
+
+const runAutomationForEvent = vi.fn(async (adminLocal: unknown, rowLocal: unknown) => ({
   consumer_key: "automation-rules", status: "ok" as const, detail: "no_rules",
 }));
 vi.mock("@/lib/automation/engine", () => ({
   AUTOMATION_CONSUMER_KEY: "automation-rules",
   runAutomationForEvent: (admin: unknown, row: unknown) => runAutomationForEvent(admin, row),
 }));
-// Os executors só se registram por efeito colateral — irrelevante aqui, e
-// puxariam o motor inteiro para dentro da régua.
+
+
 vi.mock("@/lib/automation/actions/register-all", () => ({}));
 
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
@@ -112,7 +112,7 @@ import { followupReactivityHandler } from "@/lib/followup/reactivity.handler";
 import { followupGatilhoRetornoHandler } from "@/lib/followup/gatilho-retorno.handler";
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
 
-function evento(over: Partial<EventRow> = {}): EventRow {
+function event(over: Partial<EventRow> = {}): EventRow {
   return {
     id: "evt-1",
     organization_id: "org-1",
@@ -138,30 +138,30 @@ function evento(over: Partial<EventRow> = {}): EventRow {
 }
 
 beforeEach(() => {
-  canal.desativado = true;
-  canal.leituraFalha = false;
-  enviarPushDaOrg.mockClear();
-  enviarPushAQuemVeAConversa.mockClear();
+  channel.desativado = true;
+  channel.leituraFalha = false;
+  sendPushOfOrg.mockClear();
+  sendPushWhoVeConversation.mockClear();
   applyReactivityEvent.mockClear();
-  aplicarTextoNosFollowups.mockClear();
-  aplicaGatilhoDeRetorno.mockClear();
+  applyTextInFollowups.mockClear();
+  appliesTriggerOfReturn.mockClear();
   runAutomationForEvent.mockClear();
 });
 
-describe("régua — canalDoEventoDesativado", () => {
+describe("ruler —EventchannelDisabled", () => {
   it.each([
     ["canal desativado", { desativado: true, leituraFalha: false }, true],
     ["canal ligado", { desativado: false, leituraFalha: false }, false],
     ["leitura falha → abre (mesma régua da lista da inbox)", { desativado: true, leituraFalha: true }, false],
-  ])("%s", async (_rotulo, estado, esperado) => {
-    canal.desativado = estado.desativado;
-    canal.leituraFalha = estado.leituraFalha;
+  ])("%s", async (label, state, expected) => {
+    channel.desativado = state.desativado;
+    channel.leituraFalha = state.leituraFalha;
     await expect(
       canalDoEventoDesativado(adminDublho(), "org-1", { channel_session_id: "canal-1" }),
-    ).resolves.toBe(esperado);
+    ).resolves.toBe(expected);
   });
 
-  it("evento sem canal no payload não paga nenhuma ida (lead.*, handoff)", async () => {
+  it("event without channel in payload does not pay any way (lead.*, handoff)", async () => {
     const from = vi.fn();
     const db = { from } as never;
     await expect(canalDoEventoDesativado(db, "org-1", { lead_id: "lead-1" })).resolves.toBe(false);
@@ -170,85 +170,85 @@ describe("régua — canalDoEventoDesativado", () => {
   });
 });
 
-describe("consumidor 1 — push no celular", () => {
-  it("canal pausado → skipped e NENHUM push sai", async () => {
-    const r = await webPushInboundHandler.handle(evento());
+describe("consumer 1 — push on cell phone", () => {
+  it("channel paused → skipped and NO push comes out", async () => {
+    const r = await webPushInboundHandler.handle(event());
     expect(r).toMatchObject({ status: "skipped", detail: "canal_desativado" });
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
-    expect(enviarPushAQuemVeAConversa).not.toHaveBeenCalled();
+    expect(sendPushOfOrg).not.toHaveBeenCalled();
+    expect(sendPushWhoVeConversation).not.toHaveBeenCalled();
   });
 
-  it("canal ligado → o push sai (a guarda não engoliu o caminho bom)", async () => {
-    canal.desativado = false;
-    const r = await webPushInboundHandler.handle(evento());
+  it("channel on → the push comes out (the guard did not swallow the good path)", async () => {
+    channel.desativado = false;
+    const r = await webPushInboundHandler.handle(event());
     expect(r.status).toBe("ok");
-    expect(enviarPushAQuemVeAConversa).toHaveBeenCalledTimes(1);
+    expect(sendPushWhoVeConversation).toHaveBeenCalledTimes(1);
   });
 
-  it("grupo em canal pausado → skipped e NENHUM push sai", async () => {
-    const r = await webPushInboundHandler.handle(evento({ event_type: "message.group_received" }));
+  it("group on paused channel → skipped and NO push comes out", async () => {
+    const r = await webPushInboundHandler.handle(event({ event_type: "message.group_received" }));
     expect(r).toMatchObject({ status: "skipped", detail: "canal_desativado" });
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
-    expect(enviarPushAQuemVeAConversa).not.toHaveBeenCalled();
+    expect(sendPushOfOrg).not.toHaveBeenCalled();
+    expect(sendPushWhoVeConversation).not.toHaveBeenCalled();
   });
 
-  it("grupo em canal ligado → o push sai", async () => {
-    canal.desativado = false;
-    const r = await webPushInboundHandler.handle(evento({ event_type: "message.group_received" }));
+  it("group on channel on → push exits", async () => {
+    channel.desativado = false;
+    const r = await webPushInboundHandler.handle(event({ event_type: "message.group_received" }));
     expect(r.status).toBe("ok");
-    expect(enviarPushAQuemVeAConversa).toHaveBeenCalledTimes(1);
+    expect(sendPushWhoVeConversation).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("consumidor 2 — fluxo de follow-up", () => {
-  it("canal pausado → skipped, o fluxo não avança nem grava texto", async () => {
-    const r = await followupReactivityHandler.handle(evento());
+describe("consumer 2 — follow-up flow", () => {
+  it("channel paused → skipped, the stream does not advance or record text", async () => {
+    const r = await followupReactivityHandler.handle(event());
     expect(r).toMatchObject({ status: "skipped", detail: "canal_desativado" });
     expect(applyReactivityEvent).not.toHaveBeenCalled();
-    expect(aplicarTextoNosFollowups).not.toHaveBeenCalled();
+    expect(applyTextInFollowups).not.toHaveBeenCalled();
   });
 
-  it("canal ligado → a reatividade roda", async () => {
-    canal.desativado = false;
-    const r = await followupReactivityHandler.handle(evento());
+  it("channel on → reactivity rotates", async () => {
+    channel.desativado = false;
+    const r = await followupReactivityHandler.handle(event());
     expect(applyReactivityEvent).toHaveBeenCalledTimes(1);
     expect(r.status).toBe("ok");
   });
 });
 
-describe("consumidor 3 — gatilho de retorno", () => {
-  it("canal pausado → skipped, o contato não é inscrito no retorno", async () => {
-    const r = await followupGatilhoRetornoHandler.handle(evento());
+describe("consumer 3 — return trigger", () => {
+  it("channel paused → skipped, the contact is not subscribed to the return", async () => {
+    const r = await followupGatilhoRetornoHandler.handle(event());
     expect(r).toMatchObject({ status: "skipped", detail: "canal_desativado" });
-    expect(aplicaGatilhoDeRetorno).not.toHaveBeenCalled();
+    expect(appliesTriggerOfReturn).not.toHaveBeenCalled();
   });
 
-  it("canal ligado → o gatilho arma", async () => {
-    canal.desativado = false;
-    const r = await followupGatilhoRetornoHandler.handle(evento());
-    expect(aplicaGatilhoDeRetorno).toHaveBeenCalledTimes(1);
+  it("channel on → the trigger arms", async () => {
+    channel.desativado = false;
+    const r = await followupGatilhoRetornoHandler.handle(event());
+    expect(appliesTriggerOfReturn).toHaveBeenCalledTimes(1);
     expect(r.status).toBe("ok");
   });
 });
 
-describe("consumidor 4 — regra de automação e webhook de SAÍDA", () => {
-  it("canal pausado → skipped, o motor não roda e nenhum webhook HTTP sai", async () => {
-    const r = await automationRulesHandler.handle(evento());
+describe("consumer 4 — automation rule and OUTPUT webhook", () => {
+  it("channel paused → skipped, the engine does not run and no HTTP webhook comes out", async () => {
+    const r = await automationRulesHandler.handle(event());
     expect(r).toMatchObject({ status: "skipped", detail: "canal_desativado" });
     expect(runAutomationForEvent).not.toHaveBeenCalled();
   });
 
-  it("canal ligado → o motor roda (a guarda não desligou a automação)", async () => {
-    canal.desativado = false;
-    const r = await automationRulesHandler.handle(evento());
+  it("channel on → the motor runs (the guard did not turn off the automation)", async () => {
+    channel.desativado = false;
+    const r = await automationRulesHandler.handle(event());
     expect(runAutomationForEvent).toHaveBeenCalledTimes(1);
     expect(r.status).toBe("ok");
   });
 
-  it("evento sem channel_session_id (lead.assigned) passa — a guarda é do canal", async () => {
-    canal.desativado = true;
+  it("event without channel_session_id (lead.assigned) passes — channel is guarded", async () => {
+    channel.desativado = true;
     await automationRulesHandler.handle(
-      evento({ event_type: "lead.assigned", entity_kind: "lead", payload: { lead_id: "lead-1" } }),
+      event({ event_type: "lead.assigned", entity_kind: "lead", payload: { lead_id: "lead-1" } }),
     );
     expect(runAutomationForEvent).toHaveBeenCalledTimes(1);
   });

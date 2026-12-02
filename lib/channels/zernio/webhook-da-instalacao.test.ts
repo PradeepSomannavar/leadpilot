@@ -9,9 +9,9 @@ const h = vi.hoisted(() => ({
 vi.mock("./credentials", () => ({ zernioBaseUrl: () => "https://zernio.test" }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/instalacao/config", () => ({
-  valorDaInstalacao: async (chave: string) => ({
-    valor: h.config.get(chave) ?? null,
-    fonte: h.config.has(chave) ? "banco" : "ausente",
+  valorDaInstalacao: async (key: string) => ({
+    valor: h.config.get(key) ?? null,
+    fonte: h.config.has(key) ? "banco" : "ausente",
   }),
   gravarSeAusente: h.gravarSeAusente,
   gravarPelaTela: h.gravarPelaTela,
@@ -25,49 +25,49 @@ import {
   sincronizarWebhookDaInstalacao,
 } from "./webhook-da-instalacao";
 
-interface Chamada {
+interface Call {
   metodo: string;
   caminho: string;
   corpo: Record<string, unknown> | undefined;
 }
-let chamadas: Chamada[] = [];
-let assinaturas: { _id: string; url: string; isActive: boolean }[] = [];
+let calls: Call[] = [];
+let subscriptions: { _id: string; url: string; isActive: boolean }[] = [];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  chamadas = [];
-  assinaturas = [];
+  calls = [];
+  subscriptions = [];
   h.config.clear();
-  h.gravarSeAusente.mockImplementation(async (chave: string, valor: string) => {
-    if (!h.config.has(chave)) h.config.set(chave, valor);
-    return h.config.get(chave);
+  h.gravarSeAusente.mockImplementation(async (keyLocal: string, value: string) => {
+    if (!h.config.has(keyLocal)) h.config.set(keyLocal, value);
+    return h.config.get(keyLocal);
   });
-  h.gravarPelaTela.mockImplementation(async (chave: string, valor: string) => {
-    h.config.set(chave, valor);
+  h.gravarPelaTela.mockImplementation(async (keyLocal2: string, valueLocal: string) => {
+    h.config.set(keyLocal2, valueLocal);
     return { ok: true };
   });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
-      const c: Chamada = {
+      const c: Call = {
         metodo: init.method ?? "GET",
         caminho: url.replace("https://zernio.test/v1/", ""),
         corpo: init.body ? (JSON.parse(init.body as string) as Record<string, unknown>) : undefined,
       };
-      chamadas.push(c);
-      if (c.metodo === "GET") return Response.json({ webhooks: assinaturas });
+      calls.push(c);
+      if (c.metodo === "GET") return Response.json({ webhooks: subscriptions });
       if (c.metodo === "POST") {
-        const nova = {
-          _id: `w-${assinaturas.length + 1}`,
+        const newLocal = {
+          _id: `w-${subscriptions.length + 1}`,
           url: String(c.corpo?.url),
           isActive: true,
         };
-        assinaturas.push(nova);
-        return Response.json({ success: true, webhook: { _id: nova._id } });
+        subscriptions.push(newLocal);
+        return Response.json({ success: true, webhook: { _id: newLocal._id } });
       }
       if (c.metodo === "PUT") return Response.json({ success: true });
       if (c.metodo === "DELETE") {
-        assinaturas = assinaturas.filter((w) => !c.caminho.includes(w._id));
+        subscriptions = subscriptions.filter((w) => !c.caminho.includes(w._id));
         return new Response(null, { status: 200 });
       }
       return new Response("{}", { status: 500 });
@@ -76,14 +76,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-/** Banco dublado: as leituras devolvem, em ordem, os conjuntos de perfis da fila. */
-function banco(...leituras: string[][]) {
-  const filtros: Array<Record<string, unknown>> = [];
+function database(...readings: string[][]) {
+  const filters: Array<Record<string, unknown>> = [];
   let i = 0;
   const admin = {
     from: () => {
       const f: Record<string, unknown> = {};
-      filtros.push(f);
+      filters.push(f);
       const q = {
         select: () => q,
         eq: (k: string, v: unknown) => ((f[k] = v), q),
@@ -91,9 +90,9 @@ function banco(...leituras: string[][]) {
         not: (k: string, op: string, v: unknown) => ((f[`not:${k}`] = `${op} ${String(v)}`), q),
         neq: (k: string, v: unknown) => ((f[`!${k}`] = v), q),
         then: (resolve: (r: unknown) => void) => {
-          const perfis = leituras[Math.min(i++, leituras.length - 1)] ?? [];
+          const profiles = readings[Math.min(i++, readings.length - 1)] ?? [];
           resolve({
-            data: perfis.map((p, n) => ({ id: `s-${n}`, zernio_profile_id: p })),
+            data: profiles.map((p, n) => ({ id: `s-${n}`, zernio_profile_id: p })),
             error: null,
           });
         },
@@ -101,18 +100,18 @@ function banco(...leituras: string[][]) {
       return q;
     },
   };
-  return { admin: admin as never, filtros };
+  return { admin: admin as never, filtros: filters };
 }
 
-const URL_DA_ENTRADA = "https://crm.exemplo.com/api/v1/webhooks/canal-da-instalacao";
-const alvo = { url: URL_DA_ENTRADA, nome: "Marca Exemplo · um clique" };
-const escritas = () => chamadas.filter((c) => c.metodo !== "GET");
+const URL_OF_ENTRY = "https://crm.exemplo.com/api/v1/webhooks/canal-da-instalacao";
+const target = { url: URL_OF_ENTRY, nome: "Marca Exemplo · um clique" };
+const writes = () => calls.filter((c) => c.metodo !== "GET");
 
-describe("perfisDaInstalacao", () => {
-  it("lê só sessões de um clique ativas com perfil, sem repetir, e tira a que está saindo", async () => {
-    const { admin, filtros } = banco(["p2", "p1", "p2"]);
+describe("Installation profiles", () => {
+  it("Reads only active one-click sessions with profiles, deduplicating and excluding the departing profile", async () => {
+    const { admin, filtros: filtersLocal } = database(["p2", "p1", "p2"]);
     expect(await perfisDaInstalacao(admin, "sessao-saindo")).toEqual(["p1", "p2"]);
-    expect(filtros[0]).toMatchObject({
+    expect(filtersLocal[0]).toMatchObject({
       provider: "zernio",
       zernio_credencial_da_instalacao: true,
       "is:archived_at": null,
@@ -122,111 +121,111 @@ describe("perfisDaInstalacao", () => {
   });
 });
 
-describe("sincronizarWebhookDaInstalacao", () => {
-  it("primeira conexão: UMA assinatura, filtrada aos perfis, com o segredo gerado uma vez", async () => {
-    const { admin } = banco(["p1"]);
-    expect(await sincronizarWebhookDaInstalacao(admin, "k", alvo)).toBe("w-1");
-    const [criacao, ...resto] = escritas();
-    expect(resto).toEqual([]);
-    expect(criacao).toMatchObject({ metodo: "POST", caminho: "webhooks/settings" });
-    expect(criacao?.corpo).toMatchObject({
+describe("Synchronize installation webhook", () => {
+  it("First connection: ONE profile-filtered subscription with a secret generated once", async () => {
+    const { admin } = database(["p1"]);
+    expect(await sincronizarWebhookDaInstalacao(admin, "k", target)).toBe("w-1");
+    const [creation, ...rest] = writes();
+    expect(rest).toEqual([]);
+    expect(creation).toMatchObject({ metodo: "POST", caminho: "webhooks/settings" });
+    expect(creation?.corpo).toMatchObject({
       name: "Marca Exemplo · um clique",
-      url: URL_DA_ENTRADA,
+      url: URL_OF_ENTRY,
       profileIds: ["p1"],
       isActive: true,
     });
-    expect(criacao?.corpo).not.toHaveProperty("accountIds");
-    const segredo = h.config.get(CHAVE_DO_SEGREDO);
-    expect(segredo).toMatch(/^[0-9a-f]{64}$/);
-    expect(criacao?.corpo?.secret).toBe(segredo);
+    expect(creation?.corpo).not.toHaveProperty("accountIds");
+    const secretLocal = h.config.get(CHAVE_DO_SEGREDO);
+    expect(secretLocal).toMatch(/^[0-9a-f]{64}$/);
+    expect(creation?.corpo?.secret).toBe(secretLocal);
     expect(h.config.get(CHAVE_DO_ID)).toBe("w-1");
   });
 
-  it("conexão seguinte: só o filtro da MESMA assinatura muda — sem outra, sem trocar o segredo", async () => {
+  it("Next connection: only the SAME subscription filter changes without a new subscription or secret", async () => {
     h.config.set(CHAVE_DO_SEGREDO, "s".repeat(64));
     h.config.set(CHAVE_DO_ID, "w-9");
-    assinaturas = [{ _id: "w-9", url: URL_DA_ENTRADA, isActive: true }];
-    const { admin } = banco(["p1", "p2"]);
-    expect(await sincronizarWebhookDaInstalacao(admin, "k", alvo)).toBe("w-9");
-    expect(escritas()).toEqual([
+    subscriptions = [{ _id: "w-9", url: URL_OF_ENTRY, isActive: true }];
+    const { admin } = database(["p1", "p2"]);
+    expect(await sincronizarWebhookDaInstalacao(admin, "k", target)).toBe("w-9");
+    expect(writes()).toEqual([
       {
         metodo: "PUT",
         caminho: "webhooks/settings",
-        corpo: { webhookId: "w-9", profileIds: ["p1", "p2"], isActive: true, url: URL_DA_ENTRADA },
+        corpo: { webhookId: "w-9", profileIds: ["p1", "p2"], isActive: true, url: URL_OF_ENTRY },
       },
     ]);
     expect(h.gravarSeAusente).not.toHaveBeenCalled();
   });
 
-  it("sem conexão ativa: DESLIGA a assinatura e nunca manda lista vazia (seria TODOS os perfis)", async () => {
+  it("Without an active connection, DISABLES the subscription and never sends an empty list meaning ALL profiles", async () => {
     h.config.set(CHAVE_DO_SEGREDO, "s".repeat(64));
     h.config.set(CHAVE_DO_ID, "w-9");
-    assinaturas = [{ _id: "w-9", url: URL_DA_ENTRADA, isActive: true }];
-    const { admin } = banco([]);
+    subscriptions = [{ _id: "w-9", url: URL_OF_ENTRY, isActive: true }];
+    const { admin } = database([]);
     expect(
       await sincronizarWebhookDaInstalacao(admin, "k", { nome: "", excluirSessao: "sessao-1" }),
     ).toBeNull();
-    expect(escritas()).toEqual([
+    expect(writes()).toEqual([
       { metodo: "PUT", caminho: "webhooks/settings", corpo: { webhookId: "w-9", isActive: false } },
     ]);
     expect(
-      chamadas.some((c) => Array.isArray(c.corpo?.profileIds) && c.corpo.profileIds.length === 0),
+      calls.some((c) => Array.isArray(c.corpo?.profileIds) && c.corpo.profileIds.length === 0),
     ).toBe(false);
   });
 
-  it("remoção (sem URL) não cria assinatura quando ela não existe", async () => {
+  it("Removal without a URL does not create a missing subscription", async () => {
     h.config.set(CHAVE_DO_SEGREDO, "s".repeat(64));
-    const { admin } = banco(["p1"]);
+    const { admin } = database(["p1"]);
     expect(
       await sincronizarWebhookDaInstalacao(admin, "k", { nome: "", excluirSessao: "s-0" }),
     ).toBeNull();
-    expect(escritas()).toEqual([]);
+    expect(writes()).toEqual([]);
   });
 
-  it("segredo recém-gerado e assinatura antiga na mesma URL: a antiga sai e nasce outra", async () => {
-    assinaturas = [{ _id: "w-velha", url: URL_DA_ENTRADA, isActive: true }];
-    const { admin } = banco(["p1"]);
-    const id = await sincronizarWebhookDaInstalacao(admin, "k", alvo);
-    expect(escritas().map((c) => c.metodo)).toEqual(["DELETE", "POST"]);
-    expect(escritas()[0]?.caminho).toContain("webhookId=w-velha");
+  it("A newly generated secret and old subscription at the same URL replace the old subscription", async () => {
+    subscriptions = [{ _id: "w-velha", url: URL_OF_ENTRY, isActive: true }];
+    const { admin } = database(["p1"]);
+    const id = await sincronizarWebhookDaInstalacao(admin, "k", target);
+    expect(writes().map((c) => c.metodo)).toEqual(["DELETE", "POST"]);
+    expect(writes()[0]?.caminho).toContain("webhookId=w-velha");
     expect(id).not.toBe("w-velha");
   });
 
-  it("uma conexão entrou no meio: a passada se repete com o conjunto novo da base", async () => {
+  it("A connection arriving midway repeats the pass with the new database set", async () => {
     h.config.set(CHAVE_DO_SEGREDO, "s".repeat(64));
     h.config.set(CHAVE_DO_ID, "w-9");
-    assinaturas = [{ _id: "w-9", url: URL_DA_ENTRADA, isActive: true }];
-    const { admin } = banco(["p1"], ["p1", "p2"], ["p1", "p2"]);
-    await sincronizarWebhookDaInstalacao(admin, "k", alvo);
-    expect(escritas().map((c) => c.corpo?.profileIds)).toEqual([["p1"], ["p1", "p2"]]);
+    subscriptions = [{ _id: "w-9", url: URL_OF_ENTRY, isActive: true }];
+    const { admin } = database(["p1"], ["p1", "p2"], ["p1", "p2"]);
+    await sincronizarWebhookDaInstalacao(admin, "k", target);
+    expect(writes().map((c) => c.corpo?.profileIds)).toEqual([["p1"], ["p1", "p2"]]);
   });
 
-  it("acima do teto do filtro: a assinatura fica SEM filtro, e no teto ainda filtra", async () => {
+  it("Above the filter limit, the subscription has NO filter; exactly at the limit, it still filters", async () => {
     h.config.set(CHAVE_DO_SEGREDO, "s".repeat(64));
     h.config.set(CHAVE_DO_ID, "w-9");
-    assinaturas = [{ _id: "w-9", url: URL_DA_ENTRADA, isActive: true }];
-    const perfis = (n: number) =>
+    subscriptions = [{ _id: "w-9", url: URL_OF_ENTRY, isActive: true }];
+    const profilesLocal = (n: number) =>
       Array.from({ length: n }, (_, i) => `p${String(i).padStart(3, "0")}`);
     expect(MAXIMO_DE_PERFIS_NO_FILTRO).toBe(50);
 
-    await sincronizarWebhookDaInstalacao(banco(perfis(50)).admin, "k", alvo);
-    expect(escritas()[0]?.corpo?.profileIds).toEqual(perfis(50));
+    await sincronizarWebhookDaInstalacao(database(profilesLocal(50)).admin, "k", target);
+    expect(writes()[0]?.corpo?.profileIds).toEqual(profilesLocal(50));
 
-    chamadas = [];
-    expect(await sincronizarWebhookDaInstalacao(banco(perfis(51)).admin, "k", alvo)).toBe("w-9");
-    expect(escritas()).toEqual([
+    calls = [];
+    expect(await sincronizarWebhookDaInstalacao(database(profilesLocal(51)).admin, "k", target)).toBe("w-9");
+    expect(writes()).toEqual([
       {
         metodo: "PUT",
         caminho: "webhooks/settings",
-        corpo: { webhookId: "w-9", profileIds: [], isActive: true, url: URL_DA_ENTRADA },
+        corpo: { webhookId: "w-9", profileIds: [], isActive: true, url: URL_OF_ENTRY },
       },
     ]);
   });
 
-  it("sem cifra para guardar o segredo, não registra nada", async () => {
+  it("Without encryption for storing the secret, registers nothing", async () => {
     h.gravarSeAusente.mockResolvedValue(null);
-    const { admin } = banco(["p1"]);
-    await expect(sincronizarWebhookDaInstalacao(admin, "k", alvo)).rejects.toThrow(/segredo/);
-    expect(escritas()).toEqual([]);
+    const { admin } = database(["p1"]);
+    await expect(sincronizarWebhookDaInstalacao(admin, "k", target)).rejects.toThrow(/segredo/);
+    expect(writes()).toEqual([]);
   });
 });

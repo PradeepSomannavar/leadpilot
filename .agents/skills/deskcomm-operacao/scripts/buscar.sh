@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# buscar.sh — pergunta ao menu e ao CHANGELOG na hora, sem confiar na memória.
+# buscar.sh — asks the menu and CHANGELOG immediately, without relying on memory.
 #
-# Uso (da pasta da skill, ou de qualquer lugar dentro do clone):
+# Usage (from the skill folder, or anywhere within the clone):
 #   bash scripts/buscar.sh --menu
 #   bash scripts/buscar.sh <palavra> [<palavra>...]
 #   bash scripts/buscar.sh -n 5 <palavra>
 #   bash scripts/buscar.sh --ajuda
 #
-# Só lê arquivos do repositório. Nunca escreve nada, nunca mostra segredo.
-# POSIX + bash 3.2 (macOS, Linux, Git Bash): só grep, sed, awk, cut, sort, head.
+# Only reads files from the repository. Never writes anything, never shows secrets.
+# POSIX + bash 3.2 (macOS, Linux, Git Bash): just grep, sed, awk, cut, sort, head.
 
 set -u
 set -f
@@ -68,7 +68,7 @@ AJUDA
   exit 0
 fi
 
-# ---- acha o repositório ----
+# ---- find the repository ----
 REPO=""
 if [ -n "${DESKCOMM_REPO:-}" ] && [ -f "$DESKCOMM_REPO/lib/navigation/catalogo.ts" ]; then
   REPO="$DESKCOMM_REPO"
@@ -104,7 +104,7 @@ fi
 CATALOGO="$REPO/lib/navigation/catalogo.ts"
 CHANGELOG="$REPO/CHANGELOG.md"
 
-# ---- lista base: Grupo | Tela | href | quem vê | descrição ----
+# ---- base list: Group | Screen | href | who sees | description ----
 LISTA_BASE="$(awk '
   BEGIN { antes = 1; em_grupo = 0 }
   function valor(linha,    s) {
@@ -164,13 +164,13 @@ if [ -z "$PALAVRAS" ]; then
   exit 2
 fi
 
-# ---- busca sem acento e sem locale: normaliza, escapa, expande ----
-# Pode digitar com ou sem acento: "prospecao" acha "Prospecção".
-# 1) normaliza() troca cada letra acentuada pela base (literais UTF-8,
-#    funciona em qualquer locale); 2) escapa os especiais de regex que a
-#    pessoa digitou; 3) expande cada base numa alternativa grep -E.
-# O "c" aceita repetição ((c|ç)+) porque "Prospecção" sem acento se
-# escreve "prospeccao": com um "c" só, "prospecao" nunca acharia a tela.
+# ---- search without accent and without locale: normalizes, escapes,
+# expands ---- You can type with or without accent: "prospecao" finds "Prospecção".
+# 1) normaliza() replaces each accented letter with its base (UTF-8 literals,
+#    works in any locale); 2) escapes the regex specials the person
+#    typed; 3) expands each base into a grep alternative -E. "c" accepts
+# repetition ((c|ç)+) because "Prospecção" without an accent is written
+# "prospeccao": with just one "c", "prospecao" would never find the screen.
 normaliza() {
   sed -e 's/á/a/g' -e 's/à/a/g' -e 's/â/a/g' -e 's/ã/a/g' -e 's/ä/a/g' \
       -e 's/Á/a/g' -e 's/À/a/g' -e 's/Â/a/g' -e 's/Ã/a/g' -e 's/Ä/a/g' \
@@ -195,12 +195,12 @@ expande() {
       -e 's/i/(i|í|î|ì|ï)/g' -e 's/o/(o|ó|ô|ò|õ|ö)/g' \
       -e 's/u/(u|ú|û|ù|ü)/g' -e 's/c/((c|ç)+)/g' -e 's/n/(n|ñ)/g'
 }
-# uma palavra digitada vira um padrão grep -E
+# a typed word becomes a grep pattern -E
 padrao() {
   printf '%s' "$1" | normaliza | escapa | expande
 }
 exige_todas() {
-  # lê da entrada padrão, exige TODAS as palavras (um grep -iE por palavra)
+  # reads from standard input, requires ALL words (one grep -iE per word)
   R="$(cat)"
   I=1
   for p in $PALAVRAS; do
@@ -281,7 +281,7 @@ SKILL_DIR="$(dirname "$0")/.."
 MAPA="$SKILL_DIR/references/mapa-da-interface.md"
 FUNC_DIR="$SKILL_DIR/references/funcionalidades"
 filtra() {
-  # lê da entrada padrão, exige todas as palavras (E lógico, com ou sem acento)
+  # reads from standard input, requires all words (logical AND, with or without accent)
   exige_todas
 }
 ACHOU_SKILL=""

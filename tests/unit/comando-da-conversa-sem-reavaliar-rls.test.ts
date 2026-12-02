@@ -3,40 +3,40 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const DIR_MIGRACOES = path.join(RAIZ, "supabase", "migrations");
-/** Sufixo estável da migration — o NNNN pode ser renumerado, o resto não. */
-const SUFIXO = "_comando_da_conversa_sem_reavaliar_rls.sql";
+const ROOT = process.cwd();
+const DIR_MIGRATIONS = path.join(ROOT, "supabase", "migrations");
 
-const arquivoDaMigration = (): string | undefined =>
-  fs.readdirSync(DIR_MIGRACOES).find((f) => f.endsWith(SUFIXO));
+const SUFFIX = "_comando_da_conversa_sem_reavaliar_rls.sql";
 
-const ler = (caminho: string): string => fs.readFileSync(caminho, "utf8");
+const fileOfMigration = (): string | undefined =>
+  fs.readdirSync(DIR_MIGRATIONS).find((f) => f.endsWith(SUFFIX));
 
-describe("a 0404 — comando_da_conversa sem reavaliar a RLS (issue #1571)", () => {
-  it("a tripla está na árvore: migration, apêndice no baseline e linha no MANIFEST", () => {
-    const nome = arquivoDaMigration();
+const read = (pathLocal: string): string => fs.readFileSync(pathLocal, "utf8");
+
+describe("to 0404 — conversation_command without reevaluating the RLS (issue #1571)", () => {
+  it("the triple is in the tree: migration, appendix in the baseline and line in the MANIFEST", () => {
+    const name = fileOfMigration();
     expect(
-      nome,
-      `migration ausente: supabase/migrations/*${SUFIXO} — sem ela o update de clone não aplica a correção`,
+      name,
+      `migration ausente: supabase/migrations/*${SUFFIX} — sem ela o update de clone não aplica a correção`,
     ).toBeDefined();
 
-    const manifest = ler(path.join(DIR_MIGRACOES, "MANIFEST.md"));
-    const celulaDoManifest = nome!.replace(/^\d{14}_/, "").replace(/\.sql$/, "");
+    const manifest = read(path.join(DIR_MIGRATIONS, "MANIFEST.md"));
+    const celulaDoManifest = name!.replace(/^\d{14}_/, "").replace(/\.sql$/, "");
     expect(
       manifest.includes(celulaDoManifest),
       "MANIFEST.md sem a linha da migration — a tripla da regra de migrations está incompleta",
     ).toBe(true);
 
-    const baseline = ler(path.join(RAIZ, "supabase", "baseline.sql"));
+    const baseline = read(path.join(ROOT, "supabase", "baseline.sql"));
     expect(
       baseline.includes("drop function if exists public.comando_da_conversa(public.conversations);"),
       "baseline.sql sem o apêndice da 0404: a definição do meio nasce namedada+invoker e TODO update.sh desfaria a correção",
     ).toBe(true);
   });
 
-  it("na migration, a função nasce SECURITY DEFINER com parâmetro SEM NOME", () => {
-    const sql = ler(path.join(DIR_MIGRACOES, arquivoDaMigration()!));
+  it("in migration, the function is born SECURITY DEFINER with parameter WITHOUT NAME", () => {
+    const sql = read(path.join(DIR_MIGRATIONS, fileOfMigration()!));
 
     expect(
       sql.includes("create function public.comando_da_conversa(public.conversations)"),
@@ -51,8 +51,8 @@ describe("a 0404 — comando_da_conversa sem reavaliar a RLS (issue #1571)", () 
     expect(/\bc\.status\b/.test(sql), "o corpo referencia `c.` — sobra do parâmetro nomeado removido").toBe(false);
   });
 
-  it("a migration refaz as DUAS origens de EXECUTE e recarrega o schema do PostgREST", () => {
-    const sql = ler(path.join(DIR_MIGRACOES, arquivoDaMigration()!));
+  it("the migration redoes the TWO EXECUTE sources and reloads the PostgREST schema", () => {
+    const sql = read(path.join(DIR_MIGRATIONS, fileOfMigration()!));
     expect(sql, "revoke das duas origens ausente — o DROP levou a ACL e nasce exposta a public/anon").toMatch(
       /revoke execute on function public\.comando_da_conversa\(public\.conversations\) from public, anon;/,
     );
@@ -67,8 +67,8 @@ describe("a 0404 — comando_da_conversa sem reavaliar a RLS (issue #1571)", () 
     );
   });
 
-  it("no baseline, o apêndice vem DEPOIS da definição da 0203 e é ele que aplica a virada", () => {
-    const baseline = ler(path.join(RAIZ, "supabase", "baseline.sql"));
+  it("in the baseline, the appendix comes AFTER the definition of 0203 and is what applies the change", () => {
+    const baseline = read(path.join(ROOT, "supabase", "baseline.sql"));
     const idxDef0203 = baseline.indexOf(
       "create or replace function public.comando_da_conversa(c public.conversations)",
     );
@@ -79,27 +79,27 @@ describe("a 0404 — comando_da_conversa sem reavaliar a RLS (issue #1571)", () 
     expect(idxDef0203, "a definição da 0203 sumiu do meio do baseline (não é esta que a 0404 corrige — ela continua lá, no formato antigo)").toBeGreaterThanOrEqual(0);
     expect(idxDrop, "apêndice da 0404 ausente ou ANTES da definição da 0203 — a ordem errada deixa a função namedada+invoker como estado final").toBeGreaterThan(idxDef0203);
 
-    const apendice = baseline.slice(idxDrop);
-    expect(apendice.includes("security definer"), "o apêndice não aplica o security definer").toBe(true);
-    expect(apendice.includes("create function public.comando_da_conversa(public.conversations)"), "o apêndice não recria com parâmetro sem nome").toBe(true);
-    expect(apendice).toContain("notify pgrst, 'reload schema';");
+    const appendix = baseline.slice(idxDrop);
+    expect(appendix.includes("security definer"), "o apêndice não aplica o security definer").toBe(true);
+    expect(appendix.includes("create function public.comando_da_conversa(public.conversations)"), "o apêndice não recria com parâmetro sem nome").toBe(true);
+    expect(appendix).toContain("notify pgrst, 'reload schema';");
   });
 
-  it("nenhuma subconsulta em contacts dispensa a empresa da conversa, na migration e no apêndice", () => {
-    const PREDICADO = "where ct.id = $1.contact_id and ct.organization_id = $1.organization_id)";
+  it("no subquery in contacts exempts the company from the conversation, in migration and in the appendix", () => {
+    const PREDICATE = "where ct.id = $1.contact_id and ct.organization_id = $1.organization_id)";
 
-    const sql = ler(path.join(DIR_MIGRACOES, arquivoDaMigration()!));
-    const baseline = ler(path.join(RAIZ, "supabase", "baseline.sql"));
-    const apendice = baseline.slice(
+    const sql = read(path.join(DIR_MIGRATIONS, fileOfMigration()!));
+    const baseline = read(path.join(ROOT, "supabase", "baseline.sql"));
+    const appendix = baseline.slice(
       baseline.indexOf("-- `comando_da_conversa` segue a forma da 0404 (issue #1571, upstream):"),
     );
 
-    const motivo =
+    const reason =
       "subconsulta em contacts sem `ct.organization_id = $1.organization_id`: sob o definer, uma conversa apontada para contato de outra empresa leria force_human/is_blocked dele";
     const subconsulta = "from public.contacts ct where ct.id = $1.contact_id";
-    const semEmpresa = (texto: string): number =>
-      texto.split(subconsulta).length - 1 - (texto.split(PREDICADO).length - 1);
-    expect(semEmpresa(sql), `migration — ${motivo}`).toBe(0);
-    expect(semEmpresa(apendice), `apêndice do baseline — ${motivo}`).toBe(0);
+    const withoutCompany = (text: string): number =>
+      text.split(subconsulta).length - 1 - (text.split(PREDICATE).length - 1);
+    expect(withoutCompany(sql), `migration — ${reason}`).toBe(0);
+    expect(withoutCompany(appendix), `apêndice do baseline — ${reason}`).toBe(0);
   });
 });

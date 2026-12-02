@@ -6,10 +6,10 @@ import { importarPlanilha } from "./store";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const REQUEST_ID = "22222222-2222-4222-8222-222222222222";
-const CAMPANHA = "33333333-3333-4333-8333-333333333333";
-const FONE_ENTRA = "+5511900000001";
-const FONE_CONTATO = "+5511900000002";
-const FONE_SUPRIMIDO = "+5511900000003";
+const CAMPAIGN = "33333333-3333-4333-8333-333333333333";
+const PHONE_ENTERS = "+5511900000001";
+const PHONE_CONTACT = "+5511900000002";
+const PHONE_SUPPRESSED = "+5511900000003";
 
 function prospect(phone: string): Prospect {
   return {
@@ -27,32 +27,30 @@ function prospect(phone: string): Prospect {
   };
 }
 
-const PLANILHA = {
+const SPREADSHEET = {
   candidatos: [
-    { linha: 2, prospect: prospect(FONE_ENTRA) },
-    { linha: 3, prospect: prospect(FONE_CONTATO) },
-    { linha: 4, prospect: prospect(FONE_SUPRIMIDO) },
+    { linha: 2, prospect: prospect(PHONE_ENTERS) },
+    { linha: 3, prospect: prospect(PHONE_CONTACT) },
+    { linha: 4, prospect: prospect(PHONE_SUPPRESSED) },
   ] as CandidatoNaPlanilha[],
   erros: [],
 };
 
-function dublê(opcoes: { campanhaExistente?: Record<string, unknown> | null } = {}) {
+function double(options: { campanhaExistente?: Record<string, unknown> | null } = {}) {
   const sqls: { sql: string; params: unknown[] | undefined }[] = [];
   const query = vi.fn(async (sql: string, params?: unknown[]) => {
     sqls.push({ sql, params });
     if (sql.includes("pg_try_advisory_lock")) return { rows: [{ locked: true }], rowCount: 1 };
     if (sql.includes("from prospecting_campaigns where organization_id=$1 and request_id=$2"))
-      return { rows: opcoes.campanhaExistente ? [opcoes.campanhaExistente] : [], rowCount: 0 };
-    // A ficha com o telefone: uma das três linhas já é contato do CRM.
+      return { rows: options.campanhaExistente ? [options.campanhaExistente] : [], rowCount: 0 };
     if (sql.includes("from contact_phones cp"))
-      return { rows: [{ phone: FONE_CONTATO }], rowCount: 1 };
+      return { rows: [{ phone: PHONE_CONTACT }], rowCount: 1 };
     if (sql.includes("from contacts c")) return { rows: [], rowCount: 0 };
-    // A supressão da LGPD: uma das três linhas foi apagada a pedido do titular.
     if (sql.includes("from unnest($2::text[])"))
-      return { rows: [{ phone: FONE_SUPRIMIDO }], rowCount: 1 };
+      return { rows: [{ phone: PHONE_SUPPRESSED }], rowCount: 1 };
     if (sql.includes("insert into prospecting_campaigns"))
       return {
-        rows: [{ id: CAMPANHA, organization_id: ORG, name: params?.[2], search: params?.[3] }],
+        rows: [{ id: CAMPAIGN, organization_id: ORG, name: params?.[2], search: params?.[3] }],
         rowCount: 1,
       };
     if (sql.includes("insert into prospecting_candidates")) return { rows: [], rowCount: 1 };
@@ -62,7 +60,7 @@ function dublê(opcoes: { campanhaExistente?: Record<string, unknown> | null } =
   return { pool: { connect: async () => client, query } as never, sqls, client };
 }
 
-const CAMPOS = {
+const FIELDS = {
   name: "Lista da feira",
   niche: "padarias",
   origem_da_lista: "clientes da feira X",
@@ -72,15 +70,14 @@ const CAMPOS = {
   linhas: 3,
 };
 
-describe("importarPlanilha — a campanha em rascunho", () => {
-  it("nasce `succeeded`, com origem `importacao` e sem execução de busca", async () => {
-    const { pool, sqls } = dublê();
-    await importarPlanilha(pool, ORG, REQUEST_ID, CAMPOS, PLANILHA);
+describe("Import spreadsheet — draft campaign", () => {
+  it("Starts succeeded with importacao source and no search execution", async () => {
+    const { pool, sqls } = double();
+    await importarPlanilha(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
 
     const insert = sqls.find((q) => q.sql.includes("insert into prospecting_campaigns"));
     expect(insert).toBeDefined();
     expect(insert!.sql).toContain("'succeeded'");
-    // Nada de `run_id`/`dataset_id`: não há busca a sincronizar, e a esteira não pode tentar.
     expect(insert!.sql).not.toContain("run_id");
     expect(insert!.params?.slice(0, 3)).toEqual([ORG, REQUEST_ID, "Lista da feira"]);
     expect(insert!.params?.[3]).toMatchObject({
@@ -93,19 +90,19 @@ describe("importarPlanilha — a campanha em rascunho", () => {
     });
   });
 
-  it("grava só a linha que passou: contato do CRM e supressão da LGPD não viram candidato", async () => {
-    const { pool, sqls } = dublê();
-    await importarPlanilha(pool, ORG, REQUEST_ID, CAMPOS, PLANILHA);
+  it("Saves only eligible rows; CRM contacts and LGPD suppressions are not candidates", async () => {
+    const { pool, sqls } = double();
+    await importarPlanilha(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
 
     const inserts = sqls.filter((q) => q.sql.includes("insert into prospecting_candidates"));
     expect(inserts).toHaveLength(1);
-    expect(inserts[0]!.params?.[2]).toBe(`planilha:${FONE_ENTRA}`);
-    expect(inserts[0]!.params?.[3]).toBe(FONE_ENTRA);
+    expect(inserts[0]!.params?.[2]).toBe(`planilha:${PHONE_ENTERS}`);
+    expect(inserts[0]!.params?.[3]).toBe(PHONE_ENTERS);
   });
 
-  it("as recusas voltam com motivo e as contagens fecham", async () => {
-    const { pool } = dublê();
-    const r = await importarPlanilha(pool, ORG, REQUEST_ID, CAMPOS, PLANILHA);
+  it("Rejections return reasons and consistent counts", async () => {
+    const { pool } = double();
+    const r = await importarPlanilha(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
     expect(r.inseridos).toBe(1);
     expect(r.total_linhas).toBe(3);
     expect(r.ja_na_base).toBe(2);
@@ -114,20 +111,20 @@ describe("importarPlanilha — a campanha em rascunho", () => {
     expect(r.repetida).toBe(false);
   });
 
-  it("`skipped_count` da campanha conta toda linha que não entrou", async () => {
-    const { pool, sqls } = dublê();
-    await importarPlanilha(pool, ORG, REQUEST_ID, CAMPOS, PLANILHA);
+  it("Campaign skipped_count includes every excluded row", async () => {
+    const { pool, sqls } = double();
+    await importarPlanilha(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
     const update = sqls.find((q) => q.sql.includes("update prospecting_campaigns"));
-    expect(update!.params).toEqual([ORG, CAMPANHA, 1, 2]);
+    expect(update!.params).toEqual([ORG, CAMPAIGN, 1, 2]);
   });
 
-  it("reenviar o mesmo request_id devolve a campanha existente e não grava candidato", async () => {
-    const { pool, sqls } = dublê({
-      campanhaExistente: { id: CAMPANHA, result_count: 1, skipped_count: 2 },
+  it("Repeating request_id returns the existing campaign without creating candidates", async () => {
+    const { pool, sqls } = double({
+      campanhaExistente: { id: CAMPAIGN, result_count: 1, skipped_count: 2 },
     });
-    const r = await importarPlanilha(pool, ORG, REQUEST_ID, CAMPOS, PLANILHA);
+    const r = await importarPlanilha(pool, ORG, REQUEST_ID, FIELDS, SPREADSHEET);
     expect(r.repetida).toBe(true);
-    expect(r.campaign.id).toBe(CAMPANHA);
+    expect(r.campaign.id).toBe(CAMPAIGN);
     expect(sqls.some((q) => q.sql.includes("insert into prospecting_candidates"))).toBe(false);
     expect(sqls.some((q) => q.sql.includes("insert into prospecting_campaigns"))).toBe(false);
   });

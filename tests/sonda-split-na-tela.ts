@@ -11,7 +11,7 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 });
 
 const ORG = "6e567068-fd1c-4f94-ae1f-40e0334be190";
-const AGENT = "69d04579-169d-40ac-bd43-ca5869598ace"; // Lia — AgendaPlus
+const AGENT = "69d04579-169d-40ac-bd43-ca5869598ace";
 const MAX_CHARS = 240;
 
 async function main(): Promise<void> {
@@ -23,14 +23,14 @@ async function main(): Promise<void> {
 
   const toggle = page.locator("#split_messages");
   await toggle.waitFor({ state: "visible", timeout: 15_000 });
-  const antes = await toggle.getAttribute("data-state");
-  console.log(`[1] campo existe na tela — estado inicial: ${antes}`);
-  if (antes === "checked") throw new Error("já estava ligado: a prova precisa partir de desligado");
+  const before = await toggle.getAttribute("data-state");
+  console.log(`[1] campo existe na tela — estado inicial: ${before}`);
+  if (before === "checked") throw new Error("já estava ligado: a prova precisa partir de desligado");
 
   await toggle.click();
-  const campoChars = page.locator("#split_max_chars");
-  await campoChars.waitFor({ state: "visible", timeout: 5_000 });
-  await campoChars.fill(String(MAX_CHARS));
+  const fieldChars = page.locator("#split_max_chars");
+  await fieldChars.waitFor({ state: "visible", timeout: 5_000 });
+  await fieldChars.fill(String(MAX_CHARS));
   await page.screenshot({ path: "evidence/split-toggle-ligado.png", fullPage: false });
 
   await page.getByRole("button", { name: /Salvar rascunho/i }).click();
@@ -38,12 +38,12 @@ async function main(): Promise<void> {
   console.log("[2] save aceito pelo servidor (toast de rascunho salvo)");
 
   await page.reload({ waitUntil: "networkidle" });
-  const depois = await page.locator("#split_messages").getAttribute("data-state");
-  const charsDepois = await page.locator("#split_max_chars").inputValue();
-  console.log(`[3] após reload — toggle: ${depois}, max_chars: ${charsDepois}`);
-  if (depois !== "checked") throw new Error("REGREDIU: o toggle se desmarcou depois do reload");
-  if (charsDepois !== String(MAX_CHARS)) {
-    throw new Error(`REGREDIU: max_chars voltou para ${charsDepois}`);
+  const after = await page.locator("#split_messages").getAttribute("data-state");
+  const charsAfter = await page.locator("#split_max_chars").inputValue();
+  console.log(`[3] após reload — toggle: ${after}, max_chars: ${charsAfter}`);
+  if (after !== "checked") throw new Error("REGREDIU: o toggle se desmarcou depois do reload");
+  if (charsAfter !== String(MAX_CHARS)) {
+    throw new Error(`REGREDIU: max_chars voltou para ${charsAfter}`);
   }
   await page.screenshot({ path: "evidence/split-persistiu-apos-reload.png", fullPage: false });
 

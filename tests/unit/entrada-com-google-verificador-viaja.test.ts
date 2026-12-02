@@ -5,68 +5,68 @@ import { describe, expect, it } from "vitest";
 import { isPublicPath } from "@/lib/auth/public-paths";
 import { CAMINHO_DO_RETORNO_DO_GOOGLE, urlDeRetornoDoGoogle } from "@/lib/auth/entrada-com-google";
 
-const FONTE_DO_CLIENTE = readFileSync("lib/supabase/server.ts", "utf8");
-const FONTE_DA_ACTION = readFileSync("app/actions/auth/signInWithGoogle.ts", "utf8");
-const FONTE_DO_CALLBACK = readFileSync("app/auth/callback/route.ts", "utf8");
+const SOURCE_CUSTOMER = readFileSync("lib/supabase/server.ts", "utf8");
+const SOURCE_OF_ACTION = readFileSync("app/actions/auth/signInWithGoogle.ts", "utf8");
+const SOURCE_CALLBACK = readFileSync("app/auth/callback/route.ts", "utf8");
 
-describe("o verificador de PKCE da entrada com Google viaja de volta", () => {
-  it("o cliente da ida grava com sameSite Lax — Strict não viaja na volta do Google", () => {
-    // A função existe e é ela que usa lax.
-    expect(FONTE_DO_CLIENTE).toMatch(/export async function createClientDeEntradaComGoogle/);
-    const corpo = FONTE_DO_CLIENTE.slice(
-      FONTE_DO_CLIENTE.indexOf("export async function createClientDeEntradaComGoogle"),
+describe("input PKCE checker with Google travel back", () => {
+  it("the outbound client writes with sameSite Lax — Strict does not travel on the way back from Google", () => {
+
+    expect(SOURCE_CUSTOMER).toMatch(/export async function createClientDeEntradaComGoogle/);
+    const body = SOURCE_CUSTOMER.slice(
+      SOURCE_CUSTOMER.indexOf("export async function createClientDeEntradaComGoogle"),
     );
-    expect(corpo, "o cliente da entrada com Google precisa gravar com `lax`").toMatch(
+    expect(body, "o cliente da entrada com Google precisa gravar com `lax`").toMatch(
       /clienteDeServidor\(\s*"lax"\s*\)/,
     );
-    // E o cliente de sempre continua Strict: o que fica frouxo é o verificador
-    // de uso único, nunca o cookie de sessão.
-    expect(FONTE_DO_CLIENTE).toMatch(
+
+
+    expect(SOURCE_CUSTOMER).toMatch(
       /export async function createClient\(\)[\s\S]{0,120}?"strict"/,
     );
   });
 
-  it("a action de ida usa esse cliente — e não o de sessão", () => {
-    expect(FONTE_DA_ACTION).toMatch(/await createClientDeEntradaComGoogle\(\)/);
+  it("the ida action uses this client — not the session one", () => {
+    expect(SOURCE_OF_ACTION).toMatch(/await createClientDeEntradaComGoogle\(\)/);
     expect(
-      FONTE_DA_ACTION,
+      SOURCE_OF_ACTION,
       "a ida com o `createClient` de sempre grava o verificador em cookie Strict e a volta falha sempre",
     ).not.toMatch(/await createClient\(\)/);
   });
 
-  it("a volta troca o code por sessão NO SERVIDOR, com o cliente de sessão", () => {
-    expect(FONTE_DO_CALLBACK).toMatch(/auth\.exchangeCodeForSession\(/);
-    expect(FONTE_DO_CALLBACK).toMatch(/await createClient\(\)/);
+  it("the return changes the code per session ON THE SERVER, with the session client", () => {
+    expect(SOURCE_CALLBACK).toMatch(/auth\.exchangeCodeForSession\(/);
+    expect(SOURCE_CALLBACK).toMatch(/await createClient\(\)/);
   });
 
-  it("`/auth/callback` é alcançável sem cookie de sessão", () => {
-    // Sem isto o `proxy` responde 307 para `/login` antes de a rota existir, e
-    // o fluxo nunca completa — medido em produção com o callback da agenda.
+  it("`/auth/callback` is reachable without session cookie", () => {
+
+
     expect(isPublicPath(CAMINHO_DO_RETORNO_DO_GOOGLE)).toBe(true);
   });
 
-  it("os destinos que EXIGEM sessão saem pela ponte, nunca por 302 — e o cookie segue Strict", () => {
-    const saidasPorRedirect = [
-      ...FONTE_DO_CALLBACK.matchAll(/return\s+redirectTo\(([^;]*?)\);/gs),
+  it("destinations that REQUIRE a session leave via the bridge, never via 302 — and the cookie follows Strict", () => {
+    const exitsByRedirect = [
+      ...SOURCE_CALLBACK.matchAll(/return\s+redirectTo\(([^;]*?)\);/gs),
     ].map((m) => m[1]!);
     expect(
-      saidasPorRedirect.length,
+      exitsByRedirect.length,
       "nenhum `return redirectTo(...)` encontrado — o regex quebrou, e um caso que mede o vazio passa",
     ).toBeGreaterThan(0);
-    for (const argumento of saidasPorRedirect) {
+    for (const argument of exitsByRedirect) {
       expect(
-        argumento,
-        `\`redirectTo(${argumento})\` sai da volta do Google por 302. Se o destino EXIGE ` +
+        argument,
+        `\`redirectTo(${argument})\` sai da volta do Google por 302. Se o destino EXIGE ` +
           "sessão, o salto continua na cadeia cross-site do provedor e o cookie Strict " +
           "não viaja: use `paraTelaAutenticada(...)`, que entrega a ponte same-origin " +
           "(issue #1646).",
       ).toMatch(/\/(login|team\/accept-invite)/);
     }
 
-    expect(FONTE_DO_CALLBACK).toMatch(/paraTelaAutenticada\(safeNext\(next, "\/app"\)\)/);
-    expect(FONTE_DO_CALLBACK).toMatch(/respostaDePonte\(/);
+    expect(SOURCE_CALLBACK).toMatch(/paraTelaAutenticada\(safeNext\(next, "\/app"\)\)/);
+    expect(SOURCE_CALLBACK).toMatch(/respostaDePonte\(/);
     expect(
-      FONTE_DO_CALLBACK,
+      SOURCE_CALLBACK,
       "a volta autenticada não afrouxa cookie nenhum: quem precisa viajar é o initiator, não o cookie",
     ).not.toMatch(/sameSite:\s*"lax"/);
   });
@@ -75,22 +75,22 @@ describe("o verificador de PKCE da entrada com Google viaja de volta", () => {
 describe("o redirectTo da ida", () => {
   const APP = "https://crm.exemplo.com.br";
 
-  it("é absoluto, no domínio da instalação, e aponta para o callback", () => {
+  it("is absolute, in the installation domain, and points to the callback", () => {
     expect(urlDeRetornoDoGoogle(APP)).toBe(`${APP}/auth/callback`);
   });
 
-  it("leva o `next` pedido — é o único canal que sobrevive ao pulo pelo Google", () => {
+  it("takes the `next` request — it's the only channel that survives the jump by Google", () => {
     const url = new URL(urlDeRetornoDoGoogle(APP, { next: "/app/inbox" }));
     expect(url.searchParams.get("next")).toBe("/app/inbox");
   });
 
-  it("descarta `next` externo — quem o aplica é `safeNext`, e a URL é nossa", () => {
+  it("discards external `next` — `safeNext` applies it, and the URL is ours", () => {
     const url = new URL(urlDeRetornoDoGoogle(APP, { next: "https://evil.exemplo.com" }));
     expect(url.searchParams.get("next")).toBeNull();
     expect(url.host).toBe("crm.exemplo.com.br");
   });
 
-  it("leva o convite quando há, e nada quando não há", () => {
+  it("takes the invitation when there is, and nothing when there is not", () => {
     expect(
       new URL(urlDeRetornoDoGoogle(APP, { convite: " tok " })).searchParams.get("convite"),
     ).toBe("tok");

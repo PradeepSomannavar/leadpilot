@@ -9,39 +9,39 @@ import {
 import { conditionCheckSchema } from "../../lib/followup/graph-schema";
 import { comparador } from "../../lib/followup/vocabulario";
 
-/** 15/10/2026, 23h de Brasília — em UTC já é dia 16. É o caso que separa as réguas. */
-const NOITE_DE_BRASILIA = new Date("2026-10-16T02:00:00Z");
-const MEIO_DIA = new Date("2026-10-15T15:00:00Z");
+
+const NIGHT_OF_BRASILIA = new Date("2026-10-16T02:00:00Z");
+const MEDIUM_DAY = new Date("2026-10-15T15:00:00Z");
 const SP = "America/Sao_Paulo";
 
-describe("diaNoFuso — o dia de calendário é o da organização, não o de UTC", () => {
-  it("23h de Brasília ainda é dia 15, embora em UTC já seja 16", () => {
-    expect(diaNoFuso(NOITE_DE_BRASILIA, SP)).toEqual({ ano: 2026, mes: 10, dia: 15 });
-    expect(diaNoFuso(NOITE_DE_BRASILIA, "UTC")).toEqual({ ano: 2026, mes: 10, dia: 16 });
+describe("diaNoFuso — the calendar day is that of the organization, not UTC", () => {
+  it("11pm in Brasília is still the 15th, although in UTC it is already the 16th", () => {
+    expect(diaNoFuso(NIGHT_OF_BRASILIA, SP)).toEqual({ ano: 2026, mes: 10, dia: 15 });
+    expect(diaNoFuso(NIGHT_OF_BRASILIA, "UTC")).toEqual({ ano: 2026, mes: 10, dia: 16 });
   });
 
-  it("fuso inválido ou ausente cai no padrão do produto, sem lançar", () => {
-    expect(diaNoFuso(MEIO_DIA, "Marte/Olympus")).toEqual({ ano: 2026, mes: 10, dia: 15 });
-    expect(diaNoFuso(MEIO_DIA, null)).toEqual({ ano: 2026, mes: 10, dia: 15 });
-    expect(diaNoFuso(MEIO_DIA, undefined)).toEqual({ ano: 2026, mes: 10, dia: 15 });
+  it("invalid or missing spindle falls into the product default, without launching", () => {
+    expect(diaNoFuso(MEDIUM_DAY, "Marte/Olympus")).toEqual({ ano: 2026, mes: 10, dia: 15 });
+    expect(diaNoFuso(MEDIUM_DAY, null)).toEqual({ ano: 2026, mes: 10, dia: 15 });
+    expect(diaNoFuso(MEDIUM_DAY, undefined)).toEqual({ ano: 2026, mes: 10, dia: 15 });
   });
 });
 
-describe("diaDoValor — o que conta como data", () => {
-  it("aceita data pura e ISO com hora", () => {
+describe("diaOfValor — what counts as a date", () => {
+  it("accepts pure date and ISO with time", () => {
     expect(diaDoValor("2026-10-15")).toEqual({ ano: 2026, mes: 10, dia: 15 });
     expect(diaDoValor("2026-10-15T23:30:00-03:00")).toEqual({ ano: 2026, mes: 10, dia: 15 });
     expect(diaDoValor(" 2026-10-15 ")).toEqual({ ano: 2026, mes: 10, dia: 15 });
   });
 
-  it("recusa data IMPOSSÍVEL em vez de normalizar em silêncio", () => {
-    // `Date.UTC` viraria 3 de março e a regra passaria a valer sobre uma data
-    // que não existe.
+  it("refuses IMPOSSIBLE date instead of normalizing in silence", () => {
+
+
     expect(diaDoValor("2026-02-31")).toBeNull();
     expect(diaDoValor("2026-13-01")).toBeNull();
   });
 
-  it("recusa o que não é data", () => {
+  it("refuses what is not a date", () => {
     expect(diaDoValor(undefined)).toBeNull();
     expect(diaDoValor(null)).toBeNull();
     expect(diaDoValor("")).toBeNull();
@@ -52,58 +52,58 @@ describe("diaDoValor — o que conta como data", () => {
   });
 });
 
-describe("passou_ha — o período de teste terminou?", () => {
-  const fimDoTeste = (data: string, dias: number, agora = MEIO_DIA) =>
-    avaliarDataRelativa({ valor: data, op: "passou_ha", dias, agora, fuso: SP });
+describe("passed_ha — has the trial period ended?", () => {
+  const endTest = (data: string, days: number, now = MEDIUM_DAY) =>
+    avaliarDataRelativa({ valor: data, op: "passou_ha", dias: days, agora: now, fuso: SP });
 
-  it("A DATA DE TÉRMINO É HOJE e o prazo é 0: TERMINOU", () => {
-    expect(fimDoTeste("2026-10-15", 0)).toBe(true);
+  it("THE END DATE IS TODAY and the deadline is 0: FINISHED", () => {
+    expect(endTest("2026-10-15", 0)).toBe(true);
   });
 
-  it("termina hoje às 23h locais: ainda é hoje, e terminou", () => {
-    expect(fimDoTeste("2026-10-15", 0, NOITE_DE_BRASILIA)).toBe(true);
+  it("ends today at 11pm local: it's still today, and it's over", () => {
+    expect(endTest("2026-10-15", 0, NIGHT_OF_BRASILIA)).toBe(true);
   });
 
-  it("termina amanhã: NÃO terminou — e é aqui que o fuso decide", () => {
-    expect(fimDoTeste("2026-10-16", 0)).toBe(false);
-    // Às 23h de Brasília, em UTC já é dia 16; lido em UTC, um teste que termina
-    // no dia 16 leria como terminado três horas antes da hora.
-    expect(fimDoTeste("2026-10-16", 0, NOITE_DE_BRASILIA)).toBe(false);
+  it("ends tomorrow: NOT finished — and this is where the spindle decides", () => {
+    expect(endTest("2026-10-16", 0)).toBe(false);
+
+
+    expect(endTest("2026-10-16", 0, NIGHT_OF_BRASILIA)).toBe(false);
     expect(
       avaliarDataRelativa({
         valor: "2026-10-16",
         op: "passou_ha",
         dias: 0,
-        agora: NOITE_DE_BRASILIA,
+        agora: NIGHT_OF_BRASILIA,
         fuso: "UTC",
       }),
     ).toBe(true);
   });
 
-  it("passou há 3 dias: cumpre prazo de 0, 1, 2 e 3; não cumpre 4", () => {
-    expect(fimDoTeste("2026-10-12", 0)).toBe(true);
-    expect(fimDoTeste("2026-10-12", 3)).toBe(true);
-    expect(fimDoTeste("2026-10-12", 4)).toBe(false);
+  it("passed 3 days ago: meets deadline of 0, 1, 2 and 3; does not comply 4", () => {
+    expect(endTest("2026-10-12", 0)).toBe(true);
+    expect(endTest("2026-10-12", 3)).toBe(true);
+    expect(endTest("2026-10-12", 4)).toBe(false);
   });
 });
 
-describe("falta_para — o toque ANTES do vencimento", () => {
-  const falta = (data: string, dias: number) =>
-    avaliarDataRelativa({ valor: data, op: "falta_para", dias, agora: MEIO_DIA, fuso: SP });
+describe("default_to — the touch BEFORE the due date", () => {
+  const missing = (data: string, days: number) =>
+    avaliarDataRelativa({ valor: data, op: "falta_para", dias: days, agora: MEDIUM_DAY, fuso: SP });
 
-  it("faltam 3 dias: cumpre 0, 1, 2 e 3; não cumpre 4", () => {
-    expect(falta("2026-10-18", 3)).toBe(true);
-    expect(falta("2026-10-18", 4)).toBe(false);
-    expect(falta("2026-10-18", 0)).toBe(true);
+  it("3 days left: complete 0, 1, 2 and 3; does not comply 4", () => {
+    expect(missing("2026-10-18", 3)).toBe(true);
+    expect(missing("2026-10-18", 4)).toBe(false);
+    expect(missing("2026-10-18", 0)).toBe(true);
   });
 
-  it("data que já passou não cumpre nenhum prazo futuro", () => {
-    expect(falta("2026-10-10", 0)).toBe(false);
+  it("date that has already passed does not meet any future deadline", () => {
+    expect(missing("2026-10-10", 0)).toBe(false);
   });
 });
 
-describe("ausência e lixo NÃO autorizam envio", () => {
-  const casos: Array<[string, unknown]> = [
+describe("absence and garbage DO NOT authorize sending", () => {
+  const cases: Array<[string, unknown]> = [
     ["campo nunca preenchido", undefined],
     ["campo apagado", null],
     ["texto vazio", ""],
@@ -113,36 +113,36 @@ describe("ausência e lixo NÃO autorizam envio", () => {
     ["objeto", { quando: "2026-10-15" }],
   ];
 
-  for (const [nome, valor] of casos) {
-    it(`${nome}: as DUAS direções respondem false`, () => {
-      expect(avaliarDataRelativa({ valor, op: "passou_ha", dias: 0, agora: MEIO_DIA, fuso: SP })).toBe(false);
-      expect(avaliarDataRelativa({ valor, op: "falta_para", dias: 0, agora: MEIO_DIA, fuso: SP })).toBe(false);
+  for (const [name, value] of cases) {
+    it(`${name}: BOTH directions respond false`, () => {
+      expect(avaliarDataRelativa({ valor: value, op: "passou_ha", dias: 0, agora: MEDIUM_DAY, fuso: SP })).toBe(false);
+      expect(avaliarDataRelativa({ valor: value, op: "falta_para", dias: 0, agora: MEDIUM_DAY, fuso: SP })).toBe(false);
     });
   }
 
-  it("prazo que não é número de 0 para cima também responde false", () => {
-    const base = { valor: "2026-10-01", op: "passou_ha" as const, agora: MEIO_DIA, fuso: SP };
+  it("term that is not a number from 0 upwards also responds false", () => {
+    const base = { valor: "2026-10-01", op: "passou_ha" as const, agora: MEDIUM_DAY, fuso: SP };
     expect(avaliarDataRelativa({ ...base, dias: -1 })).toBe(false);
     expect(avaliarDataRelativa({ ...base, dias: "dois" })).toBe(false);
     expect(avaliarDataRelativa({ ...base, dias: Number.NaN })).toBe(false);
   });
 });
 
-describe("o contrato da regra no grafo", () => {
+describe("the rule contract in the graph", () => {
   const base = { field: "lead_date", op: "passou_ha", value: 0, key: "fim_teste" };
 
-  it("aceita a regra do caso real", () => {
+  it("accepts the rule of the real case", () => {
     expect(conditionCheckSchema.safeParse(base).success).toBe(true);
   });
 
-  it("ACEITA rascunho sem o campo preenchido — quem exige é o publish", () => {
-    const { key: _key, ...semKey } = base;
-    expect(conditionCheckSchema.safeParse(semKey).success).toBe(true);
+  it("ACCEPT draft without the field filled in — the publisher demands it", () => {
+    const { key: keyLocal, ...withoutKey } = base;
+    expect(conditionCheckSchema.safeParse(withoutKey).success).toBe(true);
     expect(conditionCheckSchema.safeParse({ ...base, key: "   " }).success).toBe(true);
     expect(conditionCheckSchema.safeParse({ ...base, key: "" }).success).toBe(true);
   });
 
-  it("chave vazia passa no rascunho e é o publish que recusa, com a frase própria", async () => {
+  it("empty key passes in the draft and it is the publish that refuses, with its own phrase", async () => {
     const { validateFlowForPublish } = await import("../../lib/followup/validate-publish");
     const graph = {
       nodes: [
@@ -164,57 +164,57 @@ describe("o contrato da regra no grafo", () => {
     };
     const r = validateFlowForPublish(graph as never, {} as never);
     expect(r.ok).toBe(false);
-    const erro = r.ok ? undefined : r.errors.find((e) => e.code === "campo_de_data_ausente");
-    expect(erro?.message).toBe("Regra 1: choose the deal field that holds the date.");
+    const error = r.ok ? undefined : r.errors.find((e) => e.code === "campo_de_data_ausente");
+    expect(error?.message).toBe("Regra 1: choose the deal field that holds the date.");
   });
 
-  it("chave longa demais reprova com frase em português, não com o erro cru do zod", () => {
+  it("too long key fails with sentence in Portuguese, not with zod's raw error", () => {
     const r = conditionCheckSchema.safeParse({ ...base, key: "x".repeat(61) });
     expect(r.success).toBe(false);
     if (!r.success) expect(r.error.issues[0]?.message).toBe("Field name too long: at most 60 characters.");
   });
 
-  it("recusa regra de data com operador que não é de data", () => {
+  it("refuses date rule with non-date operator", () => {
     expect(conditionCheckSchema.safeParse({ ...base, op: "eq" }).success).toBe(false);
   });
 
-  it("recusa operador de data em campo que não é de data", () => {
+  it("refuses date operator in non-date field", () => {
     expect(
       conditionCheckSchema.safeParse({ field: "tag", op: "passou_ha", value: 0 }).success,
     ).toBe(false);
   });
 
-  it("ACEITA prazo em texto no rascunho — limpar o campo para redigitar passa por vazio", () => {
-    // Pelo mesmo motivo da chave: `trocarValor` grava o texto cru enquanto não
-    // é um inteiro, e o publish recusa com `check_value_not_number`.
+  it("ACCEPT deadline in text in draft — clearing the field for retyping passes as empty", () => {
+
+
     expect(conditionCheckSchema.safeParse({ ...base, value: "0" }).success).toBe(true);
     expect(conditionCheckSchema.safeParse({ ...base, value: "" }).success).toBe(true);
   });
 
-  it("as regras antigas continuam válidas, sem key", () => {
+  it("the old rules remain valid, without key", () => {
     expect(
       conditionCheckSchema.safeParse({ field: "lead_stage", op: "eq", value: "abc" }).success,
     ).toBe(true);
   });
 });
 
-describe("a regra tem frase legível (nada de uuid cru na tela)", () => {
-  it("ehOpDeData reconhece só os dois", () => {
+describe("the rule has a readable sentence (no raw uuid on the screen)", () => {
+  it("ehOpDeData only recognizes both", () => {
     expect(ehOpDeData("passou_ha")).toBe(true);
     expect(ehOpDeData("falta_para")).toBe(true);
     expect(ehOpDeData("eq")).toBe(false);
   });
 
-  it("prazo 0 é dito como «hoje ou já passou», não como «há 0 dias»", () => {
+  it("deadline 0 is said as «today or already past», not as «0 days ago»", () => {
     expect(comparador("lead_date", "passou_ha").frase(0)).toBe("The field's date is today or has already passed");
   });
 
-  it("singular e plural do prazo", () => {
+  it("singular and plural of the term", () => {
     expect(comparador("lead_date", "passou_ha").frase(1)).toContain("1 dia ");
     expect(comparador("lead_date", "passou_ha").frase(3)).toContain("3 dias");
   });
 
-  it("os dois operadores são OFERECIDOS na regra de data e vetados nas outras", () => {
+  it("both operators are OFFERED in the date rule and vetoed in the others", () => {
     expect(comparador("lead_date", "passou_ha").oferecido).toBe(true);
     expect(comparador("lead_date", "falta_para").oferecido).toBe(true);
     expect(comparador("tag", "passou_ha").oferecido).toBe(false);
@@ -222,8 +222,8 @@ describe("a regra tem frase legível (nada de uuid cru na tela)", () => {
   });
 });
 
-describe("o publish recusa regra de data mal montada", () => {
-  it("regra sem o campo do negócio é recusada com código próprio", async () => {
+describe("publish refuses poorly assembled date rule", () => {
+  it("rule without the business field is rejected with its own code", async () => {
     const { validateFlowForPublish } = await import("../../lib/followup/validate-publish");
     const graph = {
       nodes: [
@@ -248,7 +248,7 @@ describe("o publish recusa regra de data mal montada", () => {
     if (!r.ok) expect(r.errors.some((e) => e.code === "campo_de_data_ausente")).toBe(true);
   });
 
-  it("com o campo preenchido, a regra de data não é motivo de recusa", async () => {
+  it("with the field filled in, the date rule is not a reason for refusal", async () => {
     const { validateFlowForPublish } = await import("../../lib/followup/validate-publish");
     const graph = {
       nodes: [
@@ -272,17 +272,17 @@ describe("o publish recusa regra de data mal montada", () => {
       ],
     };
     const r = validateFlowForPublish(graph as never, {} as never);
-    const codigos = r.ok ? [] : r.errors.map((e) => e.code);
-    expect(codigos).not.toContain("campo_de_data_ausente");
-    expect(codigos).not.toContain("empty_check_value");
-    // `0` dias é o caso mais comum e não pode cair no "valor vazio".
-    expect(codigos).not.toContain("check_value_not_number");
+    const codes = r.ok ? [] : r.errors.map((e) => e.code);
+    expect(codes).not.toContain("campo_de_data_ausente");
+    expect(codes).not.toContain("empty_check_value");
+
+    expect(codes).not.toContain("check_value_not_number");
   });
 });
 
-describe("o publish recusa o que o rascunho deixa passar", () => {
-  /** Grafo mínimo válido com UMA regra de data, para medir só a regra. */
-  function grafoComRegra(check: Record<string, unknown>) {
+describe("the publish rejects what the draft allows to pass", () => {
+
+  function graphWithRule(check: Record<string, unknown>) {
     return {
       nodes: [
         { id: "t", type: "trigger", label: "Começo", position: { x: 0, y: 0 }, config: {} },
@@ -303,26 +303,26 @@ describe("o publish recusa o que o rascunho deixa passar", () => {
     };
   }
 
-  const codigos = async (check: Record<string, unknown>) => {
+  const codes = async (check: Record<string, unknown>) => {
     const { validateFlowForPublish } = await import("../../lib/followup/validate-publish");
-    const r = validateFlowForPublish(grafoComRegra(check) as never, {} as never);
+    const r = validateFlowForPublish(graphWithRule(check) as never, {} as never);
     return r.ok ? [] : r.errors.map((e) => e.code);
   };
 
-  it("prazo em texto é recusado NO PUBLISH", async () => {
-    expect(await codigos({ field: "lead_date", op: "passou_ha", value: "", key: "fim_teste" })).toContain(
+  it("deadline in text is refused NO PUBLISH", async () => {
+    expect(await codes({ field: "lead_date", op: "passou_ha", value: "", key: "fim_teste" })).toContain(
       "check_value_not_number",
     );
   });
 
-  it("prazo negativo é recusado NO PUBLISH", async () => {
-    expect(await codigos({ field: "lead_date", op: "passou_ha", value: -1, key: "fim_teste" })).toContain(
+  it("Negative deadline is refused NO PUBLISH", async () => {
+    expect(await codes({ field: "lead_date", op: "passou_ha", value: -1, key: "fim_teste" })).toContain(
       "check_value_not_number",
     );
   });
 
-  it("chave só com espaços é recusada NO PUBLISH", async () => {
-    expect(await codigos({ field: "lead_date", op: "passou_ha", value: 0, key: "   " })).toContain(
+  it("key with only spaces is refused NO PUBLISH", async () => {
+    expect(await codes({ field: "lead_date", op: "passou_ha", value: 0, key: "   " })).toContain(
       "campo_de_data_ausente",
     );
   });

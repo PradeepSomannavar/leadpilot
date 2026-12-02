@@ -4,22 +4,21 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 
-interface ModoArgs {
+interface ModeArgs {
   conversation_id: string;
   ligado: boolean;
 }
 
-interface ModoResponse {
+interface ModeResponse {
   data: { ai_com_dono: boolean; dono_preservado: string | null };
 }
 
-/** Liga/desliga o modo "IA com o dono" nesta conversa (#3967). */
 export function useIaComDono() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: async (args: ModoArgs) =>
-      apiClient.post<ModoResponse>(`/api/v1/conversations/${args.conversation_id}/ia-com-dono`, {
+    mutationFn: async (args: ModeArgs) =>
+      apiClient.post<ModeResponse>(`/api/v1/conversations/${args.conversation_id}/ia-com-dono`, {
         ligado: args.ligado,
       }),
     onError: (err) => showApiError(err),

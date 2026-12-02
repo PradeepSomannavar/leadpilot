@@ -7,14 +7,13 @@ vi.mock("@/lib/supabase/browser", () => ({ resetRealtimeAuthentication: vi.fn() 
 
 const reload = vi.fn();
 const original = window.location;
-const DOCUMENTO_COMECOU_HA_MS = 5000;
+const DOCUMENT_STARTED_HAS_MS = 5000;
 
 beforeEach(() => {
   reload.mockReset();
   localStorage.clear();
   sessionStorage.clear();
-  vi.spyOn(performance, "now").mockReturnValue(DOCUMENTO_COMECOU_HA_MS);
-  // `window.location.reload` não é substituível direto no jsdom.
+  vi.spyOn(performance, "now").mockReturnValue(DOCUMENT_STARTED_HAS_MS);
   Object.defineProperty(window, "location", { configurable: true, value: { ...original, reload } });
 });
 afterEach(() => {
@@ -22,87 +21,81 @@ afterEach(() => {
   Object.defineProperty(window, "location", { configurable: true, value: original });
 });
 
-const montar = () => render(<OrganizationTransitionProvider><p>Tela</p></OrganizationTransitionProvider>);
+const mount = () => render(<OrganizationTransitionProvider><p>Tela</p></OrganizationTransitionProvider>);
 
-describe("aviso de troca de acompanhamento dado antes da hidratação", () => {
-  it("aviso gravado depois de o documento começar: recarrega uma vez ao montar", () => {
+describe("Tracking-switch notice issued before hydration", () => {
+  it("A notice stored after the document starts reloads once on mount", () => {
     localStorage.setItem(AVISO, String(Date.now() - 1000));
-    montar();
+    mount();
     expect(reload).toHaveBeenCalledOnce();
     expect(screen.getByTestId("organization-transition").textContent).toBe("Updating support session…");
   });
 
-  it("aviso anterior ao documento: ele já nasceu com o contexto novo e não recarrega", () => {
-    localStorage.setItem(AVISO, String(Date.now() - DOCUMENTO_COMECOU_HA_MS - 1000));
-    montar();
+  it("A notice predating the document does not reload because the document already has new context", () => {
+    localStorage.setItem(AVISO, String(Date.now() - DOCUMENT_STARTED_HAS_MS - 1000));
+    mount();
     expect(reload).not.toHaveBeenCalled();
     expect(screen.queryByTestId("organization-transition")).toBeNull();
   });
 
-  it("aviso gravado por esta mesma aba: não recarrega, mesmo que o relógio diga posterior", () => {
+  it("A notice stored by this same tab does not reload even if the clock says it is later", () => {
     notifySupportTransition();
-    montar();
+    mount();
     expect(reload).not.toHaveBeenCalled();
     expect(screen.queryByTestId("organization-transition")).toBeNull();
   });
 
-  it("aviso de outra aba depois do desta: volta a recarregar", () => {
+  it("Another tab's notice newer than this tab's notice reloads again", () => {
     notifySupportTransition();
     localStorage.setItem(AVISO, String(Date.now() + 1));
-    montar();
+    mount();
     expect(reload).toHaveBeenCalledOnce();
   });
 
-  it("sem aviso nenhum: não recarrega", () => {
-    montar();
+  it("Without any notice, does not reload", () => {
+    mount();
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("armazenamento bloqueado: monta sem derrubar a tela e sem recarregar", () => {
+  it("Blocked storage mounts without crashing or reloading", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new DOMException("bloqueado", "SecurityError"); });
-    montar();
+    mount();
     expect(screen.getByText("Tela")).toBeTruthy();
     expect(reload).not.toHaveBeenCalled();
   });
 });
 
-describe("aba vizinha: a recarga do evento storage abre um documento só", () => {
-  it("o documento aberto pela recarga do evento não recarrega uma segunda vez", () => {
-    const documentoA = montar();
-    const agora = Date.now();
-    const carimbo = String(agora); // a outra aba encerra o acompanhamento
-    localStorage.setItem(AVISO, carimbo);
-    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: AVISO, newValue: carimbo })); });
-    // A recarga legítima acontece uma vez — e a aba marca o carimbo que tratou.
+describe("Neighboring tab: storage-event reload opens only one document", () => {
+  it("The document opened by event reload does not reload a second time", () => {
+    const documentA = mount();
+    const nowLocal = Date.now();
+    const timestamp = String(nowLocal);
+    localStorage.setItem(AVISO, timestamp);
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: AVISO, newValue: timestamp })); });
     expect(reload).toHaveBeenCalledOnce();
-    expect(sessionStorage.getItem(AVISO)).toBe(carimbo);
-    documentoA.unmount(); // a recarga troca o documento; a sessionStorage fica
+    expect(sessionStorage.getItem(AVISO)).toBe(timestamp);
+    documentA.unmount();
 
     reload.mockClear();
-    // Documento B, na MESMA aba: começou 0,2 ms ANTES do carimbo — a margem
-    // negativa do trace. Relógio congelado para a conta não derivar.
     vi.spyOn(performance, "now").mockReturnValue(0.2);
-    vi.spyOn(Date, "now").mockReturnValue(agora);
-    expect(Date.now() - performance.now() - Number(carimbo)).toBeLessThanOrEqual(0);
-    montar();
-    // Sem o carimbo, a comparação de relógio diria "aviso posterior" e B
-    // recarregaria: dois documentos. Com ele, um só.
+    vi.spyOn(Date, "now").mockReturnValue(nowLocal);
+    expect(Date.now() - performance.now() - Number(timestamp)).toBeLessThanOrEqual(0);
+    mount();
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("um aviso mais novo, dado depois do tratado, ainda recarrega a aba", () => {
-    const documentoA = montar();
-    const carimbo = String(Date.now());
-    localStorage.setItem(AVISO, carimbo);
-    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: AVISO, newValue: carimbo })); });
-    documentoA.unmount();
-    montar(); // documento B nasce sem recarregar de novo
+  it("A newer notice issued after the handled notice still reloads the tab", () => {
+    const documentALocal = mount();
+    const timestampLocal = String(Date.now());
+    localStorage.setItem(AVISO, timestampLocal);
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: AVISO, newValue: timestampLocal })); });
+    documentALocal.unmount();
+    mount();
 
     reload.mockClear();
-    const carimboNovo = String(Date.now() + 1); // outro encerramento, minutos depois
-    localStorage.setItem(AVISO, carimboNovo);
-    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: AVISO, newValue: carimboNovo })); });
-    // O aviso legítimo continua valendo: tratar um carimbo não cala os próximos.
+    const timestampNew = String(Date.now() + 1);
+    localStorage.setItem(AVISO, timestampNew);
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: AVISO, newValue: timestampNew })); });
     expect(reload).toHaveBeenCalledOnce();
   });
 });

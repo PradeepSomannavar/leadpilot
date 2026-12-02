@@ -1,48 +1,48 @@
-# Módulos opcionais **por empresa** — ligar por tenant, sem subir instalação por cliente
+# Optional modules **per company** — connect per tenant, without installing per customer
 
-Issue: #3868. Base medida: `origin/main` **`9a1467d02a`** (31/10/2026). Este plano **não autoriza merge nem deploy**: descreve o desenho, entrega o código da fatia 1 e explicita as decisões que são do mantenedor.
+Issue: #3868. Measured base: `origin/main` **`9a1467d02a`** (10/31/2026). This plan **does not authorize merge or deploy**: it describes the design, delivers the code for slice 1 and explains the decisions that belong to the maintainer.
 
-## 1. O pedido, em uma frase
+## 1. The request, in one sentence
 
-Hoje `/admin/sistema` liga um módulo **para a instalação inteira** — "vale para todas as empresas hospedadas aqui". Quem revende quer **escolher o cliente**: ligar `crm_b2b` para a empresa A e não para a B, sem subir uma VPS por cliente.
+Today `/admin/sistema` connects a module **for the entire installation** — "applies to all companies hosted here". Those who resell want to **choose the customer**: call `crm_b2b` to company A and not to B, without raising a VPS per customer.
 
-## 2. Por que isso importa num SaaS multi-tenant
+## 2. Why this matters in a multi-tenant SaaS
 
-Não é simetria de tela. É o que separa "instalação com várias empresas dentro" de **produto vendável por assinatura**:
+It's not screen symmetry. This is what separates "installation with several companies inside" from **product sellable by subscription**:
 
-| O que muda na prática | Hoje | Com a fatia 1 |
+| What changes in practice | Today | With slice 1 |
 |---|---|---|
-| **Comercial** | o módulo é do servidor: ligar para um cliente é ligar para todos — não existe plano "com B2B" e "sem B2B" no mesmo servidor | cada empresa tem o seu conjunto; o plano pode ser diferente por cliente |
-| **Risco** | um módulo que abre porta (banco externo, IA, cobrança) só pode ser liberado globalmente — o cliente que não paga por ele também o recebe | o módulo abre só onde foi vendido; a superfície de risco acompanha o contrato |
-| **Onboarding** | cliente novo entra no servidor com o que o servidor tem | entra com o que **ele** contratou; sem desligar nada de ninguém |
-| **Suporte** | "desliga essa função que eu não uso" vira decisão de servidor e afeta os outros clientes | é uma linha na empresa dele |
-| **Custo** | não há como oferecer versão reduzida sem separar servidor | o mesmo servidor hospeda planos diferentes — a infraestrutura é compartilhada de verdade |
-| **LGPD/isolamento** | módulo ligado globalmente processa dado de empresa que não o contratou | o dado só é processado onde o módulo está ligado |
-| **Evolução** | toda feature opcional nova é uma decisão global e irreversível na prática | feature nova nasce desligada e é vendida por empresa |
+| **Commercial** | the module is server-side: calling one client is calling everyone — there is no plan "with B2B" and "without B2B" on the same server | each company has its own set; plan may differ per client |
+| **Risk** | a module that opens doors (external banking, AI, billing) can only be released globally — the customer who does not pay for it also receives it | the module only opens where it was sold; the risk surface accompanies the contract |
+| **Onboarding** | new client enters the server with what the server has | enters with what **he** hired; without disconnecting anything from anyone |
+| **Support** | "turn off this function that I don't use" becomes a server decision and affects other clients | is a line in his company |
+| **Cost** | there is no way to offer a reduced version without separate server | the same server hosts different plans — the infrastructure is truly shared |
+| **LGPD/isolation** | globally connected module processes data from a company that did not hire it | the data is only processed where the module is connected |
+| **Evolution** | every new optional feature is a global and irreversible decision in practice | new feature is born offline and is sold by company |
 
-O argumento decisivo é o segundo: **hoje o interruptor é global porque o gate não conhece a organização** (`lib/instalacao/modulos.ts:195`). Enquanto for assim, "plano por cliente" é impossível sem separar servidor — que é justamente o que um SaaS multi-tenant não quer.
+The decisive argument is the second: **today the switch is global because the gate does not know the organization** (`lib/instalacao/modulos.ts:195`). As long as this is the case, "per-client plan" is impossible without separate servers — which is exactly what a multi-tenant SaaS doesn't want.
 
-## 3. O estado medido
+## 3. The measured state
 
-| Peça | Onde | Fato |
+| Ask | Where | Fact |
 |---|---|---|
-| Gate | `lib/instalacao/modulos.ts:195` | `moduloLigado(db, modulo)` — **sem organização** no parâmetro |
+| Gate | `lib/instalacao/modulos.ts:195` | `moduloLigado(db, modulo)` — **no organization** in parameter |
 | Chamadores | `app/`, `lib/`, `components/` | **60 arquivos** chamam `moduloLigado`/`modulosLigados` |
-| Flags | `platform_config` (0341), `CHAVE_DO_MODULO`:94 | `MODULO_<NOME> = 'ligado'`; ausente/erro ⇒ desligado (**falha fechada**) |
-| Módulos de tabela | `modulos_instalados` + `fn_modulo_instalar` | `honorarios`, `financeiro` (ADR-0002) |
-| Lista | `MODULOS_OPCIONAIS` | 11 flags + 2 de tabela |
-| **Só instalação** | `lib/instalacao/modulos.ts:271` | `MODULOS_SO_DA_INSTALACAO = ["cobranca"]` — **já existe** a noção de módulo que não desce para a empresa |
-| Por empresa | — | **nada**: nenhuma tabela, coluna ou chave em `organizations.settings` |
-| Menu | `lib/navigation/interface.ts:118` | `permitidos()` — um único ponto filtra a navegação |
-| Memo | `lib/instalacao/modulos.ts:210` | `moduloLigadoComMemo`, 30 s, caminho quente do agente |
+| Flags | `platform_config` (0341), `CHAVE_DO_MODULO`:94 | `MODULO_<NOME> = 'ligado'`; missing/error ⇒ off (**closed failure**) |
+| Table modules | `modulos_instalados` + `fn_modulo_instalar` | `honorarios`, `financeiro` (ADR-0002) |
+| List | `MODULOS_OPCIONAIS` | 11 flags + 2 table flags |
+| **Installation only** | `lib/instalacao/modulos.ts:271` | `MODULOS_SO_DA_INSTALACAO = ["cobranca"]` — **already exists** the notion of a module that does not go down to the company |
+| By company | — | **nothing**: no table, column or key in `organizations.settings` |
+| Menu | `lib/navigation/interface.ts:118` | `permitidos()` — single dot filters navigation |
+| Memo | `lib/instalacao/modulos.ts:210` | `moduloLigadoComMemo`, 30 s, agent hot path |
 
-**Três fatos que decidem o desenho:**
+**Three facts that decide the design:**
 
-1. `MODULOS_SO_DA_INSTALACAO` já existe. O desenho não precisa inventar a exceção — precisa **respeitá-la**, e ela é o lugar onde se declara "este módulo não desce".
-2. O gate é **fail-closed** e sem memo na maioria dos caminhos. Um override por empresa não pode virar um `select` a mais por request: a leitura por empresa entra no mesmo `Promise.all` que já existe, e no caminho quente herda o memo.
-3. São 60 chamadores. Um PR que mude os 60 é um big bang irrevisável. A fatia 1 entrega o **dado** e a **decisão**; o enforcement entra por módulo.
+1. `MODULOS_SO_DA_INSTALACAO` already exists. The design does not need to invent the exception — it needs to **respect it**, and it is the place where it declares "this module does not go down".
+2. The gate is **fail-closed** and memoless on most paths. An override per company cannot turn into an extra `select` per request: the reading per company enters the same `Promise.all` that already exists, and on the hot path it inherits the memo.
+3. There are 60 callers. A PR that changes 60 is an irreversible big bang. Slice 1 delivers the **data** and the **decision**; enforcement enters per module.
 
-## 4. As três regras de resolução (e por que essa ordem)
+## 4. The three rules of resolution (and why this order)
 
 ```
 1. instalação desligada  → desligado em TODO lugar   (teto; nunca se contorna por baixo)
@@ -50,25 +50,25 @@ O argumento decisivo é o segundo: **hoje o interruptor é global porque o gate 
 3. sem linha da empresa  → herda a instalação        (ninguém que não configurou sente nada)
 ```
 
-- **A instalação é teto, não piso.** Deixar a empresa ligar o que o dono do servidor não ligou cria porta de rede/credencial que ninguém autorizou — e contradiz a doutrina da 0341 ("só o valor `ligado` liga; linha ausente = desligado"). Se um dia a política virar "piso", muda **uma linha** do resolvedor, não o desenho.
-- **Ausência de linha herda.** É o que garante que a fatia 1 não muda o comportamento de nenhuma instalação existente: sem linha, o resultado é idêntico ao de hoje, bit a bit.
-- **`MODULOS_SO_DA_INSTALACAO` não aceita linha.** `cobranca` decide preço/limite de todos; deixar uma empresa "desligar" a cobrança desligaria o teto de gasto de quem paga. A escrita recusa (422) e o read devolve o valor da instalação.
+- **The installation is a ceiling, not a floor.** Letting the company connect what the server owner did not connect creates a network/credential port that no one authorized — and contradicts the 0341 doctrine ("only the value `ligado` connects; missing line = disconnected"). If one day the policy becomes a "floor", **one line** of the resolver changes, not the design.
+- **Absence of line inherits.** This is what guarantees that slice 1 does not change the behavior of any existing installation: without a line, the result is identical to today's, bit for bit.
+- **`MODULOS_SO_DA_INSTALACAO` does not accept lines.** `cobranca` decides price/limit for everyone; Letting a company "turn off" billing would turn off the spending cap for whoever pays. The write refuses (422) and the read returns the installation value.
 
 ## 5. Global constraints
 
-- **Tripla de banco:** migration nova + bloco idempotente no fim de `supabase/baseline.sql` + linha `-- manifest:` no cabeçalho do `.sql` (`CONTRIBUTING.md:78`). O kit self-host aplica **só o baseline**.
-- **Server-only:** RLS ligada, **sem policy** para `authenticated`; `revoke all … from public, anon, authenticated` + `grant … to service_role` (mesmo molde da `avisos`, migration 9059).
-- **RBAC:** quem escreve é `is_platform_admin` (a tela é `/admin`, não `/app`). Tenant admin **não** liga módulo para si — isso é do dono do servidor enquanto a flag for teto.
-- **Auditoria:** toda escrita entra em `lib/audit/actions.ts` (tipo fechado) — desligar um módulo de uma empresa é mudança de contrato, tem de deixar rastro.
-- **i18n PT+ES obrigatório** em toda string nova (`lib/i18n/dicionario.ts`), inclusive o rótulo de estado.
-- **Zod na borda**, `organization_id` sempre da sessão/param validado — nunca do corpo.
-- **Nada muda para quem não usar:** sem linha, comportamento atual preservado; flag da instalação intocada.
+- **Bank triple:** new migration + idempotent block at the end of `supabase/baseline.sql` + line `-- manifest:` in the header of `.sql` (`CONTRIBUTING.md:78`). The self-host kit applies **only the baseline**.
+- **Server-only:** RLS on, **no policy** for `authenticated`; `revoke all … from public, anon, authenticated` + `grant … to service_role` (same template as `avisos`, migration 9059).
+- **RBAC:** the person writing is `is_platform_admin` (the screen is `/admin`, not `/app`). Tenant admin **doesn't** turn on the module for himself — that's up to the server owner as long as the flag is ceiling.
+- **Audit:** all writing goes into `lib/audit/actions.ts` (closed type) — disconnecting a module from a company is a change of contract, it must leave a trace.
+- **i18n PT+ES mandatory** in every new string (`lib/i18n/dicionario.ts`), including the state label.
+- **Zod on edge**, `organization_id` always from session/param validated — never from body.
+- **Nothing changes for those who don't use:** no line, current behavior preserved; Untouched installation flag.
 
-## 6. Fatia 1 — o dado e a decisão (este PR)
+## 6. Slice 1 — the data and the decision (this PR)
 
-### Tarefa 1 — migration `9084_organizacao_modulos.sql`
+### Task 1 — migration `9084_organizacao_modulos.sql`
 
-> Número medido em `9a1467d02a`: maior sufixo **9083**. Medir **de novo** na hora do PR (`scripts/checar-colisao-de-migration.sh`) — a fila anda ~1 por dia e a colisão se resolve antes, não depois.
+> Number measured in `9a1467d02a`: largest suffix **9083**. Measure **again** at PR time (`scripts/checar-colisao-de-migration.sh`) — the queue moves ~1 per day and the collision is resolved sooner, not later.
 
 ```sql
 -- manifest: Módulo opcional POR EMPRESA — tabela `organization_modules` (organizacao, modulo, estado). O gate de módulo é da instalação (`platform_config`/`modulos_instalados`); esta tabela permite que UMA empresa esteja fora de um módulo que a instalação tem, sem mudar as outras. Server-only: RLS ligada, sem policy; leitura/escrita só pelo service role. Resolução: instalação desligada vence tudo; linha da empresa vence a instalação; sem linha, herda.
@@ -95,15 +95,15 @@ grant select, insert, update, delete on public.organization_modules to service_r
 -- (Sem backfill: a ausência de linha É o comportamento de hoje.)
 ```
 
-### Tarefa 2 — espelho no `baseline.sql`
+### Task 2 — mirror at `baseline.sql`
 
-Mesmo `create table if not exists` + `comment` + `alter … enable row level security` + `revoke`/`grant`, no bloco do fim do arquivo. Sem isso, **instalação nova nasce sem a tabela** e o resolvedor falha fechado (ninguém consegue desligar por empresa). É o erro que o `test:db` pega e o gate não.
+Same as `create table if not exists` + `comment` + `alter … enable row level security` + `revoke`/`grant`, in the block at the end of the file. Without this, **new installation is born without the table** and the resolver fails closed (no one can turn it off per company). It's the error that `test:db` catches and the gate doesn't.
 
-### Tarefa 3 — tipos
+### Task 3 — types
 
 `lib/database.types.ts`: `organization_modules` em `Tables`, Row/Insert/Update (`modulo: string`, `estado: "ligado" | "desligado"`).
 
-### Tarefa 4 — `lib/instalacao/modulos-da-empresa.ts` (novo)
+### Task 4 — `lib/instalacao/modulos-da-empresa.ts` (new)
 
 ```ts
 /**
@@ -207,11 +207,11 @@ export async function moduloLigadoDaEmpresa(
 }
 ```
 
-**Decisão de leitura, escrita à mão no PR:** `modulosDaEmpresa` faz **uma** leitura de `organization_modules` por chamada (a da instalação já é feita hoje). Não há N+1: a tabela tem PK `(organization_id, modulo)`, e a consulta volta com zero a três linhas no caso real.
+**Reading decision, handwritten in the PR:** `modulosDaEmpresa` does **one** reading of `organization_modules` per call (the installation one is already done today). There is no N+1: the table has PK `(organization_id, modulo)`, and the query returns zero to three rows in the real case.
 
 ### Tarefa 5 — escrita + auditoria (`app/actions/admin/updateModuloDaEmpresa.ts`)
 
-Molde: `app/actions/settings/updateModuloDaInstalacao.ts` (mesma validação, mesma revalidação de caminho).
+Molde: `app/actions/settings/updateModuloDaInstalacao.ts` (same validation, same path revalidation).
 
 ```ts
 "use server";
@@ -224,86 +224,86 @@ Molde: `app/actions/settings/updateModuloDaInstalacao.ts` (mesma validação, me
 // 5. revalidatePath("/admin/sistema").
 ```
 
-O `estado: "herdar"` é o que evita a tabela virar lixo: a linha só existe enquanto a empresa difere do padrão.
+The `estado: "herdar"` is what prevents the table from becoming garbage: the line only exists as long as the company differs from the standard.
 
-### Tarefa 6 — UI: bloco "Por empresa" em `/admin/sistema`
+### Task 6 — UI: "By company" block in `/admin/sistema`
 
-Na página `app/admin/(protected)/sistema/page.tsx`, **quarto** bloco (depois de Módulos, Comportamento e Depende do servidor):
+On page `app/admin/(protected)/sistema/page.tsx`, **fourth** block (after Modules, Behavior and Server Depends):
 
-- `<select>` de empresa (as 50 primeiras por nome; busca quando passar disso — a mesma query de `/admin/tenants`).
-- Para a empresa escolhida, a lista de `MODULOS_OPCIONAIS` com **três** estados: **herda** (padrão), **ligado**, **desligado** — e um selo "só da instalação" nos de `MODULOS_SO_DA_INSTALACAO` (sem interruptor, com o motivo).
-- Reusa `FormularioDeModulos` (`_form.tsx:418`) para o desenho do interruptor; o que muda é o `onChange` (três estados) e o alvo (empresa).
-- **A frase da tela muda junto:** "Tudo o que se liga e desliga nesta instalação, num lugar só. Vale para todas as empresas hospedadas aqui." → acrescentar ", e o que cada empresa usa pode ser ajustado abaixo". Texto atual passa a ser mentira no dia em que a fatia 1 entrar.
-- i18n PT+ES das strings novas; `tests/unit/recursos-opcionais-catalogo.test.ts` continua verde (a lista não muda).
+- `<select>` of company (the first 50 by name; search when beyond that — the same query as `/admin/tenants`).
+- For the chosen company, the list of `MODULOS_OPCIONAIS` with **three** states: **inherit** (default), **on**, **off** — and an "installation only" seal on those of `MODULOS_SO_DA_INSTALACAO` (without switch, with the reason).
+- Reuses `FormularioDeModulos` (`_form.tsx:418`) for the switch design; what changes is the `onChange` (three states) and the target (company).
+- **The phrase on the screen changes together:** "Everything that is turned on and off in this installation, in one place. It applies to all companies hosted here." → add ", and what each company uses can be adjusted below". Current text becomes a lie on the day slice 1 enters.
+- i18n PT+ES of new strings; `tests/unit/recursos-opcionais-catalogo.test.ts` remains green (the list does not change).
 
-### Tarefa 7 — provas
+### Task 7 — tests
 
-`tests/invariants/modulos-por-empresa.test.ts` (4 casos, Postgres real):
+`tests/invariants/modulos-por-empresa.test.ts` (4 cases, Postgres real):
 
-1. **instalação ligada + empresa `desligado`** → `moduloLigadoDaEmpresa` nega, e `moduloLigado` (instalação) continua positivo — as duas perguntas são diferentes.
-2. **empresa sem linha** → resultado **idêntico** a `modulosLigados(db)` (o teste compara as duas listas, não só "contém").
-3. **instalação desligada + empresa `ligado`** → nega (teto). É o caso que prova que a empresa não contorna o servidor.
-4. **migration roda duas vezes** e a tabela existe no `baseline.sql` com RLS ligada e **sem policy** (`pg_policies` vazio para ela).
+1. **installation connected + company `desligado`** → `moduloLigadoDaEmpresa` denies, and `moduloLigado` (installation) remains positive — the two questions are different.
+2. **company without line** → result **identical** to `modulosLigados(db)` (the test compares the two lists, not just "contains").
+3. **installation turned off + company `ligado`** → denies (ceiling). This is the case that proves that the company does not bypass the server.
+4. **migration runs twice** and the table exists in `baseline.sql` with RLS turned on and **no policy** (`pg_policies` empty for it).
 
-`tests/unit/modulos-por-empresa-contratos.test.ts`: `estado: "herdar"` vira `delete` (não upsert); `cobranca` recusa escrita; `organization_id` fora do corpo é recusado.
+`tests/unit/modulos-por-empresa-contratos.test.ts`: `estado: "herdar"` becomes `delete` (not upsert); `cobranca` written refusal; `organization_id` outside the body is refused.
 
 ## 7. Fatia 2 — enforcement, sem big bang
 
-Ordem = a distância do usuário:
+Order = distance from user:
 
-1. **Menu** (`lib/navigation/interface.ts:118` `permitidos()`): passa a receber `organizationId` e usar `modulosDaEmpresa`. É **um** arquivo e é a mudança visível — o módulo some da navegação daquela empresa.
-2. **Rotas de API**, módulo a módulo. Os 60 chamadores caem em três baldes:
-   - **~30 rotas de produto** (`app/api/v1/<modulo>/**`) → `moduloLigadoDaEmpresa(db, orgId, …)`, com `orgId` que já vem da sessão hoje;
-   - **~15 telas** (server components) → mesma troca, `orgId` do contexto da requisição;
-   - **~10 caminhos da instalação** (`/admin/**`, `app/actions/settings/updateModuloDaInstalacao.ts`, cron de cobrança) → **continuam** com `moduloLigado`, porque a pergunta deles é sobre o servidor.
-   Cada módulo é um PR pequeno com o seu teste; nenhum exige refactor global.
-3. **Catálogo MCP** (`deModuloDesligado`): recebe a organização da tool call.
-4. **Caminho quente** (`moduloLigadoComMemo`): memo com chave `org:modulo`; sem isso, o turno do agente paga uma leitura por mensagem.
+1. **Menu** (`lib/navigation/interface.ts:118` `permitidos()`): now receives `organizationId` and uses `modulosDaEmpresa`. It's **a** file and it's the visible change — the module disappears from that company's navigation.
+2. **API Routes**, module by module. The 60 callers fall into three buckets:
+   - **~30 product routes** (`app/api/v1/<modulo>/**`) → `moduloLigadoDaEmpresa(db, orgId, …)`, with `orgId` already coming from the session today;
+   - **~15 screens** (server components) → same exchange, `orgId` of the request context;
+   - **~10 installation paths** (`/admin/**`, `app/actions/settings/updateModuloDaInstalacao.ts`, billing cron) → **continue** with `moduloLigado`, because their question is about the server.
+Each module is a small PR with its test; none require global refactor.
+3. **Catalog MCP** (`deModuloDesligado`): receives the organization of the tool call.
+4. **Hot path** (`moduloLigadoComMemo`): memo with key `org:modulo`; Without this, the agent's shift pays for one reading per message.
 
-**Critério de aceite da fatia 2, por módulo:** desligar na empresa A esconde do menu **e** recusa na API da A, e não muda nada na B. Enquanto os dois lados não estiverem trocados para aquele módulo, ele **não** aparece no bloco por empresa (ou aparece com aviso) — tela que mostra o que o servidor nega é pior que tela nenhuma.
+**Acceptance criteria for slice 2, per module:** shutting down in company A hides it from the menu **and** rejects it in A's API, and doesn't change anything in B. As long as the two sides are not switched for that module, it **doesn't** appear in the block by company (or appears with a warning) — the screen that shows what the server denies is worse than no screen at all.
 
-## 8. Fatia 3 — módulos de tabela (fora deste plano)
+## 8. Slice 3 — table modules (outside this plan)
 
-`honorarios` e `financeiro` provisionam **esquema** por instalação (`fn_modulo_instalar`, `fn_financeiro_provisionar`) e entram na catraca de LGPD do #1902. Desligar por empresa aí é decidir o que fazer com dado já provisionado — issue própria, com aviso e backup. Fica declarado fora de propósito.
+`honorarios` and `financeiro` provision **scheme** per installation (`fn_modulo_instalar`, `fn_financeiro_provisionar`) and enter the turnstile of LGPD from #1902. Disconnecting by company means deciding what to do with already provisioned data — own issue, with warning and backup. It is declared out of purpose.
 
 ## 9. Compatibilidade
 
-| Situação | Antes | Depois |
+| Situation | Before | After |
 |---|---|---|
-| Instalação existente, nenhuma linha nova | módulo X ligado na instalação | **idêntico** |
-| Instalação nova | — | tabela existe, vazia; comportamento idêntico |
-| Empresa criada depois | herda | herda |
-| Empresa apagada | — | `on delete cascade` leva as linhas junto |
-| Kit self-host | aplica só o baseline | baseline traz a tabela (tarefa 2) |
+| Existing installation, no new lines | module X connected during installation | **identical** |
+| New installation | — | table exists, empty; identical behavior |
+| Company created later | inherits | inherits |
+| Company deleted | — | `on delete cascade` takes the lines along |
+| Self-host kit | applies only the baseline | baseline brings the table (task 2) |
 
-Nenhum backfill: a ausência de linha **é** o comportamento de hoje.
+No backfill: Linelessness **is** today's behavior.
 
-## 10. Anti-escopo
+## 10. Anti-scope
 
-- Não muda o gate da instalação, nem `platform_config`, nem `modulos_instalados`.
-- Não cria plano/preço por módulo (a tabela é a **base** para isso um dia, não a política).
-- Não permite que admin de tenant ligue módulo para si (enquanto a flag for teto).
-- Não mexe em `cobranca` (declarada só da instalação).
-- Não migra dado nenhum entre empresas.
+- Does not change the installation gate, neither `platform_config` nor `modulos_instalados`.
+- Does not create a plan/price per module (the table is the **base** for this one day, not the policy).
+- Does not allow tenant admin to call module for themselves (while the flag is ceiling).
+- Do not touch `cobranca` (declared only during installation).
+- Does not migrate any data between companies.
 
-## 11. Riscos e mitigação
+## 11. Risks and mitigation
 
-| Risco | Mitigação |
+| Risk | Mitigation |
 |---|---|
-| Alguém achar que desligar apaga dado | texto na tela e no comentário da coluna: **esconde, não apaga**; religar devolve |
-| Ler duas vezes por request | PK + índice implícito; uma consulta por request, no mesmo `Promise.all` |
-| Override virar segunda fonte de verdade | só três estados, `herdar` = `delete`; a instalação continua sendo o teto |
-| Módulo novo em `MODULOS_OPCIONAIS` sem texto | o `Record<ModuloOpcional, …>` do catálogo não compila (mecanismo que já existe) |
-| Empresa "ligar" o que o servidor não tem | regra 1 do resolvedor + teste 3 |
-| Enforcement incompleto (menu sem API) | critério de aceite da fatia 2, por módulo |
+| Does anyone think that turning off erases data | text on the screen and in the column comment: **hide, do not delete**; reconnect returns |
+| Read twice per request | PK + implicit index; one query per request, in the same `Promise.all` |
+| Override become second source of truth | only three states, `herdar` = `delete`; the installation remains the ceiling |
+| New module at `MODULOS_OPCIONAIS` without text | the `Record<ModuloOpcional, …>` of the catalog does not compile (mechanism that already exists) |
+| Company "connect" what the server does not have | solver rule 1 + test 3 |
+| Incomplete enforcement (menu without API) | acceptance criteria for slice 2, per module |
 
-## 12. Perguntas ao mantenedor
+## 12. Questions to the maintainer
 
-1. **A flag da instalação é teto ou padrão?** O plano assume **teto**. Se for piso (empresa pode ligar o que o servidor não ligou), muda uma linha do resolvedor e o risco é credencial/porta de rede fora do controle do dono do servidor.
-2. **Desligar por empresa esconde ou apaga?** O plano assume **esconde**. Apagar merece issue própria.
-3. **Quem pode escrever?** O plano assume **só `is_platform_admin`** (é a tela da instalação). Se o admin da empresa puder se autoatender ("quero desligar o B2B"), é outra decisão — e muda o RBAC da action, não a tabela.
+1. **Is the installation flag ceiling or standard?** The plan assumes **ceiling**. If it is floor (company can connect what the server did not connect), a line in the resolver changes and the risk is credential/network port beyond the control of the server owner.
+2. **Shutting down by company hides or deletes?** The plan assumes **hides**. Deleting deserves its own issue.
+3. **Who can write?** The plan assumes **only `is_platform_admin`** (it's the installation screen). If the company's admin can self-serve ("I want to turn off B2B"), it's another decision — and it changes the RBAC of the action, not the table.
 
-## 13. Como conferir cada afirmação
+## 13. How to check each statement
 
 ```bash
 git show origin/main:lib/instalacao/modulos.ts | sed -n '190,200p'   # assinatura sem org

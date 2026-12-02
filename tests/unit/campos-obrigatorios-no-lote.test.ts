@@ -24,29 +24,29 @@ import { POST } from "@/app/api/v1/leads/bulk/route";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const PIPELINE_ID = "55555555-5555-4555-8555-555555555555";
-const PROPOSTA_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const CARD_A = "44444444-4444-4444-8444-444444444444";
+const PROPOSAL_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const CARD = "44444444-4444-4444-8444-444444444444";
 const CARD_B = "66666666-6666-4666-8666-666666666666";
 
-const CAMPOS_DO_FUNIL = {
+const FIELDS_OF_PIPELINE = {
   fields: [
     {
       key: "concorrente",
       label: "Concorrente",
       type: "text",
-      obrigatorio_em: { etapas: [PROPOSTA_ID] },
+      obrigatorio_em: { etapas: [PROPOSAL_ID] },
     },
   ],
 };
 
-interface Estado {
-  /** `custom_fields` de cada card do lote. */
+interface State {
+
   campos: Record<string, Record<string, unknown>>;
   rpcChamado: boolean;
 }
 
-function clienteStub(estado: Estado) {
-  const leads = [CARD_A, CARD_B].map((id) => ({
+function customerStub(state: State) {
+  const leads = [CARD, CARD_B].map((id) => ({
     id,
     organization_id: ORG_ID,
     tags: [],
@@ -55,11 +55,11 @@ function clienteStub(estado: Estado) {
     contact_id: "66666666-6666-4666-8666-666666666666",
     lost_reason: null,
     won_reason: null,
-    custom_fields: estado.campos[id] ?? {},
+    custom_fields: state.campos[id] ?? {},
   }));
 
   return {
-    from: (tabela: string) => {
+    from: (table: string) => {
       const b = {
         _op: "select" as "select" | "update",
         select: () => b,
@@ -68,28 +68,28 @@ function clienteStub(estado: Estado) {
         in: () => b,
         is: () => b,
         maybeSingle: () =>
-          // A etapa de destino E o settings do funil respondem por aqui.
+
           Promise.resolve({
             data:
-              tabela === "crm_pipelines"
-                ? { settings: CAMPOS_DO_FUNIL }
-                : { id: PROPOSTA_ID, name: "Sent proposal", is_lost: false, is_won: false },
+              table === "crm_pipelines"
+                ? { settings: FIELDS_OF_PIPELINE }
+                : { id: PROPOSAL_ID, name: "Sent proposal", is_lost: false, is_won: false },
             error: null,
           }),
         then: (onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) => {
-          void tabela;
+          void table;
           return Promise.resolve({ data: leads, error: null }).then(onF, onR);
         },
       };
       return b;
     },
-    rpc(nome: string) {
-      if (nome !== "fn_mover_leads_em_lote") {
+    rpc(name: string) {
+      if (name !== "fn_mover_leads_em_lote") {
         return Promise.resolve({ data: null, error: null });
       }
-      estado.rpcChamado = true;
+      state.rpcChamado = true;
       return Promise.resolve({
-        data: [CARD_A, CARD_B].map((id) => ({
+        data: [CARD, CARD_B].map((id) => ({
           lead_id: id,
           from_stage_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
           pipeline_id: PIPELINE_ID,
@@ -111,7 +111,7 @@ function adminStub() {
   return { from: () => chain, rpc: () => Promise.resolve({ data: null, error: null }) };
 }
 
-function sessao(estado: Estado) {
+function session(state: State) {
   const user: AuthUser = {
     id: USER_ID,
     email: "m@example.com",
@@ -125,80 +125,80 @@ function sessao(estado: Estado) {
     void min;
     return { ok: true, user, org: { orgId: ORG_ID, name: "Org", role: "manager" as Role } };
   });
-  vi.mocked(createClient).mockResolvedValue(clienteStub(estado) as never);
+  vi.mocked(createClient).mockResolvedValue(customerStub(state) as never);
   vi.mocked(createAdminClient).mockReturnValue(adminStub() as never);
 }
 
-function pedido() {
+function order() {
   return new NextRequest("http://local/api/v1/leads/bulk", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       action: "move",
-      lead_ids: [CARD_A, CARD_B],
-      params: { stage_id: PROPOSTA_ID },
+      lead_ids: [CARD, CARD_B],
+      params: { stage_id: PROPOSAL_ID },
     }),
   });
 }
 
-describe("mover o lote para uma etapa que exige campo (#1536)", () => {
-  let estado: Estado;
+describe("move the batch to a step that requires a field (#1536)", () => {
+  let state: State;
   beforeEach(() => {
-    estado = { campos: {}, rpcChamado: false };
+    state = { campos: {}, rpcChamado: false };
     vi.clearAllMocks();
   });
 
-  it("card sem o campo: 422 nomeando os cards e o que falta, e a função do banco NÃO roda", async () => {
-    sessao(estado);
-    const res = await POST(pedido());
+  it("card without the field: 422 naming the cards and what is missing, and the bank function DOES NOT run", async () => {
+    session(state);
+    const res = await POST(order());
 
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as {
+    const body = (await res.json()) as {
       error?: {
         code?: string;
         details?: { lead_ids?: string[]; faltando?: Record<string, { chave: string }[]> };
       };
     };
-    expect(corpo.error?.code).toBe("required_fields_missing");
-    // Os DOIS cards estão sem o campo — a recusa nomeia todos, como o irmão
-    // da perda (#917) já fazia.
-    expect(corpo.error?.details?.lead_ids).toEqual([CARD_A, CARD_B]);
-    expect(corpo.error?.details?.faltando?.[CARD_A]).toEqual([
+    expect(body.error?.code).toBe("required_fields_missing");
+
+
+    expect(body.error?.details?.lead_ids).toEqual([CARD, CARD_B]);
+    expect(body.error?.details?.faltando?.[CARD]).toEqual([
       { chave: "concorrente", rotulo: "Concorrente", tipo: "text" },
     ]);
-    expect(estado.rpcChamado).toBe(false);
+    expect(state.rpcChamado).toBe(false);
   });
 
-  it("preenchendo só UM card, a recusa continua — o lote é transação única", async () => {
-    estado.campos[CARD_A] = { concorrente: "ACME" };
-    sessao(estado);
-    const res = await POST(pedido());
+  it("filling out just ONE card, the refusal continues — the batch is a single transaction", async () => {
+    state.campos[CARD] = { concorrente: "ACME" };
+    session(state);
+    const res = await POST(order());
 
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as {
+    const body = (await res.json()) as {
       error?: { details?: { lead_ids?: string[] } };
     };
-    // Quem não passa é listado; quem passa não é movido sozinho (transação).
-    expect(corpo.error?.details?.lead_ids).toEqual([CARD_B]);
-    expect(estado.rpcChamado).toBe(false);
+
+    expect(body.error?.details?.lead_ids).toEqual([CARD_B]);
+    expect(state.rpcChamado).toBe(false);
   });
 
-  it("todos preenchidos: o lote move (controle positivo — a régua não recusa tudo)", async () => {
-    estado.campos[CARD_A] = { concorrente: "ACME" };
-    estado.campos[CARD_B] = { concorrente: "BetaCorp" };
-    sessao(estado);
-    const res = await POST(pedido());
+  it("all filled in: the batch moves (positive control — the ruler does not reject everything)", async () => {
+    state.campos[CARD] = { concorrente: "ACME" };
+    state.campos[CARD_B] = { concorrente: "BetaCorp" };
+    session(state);
+    const res = await POST(order());
 
     expect(res.status).toBe(200);
-    expect(estado.rpcChamado).toBe(true);
+    expect(state.rpcChamado).toBe(true);
   });
 
-  it("funil sem obrigatorio_em segue como hoje (controle do critério 3)", async () => {
-    // Sobrescreve o settings do funil: campo com required antigo, sem exigência.
-    const stub = clienteStub(estado);
+  it("funnel without mandatory_em continues as today (control of criterion 3)", async () => {
+
+    const stub = customerStub(state);
     const original = stub.from;
-    stub.from = ((tabela: string) => {
-      if (tabela === "crm_pipelines") {
+    stub.from = ((table: string) => {
+      if (table === "crm_pipelines") {
         const b = {
           select: () => b,
           eq: () => b,
@@ -215,7 +215,7 @@ describe("mover o lote para uma etapa que exige campo (#1536)", () => {
         };
         return b;
       }
-      return original(tabela);
+      return original(table);
     }) as typeof stub.from;
     vi.mocked(createClient).mockResolvedValue(stub as never);
 
@@ -234,8 +234,8 @@ describe("mover o lote para uma etapa que exige campo (#1536)", () => {
       org: { orgId: ORG_ID, name: "Org", role: "manager" as Role },
     }));
 
-    const res = await POST(pedido());
+    const res = await POST(order());
     expect(res.status).toBe(200);
-    expect(estado.rpcChamado).toBe(true);
+    expect(state.rpcChamado).toBe(true);
   });
 });

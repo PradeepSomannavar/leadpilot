@@ -45,293 +45,293 @@ import {
   type OperadorDaCondicao,
 } from "./vocabulario";
 
-// ─── derivação: schemas Zod ──────────────────────────────────────────────
+
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- introspecção do Zod é
    deliberadamente destipada: o ponto é ler o schema como DADO, não confiar no
    tipo que ele exporta (é justamente o tipo que a sabotagem muda junto). */
 const zod = (schema: unknown): any => schema as any;
 
-/** Valores de um `z.enum`, atravessando o `.default()` quando existe. */
-function valoresDoEnum(campo: unknown): string[] {
-  const s = zod(campo);
-  const alvo = typeof s.unwrap === "function" ? s.unwrap() : s;
-  const opts = alvo.options;
+
+function valuesOfEnum(fieldLocal: unknown): string[] {
+  const s = zod(fieldLocal);
+  const targetLocal = typeof s.unwrap === "function" ? s.unwrap() : s;
+  const opts = targetLocal.options;
   if (!Array.isArray(opts) || opts.length === 0) {
     throw new Error("enum sem options — a introspecção do Zod mudou de forma");
   }
   return opts as string[];
 }
 
-/** Discriminantes de uma `z.discriminatedUnion` (`mode`, `kind`, …). */
-function discriminantes(uniao: unknown, chave: string): string[] {
-  const opts = zod(uniao).options;
+
+function discriminants(union: unknown, key: string): string[] {
+  const opts = zod(union).options;
   if (!Array.isArray(opts) || opts.length === 0) {
-    throw new Error(`união sem options ao ler '${chave}' — a introspecção do Zod mudou de forma`);
+    throw new Error(`união sem options ao ler '${key}' — a introspecção do Zod mudou de forma`);
   }
   return opts.map((o: any) => {
-    const valor = o.shape?.[chave]?.value;
-    if (typeof valor !== "string") throw new Error(`membro da união sem literal '${chave}'`);
-    return valor;
+    const valueLocal = o.shape?.[key]?.value;
+    if (typeof valueLocal !== "string") throw new Error(`membro da união sem literal '${key}'`);
+    return valueLocal;
   });
 }
 
 const checkShape = zod(conditionConfigSchema).shape.checks.element.shape;
 
-const CAMPOS_NO_SCHEMA = valoresDoEnum(checkShape.field);
-const OPERADORES_NO_SCHEMA = valoresDoEnum(checkShape.op);
-const COMBINADORES_NO_SCHEMA = valoresDoEnum(zod(conditionConfigSchema).shape.combinator);
-const ALVOS_NO_SCHEMA = valoresDoEnum(zod(aiClassifyConfigSchema).shape.target);
-const RESULTADOS_NO_SCHEMA = valoresDoEnum(zod(endConfigSchema).shape.outcome);
-const MODOS_DE_ESPERA_NO_SCHEMA = discriminantes(waitConfigSchema, "mode");
-const MODOS_DA_ACAO_NO_SCHEMA = discriminantes(actionConfigSchema, "mode");
-const GATILHOS_NO_SCHEMA = discriminantes(triggerConfigSchema, "kind");
-const RAMIFICACAO_NO_SCHEMA = valoresDoEnum(zod(conditionConfigSchema).shape.branching);
+const FIELDS_IN_SCHEMA = valuesOfEnum(checkShape.field);
+const OPERATORS_IN_SCHEMA = valuesOfEnum(checkShape.op);
+const COMBINATORS_IN_SCHEMA = valuesOfEnum(zod(conditionConfigSchema).shape.combinator);
+const TARGETS_IN_SCHEMA = valuesOfEnum(zod(aiClassifyConfigSchema).shape.target);
+const SCHEMA_OUTCOMES = valuesOfEnum(zod(endConfigSchema).shape.outcome);
+const MODES_OF_WAIT_IN_SCHEMA = discriminants(waitConfigSchema, "mode");
+const MODES_FROM_ACTION_IN_SCHEMA = discriminants(actionConfigSchema, "mode");
+const TRIGGERS_IN_SCHEMA = discriminants(triggerConfigSchema, "kind");
+const BRANCHING_IN_SCHEMA = valuesOfEnum(zod(conditionConfigSchema).shape.branching);
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-// ─── derivação: uniões de tipo puro em node-handlers.ts ──────────────────
+
 
 const NODE_HANDLERS = join(process.cwd(), "lib/followup/node-handlers.ts");
 if (!existsSync(NODE_HANDLERS)) {
   throw new Error(`node-handlers.ts não está em ${NODE_HANDLERS} (cwd=${process.cwd()}) — derivação impossível`);
 }
 
-function literaisDaUniao(arquivo: string, nome: string): string[] {
-  const fonte = ts.createSourceFile(arquivo, readFileSync(arquivo, "utf8"), ts.ScriptTarget.Latest, true);
-  let achado: string[] | null = null;
-  fonte.forEachChild((no) => {
-    if (!ts.isTypeAliasDeclaration(no) || no.name.text !== nome) return;
-    if (!ts.isUnionTypeNode(no.type)) throw new Error(`'${nome}' em ${arquivo} não é união de literais`);
-    achado = no.type.types.map((membro) => {
-      if (ts.isLiteralTypeNode(membro) && ts.isStringLiteral(membro.literal)) return membro.literal.text;
-      throw new Error(`'${nome}' tem membro que não é literal de string`);
+function literalsFromUnion(file: string, nameLocal: string): string[] {
+  const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+  let found: string[] | null = null;
+  source.forEachChild((inValue) => {
+    if (!ts.isTypeAliasDeclaration(inValue) || inValue.name.text !== nameLocal) return;
+    if (!ts.isUnionTypeNode(inValue.type)) throw new Error(`'${nameLocal}' em ${file} não é união de literais`);
+    found = inValue.type.types.map((member) => {
+      if (ts.isLiteralTypeNode(member) && ts.isStringLiteral(member.literal)) return member.literal.text;
+      throw new Error(`'${nameLocal}' tem membro que não é literal de string`);
     });
   });
-  if (achado === null) throw new Error(`type alias '${nome}' não encontrado em ${arquivo}`);
-  return achado;
+  if (found === null) throw new Error(`type alias '${nameLocal}' não encontrado em ${file}`);
+  return found;
 }
 
-const SITUACOES_NO_TIPO = literaisDaUniao(NODE_HANDLERS, "EnrollmentStatus");
-const DESFECHOS_NO_TIPO = literaisDaUniao(NODE_HANDLERS, "EnrollmentOutcome");
+const SITUATIONS_IN_TYPE = literalsFromUnion(NODE_HANDLERS, "EnrollmentStatus");
+const OUTCOMES_IN_TYPE = literalsFromUnion(NODE_HANDLERS, "EnrollmentOutcome");
 
 
-function mapasExportados(): Array<[string, Record<string, unknown>]> {
-  const mapas: Array<[string, Record<string, unknown>]> = [];
-  for (const [nome, valor] of Object.entries(vocabulario) as Array<[string, unknown]>) {
-    if (typeof valor === "object" && valor !== null && !Array.isArray(valor)) {
-      mapas.push([nome, valor as Record<string, unknown>]);
+function mapsExported(): Array<[string, Record<string, unknown>]> {
+  const maps: Array<[string, Record<string, unknown>]> = [];
+  for (const [nameLocal2, valueLocal2] of Object.entries(vocabulario) as Array<[string, unknown]>) {
+    if (typeof valueLocal2 === "object" && valueLocal2 !== null && !Array.isArray(valueLocal2)) {
+      maps.push([nameLocal2, valueLocal2 as Record<string, unknown>]);
     }
   }
-  return mapas;
+  return maps;
 }
 
-function rotulosExportados(): Array<[string, string]> {
-  const pares: Array<[string, string]> = [];
-  for (const [, mapa] of mapasExportados()) {
-    for (const [chave, conteudo] of Object.entries(mapa)) {
-      if (typeof conteudo === "string") pares.push([chave, conteudo]);
+function labelsExported(): Array<[string, string]> {
+  const pairs: Array<[string, string]> = [];
+  for (const [, mapLocal] of mapsExported()) {
+    for (const [keyLocal, content] of Object.entries(mapLocal)) {
+      if (typeof content === "string") pairs.push([keyLocal, content]);
       else if (
-        conteudo !== null &&
-        typeof conteudo === "object" &&
-        typeof (conteudo as { rotulo?: unknown }).rotulo === "string"
+        content !== null &&
+        typeof content === "object" &&
+        typeof (content as { rotulo?: unknown }).rotulo === "string"
       ) {
-        pares.push([chave, (conteudo as { rotulo: string }).rotulo]);
+        pairs.push([keyLocal, (content as { rotulo: string }).rotulo]);
       }
     }
   }
-  return pares;
+  return pairs;
 }
 
 // ─── controles de vacuidade ──────────────────────────────────────────────
 
-describe("o instrumento está vivo", () => {
-  it("toda derivação devolveu valores", () => {
-    const derivacoes = {
-      CAMPOS_NO_SCHEMA,
-      OPERADORES_NO_SCHEMA,
-      COMBINADORES_NO_SCHEMA,
-      ALVOS_NO_SCHEMA,
-      RESULTADOS_NO_SCHEMA,
-      MODOS_DE_ESPERA_NO_SCHEMA,
-      MODOS_DA_ACAO_NO_SCHEMA,
-      GATILHOS_NO_SCHEMA,
-      SITUACOES_NO_TIPO,
-      DESFECHOS_NO_TIPO,
+describe("measurement instrument is live", () => {
+  it("every derivation returned values", () => {
+    const derivations = {
+      CAMPOS_NO_SCHEMA: FIELDS_IN_SCHEMA,
+      OPERADORES_NO_SCHEMA: OPERATORS_IN_SCHEMA,
+      COMBINADORES_NO_SCHEMA: COMBINATORS_IN_SCHEMA,
+      ALVOS_NO_SCHEMA: TARGETS_IN_SCHEMA,
+      RESULTADOS_NO_SCHEMA: SCHEMA_OUTCOMES,
+      MODOS_DE_ESPERA_NO_SCHEMA: MODES_OF_WAIT_IN_SCHEMA,
+      MODOS_DA_ACAO_NO_SCHEMA: MODES_FROM_ACTION_IN_SCHEMA,
+      GATILHOS_NO_SCHEMA: TRIGGERS_IN_SCHEMA,
+      SITUACOES_NO_TIPO: SITUATIONS_IN_TYPE,
+      DESFECHOS_NO_TIPO: OUTCOMES_IN_TYPE,
     };
-    for (const [nome, valores] of Object.entries(derivacoes)) {
-      expect(valores.length, `${nome} veio vazio — extrator quebrado, não vocabulário completo`).toBeGreaterThan(0);
+    for (const [nameLocal3, values] of Object.entries(derivations)) {
+      expect(values.length, `${nameLocal3} veio vazio — extrator quebrado, não vocabulário completo`).toBeGreaterThan(0);
     }
   });
 
-  it("o extrator de tipo bate com uma fonte independente do próprio arquivo", () => {
-    const doNoFinal = RESULTADOS_NO_SCHEMA.filter((r) => r !== "custom");
-    expect(doNoFinal.length).toBeGreaterThan(0);
-    for (const resultado of doNoFinal) {
-      expect(DESFECHOS_NO_TIPO, `'${resultado}' sai do nó final mas não é EnrollmentOutcome`).toContain(resultado);
+  it("type extractor matches an independent source from the same file", () => {
+    const ofInFinal = SCHEMA_OUTCOMES.filter((r) => r !== "custom");
+    expect(ofInFinal.length).toBeGreaterThan(0);
+    for (const result of ofInFinal) {
+      expect(OUTCOMES_IN_TYPE, `'${result}' sai do nó final mas não é EnrollmentOutcome`).toContain(result);
     }
   });
 });
 
-// ─── cobertura ───────────────────────────────────────────────────────────
 
-describe("todo valor de wire tem tradução", () => {
-  const casos: Array<[string, string[], string[]]> = [
-    ["campos da condição", CAMPOS_NO_SCHEMA, Object.keys(CAMPOS_DA_CONDICAO)],
-    ["combinadores", COMBINADORES_NO_SCHEMA, Object.keys(COMBINADORES)],
-    ["alvos da classificação", ALVOS_NO_SCHEMA, Object.keys(ALVOS_DA_CLASSIFICACAO)],
-    ["resultados do nó final", RESULTADOS_NO_SCHEMA, Object.keys(RESULTADOS_DO_FIM)],
-    ["modos de espera", MODOS_DE_ESPERA_NO_SCHEMA, Object.keys(MODOS_DE_ESPERA)],
-    ["modos da ação", MODOS_DA_ACAO_NO_SCHEMA, Object.keys(MODOS_DA_ACAO)],
-    ["tipos de gatilho", GATILHOS_NO_SCHEMA, Object.keys(GATILHOS)],
-    ["situações do acompanhamento", SITUACOES_NO_TIPO, Object.keys(SITUACOES_DO_ACOMPANHAMENTO)],
-    ["desfechos", DESFECHOS_NO_TIPO, Object.keys(DESFECHOS)],
-    ["modos de ramificação", RAMIFICACAO_NO_SCHEMA, Object.keys(MODOS_DE_RAMIFICACAO)],
+
+describe("every wire value has a translation", () => {
+  const cases: Array<[string, string[], string[]]> = [
+    ["campos da condição", FIELDS_IN_SCHEMA, Object.keys(CAMPOS_DA_CONDICAO)],
+    ["combinadores", COMBINATORS_IN_SCHEMA, Object.keys(COMBINADORES)],
+    ["alvos da classificação", TARGETS_IN_SCHEMA, Object.keys(ALVOS_DA_CLASSIFICACAO)],
+    ["resultados do nó final", SCHEMA_OUTCOMES, Object.keys(RESULTADOS_DO_FIM)],
+    ["modos de espera", MODES_OF_WAIT_IN_SCHEMA, Object.keys(MODOS_DE_ESPERA)],
+    ["modos da ação", MODES_FROM_ACTION_IN_SCHEMA, Object.keys(MODOS_DA_ACAO)],
+    ["tipos de gatilho", TRIGGERS_IN_SCHEMA, Object.keys(GATILHOS)],
+    ["situações do acompanhamento", SITUATIONS_IN_TYPE, Object.keys(SITUACOES_DO_ACOMPANHAMENTO)],
+    ["desfechos", OUTCOMES_IN_TYPE, Object.keys(DESFECHOS)],
+    ["modos de ramificação", BRANCHING_IN_SCHEMA, Object.keys(MODOS_DE_RAMIFICACAO)],
     ["ramos reservados", [...RESERVED_BRANCH_IDS], Object.keys(RAMOS_RESERVADOS)],
   ];
 
-  it.each(casos)("%s: o dicionário cobre exatamente o que o wire define", (_nome, noWire, traduzidos) => {
-    // Igualdade nos dois sentidos: falta = valor cru na tela; sobra = tradução
-    // órfã de um valor que o wire não usa mais.
-    expect([...traduzidos].sort()).toEqual([...noWire].sort());
+  it.each(cases)("%s: dictionary exactly covers wire definitions", (_name, inWire, translated) => {
+
+
+    expect([...translated].sort()).toEqual([...inWire].sort());
   });
 
-  it("todo par (campo, operador) tem frase — inclusive o que não se oferece mais", () => {
-    for (const campo of CAMPOS_NO_SCHEMA as CampoDaCondicao[]) {
-      for (const op of OPERADORES_NO_SCHEMA as OperadorDaCondicao[]) {
-        const c = comparador(campo, op);
-        expect(c, `par sem tradução: ${campo} + ${op}`).toBeDefined();
+  it("every field/operator pair has text, including retired options", () => {
+    for (const fieldLocal2 of FIELDS_IN_SCHEMA as CampoDaCondicao[]) {
+      for (const op of OPERATORS_IN_SCHEMA as OperadorDaCondicao[]) {
+        const c = comparador(fieldLocal2, op);
+        expect(c, `par sem tradução: ${fieldLocal2} + ${op}`).toBeDefined();
         expect(c.rotulo.trim().length).toBeGreaterThan(0);
-        expect(fraseDaCondicao(campo, op, "x").trim().length).toBeGreaterThan(0);
+        expect(fraseDaCondicao(fieldLocal2, op, "x").trim().length).toBeGreaterThan(0);
       }
     }
   });
 
-  it("todo campo oferece pelo menos um operador, e só operadores que o schema conhece", () => {
-    for (const campo of CAMPOS_NO_SCHEMA as CampoDaCondicao[]) {
-      const oferecidos = comparadoresDoCampo(campo);
-      expect(oferecidos.length, `campo '${campo}' sem operador oferecido`).toBeGreaterThan(0);
-      for (const { op } of oferecidos) {
-        expect(OPERADORES_NO_SCHEMA).toContain(op);
-        expect(comparador(campo, op).oferecido).toBe(true);
+  it("every field offers at least one schema-known operator", () => {
+    for (const fieldLocal3 of FIELDS_IN_SCHEMA as CampoDaCondicao[]) {
+      const offered = comparadoresDoCampo(fieldLocal3);
+      expect(offered.length, `campo '${fieldLocal3}' sem operador oferecido`).toBeGreaterThan(0);
+      for (const { op } of offered) {
+        expect(OPERATORS_IN_SCHEMA).toContain(op);
+        expect(comparador(fieldLocal3, op).oferecido).toBe(true);
       }
     }
   });
 });
 
-describe("vocabulário NOVO não entra escondido", () => {
-  const TODOS_OS_MAPAS: Array<Record<string, unknown>> = [
-    ...mapasExportados().map(([, mapa]) => mapa),
-    Object.fromEntries(OPERADORES_NO_SCHEMA.map((op) => [op, true])),
+describe("NEW vocabulary cannot enter unnoticed", () => {
+  const ALL_THE_MAPS: Array<Record<string, unknown>> = [
+    ...mapsExported().map(([, mapLocal2]) => mapLocal2),
+    Object.fromEntries(OPERATORS_IN_SCHEMA.map((op) => [op, true])),
   ];
 
 
-  const descobertos = enumsDoFollowup();
+  const discovered = enumsDoFollowup();
 
-  it("a varredura encontra os enums que sabemos existir", () => {
-    // Controle: um walker quebrado devolve [] e faria o teste seguinte passar
-    // sem ter olhado para nada.
-    const todosOsValores = new Set(descobertos.flatMap((e) => e.valores));
-    for (const conhecido of ["lead_stage", "eq", "and", "last_reply", "converted", "per_check"]) {
-      expect(todosOsValores, `a varredura não achou '${conhecido}' — walker cego`).toContain(conhecido);
+  it("scan discovers known existing enums", () => {
+
+
+    const allTheValues = new Set(discovered.flatMap((e) => e.valores));
+    for (const known of ["lead_stage", "eq", "and", "last_reply", "converted", "per_check"]) {
+      expect(allTheValues, `a varredura não achou '${known}' — walker cego`).toContain(known);
     }
   });
 
-  it("todo enum do grafo é coberto por algum mapa do dicionário", () => {
-    const descobertas = descobertos.filter(
-      (e) => !TODOS_OS_MAPAS.some((mapa) => e.valores.every((v) => v in mapa)),
+  it("every graph enum has dictionary coverage", () => {
+    const discoveredLocal = discovered.filter(
+      (e) => !ALL_THE_MAPS.some((mapLocal3) => e.valores.every((v) => v in mapLocal3)),
     );
     expect(
-      descobertas.map((e) => `${e.caminho} = [${e.valores.join(", ")}]`),
+      discoveredLocal.map((e) => `${e.caminho} = [${e.valores.join(", ")}]`),
       "vocabulário de wire sem tradução — traduza ou explique por que não é de tela",
     ).toEqual([]);
   });
 });
 
-describe("a tradução não é o valor cru disfarçado", () => {
-  const rotulosPorValor: Array<[string, string]> = rotulosExportados();
+describe("translations never disguise raw values", () => {
+  const labelsByValue: Array<[string, string]> = labelsExported();
 
-  it("a colheita de rótulos alcança todos os mapas do módulo", () => {
-    expect(rotulosPorValor.length).toBeGreaterThan(30);
-    for (const esperado of ["Stopped due to a failure", "One exit for each rule", "Converted", "Contact tag"]) {
+  it("label collection covers every module map", () => {
+    expect(labelsByValue.length).toBeGreaterThan(30);
+    for (const expected of ["Stopped due to a failure", "One exit for each rule", "Converted", "Contact tag"]) {
       expect(
-        rotulosPorValor.map(([, r]) => r),
-        `'${esperado}' não foi colhido — algum mapa ficou fora da varredura`,
-      ).toContain(esperado);
+        labelsByValue.map(([, r]) => r),
+        `'${expected}' não foi colhido — algum mapa ficou fora da varredura`,
+      ).toContain(expected);
     }
   });
 
 
-  it("nenhum rótulo carrega o token snake_case do wire", () => {
-    const comUnderscore = rotulosPorValor.filter(([valor]) => valor.includes("_"));
-    expect(comUnderscore.length, "nenhum valor com '_' para checar — o filtro parou de medir").toBeGreaterThan(0);
-    for (const [valor, rotulo] of comUnderscore) {
-      expect(rotulo.toLowerCase(), `rótulo de '${valor}' devolve o wire cru`).not.toContain(valor);
+  it("no labels contain wire snake_case tokens", () => {
+    const withUnderscore = labelsByValue.filter(([valueLocal3]) => valueLocal3.includes("_"));
+    expect(withUnderscore.length, "nenhum valor com '_' para checar — o filtro parou de medir").toBeGreaterThan(0);
+    for (const [valueLocal4, label] of withUnderscore) {
+      expect(label.toLowerCase(), `rótulo de '${valueLocal4}' devolve o wire cru`).not.toContain(valueLocal4);
     }
   });
 
-  it("nenhum rótulo é vazio", () => {
-    for (const [valor, rotulo] of rotulosPorValor) {
-      expect(rotulo.trim().length, `'${valor}' sem rótulo`).toBeGreaterThan(0);
+  it("no labels are empty", () => {
+    for (const [valueLocal5, labelLocal] of labelsByValue) {
+      expect(labelLocal.trim().length, `'${valueLocal5}' sem rótulo`).toBeGreaterThan(0);
     }
   });
 
-  const COINCIDENCIAS_ACEITAS = new Map([
+  const COINCIDENCES_ACCEPTED = new Map([
     ["manual", "'Manual' é o português de manual, e é o texto que TriggerConfigControl já mostra e o e2e seleciona."],
     ["contains", "'Contains' is the natural English operator label and is also the wire value."],
   ]);
 
-  it("nenhum rótulo É o valor de wire, mesmo sem underscore", () => {
-    const tudo: Array<[string, string]> = [
-      ...rotulosPorValor,
-      ...(CAMPOS_NO_SCHEMA as CampoDaCondicao[]).flatMap((campo) =>
-        (OPERADORES_NO_SCHEMA as OperadorDaCondicao[]).map(
-          (op) => [`${campo}+${op}`, comparador(campo, op).rotulo] as [string, string],
+  it("no labels EQUAL wire values, even without underscores", () => {
+    const everything: Array<[string, string]> = [
+      ...labelsByValue,
+      ...(FIELDS_IN_SCHEMA as CampoDaCondicao[]).flatMap((fieldLocal4) =>
+        (OPERATORS_IN_SCHEMA as OperadorDaCondicao[]).map(
+          (op) => [`${fieldLocal4}+${op}`, comparador(fieldLocal4, op).rotulo] as [string, string],
         ),
       ),
     ];
-    const wire = new Set([...CAMPOS_NO_SCHEMA, ...OPERADORES_NO_SCHEMA, ...COMBINADORES_NO_SCHEMA]);
+    const wire = new Set([...FIELDS_IN_SCHEMA, ...OPERATORS_IN_SCHEMA, ...COMBINATORS_IN_SCHEMA]);
 
-    const crus = tudo.filter(([, rotulo]) => {
-      const r = rotulo.trim().toLowerCase();
-      return wire.has(r) && !COINCIDENCIAS_ACEITAS.has(r);
+    const raw = everything.filter(([, labelLocal2]) => {
+      const r = labelLocal2.trim().toLowerCase();
+      return wire.has(r) && !COINCIDENCES_ACCEPTED.has(r);
     });
-    expect(crus.map(([onde, rotulo]) => `${onde} → "${rotulo}"`)).toEqual([]);
+    expect(raw.map(([where, labelLocal3]) => `${where} → "${labelLocal3}"`)).toEqual([]);
   });
 
-  it("a palavra 'grace' não aparece em nada que o usuário lê", () => {
-    const tudo = [
-      ...rotulosPorValor.map(([, r]) => r),
+  it("grace never appears in user-facing text", () => {
+    const everythingLocal = [
+      ...labelsByValue.map(([, r]) => r),
       ESPERA_PELA_RESPOSTA.rotulo,
       ESPERA_PELA_RESPOSTA.ajuda(),
-      ...(CAMPOS_NO_SCHEMA as CampoDaCondicao[]).flatMap((campo) =>
-        (OPERADORES_NO_SCHEMA as OperadorDaCondicao[]).flatMap((op) => {
-          const c = comparador(campo, op);
+      ...(FIELDS_IN_SCHEMA as CampoDaCondicao[]).flatMap((fieldLocal5) =>
+        (OPERATORS_IN_SCHEMA as OperadorDaCondicao[]).flatMap((op) => {
+          const c = comparador(fieldLocal5, op);
           return [c.rotulo, c.frase("x"), c.aviso ?? ""];
         }),
       ),
     ];
-    for (const texto of tudo) expect(texto).not.toMatch(/grace/i);
+    for (const textLocal of everythingLocal) expect(textLocal).not.toMatch(/grace/i);
   });
 });
 
-// ─── as duas exigências nomeadas no briefing ─────────────────────────────
 
-describe("etiqueta é pertinência, não igualdade", () => {
-  it("tag + eq lê 'tem a etiqueta'; tag + neq, 'não tem a etiqueta'", () => {
-    // `evaluateCheck` em node-handlers.ts trata `tag` como lista: `eq` testa
-    // pertinência. "é igual a" prometeria outra coisa.
+
+describe("tags represent membership, not equality", () => {
+  it("tag eq means membership; neq means absence", () => {
+
+
     expect(comparador("tag", "eq").rotulo).toBe("has the tag");
     expect(comparador("tag", "neq").rotulo).toBe("doesn't have the tag");
     expect(fraseDaCondicao("tag", "eq", "vip")).toBe("The contact has the tag “vip”");
     expect(comparador("tag", "eq").rotulo).not.toMatch(/Equals/i);
   });
 
-  it("tag + contains diz o mesmo que eq (o motor não distingue) e não repete no seletor", () => {
+  it("tag contains matches eq semantics without duplicate selector entries", () => {
     expect(comparador("tag", "contains").frase("vip")).toBe(comparador("tag", "eq").frase("vip"));
     expect(comparadoresDoCampo("tag").map((o) => o.op)).toEqual(["eq", "neq"]);
   });
 
-  it("maior/menor em etiqueta sai do seletor e vem com aviso — o motor nunca satisfaz", () => {
+  it("impossible greater/less tag comparisons leave selector with warning", () => {
     for (const op of ["gte", "lte"] as const) {
       expect(comparador("tag", op).oferecido).toBe(false);
       expect(comparador("tag", op).aviso).toBeTruthy();
@@ -339,18 +339,18 @@ describe("etiqueta é pertinência, não igualdade", () => {
   });
 });
 
-describe("o ramo em frase — o registro do dossiê", () => {
-  it("os quatro reservados têm frase, e o no_reply mantém o texto que a Fila já escrevia", () => {
+describe("branch prose in dossier records", () => {
+  it("four reserved branches have prose; no_reply retains Queue wording", () => {
     expect(fraseDoRamo(NO_REPLY_BRANCH_ID)).toBe("when nobody replies");
-    for (const ramo of RESERVED_BRANCH_IDS) {
-      expect(fraseDoRamo(ramo), `ramo reservado '${ramo}' sem frase`).toBeTruthy();
-      expect(fraseDoRamo(ramo) ?? "", `phrase for '${ramo}' must not be the raw ID`).not.toBe(ramo);
+    for (const branch of RESERVED_BRANCH_IDS) {
+      expect(fraseDoRamo(branch), `ramo reservado '${branch}' sem frase`).toBeTruthy();
+      expect(fraseDoRamo(branch) ?? "", `phrase for '${branch}' must not be the raw ID`).not.toBe(branch);
     }
   });
 
-  it("classe da IA e regra do negócio têm moldes DIFERENTES — um só mentiria em metade dos casos", () => {
-    // "quando a resposta é “Tem a etiqueta VIP”" não é resposta de ninguém: é
-    // regra do negócio. O molde único obrigaria um dos dois lados a mentir.
+  it("AI classes and deal rules use DIFFERENT templates", () => {
+
+
     expect(fraseDaClasse("interessado")).toBe("when the AI classifies the reply as “interessado”");
     expect(fraseDaRegraNomeada("Cliente VIP")).toBe("when the rule “Cliente VIP” holds");
     expect(fraseDaClasse("x")).not.toBe(fraseDaRegraNomeada("x"));
@@ -361,108 +361,108 @@ describe("o ramo em frase — o registro do dossiê", () => {
     expect(fraseDaRegraSemNome("steps_taken", "gte", 3)).toBe("when the flow has taken at least 3 steps");
   });
 
-  it("fraseDoRamo devolve null para ramo não reservado, em vez de inventar", () => {
-    // Quem chama precisa escolher o molde (classe ou regra) com o contexto do
-    // NÓ, que este módulo não tem. Devolver texto aqui seria adivinhar.
+  it("fraseDoRamo returns null for unreserved branches", () => {
+
+
     expect(fraseDoRamo("br_7f3a")).toBeNull();
     expect(fraseDoRamo(NO_REPLY_BRANCH_ID)).toBe("when nobody replies");
   });
 
-  it("os dois registros dizem a mesma coisa em tons diferentes, e nenhum é cópia do outro", () => {
-    for (const ramo of RESERVED_BRANCH_IDS) {
-      expect(RAMOS_RESERVADOS[ramo].length, `chip de '${ramo}' vazio`).toBeGreaterThan(0);
-      expect(RAMOS_RESERVADOS_EM_FRASE[ramo].length, `frase de '${ramo}' vazia`).toBeGreaterThan(0);
+  it("both records express same meaning in distinct noncopied tones", () => {
+    for (const branchLocal of RESERVED_BRANCH_IDS) {
+      expect(RAMOS_RESERVADOS[branchLocal].length, `chip de '${branchLocal}' vazio`).toBeGreaterThan(0);
+      expect(RAMOS_RESERVADOS_EM_FRASE[branchLocal].length, `frase de '${branchLocal}' vazia`).toBeGreaterThan(0);
     }
-    // Se algum dia os dois registros convergirem palavra por palavra, um dos
-    // dois virou peso morto e a distinção que justifica os dois se perdeu.
-    const iguais = RESERVED_BRANCH_IDS.filter((r) => RAMOS_RESERVADOS[r] === RAMOS_RESERVADOS_EM_FRASE[r]);
-    expect(iguais.length, `${iguais.join(", ")} têm chip e frase idênticos — sobra um registro`).toBeLessThan(
+
+
+    const equal = RESERVED_BRANCH_IDS.filter((r) => RAMOS_RESERVADOS[r] === RAMOS_RESERVADOS_EM_FRASE[r]);
+    expect(equal.length, `${equal.join(", ")} têm chip e frase idênticos — sobra um registro`).toBeLessThan(
       RESERVED_BRANCH_IDS.length,
     );
   });
 });
 
-describe("a regra mostra o que a pessoa escolheu, nunca o identificador", () => {
-  const ID_DA_ETAPA = "0b3c6a3e-8a1f-4a51-9d0e-3f2b7c9d1e22";
-  const nomes = { etapa: (id: string) => (id === ID_DA_ETAPA ? "Paid · Sales" : null) };
+describe("rules display selected values, never identifiers", () => {
+  const ID_FROM_STAGE = "0b3c6a3e-8a1f-4a51-9d0e-3f2b7c9d1e22";
+  const names = { etapa: (id: string) => (id === ID_FROM_STAGE ? "Paid · Sales" : null) };
 
-  it("etapa gravada por id aparece pelo nome, com o funil junto", () => {
-    // O motor compara `stage_id`; a tela grava o id e LÊ o nome. Sem o nome, o
-    // card mostraria o uuid — o defeito que este módulo existe para impedir.
-    expect(fraseDaCondicao("lead_stage", "eq", ID_DA_ETAPA, nomes)).toBe("The lead is in stage “Paid · Sales”");
-    expect(fraseDaRegraSemNome("lead_stage", "neq", ID_DA_ETAPA, nomes)).toBe(
+  it("id-stored stages display names with pipeline", () => {
+
+
+    expect(fraseDaCondicao("lead_stage", "eq", ID_FROM_STAGE, names)).toBe("The lead is in stage “Paid · Sales”");
+    expect(fraseDaRegraSemNome("lead_stage", "neq", ID_FROM_STAGE, names)).toBe(
       "when the lead isn't in stage “Paid · Sales”",
     );
   });
 
-  it("valor que não é id de etapa nenhuma aparece como foi salvo — o texto antigo não some", () => {
-    expect(fraseDaCondicao("lead_stage", "eq", "Paid", nomes)).toBe("The lead is in stage “Paid”");
+  it("legacy nonstage-id values retain original text", () => {
+    expect(fraseDaCondicao("lead_stage", "eq", "Paid", names)).toBe("The lead is in stage “Paid”");
   });
 
-  it("id de etapa sem nome resolvido nunca vai para a tela", () => {
-    // Etapa apagada, de outra org, ou leitura que falhou: o uuid não é nome de
-    // nada para quem lê, e aparecer entre aspas o faria parecer um.
-    const OUTRO_ID = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
-    expect(fraseDaCondicao("lead_stage", "eq", OUTRO_ID, nomes)).toBe("The lead is in stage (not found)");
-    expect(fraseDaCondicao("lead_stage", "neq", ID_DA_ETAPA)).toBe("The lead isn't in stage (not found)");
+  it("unresolved stage ids never reach UI", () => {
+
+
+    const OTHER_ID = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
+    expect(fraseDaCondicao("lead_stage", "eq", OTHER_ID, names)).toBe("The lead is in stage (not found)");
+    expect(fraseDaCondicao("lead_stage", "neq", ID_FROM_STAGE)).toBe("The lead isn't in stage (not found)");
   });
 
-  it("o nome da etapa só vale para o campo etapa", () => {
-    const tudoViraNome = { etapa: () => "MUST NOT APPEAR" };
-    expect(fraseDaCondicao("tag", "eq", "vip", tudoViraNome)).toBe("The contact has the tag “vip”");
-    expect(fraseDaCondicao("last_outcome", "eq", "x", tudoViraNome)).toBe("The previous step's outcome was “x”");
+  it("stage-name resolution applies only to stage field", () => {
+    const everythingBecomesName = { etapa: () => "MUST NOT APPEAR" };
+    expect(fraseDaCondicao("tag", "eq", "vip", everythingBecomesName)).toBe("The contact has the tag “vip”");
+    expect(fraseDaCondicao("last_outcome", "eq", "x", everythingBecomesName)).toBe("The previous step's outcome was “x”");
   });
 
-  it("regra sem valor diz que falta preencher, em vez de aspas vazias", () => {
-    // `“”` se lia como "a etapa de nome vazio" — uma regra que parecia pronta.
+  it("valueless rules request completion rather than empty quotes", () => {
+
     expect(fraseDaCondicao("lead_stage", "eq", "")).toBe("The lead is in stage (to be filled in)");
     expect(fraseDaCondicao("tag", "eq", "  ")).toBe("The contact has the tag (to be filled in)");
     expect(fraseDaCondicao("steps_taken", "gte", "")).toBe("The flow has taken at least (to be filled in) steps");
-    expect(fraseDaCondicao("lead_stage", "eq", "", nomes)).toBe("The lead is in stage (to be filled in)");
+    expect(fraseDaCondicao("lead_stage", "eq", "", names)).toBe("The lead is in stage (to be filled in)");
   });
 });
 
-describe("o antigo 'Grace' virou uma pergunta com consequência", () => {
-  it("o mínimo declarado é exatamente o piso do schema", () => {
+describe("old Grace becomes a question explaining consequences", () => {
+  it("declared minimum exactly matches schema floor", () => {
     const base = { classes: ["x"], target: "last_reply" as const };
-    const piso = ESPERA_PELA_RESPOSTA.minimoMinutos * 60_000;
-    expect(aiClassifyConfigSchema.safeParse({ ...base, grace_timeout_ms: piso }).success).toBe(true);
-    expect(aiClassifyConfigSchema.safeParse({ ...base, grace_timeout_ms: piso - 1 }).success).toBe(false);
+    const floor = ESPERA_PELA_RESPOSTA.minimoMinutos * 60_000;
+    expect(aiClassifyConfigSchema.safeParse({ ...base, grace_timeout_ms: floor }).success).toBe(true);
+    expect(aiClassifyConfigSchema.safeParse({ ...base, grace_timeout_ms: floor - 1 }).success).toBe(false);
   });
 
-  it("a ajuda nomeia o caminho que o fluxo pega, com o texto que a aresta mostra", () => {
-    const rotuloDaAresta = conditionLabel({ type: "class_match", value: "no_reply" });
-    expect(ESPERA_PELA_RESPOSTA.ajuda()).toContain(rotuloDaAresta);
+  it("help names the chosen path using displayed edge text", () => {
+    const labelFromEdge = conditionLabel({ type: "class_match", value: "no_reply" });
+    expect(ESPERA_PELA_RESPOSTA.ajuda()).toContain(labelFromEdge);
     expect(ESPERA_PELA_RESPOSTA.ajuda()).toContain(String(ESPERA_PELA_RESPOSTA.minimoMinutos));
   });
 
 });
 
-describe("rótulos sob contrato de e2e", () => {
-  it("o nó final continua dizendo Convertido/Esgotado", () => {
+describe("labels under e2e contracts", () => {
+  it("final node retains Convertido/Esgotado wording", () => {
     // tests/e2e/followup-journey.spec.ts escolhe a opção pelo nome e confere o
     // texto no card. Trocar a palavra sem trocar o spec quebra o e2e.
     expect(RESULTADOS_DO_FIM.converted).toBe("Converted");
     expect(RESULTADOS_DO_FIM.exhausted).toBe("Exhausted");
   });
 
-  it("o gatilho continua dizendo Manual/Silêncio", () => {
+  it("trigger retains Manual/Silêncio wording", () => {
     // tests/e2e/followup-builder.spec.ts seleciona as duas opções pelo nome exato.
     expect(GATILHOS.manual).toBe("Manual");
     expect(GATILHOS.silence).toBe("Silence");
   });
 });
 
-describe("o desfecho fala a língua de quem opera o dossiê (#2014)", () => {
+describe("outcomes use dossier-operator language (#2014)", () => {
 
-  it("o desfecho esgotado lê 'Encerrado sem conversão', e o nó final segue 'Esgotado'", () => {
+  it("exhausted outcomes say Encerrado sem conversão while final nodes retain Esgotado", () => {
     expect(DESFECHOS.exhausted).toBe("Ended without conversion");
     expect(RESULTADOS_DO_FIM.exhausted).toBe("Exhausted");
   });
 });
 
 describe("opcoes()", () => {
-  it("preserva a ordem de declaração do mapa", () => {
+  it("preserves map declaration order", () => {
     expect(opcoes(RESULTADOS_DO_FIM)).toEqual([
       { valor: "converted", rotulo: "Converted" },
       { valor: "exhausted", rotulo: "Exhausted" },

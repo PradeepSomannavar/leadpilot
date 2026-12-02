@@ -17,37 +17,37 @@ import {
 } from "./conditions";
 import { carregarFatosDoContato, LIMITE_DE_HORARIOS, STATUS_MARCADOS } from "./fatos-do-contato";
 
-type Chamada = { metodo: string; args: unknown[] };
-type Consulta = { tabela: string; chamadas: Chamada[] };
+type Call = { metodo: string; args: unknown[] };
+type Query = { tabela: string; chamadas: Call[] };
 
 function fakeAdmin(
-  respostas: {
+  responses: {
     followup_enrollments?: unknown[];
     calendar_appointments?: unknown[];
     erro?: string;
   } = {},
 ) {
-  const consultas: Consulta[] = [];
-  const from = (tabela: string) => {
-    const registro: Consulta = { tabela, chamadas: [] };
-    consultas.push(registro);
+  const queries: Query[] = [];
+  const from = (table: string) => {
+    const record: Query = { tabela: table, chamadas: [] };
+    queries.push(record);
     const chain: Record<string, unknown> = new Proxy(
       {},
       {
-        get(_alvo, prop) {
+        get(_target, prop) {
           if (prop === "then") {
-            return (resolve: (valor: unknown) => unknown) =>
+            return (resolve: (valueLocal: unknown) => unknown) =>
               resolve(
-                respostas.erro
-                  ? { data: null, error: { message: respostas.erro } }
+                responses.erro
+                  ? { data: null, error: { message: responses.erro } }
                   : {
-                      data: (respostas as Record<string, unknown[] | undefined>)[tabela] ?? [],
+                      data: (responses as Record<string, unknown[] | undefined>)[table] ?? [],
                       error: null,
                     },
               );
           }
           return (...args: unknown[]) => {
-            registro.chamadas.push({ metodo: String(prop), args });
+            record.chamadas.push({ metodo: String(prop), args });
             return chain;
           };
         },
@@ -55,59 +55,59 @@ function fakeAdmin(
     );
     return chain;
   };
-  return { admin: { from } as never, consultas };
+  return { admin: { from } as never, consultas: queries };
 }
 
-const agora = new Date("2026-11-02T12:00:00.000Z");
+const now = new Date("2026-11-02T12:00:00.000Z");
 
-describe("carregarFatosDoContato — a leitura do contato", () => {
-  it("pergunta ao follow-up EXATAMENTE o que a varredura de silêncio pergunta — e o que o índice único cobra", async () => {
-    const daCondicao = fakeAdmin({ followup_enrollments: [{ contact_id: "c-1" }] });
-    const daVarredura = fakeAdmin({ followup_enrollments: [{ contact_id: "c-1" }] });
+describe("carregarFatosDoContato — contact read", () => {
+  it("asks follow-up EXACTLY what the silence scan and unique index require", async () => {
+    const ofCondition = fakeAdmin({ followup_enrollments: [{ contact_id: "c-1" }] });
+    const ofScan = fakeAdmin({ followup_enrollments: [{ contact_id: "c-1" }] });
 
-    const fatos = await carregarFatosDoContato(daCondicao.admin, "org-1", "c-1", { agora });
-    await createSupabaseSilenceSweepDb(daVarredura.admin).loadContatosComInscricaoViva("org-1", [
+    const facts = await carregarFatosDoContato(ofCondition.admin, "org-1", "c-1", { agora: now });
+    await createSupabaseSilenceSweepDb(ofScan.admin).loadContatosComInscricaoViva("org-1", [
       "c-1",
     ]);
 
-    const perguntasDaCondicao = daCondicao.consultas.filter(
+    const questionsOfCondition = ofCondition.consultas.filter(
       (c) => c.tabela === "followup_enrollments",
     );
-    const perguntasDaVarredura = daVarredura.consultas.filter(
+    const questionsOfScan = ofScan.consultas.filter(
       (c) => c.tabela === "followup_enrollments",
     );
 
-    // UMA pergunta — por avaliação, nunca uma por condição ou por regra.
-    expect(perguntasDaCondicao).toHaveLength(1);
-    expect(perguntasDaVarredura).toHaveLength(1);
-    expect(perguntasDaCondicao[0]!.chamadas).toEqual(perguntasDaVarredura[0]!.chamadas);
 
-    const chamadas = perguntasDaCondicao[0]!.chamadas;
-    expect(perguntasDaCondicao[0]!.tabela).toBe("followup_enrollments");
-    expect(chamadas[0]).toEqual({ metodo: "select", args: ["contact_id"] });
-    expect(chamadas).toContainEqual({ metodo: "eq", args: ["organization_id", "org-1"] });
-    // O predicado do `idx_followup_enrollments_one_live`. `paused_manual` está
-    // aqui porque pausado continua ocupando a vaga do "vivo" (migration 0145).
-    expect(chamadas).toContainEqual({ metodo: "in", args: ["status", [...STATUS_VIVOS]] });
-    expect(chamadas).toContainEqual({ metodo: "in", args: ["contact_id", ["c-1"]] });
-    // Qualquer fluxo da organização: o índice é por (organization_id, contact_id).
-    expect(chamadas.some((c) => c.args[0] === "pointer_id")).toBe(false);
+    expect(questionsOfCondition).toHaveLength(1);
+    expect(questionsOfScan).toHaveLength(1);
+    expect(questionsOfCondition[0]!.chamadas).toEqual(questionsOfScan[0]!.chamadas);
 
-    expect(fatos.inscricao_viva).toBe(true);
+    const calls = questionsOfCondition[0]!.chamadas;
+    expect(questionsOfCondition[0]!.tabela).toBe("followup_enrollments");
+    expect(calls[0]).toEqual({ metodo: "select", args: ["contact_id"] });
+    expect(calls).toContainEqual({ metodo: "eq", args: ["organization_id", "org-1"] });
+
+
+    expect(calls).toContainEqual({ metodo: "in", args: ["status", [...STATUS_VIVOS]] });
+    expect(calls).toContainEqual({ metodo: "in", args: ["contact_id", ["c-1"]] });
+
+    expect(calls.some((c) => c.args[0] === "pointer_id")).toBe(false);
+
+    expect(facts.inscricao_viva).toBe(true);
   });
 
-  it("tabela vazia não trava o motor: responde 'não tem' e 'nenhum horário'", async () => {
-    const { admin, consultas } = fakeAdmin();
+  it("empty tables do not block the engine: return no enrollment and no appointments", async () => {
+    const { admin, consultas: queries } = fakeAdmin();
 
-    const fatos = await carregarFatosDoContato(admin, "org-1", "c-1", { agora });
+    const facts = await carregarFatosDoContato(admin, "org-1", "c-1", { agora: now });
 
-    expect(fatos).toEqual({ agora: agora.toISOString(), inscricao_viva: false, horarios: [] });
-    // Duas fontes, duas consultas — e só isso, mesmo com duas condições.
-    expect(consultas).toHaveLength(2);
+    expect(facts).toEqual({ agora: now.toISOString(), inscricao_viva: false, horarios: [] });
+
+    expect(queries).toHaveLength(2);
   });
 
-  it("a agenda pergunta só o futuro que vale: marcados, a partir de agora, com teto de linhas", async () => {
-    const { admin, consultas } = fakeAdmin({
+  it("calendar reads only valid future appointments from now, within the row limit", async () => {
+    const { admin, consultas: queries } = fakeAdmin({
       calendar_appointments: [
         {
           starts_at: "2026-11-05T09:00:00.000Z",
@@ -116,33 +116,33 @@ describe("carregarFatosDoContato — a leitura do contato", () => {
       ],
     });
 
-    const fatos = await carregarFatosDoContato(admin, "org-1", "c-1", { agora });
+    const facts = await carregarFatosDoContato(admin, "org-1", "c-1", { agora: now });
 
-    const daAgenda = consultas.filter((c) => c.tabela === "calendar_appointments");
-    expect(daAgenda).toHaveLength(1);
-    const chamadas = daAgenda[0]!.chamadas;
-    expect(chamadas).toContainEqual({ metodo: "eq", args: ["organization_id", "org-1"] });
-    expect(chamadas).toContainEqual({ metodo: "eq", args: ["contact_id", "c-1"] });
-    // Cancelado, concluído e falta NÃO são "horário marcado".
-    expect(chamadas).toContainEqual({ metodo: "in", args: ["status", [...STATUS_MARCADOS]] });
-    expect(chamadas).toContainEqual({ metodo: "gte", args: ["starts_at", agora.toISOString()] });
-    expect(chamadas).toContainEqual({ metodo: "limit", args: [LIMITE_DE_HORARIOS] });
+    const ofCalendar = queries.filter((c) => c.tabela === "calendar_appointments");
+    expect(ofCalendar).toHaveLength(1);
+    const calls = ofCalendar[0]!.chamadas;
+    expect(calls).toContainEqual({ metodo: "eq", args: ["organization_id", "org-1"] });
+    expect(calls).toContainEqual({ metodo: "eq", args: ["contact_id", "c-1"] });
 
-    expect(fatos.horarios).toEqual([{ starts_at: "2026-11-05T09:00:00.000Z", tipo: "Maintenance" }]);
+    expect(calls).toContainEqual({ metodo: "in", args: ["status", [...STATUS_MARCADOS]] });
+    expect(calls).toContainEqual({ metodo: "gte", args: ["starts_at", now.toISOString()] });
+    expect(calls).toContainEqual({ metodo: "limit", args: [LIMITE_DE_HORARIOS] });
+
+    expect(facts.horarios).toEqual([{ starts_at: "2026-11-05T09:00:00.000Z", tipo: "Maintenance" }]);
   });
 
-  it("leitura que falha vira fato NÃO MEDIDO (null), nunca 'não tem'", async () => {
+  it("failed reads become UNMEASURED facts (null), never absence", async () => {
     const { admin } = fakeAdmin({ erro: "relation does not exist" });
 
-    const fatos = await carregarFatosDoContato(admin, "org-1", "c-1", { agora });
+    const facts = await carregarFatosDoContato(admin, "org-1", "c-1", { agora: now });
 
-    expect(fatos.inscricao_viva).toBeNull();
-    expect(fatos.horarios).toBeNull();
+    expect(facts.inscricao_viva).toBeNull();
+    expect(facts.horarios).toBeNull();
   });
 });
 
-describe("a condição do contato no vocabulário do editor e na porta da API", () => {
-  it("as duas aparecem com rótulo em português e valor sim/não", () => {
+describe("contact conditions in editor vocabulary and API boundary", () => {
+  it("both have Portuguese labels and yes/no values", () => {
     expect(CONDICOES_DO_CONTATO.map((c) => c.label)).toEqual([
       "Contact has a live follow-up",
       "Contact has an appointment booked",
@@ -154,39 +154,39 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
     expect(CONDICOES_DO_CONTATO.every((c) => c.kind === "sim_nao" && c.op === "eq")).toBe(true);
   });
 
-  it("a porta recusa o valor que o motor não entende, com a frase do conserto", () => {
-    const linha = (field: string, value: string, op = "eq") => ({ field, op, value });
+  it("the boundary rejects values the engine cannot understand with corrective instructions", () => {
+    const row = (field: string, value: string, op = "eq") => ({ field, op, value });
 
-    expect(conditionsSchema.safeParse([linha(CAMPOS_DO_CONTATO.followUpVivo, "sim")]).success).toBe(
+    expect(conditionsSchema.safeParse([row(CAMPOS_DO_CONTATO.followUpVivo, "sim")]).success).toBe(
       true,
     );
     expect(
-      conditionsSchema.safeParse([linha(CAMPOS_DO_CONTATO.followUpVivo, "talvez")]).success,
+      conditionsSchema.safeParse([row(CAMPOS_DO_CONTATO.followUpVivo, "talvez")]).success,
     ).toBe(false);
     expect(
-      conditionsSchema.safeParse([linha(CAMPOS_DO_CONTATO.horarioMarcado, "sim|7")]).success,
+      conditionsSchema.safeParse([row(CAMPOS_DO_CONTATO.horarioMarcado, "sim|7")]).success,
     ).toBe(true);
     expect(
-      conditionsSchema.safeParse([linha(CAMPOS_DO_CONTATO.horarioMarcado, "sim|7|Manutenção")])
+      conditionsSchema.safeParse([row(CAMPOS_DO_CONTATO.horarioMarcado, "sim|7|Manutenção")])
         .success,
     ).toBe(true);
     expect(
-      conditionsSchema.safeParse([linha(CAMPOS_DO_CONTATO.horarioMarcado, "sim|999")]).success,
+      conditionsSchema.safeParse([row(CAMPOS_DO_CONTATO.horarioMarcado, "sim|999")]).success,
     ).toBe(false);
 
-    const recusa = conditionsSchema.safeParse([linha(CAMPOS_DO_CONTATO.horarioMarcado, "sim|999")]);
-    expect(recusa.success ? null : recusa.error.issues[0]?.message).toBe(
+    const refusal = conditionsSchema.safeParse([row(CAMPOS_DO_CONTATO.horarioMarcado, "sim|999")]);
+    expect(refusal.success ? null : refusal.error.issues[0]?.message).toBe(
       RECUSAS_DA_CONDICAO_DO_CONTATO.diasForaDaFaixa,
     );
-    const recusaDeOperador = validarCondicaoDoContato({
+    const refusalOfOperator = validarCondicaoDoContato({
       field: CAMPOS_DO_CONTATO.followUpVivo,
       op: "contains",
       value: "sim",
     });
-    expect(recusaDeOperador).toBe(RECUSAS_DA_CONDICAO_DO_CONTATO.operador);
+    expect(refusalOfOperator).toBe(RECUSAS_DA_CONDICAO_DO_CONTATO.operador);
   });
 
-  it("ler e montar o valor da agenda são o mesmo caminho", () => {
+  it("reading and building appointment values follow the same path", () => {
     expect(lerValorDeHorario("sim|7|Manutenção")).toEqual({
       resposta: "sim",
       dias: 7,
@@ -201,10 +201,10 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
     );
   });
 
-  it("todo valor que o editor grava volta igual ao ler — o tipo pode ter `|` (#3821)", () => {
-    const respostas = ["sim", "nao"] as const;
-    const prazos = [null, 1, 7, DIAS_MAXIMOS_DA_AGENDA];
-    const tipos = [
+  it("every editor-stored value round-trips unchanged; type may contain `|` (#3821)", () => {
+    const responses = ["sim", "nao"] as const;
+    const deadlines = [null, 1, 7, DIAS_MAXIMOS_DA_AGENDA];
+    const types = [
       null,
       "Maintenance",
       "Corte (masculino), barba - 30min",
@@ -214,38 +214,38 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
       "termina com barra|",
       "a||b",
     ];
-    let combinacoes = 0;
-    for (const resposta of respostas) {
-      for (const dias of prazos) {
-        for (const tipo of tipos) {
-          const regra = { resposta, dias, tipo };
-          const gravado = montarValorDeHorario(regra);
-          expect(lerValorDeHorario(gravado), gravado).toEqual(regra);
+    let combinations = 0;
+    for (const response of responses) {
+      for (const days of deadlines) {
+        for (const type of types) {
+          const rule = { resposta: response, dias: days, tipo: type };
+          const stored = montarValorDeHorario(rule);
+          expect(lerValorDeHorario(stored), stored).toEqual(rule);
           expect(
             validarCondicaoDoContato({
               field: CAMPOS_DO_CONTATO.horarioMarcado,
               op: "eq",
-              value: gravado,
+              value: stored,
             }),
-            gravado,
+            stored,
           ).toBeNull();
           expect(
             conditionsSchema.safeParse([
-              { field: CAMPOS_DO_CONTATO.horarioMarcado, op: "eq", value: gravado },
+              { field: CAMPOS_DO_CONTATO.horarioMarcado, op: "eq", value: stored },
             ]).success,
-            gravado,
+            stored,
           ).toBe(true);
-          // Trocar de campo e voltar não apaga o que já estava escrito.
-          expect(valorPadraoDoCampo(CAMPOS_DO_CONTATO.horarioMarcado, gravado)).toBe(gravado);
-          combinacoes += 1;
+
+          expect(valorPadraoDoCampo(CAMPOS_DO_CONTATO.horarioMarcado, stored)).toBe(stored);
+          combinations += 1;
         }
       }
     }
-    // Controle da varredura: o laço não pode ter rodado vazio.
-    expect(combinacoes).toBe(2 * 4 * 8);
+
+    expect(combinations).toBe(2 * 4 * 8);
   });
 
-  it("valores gravados no formato de antes leem igual; o inválido continua recusado", () => {
+  it("old-format stored values read unchanged; invalid values remain rejected", () => {
     expect(lerValorDeHorario("sim")).toEqual({ resposta: "sim", dias: null, tipo: null });
     expect(lerValorDeHorario("nao")).toEqual({ resposta: "nao", dias: null, tipo: null });
     expect(lerValorDeHorario("sim|7")).toEqual({ resposta: "sim", dias: 7, tipo: null });
@@ -260,12 +260,12 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
       dias: null,
       tipo: "Consulta",
     });
-    for (const invalido of ["", "talvez", "|7", "sim|0", "sim|999", "sim|abc", "sim|7.5"]) {
-      expect(lerValorDeHorario(invalido), invalido).toBeNull();
+    for (const invalid of ["", "talvez", "|7", "sim|0", "sim|999", "sim|abc", "sim|7.5"]) {
+      expect(lerValorDeHorario(invalid), invalid).toBeNull();
     }
   });
 
-  it("o motor só vai ao banco quando alguma regra casada usa estas condições", () => {
+  it("the engine queries the database only when a matching rule uses these conditions", () => {
     expect(
       usaFatosDoContato([{ field: CAMPOS_DO_CONTATO.followUpVivo, op: "eq", value: "sim" }]),
     ).toBe(true);
@@ -278,9 +278,9 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
     expect(usaFatosDoContato([])).toBe(false);
   });
 
-  it("a linha recém-escolhida no editor já nasce com valor que a porta aceita", () => {
+  it("newly selected editor rows already have boundary-valid values", () => {
     expect(valorPadraoDoCampo(CAMPOS_DO_CONTATO.followUpVivo, "")).toBe("sim");
-    // Trocar de campo não apaga um "não" que já estava escrito.
+
     expect(valorPadraoDoCampo(CAMPOS_DO_CONTATO.horarioMarcado, "nao")).toBe("nao");
     expect(valorPadraoDoCampo("lead.title", "Bia")).toBeNull();
   });

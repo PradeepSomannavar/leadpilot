@@ -2,37 +2,34 @@ import { describe, expect, it } from "vitest";
 
 import { atividadeDaTransicao, gatilhoDaTransicao } from "./laco";
 
-describe("gatilhoDaTransicao", () => {
-  it("nascer pendente ou confirmado é o mesmo gatilho: foi marcado", () => {
+describe("transition trigger", () => {
+  it("being created pending or confirmed is the same trigger: booked", () => {
     expect(gatilhoDaTransicao(null, "pending")).toBe("appointment.created");
     expect(gatilhoDaTransicao(null, "confirmed")).toBe("appointment.created");
   });
 
-  it("confirmar um pendente emite gatilho, mesmo sem virar linha do tempo", () => {
+  it("confirming a pending appointment emits a trigger even without a timeline entry", () => {
     expect(gatilhoDaTransicao("pending", "confirmed")).toBe("appointment.confirmed");
-    // A régua da timeline discorda de propósito — é o ponto deste módulo.
     expect(atividadeDaTransicao("pending", "confirmed")).toBeNull();
   });
 
-  it("confirmar o que já estava confirmado não emite nada", () => {
+  it("confirming an already-confirmed appointment emits nothing", () => {
     expect(gatilhoDaTransicao("confirmed", "confirmed")).toBeNull();
   });
 
-  it("remarcar e cancelar emitem os seus", () => {
+  it("rescheduling and cancellation emit their own triggers", () => {
     expect(gatilhoDaTransicao("confirmed", "rescheduled")).toBe("appointment.rescheduled");
     expect(gatilhoDaTransicao("confirmed", "cancelled")).toBe("appointment.cancelled");
     expect(gatilhoDaTransicao("pending", "cancelled")).toBe("appointment.cancelled");
   });
 
-  it("compareceu e faltou emitem os SEUS — uma vez cada (#1612)", () => {
+  it("attendance and absence emit THEIR triggers — once each (#1612)", () => {
     expect(gatilhoDaTransicao("confirmed", "completed")).toBe("appointment.completed");
     expect(gatilhoDaTransicao("confirmed", "no_show")).toBe("appointment.no_show");
-    // Do PENDENTE também: compromisso que passou sem confirmação e foi
-    // registrado no histórico é o mesmo fato para quem recebe o aviso.
     expect(gatilhoDaTransicao("pending", "completed")).toBe("appointment.completed");
   });
 
-  it("nascer já cancelado ou concluído não é gatilho de nada", () => {
+  it("being created already cancelled or completed triggers nothing", () => {
     expect(gatilhoDaTransicao(null, "cancelled")).toBeNull();
     expect(gatilhoDaTransicao(null, "completed")).toBeNull();
   });

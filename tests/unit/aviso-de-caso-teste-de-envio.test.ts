@@ -7,303 +7,303 @@ import {
 import type { CanalDoAviso } from "@/lib/escalacao/aviso-ao-suporte";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const TELEFONE = "+5531998966398";
-const AGORA = new Date("2026-09-18T12:00:00.000Z");
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const PHONE = "+5531998966398";
+const NOW = new Date("2026-09-18T12:00:00.000Z");
 
-const canalSaudavel: CanalDoAviso = {
-  id: CANAL,
+const channelSaudavel: CanalDoAviso = {
+  id: CHANNEL,
   status: "WORKING",
   archived_at: null,
   aceitaMensagemLivre: true,
 };
 
 function deps(patch: Partial<DepsDoAvisoDeTeste> = {}) {
-  const enviados: Array<{ to: string; body: string }> = [];
+  const sent: Array<{ to: string; body: string }> = [];
   const ledger: Array<{ canal: string; quando: Date }> = [];
   const base: DepsDoAvisoDeTeste = {
     db: {
-      carregaCanal: vi.fn(async () => canalSaudavel),
+      carregaCanal: vi.fn(async () => channelSaudavel),
       marcaDaOrganizacao: vi.fn(async () => ({ nome: "Acme", idioma: "en" as const })),
       destinoEhDaPropriaOrganizacao: vi.fn(async () => false),
     },
     transporte: {
       configurado: vi.fn(async () => true),
-      resolveDestino: vi.fn(async (_org, _canal, tel: string) => `${tel.slice(1)}@c.us`),
-      envia: vi.fn(async (_org, _canal, to: string, body: string) => {
-        enviados.push({ to, body });
+      resolveDestino: vi.fn(async (org, channel, tel: string) => `${tel.slice(1)}@c.us`),
+      envia: vi.fn(async (org, channel, to: string, body: string) => {
+        sent.push({ to, body });
         return { externalId: "wamid.TESTE" };
       }),
     },
     pacing: {
       decide: vi.fn(async () => ({ liberado: true as const })),
-      registraEnvio: vi.fn(async (_org: string, canal: string, quando: Date) => {
-        ledger.push({ canal, quando });
+      registraEnvio: vi.fn(async (org: string, channelLocal: string, when: Date) => {
+        ledger.push({ canal: channelLocal, quando: when });
       }),
     },
-    clock: () => AGORA,
+    clock: () => NOW,
     urlPublica: "https://crm.exemplo.com.br",
     ...patch,
   };
-  return { deps: base, enviados, ledger };
+  return { deps: base, enviados: sent, ledger };
 }
 
-const entrada = { organizationId: ORG, channelSessionId: CANAL, telefone: TELEFONE };
+const entry = { organizationId: ORG, channelSessionId: CHANNEL, telefone: PHONE };
 
-describe("o caminho feliz", () => {
-  it("manda a mensagem e devolve o destino MASCARADO", async () => {
-    const { deps: d, enviados } = deps();
-    const r = await enviarAvisoDeTeste(d, entrada);
+describe("the happy path", () => {
+  it("send the message and return the destination MASKED", async () => {
+    const { deps: d, enviados: sent } = deps();
+    const r = await enviarAvisoDeTeste(d, entry);
 
     expect(r.enviado).toBe(true);
     if (!r.enviado) return;
     expect(r.destinoMascarado).toBe("••••6398");
-    // O número inteiro NUNCA volta para a tela: quem pediu o teste é admin, mas
-    // a resposta de uma rota entra em log de proxy e em aba aberta.
+
+
     expect(JSON.stringify(r)).not.toContain("998966398");
-    expect(enviados).toHaveLength(1);
+    expect(sent).toHaveLength(1);
   });
 
-  it("o texto diz que é teste, diz o que vai chegar de verdade, e leva o link", async () => {
-    const { deps: d, enviados } = deps();
-    await enviarAvisoDeTeste(d, entrada);
-    const corpo = enviados[0]!.body;
+  it("the text says it is a test, says what will actually arrive, and takes the link", async () => {
+    const { deps: d, enviados: sent } = deps();
+    await enviarAvisoDeTeste(d, entry);
+    const bodyLocal = sent[0]!.body;
 
-    expect(corpo).toContain("Acme");
-    expect(corpo).toContain("https://crm.exemplo.com.br/app/ai/cases");
-    // A última linha do aviso real precisa estar AQUI também: é no teste que a
-    // pessoa aprende que aquele número não recebe resposta.
-    expect(corpo).toContain("Replying here doesn't reach the client — open the link to reply.");
-    // E ele NÃO se passa por um caso: não há caso nenhum.
-    expect(corpo).not.toContain("new case waiting for you");
+    expect(bodyLocal).toContain("Acme");
+    expect(bodyLocal).toContain("https://crm.exemplo.com.br/app/ai/cases");
+
+
+    expect(bodyLocal).toContain("Replying here doesn't reach the client — open the link to reply.");
+
+    expect(bodyLocal).not.toContain("new case waiting for you");
   });
 
-  it("com a resposta pelo WhatsApp ligada, o teste ensina o comando no aviso do caso", async () => {
-    const { deps: d, enviados } = deps();
-    await enviarAvisoDeTeste(d, { ...entrada, respostaWhatsappHabilitada: true });
-    const corpo = enviados[0]!.body;
+  it("with the WhatsApp response turned on, the test teaches the command in the case warning", async () => {
+    const { deps: d, enviados: sent } = deps();
+    await enviarAvisoDeTeste(d, { ...entry, respostaWhatsappHabilitada: true });
+    const bodyLocal = sent[0]!.body;
 
-    expect(corpo).toContain("To guide the AI, reply to a case alert with RESPONDER or PERGUNTAR, the case ID and your message.");
-    expect(corpo).toContain("Replying to this test message reaches no one.");
-    expect(corpo).not.toContain("Responder aqui não chega ao cliente");
+    expect(bodyLocal).toContain("To guide the AI, reply to a case alert with RESPONDER or PERGUNTAR, the case ID and your message.");
+    expect(bodyLocal).toContain("Replying to this test message reaches no one.");
+    expect(bodyLocal).not.toContain("Responder aqui não chega ao cliente");
   });
 
-  it("o teste PAGA a mensagem no ledger — o número gastou uma", async () => {
+  it("the test PAYS the message in the ledger — the number spent a", async () => {
     const { deps: d, ledger } = deps();
-    await enviarAvisoDeTeste(d, entrada);
-    expect(ledger).toEqual([{ canal: CANAL, quando: AGORA }]);
+    await enviarAvisoDeTeste(d, entry);
+    expect(ledger).toEqual([{ canal: CHANNEL, quando: NOW }]);
   });
 
-  it("não escreve no registro de entregas — o `db` que ele recebe só tem TRÊS leituras", async () => {
+  it("does not write to the delivery log — the `db` it receives only has THREE readings", async () => {
     const { deps: d } = deps();
     expect(Object.keys(d.db).sort()).toEqual([
       "carregaCanal",
       "destinoEhDaPropriaOrganizacao",
       "marcaDaOrganizacao",
     ]);
-    const r = await enviarAvisoDeTeste(d, entrada);
+    const r = await enviarAvisoDeTeste(d, entry);
     expect(r.enviado).toBe(true);
   });
 });
 
-describe("as recusas, cada uma com o seu código", () => {
-  it("canal removido ou arquivado", async () => {
-    const semCanal = deps({
+describe("refusals, each with its own code", () => {
+  it("channel removed or archived", async () => {
+    const withoutChannel = deps({
       db: {
         carregaCanal: vi.fn(async () => null),
         marcaDaOrganizacao: vi.fn(),
         destinoEhDaPropriaOrganizacao: vi.fn(),
       },
     } as Partial<DepsDoAvisoDeTeste>);
-    await expect(enviarAvisoDeTeste(semCanal.deps, entrada)).resolves.toMatchObject({
+    await expect(enviarAvisoDeTeste(withoutChannel.deps, entry)).resolves.toMatchObject({
       enviado: false,
       codigo: "canal_arquivado",
     });
   });
 
-  it("canal que não manda texto livre", async () => {
+  it("channel that does not send free text", async () => {
     const d = deps({
       db: {
-        carregaCanal: vi.fn(async () => ({ ...canalSaudavel, aceitaMensagemLivre: false })),
+        carregaCanal: vi.fn(async () => ({ ...channelSaudavel, aceitaMensagemLivre: false })),
         marcaDaOrganizacao: vi.fn(),
         destinoEhDaPropriaOrganizacao: vi.fn(),
       },
     } as Partial<DepsDoAvisoDeTeste>);
-    await expect(enviarAvisoDeTeste(d.deps, entrada)).resolves.toMatchObject({
+    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
       codigo: "canal_nao_aceita_aviso_livre",
     });
   });
 
-  it("canal que só manda modelo, COM o modelo salvo: o teste sai dentro do modelo (9094)", async () => {
-    const modelo = { id: "m-1", name: "aviso_da_equipe", language: "pt_BR", chave: "1", corpo: "Aviso: {{1}}" };
-    const carregaModeloDoAviso = vi.fn(async () => ({ ok: true as const, modelo }));
-    const opcoes: unknown[] = [];
+  it("channel that only sends model, WITH the model saved: the test comes out inside the model (9094)", async () => {
+    const template = { id: "m-1", name: "aviso_da_equipe", language: "pt_BR", chave: "1", corpo: "Aviso: {{1}}" };
+    const loadsTemplateOfNotice = vi.fn(async () => ({ ok: true as const, modelo: template }));
+    const options: unknown[] = [];
     const d = deps({
       db: {
-        carregaCanal: vi.fn(async () => ({ ...canalSaudavel, aceitaMensagemLivre: false })),
+        carregaCanal: vi.fn(async () => ({ ...channelSaudavel, aceitaMensagemLivre: false })),
         marcaDaOrganizacao: vi.fn(async () => ({ nome: "Acme", idioma: "en" as const })),
         destinoEhDaPropriaOrganizacao: vi.fn(async () => false),
-        carregaModeloDoAviso,
+        carregaModeloDoAviso: loadsTemplateOfNotice,
       },
     } as Partial<DepsDoAvisoDeTeste>);
-    d.deps.transporte.envia = vi.fn(async (_org, _canal, _to, _body, op) => {
-      opcoes.push(op);
+    d.deps.transporte.envia = vi.fn(async (org, channel, toLocal, bodyLocal1, op) => {
+      options.push(op);
       return { externalId: "modelo.TESTE" };
     });
-    const r = await enviarAvisoDeTeste(d.deps, { ...entrada, modeloId: "m-1" });
+    const r = await enviarAvisoDeTeste(d.deps, { ...entry, modeloId: "m-1" });
     expect(r.enviado).toBe(true);
-    expect(carregaModeloDoAviso).toHaveBeenCalledWith(ORG, CANAL, "m-1");
-    expect(opcoes).toEqual([{ modelo }]);
+    expect(loadsTemplateOfNotice).toHaveBeenCalledWith(ORG, CHANNEL, "m-1");
+    expect(options).toEqual([{ modelo: template }]);
   });
 
-  it("canal que só manda modelo, com um modelo que NÃO serve mais: recusa, sem enviar", async () => {
+  it("channel that only sends models, with a model that is NO longer useful: refuses, without sending", async () => {
     const d = deps({
       db: {
-        carregaCanal: vi.fn(async () => ({ ...canalSaudavel, aceitaMensagemLivre: false })),
+        carregaCanal: vi.fn(async () => ({ ...channelSaudavel, aceitaMensagemLivre: false })),
         marcaDaOrganizacao: vi.fn(),
         destinoEhDaPropriaOrganizacao: vi.fn(),
         carregaModeloDoAviso: vi.fn(async () => ({ ok: false as const, motivo: "nao_aprovado" as const })),
       },
     } as Partial<DepsDoAvisoDeTeste>);
-    await expect(enviarAvisoDeTeste(d.deps, { ...entrada, modeloId: "m-1" })).resolves.toMatchObject({
+    await expect(enviarAvisoDeTeste(d.deps, { ...entry, modeloId: "m-1" })).resolves.toMatchObject({
       codigo: "canal_nao_aceita_aviso_livre",
     });
     expect(d.enviados).toHaveLength(0);
   });
 
-  it("canal PAUSADO pelo operador: o teste também não sai por ele (#2318)", async () => {
+  it("channel PAUSED by the operator: the test also does not exit through it (#2318)", async () => {
     const d = deps({
       db: {
-        carregaCanal: vi.fn(async () => ({ ...canalSaudavel, desativado: true })),
+        carregaCanal: vi.fn(async () => ({ ...channelSaudavel, desativado: true })),
         marcaDaOrganizacao: vi.fn(),
         destinoEhDaPropriaOrganizacao: vi.fn(),
       },
     } as Partial<DepsDoAvisoDeTeste>);
-    await expect(enviarAvisoDeTeste(d.deps, entrada)).resolves.toMatchObject({
+    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
       enviado: false,
       codigo: "canal_desativado",
     });
     expect(d.enviados).toHaveLength(0);
   });
 
-  it("canal fora do ar — e o teste NÃO fica esperando 24 h como o aviso real", async () => {
+  it("channel off the air — and the test does NOT wait 24 hours like the real warning", async () => {
     const d = deps({
       db: {
-        carregaCanal: vi.fn(async () => ({ ...canalSaudavel, status: "STOPPED" })),
+        carregaCanal: vi.fn(async () => ({ ...channelSaudavel, status: "STOPPED" })),
         marcaDaOrganizacao: vi.fn(),
         destinoEhDaPropriaOrganizacao: vi.fn(),
       },
     } as Partial<DepsDoAvisoDeTeste>);
-    await expect(enviarAvisoDeTeste(d.deps, entrada)).resolves.toMatchObject({
+    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
       codigo: "canal_desconectado",
     });
   });
 
-  it("sem endereço público — o link do teste não abriria nada", async () => {
+  it("no public address — the test link wouldn't open anything", async () => {
     const d = deps({ urlPublica: "http://localhost:3000" });
-    await expect(enviarAvisoDeTeste(d.deps, entrada)).resolves.toMatchObject({
+    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
       codigo: "sem_endereco_publico",
     });
   });
 
-  it("transporte fora do ar", async () => {
+  it("off-air transportation", async () => {
     const d = deps();
     d.deps.transporte.configurado = vi.fn(async () => false);
-    await expect(enviarAvisoDeTeste(d.deps, entrada)).resolves.toMatchObject({
+    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
       codigo: "transporte_ausente",
     });
   });
 
-  it("teto diário do aquecimento — o código PRÓPRIO, com o instante em que libera", async () => {
-    const libera = new Date("2026-09-19T03:00:00.000Z");
+  it("daily heating ceiling — the OWN code, with the instant it releases", async () => {
+    const releases = new Date("2026-09-19T03:00:00.000Z");
     const d = deps();
     d.deps.pacing.decide = vi.fn(async () => ({
       liberado: false as const,
       motivo: "teto_diario" as const,
-      liberaEm: libera,
+      liberaEm: releases,
     }));
-    const r = await enviarAvisoDeTeste(d.deps, entrada);
+    const r = await enviarAvisoDeTeste(d.deps, entry);
     expect(r).toMatchObject({ enviado: false, codigo: "teto_diario_do_numero" });
-    expect(r.enviado === false && r.liberaEm).toBe(libera.toISOString());
+    expect(r.enviado === false && r.liberaEm).toBe(releases.toISOString());
   });
 
-  it("espaçamento entre mensagens — motivo próprio, porque não é falha nenhuma", async () => {
-    const libera = new Date(AGORA.getTime() + 1200);
+  it("spacing between messages — proper reason, because it is not a fault", async () => {
+    const releases = new Date(NOW.getTime() + 1200);
     const d = deps();
     d.deps.pacing.decide = vi.fn(async () => ({
       liberado: false as const,
       motivo: "espacamento" as const,
-      liberaEm: libera,
+      liberaEm: releases,
     }));
-    await expect(enviarAvisoDeTeste(d.deps, entrada)).resolves.toMatchObject({
+    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
       enviado: false,
       codigo: "espacamento",
     });
   });
 
-  it("destino que voltou a ser número de uma conexão ATIVA da própria organização — não envia", async () => {
-    // O passo 11b do motor, repetido aqui: reativar a conexão cujo número é o
-    // destino não pode fazer o teste sair verde enquanto o aviso real é recusado.
+  it("destination that has returned to the number of an ACTIVE connection from the organization itself — does not send", async () => {
+
+
     const d = deps();
     d.deps.db.destinoEhDaPropriaOrganizacao = vi.fn(async () => true);
-    const r = await enviarAvisoDeTeste(d.deps, entrada);
+    const r = await enviarAvisoDeTeste(d.deps, entry);
     expect(r).toEqual({ enviado: false, codigo: "destino_da_propria_organizacao" });
-    expect(d.deps.db.destinoEhDaPropriaOrganizacao).toHaveBeenCalledWith(ORG, TELEFONE);
+    expect(d.deps.db.destinoEhDaPropriaOrganizacao).toHaveBeenCalledWith(ORG, PHONE);
     expect(d.deps.transporte.envia).not.toHaveBeenCalled();
     expect(d.enviados).toEqual([]);
     expect(d.ledger).toEqual([]);
   });
 
-  it("a leitura do destino falhou — `indeterminado`, nunca um throw nem um envio às cegas", async () => {
+  it("destination reading failed — `indeterminado`, never a throw or a blind send", async () => {
     const d = deps();
     d.deps.db.destinoEhDaPropriaOrganizacao = vi.fn(async () => {
       throw new Error("connection reset");
     });
-    await expect(enviarAvisoDeTeste(d.deps, entrada)).resolves.toEqual({
+    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toEqual({
       enviado: false,
       codigo: "indeterminado",
     });
     expect(d.enviados).toEqual([]);
   });
 
-  it("destino que o canal não sabe endereçar", async () => {
+  it("destination that the channel does not know how to address", async () => {
     const d = deps();
     d.deps.transporte.resolveDestino = vi.fn(async () => null);
-    await expect(enviarAvisoDeTeste(d.deps, entrada)).resolves.toMatchObject({
+    await expect(enviarAvisoDeTeste(d.deps, entry)).resolves.toMatchObject({
       codigo: "destino_invalido",
     });
   });
 
-  it("o transporte recusou — a causa vira detalhe curto, nunca um throw solto", async () => {
+  it("shipping refused — the cause becomes a short detail, never a loose throw", async () => {
     const d = deps();
     d.deps.transporte.envia = vi.fn(async () => {
       throw new Error("422 number not on whatsapp");
     });
-    const r = await enviarAvisoDeTeste(d.deps, entrada);
+    const r = await enviarAvisoDeTeste(d.deps, entry);
     expect(r).toMatchObject({ enviado: false, codigo: "falha_no_envio" });
     expect(r.enviado === false && r.detalhe).toContain("422");
   });
 
-  it("nenhuma recusa gasta o ledger — só o que SAIU é contado", async () => {
+  it("no refusal uses up the ledger — only what LEFT is counted", async () => {
     const d = deps();
     d.deps.transporte.envia = vi.fn(async () => {
       throw new Error("recusado");
     });
-    await enviarAvisoDeTeste(d.deps, entrada);
+    await enviarAvisoDeTeste(d.deps, entry);
     expect(d.ledger).toEqual([]);
   });
 });
 
-describe("o teste nunca dorme", () => {
-  it("não chama `setTimeout` em nenhum desfecho", async () => {
+describe("the test never sleeps", () => {
+  it("does not call `setTimeout` in any outcome", async () => {
     const espiao = vi.spyOn(globalThis, "setTimeout");
     const d = deps();
     d.deps.pacing.decide = vi.fn(async () => ({
       liberado: false as const,
       motivo: "espacamento" as const,
-      liberaEm: new Date(AGORA.getTime() + 1200),
+      liberaEm: new Date(NOW.getTime() + 1200),
     }));
-    await enviarAvisoDeTeste(d.deps, entrada);
+    await enviarAvisoDeTeste(d.deps, entry);
     expect(espiao).not.toHaveBeenCalled();
     espiao.mockRestore();
   });

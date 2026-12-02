@@ -9,7 +9,6 @@ const buttonVariants = cva(
   [
     "inline-flex items-center justify-center gap-2 whitespace-nowrap",
     "rounded-sm font-medium",
-    // `transform` SAIU da lista, e `translate` não entrou no lugar.
     "transition-[background-color,border-color,color,box-shadow]",
     "duration-fast ease-out",
     "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
@@ -30,8 +29,6 @@ const buttonVariants = cva(
         destructive: "bg-error text-white hover:brightness-95 shadow-xs",
         link: "bg-transparent text-accent underline underline-offset-4 decoration-1 hover:decoration-2 h-auto p-0",
       },
-      // Alturas de toque: abaixo de `lg` (mesmo corte que o resto da casca
-      // usa pra decidir "é celular/tablet, é mouse") toda variante bate os …
       size: {
         sm: "h-11 px-3 text-xs lg:h-8",
         default: "h-11 px-4 text-sm lg:h-9",

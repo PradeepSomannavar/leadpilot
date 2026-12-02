@@ -14,8 +14,8 @@ import {
 
 const SP = "America/Sao_Paulo";
 
-/** Jornada padrão: segunda a sexta, 9h-12h e 13h-18h (o almoço é a ausência de janela). */
-const JORNADA_COMERCIAL: JornadaDaAgenda = {
+
+const JOURNEY_SALES: JornadaDaAgenda = {
   timezone: SP,
   windows: [1, 2, 3, 4, 5].flatMap((dow) => [
     { dow, start: "09:00", end: "12:00" },
@@ -23,7 +23,7 @@ const JORNADA_COMERCIAL: JornadaDaAgenda = {
   ]),
 };
 
-const CONSULTA_DE_1H: TipoDeAgendamento = {
+const QUERY_OF_1_H: TipoDeAgendamento = {
   duracaoMin: 60,
   bufferAntesMin: 0,
   bufferDepoisMin: 0,
@@ -31,363 +31,363 @@ const CONSULTA_DE_1H: TipoDeAgendamento = {
   janelaDias: 60,
 };
 
-/** Slots legíveis no fuso pedido — "09:00", "10:00"… É assim que o humano confere. */
-function horas(slots: Slot[], fuso = SP): string[] {
+
+function hours(slots: Slot[], timezone = SP): string[] {
   return slots.map((s) => {
-    const p = partesNoFuso(s.inicio, fuso);
+    const p = partesNoFuso(s.inicio, timezone);
     return `${String(p.hora).padStart(2, "0")}:${String(p.minuto).padStart(2, "0")}`;
   });
 }
 
-/** Slots com o dia junto, para os casos que atravessam datas. */
-function diasEHoras(slots: Slot[], fuso = SP): string[] {
+
+function daysEHours(slots: Slot[], timezone = SP): string[] {
   return slots.map((s) => {
-    const p = partesNoFuso(s.inicio, fuso);
-    const dois = (n: number) => String(n).padStart(2, "0");
-    return `${p.ano}-${dois(p.mes)}-${dois(p.dia)} ${dois(p.hora)}:${dois(p.minuto)}`;
+    const p = partesNoFuso(s.inicio, timezone);
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${p.ano}-${two(p.mes)}-${two(p.dia)} ${two(p.hora)}:${two(p.minuto)}`;
   });
 }
 
-/** O dia inteiro de uma data local, como intervalo de consulta. */
-function oDiaDe(dataISO: string): { de: Date; ate: Date } {
-  return { de: new Date(`${dataISO}T00:00:00Z`), ate: new Date(`${dataISO}T23:59:59Z`) };
+
+function dayOf(dateISO: string): { de: Date; ate: Date } {
+  return { de: new Date(`${dateISO}T00:00:00Z`), ate: new Date(`${dateISO}T23:59:59Z`) };
 }
 
-describe("a jornada publicada é o que abre a agenda", () => {
-  it("dia sem janela publicada é ZERO horário — e não 24/7", () => {
+describe("the published journey is what opens the agenda", () => {
+  it("day without a published window is ZERO hours — not 24/7", () => {
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [] },
       excecoes: [],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
     expect(slots).toEqual([]);
   });
 
-  it("domingo não tem janela na jornada comercial, então não tem horário", () => {
+  it("Sunday has no window in the commercial day, so there is no schedule", () => {
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
+      jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-08"), // domingo
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-08"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
     expect(slots).toEqual([]);
   });
 
-  it("o almoço parte o dia em duas janelas, e não sobra horário às 12h", () => {
+  it("lunch divides the day into two windows, and there is no time left at 12pm", () => {
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
+      jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual([
+    expect(hours(slots)).toEqual([
       "09:00", "10:00", "11:00",
       "13:00", "14:00", "15:00", "16:00", "17:00",
     ]);
   });
 
-  it("o último slot precisa CABER na janela: 50min de duração não gera um às 17:30", () => {
+  it("the last slot needs to FIT in the window: 50min duration does not generate one at 17:30", () => {
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "10:30" }] },
       excecoes: [],
       ocupados: [],
-      tipo: { ...CONSULTA_DE_1H, duracaoMin: 50, intervaloMin: 30 },
-      ...oDiaDe("2026-03-09"),
+      tipo: { ...QUERY_OF_1_H, duracaoMin: 50, intervaloMin: 30 },
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    // 09:00→09:50 e 09:30→10:20 cabem; 10:00→10:50 passaria das 10:30.
-    expect(horas(slots)).toEqual(["09:00", "09:30"]);
+
+    expect(hours(slots)).toEqual(["09:00", "09:30"]);
   });
 
-  it("o intervalo da grade é independente da duração", () => {
+  it("grid interval is independent of duration", () => {
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "12:00" }] },
       excecoes: [],
       ocupados: [],
-      tipo: { ...CONSULTA_DE_1H, duracaoMin: 60, intervaloMin: 30 },
-      ...oDiaDe("2026-03-09"),
+      tipo: { ...QUERY_OF_1_H, duracaoMin: 60, intervaloMin: 30 },
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual(["09:00", "09:30", "10:00", "10:30", "11:00"]);
+    expect(hours(slots)).toEqual(["09:00", "09:30", "10:00", "10:30", "11:00"]);
   });
 });
 
-describe("o que já está marcado sai da grade — com os buffers em volta", () => {
-  const ocupadoDas14: Ocupado[] = [
-    { inicio: new Date("2026-03-09T17:00:00Z"), fim: new Date("2026-03-09T18:00:00Z") }, // 14h-15h em SP
+describe("what is already marked leaves the grid — with the buffers around it", () => {
+  const busyOf14: Ocupado[] = [
+    { inicio: new Date("2026-03-09T17:00:00Z"), fim: new Date("2026-03-09T18:00:00Z") },
   ];
 
-  it("sem buffer, só o horário do compromisso some", () => {
+  it("no buffering, only the appointment time disappears", () => {
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
+      jornada: JOURNEY_SALES,
       excecoes: [],
-      ocupados: ocupadoDas14,
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      ocupados: busyOf14,
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual([
+    expect(hours(slots)).toEqual([
       "09:00", "10:00", "11:00",
       "13:00", "15:00", "16:00", "17:00",
     ]);
   });
 
-  it("com 15min de buffer dos dois lados, o vizinho que ENCOSTA também sai", () => {
-    // O compromisso é 14h-15h; com buffer o bloqueio vira 13:45-15:15.
-    // 13:00→14:00 encosta no começo do buffer, e 15:00→16:00 no fim.
+  it("with 15 minutes of buffering on both sides, the neighbor that STOPS also leaves", () => {
+
+
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
+      jornada: JOURNEY_SALES,
       excecoes: [],
-      ocupados: ocupadoDas14,
-      tipo: { ...CONSULTA_DE_1H, bufferAntesMin: 15, bufferDepoisMin: 15 },
-      ...oDiaDe("2026-03-09"),
+      ocupados: busyOf14,
+      tipo: { ...QUERY_OF_1_H, bufferAntesMin: 15, bufferDepoisMin: 15 },
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual(["09:00", "10:00", "11:00", "16:00", "17:00"]);
+    expect(hours(slots)).toEqual(["09:00", "10:00", "11:00", "16:00", "17:00"]);
   });
 
-  it("compromisso que termina exatamente quando o slot começa NÃO bloqueia (sem buffer)", () => {
+  it("appointment that ends exactly when the slot starts DOES NOT block (no buffering)", () => {
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "11:00" }] },
       excecoes: [],
       ocupados: [
-        { inicio: new Date("2026-03-09T11:00:00Z"), fim: new Date("2026-03-09T12:00:00Z") }, // 08h-09h SP
+        { inicio: new Date("2026-03-09T11:00:00Z"), fim: new Date("2026-03-09T12:00:00Z") },
       ],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual(["09:00", "10:00"]);
+    expect(hours(slots)).toEqual(["09:00", "10:00"]);
   });
 });
 
-describe("os dois cortes do tempo: aviso mínimo e janela de agendamento", () => {
-  it("o aviso mínimo come o começo do dia", () => {
+describe("the two time cuts: minimum notice and scheduling window", () => {
+  it("minimum notice eats the beginning of the day", () => {
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
+      jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
-      tipo: { ...CONSULTA_DE_1H, avisoMinimoMin: 120 },
-      ...oDiaDe("2026-03-09"),
-      agora: new Date("2026-03-09T12:00:00Z"), // 09:00 em SP
+      tipo: { ...QUERY_OF_1_H, avisoMinimoMin: 120 },
+      ...dayOf("2026-03-09"),
+      agora: new Date("2026-03-09T12:00:00Z"),
     });
-    // 09:00 + 2h ⇒ nada antes das 11:00.
-    expect(horas(slots)).toEqual(["11:00", "13:00", "14:00", "15:00", "16:00", "17:00"]);
+
+    expect(hours(slots)).toEqual(["11:00", "13:00", "14:00", "15:00", "16:00", "17:00"]);
   });
 
-  it("a janela de agendamento corta o futuro distante", () => {
+  it("the scheduling window cuts the distant future", () => {
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
+      jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
-      tipo: { ...CONSULTA_DE_1H, janelaDias: 2 },
+      tipo: { ...QUERY_OF_1_H, janelaDias: 2 },
       de: new Date("2026-03-09T00:00:00Z"),
       ate: new Date("2026-03-20T23:59:59Z"),
       agora: new Date("2026-03-09T12:00:00Z"),
     });
-    // 2 dias a partir de 09/03 12:00Z ⇒ nada depois de 11/03 12:00Z (09:00 SP).
-    const dias = new Set(diasEHoras(slots).map((s) => s.slice(0, 10)));
-    expect([...dias].sort()).toEqual(["2026-03-09", "2026-03-10", "2026-03-11"]);
-    expect(diasEHoras(slots).filter((s) => s.startsWith("2026-03-11"))).toEqual([
+
+    const days = new Set(daysEHours(slots).map((s) => s.slice(0, 10)));
+    expect([...days].sort()).toEqual(["2026-03-09", "2026-03-10", "2026-03-11"]);
+    expect(daysEHours(slots).filter((s) => s.startsWith("2026-03-11"))).toEqual([
       "2026-03-11 09:00",
     ]);
   });
 
-  it("horário que já passou não aparece, mesmo sem aviso mínimo", () => {
+  it("time that has already passed does not appear, even without minimal notice", () => {
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
+      jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
-      agora: new Date("2026-03-09T19:00:00Z"), // 16:00 em SP
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
+      agora: new Date("2026-03-09T19:00:00Z"),
     });
-    expect(horas(slots)).toEqual(["16:00", "17:00"]);
+    expect(hours(slots)).toEqual(["16:00", "17:00"]);
   });
 });
 
-describe("exceções por data — o que a jornada semanal não sabe dizer", () => {
-  it("exceção que bloqueia o dia inteiro zera aquele dia, e só aquele", () => {
-    const excecoes: ExcecaoDeData[] = [
+describe("exceptions by date — what the weekly journey cannot say", () => {
+  it("exception that blocks the entire day resets that day, and only that day", () => {
+    const exceptions: ExcecaoDeData[] = [
       { data: "2026-03-10", indisponivel: true, inicioMinuto: 0, fimMinuto: 1440 },
     ];
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
-      excecoes,
+      jornada: JOURNEY_SALES,
+      excecoes: exceptions,
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
+      tipo: QUERY_OF_1_H,
       de: new Date("2026-03-09T00:00:00Z"),
       ate: new Date("2026-03-11T23:59:59Z"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    const dias = new Set(diasEHoras(slots).map((s) => s.slice(0, 10)));
-    expect([...dias].sort()).toEqual(["2026-03-09", "2026-03-11"]);
+    const days = new Set(daysEHours(slots).map((s) => s.slice(0, 10)));
+    expect([...days].sort()).toEqual(["2026-03-09", "2026-03-11"]);
   });
 
-  it("exceção com horário ABRE um sábado que a jornada não tem", () => {
-    const excecoes: ExcecaoDeData[] = [
+  it("exception with opening hours on a Saturday that the day does not have", () => {
+    const exceptions: ExcecaoDeData[] = [
       { data: "2026-03-14", indisponivel: false, inicioMinuto: 9 * 60, fimMinuto: 12 * 60 },
     ];
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
-      excecoes,
+      jornada: JOURNEY_SALES,
+      excecoes: exceptions,
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-14"), // sábado
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-14"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual(["09:00", "10:00", "11:00"]);
+    expect(hours(slots)).toEqual(["09:00", "10:00", "11:00"]);
   });
 
-  it("exceção com horário SUBSTITUI a jornada do dia, não soma a ela", () => {
-    const excecoes: ExcecaoDeData[] = [
+  it("exception with time REPLACES the day's journey, does not add to it", () => {
+    const exceptions: ExcecaoDeData[] = [
       { data: "2026-03-09", indisponivel: false, inicioMinuto: 15 * 60, fimMinuto: 17 * 60 },
     ];
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
-      excecoes,
+      jornada: JOURNEY_SALES,
+      excecoes: exceptions,
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    // A segunda tinha 9-12 e 13-18; a exceção diz "neste dia, só 15h-17h".
-    expect(horas(slots)).toEqual(["15:00", "16:00"]);
+
+    expect(hours(slots)).toEqual(["15:00", "16:00"]);
   });
 
-  it("indisponível NO MEIO do dia tira só aquelas horas — o resto do dia continua", () => {
-    // O caso comum: almoço estendido, reunião interna, compromisso pessoal.
-    // A versão anterior deste motor perdia o dia inteiro aqui.
-    const excecoes: ExcecaoDeData[] = [
+  it("unavailable IN THE MIDDLE of the day it only takes away those hours — the rest of the day continues", () => {
+
+
+    const exceptions: ExcecaoDeData[] = [
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 12 * 60, fimMinuto: 14 * 60 },
     ];
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
-      excecoes,
+      excecoes: exceptions,
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual([
+    expect(hours(slots)).toEqual([
       "09:00", "10:00", "11:00",
       "14:00", "15:00", "16:00", "17:00",
     ]);
   });
 
-  it("subtrair no meio parte a janela em DUAS, e a grade renasce em cada pedaço", () => {
-    const excecoes: ExcecaoDeData[] = [
+  it("subtracting in the middle splits the window into TWO, and the grid is reborn in each piece", () => {
+    const exceptions: ExcecaoDeData[] = [
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 10 * 60, fimMinuto: 11 * 60 },
     ];
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "13:00" }] },
-      excecoes,
+      excecoes: exceptions,
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    // 09:00-10:00 de um lado; 11:00-13:00 do outro. Nada às 10h.
-    expect(horas(slots)).toEqual(["09:00", "11:00", "12:00"]);
+
+    expect(hours(slots)).toEqual(["09:00", "11:00", "12:00"]);
   });
 
-  it("disponível E indisponível no mesmo dia: a segunda subtrai o que a primeira abriu", () => {
-    const excecoes: ExcecaoDeData[] = [
+  it("available AND unavailable on the same day: the second subtracts what the first opened", () => {
+    const exceptions: ExcecaoDeData[] = [
       { data: "2026-03-09", indisponivel: false, inicioMinuto: 9 * 60, fimMinuto: 12 * 60 },
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 10 * 60, fimMinuto: 11 * 60 },
     ];
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
-      excecoes,
+      jornada: JOURNEY_SALES,
+      excecoes: exceptions,
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    // Vale das 9h às 10h e das 11h às 12h.
-    expect(horas(slots)).toEqual(["09:00", "11:00"]);
+
+    expect(hours(slots)).toEqual(["09:00", "11:00"]);
   });
 
-  it("bloqueio de dia inteiro VENCE exceção disponível do mesmo dia — decidido, não acidental", () => {
-    const excecoes: ExcecaoDeData[] = [
+  it("full-day block WINS same-day available exception — decided, not accidental", () => {
+    const exceptions: ExcecaoDeData[] = [
       { data: "2026-03-09", indisponivel: false, inicioMinuto: 9 * 60, fimMinuto: 12 * 60 },
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 0, fimMinuto: 1440 },
     ];
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
-      excecoes,
+      jornada: JOURNEY_SALES,
+      excecoes: exceptions,
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
     expect(slots).toEqual([]);
   });
 
-  it("ADJACÊNCIA NÃO É SOBREPOSIÇÃO: bloqueio que termina às 12h não come o slot das 12h", () => {
-    // Levantado pelo QAVivo. É um `<=` contra `<`: trocar o sinal aqui come um
-    // slot inteiro, e nenhum dos casos da decisão pegaria.
-    const excecoes: ExcecaoDeData[] = [
+  it("ADJACENCE IS NOT OVERLAPPING: blocking that ends at 12pm does not eat the 12pm slot", () => {
+
+
+    const exceptions: ExcecaoDeData[] = [
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 10 * 60, fimMinuto: 12 * 60 },
     ];
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "12:00", end: "15:00" }] },
-      excecoes,
+      excecoes: exceptions,
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    // A janela começa exatamente onde o bloqueio termina: intacta.
-    expect(horas(slots)).toEqual(["12:00", "13:00", "14:00"]);
+
+    expect(hours(slots)).toEqual(["12:00", "13:00", "14:00"]);
   });
 
-  it("bloqueio que encosta no FIM da janela também não a toca", () => {
-    const excecoes: ExcecaoDeData[] = [
+  it("block that touches the END of the window also does not touch it", () => {
+    const exceptions: ExcecaoDeData[] = [
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 12 * 60, fimMinuto: 14 * 60 },
     ];
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "12:00" }] },
-      excecoes,
+      excecoes: exceptions,
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual(["09:00", "10:00", "11:00"]);
+    expect(hours(slots)).toEqual(["09:00", "10:00", "11:00"]);
   });
 
-  it("dois bloqueios disjuntos no mesmo dia tiram os dois", () => {
-    const excecoes: ExcecaoDeData[] = [
+  it("two disjoint blocks on the same day remove both", () => {
+    const exceptions: ExcecaoDeData[] = [
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 15 * 60, fimMinuto: 16 * 60 },
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 10 * 60, fimMinuto: 11 * 60 },
     ];
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
-      excecoes,
+      excecoes: exceptions,
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual([
+    expect(hours(slots)).toEqual([
       "09:00", "11:00", "12:00", "13:00", "14:00", "16:00", "17:00",
     ]);
   });
 
-  it("bloqueios SOBREPOSTOS dão o mesmo resultado em qualquer ordem de cadastro", () => {
-    const comum = {
+  it("OVERLAPPING blocks give the same result in any registration order", () => {
+    const common = {
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     };
     const a: ExcecaoDeData = {
@@ -396,39 +396,39 @@ describe("exceções por data — o que a jornada semanal não sabe dizer", () =
     const b: ExcecaoDeData = {
       data: "2026-03-09", indisponivel: true, inicioMinuto: 660, fimMinuto: 780,
     };
-    const numaOrdem = horariosLivres({ ...comum, excecoes: [a, b] });
-    const naOutra = horariosLivres({ ...comum, excecoes: [b, a] });
+    const inOrder = horariosLivres({ ...common, excecoes: [a, b] });
+    const inOther = horariosLivres({ ...common, excecoes: [b, a] });
 
-    expect(horas(numaOrdem)).toEqual(horas(naOutra));
-    // E o buraco é a UNIÃO dos dois: 10h-13h fora, o resto fica.
-    expect(horas(numaOrdem)).toEqual([
+    expect(hours(inOrder)).toEqual(hours(inOther));
+
+    expect(hours(inOrder)).toEqual([
       "09:00", "13:00", "14:00", "15:00", "16:00", "17:00",
     ]);
   });
 });
 
-describe("fuso horário — onde a agenda ingênua quebra", () => {
-  it("a virada do horário de verão não desloca a hora de parede da jornada", () => {
-    const jornada: JornadaDaAgenda = {
+describe("time zone — where the naive schedule breaks down", () => {
+  it("the change of daylight saving time does not change the day's wall time", () => {
+    const journey: JornadaDaAgenda = {
       timezone: SP,
       windows: [
-        { dow: 6, start: "09:00", end: "11:00" }, // sábado 03/11
-        { dow: 1, start: "09:00", end: "11:00" }, // segunda 05/11
+        { dow: 6, start: "09:00", end: "11:00" },
+        { dow: 1, start: "09:00", end: "11:00" },
       ],
     };
     const slots = horariosLivres({
-      jornada,
+      jornada: journey,
       excecoes: [],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
+      tipo: QUERY_OF_1_H,
       de: new Date("2018-11-03T00:00:00Z"),
       ate: new Date("2018-11-06T00:00:00Z"),
       agora: new Date("2018-10-01T12:00:00Z"),
     });
 
-    expect(horas(slots)).toEqual(["09:00", "10:00", "09:00", "10:00"]);
-    // E os instantes provam a virada: 9h de sábado é 12:00Z (GMT-3); 9h de
-    // segunda é 11:00Z (GMT-2). Um motor que somasse 24h por dia erraria.
+    expect(hours(slots)).toEqual(["09:00", "10:00", "09:00", "10:00"]);
+
+
     expect(slots.map((s) => s.inicio.toISOString())).toEqual([
       "2018-11-03T12:00:00.000Z",
       "2018-11-03T13:00:00.000Z",
@@ -437,203 +437,203 @@ describe("fuso horário — onde a agenda ingênua quebra", () => {
     ]);
   });
 
-  it("atendente e consultante em fusos diferentes veem o MESMO instante", () => {
+  it("attendant and consultant in different time zones see the SAME instant", () => {
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "11:00" }] },
       excecoes: [],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
 
-    // A regra vale no fuso da jornada: o atendente de São Paulo atende 9h e 10h.
-    expect(horas(slots, SP)).toEqual(["09:00", "10:00"]);
-    // Quem consulta de Manaus vê os mesmos compromissos uma hora mais cedo no
-    // relógio DELE. O motor devolve instante; o fuso é escolha de quem exibe.
-    expect(horas(slots, "America/Manaus")).toEqual(["08:00", "09:00"]);
-    expect(horas(slots, "UTC")).toEqual(["12:00", "13:00"]);
+
+    expect(hours(slots, SP)).toEqual(["09:00", "10:00"]);
+
+
+    expect(hours(slots, "America/Manaus")).toEqual(["08:00", "09:00"]);
+    expect(hours(slots, "UTC")).toEqual(["12:00", "13:00"]);
   });
 
-  it("a jornada de um fuso, o compromisso em UTC: o conflito é resolvido no instante", () => {
+  it("the journey of a time zone, the commitment in UTC: the conflict is resolved instantly", () => {
     const slots = horariosLivres({
       jornada: { timezone: "America/Manaus", windows: [{ dow: 1, start: "09:00", end: "12:00" }] },
       excecoes: [],
       ocupados: [
-        // 10h em Manaus = 14:00Z. Quem comparasse "10:00" com "10:00" sem fuso
-        // bloquearia o slot errado.
+
+
         { inicio: new Date("2026-03-09T14:00:00Z"), fim: new Date("2026-03-09T15:00:00Z") },
       ],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots, "America/Manaus")).toEqual(["09:00", "11:00"]);
+    expect(hours(slots, "America/Manaus")).toEqual(["09:00", "11:00"]);
   });
 });
 
-describe("o intervalo consultado", () => {
-  it("slots vêm em ordem cronológica", () => {
+describe("the queried range", () => {
+  it("slots come in chronological order", () => {
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
+      jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
+      tipo: QUERY_OF_1_H,
       de: new Date("2026-03-09T00:00:00Z"),
       ate: new Date("2026-03-11T23:59:59Z"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    const instantes = slots.map((s) => s.inicio.getTime());
-    expect(instantes).toEqual([...instantes].sort((a, b) => a - b));
-    expect(instantes.length).toBeGreaterThan(0);
+    const instants = slots.map((s) => s.inicio.getTime());
+    expect(instants).toEqual([...instants].sort((a, b) => a - b));
+    expect(instants.length).toBeGreaterThan(0);
   });
 
-  it("`de` e `ate` recortam: meio dia consultado devolve meio dia de horários", () => {
+  it("`de` and `ate` cut: consulted half day returns half day of schedules", () => {
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
+      jornada: JOURNEY_SALES,
       excecoes: [],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      de: new Date("2026-03-09T16:00:00Z"), // 13:00 em SP
-      ate: new Date("2026-03-09T21:00:00Z"), // 18:00 em SP
+      tipo: QUERY_OF_1_H,
+      de: new Date("2026-03-09T16:00:00Z"),
+      ate: new Date("2026-03-09T21:00:00Z"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual(["13:00", "14:00", "15:00", "16:00", "17:00"]);
+    expect(hours(slots)).toEqual(["13:00", "14:00", "15:00", "16:00", "17:00"]);
   });
 });
 
-describe("a grade se ancora na JORNADA, não no pedaço que sobrou", () => {
-  const DIA_INTEIRO: JornadaDaAgenda = {
+describe("the grid is anchored in the JOURNEY, not in the piece that is left", () => {
+  const DAY_WHOLE: JornadaDaAgenda = {
     timezone: SP,
     windows: [{ dow: 1, start: "09:00", end: "18:00" }],
   };
 
-  it("bloqueio fora da grade não desloca os horários da tarde inteira", () => {
+  it("off-grid blocking does not shift entire afternoon times", () => {
     const slots = horariosLivres({
-      jornada: DIA_INTEIRO,
+      jornada: DAY_WHOLE,
       excecoes: [
         { data: "2026-03-09", indisponivel: true, inicioMinuto: 630, fimMinuto: 690 },
       ],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual([
+    expect(hours(slots)).toEqual([
       "09:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00",
     ]);
   });
 
-  it("o slot livre do fim do dia continua sendo oferecido", () => {
-    // Consequência do mesmo defeito: re-ancorada em 11:30, a grade terminava em
-    // 16:30 e deixava 17:00-18:00 — inteiramente livre — de fora.
+  it("the free end-of-day slot continues to be offered", () => {
+
+
     const slots = horariosLivres({
-      jornada: DIA_INTEIRO,
+      jornada: DAY_WHOLE,
       excecoes: [
         { data: "2026-03-09", indisponivel: true, inicioMinuto: 630, fimMinuto: 690 },
       ],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toContain("17:00");
+    expect(hours(slots)).toContain("17:00");
   });
 
-  it("a MESMA reunião como bloqueio ou como compromisso devolve os MESMOS horários", () => {
-    // Duas telas, uma intenção. Se divergirem, o dono conclui que o sistema é
-    // imprevisível — e está certo.
-    const comum = {
-      jornada: DIA_INTEIRO,
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+  it("the SAME meeting as a block or as an appointment returns the SAME times", () => {
+
+
+    const common = {
+      jornada: DAY_WHOLE,
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     };
-    const comoBloqueio = horariosLivres({
-      ...comum,
+    const howLock = horariosLivres({
+      ...common,
       excecoes: [
         { data: "2026-03-09", indisponivel: true, inicioMinuto: 735, fimMinuto: 795 },
       ],
       ocupados: [],
     });
-    const comoCompromisso = horariosLivres({
-      ...comum,
+    const howCommitment = horariosLivres({
+      ...common,
       excecoes: [],
       ocupados: [
         {
-          inicio: new Date("2026-03-09T15:15:00Z"), // 12:15 em SP
-          fim: new Date("2026-03-09T16:15:00Z"), // 13:15 em SP
+          inicio: new Date("2026-03-09T15:15:00Z"),
+          fim: new Date("2026-03-09T16:15:00Z"),
         },
       ],
     });
-    expect(horas(comoBloqueio)).toEqual(horas(comoCompromisso));
+    expect(hours(howLock)).toEqual(hours(howCommitment));
   });
 });
 
-describe("o buffer vale contra o BLOQUEIO, não só contra o compromisso", () => {
-  it("o slot que encosta no bloqueio pelo buffer não é oferecido", () => {
+describe("the buffer is valid against the LOCK, not only against the commitment", () => {
+  it("the slot that touches the block by the buffer is not offered", () => {
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
       excecoes: [
         { data: "2026-03-09", indisponivel: true, inicioMinuto: 720, fimMinuto: 840 },
       ],
       ocupados: [],
-      tipo: { ...CONSULTA_DE_1H, bufferAntesMin: 15, bufferDepoisMin: 15 },
-      ...oDiaDe("2026-03-09"),
+      tipo: { ...QUERY_OF_1_H, bufferAntesMin: 15, bufferDepoisMin: 15 },
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual(["09:00", "10:00", "15:00", "16:00", "17:00"]);
+    expect(hours(slots)).toEqual(["09:00", "10:00", "15:00", "16:00", "17:00"]);
   });
 
-  it("bloqueio e compromisso com o mesmo buffer devolvem os mesmos horários", () => {
-    const comum = {
+  it("blocking and committing to the same buffer return the same times", () => {
+    const common = {
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
-      tipo: { ...CONSULTA_DE_1H, bufferAntesMin: 15, bufferDepoisMin: 15 },
-      ...oDiaDe("2026-03-09"),
+      tipo: { ...QUERY_OF_1_H, bufferAntesMin: 15, bufferDepoisMin: 15 },
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     };
-    const porBloqueio = horariosLivres({
-      ...comum,
+    const byLock = horariosLivres({
+      ...common,
       excecoes: [
         { data: "2026-03-09", indisponivel: true, inicioMinuto: 720, fimMinuto: 840 },
       ],
       ocupados: [],
     });
-    const porCompromisso = horariosLivres({
-      ...comum,
+    const byCommitment = horariosLivres({
+      ...common,
       excecoes: [],
       ocupados: [
         {
-          inicio: new Date("2026-03-09T15:00:00Z"), // 12:00 SP
-          fim: new Date("2026-03-09T17:00:00Z"), // 14:00 SP
+          inicio: new Date("2026-03-09T15:00:00Z"),
+          fim: new Date("2026-03-09T17:00:00Z"),
         },
       ],
     });
-    expect(horas(porBloqueio)).toEqual(horas(porCompromisso));
+    expect(hours(byLock)).toEqual(hours(byCommitment));
   });
 
-  it("buffer assimétrico protege o lado certo de cada slot", () => {
+  it("asymmetric buffer protects the right side of each slot", () => {
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
       excecoes: [],
       ocupados: [
         {
-          inicio: new Date("2026-03-09T15:00:00Z"), // 12:00 SP
-          fim: new Date("2026-03-09T16:00:00Z"), // 13:00 SP
+          inicio: new Date("2026-03-09T15:00:00Z"),
+          fim: new Date("2026-03-09T16:00:00Z"),
         },
       ],
-      tipo: { ...CONSULTA_DE_1H, bufferAntesMin: 60, bufferDepoisMin: 0 },
-      ...oDiaDe("2026-03-09"),
+      tipo: { ...QUERY_OF_1_H, bufferAntesMin: 60, bufferDepoisMin: 0 },
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    // 11:00-12:00 encosta no compromisso e é permitido (nada é exigido DEPOIS).
-    // 13:00-14:00 exigiria a hora anterior livre, e ela é o compromisso.
-    expect(horas(slots)).toEqual(["09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "17:00"]);
+
+
+    expect(hours(slots)).toEqual(["09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "17:00"]);
   });
 });
 
-describe("faixas sobrepostas não podem gerar o mesmo horário duas vezes", () => {
-  it("duas janelas da jornada que se sobrepõem contam como uma", () => {
+describe("overlapping tracks cannot generate the same time twice", () => {
+  it("two overlapping journey windows count as one", () => {
     const slots = horariosLivres({
       jornada: {
         timezone: SP,
@@ -644,29 +644,29 @@ describe("faixas sobrepostas não podem gerar o mesmo horário duas vezes", () =
       },
       excecoes: [],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual(["09:00", "10:00", "11:00", "12:00"]);
+    expect(hours(slots)).toEqual(["09:00", "10:00", "11:00", "12:00"]);
   });
 
-  it("duas exceções disponíveis que se sobrepõem contam como uma", () => {
+  it("two available exceptions that overlap count as one", () => {
     const slots = horariosLivres({
-      jornada: JORNADA_COMERCIAL,
+      jornada: JOURNEY_SALES,
       excecoes: [
         { data: "2026-03-14", indisponivel: false, inicioMinuto: 540, fimMinuto: 720 },
         { data: "2026-03-14", indisponivel: false, inicioMinuto: 600, fimMinuto: 780 },
       ],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-14"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-14"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual(["09:00", "10:00", "11:00", "12:00"]);
+    expect(hours(slots)).toEqual(["09:00", "10:00", "11:00", "12:00"]);
   });
 
-  it("a subtração NÃO conserta a sobreposição por acidente", () => {
+  it("subtraction does NOT fix overlap by accident", () => {
     const slots = horariosLivres({
       jornada: {
         timezone: SP,
@@ -679,16 +679,16 @@ describe("faixas sobrepostas não podem gerar o mesmo horário duas vezes", () =
         { data: "2026-03-09", indisponivel: true, inicioMinuto: 600, fimMinuto: 660 },
       ],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
-      ...oDiaDe("2026-03-09"),
+      tipo: QUERY_OF_1_H,
+      ...dayOf("2026-03-09"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    expect(horas(slots)).toEqual(["09:00", "11:00", "12:00"]);
+    expect(hours(slots)).toEqual(["09:00", "11:00", "12:00"]);
   });
 });
 
-describe("no salto do horário de verão, dois horários não podem ser o mesmo instante", () => {
-  it("a hora que não existe não vira um slot duplicado", () => {
+describe("in the summer time jump, two times cannot be the same instant", () => {
+  it("the time that does not exist does not become a duplicate slot", () => {
     const slots = horariosLivres({
       jornada: {
         timezone: "America/New_York",
@@ -696,14 +696,14 @@ describe("no salto do horário de verão, dois horários não podem ser o mesmo 
       },
       excecoes: [],
       ocupados: [],
-      tipo: CONSULTA_DE_1H,
+      tipo: QUERY_OF_1_H,
       de: new Date("2026-03-08T00:00:00Z"),
       ate: new Date("2026-03-09T12:00:00Z"),
       agora: new Date("2026-03-01T12:00:00Z"),
     });
-    const instantes = slots.map((s) => s.inicio.toISOString());
-    expect(new Set(instantes).size).toBe(instantes.length);
-    expect(instantes).toEqual([
+    const instants = slots.map((s) => s.inicio.toISOString());
+    expect(new Set(instants).size).toBe(instants.length);
+    expect(instants).toEqual([
       "2026-03-08T06:00:00.000Z",
       "2026-03-08T07:00:00.000Z",
       "2026-03-08T08:00:00.000Z",
@@ -711,36 +711,36 @@ describe("no salto do horário de verão, dois horários não podem ser o mesmo 
   });
 });
 
-describe("unirFaixas — a correção na origem, medida sem passar pelo motor", () => {
-  const f = (inicio: number, fim: number): FaixaEmMinutos => ({ inicio, fim });
+describe("uniteBands — the correction at the origin, measured without passing through the engine", () => {
+  const f = (start: number, end: number): FaixaEmMinutos => ({ inicio: start, fim: end });
 
-  it("funde faixas que se sobrepõem", () => {
+  it("merges overlapping tracks", () => {
     expect(unirFaixas([f(540, 720), f(600, 780)])).toEqual([f(540, 780)]);
   });
 
-  it("funde faixas contíguas: 09:00-12:00 e 12:00-18:00 são um bloco só", () => {
-    // A grade tem de fluir através da emenda, senão o meio-dia vira uma âncora
-    // nova e a tarde inteira anda.
+  it("merges contiguous bands: 09:00-12:00 and 12:00-18:00 are a single block", () => {
+
+
     expect(unirFaixas([f(540, 720), f(720, 1080)])).toEqual([f(540, 1080)]);
   });
 
-  it("NÃO funde faixas separadas — o almoço continua partindo o dia", () => {
+  it("DO NOT merge separate lanes — lunch keeps breaking up the day", () => {
     expect(unirFaixas([f(540, 720), f(780, 1080)])).toEqual([f(540, 720), f(780, 1080)]);
   });
 
-  it("engole a faixa inteiramente contida em outra", () => {
+  it("swallows the track entirely contained in another", () => {
     expect(unirFaixas([f(540, 1080), f(600, 660)])).toEqual([f(540, 1080)]);
   });
 
-  it("ordena, então a ordem de cadastro não muda o resultado", () => {
+  it("order, so the registration order does not change the result", () => {
     expect(unirFaixas([f(780, 1080), f(540, 720)])).toEqual(unirFaixas([f(540, 720), f(780, 1080)]));
   });
 
-  it("descarta faixa degenerada em vez de emitir horário impossível", () => {
+  it("discards degenerate range instead of issuing impossible time", () => {
     expect(unirFaixas([f(600, 600), f(720, 700)])).toEqual([]);
   });
 
-  it("três faixas em cadeia viram uma", () => {
+  it("three stripes in a chain become one", () => {
     expect(unirFaixas([f(540, 660), f(600, 780), f(760, 900)])).toEqual([f(540, 900)]);
   });
 });

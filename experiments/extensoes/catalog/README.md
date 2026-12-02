@@ -1,10 +1,10 @@
-# Catálogo local de ensaio
+# Test location catalog
 
-Este processo usa apenas a biblioteca padrão do Python e um banco SQLite próprio. Ele não acessa o
-banco da aplicação, não precisa de Docker e serve somente artefatos imutáveis em `127.0.0.1`.
-O arquivo do catálogo para admissão é exportado separadamente e nunca é servido por HTTP.
+This process uses only the Python standard library and its own SQLite database. It does not access the
+application database, does not need Docker and only serves immutable artifacts in `127.0.0.1`.
+The catalog file for admission is exported separately and is never served over HTTP.
 
-Depois de construir a aplicação, crie e publique o pacote de ensaio:
+After building the application, create and publish the test package:
 
 ```bash
 pnpm build
@@ -21,8 +21,8 @@ python3 experiments/extensoes/catalog/catalog.py export \
   --output /tmp/extensions-catalog-admission.json
 ```
 
-Admita `/tmp/extensions-catalog-admission.json` pela aplicação e, somente durante o ensaio, inicie
-o servidor de pacotes:
+Admit `/tmp/extensions-catalog-admission.json` through the application and, only during the test, start
+the package server:
 
 ```bash
 python3 experiments/extensoes/catalog/catalog.py serve \
@@ -31,10 +31,10 @@ python3 experiments/extensoes/catalog/catalog.py serve \
   --port 8787
 ```
 
-Encerre com `Ctrl-C` ao terminar. Uma nova versão usa outro valor `version`; a CLI recusa trocar os
-bytes de uma identidade já publicada. Cada `export` cria uma revisão monotônica e um arquivo novo.
+End with `Ctrl-C` when finished. A new version uses another value `version`; the CLI refuses to change the
+bytes of an already published identity. Each `export` creates a monotonic revision and a new file.
 
-Teste focado:
+Focused Testing:
 
 ```bash
 python3 -m unittest experiments/extensoes/catalog/test_catalog.py -v

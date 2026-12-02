@@ -13,15 +13,15 @@ import {
 import { evaluateBeforeSend, type GateContext } from '@/lib/agent-engine/guardrails/before-send';
 import type { Logger } from '@/lib/agent-engine/obs/logger';
 
-/** 22h57 em São Paulo (UTC-3) — fora da janela de disparo 7h-22h. */
-const NOITE = new Date('2026-10-04T01:57:58Z');
-/** 12h em São Paulo — dentro das duas janelas. */
-const DIA = new Date('2026-10-04T15:00:00Z');
+
+const NIGHT = new Date('2026-10-04T01:57:58Z');
+
+const DAY = new Date('2026-10-04T15:00:00Z');
 
 const ORG = 'org-do-teste';
-const SESSAO = 'sessao-do-teste';
+const SESSION = 'sessao-do-teste';
 
-function poolComJanelasConfiguradas(): pg.Pool {
+function poolWithWindowsConfigured(): pg.Pool {
   return {
     query: vi.fn(async (sql: string) => {
       if (sql.includes('window_start_hour'))
@@ -53,13 +53,13 @@ function poolComJanelasConfiguradas(): pg.Pool {
 
 const log: Logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-function previa(kind: TurnPreview['kind']): TurnPreview {
+function preview(kind: TurnPreview['kind']): TurnPreview {
   return {
     kind,
     organizationId: ORG,
     runId: 'run-do-teste',
     contactId: null,
-    channelId: SESSAO,
+    channelId: SESSION,
     agent: {
       casesEnabled: false,
       toolIds: [],
@@ -70,60 +70,60 @@ function previa(kind: TurnPreview['kind']): TurnPreview {
   };
 }
 
-/** O GateContext que a prévia monta AGORA, com a mensagem recém-chegada. */
-async function contextoDaPrevia(now: Date): Promise<GateContext> {
-  const ctx = await previewGateContext(poolComJanelasConfiguradas(), previa('assisted'), log, now);
-  // A mensagem que disparou a prévia acabou de chegar — o carimbo da janela de 24h.
+
+async function contextOfPreview(now: Date): Promise<GateContext> {
+  const ctx = await previewGateContext(poolWithWindowsConfigured(), preview('assisted'), log, now);
+
   return { ...ctx, messagingWindow: { lastInboundAt: now } };
 }
 
-const definicao = (executar: (args: unknown) => unknown) =>
+const definition = (run: (args: unknown) => unknown) =>
   tool({
     inputSchema: z.object({ body: z.string().optional() }).passthrough(),
-    execute: async (args) => executar(args),
+    execute: async (args) => run(args),
   });
 
-async function chamar(
+async function call(
   tools: ReturnType<typeof applyPreviewPolicy>,
-  nome: string,
+  name: string,
   args: unknown = {},
 ): Promise<unknown> {
-  return tools[nome]!.execute!(args, { toolCallId: 't', messages: [], context: undefined });
+  return tools[name]!.execute!(args, { toolCallId: 't', messages: [], context: undefined });
 }
 
-const RESPOSTA = 'Que bom! Para eu te ajudar melhor: o chalé seria para lazer, moradia ou locação?';
+const ANSWER = 'Que bom! Para eu te ajudar melhor: o chalé seria para lazer, moradia ou locação?';
 
-describe('#2555 a prévia avalia a janela de RESPOSTA, não a de disparo', () => {
-  it('fora do horário de disparo (resposta 0-24) o rascunho NÃO é vetado por outside_window', async () => {
-    const ctx = await contextoDaPrevia(NOITE);
+describe('#2555 the preview evaluates the RESPONSE window, not the trigger window', () => {
+  it('outside trigger times (response 0-24) draft is NOT vetoed by outside_window', async () => {
+    const ctx = await contextOfPreview(NIGHT);
 
-    // O conserto: o pacing do GateContext da prévia se declara turno de resposta.
+
     expect(ctx.pacing.resposta).toBe(true);
-    // A premissa do caso: resposta 0-24 e disparo 7h-22h, como na issue.
+
     expect(ctx.pacing.knobs.windowStartHour).toBe(7);
     expect(ctx.pacing.knobs.windowEndHour).toBe(22);
     expect(ctx.pacing.knobs.respostaStartHour).toBe(0);
     expect(ctx.pacing.knobs.respostaEndHour).toBe(24);
 
-    const r = evaluateBeforeSend({ ...ctx, body: RESPOSTA });
+    const r = evaluateBeforeSend({ ...ctx, body: ANSWER });
     expect(r.veto).toBeNull();
     expect(r.trace.find((t) => t.gate === 'pacing')).toEqual({ gate: 'pacing', verdict: 'pass' });
   });
 
-  it('sem a flag, o MESMO contexto cai na janela de disparo — a causa medida da issue', async () => {
-    const ctx = await contextoDaPrevia(NOITE);
-    const semResposta: GateContext = { ...ctx, pacing: { ...ctx.pacing, resposta: undefined } };
+  it('without the flag, the SAME context falls into the trigger window — the measured cause of the issue', async () => {
+    const ctx = await contextOfPreview(NIGHT);
+    const withoutAnswer: GateContext = { ...ctx, pacing: { ...ctx.pacing, resposta: undefined } };
 
-    const r = evaluateBeforeSend({ ...semResposta, body: RESPOSTA });
+    const r = evaluateBeforeSend({ ...withoutAnswer, body: ANSWER });
     expect(r.veto?.code).toBe('outside_window');
     expect(r.veto?.message).toMatch(/outside the .* window/);
   });
 });
 
-describe('o sandbox segue rebaixando o veto de pacing a aviso (#2555 não mexe no rebaixamento)', () => {
-  it('cap estourado: candidato + aviso no Testar; o rascunho assistido continua vetado', async () => {
-    const ctx = await contextoDaPrevia(DIA);
-    const estourado: GateContext = {
+describe('the sandbox continues to downgrade the pacing veto to a warning (#2555 does not change the downgrade)', () => {
+  it('cap blown: candidate + warning in Testar; the assisted draft remains vetoed', async () => {
+    const ctx = await contextOfPreview(DAY);
+    const exceeded: GateContext = {
       ...ctx,
       pacing: {
         ...ctx.pacing,
@@ -132,54 +132,54 @@ describe('o sandbox segue rebaixando o veto de pacing a aviso (#2555 não mexe n
       },
     };
 
-    const pSandbox = previa('sandbox');
+    const pSandbox = preview('sandbox');
     const sandbox = applyPreviewPolicy(
-      { send_message: definicao(vi.fn()) },
+      { send_message: definition(vi.fn()) },
       pSandbox,
-      estourado,
+      exceeded,
       () => [],
     );
-    await chamar(sandbox, 'send_message', { body: RESPOSTA });
+    await call(sandbox, 'send_message', { body: ANSWER });
 
-    expect(pSandbox.result.candidates.map((c) => c.body)).toEqual([RESPOSTA]);
+    expect(pSandbox.result.candidates.map((c) => c.body)).toEqual([ANSWER]);
     expect(pSandbox.result.warnings.map((w) => w.code)).toEqual(['warmup_cap']);
     expect(pSandbox.result.warnings[0]!.message).toMatch(/In production this reply wouldn't go out now \(/);
     const pacing = pSandbox.result.candidates[0]!.trace.find((t) => t.gate === 'pacing');
     expect(pacing).toEqual({ gate: 'pacing', verdict: 'skipped', code: 'sandbox_send_embargo' });
 
-    const pAssistido = previa('assisted');
-    const assistido = applyPreviewPolicy(
-      { send_message: definicao(vi.fn()) },
-      pAssistido,
-      estourado,
+    const pAssisted = preview('assisted');
+    const assisted = applyPreviewPolicy(
+      { send_message: definition(vi.fn()) },
+      pAssisted,
+      exceeded,
       () => [],
     );
-    await chamar(assistido, 'send_message', { body: RESPOSTA });
+    await call(assisted, 'send_message', { body: ANSWER });
 
-    expect(pAssistido.result.candidates).toEqual([]);
-    expect(pAssistido.result.impediments.map((i) => i.code)).toEqual(['warmup_cap']);
-    expect(pAssistido.result.warnings).toEqual([]);
+    expect(pAssisted.result.candidates).toEqual([]);
+    expect(pAssisted.result.impediments.map((i) => i.code)).toEqual(['warmup_cap']);
+    expect(pAssisted.result.warnings).toEqual([]);
   });
 
-  it('cap estourado numa RESPOSTA: a prévia não avisa nem veta (9061)', async () => {
-    const ctx = await contextoDaPrevia(DIA);
+  it('cap blown in a RESPONSE: the preview neither warns nor vetoes (9061)', async () => {
+    const ctx = await contextOfPreview(DAY);
     expect(ctx.pacing.resposta).toBe(true);
-    const estourado: GateContext = {
+    const exceeded: GateContext = {
       ...ctx,
       pacing: { ...ctx.pacing, state: { lastSentAt: null, sentToday: 999, numberActivatedAt: null } },
     };
 
-    const pAssistido = previa('assisted');
-    const assistido = applyPreviewPolicy(
-      { send_message: definicao(vi.fn()) },
-      pAssistido,
-      estourado,
+    const pAssisted = preview('assisted');
+    const assisted = applyPreviewPolicy(
+      { send_message: definition(vi.fn()) },
+      pAssisted,
+      exceeded,
       () => [],
     );
-    await chamar(assistido, 'send_message', { body: RESPOSTA });
+    await call(assisted, 'send_message', { body: ANSWER });
 
-    expect(pAssistido.result.candidates.map((c) => c.body)).toEqual([RESPOSTA]);
-    expect(pAssistido.result.impediments).toEqual([]);
-    expect(pAssistido.result.warnings).toEqual([]);
+    expect(pAssisted.result.candidates.map((c) => c.body)).toEqual([ANSWER]);
+    expect(pAssisted.result.impediments).toEqual([]);
+    expect(pAssisted.result.warnings).toEqual([]);
   });
 });

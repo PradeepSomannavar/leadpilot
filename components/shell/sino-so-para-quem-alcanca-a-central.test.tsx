@@ -6,9 +6,9 @@ import { PAPEIS_HUMANOS, ROLE_RANK, type Role } from "@/lib/auth/types";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 import { hubSections, searchable } from "@/lib/navigation/registry";
 
-const ENDERECO_DA_CENTRAL = "/app/ai/inbox";
+const ADDRESS_OF_CENTER = "/app/ai/inbox";
 
-const cenario = vi.hoisted(() => ({
+const scenario = vi.hoisted(() => ({
   papel: "viewer" as Role,
   abertos: 3,
   consultas: [] as string[],
@@ -17,26 +17,24 @@ const cenario = vi.hoisted(() => ({
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "pessoa-1", is_platform_admin: false, support: null },
-    activeOrg: { orgId: "org-1", role: cenario.papel },
+    activeOrg: { orgId: "org-1", role: scenario.papel },
   }),
 }));
 vi.mock("@/hooks/ai/useAgentInbox", () => ({
   useAgentInbox: (status: string) => {
-    cenario.consultas.push(status);
-    return { data: { items: [], open_count: cenario.abertos } };
+    scenario.consultas.push(status);
+    return { data: { items: [], open_count: scenario.abertos } };
   },
 }));
-// O som da organização e o áudio são assunto do outro arquivo do sino
-// (`o-sino-conta-o-que-ninguem-olhou`): aqui ele só não pode interferir.
 vi.mock("@/hooks/notifications/useSonsDaCentral", () => ({ useSonsDaCentral: () => undefined }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ prefetch: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => "/app/inbox",
 }));
 vi.mock("next/link", () => ({
-  default: ({ href, children, ...resto }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...resto}>
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
       {children}
     </a>
   ),
@@ -44,86 +42,78 @@ vi.mock("next/link", () => ({
 
 import { AlertsBell } from "./AlertsBell";
 
-/** O sino desenhado — o `<Link>` com o contador —, ou nada. */
-const sino = () => screen.queryByTestId("alerts-bell");
+const bell = () => screen.queryByTestId("alerts-bell");
 
-/** A entrada "Alertas" do MENU: a mesma porta, pelo lado do hub e do ⌘K. */
-const entradaAlertasNoMenu = (papel: Role) =>
+const entryAlertsInMenu = (roleLocal: Role) =>
   [
-    ...searchable(false, papel),
-    ...hubSections("ia", false, papel).flatMap((secao) => secao.items),
-  ].filter((d) => d.href === ENDERECO_DA_CENTRAL);
+    ...searchable(false, roleLocal),
+    ...hubSections("ia", false, roleLocal).flatMap((section) => section.items),
+  ].filter((d) => d.href === ADDRESS_OF_CENTER);
 
-/** O que o rank do papel diz sobre alcançar a Central — a régua, não uma lista. */
-const alcancaACentral = (papel: Role) => ROLE_RANK[papel] >= ROLE_RANK[PAPEL_MINIMO_DA_CENTRAL];
+const reachesACenter = (roleLocal2: Role) => ROLE_RANK[roleLocal2] >= ROLE_RANK[PAPEL_MINIMO_DA_CENTRAL];
 
-function abrirSino(papel: Role) {
-  cenario.papel = papel;
+function openBell(roleLocal3: Role) {
+  scenario.papel = roleLocal3;
   return render(<AlertsBell />);
 }
 
-describe("o sino de avisos só aparece para quem alcança a Central (#3163)", () => {
+describe("The notification bell appears only for users who can reach the center (#3163)", () => {
   beforeEach(() => {
-    cenario.abertos = 3;
-    cenario.consultas = [];
+    scenario.abertos = 3;
+    scenario.consultas = [];
   });
 
-  it("viewer: não mostra o sino nem a entrada Alertas — e nenhuma consulta sai", () => {
-    abrirSino("viewer");
+  it("viewer sees neither the bell nor alerts entry and makes no query", () => {
+    openBell("viewer");
 
-    expect(sino()).toBeNull();
-    expect(entradaAlertasNoMenu("viewer")).toEqual([]);
-    // Esta é a metade do defeito que não se vê: o contador nunca chegaria. Sem
-    // sino, não fica consulta pendurada esperando um número que a API recusa.
-    expect(cenario.consultas).toEqual([]);
+    expect(bell()).toBeNull();
+    expect(entryAlertsInMenu("viewer")).toEqual([]);
+    expect(scenario.consultas).toEqual([]);
   });
 
-  it("agent: mostra o sino e a entrada Alertas do menu", () => {
-    abrirSino("agent");
+  it("agent sees the bell and alerts menu entry", () => {
+    openBell("agent");
 
-    expect(sino()).not.toBeNull();
-    expect(entradaAlertasNoMenu("agent").map((d) => d.label)).toContain("Alerts");
+    expect(bell()).not.toBeNull();
+    expect(entryAlertsInMenu("agent").map((d) => d.label)).toContain("Alerts");
   });
 
-  it("manager e admin também mostram: o piso é um mínimo, não uma lista", () => {
-    for (const papel of ["manager", "admin"] as const) {
-      abrirSino(papel);
+  it("manager and admin also see them — the threshold is a minimum, not a list", () => {
+    for (const roleLocal4 of ["manager", "admin"] as const) {
+      openBell(roleLocal4);
 
-      expect(sino(), `sino ausente para ${papel}`).not.toBeNull();
+      expect(bell(), `sino ausente para ${roleLocal4}`).not.toBeNull();
       expect(
-        entradaAlertasNoMenu(papel).length,
-        `entrada Alertas ausente para ${papel}`,
+        entryAlertsInMenu(roleLocal4).length,
+        `entrada Alertas ausente para ${roleLocal4}`,
       ).toBeGreaterThan(0);
       cleanup();
     }
   });
 
-  it("CONTROLE: quem alcança a Central continua com o contador funcionando", () => {
-    cenario.abertos = 7;
-    abrirSino("agent");
+  it("CONTROL: users who can reach the center keep a working counter", () => {
+    scenario.abertos = 7;
+    openBell("agent");
 
-    // A consulta segue disparada — foi só a porta que passou a ter piso.
-    expect(cenario.consultas).toEqual(["open"]);
-    expect(screen.getByTestId("alerts-bell")).toHaveAttribute("href", ENDERECO_DA_CENTRAL);
+    expect(scenario.consultas).toEqual(["open"]);
+    expect(screen.getByTestId("alerts-bell")).toHaveAttribute("href", ADDRESS_OF_CENTER);
     expect(screen.getByTestId("alerts-bell-count")).toHaveTextContent("7");
   });
 
-  it("o piso é o PAPEL_MINIMO_DA_CENTRAL — a régua das rotas —, nunca o literal", () => {
-    const entrada = (NAV_CATALOG as readonly NavMetadata[]).find(
-      (d) => d.href === ENDERECO_DA_CENTRAL,
+  it("The threshold is PAPEL_MINIMO_DA_CENTRAL from the routes, never a literal", () => {
+    const entry = (NAV_CATALOG as readonly NavMetadata[]).find(
+      (d) => d.href === ADDRESS_OF_CENTER,
     );
-    expect(entrada, `a entrada ${ENDERECO_DA_CENTRAL} sumiu do catálogo`).toBeDefined();
-    expect(entrada!.minRole).toBe(PAPEL_MINIMO_DA_CENTRAL);
+    expect(entry, `a entrada ${ADDRESS_OF_CENTER} sumiu do catálogo`).toBeDefined();
+    expect(entry!.minRole).toBe(PAPEL_MINIMO_DA_CENTRAL);
 
-    // E a régua vale igual para os TRÊS lados — sino, menu e rank: nada aqui
-    // lista papéis à mão, então trocar o piso move os três juntos.
-    for (const papel of PAPEIS_HUMANOS) {
-      abrirSino(papel);
-      const mostraNoSino = sino() !== null;
-      const mostraNoMenu = entradaAlertasNoMenu(papel).length > 0;
+    for (const roleLocal5 of PAPEIS_HUMANOS) {
+      openBell(roleLocal5);
+      const showsInBell = bell() !== null;
+      const showsInMenu = entryAlertsInMenu(roleLocal5).length > 0;
 
-      expect(mostraNoSino, `sino para ${papel}`).toBe(alcancaACentral(papel));
-      expect(mostraNoMenu, `entrada Alertas para ${papel}`).toBe(alcancaACentral(papel));
+      expect(showsInBell, `sino para ${roleLocal5}`).toBe(reachesACenter(roleLocal5));
+      expect(showsInMenu, `entrada Alertas para ${roleLocal5}`).toBe(reachesACenter(roleLocal5));
       cleanup();
     }
   });

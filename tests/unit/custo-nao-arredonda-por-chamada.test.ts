@@ -23,21 +23,21 @@ import { computeCostCents, _resetRuntimeCostCacheForTests } from "@/lib/ai/runti
 
 beforeEach(() => _resetRuntimeCostCacheForTests());
 
-describe("o custo por chamada é fracionário", () => {
-  it("a chamada do classificador custa o que custa — não 1 centavo", async () => {
-    // O caso real: ~566 tokens de entrada, ~47 de saída.
+describe("the cost per call is fractional", () => {
+  it("the classifier call costs what it costs — not 1 cent", async () => {
+
     const cents = await computeCostCents({
       provider: "anthropic",
       model: "claude-haiku-4-5",
       inputTokens: 566,
       outputTokens: 47,
     });
-    // 566×100/1M + 47×500/1M = 0,0566 + 0,0235 = 0,0801¢
+
     expect(cents).toBeCloseTo(0.0801, 3);
     expect(cents, "voltou o centavo inteiro por chamada").toBeLessThan(1);
   });
 
-  it("chamada pequena nunca vira zero — 'de graça' segue proibido", async () => {
+  it("small calls never become zero — 'free' remains prohibited", async () => {
     const cents = await computeCostCents({
       provider: "anthropic",
       model: "claude-haiku-4-5",
@@ -47,17 +47,17 @@ describe("o custo por chamada é fracionário", () => {
     expect(cents).toBeGreaterThan(0);
   });
 
-  it("mil chamadas pequenas somam o real, não mil centavos", async () => {
-    const umaChamada = await computeCostCents({
+  it("a thousand small calls add up to the dollar, not a thousand cents", async () => {
+    const oneCall = await computeCostCents({
       provider: "anthropic",
       model: "claude-haiku-4-5",
       inputTokens: 566,
       outputTokens: 47,
     });
-    // O modelo tem preço conhecido: `null` (preço desconhecido, upstream #1963) aqui seria defeito.
-    if (umaChamada === null) throw new Error("claude-haiku-4-5 sem preço");
-    const mil = umaChamada * 1000;
-    // O real de 1.000 chamadas é ~80¢. Com o ceil antigo seriam 1.000¢.
-    expect(mil).toBeLessThan(100);
+
+    if (oneCall === null) throw new Error("claude-haiku-4-5 sem preço");
+    const thousand = oneCall * 1000;
+
+    expect(thousand).toBeLessThan(100);
   });
 });

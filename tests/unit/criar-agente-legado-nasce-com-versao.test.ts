@@ -18,51 +18,51 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
 
-/** Inserts capturados por tabela, na ordem em que a rota os fez. */
-let gravados: Record<string, Record<string, unknown>[]>;
 
-/** A ÚLTIMA linha gravada numa tabela — falha alto se a rota não gravou nada. */
-function gravado(tabela: string): Record<string, unknown> {
-  const fila = gravados[tabela];
-  const linha = fila?.[fila.length - 1];
-  if (linha === undefined) throw new Error(`a rota não gravou nada em ${tabela}`);
-  return linha;
+let recorded: Record<string, Record<string, unknown>[]>;
+
+
+function recordedLocal(table: string): Record<string, unknown> {
+  const queue = recorded[table];
+  const row = queue?.[queue.length - 1];
+  if (row === undefined) throw new Error(`a rota não gravou nada em ${table}`);
+  return row;
 }
 
 function adminFake() {
-  gravados = {};
-  const cliente = {
-    from(tabela: string) {
-      const fila = (gravados[tabela] ??= []);
-      const cadeia: Record<string, unknown> = {};
-      cadeia.insert = (payload: Record<string, unknown>) => {
-        fila.push(payload);
-        return cadeia;
+  recorded = {};
+  const customer = {
+    from(table: string) {
+      const queue = (recorded[table] ??= []);
+      const chain: Record<string, unknown> = {};
+      chain.insert = (payload: Record<string, unknown>) => {
+        queue.push(payload);
+        return chain;
       };
-      cadeia.update = (payload: Record<string, unknown>) => {
-        fila.push({ __rollback: payload });
-        return cadeia;
+      chain.update = (payload: Record<string, unknown>) => {
+        queue.push({ __rollback: payload });
+        return chain;
       };
-      cadeia.select = () => cadeia;
-      cadeia.eq = () => cadeia;
-      cadeia.single = async () => {
-        const payload = fila[fila.length - 1] ?? {};
+      chain.select = () => chain;
+      chain.eq = () => chain;
+      chain.single = async () => {
+        const payload = queue[queue.length - 1] ?? {};
         return {
-          data: { id: `${tabela}-id`, organization_id: ORG, ...payload },
+          data: { id: `${table}-id`, organization_id: ORG, ...payload },
           error: null,
         };
       };
-      return cadeia;
+      return chain;
     },
   };
-  return cliente;
+  return customer;
 }
 
-function post(corpo: unknown): NextRequest {
+function post(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/ai/agents", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
@@ -80,9 +80,9 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReturnValue(adminFake() as never);
 });
 
-describe("POST /api/v1/ai/agents — Modo A (corpo legado, sem `version`)", () => {
-  it("nasce mcp_agent + v1 draft, com o prompt e o model do corpo legado", async () => {
-    const res = await (
+describe("POST /api/v1/ai/agents — Mode A (legacy body, no `version`)", () => {
+  it("mcp_agent + v1 draft is born, with the prompt and the legacy body model", async () => {
+    const response = await (
       await import("@/app/api/v1/ai/agents/route")
     ).POST(
       post({
@@ -92,36 +92,36 @@ describe("POST /api/v1/ai/agents — Modo A (corpo legado, sem `version`)", () =
       }),
     );
 
-    expect(res.status, await res.clone().text()).toBe(201);
+    expect(response.status, await response.clone().text()).toBe(201);
 
-    // A coluna `kind` NÃO pode ficar por conta do DEFAULT do banco ('rag_bot').
-    expect(gravados.ai_agents).toHaveLength(1);
-    expect(gravado("ai_agents").kind).toBe("mcp_agent");
-    expect(gravado("ai_agents").name).toBe("Tobias");
 
-    // E a versão nasce junto — sem ela o agente é invisível para o dispatcher.
-    expect(gravados.ai_agent_versions).toHaveLength(1);
-    const versao = gravado("ai_agent_versions");
-    expect(versao.system_prompt).toBe("Você é o Tobias, atendente da loja.");
-    expect(versao.provider).toBe("anthropic");
-    expect(versao.model).toBe("claude-sonnet-4-6");
-    expect(versao.agent_id).toBe(gravado("ai_agents").id);
+    expect(recorded.ai_agents).toHaveLength(1);
+    expect(recordedLocal("ai_agents").kind).toBe("mcp_agent");
+    expect(recordedLocal("ai_agents").name).toBe("Tobias");
+
+
+    expect(recorded.ai_agent_versions).toHaveLength(1);
+    const version = recordedLocal("ai_agent_versions");
+    expect(version.system_prompt).toBe("Você é o Tobias, atendente da loja.");
+    expect(version.provider).toBe("anthropic");
+    expect(version.model).toBe("claude-sonnet-4-6");
+    expect(version.agent_id).toBe(recordedLocal("ai_agents").id);
   });
 
-  it("sem `model` no corpo, mantém o default que o Modo A sempre gravou", async () => {
-    const res = await (
+  it("without `model` in the body, it maintains the default that Mode A has always recorded", async () => {
+    const response = await (
       await import("@/app/api/v1/ai/agents/route")
     ).POST(post({ name: "Tobias", system_prompt: "Você é o Tobias, atendente da loja." }));
 
-    expect(res.status, await res.clone().text()).toBe(201);
-    // Antes do #2296: `input.model ?? "anthropic/claude-sonnet-5"`. Não o
-    // DEFAULT da coluna (`claude-sonnet-4-6`) que a ponte usa sem `model`.
-    expect(gravado("ai_agents").model).toBe("anthropic/claude-sonnet-5");
-    expect(gravado("ai_agent_versions").model).toBe("claude-sonnet-5");
+    expect(response.status, await response.clone().text()).toBe(201);
+
+
+    expect(recordedLocal("ai_agents").model).toBe("anthropic/claude-sonnet-5");
+    expect(recordedLocal("ai_agent_versions").model).toBe("claude-sonnet-5");
   });
 
-  it("o formato da resposta do corpo legado continua sendo a linha do agente", async () => {
-    const res = await (
+  it("the legacy body response format remains the agent line", async () => {
+    const response = await (
       await import("@/app/api/v1/ai/agents/route")
     ).POST(
       post({
@@ -131,15 +131,15 @@ describe("POST /api/v1/ai/agents — Modo A (corpo legado, sem `version`)", () =
       }),
     );
 
-    expect(res.status, await res.clone().text()).toBe(201);
-    const { data } = await res.json();
-    // Ainda é a LINHA (não `{ agent, version }`): integrador 2026-04 não muda.
+    expect(response.status, await response.clone().text()).toBe(201);
+    const { data } = await response.json();
+
     expect(data).toMatchObject({ name: "Tobias", kind: "mcp_agent" });
     expect(data.agent).toBeUndefined();
     expect(data.version).toBeUndefined();
   });
 
-  it("model legado sem barra cai no provedor padrão, sem inventar modelo", () => {
+  it("legacy model without slash falls into default provider, without inventing model", () => {
     expect(
       corpoLegadoParaVersao({ system_prompt: "Prompt longo o bastante.", model: "claude-sonnet-4-6" }),
     ).toMatchObject({ provider: "anthropic", model: "claude-sonnet-4-6" });
@@ -148,7 +148,7 @@ describe("POST /api/v1/ai/agents — Modo A (corpo legado, sem `version`)", () =
     ).toMatchObject({ provider: "anthropic", model: "claude-sonnet-4-6" });
   });
 
-  it("audita como criação de mcp_agent, marcando o formato do corpo", async () => {
+  it("audit as creation of mcp_agent, marking the body shape", async () => {
     await (
       await import("@/app/api/v1/ai/agents/route")
     ).POST(
@@ -171,9 +171,9 @@ describe("POST /api/v1/ai/agents — Modo A (corpo legado, sem `version`)", () =
   });
 });
 
-describe("POST /api/v1/ai/agents — Modo B (corpo com `version`)", () => {
-  it("segue devolvendo { agent, version } e gravando as duas linhas", async () => {
-    const res = await (
+describe("POST /api/v1/ai/agents — Mode B (body with `version`)", () => {
+  it("continues returning { agent, version } and recording the two lines", async () => {
+    const response = await (
       await import("@/app/api/v1/ai/agents/route")
     ).POST(
       post({
@@ -189,11 +189,11 @@ describe("POST /api/v1/ai/agents — Modo B (corpo com `version`)", () => {
       }),
     );
 
-    expect(res.status, await res.clone().text()).toBe(201);
-    const { data } = await res.json();
+    expect(response.status, await response.clone().text()).toBe(201);
+    const { data } = await response.json();
     expect(data.agent).toMatchObject({ kind: "mcp_agent" });
     expect(data.version).toMatchObject({ system_prompt: "Você é o Tobias, atendente da loja." });
-    expect(gravado("ai_agents").kind).toBe("mcp_agent");
-    expect(gravados.ai_agent_versions).toHaveLength(1);
+    expect(recordedLocal("ai_agents").kind).toBe("mcp_agent");
+    expect(recorded.ai_agent_versions).toHaveLength(1);
   });
 });

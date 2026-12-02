@@ -25,8 +25,8 @@ const m = (
   ...over,
 });
 
-// Recorte do catálogo curado do baseline (preços em centavos por milhão).
-const CATALOGO = [
+
+const CATALOG = [
   m("anthropic", "claude-opus-5", 500, 2500),
   m("anthropic", "claude-sonnet-5", 200, 1000),
   m("anthropic", "claude-haiku-4-5", 100, 500),
@@ -40,62 +40,62 @@ const CATALOGO = [
 ];
 
 describe("escolherModeloEconomico", () => {
-  it("escolhe o mais barato do MESMO provedor", () => {
-    expect(escolherModeloEconomico(CATALOGO, "anthropic", "claude-sonnet-5")).toBe("claude-haiku-4-5");
+  it("choose the cheapest from the SAME provider", () => {
+    expect(escolherModeloEconomico(CATALOG, "anthropic", "claude-sonnet-5")).toBe("claude-haiku-4-5");
   });
 
-  it("nunca escolhe modelo de embedding, mesmo sendo o mais barato", () => {
-    // `text-embedding-3-small` custa 2: sem o filtro, todo classificador em
-    // OpenAI iria para um endpoint de embedding e tomaria 400 calado.
-    expect(escolherModeloEconomico(CATALOGO, "openai", "gpt-5.6-terra")).toBe("gpt-5.6-luna");
+  it("never chooses an embedding model, even though it is the cheapest", () => {
+
+
+    expect(escolherModeloEconomico(CATALOG, "openai", "gpt-5.6-terra")).toBe("gpt-5.6-luna");
   });
 
-  it("desempata de forma determinística (saída menor, depois id mais novo)", () => {
-    // luna (20/120) vence nano (20/125) pela saída.
-    expect(escolherModeloEconomico(CATALOGO, "openai", "gpt-5.6-terra")).toBe("gpt-5.6-luna");
-    // Preço idêntico: o id em ordem decrescente — a versão mais nova.
-    expect(escolherModeloEconomico(CATALOGO, "google", "gemini-3.5-flash")).toBe("gemini-2.5-flash-lite");
+  it("breaks ties deterministically (smallest output, then newest id)", () => {
+
+    expect(escolherModeloEconomico(CATALOG, "openai", "gpt-5.6-terra")).toBe("gpt-5.6-luna");
+
+    expect(escolherModeloEconomico(CATALOG, "google", "gemini-3.5-flash")).toBe("gemini-2.5-flash-lite");
   });
 
-  it("não troca quando o agente já está no modelo mais barato", () => {
-    expect(escolherModeloEconomico(CATALOGO, "anthropic", "claude-haiku-4-5")).toBeNull();
+  it("does not change when the agent is already on the cheapest model", () => {
+    expect(escolherModeloEconomico(CATALOG, "anthropic", "claude-haiku-4-5")).toBeNull();
   });
 
-  it("não troca quando não sabe o preço do modelo atual", () => {
-    // Sem régua não dá para afirmar economia — o agente pode já estar num
-    // modelo barato que o catálogo não conhece.
-    expect(escolherModeloEconomico(CATALOGO, "anthropic", "claude-desconhecido")).toBeNull();
-    expect(escolherModeloEconomico(CATALOGO, "anthropic", null)).toBeNull();
+  it("Don't change when you don't know the price of the current model", () => {
+
+
+    expect(escolherModeloEconomico(CATALOG, "anthropic", "claude-desconhecido")).toBeNull();
+    expect(escolherModeloEconomico(CATALOG, "anthropic", null)).toBeNull();
   });
 
-  it("respeita os modelos habilitados da organização", () => {
+  it("respects the organization's enabled models", () => {
     expect(
-      escolherModeloEconomico(CATALOGO, "anthropic", "claude-opus-5", ["claude-opus-5", "claude-sonnet-5"]),
+      escolherModeloEconomico(CATALOG, "anthropic", "claude-opus-5", ["claude-opus-5", "claude-sonnet-5"]),
     ).toBe("claude-sonnet-5");
-    expect(escolherModeloEconomico(CATALOGO, "anthropic", "claude-sonnet-5", ["claude-sonnet-5"])).toBeNull();
+    expect(escolherModeloEconomico(CATALOG, "anthropic", "claude-sonnet-5", ["claude-sonnet-5"])).toBeNull();
   });
 
-  it("fica de fora de provedor sem catálogo curado (roteadores, personalizado)", () => {
-    const comRoteador = [...CATALOGO, m("openrouter", "anthropic/claude-haiku-4-5", 100, 500)];
-    expect(escolherModeloEconomico(comRoteador, "openrouter", "anthropic/claude-sonnet-5")).toBeNull();
+  it("stays out of provider without curated catalog (routers, custom)", () => {
+    const withRouter = [...CATALOG, m("openrouter", "anthropic/claude-haiku-4-5", 100, 500)];
+    expect(escolherModeloEconomico(withRouter, "openrouter", "anthropic/claude-sonnet-5")).toBeNull();
   });
 });
 
-const economico = (provider: string, atual: string | null) => escolherModeloEconomico(CATALOGO, provider, atual);
+const economic = (provider: string, current: string | null) => escolherModeloEconomico(CATALOG, provider, current);
 
-const entrada = (over: Partial<EntradaDaDecisao> = {}): EntradaDaDecisao => ({
+const entry = (over: Partial<EntradaDaDecisao> = {}): EntradaDaDecisao => ({
   pontoId: "stage_classifier",
   binding: null,
   agentePublicado: { provider: "anthropic", credentialId: "cred-anthropic", model: "claude-sonnet-5" },
   modeloDeAmbiente: undefined,
   padraoDaOrganizacao: { provider: "anthropic", defaultModel: "claude-sonnet-5" },
-  economicoDoProvedor: economico,
+  economicoDoProvedor: economic,
   ...over,
 });
 
-describe("a precedência com o degrau econômico", () => {
-  it("classificador herdado vai para o econômico, com a MESMA credencial e o herdado como reserva", () => {
-    const d = decidirBinding(entrada());
+describe("precedence with the economic step", () => {
+  it("legacy classifier goes to the economic one, with the SAME credential and the inherited one as a backup", () => {
+    const d = decidirBinding(entry());
     expect(d).toMatchObject({
       provider: "anthropic",
       modelId: "claude-haiku-4-5",
@@ -105,15 +105,15 @@ describe("a precedência com o degrau econômico", () => {
     });
   });
 
-  it("vale também para o padrão da organização (ponto sem agente que empreste)", () => {
-    const d = decidirBinding(entrada({ agentePublicado: null }));
+  it("also applies to the organization's standard (point without lending agent)", () => {
+    const d = decidirBinding(entry({ agentePublicado: null }));
     expect(d.modelId).toBe("claude-haiku-4-5");
     expect(d.reserva).toEqual({ modelId: "claude-sonnet-5", origem: "padrao_da_organizacao" });
   });
 
-  it("binding vence o econômico", () => {
+  it("binding beats economic", () => {
     const d = decidirBinding(
-      entrada({
+      entry({
         binding: {
           purpose: "stage_classifier",
           provider: "anthropic",
@@ -128,16 +128,16 @@ describe("a precedência com o degrau econômico", () => {
     expect(d.origem).toBe("binding");
   });
 
-  it("knob de ambiente vence o econômico", () => {
-    const d = decidirBinding(entrada({ agentePublicado: null, modeloDeAmbiente: "claude-sonnet-5" }));
+  it("ambient knob beats the economical one", () => {
+    const d = decidirBinding(entry({ agentePublicado: null, modeloDeAmbiente: "claude-sonnet-5" }));
     expect(d.modelId).toBe("claude-sonnet-5");
     expect(d.origem).toBe("variavel_de_ambiente");
   });
 
-  it("ponto que NÃO é classificação curta continua no modelo do agente", () => {
-    // follow-up e validação de fluxo: saída fora do formato LANÇA (a fila repete
-    // o turno no mesmo modelo) ou vai para o cadastro — a reserva não os cobre.
-    for (const pontoId of [
+  it("point that is NOT short classification continues in the agent model", () => {
+
+
+    for (const pointId of [
       "promise_semantic",
       "checkpoint",
       "compaction",
@@ -146,30 +146,30 @@ describe("a precedência com o degrau econômico", () => {
       "followup_decide_timing",
       "flow_validate",
     ]) {
-      const d = decidirBinding(entrada({ pontoId }));
-      expect(d.modelId, pontoId).toBe("claude-sonnet-5");
-      expect(d.reserva, pontoId).toBeUndefined();
+      const d = decidirBinding(entry({ pontoId: pointId }));
+      expect(d.modelId, pointId).toBe("claude-sonnet-5");
+      expect(d.reserva, pointId).toBeUndefined();
     }
   });
 
-  it("os pontos do agente publicado nunca são trocados", () => {
-    const d = decidirBinding(entrada({ pontoId: "agent_turn" }));
+  it("Posted agent points are never redeemed", () => {
+    const d = decidirBinding(entry({ pontoId: "agent_turn" }));
     expect(d.modelId).toBe("claude-sonnet-5");
     expect(d.origem).toBe("agente_publicado");
   });
 
-  it("sem catálogo (economicoDoProvedor ausente) a regra é a de antes", () => {
-    const d = decidirBinding(entrada({ economicoDoProvedor: undefined }));
+  it("without catalog (economicoDoProvedor absent) the rule is as before", () => {
+    const d = decidirBinding(entry({ economicoDoProvedor: undefined }));
     expect(d.modelId).toBe("claude-sonnet-5");
     expect(d.origem).toBe("herdado_de_quem_chamou");
   });
 });
 
-// ─── o seam ──────────────────────────────────────────────────────────────────
+// ─── the seam ────────────────────────────────────────────────────────────────
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-function poolFalso(opts: { catalogo?: ModeloDoCatalogoEconomico[]; erroNoCatalogo?: boolean } = {}) {
+function poolFalse(opts: { catalogo?: ModeloDoCatalogoEconomico[]; erroNoCatalogo?: boolean } = {}) {
   const inserts: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     if (sql.includes("settings->'llm'")) {
@@ -189,7 +189,7 @@ function poolFalso(opts: { catalogo?: ModeloDoCatalogoEconomico[]; erroNoCatalog
     }
     if (sql.includes("from ai_models")) {
       if (opts.erroNoCatalogo) throw new Error('relation "ai_models" does not exist');
-      return { rows: opts.catalogo ?? CATALOGO };
+      return { rows: opts.catalogo ?? CATALOG };
     }
     if (sql.includes("insert into llm_calls")) {
       inserts.push({ sql, params });
@@ -200,17 +200,17 @@ function poolFalso(opts: { catalogo?: ModeloDoCatalogoEconomico[]; erroNoCatalog
   return { pool: { query } as never, inserts, query };
 }
 
-function registrySpiao(falhaEm: ReadonlySet<string> = new Set(), instavelEm: ReadonlySet<string> = new Set()) {
-  const chamadas: string[] = [];
-  const fabrica = (provider: string) => (_apiKey: string, modelId: string) => {
-    chamadas.push(modelId);
+function registrySpiao(failureIn: ReadonlySet<string> = new Set(), unstableIn: ReadonlySet<string> = new Set()) {
+  const calls: string[] = [];
+  const factory = (provider: string) => (api_Key: string, modelId: string) => {
+    calls.push(modelId);
     return {
       specificationVersion: "v3",
       provider,
       modelId,
       doGenerate: async () => {
-        if (falhaEm.has(modelId)) throw Object.assign(new Error(`model not found: ${modelId}`), { statusCode: 404 });
-        if (instavelEm.has(modelId)) throw Object.assign(new Error("overloaded"), { statusCode: 503 });
+        if (failureIn.has(modelId)) throw Object.assign(new Error(`model not found: ${modelId}`), { statusCode: 404 });
+        if (unstableIn.has(modelId)) throw Object.assign(new Error("overloaded"), { statusCode: 503 });
         return {
           content: [{ type: "text", text: "ok" }],
           finishReason: { unified: "stop", raw: undefined },
@@ -223,18 +223,18 @@ function registrySpiao(falhaEm: ReadonlySet<string> = new Set(), instavelEm: Rea
       },
     } as never;
   };
-  return { chamadas, registry: { anthropic: fabrica("anthropic"), openai: fabrica("openai") } };
+  return { chamadas: calls, registry: { anthropic: factory("anthropic"), openai: factory("openai") } };
 }
 
 const cfg = { anthropicApiKey: "chave-anthropic", openaiApiKey: "chave-openai", cacheTtl: "1h" as const };
 
-async function rodar(
+async function run(
   purpose: string,
-  pool: ReturnType<typeof poolFalso>,
-  falhaEm?: ReadonlySet<string>,
-  instavelEm?: ReadonlySet<string>,
+  pool: ReturnType<typeof poolFalse>,
+  failureIn?: ReadonlySet<string>,
+  unstableIn?: ReadonlySet<string>,
 ) {
-  const { registry, chamadas } = registrySpiao(falhaEm, instavelEm);
+  const { registry, chamadas: calls } = registrySpiao(failureIn, unstableIn);
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
   const r = await runModelCall(
     pool.pool,
@@ -248,84 +248,84 @@ async function rodar(
     },
     { registry, log: log as never },
   );
-  return { r, chamadas, log };
+  return { r, chamadas: calls, log };
 }
 
-describe("o seam aplica o econômico e tem reserva", () => {
+describe("seam applies the economic and has reserve", () => {
   beforeEach(() => esquecerCatalogoEconomico());
 
-  it("o classificador herdado chega à fábrica no modelo econômico", async () => {
-    const pool = poolFalso();
-    const { r, chamadas } = await rodar("jailbreak_detect", pool);
-    expect(chamadas).toEqual(["claude-haiku-4-5"]);
+  it("the legacy classifier arrives at the factory in the economic model", async () => {
+    const pool = poolFalse();
+    const { r, chamadas: calls } = await run("jailbreak_detect", pool);
+    expect(calls).toEqual(["claude-haiku-4-5"]);
     expect(r.origem).toBe("economico_do_provedor");
     expect(pool.inserts[0]!.params).toContain("claude-haiku-4-5");
   });
 
-  it("o turno do agente nem consulta o catálogo", async () => {
-    const pool = poolFalso();
-    const { chamadas } = await rodar("agent_turn", pool);
-    expect(chamadas).toEqual(["claude-sonnet-5"]);
+  it("the agent's shift doesn't even consult the catalog", async () => {
+    const pool = poolFalse();
+    const { chamadas: calls } = await run("agent_turn", pool);
+    expect(calls).toEqual(["claude-sonnet-5"]);
     expect(pool.query.mock.calls.some((c: unknown[]) => String(c[0]).includes("from ai_models"))).toBe(false);
   });
 
-  it("o econômico falhou ⇒ repete no modelo de antes, e llm_calls grava quem respondeu", async () => {
-    const pool = poolFalso();
-    const { r, chamadas, log } = await rodar("stage_classifier", pool, new Set(["claude-haiku-4-5"]));
-    expect(chamadas).toEqual(["claude-haiku-4-5", "claude-sonnet-5"]);
+  it("the economic one failed ⇒ repeats the model from before, and llm_calls records who responded", async () => {
+    const pool = poolFalse();
+    const { r, chamadas: calls, log } = await run("stage_classifier", pool, new Set(["claude-haiku-4-5"]));
+    expect(calls).toEqual(["claude-haiku-4-5", "claude-sonnet-5"]);
     expect(r.model).toBe("claude-sonnet-5");
     expect(r.origem).toBe("herdado_de_quem_chamou");
-    const sucesso = pool.inserts.find((i) => i.sql.includes("'ok'"));
-    expect(sucesso?.params).toContain("claude-sonnet-5");
-    const falha = pool.query.mock.calls.find(
+    const success = pool.inserts.find((i) => i.sql.includes("'ok'"));
+    expect(success?.params).toContain("claude-sonnet-5");
+    const failure = pool.query.mock.calls.find(
       (c: unknown[]) => String(c[0]).includes("insert into llm_calls") && (c[1] as unknown[]).includes("claude-haiku-4-5"),
     );
-    expect(falha?.[1]).toContain("economico_coberto_pela_reserva");
+    expect(failure?.[1]).toContain("economico_coberto_pela_reserva");
     expect(log.error).not.toHaveBeenCalled();
   });
 
-  it("depois de uma recusa, os turnos seguintes da organização vão direto ao modelo de antes", async () => {
-    const pool = poolFalso();
-    await rodar("stage_classifier", pool, new Set(["claude-haiku-4-5"]));
-    const { chamadas } = await rodar("jailbreak_detect", pool, new Set(["claude-haiku-4-5"]));
-    // Sem o castigo, toda classificação pagaria a recusa antes da reserva.
-    expect(chamadas).toEqual(["claude-sonnet-5"]);
+  it("After a refusal, the organization's subsequent shifts go straight to the model as before", async () => {
+    const pool = poolFalse();
+    await run("stage_classifier", pool, new Set(["claude-haiku-4-5"]));
+    const { chamadas: calls } = await run("jailbreak_detect", pool, new Set(["claude-haiku-4-5"]));
+
+    expect(calls).toEqual(["claude-sonnet-5"]);
   });
 
-  it("a reserva também falhou ⇒ o erro sobe (quem chama decide, como antes)", async () => {
-    const pool = poolFalso();
+  it("the reservation also failed ⇒ the error goes up (the caller decides, as before)", async () => {
+    const pool = poolFalse();
     await expect(
-      rodar("stage_classifier", pool, new Set(["claude-haiku-4-5", "claude-sonnet-5"])),
+      run("stage_classifier", pool, new Set(["claude-haiku-4-5", "claude-sonnet-5"])),
     ).rejects.toThrow(/claude-sonnet-5/);
-    // Aqui sim é erro de verdade: a linha da reserva leva a origem de sempre.
-    const daReserva = pool.query.mock.calls.find(
+
+    const ofReserve = pool.query.mock.calls.find(
       (c: unknown[]) => String(c[0]).includes("insert into llm_calls") && (c[1] as unknown[]).includes("claude-sonnet-5"),
     );
-    expect(daReserva?.[1]).toContain("herdado_de_quem_chamou");
+    expect(ofReserve?.[1]).toContain("herdado_de_quem_chamou");
   });
 
-  it("instabilidade do provedor (5xx) NÃO troca de modelo — o classificador degrada como antes", async () => {
-    const pool = poolFalso();
-    await expect(rodar("jailbreak_detect", pool, undefined, new Set(["claude-haiku-4-5"]))).rejects.toThrow(
+  it("provider instability (5xx) DOES NOT switch models — classifier degrades as before", async () => {
+    const pool = poolFalse();
+    await expect(run("jailbreak_detect", pool, undefined, new Set(["claude-haiku-4-5"]))).rejects.toThrow(
       "overloaded",
     );
-    const { chamadas } = await rodar("jailbreak_detect", pool);
-    // Uma chamada só no instável, e nenhum castigo: o próximo turno volta ao econômico.
-    expect(chamadas).toEqual(["claude-haiku-4-5"]);
+    const { chamadas: calls } = await run("jailbreak_detect", pool);
+
+    expect(calls).toEqual(["claude-haiku-4-5"]);
   });
 
-  it("sem catálogo legível, segue no modelo herdado — mais caro, nunca quebrado", async () => {
-    const pool = poolFalso({ erroNoCatalogo: true });
-    const { chamadas, r } = await rodar("stage_classifier", pool);
-    expect(chamadas).toEqual(["claude-sonnet-5"]);
+  it("without a readable catalogue, it follows the inherited model — more expensive, never broken", async () => {
+    const pool = poolFalse({ erroNoCatalogo: true });
+    const { chamadas: calls, r } = await run("stage_classifier", pool);
+    expect(calls).toEqual(["claude-sonnet-5"]);
     expect(r.origem).toBe("herdado_de_quem_chamou");
   });
 
-  it("o catálogo é lido uma vez e reaproveitado entre chamadas", async () => {
-    const pool = poolFalso();
-    await rodar("stage_classifier", pool);
-    await rodar("jailbreak_detect", pool);
-    const leituras = pool.query.mock.calls.filter((c: unknown[]) => String(c[0]).includes("from ai_models"));
-    expect(leituras).toHaveLength(1);
+  it("the catalog is read once and reused between calls", async () => {
+    const pool = poolFalse();
+    await run("stage_classifier", pool);
+    await run("jailbreak_detect", pool);
+    const readings = pool.query.mock.calls.filter((c: unknown[]) => String(c[0]).includes("from ai_models"));
+    expect(readings).toHaveLength(1);
   });
 });

@@ -15,48 +15,48 @@ const pool = new pg.Pool({
 });
 
 const ORG = "29370000-0000-4000-8000-000000002937";
-/** O número pelo qual a campanha sai — um só: o teste mede o ack, não o canal. */
-const SESSAO = "29370000-1111-4000-8000-000000002937";
 
-type Envio = { campanha: string; mensagem: string };
+const SESSION = "29370000-1111-4000-8000-000000002937";
 
-async function montarEnvio(rotulo: string): Promise<Envio> {
-  const contato = randomUUID();
-  const conversa = randomUUID();
-  const campanha = randomUUID();
-  const mensagem = randomUUID();
+type Send = { campanha: string; mensagem: string };
+
+async function buildSend(label: string): Promise<Send> {
+  const contact = randomUUID();
+  const conversation = randomUUID();
+  const campaign = randomUUID();
+  const message = randomUUID();
 
   await pool.query("insert into contacts (id, organization_id, display_name) values ($1, $2, $3)", [
-    contato,
+    contact,
     ORG,
-    rotulo,
+    label,
   ]);
   await pool.query(
     `insert into conversations (id, organization_id, contact_id, channel_session_id, status)
      values ($1, $2, $3, $4, 'open')`,
-    [conversa, ORG, contato, SESSAO],
+    [conversation, ORG, contact, SESSION],
   );
   await pool.query(
     `insert into campaigns (id, organization_id, name, channel_session_id, base_legal, status)
      values ($1, $2, $3, $4, 'consent', 'running')`,
-    [campanha, ORG, rotulo, SESSAO],
+    [campaign, ORG, label, SESSION],
   );
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
                            type, direction, status, sent_via, sent_at)
      values ($1, $2, $3, $4, $5, 'text', 'outbound', 'sent', 'user', now())`,
-    [mensagem, ORG, conversa, SESSAO, contato],
+    [message, ORG, conversation, SESSION, contact],
   );
   await pool.query(
     `insert into campaign_recipients (organization_id, campaign_id, contact_id, status, eligibility_status, message_id)
      values ($1, $2, $3, 'sending', 'eligible', $4)`,
-    [ORG, campanha, contato, mensagem],
+    [ORG, campaign, contact, message],
   );
 
-  return { campanha, mensagem };
+  return { campanha: campaign, mensagem: message };
 }
 
-type Destinatario = {
+type recipient = {
   status: string;
   entregue: boolean;
   lido: boolean;
@@ -65,8 +65,8 @@ type Destinatario = {
   atualizado: string;
 };
 
-async function destinatarioDe(campanha: string): Promise<Destinatario> {
-  const { rows } = await pool.query<Destinatario>(
+async function recipientOf(campaign: string): Promise<recipient> {
+  const { rows } = await pool.query<recipient>(
     `select status,
             delivered_at is not null as entregue,
             read_at is not null as lido,
@@ -74,11 +74,11 @@ async function destinatarioDe(campanha: string): Promise<Destinatario> {
             last_error_detail as detalhe,
             updated_at::text as atualizado
        from campaign_recipients where campaign_id = $1`,
-    [campanha],
+    [campaign],
   );
-  const linha = rows[0];
-  if (!linha) throw new Error(`campanha ${campanha} ficou sem destinatário`);
-  return linha;
+  const row = rows[0];
+  if (!row) throw new Error(`campanha ${campaign} ficou sem destinatário`);
+  return row;
 }
 
 beforeAll(async () => {
@@ -90,7 +90,7 @@ beforeAll(async () => {
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
      values ($1, $2, 'ack-2937', '\\x00'::bytea) on conflict (id) do nothing`,
-    [SESSAO, ORG],
+    [SESSION, ORG],
   );
 });
 
@@ -99,111 +99,111 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("#2937 — o ack da campanha alcança o destinatário", () => {
-  it("entregue e lido da API OFICIAL, com `messages.status` inalterado, chegam ao destinatário", async () => {
-    const { campanha, mensagem } = await montarEnvio("Ack pela API oficial");
+describe("#2937 — campaign ad reaches recipient", () => {
+  it("delivered and read from the OFFICIAL API, with `messages.status` unchanged, reach the recipient", async () => {
+    const { campanha: campaign, mensagem: message } = await buildSend("Ack pela API oficial");
 
-    // 1. A Meta ACEITA o template: o status muda `sending → sent`. O gatilho já
-    //    cobria este passo — ele continua aqui porque é o começo real do caminho.
-    await pool.query("update messages set status = 'sent' where id = $1", [mensagem]);
-    // 2. ENTREGUE: é exatamente o que `statusUpdate` grava — `status` segue
-    //    `sent`, e a informação fina vai para o carimbo.
-    await pool.query("update messages set status = 'sent', delivered_at = now() where id = $1", [mensagem]);
 
-    let destino = await destinatarioDe(campanha);
-    expect(destino.entregue).toBe(true);
-    expect(destino.status).toBe("delivered");
 
-    // 3. LIDO: idem — o status NÃO muda de novo.
+    await pool.query("update messages set status = 'sent' where id = $1", [message]);
+
+
+    await pool.query("update messages set status = 'sent', delivered_at = now() where id = $1", [message]);
+
+    let destination = await recipientOf(campaign);
+    expect(destination.entregue).toBe(true);
+    expect(destination.status).toBe("delivered");
+
+
     await pool.query(
       "update messages set status = 'sent', delivered_at = coalesce(delivered_at, now()), read_at = now() where id = $1",
-      [mensagem],
+      [message],
     );
 
-    destino = await destinatarioDe(campanha);
-    expect(destino.lido).toBe(true);
-    expect(destino.status).toBe("read");
+    destination = await recipientOf(campaign);
+    expect(destination.lido).toBe(true);
+    expect(destination.status).toBe("read");
   });
 
-  it("`read` sem `delivered` antes entrega os DOIS carimbos (a Meta não garante a ordem)", async () => {
-    const { campanha, mensagem } = await montarEnvio("Lido sem entregue");
+  it("`read` without `delivered` before delivering TWO stamps (Meta does not guarantee the order)", async () => {
+    const { campanha: campaign, mensagem: message } = await buildSend("Lido sem entregue");
 
-    await pool.query("update messages set status = 'sent', read_at = now() where id = $1", [mensagem]);
+    await pool.query("update messages set status = 'sent', read_at = now() where id = $1", [message]);
 
-    const destino = await destinatarioDe(campanha);
-    expect(destino.lido).toBe(true);
-    // Quem foi lido foi entregue: o carimbo de entrega é derivado do mesmo ack.
-    expect(destino.entregue).toBe(true);
-    expect(destino.status).toBe("read");
+    const destination = await recipientOf(campaign);
+    expect(destination.lido).toBe(true);
+
+    expect(destination.entregue).toBe(true);
+    expect(destination.status).toBe("read");
   });
 
-  it("o caminho do canal NÃO oficial continua igual: a transição de `status` resolve sozinha", async () => {
-    const { campanha, mensagem } = await montarEnvio("Ack pelo canal não oficial");
+  it("the path of the UNofficial channel remains the same: the `status` transition resolves itself", async () => {
+    const { campanha: campaign, mensagem: message } = await buildSend("Ack pelo canal não oficial");
 
     await pool.query("update messages set status = 'delivered', delivered_at = now(), ack = 2 where id = $1", [
-      mensagem,
+      message,
     ]);
-    let destino = await destinatarioDe(campanha);
-    expect(destino.entregue).toBe(true);
-    expect(destino.status).toBe("delivered");
+    let destination = await recipientOf(campaign);
+    expect(destination.entregue).toBe(true);
+    expect(destination.status).toBe("delivered");
 
-    await pool.query("update messages set status = 'read', read_at = now(), ack = 3 where id = $1", [mensagem]);
-    destino = await destinatarioDe(campanha);
-    expect(destino.lido).toBe(true);
-    expect(destino.status).toBe("read");
+    await pool.query("update messages set status = 'read', read_at = now(), ack = 3 where id = $1", [message]);
+    destination = await recipientOf(campaign);
+    expect(destination.lido).toBe(true);
+    expect(destination.status).toBe("read");
   });
 
-  it("o status analítico não retrocede: um carimbo atrasado não desfaz a leitura", async () => {
-    const { campanha, mensagem } = await montarEnvio("Carimbo atrasado");
+  it("analytical status does not roll back: a late stamp does not undo the reading", async () => {
+    const { campanha: campaign, mensagem: message } = await buildSend("Carimbo atrasado");
 
-    await pool.query("update messages set status = 'sent', read_at = now() where id = $1", [mensagem]);
-    const lido = await destinatarioDe(campanha);
-    expect(lido.status).toBe("read");
+    await pool.query("update messages set status = 'sent', read_at = now() where id = $1", [message]);
+    const read = await recipientOf(campaign);
+    expect(read.status).toBe("read");
 
-    // O ack de entrega chega DEPOIS (fora de ordem): o destinatário lido segue lido.
-    await pool.query("update messages set status = 'sent', delivered_at = now() where id = $1", [mensagem]);
-    const depois = await destinatarioDe(campanha);
-    expect(depois.status).toBe("read");
-    expect(depois.lido).toBe(true);
+
+    await pool.query("update messages set status = 'sent', delivered_at = now() where id = $1", [message]);
+    const after = await recipientOf(campaign);
+    expect(after.status).toBe("read");
+    expect(after.lido).toBe(true);
   });
 
-  it("a falha continua gravando o código e o detalhe que o operador lê", async () => {
-    const { campanha, mensagem } = await montarEnvio("Falha da API oficial");
+  it("the fault continues recording the code and detail that the operator reads", async () => {
+    const { campanha: campaign, mensagem: message } = await buildSend("Falha da API oficial");
 
     await pool.query(
       `update messages set status = 'failed', error_code = '131026', error_message = 'Message undeliverable'
         where id = $1`,
-      [mensagem],
+      [message],
     );
 
-    const destino = await destinatarioDe(campanha);
-    expect(destino.status).toBe("failed");
-    expect(destino.codigo).toBe("131026");
-    expect(destino.detalhe).toBe("Message undeliverable");
-    expect(destino.entregue).toBe(false);
+    const destination = await recipientOf(campaign);
+    expect(destination.status).toBe("failed");
+    expect(destination.codigo).toBe("131026");
+    expect(destination.detalhe).toBe("Message undeliverable");
+    expect(destination.entregue).toBe(false);
   });
 
-  it("um `update` que não toca `status`, `delivered_at` nem `read_at` não sincroniza nada", async () => {
-    const { campanha, mensagem } = await montarEnvio("Ruído na mensagem");
+  it("a `update` that does not touch `status`, `delivered_at` or `read_at` does not synchronize anything", async () => {
+    const { campanha: campaign, mensagem: message } = await buildSend("Ruído na mensagem");
 
-    // O destinatário começa em `sending` e sem carimbo: se o gatilho disparasse
-    // por coluna alheia, o `updated_at` dele mudaria (e o `status`, ao menos).
-    const antes = await destinatarioDe(campanha);
+
+
+    const before = await recipientOf(campaign);
     await pool.query("select pg_sleep(0.05)");
 
-    await pool.query("update messages set body = 'corpo reescrito', updated_at = now() where id = $1", [mensagem]);
+    await pool.query("update messages set body = 'corpo reescrito', updated_at = now() where id = $1", [message]);
 
-    const depois = await destinatarioDe(campanha);
-    expect(depois.atualizado).toBe(antes.atualizado);
-    expect(depois.status).toBe("sending");
+    const after = await recipientOf(campaign);
+    expect(after.atualizado).toBe(before.atualizado);
+    expect(after.status).toBe("sending");
 
-    // E o mesmo vale para um `update` que REPETE o status: o `if` de saída da
-    // função (os três fatos iguais) devolve `new` sem escrever no destinatário.
+
+
     await pool.query("select pg_sleep(0.05)");
-    await pool.query("update messages set status = 'sent' where id = $1", [mensagem]);
+    await pool.query("update messages set status = 'sent' where id = $1", [message]);
 
-    const terceiro = await destinatarioDe(campanha);
-    expect(terceiro.atualizado).toBe(antes.atualizado);
-    expect(terceiro.status).toBe("sending");
+    const third = await recipientOf(campaign);
+    expect(third.atualizado).toBe(before.atualizado);
+    expect(third.status).toBe("sending");
   });
 });

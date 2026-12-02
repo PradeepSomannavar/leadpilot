@@ -19,51 +19,51 @@ vi.mock("@/lib/auth/server", () => ({
   orgAtivaSemPortao: async () => ({ orgId: "org-1", role: "agent", org_status: "active" }),
 }));
 
-/** A query que o handler recebeu na última chamada. */
-async function queryRecebidaCom(qs: string): Promise<Record<string, unknown>> {
+
+async function queryReceivedWith(qs: string): Promise<Record<string, unknown>> {
   const { GET } = await import("@/app/api/v1/conversations/route");
   await GET(new NextRequest(`http://x/api/v1/conversations${qs}`));
-  const chamada = listConversationsHandler.mock.calls.at(-1);
-  if (!chamada) throw new Error("o handler não foi chamado — a rota morreu antes");
-  return (chamada as unknown[])[2] as Record<string, unknown>;
+  const call = listConversationsHandler.mock.calls.at(-1);
+  if (!call) throw new Error("o handler não foi chamado — a rota morreu antes");
+  return (call as unknown[])[2] as Record<string, unknown>;
 }
 
 describe("GET /api/v1/conversations — o `tag` da query string chega ao handler", () => {
   beforeEach(() => listConversationsHandler.mockClear());
 
-  it("com `?tag=vip`, o handler recebe a lista `['vip']`", async () => {
-    expect((await queryRecebidaCom("?tag=vip")).tag).toEqual(["vip"]);
+  it("with `?tag=vip`, the handler receives the list `['vip']`", async () => {
+    expect((await queryReceivedWith("?tag=vip")).tag).toEqual(["vip"]);
   });
 
-  it("com `?tag=vip&tag=orçamento`, as DUAS chegam — a segunda não se perde", async () => {
-    expect((await queryRecebidaCom("?tag=vip&tag=orçamento")).tag).toEqual([
+  it("with `?tag=vip&tag=orçamento`, BOTH arrive — the second is not lost", async () => {
+    expect((await queryReceivedWith("?tag=vip&tag=orçamento")).tag).toEqual([
       "vip",
       "orçamento",
     ]);
   });
 
-  it("`?tag=vip&modo=ou` chega com o modo — E/OU não pode ser lido só na tela", async () => {
-    const q = await queryRecebidaCom("?tag=vip&tag=orçamento&modo=ou");
+  it("`?tag=vip&modo=ou` arrives with the mode — AND/OR cannot be read only on the screen", async () => {
+    const q = await queryReceivedWith("?tag=vip&tag=orçamento&modo=ou");
     expect([q.tag, q.modo]).toEqual([["vip", "orçamento"], "ou"]);
   });
 
-  it("sem `tag` na URL, o handler recebe `tag: undefined`", async () => {
-    expect((await queryRecebidaCom("")).tag).toBeUndefined();
+  it("without `tag` in the URL, the handler receives `tag: undefined`", async () => {
+    expect((await queryReceivedWith("")).tag).toBeUndefined();
   });
 
-  it("controle positivo: `?status=open` continua chegando", async () => {
-    expect((await queryRecebidaCom("?status=open")).status).toEqual(["open"]);
+  it("positive control: `?status=open` keeps coming", async () => {
+    expect((await queryReceivedWith("?status=open")).status).toEqual(["open"]);
   });
 
-  it("a forma PLURAL chega inteira — `?status=open,pending`", async () => {
-    expect((await queryRecebidaCom("?status=open,pending")).status).toEqual([
+  it("the PLURAL form arrives in one piece — `?status=open,pending`", async () => {
+    expect((await queryReceivedWith("?status=open,pending")).status).toEqual([
       "open",
       "pending",
     ]);
   });
 
-  it("os dois juntos convivem — `?status=open&tag=vip`", async () => {
-    const q = await queryRecebidaCom("?status=open&tag=vip");
+  it("the two live together — `?status=open&tag=vip`", async () => {
+    const q = await queryReceivedWith("?status=open&tag=vip");
     expect([q.status, q.tag]).toEqual([["open"], ["vip"]]);
   });
 });

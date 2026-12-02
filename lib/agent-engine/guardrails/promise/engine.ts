@@ -1,7 +1,4 @@
-/**
- * Extração determinística de promessas estruturadas PT-BR + validação contra a
- * tabela versionada da org (F4-01; blueprint 6.5). SEM LLM:
- */
+
 
 import { formatCents } from '@/lib/money';
 
@@ -9,44 +6,44 @@ export type PromiseKind = 'price' | 'discount' | 'installments';
 
 export interface DetectedPromise {
   kind: PromiseKind;
-  /** preço em centavos; desconto em %; parcelamento em nº de parcelas. */
+
   value: number;
-  /** Moeda que o PRÓPRIO texto escreveu, para o veto responder nela. Ausente = real. */
+
   moeda?: 'EUR';
 }
 
 export interface PromiseDecision {
   allow: boolean;
   code?: string;
-  /** erro instrutivo pt-br que volta AO MODELO (o quê foi vetado + o que fazer). */
+
   reason?: string;
   /** detectado vs permitido para o trace de auditoria (números, nunca o corpo — sem PII). */
   detail?: Record<string, string | number>;
 }
 
-// Número monetário BR: "1", "500", "1,00", "1.497,00" (milhar '.', decimal ','). O
-// grupo aceita com ou sem centavos e com ou sem separador de milhar.
+
+
 const MONEY = '(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{2})?|\\d+(?:,\\d{2})?)';
 const RE_PRICE_RS = new RegExp(`R\\$\\s*${MONEY}`, 'gi');
 const RE_PRICE_REAIS = new RegExp(`${MONEY}\\s*(?:reais|real)\\b`, 'gi');
-// Número monetário europeu: o milhar também vem por ESPAÇO (`1 497,00 €`, com o
-// espaço fino que o `Intl` de pt-PT/fr-FR escreve).
+
+
 const MONEY_EU =
   '(?<![\\d.,])(\\d{1,3}(?:[.\\u0020\\u00a0\\u202f]\\d{3})+(?:,\\d{2})?|\\d+(?:,\\d{2})?)(?![.,\\u0020\\u00a0\\u202f]?\\d)';
 const RE_PRICE_EUR_PREFIX = new RegExp(`€\\s*${MONEY_EU}`, 'gi');
 const RE_PRICE_EUR_SUFFIX = new RegExp(`${MONEY_EU}\\s*(?:€|euros?\\b|EUR\\b)`, 'gi');
-// Desconto: exige a palavra "desconto"/"off" adjacente ao percentual (conservador —
-// "100% satisfação" não é desconto).
+
+
 const RE_DISCOUNT_PREFIX = /desconto\s+(?:de\s+)?(\d{1,3})\s*(?:%|por\s*cento)/gi;
 const RE_DISCOUNT_SUFFIX = /(\d{1,3})\s*(?:%|por\s*cento)\s*(?:de\s+)?(?:desconto|off)/gi;
-// Parcelamento REAL: exige contexto de PAGAMENTO adjacente ao "Nx"/"N vezes" — mesmo
-// rigor do desconto (que exige "desconto"/"off").
+
+
 const RE_INSTALLMENTS_PREFIX =
   /\b(?:parcel\w*|dividid\w*\s+em|em(?:\s+at[ée])?)\s+(\d{1,3})\s*(?:x\b|vezes\b)/gi;
 const RE_INSTALLMENTS_SUFFIX =
   /(\d{1,3})\s*(?:x\b|vezes\b)\s+(?:sem\s+juros|de\s*R\$|no\s+(?:cart[ãa]o|boleto)|iguais)/gi;
 
-/** "1.497,00" → 149700 centavos; "1 497,00" → 149700; "1" → 100; "500" → 50000. */
+
 function moneyToCents(raw: string): number {
   const normalized = raw.replace(/[.\s]/g, '').replace(',', '.');
   return Math.round(parseFloat(normalized) * 100);
@@ -60,7 +57,7 @@ function collect(re: RegExp, text: string, map: (m: RegExpExecArray) => number):
   return out;
 }
 
-/** Todos os valores estruturados detectados na mensagem candidata (determinístico). */
+
 export function extractPromises(body: string): DetectedPromise[] {
   const out: DetectedPromise[] = [];
   for (const cents of collect(RE_PRICE_RS, body, (m) => moneyToCents(m[1] ?? '0')))
@@ -74,8 +71,8 @@ export function extractPromises(body: string): DetectedPromise[] {
     out.push({ kind: 'discount', value: pct });
   for (const pct of collect(RE_DISCOUNT_SUFFIX, body, (m) => Number(m[1])))
     out.push({ kind: 'discount', value: pct });
-  // Dedup por valor: "em 12x sem juros" casa prefix E suffix — a mesma parcela não vira
-  // duas detecções (o veto só compara o valor contra o teto da tabela).
+
+
   const installments = new Set<number>();
   for (const n of collect(RE_INSTALLMENTS_PREFIX, body, (m) => Number(m[1]))) installments.add(n);
   for (const n of collect(RE_INSTALLMENTS_SUFFIX, body, (m) => Number(m[1]))) installments.add(n);
@@ -85,14 +82,11 @@ export function extractPromises(body: string): DetectedPromise[] {
 
 const brl = (cents: number): string =>
   `R$ ${(cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-/** O veto responde na moeda que a mensagem escreveu: "mínimo R$ 39,00" a quem cobra em euro confunde o modelo. */
-const naMoeda = (cents: number, moeda: DetectedPromise['moeda']): string =>
-  moeda === 'EUR' ? formatCents(cents, 'EUR') : brl(cents);
 
-/**
- * Vete quando um valor detectado CONTRADIZ claramente a tabela versionada da org
- * (preço abaixo do piso, desconto/parcelas acima do teto).
- */
+const inCurrency = (cents: number, currency: DetectedPromise['moeda']): string =>
+  currency === 'EUR' ? formatCents(cents, 'EUR') : brl(cents);
+
+
 export function decidePromise(args: { candidate: string; table: import('./table').PromiseTable }): PromiseDecision {
   const { table } = args;
   for (const p of extractPromises(args.candidate)) {
@@ -101,7 +95,7 @@ export function decidePromise(args: { candidate: string; table: import('./table'
         allow: false,
         code: 'promise_out_of_table',
         reason:
-          `the price ${naMoeda(p.value, p.moeda)} is outside the playbook table (minimum allowed: ${naMoeda(table.minPriceCents, p.moeda)}); change it to a value from the table before resending.`,
+          `the price ${inCurrency(p.value, p.moeda)} is outside the playbook table (minimum allowed: ${inCurrency(table.minPriceCents, p.moeda)}); change it to a value from the table before resending.`,
         detail: { promise_kind: 'price', detected_cents: p.value, allowed_min_cents: table.minPriceCents },
       };
     }

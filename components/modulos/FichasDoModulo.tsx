@@ -6,83 +6,78 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 
-/** O que um módulo de dados guarda sobre ESTE contato, na ficha dele. */
 
-type Tipo = "texto" | "texto_longo" | "inteiro" | "booleano" | "data" | "data_hora" | "dinheiro";
-interface Campo {
+type Type = "texto" | "texto_longo" | "inteiro" | "booleano" | "data" | "data_hora" | "dinheiro";
+interface Field {
   slug: string;
-  tipo: Tipo;
+  tipo: Type;
 }
-interface Resposta {
+interface Response {
   rotulo: Record<string, string>;
-  campos: Campo[];
+  campos: Field[];
   fichas: Record<string, unknown>[];
 }
 
-/** Dinheiro é guardado em centavos + moeda (a régua do projeto); a tela mostra o valor. */
-function valorDoCampo(ficha: Record<string, unknown>, campo: Campo, idioma: string): string {
-  if (campo.tipo === "dinheiro") {
-    const centavos = ficha[`${campo.slug}_cents`];
-    if (typeof centavos !== "number") return "—";
-    const moeda = String(ficha[`${campo.slug}_moeda`] ?? "BRL");
-    return new Intl.NumberFormat(idioma, { style: "currency", currency: moeda }).format(centavos / 100);
+function valueOfField(record: Record<string, unknown>, field: Field, language: string): string {
+  if (field.tipo === "dinheiro") {
+    const cents = record[`${field.slug}_cents`];
+    if (typeof cents !== "number") return "—";
+    const currencyLocal = String(record[`${field.slug}_moeda`] ?? "BRL");
+    return new Intl.NumberFormat(language, { style: "currency", currency: currencyLocal }).format(cents / 100);
   }
-  const bruto = ficha[campo.slug];
-  if (bruto === null || bruto === undefined || bruto === "") return "—";
-  if (campo.tipo === "booleano") return bruto ? "Yes" : "No";
-  if (campo.tipo === "data" || campo.tipo === "data_hora") {
-    const d = new Date(String(bruto));
-    return Number.isNaN(d.getTime()) ? String(bruto) : d.toLocaleDateString(idioma);
+  const raw = record[field.slug];
+  if (raw === null || raw === undefined || raw === "") return "—";
+  if (field.tipo === "booleano") return raw ? "Yes" : "No";
+  if (field.tipo === "data" || field.tipo === "data_hora") {
+    const d = new Date(String(raw));
+    return Number.isNaN(d.getTime()) ? String(raw) : d.toLocaleDateString(language);
   }
-  return String(bruto);
+  return String(raw);
 }
 
-function rotuloDoCampo(slug: string): string {
+function labelOfField(slug: string): string {
   const s = slug.replaceAll("_", " ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export function FichasDoModulo({
-  modulo,
-  objeto,
-  contatoId,
+  modulo: module,
+  objeto: object,
+  contatoId: contactId,
 }: {
   modulo: string;
   objeto: string;
   contatoId: string;
 }) {
   const t = useT();
-  const idioma = useIdioma();
-  const [dados, setDados] = useState<Resposta | null>(null);
-  const [falhou, setFalhou] = useState(false);
+  const languageLocal = useIdioma();
+  const [dataLocal, setData] = useState<Response | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    let vivo = true;
-    // A organização NÃO vai no pedido: ela é da sessão. Se a tela a mandasse, a rota teria de
-    // escolher em quem confiar.
-    const url = `/api/v1/modulos/${encodeURIComponent(modulo)}/${encodeURIComponent(objeto)}?contato=${encodeURIComponent(contatoId)}`;
+    let live = true;
+    const url = `/api/v1/modulos/${encodeURIComponent(module)}/${encodeURIComponent(object)}?contato=${encodeURIComponent(contactId)}`;
     void (async () => {
       try {
         const r = await fetch(url);
-        /** ⚠️ 404 É SILÊNCIO, NÃO AVISO DE FALHA. */
         if (r.status === 404) return;
-        const corpo = (await r.json()) as { data?: Resposta };
-        if (!vivo) return;
-        if (!r.ok || !corpo.data) {
-          setFalhou(true);
+        const body = (await r.json()) as { data?: Response };
+        if (!live) return;
+        if (!r.ok || !body.data) {
+          setFailed(true);
           return;
         }
-        setDados(corpo.data);
+        setData(body.data);
       } catch {
-        if (vivo) setFalhou(true);
+        if (live) setFailed(true);
       }
     })();
     return () => {
-      vivo = false;
+      live = false;
     };
-  }, [modulo, objeto, contatoId]);
+  }, [module, object, contactId]);
 
-  if (falhou) {
+  if (failed) {
     return (
       <Card>
         <CardContent className="py-4 text-sm text-muted-foreground">
@@ -92,45 +87,37 @@ export function FichasDoModulo({
     );
   }
 
-  if (!dados) return null;
+  if (!dataLocal) return null;
 
-  /** PAINEL SEM FICHA NÃO É DESENHADO. */
-  if (dados.fichas.length === 0) return null;
+  if (dataLocal.fichas.length === 0) return null;
 
-  const titulo = dados.rotulo[idioma] ?? dados.rotulo["pt-BR"] ?? modulo;
+  const title = dataLocal.rotulo[languageLocal] ?? dataLocal.rotulo["pt-BR"] ?? module;
 
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">{titulo}</CardTitle>
+        <CardTitle className="text-base">{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        {dados.fichas.length === 0 ? (
+        {dataLocal.fichas.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("Nothing stored here yet.")}</p>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-muted-foreground">
-                {dados.campos.map((c) => (
+                {dataLocal.campos.map((c) => (
                   <th key={c.slug} className="pb-1 pr-4 font-medium">
-                    {/*
-                      SEM `t()`: o nome do campo é do AUTOR do módulo, não do produto. Passá-lo pelo
-                      dicionário procuraria uma chave que nunca existirá, e a frase montada em tempo
-                      de execução também escaparia do gate de tradução — que foi o que me fez olhar.
-                      Internacionalizar rótulo de terceiro pede `rotulo` por idioma no manifesto, o
-                      que a onda 1 ainda não tem.
-                    */}
-                    {rotuloDoCampo(c.slug)}
+                    {labelOfField(c.slug)}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {dados.fichas.map((f) => (
+              {dataLocal.fichas.map((f) => (
                 <tr key={String(f.id)} className="border-t">
-                  {dados.campos.map((c) => (
+                  {dataLocal.campos.map((c) => (
                     <td key={c.slug} className="py-1 pr-4">
-                      {valorDoCampo(f, c, idioma)}
+                      {valueOfField(f, c, languageLocal)}
                     </td>
                   ))}
                 </tr>

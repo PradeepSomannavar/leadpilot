@@ -12,13 +12,13 @@ const pool = new pg.Pool({
   max: 2,
 });
 
-const ORG_A = "ed0c0000-0000-4000-8000-00000000002a";
+const ORG = "ed0c0000-0000-4000-8000-00000000002a";
 const ORG_B = "ed0c0000-0000-4000-8000-00000000002b";
-const CONVERSA = "ed0c0000-0000-4000-8000-0000000000c1";
-const OUTRA_CONVERSA = "ed0c0000-0000-4000-8000-0000000000c2";
+const CONVERSATION = "ed0c0000-0000-4000-8000-0000000000c1";
+const OTHERCONVERSATION = "ed0c0000-0000-4000-8000-0000000000c2";
 
-/** O mesmo `insert` do gravador, com o mínimo que a tabela exige. */
-async function abrirAviso(
+
+async function openNotice(
   org: string,
   refId: string,
   refKind = "conversation",
@@ -32,20 +32,20 @@ async function abrirAviso(
   return rows[0]?.id ?? null;
 }
 
-/** `null` quando o insert passou; o `code` quando o banco recusou. */
-async function tentarAbrir(
+
+async function tryOpen(
   org: string,
   refId: string,
   refKind = "conversation",
 ): Promise<{ id: string | null; code: string | null }> {
   try {
-    return { id: await abrirAviso(org, refId, refKind), code: null };
+    return { id: await openNotice(org, refId, refKind), code: null };
   } catch (err) {
     return { id: null, code: (err as { code?: string }).code ?? "sem-code" };
   }
 }
 
-const abertos = async (org: string, refId?: string): Promise<number> => {
+const open = async (org: string, refId?: string): Promise<number> => {
   const { rows } = await pool.query<{ n: number }>(
     `select count(*)::int as n from agent_inbox_items
       where organization_id = $1 and kind = 'job_dead' and ref_kind = 'conversation'
@@ -58,7 +58,7 @@ const abertos = async (org: string, refId?: string): Promise<number> => {
 beforeAll(async () => {
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2::text, $2::text, $2::text)`,
-    [ORG_A, "job-dead-a"],
+    [ORG, "job-dead-a"],
   );
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2::text, $2::text, $2::text)`,
@@ -68,62 +68,62 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await pool.query(`delete from agent_inbox_items where organization_id in ($1, $2)`, [
-    ORG_A,
+    ORG,
     ORG_B,
   ]);
-  await pool.query(`delete from organizations where id in ($1, $2)`, [ORG_A, ORG_B]);
+  await pool.query(`delete from organizations where id in ($1, $2)`, [ORG, ORG_B]);
   await pool.end();
 });
 
-describe("a resposta a caso obsoleto não abre em dobro", () => {
-  it("o segundo aviso da mesma conversa é recusado com 23505, e sobra UMA linha aberta", async () => {
-    const primeiro = await tentarAbrir(ORG_A, CONVERSA);
-    const segundo = await tentarAbrir(ORG_A, CONVERSA);
+describe("the response to obsolete case does not open double", () => {
+  it("the second warning from the same conversation is rejected with 23505, and there is ONE open line left", async () => {
+    const first = await tryOpen(ORG, CONVERSATION);
+    const second = await tryOpen(ORG, CONVERSATION);
 
     expect(
-      primeiro.code,
+      first.code,
       "o primeiro aviso foi recusado — o índice está barrando o caso legítimo",
     ).toBeNull();
-    expect(segundo.code, "o segundo aviso passou: a corrida do #880 continua aberta").toBe("23505");
-    expect(await abertos(ORG_A, CONVERSA)).toBe(1);
+    expect(second.code, "o segundo aviso passou: a corrida do #880 continua aberta").toBe("23505");
+    expect(await open(ORG, CONVERSATION)).toBe(1);
   });
 
-  it("a trava é por CONVERSA — o aviso de outra conversa da mesma organização abre", async () => {
-    const outra = await tentarAbrir(ORG_A, OUTRA_CONVERSA);
-    expect(outra.code, "o índice está por organização em vez de por conversa").toBeNull();
-    expect(await abertos(ORG_A)).toBe(2);
+  it("the lock is by CONVERSATION — the notice of another conversation from the same organization opens", async () => {
+    const other = await tryOpen(ORG, OTHERCONVERSATION);
+    expect(other.code, "o índice está por organização em vez de por conversa").toBeNull();
+    expect(await open(ORG)).toBe(2);
   });
 
-  it("a trava é por ORGANIZAÇÃO — o aviso de uma não cala a vizinha", async () => {
-    const daVizinha = await tentarAbrir(ORG_B, CONVERSA);
-    expect(daVizinha.code, "o índice está global em vez de por organização").toBeNull();
-    expect(await abertos(ORG_B)).toBe(1);
+  it("the lock is by ORGANIZATION — one person’s warning doesn’t silence the neighbor", async () => {
+    const ofNeighbor = await tryOpen(ORG_B, CONVERSATION);
+    expect(ofNeighbor.code, "o índice está global em vez de por organização").toBeNull();
+    expect(await open(ORG_B)).toBe(1);
   });
 
-  it("`job_dead` de job/cron fica fora: mesmo ref_id com outro ref_kind não é barrado", async () => {
-    const deJob = await tentarAbrir(ORG_A, CONVERSA, "job_queue");
-    const deCron = await tentarAbrir(ORG_A, CONVERSA, "cron_jobs");
-    expect(deJob.code, "o índice engoliu o registro de ocorrência da fila").toBeNull();
-    expect(deCron.code, "o índice engoliu o registro de ocorrência do cron").toBeNull();
-    expect(await abertos(ORG_A, CONVERSA)).toBe(1);
+  it("`job_dead` of job/cron is left out: even ref_id with another ref_kind is not barred", async () => {
+    const ofJob = await tryOpen(ORG, CONVERSATION, "job_queue");
+    const ofCron = await tryOpen(ORG, CONVERSATION, "cron_jobs");
+    expect(ofJob.code, "o índice engoliu o registro de ocorrência da fila").toBeNull();
+    expect(ofCron.code, "o índice engoliu o registro de ocorrência do cron").toBeNull();
+    expect(await open(ORG, CONVERSATION)).toBe(1);
   });
 
-  it("resolvido o aviso, a próxima resposta abre outro — dedupe não é 'nunca mais'", async () => {
+  it("resolved the warning, the next reply opens another one — dedupe is not 'never again'", async () => {
     await pool.query(
       `update agent_inbox_items set status = 'resolved', resolved_at = now()
         where organization_id = $1 and kind = 'job_dead' and ref_kind = 'conversation'
           and ref_id = $2 and status = 'open'`,
-      [ORG_A, CONVERSA],
+      [ORG, CONVERSATION],
     );
-    const depois = await tentarAbrir(ORG_A, CONVERSA);
+    const after = await tryOpen(ORG, CONVERSATION);
     expect(
-      depois.code,
+      after.code,
       "o aviso não reabre depois de resolvido — o dedupe virou mordaça",
     ).toBeNull();
-    expect(await abertos(ORG_A, CONVERSA)).toBe(1);
+    expect(await open(ORG, CONVERSATION)).toBe(1);
   });
 
-  it("o índice é o mesmo dos dois artefatos: o nome que a migration cria está no banco aplicado", async () => {
+  it("the index is the same as both artifacts: the name that the migration creates is in the applied database", async () => {
     const { rows } = await pool.query<{ indexdef: string }>(
       `select indexdef from pg_indexes
         where schemaname = 'public' and tablename = 'agent_inbox_items'

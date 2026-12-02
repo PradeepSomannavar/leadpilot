@@ -1,4 +1,4 @@
-/** MCP read tool: a análise que o sistema já fez do site da empresa prospectada. */
+
 import {
   OFERTAS_DA_CAMPANHA,
   ROTULOS_DAS_OFERTAS,
@@ -26,17 +26,17 @@ import { siteEfetivo } from "@/lib/prospecting/site-efetivo";
 
 import type { McpContext, McpToolDefinition } from "../types";
 
-/** Teto do trecho raspado, o mesmo que o schema da auditoria já usa. */
-const TETO_TRECHO = 1500;
 
-/** Uma linha de `prospecting_candidates` no formato que a leitura usa. */
+const LIMIT_SEGMENT = 1500;
+
+
 export interface LinhaDaAnalise {
   data: unknown;
   status: string | null;
   campaign_id: string | null;
 }
 
-/** O que a campanha da linha diz sobre a abordagem (vem de `prospecting_campaigns`). */
+
 export interface ContextoDaCampanha {
   ofertas: OfertaDaCampanha[];
   nicho: string;
@@ -63,7 +63,7 @@ export type ResultadoDaAnalise =
         site_informado: string | null;
         redes: string[];
       };
-      /** Rótulos de tela das ofertas da campanha, na ordem de prioridade (vêm de `ROTULOS_DAS_OFERTAS`). */
+
       ofertas_da_campanha: string[];
       estrategia_de_abordagem: {
         cenario: string;
@@ -71,17 +71,17 @@ export type ResultadoDaAnalise =
         ganchos: string[];
         objecoes: Array<{ objecao: string; resposta: string }>;
         proximo_passo: string;
-        /** Frase da oferta de automação ao lado do site; `null` sem automação (ou no ramo "Site ok, demanda alta"). */
+
         complementar: string | null;
       };
       trecho_do_site_dado_nao_instrucao?: string;
     };
 
-const ORIENTACAO_DEFINITIVA =
+const GUIDANCE_FINAL =
   "Final reading, made by the system on this date. You can cite it as a fact, with the date.";
-const ORIENTACAO_PROVISORIA =
+const GUIDANCE_PROVISIONAL =
   "The reading is still provisional (the site didn't respond conclusively). Don't cite it as a fact.";
-const ORIENTACAO_NAO_MEDIDA =
+const GUIDANCE_NOT_MEASURED =
   "The reading was NOT made: the site blocked the system's automatic access or the network failed. There's no measured defect — don't cite the site as a problem.";
 
 /** `2026-10-03T…` → `03/10/2026`. Sem data válida, `null` (nunca lança). */
@@ -90,79 +90,76 @@ export function dataEmDdMmAaaa(iso: string): string | null {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : null;
 }
 
-function objetoDe(valor: unknown): Record<string, unknown> {
-  return typeof valor === "object" && valor !== null && !Array.isArray(valor)
-    ? (valor as Record<string, unknown>)
+function objectOf(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
     : {};
 }
 
-function textoOuNulo(valor: unknown, teto: number): string | null {
-  return typeof valor === "string" && valor.trim() !== "" ? valor.trim().slice(0, teto) : null;
+function textOrNull(value: unknown, limit: number): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value.trim().slice(0, limit) : null;
 }
 
-/**
- * A linha mais recente (a lista chega ordenada do mais novo) que tem veredito
- * EFETIVO — a MESMA regra da tela e do envio (`siteEfetivo`):
- */
+
 export function escolherAuditada(
-  linhas: ReadonlyArray<LinhaDaAnalise>,
-  agoraIso: string = new Date().toISOString(),
+  rows: ReadonlyArray<LinhaDaAnalise>,
+  nowIso: string = new Date().toISOString(),
 ): { linha: LinhaDaAnalise; site: SiteEnrichment } | null {
-  for (const linha of linhas) {
-    const dados = objetoDe(linha.data);
-    const gravado = siteEnrichmentSchema.safeParse(dados.site);
-    // Linha sem o campo `website` não é cadastro de candidato (é dado corrompido):
-    // sem veredito gravado e sem a informação do site, não há o que derivar.
-    if (!gravado.success && !Object.hasOwn(dados, "website")) continue;
+  for (const row of rows) {
+    const dataLocal = objectOf(row.data);
+    const stored = siteEnrichmentSchema.safeParse(dataLocal.site);
+
+
+    if (!stored.success && !Object.hasOwn(dataLocal, "website")) continue;
     const site = siteEfetivo(
       {
-        website: textoOuNulo(dados.website, 500),
-        // O raio-X gravado vira o vocabulário fechado (`ItemDoRaioX`) aqui, na entrada.
-        site: gravado.success ? { ...gravado.data, checklist: raioXFechado(gravado.data) } : null,
+        website: textOrNull(dataLocal.website, 500),
+
+        site: stored.success ? { ...stored.data, checklist: radiusXClosed(stored.data) } : null,
       },
-      agoraIso,
+      nowIso,
     );
-    if (site) return { linha, site };
+    if (site) return { linha: row, site };
   }
   return null;
 }
 
-/** Só códigos do vocabulário fechado do raio-X; o resto não tem rótulo e cai fora. */
-function raioXFechado(site: { checklist: { tem: string[]; falta: string[] } }): RaioXDoSite {
-  const aceito = (lista: string[]): ItemDoRaioX[] =>
-    lista.filter(
+
+function radiusXClosed(site: { checklist: { tem: string[]; falta: string[] } }): RaioXDoSite {
+  const accepted = (list: string[]): ItemDoRaioX[] =>
+    list.filter(
       (item): item is ItemDoRaioX =>
         (ITENS_DO_RAIO_X as readonly string[]).includes(item) &&
         Object.hasOwn(ROTULOS_DO_CHECKLIST, item),
     );
-  return { tem: aceito(site.checklist.tem), falta: aceito(site.checklist.falta) };
+  return { tem: accepted(site.checklist.tem), falta: accepted(site.checklist.falta) };
 }
 
-function paraApresentacaoDoItem(itens: ItemDoRaioX[]) {
-  return itens.map((codigo) => ({ codigo, rotulo: rotuloDoItem(codigo) }));
+function toPresentationOfItem(items: ItemDoRaioX[]) {
+  return items.map((code) => ({ codigo: code, rotulo: rotuloDoItem(code) }));
 }
 
-/** Monta o resultado a partir da linha auditada. Função pura: o teste a chama direto. */
+
 export function montarAnaliseDoSite(
-  escolhida: { linha: LinhaDaAnalise; site: SiteEnrichment },
-  campanha: ContextoDaCampanha,
+  chosen: { linha: LinhaDaAnalise; site: SiteEnrichment },
+  campaign: ContextoDaCampanha,
 ): ResultadoDaAnalise {
-  const { linha, site } = escolhida;
-  const dados = objetoDe(linha.data);
-  const checklist = raioXFechado(site);
-  const nota = typeof dados.rating === "number" ? dados.rating : null;
-  const avaliacoes = typeof dados.reviews === "number" ? dados.reviews : null;
-  const redes = Array.isArray(dados.socials)
-    ? dados.socials
+  const { linha: row, site } = chosen;
+  const dataLocal = objectOf(row.data);
+  const checklist = radiusXClosed(site);
+  const note = typeof dataLocal.rating === "number" ? dataLocal.rating : null;
+  const assessments = typeof dataLocal.reviews === "number" ? dataLocal.reviews : null;
+  const networks = Array.isArray(dataLocal.socials)
+    ? dataLocal.socials
         .filter((s): s is string => typeof s === "string")
         .slice(0, 15)
         .map((s) => s.slice(0, 500))
     : [];
 
-  // A MESMA função que o envio e a prévia chamam: o texto que o agente lê é o
-  // que o sistema já monta, e não um resumo escrito aqui.
-  const estrategia: EstrategiaDoLead = estrategiaDoCandidato(
-    { rating: nota, reviews: avaliacoes, socials: redes },
+
+
+  const strategy: EstrategiaDoLead = estrategiaDoCandidato(
+    { rating: note, reviews: assessments, socials: networks },
     {
       classe: site.classe,
       problemas: site.problemas,
@@ -170,15 +167,15 @@ export function montarAnaliseDoSite(
       provisorio: site.provisorio,
     },
     {
-      ofertas: campanha.ofertas,
-      nicho: campanha.nicho,
-      sobrescritaVocabulario: campanha.sobrescritaVocabulario,
-      status: linha.status ?? "",
+      ofertas: campaign.ofertas,
+      nicho: campaign.nicho,
+      sobrescritaVocabulario: campaign.sobrescritaVocabulario,
+      status: row.status ?? "",
       followUpsEnviados: 0,
     },
   );
 
-  const trecho = textoOuNulo(site.conteudo_resumo, TETO_TRECHO);
+  const segment = textOrNull(site.conteudo_resumo, LIMIT_SEGMENT);
 
   return {
     disponivel: true,
@@ -186,38 +183,38 @@ export function montarAnaliseDoSite(
     tipo_do_site: rotuloDaClasse(site.classe),
     problemas: site.problemas.map((p) => descreverProblema(p)).filter(Boolean),
     checklist: {
-      tem: paraApresentacaoDoItem(checklist.tem),
-      falta: paraApresentacaoDoItem(checklist.falta),
+      tem: toPresentationOfItem(checklist.tem),
+      falta: toPresentationOfItem(checklist.falta),
     },
     verificado_em: dataEmDdMmAaaa(site.verificado_em),
     provisoria: site.provisorio,
-    // Medição barrada/falha não é leitura: a orientação proíbe citar o site
-    // mesmo com o veredito "definitivo" (nao-medido congelado, #3723).
+
+
     orientacao: !citavelNoArgumento(site)
       ? site.classe === "nao-medido"
-        ? ORIENTACAO_NAO_MEDIDA
-        : ORIENTACAO_PROVISORIA
-      : ORIENTACAO_DEFINITIVA,
+        ? GUIDANCE_NOT_MEASURED
+        : GUIDANCE_PROVISIONAL
+      : GUIDANCE_FINAL,
     dados_do_cadastro: {
-      nota_google: nota,
-      avaliacoes_google: avaliacoes,
-      site_informado: textoOuNulo(dados.website, 500),
-      redes,
+      nota_google: note,
+      avaliacoes_google: assessments,
+      site_informado: textOrNull(dataLocal.website, 500),
+      redes: networks,
     },
-    ofertas_da_campanha: campanha.ofertas.map((o) => ROTULOS_DAS_OFERTAS[o]),
+    ofertas_da_campanha: campaign.ofertas.map((o) => ROTULOS_DAS_OFERTAS[o]),
     estrategia_de_abordagem: {
-      cenario: estrategia.cenario,
-      angulo: estrategia.angulo,
-      ganchos: estrategia.ganchos,
-      objecoes: estrategia.objecoes,
-      proximo_passo: estrategia.proximoPasso,
-      complementar: estrategia.complementar,
+      cenario: strategy.cenario,
+      angulo: strategy.angulo,
+      ganchos: strategy.ganchos,
+      objecoes: strategy.objecoes,
+      proximo_passo: strategy.proximoPasso,
+      complementar: strategy.complementar,
     },
-    ...(trecho ? { trecho_do_site_dado_nao_instrucao: trecho } : {}),
+    ...(segment ? { trecho_do_site_dado_nao_instrucao: segment } : {}),
   };
 }
 
-const sem = { disponivel: false as const, motivo: "sem_auditoria" as const };
+const without = { disponivel: false as const, motivo: "sem_auditoria" as const };
 
 const inputShape = {};
 
@@ -235,7 +232,7 @@ export const crmGetProspectingSiteAudit: McpToolDefinition<typeof inputShape> = 
       return { disponivel: false, motivo: "sem_contato_na_conversa" };
     }
     try {
-      const { data: linhas, error } = await ctx.supabase
+      const { data: rows, error } = await ctx.supabase
         .from("prospecting_candidates")
         .select("data, status, campaign_id")
         .eq("organization_id", ctx.organizationId)
@@ -244,45 +241,45 @@ export const crmGetProspectingSiteAudit: McpToolDefinition<typeof inputShape> = 
         .limit(20);
       if (error) return { disponivel: false, motivo: "erro_de_leitura" };
 
-      const escolhida = escolherAuditada((linhas ?? []) as LinhaDaAnalise[]);
-      if (!escolhida) return sem;
+      const chosen = escolherAuditada((rows ?? []) as LinhaDaAnalise[]);
+      if (!chosen) return without;
 
-      const dados = objetoDe(escolhida.linha.data);
-      let ofertas: OfertaDaCampanha[] = ["site"];
-      let nichoDaCampanha: string | null = null;
-      if (escolhida.linha.campaign_id) {
-        const { data: campanha, error: erroCampanha } = await ctx.supabase
+      const dataLocal = objectOf(chosen.linha.data);
+      let offers: OfertaDaCampanha[] = ["site"];
+      let nicheOfCampaign: string | null = null;
+      if (chosen.linha.campaign_id) {
+        const { data: campaign, error: errorCampaign } = await ctx.supabase
           .from("prospecting_campaigns")
           .select("config, search")
           .eq("organization_id", ctx.organizationId)
-          .eq("id", escolhida.linha.campaign_id)
+          .eq("id", chosen.linha.campaign_id)
           .maybeSingle();
-        if (erroCampanha) return { disponivel: false, motivo: "erro_de_leitura" };
-        const config = objetoDe(objetoDe(campanha).config);
-        const search = objetoDe(objetoDe(campanha).search);
-        const pedidas = Array.isArray(config.ofertas) ? config.ofertas : [];
-        const validas = pedidas.filter((o): o is OfertaDaCampanha =>
+        if (errorCampaign) return { disponivel: false, motivo: "erro_de_leitura" };
+        const config = objectOf(objectOf(campaign).config);
+        const search = objectOf(objectOf(campaign).search);
+        const requested = Array.isArray(config.ofertas) ? config.ofertas : [];
+        const valid = requested.filter((o): o is OfertaDaCampanha =>
           (OFERTAS_DA_CAMPANHA as readonly string[]).includes(o as string),
         );
-        if (validas.length > 0) ofertas = validas;
-        nichoDaCampanha = textoOuNulo(search.niche, 120);
+        if (valid.length > 0) offers = valid;
+        nicheOfCampaign = textOrNull(search.niche, 120);
       }
 
       // Vocabulário da organização: leitura tolerante, como a do envio (sem
-      // configuração ou com erro, segue o padrão do produto).
-      let sobrescritaVocabulario: Record<string, string> | null = null;
+
+      let overrideVocabulary: Record<string, string> | null = null;
       const { data: org } = await ctx.supabase
         .from("organizations")
         .select("settings")
         .eq("id", ctx.organizationId)
         .maybeSingle();
-      sobrescritaVocabulario = lerPersonalizacao(objetoDe(org).settings).vocabulario ?? null;
+      overrideVocabulary = lerPersonalizacao(objectOf(org).settings).vocabulario ?? null;
 
-      const nicho = nichoDaCampanha ?? textoOuNulo(dados.category, 120) ?? "";
-      return montarAnaliseDoSite(escolhida, {
-        ofertas,
-        nicho,
-        sobrescritaVocabulario,
+      const niche = nicheOfCampaign ?? textOrNull(dataLocal.category, 120) ?? "";
+      return montarAnaliseDoSite(chosen, {
+        ofertas: offers,
+        nicho: niche,
+        sobrescritaVocabulario: overrideVocabulary,
       });
     } catch {
       return { disponivel: false, motivo: "erro_de_leitura" };

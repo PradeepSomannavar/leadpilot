@@ -1,4 +1,4 @@
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
@@ -31,7 +31,7 @@ beforeEach(async () => {
   await isolarFixtureDeFollowup(pool);
 });
 
-// ---- pg-backed AdminClient (test-only adapter; prod uses createSupabaseAdminClient) ----
+
 
 function toIso(v: unknown): string | null {
   if (v === null || v === undefined) return null;
@@ -97,8 +97,8 @@ function pgAdminClient(opts?: { failInboxTimes?: number }): AdminClient {
       const lead = leads[0];
       return {
         lead_stage: lead?.stage_id ?? null,
-        // #4586 — o dublê lê as MESMAS duas caixas do adapter de produção; um
-        // dublê que só olhasse o card esconderia justamente o defeito daqui.
+
+
         tags: etiquetasDoLead(lead?.tags, contacts[0]?.tags),
         contact_name: contacts[0]?.name ?? null,
         custom_fields: lead?.custom_fields ?? {},
@@ -172,7 +172,7 @@ function pgAdminClient(opts?: { failInboxTimes?: number }): AdminClient {
   };
 }
 
-// ---- seed helpers ----
+
 
 async function seedOrg(org: string): Promise<void> {
   const name = `followup-engine-${org.slice(0, 8)}`;
@@ -211,12 +211,12 @@ async function seedEnrollment(params: {
   contactId: string;
   currentNodeId: string;
   status?: string;
-  nextEvalAt?: string; // SQL expression, defaults to "now() - interval '1 second'" (due)
+  nextEvalAt?: string;
   stepsTaken?: number;
   attempts?: number;
   maxAttempts?: number;
 }): Promise<string> {
-  const boundary = await criarOrigemDeFollowup(pool, params.org, params.contactId);
+  const boundary = await createOrigemDeFollowup(pool, params.org, params.contactId);
   const { rows } = await pool.query<{ id: string }>(
     `insert into followup_enrollments
        (organization_id, pointer_id, version_id, contact_id, current_node_id, status, next_eval_at, steps_taken, attempts, max_attempts, conversation_id, service_boundary)
@@ -253,7 +253,7 @@ function makeDeps(jobs: FollowupJobRequest[], db: AdminClient = pgAdminClient())
   };
 }
 
-// ---- graphs ----
+
 
 const TWO_NODE_GRAPH: FlowGraph = {
   nodes: [
@@ -310,18 +310,18 @@ const ACTION_END_GRAPH: FlowGraph = {
 };
 
 beforeAll(async () => {
-  // flowGraphSchema exige >=2 nós — os grafos fixos acima já satisfazem isso;
-  // valida aqui uma vez pra falhar cedo (erro de fixture, não de asserção).
+
+
   flowGraphSchema.parse(TWO_NODE_GRAPH);
   flowGraphSchema.parse(WAIT_GRAPH);
   flowGraphSchema.parse(ACTION_GRAPH);
   flowGraphSchema.parse(ACTION_END_GRAPH);
 });
 
-// ---- 1. tick avança 1 nó por tick ---------------------------------------
 
-describe("runFollowupTick — avança 1 nó por tick", () => {
-  it("trigger → end leva 2 ticks (1 avanço de nó por tick)", async () => {
+
+describe("runFollowupTick — advances 1 node per tick", () => {
+  it("trigger → end takes 2 ticks (1 node advance per tick)", async () => {
     const org = "aaaaaaa1-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -350,15 +350,15 @@ describe("runFollowupTick — avança 1 nó por tick", () => {
   });
 });
 
-// ---- 2. ciclo de wait: start → elapse -----------------------------------
+
 
 describe("runFollowupTick — ciclo de wait (start → elapse)", () => {
-  it("1º tick no wait agenda e permanece; 2º (após elapse) avança", async () => {
+  it("1st tick in the wait schedule and remains; 2nd (after elapse) advances", async () => {
     const org = "aaaaaaa2-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
     const { pointerId, versionId } = await seedFlow(org, WAIT_GRAPH);
-    // já entra direto no nó wait (pula o trigger — não é o foco deste teste)
+
     const enrollmentId = await seedEnrollment({ org, pointerId, versionId, contactId, currentNodeId: "w1" });
 
     const jobs: FollowupJobRequest[] = [];
@@ -367,12 +367,12 @@ describe("runFollowupTick — ciclo de wait (start → elapse)", () => {
     expect(summary1.scheduled).toBe(1);
 
     const afterStart = await getEnrollment(enrollmentId);
-    expect(afterStart.current_node_id).toBe("w1"); // continua no mesmo nó
+    expect(afterStart.current_node_id).toBe("w1");
     expect(afterStart.status).toBe("active");
     const nextEvalAt = new Date(afterStart.next_eval_at as string);
-    expect(nextEvalAt.getTime()).toBeGreaterThan(Date.now() + 250_000); // ~5min à frente
+    expect(nextEvalAt.getTime()).toBeGreaterThan(Date.now() + 250_000);
 
-    // simula o relógio andando: reclaimable AGORA sem esperar 5min de verdade
+
     await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
       enrollmentId,
     ]);
@@ -387,10 +387,10 @@ describe("runFollowupTick — ciclo de wait (start → elapse)", () => {
   });
 });
 
-// ---- 3. idempotência de evento sob replay -------------------------------
 
-describe("runFollowupTick — idempotência de evento (replay não reenfileira)", () => {
-  it("reaplicar o mesmo passo (idempotency_key repetida) não chama enqueueJob de novo", async () => {
+
+describe("runFollowupTick — event idempotence (replay does not requeue)", () => {
+  it("reapplying the same step (repeated idempotency_key) does not call enqueueJob again", async () => {
     const org = "aaaaaaa3-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -403,7 +403,7 @@ describe("runFollowupTick — idempotência de evento (replay não reenfileira)"
     expect(jobs).toHaveLength(1);
 
     const afterTick1 = await getEnrollment(enrollmentId);
-    expect(afterTick1.status).toBe("active"); // action → wake_status 'active'
+    expect(afterTick1.status).toBe("active");
     expect(afterTick1.steps_taken).toBe(1);
 
     await pool.query(
@@ -413,25 +413,25 @@ describe("runFollowupTick — idempotência de evento (replay não reenfileira)"
 
     const summary2 = await runFollowupTick(makeDeps(jobs), { limit: 5 });
     expect(summary2.claimed).toBe(1);
-    // side effect NÃO duplicado — a doutrina at-most-once do envio
+
     expect(jobs).toHaveLength(1);
 
     const afterReplay = await getEnrollment(enrollmentId);
-    expect(afterReplay.steps_taken).toBe(1); // convergiu pro mesmo estado alvo
+    expect(afterReplay.steps_taken).toBe(1);
     expect(afterReplay.status).toBe("active");
 
     const { rows: eventRows } = await pool.query(
       `select count(*) as n from followup_enrollment_events where enrollment_id = $1`,
       [enrollmentId],
     );
-    expect(Number(eventRows[0].n)).toBe(1); // só 1 evento — o insert duplicado foi 23505
+    expect(Number(eventRows[0].n)).toBe(1);
   });
 });
 
-// ---- 4-5. progressão de backoff + dead + inbox item ---------------------
+
 
 describe("runFollowupTick — backoff progride e esgota em 'dead' + inbox item", () => {
-  it("current_node_id inexistente falha todo tick; attempts sobe pelo BACKOFF_MS até 'dead'", async () => {
+  it("current_node_id nonexistent fails every tick; attempts goes up through BACKOFF_MS to 'dead'", async () => {
     const org = "aaaaaaa4-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -441,7 +441,7 @@ describe("runFollowupTick — backoff progride e esgota em 'dead' + inbox item",
       pointerId,
       versionId,
       contactId,
-      currentNodeId: "ghost-node", // não existe no grafo → node_not_found em todo tick
+      currentNodeId: "ghost-node",
       maxAttempts: 2,
     });
 
@@ -454,7 +454,7 @@ describe("runFollowupTick — backoff progride e esgota em 'dead' + inbox item",
     expect(row.status).toBe("active");
     expect(row.last_error).toBeTruthy();
 
-    // força o vencimento pra não depender de esperar o backoff real (até 1h)
+
     await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
       enrollmentId,
     ]);
@@ -462,7 +462,7 @@ describe("runFollowupTick — backoff progride e esgota em 'dead' + inbox item",
     expect(s2.failed).toBe(1);
     row = await getEnrollment(enrollmentId);
     expect(row.attempts).toBe(2);
-    expect(row.status).toBe("active"); // max_attempts=2, ainda não passou
+    expect(row.status).toBe("active");
 
     await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
       enrollmentId,
@@ -483,12 +483,12 @@ describe("runFollowupTick — backoff progride e esgota em 'dead' + inbox item",
     expect(inboxRows[0].ref_id).toBe(enrollmentId);
   });
 
-  it("insertDeadInboxItem falhando 1x NÃO deixa o enrollment 'dead' (ordem inbox-antes-do-status); retry mata direito", async () => {
+  it("insertDeadInboxItem failing 1x DOES NOT leave enrollment 'dead' (order inbox-before-status); retry kills right", async () => {
     const org = "bbbbbbb4-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
     const { pointerId, versionId } = await seedFlow(org, TWO_NODE_GRAPH);
-    // max_steps é o gatilho mais direto de markDead (sem depender de rodadas de backoff).
+
     const enrollmentId = await seedEnrollment({
       org,
       pointerId,
@@ -502,20 +502,20 @@ describe("runFollowupTick — backoff progride e esgota em 'dead' + inbox item",
     const flakyDb = pgAdminClient({ failInboxTimes: 1 });
 
     const s1 = await runFollowupTick(makeDeps(jobs, flakyDb), { limit: 5 });
-    expect(s1.dead).toBe(0); // markDead jogou antes de gravar status='dead' — não conta como morto
-    expect(s1.failed).toBe(1); // caiu no catch por-enrollment (applyHandlerFailure)
+    expect(s1.dead).toBe(0);
+    expect(s1.failed).toBe(1);
 
     const afterFailedInbox = await getEnrollment(enrollmentId);
-    expect(afterFailedInbox.status).not.toBe("dead"); // continua claimable
+    expect(afterFailedInbox.status).not.toBe("dead");
     expect(afterFailedInbox.next_eval_at).not.toBeNull();
 
     const { rows: inboxAfterFail } = await pool.query(
       `select 1 from agent_inbox_items where organization_id = $1 and kind = 'followup_dead'`,
       [org],
     );
-    expect(inboxAfterFail).toHaveLength(0); // nada gravado — nem inbox nem status
+    expect(inboxAfterFail).toHaveLength(0);
 
-    // simula o backoff elapsindo (não é fast-retry: o próximo tick livre resolve)
+
     await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
       enrollmentId,
     ]);
@@ -531,14 +531,14 @@ describe("runFollowupTick — backoff progride e esgota em 'dead' + inbox item",
       `select 1 from agent_inbox_items where organization_id = $1 and kind = 'followup_dead'`,
       [org],
     );
-    expect(inboxAfterRetry).toHaveLength(1); // exatamente 1 — a falha simulada não deixou lixo
+    expect(inboxAfterRetry).toHaveLength(1);
   });
 });
 
-// ---- 6. max_steps ---------------------------------------------------------
+
 
 describe("runFollowupTick — max_steps", () => {
-  it("steps_taken > 80 mata o enrollment sem sequer carregar o grafo", async () => {
+  it("steps_taken > 80 kills the enrollment without even loading the graph", async () => {
     const org = "aaaaaaa5-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -569,8 +569,8 @@ describe("runFollowupTick — max_steps", () => {
   });
 });
 
-describe("runFollowupTick — action enfileira envio 1x por ocupação (anti-dup-send)", () => {
-  it("recheck com turno em voo NÃO reenfileira: 1 job após 2 ticks (não 2)", async () => {
+describe("runFollowupTick — action queues sending 1x per occupation (anti-dup-send)", () => {
+  it("recheck with flight shift DOES NOT requeue: 1 job after 2 ticks (not 2)", async () => {
     const org = "aaaaaaa6-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -579,35 +579,35 @@ describe("runFollowupTick — action enfileira envio 1x por ocupação (anti-dup
 
     const jobs: FollowupJobRequest[] = [];
 
-    // Tick 1: 1ª entrada no action → enfileira 1 turno de envio, fica no nó.
+
     const s1 = await runFollowupTick(makeDeps(jobs), { limit: 5 });
     expect(s1.scheduled).toBe(1);
     expect(jobs).toHaveLength(1);
     const afterTick1 = await getEnrollment(enrollmentId);
-    expect(afterTick1.current_node_id).toBe("a1"); // permanece no action
+    expect(afterTick1.current_node_id).toBe("a1");
     expect(afterTick1.status).toBe("active");
 
-    // Turno EM VOO — completeTurnForEnrollment NÃO é chamado (turno lento sob flood de silêncio).
-    // Avança o relógio: o recheck de 5min vence AGORA sem dormir de verdade.
+
+
     await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
       enrollmentId,
     ]);
 
-    // Tick 2: recheck com o turno ainda em voo → NÃO pode reenfileirar.
+
     const s2 = await runFollowupTick(makeDeps(jobs), { limit: 5 });
     expect(s2.claimed).toBeGreaterThanOrEqual(1);
-    // O CORAÇÃO DO TESTE: ainda 1 job no total, NUNCA 2. (Contra o código com bug: 2.)
+
     expect(jobs).toHaveLength(1);
     const afterTick2 = await getEnrollment(enrollmentId);
-    expect(afterTick2.current_node_id).toBe("a1"); // segue esperando o turno em voo landar
+    expect(afterTick2.current_node_id).toBe("a1");
     expect(afterTick2.status).toBe("active");
   });
 });
 
-// ---- 8. action dead-man: turno nunca conclui → 'dead' + inbox, envio nunca duplica ----
 
-describe("runFollowupTick — action dead-man (turno nunca conclui)", () => {
-  it(`após ${MAX_ACTION_RECHECKS} rechecks sem conclusão → 'dead' + inbox item, enqueueJob só 1x`, async () => {
+
+describe("runFollowupTick — action dead-man (turn never completes)", () => {
+  it(`after ${MAX_ACTION_RECHECKS} rechecks without completion → 'dead' + inbox item, enqueueJob only 1x`, async () => {
     const org = "aaaaaaa7-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -616,11 +616,11 @@ describe("runFollowupTick — action dead-man (turno nunca conclui)", () => {
 
     const jobs: FollowupJobRequest[] = [];
 
-    // Tick 1: enfileira o único envio.
+
     await runFollowupTick(makeDeps(jobs), { limit: 5 });
     expect(jobs).toHaveLength(1);
 
-    // Rechecks repetidos SEM concluir o turno. Cada um avança o relógio e roda um tick.
+
     let deadTick = -1;
     for (let i = 0; i < MAX_ACTION_RECHECKS + 1; i++) {
       await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
@@ -633,13 +633,13 @@ describe("runFollowupTick — action dead-man (turno nunca conclui)", () => {
       }
     }
 
-    expect(deadTick).toBeGreaterThanOrEqual(0); // morreu dentro do bound
+    expect(deadTick).toBeGreaterThanOrEqual(0);
     const row = await getEnrollment(enrollmentId);
     expect(row.status).toBe("dead");
     expect(row.cancel_reason).toBe("action_turn_never_completed");
     expect(row.next_eval_at).toBeNull();
 
-    // Nunca um 2º envio, mesmo morrendo — o guard de ocupação vale por todo o caminho.
+
     expect(jobs).toHaveLength(1);
 
     const { rows: inboxRows } = await pool.query(
@@ -651,10 +651,10 @@ describe("runFollowupTick — action dead-man (turno nunca conclui)", () => {
   });
 });
 
-// ---- 9. action happy path: conclusão do turno avança além do action (inalterado) ----
 
-describe("runFollowupTick — action happy path (turno conclui rápido)", () => {
-  it("completeTurnForEnrollment('sent') avança o enrollment para além do action", async () => {
+
+describe("runFollowupTick — action happy path (turn ends quickly)", () => {
+  it("completeTurnForEnrollment('sent') advances the enrollment beyond the action", async () => {
     const org = "aaaaaaa8-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -663,16 +663,16 @@ describe("runFollowupTick — action happy path (turno conclui rápido)", () => 
 
     const jobs: FollowupJobRequest[] = [];
 
-    // Tick 1: enfileira o envio.
+
     await runFollowupTick(makeDeps(jobs), { limit: 5 });
     expect(jobs).toHaveLength(1);
 
-    // Turno conclui RÁPIDO (caso feliz) — a ponte avança pela aresta 'always'.
+
     await completeTurnForEnrollment(createPgAdminClient(pool), org, enrollmentId, "a1", { kind: "sent" });
 
     const row = await getEnrollment(enrollmentId);
-    expect(row.current_node_id).toBe("e1"); // avançou além do action
+    expect(row.current_node_id).toBe("e1");
     expect(row.status).toBe("active");
-    expect(jobs).toHaveLength(1); // sem reenvio
+    expect(jobs).toHaveLength(1);
   });
 });

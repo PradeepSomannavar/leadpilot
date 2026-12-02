@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { devolverMock, rpcMock, updateConversasMock, updateMensagemMock } = vi.hoisted(() => ({
+const { devolverMock: returnMock, rpcMock, updateConversasMock: updateConversationsMock, updateMensagemMock: updateMessageMock } = vi.hoisted(() => ({
   devolverMock: vi.fn(),
   rpcMock: vi.fn(),
   updateConversasMock: vi.fn(),
@@ -18,15 +18,15 @@ const messageRow: Record<string, unknown> = {
   metadata: null as Record<string, unknown> | null,
 };
 
-const MOTIVO_FALSO = "O cliente enviou áudios duas vezes seguidas e não há transcrição de texto disponível no sistema.";
+const REASON_FALSE = "O cliente enviou áudios duas vezes seguidas e não há transcrição de texto disponível no sistema.";
 
-let conversaRow: Record<string, unknown> = {};
-/** O que a consulta "um humano respondeu depois da marca?" devolve (`sent_via` user/external_device). */
-let respostasHumanas: { data: Array<{ id: string }> | null; error: { message: string } | null } = {
+let conversationRow: Record<string, unknown> = {};
+
+let responsesHuman: { data: Array<{ id: string }> | null; error: { message: string } | null } = {
   data: [],
   error: null,
 };
-const filtrosDaRespostaHumana: Array<[string, unknown]> = [];
+const filtersOfAnswerHuman: Array<[string, unknown]> = [];
 
 vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -34,38 +34,38 @@ vi.mock("@/lib/logger", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      const linha =
-        tabela === "conversations"
-          ? conversaRow
-          : tabela === "ai_purpose_bindings"
+    from: (table: string) => {
+      const row =
+        table === "conversations"
+          ? conversationRow
+          : table === "ai_purpose_bindings"
             ? null
-            : tabela === "agent_inbox_items"
+            : table === "agent_inbox_items"
               ? null
-              : tabela === "ai_agent_versions"
+              : table === "ai_agent_versions"
                 ? { id: "v1" }
                 : messageRow;
-      // A consulta de resposta humana é a única que filtra `sent_via`: é por ela
-      // que o dublê sabe qual resposta entregar.
-      let perguntaPorRespostaHumana = false;
+
+
+      let questionByAnswerHuman = false;
       const update =
-        tabela === "conversations"
-          ? updateConversasMock
-          : tabela === "messages"
-            ? updateMensagemMock
+        table === "conversations"
+          ? updateConversationsMock
+          : table === "messages"
+            ? updateMessageMock
             : vi.fn();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const terminais: any = {
-        maybeSingle: async () => ({ data: linha, error: null }),
-        single: async () => ({ data: linha, error: null }),
+        maybeSingle: async () => ({ data: row, error: null }),
+        single: async () => ({ data: row, error: null }),
         insert: async () => ({ error: null }),
-        in: (coluna: string, valores: unknown) => {
-          if (coluna === "sent_via") perguntaPorRespostaHumana = true;
-          filtrosDaRespostaHumana.push([`in:${coluna}`, valores]);
+        in: (column: string, values: unknown) => {
+          if (column === "sent_via") questionByAnswerHuman = true;
+          filtersOfAnswerHuman.push([`in:${column}`, values]);
           return chain;
         },
-        gt: (coluna: string, valor: unknown) => {
-          filtrosDaRespostaHumana.push([`gt:${coluna}`, valor]);
+        gt: (column: string, value: unknown) => {
+          filtersOfAnswerHuman.push([`gt:${column}`, value]);
           return chain;
         },
         update: (patch: Record<string, unknown>) => {
@@ -76,27 +76,27 @@ vi.mock("@/lib/supabase/admin", () => ({
               eq: () => chain,
               filter: () => chain,
               select: () => chain,
-              then: (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
-                Promise.resolve({ data: [linha], error: null }).then(ok, erro),
+              then: (ok: (v: unknown) => unknown, error?: (e: unknown) => unknown) =>
+                Promise.resolve({ data: [row], error: null }).then(ok, error),
             },
-            { get: (alvo, prop) => (prop in alvo ? alvo[prop as keyof typeof alvo] : () => chain) },
+            { get: (target, prop) => (prop in target ? target[prop as keyof typeof target] : () => chain) },
           );
           return chain;
         },
-        then: (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
+        then: (ok: (v: unknown) => unknown, error?: (e: unknown) => unknown) =>
           Promise.resolve(
-            perguntaPorRespostaHumana ? respostasHumanas : { data: linha ? [linha] : [], error: null },
-          ).then(ok, erro),
+            questionByAnswerHuman ? responsesHuman : { data: row ? [row] : [], error: null },
+          ).then(ok, error),
       };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const chain: any = new Proxy(terminais, {
-        get: (alvo, prop) => (prop in alvo ? alvo[prop as keyof typeof alvo] : () => chain),
+        get: (target, prop) => (prop in target ? target[prop as keyof typeof target] : () => chain),
       });
       return chain;
     },
     storage: { from: () => ({ download: vi.fn(async () => ({ data: new Blob([new Uint8Array([1, 2, 3])]), error: null })) }) },
-    rpc: (nome: string, args: Record<string, unknown>) => {
-      rpcMock(nome, args);
+    rpc: (name: string, args: Record<string, unknown>) => {
+      rpcMock(name, args);
       return Promise.resolve({ data: null, error: null });
     },
   }),
@@ -123,9 +123,9 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   }),
 }));
 
-/** A MESMA função que o botão "Devolver ao automático" usa — é ela que tem de ser chamada. */
+
 vi.mock("@/lib/escalacao/retomada", () => ({
-  devolverAtendimentoAoAgente: devolverMock,
+  devolverAtendimentoAoAgente: returnMock,
 }));
 
 import { deriveMessageMedia } from "@/workers/media-derive-worker";
@@ -144,8 +144,8 @@ function eventRow() {
   };
 }
 
-/** Conversa no estado em que a issue a mediu: silêncio formal, ninguém assumiu. */
-function conversaEmHandoff(over: Record<string, unknown> = {}): Record<string, unknown> {
+
+function conversationInHandoff(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: "conv1",
     organization_id: "org1",
@@ -154,7 +154,7 @@ function conversaEmHandoff(over: Record<string, unknown> = {}): Record<string, u
     status: "pending",
     bot_silenced_until: "infinity",
     last_handoff_at: "2026-10-03T21:05:58.000Z",
-    last_handoff_reason: MOTIVO_FALSO,
+    last_handoff_reason: REASON_FALSE,
     assigned_to_user_id: null,
     assignee_kind: null,
     metadata: {},
@@ -162,13 +162,13 @@ function conversaEmHandoff(over: Record<string, unknown> = {}): Record<string, u
   };
 }
 
-/** A marca que o handoff grava quando ele disparou com a derivação ainda aberta. */
-function marca(over: Record<string, unknown> = {}): Record<string, unknown> {
+
+function brand(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     handoff_tecnico: {
       causa: "derivacao_ausente",
       message_id: "msg1",
-      motivo_gravado: MOTIVO_FALSO,
+      motivo_gravado: REASON_FALSE,
       marcado_em: "2026-10-03T21:05:58.000Z",
       ...over,
     },
@@ -177,41 +177,41 @@ function marca(over: Record<string, unknown> = {}): Record<string, unknown> {
 
 function dispatchesEmitidos(): Array<Record<string, unknown>> {
   return rpcMock.mock.calls
-    .filter(([nome]) => nome === "emit_event")
+    .filter(([name]) => name === "emit_event")
     .map(([, args]) => args as Record<string, unknown>)
     .filter((args) => args.p_event_type === "ai_agent.dispatch_requested");
 }
 
-describe("a derivação que conclui depois do handoff (#2210)", () => {
+describe("the derivation that concludes after the handoff (#2210)", () => {
   beforeEach(() => {
-    devolverMock.mockReset().mockResolvedValue({
+    returnMock.mockReset().mockResolvedValue({
       ok: true,
       conversationId: "conv1",
       jaEstavaComOAgente: false,
       continuidade: { houveAtendimentoHumano: false, decisoes: [], notas: [] },
     });
     rpcMock.mockReset();
-    updateConversasMock.mockReset();
-    updateMensagemMock.mockReset();
-    conversaRow = conversaEmHandoff({ metadata: marca() });
-    respostasHumanas = { data: [], error: null };
-    filtrosDaRespostaHumana.length = 0;
+    updateConversationsMock.mockReset();
+    updateMessageMock.mockReset();
+    conversationRow = conversationInHandoff({ metadata: brand() });
+    responsesHuman = { data: [], error: null };
+    filtersOfAnswerHuman.length = 0;
     messageRow.media_derived_status = null;
     messageRow.type = "audio";
     messageRow.media_storage_path = "org1/conv1/msg1.ogg";
     messageRow.metadata = null;
   });
 
-  it("devolve o atendimento e (re)enfileira o turno — o caso medido na issue", async () => {
+  it("returns the service and (re)queues the shift — the case measured in the issue", async () => {
     const r = await deriveMessageMedia(eventRow());
 
     expect(r.status).toBe("ok");
     expect(
-      devolverMock,
+      returnMock,
       "a conversa seguia silenciada até alguém clicar em 'Devolver ao automático'",
     ).toHaveBeenCalledTimes(1);
-    expect(devolverMock.mock.calls[0]![0]).toMatchObject({ organizationId: "org1" });
-    expect(devolverMock.mock.calls[0]![1]).toMatchObject({ conversationId: "conv1" });
+    expect(returnMock.mock.calls[0]![0]).toMatchObject({ organizationId: "org1" });
+    expect(returnMock.mock.calls[0]![1]).toMatchObject({ conversationId: "conv1" });
 
     const dispatch = dispatchesEmitidos();
     expect(dispatch, "o turno tardio precisa ser (re)enfileirado, senão ninguém responde").toHaveLength(1);
@@ -228,28 +228,28 @@ describe("a derivação que conclui depois do handoff (#2210)", () => {
     });
   });
 
-  it("humano assumiu a conversa: corrige o motivo e NÃO arranca a conversa da pessoa", async () => {
-    conversaRow = conversaEmHandoff({
+  it("human took over the conversation: corrects the reason and DOES NOT take the conversation away from the person", async () => {
+    conversationRow = conversationInHandoff({
       assigned_to_user_id: "user1",
       assignee_kind: "user",
-      metadata: marca(),
+      metadata: brand(),
     });
 
     const r = await deriveMessageMedia(eventRow());
 
     expect(r.status).toBe("ok");
-    expect(devolverMock, "roubar a conversa de quem já assumiu seria pior que o defeito").not.toHaveBeenCalled();
+    expect(returnMock, "roubar a conversa de quem já assumiu seria pior que o defeito").not.toHaveBeenCalled();
     expect(dispatchesEmitidos()).toHaveLength(0);
 
-    expect(updateConversasMock).toHaveBeenCalled();
-    const patches = updateConversasMock.mock.calls.map((chamada) => chamada[0] as Record<string, unknown>);
-    const doMotivo = patches.find((patch) => "last_handoff_reason" in patch);
-    expect(doMotivo, "o motivo segue afirmando algo que o banco desmentiu").toBeTruthy();
-    expect(doMotivo!.last_handoff_reason).not.toBe(MOTIVO_FALSO);
-    expect(String(doMotivo!.last_handoff_reason)).toMatch(
+    expect(updateConversationsMock).toHaveBeenCalled();
+    const patches = updateConversationsMock.mock.calls.map((call) => call[0] as Record<string, unknown>);
+    const reason = patches.find((patch) => "last_handoff_reason" in patch);
+    expect(reason, "o motivo segue afirmando algo que o banco desmentiu").toBeTruthy();
+    expect(reason!.last_handoff_reason).not.toBe(REASON_FALSE);
+    expect(String(reason!.last_handoff_reason)).toMatch(
       /the missing audio transcription arrived at \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z — the handoff reason \(no text transcription available\) no longer applies/,
     );
-    // As três travas permanecem: sem mexer no silêncio, sem apagar o handoff.
+
     for (const patch of patches) {
       expect(patch).not.toHaveProperty("bot_silenced_until");
       expect(patch).not.toHaveProperty("force_human");
@@ -257,70 +257,70 @@ describe("a derivação que conclui depois do handoff (#2210)", () => {
     }
   });
 
-  it("atendente RESPONDEU sem clicar em 'Assumir': corrige o motivo e NÃO devolve", async () => {
-    respostasHumanas = { data: [{ id: "out-celular" }], error: null };
+  it("attendant RESPONDED without clicking 'Assume': corrects the reason and DOES NOT return", async () => {
+    responsesHuman = { data: [{ id: "out-celular" }], error: null };
 
     const r = await deriveMessageMedia(eventRow());
 
     expect(r.status).toBe("ok");
-    expect(devolverMock, "o agente voltaria a falar por cima de quem está conversando").not.toHaveBeenCalled();
+    expect(returnMock, "o agente voltaria a falar por cima de quem está conversando").not.toHaveBeenCalled();
     expect(dispatchesEmitidos()).toHaveLength(0);
-    const patches = updateConversasMock.mock.calls.map((chamada) => chamada[0] as Record<string, unknown>);
-    const doMotivo = patches.find((patch) => "last_handoff_reason" in patch);
-    expect(doMotivo, "o motivo segue afirmando algo que o banco desmentiu").toBeTruthy();
-    expect(doMotivo!.last_handoff_reason).not.toBe(MOTIVO_FALSO);
+    const patches = updateConversationsMock.mock.calls.map((call) => call[0] as Record<string, unknown>);
+    const reason = patches.find((patch) => "last_handoff_reason" in patch);
+    expect(reason, "o motivo segue afirmando algo que o banco desmentiu").toBeTruthy();
+    expect(reason!.last_handoff_reason).not.toBe(REASON_FALSE);
 
-    // A pergunta é a certa: gente (inbox ou celular), depois da marca.
-    expect(filtrosDaRespostaHumana).toContainEqual(["in:sent_via", ["user", "external_device"]]);
-    expect(filtrosDaRespostaHumana).toContainEqual(["gt:created_at", "2026-10-03T21:05:58.000Z"]);
+
+    expect(filtersOfAnswerHuman).toContainEqual(["in:sent_via", ["user", "external_device"]]);
+    expect(filtersOfAnswerHuman).toContainEqual(["gt:created_at", "2026-10-03T21:05:58.000Z"]);
   });
 
-  it("não deu para saber se alguém respondeu: falha fechado — não devolve", async () => {
-    respostasHumanas = { data: null, error: { message: "timeout" } };
+  it("I couldn't tell if anyone responded: failed, closed - no refunds", async () => {
+    responsesHuman = { data: null, error: { message: "timeout" } };
 
     await deriveMessageMedia(eventRow());
 
-    expect(devolverMock).not.toHaveBeenCalled();
+    expect(returnMock).not.toHaveBeenCalled();
     expect(dispatchesEmitidos()).toHaveLength(0);
   });
 
-  it("handoff por decisão humana (sem a marca) continua permanente — controle", async () => {
-    // Sem `handoff_tecnico` no metadata: pedido explícito, opt-out, 'Assumir eu',
-    // pausa manual. A derivação concluir não muda nada aqui.
-    conversaRow = conversaEmHandoff({ last_handoff_reason: "requested_human", metadata: {} });
+  it("handoff by human decision (without the brand) remains permanent — control", async () => {
+
+
+    conversationRow = conversationInHandoff({ last_handoff_reason: "requested_human", metadata: {} });
 
     await deriveMessageMedia(eventRow());
 
-    expect(devolverMock).not.toHaveBeenCalled();
-    expect(updateConversasMock).not.toHaveBeenCalled();
+    expect(returnMock).not.toHaveBeenCalled();
+    expect(updateConversationsMock).not.toHaveBeenCalled();
     expect(dispatchesEmitidos()).toHaveLength(0);
   });
 
-  it("marca de OUTRO handoff (motivo gravado divergiu) não vale para este — controle", async () => {
-    // Um handoff posterior, por outro motivo, sobrescreveu `last_handoff_reason`:
-    // a marca antiga não pode devolver a conversa do handoff novo.
-    conversaRow = conversaEmHandoff({
+  it("ANOTHER handoff mark (recorded reason differed) does not apply to this one — control", async () => {
+
+
+    conversationRow = conversationInHandoff({
       last_handoff_reason: "requested_human",
-      metadata: marca(),
+      metadata: brand(),
     });
 
     await deriveMessageMedia(eventRow());
 
-    expect(devolverMock).not.toHaveBeenCalled();
-    expect(updateConversasMock).not.toHaveBeenCalled();
+    expect(returnMock).not.toHaveBeenCalled();
+    expect(updateConversationsMock).not.toHaveBeenCalled();
     expect(dispatchesEmitidos()).toHaveLength(0);
   });
 
-  it("silêncio NÃO formal (pausa manual com prazo) não é devolvido — controle", async () => {
-    conversaRow = conversaEmHandoff({
+  it("NON-formal silence (manual pause with deadline) is not returned — control", async () => {
+    conversationRow = conversationInHandoff({
       bot_silenced_until: "2026-10-04T21:05:58.000Z",
-      metadata: marca(),
+      metadata: brand(),
     });
 
     await deriveMessageMedia(eventRow());
 
-    expect(devolverMock).not.toHaveBeenCalled();
-    expect(updateConversasMock).not.toHaveBeenCalled();
+    expect(returnMock).not.toHaveBeenCalled();
+    expect(updateConversationsMock).not.toHaveBeenCalled();
     expect(dispatchesEmitidos()).toHaveLength(0);
   });
 });

@@ -3,12 +3,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type * as ReactNS from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { ORG, CONV_A, CONV_B, DRAFT, linha } = vi.hoisted(() => {
+const { ORG, CONV_A: CONV, CONV_B, DRAFT, linha: row } = vi.hoisted(() => {
   const ORG = "00000000-0000-4000-8000-0000000004aa";
-  const CONV_A = "00000000-0000-4000-8000-0000000004a1";
+  const CONV = "00000000-0000-4000-8000-0000000004a1";
   const CONV_B = "00000000-0000-4000-8000-0000000004b1";
   const DRAFT = "00000000-0000-4000-8000-0000000004d1";
-  const linha = (id: string) => ({
+  const row = (id: string) => ({
     id,
     organization_id: ORG,
     contact_id: `${id.slice(0, -2)}c1`,
@@ -16,21 +16,21 @@ const { ORG, CONV_A, CONV_B, DRAFT, linha } = vi.hoisted(() => {
     tags: [],
     contacts: { id: `${id.slice(0, -2)}c1`, display_name: id, name: null, phone_number: "+5511900000000", tags: [] },
   });
-  return { ORG, CONV_A, CONV_B, DRAFT, linha };
+  return { ORG, CONV_A: CONV, CONV_B, DRAFT, linha: row };
 });
 
 const get = vi.fn(async (bruta?: string): Promise<unknown> => {
   const url = bruta ?? "";
   if (url.startsWith("/api/v1/conversations?")) return new Promise(() => {});
-  if (url === `/api/v1/conversations/${CONV_A}`) return { data: linha(CONV_A) };
-  if (url === `/api/v1/conversations/${CONV_B}`) return { data: linha(CONV_B) };
+  if (url === `/api/v1/conversations/${CONV}`) return { data: row(CONV) };
+  if (url === `/api/v1/conversations/${CONV_B}`) return { data: row(CONV_B) };
   if (url === "/api/v1/ai/automatico-ativo") return { data: { ativo: false } };
   return { data: [] };
 });
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: (url: string) => get(url) } }));
-const LISTA = { data: { pages: [{ data: [linha(CONV_A), linha(CONV_B)] }] }, realtimeStatus: "ok" };
-vi.mock("@/hooks/inbox/useConversationsRealtime", () => ({ useConversationsRealtime: () => LISTA }));
+const LIST = { data: { pages: [{ data: [row(CONV), row(CONV_B)] }] }, realtimeStatus: "ok" };
+vi.mock("@/hooks/inbox/useConversationsRealtime", () => ({ useConversationsRealtime: () => LIST }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/lib/supabase/browser", () => ({
   prepareRealtimeAuthentication: vi.fn().mockResolvedValue(undefined),
@@ -59,7 +59,7 @@ vi.mock("@/components/inbox/CRMSidePanel", () => ({ CRMSidePanel: () => null }))
 vi.mock("@/components/inbox/ConversationList", () => ({
   ConversationList: ({ onSelect }: { onSelect: (id: string) => void }) => (
     <>
-      <button onClick={() => onSelect(CONV_A)}>Abrir A</button>
+      <button onClick={() => onSelect(CONV)}>Abrir A</button>
       <button onClick={() => onSelect(CONV_B)}>Abrir B</button>
     </>
   ),
@@ -71,16 +71,16 @@ vi.mock("@/components/inbox/Composer", async () => {
   function Composer({
     conversationId,
     initialDraft = "",
-    rascunho = null,
+    rascunho: draft = null,
   }: {
     conversationId: string;
     initialDraft?: string;
     rascunho?: unknown;
   }) {
-    const [texto] = useState(initialDraft);
+    const [text] = useState(initialDraft);
     return (
-      <div data-testid="composer" data-conversa={conversationId} data-faixa={rascunho ? "sim" : "nao"}>
-        {texto}
+      <div data-testid="composer" data-conversa={conversationId} data-faixa={draft ? "sim" : "nao"}>
+        {text}
       </div>
     );
   }
@@ -95,43 +95,43 @@ vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ JanelaFechadaAviso: ()
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 import type { AvisoDeRascunho } from "@/lib/inbox/rascunho-sugerido";
 
-const TEXTO = "Oi Maria, seu boleto venceu hoje.";
-const rascunho: AvisoDeRascunho = {
-  conversationId: CONV_A,
-  leitura: { estado: "sugerido", draftId: DRAFT, conversationId: CONV_A, texto: TEXTO, origem: "erp" },
+const TEXT = "Oi Maria, seu boleto venceu hoje.";
+const draft: AvisoDeRascunho = {
+  conversationId: CONV,
+  leitura: { estado: "sugerido", draftId: DRAFT, conversationId: CONV, texto: TEXT, origem: "erp" },
 };
 
-describe("rascunho sugerido ao trocar de conversa", () => {
+describe("Suggested draft when switching conversations", () => {
   beforeEach(() => {
-    window.history.replaceState(null, "", `/app/inbox?id=${CONV_A}&rascunho=${DRAFT}`);
+    window.history.replaceState(null, "", `/app/inbox?id=${CONV}&rascunho=${DRAFT}`);
   });
 
-  it("A abre com o texto e a faixa; ao ir para B o campo fica vazio, sem faixa, e o ?rascunho= sai da URL", async () => {
+  it("A opens with the text and banner; when going to B the field is empty, without a banner, and the ?draft= leaves the URL", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <InboxLayout initialSelectedId={CONV_A} rascunho={rascunho} />
+        <InboxLayout initialSelectedId={CONV} rascunho={draft} />
       </QueryClientProvider>,
     );
 
-    // Controle positivo: sem ele, um composer que nunca recebesse o texto
-    // deixaria o caso de baixo verde por não medir nada.
-    await waitFor(() => expect(screen.getByTestId("composer")).toHaveAttribute("data-conversa", CONV_A));
-    expect(screen.getByTestId("composer")).toHaveTextContent(TEXTO);
+
+
+    await waitFor(() => expect(screen.getByTestId("composer")).toHaveAttribute("data-conversa", CONV));
+    expect(screen.getByTestId("composer")).toHaveTextContent(TEXT);
     expect(screen.getByTestId("composer")).toHaveAttribute("data-faixa", "sim");
 
     fireEvent.click(screen.getByRole("button", { name: "Abrir B" }));
     await waitFor(() => expect(screen.getByTestId("composer")).toHaveAttribute("data-conversa", CONV_B));
     expect(screen.getByTestId("composer")).toBeEmptyDOMElement();
-    expect(screen.getByTestId("composer")).not.toHaveTextContent(TEXTO);
+    expect(screen.getByTestId("composer")).not.toHaveTextContent(TEXT);
     expect(screen.getByTestId("composer")).toHaveAttribute("data-faixa", "nao");
     expect(window.location.search).toBe(`?id=${CONV_B}`);
 
-    // Voltar para A dentro da inbox não ressuscita o texto: o rascunho foi
-    // descartado ao sair, e só o link (que o servidor relê) o traz de novo.
+
+
     fireEvent.click(screen.getByRole("button", { name: "Abrir A" }));
-    await waitFor(() => expect(screen.getByTestId("composer")).toHaveAttribute("data-conversa", CONV_A));
-    expect(screen.getByTestId("composer")).not.toHaveTextContent(TEXTO);
+    await waitFor(() => expect(screen.getByTestId("composer")).toHaveAttribute("data-conversa", CONV));
+    expect(screen.getByTestId("composer")).not.toHaveTextContent(TEXT);
     expect(screen.getByTestId("composer")).toHaveAttribute("data-faixa", "nao");
   });
 });

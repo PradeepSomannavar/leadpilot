@@ -40,14 +40,14 @@ let _registered = false;
 
 export function ensureHandlersRegistered(): void {
   if (_registered) return;
-  // Follow-up de inbound ANTES do LLM: no Hobby o drain da mensagem
-  // estourava no worker de IA e o match_reply nunca lia a resposta.
+
+
   registerHandler(followupReactivityHandler);
   // Atribuição de resposta da campanha: logo depois da reatividade e ANTES do
   // LLM, pelo mesmo motivo dela — é escrita curta no banco, sem rede de …
   registerHandler(campanhaRespostaHandler);
-  // Mesmo critério: o gatilho do cliente que volta é escrita curta no banco e
-  // precisa rodar antes do LLM.
+
+
   registerHandler(followupGatilhoRetornoHandler);
   registerHandler(aiResponseHandler);
   registerHandler(aiSentimentHandler);
@@ -60,16 +60,16 @@ export function ensureHandlersRegistered(): void {
   // (escrita curta no banco, idempotente pela linha do event_log).
   registerHandler(followupSaidaDaEtapaHandler);
   registerHandler(followupGatilhoEtapaHandler);
-  // Escrita curta no banco (um item na Central), vizinha do gatilho de etapa
-  // que consome o mesmo evento.
+
+
   registerHandler(avisoDeEtapaHandler);
-  // Aviso ao vendedor dono (#2591): escrita curta no banco (uma tarefa com
-  // push ao responsável), ao lado do outro consumidor que só escreve, e antes …
+
+
   registerHandler(avisoAoDonoDaCarteira);
   registerHandler(followupGatilhoLeadHandler);
   registerHandler(followupGatilhoCasoHandler);
-  // O caso aberto na Central, na hora — escrita curta no banco (um item), ao
-  // lado do outro consumidor de `ai.case_opened` que só escreve no banco, e …
+
+
   registerHandler(casoNaCentralHandler);
   // Escrita curta no banco, idempotente pelo vínculo do lead: abre a comanda
   // do negócio ganho (#1477).
@@ -77,27 +77,27 @@ export function ensureHandlersRegistered(): void {
   registerHandler(followupGatilhoPresencaHandler);
   registerHandler(mediaPersistHandler);
   registerHandler(mediaDeriveHandler);
-  // Os consumidores dos canais (ex.: o pino que entrou sem coordenadas).
-  for (const consumidor of CONSUMIDORES_DOS_CANAIS) registerHandler(consumidor);
+
+  for (const consumer of CONSUMIDORES_DOS_CANAIS) registerHandler(consumer);
   registerHandler(webPushInboundHandler);
-  // A cobrança do revendedor: relê o provedor (rede de terceiro) e só então
-  // escreve. Consome um evento só dela, então a posição não atrasa ninguém.
+
+
   registerHandler(cobrancaSinalHandler);
-  // Penúltimo, pelo MESMO critério do último: o aviso ao suporte sai por rede de
-  // terceiro (o transporte de WhatsApp) e nunca pode atrasar quem escreve no …
+
+
   registerHandler(avisoDeCasoAoSuporteHandler);
   registerHandler(avisoDeHandoffHandler);
-  // Mesmo critério do de cima: sai por rede de terceiro, depois de quem só
-  // escreve no banco. Consome o MESMO evento que a notificação do navegador.
+
+
   registerHandler(avisoDePropostaNoWhatsAppHandler);
-  // Mesmo critério: o aviso de agendamento ao dono sai por rede de terceiro e
-  // consome os mesmos `appointment.*` das automações, que escrevem no banco.
+
+
   registerHandler(avisoDeAgendamentoNoWhatsAppHandler);
-  // A mensagem que o canal mandou desacelerar sai de novo, na mesma linha: rede
-  // de terceiro, e consome um evento só dela.
+
+
   registerHandler(reenvioDesaceleradoHandler);
-  // Por último: reportar a venda ao anúncio é o consumidor mais externo do
-  // fechamento — depende de rede de terceiro e não pode atrasar quem escreve …
+
+
   registerHandler(conversaoDeVendaHandler);
   registerHandler(conversaoDeQualificacaoHandler);
   registerHandler(conversaoDeEtapaMetaHandler);

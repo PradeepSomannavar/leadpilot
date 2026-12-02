@@ -100,9 +100,9 @@ export function lerFiltroDePalavraChave(triggerConfig: unknown): RegExp | null {
   if (typeof triggerConfig !== 'object' || triggerConfig === null) return null;
   const filters = (triggerConfig as { filters?: unknown }).filters;
   if (typeof filters !== 'object' || filters === null) return null;
-  const valor = (filters as { keyword_regex?: unknown }).keyword_regex;
-  if (typeof valor !== 'string') return null;
-  const texto = valor.trim();
+  const value = (filters as { keyword_regex?: unknown }).keyword_regex;
+  if (typeof value !== 'string') return null;
+  const texto = value.trim();
   if (texto === '') return null;
   // Case-insensitive, como o dispatcher legado (`new RegExp(..., 'i')`) e como
   // o campo promete ("uma dessas palavras" — ninguém escreve pensando em
@@ -121,7 +121,7 @@ export function lerFiltroDePalavraChave(triggerConfig: unknown): RegExp | null {
  * não tem derivado: `[audio]`, `[image]`, `[document]`, `[video]`… O tipo vem
  * de `messages.type`, em minúsculas.
  */
-const MARCADOR_DE_MIDIA = /^\[[a-z_]+\]$/i;
+const MARKER_OF_MEDIA = /^\[[a-z_]+\]$/i;
 
 /**
  * O corpo composto tem TEXTO de gente? A régua do "sem texto" do roteador
@@ -132,11 +132,11 @@ const MARCADOR_DE_MIDIA = /^\[[a-z_]+\]$/i;
  * (tem texto); senão `body ?? '[tipo]'` (mídia sem derivado). Então "sem texto"
  * sobre o composto é: nulo, vazio/whitespace, ou só o marcador de mídia.
  */
-export function corpoTemTexto(corpo: string | null): boolean {
-  if (corpo === null) return false;
-  const texto = corpo.trim();
+export function corpoTemTexto(body: string | null): boolean {
+  if (body === null) return false;
+  const texto = body.trim();
   if (texto === '') return false;
-  return !MARCADOR_DE_MIDIA.test(texto);
+  return !MARKER_OF_MEDIA.test(texto);
 }
 
 /**
@@ -147,12 +147,12 @@ export function corpoTemTexto(corpo: string | null): boolean {
  * `true` (falha aberta da mídia, ver cabeçalho). Caso contrário, o corpo tem
  * de casar a regex — a promessa da tela, literal.
  */
-export function turnoDisparaNaPalavraChave(filtro: RegExp | null, corpo: string | null): boolean {
-  if (filtro === null) return true;
-  if (!corpoTemTexto(corpo)) return true;
+export function turnoDisparaNaPalavraChave(filter: RegExp | null, bodyLocal: string | null): boolean {
+  if (filter === null) return true;
+  if (!corpoTemTexto(bodyLocal)) return true;
   // Depois da guarda acima o corpo é string de gente: `corpoTemTexto` já
   // recusou `null` e vazio, e o TS não estreita por função.
-  return filtro.test(corpo as string);
+  return filter.test(bodyLocal as string);
 }
 
 /**
@@ -169,10 +169,10 @@ export function turnoDisparaNaPalavraChave(filtro: RegExp | null, corpo: string 
  * ausente.
  */
 export function turnoDisparaNasMensagens(
-  filtro: RegExp | null,
-  corpos: readonly (string | null)[],
+  filterLocal: RegExp | null,
+  bodies: readonly (string | null)[],
 ): boolean {
-  if (filtro === null) return true;
-  if (corpos.length === 0) return true;
-  return corpos.some((corpo) => turnoDisparaNaPalavraChave(filtro, corpo));
+  if (filterLocal === null) return true;
+  if (bodies.length === 0) return true;
+  return bodies.some((bodyLocal2) => turnoDisparaNaPalavraChave(filterLocal, bodyLocal2));
 }

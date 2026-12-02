@@ -12,30 +12,30 @@ import {
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const auditMock = vi.mocked(audit);
 
-function dbFalso(respostas: Record<string, unknown[]> = {}) {
+function dbFake(responses: Record<string, unknown[]> = {}) {
   const sqls: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     sqls.push({ sql, params: [...params] });
-    const chave = Object.keys(respostas).find((k) => sql.includes(k));
-    const rows = chave ? respostas[chave] : [];
+    const key = Object.keys(responses).find((k) => sql.includes(k));
+    const rows = key ? responses[key] : [];
     return { rows };
   });
   return { query, sqls };
 }
 
-describe("contarEnvioAutomatico", () => {
-  it("filtra organization_id em toda consulta e devolve levaASaida do retorno", async () => {
-    const agora = new Date("2026-10-21T13:00:00Z").toISOString();
-    const { query, sqls } = dbFalso({
+describe("Count automatic sends", () => {
+  it("Filters organization_id in every query and returns levaASaida", async () => {
+    const now = new Date("2026-10-21T13:00:00Z").toISOString();
+    const { query, sqls } = dbFake({
       "returning": [
         {
           candidato_id: "cand-1",
           campanha_id: "camp-1",
-          exit_offered_at: agora,
+          exit_offered_at: now,
           leva_a_saida: true,
           numero_da_mensagem: 1,
           locale: "pt-BR",
-          reservada_em_texto: agora,
+          reservada_em_texto: now,
         },
       ],
     });
@@ -44,19 +44,18 @@ describe("contarEnvioAutomatico", () => {
       candidatoId: "cand-1",
       campanhaId: "camp-1",
       levaASaida: true,
-      reservadaEm: agora,
+      reservadaEm: now,
       locale: "pt-BR",
       numeroDaMensagem: 1,
     });
-    // Toda SQL carrega organization_id = $1.
     for (const { sql, params } of sqls) {
       expect(sql).toContain("organization_id = $1");
       expect(params[0]).toBe("org-a");
     }
   });
 
-  it("não reserva quando leva_a_saida=false, ainda que exit_offered_at esteja preenchido", async () => {
-    const { query, sqls } = dbFalso({
+  it("Does not reserve when leva_a_saida=false even with exit_offered_at populated", async () => {
+    const { query, sqls } = dbFake({
       "returning": [
         {
           candidato_id: "cand-2",
@@ -70,90 +69,86 @@ describe("contarEnvioAutomatico", () => {
     });
     const r = await contarEnvioAutomatico({ query } as never, "org-a", "conv-2");
     expect(r!.levaASaida).toBe(false);
-    // reservadaEm deve ser null: este envio não foi quem reservou.
     expect(r!.reservadaEm).toBeNull();
     expect(r!.numeroDaMensagem).toBe(2);
     for (const { sql } of sqls) expect(sql).toContain("organization_id = $1");
   });
 
-  it("devolve null quando não há candidato", async () => {
-    const { query } = dbFalso({});
+  it("Returns null without a candidate", async () => {
+    const { query } = dbFake({});
     const r = await contarEnvioAutomatico({ query } as never, "org-a", "conv-1");
     expect(r).toBeNull();
   });
 });
 
-describe("desfazerContagem", () => {
-  it("manda o reservadaEm no terceiro parâmetro", async () => {
-    const { query, sqls } = dbFalso({});
+describe("Undo count", () => {
+  it("Passes reservadaEm as the third parameter", async () => {
+    const { query, sqls } = dbFake({});
     await desfazerContagem({ query } as never, "org-a", "cand-x", "2026-10-21T13:00:00Z");
-    const ultima = sqls[sqls.length - 1];
-    expect(ultima).toBeDefined();
-    expect(ultima!.sql).toContain("organization_id = $1");
-    expect(ultima!.params).toEqual(["org-a", "cand-x", "2026-10-21T13:00:00Z"]);
-    expect(ultima!.sql).toContain("greatest(automatic_sends - 1, 0)");
+    const last = sqls[sqls.length - 1];
+    expect(last).toBeDefined();
+    expect(last!.sql).toContain("organization_id = $1");
+    expect(last!.params).toEqual(["org-a", "cand-x", "2026-10-21T13:00:00Z"]);
+    expect(last!.sql).toContain("greatest(automatic_sends - 1, 0)");
   });
 });
 
 const MSG = { jobId: "job-1", seq: 1 };
 
-describe("enviarComSaidaConfiguravel", () => {
+describe("Send with configurable exit", () => {
   beforeEach(() => {
     auditMock.mockClear();
   });
 
-  function envioFalso(resultado: ChannelSendResult) {
-    return vi.fn(async (corpo: string): Promise<ChannelSendResult> => resultado);
+  function sendingFake(result: ChannelSendResult) {
+    return vi.fn(async (bodyLocal: string): Promise<ChannelSendResult> => result);
   }
 
-  it("reservou + envio sent → enviar recebe o corpo COM a saída; audit chamado com message_number e via", async () => {
-    const agora = "2026-10-21T13:00:00.000000Z";
-    const { query, sqls } = dbFalso({
+  it("Reserved + sent includes the exit in the body and audits message_number and via", async () => {
+    const nowLocal = "2026-10-21T13:00:00.000000Z";
+    const { query, sqls } = dbFake({
       "returning": [
         {
           candidato_id: "cand-1",
           campanha_id: "camp-1",
-          exit_offered_at: agora,
+          exit_offered_at: nowLocal,
           leva_a_saida: true,
           numero_da_mensagem: 2,
           locale: "pt-BR",
-          reservada_em_texto: agora,
+          reservada_em_texto: nowLocal,
         },
       ],
     });
-    const resultadoEnvio: ChannelSendResult = {
+    const resultSending: ChannelSendResult = {
       kind: "sent",
       idempotencyKey: "k",
       messageId: "m",
     };
-    const enviar = envioFalso(resultadoEnvio);
-    const avisar = vi.fn();
+    const send = sendingFake(resultSending);
+    const notify = vi.fn();
     const r = await enviarComSaidaConfiguravel(
-      { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar },
+      { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar: notify },
       "Oi, tudo bem?",
-      enviar,
+      send,
     );
-    expect(r).toBe(resultadoEnvio);
-    // O corpo enviado já tem a saída (PARAR).
-    expect(enviar.mock.calls[0]?.[0]).toContain("PARAR");
-    // Toda SQL tem organization_id = $1.
+    expect(r).toBe(resultSending);
+    expect(send.mock.calls[0]?.[0]).toContain("PARAR");
     for (const { sql, params } of sqls) {
       expect(sql).toContain("organization_id = $1");
       expect(params[0]).toBe("org-a");
     }
-    // Audit chamado uma vez com message_number e via.
     expect(auditMock).toHaveBeenCalledTimes(1);
-    const chamada = auditMock.mock.calls[0]?.[0];
-    expect(chamada).toBeDefined();
-    const c = chamada!;
+    const call = auditMock.mock.calls[0]?.[0];
+    expect(call).toBeDefined();
+    const c = call!;
     expect(c.action).toBe("prospecting.exit_offered");
     expect(c.metadata!.message_number).toBe(2);
     expect(c.metadata!.via).toBe("inbound_turn");
     expect(c.metadata!.campaign_id).toBe("camp-1");
   });
 
-  it("contou sem reservar + sent → corpo sem saída; audit não chamado; nenhum desfazer", async () => {
-    const { query } = dbFalso({
+  it("Counted without reservation + sent omits exit, audit and rollback", async () => {
+    const { query } = dbFake({
       "returning": [
         {
           candidato_id: "cand-2",
@@ -166,241 +161,231 @@ describe("enviarComSaidaConfiguravel", () => {
         },
       ],
     });
-    const resultadoEnvio: ChannelSendResult = { kind: "sent", idempotencyKey: "k", messageId: "m" };
-    const enviar = envioFalso(resultadoEnvio);
-    const avisar = vi.fn();
+    const resultSendingLocal: ChannelSendResult = { kind: "sent", idempotencyKey: "k", messageId: "m" };
+    const sendLocal = sendingFake(resultSendingLocal);
+    const notifyLocal = vi.fn();
     const r = await enviarComSaidaConfiguravel(
-      { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "followup", mensagem: MSG, avisar },
+      { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "followup", mensagem: MSG, avisar: notifyLocal },
       "só cumprimento",
-      enviar,
+      sendLocal,
     );
-    expect(r).toBe(resultadoEnvio);
-    expect(enviar.mock.calls[0]?.[0]).toBe("só cumprimento");
+    expect(r).toBe(resultSendingLocal);
+    expect(sendLocal.mock.calls[0]?.[0]).toBe("só cumprimento");
     expect(auditMock).not.toHaveBeenCalled();
-    // O desfazer não existe neste arquivo de teste para o caso sem reserva; basta
-    // conferir que não houve audit e o corpo saiu intacto.
   });
 
-  it("contou + envio queued → mantém a contagem e a reserva e audita", async () => {
-    const agora = "2026-10-21T14:00:00.000000Z";
-    const { query } = dbFalso({
+  it("Counted + queued preserves count and reservation and audits", async () => {
+    const nowLocal2 = "2026-10-21T14:00:00.000000Z";
+    const { query } = dbFake({
       "returning": [
         {
           candidato_id: "cand-4",
           campanha_id: "camp-4",
-          exit_offered_at: agora,
+          exit_offered_at: nowLocal2,
           leva_a_saida: true,
           numero_da_mensagem: 2,
           locale: "pt-BR",
-          reservada_em_texto: agora,
+          reservada_em_texto: nowLocal2,
         },
       ],
     });
-    const enviar = envioFalso({ kind: "queued", idempotencyKey: "k", messageId: "m" });
+    const sendLocal2 = sendingFake({ kind: "queued", idempotencyKey: "k", messageId: "m" });
     await enviarComSaidaConfiguravel(
       { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar: vi.fn() },
       "texto",
-      enviar,
+      sendLocal2,
     );
-    expect(enviar.mock.calls[0]?.[0]).toContain("PARAR");
+    expect(sendLocal2.mock.calls[0]?.[0]).toContain("PARAR");
     expect(query.mock.calls.some(([sql]) => String(sql).includes("greatest(automatic_sends - 1, 0)"))).toBe(false);
     expect(auditMock).toHaveBeenCalledTimes(1);
   });
 
-  // `already_sent` não transmitiu nada: se esta tentativa contou, desfaz.
-  it("contou + envio already_sent → desfaz a contagem desta tentativa e não audita", async () => {
-    const agora = "2026-10-21T14:00:00.000000Z";
-    const { query } = dbFalso({
+  it("Counted + already_sent undoes this attempt's count without audit", async () => {
+    const nowLocal3 = "2026-10-21T14:00:00.000000Z";
+    const { query } = dbFake({
       "returning": [
         {
           candidato_id: "cand-4",
           campanha_id: "camp-4",
-          exit_offered_at: agora,
+          exit_offered_at: nowLocal3,
           leva_a_saida: true,
           numero_da_mensagem: 2,
           locale: "pt-BR",
-          reservada_em_texto: agora,
+          reservada_em_texto: nowLocal3,
         },
       ],
     });
     await enviarComSaidaConfiguravel(
       { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar: vi.fn() },
       "texto",
-      envioFalso({ kind: "already_sent", idempotencyKey: "k", messageId: "m" }),
+      sendingFake({ kind: "already_sent", idempotencyKey: "k", messageId: "m" }),
     );
     const [sql, params] = query.mock.calls.at(-1)!;
     expect(sql).toContain("greatest(automatic_sends - 1, 0)");
-    expect(params).toEqual(["org-a", "cand-4", agora]);
+    expect(params).toEqual(["org-a", "cand-4", nowLocal3]);
     expect(auditMock).not.toHaveBeenCalled();
   });
 
-  // Reprocesso da MESMA mensagem (job, seq) já guardada: não conta, não audita,
-  // e o corpo desta tentativa repete a decisão do corpo guardado.
   it.each([
     ["with", "Oi\n\nSe não quiser mais receber mensagens, responda PARAR.", true],
     ["sem", "Oi", false],
-  ] as const)("mensagem já guardada %s o rodapé → não conta e repete a decisão", async (_, guardado, leva) => {
-    const { query } = dbFalso({ "send_ledger": [{ body: guardado, locale: "pt-BR" }] });
-    const enviar = envioFalso({ kind: "sent", idempotencyKey: "k", messageId: "m" });
+  ] as const)("An already stored message %s the footer neither counts nor changes its decision", async (_, stored, carries) => {
+    const { query } = dbFake({ "send_ledger": [{ body: stored, locale: "pt-BR" }] });
+    const sendLocal3 = sendingFake({ kind: "sent", idempotencyKey: "k", messageId: "m" });
     await enviarComSaidaConfiguravel(
       { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "followup", mensagem: MSG, avisar: vi.fn() },
       "Olá de novo",
-      enviar,
+      sendLocal3,
     );
-    expect(String(enviar.mock.calls[0]?.[0]).includes("PARAR")).toBe(leva);
+    expect(String(sendLocal3.mock.calls[0]?.[0]).includes("PARAR")).toBe(carries);
     expect(query).toHaveBeenCalledTimes(1);
-    // O 4º parâmetro é a CONVERSA: é ela que liga o ledger ao candidato e, por
-    // ele, à campanha que tem o texto próprio da saída (#4370).
     expect(query.mock.calls[0]?.[1]).toEqual(["org-a", "job-1", 1, "conv-1"]);
     expect(auditMock).not.toHaveBeenCalled();
   });
 
-  it("contou + envio failed → desfazer chamado com reservadaEm", async () => {
-    const agora = "2026-10-21T13:00:00.000000Z";
-    const { query } = dbFalso({
+  it("Counted + failed calls undo with reservadaEm", async () => {
+    const nowLocal4 = "2026-10-21T13:00:00.000000Z";
+    const { query } = dbFake({
       "returning": [
         {
           candidato_id: "cand-3",
           campanha_id: "camp-3",
-          exit_offered_at: agora,
+          exit_offered_at: nowLocal4,
           leva_a_saida: true,
           numero_da_mensagem: 2,
           locale: "pt-BR",
-          reservada_em_texto: agora,
+          reservada_em_texto: nowLocal4,
         },
       ],
     });
-    const resultadoEnvio: ChannelSendResult = { kind: "failed", idempotencyKey: "k", messageId: null };
-    const enviar = envioFalso(resultadoEnvio);
-    const avisar = vi.fn();
+    const resultSendingLocal2: ChannelSendResult = { kind: "failed", idempotencyKey: "k", messageId: null };
+    const sendLocal4 = sendingFake(resultSendingLocal2);
+    const notifyLocal2 = vi.fn();
     await enviarComSaidaConfiguravel(
-      { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar },
+      { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar: notifyLocal2 },
       "texto",
-      enviar,
+      sendLocal4,
     );
-    // O desfazer é chamado via db.query. Confere o último SQL.
-    const ultimoSql = query.mock.calls.at(-1);
-    expect(ultimoSql).toBeDefined();
-    const [sql, params] = ultimoSql!;
+    const lastSql = query.mock.calls.at(-1);
+    expect(lastSql).toBeDefined();
+    const [sql, params] = lastSql!;
     expect(sql).toContain("greatest(automatic_sends - 1, 0)");
     expect(sql).toContain("exit_offered_at = case when exit_offered_at = $3::timestamptz then null");
-    expect(params).toEqual(["org-a", "cand-3", agora]);
+    expect(params).toEqual(["org-a", "cand-3", nowLocal4]);
   });
 
   it.each([
     ["a mensagem já falhou (nenhuma linha amarrada)", false],
     ["o amarrar lança", true],
-  ] as const)("reservou + queued, mas %s → desfaz e não audita", async (_, lanca) => {
-    const agora = "2026-10-21T15:00:00.000000Z";
-    const { query } = dbFalso({
+  ] as const)("Reserved + queued but %s undoes without audit", async (_, throws) => {
+    const nowLocal5 = "2026-10-21T15:00:00.000000Z";
+    const { query } = dbFake({
       "exit_offer_message_id": [],
       "returning": [
         {
           candidato_id: "cand-5",
           campanha_id: "camp-5",
-          exit_offered_at: agora,
+          exit_offered_at: nowLocal5,
           leva_a_saida: true,
           numero_da_mensagem: 2,
           locale: "pt-BR",
-          reservada_em_texto: agora,
+          reservada_em_texto: nowLocal5,
         },
       ],
     });
-    if (lanca) {
+    if (throws) {
       const original = query.getMockImplementation()!;
       query.mockImplementation(async (sql: string, params: unknown[] = []) => {
         if (sql.includes("exit_offer_message_id")) throw new Error("banco caiu");
         return original(sql, params);
       });
     }
-    const avisar = vi.fn();
+    const notifyLocal3 = vi.fn();
     await enviarComSaidaConfiguravel(
-      { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar },
+      { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar: notifyLocal3 },
       "texto",
-      envioFalso({ kind: "queued", idempotencyKey: "k", messageId: "m" }),
+      sendingFake({ kind: "queued", idempotencyKey: "k", messageId: "m" }),
     );
-    const amarrar = query.mock.calls.find(([sql]) => String(sql).includes("exit_offer_message_id"));
-    expect(amarrar?.[1]).toEqual(["org-a", "job-1", 1, "If you don't want to receive any more messages, reply PARAR.", "cand-5", agora]);
+    const bind = query.mock.calls.find(([sql]) => String(sql).includes("exit_offer_message_id"));
+    expect(bind?.[1]).toEqual(["org-a", "job-1", 1, "If you don't want to receive any more messages, reply PARAR.", "cand-5", nowLocal5]);
     const [sql, params] = query.mock.calls.at(-1)!;
     expect(sql).toContain("greatest(automatic_sends - 1, 0)");
-    expect(params).toEqual(["org-a", "cand-5", agora]);
+    expect(params).toEqual(["org-a", "cand-5", nowLocal5]);
     expect(auditMock).not.toHaveBeenCalled();
-    expect(avisar).toHaveBeenCalledTimes(lanca ? 1 : 0);
+    expect(notifyLocal3).toHaveBeenCalledTimes(throws ? 1 : 0);
   });
 
-  it("enviar lança → desfazer chamado e o mesmo erro é relançado", async () => {
-    const agora = "2026-10-21T13:00:00.000000Z";
-    const { query } = dbFalso({
+  it("A throwing send calls undo and rethrows the same error", async () => {
+    const nowLocal6 = "2026-10-21T13:00:00.000000Z";
+    const { query } = dbFake({
       "returning": [
         {
           candidato_id: "cand-4",
           campanha_id: "camp-4",
-          exit_offered_at: agora,
+          exit_offered_at: nowLocal6,
           leva_a_saida: true,
           numero_da_mensagem: 2,
           locale: "pt-BR",
-          reservada_em_texto: agora,
+          reservada_em_texto: nowLocal6,
         },
       ],
     });
-    const erro = new Error("canal fora do ar");
-    const enviar = vi.fn(async (): Promise<ChannelSendResult> => {
-      throw erro;
+    const error = new Error("canal fora do ar");
+    const sendLocal5 = vi.fn(async (): Promise<ChannelSendResult> => {
+      throw error;
     });
-    const avisar = vi.fn();
+    const notifyLocal4 = vi.fn();
     await expect(
       enviarComSaidaConfiguravel(
-        { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "followup", mensagem: MSG, avisar },
+        { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "followup", mensagem: MSG, avisar: notifyLocal4 },
         "texto",
-        enviar,
+        sendLocal5,
       ),
-    ).rejects.toThrow(erro);
-    // O desfazer é chamado via db.query (último SQL).
-    const ultimoSql = query.mock.calls.at(-1);
-    expect(ultimoSql).toBeDefined();
-    const [sql, params] = ultimoSql!;
+    ).rejects.toThrow(error);
+    const lastSqlLocal = query.mock.calls.at(-1);
+    expect(lastSqlLocal).toBeDefined();
+    const [sql, params] = lastSqlLocal!;
     expect(sql).toContain("greatest(automatic_sends - 1, 0)");
-    expect(params).toEqual(["org-a", "cand-4", agora]);
+    expect(params).toEqual(["org-a", "cand-4", nowLocal6]);
   });
 
-  it("conversationId null → db não é consultado; corpo intacto", async () => {
-    const { query } = dbFalso({});
-    const resultadoEnvio: ChannelSendResult = { kind: "sent", idempotencyKey: "k", messageId: "m" };
-    const enviar = envioFalso(resultadoEnvio);
-    const avisar = vi.fn();
+  it("Null conversationId avoids database reads and preserves the body", async () => {
+    const { query } = dbFake({});
+    const resultSendingLocal3: ChannelSendResult = { kind: "sent", idempotencyKey: "k", messageId: "m" };
+    const sendLocal6 = sendingFake(resultSendingLocal3);
+    const notifyLocal5 = vi.fn();
     const r = await enviarComSaidaConfiguravel(
-      { db: { query } as never, organizationId: "org-a", conversationId: null, via: "inbound_turn", mensagem: MSG, avisar },
+      { db: { query } as never, organizationId: "org-a", conversationId: null, via: "inbound_turn", mensagem: MSG, avisar: notifyLocal5 },
       "texto puro",
-      enviar,
+      sendLocal6,
     );
-    expect(r).toBe(resultadoEnvio);
-    expect(enviar.mock.calls[0]?.[0]).toBe("texto puro");
+    expect(r).toBe(resultSendingLocal3);
+    expect(sendLocal6.mock.calls[0]?.[0]).toBe("texto puro");
     expect(query).not.toHaveBeenCalled();
     expect(auditMock).not.toHaveBeenCalled();
   });
 
-  it("contagem lança → avisar chamado; enviar recebe o corpo intacto; resultado devolvido", async () => {
-    const { query } = dbFalso({});
-    // Faz a consulta lançar.
+  it("A throwing count warns, sends the unchanged body and returns the result", async () => {
+    const { query } = dbFake({});
     query.mockRejectedValueOnce(new Error("banco caiu"));
-    const resultadoEnvio: ChannelSendResult = { kind: "sent", idempotencyKey: "k", messageId: "m" };
-    const enviar = envioFalso(resultadoEnvio);
-    const avisar = vi.fn();
+    const resultSendingLocal4: ChannelSendResult = { kind: "sent", idempotencyKey: "k", messageId: "m" };
+    const sendLocal7 = sendingFake(resultSendingLocal4);
+    const notifyLocal6 = vi.fn();
     const r = await enviarComSaidaConfiguravel(
-      { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar },
+      { db: { query } as never, organizationId: "org-a", conversationId: "conv-1", via: "inbound_turn", mensagem: MSG, avisar: notifyLocal6 },
       "texto puro",
-      enviar,
+      sendLocal7,
     );
-    expect(r).toBe(resultadoEnvio);
-    expect(enviar.mock.calls[0]?.[0]).toBe("texto puro");
-    expect(avisar).toHaveBeenCalledTimes(1);
-    expect(avisar.mock.calls[0]?.[0]).toContain("automatic opt-out count failed; continuing without the opt-out");
+    expect(r).toBe(resultSendingLocal4);
+    expect(sendLocal7.mock.calls[0]?.[0]).toBe("texto puro");
+    expect(notifyLocal6).toHaveBeenCalledTimes(1);
+    expect(notifyLocal6.mock.calls[0]?.[0]).toContain("automatic opt-out count failed; continuing without the opt-out");
     expect(auditMock).not.toHaveBeenCalled();
   });
 });
 
 
-describe("modos aceitos: só a 1ª e a 2ª mensagem (doc 170)", () => {
+describe("Accepted modes: only first and second messages (doc 170)", () => {
   const id = "0c110000-0000-4000-8000-000000000001";
   const config = {
     agent_id: id,
@@ -412,20 +397,19 @@ describe("modos aceitos: só a 1ª e a 2ª mensagem (doc 170)", () => {
     qualification: "Confirmou a necessidade e a decisão.",
     legal_basis_ref: "LIA-teste",
   };
-  // O POST /api/v1/prospecting valida com este schema e devolve 422 validation_failed.
-  const inicia = (extra: Record<string, unknown>) =>
+  const starts = (extra: Record<string, unknown>) =>
     prospectingInputSchema.safeParse({ action: "start", id, config: { ...config, ...extra } }).success;
 
-  it("recusa o modo da 3ª mensagem", () => {
-    expect(inicia({ exit_offer: "third_message" })).toBe(false);
+  it("Rejects third-message mode", () => {
+    expect(starts({ exit_offer: "third_message" })).toBe(false);
   });
 
-  it("aceita a 1ª e a 2ª", () => {
-    expect(inicia({ exit_offer: "first_message" })).toBe(true);
-    expect(inicia({ exit_offer: "second_message" })).toBe(true);
+  it("Accepts first and second modes", () => {
+    expect(starts({ exit_offer: "first_message" })).toBe(true);
+    expect(starts({ exit_offer: "second_message" })).toBe(true);
   });
 
-  it("campanha sem a chave segue com a saída na 1ª mensagem", () => {
+  it("A campaign without the key retains first-message exit", () => {
     expect(campaignConfigSchema.parse(config).exit_offer).toBe("first_message");
   });
 });

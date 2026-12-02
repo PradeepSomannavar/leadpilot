@@ -14,8 +14,8 @@ const pool = new pg.Pool({
 });
 afterAll(() => pool.end());
 
-// Ponte de leitura somente para este coletor. Projeções, filtros, paginação e
-// contagem viram SQL real: devolver SELECT * aqui esconderia vazamento de payload.
+
+
 const queries: Array<{ table: string; columns: string }> = [];
 const ident = (s: string) => {
   if (!/^[a-z_][a-z0-9_]*$/.test(s)) throw Error(`identificador inválido: ${s}`);
@@ -84,8 +84,8 @@ class ReadQuery {
     this.one = true;
     return this.execute();
   }
-  then(yes: (value: unknown) => unknown, no?: (error: unknown) => unknown) {
-    return this.execute().then(yes, no);
+  then(yes: (value: unknown) => unknown, inValue?: (error: unknown) => unknown) {
+    return this.execute().then(yes, inValue);
   }
   async execute() {
     queries.push({ table: this.table, columns: this.columns });
@@ -112,14 +112,14 @@ class ReadQuery {
         `with result as (${sql}) select to_jsonb(result) r from result`,
         this.values,
       );
-    } catch (erro) {
-      // Tabela de módulo não instalado: o PostgREST devolve o erro, não lança.
-      const { code, message } = erro as { code?: string; message: string };
+    } catch (errorLocal) {
+
+      const { code, message } = errorLocal as { code?: string; message: string };
       if (code === "42P01") return { data: null, error: { code, message } };
-      throw erro;
+      throw errorLocal;
     }
-    const data = result.rows.map((row) => row.r);
-    return { data: this.one ? (data[0] ?? null) : data, error: null };
+    const date = result.rows.map((row) => row.r);
+    return { data: this.one ? (date[0] ?? null) : date, error: null };
   }
 }
 
@@ -194,7 +194,7 @@ beforeAll(async () => {
       [id === job ? notice : randomUUID(), tenant, ref],
     );
   }
-  // Referência de outro tenant forjada no aviso e no payload do job não concede escopo.
+
   await pool.query(
     "insert into agent_inbox_items(organization_id,kind,ref_kind,ref_id,title) values($1,'other','appointment',$2,'AVISO-OUTRA-ORG'),($3,'other','appointment',$4,'AVISO-REF-OUTRA-ORG'),($3,'other','contact',$2,'AVISO-OUTRO-TIPO'),($3,'other',null,null,'AVISO-GLOBAL')",
     [otherOrg, appointment, org, otherAppointment],
@@ -205,22 +205,22 @@ beforeAll(async () => {
   );
 });
 
-it("exporta entrega/aviso do titular, exclui outro contato/tenant e material privado", async () => {
-  const data = await collectExportData(request);
-  expect(data.meeting_deliveries).toHaveLength(2);
-  expect(data.meeting_deliveries.find((row) => row.id === job)).toMatchObject({
+it("exports delivery/notice from owner, deletes other contact/tenant and private material", async () => {
+  const date = await collectExportData(request);
+  expect(date.meeting_deliveries).toHaveLength(2);
+  expect(date.meeting_deliveries.find((row) => row.id === job)).toMatchObject({
     appointment_id: appointment,
     status: "pending",
   });
-  expect(data.meeting_deliveries.find((row) => row.id !== job)?.appointment_id).toBeNull();
-  expect(data.appointment_notices).toEqual([
+  expect(date.meeting_deliveries.find((row) => row.id !== job)?.appointment_id).toBeNull();
+  expect(date.appointment_notices).toEqual([
     expect.objectContaining({
       id: notice,
       ref_id: appointment,
       body: "Link aguardando liberação.",
     }),
   ]);
-  const serialized = JSON.stringify(data);
+  const serialized = JSON.stringify(date);
   for (const excluded of [
     neighborAppointment,
     otherAppointment,
@@ -240,23 +240,23 @@ it("exporta entrega/aviso do titular, exclui outro contato/tenant e material pri
   expect(logger.warn).not.toHaveBeenCalled();
 });
 
-it("contato da outra organização não dá footprint nem dados das novas tabelas", async () => {
-  const data = await collectExportData({ ...request, contactId: outsider });
-  expect(data.no_local_footprint).toBe(true);
-  expect(data.meeting_deliveries).toEqual([]);
-  expect(data.appointment_notices).toEqual([]);
+it("contact from the other organization does not provide footprint or data on the new tables", async () => {
+  const date = await collectExportData({ ...request, contactId: outsider });
+  expect(date.no_local_footprint).toBe(true);
+  expect(date.meeting_deliveries).toEqual([]);
+  expect(date.appointment_notices).toEqual([]);
 });
 
-it("sem identificador conserva contrato vazio e não visita tabelas pessoais", async () => {
+it("without identifier keeps contract empty and does not visit personal tables", async () => {
   queries.length = 0;
-  const data = await collectExportData({ ...request, contactId: null });
-  expect(data.no_local_footprint).toBe(true);
-  expect(data.meeting_deliveries).toEqual([]);
-  expect(data.appointment_notices).toEqual([]);
+  const date = await collectExportData({ ...request, contactId: null });
+  expect(date.no_local_footprint).toBe(true);
+  expect(date.meeting_deliveries).toEqual([]);
+  expect(date.appointment_notices).toEqual([]);
   expect(queries.map((q) => q.table)).toEqual(["organizations"]);
 });
 
-it("aviso ligado a compromisso fora do recorte de 500 também é exportado", async () => {
+it("notice linked to appointments outside the 500 cutoff is also exported", async () => {
   await pool.query(
     "insert into calendar_appointments(organization_id,contact_id,title,starts_at,ends_at,status) select $1,$2,'Consulta anterior',now()-interval '10 days',now()-interval '9 days','completed' from generate_series(1,501)",
     [org, target],
@@ -276,13 +276,13 @@ it("aviso ligado a compromisso fora do recorte de 500 também é exportado", asy
     "insert into agent_inbox_items(id,organization_id,kind,ref_kind,ref_id,title) values($1,$2,'other','appointment',$3,'Aviso antigo')",
     [oldNotice, org, old],
   );
-  const data = await collectExportData(request);
-  expect(data.appointments).toHaveLength(500);
-  expect(data.appointments.some((row) => row.id === old)).toBe(false);
-  expect(data.appointment_notices.some((row) => row.id === oldNotice)).toBe(true);
+  const date = await collectExportData(request);
+  expect(date.appointments).toHaveLength(500);
+  expect(date.appointments.some((row) => row.id === old)).toBe(false);
+  expect(date.appointment_notices.some((row) => row.id === oldNotice)).toBe(true);
 });
 
-it("baseline completo reaplicado preserva job transactional_delivery e ambas as constraints", async () => {
+it("Full baseline reapplied preserves transactional_delivery job and both constraints", async () => {
   const redacted = randomUUID(), oldAppointment = randomUUID();
   const originalDate = "2026-08-01T10:00:00.000Z";
   await pool.query("insert into contacts(id,organization_id,is_anonymized,anonymized_at) values($1,$2,true,$3)", [redacted, org, originalDate]);
@@ -350,7 +350,7 @@ it("baseline completo reaplicado preserva job transactional_delivery e ambas as 
   ).rejects.toMatchObject({ code: "23514", constraint: "job_queue_kind_check" });
 });
 
-it("avisos de presença/recuperação e Meet são exportados e redigidos sem recriação tardia", async () => {
+it("Presence/Recovery and Meet notices are exported and redacted without late re-creation", async () => {
   const subject = randomUUID(), sibling = randomUUID(), foreign = randomUUID();
   const rows: Array<{ contact: string; org: string; appointment: string; sentinel: string }> = [];
   for (const [contact, tenant] of [[subject, org], [sibling, org], [foreign, otherOrg]]) {

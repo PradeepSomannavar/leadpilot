@@ -4,10 +4,6 @@ import { apiClient } from "@/lib/api/client";
 import type { TipoDeTelefone, WhatsappDoTelefone } from "@/lib/types/contacts";
 import { invalidarFichaDoTelefone } from "@/hooks/contacts/invalidarFichaDoTelefone";
 
-/**
- * Tipo e WhatsApp do número PRINCIPAL. Vai pelo PATCH da própria ficha, que
- * aceita esses dois campos (o principal não tem rótulo).
- */
 export function useEditarTelefonePrincipal(contactId: string) {
   const qc = useQueryClient();
   return useMutation({

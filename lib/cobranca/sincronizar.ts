@@ -1,4 +1,3 @@
-/** SINCRONIZAR E A RÉGUA EM AÇÃO (spec da cobrança do revendedor §3.2, §7c, §7d). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -38,13 +37,13 @@ export type ResultadoDaSincronizacao =
   | { tipo: "descartada" }
   | { tipo: "falhou"; erro: ErroDeLeitura; transitorio: boolean };
 
-const COLUNAS =
+const COLUMNS =
   "organization_id, plano_id, plano_agendado_id, estado, trial_ate, provedor, provedor_cliente_id, provedor_assinatura_id, " +
   "vencida_desde, proximo_vencimento, cancela_no_fim, prazo_extra_ate, ultimo_aviso, ultimo_aviso_em, relida_em, " +
   "link_de_pagamento, assinaturas_vivas, checkout_url, checkout_expira_em, checkout_sessao_id, periodo_pago_desde, " +
   "plano_troca_pendente_id, troca_id, troca_status, troca_pagamento_ref, troca_reserva_ate, pagamento_inicial_pendente, updated_at";
 
-interface Linha {
+interface Row {
   checkout_url: string | null;
   checkout_expira_em: string | null;
   checkout_sessao_id: string | null;
@@ -53,7 +52,6 @@ interface Linha {
   troca_id: string | null;
   troca_status: string | null;
   troca_pagamento_ref: string | null;
-  /** Com a troca `aguardando_pagamento`: o fim do período em que o ajuste foi calculado. */
   troca_reserva_ate: string | null;
   pagamento_inicial_pendente: boolean;
   organization_id: string;
@@ -73,22 +71,21 @@ interface Linha {
   relida_em: string | null;
   link_de_pagamento: string | null;
   assinaturas_vivas: number;
-  /** Carimbado pelo gatilho `fn_touch_updated_at` em TODA escrita: é a versão da linha. */
   updated_at: string;
 }
 
-const SUSPENSAO_DE_COBRANCA: TipoDeSuspensao = "cobranca";
-const MOTIVO_DA_SUSPENSAO = "Non-payment";
-const emData = (v: string | null) => (v === null ? null : new Date(v));
-const emTexto = (d: Date | null) => (d === null ? null : d.toISOString());
+const SUSPENSION_OF_BILLING: TipoDeSuspensao = "cobranca";
+const REASON_OF_SUSPENSION = "Non-payment";
+const inData = (v: string | null) => (v === null ? null : new Date(v));
+const inText = (d: Date | null) => (d === null ? null : d.toISOString());
 
-async function lerLinha(admin: SupabaseClient, orgId: string): Promise<Linha | null> {
-  const { data, error } = await admin.from("cobranca_assinaturas").select(COLUNAS).eq("organization_id", orgId).maybeSingle();
+async function readRow(admin: SupabaseClient, orgId: string): Promise<Row | null> {
+  const { data, error } = await admin.from("cobranca_assinaturas").select(COLUMNS).eq("organization_id", orgId).maybeSingle();
   if (error) throw new Error(`cobranca: reading the subscription failed (${error.code ?? "sem_codigo"})`);
-  return (data as Linha | null) ?? null;
+  return (data as Row | null) ?? null;
 }
 
-function auditar(action: AuditAction, orgId: string, metadata: Record<string, unknown>): void {
+function auditLocal(action: AuditAction, orgId: string, metadata: Record<string, unknown>): void {
   void audit({
     action,
     actorUserId: null,
@@ -105,167 +102,147 @@ export async function sincronizar(
   orgId: string,
   deps: DependenciasDaCobranca = {},
 ): Promise<ResultadoDaSincronizacao> {
-  const agora = deps.agora ?? (() => new Date());
-  let primeira = await lerLinha(admin, orgId);
-  if (!primeira) return { tipo: "isenta" };
-  if (primeira.provedor === null || primeira.provedor_cliente_id === null) {
+  const now = deps.agora ?? (() => new Date());
+  let first = await readRow(admin, orgId);
+  if (!first) return { tipo: "isenta" };
+  if (first.provedor === null || first.provedor_cliente_id === null) {
     return { tipo: "sem_provedor", acao: await aplicarRegua(admin, orgId, deps) };
   }
-  const provedor = primeira.provedor;
-  const cliente = primeira.provedor_cliente_id;
+  const provider = first.provedor;
+  const customer = first.provedor_cliente_id;
 
-  // A cobrança do upgrade é uma sessão avulsa. Só depois de reler o estado
-  // diretamente no provedor aplicamos o novo preço recorrente e os novos limites. …
-  if (primeira.troca_status === "aguardando_pagamento" && primeira.troca_id && primeira.troca_pagamento_ref && primeira.plano_troca_pendente_id && primeira.provedor_assinatura_id) {
-    const instante = agora();
-    const venceu = primeira.troca_reserva_ate !== null && Date.parse(primeira.troca_reserva_ate) <= instante.getTime();
+  if (first.troca_status === "aguardando_pagamento" && first.troca_id && first.troca_pagamento_ref && first.plano_troca_pendente_id && first.provedor_assinatura_id) {
+    const instant = now();
+    const expired = first.troca_reserva_ate !== null && Date.parse(first.troca_reserva_ate) <= instant.getTime();
     try {
-      const adaptador = (deps.adaptador ?? adaptadorPadrao)(provedor);
-      const pagamento = await adaptador.lerPagamentoProporcional(primeira.troca_pagamento_ref);
-      if (pagamento === "pago") {
-        const { data: alvo, error: erroAlvo } = await admin.from("cobranca_planos").select("id, nome, preco_cents, moeda, intervalo").eq("id", primeira.plano_troca_pendente_id).maybeSingle();
-        if (erroAlvo || !alvo) throw new Error("prorated upgrade plan unavailable");
-        let precoAtualizado = true;
+      const adapter = (deps.adaptador ?? adaptadorPadrao)(provider);
+      const payment = await adapter.lerPagamentoProporcional(first.troca_pagamento_ref);
+      if (payment === "pago") {
+        const { data: target, error: errorTarget } = await admin.from("cobranca_planos").select("id, nome, preco_cents, moeda, intervalo").eq("id", first.plano_troca_pendente_id).maybeSingle();
+        if (errorTarget || !target) throw new Error("prorated upgrade plan unavailable");
+        let priceUpdated = true;
         try {
-          await adaptador.trocarPlano({ assinaturaRef: primeira.provedor_assinatura_id, plano: {
-            id: alvo.id, nome: alvo.nome, precoCents: alvo.preco_cents, moeda: alvo.moeda as Moeda, intervalo: alvo.intervalo,
+          await adapter.trocarPlano({ assinaturaRef: first.provedor_assinatura_id, plano: {
+            id: target.id, nome: target.nome, precoCents: target.preco_cents, moeda: target.moeda as Moeda, intervalo: target.intervalo,
           } });
         } catch (e) {
-          // Transitório, ou a mensalidade do período ainda aberta (Asaas): a próxima leitura tenta de novo.
           if (!(e instanceof ErroDoProvedor) || e.transitorio || e.codigo === "pagamento_do_periodo_pendente") throw e;
-          // Recusa definitiva (ex.: assinatura cancelada no meio): a diferença foi
-          // PAGA, então o plano vale;
-          precoAtualizado = false;
+          priceUpdated = false;
         }
-        const plano = venceu
-          ? { plano_agendado_id: primeira.plano_troca_pendente_id }
-          : { plano_id: primeira.plano_troca_pendente_id, plano_agendado_id: null };
-        const { data: gravacao, error: erroGravacao } = await admin.from("cobranca_assinaturas").update({
-          ...plano, ...SEM_TROCA, updated_at: instante.toISOString(),
-        }).eq("organization_id", orgId).eq("troca_id", primeira.troca_id).eq("troca_status", "aguardando_pagamento").select("organization_id").maybeSingle();
-        if (erroGravacao) throw new Error(`paid upgrade not saved (${erroGravacao.code ?? "sem_codigo"})`);
-        if (gravacao) {
-          auditar("cobranca.plano_trocado", orgId, {
-            de: primeira.plano_id, para: primeira.plano_troca_pendente_id,
-            quando: venceu ? "upgrade_proporcional_pago_fora_do_prazo" : "upgrade_proporcional_pago",
-            ...(precoAtualizado ? {} : { preco_no_provedor: "recusado" }),
+        const plan = expired
+          ? { plano_agendado_id: first.plano_troca_pendente_id }
+          : { plano_id: first.plano_troca_pendente_id, plano_agendado_id: null };
+        const { data: recording, error: errorRecording } = await admin.from("cobranca_assinaturas").update({
+          ...plan, ...SEM_TROCA, updated_at: instant.toISOString(),
+        }).eq("organization_id", orgId).eq("troca_id", first.troca_id).eq("troca_status", "aguardando_pagamento").select("organization_id").maybeSingle();
+        if (errorRecording) throw new Error(`paid upgrade not saved (${errorRecording.code ?? "sem_codigo"})`);
+        if (recording) {
+          auditLocal("cobranca.plano_trocado", orgId, {
+            de: first.plano_id, para: first.plano_troca_pendente_id,
+            quando: expired ? "upgrade_proporcional_pago_fora_do_prazo" : "upgrade_proporcional_pago",
+            ...(priceUpdated ? {} : { preco_no_provedor: "recusado" }),
           });
         }
-        primeira = await lerLinha(admin, orgId);
-        if (!primeira) return { tipo: "isenta" };
-      } else if (pagamento === "encerrado" || venceu) {
-        if (pagamento === "pendente") await adaptador.expirarSessao(primeira.troca_pagamento_ref);
-        await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", primeira.troca_id);
+        first = await readRow(admin, orgId);
+        if (!first) return { tipo: "isenta" };
+      } else if (payment === "encerrado" || expired) {
+        if (payment === "pendente") await adapter.expirarSessao(first.troca_pagamento_ref);
+        await admin.from("cobranca_assinaturas").update(SEM_TROCA).eq("organization_id", orgId).eq("troca_id", first.troca_id);
       }
     } catch (e) {
       logger.warn("cobranca.upgrade_proporcional_pendente", { organization_id: orgId, codigo: e instanceof ErroDoProvedor ? e.codigo : "falha_interna" });
     }
   }
 
-  const lidoEm = agora();
-  let situacao: Situacao;
+  const readIn = now();
+  let statusLocal: Situacao;
   try {
-    situacao = await (deps.adaptador ?? adaptadorPadrao)(provedor).lerSituacao({ clienteRef: cliente });
+    statusLocal = await (deps.adaptador ?? adaptadorPadrao)(provider).lerSituacao({ clienteRef: customer });
   } catch (e) {
-    const erro = paraErroDeLeitura(e);
+    const errorLocal = paraErroDeLeitura(e);
     const { error } = await admin
       .from("cobranca_assinaturas")
-      .update({ ultimo_erro: erro, ultimo_erro_em: lidoEm.toISOString() })
+      .update({ ultimo_erro: errorLocal, ultimo_erro_em: readIn.toISOString() })
       .eq("organization_id", orgId)
-      .eq("provedor_cliente_id", cliente);
+      .eq("provedor_cliente_id", customer);
     logger.warn("cobranca.leitura_falhou", {
       organization_id: orgId,
-      erro,
+      erro: errorLocal,
       status: e instanceof ErroDoProvedor ? e.status : null,
       codigo: e instanceof ErroDoProvedor ? e.codigo : "fora_do_adaptador",
       erro_gravado: !error,
     });
-    return { tipo: "falhou", erro, transitorio: erro === "provedor_fora" };
+    return { tipo: "falhou", erro: errorLocal, transitorio: errorLocal === "provedor_fora" };
   }
 
-  // Concorrência otimista na linha INTEIRA: `updated_at` é a versão dela.
-  let linha: Linha | null = primeira;
-  for (let tentativa = 1; ; tentativa += 1) {
-    // Isentada, publicada ou com outro cliente no meio: esta leitura é de outra
-    // conta ou de ninguém. Aplicá-la daria "ativa" a quem voltou ao teste.
-    if (!linha || linha.provedor !== provedor || linha.provedor_cliente_id !== cliente) return { tipo: "descartada" };
+  let row: Row | null = first;
+  for (let attempt = 1; ; attempt += 1) {
+    if (!row || row.provedor !== provider || row.provedor_cliente_id !== customer) return { tipo: "descartada" };
     const r = aplicarLeitura(
       {
-        estado: linha.estado,
-        planoId: linha.plano_id,
-        planoAgendadoId: linha.plano_agendado_id,
-        trialAte: emData(linha.trial_ate),
-        vencidaDesde: emData(linha.vencida_desde),
-        proximoVencimento: emData(linha.proximo_vencimento),
-        provedorAssinaturaId: linha.provedor_assinatura_id,
+        estado: row.estado,
+        planoId: row.plano_id,
+        planoAgendadoId: row.plano_agendado_id,
+        trialAte: inData(row.trial_ate),
+        vencidaDesde: inData(row.vencida_desde),
+        proximoVencimento: inData(row.proximo_vencimento),
+        provedorAssinaturaId: row.provedor_assinatura_id,
       },
-      situacao,
-      lidoEm,
+      statusLocal,
+      readIn,
     );
-    const campos: Record<string, unknown> = {
+    const fields: Record<string, unknown> = {
       estado: r.estado,
-      vencida_desde: emTexto(r.vencidaDesde),
-      proximo_vencimento: emTexto(r.proximoVencimento),
-      periodo_pago_desde: situacao.periodoPagoDesde?.toISOString() ?? null,
+      vencida_desde: inText(r.vencidaDesde),
+      proximo_vencimento: inText(r.proximoVencimento),
+      periodo_pago_desde: statusLocal.periodoPagoDesde?.toISOString() ?? null,
       cancela_no_fim: r.cancelaNoFim,
       provedor_assinatura_id: r.provedorAssinaturaId,
       assinaturas_vivas: r.assinaturasVivas,
-      relida_em: lidoEm.toISOString(),
-      ...(linha.pagamento_inicial_pendente && situacao.existe ? { pagamento_inicial_pendente: false } : {}),
+      relida_em: readIn.toISOString(),
+      ...(row.pagamento_inicial_pendente && statusLocal.existe ? { pagamento_inicial_pendente: false } : {}),
       ultimo_erro: r.ultimoErro,
-      ultimo_erro_em: r.ultimoErro === null ? null : lidoEm.toISOString(),
-      link_de_pagamento: situacao.linkDePagamento,
-      updated_at: lidoEm.toISOString(),
-      // O plano só existe no nosso banco: a leitura o toca só quando o agendado virou.
+      ultimo_erro_em: r.ultimoErro === null ? null : readIn.toISOString(),
+      link_de_pagamento: statusLocal.linkDePagamento,
+      updated_at: readIn.toISOString(),
       ...(r.planoAplicado ? { plano_id: r.planoId, plano_agendado_id: r.planoAgendadoId } : {}),
-      // Assinatura morta: o agendado era dela. Sem gravar o descarte, ele viraria na renovação seguinte.
       ...(r.descartarAgendado ? { plano_agendado_id: null } : {}),
       ...(r.zerarAviso ? { ultimo_aviso: null, ultimo_aviso_em: null } : {}),
-      // Reserva de checkout EM ANDAMENTO (sem link, prazo vivo) não é desta leitura: o
-      // checkout a fecha na fase 3 por compare-and-set nela.
-      ...(r.limparCheckout && !reservaEmAndamento(linha, lidoEm)
+      ...(r.limparCheckout && !reservationInProgress(row, readIn)
         ? { checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null }
         : {}),
     };
-    // Duas guardas: a linha é a que foi lida (updated_at) e nenhuma leitura
-    // mais NOVA já foi aplicada (relida_em) — sinal e cron correm juntos.
-    const { data: aplicada, error } = await admin
+    const { data: applied, error } = await admin
       .from("cobranca_assinaturas")
-      .update(campos)
+      .update(fields)
       .eq("organization_id", orgId)
-      .eq("updated_at", linha.updated_at)
-      .or(`relida_em.is.null,relida_em.lt."${lidoEm.toISOString()}"`)
+      .eq("updated_at", row.updated_at)
+      .or(`relida_em.is.null,relida_em.lt."${readIn.toISOString()}"`)
       .select("organization_id")
       .maybeSingle();
     if (error) throw new Error(`cobranca: saving the reading failed (${error.code ?? "sem_codigo"})`);
-    if (aplicada) {
+    if (applied) {
       if (r.mudouEstado) {
-        auditar("cobranca.estado_mudou", orgId, { de: linha.estado, para: r.estado, status_bruto: situacao.statusBruto });
+        auditLocal("cobranca.estado_mudou", orgId, { de: row.estado, para: r.estado, status_bruto: statusLocal.statusBruto });
       }
       if (r.planoAplicado) {
-        auditar("cobranca.plano_trocado", orgId, { de: linha.plano_id, para: r.planoId, quando: "aplicado" });
+        auditLocal("cobranca.plano_trocado", orgId, { de: row.plano_id, para: r.planoId, quando: "aplicado" });
       }
-      if (r.zerarAviso) await fecharAvisosDaRegua(admin, orgId);
-      // #2609: a releitura também CONFERE o preço — é a única hora em que o
-      // provedor foi lido, então é aqui ou nunca.
-      await conferirPreco(admin, orgId, {
-        provedor,
+      if (r.zerarAviso) await closeNoticesOfSchedule(admin, orgId);
+      await checkPrice(admin, orgId, {
+        provedor: provider,
         planoId: r.planoAgendadoId ?? r.planoId,
-        precoDoProvedor: situacao.precoCents,
-        assinaturaRef: situacao.assinaturaRef,
+        precoDoProvedor: statusLocal.precoCents,
+        assinaturaRef: statusLocal.assinaturaRef,
       });
       return { tipo: "aplicada", estado: r.estado, mudou: r.mudouEstado, acao: await aplicarRegua(admin, orgId, deps) };
     }
-    if (tentativa === 2) return { tipo: "descartada" };
-    linha = await lerLinha(admin, orgId);
+    if (attempt === 2) return { tipo: "descartada" };
+    row = await readRow(admin, orgId);
   }
 }
 
-/**
- * #2609 — o preço da assinatura NO PROVEDOR contra o preço do PLANO gravado.
- * O alvo é o AGENDADO, senão o atual:
- */
-async function conferirPreco(
+async function checkPrice(
   admin: SupabaseClient,
   orgId: string,
   p: { provedor: ProvedorDeCobranca; planoId: string; precoDoProvedor: number | null; assinaturaRef: string | null },
@@ -273,19 +250,18 @@ async function conferirPreco(
   if (p.precoDoProvedor === null) return;
   const { data, error } = await admin.from("cobranca_planos").select("preco_cents").eq("id", p.planoId).maybeSingle();
   if (error || !data) return;
-  const precoDoPlano = (data as { preco_cents: number }).preco_cents;
-  if (precoDoPlano === p.precoDoProvedor) return;
-  auditar("cobranca.preco_divergente", orgId, {
+  const priceOfPlan = (data as { preco_cents: number }).preco_cents;
+  if (priceOfPlan === p.precoDoProvedor) return;
+  auditLocal("cobranca.preco_divergente", orgId, {
     plano_id: p.planoId,
-    preco_plano_cents: precoDoPlano,
+    preco_plano_cents: priceOfPlan,
     preco_provedor_cents: p.precoDoProvedor,
     provedor: p.provedor,
     assinatura_ref: p.assinaturaRef,
   });
 }
 
-/** Pagou: os avisos da régua na Central saem de "abertos" (o problema acabou). */
-async function fecharAvisosDaRegua(admin: SupabaseClient, orgId: string): Promise<void> {
+async function closeNoticesOfSchedule(admin: SupabaseClient, orgId: string): Promise<void> {
   const { error } = await admin
     .from("agent_inbox_items")
     .update({ status: "resolved", resolved_at: new Date().toISOString() })
@@ -296,146 +272,138 @@ async function fecharAvisosDaRegua(admin: SupabaseClient, orgId: string): Promis
   if (error) logger.warn("cobranca.avisos_nao_fechados", { organization_id: orgId, codigo: error.code ?? null });
 }
 
-async function registrarAviso(
+async function registerNotice(
   admin: SupabaseClient,
   orgId: string,
-  aviso: AvisoDaRegua,
-  desde: Date | null,
-  texto: TextoDoAviso,
+  notice: AvisoDaRegua,
+  since: Date | null,
+  text: TextoDoAviso,
 ): Promise<boolean> {
   const { data, error } = await admin.rpc("fn_cobranca_registrar_aviso", {
     p_org: orgId,
-    p_aviso: aviso,
-    p_desde: emTexto(desde),
-    p_titulo: texto.titulo,
-    p_corpo: texto.corpo,
-    p_severidade: texto.severidade,
+    p_aviso: notice,
+    p_desde: inText(since),
+    p_titulo: text.titulo,
+    p_corpo: text.corpo,
+    p_severidade: text.severidade,
   });
   if (error) throw new Error(`cobranca: notification not recorded (${error.code ?? "sem_codigo"})`);
   return data === true;
 }
 
-const mudou = (data: unknown) => (data as { changed?: unknown } | null)?.changed === true;
+const changedLocal = (data: unknown) => (data as { changed?: unknown } | null)?.changed === true;
 
 export async function aplicarRegua(
   admin: SupabaseClient,
   orgId: string,
   deps: DependenciasDaCobranca = {},
 ): Promise<AcaoDaRegua["tipo"]> {
-  const agora = (deps.agora ?? (() => new Date()))();
-  const linha = await lerLinha(admin, orgId);
-  if (!linha) return "nada";
-  const { data: orgLida, error: erroDaOrg } = await admin
+  const nowLocal = (deps.agora ?? (() => new Date()))();
+  const rowLocal = await readRow(admin, orgId);
+  if (!rowLocal) return "nada";
+  const { data: orgRead, error: errorOfOrg } = await admin
     .from("organizations")
     .select("status, suspended_kind, locale, timezone")
     .eq("id", orgId)
     .maybeSingle();
-  if (erroDaOrg) throw new Error(`cobranca: reading the company failed (${erroDaOrg.code ?? "sem_codigo"})`);
-  const org = orgLida as { status: string; suspended_kind: string | null; locale: string | null; timezone: string | null } | null;
+  if (errorOfOrg) throw new Error(`cobranca: reading the company failed (${errorOfOrg.code ?? "sem_codigo"})`);
+  const org = orgRead as { status: string; suspended_kind: string | null; locale: string | null; timezone: string | null } | null;
   if (!org) return "nada";
 
-  const decisao = decidirRegua(
+  const decision = decidirRegua(
     {
-      estado: linha.estado,
-      temProvedor: linha.provedor !== null,
-      cancelaNoFim: linha.cancela_no_fim,
-      assinaturasVivas: linha.assinaturas_vivas,
-      trialAte: emData(linha.trial_ate),
-      vencidaDesde: emData(linha.vencida_desde),
-      proximoVencimento: emData(linha.proximo_vencimento),
-      prazoExtraAte: emData(linha.prazo_extra_ate),
-      ultimoAviso: linha.ultimo_aviso,
-      ultimoAvisoEm: emData(linha.ultimo_aviso_em),
-      relidaEm: emData(linha.relida_em),
-      entradaPendente: primeiroPagamentoPendente(linha),
+      estado: rowLocal.estado,
+      temProvedor: rowLocal.provedor !== null,
+      cancelaNoFim: rowLocal.cancela_no_fim,
+      assinaturasVivas: rowLocal.assinaturas_vivas,
+      trialAte: inData(rowLocal.trial_ate),
+      vencidaDesde: inData(rowLocal.vencida_desde),
+      proximoVencimento: inData(rowLocal.proximo_vencimento),
+      prazoExtraAte: inData(rowLocal.prazo_extra_ate),
+      ultimoAviso: rowLocal.ultimo_aviso,
+      ultimoAvisoEm: inData(rowLocal.ultimo_aviso_em),
+      relidaEm: inData(rowLocal.relida_em),
+      entradaPendente: primeiroPagamentoPendente(rowLocal),
     },
     { status: org.status, suspendedKind: org.suspended_kind },
-    agora,
+    nowLocal,
     await (deps.tolerancia ?? toleranciaDias)(),
   );
 
-  if (decisao.estado !== linha.estado || decisao.gravarVencidaDesde !== null) {
-    // Compare-and-set no estado lido: se alguém mudou a linha no meio, a próxima rodada decide de novo.
-    const { data: gravou, error } = await admin
+  if (decision.estado !== rowLocal.estado || decision.gravarVencidaDesde !== null) {
+    const { data: saved, error } = await admin
       .from("cobranca_assinaturas")
       .update({
-        estado: decisao.estado,
-        ...(decisao.gravarVencidaDesde ? { vencida_desde: decisao.gravarVencidaDesde.toISOString() } : {}),
-        updated_at: agora.toISOString(),
+        estado: decision.estado,
+        ...(decision.gravarVencidaDesde ? { vencida_desde: decision.gravarVencidaDesde.toISOString() } : {}),
+        updated_at: nowLocal.toISOString(),
       })
       .eq("organization_id", orgId)
-      .eq("estado", linha.estado)
+      .eq("estado", rowLocal.estado)
       .select("organization_id")
       .maybeSingle();
     if (error) throw new Error(`cobranca: time transition not saved (${error.code ?? "sem_codigo"})`);
-    if (!gravou) return "nada";
-    if (decisao.estado !== linha.estado) {
-      auditar("cobranca.estado_mudou", orgId, { de: linha.estado, para: decisao.estado, status_bruto: "regua:fim_do_teste" });
+    if (!saved) return "nada";
+    if (decision.estado !== rowLocal.estado) {
+      auditLocal("cobranca.estado_mudou", orgId, { de: rowLocal.estado, para: decision.estado, status_bruto: "regua:fim_do_teste" });
     }
   }
 
-  const idioma = normalizarIdioma(org.locale);
-  const contexto = { idioma, fuso: org.timezone };
-  const enviar = deps.enviarAviso ?? enviarAvisoAosAdmins;
-  const acao = decisao.acao;
-  switch (acao.tipo) {
+  const language = normalizarIdioma(org.locale);
+  const context = { idioma: language, fuso: org.timezone };
+  const send = deps.enviarAviso ?? enviarAvisoAosAdmins;
+  const actionLocal = decision.acao;
+  switch (actionLocal.tipo) {
     case "nada":
       return "nada";
     case "reativar": {
       const { data, error } = await admin.rpc("fn_reativar_organizacao", {
         p_org: orgId,
-        p_kind_exigido: SUSPENSAO_DE_COBRANCA,
+        p_kind_exigido: SUSPENSION_OF_BILLING,
         p_ator: null,
       });
       if (error) throw new Error(`cobranca: reactivation failed (${error.code ?? "sem_codigo"})`);
-      // O estado da empresa mora no snapshot de autorização em cache (30 s), que
-      // é memória do PROCESSO (`lib/auth/cache-curto.ts`).
       invalidarOrg(orgId);
-      if (!mudou(data)) return "nada";
-      auditar("cobranca.org_reativada", orgId, { motivo: "pagamento_confirmado" });
-      await enviar(admin, { id: orgId, idioma }, textoDoAviso("liberada", { ...contexto, data: null, origem: "atraso" }), null);
+      if (!changedLocal(data)) return "nada";
+      auditLocal("cobranca.org_reativada", orgId, { motivo: "pagamento_confirmado" });
+      await send(admin, { id: orgId, idioma: language }, textoDoAviso("liberada", { ...context, data: null, origem: "atraso" }), null);
       return "reativar";
     }
     case "suspender": {
-      // A decisão veio da linha lida acima; um pagamento pode ter sido gravado
-      // no meio. A função trava a linha e só suspende quem AINDA deve.
       const { data, error } = await admin.rpc("fn_cobranca_suspender_se_devendo", {
         p_org: orgId,
-        p_motivo: MOTIVO_DA_SUSPENSAO,
+        p_motivo: REASON_OF_SUSPENSION,
       });
       if (error) throw new Error(`cobranca: suspension failed (${error.code ?? "sem_codigo"})`);
       invalidarOrg(orgId);
-      if (!mudou(data)) return "nada";
-      auditar("cobranca.org_suspensa", orgId, { debito_desde: acao.debitoDesde.toISOString() });
-      // A origem importa aqui: quem foi suspenso no fim do teste grátis não tem
-      // pagamento esperando, e a frase diz "assine", não "aguarde a confirmação".
-      const texto = textoDoAviso("suspensa", { ...contexto, data: null, origem: acao.origem });
-      if (await registrarAviso(admin, orgId, "suspensa", acao.debitoDesde, texto)) {
-        await enviar(admin, { id: orgId, idioma }, texto, linha.link_de_pagamento);
+      if (!changedLocal(data)) return "nada";
+      auditLocal("cobranca.org_suspensa", orgId, { debito_desde: actionLocal.debitoDesde.toISOString() });
+      const textLocal = textoDoAviso("suspensa", { ...context, data: null, origem: actionLocal.origem });
+      if (await registerNotice(admin, orgId, "suspensa", actionLocal.debitoDesde, textLocal)) {
+        await send(admin, { id: orgId, idioma: language }, textLocal, rowLocal.link_de_pagamento);
       }
       return "suspender";
     }
     case "avisar": {
-      const texto = textoDoAviso(acao.aviso, { ...contexto, data: acao.data, origem: acao.origem });
-      if (!(await registrarAviso(admin, orgId, acao.aviso, acao.debitoDesde, texto))) return "nada";
-      await enviar(admin, { id: orgId, idioma }, texto, linha.link_de_pagamento);
+      const textLocal2 = textoDoAviso(actionLocal.aviso, { ...context, data: actionLocal.data, origem: actionLocal.origem });
+      if (!(await registerNotice(admin, orgId, actionLocal.aviso, actionLocal.debitoDesde, textLocal2))) return "nada";
+      await send(admin, { id: orgId, idioma: language }, textLocal2, rowLocal.link_de_pagamento);
       return "avisar";
     }
     case "cancelar_no_provedor": {
-      if (linha.provedor === null || linha.provedor_assinatura_id === null) return "nada";
-      // HTTP antes da escrita curta, fora de transação (§7, regra comum).
-      await (deps.adaptador ?? adaptadorPadrao)(linha.provedor).cancelarNoFim(linha.provedor_assinatura_id);
+      if (rowLocal.provedor === null || rowLocal.provedor_assinatura_id === null) return "nada";
+      await (deps.adaptador ?? adaptadorPadrao)(rowLocal.provedor).cancelarNoFim(rowLocal.provedor_assinatura_id);
       const { error } = await admin
         .from("cobranca_assinaturas")
-        .update({ cancela_no_fim: true, updated_at: agora.toISOString() })
+        .update({ cancela_no_fim: true, updated_at: nowLocal.toISOString() })
         .eq("organization_id", orgId);
       if (error) throw new Error(`cobranca: cancellation not saved (${error.code ?? "sem_codigo"})`);
-      auditar("cobranca.assinatura_cancelada", orgId, { motivo: "org_redigida" });
+      auditLocal("cobranca.assinatura_cancelada", orgId, { motivo: "org_redigida" });
       return "cancelar_no_provedor";
     }
   }
 }
 
-function reservaEmAndamento(linha: Linha, agora: Date): boolean {
-  return linha.checkout_url === null && linha.checkout_expira_em !== null && new Date(linha.checkout_expira_em).getTime() > agora.getTime();
+function reservationInProgress(rowLocal2: Row, nowLocal2: Date): boolean {
+  return rowLocal2.checkout_url === null && rowLocal2.checkout_expira_em !== null && new Date(rowLocal2.checkout_expira_em).getTime() > nowLocal2.getTime();
 }

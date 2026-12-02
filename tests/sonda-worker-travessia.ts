@@ -13,7 +13,7 @@ const admin = createClient(e.NEXT_PUBLIC_SUPABASE_URL!, e.SUPABASE_SERVICE_ROLE_
 
 const ORG = "6e567068-fd1c-4f94-ae1f-40e0334be190";
 
-async function hashDosLeads(): Promise<string> {
+async function hashOfLeads(): Promise<string> {
   const { data } = await admin
     .from("crm_leads")
     .select("id, updated_at")
@@ -22,11 +22,11 @@ async function hashDosLeads(): Promise<string> {
   return JSON.stringify(data);
 }
 
-/** A cobaia que esta rodada criou — lida pelo `finally` lá embaixo. */
-let leadCriado: string | null = null;
+
+let leadCreated: string | null = null;
 
 async function main(): Promise<void> {
-  // ── um negócio NOVO, quente, criado agora ────────────────────────────────
+
   const { data: base } = await admin
     .from("crm_leads")
     .select("pipeline_id, stage_id")
@@ -36,7 +36,7 @@ async function main(): Promise<void> {
   const b = base as { pipeline_id: string; stage_id: string };
 
   const leadId = randomUUID();
-  leadCriado = leadId;
+  leadCreated = leadId;
   await admin.from("crm_leads").insert({
     id: leadId,
     organization_id: ORG,
@@ -47,7 +47,7 @@ async function main(): Promise<void> {
     position_in_stage: 1,
   });
 
-  const estado = async (): Promise<string> => {
+  const state = async (): Promise<string> => {
     const { data } = await admin
       .from("crm_lead_risk_states")
       .select("bucket")
@@ -55,7 +55,7 @@ async function main(): Promise<void> {
       .maybeSingle();
     return (data as { bucket: string } | null)?.bucket ?? "(sem estado)";
   };
-  const linhas = async (): Promise<string[]> => {
+  const rows = async (): Promise<string[]> => {
     const { data } = await admin
       .from("crm_lead_activities")
       .select("type, reason")
@@ -67,7 +67,7 @@ async function main(): Promise<void> {
   };
 
   const r1 = await observaTravessias(admin, ORG);
-  console.info(`1. negócio novo · estado=${await estado()} · linhas=${(await linhas()).length}`);
+  console.info(`1. negócio novo · estado=${await state()} · linhas=${(await rows()).length}`);
   console.info(`   worker: ${r1.travessias} travessias, ${r1.esfriaram} esfriaram`);
 
   await admin
@@ -75,18 +75,18 @@ async function main(): Promise<void> {
     .update({ last_activity_at: new Date(Date.now() - 100 * 3_600_000).toISOString() })
     .eq("id", leadId);
 
-  const hashAntes = await hashDosLeads();
+  const hashBefore = await hashOfLeads();
   const r2 = await observaTravessias(admin, ORG);
-  const hashDepois = await hashDosLeads();
+  const hashAfter = await hashOfLeads();
 
-  console.info(`2. depois de 100h de silêncio · estado=${await estado()}`);
+  console.info(`2. depois de 100h de silêncio · estado=${await state()}`);
   console.info(`   worker: ${r2.travessias} travessias, ${r2.esfriaram} esfriaram, ${r2.falhasDeAtividade} falhas`);
-  console.info(`   timeline: ${JSON.stringify(await linhas())}`);
-  console.info(`   o worker tocou algum lead? ${hashAntes === hashDepois ? "NÃO (hash idêntico)" : "SIM ← defeito"}`);
+  console.info(`   timeline: ${JSON.stringify(await rows())}`);
+  console.info(`   o worker tocou algum lead? ${hashBefore === hashAfter ? "NÃO (hash idêntico)" : "SIM ← defeito"}`);
 
-  // ── rodar de novo NÃO pode produzir nada: não houve travessia nova ───────
+
   const r3 = await observaTravessias(admin, ORG);
-  console.info(`3. segunda passada · ${r3.travessias} travessias (tem que ser 0) · linhas=${(await linhas()).length}`);
+  console.info(`3. segunda passada · ${r3.travessias} travessias (tem que ser 0) · linhas=${(await rows()).length}`);
 
   await admin.from("crm_lead_activities").insert({
     organization_id: ORG,
@@ -98,8 +98,8 @@ async function main(): Promise<void> {
     reason: "alguém trabalhou no negócio",
   });
   const r4 = await observaTravessias(admin, ORG);
-  console.info(`4. após interação real · estado=${await estado()} · ${r4.reativaram} reativações`);
-  console.info(`   timeline: ${JSON.stringify(await linhas())}`);
+  console.info(`4. após interação real · estado=${await state()} · ${r4.reativaram} reativações`);
+  console.info(`   timeline: ${JSON.stringify(await rows())}`);
 
 }
 
@@ -109,12 +109,12 @@ void main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    if (!leadCriado) return;
-    // `catch` aqui e só aqui: se a sonda já está morrendo, a falha da limpeza
-    // não pode substituir a causa original no log.
-    await apagaExatamenteUm(admin, "crm_leads", leadCriado)
+    if (!leadCreated) return;
+
+
+    await apagaExatamenteUm(admin, "crm_leads", leadCreated)
       .then(() => console.info("· cobaia removida"))
       .catch((e: unknown) =>
-        console.error(`[limpeza] a cobaia ${leadCriado} ficou no banco: ${String(e)}`),
+        console.error(`[limpeza] a cobaia ${leadCreated} ficou no banco: ${String(e)}`),
       );
   });

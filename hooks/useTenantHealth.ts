@@ -28,8 +28,6 @@ export function useTenantHealth(id: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryClient, id]);
 
-  // Pelo hook compartilhado: `.channel()` cru assina como ANÔNIMO (cookie de
-  // sessão httpOnly), recebe "ok" e nunca entrega evento.
   useRealtimeChannel({
     name: id ? `tenant-health-${id}` : "tenant-health-disabled",
     broadcast: { event: "*" },

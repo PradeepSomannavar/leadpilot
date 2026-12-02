@@ -4,44 +4,41 @@ import { describe, expect, it, vi } from "vitest";
 
 import { EtiquetasDoContato } from "./EtiquetasDoContato";
 
-function renderar(props: Partial<Parameters<typeof EtiquetasDoContato>[0]> = {}) {
+function renderLocal(props: Partial<Parameters<typeof EtiquetasDoContato>[0]> = {}) {
   const onChange = vi.fn();
   render(<EtiquetasDoContato value={[]} onChange={onChange} {...props} />);
   return onChange;
 }
 
-const campo = () => screen.getByLabelText("Add tag");
+const field = () => screen.getByLabelText("Add tag");
 
-describe("EtiquetasDoContato — autocompletar (issue #2732)", () => {
-  it("digitar oferece as etiquetas da organização E as canonical_tags do funil", async () => {
+describe("EtiquetasDoContato — autocomplete (issue #2732)", () => {
+  it("Typing offers organization tags AND pipeline canonical_tags", async () => {
     const user = userEvent.setup();
-    renderar({
+    renderLocal({
       vocabulario: ["cliente pagante", "são paulo"],
       canonicalTags: ["proposta enviada"],
     });
 
-    await user.type(campo(), "cli");
+    await user.type(field(), "cli");
     expect(screen.getByTestId("sugestao-cliente pagante")).toHaveTextContent("cliente pagante");
 
-    await user.clear(campo());
-    await user.type(campo(), "prop");
-    // "proposta enviada" só existe no funil: sem a fonte das canonical_tags,
-    // esta sugestão não apareceria.
+    await user.clear(field());
+    await user.type(field(), "prop");
     expect(screen.getByTestId("sugestao-proposta enviada")).toHaveTextContent("proposta enviada");
   });
 
-  it("abrir o campo já oferece as etiquetas conhecidas", () => {
-    renderar({ vocabulario: ["vip"], canonicalTags: ["implante"] });
+  it("Opening the field already offers known tags", () => {
+    renderLocal({ vocabulario: ["vip"], canonicalTags: ["implante"] });
     expect(screen.getByTestId("sugestao-vip")).toBeInTheDocument();
     expect(screen.getByTestId("sugestao-implante")).toBeInTheDocument();
   });
 
-  it("gravar reusa a etiqueta existente, sem criar variante de acento", async () => {
+  it("Saving reuses the existing tag without creating an accent variant", async () => {
     const user = userEvent.setup();
-    const onChange = renderar({ vocabulario: ["São Paulo"] });
+    const onChange = renderLocal({ vocabulario: ["São Paulo"] });
 
-    await user.type(campo(), "sao paulo");
-    // A sugestão mostra a grafia GRAVADA, não a digitada.
+    await user.type(field(), "sao paulo");
     expect(screen.getByTestId("sugestao-sao paulo")).toHaveTextContent("São Paulo");
 
     await user.keyboard("{Enter}");
@@ -49,24 +46,23 @@ describe("EtiquetasDoContato — autocompletar (issue #2732)", () => {
     expect(onChange).not.toHaveBeenCalledWith(["sao paulo"]);
   });
 
-  it("texto novo: a opção de criar aparece e grava a etiqueta nova (qualquer papel)", async () => {
+  it("New text: the creation option appears and saves a new tag for any role", async () => {
     const user = userEvent.setup();
-    const onChange = renderar({ vocabulario: ["vip"] });
+    const onChange = renderLocal({ vocabulario: ["vip"] });
 
-    await user.type(campo(), "Cliente Ouro");
-    const criar = screen.getByTestId("criar-etiqueta");
-    expect(criar).toHaveTextContent("Cliente Ouro");
+    await user.type(field(), "Cliente Ouro");
+    const create = screen.getByTestId("criar-etiqueta");
+    expect(create).toHaveTextContent("Cliente Ouro");
 
-    await user.click(criar);
-    // A régua do banco (normalizarTag) decide a grafia da etiqueta NOVA.
+    await user.click(create);
     expect(onChange).toHaveBeenCalledWith(["cliente ouro"]);
   });
 
-  it("texto novo: Enter confirma a etiqueta nova, sem depender de papel", async () => {
+  it("New text: Enter confirms the new tag regardless of role", async () => {
     const user = userEvent.setup();
-    const onChange = renderar({ vocabulario: ["vip"] });
+    const onChange = renderLocal({ vocabulario: ["vip"] });
 
-    await user.type(campo(), "Cliente Ouro");
+    await user.type(field(), "Cliente Ouro");
     await user.keyboard("{Enter}");
     expect(onChange).toHaveBeenCalledWith(["cliente ouro"]);
   });

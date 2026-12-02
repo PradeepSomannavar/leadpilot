@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const id = "10000000-0000-4000-8000-000000000001";
-const CONVERSA = id;
+const CONVERSATION = id;
 
-const CONTATO_LIMPO = {
+const CONTACT_CLEAN = {
   is_blocked: false,
   force_human: false,
   is_anonymized: false,
@@ -14,8 +14,8 @@ const CONTATO_LIMPO = {
   tags: [] as string[],
 };
 
-const estado = {
-  contato: { ...CONTATO_LIMPO } as Record<string, unknown>,
+const state = {
+  contato: { ...CONTACT_CLEAN } as Record<string, unknown>,
   settings: {} as Record<string, unknown>,
   erroDaOrganizacao: false,
   conversation: {
@@ -27,8 +27,7 @@ const estado = {
   },
 };
 
-/** O que de fato saiu pelo canal. */
-const envios: string[] = [];
+const sends: string[] = [];
 
 const mocks = vi.hoisted(() => ({
   generate: vi.fn(),
@@ -42,8 +41,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/api/v1/messages/_handler", async () => {
-  // O handler de verdade roda a guarda REAL na entrada (`_handler.ts`) — e o
-  // 403 da ficha pessoal só viria DEPOIS dela.
   const { assertProspectingDelivery } = await vi.importActual<
     typeof import("@/lib/prospecting/guard")
   >("@/lib/prospecting/guard");
@@ -54,10 +51,10 @@ vi.mock("@/app/api/v1/messages/_handler", async () => {
       input: { body: string },
     ) => {
       if (ctx.prospectingDelivery)
-        await assertProspectingDelivery(clienteDoSupa() as never, ctx.prospectingDelivery as never);
-      envios.push(input.body);
-      estado.conversation.last_outbound_at = new Date().toISOString();
-      return { status: "sent", id: `balao-${envios.length}` };
+        await assertProspectingDelivery(customerOfSupa() as never, ctx.prospectingDelivery as never);
+      sends.push(input.body);
+      state.conversation.last_outbound_at = new Date().toISOString();
+      return { status: "sent", id: `balao-${sends.length}` };
     },
   };
 });
@@ -87,11 +84,11 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
   decidePacing: () => ({ allow: true, waitMs: 0 }),
   proximaAberturaDaJanela: () => new Date(Date.now() + 3600000),
   warmupCapFor: (
-    _idade: number,
-    degraus: Array<{ minAgeDays: number; cap: number | null }>,
+    _age: number,
+    steps: Array<{ minAgeDays: number; cap: number | null }>,
   ) => {
-    let cap: number | null = degraus[0]?.cap ?? null;
-    for (const d of degraus) if (_idade >= d.minAgeDays) cap = d.cap;
+    let cap: number | null = steps[0]?.cap ?? null;
+    for (const d of steps) if (_age >= d.minAgeDays) cap = d.cap;
     return cap;
   },
 }));
@@ -119,52 +116,51 @@ import { withProspectingLock } from "@/lib/prospecting/store";
 import type { Campaign } from "@/lib/prospecting/store";
 import { tickProspecting } from "@/lib/prospecting/worker";
 
-/** Projeta a linha nas colunas pedidas, como a REST: coluna não pedida não volta. */
-function projetar(linha: Record<string, unknown>, colunas: string) {
+function project(row: Record<string, unknown>, columns: string) {
   return Object.fromEntries(
-    colunas
+    columns
       .split(",")
       .map((c) => c.trim())
-      .filter((c) => c in linha)
-      .map((c) => [c, linha[c]]),
+      .filter((c) => c in row)
+      .map((c) => [c, row[c]]),
   );
 }
 
-function clienteDoSupa() {
-  const linhas: Record<string, () => Record<string, unknown>> = {
+function customerOfSupa() {
+  const rowsLocal: Record<string, () => Record<string, unknown>> = {
     prospecting_candidates: () => ({
       campaign_id: id,
       contact_id: id,
       status: "sending",
-      conversation_id: CONVERSA,
+      conversation_id: CONVERSATION,
     }),
     prospecting_campaigns: () => ({ status: "running" }),
-    contacts: () => estado.contato,
-    conversations: () => estado.conversation,
-    organizations: () => ({ settings: estado.settings }),
+    contacts: () => state.contato,
+    conversations: () => state.conversation,
+    organizations: () => ({ settings: state.settings }),
   };
   return {
     from(table: string) {
-      let colunas = "";
-      const consulta = {
+      let columnsLocal = "";
+      const queryLocal = {
         select: (c: string) => {
-          colunas = c;
-          return consulta;
+          columnsLocal = c;
+          return queryLocal;
         },
-        eq: () => consulta,
+        eq: () => queryLocal,
         maybeSingle: async () => {
-          if (table === "organizations" && estado.erroDaOrganizacao)
+          if (table === "organizations" && state.erroDaOrganizacao)
             return { data: null, error: { message: "falhou" } };
-          const linha = linhas[table]?.();
-          return { data: linha ? projetar(linha, colunas) : null, error: null };
+          const rowLocal = rowsLocal[table]?.();
+          return { data: rowLocal ? project(rowLocal, columnsLocal) : null, error: null };
         },
       };
-      return consulta;
+      return queryLocal;
     },
   };
 }
 
-const ctx = { organizationId: id, candidateId: "candidate", conversationId: CONVERSA };
+const ctx = { organizationId: id, candidateId: "candidate", conversationId: CONVERSATION };
 
 const campaign = {
   id,
@@ -187,14 +183,14 @@ const campaign = {
 const candidate = {
   id: "candidate",
   contact_id: id,
-  conversation_id: CONVERSA,
+  conversation_id: CONVERSATION,
   message_id: "stable-message",
   phone: "+551****0000",
-  service_boundary: { conversation_id: CONVERSA },
+  service_boundary: { conversation_id: CONVERSATION },
   data: { name: "Example", socials: [] },
 };
 
-function banco() {
+function database() {
   return {
     query: vi.fn(async (sql: string, _params?: unknown[]) => {
       if (sql.startsWith("select * from prospecting_campaigns where organization_id=$1 and status='running'"))
@@ -211,18 +207,17 @@ function banco() {
   };
 }
 
-async function rodarOTick() {
-  const db = banco();
+async function runOTick() {
+  const db = database();
   (withProspectingLock as unknown as ReturnType<typeof vi.fn>).mockImplementation(
     async (_pool: unknown, _org: unknown, fn: (d: unknown) => Promise<unknown>) => fn(db),
   );
   const pool = { query: vi.fn(async () => ({ rows: [{ organization_id: id }] })) };
-  await tickProspecting(pool as never, clienteDoSupa() as never);
+  await tickProspecting(pool as never, customerOfSupa() as never);
   return db;
 }
 
-/** As quatro marcas novas, com o motivo que a tela mostra embaixo da empresa. */
-const MARCAS: Array<{
+const BRANDS: Array<{
   caso: string;
   contato: Record<string, unknown>;
   settings?: Record<string, unknown>;
@@ -250,17 +245,17 @@ const MARCAS: Array<{
 
 beforeEach(() => {
   vi.clearAllMocks();
-  estado.contato = { ...CONTATO_LIMPO };
-  estado.settings = {};
-  estado.erroDaOrganizacao = false;
-  estado.conversation = {
+  state.contato = { ...CONTACT_CLEAN };
+  state.settings = {};
+  state.erroDaOrganizacao = false;
+  state.conversation = {
     status: "open",
     last_inbound_at: null,
     last_outbound_at: null,
     assigned_to_user_id: null,
     bot_silenced_until: null,
   };
-  envios.length = 0;
+  sends.length = 0;
   mocks.knobs.mockResolvedValue({ knobs: {} });
   mocks.open.mockReturnValue(true);
   mocks.preflight.mockResolvedValue({ permite: true });
@@ -270,136 +265,134 @@ beforeEach(() => {
   mocks.generate.mockResolvedValue({ ok: true, texto: "Olá! Queria entender como vocês atendem hoje." });
 });
 
-describe("a guarda da abordagem fria veta as três marcas, no escopo do candidato", () => {
-  it.each(MARCAS)("$caso: a 1ª mensagem é recusada com o motivo, sem pausar a campanha", async (m) => {
-    estado.contato = { ...CONTATO_LIMPO, ...m.contato };
-    estado.settings = m.settings ?? {};
-    const erro = await assertProspectingDelivery(clienteDoSupa() as never, ctx).catch((e: unknown) => e);
-    expect(erro).toBeInstanceOf(ProspectingError);
-    expect((erro as ProspectingError).message).toBe(m.motivo);
-    expect((erro as ProspectingError).status).toBe(409);
-    expect((erro as ProspectingError).escopo).toBe("candidato");
+describe("Cold-outreach guard vetoes all three markers within candidate scope", () => {
+  it.each(BRANDS)("$caso: rejects the first message with a reason without pausing the campaign", async (m) => {
+    state.contato = { ...CONTACT_CLEAN, ...m.contato };
+    state.settings = m.settings ?? {};
+    const errorLocal = await assertProspectingDelivery(customerOfSupa() as never, ctx).catch((e: unknown) => e);
+    expect(errorLocal).toBeInstanceOf(ProspectingError);
+    expect((errorLocal as ProspectingError).message).toBe(m.motivo);
+    expect((errorLocal as ProspectingError).status).toBe(409);
+    expect((errorLocal as ProspectingError).escopo).toBe("candidato");
   });
 
-  it.each(MARCAS)("$caso: a bolha seguinte também para, só neste candidato", async (m) => {
-    estado.contato = { ...CONTATO_LIMPO, ...m.contato };
-    estado.settings = m.settings ?? {};
-    const erro = await assertProspectingContinuation(clienteDoSupa() as never, ctx).catch(
+  it.each(BRANDS)("$caso: stops the next bubble only for this candidate", async (m) => {
+    state.contato = { ...CONTACT_CLEAN, ...m.contato };
+    state.settings = m.settings ?? {};
+    const errorLocal2 = await assertProspectingContinuation(customerOfSupa() as never, ctx).catch(
       (e: unknown) => e,
     );
-    expect(erro).toBeInstanceOf(ProspectingError);
-    expect((erro as ProspectingError).message).toBe(m.motivo);
-    expect((erro as ProspectingError).escopo).toBe("candidato");
+    expect(errorLocal2).toBeInstanceOf(ProspectingError);
+    expect((errorLocal2 as ProspectingError).message).toBe(m.motivo);
+    expect((errorLocal2 as ProspectingError).escopo).toBe("candidato");
   });
 
-  it("controle: contato sem marca nenhuma passa nas duas conferências", async () => {
-    await expect(assertProspectingDelivery(clienteDoSupa() as never, ctx)).resolves.toBeUndefined();
-    await expect(assertProspectingContinuation(clienteDoSupa() as never, ctx)).resolves.toBeUndefined();
+  it("Control: unmarked contacts pass both checks", async () => {
+    await expect(assertProspectingDelivery(customerOfSupa() as never, ctx)).resolves.toBeUndefined();
+    await expect(assertProspectingContinuation(customerOfSupa() as never, ctx)).resolves.toBeUndefined();
   });
 
-  it("bolha seguinte de quem respondeu E ficou bloqueado: o motivo é o da conversa, não o do contato", async () => {
-    estado.contato = { ...CONTATO_LIMPO, is_blocked: true };
-    estado.conversation.last_inbound_at = new Date().toISOString();
-    const erro = await assertProspectingContinuation(clienteDoSupa() as never, ctx).catch(
+  it("A blocked contact who replied stops the next bubble for the conversation reason", async () => {
+    state.contato = { ...CONTACT_CLEAN, is_blocked: true };
+    state.conversation.last_inbound_at = new Date().toISOString();
+    const errorLocal3 = await assertProspectingContinuation(customerOfSupa() as never, ctx).catch(
       (e: unknown) => e,
     );
-    expect(erro).toBeInstanceOf(ProspectingError);
-    expect((erro as ProspectingError).message).toBe(
+    expect(errorLocal3).toBeInstanceOf(ProspectingError);
+    expect((errorLocal3 as ProspectingError).message).toBe(
       "The person replied or the conversation was taken over; the outreach stopped here.",
     );
-    expect((erro as ProspectingError).escopo).toBe("candidato");
+    expect((errorLocal3 as ProspectingError).escopo).toBe("candidato");
   });
 
-  it("controle: etiqueta que não está em lista nenhuma não veta", async () => {
-    estado.contato = { ...CONTATO_LIMPO, tags: ["cliente-vip"] };
-    estado.settings = { crm: { internal_contact_tags: ["interno"], team_contact_tags: ["socio"] } };
-    await expect(assertProspectingDelivery(clienteDoSupa() as never, ctx)).resolves.toBeUndefined();
+  it("Control: an unlisted tag does not veto", async () => {
+    state.contato = { ...CONTACT_CLEAN, tags: ["cliente-vip"] };
+    state.settings = { crm: { internal_contact_tags: ["interno"], team_contact_tags: ["socio"] } };
+    await expect(assertProspectingDelivery(customerOfSupa() as never, ctx)).resolves.toBeUndefined();
   });
 
-  it("o veto de contato que já existia (bloqueado) também deixou de pausar a campanha", async () => {
-    estado.contato = { ...CONTATO_LIMPO, is_blocked: true };
-    const erro = await assertProspectingDelivery(clienteDoSupa() as never, ctx).catch((e: unknown) => e);
-    expect((erro as ProspectingError).message).toBe("Contact blocked.");
-    expect((erro as ProspectingError).escopo).toBe("candidato");
+  it("An existing blocked-contact veto no longer pauses the campaign", async () => {
+    state.contato = { ...CONTACT_CLEAN, is_blocked: true };
+    const errorLocal4 = await assertProspectingDelivery(customerOfSupa() as never, ctx).catch((e: unknown) => e);
+    expect((errorLocal4 as ProspectingError).message).toBe("Contact blocked.");
+    expect((errorLocal4 as ProspectingError).escopo).toBe("candidato");
   });
 
-  it("a conversa que deixou de ser fria continua com escopo campanha (o controle das bolhas do #2680)", async () => {
-    estado.conversation.last_outbound_at = new Date().toISOString();
-    const erro = await assertProspectingDelivery(clienteDoSupa() as never, ctx).catch((e: unknown) => e);
-    expect((erro as ProspectingError).message).toBe(
+  it("A no-longer-cold conversation retains campaign scope for the #2680 bubble control", async () => {
+    state.conversation.last_outbound_at = new Date().toISOString();
+    const errorLocal5 = await assertProspectingDelivery(customerOfSupa() as never, ctx).catch((e: unknown) => e);
+    expect((errorLocal5 as ProspectingError).message).toBe(
       "Contact already served, taken over by a human or without authorization for this outreach.",
     );
-    expect((erro as ProspectingError).escopo).toBe("campanha");
+    expect((errorLocal5 as ProspectingError).escopo).toBe("campanha");
   });
 
-  it("falhar fechado: sem ler as listas da organização, a abordagem não sai (escopo campanha)", async () => {
-    estado.erroDaOrganizacao = true;
-    const erro = await assertProspectingDelivery(clienteDoSupa() as never, ctx).catch((e: unknown) => e);
-    expect((erro as ProspectingError).message).toBe("Campaign paused or data unavailable.");
-    expect((erro as ProspectingError).escopo).toBe("campanha");
+  it("Fails closed: unreadable organization lists block campaign-scoped outreach", async () => {
+    state.erroDaOrganizacao = true;
+    const errorLocal6 = await assertProspectingDelivery(customerOfSupa() as never, ctx).catch((e: unknown) => e);
+    expect((errorLocal6 as ProspectingError).message).toBe("Campaign paused or data unavailable.");
+    expect((errorLocal6 as ProspectingError).escopo).toBe("campanha");
   });
 
 
-  it("a régua pura recusa as três marcas e aceita o contato limpo", () => {
-    expect(contactMayBeProspected(CONTATO_LIMPO)).toBe(true);
-    expect(contactMayBeProspected({ ...CONTATO_LIMPO, is_personal: true })).toBe(false);
-    expect(contactMayBeProspected({ ...CONTATO_LIMPO, ai_opt_out: true })).toBe(false);
+  it("Pure rules reject all three markers and accept clean contacts", () => {
+    expect(contactMayBeProspected(CONTACT_CLEAN)).toBe(true);
+    expect(contactMayBeProspected({ ...CONTACT_CLEAN, is_personal: true })).toBe(false);
+    expect(contactMayBeProspected({ ...CONTACT_CLEAN, ai_opt_out: true })).toBe(false);
     expect(
-      contactMayBeProspected({ ...CONTATO_LIMPO, tags: ["interno"] }, { internas: ["interno"], daEquipe: [] }),
+      contactMayBeProspected({ ...CONTACT_CLEAN, tags: ["interno"] }, { internas: ["interno"], daEquipe: [] }),
     ).toBe(false);
   });
 });
 
-describe("pelo tick: a empresa vetada fica `failed` com o motivo e a campanha segue `running`", () => {
-  it.each(MARCAS)("$caso: nada sai, nada é gerado e a campanha não é pausada", async (m) => {
-    estado.contato = { ...CONTATO_LIMPO, ...m.contato };
-    estado.settings = m.settings ?? {};
-    const db = await rodarOTick();
+describe("Tick marks vetoed companies failed with a reason while the campaign remains running", () => {
+  it.each(BRANDS)("$caso: sends and generates nothing without pausing the campaign", async (m) => {
+    state.contato = { ...CONTACT_CLEAN, ...m.contato };
+    state.settings = m.settings ?? {};
+    const db = await runOTick();
 
-    expect(envios, "a abordagem saiu para quem não podia recebê-la").toHaveLength(0);
-    // A guarda roda ANTES da geração: o veto não gasta IA.
+    expect(sends, "a abordagem saiu para quem não podia recebê-la").toHaveLength(0);
     expect(mocks.generate).not.toHaveBeenCalled();
-    const pausou = db.query.mock.calls.find(([q]) =>
+    const paused = db.query.mock.calls.find(([q]) =>
       String(q).includes("update prospecting_campaigns set status='paused'"),
     );
-    expect(pausou, "a campanha foi PAUSADA por causa de um contato").toBeUndefined();
-    const falhou = db.query.mock.calls.find(([q]) =>
+    expect(paused, "a campanha foi PAUSADA por causa de um contato").toBeUndefined();
+    const failed = db.query.mock.calls.find(([q]) =>
       String(q).startsWith("update prospecting_candidates set status='failed',error=$3"),
     );
-    expect(falhou?.[1]?.[2]).toBe(m.motivo);
+    expect(failed?.[1]?.[2]).toBe(m.motivo);
   });
 
-  it.each(MARCAS)("$caso: a vetada não gasta a vaga do número nem o intervalo", async (m) => {
-    estado.contato = { ...CONTATO_LIMPO, ...m.contato };
-    estado.settings = m.settings ?? {};
-    const db = await rodarOTick();
+  it.each(BRANDS)("$caso: a vetoed candidate consumes neither number capacity nor interval", async (m) => {
+    state.contato = { ...CONTACT_CLEAN, ...m.contato };
+    state.settings = m.settings ?? {};
+    const db = await runOTick();
     const sqls = db.query.mock.calls.map(([q]) => String(q));
     expect(sqls.some((q) => q.includes("status='sending',attempted_at=now()")), "gravou attempted_at").toBe(false);
     expect(sqls.some((q) => q.startsWith("update prospecting_campaigns set next_send_at")), "agendou o intervalo").toBe(
       false,
     );
     expect(recordSend, "reservou a vaga do número").not.toHaveBeenCalled();
-    const falhou = db.query.mock.calls.find(([q]) =>
+    const failedLocal = db.query.mock.calls.find(([q]) =>
       String(q).startsWith("update prospecting_candidates set status='failed',error=$3"),
     );
-    // Ela ainda está `queued` (não houve tentativa): o update é o da fila.
-    expect(String(falhou?.[0])).toContain("status='queued'");
+    expect(String(failedLocal?.[0])).toContain("status='queued'");
   });
 
-  it("leitura das listas falhando antes da vaga: a guarda cheia falha fechada e pausa", async () => {
-    estado.erroDaOrganizacao = true;
-    const db = await rodarOTick();
-    expect(envios).toHaveLength(0);
-    const pausou = db.query.mock.calls.find(([q]) =>
+  it("List-read failure before reservation makes the full guard fail closed and pause", async () => {
+    state.erroDaOrganizacao = true;
+    const db = await runOTick();
+    expect(sends).toHaveLength(0);
+    const pausedLocal = db.query.mock.calls.find(([q]) =>
       String(q).includes("update prospecting_campaigns set status='paused'"),
     );
-    expect(pausou?.[1]?.[2]).toBe("Campaign paused or data unavailable.");
+    expect(pausedLocal?.[1]?.[2]).toBe("Campaign paused or data unavailable.");
   });
 
-  it("controle: contato limpo recebe a abordagem pelo mesmo caminho", async () => {
-    const db = await rodarOTick();
+  it("Control: a clean contact receives outreach through the same path", async () => {
+    const db = await runOTick();
     expect(recordSend).toHaveBeenCalledTimes(1);
-    expect(envios).toHaveLength(1);
+    expect(sends).toHaveLength(1);
     expect(
       db.query.mock.calls.some(([q]) => String(q).includes("update prospecting_campaigns set status='paused'")),
     ).toBe(false);

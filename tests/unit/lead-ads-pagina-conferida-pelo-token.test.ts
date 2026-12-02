@@ -13,47 +13,47 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => n
 vi.mock("@/lib/auth/require-role", () => {
   const RANK = { viewer: 1, agent: 2, manager: 3, admin: 4 } as const;
   return {
-    requireRole: async (minimo: keyof typeof RANK) =>
-      RANK[h.papel] >= RANK[minimo]
+    requireRole: async (minimum: keyof typeof RANK) =>
+      RANK[h.papel] >= RANK[minimum]
         ? { ok: true, user: { id: "user-1", idioma: "pt" }, org: { orgId: "org-1", role: h.papel } }
         : { ok: false, response: new Response(null, { status: 403 }) },
   };
 });
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => cliente("servidor") }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customer("servidor") }));
 vi.mock("@/lib/webhooks/secrets", () => ({
   encryptWebhookSecret: async () => "\\x0cifrado",
   decryptWebhookSecret: h.decifrar,
 }));
 vi.mock("@/lib/leads/lead-ads/respostas-na-meta", () => ({ paginaDoToken: h.paginaDoToken }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => cliente("sessao") }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customer("sessao") }));
 
-/** O mesmo banco falso para os dois clientes; `h.update` diz QUEM escreveu. */
-function cliente(quem: "sessao" | "servidor") {
-  let gravado: Record<string, unknown> = {};
-  const cadeia: Record<string, unknown> = {
-    select: () => cadeia,
-    eq: () => cadeia,
+
+function customer(who: "sessao" | "servidor") {
+  let recorded: Record<string, unknown> = {};
+  const chain: Record<string, unknown> = {
+    select: () => chain,
+    eq: () => chain,
     update: (patch: Record<string, unknown>) => {
-      h.update(patch, quem);
-      gravado = patch;
-      return cadeia;
+      h.update(patch, who);
+      recorded = patch;
+      return chain;
     },
     maybeSingle: async () => ({ data: h.fonte, error: null }),
-    single: async () => ({ data: { ...h.fonte, ...gravado }, error: null }),
+    single: async () => ({ data: { ...h.fonte, ...recorded }, error: null }),
   };
-  return { from: () => cadeia };
+  return { from: () => chain };
 }
 
 import { PATCH } from "@/app/api/v1/webhook-sources/[id]/route";
 
 const TOKEN = "EAAB".padEnd(64, "x");
-const PAGINA = "1029384756";
+const PAGE = "1029384756";
 
-function patch(corpo: Record<string, unknown>) {
+function patch(body: Record<string, unknown>) {
   const req = new NextRequest("http://localhost/api/v1/webhook-sources/fonte-1", {
     method: "PATCH",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
   return PATCH(req, { params: Promise.resolve({ id: "fonte-1" }) });
 }
@@ -75,73 +75,73 @@ beforeEach(() => {
   };
 });
 
-describe("a página da fonte do Lead Ads", () => {
-  it("quem não é admin não troca a página — nem sem tocar no token", async () => {
+describe("the Lead Ads source page", () => {
+  it("anyone who is not an admin does not change the page — not even without touching the token", async () => {
     h.papel = "manager";
-    const res = await patch({ meta_page_id: PAGINA });
-    expect(res.status).toBe(403);
+    const response = await patch({ meta_page_id: PAGE });
+    expect(response.status).toBe(403);
     expect(h.update).not.toHaveBeenCalled();
   });
 
-  it("o manager segue editando o resto da fonte", async () => {
+  it("the manager continues editing the rest of the source", async () => {
     h.papel = "manager";
-    const res = await patch({ name: "Landing" });
-    expect(res.status).toBe(200);
+    const response = await patch({ name: "Landing" });
+    expect(response.status).toBe(200);
     expect(h.update.mock.calls[0]![1]).toBe("sessao");
   });
 
-  it("página que o token NÃO lê é recusada, e nada é gravado", async () => {
+  it("page that the token does NOT read is rejected, and nothing is written", async () => {
     h.paginaDoToken.mockResolvedValue({ ok: true, pageId: "5555555555" });
-    const res = await patch({ meta_page_id: PAGINA, meta_page_token: TOKEN });
-    expect(res.status).toBe(422);
-    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("page_mismatch");
+    const response = await patch({ meta_page_id: PAGE, meta_page_token: TOKEN });
+    expect(response.status).toBe(422);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe("page_mismatch");
     expect(h.update).not.toHaveBeenCalled();
   });
 
-  it("token novo com a página em branco grava a página que o token lê", async () => {
-    h.paginaDoToken.mockResolvedValue({ ok: true, pageId: PAGINA });
-    const res = await patch({ meta_page_id: null, meta_page_token: TOKEN });
-    expect(res.status).toBe(200);
+  it("new token with blank page writes the page that the token reads", async () => {
+    h.paginaDoToken.mockResolvedValue({ ok: true, pageId: PAGE });
+    const response = await patch({ meta_page_id: null, meta_page_token: TOKEN });
+    expect(response.status).toBe(200);
     expect(h.paginaDoToken).toHaveBeenCalledWith(TOKEN);
-    expect(h.update.mock.calls[0]![0]).toMatchObject({ meta_page_id: PAGINA });
-    // Pela sessão o gatilho da 9320 recusaria: quem grava é o cliente do servidor.
+    expect(h.update.mock.calls[0]![0]).toMatchObject({ meta_page_id: PAGE });
+
     expect(h.update.mock.calls[0]![1]).toBe("servidor");
-    const json = (await res.json()) as { data: Record<string, unknown> };
-    expect(json.data.meta_page_id).toBe(PAGINA);
+    const json = (await response.json()) as { data: Record<string, unknown> };
+    expect(json.data.meta_page_id).toBe(PAGE);
     expect(json.data.has_meta_page_token).toBe(true);
     expect(json.data).not.toHaveProperty("meta_page_token_encrypted");
   });
 
-  it("página sem token gravado não se grava", async () => {
-    const res = await patch({ meta_page_id: PAGINA });
-    expect(res.status).toBe(422);
+  it("page without a recorded token is not saved", async () => {
+    const response = await patch({ meta_page_id: PAGE });
+    expect(response.status).toBe(422);
     expect(h.paginaDoToken).not.toHaveBeenCalled();
     expect(h.update).not.toHaveBeenCalled();
   });
 
-  it("trocar só a página confere contra o token JÁ gravado", async () => {
+  it("changing only the page checks against the ALREADY recorded token", async () => {
     h.fonte = { ...h.fonte, meta_page_token_encrypted: "\\x0cifrado" };
     h.decifrar.mockResolvedValue(TOKEN);
     h.paginaDoToken.mockResolvedValue({ ok: true, pageId: "5555555555" });
-    const res = await patch({ meta_page_id: PAGINA });
-    expect(res.status).toBe(422);
+    const response = await patch({ meta_page_id: PAGE });
+    expect(response.status).toBe(422);
     expect(h.paginaDoToken).toHaveBeenCalledWith(TOKEN);
     expect(h.update).not.toHaveBeenCalled();
   });
 
-  it("token que a Meta não confirma é recusado", async () => {
+  it("token that Meta does not confirm is rejected", async () => {
     h.paginaDoToken.mockResolvedValue({ ok: false, motivo: "recusada_pela_meta", detalhe: "http_400" });
-    const res = await patch({ meta_page_token: TOKEN });
-    expect(res.status).toBe(422);
-    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("page_token_unverified");
+    const response = await patch({ meta_page_token: TOKEN });
+    expect(response.status).toBe(422);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe("page_token_unverified");
     expect(h.update).not.toHaveBeenCalled();
   });
 
-  it("remover o token deixando a página é recusado; remover os dois passa", async () => {
-    h.fonte = { ...h.fonte, meta_page_id: PAGINA, meta_page_token_encrypted: "\\x0cifrado" };
+  it("remove the token leaving the page is declined; remove both passes", async () => {
+    h.fonte = { ...h.fonte, meta_page_id: PAGE, meta_page_token_encrypted: "\\x0cifrado" };
     expect((await patch({ meta_page_token: null })).status).toBe(422);
-    const res = await patch({ meta_page_token: null, meta_page_id: null, meta_lead_retrieval: false });
-    expect(res.status).toBe(200);
+    const response = await patch({ meta_page_token: null, meta_page_id: null, meta_lead_retrieval: false });
+    expect(response.status).toBe(200);
     expect(h.update.mock.calls[0]![0]).toMatchObject({ meta_page_id: null, meta_page_token_encrypted: null });
   });
 });

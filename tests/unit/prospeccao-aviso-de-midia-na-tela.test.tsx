@@ -5,7 +5,7 @@ import "@testing-library/jest-dom/vitest";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import { ProspectingClient } from "@/app/app/prospecting/_client";
 import { TETO_DIARIO_DE_MIDIA_POR_NUMERO } from "@/lib/prospecting/midia-da-abordagem";
@@ -16,13 +16,13 @@ const PIPELINE = "33333333-3333-4333-8333-333333333333";
 const STAGE = "44444444-4444-4444-8444-444444444444";
 const AGENT = "55555555-5555-4555-8555-555555555555";
 
-const MIDIA = {
+const MEDIA = {
   storage_path: `${CAMPAIGN}/templates/a/b.jpg`,
   media_mime: "image/jpeg",
   media_size_bytes: 320_000,
 };
 
-function abrir(comMidia: boolean) {
+function open(withMedia: boolean) {
   api.get.mockResolvedValue({
     data: {
       configured: true,
@@ -45,7 +45,7 @@ function abrir(comMidia: boolean) {
             daily_limit: 10,
             interval_minutes: 15,
             legal_basis_ref: "Avaliação registrada",
-            ...(comMidia ? { midia_da_abordagem: MIDIA } : {}),
+            ...(withMedia ? { midia_da_abordagem: MEDIA } : {}),
           },
           result_count: 1,
           skipped_count: 0,
@@ -70,22 +70,22 @@ function abrir(comMidia: boolean) {
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
-describe("campanha com mídia: a tela avisa do risco e do teto", () => {
-  it("o aviso diz, em palavras simples, o risco de bloqueio e o teto diário por número", async () => {
-    abrir(true);
-    const aviso = await screen.findByText(/esta campanha manda o mesmo arquivo/);
-    expect(aviso).toHaveTextContent("aumenta o risco de o WhatsApp bloquear o seu número");
-    expect(aviso).toHaveTextContent(
+describe("media campaign: the screen warns of risk and ceiling", () => {
+  it("the warning says, in simple words, the risk of blockage and the daily ceiling by number", async () => {
+    open(true);
+    const notice = await screen.findByText(/esta campanha manda o mesmo arquivo/);
+    expect(notice).toHaveTextContent("aumenta o risco de o WhatsApp bloquear o seu número");
+    expect(notice).toHaveTextContent(
       `no máximo ${TETO_DIARIO_DE_MIDIA_POR_NUMERO} abordagens por dia`,
     );
-    expect(aviso).toHaveTextContent("saem só com o texto");
-    expect(aviso).not.toHaveTextContent("{teto}");
+    expect(notice).toHaveTextContent("saem só com o texto");
+    expect(notice).not.toHaveTextContent("{teto}");
   });
 });
 
-describe("campanha sem mídia: nenhum aviso", () => {
-  it("a tela não fala de arquivo que a campanha não manda", async () => {
-    abrir(false);
+describe("campaign without media: no warning", () => {
+  it("the screen does not mention a file that the campaign does not send", async () => {
+    open(false);
     await screen.findByText(/abordagens em 24 horas/);
     expect(screen.queryByText(/esta campanha manda o mesmo arquivo/)).toBeNull();
   });

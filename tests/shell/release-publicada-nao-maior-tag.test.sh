@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Prova de `ultima_release_estavel` em `_common.sh`: o kit instala e anuncia a
-# última RELEASE PUBLICADA, nunca a maior tag.
+# Proof of `ultima_release_estavel` in `_common.sh`: the kit
+# installs and announces the last PUBLISHED RELEASE, never the biggest tag.
 #
 #   bash tests/shell/release-publicada-nao-maior-tag.test.sh
 #
-# ── O defeito que ele guarda ────────────────────────────────────────────────
+# ── The defect he has ──────────────────────── ────────────────────────
 #
-# Caso real (2026-09-13): `v1.20.0` existia como tag annotated criada À MÃO no
-# repositório oficial, enquanto `/releases/latest` devolvia `v1.19.0`. O
-# `update.sh` e o `agent.sh` escolhiam `git tag -l 'v*' --sort=-v:refname |
-# head -1` e mandariam todo clone instalar código sem release, sem changelog e
-# sem os checks obrigatórios.
+# Real case (2026-09-13): `v1.20.0` existed as an annotated tag
+# created BY HAND in the official repository, while `/releases/latest`
+# returned `v1.19.0`. `update.sh` and `agent.sh` chose `git tag -l 'v*'
+# --sort=-v:refname | head -1` and would order every clone to install
+# code without release, without changelog and without mandatory checks.
 #
-# Nada aqui toca a rede: a "API" é um JSON local servido por `file://`, pelo
-# mesmo `DESKCOMM_RELEASES_LATEST_URL` que um fork usaria.
+# Nothing here touches the network: "API" is local JSON served by `file://`, so
+# same `DESKCOMM_RELEASES_LATEST_URL` that a fork would use.
 set -uo pipefail
-# Zera o ambiente git herdado (GIT_DIR de hook ou rebase --exec) e passa a
-# identidade por variável: nada aqui escreve no repositório de quem roda.
+# Zero the legacy git environment (GIT_DIR from hook or rebase --exec) and pass the
+# identity as a variable: nothing here writes to the repository of whoever runs it.
 unset $(git rev-parse --local-env-vars)
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t.t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t.t
 
@@ -25,11 +25,11 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 FAILS=0
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 
-# Um repositório com a release publicada v1.19.0 e a tag manual v1.20.0.
+# A repository with the published release v1.19.0 and the manual tag v1.20.0.
 REPO="$WORK/repo"
 git init --quiet "$REPO"
 (
@@ -39,7 +39,7 @@ git init --quiet "$REPO"
 )
 printf '{"url":"x","tag_name":"v1.19.0","name":"v1.19.0","draft":false}\n' > "$WORK/latest.json"
 
-rodar() {  # rodar <origin> [VAR=valor...] — devolve a resposta da função
+rodar() {  # rodar <origin> [VAR=value...] — returns the function's response
   local origem="$1"; shift
   ( cd "$REPO" && git remote remove origin 2>/dev/null; git remote add origin "$origem"
     env "$@" bash -c 'source "$0/_common.sh" >/dev/null 2>&1; ultima_release_estavel' "$KIT_DIR" )

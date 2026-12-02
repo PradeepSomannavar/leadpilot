@@ -1,30 +1,30 @@
 #!/usr/bin/env bash
 # diagnostico.sh — "esta instalação foi afetada pelo worker que nunca era atualizado?"
 #
-# READ-ONLY ABSOLUTO. Não escreve arquivo, não puxa imagem, não sobe nem reinicia
-# nada, não toca no .env. Só lê o estado e explica. É seguro rodar em produção,
-# a qualquer hora, quantas vezes quiser — que é exatamente o que vai acontecer.
+# ABSOLUTE READ-ONLY. It doesn't write files, it doesn't pull images, it doesn't upload or
+# restart anything, it doesn't touch the .env. Just read the status and explain. It's safe
+# to run in production, anytime, as often as you want — which is exactly what will happen.
 #
-# ── Por que ele NÃO consulta o /api/v1/health ────────────────────────────────
-# Seria o caminho óbvio, e é o errado: até a versão que conserta isto, o health
-# lia `process.env.npm_package_version`, que é `undefined` sob `CMD ["node",
-# "server.js"]`. TODA instalação — afetada ou não — responde `0.1.0`. Um detector
-# que perguntasse a ele daria a mesma resposta para os dois casos, que é o mesmo
-# que não perguntar. Medido em produção: `version: "0.1.0"` numa instalação
-# comprovadamente afetada.
+# ── Why doesn't it consult /api/v1/health ────────────────────────────────
+# It would be the obvious way, and it is the wrong one: until the
+# version that fixes this, health read
+# `process.env.npm_package_version`, which is `undefined` under `CMD ["node",
+# "server.js"]`. EVERY facility — affected or not — responds `0.1.0`. A detector
+# that asked it would give the same answer in both cases, which is the same as not
+# asking. Measured in production: `version: "0.1.0"` in a proven affected facility.
 #
-# ── Por que ele é AUTOCONTIDO (não sourceia o _common.sh) ────────────────────
-# Duas razões, e as duas são o mesmo problema: ele roda em máquinas ANTIGAS. O
-# `_common.sh` do disco de uma instalação legada é o de dois meses atrás, e
-# depender dele seria diagnosticar o passado com a ferramenta do passado. E
-# precisa poder ser baixado avulso, sem clonar nada:
+# ── Because it is SELF-CONTAINED (does not source _common.sh) ────────────────────
+# Two reasons, and they are both the same problem: it runs on OLD machines. The
+# `_common.sh` on the disk of a legacy installation is the one from two months
+# ago, and relying on it would be diagnosing the past with the tool of the past.
+# And it needs to be able to be downloaded separately, without cloning anything:
 #
 #   curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/hostgator-setup-kit/diagnostico.sh | bash
 #
-# ── O que ele pode assumir que existe ────────────────────────────────────────
-# Medido numa VPS real: bash 5.1, docker, docker compose, curl, sed/awk/grep.
-# NÃO assume `jq` nem `node` (node não existe fora dos contêineres).
-set -uo pipefail   # sem `-e`: um comando que falha é DADO, não motivo de abortar
+# ── What can he assume exists ──────────────────── ────────────────────
+# Measured on a real VPS: bash 5.1, docker, docker compose, curl,
+# sed/awk/grep. DOES NOT assume `jq` or `node` (node does not exist outside of containers).
+set -uo pipefail   # without `-e`: a command that fails is GIVEN, not a reason to abort
 
 COMPOSE_FILE="docker-compose.prod.yml"
 
@@ -37,10 +37,10 @@ fi
 titulo() { printf '\n%s%s%s\n' "$B" "$*" "$Z"; }
 item()   { printf '  %s\n' "$*"; }
 
-# ── 0. Achar a instalação ────────────────────────────────────────────────────
-# O install.sh clona em ./deskcommcrm por padrão, mas o operador pode ter posto
-# em qualquer lugar. Procuramos no cwd, no caminho padrão, e por último varremos
-# — em profundidade limitada, para não passear pelo disco inteiro.
+# ── 0. Find the installation ────────────────────────── ──────────────────────────
+# install.sh clones to ./deskcommcrm by default, but the operator could
+# have put it anywhere. We search in cwd, in the standard path, and finally
+# we scan — in limited depth, so as not to wander through the entire disk.
 achar_projeto() {
   local c
   for c in . ./deskcommcrm /root/DeskcommCRM /root/deskcommcrm /opt/deskcommcrm /var/www/crm; do
@@ -68,21 +68,21 @@ if ! docker info >/dev/null 2>&1; then
   exit 2
 fi
 
-# ── 1. Coletar os sinais ─────────────────────────────────────────────────────
-# Cada um foi medido numa instalação afetada de verdade antes de virar regra.
+# ── 1. Collect the signals ────────────────────────── ───────────────────────────
+# Each was measured in an actual affected facility before it became the rule.
 
-# (a) O .env conhece as imagens novas? Instalação legada não tem essas chaves —
-#     elas passaram a existir junto com a correção.
+# (a) Does .env know new images? Legacy installation does
+#     not have these keys — they came into existence with the fix.
 ENV_TEM_WORKER=nao
 [ -f .env ] && grep -qE '^WORKER_IMAGE=' .env 2>/dev/null && ENV_TEM_WORKER=sim
 
-# (b) Qual imagem cada serviço está usando AGORA.
-#     `compose ps --format` funciona nas versões que o kit instala; se falhar,
-#     caímos no `docker inspect` do contêiner pelo nome do projeto.
+# (b) Which image each service is using NOW. `compose ps
+#     --format` works in the versions that the kit installs; if it
+#     fails, we fall into the container's `docker inspect` by project name.
 PROJ_NOME="$(basename "$PROJETO" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')"
 PROJ_NOME="${PROJ_NOME#"${PROJ_NOME%%[!_-]*}"}"
 
-imagem_do_servico() {  # imagem_do_servico <serviço>
+imagem_do_servico() {  # imagem_do_servico <service>
   local svc="$1" img
   img="$(docker compose -f "$COMPOSE_FILE" ps --format '{{.Service}}|{{.Image}}' 2>/dev/null \
         | awk -F'|' -v s="$svc" '$1==s{print $2; exit}')"
@@ -93,27 +93,27 @@ imagem_do_servico() {  # imagem_do_servico <serviço>
 IMG_WORKER="$(imagem_do_servico worker)"
 IMG_APP="$(imagem_do_servico app)"
 
-# (c) A imagem do worker veio do NOSSO CI, ou foi construída nesta máquina?
+# (c) Did the worker image come from OUR IC, or was it built on this machine?
 #
-#     O sinal é `org.opencontainers.image.revision`, e a escolha dele não é
-#     arbitrária: ele é o ÚNICO label que só o CI produz. Medido nas duas
-#     imagens lado a lado —
+#     The signal is `org.opencontainers.image.revision`, and
+#     its choice is not arbitrary: it is the ONLY label that only
+#     the CI produces. Measured on the two images side by side —
 #
-#       publicada pelo CI : created, description, licenses, revision, source,
-#                           title, url, version
-#       construída aqui   : licenses, source, title
+#       published by CI: created, description,
+#                           licenses, revision, source, title, url,
+#       version built here: licenses, source, title
 #
-#     `source`, `licenses` e `title` vêm do `LABEL` do Dockerfile, então uma
-#     imagem local os carrega também; `revision` (e `version`) vêm do
-#     docker/metadata-action, que só roda no CI.
+#     `source`, `licenses` and `title` come from the Dockerfile's `LABEL`,
+#     so a local image loads them too; `revision` (and `version`) come from
+#     docker/metadata-action, which only runs on CI.
 #
-#     A primeira versão deste detector decidia pelo NOME da imagem ("tem host,
-#     logo veio de registro") e só consultava os labels quando o nome não tinha
-#     host. Uma sabotagem derrubou isso em um comando: construí local, taguei
-#     como `<namespace>/deskcomm-worker:falsificado`, e o diagnóstico
-#     deu "NÃO afetada" numa instalação afetada. Pior: o comentário ao lado do
-#     código afirmava que os labels pegariam esse caso — a prosa descrevia uma
-#     proteção que o código não implementava.
+#     The first version of this detector decided on the NAME of the image
+#     ("tem host, logo veio de registro") and only consulted the labels when
+#     the name did not have a host. A sabotage brought this down in a command:
+#     I built it locally, tagged it as
+#     `<namespace>/deskcomm-worker:falsificado`, and the diagnosis showed "NÃO afetada" in
+#     an affected installation. Worse: the comment next to the code stated that the labels
+#     would catch this case — the prose described a protection that the code did not implement.
 LABEL_SOURCE=""
 LABEL_REVISION=""
 CRIADA_WORKER=""
@@ -125,31 +125,31 @@ if [ -n "$IMG_WORKER" ]; then
   LABEL_REVISION="$(docker image inspect "$IMG_WORKER" \
                     --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2>/dev/null)"
   [ "$LABEL_REVISION" = "<no value>" ] && LABEL_REVISION=""
-  # ATENÇÃO ao usar `docker image inspect`, e não `docker inspect <contêiner>`:
-  # o `.Created` do CONTÊINER é a hora em que ele foi recriado, e um `up -d`
-  # recria todos juntos — na produção os dois batiam no mesmo segundo enquanto
-  # as IMAGENS estavam a 13 dias de distância. Perguntar ao contêiner daria
-  # falso negativo justamente no caso real.
+  # ATTENTION when using `docker image inspect`, and not `docker inspect
+  # <contêiner>`: the `.Created` of the CONTAINER is the time in which it
+  # was recreated, and a `up -d` recreates them all together — in production
+  # the two hit in the same second while the IMAGES were 13 days away.
+  # Asking the container would give a false negative precisely in the real case.
   CRIADA_WORKER="$(docker image inspect "$IMG_WORKER" --format '{{.Created}}' 2>/dev/null | cut -c1-10)"
 fi
 [ -n "$IMG_APP" ] && CRIADA_APP="$(docker image inspect "$IMG_APP" --format '{{.Created}}' 2>/dev/null | cut -c1-10)"
 
-# A decisão é do `revision`, sozinho. O nome da imagem entra depois, só na
-# explicação — ele é sugestivo e falsificável, o label não.
+# The decision is up to `revision`, alone. The name of the image comes later,
+# only in the explanation — it is suggestive and falsifiable, the label is not.
 WORKER_DO_CI=nao
 [ -n "$LABEL_REVISION" ] && WORKER_DO_CI=sim
 
-# Dois sabores de "construída aqui", com consequências diferentes para o texto:
-#   legado      → sem label nenhum: Dockerfile.worker antigo, anterior à correção
-#   build local → tem `source` mas não `revision`: Dockerfile atual, compilado
-#                 nesta máquina (docker-compose.build.yml). Pode ser deliberado.
+# Two flavors of "construída aqui", with different consequences for the
+#   text: legacy → no label at all: old Dockerfile.worker, before the
+#   local build fix → has `source` but not `revision`: Current Dockerfile,
+#                 compiled on this machine (docker-compose.build.yml). It may be deliberate.
 SABOR_LOCAL=legado
 [ -n "$LABEL_SOURCE" ] && SABOR_LOCAL=build_local
 
 # ── 2. O veredito ────────────────────────────────────────────────────────────
-# Afetado = o worker NÃO veio de um registro. Os outros sinais entram como
-# corroboração e como explicação, não como critério — um deles sozinho pode
-# variar por instalação, a origem da imagem não.
+# Affected = worker did NOT come from a registry. The other signs come
+# in as corroboration and as an explanation, not as a criterion — one of
+# them alone may vary by installation, the origin of the image does not.
 AFETADO=nao
 [ "$WORKER_DO_CI" = "nao" ] && AFETADO=sim
 
@@ -168,13 +168,13 @@ if [ "$AFETADO" = "nao" ]; then
   titulo "${G}✓ This installation is NOT affected.${Z}"
   item "The worker runs a published image (${IMG_WORKER})."
   item "It receives each version's fixes, like the rest of the system."
-  # Não é o incidente do worker congelado — por isso o exit continua 0 —, mas é
-  # um estado que a doutrina proíbe (invariante 3: instalação de cliente não
-  # aponta para tag móvel) e que o U6-c mediu acontecer de verdade: a primeira
-  # execução do update.sh numa instalação legada traz o worker publicado e o
-  # deixa seguindo `stable`. Na release seguinte esse canal se move, e um
-  # `up -d` levaria o worker sozinho para a versão nova enquanto o app fica na
-  # antiga. Um aviso em cinza-claro era pouco para isso.
+  # It is not the incident of the frozen worker — that's why the exit continues
+  # 0 —, but it is a state that the doctrine prohibits (invariant 3: client
+  # installation does not point to mobile tag) and that U6-c measured to actually
+  # happen: the first execution of update.sh on a legacy installation brings the
+  # published worker and leaves it following `stable`. In the next release this
+  # channel moves, and a `up -d` would take the worker alone to the new version
+  # while the app stays on the old one. A light gray warning was not enough for that.
   if [ "$ENV_TEM_WORKER" = "nao" ]; then
     tag_do_worker="${IMG_WORKER##*:}"
     case "$tag_do_worker" in
@@ -212,8 +212,8 @@ if [ -n "$CRIADA_WORKER" ] && [ -n "$CRIADA_APP" ] && [ "$CRIADA_WORKER" != "$CR
   printf '\n'
   item "${B}How far behind it is:${Z}"
   item "  the app is from ${CRIADA_APP} and the worker is from ${CRIADA_WORKER}."
-  # `date -d` é GNU; numa VPS Ubuntu existe. Se não existir, o texto acima já
-  # entregou as duas datas — a conta é conforto, não o dado.
+  # `date -d` is GNU; on an Ubuntu VPS there is. If it doesn't exist, the text
+  # above has already given both dates — the calculation is comfort, not data.
   if command -v date >/dev/null 2>&1 && date -d "$CRIADA_APP" +%s >/dev/null 2>&1; then
     DIAS=$(( ( $(date -d "$CRIADA_APP" +%s) - $(date -d "$CRIADA_WORKER" +%s) ) / 86400 ))
     [ "$DIAS" -gt 0 ] && item "  that's ${B}${DIAS} days${Z} of fixes the agent didn't receive."

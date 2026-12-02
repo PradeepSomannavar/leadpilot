@@ -1,5 +1,4 @@
 "use client";
-/** Caixa de diálogo da sugestão de etiqueta (#2789). */
 import { useState } from "react";
 
 import {
@@ -16,31 +15,28 @@ import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 
 interface Props {
-  /** Nome da sugestão escolhida — o diálogo só é montado com ela (`null` não monta). */
   tag: string;
-  /** Tom já gravado no vocabulário, que vem pré-marcado. */
   corInicial: string | null;
   onFechar: () => void;
-  /** `null` = "Sem cor" escolhido de propósito. */
-  onConfirmar: (cor: string | null) => void;
+  onConfirmar: (color: string | null) => void;
   disabled?: boolean;
 }
 
 export function DialogoDeNovaEtiqueta({
   tag,
-  corInicial,
-  onFechar,
-  onConfirmar,
+  corInicial: colorInitial,
+  onFechar: onClose,
+  onConfirmar: onConfirm,
   disabled,
 }: Props) {
   const t = useT();
-  const [tom, setTom] = useState<string | null>(corInicial);
+  const [tone, setTone] = useState<string | null>(colorInitial);
 
   return (
     <Dialog
       open
-      onOpenChange={(aberto) => {
-        if (!aberto) onFechar();
+      onOpenChange={(openLocal) => {
+        if (!openLocal) onClose();
       }}
     >
       <DialogContent className="sm:max-w-md">
@@ -51,38 +47,35 @@ export function DialogoDeNovaEtiqueta({
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>{t("Preview:")}</span>
-            {/* `null` força a prévia sem cor; `undefined` cairia no tom do vocabulário. */}
-            <ChipDeEtiqueta tag={tag} cor={tom} />
+            <ChipDeEtiqueta tag={tag} cor={tone} />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {PALETA_DE_ETIQUETAS.map((tomDaPaleta) => (
+            {PALETA_DE_ETIQUETAS.map((toneOfPalette) => (
               <button
-                key={tomDaPaleta}
+                key={toneOfPalette}
                 type="button"
-                onClick={() => setTom(tomDaPaleta)}
+                onClick={() => setTone(toneOfPalette)}
                 disabled={disabled}
-                aria-pressed={tom === tomDaPaleta}
-                // O nome do tom é o rótulo acessível; a cor é reforço — a mesma
-                // redundância não-cromática do painel de Settings (#1271/#2373).
-                aria-label={t(NOME_DO_TOM[tomDaPaleta] ?? tomDaPaleta)}
-                title={tomDaPaleta}
+                aria-pressed={tone === toneOfPalette}
+                aria-label={t(NOME_DO_TOM[toneOfPalette] ?? toneOfPalette)}
+                title={toneOfPalette}
                 className={cn(
                   "size-7 rounded-full border-2 transition-transform disabled:opacity-50",
-                  tom === tomDaPaleta
+                  tone === toneOfPalette
                     ? "border-foreground ring-2 ring-ring ring-offset-1 ring-offset-background"
                     : "border-transparent hover:scale-110",
                 )}
-                style={{ backgroundColor: tomDaPaleta }}
+                style={{ backgroundColor: toneOfPalette }}
               />
             ))}
             <Button
               type="button"
               size="sm"
-              variant={tom === null ? "default" : "outline"}
-              aria-pressed={tom === null}
+              variant={tone === null ? "default" : "outline"}
+              aria-pressed={tone === null}
               disabled={disabled}
-              onClick={() => setTom(null)}
+              onClick={() => setTone(null)}
             >
               {t("No color")}
             </Button>
@@ -90,13 +83,13 @@ export function DialogoDeNovaEtiqueta({
         </div>
 
         <DialogFooter className="pt-2">
-          <Button type="button" size="sm" variant="outline" onClick={onFechar} disabled={disabled}>
+          <Button type="button" size="sm" variant="outline" onClick={onClose} disabled={disabled}>
             {t("Cancel")}
           </Button>
           <Button
             type="button"
             size="sm"
-            onClick={() => onConfirmar(tom)}
+            onClick={() => onConfirm(tone)}
             disabled={disabled}
             aria-label={t("Add tag")}
           >

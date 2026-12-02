@@ -28,50 +28,50 @@ describe('parseFollowupClassification', () => {
 });
 
 describe('parsePlanoDeEsperas', () => {
-  const doFluxo = ['w1', 'w2'];
+  const ofFlow = ['w1', 'w2'];
 
-  it('extrai uma espera por nó, na ordem em que o modelo respondeu', () => {
+  it('extracts one wait per node in model response order', () => {
     const text = '{"esperas": [{"node_id": "w1", "aguardar_ms": 900000, "motivo": "lead engajado"}]}';
-    expect(parsePlanoDeEsperas(text, doFluxo)).toEqual([
+    expect(parsePlanoDeEsperas(text, ofFlow)).toEqual([
       { node_id: 'w1', aguardar_ms: 900_000, motivo: 'lead engajado' },
     ]);
   });
 
-  it('tolera prosa/cerca de código em volta do JSON', () => {
+  it('tolerates prose/code fences surrounding JSON', () => {
     const text = 'Claro:\n```json\n{"esperas": [{"node_id": "w2", "aguardar_ms": 3600000, "motivo": "ok"}]}\n```';
-    expect(parsePlanoDeEsperas(text, doFluxo)).toEqual([{ node_id: 'w2', aguardar_ms: 3_600_000, motivo: 'ok' }]);
+    expect(parsePlanoDeEsperas(text, ofFlow)).toEqual([{ node_id: 'w2', aguardar_ms: 3_600_000, motivo: 'ok' }]);
   });
 
-  it('descarta node_id que não existe no fluxo — o modelo não inventa nó', () => {
+  it('discards node_id absent from the flow; the model cannot invent nodes', () => {
     const text = '{"esperas": [{"node_id": "fantasma", "aguardar_ms": 900000, "motivo": "x"}]}';
-    expect(parsePlanoDeEsperas(text, doFluxo)).toEqual([]);
+    expect(parsePlanoDeEsperas(text, ofFlow)).toEqual([]);
   });
 
-  it('descarta espera com aguardar_ms ilegível — o nó cai no máximo, não num número inventado', () => {
+  it('discards waits with unreadable aguardar_ms; the node uses its maximum, not an invented number', () => {
     const text = '{"esperas": [{"node_id": "w1", "aguardar_ms": "amanhã", "motivo": "x"}]}';
-    expect(parsePlanoDeEsperas(text, doFluxo)).toEqual([]);
+    expect(parsePlanoDeEsperas(text, ofFlow)).toEqual([]);
   });
 
-  it('mantém a espera quando falta o motivo — o instante é o essencial, a frase é acessória', () => {
+  it('retains waits without a reason: the instant is essential, the phrase is optional', () => {
     const text = '{"esperas": [{"node_id": "w1", "aguardar_ms": 900000}]}';
-    expect(parsePlanoDeEsperas(text, doFluxo)).toEqual([
+    expect(parsePlanoDeEsperas(text, ofFlow)).toEqual([
       { node_id: 'w1', aguardar_ms: 900_000, motivo: 'the model didn\'t explain the choice' },
     ]);
   });
 
-  it('ignora a repetição do mesmo nó — a primeira proposta vale', () => {
+  it('ignores repeated nodes; the first proposal wins', () => {
     const text =
       '{"esperas": [{"node_id": "w1", "aguardar_ms": 900000, "motivo": "primeira"}, {"node_id": "w1", "aguardar_ms": 60000, "motivo": "segunda"}]}';
-    expect(parsePlanoDeEsperas(text, doFluxo)).toEqual([
+    expect(parsePlanoDeEsperas(text, ofFlow)).toEqual([
       { node_id: 'w1', aguardar_ms: 900_000, motivo: 'primeira' },
     ]);
   });
 
-  it('devolve vazio quando não há JSON algum', () => {
-    expect(parsePlanoDeEsperas('talvez semana que vem', doFluxo)).toEqual([]);
+  it('returns empty when there is no JSON', () => {
+    expect(parsePlanoDeEsperas('talvez semana que vem', ofFlow)).toEqual([]);
   });
 
-  it('devolve vazio quando o JSON não tem a lista de esperas', () => {
-    expect(parsePlanoDeEsperas('{"proposed_at": "2026-07-25T14:00:00.000Z"}', doFluxo)).toEqual([]);
+  it('returns empty when JSON lacks the waits list', () => {
+    expect(parsePlanoDeEsperas('{"proposed_at": "2026-07-25T14:00:00.000Z"}', ofFlow)).toEqual([]);
   });
 });

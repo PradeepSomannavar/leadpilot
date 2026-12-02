@@ -6,65 +6,65 @@ import { describe, expect, it } from "vitest";
 
 import { checkCompatibility, parseCatalog, parseManifest } from "@/lib/extensions/manifest";
 
-const RAIZ = join(__dirname, "..", "..");
-const DIR = join(RAIZ, "extensoes", "pacotes");
-const CATALOGO = join(RAIZ, "extensoes", "catalogo.json");
+const ROOT = join(__dirname, "..", "..");
+const DIR = join(ROOT, "extensoes", "pacotes");
+const CATALOG = join(ROOT, "extensoes", "catalogo.json");
 
-function pacotes(dir: string): string[] {
+function packages(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const caminho = join(dir, e.name);
-    if (e.isDirectory()) return pacotes(caminho);
-    return e.name.endsWith(".json") ? [caminho] : [];
+    const path = join(dir, e.name);
+    if (e.isDirectory()) return packages(path);
+    return e.name.endsWith(".json") ? [path] : [];
   });
 }
 
-const arquivos = pacotes(DIR).sort();
-const catalogo = parseCatalog(new Uint8Array(readFileSync(CATALOGO)));
+const files = packages(DIR).sort();
+const catalog = parseCatalog(new Uint8Array(readFileSync(CATALOG)));
 
-describe("catálogo de extensões", () => {
-  it("tem pelo menos um pacote — loja vazia é defeito, não estado", () => {
-    expect(arquivos.length).toBeGreaterThan(0);
-    expect(catalogo.entries.length).toBe(arquivos.length);
+describe("extensions catalog", () => {
+  it("has at least one package — empty store is a defect, not a condition", () => {
+    expect(files.length).toBeGreaterThan(0);
+    expect(catalog.entries.length).toBe(files.length);
   });
 
-  it.each(arquivos.map((a) => [a.slice(RAIZ.length + 1), a] as const))(
-    "%s é válido e compatível com ESTE host",
-    (_rotulo, caminho) => {
-      const manifest = parseManifest(new Uint8Array(readFileSync(caminho)));
+  it.each(files.map((a) => [a.slice(ROOT.length + 1), a] as const))(
+    "%s is valid and supported on THIS host",
+    (label, path) => {
+      const manifest = parseManifest(new Uint8Array(readFileSync(path)));
       const compat = checkCompatibility(manifest);
-      // Publicar pacote que o host recusa é publicar um botão que dá erro.
+
       expect(compat.reason).toBeNull();
       expect(compat.compatible).toBe(true);
     },
   );
 
-  it("o digest e o tamanho de cada entrada batem com os bytes do pacote", () => {
-    const divergentes = arquivos.filter((caminho) => {
-      const bytes = readFileSync(caminho);
+  it("the digest and size of each entry match the bytes of the packet", () => {
+    const divergentes = files.filter((path) => {
+      const bytes = readFileSync(path);
       const manifest = parseManifest(new Uint8Array(bytes));
-      const entrada = catalogo.entries.find(
+      const entry = catalog.entries.find(
         (e) => e.publisher === manifest.publisher && e.name === manifest.name,
       );
-      if (!entrada) return true;
+      if (!entry) return true;
       return (
-        entrada.sha256 !== createHash("sha256").update(bytes).digest("hex") ||
-        entrada.byte_length !== statSync(caminho).size ||
-        entrada.version !== manifest.version
+        entry.sha256 !== createHash("sha256").update(bytes).digest("hex") ||
+        entry.byte_length !== statSync(path).size ||
+        entry.version !== manifest.version
       );
     });
     expect(
-      divergentes.map((c) => c.slice(RAIZ.length + 1)),
+      divergentes.map((c) => c.slice(ROOT.length + 1)),
       "catálogo fora de dia: rode pnpm tsx scripts/gerar-catalogo-de-extensoes.ts",
     ).toEqual([]);
   });
 
-  it("toda entrada tem quem publicou — a loja afirma autoria, o pacote não", () => {
-    const semAutoria = catalogo.entries.filter((e) => !e.publisher_label);
-    expect(semAutoria.map((e) => `${e.publisher}/${e.name}`)).toEqual([]);
+  it("every entry has who published it — the store claims authorship, the package does not", () => {
+    const withoutAuthorship = catalog.entries.filter((e) => !e.publisher_label);
+    expect(withoutAuthorship.map((e) => `${e.publisher}/${e.name}`)).toEqual([]);
   });
 
-  it("a origem é https, sem credencial — e SEM CAMINHO", () => {
-    const url = new URL(catalogo.origin);
+  it("origin is https, no credential — and NO PATH", () => {
+    const url = new URL(catalog.origin);
     expect(url.protocol).toBe("https:");
     expect(url.username).toBe("");
     expect(url.search).toBe("");

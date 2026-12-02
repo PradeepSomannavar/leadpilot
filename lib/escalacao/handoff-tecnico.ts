@@ -1,21 +1,18 @@
-/**
- * Handoff causado por DERIVAÇÃO AUSENTE (#2210) — a marca que separa falha de
- * infraestrutura de decisão humana, e a reação quando a causa passa.
- */
+
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { DERIVACAO_TERMINADA } from "@/lib/messaging/media/derivable";
 import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
 
-/** Chave do objeto dentro de `conversations.metadata`. */
+
 export const CHAVE_DO_HANDOFF_TECNICO = "handoff_tecnico";
 
-/** `bot_silenced_until` do handoff formal — o mesmo valor do botão e da cron. */
-const SILENCIO_FORMAL = "infinity";
 
-/** Estados que ainda voltam ao automático (mesmo critério da cron de devolução). */
-const STATUS_QUE_VOLTA_AO_AUTOMATICO: ReadonlySet<string> = new Set([
+const SILENCE_FORMAL = "infinity";
+
+
+const STATUS_THAT_RETURN_TO_AUTOMATIC: ReadonlySet<string> = new Set([
   "open",
   "pending",
   "claimed",
@@ -25,26 +22,26 @@ const STATUS_QUE_VOLTA_AO_AUTOMATICO: ReadonlySet<string> = new Set([
 export interface MarcaDeHandoffTecnico {
   causa: "derivacao_ausente";
   message_id: string;
-  /** O `last_handoff_reason` gravado junto com a marca — ver docstring. */
+
   motivo_gravado: string;
   marcado_em: string;
   resolvido_em?: string;
 }
 
-/** A marca é escrita só quando a derivação daquela mensagem ainda estava ABERTA. */
+
 export interface MensagemComDerivacao {
   media_url: string | null;
   media_derived_status: string | null;
 }
 
-/** `ready`, `failed` e `skipped` são estados finais: não há o que esperar. */
-export function derivacaoAindaEmAberto(mensagem: MensagemComDerivacao | null | undefined): boolean {
-  if (!mensagem) return false;
-  if (!mensagem.media_url) return false;
-  return !DERIVACAO_TERMINADA.has(mensagem.media_derived_status ?? "");
+
+export function derivacaoAindaEmAberto(messageLocal: MensagemComDerivacao | null | undefined): boolean {
+  if (!messageLocal) return false;
+  if (!messageLocal.media_url) return false;
+  return !DERIVACAO_TERMINADA.has(messageLocal.media_derived_status ?? "");
 }
 
-/** #2210 — a mensagem que disparou o turno ainda tinha a derivação em aberto? */
+
 export async function derivacaoPendenteDoGatilho(
   db: { query(sql: string, params?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }> },
   tenantId: string,
@@ -58,40 +55,37 @@ export async function derivacaoPendenteDoGatilho(
         where id = $1 and organization_id = $2 and direction = 'inbound'`,
       [messageId, tenantId],
     );
-    const mensagem = rows[0] as MensagemComDerivacao | undefined;
-    if (!mensagem || !derivacaoAindaEmAberto(mensagem)) return null;
+    const messageLocal2 = rows[0] as MensagemComDerivacao | undefined;
+    if (!messageLocal2 || !derivacaoAindaEmAberto(messageLocal2)) return null;
     return { messageId };
   } catch {
     return null;
   }
 }
 
-/**
- * O corpo que `corpoDaMensagem` (get-lead-context.ts) dá a uma mídia sem
- * legenda e sem derivado: só o marcador `[tipo]`.
- */
-const SO_MARCADOR_DE_MIDIA = /^\[[a-z_]+\]$/;
 
-/** #2210 — o MOTIVO do handoff pode ter sido outro que não a falta de texto? */
-export function turnoSemPalavraDoCliente(pendentes: readonly string[] | undefined): boolean {
-  if (!pendentes || pendentes.length === 0) return false;
-  return pendentes.every((texto) => SO_MARCADOR_DE_MIDIA.test(texto.trim()));
+const ONLY_MARKER_OF_MEDIA = /^\[[a-z_]+\]$/;
+
+
+export function turnoSemPalavraDoCliente(pending: readonly string[] | undefined): boolean {
+  if (!pending || pending.length === 0) return false;
+  return pending.every((text) => ONLY_MARKER_OF_MEDIA.test(text.trim()));
 }
 
-/** `undefined`/`null`/objeto malformado → nenhuma marca (nunca devolve nada por acidente). */
+
 export function lerMarcaDeHandoffTecnico(metadata: unknown): MarcaDeHandoffTecnico | null {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
-  const marca = (metadata as Record<string, unknown>)[CHAVE_DO_HANDOFF_TECNICO];
-  if (!marca || typeof marca !== "object" || Array.isArray(marca)) return null;
-  const campos = marca as Record<string, unknown>;
-  if (typeof campos.message_id !== "string" || typeof campos.motivo_gravado !== "string") return null;
-  if (typeof campos.marcado_em !== "string") return null;
-  if (typeof campos.resolvido_em === "string") return null;
+  const mark = (metadata as Record<string, unknown>)[CHAVE_DO_HANDOFF_TECNICO];
+  if (!mark || typeof mark !== "object" || Array.isArray(mark)) return null;
+  const fields = mark as Record<string, unknown>;
+  if (typeof fields.message_id !== "string" || typeof fields.motivo_gravado !== "string") return null;
+  if (typeof fields.marcado_em !== "string") return null;
+  if (typeof fields.resolvido_em === "string") return null;
   return {
     causa: "derivacao_ausente",
-    message_id: campos.message_id,
-    motivo_gravado: campos.motivo_gravado,
-    marcado_em: campos.marcado_em,
+    message_id: fields.message_id,
+    motivo_gravado: fields.motivo_gravado,
+    marcado_em: fields.marcado_em,
   };
 }
 
@@ -115,66 +109,57 @@ export type ReacaoAposDerivacao =
       porque: "humano_assumiu" | "humano_respondeu" | "devolucao_falhou";
     };
 
-/**
- * O motivo que substitui o falso. É afirmativo: diz o que ACONTECEU, não o que
- * faltava — `last_handoff_reason` é o texto que a tela mostra a quem abre a …
- */
+
 export function motivoResolvido(quando: Date): string {
   return (
     `the missing audio transcription arrived at ${quando.toISOString()} — the handoff reason (no text transcription available) no longer applies`
   );
 }
 
-/**
- * Todo o julgamento é puro e recebe o estado da conversa na mão — é o que
- * permite testar os três casos da issue sem tocar banco.
- */
-export function decidirReacaoAposDerivacao(entrada: {
+
+export function decidirReacaoAposDerivacao(input: {
   conversa: ConversaEmHandoff;
   messageId: string;
   agora: Date;
-  /**
-   * Uma pessoa já RESPONDEU ao lead depois da marca — pelo inbox ou pelo
-   * celular. Responder não atribui a conversa (o inbox só estende o
-   */
+
   humanoRespondeuDepoisDaMarca?: boolean;
 }): ReacaoAposDerivacao {
-  const { conversa, messageId, agora } = entrada;
-  const marca = lerMarcaDeHandoffTecnico(conversa.metadata);
-  if (!marca) return { acao: "nada", porque: "sem_marca" };
-  if (marca.message_id !== messageId) return { acao: "nada", porque: "outra_mensagem" };
-  if (conversa.last_handoff_reason !== marca.motivo_gravado)
+  const { conversa: conversationLocal, messageId, agora: now } = input;
+  const markLocal = lerMarcaDeHandoffTecnico(conversationLocal.metadata);
+  if (!markLocal) return { acao: "nada", porque: "sem_marca" };
+  if (markLocal.message_id !== messageId) return { acao: "nada", porque: "outra_mensagem" };
+  if (conversationLocal.last_handoff_reason !== markLocal.motivo_gravado)
     return { acao: "nada", porque: "motivo_gravado_divergiu" };
-  if (conversa.bot_silenced_until !== SILENCIO_FORMAL)
+  if (conversationLocal.bot_silenced_until !== SILENCE_FORMAL)
     return { acao: "nada", porque: "sem_handoff_formal" };
-  if (conversa.status && !STATUS_QUE_VOLTA_AO_AUTOMATICO.has(conversa.status))
+  if (conversationLocal.status && !STATUS_THAT_RETURN_TO_AUTOMATIC.has(conversationLocal.status))
     return { acao: "nada", porque: "conversa_encerrada" };
 
-  // Quem já assumiu fica com a conversa: só o motivo é corrigido.
-  if (conversa.assigned_to_user_id || conversa.assignee_kind === "user")
-    return { acao: "corrigir_motivo", motivo: motivoResolvido(agora), porque: "humano_assumiu" };
 
-  // Quem já respondeu sem clicar em "Assumir" também está conversando: devolver
-  // poria o agente a falar por cima dele, respondendo a um áudio velho.
-  if (entrada.humanoRespondeuDepoisDaMarca)
-    return { acao: "corrigir_motivo", motivo: motivoResolvido(agora), porque: "humano_respondeu" };
+  if (conversationLocal.assigned_to_user_id || conversationLocal.assignee_kind === "user")
+    return { acao: "corrigir_motivo", motivo: motivoResolvido(now), porque: "humano_assumiu" };
+
+
+
+  if (input.humanoRespondeuDepoisDaMarca)
+    return { acao: "corrigir_motivo", motivo: motivoResolvido(now), porque: "humano_respondeu" };
 
   return { acao: "devolver" };
 }
 
-type ConversaLida = ConversaEmHandoff & {
+type ReadConversation = ConversaEmHandoff & {
   id: string;
   organization_id: string | null;
   contact_id: string | null;
   channel_session_id: string | null;
 };
 
-const ATOR = { type: "webhook_source", id: "worker:media-derive" } as const;
+const ACTOR = { type: "webhook_source", id: "worker:media-derive" } as const;
 
-/** Chamada pelo worker DEPOIS de gravar `media_derived_status = 'ready'`. */
+
 export async function reagirAConclusaoDeDerivacao(
   admin: SupabaseClient,
-  entrada: {
+  inputLocal: {
     organizationId: string;
     conversationId: string;
     messageId: string;
@@ -182,8 +167,8 @@ export async function reagirAConclusaoDeDerivacao(
     agora?: Date;
   },
 ): Promise<ReacaoAposDerivacao> {
-  const { organizationId, conversationId, messageId, requestId } = entrada;
-  const agora = entrada.agora ?? new Date();
+  const { organizationId, conversationId, messageId, requestId } = inputLocal;
+  const nowLocal = inputLocal.agora ?? new Date();
   try {
     const { data, error } = await admin
       .from("conversations")
@@ -197,64 +182,61 @@ export async function reagirAConclusaoDeDerivacao(
       logger.warn("handoff-tecnico: nao consegui ler a conversa", { error: error.message });
       return { acao: "nada", porque: "erro_de_leitura" };
     }
-    const conversa = data as ConversaLida | null;
-    if (!conversa) return { acao: "nada", porque: "conversa_inexistente" };
+    const conversationLocal2 = data as ReadConversation | null;
+    if (!conversationLocal2) return { acao: "nada", porque: "conversa_inexistente" };
 
-    const marca = lerMarcaDeHandoffTecnico(conversa.metadata);
-    const humanoRespondeuDepoisDaMarca =
-      marca !== null && (await humanoRespondeuDepoisDe(admin, organizationId, conversationId, marca.marcado_em));
-    const decisao = decidirReacaoAposDerivacao({ conversa, messageId, agora, humanoRespondeuDepoisDaMarca });
-    if (decisao.acao === "nada") return decisao;
+    const markLocal2 = lerMarcaDeHandoffTecnico(conversationLocal2.metadata);
+    const humanRepliedAfterFromMark =
+      markLocal2 !== null && (await humanRepliedAfterOf(admin, organizationId, conversationId, markLocal2.marcado_em));
+    const decision = decidirReacaoAposDerivacao({ conversa: conversationLocal2, messageId, agora: nowLocal, humanoRespondeuDepoisDaMarca: humanRepliedAfterFromMark });
+    if (decision.acao === "nada") return decision;
 
-    if (decisao.acao === "devolver") {
-      let devolvido = false;
+    if (decision.acao === "devolver") {
+      let returned = false;
       try {
         const r = await devolverAtendimentoAoAgente(
-          { supabase: admin, organizationId, actor: ATOR, requestId },
+          { supabase: admin, organizationId, actor: ACTOR, requestId },
           { conversationId },
         );
-        devolvido = r.ok;
-      } catch (erro) {
+        returned = r.ok;
+      } catch (errorLocal) {
         logger.warn("handoff-tecnico: devolucao lancou", {
           conversationId,
-          erro: erro instanceof Error ? erro.message : String(erro),
+          erro: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
         });
       }
-      if (devolvido) {
-        await gravarResolucao(admin, conversa, marca, agora, true);
-        await reenfileirarTurno(admin, { organizationId, conversation: conversa, messageId, requestId });
+      if (returned) {
+        await recordResolution(admin, conversationLocal2, markLocal2, nowLocal, true);
+        await reenqueueTurn(admin, { organizationId, conversation: conversationLocal2, messageId, requestId });
         return { acao: "devolver" };
       }
       // A devolução não saiu (conflito de atribuição, senha/booking, trava): o
       // handoff fica, mas o motivo não pode continuar mentindo.
-      const motivo = motivoResolvido(agora);
-      await corrigirMotivo(admin, conversationId, organizationId, motivo);
-      await gravarResolucao(admin, conversa, marca, agora, false);
-      return { acao: "corrigir_motivo", motivo, porque: "devolucao_falhou" };
+      const reason = motivoResolvido(nowLocal);
+      await correctReason(admin, conversationId, organizationId, reason);
+      await recordResolution(admin, conversationLocal2, markLocal2, nowLocal, false);
+      return { acao: "corrigir_motivo", motivo: reason, porque: "devolucao_falhou" };
     }
 
-    await corrigirMotivo(admin, conversationId, organizationId, decisao.motivo);
-    await gravarResolucao(admin, conversa, marca, agora, false);
-    return decisao;
-  } catch (erro) {
+    await correctReason(admin, conversationId, organizationId, decision.motivo);
+    await recordResolution(admin, conversationLocal2, markLocal2, nowLocal, false);
+    return decision;
+  } catch (errorLocal2) {
     logger.warn("handoff-tecnico: reacao nao aconteceu", {
       conversationId,
       messageId,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: errorLocal2 instanceof Error ? errorLocal2.message : String(errorLocal2),
     });
     return { acao: "nada", porque: "erro" };
   }
 }
 
-/**
- * Saiu mensagem de GENTE para o lead depois da marca? `sent_via` `user` é o
- * inbox;
- */
-async function humanoRespondeuDepoisDe(
+
+async function humanRepliedAfterOf(
   admin: SupabaseClient,
   organizationId: string,
   conversationId: string,
-  marcadoEm: string,
+  markedIn: string,
 ): Promise<boolean> {
   const { data, error } = await admin
     .from("messages")
@@ -263,7 +245,7 @@ async function humanoRespondeuDepoisDe(
     .eq("conversation_id", conversationId)
     .eq("direction", "outbound")
     .in("sent_via", ["user", "external_device"])
-    .gt("created_at", marcadoEm)
+    .gt("created_at", markedIn)
     .limit(1);
   if (error) {
     logger.warn("handoff-tecnico: nao consegui saber se um humano respondeu", { error: error.message });
@@ -272,58 +254,58 @@ async function humanoRespondeuDepoisDe(
   return (data ?? []).length > 0;
 }
 
-async function corrigirMotivo(
+async function correctReason(
   admin: SupabaseClient,
   conversationId: string,
   organizationId: string,
-  motivo: string,
+  reasonLocal: string,
 ): Promise<void> {
   const { error } = await admin
     .from("conversations")
-    .update({ last_handoff_reason: motivo })
+    .update({ last_handoff_reason: reasonLocal })
     .eq("id", conversationId)
     .eq("organization_id", organizationId);
   if (error) logger.warn("handoff-tecnico: motivo nao corrigido", { error: error.message });
 }
 
-/** `resolvido_em` marca que a reação já rodou — uma segunda derivação não repete. */
-async function gravarResolucao(
+
+async function recordResolution(
   admin: SupabaseClient,
-  conversa: ConversaLida,
-  marca: MarcaDeHandoffTecnico | null,
+  conversationLocal3: ReadConversation,
+  markLocal3: MarcaDeHandoffTecnico | null,
   quando: Date,
-  devolvido: boolean,
+  returnedLocal: boolean,
 ): Promise<void> {
-  if (!marca) return;
+  if (!markLocal3) return;
   const metadata = {
-    ...((conversa.metadata && typeof conversa.metadata === "object"
-      ? conversa.metadata
+    ...((conversationLocal3.metadata && typeof conversationLocal3.metadata === "object"
+      ? conversationLocal3.metadata
       : {}) as Record<string, unknown>),
     [CHAVE_DO_HANDOFF_TECNICO]: {
-      ...marca,
+      ...markLocal3,
       resolvido_em: quando.toISOString(),
-      ...(devolvido ? { devolvido: true } : {}),
+      ...(returnedLocal ? { devolvido: true } : {}),
     },
   };
   const { error } = await admin
     .from("conversations")
     .update({ metadata })
-    .eq("id", conversa.id)
-    .eq("organization_id", conversa.organization_id ?? "");
+    .eq("id", conversationLocal3.id)
+    .eq("organization_id", conversationLocal3.organization_id ?? "");
   if (error) logger.warn("handoff-tecnico: marca nao resolvida", { error: error.message });
 }
 
-/** Enfileira o turno que não aconteceu. */
-async function reenfileirarTurno(
+
+async function reenqueueTurn(
   admin: SupabaseClient,
-  entrada: {
+  inputLocal2: {
     organizationId: string;
-    conversation: ConversaLida;
+    conversation: ReadConversation;
     messageId: string;
     requestId: string;
   },
 ): Promise<void> {
-  const { organizationId, conversation, messageId, requestId } = entrada;
+  const { organizationId, conversation, messageId, requestId } = inputLocal2;
   const { error } = await admin.rpc("emit_event", {
     p_event_type: "ai_agent.dispatch_requested",
     p_entity_kind: "message",

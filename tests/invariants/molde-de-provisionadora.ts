@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/** Uma função `public.fn_<modulo>_provisionar()` como o catálogo a descreve. */
+
 export interface Provisionadora {
-  /** `fn_financeiro_provisionar()` — assinatura sem espaços, como `regprocedure` a imprime. */
+
   readonly assinatura: string;
   readonly nome: string;
   readonly qtdParametros: number;
   readonly securityDefiner: boolean;
   readonly dono: string;
-  /** `proacl` cru; string vazia quando `proacl is null` (o ACL padrão). */
+
   readonly acl: string;
   readonly aclPadrao: boolean;
   readonly anonExecuta: boolean;
@@ -24,21 +24,21 @@ export interface Violacao {
   readonly detalhe: string;
 }
 
-const SEPARADOR = "";
+const SEPARATOR = "";
 
-/** Toda `fn_<algo>_provisionar` de `public`, com o que as três regras da D4 pedem. */
+
 export function provisionadorasDoCatalogo(): Provisionadora[] {
   const out = sql(`
     select p.oid::regprocedure::text
-           || '${SEPARADOR}' || p.proname
-           || '${SEPARADOR}' || p.pronargs::text
-           || '${SEPARADOR}' || p.prosecdef::text
-           || '${SEPARADOR}' || pg_get_userbyid(p.proowner)
-           || '${SEPARADOR}' || coalesce(array_to_string(p.proacl, ' '), '')
-           || '${SEPARADOR}' || (p.proacl is null)::text
-           || '${SEPARADOR}' || has_function_privilege('anon', p.oid, 'EXECUTE')::text
-           || '${SEPARADOR}' || has_function_privilege('authenticated', p.oid, 'EXECUTE')::text
-           || '${SEPARADOR}' || has_function_privilege('service_role', p.oid, 'EXECUTE')::text
+           || '${SEPARATOR}' || p.proname
+           || '${SEPARATOR}' || p.pronargs::text
+           || '${SEPARATOR}' || p.prosecdef::text
+           || '${SEPARATOR}' || pg_get_userbyid(p.proowner)
+           || '${SEPARATOR}' || coalesce(array_to_string(p.proacl, ' '), '')
+           || '${SEPARATOR}' || (p.proacl is null)::text
+           || '${SEPARATOR}' || has_function_privilege('anon', p.oid, 'EXECUTE')::text
+           || '${SEPARATOR}' || has_function_privilege('authenticated', p.oid, 'EXECUTE')::text
+           || '${SEPARATOR}' || has_function_privilege('service_role', p.oid, 'EXECUTE')::text
       from pg_proc p
       join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public'
@@ -49,8 +49,8 @@ export function provisionadorasDoCatalogo(): Provisionadora[] {
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l !== "")
-    .map((linha) => {
-      const c = linha.split(SEPARADOR);
+    .map((row) => {
+      const c = row.split(SEPARATOR);
       return {
         assinatura: (c[0] ?? "").replace(/\s+/g, ""),
         nome: c[1] ?? "",
@@ -66,13 +66,13 @@ export function provisionadorasDoCatalogo(): Provisionadora[] {
     });
 }
 
-/** O corpo (`prosrc`) de uma provisionadora, pelo nome. */
-export function corpoDaProvisionadora(nome: string): string {
+
+export function corpoDaProvisionadora(name: string): string {
   return sql(`select p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-               where n.nspname = 'public' and p.proname = '${nome}';`);
+               where n.nspname = 'public' and p.proname = '${name}';`);
 }
 
-/** Toda tabela/visão que EXISTE em `public` agora. */
+
 export function relacoesDePublic(): string[] {
   return sql(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
                where n.nspname = 'public' and c.relkind in ('r','p','v','m','f') order by 1;`)
@@ -81,10 +81,10 @@ export function relacoesDePublic(): string[] {
     .filter((l) => l !== "");
 }
 
-export function alvosDeEscritaNoCorpo(corpo: string): string[] {
+export function alvosDeEscritaNoCorpo(body: string): string[] {
   const ID = `"?([a-zA-Z_][a-zA-Z0-9_$]*)"?`;
   const PUB = `(?:"?public"?\\s*\\.\\s*)?`;
-  const padroes: RegExp[] = [
+  const defaults: RegExp[] = [
     new RegExp(`\\binsert\\s+into\\s+(?:only\\s+)?${PUB}${ID}`, "gi"),
     new RegExp(`\\bupdate\\s+(?:only\\s+)?${PUB}${ID}\\s+set\\b`, "gi"),
     new RegExp(`\\bdelete\\s+from\\s+(?:only\\s+)?${PUB}${ID}`, "gi"),
@@ -101,19 +101,19 @@ export function alvosDeEscritaNoCorpo(corpo: string): string[] {
     new RegExp(`\\b(?:grant|revoke)\\b[^;']{0,200}?\\bon\\s+(?:table\\s+)?${PUB}${ID}`, "gi"),
     new RegExp(`\\bcomment\\s+on\\s+table\\s+${PUB}${ID}`, "gi"),
   ];
-  const achados = new Set<string>();
-  for (const p of padroes) {
-    for (const m of corpo.matchAll(p)) {
-      const nome = (m[1] ?? "").toLowerCase();
-      if (nome !== "") achados.add(nome);
+  const found = new Set<string>();
+  for (const p of defaults) {
+    for (const m of body.matchAll(p)) {
+      const name = (m[1] ?? "").toLowerCase();
+      if (name !== "") found.add(name);
     }
   }
-  return [...achados].sort();
+  return [...found].sort();
 }
 
 export function violacoesDaForma(
   p: Provisionadora,
-  tabelasDoModulo: readonly string[] = [],
+  tablesOfModule: readonly string[] = [],
 ): Violacao[] {
   const v: Violacao[] = [];
 
@@ -128,11 +128,11 @@ export function violacoesDaForma(
     });
   }
 
-  const entradas = p.acl.split(/\s+/).filter((e) => e !== "");
-  const grantees = entradas.map((e) => e.split("=")[0] ?? "");
-  const publicoNoAcl = grantees.some((g) => g === "");
-  const permitidos = new Set([p.dono, "service_role"]);
-  const indevidos = grantees.filter((g) => g !== "" && !permitidos.has(g));
+  const entries = p.acl.split(/\s+/).filter((e) => e !== "");
+  const grantees = entries.map((e) => e.split("=")[0] ?? "");
+  const publicInAcl = grantees.some((g) => g === "");
+  const allowed = new Set([p.dono, "service_role"]);
+  const indevidos = grantees.filter((g) => g !== "" && !allowed.has(g));
 
   if (p.aclPadrao) {
     v.push({
@@ -144,7 +144,7 @@ export function violacoesDaForma(
         "public, anon, authenticated;` E `grant execute on function … to service_role;`.",
     });
   }
-  if (publicoNoAcl) {
+  if (publicInAcl) {
     v.push({
       fn: p.assinatura,
       regra: "execute só de service_role",
@@ -174,8 +174,8 @@ export function violacoesDaForma(
       detalhe: "`authenticated` EXECUTA (privilégio efetivo): qualquer usuário logado cria tabela.",
     });
   }
-  // O controle positivo, sem o qual "revogue de todo mundo" passaria nas regras
-  // acima e quebraria a instalação do módulo — o jeito trivial de ficar verde.
+
+
   if (!p.serviceRoleExecuta) {
     v.push({
       fn: p.assinatura,
@@ -186,17 +186,17 @@ export function violacoesDaForma(
     });
   }
 
-  const doModulo = new Set(tabelasDoModulo.map((t) => t.toLowerCase()));
-  const nucleo = new Set(relacoesDePublic().map((t) => t.toLowerCase()));
-  const deFora = alvosDeEscritaNoCorpo(corpoDaProvisionadora(p.nome)).filter(
-    (t) => nucleo.has(t) && !doModulo.has(t),
+  const ofModule = new Set(tablesOfModule.map((t) => t.toLowerCase()));
+  const core = new Set(relacoesDePublic().map((t) => t.toLowerCase()));
+  const ofOut = alvosDeEscritaNoCorpo(corpoDaProvisionadora(p.nome)).filter(
+    (t) => core.has(t) && !ofModule.has(t),
   );
-  if (deFora.length > 0) {
+  if (ofOut.length > 0) {
     v.push({
       fn: p.assinatura,
       regra: "corpo não escreve fora do módulo",
       detalhe:
-        `escreve/altera tabela que já existe sem o módulo: ${deFora.join(", ")}. ` +
+        `escreve/altera tabela que já existe sem o módulo: ${ofOut.join(", ")}. ` +
         `O corpo de uma provisionadora é o schema DELA (ADR D2) — chave estrangeira para o ` +
         `núcleo é esperada, mexer no núcleo não é.`,
     });
@@ -206,14 +206,14 @@ export function violacoesDaForma(
 }
 
 export interface MoldeOpcoes {
-  /** O `<modulo>` de `public.fn_<modulo>_provisionar()`. */
+
   readonly modulo: string;
-  /** As tabelas que a provisionadora promete criar, exatamente. */
+
   readonly tabelas: readonly string[];
   readonly protecaoPropria?: readonly string[];
 }
 
-interface EstadoDaTabela {
+interface StateOfTable {
   readonly tabela: string;
   readonly rls: boolean;
   readonly anon: boolean;
@@ -221,9 +221,9 @@ interface EstadoDaTabela {
   readonly travasDeSuporte: number;
 }
 
-function estadoDas(tabelas: readonly string[]): EstadoDaTabela[] {
-  if (tabelas.length === 0) return [];
-  const lista = tabelas.map((t) => `'${t}'`).join(",");
+function stateOf(tables: readonly string[]): StateOfTable[] {
+  if (tables.length === 0) return [];
+  const list = tables.map((t) => `'${t}'`).join(",");
   return sql(`
     select c.relname
         || E'\t' || c.relrowsecurity::text
@@ -237,16 +237,16 @@ function estadoDas(tabelas: readonly string[]): EstadoDaTabela[] {
         || E'\t' || (select count(*) from pg_policy p
                       where p.polrelid = c.oid and p.polname like 'support\\_write\\_%')::text
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'public' and c.relkind = 'r' and c.relname in (${lista})
+     where n.nspname = 'public' and c.relkind = 'r' and c.relname in (${list})
      order by 1;
   `)
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l !== "")
-    .map((linha) => {
-      const [tabela, rls, anon, iso, travas] = linha.split("\t");
+    .map((row) => {
+      const [table, rls, anon, iso, travas] = row.split("\t");
       return {
-        tabela: tabela ?? "",
+        tabela: table ?? "",
         rls: rls === "true",
         anon: anon === "true",
         isolamento: iso === "true",
@@ -255,10 +255,10 @@ function estadoDas(tabelas: readonly string[]): EstadoDaTabela[] {
     });
 }
 
-/** Impressão digital do NÚCLEO: tudo que a provisionadora não pode ter mexido. */
-function impressaoDoNucleo(excluir: readonly string[]): string {
-  const fora =
-    excluir.length > 0 ? `and c.relname not in (${excluir.map((t) => `'${t}'`).join(",")})` : "";
+
+function impressionOfCore(deleteValue: readonly string[]): string {
+  const outside =
+    deleteValue.length > 0 ? `and c.relname not in (${deleteValue.map((t) => `'${t}'`).join(",")})` : "";
   return sql(`
     select string_agg(linha, E'\n' order by linha) from (
       select 'T|' || c.relname || '|' || c.relrowsecurity::text
@@ -266,70 +266,70 @@ function impressaoDoNucleo(excluir: readonly string[]): string {
              || '|' || coalesce((select string_agg(p.polname, ',' order by p.polname)
                                    from pg_policy p where p.polrelid = c.oid), '') as linha
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname = 'public' and c.relkind = 'r' ${fora}
+       where n.nspname = 'public' and c.relkind = 'r' ${outside}
       union all
       select 'C|' || c.relname || '|' || a.attname || '|' || format_type(a.atttypid, a.atttypmod)
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
         join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-       where n.nspname = 'public' and c.relkind = 'r' ${fora}
+       where n.nspname = 'public' and c.relkind = 'r' ${outside}
     ) s;
   `);
 }
 
-export function moldeDeProvisionadora(opcoes: MoldeOpcoes): void {
-  const nome = `fn_${opcoes.modulo}_provisionar`;
-  const propria = new Set((opcoes.protecaoPropria ?? []).map((t) => t.toLowerCase()));
+export function moldeDeProvisionadora(options: MoldeOpcoes): void {
+  const name = `fn_${options.modulo}_provisionar`;
+  const own = new Set((options.protecaoPropria ?? []).map((t) => t.toLowerCase()));
 
-  describe(`provisionadora do módulo ${opcoes.modulo}`, () => {
-    it("existe, é SECURITY DEFINER e o catálogo a enxerga", () => {
-      const achada = provisionadorasDoCatalogo().find((p) => p.nome === nome);
+  describe(`module provisioner ${options.modulo}`, () => {
+    it("exists, it is SECURITY DEFINER and the catalog sees it", () => {
+      const foundLocal = provisionadorasDoCatalogo().find((p) => p.nome === name);
       expect(
-        achada,
-        `public.${nome}() não existe. A ADR-0002 (D2) põe o schema do módulo no corpo dela; ` +
+        foundLocal,
+        `public.${name}() não existe. A ADR-0002 (D2) põe o schema do módulo no corpo dela; ` +
           `a migration cria a FUNÇÃO, não as tabelas.`,
       ).toBeDefined();
       expect(
-        achada?.securityDefiner,
-        `${nome} não é SECURITY DEFINER — quem instala o módulo é o service_role, que não é ` +
+        foundLocal?.securityDefiner,
+        `${name} não é SECURITY DEFINER — quem instala o módulo é o service_role, que não é ` +
           `dono das tabelas e não consegue criar nenhuma sem a definer.`,
       ).toBe(true);
     });
 
-    it("respeita as três regras de forma da D4", () => {
-      const p = provisionadorasDoCatalogo().find((x) => x.nome === nome);
-      if (p === undefined) throw new Error(`${nome} não existe — ver o caso acima`);
-      expect(violacoesDaForma(p, opcoes.tabelas)).toEqual([]);
+    it("respects the three form rules of D4", () => {
+      const p = provisionadorasDoCatalogo().find((x) => x.nome === name);
+      if (p === undefined) throw new Error(`${name} não existe — ver o caso acima`);
+      expect(violacoesDaForma(p, options.tabelas)).toEqual([]);
     });
 
-    it("provisionar cria exatamente as tabelas declaradas, e o núcleo fica intocado", () => {
-      const antesDoNucleo = impressaoDoNucleo(opcoes.tabelas);
-      const existiamAntes = estadoDas(opcoes.tabelas).map((e) => e.tabela);
+    it("provisioning creates exactly the declared tables, and the core is untouched", () => {
+      const beforeOfCore = impressionOfCore(options.tabelas);
+      const existedBefore = stateOf(options.tabelas).map((e) => e.tabela);
       expect(
-        existiamAntes,
-        `as tabelas de ${opcoes.modulo} já existem antes de provisionar — o molde precisa de um ` +
+        existedBefore,
+        `as tabelas de ${options.modulo} já existem antes de provisionar — o molde precisa de um ` +
           `banco SEM o módulo instalado (o setupFile dá um por arquivo). Alguém as pôs no baseline?`,
       ).toEqual([]);
 
-      sql(`select public.${nome}();`);
+      sql(`select public.${name}();`);
 
-      const depois = estadoDas(opcoes.tabelas);
+      const after = stateOf(options.tabelas);
       expect(
-        depois.map((e) => e.tabela).sort(),
+        after.map((e) => e.tabela).sort(),
         "provisionar não criou exatamente as tabelas declaradas",
-      ).toEqual([...opcoes.tabelas].map((t) => t.toLowerCase()).sort());
+      ).toEqual([...options.tabelas].map((t) => t.toLowerCase()).sort());
 
       expect(
-        impressaoDoNucleo(opcoes.tabelas),
+        impressionOfCore(options.tabelas),
         "o núcleo mudou depois de provisionar — coluna, policy, ACL ou RLS de tabela que não é " +
           "do módulo. É a regra 3 da D4 medida pelo EFEITO, não pelo texto do corpo.",
-      ).toEqual(antesDoNucleo);
+      ).toEqual(beforeOfCore);
     });
 
-    it("toda tabela provisionada nasce protegida", () => {
-      sql(`select public.${nome}();`);
-      const desprotegidas = estadoDas(opcoes.tabelas).filter((e) => {
+    it("every provisioned table is born protected", () => {
+      sql(`select public.${name}();`);
+      const desprotegidas = stateOf(options.tabelas).filter((e) => {
         if (!e.rls || e.anon) return true;
-        if (propria.has(e.tabela)) return false;
+        if (own.has(e.tabela)) return false;
         return !e.isolamento || e.travasDeSuporte !== 3;
       });
       expect(
@@ -340,15 +340,15 @@ export function moldeDeProvisionadora(opcoes: MoldeOpcoes): void {
       ).toEqual([]);
     });
 
-    it("provisionar de novo não muda nada (idempotência)", () => {
-      sql(`select public.${nome}();`);
-      const antes = impressaoDoNucleo([]);
-      sql(`select public.${nome}();`);
+    it("Provisioning again doesn't change anything (idempotence)", () => {
+      sql(`select public.${name}();`);
+      const before = impressionOfCore([]);
+      sql(`select public.${name}();`);
       expect(
-        impressaoDoNucleo([]),
+        impressionOfCore([]),
         "a segunda chamada mudou o catálogo. O apêndice do baseline e a cadeia de migrations " +
           "chamam a provisionadora a cada atualização (ADR-0002 D6): ela tem que convergir.",
-      ).toEqual(antes);
+      ).toEqual(before);
     });
   });
 }

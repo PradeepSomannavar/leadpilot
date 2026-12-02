@@ -199,13 +199,13 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
       idempotent: !result.triggered && result.reason === "idempotent_5s",
       // ⚠️ MUDOU. A frase anterior mandava avisar o cliente DEPOIS de o
       // orquestrador já ter avisado (ele manda a mensagem no passo 0), então o …
-      next_action: proximoPasso(result),
+      next_action: nextStep(result),
     };
   },
 };
 
 /** O que o agente externo faz A SEGUIR — derivado do desfecho real, nunca fixo. */
-function proximoPasso(result: TriggerHandoffResult): string {
+function nextStep(result: TriggerHandoffResult): string {
   if (!result.triggered) {
     return "The conversation didn't leave automated support — end the turn and don't promise the customer anything.";
   }
@@ -218,12 +218,12 @@ function proximoPasso(result: TriggerHandoffResult): string {
 }
 
 /** O `reason` que o agente externo mandou, reduzido ao vocabulário DESTE motor. */
-function motivoDoAgenteExterno(texto: string | null | undefined): HandoffReason {
-  const codigo = motivoCodigoDoTexto(texto);
-  return codigo === "suspected_optout" ||
-    codigo === "caso_escalado" ||
-    codigo === "verificacao_manual" ||
-    codigo === "restricao_comercial"
+function motivoDoAgenteExterno(text: string | null | undefined): HandoffReason {
+  const code = motivoCodigoDoTexto(text);
+  return code === "suspected_optout" ||
+    code === "caso_escalado" ||
+    code === "verificacao_manual" ||
+    code === "restricao_comercial"
     ? "low_confidence"
-    : codigo;
+    : code;
 }

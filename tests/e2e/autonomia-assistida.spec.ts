@@ -21,14 +21,13 @@ const orgs: string[] = [],
 test.use({ trace: "on", timezoneId: "America/Sao_Paulo", viewport: { width: 1440, height: 1000 } });
 test.describe.configure({ timeout: 180_000 });
 async function insert(table: string, value: Record<string, unknown>) {
-  const { data, error } = await db.from(table).insert(value).select("id").single();
+  const { data: date, error } = await db.from(table).insert(value).select("id").single();
   if (error) throw error;
-  return data.id as string;
+  return date.id as string;
 }
 async function fixture(pool: pg.Pool, systemPrompt = "Ajude com informações confirmadas.") {
   expect(["127.0.0.1", "localhost"]).toContain(new URL(credentials.dbUrl).hostname);
   expect(process.env.INTERNAL_AGENT_RUN_STUB).toBe("true");
-  // O QA não sobe o worker: reproduzir seu bootstrap idempotente, sem mover ponteiro existente.
   await seedPlatformPlaybook(pool);
   const email = `autonomia-ui-${randomUUID()}@invariant.test`;
   const result = await db.auth.admin.createUser({ email, password, email_confirm: true });
@@ -201,38 +200,37 @@ async function receiver() {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ id: randomUUID() }));
   });
-  await new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolves, reject) => {
     server.once("error", reject);
-    server.listen(Number(target.port), target.hostname, resolve);
+    server.listen(Number(target.port), target.hostname, resolves);
   });
   return {
     bodies,
     close: async () => {
       server.closeAllConnections();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await new Promise<void>((resolves) => server.close(() => resolves()));
     },
   };
 }
 const panel = (page: Page) => page.locator('section[aria-label="Assistência do agente"]');
-const botaoSugerir = (page: Page) =>
+const buttonSugerir = (page: Page) =>
   page.getByRole("button", { name: "Suggest reply", exact: true });
 async function generate(page: Page) {
   const response = page.waitForResponse(
     (r) => r.url().endsWith("/draft-reply") && r.request().method() === "POST",
   );
-  await botaoSugerir(page).click();
+  await buttonSugerir(page).click();
   const r = await response;
   expect(r.status(), await r.text()).toBe(200);
   await expect(panel(page).getByText("Suggestion to review", { exact: true })).toBeVisible();
   return (await r.json()).data.draft_id as string;
 }
-async function deliver(f: Fixture, draft: string, pool: pg.Pool, esperado: "sent" | "approved" = "sent") {
+async function deliver(f: Fixture, draft: string, pool: pg.Pool, expected: "sent" | "approved" = "sent") {
   const { rows } = await pool.query(
     "update job_queue j set status='running',locked_by='autonomia-browser',locked_at=clock_timestamp(),attempts=attempts+1 from ai_reply_drafts d where d.organization_id=$1 and d.id=$2 and j.organization_id=d.organization_id and j.id=d.send_job_id and j.status='pending' returning j.*,j.locked_at::text claim_acquired_at",
     [f.org, draft],
   );
   expect(rows).toHaveLength(1);
-  // Only acquisition is fixture-controlled; the canonical consumer, ledger and HTTP execute.
   await createApprovedReplyHandler({
     crmCfg: { supabase: db },
     log: { info() {}, warn() {}, error() {} },
@@ -245,7 +243,7 @@ async function deliver(f: Fixture, draft: string, pool: pg.Pool, esperado: "sent
         draft,
       ])
     ).rows[0].status,
-  ).toBe(esperado);
+  ).toBe(expected);
   return rows[0].id as string;
 }
 test.afterAll(async () => {
@@ -258,7 +256,7 @@ test.afterAll(async () => {
     if (r.error) throw r.error;
   }
 });
-test("testa sem enviar, pausa preserva publicação e duas aprovações entregam texto revisado sem silenciar assistência", async ({
+test("tests without sending, pause preserves publication and two approvals deliver revised text without silencing assistance", async ({
   page,
 }, info) => {
   const pool = new pg.Pool({ connectionString: credentials.dbUrl, max: 5 }),
@@ -335,7 +333,7 @@ test("testa sem enviar, pausa preserva publicação e duas aprovações entregam
       "o bloco 'Assistência do agente' continuou ocupando a faixa sem rascunho",
     ).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Approve and send" })).toHaveCount(0);
-    await expect(botaoSugerir(page)).toBeVisible();
+    await expect(buttonSugerir(page)).toBeVisible();
     await inbound(f, "Obrigada, pode continuar");
     const second = await generate(page);
     await panel(page)
@@ -364,7 +362,6 @@ test("testa sem enviar, pausa preserva publicação e duas aprovações entregam
         )
       ).rows[0],
     ).toEqual({ force_human: true, ai_authorized_at: null });
-    // Uma nova entrada cria outra candidata; repetir no mesmo contexto devolve o recibo já enviado.
     await inbound(f, "Tenho mais uma pergunta sobre o atendimento");
     const third = await generate(page);
     expect(third).not.toBe(second);
@@ -408,7 +405,7 @@ test("testa sem enviar, pausa preserva publicação e duas aprovações entregam
 });
 
 
-test("pedido humano recupera o silêncio inicial e a aprovação mantém o veto de ritmo", async ({
+test("human request recovers initial silence and approval maintains pace veto", async ({
   page,
 }, info) => {
   test.setTimeout(120_000);
@@ -476,10 +473,8 @@ test("pedido humano recupera o silêncio inicial e a aprovação mantém o veto 
     });
 
     await expect(panel(page)).toHaveCount(0);
-    await expect(botaoSugerir(page)).toBeVisible();
+    await expect(buttonSugerir(page)).toBeVisible();
 
-    // Nova mensagem, nova revisão humana. O limite permanece fixo; consumo
-    // concorrente do número pode mudar sem invalidar o contexto da conversa.
     await inbound(f, "Pode continuar com mais informações?");
     const second = await generate(page);
     const approvedAgain = page.waitForResponse(
@@ -509,17 +504,15 @@ test("pedido humano recupera o silêncio inicial e a aprovação mantém o veto 
       [f.org, f.conversation],
     );
     expect(after.rows).toEqual([{ n: 1 }]);
-    // Janela aberta de novo (null = a de disparo, 0h-24h) com o teto ainda
-    // estourado: a resposta aprovada SAI — é a decisão 246 (A).
     await pool.query(
       "update channel_knobs set resposta_start_hour=null, resposta_end_hour=null where organization_id=$1 and channel_session_id=$2",
       [f.org, f.channel],
     );
-    const disparos = await pool.query<{ n: number }>(
+    const sends = await pool.query<{ n: number }>(
       "select count(*)::int n from pacing_ledger where organization_id=$1 and channel_session_id=$2 and not resposta",
       [f.org, f.channel],
     );
-    expect(disparos.rows).toEqual([{ n: 2 }]);
+    expect(sends.rows).toEqual([{ n: 2 }]);
     await deliver(f, second, pool, "sent");
     expect(channel.bodies).toHaveLength(2);
     writeFileSync(info.outputPath("pedido-humano-recibo.json"), JSON.stringify({

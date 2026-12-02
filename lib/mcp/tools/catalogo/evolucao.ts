@@ -1,4 +1,4 @@
-/** Capacidades de EVOLUCAO — o que a empresa ja sabe e o que o agente aprende. */
+
 import { declararTools } from "./tipos";
 
 export const TOOLS_EVOLUCAO = declararTools([

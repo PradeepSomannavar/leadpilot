@@ -7,11 +7,11 @@ import type { ConversationWithContact } from "@/hooks/inbox/useConversationsReal
 import type { EnderecoDaResposta } from "@/hooks/inbox/useEnderecoDaResposta";
 
 const closeMutate = vi.hoisted(() => vi.fn());
-const arquivarMutate = vi.hoisted(() => vi.fn());
+const archiveMutate = vi.hoisted(() => vi.fn());
 const startCall = vi.hoisted(() => vi.fn());
 const claimMutate = vi.hoisted(() => vi.fn());
-const resposta = vi.hoisted(() => ({ endereco: undefined as EnderecoDaResposta | undefined }));
-const iaComDonoMutate = vi.hoisted(() => vi.fn());
+const response = vi.hoisted(() => ({ endereco: undefined as EnderecoDaResposta | undefined }));
+const aiWithOwnerMutate = vi.hoisted(() => vi.fn());
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", support: null } }),
@@ -25,7 +25,7 @@ vi.mock("@/hooks/inbox/useReleaseConversation", () => ({
 vi.mock("@/hooks/inbox/useCloseConversation", () => ({
   useCloseConversation: () => ({ mutate: closeMutate, isPending: false }),
   useReopenConversation: () => ({ mutate: vi.fn(), isPending: false }),
-  useArchiveConversation: () => ({ mutate: arquivarMutate, isPending: false }),
+  useArchiveConversation: () => ({ mutate: archiveMutate, isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useResumeAiAttendance", () => ({
   useResumeAiAttendance: () => ({ mutate: vi.fn(), isPending: false }),
@@ -33,9 +33,8 @@ vi.mock("@/hooks/inbox/useResumeAiAttendance", () => ({
 vi.mock("@/hooks/inbox/usePauseAiAttendance", () => ({
   usePauseAiAttendance: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// "IA com o dono" (#3967) usa `useMutation`: sem o mock, exigiria QueryClientProvider.
 vi.mock("@/hooks/inbox/useIaComDono", () => ({
-  useIaComDono: () => ({ mutate: iaComDonoMutate, isPending: false }),
+  useIaComDono: () => ({ mutate: aiWithOwnerMutate, isPending: false }),
 }));
 vi.mock("@/hooks/contacts/usePersonalContact", () => ({
   useMarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
@@ -45,25 +44,17 @@ vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
   useAutomaticoAtivo: () => ({ data: false }),
 }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
-// O número da resposta (Spec 31, B2) lê react-query; este arquivo não monta
-// `QueryClientProvider`. Sem resposta, o aviso "a resposta sai por" não aparece.
 vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
   useEnderecoDaResposta: () => ({
-    data: resposta.endereco ? { data: resposta.endereco } : undefined,
+    data: response.endereco ? { data: response.endereco } : undefined,
   }),
 }));
-// A faixa da carteira (#2591) lê a carteira com react-query; este arquivo mede
-// a barra de ações, não a carteira (que tem arquivo próprio).
 vi.mock("@/components/inbox/FaixaDaCarteira", () => ({ FaixaDaCarteira: () => null }));
 vi.mock("@/components/inbox/ReassignDialog", () => ({ ReassignDialog: () => null }));
 vi.mock("@/components/inbox/SnoozeButton", () => ({ SnoozeButton: () => null }));
 vi.mock("@/components/inbox/JanelaSelo", () => ({ JanelaSelo: () => null }));
-// O atendimento conjunto (#2542) tem arquivo de teste próprio; este arquivo mede
-// a barra de ações, e o componente novo lê react-query (exigiria provider).
 vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
   ParticipantesDaConversa: () => null,
-  // O diálogo do convite deixou de morar dentro do menu ⋯ (#3003) e passou a
-  // ser montado pelo cabeçalho: os dois nomes precisam existir no dublê.
   DialogoDeConvite: () => null,
 }));
 vi.mock("@/components/inbox/ChannelLogo", () => ({ ChannelLogo: () => null }));
@@ -74,7 +65,7 @@ vi.mock("@/components/voice/VoiceCallContext", () => ({
   useVoiceCall: () => ({ call: null, startCall }),
 }));
 
-function conversa(status: string): ConversationWithContact {
+function conversationLocal(status: string): ConversationWithContact {
   return {
     id: "conv-1",
     organization_id: "org-1",
@@ -103,7 +94,7 @@ function conversa(status: string): ConversationWithContact {
   } as unknown as ConversationWithContact;
 }
 
-async function abrirOMenu(): Promise<HTMLElement> {
+async function openOMenu(): Promise<HTMLElement> {
   fireEvent.pointerDown(screen.getByTestId("menu-de-acoes"), {
     button: 0,
     ctrlKey: false,
@@ -114,79 +105,76 @@ async function abrirOMenu(): Promise<HTMLElement> {
 
 beforeEach(() => {
   closeMutate.mockReset();
-  arquivarMutate.mockReset();
+  archiveMutate.mockReset();
   startCall.mockReset();
   claimMutate.mockReset();
-  resposta.endereco = undefined;
-  iaComDonoMutate.mockReset();
+  response.endereco = undefined;
+  aiWithOwnerMutate.mockReset();
 });
 
-describe("ConversationHeader — 'IA com o dono' (#3967)", () => {
-  // Abre o ⋯ antes de perguntar: com o menu fechado o `queryByTestId` devolveria
-  // null em QUALQUER estado, e os casos de ausência passariam sem medir nada.
-  it("conversa SEM dono não mostra o interruptor (não há dono a preservar)", async () => {
-    render(<ConversationHeader conversation={conversa("open")} />);
-    await abrirOMenu();
+describe("ConversationHeader — AI with owner (#3967)", () => {
+  it("An UNOWNED conversation shows no switch because no owner needs preserving", async () => {
+    render(<ConversationHeader conversation={conversationLocal("open")} />);
+    await openOMenu();
     expect(screen.queryByTestId("ia-com-o-dono")).toBeNull();
   });
 
-  it("conversa com dono: desligado, liga com um clique", async () => {
-    const atual = conversa("claimed");
-    atual.assigned_to_user_id = "u1";
-    render(<ConversationHeader conversation={atual} />);
-    await abrirOMenu();
+  it("Owned conversation: when disabled, enables with one click", async () => {
+    const current = conversationLocal("claimed");
+    current.assigned_to_user_id = "u1";
+    render(<ConversationHeader conversation={current} />);
+    await openOMenu();
 
     const item = screen.getByTestId("ia-com-o-dono");
     expect(item).toHaveAttribute("role", "menuitemcheckbox");
     expect(item).toHaveAttribute("aria-checked", "false");
     expect(screen.queryByTestId("badge-ia-com-o-dono")).toBeNull();
     fireEvent.click(item);
-    expect(iaComDonoMutate).toHaveBeenCalledWith({ conversation_id: "conv-1", ligado: true });
+    expect(aiWithOwnerMutate).toHaveBeenCalledWith({ conversation_id: "conv-1", ligado: true });
   });
 
-  it("modo ligado: marcado no menu, com selo à vista, e o clique desliga", async () => {
-    const atual = conversa("claimed");
-    atual.assigned_to_user_id = "u1";
-    (atual as { metadata: unknown }).metadata = { ai_com_dono: true };
-    render(<ConversationHeader conversation={atual} />);
-    // O selo ANTES de abrir: é ele que diz o estado com o menu fechado.
+  it("Enabled mode: marked in the menu with a visible badge; clicking disables it", async () => {
+    const currentLocal = conversationLocal("claimed");
+    currentLocal.assigned_to_user_id = "u1";
+    (currentLocal as { metadata: unknown }).metadata = { ai_com_dono: true };
+    render(<ConversationHeader conversation={currentLocal} />);
     expect(screen.getByTestId("badge-ia-com-o-dono")).toHaveTextContent("AI with the owner");
-    await abrirOMenu();
+    await openOMenu();
 
     const item = screen.getByTestId("ia-com-o-dono");
     expect(item).toHaveAttribute("aria-checked", "true");
     fireEvent.click(item);
-    expect(iaComDonoMutate).toHaveBeenCalledWith({ conversation_id: "conv-1", ligado: false });
+    expect(aiWithOwnerMutate).toHaveBeenCalledWith({ conversation_id: "conv-1", ligado: false });
   });
 
-  it("modo ligado com o automático calado: quem fala é o selo do motivo, não o do modo", () => {
-    const atual = conversa("claimed");
-    atual.assigned_to_user_id = "u1";
-    (atual as { metadata: unknown }).metadata = { ai_com_dono: true };
-    atual.bot_silenced_until = "infinity";
-    render(<ConversationHeader conversation={atual} />);
+  it("Enabled mode with automatic response suppressed: the reason badge speaks, not the mode badge", () => {
+    const currentLocal2 = conversationLocal("claimed");
+    currentLocal2.assigned_to_user_id = "u1";
+    (currentLocal2 as { metadata: unknown }).metadata = { ai_com_dono: true };
+    currentLocal2.bot_silenced_until = "infinity";
+    render(<ConversationHeader conversation={currentLocal2} />);
     expect(screen.getByTestId("badge-atendimento-humano")).toBeInTheDocument();
     expect(screen.queryByTestId("badge-ia-com-o-dono")).toBeNull();
   });
 
-  it("conversa encerrada não mostra o interruptor nem o selo", async () => {
-    const atual = conversa("closed");
-    atual.assigned_to_user_id = "u1";
-    (atual as { metadata: unknown }).metadata = { ai_com_dono: true };
-    render(<ConversationHeader conversation={atual} />);
+  it("A closed conversation shows neither switch nor badge", async () => {
+    const currentLocal3 = conversationLocal("closed");
+    currentLocal3.assigned_to_user_id = "u1";
+    (currentLocal3 as { metadata: unknown }).metadata = { ai_com_dono: true };
+    render(<ConversationHeader conversation={currentLocal3} />);
     expect(screen.queryByTestId("badge-ia-com-o-dono")).toBeNull();
-    await abrirOMenu();
+    await openOMenu();
     expect(screen.queryByTestId("ia-com-o-dono")).toBeNull();
   });
 });
 
-describe("ConversationHeader — 'Assumir' é a saída da trava (#3012)", () => {
-  it("aparece e assume numa conversa SEM dono", async () => {
+describe("ConversationHeader — takeover is the way out of the lock (#3012)", () => {
+  it("Appears and takes over an UNOWNED conversation", async () => {
     const user = userEvent.setup();
-    render(<ConversationHeader conversation={conversa("open")} />);
+    render(<ConversationHeader conversation={conversationLocal("open")} />);
 
-    const botao = screen.getByRole("button", { name: "Take over" });
-    await user.click(botao);
+    const buttonLocal = screen.getByRole("button", { name: "Take over" });
+    await user.click(buttonLocal);
 
     expect(claimMutate).toHaveBeenCalledWith({
       conversation_id: "conv-1",
@@ -194,20 +182,20 @@ describe("ConversationHeader — 'Assumir' é a saída da trava (#3012)", () => 
     });
   });
 
-  it("continua visível com a conversa já assumida por OUTRO atendente", () => {
-    const atual = conversa("open");
-    atual.assigned_to_user_id = "u2";
-    render(<ConversationHeader conversation={atual} />);
+  it("Remains visible when the conversation is already claimed by ANOTHER attendant", () => {
+    const currentLocal4 = conversationLocal("open");
+    currentLocal4.assigned_to_user_id = "u2";
+    render(<ConversationHeader conversation={currentLocal4} />);
 
     expect(screen.getByRole("button", { name: "Take over" })).toBeInTheDocument();
   });
 });
 
-describe("ConversationHeader — chamada de voz na Inbox", () => {
-  it("mostra Chamar e liga para o contato da conversa", async () => {
+describe("ConversationHeader — voice call in Inbox", () => {
+  it("Shows the call action and calls the conversation contact", async () => {
     const user = userEvent.setup();
-    const atual = conversa("open");
-    atual.contacts = {
+    const currentLocal5 = conversationLocal("open");
+    currentLocal5.contacts = {
       id: "contato-1",
       display_name: "Raphael",
       name: "Raphael",
@@ -217,17 +205,17 @@ describe("ConversationHeader — chamada de voz na Inbox", () => {
       is_personal: false,
       is_anonymized: false,
     };
-    render(<ConversationHeader conversation={atual} />);
+    render(<ConversationHeader conversation={currentLocal5} />);
 
-    await abrirOMenu();
+    await openOMenu();
     await user.click(screen.getByTestId("acao-chamar"));
     expect(startCall).toHaveBeenCalledWith("contato-1");
   });
 
-  it("não oferece chamada individual para um grupo", async () => {
-    const atual = conversa("open");
-    atual.is_group = true;
-    atual.contacts = {
+  it("Does not offer an individual call for a group", async () => {
+    const currentLocal6 = conversationLocal("open");
+    currentLocal6.is_group = true;
+    currentLocal6.contacts = {
       id: "contato-1",
       display_name: "Group",
       name: "Group",
@@ -237,25 +225,24 @@ describe("ConversationHeader — chamada de voz na Inbox", () => {
       is_personal: false,
       is_anonymized: false,
     };
-    render(<ConversationHeader conversation={atual} />);
-    // No menu, e não na barra: o guarda de grupo continua sendo do `DialButton`.
-    const menu = await abrirOMenu();
+    render(<ConversationHeader conversation={currentLocal6} />);
+    const menu = await openOMenu();
     expect(within(menu).queryByTestId("acao-chamar")).toBeNull();
   });
 });
 
-describe("ConversationHeader — Fechar e Arquivar por AlertDialog", () => {
-  it("Fechar pede confirmação e só encerra no clique de dentro do diálogo", async () => {
+describe("ConversationHeader — close and archive through AlertDialog", () => {
+  it("Closing requires confirmation and happens only after clicking inside the dialog", async () => {
     const user = userEvent.setup();
-    render(<ConversationHeader conversation={conversa("open")} />);
+    render(<ConversationHeader conversation={conversationLocal("open")} />);
 
     await user.click(screen.getByRole("button", { name: "Close" }));
 
-    const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Close this conversation?")).toBeTruthy();
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Close this conversation?")).toBeTruthy();
     expect(closeMutate).not.toHaveBeenCalled();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Cancel" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(closeMutate).not.toHaveBeenCalled();
 
@@ -270,39 +257,39 @@ describe("ConversationHeader — Fechar e Arquivar por AlertDialog", () => {
     });
   });
 
-  it("Arquivar, numa conversa aberta, avisa que o atendimento é encerrado junto", async () => {
+  it("Archiving an open conversation warns that customer service closes too", async () => {
     const user = userEvent.setup();
-    render(<ConversationHeader conversation={conversa("open")} />);
+    render(<ConversationHeader conversation={conversationLocal("open")} />);
 
-    await abrirOMenu();
+    await openOMenu();
     await user.click(screen.getByTestId("acao-arquivar"));
 
-    const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Archive this conversation?")).toBeTruthy();
+    const dialogLocal = await screen.findByRole("alertdialog");
+    expect(within(dialogLocal).getByText("Archive this conversation?")).toBeTruthy();
     expect(
-      within(dialogo).getByText(
+      within(dialogLocal).getByText(
         "Archiving closes this support session and stores the conversation in the history. If the client writes again, it comes back.",
       ),
     ).toBeTruthy();
-    expect(arquivarMutate).not.toHaveBeenCalled();
+    expect(archiveMutate).not.toHaveBeenCalled();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Archive" }));
-    await waitFor(() => expect(arquivarMutate).toHaveBeenCalledTimes(1));
-    expect(arquivarMutate).toHaveBeenCalledWith({
+    await user.click(within(dialogLocal).getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(archiveMutate).toHaveBeenCalledTimes(1));
+    expect(archiveMutate).toHaveBeenCalledWith({
       conversation_id: "conv-1",
       expected_revision: 3,
     });
   });
 
-  it("Arquivar, numa conversa já encerrada, não repete o aviso de encerramento", async () => {
+  it("Archiving an already closed conversation does not repeat the closure warning", async () => {
     const user = userEvent.setup();
-    render(<ConversationHeader conversation={conversa("closed")} />);
+    render(<ConversationHeader conversation={conversationLocal("closed")} />);
 
-    await abrirOMenu();
+    await openOMenu();
     await user.click(screen.getByTestId("acao-arquivar"));
 
-    const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Archive this conversation?")).toBeTruthy();
+    const dialogLocal2 = await screen.findByRole("alertdialog");
+    expect(within(dialogLocal2).getByText("Archive this conversation?")).toBeTruthy();
     expect(
       screen.queryByText(
         "Archiving closes this support session and stores the conversation in the history. If the client writes again, it comes back.",
@@ -311,29 +298,29 @@ describe("ConversationHeader — Fechar e Arquivar por AlertDialog", () => {
   });
 });
 
-describe("ConversationHeader — busca dentro da conversa (#1793)", () => {
-  it("o botão só existe com quem o atenda, e só abre a busca — nenhuma ação de atendimento", async () => {
+describe("ConversationHeader — search within the conversation (#1793)", () => {
+  it("The button exists only with a handler and opens search without customer-service actions", async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<ConversationHeader conversation={conversa("open")} />);
+    const { rerender } = render(<ConversationHeader conversation={conversationLocal("open")} />);
     expect(screen.queryByRole("button", { name: "Search this conversation" })).toBeNull();
 
-    const buscar = vi.fn();
+    const search = vi.fn();
     rerender(
-      <ConversationHeader conversation={conversa("open")} onBuscar={buscar} buscaAberta={false} />,
+      <ConversationHeader conversation={conversationLocal("open")} onBuscar={search} buscaAberta={false} />,
     );
-    const botao = screen.getByRole("button", { name: "Search this conversation" });
-    expect(botao).toHaveAttribute("aria-expanded", "false");
-    await user.click(botao);
-    expect(buscar).toHaveBeenCalledOnce();
+    const buttonLocal2 = screen.getByRole("button", { name: "Search this conversation" });
+    expect(buttonLocal2).toHaveAttribute("aria-expanded", "false");
+    await user.click(buttonLocal2);
+    expect(search).toHaveBeenCalledOnce();
     expect(closeMutate).not.toHaveBeenCalled();
-    expect(arquivarMutate).not.toHaveBeenCalled();
+    expect(archiveMutate).not.toHaveBeenCalled();
   });
 });
 
-describe("ConversationHeader — fechar conversa de contato com a equipe (#3313)", () => {
-  function comTrava(force_human: boolean, status = "open"): ConversationWithContact {
-    const atual = conversa(status);
-    atual.contacts = {
+describe("ConversationHeader — close a conversation for a contact held by the team (#3313)", () => {
+  function withLock(force_human: boolean, status = "open"): ConversationWithContact {
+    const currentLocal7 = conversationLocal(status);
+    currentLocal7.contacts = {
       id: "contato-1",
       display_name: "Raphael",
       name: "Raphael",
@@ -344,21 +331,21 @@ describe("ConversationHeader — fechar conversa de contato com a equipe (#3313)
       is_anonymized: false,
       force_human,
     } as unknown as ConversationWithContact["contacts"];
-    return atual;
+    return currentLocal7;
   }
 
-  it("contato travado: o diálogo pergunta e «Devolver ao automático» vem MARCADO", async () => {
+  it("Locked contact: the dialog asks and return-to-automatic starts CHECKED", async () => {
     const user = userEvent.setup();
-    render(<ConversationHeader conversation={comTrava(true)} />);
+    render(<ConversationHeader conversation={withLock(true)} />);
 
     await user.click(screen.getByRole("button", { name: "Close" }));
-    const dialogo = await screen.findByRole("alertdialog");
+    const dialogLocal3 = await screen.findByRole("alertdialog");
 
-    expect(within(dialogo).getByTestId("escolha-ao-fechar")).toBeTruthy();
-    expect(within(dialogo).getByTestId("fechar-devolver-ao-automatico")).toBeChecked();
-    expect(within(dialogo).getByTestId("fechar-manter-com-a-equipe")).not.toBeChecked();
+    expect(within(dialogLocal3).getByTestId("escolha-ao-fechar")).toBeTruthy();
+    expect(within(dialogLocal3).getByTestId("fechar-devolver-ao-automatico")).toBeChecked();
+    expect(within(dialogLocal3).getByTestId("fechar-manter-com-a-equipe")).not.toBeChecked();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Close" }));
+    await user.click(within(dialogLocal3).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(closeMutate).toHaveBeenCalledTimes(1));
     expect(closeMutate).toHaveBeenCalledWith({
       conversation_id: "conv-1",
@@ -367,18 +354,18 @@ describe("ConversationHeader — fechar conversa de contato com a equipe (#3313)
     });
   });
 
-  it("«Manter com a equipe»: fecha e manda NÃO devolver — a trava continua", async () => {
+  it("Keep with the team closes and sends DO NOT release — the lock remains", async () => {
     const user = userEvent.setup();
-    render(<ConversationHeader conversation={comTrava(true)} />);
+    render(<ConversationHeader conversation={withLock(true)} />);
 
     await user.click(screen.getByRole("button", { name: "Close" }));
-    const dialogo = await screen.findByRole("alertdialog");
+    const dialogLocal4 = await screen.findByRole("alertdialog");
 
-    await user.click(within(dialogo).getByTestId("fechar-manter-com-a-equipe"));
-    expect(within(dialogo).getByTestId("fechar-manter-com-a-equipe")).toBeChecked();
-    expect(within(dialogo).getByTestId("fechar-devolver-ao-automatico")).not.toBeChecked();
+    await user.click(within(dialogLocal4).getByTestId("fechar-manter-com-a-equipe"));
+    expect(within(dialogLocal4).getByTestId("fechar-manter-com-a-equipe")).toBeChecked();
+    expect(within(dialogLocal4).getByTestId("fechar-devolver-ao-automatico")).not.toBeChecked();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Close" }));
+    await user.click(within(dialogLocal4).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(closeMutate).toHaveBeenCalledTimes(1));
     expect(closeMutate).toHaveBeenCalledWith({
       conversation_id: "conv-1",
@@ -387,14 +374,14 @@ describe("ConversationHeader — fechar conversa de contato com a equipe (#3313)
     });
   });
 
-  it("cancelar e reabrir volta ao PADRÃO MARCADO — a escolha não fica grudada", async () => {
+  it("Canceling and reopening restores the CHECKED DEFAULT instead of retaining the choice", async () => {
     const user = userEvent.setup();
-    render(<ConversationHeader conversation={comTrava(true)} />);
+    render(<ConversationHeader conversation={withLock(true)} />);
 
     await user.click(screen.getByRole("button", { name: "Close" }));
-    const dialogo = await screen.findByRole("alertdialog");
-    await user.click(within(dialogo).getByTestId("fechar-manter-com-a-equipe"));
-    await user.click(within(dialogo).getByRole("button", { name: "Cancel" }));
+    const dialogLocal5 = await screen.findByRole("alertdialog");
+    await user.click(within(dialogLocal5).getByTestId("fechar-manter-com-a-equipe"));
+    await user.click(within(dialogLocal5).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 
     await user.click(screen.getByRole("button", { name: "Close" }));
@@ -403,16 +390,16 @@ describe("ConversationHeader — fechar conversa de contato com a equipe (#3313)
     expect(closeMutate).not.toHaveBeenCalled();
   });
 
-  it("sem a trava: não pergunta nada e o fechamento é o de sempre", async () => {
+  it("Without the lock, asks nothing and closing is unchanged", async () => {
     const user = userEvent.setup();
-    render(<ConversationHeader conversation={comTrava(false)} />);
+    render(<ConversationHeader conversation={withLock(false)} />);
 
     await user.click(screen.getByRole("button", { name: "Close" }));
-    const dialogo = await screen.findByRole("alertdialog");
+    const dialogLocal6 = await screen.findByRole("alertdialog");
 
-    expect(within(dialogo).queryByTestId("escolha-ao-fechar")).toBeNull();
+    expect(within(dialogLocal6).queryByTestId("escolha-ao-fechar")).toBeNull();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Close" }));
+    await user.click(within(dialogLocal6).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(closeMutate).toHaveBeenCalledTimes(1));
     expect(closeMutate).toHaveBeenCalledWith({
       conversation_id: "conv-1",
@@ -421,52 +408,51 @@ describe("ConversationHeader — fechar conversa de contato com a equipe (#3313)
   });
 });
 
-describe("ConversationHeader — por qual número a resposta sai (Spec 31, B2)", () => {
-  function comTelefone(): ConversationWithContact {
-    const atual = conversa("open");
-    atual.contacts = {
+describe("ConversationHeader — which number sends the reply (Spec 31, B2)", () => {
+  function withPhone(): ConversationWithContact {
+    const currentLocal8 = conversationLocal("open");
+    currentLocal8.contacts = {
       id: "contato-1",
       display_name: "Raphael",
       name: "Raphael",
       phone_number: "+5511999990001",
       tags: [],
     } as unknown as ConversationWithContact["contacts"];
-    return atual;
+    return currentLocal8;
   }
-  const doExtra: EnderecoDaResposta = {
+  const ofExtra: EnderecoDaResposta = {
     phone_number: "+5511999990002",
     via: "ultima_recebida",
     has_extras: true,
     follows_last_inbound: true,
   };
 
-  it("com extra, no canal que segue a última recebida: mostra o número do extra", () => {
-    resposta.endereco = doExtra;
-    render(<ConversationHeader conversation={comTelefone()} />);
+  it("With an extra number on the channel following the latest inbound message, shows that extra number", () => {
+    response.endereco = ofExtra;
+    render(<ConversationHeader conversation={withPhone()} />);
 
     expect(screen.getByTestId("resposta-sai-por")).toHaveTextContent(
       "The reply goes out through: +5511999990002",
     );
   });
 
-  it("a linha tem o número inteiro no title, para o truncate de 768 px não escondê-lo (#4242, item 3)", () => {
-    resposta.endereco = doExtra;
-    render(<ConversationHeader conversation={comTelefone()} />);
+  it("The row has the full number in title so 768px truncation does not hide it (#4242, item 3)", () => {
+    response.endereco = ofExtra;
+    render(<ConversationHeader conversation={withPhone()} />);
 
-    const linha = screen.getByTestId("resposta-sai-por");
-    const titulo = linha.getAttribute("title") ?? "";
-    // Sabotagem: tirar o `title` faz este caso cair — sobra só o texto cortado.
-    expect(titulo).toBe(linha.textContent);
-    expect(titulo.replace(/\D/g, "")).toContain((doExtra.phone_number ?? "").replace(/\D/g, ""));
+    const row = screen.getByTestId("resposta-sai-por");
+    const title = row.getAttribute("title") ?? "";
+    expect(title).toBe(row.textContent);
+    expect(title.replace(/\D/g, "")).toContain((ofExtra.phone_number ?? "").replace(/\D/g, ""));
   });
 
   it.each<[string, Partial<EnderecoDaResposta>]>([
     ["a ficha não tem extra", { has_extras: false }],
     ["o canal responde pelo principal", { follows_last_inbound: false }],
     ["a rota não devolveu número", { phone_number: null }],
-  ])("sem linha quando %s", (_, diferenca) => {
-    resposta.endereco = { ...doExtra, ...diferenca };
-    render(<ConversationHeader conversation={comTelefone()} />);
+  ])("No row when %s", (_, difference) => {
+    response.endereco = { ...ofExtra, ...difference };
+    render(<ConversationHeader conversation={withPhone()} />);
 
     expect(screen.queryByTestId("resposta-sai-por")).toBeNull();
   });

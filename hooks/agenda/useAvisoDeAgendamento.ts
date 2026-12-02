@@ -1,5 +1,4 @@
 "use client";
-/** O AVISO DE AGENDAMENTO NO WHATSAPP — o lado do cliente. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { EstadoDaTelaDoAvisoDeAgendamento } from "@/lib/agenda/tela-do-aviso-de-agendamento";
@@ -15,20 +14,18 @@ export interface ResultadoDoTesteDeAgendamento {
   destinoMascarado?: string;
   codigo?: MotivoDoTeste;
   liberaEm?: string;
-  /** O desfecho no grupo salvo; `null` sem grupo (`lib/agenda/teste-do-aviso-de-agendamento.ts`). */
   grupo: { enviado: boolean; codigo?: MotivoDoTeste; liberaEm?: string } | null;
 }
 
-/** Repete só o que é passageiro (5xx, rede); `4xx` é veredito. */
 export function useAvisoDeAgendamento() {
   return useQuery({
     queryKey: CHAVE_DO_AVISO_DE_AGENDAMENTO,
-    retry: (tentativas, erro) => {
-      const status = erro instanceof ApiError ? erro.status : null;
+    retry: (attempts, error) => {
+      const status = error instanceof ApiError ? error.status : null;
       if (status !== null && status >= 400 && status < 500) return false;
-      return tentativas < 2;
+      return attempts < 2;
     },
-    retryDelay: (tentativa) => 800 * (tentativa + 1),
+    retryDelay: (attempt) => 800 * (attempt + 1),
     queryFn: () =>
       apiClient
         .get<{ data: EstadoDaTelaDoAvisoDeAgendamento }>("/api/v1/agenda/aviso")
@@ -42,13 +39,10 @@ export interface EntradaDoSalvarAvisoDeAgendamento {
   telefone?: string | null;
   grupo?: string | null;
   ligado: boolean;
-  /** Também lembrar antes de cada horário (migration 9326). */
   lembrar_antes?: boolean;
-  /** `true` = "eu sei que esse número é um cliente meu, e quero mesmo assim". */
   confirma_contato?: boolean;
 }
 
-/** Os grupos da conexão que envia — para escolher o grupo que também recebe. */
 export function useGruposDaConexao(channelSessionId: string | null) {
   return useQuery({
     queryKey: ["agenda-aviso-grupos", channelSessionId],
@@ -64,12 +58,12 @@ export function useGruposDaConexao(channelSessionId: string | null) {
 export function useSalvarAvisoDeAgendamento() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (entrada: EntradaDoSalvarAvisoDeAgendamento) =>
+    mutationFn: (entry: EntradaDoSalvarAvisoDeAgendamento) =>
       apiClient
-        .put<{ data: EstadoDaTelaDoAvisoDeAgendamento }>("/api/v1/agenda/aviso", entrada)
+        .put<{ data: EstadoDaTelaDoAvisoDeAgendamento }>("/api/v1/agenda/aviso", entry)
         .then((r) => r.data),
-    onSuccess: (estado) => {
-      qc.setQueryData(CHAVE_DO_AVISO_DE_AGENDAMENTO, estado);
+    onSuccess: (state) => {
+      qc.setQueryData(CHAVE_DO_AVISO_DE_AGENDAMENTO, state);
     },
   });
 }
@@ -82,8 +76,6 @@ export function useTestarAvisoDeAgendamento() {
         .post<{ data: ResultadoDoTesteDeAgendamento }>(
           "/api/v1/agenda/aviso/teste",
           {},
-          // O envio passa pelo transporte de terceiro; 30s de default não cobre
-          // a fila de condições antes dele.
           { timeoutMs: 45_000 },
         )
         .then((r) => r.data),

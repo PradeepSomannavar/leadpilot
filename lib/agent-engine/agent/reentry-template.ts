@@ -1,7 +1,4 @@
-/**
- * Templates de re-entrada versionados (F3-04; blueprint 1.3) — artefato do harness
- * carregado por PONTEIRO, espelhando a disciplina do playbook (F2-07;
- */
+
 import { createHash } from 'node:crypto';
 
 import type pg from 'pg';
@@ -18,7 +15,7 @@ export interface LoadedReentryTemplate {
   variants: string[];
 }
 
-/** Forma da versão: >= 1 variante, nenhuma em branco (cada variante é copy pt-br pronta para envio). */
+
 export function validateVariants(variants: string[]): void {
   if (variants.length === 0) {
     throw new Error('re-entry template needs at least one variant');
@@ -30,7 +27,7 @@ export function validateVariants(variants: string[]): void {
   }
 }
 
-/** Publica uma versão nova (imutável desde o INSERT — o trigger do banco veta UPDATE). */
+
 export async function insertReentryTemplateVersion(
   db: pg.Pool,
   input: { tenantId: string; variants: string[] },
@@ -48,6 +45,7 @@ export async function insertReentryTemplateVersion(
   }
   return row;
 }
+
 
 /**
  * Move o ponteiro do tenant para uma versão — é O deploy e O rollback (segundos, sem
@@ -71,10 +69,7 @@ export async function setReentryTemplatePointer(
   }
 }
 
-/**
- * Resolve o ponteiro do tenant → variantes ativas. Chamada no disparo de CADA
- * follow-up determinístico — sem cache de processo, de propósito:
- */
+
 export async function loadReentryTemplate(db: pg.Pool, tenantId: string): Promise<LoadedReentryTemplate | null> {
   const { rows } = await db.query<{ version_id: string; variants: string[] }>(
     `select v.id as version_id, v.variants
@@ -90,10 +85,7 @@ export async function loadReentryTemplate(db: pg.Pool, tenantId: string): Promis
   return { versionId: row.version_id, variants: row.variants };
 }
 
-/**
- * Variante DETERMINÍSTICA por lead: sha256(lead_id) → uint32 → módulo nº de variantes.
- * Mesmo lead ⇒ sempre a mesma variante;
- */
+
 export function pickReentryVariant(leadId: string, variants: string[]): string {
   if (variants.length === 0) {
     throw new Error('no variants to choose from — empty re-entry template');

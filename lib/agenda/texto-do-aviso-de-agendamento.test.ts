@@ -13,37 +13,36 @@ const BASE = {
   idioma: "en" as const,
   cliente: "Maria Souza Pereira",
   servico: "Limpeza de pele",
-  // 13:30 UTC — 10:30 em São Paulo, 09:30 em Manaus.
   inicio: new Date("2026-10-23T13:30:00.000Z"),
   fuso: "America/Sao_Paulo",
   profissional: "Ana Lima",
 };
 
-describe("montarAvisoDeAgendamento", () => {
-  it("traz primeiro nome, serviço, dia e hora local, profissional e origem", () => {
-    const texto = montarAvisoDeAgendamento({ ...BASE, evento: "appointment.created", origem: "ai" });
-    expect(texto.split("\n")[0]).toBe("📅 Clínica Sol: new appointment");
-    expect(texto).toContain("Client: Maria");
-    expect(texto).not.toMatch(/Souza|Pereira/);
-    expect(texto).toContain("Service: Limpeza de pele");
-    expect(texto).toMatch(/When: .*10\/23.*10:30/);
-    expect(texto).toContain("Professional: Ana");
-    expect(texto).not.toContain("Lima");
-    expect(texto).toContain("Source: AI");
+describe("build appointment notice", () => {
+  it("includes first name, service, local day and time, professional, and origin", () => {
+    const text = montarAvisoDeAgendamento({ ...BASE, evento: "appointment.created", origem: "ai" });
+    expect(text.split("\n")[0]).toBe("📅 Clínica Sol: new appointment");
+    expect(text).toContain("Client: Maria");
+    expect(text).not.toMatch(/Souza|Pereira/);
+    expect(text).toContain("Service: Limpeza de pele");
+    expect(text).toMatch(/When: .*10\/23.*10:30/);
+    expect(text).toContain("Professional: Ana");
+    expect(text).not.toContain("Lima");
+    expect(text).toContain("Source: AI");
   });
 
-  it("a hora é a do fuso da EMPRESA, não a do servidor", () => {
-    const texto = montarAvisoDeAgendamento({
+  it("the time uses the COMPANY timezone, not the server's", () => {
+    const text = montarAvisoDeAgendamento({
       ...BASE,
       fuso: "America/Manaus",
       evento: "appointment.created",
       origem: "user",
     });
-    expect(texto).toContain("09:30");
-    expect(texto).toContain("Source: Team");
+    expect(text).toContain("09:30");
+    expect(text).toContain("Source: Team");
   });
 
-  it("remarcado e cancelado têm título e ícone próprios", () => {
+  it("rescheduled and cancelled have their own titles and icons", () => {
     expect(montarAvisoDeAgendamento({ ...BASE, evento: "appointment.rescheduled", origem: "google" })).toMatch(
       /^🔁 Clínica Sol: appointment rescheduled[\s\S]*Source: Google Calendar/,
     );
@@ -52,8 +51,8 @@ describe("montarAvisoDeAgendamento", () => {
     );
   });
 
-  it("sem cliente, serviço ou profissional, as linhas somem — a hora e a origem ficam", () => {
-    const texto = montarAvisoDeAgendamento({
+  it("without a customer, service, or professional those lines disappear — time and origin remain", () => {
+    const text = montarAvisoDeAgendamento({
       ...BASE,
       cliente: null,
       servico: "   ",
@@ -61,26 +60,26 @@ describe("montarAvisoDeAgendamento", () => {
       evento: "appointment.created",
       origem: "system",
     });
-    expect(texto).not.toContain("Client:");
-    expect(texto).not.toContain("Service:");
-    expect(texto).not.toContain("Professional:");
-    expect(texto).toContain("When:");
-    expect(texto).toContain("Source: System");
+    expect(text).not.toContain("Client:");
+    expect(text).not.toContain("Service:");
+    expect(text).not.toContain("Professional:");
+    expect(text).toContain("When:");
+    expect(text).toContain("Source: System");
   });
 
-  it("a marca é a que veio do chamador — nenhuma fixa", () => {
-    const texto = montarAvisoDeAgendamento({ ...BASE, marca: "Studio X", evento: "appointment.created", origem: "ai" });
-    expect(texto.startsWith("📅 Studio X:")).toBe(true);
+  it("the brand comes from the caller — never hardcoded", () => {
+    const text = montarAvisoDeAgendamento({ ...BASE, marca: "Studio X", evento: "appointment.created", origem: "ai" });
+    expect(text.startsWith("📅 Studio X:")).toBe(true);
   });
 
 
-  it("fuso inválido não derruba o aviso: cai para UTC", () => {
+  it("an invalid timezone does not break the notice: falls back to UTC", () => {
     expect(diaEHora(BASE.inicio, "Fuso/Inexistente", "en")).toContain("13:30");
   });
 });
 
-describe("origemDoAutor", () => {
-  it("reconhece as cinco origens e trata o resto como sistema", () => {
+describe("author origin", () => {
+  it("recognizes all five origins and treats everything else as system", () => {
     expect(origemDoAutor("ai")).toBe("ai");
     expect(origemDoAutor("user")).toBe("user");
     expect(origemDoAutor("google")).toBe("google");
@@ -90,9 +89,9 @@ describe("origemDoAutor", () => {
   });
 });
 
-describe("montarResumoDoDia", () => {
-  it("lista em ordem de horário, com o total, e as mudanças da noite", () => {
-    const texto = montarResumoDoDia({
+describe("build daily summary", () => {
+  it("lists in time order with the total and overnight changes", () => {
+    const text = montarResumoDoDia({
       marca: "Clínica Sol",
       idioma: "en",
       fuso: "America/Sao_Paulo",
@@ -103,21 +102,21 @@ describe("montarResumoDoDia", () => {
       ],
       daNoite: [{ evento: "appointment.created", inicio: new Date("2026-10-24T12:00:00.000Z"), cliente: "Pedro Alves" }],
     });
-    const linhas = texto.split("\n");
-    expect(linhas[0]).toMatch(/^☀️ Clínica Sol: today's schedule \(.*10\/23\)$/);
-    const nove = linhas.findIndex((l) => l.startsWith("09:00"));
-    const quatorze = linhas.findIndex((l) => l.startsWith("14:00"));
-    expect(nove).toBeGreaterThan(0);
-    expect(quatorze).toBeGreaterThan(nove);
-    expect(linhas[nove]).toBe("09:00 · Maria · Limpeza · with Ana");
-    expect(linhas[quatorze]).toBe("14:00 · João · Follow-up");
-    expect(texto).toContain("Total: 2");
-    expect(texto).toContain("Overnight (10 p.m. to 7 a.m.):");
-    expect(texto).toMatch(/• new appointment · .* · Pedro/);
+    const rows = text.split("\n");
+    expect(rows[0]).toMatch(/^☀️ Clínica Sol: today's schedule \(.*10\/23\)$/);
+    const nine = rows.findIndex((l) => l.startsWith("09:00"));
+    const fourteen = rows.findIndex((l) => l.startsWith("14:00"));
+    expect(nine).toBeGreaterThan(0);
+    expect(fourteen).toBeGreaterThan(nine);
+    expect(rows[nine]).toBe("09:00 · Maria · Limpeza · with Ana");
+    expect(rows[fourteen]).toBe("14:00 · João · Follow-up");
+    expect(text).toContain("Total: 2");
+    expect(text).toContain("Overnight (10 p.m. to 7 a.m.):");
+    expect(text).toMatch(/• new appointment · .* · Pedro/);
   });
 
-  it("dia vazio diz que não há agendamento, com total zero", () => {
-    const texto = montarResumoDoDia({
+  it("an empty day states there are no appointments, with zero total", () => {
+    const text = montarResumoDoDia({
       marca: "Clínica Sol",
       idioma: "en",
       fuso: "America/Sao_Paulo",
@@ -125,16 +124,16 @@ describe("montarResumoDoDia", () => {
       agenda: [],
       daNoite: [],
     });
-    expect(texto).toContain("No appointments for today.");
-    expect(texto).toContain("Total: 0");
-    expect(texto).not.toContain("Overnight");
+    expect(text).toContain("No appointments for today.");
+    expect(text).toContain("Total: 0");
+    expect(text).not.toContain("Overnight");
   });
 });
 
-describe("montarTesteDoAvisoDeAgendamento", () => {
-  it("diz que é um teste e o que vai chegar", () => {
-    const texto = montarTesteDoAvisoDeAgendamento({ marca: "Clínica Sol", idioma: "en" });
-    expect(texto).toContain("Clínica Sol: appointment alert test");
-    expect(texto).toContain("At 7 a.m. the day's summary arrives.");
+describe("build appointment notice test", () => {
+  it("states that it is a test and what will arrive", () => {
+    const text = montarTesteDoAvisoDeAgendamento({ marca: "Clínica Sol", idioma: "en" });
+    expect(text).toContain("Clínica Sol: appointment alert test");
+    expect(text).toContain("At 7 a.m. the day's summary arrives.");
   });
 });

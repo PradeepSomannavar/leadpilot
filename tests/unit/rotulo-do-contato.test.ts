@@ -7,22 +7,22 @@ import { describe, expect, it } from "vitest";
 import { ehIdentificadorTecnico, nomeDoContato, rotuloDoContato, SEM_NOME } from "@/lib/contacts/rotulo-do-contato";
 
 describe("ehIdentificadorTecnico", () => {
-  it("reconhece os sufixos de endereçamento do WhatsApp", () => {
+  it("recognizes WhatsApp addressing suffixes", () => {
     expect(ehIdentificadorTecnico("Contato 543134@lid")).toBe(true);
     expect(ehIdentificadorTecnico("5531988887777@c.us")).toBe(true);
     expect(ehIdentificadorTecnico("120363@g.us")).toBe(true);
     expect(ehIdentificadorTecnico("5511900000001@s.whatsapp.net")).toBe(true);
   });
 
-  it("reconhece o rótulo que o código antigo inventava", () => {
-    // Duas formas conviviam na produção — duas versões do mesmo bug.
+  it("recognizes the label that the old code invented", () => {
+
     expect(ehIdentificadorTecnico("Contato 900928")).toBe(true);
     expect(ehIdentificadorTecnico("Contato 543134@lid")).toBe(true);
   });
 
-  it("NÃO confunde nome de gente com identificador", () => {
-    // Recusar um nome legítimo é pior que deixar passar um técnico: apaga a
-    // identidade de uma pessoa real da tela de quem a atende.
+  it("DO NOT confuse people's names with identifiers", () => {
+
+
     expect(ehIdentificadorTecnico("Contato Comercial da Loja")).toBe(false);
     expect(ehIdentificadorTecnico("Kaio Gomes")).toBe(false);
     expect(ehIdentificadorTecnico("Ana")).toBe(false);
@@ -32,68 +32,68 @@ describe("ehIdentificadorTecnico", () => {
 });
 
 describe("rotuloDoContato", () => {
-  it("prefere o nome que uma pessoa escolheu", () => {
+  it("prefers the name a person chose", () => {
     expect(rotuloDoContato({ display_name: "🌸 Kaio", name: "Kaio Gomes", phone_number: "+5531988887777" })).toBe(
       "Kaio Gomes",
     );
   });
 
-  it("sem nome escolhido, usa o que o canal informou", () => {
+  it("no name chosen, use what the channel informed", () => {
     expect(rotuloDoContato({ display_name: "🌸 Kaio", name: null, phone_number: "+5531988887777" })).toBe("🌸 Kaio");
   });
 
-  it("pula o display_name TÉCNICO e usa o que vier depois", () => {
+  it("skip the TECHNICAL display_name and use whatever comes after", () => {
     expect(
       rotuloDoContato({ display_name: "Contato 543134@lid", name: null, phone_number: "+5531988887777" }),
     ).toBe("+5531988887777");
   });
 
-  it("o TELEFONE vale mais que 'Sem nome' — e duas telas o ignoravam", () => {
+  it("the PHONE is worth more than 'No name' — and two screens ignored him", () => {
     expect(rotuloDoContato({ display_name: null, name: null, phone_number: "+5531988887777" })).toBe(
       "+5531988887777",
     );
   });
 
-  it("celular BR sem o nono aparece COM o 9", () => {
+  it("BR cell phone without the ninth appears WITH the 9", () => {
     expect(rotuloDoContato({ display_name: null, name: null, phone_number: "+553284793302" })).toBe(
       "+5532984793302",
     );
   });
 
-  it("sem nada apresentável, UM literal — não quatro", () => {
+  it("with nothing presentable, ONE literal — not four", () => {
     expect(rotuloDoContato({ display_name: null, name: null, phone_number: null })).toBe(SEM_NOME);
     expect(rotuloDoContato({ display_name: "   ", name: "", phone_number: "" })).toBe(SEM_NOME);
     expect(rotuloDoContato(null)).toBe(SEM_NOME);
     expect(rotuloDoContato(undefined)).toBe(SEM_NOME);
   });
 
-  it("não devolve identificador técnico NEM QUANDO é a única coisa que existe", () => {
+  it("does not return technical identifier EVEN WHEN it is the only thing that exists", () => {
     expect(rotuloDoContato({ display_name: "Contato 543134@lid", name: null, phone_number: null })).toBe(
       SEM_NOME,
     );
   });
 });
 
-describe("nomeDoContato — o nome de gente, sem telefone nem literal", () => {
-  it("prefere o nome escolhido ao do canal", () => {
+describe("contactname — the name of people, without telephone or literal", () => {
+  it("prefers the chosen name to the channel", () => {
     expect(nomeDoContato({ display_name: "🌸 Kaio", name: "Kaio Gomes" })).toBe("Kaio Gomes");
   });
 
-  it("nome escolhido técnico cai para o do canal", () => {
+  it("chosen technical name falls to that of the channel", () => {
     expect(nomeDoContato({ display_name: "Kaio", name: "Contato 543134@lid" })).toBe("Kaio");
   });
 
-  it("sem nome de gente devolve null, nunca o telefone", () => {
+  it("without people's names, return null, never the phone", () => {
     expect(nomeDoContato({ display_name: null, name: " ", phone_number: "+5531988887777" })).toBeNull();
     expect(nomeDoContato(null)).toBeNull();
   });
 });
 
-describe("a sétima cópia não nasce", () => {
-  const CADEIA = /(display_name\b\s*(\?\.\s*trim\(\)\s*)?(\|\||\?\?))|((\|\||\?\?)\s*[\w$.?]*display_name\b)/;
+describe("the seventh copy is not born", () => {
+  const CHAIN = /(display_name\b\s*(\?\.\s*trim\(\)\s*)?(\|\||\?\?))|((\|\||\?\?)\s*[\w$.?]*display_name\b)/;
 
-  const LEITURAS_LEGITIMAS: ReadonlyArray<{ arquivo: string; trecho: string | RegExp; motivo: string }> = [
-    // ── prospecção (PR #963): nenhuma destas é nome de CONTATO ──────────────
+  const READINGS_LEGITIMAS: ReadonlyArray<{ arquivo: string; trecho: string | RegExp; motivo: string }> = [
+
     {
       arquivo: "components/connections/CanalBotClient.tsx",
       trecho: '{estado?.display_name ?? "—"}',
@@ -189,75 +189,75 @@ describe("a sétima cópia não nasce", () => {
 
   const DIRETORIOS = ["ls-files", "app", "lib", "components", "hooks", "workers"];
 
-  function arquivosVarridos(): string[] {
+  function filesVarridos(): string[] {
     return execFileSync("git", DIRETORIOS, { encoding: "utf8" })
       .split("\n")
       .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f))
       .filter((f) => f !== "lib/contacts/rotulo-do-contato.ts");
   }
 
-  /** Uma passada só serve aos dois casos: o que reincide e o que a lista autoriza em vão. */
-  function varrer(): { reincidentes: string[]; autorizadas: Set<(typeof LEITURAS_LEGITIMAS)[number]> } {
+
+  function scan(): { reincidentes: string[]; autorizadas: Set<(typeof READINGS_LEGITIMAS)[number]> } {
     const reincidentes: string[] = [];
-    const autorizadas = new Set<(typeof LEITURAS_LEGITIMAS)[number]>();
-    for (const f of arquivosVarridos()) {
-      const linhas = fs.readFileSync(path.join(process.cwd(), f), "utf8").split("\n");
-      linhas.forEach((linha, i) => {
-        // Fora as organizações: `organizations.display_name` é outro conceito e
-        // tem cadeia própria e legítima.
-        if (!CADEIA.test(linha)) return;
-        const legitima = LEITURAS_LEGITIMAS.find((l) =>
-          l.arquivo === f && (typeof l.trecho === "string" ? linha.includes(l.trecho) : l.trecho.test(linha)),
+    const authorized = new Set<(typeof READINGS_LEGITIMAS)[number]>();
+    for (const f of filesVarridos()) {
+      const rows = fs.readFileSync(path.join(process.cwd(), f), "utf8").split("\n");
+      rows.forEach((row, i) => {
+
+
+        if (!CHAIN.test(row)) return;
+        const legitimate = READINGS_LEGITIMAS.find((l) =>
+          l.arquivo === f && (typeof l.trecho === "string" ? row.includes(l.trecho) : l.trecho.test(row)),
         );
-        if (legitima) autorizadas.add(legitima);
-        else if (/org|tenant|session/i.test(linha)) return;
-        else reincidentes.push(`${f}:${i + 1}: ${linha.trim().slice(0, 110)}`);
+        if (legitimate) authorized.add(legitimate);
+        else if (/org|tenant|session/i.test(row)) return;
+        else reincidentes.push(`${f}:${i + 1}: ${row.trim().slice(0, 110)}`);
       });
     }
-    return { reincidentes, autorizadas };
+    return { reincidentes, autorizadas: authorized };
   }
 
-  it("a regex RECONHECE a cadeia nas três formas que já passaram — e não casa com menção solta", () => {
-    for (const defeito of [
+  it("the regex RECOGNIZES the string in the three forms that have already been passed — and does not match loose mention", () => {
+    for (const defect of [
       `const n = c.display_name || c.name || "Sem nome";`,
       `const n = c.display_name ?? c.name ?? "Sem nome";`,
       `const n = contato.display_name?.trim() || contato.name || "—";`,
       `const n = c.name ?? c.display_name ?? c.phone_number ?? "Lead da automação";`,
-      // `display_name` por ÚLTIMO, sem coalescente à direita — o lado cego da primeira regex.
+
       `return alvo?.name ?? alvo?.display_name;`,
-      // o nome escolhido LARGADO — o lado cego da regex do par.
+
       `const n = contato.display_name ?? contato.phone_number ?? "Sem nome";`,
     ]) {
-      expect(CADEIA.test(defeito), defeito).toBe(true);
+      expect(CHAIN.test(defect), defect).toBe(true);
     }
 
-    for (const mencao of [
+    for (const mention of [
       `.select("id, name, display_name")`,
       `column="display_name"`,
       `<dd className="mt-1">{contact.display_name}</dd>`,
       `const { display_name } = contato;`,
     ]) {
-      expect(CADEIA.test(mencao), mencao).toBe(false);
+      expect(CHAIN.test(mention), mention).toBe(false);
     }
   });
 
-  it("nenhum arquivo remonta a cadeia de fallback à mão", () => {
-    const { reincidentes } = varrer();
+  it("no files reassemble the fallback chain by hand", () => {
+    const { reincidentes } = scan();
     expect(reincidentes, `\n${reincidentes.join("\n")}\n`).toEqual([]);
   });
 
-  it("toda entrada de LEITURAS_LEGITIMAS ainda casa com uma linha real — a lista só encolhe", () => {
-    const { autorizadas } = varrer();
-    const vencidas = LEITURAS_LEGITIMAS.filter((l) => !autorizadas.has(l)).map((l) => `${l.arquivo}: ${l.trecho}`);
-    expect(vencidas, `\napague da lista:\n${vencidas.join("\n")}\n`).toEqual([]);
+  it("every entry from LEITURAS_LEGITIMAS still matches a real line — the list only shrinks", () => {
+    const { autorizadas: authorized } = scan();
+    const overdue = READINGS_LEGITIMAS.filter((l) => !authorized.has(l)).map((l) => `${l.arquivo}: ${l.trecho}`);
+    expect(overdue, `\napague da lista:\n${overdue.join("\n")}\n`).toEqual([]);
   });
 
-  it("a varredura ENXERGA arquivos — controle positivo", () => {
-    const arquivos = arquivosVarridos();
-    expect(arquivos.length).toBeGreaterThan(100);
-    // Os dois diretórios que a versão anterior não varria, e onde moravam dois
-    // dos oito pontos da #906. Tirá-los de `DIRETORIOS` fica vermelho aqui.
-    expect(arquivos).toContain("hooks/notifications/useInboundMessageAlerts.ts");
-    expect(arquivos).toContain("workers/ai-response-worker.ts");
+  it("the scan SEES files — positive control", () => {
+    const files = filesVarridos();
+    expect(files.length).toBeGreaterThan(100);
+
+
+    expect(files).toContain("hooks/notifications/useInboundMessageAlerts.ts");
+    expect(files).toContain("workers/ai-response-worker.ts");
   });
 });

@@ -1,7 +1,3 @@
-/**
- * A LEITURA da lista da campanha: as linhas e os contatos do CRM delas, numa
- * função que a rota (`app/api/v1/prospecting/[id]/exportar/route.ts`) e o …
- */
 import type pg from "pg";
 
 import {
@@ -11,15 +7,10 @@ import {
   type ContatoDaLista,
 } from "@/lib/prospecting/exportar";
 
-/** Mesmo teto da tela (o GET de candidatos lê 5.000 linhas): o arquivo não é maior que a lista. */
 export const TETO_DA_LEITURA = 5_000;
 
-type Banco = Pick<pg.PoolClient, "query">;
+type Database = Pick<pg.PoolClient, "query">;
 
-/**
- * Linhas da campanha. `suppression_*` são tokens só do servidor (migration
- * 0370):
- */
 export const SQL_LINHAS_DA_LISTA = `select p.status,p.attempted_at,p.phone,p.data,p.contact_id,
               (p.suppression_salt is not null) as suprimida,
               (v.last_inbound_at is not null) as respondeu
@@ -28,10 +19,6 @@ export const SQL_LINHAS_DA_LISTA = `select p.status,p.attempted_at,p.phone,p.dat
         where p.organization_id=$1 and p.campaign_id=$2
         order by p.created_at,p.id limit $3`;
 
-/**
- * Os contatos do CRM destas empresas numa consulta só: pelo vínculo da linha,
- * pelo telefone da ficha e pelo telefone extra.
- */
 export const SQL_CONTATOS_DA_LISTA = `select c.id,c.phone_number as telefone,c.is_blocked,c.is_personal,c.is_anonymized,c.consent
                from contacts c
               where c.organization_id=$1 and (c.id=any($2::uuid[]) or c.phone_number=any($3::text[]))
@@ -41,19 +28,18 @@ export const SQL_CONTATOS_DA_LISTA = `select c.id,c.phone_number as telefone,c.i
                join contacts c on c.organization_id=cp.organization_id and c.id=cp.contact_id
               where cp.organization_id=$1 and c.organization_id=$1 and cp.phone_number=any($3::text[])`;
 
-/** A lista da campanha `campanhaId` da organização `org`, já com os contatos ligados. */
 export async function lerListaDaCampanha(
-  db: Banco,
+  db: Database,
   org: string,
-  campanhaId: string,
-  teto: number = TETO_DA_LEITURA,
+  campaignId: string,
+  limit: number = TETO_DA_LEITURA,
 ): Promise<CandidatoDaLista[]> {
-  const linhas = (await db.query<CandidatoDaLista>(SQL_LINHAS_DA_LISTA, [org, campanhaId, teto])).rows;
-  const ids = [...new Set(linhas.map((c) => c.contact_id).filter((x): x is string => !!x))];
-  const telefones = [...new Set(linhas.flatMap(telefonesDaEmpresa))];
-  const contatos =
-    ids.length === 0 && telefones.length === 0
+  const rowsLocal = (await db.query<CandidatoDaLista>(SQL_LINHAS_DA_LISTA, [org, campaignId, limit])).rows;
+  const ids = [...new Set(rowsLocal.map((c) => c.contact_id).filter((x): x is string => !!x))];
+  const phones = [...new Set(rowsLocal.flatMap(telefonesDaEmpresa))];
+  const contacts =
+    ids.length === 0 && phones.length === 0
       ? []
-      : (await db.query<ContatoDaLista>(SQL_CONTATOS_DA_LISTA, [org, ids, telefones])).rows;
-  return ligarContatos(linhas, contatos);
+      : (await db.query<ContatoDaLista>(SQL_CONTATOS_DA_LISTA, [org, ids, phones])).rows;
+  return ligarContatos(rowsLocal, contacts);
 }

@@ -1,40 +1,34 @@
-/** A PORTA DO LEAD ADS: assinatura do provedor e janela de entrega — FALHA FECHADA. */
+
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-/**
- * O cabeçalho da Meta. Mora aqui (e não solto na rota) porque tem dois leitores
- * que precisam concordar byte a byte:
- */
+
 export const CABECALHO_DA_ASSINATURA_DA_META = "x-hub-signature-256";
 
-/**
- * Cinco minutos é o limiar do CARIMBO, não da recusa: até aqui a entrega é
- * "normal" (o retry imediato da plataforma, o atraso de fila);
- */
+
 export const ATRASO_QUE_CONTA_SEGUNDOS = 300;
 
 export type RecusaDaAssinatura = "segredo_ausente" | "assinatura_ausente" | "assinatura_invalida";
 
-/** A assinatura confere? `null` = sim; qualquer outra coisa é o MOTIVO da recusa. */
+
 export function assinaturaDaMetaConfere(
-  corpo: string,
-  cabecalho: string | null,
-  segredo: string | null,
+  body: string,
+  header: string | null,
+  secret: string | null,
 ): RecusaDaAssinatura | null {
-  if (segredo === null || segredo.trim() === "") return "segredo_ausente";
-  if (cabecalho === null || cabecalho.trim() === "") return "assinatura_ausente";
+  if (secret === null || secret.trim() === "") return "segredo_ausente";
+  if (header === null || header.trim() === "") return "assinatura_ausente";
 
-  const bruto = cabecalho.trim();
-  // A Meta manda `sha256=<hex>`. Sem o prefixo não é a assinatura dela — e
-  // aceitar hex solto abriria a porta para um formato que nenhum provedor usa.
-  const prefixo = "sha256=";
-  if (!bruto.toLowerCase().startsWith(prefixo)) return "assinatura_invalida";
-  const recebida = bruto.slice(prefixo.length).trim().toLowerCase();
-  if (!/^[0-9a-f]{64}$/.test(recebida)) return "assinatura_invalida";
+  const raw = header.trim();
 
-  const esperada = createHmac("sha256", segredo).update(corpo, "utf8").digest("hex");
-  const a = Buffer.from(esperada, "utf8");
-  const b = Buffer.from(recebida, "utf8");
+
+  const prefix = "sha256=";
+  if (!raw.toLowerCase().startsWith(prefix)) return "assinatura_invalida";
+  const received = raw.slice(prefix.length).trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(received)) return "assinatura_invalida";
+
+  const expected = createHmac("sha256", secret).update(body, "utf8").digest("hex");
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(received, "utf8");
   // `timingSafeEqual` lança em tamanhos diferentes; o regex acima já garante 64
   // caracteres dos dois lados, mas a guarda fica escrita porque um dia o formato …
   if (a.length !== b.length) return "assinatura_invalida";
@@ -42,25 +36,22 @@ export function assinaturaDaMetaConfere(
 }
 
 export interface IdadeDoSinal {
-  /**
-   * Quantos segundos o sinal tem, CONTRA o relógio desta instalação — positivo =
-   * chegou atrasado, negativo = datado no futuro.
-   */
+
   segundos: number | null;
-  /** Passou do limiar (nos dois sentidos). Marca o rastro, não o desfecho. */
+
   atrasada: boolean;
 }
 
-/** A idade da entrega — carimbo, não porteiro. */
+
 export function idadeDoSinal(
-  instanteDoSinal: number | null,
-  agora: Date,
-  limiarSegundos: number = ATRASO_QUE_CONTA_SEGUNDOS,
+  instantOfSignal: number | null,
+  now: Date,
+  thresholdSeconds: number = ATRASO_QUE_CONTA_SEGUNDOS,
 ): IdadeDoSinal {
-  if (instanteDoSinal === null || !Number.isFinite(instanteDoSinal) || instanteDoSinal <= 0) {
+  if (instantOfSignal === null || !Number.isFinite(instantOfSignal) || instantOfSignal <= 0) {
     return { segundos: null, atrasada: false };
   }
-  const segundos =
-    Math.trunc(agora.getTime() / 1000) - Math.trunc(instanteDoSinal);
-  return { segundos, atrasada: Math.abs(segundos) > limiarSegundos };
+  const seconds =
+    Math.trunc(now.getTime() / 1000) - Math.trunc(instantOfSignal);
+  return { segundos: seconds, atrasada: Math.abs(seconds) > thresholdSeconds };
 }

@@ -44,155 +44,155 @@ specs:
 
 # EPIC-13 — AI Agents Module (Configurable WhatsApp Agents + Internal MCP)
 
-> **Para o epic-executor**: leia este arquivo inteiro antes de qualquer wave. As stories estão em ordem de dependência. Cada story = 1 wave. Não pular ordem mesmo que pareça independente — `Deps:` é lei.
+> **For epic-executor**: read this entire file before any wave. The stories are in order of dependency. Each story = 1 wave. Don't skip orders even if they seem independent — `Deps:` is the law.
 >
-> **Documentos canônicos** (leitura obrigatória antes de qualquer wave):
+> **Canonical documents** (required reading before any wave):
 > - **Spec 10** (`docs/specs/10-spec-ai-agents-runtime.md`) — schema + endpoints + worker + runtime
-> - **Spec 11** (`docs/specs/11-spec-mcp-server-internal.md`) — catálogo MCP + auth + transport
-> - **Spec 12** (`docs/specs/12-spec-ai-agents-ui.md`) — telas, fluxos, wireframes
-> - **Research dossier** (`~/tino-ai/Tino/research/pre-development/ai-agent-framework-deskcomm-whatsapp/`) — decisão de stack e tradeoffs
+> - **Spec 11** (`docs/specs/11-spec-mcp-server-internal.md`) — catalog MCP + auth + transport
+> - **Spec 12** (`docs/specs/12-spec-ai-agents-ui.md`) — screens, flows, wireframes
+> - **Research dossier** (`~/tino-ai/Tino/research/pre-development/ai-agent-framework-deskcomm-whatsapp/`) — stack decision and tradeoffs
 >
-> **Decisões locked do dossier (não revisitar)**:
-> 1. Vercel AI SDK v6 direto. Sem Mastra, sem LangGraph, sem OpenAI Agents SDK.
-> 2. MCP HTTP transport (Streamable HTTP / SSE) — sem stdio em produção.
+> **Locked dossier decisions (do not revisit)**:
+> 1. Vercel AI SDK v6 direct. In Mastra, in LangGraph, in OpenAI Agents SDK.
+> 2. MCP HTTP transport (Streamable HTTP / SSE) — no stdio in production.
 > 3. Multi-provider via AI Gateway com strings `"provider/model"` aceitando BYO keys do tenant.
-> 4. Tenant BYO API keys cifradas AES-GCM. Plataforma não pooleia.
-> 5. Multi-agente por sessão WAHA, prioridade configurável, mas dispatcher escolhe **1 e somente 1** por mensagem (`ORDER BY priority DESC, created_at ASC LIMIT 1`).
-> 6. Handoff humano: tool MCP `crm_request_human_handoff` (intent) + sentinela determinística por keywords (bypass LLM).
+> 4. Tenant BYO API keys encrypted AES-GCM. Platform does not pool.
+> 5. Multi-agent per session WAHA, configurable priority, but dispatcher chooses **1 and only 1** per message (`ORDER BY priority DESC, created_at ASC LIMIT 1`).
+> 6. Human handoff: tool MCP `crm_request_human_handoff` (intent) + deterministic sentinel by keywords (LLM bypass).
 > 7. Save/Publish: versionamento atomic via `ai_agents.published_version_id`.
 >
-> **Coexistência com EPIC-06**: agentes da Spec 05 ganham `kind='rag_bot'` (legado, mantido). Novos agentes deste epic nascem com `kind='mcp_agent'`. Os dois caminhos coexistem; dispatcher decide qual ativar por gatilho match.
+> **Coexistence with EPIC-06**: Spec 05 agents earn `kind='rag_bot'` (legacy, maintained). New agents in this epic are born with `kind='mcp_agent'`. The two paths coexist; dispatcher decides which one to activate per trigger match.
 >
 > **Anti-patterns proibidos** (PR rejeitado):
-> - `import Anthropic from "@anthropic-ai/sdk"` — sempre via AI Gateway com string
+> - `import Anthropic from "@anthropic-ai/sdk"` — always use AI Gateway with a string
 > - Trigger Postgres fazendo HTTP — usar `event_log` + worker (regra Spec 07)
-> - Service role em handler sem filtrar `organization_id` manualmente
+> - Service role in handler without filtering `organization_id` manually
 > - API key (provider OU bearer) em URL/log/Sentry breadcrumb
-> - `getSession()` no backend — sempre `getUser()`
-> - Tool MCP que faz query SQL custom — sempre via handler core extraído (`_handler.ts`)
+> - `getSession()` in the backend — always `getUser()`
+> - Tool MCP that makes custom SQL queries — always via extracted core handler (`_handler.ts`)
 
-> **Registro de 2026-05-05.** Escrito quando o alvo de deploy era a Vercel; hoje o CRM é self-host em VPS (ver [`docs/runbooks/deploy.md`](../../runbooks/deploy.md)). O corpo não foi reescrito — mas `vercel.json` não existe neste repositório, e os crons são agendados pelo serviço `scheduler` do `docker-compose.prod.yml`.
+> **Record 2026-05-05.** Written when the deploy target was Vercel; Today CRM is self-hosted on VPS (see [`docs/runbooks/deploy.md`](../../runbooks/deploy.md)). The body has not been rewritten — but `vercel.json` does not exist in this repository, and crons are scheduled by `docker-compose.prod.yml`'s `scheduler` service.
 
 ## 1. Objetivo
 
-Entregar o **módulo de agentes configuráveis de IA** do DeskcommCRM: cada tenant configura N agentes com prompt + provider/model + chave BYO + tools MCP + sessão WhatsApp + gatilhos + prioridade. Um webhook WAHA inbound dispara o dispatcher que seleciona o agente top-priority cujo gatilho match, executa o `ToolLoopAgent` (Vercel AI SDK v6) contra MCP server interno (que expõe os endpoints REST existentes do CRM), e devolve a resposta via `WAHA sendText` na mesma sessão. UI permite Save/Publish com versionamento atômico, test mode com trace, log de execuções em realtime.
+Deliver the DeskcommCRM **AI configurable agents module**: each tenant configures N agents with prompt + provider/model + BYO key + tools MCP + session WhatsApp + triggers + priority. An WAHA inbound webhook triggers the dispatcher that selects the top-priority agent whose trigger matches, runs the `ToolLoopAgent` (Vercel AI SDK v6) against the MCP internal server (which exposes the CRM's existing REST endpoints), and returns the response via `WAHA sendText` in the same session. UI allows Save/Publish with atomic versioning, test mode with trace, realtime execution log.
 
 ## 2. Resultado esperado (Definition of Done do Epic)
 
-- [ ] Tenant cria credencial Anthropic/OpenAI/Google via UI; key cifrada AES-GCM; validação async ping `/v1/models` do provider; `last4` exposto, plaintext nunca volta do DB
-- [ ] Tenant cria agente `kind='mcp_agent'` com prompt + provider+model + tools + sessão + gatilhos; salva como draft v1
-- [ ] Test mode renderiza trace passo-a-passo (tool calls, tokens, custo, latência) sem enviar ao WAHA real
-- [ ] Publish atômico: previous version → `superseded`, new version → `published`, `ai_agents.published_version_id` aponta nova versão; audit log entry `ai_agent.published`
-- [ ] Webhook WAHA inbound (não-grupo, não-fromMe) emite `event_log` `ai_agent.dispatch_requested`
-- [ ] Worker `agent-dispatcher` (cron) lê eventos, escolhe top-priority agente match, valida budget, cria `ai_agent_runs` row e dispara `/api/internal/agents/run`
-- [ ] Runtime carrega versão + decrypt credential + history + MCP tools selecionadas, roda `ToolLoopAgent` com `stopWhen: stepCountIs(N)` + token/cost budget guards, envia resposta final via `WAHA sendText` na mesma sessão e `chat_id`
-- [ ] Sentinela determinística: keyword `falar com humano|atendente|pessoa real` no inbound bypassa LLM, dispara handoff direto, run.status='handoff'
-- [ ] Tool `crm_request_human_handoff` invocada pelo agente atribui conversation a user disponível, emite event `ai_agent.handoff_triggered`, run.status='handoff'
-- [ ] Concorrência: 2 dispatches simultâneos para mesma `conversation_id` → apenas 1 vira `running` (partial unique index `ai_agent_runs_one_running_per_conv`)
-- [ ] Multi-agente: 2 agentes publicados na mesma sessão com prioridades 10 e 5 → dispatcher sempre escolhe o de priority=10
-- [ ] MCP server `/api/mcp` retorna 13 tools via `tools/list`; bearer token efêmero do agente autoriza `actor_type='ai_agent'`
-- [ ] Audit log entries com `actor_type='ai_agent'` aparecem para cada tool call (mutations) e para mutations REST do módulo
-- [ ] UI: lista, edit, test, runs (realtime), history, credentials — todas funcionais com RBAC (viewer read-only, manager full-read, admin write)
-- [ ] Cross-tenant isolation auditado: tenant A não vê agentes/versões/runs/credentials/tool_calls de tenant B (RLS + filtro programático em handlers admin client)
-- [ ] Sentry `beforeSend` strippa `authorization`, `x-api-key`, `*_key`, `*_secret` — smoke test no CI confirma 0 occurrences em runs
-- [ ] Regression suite cobre 12 stories: schema, MCP, endpoints REST, worker, runtime, webhook hook, UI 4 telas
+- [ ] Tenant creates credential Anthropic/OpenAI/Google via UI; AES-GCM encrypted key; async validation ping `/v1/models` from provider; `last4` exposed, plaintext never returns from DB
+- [ ] Tenant creates agent `kind='mcp_agent'` with prompt + provider+model + tools + session + triggers; save as draft v1
+- [ ] Test mode renders step-by-step trace (tool calls, tokens, cost, latency) without sending to the real WAHA
+- [ ] Atomic publish: previous version → `superseded`, new version → `published`, `ai_agents.published_version_id` points new version; audit log entry `ai_agent.published`
+- [ ] Webhook WAHA inbound (non-group, non-fromMe) issues `event_log` `ai_agent.dispatch_requested`
+- [ ] Worker `agent-dispatcher` (cron) reads events, chooses top-priority agent match, validates budget, creates `ai_agent_runs` row and triggers `/api/internal/agents/run`
+- [ ] Runtime loads version + decrypt credential + history + MCP selected tools, runs `ToolLoopAgent` with `stopWhen: stepCountIs(N)` + token/cost budget guards, sends final response via `WAHA sendText` in the same session and `chat_id`
+- [ ] Deterministic sentinel: keyword `falar com humano|atendente|pessoa real` in inbound bypass LLM, triggers direct handoff, run.status='handoff'
+- [ ] Tool `crm_request_human_handoff` invoked by the agent assigns conversation to available user, emits event `ai_agent.handoff_triggered`, run.status='handoff'
+- [ ] Competition: 2 simultaneous dispatches for the same `conversation_id` → only 1 becomes `running` (partial unique index `ai_agent_runs_one_running_per_conv`)
+- [ ] Multi-agent: 2 agents published in the same session with priorities 10 and 5 → dispatcher always chooses priority=10
+- [ ] MCP server `/api/mcp` returns 13 tools via `tools/list`; agent ephemeral token bearer authorizes `actor_type='ai_agent'`
+- [ ] Audit log entries with `actor_type='ai_agent'` appear for each tool call (mutations) and for REST mutations of the module
+- [ ] UI: list, edit, test, runs (realtime), history, credentials — all functional with RBAC (viewer read-only, manager full-read, admin write)
+- [ ] Cross-tenant isolation audited: tenant A does not see agents/versions/runs/credentials/tool_calls from tenant B (RLS + programmatic filter in admin client handlers)
+- [ ] Sentry `beforeSend` strippa `authorization`, `x-api-key`, `*_key`, `*_secret` — smoke test on CI confirms 0 occurrences in runs
+- [ ] Regression suite covers 12 stories: schema, MCP, REST endpoints, worker, runtime, webhook hook, UI 4 screens
 
-## 3. Pré-requisitos
+## 3. Prerequisites
 
-- Epics anteriores completos: `EPIC-00` (foundation), `EPIC-01` (auth/RBAC/api_tokens), `EPIC-03` (WAHA + channel_sessions + webhook + messages), `EPIC-04` (pipelines + lead activities + assignment), `EPIC-05` (customer 360 + contacts), `EPIC-06` (ai_agents/ai_budgets — mesmo schema base, este epic estende)
-- Migrations Supabase 0001-0022 aplicadas
-- Variáveis de env novas:
-  - `AI_CRED_AES_KEY` — 32 bytes base64 (encryption key para `ai_provider_credentials`)
-  - `INTERNAL_SECRET` — bearer para `/api/internal/agents/run`
-  - `INTERNAL_MCP_URL` — URL do `/api/mcp` (mesma origem em prod, override em dev)
-  - `AI_GATEWAY_API_KEY` — já existente (EPIC-06), reutilizado
-- Pacotes npm novos: `ai@^6`, `@ai-sdk/gateway@latest`, `@modelcontextprotocol/sdk@latest`, `@noble/ciphers@latest`
-- Dev server rodando em `localhost:3001`
-- Playwright MCP conectado pra QA
-- Upstash Redis configurado (rate limit já em uso)
+- Complete previous Epics: `EPIC-00` (foundation), `EPIC-01` (auth/RBAC/api_tokens), `EPIC-03` (WAHA + channel_sessions + webhook + messages), `EPIC-04` (pipelines + lead activities + assignment), `EPIC-05` (customer 360 + contacts), `EPIC-06` (ai_agents/ai_budgets — same base schema, this epic extends)
+- Migrations Supabase 0001-0022 applied
+- New env variables:
+  - `AI_CRED_AES_KEY` — 32 bytes base64 (encryption key for `ai_provider_credentials`)
+  - `INTERNAL_SECRET` — bearer for `/api/internal/agents/run`
+  - `INTERNAL_MCP_URL` — `/api/mcp` URL (same origin in prod, override in dev)
+  - `AI_GATEWAY_API_KEY` — already existing (EPIC-06), reused
+- New npm packages: `ai@^6`, `@ai-sdk/gateway@latest`, `@modelcontextprotocol/sdk@latest`, `@noble/ciphers@latest`
+- Dev server running on `localhost:3001`
+- Playwright MCP connected to QA
+- Upstash Redis configured (rate limit already in use)
 
 ## 4. Architecture Contracts
 
-### 4.1 Contracts consumidos (de epics anteriores)
+### 4.1 Contracts consumed (from previous epics)
 
-| Contract ID | Tipo | Origem | Como usar |
+| Contract ID | Type | Origin | How to use |
 |---|---|---|---|
-| `auth.user-session` | session | EPIC-01 | `useAuth()` em `/app/ai/agents/*` |
-| `db.organizations` | db_table | EPIC-00 | FK em todas tabelas novas |
-| `db.fn_user_org_ids` | db_function | EPIC-00 | Base das policies RLS |
-| `db.fn_audit_log_row` | db_function | EPIC-01 | Trigger audit em todas tabelas mutáveis |
-| `db.event_log` | db_table | EPIC-00 | Worker consome `ai_agent.dispatch_requested`; emite outros 4 eventos |
-| `db.api_tokens` | db_table | EPIC-01 | Auth bearer reutilizado pra MCP |
-| `db.ai_agents` | db_table | EPIC-06 | **Estendido** com `published_version_id`, `priority`, `archived_at`, `kind` |
-| `db.ai_budgets` | db_table | EPIC-06 | Worker valida budget antes de dispatch |
-| `db.channel_sessions` | db_table | EPIC-03 | FK em `ai_agent_versions.channel_session_id` |
-| `db.conversations` | db_table | EPIC-03 | Run referencia + handoff atualiza `assigned_user_id` |
-| `db.messages` | db_table | EPIC-03 | Inbound dispara dispatch; outbound criado pelo runtime |
-| `db.contacts` | db_table | EPIC-05 | Tool `crm_search_contacts` lê |
+| `auth.user-session` | session | EPIC-01 | `useAuth()` in `/app/ai/agents/*` |
+| `db.organizations` | db_table | EPIC-00 | FK in all new tables |
+| `db.fn_user_org_ids` | db_function | EPIC-00 | Base of RLS policies |
+| `db.fn_audit_log_row` | db_function | EPIC-01 | Trigger audit on all mutable tables |
+| `db.event_log` | db_table | EPIC-00 | Worker consumes `ai_agent.dispatch_requested`; emits 4 other events |
+| `db.api_tokens` | db_table | EPIC-01 | Auth bearer reused for MCP |
+| `db.ai_agents` | db_table | EPIC-06 | **Extended** with `published_version_id`, `priority`, `archived_at`, `kind` |
+| `db.ai_budgets` | db_table | EPIC-06 | Worker validates budget before dispatch |
+| `db.channel_sessions` | db_table | EPIC-03 | FK at `ai_agent_versions.channel_session_id` |
+| `db.conversations` | db_table | EPIC-03 | Run reference + handoff updates `assigned_user_id` |
+| `db.messages` | db_table | EPIC-03 | Inbound triggers dispatch; outbound created by the runtime |
+| `db.contacts` | db_table | EPIC-05 | Tool `crm_search_contacts` reads |
 | `db.crm_leads` + stages | db_table | EPIC-04 | Tools `crm_*_lead*` |
-| `db.crm_lead_activities` | db_table | EPIC-04 | Activity `handoff` polimórfica |
-| `event.message.received` | domain_event | EPIC-03 | Webhook handler emite ANTES de `ai_agent.dispatch_requested` (mantido) |
-| `realtime.org-{org_id}` | realtime_channel | EPIC-01 | Broadcast estados de run |
-| `lib.api.wrappers` | shared_lib | EPIC-00 | `ok()`/`fail()` em todos endpoints novos |
-| `lib.supabase.{server,admin}` | shared_lib | EPIC-00 | Clients canônicos |
-| `lib.upstash.rateLimit` | shared_lib | EPIC-01 | Per-tenant rate limit no dispatcher |
+| `db.crm_lead_activities` | db_table | EPIC-04 | Activity `handoff` polymorphic |
+| `event.message.received` | domain_event | EPIC-03 | Webhook handler issues BEFORE `ai_agent.dispatch_requested` (maintained) |
+| `realtime.org-{org_id}` | realtime_channel | EPIC-01 | Broadcast run states |
+| `lib.api.wrappers` | shared_lib | EPIC-00 | `ok()`/`fail()` on all new endpoints |
+| `lib.supabase.{server,admin}` | shared_lib | EPIC-00 | Canonical clients |
+| `lib.upstash.rateLimit` | shared_lib | EPIC-01 | Per-tenant rate limit on dispatcher |
 
-### 4.2 Contracts expostos (consumíveis por epics futuros)
+### 4.2 Exposed Contracts (consumable by future epics)
 
-| Contract ID | Tipo | Wave que expõe | Descrição pra consumidores |
+| Contract ID | Type | Wave exposing | Description for consumers |
 |---|---|---|---|
-| `db.ai_agent_versions` | db_table | S-13.01 | Versionamento Save/Publish |
-| `db.ai_provider_credentials` | db_table | S-13.01 | Keys BYO cifradas AES-GCM |
-| `db.ai_agent_runs` | db_table | S-13.01 | Log de execuções com trace jsonb |
-| `db.ai_models` | db_table | S-13.01 | Catálogo curado read-only |
-| `view.ai_provider_credentials_safe` | db_view | S-13.01 | SELECT sem campos cifrados |
+| `db.ai_agent_versions` | db_table | S-13.01 | Versioning Save/Publish |
+| `db.ai_provider_credentials` | db_table | S-13.01 | AES-GCM encrypted BYO keys |
+| `db.ai_agent_runs` | db_table | S-13.01 | Log of executions with trace jsonb |
+| `db.ai_models` | db_table | S-13.01 | Read-only curated catalog |
+| `view.ai_provider_credentials_safe` | db_view | S-13.01 | SELECT without encrypted fields |
 | `lib.crypto.aes_gcm` | shared_lib | S-13.05 | `encryptKey()`/`decryptKey()` |
-| `lib.api.handlers.contacts` | shared_lib | S-13.02 | Handler core extraído de `_handler.ts` |
-| `lib.api.handlers.conversations` | shared_lib | S-13.02 | idem |
-| `lib.api.handlers.messages` | shared_lib | S-13.02 | idem |
-| `lib.api.handlers.leads` | shared_lib | S-13.02 | idem |
-| `lib.api.handlers.pipelines` | shared_lib | S-13.02 | idem |
+| `lib.api.handlers.contacts` | shared_lib | S-13.02 | Handler core extracted from `_handler.ts` |
+| `lib.api.handlers.conversations` | shared_lib | S-13.02 | ditto |
+| `lib.api.handlers.messages` | shared_lib | S-13.02 | ditto |
+| `lib.api.handlers.leads` | shared_lib | S-13.02 | ditto |
+| `lib.api.handlers.pipelines` | shared_lib | S-13.02 | ditto |
 | `mcp.endpoint /api/mcp` | mcp_server | S-13.03 | Streamable HTTP transport |
 | `mcp.tool.crm_search_contacts` | mcp_tool | S-13.03 | Spec 11 §3.1 |
-| `mcp.tool.crm_get_contact` | mcp_tool | S-13.03 | idem |
-| `mcp.tool.crm_list_conversations` | mcp_tool | S-13.03 | idem |
-| `mcp.tool.crm_get_conversation` | mcp_tool | S-13.03 | idem |
-| `mcp.tool.crm_get_conversation_history` | mcp_tool | S-13.03 | idem |
+| `mcp.tool.crm_get_contact` | mcp_tool | S-13.03 | ditto |
+| `mcp.tool.crm_list_conversations` | mcp_tool | S-13.03 | ditto |
+| `mcp.tool.crm_get_conversation` | mcp_tool | S-13.03 | ditto |
+| `mcp.tool.crm_get_conversation_history` | mcp_tool | S-13.03 | ditto |
 | `mcp.tool.crm_list_leads` | mcp_tool | S-13.04 | Spec 11 §3.1 |
-| `mcp.tool.crm_get_lead` | mcp_tool | S-13.04 | idem |
-| `mcp.tool.crm_list_pipelines` | mcp_tool | S-13.04 | idem |
+| `mcp.tool.crm_get_lead` | mcp_tool | S-13.04 | ditto |
+| `mcp.tool.crm_list_pipelines` | mcp_tool | S-13.04 | ditto |
 | `mcp.tool.crm_send_whatsapp_message` | mcp_tool | S-13.04 | Spec 11 §3.2 |
-| `mcp.tool.crm_create_lead` | mcp_tool | S-13.04 | idem |
-| `mcp.tool.crm_update_lead` | mcp_tool | S-13.04 | idem |
-| `mcp.tool.crm_move_lead_stage` | mcp_tool | S-13.04 | idem |
+| `mcp.tool.crm_create_lead` | mcp_tool | S-13.04 | ditto |
+| `mcp.tool.crm_update_lead` | mcp_tool | S-13.04 | ditto |
+| `mcp.tool.crm_move_lead_stage` | mcp_tool | S-13.04 | ditto |
 | `mcp.tool.crm_request_human_handoff` | mcp_tool | S-13.04 | Spec 11 §3.3 |
-| `api.GET /api/v1/ai/providers/:p/models` | api_route | S-13.01 | Catálogo curado |
-| `api.GET /api/v1/mcp/tools` | api_route | S-13.04 | Lista tools p/ UI popular checklist |
+| `api.GET /api/v1/ai/providers/:p/models` | api_route | S-13.01 | Curated catalog |
+| `api.GET /api/v1/mcp/tools` | api_route | S-13.04 | List of popular UI tools checklist |
 | `api.* /api/v1/ai/credentials` | api_route | S-13.05 | CRUD credentials BYO |
-| `api.* /api/v1/ai/agents` | api_route | S-13.06 | CRUD agentes + versões |
+| `api.* /api/v1/ai/agents` | api_route | S-13.06 | CRUD agents + versions |
 | `api.POST /api/v1/ai/agents/:id:publish` | api_route | S-13.06 | Atomic version flip |
-| `api.POST /api/v1/ai/agents/:id/versions/:vid:test` | api_route | S-13.06 | Dry-run com trace |
-| `api.GET /api/v1/ai/agents/:id/runs` | api_route | S-13.06 | Log paginado |
-| `worker.agent-dispatcher` | worker | S-13.07 | Cron consumer de `event_log` |
+| `api.POST /api/v1/ai/agents/:id/versions/:vid:test` | api_route | S-13.06 | Dry-run with trace |
+| `api.GET /api/v1/ai/agents/:id/runs` | api_route | S-13.06 | Paginated log |
+| `worker.agent-dispatcher` | worker | S-13.07 | Cron consumer of `event_log` |
 | `endpoint.internal /api/internal/agents/run` | internal_endpoint | S-13.08 | ToolLoopAgent runtime |
-| `event.ai_agent.dispatch_requested` | domain_event | S-13.09 | Webhook hook emite |
-| `event.ai_agent.run_started` | domain_event | S-13.08 | Runtime emite |
-| `event.ai_agent.run_completed` | domain_event | S-13.08 | Runtime emite |
-| `event.ai_agent.handoff_triggered` | domain_event | S-13.08 | Runtime emite (tool ou sentinela) |
-| `event.ai_agent.published` | domain_event | S-13.06 | Endpoint :publish emite |
+| `event.ai_agent.dispatch_requested` | domain_event | S-13.09 | Webhook hook issues |
+| `event.ai_agent.run_started` | domain_event | S-13.08 | Runtime issues |
+| `event.ai_agent.run_completed` | domain_event | S-13.08 | Runtime issues |
+| `event.ai_agent.handoff_triggered` | domain_event | S-13.08 | Runtime issues (tool or sentinel) |
+| `event.ai_agent.published` | domain_event | S-13.06 | Endpoint :publish issues |
 | `realtime.ai_agent_runs-{org_id}` | realtime_channel | S-13.12 | UI tab Runs subscribe |
-| `hook.useAgents` | react_hook | S-13.10 | Lista + filtros |
+| `hook.useAgents` | react_hook | S-13.10 | List + filters |
 | `hook.useAgent` | react_hook | S-13.11 | Detail + versions |
 | `hook.useAgentRuns` | react_hook | S-13.12 | Realtime runs |
-| `hook.useCredentials` | react_hook | S-13.10 | Credenciais (safe view) |
-| `ui.<AgentForm>` | react_component | S-13.11 | Form principal de configuração |
-| `ui.<ToolPicker>` | react_component | S-13.11 | Checklist de MCP tools |
-| `ui.<RunTrace>` | react_component | S-13.12 | Render passo-a-passo |
-| `ui.<VersionDiff>` | react_component | S-13.12 | Side-by-side de versões |
+| `hook.useCredentials` | react_hook | S-13.10 | Credentials (safe view) |
+| `ui.<AgentForm>` | react_component | S-13.11 | Main configuration form |
+| `ui.<ToolPicker>` | react_component | S-13.11 | Checklist of MCP tools |
+| `ui.<RunTrace>` | react_component | S-13.12 | Render step-by-step |
+| `ui.<VersionDiff>` | react_component | S-13.12 | Side-by-side versions |
 
-## 5. Stories (em ordem de dependência)
+## 5. Stories (in order of dependence)
 
-> Cada story abaixo vira UMA wave do epic-executor. Wave 1 = primeira story; wave 12 = última. Deps internos respeitados pela ordem.
+> Each story below becomes ONE wave of the epic-executor. Wave 1 = first story; wave 12 = last. Internal deps respected by order.
 
 ---
 
@@ -201,28 +201,28 @@ Entregar o **módulo de agentes configuráveis de IA** do DeskcommCRM: cada tena
 **Points**: 3 | **Priority**: P0 | **Deps**: (none) | **FR refs**: Spec 10 §3
 
 #### Contexto
-Fundação do módulo. Estende `ai_agents` (não recria) e adiciona 4 tabelas novas com RLS via `fn_user_org_ids()` e audit triggers via `fn_audit_log_row()`. Sem RLS = vazamento cross-tenant garantido — gate de CI bloqueia. Seed inicial de `ai_models` com 8 modelos curados (Spec 10 §2.2). Migration deve ser idempotente.
+Module foundation. Extends `ai_agents` (does not recreate) and adds 4 new tables with RLS via `fn_user_org_ids()` and audit triggers via `fn_audit_log_row()`. No RLS = guaranteed cross-tenant leakage — IC gate blocks. Initial seed of `ai_models` with 8 curated models (Spec 10 §2.2). Migration must be idempotent.
 
 #### Files to create
 - `supabase/migrations/20260505_0023_ai_agents_module.sql` — migration completa
 
 #### Files to modify
-- `supabase/migrations/MANIFEST.md` — adicionar entry da nova migration
+- `supabase/migrations/MANIFEST.md` — add entry of the new migration
 
 #### Implementation steps (sequential)
-1. Criar migration com:
+1. Create migration with:
    - `alter table ai_agents add column published_version_id uuid, priority int default 0, archived_at timestamptz, kind text default 'rag_bot' check (...)`
-   - Backfill: agentes existentes recebem `kind='rag_bot'`, `priority=0`
+   - Backfill: existing agents receive `kind='rag_bot'`, `priority=0`
    - `create table ai_agent_versions ...` (Spec 10 §3.2)
    - `create table ai_provider_credentials ...` (Spec 10 §3.3)
    - `create view ai_provider_credentials_safe as select (sem campos cifrados)` (Spec 10 §3.3)
    - `create table ai_agent_runs ...` com partial unique index `one_running_per_conv` (Spec 10 §3.4)
    - `create table ai_models ...` (Spec 10 §3.5)
-   - RLS em todas as tabelas tenant-aware via `fn_user_org_ids()`
+   - RLS on all tenant-aware tables via `fn_user_org_ids()`
    - Audit triggers `trg_<tabela>_audit` via `fn_audit_log_row()`
-   - INSERT com 8 rows em `ai_models` (Spec 10 §2.2)
+   - INSERT with 8 rows in `ai_models` (Spec 10 §2.2)
 2. Aplicar migration no Supabase remoto via `supabase db push`
-3. Verificar `mcp__plugin_supabase_supabase__list_tables` retorna as 4 novas tabelas com RLS habilitada
+3. Check `mcp__plugin_supabase_supabase__list_tables` returns the 4 new tables with RLS enabled
 
 #### Acceptance Criteria
 
@@ -253,13 +253,13 @@ And the partial index ai_agent_runs_one_running_per_conv guards correctness
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | db | Migration applies clean | `mcp__plugin_supabase_supabase__list_migrations` mostra 0023 success |
-| t2 | rls | Tenant isolation funciona | SQL como user A → 0 rows de B em todas as 4 tabelas |
+| t2 | rls | Tenant isolation works | SQL as user A → 0 rows of B in all 4 tables |
 | t3 | db | ai_models seed presente | `select count(*) from ai_models where deprecated_at is null` >= 8 |
-| t4 | db | Partial unique index aplica | inserts paralelos same conv → 1 OK, 1 falha 23505 |
-| t5 | db | Audit trigger captura | `update ai_agent_versions ... ; select * from api_audit_log where resource_type='ai_agent_versions'` retorna entry |
+| t4 | db | Partial unique index enforced | parallel inserts for the same conversation → 1 OK, 1 failure 23505 |
+| t5 | db | Audit trigger captures | `update ai_agent_versions ... ; select * from api_audit_log where resource_type='ai_agent_versions'` returns an entry |
 
 #### Architecture contracts emitted
 
@@ -284,25 +284,25 @@ exposes:
     columns: [id, organization_id, provider, label, api_key_last4, validated_at, validation_error, models_available, is_active, created_by, created_at, updated_at]
 ```
 
-#### Decisões a registrar
-- Migration adota timestamp `20260505_0023`. Próximas migrations do epic seguem 0024+.
+#### Decisions to record
+- Migration adopts timestamp `20260505_0023`. Next epic migrations follow 0024+.
 - `ai_models.is_default_for_provider` partial unique — apenas 1 default por provider.
 
 #### Definition of Done
-- [ ] Todos os ACs passam
-- [ ] Migration roda em dev + remote idempotente (rerun = no-op)
+- [ ] All ACs pass
+- [ ] Migration runs on dev + remote idempotent (rerun = no-op)
 - [ ] Typecheck zero, lint zero
 - [ ] Commit `feat(EPIC-13): schema delta + ai_models seed [wave 1]`
 - [ ] Contracts registrados
 
 ---
 
-### S-13.02 — Refactor REST handlers para `_handler.ts` extraídos
+### S-13.02 — Refactor REST handlers for `_handler.ts` extracted
 
 **Points**: 4 | **Priority**: P0 | **Deps**: S-13.01 | **FR refs**: Spec 11 §5.2
 
 #### Contexto
-Pré-requisito do MCP server (S-13.03/04). Cada Route Handler em `app/api/v1/<resource>/route.ts` precisa ter sua lógica core extraída para `_handler.ts` reutilizável. Mantém audit, RLS, validação Zod centralizados — MCP tools chamarão os mesmos handlers que os endpoints REST. Sem isto, MCP tools duplicariam lógica e divergiriam da REST.
+MCP server prerequisite (S-13.03/04). Each Route Handler in `app/api/v1/<resource>/route.ts` needs to have its core logic extracted to reusable `_handler.ts`. Keeps audit, RLS, Zod validation centralized — MCP tools will call the same handlers as REST endpoints. Without this, MCP tools would duplicate logic and diverge from REST.
 
 #### Files to create
 - `app/api/v1/contacts/_handler.ts` — `listContactsHandler`, `getContactHandler`
@@ -312,15 +312,15 @@ Pré-requisito do MCP server (S-13.03/04). Cada Route Handler em `app/api/v1/<re
 - `app/api/v1/pipelines/_handler.ts` — `listPipelinesHandler`
 
 #### Files to modify
-- `app/api/v1/contacts/route.ts` — Route Handler chama `listContactsHandler`
-- `app/api/v1/contacts/[id]/route.ts` — chama `getContactHandler`
+- `app/api/v1/contacts/route.ts` — Route Handler calls `listContactsHandler`
+- `app/api/v1/contacts/[id]/route.ts` — calls `getContactHandler`
 - `app/api/v1/conversations/route.ts` + `[id]/route.ts`
 - `app/api/v1/messages/route.ts`
 - `app/api/v1/leads/route.ts` + `[id]/route.ts` + `bulk/route.ts`
 - `app/api/v1/pipelines/route.ts`
 
 #### Implementation steps (sequential)
-1. Para cada resource, criar `_handler.ts` exportando funções puras:
+1. For each resource, create `_handler.ts` by exporting pure functions:
    ```ts
    export async function listContactsHandler(input: {
      organization_id: string,
@@ -330,10 +330,10 @@ Pré-requisito do MCP server (S-13.03/04). Cada Route Handler em `app/api/v1/<re
      actor: { type: 'user' | 'ai_agent', id: string, role: string }
    }): Promise<{ contacts: Contact[], has_more: boolean, cursor?: string }>
    ```
-2. Mover lógica de query/audit/Zod do Route Handler pra dentro do handler
-3. Route Handler vira thin wrapper: parse req → chama handler → wrap em `ok()`/`fail()`
-4. Audit log dentro do handler usa `actor.type` e `actor.id` (não mais hardcoded `auth.users.id`)
-5. Garantir que todos os testes existentes do REST continuam passando
+2. Move query/audit/Zod logic from the Route Handler into the handler
+3. Route Handler becomes thin wrapper: parse req → call handler → wrap in `ok()`/`fail()`
+4. Audit log inside handler uses `actor.type` and `actor.id` (no longer hardcoded `auth.users.id`)
+5. Ensure all existing REST tests continue to pass
 
 #### Acceptance Criteria
 
@@ -353,13 +353,13 @@ Then all tests still pass without modification
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | GET /api/v1/contacts retorna lista paginada | curl com session cookie + valida shape |
+| t1 | api | GET /api/v1/contacts returns paginated list | curl with session cookie + validates shape |
 | t2 | api | POST /api/v1/leads cria lead | curl POST + valida 201 + audit log entry |
-| t3 | unit | Handlers testáveis sem Route Handler | Vitest importa `_handler.ts` direto, mocka supabase, valida output |
-| t4 | rls | Handler com `actor.type='ai_agent'` respeita RLS | DB query com client autenticado retorna apenas org do actor |
-| t5 | api | Audit log entry tem `actor_type='ai_agent'` quando passado | curl + select api_audit_log |
+| t3 | unit | Testable handlers without Route Handler | Vitest imports `_handler.ts` directly, mocks supabase, validates output |
+| t4 | rls | Handler with `actor.type='ai_agent'` respects RLS | DB query with authenticated client returns only actor org |
+| t5 | api | Audit log entry has `actor_type='ai_agent'` when supplied | curl + select api_audit_log |
 
 #### Architecture contracts emitted
 
@@ -385,8 +385,8 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Todos os ACs passam
-- [ ] Suite existente de testes REST passa sem mudança
+- [ ] All ACs pass
+- [ ] Existing REST test suite passes without change
 - [ ] Typecheck/lint zero
 - [ ] Commit `feat(EPIC-13): extract REST handlers to _handler.ts [wave 2]`
 
@@ -397,12 +397,12 @@ exposes:
 **Points**: 5 | **Priority**: P0 | **Deps**: S-13.02 | **FR refs**: Spec 11 §2, §3.1, §5
 
 #### Contexto
-Cria o MCP server em `app/api/mcp/route.ts` usando `@modelcontextprotocol/sdk`. Streamable HTTP transport. Auth via Bearer reutilizando `api_tokens` (EPIC-01) com `actor_type='ai_agent'` aceito. Implementa as 5 read tools de leitura segura: `crm_search_contacts`, `crm_get_contact`, `crm_list_conversations`, `crm_get_conversation`, `crm_get_conversation_history`. Cada tool wrappa o `_handler.ts` da S-13.02.
+Create the MCP server in `app/api/mcp/route.ts` using `@modelcontextprotocol/sdk`. Streamable HTTP transport. Bearer auth reuses `api_tokens` (EPIC-01), accepting `actor_type='ai_agent'`. Implement the 5 safe read tools: `crm_search_contacts`, `crm_get_contact`, `crm_list_conversations`, `crm_get_conversation`, `crm_get_conversation_history`. Each tool wraps the `_handler.ts` from S-13.02.
 
 #### Files to create
 - `app/api/mcp/route.ts` — entrypoint POST/GET (Streamable HTTP)
 - `lib/mcp/server.ts` — `createMcpServer()` que registra tools
-- `lib/mcp/auth.ts` — `validateBearerToken()` retorna `{ organization_id, role, actor }`
+- `lib/mcp/auth.ts` — `validateBearerToken()` returns `{ organization_id, role, actor }`
 - `lib/mcp/types.ts` — `McpToolHandler`, `McpContext`
 - `lib/mcp/tools/index.ts` — agrega + `VALID_TOOL_IDS`
 - `lib/mcp/tools/contacts.ts` — `crm_search_contacts`, `crm_get_contact`
@@ -411,12 +411,12 @@ Cria o MCP server em `app/api/mcp/route.ts` usando `@modelcontextprotocol/sdk`. 
 
 #### Implementation steps (sequential)
 1. Instalar `@modelcontextprotocol/sdk`
-2. Implementar `lib/mcp/auth.ts`: SHA256 hash do bearer → lookup `api_tokens`, retorna actor (user ou ai_agent)
+2. Implement `lib/mcp/auth.ts`: SHA256 hash of the bearer → lookup in `api_tokens`, return the actor (user or ai_agent)
 3. Implementar `createMcpServer()` que registra tools via `server.tool(name, desc, schema, handler)`
-4. Cada tool handler chama o `_handler.ts` correspondente passando `ctx.organization_id` e `ctx.actor`
-5. `app/api/mcp/route.ts`: validar bearer, criar transport, conectar server, `transport.handleRequest()`
-6. Audit log per call em `api_audit_log` com `actor_type='ai_agent'` quando aplicável
-7. Endpoint `GET /api/v1/mcp/tools` (separado, em `app/api/v1/mcp/tools/route.ts`) retorna catálogo com Zod schemas serializados pra UI consumir
+4. Each tool handler calls the corresponding `_handler.ts` passing `ctx.organization_id` and `ctx.actor`
+5. `app/api/mcp/route.ts`: validate bearer, create transport, connect server, `transport.handleRequest()`
+6. Audit log per call at `api_audit_log` with `actor_type='ai_agent'` when applicable
+7. Endpoint `GET /api/v1/mcp/tools` (separately, in `app/api/v1/mcp/tools/route.ts`) returns catalog with serialized Zod schemas for UI to consume
 
 #### Acceptance Criteria
 
@@ -448,14 +448,14 @@ Then response is { data: { tools: [{ id, description, input_schema, category, re
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | tools/list retorna 5 tools | curl POST /api/mcp + parse JSON-RPC response |
-| t2 | api | tools/call com bearer válido retorna data | curl + valida shape |
-| t3 | rls | Tool respeita org isolation | bearer da org A, query nome de contato que existe só em B → 0 results |
-| t4 | api | Bearer inválido → 401 -32001 | curl sem header → erro |
-| t5 | audit | Audit log entry criada com actor_type | select api_audit_log where actor_type='ai_agent' |
-| t6 | api | GET /mcp/tools retorna catálogo serializado | Playwright network capture |
+| t1 | api | tools/list returns 5 tools | curl POST /api/mcp + parse JSON-RPC response |
+| t2 | api | tools/call with valid bearer returns data | curl + validate shape |
+| t3 | rls | Tool respects org isolation | bearer from org A, query contact name that only exists in B → 0 results |
+| t4 | api | Invalid Bearer → 401 -32001 | curl without header → error |
+| t5 | audit | Audit log entry created with actor_type | select api_audit_log where actor_type='ai_agent' |
+| t6 | api | GET /mcp/tools returns serialized catalog | Playwright network capture |
 
 #### Architecture contracts emitted
 
@@ -482,9 +482,9 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Todos os ACs passam
-- [ ] MCP Inspector (`npx @modelcontextprotocol/inspector`) conecta com sucesso usando bearer e lista tools
-- [ ] Audit log entries aparecem com `actor_type='ai_agent'` quando token é mintado pra agente
+- [ ] All ACs pass
+- [ ] MCP Inspector (`npx @modelcontextprotocol/inspector`) connects successfully using bearer and list tools
+- [ ] Audit log entries appear with `actor_type='ai_agent'` when token is given to agent
 - [ ] Typecheck/lint zero
 - [ ] Sentry beforeSend strippa `authorization` (smoke test)
 - [ ] Commit `feat(EPIC-13): MCP server scaffold + 5 read tools [wave 3]`
@@ -496,7 +496,7 @@ exposes:
 **Points**: 4 | **Priority**: P0 | **Deps**: S-13.03 | **FR refs**: Spec 11 §3.1, §3.2, §3.3
 
 #### Contexto
-Completa o catálogo MCP. Adiciona 4 read tools restantes (`crm_list_leads`, `crm_get_lead`, `crm_list_pipelines`) + 4 write tools (`crm_send_whatsapp_message`, `crm_create_lead`, `crm_update_lead`, `crm_move_lead_stage`) + 1 tool especial sem mirror REST (`crm_request_human_handoff`). Total final: 13 tools. Write tools requerem `role >= manager` no token. Handoff tool tem side effects (assign user, activity, event_log).
+Complete the MCP catalogue. Adds 4 remaining read tools (`crm_list_leads`, `crm_get_lead`, `crm_list_pipelines`) + 4 write tools (`crm_send_whatsapp_message`, `crm_create_lead`, `crm_update_lead`, `crm_move_lead_stage`) + 1 special tool without mirror REST (`crm_request_human_handoff`). Final total: 13 tools. Write tools require `role >= manager` in the token. Handoff tool has side effects (assign user, activity, event_log).
 
 #### Files to create
 - `lib/mcp/tools/leads.ts` — 4 tools
@@ -505,20 +505,20 @@ Completa o catálogo MCP. Adiciona 4 read tools restantes (`crm_list_leads`, `cr
 - `lib/mcp/tools/handoff.ts` — `crm_request_human_handoff` (logic completa)
 
 #### Files to modify
-- `lib/mcp/tools/index.ts` — adiciona 8 tools, atualiza `VALID_TOOL_IDS`
+- `lib/mcp/tools/index.ts` — adds 8 tools, updates `VALID_TOOL_IDS`
 - `app/api/v1/mcp/tools/route.ts` — categoriza tools (read/write/special)
 
 #### Implementation steps (sequential)
-1. Tools de leads/pipelines/messages: wrappers sobre `_handler.ts`
-2. `crm_send_whatsapp_message`: chama `sendMessageHandler` que já existe (S-13.02), idempotência via `Idempotency-Key` derivado de `run_id+step`
+1. Leads/pipelines/messages tools: wrappers over `_handler.ts`
+2. `crm_send_whatsapp_message`: calls `sendMessageHandler` that already exists (S-13.02), idempotence via `Idempotency-Key` derived from `run_id+step`
 3. `crm_request_human_handoff`:
-   - Round-robin entre users com role >= `suggested_assignee_role` e `presence='online'` na org
+   - Round-robin between users with role >= `suggested_assignee_role` and `presence='online'` in the org
    - `update conversations set assigned_user_id=..., status='pending'`
    - `insert crm_lead_activities (type='handoff', metadata={reason, urgency, source:'ai_agent', run_id})`
    - `insert event_log (event_type='ai_agent.handoff_triggered', payload={...})`
    - Audit log
-   - Retorna `next_action` string sugerindo mensagem final
-4. Validação no MCP server: write tools verificam `ctx.role >= manager`; senão MCP error -32002
+   - Returns `next_action` string suggesting final message
+4. Validation on MCP server: write tools check `ctx.role >= manager`; else MCP error -32002
 
 #### Acceptance Criteria
 
@@ -553,11 +553,11 @@ Then response includes 13 tools categorized: read (8), write (4), special (1)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | api | 13 tools no tools/list | curl + count |
-| t2 | api | Write tool com viewer → 403 | curl com viewer bearer |
-| t3 | api | Handoff atomic side effects | exec + select 4 tabelas: conversations, activities, event_log, audit |
+| t2 | api | Write tool with viewer → 403 | curl with viewer bearer |
+| t3 | api | Atomic handoff side effects | exec + select 4 tables: conversations, activities, event_log, audit |
 | t4 | api | Round-robin handoff distribui | exec 5x → users diferentes (com mocks) |
 | t5 | api | Idempotency-Key dedupe send_whatsapp | call 2x mesmo key → 1 message inserted |
 | t6 | api | move_lead_stage audit metadata | select api_audit_log → from_stage_id presente |
@@ -593,7 +593,7 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Todos os ACs passam
+- [ ] All ACs pass
 - [ ] 13 tools registradas
 - [ ] Write tools rate-limited a 30/min/token (Upstash)
 - [ ] Commit `feat(EPIC-13): MCP write tools + handoff [wave 4]`
@@ -605,7 +605,7 @@ exposes:
 **Points**: 4 | **Priority**: P0 | **Deps**: S-13.01 | **FR refs**: Spec 10 §4.2, §7
 
 #### Contexto
-CRUD de credentials BYO. Plaintext só recebido no POST. Cifra AES-GCM com key em `process.env.AI_CRED_AES_KEY`. Validação async ping ao provider `/v1/models`. View `_safe` esconde campos cifrados. Audit captura eventos sem valor da key. Sentry beforeSend strippa `api_key` do body.
+BYO credentials CRUD. Plaintext only received at POST. AES-GCM cipher with key at `process.env.AI_CRED_AES_KEY`. Async validation ping to provider `/v1/models`. View `_safe` hides encrypted fields. Audit captures events without key value. Sentry beforeSend strips `api_key` of the bodysuit.
 
 #### Files to create
 - `lib/crypto/aes_gcm.ts` — `encryptKey()`, `decryptKey()` usando `@noble/ciphers`
@@ -623,11 +623,11 @@ CRUD de credentials BYO. Plaintext só recebido no POST. Cifra AES-GCM com key e
    - Zod validate body
    - Encrypt → bytea fields + last4
    - Insert via admin client (RLS skip; manual `organization_id` filter)
-   - Spawn async validation (não bloqueia response)
+   - Spawn async validation (does not block response)
    - Audit `ai_credential.created`
-3. Endpoint DELETE: bloquear se referenciado por `ai_agent_versions.credential_id` em version `published`
+3. Endpoint DELETE: block if referenced by `ai_agent_versions.credential_id` in version `published`
 4. Validators: timeout 5s, capturar erros de auth (401) vs network (timeout)
-5. `loadCredential()`: usado pelo runtime (S-13.08); lança erro se `is_active=false` ou `validated_at IS NULL`
+5. `loadCredential()`: used by the runtime (S-13.08); throws error if `is_active=false` or `validated_at IS NULL`
 
 #### Acceptance Criteria
 
@@ -663,14 +663,14 @@ Then response is 403 forbidden_role
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | api | POST cifra corretamente | inserir + manualmente decifrar com AES_KEY → match |
 | t2 | api | Validation async funciona | mock provider 200 → validated_at set; 401 → validation_error |
-| t3 | api | DELETE bloqueado se em uso | 409 + row preservada |
-| t4 | adversarial | Plaintext nunca em log | Sentry capture run, search breadcrumbs por 'sk-' → 0 |
-| t5 | rls | Tenant isolation | org A não vê credentials de B |
-| t6 | api | Revalidate endpoint reseta validated_at e retesta | POST + check validated_at atualizado |
+| t3 | api | DELETE blocked if in use | 409 + row preserved |
+| t4 | adversarial | Plaintext never logged | Sentry capture run, search breadcrumbs for 'sk-' → 0 |
+| t5 | rls | Tenant isolation | org A doesn't see B's credentials |
+| t6 | api | Revalidate endpoint resets validated_at and retests | POST + check updated validated_at |
 
 #### Architecture contracts emitted
 
@@ -699,7 +699,7 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Todos os ACs passam
+- [ ] All ACs pass
 - [ ] AES_KEY env var validada no startup (`lib/env.ts`)
 - [ ] Rotation playbook documentado em `docs/runbooks/ai-credentials-rotation.md`
 - [ ] Commit `feat(EPIC-13): AI credentials BYO + AES-GCM [wave 5]`
@@ -711,7 +711,7 @@ exposes:
 **Points**: 5 | **Priority**: P0 | **Deps**: S-13.01, S-13.05 | **FR refs**: Spec 10 §4.3, §4.4, §4.5
 
 #### Contexto
-CRUD completo de agentes do tipo `mcp_agent`, versionamento Save/Publish atômico, endpoint `:test` (que usa o runtime parcialmente — preview before S-13.08 wires it fully). Toda mutação valida cross-references (credential exists+validated, channel_session working, tools válidas no catálogo MCP, modelo existe em `ai_models`).
+Full CRUD of agents of type `mcp_agent`, atomic Save/Publish versioning, endpoint `:test` (which uses the runtime partially — preview before S-13.08 wires it fully). Every mutation validates cross-references (credential exists+validated, channel_session working, tools valid in catalog MCP, model exists in `ai_models`).
 
 #### Files to create
 - `app/api/v1/ai/agents/[id]/route.ts` — GET detail, PATCH, DELETE (soft archive)
@@ -729,24 +729,24 @@ CRUD completo de agentes do tipo `mcp_agent`, versionamento Save/Publish atômic
 - `app/api/v1/ai/agents/route.ts` — POST agora aceita `kind='mcp_agent'` + nested first version draft
 
 #### Implementation steps (sequential)
-1. Zod schemas em `lib/ai/agents/validation.ts` mirror Spec 10 §3.2 e §4.3
+1. Zod schemas in `lib/ai/agents/validation.ts` mirror Spec 10 §3.2 and §4.3
 2. POST `/agents` cria agent + version v1 atomicamente
 3. POST `/agents/:id/versions`:
-   - Calcula próximo `version_number` (max+1)
-   - Cria com `status='draft'`
+   - Calculates next `version_number` (max+1)
+   - Create with `status='draft'`
 4. POST `:publish`:
    - Validar version belongs to agent, status in (draft, superseded)
    - Validar credential.is_active && validated_at != NULL && credential.provider == version.provider
    - Validar channel_sessions.status='working'
    - Validar tool_ids ⊂ VALID_TOOL_IDS (Spec 11 §4)
-   - Validar model existe em ai_models para provider
-   - SQL transaction: superseded antiga + published nova + update `ai_agents.published_version_id`
+   - Validate model exists in ai_models for provider
+   - SQL transaction: old version superseded + new version published + update `ai_agents.published_version_id`
    - Insert event_log `ai_agent.published`
    - Audit
 5. POST `:test`:
-   - Cria `ai_agent_runs` com `is_dry_run=true`
-   - Chama `/api/internal/agents/run` (S-13.08 — stub agora, real depois — usa flag `__test_stub` que retorna fake trace; quando S-13.08 está pronto, remove stub)
-6. POST `:duplicate`: clona agent + versão atual draft, novo nome `${name} (cópia)`
+   - Create `ai_agent_runs` with `is_dry_run=true`
+   - Flame `/api/internal/agents/run` (S-13.08 — stub now, real later — uses flag `__test_stub` that returns fake trace; when S-13.08 is ready, removes stub)
+6. POST `:duplicate`: clone agent + current draft version, new name `${name} (cópia)`
 7. POST `:pause`: clear `published_version_id`, audit
 8. DELETE: soft (`archived_at=now()`), audit `ai_agent.archived`
 9. GET `/runs`: cursor pagination via `lib/api/cursor.ts`
@@ -795,11 +795,11 @@ And no WAHA call is made
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | Create agent + first version atomic | POST + select 2 tabelas |
-| t2 | api | Publish atomic transition | POST + select 3 estados em ordem |
-| t3 | api | Cross-ref validation falha | publish com credential.validated_at=null → 422 |
+| t1 | api | Atomic agent + first version creation | POST + select 2 tables |
+| t2 | api | Publish atomic transition | POST + select 3 states in order |
+| t3 | api | Cross-ref validation fails | publish with credential.validated_at=null → 422 |
 | t4 | api | Edit published version blocked | PATCH version published → 409 |
 | t5 | api | Test mode dry_run flag | POST :test + select ai_agent_runs.is_dry_run=true |
 | t6 | api | Duplicate creates new agent | POST :duplicate + count agents +1 |
@@ -838,8 +838,8 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Todos os ACs passam
-- [ ] Test mode usa stub temporário até S-13.08 (flag `INTERNAL_AGENT_RUN_STUB=true`)
+- [ ] All ACs pass
+- [ ] Test mode uses temporary stub until S-13.08 (flag `INTERNAL_AGENT_RUN_STUB=true`)
 - [ ] Commit `feat(EPIC-13): agents CRUD + versions + publish [wave 6]`
 
 ---
@@ -849,7 +849,7 @@ exposes:
 **Points**: 4 | **Priority**: P0 | **Deps**: S-13.06 | **FR refs**: Spec 10 §5
 
 #### Contexto
-Worker cron que consome `event_log` `ai_agent.dispatch_requested`, escolhe agente top-priority match, valida budget + rate limit, cria `ai_agent_runs` row e dispara `/api/internal/agents/run`. Concorrência garantida pelo partial unique index. Multi-agente: N publicados na mesma sessão; dispatcher escolhe 1 via priority + created_at.
+Cron worker that consumes `event_log` `ai_agent.dispatch_requested`, chooses top-priority match agent, validates budget + rate limit, creates `ai_agent_runs` row and triggers `/api/internal/agents/run`. Competition guaranteed by partial unique index. Multi-agent: N published in the same session; dispatcher chooses 1 via priority + created_at.
 
 #### Files to create
 - `app/api/v1/cron/agent-dispatcher/route.ts` — cron handler
@@ -858,16 +858,16 @@ Worker cron que consome `event_log` `ai_agent.dispatch_requested`, escolhe agent
 - `lib/ai/dispatcher/budget.ts` — `checkTenantBudget()` reusing ai_budgets
 
 #### Files to modify
-- `vercel.json` — adicionar cron `*/1 * * * *` para dispatcher (Vercel não suporta sub-minute, processa batch)
+- `vercel.json` — add cron `*/1 * * * *` to dispatcher (Vercel does not support sub-minute, processes batch)
 
 #### Implementation steps (sequential)
 1. Cron entrypoint valida `X-Cron-Secret`
 2. Pull events `is null processed_at`, limit 100, lock with `for update skip locked`
-3. Para cada event:
+3. For each event:
    - Load message + conversation
    - Query candidatos: `JOIN ai_agent_versions ON published_version_id WHERE channel_session_id=$ AND archived_at IS NULL ORDER BY priority DESC, created_at ASC`
    - Filter via `triggerMatches()`
-   - Top match (LIMIT 1) — ou skip se vazio
+   - Top match (LIMIT 1) — or skip if empty
    - Concurrency guard: `INSERT INTO ai_agent_runs ... ON CONFLICT (conversation_id) WHERE status='running' DO NOTHING` — se 0 rows affected, skip
    - Budget check via `ai_budgets`
    - Rate limit Upstash: `ai-runs:${org_id}` 60/min default
@@ -908,7 +908,7 @@ And event marked outcome='no_match'
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | worker | Multi-agent priority | seed 2 agents, run dispatcher, assert agent_id |
 | t2 | worker | Concurrency guard | seed running run + dispatch → 1 ainda |
@@ -936,9 +936,9 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Todos os ACs passam
-- ~~Cron registrado em `vercel.json`~~ — **superada**: `vercel.json` não existe neste repositório; o agendamento é do serviço `scheduler` do `docker-compose.prod.yml`
-- [ ] Sentry monitora `ai_dispatcher.no_match` se ratio > 30% (alarme info)
+- [ ] All ACs pass
+- ~~Cron registered at `vercel.json`~~ — **outdated**: `vercel.json` does not exist in this repository; scheduling is from the service `scheduler` of `docker-compose.prod.yml`
+- [ ] Sentry monitors `ai_dispatcher.no_match` if ratio > 30% (alarm info)
 - [ ] Commit `feat(EPIC-13): agent-dispatcher worker [wave 7]`
 
 ---
@@ -948,11 +948,11 @@ exposes:
 **Points**: 6 | **Priority**: P0 | **Deps**: S-13.04, S-13.05, S-13.07 | **FR refs**: Spec 10 §6
 
 #### Contexto
-Coração do epic. Roda o `ToolLoopAgent` do Vercel AI SDK v6 com tools MCP. Gerencia budgets em 3 camadas (`stepCountIs`, `prepareStep` token+cost), envia resposta via WAHA, detecta handoff (tool ou sentinela), persiste trace, emite eventos. Não está em `/api/v1/` — interno, autenticado por `INTERNAL_SECRET`.
+Epic heart. Runs `ToolLoopAgent` of Vercel AI SDK v6 with tools MCP. Manages budgets in 3 layers (`stepCountIs`, `prepareStep` token+cost), sends response via WAHA, detects handoff (tool or sentinel), persists trace, emits events. Not in `/api/v1/` — internal, authenticated by `INTERNAL_SECRET`.
 
 #### Files to create
 - `app/api/internal/agents/run/route.ts` — endpoint runtime
-- `lib/ai/runtime/agent.ts` — `runAgent(run_id)` função principal
+- `lib/ai/runtime/agent.ts` — `runAgent(run_id)` main function
 - `lib/ai/runtime/history.ts` — `loadHistoryWithBudget(conv, msgWindow, tokenWindow)`
 - `lib/ai/runtime/cost.ts` — `computeCost(provider, model, usage)` lookup `ai_models`
 - `lib/ai/runtime/tools.ts` — `pickToolsFromMcp(client, tool_ids)` + handoff tool injection
@@ -960,7 +960,7 @@ Coração do epic. Roda o `ToolLoopAgent` do Vercel AI SDK v6 com tools MCP. Ger
 - `lib/ai/runtime/handoff.ts` — `finalizeHandoff(run, reason, urgency, result?)`
 - `lib/ai/runtime/finalize.ts` — `finalizeRun(run, status, error?, result?)`
 - `lib/ai/runtime/serialize.ts` — `serializeStep(step)` para `tool_calls` jsonb
-- `lib/waha/send.ts` — `sendWAHA(session_id, chat_id, text)` (se ainda não existe da EPIC-03)
+- `lib/waha/send.ts` — `sendWAHA(session_id, chat_id, text)` (if it doesn't already exist from EPIC-03)
 
 #### Files to modify
 - `app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts` — remover stub, chamar runtime real com `is_dry_run=true`
@@ -969,10 +969,10 @@ Coração do epic. Roda o `ToolLoopAgent` do Vercel AI SDK v6 com tools MCP. Ger
 1. Endpoint valida `X-Internal-Secret`
 2. Load run + version + decrypt credential
 3. Update run status → 'running'
-4. Setup MCP client com bearer efêmero (S-13.04 token mint)
+4. Setup MCP client with ephemeral bearer (S-13.04 token mint)
 5. Carregar history sliding window (msg + token aware)
 6. Load inbound message
-7. **Sentinela determinística**: regex match em `version.handoff_keywords` no inbound.body → call `finalizeHandoff('keyword_match')`, return
+7. **Deterministic sentinel**: regex match on `version.handoff_keywords` in inbound.body → call `finalizeHandoff('keyword_match')`, return
 8. Build `ToolLoopAgent`:
    - `model: gateway('${provider}/${model}', { apiKey })`
    - `system: version.system_prompt`
@@ -981,7 +981,7 @@ Coração do epic. Roda o `ToolLoopAgent` do Vercel AI SDK v6 com tools MCP. Ger
    - `prepareStep`: enforce token+cost budget, persist trace incremental
 9. `agent.generate({ messages: [...history, { role: 'user', content: inbound.body }] })`
 10. Detectar tool call de handoff em `result.steps` → `finalizeHandoff('agent_invoked_tool')`
-11. Senão: se `!is_dry_run` → `sendWAHA(session_id, chat_id, result.text)`
+11. Otherwise: if `!is_dry_run` → `sendWAHA(session_id, chat_id, result.text)`
 12. `finalizeRun(run, 'completed', null, result)`:
     - Update metricas (tokens, cost, latency, steps_count)
     - `tool_calls: result.steps.map(serializeStep)` (limpar PII em args)
@@ -1035,10 +1035,10 @@ And response includes full trace
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | runtime | Happy path | seed run + inbound, exec, assert outbound + event |
-| t2 | runtime | Sentinela handoff | inbound matching keyword → handoff sem LLM |
+| t2 | runtime | Sentinel handoff | inbound matching keyword → handoff without LLM |
 | t3 | runtime | Tool handoff | mock LLM call tool → conversation assigned |
 | t4 | runtime | Max steps abort | mock LLM forever-loop → abort step_count_reached |
 | t5 | runtime | Token budget abort | mock huge prompts → abort token_budget_exceeded |
@@ -1076,10 +1076,10 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Todos os ACs passam
-- ~~`vercel.json` configura `maxDuration: 300` para `/api/internal/agents/run`~~ — **superada**: `vercel.json` não existe neste repositório, e a rota roda dentro do contêiner `app` do compose, não numa função serverless com teto de duração
-- [ ] Sentry breadcrumbs estruturados (sem args completos das tools — só nome+latency+error)
-- [ ] Smoke test no CI: run real com fake provider mock → 0 plaintext leaks
+- [ ] All ACs pass
+- ~~`vercel.json` sets `maxDuration: 300` to `/api/internal/agents/run`~~ — **outdated**: `vercel.json` does not exist in this repository, and the route runs inside the `app` compose container, not in a serverless function with a duration ceiling
+- [ ] Sentry structured breadcrumbs (without full tool args — just name+latency+error)
+- [ ] Smoke test on CI: run real with fake provider mock → 0 plaintext leaks
 - [ ] Commit `feat(EPIC-13): agent runtime ToolLoopAgent [wave 8]`
 
 ---
@@ -1089,22 +1089,22 @@ exposes:
 **Points**: 1 | **Priority**: P0 | **Deps**: S-13.07 | **FR refs**: Spec 10 §4.6
 
 #### Contexto
-Tiny wave: estende o webhook WAHA existente (EPIC-03) para emitir `event_log` `ai_agent.dispatch_requested` após inserir mensagem inbound. Apenas mensagens não-grupo, não-fromMe. Não bloqueia o webhook (handler retorna 200 < 500ms).
+Tiny wave: extends the existing WAHA webhook (EPIC-03) to issue `event_log` `ai_agent.dispatch_requested` after inserting inbound message. Non-group, non-fromMe messages only. Does not block the webhook (handler returns 200 < 500ms).
 
 #### Files to modify
-- `app/api/v1/webhooks/waha/route.ts` — adicionar emissão após insert message
+- `app/api/v1/webhooks/waha/route.ts` — add emission after insert message
 
 #### Implementation steps (sequential)
-1. Após o INSERT da mensagem inbound bem-sucedido (sem 23505 conflict)
+1. After successful inbound message INSERT (without 23505 conflict)
 2. Validar `kind='inbound'`, `!chat_id.endsWith('@g.us')`, `!from_me`
-3. Insert `event_log` em fire-and-forget batched com a transação principal:
+3. Insert `event_log` in fire-and-forget batched with the main transaction:
    ```ts
    await admin.from('event_log').insert({
      organization_id, event_type: 'ai_agent.dispatch_requested',
      payload: { conversation_id, contact_id, channel_session_id, inbound_message_id }
    })
    ```
-4. Não falhar webhook se event_log insert falhar (Sentry capture, return 200)
+4. Do not fail webhook if event_log insert fails (Sentry capture, return 200)
 
 #### Acceptance Criteria
 
@@ -1132,7 +1132,7 @@ And Sentry captures the failure
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | api | Inbound non-group emits event | POST webhook + select event_log |
 | t2 | api | Group inbound skipped | POST webhook chat_id @g.us + assert no event |
@@ -1152,8 +1152,8 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Todos os ACs passam
-- [ ] Latência webhook não regrediu (k6 baseline)
+- [ ] All ACs pass
+- [ ] Webhook latency did not regress (k6 baseline)
 - [ ] Commit `feat(EPIC-13): WAHA webhook emits dispatch event [wave 9]`
 
 ---
@@ -1163,7 +1163,7 @@ exposes:
 **Points**: 4 | **Priority**: P0 | **Deps**: S-13.05, S-13.06 | **FR refs**: Spec 12 §2, §7
 
 #### Contexto
-Primeiras telas: `/ai/agents` (lista com cards, filtros, menu de ações) e `/ai/credentials` (gestão BYO keys, modal de criação). Adiciona item "Agentes IA" no sidebar. Server Components para fetch, Client Components para interatividade. Server Actions para mutations.
+First screens: `/ai/agents` (list with cards, filters, actions menu) and `/ai/credentials` (BYO keys management, creation modal). Adds "AI Agents" item to the sidebar. Server Components for fetch, Client Components for interactivity. Server Actions for mutations.
 
 #### Files to create
 - `app/(app)/ai/agents/page.tsx` — Server Component lista
@@ -1181,19 +1181,19 @@ Primeiras telas: `/ai/agents` (lista com cards, filtros, menu de ações) e `/ai
 - `hooks/useAgents.ts`, `hooks/useCredentials.ts`
 
 #### Files to modify
-- `components/Sidebar.tsx` (ou equivalente) — adicionar item "Agentes IA" entre Pipelines e Configurações
+- `components/Sidebar.tsx` (or equivalent) — add "AI Agents" item between Pipelines and Settings
 
 #### Implementation steps (sequential)
 1. Sidebar entry com Phosphor icon `Robot`
 2. Page `/ai/agents` Server Component fetch via `GET /api/v1/ai/agents`
-3. AgentCard mostra: nome, status badge, prioridade, sessão, modelo, métricas hoje (counts), trigger summary
-4. Empty state com CTA "+ Novo agente"
-5. Filtros via `useQueryState` (status, sessão, busca)
-6. Menu actions: Editar (link), Duplicar, Renomear (modal inline), Pausar/Despausar, Arquivar (confirm modal)
-7. Page `/ai/credentials` lista por provider em sections
+3. AgentCard shows: name, status badge, priority, session, model, metrics today (counts), trigger summary
+4. Empty state with CTA "+ New agent"
+5. Filters via `useQueryState` (status, session, search)
+6. Menu actions: Edit (link), Duplicate, Rename (inline modal), Pause/Unpause, Archive (confirmation modal)
+7. Page `/ai/credentials` list by provider in sections
 8. Modal Add: form validado Zod, "Salvar e validar" feedback
-9. Delete bloqueado se em uso (UI disabled + tooltip "Em uso por X agentes")
-10. RBAC: viewer read-only (sem CTAs), manager full-read, admin write
+9. Delete blocked if in use (UI disabled + tooltip "In use by X agents")
+10. RBAC: viewer read-only (no CTAs), manager full-read, admin write
 
 #### Acceptance Criteria
 
@@ -1236,15 +1236,15 @@ And row appears with last4
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | Lista renderiza | Playwright /ai/agents + assert cards |
 | t2 | ui | Filtros funcionam | click filtro + assert count |
 | t3 | ui | Duplicate funciona | click + reload + assert +1 |
 | t4 | ui | RBAC viewer read-only | login viewer + assert no CTAs |
 | t5 | ui | Modal credential add → toast | exec + assert toast |
-| t6 | ui | Delete bloqueado se em uso | UI mostra disabled + tooltip |
-| t7 | ui | Empty state | usuário sem agentes → empty CTA |
+| t6 | ui | Delete blocked if in use | UI shows disabled + tooltip |
+| t7 | ui | Empty state | agentless user → empty CTA |
 
 #### Architecture contracts emitted
 
@@ -1268,7 +1268,7 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Todos os ACs passam
+- [ ] All ACs pass
 - [ ] Sidebar entry visible com role-aware
 - [ ] Empty/loading/error states implementados
 - [ ] Mobile responsivo (single column < 768px)
@@ -1276,12 +1276,12 @@ exposes:
 
 ---
 
-### S-13.11 — UI Edit agent (form principal de configuração)
+### S-13.11 — UI Edit agent (main configuration form)
 
 **Points**: 5 | **Priority**: P0 | **Deps**: S-13.10, S-13.04 | **FR refs**: Spec 12 §3
 
 #### Contexto
-Tela cheia de configuração com form de duas colunas, todas as seções: Identificação, Provider+Modelo, Credencial, Limites, Prompt (com token counter), Tools (checklist via `GET /api/v1/mcp/tools`), WhatsApp session, Gatilhos (eventos + filtros + horário), Handoff. Estados de save/publish (clean/dirty/draft saved/invalid). Modal de confirmação para publish com diff vs versão atual.
+Full configuration screen with two-column form, all sections: Identification, Provider+Model, Credential, Limits, Prompt (with token counter), Tools (checklist via `GET /api/v1/mcp/tools`), WhatsApp session, Triggers (events + filters + time), Handoff. Save/publish states (clean/dirty/draft saved/invalid). Confirmation modal for publish with diff vs current version.
 
 #### Files to create
 - `app/(app)/ai/agents/[id]/page.tsx` — Server Component com tabs
@@ -1300,20 +1300,20 @@ Tela cheia de configuração com form de duas colunas, todas as seções: Identi
 
 #### Implementation steps (sequential)
 1. Page `[id]/page.tsx` Server Component fetch agent + last draft + published version
-2. Tabs Component (Client): mantém state localmente, primeiro tab = Configuration
-3. AgentForm com react-hook-form + Zod resolver (mesma schema Spec 10)
+2. Tabs Component (Client): maintains state locally, first tab = Configuration
+3. AgentForm with react-hook-form + Zod resolver (same Spec 10 schema)
 4. ModelPicker fetch `/ai/providers/{p}/models` quando provider muda
-5. CredentialPicker filtra por provider, mostra status (validada/inválida)
-6. ToolPicker agrupa por categoria (Leitura, Escrita, Especiais), checklist
+5. CredentialPicker filters by provider, shows status (validated/invalid)
+6. ToolPicker groups by category (Reading, Writing, Specials), checklist
 7. TriggerEditor: events checklist + filtros (groups/self/keyword/business hours)
-8. HandoffKeywordsInput: chips input com autocomplete dos defaults
-9. TokenCounter no system_prompt (debounce 200ms, gpt-tokenizer no client)
+8. HandoffKeywordsInput: input chips with default autocomplete
+9. TokenCounter on system_prompt (debounce 200ms, gpt-tokenizer on client)
 10. Estados:
     - Track form.formState.isDirty
     - Compare current values with published version → habilita Publish
-    - Validações cross-ref: credential validated, channel session working — bloqueiam publish com tooltip
+    - Cross-ref validations: credential validated, channel session working — block publish with tooltip
 11. PublishConfirmDialog: mostra diff (modelo, tools added/removed, prompt token delta)
-12. saveAgentDraftAction → POST `/versions` (cria nova draft) ou PATCH se draft existente do mesmo número
+12. saveAgentDraftAction → POST `/versions` (creates new draft) or PATCH if existing draft of the same number
 13. publishAgentAction → POST `:publish`
 
 #### Acceptance Criteria
@@ -1357,14 +1357,14 @@ And shows token count vs context window with warning at >80%
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | ui | Form valida required | submit sem name → erro |
+| t1 | ui | Form valid required | submit without name → error |
 | t2 | ui | ModelPicker muda com provider | switch anthropic → openai, models updated |
-| t3 | ui | CredentialPicker filtra | provider=openai → mostra só credentials openai |
+| t3 | ui | CredentialPicker filters | provider=openai → only shows credentials openai |
 | t4 | ui | Save creates draft | save + reload + assert v existe |
-| t5 | ui | Publish atomic | publish + assert badge published_version_id mudou |
-| t6 | ui | Token counter | type long prompt → count atualiza |
+| t5 | ui | Atomic publish | publish + assert badge published_version_id changed |
+| t6 | ui | Token counter | type a long prompt → count updates |
 | t7 | ui | Publish blocked invalid | credential invalid → button disabled tooltip |
 | t8 | ui | Publish dialog diff | mostra diff visual |
 
@@ -1391,7 +1391,7 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Todos os ACs passam
+- [ ] All ACs pass
 - [ ] Form keyboard-accessible (Tab nav, Esc dismisses dialogs)
 - [ ] Skeleton durante save/publish
 - [ ] Commit `feat(EPIC-13): UI agent edit form [wave 11]`
@@ -1403,29 +1403,29 @@ exposes:
 **Points**: 4 | **Priority**: P0 | **Deps**: S-13.08, S-13.11 | **FR refs**: Spec 12 §4, §5, §6
 
 #### Contexto
-Últimos 3 tabs do detail. Test panel envia sample message via `:test` e renderiza trace passo-a-passo. Runs tab mostra log paginated com Supabase Realtime (toast em new run). History tab compara versões side-by-side.
+Last 3 tabs of the detail. Test panel sends sample message via `:test` and renders trace step-by-step. Runs tab shows log paginated with Supabase Realtime (toast in new run). History tab compares versions side-by-side.
 
 #### Files to create
 - `app/(app)/ai/agents/[id]/_components/TestPanel.tsx` (Client)
-- `app/(app)/ai/agents/[id]/_components/RunTrace.tsx` (recursivo, expansível por step)
+- `app/(app)/ai/agents/[id]/_components/RunTrace.tsx` (recursive, expandable by step)
 - `app/(app)/ai/agents/[id]/_components/RunsTable.tsx` (Client, com Realtime)
 - `app/(app)/ai/agents/[id]/_components/RunDetailDrawer.tsx`
 - `app/(app)/ai/agents/[id]/_components/VersionHistory.tsx`
 - `app/(app)/ai/agents/[id]/_components/VersionDiff.tsx`
 - `hooks/useAgentRuns.ts` — TanStack Query + Realtime channel
-- `app/(app)/ai/agents/[id]/_actions.ts` — testAgentAction (já estendido), revertToVersionAction
+- `app/(app)/ai/agents/[id]/_actions.ts` — testAgentAction (already extended), revertToVersionAction
 
 #### Implementation steps (sequential)
-1. TestPanel: textarea sample message + opcional contact data + botão "Executar teste"
-2. testAgentAction → `:test` endpoint + retorna run com trace
-3. RunTrace: render lista de steps; cada step expansível com tool_name, args (JSON syntax highlight), result (truncated), latency, error
-4. Mostrar "Mensagem que SERIA enviada" no final
-5. RunsTable: TanStack Query com `useAgentRuns(agentId)` + Supabase Realtime channel `ai_agent_runs:agent_id=eq.X` (subscribe quando tab aberta, unsubscribe ao trocar)
+1. TestPanel: textarea sample message + optional contact data + "Run test" button
+2. testAgentAction → `:test` endpoint + returns run with trace
+3. RunTrace: render list of steps; each step expandable with tool_name, args (JSON syntax highlight), result (truncated), latency, error
+4. Show "Message that WOULD be sent" at the end
+5. RunsTable: TanStack Query with `useAgentRuns(agentId)` + Supabase Realtime channel `ai_agent_runs:agent_id=eq.X` (subscribe while the tab is open, unsubscribe when switching)
 6. Toast on insert/update event
 7. RunDetailDrawer: mesma RunTrace UI + links "Ver conversa", "Ver inbound"
 8. VersionHistory: timeline visual das versions
-9. VersionDiff: react-diff-viewer pra system_prompt, tabs adds/removes, table de mudanças de provider/model/limits
-10. Revert: cria nova versão idêntica à selecionada e publica
+9. VersionDiff: react-diff-viewer for system_prompt, tabs adds/removes, provider/model/limits change table
+10. Revert: creates a new version identical to the selected one and publishes
 
 #### Acceptance Criteria
 
@@ -1460,15 +1460,15 @@ And toast "Revertido para versão equivalente a v2 (publicada como v5)"
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | Test panel run | submit + assert trace visible + final text |
-| t2 | ui | Trace expansível | click step → expanded |
+| t2 | ui | Expandable Trace | click step → expanded |
 | t3 | ui | Realtime update | insert run via SQL → toast aparece |
 | t4 | ui | Run drawer | click row → drawer opens with full trace |
 | t5 | ui | Version diff | click → side-by-side render |
 | t6 | ui | Revert flow | click revert v2 → v5 created and published |
-| t7 | ui | Test mode tem warning custo | UI mostra "consome créditos do provider" |
+| t7 | ui | Test mode has warning cost | UI shows "consumes provider credits" |
 
 #### Architecture contracts emitted
 
@@ -1490,70 +1490,70 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Todos os ACs passam
-- [ ] Realtime subscribe/unsubscribe sem leak
+- [ ] All ACs pass
+- [ ] Realtime subscribe/unsubscribe without leaks
 - [ ] Run drawer keyboard accessible
 - [ ] Trace renderiza JSON highlight
-- [ ] Performance: tabela com 100 rows não trava
+- [ ] Performance: table with 100 rows does not crash
 - [ ] Commit `feat(EPIC-13): UI test + runs + history [wave 12]`
 - [ ] **Final wave** — full epic regression suite passes
 
 ---
 
-## 6. Regression Suite Cumulativo (esperado ao final)
+## 6. Regression Suite Cumulative (expected at the end)
 
-| Categoria | # de tests | Origem |
+| Category | # of tests | Origin |
 |---|---|---|
 | DB schema + RLS | 9 | S-13.01 |
 | REST handlers refactored | 5 | S-13.02 |
 | MCP server + read tools | 6 | S-13.03 |
 | MCP write + handoff tools | 6 | S-13.04 |
-| Credentials BYO + AES | 6 | S-13.05 |
+| BYO + AES Credentials | 6 | S-13.05 |
 | Agents CRUD + versions + publish | 9 | S-13.06 |
 | Worker dispatcher | 8 | S-13.07 |
 | Runtime ToolLoopAgent | 9 | S-13.08 |
-| Webhook hook | 5 | S-13.09 |
-| UI lista + credentials | 7 | S-13.10 |
+| Web Hook | 5 | S-13.09 |
+| UI list + credentials | 7 | S-13.10 |
 | UI edit form | 8 | S-13.11 |
 | UI test + runs + history | 7 | S-13.12 |
 | **Total** | **85** | |
 
-## 7. Riscos & Mitigações específicos do epic
+## 7. Epic-Specific Risks & Mitigations
 
-| Risco | Severidade | Mitigação |
+| Risk | Severity | Mitigation |
 |---|---|---|
-| API key vaza em log/Sentry | CRÍTICO | Smoke test no CI; Sentry beforeSend strip; refusal em PR review |
+| API key leaks in log/Sentry | CRITICAL | Smoke test on IC; Sentry beforeSend strip; refusal in PR review |
 | Tool loop infinito custa $$$ | ALTO | stepCountIs + token + cost budget per-run + monthly cap |
-| Two agents responding to same msg | CRÍTICO | partial unique index + LIMIT 1 dispatcher + adversarial test |
-| Mastra/AI SDK function size > 250 MB | MÉDIO | HTTP MCP (no SDK bundle per server); monitor `vercel inspect` |
-| Provider deprecated model breaks prod | MÉDIO | `ai_models.deprecated_at`; alert quando agente usa deprecated; fallback documentado |
-| Refactor de S-13.02 quebra REST existente | ALTO | Suite REST existente como gate; rollback plan |
-| Realtime subscribe vaza memória | BAIXO | unsubscribe explicit no useEffect cleanup; teste manual |
-| Webhook latência regride com novo event_log insert | MÉDIO | k6 baseline antes/depois; fire-and-forget pattern |
+| Two agents responding to the same message | CRITICAL | partial unique index + LIMIT 1 dispatcher + adversarial test |
+| Mastra/AI SDK function size > 250 MB | MEDIUM | HTTP MCP (in SDK bundle per server); monitor `vercel inspect` |
+| Provider deprecated model breaks prod | MEDIUM | `ai_models.deprecated_at`; alert when agent uses deprecated; documented fallback |
+| Refactor of S-13.02 breaks existing REST | HIGH | Existing REST suite as gate; rollback plan |
+| Realtime subscribe leaks memory | DOWN | unsubscribe explicit no useEffect cleanup; manual testing |
+| Webhook latency regresses with new event_log insert | MEDIUM | k6 baseline before/after; fire-and-forget pattern |
 
-## 8. Decisões arquiteturais novas que este epic introduz
+## 8. New architectural decisions this epic introduces
 
-- **ADR-14**: `_handler.ts` extraído por resource — Route Handlers viram thin wrappers; MCP tools chamam handlers via mesma função (DRY audit/RLS/Zod). Convenção: `app/api/v1/<resource>/_handler.ts` exporta `<verb><Resource>Handler({input, actor})`.
-- **ADR-15**: `actor_type='ai_agent'` em audit log + handlers; api_audit_log captura origem da mutação (humana vs automática).
-- **ADR-16**: Versionamento Save/Publish — `published_version_id` pointer atomic; nunca editar versão `published`.
+- **ADR-14**: `_handler.ts` extracted by resource — Route Handlers become thin wrappers; MCP tools call handlers via the same function (DRY audit/RLS/Zod). Convention: `app/api/v1/<resource>/_handler.ts` exports `<verb><Resource>Handler({input, actor})`.
+- **ADR-15**: `actor_type='ai_agent'` in audit log + handlers; api_audit_log captures origin of mutation (human vs automatic).
+- **ADR-16**: Versioning Save/Publish — `published_version_id` pointer atomic; never edit version `published`.
 - **ADR-17**: Provider keys BYO cifradas AES-GCM com `AI_CRED_AES_KEY` em env; rotation playbook anual.
-- **ADR-18**: Coexistência `kind` em `ai_agents` — `rag_bot` (legado) vs `mcp_agent` (novo) no mesmo schema.
-- **ADR-19**: Bearer token efêmero (TTL 5min) mintado por agent run pra MCP — `actor_type='ai_agent'`, `agent_run_id` no scope.
+- **ADR-18**: Coexistence `kind` in `ai_agents` — `rag_bot` (legacy) vs `mcp_agent` (new) in the same schema.
+- **ADR-19**: Ephemeral token bearer (TTL 5min) minted by agent run for MCP — `actor_type='ai_agent'`, `agent_run_id` in scope.
 
 ## 9. Anexos
 
-- **Specs canônicos** (leitura obrigatória):
+- **Canonical Specs** (required reading):
   - `docs/specs/10-spec-ai-agents-runtime.md` — schema, endpoints, runtime
-  - `docs/specs/11-spec-mcp-server-internal.md` — catálogo MCP, transport, auth
-  - `docs/specs/12-spec-ai-agents-ui.md` — telas, fluxos, wireframes
-- **Research dossier** (decisão de stack):
+  - `docs/specs/11-spec-mcp-server-internal.md` — catalog MCP, transport, auth
+  - `docs/specs/12-spec-ai-agents-ui.md` — screens, flows, wireframes
+- **Research dossier** (stack decision):
   - `~/tino-ai/Tino/research/pre-development/ai-agent-framework-deskcomm-whatsapp/00-brief.md` ... `09-handoff.md`
-- **Specs de referência** (consumidos):
+- **Reference Specs** (consumed):
   - Spec 01 (auth/RBAC/api_tokens)
   - Spec 03 (WAHA + channel_sessions + webhook)
   - Spec 04 (pipelines + lead activities)
-  - Spec 05 (IA-RAG legado — base de `ai_agents`)
-  - Spec 07 (events/workers padrão)
+  - Spec 05 (legacy IA-RAG — `ai_agents` base)
+  - Spec 07 (default events/workers)
   - Spec 09 (frontend-backend integration)
-- **Reconciliation log**: novas entradas R-XX serão criadas para ADR-14 a ADR-19 ao final do epic
-- **Memória relevante**: `feedback_subagent_atomic_commits` (1 commit por wave), `project_design_system_locked` (Sage + Atkinson), `feedback_admin_mfa` (admin requer MFA pra ações sensíveis)
+- **Reconciliation log**: new R-XX entries will be created for ADR-14 to ADR-19 at the end of the epic
+- **Relevant memory**: `feedback_subagent_atomic_commits` (1 commit per wave), `project_design_system_locked` (Sage + Atkinson), `feedback_admin_mfa` (admin requires MFA for sensitive actions)

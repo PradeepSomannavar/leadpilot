@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   usuario: null as Record<string, unknown> | null,
   org: { orgId: "0be7a70c-0000-4000-8000-000000000001", name: "Org Ativa" } as {
     orgId: string;
@@ -10,21 +10,21 @@ const estado = vi.hoisted(() => ({
   montado: null as unknown,
 }));
 
-// Fronteiras: sessão e a descoberta (que faria rede). A RÉGUA de permissão e o
-// montador de ids são os de produção.
+
+
 vi.mock("@/lib/auth/server", () => ({
-  loadAuthUser: vi.fn(async () => estado.usuario),
-  resolveActiveOrg: vi.fn(async () => estado.org),
+  loadAuthUser: vi.fn(async () => state.usuario),
+  resolveActiveOrg: vi.fn(async () => state.org),
   mfaEmDivida: vi.fn(async () => false),
   mfaEmDividaEstrita: vi.fn(async () => false),
   sessionAal: vi.fn(async () => "aal2"),
 }));
 vi.mock("@/lib/mcp/servidor-externo/carregar", () => ({
-  carregarServidorMcpExterno: vi.fn(async () => estado.montado),
+  carregarServidorMcpExterno: vi.fn(async () => state.montado),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-// A regra de permissão consulta a tabela de donos da instalação; a fronteira é
-// esta — a RÉGUA em si é a de produção.
+
+
 vi.mock("@/lib/supabase/server", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   createClient: vi.fn(async () => ({
@@ -54,16 +54,16 @@ import {
   toolIdRemoto,
 } from "@/lib/mcp/servidor-externo/ids";
 
-const CATALOGO = new Set(["crm_search_products", "crm_list_followups"]);
+const CATALOG = new Set(["crm_search_products", "crm_list_followups"]);
 
-describe("o id da ferramenta remota (item 6)", () => {
-  it("o prefixo é estável — é por ele que o editor lista o que o agente pode marcar", () => {
+describe("the remote tool id (item 6)", () => {
+  it("the prefix is stable — it is through it that the editor lists what the agent can mark", () => {
     expect(PREFIXO_TOOL_ID_MCP_EXTERNO).toBe("mcp_externo:");
     expect(toolIdRemoto("erp_achar", "leitura")).toBe("mcp_externo:leitura:erp_achar");
     expect(toolIdRemoto("erp_achar", "escrita")).toBe("mcp_externo:escrita:erp_achar");
   });
 
-  it("o id monta e o id desmonta, nos dois sentidos", () => {
+  it("the id assembles and the id disassembles, in both directions", () => {
     expect(lerToolIdRemoto("mcp_externo:leitura:erp_achar")).toEqual({
       nome: "erp_achar",
       leitura: true,
@@ -74,34 +74,34 @@ describe("o id da ferramenta remota (item 6)", () => {
     });
   });
 
-  it("id compilado NÃO é lido como remota (o `null` do prefixo ausente)", () => {
+  it("compiled id is NOT read as remote (missing prefix `null`)", () => {
     expect(lerToolIdRemoto("crm_search_products")).toBeNull();
     expect(ehToolIdRemoto("crm_search_products")).toBe(false);
   });
 
-  it("forma inválida não vale como escolha: marca desconhecida, nome fora do protocolo, sobra", () => {
+  it("invalid form is not valid as a choice: unknown brand, name outside the protocol, surplus", () => {
     expect(lerToolIdRemoto("mcp_externo:admin:erp_achar")).toBeNull();
     expect(lerToolIdRemoto("mcp_externo:leitura:")).toBeNull();
     expect(lerToolIdRemoto("mcp_externo:leitura:tem espaço")).toBeNull();
     expect(lerToolIdRemoto("mcp_externo:leitura:erp:achar")).toBeNull();
   });
 
-  it("a escolha é deduplicada por nome — duas marcas não viram duas tools", () => {
-    const escolhas = escolhasRemotas([
+  it("the choice is deduplicated by name — two brands do not become two tools", () => {
+    const choices = escolhasRemotas([
       "crm_search_products",
       "mcp_externo:leitura:erp_achar",
       "mcp_externo:escrita:erp_achar",
     ]);
-    expect(escolhas).toEqual([{ nome: "erp_achar", leitura: true }]);
+    expect(choices).toEqual([{ nome: "erp_achar", leitura: true }]);
   });
 
-  it("sem escolha remotas não há escolha nenhuma — o padrão é VAZIO (item 7)", () => {
+  it("no choice remotes there is no choice at all — the default is EMPTY (item 7)", () => {
     expect(escolhasRemotas([])).toEqual([]);
     expect(escolhasRemotas(["crm_search_products"])).toEqual([]);
   });
 });
 
-/** O mínimo que o schema da versão exige: o resto tem default. */
+
 const BASE = {
   system_prompt: "prompt de teste suficientemente longo",
   provider: "anthropic",
@@ -110,46 +110,46 @@ const BASE = {
   channel_session_id: null,
 };
 
-describe("os quatro pontos que validam `tool_ids` aceitam a remota", () => {
-  it("o predicado único aceita catálogo E remota bem formada, e recusa o resto", () => {
-    expect(toolIdAceito("crm_search_products", CATALOGO)).toBe(true);
-    expect(toolIdAceito("mcp_externo:leitura:erp_achar", CATALOGO)).toBe(true);
-    expect(toolIdAceito("mcp_externo:leitura:tem espaço", CATALOGO)).toBe(false);
-    expect(toolIdAceito("id_que_nao_existe", CATALOGO)).toBe(false);
+describe("the four points that validate `tool_ids` accept the remote", () => {
+  it("the single predicate accepts well-formed remote E catalog, and rejects the rest", () => {
+    expect(toolIdAceito("crm_search_products", CATALOG)).toBe(true);
+    expect(toolIdAceito("mcp_externo:leitura:erp_achar", CATALOG)).toBe(true);
+    expect(toolIdAceito("mcp_externo:leitura:tem espaço", CATALOG)).toBe(false);
+    expect(toolIdAceito("id_que_nao_existe", CATALOG)).toBe(false);
   });
 
-  it("o zod da VERSÃO não recusa a escolha remota", () => {
-    const versao = versionCreateSchema.safeParse({
+  it("VERSION zod does not refuse remote choice", () => {
+    const version = versionCreateSchema.safeParse({
       ...BASE,
       tool_ids: ["crm_search_products", "mcp_externo:leitura:erp_achar"],
     });
-    expect(versao.success, JSON.stringify(versao.success ? [] : versao.error.issues)).toBe(true);
+    expect(version.success, JSON.stringify(version.success ? [] : version.error.issues)).toBe(true);
   });
 
-  it("o zod da VERSÃO continua recusando id que não existe", () => {
-    const versao = versionCreateSchema.safeParse({
+  it("VERSION zod keeps refusing id that doesn't exist", () => {
+    const version = versionCreateSchema.safeParse({
       ...BASE,
       tool_ids: ["id_que_nao_existe"],
     });
-    expect(versao.success).toBe(false);
-    expect(versao.success ? [] : versao.error.issues.map((i) => i.message)).toContain(
+    expect(version.success).toBe(false);
+    expect(version.success ? [] : version.error.issues.map((i) => i.message)).toContain(
       "tool_id_invalid",
     );
   });
 });
 
-// ─── A listagem que o editor do agente consiga fazer (item 6) ────────────────
 
-describe("o editor do agente lista o que o servidor remoto oferece", () => {
+
+describe("the agent editor lists what the remote server offers", () => {
   beforeEach(() => {
-    estado.usuario = {
+    state.usuario = {
       id: "11111111-1111-4111-8111-111111111111",
       is_platform_admin: true,
       support: null,
       idioma: "pt",
     };
-    estado.org = { orgId: "0be7a70c-0000-4000-8000-000000000001", name: "Org Ativa" };
-    estado.montado = {
+    state.org = { orgId: "0be7a70c-0000-4000-8000-000000000001", name: "Org Ativa" };
+    state.montado = {
       servidor: { endpoint: "https://erp.loja:8443/mcp/v1/pedidos", chave: "segredo" },
       ferramentas: [
         { name: "erp_consultar", description: "Consulta pedidos", somenteLeitura: true },
@@ -158,55 +158,55 @@ describe("o editor do agente lista o que o servidor remoto oferece", () => {
     };
   });
 
-  it("sem sessão: nada a listar", async () => {
-    estado.usuario = null;
+  it("no session: nothing to list", async () => {
+    state.usuario = null;
     expect(await listarFerramentasMcpExternas()).toEqual({ ok: false, error: "unauthenticated" });
   });
 
-  it("quem não é dono da instalação não recebe nem os nomes das tools", async () => {
-    estado.usuario = { id: "u", is_platform_admin: false, support: null, idioma: "pt" };
+  it("Those who do not own the installation do not even receive the names of the tools", async () => {
+    state.usuario = { id: "u", is_platform_admin: false, support: null, idioma: "pt" };
     expect(await listarFerramentasMcpExternas()).toEqual({ ok: false, error: "forbidden_role" });
   });
 
-  it("sem registro: `sem_servidor` — lista vazia não é lista cheia", async () => {
-    estado.montado = null;
+  it("no record: `sem_servidor` — empty list is not a full list", async () => {
+    state.montado = null;
     expect(await listarFerramentasMcpExternas()).toEqual({ ok: false, error: "sem_servidor" });
   });
 
-  it("devolve os dois ids da DECLARADA e só o de escrita na não declarada", async () => {
-    const resultado = await listarFerramentasMcpExternas();
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
+  it("returns the two ids of the DECLARED one and only the one written to the undeclared one", async () => {
+    const result = await listarFerramentasMcpExternas();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
 
-    // Host SEM caminho, na mesma régua da trilha de auditoria (item 5).
-    expect(resultado.host).toBe("erp.loja:8443");
 
-    const [consultar, cancelar] = resultado.ferramentas;
-    expect(consultar!.ids).toEqual([
+    expect(result.host).toBe("erp.loja:8443");
+
+    const [query, cancel] = result.ferramentas;
+    expect(query!.ids).toEqual([
       "mcp_externo:leitura:erp_consultar",
       "mcp_externo:escrita:erp_consultar",
     ]);
-    expect(consultar!.declaradaLeitura).toBe(true);
-    expect(cancelar!.ids).toEqual(["mcp_externo:escrita:erp_cancelar"]);
-    expect(cancelar!.declaradaLeitura).toBe(false);
+    expect(query!.declaradaLeitura).toBe(true);
+    expect(cancel!.ids).toEqual(["mcp_externo:escrita:erp_cancelar"]);
+    expect(cancel!.declaradaLeitura).toBe(false);
 
-    // O que a listagem devolve é exatamente o que a validação do agente aceita.
-    for (const opcao of resultado.ferramentas) {
-      for (const id of opcao.ids) {
+
+    for (const option of result.ferramentas) {
+      for (const id of option.ids) {
         expect(ehToolIdRemoto(id)).toBe(true);
-        expect(toolIdAceito(id, CATALOGO)).toBe(true);
+        expect(toolIdAceito(id, CATALOG)).toBe(true);
         expect(versionCreateSchema.safeParse({ ...BASE, tool_ids: [id] }).success).toBe(true);
       }
     }
   });
 
-  it("só a ferramenta que o servidor DECLAROU oferece a marca `leitura`", async () => {
-    const resultado = await listarFerramentasMcpExternas();
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
-    const ids = resultado.ferramentas.flatMap((f) => f.ids);
-    // Ausência de `readOnlyHint` nunca vira opção de leitura — é o item 8
-    // saindo pela porta do editor, junto da marca que o administrador escolhe.
+  it("only the tool that the server DECLAROU offers the brand `leitura`", async () => {
+    const result = await listarFerramentasMcpExternas();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const ids = result.ferramentas.flatMap((f) => f.ids);
+
+
     expect(ids.filter((id) => lerToolIdRemoto(id)?.leitura)).toEqual([
       "mcp_externo:leitura:erp_consultar",
     ]);

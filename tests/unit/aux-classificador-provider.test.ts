@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { auxModelArgs, type AgenteParaAux } from "@/lib/agent-engine/agent/aux-model-args";
 
-const AGENTE_OPENAI: AgenteParaAux = {
+const AGENT_OPENAI: AgenteParaAux = {
   model: "openai/gpt-5-mini",
   provider: "openai",
   credentialId: "cred-openai-1",
 };
 
-describe("de onde o classificador auxiliar tira modelo e provider", () => {
-  it("herdando do agente, o provider e a credencial vêm JUNTO", () => {
-    const args = auxModelArgs(undefined, AGENTE_OPENAI);
+describe("where does the auxiliary classifier get model and provider from?", () => {
+  it("inheriting from the agent, the provider and the credential come TOGETHER", () => {
+    const args = auxModelArgs(undefined, AGENT_OPENAI);
     expect(args.model).toBe("openai/gpt-5-mini");
     expect(
       args.llmOverride,
@@ -18,8 +18,8 @@ describe("de onde o classificador auxiliar tira modelo e provider", () => {
     ).toEqual({ provider: "openai", credentialId: "cred-openai-1" });
   });
 
-  it("com knob de env, NÃO força override — o operador escolheu, e a escolha pressupõe o default da org", () => {
-    const args = auxModelArgs("anthropic/claude-haiku-4-5", AGENTE_OPENAI);
+  it("with env knob, DO NOT force override — the operator chose it, and the choice presupposes the org default", () => {
+    const args = auxModelArgs("anthropic/claude-haiku-4-5", AGENT_OPENAI);
     expect(args.model).toBe("anthropic/claude-haiku-4-5");
     expect(
       args.llmOverride,
@@ -27,16 +27,16 @@ describe("de onde o classificador auxiliar tira modelo e provider", () => {
     ).toBeUndefined();
   });
 
-  it("sem knob e sem agente, não inventa modelo", () => {
+  it("without knob and without agent, don't invent model", () => {
     expect(auxModelArgs(undefined, null)).toEqual({});
   });
 
-  it("agente sem modelo publicado cai no default da org, sem override", () => {
+  it("agent without published model falls into the org's default, without override", () => {
     const args = auxModelArgs(undefined, { provider: "openai", credentialId: null });
     expect(args).toEqual({});
   });
 
-  it("credencial nula viaja como nula, não some", () => {
+  it("null credential travels as null, does not disappear", () => {
     const args = auxModelArgs(undefined, { model: "openai/gpt-5-mini", provider: "openai", credentialId: null });
     expect(args.llmOverride).toEqual({ provider: "openai", credentialId: null });
   });

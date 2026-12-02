@@ -11,12 +11,12 @@ import type { McpContext } from "@/lib/mcp/types";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
 
-/** As duas marcadas `leitura`; só a primeira o servidor declarou somente-leitura. */
-const FERRAMENTAS: FerramentaRemota[] = [
+
+const TOOLS: FerramentaRemota[] = [
   { name: "buscar_pedido", somenteLeitura: true },
   { name: "atualizar_pedido" },
 ];
-const TOOL_IDS = FERRAMENTAS.map((f) => toolIdRemoto(f.name, "leitura"));
+const TOOL_IDS = TOOLS.map((f) => toolIdRemoto(f.name, "leitura"));
 
 const auth = {
   organizationId: ORG,
@@ -26,14 +26,14 @@ const auth = {
   scopes: ["mcp:read", "mcp:write"],
 } as unknown as McpAuthResult;
 
-function montar(remotasSoLeitura?: boolean) {
-  const cadeia: Record<string, unknown> = {
-    select: () => cadeia,
-    eq: () => cadeia,
+function build(remotasOnlyReading?: boolean) {
+  const chain: Record<string, unknown> = {
+    select: () => chain,
+    eq: () => chain,
     maybeSingle: async () => ({ data: null, error: null }),
     then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok),
   };
-  const supabase = { from: () => cadeia } as never;
+  const supabase = { from: () => chain } as never;
   return Object.keys(
     pickToolsFromMcp({
       supabase,
@@ -42,22 +42,22 @@ function montar(remotasSoLeitura?: boolean) {
       toolIds: TOOL_IDS,
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
-      servidorMcpExterno: { servidor: { endpoint: "https://erp.loja/mcp", chave: "segredo" }, ferramentas: FERRAMENTAS },
-      ...(remotasSoLeitura === undefined ? {} : { remotasSoLeitura }),
+      servidorMcpExterno: { servidor: { endpoint: "https://erp.loja/mcp", chave: "segredo" }, ferramentas: TOOLS },
+      ...(remotasOnlyReading === undefined ? {} : { remotasSoLeitura: remotasOnlyReading }),
     }),
   );
 }
 
-describe("remota na mão do Operador no assistido", () => {
-  it("com remotasSoLeitura, a marcada `leitura` que o servidor não declarou leitura fica de fora", () => {
-    const nomes = montar(true);
-    expect(nomes).toContain("buscar_pedido");
-    expect(nomes).not.toContain("atualizar_pedido");
+describe("remote in the Operator's hand when assisted", () => {
+  it("with remotesSoReading, the one marked `leitura` that the server did not declare reading is left out", () => {
+    const names = build(true);
+    expect(names).toContain("buscar_pedido");
+    expect(names).not.toContain("atualizar_pedido");
   });
 
-  it("sem a opção (automático, Conversador), as duas montam como antes", () => {
-    const nomes = montar();
-    expect(nomes).toContain("buscar_pedido");
-    expect(nomes).toContain("atualizar_pedido");
+  it("without the option (automatic, Conversational), both mount as before", () => {
+    const names = build();
+    expect(names).toContain("buscar_pedido");
+    expect(names).toContain("atualizar_pedido");
   });
 });

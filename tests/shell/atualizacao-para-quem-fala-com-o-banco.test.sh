@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Prova de que a atualização sabe QUEM parar antes de mexer no banco — com
-# `docker` substituído por um dublê. Nada aqui toca a máquina de quem roda:
-# nenhum contêiner sobe, nenhum contêiner para.
+# Proof that the update knows WHO to stop before moving the
+# database — with `docker` replaced by a test double. Nothing here
+# touches the wheeler's machine: no container goes up, no container stops.
 #
 #   bash tests/shell/atualizacao-para-quem-fala-com-o-banco.test.sh
 #
-# ## Por que este arquivo existe
+# ## Why does this file exist
 #
-# O `baseline.sql` aplica cada regra de isolamento como APAGAR e depois CRIAR —
-# é o único jeito portável, porque o Postgres não tem `create or replace
-# policy`. Com tráfego vivo isso vira disputa de trava, e quando o CRIAR trava o
-# APAGAR já valeu: a regra some, o banco passa a negar a leitura em silêncio, e
-# a tela fica VAZIA sem um erro sequer.
+# `baseline.sql` applies each isolation rule as DELETE then CREATE — it's
+# the only portable way, because Postgres doesn't have `create or replace
+# policy`. With live traffic this becomes a lock dispute, and when CREATE
+# locks, DELETE is already valid: the rule disappears, the database starts to
+# deny the reading in silence, and the screen is EMPTY without a single error.
 #
-# Medido numa instalação real, no mesmo dia e com o mesmo arquivo:
-#   tudo de pé ................................ 113 travamentos
-#   CRM parado ................................  60 travamentos
-#   CRM + rest + realtime + studio parados ....   0 travamentos
+# Measured in a real installation, on the same day and with the
+#   same file: everything standing
+#   ................................ 113 CRM crashes stopped
+#   ................................ 60 CRM + rest + realtime + studio crashes stopped .... 0 crashes
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -27,9 +27,9 @@ nao() { printf '  \342\234\227 %s\n     esperava: %s\n     veio:     %s\n' "$1" 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin"
 
-# Dublê de `docker`: devolve a lista de contêineres que a instalação REAL tem
-# (medida em 2026-09-12), incluindo os de OUTROS sistemas na mesma VPS — é
-# justamente contra eles que a lista precisa ser explícita.
+# `docker` double: returns the list of containers that the REAL installation
+# has (measured in 2026-09-12), including those from OTHER systems on the
+# same VPS — it is precisely against them that the list needs to be explicit.
 cat > "$tmp/bin/docker" <<'DUBLE'
 #!/usr/bin/env bash
 if [ "$1" = "ps" ]; then
@@ -52,18 +52,18 @@ DUBLE
 chmod +x "$tmp/bin/docker"
 export PATH="$tmp/bin:$PATH"
 
-# O `_common.sh` abre com `set -euo pipefail`; sem desarmar o `-e` depois de
-# carregá-lo, o primeiro `grep` sem casamento derrubaria a suíte inteira em
-# silêncio — e um arquivo de teste que morre cedo passa por "verde".
+# `_common.sh` opens with `set -euo pipefail`; Without disarming `-e`
+# after loading it, the first unmarried `grep` would knock the entire
+# suite silent — and a test file that dies early passes for "verde".
 # shellcheck disable=SC1090
 . "$RAIZ/hostgator-setup-kit/_common.sh"
 set +e
 
 echo "caso 0 — GUARDA DE VACUIDADE: a função existe"
-# Sem este caso, os de baixo passam por acidente enquanto a função não existe:
-# "a saída vazia não contém imobplus" é verdade, e "hospedado devolve vazio"
-# também — um arquivo inteiro verde medindo o nada. Medido: rodando este teste
-# antes da implementação, 3 dos 4 casos ficavam verdes.
+# Without this case, the ones at the bottom pass by accident while the
+# function does not exist: "a saída vazia não contém imobplus" is true, and so
+# is "hospedado devolve vazio" — an entire green file measuring nothingness.
+# Measured: Running this test before implementation, 3 of 4 cases turned green.
 if declare -F supabase_local_containers >/dev/null 2>&1; then
   ok "supabase_local_containers está declarada"
 else
@@ -83,17 +83,17 @@ case "$saida" in
 esac
 
 echo "caso 3 — NÃO leva o banco nem o auth"
-# Parar o banco seria absurdo (é nele que o DDL roda) e derrubar o auth
-# deslogaria quem está na tela sem necessidade nenhuma.
+# Stopping the database would be absurd (that's where DDL runs) and
+# taking down the auth would log out whoever is on the screen without any need.
 case "$saida" in
   *supabase-db*|*supabase-auth*) nao "poupa o banco e o auth" "sem supabase-db/auth" "$saida" ;;
   *) ok "supabase-db e supabase-auth ficam de pé" ;;
 esac
 
 echo "caso 4 — CONTROLE: Supabase hospedado devolve vazio"
-# Sem este controle, uma função que devolvesse a lista inteira passaria nos três
-# casos acima por acidente. E ele mede a decisão que torna o conserto portável:
-# onde o Supabase é hospedado não há o que parar, e quem protege é a conferência.
+# Without this control, a function that returns the entire list would pass the three
+# cases above by accident. And it measures the decision that makes the fix portable:
+# where Supabase is hosted there is nothing to stop, and the check is the one who protects it.
 cat > "$tmp/bin/docker" <<'DUBLE'
 #!/usr/bin/env bash
 if [ "$1" = "ps" ]; then printf 'deskcomm-app-1\ndeskcomm-worker-1\n'; exit 0; fi
@@ -103,11 +103,11 @@ chmod +x "$tmp/bin/docker"
 vazio="$(supabase_local_containers | tr -d '[:space:]')"
 [ -z "$vazio" ] && ok "hospedado: nada a parar" || nao "hospedado devolve vazio" "(vazio)" "$vazio"
 
-# ── O CICLO INTEIRO, com `docker` gravando tudo que foi chamado ──────────────
+# ── THE WHOLE CYCLE, with `docker` recording everything that was called ──────────────
 #
-# Daqui para baixo o dublê anota cada invocação num diário, e os casos leem o
-# diário. É a única forma de provar QUEM foi parado e QUEM voltou sem parar nada
-# de verdade.
+# From here on out, the test doubles writes down each invocation in
+# a diary, and the cases read the diary. It's the only way to prove
+# WHO was stopped and WHO returned without actually stopping anything.
 diario="$tmp/chamadas.txt"
 cat > "$tmp/bin/docker" <<DUBLE
 #!/usr/bin/env bash
@@ -137,9 +137,9 @@ grep -q 'stop app worker scheduler' "$diario" \
   || nao "parar o CRM" "stop app worker scheduler" "$(tr '\n' ';' < "$diario")"
 
 echo "caso 7 — com regra faltando, o CRM NÃO volta ao ar"
-# Um CRM fora do ar é um problema visível que alguém resolve. Um CRM no ar sem
-# regra de isolamento mostra tela vazia para todo mundo e ninguém sabe por quê —
-# foi exatamente o que custou um dia inteiro nesta instalação.
+# A CRM down is a visible problem that someone solves. An on-air CRM
+# without isolation rules shows an empty screen to everyone and no one
+# knows why — that's exactly what an entire day in this facility cost.
 : > "$diario"; REGRAS_FALTANDO="crm_leads_select|crm_leads"
 restaurar_servicos >/dev/null 2>&1
 grep -q 'start realtime-dev' "$diario" \
@@ -150,8 +150,8 @@ grep -q 'up -d app' "$diario" \
   || ok "o CRM fica parado de propósito"
 
 echo "caso 8 — CONTROLE: sem regra faltando, o CRM volta"
-# Sem este controle, uma implementação que NUNCA subisse o CRM passaria no caso
-# 7 — e deixaria toda instalação do mundo fora do ar depois de atualizar.
+# Without this control, an implementation that NEVER updated the CRM would pass in
+# the 7 case — and would leave every installation in the world offline after updating.
 : > "$diario"; REGRAS_FALTANDO=""
 pausar_o_que_fala_com_o_banco >/dev/null 2>&1
 : > "$diario"
@@ -160,23 +160,23 @@ grep -q 'up -d app' "$diario" && ok "tudo certo: o CRM volta" \
   || nao "o CRM volta" "up -d app" "$(tr '\n' ';' < "$diario")"
 
 
-# ── O BOTÃO NÃO ACENDE ANTES DE A IMAGEM EXISTIR ─────────────────────────────
+# ── THE BUTTON DOES NOT LIT BEFORE THE IMAGE EXISTS ─────────────────────────────
 #
-# MEDIDO em 2026-09-13, e quem viu foi o dono da instalação: a tela ofereceu a
-# "Nova versão · 1.17.16" enquanto a imagem dela ainda estava sendo construída.
-# O agente decidia olhando SÓ a etiqueta no Git — nunca perguntava se havia o
-# que baixar. A janela entre publicar a etiqueta e a imagem ficar pronta é de
-# uns seis minutos.
+# MEASURED in 2026-09-13, and the person who saw it was the owner of the
+# installation: the screen offered "Nova versão · 1.17.16" while its image
+# was still being built. The agent decided by ONLY looking at the label in
+# Git — he never asked if there was anything to download. The window
+# between publishing the label and the image being ready is about six minutes.
 #
-# Antes isto era um susto: a atualização avisava "a versão ainda está
-# publicando, rode de novo em alguns minutos" e o sistema seguia no ar com a
-# versão antiga, porque nada tinha sido parado.
+# Before, this was a scare: the update warned "a versão ainda está
+# publicando, rode de novo em alguns minutos" and the system
+# continued to run with the old version, because nothing had been stopped.
 #
-# Depois da pausa dos serviços, deixou de ser susto. O app é PARADO antes do
-# banco, e a volta usa o endereço da imagem NOVA — gravado antes de tentar
-# baixá-la. Sem imagem, ele não volta. Um susto virou uma queda.
+# After the break in services, it was no longer a scare. The app is STOPPED before
+# the database, and the return uses the address of the NEW image — recorded before
+# trying to download it. Without an image, he won't come back. A scare turned into a fall.
 diario_img="$tmp/imagens.txt"
-duble_registro() {  # duble_registro <tags que existem, separadas por espaço>
+duble_registro() {  # duble_registro <tags that exist, separated by space>
   cat > "$tmp/bin/docker" <<DUBLE
 #!/usr/bin/env bash
 echo "\$*" >> "$diario_img"
@@ -206,19 +206,19 @@ v="$(veredito_da_imagem_do_app 1.17.16 1.17.15)"
 [ "$v" = "ausente" ] && ok "ausente — a etiqueta saiu na frente da imagem" || nao "ausente" "ausente" "$v"
 
 echo "caso 12 — CONTROLE: registro fora do ar NÃO apaga o botão"
-# Este é o caso que impede o conserto de virar um defeito pior. Sem a segunda
-# sonda, uma VPS sem saída para o registro pararia de oferecer atualização PARA
-# SEMPRE, em silêncio — e ninguém liga o silêncio da tela a um problema de rede.
-# A sonda de controle é a versão INSTALADA: ela existe, com certeza, porque está
-# rodando. Se nem ela responde, o problema é a rede, não a imagem.
+# This is the case that prevents the repair from becoming a worse defect. Without
+# the second probe, a VPS with no output to the registry would stop offering
+# updates FOREVER, in silence — and no one links screen silence to a network
+# problem. The control probe is the INSTALLED version: it exists, of course, because
+# it is running. If it doesn't even respond, the problem is the network, not the image.
 duble_registro ""
 v="$(veredito_da_imagem_do_app 1.17.16 1.17.15)"
 [ "$v" = "indisponivel" ] && ok "indisponível — na dúvida, anuncia" || nao "indisponivel" "indisponivel" "$v"
 
 echo "caso 13 — instalação fora de release: sem controle possível, não silencia"
-# Quem segue a main não tem versão instalada para servir de sonda de controle.
-# Sem ela não dá para separar "imagem faltando" de "registro fora", e a resposta
-# certa é a que não tira nada de ninguém.
+# Those who follow main do not have a version installed to serve as a control
+# probe. Without it, you can't separate "imagem faltando" from "registro fora",
+# and the right answer is the one that doesn't take anything away from anyone.
 duble_registro ""
 v="$(veredito_da_imagem_do_app 1.17.16 "")"
 [ "$v" = "indisponivel" ] && ok "sem sonda de controle: indisponível" || nao "sem controle" "indisponivel" "$v"
@@ -235,17 +235,17 @@ case "$AGENTE" in
 esac
 
 
-# -- A VOLTA DEIXA DE SER MUDA -----------------------------------------------
+# -- THE TURN IS NO LONGER CHANGED -----------------------------------------------
 #
-# MEDIDO em 2026-09-13, numa atualizacao real: a pausa funcionou, a conferencia
-# rodou com tudo parado (92 de 92), e as tres pecas do Supabase NAO VOLTARAM.
-# Ficaram paradas ate alguem perceber — e a atualizacao tinha dito "concluida".
+# MEASURED in 2026-09-13, in a real update: the pause worked, the check ran with
+# everything stopped (92 of 92), and the three pieces of Supabase DID NOT COME
+# BACK. They stood still until someone noticed — and the update said "concluida".
 #
-# A causa daquela falha nao foi determinada: a cadeia inteira, reproduzida na
-# mesma VPS com dubles, funciona. E a evidencia se perdeu ao subir as pecas, que
-# era o certo a fazer com o sistema fora do ar. O que NAO pode se repetir e o
-# silencio: `docker start ... >/dev/null 2>&1 || true` nao deixa rastro nenhum
-# quando falha.
+# The cause of that failure has not been determined: the entire chain, played on the
+# same VPS with doubles, works. And the evidence was lost when the pieces were uploaded,
+# which was the right thing to do with the system offline. What cannot be repeated and what
+# silence: `docker start ... >/dev/null 2>&1 || true` leaves no trace
+# when it fails.
 echo "caso 15 — a volta CONFERE se cada peca subiu"
 : > "$diario"
 cat > "$tmp/bin/docker" <<DUBLE
@@ -270,8 +270,8 @@ esac
 grep -qE "^start peca-fantasma$" "$diario" && grep -c "^start peca-fantasma$" "$diario" >/dev/null   && [ "$(grep -c "^start peca-fantasma$" "$diario")" -ge 2 ]   && ok "tenta de novo antes de desistir"   || nao "tenta de novo" "2 tentativas de start" "$(grep -c "^start peca-fantasma$" "$diario") tentativa(s)"
 
 echo "caso 16 — CONTROLE: peca que VOLTA nao gera alarme"
-# Sem este controle, uma implementacao que gritasse sempre passaria no caso 15 —
-# e alarme que toca a toa ensina quem opera a ignorar o alarme de verdade.
+# Without this control, an implementation that screamed would always pass in the 15
+# case — and an alarm that rings for nothing teaches the operator to ignore the real alarm.
 : > "$diario"
 cat > "$tmp/bin/docker" <<DUBLE
 #!/usr/bin/env bash
@@ -289,9 +289,9 @@ case "$saida_volta" in
 esac
 
 echo "caso 17 — o gatilho cobre INTERRUPCAO, nao so saida normal"
-# Se o processo for interrompido (Ctrl+C, cron matando, reinicio da maquina), um
-# `trap ... EXIT` sozinho nao dispara em todos os casos — e a instalacao fica com
-# as pecas paradas, exatamente o desfecho medido.
+# If the process is interrupted (Ctrl+C, cron kill, restart of the
+# machine), a `trap ... EXIT` alone does not trigger in all cases — and
+# the installation ends up with parts stopped, exactly the outcome measured.
 UP="$(cat "$RAIZ/hostgator-setup-kit/update.sh")"
 case "$UP" in
   *"trap restaurar_servicos EXIT INT TERM HUP"*) ok "cobre EXIT, INT, TERM e HUP" ;;
@@ -300,14 +300,14 @@ esac
 
 
 echo "caso 18 — o banco RELIGA logo depois do banco, nao no fim do script"
-# MEDIDO na instalacao real, 2026-09-13: as pecas pararam as 03:10:18 e o script
-# so terminou as 03:13:09. Quase TRES MINUTOS sem o Supabase — nao por falha,
-# por DESENHO: a pausa acontecia na etapa do banco e a volta so no gatilho de
-# saida, depois de baixar imagem, recriar conteiner e esperar healthcheck.
+# MEASURED in the actual installation, 2026-09-13: the parts stopped at 03:10:18 and the
+# script only finished at 03:13:09. Almost THREE MINUTES without Supabase — not by fault,
+# by DESIGN: the pause happened at the database stage and the return only at the exit
+# trigger, after downloading the image, recreating the container and waiting for healthcheck.
 #
-# Esses tres minutos existem mesmo quando tudo da certo, e ninguem os mediu
-# porque o alvo era outro. A volta tem de acontecer assim que o banco termina;
-# o gatilho continua existindo, mas como rede de seguranca, nao como caminho.
+# These three minutes exist even when everything goes right, and no one measured
+# them because the target was different. The return has to happen as soon as the
+# database finishes; the trigger continues to exist, but as a safety net, not as a path.
 UP="$(cat "$RAIZ/hostgator-setup-kit/update.sh")"
 declare -F religar_o_supabase >/dev/null 2>&1   && ok "religar_o_supabase esta declarada"   || nao "religar_o_supabase existe" "declarada em _common.sh" "ausente"
 
@@ -320,8 +320,8 @@ else
 fi
 
 echo "caso 19 — CONTROLE: religar duas vezes nao reclama nem repete"
-# O gatilho de saida continua chamando a volta. Se ela nao fosse idempotente,
-# toda atualizacao bem-sucedida terminaria com um alarme falso.
+# The exit trigger continues to call the return. If it weren't
+# idempotent, every successful update would end in a false alarm.
 : > "$diario"
 cat > "$tmp/bin/docker" <<DUBLE
 #!/usr/bin/env bash
@@ -332,27 +332,27 @@ exit 0
 DUBLE
 chmod +x "$tmp/bin/docker"
 PARADOS="peca-boa"; REGRAS_FALTANDO=""
-# ATENCAO: NADA de `$( )` aqui. Command substitution roda em SUBSHELL, e a
-# limpeza de `PARADOS` que a funcao faz nao voltaria para este shell — o teste
-# mediria o proprio artefato e acusaria "repetiu o start" num codigo correto.
-# Ja aconteceu ao escrever este caso.
+# ATTENTION: NO `$( )` here. Command substitution runs in SUBSHELL, and
+# the cleaning of `PARADOS` that the function does would not return to
+# this shell — the test would measure the artifact itself and report
+# "repetiu o start" in a correct code. It already happened when writing this case.
 religar_o_supabase > "$tmp/religa1.txt" 2>&1
 religar_o_supabase > "$tmp/religa2.txt" 2>&1
 [ ! -s "$tmp/religa1.txt" ] && [ ! -s "$tmp/religa2.txt" ] && ok "duas chamadas, nenhum alarme"   || nao "idempotente e calada" "(vazio)" "$(cat "$tmp/religa1.txt" "$tmp/religa2.txt")"
 [ "$(grep -c "^start " "$diario")" -le 1 ] && ok "a segunda chamada nao repete o start"   || nao "nao repete o start" "no maximo 1" "$(grep -c "^start " "$diario")"
 
 
-# -- O AVISO DE MANUTENCAO ---------------------------------------------------
+# -- THE MAINTENANCE NOTICE -------------------------------------------------------
 #
-# Ate aqui, quem estivesse com o CRM aberto durante a atualizacao via o erro de
-# conexao do proprio navegador — uma tela que nao diz de quem e o problema nem
-# quanto tempo dura. A pausa caiu de ~171s para 7s, o que encolheu a janela mas
-# nao mudou o que se ve dentro dela.
+# Until now, anyone who had the CRM open during the update would see the
+# connection error in the browser itself — a screen that doesn't say
+# who the problem is or how long it lasts. The pause dropped from ~171s
+# to 7s, which shrunk the window but didn't change what you see inside it.
 #
-# ⚠️ Sao DUAS hospedagens com caminhos diferentes, e os casos cobrem as duas:
-# com proxy externo o roteamento vem de LABELS; com o Caddy do proprio kit a
-# regra mora num arquivo dentro do conteiner, e o aviso assume o apelido `app`
-# na rede interna.
+# ⚠️ There are TWO hosts with different paths, and the cases cover
+# both: with external proxy the routing comes from LABELS; with the
+# Caddy from the kit itself, the rule lives in a file within the
+# container, and the warning takes on the nickname `app` on the internal network.
 export KIT_DIR="$RAIZ/hostgator-setup-kit"
 # shellcheck disable=SC1090
 . "$KIT_DIR/manutencao.sh"
@@ -368,8 +368,8 @@ DUBLE
 }
 
 echo "caso 20 — GUARDA DE VACUIDADE: as duas funcoes existem"
-# Sem este caso os de baixo passam por acidente: "a saida nao contem tls=true" e
-# verdade quando nao ha saida nenhuma.
+# Without this case, those at the bottom pass by accident: "a
+# saida nao contem tls=true" is true when there is no way out.
 if declare -F manutencao_sobe >/dev/null 2>&1 && declare -F manutencao_desce >/dev/null 2>&1; then
   ok "manutencao_sobe e manutencao_desce estao declaradas"
 else
@@ -390,9 +390,9 @@ case "$linha" in
 esac
 
 echo "caso 22 — ⛔ REGRESSAO: certificado do Let's Encrypt, nao o interno do proxy"
-# O plano desta onda escrevia `tls=true` sem resolvedor. O Traefik entao serve o
-# certificado interno dele, e quem abrisse o CRM durante a atualizacao veria um
-# aviso de SITE INSEGURO — pior que o erro de conexao que esta pagina veio tirar.
+# The plan of this wave wrote `tls=true` without a resolver. Traefik then serves its
+# internal certificate, and anyone who opened the CRM during the update would see an
+# UNSAFE SITE warning — worse than the connection error that this page came to remove.
 case "$linha" in
   *"tls.certresolver="*) ok "pede o certificado ao resolvedor de verdade" ;;
   *) nao "tls.certresolver" "tls.certresolver=<nome>" "$linha" ;;
@@ -403,14 +403,14 @@ case "$linha" in
 esac
 
 echo "caso 23 — ⛔ REGRESSAO: a variavel do dominio e DOMAIN, nao APP_DOMAIN"
-# `APP_DOMAIN` nao existe em lugar nenhum do kit (medido: docker-compose.traefik.yml
-# usa `${DOMAIN}`). Sob `set -u` a atualizacao morreria nessa linha — com o CRM
-# JA PARADO, que e o pior momento possivel para o script morrer.
+# `APP_DOMAIN` does not exist anywhere in the kit (measurement: docker-compose.traefik.yml
+# uses `${DOMAIN}`). Under `set -u` the update would die on this line — with the CRM
+# ALREADY STOPPED, which is the worst possible time for the script to die.
 #
-# ⚠️ A sonda le o CODIGO, nao o arquivo: as linhas de comentario sao removidas
-# antes. A primeira versao olhava o arquivo inteiro e ficou vermelha por causa
-# do comentario logo acima, que CITA `${APP_DOMAIN}` para explicar o erro. Guarda
-# que reprova a documentacao do proprio erro ensina a apagar a documentacao.
+# ⚠️ The probe reads the CODE, not the file: comment lines are removed
+# first. The first version looked at the entire file and turned red because
+# from the comment above, which CITES `${APP_DOMAIN}` to explain the error. Guard
+# who disapproves of the documentation of his own error teaches us to delete the documentation.
 codigo_manutencao="$(grep -v '^[[:space:]]*#' "$KIT_DIR/manutencao.sh")"
 case "$codigo_manutencao" in
   *'${APP_DOMAIN'*) nao "nao usa APP_DOMAIN" "(ausente)" "manutencao.sh usa APP_DOMAIN no codigo" ;;
@@ -431,11 +431,11 @@ case "$linha_caddy" in
 esac
 
 echo "caso 24b — ⛔ o apelido vale TAMBEM com proxy externo (o terceiro arranjo)"
-# MEDIDO na nossa VPS: o `.env` diz `REVERSE_PROXY=traefik` e NAO HA TRAEFIK. Quem
-# atende 80/443 e o nginx do HOST, com `proxy_pass 127.0.0.1:3000`, e ali mora uma
-# ponte `socat ... tcp-connect:app:3000`. Ninguem le rotulo. Sem o apelido nos dois
-# ramos, a pagina sobe certinha e ninguem a ve — foi o que aconteceu na v1.17.21,
-# 87 segundos de erro de navegador com o aviso de pe e correto.
+# MEASURED on our VPS: `.env` says `REVERSE_PROXY=traefik` and THERE IS NO TRAEFIK.
+# Who serves 80/443 and the HOST's nginx, with `proxy_pass 127.0.0.1:3000`, and
+# there lives a `socat ... tcp-connect:app:3000` bridge. Nobody labels it. Without the
+# nickname in both branches, the page goes up correctly and no one sees it — that's
+# what happened in v1.17.21, 87 seconds of browser error with the correct foot warning.
 case "$linha" in
   *"--network-alias app"*) ok "o apelido vem sempre, nao so no ramo do Caddy" ;;
   *) nao "apelido no ramo do proxy externo" "--network-alias app" "$linha" ;;
@@ -452,8 +452,8 @@ grep -q 'rm -f deskcomm-manutencao' "$diario" && ok "o aviso desceu" \
   || nao "aviso desce" "rm -f deskcomm-manutencao" "$(tr '\n' ';' < "$diario")"
 
 echo "caso 26 — ⛔ CONTROLE: com regra faltando, o aviso FICA de pe"
-# O CRM nao volta ao ar com regra de isolamento faltando. Nesse caso a pagina e a
-# UNICA coisa que explica a quem tentar abrir por que o sistema nao responde.
+# The CRM does not return to the air with a missing isolation rule. In this case, the page is
+# the ONLY thing that explains to anyone who tries to open it why the system is not responding.
 : > "$diario"; duble_diario
 REGRAS_FALTANDO="crm_leads_select|crm_leads" PARADOS="" restaurar_servicos >/dev/null 2>&1
 grep -q 'rm -f deskcomm-manutencao' "$diario" \
@@ -461,8 +461,8 @@ grep -q 'rm -f deskcomm-manutencao' "$diario" \
   || ok "o aviso fica de pe explicando por que o CRM nao voltou"
 
 echo "caso 27 — o aviso desce ANTES de o CRM subir, nunca depois"
-# Com o Caddy os dois disputam o apelido `app`: o Docker faz rodizio, e metade
-# das pessoas veria "estamos atualizando" com o CRM ja no ar.
+# With Caddy, the two compete for the nickname `app`: Docker rotates, and half
+# of the people would see "estamos atualizando" with the CRM already on the air.
 COMUM="$(cat "$RAIZ/hostgator-setup-kit/_common.sh")"
 p_desce="$(printf '%s' "$COMUM" | grep -n "manutencao_desce" | head -1 | cut -d: -f1)"
 p_up="$(printf '%s' "$COMUM" | grep -n "dc up -d app worker scheduler" | head -1 | cut -d: -f1)"
@@ -473,8 +473,8 @@ else
 fi
 
 echo "caso 28 — o aviso sobe ANTES de o CRM parar"
-# Entre parar e anunciar, quem estivesse com a tela aberta veria exatamente o
-# erro de navegador que esta onda existe para tirar.
+# Between stopping and announcing, anyone with the screen open
+# would see exactly the browser error that this wave exists to remove.
 UP="$(cat "$RAIZ/hostgator-setup-kit/update.sh")"
 q_sobe="$(printf '%s' "$UP" | grep -n "manutencao_sobe" | head -1 | cut -d: -f1)"
 q_para="$(printf '%s' "$UP" | grep -n "pausar_o_que_fala_com_o_banco" | head -1 | cut -d: -f1)"
@@ -485,28 +485,28 @@ else
 fi
 
 echo "caso 29 — a pagina responde 503, e nao 200"
-# Robo de monitoramento que recebe 200 nao avisa ninguem, e um buscador
-# indexaria "estamos atualizando" como se fosse a tela inicial do CRM.
+# A monitoring robot that receives 200 does not notify anyone, and a search
+# engine would index "estamos atualizando" as if it were the CRM home screen.
 case "$(cat "$KIT_DIR/manutencao/nginx.conf")" in
   *"return 503"*) ok "diz 503 a quem pergunta por maquina" ;;
   *) nao "503" "return 503" "ausente" ;;
 esac
 
 echo "caso 30 — ⛔ o aviso desce no PROPRIO update.sh, antes do 'up -d' que traz o CRM"
-# MEDIDO na atualizacao real para a v1.17.21: pendurar a descida so no gatilho de
-# saida nao basta. O gatilho roda depois de mais quatro etapas, e o roteamento do
-# aviso tem prioridade ACIMA da regra do app — entao o CRM voltava ao ar e quem
-# abrisse continuava vendo "estamos atualizando" por minutos. Aviso que mente e
-# pior que aviso nenhum.
+# MEASURED in the actual update to v1.17.21: hanging the descent just on
+# the exit trigger is not enough. The trigger runs after four more steps,
+# and the warning routing has priority ABOVE the app's rule — then the CRM
+# would go back online and whoever opened it would continue to see
+# "estamos atualizando" for minutes. Warning that lies is worse than no warning.
 #
-# ⚠️ A SONDA DO `up -d` NAO E ANCORADA EM `^dc up -d$`. Na `main` essa linha esta
-# dentro de uma guarda — `if ! dc up -d; then ... construir_aqui_e_subir`, que e
-# como uma VPS de outra arquitetura se recupera sozinha (issue 1060). Uma sonda
-# presa a linha nua ficava vermelha contra um update.sh CORRETO, e o vermelho
-# nao falava de manutencao nenhuma: dizia "up=" vazio. Quem manda e o comando,
-# esteja ele nu ou sob guarda. Desde a #2724 o `up -d` do update.sh mora em
-# `subir_o_parque` (que deixa o Caddy de fora quando a configuração dele foi
-# recusada), e a sonda aceita os dois nomes.
+# ⚠️ THE `up -d` PROBE IS NOT ANCHORED TO `^dc up -d$`. In `main` this
+# line is inside a guard — `if ! dc up -d; then ...
+# construir_aqui_e_subir`, which is how a VPS of another architecture recovers
+# on its own (issue 1060). A probe attached to the bare line would turn red
+# against a CORRECT update.sh, and the red didn't say any maintenance: it said
+# empty "up=". Who is in charge is the command, whether he is naked or under
+# guard. Since #2724, update.sh's `up -d` lives in `subir_o_parque` (which leaves
+# Caddy out when its configuration was rejected), and the probe accepts both names.
 q_desce="$(printf '%s' "$UP" | grep -n "^manutencao_desce$" | head -1 | cut -d: -f1)"
 q_up="$(printf '%s' "$UP" | grep -nE "^(if ! )?(dc up -d|subir_o_parque)(; then)?$" | head -1 | cut -d: -f1)"
 if [ -n "$q_desce" ] && [ -n "$q_up" ] && [ "$q_desce" -lt "$q_up" ]; then
@@ -516,18 +516,18 @@ else
 fi
 
 echo "caso 31 — ⛔ a pagina NAO responde pela API do agente"
-# MEDIDO na instalacao real: o agente reporta o proprio progresso em
-# `POST /api/v1/system/agent`, pelo MESMO endereco publico que o navegador usa.
-# Com o aviso de pe ele recebia a PAGINA INTEIRA de volta — 18 KB de HTML no
-# registro de erro dele — e ficava cego justamente durante a janela que precisa
-# narrar. Provado com nginx de verdade na VPS: navegador 503+pagina, API 503+JSON.
+# MEASURED in the actual installation: the agent reports its own progress in
+# `POST /api/v1/system/agent`, via the SAME public address that the browser
+# uses. With the pe warning he received the ENTIRE PAGE back — 18 KB of HTML
+# in his error log — and was left blind precisely during the window that
+# needs to narrate. Tested with real nginx on VPS: browser 503+page, API 503+JSON.
 CONF="$(cat "$KIT_DIR/manutencao/nginx.conf")"
 case "$CONF" in
   *"location ^~ /api/"*) ok "a API tem rota propria" ;;
   *) nao "rota propria para a API" "location ^~ /api/" "ausente" ;;
 esac
-# A ordem do `error_page` e o que separa o conserto do defeito: no `server` ele
-# valeria tambem para o 503 da API, e a API voltaria a receber HTML.
+# The order of `error_page` is what separates the fix from the defect: in `server`
+# it would also apply to the 503 of the API, and the API would receive HTML again.
 if printf '%s' "$CONF" | grep -qE "^  location / \{" && printf '%s' "$CONF" | grep -qE "^    error_page 503"; then
   ok "o error_page mora DENTRO do location /, nao no server"
 else
@@ -535,23 +535,23 @@ else
 fi
 
 echo "caso 32 — o aviso e RELIDO depois da troca de versao, como o resto do kit"
-# Este caso nao e do PR original: ele existe porque a `main` resolveu "quem roda a
-# atualizacao e a versao nova" por RELEITURA (`source _common.sh` depois do
-# `git checkout`), e nao por `exec`. Sob esse desenho, todo arquivo do kit que o
-# `update.sh` carrega no topo precisa ser relido no mesmo ponto — senao o
-# paragrafo que promete "o conserto vale JA nesta passada" e verdadeiro para o
-# `_common.sh` e falso para o aviso de manutencao, que e carregado do lado dele.
+# This case is not from the original PR: it exists because `main` solved "quem
+# roda a atualizacao e a versao nova" by REREADING (`source _common.sh` after
+# `git checkout`), and not by `exec`. Under this design, every kit file that
+# `update.sh` loads on top needs to be reread at the same point — otherwise
+# the paragraph that promises "o conserto vale JA nesta passada" is true for
+# `_common.sh` and false for the maintenance warning, which is loaded next to it.
 #
-# A sonda e ESTATICA (le o texto do script), e isso esta dito de proposito: a
-# prova de ponta a ponta do mesmo mecanismo vive no caso 11 do update-guard, que
-# monta duas versoes do kit num repositorio de mentira. Aqui basta provar que o
-# aviso viaja junto do `_common.sh` nos DOIS pontos.
+# The probe is STATIC (read the text of the script), and this is said on
+# purpose: the end-to-end proof of the same mechanism lives in the 11 case of
+# update-guard, which mounts two versions of the kit in a fake repository. Here
+# it is enough to prove that the warning travels with `_common.sh` at BOTH points.
 n_checkout="$(printf '%s' "$UP" | grep -n 'git checkout --quiet "\$TARGET_TAG"' | head -1 | cut -d: -f1)"
 n_antes="$(printf '%s' "$UP" | grep -n 'source "\$KIT_DIR/manutencao.sh"' | head -1 | cut -d: -f1)"
 n_depois="$(printf '%s' "$UP" | grep -n 'source "\$KIT_DIR/manutencao.sh"' | tail -1 | cut -d: -f1)"
-# CONTROLE positivo, medido no MESMO comando e contra o MESMO alvo: o
-# `_common.sh` — que a `main` ja relia antes desta onda — tem de aparecer duas
-# vezes. Se ele aparecer uma so, quem quebrou foi a sonda, nao o aviso.
+# Positive CONTROL, measured in the SAME command and against the SAME target:
+# the `_common.sh` — which the `main` already reread before this wave — must
+# appear twice. If only one appears, it was the probe that broke, not the warning.
 n_common="$(printf '%s' "$UP" | grep -c 'source "\$KIT_DIR/_common.sh"')"
 if [ "$n_common" -ge 2 ]; then
   ok "CONTROLE: o _common.sh e carregado nos dois pontos (achei $n_common)"

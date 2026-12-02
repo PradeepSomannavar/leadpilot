@@ -14,8 +14,8 @@ import {
   paraMinutos,
 } from "./lembretes";
 
-describe("empacotarLembretes", () => {
-  it("o mais antecipado vira principal; o resto, extra com texto próprio", () => {
+describe("pack reminders", () => {
+  it("the earliest reminder becomes primary; the rest become extras with their own text", () => {
     const r = empacotarLembretes([
       { minutes: 180, body: "Falta pouco" },
       { minutes: 1440, body: "Amanhã tem" },
@@ -26,7 +26,7 @@ describe("empacotarLembretes", () => {
     expect(r.corposExtras).toEqual({ "180": "Falta pouco" });
   });
 
-  it("extra sem texto não entra no mapa — cai na frase de fábrica, não na do principal", () => {
+  it("an extra without text is not mapped — falls back to the factory sentence, not the primary one", () => {
     const r = empacotarLembretes([
       { minutes: 1440, body: "Amanhã tem" },
       { minutes: 180, body: "   " },
@@ -34,7 +34,7 @@ describe("empacotarLembretes", () => {
     expect(r.corposExtras).toEqual({});
   });
 
-  it("duplicata no mesmo minuto não vira aviso em dobro", () => {
+  it("a duplicate minute does not produce duplicate notices", () => {
     const r = empacotarLembretes([
       { minutes: 180, body: "a" },
       { minutes: 180, body: "b" },
@@ -44,7 +44,7 @@ describe("empacotarLembretes", () => {
     expect(r.corpoPrincipal).toBe("a");
   });
 
-  it("fora da faixa some, e lista vazia cai no default do banco", () => {
+  it("out-of-range entries disappear; an empty list uses the database default", () => {
     const r = empacotarLembretes([
       { minutes: 5, body: "cedo demais" },
       { minutes: 20_000, body: "convite" },
@@ -55,8 +55,8 @@ describe("empacotarLembretes", () => {
   });
 });
 
-describe("desempacotarLembretes", () => {
-  it("monta a lista que a tela edita, principal + extras com texto próprio", () => {
+describe("unpack reminders", () => {
+  it("builds the editable screen list: primary plus extras with their own text", () => {
     expect(
       desempacotarLembretes({
         reminder_minutes_before: 1440,
@@ -72,28 +72,28 @@ describe("desempacotarLembretes", () => {
   });
 });
 
-describe("moldeDoDegrau", () => {
-  const tipo = {
+describe("reminder step template", () => {
+  const type = {
     reminder_minutes_before: 1440,
     reminder_body: "Amanhã tem",
     reminder_bodies: { "180": "Falta pouco, {{nome}}" },
   };
 
-  it("extra usa o próprio texto", () => {
-    expect(moldeDoDegrau(tipo, 180)).toBe("Falta pouco, {{nome}}");
+  it("an extra uses its own text", () => {
+    expect(moldeDoDegrau(type, 180)).toBe("Falta pouco, {{nome}}");
   });
 
-  it("principal usa reminder_body", () => {
-    expect(moldeDoDegrau(tipo, 1440)).toBe("Amanhã tem");
+  it("the primary uses reminder_body", () => {
+    expect(moldeDoDegrau(type, 1440)).toBe("Amanhã tem");
   });
 
-  it("extra sem texto NÃO herda o do principal", () => {
-    expect(moldeDoDegrau(tipo, 60)).toBeNull();
+  it("an extra without text does NOT inherit the primary text", () => {
+    expect(moldeDoDegrau(type, 60)).toBeNull();
   });
 });
 
-describe("unidade de antecedência", () => {
-  it("1440 min é 1 dia; 180 min é 3 horas", () => {
+describe("advance-notice units", () => {
+  it("1440 min is 1 day; 180 min is 3 hours", () => {
     expect(deMinutos(1440)).toEqual({ quantidade: 1, unidade: "dias" });
     expect(deMinutos(180)).toEqual({ quantidade: 3, unidade: "horas" });
     expect(deMinutos(45)).toEqual({ quantidade: 45, unidade: "minutos" });
@@ -102,14 +102,14 @@ describe("unidade de antecedência", () => {
   });
 });
 
-describe("minutosLivres", () => {
-  it("não sugere um horário que já está na lista", () => {
+describe("available minutes", () => {
+  it("does not suggest a time already in the list", () => {
     expect(minutosLivres([1440, 180])).toBe(60);
   });
 });
 
-describe("lerPassosDoFormulario", () => {
-  it("JSON da tela vira passos; lixo vira vazio", () => {
+describe("read form steps", () => {
+  it("screen JSON becomes steps; garbage becomes empty", () => {
     expect(lerPassosDoFormulario('[{"minutes":60,"body":"oi"}]')).toEqual([
       { minutes: 60, body: "oi" },
     ]);
@@ -118,10 +118,8 @@ describe("lerPassosDoFormulario", () => {
   });
 });
 
-describe("o teto do TypeScript é o teto do CHECK", () => {
-  it("a constante e a função do banco dizem o mesmo número", () => {
-    // Se alguém subir o teto num lado só, o PATCH aceita o que o CHECK recusa
-    // (500) ou o CHECK aceita o que a rota recusa — as duas mentiras.
+describe("the TypeScript limit matches the CHECK limit", () => {
+  it("the constant and database function state the same number", () => {
     const sql = readFileSync(
       join(process.cwd(), "supabase/migrations/20260919151100_0329_mensagem_por_lembrete.sql"),
       "utf8",

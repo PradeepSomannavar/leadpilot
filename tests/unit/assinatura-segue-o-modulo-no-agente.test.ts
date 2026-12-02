@@ -2,54 +2,54 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const AGENTE = "44444444-4444-4444-8444-444444444444";
-const VERSAO = "55555555-5555-4555-8555-555555555555";
-const ASSINATURA = "openai-assinatura";
+const AGENT = "44444444-4444-4444-8444-444444444444";
+const VERSION = "55555555-5555-4555-8555-555555555555";
+const SIGNATURE = "openai-assinatura";
 
-const banco = vi.hoisted(() => ({
+const database = vi.hoisted(() => ({
   modulo: "desligado" as "ligado" | "desligado" | "erro",
   updates: [] as Array<{ tabela: string; payload: unknown }>,
 }));
 
-function cadeia(tabela: string, dados: unknown, unico: unknown) {
+function chainLocal(table: string, date: unknown, unique: unknown) {
   const chain: Record<string, unknown> = {
-    maybeSingle: async () => ({ data: unico, error: null }),
-    single: async () => ({ data: unico, error: null }),
+    maybeSingle: async () => ({ data: unique, error: null }),
+    single: async () => ({ data: unique, error: null }),
     update: (payload: unknown) => {
-      banco.updates.push({ tabela, payload });
+      database.updates.push({ tabela: table, payload });
       return chain;
     },
-    then: (ok: (v: unknown) => unknown, erro: (e: unknown) => unknown) =>
-      Promise.resolve({ data: dados, error: null }).then(ok, erro),
+    then: (ok: (v: unknown) => unknown, error: (e: unknown) => unknown) =>
+      Promise.resolve({ data: date, error: null }).then(ok, error),
   };
   for (const m of ["select", "eq", "in", "is", "not", "order", "limit"]) chain[m] = () => chain;
   return chain;
 }
 
-function clienteDeServico() {
+function customerOfService() {
   return {
-    from: (tabela: string) => {
-      if (tabela === "platform_config") {
-        if (banco.modulo === "erro") throw new Error("banco fora do ar");
-        return cadeia(tabela, [{ chave: "MODULO_LOGIN_CODEX", valor: banco.modulo }], null);
+    from: (table: string) => {
+      if (table === "platform_config") {
+        if (database.modulo === "erro") throw new Error("banco fora do ar");
+        return chainLocal(table, [{ chave: "MODULO_LOGIN_CODEX", valor: database.modulo }], null);
       }
-      if (tabela === "modulos_instalados") return cadeia(tabela, [], null);
-      if (tabela === "ai_agent_versions") {
-        return cadeia(tabela, [], {
-          id: VERSAO,
+      if (table === "modulos_instalados") return chainLocal(table, [], null);
+      if (table === "ai_agent_versions") {
+        return chainLocal(table, [], {
+          id: VERSION,
           status: "draft",
-          agent_id: AGENTE,
+          agent_id: AGENT,
           organization_id: ORG,
           followup: null,
-          provider: ASSINATURA,
+          provider: SIGNATURE,
         });
       }
-      return cadeia(tabela, [], null);
+      return chainLocal(table, [], null);
     },
   };
 }
 
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteDeServico() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerOfService() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/api/auth-dual", () => ({
@@ -62,8 +62,8 @@ vi.mock("@/lib/api/auth-dual", () => ({
   tetoDeEscritaDoToken: vi.fn(async () => null),
 }));
 
-// O passo da chave do onboarding: o miolo (cifrar, gravar, validar na rede) e o
-// padrão da empresa têm cobertura própria; aqui só se mede se a gravação começa.
+
+
 const onboarding = vi.hoisted(() => ({ guardar: vi.fn(), padrao: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/app/actions/onboarding/_shared", () => ({
@@ -82,18 +82,18 @@ import { codigoDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
 import { PATCH } from "@/app/api/v1/ai/agents/[id]/versions/[vid]/route";
 import { salvarChaveDaIa } from "@/app/actions/onboarding/chaveDaIa";
 
-function patchDaVersao(corpo: unknown) {
+function patchOfVersion(body: unknown) {
   return PATCH(
-    new NextRequest(`http://localhost/api/v1/ai/agents/${AGENTE}/versions/${VERSAO}`, {
+    new NextRequest(`http://localhost/api/v1/ai/agents/${AGENT}/versions/${VERSION}`, {
       method: "PATCH",
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(body),
       headers: { "content-type": "application/json" },
     }),
-    { params: Promise.resolve({ id: AGENTE, vid: VERSAO }) },
+    { params: Promise.resolve({ id: AGENT, vid: VERSION }) },
   );
 }
 
-function formularioDaChave(provider: string) {
+function formOfKey(provider: string) {
   const fd = new FormData();
   fd.set("provider", provider);
   fd.set("api_key", "chave-colada-com-mais-de-8");
@@ -102,69 +102,69 @@ function formularioDaChave(provider: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  banco.updates = [];
+  database.updates = [];
   onboarding.guardar.mockResolvedValue({ ok: true, last4: "c0de" });
-  onboarding.padrao.mockResolvedValue({ ok: true, provider: ASSINATURA, modelo: "gpt-5.5" });
+  onboarding.padrao.mockResolvedValue({ ok: true, provider: SIGNATURE, modelo: "gpt-5.5" });
 });
 
-describe.each(["desligado", "erro"] as const)("módulo login_codex %s", (estado) => {
+describe.each(["desligado", "erro"] as const)("login_codex module %s", (state) => {
   beforeEach(() => {
-    banco.modulo = estado;
+    database.modulo = state;
   });
 
-  it("a régua da versão recusa a assinatura, com código próprio", async () => {
-    const r = await validarEscopoDaVersao(clienteDeServico() as never, ORG, { provider: ASSINATURA });
+  it("the version ruler refuses the signature, with its own code", async () => {
+    const r = await validarEscopoDaVersao(customerOfService() as never, ORG, { provider: SIGNATURE });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.campo).toBe("provider");
     expect(codigoDoEscopo(r)).toBe("provedor_desligado");
   });
 
-  it("a régua da versão não toca os outros provedores", async () => {
-    const r = await validarEscopoDaVersao(clienteDeServico() as never, ORG, { provider: "openai" });
+  it("the version ruler does not touch other providers", async () => {
+    const r = await validarEscopoDaVersao(customerOfService() as never, ORG, { provider: "openai" });
     expect(r.ok).toBe(true);
   });
 
-  it("PATCH do rascunho com a assinatura responde 422 e não grava", async () => {
-    const res = await patchDaVersao({ provider: ASSINATURA, model: "gpt-5.5" });
+  it("PATCH from draft with signature responds 422 and does not record", async () => {
+    const res = await patchOfVersion({ provider: SIGNATURE, model: "gpt-5.5" });
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { code: string; message: string } };
-    expect(corpo.error.code).toBe("provedor_desligado");
-    expect(corpo.error.message).toMatch(/ChatGPT subscription/i);
-    expect(banco.updates).toEqual([]);
+    const body = (await res.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("provedor_desligado");
+    expect(body.error.message).toMatch(/ChatGPT subscription/i);
+    expect(database.updates).toEqual([]);
   });
 
-  it("o passo da chave do onboarding recusa a assinatura antes de gravar", async () => {
-    const r = await salvarChaveDaIa(formularioDaChave(ASSINATURA));
+  it("onboarding key step refuses signature before recording", async () => {
+    const r = await salvarChaveDaIa(formOfKey(SIGNATURE));
     expect(r.ok).toBe(false);
     expect(onboarding.guardar).not.toHaveBeenCalled();
     expect(onboarding.padrao).not.toHaveBeenCalled();
   });
 });
 
-describe("módulo login_codex ligado — igual a antes", () => {
+describe("login_codex module turned on — same as before", () => {
   beforeEach(() => {
-    banco.modulo = "ligado";
+    database.modulo = "ligado";
   });
 
-  it("a régua da versão aceita a assinatura", async () => {
-    const r = await validarEscopoDaVersao(clienteDeServico() as never, ORG, { provider: ASSINATURA });
+  it("version ruler accepts signature", async () => {
+    const r = await validarEscopoDaVersao(customerOfService() as never, ORG, { provider: SIGNATURE });
     expect(r.ok).toBe(true);
   });
 
-  it("PATCH do rascunho com a assinatura grava", async () => {
-    const res = await patchDaVersao({ provider: ASSINATURA, model: "gpt-5.5" });
+  it("PATCH of the draft with the engraved signature", async () => {
+    const res = await patchOfVersion({ provider: SIGNATURE, model: "gpt-5.5" });
     expect(res.status).toBe(200);
-    expect(banco.updates).toEqual([
-      { tabela: "ai_agent_versions", payload: { provider: ASSINATURA, model: "gpt-5.5" } },
+    expect(database.updates).toEqual([
+      { tabela: "ai_agent_versions", payload: { provider: SIGNATURE, model: "gpt-5.5" } },
     ]);
   });
 
-  // Ligado, a recusa vem do miolo (`guardarCredencial`): a assinatura não se
-  // cola, conecta-se pelo login. O passo devolve a frase e não toca o padrão.
-  it("o passo da chave do onboarding devolve a recusa do miolo e não grava o padrão", async () => {
+
+
+  it("the onboarding key step returns the core refusal and does not record the pattern", async () => {
     onboarding.guardar.mockResolvedValueOnce({ ok: false, motivo: "assinatura_so_pelo_login" });
-    const r = await salvarChaveDaIa(formularioDaChave(ASSINATURA));
+    const r = await salvarChaveDaIa(formOfKey(SIGNATURE));
     expect(r).toEqual({ ok: false, erro: expect.stringMatching(/login button in AI › Credentials/) });
     expect(onboarding.padrao).not.toHaveBeenCalled();
   });

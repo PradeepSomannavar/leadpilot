@@ -58,7 +58,7 @@ describe("ApiErrorToast", () => {
     );
   });
 
-  it("calls toast.warning com mensagem humana para invalid_state (casos humanos, spec 15)", () => {
+  it("calls toast.warning with a human-readable message for invalid_state (human cases, spec 15)", () => {
     showApiError(new ApiError(409, "invalid_state", undefined, "req-3"));
     expect(toast.warning).toHaveBeenCalledTimes(1);
     expect(toast.warning).toHaveBeenCalledWith(
@@ -67,9 +67,7 @@ describe("ApiErrorToast", () => {
     );
   });
 
-  it("a recusa do motivo da perda é AVISO, não erro — e passa o texto da rota", () => {
-    // Recusa rotineira (o operador não escolheu a causa; o card volta e nada foi
-    // tocado) não é "algo quebrou". Vermelho aqui ensina a ignorar vermelho.
+  it("Loss-reason rejection is a WARNING, not an error, and forwards the route message", () => {
     showApiError(
       new ApiError(422, "lost_reason_required", undefined, "req-917", "Provide the reason for the loss."),
     );
@@ -80,7 +78,7 @@ describe("ApiErrorToast", () => {
     );
   });
 
-  it("motivo fora do vocabulário do funil também é AVISO", () => {
+  it("A reason outside pipeline vocabulary is also a WARNING", () => {
     showApiError(
       new ApiError(
         422,
@@ -94,11 +92,11 @@ describe("ApiErrorToast", () => {
     expect(toast.warning).toHaveBeenCalledTimes(1);
   });
 
-  it("empresa sem administrador com e-mail no link do dono é AVISO, com a frase da rota", () => {
-    const frase = "The company doesn't have an administrator with an email yet. Generate the link after an administrator invitation is accepted.";
-    showApiError(new ApiError(409, "empresa_sem_email", undefined, "req-d15", frase));
+  it("A company without an administrator email in the owner link is a WARNING using route wording", () => {
+    const phrase = "The company doesn't have an administrator with an email yet. Generate the link after an administrator invitation is accepted.";
+    showApiError(new ApiError(409, "empresa_sem_email", undefined, "req-d15", phrase));
     expect(toast.error).not.toHaveBeenCalled();
-    expect(toast.warning).toHaveBeenCalledWith(frase, expect.objectContaining({ description: "ID: req-d15" }));
+    expect(toast.warning).toHaveBeenCalledWith(phrase, expect.objectContaining({ description: "ID: req-d15" }));
   });
 
   it("falls back to toast.error for unknown ApiError code", () => {
@@ -117,9 +115,7 @@ describe("ApiErrorToast", () => {
     expect(toast.error).toHaveBeenCalledWith("Unexpected error. Please try again.");
   });
 
-  // #3971: o fallback era o único aviso que saía SEM ID, mesmo quando o erro
-  // trazia um. Quem pede ajuda lê o toast; se o ID existe, tem de estar ali.
-  it("mostra o ID no fallback genérico quando o erro traz requestId", () => {
+  it("Shows the ID in the generic fallback when the error contains requestId", () => {
     showApiError(Object.assign(new Error("falha de rede"), { requestId: "req-3971-fallback" }));
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledWith("Unexpected error. Please try again.", {
@@ -127,7 +123,7 @@ describe("ApiErrorToast", () => {
     });
   });
 
-  it("fallback continua sem descrição quando não há requestId (inclusive vazio)", () => {
+  it("Fallback still has no description without requestId, including empty values", () => {
     showApiError({ requestId: "" });
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledWith("Unexpected error. Please try again.");

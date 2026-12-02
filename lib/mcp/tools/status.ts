@@ -1,4 +1,4 @@
-/** MCP write tool — crm_publish_whatsapp_status (#3397). */
+
 import { z } from "zod";
 
 import { publicarStatusDoWhatsapp } from "@/lib/channels/publicacao-de-status";
@@ -11,7 +11,7 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { McpToolDefinition } from "../types";
 
-// ~6 MB de base64 ≈ 4,5 MB de imagem: sobra para um JPEG 9:16 e barra upload absurdo.
+
 const MAX_BASE64 = 6_000_000;
 
 const inputShape = {
@@ -39,8 +39,8 @@ export const crmPublishWhatsappStatus: McpToolDefinition<typeof inputShape> = {
   category: "write",
   requiresRole: "manager",
   requiresScope: "mcp:write",
-  // Lista do que FICA, e não do que sai: campo novo não entra na auditoria sem
-  // alguém decidir.
+
+
   redigirParaAuditoria: (args) => ({
     channel_session_id: args.channel_session_id,
     audience: args.all_contacts === true ? "todos" : "contatos",
@@ -50,10 +50,10 @@ export const crmPublishWhatsappStatus: McpToolDefinition<typeof inputShape> = {
   handler: async (input, ctx) => {
     // Freio anti-ban do número: o MCP é sempre token, e o teto de chamadas do
     // token não sabe de warm-up nem de teto diário do número.
-    const ritmo = await depsDoRitmo(createAdminClient());
-    let segurado: EnvioSegurado = null;
+    const pacing = await depsDoRitmo(createAdminClient());
+    let reserved: EnvioSegurado = null;
 
-    const publicacao = await publicarStatusDoWhatsapp({
+    const publication = await publicarStatusDoWhatsapp({
       db: ctx.supabase,
       organizationId: ctx.organizationId,
       canalId: input.channel_session_id,
@@ -64,22 +64,22 @@ export const crmPublishWhatsappStatus: McpToolDefinition<typeof inputShape> = {
       idempotencyKey: input.idempotency_key,
       freio: {
         segurar: async () => {
-          segurado = await segurarEnvioPorToken(ritmo, {
+          reserved = await segurarEnvioPorToken(pacing, {
             organizationId: ctx.organizationId,
             channelSessionId: input.channel_session_id,
             requestId: ctx.requestId,
           });
         },
-        registrar: () => registrarEnvioPorToken(ritmo, ctx.organizationId, segurado, "sent"),
+        registrar: () => registrarEnvioPorToken(pacing, ctx.organizationId, reserved, "sent"),
       },
     });
 
     return {
       published: true,
-      status_id: publicacao.statusId,
-      audience: publicacao.publico,
-      excluded_opt_out: publicacao.excluidos,
-      deduplicated: publicacao.deduplicado,
+      status_id: publication.statusId,
+      audience: publication.publico,
+      excluded_opt_out: publication.excluidos,
+      deduplicated: publication.deduplicado,
     };
   },
 };

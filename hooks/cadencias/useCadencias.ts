@@ -1,13 +1,12 @@
 "use client";
 
-/** Cadências pela API real (`/api/v1/cadencias`) — não mais localStorage. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
 
 import type { Cadencia, ConfiguracaoDaCadencia, Passo, StatusDaCadencia } from "@/lib/cadencias/tipos";
 
-interface LinhaDaApi {
+interface ApiRow {
   id: string;
   name: string;
   status: StatusDaCadencia;
@@ -18,7 +17,7 @@ interface LinhaDaApi {
   updated_at: string;
 }
 
-function linhaParaCadencia(row: LinhaDaApi): Cadencia {
+function rowToCadence(row: ApiRow): Cadencia {
   return {
     id: row.id,
     nome: row.name,
@@ -30,162 +29,156 @@ function linhaParaCadencia(row: LinhaDaApi): Cadencia {
   };
 }
 
-async function extrairErro(res: Response): Promise<string> {
+async function extractError(res: Response): Promise<string> {
   try {
-    const corpo = (await res.json()) as { error?: { message?: string } };
-    return corpo.error?.message ?? `Falha (${res.status}).`;
+    const body = (await res.json()) as { error?: { message?: string } };
+    return body.error?.message ?? `Falha (${res.status}).`;
   } catch {
     return `Falha (${res.status}).`;
   }
 }
 
 export function useCadencias() {
-  const [lista, setLista] = useState<Cadencia[]>([]);
-  const [erro, setErro] = useState(false);
+  const [list, setList] = useState<Cadencia[]>([]);
+  const [error, setError] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [carregandoMais, setCarregandoMais] = useState(false);
-  const [erroMais, setErroMais] = useState(false);
-  const [recarga, setRecarga] = useState(0);
-  const [carregando, setCarregando] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let vivo = true;
+    let live = true;
     (async () => {
       try {
         const res = await fetch("/api/v1/cadencias");
         if (!res.ok) throw new Error();
-        const { data, meta } = (await res.json()) as { data: LinhaDaApi[]; meta: { cursor: string | null } };
-        if (vivo) { setLista(data.map(linhaParaCadencia)); setCursor(meta.cursor); setErro(false); setErroMais(false); }
-      } catch { if (vivo) setErro(true); } finally {
-        if (vivo) setCarregando(false);
+        const { data, meta } = (await res.json()) as { data: ApiRow[]; meta: { cursor: string | null } };
+        if (live) { setList(data.map(rowToCadence)); setCursor(meta.cursor); setError(false); setLoadMoreError(false); }
+      } catch { if (live) setError(true); } finally {
+        if (live) setLoading(false);
       }
     })();
     return () => {
-      vivo = false;
+      live = false;
     };
-  }, [recarga]);
+  }, [reload]);
 
-  const criar = useCallback(async (nome: string, tagDoSegmento: string): Promise<Cadencia> => {
+  const create = useCallback(async (name: string, tagOfSegment: string): Promise<Cadencia> => {
     const res = await fetch("/api/v1/cadencias", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: nome, tagDoSegmento }),
+      body: JSON.stringify({ name: name, tagDoSegmento: tagOfSegment }),
     });
-    if (!res.ok) throw new Error(await extrairErro(res));
-    const { data } = (await res.json()) as { data: LinhaDaApi };
-    const nova = linhaParaCadencia(data);
-    setLista((atual) => [nova, ...atual]);
-    return nova;
+    if (!res.ok) throw new Error(await extractError(res));
+    const { data } = (await res.json()) as { data: ApiRow };
+    const newValue = rowToCadence(data);
+    setList((current) => [newValue, ...current]);
+    return newValue;
   }, []);
 
-  const excluir = useCallback(async (id: string) => {
+  const remove = useCallback(async (id: string) => {
     const res = await fetch(`/api/v1/cadencias/${id}`, { method: "DELETE" });
-    if (!res.ok) throw new Error(await extrairErro(res));
-    setLista((atual) => atual.filter((c) => c.id !== id));
+    if (!res.ok) throw new Error(await extractError(res));
+    setList((current) => current.filter((c) => c.id !== id));
   }, []);
 
-  const carregarMais = async () => {
-    if (!cursor || carregandoMais) return;
-    setCarregandoMais(true);
+  const loadMore = async () => {
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
     try {
       const res = await fetch(`/api/v1/cadencias?cursor=${encodeURIComponent(cursor)}`);
       if (!res.ok) throw new Error();
-      const corpo = await res.json() as { data: LinhaDaApi[]; meta: { cursor: string | null } };
-      setLista((atual) => [...atual, ...corpo.data.map(linhaParaCadencia).filter((c) => !atual.some((a) => a.id === c.id))]);
-      setCursor(corpo.meta.cursor); setErroMais(false);
-    } catch { setErroMais(true); }
-    finally { setCarregandoMais(false); }
+      const body = await res.json() as { data: ApiRow[]; meta: { cursor: string | null } };
+      setList((current) => [...current, ...body.data.map(rowToCadence).filter((c) => !current.some((a) => a.id === c.id))]);
+      setCursor(body.meta.cursor); setLoadMoreError(false);
+    } catch { setLoadMoreError(true); }
+    finally { setLoadingMore(false); }
   };
-  const recarregar = () => { setCarregando(true); setErro(false); setRecarga((n) => n + 1); };
-  return { lista, criar, excluir, carregando, erro, recarregar, carregarMais, temMais: cursor !== null, carregandoMais, erroMais };
+  const reloadLocal = () => { setLoading(true); setError(false); setReload((n) => n + 1); };
+  return { lista: list, criar: create, excluir: remove, carregando: loading, erro: error, recarregar: reloadLocal, carregarMais: loadMore, temMais: cursor !== null, carregandoMais: loadingMore, erroMais: loadMoreError };
 }
 
-const ESPERA_DO_DEBOUNCE_MS = 700;
+const DEBOUNCE_WAIT_MS = 700;
 
 export function useCadencia(id: string) {
   const t = useT();
-  const [cadencia, setCadencia] = useState<Cadencia | null>(null);
-  const [carregando, setCarregando] = useState(true);
-  const atual = useRef<Cadencia | null>(null);
-  const [mudandoStatus, setMudandoStatus] = useState(false);
-  const transicao = useRef(false);
+  const [cadence, setCadence] = useState<Cadencia | null>(null);
+  const [loading, setLoading] = useState(true);
+  const current = useRef<Cadencia | null>(null);
+  const [changingStatus, setChangingStatus] = useState(false);
+  const transition = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendente = useRef<{ name?: string; configuracao?: ConfiguracaoDaCadencia; passos?: Passo[] }>({});
-  const revisoes = useRef<Record<string, number>>({});
-  const fila = useRef<Promise<boolean>>(Promise.resolve(true));
-  const gravar = useCallback(async (corpo: object): Promise<LinhaDaApi | null> => {
+  const pending = useRef<{ name?: string; configuracao?: ConfiguracaoDaCadencia; passos?: Passo[] }>({});
+  const revisions = useRef<Record<string, number>>({});
+  const queue = useRef<Promise<boolean>>(Promise.resolve(true));
+  const store = useCallback(async (body: object): Promise<ApiRow | null> => {
     try {
-      const res = await fetch(`/api/v1/cadencias/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-      if (!res.ok) { toast.error(await extrairErro(res)); return null; }
-      const resposta = await res.json() as { data: LinhaDaApi };
-      return resposta.data;
+      const res = await fetch(`/api/v1/cadencias/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!res.ok) { toast.error(await extractError(res)); return null; }
+      const response = await res.json() as { data: ApiRow };
+      return response.data;
     } catch { toast.error(t("We couldn't save the sequence. Your changes are still on this screen.")); return null; }
   }, [id, t]);
-  const descarregar = useCallback((): Promise<boolean> => {
+  const unload = useCallback((): Promise<boolean> => {
     if (timer.current) clearTimeout(timer.current);
-    const corpo = pendente.current;
-    const revisoesDoCorpo = { ...revisoes.current };
-    pendente.current = {};
-    if (Object.keys(corpo).length === 0) return fila.current;
-    fila.current = fila.current.then(async () => {
-      const salvo = Boolean(await gravar(corpo));
-      if (!salvo) {
-        // Uma falha velha não recoloca texto sobre uma edição mais nova já
-        // enfileirada. Só restaura a chave que ainda tem a mesma revisão.
-        const restaurar = Object.fromEntries(Object.entries(corpo).filter(([chave]) => revisoes.current[chave] === revisoesDoCorpo[chave]));
-        pendente.current = { ...restaurar, ...pendente.current };
+    const body = pending.current;
+    const bodyRevisions = { ...revisions.current };
+    pending.current = {};
+    if (Object.keys(body).length === 0) return queue.current;
+    queue.current = queue.current.then(async () => {
+      const saved = Boolean(await store(body));
+      if (!saved) {
+        const restore = Object.fromEntries(Object.entries(body).filter(([key]) => revisions.current[key] === bodyRevisions[key]));
+        pending.current = { ...restore, ...pending.current };
       }
-      return salvo;
+      return saved;
     });
-    return fila.current;
-  }, [gravar]);
+    return queue.current;
+  }, [store]);
   useEffect(() => {
-    let vivo = true;
+    let live = true;
     void (async () => {
       try {
         const res = await fetch(`/api/v1/cadencias/${id}`);
         if (!res.ok) throw new Error();
-        const { data } = await res.json() as { data: LinhaDaApi };
-        if (vivo) { atual.current = linhaParaCadencia(data); setCadencia(atual.current); }
-      } catch { if (vivo) toast.error(t("We couldn't load the sequence.")); }
-      finally { if (vivo) setCarregando(false); }
+        const { data } = await res.json() as { data: ApiRow };
+        if (live) { current.current = rowToCadence(data); setCadence(current.current); }
+      } catch { if (live) toast.error(t("We couldn't load the sequence.")); }
+      finally { if (live) setLoading(false); }
     })();
-    return () => { vivo = false; void descarregar(); };
-  }, [id, descarregar, t]);
-  const salvar = useCallback(async (nova: Cadencia): Promise<boolean> => {
-    const anterior = atual.current;
-    if (!anterior) return false;
-    if (transicao.current) return false;
-    if (nova.status !== anterior.status) {
-      transicao.current = true; setMudandoStatus(true);
+    return () => { live = false; void unload(); };
+  }, [id, unload, t]);
+  const save = useCallback(async (newValue: Cadencia): Promise<boolean> => {
+    const previous = current.current;
+    if (!previous) return false;
+    if (transition.current) return false;
+    if (newValue.status !== previous.status) {
+      transition.current = true; setChangingStatus(true);
       try {
-        if (anterior.status === "ativa" && nova.status === "pausada") {
-          // Pausar é uma ação de contenção. Conteúdo recusado enquanto ativa
-          // não pode bloquear a pausa nem ser reaplicado depois dela.
+        if (previous.status === "ativa" && newValue.status === "pausada") {
           if (timer.current) clearTimeout(timer.current);
-          await fila.current;
-          pendente.current = {};
-        } else if (!(await descarregar())) return false;
-        const confirmada = await gravar({ status: nova.status });
-        if (!confirmada) return false;
-        atual.current = linhaParaCadencia(confirmada); setCadencia(atual.current);
+          await queue.current;
+          pending.current = {};
+        } else if (!(await unload())) return false;
+        const confirmed = await store({ status: newValue.status });
+        if (!confirmed) return false;
+        current.current = rowToCadence(confirmed); setCadence(current.current);
         return true;
-      } finally { transicao.current = false; setMudandoStatus(false); }
+      } finally { transition.current = false; setChangingStatus(false); }
     }
-    // Mesmo que algum consumer antigo tente editar pelo nome, não cria fila
-    // inválida que dependa de reload para permitir a pausa.
-    if (anterior.status === "ativa") return false;
-    atual.current = nova; setCadencia(nova);
-    const alteracoes = {
-      ...(nova.nome !== anterior.nome ? { name: nova.nome } : {}),
-      ...(nova.configuracao !== anterior.configuracao ? { configuracao: nova.configuracao } : {}),
-      ...(nova.passos !== anterior.passos ? { passos: nova.passos } : {}),
+    if (previous.status === "ativa") return false;
+    current.current = newValue; setCadence(newValue);
+    const changes = {
+      ...(newValue.nome !== previous.nome ? { name: newValue.nome } : {}),
+      ...(newValue.configuracao !== previous.configuracao ? { configuracao: newValue.configuracao } : {}),
+      ...(newValue.passos !== previous.passos ? { passos: newValue.passos } : {}),
     };
-    for (const chave of Object.keys(alteracoes)) revisoes.current[chave] = (revisoes.current[chave] ?? 0) + 1;
-    pendente.current = { ...pendente.current, ...alteracoes };
+    for (const key of Object.keys(changes)) revisions.current[key] = (revisions.current[key] ?? 0) + 1;
+    pending.current = { ...pending.current, ...changes };
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { void descarregar(); }, ESPERA_DO_DEBOUNCE_MS);
+    timer.current = setTimeout(() => { void unload(); }, DEBOUNCE_WAIT_MS);
     return true;
-  }, [descarregar, gravar]);
-  return { cadencia, salvar, carregando, mudandoStatus };
+  }, [unload, store]);
+  return { cadencia: cadence, salvar: save, carregando: loading, mudandoStatus: changingStatus };
 }

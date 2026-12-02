@@ -7,31 +7,31 @@ const pool = new pg.Pool({
   max: 5,
 });
 
-// Namespace 3015: não colide com as fixtures de gov-helpers (cccc)/rls (aaaa/bbbb).
-const ORG = "3015aaaa-0000-4000-8000-000000000001";
-const CANAL_A = "3015aaaa-2222-4000-8000-000000000001"; // número da atendente
-const CANAL_B = "3015aaaa-2222-4000-8000-000000000002"; // o par que fecha e recebe atrasada
-const CONTATO = "3015aaaa-3333-4000-8000-000000000001";
-const ATENDENTE = "3015aaaa-1111-4000-8000-000000000001";
 
-async function criarCanal(id: string, nome: string) {
+const ORG = "3015aaaa-0000-4000-8000-000000000001";
+const CHANNEL = "3015aaaa-2222-4000-8000-000000000001";
+const CHANNEL_B = "3015aaaa-2222-4000-8000-000000000002";
+const CONTACT = "3015aaaa-3333-4000-8000-000000000001";
+const ATTENDANT = "3015aaaa-1111-4000-8000-000000000001";
+
+async function createChannel(id: string, name: string) {
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted, status, phone_number, display_name)
      values ($1,$2,$3,'\\x00'::bytea,'WORKING',$4,$5)
      on conflict (id) do nothing`,
-    [id, ORG, nome, `+5511${nome.slice(-4)}`, nome],
+    [id, ORG, name, `+5511${name.slice(-4)}`, name],
   );
 }
 
-async function conversa(sessionId: string) {
+async function conversation(sessionId: string) {
   const { rows } = await pool.query<{ id: string }>(
     "select fn_upsert_wa_conversation($1,$2,$3) as id",
-    [ORG, CONTATO, sessionId],
+    [ORG, CONTACT, sessionId],
   );
   return rows[0]!.id;
 }
 
-/** `sent_atFixo` é o payload do canal: é ELE que a entrega atrasada traz no passado. */
+
 async function inbound(
   conversationId: string,
   sessionId: string,
@@ -43,13 +43,13 @@ async function inbound(
                            external_id, type, direction, status, sent_via, body, sent_at)
      values ($1,$2,$3,$4,$5,'text','inbound','delivered','external_device','mensagem do cliente',$6)
      returning id`,
-    [ORG, conversationId, sessionId, CONTATO, externalId, sentAt],
+    [ORG, conversationId, sessionId, CONTACT, externalId, sentAt],
   );
   return rows[0]!.id;
 }
 
-/** O que a tela lê: status, dono, revisão de serviço e o comando (quem manda). */
-async function estado(conversationId: string) {
+
+async function state(conversationId: string) {
   const { rows } = await pool.query<{
     status: string;
     assigned_to_user_id: string | null;
@@ -66,17 +66,17 @@ async function estado(conversationId: string) {
   return rows[0]!;
 }
 
-async function fechar(conversationId: string) {
-  const antes = await estado(conversationId);
+async function close(conversationId: string) {
+  const before = await state(conversationId);
   await pool.query("select fn_service_status($1,$2,'closed',$3)", [
     ORG,
     conversationId,
-    antes.service_revision,
+    before.service_revision,
   ]);
-  return estado(conversationId);
+  return state(conversationId);
 }
 
-const carimboDaMensagem = async (messageId: string) =>
+const stampOfMessage = async (messageId: string) =>
   (
     await pool.query<{ service_revision: string | null }>(
       "select service_revision from messages where id = $1",
@@ -90,28 +90,28 @@ beforeAll(async () => {
      values ($1,'org-3015','Org 3015','Org 3015') on conflict (id) do nothing`,
     [ORG],
   );
-  await criarCanal(CANAL_A, "sessao-natalia");
-  await criarCanal(CANAL_B, "sessao-ana");
+  await createChannel(CHANNEL, "sessao-natalia");
+  await createChannel(CHANNEL_B, "sessao-ana");
   await pool.query("insert into auth.users (id,email) values ($1,'atendente@t3015.test')", [
-    ATENDENTE,
+    ATTENDANT,
   ]);
   await pool.query(
     `insert into user_organizations (organization_id,user_id,role) values ($1,$2,'agent')`,
-    [ORG, ATENDENTE],
+    [ORG, ATTENDANT],
   );
   await pool.query(
     `insert into contacts (id, organization_id, display_name) values ($1,$2,'Cliente 3015')`,
-    [CONTATO, ORG],
+    [CONTACT, ORG],
   );
-  // Canal B já viveu: a conversa do par (contato, sessao-natalia) existiu, foi
-  // fechada e é ela que recebe a entrega atrasada.
-  const b = await conversa(CANAL_B);
-  await inbound(b, CANAL_B, "wamid.B0", new Date());
-  await fechar(b);
-  expect((await estado(b)).status, "pré-condição: o par do canal B começa fechado").toBe("closed");
-  // Trava do contato ligada: quem manda é gente (é o comando que a Fila pede).
+
+
+  const b = await conversation(CHANNEL_B);
+  await inbound(b, CHANNEL_B, "wamid.B0", new Date());
+  await close(b);
+  expect((await state(b)).status, "pré-condição: o par do canal B começa fechado").toBe("closed");
+
   await pool.query("update contacts set force_human = true where id = $1 and organization_id = $2", [
-    CONTATO,
+    CONTACT,
     ORG,
   ]);
 });
@@ -120,36 +120,36 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("#3015 — mensagem fora de ordem não perde mais o cliente", () => {
-  it("1 · fora de ordem em conversa encerrada REABRE e volta para a Fila (o defeito)", async () => {
+describe("#3015 — out of order message no longer loses the customer", () => {
+  it("1 · out of order in a closed conversation REOPENS and returns to the Queue (the defect)", async () => {
     const b = (await pool.query<{ id: string }>(
       "select id from conversations where organization_id=$1 and channel_session_id=$2",
-      [ORG, CANAL_B],
+      [ORG, CHANNEL_B],
     )).rows[0]!.id;
 
-    // ANTES: encerrada — é o estado em que o cliente se perdia.
-    const antes = await estado(b);
-    expect({ status: antes.status, comando: antes.comando_da_conversa }).toEqual({
+
+    const before = await state(b);
+    expect({ status: before.status, comando: before.comando_da_conversa }).toEqual({
       status: "closed",
       comando: "encerrada",
     });
 
-    // A entrega chega AGORA, mas com o `sent_at` de uma hora atrás — o relógio
-    // do canal atrasou a mensagem para trás do fechamento.
-    const enviadaEm = new Date(antes.service_closed_at!.getTime() - 60 * 60 * 1000);
-    const msg = await inbound(b, CANAL_B, "wamid.B1_ATRASADA", enviadaEm);
 
-    const depois = await estado(b);
-    expect(depois.status, "a conversa encerrada reabre").toBe("open");
-    expect(depois.comando_da_conversa, "a aba Fila pede exatamente este comando").toBe("aguardando");
-    expect(depois.assigned_to_user_id).toBeNull();
-    expect(Number(depois.service_revision)).toBe(Number(antes.service_revision) + 1);
+
+    const sentIn = new Date(before.service_closed_at!.getTime() - 60 * 60 * 1000);
+    const msg = await inbound(b, CHANNEL_B, "wamid.B1_ATRASADA", sentIn);
+
+    const after = await state(b);
+    expect(after.status, "a conversa encerrada reabre").toBe("open");
+    expect(after.comando_da_conversa, "a aba Fila pede exatamente este comando").toBe("aguardando");
+    expect(after.assigned_to_user_id).toBeNull();
+    expect(Number(after.service_revision)).toBe(Number(before.service_revision) + 1);
     expect(
-      depois.service_started_at?.toISOString(),
+      after.service_started_at?.toISOString(),
       "o episódio novo não começa antes do fim do anterior",
-    ).toBe(antes.service_closed_at!.toISOString());
+    ).toBe(before.service_closed_at!.toISOString());
     expect(
-      await carimboDaMensagem(msg),
+      await stampOfMessage(msg),
       "a mensagem entra no episódio novo (sem carimbo ela sai da memória do atendimento)",
     ).not.toBeNull();
     expect(
@@ -164,82 +164,82 @@ describe("#3015 — mensagem fora de ordem não perde mais o cliente", () => {
     ).toBe(1);
   });
 
-  it("2 · a segunda atrasada do mesmo episódio NÃO reabre de novo (o que o guard protegia)", async () => {
+  it("2 · the second delay of the same episode DOES NOT reopen again (which the guard protected)", async () => {
     const b = (await pool.query<{ id: string }>(
       "select id from conversations where organization_id=$1 and channel_session_id=$2",
-      [ORG, CANAL_B],
+      [ORG, CHANNEL_B],
     )).rows[0]!.id;
-    const antes = await estado(b);
-    expect(antes.status).toBe("open");
+    const before = await state(b);
+    expect(before.status).toBe("open");
 
-    await inbound(b, CANAL_B, "wamid.B2_ANTIGA", new Date(Date.now() - 3 * 60 * 60 * 1000));
+    await inbound(b, CHANNEL_B, "wamid.B2_ANTIGA", new Date(Date.now() - 3 * 60 * 60 * 1000));
 
-    const depois = await estado(b);
-    expect(depois.status, "não há reabertura dupla pelo mesmo atraso").toBe("open");
+    const after = await state(b);
+    expect(after.status, "não há reabertura dupla pelo mesmo atraso").toBe("open");
     expect(
-      Number(depois.service_revision),
+      Number(after.service_revision),
       "a revisão de serviço não soma duas vezes por causa da mesma rajada",
-    ).toBe(Number(antes.service_revision));
+    ).toBe(Number(before.service_revision));
   });
 
-  it("3 · controle: mensagem NOVA no canal B com o canal A aberto e atribuído nasce `open` e aparece", async () => {
-    // Canal A: conversa aberta e ATRIBUÍDA à atendente (o estado da conversa ativa).
-    const a = await conversa(CANAL_A);
+  it("3 · control: NEW message on channel B with channel A open and assigned is born `open` and appears", async () => {
+
+    const a = await conversation(CHANNEL);
     await pool.query(
       "update conversations set assigned_to_user_id=$1, status='claimed', assigned_at=now() where id=$2",
-      [ATENDENTE, a],
+      [ATTENDANT, a],
     );
-    await inbound(a, CANAL_A, "wamid.A1", new Date());
+    await inbound(a, CHANNEL, "wamid.A1", new Date());
 
-    // Canal B: a conversa do DEFEITO acima já está aberta; o que este caso mede é
-    // o par novo por canal, que já nasce `open` (nada a reabrir).
-    const nova = await conversa(CANAL_B);
-    const msgNova = await inbound(nova, CANAL_B, `wamid.B_${randomUUID()}`, new Date());
 
-    const b = await estado(nova);
+
+    const newValue = await conversation(CHANNEL_B);
+    const msgNew = await inbound(newValue, CHANNEL_B, `wamid.B_${randomUUID()}`, new Date());
+
+    const b = await state(newValue);
     expect(b.status).toBe("open");
     expect(b.comando_da_conversa).toBe("aguardando");
-    expect(await carimboDaMensagem(msgNova)).not.toBeNull();
+    expect(await stampOfMessage(msgNew)).not.toBeNull();
   });
 
-  it("4 · controle: mensagem EM ORDEM depois do fechamento continua reabrindo", async () => {
+  it("4 · control: message IN ORDER after closing continues reopening", async () => {
     const b = (await pool.query<{ id: string }>(
       "select id from conversations where organization_id=$1 and channel_session_id=$2",
-      [ORG, CANAL_B],
+      [ORG, CHANNEL_B],
     )).rows[0]!.id;
-    const fechada = await fechar(b);
-    expect(fechada.status).toBe("closed");
+    const closed = await close(b);
+    expect(closed.status).toBe("closed");
 
-    await inbound(b, CANAL_B, "wamid.B3_EM_ORDEM", new Date());
+    await inbound(b, CHANNEL_B, "wamid.B3_EM_ORDEM", new Date());
 
-    const depois = await estado(b);
-    expect(depois.status).toBe("open");
-    expect(depois.comando_da_conversa).toBe("aguardando");
-    expect(Number(depois.service_revision)).toBe(Number(fechada.service_revision) + 1);
+    const after = await state(b);
+    expect(after.status).toBe("open");
+    expect(after.comando_da_conversa).toBe("aguardando");
+    expect(Number(after.service_revision)).toBe(Number(closed.service_revision) + 1);
   });
 
-  it("5 · controle: reentrega da MESMA mensagem não duplica nem reabre por engano", async () => {
+  it("5 · control: redelivery of the SAME message does not duplicate or reopen by mistake", async () => {
     const b = (await pool.query<{ id: string }>(
       "select id from conversations where organization_id=$1 and channel_session_id=$2",
-      [ORG, CANAL_B],
+      [ORG, CHANNEL_B],
     )).rows[0]!.id;
-    const fechada = await fechar(b);
-    const antes = (
+    const closed = await close(b);
+    const before = (
       await pool.query<{ n: number }>(
         "select count(*)::int n from messages where conversation_id=$1",
         [b],
       )
     ).rows[0]!.n;
 
-    // Mesmo `external_id` já ingerido: a ingestão (lib/waha/ingest.ts) trata o
-    // 23505 como dedup e nem tenta a linha de novo.
-    await expect(inbound(b, CANAL_B, "wamid.B3_EM_ORDEM", new Date())).rejects.toMatchObject({
+
+
+    await expect(inbound(b, CHANNEL_B, "wamid.B3_EM_ORDEM", new Date())).rejects.toMatchObject({
       code: "23505",
     });
 
-    const depois = await estado(b);
-    expect(depois.status, "a reentrega não reabre o atendimento encerrado").toBe("closed");
-    expect(Number(depois.service_revision)).toBe(Number(fechada.service_revision));
+    const after = await state(b);
+    expect(after.status, "a reentrega não reabre o atendimento encerrado").toBe("closed");
+    expect(Number(after.service_revision)).toBe(Number(closed.service_revision));
     expect(
       (
         await pool.query<{ n: number }>(
@@ -248,39 +248,39 @@ describe("#3015 — mensagem fora de ordem não perde mais o cliente", () => {
         )
       ).rows[0]!.n,
       "nenhuma mensagem duplicada",
-    ).toBe(antes);
+    ).toBe(before);
   });
 
-  it("6 · controle: a conversa do canal A não muda quando chega mensagem no canal B", async () => {
+  it("6 · control: the conversation on channel A does not change when a message arrives on channel B", async () => {
     const a = (await pool.query<{ id: string }>(
       "select id from conversations where organization_id=$1 and channel_session_id=$2",
-      [ORG, CANAL_A],
+      [ORG, CHANNEL],
     )).rows[0]!.id;
-    const antesA = await estado(a);
-    expect(antesA.assigned_to_user_id, "pré-condição: o canal A está com a atendente").toBe(
-      ATENDENTE,
+    const beforeLocal = await state(a);
+    expect(beforeLocal.assigned_to_user_id, "pré-condição: o canal A está com a atendente").toBe(
+      ATTENDANT,
     );
 
     const b = (await pool.query<{ id: string }>(
       "select id from conversations where organization_id=$1 and channel_session_id=$2",
-      [ORG, CANAL_B],
+      [ORG, CHANNEL_B],
     )).rows[0]!.id;
-    await inbound(b, CANAL_B, `wamid.B_${randomUUID()}`, new Date(Date.now() - 5 * 60 * 1000));
+    await inbound(b, CHANNEL_B, `wamid.B_${randomUUID()}`, new Date(Date.now() - 5 * 60 * 1000));
 
-    const depoisA = await estado(a);
+    const afterLocal = await state(a);
     expect(
       {
-        status: depoisA.status,
-        dono: depoisA.assigned_to_user_id,
-        revisao: Number(depoisA.service_revision),
-        comando: depoisA.comando_da_conversa,
+        status: afterLocal.status,
+        dono: afterLocal.assigned_to_user_id,
+        revisao: Number(afterLocal.service_revision),
+        comando: afterLocal.comando_da_conversa,
       },
       "o recorte por par (contato, canal) não vaza para outra conversa do contato",
     ).toEqual({
-      status: antesA.status,
-      dono: antesA.assigned_to_user_id,
-      revisao: Number(antesA.service_revision),
-      comando: antesA.comando_da_conversa,
+      status: beforeLocal.status,
+      dono: beforeLocal.assigned_to_user_id,
+      revisao: Number(beforeLocal.service_revision),
+      comando: beforeLocal.comando_da_conversa,
     });
   });
 });

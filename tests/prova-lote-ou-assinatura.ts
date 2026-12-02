@@ -13,23 +13,23 @@ const SAUDAVEL = "48c02b4a-0ca1-4bca-8ef0-206b6d240d23";
 const DOENTE = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69";
 const RUN = randomUUID().slice(0, 6);
 
-async function rodada(i: number, bom: string, ruim: string): Promise<string[]> {
+async function round(i: number, good: string, bad: string): Promise<string[]> {
   const cli = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const vistos: string[] = [];
-  const canal = cli
+  const seen: string[] = [];
+  const channel = cli
     .channel(`lote-${RUN}-${i}`)
     .on(
       "postgres_changes",
       { event: "INSERT", schema: "public", table: "crm_lead_activities" },
-      (p: { new?: Record<string, unknown> }) => vistos.push(String(p.new?.reason ?? "?")),
+      (p: { new?: Record<string, unknown> }) => seen.push(String(p.new?.reason ?? "?")),
     );
-  const st = await new Promise<string>((r) => canal.subscribe((s) => r(s)));
+  const st = await new Promise<string>((r) => channel.subscribe((s) => r(s)));
   if (st !== "SUBSCRIBED") throw new Error(`assinatura: ${st}`);
   await new Promise((r) => setTimeout(r, 2500));
 
-  const escrever = async (leadId: string, etapa: string): Promise<void> => {
+  const write = async (leadId: string, stage: string): Promise<void> => {
     const { data, error } = await admin
       .from("crm_lead_activities")
       .insert({
@@ -38,59 +38,59 @@ async function rodada(i: number, bom: string, ruim: string): Promise<string[]> {
         source_module: "qa",
         type: "note",
         actor_kind: "system",
-        reason: `${RUN}-${i}-${etapa}`,
+        reason: `${RUN}-${i}-${stage}`,
         evidence: {},
         performed_at: new Date().toISOString(),
       } as never)
       .select("id");
-    if (error || (data ?? []).length === 0) throw new Error(`escrita ${etapa}: ${error?.message}`);
+    if (error || (data ?? []).length === 0) throw new Error(`escrita ${stage}: ${error?.message}`);
   };
 
-  await escrever(bom, "antes");
+  await write(good, "antes");
   await new Promise((r) => setTimeout(r, 6000));
-  await escrever(ruim, "veneno");
+  await write(bad, "veneno");
   await new Promise((r) => setTimeout(r, 6000));
-  await escrever(bom, "depois");
+  await write(good, "depois");
   await new Promise((r) => setTimeout(r, 8000));
 
   await admin.from("crm_lead_activities").delete().like("reason", `${RUN}-${i}-%`);
   await cli.removeAllChannels();
-  return vistos;
+  return seen;
 }
 
 async function main(): Promise<void> {
   carimbar(["tests/prova-lote-ou-assinatura.ts"]);
-  const { data: bons } = await admin.from("crm_leads").select("id").eq("pipeline_id", SAUDAVEL).order("id").limit(1);
+  const { data: goodLocal } = await admin.from("crm_leads").select("id").eq("pipeline_id", SAUDAVEL).order("id").limit(1);
   const { data: ruins } = await admin
     .from("crm_leads")
     .select("id")
     .eq("pipeline_id", DOENTE)
     .order("created_at")
     .limit(1);
-  const bom = (bons ?? [])[0] as { id: string };
-  const ruim = (ruins ?? [])[0] as { id: string };
-  console.info(`[alvos] saudável ${bom.id.slice(0, 8)} · doente ${ruim.id.slice(0, 8)} · escritas separadas por 6s`);
+  const good = (goodLocal ?? [])[0] as { id: string };
+  const bad = (ruins ?? [])[0] as { id: string };
+  console.info(`[alvos] saudável ${good.id.slice(0, 8)} · doente ${bad.id.slice(0, 8)} · escritas separadas por 6s`);
 
-  const resumo: string[] = [];
+  const summary: string[] = [];
   for (let i = 1; i <= 2; i++) {
-    const vistos = await rodada(i, bom.id, ruim.id);
-    const tem = (e: string): string => (vistos.some((v) => v.endsWith(e)) ? "CHEGOU" : "sumiu");
-    const linha = `antes=${tem("antes")} · veneno=${tem("veneno")} · DEPOIS=${tem("depois")}`;
-    console.info(`  rodada ${i} · ${linha}`);
-    resumo.push(linha);
+    const seen = await round(i, good.id, bad.id);
+    const has = (e: string): string => (seen.some((v) => v.endsWith(e)) ? "CHEGOU" : "sumiu");
+    const row = `antes=${has("antes")} · veneno=${has("veneno")} · DEPOIS=${has("depois")}`;
+    console.info(`  rodada ${i} · ${row}`);
+    summary.push(row);
   }
 
-  const depoisChegou = resumo.filter((l) => l.includes("DEPOIS=CHEGOU")).length;
-  const antesChegou = resumo.filter((l) => l.includes("antes=CHEGOU")).length;
+  const afterArrived = summary.filter((l) => l.includes("DEPOIS=CHEGOU")).length;
+  const beforeArrived = summary.filter((l) => l.includes("antes=CHEGOU")).length;
   console.info(
-    `\n=== ${antesChegou}/2 antes · ${depoisChegou}/2 DEPOIS ===\n` +
-      (antesChegou === 0
+    `\n=== ${beforeArrived}/2 antes · ${afterArrived}/2 DEPOIS ===\n` +
+      (beforeArrived === 0
         ? "==> nem a escrita ANTES do veneno chegou. Sem essa, a rodada não julga nada: o canal\n" +
           "    já não entregava, e o que veio depois não prova consequência de nada."
-        : depoisChegou === 2
+        : afterArrived === 2
           ? "==> dano de LOTE. A linha ruim derruba quem viaja junto, e a assinatura sobrevive —\n" +
             "    quem escreve longe do CRM Vivo no tempo continua recebendo."
-          : depoisChegou === 0
+          : afterArrived === 0
             ? "==> a ASSINATURA MORRE. Depois da primeira linha do CRM Vivo, o canal não entrega\n" +
               "    mais nada — e o board de QUALQUER pipeline para assim que alguém mexer num lead\n" +
               "    de lá. O raio é muito maior que o defeito de ontem."

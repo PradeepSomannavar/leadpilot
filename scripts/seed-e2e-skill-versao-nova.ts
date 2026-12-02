@@ -1,34 +1,34 @@
-/** Fixture do E2E do painel de Skills com VERSÃO NOVA DO CATÁLOGO (#1977). */
+
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-skill-versao-nova", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-skill-versao-nova", credentials);
 
-const admin = createClient(credenciais.url, credenciais.serviceRole, {
+const admin = createClient(credentials.url, credentials.serviceRole, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
-/** Prefixo E2E: o nome é dado (aparece na tela), e o catálogo real já tem skills de verdade. */
-const NOME = "E2E Versão Nova";
 
-const DESCRICAO_ANTIGA = "Atende o cliente pelo WhatsApp e fecha o agendamento.";
-const DESCRICAO_NOVA =
+const NAME = "E2E Versão Nova";
+
+const DESCRIPTION_OLDEST = "Atende o cliente pelo WhatsApp e fecha o agendamento.";
+const DESCRIPTION_NEW =
   "Atende o cliente pelo WhatsApp, fecha o agendamento e cuida da lista de espera.";
 
-const CORPO_ANTIGO = [
+const BODY_OLD = [
   "Cumprimente o cliente pelo nome.",
   "Confirme o horário pedido.",
   "Ofereça horários alternativos quando a agenda estiver cheia.",
   "Registre o retorno no funil.",
 ].join("\n");
 
-const CORPO_NOVO = [
+const BODY_NEW = [
   "Cumprimente o cliente pelo nome.",
   "Confirme o horário pedido pela tela.",
   "Ofereça horários alternativos quando a agenda estiver cheia.",
@@ -36,20 +36,20 @@ const CORPO_NOVO = [
   "Registre o retorno no funil.",
 ].join("\n");
 
-/** 4 linhas × 5 linhas, LCS 3 → o comparativo mostra +2 −1. */
-const MATCHER_ANTIGO = { any_keywords: ["agendar", "remarcar", "legado"] };
-const MATCHER_NOVO = {
+
+const MATCHER_OLD = { any_keywords: ["agendar", "remarcar", "legado"] };
+const MATCHER_NEW = {
   any_keywords: ["agendar", "remarcar", "reatendimento", "lista de espera"],
 };
 
-interface SkillVersaoNova {
+interface NewSkillVersion {
   nome: string;
   versao_copia: string;
   versao_plataforma: string;
   plataforma_antiga: string;
-  /** Descrição da cópia INSTALADA — o que a tela mostra embaixo do nome. */
+
   descricao_copia: string;
-  /** Descrição da versão ATUAL de catálogo — o que a tela passa a mostrar ao adotar. */
+
   descricao_plataforma: string;
   com_versao_nova: boolean;
 }
@@ -57,10 +57,10 @@ interface SkillVersaoNova {
 interface Creds {
   org_id: string;
   users: Record<string, { id: string } | undefined>;
-  skill_versao_nova?: SkillVersaoNova;
+  skill_versao_nova?: NewSkillVersion;
 }
 
-function lerCreds(): Creds {
+function readCreds(): Creds {
   if (!fs.existsSync(CREDS_PATH)) {
     throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
   }
@@ -68,20 +68,20 @@ function lerCreds(): Creds {
 }
 
 /** A versão já existente neste escopo com esta descrição — é a chave de idempotência. */
-async function versaoCom(
+async function versionWith(
   organizationId: string | null,
   description: string,
 ): Promise<string | null> {
-  let consulta = admin
+  let query = admin
     .from("skill_versions")
     .select("id")
-    .eq("name", NOME)
+    .eq("name", NAME)
     .eq("description", description);
-  consulta =
+  query =
     organizationId === null
-      ? consulta.is("organization_id", null)
-      : consulta.eq("organization_id", organizationId);
-  const { data, error } = await consulta
+      ? query.is("organization_id", null)
+      : query.eq("organization_id", organizationId);
+  const { data, error } = await query
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
@@ -89,20 +89,20 @@ async function versaoCom(
   return (data?.id as string | undefined) ?? null;
 }
 
-async function garantirVersao(input: {
+async function ensureVersion(input: {
   organizationId: string | null;
   description: string;
   body: string;
   matcher: { any_keywords: string[] };
   forkedFrom: string | null;
 }): Promise<string> {
-  const achada = await versaoCom(input.organizationId, input.description);
-  if (achada) return achada;
+  const found = await versionWith(input.organizationId, input.description);
+  if (found) return found;
   const { data, error } = await admin
     .from("skill_versions")
     .insert({
       organization_id: input.organizationId,
-      name: NOME,
+      name: NAME,
       description: input.description,
       body: input.body,
       matcher: input.matcher,
@@ -114,42 +114,42 @@ async function garantirVersao(input: {
   return data.id as string;
 }
 
-/** Move (ou cria) o ponteiro deste escopo para `versionId` — é o "publicar" e o "voltar". */
-async function moverPonteiro(organizationId: string | null, versionId: string): Promise<void> {
-  let leitura = admin.from("skill_pointers").select("name").eq("name", NOME);
-  leitura =
+
+async function movePointer(organizationId: string | null, versionId: string): Promise<void> {
+  let read = admin.from("skill_pointers").select("name").eq("name", NAME);
+  read =
     organizationId === null
-      ? leitura.is("organization_id", null)
-      : leitura.eq("organization_id", organizationId);
-  const { data: existente, error } = await leitura.maybeSingle();
+      ? read.is("organization_id", null)
+      : read.eq("organization_id", organizationId);
+  const { data: existing, error } = await read.maybeSingle();
   if (error) throw error;
 
-  if (existente) {
-    let atualizar = admin
+  if (existing) {
+    let updateLocal = admin
       .from("skill_pointers")
       .update({ version_id: versionId })
-      .eq("name", NOME);
-    atualizar =
+      .eq("name", NAME);
+    updateLocal =
       organizationId === null
-        ? atualizar.is("organization_id", null)
-        : atualizar.eq("organization_id", organizationId);
-    const { error: updErr } = await atualizar;
+        ? updateLocal.is("organization_id", null)
+        : updateLocal.eq("organization_id", organizationId);
+    const { error: updErr } = await updateLocal;
     if (updErr) throw updErr;
     return;
   }
 
   const { error: insErr } = await admin
     .from("skill_pointers")
-    .insert({ organization_id: organizationId, name: NOME, version_id: versionId });
+    .insert({ organization_id: organizationId, name: NAME, version_id: versionId });
   if (insErr) throw insErr;
 }
 
-/** Devolve o `manager` à conta sem preferência de idioma — ver o cabeçalho. */
-async function devolverIdiomaDoManager(creds: Creds): Promise<void> {
+
+async function returnLanguageOfManager(creds: Creds): Promise<void> {
   const id = creds.users.manager?.id;
   if (!id) throw new Error(".e2e-creds.json sem o usuário `manager`");
-  const { data, error: lerErr } = await admin.auth.admin.getUserById(id);
-  if (lerErr) throw new Error(`ler o manager para devolver o idioma: ${lerErr.message}`);
+  const { data, error: readErr } = await admin.auth.admin.getUserById(id);
+  if (readErr) throw new Error(`ler o manager para devolver o idioma: ${readErr.message}`);
   const { error } = await admin.auth.admin.updateUserById(id, {
     user_metadata: { ...data.user.user_metadata, locale: null },
   });
@@ -157,57 +157,57 @@ async function devolverIdiomaDoManager(creds: Creds): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const creds = lerCreds();
-  await devolverIdiomaDoManager(creds);
-  const semVersaoNova = process.env.E2E_SKILL_SEM_VERSAO_NOVA === "1";
+  const creds = readCreds();
+  await returnLanguageOfManager(creds);
+  const withoutVersionNew = process.env.E2E_SKILL_SEM_VERSAO_NOVA === "1";
 
-  // (1) e (3) — as duas versões de PLATAFORMA; o ponteiro de catálogo fica na NOVA.
-  const plataformaAntiga = await garantirVersao({
+
+  const platformOldest = await ensureVersion({
     organizationId: null,
-    description: DESCRICAO_ANTIGA,
-    body: CORPO_ANTIGO,
-    matcher: MATCHER_ANTIGO,
+    description: DESCRIPTION_OLDEST,
+    body: BODY_OLD,
+    matcher: MATCHER_OLD,
     forkedFrom: null,
   });
-  const plataformaNova = await garantirVersao({
+  const platformNew = await ensureVersion({
     organizationId: null,
-    description: DESCRICAO_NOVA,
-    body: CORPO_NOVO,
-    matcher: MATCHER_NOVO,
+    description: DESCRIPTION_NEW,
+    body: BODY_NEW,
+    matcher: MATCHER_NEW,
     forkedFrom: null,
   });
-  await moverPonteiro(null, plataformaNova);
+  await movePointer(null, platformNew);
 
-  // (2) — a cópia INSTALADA na organização. No cenário normal ela nasce da versão
-  // antiga (catálogo andou depois); no inverso, da atual (nada mudou depois).
-  const origemDaCopia = semVersaoNova ? plataformaNova : plataformaAntiga;
-  const copia = await garantirVersao({
+
+
+  const originFromCopy = withoutVersionNew ? platformNew : platformOldest;
+  const copy = await ensureVersion({
     organizationId: creds.org_id,
-    description: semVersaoNova ? DESCRICAO_NOVA : DESCRICAO_ANTIGA,
-    body: semVersaoNova ? CORPO_NOVO : CORPO_ANTIGO,
-    matcher: semVersaoNova ? MATCHER_NOVO : MATCHER_ANTIGO,
-    forkedFrom: origemDaCopia,
+    description: withoutVersionNew ? DESCRIPTION_NEW : DESCRIPTION_OLDEST,
+    body: withoutVersionNew ? BODY_NEW : BODY_OLD,
+    matcher: withoutVersionNew ? MATCHER_NEW : MATCHER_OLD,
+    forkedFrom: originFromCopy,
   });
-  await moverPonteiro(creds.org_id, copia);
+  await movePointer(creds.org_id, copy);
 
-  const bloco: SkillVersaoNova = {
-    nome: NOME,
-    versao_copia: copia,
-    versao_plataforma: plataformaNova,
-    plataforma_antiga: plataformaAntiga,
-    descricao_copia: semVersaoNova ? DESCRICAO_NOVA : DESCRICAO_ANTIGA,
-    descricao_plataforma: DESCRICAO_NOVA,
-    com_versao_nova: !semVersaoNova,
+  const block: NewSkillVersion = {
+    nome: NAME,
+    versao_copia: copy,
+    versao_plataforma: platformNew,
+    plataforma_antiga: platformOldest,
+    descricao_copia: withoutVersionNew ? DESCRIPTION_NEW : DESCRIPTION_OLDEST,
+    descricao_plataforma: DESCRIPTION_NEW,
+    com_versao_nova: !withoutVersionNew,
   };
-  const atualizado: Creds = { ...creds, skill_versao_nova: bloco };
-  fs.writeFileSync(CREDS_PATH, `${JSON.stringify(atualizado, null, 2)}\n`);
+  const updated: Creds = { ...creds, skill_versao_nova: block };
+  fs.writeFileSync(CREDS_PATH, `${JSON.stringify(updated, null, 2)}\n`);
 
   console.log(
-    `[seed-skill-versao-nova] cópia da org ${copia} ← origem ${origemDaCopia} | ` +
-      `catálogo aponta para ${plataformaNova} (antiga: ${plataformaAntiga})`,
+    `[seed-skill-versao-nova] cópia da org ${copy} ← origem ${originFromCopy} | ` +
+      `catálogo aponta para ${platformNew} (antiga: ${platformOldest})`,
   );
   console.log(
-    semVersaoNova
+    withoutVersionNew
       ? "⚠️  CENÁRIO SEM VERSÃO NOVA (E2E_SKILL_SEM_VERSAO_NOVA=1) — a spec tem de reprovar"
       : "✅ skill do catálogo instalada com versão nova publicada no ponteiro de plataforma",
   );

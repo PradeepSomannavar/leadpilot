@@ -15,11 +15,11 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const org = "11111111-1111-4111-8111-111111111111";
 const id = "22222222-2222-4222-8222-222222222222";
 
-type Resposta = { data?: unknown; error?: unknown };
+type Answer = { data?: unknown; error?: unknown };
 type Fake = { from: (table: string) => unknown };
 
-/** Chain mínimo que cobre select/filter/maybeSingle/single/delete e é thenable. */
-function fakeAdmin(config: Record<string, Resposta>): Fake {
+
+function fakeAdmin(config: Record<string, Answer>): Fake {
   return {
     from(table: string) {
       let op = "select";
@@ -59,7 +59,7 @@ const cred = {
   api_key_last4: "abcd",
 };
 
-function versao(over: { id?: string; status?: string; version_number?: number; nome?: string }) {
+function version(over: { id?: string; status?: string; version_number?: number; nome?: string }) {
   return {
     id: over.id ?? "v1",
     credential_id: id,
@@ -81,11 +81,11 @@ function invocar() {
   );
 }
 
-function comVersoes(versoes: unknown[]) {
+function withVersions(versions: unknown[]) {
   vi.mocked(createAdminClient).mockReturnValue(
     fakeAdmin({
       "ai_provider_credentials:select": { data: cred, error: null },
-      "ai_agent_versions:select": { data: versoes, error: null },
+      "ai_agent_versions:select": { data: versions, error: null },
     }) as unknown as ReturnType<typeof createAdminClient>,
   );
 }
@@ -100,46 +100,46 @@ beforeEach(() => {
 });
 
 describe("versoesCongeladas", () => {
-  const linha = (status: string | null): VersaoQueBloqueia => ({
+  const row = (status: string | null): VersaoQueBloqueia => ({
     versionId: "v",
     versionNumber: 1,
     status,
     agentName: "A",
   });
 
-  it("só rascunho é repontável; o resto é congelado", () => {
+  it("only a draft can be responded to; the rest is frozen", () => {
     const congeladas = versoesCongeladas([
-      linha("draft"),
-      linha("published"),
-      linha("superseded"),
-      linha("archived"),
-      linha(null),
+      row("draft"),
+      row("published"),
+      row("superseded"),
+      row("archived"),
+      row(null),
     ]);
     expect(congeladas.map((v) => v.status)).toEqual(["published", "superseded", "archived", null]);
   });
 
-  it("status desconhecido conta como congelado (na dúvida, não ensina o impossível)", () => {
-    expect(versoesCongeladas([linha("publicando")]).length).toBe(1);
+  it("unknown status counts as frozen (if in doubt, does not teach the impossible)", () => {
+    expect(versoesCongeladas([row("publicando")]).length).toBe(1);
   });
 });
 
-describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () => {
-  it("credencial usada só por versão superseded não manda repontar (é impossível): manda editar", async () => {
-    comVersoes([versao({ id: "v3", version_number: 3, status: "superseded", nome: "Triagem" })]);
+describe("DELETE /api/v1/ai/credentials/:id teaches history output", () => {
+  it("credential used only by superseded version does not send a reply (it is impossible): send it to edit", async () => {
+    withVersions([version({ id: "v3", version_number: 3, status: "superseded", nome: "Triagem" })]);
 
-    const res = await invocar();
-    const body = await res.json();
+    const response = await invocar();
+    const body = await response.json();
 
-    expect(res.status).toBe(409);
+    expect(response.status).toBe(409);
     expect(body.error.code).toBe("credential_in_use");
-    // Continua dizendo ONDE está o uso histórico.
+
     expect(body.error.message).toContain("1 agent version");
     expect(body.error.message).toContain("Triagem v3");
     expect(body.error.message).toContain("It's already out of draft");
-    // E diz a saída REAL: editar a credencial no lugar (o id não muda).
+
     expect(body.error.message).toContain("Edit credential");
     expect(body.error.message).toContain("can't be deleted while that history exists");
-    // A instrução impossível para versão congelada não aparece mais.
+
     expect(body.error.message).not.toContain("Point that version to another key");
     expect(body.error.message).not.toContain("Point those versions to another key");
     expect(body.error.details).toMatchObject({
@@ -150,8 +150,8 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("publicada também é congelada — não é só superseded", async () => {
-    comVersoes([versao({ id: "v2", version_number: 2, status: "published", nome: "Support" })]);
+  it("published is also frozen — it's not just superseded", async () => {
+    withVersions([version({ id: "v2", version_number: 2, status: "published", nome: "Support" })]);
 
     const body = await (await invocar()).json();
 
@@ -160,10 +160,10 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
     expect(body.error.details.immutable_count).toBe(1);
   });
 
-  it("rascunho junto de congelada: avisa que repontar o rascunho não desbloqueia", async () => {
-    comVersoes([
-      versao({ id: "v3", version_number: 3, status: "superseded", nome: "Triagem" }),
-      versao({ id: "v2", version_number: 2, status: "draft", nome: "Support" }),
+  it("draft next to frozen: warns that resuming the draft does not unlock it", async () => {
+    withVersions([
+      version({ id: "v3", version_number: 3, status: "superseded", nome: "Triagem" }),
+      version({ id: "v2", version_number: 2, status: "draft", nome: "Support" }),
     ]);
 
     const body = await (await invocar()).json();
@@ -177,8 +177,8 @@ describe("DELETE /api/v1/ai/credentials/:id ensina a saída do histórico", () =
     expect(body.error.details).toMatchObject({ count: 2, immutable_count: 1 });
   });
 
-  it("só rascunho segue ensinando a repontar — ali ela é mesmo possível", async () => {
-    comVersoes([versao({ id: "v4", version_number: 4, status: "draft", nome: "Triagem" })]);
+  it("only a draft continues to teach how to repoint — there it is really possible", async () => {
+    withVersions([version({ id: "v4", version_number: 4, status: "draft", nome: "Triagem" })]);
 
     const body = await (await invocar()).json();
 

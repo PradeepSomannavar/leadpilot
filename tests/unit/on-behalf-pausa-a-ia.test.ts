@@ -26,31 +26,31 @@ const USER = "55555555-5555-4555-8555-555555555555";
 const TOKEN_ID = "77777777-7777-4777-8777-777777777777";
 const BARE = "3EB0ABCDEF0123456789";
 
-/** A janela da TELA: `HUMAN_REPLY_SILENCE_MS` (_handler.ts:415). */
-const JANELA_MS = 5 * 60 * 1000;
-/** Relógio travado: sem isto "mesmo carimbo da tela" viraria comparação de tolerância. */
-const AGORA = new Date("2026-10-25T15:00:00.000Z");
-/** O instante exato até onde a tela cala a IA no relógio travado. */
-const ESPERA_DA_TELA = new Date(AGORA.getTime() + JANELA_MS).toISOString();
 
-/** O ator do envio em nome de: token com o escopo, como a rota o entrega. */
-const ctxEmNomeDe: HandlerCtx = {
+const WINDOW_MS = 5 * 60 * 1000;
+
+const NOW = new Date("2026-10-25T15:00:00.000Z");
+
+const WAIT_OF_SCREEN = new Date(NOW.getTime() + WINDOW_MS).toISOString();
+
+
+const ctxInNameOf: HandlerCtx = {
   organization_id: ORG,
   actor: deriveActor(["mcp:write", "messages:on_behalf"], TOKEN_ID),
   onBehalfOf: { userId: USER, userName: "Fulano da Silva", tokenName: "ERP Externo" },
   requestId: "req-3421-em-nome-de",
 };
-const ctxTela: HandlerCtx = {
+const ctxScreen: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: USER },
   requestId: "req-3421-tela",
 };
-const ctxAutomacao: HandlerCtx = {
+const ctxAutomation: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "webhook_source", id: "regra-1" },
   requestId: "req-3421-regra",
 };
-const ctxTokenPuro: HandlerCtx = {
+const ctxTokenPure: HandlerCtx = {
   organization_id: ORG,
   actor: deriveActor(["mcp:write"], TOKEN_ID),
   requestId: "req-3421-token",
@@ -61,10 +61,10 @@ const input = {
   type: "text",
   body: "Boa tarde! Retorno do seu caso conforme combinado.",
 } as SendMessageInput;
-const inputEmNomeDe = { ...input, on_behalf_of_user_id: USER } as SendMessageInput;
+const inputInNameOf = { ...input, on_behalf_of_user_id: USER } as SendMessageInput;
 
-/** WAHA por QR: sem janela de 24h — o gate da #1614 é do canal com hetero-restrição. */
-function conversa(botSilencedUntil: string | null) {
+
+function conversation(botSilencedUntil: string | null) {
   return {
     id: CONV,
     organization_id: ORG,
@@ -74,7 +74,7 @@ function conversa(botSilencedUntil: string | null) {
     group_chat_id: null,
     bot_silenced_until: botSilencedUntil,
     provider_conversation_id: null,
-    last_inbound_at: new Date(AGORA.getTime() - 3 * 3_600_000).toISOString(),
+    last_inbound_at: new Date(NOW.getTime() - 3 * 3_600_000).toISOString(),
     contacts: { phone_number: "+553****8888", wa_identity: null, wa_lid: null, is_blocked: false },
     channel_sessions: {
       provider: "waha",
@@ -86,7 +86,7 @@ function conversa(botSilencedUntil: string | null) {
   };
 }
 
-function wahaRespondendo() {
+function wahaAnswering() {
   vi.stubEnv("WAHA_API_BASE_URL", "http://localhost:3030");
   vi.stubEnv("WAHA_API_KEY", "test-key");
   vi.stubGlobal(
@@ -95,15 +95,15 @@ function wahaRespondendo() {
   );
 }
 
-/** O patch que o envio mandou para `conversations` — ou `{}`, quando não mandou. */
-function patchDaConversa(capturas: CapturasDoDubleDoHandler): Record<string, unknown> {
+
+function patchOfConversation(capturas: CapturasDoDubleDoHandler): Record<string, unknown> {
   return capturas.patches.conversations?.at(-1) ?? {};
 }
 
 beforeEach(() => {
-  // Só o relógio: o resto da suíte continua com os timers reais.
-  vi.useFakeTimers({ now: AGORA, toFake: ["Date"] });
-  wahaRespondendo();
+
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  wahaAnswering();
 });
 
 afterEach(() => {
@@ -112,97 +112,97 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("POST /api/v1/messages com on_behalf_of_user_id cala a IA (#3421)", () => {
-  it("⭐ grava o MESMO carimbo da resposta da tela, e a linha continua 'system'", async () => {
-    // O controle: o que a TELA grava neste relógio travado.
-    const tela = criarDubleDoHandler({ conversation: conversa(null) });
-    await sendMessageHandler(tela.supabase, ctxTela, input);
-    const carimboDaTela = patchDaConversa(tela.capturas).bot_silenced_until;
-    expect(carimboDaTela, "controle: a resposta da tela pausa a IA").toBe(ESPERA_DA_TELA);
+describe("POST /api/v1/messages with on_behalf_of_user_id shuts down the AI (#3421)", () => {
+  it("⭐ writes the SAME stamp as the screen response, and the line continues 'system'", async () => {
 
-    // E o token, em nome da MESMA pessoa, no MESMO instante.
-    const emNomeDe = criarDubleDoHandler({ conversation: conversa(null) });
-    await sendMessageHandler(emNomeDe.supabase, ctxEmNomeDe, inputEmNomeDe);
-    const carimbo = patchDaConversa(emNomeDe.capturas).bot_silenced_until;
+    const screen = criarDubleDoHandler({ conversation: conversation(null) });
+    await sendMessageHandler(screen.supabase, ctxScreen, input);
+    const stampOfScreen = patchOfConversation(screen.capturas).bot_silenced_until;
+    expect(stampOfScreen, "controle: a resposta da tela pausa a IA").toBe(WAIT_OF_SCREEN);
+
+
+    const inNameOf = criarDubleDoHandler({ conversation: conversation(null) });
+    await sendMessageHandler(inNameOf.supabase, ctxInNameOf, inputInNameOf);
+    const stamp = patchOfConversation(inNameOf.capturas).bot_silenced_until;
 
     expect(
-      carimbo,
+      stamp,
       "o envio em nome de não pausou a IA — é o defeito da #3421 (IA respondia junto)",
-    ).toBe(ESPERA_DA_TELA);
-    expect(carimbo, "mesmo valor e mesmo tamanho: é o carimbo da tela").toBe(carimboDaTela);
+    ).toBe(WAIT_OF_SCREEN);
+    expect(stamp, "mesmo valor e mesmo tamanho: é o carimbo da tela").toBe(stampOfScreen);
     expect(
-      carimbo,
+      stamp,
       "carimbo finito: expira como o da tela — handoff permanente é 'infinity'",
     ).not.toBe("infinity");
 
-    // (B) A história da linha continua a de sempre.
-    const linha = emNomeDe.capturas.inserts.messages?.at(-1);
-    expect(linha?.sent_via, "sent_via intocado: token de servidor segue 'system'").toBe("system");
-    expect(linha?.sent_by_user_id, "quem AUTENTICOU continua nulo por token").toBeNull();
-    expect(linha?.sent_on_behalf_of_user_id, "a pessoa segue na coluna de auditoria").toBe(USER);
+
+    const row = inNameOf.capturas.inserts.messages?.at(-1);
+    expect(row?.sent_via, "sent_via intocado: token de servidor segue 'system'").toBe("system");
+    expect(row?.sent_by_user_id, "quem AUTENTICOU continua nulo por token").toBeNull();
+    expect(row?.sent_on_behalf_of_user_id, "a pessoa segue na coluna de auditoria").toBe(USER);
     expect(
-      (linha?.metadata as { sent_on_behalf?: { user_id: string } } | undefined)?.sent_on_behalf
+      (row?.metadata as { sent_on_behalf?: { user_id: string } } | undefined)?.sent_on_behalf
         ?.user_id,
       "os dois nomes do balão seguem gravados",
     ).toBe(USER);
   });
 
-  it("CONTROLE (C): envio SEM on_behalf — automação e token puro — NÃO pausa a IA", async () => {
-    const regra = criarDubleDoHandler({ conversation: conversa(null) });
-    await sendMessageHandler(regra.supabase, ctxAutomacao, input);
+  it("CONTROL (C): send SEM on_behalf — automation and pure token — DOES NOT pause AI", async () => {
+    const rule = criarDubleDoHandler({ conversation: conversation(null) });
+    await sendMessageHandler(rule.supabase, ctxAutomation, input);
     expect(
-      patchDaConversa(regra.capturas),
+      patchOfConversation(rule.capturas),
       "a regra pausou a IA sem ninguém ter decidido — regressão da #3421",
     ).not.toHaveProperty("bot_silenced_until");
 
-    const integracao = criarDubleDoHandler({ conversation: conversa(null) });
-    await sendMessageHandler(integracao.supabase, ctxTokenPuro, input);
+    const integration = criarDubleDoHandler({ conversation: conversation(null) });
+    await sendMessageHandler(integration.supabase, ctxTokenPure, input);
     expect(
-      patchDaConversa(integracao.capturas),
+      patchOfConversation(integration.capturas),
       "token SEM on_behalf pausou a IA — o ramo novo engoliu a integração pura",
     ).not.toHaveProperty("bot_silenced_until");
   });
 
-  it("CONTROLE (D+E): janela de 5min na tela, e o espelho do motor devolve o automático no fim", async () => {
-    const tela = criarDubleDoHandler({ conversation: conversa(null) });
-    await sendMessageHandler(tela.supabase, ctxTela, input);
-    const carimbo = String(patchDaConversa(tela.capturas).bot_silenced_until);
+  it("CONTROL (D+E): 5 minute window on the screen, and the engine mirror returns to automatic mode at the end", async () => {
+    const screen = criarDubleDoHandler({ conversation: conversation(null) });
+    await sendMessageHandler(screen.supabase, ctxScreen, input);
+    const stamp = String(patchOfConversation(screen.capturas).bot_silenced_until);
 
-    // (D) A mesma duração da tela, medida no relógio travado: agora + 5min.
-    expect(carimbo, "a janela da tela deixou de ser 5min").toBe(ESPERA_DA_TELA);
 
-    // (E) O espelho do MOTOR lê o carimbo do jeito que o worker o lê.
-    const fatos: FatosDoComando = {
+    expect(stamp, "a janela da tela deixou de ser 5min").toBe(WAIT_OF_SCREEN);
+
+
+    const facts: FatosDoComando = {
       status: "ai_handling",
       assigned_to_user_id: null,
-      bot_silenced_until: carimbo,
+      bot_silenced_until: stamp,
       is_group: false,
       is_blocked: false,
       force_human: false,
     };
-    const durante = comandoDaConversa(fatos, AGORA);
-    expect(durante.automaticoAtivo, "a IA não calou após a resposta da tela").toBe(false);
-    expect(durante.motivo, "pausa por resposta: motivo da janela deslizante").toBe(
+    const during = comandoDaConversa(facts, NOW);
+    expect(during.automaticoAtivo, "a IA não calou após a resposta da tela").toBe(false);
+    expect(during.motivo, "pausa por resposta: motivo da janela deslizante").toBe(
       "resposta_humana_recente",
     );
-    expect(durante.silencioAte?.toISOString(), "a tela promete a hora da volta").toBe(
-      ESPERA_DA_TELA,
+    expect(during.silencioAte?.toISOString(), "a tela promete a hora da volta").toBe(
+      WAIT_OF_SCREEN,
     );
 
-    const depois = comandoDaConversa(fatos, new Date(AGORA.getTime() + JANELA_MS));
-    expect(depois.automaticoAtivo, "a IA não voltou a responder após o fim do silenciamento").toBe(
+    const after = comandoDaConversa(facts, new Date(NOW.getTime() + WINDOW_MS));
+    expect(after.automaticoAtivo, "a IA não voltou a responder após o fim do silenciamento").toBe(
       true,
     );
-    expect(depois.motivo).toBeNull();
-    expect(depois.travaVigente).toBe(false);
+    expect(after.motivo).toBeNull();
+    expect(after.travaVigente).toBe(false);
   });
 
-  it("CONTROLE (D): silêncio já maior não é encurtado (mesma régua da tela)", async () => {
-    const duarentaMinutos = new Date(AGORA.getTime() + 40 * 60 * 1000).toISOString();
-    const emNomeDe = criarDubleDoHandler({ conversation: conversa(duarentaMinutos) });
-    await sendMessageHandler(emNomeDe.supabase, ctxEmNomeDe, inputEmNomeDe);
+  it("CONTROL (D): already longer silence is not shortened (same ruler as on screen)", async () => {
+    const duarentaMinutes = new Date(NOW.getTime() + 40 * 60 * 1000).toISOString();
+    const inNameOf = criarDubleDoHandler({ conversation: conversation(duarentaMinutes) });
+    await sendMessageHandler(inNameOf.supabase, ctxInNameOf, inputInNameOf);
     expect(
-      patchDaConversa(emNomeDe.capturas),
+      patchOfConversation(inNameOf.capturas),
       "encurtou um silêncio maior já setado — o envio em nome de não usa a régua da tela",
     ).not.toHaveProperty("bot_silenced_until");
   });

@@ -7,7 +7,7 @@ const auditSpy = vi.fn();
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: (e: unknown) => auditSpy(e) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 
-const resposta = vi.hoisted(() => ({ atual: { produtos: [] as unknown[] } as unknown }));
+const answer = vi.hoisted(() => ({ atual: { produtos: [] as unknown[] } as unknown }));
 vi.mock("@/lib/mcp/tools", () => ({
   allTools: [
     {
@@ -19,8 +19,8 @@ vi.mock("@/lib/mcp/tools", () => ({
       motivoDoVazio: (r: unknown) =>
         (r as { produtos: unknown[] }).produtos.length === 0 ? "nenhum produto casou o termo" : null,
       handler: async () => {
-        if (resposta.atual instanceof Error) throw resposta.atual;
-        return resposta.atual;
+        if (answer.atual instanceof Error) throw answer.atual;
+        return answer.atual;
       },
     },
   ],
@@ -28,7 +28,7 @@ vi.mock("@/lib/mcp/tools", () => ({
 
 const { createMcpServer } = await import("@/lib/mcp/server");
 
-async function chamar() {
+async function call() {
   const server = createMcpServer(
     {
       organizationId: "00000000-0000-4000-8000-000000000001",
@@ -39,20 +39,20 @@ async function chamar() {
     },
     "req-1",
   );
-  const [cliente, servidor] = InMemoryTransport.createLinkedPair();
-  await server.connect(servidor);
+  const [customer, serverLocal] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverLocal);
   const client = new Client({ name: "teste", version: "0.0.0" });
-  await client.connect(cliente);
+  await client.connect(customer);
   await client.callTool({ name: "busca_de_mentira", arguments: { termo: "iphone" } });
   await client.close();
 }
 
 beforeEach(() => auditSpy.mockClear());
 
-describe("servidor MCP público — busca vazia não é sucesso (#484)", () => {
-  it("vazio declarado é auditado como success:false, com o motivo", async () => {
-    resposta.atual = { produtos: [] };
-    await chamar();
+describe("public MCP server — empty search is not successful (#484)", () => {
+  it("declared void is audited as success:false, with the reason", async () => {
+    answer.atual = { produtos: [] };
+    await call();
     expect(auditSpy).toHaveBeenCalledOnce();
     expect(auditSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -64,12 +64,12 @@ describe("servidor MCP público — busca vazia não é sucesso (#484)", () => {
     );
   });
 
-  it("com achado, segue success:true e sem desfecho (controle)", async () => {
-    resposta.atual = { produtos: [{ id: "p1" }] };
-    await chamar();
+  it("with finding, follows success:true and without outcome (control)", async () => {
+    answer.atual = { produtos: [{ id: "p1" }] };
+    await call();
     expect(auditSpy).toHaveBeenCalledOnce();
-    // O tamanho do que voltou ao modelo, em bytes UTF-8 — sem isto, tirar o
-    // `resultBytes` deste caminho não deixava vermelho nenhum.
+
+
     expect(auditSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
@@ -79,9 +79,9 @@ describe("servidor MCP público — busca vazia não é sucesso (#484)", () => {
     expect(auditSpy.mock.lastCall?.[0]).not.toHaveProperty("desfecho");
   });
 
-  it("erro na tool é auditado sem resultBytes: não houve resposta a medir", async () => {
-    resposta.atual = new Error("banco caiu");
-    await chamar();
+  it("error in the tool is audited without resultBytes: there was no response to measure", async () => {
+    answer.atual = new Error("banco caiu");
+    await call();
     expect(auditSpy).toHaveBeenCalledOnce();
     expect(auditSpy).toHaveBeenCalledWith(expect.objectContaining({ success: false, errorMessage: "banco caiu" }));
     expect(auditSpy.mock.lastCall?.[0]).not.toHaveProperty("resultBytes");

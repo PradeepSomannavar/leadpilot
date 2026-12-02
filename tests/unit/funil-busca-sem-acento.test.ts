@@ -15,45 +15,45 @@ const leads = [
   card("outro", { title: "Josefina Souza", contact_phone: "+5511999998888" }),
 ];
 
-const buscar = (search: string) => applyFilters(leads, { search }).map((l) => l.id);
+const searchLocal = (search: string) => applyFilters(leads, { search }).map((l) => l.id);
 
-describe("applyFilters — busca sem acento (#3918)", () => {
-  it('"Andreia" acha os dois cadastros (com e sem acento)', () => {
-    expect(buscar("Andreia").sort()).toEqual(["andreia", "andreia-sem-acento"]);
+describe("applyFilters — search without accent (#3918)", () => {
+  it('"Andreia" finds both records (with and without accent)', () => {
+    expect(searchLocal("Andreia").sort()).toEqual(["andreia", "andreia-sem-acento"]);
   });
 
-  it('"Andréia" acha o mesmo conjunto — simetria', () => {
-    expect(buscar("Andréia").sort()).toEqual(["andreia", "andreia-sem-acento"]);
+  it('"Andréia" finds the same set — symmetry', () => {
+    expect(searchLocal("Andréia").sort()).toEqual(["andreia", "andreia-sem-acento"]);
   });
 
-  it('"joao" acha "João" e "JOÃO" acha "João"', () => {
-    expect(buscar("joao")).toEqual(["joao"]);
-    expect(buscar("JOÃO")).toEqual(["joao"]);
+  it('"joao" thinks "João" and "JOÃO" thinks "João"', () => {
+    expect(searchLocal("joao")).toEqual(["joao"]);
+    expect(searchLocal("JOÃO")).toEqual(["joao"]);
   });
 
-  it("acha no description também — não só no título", () => {
-    expect(buscar("orcamento")).toEqual(["joao"]);
+  it("You can find it in the description too — not just in the title", () => {
+    expect(searchLocal("orcamento")).toEqual(["joao"]);
   });
 
-  it('"Conceicao" acha "Conceição" e "conceicao" acha a mesma coisa', () => {
-    expect(buscar("Conceicao")).toEqual(["conceicao"]);
+  it('"Conceicao" thinks "Conceição" and "conceicao" thinks the same thing', () => {
+    expect(searchLocal("Conceicao")).toEqual(["conceicao"]);
   });
 
-  it("hífen e apóstrofo continuam literais", () => {
-    expect(buscar("Ana-Maria")).toEqual(["ana-maria"]);
-    expect(buscar("D'Avila")).toEqual(["ana-maria"]);
+  it("hyphen and apostrophe remain literal", () => {
+    expect(searchLocal("Ana-Maria")).toEqual(["ana-maria"]);
+    expect(searchLocal("D'Avila")).toEqual(["ana-maria"]);
   });
 
-  it("não vira 'acha tudo': termo sem relação continua devolvendo vazio", () => {
-    expect(buscar("zebedeu")).toEqual([]);
+  it("does not become 'find everything': unrelated term continues to return empty", () => {
+    expect(searchLocal("zebedeu")).toEqual([]);
   });
 
-  it("telefone por dígitos continua funcionando", () => {
-    expect(buscar("(11) 99999-8888")).toEqual(["outro"]);
-    expect(buscar("999998888")).toEqual(["outro"]);
+  it("digit telephone continues to work", () => {
+    expect(searchLocal("(11) 99999-8888")).toEqual(["outro"]);
+    expect(searchLocal("999998888")).toEqual(["outro"]);
   });
 
-  it("caixa continua indiferente para termo sem acento", () => {
-    expect(buscar("JOSEFINA")).toEqual(["outro"]);
+  it("box remains indifferent to term without accent", () => {
+    expect(searchLocal("JOSEFINA")).toEqual(["outro"]);
   });
 });

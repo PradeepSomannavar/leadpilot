@@ -2,24 +2,24 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_CONTACT_1, GOV_CONTACT_2, GOV_ORG, lastLine, seedGov, sql } from "./gov-helpers";
 
-/** Organização de OUTRA barba — o tenant de quem tenta escrever no contato alheio. */
-const ORG_VIZINHA = "cccccccc-9999-4000-8000-000000000001";
 
-/** O carimbo do anúncio no contato, ou AUSENTE. */
-function marcador(contato: string): string {
+const ORGNEIGHBOR = "cccccccc-9999-4000-8000-000000000001";
+
+
+function marker(contact: string): string {
   return lastLine(
     sql(
-      `select coalesce(source_metadata->>'ad_platform', 'AUSENTE') from public.contacts where id = '${contato}';`,
+      `select coalesce(source_metadata->>'ad_platform', 'AUSENTE') from public.contacts where id = '${contact}';`,
     ),
   );
 }
 
-/** Chama a função como `service_role` (o único papel que pode executá-la). */
-function comoServiceRole(org: string, contato: string): string {
+
+function serviceRole(org: string, contact: string): string {
   return sql(`
     set role service_role;
     select public.fn_estampar_atribuicao_de_anuncio(
-      '${org}', '${contato}', 'meta_ads', '{"ad_platform":"meta_ads","ad_id":"120210000000000"}'::jsonb
+      '${org}', '${contact}', 'meta_ads', '{"ad_platform":"meta_ads","ad_id":"120210000000000"}'::jsonb
     );
   `);
 }
@@ -28,7 +28,7 @@ beforeAll(() => {
   seedGov();
   sql(`
     insert into public.organizations (id, slug, legal_name, display_name)
-      values ('${ORG_VIZINHA}', 'gov-inv-vizinha', 'Gov Invariant Vizinha', 'Gov Vizinha')
+      values ('${ORGNEIGHBOR}', 'gov-inv-vizinha', 'Gov Invariant Vizinha', 'Gov Vizinha')
       on conflict do nothing;
   `);
   sql(`
@@ -39,9 +39,9 @@ beforeAll(() => {
   `);
 });
 
-describe("atribuição de anúncio não atravessa a organização", () => {
-  it("sonda de catálogo: só a assinatura de quatro argumentos existe", () => {
-    const assinaturas = lastLine(
+describe("Ad attribution does not cross the organization", () => {
+  it("catalog probe: only four-argument signature exists", () => {
+    const signatures = lastLine(
       sql(`
         select count(*)
           from pg_proc p
@@ -50,21 +50,21 @@ describe("atribuição de anúncio não atravessa a organização", () => {
            and p.proname = 'fn_estampar_atribuicao_de_anuncio';
       `),
     );
-    expect(assinaturas).toBe("1");
+    expect(signatures).toBe("1");
   });
 
-  it("CONTROLE POSITIVO: service_role estampa na PRÓPRIA organização", () => {
-    comoServiceRole(GOV_ORG, GOV_CONTACT_2);
-    expect(marcador(GOV_CONTACT_2)).toBe("meta_ads");
+  it("POSITIVE CONTROL: service_role stamps on OWN organization", () => {
+    serviceRole(GOV_ORG, GOV_CONTACT_2);
+    expect(marker(GOV_CONTACT_2)).toBe("meta_ads");
   });
 
-  it("service_role com a organização ERRADA não escreve no contato da outra organização", () => {
-    comoServiceRole(ORG_VIZINHA, GOV_CONTACT_1);
-    expect(marcador(GOV_CONTACT_1)).toBe("AUSENTE");
+  it("service_role with the WRONG organization does not write to the other organization's contact", () => {
+    serviceRole(ORGNEIGHBOR, GOV_CONTACT_1);
+    expect(marker(GOV_CONTACT_1)).toBe("AUSENTE");
   });
 
-  it("o privilégio segue fechado: só service_role executa a assinatura nova", () => {
-    const linha = lastLine(
+  it("the privilege remains closed: only service_role executes the new signature", () => {
+    const row = lastLine(
       sql(`
         select has_function_privilege('service_role', 'public.fn_estampar_atribuicao_de_anuncio(uuid, uuid, text, jsonb)', 'EXECUTE')
           || ',' ||
@@ -73,7 +73,7 @@ describe("atribuição de anúncio não atravessa a organização", () => {
              has_function_privilege('authenticated', 'public.fn_estampar_atribuicao_de_anuncio(uuid, uuid, text, jsonb)', 'EXECUTE');
       `),
     );
-    // `boolean || text` escreve o booleano por extenso (`true`), não a forma curta do psql (`t`).
-    expect(linha).toBe("true,false,false");
+
+    expect(row).toBe("true,false,false");
   });
 });

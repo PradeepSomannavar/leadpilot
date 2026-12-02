@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AgentInboxItem } from "@/hooks/ai/useAgentInbox";
 
-const regua = vi.hoisted(() => ({
+const schedule = vi.hoisted(() => ({
   rsc: [] as string[],
   intencao: [] as string[],
 }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
-    prefetch: (href: string) => regua.intencao.push(href),
+    prefetch: (href: string) => schedule.intencao.push(href),
     push: () => undefined,
     refresh: () => undefined,
   }),
@@ -19,34 +19,31 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("next/link", async () => {
   const { useEffect } = await import("react");
-  /** O `<Link>` do App Router, reduzido à metade que este arquivo mede. */
-  function DubleDoLink({
+  function DoubleOfLink({
     href,
     prefetch,
     children,
-    ...resto
+    ...rest
   }: {
     href: string;
     prefetch?: boolean;
     children: React.ReactNode;
   }) {
-    // Montar com prefetch ligado (o padrão do Next) é pedir o render RSC do
-    // destino — é essa a requisição que a contagem abaixo conta.
-    const pedeAoMontar = prefetch !== false;
+    const requestsOnMount = prefetch !== false;
     useEffect(() => {
-      if (pedeAoMontar) regua.rsc.push(href);
-    }, [pedeAoMontar, href]);
+      if (requestsOnMount) schedule.rsc.push(href);
+    }, [requestsOnMount, href]);
     return (
-      <a href={href} {...resto}>
+      <a href={href} {...rest}>
         {children}
       </a>
     );
   }
-  return { default: DubleDoLink };
+  return { default: DoubleOfLink };
 });
 
-const caixa = vi.hoisted(() => ({ data: undefined as unknown }));
-vi.mock("@/hooks/ai/useAgentInbox", () => ({ useAgentInbox: () => ({ data: caixa.data }) }));
+const box = vi.hoisted(() => ({ data: undefined as unknown }));
+vi.mock("@/hooks/ai/useAgentInbox", () => ({ useAgentInbox: () => ({ data: box.data }) }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "pessoa-1", is_platform_admin: false, support: null },
@@ -57,7 +54,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 vi.mock("@/lib/navigation/interface", () => ({
   destinosDaInterface: () => [{ href: "/app/ai/inbox" }],
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/notifications/useSonsDaCentral", () => ({ useSonsDaCentral: () => undefined }));
 
 import Link from "next/link";
@@ -65,9 +62,9 @@ import Link from "next/link";
 import { AlertsBell } from "./AlertsBell";
 import { AvisoDePropostaEmDestaque } from "./AvisoDePropostaEmDestaque";
 
-const CENTRAL = "/app/ai/inbox";
+const CENTER = "/app/ai/inbox";
 
-const NOVO: AgentInboxItem = {
+const NEW: AgentInboxItem = {
   id: "novo-1",
   kind: "proposta_pronta_para_revisao",
   severity: "info",
@@ -80,60 +77,54 @@ const NOVO: AgentInboxItem = {
   destination: { estado: "disponivel", rotulo: "Open proposal", href: "/app/proposals/prop-nova" },
 };
 
-/** Carga da Central: objeto novo a cada chamada, porque o efeito só refaz com `data` novo. */
-function abertos(items: AgentInboxItem[]) {
+function openItems(items: AgentInboxItem[]) {
   return { items, open_count: items.length, unseen_count: items.length };
 }
 
-describe("#3170 — a casca pede o destino por intenção, não na montagem", () => {
+describe("#3170 — the shell requests the destination through intent, not mounting", () => {
   beforeEach(() => {
-    regua.rsc = [];
-    regua.intencao = [];
-    caixa.data = undefined;
+    schedule.rsc = [];
+    schedule.intencao = [];
+    box.data = undefined;
   });
 
-  it("calibração: um <Link> sem prefetch={false} É contado como pedido RSC", () => {
+  it("Calibration: a <Link> without prefetch={false} IS counted as an RSC request", () => {
     render(<Link href="/app/qualquer">tela</Link>);
-    expect(regua.rsc).toEqual(["/app/qualquer"]);
+    expect(schedule.rsc).toEqual(["/app/qualquer"]);
   });
 
-  it("sino: montar não pede a Central — só o ponteiro (e o foco) pede", () => {
+  it("Bell: mounting does not request the center — only pointer and focus do", () => {
     render(<AlertsBell />);
-    const sino = screen.getByTestId("alerts-bell");
-    expect(sino).toBeTruthy();
-    // A contagem na montagem é o defeito: é ela que paga um render RSC inteiro
-    // em toda tela de `/app` para devolver uma casca.
-    expect(regua.rsc).toEqual([]);
-    expect(regua.intencao).toEqual([]);
+    const bell = screen.getByTestId("alerts-bell");
+    expect(bell).toBeTruthy();
+    expect(schedule.rsc).toEqual([]);
+    expect(schedule.intencao).toEqual([]);
 
-    fireEvent.pointerEnter(sino);
-    expect(regua.intencao).toEqual([CENTRAL]);
-    // Ponteiro que entra, sai e volta não vira rajada: uma vez por destino.
-    fireEvent.pointerEnter(sino);
-    fireEvent.focus(sino);
-    expect(regua.intencao).toEqual([CENTRAL]);
+    fireEvent.pointerEnter(bell);
+    expect(schedule.intencao).toEqual([CENTER]);
+    fireEvent.pointerEnter(bell);
+    fireEvent.focus(bell);
+    expect(schedule.intencao).toEqual([CENTER]);
   });
 
-  it("cartão de proposta: aparecer não pede o destino — o foco no link pede", () => {
-    caixa.data = abertos([]);
+  it("Proposal card: appearing does not request the destination — focusing the link does", () => {
+    box.data = openItems([]);
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
-    caixa.data = abertos([NOVO]);
+    box.data = openItems([NEW]);
     rerender(<AvisoDePropostaEmDestaque />);
 
-    const cartao = screen.getByTestId("aviso-proposta-destaque");
-    expect(cartao).toBeTruthy();
-    expect(regua.rsc).toEqual([]);
+    const card = screen.getByTestId("aviso-proposta-destaque");
+    expect(card).toBeTruthy();
+    expect(schedule.rsc).toEqual([]);
 
-    const abrir = screen.getByRole("link", { name: "Open proposal" });
-    fireEvent.focus(abrir);
-    expect(regua.intencao).toEqual([NOVO.destination.estado === "disponivel" ? NOVO.destination.href : CENTRAL]);
+    const open = screen.getByRole("link", { name: "Open proposal" });
+    fireEvent.focus(open);
+    expect(schedule.intencao).toEqual([NEW.destination.estado === "disponivel" ? NEW.destination.href : CENTER]);
   });
 
-  it("as duas metades viajam juntas: `prefetch={false}` no <Link> de cada componente", () => {
-    // Sem a chave, o handler do ponteiro fica decorativo: o pedido automático
-    // continua saindo na montagem e o por-intenção vira um segundo pedido.
+  it("Both halves travel together: `prefetch={false}` on each component's <Link>", () => {
     render(<AlertsBell />);
     expect(screen.getByTestId("alerts-bell").closest("a")).toBeTruthy();
-    expect(regua.rsc).toEqual([]);
+    expect(schedule.rsc).toEqual([]);
   });
 });

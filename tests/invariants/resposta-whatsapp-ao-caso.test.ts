@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/** Prova o caminho Postgres real: autorização, idempotência, eventos e fila juntos. */
+
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 
@@ -19,7 +19,7 @@ const CASE_RESOLVED = "06180000-0000-4000-8000-000000000005";
 const CASE_QUESTION = "06180000-0000-4000-8000-000000000006";
 const CASE_UNTOUCHED = "06180000-0000-4000-8000-000000000007";
 const PHONE = "+5511990000001";
-// Outra empresa com o MESMO telefone de suporte: o telefone não pode ser a chave.
+
 const ORG_B = "06180000-0000-4000-8000-0000000000b1";
 const SESSION_B = "06180000-0000-4000-8000-0000000000b3";
 
@@ -64,7 +64,7 @@ async function reply(input: {
   }
 }
 
-async function replySemCredencialDeServico() {
+async function replyWithoutCredentialOfService() {
   const client = await pool.connect();
   try {
     await client.query("select set_config('request.jwt.claim.role', 'authenticated', false)");
@@ -155,19 +155,19 @@ beforeAll(async () => {
 });
 
 async function intocado(caseId: string) {
-  const caso = await pool.query("select status from public.agent_cases where id = $1", [caseId]);
-  expect(caso.rows[0].status).toBe("awaiting_human");
-  const trilha = await pool.query(
+  const caseValue = await pool.query("select status from public.agent_cases where id = $1", [caseId]);
+  expect(caseValue.rows[0].status).toBe("awaiting_human");
+  const trail = await pool.query(
     "select count(*)::int as n from public.agent_case_events where case_id = $1 and kind = 'human_replied'",
     [caseId],
   );
-  expect(trilha.rows[0].n).toBe(0);
-  const fila = await pool.query(
+  expect(trail.rows[0].n).toBe(0);
+  const queue = await pool.query(
     `select count(*)::int as n from public.job_queue
       where kind = 'case_reply_turn' and payload->>'case_id' = $1`,
     [caseId],
   );
-  expect(fila.rows[0].n).toBe(0);
+  expect(queue.rows[0].n).toBe(0);
 }
 
 afterAll(async () => {
@@ -175,8 +175,8 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("resposta do funcionário pelo WhatsApp", () => {
-  it("mantém o opt-in desligado por padrão e a função recusa sem tocar caso ou fila", async () => {
+describe("employee response via WhatsApp", () => {
+  it("keeps opt-in off by default and the decline function without touching case or queue", async () => {
     const row = await pool.query(
       `insert into public.config_aviso_de_caso
          (organization_id, channel_session_id, telefone_destino, ligado)
@@ -201,11 +201,11 @@ describe("resposta do funcionário pelo WhatsApp", () => {
     );
   });
 
-  it("recusa uma chamada sem a credencial service_role", async () => {
-    await expect(replySemCredencialDeServico()).rejects.toThrow("service_role_required");
+  it("refuses a call without the service_role credential", async () => {
+    await expect(replyWithoutCredentialOfService()).rejects.toThrow("service_role_required");
   });
 
-  it("responde ao cliente pela IA e grava transição, trilha e job no mesmo fluxo", async () => {
+  it("responds to the customer through AI and records transition, track and job in the same stream", async () => {
     const first = await reply({
       caseId: CASE_RESOLVED,
       action: "resolved",
@@ -266,7 +266,7 @@ describe("resposta do funcionário pelo WhatsApp", () => {
     expect(jobsAfterDuplicate.rows[0].count).toBe(1);
   });
 
-  it("PERGUNTAR devolve a próxima pergunta ao cliente pela IA", async () => {
+  it("ASK returns the next question to the customer via AI", async () => {
     expect(
       await reply({
         caseId: CASE_QUESTION,
@@ -282,8 +282,8 @@ describe("resposta do funcionário pelo WhatsApp", () => {
     expect(state.rows[0].status).toBe("awaiting_lead");
   });
 
-  it("não aceita outro telefone nem caso sem entrega enviada", async () => {
-    // Caso ainda aguardando a equipe: a recusa tem de vir do telefone, não do status.
+  it("does not accept other phones or cases without delivery sent", async () => {
+
     expect(
       await reply({
         caseId: CASE_UNTOUCHED,
@@ -304,7 +304,7 @@ describe("resposta do funcionário pelo WhatsApp", () => {
     await intocado(CASE_UNTOUCHED);
   });
 
-  it("outra empresa com o mesmo telefone de suporte não alcança o caso", async () => {
+  it("another company with the same support phone number cannot reach the case", async () => {
     expect(
       await reply({
         org: ORG_B,
@@ -315,7 +315,7 @@ describe("resposta do funcionário pelo WhatsApp", () => {
         messageKey: "session-b:wamid-cross-tenant",
       }),
     ).toBe("case_unavailable");
-    // Nem apontando a conexão da empresa dona do caso.
+
     expect(
       await reply({
         org: ORG_B,

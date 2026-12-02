@@ -13,23 +13,23 @@ const pool = new pg.Pool({
 });
 
 const ORG = "20490000-0000-4000-8000-000000002049";
-let funil = "";
-let etapaAberta = "";
-let etapaDePerda = "";
+let pipeline = "";
+let stageOpen = "";
+let stageOfLoss = "";
 
-/** Perde um negócio aberto como `encerraDemanda` faz: etapa e motivo na MESMA escrita. */
-async function perderCom(motivo: string): Promise<{ status: string; lost_reason: string }> {
+
+async function loseWith(reason: string): Promise<{ status: string; lost_reason: string }> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into crm_leads (organization_id, pipeline_id, stage_id, title, status)
      values ($1, $2, $3, 'Negócio', 'open') returning id`,
-    [ORG, funil, etapaAberta],
+    [ORG, pipeline, stageOpen],
   );
-  const { rows: depois } = await pool.query<{ status: string; lost_reason: string }>(
+  const { rows: after } = await pool.query<{ status: string; lost_reason: string }>(
     `update crm_leads set stage_id = $2, lost_reason = $3 where id = $1
      returning status, lost_reason`,
-    [rows[0]!.id, etapaDePerda, motivo],
+    [rows[0]!.id, stageOfLoss, reason],
   );
-  return depois[0]!;
+  return after[0]!;
 }
 
 beforeAll(async () => {
@@ -43,17 +43,17 @@ beforeAll(async () => {
      values ($1, 'Comercial', 'comercial-parar-2049', 100) returning id`,
     [ORG],
   );
-  funil = p[0]!.id;
-  const etapa = async (nome: string, slug: string, pos: number, perda: boolean) => {
+  pipeline = p[0]!.id;
+  const stage = async (name: string, slug: string, post: number, loss: boolean) => {
     const { rows } = await pool.query<{ id: string }>(
       `insert into crm_stages (organization_id, pipeline_id, name, slug, position, is_lost)
        values ($1, $2, $3, $4, $5, $6) returning id`,
-      [ORG, funil, nome, slug, pos, perda],
+      [ORG, pipeline, name, slug, post, loss],
     );
     return rows[0]!.id;
   };
-  etapaAberta = await etapa("Income", "entrada-parar-2049", 1, false);
-  etapaDePerda = await etapa("Lost", "perdido-parar-2049", 2, true);
+  stageOpen = await stage("Income", "entrada-parar-2049", 1, false);
+  stageOfLoss = await stage("Lost", "perdido-parar-2049", 2, true);
 });
 
 afterAll(async () => {
@@ -61,15 +61,15 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("motivo de perda de quem pediu para não receber mensagens", () => {
-  it("`opted_out_of_messages` fecha o negócio como perdido", async () => {
-    expect(await perderCom("opted_out_of_messages")).toEqual({
+describe("reason for loss of those who asked not to receive messages", () => {
+  it("`opted_out_of_messages` closes the deal as lost", async () => {
+    expect(await loseWith("opted_out_of_messages")).toEqual({
       status: "lost",
       lost_reason: "opted_out_of_messages",
     });
   });
 
-  it("controle: motivo fora do vocabulário é recusado — 22023 `lost_reason_invalid`", async () => {
-    await expect(perderCom("pediu_silencio")).rejects.toMatchObject({ code: "22023" });
+  it("control: reason outside the vocabulary is rejected — 22023 `lost_reason_invalid`", async () => {
+    await expect(loseWith("pediu_silencio")).rejects.toMatchObject({ code: "22023" });
   });
 });

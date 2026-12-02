@@ -15,56 +15,56 @@ import {
 import { configuracaoDoGoogle, invalidarCredencialDoGoogle } from "@/lib/agenda/google/config";
 import { appDaMeta, invalidarAppDaMeta } from "@/lib/channels/meta/app";
 
-/** O banco: uma linha por tabela (`platform_config` por `chave`). `null` = sem linha. */
-let banco: Record<string, Record<string, unknown> | null> = {};
-let idasAoBanco = 0;
+
+let database: Record<string, Record<string, unknown> | null> = {};
+let idasToDatabase = 0;
 
 let render: Map<string, Response> | null = null;
 
-function responder(corpo: unknown): Response {
-  return new Response(JSON.stringify(corpo), {
+function responder(body: unknown): Response {
+  return new Response(JSON.stringify(body), {
     status: 200,
     headers: { "content-type": "application/json" },
   });
 }
 
-async function doBanco(url: URL, init: RequestInit | undefined): Promise<Response> {
-  idasAoBanco += 1;
-  const caminho = url.pathname.replace(/^\/rest\/v1\//, "");
-  if (caminho.startsWith("rpc/")) {
-    // `fn_decrypt_oauth`: "decifra" devolvendo o próprio texto marcado.
+async function databaseLocal(url: URL, init: RequestInit | undefined): Promise<Response> {
+  idasToDatabase += 1;
+  const path = url.pathname.replace(/^\/rest\/v1\//, "");
+  if (path.startsWith("rpc/")) {
+
     const { ciphertext } = JSON.parse(String(init?.body ?? "{}")) as { ciphertext: string };
     return responder(`claro:${ciphertext}`);
   }
-  const chave = url.searchParams.get("chave")?.replace(/^eq\./, "");
-  const linha = banco[chave ? `${caminho}:${chave}` : caminho] ?? null;
-  return responder(linha ? [linha] : []);
+  const key = url.searchParams.get("chave")?.replace(/^eq\./, "");
+  const row = database[key ? `${path}:${key}` : path] ?? null;
+  return responder(row ? [row] : []);
 }
 
-/** O `fetch` global como o Next o deixa num render — só a regra que importa aqui. */
-async function fetchComoONext(
-  entrada: string | URL | Request,
+
+async function fetchHowNext(
+  entry: string | URL | Request,
   init?: RequestInit,
 ): Promise<Response> {
-  const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
+  const url = new URL(entry instanceof Request ? entry.url : String(entry));
   const metodo = (init?.method ?? "GET").toUpperCase();
-  if (!render || init?.signal || metodo !== "GET") return doBanco(url, init);
+  if (!render || init?.signal || metodo !== "GET") return databaseLocal(url, init);
 
-  const chave = JSON.stringify([url.href, [...new Headers(init?.headers).entries()].sort()]);
-  const guardada = render.get(chave);
-  if (guardada) return guardada.clone();
-  const resposta = await doBanco(url, init);
-  render.set(chave, resposta.clone());
-  return resposta;
+  const key = JSON.stringify([url.href, [...new Headers(init?.headers).entries()].sort()]);
+  const saved = render.get(key);
+  if (saved) return saved.clone();
+  const answer = await databaseLocal(url, init);
+  render.set(key, answer.clone());
+  return answer;
 }
 
-const LINHA_DA_MARCA = {
+const ROW_OF_BRAND = {
   app_name: "Revenda XPTO",
   logo_url: null,
   logo_path: null,
   accent_hex: null,
   show_powered_by: true,
-  // `false` mantém a leitura sem semeadura do `.env` — é o MEMO que se mede.
+
   seeded_from_env: false,
   fallback_at: null,
   fallback_reason: null,
@@ -75,7 +75,7 @@ interface Memo {
   tabela: string;
   antes: Record<string, unknown> | null;
   depois: Record<string, unknown>;
-  /** O que a tela lê, reduzido ao campo que a escrita muda. */
+
   ler: () => Promise<unknown>;
   invalidar: () => void;
   esperado: unknown;
@@ -85,8 +85,8 @@ const MEMOS: Memo[] = [
   {
     nome: "marca da instalação (lib/branding/instalacao.ts)",
     tabela: "platform_branding",
-    antes: LINHA_DA_MARCA,
-    depois: { ...LINHA_DA_MARCA, logo_path: "platform/logo-novo.png" },
+    antes: ROW_OF_BRAND,
+    depois: { ...ROW_OF_BRAND, logo_path: "platform/logo-novo.png" },
     ler: async () => (await marcaDaInstalacao())?.logo_path ?? null,
     invalidar: invalidarMarcaDaInstalacao,
     esperado: "platform/logo-novo.png",
@@ -149,10 +149,10 @@ const MEMOS: Memo[] = [
 ];
 
 beforeEach(() => {
-  banco = {};
-  idasAoBanco = 0;
+  database = {};
+  idasToDatabase = 0;
   render = null;
-  vi.stubGlobal("fetch", fetchComoONext);
+  vi.stubGlobal("fetch", fetchHowNext);
   for (const memo of MEMOS) memo.invalidar();
   esquecerComportamento();
   esquecerModoDeCadastro();
@@ -162,11 +162,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("a deduplicação do fetch dentro de um render não reinstala a leitura de antes da escrita", () => {
-  it("CONTROLE: pelo cliente de verdade, um GET sem `signal` no mesmo render recebe a 1ª resposta", async () => {
-    // Sem este caso, os de baixo passariam verdes com um dublê que não
-    // deduplica, e o conserto pareceria provado sem o defeito reproduzido.
-    const ler = async () =>
+describe("Fetch deduplication within a render does not reinstate reading before writing", () => {
+  it("CONTROL: by the real client, a GET without `signal` in the same render receives the 1st response", async () => {
+
+
+    const read = async () =>
       (
         await createAdminClient()
           .from("platform_settings")
@@ -174,34 +174,34 @@ describe("a deduplicação do fetch dentro de um render não reinstala a leitura
           .eq("id", 1)
           .maybeSingle()
       ).data as { signup_mode: string } | null;
-    banco.platform_settings = { signup_mode: "aberto" };
+    database.platform_settings = { signup_mode: "aberto" };
     render = new Map();
-    expect((await ler())?.signup_mode).toBe("aberto");
-    banco.platform_settings = { signup_mode: "so_convite" };
-    expect((await ler())?.signup_mode, "o 2º GET do render foi ao banco").toBe("aberto");
-    expect(idasAoBanco).toBe(1);
+    expect((await read())?.signup_mode).toBe("aberto");
+    database.platform_settings = { signup_mode: "so_convite" };
+    expect((await read())?.signup_mode, "o 2º GET do render foi ao banco").toBe("aberto");
+    expect(idasToDatabase).toBe(1);
   });
 
   it.each(MEMOS)("$nome", async (memo) => {
-    banco[memo.tabela] = memo.antes;
+    database[memo.tabela] = memo.antes;
 
-    // 1. Um render começa com o memo vazio: a 1ª leitura vai ao banco.
+
     render = new Map();
-    const antes = await memo.ler();
-    expect(antes, "controle: o render começou lendo o valor de ANTES").not.toEqual(memo.esperado);
+    const before = await memo.ler();
+    expect(before, "controle: o render começou lendo o valor de ANTES").not.toEqual(memo.esperado);
 
-    // 2. No meio desse render, a escrita grava e invalida — a ordem de toda rota
-    //    e server action que grava estas configurações.
-    banco[memo.tabela] = memo.depois;
+
+
+    database[memo.tabela] = memo.depois;
     memo.invalidar();
 
-    // 3. O mesmo render lê de novo. O que esta chamada devolve não importa: a
-    //    requisição dela começou antes da escrita.
+
+
     await memo.ler();
     render = null;
 
-    // 4. Uma requisição NOVA tem de ver a escrita. Sem o `signal`, o passo 3
-    //    recebeu da deduplicação a resposta do passo 1 e a memoizou por 30 s.
+
+
     expect(await memo.ler(), "uma requisição nova, depois da escrita, ainda a nega").toEqual(
       memo.esperado,
     );

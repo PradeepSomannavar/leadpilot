@@ -8,24 +8,24 @@ import {
 } from "@/lib/onboarding/passos";
 import type { OnboardingState } from "@/lib/schemas/onboarding";
 
-const SEM_LOJA: ContextoDoPasso = { lojaLigada: false };
-const COM_LOJA: ContextoDoPasso = { lojaLigada: true };
+const WITHOUT_STORE: ContextoDoPasso = { lojaLigada: false };
+const WITH_STORE: ContextoDoPasso = { lojaLigada: true };
 
-const VAZIO: OnboardingState = {};
+const EMPTY: OnboardingState = {};
 
 describe("passos visíveis", () => {
-  it("instalação pelo kit não vê passo de loja em lugar nenhum", () => {
-    const segmentos = passosVisiveis(SEM_LOJA).map((p) => p.segmento);
-    expect(segmentos).not.toContain("connect-nuvemshop");
+  it("instalaçãthe by the kit nãthe vê passo of loja in lugar none", () => {
+    const segments = passosVisiveis(WITHOUT_STORE).map((p) => p.segmento);
+    expect(segments).not.toContain("connect-nuvemshop");
   });
 
-  it("quem liga a integração vê o passo (a regra não é 'esconder sempre')", () => {
-    const segmentos = passosVisiveis(COM_LOJA).map((p) => p.segmento);
-    expect(segmentos).toContain("connect-nuvemshop");
+  it("quem liga the integraçãthe vê the passo (the regra nãthe é 'esconder sempre')", () => {
+    const segments = passosVisiveis(WITH_STORE).map((p) => p.segmento);
+    expect(segments).toContain("connect-nuvemshop");
   });
 
-  it("a ordem é a mesma nos dois casos, menos o passo que não existe", () => {
-    expect(passosVisiveis(SEM_LOJA).map((p) => p.segmento)).toEqual([
+  it("the ordem é the mesma nos dois cases, less the passo that nãthe existe", () => {
+    expect(passosVisiveis(WITHOUT_STORE).map((p) => p.segmento)).toEqual([
       "welcome",
       "connect-whatsapp",
       "setup-ai",
@@ -37,30 +37,30 @@ describe("passos visíveis", () => {
 });
 
 describe("próximo passo", () => {
-  it("começa no primeiro", () => {
-    expect(proximoPasso(VAZIO, SEM_LOJA)?.segmento).toBe("welcome");
+  it("começthe in the first", () => {
+    expect(proximoPasso(EMPTY, WITHOUT_STORE)?.segmento).toBe("welcome");
   });
 
-  it("pula o passo que não existe, em vez de travar nele", () => {
-    // O defeito equivalente do lado do roteador: parar num passo que a
-    // instalação não oferece deixaria a pessoa presa sem entender por quê.
+  it("pula the passo that nãthe existe, in vez of travar nele", () => {
+
+
     const s: OnboardingState = {
       welcome: { accepted_at: "x", timezone: "America/Sao_Paulo", display_name: "N" },
       whatsapp: { status: "WORKING" },
     };
-    expect(proximoPasso(s, SEM_LOJA)?.segmento).toBe("setup-ai");
-    expect(proximoPasso(s, COM_LOJA)?.segmento).toBe("connect-nuvemshop");
+    expect(proximoPasso(s, WITHOUT_STORE)?.segmento).toBe("setup-ai");
+    expect(proximoPasso(s, WITH_STORE)?.segmento).toBe("connect-nuvemshop");
   });
 
-  it("passo PULADO conta como resolvido — senão o wizard entra em laço", () => {
+  it("passo PULADO conta how resolvido — senãthe the wizard enters in laçthe", () => {
     const s: OnboardingState = {
       welcome: { accepted_at: "x", timezone: "America/Sao_Paulo", display_name: "N" },
       whatsapp: { status: "skipped", skipped: true },
     };
-    expect(proximoPasso(s, SEM_LOJA)?.segmento).toBe("setup-ai");
+    expect(proximoPasso(s, WITHOUT_STORE)?.segmento).toBe("setup-ai");
   });
 
-  it("tudo resolvido = não falta nenhum", () => {
+  it("tudo resolvido = nãthe falta none", () => {
     const s: OnboardingState = {
       welcome: { accepted_at: "x", timezone: "America/Sao_Paulo", display_name: "N" },
       whatsapp: { status: "WORKING" },
@@ -69,36 +69,36 @@ describe("próximo passo", () => {
       teste: { respondeu: true },
       team: { invites_sent: 0, skipped: true },
     };
-    expect(proximoPasso(s, SEM_LOJA)).toBeNull();
+    expect(proximoPasso(s, WITHOUT_STORE)).toBeNull();
   });
 });
 
 describe("resumo final", () => {
-  it("NÃO lista o passo que a instalação nunca ofereceu", () => {
-    // O defeito original: a tela final acusava "Loja Nuvemshop (pulado)".
-    const resumo = resumoDoOnboarding(VAZIO, SEM_LOJA);
-    expect(resumo.map((i) => i.segmento)).not.toContain("connect-nuvemshop");
+  it("NÃthe lista the passo that the instalaçãthe NEVER ofereceu", () => {
+
+    const summary = resumoDoOnboarding(EMPTY, WITHOUT_STORE);
+    expect(summary.map((i) => i.segmento)).not.toContain("connect-nuvemshop");
   });
 
-  it("distingue feito de pulado — pular é escolha, não falha", () => {
+  it("distingue done of pulado — pular é escolha, nãthe failure", () => {
     const s: OnboardingState = {
       welcome: { accepted_at: "x", timezone: "America/Sao_Paulo", display_name: "N" },
       whatsapp: { status: "skipped", skipped: true },
     };
-    const resumo = resumoDoOnboarding(s, SEM_LOJA);
-    const porSegmento = new Map(resumo.map((i) => [i.segmento, i]));
-    expect(porSegmento.get("welcome")).toMatchObject({ feito: true, pulado: false });
-    expect(porSegmento.get("connect-whatsapp")).toMatchObject({ feito: false, pulado: true });
-    // O que nem chegou a ser oferecido não é "pulado": é pendente.
-    expect(porSegmento.get("setup-ai")).toMatchObject({ feito: false, pulado: false });
+    const summary = resumoDoOnboarding(s, WITHOUT_STORE);
+    const bySegment = new Map(summary.map((i) => [i.segmento, i]));
+    expect(bySegment.get("welcome")).toMatchObject({ feito: true, pulado: false });
+    expect(bySegment.get("connect-whatsapp")).toMatchObject({ feito: false, pulado: true });
+
+    expect(bySegment.get("setup-ai")).toMatchObject({ feito: false, pulado: false });
   });
 
-  it("os rótulos nomeiam PEÇAS do funcionário, não telas do sistema", () => {
-    // A moldura do redesenho. Um passo chamado "IA" não diz o que vai
-    // acontecer ali; "Treinar" diz.
-    const rotulos = resumoDoOnboarding(VAZIO, SEM_LOJA).map((i) => i.rotulo);
-    expect(rotulos).toContain("Its phone number");
-    expect(rotulos).toContain("Train");
-    expect(rotulos).not.toContain("AI");
+  it("the rótulos nomeiam PEÇthe of the funcionário, nãthe telas of the sistema", () => {
+
+
+    const labels = resumoDoOnboarding(EMPTY, WITHOUT_STORE).map((i) => i.rotulo);
+    expect(labels).toContain("Its phone number");
+    expect(labels).toContain("Train");
+    expect(labels).not.toContain("AI");
   });
 });

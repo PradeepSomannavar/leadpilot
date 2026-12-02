@@ -2,52 +2,52 @@
 import { describe, expect, it } from "vitest";
 import { mensagemDaRecusaDePublicacao } from "@/lib/agenda/google/sync-executor";
 
-/** O erro como o `googleRpc` entrega: `Error` com `code` do SQLSTATE. */
-function erroDoBanco(code: string, message: string) {
+
+function errorOfDatabase(code: string, message: string) {
   return Object.assign(new Error(message), { code });
 }
 
-describe("erro de banco no executor: permanente tem frase própria", () => {
-  it("42501 (google_connection_unavailable) não é lido como versão desatualizada", () => {
-    const mensagem = mensagemDaRecusaDePublicacao(
-      erroDoBanco("42501", "google_connection_unavailable"),
+describe("bank error in executor: permanent has its own phrase", () => {
+  it("42501 (google_connection_unavailable) is not read as outdated version", () => {
+    const messageLocal = mensagemDaRecusaDePublicacao(
+      errorOfDatabase("42501", "google_connection_unavailable"),
       "PATCH",
     );
-    expect(mensagem).not.toContain("O compromisso mudou");
-    expect(mensagem).not.toContain("reler a versão atual");
-    expect(mensagem).toContain("The destination calendar no longer appears in the Google account.");
-    expect(mensagem.length).toBeLessThanOrEqual(200);
+    expect(messageLocal).not.toContain("O compromisso mudou");
+    expect(messageLocal).not.toContain("reler a versão atual");
+    expect(messageLocal).toContain("The destination calendar no longer appears in the Google account.");
+    expect(messageLocal.length).toBeLessThanOrEqual(200);
   });
 
-  it("o PT409 continua dizendo que o compromisso mudou (nada mudou aqui)", () => {
-    const mensagem = mensagemDaRecusaDePublicacao(erroDoBanco("PT409", "google_stale"), "PATCH");
-    expect(mensagem).toBe(
+  it("PT409 keeps saying that the commitment has changed (nothing has changed here)", () => {
+    const messageLocal = mensagemDaRecusaDePublicacao(errorOfDatabase("PT409", "google_stale"), "PATCH");
+    expect(messageLocal).toBe(
       "The appointment changed. Sync will reread the current version.",
     );
   });
 
-  it("guarda que não é de versão (42501 do dono, P0002) também não vira 'mudou'", () => {
-    for (const [code, texto] of [
+  it("guard that is not the version (42501 from the owner, P0002) also does not become 'changed'", () => {
+    for (const [code, text] of [
       ["42501", "google_owner_unavailable"],
       ["42501", "google_contact_redacted"],
       ["P0002", "appointment_not_found"],
       ["22023", "google_action_invalid"],
     ] as const) {
-      const mensagem = mensagemDaRecusaDePublicacao(erroDoBanco(code, texto), "PATCH");
-      expect(mensagem, `${code}/${texto}`).not.toContain("O compromisso mudou");
+      const messageLocal = mensagemDaRecusaDePublicacao(errorOfDatabase(code, text), "PATCH");
+      expect(messageLocal, `${code}/${text}`).not.toContain("O compromisso mudou");
     }
   });
 
-  it("erro sem `code` mantém a frase genérica de conexão", () => {
+  it("error without `code` keeps generic connection phrase", () => {
     expect(mensagemDaRecusaDePublicacao(new Error("falhou"), "PATCH")).toBe(
       "Couldn't sync. Check the connection and try again.",
     );
   });
 
-  it("falha de rede (`code` vazio ou indefinido) também não é guarda permanente", () => {
+  it("network failure (`code` empty or undefined) is also not permanent guard", () => {
     for (const code of ["", undefined]) {
-      const erro = Object.assign(new Error("TypeError: fetch failed"), { code });
-      expect(mensagemDaRecusaDePublicacao(erro, "PATCH"), String(code)).toBe(
+      const error = Object.assign(new Error("TypeError: fetch failed"), { code });
+      expect(mensagemDaRecusaDePublicacao(error, "PATCH"), String(code)).toBe(
         "Couldn't sync. Check the connection and try again.",
       );
     }

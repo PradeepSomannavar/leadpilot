@@ -6,7 +6,7 @@ const getMock = vi.hoisted(() => vi.fn());
 const postMock = vi.hoisted(() => vi.fn());
 const pushMock = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
-const podeMock = vi.hoisted(() => vi.fn(() => true));
+const canMock = vi.hoisted(() => vi.fn(() => true));
 const toastInfo = vi.hoisted(() => vi.fn());
 const showApiErrorMock = vi.hoisted(() => vi.fn());
 
@@ -24,9 +24,9 @@ vi.mock("sonner", () => ({
   toast: { error: toastError, success: vi.fn(), info: toastInfo },
 }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: showApiErrorMock }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  usePermission: () => podeMock(),
+  usePermission: () => canMock(),
   useAuth: () => ({ user: { id: "eu" } }),
 }));
 vi.mock("next/navigation", () => ({
@@ -39,8 +39,8 @@ import { ApiError } from "@/lib/api/types";
 
 const fetchMock = vi.fn();
 
-/** Uma linha de `channel_sessions` já no formato que a rota devolve. */
-function canal(overrides: Partial<ChannelSession> & { id: string }): ChannelSession {
+
+function channel(overrides: Partial<ChannelSession> & { id: string }): ChannelSession {
   return {
     provider: "waha",
     waha_session_name: `sessao-${overrides.id}`,
@@ -58,8 +58,8 @@ function canal(overrides: Partial<ChannelSession> & { id: string }): ChannelSess
   };
 }
 
-/** O mínimo de contato que a busca devolve e o painel lê. */
-function contato(overrides: {
+
+function contact(overrides: {
   id: string;
   phone_number?: string | null;
   name?: string | null;
@@ -78,17 +78,17 @@ function contato(overrides: {
   };
 }
 
-/** As duas leituras do painel, roteadas por caminho. */
-function lerCanaisE(canais: ChannelSession[], contatos: ReturnType<typeof contato>[]) {
-  getMock.mockImplementation(async (caminho: string) => {
-    if (caminho.startsWith("/api/v1/channel-sessions")) return { data: canais };
-    if (caminho.startsWith("/api/v1/contacts")) return { data: contatos, meta: {} };
-    if (caminho.startsWith("/api/v1/message-templates")) return { data: [] };
+
+function readChannelsAnd(channels: ChannelSession[], contacts: ReturnType<typeof contact>[]) {
+  getMock.mockImplementation(async (path: string) => {
+    if (path.startsWith("/api/v1/channel-sessions")) return { data: channels };
+    if (path.startsWith("/api/v1/contacts")) return { data: contacts, meta: {} };
+    if (path.startsWith("/api/v1/message-templates")) return { data: [] };
     return { data: [] };
   });
 }
 
-function montar() {
+function build() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -97,21 +97,21 @@ function montar() {
   );
 }
 
-/** Abre o painel e digita o telefone — o começo de todo caso. */
-async function abrirComTelefone(telefone: string) {
-  montar();
+
+async function openWithPhone(phone: string) {
+  build();
   fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
-  const campo = await screen.findByLabelText("For whom");
-  fireEvent.change(campo, { target: { value: telefone } });
-  return campo;
+  const field = await screen.findByLabelText("For whom");
+  fireEvent.change(field, { target: { value: phone } });
+  return field;
 }
 
-function corpoDoPost(indice = 0): Record<string, unknown> {
-  const init = fetchMock.mock.calls[indice]?.[1] as RequestInit | undefined;
+function bodyPost(index = 0): Record<string, unknown> {
+  const init = fetchMock.mock.calls[index]?.[1] as RequestInit | undefined;
   return JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
 }
 
-function cliquesDoPost(): Array<[string, unknown]> {
+function clicksDoPost(): Array<[string, unknown]> {
   return postMock.mock.calls as unknown as Array<[string, unknown]>;
 }
 
@@ -122,8 +122,8 @@ beforeEach(() => {
   toastError.mockReset();
   toastInfo.mockReset();
   showApiErrorMock.mockReset();
-  podeMock.mockReset();
-  podeMock.mockReturnValue(true);
+  canMock.mockReset();
+  canMock.mockReturnValue(true);
   fetchMock.mockReset();
   postMock.mockResolvedValue({ data: {} });
   fetchMock.mockResolvedValue({
@@ -137,19 +137,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Painel Iniciar conversa no Inbox (#2813)", () => {
-  it("passo 1: telefone novo em formato brasileiro vira E.164, cria o contato e abre a conversa", async () => {
-    lerCanaisE([canal({ id: "canal-numero", display_name: "Peças", phone_number: "+5511999990001" })], []);
+describe("Start conversation panel in Inbox (#2813)", () => {
+  it("step 1: new phone in Brazilian format becomes E.164, creates the contact and opens the conversation", async () => {
+    readChannelsAnd([channel({ id: "canal-numero", display_name: "Peças", phone_number: "+5511999990001" })], []);
 
-    await abrirComTelefone("(11) 99999-0001");
+    await openWithPhone("(11) 99999-0001");
 
-    // O painel confirma que é contato NOVO, e já mostra o número normalizado.
+
     expect(screen.getByText(/New contact/)).toHaveTextContent("+5511999990001");
 
     fireEvent.click(screen.getByRole("button", { name: "Create conversation" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(corpoDoPost()).toEqual({
+    expect(bodyPost()).toEqual({
       phone_number: "+5511999990001",
       channel_session_id: "canal-numero",
     });
@@ -157,63 +157,63 @@ describe("Painel Iniciar conversa no Inbox (#2813)", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it("passo 2: telefone que já é de um contato REUSA a ficha — manda contact_id e não phone_number", async () => {
-    lerCanaisE(
-      [canal({ id: "canal-numero", display_name: "Peças", phone_number: "+5511999990001" })],
-      [contato({ id: "contato-ana", name: "Ana Souza", phone_number: "+5511999990001" })],
+  it("step 2: phone number that already belongs to a contact REUSE the form — send contact_id and not phone_number", async () => {
+    readChannelsAnd(
+      [channel({ id: "canal-numero", display_name: "Peças", phone_number: "+5511999990001" })],
+      [contact({ id: "contato-ana", name: "Ana Souza", phone_number: "+5511999990001" })],
     );
 
-    await abrirComTelefone("(11) 99999-0001");
+    await openWithPhone("(11) 99999-0001");
 
-    // A busca encontra a ficha; o painel avisa que vai usá-la.
+
     await waitFor(() => expect(screen.getByText(/Existing contact/)).toHaveTextContent("Ana Souza"));
 
     fireEvent.click(screen.getByRole("button", { name: "Create conversation" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(corpoDoPost()).toEqual({
+    expect(bodyPost()).toEqual({
       contact_id: "contato-ana",
       channel_session_id: "canal-numero",
     });
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-9"));
   });
 
-  it("passo 3: dois números conectados pedem a escolha, e o canal social não é opção", async () => {
-    lerCanaisE(
+  it("step 3: two connected numbers ask for a choice, and the social channel is not an option", async () => {
+    readChannelsAnd(
       [
-        canal({ id: "canal-pecas", display_name: "Peças", phone_number: "+5511999990001" }),
-        canal({ id: "canal-vendas", display_name: "Sales", phone_number: "+5511999990002" }),
-        canal({ id: "canal-social", display_name: "Instagram", provider: "zernio_social" }),
+        channel({ id: "canal-pecas", display_name: "Peças", phone_number: "+5511999990001" }),
+        channel({ id: "canal-vendas", display_name: "Sales", phone_number: "+5511999990002" }),
+        channel({ id: "canal-social", display_name: "Instagram", provider: "zernio_social" }),
       ],
       [],
     );
 
-    await abrirComTelefone("(11) 99999-0001");
+    await openWithPhone("(11) 99999-0001");
     fireEvent.click(screen.getByRole("button", { name: "Create conversation" }));
 
-    // Nada foi criado antes de escolher o canal.
+
     const titulo = await screen.findByText("Choose the channel to start the conversation");
-    const seletor = titulo.closest('[role="dialog"]') as HTMLElement;
+    const selector = titulo.closest('[role="dialog"]') as HTMLElement;
     expect(fetchMock).not.toHaveBeenCalled();
 
-    expect(within(seletor).queryByRole("radio", { name: /Instagram/ })).toBeNull();
-    expect(within(seletor).getAllByRole("radio")).toHaveLength(2);
+    expect(within(selector).queryByRole("radio", { name: /Instagram/ })).toBeNull();
+    expect(within(selector).getAllByRole("radio")).toHaveLength(2);
 
-    fireEvent.click(within(seletor).getByRole("radio", { name: /Sales/ }));
-    fireEvent.click(within(seletor).getByRole("button", { name: "Start conversation" }));
+    fireEvent.click(within(selector).getByRole("radio", { name: /Sales/ }));
+    fireEvent.click(within(selector).getByRole("button", { name: "Start conversation" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(corpoDoPost()).toEqual({
+    expect(bodyPost()).toEqual({
       phone_number: "+5511999990001",
       channel_session_id: "canal-vendas",
     });
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-9"));
   });
 
-  it("passo 4: a IA não assume — a conversa é atribuída a quem iniciou antes de a mensagem sair", async () => {
-    lerCanaisE([canal({ id: "canal-numero", display_name: "Peças", phone_number: "+5511999990001" })], []);
+  it("step 4: AI doesn't take over — the conversation is attributed to whoever started it before the message went out", async () => {
+    readChannelsAnd([channel({ id: "canal-numero", display_name: "Peças", phone_number: "+5511999990001" })], []);
 
-    await abrirComTelefone("(11) 99999-0001");
+    await openWithPhone("(11) 99999-0001");
     fireEvent.change(screen.getByLabelText("First message"), {
       target: { value: "Bom dia! Podemos falar?" },
     });
@@ -221,100 +221,100 @@ describe("Painel Iniciar conversa no Inbox (#2813)", () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
-    // Primeiro o dono (e o silêncio do bot, na mesma transação do servidor)...
+
     await waitFor(() =>
-      expect(cliquesDoPost()[0]).toEqual([
+      expect(clicksDoPost()[0]).toEqual([
         "/api/v1/conversations/conv-9/claim",
         { expected_assignee: null },
       ]),
     );
-    // ...e só então a mensagem escrita por quem iniciou.
+
     await waitFor(() =>
-      expect(cliquesDoPost()[1]).toEqual([
+      expect(clicksDoPost()[1]).toEqual([
         "/api/v1/messages",
         { conversation_id: "conv-9", body: "Bom dia! Podemos falar?" },
       ]),
     );
-    expect(cliquesDoPost()).toHaveLength(2);
+    expect(clicksDoPost()).toHaveLength(2);
     expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-9");
   });
 
-  it("claim recusado por outro motivo que não 409: a primeira mensagem NÃO sai e o erro aparece", async () => {
-    lerCanaisE([canal({ id: "canal-numero", display_name: "Peças", phone_number: "+5511999990001" })], []);
-    const recusa = new ApiError(500, "internal_error", undefined, "req-1");
-    postMock.mockImplementation(async (caminho: string) => {
-      if (caminho.endsWith("/claim")) throw recusa;
+  it("claim refused for a reason other than 409: the first message does NOT come out and the error appears", async () => {
+    readChannelsAnd([channel({ id: "canal-numero", display_name: "Peças", phone_number: "+5511999990001" })], []);
+    const refusal = new ApiError(500, "internal_error", undefined, "req-1");
+    postMock.mockImplementation(async (path: string) => {
+      if (path.endsWith("/claim")) throw refusal;
       return { data: {} };
     });
 
-    await abrirComTelefone("(11) 99999-0001");
+    await openWithPhone("(11) 99999-0001");
     fireEvent.change(screen.getByLabelText("First message"), { target: { value: "Oi" } });
     fireEvent.click(screen.getByRole("button", { name: "Create conversation" }));
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-9"));
-    expect(showApiErrorMock).toHaveBeenCalledWith(recusa);
-    expect(cliquesDoPost().map(([caminho]) => caminho)).toEqual(["/api/v1/conversations/conv-9/claim"]);
+    expect(showApiErrorMock).toHaveBeenCalledWith(refusal);
+    expect(clicksDoPost().map(([path]) => path)).toEqual(["/api/v1/conversations/conv-9/claim"]);
   });
 
-  it("409 com a conversa de OUTRO atendente: a primeira mensagem não sai e o dono é nomeado", async () => {
-    lerCanaisE([canal({ id: "canal-numero", display_name: "Peças", phone_number: "+5511999990001" })], []);
-    const conflito = new ApiError(409, "state_conflict", undefined, "req-2");
-    postMock.mockImplementation(async (caminho: string) => {
-      if (caminho.endsWith("/claim")) throw conflito;
+  it("409 with conversation from ANOTHER attendant: the first message does not go out and the owner is named", async () => {
+    readChannelsAnd([channel({ id: "canal-numero", display_name: "Peças", phone_number: "+5511999990001" })], []);
+    const conflict = new ApiError(409, "state_conflict", undefined, "req-2");
+    postMock.mockImplementation(async (path: string) => {
+      if (path.endsWith("/claim")) throw conflict;
       return { data: {} };
     });
-    const leituraDeCanais = getMock.getMockImplementation();
-    getMock.mockImplementation(async (caminho: string) => {
-      if (caminho === "/api/v1/conversations/conv-9") {
+    const readingOfChannels = getMock.getMockImplementation();
+    getMock.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/conversations/conv-9") {
         return { data: { assigned_to_user_id: "outra", assigned_to_user_name: "Ana" } };
       }
-      return leituraDeCanais?.(caminho);
+      return readingOfChannels?.(path);
     });
 
-    await abrirComTelefone("(11) 99999-0001");
+    await openWithPhone("(11) 99999-0001");
     fireEvent.change(screen.getByLabelText("First message"), { target: { value: "Oi" } });
     fireEvent.click(screen.getByRole("button", { name: "Create conversation" }));
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-9"));
     expect(toastInfo).toHaveBeenCalledWith("The conversation on this number is with Ana.");
     expect(showApiErrorMock).not.toHaveBeenCalled();
-    expect(cliquesDoPost().map(([caminho]) => caminho)).toEqual(["/api/v1/conversations/conv-9/claim"]);
+    expect(clicksDoPost().map(([path]) => path)).toEqual(["/api/v1/conversations/conv-9/claim"]);
   });
 
-  it("o seletor de modelo nasce mostrando o que ele faz, e não uma caixa vazia", async () => {
-    lerCanaisE([canal({ id: "canal-numero", display_name: "Peças", phone_number: "+5511999990001" })], []);
-    const leitura = getMock.getMockImplementation();
-    getMock.mockImplementation(async (caminho: string) => {
-      if (caminho.startsWith("/api/v1/message-templates")) {
+  it("the model selector is born showing what it does, not an empty box", async () => {
+    readChannelsAnd([channel({ id: "canal-numero", display_name: "Peças", phone_number: "+5511999990001" })], []);
+    const reading = getMock.getMockImplementation();
+    getMock.mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/v1/message-templates")) {
         return {
           data: [{ id: "m1", title: "Boas-vindas", body: "Hi!", shortcut: null, owner_user_id: null }],
         };
       }
-      return leitura?.(caminho);
+      return reading?.(path);
     });
 
-    await abrirComTelefone("(11) 99999-0001");
+    await openWithPhone("(11) 99999-0001");
 
-    // O rótulo precisa estar ESCRITO no gatilho, não só no aria-label: um valor
-    // inicial que não é opção faz o Radix esconder o placeholder.
-    const gatilho = await screen.findByRole("combobox", { name: "Use a message template" });
-    expect(gatilho).toHaveTextContent("Use a message template");
+
+
+    const trigger = await screen.findByRole("combobox", { name: "Use a message template" });
+    expect(trigger).toHaveTextContent("Use a message template");
   });
 
-  it("quem não pode atender não vê o botão", () => {
-    podeMock.mockReturnValue(false);
-    lerCanaisE([], []);
-    montar();
+  it("those who cannot answer do not see the button", () => {
+    canMock.mockReturnValue(false);
+    readChannelsAnd([], []);
+    build();
 
     expect(screen.queryByRole("button", { name: "Start conversation" })).toBeNull();
   });
 
-  it("exibe o nome da agenda do celular (address_book_name) nos resultados da busca de contatos", async () => {
-    podeMock.mockReturnValue(true);
-    lerCanaisE(
-      [canal({ id: "canal-1", display_name: "Primary", phone_number: "+5511999990001" })],
+  it("displays the phone book name (address_book_name) in contact search results", async () => {
+    canMock.mockReturnValue(true);
+    readChannelsAnd(
+      [channel({ id: "canal-1", display_name: "Primary", phone_number: "+5511999990001" })],
       [
-        contato({
+        contact({
           id: "contato-agenda",
           name: null,
           display_name: null,
@@ -324,16 +324,16 @@ describe("Painel Iniciar conversa no Inbox (#2813)", () => {
       ],
     );
 
-    montar();
+    build();
     fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
 
-    const campo = await screen.findByPlaceholderText("Phone or contact name");
-    fireEvent.change(campo, { target: { value: "Ana Souza" } });
+    const field = await screen.findByPlaceholderText("Phone or contact name");
+    fireEvent.change(field, { target: { value: "Ana Souza" } });
 
-    // O botão na listagem de outros contatos deve exibir o nome da agenda, e não apenas o número repetido
-    const botaoContato = await screen.findByRole("button", { name: /Ana Souza \(Agenda\)/i });
-    expect(botaoContato).toBeInTheDocument();
-    expect(botaoContato).toHaveTextContent("Ana Souza (Agenda)");
-    expect(botaoContato).toHaveTextContent("+5511999990002");
+
+    const buttonContact = await screen.findByRole("button", { name: /Ana Souza \(Agenda\)/i });
+    expect(buttonContact).toBeInTheDocument();
+    expect(buttonContact).toHaveTextContent("Ana Souza (Agenda)");
+    expect(buttonContact).toHaveTextContent("+5511999990002");
   });
 });

@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
 const BASE = process.env.E2E_PORT ? `http://127.0.0.1:${process.env.E2E_PORT}` : "http://127.0.0.1:3100";
-const CONVERSA = "8b9fcd5f-252d-4f6b-9538-f7c2c538807f";
+const CONVERSATION = "8b9fcd5f-252d-4f6b-9538-f7c2c538807f";
 const c = JSON.parse(readFileSync("/Users/rafaelmelgaco/DeskcommCRM/.e2e-creds.json", "utf8"));
 
-/** 1280 e 1366 são as apertadas; 1920 é o controle de que nada regrediu no largo. */
+
 const LARGURAS = [1280, 1366, 1440, 1536, 1920];
 
 const THREAD_MIN = 400;
@@ -14,9 +14,9 @@ async function main(): Promise<void> {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
   const p = await ctx.newPage();
-  const erros: string[] = [];
+  const errors: string[] = [];
   p.on("console", (m) => {
-    if (m.type() === "error") erros.push(m.text());
+    if (m.type() === "error") errors.push(m.text());
   });
 
   await p.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
@@ -26,14 +26,14 @@ async function main(): Promise<void> {
   await p.locator('input[type="password"]').pressSequentially(c.password, { delay: 6 });
   await p.click('button[type="submit"]');
   await p.waitForURL(/\/app/, { timeout: 30000 });
-  await p.goto(`${BASE}/app/inbox?id=${CONVERSA}`, { waitUntil: "networkidle" });
+  await p.goto(`${BASE}/app/inbox?id=${CONVERSATION}`, { waitUntil: "networkidle" });
   await p.waitForTimeout(2500);
 
-  const linhas: Array<Record<string, unknown>> = [];
+  const rows: Array<Record<string, unknown>> = [];
   for (const w of LARGURAS) {
     await p.setViewportSize({ width: w, height: 900 });
     await p.waitForTimeout(600);
-    linhas.push(
+    rows.push(
       (await p.evaluate(`(() => {
         var sec = document.querySelector('[data-testid="inbox-demandas"]');
         if (!sec) return { viewport: window.innerWidth, sem_painel: true };
@@ -102,7 +102,7 @@ async function main(): Promise<void> {
       "portas".padStart(8) +
       "  rola(main/doc)",
   );
-  for (const r of linhas) {
+  for (const r of rows) {
     console.log(
       String(r.viewport).padStart(6) +
         String(r.aside_fora).padStart(7) +
@@ -115,27 +115,27 @@ async function main(): Promise<void> {
     );
   }
 
-  const casos: Array<[string, boolean]> = [
-    ["mediu todas as larguras (guarda de vacuidade)", linhas.length === LARGURAS.length],
-    ["o painel de CRM existe em toda largura xl+", linhas.every((r) => !r.sem_painel)],
-    ["o painel NUNCA fica fora da viewport", linhas.every((r) => r.aside_fora === 0)],
-    ["nenhuma ação do header se perde", linhas.every((r) => r.botoes_perdidos === 0)],
-    ["o header tem ações para perder (vacuidade)", linhas.every((r) => Number(r.botoes) > 0)],
-    [`a conversa nunca fica abaixo de ${THREAD_MIN}px`, linhas.every((r) => Number(r.thread_w) >= THREAD_MIN)],
-    ["o inbox não rola de lado em largura nenhuma", linhas.every((r) => r.main_rola_de_lado === false)],
-    ["dá para chegar ao contato em toda largura", linhas.every((r) => r.contato_alcancavel === true)],
-    ["e por UMA porta só — sem duplicata na tela", linhas.every((r) => r.portas_para_o_contato === 1)],
-    ["sem erro de console", erros.length === 0],
+  const cases: Array<[string, boolean]> = [
+    ["mediu todas as larguras (guarda de vacuidade)", rows.length === LARGURAS.length],
+    ["o painel de CRM existe em toda largura xl+", rows.every((r) => !r.sem_painel)],
+    ["o painel NUNCA fica fora da viewport", rows.every((r) => r.aside_fora === 0)],
+    ["nenhuma ação do header se perde", rows.every((r) => r.botoes_perdidos === 0)],
+    ["o header tem ações para perder (vacuidade)", rows.every((r) => Number(r.botoes) > 0)],
+    [`a conversa nunca fica abaixo de ${THREAD_MIN}px`, rows.every((r) => Number(r.thread_w) >= THREAD_MIN)],
+    ["o inbox não rola de lado em largura nenhuma", rows.every((r) => r.main_rola_de_lado === false)],
+    ["dá para chegar ao contato em toda largura", rows.every((r) => r.contato_alcancavel === true)],
+    ["e por UMA porta só — sem duplicata na tela", rows.every((r) => r.portas_para_o_contato === 1)],
+    ["sem erro de console", errors.length === 0],
   ];
 
-  let falhas = 0;
+  let failures = 0;
   console.log("");
-  for (const [nome, ok] of casos) {
-    console.log(`${ok ? "  ok  " : "FALHA "} ${nome}`);
-    if (!ok) falhas += 1;
+  for (const [name, ok] of cases) {
+    console.log(`${ok ? "  ok  " : "FALHA "} ${name}`);
+    if (!ok) failures += 1;
   }
-  console.log(falhas === 0 ? "\nTODOS OS CASOS PASSARAM" : `\n${falhas} CASO(S) FALHARAM`);
-  process.exit(falhas === 0 ? 0 : 1);
+  console.log(failures === 0 ? "\nTODOS OS CASOS PASSARAM" : `\n${failures} CASO(S) FALHARAM`);
+  process.exit(failures === 0 ? 0 : 1);
 }
 
 main().catch((e) => {

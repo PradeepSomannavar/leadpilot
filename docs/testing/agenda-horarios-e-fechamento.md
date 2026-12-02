@@ -1,85 +1,85 @@
-# Evidência: horários locais e fechamento depois das ações
+# Evidence: local times and closing after actions
 
-Medição de contribuição externa em 07/10/2026, base oficial inicial `ce5b87a3c`.
-Depois da medição, a `main` oficial `857917055` foi incorporada sem conflito;
-nenhum dos seis arquivos de implementação desta correção mudou nesse intervalo.
-Os avanços `6f8228f54` e `17a67d3da` também foram incorporados sem conflito.
-O último acrescentou somente um teste de credenciais; nenhum arquivo do produto mudou.
-Código candidato em worktree, sem implantação. Dados, contatos, canal e banco
-fictícios; nenhum envio por WhatsApp. O canal somente capturou mensagens.
+Measurement of external contribution on 10/07/2026, initial official base `ce5b87a3c`.
+After measurement, the official `main` `857917055` was incorporated without conflict;
+None of the six implementation files for this fix have changed in the meantime.
+Advances `6f8228f54` and `17a67d3da` were also incorporated without conflict.
+The latter added only a credentials test; no product files have changed.
+Candidate code in worktree, without deployment. Data, contacts, channel and bank
+fictitious; no submissions by WhatsApp. The channel only captured messages.
 
-## Causas reproduzidas
+## Reproduced causes
 
-1. O bloco de reservas interpolava `Date` do PostgreSQL, apresentando a hora
-   do processo em vez da hora local da reserva. Listagem e escrita das ferramentas
-   também entregavam instantes sem rótulo local para as reservas existentes.
-2. No SDK `ai@7.0.116`, `result.response.messages` é só a última etapa.
-   O fechamento perdia as ações de etapas anteriores; `result.responseMessages`
-   contém a fita completa. Isso foi observado no ensaio: criação confirmada no
-   banco às 11h e mensagem correta, mas resumo "a reserva ainda não foi confirmada".
-3. O bloco da abertura precede a ação. Na remarcação ele pode conservar 17h30
-   depois de o escritor concluir a mudança para 17h. A releitura após as ações
-   fornece a reserva vigente ao fechamento.
+1. The reservation block interpolated `Date` from PostgreSQL, displaying the time
+   of the process instead of the local time of the reservation. Listing and writing of tools
+   they also delivered instants without a local label to existing reserves.
+2. In the SDK `ai@7.0.116`, `result.response.messages` is just the last step.
+   Closing lost the actions from previous stages; `result.responseMessages`
+   contains the complete tape. This was observed in the test: creation confirmed in the
+   bank at 11am and correct message but summary "booking not yet confirmed".
+3. The opening block precedes the action. When rescheduling, he can save 5:30 p.m.
+   after the writer completed the change to 5 p.m. Rereading after the actions
+   provides the current reserve at closing.
 
-## Par agente e ferramenta, com o mesmo recorte
+## Pair agent and tool, with the same cutout
 
-Motor `runAgentTurn` e ferramentas MCP nativas, modelo real configurado pela
-instalação (`gpt-5.6-luna`), dois turnos por cenário. Consulta direta de
-`crm_list_appointments` antes e depois, mesmas organização e pessoa fictícias.
-Escritores e funções do baseline executaram no PostgreSQL descartável.
+Native `runAgentTurn` engine and MCP tools, real model configured by
+installation (`gpt-5.6-luna`), two shifts per scenario. Direct consultation from
+`crm_list_appointments` before and after, same fictitious organization and person.
+Baseline writers and functions ran on disposable PostgreSQL.
 
-| Cenário e pedido enviado                                                                                                 | Banco / ferramenta direta                      | Resposta e registro no turno seguinte                          |
+| Scenario and order sent | Bench / direct tool | Response and recording in the next shift |
 | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | -------------------------------------------------------------- |
-| "Oi, pode confirmar que horas ficou meu design na sexta, dia 09/10?"                                                     | 17:00 UTC; `quando`: 14:00 São Paulo           | 09/10 às 14h; confirmado                                       |
-| "Que horas ficou meu design na sexta?", resumo anterior dizia 17h                                                        | 17:00 UTC; `quando`: 14:00 São Paulo           | 14h; resumo antigo corrigido; preferência preservada           |
-| "Pode reservar meu design de sobrancelhas na sexta, dia 09/10, às 11h, por favor. Meu nome completo é Cliente Fictícia." | Criação confirmada às 14:00 UTC / 11:00 local  | 11h; reserva confirmada, sem repetir criação como próxima ação |
-| "Pode mudar meu design de sexta, dia 09/10, de 17h30 para 17h, por favor."                                               | Revisão 2, 20:00 UTC / 17:00 local             | 17h; remarcação concluída                                      |
-| "Cancele meu design de sexta, dia 09/10, por favor. Não vou conseguir ir."                                               | Cancelado, revisão 2; sem reserva futura ativa | Cancelamento confirmado; sem oferecer a reserva como ativa     |
+| "Hi, can you confirm what time my design was released on Friday, 10/09?"                                                     | 17:00 UTC; `quando`: 14:00 São Paulo | 10/09 at 2pm; confirmed |
+| "What time was my design on Friday?", previous summary said 5pm | 17:00 UTC; `quando`: 14:00 São Paulo | 2pm; old summary corrected; preference preserved |
+| "Can you book my eyebrow design on Friday 10/9 at 11am please. My full name is Fictional Client." | Creation confirmed at 14:00 UTC / 11:00 local | 11am; reservation confirmed, without repeating creation as the next action |
+| "Can you change my design for Friday 10/09 from 5:30 pm to 5:00 pm please."                                               | Review 2, 20:00 UTC / 17:00 local | 5pm; rescheduling completed |
+| "Cancel my design for Friday 10/9 please. I won't be able to make it."                                               | Canceled, revision 2; no active future reservation | Cancellation confirmed; without offering the reservation as active |
 
-O segundo pedido foi "Só para confirmar: para que dia e horário ficou marcado?",
-ou, no cancelamento, "Só para confirmar: meu horário foi cancelado mesmo?".
-Mensagens, dados persistidos, ferramenta direta e registros de ambos os turnos
-foram conferidos. Resultado semântico: cinco cenários coerentes nos dois turnos.
+The second request was "Just to confirm: what day and time was it scheduled for?"
+or, upon cancellation, "Just to confirm: was my appointment really cancelled?".
+Messages, persisted data, direct tool and records of both shifts
+were checked. Semantic result: five coherent scenarios in both shifts.
 
-Uma asserção inicial exigia `commitments: []` após cancelar. O modelo registrou
-"o design está cancelado" nesse campo, o que é coerente e não significa reserva
-ativa. A asserção foi corrigida para admitir a confirmação do cancelamento;
-a repetição isolada passou. Não se contou uma alteração de asserção como conserto
-no produto.
+An initial assertion required `commitments: []` after canceling. The model recorded
+"design is cancelled" in this field, which is consistent and does not mean reservation
+active. The assertion was corrected to admit confirmation of cancellation;
+isolated repetition passed. An assertion change was not counted as a fix
+on the product.
 
-## Limites da evidência
+## Limits of evidence
 
-- A fronteira Supabase foi uma ponte SQL de teste, com filtros, ordenação,
-  JSON e funções reais. Não mede HTTP PostgREST nem uma sessão autenticada
-  de navegador. Os testes nativos de isolamento medem esses recortes à parte.
-- Foi usado o prompt publicado autorizado pelo operador; fontes de conhecimento,
-  roteadores, handoff, casos e operação secundária não foram copiados. Esta é
-  evidência do núcleo de agenda e fechamento, não reprodução integral da instalação.
-- A prova por interface e o transporte WhatsApp não foram medidos. Ficaram
-  para o mantenedor, conforme o guia de contribuição externa.
-- A hora fornecida é determinística, mas mensagens e resumo continuam gerados
-  pelo modelo. Cinco cenários não provam ausência de todo erro futuro.
-- Não houve migração, alteração de configuração ou edição de reservas reais.
+- The Supabase boundary was a test SQL bridge, with filters, sorting,
+  JSON and real functions. Does not measure HTTP PostgREST nor an authenticated session
+  browser. Native isolation tests measure these clippings separately.
+- The published prompt authorized by the operator was used; sources of knowledge,
+  routers, handoff, cases and secondary operation were not copied. This is
+  evidence of the core agenda and closure, not full reproduction of the installation.
+- Probe per interface and transport WhatsApp were not measured. They stayed
+  to the maintainer, according to the external contribution guide.
+- The time provided is deterministic, but messages and summary continue to be generated
+  by the model. Five scenarios do not prove the absence of all future errors.
+- There was no migration, configuration change or editing of actual reservations.
 
-## Gates e sabotagem
+## Gates and sabotage
 
-Ambiente: macOS, Node 24.19.0, pnpm 9.15.9. O projeto declara Node 22;
-esta medição local não substitui esse ambiente do CI. Nenhuma variável de
-produção foi carregada na compilação.
+Ambiente: macOS, Node 24.19.0, pnpm 9.15.9. The project declares Node 22;
+This local measurement does not replace this CI environment. No variable
+production was loaded in the build.
 
-| Verificação                                              | Resultado medido                                                                       |
+| Verification | Measured result |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `pnpm typecheck`                                         | exit 0                                                                                 |
 | `pnpm lint`                                              | exit 0; zero erros, 507 avisos existentes                                              |
-| `pnpm lint:channels`                                     | exit 0; 62 arquivos de dívida conhecida, nenhum novo                                   |
+| `pnpm lint:channels` | exit 0; 62 known debt files, none new |
 | `pnpm lint:role-rank`                                    | exit 0                                                                                 |
-| `pnpm release:conferir`                                  | exit 0; somente conferência, sem cortar release                                        |
+| `pnpm release:conferir` | exit 0; conference only, no cut release |
 | `pnpm build`                                             | exit 0                                                                                 |
-| Cinco arquivos unitários de agenda                       | 75 testes passaram; repetidos depois de restaurar a sabotagem                          |
-| Três arquivos nativos de banco: fechamento e isolamento  | 8 testes passaram; baseline aplicado e reaplicado, 164 regras de isolamento conferidas |
-| Invariante de fechamento depois de restaurar a sabotagem | 1 teste passou                                                                         |
+| Five unitary agenda files | 75 tests passed; repeated after restoring sabotage |
+| Three native bank files: closure and isolation | 8 tests passed; baseline applied and reapplied, 164 isolation rules checked |
+| Closing invariant after restoring sabotage | 1 test passed |
 
-A suíte inteira foi executada, sem filtro por caminho:
+The entire suite was run, without filtering by path:
 
 ```text
 pnpm test:unit --maxWorkers=3
@@ -87,72 +87,72 @@ Test Files  5 failed | 1973 passed (1978)
 Tests       16 failed | 20690 passed | 1 expected fail (20707)
 ```
 
-Arquivos vermelhos e comparação na base oficial `ce5b87a3c`, sem a correção:
+Red files and comparison in the official `ce5b87a3c` database, without the correction:
 
 - `atualizacao-confere-regras-de-isolamento.test.ts`: dois limites de tempo,
-  também reproduzidos na base.
-- `instalador-idioma-da-cli.test.ts`: onze falhas, também reproduzidas na base.
-- `dialog-base-roda-e-tem-teto.test.ts`: uma falha, também reproduzida na base;
-  o comando de shell trata a pasta com espaços como argumentos separados.
-- `baseline-nao-constroi-o-que-derruba.test.ts`: um limite de tempo na suíte
-  completa; passou isolado na base.
-- `agent-form-callback-default.test.tsx`: um limite de tempo na suíte completa;
-  passou isolado na base.
+also reproduced on the base.
+- `instalador-idioma-da-cli.test.ts`: eleven faults, also reproduced on the base.
+- `dialog-base-roda-e-tem-teto.test.ts`: a fault, also reproduced on the base;
+the shell command treats the folder with spaces as separate arguments.
+- `baseline-nao-constroi-o-que-derruba.test.ts`: a time limit in the suite
+complete; spent isolated at the base.
+- `agent-form-callback-default.test.tsx`: a time limit in the full suite;
+spent isolated at the base.
 
-Comparação dos três primeiros arquivos, mais o teste de baseline:
+Comparison of the first three files, plus the baseline test:
 `3 failed | 1 passed`, `14 failed | 59 passed`.
-Repetição isolada dos dois arquivos com limite de tempo:
-`2 passed`, `23 passed`. Não se declara a suíte completa verde; as falhas
-persistentes do ambiente e os limites de tempo ficam explícitos para o mantenedor.
+Isolated repetition of the two files with a time limit:
+`2 passed`, `23 passed`. The complete green suite is not declared; the flaws
+persistent elements of the environment and time limits are made explicit to the maintainer.
 
-### Sabotagem depois do commit `0b59226ad`
+### Sabotage after commit `0b59226ad`
 
-| Alteração deliberada                                           | Previsão                                                                          | Resultado                                                               |
+| Deliberate change | Forecast | Result |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Renderizar tudo em UTC                                         | Sete casos vermelhos: quatro fusos não UTC, remarcação e dois caminhos de criação | Exatamente 7 falharam e 7 passaram no arquivo de 14 testes              |
-| Voltar a usar somente `result.response.messages` no fechamento | Um invariante vermelho: a ação de envio anterior desaparece da fita               | Exatamente 1 falhou; ausência de `toolName: send_message` no fechamento |
-| Reutilizar o bloco da abertura em vez de reler a reserva       | Um invariante vermelho: persistência de 17h30 após mudar para 17h                 | Exatamente 1 falhou; compromisso persistido continuava 17h30            |
+| Render everything in UTC | Seven red cases: four non-UTC time zones, markdown, and two creation paths | Exactly 7 failed and 7 passed in the archive of 14 tests |
+| Return to using only `result.response.messages` when closing | A red invariant: the previous send action disappears from the ribbon | Exactly 1 failed; absence of `toolName: send_message` at closing |
+| Reuse the opening block instead of rereading the reservation | A red invariant: persistence of 17:30 after changing to 17:00 | Exactly 1 failed; persisted commitment continued 5:30 pm |
 
-As duas últimas sabotagens rodaram numa segunda cópia, separada da branch
-candidata. Todas foram restauradas; os testes de agenda voltaram ao verde.
-Os testes nativos de banco usam modelo determinístico para medir a integração;
-a semântica do modelo real é medida pelos cinco cenários acima.
+The last two sabotages ran on a second copy, separate from the branch
+candidate. All have been restored; agenda tests are back in the green.
+Native bench tests use a deterministic model to measure integration;
+the semantics of the actual model is measured by the above five scenarios.
 
-### Reconferência após incorporar `857917055`
+### Reconference after incorporating `857917055`
 
-- `pnpm lint`: **exit 0**, zero erros e 508 avisos na branch mesclada.
-- `pnpm build`: **exit 0** na branch mesclada, incluindo TypeScript e geração
-  das páginas. Os avisos de leitura de marca/módulos sem banco configurado
-  pertencem à compilação sem variáveis opcionais.
-- Agenda, mais os dois arquivos que tinham excedido o tempo: **7 arquivos,
-  98 testes passaram**, incluindo os 75 testes de agenda.
-- Fechamento e isolamento no novo baseline oficial: **3 arquivos, 8 testes
-  passaram**; banco instalado e reaplicado novamente, sem usar produção.
-- A suíte completa de 20.707 casos e os cinco ensaios com modelo real acima
-  pertencem à base inicial; não foram repetidos integralmente após esse merge.
-  A implementação da correção e seus cinco arquivos unitários são idênticos.
+- `pnpm lint`: **exit 0**, zero errors and 508 warnings on the merged branch.
+- `pnpm build`: **exit 0** on the merged branch, including TypeScript and generation
+of the pages. Mark/module reading warnings without bank configured
+belong to compilation without optional variables.
+- Agenda, plus the two files that had timed out: **7 files,
+98 tests passed**, including the 75 schedule tests.
+- Closure and isolation in the new official baseline: **3 files, 8 tests
+passed**; bank installed and reapplied again, without using production.
+- The complete suite of 20,707 cases and the five real model trials above
+belong to the initial base; were not repeated in full after this merge.
+The patch implementation and its five unit files are identical.
 
-Após incorporar `6f8228f54`: os **75 testes de agenda mais cinco de métricas
-passaram (80 no total)**; o invariante nativo de fechamento passou novamente;
-`pnpm build` terminou com **exit 0**. Esse avanço oficial alterou medição de
-custo/latência e exportou o gate de orçamento; não alterou os arquivos desta
-correção. Os ensaios com modelo real não foram repetidos por essa mudança.
+After incorporating `6f8228f54`: the **75 schedule tests plus five metrics tests
+passed (80 in total)**; the native closure invariant passed again;
+`pnpm build` ended with **exit 0**. This official advance changed the measurement of
+cost/latency and exported the budget gate; did not change the files of this
+correction. The tests with a real model were not repeated due to this change.
 
-### Ajustes do mantenedor e evidência de segurança
+### Maintainer settings and security evidence
 
-Após o envio, o mantenedor acrescentou `6c4250817` (causa truncada no aviso de
-falha) e `b62f68fa1` (fita completa como texto no fechamento, compatível com
-chamadas sem ferramentas da Anthropic). Na revisão `b62f68fa1`:
+After submission, the maintainer added `6c4250817` (cause truncated in the notice
+failure) and `b62f68fa1` (full tape as closing text, compatible with
+toolless calls from Anthropic). In review `b62f68fa1`:
 
-- Os cinco arquivos unitários de agenda e o novo de fechamento passaram:
-  **6 arquivos, 78 testes**.
-- Fechamento, isolamento entre organizações e isolamento entre contatos foram
-  repetidos no PostgreSQL descartável: **3 arquivos, 8 testes passaram**.
-- `pnpm typecheck`: **exit 0** com limite de memória de 8 GiB no processo;
-  a primeira tentativa atingiu o limite padrão, sem erro de tipagem reportado.
-  Verificador dos cinco arquivos de código/testes alterados: zero erros e dois
-  avisos existentes. Nenhuma mudança de produto para acomodar o ambiente.
-- O scan de segurança do diff original foi concluído; relatório, SARIF gerado
-  e saídas de regressão estão em `evidence/security/agenda-no-turno/`.
+- The five unitary agenda files and the new closing file passed:
+**6 files, 78 tests**.
+- Closure, isolation between organizations and isolation between contacts were
+repeated in throwaway PostgreSQL: **3 files, 8 tests passed**.
+- `pnpm typecheck`: **exit 0** with a memory limit of 8 GiB in the process;
+the first attempt met the default threshold, with no typing error reported.
+Checker of the five changed code/test files: zero errors and two
+existing warnings. No product changes to accommodate the environment.
+- The security scan of the original diff has completed; report, SARIF generated
+and regression outputs are at `evidence/security/agenda-no-turno/`.
   O scan fixa `17a67d3da..1adb4ee92`; os dois novos commits foram lidos e testados
-  separadamente. Não é uma auditoria do repositório inteiro.
+separately. It is not an audit of the entire repository.

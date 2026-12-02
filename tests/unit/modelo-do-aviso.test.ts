@@ -11,80 +11,80 @@ import {
 } from "@/lib/escalacao/modelo-do-aviso";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const OUTRA_ORG = "99999999-9999-4999-8999-999999999999";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const OUTRO_CANAL = "33333333-3333-4333-8333-333333333333";
+const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const OTHER_CHANNEL = "33333333-3333-4333-8333-333333333333";
 
-const CORPO_UMA = "🔔 Aviso do CRM\n\n{{1}}\n\nAbra o CRM para ver o detalhe.";
+const BODY_ONE = "🔔 Aviso do CRM\n\n{{1}}\n\nAbra o CRM para ver o detalhe.";
 
-function linha(over: Partial<LinhaDoModelo> = {}): LinhaDoModelo {
+function row(over: Partial<LinhaDoModelo> = {}): LinhaDoModelo {
   return {
     id: "44444444-4444-4444-8444-444444444444",
     name: "aviso_da_equipe",
     language: "pt_BR",
     status: "APPROVED",
-    components: [{ type: "BODY", text: CORPO_UMA }],
+    components: [{ type: "BODY", text: BODY_ONE }],
     parameter_format: "POSITIONAL",
     ...over,
   };
 }
 
-describe("umaLinhaParaOModelo — o aviso cabe numa variável", () => {
-  it("cada linha vira um trecho, sem quebra, tabulação nem espaço em série", () => {
-    const saida = umaLinhaParaOModelo(
+describe("aLineForTheModel — the warning fits in a variable", () => {
+  it("each line becomes a section, without breaks, tabs or spaces in series", () => {
+    const output = umaLinhaParaOModelo(
       "Resumo do lead para a equipe\nRegra: Formulário\n\nCliente:\tMaria\nTelefone:      +5531900000000",
     );
-    expect(saida).toBe(
+    expect(output).toBe(
       "Resumo do lead para a equipe · Regra: Formulário · Cliente: Maria · Telefone: +5531900000000",
     );
-    // As três recusas da plataforma, medidas na saída e não no código.
-    expect(saida).not.toMatch(/[\n\r\t]/);
-    expect(saida).not.toMatch(/ {5,}/);
+
+    expect(output).not.toMatch(/[\n\r\t]/);
+    expect(output).not.toMatch(/ {5,}/);
   });
 
-  it("texto que já cabe sai inteiro", () => {
+  it("text that already fits comes out in one piece", () => {
     expect(umaLinhaParaOModelo("Lead novo")).toBe("Lead novo");
   });
 
-  it("texto longo respeita o teto e o LINK sai inteiro, no fim", () => {
+  it("long text respects the ceiling and the LINK comes out in one piece, at the end", () => {
     const link = "https://crm.exemplo.com.br/app/leads/55555555-5555-4555-8555-555555555555";
-    const texto = `${"Detalhe comprido do caso. ".repeat(60)}\nOutra linha\nAbrir negócio: ${link}`;
-    const saida = umaLinhaParaOModelo(texto);
-    expect(saida.length).toBeLessThanOrEqual(TETO_DO_VALOR_DO_MODELO);
-    expect(saida.endsWith(`Abrir negócio: ${link}`)).toBe(true);
-    expect(saida).toContain("…");
+    const text = `${"Detalhe comprido do caso. ".repeat(60)}\nOutra linha\nAbrir negócio: ${link}`;
+    const output = umaLinhaParaOModelo(text);
+    expect(output.length).toBeLessThanOrEqual(TETO_DO_VALOR_DO_MODELO);
+    expect(output.endsWith(`Abrir negócio: ${link}`)).toBe(true);
+    expect(output).toContain("…");
   });
 
-  it("um teto apertado nunca devolve mais que o teto", () => {
-    const saida = umaLinhaParaOModelo("primeira linha bem longa\nsegunda\nterceira", 20);
-    expect(saida.length).toBeLessThanOrEqual(20);
+  it("a tight ceiling never gives back more than the ceiling", () => {
+    const output = umaLinhaParaOModelo("primeira linha bem longa\nsegunda\nterceira", 20);
+    expect(output.length).toBeLessThanOrEqual(20);
   });
 });
 
-describe("avaliarModeloDoAviso — qual modelo serve", () => {
-  it("aprovado, com uma variável no corpo: serve, e a chave é a da variável", () => {
-    const r = avaliarModeloDoAviso(linha());
+describe("evaluateModeloDoAviso — which model fits", () => {
+  it("approved, with a variable in the body: it works, and the key is that of the variable", () => {
+    const r = avaliarModeloDoAviso(row());
     expect(r).toEqual({
       ok: true,
-      modelo: expect.objectContaining({ name: "aviso_da_equipe", language: "pt_BR", chave: "1", corpo: CORPO_UMA }),
+      modelo: expect.objectContaining({ name: "aviso_da_equipe", language: "pt_BR", chave: "1", corpo: BODY_ONE }),
     });
   });
 
-  it("no formato nomeado, a chave é o NOME da variável", () => {
+  it("in named format, the key is the NAME of the variable", () => {
     const r = avaliarModeloDoAviso(
-      linha({ parameter_format: "NAMED", components: [{ type: "BODY", text: "Aviso: {{texto}} — fim" }] }),
+      row({ parameter_format: "NAMED", components: [{ type: "BODY", text: "Aviso: {{texto}} — fim" }] }),
     );
     expect(r.ok && r.modelo.chave).toBe("texto");
   });
 
-  it("em revisão, recusado ou pausado: não serve", () => {
+  it("under review, rejected or paused: not suitable", () => {
     for (const status of ["PENDING", "REJECTED", "PAUSED", "DISABLED"]) {
-      expect(avaliarModeloDoAviso(linha({ status })), status).toEqual({ ok: false, motivo: "nao_aprovado" });
+      expect(avaliarModeloDoAviso(row({ status })), status).toEqual({ ok: false, motivo: "nao_aprovado" });
     }
   });
 
-  it("duas variáveis, nenhuma, ou variável fora do corpo: não serve", () => {
-    const casos: Array<[string, unknown]> = [
+  it("two variables, none, or variable outside the body: not useful", () => {
+    const cases: Array<[string, unknown]> = [
       ["duas no corpo", [{ type: "BODY", text: "Oi {{1}}, aviso: {{2}}." }]],
       ["nenhuma", [{ type: "BODY", text: "Tem aviso novo no CRM." }]],
       [
@@ -102,16 +102,16 @@ describe("avaliarModeloDoAviso — qual modelo serve", () => {
         ],
       ],
     ];
-    for (const [nome, components] of casos) {
-      expect(avaliarModeloDoAviso(linha({ components })), nome).toEqual({ ok: false, motivo: "variaveis" });
+    for (const [name, components] of cases) {
+      expect(avaliarModeloDoAviso(row({ components })), name).toEqual({ ok: false, motivo: "variaveis" });
     }
   });
 
-  it("botão de resposta rápida, sem variável, não atrapalha", () => {
+  it("quick response button, without variable, does not get in the way", () => {
     const r = avaliarModeloDoAviso(
-      linha({
+      row({
         components: [
-          { type: "BODY", text: CORPO_UMA },
+          { type: "BODY", text: BODY_ONE },
           { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Vi" }] },
         ],
       }),
@@ -120,85 +120,85 @@ describe("avaliarModeloDoAviso — qual modelo serve", () => {
   });
 });
 
-/** Um PostgREST em memória: `eq` e `is` filtram, `maybeSingle` e `then` respondem. */
-function dbFake(tabelas: Record<string, Array<Record<string, unknown>>>): SupabaseClient {
-  function builder(nome: string) {
-    const filtros: Array<(l: Record<string, unknown>) => boolean> = [];
-    const linhas = () => (tabelas[nome] ?? []).filter((l) => filtros.every((f) => f(l)));
+
+function dbFake(tables: Record<string, Array<Record<string, unknown>>>): SupabaseClient {
+  function builder(name: string) {
+    const filters: Array<(l: Record<string, unknown>) => boolean> = [];
+    const rows = () => (tables[name] ?? []).filter((l) => filters.every((f) => f(l)));
     const q = {
       select: () => q,
       order: () => q,
       eq: (col: string, val: unknown) => {
-        filtros.push((l) => l[col] === val);
+        filters.push((l) => l[col] === val);
         return q;
       },
       is: (col: string, val: unknown) => {
-        filtros.push((l) => (l[col] ?? null) === val);
+        filters.push((l) => (l[col] ?? null) === val);
         return q;
       },
-      maybeSingle: async () => ({ data: linhas()[0] ?? null, error: null }),
+      maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
       then: (resolve: (v: { data: unknown; error: null }) => unknown) =>
-        Promise.resolve({ data: linhas(), error: null }).then(resolve),
+        Promise.resolve({ data: rows(), error: null }).then(resolve),
     };
     return q;
   }
-  return { from: (nome: string) => builder(nome) } as unknown as SupabaseClient;
+  return { from: (name: string) => builder(name) } as unknown as SupabaseClient;
 }
 
-const MODELO_DA_CONEXAO = { ...linha(), organization_id: ORG, channel_session_id: CANAL, waba_id: "conta-1" };
+const TEMPLATE_OF_CONNECTION = { ...row(), organization_id: ORG, channel_session_id: CHANNEL, waba_id: "conta-1" };
 
-describe("carregarModeloDoAviso — o modelo é desta organização e desta conexão", () => {
-  const tabelas = {
+describe("loadNoticeModel — the model is from this organization and this connection", () => {
+  const tables = {
     meta_templates: [
-      MODELO_DA_CONEXAO,
+      TEMPLATE_OF_CONNECTION,
       {
-        ...linha({ id: "55555555-5555-4555-8555-555555555555", name: "de_outro_numero" }),
+        ...row({ id: "55555555-5555-4555-8555-555555555555", name: "de_outro_numero" }),
         organization_id: ORG,
-        channel_session_id: OUTRO_CANAL,
+        channel_session_id: OTHER_CHANNEL,
         waba_id: "conta-2",
       },
       {
-        ...linha({ id: "66666666-6666-4666-8666-666666666666", name: "de_outra_org" }),
-        organization_id: OUTRA_ORG,
-        channel_session_id: CANAL,
+        ...row({ id: "66666666-6666-4666-8666-666666666666", name: "de_outra_org" }),
+        organization_id: OTHER_ORG,
+        channel_session_id: CHANNEL,
         waba_id: "conta-1",
       },
       {
-        ...linha({ id: "77777777-7777-4777-8777-777777777777", name: "em_revisao", status: "PENDING" }),
+        ...row({ id: "77777777-7777-4777-8777-777777777777", name: "em_revisao", status: "PENDING" }),
         organization_id: ORG,
-        channel_session_id: CANAL,
+        channel_session_id: CHANNEL,
         waba_id: "conta-1",
       },
     ],
     channel_sessions: [
-      { id: CANAL, organization_id: ORG, provider: "outro", meta_waba_id: null },
-      { id: OUTRO_CANAL, organization_id: ORG, provider: "outro", meta_waba_id: null },
+      { id: CHANNEL, organization_id: ORG, provider: "outro", meta_waba_id: null },
+      { id: OTHER_CHANNEL, organization_id: ORG, provider: "outro", meta_waba_id: null },
     ],
   };
-  const db = dbFake(tabelas);
-  const carrega = (modeloId: string) =>
-    carregarModeloDoAviso(db, { organizationId: ORG, channelSessionId: CANAL, modeloId });
+  const db = dbFake(tables);
+  const loads = (templateId: string) =>
+    carregarModeloDoAviso(db, { organizationId: ORG, channelSessionId: CHANNEL, modeloId: templateId });
 
-  it("o modelo aprovado da conexão serve", async () => {
-    const r = await carrega(MODELO_DA_CONEXAO.id);
+  it("approved connection model fits", async () => {
+    const r = await loads(TEMPLATE_OF_CONNECTION.id);
     expect(r.ok && r.modelo.name).toBe("aviso_da_equipe");
   });
 
-  it("o de OUTRO número da mesma organização é recusado", async () => {
-    expect(await carrega("55555555-5555-4555-8555-555555555555")).toEqual({ ok: false, motivo: "outra_conexao" });
+  it("that of ANOTHER number from the same organization is refused", async () => {
+    expect(await loads("55555555-5555-4555-8555-555555555555")).toEqual({ ok: false, motivo: "outra_conexao" });
   });
 
-  it("o de OUTRA organização nem é achado — o filtro de organização vem antes do id", async () => {
-    expect(await carrega("66666666-6666-4666-8666-666666666666")).toEqual({ ok: false, motivo: "inexistente" });
+  it("that of ANOTHER organization is not even found — the organization filter comes before the id", async () => {
+    expect(await loads("66666666-6666-4666-8666-666666666666")).toEqual({ ok: false, motivo: "inexistente" });
   });
 
-  it("o que ainda está em revisão é recusado", async () => {
-    expect(await carrega("77777777-7777-4777-8777-777777777777")).toEqual({ ok: false, motivo: "nao_aprovado" });
+  it("what is still under review is rejected", async () => {
+    expect(await loads("77777777-7777-4777-8777-777777777777")).toEqual({ ok: false, motivo: "nao_aprovado" });
   });
 
-  it("a tela só oferece o que serve, e só desta conexão", async () => {
-    const oferecidos = await modelosDoAvisoDaConexao(db, ORG, CANAL);
-    expect(oferecidos.map((m) => m.nome)).toEqual(["aviso_da_equipe"]);
-    expect(oferecidos[0]).toEqual({ id: MODELO_DA_CONEXAO.id, nome: "aviso_da_equipe", idioma: "pt_BR", corpo: CORPO_UMA });
+  it("the screen only offers what is useful, and only from this connection", async () => {
+    const offered = await modelosDoAvisoDaConexao(db, ORG, CHANNEL);
+    expect(offered.map((m) => m.nome)).toEqual(["aviso_da_equipe"]);
+    expect(offered[0]).toEqual({ id: TEMPLATE_OF_CONNECTION.id, nome: "aviso_da_equipe", idioma: "pt_BR", corpo: BODY_ONE });
   });
 });

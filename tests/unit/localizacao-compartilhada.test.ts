@@ -9,23 +9,23 @@ import {
 import { buscarLocalizacaoZernio, ehMarcadorDeLocalizacao } from "@/lib/channels/zernio/localizacao";
 
 const CREDS = { accountId: "acc_1", apiKey: "k", baseUrl: "https://z.test/api", source: "session" as const };
-const listagem = (mensagens: unknown[]) =>
-  new Response(JSON.stringify({ status: "success", messages: mensagens }), { status: 200 });
+const listing = (messages: unknown[]) =>
+  new Response(JSON.stringify({ status: "success", messages: messages }), { status: 200 });
 
-describe("leitura das coordenadas", () => {
-  it("aceita latitude/longitude e as formas curtas", () => {
+describe("reading of coordinates", () => {
+  it("accepts latitude/longitude and short forms", () => {
     expect(lerLocalizacao({ latitude: -25.3, longitude: -57.5 })).toEqual({ latitude: -25.3, longitude: -57.5 });
     expect(lerLocalizacao({ lat: "-25.3", lng: "-57.5" })).toEqual({ latitude: -25.3, longitude: -57.5 });
   });
 
-  it("leva nome e endereço quando o cliente escolheu um lugar com nome", () => {
+  it("takes name and address when the customer chose a place with a name", () => {
     const loc = lerLocalizacao({ latitude: -25.3, longitude: -57.5, name: "Shopping del Sol", address: "Av. Aviadores del Chaco" });
     expect(corpoDaLocalizacao(loc!)).toBe(
       "📍 Shopping del Sol — Av. Aviadores del Chaco — https://maps.google.com/?q=-25.3,-57.5",
     );
   });
 
-  it("recusa o que não é ponto na Terra: fora da faixa, (0,0) e lixo", () => {
+  it("refuses what is not a point on Earth: out of range, (0,0) and garbage", () => {
     for (const bruto of [
       { latitude: 91, longitude: 0 },
       { latitude: 0, longitude: 181 },
@@ -39,7 +39,7 @@ describe("leitura das coordenadas", () => {
     }
   });
 
-  it("a mensagem gravada só é pino quando o TIPO diz", () => {
+  it("the recorded message is only pin when the TYPE says", () => {
     const metadata = { location: { latitude: -25.3, longitude: -57.5 } };
     expect(localizacaoDaMensagem({ type: "location", metadata })).not.toBeNull();
     expect(localizacaoDaMensagem({ type: "text", metadata })).toBeNull();
@@ -47,8 +47,8 @@ describe("leitura das coordenadas", () => {
   });
 });
 
-describe("o marcador que o canal põe no lugar do pino", () => {
-  it("reconhece o marcador e só ele", () => {
+describe("the marker that the channel puts in place of the pin", () => {
+  it("recognizes the marker and only it", () => {
     expect(ehMarcadorDeLocalizacao("📍 Location")).toBe(true);
     expect(ehMarcadorDeLocalizacao(" 📍 location ")).toBe(true);
     expect(ehMarcadorDeLocalizacao("te mando la location mañana")).toBe(false);
@@ -56,17 +56,17 @@ describe("o marcador que o canal põe no lugar do pino", () => {
     expect(ehMarcadorDeLocalizacao(null)).toBe(false);
   });
 
-  it("reconhece o lugar com nome — o provedor põe o nome no lugar de 'Location'", () => {
-    // Caso real (24/09/2026): o cliente escolheu uma praça no mapa.
+  it("recognizes the place with a name — the provider puts the name in place of 'Location'", () => {
+
     expect(ehMarcadorDeLocalizacao("📍 Praça da Matriz")).toBe(true);
     expect(ehMarcadorDeLocalizacao("📍 Supermercado Central — Centro")).toBe(true);
   });
 });
 
-describe("busca das coordenadas na API do canal", () => {
-  it("acha a mensagem pelo wamid e manda a chave no cabeçalho, nunca na URL", async () => {
+describe("search for coordinates in the channel API", () => {
+  it("finds the message through wamid and sends the key in the header, never in the URL", async () => {
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      listagem([{ id: "wamid.X", metadata: { location: { latitude: -25.33, longitude: -57.54 } } }]),
+      listing([{ id: "wamid.X", metadata: { location: { latitude: -25.33, longitude: -57.54 } } }]),
     );
     expect(await buscarLocalizacaoZernio(CREDS, "conv", "wamid.X")).toEqual({ latitude: -25.33, longitude: -57.54 });
     const [url, init] = f.mock.calls[0]!;
@@ -75,8 +75,8 @@ describe("busca das coordenadas na API do canal", () => {
     f.mockRestore();
   });
 
-  it("mensagem ainda não listada: tenta de novo uma vez e desiste sem lançar", async () => {
-    const f = vi.spyOn(globalThis, "fetch").mockImplementation(async () => listagem([]));
+  it("message not yet listed: try again once and give up without launching", async () => {
+    const f = vi.spyOn(globalThis, "fetch").mockImplementation(async () => listing([]));
     const esperas: number[] = [];
     const r = await buscarLocalizacaoZernio(CREDS, "conv", "wamid.X", async (ms) => {
       esperas.push(ms);
@@ -87,16 +87,16 @@ describe("busca das coordenadas na API do canal", () => {
     f.mockRestore();
   });
 
-  it("aparece na segunda tentativa: é o webhook que chegou antes da listagem", async () => {
+  it("appears on the second attempt: it is the webhook that arrived before the listing", async () => {
     const f = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(listagem([]))
-      .mockResolvedValueOnce(listagem([{ id: "wamid.X", metadata: { location: { latitude: 1, longitude: 2 } } }]));
+      .mockResolvedValueOnce(listing([]))
+      .mockResolvedValueOnce(listing([{ id: "wamid.X", metadata: { location: { latitude: 1, longitude: 2 } } }]));
     expect(await buscarLocalizacaoZernio(CREDS, "conv", "wamid.X", async () => {})).toEqual({ latitude: 1, longitude: 2 });
     f.mockRestore();
   });
 
-  it("HTTP de erro lança — quem chama decide (e a ingestão segue com o marcador)", async () => {
+  it("Error HTTP throws — caller decides (and ingestion continues with the marker)", async () => {
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 401 }));
     await expect(buscarLocalizacaoZernio(CREDS, "conv", "wamid.X")).rejects.toThrow("zernio_401");
     f.mockRestore();

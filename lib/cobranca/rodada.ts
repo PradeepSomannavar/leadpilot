@@ -1,4 +1,3 @@
-/** A RODADA HORÁRIA DA COBRANÇA (spec da cobrança do revendedor §8). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { AcaoDaRegua } from "@/lib/cobranca/regua";
@@ -20,164 +19,158 @@ export interface ResumoDaRodada {
 }
 
 export const LIMITE_DA_RECONCILIACAO = 50;
-const LIMIAR_DO_AVISO_DE_IA = 0.8;
-// Teto de linhas por resposta do PostgREST (max_rows) numa instalação padrão.
+const THRESHOLD_OF_NOTICE_OF_AI = 0.8;
 const PAGE_SIZE = 1000;
-const LOTE_DE_EMPRESAS = 200;
+const BATCH_OF_COMPANIES = 200;
 
-interface Reconciliavel {
+interface Reconcilable {
   organization_id: string;
   relida_em: string | null;
   precisa_reler: boolean;
 }
 
-const instante = (v: string | null) => (v === null ? Number.MIN_SAFE_INTEGER : Date.parse(v));
+const instant = (v: string | null) => (v === null ? Number.MIN_SAFE_INTEGER : Date.parse(v));
 
 export async function rodadaDaCobranca(admin: SupabaseClient, deps: DependenciasDaCobranca = {}): Promise<ResumoDaRodada> {
-  const resumo: ResumoDaRodada = { relidas: 0, falhas: 0, avisos: 0, suspensas: 0, reativadas: 0, canceladas: 0, avisosDeIa: 0 };
-  const contar = (acao: AcaoDaRegua["tipo"]) => {
-    if (acao === "avisar") resumo.avisos += 1;
-    else if (acao === "suspender") resumo.suspensas += 1;
-    else if (acao === "reativar") resumo.reativadas += 1;
-    else if (acao === "cancelar_no_provedor") resumo.canceladas += 1;
+  const summary: ResumoDaRodada = { relidas: 0, falhas: 0, avisos: 0, suspensas: 0, reativadas: 0, canceladas: 0, avisosDeIa: 0 };
+  const count = (action: AcaoDaRegua["tipo"]) => {
+    if (action === "avisar") summary.avisos += 1;
+    else if (action === "suspender") summary.suspensas += 1;
+    else if (action === "reativar") summary.reativadas += 1;
+    else if (action === "cancelar_no_provedor") summary.canceladas += 1;
   };
-  const falhou = (org: string, e: unknown) => {
-    resumo.falhas += 1;
+  const failed = (org: string, e: unknown) => {
+    summary.falhas += 1;
     logger.error("cobranca.rodada_falhou", { organization_id: org, erro: e instanceof Error ? e.message : "desconhecido" });
   };
 
-  // O PostgREST pode cortar a resposta antes de ela chegar aqui (max_rows).
-  const { data: conjunto, error } = await admin
+  const { data: set, error } = await admin
     .rpc("fn_cobranca_reconciliaveis")
     .eq("precisa_reler", true)
     .order("relida_em", { ascending: true, nullsFirst: true })
     .limit(LIMITE_DA_RECONCILIACAO);
   if (error) throw new Error(`cobranca: unreadable reconcilable items (${error.code ?? "sem_codigo"})`);
-  const fila = ((conjunto ?? []) as Reconciliavel[])
+  const queue = ((set ?? []) as Reconcilable[])
     .filter((l) => l.precisa_reler)
-    .sort((a, b) => instante(a.relida_em) - instante(b.relida_em))
+    .sort((a, b) => instant(a.relida_em) - instant(b.relida_em))
     .slice(0, LIMITE_DA_RECONCILIACAO);
 
-  const jaVistas = new Set<string>();
-  for (const { organization_id: org } of fila) {
-    jaVistas.add(org);
+  const alreadySeenItems = new Set<string>();
+  for (const { organization_id: org } of queue) {
+    alreadySeenItems.add(org);
     try {
       const r = await sincronizar(admin, org, deps);
-      if (r.tipo === "falhou") resumo.falhas += 1;
-      // sem provedor a régua já rodou dentro de sincronizar: a ação aconteceu e tem de entrar no resumo
-      if (r.tipo === "sem_provedor") contar(r.acao);
+      if (r.tipo === "falhou") summary.falhas += 1;
+      if (r.tipo === "sem_provedor") count(r.acao);
       if (r.tipo === "aplicada") {
-        resumo.relidas += 1;
-        contar(r.acao);
+        summary.relidas += 1;
+        count(r.acao);
       }
     } catch (e) {
-      falhou(org, e);
+      failed(org, e);
     }
   }
 
-  const todas: Array<{ organization_id: string }> = [];
-  let inicio = 0;
-  for (let pagina = 0; pagina < 100; pagina++) {
-    const { data: lote, error: erroDoLote } = await admin
+  const all: Array<{ organization_id: string }> = [];
+  let start = 0;
+  for (let page = 0; page < 100; page++) {
+    const { data: batch, error: errorOfBatch } = await admin
       .from("cobranca_assinaturas")
       .select("organization_id")
       .not("organization_id", "is", null)
-      // range sem ordem total não é paginação: o Postgres não garante a mesma ordem entre duas leituras
       .order("organization_id", { ascending: true })
-      .range(inicio, inicio + PAGE_SIZE - 1);
-    if (erroDoLote) throw new Error(`cobranca: unreadable subscriptions (${erroDoLote.code ?? "sem_codigo"})`);
-    const linhasDoLote = (lote ?? []) as Array<{ organization_id: string }>;
-    if (linhasDoLote.length === 0) break;
-    todas.push(...linhasDoLote);
-    inicio += linhasDoLote.length;
-    if (linhasDoLote.length < PAGE_SIZE) break;
+      .range(start, start + PAGE_SIZE - 1);
+    if (errorOfBatch) throw new Error(`cobranca: unreadable subscriptions (${errorOfBatch.code ?? "sem_codigo"})`);
+    const rowsOfBatch = (batch ?? []) as Array<{ organization_id: string }>;
+    if (rowsOfBatch.length === 0) break;
+    all.push(...rowsOfBatch);
+    start += rowsOfBatch.length;
+    if (rowsOfBatch.length < PAGE_SIZE) break;
   }
-  for (const { organization_id: org } of todas) {
-    if (jaVistas.has(org)) continue;
+  for (const { organization_id: org } of all) {
+    if (alreadySeenItems.has(org)) continue;
     try {
-      contar(await aplicarRegua(admin, org, deps));
+      count(await aplicarRegua(admin, org, deps));
     } catch (e) {
-      falhou(org, e);
+      failed(org, e);
     }
   }
 
-  resumo.avisosDeIa = await avisarTetoDeIa(admin);
-  return resumo;
+  summary.avisosDeIa = await notifyLimitOfAi(admin);
+  return summary;
 }
 
-async function avisarTetoDeIa(admin: SupabaseClient): Promise<number> {
-  const { data: planos, error } = await admin
+async function notifyLimitOfAi(admin: SupabaseClient): Promise<number> {
+  const { data: plans, error } = await admin
     .from("cobranca_planos")
     .select("id, teto_ia_usd_cents")
     .not("teto_ia_usd_cents", "is", null);
   if (error) throw new Error(`cobranca: unreadable plans (${error.code ?? "sem_codigo"})`);
-  const tetoDoPlano = new Map(((planos ?? []) as Array<{ id: string; teto_ia_usd_cents: number }>).map((p) => [p.id, p.teto_ia_usd_cents]));
-  if (tetoDoPlano.size === 0) return 0;
+  const limitOfPlan = new Map(((plans ?? []) as Array<{ id: string; teto_ia_usd_cents: number }>).map((p) => [p.id, p.teto_ia_usd_cents]));
+  if (limitOfPlan.size === 0) return 0;
 
-  const comTeto: Array<{ organization_id: string; plano_id: string }> = [];
-  let inicioTeto = 0;
-  for (let pagina = 0; pagina < 100; pagina++) {
-    const { data: lote, error: erroDoLote } = await admin
+  const withLimit: Array<{ organization_id: string; plano_id: string }> = [];
+  let startLimit = 0;
+  for (let pageLocal = 0; pageLocal < 100; pageLocal++) {
+    const { data: batchLocal, error: errorOfBatchLocal } = await admin
       .from("cobranca_assinaturas")
       .select("organization_id, plano_id")
-      .in("plano_id", [...tetoDoPlano.keys()])
+      .in("plano_id", [...limitOfPlan.keys()])
       .order("organization_id", { ascending: true })
-      .range(inicioTeto, inicioTeto + PAGE_SIZE - 1);
-    if (erroDoLote) throw new Error(`cobranca: unreadable capped subscriptions (${erroDoLote.code ?? "sem_codigo"})`);
-    const linhasDoLote = (lote ?? []) as Array<{ organization_id: string; plano_id: string }>;
-    if (linhasDoLote.length === 0) break;
-    comTeto.push(...linhasDoLote);
-    inicioTeto += linhasDoLote.length;
-    if (linhasDoLote.length < PAGE_SIZE) break;
+      .range(startLimit, startLimit + PAGE_SIZE - 1);
+    if (errorOfBatchLocal) throw new Error(`cobranca: unreadable capped subscriptions (${errorOfBatchLocal.code ?? "sem_codigo"})`);
+    const rowsOfBatchLocal = (batchLocal ?? []) as Array<{ organization_id: string; plano_id: string }>;
+    if (rowsOfBatchLocal.length === 0) break;
+    withLimit.push(...rowsOfBatchLocal);
+    startLimit += rowsOfBatchLocal.length;
+    if (rowsOfBatchLocal.length < PAGE_SIZE) break;
   }
-  if (comTeto.length === 0) return 0;
+  if (withLimit.length === 0) return 0;
 
-  // Em lotes: um .in() único com todas as empresas também seria cortado em
-  // max_rows, e mil UUIDs na query string passam do limite de URL do proxy.
-  const ids = comTeto.map((l) => l.organization_id);
+  const ids = withLimit.map((l) => l.organization_id);
   const orgs: Array<{ id: string; status: string; locale: string | null }> = [];
-  for (let i = 0; i < ids.length; i += LOTE_DE_EMPRESAS) {
-    const { data: lote, error: erroDasOrgs } = await admin
+  for (let i = 0; i < ids.length; i += BATCH_OF_COMPANIES) {
+    const { data: batchLocal2, error: errorOfOrgs } = await admin
       .from("organizations")
       .select("id, status, locale")
-      .in("id", ids.slice(i, i + LOTE_DE_EMPRESAS));
-    if (erroDasOrgs) throw new Error(`cobranca: unreadable companies (${erroDasOrgs.code ?? "sem_codigo"})`);
-    orgs.push(...((lote ?? []) as typeof orgs));
+      .in("id", ids.slice(i, i + BATCH_OF_COMPANIES));
+    if (errorOfOrgs) throw new Error(`cobranca: unreadable companies (${errorOfOrgs.code ?? "sem_codigo"})`);
+    orgs.push(...((batchLocal2 ?? []) as typeof orgs));
   }
-  const idiomaDe = new Map<string, Idioma>(
+  const languageOf = new Map<string, Idioma>(
     orgs
       .filter((o) => ehOperante(o.status))
       .map((o) => [o.id, normalizarIdioma(o.locale)]),
   );
 
-  let avisos = 0;
-  for (const { organization_id: org, plano_id: plano } of comTeto) {
-    const idioma = idiomaDe.get(org);
-    const teto = tetoDoPlano.get(plano);
-    if (idioma === undefined || teto === undefined) continue;
-    const { data: gastoLido, error: erroDoGasto } = await admin.rpc("fn_gasto_de_ia_do_mes", { p_org: org });
-    if (erroDoGasto) {
-      logger.warn("cobranca.gasto_de_ia_ilegivel", { organization_id: org, codigo: erroDoGasto.code ?? null });
+  let notices = 0;
+  for (const { organization_id: org, plano_id: plan } of withLimit) {
+    const language = languageOf.get(org);
+    const limitLocal = limitOfPlan.get(plan);
+    if (language === undefined || limitLocal === undefined) continue;
+    const { data: spendRead, error: errorOfSpend } = await admin.rpc("fn_gasto_de_ia_do_mes", { p_org: org });
+    if (errorOfSpend) {
+      logger.warn("cobranca.gasto_de_ia_ilegivel", { organization_id: org, codigo: errorOfSpend.code ?? null });
       continue;
     }
-    const gasto = Number(gastoLido ?? 0);
-    if (gasto < teto * LIMIAR_DO_AVISO_DE_IA || gasto >= teto) continue;
-    const t = (s: string) => traduzir(s, idioma);
-    const usd = (centavos: number) => (centavos / 100).toFixed(2);
-    const { data: ganhou, error: erroDoAviso } = await admin.rpc("fn_cobranca_avisar_teto_de_ia", {
+    const spend = Number(spendRead ?? 0);
+    if (spend < limitLocal * THRESHOLD_OF_NOTICE_OF_AI || spend >= limitLocal) continue;
+    const t = (s: string) => traduzir(s, language);
+    const usd = (cents: number) => (cents / 100).toFixed(2);
+    const { data: gained, error: errorOfNotice } = await admin.rpc("fn_cobranca_avisar_teto_de_ia", {
       p_org: org,
       p_titulo: t("The plan's AI usage reached 80%"),
       p_corpo: t(
         "This month the company has already used US$ {gasto} of the US$ {teto} included in the plan. When it reaches the limit, conversations go to the team. To increase it, change plans in Plan and billing.",
       )
-        .replace("{gasto}", usd(gasto))
-        .replace("{teto}", usd(teto)),
+        .replace("{gasto}", usd(spend))
+        .replace("{teto}", usd(limitLocal)),
     });
-    if (erroDoAviso) {
-      logger.warn("cobranca.aviso_de_ia_nao_registrado", { organization_id: org, codigo: erroDoAviso.code ?? null });
+    if (errorOfNotice) {
+      logger.warn("cobranca.aviso_de_ia_nao_registrado", { organization_id: org, codigo: errorOfNotice.code ?? null });
       continue;
     }
-    if (ganhou === true) avisos += 1;
+    if (gained === true) notices += 1;
   }
-  return avisos;
+  return notices;
 }

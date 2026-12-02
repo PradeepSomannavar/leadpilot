@@ -1,24 +1,24 @@
-/** Quem sabe reportar conversão para qual plataforma. */
+
 import { transporteMeta } from "./meta/conversions";
 import { transporteGoogle } from "./google/conversions";
 import type { PlataformaDeAnuncio, TransporteDeConversao } from "./types";
 
-const TRANSPORTES: Record<PlataformaDeAnuncio, TransporteDeConversao | null> = {
+const TRANSPORTS: Record<PlataformaDeAnuncio, TransporteDeConversao | null> = {
   meta_ads: transporteMeta,
   google_ads: transporteGoogle,
 };
 
-/** O transporte da plataforma, ou `null` quando ela é conhecida e não tem um. */
+
 export function transporteDe(
-  plataforma: PlataformaDeAnuncio,
+  platform: PlataformaDeAnuncio,
 ): TransporteDeConversao | null {
-  return TRANSPORTES[plataforma] ?? null;
+  return TRANSPORTS[platform] ?? null;
 }
 
-/** A plataforma é do vocabulário? Guarda para o que vem do banco em jsonb. */
-export function ehPlataformaConhecida(valor: unknown): valor is PlataformaDeAnuncio {
-  return typeof valor === "string" && valor in TRANSPORTES;
+
+export function ehPlataformaConhecida(value: unknown): value is PlataformaDeAnuncio {
+  return typeof value === "string" && value in TRANSPORTS;
 }
 
-/** Exportado para o teste de matriz: plataforma sem linha aqui reprova. */
-export const PLATAFORMAS = Object.keys(TRANSPORTES) as PlataformaDeAnuncio[];
+
+export const PLATAFORMAS = Object.keys(TRANSPORTS) as PlataformaDeAnuncio[];

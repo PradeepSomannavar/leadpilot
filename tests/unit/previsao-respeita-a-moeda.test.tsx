@@ -6,61 +6,61 @@ import type { PrevisaoDoFunil } from "@/hooks/metrics/usePrevisaoFunil";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-let dados: PrevisaoDoFunil;
+let data: PrevisaoDoFunil;
 vi.mock("@/hooks/metrics/usePrevisaoFunil", () => ({
-  usePrevisaoFunil: () => ({ data: dados, isLoading: false, isError: false }),
+  usePrevisaoFunil: () => ({ data: data, isLoading: false, isError: false }),
 }));
 
 import { PrevisaoPanel } from "@/app/app/metrics/_components/PrevisaoPanel";
 
-/** Os espaços que o `Intl` emite são NBSP (U+00A0) ou narrow NBSP (U+202F). */
-const semNbsp = (s: string) => s.replace(/[\u00A0\u202F]/g, " ");
 
-/** Um balde com as duas parcelas: única e recorrência mensal, NUNCA somadas. */
-function baldeDe(
+const withoutNbsp = (s: string) => s.replace(/[\u00A0\u202F]/g, " ");
+
+
+function bucketOf(
   moeda: string,
-  unicoBruto: number,
-  unicoPonderado: number,
+  uniqueBruto: number,
+  uniquePonderado: number,
   mensalBruto = 0,
   mensalPonderado = 0,
 ) {
   return {
     moeda,
-    bruto_cents: unicoBruto,
-    ponderado_cents: unicoPonderado,
+    bruto_cents: uniqueBruto,
+    ponderado_cents: uniquePonderado,
     n: 2,
-    unico: { bruto_cents: unicoBruto, ponderado_cents: unicoPonderado },
+    unico: { bruto_cents: uniqueBruto, ponderado_cents: uniquePonderado },
     recorrente_mensal: { bruto_cents: mensalBruto, ponderado_cents: mensalPonderado },
   };
 }
 
-function previsao(balde: ReturnType<typeof baldeDe>): PrevisaoDoFunil {
+function previsao(bucket: ReturnType<typeof bucketOf>): PrevisaoDoFunil {
   return {
     pipeline_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     fonte: "etapa",
-    meses: [{ ...balde, mes: "2026-10" }],
-    totais: [balde],
-    sem_data: [balde],
-    sem_probabilidade: [balde],
+    meses: [{ ...bucket, mes: "2026-10" }],
+    totais: [bucket],
+    sem_data: [bucket],
+    sem_probabilidade: [bucket],
     recorrencia_nao_mensal: [],
   };
 }
 
-const celulasDa = (textoDoMes: string) => {
-  const linha = screen.getByText(textoDoMes).closest("tr");
-  return Array.from(linha?.querySelectorAll("td") ?? []).map((td) =>
-    semNbsp(td.textContent ?? ""),
+const celulasOf = (textDoMonth: string) => {
+  const row = screen.getByText(textDoMonth).closest("tr");
+  return Array.from(row?.querySelectorAll("td") ?? []).map((td) =>
+    withoutNbsp(td.textContent ?? ""),
   );
 };
 
-describe("painel de previsão em Métricas", () => {
-  it("⭐ em guarani: ₲250.000 brutos e ₲125.000 ponderados, não cem vezes mais", () => {
-    // 25.000.000 na régua do negócio = ₲250.000 (dois pedidos de ₲125.000);
-    // a mensalidade de 5.000.000 = ₲50.000, com o ponderado de ₲25.000.
-    dados = previsao(baldeDe("PYG", 25_000_000, 12_500_000, 5_000_000, 2_500_000));
+describe("forecast dashboard in Metrics", () => {
+  it("⭐ in Guarani: ₲250,000 gross and ₲125,000 weighted, not a hundred times more", () => {
+
+
+    data = previsao(bucketOf("PYG", 25_000_000, 12_500_000, 5_000_000, 2_500_000));
     render(<PrevisaoPanel />);
 
-    expect(celulasDa("2026-10")).toEqual([
+    expect(celulasOf("2026-10")).toEqual([
       "2026-10",
       "PYG",
       "Gs. 125.000",
@@ -70,23 +70,23 @@ describe("painel de previsão em Métricas", () => {
       "2",
     ]);
 
-    // O balde de fora do cronograma usa a mesma régua, e a recorrência aparece
-    // nele também — à parte, com o rótulo do que é.
-    const texto = semNbsp(document.body.textContent ?? "");
-    expect(texto).toContain(
+
+
+    const text = withoutNbsp(document.body.textContent ?? "");
+    expect(text).toContain(
       "PYG: Gs. 125.000 · gross Gs. 250.000 · 2 deals · monthly recurring: Weighted Gs. 25.000 · Gross Gs. 50.000",
     );
-    expect(texto).toContain("PYG: Gs. 250.000 · 2 deals");
-    expect(texto).not.toContain("12.500.000");
-    expect(texto).not.toContain("25.000.000");
+    expect(text).toContain("PYG: Gs. 250.000 · 2 deals");
+    expect(text).not.toContain("12.500.000");
+    expect(text).not.toContain("25.000.000");
   });
 
-  it("⭐ as duas parcelas ficam LADO A LADO por mês e moeda, e a soma não aparece", () => {
-    // R$ 3.000 de setup a 50% + R$ 500/mês a 50% (issue #3602).
-    dados = previsao(baldeDe("BRL", 300_000, 150_000, 50_000, 25_000));
+  it("⭐ the two installments are SIDE BY SIDE by month and currency, and the sum does not appear", () => {
+
+    data = previsao(bucketOf("BRL", 300_000, 150_000, 50_000, 25_000));
     render(<PrevisaoPanel />);
 
-    expect(celulasDa("2026-10")).toEqual([
+    expect(celulasOf("2026-10")).toEqual([
       "2026-10",
       "BRL",
       "R$ 1.500,00",
@@ -96,43 +96,43 @@ describe("painel de previsão em Métricas", () => {
       "2",
     ]);
 
-    const texto = semNbsp(document.body.textContent ?? "");
-    expect(texto).toContain("One-time value");
-    expect(texto).toContain("New recurring (monthly)");
-    // 3.500 e 1.750 seriam a soma das duas parcelas: ela não existe na tela.
-    expect(texto).not.toContain("R$ 3.500,00");
-    expect(texto).not.toContain("R$ 1.750,00");
+    const text = withoutNbsp(document.body.textContent ?? "");
+    expect(text).toContain("One-time value");
+    expect(text).toContain("New recurring (monthly)");
+
+    expect(text).not.toContain("R$ 3.500,00");
+    expect(text).not.toContain("R$ 1.750,00");
   });
 
-  it("em real continua saindo em real, com centavos", () => {
-    dados = previsao(baldeDe("BRL", 24_990, 12_495));
+  it("in real it continues to come out in real, with cents", () => {
+    data = previsao(bucketOf("BRL", 24_990, 12_495));
     render(<PrevisaoPanel />);
 
-    const texto = semNbsp(document.body.textContent ?? "");
-    expect(texto).toContain("BRL: R$ 124,95 · gross R$ 249,90 · 2 deals");
+    const text = withoutNbsp(document.body.textContent ?? "");
+    expect(text).toContain("BRL: R$ 124,95 · gross R$ 249,90 · 2 deals");
   });
 
-  it("recorrência que não é mensal aparece à parte, com o valor — não vira parcela mensal", () => {
-    dados = {
-      ...previsao(baldeDe("BRL", 100_000, 50_000)),
+  it("recurrence that is not monthly appears separately, with the value — it does not become a monthly installment", () => {
+    data = {
+      ...previsao(bucketOf("BRL", 100_000, 50_000)),
       recorrencia_nao_mensal: [{ moeda: "BRL", bruto_cents: 120_000, ponderado_cents: 60_000, n: 1 }],
     };
     render(<PrevisaoPanel />);
 
-    const texto = semNbsp(document.body.textContent ?? "");
-    expect(texto).toContain("Non-monthly recurring — not included in the monthly projection");
-    expect(texto).toContain("BRL: R$ 1.200,00 · 1 deals");
+    const text = withoutNbsp(document.body.textContent ?? "");
+    expect(text).toContain("Non-monthly recurring — not included in the monthly projection");
+    expect(text).toContain("BRL: R$ 1.200,00 · 1 deals");
   });
 
-  it("⭐ previsão de um recorte avisa na tela (#4322); a completa não ganha aviso", () => {
-    dados = { ...previsao(baldeDe("BRL", 100_000, 50_000)), truncado: true };
+  it("⭐ prediction of a cut notifies on the screen (#4322); the complete one does not receive a warning", () => {
+    data = { ...previsao(bucketOf("BRL", 100_000, 50_000)), truncado: true };
     const { unmount } = render(<PrevisaoPanel />);
     expect(screen.getByTestId("previsao-truncada").textContent).toContain(
       "The values below are partial.",
     );
     unmount();
 
-    dados = previsao(baldeDe("BRL", 100_000, 50_000));
+    data = previsao(bucketOf("BRL", 100_000, 50_000));
     render(<PrevisaoPanel />);
     expect(screen.queryByTestId("previsao-truncada")).toBeNull();
   });

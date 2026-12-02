@@ -1,55 +1,55 @@
-# 5. A unidade de demanda
+# 5. The demand unit
 
-> O objeto central do sistema é o problema, não a pessoa e não a conversa.
+> The central object of the system is the problem, not the person and not the conversation.
 
 ---
 
-# Princípio
+# Principle
 
-## 5.1 A unidade do propósito precisa existir no modelo
+## 5.1 Unity of purpose must exist in the model
 
-O propósito é resolver demandas (capítulo 2). Portanto **a demanda tem que ser uma entidade de primeira classe** — com identidade própria, ciclo de vida e desfecho.
+The purpose is to resolve demands (chapter 2). Therefore **the demand has to be a first-class entity** — with its own identity, life cycle and outcome.
 
-Se ela não existe no modelo de dados, três coisas acontecem, todas silenciosas:
+If it doesn't exist in the data model, three things happen, all silent:
 
-1. **O sistema não consegue medir o próprio propósito**, porque o denominador natural (uma demanda resolvida) não é contável.
-2. **O invariante 4 não pode ser verificado.** "Nenhuma demanda sem próximo passo" exige enumerar demandas abertas. Sem a entidade, você enumera *conversas* abertas — que não é a mesma coisa e erra nos dois sentidos.
-3. **O histórico se fragmenta.** O que aconteceu com um problema fica espalhado entre conversas, canais e responsáveis, e só existe reconstituído na cabeça de quem estava lá.
+1. **The system cannot measure its own purpose**, because the natural denominator (a resolved demand) is not countable.
+2. **Invariant 4 cannot be verified.** "No demand without next step" requires enumerating open demands. Without the entity, you list open *conversations* — which is not the same thing and goes both ways wrong.
+3. **The history is fragmented.** What happened to a problem is spread across conversations, channels and those responsible, and only exists reconstituted in the minds of those who were there.
 
-## 5.2 Por que pessoa e conversa não bastam
+## 5.2 Why people and conversations are not enough
 
-**Pessoa é a errada** porque a mesma pessoa tem vários problemas ao mesmo tempo, com estados e desfechos diferentes. Um cliente com um pedido atrasado e uma dúvida de cobrança não tem "um estado" — tem dois. Modelar por pessoa força o sistema a escolher qual dos dois ele enxerga.
+**Person is the wrong one** because the same person has several problems at the same time, with different states and outcomes. A customer with a late order and a billing question doesn't have "one status" — they have two. Modeling by person forces the system to choose which of the two it sees.
 
-**Conversa é a errada** por três razões:
+**Conversation is wrong** for three reasons:
 
-- Um problema atravessa **vários canais**. Começou no chat, seguiu por e-mail, terminou no telefone: é um problema, três conversas.
-- Uma conversa contém **vários problemas**. A pessoa pergunta do pedido e aproveita para perguntar do plano.
-- A conversa termina quando alguém para de escrever; **o problema termina quando é resolvido.** São eventos diferentes, e a distância entre eles é exatamente onde as demandas morrem sem que ninguém veja.
+- A problem crosses **several channels**. It started in chat, followed by email, ended on the phone: it's a problem, three conversations.
+- A conversation contains **several problems**. The person asks about the request and takes the opportunity to ask about the plan.
+- The conversation ends when someone stops writing; **the problem ends when it is resolved.** They are different events, and the distance between them is exactly where the demands die without anyone seeing.
 
-Uma métrica ancorada em conversa é, além disso, **enganável**: encerrar cedo melhora todos os indicadores por conversa sem resolver nada.
+A conversation-anchored metric is, moreover, **misleading**: ending early improves all metrics per conversation without resolving anything.
 
-## 5.3 Anatomia de uma demanda
+## 5.3 Anatomy of a demand
 
-O conjunto mínimo, e cada campo com sua razão:
+The minimum set, and each field with its reason:
 
-| Elemento | Por quê |
+| Element | Why |
 |---|---|
-| **Identidade** | Referenciável por humano e por sistema |
-| **Solicitante** | Quem tem o problema — não necessariamente quem escreveu |
-| **Abertura** | Quando entrou, e por qual canal e evento |
-| **Assunto / tipo** | Base da agregação e do roteamento |
-| **Estado** | Onde está no ciclo, com transições válidas declaradas |
-| **Dono corrente** | Automação ou pessoa nomeada. **Nunca vazio** |
-| **Próximo passo** | O que acontece a seguir e quando — o invariante 4 vive aqui |
-| **Prazo** | Contra o qual a espera é medida e comunicada |
-| **Desfecho** | Como terminou, incluindo o encerramento pela própria pessoa |
-| **Vínculos** | Conversas, mensagens, registros e ações que pertencem a ela |
+| **Identity** | Human and system referenceable |
+| **Requester** | Who has the problem — not necessarily who wrote it |
+| **Opening** | When did you enter, and through which channel and event |
+| **Subject / type** | Basis of aggregation and routing |
+| **State** | Where is it in the cycle, with valid transitions declared |
+| **Current owner** | Automation or appointed person. **Never empty** |
+| **Next step** | What happens next and when — invariant 4 lives here |
+| **Deadline** | Against which waiting is measured and communicated |
+| **Outcome** | How it ended, including closure by the person themselves |
+| **Links** | Conversations, messages, records and actions that belong to her |
 
-Dois campos merecem atenção especial.
+Two fields deserve special attention.
 
-**Dono nunca é vazio.** Demanda sem dono é a definição operacional de "vai morrer". Se ninguém assumiu, o dono é a automação, e isso é uma decisão registrada — não um vazio que ninguém nota.
+**Owner is never empty.** Ownerless demand is the operational definition of "will die". If no one took over, the automation is the owner, and that is a recorded decision — not a void that no one notices.
 
-**Próximo passo é campo, não é consequência.** Se ele é derivado de outra coisa, ele desaparece nos casos em que a derivação falha, que são exatamente os casos em que ele importa.
+**Next step is field, not consequence.** If it is derived from something else, it disappears in cases where the derivation fails, which are exactly the cases where it matters.
 
 ## 5.4 As cardinalidades
 
@@ -61,45 +61,45 @@ demanda 1 ── N responsável   (ao longo do tempo, com histórico de posse)
 demanda 1 ── 1 desfecho      (terminal, e um só)
 ```
 
-A relação demanda↔conversa é **muitos-para-muitos**, e resistir a isso é a fonte de metade dos problemas de modelagem nesse domínio. Tentar forçar um-para-um obriga a escolher entre perder o problema que atravessa canais ou perder o segundo problema levantado na mesma conversa.
+The demand↔conversation relationship is many-to-many, and resisting this is the source of half the modeling problems in this domain. Trying to force one-to-one forces you to choose between missing the issue that crosses channels or missing the second issue raised in the same conversation.
 
-## 5.5 Desfechos, e o encerramento pelo cliente
+## 5.5 Outcomes, and closure by the client
 
-Os desfechos precisam ser **enumerados e terminais**. E a lista precisa incluir os que não são vitória:
+The outcomes need to be **enumerated and terminal**. And the list needs to include the non-win ones:
 
 - Resolvido
-- Convertido (quando o desfecho é comercial)
-- Não procede / fora de escopo
-- **Encerrado pela pessoa** — ela decidiu que acabou
-- Perdido / desistência
-- Expirado sem resposta
+- Converted (when the outcome is commercial)
+- Not applicable / out of scope
+- **Terminated by the person** — they decided it was over
+- Lost / withdrawal
+- Expired no response
 
-O quarto item é o mais importante e o mais esquecido. **O sistema não pode ser o único a decidir que uma demanda acabou.** Se pudesse, ele fecharia por conveniência: encerrar por inatividade é a forma mais fácil de melhorar todos os números sem melhorar nada.
+The fourth item is the most important and the most forgotten. **The system cannot be the only one to decide that a demand has ended.** If it could, it would close it for convenience: closing due to inactivity is the easiest way to improve all the numbers without improving anything.
 
-Já "expirado sem resposta" é um desfecho **legítimo e ruim**. Deve ser contável e vigiado. Um sistema onde essa contagem é zero não está saudável — está mal instrumentado.
+"Expired without response" is a **legitimate and bad** outcome. It must be countable and monitored. A system where this count is zero is not healthy — it is poorly instrumented.
 
-## 5.6 Como migrar sem parar tudo
+## 5.6 How to migrate everything without stopping
 
-Introduzir a entidade de demanda num sistema que já roda sobre pessoa e conversa. O caminho de menor risco, em quatro passos:
+Introduce the demand entity into a system that already revolves around person and conversation. The lowest risk path, in four steps:
 
-**1. Criar a entidade ao lado, sem tirar nada.** Ela nasce apontando para o que já existe. Nada quebra.
+**1. Create the entity next door, without taking anything away.** It is born pointing to what already exists. Nothing breaks.
 
-**2. Derivar o passado por regra explícita.** Uma demanda por conversa com desfecho conhecido, uma por caso já aberto. A regra fica escrita: histórico derivado por regra é honesto; histórico derivado por adivinhação vira dado que ninguém sabe se pode usar.
+**2. Derive the past by explicit rule.** One demand for conversation with a known outcome, one per case already open. The rule is written: history derived by rule is honest; history derived by divination becomes data that no one knows if they can use.
 
-**3. Passar a criar no ponto de entrada real.** Toda demanda nova nasce da entidade, e não é mais derivada. A partir daqui os números novos são confiáveis.
+**3. Start creating at the real entry point.** Every new demand is born from the entity, and is no longer derived. From here on, the new numbers are reliable.
 
-**4. Migrar os consumidores um a um** — invariante 4, painéis, índice de atrito. E só então a conversa deixa de ser tratada como unidade.
+**4. Migrate consumers one by one** — invariant 4, panels, attrition index. And only then does the conversation stop being treated as a unit.
 
-O erro a evitar é o passo 2 com adivinhação. Um histórico reconstruído por heurística contamina todas as comparações futuras, e ninguém vai lembrar disso daqui a seis meses ao comparar dois trimestres.
+The mistake to avoid is step 2 with guessing. A history reconstructed by heuristics contaminates all future comparisons, and no one will remember this six months from now when comparing two quarters.
 
 ---
 
-# Aplicação de referência — DeskcommCRM
+# Reference application — DeskcommCRM
 
-**O que já existe:** contatos e leads como entidades; conversas e mensagens; estágios de funil com máquina de transições; linha do tempo de atividades por lead; e **casos** — que hoje modelam o atendimento humano aberto a partir de um handoff.
+**What already exists:** contacts and leads as entities; conversations and messages; pipeline stages with transitions machine; timeline of activities per lead; and **cases** — which today model open human care based on a handoff.
 
-**O caso é o embrião certo.** Ele já tem abertura, dono, estado, vínculo com conversa e desfecho. O que falta para ele ser a unidade de demanda: nascer de **toda** entrada — não só de handoff —, aceitar mais de uma conversa e mais de um canal, e ter o próximo passo e o prazo como campos próprios.
+**The case is the right embryo.** It already has an opening, owner, state, link with conversation and outcome. What's missing for it to be the unit of demand: be born from **all** input — not just handoff —, accept more than one conversation and more than one channel, and have the next step and the deadline as their own fields.
 
-**No desenho original isto já estava previsto.** O diagrama traz "Jornada do Problema" acima de "Jornada do Cliente" — e a de cima ficou em branco. O sistema modelou a jornada do cliente (conhece → interesse → contato → relacionamento → fechamento) e ainda não modelou a jornada do problema, que é a que o propósito promete resolver.
+**In the original design this was already foreseen.** The diagram has "Problem Journey" above "Customer Journey" — and the top one was left blank. The system has modeled the customer journey (knowledge → interest → contact → relationship → closure) and has not yet modeled the problem journey, which is what the purpose promises to solve.
 
-**Dependências:** o denominador do Índice de Atrito (capítulo 3) e a verificação do invariante 4 dependem desta entidade. É a mudança de maior porte do manual, e é a que fica mais cara a cada mês — todo consumidor novo escrito sobre "conversa" é mais um a migrar depois.
+**Dependencies:** the denominator of the Friction Index (chapter 3) and the verification of invariant 4 depend on this entity. It's the biggest change in the manual, and it's the one that gets more expensive every month — every new consumer writing about "conversation" is another one to migrate later.

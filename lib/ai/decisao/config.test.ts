@@ -12,54 +12,54 @@ import {
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ADMIN = "22222222-2222-4222-8222-222222222222";
-const ACEITE = { em: "2026-09-23T12:00:00.000Z", por: ADMIN };
+const CONSENT = { em: "2026-09-23T12:00:00.000Z", por: ADMIN };
 
 describe("lerConfigDoJev", () => {
-  it("sem nada gravado, desligado em observação", () => {
-    const desligado = { ligado: false, modo: "observacao", modo_roteador: "comparacao", origem: "typesafe", aceite: null };
-    expect(lerConfigDoJev({})).toEqual(desligado);
-    expect(lerConfigDoJev(null)).toEqual(desligado);
+  it("without stored settings, disabled in observation mode", () => {
+    const off = { ligado: false, modo: "observacao", modo_roteador: "comparacao", origem: "typesafe", aceite: null };
+    expect(lerConfigDoJev({})).toEqual(off);
+    expect(lerConfigDoJev(null)).toEqual(off);
   });
 
-  it("a origem ausente é o caminho de sempre (TypeSafe direto), e a gravada é lida", () => {
-    expect(lerConfigDoJev({ jev: { ligado: true, aceite: ACEITE } }).origem).toBe("typesafe");
-    expect(lerConfigDoJev({ jev: { ligado: true, aceite: ACEITE, origem: "openrouter" } }).origem).toBe("openrouter");
-    // Valor de uma versão mais nova (ou JSON torto) NÃO vira uma origem que não
-    // sabe montar URL: o `z.enum` recusa a config inteira e ela cai no desligado.
-    expect(lerConfigDoJev({ jev: { ligado: true, aceite: ACEITE, origem: "outra" } }).origem).toBe("typesafe");
-    expect(lerConfigDoJev({ jev: { ligado: true, aceite: ACEITE, origem: "outra" } }).ligado).toBe(false);
+  it("an absent origin uses the existing direct-TypeSafe path; a stored origin is read", () => {
+    expect(lerConfigDoJev({ jev: { ligado: true, aceite: CONSENT } }).origem).toBe("typesafe");
+    expect(lerConfigDoJev({ jev: { ligado: true, aceite: CONSENT, origem: "openrouter" } }).origem).toBe("openrouter");
+
+
+    expect(lerConfigDoJev({ jev: { ligado: true, aceite: CONSENT, origem: "outra" } }).origem).toBe("typesafe");
+    expect(lerConfigDoJev({ jev: { ligado: true, aceite: CONSENT, origem: "outra" } }).ligado).toBe(false);
   });
 
-  it("lê o que foi gravado", () => {
-    const c = lerConfigDoJev({ jev: { ligado: true, modo: "decide", aceite: ACEITE } });
+  it("reads stored settings", () => {
+    const c = lerConfigDoJev({ jev: { ligado: true, modo: "decide", aceite: CONSENT } });
     expect(c.ligado).toBe(true);
     expect(c.modo).toBe("decide");
   });
 
   it.each([
-    ["modo desconhecido", { ligado: true, modo: "turbo", aceite: ACEITE }],
-    ["ligado não-booleano", { ligado: "sim", aceite: ACEITE }],
+    ["modo desconhecido", { ligado: true, modo: "turbo", aceite: CONSENT }],
+    ["ligado não-booleano", { ligado: "sim", aceite: CONSENT }],
     ["aceite torto", { ligado: true, aceite: { em: "ontem", por: "eu" } }],
     ["jev não é objeto", "ligado"],
-    // LGPD: ligar manda a mensagem do cliente para fora do país. Sem o aceite
-    // do administrador, o JSON não liga nada — mesmo que diga `ligado: true`.
+
+
     ["ligado sem aceite", { ligado: true }],
-    // Não é "uma tarefa ruim": o contêiner delas nem é objeto (ver `./config.ts`).
-    ["tarefas não é objeto", { ligado: true, aceite: ACEITE, tarefas: "clima" }],
-    ["tarefas é lista", { ligado: true, aceite: ACEITE, tarefas: [{ estado: "decidindo" }] }],
-  ])("%s → desligado, sem lançar", (_caso, jev) => {
+
+    ["tarefas não é objeto", { ligado: true, aceite: CONSENT, tarefas: "clima" }],
+    ["tarefas é lista", { ligado: true, aceite: CONSENT, tarefas: [{ estado: "decidindo" }] }],
+  ])("%s → disabled without throwing", (_case, jev) => {
     expect(lerConfigDoJev({ jev }).ligado).toBe(false);
   });
 });
 
-type Linha = { settings: Record<string, unknown> } | null;
+type Row = { settings: Record<string, unknown> } | null;
 
-function adminFalso(linha: Linha, gravaLinhas = true) {
-  const filtros: Array<[string, unknown]> = [];
+function fakeAdmin(row: Row, writeRows = true) {
+  const filters: Array<[string, unknown]> = [];
   const updates: Array<Record<string, unknown>> = [];
   const admin = {
-    from: (tabela: string) => {
-      expect(tabela).toBe("organizations");
+    from: (table: string) => {
+      expect(table).toBe("organizations");
       let op: "select" | "update" = "select";
       const chain = {
         select: () => chain,
@@ -68,47 +68,47 @@ function adminFalso(linha: Linha, gravaLinhas = true) {
           updates.push(patch);
           return chain;
         },
-        eq: (coluna: string, valor: unknown) => {
-          filtros.push([coluna, valor]);
+        eq: (column: string, value: unknown) => {
+          filters.push([column, value]);
           return chain;
         },
         maybeSingle: async () =>
           op === "update"
-            ? { data: gravaLinhas ? { settings: updates.at(-1)?.settings } : null, error: null }
-            : { data: linha, error: null },
+            ? { data: writeRows ? { settings: updates.at(-1)?.settings } : null, error: null }
+            : { data: row, error: null },
       };
       return chain;
     },
   };
-  return { admin: admin as unknown as Parameters<typeof gravarConfigDoJev>[0]["admin"], filtros, updates };
+  return { admin: admin as unknown as Parameters<typeof gravarConfigDoJev>[0]["admin"], filtros: filters, updates };
 }
 
 describe("gravarConfigDoJev", () => {
-  it("mescla sem apagar as outras chaves de settings", async () => {
-    const f = adminFalso({ settings: { branding: { nome: "X" }, llm: { provider: "anthropic" } } });
+  it("merges without deleting other settings keys", async () => {
+    const f = fakeAdmin({ settings: { branding: { nome: "X" }, llm: { provider: "anthropic" } } });
     const r = await gravarConfigDoJev({
       admin: f.admin,
       orgId: ORG,
       actorUserId: ADMIN,
-      mudanca: { ligado: true, aceite: ACEITE },
+      mudanca: { ligado: true, aceite: CONSENT },
       agora: new Date("2026-09-23T13:00:00.000Z"),
     });
 
     expect(r.ok).toBe(true);
-    const gravado = f.updates[0]!.settings as Record<string, unknown>;
-    expect(gravado.branding).toEqual({ nome: "X" });
-    expect(gravado.llm).toEqual({ provider: "anthropic" });
-    expect(gravado.jev).toMatchObject({
+    const recorded = f.updates[0]!.settings as Record<string, unknown>;
+    expect(recorded.branding).toEqual({ nome: "X" });
+    expect(recorded.llm).toEqual({ provider: "anthropic" });
+    expect(recorded.jev).toMatchObject({
       ligado: true,
       modo: "observacao",
-      aceite: ACEITE,
+      aceite: CONSENT,
       alterado_em: "2026-09-23T13:00:00.000Z",
       alterado_por: ADMIN,
     });
   });
 
-  it("toda leitura e escrita é cercada pela organização da sessão", async () => {
-    const f = adminFalso({ settings: {} });
+  it("all reads and writes are scoped to the session organization", async () => {
+    const f = fakeAdmin({ settings: {} });
     await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { modo: "decide" } });
     expect(f.filtros).toEqual([
       ["id", ORG],
@@ -116,166 +116,166 @@ describe("gravarConfigDoJev", () => {
     ]);
   });
 
-  it("recusa ligar sem aceite, e não grava nada", async () => {
-    const f = adminFalso({ settings: {} });
+  it("refuses enabling without consent and writes nothing", async () => {
+    const f = fakeAdmin({ settings: {} });
     const r = await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { ligado: true } });
     expect(r).toEqual({ ok: false, motivo: "config_invalida" });
     expect(f.updates).toEqual([]);
   });
 
-  it("zero linha gravada não vira sucesso", async () => {
-    const f = adminFalso({ settings: {} }, false);
+  it("zero written rows does not become success", async () => {
+    const f = fakeAdmin({ settings: {} }, false);
     const r = await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { modo: "decide" } });
     expect(r).toEqual({ ok: false, motivo: "escrita_recusada" });
   });
 
-  it("organização inexistente não é criada", async () => {
-    const f = adminFalso(null);
+  it("does not create a nonexistent organization", async () => {
+    const f = fakeAdmin(null);
     const r = await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { modo: "decide" } });
     expect(r).toEqual({ ok: false, motivo: "leitura_falhou" });
     expect(f.updates).toEqual([]);
   });
 });
 
-describe("lerConfigDoJev — por tarefa", () => {
-  const LIGADO = { ligado: true, modo: "decide", aceite: ACEITE };
-  const GRAVADA = { estado: "decidindo", alterado_em: "2026-09-24T10:00:00.000Z", alterado_por: ADMIN };
-  const LIXO = [
+describe("lerConfigDoJev — per task", () => {
+  const ENABLED = { ligado: true, modo: "decide", aceite: CONSENT };
+  const STORED = { estado: "decidindo", alterado_em: "2026-09-24T10:00:00.000Z", alterado_por: ADMIN };
+  const GARBAGE = [
     ["estado desconhecido", { estado: "turbo" }],
     ["carimbo torto", { estado: "decidindo", alterado_por: "eu" }],
     ["tarefa não é objeto", "decidindo"],
     ["tarefa nula", null],
   ] as const;
 
-  it.each(idDaTarefaSchema.options.flatMap((id) => LIXO.map(([caso, lixo]) => [id, caso, lixo] as const)))(
-    "%s com %s: só ela cai (desligada), o interruptor, o `modo` e as outras ficam de pé",
-    (id, _caso, lixo) => {
-      const outras = Object.fromEntries(idDaTarefaSchema.options.filter((o) => o !== id).map((o) => [o, GRAVADA]));
-      const c = lerConfigDoJev({ jev: { ...LIGADO, tarefas: { ...outras, [id]: lixo } } });
+  it.each(idDaTarefaSchema.options.flatMap((id) => GARBAGE.map(([caseValue, garbage]) => [id, caseValue, garbage] as const)))(
+    "%s with %s: only that task is disabled; switch, `modo` and other tasks remain",
+    (id, _case, garbage) => {
+      const otherItems = Object.fromEntries(idDaTarefaSchema.options.filter((o) => o !== id).map((o) => [o, STORED]));
+      const c = lerConfigDoJev({ jev: { ...ENABLED, tarefas: { ...otherItems, [id]: garbage } } });
       expect(c.ligado).toBe(true);
       expect(c.modo).toBe("decide");
-      expect(c.aceite).toEqual(ACEITE);
-      expect(c.tarefas).toEqual({ ...outras, [id]: { estado: "desligada" } });
+      expect(c.aceite).toEqual(CONSENT);
+      expect(c.tarefas).toEqual({ ...otherItems, [id]: { estado: "desligada" } });
     },
   );
 
-  it("a tarefa ruim não leva a boa junto: chave de versão mais nova é descartada, o clima fica", () => {
+  it("a bad task does not remove a good one: newer-version key discarded, sentiment retained", () => {
     const c = lerConfigDoJev({
-      jev: { ...LIGADO, tarefas: { clima: { estado: "observando" }, futura: { estado: "decidindo" } } },
+      jev: { ...ENABLED, tarefas: { clima: { estado: "observando" }, futura: { estado: "decidindo" } } },
     });
     expect(c.tarefas).toEqual({ clima: { estado: "observando" } });
   });
 
-  it("o aceite da onda 1 (sem alcance nem versão) continua valendo", () => {
-    expect(lerConfigDoJev({ jev: LIGADO }).aceite).toEqual(ACEITE);
-    expect(lerConfigDoJev({ jev: { ...LIGADO, aceite: { ...ACEITE, alcance: "mensagem", versao: 1 } } }).ligado).toBe(
+  it("wave 1 consent without scope or version remains valid", () => {
+    expect(lerConfigDoJev({ jev: ENABLED }).aceite).toEqual(CONSENT);
+    expect(lerConfigDoJev({ jev: { ...ENABLED, aceite: { ...CONSENT, alcance: "mensagem", versao: 1 } } }).ligado).toBe(
       true,
     );
   });
 });
 
-describe("gravarConfigDoJev — mescla profunda de `tarefas`", () => {
-  const GRAVADA = { estado: "decidindo", alterado_em: "2026-09-24T10:00:00.000Z", alterado_por: ADMIN };
-  const AGORA = new Date("2026-09-25T13:00:00.000Z");
+describe("gravarConfigDoJev — deep `tarefas` merge", () => {
+  const STORED = { estado: "decidindo", alterado_em: "2026-09-24T10:00:00.000Z", alterado_por: ADMIN };
+  const NOW = new Date("2026-09-25T13:00:00.000Z");
 
-  it("mudar o interruptor não apaga o estado de nenhuma tarefa", async () => {
-    const f = adminFalso({ settings: { jev: { ligado: true, modo: "decide", aceite: ACEITE, tarefas: { clima: GRAVADA } } } });
-    const r = await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { ligado: false }, agora: AGORA });
+  it("changing the switch does not erase any task state", async () => {
+    const f = fakeAdmin({ settings: { jev: { ligado: true, modo: "decide", aceite: CONSENT, tarefas: { clima: STORED } } } });
+    const r = await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { ligado: false }, agora: NOW });
     expect(r.ok).toBe(true);
     const jev = (f.updates[0]!.settings as { jev: Record<string, unknown> }).jev;
     expect(jev.ligado).toBe(false);
-    expect(jev.tarefas).toEqual({ clima: GRAVADA });
+    expect(jev.tarefas).toEqual({ clima: STORED });
   });
 
-  it("mudar uma tarefa carimba só ela, e o clima espelha no `modo` (o que a imagem anterior lê)", async () => {
-    const f = adminFalso({ settings: { jev: { ligado: true, modo: "observacao", aceite: ACEITE } } });
+  it("changing a task stamps only it; sentiment mirrors `modo` for the previous image", async () => {
+    const f = fakeAdmin({ settings: { jev: { ligado: true, modo: "observacao", aceite: CONSENT } } });
     await gravarConfigDoJev({
       admin: f.admin,
       orgId: ORG,
       actorUserId: ADMIN,
       mudanca: { tarefas: { clima: "decidindo" } },
-      agora: AGORA,
+      agora: NOW,
     });
     const jev = (f.updates[0]!.settings as { jev: Record<string, unknown> }).jev;
     expect(jev.modo).toBe("decide");
     expect(jev.tarefas).toEqual({
-      clima: { estado: "decidindo", alterado_em: AGORA.toISOString(), alterado_por: ADMIN },
+      clima: { estado: "decidindo", alterado_em: NOW.toISOString(), alterado_por: ADMIN },
     });
   });
 
-  it("o `modo` da onda 1 também grava a tarefa do clima", async () => {
-    const f = adminFalso({ settings: { jev: { ligado: true, modo: "decide", aceite: ACEITE, tarefas: { clima: GRAVADA } } } });
-    await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { modo: "observacao" }, agora: AGORA });
+  it("wave 1 `modo` also writes the sentiment task", async () => {
+    const f = fakeAdmin({ settings: { jev: { ligado: true, modo: "decide", aceite: CONSENT, tarefas: { clima: STORED } } } });
+    await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { modo: "observacao" }, agora: NOW });
     const jev = (f.updates[0]!.settings as { jev: Record<string, unknown> }).jev;
     expect(jev.modo).toBe("observacao");
     expect(jev.tarefas).toMatchObject({ clima: { estado: "observando" } });
   });
 
-  it("desligar só o clima não inventa um `modo`: a imagem anterior segue com o de antes", async () => {
-    const f = adminFalso({ settings: { jev: { ligado: true, modo: "decide", aceite: ACEITE } } });
+  it("disabling only sentiment does not invent `modo`: the previous image retains the old value", async () => {
+    const f = fakeAdmin({ settings: { jev: { ligado: true, modo: "decide", aceite: CONSENT } } });
     await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { tarefas: { clima: "desligada" } } });
     const jev = (f.updates[0]!.settings as { jev: Record<string, unknown> }).jev;
     expect(jev.modo).toBe("decide");
     expect(jev.tarefas).toMatchObject({ clima: { estado: "desligada" } });
   });
 
-  it("mudar uma tarefa nunca apaga outra (a mescla, com uma segunda tarefa de mentira)", () => {
-    const gravada: TarefaGravada = { estado: "desligada", alterado_em: "2026-09-24T10:00:00.000Z", alterado_por: ADMIN };
-    const tarefas = { clima: gravada, segunda: gravada };
-    const atual = { ...lerConfigDoJev({ jev: { ligado: true, modo: "decide", aceite: ACEITE } }), tarefas };
-    const proxima = mesclar(atual, { tarefas: { clima: "observando" } }, { em: AGORA.toISOString(), por: ADMIN });
-    expect(proxima).toMatchObject({
+  it("changing one task never erases another (merge with a second fake task)", () => {
+    const stored: TarefaGravada = { estado: "desligada", alterado_em: "2026-09-24T10:00:00.000Z", alterado_por: ADMIN };
+    const tasks = { clima: stored, segunda: stored };
+    const current = { ...lerConfigDoJev({ jev: { ligado: true, modo: "decide", aceite: CONSENT } }), tarefas: tasks };
+    const nextValue = mesclar(current, { tarefas: { clima: "observando" } }, { em: NOW.toISOString(), por: ADMIN });
+    expect(nextValue).toMatchObject({
       modo: "observacao",
-      tarefas: { clima: { estado: "observando", alterado_em: AGORA.toISOString() }, segunda: gravada },
+      tarefas: { clima: { estado: "observando", alterado_em: NOW.toISOString() }, segunda: stored },
     });
   });
 
-  const pares = idDaTarefaSchema.options.flatMap((a) =>
+  const pairs = idDaTarefaSchema.options.flatMap((a) =>
     idDaTarefaSchema.options.filter((b) => b !== a).map((b) => [a, b] as const),
   );
-  it.skipIf(pares.length === 0)("mudar uma tarefa nunca apaga outra", async () => {
-    for (const [mudada, outra] of pares) {
-      const f = adminFalso({
-        settings: { jev: { ligado: true, aceite: ACEITE, tarefas: { [outra]: GRAVADA } } },
+  it.skipIf(pairs.length === 0)("changing one task never erases another", async () => {
+    for (const [changed, other] of pairs) {
+      const f = fakeAdmin({
+        settings: { jev: { ligado: true, aceite: CONSENT, tarefas: { [other]: STORED } } },
       });
       await gravarConfigDoJev({
         admin: f.admin,
         orgId: ORG,
         actorUserId: ADMIN,
-        mudanca: { tarefas: { [mudada]: "observando" } },
-        agora: AGORA,
+        mudanca: { tarefas: { [changed]: "observando" } },
+        agora: NOW,
       });
       const jev = (f.updates[0]!.settings as { jev: { tarefas: Record<string, unknown> } }).jev;
-      expect(jev.tarefas[outra], `mudar ${mudada} apagou ${outra}`).toEqual(GRAVADA);
+      expect(jev.tarefas[other], `mudar ${changed} apagou ${other}`).toEqual(STORED);
     }
   });
 
-  it("a tarefa de uma versão mais nova sobrevive à escrita desta (o rollback que mexe no Jev)", async () => {
-    const DA_VERSAO_NOVA = { estado: "desligada", campo_novo: 1 };
-    const casos: Array<[MudancaDaConfig, string]> = [
+  it("a newer-version task survives writes from this version (rollback editing Jev)", async () => {
+    const FROM_NEW_VERSION = { estado: "desligada", campo_novo: 1 };
+    const cases: Array<[MudancaDaConfig, string]> = [
       [{ ligado: false }, "decidindo"],
       [{ tarefas: { clima: "observando" } }, "observando"],
     ];
-    for (const [mudanca, clima] of casos) {
-      const f = adminFalso({
-        settings: { jev: { ligado: true, modo: "decide", aceite: ACEITE, tarefas: { clima: GRAVADA, futura: DA_VERSAO_NOVA } } },
+    for (const [change, sentiment] of cases) {
+      const f = fakeAdmin({
+        settings: { jev: { ligado: true, modo: "decide", aceite: CONSENT, tarefas: { clima: STORED, futura: FROM_NEW_VERSION } } },
       });
-      const r = await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca, agora: AGORA });
+      const r = await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: change, agora: NOW });
       expect(r.ok).toBe(true);
       const jev = (f.updates[0]!.settings as { jev: { tarefas: Record<string, unknown> } }).jev;
-      expect(jev.tarefas.futura, `${JSON.stringify(mudanca)} apagou a tarefa da versão nova`).toEqual(DA_VERSAO_NOVA);
-      expect(jev.tarefas.clima).toMatchObject({ estado: clima });
+      expect(jev.tarefas.futura, `${JSON.stringify(change)} apagou a tarefa da versão nova`).toEqual(FROM_NEW_VERSION);
+      expect(jev.tarefas.clima).toMatchObject({ estado: sentiment });
     }
   });
 
-  it("nada de tarefa gravada, nada de `tarefas` escrito", async () => {
-    const f = adminFalso({ settings: {} });
-    await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { ligado: true, aceite: ACEITE } });
+  it("no stored task means no `tarefas` write", async () => {
+    const f = fakeAdmin({ settings: {} });
+    await gravarConfigDoJev({ admin: f.admin, orgId: ORG, actorUserId: ADMIN, mudanca: { ligado: true, aceite: CONSENT } });
     expect((f.updates[0]!.settings as { jev: Record<string, unknown> }).jev).not.toHaveProperty("tarefas");
   });
 });
 
-const schemaDaOnda1 = z
+const wave1Schema = z
   .object({
     ligado: z.boolean().default(false),
     modo: z.enum(["observacao", "decide"]).default("observacao"),
@@ -285,28 +285,28 @@ const schemaDaOnda1 = z
   })
   .refine((c) => !c.ligado || c.aceite !== null);
 
-describe("rollback para a imagem da onda 1", () => {
-  it("a imagem anterior lê o que esta grava: ligada, no mesmo `modo`, sem erro", async () => {
-    const f = adminFalso({ settings: {} });
+describe("rollback to the wave 1 image", () => {
+  it("the previous image reads this write: enabled, same `modo`, no error", async () => {
+    const f = fakeAdmin({ settings: {} });
     await gravarConfigDoJev({
       admin: f.admin,
       orgId: ORG,
       actorUserId: ADMIN,
-      mudanca: { ligado: true, aceite: { ...ACEITE, alcance: "mensagem" }, tarefas: { clima: "decidindo" } },
+      mudanca: { ligado: true, aceite: { ...CONSENT, alcance: "mensagem" }, tarefas: { clima: "decidindo" } },
     });
-    const gravado = (f.updates[0]!.settings as { jev: unknown }).jev;
-    const naImagemVelha = schemaDaOnda1.safeParse(gravado);
-    expect(naImagemVelha.success).toBe(true);
-    expect(naImagemVelha.data).toMatchObject({ ligado: true, modo: "decide", aceite: ACEITE });
-    // O que ela não conhece, ela descarta — não recusa.
-    expect(naImagemVelha.data).not.toHaveProperty("tarefas");
+    const recorded = (f.updates[0]!.settings as { jev: unknown }).jev;
+    const inOldImage = wave1Schema.safeParse(recorded);
+    expect(inOldImage.success).toBe(true);
+    expect(inOldImage.data).toMatchObject({ ligado: true, modo: "decide", aceite: CONSENT });
+
+    expect(inOldImage.data).not.toHaveProperty("tarefas");
   });
 
-  it("o primeiro clique na imagem velha apaga `tarefas`; de volta nesta, o clima vale o `modo` que ela gravou", () => {
-    const antes = { ligado: true, modo: "decide", aceite: ACEITE, tarefas: { clima: { estado: "decidindo" } } };
-    // A gravação da onda 1: lê com o schema dela e espalha a mudança por cima.
-    const peloCartaoVelho = { ...schemaDaOnda1.parse(antes), modo: "observacao" };
-    const c = lerConfigDoJev({ jev: peloCartaoVelho });
+  it("the first click on the old image removes `tarefas`; returning uses its stored sentiment `modo`", () => {
+    const before = { ligado: true, modo: "decide", aceite: CONSENT, tarefas: { clima: { estado: "decidindo" } } };
+
+    const byOldCard = { ...wave1Schema.parse(before), modo: "observacao" };
+    const c = lerConfigDoJev({ jev: byOldCard });
     expect(c.tarefas).toBeUndefined();
     expect(c.modo).toBe("observacao");
     expect(c.ligado).toBe(true);

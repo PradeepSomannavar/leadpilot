@@ -1,6 +1,6 @@
 import { currentExecutionBoundary, currentExecutionJob } from '@/lib/atendimento/fronteira-server';
 import { claimOfJob } from '@/lib/agent-engine/queue/claim';
-/** Tools MCP habilitadas NA TELA entrando no turno do engine (Fase 2B-tools). */
+
 import type { Tool } from 'ai';
 
 import { carregarServidorMcpExternoDoTurno } from '@/lib/mcp/servidor-externo/carregar';
@@ -23,31 +23,22 @@ import type { CrmEdgeConfig } from './mcp-client';
 import type { PublishedAgentConfig } from '../../agent/agent-config';
 import type { EfeitoDasEscrituras } from '@/lib/ai/runtime/efeito-das-escritas';
 
-/** Tools do catálogo que jamais entram num turno do engine (ver doc acima). */
+
 export const BLOCKED_TOOL_IDS: ReadonlySet<string> = IDS_DO_HARNESS;
 
 export interface McpTurnTools {
   tools: Record<string, Tool>;
-  /** ids efetivamente montados (para o log do turno — auditável). */
+
   toolIds: string[];
-  /**
-   * Capacidades ligadas que ficaram FORA porque a nativa do turno faz o mesmo
-   * (`COBERTA_PELA_NATIVA`).
-   */
+
   cobertasPelaNativa: string[];
-  /** revoga o token efêmero — chamar no fim do turno (caminho feliz). */
+
   cleanup: () => Promise<void>;
-  /**
-   * Nomes, em `tools`, das remotas do servidor MCP externo montadas como
-   * LEITURA — quem decide é `definirFerramentasRemotas`, e a ponte só anota o …
-   */
+
   leiturasRemotas: ReadonlySet<string>;
 }
 
-/**
- * O que conta como "o turno tem ferramenta do catálogo" para `turnoProjeta`: as
- * montadas E as cobertas pela nativa.
- */
+
 export function idsDoCatalogoQueContamParaAProjecao(
   mcp: Pick<McpTurnTools, 'toolIds' | 'cobertasPelaNativa'>,
 ): string[] {
@@ -56,32 +47,23 @@ export function idsDoCatalogoQueContamParaAProjecao(
 
 export async function buildMcpTurnTools(
   cfg: CrmEdgeConfig,
-  /**
-   * `contactId`: o contato do turno — ver `contatoDoTurno` em `lib/ai/runtime/tools.ts`.
-   * Obrigatório de propósito:
-   */
+
   ids: {
     organizationId: string;
     jobId: string;
     contactId: string | null;
-    /** A conversa do turno — o canal que o servidor MCP externo recebe (#2147). */
+
     conversationId?: string | null;
   },
   agentConfig: PublishedAgentConfig,
   log: Logger,
   options?: {
     readOnly: boolean;
-    /**
-     * O PREDICADO ÚNICO do efeito do turno (#3333): esta função é quem alimenta, porque é
-     * a ponte que executa a escrita e decide o desfecho.
-     */
+
     efeitos?: EfeitoDasEscrituras;
-    /**
-     * As ferramentas NATIVAS que este turno tem. A do catálogo que uma delas
-     * cobre (`COBERTA_PELA_NATIVA`) não é montada.
-     */
+
     nativasDoTurno?: readonly string[];
-    /** Ver `remotasSoLeitura` em `pickToolsFromMcp` (a mão do Operador no assistido). */
+
     remotasSoLeitura?: boolean;
   },
 ): Promise<McpTurnTools | null> {
@@ -92,21 +74,21 @@ export async function buildMcpTurnTools(
   const allowed = callbackFiltered.filter((id) => !BLOCKED_TOOL_IDS.has(id));
   const blocked = agentConfig.toolIds.filter((id) => BLOCKED_TOOL_IDS.has(id));
   if (blocked.length > 0) {
-    // A tela não oferece mais estas capacidades (a rota serve `marcavel:
+
     log.warn('tools MCP bloqueadas no turno do engine (envio/handoff são do harness)', {
       blocked_tool_ids: blocked,
       motivos: blocked.map((id) => motivoDoHarness(id)),
     });
   }
-  // O early-return abaixo continua sobre `allowed` sem o corte: a ponte injeta as
-  // ferramentas de proposta mesmo com a lista vazia, e o corte não pode mudar isso.
-  const nativas = new Set(options?.nativasDoTurno ?? []);
-  const cobertas = allowed.filter((id) => {
+
+
+  const nativeTools = new Set(options?.nativasDoTurno ?? []);
+  const covered = allowed.filter((id) => {
     const c = COBERTA_PELA_NATIVA[id];
-    return c !== undefined && nativas.has(c.nativa);
+    return c !== undefined && nativeTools.has(c.nativa);
   });
-  if (cobertas.length > 0) {
-    log.info('capacidades do catálogo cobertas pela nativa — fora do turno', { cobertas });
+  if (covered.length > 0) {
+    log.info('capacidades do catálogo cobertas pela nativa — fora do turno', { cobertas: covered });
   }
   if (allowed.length === 0) {
     return null;
@@ -130,16 +112,16 @@ export async function buildMcpTurnTools(
       : {}),
     organizationId: ids.organizationId,
     role: 'ai_operator',
-    // `agent_id` explícito porque é ele que vai para colunas com FK (atividade
-    // da timeline); `id` continua sendo a identidade de correlação do audit.
+
+
     actor: {
       type: 'ai_agent',
       id: agentConfig.agentId,
       agent_id: agentConfig.agentId,
       role: 'ai_operator',
       api_token_id: ephemeral.id,
-      // Doc 301 = B: no assistido, o que a IA mexe vai marcado no evento, e o
-      // motor de automação segura as ações que falam com o cliente.
+
+
       ...(agentConfig.operationMode === 'assisted' ? { operation_mode: 'assisted' as const } : {}),
     },
     apiTokenId: ephemeral.id,
@@ -155,11 +137,11 @@ export async function buildMcpTurnTools(
       ? ['mcp:read', 'actor:ai_agent']
       : ['mcp:read', 'mcp:write', 'actor:ai_agent'],
   };
-  // O engine não usa o sinal de handoff da ponte (a tool está bloqueada) — dummy.
+
   const handoffSignal: RuntimeHandoffSignal = { triggered: false };
 
-  // #2147 — servidor MCP externo registrado pela instalação.
-  const servidorExterno = await carregarServidorMcpExternoDoTurno(
+
+  const externalServer = await carregarServidorMcpExternoDoTurno(
     cfg.supabase,
     ids.organizationId,
     allowed,
@@ -178,8 +160,8 @@ export async function buildMcpTurnTools(
     },
   );
 
-  // Servidores MCP DO AGENTE (migration 9095) — mesma carga do runtime nativo.
-  const servidoresDoAgente = await carregarServidoresDoAgenteNoTurno(
+
+  const agentServers = await carregarServidoresDoAgenteNoTurno(
     cfg.supabase,
     ids.organizationId,
     agentConfig.agentId,
@@ -191,12 +173,12 @@ export async function buildMcpTurnTools(
     },
   );
 
-  const leiturasRemotas = new Set<string>();
+  const remoteReads = new Set<string>();
   const tools = pickToolsFromMcp({
     supabase: cfg.supabase,
     ctx,
     auth,
-    toolIds: allowed.filter((id) => !cobertas.includes(id)),
+    toolIds: allowed.filter((id) => !covered.includes(id)),
     handoffToolEnabled: false,
     proposalAiDraftEnabled: agentConfig.proposalAiDraftEnabled,
     handoffSignal,
@@ -206,20 +188,20 @@ export async function buildMcpTurnTools(
     modulosLigados: await modulosLigados(cfg.supabase),
     capacidadesLigadas: await capacidadesDaOrganizacao(cfg.supabase, ids.organizationId),
     ...(ids.contactId ? { contatoDoTurno: ids.contactId } : {}),
-    ...(servidorExterno ? { servidorMcpExterno: servidorExterno } : {}),
-    ...(servidoresDoAgente.length > 0 ? { servidoresDoAgente } : {}),
+    ...(externalServer ? { servidorMcpExterno: externalServer } : {}),
+    ...(agentServers.length > 0 ? { servidoresDoAgente: agentServers } : {}),
     ...(options?.efeitos ? { efeitos: options.efeitos } : {}),
     ...(options?.remotasSoLeitura ? { remotasSoLeitura: true } : {}),
-    leiturasRemotas,
+    leiturasRemotas: remoteReads,
   });
 
   return {
     tools,
     toolIds: Object.keys(tools),
-    leiturasRemotas,
-    cobertasPelaNativa: cobertas,
-    // ponytail: revoke só no caminho feliz — em crash do turno o token expira
-    // pelo TTL curto do mint (mesmo tradeoff aceito pelo runtime nativo no grace).
+    leiturasRemotas: remoteReads,
+    cobertasPelaNativa: covered,
+
+
     cleanup: async () => {
       try {
         await revokeEphemeralToken(ephemeral.id, ids.organizationId);

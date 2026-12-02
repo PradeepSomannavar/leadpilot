@@ -6,10 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-/**
- * Lista fechada: o nome da tabela chega aqui como texto, e o tipo é o que
- * impede uma chamada nova de ler uma tabela que não tem estas três colunas.
- */
+
 export type TabelaDeLanding = "google_ads_landing_pages" | "meta_ads_landing_pages";
 
 export interface ConfigDaLanding {
@@ -20,18 +17,18 @@ export interface ConfigDaLanding {
 /** `null` tanto para "nunca configurou" quanto para "desligou" — a landing page trata os dois igual: não redireciona. */
 export async function lerConfigDaLanding(
   admin: SupabaseClient,
-  tabela: TabelaDeLanding,
+  table: TabelaDeLanding,
   organizationId: string,
 ): Promise<ConfigDaLanding | null> {
   const { data, error } = await admin
-    .from(tabela)
+    .from(table)
     .select("whatsapp_e164, message_template, enabled")
     .eq("organization_id", organizationId)
     .maybeSingle();
 
   if (error) {
     logger.error("[plataformas-de-anuncio.landing-config] leitura falhou", {
-      tabela,
+      tabela: table,
       organizationId,
       detalhe: error.message,
     });
@@ -39,35 +36,32 @@ export async function lerConfigDaLanding(
   }
   if (!data) return null;
 
-  const linha = data as { whatsapp_e164: string; message_template: string; enabled: boolean };
-  if (!linha.enabled) return null;
+  const row = data as { whatsapp_e164: string; message_template: string; enabled: boolean };
+  if (!row.enabled) return null;
 
-  return { whatsappE164: linha.whatsapp_e164, messageTemplate: linha.message_template };
+  return { whatsappE164: row.whatsapp_e164, messageTemplate: row.message_template };
 }
 
-/** A configuração como a TELA precisa dela: inclusive quando está desligada. */
+
 export interface EstadoDaCaptura extends ConfigDaLanding {
   habilitada: boolean;
 }
 
-/**
- * Irmã de `lerConfigDaLanding`, e separada dela de propósito: a rota pública
- * trata "desligada" como "não existe" (não redireciona), enquanto a tela …
- */
+
 export async function lerEstadoDaCaptura(
   admin: SupabaseClient,
-  tabela: TabelaDeLanding,
+  table: TabelaDeLanding,
   organizationId: string,
 ): Promise<EstadoDaCaptura | null> {
   const { data, error } = await admin
-    .from(tabela)
+    .from(table)
     .select("whatsapp_e164, message_template, enabled")
     .eq("organization_id", organizationId)
     .maybeSingle();
 
   if (error) {
     logger.error("[plataformas-de-anuncio.landing-config] leitura para a tela falhou", {
-      tabela,
+      tabela: table,
       organizationId,
       detalhe: error.message,
     });
@@ -75,10 +69,10 @@ export async function lerEstadoDaCaptura(
   }
   if (!data) return null;
 
-  const linha = data as { whatsapp_e164: string; message_template: string; enabled: boolean };
+  const row = data as { whatsapp_e164: string; message_template: string; enabled: boolean };
   return {
-    whatsappE164: linha.whatsapp_e164,
-    messageTemplate: linha.message_template,
-    habilitada: linha.enabled,
+    whatsappE164: row.whatsapp_e164,
+    messageTemplate: row.message_template,
+    habilitada: row.enabled,
   };
 }

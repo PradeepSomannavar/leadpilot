@@ -28,12 +28,12 @@ const CONV = "dddddddd-0000-4000-8000-0000000000a4";
 const MSG = "dddddddd-0000-4000-8000-0000000000a5";
 const CRM_EVENT = "dddddddd-0000-4000-8000-0000000000a6";
 
-/** Terça, 15h BRT — dentro da janela anti-ban padrão (7h–22h). */
-const DENTRO_DA_JANELA = new Date("2026-07-28T18:00:00Z");
-/** Terça, 3h BRT — fora dela, com folga dos dois lados. */
-const FORA_DA_JANELA = new Date("2026-07-28T06:00:00Z");
 
-interface EnvioCapturado {
+const INSIDE_OF_WINDOW = new Date("2026-07-28T18:00:00Z");
+
+const OUT_OF_WINDOW = new Date("2026-07-28T06:00:00Z");
+
+interface SendCapturado {
   body: string;
 }
 
@@ -45,7 +45,7 @@ type Modules = {
 };
 let m: Modules;
 
-let enviados: EnvioCapturado[] = [];
+let sent: SendCapturado[] = [];
 
 const CHECKPOINT = JSON.stringify({
   commitments: [],
@@ -54,40 +54,40 @@ const CHECKPOINT = JSON.stringify({
   rolling_summary: "turno de teste",
 });
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-function modeloQueManda(rotulo: string) {
-  let mandou = false;
+function templateThatSends(label: string) {
+  let sentLocal = false;
   return async () => {
-    if (!mandou) {
-      mandou = true;
+    if (!sentLocal) {
+      sentLocal = true;
       return {
         content: [
           {
             type: "tool-call" as const,
             toolCallId: "c1",
             toolName: "send_message",
-            input: JSON.stringify({ body: `oi, tudo bem? (${rotulo})` }),
+            input: JSON.stringify({ body: `oi, tudo bem? (${label})` }),
           },
         ],
         finishReason: { unified: "tool-calls" as const, raw: undefined },
-        usage: USO,
+        usage: USE,
         warnings: [],
       };
     }
     return {
       content: [{ type: "text" as const, text: CHECKPOINT }],
       finishReason: { unified: "stop" as const, raw: undefined },
-      usage: USO,
+      usage: USE,
       warnings: [],
     };
   };
 }
 
-function montaHandler(doGenerate: unknown, instante: Date) {
+function buildsHandler(ofGenerate: unknown, instant: Date) {
   return m.createInboundTurnHandler({
     crmCfg: { supabase: {} as never },
     llmCfg: { anthropicApiKey: "fake" } as never,
@@ -107,30 +107,30 @@ function montaHandler(doGenerate: unknown, instante: Date) {
       },
     },
     log: m.createLogger(),
-    registry: m.createFakeRegistry(doGenerate as never),
+    registry: m.createFakeRegistry(ofGenerate as never),
     channel: () =>
       ({
         channel: "captura",
-        send: async (i: EnvioCapturado) => {
-          enviados.push(i);
+        send: async (i: SendCapturado) => {
+          sent.push(i);
           return {
             kind: "sent" as const,
-            idempotencyKey: `k${enviados.length}`,
-            messageId: `m${enviados.length}`,
+            idempotencyKey: `k${sent.length}`,
+            messageId: `m${sent.length}`,
           };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
         capabilities: () => ({ freeform: true, media: true, audio: true }),
         costPerMessage: () => ({ currency: "BRL", cents: 0 }),
       }) as never,
-    // O ponto do arquivo: é ESTE instante que decide a janela, e não a hora em
-    // que a suíte por acaso rodou.
-    clock: () => instante,
+
+
+    clock: () => instant,
     sleep: async () => {},
   });
 }
 
-async function rodaTurno(handler: ReturnType<typeof montaHandler>): Promise<Error | null> {
+async function wheelShift(handler: ReturnType<typeof buildsHandler>): Promise<Error | null> {
   await pool.query("update job_queue set status = 'done' where status = 'pending'");
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "inbound_turn",
@@ -204,24 +204,24 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  enviados = [];
+  sent = [];
 });
 
-describe("a janela de horário é decidida pelo relógio injetado", () => {
-  it("relógio FORA da janela: o turno é adiado, não importa a hora real", async () => {
-    const erro = await rodaTurno(montaHandler(modeloQueManda("noturno"), FORA_DA_JANELA));
+describe("the time window is decided by the injected clock", () => {
+  it("clock OUTSIDE the window: the shift is postponed no matter the actual time", async () => {
+    const error = await wheelShift(buildsHandler(templateThatSends("noturno"), OUT_OF_WINDOW));
 
-    // Adiado, não gasto: `JobSettledError` é o contrato de "o run já dispôs do
-    // job". Quem escreveu às 3h é atendido às 7h — e nada sai agora.
-    expect(erro).not.toBeNull();
-    expect(String(erro?.message)).toMatch(/fora da janela anti-ban/);
-    expect(enviados).toHaveLength(0);
+
+
+    expect(error).not.toBeNull();
+    expect(String(error?.message)).toMatch(/fora da janela anti-ban/);
+    expect(sent).toHaveLength(0);
   });
 
-  it("relógio DENTRO da janela: o turno corre — o gate não vira muro", async () => {
-    const erro = await rodaTurno(montaHandler(modeloQueManda("diurno"), DENTRO_DA_JANELA));
+  it("clock INSIDE the window: the shift runs — the gate does not become a wall", async () => {
+    const error = await wheelShift(buildsHandler(templateThatSends("diurno"), INSIDE_OF_WINDOW));
 
-    expect(erro).toBeNull();
-    expect(enviados).toHaveLength(1);
+    expect(error).toBeNull();
+    expect(sent).toHaveLength(1);
   });
 });

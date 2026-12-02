@@ -33,10 +33,7 @@ const itemShape = {
     ),
   descricao: z.string().min(1).max(500),
   quantidade: z.number().positive().default(1),
-  /**
-   * Opcional e nullable: sem product_id E sem preço, o item nasce "a
-   * definir" (§5.2).
-   */
+
   preco_unitario_cents: z.number().int().nonnegative().nullable().optional(),
 };
 
@@ -80,23 +77,23 @@ function actorAudit(actor: Actor): { actorUserId: string | null; metadataActor: 
   return { actorUserId: null, metadataActor: { actor_type: actor.type, actor_id: actor.id } };
 }
 
-/** O PRAZO QUE O CLIENTE FALOU EM VOZ ALTA — e só quando a frase é inequívoca. */
-const NUMERO_DE_DIAS = /(?:^|[^\d\-–—~àá])\s*(\d+)\s*dias?\b/i;
 
-function prazoEmDiasUteisDoBriefing(briefing: unknown): number | null {
+const NUMBER_OF_DAYS = /(?:^|[^\d\-–—~àá])\s*(\d+)\s*dias?\b/i;
+
+function deadlineAtDaysBusinessOfBriefing(briefing: unknown): number | null {
   if (typeof briefing !== "object" || briefing === null) return null;
-  const nucleo = (briefing as { nucleo?: unknown }).nucleo;
-  if (typeof nucleo !== "object" || nucleo === null) return null;
-  const prazo = (nucleo as { prazo?: unknown }).prazo;
-  if (typeof prazo !== "string") return null;
-  const digitos = NUMERO_DE_DIAS.exec(prazo)?.[1];
-  if (digitos === undefined) return null;
-  const dias = Number.parseInt(digitos, 10);
-  if (!Number.isInteger(dias) || dias < 1 || dias > 365) return null;
-  return dias;
+  const core = (briefing as { nucleo?: unknown }).nucleo;
+  if (typeof core !== "object" || core === null) return null;
+  const deadline = (core as { prazo?: unknown }).prazo;
+  if (typeof deadline !== "string") return null;
+  const digits = NUMBER_OF_DAYS.exec(deadline)?.[1];
+  if (digits === undefined) return null;
+  const days = Number.parseInt(digits, 10);
+  if (!Number.isInteger(days) || days < 1 || days > 365) return null;
+  return days;
 }
 
-interface MensagemDoLote {
+interface MessageOfBatch {
   direction: string;
   sent_via: string;
   type: string;
@@ -106,11 +103,8 @@ interface MensagemDoLote {
   created_at: string;
 }
 
-/**
- * As mensagens RECEBIDAS do turno atual: as inbound que chegaram depois da
- * última mensagem enviada pela IA anterior a elas. Isto é:
- */
-async function loteDoTurnoAtual(
+
+async function batchOfShiftCurrent(
   ctx: McpContext,
   conversationId: string,
 ): Promise<{ pendente: boolean; textos: string[] }> {
@@ -120,24 +114,24 @@ async function loteDoTurnoAtual(
     .eq("organization_id", ctx.organizationId)
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: true });
-  const recebidas = ((data ?? []) as MensagemDoLote[]).filter((m) => m.direction === "inbound");
-  if (recebidas.length === 0) return { pendente: false, textos: [] };
-  const maisRecente = recebidas.map((m) => m.created_at).reduce((a, b) => (a > b ? a : b));
-  const cortes = ((data ?? []) as MensagemDoLote[])
-    .filter((m) => m.direction === "outbound" && m.sent_via === "ai" && m.created_at < maisRecente)
+  const received = ((data ?? []) as MessageOfBatch[]).filter((m) => m.direction === "inbound");
+  if (received.length === 0) return { pendente: false, textos: [] };
+  const mostRecent = received.map((m) => m.created_at).reduce((a, b) => (a > b ? a : b));
+  const cutoffs = ((data ?? []) as MessageOfBatch[])
+    .filter((m) => m.direction === "outbound" && m.sent_via === "ai" && m.created_at < mostRecent)
     .map((m) => m.created_at);
-  const corte = cortes.length > 0 ? cortes.reduce((a, b) => (a > b ? a : b)) : null;
-  const lote = corte === null ? recebidas : recebidas.filter((m) => m.created_at > corte);
-  const textos = lote.map((m) => (m.body?.trim() ? m.body : (m.media_derived_text ?? "")));
-  // Pendente é só a mídia cuja leitura AINDA não terminou. A foto que terminou
-  // sem texto (adiada por falta de leitor, contato pessoal, vídeo desligado) e …
-  const pendente = lote.some(
+  const cut = cutoffs.length > 0 ? cutoffs.reduce((a, b) => (a > b ? a : b)) : null;
+  const batch = cut === null ? received : received.filter((m) => m.created_at > cut);
+  const texts = batch.map((m) => (m.body?.trim() ? m.body : (m.media_derived_text ?? "")));
+
+
+  const pending = batch.some(
     (m) =>
       !(m.body?.trim() || m.media_derived_text?.trim()) &&
       TIPOS_DERIVAVEIS.has(m.type) &&
       !DERIVACAO_TERMINADA.has(m.media_derived_status ?? ""),
   );
-  return { pendente, textos };
+  return { pendente: pending, textos: texts };
 }
 
 export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape> = {
@@ -161,106 +155,106 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     if (leadErr) return { error: "Couldn't check the deal right now." };
     if (!lead) return { error: "Deal not found in this organization." };
 
-    // §5.3 — um rascunho aberto por negócio. O índice único (migration 0402)
+
     // é a trava de verdade sob corrida;
-    const { data: rascunhoExistente } = await ctx.supabase
+    const { data: draftExisting } = await ctx.supabase
       .from("crm_proposals")
       .select("id")
       .eq("organization_id", ctx.organizationId)
       .eq("lead_id", input.lead_id)
       .eq("status", "rascunho")
       .maybeSingle();
-    if (rascunhoExistente) {
+    if (draftExisting) {
       return {
         error: "This deal already has an open proposal draft — resume it instead of creating another.",
         motivo: "rascunho_aberto_existe",
-        rascunho_id: rascunhoExistente.id,
+        rascunho_id: draftExisting.id,
       };
     }
 
-    // C3 (revisão) — `conversation_id` vem do argumento da ferramenta e é
+
     // gravado com o client service-role:
-    const { data: conversa } = await ctx.supabase
+    const { data: conversation } = await ctx.supabase
       .from("conversations")
       .select("id")
       .eq("organization_id", ctx.organizationId)
       .eq("id", input.conversation_id)
       .eq("contact_id", lead.contact_id)
       .maybeSingle();
-    if (!conversa) {
+    if (!conversation) {
       return { error: "This conversation doesn't belong to this deal's contact." };
     }
 
-    // C5 — o briefing universal trava no código: sem as 7 categorias e sem a
-    // frase de confirmação do cliente, nada é criado.
-    const faltando = categoriasFaltando(input.briefing);
-    if (faltando.length > 0) {
+
+
+    const missing = categoriasFaltando(input.briefing);
+    if (missing.length > 0) {
       return {
-        error: `Briefing categories missing: ${faltando.map(rotuloDaCategoria).join(", ")}. Ask the customer before drafting.`,
+        error: `Briefing categories missing: ${missing.map(rotuloDaCategoria).join(", ")}. Ask the customer before drafting.`,
         motivo: "briefing_incompleto",
-        faltando,
+        faltando: missing,
       };
     }
-    const briefingObjeto = input.briefing as Record<string, unknown>;
-    const confirmacao = briefingObjeto.confirmacao as Record<string, unknown> | undefined;
-    const frase = confirmacao?.frase_do_cliente;
-    if (typeof frase !== "string" || frase.trim().length === 0) {
+    const briefingObject = input.briefing as Record<string, unknown>;
+    const confirmation = briefingObject.confirmacao as Record<string, unknown> | undefined;
+    const sentence = confirmation?.frase_do_cliente;
+    if (typeof sentence !== "string" || sentence.trim().length === 0) {
       return {
         error:
           "The customer's confirmation is missing from the briefing (briefing.confirmacao.frase_do_cliente). Show the summary and ask for confirmation before drafting.",
         motivo: "sem_confirmacao",
       };
     }
-    const lote = await loteDoTurnoAtual(ctx, input.conversation_id);
-    if (lote.pendente) {
+    const batch = await batchOfShiftCurrent(ctx, input.conversation_id);
+    if (batch.pendente) {
       return {
         error: "The customer's message is still being transcribed; reply and try again next turn.",
         motivo: "transcricao_pendente",
       };
     }
-    if (!fraseConfere(frase, lote.textos)) {
+    if (!fraseConfere(sentence, batch.textos)) {
       return {
         error:
-          `I didn't find the sentence "${frase}" among the customer's latest messages. Ask the customer for confirmation; don't repeat the tool with the same sentence.`,
+          `I didn't find the sentence "${sentence}" among the customer's latest messages. Ask the customer for confirmation; don't repeat the tool with the same sentence.`,
         motivo: "confirmacao_nao_encontrada",
       };
     }
 
     if (input.template_slug_sugerido !== undefined) {
-      const ativos = await listarModelosAtivos(ctx.supabase, ctx.organizationId);
-      if (!ativos.some((m) => m.slug === input.template_slug_sugerido)) {
+      const active = await listarModelosAtivos(ctx.supabase, ctx.organizationId);
+      if (!active.some((m) => m.slug === input.template_slug_sugerido)) {
         return {
           error: `Template "${input.template_slug_sugerido}" doesn't exist in this organization. Choose one from modelos_validos.`,
-          modelos_validos: ativos.map((m) => ({ slug: m.slug, nome: m.nome })),
+          modelos_validos: active.map((m) => ({ slug: m.slug, nome: m.nome })),
         };
       }
     }
 
-    const codigosParaResolver = [
+    const codesToResolve = [
       ...new Set(
         input.itens
           .filter((it) => !it.product_id && it.produto_codigo)
           .map((it) => it.produto_codigo!),
       ),
     ];
-    const produtoIdPorCodigo = new Map<string, string>();
-    if (codigosParaResolver.length > 0) {
-      const { data: produtosPorCodigo } = await ctx.supabase
+    const productIdByCode = new Map<string, string>();
+    if (codesToResolve.length > 0) {
+      const { data: productsByCode } = await ctx.supabase
         .from("catalog_products")
         .select("id, codigo")
         .eq("organization_id", ctx.organizationId)
-        .in("codigo", codigosParaResolver);
-      for (const p of (produtosPorCodigo ?? []) as Array<{ id: string; codigo: string }>) {
-        produtoIdPorCodigo.set(p.codigo, p.id);
+        .in("codigo", codesToResolve);
+      for (const p of (productsByCode ?? []) as Array<{ id: string; codigo: string }>) {
+        productIdByCode.set(p.codigo, p.id);
       }
-      const naoEncontrado = codigosParaResolver.find((c) => !produtoIdPorCodigo.has(c));
-      if (naoEncontrado) {
-        return { error: `Product with code "${naoEncontrado}" not found in this organization's catalog.` };
+      const notFound = codesToResolve.find((c) => !productIdByCode.has(c));
+      if (notFound) {
+        return { error: `Product with code "${notFound}" not found in this organization's catalog.` };
       }
     }
 
-    const itensNormalizados = input.itens.map((it, i) => ({
-      product_id: it.product_id ?? (it.produto_codigo ? (produtoIdPorCodigo.get(it.produto_codigo) ?? null) : null),
+    const itemsNormalized = input.itens.map((it, i) => ({
+      product_id: it.product_id ?? (it.produto_codigo ? (productIdByCode.get(it.produto_codigo) ?? null) : null),
       descricao: it.descricao,
       quantidade: it.quantidade,
       preco_unitario_cents: it.preco_unitario_cents ?? null,
@@ -269,17 +263,17 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     }));
     // D11 — a proposta nasce na moeda da organização; item de catálogo em
     // moeda diferente é recusado dentro do resolvedor, nunca convertido.
-    const moeda = await moedaDaOrganizacao(ctx.supabase, ctx.organizationId);
-    const resolvido = await resolverItensDaProposta(ctx.supabase, ctx.organizationId, itensNormalizados, moeda);
-    if (!resolvido.ok) return { error: resolvido.motivo };
+    const currency = await moedaDaOrganizacao(ctx.supabase, ctx.organizationId);
+    const resolved = await resolverItensDaProposta(ctx.supabase, ctx.organizationId, itemsNormalized, currency);
+    if (!resolved.ok) return { error: resolved.motivo };
 
-    const padroes = await buscarPadroesDaOrganizacao(ctx.supabase, ctx.organizationId);
-    const fuso = await fusoDaOrganizacao(ctx.supabase, ctx.organizationId);
-    const validUntil = somarDiasNoFuso(new Date(), padroes.defaultValidDays, fuso);
+    const defaults = await buscarPadroesDaOrganizacao(ctx.supabase, ctx.organizationId);
+    const timezone = await fusoDaOrganizacao(ctx.supabase, ctx.organizationId);
+    const validUntil = somarDiasNoFuso(new Date(), defaults.defaultValidDays, timezone);
 
     const agentId = ctx.actor.type === "ai_agent" ? (ctx.actor.agent_id ?? null) : null;
 
-    const { data: proposta, error } = await ctx.supabase
+    const { data: proposal, error } = await ctx.supabase
       .from("crm_proposals")
       .insert({
         organization_id: ctx.organizationId,
@@ -287,14 +281,14 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
         contact_id: lead.contact_id,
         conversation_id: input.conversation_id,
         titulo: input.titulo,
-        condicoes: padroes.defaultConditions,
+        condicoes: defaults.defaultConditions,
         valid_until: validUntil,
-        // O prazo que a pessoa falou no briefing, quando a frase trazia número
-        // por extenso. Sem número, nulo — a pessoa preenche no editor.
-        prazo_dias_uteis: prazoEmDiasUteisDoBriefing(input.briefing),
-        total_cents: resolvido.totalCents,
-        pricing_status: resolvido.pricingStatus,
-        moeda,
+
+
+        prazo_dias_uteis: deadlineAtDaysBusinessOfBriefing(input.briefing),
+        total_cents: resolved.totalCents,
+        pricing_status: resolved.pricingStatus,
+        moeda: currency,
         status: "rascunho",
         drafted_by_agent_id: agentId,
         template_slug_sugerido: input.template_slug_sugerido ?? null,
@@ -308,15 +302,15 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       }
       return { error: "Couldn't create the draft right now." };
     }
-    if (!proposta) return { error: "Couldn't create the draft right now." };
+    if (!proposal) return { error: "Couldn't create the draft right now." };
 
-    const { error: itensErr } = await ctx.supabase.from("crm_proposal_items").insert(
-      resolvido.itens.map((it) => ({ organization_id: ctx.organizationId, proposal_id: proposta.id, ...it })),
+    const { error: itemsErr } = await ctx.supabase.from("crm_proposal_items").insert(
+      resolved.itens.map((it) => ({ organization_id: ctx.organizationId, proposal_id: proposal.id, ...it })),
     );
-    if (itensErr) {
+    if (itemsErr) {
       // Sem isto, o rascunho ficava vazio e — depois da C3 — continuava
-      // ocupando a trava de "um rascunho por negócio" (§5.3):
-      await ctx.supabase.from("crm_proposals").delete().eq("organization_id", ctx.organizationId).eq("id", proposta.id);
+
+      await ctx.supabase.from("crm_proposals").delete().eq("organization_id", ctx.organizationId).eq("id", proposal.id);
       return { error: "Couldn't create the draft right now." };
     }
 
@@ -328,12 +322,12 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       contactId: lead.contact_id,
       type: "proposal_drafted",
       sourceModule: "proposals",
-      sourceId: proposta.id,
+      sourceId: proposal.id,
       actor: ctx.actor,
       reason: `Proposal draft created by the AI: ${input.titulo}`,
     });
 
-    void avisarQuePropostaPrecisaDeRevisao(ctx.supabase, ctx.organizationId, proposta.id);
+    void avisarQuePropostaPrecisaDeRevisao(ctx.supabase, ctx.organizationId, proposal.id);
 
     const a = actorAudit(ctx.actor);
     void audit({
@@ -342,16 +336,16 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       actorApiTokenId: ctx.apiTokenId,
       organizationId: ctx.organizationId,
       resourceType: "crm_proposals",
-      resourceId: proposta.id,
+      resourceId: proposal.id,
       requestId: ctx.requestId,
       metadata: { ...a.metadataActor, via: "mcp" },
     });
 
-    return { proposal_id: proposta.id, total_cents: resolvido.totalCents, pricing_status: resolvido.pricingStatus };
+    return { proposal_id: proposal.id, total_cents: resolved.totalCents, pricing_status: resolved.pricingStatus };
   },
 };
 
-const prepararPropostaInputShape = {
+const prepareProposalInputShape = {
   template_slug: z
     .string()
     .min(1)
@@ -363,63 +357,63 @@ const prepararPropostaInputShape = {
 };
 
 /** O que o sistema calcula sozinho e nunca pede ao cliente: */
-function variavelCalculadaPeloSistema(caminho: string): boolean {
+function variableCalculatedBySystem(path: string): boolean {
   return (
-    caminho === "client.name" ||
-    caminho === "client.company_or_name" ||
-    caminho === "investment" ||
-    caminho.startsWith("investment.") ||
-    caminho === "commercial_terms" ||
-    caminho.startsWith("commercial_terms.") ||
-    caminho === "approval" ||
-    caminho.startsWith("approval.")
+    path === "client.name" ||
+    path === "client.company_or_name" ||
+    path === "investment" ||
+    path.startsWith("investment.") ||
+    path === "commercial_terms" ||
+    path.startsWith("commercial_terms.") ||
+    path === "approval" ||
+    path.startsWith("approval.")
   );
 }
 
-export const crmPrepararProposta: McpToolDefinition<typeof prepararPropostaInputShape> = {
+export const crmPrepararProposta: McpToolDefinition<typeof prepareProposalInputShape> = {
   name: "crm_preparar_proposta",
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
   description:
     "Prepares the ground for the proposal: lists this organization's active templates, says what to ask the customer (the 7 briefing categories) and — with a template — which fields it asks for. Call it before drafting; it never creates anything.",
-  inputSchema: prepararPropostaInputShape,
+  inputSchema: prepareProposalInputShape,
   handler: async (input, ctx: McpContext) => {
     if (!(await capacidadesDaOrganizacao(ctx.supabase, ctx.organizationId)).includes("propostas")) {
       return { error: "Proposals are turned off in this organization." };
     }
-    const ativos = await listarModelosAtivos(ctx.supabase, ctx.organizationId);
-    const resposta = {
-      modelos: ativos.map((m) => ({ slug: m.slug, nome: m.nome, origem: m.origem })),
+    const active = await listarModelosAtivos(ctx.supabase, ctx.organizationId);
+    const response = {
+      modelos: active.map((m) => ({ slug: m.slug, nome: m.nome, origem: m.origem })),
       categorias: CATEGORIAS_DO_BRIEFING.map((c) => ({ chave: c.chave, rotulo: c.rotulo, orientacao: c.orientacao })),
       instrucao:
         "Ask the customer, in your own words and in the context of the request, whatever is missing from these categories; 'customer doesn't know' and 'not applicable' are valid answers. Before drafting, show a summary and ask for confirmation; 'okay' with new information is NOT confirmation — adjust the summary and ask again.",
     };
-    if (input.template_slug === undefined) return resposta;
-    if (!ativos.some((m) => m.slug === input.template_slug)) {
+    if (input.template_slug === undefined) return response;
+    if (!active.some((m) => m.slug === input.template_slug)) {
       return {
         error: `Template "${input.template_slug}" doesn't exist in this organization. Choose one from modelos_validos.`,
-        modelos_validos: ativos.map((m) => ({ slug: m.slug, nome: m.nome })),
+        modelos_validos: active.map((m) => ({ slug: m.slug, nome: m.nome })),
       };
     }
-    const modelo = await resolverModelo(ctx.supabase, ctx.organizationId, input.template_slug);
-    if (!modelo) {
+    const template = await resolverModelo(ctx.supabase, ctx.organizationId, input.template_slug);
+    if (!template) {
       return {
         error: `Template "${input.template_slug}" doesn't exist in this organization. Choose one from modelos_validos.`,
-        modelos_validos: ativos.map((m) => ({ slug: m.slug, nome: m.nome })),
+        modelos_validos: active.map((m) => ({ slug: m.slug, nome: m.nome })),
       };
     }
-    const vistos = new Set<string>();
-    const caminhos: string[] = [];
-    for (const secao of modelo.sections) {
-      for (const texto of [secao.title, secao.body]) {
-        for (const caminho of extrairVariaveis(texto ?? "")) {
-          if (vistos.has(caminho) || variavelCalculadaPeloSistema(caminho)) continue;
-          vistos.add(caminho);
-          caminhos.push(caminho);
+    const seen = new Set<string>();
+    const paths: string[] = [];
+    for (const section of template.sections) {
+      for (const text of [section.title, section.body]) {
+        for (const path of extrairVariaveis(text ?? "")) {
+          if (seen.has(path) || variableCalculatedBySystem(path)) continue;
+          seen.add(path);
+          paths.push(path);
         }
       }
     }
-    return { ...resposta, campos_do_modelo: caminhos.map((caminho) => rotuloDaVariavel(caminho)) };
+    return { ...response, campos_do_modelo: paths.map((path) => rotuloDaVariavel(path)) };
   },
 };

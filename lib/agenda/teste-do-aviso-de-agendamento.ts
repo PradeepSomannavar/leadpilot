@@ -1,4 +1,3 @@
-/** "ENVIAR TESTE" do aviso de agendamento: o número e, se houver, o grupo. */
 import {
   enviarAvisoDeTeste,
   type DepsDoAvisoDeTeste,
@@ -6,50 +5,46 @@ import {
   type ResultadoDoAvisoDeTeste,
 } from "@/lib/escalacao/aviso-de-teste";
 
-/** O espaçamento do anti-ban é 1,2 s mais até 0,8 s de variação; 5 s cobre com folga. */
 export const ESPERA_MAXIMA_DO_GRUPO_MS = 5_000;
 
-/** O que a tela precisa saber do grupo: saiu ou não, e por quê. Sem o endereço. */
 export type ResultadoDoTesteNoGrupo =
   | { enviado: true }
   | { enviado: false; codigo: MotivoDoTeste; liberaEm?: string };
 
 export type ResultadoDoTesteDeAgendamento = ResultadoDoAvisoDeTeste & {
-  /** `null` quando não há grupo escolhido. */
   grupo: ResultadoDoTesteNoGrupo | null;
 };
 
-const esperarDeVerdade = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const actuallyWait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-function doGrupo(r: ResultadoDoAvisoDeTeste): ResultadoDoTesteNoGrupo {
+function fromGroup(r: ResultadoDoAvisoDeTeste): ResultadoDoTesteNoGrupo {
   if (r.enviado) return { enviado: true };
   return { enviado: false, codigo: r.codigo, ...(r.liberaEm ? { liberaEm: r.liberaEm } : {}) };
 }
 
 export async function enviarTesteDoAvisoDeAgendamento(
   deps: DepsDoAvisoDeTeste,
-  entrada: {
+  entry: {
     organizationId: string;
     channelSessionId: string;
     telefone: string;
-    /** O `chatId` (`…@g.us`) do grupo salvo, ou `null`. */
     grupo: string | null;
     corpo: NonNullable<Parameters<typeof enviarAvisoDeTeste>[1]["corpo"]>;
   },
-  esperar: (ms: number) => Promise<void> = esperarDeVerdade,
+  wait: (ms: number) => Promise<void> = actuallyWait,
 ): Promise<ResultadoDoTesteDeAgendamento> {
-  const { grupo, ...comum } = entrada;
-  const numero = await enviarAvisoDeTeste(deps, comum);
-  if (!grupo) return { ...numero, grupo: null };
+  const { grupo: group, ...common } = entry;
+  const number = await enviarAvisoDeTeste(deps, common);
+  if (!group) return { ...number, grupo: null };
 
-  const noGrupo = () => enviarAvisoDeTeste(deps, { ...comum, telefone: grupo });
-  const limite = deps.clock().getTime() + ESPERA_MAXIMA_DO_GRUPO_MS;
-  let r = await noGrupo();
+  const inGroup = () => enviarAvisoDeTeste(deps, { ...common, telefone: group });
+  const limit = deps.clock().getTime() + ESPERA_MAXIMA_DO_GRUPO_MS;
+  let r = await inGroup();
   while (!r.enviado && r.codigo === "espacamento" && r.liberaEm) {
-    const liberaEm = Date.parse(r.liberaEm);
-    if (liberaEm > limite) break;
-    await esperar(Math.max(0, liberaEm - deps.clock().getTime()));
-    r = await noGrupo();
+    const releaseAt = Date.parse(r.liberaEm);
+    if (releaseAt > limit) break;
+    await wait(Math.max(0, releaseAt - deps.clock().getTime()));
+    r = await inGroup();
   }
-  return { ...numero, grupo: doGrupo(r) };
+  return { ...number, grupo: fromGroup(r) };
 }

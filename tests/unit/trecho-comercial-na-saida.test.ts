@@ -9,19 +9,19 @@ describe("trechoComercialNaSaida", () => {
     ["Dá para pagar em 3x no cartão", "pagar"],
     ["Parcelamos em 3x", "parcelamos"],
     ["Tudo grátis no primeiro mês", "gratis"],
-  ])("%s → %s", (texto, trecho) => {
-    expect(trechoComercialNaSaida(texto)).toBe(trecho);
+  ])("%s → %s", (text, excerpt) => {
+    expect(trechoComercialNaSaida(text)).toBe(excerpt);
   });
 
-  it("texto sem assunto comercial → null", () => {
+  it("text without commercial subject → null", () => {
     expect(trechoComercialNaSaida("Bom dia! Conseguiu ver o diagnóstico do seu site?")).toBeNull();
   });
 
-  it("nunca passa de 40 caracteres", () => {
+  it("never exceed 40 characters", () => {
     expect((trechoComercialNaSaida("r$ " + "9".repeat(80)) ?? "").length).toBeLessThanOrEqual(40);
   });
 
-  it("concorda com contemAssuntoComercialNaSaida", () => {
+  it("agree with containSubjectComercialNaSaida", () => {
     for (const t of ["sem custo", "oi tudo bem", "valor", "15.10 às 14.30"]) {
       expect(trechoComercialNaSaida(t) !== null).toBe(contemAssuntoComercialNaSaida(t));
     }

@@ -12,7 +12,7 @@ const router = { id: 'r1', name: 'R', classifierModel: 'claude-haiku-4-5',
     classifierProvider: null, sticky: true, minConfidence: 0.6, fallbackAgentId: null, members };
 
 describe('buildClassifierPrompt', () => {
-  it('lista as intenções com descrição e a opção none', () => {
+  it('lists intents with descriptions and the none option', () => {
     const p = buildClassifierPrompt(members, 'quanto custa o plano?');
     expect(p).toContain('vendas');
     expect(p).toContain('Quer comprar ou saber preço');
@@ -21,23 +21,23 @@ describe('buildClassifierPrompt', () => {
     expect(p).toContain('quanto custa o plano?');
   });
 
-  it('contexto recente vem antes da mensagem a classificar, na ordem recebida, com rótulo Lead/Agente', () => {
+  it('recent context precedes the classification message in received order with Lead/Agent labels', () => {
     const p = buildClassifierPrompt(members, 'Primeira', [
       { direction: 'inbound', body: 'Quero marcar uma consulta' },
       { direction: 'outbound', body: 'Qual data prefere: a primeira ou a segunda?' },
     ]);
-    const posicoes = [
+    const positions = [
       'Contexto recente da conversa',
       'Lead: Quero marcar uma consulta',
       'Agente: Qual data prefere: a primeira ou a segunda?',
       'Mensagem do lead a classificar:\nPrimeira',
-    ].map((trecho) => p.indexOf(trecho));
-    expect(posicoes.every((i) => i >= 0)).toBe(true);
-    expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes);
+    ].map((excerpt) => p.indexOf(excerpt));
+    expect(positions.every((i) => i >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
-  it('sem contexto, o prompt é byte a byte o de antes do contexto curto', () => {
-    const antes = [
+  it('without context, prompt matches the pre-context version byte for byte', () => {
+    const before = [
       'You\'re an auxiliary intent classifier (you DON\'T reply to the lead).',
       'Possible intents:',
       '- vendas: Quer comprar ou saber preço. Exemplos: quanto custa.',
@@ -49,58 +49,58 @@ describe('buildClassifierPrompt', () => {
       '',
       'Reply ONLY JSON: {"intent": "<exact name of an intent from the list or none>", "confidence": <0 to 1>}',
     ].join('\n');
-    expect(buildClassifierPrompt(members, 'oi')).toBe(antes);
-    expect(buildClassifierPrompt(members, 'oi', [])).toBe(antes);
+    expect(buildClassifierPrompt(members, 'oi')).toBe(before);
+    expect(buildClassifierPrompt(members, 'oi', [])).toBe(before);
   });
 
-  it('fatos do CRM com dado do cliente no nome saem mascarados no prompt; nome comum sai igual (#3917)', () => {
-    // Os fatos chegam aqui como o turno os lê: pelo `montarFatosDoCrm`, que
-    // passa cada nome pelo scrub antes do corte.
-    const comDado = buildClassifierPrompt(members, 'oi', [], montarFatosDoCrm(
+  it('masks customer data in CRM fact names while retaining ordinary names (#3917)', () => {
+
+
+    const withData = buildClassifierPrompt(members, 'oi', [], montarFatosDoCrm(
       [{ funil: 'Sales', etapa: 'Ligar 11 98765-4321' }],
       ['cpf 123.456.789-09', 'ana@exemplo.com'],
     ));
-    expect(comDado).toContain('This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):');
-    expect(comDado).toContain('- Pipeline "Vendas", etapa "Ligar [PHONE]": OPEN deal');
-    expect(comDado).not.toContain('98765');
-    expect(comDado).not.toContain('123.456.789-09');
-    expect(comDado).not.toContain('ana@exemplo.com');
+    expect(withData).toContain('This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):');
+    expect(withData).toContain('- Pipeline "Vendas", etapa "Ligar [PHONE]": OPEN deal');
+    expect(withData).not.toContain('98765');
+    expect(withData).not.toContain('123.456.789-09');
+    expect(withData).not.toContain('ana@exemplo.com');
 
-    const comum = buildClassifierPrompt(members, 'oi', [], montarFatosDoCrm(
+    const common = buildClassifierPrompt(members, 'oi', [], montarFatosDoCrm(
       [{ funil: 'Experiência', etapa: 'Pós-viagem' }],
       ['cliente'],
     ));
-    expect(comum).toContain('- Pipeline "Experiência", etapa "Pós-viagem": OPEN deal');
-    expect(comum).toContain('- Contact\'s tags: cliente');
+    expect(common).toContain('- Pipeline "Experiência", etapa "Pós-viagem": OPEN deal');
+    expect(common).toContain('- Contact\'s tags: cliente');
   });
 });
 
 describe('parseIntentVerdict', () => {
-  it('extrai intenção e confiança do JSON', () => {
+  it('extracts intent and confidence from JSON', () => {
     expect(parseIntentVerdict('{"intent":"vendas","confidence":0.9}', members)).toEqual({ intentName: 'vendas', confidence: 0.9 });
   });
-  it('aceita JSON cercado de texto', () => {
+  it('accepts JSON surrounded by text', () => {
     expect(parseIntentVerdict('Claro!\n{"intent":"suporte","confidence":0.7}\n', members)).toEqual({ intentName: 'suporte', confidence: 0.7 });
   });
-  it('none vira intentName null', () => {
+  it('none becomes null intentName', () => {
     expect(parseIntentVerdict('{"intent":"none","confidence":0.2}', members)).toEqual({ intentName: null, confidence: 0.2 });
   });
-  it('intenção que não existe no router é recusada (modelo alucinou)', () => {
+  it('rejects intents absent from the router (model hallucination)', () => {
     expect(parseIntentVerdict('{"intent":"financeiro","confidence":0.95}', members)).toEqual({ intentName: null, confidence: 0, falhou: true });
   });
-  it('JSON inválido vira veredito nulo, sem throw', () => {
+  it('invalid JSON becomes a null verdict without throwing', () => {
     expect(parseIntentVerdict('desculpe, não sei', members)).toEqual({ intentName: null, confidence: 0, falhou: true });
   });
-  it('JSON sem intenção não é resposta', () => {
+  it('JSON without intent is not a response', () => {
     expect(parseIntentVerdict('{"confidence":0.9}', members)).toEqual({ intentName: null, confidence: 0, falhou: true });
   });
-  it('confiança fora de 0..1 é clampada', () => {
+  it('clamps confidence outside 0..1', () => {
     expect(parseIntentVerdict('{"intent":"vendas","confidence":7}', members).confidence).toBe(1);
   });
 });
 
 describe('classifyIntent', () => {
-  it('usa o modelo do router e purpose intent_router', async () => {
+  it('uses router model and intent_router purpose', async () => {
     const runModelCall = vi.fn().mockResolvedValue({ result: { text: '{"intent":"vendas","confidence":0.88}' } });
     const out = await classifyIntent({} as never, {} as never,
       { tenantId: 'o1', leadId: 'l1', jobId: 'j1', router, signal: 'quanto custa' },
@@ -111,7 +111,7 @@ describe('classifyIntent', () => {
     expect(call.purpose).toBe('intent_router');
   });
 
-  it('leva o contexto recente até o prompt que vai ao modelo', async () => {
+  it('carries recent context into the model prompt', async () => {
     const runModelCall = vi.fn().mockResolvedValue({ result: { text: '{"intent":"vendas","confidence":0.9}' } });
     await classifyIntent({} as never, {} as never,
       { tenantId: 'o1', leadId: 'l1', jobId: 'j1', router, signal: 'Primeira',
@@ -120,7 +120,7 @@ describe('classifyIntent', () => {
     expect(runModelCall.mock.calls[0]![2].messages[0].content).toContain('Agente: Qual data prefere?');
   });
 
-  it('falha do modelo devolve null (chamador cai no fallback) e NÃO lança', async () => {
+  it('model failure returns null for caller fallback and does NOT throw', async () => {
     const runModelCall = vi.fn().mockRejectedValue(new Error('model not enabled'));
     const warn = vi.fn();
     const out = await classifyIntent({} as never, {} as never,
@@ -131,10 +131,10 @@ describe('classifyIntent', () => {
   });
 });
 
-describe('classifyIntent — provedor do classificador', () => {
+describe('classifyIntent — classifier provider', () => {
   const log = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }) as never;
 
-  it('router com provedor próprio manda llmOverride junto do modelo', async () => {
+  it('routers with a custom provider send llmOverride alongside the model', async () => {
     const runModelCall = vi.fn().mockResolvedValue({ result: { text: '{"intent":"vendas","confidence":0.9}' } });
     await classifyIntent({} as never, {} as never,
       {
@@ -144,11 +144,11 @@ describe('classifyIntent — provedor do classificador', () => {
       { log: log(), runModelCall } as never);
     const call = runModelCall.mock.calls[0]![2];
     expect(call.model).toBe('gpt-5-mini');
-    // Sem isto o id de modelo da OpenAI seria enviado ao provedor da ORG.
+
     expect(call.llmOverride).toEqual({ provider: 'openai' });
   });
 
-  it('sem provedor próprio NÃO manda override — a organização continua decidindo', async () => {
+  it('no custom provider means NO override; the organization still decides', async () => {
     const runModelCall = vi.fn().mockResolvedValue({ result: { text: '{"intent":"vendas","confidence":0.9}' } });
     await classifyIntent({} as never, {} as never,
       {

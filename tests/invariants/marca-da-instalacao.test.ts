@@ -2,159 +2,159 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-const TABELA = "platform_branding";
+const TABLE = "platform_branding";
 
-/** Roda um SELECT sob outro papel e devolve o erro do Postgres, ou `null`. */
-function erroSob(papel: string, comando: string): string | null {
+
+function errorUnder(role: string, command: string): string | null {
   try {
-    sql(`set role ${papel};\n${comando};\nreset role;`);
+    sql(`set role ${role};\n${command};\nreset role;`);
     return null;
   } catch (err) {
     return motivoDoErro(err);
   }
 }
 
-function esperaBarrado(papel: string, comando: string): void {
-  const erro = erroSob(papel, comando);
-  expect(erro, `\`${papel}\` executou "${comando}" SEM erro — a tabela está exposta`).not.toBeNull();
-  expect(erro).toContain("permission denied");
+function waitBlocked(role: string, command: string): void {
+  const error = errorUnder(role, command);
+  expect(error, `\`${role}\` executou "${command}" SEM erro — a tabela está exposta`).not.toBeNull();
+  expect(error).toContain("permission denied");
 }
 
-function privilegiosDe(papel: string): string {
+function privilegesOf(role: string): string {
   return sql(`
     select coalesce(string_agg(distinct privilege_type, ',' order by privilege_type), 'NENHUM')
       from information_schema.role_table_grants
      where table_schema = 'public'
-       and table_name = '${TABELA}'
-       and grantee = '${papel}';
+       and table_name = '${TABLE}'
+       and grantee = '${role}';
   `).trim();
 }
 
 beforeAll(() => {
-  sql(`delete from public.${TABELA};`);
+  sql(`delete from public.${TABLE};`);
 });
 
 afterAll(() => {
-  sql(`delete from public.${TABELA};`);
+  sql(`delete from public.${TABLE};`);
 });
 
-describe("o PostgREST não serve a marca da instalação", () => {
-  it("`anon` não tem privilégio NENHUM — o revoke da 0155 está no baseline", () => {
-    expect(privilegiosDe("anon")).toBe("NENHUM");
+describe("PostgREST does not fit the installation brand", () => {
+  it("`anon` does not have ANY privileges — 0155 revoke is in the baseline", () => {
+    expect(privilegesOf("anon")).toBe("NENHUM");
   });
 
-  it("`authenticated` também não tem — nenhuma tela lê isto pelo client de sessão", () => {
-    // Aqui o revoke vai além do precedente da 0143 (que revogou só de `anon`):
-    // quem lê esta tabela é o `app/layout.tsx`, no servidor, com o admin client.
-    expect(privilegiosDe("authenticated")).toBe("NENHUM");
+  it("`authenticated` doesn't have it either — no screen reads this from the session client", () => {
+
+
+    expect(privilegesOf("authenticated")).toBe("NENHUM");
   });
 
-  it("`service_role` CONTINUA com privilégio — controle positivo da sonda", () => {
-    const privilegios = privilegiosDe("service_role");
-    expect(privilegios).toContain("SELECT");
-    expect(privilegios).toContain("INSERT");
-    expect(privilegios).toContain("UPDATE");
+  it("`service_role` CONTINUES with privilege — positive probe control", () => {
+    const privileges = privilegesOf("service_role");
+    expect(privileges).toContain("SELECT");
+    expect(privileges).toContain("INSERT");
+    expect(privileges).toContain("UPDATE");
   });
 
-  it("`anon` é BARRADO ao ler — permission denied, não zero linhas", () => {
-    esperaBarrado("anon", `select id from public.${TABELA}`);
+  it("`anon` is BARRED from reading — permission denied, not zero lines", () => {
+    waitBlocked("anon", `select id from public.${TABLE}`);
   });
 
-  it("`authenticated` é BARRADO ao ler", () => {
-    esperaBarrado("authenticated", `select id from public.${TABELA}`);
+  it("`authenticated` is BARRED when reading", () => {
+    waitBlocked("authenticated", `select id from public.${TABLE}`);
   });
 
-  it("`authenticated` é BARRADO ao escrever", () => {
-    esperaBarrado(
+  it("`authenticated` is BARRED when writing", () => {
+    waitBlocked(
       "authenticated",
-      `insert into public.${TABELA} (id, app_name) values (1, 'invasor')`,
+      `insert into public.${TABLE} (id, app_name) values (1, 'invasor')`,
     );
   });
 
-  it("os papéis EXISTEM e o `set role` funciona — guarda de vacuidade", () => {
-    // Se `set role anon` falhasse por outro motivo (papel inexistente), os três
-    // casos acima "passariam" com um erro que não fala de privilégio nenhum.
-    expect(erroSob("anon", "select 1")).toBeNull();
-    expect(erroSob("authenticated", "select 1")).toBeNull();
+  it("the roles EXIST and `set role` works — void guard", () => {
+
+
+    expect(errorUnder("anon", "select 1")).toBeNull();
+    expect(errorUnder("authenticated", "select 1")).toBeNull();
   });
 });
 
-describe("o contrato do schema", () => {
-  it("RLS está LIGADA", () => {
-    const ligada = sql(`
+describe("the schema contract", () => {
+  it("RLS is ON", () => {
+    const enabled = sql(`
       select relrowsecurity from pg_class
-       where oid = 'public.${TABELA}'::regclass;
+       where oid = 'public.${TABLE}'::regclass;
     `).trim();
-    expect(ligada).toBe("t");
+    expect(enabled).toBe("t");
   });
 
-  it("e tem ZERO policies — é a forma explícita de dizer 'ninguém pelo PostgREST'", () => {
-    const quantas = sql(`
+  it("and has ZERO policies — it's the explicit way of saying 'no one for PostgREST'", () => {
+    const howmany = sql(`
       select count(*) from pg_policies
-       where schemaname = 'public' and tablename = '${TABELA}';
+       where schemaname = 'public' and tablename = '${TABLE}';
     `).trim();
-    expect(quantas).toBe("0");
+    expect(howmany).toBe("0");
   });
 
-  it("NÃO é tenant-aware, e isso é decisão", () => {
-    const tem = sql(`
+  it("It is NOT tenant-aware, and that is a decision", () => {
+    const has = sql(`
       select count(*) from information_schema.columns
-       where table_schema = 'public' and table_name = '${TABELA}'
+       where table_schema = 'public' and table_name = '${TABLE}'
          and column_name = 'organization_id';
     `).trim();
-    expect(tem).toBe("0");
+    expect(has).toBe("0");
   });
 
-  it("é SINGLETON — a segunda linha é recusada pelo banco, não pela disciplina", () => {
-    sql(`insert into public.${TABELA} (id, app_name) values (1, 'primeira');`);
-    let erro: string | null = null;
+  it("is SINGLETON — the second line is rejected by the bank, not by the discipline", () => {
+    sql(`insert into public.${TABLE} (id, app_name) values (1, 'primeira');`);
+    let error: string | null = null;
     try {
-      sql(`insert into public.${TABELA} (id, app_name) values (2, 'segunda');`);
+      sql(`insert into public.${TABLE} (id, app_name) values (2, 'segunda');`);
     } catch (err) {
-      erro = motivoDoErro(err);
+      error = motivoDoErro(err);
     }
-    expect(erro).toContain("platform_branding_singleton");
-    sql(`delete from public.${TABELA};`);
+    expect(error).toContain("platform_branding_singleton");
+    sql(`delete from public.${TABLE};`);
   });
 
-  it("`accent_hex` só aceita `#rrggbb` minúsculo — ou NULL", () => {
-    sql(`delete from public.${TABELA};`);
-    sql(`insert into public.${TABELA} (id, accent_hex) values (1, '#ff00aa');`);
-    sql(`update public.${TABELA} set accent_hex = null where id = 1;`);
+  it("`accent_hex` only accepts lowercase `#rrggbb` — or NULL", () => {
+    sql(`delete from public.${TABLE};`);
+    sql(`insert into public.${TABLE} (id, accent_hex) values (1, '#ff00aa');`);
+    sql(`update public.${TABLE} set accent_hex = null where id = 1;`);
 
-    for (const ruim of ["#FFF", "#FFFFFF", "#ff00a", "ff00aa", "azul", "#ff00aa;"]) {
-      let erro: string | null = null;
+    for (const bad of ["#FFF", "#FFFFFF", "#ff00a", "ff00aa", "azul", "#ff00aa;"]) {
+      let error: string | null = null;
       try {
-        sql(`update public.${TABELA} set accent_hex = '${ruim}' where id = 1;`);
+        sql(`update public.${TABLE} set accent_hex = '${bad}' where id = 1;`);
       } catch (err) {
-        erro = motivoDoErro(err);
+        error = motivoDoErro(err);
       }
-      expect(erro, `deveria recusar ${JSON.stringify(ruim)}`).toContain(
+      expect(error, `deveria recusar ${JSON.stringify(bad)}`).toContain(
         "platform_branding_accent_hex",
       );
     }
-    sql(`delete from public.${TABELA};`);
+    sql(`delete from public.${TABLE};`);
   });
 
-  it("o trigger de `updated_at` está no lugar, uma vez só", () => {
-    const quantos = sql(`
+  it("`updated_at` trigger is in place, once", () => {
+    const howMany = sql(`
       select count(*) from pg_trigger
-       where tgrelid = 'public.${TABELA}'::regclass
+       where tgrelid = 'public.${TABLE}'::regclass
          and tgname = 'trg_platform_branding_touch'
          and not tgisinternal;
     `).trim();
-    expect(quantos).toBe("1");
+    expect(howMany).toBe("1");
   });
 
-  it("e ele de fato CARIMBA — existir não é funcionar", () => {
-    sql(`delete from public.${TABELA};`);
-    sql(`insert into public.${TABELA} (id, app_name) values (1, 'antes');`);
-    const antes = sql(`select updated_at from public.${TABELA} where id = 1;`).trim();
-    sql(`update public.${TABELA} set app_name = 'depois' where id = 1;`);
-    const maisNovo = sql(
-      `select (select updated_at from public.${TABELA} where id = 1) > '${antes}'::timestamptz;`,
+  it("and he actually STAMPS — existing is not functioning", () => {
+    sql(`delete from public.${TABLE};`);
+    sql(`insert into public.${TABLE} (id, app_name) values (1, 'antes');`);
+    const before = sql(`select updated_at from public.${TABLE} where id = 1;`).trim();
+    sql(`update public.${TABLE} set app_name = 'depois' where id = 1;`);
+    const moreNew = sql(
+      `select (select updated_at from public.${TABLE} where id = 1) > '${before}'::timestamptz;`,
     ).trim();
-    expect(maisNovo).toBe("t");
-    sql(`delete from public.${TABELA};`);
+    expect(moreNew).toBe("t");
+    sql(`delete from public.${TABLE};`);
   });
 });

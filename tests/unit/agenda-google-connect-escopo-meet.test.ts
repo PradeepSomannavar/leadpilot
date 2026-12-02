@@ -24,19 +24,19 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   settings: undefined as unknown,
   erroDeLeitura: false,
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
-    if (estado.erroDeLeitura) throw new Error("não consegui ler o settings");
+    if (state.erroDeLeitura) throw new Error("não consegui ler o settings");
     return {
       from: () => ({
         select: () => ({
           eq: () => ({
-            maybeSingle: async () => ({ data: { settings: estado.settings }, error: null }),
+            maybeSingle: async () => ({ data: { settings: state.settings }, error: null }),
           }),
         }),
       }),
@@ -47,7 +47,7 @@ vi.mock("@/lib/supabase/server", () => ({
 const ORG = "22222222-2222-4222-8222-222222222222";
 const ANA = "11111111-1111-4111-8111-111111111111";
 
-const usuario: AuthUser = {
+const user: AuthUser = {
   id: ANA,
   email: "ana@clinica.com.br",
   full_name: "Ana",
@@ -56,16 +56,16 @@ const usuario: AuthUser = {
   idioma: "en" as const,
   organizations: [{ organization_id: ORG, organization_name: "Clínica", role: "agent" }],
 };
-const orgAtiva: ActiveOrg = { orgId: ORG, name: "Clínica", role: "agent" };
+const orgActive: ActiveOrg = { orgId: ORG, name: "Clínica", role: "agent" };
 
-const CONFIGURADO = {
+const CONFIGURED = {
   GOOGLE_CALENDAR_CLIENT_ID: "123.apps.googleusercontent.com",
   GOOGLE_CALENDAR_CLIENT_SECRET: "GOCSPX-segredo",
   NEXT_PUBLIC_APP_URL: "https://crm.exemplo",
   INTERNAL_SECRET: "um-segredo-de-instalacao-bem-comprido",
 };
 
-async function escoposDoPedido(): Promise<string[]> {
+async function scopesOfOrder(): Promise<string[]> {
   vi.resetModules();
   const { GET } = await import("@/app/api/v1/agenda/google/connect/route");
   const res = await GET(
@@ -73,38 +73,38 @@ async function escoposDoPedido(): Promise<string[]> {
       headers: { "x-request-id": "req-1" },
     }),
   );
-  const destino = new URL(res.headers.get("location") ?? "");
-  return (destino.searchParams.get("scope") ?? "").split(" ").filter(Boolean);
+  const destination = new URL(res.headers.get("location") ?? "");
+  return (destination.searchParams.get("scope") ?? "").split(" ").filter(Boolean);
 }
 
 beforeEach(() => {
-  vi.mocked(requireRole).mockResolvedValue({ ok: true, user: usuario, org: orgAtiva });
-  for (const [k, v] of Object.entries(CONFIGURADO)) process.env[k] = v;
-  estado.settings = undefined;
-  estado.erroDeLeitura = false;
+  vi.mocked(requireRole).mockResolvedValue({ ok: true, user: user, org: orgActive });
+  for (const [k, v] of Object.entries(CONFIGURED)) process.env[k] = v;
+  state.settings = undefined;
+  state.erroDeLeitura = false;
 });
 
 describe("GET /agenda/google/connect — escopo opcional do Meet (#2063)", () => {
-  it("com a opção LIGADA, o consentimento pede meetings.space.created", async () => {
-    estado.settings = { google_meet_acesso_aberto: true };
-    const escopos = await escoposDoPedido();
-    expect(escopos).toContain(ESCOPO_MEET_ESPACO_ABERTO);
-    // Junto, e não no lugar: o pedido continua sendo o de sempre + este.
-    for (const obrigatorio of ESCOPOS_OBRIGATORIOS) expect(escopos).toContain(obrigatorio);
+  it("with option ON, consent asks for meetings.space.created", async () => {
+    state.settings = { google_meet_acesso_aberto: true };
+    const scopes = await scopesOfOrder();
+    expect(scopes).toContain(ESCOPO_MEET_ESPACO_ABERTO);
+
+    for (const required of ESCOPOS_OBRIGATORIOS) expect(scopes).toContain(required);
   });
 
-  it("com a opção DESLIGADA, o pedido é exatamente o de sempre", async () => {
-    estado.settings = {};
-    const semChave = await escoposDoPedido();
-    expect(semChave).toEqual([...ESCOPOS_OBRIGATORIOS]);
+  it("with the option OFF, the order is exactly as usual", async () => {
+    state.settings = {};
+    const withoutKey = await scopesOfOrder();
+    expect(withoutKey).toEqual([...ESCOPOS_OBRIGATORIOS]);
 
-    estado.settings = { google_meet_acesso_aberto: false };
-    const desligada = await escoposDoPedido();
-    expect(desligada).toEqual([...ESCOPOS_OBRIGATORIOS]);
+    state.settings = { google_meet_acesso_aberto: false };
+    const disabled = await scopesOfOrder();
+    expect(disabled).toEqual([...ESCOPOS_OBRIGATORIOS]);
   });
 
-  it("falha ao ler o settings: sem escopo, e sem estourar a tela de conectar", async () => {
-    estado.erroDeLeitura = true;
-    await expect(escoposDoPedido()).resolves.toEqual([...ESCOPOS_OBRIGATORIOS]);
+  it("Failed to read settings: no scope, and without popping up the connect screen", async () => {
+    state.erroDeLeitura = true;
+    await expect(scopesOfOrder()).resolves.toEqual([...ESCOPOS_OBRIGATORIOS]);
   });
 });

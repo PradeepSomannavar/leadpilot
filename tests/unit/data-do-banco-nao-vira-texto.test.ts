@@ -4,22 +4,22 @@ import { join, sep } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 
-/** Onde mora código de produção. `tests/` fica de fora: lá a string é o dado. */
+
 const DIRETORIOS = ["lib", "app", "workers", "scripts", "hooks", "components"];
 
-const NOME_DE_DATA =
+const NAME_OF_DATA =
   /(?:^|_)(?:at|on|em|ate|until|after|since)(?:_|$)|(?:^|_)(?:expira|prazo|quando|instante|nascimento|venc)|(?:^|_)(?:created|updated|sent|started|finished|opened|closed|resolved|paused|archived|deleted|scheduled|start|end)(?:_|$)/i;
 
-/** Arquivo que fala com o driver por SQL cru — a origem `Date` da classe. */
-const CONSULTA_SQL = /\.query\s*(?:<|\()/;
 
-type Achado = { arquivo: string; linha: number; nome: string; forma: "typeof" | "parse" };
+const QUERY_SQL = /\.query\s*(?:<|\()/;
+
+type Find = { arquivo: string; linha: number; nome: string; forma: "typeof" | "parse" };
 
 type Devida = { arquivo: string; nome: string; motivo: string };
 
-const DEVIDAS: readonly Devida[] = [
+const DUE: readonly Devida[] = [
   {
     arquivo: "lib/agent-engine/agent/human-handoff.ts",
     nome: "sent_at",
@@ -63,25 +63,25 @@ const DEVIDAS: readonly Devida[] = [
   },
 ];
 
-function arquivosDeCodigo(dir: string): string[] {
-  const saida: string[] = [];
-  for (const entrada of readdirSync(join(RAIZ, dir), { withFileTypes: true })) {
-    const caminho = join(dir, entrada.name);
-    if (entrada.isDirectory()) {
-      if (entrada.name === "node_modules") continue;
-      saida.push(...arquivosDeCodigo(caminho));
+function filesOfCode(dir: string): string[] {
+  const output: string[] = [];
+  for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === "node_modules") continue;
+      output.push(...filesOfCode(path));
       continue;
     }
-    if (!/\.tsx?$/.test(entrada.name)) continue;
-    if (entrada.name.endsWith(".test.ts") || entrada.name.endsWith(".test.tsx")) continue;
-    if (entrada.name.endsWith(".d.ts")) continue;
-    saida.push(caminho);
+    if (!/\.tsx?$/.test(entry.name)) continue;
+    if (entry.name.endsWith(".test.ts") || entry.name.endsWith(".test.tsx")) continue;
+    if (entry.name.endsWith(".d.ts")) continue;
+    output.push(path);
   }
-  return saida;
+  return output;
 }
 
-/** `abertura.sent_at` → `sent_at`; `quando` → `quando`; `r["sent_at"]` → `sent_at`. */
-function nomeDoAlvo(expr: ts.Expression): string | null {
+
+function nameDoTarget(expr: ts.Expression): string | null {
   if (ts.isPropertyAccessExpression(expr)) return expr.name.text;
   if (ts.isIdentifier(expr)) return expr.text;
   if (ts.isElementAccessExpression(expr) && ts.isStringLiteral(expr.argumentExpression)) {
@@ -90,146 +90,146 @@ function nomeDoAlvo(expr: ts.Expression): string | null {
   return null;
 }
 
-export function varrer(arquivo: string, fonte: string): { achados: Achado[]; excecoes: string[] } {
-  const sf = ts.createSourceFile(arquivo, fonte, ts.ScriptTarget.ES2022, true);
-  const achados: Achado[] = [];
-  /** Nomes que o arquivo trata nas DUAS formas (o conserto do #3846). */
-  const trataAsDuas = new Set<string>();
-  /** Nomes que a consulta já normaliza (`x::text`, `to_char(x`, `x::date`). */
-  const normalizadosNaConsulta = new Set<string>();
+export function varrer(file: string, source: string): { achados: Find[]; excecoes: string[] } {
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ES2022, true);
+  const achados: Find[] = [];
+
+  const handlesTwo = new Set<string>();
+
+  const normalizadosInQuery = new Set<string>();
   const normalizador = /\b([a-z_][a-z0-9_]*)\s*::\s*(?:text|date)\b|\bto_char\s*\(\s*([a-z_][a-z0-9_]*)/gi;
-  // Sem comentários: um `// sent_at::text` explicando o passado isentaria a
-  // decisão viva — a sonda contaria o próprio comentário.
-  const semComentarios = ts.createPrinter({ removeComments: true }).printFile(sf);
-  for (const m of semComentarios.matchAll(normalizador)) {
-    const nome = m[1] ?? m[2];
-    if (nome !== undefined) normalizadosNaConsulta.add(nome.toLowerCase());
+
+
+  const withoutComments = ts.createPrinter({ removeComments: true }).printFile(sf);
+  for (const m of withoutComments.matchAll(normalizador)) {
+    const name = m[1] ?? m[2];
+    if (name !== undefined) normalizadosInQuery.add(name.toLowerCase());
   }
 
-  const visitar = (no: ts.Node): void => {
-    // `x instanceof Date` — a outra metade da régua.
+  const visitar = (inValue: ts.Node): void => {
+
     if (
-      ts.isBinaryExpression(no) &&
-      no.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword &&
-      ts.isIdentifier(no.right) &&
-      no.right.text === "Date"
+      ts.isBinaryExpression(inValue) &&
+      inValue.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword &&
+      ts.isIdentifier(inValue.right) &&
+      inValue.right.text === "Date"
     ) {
-      const nome = nomeDoAlvo(no.left);
-      if (nome !== null) trataAsDuas.add(nome);
+      const name = nameDoTarget(inValue.left);
+      if (name !== null) handlesTwo.add(name);
     }
 
-    if (ts.isBinaryExpression(no)) {
-      const op = no.operatorToken.kind;
-      const ehIgualdade =
+    if (ts.isBinaryExpression(inValue)) {
+      const op = inValue.operatorToken.kind;
+      const isEquality =
         op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
         op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
         op === ts.SyntaxKind.EqualsEqualsToken ||
         op === ts.SyntaxKind.ExclamationEqualsToken;
       if (
-        ehIgualdade &&
-        ts.isTypeOfExpression(no.left) &&
-        (ts.isStringLiteral(no.right) || ts.isNoSubstitutionTemplateLiteral(no.right)) &&
-        no.right.text === "string"
+        isEquality &&
+        ts.isTypeOfExpression(inValue.left) &&
+        (ts.isStringLiteral(inValue.right) || ts.isNoSubstitutionTemplateLiteral(inValue.right)) &&
+        inValue.right.text === "string"
       ) {
-        const nome = nomeDoAlvo(no.left.expression);
-        if (nome !== null && NOME_DE_DATA.test(nome)) {
-          const { line } = sf.getLineAndCharacterOfPosition(no.getStart(sf));
-          achados.push({ arquivo, linha: line + 1, nome, forma: "typeof" });
+        const name = nameDoTarget(inValue.left.expression);
+        if (name !== null && NAME_OF_DATA.test(name)) {
+          const { line } = sf.getLineAndCharacterOfPosition(inValue.getStart(sf));
+          achados.push({ arquivo: file, linha: line + 1, nome: name, forma: "typeof" });
         }
       }
     }
 
-    // `Date.parse(<coluna>)` — `NaN` silencioso em cima de um `Date`.
+
     if (
-      ts.isCallExpression(no) &&
-      ts.isPropertyAccessExpression(no.expression) &&
-      ts.isIdentifier(no.expression.expression) &&
-      no.expression.expression.text === "Date" &&
-      no.expression.name.text === "parse" &&
-      no.arguments.length > 0
+      ts.isCallExpression(inValue) &&
+      ts.isPropertyAccessExpression(inValue.expression) &&
+      ts.isIdentifier(inValue.expression.expression) &&
+      inValue.expression.expression.text === "Date" &&
+      inValue.expression.name.text === "parse" &&
+      inValue.arguments.length > 0
     ) {
-      const nome = nomeDoAlvo(no.arguments[0]!);
-      if (nome !== null && NOME_DE_DATA.test(nome)) {
-        const { line } = sf.getLineAndCharacterOfPosition(no.getStart(sf));
-        achados.push({ arquivo, linha: line + 1, nome, forma: "parse" });
+      const name = nameDoTarget(inValue.arguments[0]!);
+      if (name !== null && NAME_OF_DATA.test(name)) {
+        const { line } = sf.getLineAndCharacterOfPosition(inValue.getStart(sf));
+        achados.push({ arquivo: file, linha: line + 1, nome: name, forma: "parse" });
       }
     }
 
-    ts.forEachChild(no, visitar);
+    ts.forEachChild(inValue, visitar);
   };
   visitar(sf);
 
-  const excecoes = [...trataAsDuas, ...normalizadosNaConsulta];
+  const exceptions = [...handlesTwo, ...normalizadosInQuery];
   return {
-    achados: achados.filter((a) => !excecoes.includes(a.nome)),
-    excecoes,
+    achados: achados.filter((a) => !exceptions.includes(a.nome)),
+    excecoes: exceptions,
   };
 }
 
-type Violacao = { chave: string; linhas: number[] };
+type Violation = { chave: string; linhas: number[] };
 
-function chave(a: { arquivo: string; nome: string }): string {
+function key(a: { arquivo: string; nome: string }): string {
   return `${a.arquivo}|${a.nome}`;
 }
 
-function violacoesDaArvore(): { violacoes: Violacao[]; analisados: number; comSql: number } {
-  const porChave = new Map<string, number[]>();
-  let analisados = 0;
-  let comSql = 0;
+function violationsOfTree(): { violacoes: Violation[]; analisados: number; comSql: number } {
+  const byKey = new Map<string, number[]>();
+  let analyzed = 0;
+  let withSql = 0;
   for (const dir of DIRETORIOS) {
-    for (const caminho of arquivosDeCodigo(dir)) {
-      const arquivo = caminho.split(sep).join("/");
-      const fonte = readFileSync(join(RAIZ, caminho), "utf8");
-      analisados += 1;
-      if (!CONSULTA_SQL.test(fonte)) continue;
-      comSql += 1;
-      for (const a of varrer(arquivo, fonte).achados) {
-        porChave.set(chave(a), [...(porChave.get(chave(a)) ?? []), a.linha]);
+    for (const path of filesOfCode(dir)) {
+      const file = path.split(sep).join("/");
+      const source = readFileSync(join(ROOT, path), "utf8");
+      analyzed += 1;
+      if (!QUERY_SQL.test(source)) continue;
+      withSql += 1;
+      for (const a of varrer(file, source).achados) {
+        byKey.set(key(a), [...(byKey.get(key(a)) ?? []), a.linha]);
       }
     }
   }
   return {
-    violacoes: [...porChave.entries()].map(([k, linhas]) => ({ chave: k, linhas })),
-    analisados,
-    comSql,
+    violacoes: [...byKey.entries()].map(([k, rows]) => ({ chave: k, linhas: rows })),
+    analisados: analyzed,
+    comSql: withSql,
   };
 }
 
-describe("a classe do Date × string: quem lê coluna de data não decide por tipo", () => {
-  const { violacoes, analisados, comSql } = violacoesDaArvore();
-  const encontradas = new Set(violacoes.map((v) => v.chave));
-  const congeladas = new Set(DEVIDAS.map(chave));
+describe("the Date × string class: whoever reads the date column does not decide by type", () => {
+  const { violacoes: violations, analisados: analyzed, comSql: withSql } = violationsOfTree();
+  const found = new Set(violations.map((v) => v.chave));
+  const congeladas = new Set(DUE.map(key));
 
-  it("o scanner olha a árvore de verdade (não é verde por vacuidade)", () => {
-    expect(analisados).toBeGreaterThan(500);
-    // Arquivo que consulta o driver por SQL cru: é onde a classe mora.
-    expect(comSql).toBeGreaterThan(50);
+  it("the scanner looks at the real tree (it is not green due to emptiness)", () => {
+    expect(analyzed).toBeGreaterThan(500);
+
+    expect(withSql).toBeGreaterThan(50);
   });
 
-  it("decisão por `typeof`/`Date.parse` em arquivo que lê o banco está na lista congelada", () => {
-    const novas = violacoes.filter((v) => !congeladas.has(v.chave));
+  it("decision by `typeof`/`Date.parse` in file that reads the bank is on the frozen list", () => {
+    const newValue = violations.filter((v) => !congeladas.has(v.chave));
     expect(
-      novas.map((v) => `${v.chave} (linha ${v.linhas.join(", ")})`),
+      newValue.map((v) => `${v.chave} (linha ${v.linhas.join(", ")})`),
       "decisão de data por tipo numa leitura do driver `pg` — o valor chega como `Date` e a régua fica inerte. " +
         "Normalize na borda com `instanteDoBanco` (`lib/tempo/agora.ts`) e trate as DUAS formas; " +
         "se a origem for PostgREST/jsonb, congele a entrada em DEVIDAS com o motivo medido.",
     ).toEqual([]);
   });
 
-  it("entrada congelada que deixou de divergir reprova: dívida paga, remova a entrada", () => {
-    const pagas = DEVIDAS.filter((d) => !encontradas.has(chave(d))).map((d) => chave(d));
+  it("frozen entry that no longer diverges disapproval: debt paid, remove entry", () => {
+    const pagas = DUE.filter((d) => !found.has(key(d))).map((d) => key(d));
     expect(pagas, "o motivo desta entrada não vale mais — apague a linha de DEVIDAS").toEqual([]);
   });
 
-  it("o detector tem dentes: reprova o molde do #3846 num arquivo que lê o banco", () => {
-    const antigo = `
+  it("the detector has teeth: fails the mold of #3846 in a file that reads the bank", () => {
+    const old = `
       const { rows } = await pool.query("select created_at from messages");
       const quando = rows[0].created_at;
       if (typeof quando === "string") return new Date(quando).getTime();
       return null;
     `;
-    const achado = varrer("lib/exemplo.ts", antigo).achados;
-    expect(achado.map((a) => `${a.nome}:${a.forma}`)).toEqual(["quando:typeof"]);
+    const find = varrer("lib/exemplo.ts", old).achados;
+    expect(find.map((a) => `${a.nome}:${a.forma}`)).toEqual(["quando:typeof"]);
 
     const consertado = `
       const { rows } = await pool.query("select created_at from messages");
@@ -246,18 +246,18 @@ describe("a classe do Date × string: quem lê coluna de data não decide por ti
     `;
     expect(varrer("lib/exemplo.ts", parseado).achados.map((a) => a.forma)).toEqual(["parse"]);
 
-    // O comentário não isenta: só o SQL de verdade (`created_at::text`) normaliza.
-    const comentado = `// a versão antiga lia quando::text\n${antigo}`;
+
+    const comentado = `// a versão antiga lia quando::text\n${old}`;
     expect(varrer("lib/exemplo.ts", comentado).achados.map((a) => a.nome)).toEqual(["quando"]);
   });
 
-  it("o detector não confunde e-mail, emoji ou `atual` com coluna de data", () => {
-    const legitimo = `
+  it("the detector does not confuse email, emoji or `atual` with a date column", () => {
+    const legitimate = `
       const { rows } = await pool.query("select email from contacts");
       const r = rows[0];
       if (typeof r.email === "string" && typeof r.emoji === "string" && typeof atual === "string") {}
       if (typeof ate === "string") {}
     `;
-    expect(varrer("lib/exemplo.ts", legitimo).achados.map((a) => a.nome)).toEqual(["ate"]);
+    expect(varrer("lib/exemplo.ts", legitimate).achados.map((a) => a.nome)).toEqual(["ate"]);
   });
 });

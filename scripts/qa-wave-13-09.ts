@@ -85,7 +85,7 @@ const tokenOutbound = extractFn(tokenSrc, "handleOutboundFromUserPhone");
     "inbound_message_id",
   ];
   function hasAllKeys(body: string): { ok: boolean; missing: string[] } {
-    // ancora no bloco do dispatch_requested (token route tem outro p_payload de message.received antes)
+
     const reBlock = /p_event_type:\s*"ai_agent\.dispatch_requested"[\s\S]*?p_payload:\s*\{([\s\S]*?)\}/;
     const m = body.match(reBlock);
     if (!m) return { ok: false, missing: required };
@@ -133,8 +133,8 @@ const tokenOutbound = extractFn(tokenSrc, "handleOutboundFromUserPhone");
 // TC-W9-07
 {
   function groupSkipBeforeEmit(body: string): boolean {
-    // Aceita as duas formas: `parsed.kind === "group") return;` (global) ou
-    // `if (isGroup) return;` (token route, que usa flag boolean derivada).
+
+
     const reGroup = /(parsed\.kind\s*===\s*"group"\s*\)\s*return;|if\s*\(\s*isGroup\s*\)\s*return\s*;)/;
     const m = body.match(reGroup);
     if (!m || m.index == null) return false;

@@ -11,337 +11,337 @@ import {
   type FatosDoComando,
 } from "./comando-da-conversa";
 
-const AGORA = new Date("2026-08-24T12:00:00.000Z");
-const ATENDENTE = "11111111-1111-4111-8111-111111111111";
+const NOW = new Date("2026-08-24T12:00:00.000Z");
+const ATTENDANT = "11111111-1111-4111-8111-111111111111";
 
-function fatos(over: Partial<FatosDoComando> = {}): FatosDoComando {
+function facts(over: Partial<FatosDoComando> = {}): FatosDoComando {
   return { status: "open", assigned_to_user_id: null, ...over };
 }
 
-describe("comandoDaConversa — quem manda", () => {
-  it("conversa aberta, sem dono e sem silêncio: o automático manda", () => {
-    const r = comandoDaConversa(fatos(), AGORA);
+describe("comandoDaConversa — who controls the conversation", () => {
+  it("open conversation without owner or silence: automation controls it", () => {
+    const r = comandoDaConversa(facts(), NOW);
     expect(r.comando).toEqual({ quem: "automatico" });
     expect(r.automaticoAtivo).toBe(true);
     expect(r.motivo).toBeNull();
   });
 
-  it("com dono: a pessoa manda, e o nome vem junto quando o servidor o resolveu", () => {
+  it("with owner: the person controls it, including the server-resolved name", () => {
     const r = comandoDaConversa(
-      fatos({ assigned_to_user_id: ATENDENTE, assigned_to_user_name: "Maria Silva" }),
-      AGORA,
+      facts({ assigned_to_user_id: ATTENDANT, assigned_to_user_name: "Maria Silva" }),
+      NOW,
     );
-    expect(r.comando).toEqual({ quem: "humano", userId: ATENDENTE, nome: "Maria Silva" });
+    expect(r.comando).toEqual({ quem: "humano", userId: ATTENDANT, nome: "Maria Silva" });
   });
 
-  it("com dono e SEM nome resolvido: segue humano, com nome null — nunca some o dono", () => {
-    // O degrade do lookup (sem service role) não pode virar "sem responsável":
-    // seria uma afirmação sobre o atendimento feita em cima de falha de leitura.
-    const r = comandoDaConversa(fatos({ assigned_to_user_id: ATENDENTE }), AGORA);
-    expect(r.comando).toEqual({ quem: "humano", userId: ATENDENTE, nome: null });
+  it("owner without a resolved name: remains human with null name, never hides ownership", () => {
+
+
+    const r = comandoDaConversa(facts({ assigned_to_user_id: ATTENDANT }), NOW);
+    expect(r.comando).toEqual({ quem: "humano", userId: ATTENDANT, nome: null });
   });
 
-  it("sem dono e calado: é a fila — o automático saiu e ninguém pegou", () => {
-    const r = comandoDaConversa(fatos({ status: "pending", bot_silenced_until: "infinity" }), AGORA);
+  it("ownerless and silenced: queued, automation left and nobody took over", () => {
+    const r = comandoDaConversa(facts({ status: "pending", bot_silenced_until: "infinity" }), NOW);
     expect(r.comando).toEqual({ quem: "aguardando" });
     expect(r.automaticoAtivo).toBe(false);
     expect(r.motivo).toBe("pausado");
   });
 });
 
-describe("comandoDaConversa — o automático está ativo?", () => {
-  it("'infinity' é silêncio DURÁVEL, não data inválida", () => {
-    // `new Date("infinity")` é Invalid Date, e toda comparação com Invalid Date é
-    // falsa: lido por engano, o silêncio para sempre leria como "já venceu".
+describe("comandoDaConversa — is automation active?", () => {
+  it("'infinity' is DURABLE silence, not an invalid date", () => {
+
+
     expect(Number.isNaN(new Date("infinity").getTime())).toBe(true);
-    const r = comandoDaConversa(fatos({ bot_silenced_until: "infinity" }), AGORA);
+    const r = comandoDaConversa(facts({ bot_silenced_until: "infinity" }), NOW);
     expect(r.automaticoAtivo).toBe(false);
   });
 
-  it("silêncio no passado não cala nada", () => {
+  it("past silence does not silence anything", () => {
     const r = comandoDaConversa(
-      fatos({ bot_silenced_until: "2026-08-24T11:55:00.000Z" }),
-      AGORA,
+      facts({ bot_silenced_until: "2026-08-24T11:55:00.000Z" }),
+      NOW,
     );
     expect(r.automaticoAtivo).toBe(true);
     expect(r.motivo).toBeNull();
   });
 
-  it("silêncio finito no futuro sem dono: janela deslizante, e ela diz QUANDO volta", () => {
+  it("finite future silence without owner: sliding window states WHEN automation returns", () => {
     const r = comandoDaConversa(
-      fatos({ bot_silenced_until: "2026-08-24T12:04:00.000Z" }),
-      AGORA,
+      facts({ bot_silenced_until: "2026-08-24T12:04:00.000Z" }),
+      NOW,
     );
     expect(r.motivo).toBe("resposta_humana_recente");
     expect(r.silencioAte?.toISOString()).toBe("2026-08-24T12:04:00.000Z");
   });
 
-  it("só 'resposta_humana_recente' traz o relógio — os outros motivos exigem alguém agir", () => {
+  it("only 'resposta_humana_recente' includes a clock; other reasons require action", () => {
     for (const f of [
-      fatos({ bot_silenced_until: "infinity" }),
-      fatos({ force_human: true }),
-      fatos({ assigned_to_user_id: ATENDENTE, bot_silenced_until: "infinity" }),
+      facts({ bot_silenced_until: "infinity" }),
+      facts({ force_human: true }),
+      facts({ assigned_to_user_id: ATTENDANT, bot_silenced_until: "infinity" }),
     ]) {
-      expect(comandoDaConversa(f, AGORA).silencioAte).toBeNull();
+      expect(comandoDaConversa(f, NOW).silencioAte).toBeNull();
     }
   });
 
-  it("force_human vence o silêncio local: o motivo nomeado é o do CONTATO", () => {
+  it("force_human overrides local silence: names the CONTACT reason", () => {
     const r = comandoDaConversa(
-      fatos({ force_human: true, bot_silenced_until: "infinity" }),
-      AGORA,
+      facts({ force_human: true, bot_silenced_until: "infinity" }),
+      NOW,
     );
     expect(r.motivo).toBe("contato_travado");
   });
 
-  it("dono + silêncio durável: o motivo é que alguém assumiu", () => {
+  it("owner and durable silence: someone took over", () => {
     const r = comandoDaConversa(
-      fatos({ status: "claimed", assigned_to_user_id: ATENDENTE, bot_silenced_until: "infinity" }),
-      AGORA,
+      facts({ status: "claimed", assigned_to_user_id: ATTENDANT, bot_silenced_until: "infinity" }),
+      NOW,
     );
     expect(r.motivo).toBe("atendente_no_comando");
   });
 
-  it("silêncio durável sem dono: pausa genérica — a ação é devolver", () => {
-    const r = comandoDaConversa(fatos({ bot_silenced_until: "infinity" }), AGORA);
+  it("durable silence without owner: generic pause, action returns control", () => {
+    const r = comandoDaConversa(facts({ bot_silenced_until: "infinity" }), NOW);
     expect(r.motivo).toBe("pausado");
     expect(r.travaVigente).toBe(true);
   });
 
-  it("C-075: pausa por resposta no CELULAR tem motivo próprio, e a trava é devolvível", () => {
+  it("C-075: MOBILE reply pause has its own reason and a reversible lock", () => {
     const r = comandoDaConversa(
-      fatos({
+      facts({
         status: "claimed",
         bot_silenced_until: "infinity",
         last_handoff_reason: "Manual support through the channel (reply outside the CRM)",
       }),
-      AGORA,
+      NOW,
     );
     expect(r.motivo).toBe("atendimento_pelo_celular");
     expect(r.travaVigente).toBe(true);
     expect(ROTULO_DO_MOTIVO.atendimento_pelo_celular).toMatch(/#on/i);
   });
 
-  it("valor ilegível falha FECHADA: trata como calado, nunca afirma que está ativo", () => {
-    const r = comandoDaConversa(fatos({ bot_silenced_until: "isto-nao-e-data" }), AGORA);
+  it("unreadable value fails CLOSED: treats as silenced, never claims active", () => {
+    const r = comandoDaConversa(facts({ bot_silenced_until: "isto-nao-e-data" }), NOW);
     expect(r.automaticoAtivo).toBe(false);
   });
 });
 
-describe("comandoDaConversa — conversa encerrada", () => {
-  it.each(["closed", "archived"])("%s: comando é 'encerrada' e não há motivo de silêncio", (status) => {
-    const r = comandoDaConversa(fatos({ status }), AGORA);
+describe("comandoDaConversa — closed conversation", () => {
+  it.each(["closed", "archived"])("%s: command is 'encerrada' without a silence reason", (status) => {
+    const r = comandoDaConversa(facts({ status }), NOW);
     expect(r.comando).toEqual({ quem: "encerrada" });
     expect(r.automaticoAtivo).toBe(false);
     expect(r.motivo).toBeNull();
   });
 
-  it("encerrada COM dono NÃO apaga quem atendeu — ver o bloco 'o que a tela NÃO pode afirmar'", () => {
+  it("closed WITH owner preserves who served it — see what the screen must NOT claim", () => {
     const r = comandoDaConversa(
-      fatos({ status: "closed", assigned_to_user_id: ATENDENTE, assigned_to_user_name: "Maria" }),
-      AGORA,
+      facts({ status: "closed", assigned_to_user_id: ATTENDANT, assigned_to_user_name: "Maria" }),
+      NOW,
     );
     expect(r.comando.quem).toBe("humano");
     expect(r.automaticoAtivo).toBe(false);
   });
 });
 
-describe("o que a tela NÃO pode afirmar", () => {
-  it("org sem automático: conversa sem dono é 'ninguem', não 'automatico'", () => {
-    const r = comandoDaConversa(fatos({ automaticoDaOrg: false }), AGORA);
+describe("what the screen must NOT claim", () => {
+  it("organization without automation: ownerless conversation is 'ninguem', not 'automatico'", () => {
+    const r = comandoDaConversa(facts({ automaticoDaOrg: false }), NOW);
     expect(r.comando).toEqual({ quem: "ninguem" });
   });
 
-  it("⭐ sem agente NESTE número: é fila ('aguardando'), não 'ninguem' nem 'automatico' (#4012)", () => {
-    const r = comandoDaConversa(fatos({ automaticoDaConversa: false }), AGORA);
+  it("⭐ no agent on THIS number: queued ('aguardando'), neither 'ninguem' nor 'automatico' (#4012)", () => {
+    const r = comandoDaConversa(facts({ automaticoDaConversa: false }), NOW);
     expect(r.comando).toEqual({ quem: "aguardando" });
     expect(r.automaticoAtivo).toBe(false);
-    // Não há automático PAUSADO a explicar: não há automático aqui.
+
     expect(r.motivo).toBeNull();
   });
 
-  it("organização SEM agente e número sem agente: 'ninguem' — a mesma ordem do wrapper do banco (#4012)", () => {
-    const r = comandoDaConversa(fatos({ automaticoDaOrg: false, automaticoDaConversa: false }), AGORA);
+  it("organization AND number without agents: 'ninguem', matching the database wrapper order (#4012)", () => {
+    const r = comandoDaConversa(facts({ automaticoDaOrg: false, automaticoDaConversa: false }), NOW);
     expect(r.comando).toEqual({ quem: "ninguem" });
     expect(r.automaticoAtivo).toBe(false);
   });
 
-  it("sem agente no número e silêncio vigente: continua fila, e o motivo é o silêncio", () => {
-    const r = comandoDaConversa(fatos({ automaticoDaConversa: false, bot_silenced_until: "infinity" }), AGORA);
+  it("number without agent and active silence: remains queued with silence as the reason", () => {
+    const r = comandoDaConversa(facts({ automaticoDaConversa: false, bot_silenced_until: "infinity" }), NOW);
     expect(r.comando).toEqual({ quem: "aguardando" });
     expect(r.motivo).toBe("pausado");
   });
 
-  it("com agente no número (true) nada muda: segue 'automatico'", () => {
-    const r = comandoDaConversa(fatos({ automaticoDaConversa: true }), AGORA);
+  it("agent on the number (true): remains 'automatico'", () => {
+    const r = comandoDaConversa(facts({ automaticoDaConversa: true }), NOW);
     expect(r.comando).toEqual({ quem: "automatico" });
     expect(r.automaticoAtivo).toBe(true);
   });
 
-  it("sem agente no número, mas COM dono humano: quem manda é a pessoa", () => {
-    const r = comandoDaConversa(fatos({ automaticoDaConversa: false, assigned_to_user_id: ATENDENTE }), AGORA);
-    expect(r.comando).toEqual({ quem: "humano", userId: ATENDENTE, nome: null });
+  it("number without agent but WITH human owner: the person controls it", () => {
+    const r = comandoDaConversa(facts({ automaticoDaConversa: false, assigned_to_user_id: ATTENDANT }), NOW);
+    expect(r.comando).toEqual({ quem: "humano", userId: ATTENDANT, nome: null });
   });
 
-  it("'não sei' NÃO vira 'não há': leitura ausente mantém o comportamento anterior", () => {
-    for (const f of [fatos(), fatos({ automaticoDaOrg: undefined })]) {
-      expect(comandoDaConversa(f, AGORA).comando).toEqual({ quem: "automatico" });
+  it("'unknown' does NOT mean 'absent': missing read preserves prior behavior", () => {
+    for (const f of [facts(), facts({ automaticoDaOrg: undefined })]) {
+      expect(comandoDaConversa(f, NOW).comando).toEqual({ quem: "automatico" });
     }
   });
 
-  it("a org sem automático não muda quem manda quando há dono humano", () => {
-    // O fato é sobre a ORG, não sobre a conversa: com dono, quem manda é a pessoa,
-    // configurada ou não a automação.
+  it("organization without automation does not change control when a human owns it", () => {
+
+
     const r = comandoDaConversa(
-      fatos({ assigned_to_user_id: ATENDENTE, assigned_to_user_name: "Maria", automaticoDaOrg: false }),
-      AGORA,
+      facts({ assigned_to_user_id: ATTENDANT, assigned_to_user_name: "Maria", automaticoDaOrg: false }),
+      NOW,
     );
-    expect(r.comando).toEqual({ quem: "humano", userId: ATENDENTE, nome: "Maria" });
+    expect(r.comando).toEqual({ quem: "humano", userId: ATTENDANT, nome: "Maria" });
   });
 
-  it("conversa FECHADA continua nomeando quem atendeu", () => {
-    // A aba "Fechadas" é onde "quem atendeu isto?" é a única pergunta que importa,
-    // e a versão anterior colapsava para 'encerrada' e jogava o nome fora.
+  it("CLOSED conversation still names who served it", () => {
+
+
     const r = comandoDaConversa(
-      fatos({ status: "closed", assigned_to_user_id: ATENDENTE, assigned_to_user_name: "Maria" }),
-      AGORA,
+      facts({ status: "closed", assigned_to_user_id: ATTENDANT, assigned_to_user_name: "Maria" }),
+      NOW,
     );
-    expect(r.comando).toEqual({ quem: "humano", userId: ATENDENTE, nome: "Maria" });
-    // E continua sendo verdade que ninguém está atendendo agora.
+    expect(r.comando).toEqual({ quem: "humano", userId: ATTENDANT, nome: "Maria" });
+
     expect(r.automaticoAtivo).toBe(false);
   });
 
-  it("conversa fechada SEM dono é 'encerrada' — não há nome a preservar", () => {
-    expect(comandoDaConversa(fatos({ status: "archived" }), AGORA).comando).toEqual({
+  it("closed WITHOUT owner is 'encerrada': no name to preserve", () => {
+    expect(comandoDaConversa(facts({ status: "archived" }), NOW).comando).toEqual({
       quem: "encerrada",
     });
   });
 });
 
-describe("travaVigente — o fato que decide o botão de volta", () => {
-  it("conversa encerrada LIMPA não tem trava: o botão de devolver não deve aparecer", () => {
+describe("travaVigente — the fact deciding the return button", () => {
+  it("clean closed conversation has no lock: return button must not appear", () => {
     const r = comandoDaConversa(
-      fatos({ status: "closed", assigned_to_user_id: ATENDENTE }),
-      AGORA,
+      facts({ status: "closed", assigned_to_user_id: ATTENDANT }),
+      NOW,
     );
     expect(r.automaticoAtivo).toBe(false);
     expect(r.travaVigente).toBe(false);
   });
 
-  it("conversa encerrada COM trava pendurada: o botão de devolver PRECISA aparecer", () => {
+  it("closed conversation WITH lingering lock MUST show the return button", () => {
     for (const f of [
-      fatos({ status: "closed", assigned_to_user_id: ATENDENTE, bot_silenced_until: "infinity" }),
-      fatos({ status: "archived", force_human: true }),
+      facts({ status: "closed", assigned_to_user_id: ATTENDANT, bot_silenced_until: "infinity" }),
+      facts({ status: "archived", force_human: true }),
     ]) {
-      expect(comandoDaConversa(f, AGORA).travaVigente).toBe(true);
+      expect(comandoDaConversa(f, NOW).travaVigente).toBe(true);
     }
   });
 
-  it("dono humano SEM trava (a conversa que o rodízio distribuiu) não tem o que devolver", () => {
+  it("human owner WITHOUT lock (round-robin assignment) has nothing to return", () => {
     const r = comandoDaConversa(
-      fatos({ status: "claimed", assigned_to_user_id: ATENDENTE }),
-      AGORA,
+      facts({ status: "claimed", assigned_to_user_id: ATTENDANT }),
+      NOW,
     );
     expect(r.automaticoAtivo).toBe(true);
     expect(r.travaVigente).toBe(false);
   });
 });
 
-describe("o espelho entre a tela e o motor", () => {
-  const RAIZ = join(__dirname, "..", "..");
+describe("the mirror between screen and engine", () => {
+  const ROOT = join(__dirname, "..", "..");
 
-  it("o gate do motor moderno segue lendo exatamente force_human + bot_silenced_until", () => {
-    const fonte = readFileSync(
-      join(RAIZ, "lib/agent-engine/agent/human-handoff.ts"),
+  it("modern engine gate still reads exactly force_human + bot_silenced_until", () => {
+    const source = readFileSync(
+      join(ROOT, "lib/agent-engine/agent/human-handoff.ts"),
       "utf8",
     );
-    const corpo = fonte.slice(fonte.indexOf("export async function isLeadInHandoff"));
-    const sql = corpo.slice(corpo.indexOf("`"), corpo.indexOf("[tenantId, leadId]"));
-    const colunas = ["force_human", "bot_silenced_until"];
-    for (const c of colunas) expect(sql).toContain(c);
-    // O controle: nenhuma OUTRA coluna de conversa entrou no gate sem que este
-    // arquivo aprendesse a explicá-la.
-    for (const naoEsperada of ["assignee_kind", "assigned_to_user_id", "last_handoff_at"]) {
-      expect(sql).not.toContain(naoEsperada);
+    const body = source.slice(source.indexOf("export async function isLeadInHandoff"));
+    const sql = body.slice(body.indexOf("`"), body.indexOf("[tenantId, leadId]"));
+    const columns = ["force_human", "bot_silenced_until"];
+    for (const c of columns) expect(sql).toContain(c);
+
+
+    for (const notExpected of ["assignee_kind", "assigned_to_user_id", "last_handoff_at"]) {
+      expect(sql).not.toContain(notExpected);
     }
   });
 
-  it("o worker legado segue com os três guards que esta função espelha", () => {
-    const fonte = readFileSync(join(RAIZ, "workers/ai-response-worker.ts"), "utf8");
-    expect(fonte).toContain('skip("force_human")');
-    expect(fonte).toContain('skip("assigned_to_human")');
-    expect(fonte).toContain('skip("silenced_post_handoff")');
+  it("legacy worker retains the three guards this function mirrors", () => {
+    const source = readFileSync(join(ROOT, "workers/ai-response-worker.ts"), "utf8");
+    expect(source).toContain('skip("force_human")');
+    expect(source).toContain('skip("assigned_to_human")');
+    expect(source).toContain('skip("silenced_post_handoff")');
   });
 
-  it("todo estado e todo motivo têm rótulo, e a palavra do estado é 'automático'", () => {
+  it("every state and reason has a label, and the state word is 'automático'", () => {
     expect(Object.keys(ROTULO_DO_COMANDO).sort()).toEqual(
       ["aguardando", "automatico", "encerrada", "humano", "ninguem"],
     );
     expect(Object.keys(ROTULO_DO_MOTIVO)).toHaveLength(6);
-    // "IA" no rótulo colidiria com o léxico que o produto já fixou em quatro
-    // arquivos e que `handoff-por-orcamento.test.ts` usa como sabotagem-controle.
-    for (const rotulo of Object.values(ROTULO_DO_MOTIVO)) {
-      expect(rotulo).not.toMatch(/\bIA\b/);
+
+
+    for (const label of Object.values(ROTULO_DO_MOTIVO)) {
+      expect(label).not.toMatch(/\bIA\b/);
     }
   });
 });
 
-describe("o que entrou quando o banco passou a calcular o mesmo comando", () => {
-  it("'-infinity' NÃO é silêncio — é um silêncio que já venceu", () => {
-    // Sem o ramo explícito ele caía no fallback de "data ilegível = calado", e o
-    // Postgres discorda: `'-infinity' > now()` é false. Quem grava é o banco.
-    const r = comandoDaConversa(fatos({ bot_silenced_until: "-infinity" }), AGORA);
+describe("additions when the database began computing the same command", () => {
+  it("'-infinity' is NOT silence: its silence already expired", () => {
+
+
+    const r = comandoDaConversa(facts({ bot_silenced_until: "-infinity" }), NOW);
     expect(r.comando).toEqual({ quem: "automatico" });
     expect(r.automaticoAtivo).toBe(true);
   });
 
-  it("mas data ilegível de verdade CONTINUA calando — falha fechada", () => {
-    expect(comandoDaConversa(fatos({ bot_silenced_until: "banana" }), AGORA).automaticoAtivo).toBe(
+  it("a genuinely unreadable date STILL silences: fail closed", () => {
+    expect(comandoDaConversa(facts({ bot_silenced_until: "banana" }), NOW).automaticoAtivo).toBe(
       false,
     );
-    expect(comandoDaConversa(fatos({ bot_silenced_until: "infinity" }), AGORA).automaticoAtivo).toBe(
+    expect(comandoDaConversa(facts({ bot_silenced_until: "infinity" }), NOW).automaticoAtivo).toBe(
       false,
     );
   });
 
-  it("'resolved' é conversa encerrada, e por isso não vai para a fila", () => {
-    const r = comandoDaConversa(fatos({ status: "resolved" }), AGORA);
+  it("'resolved' is closed and therefore does not enter the queue", () => {
+    const r = comandoDaConversa(facts({ status: "resolved" }), NOW);
     expect(r.comando).toEqual({ quem: "encerrada" });
     expect(r.motivo).toBeNull();
   });
 
-  it("contato descadastrado: o automático não atende, e a tela diz o motivo certo", () => {
-    const r = comandoDaConversa(fatos({ is_blocked: true }), AGORA);
+  it("opted-out contact: automation does not serve it and the screen states the right reason", () => {
+    const r = comandoDaConversa(facts({ is_blocked: true }), NOW);
     expect(r.comando).toEqual({ quem: "aguardando" });
     expect(r.automaticoAtivo).toBe(false);
     expect(r.motivo).toBe("contato_descadastrado");
   });
 
-  it("MAS o descadastro NÃO acende 'Devolver ao automático' — seria botão decorativo", () => {
+  it("BUT opting out does NOT enable 'Devolver ao automático': that would be decorative", () => {
     // `travaVigente` é o que desenha o botão. Devolver não desfaz opt-out: o
     // `stopGate` de before-send recusa na mesma. É o defeito do PR #295.
-    expect(comandoDaConversa(fatos({ is_blocked: true }), AGORA).travaVigente).toBe(false);
-    // E ele apaga a trava mesmo quando havia outra devolvível junto.
-    const comAsDuas = comandoDaConversa(fatos({ is_blocked: true, force_human: true }), AGORA);
-    expect(comAsDuas.travaVigente).toBe(false);
-    expect(comAsDuas.motivo).toBe("contato_descadastrado");
+    expect(comandoDaConversa(facts({ is_blocked: true }), NOW).travaVigente).toBe(false);
+
+    const withAsTwo = comandoDaConversa(facts({ is_blocked: true, force_human: true }), NOW);
+    expect(withAsTwo.travaVigente).toBe(false);
+    expect(withAsTwo.motivo).toBe("contato_descadastrado");
   });
 
-  it("o controle: force_human sozinho CONTINUA acendendo o botão", () => {
-    // Sem este caso, um conserto que zerasse `travaVigente` sempre passaria nos
-    // dois acima e esconderia a única porta de volta que existe.
-    const r = comandoDaConversa(fatos({ force_human: true }), AGORA);
+  it("control: force_human alone STILL enables the button", () => {
+
+
+    const r = comandoDaConversa(facts({ force_human: true }), NOW);
     expect(r.travaVigente).toBe(true);
     expect(r.motivo).toBe("contato_travado");
   });
 
-  it("a fila pede 'aguardando' E 'ninguem' — e 'automatico' só na janela do deploy", () => {
+  it("queue requests 'aguardando' AND 'ninguem', with 'automatico' only during deployment", () => {
     expect(comandosDaFila(true)).toEqual(["aguardando", "ninguem"]);
     expect(comandosDaFila(undefined)).toEqual(["aguardando", "ninguem"]);
     expect(comandosDaFila(false)).toEqual(["aguardando", "ninguem", "automatico"]);
   });
 
-  it("o vocabulário do banco tem CINCO — 'ninguem' passou a ser resposta do SQL (#4012)", () => {
+  it("database vocabulary has FIVE values: SQL now returns 'ninguem' (#4012)", () => {
     expect([...COMANDOS_DO_BANCO]).toEqual([
       "humano",
       "automatico",
@@ -349,26 +349,26 @@ describe("o que entrou quando o banco passou a calcular o mesmo comando", () => 
       "encerrada",
       "ninguem",
     ]);
-    // E ele continua sendo o MESMO estado do TS: o rótulo da tela existe desde
-    // antes, e é o que o banco agora pode pedir.
+
+
     expect(ROTULO_DO_COMANDO.ninguem).toBe("No agent");
   });
 });
 
-describe("comandoDaConversa — grupo de WhatsApp (I3)", () => {
-  it("grupo sem dono é da fila HUMANA ('aguardando'), nunca 'Automático atendendo'", () => {
-    const r = comandoDaConversa(fatos({ is_group: true, automaticoDaOrg: true }), AGORA);
+describe("comandoDaConversa — WhatsApp group (I3)", () => {
+  it("ownerless group belongs to the HUMAN queue ('aguardando'), never 'Automático atendendo'", () => {
+    const r = comandoDaConversa(facts({ is_group: true, automaticoDaOrg: true }), NOW);
     expect(r.comando.quem).toBe("aguardando");
     expect(r.automaticoAtivo).toBe(false);
-    // Nada de "Devolver ao automático" num grupo, nem motivo de automático pausado.
+
     expect(r.travaVigente).toBe(false);
     expect(r.motivo).toBeNull();
   });
-  it("grupo com dono continua nomeando o atendente; grupo fechado continua encerrado", () => {
-    expect(comandoDaConversa(fatos({ is_group: true, assigned_to_user_id: ATENDENTE }), AGORA).comando.quem).toBe("humano");
-    expect(comandoDaConversa(fatos({ is_group: true, status: "closed" }), AGORA).comando.quem).toBe("encerrada");
+  it("owned group still names its attendant; closed group remains closed", () => {
+    expect(comandoDaConversa(facts({ is_group: true, assigned_to_user_id: ATTENDANT }), NOW).comando.quem).toBe("humano");
+    expect(comandoDaConversa(facts({ is_group: true, status: "closed" }), NOW).comando.quem).toBe("encerrada");
   });
-  it("controle: a mesma conversa sem ser grupo é do automático", () => {
-    expect(comandoDaConversa(fatos({ is_group: false, automaticoDaOrg: true }), AGORA).comando.quem).toBe("automatico");
+  it("control: the same non-group conversation belongs to automation", () => {
+    expect(comandoDaConversa(facts({ is_group: false, automaticoDaOrg: true }), NOW).comando.quem).toBe("automatico");
   });
 });

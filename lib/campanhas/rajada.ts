@@ -1,13 +1,13 @@
-/** O ENVIO RÁPIDO DE UMA CAMPANHA: a rodada manda em RAJADA (migration 0711). */
+
 
 export const RAJADA = {
-  /** Envios em voo ao mesmo tempo. */
+
   concorrencia: 4,
-  /** Intervalo mínimo entre INÍCIOS de envio: 6 por segundo, 360 por minuto. */
+
   intervaloEntreIniciosMs: 167,
-  /** Destinatários buscados por vez. */
+
   tamanhoDoLote: 24,
-  /** A rajada para de começar envios depois disto (o agendador corta em 45 s). */
+
   prazoMs: 38_000,
 } as const;
 
@@ -16,35 +16,35 @@ export interface DesfechoDeUm {
   pulados: number;
   concluidas: number;
   detalhe: string;
-  /** Por onde o envio saiu, quando chegou a sair (o rodízio pode não usar o principal). */
+
   numero?: string;
 }
 
-/** O desfecho da rajada inteira: a soma dos envios e todos os números por onde ela falou. */
+
 export interface DesfechoDaRajada extends DesfechoDeUm {
   numeros: string[];
 }
 
 export interface DependenciasDaRajada<T> {
-  /** Os próximos pendentes, na ordem da fila. Vazio = não há mais ninguém agora. */
-  buscarLote: (quantos: number) => Promise<T[]>;
-  /** O envio de sempre, para este destinatário. */
-  enviarUm: (alvo: T) => Promise<DesfechoDeUm>;
-  /** A campanha continua `running`? Pausa e cancelamento pela tela param a rajada. */
+
+  buscarLote: (howMany: number) => Promise<T[]>;
+
+  enviarUm: (target: T) => Promise<DesfechoDeUm>;
+
   aindaEmAndamento: () => Promise<boolean>;
-  /** Sem pendentes: a rodada de sempre decide se conclui ou espera os em voo. */
+
   concluirSeAcabou: () => Promise<DesfechoDeUm>;
   agora: () => number;
   esperar: (ms: number) => Promise<void>;
 }
 
-// `org_nao_operante` devolve o destinatário a `pending`: sem parar aqui, o lote
-// seguinte o escolheria de novo até o prazo acabar.
-const PARA_A_RAJADA = /^(pausada:|ritmo:|canal:|limite:|erro_na_reserva|org_nao_operante)/;
 
-/** O desfecho vale para os envios seguintes também — a rajada não insiste. */
-export function desfechoParaARajada(detalhe: string): boolean {
-  return PARA_A_RAJADA.test(detalhe);
+
+const STOP_THE_BURST = /^(pausada:|ritmo:|canal:|limite:|erro_na_reserva|org_nao_operante)/;
+
+
+export function desfechoParaARajada(detail: string): boolean {
+  return STOP_THE_BURST.test(detail);
 }
 
 export async function rodarEmRajada<T>(
@@ -56,77 +56,77 @@ export async function rodarEmRajada<T>(
     prazoMs: number;
   } = RAJADA,
 ): Promise<DesfechoDaRajada> {
-  const inicio = dep.agora();
+  const start = dep.agora();
   const total: DesfechoDaRajada = { enviadas: 0, pulados: 0, concluidas: 0, detalhe: "", numeros: [] };
-  const numeros = new Set<string>();
-  const motivos = new Map<string, number>();
-  let ultimoDetalhe: string | null = null;
-  let parada: string | null = null;
-  let ultimoInicio = -Infinity;
-  const noPrazo = () => dep.agora() - inicio < config.prazoMs;
+  const numbers = new Set<string>();
+  const reasons = new Map<string, number>();
+  let lastDetail: string | null = null;
+  let stop: string | null = null;
+  let lastStart = -Infinity;
+  const inDeadline = () => dep.agora() - start < config.prazoMs;
 
-  const somar = (r: DesfechoDeUm) => {
+  const sum = (r: DesfechoDeUm) => {
     total.enviadas += r.enviadas;
     total.pulados += r.pulados;
     total.concluidas += r.concluidas;
-    const chave = r.detalhe.split(":")[0] ?? r.detalhe;
-    motivos.set(chave, (motivos.get(chave) ?? 0) + 1);
-    ultimoDetalhe = r.detalhe;
-    if (r.numero) numeros.add(r.numero);
+    const key = r.detalhe.split(":")[0] ?? r.detalhe;
+    reasons.set(key, (reasons.get(key) ?? 0) + 1);
+    lastDetail = r.detalhe;
+    if (r.numero) numbers.add(r.numero);
   };
 
-  // Uma vaga de início por vez, espaçadas: o teto é de INÍCIOS por segundo, e
-  // vale para todas as filas juntas.
-  let fila: Promise<void> = Promise.resolve();
-  const vagaDeInicio = () => {
-    const vez = fila.then(async () => {
-      const espera = ultimoInicio + config.intervaloEntreIniciosMs - dep.agora();
-      if (espera > 0) await dep.esperar(espera);
-      ultimoInicio = dep.agora();
+
+
+  let queue: Promise<void> = Promise.resolve();
+  const slotOfStart = () => {
+    const time = queue.then(async () => {
+      const wait = lastStart + config.intervaloEntreIniciosMs - dep.agora();
+      if (wait > 0) await dep.esperar(wait);
+      lastStart = dep.agora();
     });
-    fila = vez;
-    return vez;
+    queue = time;
+    return time;
   };
 
-  while (parada === null && noPrazo()) {
+  while (stop === null && inDeadline()) {
     if (!(await dep.aindaEmAndamento())) {
-      parada = "fora_de_andamento";
+      stop = "fora_de_andamento";
       break;
     }
-    const lote = await dep.buscarLote(config.tamanhoDoLote);
-    if (lote.length === 0) {
-      somar(await dep.concluirSeAcabou());
-      parada = "sem_pendentes";
+    const batch = await dep.buscarLote(config.tamanhoDoLote);
+    if (batch.length === 0) {
+      sum(await dep.concluirSeAcabou());
+      stop = "sem_pendentes";
       break;
     }
 
-    let proximo = 0;
-    const faixa = async () => {
-      while (parada === null && proximo < lote.length) {
-        // O destinatário é tomado ANTES da espera: esperar a vez para depois
-        // achar o lote vazio desperdiçava um início por faixa a cada lote.
-        const alvo = lote[proximo++]!;
-        await vagaDeInicio();
-        // Rechecado DEPOIS da espera: outra faixa pode ter parado a rajada, e
-        // o prazo pode ter vencido enquanto esta esperava a vez.
-        if (parada !== null || !noPrazo()) return;
-        const r = await dep.enviarUm(alvo);
-        somar(r);
-        if (desfechoParaARajada(r.detalhe)) parada = r.detalhe;
+    let next = 0;
+    const range = async () => {
+      while (stop === null && next < batch.length) {
+
+
+        const target = batch[next++]!;
+        await slotOfStart();
+
+
+        if (stop !== null || !inDeadline()) return;
+        const r = await dep.enviarUm(target);
+        sum(r);
+        if (desfechoParaARajada(r.detalhe)) stop = r.detalhe;
       }
     };
-    await Promise.all(Array.from({ length: Math.min(config.concorrencia, lote.length) }, faixa));
+    await Promise.all(Array.from({ length: Math.min(config.concorrencia, batch.length) }, range));
   }
 
-  // Nada saiu e ninguém foi pulado: a rajada não usou o número. O desfecho volta
-  // CRU (`ritmo:*`, `aguardando`…), para a rodada decidir se o número fica ocupado …
-  total.numeros = [...numeros];
-  if (total.enviadas === 0 && total.pulados === 0 && ultimoDetalhe !== null) {
-    total.detalhe = ultimoDetalhe;
+
+
+  total.numeros = [...numbers];
+  if (total.enviadas === 0 && total.pulados === 0 && lastDetail !== null) {
+    total.detalhe = lastDetail;
     return total;
   }
 
-  const resumo = [...motivos].map(([k, n]) => `${k}×${n}`).join(",");
-  total.detalhe = `rajada:${total.enviadas}${resumo ? `(${resumo})` : ""}${parada ? `:${parada}` : ":prazo"}`;
+  const summary = [...reasons].map(([k, n]) => `${k}×${n}`).join(",");
+  total.detalhe = `rajada:${total.enviadas}${summary ? `(${summary})` : ""}${stop ? `:${stop}` : ":prazo"}`;
   return total;
 }

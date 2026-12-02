@@ -15,7 +15,7 @@ const HANDLER_FAKE: HandlerDeclarado = {
   requiresScope: "mcp:read",
 };
 
-const ENTRADA_FAKE = {
+const ENTRY_FAKE = {
   name: "crm_fazer_algo",
   category: "read" as const,
   description: "faz algo",
@@ -26,9 +26,9 @@ const ENTRADA_FAKE = {
   pacotes: ["atender" as const],
 };
 
-describe("juntar as duas metades do catálogo", () => {
-  it("serve a metade do humano em snake_case, junto com a metade do modelo", () => {
-    const [servida] = juntarCatalogoComHandlers([HANDLER_FAKE], [ENTRADA_FAKE]);
+describe("join the two halves of the catalog", () => {
+  it("serves half of the human in snake_case, along with half of the model", () => {
+    const [servida] = juntarCatalogoComHandlers([HANDLER_FAKE], [ENTRY_FAKE]);
     expect(servida).toEqual({
       id: "crm_fazer_algo",
       description: "faz algo",
@@ -36,7 +36,7 @@ describe("juntar as duas metades do catálogo", () => {
       requires_role: "agent",
       requires_scope: "mcp:read",
       rotulo: "Fazer algo",
-      explicacao: ENTRADA_FAKE.explicacao,
+      explicacao: ENTRY_FAKE.explicacao,
       o_que_toca: "Support",
       risco: "seguro",
       pacotes: ["atender"],
@@ -45,40 +45,40 @@ describe("juntar as duas metades do catálogo", () => {
     });
   });
 
-  it("recusa servir handler sem entrada no catálogo, e diz qual é", () => {
+  it("refuses to serve handler without entry in the catalog, and says which one is", () => {
     expect(() => juntarCatalogoComHandlers([HANDLER_FAKE], [])).toThrowError(
       /crm_fazer_algo/,
     );
   });
 
-  it("não inventa capacidade que não tem handler", () => {
-    const extra = { ...ENTRADA_FAKE, name: "crm_capacidade_fantasma" };
-    const servidas = juntarCatalogoComHandlers([HANDLER_FAKE], [ENTRADA_FAKE, extra]);
+  it("Don't invent capabilities that don't have a handler", () => {
+    const extra = { ...ENTRY_FAKE, name: "crm_capacidade_fantasma" };
+    const servidas = juntarCatalogoComHandlers([HANDLER_FAKE], [ENTRY_FAKE, extra]);
     expect(servidas.map((s) => s.id)).toEqual(["crm_fazer_algo"]);
   });
 });
 
-describe("catálogo real ↔ handlers reais", () => {
-  it("tem capacidades (guarda de vacuidade)", () => {
+describe("real catalog ↔ real handlers", () => {
+  it("has capabilities (vacuity guard)", () => {
     expect(allTools.length).toBeGreaterThan(0);
     expect(TOOL_CATALOG.length).toBeGreaterThan(0);
   });
 
-  it("todo handler tem entrada no catálogo — senão a tela mostra id cru", () => {
-    const semEntrada = allTools
+  it("every handler has an entry in the catalog — otherwise the screen shows raw id", () => {
+    const withoutEntry = allTools
       .map((t) => t.name)
       .filter((n) => !TOOL_CATALOG.some((e) => e.name === n));
-    expect(semEntrada).toEqual([]);
+    expect(withoutEntry).toEqual([]);
   });
 
-  it("toda entrada do catálogo tem handler — senão o agente ignora a capacidade ligada", () => {
-    const semHandler = TOOL_CATALOG.map((e) => e.name).filter(
+  it("every catalog entry has a handler — otherwise the agent ignores the linked capacity", () => {
+    const withoutHandler = TOOL_CATALOG.map((e) => e.name).filter(
       (n) => !allTools.some((t) => t.name === n),
     );
-    expect(semHandler).toEqual([]);
+    expect(withoutHandler).toEqual([]);
   });
 
-  it("a junção do catálogo real não lança e serve todas as capacidades", () => {
+  it("actual catalog join does not launch and serve all capabilities", () => {
     const servidas = juntarCatalogoComHandlers(allTools, TOOL_CATALOG);
     expect(servidas).toHaveLength(allTools.length);
     for (const s of servidas) {
@@ -87,14 +87,14 @@ describe("catálogo real ↔ handlers reais", () => {
     }
   });
 
-  it("toda capacidade servida tem descrição — e ela vem do HANDLER", () => {
+  it("every capacity served has a description — and it comes from HANDLER", () => {
     const servidas = juntarCatalogoComHandlers(allTools, TOOL_CATALOG);
-    const porNome = new Map(allTools.map((t) => [t.name, t.description]));
+    const byName = new Map(allTools.map((t) => [t.name, t.description]));
     expect(servidas.length, "nada servido — guarda de vacuidade").toBeGreaterThan(0);
     for (const s of servidas) {
       expect(s.description.trim().length, `${s.id} servido sem descrição`).toBeGreaterThan(0);
       expect(s.description, `${s.id}: a tela mostra texto diferente do que vai ao modelo`).toBe(
-        porNome.get(s.id),
+        byName.get(s.id),
       );
     }
   });

@@ -3,146 +3,146 @@ import type pg from 'pg';
 
 import { decidirRajada, janelaDeRajada, debounceEfetivo, TETO_DEBOUNCE_MS } from './debounce';
 
-const alvo = { organizationId: 'org1', contactId: 'contato1' };
-/** Instante fixo: a janela é aritmética e o teste não depende do relógio. */
-const AGORA = 1_700_000_000_000;
+const target = { organizationId: 'org1', contactId: 'contato1' };
 
-/** Pool falso no padrão do `drain.test.ts`: responde por leitura do SQL. */
-function poolFalso(
-  resposta: (sql: string) => { id: string; payload?: unknown }[],
-  chamadas: string[] = [],
+const NOW = 1_700_000_000_000;
+
+
+function fakePool(
+  response: (sql: string) => { id: string; payload?: unknown }[],
+  calls: string[] = [],
 ): pg.Pool {
   const query = vi.fn().mockImplementation((sql: string) => {
-    chamadas.push(sql);
-    return { rows: resposta(sql) };
+    calls.push(sql);
+    return { rows: response(sql) };
   });
   return { query } as unknown as pg.Pool;
 }
 
-it('mensagem dentro da janela viaja de carona no job pendente — sem abrir turno novo', async () => {
-  const chamadas: string[] = [];
-  const pool = poolFalso(() => [{ id: 'job-pendente' }], chamadas);
+it("a message within the window joins the pending job without opening a new turn", async () => {
+  const calls: string[] = [];
+  const pool = fakePool(() => [{ id: 'job-pendente' }], calls);
 
-  const decisao = await decidirRajada(pool, alvo, 500, AGORA);
+  const decision = await decidirRajada(pool, target, 500, NOW);
 
-  expect(decisao).toEqual({ tipo: 'coalescido', jobId: 'job-pendente' });
-  expect(chamadas).toHaveLength(1);
-  expect(chamadas[0]).toContain("kind = 'inbound_turn'");
+  expect(decision).toEqual({ tipo: 'coalescido', jobId: 'job-pendente' });
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toContain("kind = 'inbound_turn'");
 });
 
-it('sem job futuro: a janela abre em agora + debounceMs', async () => {
-  const pool = poolFalso(() => []);
+it("without a future job, the window opens at now + debounceMs", async () => {
+  const pool = fakePool(() => []);
 
-  const decisao = await decidirRajada(pool, alvo, 500, AGORA);
+  const decision = await decidirRajada(pool, target, 500, NOW);
 
-  expect(decisao).toEqual({ tipo: 'enfileirar', runAfter: new Date(AGORA + 500) });
+  expect(decision).toEqual({ tipo: 'enfileirar', runAfter: new Date(NOW + 500) });
 });
 
-it('debounce 0 desliga a coalescência: job imediato e nenhuma consulta', async () => {
-  const chamadas: string[] = [];
-  const pool = poolFalso(() => [{ id: 'nao-deveria-ser-lido' }], chamadas);
+it("debounce 0 disables coalescing: immediate job and no query", async () => {
+  const calls: string[] = [];
+  const pool = fakePool(() => [{ id: 'nao-deveria-ser-lido' }], calls);
 
-  const decisao = await decidirRajada(pool, alvo, 0, AGORA);
+  const decision = await decidirRajada(pool, target, 0, NOW);
 
-  expect(decisao).toStrictEqual({ tipo: 'enfileirar', runAfter: undefined });
-  expect(chamadas).toHaveLength(0);
+  expect(decision).toStrictEqual({ tipo: 'enfileirar', runAfter: undefined });
+  expect(calls).toHaveLength(0);
 });
 
-it('job em hold não recebe carona — a consulta precisa excluir held_run_after', async () => {
-  const chamadas: string[] = [];
-  const pool = poolFalso((sql) => (sql.includes('held_run_after') ? [] : [{ id: 'job-em-hold' }]), chamadas);
+it("a held job cannot accept a message: the query must exclude held_run_after", async () => {
+  const calls: string[] = [];
+  const pool = fakePool((sql) => (sql.includes('held_run_after') ? [] : [{ id: 'job-em-hold' }]), calls);
 
-  const decisao = await decidirRajada(pool, alvo, 500, AGORA);
+  const decision = await decidirRajada(pool, target, 500, NOW);
 
-  expect(chamadas[0]).toContain('held_run_after');
-  expect(decisao).toEqual({ tipo: 'enfileirar', runAfter: new Date(AGORA + 500) });
+  expect(calls[0]).toContain('held_run_after');
+  expect(decision).toEqual({ tipo: 'enfileirar', runAfter: new Date(NOW + 500) });
 });
 
-// ── #3383: a carona não pode engolir mensagem numa janela que já abriu ─────
-const ABRIDO_PELA_JANELA = {
+
+const OPENED_BY_WINDOW = {
   adiado_por_janela: { tipo: 'resposta', abertura: '2026-07-28T10:00:00.000Z', janela: '7h-22h' },
 };
 
-it('cenário A: janela de resposta ABERTA — o job adiado não recebe carona e é apontado para acordar', async () => {
-  const pool = poolFalso(() => [{ id: 'job-adiado', payload: ABRIDO_PELA_JANELA }]);
+it("scenario A: reply window OPEN — the deferred job cannot accept the message and is marked for waking", async () => {
+  const pool = fakePool(() => [{ id: 'job-adiado', payload: OPENED_BY_WINDOW }]);
 
-  const decisao = await decidirRajada(pool, alvo, 500, AGORA, async () => true);
+  const decision = await decidirRajada(pool, target, 500, NOW, async () => true);
 
-  // A mensagem nova NÃO entra no job que ainda dorme até o horário antigo…
-  expect(decisao).toEqual({
+
+  expect(decision).toEqual({
     tipo: 'enfileirar',
-    runAfter: new Date(AGORA + 500),
+    runAfter: new Date(NOW + 500),
     caronaRecusadaEm: 'job-adiado',
   });
-  // …e o adiado é devolvido para quem acorda — ele não pode continuar esperando.
-  expect((decisao as { caronaRecusadaEm?: string }).caronaRecusadaEm).toBe('job-adiado');
+
+  expect((decision as { caronaRecusadaEm?: string }).caronaRecusadaEm).toBe('job-adiado');
 });
 
-it('cenário B: janela FECHADA — o adiado segue esperando e a mensagem viaja de carona (regressão zero)', async () => {
-  const pool = poolFalso(() => [{ id: 'job-adiado', payload: ABRIDO_PELA_JANELA }]);
+it("scenario B: window CLOSED — the deferred job keeps waiting and the message joins it (zero regression)", async () => {
+  const pool = fakePool(() => [{ id: 'job-adiado', payload: OPENED_BY_WINDOW }]);
 
-  const decisao = await decidirRajada(pool, alvo, 500, AGORA, async () => false);
+  const decision = await decidirRajada(pool, target, 500, NOW, async () => false);
 
-  expect(decisao).toEqual({ tipo: 'coalescido', jobId: 'job-adiado' });
+  expect(decision).toEqual({ tipo: 'coalescido', jobId: 'job-adiado' });
 });
 
-it('job de debounce (sem o rastro) continua recebendo carona mesmo com a janela aberta', async () => {
-  const pool = poolFalso(() => [{ id: 'job-de-debounce', payload: { conversation_id: 'c1' } }]);
+it("a debounce job without the trace still accepts messages with the window open", async () => {
+  const pool = fakePool(() => [{ id: 'job-de-debounce', payload: { conversation_id: 'c1' } }]);
 
-  const decisao = await decidirRajada(pool, alvo, 500, AGORA, async () => true);
+  const decision = await decidirRajada(pool, target, 500, NOW, async () => true);
 
-  // Abrir a janela não pode desmontar a coalescência normal de 8 s.
-  expect(decisao).toEqual({ tipo: 'coalescido', jobId: 'job-de-debounce' });
+
+  expect(decision).toEqual({ tipo: 'coalescido', jobId: 'job-de-debounce' });
 });
 
-it('adiado pela janela de DISPARO (retomada) não muda a coalescência da resposta', async () => {
-  const pool = poolFalso(() => [
+it("a job deferred by the SEND window does not change reply coalescing", async () => {
+  const pool = fakePool(() => [
     {
       id: 'job-de-retomada',
       payload: { adiado_por_janela: { tipo: 'disparo', abertura: '2026-07-28T10:00:00.000Z', janela: '7h-22h' } },
     },
   ]);
 
-  const decisao = await decidirRajada(pool, alvo, 500, AGORA, async () => true);
+  const decision = await decidirRajada(pool, target, 500, NOW, async () => true);
 
-  expect(decisao).toEqual({ tipo: 'coalescido', jobId: 'job-de-retomada' });
+  expect(decision).toEqual({ tipo: 'coalescido', jobId: 'job-de-retomada' });
 });
 
-it('sem o quinto argumento (chamador antigo) nada muda — candidato adiado ainda coalesce', async () => {
-  const pool = poolFalso(() => [{ id: 'job-adiado', payload: ABRIDO_PELA_JANELA }]);
+it("without the fifth argument (legacy caller), nothing changes: the deferred candidate still coalesces", async () => {
+  const pool = fakePool(() => [{ id: 'job-adiado', payload: OPENED_BY_WINDOW }]);
 
-  const decisao = await decidirRajada(pool, alvo, 500, AGORA);
+  const decision = await decidirRajada(pool, target, 500, NOW);
 
-  expect(decisao).toEqual({ tipo: 'coalescido', jobId: 'job-adiado' });
+  expect(decision).toEqual({ tipo: 'coalescido', jobId: 'job-adiado' });
 });
 
-it('janelaDeRajada: sem debounce não há janela; com debounce a janela é agora + janela', () => {
-  expect(janelaDeRajada(0, AGORA)).toBeUndefined();
-  expect(janelaDeRajada(750, AGORA)?.getTime()).toBe(AGORA + 750);
+it("janelaDeRajada: no debounce means no window; with debounce the window is now + window", () => {
+  expect(janelaDeRajada(0, NOW)).toBeUndefined();
+  expect(janelaDeRajada(750, NOW)?.getTime()).toBe(NOW + 750);
 });
 
-// ── Leitor de debounce configurável por agente (issue #1856) ────────────
+
 const ENV = 8_000;
 
-it('debounceEfetivo: campo vazio (null) usa o default da instalação — regressão zero', () => {
+it("debounceEfetivo: null uses the installation default (zero regression)", () => {
   expect(debounceEfetivo(null, ENV)).toBe(ENV);
   expect(debounceEfetivo(undefined, ENV)).toBe(ENV);
 });
 
-it('debounceEfetivo: campo preenchido vence o default', () => {
+it("debounceEfetivo: a configured field overrides the default", () => {
   expect(debounceEfetivo(20_000, ENV)).toBe(20_000);
 });
 
-it('debounceEfetivo: 0 desliga a coalescência — não herda nem clampa', () => {
+it("debounceEfetivo: 0 disables coalescing without inheriting or clamping", () => {
   expect(debounceEfetivo(0, ENV)).toBe(0);
 });
 
-it('debounceEfetivo: teto de 60s — valor ACIMA do teto é clamado no limite', () => {
+it("debounceEfetivo: values ABOVE the 60s cap are clamped", () => {
   expect(TETO_DEBOUNCE_MS).toBe(60_000);
   expect(debounceEfetivo(60_000, ENV)).toBe(60_000);
   expect(debounceEfetivo(90_000, ENV)).toBe(60_000);
 });
 
-it('debounceEfetivo: valor NEGATIVO (dado sujo) clampa para 0, não quebra', () => {
+it("debounceEfetivo: a NEGATIVE dirty value clamps to 0 without breaking", () => {
   expect(debounceEfetivo(-5, ENV)).toBe(0);
 });

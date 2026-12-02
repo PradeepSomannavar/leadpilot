@@ -5,24 +5,24 @@ import { signInviteToken, verifyInviteToken } from "@/lib/auth/invite-token";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 
-function token(email: string, expEmSegundos = Math.floor(2_000_000_000)) {
+function token(email: string, expInSeconds = Math.floor(2_000_000_000)) {
   return signInviteToken({
     invite_id: "11111111-1111-4111-8111-111111111111",
     email,
     organization_id: ORG,
     role: "agent",
-    exp: expEmSegundos,
+    exp: expInSeconds,
   });
 }
 
 describe("decidirConviteDoSignup", () => {
-  it("guarda de vacuidade: assinar e verificar funcionam", () => {
-    // Se o par sign/verify estivesse quebrado, TODOS os casos abaixo cairiam em
-    // "recusar" e o arquivo passaria dando a impressão de rigor.
+  it("positive control: signing and verification work", () => {
+
+
     expect(verifyInviteToken(token("alguem@empresa.test"))).not.toBeNull();
   });
 
-  it("sem convite na metadata: caminho normal, ganha a própria organização", () => {
+  it("without an invitation in metadata, the normal path creates its own organization", () => {
     expect(decidirConviteDoSignup({ email: "novo@empresa.test" })).toEqual({
       tipo: "provisionar",
     });
@@ -31,7 +31,7 @@ describe("decidirConviteDoSignup", () => {
     });
   });
 
-  it("convite válido para o mesmo e-mail: NÃO provisiona — vai para o aceite", () => {
+  it("a valid same-email invitation does NOT provision: goes to acceptance", () => {
     const t = token("convidado@empresa.test");
     const d = decidirConviteDoSignup({
       email: "convidado@empresa.test",
@@ -44,7 +44,7 @@ describe("decidirConviteDoSignup", () => {
     }
   });
 
-  it("caixa e espaço não decidem nada — o e-mail é o mesmo", () => {
+  it("case and whitespace do not matter: the email is the same", () => {
     const d = decidirConviteDoSignup({
       email: "  Convidado@Empresa.Test ",
       user_metadata: { invite_token: token("convidado@empresa.test") },
@@ -52,7 +52,7 @@ describe("decidirConviteDoSignup", () => {
     expect(d.tipo).toBe("convite");
   });
 
-  it("token de OUTRA pessoa: recusa — nunca entra na organização alheia", () => {
+  it("ANOTHER person token is rejected: never joins their organization", () => {
     const d = decidirConviteDoSignup({
       email: "atacante@outro.test",
       user_metadata: { invite_token: token("vitima@empresa.test") },
@@ -60,9 +60,9 @@ describe("decidirConviteDoSignup", () => {
     expect(d).toEqual({ tipo: "recusar", motivo: "email_divergente" });
   });
 
-  it("token expirado: recusa, e NUNCA cai no provisionamento", () => {
-    // Falha fechada. Cair em "provisionar" aqui devolveria exatamente o bug
-    // original para quem demorasse entre criar a conta e confirmar o e-mail.
+  it("an expired token is rejected and NEVER falls through to provisioning", () => {
+
+
     const d = decidirConviteDoSignup({
       email: "convidado@empresa.test",
       user_metadata: { invite_token: token("convidado@empresa.test", 1) },
@@ -70,19 +70,19 @@ describe("decidirConviteDoSignup", () => {
     expect(d).toEqual({ tipo: "recusar", motivo: "token_invalido" });
   });
 
-  it("token adulterado: recusa, e NUNCA cai no provisionamento", () => {
+  it("a tampered token is rejected and NEVER falls through to provisioning", () => {
     const t = token("convidado@empresa.test");
-    const adulterado = `${t.slice(0, -3)}xyz`;
+    const tampered = `${t.slice(0, -3)}xyz`;
     const d = decidirConviteDoSignup({
       email: "convidado@empresa.test",
-      user_metadata: { invite_token: adulterado },
+      user_metadata: { invite_token: tampered },
     });
     expect(d).toEqual({ tipo: "recusar", motivo: "token_invalido" });
   });
 
-  it("metadata com lixo no lugar do token não vira convite nem quebra", () => {
-    for (const lixo of [42, null, {}, [], "   "]) {
-      expect(decidirConviteDoSignup({ email: "a@b.test", user_metadata: { invite_token: lixo } })).toEqual(
+  it("garbage metadata instead of a token neither becomes an invitation nor crashes", () => {
+    for (const garbage of [42, null, {}, [], "   "]) {
+      expect(decidirConviteDoSignup({ email: "a@b.test", user_metadata: { invite_token: garbage } })).toEqual(
         { tipo: "provisionar" },
       );
     }

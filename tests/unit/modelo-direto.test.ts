@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const conferirDefinicao = vi.hoisted(() => vi.fn(async () => ({ name: "aviso", slots: [] })));
-vi.mock("@/lib/channels/conferir-definicao", () => ({ conferirDefinicao }));
+const checkDefinition = vi.hoisted(() => vi.fn(async () => ({ name: "aviso", slots: [] })));
+vi.mock("@/lib/channels/conferir-definicao", () => ({ conferirDefinicao: checkDefinition }));
 const getAdapter = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/channels/index", () => ({ getAdapter }));
 const sendTemplateForSession = vi.hoisted(() => vi.fn(async () => "direto-1"));
@@ -9,7 +9,7 @@ vi.mock("@/lib/channels/meta/send-template-for-session", () => ({ sendTemplateFo
 
 import { enviarModeloDireto } from "@/lib/channels/modelo-direto";
 
-const ENVIO = {
+const SEND = {
   organizationId: "11111111-1111-4111-8111-111111111111",
   channelSessionId: "22222222-2222-4222-8222-222222222222",
   provider: "provedor-do-teste",
@@ -25,51 +25,51 @@ beforeEach(() => {
 });
 
 describe("enviarModeloDireto", () => {
-  it("confere a definição DESTA conexão antes de qualquer envio", async () => {
+  it("check the definition of THIS connection before sending anything", async () => {
     getAdapter.mockReturnValue({ sendTemplate: vi.fn(async () => ({ externalId: "x" })) });
-    await enviarModeloDireto({} as never, ENVIO);
-    expect(conferirDefinicao).toHaveBeenCalledWith(expect.anything(), {
-      organizationId: ENVIO.organizationId,
-      channelSessionId: ENVIO.channelSessionId,
-      name: ENVIO.name,
-      language: ENVIO.language,
-      values: ENVIO.values,
+    await enviarModeloDireto({} as never, SEND);
+    expect(checkDefinition).toHaveBeenCalledWith(expect.anything(), {
+      organizationId: SEND.organizationId,
+      channelSessionId: SEND.channelSessionId,
+      name: SEND.name,
+      language: SEND.language,
+      values: SEND.values,
     });
   });
 
-  it("o adapter que fala modelo recebe o contrato conferido", async () => {
+  it("the adapter that speaks model receives the contract conferred", async () => {
     const sendTemplate = vi.fn(async () => ({ externalId: "parceiro-1" }));
     getAdapter.mockReturnValue({ sendTemplate });
-    const r = await enviarModeloDireto({} as never, ENVIO);
+    const r = await enviarModeloDireto({} as never, SEND);
     expect(r).toEqual({ externalId: "parceiro-1" });
     expect(sendTemplate).toHaveBeenCalledWith(
       expect.objectContaining({
-        organizationId: ENVIO.organizationId,
+        organizationId: SEND.organizationId,
         sessionRef: "conta-1",
         to: "5531900000000",
         name: "aviso_da_equipe",
-        values: ENVIO.values,
+        values: SEND.values,
         contrato: { name: "aviso", slots: [] },
       }),
     );
     expect(sendTemplateForSession).not.toHaveBeenCalled();
   });
 
-  it("sem `sendTemplate` no adapter, sai pelo envio do número oficial direto", async () => {
+  it("without `sendTemplate` on the adapter, send the official number directly", async () => {
     getAdapter.mockReturnValue({});
-    const r = await enviarModeloDireto({} as never, ENVIO);
+    const r = await enviarModeloDireto({} as never, SEND);
     expect(r).toEqual({ externalId: "direto-1" });
     expect(sendTemplateForSession).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ channelSessionId: ENVIO.channelSessionId, sessionRef: "conta-1", to: ENVIO.to }),
+      expect.objectContaining({ channelSessionId: SEND.channelSessionId, sessionRef: "conta-1", to: SEND.to }),
     );
   });
 
-  it("o pré-voo que lança impede o envio — a definição torta não sai", async () => {
-    conferirDefinicao.mockRejectedValueOnce(new Error("template_obsoleto"));
+  it("the pre-flight that launches prevents sending — the crooked definition does not come out", async () => {
+    checkDefinition.mockRejectedValueOnce(new Error("template_obsoleto"));
     const sendTemplate = vi.fn();
     getAdapter.mockReturnValue({ sendTemplate });
-    await expect(enviarModeloDireto({} as never, ENVIO)).rejects.toThrow("template_obsoleto");
+    await expect(enviarModeloDireto({} as never, SEND)).rejects.toThrow("template_obsoleto");
     expect(sendTemplate).not.toHaveBeenCalled();
   });
 });

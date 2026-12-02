@@ -4,14 +4,14 @@ import userEvent from "@testing-library/user-event";
 
 import { TextoRetidoDaMensagem } from "./TextoRetidoDaMensagem";
 
-const TEXTO_FICTICIO = "combinado fictício de teste, 3 caixas";
+const TEXT_FICTITIOUS = "combinado fictício de teste, 3 caixas";
 
-function resposta(status: number, corpo: unknown): Response {
+function response(status: number, bodyLocal: unknown): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
-    json: async () => corpo,
-    text: async () => JSON.stringify(corpo),
+    json: async () => bodyLocal,
+    text: async () => JSON.stringify(bodyLocal),
   } as unknown as Response;
 }
 
@@ -26,11 +26,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("verificando", () => {
-  it("mostra 'Verificando permissão…' enquanto o servidor decide e depois revela", async () => {
-    let liberar: (r: Response) => void = () => undefined;
+describe("Verifying", () => {
+  it("Shows permission verification while the server decides, then reveals", async () => {
+    let release: (r: Response) => void = () => undefined;
     fetchMock.mockImplementation(
-      () => new Promise<Response>((resolve) => { liberar = resolve; }),
+      () => new Promise<Response>((resolve) => { release = resolve; }),
     );
 
     const user = userEvent.setup();
@@ -40,13 +40,13 @@ describe("verificando", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Checking permission…");
     expect(screen.queryByRole("button", { name: "View withheld text" })).not.toBeInTheDocument();
 
-    liberar(resposta(200, { data: { texto: TEXTO_FICTICIO } }));
+    release(response(200, { data: { texto: TEXT_FICTITIOUS } }));
 
-    await waitFor(() => expect(screen.getByTestId("texto-retido")).toHaveTextContent(TEXTO_FICTICIO));
+    await waitFor(() => expect(screen.getByTestId("texto-retido")).toHaveTextContent(TEXT_FICTITIOUS));
   });
 
-  it("pede o texto numa rota por mensagem, sem mandar nada no corpo", async () => {
-    fetchMock.mockResolvedValue(resposta(200, { data: { texto: TEXTO_FICTICIO } }));
+  it("Requests text through a per-message route without a body", async () => {
+    fetchMock.mockResolvedValue(response(200, { data: { texto: TEXT_FICTITIOUS } }));
     const user = userEvent.setup();
     render(<TextoRetidoDaMensagem mensagemId="m1" />);
 
@@ -59,10 +59,10 @@ describe("verificando", () => {
   });
 });
 
-describe("sem permissão", () => {
-  it("403 vira a frase de recusa e NENHUM texto aparece", async () => {
+describe("Without permission", () => {
+  it("403 becomes the rejection wording and NO text appears", async () => {
     fetchMock.mockResolvedValue(
-      resposta(403, { error: { code: "forbidden_role", message: "You don't have permission to see this text." } }),
+      response(403, { error: { code: "forbidden_role", message: "You don't have permission to see this text." } }),
     );
 
     const user = userEvent.setup();
@@ -73,15 +73,14 @@ describe("sem permissão", () => {
       expect(screen.getByRole("status")).toHaveTextContent("You don't have permission to see this text"),
     );
     expect(screen.queryByTestId("texto-retido")).not.toBeInTheDocument();
-    // Nada do que a resposta trouxe virou conteúdo na tela.
-    expect(document.body.textContent).not.toContain(TEXTO_FICTICIO);
+    expect(document.body.textContent).not.toContain(TEXT_FICTITIOUS);
   });
 });
 
-describe("texto indisponível", () => {
-  it("409 vira 'Texto não disponível'", async () => {
+describe("Text unavailable", () => {
+  it("409 becomes the text-unavailable message", async () => {
     fetchMock.mockResolvedValue(
-      resposta(409, { error: { code: "texto_indisponivel", message: "Text not available." } }),
+      response(409, { error: { code: "texto_indisponivel", message: "Text not available." } }),
     );
 
     const user = userEvent.setup();
@@ -91,7 +90,7 @@ describe("texto indisponível", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Text not available"));
   });
 
-  it("falha de rede não vira 'sem permissão'", async () => {
+  it("Network failure does not become a permission denial", async () => {
     fetchMock.mockRejectedValue(new Error("rede caiu"));
 
     const user = userEvent.setup();
@@ -103,9 +102,9 @@ describe("texto indisponível", () => {
   });
 });
 
-describe("revelado", () => {
-  it("o texto entra no lugar do botão e o botão não volta", async () => {
-    fetchMock.mockResolvedValue(resposta(200, { data: { texto: TEXTO_FICTICIO } }));
+describe("Revealed", () => {
+  it("Text replaces the button and the button does not return", async () => {
+    fetchMock.mockResolvedValue(response(200, { data: { texto: TEXT_FICTITIOUS } }));
 
     const user = userEvent.setup();
     render(<TextoRetidoDaMensagem mensagemId="m1" />);
@@ -115,8 +114,8 @@ describe("revelado", () => {
     expect(screen.queryByRole("button", { name: "View withheld text" })).not.toBeInTheDocument();
   });
 
-  it("200 sem texto é indisponível, não tela vazia", async () => {
-    fetchMock.mockResolvedValue(resposta(200, { data: { texto: "" } }));
+  it("200 without text means unavailable, not an empty screen", async () => {
+    fetchMock.mockResolvedValue(response(200, { data: { texto: "" } }));
 
     const user = userEvent.setup();
     render(<TextoRetidoDaMensagem mensagemId="m1" />);

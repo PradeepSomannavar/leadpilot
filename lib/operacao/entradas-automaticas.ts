@@ -1,7 +1,4 @@
-/**
- * As ENTRADAS AUTOMÁTICAS DE CONTATOS — por onde o mundo externo põe gente
- * dentro do CRM sem ninguém digitar (`webhook_sources`).
- */
+
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -28,9 +25,9 @@ export interface FonteVisivel {
   name: string;
   is_active: boolean;
   authorize_ai_on_capture: boolean;
-  /** Opção do #2316 — o que a tela usa para pintar o switch da fonte. */
+
   update_existing_lead_on_capture: boolean;
-  /** Opção do #3101 — reusar o card aberto do contato no funil da fonte. */
+
   reuse_open_lead_on_capture: boolean;
   kind: string;
   path_token: string;
@@ -41,9 +38,9 @@ export interface FonteVisivel {
   form_fields: WebhookFormField[];
   last_received_at: string | null;
   has_secret: boolean;
-  /** A PÁGINA que esta fonte representa (issue #3768) — a chave de roteamento. */
+
   meta_page_id: string | null;
-  /** Opção da fatia 1-bis: buscar as respostas na Graph API. Nasce desligada. */
+
   meta_lead_retrieval: boolean;
   /**
    * O token de página EXISTE? O valor nunca sai daqui — é o mesmo contrato de
@@ -56,22 +53,22 @@ export interface FonteVisivel {
   last_change_at: string | null;
 }
 
-/** ⚠️ LISTA EXPLÍCITA, E NÃO `*`, MAS COBRINDO O QUE A TELA JÁ USA. */
-const COLUNAS =
+
+const COLUMNS =
   "id, organization_id, name, is_active, kind, path_token, default_pipeline_id, default_stage_id, " +
   "redirect_to, field_map, form_fields, last_received_at, secret_encrypted, created_at, updated_at, " +
   "last_change_actor_kind, last_change_at, authorize_ai_on_capture, update_existing_lead_on_capture, " +
   "reuse_open_lead_on_capture, meta_page_id, meta_lead_retrieval, meta_page_token_encrypted";
 
-function semSegredo(linha: Record<string, unknown>): FonteVisivel {
-  const { secret_encrypted, meta_page_token_encrypted, ...resto } = linha;
+function withoutSecret(row: Record<string, unknown>): FonteVisivel {
+  const { secret_encrypted, meta_page_token_encrypted: goal_page_token_encrypted, ...rest } = row;
   return {
-    ...(resto as unknown as Omit<FonteVisivel, "has_secret" | "form_fields" | "has_meta_page_token">),
-    form_fields: Array.isArray(resto.form_fields) ? (resto.form_fields as WebhookFormField[]) : [],
+    ...(rest as unknown as Omit<FonteVisivel, "has_secret" | "form_fields" | "has_meta_page_token">),
+    form_fields: Array.isArray(rest.form_fields) ? (rest.form_fields as WebhookFormField[]) : [],
     has_secret: secret_encrypted !== null,
     // Dois segredos, dois fatos: o da fonte (assinatura da captação pública) e o
-    // da página (leitura de leads na Graph API).
-    has_meta_page_token: meta_page_token_encrypted !== null && meta_page_token_encrypted !== undefined,
+
+    has_meta_page_token: goal_page_token_encrypted !== null && goal_page_token_encrypted !== undefined,
   };
 }
 
@@ -81,18 +78,18 @@ export async function listarEntradasAutomaticas(
 ): Promise<FonteVisivel[]> {
   let q = deps.supabase
     .from("webhook_sources")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", deps.organizationId)
     .order("created_at", { ascending: false });
   if (opts.apenasAtivas) q = q.eq("is_active", true);
 
   const { data, error } = await q;
   if (error) throw new ApiError(500, "internal_error", undefined, deps.requestId, error.message);
-  return ((data ?? []) as unknown as Array<Record<string, unknown>>).map(semSegredo);
+  return ((data ?? []) as unknown as Array<Record<string, unknown>>).map(withoutSecret);
 }
 
 /** A fonte desta organização, ou a recusa — `null` de outro tenant vira 404. */
-async function fonteDaOrg(
+async function sourceOfOrg(
   deps: DepsDaOperacao,
   id: string,
 ): Promise<{ id: string; name: string; path_token: string; is_active: boolean }> {
@@ -116,21 +113,21 @@ async function fonteDaOrg(
 }
 
 /** Recusa o funil/etapa que não é desta organização — ver o aviso no topo. */
-async function destinoValido(
+async function destinationValid(
   deps: DepsDaOperacao,
   pipelineId: string,
   stageId: string,
 ): Promise<void> {
-  const { data: funil, error: funilErr } = await deps.supabase
+  const { data: pipeline, error: pipelineErr } = await deps.supabase
     .from("crm_pipelines")
     .select("id")
     .eq("id", pipelineId)
     .eq("organization_id", deps.organizationId)
     .maybeSingle();
-  if (funilErr) {
-    throw new ApiError(500, "internal_error", undefined, deps.requestId, funilErr.message);
+  if (pipelineErr) {
+    throw new ApiError(500, "internal_error", undefined, deps.requestId, pipelineErr.message);
   }
-  if (!funil) {
+  if (!pipeline) {
     throw new ApiError(
       422,
       "unprocessable_entity",
@@ -140,17 +137,17 @@ async function destinoValido(
     );
   }
 
-  const { data: etapa, error: etapaErr } = await deps.supabase
+  const { data: stage, error: stageErr } = await deps.supabase
     .from("crm_stages")
     .select("id, is_archived")
     .eq("id", stageId)
     .eq("organization_id", deps.organizationId)
     .eq("pipeline_id", pipelineId)
     .maybeSingle();
-  if (etapaErr) {
-    throw new ApiError(500, "internal_error", undefined, deps.requestId, etapaErr.message);
+  if (stageErr) {
+    throw new ApiError(500, "internal_error", undefined, deps.requestId, stageErr.message);
   }
-  if (!etapa) {
+  if (!stage) {
     throw new ApiError(
       422,
       "unprocessable_entity",
@@ -159,8 +156,8 @@ async function destinoValido(
       "That stage doesn't belong to the chosen pipeline. Choose a stage from the same pipeline.",
     );
   }
-  // Etapa arquivada sumiu do quadro: os contatos entrariam onde ninguém olha.
-  if ((etapa as { is_archived: boolean }).is_archived) {
+
+  if ((stage as { is_archived: boolean }).is_archived) {
     throw new ApiError(
       422,
       "unprocessable_entity",
@@ -186,7 +183,7 @@ export async function criarEntradaAutomatica(
   deps: DepsDaOperacao,
   input: NovaEntradaAutomatica,
 ): Promise<FonteVisivel> {
-  await destinoValido(deps, input.default_pipeline_id, input.default_stage_id);
+  await destinationValid(deps, input.default_pipeline_id, input.default_stage_id);
 
   // `path_token` é a identidade PÚBLICA da URL de captação — mesmo papel que o
   // token de caminho que os adapters de canal já usam —, não um segredo forte. …
@@ -207,7 +204,7 @@ export async function criarEntradaAutomatica(
       redirect_to: input.redirect_to ?? null,
       ...autoriaDaMudanca(deps.actor),
     })
-    .select(COLUNAS)
+    .select(COLUMNS)
     .single();
   if (error || !created) {
     throw new ApiError(
@@ -229,15 +226,15 @@ export async function criarEntradaAutomatica(
     metadata: { name: input.name, actor_type: deps.actor.type },
   });
 
-  return semSegredo(created as unknown as Record<string, unknown>);
+  return withoutSecret(created as unknown as Record<string, unknown>);
 }
 
-/** Liga ou desliga a entrada — o efeito é IMEDIATO sobre o mundo externo. */
+
 export async function definirEntradaAtiva(
   deps: DepsDaOperacao,
   input: { id: string; ativa: boolean },
 ): Promise<FonteVisivel> {
-  const antes = await fonteDaOrg(deps, input.id);
+  const before = await sourceOfOrg(deps, input.id);
 
   const { data: updated, error } = await deps.supabase
     .from("webhook_sources")
@@ -248,7 +245,7 @@ export async function definirEntradaAtiva(
     })
     .eq("id", input.id)
     .eq("organization_id", deps.organizationId)
-    .select(COLUNAS)
+    .select(COLUMNS)
     .single();
   if (error || !updated) {
     throw new ApiError(
@@ -269,13 +266,13 @@ export async function definirEntradaAtiva(
     requestId: deps.requestId,
     metadata: {
       is_active: input.ativa,
-      de: antes.is_active,
-      name: antes.name,
+      de: before.is_active,
+      name: before.name,
       actor_type: deps.actor.type,
     },
   });
 
-  return semSegredo(updated as unknown as Record<string, unknown>);
+  return withoutSecret(updated as unknown as Record<string, unknown>);
 }
 
 export interface RecebimentoDaEntrada {
@@ -286,17 +283,17 @@ export interface RecebimentoDaEntrada {
   campos_recebidos: string[];
 }
 
-/** O que chegou por uma entrada — a prova de que o formulário do cliente funciona. */
+
 export async function recebimentosDaEntrada(
   deps: DepsDaOperacao,
   input: { id: string; limite: number },
 ): Promise<RecebimentoDaEntrada[]> {
-  const fonte = await fonteDaOrg(deps, input.id);
+  const source = await sourceOfOrg(deps, input.id);
 
   const { data, error } = await deps.supabase
     .from("webhook_events_log")
     .select("id, received_at, valid_signature, payload_parsed, status")
-    .eq("webhook_path_token", fonte.path_token)
+    .eq("webhook_path_token", source.path_token)
     .order("received_at", { ascending: false })
     .limit(input.limite);
   if (error) throw new ApiError(500, "internal_error", undefined, deps.requestId, error.message);
@@ -306,11 +303,11 @@ export async function recebimentosDaEntrada(
     recebido_em: e.received_at as string,
     assinatura_valida: (e.valid_signature as boolean | null) ?? null,
     status: (e.status as string | null) ?? null,
-    campos_recebidos: chavesDo(e.payload_parsed),
+    campos_recebidos: keysOf(e.payload_parsed),
   }));
 }
 
-function chavesDo(payload: unknown): string[] {
+function keysOf(payload: unknown): string[] {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return [];
   return Object.keys(payload as Record<string, unknown>);
 }

@@ -4,10 +4,10 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { TimelineView } from "@/components/contacts/TimelineView";
 
-const FUSO_DO_PROCESSO = process.env.TZ;
+const TIMEZONE_PROCESS = process.env.TZ;
 
-/** 2026-10-14T17:30Z = 14:30 em Brasília, 02:30 de 15/10 em Tóquio. */
-const AGORA = new Date("2026-10-14T17:30:00.000Z");
+
+const NOW = new Date("2026-10-14T17:30:00.000Z");
 
 vi.mock("@/hooks/contacts/useTimeline", () => ({
   useTimeline: () => ({
@@ -29,7 +29,7 @@ vi.mock("@/hooks/contacts/useTimeline", () => ({
               source_module: "crm",
               source_id: null,
               type: "note",
-              // 14:27 em Brasília — HOJE.
+
               payload: { note: "Hoje à tarde" },
               metadata: {},
               performed_at: "2026-10-14T17:27:14.000Z",
@@ -43,7 +43,7 @@ vi.mock("@/hooks/contacts/useTimeline", () => ({
               source_module: "crm",
               source_id: null,
               type: "note",
-              // 12:00 em Brasília — ONTEM.
+
               payload: { note: "Ontem à tarde" },
               metadata: {},
               performed_at: "2026-10-13T15:00:00.000Z",
@@ -57,7 +57,7 @@ vi.mock("@/hooks/contacts/useTimeline", () => ({
               source_module: "crm",
               source_id: null,
               type: "note",
-              // 10:00 em Brasília — ANTEONTEM, para o caminho da data.
+
               payload: { note: "Antes de ontem" },
               metadata: {},
               performed_at: "2026-10-12T13:00:00.000Z",
@@ -70,25 +70,25 @@ vi.mock("@/hooks/contacts/useTimeline", () => ({
   }),
 }));
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   const { ptBR } = await import("date-fns/locale");
   return { useLocaleDeData: () => ptBR };
 });
 
-/** Os rótulos dos cabeçalhos, na ordem em que a tela os desenha. */
-function cabecalhos(): string[] {
+
+function headers(): string[] {
   return screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent ?? "");
 }
 
-/** Desenha a timeline no fuso pedido e devolve os rótulos do cabeçalho do dia. */
-function desenharNoFuso(fuso: string): string[] {
-  process.env.TZ = fuso;
+
+function desenharInTimezone(timezone: string): string[] {
+  process.env.TZ = timezone;
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(AGORA);
+  vi.setSystemTime(NOW);
   render(<TimelineView contactId="c-1" />);
-  return cabecalhos();
+  return headers();
 }
 
 afterEach(() => {
@@ -97,27 +97,27 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  if (FUSO_DO_PROCESSO === undefined) delete process.env.TZ;
-  else process.env.TZ = FUSO_DO_PROCESSO;
+  if (TIMEZONE_PROCESS === undefined) delete process.env.TZ;
+  else process.env.TZ = TIMEZONE_PROCESS;
 });
 
-describe("linha do tempo do contato: o cabeçalho do dia segue o fuso de quem lê", () => {
-  it("em Brasília, o que aconteceu hoje fica sob 'Hoje' (e não sob 'Ontem')", () => {
+describe("contact timeline: the day's header follows the reader's time zone", () => {
+  it("in Brasília, what happened today is under 'Today' (and not under 'Yesterday')", () => {
     process.env.TZ = "America/Sao_Paulo";
 
     expect(process.env.TZ).toBe("America/Sao_Paulo");
     expect(new Date("2026-10-14").getDate()).toBe(13);
 
-    expect(desenharNoFuso("America/Sao_Paulo")).toEqual(["Today", "Yesterday", "12/10/2026"]);
+    expect(desenharInTimezone("America/Sao_Paulo")).toEqual(["Today", "Yesterday", "12/10/2026"]);
   });
 
-  it("em UTC nada muda: os mesmos rótulos de antes do conserto (controle)", () => {
-    expect(desenharNoFuso("UTC")).toEqual(["Today", "Yesterday", "12/10/2026"]);
+  it("in UTC nothing changes: the same labels as before the repair (control)", () => {
+    expect(desenharInTimezone("UTC")).toEqual(["Today", "Yesterday", "12/10/2026"]);
   });
 
-  it("a leste de UTC (Tóquio) também não desloca (controle)", () => {
-    // Em Tóquio, meia-noite UTC é 09:00 do MESMO dia local: este fuso não
-    // reproduz o defeito, então ele é controle — não prova o conserto.
-    expect(desenharNoFuso("Asia/Tokyo")).toEqual(["Today", "Yesterday", "12/10/2026"]);
+  it("east of UTC (Tokyo) also does not shift (control)", () => {
+
+
+    expect(desenharInTimezone("Asia/Tokyo")).toEqual(["Today", "Yesterday", "12/10/2026"]);
   });
 });

@@ -5,37 +5,37 @@ import { describe, expect, it } from "vitest";
 
 import { FUSOS_DO_ONBOARDING, FUSOS_OFERECIDOS, fusoOferecidoOuPadrao, fusoValido } from "@/lib/tempo/fusos";
 
-const oferecidos = new Set(FUSOS_OFERECIDOS.map((f) => f.codigo));
+const offered = new Set(FUSOS_OFERECIDOS.map((f) => f.codigo));
 
-describe("fusos: uma lista só", () => {
-  it("todo fuso do onboarding aparece nas telas de configuração", () => {
-    const fora = FUSOS_DO_ONBOARDING.map((f) => f.id).filter((id) => !oferecidos.has(id));
-    expect(fora).toEqual([]);
+describe("time zones: a single list", () => {
+  it("every onboarding zone appears on the configuration screens", () => {
+    const out = FUSOS_DO_ONBOARDING.map((f) => f.id).filter((id) => !offered.has(id));
+    expect(out).toEqual([]);
   });
 
-  it("quem escolhe Roma no onboarding continua vendo Roma depois", () => {
+  it("Those who choose Rome during onboarding continue to see Rome afterwards", () => {
     expect(FUSOS_DO_ONBOARDING.map((f) => f.id)).toContain("Europe/Rome");
     expect(fusoOferecidoOuPadrao("Europe/Rome")).toBe("Europe/Rome");
     expect(fusoOferecidoOuPadrao("Europe/Madrid")).toBe("Europe/Madrid");
   });
 
-  // O Equador faltava (#2102): quem operava de Quito escolhia Bogotá ou Lima,
-  // que batem no relógio, mas não no nome do lugar.
-  it("quem opera do Equador encontra o próprio fuso", () => {
+
+
+  it("those who operate from Ecuador find their own time zone", () => {
     expect(fusoOferecidoOuPadrao("America/Guayaquil")).toBe("America/Guayaquil");
   });
 
-  it("toda opção é um fuso que o Intl aceita", () => {
-    const invalidos = [...oferecidos, ...FUSOS_DO_ONBOARDING.map((f) => f.id)].filter((tz) => !fusoValido(tz));
-    expect(invalidos).toEqual([]);
+  it("every option is a zone that Intl accepts", () => {
+    const invalid = [...offered, ...FUSOS_DO_ONBOARDING.map((f) => f.id)].filter((tz) => !fusoValido(tz));
+    expect(invalid).toEqual([]);
   });
 
   it.each(["app/app/settings/tenant/_form.tsx", "app/app/settings/profile/_form.tsx", "app/onboarding/welcome/_form.tsx"])(
-    "%s não escreve lista de fuso à mão",
-    (arquivo) => {
-      const fonte = readFileSync(join(process.cwd(), arquivo), "utf8");
-      // Um identificador IANA literal na tela é o sinal de uma lista paralela.
-      expect(fonte).not.toMatch(/["'](?:America|Europe|Africa)\/[A-Za-z_]+["']/);
+    "%s does not write time zone list by hand",
+    (file) => {
+      const source = readFileSync(join(process.cwd(), file), "utf8");
+
+      expect(source).not.toMatch(/["'](?:America|Europe|Africa)\/[A-Za-z_]+["']/);
     },
   );
 });

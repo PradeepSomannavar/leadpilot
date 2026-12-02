@@ -8,45 +8,45 @@ vi.mock("@/app/actions/settings/updateComportamento", () => ({ updateComportamen
 
 import { FormularioDeModulos } from "@/app/admin/(protected)/sistema/_form";
 
-const NOME = "Billing your customers";
+const NAME = "Billing your customers";
 
 beforeEach(() => {
   vi.clearAllMocks();
   h.salvar.mockResolvedValue({ ok: true });
 });
 
-describe("/admin/sistema — o interruptor da cobrança", () => {
-  it("ainda não ligável e desligada: sem linha; os outros módulos seguem", () => {
+describe("/admin/system — the charging switch", () => {
+  it("not yet on and off: no line; the other modules follow", () => {
     render(<FormularioDeModulos ligados={[]} escondidos={["cobranca"]} suspensasPorCobranca={0} />);
-    expect(screen.queryByRole("switch", { name: NOME })).toBeNull();
+    expect(screen.queryByRole("switch", { name: NAME })).toBeNull();
     expect(screen.getByRole("switch", { name: "External database" })).toBeTruthy();
   });
 
-  it("ligada: a linha aparece, avisa quantas serão liberadas, e desligar chama a action", async () => {
+  it("on: the line appears, notifies how many will be released, and turning it off calls the action", async () => {
     render(<FormularioDeModulos ligados={["cobranca"]} escondidos={[]} suspensasPorCobranca={2} />);
-    const chave = screen.getByRole("switch", { name: NOME });
-    expect(chave.getAttribute("aria-checked")).toBe("true");
+    const key = screen.getByRole("switch", { name: NAME });
+    expect(key.getAttribute("aria-checked")).toBe("true");
     expect(screen.getByText(/will be released when turning off/).textContent).toContain("2");
-    await userEvent.setup().click(chave);
+    await userEvent.setup().click(key);
     expect(h.salvar).toHaveBeenCalledWith({ modulo: "cobranca", ligado: false });
   });
 
-  it("ligada e sem suspensas: nenhum aviso", () => {
+  it("on and not suspended: no warning", () => {
     render(<FormularioDeModulos ligados={["cobranca"]} escondidos={[]} suspensasPorCobranca={0} />);
     expect(screen.queryByText(/will be released when turning off/)).toBeNull();
   });
 
-  it("contagem que falhou não vira zero: o aviso diz que não deu para contar", () => {
+  it("count that failed does not become zero: the warning says that it could not be counted", () => {
     render(<FormularioDeModulos ligados={["cobranca"]} escondidos={[]} suspensasPorCobranca={null} />);
     expect(screen.getByText(/couldn't count the companies/)).toBeTruthy();
   });
 
-  it("liberação que falhou: o interruptor volta a ligado e a frase diz que nada mudou e o que fazer", async () => {
+  it("release that failed: the switch comes back on and the phrase says that nothing has changed and what to do", async () => {
     h.salvar.mockResolvedValue({ ok: false, error: "liberacao_falhou" });
     render(<FormularioDeModulos ligados={["cobranca"]} escondidos={[]} suspensasPorCobranca={2} />);
-    const chave = screen.getByRole("switch", { name: NOME });
-    await userEvent.setup().click(chave);
+    const key = screen.getByRole("switch", { name: NAME });
+    await userEvent.setup().click(key);
     expect(await screen.findByText(/nothing was changed/)).toBeTruthy();
-    expect(chave.getAttribute("aria-checked")).toBe("true");
+    expect(key.getAttribute("aria-checked")).toBe("true");
   });
 });

@@ -4,68 +4,68 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-const renomear = vi.hoisted(() => vi.fn());
-const fechar = vi.fn();
+const rename = vi.hoisted(() => vi.fn());
+const close = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() } }));
-vi.mock("@/app/app/ai/agents/_actions", () => ({ renameAgentAction: renomear }));
+vi.mock("@/app/app/ai/agents/_actions", () => ({ renameAgentAction: rename }));
 
 import { toast } from "sonner";
 import { RenameAgentDialog } from "@/app/app/ai/agents/_components/RenameAgentDialog";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  renomear.mockResolvedValue({ ok: false, error: "agent_name_taken" });
+  rename.mockResolvedValue({ ok: false, error: "agent_name_taken" });
 });
 
-function abrir() {
-  // O diálogo recarrega a lista de agentes pelo React Query ao salvar: em
-  // produção ele sempre vive dentro do QueryClientProvider da casca.
+function open() {
+
+
   render(
     <QueryClientProvider client={new QueryClient()}>
       <RenameAgentDialog
         agent={{ id: "agente-1", name: "Sales" } as never}
         open
-        onOpenChange={fechar}
+        onOpenChange={close}
       />
     </QueryClientProvider>,
   );
 }
 
-describe("renomear para um nome que já existe na organização", () => {
-  it("a frase aparece no campo, o diálogo segue aberto com o nome digitado e não há toast", async () => {
-    abrir();
-    const campo = document.getElementById("agent-name") as HTMLInputElement;
-    fireEvent.change(campo, { target: { value: "Recepção" } });
+describe("rename to a name that already exists in the organization", () => {
+  it("the phrase appears in the field, the dialog remains open with the name entered and there is no toast", async () => {
+    open();
+    const field = document.getElementById("agent-name") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "Recepção" } });
     fireEvent.click(screen.getByRole("button", { name: /Save/i }));
-    await waitFor(() => expect(renomear).toHaveBeenCalledWith("agente-1", "Recepção"));
+    await waitFor(() => expect(rename).toHaveBeenCalledWith("agente-1", "Recepção"));
 
-    const frase = await screen.findByRole("alert");
-    expect(frase).toHaveTextContent("An agent with this name already exists.");
-    expect(campo.getAttribute("aria-describedby")).toBe(frase.id);
-    expect(campo).toHaveAttribute("aria-invalid", "true");
-    expect(campo.value).toBe("Recepção");
+    const phrase = await screen.findByRole("alert");
+    expect(phrase).toHaveTextContent("An agent with this name already exists.");
+    expect(field.getAttribute("aria-describedby")).toBe(phrase.id);
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field.value).toBe("Recepção");
     expect(toast.error).not.toHaveBeenCalled();
-    expect(fechar).not.toHaveBeenCalledWith(false);
+    expect(close).not.toHaveBeenCalledWith(false);
 
-    fireEvent.change(campo, { target: { value: "Recepção 2" } });
+    fireEvent.change(field, { target: { value: "Recepção 2" } });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("outra falha continua indo para o toast", async () => {
-    renomear.mockResolvedValue({ ok: false, error: "internal_error", message: "boom" });
-    abrir();
+  it("another failure keeps going to toast", async () => {
+    rename.mockResolvedValue({ ok: false, error: "internal_error", message: "boom" });
+    open();
     fireEvent.click(screen.getByRole("button", { name: /Save/i }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("boom"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 
-it("o complemento do Salvar rascunho existe em es (dicionário) e en (catálogo)", () => {
-  const frase = "The draft was saved; the agent's name did not change.";
-  expect(traduzir(frase)).toBe(frase);
-  expect(traduzir("O rascunho foi salvo; o nome do agente não mudou.")).toBe(frase);
+it("the Save Draft add-on exists in es (dictionary) and en (catalog)", () => {
+  const phrase = "The draft was saved; the agent's name did not change.";
+  expect(traduzir(phrase)).toBe(phrase);
+  expect(traduzir("O rascunho foi salvo; o nome do agente não mudou.")).toBe(phrase);
 });

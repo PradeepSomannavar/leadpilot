@@ -1,4 +1,3 @@
-/** A CONFIGURAÇÃO DO REDIS É CONFERIDA ANTES DE VIRAR CLIENTE. */
 
 export type RedisConfigReason = "ok" | "nao_configurado" | "configuracao_invalida";
 
@@ -7,11 +6,7 @@ export type RedisConfigStatus = {
   reason: RedisConfigReason;
 };
 
-/**
- * O valor tem de ser o valor PURO da variável — sem o que envolvia ele no
- * arquivo.
- */
-function valorSemFormatacaoExtra(value: string): boolean {
+function valueWithoutFormattingExtra(value: string): boolean {
   return (
     value === value.trim() &&
     !/[\r\n\t]/.test(value) &&
@@ -28,12 +23,10 @@ export function validarConfigRedisRest(
 ): RedisConfigStatus {
   if (!url || !token) return { ok: false, reason: "nao_configurado" };
 
-  if (!valorSemFormatacaoExtra(url) || !valorSemFormatacaoExtra(token)) {
+  if (!valueWithoutFormattingExtra(url) || !valueWithoutFormattingExtra(token)) {
     return { ok: false, reason: "configuracao_invalida" };
   }
 
-  // O `.env` copiado com o nome da variável dentro do valor. Sem esta linha ele
-  // passaria como token opaco — que é exatamente o que um token parece.
   if (token.startsWith("UPSTASH_REDIS_REST_TOKEN=") || url.startsWith("UPSTASH_REDIS_REST_URL=")) {
     return { ok: false, reason: "configuracao_invalida" };
   }

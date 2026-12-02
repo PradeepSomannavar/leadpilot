@@ -19,15 +19,15 @@ vi.mock("@/components/connections/CanalParceiroClient", () => ({
 
 import { ConnectWhatsappClient } from "@/app/onboarding/connect-whatsapp/_client";
 
-/** Toda chamada de rede que a tela tentar fazer passa por aqui. */
-let chamadas: string[] = [];
+
+let calls: string[] = [];
 
 beforeEach(() => {
-  chamadas = [];
+  calls = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: unknown, init?: { method?: string }) => {
-      chamadas.push(`${init?.method ?? "GET"} ${String(url)}`);
+      calls.push(`${init?.method ?? "GET"} ${String(url)}`);
       return {
         ok: true,
         status: 200,
@@ -42,7 +42,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function montar(props?: { oficialPodeReceber?: boolean }) {
+function build(props?: { oficialPodeReceber?: boolean }) {
   return render(
     <ConnectWhatsappClient
       wahaConfigured
@@ -52,89 +52,89 @@ function montar(props?: { oficialPodeReceber?: boolean }) {
   );
 }
 
-/** As chamadas que CRIAM ou consultam a sessão do canal por código. */
-function chamadasDeSessao(): string[] {
-  return chamadas.filter((c) => c.includes("/onboarding/whatsapp/session"));
+
+function callsOfSession(): string[] {
+  return calls.filter((c) => c.includes("/onboarding/whatsapp/session"));
 }
 
-describe("o passo do telefone pergunta como a pessoa já usa o número", () => {
-  it("abre com a pergunta e as três formas, não com o código", () => {
-    montar();
+describe("the phone step asks how the person already uses the number", () => {
+  it("opens with the question and the three forms, not the code", () => {
+    build();
 
     expect(screen.getByText(/How do you already use that number\?/i)).toBeTruthy();
     expect(screen.getByTestId("forma-qr")).toBeTruthy();
     expect(screen.getByTestId("forma-oficial")).toBeTruthy();
     expect(screen.getByTestId("forma-parceiro")).toBeTruthy();
 
-    // O código não pode estar na tela antes de alguém escolher lê-lo.
+
     expect(screen.queryByAltText(/código qr/i)).toBeNull();
   });
 
-  it("NÃO cria a sessão do canal enquanto ninguém escolheu", () => {
-    montar();
+  it("DO NOT create the channel session while no one chose it", () => {
+    build();
 
-    // É este o defeito: o canal nascia só por a pessoa pisar na rota.
-    expect(chamadasDeSessao()).toEqual([]);
+
+    expect(callsOfSession()).toEqual([]);
   });
 
-  it("escolher o código no celular é o que sobe a sessão", async () => {
-    montar();
-    expect(chamadasDeSessao()).toEqual([]);
+  it("Choosing the code on your cell phone is what makes the session go up", async () => {
+    build();
+    expect(callsOfSession()).toEqual([]);
 
     fireEvent.click(screen.getByTestId("forma-qr").querySelector("input")!);
 
     await waitFor(() => {
-      expect(chamadasDeSessao().some((c) => c.startsWith("POST"))).toBe(true);
+      expect(callsOfSession().some((c) => c.startsWith("POST"))).toBe(true);
     });
   });
 
-  it("escolher conta oficial leva ao canal oficial, e NÃO cria sessão de código", async () => {
-    montar();
+  it("choosing official account takes you to the official channel, and does NOT create a code session", async () => {
+    build();
 
     fireEvent.click(screen.getByTestId("forma-oficial").querySelector("input")!);
 
     await waitFor(() => expect(screen.getByTestId("dublê-oficial")).toBeTruthy());
     expect(screen.queryByTestId("dublê-parceiro")).toBeNull();
-    // O ponto todo: escolher outra forma não pode deixar um canal por código
-    // pendurado, nem seguir consultando o transporte por trás do formulário.
-    expect(chamadasDeSessao()).toEqual([]);
+
+
+    expect(callsOfSession()).toEqual([]);
   });
 
-  it("escolher provedor parceiro leva ao canal do parceiro", async () => {
-    montar();
+  it("choosing partner provider leads to partner channel", async () => {
+    build();
 
     fireEvent.click(screen.getByTestId("forma-parceiro").querySelector("input")!);
 
     await waitFor(() => expect(screen.getByTestId("dublê-parceiro")).toBeTruthy());
     expect(screen.queryByTestId("dublê-oficial")).toBeNull();
-    expect(chamadasDeSessao()).toEqual([]);
+    expect(callsOfSession()).toEqual([]);
   });
 
-  it("dá para voltar e trocar de forma — escolher não tranca a porta", async () => {
-    montar();
+  it("You can go back and change forms — choosing doesn't lock the door", async () => {
+    build();
 
     fireEvent.click(screen.getByTestId("forma-oficial").querySelector("input")!);
     await waitFor(() => expect(screen.getByTestId("dublê-oficial")).toBeTruthy());
 
     fireEvent.click(screen.getByTestId("voltar-para-escolha"));
 
-    // A pergunta volta inteira. Se a escolha fosse gravada em vez de viver em
-    // memória, não haveria como desfazê-la — e o passo já estaria "cumprido".
+
+
     await waitFor(() => expect(screen.getByText(/How do you already use that number\?/i)).toBeTruthy());
     expect(screen.getByTestId("forma-qr")).toBeTruthy();
   });
 
-  it("as saídas existem já na pergunta — nenhum estado é beco", () => {
-    montar();
+  it("the solutions already exist in the question — no state is an alley", () => {
+    build();
 
-    // c2f88e83: um aviso correto que nasceu sem botão prendeu quem instalava
-    // sem chave. A pergunta é um estado novo, e estados novos precisam de saída.
+
+
     expect(screen.getByRole("button", { name: /Skip for now/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /I connected somewhere else/i })).toBeTruthy();
   });
 
-  it("avisa que o servidor ainda não recebe pelo caminho oficial, ANTES do formulário", async () => {
-    montar({ oficialPodeReceber: false });
+  it("warns that the server still does not receive it via the official route, BEFORE the form", async () => {
+    build({ oficialPodeReceber: false });
 
     fireEvent.click(screen.getByTestId("forma-oficial").querySelector("input")!);
 
@@ -143,8 +143,8 @@ describe("o passo do telefone pergunta como a pessoa já usa o número", () => {
     );
   });
 
-  it("com o servidor pronto, o aviso não aparece", async () => {
-    montar({ oficialPodeReceber: true });
+  it("with the server ready, the warning does not appear", async () => {
+    build({ oficialPodeReceber: true });
 
     fireEvent.click(screen.getByTestId("forma-oficial").querySelector("input")!);
 

@@ -4,57 +4,57 @@ import { EXTENSION_CAPABILITIES, PORTA_DA_CAPACIDADE } from "@/lib/extensions/ca
 import { checkCompatibility } from "@/lib/extensions/manifest";
 import { openRequestSchema } from "@/lib/extensions/requests";
 
-const manifestoBase = {
+const manifestBase = {
   format_version: 1 as const,
   profile: "declarative" as const,
   host_api: { min: 1, max: 2 },
   dependencies: [] as [],
 };
 
-describe("o caminho da porta aceita o vocabulário inteiro", () => {
+describe("door path accepts entire vocabulary", () => {
   it.each([...EXTENSION_CAPABILITIES])(
-    "%s é aceita pelo schema do pedido HTTP",
-    (capacidade) => {
+    "%s is accepted by the HTTP request schema",
+    (capacity) => {
       const r = openRequestSchema.safeParse({
-        capability: capacidade,
+        capability: capacity,
         expected_revision: 1,
         card_id: "um-cartao",
       });
       expect(
         r.success,
-        `o schema do pedido recusa ${capacidade}: o botão não abre nada, e o defeito só aparece em tela`,
+        `o schema do pedido recusa ${capacity}: o botão não abre nada, e o defeito só aparece em tela`,
       ).toBe(true);
     },
   );
 
-  it.each([...EXTENSION_CAPABILITIES])("%s tem porta no mapa do host", (capacidade) => {
-    expect(PORTA_DA_CAPACIDADE[capacidade]?.destino).toBeTruthy();
+  it.each([...EXTENSION_CAPABILITIES])("%s has port in host map", (capacity) => {
+    expect(PORTA_DA_CAPACIDADE[capacity]?.destino).toBeTruthy();
   });
 
   it.each([...EXTENSION_CAPABILITIES])(
-    "%s é compatível quando a permissão dela está declarada",
-    (capacidade) => {
-      const permissao = PORTA_DA_CAPACIDADE[capacidade].permissao;
+    "%s is supported when its permission is declared",
+    (capacity) => {
+      const permission = PORTA_DA_CAPACIDADE[capacity].permissao;
       const compat = checkCompatibility({
-        ...manifestoBase,
-        permissions: [permissao],
+        ...manifestBase,
+        permissions: [permission],
         contributions: {
-          crm_cards: [{ action: { capability: capacidade } }],
+          crm_cards: [{ action: { capability: capacity } }],
         } as never,
       });
-      expect(compat.reason, `${capacidade} recusada com ${permissao} declarada`).toBeNull();
+      expect(compat.reason, `${capacity} recusada com ${permission} declarada`).toBeNull();
     },
   );
 
-  it("controle: o schema RECUSA o que não é capacidade", () => {
-    // Sem este caso, um schema que aceitasse qualquer string passaria nos anteriores.
-    for (const invalida of ["settings.open", "tasks.open ", "", "/app/tasks"]) {
+  it("control: the schema REFUSES what is not capacity", () => {
+
+    for (const invalidates of ["settings.open", "tasks.open ", "", "/app/tasks"]) {
       const r = openRequestSchema.safeParse({
-        capability: invalida,
+        capability: invalidates,
         expected_revision: 1,
         card_id: "um-cartao",
       });
-      expect(r.success, `o schema aceitou ${JSON.stringify(invalida)}`).toBe(false);
+      expect(r.success, `o schema aceitou ${JSON.stringify(invalidates)}`).toBe(false);
     }
   });
 });

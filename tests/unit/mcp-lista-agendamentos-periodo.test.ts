@@ -10,11 +10,11 @@ vi.mock("@/lib/agenda/consulta", async (original) => {
   return { ...real, listaAgendamentos: vi.fn() };
 });
 
-const { listaAgendamentos } = await import("@/lib/agenda/consulta");
+const { listaAgendamentos: listAppointments } = await import("@/lib/agenda/consulta");
 const { crmListAppointments } = await import("@/lib/mcp/tools/agendamento");
 
-const DONO = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
+const OWNER = "11111111-1111-4111-8111-111111111111";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
 
 const ctx: McpContext = {
   organizationId: "org-1",
@@ -23,17 +23,17 @@ const ctx: McpContext = {
   apiTokenId: "tok-1",
   requestId: "req-1",
   supabase: {
-    // O nome só sai para membro da organização: o dono do compromisso é membro.
+
     from: () => ({
       select: () => ({
-        eq: () => ({ in: async () => ({ data: [{ user_id: DONO }], error: null }) }),
+        eq: () => ({ in: async () => ({ data: [{ user_id: OWNER }], error: null }) }),
       }),
     }),
-    rpc: async (funcao: string, args: { p_org: string; p_ids: string[] }) => {
-      if (funcao !== "fn_nomes_dos_membros") return { data: null, error: { message: "rpc inesperado" } };
+    rpc: async (functionValue: string, args: { p_org: string; p_ids: string[] }) => {
+      if (functionValue !== "fn_nomes_dos_membros") return { data: null, error: { message: "rpc inesperado" } };
       return {
         data: args.p_ids
-          .filter((id) => id === DONO)
+          .filter((id) => id === OWNER)
           .map((id) => ({ user_id: id, full_name: "Ana Souza", email: "ana@clinica.com.br" })),
         error: null,
       };
@@ -48,8 +48,8 @@ const ITEM = {
   terminaEm: "2026-09-12T15:30:00.000Z",
   fuso: "America/Sao_Paulo",
   situacao: "confirmed",
-  donoId: DONO,
-  contatoId: CONTATO,
+  donoId: OWNER,
+  contatoId: CONTACT,
   contatoNome: "Maria Silva",
   tipo: { id: "7c1f0000-0000-4000-8000-0000000000bb", slug: "consulta", nome: "Consultation" },
   local: { tipo: "in_person", descricao: "Sala 2" },
@@ -58,9 +58,9 @@ const ITEM = {
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("os parâmetros novos chegam à regra", () => {
-  it("⭐ `de`, `ate` e `depois_de` são repassados, com o vínculo pedido", async () => {
-    vi.mocked(listaAgendamentos).mockResolvedValue({ ok: true, agendamentos: [] });
+describe("new parameters arrive at the rule", () => {
+  it("⭐ `de`, `ate` and `depois_de` are passed on, with the requested link", async () => {
+    vi.mocked(listAppointments).mockResolvedValue({ ok: true, agendamentos: [] });
 
     await crmListAppointments.handler(
       {
@@ -72,43 +72,43 @@ describe("os parâmetros novos chegam à regra", () => {
       ctx,
     );
 
-    const params = vi.mocked(listaAgendamentos).mock.calls[0]![2];
+    const params = vi.mocked(listAppointments).mock.calls[0]![2];
     expect(params.de).toBe("2026-09-01T00:00:00-03:00");
     expect(params.ate).toBe("2026-09-08T00:00:00-03:00");
     expect(params.depoisDe).toBe("eyJpbmljaW8iOiIyMDI2");
     expect(params.limite).toBe(30);
-    // Um calendário lê o vínculo com o negócio; a grade da tela não — por isso
-    // é opção na regra e OBRIGATÓRIA aqui.
+
+
     expect(params.comLeadIds).toBe(true);
   });
 
-  it("o schema aceita instante ISO com fuso e recusa data sem hora", () => {
+  it("the schema accepts ISO instant with time zone and rejects date without time", () => {
     const shape = crmListAppointments.inputSchema;
     expect(() => shape.de.parse("2026-09-01T00:00:00-03:00")).not.toThrow();
     expect(() => shape.de.parse("2026-09-01")).toThrow();
     expect(() => shape.ate.parse("2026-09-08T00:00:00Z")).not.toThrow();
   });
 
-  it("a descrição da tool anuncia o período, o teto e o cursor", () => {
+  it("the tool description announces the period, ceiling and cursor", () => {
     const d = crmListAppointments.description;
     expect(d).toContain("de+ate");
     expect(d).toContain("Lists the appointments with a SET TIME");
     expect(d).toContain("windows of up to 62 days");
-    // Sem isto o integrante guarda 50 itens e acha que acabou a agenda.
+
     expect(d).toContain("depois_de");
     expect(d).toContain("proximo");
   });
 
-  it("⭐ o campo `dia` diz que o dia é do fuso da ORGANIZAÇÃO", () => {
-    const dia = crmListAppointments.inputSchema.dia as unknown as { description?: string };
-    expect(dia.description ?? "").toMatch(/organization's time zone/i);
-    expect(dia.description ?? "").toContain("YYYY-MM-DD");
+  it("⭐ the `dia` field says that the day belongs to the ORGANIZATION time zone", () => {
+    const day = crmListAppointments.inputSchema.dia as unknown as { description?: string };
+    expect(day.description ?? "").toMatch(/organization's time zone/i);
+    expect(day.description ?? "").toContain("YYYY-MM-DD");
   });
 });
 
-describe("a resposta tem o que um calendário mostra (issue #1744)", () => {
-  it("⭐ contato, atendente, tipo, local e vínculos no mesmo item", async () => {
-    vi.mocked(listaAgendamentos).mockResolvedValue({ ok: true, agendamentos: [ITEM] });
+describe("the answer has what a calendar shows (issue #1744)", () => {
+  it("⭐ contact, attendant, type, location and links in the same item", async () => {
+    vi.mocked(listAppointments).mockResolvedValue({ ok: true, agendamentos: [ITEM] });
 
     const r = (await crmListAppointments.handler({ de: "2026-09-01T00:00:00Z", ate: "2026-09-08T00:00:00Z" }, ctx)) as {
       compromissos: Array<Record<string, unknown>>;
@@ -125,8 +125,8 @@ describe("a resposta tem o que um calendário mostra (issue #1744)", () => {
       quando: 'sábado 12/09 às 12:00',
       fim_quando: 'sábado 12/09 às 12:30',
       situacao: ITEM.situacao,
-      contato: { id: CONTATO, nome: "Maria Silva" },
-      atendente: { id: DONO, nome: "Ana Souza" },
+      contato: { id: CONTACT, nome: "Maria Silva" },
+      atendente: { id: OWNER, nome: "Ana Souza" },
       tipo: { slug: "consulta", nome: "Consultation" },
       local: { tipo: "in_person", descricao: "Sala 2" },
       lead_ids: ["33333333-3333-4333-8333-333333333333"],
@@ -134,47 +134,47 @@ describe("a resposta tem o que um calendário mostra (issue #1744)", () => {
     expect(r.proximo).toBeNull();
   });
 
-  it("⭐ as chaves antigas contato_id/atendente_id seguem na resposta (compatibilidade)", async () => {
-    vi.mocked(listaAgendamentos).mockResolvedValue({ ok: true, agendamentos: [ITEM] });
+  it("⭐ the old contato_id/attendente_id keys remain in the response (compatibility)", async () => {
+    vi.mocked(listAppointments).mockResolvedValue({ ok: true, agendamentos: [ITEM] });
 
-    const r = (await crmListAppointments.handler({ contact_id: CONTATO }, ctx)) as {
+    const r = (await crmListAppointments.handler({ contact_id: CONTACT }, ctx)) as {
       compromissos: Array<Record<string, unknown>>;
     };
 
-    // `toMatchObject` acima não reprova chave a menos: esta asserção é a que vê
-    // um integrador que lia a forma anterior à #1744 passar a receber `undefined`.
-    expect(r.compromissos[0]?.contato_id).toBe(CONTATO);
-    expect(r.compromissos[0]?.atendente_id).toBe(DONO);
+
+
+    expect(r.compromissos[0]?.contato_id).toBe(CONTACT);
+    expect(r.compromissos[0]?.atendente_id).toBe(OWNER);
   });
 
-  it("⭐ o nome do atendente vem do helper — e SÓ o nome sai", async () => {
-    vi.mocked(listaAgendamentos).mockResolvedValue({ ok: true, agendamentos: [ITEM] });
+  it("⭐ the attendant's name comes from the helper — and ONLY the name comes out", async () => {
+    vi.mocked(listAppointments).mockResolvedValue({ ok: true, agendamentos: [ITEM] });
 
-    const r = await crmListAppointments.handler({ contact_id: CONTATO }, ctx);
+    const r = await crmListAppointments.handler({ contact_id: CONTACT }, ctx);
     const json = JSON.stringify(r);
 
-    // É a mesma régua de exposição de responsável: `full_name`, e nada além.
+
     expect(json).toContain("Ana Souza");
     expect(json).not.toContain("ana@clinica.com.br");
     expect(json).not.toContain("+5511999990000");
-    // E o contato NÃO é montado aqui: o rótulo vem da regra da biblioteca.
+
     expect(json).toContain("Maria Silva");
   });
 
-  it("compromisso sem dono não consulta ninguém nem promete nome", async () => {
-    vi.mocked(listaAgendamentos).mockResolvedValue({
+  it("commitment without owner does not consult anyone or promise a name", async () => {
+    vi.mocked(listAppointments).mockResolvedValue({
       ok: true,
       agendamentos: [{ ...ITEM, donoId: null }],
     });
 
-    const r = (await crmListAppointments.handler({ contact_id: CONTATO }, ctx)) as {
+    const r = (await crmListAppointments.handler({ contact_id: CONTACT }, ctx)) as {
       compromissos: Array<{ atendente: { id: string | null; nome: string | null } }>;
     };
     expect(r.compromissos[0]!.atendente).toEqual({ id: null, nome: null });
   });
 
-  it("⭐ `proximo` é repassado adiante — é o integrante que decide continuar", async () => {
-    vi.mocked(listaAgendamentos).mockResolvedValue({
+  it("⭐ `proximo` is passed on — it is the member who decides to continue", async () => {
+    vi.mocked(listAppointments).mockResolvedValue({
       ok: true,
       agendamentos: [ITEM],
       proximo: "eyJpbmljaW8iOiIyMDI2In0",
@@ -187,17 +187,17 @@ describe("a resposta tem o que um calendário mostra (issue #1744)", () => {
   });
 });
 
-describe("as recusas saem como RESPOSTA, na face do cliente (DECISÃO 20)", () => {
+describe("refusals come out as a RESPONSE, in front of the customer (DECISION 20)", () => {
   it.each([
     ["janela_invalida", "Divida em partes de até"],
     ["cursor_invalido", "Comece de novo do início"],
     ["sem_alvo", "Pergunte de qual cliente"],
-  ])("%s vira { compromissos: [], motivo, mensagem } sem exceção", async (codigo, trecho) => {
-    vi.mocked(listaAgendamentos).mockResolvedValue({
+  ])("%s becomes { appointments: [], reason, message } without exception", async (code, excerpt) => {
+    vi.mocked(listAppointments).mockResolvedValue({
       ok: false,
-      codigo,
-      motivoParaOperador: `operador: ${codigo}`,
-      motivoParaCliente: trecho,
+      codigo: code,
+      motivoParaOperador: `operador: ${code}`,
+      motivoParaCliente: excerpt,
     } as never);
 
     const r = (await crmListAppointments.handler({ de: "2026-09-01T00:00:00Z", ate: "2026-10-10T00:00:00Z" }, ctx)) as {
@@ -207,17 +207,17 @@ describe("as recusas saem como RESPOSTA, na face do cliente (DECISÃO 20)", () =
     };
 
     expect(r.compromissos).toEqual([]);
-    expect(r.motivo).toBe(codigo);
-    expect(r.mensagem).toBe(trecho);
-    // A face do OPERADOR (que nomeia campo) não vaza para o modelo/cliente.
+    expect(r.motivo).toBe(code);
+    expect(r.mensagem).toBe(excerpt);
+
     expect(r.motivo).not.toContain("operador:");
   });
 
-  it("CONTROLE: o sucesso não traz motivo nem mensagem", async () => {
-    // Sem este par, um handler que devolvesse `motivo` SEMPRE passaria nos
-    // cinco casos acima.
-    vi.mocked(listaAgendamentos).mockResolvedValue({ ok: true, agendamentos: [] });
-    const r = (await crmListAppointments.handler({ contact_id: CONTATO }, ctx)) as {
+  it("CONTROL: success brings no reason or message", async () => {
+
+
+    vi.mocked(listAppointments).mockResolvedValue({ ok: true, agendamentos: [] });
+    const r = (await crmListAppointments.handler({ contact_id: CONTACT }, ctx)) as {
       motivo?: string;
       mensagem?: string;
       compromissos: unknown[];

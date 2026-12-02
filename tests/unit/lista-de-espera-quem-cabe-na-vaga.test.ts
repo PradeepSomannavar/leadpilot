@@ -15,23 +15,23 @@ import {
   type VagaAberta,
 } from "@/lib/agenda/lista-de-espera";
 
-const FUSO = "America/Sao_Paulo";
-/** Terça 03/11/2026, 09:00 em São Paulo (UTC-3). */
-const TERCA_9H = new Date("2026-11-03T12:00:00.000Z");
-const AGORA = new Date("2026-11-03T09:00:00.000Z");
+const TIMEZONE = "America/Sao_Paulo";
 
-function vaga(over: Partial<VagaAberta> = {}): VagaAberta {
+const TUESDAY_9_H = new Date("2026-11-03T12:00:00.000Z");
+const NOW = new Date("2026-11-03T09:00:00.000Z");
+
+function slot(over: Partial<VagaAberta> = {}): VagaAberta {
   return {
     appointmentId: "vaga-1",
-    startsAt: TERCA_9H,
-    endsAt: new Date(TERCA_9H.getTime() + 60 * 60_000),
+    startsAt: TUESDAY_9_H,
+    endsAt: new Date(TUESDAY_9_H.getTime() + 60 * 60_000),
     ownerUserId: "doutora-ana",
-    timeZone: FUSO,
+    timeZone: TIMEZONE,
     ...over,
   };
 }
 
-function servico(over: Partial<ServicoDaEspera> = {}): ServicoDaEspera {
+function service(over: Partial<ServicoDaEspera> = {}): ServicoDaEspera {
   return {
     eventTypeId: "servico-limpeza",
     nome: "Limpeza",
@@ -41,7 +41,7 @@ function servico(over: Partial<ServicoDaEspera> = {}): ServicoDaEspera {
   };
 }
 
-function inscricao(over: Partial<InscricaoNaEspera> = {}): InscricaoNaEspera {
+function registration(over: Partial<InscricaoNaEspera> = {}): InscricaoNaEspera {
   return {
     id: "espera-1",
     contactId: "contato-1",
@@ -56,214 +56,214 @@ function inscricao(over: Partial<InscricaoNaEspera> = {}): InscricaoNaEspera {
   };
 }
 
-const TERCA_DE_MANHA: ScheduleWindow = { dow: 2, start: "09:00", end: "12:00" };
+const TUESDAY_OF_MORNING: ScheduleWindow = { dow: 2, start: "09:00", end: "12:00" };
 
-describe("o que a vaga comporta", () => {
-  it("recusa serviço mais longo que o buraco — 90 min num buraco de 60", () => {
-    const decisao = decideEncaixe(vaga(), servico({ duracaoMinutos: 90 }), inscricao(), AGORA);
-    expect(decisao).toEqual({ cabe: false, motivo: "servico_nao_cabe" });
+describe("What does the vacancy entail?", () => {
+  it("refuses service longer than the hole — 90 minutes on a 60-meter hole", () => {
+    const decision = decideEncaixe(slot(), service({ duracaoMinutos: 90 }), registration(), NOW);
+    expect(decision).toEqual({ cabe: false, motivo: "servico_nao_cabe" });
   });
 
-  it("aceita serviço que termina EXATAMENTE no fim da vaga", () => {
-    const decisao = decideEncaixe(vaga(), servico({ duracaoMinutos: 60 }), inscricao(), AGORA);
-    expect(decisao).toEqual({ cabe: true });
+  it("accepts service that ends EXACTLY at the end of the vacancy", () => {
+    const decision = decideEncaixe(slot(), service({ duracaoMinutos: 60 }), registration(), NOW);
+    expect(decision).toEqual({ cabe: true });
   });
 
-  it("vaga de 2h aceita dois encaixes de 1h diferentes — a duração é do serviço, não da vaga", () => {
-    const vagaDeDuasHoras = vaga({ endsAt: new Date(TERCA_9H.getTime() + 120 * 60_000) });
-    expect(decideEncaixe(vagaDeDuasHoras, servico({ duracaoMinutos: 60 }), inscricao(), AGORA)).toEqual({
+  it("2-hour slot accepts two different 1-hour slots — the duration is of the service, not the vacancy", () => {
+    const slotOfTwoHours = slot({ endsAt: new Date(TUESDAY_9_H.getTime() + 120 * 60_000) });
+    expect(decideEncaixe(slotOfTwoHours, service({ duracaoMinutos: 60 }), registration(), NOW)).toEqual({
       cabe: true,
     });
   });
 });
 
 describe("o profissional", () => {
-  it("recusa quando a pessoa pediu outro profissional", () => {
-    const decisao = decideEncaixe(
-      vaga(),
-      servico(),
-      inscricao({ ownerUserId: "doutor-bruno" }),
-      AGORA,
+  it("refusal when the person asked for another professional", () => {
+    const decision = decideEncaixe(
+      slot(),
+      service(),
+      registration({ ownerUserId: "doutor-bruno" }),
+      NOW,
     );
-    expect(decisao).toEqual({ cabe: false, motivo: "profissional_diferente" });
+    expect(decision).toEqual({ cabe: false, motivo: "profissional_diferente" });
   });
 
-  it("aceita quando a pessoa pediu aquele profissional", () => {
+  it("accepted when the person asked for that professional", () => {
     expect(
-      decideEncaixe(vaga(), servico(), inscricao({ ownerUserId: "doutora-ana" }), AGORA),
+      decideEncaixe(slot(), service(), registration({ ownerUserId: "doutora-ana" }), NOW),
     ).toEqual({ cabe: true });
   });
 
-  it("'qualquer profissional' aceita a vaga de quem abriu", () => {
-    expect(decideEncaixe(vaga(), servico(), inscricao({ ownerUserId: null }), AGORA)).toEqual({
+  it("'any professional' accepts the vacancy of whoever opened it", () => {
+    expect(decideEncaixe(slot(), service(), registration({ ownerUserId: null }), NOW)).toEqual({
       cabe: true,
     });
   });
 });
 
-describe("as janelas que a pessoa ofereceu", () => {
-  it("lista vazia é 'qualquer horário', e não 'nenhum'", () => {
-    const deMadrugada = vaga({
+describe("the windows that the person offered", () => {
+  it("empty list is 'any time', not 'none'", () => {
+    const ofMadrugada = slot({
       startsAt: new Date("2026-11-04T06:00:00.000Z"),
       endsAt: new Date("2026-11-04T07:00:00.000Z"),
     });
-    expect(decideEncaixe(deMadrugada, servico(), inscricao({ janelas: [] }), AGORA)).toEqual({
+    expect(decideEncaixe(ofMadrugada, service(), registration({ janelas: [] }), NOW)).toEqual({
       cabe: true,
     });
   });
 
-  it("aceita dentro da janela do dia certo", () => {
-    const inscricaoComJanela = inscricao({ janelas: [TERCA_DE_MANHA] });
-    expect(decideEncaixe(vaga(), servico(), inscricaoComJanela, AGORA)).toEqual({ cabe: true });
+  it("accepted within the right day window", () => {
+    const registrationWithWindow = registration({ janelas: [TUESDAY_OF_MORNING] });
+    expect(decideEncaixe(slot(), service(), registrationWithWindow, NOW)).toEqual({ cabe: true });
   });
 
-  it("recusa em outro dia da semana", () => {
-    const quarta: ScheduleWindow = { dow: 3, start: "09:00", end: "12:00" };
-    expect(decideEncaixe(vaga(), servico(), inscricao({ janelas: [quarta] }), AGORA)).toEqual({
+  it("refusal on another day of the week", () => {
+    const wednesday: ScheduleWindow = { dow: 3, start: "09:00", end: "12:00" };
+    expect(decideEncaixe(slot(), service(), registration({ janelas: [wednesday] }), NOW)).toEqual({
       cabe: false,
       motivo: "fora_da_janela",
     });
   });
 
-  it("recusa 11:30 num serviço de 60 min quando a janela termina ao meio-dia", () => {
-    // O caso que a primeira versão deixava passar: comparava só o INÍCIO, e o
-    // atendimento terminaria 12:30 — fora do que a pessoa disse que podia.
-    const onzeEMeia = vaga({
+  it("refuses 11:30 on a 60 min service when the window ends at noon", () => {
+
+
+    const onzeAndMeia = slot({
       startsAt: new Date("2026-11-03T14:30:00.000Z"),
       endsAt: new Date("2026-11-03T15:30:00.000Z"),
     });
-    expect(decideEncaixe(onzeEMeia, servico(), inscricao({ janelas: [TERCA_DE_MANHA] }), AGORA)).toEqual({
+    expect(decideEncaixe(onzeAndMeia, service(), registration({ janelas: [TUESDAY_OF_MORNING] }), NOW)).toEqual({
       cabe: false,
       motivo: "fora_da_janela",
     });
-    // Controle: no mesmo dia, 10:00 cabe.
-    const dez = vaga({
+
+    const ten = slot({
       startsAt: new Date("2026-11-03T13:00:00.000Z"),
       endsAt: new Date("2026-11-03T14:00:00.000Z"),
     });
-    expect(decideEncaixe(dez, servico(), inscricao({ janelas: [TERCA_DE_MANHA] }), AGORA)).toEqual({
+    expect(decideEncaixe(ten, service(), registration({ janelas: [TUESDAY_OF_MORNING] }), NOW)).toEqual({
       cabe: true,
     });
   });
 
-  it("janela com texto que não é hora não vira regra: é descartada", () => {
+  it("window with text that it is not time does not become a rule: it is discarded", () => {
     const quebrada = [{ dow: 2, start: "manhã", end: "12:00" }] as unknown as ScheduleWindow[];
-    expect(cabeNaJanela(quebrada, TERCA_9H, 60, FUSO)).toBe(false);
-    // E sozinha ela não pode abrir a régua: a lista não é vazia, então não é
-    // "qualquer horário" — é "nenhuma janela válida".
-    expect(decideEncaixe(vaga(), servico(), inscricao({ janelas: quebrada }), AGORA)).toEqual({
+    expect(cabeNaJanela(quebrada, TUESDAY_9_H, 60, TIMEZONE)).toBe(false);
+
+
+    expect(decideEncaixe(slot(), service(), registration({ janelas: quebrada }), NOW)).toEqual({
       cabe: false,
       motivo: "fora_da_janela",
     });
   });
 });
 
-describe("a antecedência", () => {
-  it("recusa quando a pessoa pediu 48h e a vaga é daqui a 3h", () => {
-    const decisao = decideEncaixe(vaga(), servico(), inscricao({ antecedenciaMinimaHoras: 48 }), AGORA);
-    expect(decisao).toEqual({ cabe: false, motivo: "antecedencia_insuficiente" });
+describe("in advance", () => {
+  it("refusal when the person asked for 48 hours and the vacancy is in 3 hours", () => {
+    const decision = decideEncaixe(slot(), service(), registration({ antecedenciaMinimaHoras: 48 }), NOW);
+    expect(decision).toEqual({ cabe: false, motivo: "antecedencia_insuficiente" });
   });
 
-  it("a antecedência do SERVIÇO também vale — quem precisa de 2h não é chamado para daqui a 1h", () => {
-    const vagaDaquiAUmaHora = vaga({
-      startsAt: new Date(AGORA.getTime() + 60 * 60_000),
-      endsAt: new Date(AGORA.getTime() + 120 * 60_000),
+  it("advance service is also valid — anyone who needs 2 hours will not be called in 1 hour", () => {
+    const slotFromHereOneHour = slot({
+      startsAt: new Date(NOW.getTime() + 60 * 60_000),
+      endsAt: new Date(NOW.getTime() + 120 * 60_000),
     });
-    const decisao = decideEncaixe(
-      vagaDaquiAUmaHora,
-      servico({ avisoMinimoMinutos: 120 }),
-      inscricao(),
-      AGORA,
+    const decision = decideEncaixe(
+      slotFromHereOneHour,
+      service({ avisoMinimoMinutos: 120 }),
+      registration(),
+      NOW,
     );
-    expect(decisao).toEqual({ cabe: false, motivo: "antecedencia_insuficiente" });
+    expect(decision).toEqual({ cabe: false, motivo: "antecedencia_insuficiente" });
   });
 
-  it("as duas antecedências somam por MAIOR: 48h da pessoa vence as 2h do serviço", () => {
-    const vagaDaquiA3h = vaga({
-      startsAt: new Date(AGORA.getTime() + 3 * 60 * 60_000),
-      endsAt: new Date(AGORA.getTime() + 4 * 60 * 60_000),
+  it("the two advances add up to GREATER: 48 hours of the person's time exceeds the 2 hours of the service", () => {
+    const slotFromHere3H = slot({
+      startsAt: new Date(NOW.getTime() + 3 * 60 * 60_000),
+      endsAt: new Date(NOW.getTime() + 4 * 60 * 60_000),
     });
     expect(
       decideEncaixe(
-        vagaDaquiA3h,
-        servico({ avisoMinimoMinutos: 120 }),
-        inscricao({ antecedenciaMinimaHoras: 48 }),
-        AGORA,
+        slotFromHere3H,
+        service({ avisoMinimoMinutos: 120 }),
+        registration({ antecedenciaMinimaHoras: 48 }),
+        NOW,
       ),
     ).toEqual({ cabe: false, motivo: "antecedencia_insuficiente" });
-    // Controle: com 2h de antecedência da pessoa, a mesma vaga de 3h serve.
+
     expect(
       decideEncaixe(
-        vagaDaquiA3h,
-        servico({ avisoMinimoMinutos: 120 }),
-        inscricao({ antecedenciaMinimaHoras: 2 }),
-        AGORA,
+        slotFromHere3H,
+        service({ avisoMinimoMinutos: 120 }),
+        registration({ antecedenciaMinimaHoras: 2 }),
+        NOW,
       ),
     ).toEqual({ cabe: true });
   });
 });
 
-describe("prazo e validade", () => {
-  it("inscrição vencida não é chamada", () => {
-    const decisao = decideEncaixe(
-      vaga(),
-      servico(),
-      inscricao({ validoAte: new Date("2026-11-02T00:00:00.000Z") }),
-      AGORA,
+describe("term and validity", () => {
+  it("expired registration is not called", () => {
+    const decision = decideEncaixe(
+      slot(),
+      service(),
+      registration({ validoAte: new Date("2026-11-02T00:00:00.000Z") }),
+      NOW,
     );
-    expect(decisao).toEqual({ cabe: false, motivo: "inscricao_vencida" });
+    expect(decision).toEqual({ cabe: false, motivo: "inscricao_vencida" });
   });
 
-  it("vaga que já começou não é oferecida", () => {
-    const decisao = decideEncaixe(vaga({ startsAt: new Date("2026-11-03T08:00:00.000Z") }), servico(), inscricao(), AGORA);
-    expect(decisao).toEqual({ cabe: false, motivo: "vaga_no_passado" });
+  it("vacancy that has already started is not offered", () => {
+    const decision = decideEncaixe(slot({ startsAt: new Date("2026-11-03T08:00:00.000Z") }), service(), registration(), NOW);
+    expect(decision).toEqual({ cabe: false, motivo: "vaga_no_passado" });
   });
 });
 
-describe("a ordem da fila", () => {
-  it("urgência vence ordem de chegada", () => {
-    const antiga = inscricao({ id: "a", urgencia: 0, createdAt: new Date("2026-10-01T10:00:00.000Z") });
-    const urgente = inscricao({ id: "b", urgencia: 5, createdAt: new Date("2026-11-01T10:00:00.000Z") });
-    expect(ordenarFila([antiga, urgente]).map((i) => i.id)).toEqual(["b", "a"]);
+describe("the order of the queue", () => {
+  it("urgency is first come first served", () => {
+    const old = registration({ id: "a", urgencia: 0, createdAt: new Date("2026-10-01T10:00:00.000Z") });
+    const urgent = registration({ id: "b", urgencia: 5, createdAt: new Date("2026-11-01T10:00:00.000Z") });
+    expect(ordenarFila([old, urgent]).map((i) => i.id)).toEqual(["b", "a"]);
   });
 
-  it("no empate de urgência, quem chegou primeiro", () => {
-    const primeira = inscricao({ id: "a", createdAt: new Date("2026-10-01T10:00:00.000Z") });
-    const segunda = inscricao({ id: "b", createdAt: new Date("2026-10-02T10:00:00.000Z") });
-    expect(ordenarFila([segunda, primeira]).map((i) => i.id)).toEqual(["a", "b"]);
+  it("in the emergency draw, whoever arrived first", () => {
+    const first = registration({ id: "a", createdAt: new Date("2026-10-01T10:00:00.000Z") });
+    const second = registration({ id: "b", createdAt: new Date("2026-10-02T10:00:00.000Z") });
+    expect(ordenarFila([second, first]).map((i) => i.id)).toEqual(["a", "b"]);
   });
 
-  it("empate total é desempatado pelo id — a ordem não pode alternar entre rodadas", () => {
-    const x = inscricao({ id: "b" });
-    const y = inscricao({ id: "a" });
+  it("total tie is broken by id — the order cannot alternate between rounds", () => {
+    const x = registration({ id: "b" });
+    const y = registration({ id: "a" });
     expect(ordenarFila([x, y]).map((i) => i.id)).toEqual(["a", "b"]);
     expect(ordenarFila([y, x]).map((i) => i.id)).toEqual(["a", "b"]);
   });
 
-  it("escolhe o primeiro que CABE, e não o primeiro da fila", () => {
-    const naoCabe = inscricao({ id: "a", eventTypeId: "servico-longa" });
-    const cabe = inscricao({ id: "b", eventTypeId: "servico-limpeza" });
-    const escolhido = escolherCandidato(
-      vaga(),
-      [naoCabe, cabe],
-      (id) => (id === "servico-longa" ? servico({ eventTypeId: id, duracaoMinutos: 90 }) : servico({ eventTypeId: id })),
-      AGORA,
+  it("choose the first one that FITS, not the first in line", () => {
+    const notFits = registration({ id: "a", eventTypeId: "servico-longa" });
+    const fits = registration({ id: "b", eventTypeId: "servico-limpeza" });
+    const chosen = escolherCandidato(
+      slot(),
+      [notFits, fits],
+      (id) => (id === "servico-longa" ? service({ eventTypeId: id, duracaoMinutos: 90 }) : service({ eventTypeId: id })),
+      NOW,
     );
-    expect(escolhido?.inscricao.id).toBe("b");
+    expect(chosen?.inscricao.id).toBe("b");
   });
 
-  it("serviço que não existe mais não entra na conta", () => {
-    const escolhido = escolherCandidato(
-      vaga(),
-      [inscricao({ id: "a", eventTypeId: "apagado" })],
+  it("service that no longer exists does not enter the account", () => {
+    const chosen = escolherCandidato(
+      slot(),
+      [registration({ id: "a", eventTypeId: "apagado" })],
       () => null,
-      AGORA,
+      NOW,
     );
-    expect(escolhido).toBeNull();
+    expect(chosen).toBeNull();
   });
 });
 
-describe("o prazo da oferta vem da organização", () => {
+describe("the offer deadline comes from the organization", () => {
   const config = {
     ativa: true,
     prazo_maximo_minutos: 120,
@@ -271,36 +271,36 @@ describe("o prazo da oferta vem da organização", () => {
     prazo_minimo_minutos: 15,
   };
 
-  it("para vaga distante, vale o teto escolhido", () => {
-    const vagaDaquiA3Dias = vaga({
-      startsAt: new Date(AGORA.getTime() + 72 * 60 * 60_000),
-      endsAt: new Date(AGORA.getTime() + 73 * 60 * 60_000),
+  it("for a distant vacancy, the chosen ceiling is valid", () => {
+    const slotFromHere3Days = slot({
+      startsAt: new Date(NOW.getTime() + 72 * 60 * 60_000),
+      endsAt: new Date(NOW.getTime() + 73 * 60 * 60_000),
     });
-    expect(prazoDaOferta(vagaDaquiA3Dias, AGORA, config)?.getTime()).toBe(AGORA.getTime() + 120 * 60_000);
-    expect(prazoDaOferta(vagaDaquiA3Dias, AGORA, { ...config, prazo_maximo_minutos: 30 })?.getTime()).toBe(
-      AGORA.getTime() + 30 * 60_000,
+    expect(prazoDaOferta(slotFromHere3Days, NOW, config)?.getTime()).toBe(NOW.getTime() + 120 * 60_000);
+    expect(prazoDaOferta(slotFromHere3Days, NOW, { ...config, prazo_maximo_minutos: 30 })?.getTime()).toBe(
+      NOW.getTime() + 30 * 60_000,
     );
   });
 
-  it("para vaga próxima, o prazo fecha na margem antes dela", () => {
-    const vagaDaquiAUmaHoraEMeia = vaga({
-      startsAt: new Date(AGORA.getTime() + 90 * 60_000),
-      endsAt: new Date(AGORA.getTime() + 150 * 60_000),
+  it("for an upcoming vacancy, the deadline closes on the margin before it", () => {
+    const slotFromHereOneHourAndMeia = slot({
+      startsAt: new Date(NOW.getTime() + 90 * 60_000),
+      endsAt: new Date(NOW.getTime() + 150 * 60_000),
     });
-    expect(prazoDaOferta(vagaDaquiAUmaHoraEMeia, AGORA, config)?.getTime()).toBe(AGORA.getTime() + 75 * 60_000);
+    expect(prazoDaOferta(slotFromHereOneHourAndMeia, NOW, config)?.getTime()).toBe(NOW.getTime() + 75 * 60_000);
   });
 
-  it("sem o prazo mínimo a vaga não é oferecida", () => {
-    const vagaDaquiA20Min = vaga({
-      startsAt: new Date(AGORA.getTime() + 20 * 60_000),
-      endsAt: new Date(AGORA.getTime() + 80 * 60_000),
+  it("Without the minimum deadline, the vacancy will not be offered", () => {
+    const slotFromHere20Min = slot({
+      startsAt: new Date(NOW.getTime() + 20 * 60_000),
+      endsAt: new Date(NOW.getTime() + 80 * 60_000),
     });
-    expect(prazoDaOferta(vagaDaquiA20Min, AGORA, config)).toBeNull();
+    expect(prazoDaOferta(slotFromHere20Min, NOW, config)).toBeNull();
   });
 });
 
-describe("os prazos não têm valor padrão", () => {
-  it("a configuração incompleta é recusada", () => {
+describe("deadlines have no standard value", () => {
+  it("incomplete configuration is refused", () => {
     expect(configDaListaDeEsperaSchema.safeParse({ ativa: true }).success).toBe(false);
     expect(configDaListaDeEsperaSchema.safeParse(undefined).success).toBe(false);
     expect(
@@ -312,7 +312,7 @@ describe("os prazos não têm valor padrão", () => {
     ).toBe(false);
   });
 
-  it("o prazo mínimo não passa do máximo", () => {
+  it("the minimum term is no more than the maximum", () => {
     expect(
       configDaListaDeEsperaSchema.safeParse({
         ativa: true,
@@ -324,14 +324,14 @@ describe("os prazos não têm valor padrão", () => {
   });
 });
 
-describe("o texto da oferta", () => {
-  it("diz o dia, a hora, o serviço, a duração e ATÉ QUANDO responder", () => {
-    const expiraEm = new Date("2026-11-03T11:45:00.000Z"); // 08:45 local
-    const texto = textoDaOferta(vaga(), servico(), expiraEm);
-    expect(texto).toContain("Tuesday 03/11 às 09:00");
-    expect(texto).toContain("Limpeza");
-    expect(texto).toContain("60 min");
-    expect(texto).toContain("08:45");
-    expect(texto.toLowerCase()).toContain("reply yes");
+describe("the text of the offer", () => {
+  it("tells the day, time, service, duration and UNTIL WHEN to respond", () => {
+    const expiresIn = new Date("2026-11-03T11:45:00.000Z");
+    const text = textoDaOferta(slot(), service(), expiresIn);
+    expect(text).toContain("Tuesday 03/11 às 09:00");
+    expect(text).toContain("Limpeza");
+    expect(text).toContain("60 min");
+    expect(text).toContain("08:45");
+    expect(text.toLowerCase()).toContain("reply yes");
   });
 });

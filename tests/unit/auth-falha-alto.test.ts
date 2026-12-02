@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const consultas: { platformAdmins: unknown; memberships: unknown } = {
+const queries: { platformAdmins: unknown; memberships: unknown } = {
   platformAdmins: { data: null, error: null },
   memberships: { data: [], error: null },
 };
@@ -10,12 +10,12 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next/navigation", () => ({ redirect: () => { throw new Error("redirect"); } }));
 
-/** A organização do acompanhamento administrativo, lida por id (sem membership). */
-const orgDoSuporte: { data: unknown } = { data: { timezone: "Europe/Lisbon", currency: "EUR", country: "PT" } };
+
+const orgOfSupport: { data: unknown } = { data: { timezone: "Europe/Lisbon", currency: "EUR", country: "PT" } };
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => {
-      const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => orgDoSuporte };
+      const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => orgOfSupport };
       return chain;
     },
   }),
@@ -30,70 +30,70 @@ vi.mock("@/lib/supabase/server", () => ({
         error: null,
       }),
     },
-    from: (tabela: string) => {
-      const alvo = tabela === "platform_admins" ? "platformAdmins" : "memberships";
-      const resultado = () => consultas[alvo as keyof typeof consultas];
+    from: (table: string) => {
+      const target = table === "platform_admins" ? "platformAdmins" : "memberships";
+      const result = () => queries[target as keyof typeof queries];
       const chain = {
         select: () => chain,
         eq: () => chain,
         is: () =>
-          alvo === "platformAdmins"
-            ? { maybeSingle: async () => resultado() }
+          target === "platformAdmins"
+            ? { maybeSingle: async () => result() }
             : { ...chain, then: chain.then },
         order: () => ({ ...chain, then: chain.then }),
-        maybeSingle: async () => resultado(),
-        then: (r: (v: unknown) => unknown) => Promise.resolve(resultado()).then(r),
+        maybeSingle: async () => result(),
+        then: (r: (v: unknown) => unknown) => Promise.resolve(result()).then(r),
       };
       return chain;
     },
   }),
 }));
 
-const { loadAuthUser, resolveActiveOrg } = await import("@/lib/auth/server");
-// O cache curto (#3696) é do PROCESSO: entre casos, ele precisa começar vazio —
-// senão o snapshot de `u1` do caso anterior responde pelo seguinte.
-const { esquecerTudo } = await import("@/lib/auth/cache-curto");
+const { loadAuthUser, resolveActiveOrg: resolvesActiveOrg } = await import("@/lib/auth/server");
+
+
+const { esquecerTudo: forgetEverything } = await import("@/lib/auth/cache-curto");
 
 beforeEach(() => {
-  esquecerTudo();
-  consultas.platformAdmins = { data: null, error: null };
-  consultas.memberships = { data: [], error: null };
+  forgetEverything();
+  queries.platformAdmins = { data: null, error: null };
+  queries.memberships = { data: [], error: null };
 });
 
-describe("loadAuthUser — falha de permissão não vira 'sem organização'", () => {
-  it("query de memberships que FALHA estoura, em vez de devolver zero orgs", async () => {
-    consultas.memberships = {
+describe("loadAuthUser — permission failure does not become 'no organization'", () => {
+  it("memberships query that FAILS overflows, instead of returning zero orgs", async () => {
+    queries.memberships = {
       data: null,
       error: { code: "PGRST002", message: "name resolution failed" },
     };
     await expect(loadAuthUser()).rejects.toThrow(/auth_permissions_unavailable/);
   });
 
-  it("query de platform_admins que FALHA estoura", async () => {
-    consultas.platformAdmins = {
+  it("platform_admins query that FAILS overflows", async () => {
+    queries.platformAdmins = {
       data: null,
       error: { code: "PGRST002", message: "name resolution failed" },
     };
     await expect(loadAuthUser()).rejects.toThrow(/auth_permissions_unavailable/);
   });
 
-  it("a mensagem diz que NÃO foi decisão de autorização", async () => {
-    // Quem lê o erro precisa saber, na primeira linha, que não é permissão — senão
-    // procura no lugar errado, como aconteceu.
-    consultas.memberships = { data: null, error: { code: "X", message: "boom" } };
+  it("the message says it was NOT an authorization decision", async () => {
+
+
+    queries.memberships = { data: null, error: { code: "X", message: "boom" } };
     await expect(loadAuthUser()).rejects.toThrow(/was NOT downgraded by an authorization decision/);
   });
 
-  it("usuário que REALMENTE não tem organização segue funcionando, sem erro", async () => {
-    // O contraponto: lista vazia SEM erro é estado legítimo (convite pendente,
-    // acesso revogado) e não pode virar exceção.
-    consultas.memberships = { data: [], error: null };
+  it("user who REALLY has no organization continues to work, without error", async () => {
+
+
+    queries.memberships = { data: [], error: null };
     const u = await loadAuthUser();
     expect(u?.organizations).toEqual([]);
   });
 
-  it("usuário com organização resolve normalmente", async () => {
-    consultas.memberships = {
+  it("user with organization resolves normally", async () => {
+    queries.memberships = {
       data: [{ organization_id: "o1", role: "admin", organizations: { display_name: "Acme" } }],
       error: null,
     };
@@ -105,12 +105,12 @@ describe("loadAuthUser — falha de permissão não vira 'sem organização'", (
         role: "admin",
         locale: null,
         timezone: null,
-        // Mesma carona, mesmo contrato: quando a consulta não traz, chega
-        // `null`, e não um padrão inventado no meio do caminho.
+
+
         currency: null,
         country: null,
-        // Status e tipo da suspensão da organização (spec da cobrança §4):
-        // mesma carona, mesmo contrato — sem a coluna, `null`.
+
+
         org_status: null,
         suspended_kind: null,
         interface_settings: { preset: "completa" },
@@ -119,9 +119,9 @@ describe("loadAuthUser — falha de permissão não vira 'sem organização'", (
     ]);
   });
 
-  it("traz status e tipo de suspensão da org e o scope do platform admin", async () => {
-    consultas.platformAdmins = { data: { user_id: "u1", scope: "support_readonly", revoked_at: null }, error: null };
-    consultas.memberships = {
+  it("brings status and type of suspension of the org and the scope of the platform admin", async () => {
+    queries.platformAdmins = { data: { user_id: "u1", scope: "support_readonly", revoked_at: null }, error: null };
+    queries.memberships = {
       data: [{ organization_id: "o1", role: "admin", organizations: { display_name: "Acme", status: "suspended", suspended_kind: "cobranca" } }],
       error: null,
     };
@@ -131,8 +131,8 @@ describe("loadAuthUser — falha de permissão não vira 'sem organização'", (
     expect(u?.organizations[0]).toMatchObject({ org_status: "suspended", suspended_kind: "cobranca" });
   });
 
-  it("a organização ATIVA leva a moeda e o país até o cliente", async () => {
-    consultas.memberships = {
+  it("the ACIVA organization takes the currency and country to the customer", async () => {
+    queries.memberships = {
       data: [
         {
           organization_id: "o1",
@@ -150,16 +150,16 @@ describe("loadAuthUser — falha de permissão não vira 'sem organização'", (
       error: null,
     };
     const u = await loadAuthUser();
-    const ativa = await resolveActiveOrg(u!);
-    expect(ativa).toMatchObject({ orgId: "o1", currency: "EUR", country: "PT" });
+    const active = await resolvesActiveOrg(u!);
+    expect(active).toMatchObject({ orgId: "o1", currency: "EUR", country: "PT" });
   });
 
-  it("no acompanhamento administrativo a organização também chega completa", async () => {
-    const ativa = await resolveActiveOrg({
+  it("in administrative monitoring the organization also arrives complete", async () => {
+    const active = await resolvesActiveOrg({
       id: "u1",
       support: { status: "active", organization_id: "o9", name: "Stolia", access_mode: "full" },
     } as never);
-    expect(ativa).toMatchObject({
+    expect(active).toMatchObject({
       orgId: "o9",
       role: "admin",
       timezone: "Europe/Lisbon",

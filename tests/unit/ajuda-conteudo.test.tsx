@@ -13,8 +13,8 @@ const authRef: {
   activeOrg: ActiveOrg | null;
 } = { user: { is_platform_admin: false, idioma: "en" }, activeOrg: null };
 
-// Só o contexto de entrada é sintético. Componente, dicionário, montador dos
-// blocos e filtro canônico são reais; isto não prova Auth ou UI de navegador.
+
+
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => authRef }));
 
 beforeEach(() => {
@@ -34,23 +34,23 @@ function urls() {
     .sort();
 }
 
-describe("conteúdo da Ajuda acompanha o contexto do menu", () => {
-  it("delega ao filtro real com os mesmos cinco parâmetros do Sidebar", () => {
+describe("Help content follows the menu context", () => {
+  it("delegates to the real filter with the same five parameters as the Sidebar", () => {
     const settings = navegacao.combinarInterfaces(
       { preset: "completa", destinos: ["/app/ajuda", "/app/contacts", "/app/kanban"] },
       { preset: "completa", destinos: ["/app/ajuda", "/app/contacts"] },
     );
-    const modulos = ["crm_b2b", "propostas"] as const;
-    const capacidades: NonNullable<ActiveOrg["capacidades_ligadas"]> = ["propostas"];
+    const modules = ["crm_b2b", "propostas"] as const;
+    const capabilities: NonNullable<ActiveOrg["capacidades_ligadas"]> = ["propostas"];
     authRef.activeOrg = { ...authRef.activeOrg!, interface_settings: settings,
-      modulos_ligados: modulos, capacidades_ligadas: capacidades };
-    const filtro = vi.spyOn(navegacao, "destinosDaInterface"); // delega ao original
+      modulos_ligados: modules, capacidades_ligadas: capabilities };
+    const filter = vi.spyOn(navegacao, "destinosDaInterface");
     render(<AjudaConteudo />);
-    expect(filtro).toHaveBeenLastCalledWith(settings, false, "manager", modulos, capacidades);
+    expect(filter).toHaveBeenLastCalledWith(settings, false, "manager", modules, capabilities);
     expect(urls()).toEqual(["/app/contacts"]);
   });
 
-  it("a troca A → B não conserva atalhos da organização anterior", () => {
+  it("the exchange A → B does not preserve shortcuts from the previous organization", () => {
     authRef.activeOrg!.interface_settings = { preset: "completa", destinos: ["/app/ajuda", "/app/contacts"] };
     const view = render(<AjudaConteudo />);
     expect(urls()).toEqual(["/app/contacts"]);
@@ -60,20 +60,20 @@ describe("conteúdo da Ajuda acompanha o contexto do menu", () => {
     expect(urls()).toEqual(["/app/inbox"]);
   });
 
-  it("sem atalhos visíveis mantém a página e omite as seções vazias", () => {
+  it("no visible shortcuts keeps the page and omits empty sections", () => {
     authRef.activeOrg!.interface_settings = { preset: "completa", destinos: ["/app/ajuda"] };
     render(<AjudaConteudo />);
     expect(screen.getByRole("heading", { level: 1, name: "Help" })).toBeInTheDocument();
-    // O título do bloco do papel não é seção do índice: a asserção é sobre
-    // seções vazias do ÍNDICE, e o papel (aqui `manager`) sempre tem a sua.
-    const secoesDoIndice = screen
+
+
+    const sectionsOfIndex = screen
       .queryAllByRole("heading", { level: 2 })
       .filter((h) => h.id !== "ajuda-do-papel-titulo");
-    expect(secoesDoIndice).toEqual([]);
+    expect(sectionsOfIndex).toEqual([]);
     expect(urls()).toEqual([]);
   });
 
-  it("não usa o bypass de plataforma em suporte; preserva a leitura do instalador", () => {
+  it("does not use platform-to-support bypass; preserves the installer reading", () => {
     const id = "11111111-1111-4111-8111-111111111111";
     authRef.user = { is_platform_admin: true, idioma: "en", support: {
       id, organization_id: id, actor_user_id: id, auth_session_id: id,
@@ -81,9 +81,9 @@ describe("conteúdo da Ajuda acompanha o contexto do menu", () => {
       name: "Acompanhamento sintético", locale: "pt-BR", access_mode: "support_readonly", status: "active",
     } };
     authRef.activeOrg!.role = "viewer";
-    const filtro = vi.spyOn(navegacao, "destinosDaInterface");
+    const filter = vi.spyOn(navegacao, "destinosDaInterface");
     render(<AjudaConteudo />);
-    expect(filtro).toHaveBeenLastCalledWith(undefined, false, "viewer", [], []);
+    expect(filter).toHaveBeenLastCalledWith(undefined, false, "viewer", [], []);
     expect(urls()).toEqual(["/app/contacts", "/app/inbox", "/app/kanban", "/app/settings/atualizacao", "/app/team"]);
   });
 

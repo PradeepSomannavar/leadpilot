@@ -6,26 +6,26 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useFollowupEnrollment } from "./useFollowupEnrollment";
 import { useCancelFollowupEnrollment, useFollowupQueue } from "./useFollowupQueue";
 
-const { get, post, sucesso, mostrarErro } = vi.hoisted(() => ({
+const { get, post, sucesso: success, mostrarErro: showError } = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   sucesso: vi.fn(),
   mostrarErro: vi.fn(),
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get, post } }));
-vi.mock("sonner", () => ({ toast: { success: sucesso } }));
-vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: mostrarErro }));
+vi.mock("sonner", () => ({ toast: { success: success } }));
+vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: showError }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 const ID = "66666666-6666-4666-8666-666666666666";
 let status: string;
 
-function montar() {
-  const cliente = new QueryClient({
+function build() {
+  const customer = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   const wrapper = ({ children }: PropsWithChildren) => (
-    <QueryClientProvider client={cliente}>{children}</QueryClientProvider>
+    <QueryClientProvider client={customer}>{children}</QueryClientProvider>
   );
   return renderHook(() => ({
     dossie: useFollowupEnrollment(ID),
@@ -46,9 +46,9 @@ beforeEach(() => {
   });
 });
 
-describe("cancelamento atualiza as duas leituras do follow-up", () => {
-  it("dossiê aberto e fila deixam de mostrar a espera longa após a confirmação", async () => {
-    const { result } = montar();
+describe("cancellation updates both follow-up reads", () => {
+  it("the open dossier and queue stop showing the long wait after confirmation", async () => {
+    const { result } = build();
     await waitFor(() => expect(result.current.dossie.data?.status).toBe("dormente"));
     await waitFor(() => expect(result.current.fila.data?.pages[0]?.data[0]?.status).toBe("dormente"));
 
@@ -57,24 +57,24 @@ describe("cancelamento atualiza as duas leituras do follow-up", () => {
     await waitFor(() => expect(result.current.dossie.data?.status).toBe("cancelled"));
     await waitFor(() => expect(result.current.fila.data?.pages[0]?.data[0]?.status).toBe("cancelled"));
     expect(post).toHaveBeenCalledWith(`/api/v1/ai/followups/enrollments/${ID}/cancel`, {});
-    expect(sucesso).toHaveBeenCalledWith("Follow-up canceled.");
+    expect(success).toHaveBeenCalledWith("Follow-up canceled.");
   });
 
-  it("recusa do servidor conserva o estado lido e mostra o erro", async () => {
-    const erro = new Error("Motor ocupado");
-    post.mockRejectedValueOnce(erro);
-    const { result } = montar();
+  it("server refusal retains the read state and shows the error", async () => {
+    const error = new Error("Motor ocupado");
+    post.mockRejectedValueOnce(error);
+    const { result } = build();
     await waitFor(() => expect(result.current.dossie.data?.status).toBe("dormente"));
     await waitFor(() => expect(result.current.fila.isSuccess).toBe(true));
-    const leiturasAntes = get.mock.calls.length;
+    const readsBefore = get.mock.calls.length;
 
     await act(async () => {
-      await expect(result.current.cancelar.mutateAsync(ID)).rejects.toBe(erro);
+      await expect(result.current.cancelar.mutateAsync(ID)).rejects.toBe(error);
     });
 
     expect(result.current.dossie.data?.status).toBe("dormente");
-    expect(get).toHaveBeenCalledTimes(leiturasAntes);
-    expect(mostrarErro).toHaveBeenCalledWith(erro);
-    expect(sucesso).not.toHaveBeenCalled();
+    expect(get).toHaveBeenCalledTimes(readsBefore);
+    expect(showError).toHaveBeenCalledWith(error);
+    expect(success).not.toHaveBeenCalled();
   });
 });

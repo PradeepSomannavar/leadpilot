@@ -1,284 +1,284 @@
-# HANDOFF — Provedores de IA: painel, logs e OpenRouter
+# HANDOFF — AI Providers: Dashboard, Logs and OpenRouter
 
-> Documento **vivo**. Atualizado a cada avanço, cada bug encontrado e cada
-> atividade deixada para trás. Quem assumir esta frente lê daqui.
+> Document **live**. Updated with each advance, each bug found and each
+> activity left behind. Whoever takes on this front reads from here.
 
 - **Branch:** `feat/provedores-de-ia` · **Worktree:** `~/DeskcommCRM-provedores`
-- **Base:** `9249e6f2` (`origin/main` em 2026-08-07)
-- **Última atualização:** 2026-08-08 — quatro frentes entregues e **provadas na tela**; `test:db` completo verde
+- **Base:** `9249e6f2` (`origin/main` on 2026-08-07)
+- **Last update:** 2026-08-08 — four fronts delivered and **tested on screen**; `test:db` full green
 
 ---
 
-## O pedido, em uma frase
+## The request, in one sentence
 
-Três coisas em paralelo: (1) painel para configurar o provedor de IA de cada
-ponto do sistema, (2) log completo das execuções de IA, (3) OpenRouter com
-catálogo que se atualiza sozinho. As três são o mesmo problema visto de ângulos
-diferentes — a camada de decisão de modelo não tem dono, nem superfície, nem
-rastro.
+Three things in parallel: (1) panel to configure the AI provider for each
+system point, (2) full log of AI runs, (3) OpenRouter with
+catalog that updates itself. All three are the same problem seen from different angles.
+different — the model decision layer has no owner, no surface, no
+trail.
 
-### Decisões do Rafael (2026-08-07)
+### Rafael's decisions (2026-08-07)
 
-1. **Painel agrupado por papel**, com "configuração avançada" que permite
-   escolher ponto a ponto. Razão declarada por ele: vem aí **portabilidade com
-   IA local**, e modelo local pequeno só é confiável como especialista de uma
-   tarefa só — se for genérico, alucina. Isso torna a granularidade fina um
-   requisito de arquitetura, não um capricho: o agrupamento é só de exibição, o
-   armazenamento é por ponto.
-2. **Unificar `ai_invocations` em `llm_calls`** com backfill.
-3. **OpenRouter convive com BYOK.** O instalador passa a perguntar qual provedor
-   o usuário quer (estilo OpenClaw/Hermes) e então coleta a chave daquele
-   provedor.
+1. **Panel grouped by role**, with "advanced configuration" that allows
+   choose point by point. Reason stated by him: **portability with
+   Local AI**, and small local model is only trusted as an expert from a
+   single task — if it's generic, it hallucinates. This makes fine granularity a
+   architectural requirement, not a whim: the grouping is for show only, the
+   storage is per point.
+2. **Unify `ai_invocations` into `llm_calls`** with backfill.
+3. **OpenRouter coexists with BYOK.** The installer starts asking which provider
+   the user wants (OpenClaw/Hermes style) and then collects the key from that
+   provider.
 
 ---
 
-## Diagnóstico medido (SHA `c56416aa`, antes de qualquer mudança)
+## Measured diagnosis (SHA `c56416aa`, before any changes)
 
-**Três pilhas paralelas resolvem modelo e não se falam:**
+**Three parallel stacks solve model and do not speak to each other:**
 
-| Pilha | Onde | Como escolhe | Onde grava |
+| Stack | Where | How to choose | Where it records |
 |---|---|---|---|
-| Seam do engine | `lib/agent-engine/edge/llm/run-model-call.ts` | BYOK por org + registry | `llm_calls` |
-| Gateway | `lib/ai/gateway.ts` | variável de ambiente | `ai_invocations` |
-| Runtime antigo | `lib/ai/runtime/agent.ts:134` (`buildModel`) | terceiro `switch` | `ai_agent_runs` |
+| Engine Seam | `lib/agent-engine/edge/llm/run-model-call.ts` | BYOK by org + registry | `llm_calls` |
+| Gateway | `lib/ai/gateway.ts` | environment variable | `ai_invocations` |
+| Old runtime | `lib/ai/runtime/agent.ts:134` (`buildModel`) | third `switch` | `ai_agent_runs` |
 
-A duplicidade já dói e está admitida no código: `app/api/v1/ai/usage/route.ts:146`
-soma **duas** tabelas de telemetria para dar um número só.
+Duplicity already hurts and is admitted in the code: `app/api/v1/ai/usage/route.ts:146`
+add **two** telemetry tables to give a single number.
 
-**Achados que explicam o sintoma "falha e não dá para entender por quê":**
+**Findings that explain the symptom "it fails and I can't understand why":**
 
-1. **`llm_calls` só grava sucesso.** Em `run-model-call.ts` o `generateText` não
-   tem `try/catch` e o `INSERT` vem depois dele. Provider recusou? Nada é
-   gravado. O log de IA tem um buraco exatamente na forma do problema.
-2. **`purpose` existe e não decide nada.** O seam recebe `purpose:
-   'stage_classifier'` e o usa só para rotular custo. O gancho do painel já
-   estava lá, desconectado.
-3. **Modelo e credencial vinham de lugares diferentes** — corrigido no PR #151,
-   com a cicatriz documentada em `lib/agent-engine/agent/aux-model-args.ts`: um
-   tenant com Anthropic padrão e agente publicado em OpenAI mandava `gpt-5-mini`
-   para o endpoint da Anthropic e **o turno inteiro morria**, sem erro na tela.
-4. **Transcrição recebia a chave errada.** `workers/media-derive-worker.ts`
-   documenta o caso visto em VPS: chave da Anthropic enviada ao Whisper da
-   OpenAI, recusa em toda tentativa, com a chave certa no `.env`.
-5. **Visão de imagem falha em silêncio.** `media-derive-worker.ts:142` usa o
-   modelo de *chat* da org; se ele não enxerga imagem, `describeImage` devolve
-   `""` e ninguém é avisado. **Ainda aberto** — ver Pendências.
+1. **`llm_calls` only records success.** In `run-model-call.ts` `generateText` does not
+   has `try/catch` and `INSERT` comes after it. Provider refused? Nothing is
+   recorded. The AI log has a hole exactly in the shape of the problem.
+2. **`purpose` exists and decides nothing.** The seam receives `purpose:
+   'stage_classifier'` and uses it only to label cost. The panel hook already
+   it was there, disconnected.
+3. **Template and credential came from different places** — corrected in PR #151,
+   with the scar documented in `lib/agent-engine/agent/aux-model-args.ts`: a
+   tenant with default Anthropic and agent published in OpenAI sent `gpt-5-mini`
+   to the Anthropic endpoint and **the entire shift died**, with no error on the screen.
+4. **Transcript received wrong key.** `workers/media-derive-worker.ts`
+   documents the case seen on VPS: Anthropic key sent to Whisper
+   OpenAI, refuses every attempt, with the correct key at `.env`.
+5. **Image view fails silently.** `media-derive-worker.ts:142` uses the
+   org *chat* model; if he doesn't see the image, `describeImage` returns
+   `""` and no one is notified. **Still open** — see Pending.
 
-**Barreira dura para OpenRouter:** três CHECKs travam `provider` em
+**Hard barrier for OpenRouter:** three CHECKs lock `provider` in
 `anthropic|openai|google` — `ai_agent_versions_provider_check`,
 `ai_models_provider_check`, `ai_provider_credentials_provider_check`.
 
-**OpenRouter, medido em 2026-08-07** via `GET https://openrouter.ai/api/v1/models`:
-**400 modelos**, **333 com `tools`** em `supported_parameters`, **58 famílias**.
-O payload traz `pricing`, `context_length` e `architecture.input_modalities` —
-tudo que o catálogo e a validação de capacidade precisam vem na mesma resposta.
+**OpenRouter, measured on 2026-08-07** via `GET https://openrouter.ai/api/v1/models`:
+**400 models**, **333 with `tools`** in `supported_parameters`, **58 families**.
+The payload contains `pricing`, `context_length` and `architecture.input_modalities` —
+everything the catalog and capacity validation needs comes in the same response.
 
 ---
 
-## Estado por frente
+## State ahead
 
-| Frente | Estado | Commit |
+| Front | Status | Commit |
 |---|---|---|
-| **0 — Registro de pontos** | ✅ concluída | `cb06cae6` |
-| **1a — Schema + resolvedor** | ✅ concluída | `ab37426c`, `52a7440e` |
-| **1b — Seam obedece ao painel** | ✅ concluída | `c2a78b31` |
-| **1c — Tela `/app/ai/providers`** | ✅ entregue | `3d012c9c` |
-| **2b — Tela `/app/ai/runs`** | ✅ entregue | `85f4532e` |
-| **1d — Painel alcança a pilha antiga** | ✅ entregue | `23f7c64f` |
-| **2 — Log registra falha** | ✅ concluída | `231c0cf1` |
-| **3 — OpenRouter + catálogo** | ✅ concluída | `2910c19f` |
+| **0 — Points record** | ✅ completed | `cb06cae6` |
+| **1a — Schema + resolver** | ✅ completed | `ab37426c`, `52a7440e` |
+| **1b — Seam obeys panel** | ✅ completed | `c2a78b31` |
+| **1c — Screen `/app/ai/providers`** | ✅ delivered | `3d012c9c` |
+| **2b — Screen `/app/ai/runs`** | ✅ delivered | `85f4532e` |
+| **1d — Panel reaches old stack** | ✅ delivered | `23f7c64f` |
+| **2 — Log records failure** | ✅ completed | `231c0cf1` |
+| **3 — OpenRouter + catalog** | ✅ completed | `2910c19f` |
 
 ---
 
-## Frente 0 — Registro de Pontos de IA ✅
+## Front 0 — AI Points Record ✅
 
-**Entregue:** `lib/ai/pontos/registro.ts` — os **23 pontos** que chamam modelo,
-cada um com rótulo de leigo, o que faz, papel (para o agrupamento da tela),
-capacidade exigida (`tools`/`imagem`/`audio`/`embeddingDims`), arquivo emissor,
-o **sintoma que o usuário vê** quando falha, e se é fixo-por-arquitetura com a
-razão escrita.
+**Delivered:** `lib/ai/pontos/registro.ts` — the **23 points** that call model,
+each with a lay label, what it does, paper (for screen grouping),
+required capacity (`tools`/`imagem`/`audio`/`embeddingDims`), issuer file,
+the **symptom the user sees** when it fails, and whether it is fixed-per-architecture with the
+written reason.
 
-Distribuição: 15 pontos passam pelo seam (`purpose`), 8 estão fora dele.
+Distribution: 15 points pass through the seam (`purpose`), 8 are outside it.
 
-**Correção de rota durante a medição:** `send_message` aparecia no `grep` de
-`purpose:` mas **não é ponto de IA** — `followup-turn.ts:348` delega para
-`runAgentTurn`, que emite `agent_turn`. Teria virado um ponto fantasma no
-painel. Por isso o teste varre o código nos dois sentidos.
+**Route correction during measurement:** `send_message` appeared on `grep` of
+`purpose:` but **not an AI point** — `followup-turn.ts:348` delegates to
+`runAgentTurn`, which outputs `agent_turn`. It would have become a ghost spot in the
+panel. Therefore, the test scans the code in both directions.
 
-**Prova (`tests/unit/pontos-de-ia-completude.test.ts`, 13 testes):**
+**Test (`tests/unit/pontos-de-ia-completude.test.ts`, 13 tests):**
 
-| Sabotagem | Reprovações previstas | Medidas |
+| Sabotage | Expected failures | Measurements |
 |---|---|---|
-| A — remover `agent_turn` do registro | 2 | 2 ✅ |
-| B — adicionar ponto fantasma | 1 | 1 ✅ |
-| C — sintoma escrito em jargão | 1 | 1 ✅ |
-| D — `agent_turn` sem exigir `tools` | 1 | 1 ✅ |
-| E — varredura morta (raiz inexistente) | 2 | 2 ✅ |
+| A — remove `agent_turn` from registry | 2 | 2 ✅ |
+| B — add ghost point | 1 | 1 ✅ |
+| C — symptom written in jargon | 1 | 1 ✅ |
+| D — `agent_turn` without requiring `tools` | 1 | 1 ✅ |
+| E — dead sweep (no root) | 2 | 2 ✅ |
 
-Árvore limpa de volta: **13/13 passando**. `tsc --noEmit` exit 0, `eslint` exit 0
-(medidos sem pipe — `cmd | tail` mascara o código de saída).
+Clear tree back: **13/13 passing**. `tsc --noEmit` exit 0, `eslint` exit 0
+(measured without pipe — `cmd | tail` masks the exit code).
 
-A sabotagem **E** é a que justifica o controle positivo: com a varredura morta,
-o teste de pontos órfãos **passaria** (lista vazia = nenhum órfão encontrado).
-Zero é indistinguível de "está tudo em ordem".
-
----
+**E** sabotage is the one that justifies positive control: with the scan dead,
+the orphan points test would **pass** (empty list = no orphans found).
+Zero is indistinguishable from "everything is in order."
 
 ---
 
-## Frente 1a — Schema e resolvedor de precedência ✅
+---
 
-**Entregue:**
+## Front 1a — Schema and precedence resolver ✅
 
-- `supabase/migrations/20260807120000_0126_ai_purpose_bindings.sql` + apêndice
-  idempotente no `baseline.sql` + linha no `MANIFEST.md` (a tripla).
-- `lib/ai/pontos/resolver.ts` — a ordem entre as origens que podem decidir o
-  modelo de um ponto, com a **origem devolvida junto do valor**. Para ver
-  quantas são hoje sem confiar nesta linha:
+**Delivered:**
+
+- `supabase/migrations/20260807120000_0126_ai_purpose_bindings.sql` + appendix
+  idempotent in `baseline.sql` + line in `MANIFEST.md` (the triple).
+- `lib/ai/pontos/resolver.ts` — the order among the origins that can decide the
+  one-point model, with the **origin returned along with the value**. To see
+  How many are there today without relying on this line:
   `grep -A8 'export type OrigemDaEscolha' lib/ai/pontos/resolver.ts`.
-- `tests/unit/pontos-de-ia-resolver.test.ts` (21 testes) e
-  `tests/invariants/ai-purpose-bindings.test.ts` (8 testes).
+- `tests/unit/pontos-de-ia-resolver.test.ts` (21 tests) and
+  `tests/invariants/ai-purpose-bindings.test.ts` (8 tests).
 
-**A precedência decidida** (do mais forte ao mais fraco):
+**The decided precedence** (from strongest to weakest):
 
-1. **Versão publicada do agente** — só para `agent_turn` e `operator_turn`. A
-   escolha ali já tem tela própria; duas telas mandando na mesma coisa é como
-   se cria a configuração que mente. O painel mostra os dois como leitura.
-2. **Binding do painel** — os outros 21 pontos.
-3. **Variável de ambiente** — os sete knobs herdados. Continuam valendo para
-   quem já os usa, mas perdem para quem clicou depois.
-4. **Herança de quem chamou** — o ponto auxiliar sem modelo próprio empresta
-   provider, credencial e modelo do agente publicado (ou do roteador), os três
-   JUNTOS. Este degrau faltava, e a falta reintroduziu o PR #151: medido em
-   produção em 2026-08-25, `stage_classifier` saía com `provider: openai` e
-   `model: claude-sonnet-4-5`, 400 `modelo_inexistente`, e o turno morria antes
-   de o cliente receber resposta.
-5. **Padrão da organização** (`organizations.settings.llm`).
+1. **Published version of the agent** — only for `agent_turn` and `operator_turn`. A
+   choose there already has its own screen; two screens sending the same thing is like
+   the configuration that lies is created. The panel shows both as reading.
+2. **Panel Binding** — the other 21 points.
+3. **Environment variable** — the seven inherited knobs. They continue to be valid for
+   those who already use them, but they lose to those who clicked later.
+4. **Inheritance from the caller** — the auxiliary point without its own model lends
+   provider, credential, and model of the published agent (or router), the three
+   TOGETHER. This step was missing, and the miss reintroduced the PR #151: measured in
+   production on 2026-08-25, `stage_classifier` dated `provider: openai` and
+   `model: claude-sonnet-4-5`, 400 `modelo_inexistente`, and the shift died before
+   before the customer receives a response.
+5. **Organization default** (`organizations.settings.llm`).
 
-**Prova do baseline** (Postgres 17 local, não Docker — ver bloqueio B1):
+**Baseline proof** (Postgres 17 local, not Docker — see B1 block):
 
-| Etapa | Resultado |
+| Step | Result |
 |---|---|
 | `install` fresh, `ON_ERROR_STOP=1` | exit **0** |
-| `update` (re-aplicar em banco populado) | exit **0** |
-| Tabela, RLS, policy, constraint única, 5 índices | presentes |
+| `update` (re-apply in a populated bank) | exit **0** |
+| Table, RLS, policy, single constraint, 5 indexes | gifts |
 
-**Prova de comportamento** (não só de existência), com controle positivo antes
-de cada medição:
+**Behavioral test** (not just existence), with positive control before
+of each measurement:
 
-| O quê | Medido |
+| What | Measured |
 |---|---|
-| Constraint única recusa 2º binding do mesmo ponto | ✅ pelo nome da constraint |
-| Mesmo ponto em organizações diferentes | ✅ aceito |
-| Cascade da credencial | 1 → 0 |
-| Cascade da organização | 1 → 0 |
-| Dedup auto-curativo do apêndice | 2 → 1, sobreviveu o mais recente, constraint recriada |
-| RLS: A vê só A, B vê só B | ✅ |
-| RLS: escrita cruzada | barrada **pela RLS** (mensagem casada), invasor não gravado |
+| Constraint only refuses 2nd binding from the same point | ✅ by constraint name |
+| Same point in different organizations | ✅ accepted |
+| Credential Cascade | 1 → 0 |
+| Organization Cascade | 1 → 0 |
+| Self-healing appendix dedup | 2 → 1, lastest survived, constraint recreated |
+| RLS: A only sees A, B only sees B | ✅ |
+| RLS: cross-writing | blocked **by RLS** (matched message), invader not recorded |
 
-**Sabotagens do invariante** (previsão antes de rodar):
+**Invariant sabotages** (forecast before running):
 
-| Sabotagem | Previsto | Medido |
+| Sabotage | Expected | Measured |
 |---|---|---|
-| RLS desligada | 2 | 2 ✅ |
-| Constraint única removida | 1 | 1 ✅ |
+| RLS offline | 2 | 2 ✅ |
+| Single Constraint removed | 1 | 1 ✅ |
 | `CASCADE` → `SET NULL` | 1 | **0 → corrigido → 1** |
 | Auto-cura apagada do baseline | 1 | 1 ✅ |
 
-### Três erros meus que viraram guarda no teste
+### Three mistakes of mine that turned into a guard in the test
 
 1. **`CASCADE`→`SET NULL` reprovava zero.** O teste contava
-   `where credential_id = CRED_A`; sob `SET NULL` a coluna vira nula e a
-   contagem também cai a zero — passava exatamente no cenário que existe para
-   proibir (binding órfão). Só apareceu porque a contagem foi **prevista** antes
-   de rodar. Agora conta a linha por organização.
-2. **Asserção contando o banco inteiro.** "Mesmo ponto em orgs diferentes"
-   falhou com 4 onde esperava 2 — resíduo de outra suíte. Banco de invariantes
-   nunca está limpo; a contagem agora é escopada ao cenário.
-3. **Fixture falha em silêncio.** Duas vezes a fixture quebrou (coluna `name`
-   inexistente; e-mail duplicado) e a medição seguiu contra tabela vazia,
-   devolvendo "não vazou" quando não havia nada para vazar. Por isso todo bloco
-   agora abre com controle positivo que aborta.
+`where credential_id = CRED_A`; under `SET NULL` the column becomes null and the
+count also drops to zero — it was exactly in the scenario that exists for
+prohibit (orphan binding). It only appeared because the count was **predicted** before
+to rotate. Now count the line by organization.
+2. **Assertion counting the entire bank.** "Same point in different orgs"
+it failed with 4 where it expected 2 — residue from another suite. Invariant bank
+it is never clean; the count is now scoped to the scenario.
+3. **Fixture fails silently.** Twice the fixture broke (column `name`
+non-existent; duplicate email) and the measurement continued against an empty table,
+returning "didn't leak" when there was nothing to leak. That's why every block
+now opens with positive control that aborts.
 
 ---
 
 ---
 
-## Frentes 1b/1c, 2 e 3 — o que foi entregue
+## Fronts 1b/1c, 2 and 3 — what was delivered
 
-### Frente 1b — o `purpose` passa a DECIDIR (`c2a78b31`)
+### Front 1b — `purpose` starts DECIDING (`c2a78b31`)
 
-Toda chamada de modelo já viajava com um `purpose`, usado só para rotular custo.
-Agora o seam lê o binding do ponto e o aplica, com a credencial do provedor
+Every model call already had an `purpose`, used only to label costs.
+Now seam reads the point binding and applies it, with the provider's credential
 ESCOLHIDO viajando junto.
 
-**O alarme que quase passou batido:** os 2984 testes existentes passaram verde
-depois da mudança. Isso não era alívio — os testes usam um `pg.Pool` fingido que
-não responde à consulta de binding, então a leitura falha, o seam cai no padrão,
-e o comportamento observado é o de antes. Verde por ausência de cobertura.
-`tests/unit/seam-respeita-o-binding.test.ts` fecha o buraco medindo no argumento
-que chega à **fábrica de modelo** — o único lugar que não mente.
+**The alarm that almost went unnoticed:** the 2984 existing tests passed green
+after the change. This was no relief — the tests use a fake `pg.Pool` that
+does not respond to the binding query, so the read fails, the seam falls into default,
+and the observed behavior is as before. Green due to lack of coverage.
+`tests/unit/seam-respeita-o-binding.test.ts` closes the gap by measuring the argument
+that arrives at the **model factory** — the only place that doesn't lie.
 
-### Frente 3 — OpenRouter (`2910c19f`)
+### Front 3 — OpenRouter (`2910c19f`)
 
-- Migration 0127 remove os três CHECKs de provider. **Provado no banco:**
-  `openrouter / meta-llama/llama-3.3-70b-instruct` entra; provider vazio é recusado.
-- Tradução exercitada contra a **origem real**: 400 modelos, 0 descartados, 0
-  duplicados, sanidades limpas. Conversão de preço confere com valores conhecidos
+- Migration 0127 removes the three CHECKs from provider. **Tested on the bench:**
+`openrouter / meta-llama/llama-3.3-70b-instruct` enters; empty provider is refused.
+- Translation exercised against the **real origin**: 400 models, 0 discarded, 0
+duplicates, clean sanities. Price conversion matches known values
   (`openai/o1-pro` → US$ 150/M; `llama-3.3-70b` → US$ 0,10/M).
-- Cron diário (04:15) no `scheduler` do compose.
-- Catraca nova: o painel **recusa** modelo sem ferramentas em "Responder o
-  cliente" e "Trabalhar o funil".
+- Daily Cron (04:15) in `scheduler` of compose.
+- New turnstile: the panel **refuses** model without tools in "Reply
+customer" and "Work the pipeline".
 
-**Três invariantes reprovaram, todos com razão, nenhum apagado:**
-`openrouter-alcance` dizia "o agente continua fora do alcance" e o próprio
-cabeçalho avisava que, no dia em que alcançasse, o aviso teria de mudar. A guarda
-**mudou de alvo**: antes protegia uma ausência, agora protege a proteção (recusa
-+ recíproca + o `.env.example` acompanhando).
+**Three invariants failed, all with reason, none deleted:**
+`openrouter-alcance` said "the agent remains out of reach" and the agent himself
+header warned that, on the day it reached, the warning would have to change. The guard
+**changed target**: previously it protected an absence, now it protects the protection (refusal
++ reciprocal + `.env.example` accompanying).
 
-### Frente 2 — a falha deixa rastro (`231c0cf1`)
+### Front 2 — the failure leaves a trace (`231c0cf1`)
 
-`llm_calls` só gravava sucesso: o INSERT vivia depois do `generateText`, sem
-`try`. Agora grava **e relança**. Códigos normalizados pela AÇÃO que exigem de
-quem instalou. Tokens em zero e custo em NULL na linha de erro.
+`llm_calls` only recorded success: INSERT lived after `generateText`, without
+`try`. Now it records **and rethrows**. Codes standardized by ACTION that require
+who installed it. Tokens at zero and cost at NULL in the error line.
 
-| Sabotagem | Previsto | Medido |
+| Sabotage | Expected | Measured |
 |---|---|---|
-| não gravar a falha | 6 | **11** (subestimei: a classificação também depende da gravação) |
-| não truncar a mensagem | 1 | 1 ✅ |
-| colapsar a classificação | 5 | **3** (sabotei só os ramos de `status`; os de regex seguiram classificando) |
+| do not record failure | 6 | **11** (I underestimated: the rating also depends on the recording) |
+| do not truncate the message | 1 | 1 ✅ |
+| collapse the rating | 5 | **3** (I only sabotaged the `status` branches; the regex branches continued to classify) |
 
 ---
 
-## Bloqueios
+## Blocks
 
-| # | O quê | Estado |
+| # | What | Status |
 |---|---|---|
-| B1 | Docker voltou (28.3.2) e o Supabase local subiu. `pnpm test:db` completo (364 invariantes) **ainda não rodou** nesta frente | parcial |
-| B3 | ✅ **RESOLVIDO** — prova na tela completa, 7/7. Detalhes e as três causas de harness abaixo. Texto anterior: **Prova na tela PARCIAL.** Provado dirigindo o browser: login funciona, o app abre, a porta "Provedores" aparece na sidebar, e a tela responde. NÃO provado ainda: o fluxo completo de trocar o modelo de um ponto e ver a troca valer. O `supabase start` passou a falhar aplicando as migrations (cadeia fresh não sobe — conhecido) e a máquina está disputada com outras duas sessões (`t188-recon`, `t188-medidor`). O e2e está escrito em `tests/e2e/prova-painel-provedores.spec.ts` | aberto |
-| B2 | **Bug meu, achado pelo e2e e já corrigido:** `carregar()` do painel não tratava exceção e a tela ficava presa em "Carregando…" para sempre — a mesma falha muda que o painel veio acabar, recriada dentro dele | corrigido |
+| B1 | Docker returned (28.3.2) and the local Supabase went up. `pnpm test:db` complete (364 invariants) **not yet run** on this front | partial |
+| B3 | ✅ **SOLVED** — full screen test, 7/7. Details and the three causes of harness below. Previous text: **Proof on the PARTIAL screen.** Tested by driving the browser: login works, the app opens, the "Providers" port appears in the sidebar, and the screen responds. NOT proven yet: the complete flow of changing the model from one point and seeing the change take effect. `supabase start` started to fail when applying the migrations (fresh chain does not go up — known) and the machine is competing with two other sessions (`t188-recon`, `t188-medidor`). e2e is written in `tests/e2e/prova-painel-provedores.spec.ts` | open |
+| B2 | **My bug, found by e2e and already corrected:** `carregar()` of the panel did not handle exception and the screen was stuck on "Loading..." forever — the same silent failure that the panel came to an end, recreated inside it | corrected |
 
 ---
 
-## Pendências e dívidas conhecidas
+## Known pending issues and debts
 
-| # | O quê | Onde | Estado |
+| # | What | Where | Status |
 |---|---|---|---|
-| P1 | Visão/áudio ilegível devolvia `""` em silêncio | `workers/media-derive-worker.ts` | ✅ resolvido em `91109c06` (migration 0129) |
-| P2 | Pontos sem telemetria | registro | ✅ parcial: mídia agora avisa na Central; `contagem_de_tokens` e `embedding_consultar` seguem sem log próprio (são chamadas HTTP diretas, fora do seam) |
-| P3 | `install.sh` truncava o `.env` E apagava chave opcional não-coletada | `hostgator-setup-kit/install.sh` | ✅ resolvido |
-| P4 | Sete variáveis de ambiente de modelo continuam válidas e competem com o binding | `lib/agent-engine/env.ts` | ✅ resolvido em `ab37426c` — precedência declarada e testada |
-| P5 | `psql-transporte.ts` duplica ~10 linhas do `gov-helpers.ts`. Não estendi o original porque `tests/invariants/**` é congelado por hook, e usar a variável de escape seria decidir sozinho uma questão do dono do repo | `tests/invariants/` | aguarda decisão do Rafael |
+| P1 | Unreadable vision/audio returned `""` silently | `workers/media-derive-worker.ts` | ✅ resolved in `91109c06` (migration 0129) |
+| P2 | Points without telemetry | registration | ✅ partial: media now notifies Central; `contagem_de_tokens` and `embedding_consultar` continue without their own log (they are direct HTTP calls, outside the seam) |
+| P3 | `install.sh` truncated `.env` And deleted uncollected optional key | `hostgator-setup-kit/install.sh` | ✅ resolved |
+| P4 | Seven template environment variables remain valid and compete with binding | `lib/agent-engine/env.ts` | ✅ resolved in `ab37426c` — precedence declared and tested |
+| P5 | `psql-transporte.ts` duplicates ~10 lines of `gov-helpers.ts`. I didn't extend the original because `tests/invariants/**` is frozen by hook, and using the escape variable would be deciding a question for the repo owner alone | `tests/invariants/` | awaits Rafael's decision |
 | P6 | Resolvedor plugado no seam (`c2a78b31`) | `lib/agent-engine/edge/llm/` | ✅ resolvido |
 | P7 | `sentiment_classify` e `bot_respond` agora honram o painel via `lib/ai/gateway-binding.ts` (`23f7c64f`) | `lib/ai/` | ✅ resolvido |
-| P10 | `teste_de_agente` marcado como **fixo** — o ensaio usa o modelo da versão que vai ser publicada, e é isso que o faz valer | `lib/ai/pontos/` | ✅ resolvido (com a razão invertida) |
-| P11 | `gateway-binding.ts` duplica a instanciação de provider do `createDefaultRegistry`. Ponte consciente: unificar exige que os workers falem `pg.Pool` | `lib/ai/` | aberto |
-| P8 | Tela de execuções | `app/app/ai/runs` | ✅ resolvido em `85f4532e` |
+| P10 | `teste_de_agente` marked as **fixed** — the essay uses the model of the version that will be published, and that is what makes it valid | `lib/ai/pontos/` | ✅ resolved (with the ratio reversed) |
+| P11 | `gateway-binding.ts` duplicates `createDefaultRegistry`'s provider instantiation. Conscious bridge: unifying requires workers to speak `pg.Pool` | `lib/ai/` | open |
+| P8 | Executions screen | `app/app/ai/runs` | ✅ resolved in `85f4532e` |
 | P9 | `ai_invocations` unificada em `llm_calls` (migration 0130), backfill idempotente provado | `app/api/v1/ai/usage` | ✅ resolvido |
 
 ---
 
-## Como retomar
+## How to resume
 
 ```bash
 cd ~/DeskcommCRM-provedores
@@ -286,183 +286,183 @@ git fetch origin && git merge origin/main     # doutrina de higiene de branches
 npx vitest run tests/unit/pontos-de-ia-completude.test.ts
 ```
 
-Próximo passo: **Frente 1**, começando pela migration de `ai_purpose_bindings` e
-pelo resolvedor no seam — a tela vem depois, sobre um resolvedor já provado.
+Next step: **Front 1**, starting with the migration of `ai_purpose_bindings` and
+by the resolver in the seam — the screen comes later, over an already proven resolver.
 
 
 ---
 
-## Gates, no fim desta sessão
+## Gates, at the end of this session
 
 | Gate | Resultado |
 |---|---|
-| `tsc --noEmit` | **exit 0** (medido sem pipe) |
-| `vitest run` (suíte inteira) | **3053 testes, 295 arquivos, exit 0** |
+| `tsc --noEmit` | **exit 0** (measured without pipe) |
+| `vitest run` (entire suite) | **3053 tests, 295 files, exit 0** |
 | `next build` | **exit 0** |
-| `eslint` (arquivos da frente) | exit 0 |
+| `eslint` (front files) | exit 0 |
 | baseline `install` fresh (`ON_ERROR_STOP=1`) | **exit 0** |
-| baseline `update` (re-aplicar) | **exit 0** |
-| invariante `ai_purpose_bindings` | 8/8 |
+| baseline `update` (re-apply) | **exit 0** |
+| invariant `ai_purpose_bindings` | 8/8 |
 
-**Não rodado:** `pnpm test:db` completo (364 invariantes) e a suíte e2e inteira.
+**Not run:** Complete `pnpm test:db` (364 invariants) and the entire e2e suite.
 
-## Duas falhas que a suíte pegou no fim, e que valem registro
+## Two flaws that the suite caught at the end, and that are worth mentioning
 
-1. **`llm_calls_status_check` duplicado no baseline.** Um comando que rodou em
-   background completou depois que eu já havia refeito a edição à mão, e o
-   apêndice entrou duas vezes. Quem pegou foi `baseline-constraint-reconstruida`
-   — um invariante que já existia no repo exatamente para isso.
-2. **`navegacao-registry` reprovou a ordem do grupo de IA.** Duas telas novas
-   entraram e o teste travava a ordem em três. Atualizado com a razão escrita:
-   "Provedores" fecha a etapa de MONTAR, "Execuções" pertence a ACOMPANHAR.
+1. **`llm_calls_status_check` duplicated in the baseline.** A command that ran in
+   background completed after I had already redone the editing by hand, and the
+   appendix entered twice. The one who took it was `baseline-constraint-reconstruida`
+   — an invariant that already existed in the repo for exactly this purpose.
+2. **`navegacao-registry` disapproved the AI group's order.** Two new screens
+   entered and the test locked the order in three. Updated with written reason:
+   "Providers" closes the ASSEMBLE stage, "Executions" belongs to TRACK.
 
 
-## O furo mais grave da sessão, e como apareceu
+## The most serious scoop of the session, and how it appeared
 
-Ao revisar as próprias pendências percebi que a tela **oferecia**
-`sentiment_classify`, `bot_respond` e o ensaio de agente como configuráveis — e
-os três resolviam pela pilha antiga, ignorando o binding. Ou seja: o painel
-aceitava a escolha, dizia "salvo", e nada mudava.
+When reviewing my own pending issues, I realized that the screen **offered**
+`sentiment_classify`, `bot_respond`, and agent rehearsal as configurable — and
+all three resolved using the old stack, ignoring the binding. In other words: the panel
+I accepted the choice, said "saved", and nothing changed.
 
-É a mesma classe de defeito que `pontos-de-ia-completude.test.ts` proíbe, e ele
-não pegou porque casa a **lista** com o código, não a **execução** com a
-configuração. Dois dos três estão corrigidos (`23f7c64f`); `teste_de_agente`
-segue aberto como P10.
+It is the same defect class that `pontos-de-ia-completude.test.ts` prohibits, and it
+didn't catch on because it matches the **list** with the code, not the **execution** with the
+configuration. Two of the three are fixed (`23f7c64f`); `teste_de_agente`
+remains open as P10.
 
-## Erros de método que custaram retrabalho
+## Method errors that cost rework
 
-1. **`git checkout` num arquivo NOVO não restaura nada.** Sabotei
-   `gateway-binding.ts` três vezes seguidas sem perceber que ele era untracked;
-   as sabotagens se acumularam e as medições B e C saíram contaminadas (3 falhas
-   onde deveriam ser 1). Refiz depois de commitar: 3, 1, 1 — o previsto. Agora o
-   laço de sabotagem confirma a restauração a cada passo.
-2. **Mesma lição, versão anterior:** `git checkout` para desfazer sabotagem
-   levou junto a Frente 2 inteira, ainda não commitada.
+1. **`git checkout` in a NEW file does not restore anything.** I sabotaged
+   `gateway-binding.ts` three times in a row without realizing he was untracked;
+   sabotage accumulated and measurements B and C were contaminated (3 failures
+   where they should be 1). I redid it after committing: 3, 1, 1 — as expected. Now the
+   sabotage loop confirms restoration at every step.
+2. **Same lesson, previous version:** `git checkout` to undo sabotage
+   took the entire Front 2 with it, not yet committed.
 
 
 ---
 
-## Fechamento das pendências (2026-08-07, fim da sessão)
+## Close of pending issues (2026-08-07, end of session)
 
-| # | Desfecho |
+| # | Outcome |
 |---|---|
-| P1 | ✅ `0129` — mídia ilegível vira marcador no texto derivado **e** aviso na Central |
-| P2 | ✅ parcial — falta log próprio de `contagem_de_tokens` e `embedding_consultar` |
-| P3 | ✅ dois furos no `install.sh`, não um |
+| P1 | ✅ `0129` — unreadable media becomes a marker in the derived text **and** warning in the Center |
+| P2 | ✅ partial — own log of `contagem_de_tokens` and `embedding_consultar` missing |
+| P3 | ✅ two holes in `install.sh`, not one |
 | P8, P9, P10 | ✅ |
-| P5, P11 | abertos por decisão, não por esquecimento — ver abaixo |
+| P5, P11 | opened by decision, not by forgetfulness — see below |
 
-### O `install.sh` tinha um furo PIOR que o registrado
+### `install.sh` had a WORSE hole than the one recorded
 
-O handoff dizia "lista fechada trunca o `.env`". Verdade, e consertado. Mas ao
-testar apareceu o outro, invisível e mais grave: chaves que **estão** na lista
-são escritas como `envq X "${X:-}"` — o valor da variável de shell. Numa
-re-execução o shell não as tem (chave opcional não é perguntada no fluxo), então
-são reescritas **vazias**. A `OPENROUTER_API_KEY` que a pessoa configurou à mão
-era apagada por uma linha que parecia só repassar o valor.
+The handoff said "closed list truncates `.env`". True, and fixed. But when
+testing the other one appeared, invisible and more serious: keys that **are** in the list
+are written as `envq X "${X:-}"` — the value of the shell variable. In a
+re-execution the shell doesn't have them (optional key is not asked in the flow), so
+are **empty** rewrites. The `OPENROUTER_API_KEY` that the person configured by hand
+it was erased by a line that seemed to only convey the value.
 
-**Corrigido em 2026-08-08 — este parágrafo descrevia um mecanismo que já não
-existe.** Ele dizia: *"consertado recarregando o `.env` atual no ambiente antes
-de montar o novo; provado com `.env` real em 3 re-execuções"*. Esse `set -a; .
-./.env; set +a` foi **removido** do `install.sh` logo depois, porque ele
-DESFAZIA a entrevista: a pessoa corrigia um valor errado na tela e o `.`
-sobrescrevia com o antigo do disco. A justificativa que ele carregava também era
-falsa — `install.sh:674` já faz `load_env .env` e `_common.sh:266` já faz
-`printf -v` + `export`, antes da entrevista.
+**Corrected on 2026-08-08 — this paragraph described a mechanism that no longer
+exists.** It said: *"fixed by reloading the current `.env` in the environment before
+to assemble the new one; proved with real `.env` in 3 re-executions"*. This `set -a; .
+./.env; set +a` was **removed** from `install.sh` immediately afterward, because it
+UNDONE the interview: the person corrected a wrong value on the screen and `.`
+overwrote it with the old one on the disk. The justification he carried was also
+false — `install.sh:674` already `load_env .env` and `_common.sh:266` already
+`printf -v` + `export`, before the interview.
 
-O mecanismo que ficou é outro: o laço `PRESERVADAS` compara cada linha do `.env`
-atual contra a lista de variáveis conhecidas, extraída do PRÓPRIO script
+The remaining mechanism is different: the loop `PRESERVADAS` compares each line of `.env`
+current against the list of known variables, extracted from the script ITSELF
 (`grep -oE "^\s*envq [A-Z_]+" "$KIT_DIR/install.sh"`) — e o `$KIT_DIR` no lugar
-de `"$0"` é o que faz isso funcionar depois do `cd`, que era o defeito da 2ª
-execução por caminho relativo.
+of `"$0"` is what makes this work after `cd`, which was the defect of the 2nd
+execution by relative path.
 
-A alegação das "3 re-execuções" media o código antigo e **não vale mais**. O que
-vale hoje está no CI: `hostgator-setup-kit/test-validators.sh` passou a rodar no
-job `verify` (via `pnpm test:shell`), com um caso por provedor que afere, no
-`--yes`, que o `.env` sai inteiro e que a chave configurada à mão sobrevive.
+The claim of "3 re-executions" measures the old code and **is no longer valid**. What
+Vale is now on CI: `hostgator-setup-kit/test-validators.sh` started running on
+job `verify` (via `pnpm test:shell`), with one case per provider that measures, in
+`--yes`, that the `.env` comes out in one piece and that the manually configured key survives.
 
-*Lição, e ela não é sobre o instalador:* código tem catraca, prosa não. Este
-parágrafo continuou afirmando uma prova por dois commits depois de o mecanismo
-ter sido trocado — e o handoff é o documento de retomada da frente, ou seja, o
-lugar onde a afirmação falsa custa mais.
+*Lesson, and it's not about the installer:* code has a ratchet, prose doesn't. This
+paragraph continued stating a proof for two commits after the mechanism
+have been exchanged — and the handoff is the document for resuming the front, that is, the
+place where false claims cost more.
 
-### O que fica aberto, e por quê
+### What stays open, and why
 
 - **P5** (`psql-transporte.ts` duplica o `gov-helpers.ts`) — depende de relaxar a
-  catraca que congela `tests/invariants/**`, e essa decisão é do dono do repo.
-- **P11** (`gateway-binding.ts` duplica a instanciação de provider) — unificar
-  exige que os workers legados falem `pg.Pool` em vez de Supabase. É uma
-  migração de runtime, não um refactor; fazê-la no fim de uma sessão longa, sem
-  poder provar na tela, seria trocar dívida declarada por risco silencioso.
-- **Prova na tela completa** — segue bloqueada pelo ambiente (ver B3).
+ratchet that freezes `tests/invariants/**`, and that decision is up to the repo owner.
+- **P11** (`gateway-binding.ts` duplicates provider instantiation) — unify
+requires legacy workers to speak `pg.Pool` instead of Supabase. It's a
+runtime migration, not a refactor; do it at the end of a long session, without
+To be able to prove it on screen would be exchanging declared debt for silent risk.
+- **Proof on full screen** — remains blocked by the environment (see B3).
 
 
 ---
 
-## Prova na tela — completa (2026-08-08)
+## On-screen test — complete (2026-08-08)
 
-Ambiente do zero: Supabase local pg17, `baseline.sql` em modo install (98 tabelas),
-`bootstrap-owner`, `seed-e2e-credentials`. Login como **admin com MFA**, pelo helper
-que o repo já tinha.
+Environment from scratch: Supabase local pg17, `baseline.sql` in install mode (98 tables),
+`bootstrap-owner`, `seed-e2e-credentials`. Login as **admin with MFA**, via the helper
+that the repo already had.
 
-| Teste (`tests/e2e/prova-painel-provedores.spec.ts`) | Resultado |
+| Test (`tests/e2e/prova-painel-provedores.spec.ts`) | Result |
 |---|---|
-| F0/F1 — painel agrupado, 6 papéis, "23 lugares", sintoma de falha, origem | ✅ |
-| F1 — ponto fixo mostra a RAZÃO e **não** oferece seletor | ✅ |
-| F3 — OpenRouter oferecida, >50 modelos no seletor | ✅ |
-| F1 — **trocar o modelo GRAVA e a tela passa a mostrar o novo** | ✅ |
-| F1/F3 — ponto que cria o lead exige ferramentas | ✅ |
-| F2 — tela de execuções abre pelo resumo | ✅ |
-| Porta na navegação das duas telas | ✅ |
+| F0/F1 — grouped panel, 6 roles, "23 places", fault symptom, origin | ✅ |
+| F1 — fixed point shows the REASON and **does not** offer selector | ✅ |
+| F3 — OpenRouter offered, >50 models in selector | ✅ |
+| F1 — **change the model RECORDS and the screen starts showing the new one** | ✅ |
+| F1/F3 — point that creates the lead requires tools | ✅ |
+| F2 — executions screen opens via summary | ✅ |
+| Port in the navigation of both screens | ✅ |
 
-Cada linha da tabela acima tem a imagem correspondente:
+Each row in the table above has the corresponding image:
 
-| Tela | Imagem |
+| Screen | Image |
 |---|---|
-| Painel aberto, agrupado por papel | `evidence/provedores/01-painel-agrupado.png` |
-| Configuração avançada, ponto a ponto | `evidence/provedores/02-configuracao-avancada.png` |
-| Ponto fixo com a razão escrita | `evidence/provedores/03-ponto-fixo-com-razao.png` |
-| Modelos da OpenRouter no seletor | `evidence/provedores/04-modelos-openrouter.png` |
-| A troca de modelo valeu | `evidence/provedores/05-troca-valeu.png` |
-| Ponto que exige ferramentas | `evidence/provedores/06-exige-ferramentas.png` |
-| Tela de execuções | `evidence/provedores/07-execucoes.png` |
-| Instalação sem agente publicado, com os dois pontos principais destravados | `evidence/provedores/08-sem-agente-publicado-destravado.png` |
+| Open panel, grouped by role | `evidence/provedores/01-painel-agrupado.png` |
+| Advanced, peer-to-peer configuration | `evidence/provedores/02-configuracao-avancada.png` |
+| Fixed point with written reason | `evidence/provedores/03-ponto-fixo-com-razao.png` |
+| OpenRouter models in the selector | `evidence/provedores/04-modelos-openrouter.png` |
+| The model change took effect | `evidence/provedores/05-troca-valeu.png` |
+| Purpose requiring tools | `evidence/provedores/06-exige-ferramentas.png` |
+| Executions screen | `evidence/provedores/07-execucoes.png` |
+| Installation without published agent, with both main points unlocked | `evidence/provedores/08-sem-agente-publicado-destravado.png` |
 
-A oitava é de 2026-08-08 e registra um conserto, não a feature: `mandadoPeloAgente`
-era incondicional, e numa instalação recém-feita — nenhuma versão de agente
-publicada, que é o estado de quem acabou de instalar — o painel mostrava
-`agent_turn` e `operator_turn` **sem seletor**, dizendo que são governados por
-uma versão publicada que não existe e mandando configurar num lugar vazio. A
-condição passou a ser a mesma do resolvedor (`agentePublicado !== null`), e a
-imagem mostra "Responder o cliente" e "Trabalhar o funil" com Provedor, Modelo,
-Chave e o botão Salvar.
+The eighth is from 2026-08-08 and records a fix, not the feature: `mandadoPeloAgente`
+was unconditional, and on a fresh install — no agent version
+published, which is the status of whoever just installed — the panel showed
+`agent_turn` and `operator_turn` **no selector**, saying they are governed by
+a published version that does not exist and having it configured in an empty space. THE
+condition became the same as the resolver (`agentePublicado !== null`), and the
+image shows "Respond to the customer" and "Work the pipeline" with Provider, Model,
+Key and the Save button.
 
-Na mesma execução apareceu, no log do servidor, o que nenhum gate via:
+In the same execution, what no gate saw appeared in the server log:
 `[audit] insert error invalid input syntax for type uuid: "stage_classifier"`.
-`api_audit_log.resource_id` é uuid e a rota mandava o `purpose` — o insert
-falhava com 22P02 e o audit, sendo fire-and-forget, engolia. Nenhuma troca de
-modelo era auditada. Corrigido no mesmo dia (o `resourceId` passa a ser o id da
-linha), com guarda em `tests/unit/provedores-x-registry.test.ts`.
+`api_audit_log.resource_id` is uuid and the route sent `purpose` — the insert
+it failed with 22P02 and the audit, being fire-and-forget, swallowed it. No exchange of
+model was audited. Corrected on the same day (`resourceId` becomes the ID of the
+line), with guard at `tests/unit/provedores-x-registry.test.ts`.
 
-E a confirmação no banco, que é onde o runtime lê:
+And the confirmation in the bank, which is where the runtime reads:
 
 ```
 stage_classifier → openrouter / meta-llama/llama-3.3-70b-instruct (ativo: true)
 ```
 
-### Frente 3 provada contra a origem real
+### Front 3 proven against real origin
 
 O sincronizador rodou contra `openrouter.ai/api/v1/models`:
 
 | | |
 |---|---|
-| modelos antes | 24 (semeados por migration) |
-| depois da 1ª sincronização | **424** (400 da OpenRouter) |
-| **manuais preservados** | **24** — a garantia de não pisar em curadoria alheia |
-| com ferramentas / com visão | 333 / 237 |
-| 2ª sincronização | 424 (não duplicou) |
+| models before | 24 (seeded by migration) |
+| after the 1st synchronization | **424** (400 from OpenRouter) |
+| **manuals preserved** | **24** — the guarantee of not stepping on someone else’s curation |
+| with tools / with vision | 333 / 237 |
+| 2nd synchronization | 424 (did not double) |
 
-### `pnpm test:db` completo — o que nunca havia rodado
+### `pnpm test:db` complete — what had never been run before
 
 ```
 ✓ install ok        ✓ update ok
@@ -470,60 +470,60 @@ Test Files  72 passed (72)
 Tests  485 passed | 1 skipped (486)
 ```
 
-### Três causas de HARNESS que apareceram como falha de produto
+### Three causes of HARNESS that appeared as product failure
 
-Vale registrar porque custaram horas e nenhuma era bug da feature:
+It's worth noting because they cost hours and none of them were feature bugs:
 
-1. **`next start` com `output: standalone`.** O Next avisa que não funciona, e o
-   servidor caía depois de ~2 testes — os seguintes falhavam com
-   `ERR_CONNECTION_REFUSED`, que lê como tela quebrada. O caminho certo é
-   `node .next/standalone/server.js` (com `.next/static` e `public` copiados ao
+1. **`next start` with `output: standalone`.** Next warns that it doesn't work, and the
+server crashed after ~2 tests — the next ones failed with
+`ERR_CONNECTION_REFUSED`, which reads as broken screen. The right way is
+`node .next/standalone/server.js` (with `.next/static` and `public` copied to the
    lado).
-2. **Servidor morto entre invocações.** Processo iniciado num comando que termina
-   morre com ele. O que funcionou foi deixar o Playwright subir o próprio
-   servidor e rodar **um teste por invocação**.
-3. **MFA e o papel do usuário.** A primeira versão logava como `manager` para
-   escapar do 2FA, e os testes de edição falhavam com "o seletor não existe" — a
-   tela mostra o painel a um manager mas **não os controles**, porque só admin
-   edita provedores. Trocar o papel para simplificar o teste teria provado uma
-   tela que ninguém usa para configurar nada.
+2. **Server dead between invocations.** Process started in a command that ends
+die with him. What worked was letting Playwright upload his own
+server and run **one test per invocation**.
+3. **MFA and user role.** The first version logged in as `manager` to
+escape 2FA, and edit tests failed with "the selector does not exist" — the
+screen shows the panel to a manager but **not the controls**, because only admin
+edit providers. Changing the paper to simplify the test would have proved a
+screen that no one uses to configure anything.
 
 E `page.reload()` devolvia `net::ERR_ABORTED; maybe frame was detached` nesta
-máquina; `page.goto` no lugar resolveu.
+machine; `page.goto` solved it instead.
 
 
 ---
 
-## O CI pegou o que meu ambiente não pegava (PR #201)
+## CI caught what my environment didn't catch (PR #201)
 
-Os três checks obrigatórios passaram de primeira (`verify`, `invariants`,
-`build-and-size`). O `e2e` — que não segura merge — reprovou **1 de 51**, e era
+The three mandatory checks passed the first time (`verify`, `invariants`,
+`build-and-size`). `e2e` — which doesn't hold merge — failed **1 out of 51**, and was
 meu:
 
 ```
 navegacao.spec.ts:163 › nenhum grupo fica fora da dobra, e em 900px o menu não rola
 ```
 
-Eu tinha posto **as duas telas novas na sidebar**, e o menu passou da dobra em
-900px. É o mesmo eixo de `feedback_agrupar_cria_overflow`: agrupar o menu o faz
-crescer, e a conta só aparece quando alguém mede a altura.
+I had put **the two new screens in the sidebar**, and the menu went from the fold to
+900px. It's the same axis as `feedback_agrupar_cria_overflow`: grouping the menu does it
+grow, and the calculation only appears when someone measures the height.
 
-Por que não peguei aqui: rodei `navegacao-registry` e `navegacao-completude`
-(unitários, que checam o REGISTRO) e não o e2e de navegação, que é o único que
-mede pixel. Registro correto e layout estourado são coisas diferentes.
+Why didn't I get it here: I ran `navegacao-registry` and `navegacao-completude`
+(unitary, which checks the REGISTRATION) and not the navigation e2e, which is the only one that
+measures pixel. Correct registration and overflow layout are different things.
 
-**Correção:** as duas saíram da sidebar e seguem o padrão das outras nove telas
-do grupo IA — alcançáveis pelo hub "Ver tudo em IA". Das 12 telas do grupo, só 3
-estavam na sidebar; eu tinha aberto exceção para duas sem perceber que exceção
-tem custo de layout. Configurar provedor é tarefa de poucas vezes, e quem abre
-Execuções está diagnosticando (chega pelo hub ou pelo link do aviso na Central).
+**Correction:** both left the sidebar and follow the pattern of the other nine screens
+from the IA group — reachable through the "See everything in IA" hub. Of the 12 paintings in the group, only 3
+they were in the sidebar; I had made an exception for two without realizing what exception
+There is a layout cost. Configuring a provider is a rare task, and whoever opens
+Executions are being diagnosed (arrive via the hub or via the warning link in the Center).
 
-O e2e da frente foi ajustado: a asserção de porta agora olha o hub, não a
-sidebar. `navegacao.spec.ts` verde localmente depois da correção.
+Front e2e has been tweaked: port assertion now looks at the hub, not the
+sidebar. `navegacao.spec.ts` green locally after fix.
 
-### E uma armadilha de ambiente que se repetiu
+### And an environmental trap that repeated itself
 
-O MFA voltou a falhar com "código inválido" — segredo TOTP dessincronizado por eu
-ter rodado o seed várias vezes na sessão. `seed-e2e-credentials.ts` de novo, e os
-segredos passam a bater (conferi banco × disco antes de concluir). É
-`feedback_seed_compartilhado_rotaciona_totp`, sem vizinho: eu era o vizinho.
+MFA failed again with "invalid code" — TOTP secret out of sync by me
+have run the seed several times in the session. `seed-e2e-credentials.ts` again, and the
+secrets start to click (I checked bank × disk before concluding). AND
+`feedback_seed_compartilhado_rotaciona_totp`, no neighbor: I was the neighbor.

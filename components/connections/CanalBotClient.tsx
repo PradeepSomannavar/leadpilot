@@ -12,14 +12,10 @@ import { apiClient } from "@/lib/api/client";
 import { useT } from "@/hooks/i18n/useT";
 import { ChannelAiAccess } from "./ChannelAiAccess";
 
-/**
- * Conectar o robô de mensagens (#3486, proposta #3440). Só aparece quando a
- * instalação liga o módulo `canal_bot` (a aba nem é montada sem isso;
- */
 
-const ROTA = "/api/v1/channels/bot";
+const ROUTE = "/api/v1/channels/bot";
 
-interface Estado {
+interface State {
   label: string;
   connected: boolean;
   channel_session_id: string | null;
@@ -33,43 +29,41 @@ interface Estado {
 export function CanalBotClient() {
   const t = useT();
   const qc = useQueryClient();
-  // Falha de leitura não trava a tela: sem estado, o formulário continua servindo.
   const { data: estado = null } = useQuery({
     queryKey: ["canal-bot"],
-    queryFn: async () => (await apiClient.get<{ data: Estado }>(ROTA)).data,
+    queryFn: async () => (await apiClient.get<{ data: State }>(ROUTE)).data,
   });
   const [token, setToken] = useState("");
-  const [ocupado, setOcupado] = useState<"conectar" | "desconectar" | null>(null);
+  const [busy, setBusy] = useState<"conectar" | "desconectar" | null>(null);
 
-  const carregar = () => qc.invalidateQueries({ queryKey: ["canal-bot"] });
-  const conectado = estado?.connected ?? false;
+  const load = () => qc.invalidateQueries({ queryKey: ["canal-bot"] });
+  const connectedLocal = estado?.connected ?? false;
 
-  const conectar = async () => {
-    setOcupado("conectar");
+  const connect = async () => {
+    setBusy("conectar");
     try {
-      await apiClient.post(ROTA, { token });
-      // O token sai da memória da tela assim que é gravado: ele não volta num GET.
+      await apiClient.post(ROUTE, { token });
       setToken("");
       toast.success(t("Bot connected. Private conversations with it arrive in the Inbox."));
-      await carregar();
+      await load();
     } catch (e) {
       toast.error(e instanceof Error ? t(e.message) : t("Couldn't connect."));
     } finally {
-      setOcupado(null);
+      setBusy(null);
     }
   };
 
-  const desconectar = async () => {
+  const disconnect = async () => {
     if (!estado?.channel_session_id) return;
-    setOcupado("desconectar");
+    setBusy("desconectar");
     try {
       await apiClient.delete(`/api/v1/channel-sessions/${estado.channel_session_id}`);
       toast.success(t("Bot disconnected."));
-      await carregar();
+      await load();
     } catch (e) {
       toast.error(e instanceof Error ? t(e.message) : t("We couldn't disconnect."));
     } finally {
-      setOcupado(null);
+      setBusy(null);
     }
   };
 
@@ -87,14 +81,14 @@ export function CanalBotClient() {
               )}
             </p>
           </div>
-          {conectado ? (
+          {connectedLocal ? (
             <Badge variant="secondary">{t("Connected")}</Badge>
           ) : (
             <Badge variant="outline">{t("Not connected")}</Badge>
           )}
         </div>
 
-        {conectado && (
+        {connectedLocal && (
           <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/40 p-3 text-sm">
             <div>
               <p className="font-medium" data-testid="canal-bot-nome">
@@ -102,13 +96,13 @@ export function CanalBotClient() {
               </p>
               <p className="text-xs text-muted-foreground">{estado?.status ?? "—"}</p>
             </div>
-            <Button variant="outline" size="sm" onClick={desconectar} disabled={ocupado !== null}>
-              {ocupado === "desconectar" ? t("Disconnecting…") : t("Disconnect")}
+            <Button variant="outline" size="sm" onClick={disconnect} disabled={busy !== null}>
+              {busy === "desconectar" ? t("Disconnecting…") : t("Disconnect")}
             </Button>
           </div>
         )}
 
-        {estado?.channel_session_id && conectado && <ChannelAiAccess channelId={estado.channel_session_id} phoneTesting={false} />}
+        {estado?.channel_session_id && connectedLocal && <ChannelAiAccess channelId={estado.channel_session_id} phoneTesting={false} />}
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="canal-bot-token">{t("Bot token")}</Label>
@@ -126,8 +120,8 @@ export function CanalBotClient() {
         </div>
 
         <div>
-          <Button onClick={conectar} disabled={ocupado !== null || token.trim().length < 20}>
-            {ocupado === "conectar" ? t("Verifying…") : conectado ? t("Reconnect") : t("Connect")}
+          <Button onClick={connect} disabled={busy !== null || token.trim().length < 20}>
+            {busy === "conectar" ? t("Verifying…") : connectedLocal ? t("Reconnect") : t("Connect")}
           </Button>
           <p className="mt-1.5 text-xs text-muted-foreground">
             {t("The token is tested against the service before being saved, and message delivery is registered in the same step.")}

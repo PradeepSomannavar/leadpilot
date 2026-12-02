@@ -1,28 +1,28 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
-const SESSAO = { id: "sess-1", organizationId: "org-1", wabaId: "2434045433735175" };
+const SESSION = { id: "sess-1", organizationId: "org-1", wabaId: "2434045433735175" };
 const APP_SECRET = "app-secret-de-teste";
 
-const disparos = vi.hoisted(() => ({
+const sends = vi.hoisted(() => ({
   reacoes: [] as unknown[],
   recebidas: [] as unknown[],
 }));
 
 vi.mock("@/lib/channels/meta/session", () => ({
-  metaSessionByWebhookToken: async () => SESSAO,
+  metaSessionByWebhookToken: async () => SESSION,
 }));
 
 vi.mock("@/lib/channels/meta/ingest", async (importOriginal) => {
   const original = (await importOriginal()) as Record<string, unknown>;
   return {
     ...original,
-    ingestMetaInbound: async (_admin: unknown, e: unknown) => {
-      disparos.recebidas.push(e);
+    ingestMetaInbound: async (admin: unknown, e: unknown) => {
+      sends.recebidas.push(e);
       return { status: "ingested" };
     },
-    ingestMetaReaction: async (_admin: unknown, e: unknown) => {
-      disparos.reacoes.push(e);
+    ingestMetaReaction: async (admin: unknown, e: unknown) => {
+      sends.reacoes.push(e);
       return { status: "ingested", messageId: "reacao-1", conversationId: "conversa-1" };
     },
   };
@@ -42,15 +42,15 @@ import { parseMetaWebhook } from "@/lib/channels/meta/webhook";
 import { POST } from "@/app/api/v1/webhooks/meta/[token]/route";
 
 const CHAT = "5511999999999";
-const ALVO = "wamid.HBgLMTQxMjU1NTA4MjkVAgASGBQzQUNCNjk5RDUwNUZGMUZEM0VBRAA=";
+const TARGET = "wamid.HBgLMTQxMjU1NTA4MjkVAgASGBQzQUNCNjk5RDUwNUZGMUZEM0VBRAA=";
 
-/** Payload no formato documentado em webhooks/reference/messages/reaction. */
-function envelopeDeReacao(reaction: Record<string, unknown> | undefined) {
+/** Payload in the format documented in webhooks/reference/messages/reaction. */
+function envelopeOfReaction(reaction: Record<string, unknown> | undefined) {
   return {
     object: "whatsapp_business_account",
     entry: [
       {
-        id: SESSAO.wabaId,
+        id: SESSION.wabaId,
         changes: [
           {
             field: "messages",
@@ -74,55 +74,55 @@ function envelopeDeReacao(reaction: Record<string, unknown> | undefined) {
   };
 }
 
-function pedido(corpo: unknown) {
-  const cru = JSON.stringify(corpo);
+function order(body: unknown) {
+  const raw = JSON.stringify(body);
   return {
-    text: async () => cru,
+    text: async () => raw,
     headers: new Headers({
-      "x-hub-signature-256": `sha256=${createHmac("sha256", APP_SECRET).update(cru, "utf8").digest("hex")}`,
+      "x-hub-signature-256": `sha256=${createHmac("sha256", APP_SECRET).update(raw, "utf8").digest("hex")}`,
     }),
   } as never;
 }
 
 const ctx = { params: Promise.resolve({ token: "token-de-teste" }) } as never;
 
-describe("o normalizador lê reaction.emoji e reaction.message_id (#2797)", () => {
-  it("vira evento PRÓPRIO de reação, com o alvo e o emoji", () => {
-    const eventos = parseMetaWebhook(envelopeDeReacao({ message_id: ALVO, emoji: "👍" }));
+describe("normalizer reads reaction.emoji and reaction.message_id (#2797)", () => {
+  it("becomes an OWN reaction event, with the target and the emoji", () => {
+    const events = parseMetaWebhook(envelopeOfReaction({ message_id: TARGET, emoji: "👍" }));
 
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0]).toMatchObject({
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
       kind: "reaction",
-      wabaId: SESSAO.wabaId,
+      wabaId: SESSION.wabaId,
       phoneNumberId: "phone-1",
       externalId: "wamid.REACAO",
       from: CHAT,
       emoji: "👍",
-      targetExternalId: ALVO,
+      targetExternalId: TARGET,
     });
-    expect(eventos[0]).not.toHaveProperty("text");
+    expect(events[0]).not.toHaveProperty("text");
   });
 
-  it("reação REMOVIDA vem sem `emoji`: o evento continua nascendo, com emoji nulo", () => {
-    // A Meta omite a propriedade quando o usuário desfaz o gesto — é o caso em
-    // que a ingestão apaga a reação anterior do mesmo autor sobre o mesmo alvo.
-    const eventos = parseMetaWebhook(envelopeDeReacao({ message_id: ALVO }));
+  it("REMOVED reaction comes without `emoji`: the event continues to be born, with null emoji", () => {
 
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0]).toMatchObject({ kind: "reaction", emoji: null, targetExternalId: ALVO });
+
+    const events = parseMetaWebhook(envelopeOfReaction({ message_id: TARGET }));
+
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ kind: "reaction", emoji: null, targetExternalId: TARGET });
   });
 
-  it("reação sem `message_id` não vira evento algum — nunca linha cega", () => {
-    expect(parseMetaWebhook(envelopeDeReacao({ emoji: "👍" }))).toEqual([]);
-    expect(parseMetaWebhook(envelopeDeReacao(undefined))).toEqual([]);
+  it("reaction without `message_id` does not become an event — never a blind line", () => {
+    expect(parseMetaWebhook(envelopeOfReaction({ emoji: "👍" }))).toEqual([]);
+    expect(parseMetaWebhook(envelopeOfReaction(undefined))).toEqual([]);
   });
 
-  it("mensagem normal continua virando inbound_message — nada do lado de antes mudou", () => {
-    const eventos = parseMetaWebhook({
+  it("normal message continues to become inbound_message — nothing on the previous side has changed", () => {
+    const events = parseMetaWebhook({
       object: "whatsapp_business_account",
       entry: [
         {
-          id: SESSAO.wabaId,
+          id: SESSION.wabaId,
           changes: [
             {
               field: "messages",
@@ -145,23 +145,23 @@ describe("o normalizador lê reaction.emoji e reaction.message_id (#2797)", () =
       ],
     } as never);
 
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0]).toMatchObject({ kind: "inbound_message", type: "text", text: "quanto custa?" });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ kind: "inbound_message", type: "text", text: "quanto custa?" });
   });
 });
 
-describe("a rota entrega a reação à ingestão CERTA (#2797)", () => {
-  it("payload assinado com reação: passa por ingestMetaReaction e NUNCA por ingestMetaInbound", async () => {
+describe("route delivers reaction to RIGHT intake (#2797)", () => {
+  it("payload signed with reaction: goes through ingestMetaReaction and NEVER through ingestMetaInbound", async () => {
     vi.stubEnv("META_APP_SECRET", APP_SECRET);
-    disparos.reacoes.length = 0;
-    disparos.recebidas.length = 0;
+    sends.reacoes.length = 0;
+    sends.recebidas.length = 0;
 
-    const res = await POST(pedido(envelopeDeReacao({ message_id: ALVO, emoji: "👍" })), ctx);
+    const response = await POST(order(envelopeOfReaction({ message_id: TARGET, emoji: "👍" })), ctx);
 
-    expect(res.status).toBe(200);
-    expect(disparos.recebidas, "a reação entrou pelo caminho que carimba a conversa").toEqual([]);
-    expect(disparos.reacoes).toHaveLength(1);
-    expect(disparos.reacoes[0]).toMatchObject({ kind: "reaction", emoji: "👍", targetExternalId: ALVO });
+    expect(response.status).toBe(200);
+    expect(sends.recebidas, "a reação entrou pelo caminho que carimba a conversa").toEqual([]);
+    expect(sends.reacoes).toHaveLength(1);
+    expect(sends.reacoes[0]).toMatchObject({ kind: "reaction", emoji: "👍", targetExternalId: TARGET });
     vi.unstubAllEnvs();
   });
 });

@@ -1,4 +1,3 @@
-/** De que é feito o pedido de um agente — só leitura. */
 import { tool, type ToolSet } from "ai";
 import pg from "pg";
 import { z } from "zod";
@@ -24,15 +23,15 @@ const Args = z.object({
   dias: z.coerce.number().int().min(1).max(90).default(7),
 });
 
-function lerArgs(argv: string[]): z.infer<typeof Args> {
-  const opcao = (n: string) => {
+function readArgs(argv: string[]): z.infer<typeof Args> {
+  const option = (n: string) => {
     const i = argv.indexOf(`--${n}`);
     return i >= 0 ? argv[i + 1] : undefined;
   };
-  return Args.parse({ org: opcao("org"), agent: opcao("agent"), dias: opcao("dias") });
+  return Args.parse({ org: option("org"), agent: option("agent"), dias: option("dias") });
 }
 
-const SQL_PRODUCAO = `
+const SQL_PRODUCTION = `
   select purpose,
     count(*)::int as chamadas,
     round(avg(passos), 2)::float as passos,
@@ -57,7 +56,7 @@ const SQL_PRODUCAO = `
   group by purpose
   order by chamadas desc`;
 
-interface LinhaDeProducao {
+interface ProductionRow {
   purpose: string;
   chamadas: number;
   passos: number | null;
@@ -75,12 +74,12 @@ interface LinhaDeProducao {
   prefixos_distintos: number;
 }
 
-function escrever(texto: string): void {
-  process.stdout.write(`${texto}\n`);
+function writeLocal(text: string): void {
+  process.stdout.write(`${text}\n`);
 }
 
 async function main(): Promise<void> {
-  const args = lerArgs(process.argv.slice(2));
+  const args = readArgs(process.argv.slice(2));
   const url = process.env.SUPABASE_DB_URL ?? "";
   if (url === "") {
     process.stderr.write("SUPABASE_DB_URL ausente — este script lê direto do Postgres.\n");
@@ -96,69 +95,69 @@ async function main(): Promise<void> {
       return;
     }
 
-    const { rows: producao } = await pool.query<LinhaDeProducao>(SQL_PRODUCAO, [args.org, args.agent, args.dias]);
-    escrever(`PRODUÇÃO (llm_calls, últimos ${args.dias} dias, chamadas ok com medição)`);
-    if (producao.length === 0) escrever("  nenhuma chamada medida ainda");
-    for (const p of producao) escrever(`  ${JSON.stringify(p)}`);
-    escrever("");
+    const { rows: production } = await pool.query<ProductionRow>(SQL_PRODUCTION, [args.org, args.agent, args.dias]);
+    writeLocal(`PRODUÇÃO (llm_calls, últimos ${args.dias} dias, chamadas ok com medição)`);
+    if (production.length === 0) writeLocal("  nenhuma chamada medida ainda");
+    for (const p of production) writeLocal(`  ${JSON.stringify(p)}`);
+    writeLocal("");
 
     const [playbook, orgMemory, skills] = await Promise.all([
       loadPlaybook(pool, args.org, { agentLayer: cfg.systemPrompt }),
       loadOrgMemory(pool, args.org),
       loadSkills(pool, args.org),
     ]);
-    const memoria = renderOrgMemory(orgMemory);
-    const indice = renderSkillIndex(skills);
-    const agenda = blocosDeAgendaResidentes(cfg.toolIds);
-    const blocos: Array<[string, string]> = [
+    const memory = renderOrgMemory(orgMemory);
+    const index = renderSkillIndex(skills);
+    const calendar = blocosDeAgendaResidentes(cfg.toolIds);
+    const blocks: Array<[string, string]> = [
       ["playbook (plataforma + agente)", playbook.prompt],
-      ["memória da organização", memoria],
-      ["índice de skills", indice],
+      ["memória da organização", memory],
+      ["índice de skills", index],
       ["transparência", TRANSPARENCIA_SYSTEM_BLOCK],
       ...(cfg.casesEnabled ? [["casos", CASES_SYSTEM_BLOCK] as [string, string]] : []),
-      ...agenda.map((b, i): [string, string] => [`agenda ${i + 1}`, b]),
+      ...calendar.map((b, i): [string, string] => [`agenda ${i + 1}`, b]),
     ];
 
-    // Largas de propósito: o laço trata toda definição igual (descrição + schema),
-    // e a união dos schemas literais não infere o tipo de entrada de `tool()`.
-    const defsDoAgente: Readonly<Record<string, { description: string; inputSchema: z.ZodTypeAny }>> =
+
+
+    const defsOfAgent: Readonly<Record<string, { description: string; inputSchema: z.ZodTypeAny }>> =
       AGENT_TOOL_DEFS;
-    const ferramentas: ToolSet = {};
-    for (const [nome, def] of Object.entries(defsDoAgente)) {
-      ferramentas[nome] = tool({ description: def.description, inputSchema: def.inputSchema });
+    const tools: ToolSet = {};
+    for (const [nameLocal, def] of Object.entries(defsOfAgent)) {
+      tools[nameLocal] = tool({ description: def.description, inputSchema: def.inputSchema });
     }
     for (const def of allTools) {
       if (!cfg.toolIds.includes(def.name) || BLOCKED_TOOL_IDS.has(def.name)) continue;
-      ferramentas[def.name] = tool({
+      tools[def.name] = tool({
         description: def.description,
         inputSchema: shapeToZodObject(def.inputSchema as Record<string, z.ZodTypeAny>),
       });
     }
 
-    // Vazio ou ausente = o default único do seam (undefined), como o env do worker lê.
-    const knobDoEsquema = process.env.LLM_TOOL_SCHEMA_SEM_PADRAO?.trim();
-    const medida = await medirPrefixo({
-      blocos,
-      ferramentas,
-      esquemaSemPadrao: knobDoEsquema ? knobDoEsquema === "on" : undefined,
-    });
-    escrever(formatarMedida(medida));
-    escrever("");
 
-    // O sistema reconstruído pelo MESMO caminho do turno, contra a produção. A
-    // diferença tem causas conhecidas:
-    const reconstruido = [
-      composeSystemPrompt({ playbookPrompt: playbook.prompt, orgMemoryBlock: memoria, skillIndex: indice }),
+    const knobOfSchema = process.env.LLM_TOOL_SCHEMA_SEM_PADRAO?.trim();
+    const measurement = await medirPrefixo({
+      blocos: blocks,
+      ferramentas: tools,
+      esquemaSemPadrao: knobOfSchema ? knobOfSchema === "on" : undefined,
+    });
+    writeLocal(formatarMedida(measurement));
+    writeLocal("");
+
+
+
+    const reconstructed = [
+      composeSystemPrompt({ playbookPrompt: playbook.prompt, orgMemoryBlock: memory, skillIndex: index }),
       TRANSPARENCIA_SYSTEM_BLOCK,
       ...(cfg.casesEnabled ? [CASES_SYSTEM_BLOCK] : []),
-      ...agenda,
+      ...calendar,
     ].join("\n\n").length;
-    const turno = producao.find((p) => p.purpose === "agent_turn");
-    escrever("COMPARAÇÃO COM A PRODUÇÃO (agent_turn, mediana)");
-    escrever(`  sistema:     reconstruído ${reconstruido} chars, produção ${turno?.mediana_chars_sistema ?? "sem dado"}` +
-      (turno?.mediana_chars_sistema != null ? `, diferença ${turno.mediana_chars_sistema - reconstruido}` : ""));
-    escrever(`  ferramentas: candidatas ${medida.totalFerramentas.chars} chars, produção ${turno?.mediana_chars_ferramentas ?? "sem dado"}` +
-      (turno?.mediana_chars_ferramentas != null ? `, diferença ${turno.mediana_chars_ferramentas - medida.totalFerramentas.chars}` : ""));
+    const turn = production.find((p) => p.purpose === "agent_turn");
+    writeLocal("COMPARAÇÃO COM A PRODUÇÃO (agent_turn, mediana)");
+    writeLocal(`  sistema:     reconstruído ${reconstructed} chars, produção ${turn?.mediana_chars_sistema ?? "sem dado"}` +
+      (turn?.mediana_chars_sistema != null ? `, diferença ${turn.mediana_chars_sistema - reconstructed}` : ""));
+    writeLocal(`  ferramentas: candidatas ${measurement.totalFerramentas.chars} chars, produção ${turn?.mediana_chars_ferramentas ?? "sem dado"}` +
+      (turn?.mediana_chars_ferramentas != null ? `, diferença ${turn.mediana_chars_ferramentas - measurement.totalFerramentas.chars}` : ""));
   } finally {
     await pool.end();
   }

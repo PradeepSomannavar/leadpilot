@@ -1,135 +1,135 @@
-# HANDOFF — LGPD · achados e estado
+# HANDOFF — LGPD · finds and status
 
-> Documento separado por decisão do Rafael (2026-07-24): *"LGPD deixe em um doc de handoff,
-> resolvemos depois"*. **Nuvemshop foi desligada — os webhooks dela são irrelevantes.**
+> Separate document by Rafael's decision (2026-07-24): *"LGPD leave it in a handoff doc,
+> we'll resolve it later"*. **Nuvemshop has been disconnected — her webhooks are irrelevant.**
 >
-> Estes achados surgiram **durante** a entrega CRM Vivo (ver `HANDOFF-crm-vivo.md`), porque a
-> migration `0071` acrescentou colunas à `crm_lead_activities` e isso obrigou a olhar o cascade de
-> anonimização. **Nenhum é regressão nossa** — todos já existiam.
+> These findings emerged **during** the CRM Vivo delivery (see `HANDOFF-crm-vivo.md`), because the
+> migration `0071` added columns to `crm_lead_activities` and this forced us to look at the cascade of
+> anonymization. **None of them are our regression** — they all already existed.
 
 ---
 
-## Resumo executivo
+## Executive summary
 
-**O fluxo de LGPD do titular individual não funcionava em nenhuma etapa.**
+**The individual holder's LGPD flow did not work at any stage.**
 
-| Etapa | Antes | Estado |
+| Step | Before | Status |
 |---|---|---|
-| **Criar** pedido pela API | ❌ o app enviava `customer_redact`; o banco só aceita `redact` → violava a constraint | ✅ corrigido (`090c59e`) |
-| **Encontrar** na lista | ❌ filtro devolvia vazio, **em silêncio** | ✅ corrigido |
-| **Aprovar** pela tela | ❌ a página caía no error boundary | ✅ corrigido |
-| **Processar** no worker | ❌ o worker **recusava** o tipo comum com `wrong_request_type` | ✅ corrigido |
-| **Executar** o cascade | ❌ abortava na 1ª etapa: escrevia em coluna **gerada** | ✅ corrigido (`f33119b`) |
+| **Create** request via API | ❌ the app sent `customer_redact`; the bank only accepts `redact` → violated the constraint | ✅ fixed (`090c59e`) |
+| **Find** in the list | ❌ filter returned empty, **silent** | ✅ fixed |
+| **Approve** via screen | ❌ the page fell into the error boundary | ✅ fixed |
+| **Process** in worker | ❌ the worker **refused** the common type with `wrong_request_type` | ✅ fixed |
+| **Run** the cascade | ❌ aborted in the 1st stage: wrote in a **generated** column | ✅ fixed (`f33119b`) |
 
-Havia SLA legal (D+15) apontando para um caminho que **não completava em nenhum ponto**.
+There was a legal SLA (D+15) pointing to a path that **did not complete at any point**.
 
 ---
 
-## Achado 1 — o cascade abortava (corrigido)
+## Finding 1 — cascade aborted (corrected)
 
-`contacts.email_normalized` é `GENERATED ALWAYS AS (lower(trim(email))) STORED`, e
-`fn_lgpd_cascade_redact_contact` fazia `email_normalized = null`. O Postgres recusa (*"column can
-only be updated to DEFAULT"*), a função **abortava na etapa 1** e **nada era anonimizado**.
+`contacts.email_normalized` is `GENERATED ALWAYS AS (lower(trim(email))) STORED`, and
+`fn_lgpd_cascade_redact_contact` did `email_normalized = null`. Postgres refuses (*"column can
+only be updated to DEFAULT"*), the function **aborted in step 1** and **nothing was anonymized**.
 
-**Correção:** remover a atribuição — a coluna deriva de `email`, e o mesmo `UPDATE` já faz
+**Correction:** remove the assignment — the column derives from `email`, and the same `UPDATE` already does
 `email = null`.
 
-**Premissa validada em banco real antes de aceitar:** havia hipótese de a expressão produzir
-**string vazia** em vez de `null`, o que manteria o e-mail normalizado **legível** após a
-anonimização — trocaríamos um bug que estoura por um que **vaza calado**. Confirmado que zera.
+**Premise validated in a real bank before accepting:** there was a chance that the expression would produce
+**empty string** instead of `null`, which would keep the normalized email **readable** after
+anonymization — we would exchange a bug that pops for one that **leaks silently**. Confirmed that it resets.
 
-**Por que ficou escondido:** o teste existente **mockava o RPC** — provava que a chamada acontece,
-não que funciona.
+**Why it was hidden:** the existing test **mocks the RPC** — proves that the call happens,
+not that it works.
 
 ---
 
-## Achado 2 — divergência de vocabulário em 3 camadas (corrigido)
+## Finding 2 — vocabulary divergence in 3 layers (corrected)
 
-| Camada | Falava | Banco aceita |
+| Layer | Spoke | Bank accepts |
 |---|---|---|
-| Tipo TS (**3 declarações** diferentes) | `customer_redact`, `customer_data_request` | `redact`, `data_request` |
-| UI (5 mapas de rótulo locais) | idem | idem |
-| **Workers** | aceitavam só `store_redact` | — |
+| TS type (**3 different statements**) | `customer_redact`, `customer_data_request` | `redact`, `data_request` |
+| UI (5 local label maps) | ditto | ditto |
+| **Workers** | they only accepted `store_redact` | — |
 
-**Provado com `INSERT` lado a lado + rollback:** `customer_data_request` **viola** a constraint;
-`data_request` entra.
+**Proved with `INSERT` side by side + rollback:** `customer_data_request` **violates** the constraint;
+`data_request` enters.
 
-### 🔴 O nível mais grave — um pedido real recusado em silêncio
+### 🔴 The most serious level — a royal request silently refused
 
-O `lgpd-redact-worker` **recusava** `redact` (anonimizar UM cliente, o caso comum) com
-`wrong_request_type`. **Há uma linha `redact` parada no banco há tempo: um pedido de titular que
-entrou e o processador rejeitou.** Ninguém soube.
+`lgpd-redact-worker` **refused** `redact` (anonymize ONE customer, the common case) with
+`wrong_request_type`. **There has been a line `redact` stopped at the bank for some time: a request from a holder who
+it came in and the processor rejected it.** Nobody knew.
 
-> Não é bug de tela nem de tipo. É um titular exercendo um direito, e o sistema dizendo *"não
-> entendi"* **para si mesmo**, em silêncio, com o prazo correndo.
+> It's not a screen or type bug. It's a holder exercising a right, and the system saying *"no
+> I understand"* **to himself**, in silence, with the deadline ticking away.
 
-**Correção:** os dois hooks passam a reexportar o tipo canônico de `lib/lgpd/types.ts`; o rótulo
-em pt-BR sai de `LGPD_REQUEST_TYPE_LABELS` na mesma fonte (no lugar de 5 mapas locais). 13
-arquivos de UI/rotas/cron + 2 workers alinhados.
+**Correction:** both hooks now re-export the canonical type of `lib/lgpd/types.ts`; the label
+in pt-BR it comes from `LGPD_REQUEST_TYPE_LABELS` in the same source (instead of 5 local maps). 13
+UI/routes/cron files + 2 aligned workers.
 
 ---
 
-## ⚠️ Débito NÃO corrigido — mesma classe, pronto para estourar
+## ⚠️ UNcorrected debt — same class, ready to explode
 
-`lib/lgpd/types.ts` ainda declara valores que o banco rejeita:
+`lib/lgpd/types.ts` still declares values that the bank rejects:
 
-| Campo | Tipo declara | Banco aceita |
+| Field | Type declares | Bank accepts |
 |---|---|---|
 | `source` | `admin_panel` | `nuvemshop`, `manual`, `api`, `support` |
 | `status` | `pending_review` | `received`, `processing`, `completed`, `failed`, `expired` |
 
-**Mesma mecânica do Achado 2:** um `INSERT` com esses valores viola a constraint. Não foi tocado
-por decisão de escopo.
+**Same mechanics as Finding 2:** a `INSERT` with these values violates the constraint. It hasn't been touched
+by scope decision.
 
 ---
 
-## Outros achados registrados
+## Other recorded findings
 
-1. **A lista mostra o titular como `ctt:5b37994e`**, não pelo nome — quem opera um fluxo com prazo
-   legal não reconhece o titular sem abrir cada item.
-2. **Não existe runner por handler.** `processLgpdRedact` é função pura sem `main`; o único script
-   é o worker **genérico**, que carrega todos os handlers (inclusive envio). Consequência
-   operacional real: **não dá para processar uma classe de evento isoladamente, nem reprocessar um
-   evento específico após incidente** — num sistema que promete SLA de LGPD.
-3. **`nuvemshop_callback_not_implemented`** emitido pelo worker (irrelevante agora: integração
-   desligada).
+1. **The list shows the holder as `ctt:5b37994e`**, not by name — someone who operates a flow with a deadline
+   legal does not recognize the owner without opening each item.
+2. **There is no runner per handler.** `processLgpdRedact` is a pure function without `main`; the only script
+   is the **generic** worker, which loads all handlers (including sending). Consequence
+   real operational: **it is not possible to process an event class in isolation, nor to reprocess one
+   specific event after incident** — in a system that promises an SLA of LGPD.
+3. **`nuvemshop_callback_not_implemented`** issued by the worker (irrelevant now: integration
+   off).
 
 ---
 
-## O que ficou PROVADO e serve ao CRM Vivo
+## What has been PROVEN and serves CRM Vivo
 
-Ensaio completo em tenant descartável, **9/9**, com worker em escopo cirúrgico (só
-`lgpd.redact_received` daquela org, com guarda recusando outro tipo/org):
+Complete test on disposable tenant, **9/9**, with worker in surgical scope (only
+`lgpd.redact_received` of that org, with guard refusing another type/org):
 
-**Some, como deve:** contato anonimizado (`Cliente Anonimizado #877bfe4f`) · `activity.reason` →
-`NULL` (era texto com telefone) · `payload`/`metadata` → `{}`.
+**Add, as expected:** anonymized contact (`Cliente Anonimizado #877bfe4f`) · `activity.reason` →
+`NULL` (it was text with phone) · `payload`/`metadata` → `{}`.
 
-**Sobrevive, como deve:** **`activity.evidence`** (`run_ids`/`trace_ids` idênticos antes/depois) ·
+**Survive, as it should:** **`activity.evidence`** (`run_ids`/`trace_ids` identical before/after) ·
 **`activity.actor_kind`** (`ai` → `ai`) · `created_at`.
 
-> **Isto valida a decisão de doutrina do CORE 2:** a timeline continua auditável depois de um
-> pedido de anonimização. Se o `evidence` sumisse junto, teríamos trocado vazamento de PII por
-> **destruição de trilha**, e a promessa de *"toda afirmação da IA tem lastro"* morreria no
-> primeiro redact.
+> **This validates the CORE 2 doctrine decision:** the timeline remains auditable after a
+> anonymization request. If `evidence` disappeared together, we would have exchanged PII leaks for
+> **track destruction**, and the promise of *"every AI claim has ballast"* would die in the
+> first draft.
 
-**Nota útil para quem retomar:** `redact` é **contact-scoped** — toca só o contato alvo. Não
-precisa de tenant separado para testar. O tenant B só foi necessário porque `store_redact` é
-**tenant-wide** (na org de teste atingiria 55 contatos, 132 mensagens e 51 leads,
-irreversivelmente).
+**Useful note for resumers:** `redact` is **contact-scoped** — only plays the target contact. No
+needs separate tenant to test. Tenant B was only needed because `store_redact` is
+**tenant-wide** (in the test org it would reach 55 contacts, 132 messages and 51 leads,
+irreversibly).
 
 ---
 
-## Commits desta frente (locais, sem envio ao remoto)
+## Commits from this front (local, without sending to the remote)
 
-| Commit | O quê |
+| Commit | What |
 |---|---|
-| `f33119b` | a anonimização volta a executar — e o teste passa a provar o ciclo |
-| `090c59e` | o LGPD passa a falar o vocabulário do banco |
+| `f33119b` | the anonymization runs again — and the test starts to prove the cycle |
+| `090c59e` | LGPD starts speaking the bank's vocabulary |
 
-**Ativo reutilizável criado:** `scripts/seed-e2e-tenant-b.ts` — org completa, admin com TOTP,
-pipeline, lead e titular. Serve para o negativo de realtime (já usado), ensaios destrutivos e
-testes de isolamento. Idempotente.
+**Reusable asset created:** `scripts/seed-e2e-tenant-b.ts` — full org, admin with TOTP,
+pipeline, lead and holder. Used for realtime negatives (already used), destructive tests and
+insulation tests. Idempotent.
 
-**Pendente:** `tests/capture-lgpd-redact.ts` está pronto e para exatamente onde o ciclo do tipo
-`redact` era bloqueado. Com o vocabulário alinhado, ele deve rodar e provar os dois lados **mais**
-o filtro encontrando.
+**Pending:** `tests/capture-lgpd-redact.ts` is ready and stops exactly where the type cycle
+`redact` was blocked. With the vocabulary aligned, he should rotate and try both sides **more**
+the filter finding.

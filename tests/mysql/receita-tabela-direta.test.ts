@@ -7,12 +7,12 @@ import { apagarBanco, conectarComoRoot, conexaoDe, novoBanco, registrar } from "
 import type { Root } from "./ajudante";
 
 let root: Root;
-let banco: string;
+let database: string;
 
-async function criarTabelas(root: Root, banco: string): Promise<void> {
+async function createTables(root: Root, database: string): Promise<void> {
   const q = (sql: string) => root.query(sql);
   await q(`
-    create table \`${banco}\`.\`wp_jet_cct_imovel\` (
+    create table \`${database}\`.\`wp_jet_cct_imovel\` (
       _ID bigint unsigned not null auto_increment,
       cct_status varchar(20) not null default 'publish',
       situacao text,
@@ -29,9 +29,9 @@ async function criarTabelas(root: Root, banco: string): Promise<void> {
       primary key (_ID)
     ) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_520_ci;
   `);
-  // Uma tabela plana de outro nicho (carros): prova que a receita é genérica.
+
   await q(`
-    create table \`${banco}\`.\`carros\` (
+    create table \`${database}\`.\`carros\` (
       id bigint unsigned not null auto_increment,
       modelo text not null,
       ano bigint default null,
@@ -44,42 +44,42 @@ async function criarTabelas(root: Root, banco: string): Promise<void> {
   `);
 }
 
-async function semeia(root: Root, banco: string): Promise<void> {
+async function seeds(root: Root, database: string): Promise<void> {
   const q = (sql: string, params: unknown[] = []) => root.query(sql, params);
 
-  // ── Imóveis na CCT ────────────────────────────────────────────────────────
+
   await q(
-    `insert into \`${banco}\`.\`wp_jet_cct_imovel\`
+    `insert into \`${database}\`.\`wp_jet_cct_imovel\`
       (cct_status, titulo, preco, quartos, bairro, cidade, area, situacao)
     values (?, ?, ?, ?, ?, ?, ?, ?)`,
     ["publish", "Casa Centro Sorocaba", 350000, 3, "Centro", "Sorocaba", 120, "disponivel"],
   );
   await q(
-    `insert into \`${banco}\`.\`wp_jet_cct_imovel\`
+    `insert into \`${database}\`.\`wp_jet_cct_imovel\`
       (cct_status, titulo, preco, quartos, bairro, cidade, area, situacao)
     values (?, ?, ?, ?, ?, ?, ?, ?)`,
     ["publish", "Apartamento Campolim", 650000, 2, "Campolim", "Sorocaba", 65, "vendido"],
   );
   await q(
-    `insert into \`${banco}\`.\`wp_jet_cct_imovel\`
+    `insert into \`${database}\`.\`wp_jet_cct_imovel\`
       (cct_status, titulo, preco, quartos, bairro, cidade, area, situacao)
     values (?, ?, ?, ?, ?, ?, ?, ?)`,
     ["draft", "Rascunho Invisível", 200000, 1, "Centro", "Votorantim", 40, "disponivel"],
   );
-  // ── Carros (outro nicho) ──────────────────────────────────────────────────
+
   await q(
-    `insert into \`${banco}\`.\`carros\` (id, modelo, ano, km, preco, cambio, situacao)
+    `insert into \`${database}\`.\`carros\` (id, modelo, ano, km, preco, cambio, situacao)
     values (?, ?, ?, ?, ?, ?, ?)`,
     [1, "Fiat Uno 2020", 2020, 80000, "R$ 45.000,00", "manual", "disponivel"],
   );
   await q(
-    `insert into \`${banco}\`.\`carros\` (id, modelo, ano, km, preco, cambio, situacao)
+    `insert into \`${database}\`.\`carros\` (id, modelo, ano, km, preco, cambio, situacao)
     values (?, ?, ?, ?, ?, ?, ?)`,
     [2, "Toyota Corolla 2023", 2023, 10000, "R$ 120.000,00", "automatico", "vendido"],
   );
 }
 
-const FIXOS_CCT = {
+const FIXED_CCT = {
   tabela: "wp_jet_cct_imovel",
   coluna_id: "_ID",
   coluna_titulo: "titulo",
@@ -93,7 +93,7 @@ const FIXOS_CCT = {
   esconder_quando: { coluna: "situacao", valores: ["vendido", "alugado"] },
 };
 
-const FIXOS_CARROS = {
+const FIXED_CARROS = {
   tabela: "carros",
   coluna_id: "id",
   coluna_titulo: "modelo",
@@ -105,133 +105,133 @@ const FIXOS_CARROS = {
   esconder_quando: { coluna: "situacao", valores: ["vendido"] },
 };
 
-/** Executa o SQL montado pela receita contra o MySQL de verdade. */
-async function consultar(
-  fixos: Record<string, unknown>,
-  busca: Record<string, unknown>,
-  limite = 5,
+
+async function query(
+  fixed: Record<string, unknown>,
+  search: Record<string, unknown>,
+  limit = 5,
 ): Promise<Record<string, unknown>[]> {
-  const pool = obterPoolMysql(conexaoDe(banco, { sslMode: "disable" }));
-  const { sql, valores } = RECEITA_TABELA_DIRETA.montar(fixos, busca, limite);
-  const conexao = await pool.getConnection();
+  const pool = obterPoolMysql(conexaoDe(database, { sslMode: "disable" }));
+  const { sql, valores: values } = RECEITA_TABELA_DIRETA.montar(fixed, search, limit);
+  const connection = await pool.getConnection();
   try {
-    await conexao.query("START TRANSACTION READ ONLY");
-    await conexao.query("SET SESSION max_execution_time = 10000");
-    await conexao.query("SET SESSION lock_wait_timeout = 5");
-    const [linhas] = await conexao.execute(
+    await connection.query("START TRANSACTION READ ONLY");
+    await connection.query("SET SESSION max_execution_time = 10000");
+    await connection.query("SET SESSION lock_wait_timeout = 5");
+    const [rows] = await connection.execute(
       sql,
-      valores.map((v: unknown) => (v === undefined ? null : v)),
+      values.map((v: unknown) => (v === undefined ? null : v)),
     );
-    await conexao.query("COMMIT");
-    return linhas as Record<string, unknown>[];
+    await connection.query("COMMIT");
+    return rows as Record<string, unknown>[];
   } finally {
-    conexao.release();
+    connection.release();
   }
 }
 
-const titulos = (linhas: Record<string, unknown>[]) =>
-  linhas.map((l) => String(l.titulo ?? l.modelo ?? ""));
+const titles = (rows: Record<string, unknown>[]) =>
+  rows.map((l) => String(l.titulo ?? l.modelo ?? ""));
 
-describe("receita tabela-direta contra MySQL 8 de verdade", () => {
+describe("direct-table recipe against real MySQL 8", () => {
   beforeAll(async () => {
     root = await conectarComoRoot();
-    banco = await novoBanco(root, "tabela-direta");
-    await criarTabelas(root, banco);
-    await semeia(root, banco);
+    database = await novoBanco(root, "tabela-direta");
+    await createTables(root, database);
+    await seeds(root, database);
   });
 
   afterAll(async () => {
-    await apagarBanco(root, banco);
+    await apagarBanco(root, database);
     await root.end().catch(() => undefined);
   });
 
-  it("só publicados: rascunho nunca aparece, mesmo sem filtro", async () => {
-    const linhas = await consultar(FIXOS_CCT, {}, 20);
+  it("only published: draft never appears, even without filter", async () => {
+    const rows = await query(FIXED_CCT, {}, 20);
     registrar(
       "C1-tabela-direta-sso-publicados",
-      `sem filtro → ${titulos(linhas).join(", ")}`,
+      `sem filtro → ${titles(rows).join(", ")}`,
     );
-    expect(titulos(linhas)).toContain("Casa Centro Sorocaba");
-    // O rascunho (cct_status = draft) não aparece por causa do so_mostrar_quando.
-    expect(titulos(linhas)).not.toContain("Rascunho Invisível");
+    expect(titles(rows)).toContain("Casa Centro Sorocaba");
+
+    expect(titles(rows)).not.toContain("Rascunho Invisível");
   });
 
-  it("esconder: vendido nunca aparece, mesmo que seja publicado", async () => {
-    const linhas = await consultar(FIXOS_CCT, {}, 20);
-    expect(titulos(linhas)).not.toContain("Apartamento Campolim");
+  it("hide: sold never appears, even if published", async () => {
+    const rows = await query(FIXED_CCT, {}, 20);
+    expect(titles(rows)).not.toContain("Apartamento Campolim");
   });
 
-  it("esconder: item SEM situação (NULL) continua aparecendo", async () => {
-    // `NULL not in (...)` é NULL no SQL; sem o `is null` da receita, todo item
-    // com a coluna de esconder vazia sumia junto com os vendidos.
+  it("hide: item WITHOUT status (NULL) continues to appear", async () => {
+
+
     await root.query(
-      `insert into \`${banco}\`.\`wp_jet_cct_imovel\`
+      `insert into \`${database}\`.\`wp_jet_cct_imovel\`
         (cct_status, titulo, preco, quartos, bairro, cidade, area, situacao)
       values (?, ?, ?, ?, ?, ?, ?, ?)`,
       ["publish", "Sala Sem Situação", 150000, 1, "Centro", "Sorocaba", 30, null],
     );
     try {
-      const linhas = await consultar(FIXOS_CCT, {}, 20);
-      expect(titulos(linhas)).toContain("Sala Sem Situação");
-      expect(titulos(linhas)).not.toContain("Apartamento Campolim");
+      const rows = await query(FIXED_CCT, {}, 20);
+      expect(titles(rows)).toContain("Sala Sem Situação");
+      expect(titles(rows)).not.toContain("Apartamento Campolim");
     } finally {
       await root.query(
-        `delete from \`${banco}\`.\`wp_jet_cct_imovel\` where titulo = ?`,
+        `delete from \`${database}\`.\`wp_jet_cct_imovel\` where titulo = ?`,
         ["Sala Sem Situação"],
       );
     }
   });
 
-  it("filtro de preço máximo: preço texto é convertido e compara como número", async () => {
-    const baratos = await consultar(FIXOS_CCT, { filtros: { preco: 400000 } }, 20);
-    expect(titulos(baratos)).toContain("Casa Centro Sorocaba");
-    expect(titulos(baratos)).not.toContain("Apartamento Campolim");
+  it("maximum price filter: text price is converted and compares as number", async () => {
+    const baratos = await query(FIXED_CCT, { filtros: { preco: 400000 } }, 20);
+    expect(titles(baratos)).toContain("Casa Centro Sorocaba");
+    expect(titles(baratos)).not.toContain("Apartamento Campolim");
   });
 
-  it("filtro de bairro por contém: acha o imóvel do bairro", async () => {
-    const centro = await consultar(FIXOS_CCT, { filtros: { bairro: "centro" } }, 20);
-    expect(titulos(centro)).toContain("Casa Centro Sorocaba");
-    expect(titulos(centro)).not.toContain("Apartamento Campolim");
+  it("neighborhood filter by contains: finds the property in the neighborhood", async () => {
+    const centro = await query(FIXED_CCT, { filtros: { bairro: "centro" } }, 20);
+    expect(titles(centro)).toContain("Casa Centro Sorocaba");
+    expect(titles(centro)).not.toContain("Apartamento Campolim");
   });
 
-  it("TODA coluna mapeada sai na linha (bairro, cidade, quartos)", async () => {
-    const linhas = await consultar(FIXOS_CCT, {}, 20);
-    const casa = linhas.find((l) => l.titulo === "Casa Centro Sorocaba");
-    expect(casa).toBeDefined();
-    expect(String(casa!.bairro)).toBe("Centro");
-    expect(String(casa!.cidade)).toBe("Sorocaba");
-    expect(Number(casa!.quartos)).toBe(3);
-    expect(Number(casa!.preco)).toBe(350000);
+  it("EVERY mapped column comes out on the line (neighborhood, city, rooms)", async () => {
+    const rows = await query(FIXED_CCT, {}, 20);
+    const home = rows.find((l) => l.titulo === "Casa Centro Sorocaba");
+    expect(home).toBeDefined();
+    expect(String(home!.bairro)).toBe("Centro");
+    expect(String(home!.cidade)).toBe("Sorocaba");
+    expect(Number(home!.quartos)).toBe(3);
+    expect(Number(home!.preco)).toBe(350000);
   });
 
-  it("outro nicho (carros): mesma receita, outra tabela", async () => {
-    const linhas = await consultar(FIXOS_CARROS, {}, 20);
+  it("another niche (cars): same recipe, different table", async () => {
+    const rows = await query(FIXED_CARROS, {}, 20);
     registrar(
       "C1-tabela-direta-carros",
-      `carros sem filtro → ${titulos(linhas).join(", ")}`,
+      `carros sem filtro → ${titles(rows).join(", ")}`,
     );
-    expect(titulos(linhas)).toContain("Fiat Uno 2020");
-    // O vendido é escondido pelo esconder_quando.
-    expect(titulos(linhas)).not.toContain("Toyota Corolla 2023");
+    expect(titles(rows)).toContain("Fiat Uno 2020");
+
+    expect(titles(rows)).not.toContain("Toyota Corolla 2023");
   });
 
-  it("filtro de câmbio por contém no carro", async () => {
-    const manuais = await consultar(
-      FIXOS_CARROS,
+  it("gearbox filter contained in the car", async () => {
+    const manual = await query(
+      FIXED_CARROS,
       { filtros: { cambio: "manual" } },
       20,
     );
-    expect(titulos(manuais)).toEqual(["Fiat Uno 2020"]);
+    expect(titles(manual)).toEqual(["Fiat Uno 2020"]);
   });
 
-  it("filtro de ano mínimo no carro", async () => {
-    const novos = await consultar(FIXOS_CARROS, { filtros: { ano: 2021 } }, 20);
-    expect(titulos(novos)).not.toContain("Fiat Uno 2020");
-    expect(titulos(novos)).not.toContain("Toyota Corolla 2023");
+  it("minimum year filter in the car", async () => {
+    const newValue = await query(FIXED_CARROS, { filtros: { ano: 2021 } }, 20);
+    expect(titles(newValue)).not.toContain("Fiat Uno 2020");
+    expect(titles(newValue)).not.toContain("Toyota Corolla 2023");
   });
 
-  it("sem só-mostrar, sem esconder e sem filtro não emite WHERE e traz tudo", async () => {
-    const fixosSemRegras = {
+  it("without just-showing, without hiding and without filtering it does not emit WHERE and brings everything", async () => {
+    const fixedWithoutRules = {
       tabela: "wp_jet_cct_imovel",
       coluna_id: "_ID",
       coluna_titulo: "titulo",
@@ -239,38 +239,38 @@ describe("receita tabela-direta contra MySQL 8 de verdade", () => {
         { chave: "bairro", rotulo: "Neighborhood", coluna: "bairro", tipo: "texto", filtro: "nenhum" },
       ],
     };
-    const linhas = await consultar(fixosSemRegras, {}, 20);
-    // Sem so_mostrar_quando, o rascunho (draft) aparece.
-    expect(titulos(linhas)).toContain("Rascunho Invisível");
-    expect(titulos(linhas).length).toBe(3);
+    const rows = await query(fixedWithoutRules, {}, 20);
+
+    expect(titles(rows)).toContain("Rascunho Invisível");
+    expect(titles(rows).length).toBe(3);
   });
 
-  it("filtro igual: bairro exatamente Centro", async () => {
-    const fixosComIgual = {
-      ...FIXOS_CCT,
+  it("equal filter: neighborhood exactly Centro", async () => {
+    const fixedWithIgual = {
+      ...FIXED_CCT,
       campos: [
         { chave: "bairro", rotulo: "Neighborhood", coluna: "bairro", tipo: "texto", filtro: "igual" },
       ],
       so_mostrar_quando: undefined,
       esconder_quando: undefined,
     };
-    const linhas = await consultar(fixosComIgual, { filtros: { bairro: "Centro" } }, 20);
-    expect(titulos(linhas)).toContain("Casa Centro Sorocaba");
-    expect(titulos(linhas)).toContain("Rascunho Invisível");
-    expect(titulos(linhas)).not.toContain("Apartamento Campolim");
+    const rows = await query(fixedWithIgual, { filtros: { bairro: "Centro" } }, 20);
+    expect(titles(rows)).toContain("Casa Centro Sorocaba");
+    expect(titles(rows)).toContain("Rascunho Invisível");
+    expect(titles(rows)).not.toContain("Apartamento Campolim");
   });
 
-  it("LIKE escapa curingas: 100% não casa tudo", async () => {
-    const fixosComContem = {
-      ...FIXOS_CCT,
+  it("LIKE escapes wildcards: 100% does not match everything", async () => {
+    const fixedWithContem = {
+      ...FIXED_CCT,
       campos: [
         { chave: "bairro", rotulo: "Neighborhood", coluna: "bairro", tipo: "texto", filtro: "contem" },
       ],
       so_mostrar_quando: undefined,
       esconder_quando: undefined,
     };
-    const linhas = await consultar(fixosComContem, { filtros: { bairro: "100%" } }, 20);
-    // % escapado: não casa nenhum bairro real.
-    expect(titulos(linhas)).toEqual([]);
+    const rows = await query(fixedWithContem, { filtros: { bairro: "100%" } }, 20);
+
+    expect(titles(rows)).toEqual([]);
   });
 });

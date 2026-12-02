@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 
-function comIp(ip: string) {
+function withIp(ip: string) {
   vi.mocked(headers).mockResolvedValue({
     get: (k: string) => (k === "x-forwarded-for" ? ip : null),
   } as never);
@@ -15,104 +15,104 @@ describe("authRateLimited", () => {
     vi.resetModules();
   });
 
-  it("barra ao estourar o teto por IP", async () => {
+  it("blocks when the IP cap is exceeded", async () => {
     const { authRateLimited } = await import("./rate-limit");
-    comIp("203.0.113.10");
-    const limites = { ip: 3, windowSec: 300 };
+    withIp("203.0.113.10");
+    const limits = { ip: 3, windowSec: 300 };
 
-    const veredito: boolean[] = [];
+    const verdict: boolean[] = [];
     for (let i = 0; i < 4; i++) {
-      veredito.push(await authRateLimited("teste_ip", null, limites));
+      verdict.push(await authRateLimited("teste_ip", null, limits));
     }
 
-    expect(veredito).toEqual([false, false, false, true]);
+    expect(verdict).toEqual([false, false, false, true]);
   });
 
-  it("barra por identificador mesmo com o IP mudando a cada tentativa", async () => {
+  it("blocks by identifier even with a different IP on every attempt", async () => {
     const { authRateLimited } = await import("./rate-limit");
-    const limites = { ip: 100, id: 2, windowSec: 300 };
-    const alvo = "vitima@example.com";
+    const limits = { ip: 100, id: 2, windowSec: 300 };
+    const target = "vitima@example.com";
 
-    const veredito: boolean[] = [];
+    const verdict: boolean[] = [];
     for (let i = 0; i < 3; i++) {
-      comIp(`198.51.100.${i}`); // IP diferente a cada tentativa: o ataque distribuído
-      veredito.push(await authRateLimited("teste_id", alvo, limites));
+      withIp(`198.51.100.${i}`);
+      verdict.push(await authRateLimited("teste_id", target, limits));
     }
 
-    // Se só houvesse contagem por IP, os três passariam.
-    expect(veredito).toEqual([false, false, true]);
+
+    expect(verdict).toEqual([false, false, true]);
   });
 
-  it("conta identificadores diferentes em baldes separados", async () => {
+  it("counts different identifiers in separate buckets", async () => {
     const { authRateLimited } = await import("./rate-limit");
-    comIp("203.0.113.20");
-    const limites = { ip: 100, id: 1, windowSec: 300 };
+    withIp("203.0.113.20");
+    const limits = { ip: 100, id: 1, windowSec: 300 };
 
-    expect(await authRateLimited("teste_sep", "a@example.com", limites)).toBe(false);
-    expect(await authRateLimited("teste_sep", "b@example.com", limites)).toBe(false);
-    expect(await authRateLimited("teste_sep", "a@example.com", limites)).toBe(true);
+    expect(await authRateLimited("teste_sep", "a@example.com", limits)).toBe(false);
+    expect(await authRateLimited("teste_sep", "b@example.com", limits)).toBe(false);
+    expect(await authRateLimited("teste_sep", "a@example.com", limits)).toBe(true);
   });
 
-  it("não põe o e-mail em claro na chave do contador", async () => {
+  it("does not put plaintext email in the counter key", async () => {
     const rl = await import("@/lib/ai/dispatcher/rate-limit");
     const spy = vi.spyOn(rl, "checkRateLimit");
     vi.resetModules();
     const { authRateLimited } = await import("./rate-limit");
-    comIp("203.0.113.30");
+    withIp("203.0.113.30");
 
     await authRateLimited("teste_pii", "cliente@example.com", { ip: 10, id: 10, windowSec: 300 });
 
-    const chaves = spy.mock.calls.map((c) => c[0]).join(" ");
-    expect(chaves).not.toContain("cliente@example.com");
-    expect(chaves).not.toContain("203.0.113.30");
+    const keys = spy.mock.calls.map((c) => c[0]).join(" ");
+    expect(keys).not.toContain("cliente@example.com");
+    expect(keys).not.toContain("203.0.113.30");
   });
 });
 
-describe("sem IP identificável — o balde global que era um DoS", () => {
-  function semNenhumHeaderDeIp() {
+describe("without identifiable IP: the global bucket that caused DoS", () => {
+  function withoutAnyIpHeader() {
     vi.mocked(headers).mockResolvedValue({ get: () => null } as never);
   }
 
-  it("não barra por IP quando não há de onde tirar o IP", async () => {
+  it("does not block by IP when no IP can be determined", async () => {
     const { authRateLimited } = await import("./rate-limit");
-    semNenhumHeaderDeIp();
-    const limites = { ip: 3, windowSec: 300 };
+    withoutAnyIpHeader();
+    const limits = { ip: 3, windowSec: 300 };
 
-    const veredito: boolean[] = [];
+    const verdict: boolean[] = [];
     for (let i = 0; i < 6; i++) {
-      veredito.push(await authRateLimited("teste_sem_ip", null, limites));
+      verdict.push(await authRateLimited("teste_sem_ip", null, limits));
     }
 
-    expect(veredito).toEqual([false, false, false, false, false, false]);
+    expect(verdict).toEqual([false, false, false, false, false, false]);
   });
 
-  it("mas o teto por CONTA continua valendo sem IP — é ele que barra força bruta", async () => {
+  it("the ACCOUNT cap still applies without IP and blocks brute force", async () => {
     const { authRateLimited } = await import("./rate-limit");
-    semNenhumHeaderDeIp();
-    const limites = { ip: 100, id: 2, windowSec: 300 };
+    withoutAnyIpHeader();
+    const limits = { ip: 100, id: 2, windowSec: 300 };
 
-    const veredito: boolean[] = [];
+    const verdict: boolean[] = [];
     for (let i = 0; i < 3; i++) {
-      veredito.push(await authRateLimited("teste_conta", "alvo@example.com", limites));
+      verdict.push(await authRateLimited("teste_conta", "alvo@example.com", limits));
     }
 
-    expect(veredito).toEqual([false, false, true]);
+    expect(verdict).toEqual([false, false, true]);
   });
 
-  it("x-real-ip serve quando x-forwarded-for não vem — Nginx simples só seta esse", async () => {
+  it("x-real-ip works when x-forwarded-for is absent: simple Nginx sets only it", async () => {
     const { authRateLimited } = await import("./rate-limit");
     vi.mocked(headers).mockResolvedValue({
       get: (k: string) => (k === "x-real-ip" ? "203.0.113.77" : null),
     } as never);
-    const limites = { ip: 2, windowSec: 300 };
+    const limits = { ip: 2, windowSec: 300 };
 
-    const veredito: boolean[] = [];
+    const verdict: boolean[] = [];
     for (let i = 0; i < 3; i++) {
-      veredito.push(await authRateLimited("teste_real_ip", null, limites));
+      verdict.push(await authRateLimited("teste_real_ip", null, limits));
     }
 
-    // Barra na terceira: o IP FOI reconhecido, senão nenhuma seria barrada.
-    expect(veredito).toEqual([false, false, true]);
+
+    expect(verdict).toEqual([false, false, true]);
   });
 });
 
@@ -121,17 +121,17 @@ describe("mfaBloqueadoPorFalhas & registrarFalhaDeMfa", () => {
     vi.resetModules();
   });
 
-  it("barra após 3 falhas de TOTP na mesma conta mesmo sem cookie e trocando de IP", async () => {
-    const { mfaBloqueadoPorFalhas, registrarFalhaDeMfa } = await import("./rate-limit");
+  it("blocks after 3 TOTP failures on the same account, even without a cookie and with changing IP", async () => {
+    const { mfaBloqueadoPorFalhas: mfaBlockedByFailures, registrarFalhaDeMfa: recordMfaFailure } = await import("./rate-limit");
     const userId = "user-mfa-123";
 
     for (let i = 0; i < 3; i++) {
-      comIp(`198.51.100.${50 + i}`);
-      expect(await mfaBloqueadoPorFalhas(userId)).toBe(false);
-      await registrarFalhaDeMfa(userId);
+      withIp(`198.51.100.${50 + i}`);
+      expect(await mfaBlockedByFailures(userId)).toBe(false);
+      await recordMfaFailure(userId);
     }
 
-    comIp("198.51.100.99");
-    expect(await mfaBloqueadoPorFalhas(userId)).toBe(true);
+    withIp("198.51.100.99");
+    expect(await mfaBlockedByFailures(userId)).toBe(true);
   });
 });

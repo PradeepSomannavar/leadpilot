@@ -4,31 +4,31 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   registrar: vi.fn(async () => undefined),
   criarLead: vi.fn(async () => ({ id: "lead-1" })),
-  atualizarLead: vi.fn(async (..._args: unknown[]) => ({ id: "lead-1" })),
-  moverLead: vi.fn(async (..._args: unknown[]) => ({ id: "lead-1" })),
-  /** Respostas por tabela. Cada LEITURA desloca a primeira; a última repete. */
+  atualizarLead: vi.fn(async (...args: unknown[]) => ({ id: "lead-1" })),
+  moverLead: vi.fn(async (...args: unknown[]) => ({ id: "lead-1" })),
+
   leituras: new Map<string, Array<Record<string, unknown>>>(),
 }));
 
-/** Cadeia do PostgREST que só resolve na hora do `await`, como na rota real. */
-function cadeia(tabela: string): unknown {
-  const proxima = (): Record<string, unknown> => {
-    const fila = h.leituras.get(tabela) ?? [];
-    if (fila.length === 0) return { data: null, error: null };
-    if (fila.length > 1) return fila.shift() as Record<string, unknown>;
-    return fila[0] as Record<string, unknown>;
+
+function chain(table: string): unknown {
+  const next = (): Record<string, unknown> => {
+    const queue = h.leituras.get(table) ?? [];
+    if (queue.length === 0) return { data: null, error: null };
+    if (queue.length > 1) return queue.shift() as Record<string, unknown>;
+    return queue[0] as Record<string, unknown>;
   };
   const proxy: unknown = new Proxy(() => undefined, {
-    get(_alvo, prop) {
-      if (prop === "then") return (ok: (v: unknown) => unknown) => ok(proxima());
+    get(target, prop) {
+      if (prop === "then") return (ok: (v: unknown) => unknown) => ok(next());
       return () => proxy;
     },
   });
   return proxy;
 }
 
-/** A fonte COM a opção ligada — o estado de quem integra de verdade. */
-const FONTE_LIGADA = {
+
+const SOURCE_ENABLED = {
   id: "fonte-1",
   name: "Integração do diagnóstico",
   organization_id: "org-1",
@@ -43,28 +43,28 @@ const FONTE_LIGADA = {
   update_existing_lead_on_capture: true,
 };
 
-const FONTE_DESLIGADA = { ...FONTE_LIGADA, update_existing_lead_on_capture: false };
+const SOURCE_DISABLED = { ...SOURCE_ENABLED, update_existing_lead_on_capture: false };
 
-/** O card que a pessoa já tem, criado pela fonte 1, com edição MANUAL em cima. */
-const CARD_DA_FONTE_1 = {
+
+const CARD_OF_SOURCE_1 = {
   id: "lead-1",
   contact_id: "contato-1",
   webhook_source_id: "fonte-1",
-  // "J" foi corrigido à mão depois do primeiro evento: a integração ainda tem
-  // "Joana" do lado dela, e é esse reenvio que não pode desfazer a correção.
+
+
   title: "Joana",
   custom_fields: { valor_pago: "100", area_ha: "2" },
   pipeline_id: "pipe-1",
   stage_id: "stage-1",
 };
 
-const ETAPAS = [
+const STAGES = [
   { id: "stage-1", name: "Sign-up", position: 1 },
   { id: "stage-2", name: "Pagou", position: 2 },
 ];
 
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({ from: cadeia, rpc: async () => ({ data: {}, error: null }) }),
+  createAdminClient: () => ({ from: chain, rpc: async () => ({ data: {}, error: null }) }),
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async () => ({ allowed: true }),
@@ -85,29 +85,29 @@ import { POST } from "@/app/api/v1/webhooks/in/[token]/route";
 
 const TOKEN = "token-da-fonte-0001";
 
-async function enviar(corpo: Record<string, unknown>): Promise<Response> {
+async function send(body: Record<string, unknown>): Promise<Response> {
   const req = new NextRequest(`http://localhost/api/v1/webhooks/in/${TOKEN}`, {
     method: "POST",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
   return (await POST(req, { params: Promise.resolve({ token: TOKEN }) })) as Response;
 }
 
-/** O envio "pagou" da integração: mesmo external_id, valor novo. */
-const ENVIO_COM_DADO_NOVO = {
+
+const SEND_WITH_DATA_NEW = {
   external_id: "ext-1",
   nome: "Joana",
   telefone: "+5511999990000",
   valor_pago: "250",
 };
 
-/** O que o reenvio decidiu, na linha de captação. */
-function desfecho(): string | undefined {
-  const chamadas = h.registrar.mock.calls as unknown as Array<
+
+function outcome(): string | undefined {
+  const calls = h.registrar.mock.calls as unknown as Array<
     [unknown, { outcome?: string }]
   >;
-  return chamadas.at(-1)?.[1]?.outcome;
+  return calls.at(-1)?.[1]?.outcome;
 }
 
 beforeEach(() => {
@@ -116,96 +116,96 @@ beforeEach(() => {
   h.atualizarLead.mockClear();
   h.moverLead.mockClear();
   h.leituras.clear();
-  h.leituras.set("crm_stages", [{ data: ETAPAS, error: null }]);
+  h.leituras.set("crm_stages", [{ data: STAGES, error: null }]);
 });
 
-describe("a opção da fonte decide se o reenvio escreve no card (#2316)", () => {
-  it("⭐ opção DESLIGADA: o envio com dado novo NÃO toca no card", async () => {
-    h.leituras.set("webhook_sources", [{ data: FONTE_DESLIGADA, error: null }]);
-    h.leituras.set("crm_leads", [{ data: CARD_DA_FONTE_1, error: null }]);
+describe("the font option decides whether the resending writes to the card (#2316)", () => {
+  it("⭐ option OFF: sending new data DOES NOT touch the card", async () => {
+    h.leituras.set("webhook_sources", [{ data: SOURCE_DISABLED, error: null }]);
+    h.leituras.set("crm_leads", [{ data: CARD_OF_SOURCE_1, error: null }]);
 
-    const res = await enviar(ENVIO_COM_DADO_NOVO);
+    const response = await send(SEND_WITH_DATA_NEW);
 
     expect(
       h.atualizarLead,
       "a opção desligada deixou a integração reescrever o card — é a edição manual do vendedor indo embora",
     ).not.toHaveBeenCalled();
     expect(h.moverLead).not.toHaveBeenCalled();
-    expect(desfecho()).toBe("duplicado");
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ data: { lead_id: "lead-1" } });
+    expect(outcome()).toBe("duplicado");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { lead_id: "lead-1" } });
   });
 
-  it("coluna AUSENTE (instalação sem a migration aplicada) é desligada, não ligada", async () => {
-    const semColuna = { ...FONTE_LIGADA } as Record<string, unknown>;
-    delete semColuna.update_existing_lead_on_capture;
-    h.leituras.set("webhook_sources", [{ data: semColuna, error: null }]);
-    h.leituras.set("crm_leads", [{ data: CARD_DA_FONTE_1, error: null }]);
+  it("column MISSING (installation without migration applied) is turned off, not turned on", async () => {
+    const withoutColumn = { ...SOURCE_ENABLED } as Record<string, unknown>;
+    delete withoutColumn.update_existing_lead_on_capture;
+    h.leituras.set("webhook_sources", [{ data: withoutColumn, error: null }]);
+    h.leituras.set("crm_leads", [{ data: CARD_OF_SOURCE_1, error: null }]);
 
-    await enviar(ENVIO_COM_DADO_NOVO);
+    await send(SEND_WITH_DATA_NEW);
 
     expect(h.atualizarLead).not.toHaveBeenCalled();
-    expect(desfecho()).toBe("duplicado");
+    expect(outcome()).toBe("duplicado");
   });
 
-  it("⭐ opção LIGADA, mas o card nasceu em OUTRA fonte: não escreve", async () => {
-    h.leituras.set("webhook_sources", [{ data: FONTE_LIGADA, error: null }]);
+  it("⭐ option ON, but the card was born in ANOTHER source: it doesn't write", async () => {
+    h.leituras.set("webhook_sources", [{ data: SOURCE_ENABLED, error: null }]);
     h.leituras.set("crm_leads", [
-      { data: { ...CARD_DA_FONTE_1, webhook_source_id: "fonte-2" }, error: null },
+      { data: { ...CARD_OF_SOURCE_1, webhook_source_id: "fonte-2" }, error: null },
     ]);
 
-    const res = await enviar(ENVIO_COM_DADO_NOVO);
+    const response = await send(SEND_WITH_DATA_NEW);
 
     expect(
       h.atualizarLead,
       "a fonte A reescreveu o card que nasceu na fonte B",
     ).not.toHaveBeenCalled();
-    expect(desfecho()).toBe("duplicado");
-    expect(res.status).toBe(200);
+    expect(outcome()).toBe("duplicado");
+    expect(response.status).toBe(200);
   });
 
-  it("⭐ card SEM fonte carimbada (anterior à coluna): na dúvida, não escreve", async () => {
-    h.leituras.set("webhook_sources", [{ data: FONTE_LIGADA, error: null }]);
+  it("⭐ card WITHOUT stamped font (before the column): when in doubt, do not write", async () => {
+    h.leituras.set("webhook_sources", [{ data: SOURCE_ENABLED, error: null }]);
     h.leituras.set("crm_leads", [
-      { data: { ...CARD_DA_FONTE_1, webhook_source_id: null }, error: null },
+      { data: { ...CARD_OF_SOURCE_1, webhook_source_id: null }, error: null },
     ]);
 
-    await enviar(ENVIO_COM_DADO_NOVO);
+    await send(SEND_WITH_DATA_NEW);
 
     expect(h.atualizarLead).not.toHaveBeenCalled();
-    expect(desfecho()).toBe("duplicado");
+    expect(outcome()).toBe("duplicado");
   });
 
-  it("⭐ a etapa pedida também respeita o portão: com a opção desligada o card não anda", async () => {
-    h.leituras.set("webhook_sources", [{ data: FONTE_DESLIGADA, error: null }]);
-    h.leituras.set("crm_leads", [{ data: CARD_DA_FONTE_1, error: null }]);
+  it("⭐ the requested step also respects the gate: with the option turned off, the card does not move", async () => {
+    h.leituras.set("webhook_sources", [{ data: SOURCE_DISABLED, error: null }]);
+    h.leituras.set("crm_leads", [{ data: CARD_OF_SOURCE_1, error: null }]);
 
-    await enviar({ ...ENVIO_COM_DADO_NOVO, stage: "Pagou" });
+    await send({ ...SEND_WITH_DATA_NEW, stage: "Pagou" });
 
     expect(h.moverLead, "o reenvio moveu o card com a opção desligada").not.toHaveBeenCalled();
-    expect(desfecho()).toBe("duplicado");
+    expect(outcome()).toBe("duplicado");
   });
 });
 
-describe("com a opção LIGADA, a régua do card da própria fonte continua valendo (#2316)", () => {
-  it("dado novo no card DESTA fonte: atualiza e o desfecho é atualizado", async () => {
-    h.leituras.set("webhook_sources", [{ data: FONTE_LIGADA, error: null }]);
-    h.leituras.set("crm_leads", [{ data: CARD_DA_FONTE_1, error: null }]);
+describe("with the option ON, the card ruler of the source itself continues to apply (#2316)", () => {
+  it("new data on the card FROM THIS source: updates and the outcome is updated", async () => {
+    h.leituras.set("webhook_sources", [{ data: SOURCE_ENABLED, error: null }]);
+    h.leituras.set("crm_leads", [{ data: CARD_OF_SOURCE_1, error: null }]);
 
-    const res = await enviar(ENVIO_COM_DADO_NOVO);
+    const response = await send(SEND_WITH_DATA_NEW);
 
     expect(h.atualizarLead.mock.calls[0]?.[3]).toEqual({
       custom_fields: { valor_pago: "250" },
     });
-    expect(desfecho()).toBe("atualizado");
-    expect(res.status).toBe(200);
+    expect(outcome()).toBe("atualizado");
+    expect(response.status).toBe(200);
   });
 
-  it("reenvio idêntico continua idempotente mesmo com a opção ligada", async () => {
-    h.leituras.set("webhook_sources", [{ data: FONTE_LIGADA, error: null }]);
-    h.leituras.set("crm_leads", [{ data: CARD_DA_FONTE_1, error: null }]);
+  it("identical forwarding remains idempotent even with the option turned on", async () => {
+    h.leituras.set("webhook_sources", [{ data: SOURCE_ENABLED, error: null }]);
+    h.leituras.set("crm_leads", [{ data: CARD_OF_SOURCE_1, error: null }]);
 
-    await enviar({
+    await send({
       external_id: "ext-1",
       nome: "Joana",
       telefone: "+5511999990000",
@@ -214,47 +214,47 @@ describe("com a opção LIGADA, a régua do card da própria fonte continua vale
     });
 
     expect(h.atualizarLead).not.toHaveBeenCalled();
-    expect(desfecho()).toBe("duplicado");
+    expect(outcome()).toBe("duplicado");
   });
 
-  it("o card de OUTRA fonte, com o MESMO external_id, não recebe nem a etapa", async () => {
-    h.leituras.set("webhook_sources", [{ data: FONTE_LIGADA, error: null }]);
+  it("the card from ANOTHER source, with the SAME external_id, does not even receive the step", async () => {
+    h.leituras.set("webhook_sources", [{ data: SOURCE_ENABLED, error: null }]);
     h.leituras.set("crm_leads", [
-      { data: { ...CARD_DA_FONTE_1, webhook_source_id: "fonte-2" }, error: null },
+      { data: { ...CARD_OF_SOURCE_1, webhook_source_id: "fonte-2" }, error: null },
     ]);
 
-    await enviar({ ...ENVIO_COM_DADO_NOVO, stage: "Pagou" });
+    await send({ ...SEND_WITH_DATA_NEW, stage: "Pagou" });
 
     expect(h.moverLead).not.toHaveBeenCalled();
-    expect(desfecho()).toBe("duplicado");
+    expect(outcome()).toBe("duplicado");
   });
 });
 
-describe("card de titular ANONIMIZADO não recebe dado de volta pelo reenvio (#2316, LGPD)", () => {
-  const CARD_ANONIMIZADO = { ...CARD_DA_FONTE_1, title: "Cliente Anonimizado #1", custom_fields: {} };
+describe("ANONYMIZED card holder does not receive data back when resending (#2316, LGPD)", () => {
+  const CARD_ANONYMIZED = { ...CARD_OF_SOURCE_1, title: "Cliente Anonimizado #1", custom_fields: {} };
 
-  it("⭐ contato anonimizado, opção ligada, mesma fonte, nome e campo novos: nada volta", async () => {
-    h.leituras.set("webhook_sources", [{ data: FONTE_LIGADA, error: null }]);
-    h.leituras.set("crm_leads", [{ data: CARD_ANONIMIZADO, error: null }]);
+  it("⭐ anonymized contact, option turned on, same font, new name and field: nothing comes back", async () => {
+    h.leituras.set("webhook_sources", [{ data: SOURCE_ENABLED, error: null }]);
+    h.leituras.set("crm_leads", [{ data: CARD_ANONYMIZED, error: null }]);
     h.leituras.set("contacts", [{ data: { is_anonymized: true }, error: null }]);
 
-    const res = await enviar({ ...ENVIO_COM_DADO_NOVO, stage: "Pagou" });
+    const response = await send({ ...SEND_WITH_DATA_NEW, stage: "Pagou" });
 
     expect(
       h.atualizarLead,
       "o reenvio devolveu o nome e os campos do titular a um card anonimizado",
     ).not.toHaveBeenCalled();
     expect(h.moverLead).not.toHaveBeenCalled();
-    expect(desfecho()).toBe("duplicado");
-    expect(res.status).toBe(200);
+    expect(outcome()).toBe("duplicado");
+    expect(response.status).toBe(200);
   });
 
-  it("⭐ Respondi (o título não muda por desenho): o campo novo também é barrado", async () => {
-    h.leituras.set("webhook_sources", [{ data: FONTE_LIGADA, error: null }]);
-    h.leituras.set("crm_leads", [{ data: CARD_ANONIMIZADO, error: null }]);
+  it("⭐ I replied (the title does not change due to the design): the new field is also blocked", async () => {
+    h.leituras.set("webhook_sources", [{ data: SOURCE_ENABLED, error: null }]);
+    h.leituras.set("crm_leads", [{ data: CARD_ANONYMIZED, error: null }]);
     h.leituras.set("contacts", [{ data: { is_anonymized: true }, error: null }]);
 
-    await enviar({
+    await send({
       external_id: "ext-1",
       form: { form_name: "Diagnostics" },
       respondent: {
@@ -269,17 +269,17 @@ describe("card de titular ANONIMIZADO não recebe dado de volta pelo reenvio (#2
       h.atualizarLead,
       "no Respondi o título não conta como mudança, mas o campo do titular voltou ao card anonimizado",
     ).not.toHaveBeenCalled();
-    expect(desfecho()).toBe("duplicado");
+    expect(outcome()).toBe("duplicado");
   });
 
-  it("contato NÃO anonimizado segue a régua de sempre: o dado novo entra", async () => {
-    h.leituras.set("webhook_sources", [{ data: FONTE_LIGADA, error: null }]);
-    h.leituras.set("crm_leads", [{ data: CARD_DA_FONTE_1, error: null }]);
+  it("NON-anonymized contact follows the usual rule: new data enters", async () => {
+    h.leituras.set("webhook_sources", [{ data: SOURCE_ENABLED, error: null }]);
+    h.leituras.set("crm_leads", [{ data: CARD_OF_SOURCE_1, error: null }]);
     h.leituras.set("contacts", [{ data: { is_anonymized: false }, error: null }]);
 
-    await enviar(ENVIO_COM_DADO_NOVO);
+    await send(SEND_WITH_DATA_NEW);
 
     expect(h.atualizarLead).toHaveBeenCalledTimes(1);
-    expect(desfecho()).toBe("atualizado");
+    expect(outcome()).toBe("atualizado");
   });
 });

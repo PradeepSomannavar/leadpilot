@@ -28,18 +28,18 @@ const pool = new pg.Pool({
 
 const { organizacao: ORG, contato: CONTACT, sessao: SESSION, conversa: CONV } = IDS_DO_CASO;
 
-/** A lista ÚNICA, já ligada ao pool desta corrida. */
-const REGUAS = reguasDeData(pool);
-/** Só as que recebem o valor: as de consulta leem o banco por conta própria. */
-const REGUAS_DE_VALOR = REGUAS.filter((r) => r.entrada === "valor");
 
-interface LinhaDeData {
+const REGUAS = reguasDeData(pool);
+
+const REGUAS_OF_VALUE = REGUAS.filter((r) => r.entrada === "valor");
+
+interface RowOfDate {
   tipo: string;
   created_at: Date;
 }
 
-async function lerCarimboDeChegada(cliente: pg.Pool | pg.PoolClient = pool): Promise<LinhaDeData> {
-  const { rows } = await cliente.query<LinhaDeData>(
+async function readStampOfArrival(customer: pg.Pool | pg.PoolClient = pool): Promise<RowOfDate> {
+  const { rows } = await customer.query<RowOfDate>(
     `select pg_typeof(created_at)::text as tipo, created_at
        from messages
       where organization_id = $1 and conversation_id = $2
@@ -47,12 +47,12 @@ async function lerCarimboDeChegada(cliente: pg.Pool | pg.PoolClient = pool): Pro
       limit 1`,
     [ORG, CONV],
   );
-  const linha = rows[0];
-  if (linha === undefined) throw new Error("fixture ausente: nenhuma mensagem na conversa");
-  return linha;
+  const row = rows[0];
+  if (row === undefined) throw new Error("fixture ausente: nenhuma mensagem na conversa");
+  return row;
 }
 
-describe("as réguas de data do repositório veem o `Date` que o driver entrega", () => {
+describe("repository date rulers see the `Date` that the driver delivers", () => {
   beforeAll(async () => {
     await pool.query(
       `insert into organizations (id, slug, legal_name, display_name)
@@ -95,69 +95,69 @@ describe("as réguas de data do repositório veem o `Date` que o driver entrega"
     await pool.end();
   });
 
-  it("MEDIÇÃO 0: a coluna é `timestamptz` e o driver a entrega como `Date`, no mesmo instante", async () => {
-    const linha = await lerCarimboDeChegada();
-    expect(linha.tipo).toBe("timestamp with time zone");
-    expect(linha.created_at).toBeInstanceOf(Date);
-    expect(linha.created_at.toISOString()).toBe(CHEGADA);
-    // `String(Date)` em vez de `toISOString()` é o que quebra a régua: perde o
-    // milissegundo e ganha o fuso da sessão. O instante, aqui, é o mesmo.
-    expect(linha.created_at.getTime()).toBe(CHEGADA_MS);
+  it("MEASUREMENT 0: the column is `timestamptz` and the driver delivers it as `Date`, at the same time", async () => {
+    const row = await readStampOfArrival();
+    expect(row.tipo).toBe("timestamp with time zone");
+    expect(row.created_at).toBeInstanceOf(Date);
+    expect(row.created_at.toISOString()).toBe(CHEGADA);
+
+
+    expect(row.created_at.getTime()).toBe(CHEGADA_MS);
   });
 
-  it("MEDIÇÃO 1: o fuso da SESSÃO do Postgres não desloca o instante que o driver entrega", async () => {
-    const cliente = await pool.connect();
+  it("MEASUREMENT 1: Postgres SESSION time zone does not shift the instant the driver delivers", async () => {
+    const customer = await pool.connect();
     try {
-      await cliente.query("set time zone 'America/Sao_Paulo'");
-      const linha = await lerCarimboDeChegada(cliente);
-      expect(linha.created_at).toBeInstanceOf(Date);
-      expect(linha.created_at.getTime()).toBe(CHEGADA_MS);
-      expect(linha.created_at.toISOString()).toBe(CHEGADA);
+      await customer.query("set time zone 'America/Sao_Paulo'");
+      const row = await readStampOfArrival(customer);
+      expect(row.created_at).toBeInstanceOf(Date);
+      expect(row.created_at.getTime()).toBe(CHEGADA_MS);
+      expect(row.created_at.toISOString()).toBe(CHEGADA);
     } finally {
-      await cliente.query("reset time zone");
-      cliente.release();
+      await customer.query("reset time zone");
+      customer.release();
     }
   });
 
-  it("a lista não é oca e não repete régua", () => {
+  it("the list is not hollow and does not repeat a ruler", () => {
     expect(REGUAS.length).toBeGreaterThanOrEqual(10);
-    const nomes = REGUAS.map((r) => r.nome);
-    expect(new Set(nomes).size).toBe(nomes.length);
-    // O normalizador de borda é o que a mensagem de erro do RED recomenda; se
-    // ele sair da lista, o RED deixa de ter para onde apontar.
-    expect(nomes).toContain("instanteDoBanco");
+    const names = REGUAS.map((r) => r.nome);
+    expect(new Set(names).size).toBe(names.length);
+
+
+    expect(names).toContain("instanteDoBanco");
   });
 
   it.each(REGUAS.map((r) => [r.nome, r] as const))(
-    "a régua `%s` VÊ o instante que o driver entregou",
-    async (_nome, regua) => {
-      // O valor CRU, como a régua o recebe em produção. Nada de string.
-      const { created_at } = await lerCarimboDeChegada();
-      expect(await regua.exercitar(created_at)).toBe(true);
+    "the ruler `%s` SEES the moment the driver delivered",
+    async (name, rule) => {
+
+      const { created_at } = await readStampOfArrival();
+      expect(await rule.exercitar(created_at)).toBe(true);
     },
   );
 
-  it.each(REGUAS_DE_VALOR.map((r) => [r.nome, r] as const))(
-    "a régua `%s` continua aceitando a string ISO do cliente REST",
-    async (_nome, regua) => {
-      // O caminho do PostgREST/jsonb não pode quebrar: é a forma que o cliente
-      // REST entrega da MESMA coluna, e é o que os testes de unidade usam.
-      expect(await regua.exercitar(CHEGADA_TEXTO)).toBe(true);
+  it.each(REGUAS_OF_VALUE.map((r) => [r.nome, r] as const))(
+    "the `%s` ruler continues to accept the ISO string from the REST client",
+    async (name, rule) => {
+
+
+      expect(await rule.exercitar(CHEGADA_TEXTO)).toBe(true);
     },
   );
 
-  it.each(REGUAS_DE_VALOR.map((r) => [r.nome, r] as const))(
-    "a régua `%s` trata `null`/`undefined` como hoje: não vê instante e não lança",
-    async (_nome, regua) => {
-      // A ausência de carimbo NÃO autoriza nada: a régua responde "não vi",
-      // como sempre respondeu. Um `throw` aqui derrubaria o turno inteiro.
-      await expect(Promise.resolve(regua.exercitar(null))).resolves.toBe(false);
-      await expect(Promise.resolve(regua.exercitar(undefined))).resolves.toBe(false);
+  it.each(REGUAS_OF_VALUE.map((r) => [r.nome, r] as const))(
+    "the ruler `%s` treats `null`/`undefined` as today: it does not see any instant and does not launch",
+    async (name, rule) => {
+
+
+      await expect(Promise.resolve(rule.exercitar(null))).resolves.toBe(false);
+      await expect(Promise.resolve(rule.exercitar(undefined))).resolves.toBe(false);
     },
   );
 
-  it("todo arquivo de produção que ramifica por `instanceof Date` está declarado", () => {
-    const declarados = new Set(REGUAS.map((r) => r.onde.split(":")[0]));
+  it("every production file that branches through `instanceof Date` is declared", () => {
+    const declared = new Set(REGUAS.map((r) => r.onde.split(":")[0]));
     const isentos = new Set(FORA_DA_LISTA.map((f) => f.arquivo));
     const sitios = sitiosQueRamoamPorDate();
 
@@ -165,12 +165,12 @@ describe("as réguas de data do repositório veem o `Date` que o driver entrega"
       10,
     );
 
-    const naoDeclarados = sitios
-      .filter((s) => !declarados.has(s.arquivo) && !isentos.has(s.arquivo))
+    const notDeclared = sitios
+      .filter((s) => !declared.has(s.arquivo) && !isentos.has(s.arquivo))
       .map((s) => `${s.arquivo}:${s.linhas.join(",")}`);
 
     expect(
-      naoDeclarados,
+      notDeclared,
       "régua de data que trata os dois transportes nasceu fora da lista ÚNICA. " +
         "Se ela lê data de armazenamento e decide algo, entre na lista " +
         "(`tests/invariants/reguas-de-data.ts`) e ganhe cobertura aqui; " +
@@ -178,7 +178,7 @@ describe("as réguas de data do repositório veem o `Date` que o driver entrega"
     ).toEqual([]);
   });
 
-  it("isenção cujo arquivo deixou de ramificar por `Date` reprova: dívida paga, remova a entrada", () => {
+  it("exemption whose file stopped branching due to `Date` fails: debt paid, remove entry", () => {
     const sitios = new Set(sitiosQueRamoamPorDate().map((s) => s.arquivo));
     const pagas = FORA_DA_LISTA.filter((f) => !sitios.has(f.arquivo)).map((f) => f.arquivo);
     expect(pagas, "o motivo desta isenção não vale mais — apague a linha de FORA_DA_LISTA").toEqual(
@@ -186,47 +186,47 @@ describe("as réguas de data do repositório veem o `Date` que o driver entrega"
     );
   });
 
-  it("cada régua da lista ainda é declarada em `arquivo:linha` (`onde`)", () => {
-    const quebradas: string[] = [];
-    for (const regua of REGUAS) {
-      const [arquivo] = regua.onde.split(":");
-      const fonte = readFileSync(path.join(process.cwd(), arquivo!), "utf8");
-      const declaracao = new RegExp(`(export\\s+)?(async\\s+)?function\\s+${regua.nome}\\s*[<(]`);
-      if (!declaracao.test(fonte)) {
-        quebradas.push(`${regua.onde}: \`${regua.nome}\` não é declarada neste arquivo`);
+  it("each ruler in the list is still declared in `arquivo:linha` (`onde`)", () => {
+    const broken: string[] = [];
+    for (const rule of REGUAS) {
+      const [file] = rule.onde.split(":");
+      const source = readFileSync(path.join(process.cwd(), file!), "utf8");
+      const declaration = new RegExp(`(export\\s+)?(async\\s+)?function\\s+${rule.nome}\\s*[<(]`);
+      if (!declaration.test(source)) {
+        broken.push(`${rule.onde}: \`${rule.nome}\` não é declarada neste arquivo`);
       }
     }
-    expect(quebradas).toEqual([]);
+    expect(broken).toEqual([]);
   });
 
-  it("a lista cobre as réguas do invariante anterior (#3959) — duas listas não divergem", () => {
-    const anterior = readFileSync(
+  it("the list covers the rules of the previous invariant (#3959) — two lists do not diverge", () => {
+    const previous = readFileSync(
       path.join(process.cwd(), "tests/invariants/data-do-banco-nao-vem-como-texto.test.ts"),
       "utf8",
     );
-    const nomesDoAnterior = [...anterior.matchAll(/nome:\s*"([^"]+)"/g)].map((m) => m[1]!);
-    expect(nomesDoAnterior.length).toBeGreaterThanOrEqual(2);
-    const daLista = new Set(REGUAS.map((r) => r.nome));
-    expect(nomesDoAnterior.filter((n) => !daLista.has(n))).toEqual([]);
+    const namesOfPrevious = [...previous.matchAll(/nome:\s*"([^"]+)"/g)].map((m) => m[1]!);
+    expect(namesOfPrevious.length).toBeGreaterThanOrEqual(2);
+    const ofList = new Set(REGUAS.map((r) => r.nome));
+    expect(namesOfPrevious.filter((n) => !ofList.has(n))).toEqual([]);
   });
 
-  it("o detector de `instanceof Date` tem dentes (e não conta comentário)", () => {
-    // Sem isto, a catraca da lista poderia ficar verde só porque o repositório
-    // hoje não tem a forma — o mesmo furo que o #3959 pagou na catraca irmã.
-    const comRamo = `
+  it("the `instanceof Date` detector has teeth (and does not count comments)", () => {
+
+
+    const withBranch = `
       export function regua(valor: unknown) {
         if (valor instanceof Date) return valor.getTime();
         return typeof valor === "string" ? Date.parse(valor) : null;
       }
     `;
-    expect(linhasQueRamoamPorDate(comRamo)).toEqual([3]);
+    expect(linhasQueRamoamPorDate(withBranch)).toEqual([3]);
 
-    const soComentario = `
+    const onlyComment = `
       // a versão antiga fazia \`quando instanceof Date\` e por isso...
       export function regua(valor: unknown) {
         return typeof valor === "string" ? Date.parse(valor) : null;
       }
     `;
-    expect(linhasQueRamoamPorDate(soComentario)).toEqual([]);
+    expect(linhasQueRamoamPorDate(onlyComment)).toEqual([]);
   });
 });

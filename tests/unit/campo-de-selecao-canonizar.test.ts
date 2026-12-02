@@ -2,50 +2,50 @@ import { describe, expect, it } from "vitest";
 
 import { canonizarCamposDoFunil, canonizarValorDoCampo } from "@/lib/leads/campos-pesquisaveis";
 
-const ESTADOS = [
+const STATES = [
   { value: "sp", label: "São Paulo", aliases: ["SP", "Sampa"] },
   { value: "rj", label: "Rio de Janeiro, RJ" },
   { value: "mg", label: "Minas Gerais" },
 ];
 
-const SELECT = { type: "select" as const, options: ESTADOS };
-const MULTI = { type: "multiselect" as const, options: ESTADOS };
-const PESQUISAVEL = { type: "searchable_select" as const, options: ESTADOS };
+const SELECT = { type: "select" as const, options: STATES };
+const MULTI = { type: "multiselect" as const, options: STATES };
+const SEARCHABLE = { type: "searchable_select" as const, options: STATES };
 
 describe("canonizarValorDoCampo — select", () => {
-  it("casa por rótulo sem caixa, acento nem espaço a mais e devolve o `value`", () => {
+  it("match by label without box, accent or extra space and return the `value`", () => {
     expect(canonizarValorDoCampo(SELECT, "sao paulo")).toEqual({ ok: true, valor: "sp" });
     expect(canonizarValorDoCampo(SELECT, "  SÃO   PAULO ")).toEqual({ ok: true, valor: "sp" });
   });
 
-  it("casa por apelido e pelo próprio `value`", () => {
+  it("home by surname and by oneself `value`", () => {
     expect(canonizarValorDoCampo(SELECT, "Sampa")).toEqual({ ok: true, valor: "sp" });
     expect(canonizarValorDoCampo(SELECT, "MG")).toEqual({ ok: true, valor: "mg" });
   });
 
-  it("não separa por vírgula: o rótulo inteiro é a opção", () => {
+  it("does not separate by commas: the entire label is the option", () => {
     expect(canonizarValorDoCampo(SELECT, "rio de janeiro, rj")).toEqual({ ok: true, valor: "rj" });
   });
 
-  it("fora da lista: recusa e diz qual item não casou", () => {
+  it("off the list: refuses and says which item did not match", () => {
     expect(canonizarValorDoCampo(SELECT, "Bahia")).toEqual({
       ok: false,
       motivo: "fora_da_lista",
       item: "Bahia",
     });
-    // O item recusado sai APARADO: a mensagem não pode chegar com o espaço do
-    // separador ("  Bahia") — é o achado da primeira versão do conserto.
+
+
     expect(canonizarValorDoCampo(SELECT, "  Bahia  ")).toMatchObject({ item: "Bahia" });
   });
 
-  it("vazio nunca é recusado — limpar o campo é escrita válida", () => {
+  it("empty is never refused — clearing the field is valid writing", () => {
     expect(canonizarValorDoCampo(SELECT, "")).toEqual({ ok: true, valor: "" });
     expect(canonizarValorDoCampo(SELECT, "   ")).toEqual({ ok: true, valor: "   " });
     expect(canonizarValorDoCampo(SELECT, null)).toEqual({ ok: true, valor: null });
     expect(canonizarValorDoCampo(SELECT, undefined)).toEqual({ ok: true, valor: undefined });
   });
 
-  it("campo sem opção cadastrada não tem contra o que conferir: passa direto", () => {
+  it("field without a registered option, there is nothing to check against: go straight through", () => {
     expect(canonizarValorDoCampo({ type: "select" }, "qualquer")).toEqual({
       ok: true,
       valor: "qualquer",
@@ -56,7 +56,7 @@ describe("canonizarValorDoCampo — select", () => {
     });
   });
 
-  it("os tipos que NÃO guardam opção passam direto, byte a byte", () => {
+  it("types that do NOT store options pass directly, byte by byte", () => {
     expect(canonizarValorDoCampo({ type: "text" }, "sao paulo")).toEqual({
       ok: true,
       valor: "sao paulo",
@@ -64,9 +64,9 @@ describe("canonizarValorDoCampo — select", () => {
     expect(canonizarValorDoCampo({ type: "number" }, 12)).toEqual({ ok: true, valor: 12 });
   });
 
-  it("`allow_new` continua exclusivo da lista pesquisável: no `select` a lista é fechada", () => {
-    const comValvula = { ...SELECT, allow_new: true };
-    expect(canonizarValorDoCampo(comValvula, "Bahia")).toEqual({
+  it("`allow_new` remains exclusive to the searchable list: in `select` the list is closed", () => {
+    const withValvula = { ...SELECT, allow_new: true };
+    expect(canonizarValorDoCampo(withValvula, "Bahia")).toEqual({
       ok: false,
       motivo: "fora_da_lista",
       item: "Bahia",
@@ -75,7 +75,7 @@ describe("canonizarValorDoCampo — select", () => {
 });
 
 describe("canonizarValorDoCampo — multiselect", () => {
-  it("texto separado por vírgula vira a lista de `value`, sem repetição", () => {
+  it("text separated by comma becomes the list of `value`, without repetition", () => {
     expect(canonizarValorDoCampo(MULTI, "minas gerais, sao paulo")).toEqual({
       ok: true,
       valor: ["mg", "sp"],
@@ -86,21 +86,21 @@ describe("canonizarValorDoCampo — multiselect", () => {
     });
   });
 
-  it("lista de verdade é julgada item a item", () => {
+  it("real list is judged item by item", () => {
     expect(canonizarValorDoCampo(MULTI, ["minas gerais", "MG"])).toEqual({
       ok: true,
       valor: ["mg"],
     });
   });
 
-  it("o texto INTEIRO já sendo uma opção, a vírgula do rótulo não separa", () => {
+  it("the WHOLE text is already an option, the comma in the label does not separate", () => {
     expect(canonizarValorDoCampo(MULTI, "Rio de Janeiro, RJ")).toEqual({
       ok: true,
       valor: ["rj"],
     });
   });
 
-  it("LIMITE declarado: rótulo COM vírgula mais um segundo item não se adivinha — recusa", () => {
+  it("Declared LIMIT: label WITH comma plus a second item cannot be guessed — refusal", () => {
     expect(canonizarValorDoCampo(MULTI, "rio de janeiro, rj, minas gerais")).toEqual({
       ok: false,
       motivo: "fora_da_lista",
@@ -108,7 +108,7 @@ describe("canonizarValorDoCampo — multiselect", () => {
     });
   });
 
-  it("um item fora da lista recusa a escrita INTEIRA (não grava metade)", () => {
+  it("an item outside the list refuses the ENTIRE write (does not write half)", () => {
     expect(canonizarValorDoCampo(MULTI, "minas gerais, Bahia")).toEqual({
       ok: false,
       motivo: "fora_da_lista",
@@ -116,69 +116,69 @@ describe("canonizarValorDoCampo — multiselect", () => {
     });
   });
 
-  it("vazio é lista vazia; ausente continua ausente", () => {
+  it("empty is empty list; absent remains absent", () => {
     expect(canonizarValorDoCampo(MULTI, "")).toEqual({ ok: true, valor: [] });
     expect(canonizarValorDoCampo(MULTI, [])).toEqual({ ok: true, valor: [] });
     expect(canonizarValorDoCampo(MULTI, null)).toEqual({ ok: true, valor: null });
   });
 });
 
-describe("canonizarValorDoCampo — a lista pesquisável não muda (controle)", () => {
-  it("valor único: o mesmo veredito de antes", () => {
-    expect(canonizarValorDoCampo(PESQUISAVEL, "sao paulo")).toEqual({ ok: true, valor: "sp" });
-    expect(canonizarValorDoCampo(PESQUISAVEL, "Bahia")).toEqual({
+describe("canonicalizeFieldValue — the searchable list does not change (control)", () => {
+  it("single value: same verdict as before", () => {
+    expect(canonizarValorDoCampo(SEARCHABLE, "sao paulo")).toEqual({ ok: true, valor: "sp" });
+    expect(canonizarValorDoCampo(SEARCHABLE, "Bahia")).toEqual({
       ok: false,
       motivo: "fora_da_lista",
       item: "Bahia",
     });
   });
 
-  it("com `allow_new`, o valor novo passa aparado", () => {
-    expect(canonizarValorDoCampo({ ...PESQUISAVEL, allow_new: true }, "  Bahia  ")).toEqual({
+  it("with `allow_new`, the new value is trimmed", () => {
+    expect(canonizarValorDoCampo({ ...SEARCHABLE, allow_new: true }, "  Bahia  ")).toEqual({
       ok: true,
       valor: "Bahia",
     });
   });
 
-  it("com `multiple`, a lista é de canônicos", () => {
-    expect(canonizarValorDoCampo({ ...PESQUISAVEL, multiple: true }, "sao paulo,minas gerais")).toEqual({
+  it("with `multiple`, the list is canonical", () => {
+    expect(canonizarValorDoCampo({ ...SEARCHABLE, multiple: true }, "sao paulo,minas gerais")).toEqual({
       ok: true,
       valor: ["sp", "mg"],
     });
   });
 });
 
-describe("canonizarCamposDoFunil — o recorte que o servidor aplica", () => {
+describe("canonizeCamposDoFunil — the cutout that the server applies", () => {
   const DEFS = [
-    { key: "estado", type: "select" as const, options: ESTADOS },
-    { key: "interesses", type: "multiselect" as const, options: ESTADOS },
+    { key: "estado", type: "select" as const, options: STATES },
+    { key: "interesses", type: "multiselect" as const, options: STATES },
     { key: "observacao", type: "text" as const },
   ];
 
-  it("devolve SÓ o que muda, e o que não tem definição nem é olhado", () => {
-    const { mudados, recusas } = canonizarCamposDoFunil(DEFS, {
+  it("returns ONLY what changes, and what has no definition nor is looked at", () => {
+    const { mudados, recusas: refusals } = canonizarCamposDoFunil(DEFS, {
       estado: "sao paulo",
       interesses: "minas gerais, sao paulo",
       observacao: "texto livre",
       campo_que_o_funil_nao_declara: "qualquer coisa",
     });
 
-    expect(recusas).toEqual([]);
+    expect(refusals).toEqual([]);
     expect(mudados).toEqual({ estado: "sp", interesses: ["mg", "sp"] });
   });
 
-  it("valor que já é o `value` não entra em `mudados` (nada a reescrever)", () => {
+  it("value that is already `value` does not go into `mudados` (nothing to rewrite)", () => {
     const { mudados } = canonizarCamposDoFunil(DEFS, { estado: "sp" });
     expect(mudados).toEqual({});
   });
 
-  it("as recusas dizem campo, motivo e item — e não entram em `mudados`", () => {
-    const { mudados, recusas } = canonizarCamposDoFunil(DEFS, {
+  it("refusals say field, reason and item — and do not go into `mudados`", () => {
+    const { mudados, recusas: refusals } = canonizarCamposDoFunil(DEFS, {
       estado: "Bahia",
       interesses: "MG",
     });
 
-    expect(recusas).toEqual([{ campo: "estado", motivo: "fora_da_lista", valor: "Bahia" }]);
+    expect(refusals).toEqual([{ campo: "estado", motivo: "fora_da_lista", valor: "Bahia" }]);
     expect(mudados).toEqual({ interesses: ["mg"] });
   });
 });

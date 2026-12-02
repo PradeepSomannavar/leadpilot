@@ -1,7 +1,7 @@
-/**
- * PROVA PAGA do cache dos Claude pela OpenRouter — a condição para ligar
- * OPENROUTER_PROMPT_CACHE=on por padrão (virou o padrão depois desta prova).
- */
+
+
+
+
 import { randomUUID } from 'node:crypto';
 
 import { createOpenAI } from '@ai-sdk/openai';
@@ -10,14 +10,14 @@ import { APICallError, generateText } from 'ai';
 import { comCacheDaAnthropicNoOpenRouter } from '@/lib/agent-engine/edge/llm/cache-da-openrouter';
 import { buildStablePrefix } from '@/lib/agent-engine/edge/llm/stable-prefix';
 
-/** A prova é sobre o host oficial: OPENROUTER_BASE_URL não a desvia para um gateway. */
-const OPENROUTER_OFICIAL = 'https://openrouter.ai/api/v1';
-const MODELOS_PADRAO = 'anthropic/claude-haiku-4.5,anthropic/claude-sonnet-5';
+
+const OPENROUTER_OFFICIAL = 'https://openrouter.ai/api/v1';
+const MODELS_DEFAULT = 'anthropic/claude-haiku-4.5,anthropic/claude-sonnet-5';
 
 export interface EndpointDoModelo {
   tag: string;
   providerName: string;
-  /** USD por token de entrada (o `pricing.prompt` da listagem). */
+
   precoDeEntrada: number;
 }
 
@@ -36,7 +36,7 @@ export interface ResultadoDaChamada {
 export interface LinhaDaProva {
   modelo: string;
   tag: string;
-  /** A tag que de fato foi pedida: a família, quando o `only` recusou a tag. */
+
   tagUsada: string;
   chamadas: ResultadoDaChamada[];
   razaoDeCusto?: number;
@@ -44,7 +44,7 @@ export interface LinhaDaProva {
   motivos: string[];
 }
 
-/** Acrescenta ao corpo o pedido de UM provedor de origem, sem queda para outro. */
+
 export function fixarEndpoint(inner: typeof fetch, tag: string): typeof fetch {
   return (input, init) => {
     const json = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -55,9 +55,9 @@ export function fixarEndpoint(inner: typeof fetch, tag: string): typeof fetch {
   };
 }
 
-export async function listarEndpoints(f: typeof fetch, modelo: string): Promise<EndpointDoModelo[]> {
-  const res = await f(`${OPENROUTER_OFICIAL}/models/${modelo}/endpoints`);
-  if (!res.ok) throw new Error(`listagem de endpoints de ${modelo}: HTTP ${res.status}`);
+export async function listarEndpoints(f: typeof fetch, modelLocal: string): Promise<EndpointDoModelo[]> {
+  const res = await f(`${OPENROUTER_OFFICIAL}/models/${modelLocal}/endpoints`);
+  if (!res.ok) throw new Error(`listagem de endpoints de ${modelLocal}: HTTP ${res.status}`);
   const json = (await res.json()) as {
     data?: { endpoints?: Array<{ tag?: string; provider_name?: string; pricing?: { prompt?: string } }> };
   };
@@ -66,30 +66,30 @@ export async function listarEndpoints(f: typeof fetch, modelo: string): Promise<
     .map((e) => ({ tag: e.tag, providerName: e.provider_name ?? '', precoDeEntrada: Number(e.pricing?.prompt ?? NaN) }));
 }
 
-/**
- * ~5,6 mil tokens: acima do mínimo cacheável do Haiku (4.096). O SALT é por
- * execução, para a 1ª chamada de cada tag GRAVAR em vez de ler o cache de ontem.
- */
+
+
+
+
 export function prefixoDaProva(salt: string): string {
-  const bloco =
+  const block =
     'Você é o assistente de vendas da organização da prova de cache. Responda em português do Brasil, ' +
     'com no máximo duas frases. Nunca prometa prazo, desconto ou condição fora do catálogo. Catálogo: ' +
     'parafuso M3 (R$ 1), porca M3 (R$ 0,50), arruela lisa (R$ 0,25).';
-  return [`[prova ${salt}]`, ...Array.from({ length: 80 }, (_, i) => `[secao ${i + 1}] ${bloco}`)].join('\n');
+  return [`[prova ${salt}]`, ...Array.from({ length: 80 }, (_, i) => `[secao ${i + 1}] ${block}`)].join('\n');
 }
 
-async function umaChamada(f: typeof fetch, chave: string, modelo: string, system: string): Promise<ResultadoDaChamada> {
-  const prefixo = buildStablePrefix({ system, cacheTtl: '1h' });
+async function oneCall(f: typeof fetch, key: string, modelLocal2: string, system: string): Promise<ResultadoDaChamada> {
+  const prefix = buildStablePrefix({ system, cacheTtl: '1h' });
   try {
     const r = await generateText({
-      model: createOpenAI({ apiKey: chave, baseURL: OPENROUTER_OFICIAL, fetch: f }).chat(modelo),
-      system: prefixo.system,
+      model: createOpenAI({ apiKey: key, baseURL: OPENROUTER_OFFICIAL, fetch: f }).chat(modelLocal2),
+      system: prefix.system,
       prompt: 'diga ok',
       maxOutputTokens: 5,
       maxRetries: 0,
       include: { responseBody: true },
     });
-    const corpo = r.response.body as {
+    const bodyLocal = r.response.body as {
       provider?: string;
       usage?: {
         prompt_tokens?: number;
@@ -99,10 +99,10 @@ async function umaChamada(f: typeof fetch, chave: string, modelo: string, system
         cost_details?: unknown;
       };
     };
-    const u = corpo.usage;
+    const u = bodyLocal.usage;
     return {
       status: 200,
-      ...(corpo.provider !== undefined ? { provider: corpo.provider } : {}),
+      ...(bodyLocal.provider !== undefined ? { provider: bodyLocal.provider } : {}),
       ...(u?.prompt_tokens !== undefined ? { promptTokens: u.prompt_tokens } : {}),
       ...(u?.prompt_tokens_details?.cached_tokens !== undefined ? { cachedTokens: u.prompt_tokens_details.cached_tokens } : {}),
       ...(u?.prompt_tokens_details?.cache_write_tokens !== undefined
@@ -112,12 +112,12 @@ async function umaChamada(f: typeof fetch, chave: string, modelo: string, system
       isByok: typeof u?.is_byok === 'boolean' ? u.is_byok : 'ausente',
       ...(u?.cost_details !== undefined ? { costDetails: u.cost_details } : {}),
     };
-  } catch (erro) {
-    // A falha É o dado da prova: status e mensagem vão para a linha da tag.
+  } catch (errorLocal) {
+
     return {
-      status: APICallError.isInstance(erro) ? (erro.statusCode ?? 0) : 0,
+      status: APICallError.isInstance(errorLocal) ? (errorLocal.statusCode ?? 0) : 0,
       isByok: 'ausente',
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     };
   }
 }
@@ -130,50 +130,50 @@ export async function provarTag(opts: {
   salt: string;
 }): Promise<LinhaDaProva> {
   const system = prefixoDaProva(`${opts.salt}|${opts.endpoint.tag}`);
-  const tentar = async (tag: string): Promise<ResultadoDaChamada[]> => {
-    // Uma sessão por tag: a fixação de provedor da OpenRouter não pode misturar as tags.
+  const tryValue = async (tag: string): Promise<ResultadoDaChamada[]> => {
+
     const f = comCacheDaAnthropicNoOpenRouter(fixarEndpoint(opts.fetch, tag), {
       ttl: '1h',
       cauda: true,
       sessao: randomUUID().replace(/-/g, ''),
     });
-    const primeira = await umaChamada(f, opts.chave, opts.modelo, system);
-    if (primeira.status !== 200) return [primeira];
-    return [primeira, await umaChamada(f, opts.chave, opts.modelo, system)];
+    const first = await oneCall(f, opts.chave, opts.modelo, system);
+    if (first.status !== 200) return [first];
+    return [first, await oneCall(f, opts.chave, opts.modelo, system)];
   };
 
-  let tagUsada = opts.endpoint.tag;
-  let chamadas = await tentar(tagUsada);
-  const motivos: string[] = [];
+  let tagUsed = opts.endpoint.tag;
+  let calls = await tryValue(tagUsed);
+  const reasons: string[] = [];
   // O `only` pode não aceitar a tag com região (`amazon-bedrock/us`): repete pela família.
-  if (chamadas[0]?.status === 404 && tagUsada.includes('/')) {
-    motivos.push(`tag ${tagUsada} recusada pelo only (404); repetida como ${tagUsada.split('/')[0]}`);
-    tagUsada = tagUsada.split('/')[0]!;
-    chamadas = await tentar(tagUsada);
+  if (calls[0]?.status === 404 && tagUsed.includes('/')) {
+    reasons.push(`tag ${tagUsed} recusada pelo only (404); repetida como ${tagUsed.split('/')[0]}`);
+    tagUsed = tagUsed.split('/')[0]!;
+    calls = await tryValue(tagUsed);
   }
 
-  const [c1, c2] = chamadas;
-  for (const [i, c] of chamadas.entries()) {
-    if (c.status !== 200) motivos.push(`chamada ${i + 1}: HTTP ${c.status} ${c.erro ?? ''}`.trim());
+  const [c1, c2] = calls;
+  for (const [i, c] of calls.entries()) {
+    if (c.status !== 200) reasons.push(`chamada ${i + 1}: HTTP ${c.status} ${c.erro ?? ''}`.trim());
   }
-  if (c1?.status === 200 && !((c1.cacheWriteTokens ?? 0) > 0)) motivos.push('chamada 1 não gravou cache');
-  if (c2?.status === 200 && !((c2.cachedTokens ?? 0) > 0)) motivos.push('chamada 2 não leu cache');
+  if (c1?.status === 200 && !((c1.cacheWriteTokens ?? 0) > 0)) reasons.push('chamada 1 não gravou cache');
+  if (c2?.status === 200 && !((c2.cachedTokens ?? 0) > 0)) reasons.push('chamada 2 não leu cache');
   if (c1?.provider !== undefined && opts.endpoint.providerName && c1.provider !== opts.endpoint.providerName) {
-    motivos.push(`atendeu ${c1.provider}, pedido ${opts.endpoint.providerName}`);
+    reasons.push(`atendeu ${c1.provider}, pedido ${opts.endpoint.providerName}`);
   }
-  const razaoDeCusto =
+  const reasonOfCost =
     c1?.cost !== undefined && c1.promptTokens && Number.isFinite(opts.endpoint.precoDeEntrada)
       ? c1.cost / (c1.promptTokens * opts.endpoint.precoDeEntrada)
       : undefined;
   return {
     modelo: opts.modelo,
     tag: opts.endpoint.tag,
-    tagUsada,
-    chamadas,
-    ...(razaoDeCusto !== undefined ? { razaoDeCusto } : {}),
-    passou: chamadas.length === 2 && chamadas.every((c) => c.status === 200) &&
+    tagUsada: tagUsed,
+    chamadas: calls,
+    ...(reasonOfCost !== undefined ? { razaoDeCusto: reasonOfCost } : {}),
+    passou: calls.length === 2 && calls.every((c) => c.status === 200) &&
       (c1?.cacheWriteTokens ?? 0) > 0 && (c2?.cachedTokens ?? 0) > 0,
-    motivos,
+    motivos: reasons,
   };
 }
 
@@ -184,12 +184,12 @@ export function linhaLegivel(l: LinhaDaProva): string {
       : `HTTP ${r.status} provider=${r.provider ?? '?'} prompt=${r.promptTokens ?? '?'} ` +
         `lido=${r.cachedTokens ?? '?'} gravado=${r.cacheWriteTokens ?? '?'} cost=${r.cost ?? '?'} ` +
         `is_byok=${String(r.isByok)} cost_details=${JSON.stringify(r.costDetails ?? null)}`;
-  const razao =
+  const reason =
     l.razaoDeCusto === undefined
       ? 'razão=?'
       : `razão=${l.razaoDeCusto.toFixed(2)} (${l.razaoDeCusto >= 1.6 ? '1 h honrado' : l.razaoDeCusto >= 1.1 ? 'gravou a 5 min?' : 'sem gravação?'})`;
   return [
-    `${l.passou ? '✓' : '✗'} ${l.modelo} @ ${l.tag}${l.tagUsada !== l.tag ? ` (pedida como ${l.tagUsada})` : ''} — ${razao}`,
+    `${l.passou ? '✓' : '✗'} ${l.modelo} @ ${l.tag}${l.tagUsada !== l.tag ? ` (pedida como ${l.tagUsada})` : ''} — ${reason}`,
     `    1ª: ${c(l.chamadas[0])}`,
     `    2ª: ${c(l.chamadas[1])}`,
     ...l.motivos.map((m) => `    · ${m}`),
@@ -201,56 +201,56 @@ export async function rodarProva(opts: {
   chave: string;
   modelos: string[];
   salt: string;
-  escrever: (linha: string) => void;
+  escrever: (row: string) => void;
 }): Promise<{ linhas: LinhaDaProva[]; aprovada: boolean }> {
-  const linhas: LinhaDaProva[] = [];
-  for (const modelo of opts.modelos) {
-    const endpoints = await listarEndpoints(opts.fetch, modelo);
-    opts.escrever(`→ ${modelo}: ${endpoints.length} provedores de origem (${endpoints.map((e) => e.tag).join(', ')})`);
-    if (endpoints.length === 0) throw new Error(`${modelo}: a OpenRouter não listou nenhum endpoint`);
+  const rows: LinhaDaProva[] = [];
+  for (const modelLocal3 of opts.modelos) {
+    const endpoints = await listarEndpoints(opts.fetch, modelLocal3);
+    opts.escrever(`→ ${modelLocal3}: ${endpoints.length} provedores de origem (${endpoints.map((e) => e.tag).join(', ')})`);
+    if (endpoints.length === 0) throw new Error(`${modelLocal3}: a OpenRouter não listou nenhum endpoint`);
     for (const endpoint of endpoints) {
-      const linha = await provarTag({ fetch: opts.fetch, chave: opts.chave, modelo, endpoint, salt: opts.salt });
+      const rowLocal = await provarTag({ fetch: opts.fetch, chave: opts.chave, modelo: modelLocal3, endpoint, salt: opts.salt });
       // 402 é a CONTA sem saldo, não o provedor recusando o cache: contá-lo como
       // tag reprovada daria "PROVA REPROVADA" e culparia o cache_control.
-      if (linha.chamadas.some((c) => c.status === 402)) {
-        throw new Error(`${modelo} @ ${endpoint.tag}: HTTP 402, a conta da OpenRouter está sem saldo — a prova parou SEM veredito`);
+      if (rowLocal.chamadas.some((c) => c.status === 402)) {
+        throw new Error(`${modelLocal3} @ ${endpoint.tag}: HTTP 402, a conta da OpenRouter está sem saldo — a prova parou SEM veredito`);
       }
-      linhas.push(linha);
-      opts.escrever(linhaLegivel(linha));
+      rows.push(rowLocal);
+      opts.escrever(linhaLegivel(rowLocal));
     }
   }
-  const aprovada = linhas.length > 0 && linhas.every((l) => l.passou);
+  const approved = rows.length > 0 && rows.every((l) => l.passou);
   opts.escrever(
-    aprovada
-      ? `PROVA APROVADA — ${linhas.length} tags, zero recusa: OPENROUTER_PROMPT_CACHE pode virar on por padrão.`
-      : `PROVA REPROVADA — ${linhas.filter((l) => !l.passou).length} de ${linhas.length} tags falharam: o padrão fica off.`,
+    approved
+      ? `PROVA APROVADA — ${rows.length} tags, zero recusa: OPENROUTER_PROMPT_CACHE pode virar on por padrão.`
+      : `PROVA REPROVADA — ${rows.filter((l) => !l.passou).length} de ${rows.length} tags falharam: o padrão fica off.`,
   );
-  return { linhas, aprovada };
+  return { linhas: rows, aprovada: approved };
 }
 
 async function main(): Promise<void> {
-  const chave = process.env.OPENROUTER_API_KEY?.trim();
-  if (!chave) {
+  const keyLocal = process.env.OPENROUTER_API_KEY?.trim();
+  if (!keyLocal) {
     console.error('✗ OPENROUTER_API_KEY ausente — a prova exige a chave real');
     process.exit(1);
   }
-  const modelos = (process.env.PROVA_MODELOS?.trim() || MODELOS_PADRAO)
+  const models = (process.env.PROVA_MODELOS?.trim() || MODELS_DEFAULT)
     .split(',')
     .map((m) => m.trim())
     .filter(Boolean);
-  const { aprovada } = await rodarProva({
+  const { aprovada: approvedLocal } = await rodarProva({
     fetch,
-    chave,
-    modelos,
+    chave: keyLocal,
+    modelos: models,
     salt: `prova-${Date.now()}`,
-    escrever: (linha) => console.info(linha),
+    escrever: (rowLocal2) => console.info(rowLocal2),
   });
-  process.exit(aprovada ? 0 : 1);
+  process.exit(approvedLocal ? 0 : 1);
 }
 
 if (require.main === module) {
-  main().catch((erro) => {
-    console.error('✗ PROVA (exceção):', erro);
+  main().catch((errorLocal2) => {
+    console.error('✗ PROVA (exceção):', errorLocal2);
     process.exit(1);
   });
 }

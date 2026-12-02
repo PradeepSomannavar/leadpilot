@@ -5,11 +5,8 @@ import { argumentos, bancoFalso, operacao, type BancoFalso, type Cadeia, type Re
 import type { Situacao } from "@/lib/cobranca/provedores/contrato";
 
 const h = vi.hoisted(() => ({
-  /** O `lerSituacao` do provedor, mockado: o teste decide o que ele responde. */
   ler: vi.fn(),
-  /** A ordem em que os passos acontecem, na ordem em que aconteceram. */
   ordem: [] as string[],
-  /** O que a trava (a rpc) LEU da linha — é ela que decide. */
   viuNaTrava: null as Record<string, unknown> | null,
 }));
 
@@ -19,8 +16,8 @@ vi.mock("@/lib/audit", () => ({
   }),
 }));
 vi.mock("@/lib/channels/desligar-da-organizacao", () => ({
-  inventarioDaLapide: vi.fn((linhas: Array<{ id: string }>) => ({
-    canais: linhas.map((l) => ({ id: l.id, provider: "p", wahaSessionName: `sessao-${l.id}`, meta: null })),
+  inventarioDaLapide: vi.fn((rows: Array<{ id: string }>) => ({
+    canais: rows.map((l) => ({ id: l.id, provider: "p", wahaSessionName: `sessao-${l.id}`, meta: null })),
     sessaoDeVoz: null,
   })),
   inventariarCanaisDaOrganizacao: vi.fn(async () => {
@@ -37,8 +34,6 @@ vi.mock("@/lib/voice/desparear", () => ({ desligarSessaoDeVozNoTransporte: vi.fn
 vi.mock("@/lib/nuvemshop/api-client", () => ({ NuvemshopApiClient: class {} }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: vi.fn(async () => "tok") }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
-// A releitura passa pelo adaptador de produção — só o que ela RESPONDE é do
-// teste. O passo "releitura" é registrado aqui: é ele que a ordem mede.
 vi.mock("@/lib/cobranca/provedores", () => ({
   adaptador: () => ({
     lerSituacao: (p: { clienteRef: string }) => {
@@ -56,12 +51,11 @@ import { logger } from "@/lib/logger";
 import { excluirOrganizacao } from "./exclusao";
 
 const ORG = "7e0a0000-0000-4000-8000-0000000000ee";
-const ATOR = "7e0a1111-0000-4000-8000-0000000000ff";
-const AGORA = new Date("2026-10-10T12:00:00Z");
-const ha = (horas: number) => new Date(AGORA.getTime() - horas * 3_600_000).toISOString();
+const ACTOR = "7e0a1111-0000-4000-8000-0000000000ff";
+const NOW = new Date("2026-10-10T12:00:00Z");
+const has = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000).toISOString();
 
-/** A linha gravada — o que a ÚLTIMA releitura deixou. Os testes mudam só as vivas. */
-const GRAVADA = {
+const STORED = {
   organization_id: ORG,
   plano_id: "plano-a",
   plano_agendado_id: null,
@@ -76,17 +70,17 @@ const GRAVADA = {
   prazo_extra_ate: null,
   ultimo_aviso: null,
   ultimo_aviso_em: null,
-  relida_em: ha(48),
+  relida_em: has(48),
   link_de_pagamento: null,
   assinaturas_vivas: 0,
   ultimo_erro: null,
   ultimo_erro_em: null,
   checkout_url: null,
   checkout_expira_em: null,
-  updated_at: ha(48),
+  updated_at: has(48),
 };
 
-const EMPRESA = {
+const COMPANY = {
   id: ORG,
   slug: "acme",
   status: "suspended",
@@ -95,7 +89,7 @@ const EMPRESA = {
   timezone: "America/Sao_Paulo",
 };
 
-function situacao(p: Partial<Situacao> = {}): Situacao {
+function statusLocal(p: Partial<Situacao> = {}): Situacao {
   return {
     assinaturaRef: "sub_1",
     existe: true,
@@ -115,39 +109,37 @@ function situacao(p: Partial<Situacao> = {}): Situacao {
   };
 }
 
-interface Mundo {
+interface World {
   empresa: Record<string, unknown> | null;
   linha: Record<string, unknown> | null;
 }
-let m: Mundo;
-let banco: BancoFalso;
+let m: World;
+let database: BancoFalso;
 
-function responder(c: Cadeia): Resposta {
+function reply(c: Cadeia): Resposta {
   if (c.tabela === "organizations") return { data: m.empresa };
   if (c.tabela === "api_audit_log") return { data: [] };
   if (c.tabela === "tenant_integrations") return { data: null };
   if (c.tabela === "agent_inbox_items") return { data: null };
   if (c.tabela !== "cobranca_assinaturas") throw new Error(`tabela inesperada: ${c.tabela}`);
   if (operacao(c) === "select") return { data: m.linha };
-  // A gravação da releitura (compare-and-set, ou só `ultimo_erro` quando o
-  // provedor falha): é ESTA linha que a trava vai ler em seguida.
-  const campos = argumentos(c, "update")?.[0] as Record<string, unknown>;
-  if (m.linha) m.linha = { ...m.linha, ...campos };
+  const fields = argumentos(c, "update")?.[0] as Record<string, unknown>;
+  if (m.linha) m.linha = { ...m.linha, ...fields };
   h.ordem.push("gravacao");
   return { data: { organization_id: ORG } };
 }
 
-function rpc(nome: string): Resposta {
-  if (nome === "fn_arquivos_da_organizacao" || nome === "fn_logins_sem_vinculo") return { data: [] };
-  if (nome !== "fn_excluir_organizacao") throw new Error(`rpc inesperada: ${nome}`);
+function rpc(name: string): Resposta {
+  if (name === "fn_arquivos_da_organizacao" || name === "fn_logins_sem_vinculo") return { data: [] };
+  if (name !== "fn_excluir_organizacao") throw new Error(`rpc inesperada: ${name}`);
   h.ordem.push("trava");
   const l = m.linha;
   h.viuNaTrava = l;
-  const viva =
+  const live =
     l !== null &&
     l.provedor !== null &&
     (Number(l.assinaturas_vivas) > 1 || (Number(l.assinaturas_vivas) === 1 && l.cancela_no_fim !== true));
-  if (viva) return { data: null, error: { code: "PT409", message: "organizacao_com_assinatura_viva" } };
+  if (live) return { data: null, error: { code: "PT409", message: "organizacao_com_assinatura_viva" } };
   m.empresa = null;
   m.linha = null;
   return { data: { slug: "acme", contagens: { membros: 2 }, usuarios_removiveis: [] }, error: null };
@@ -155,11 +147,11 @@ function rpc(nome: string): Resposta {
 
 function admin() {
   return {
-    ...banco.cliente,
+    ...database.cliente,
     storage: {
       from: (bucket: string) => ({
-        remove: async (nomes: string[]) => {
-          h.ordem.push(`storage:${bucket}:${nomes.length}`);
+        remove: async (names: string[]) => {
+          h.ordem.push(`storage:${bucket}:${names.length}`);
           return { error: null };
         },
       }),
@@ -168,16 +160,15 @@ function admin() {
   };
 }
 
-const entrada = {
+const entry = {
   orgId: ORG,
-  atorId: ATOR,
+  atorId: ACTOR,
   confirmacao: "acme",
   motivo: "contrato encerrado pelo cliente",
   requestId: "req-2626",
 };
 
-/** Índice de um passo na ordem — com a mensagem, se não aconteceu. */
-const pos = (p: string): number => {
+const post = (p: string): number => {
   const i = h.ordem.indexOf(p);
   expect(i, `passo "${p}" não aconteceu; ordem: ${h.ordem.join(" → ")}`).toBeGreaterThanOrEqual(0);
   return i;
@@ -188,76 +179,71 @@ beforeEach(() => {
   h.ordem.length = 0;
   h.viuNaTrava = null;
   h.ler.mockReset();
-  m = { empresa: { ...EMPRESA }, linha: { ...GRAVADA } };
-  banco = bancoFalso(responder, rpc);
+  m = { empresa: { ...COMPANY }, linha: { ...STORED } };
+  database = bancoFalso(reply, rpc);
 });
 
-describe("excluir tenant pelo painel: o provedor é relido antes da trava de assinatura viva", () => {
-  it("⭐ a gravação dizia ZERO vivas e o provedor responde 1: a releitura de hoje é gravada, a trava lê e RECUSA", async () => {
+describe("Dashboard tenant deletion rereads provider before live-subscription lock", () => {
+  it("⭐ Stored ZERO live but provider returns 1: saves fresh read and lock REJECTS", async () => {
     expect(m.linha!.assinaturas_vivas).toBe(0);
-    h.ler.mockResolvedValue(situacao({ assinaturasVivas: 1 }));
+    h.ler.mockResolvedValue(statusLocal({ assinaturasVivas: 1 }));
 
-    await expect(excluirOrganizacao(admin() as never, entrada)).rejects.toMatchObject({
+    await expect(excluirOrganizacao(admin() as never, entry)).rejects.toMatchObject({
       codigo: "exclusao_com_assinatura_viva",
     });
 
-    // Outro resultado que o anterior: 0 gravado, 1 relido — e a trava viu 1.
     expect(h.ler).toHaveBeenCalledTimes(1);
     expect(h.ler).toHaveBeenCalledWith({ clienteRef: "cus_1" });
     expect(m.linha!.assinaturas_vivas).toBe(1);
     expect(h.viuNaTrava).toMatchObject({ assinaturas_vivas: 1 });
-    // A ordem: reler, gravar e só ENTÃO disparar a trava.
-    expect(pos("releitura")).toBeLessThan(pos("gravacao"));
-    expect(pos("gravacao")).toBeLessThan(pos("trava"));
-    // A recusa veio da trava, antes de qualquer coisa: nada externo foi tocado.
+    expect(post("releitura")).toBeLessThan(post("gravacao"));
+    expect(post("gravacao")).toBeLessThan(post("trava"));
     expect(h.ordem).not.toContain("canais.desligar");
     expect(h.ordem).not.toContain("audit");
   });
 
-  it("⭐ a gravação dizia 1 VIVA e o provedor responde 0: a releitura fresca é a que libera — e a trava roda depois dela", async () => {
-    m.linha = { ...GRAVADA, assinaturas_vivas: 1, cancela_no_fim: false };
-    h.ler.mockResolvedValue(situacao({ assinaturasVivas: 0, existe: false, cancelada: true, statusBruto: "canceled" }));
+  it("⭐ Stored 1 LIVE but provider returns 0: fresh read permits deletion and precedes lock", async () => {
+    m.linha = { ...STORED, assinaturas_vivas: 1, cancela_no_fim: false };
+    h.ler.mockResolvedValue(statusLocal({ assinaturasVivas: 0, existe: false, cancelada: true, statusBruto: "canceled" }));
 
-    const r = await excluirOrganizacao(admin() as never, entrada);
+    const r = await excluirOrganizacao(admin() as never, entry);
 
     expect(r.slug).toBe("acme");
-    // Outro resultado que o anterior: 1 gravado, 0 relido — e a trava viu 0.
     expect(h.viuNaTrava).toMatchObject({ assinaturas_vivas: 0 });
-    expect(pos("releitura")).toBeLessThan(pos("gravacao"));
-    expect(pos("gravacao")).toBeLessThan(pos("trava"));
-    expect(pos("trava")).toBeLessThan(pos("canais.desligar"));
+    expect(post("releitura")).toBeLessThan(post("gravacao"));
+    expect(post("gravacao")).toBeLessThan(post("trava"));
+    expect(post("trava")).toBeLessThan(post("canais.desligar"));
     expect(h.ordem.at(-1)).toBe("audit");
   });
 
   it.each([
     ["viva", 1],
     ["sem assinatura viva", 0],
-  ])("provedor fora com a última gravação %s: a exclusão RECUSA (503) sem chegar à trava — nada é apagado pelo estado velho", async (_n, vivas) => {
-    m.linha = { ...GRAVADA, assinaturas_vivas: vivas, cancela_no_fim: false };
+  ])("Provider outage with last saved %s REJECTS deletion with 503 before the lock", async (_n, liveItems) => {
+    m.linha = { ...STORED, assinaturas_vivas: liveItems, cancela_no_fim: false };
     h.ler.mockRejectedValue(new ErroDoProvedor(503, "stripe_5xx", true));
 
-    await expect(excluirOrganizacao(admin() as never, entrada)).rejects.toMatchObject({
+    await expect(excluirOrganizacao(admin() as never, entry)).rejects.toMatchObject({
       codigo: "provedor_indisponivel",
     });
 
     expect(h.ler).toHaveBeenCalledTimes(1);
-    // A falha não apaga o estado gravado, e a exclusão nem chega à rpc.
-    expect(m.linha).toMatchObject({ assinaturas_vivas: vivas, ultimo_erro: "provedor_fora" });
+    expect(m.linha).toMatchObject({ assinaturas_vivas: liveItems, ultimo_erro: "provedor_fora" });
     expect(h.ordem).not.toContain("trava");
     expect(h.ordem).not.toContain("canais.inventario");
-    const avisos = vi.mocked(logger.warn).mock.calls.map((c) => String(c[0]));
-    expect(avisos.some((a) => a.includes("cobranca.leitura_falhou"))).toBe(true);
+    const notices = vi.mocked(logger.warn).mock.calls.map((c) => String(c[0]));
+    expect(notices.some((a) => a.includes("cobranca.leitura_falhou"))).toBe(true);
   });
 
-  it("empresa sem linha de cobrança: nenhum chamado ao provedor, e a exclusão segue a mesma ordem de sempre", async () => {
+  it("Without billing rows, skips provider calls and preserves deletion order", async () => {
     m.linha = null;
 
-    const r = await excluirOrganizacao(admin() as never, entrada);
+    const r = await excluirOrganizacao(admin() as never, entry);
 
     expect(r.slug).toBe("acme");
     expect(h.ler).not.toHaveBeenCalled();
     expect(h.ordem).not.toContain("gravacao");
-    expect(pos("trava")).toBeLessThan(pos("canais.desligar"));
+    expect(post("trava")).toBeLessThan(post("canais.desligar"));
     expect(h.ordem.at(-1)).toBe("audit");
   });
 });

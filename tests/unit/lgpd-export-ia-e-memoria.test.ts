@@ -77,7 +77,7 @@ class ReadQuery {
   }
 }
 
-function nota(
+function note(
   id: string,
   organization_id: string,
   contact_id: string,
@@ -110,7 +110,7 @@ function run(
   };
 }
 
-function estado(
+function state(
   id: string,
   organization_id: string,
   contact_id: string,
@@ -127,16 +127,16 @@ function estado(
   };
 }
 
-const TEXTOS_DO_TITULAR = [
+const TEXTS_DO_TITULAR = [
   "Joana Teste quer trocar para o plano premium",
   "lembre de ligar segunda as 10h",
 ];
-const TEXTO_ALHEIO = "conteudo de outro contato";
-// O `result` de `crm_search_contacts` traz OUTROS contatos (lib/mcp/tools/contacts.ts).
-const TELEFONE_DE_TERCEIRO = "+5511988887777";
-const EMAIL_DE_TERCEIRO = "outra@exemplo.com";
-const TEXTO_DO_MODELO = "achei a Maria Terceira no cadastro";
-const TEXTO_OUTRO_TENANT = "conteudo de outro tenant";
+const TEXT_ALHEIO = "conteudo de outro contato";
+// The `result` of `crm_search_contacts` brings OTHER contacts (lib/mcp/tools/contacts.ts).
+const PHONE_OF_THIRD = "+5511988887777";
+const EMAIL_OF_THIRD = "outra@exemplo.com";
+const TEXT_TEMPLATE = "achei a Maria Terceira no cadastro";
+const TEXT_OTHER_TENANT = "conteudo de outro tenant";
 
 beforeEach(() => {
   reads.length = 0;
@@ -154,24 +154,24 @@ beforeEach(() => {
       },
     ],
     lead_notes: [
-      nota("nota-mine", ORG, CONTACT, TEXTOS_DO_TITULAR[0]!, TEXTOS_DO_TITULAR[1]!),
-      nota("nota-other-contact", ORG, OTHER_CONTACT, TEXTO_ALHEIO, TEXTO_ALHEIO),
-      nota("nota-other-tenant", OTHER_ORG, CONTACT, TEXTO_OUTRO_TENANT, TEXTO_OUTRO_TENANT),
+      note("nota-mine", ORG, CONTACT, TEXTS_DO_TITULAR[0]!, TEXTS_DO_TITULAR[1]!),
+      note("nota-other-contact", ORG, OTHER_CONTACT, TEXT_ALHEIO, TEXT_ALHEIO),
+      note("nota-other-tenant", OTHER_ORG, CONTACT, TEXT_OTHER_TENANT, TEXT_OTHER_TENANT),
     ],
     ai_agent_runs: [
-      // Forma real do serializer (lib/ai/runtime/serialize.ts): por passo
-      // `{ step, text, finish_reason, tool_calls: [{ tool_name, args, result }] }`.
+
+
       run("run-mine", ORG, CONTACT, [
         {
           step: 0,
-          text: TEXTO_DO_MODELO,
+          text: TEXT_TEMPLATE,
           finish_reason: "tool-calls",
           tokens_in: 900,
           tokens_out: 40,
           tool_calls: [
             {
               tool_name: "add_note",
-              args: { text: TEXTOS_DO_TITULAR[0], nome: "Joana Teste" },
+              args: { text: TEXTS_DO_TITULAR[0], nome: "Joana Teste" },
               result: { ok: true },
             },
             {
@@ -179,7 +179,7 @@ beforeEach(() => {
               args: { query: "Joana Teste" },
               result: {
                 contacts: [
-                  { id: OTHER_CONTACT, name: "Maria Terceira", phone: TELEFONE_DE_TERCEIRO, email: EMAIL_DE_TERCEIRO },
+                  { id: OTHER_CONTACT, name: "Maria Terceira", phone: PHONE_OF_THIRD, email: EMAIL_OF_THIRD },
                 ],
               },
             },
@@ -187,76 +187,76 @@ beforeEach(() => {
         },
       ]),
       run("run-other-contact", ORG, OTHER_CONTACT, [
-        { step: 0, tool_calls: [{ tool_name: "internal", args: { text: TEXTO_ALHEIO } }] },
+        { step: 0, tool_calls: [{ tool_name: "internal", args: { text: TEXT_ALHEIO } }] },
       ]),
       run("run-other-tenant", OTHER_ORG, CONTACT, [
-        { step: 0, tool_calls: [{ tool_name: "internal", args: { text: TEXTO_OUTRO_TENANT } }] },
+        { step: 0, tool_calls: [{ tool_name: "internal", args: { text: TEXT_OTHER_TENANT } }] },
       ]),
     ],
     lead_state: [
-      estado("estado-mine", ORG, CONTACT, "ligar segunda", { nivel: "quente", interesse: "premium" }),
-      estado("estado-other-contact", ORG, OTHER_CONTACT, TEXTO_ALHEIO, { nivel: "frio" }),
-      estado("estado-other-tenant", OTHER_ORG, CONTACT, TEXTO_OUTRO_TENANT, { nivel: "medio" }),
+      state("estado-mine", ORG, CONTACT, "ligar segunda", { nivel: "quente", interesse: "premium" }),
+      state("estado-other-contact", ORG, OTHER_CONTACT, TEXT_ALHEIO, { nivel: "frio" }),
+      state("estado-other-tenant", OTHER_ORG, CONTACT, TEXT_OTHER_TENANT, { nivel: "medio" }),
     ],
   };
   mock.admin.mockReturnValue({ from: (table: string) => new ReadQuery(table) });
 });
 
-describe("LGPD: export do titular traz a memória da IA e o estado da lead", () => {
-  it("lead_notes entrega headline+body do titular, sem outro contato nem outro tenant", async () => {
+describe("LGPD: export of the holder brings the AI memory and the status of the lead", () => {
+  it("lead_notes delivers headline+body from the holder, without other contact or another tenant", async () => {
     const payload = await collectExportData(request);
     expect(payload.lead_notes?.map((n) => n.id)).toEqual(["nota-mine"]);
     expect(payload.lead_notes![0]).toEqual(
       expect.objectContaining({
-        headline: TEXTOS_DO_TITULAR[0],
-        body: TEXTOS_DO_TITULAR[1],
+        headline: TEXTS_DO_TITULAR[0],
+        body: TEXTS_DO_TITULAR[1],
       }),
     );
-    expect(JSON.stringify(payload.lead_notes)).toContain(TEXTOS_DO_TITULAR[0]!);
+    expect(JSON.stringify(payload.lead_notes)).toContain(TEXTS_DO_TITULAR[0]!);
     expect(JSON.stringify(payload.lead_notes)).not.toMatch(
-      new RegExp(`${TEXTO_ALHEIO}|${TEXTO_OUTRO_TENANT}`),
+      new RegExp(`${TEXT_ALHEIO}|${TEXT_OTHER_TENANT}`),
     );
     expect(reads.filter((read) => read.table === "lead_notes")).toHaveLength(1);
   });
 
-  // O COLETOR lê os argumentos; o arquivo que o titular recebe os tira (doc 110, 1A — `copiaDoTitular`).
-  it("ai_agent_runs coleta os argumentos de tool_calls do titular, filtrado por org e contato", async () => {
+
+  it("ai_agent_runs collects the holder's tool_calls arguments, filtered by org and contact", async () => {
     const payload = await collectExportData(request);
     expect(payload.ai_agent_runs?.map((r) => r.id)).toEqual(["run-mine"]);
-    expect(JSON.stringify(payload.ai_agent_runs)).toContain(TEXTOS_DO_TITULAR[0]!);
+    expect(JSON.stringify(payload.ai_agent_runs)).toContain(TEXTS_DO_TITULAR[0]!);
     expect(JSON.stringify(payload.ai_agent_runs)).not.toMatch(
-      new RegExp(`${TEXTO_ALHEIO}|${TEXTO_OUTRO_TENANT}|internal`),
+      new RegExp(`${TEXT_ALHEIO}|${TEXT_OTHER_TENANT}|internal`),
     );
     expect(reads.filter((read) => read.table === "ai_agent_runs")).toHaveLength(1);
   });
 
-  it("ai_agent_runs NÃO entrega o resultado das ferramentas nem o texto do modelo (dado de terceiros)", async () => {
+  it("ai_agent_runs DOES NOT deliver the results of the tools or the model text (third party data)", async () => {
     const payload = await collectExportData(request);
     expect(payload.ai_agent_runs![0]!.tool_calls).toEqual([
       {
         step: 0,
         tool_calls: [
-          { tool_name: "add_note", args: { text: TEXTOS_DO_TITULAR[0], nome: "Joana Teste" } },
+          { tool_name: "add_note", args: { text: TEXTS_DO_TITULAR[0], nome: "Joana Teste" } },
           { tool_name: "crm_search_contacts", args: { query: "Joana Teste" } },
         ],
       },
     ]);
     const json = JSON.stringify(payload);
-    expect(json).not.toContain(TELEFONE_DE_TERCEIRO);
-    expect(json).not.toContain(EMAIL_DE_TERCEIRO);
-    expect(json).not.toContain(TEXTO_DO_MODELO);
+    expect(json).not.toContain(PHONE_OF_THIRD);
+    expect(json).not.toContain(EMAIL_OF_THIRD);
+    expect(json).not.toContain(TEXT_TEMPLATE);
   });
 
-  it("run já redigida pela cascata sai como está: só o nome das ferramentas", async () => {
-    const redigido = [{ step: 0, redacted: true, tool_calls: [{ tool_name: "crm_search_contacts" }] }];
-    rows.ai_agent_runs = [run("run-redigida", ORG, CONTACT, redigido)];
+  it("run already written by the cascade comes out as is: just the name of the tools", async () => {
+    const redacted = [{ step: 0, redacted: true, tool_calls: [{ tool_name: "crm_search_contacts" }] }];
+    rows.ai_agent_runs = [run("run-redigida", ORG, CONTACT, redacted)];
     const payload = await collectExportData(request);
     expect(payload.ai_agent_runs).toEqual([
-      expect.objectContaining({ id: "run-redigida", tool_calls: redigido }),
+      expect.objectContaining({ id: "run-redigida", tool_calls: redacted }),
     ]);
   });
 
-  it("lead_state entrega next_action e qualification do titular, filtrado por org e contato", async () => {
+  it("lead_state delivers next_action and qualification of the holder, filtered by org and contact", async () => {
     const payload = await collectExportData(request);
     expect(payload.lead_state?.map((s) => s.id)).toEqual(["estado-mine"]);
     expect(payload.lead_state![0]).toEqual(
@@ -266,23 +266,23 @@ describe("LGPD: export do titular traz a memória da IA e o estado da lead", () 
       }),
     );
     expect(JSON.stringify(payload.lead_state)).not.toMatch(
-      new RegExp(`${TEXTO_ALHEIO}|${TEXTO_OUTRO_TENANT}`),
+      new RegExp(`${TEXT_ALHEIO}|${TEXT_OTHER_TENANT}`),
     );
     expect(reads.filter((read) => read.table === "lead_state")).toHaveLength(1);
   });
 
-  it("os textos plantados aparecem no arquivo gerado (JSON que o worker sobe)", async () => {
+  it("the planted texts appear in the generated file (JSON that the worker uploads)", async () => {
     const payload = await collectExportData(request);
-    // O arquivo que o worker sobe: `copiaDoTitular(data, perfil.codigo)`.
+
     const json = JSON.stringify(copiaDoTitular(payload, "BR"));
-    expect(json).toContain(TEXTOS_DO_TITULAR[0]!);
-    expect(json).toContain(TEXTOS_DO_TITULAR[1]!);
+    expect(json).toContain(TEXTS_DO_TITULAR[0]!);
+    expect(json).toContain(TEXTS_DO_TITULAR[1]!);
     expect(json).toContain('"next_action":"ligar segunda"');
     expect(json).toContain("premium");
-    expect(json).not.toMatch(new RegExp(`${TEXTO_ALHEIO}|${TEXTO_OUTRO_TENANT}`));
+    expect(json).not.toMatch(new RegExp(`${TEXT_ALHEIO}|${TEXT_OTHER_TENANT}`));
   });
 
-  it("sem titular mantém as três seções vazias e não consulta registros pessoais", async () => {
+  it("without owner keeps the three sections empty and does not consult personal records", async () => {
     const payload = await collectExportData({ ...request, contactId: null });
     expect(payload.lead_notes).toEqual([]);
     expect(payload.ai_agent_runs).toEqual([]);

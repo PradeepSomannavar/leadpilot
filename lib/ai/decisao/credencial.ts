@@ -1,4 +1,4 @@
-/** QUAL CHAVE O JEV USA — a regra, sobre linhas já lidas. */
+
 import { ORIGEM_PADRAO, provedorDaCredencial, type OrigemDoJev } from "./origem";
 
 import type { IDS_DE_PROVEDOR_DE_DECISAO } from "@/lib/ai/pontos/provedores";
@@ -17,12 +17,12 @@ export interface LinhaDeCredencial {
  * Chave colada e ainda não conferida não conta: ela não sai para a rede.
  */
 export function credencialEmUsoPeloJev<T extends LinhaDeCredencial>(
-  linhas: readonly T[],
-  origem: OrigemDoJev = ORIGEM_PADRAO,
+  rows: readonly T[],
+  origin: OrigemDoJev = ORIGEM_PADRAO,
 ): T | null {
-  const provedor = provedorDaCredencial(origem);
-  const aptas = linhas.filter(
-    (c) => c.provider === provedor && c.is_active && c.validated_at !== null,
+  const provider = provedorDaCredencial(origin);
+  const eligible = rows.filter(
+    (c) => c.provider === provider && c.is_active && c.validated_at !== null,
   );
-  return aptas.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] ?? null;
+  return eligible.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] ?? null;
 }

@@ -3,28 +3,28 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { countAs, lastLine, sql, writeCountAs } from "./gov-helpers";
 
-const ORG_A = "3229a000-0000-4000-8000-00000000000a";
+const ORG = "3229a000-0000-4000-8000-00000000000a";
 const ORG_B = "3229a000-0000-4000-8000-00000000000b";
-const USER_A = "3229a000-1111-4000-8000-00000000000a";
-const COLEGA_A = "3229a000-1111-4000-8000-0000000000a2";
+const USER = "3229a000-1111-4000-8000-00000000000a";
+const COLLEAGUE = "3229a000-1111-4000-8000-0000000000a2";
 const USER_B = "3229a000-1111-4000-8000-00000000000b";
-const FUNIL_A = "3229a000-2222-4000-8000-00000000000a";
-const FUNIL_B = "3229a000-2222-4000-8000-00000000000b";
-const ETAPA_A = "3229a000-3333-4000-8000-00000000000a";
-const ETAPA_B = "3229a000-3333-4000-8000-00000000000b";
-const LEAD_A = "3229a000-4444-4000-8000-00000000000a";
-const LEAD_DO_COLEGA = "3229a000-4444-4000-8000-0000000000a2";
+const PIPELINEA = "3229a000-2222-4000-8000-00000000000a";
+const PIPELINEB = "3229a000-2222-4000-8000-00000000000b";
+const STAGEA = "3229a000-3333-4000-8000-00000000000a";
+const STAGEB = "3229a000-3333-4000-8000-00000000000b";
+const LEAD = "3229a000-4444-4000-8000-00000000000a";
+const LEAD_OF_COLLEAGUE = "3229a000-4444-4000-8000-0000000000a2";
 const LEAD_B = "3229a000-4444-4000-8000-00000000000b";
-const ANEXO_DO_COLEGA = "3229a000-5555-4000-8000-0000000000a2";
-const ANEXO_B = "3229a000-5555-4000-8000-00000000000b";
+const ATTACHMENT_OF_COLLEAGUE = "3229a000-5555-4000-8000-0000000000a2";
+const ATTACHMENT_B = "3229a000-5555-4000-8000-00000000000b";
 
-const caminho = (org: string, lead: string, arquivo = "3229a000-6666-4000-8000-000000000001.pdf") =>
-  `${org}/leads/${lead}/comprovante/${arquivo}`;
+const path = (org: string, lead: string, file = "3229a000-6666-4000-8000-000000000001.pdf") =>
+  `${org}/leads/${lead}/comprovante/${file}`;
 
-const RESTRICAO = "crm_lead_attachments_storage_path_check";
+const RESTRICTION = "crm_lead_attachments_storage_path_check";
 
-/** stderr do script ('' se passou). */
-function erroDe(script: string): string {
+
+function errorOf(script: string): string {
   try {
     sql(script);
     return "";
@@ -33,19 +33,19 @@ function erroDe(script: string): string {
   }
 }
 
-function comoAuthenticated(user: string, dml: string): string {
+function authenticated(user: string, dml: string): string {
   return `
     set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${user}"}', false);
     ${dml};`;
 }
 
-function insereComo(user: string, lead: string, storagePath: string, fieldKey = "comprovante"): string {
-  return erroDe(
-    comoAuthenticated(
+function insert(user: string, lead: string, storagePath: string, fieldKey = "comprovante"): string {
+  return errorOf(
+    authenticated(
       user,
       `insert into crm_lead_attachments (organization_id, lead_id, field_key, file_name, storage_path)
-         values ('${ORG_A}', '${lead}', '${fieldKey}', 'x.pdf', '${storagePath}')`,
+         values ('${ORG}', '${lead}', '${fieldKey}', 'x.pdf', '${storagePath}')`,
     ),
   );
 }
@@ -53,106 +53,106 @@ function insereComo(user: string, lead: string, storagePath: string, fieldKey = 
 beforeAll(() => {
   sql(`
     insert into auth.users (id, email) values
-      ('${USER_A}', 'anexo-caminho-a@invariant.test'),
-      ('${COLEGA_A}', 'anexo-caminho-a2@invariant.test'),
+      ('${USER}', 'anexo-caminho-a@invariant.test'),
+      ('${COLLEAGUE}', 'anexo-caminho-a2@invariant.test'),
       ('${USER_B}', 'anexo-caminho-b@invariant.test')
       on conflict do nothing;
     insert into organizations (id, slug, legal_name, display_name, settings) values
-      ('${ORG_A}', 'anexo-caminho-a', 'Anexo Caminho A LTDA', 'Anexo Caminho A', jsonb_build_object('visibility_mode', 'own')),
+      ('${ORG}', 'anexo-caminho-a', 'Anexo Caminho A LTDA', 'Anexo Caminho A', jsonb_build_object('visibility_mode', 'own')),
       ('${ORG_B}', 'anexo-caminho-b', 'Anexo Caminho B LTDA', 'Anexo Caminho B', '{}'::jsonb)
       on conflict do nothing;
     insert into user_organizations (user_id, organization_id, role, accepted_at) values
-      ('${USER_A}', '${ORG_A}', 'agent', now()),
-      ('${COLEGA_A}', '${ORG_A}', 'agent', now()),
+      ('${USER}', '${ORG}', 'agent', now()),
+      ('${COLLEAGUE}', '${ORG}', 'agent', now()),
       ('${USER_B}', '${ORG_B}', 'agent', now())
       on conflict do nothing;
     insert into crm_pipelines (id, organization_id, name, slug) values
-      ('${FUNIL_A}', '${ORG_A}', 'Funil A', 'funil-caminho-a'),
-      ('${FUNIL_B}', '${ORG_B}', 'Funil B', 'funil-caminho-b')
+      ('${PIPELINEA}', '${ORG}', 'Funil A', 'funil-caminho-a'),
+      ('${PIPELINEB}', '${ORG_B}', 'Funil B', 'funil-caminho-b')
       on conflict do nothing;
     insert into crm_stages (id, organization_id, pipeline_id, name, slug, position) values
-      ('${ETAPA_A}', '${ORG_A}', '${FUNIL_A}', 'Novo', 'novo', 1000),
-      ('${ETAPA_B}', '${ORG_B}', '${FUNIL_B}', 'Novo', 'novo', 1000)
+      ('${STAGEA}', '${ORG}', '${PIPELINEA}', 'Novo', 'novo', 1000),
+      ('${STAGEB}', '${ORG_B}', '${PIPELINEB}', 'Novo', 'novo', 1000)
       on conflict do nothing;
     insert into crm_leads (id, organization_id, pipeline_id, stage_id, title, owner_user_id) values
-      ('${LEAD_A}', '${ORG_A}', '${FUNIL_A}', '${ETAPA_A}', 'Negócio do A', '${USER_A}'),
-      ('${LEAD_DO_COLEGA}', '${ORG_A}', '${FUNIL_A}', '${ETAPA_A}', 'Negócio do colega', '${COLEGA_A}'),
-      ('${LEAD_B}', '${ORG_B}', '${FUNIL_B}', '${ETAPA_B}', 'Negócio do B', null)
+      ('${LEAD}', '${ORG}', '${PIPELINEA}', '${STAGEA}', 'Negócio do A', '${USER}'),
+      ('${LEAD_OF_COLLEAGUE}', '${ORG}', '${PIPELINEA}', '${STAGEA}', 'Negócio do colega', '${COLLEAGUE}'),
+      ('${LEAD_B}', '${ORG_B}', '${PIPELINEB}', '${STAGEB}', 'Negócio do B', null)
       on conflict do nothing;
   `);
 });
 
 beforeEach(() => {
   sql(`
-    delete from crm_lead_attachments where organization_id in ('${ORG_A}', '${ORG_B}');
+    delete from crm_lead_attachments where organization_id in ('${ORG}', '${ORG_B}');
     insert into crm_lead_attachments (id, organization_id, lead_id, field_key, file_name, storage_path) values
-      ('${ANEXO_DO_COLEGA}', '${ORG_A}', '${LEAD_DO_COLEGA}', 'comprovante', 'colega.pdf',
-       '${caminho(ORG_A, LEAD_DO_COLEGA, `${ANEXO_DO_COLEGA}.pdf`)}'),
-      ('${ANEXO_B}', '${ORG_B}', '${LEAD_B}', 'comprovante', 'b.pdf',
-       '${caminho(ORG_B, LEAD_B, `${ANEXO_B}.pdf`)}');
+      ('${ATTACHMENT_OF_COLLEAGUE}', '${ORG}', '${LEAD_OF_COLLEAGUE}', 'comprovante', 'colega.pdf',
+       '${path(ORG, LEAD_OF_COLLEAGUE, `${ATTACHMENT_OF_COLLEAGUE}.pdf`)}'),
+      ('${ATTACHMENT_B}', '${ORG_B}', '${LEAD_B}', 'comprovante', 'b.pdf',
+       '${path(ORG_B, LEAD_B, `${ATTACHMENT_B}.pdf`)}');
   `);
 });
 
-describe("crm_lead_attachments — o caminho fica preso à linha", () => {
-  it("controle positivo: o caminho do próprio negócio grava", () => {
+describe("crm_lead_attachments — the path is attached to the line", () => {
+  it("positive control: the path of own business records", () => {
     expect(
       writeCountAs(
-        USER_A,
+        USER,
         `insert into crm_lead_attachments (organization_id, lead_id, field_key, file_name, storage_path)
-           values ('${ORG_A}', '${LEAD_A}', 'comprovante', 'x.pdf', '${caminho(ORG_A, LEAD_A)}')`,
+           values ('${ORG}', '${LEAD}', 'comprovante', 'x.pdf', '${path(ORG, LEAD)}')`,
       ),
     ).toBe(1);
   });
 
-  it("caminho de outra organização é recusado", () => {
-    expect(insereComo(USER_A, LEAD_A, caminho(ORG_B, LEAD_B, `${ANEXO_B}.pdf`))).toContain(RESTRICAO);
+  it("path from another organization is refused", () => {
+    expect(insert(USER, LEAD, path(ORG_B, LEAD_B, `${ATTACHMENT_B}.pdf`))).toContain(RESTRICTION);
   });
 
-  it("caminho de outro negócio da mesma organização é recusado", () => {
-    expect(insereComo(USER_A, LEAD_A, caminho(ORG_A, LEAD_DO_COLEGA, `${ANEXO_DO_COLEGA}.pdf`))).toContain(RESTRICAO);
+  it("path from another business of the same organization is refused", () => {
+    expect(insert(USER, LEAD, path(ORG, LEAD_OF_COLLEAGUE, `${ATTACHMENT_OF_COLLEAGUE}.pdf`))).toContain(RESTRICTION);
   });
 
-  it("caminho de outro campo, ou que sai do prefixo por segmento, é recusado", () => {
-    expect(insereComo(USER_A, LEAD_A, `${ORG_A}/leads/${LEAD_A}/outro/a.pdf`)).toContain(RESTRICAO);
+  it("path from another field, or that leaves the prefix by segment, is refused", () => {
+    expect(insert(USER, LEAD, `${ORG}/leads/${LEAD}/outro/a.pdf`)).toContain(RESTRICTION);
     expect(
-      insereComo(USER_A, LEAD_A, `${ORG_A}/leads/${LEAD_A}/comprovante/../../../${ORG_B}/leads/${LEAD_B}/comprovante/${ANEXO_B}.pdf`),
-    ).toContain(RESTRICAO);
-    expect(insereComo(USER_A, LEAD_A, `${ORG_A}/leads/${LEAD_A}/comprovante/..`)).toContain(RESTRICAO);
-    expect(insereComo(USER_A, LEAD_A, `${ORG_A}/leads/${LEAD_A}/x/y/a.pdf`, "x/y")).toContain(RESTRICAO);
+      insert(USER, LEAD, `${ORG}/leads/${LEAD}/comprovante/../../../${ORG_B}/leads/${LEAD_B}/comprovante/${ATTACHMENT_B}.pdf`),
+    ).toContain(RESTRICTION);
+    expect(insert(USER, LEAD, `${ORG}/leads/${LEAD}/comprovante/..`)).toContain(RESTRICTION);
+    expect(insert(USER, LEAD, `${ORG}/leads/${LEAD}/x/y/a.pdf`, "x/y")).toContain(RESTRICTION);
   });
 
-  it("o caminho não muda depois de gravado — nem para quem ignora a RLS", () => {
-    const outro = caminho(ORG_A, LEAD_DO_COLEGA, "3229a000-6666-4000-8000-000000000002.pdf");
-    expect(erroDe(`update crm_lead_attachments set storage_path = '${outro}' where id = '${ANEXO_DO_COLEGA}';`)).toContain(
+  it("the path does not change after it is recorded — not even for those who ignore RLS", () => {
+    const other = path(ORG, LEAD_OF_COLLEAGUE, "3229a000-6666-4000-8000-000000000002.pdf");
+    expect(errorOf(`update crm_lead_attachments set storage_path = '${other}' where id = '${ATTACHMENT_OF_COLLEAGUE}';`)).toContain(
       "não muda depois de gravado",
     );
-    // controle: o resto da linha continua alterável.
-    expect(erroDe(`update crm_lead_attachments set file_name = 'renomeado.pdf' where id = '${ANEXO_DO_COLEGA}';`)).toBe("");
+
+    expect(errorOf(`update crm_lead_attachments set file_name = 'renomeado.pdf' where id = '${ATTACHMENT_OF_COLLEAGUE}';`)).toBe("");
   });
 });
 
-describe("crm_lead_attachments — escopo do negócio pai", () => {
-  it("no modo 'só os seus', o agent não lê anexo de negócio do colega; o dono lê", () => {
-    expect(countAs(USER_A, `select count(*) from crm_lead_attachments where id = '${ANEXO_DO_COLEGA}';`)).toBe(0);
-    expect(countAs(COLEGA_A, `select count(*) from crm_lead_attachments where id = '${ANEXO_DO_COLEGA}';`)).toBe(1);
+describe("crm_lead_attachments — parent business scope", () => {
+  it("in 'only yours' mode, the agent does not read a colleague's business attachment; the owner reads", () => {
+    expect(countAs(USER, `select count(*) from crm_lead_attachments where id = '${ATTACHMENT_OF_COLLEAGUE}';`)).toBe(0);
+    expect(countAs(COLLEAGUE, `select count(*) from crm_lead_attachments where id = '${ATTACHMENT_OF_COLLEAGUE}';`)).toBe(1);
   });
 
-  it("nem anexa nem apaga no negócio do colega", () => {
+  it("neither attaches nor deletes in colleague's business", () => {
     expect(
       writeCountAs(
-        USER_A,
+        USER,
         `insert into crm_lead_attachments (organization_id, lead_id, field_key, file_name, storage_path)
-           values ('${ORG_A}', '${LEAD_DO_COLEGA}', 'comprovante', 'x.pdf', '${caminho(ORG_A, LEAD_DO_COLEGA)}')`,
+           values ('${ORG}', '${LEAD_OF_COLLEAGUE}', 'comprovante', 'x.pdf', '${path(ORG, LEAD_OF_COLLEAGUE)}')`,
       ),
     ).toBe(0);
-    expect(writeCountAs(USER_A, `delete from crm_lead_attachments where id = '${ANEXO_DO_COLEGA}'`)).toBe(0);
-    expect(lastLine(sql(`select count(*) from crm_lead_attachments where id = '${ANEXO_DO_COLEGA}';`))).toBe("1");
+    expect(writeCountAs(USER, `delete from crm_lead_attachments where id = '${ATTACHMENT_OF_COLLEAGUE}'`)).toBe(0);
+    expect(lastLine(sql(`select count(*) from crm_lead_attachments where id = '${ATTACHMENT_OF_COLLEAGUE}';`))).toBe("1");
   });
 });
 
 describe("crm_lead_attachments — reaplicar o baseline", () => {
-  // Só as PERMISSIVAS somam (OR); as restritivas do modo suporte (support_write_*) só cortam.
-  it("as policies permissivas com nomes antigos saem; ficam só as atuais", () => {
+
+  it("permissive policies with old names are out; only the current ones remain", () => {
     sql(`
       drop policy if exists tenant_isolation_crm_lead_attachments_all on public.crm_lead_attachments;
       drop policy if exists crm_lead_attachments_tenant_isolate on public.crm_lead_attachments;
@@ -163,10 +163,10 @@ describe("crm_lead_attachments — reaplicar o baseline", () => {
     `);
 
     const baseline = readFileSync("supabase/baseline.sql", "utf8");
-    const inicio = baseline.indexOf("-- ---- anexos do campo `file` do negócio (migration 0731");
-    expect(inicio).toBeGreaterThan(-1);
-    const fim = baseline.indexOf("\n-- ---- ", inicio + 1);
-    sql(baseline.slice(inicio, fim));
+    const start = baseline.indexOf("-- ---- anexos do campo `file` do negócio (migration 0731");
+    expect(start).toBeGreaterThan(-1);
+    const end = baseline.indexOf("\n-- ---- ", start + 1);
+    sql(baseline.slice(start, end));
 
     expect(
       sql(
@@ -174,7 +174,7 @@ describe("crm_lead_attachments — reaplicar o baseline", () => {
           where schemaname = 'public' and tablename = 'crm_lead_attachments' and permissive = 'PERMISSIVE';`,
       ),
     ).toBe("tenant_isolation_crm_lead_attachments_select,tenant_isolation_crm_lead_attachments_write");
-    // e a restrição continua de pé depois da reaplicação.
-    expect(insereComo(USER_A, LEAD_A, caminho(ORG_B, LEAD_B, `${ANEXO_B}.pdf`))).toContain(RESTRICAO);
+
+    expect(insert(USER, LEAD, path(ORG_B, LEAD_B, `${ATTACHMENT_B}.pdf`))).toContain(RESTRICTION);
   });
 });

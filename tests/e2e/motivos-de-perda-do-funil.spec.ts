@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA =
+const EVIDENCE =
   process.env.E2E_EVIDENCIA_PERDA ?? path.join(process.cwd(), "evidence/motivos-de-perda-do-funil");
 
 interface Creds {
@@ -23,43 +23,41 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 });
 
 let creds: Creds;
-const SUFIXO = `${Date.now()}`.slice(-7);
-const NOME_DO_FUNIL = `Perda E2E ${SUFIXO}`;
-const TITULO = `Perda ${SUFIXO} card`;
-/** Os motivos DESTE funil. Nenhum deles é canônico — é isso que os distingue. */
-const MOTIVOS = ["No budget", "Fora do perfil"];
+const SUFFIX = `${Date.now()}`.slice(-7);
+const NAME_OF_PIPELINE = `Perda E2E ${SUFFIX}`;
+const TITULO = `Perda ${SUFFIX} card`;
+const REASONS = ["No budget", "Fora do perfil"];
 
 let pipelineId = "";
-let etapaAbertaId = "";
+let stageOpenId = "";
 let leadId = "";
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-async function captura(page: Page, nome: string): Promise<void> {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
+async function capture(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`), fullPage: true });
 }
 
-/** As VALUES dos rádios — o valor é o contrato com o servidor, o rótulo não. */
-async function valoresOferecidos(page: Page): Promise<string[]> {
+async function valuesOffered(page: Page): Promise<string[]> {
   return page.locator('input[name="lost-reason"]').evaluateAll((els) =>
     els.map((el) => (el as HTMLInputElement).value),
   );
 }
 
-async function limparFixtures(): Promise<void> {
-  const { data } = await admin
+async function cleanFixtures(): Promise<void> {
+  const { data: date } = await admin
     .from("crm_pipelines")
     .select("id")
     .eq("organization_id", creds.org_id)
     .like("name", "Perda E2E %");
-  const ids = ((data ?? []) as { id: string }[]).map((p) => p.id);
+  const ids = ((date ?? []) as { id: string }[]).map((p) => p.id);
   if (ids.length === 0) return;
   await admin.from("crm_lead_activities").delete().in("pipeline_id", ids);
   await admin.from("crm_leads").delete().in("pipeline_id", ids);
@@ -67,7 +65,7 @@ async function limparFixtures(): Promise<void> {
   await admin.from("crm_pipelines").delete().in("id", ids);
 }
 
-test.describe("Janela de perder — os motivos são os do funil", () => {
+test.describe("Missing window — the reasons are those of the funnel", () => {
   test.describe.configure({ timeout: 240_000 });
 
   test.beforeAll(async () => {
@@ -75,64 +73,62 @@ test.describe("Janela de perder — os motivos são os do funil", () => {
       execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
     }
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-    await limparFixtures();
+    await cleanFixtures();
 
-    const { data: funil, error: erroFunil } = await admin
+    const { data: pipeline, error: errorPipeline } = await admin
       .from("crm_pipelines")
       .insert({
         organization_id: creds.org_id,
-        name: NOME_DO_FUNIL,
-        slug: `perda-e2e-${SUFIXO}`,
-        // O cadastro que a janela tem de ler. É o MESMO caminho da tela de
-        // Funis: aquela tela grava exatamente esta chave.
-        settings: { lost_reasons: MOTIVOS },
+        name: NAME_OF_PIPELINE,
+        slug: `perda-e2e-${SUFFIX}`,
+        settings: { lost_reasons: REASONS },
       })
       .select("id")
       .single();
-    if (erroFunil) throw new Error(`funil: ${erroFunil.message}`);
-    pipelineId = (funil as { id: string }).id;
+    if (errorPipeline) throw new Error(`funil: ${errorPipeline.message}`);
+    pipelineId = (pipeline as { id: string }).id;
 
-    for (const [nome, posicao, perda] of [
+    for (const [name, position, loss] of [
       ["Open", 1000, false],
       ["Lost", 2000, true],
     ] as [string, number, boolean][]) {
-      const { data, error } = await admin
+      const { data: date, error } = await admin
         .from("crm_stages")
         .insert({
           organization_id: creds.org_id,
           pipeline_id: pipelineId,
-          name: nome,
-          slug: `${nome.toLowerCase()}-${SUFIXO}`,
-          position: posicao,
-          is_lost: perda,
+          name: name,
+          slug: `${name.toLowerCase()}-${SUFFIX}`,
+          position: position,
+          is_lost: loss,
         })
         .select("id")
         .single();
-      if (error) throw new Error(`etapa ${nome}: ${error.message}`);
-      if (nome === "Open") etapaAbertaId = (data as { id: string }).id;
+      if (error) throw new Error(`etapa ${name}: ${error.message}`);
+      if (name === "Open") stageOpenId = (date as { id: string }).id;
     }
 
-    const { data: lead, error: erroLead } = await admin
+    const { data: lead, error: errorLead } = await admin
       .from("crm_leads")
       .insert({
         organization_id: creds.org_id,
         pipeline_id: pipelineId,
-        stage_id: etapaAbertaId,
+        stage_id: stageOpenId,
         title: TITULO,
         position_in_stage: 1000,
         source: "manual",
       })
       .select("id")
       .single();
-    if (erroLead) throw new Error(`lead: ${erroLead.message}`);
+    if (errorLead) throw new Error(`lead: ${errorLead.message}`);
     leadId = (lead as { id: string }).id;
   });
 
   test.afterAll(async () => {
-    await limparFixtures();
+    await cleanFixtures();
   });
 
-  test("a janela oferece os motivos do funil, recusa o que o banco negaria e grava o escolhido", async ({
+  test("the window offers the reasons for the funnel, refuses what the bank would deny and records the chosen one", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email, creds.password);
@@ -143,49 +139,43 @@ test.describe("Janela de perder — os motivos são os do funil", () => {
     await page.getByRole("menuitem", { name: "Mark as lost" }).click();
     await expect(page.getByText("Mark as lost").last()).toBeVisible();
 
-    // ── 1. A LISTA É A DO FUNIL ────────────────────────────────────────────
     expect(
-      await valoresOferecidos(page),
+      await valuesOffered(page),
       "a janela tem de oferecer os motivos DESTE funil, mais o escape 'Outro'",
-    ).toEqual([...MOTIVOS, "other"]);
-    // O padrão do produto não pode sobrar: motivo que o funil não tem é 22023.
+    ).toEqual([...REASONS, "other"]);
     await expect(page.getByText("Payment failed")).toHaveCount(0);
-    await captura(page, "01-motivos-do-funil");
+    await capture(page, "01-motivos-do-funil");
 
-    // ── 2. "OUTRO" RECUSA ANTES DO CLIQUE, E DIZ ONDE CADASTRAR ────────────
     await page.locator('input[name="lost-reason"][value="other"]').check();
     await expect(
       page.getByText(/cadastre em CRM › Ver tudo em CRM › Etapas do funil/),
       "sem esta frase, 'Outro' é beco sem saída: recusa todo texto novo e não diz onde se cadastra um",
     ).toBeVisible();
 
-    const confirmar = page.getByRole("button", { name: "Confirm" });
-    await expect(confirmar, "'Outro' sem detalhe é o escape que o servidor aceita").toBeEnabled();
+    const confirm = page.getByRole("button", { name: "Confirm" });
+    await expect(confirm, "'Outro' sem detalhe é o escape que o servidor aceita").toBeEnabled();
 
     await page.getByLabel(/Detalhe \(opcional\)/).fill("Cliente mudou de ideia");
     await expect(page.getByRole("alert")).toHaveText(
       "That loss reason isn't on this pipeline's list — choose one of the configured reasons.",
     );
-    await expect(confirmar, "texto fora da lista é o que o trigger recusa").toBeDisabled();
-    await captura(page, "02-outro-recusado");
+    await expect(confirm, "texto fora da lista é o que o trigger recusa").toBeDisabled();
+    await capture(page, "02-outro-recusado");
 
-    // ── 3. O MOTIVO ESCOLHIDO CHEGA AO BANCO ───────────────────────────────
-    await page.locator(`input[name="lost-reason"][value="${MOTIVOS[1]}"]`).check();
-    const resposta = page.waitForResponse(
+    await page.locator(`input[name="lost-reason"][value="${REASONS[1]}"]`).check();
+    const response = page.waitForResponse(
       (r) => r.url().includes(`/leads/${leadId}/lose`) && r.request().method() === "POST",
     );
-    await confirmar.click();
-    const r = await resposta;
+    await confirm.click();
+    const r = await response;
     expect(r.status(), "o trigger aceita o valor que a tela ofereceu").toBe(200);
 
-    // A PROVA É NO BANCO. Toast não é persistência, e o 22023 que esta issue
-    // fecha acontecia DEPOIS do 200 da tela em versões antigas.
-    const { data } = await admin
+    const { data: date } = await admin
       .from("crm_leads")
       .select("lost_reason, status")
       .eq("id", leadId)
       .single();
-    expect(data).toMatchObject({ lost_reason: MOTIVOS[1], status: "lost" });
-    await captura(page, "03-perdido-com-o-motivo-do-funil");
+    expect(date).toMatchObject({ lost_reason: REASONS[1], status: "lost" });
+    await capture(page, "03-perdido-com-o-motivo-do-funil");
   });
 });

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseServiceBoundary, type ServiceBoundary } from "./fronteira";
 
-/** Mensagem persistida é a origem; nenhum fallback para a conversa atual. */
+
 export async function serviceFromMessage(
   admin: SupabaseClient,
   org: string,

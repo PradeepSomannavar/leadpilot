@@ -39,7 +39,6 @@ export function useMessagesRealtime(conversationId: string | null) {
     },
     getNextPageParam: (last) =>
       last.meta?.has_more && last.meta.cursor ? last.meta.cursor : undefined,
-    /** Voltar para a aba RESSINCRONIZA — aqui, e não no padrão global. */
     refetchOnWindowFocus: true,
   });
 
@@ -48,7 +47,7 @@ export function useMessagesRealtime(conversationId: string | null) {
     agendarRecargaDasConversas(qc);
   }, [qc, conversationId]);
 
-  const { status: realtimeStatus, ultimaEntrega } = useRealtimeChannel({
+  const { status: realtimeStatus, ultimaEntrega: lastDelivery } = useRealtimeChannel({
     name: conversationId ? `messages-${conversationId}` : "messages-disabled",
     postgresChanges: conversationId
       ? {
@@ -62,16 +61,15 @@ export function useMessagesRealtime(conversationId: string | null) {
     enabled: !!conversationId,
   });
 
-  /** A REDE DE SEGURANÇA da conversa aberta. */
-  const seguranca = useRefetchDeSeguranca<{ pages: MessagesResponse[] }>({
+  const security = useRefetchDeSeguranca<{ pages: MessagesResponse[] }>({
     queryKey,
     assinatura: (d) => {
       const msgs = d?.pages.flatMap((p) => p.data) ?? [];
       return `${msgs.length}:${msgs[0]?.id ?? ""}`;
     },
-    ultimaEntrega,
+    ultimaEntrega: lastDelivery,
     enabled: !!conversationId,
   });
 
-  return { ...query, realtimeStatus, seguranca };
+  return { ...query, realtimeStatus, seguranca: security };
 }

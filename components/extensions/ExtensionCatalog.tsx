@@ -237,10 +237,6 @@ export function CatalogAdmission({
   );
 }
 
-/**
- * A relação entre uma entrada do catálogo e o que já está instalado. A identidade casa por
- * catálogo + publicador + nome:
- */
 export type CatalogIdentityState =
   | { kind: "absent" }
   | {
@@ -270,9 +266,7 @@ export function CatalogExtensionCard({
   identity: CatalogIdentityState;
   blockedReason?: string;
   busy: boolean;
-  /** Há preparação desta identidade em curso (de outra pessoa, ou um pedido anterior desta aba). */
   preparationInProgress?: boolean;
-  /** Recebe a revisão da instalação que esta tela exibiu (`null` quando não havia linha). */
   onInstall: (expectedInstallationRevision: number | null) => void;
 }) {
   const t = useT();
@@ -280,7 +274,7 @@ export function CatalogExtensionCard({
   const [confirming, setConfirming] = useState(false);
   const Icon = ICONS[entry.display.icon];
   const title = localize(entry.display.title, locale).text;
-  const identidade = `${entry.publisher}-${entry.name}-${entry.version}`;
+  const identityLocal = `${entry.publisher}-${entry.name}-${entry.version}`;
   const installed = identity.kind === "installed" ? identity : null;
   const sameVersion = installed?.version === entry.version;
   const upgrade = installed ? compararVersoes(entry.version, installed.version) > 0 : false;
@@ -302,7 +296,7 @@ export function CatalogExtensionCard({
   return (
     <Card
       className="flex h-full flex-col p-5"
-      data-testid={`extension-catalog-${identidade}`}
+      data-testid={`extension-catalog-${identityLocal}`}
     >
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border bg-surface-elevated text-muted-foreground">
@@ -337,18 +331,15 @@ export function CatalogExtensionCard({
           </div>
         ) : null}
         <div className="flex justify-between gap-3">
-          {/* A lista de portas é o que a pessoa tem para decidir ANTES de instalar. Era uma
-              string fixa — "Abre Tarefas" aparecia para qualquer extensão, inclusive as que
-              não abrem Tarefas. Agora sai das permissões do próprio pacote. */}
           <dt className="text-muted-foreground">{t("What it opens")}</dt>
           <dd className="text-right">{portasLegiveis(entry.permissions, t)}</dd>
         </div>
       </dl>
       {entry.tags && entry.tags.length > 0 ? (
         <ul className="mt-3 flex flex-wrap gap-1.5" aria-label={t("Tags")}>
-          {entry.tags.map((etiqueta) => (
-            <li key={etiqueta}>
-              <Badge variant="neutral">{etiqueta}</Badge>
+          {entry.tags.map((tag) => (
+            <li key={tag}>
+              <Badge variant="neutral">{tag}</Badge>
             </li>
           ))}
         </ul>
@@ -381,7 +372,7 @@ export function CatalogExtensionCard({
               </p>
             ) : null}
             <Button
-              data-testid={`extension-install-${identidade}`}
+              data-testid={`extension-install-${identityLocal}`}
               className="w-full sm:w-auto"
               disabled={busy || actionsDisabled || preparationInProgress}
               onClick={() => (confirmable ? setConfirming(true) : onInstall(expectedRevision))}
@@ -396,7 +387,7 @@ export function CatalogExtensionCard({
             {preparationInProgress ? (
               <p
                 className="mt-2 text-xs text-muted-foreground"
-                data-testid={`extension-catalog-preparing-${identidade}`}
+                data-testid={`extension-catalog-preparing-${identityLocal}`}
               >
                 {t(
                   "There's a preparation for this extension in progress. Track or cancel the request in Recent activity.",
@@ -419,7 +410,7 @@ export function CatalogExtensionCard({
       </div>
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent data-testid={`extension-install-dialog-${identidade}`}>
+        <AlertDialogContent data-testid={`extension-install-dialog-${identityLocal}`}>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {installed
@@ -466,10 +457,9 @@ export function CatalogExtensionCard({
             </AlertDialogDescription>
           </AlertDialogHeader>
           {preparationInProgress || actionsDisabled ? (
-            // O motivo tem de estar DENTRO do diálogo: o que está na tela atrás dele não é lido.
             <p
               className="text-xs text-muted-foreground"
-              data-testid={`extension-install-blocked-${identidade}`}
+              data-testid={`extension-install-blocked-${identityLocal}`}
             >
               {preparationInProgress
                 ? t(
@@ -482,9 +472,7 @@ export function CatalogExtensionCard({
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              data-testid={`extension-install-confirm-${identidade}`}
-              // Um diálogo aberto antes de a preparação aparecer não pode confirmar o que o banco
-              // recusa: a recarga de 3 s traz o recibo e o botão fecha a porta.
+              data-testid={`extension-install-confirm-${identityLocal}`}
               disabled={busy || actionsDisabled || preparationInProgress}
               onClick={() => onInstall(expectedRevision)}
             >

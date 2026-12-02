@@ -1,6 +1,6 @@
 import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
 
-/** CONDIÇÃO POR DATA RELATIVA — "o período de teste terminou?". */
+
 
 export const OPS_DE_DATA = ["passou_ha", "falta_para"] as const;
 export type OpDeData = (typeof OPS_DE_DATA)[number];
@@ -9,80 +9,77 @@ export function ehOpDeData(op: string): op is OpDeData {
   return (OPS_DE_DATA as readonly string[]).includes(op);
 }
 
-/** Um dia de calendário, sem hora e sem fuso — a única forma que se compara aqui. */
-interface Dia {
+
+interface Day {
   ano: number;
   mes: number;
   dia: number;
 }
 
-/** `YYYY-MM-DD` no começo do valor; aceita ISO com hora (`2026-10-15T12:00:00Z`). */
+
 const DATA_RX = /^(\d{4})-(\d{2})-(\d{2})/;
 
-/** O dia que o valor guardado representa, ou `null` quando ele não é uma data. */
-export function diaDoValor(valor: unknown): Dia | null {
-  if (valor instanceof Date) {
-    if (Number.isNaN(valor.getTime())) return null;
-    return { ano: valor.getUTCFullYear(), mes: valor.getUTCMonth() + 1, dia: valor.getUTCDate() };
+
+export function diaDoValor(valueLocal: unknown): Day | null {
+  if (valueLocal instanceof Date) {
+    if (Number.isNaN(valueLocal.getTime())) return null;
+    return { ano: valueLocal.getUTCFullYear(), mes: valueLocal.getUTCMonth() + 1, dia: valueLocal.getUTCDate() };
   }
-  if (typeof valor !== "string") return null;
-  const m = DATA_RX.exec(valor.trim());
+  if (typeof valueLocal !== "string") return null;
+  const m = DATA_RX.exec(valueLocal.trim());
   if (!m) return null;
-  const ano = Number(m[1]);
-  const mes = Number(m[2]);
-  const dia = Number(m[3]);
-  const reconstruido = new Date(Date.UTC(ano, mes - 1, dia));
+  const yearLocal = Number(m[1]);
+  const monthLocal = Number(m[2]);
+  const dayLocal = Number(m[3]);
+  const reconstructed = new Date(Date.UTC(yearLocal, monthLocal - 1, dayLocal));
   if (
-    reconstruido.getUTCFullYear() !== ano ||
-    reconstruido.getUTCMonth() + 1 !== mes ||
-    reconstruido.getUTCDate() !== dia
+    reconstructed.getUTCFullYear() !== yearLocal ||
+    reconstructed.getUTCMonth() + 1 !== monthLocal ||
+    reconstructed.getUTCDate() !== dayLocal
   ) {
     return null;
   }
-  return { ano, mes, dia };
+  return { ano: yearLocal, mes: monthLocal, dia: dayLocal };
 }
 
-/** O dia de calendário de `agora` no fuso pedido. Fuso inválido cai no padrão — nunca lança. */
-export function diaNoFuso(agora: Date, fuso: string | null | undefined): Dia {
-  const emVigor = fuso && fusoValido(fuso) ? fuso : FUSO_PADRAO;
-  const partes = new Intl.DateTimeFormat("en-CA", {
-    timeZone: emVigor,
+
+export function diaNoFuso(now: Date, timeZoneLocal: string | null | undefined): Day {
+  const inEffect = timeZoneLocal && fusoValido(timeZoneLocal) ? timeZoneLocal : FUSO_PADRAO;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: inEffect,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).formatToParts(agora);
-  const ler = (tipo: string) => Number(partes.find((p) => p.type === tipo)?.value ?? NaN);
-  return { ano: ler("year"), mes: ler("month"), dia: ler("day") };
+  }).formatToParts(now);
+  const read = (typeLocal: string) => Number(parts.find((p) => p.type === typeLocal)?.value ?? NaN);
+  return { ano: read("year"), mes: read("month"), dia: read("day") };
 }
 
-/** Dias inteiros de `de` até `para` — âncora UTC nos dois lados, então horário de verão não entra na conta. */
-function diasEntre(de: Dia, para: Dia): number {
-  const a = Date.UTC(de.ano, de.mes - 1, de.dia);
-  const b = Date.UTC(para.ano, para.mes - 1, para.dia);
+
+function daysBetween(of: Day, forValue: Day): number {
+  const a = Date.UTC(of.ano, of.mes - 1, of.dia);
+  const b = Date.UTC(forValue.ano, forValue.mes - 1, forValue.dia);
   return Math.round((b - a) / 86_400_000);
 }
 
-/**
- * A condição por data, avaliada. **Nunca devolve `true` sem data legível** —
- * ver a seção de ausência no cabeçalho.
- */
-export function avaliarDataRelativa(entrada: {
+
+export function avaliarDataRelativa(input: {
   valor: unknown;
   op: OpDeData;
   dias: unknown;
   agora: Date;
   fuso: string | null | undefined;
 }): boolean {
-  const dia = diaDoValor(entrada.valor);
-  if (!dia) return false;
+  const dayLocal2 = diaDoValor(input.valor);
+  if (!dayLocal2) return false;
 
-  const dias = typeof entrada.dias === "number" ? entrada.dias : Number(entrada.dias);
-  if (!Number.isFinite(dias) || dias < 0) return false;
+  const days = typeof input.dias === "number" ? input.dias : Number(input.dias);
+  if (!Number.isFinite(days) || days < 0) return false;
 
-  // Positivo = a data está no futuro; negativo = já passou.
-  const distancia = diasEntre(diaNoFuso(entrada.agora, entrada.fuso), dia);
 
-  // `>= 0` com `dias = 0` é o que faz "termina hoje" contar como terminado.
-  if (entrada.op === "passou_ha") return -distancia >= dias;
-  return distancia >= dias;
+  const distance = daysBetween(diaNoFuso(input.agora, input.fuso), dayLocal2);
+
+
+  if (input.op === "passou_ha") return -distance >= days;
+  return distance >= days;
 }

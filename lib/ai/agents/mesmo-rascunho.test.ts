@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mesmoRascunho, textoEstavel } from "./mesmo-rascunho";
 
-const rascunhoDaTela = {
+const screenDraft = {
   system_prompt: "Você é o pré-vendas.",
   handoff_keywords: ["falar com humano", "pessoa real"],
   trigger_config: {
@@ -12,38 +12,38 @@ const rascunhoDaTela = {
   followup: { enabled: false, flow_pointer_ids: [] },
 };
 
-describe("o botão Publicar depois de salvar", () => {
-  it("a ordem das chaves que o jsonb devolve não conta como edição", () => {
-    const comoOBancoDevolve = {
-      ...rascunhoDaTela,
+describe("the Publish button after saving", () => {
+  it("jsonb key order does not count as an edit", () => {
+    const asDatabaseReturns = {
+      ...screenDraft,
       trigger_config: {
         concurrency: "one_per_conversation",
         events: ["message"],
         filters: { ignore_self: true, keyword_regex: null, ignore_groups: true },
       },
     };
-    expect(mesmoRascunho(rascunhoDaTela, comoOBancoDevolve)).toBe(true);
+    expect(mesmoRascunho(screenDraft, asDatabaseReturns)).toBe(true);
   });
 
-  it("campo que o servidor completa com null não conta como edição", () => {
-    const depoisDeSalvar = {
-      ...rascunhoDaTela,
+  it("a field completed with null by the server does not count as an edit", () => {
+    const afterSaving = {
+      ...screenDraft,
       followup: { enabled: false, flow_pointer_ids: [], send_window: null },
     };
-    expect(mesmoRascunho(rascunhoDaTela, depoisDeSalvar)).toBe(true);
+    expect(mesmoRascunho(screenDraft, afterSaving)).toBe(true);
   });
 
-  it("mudar o prompt continua sendo edição — a régua não virou 'tudo igual'", () => {
-    const editado = { ...rascunhoDaTela, system_prompt: "Você é o pós-venda." };
-    expect(mesmoRascunho(rascunhoDaTela, editado)).toBe(false);
+  it("changing the prompt still counts as an edit: comparison has not become always equal", () => {
+    const edited = { ...screenDraft, system_prompt: "Você é o pós-venda." };
+    expect(mesmoRascunho(screenDraft, edited)).toBe(false);
   });
 
-  it("a ordem das capacidades é conteúdo, não ruído de serialização", () => {
-    const invertido = { ...rascunhoDaTela, handoff_keywords: ["pessoa real", "falar com humano"] };
-    expect(mesmoRascunho(rascunhoDaTela, invertido)).toBe(false);
+  it("capability order is content, not serialization noise", () => {
+    const reversed = { ...screenDraft, handoff_keywords: ["pessoa real", "falar com humano"] };
+    expect(mesmoRascunho(screenDraft, reversed)).toBe(false);
   });
 
-  it("o texto canônico é estável entre chamadas", () => {
-    expect(textoEstavel(rascunhoDaTela)).toBe(textoEstavel({ ...rascunhoDaTela }));
+  it("canonical text is stable across calls", () => {
+    expect(textoEstavel(screenDraft)).toBe(textoEstavel({ ...screenDraft }));
   });
 });

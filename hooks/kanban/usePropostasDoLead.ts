@@ -16,10 +16,6 @@ export interface PropostaDoLead {
   created_at: string;
 }
 
-/**
- * N1 — lista COMPLETA das propostas de um negócio, para a seção "Propostas"
- * do dossiê.
- */
 export function usePropostasDoLead(leadId: string, enabled = true) {
   return useQuery({
     queryKey: ["proposals", "por-lead", leadId],

@@ -14,7 +14,7 @@ import { TAREFA_DO_CLIMA, TAREFA_DO_ROTEADOR } from "@/lib/ai/decisao/tarefas";
 import { EXPLICACAO_DA_ORIGEM } from "@/lib/ai/pontos/resolver";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-const TEXTOS = [
+const TEXTS = [
   ...Object.values(O_QUE_FAZER_DO_JEV),
   ...Object.values(AVISO_DO_JEV),
   EXPLICACAO_DA_ORIGEM.jev,
@@ -28,61 +28,61 @@ const TEXTOS = [
   ...Object.values(AO_EXCLUIR_A_CHAVE_DO_JEV),
 ];
 
-describe("textos do Jev para quem opera", () => {
-  it("a varredura enxerga os textos (controle positivo)", () => {
-    expect(TEXTOS.length).toBeGreaterThanOrEqual(13);
+describe("Jev operator-facing text", () => {
+  it("the scan sees the text (positive control)", () => {
+    expect(TEXTS.length).toBeGreaterThanOrEqual(13);
   });
 
 
-  it("nenhum texto fala a língua do engenheiro", () => {
-    const jargao = /\b(400|401|402|403|422|429|5\d\d|HTTP|status|timeout|token|prompt|API|score|provider|JSON)\b/i;
-    expect(TEXTOS.filter((t) => jargao.test(t))).toEqual([]);
+  it("no text uses engineering jargon", () => {
+    const jargon = /\b(400|401|402|403|422|429|5\d\d|HTTP|status|timeout|token|prompt|API|score|provider|JSON)\b/i;
+    expect(TEXTS.filter((t) => jargon.test(t))).toEqual([]);
   });
 
-  it("o aviso da Central diz o que fazer, se a IA de sempre cobre, e que se fecha sozinho", () => {
-    const comReserva = avisoDoJevNaCentral("credencial_invalida", true, (t) => t);
-    expect(comReserva.title).toBe(AVISO_DO_JEV.titulo);
-    expect(comReserva.body).toContain(O_QUE_FAZER_DO_JEV.jev_credencial_invalida);
-    expect(comReserva.body).toContain(AVISO_DO_JEV.comReserva);
-    expect(comReserva.body).toContain(AVISO_DO_JEV.rearme);
+  it("Central notification explains the action, existing-AI coverage and automatic closure", () => {
+    const withFallback = avisoDoJevNaCentral("credencial_invalida", true, (t) => t);
+    expect(withFallback.title).toBe(AVISO_DO_JEV.titulo);
+    expect(withFallback.body).toContain(O_QUE_FAZER_DO_JEV.jev_credencial_invalida);
+    expect(withFallback.body).toContain(AVISO_DO_JEV.comReserva);
+    expect(withFallback.body).toContain(AVISO_DO_JEV.rearme);
 
-    const semReserva = avisoDoJevNaCentral("sem_credito", false, (t) => t);
-    expect(semReserva.body).toContain(AVISO_DO_JEV.semReserva);
-    expect(semReserva.body).not.toContain(AVISO_DO_JEV.comReserva);
+    const withoutFallback = avisoDoJevNaCentral("sem_credito", false, (t) => t);
+    expect(withoutFallback.body).toContain(AVISO_DO_JEV.semReserva);
+    expect(withoutFallback.body).not.toContain(AVISO_DO_JEV.comReserva);
   });
 
-  // A mesma linha vem do turno e da tela "Testar classificação" do roteador
-  // (`./pool.ts`): um clique de teste não atendeu ninguém.
-  it("a falha do Jev ao lado não afirma que houve atendimento", () => {
+
+
+  it("a neighboring Jev failure does not claim service occurred", () => {
     expect(JEV_FALHOU_AO_LADO).not.toMatch(/atendimento/i);
   });
 
-  describe("o aviso ao excluir a chave do Jev", () => {
-    const CLIMA = TAREFA_DO_CLIMA.rotulo;
-    const ROTEADOR = TAREFA_DO_ROTEADOR.rotulo;
-    it("sobrando outra chave apta, o Jev não desliga", () => {
-      expect(avisoAoExcluirAChaveDoJev({ temOutraChave: true, tarefas: [CLIMA], temIaPrincipal: false })).toEqual([
+  describe("notification when deleting the Jev key", () => {
+    const SENTIMENT = TAREFA_DO_CLIMA.rotulo;
+    const ROUTER = TAREFA_DO_ROTEADOR.rotulo;
+    it("with another suitable key remaining, Jev stays enabled", () => {
+      expect(avisoAoExcluirAChaveDoJev({ temOutraChave: true, tarefas: [SENTIMENT], temIaPrincipal: false })).toEqual([
         AO_EXCLUIR_A_CHAVE_DO_JEV.outraChave,
       ]);
     });
-    it("clima entre as tarefas: diz quem mede sem ele", () => {
-      expect(avisoAoExcluirAChaveDoJev({ temOutraChave: false, tarefas: [CLIMA, ROTEADOR], temIaPrincipal: true })).toEqual([
+    it("sentiment among tasks: explains who measures without Jev", () => {
+      expect(avisoAoExcluirAChaveDoJev({ temOutraChave: false, tarefas: [SENTIMENT, ROUTER], temIaPrincipal: true })).toEqual([
         AO_EXCLUIR_A_CHAVE_DO_JEV.usada,
         AO_EXCLUIR_A_CHAVE_DO_JEV.climaComIa,
       ]);
-      expect(avisoAoExcluirAChaveDoJev({ temOutraChave: false, tarefas: [CLIMA], temIaPrincipal: false })).toContain(
+      expect(avisoAoExcluirAChaveDoJev({ temOutraChave: false, tarefas: [SENTIMENT], temIaPrincipal: false })).toContain(
         AO_EXCLUIR_A_CHAVE_DO_JEV.climaSemIa,
       );
     });
-    it("clima pausado: não fala do clima", () => {
-      const aviso = avisoAoExcluirAChaveDoJev({ temOutraChave: false, tarefas: [ROTEADOR], temIaPrincipal: false });
-      expect(aviso).toEqual([AO_EXCLUIR_A_CHAVE_DO_JEV.usada]);
-      expect(aviso.join(" ")).not.toMatch(/clima/);
+    it("paused sentiment: does not mention sentiment", () => {
+      const warning = avisoAoExcluirAChaveDoJev({ temOutraChave: false, tarefas: [ROUTER], temIaPrincipal: false });
+      expect(warning).toEqual([AO_EXCLUIR_A_CHAVE_DO_JEV.usada]);
+      expect(warning.join(" ")).not.toMatch(/clima/);
     });
-    it("nenhuma tarefa rodando: não diz que o Jev usa a chave", () => {
-      const aviso = avisoAoExcluirAChaveDoJev({ temOutraChave: false, tarefas: [], temIaPrincipal: true });
-      expect(aviso).toEqual([AO_EXCLUIR_A_CHAVE_DO_JEV.nenhumaTarefa]);
-      expect(aviso.join(" ")).not.toMatch(/O Jev usa esta chave/);
+    it("no running tasks: does not claim Jev uses the key", () => {
+      const warning = avisoAoExcluirAChaveDoJev({ temOutraChave: false, tarefas: [], temIaPrincipal: true });
+      expect(warning).toEqual([AO_EXCLUIR_A_CHAVE_DO_JEV.nenhumaTarefa]);
+      expect(warning.join(" ")).not.toMatch(/O Jev usa esta chave/);
     });
   });
 

@@ -10,22 +10,22 @@ import { avisarEventoMorto } from "@/lib/event-log/drain";
 import { logger } from "@/lib/logger";
 
 const ORG = "ed000000-0000-4000-8000-000000000880";
-const OUTRA_ORG = "ed000000-0000-4000-8000-000000000881";
-const EVENTO = {
+const OTHER_ORG = "ed000000-0000-4000-8000-000000000881";
+const EVENT = {
   id: "ev-880",
   organization_id: ORG,
   event_type: "media.derive_requested",
   attempts: 4,
 };
 
-interface IndiceUnico {
+interface IndexUnique {
   nome: string;
   colunas: string[];
-  /** Pares `coluna = 'literal'` do predicado — `status = 'open'` etc. */
+
   condicoes: [string, string][];
 }
 
-interface Linha {
+interface Row {
   organization_id: string | null;
   kind: string;
   title: string;
@@ -34,10 +34,10 @@ interface Linha {
   body?: string | null;
   ref_kind?: string | null;
   ref_id?: string | null;
-  [chave: string]: unknown;
+  [key: string]: unknown;
 }
 
-interface LinhaEnviada {
+interface RowSent {
   organization_id: string | null;
   kind: string;
   severity?: string;
@@ -48,104 +48,104 @@ interface LinhaEnviada {
   status?: string;
 }
 
-// Memoizado: são ~480 arquivos de SQL (migrations + baseline) e cada caso usa o
-// resultado — reler a cadeia inteira por caso só deixaria o arquivo lento.
+
+
 let CACHED_SQL: string | null = null;
 
-function sqlDoBanco(): string {
+function sqlOfDatabase(): string {
   if (CACHED_SQL !== null) return CACHED_SQL;
   const supabase = join(process.cwd(), "supabase");
-  const cadeia = readdirSync(join(supabase, "migrations"))
+  const chain = readdirSync(join(supabase, "migrations"))
     .filter((f) => f.endsWith(".sql"))
     .map((f) => readFileSync(join(supabase, "migrations", f), "utf8"))
     .join("\n");
   const baseline = readFileSync(join(supabase, "baseline.sql"), "utf8");
-  CACHED_SQL = `${cadeia}\n${baseline}`;
+  CACHED_SQL = `${chain}\n${baseline}`;
   return CACHED_SQL;
 }
 
-let CACHED_INDICES: IndiceUnico[] | null = null;
+let CACHED_INDEXES: IndexUnique[] | null = null;
 
-function lerCondicoes(texto: string | undefined): [string, string][] | null {
-  if (texto === undefined) return [];
-  const partes = texto.split(/\s+and\s+/i);
-  const pares: [string, string][] = [];
-  for (const parte of partes) {
-    const m = /^\s*([a-z_]+)\s*=\s*'([^']*)'\s*$/i.exec(parte);
+function readConditions(text: string | undefined): [string, string][] | null {
+  if (text === undefined) return [];
+  const parts = text.split(/\s+and\s+/i);
+  const pairs: [string, string][] = [];
+  for (const part of parts) {
+    const m = /^\s*([a-z_]+)\s*=\s*'([^']*)'\s*$/i.exec(part);
     if (!m || m[1] === undefined || m[2] === undefined) return null;
-    pares.push([m[1], m[2]]);
+    pairs.push([m[1], m[2]]);
   }
-  return pares;
+  return pairs;
 }
 
-function indicesUnicosDeAviso(): IndiceUnico[] {
-  if (CACHED_INDICES !== null) return CACHED_INDICES;
+function indexesUniqueOfNotice(): IndexUnique[] {
+  if (CACHED_INDEXES !== null) return CACHED_INDEXES;
   const re =
     /create\s+unique\s+index\s+(?:if\s+not\s+exists\s+)?([a-z0-9_]+)\s+on\s+(?:public\.)?agent_inbox_items\s*\(([^)]*)\)\s*(?:where\s+([^;]+))?/gi;
-  const porNome = new Map<string, IndiceUnico>();
-  for (const m of sqlDoBanco().matchAll(re)) {
-    const nome = m[1];
-    const colunas = (m[2] ?? "")
+  const byName = new Map<string, IndexUnique>();
+  for (const m of sqlOfDatabase().matchAll(re)) {
+    const name = m[1];
+    const columns = (m[2] ?? "")
       .split(",")
       .map((c) => c.trim().replace(/^public\./, ""))
       .filter((c) => c.length > 0);
-    const condicoes = lerCondicoes(m[3]);
-    if (nome === undefined || colunas.length === 0 || condicoes === null) continue;
-    porNome.set(nome, { nome, colunas, condicoes });
+    const conditions = readConditions(m[3]);
+    if (name === undefined || columns.length === 0 || conditions === null) continue;
+    byName.set(name, { nome: name, colunas: columns, condicoes: conditions });
   }
-  CACHED_INDICES = [...porNome.values()];
-  return CACHED_INDICES;
+  CACHED_INDEXES = [...byName.values()];
+  return CACHED_INDEXES;
 }
 
-/** O que o Postgres faria ao indexar a linha: predicado na chave, e `null` fora. */
-function indiceQueBarra(indices: IndiceUnico[], linhas: Linha[], nova: Linha): string | null {
-  for (const indice of indices) {
-    if (!indice.condicoes.every(([c, v]) => nova[c] === v)) continue;
-    const chave = indice.colunas.map((c) => nova[c] ?? null);
-    if (chave.some((k) => k === null)) continue; // Postgres: NULLS DISTINCT
-    const igual = linhas.find(
+
+function indexThatBar(indexes: IndexUnique[], rows: Row[], newValue: Row): string | null {
+  for (const index of indexes) {
+    if (!index.condicoes.every(([c, v]) => newValue[c] === v)) continue;
+    const key = index.colunas.map((c) => newValue[c] ?? null);
+    if (key.some((k) => k === null)) continue;
+    const igual = rows.find(
       (l) =>
-        indice.condicoes.every(([c, v]) => l[c] === v) &&
-        indice.colunas.every((c, i) => (l[c] ?? null) === chave[i]),
+        index.condicoes.every(([c, v]) => l[c] === v) &&
+        index.colunas.every((c, i) => (l[c] ?? null) === key[i]),
     );
-    if (igual !== undefined) return indice.nome;
+    if (igual !== undefined) return index.nome;
   }
   return null;
 }
 
-function colisao(nome: string): Error {
+function colisao(name: string): Error {
   return Object.assign(
-    new Error(`duplicate key value violates unique constraint "${nome}"`),
+    new Error(`duplicate key value violates unique constraint "${name}"`),
     { code: "23505" },
   );
 }
 
-// ─── DUBLÊ 1: o caminho do supabase-js (lib/event-log/drain.ts) ──────────────
 
-interface CadeiaDeLeitura {
-  eq(coluna: string, valor: unknown): CadeiaDeLeitura;
-  neq(coluna: string, valor: unknown): CadeiaDeLeitura;
-  limit(n: number): CadeiaDeLeitura;
-  maybeSingle(): Promise<{ data: Linha | null; error: null }>;
+
+interface ChainOfReading {
+  eq(column: string, value: unknown): ChainOfReading;
+  neq(column: string, value: unknown): ChainOfReading;
+  limit(n: number): ChainOfReading;
+  maybeSingle(): Promise<{ data: Row | null; error: null }>;
 }
 
-function cadeia(linhas: Linha[]): CadeiaDeLeitura {
-  const filtros: [string, unknown, boolean][] = [];
-  const q: CadeiaDeLeitura = {
-    eq: (coluna, valor) => {
-      filtros.push([coluna, valor, false]);
+function chain(rows: Row[]): ChainOfReading {
+  const filters: [string, unknown, boolean][] = [];
+  const q: ChainOfReading = {
+    eq: (column, value) => {
+      filters.push([column, value, false]);
       return q;
     },
-    neq: (coluna, valor) => {
-      filtros.push([coluna, valor, true]);
+    neq: (column, value) => {
+      filters.push([column, value, true]);
       return q;
     },
     limit: () => q,
     maybeSingle: () =>
       Promise.resolve({
         data:
-          linhas.find((l) =>
-            filtros.every(([c, v, negado]) => (negado ? l[c] !== v : l[c] === v)),
+          rows.find((l) =>
+            filters.every(([c, v, denied]) => (denied ? l[c] !== v : l[c] === v)),
           ) ?? null,
         error: null,
       }),
@@ -153,42 +153,42 @@ function cadeia(linhas: Linha[]): CadeiaDeLeitura {
   return q;
 }
 
-function adminComOsIndicesDoRepositorio(linhas: Linha[] = []) {
-  const indices = indicesUnicosDeAviso();
+function adminWithIndexesOfRepository(rows: Row[] = []) {
+  const indexes = indexesUniqueOfNotice();
   const admin = {
-    from(tabela: string) {
-      if (tabela !== "agent_inbox_items") throw new Error(`tabela inesperada: ${tabela}`);
+    from(table: string) {
+      if (table !== "agent_inbox_items") throw new Error(`tabela inesperada: ${table}`);
       return {
-        select: () => cadeia(linhas),
-        // `status` vem do DEFAULT da coluna no Postgres — o dreno não o manda.
-        insert: async (recebida: LinhaEnviada) => {
-          const nova: Linha = {
-            organization_id: recebida.organization_id,
-            kind: recebida.kind,
-            severity: recebida.severity ?? "warn",
-            title: recebida.title,
-            body: recebida.body ?? null,
-            ref_kind: recebida.ref_kind ?? null,
-            ref_id: recebida.ref_id ?? null,
-            status: recebida.status ?? "open",
+        select: () => chain(rows),
+
+        insert: async (received: RowSent) => {
+          const newValue: Row = {
+            organization_id: received.organization_id,
+            kind: received.kind,
+            severity: received.severity ?? "warn",
+            title: received.title,
+            body: received.body ?? null,
+            ref_kind: received.ref_kind ?? null,
+            ref_id: received.ref_id ?? null,
+            status: received.status ?? "open",
           };
-          const conflitante = indiceQueBarra(indices, linhas, nova);
+          const conflitante = indexThatBar(indexes, rows, newValue);
           if (conflitante !== null) return { error: { code: "23505", message: `duplicate key value violates unique constraint "${conflitante}"` }, data: null };
-          linhas.push(nova);
-          return { error: null, data: [nova] };
+          rows.push(newValue);
+          return { error: null, data: [newValue] };
         },
       };
     },
   };
-  return { admin: admin as unknown as SupabaseClient, linhas, indices };
+  return { admin: admin as unknown as SupabaseClient, linhas: rows, indices: indexes };
 }
 
-function poolComOsIndicesDoRepositorio(linhas: Linha[] = []) {
-  const indices = indicesUnicosDeAviso();
+function poolWithIndexesOfRepository(rows: Row[] = []) {
+  const indexes = indexesUniqueOfNotice();
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     if (!sql.includes("insert into agent_inbox_items")) return { rows: [] };
-    const [org, kind, severity, title, body, refKind, refId, usaRef, usaTitulo] = params;
-    const nova: Linha = {
+    const [org, kind, severity, title, body, refKind, refId, usesRef, usesTitulo] = params;
+    const newValue: Row = {
       organization_id: (org as string | null) ?? null,
       kind: kind as string,
       severity: severity as string,
@@ -198,24 +198,24 @@ function poolComOsIndicesDoRepositorio(linhas: Linha[] = []) {
       ref_id: (refId as string | null) ?? null,
       status: "open",
     };
-    const mesmoValor = (a: unknown, b: unknown) => (a ?? null) === (b ?? null);
-    const jaExiste = linhas.some(
+    const sameValue = (a: unknown, b: unknown) => (a ?? null) === (b ?? null);
+    const alreadyThere = rows.some(
       (l) =>
-        mesmoValor(l.organization_id, nova.organization_id) &&
-        l.kind === nova.kind &&
+        sameValue(l.organization_id, newValue.organization_id) &&
+        l.kind === newValue.kind &&
         l.status === "open" &&
-        (usaRef !== true || (mesmoValor(l.ref_kind, nova.ref_kind) && mesmoValor(l.ref_id, nova.ref_id))) &&
-        (usaTitulo !== true || l.title === nova.title),
+        (usesRef !== true || (sameValue(l.ref_kind, newValue.ref_kind) && sameValue(l.ref_id, newValue.ref_id))) &&
+        (usesTitulo !== true || l.title === newValue.title),
     );
-    if (jaExiste) return { rows: [] };
-    // A escrita aterra só depois de ceder o turno — é a corrida.
+    if (alreadyThere) return { rows: [] };
+
     await Promise.resolve();
-    const conflitante = indiceQueBarra(indices, linhas, nova);
+    const conflitante = indexThatBar(indexes, rows, newValue);
     if (conflitante !== null) throw colisao(conflitante);
-    linhas.push(nova);
-    return { rows: [nova] };
+    rows.push(newValue);
+    return { rows: [newValue] };
   });
-  return { pool: { query } as unknown as pg.Pool, linhas, indices, query };
+  return { pool: { query } as unknown as pg.Pool, linhas: rows, indices: indexes, query };
 }
 
 const SEMANTICO = "An automatic task stopped trying";
@@ -224,11 +224,11 @@ beforeEach(() => {
   vi.spyOn(logger, "error").mockImplementation(() => undefined);
 });
 
-describe("a garantia do dedupe de `event_dead` mora no banco", () => {
-  it("a tripla da doutrina está na árvore: migration, apêndice do baseline e linha no MANIFEST", () => {
-    const indices = indicesUnicosDeAviso();
+describe("the guarantee of the dedupe of `event_dead` lives in the bank", () => {
+  it("the doctrine triple is in the tree: migration, baseline appendix and line in MANIFEST", () => {
+    const indexes = indexesUniqueOfNotice();
     expect(
-      indices.find((i) => i.nome === "agent_inbox_event_dead_aberto_unico"),
+      indexes.find((i) => i.nome === "agent_inbox_event_dead_aberto_unico"),
       "índice único parcial ausente das migrations/baseline — sem ele a corrida continua aberta (issue #880)",
     ).toEqual({
       nome: "agent_inbox_event_dead_aberto_unico",
@@ -251,76 +251,76 @@ describe("a garantia do dedupe de `event_dead` mora no banco", () => {
     expect(manifest).toContain("0491_dedupe_de_event_dead_atomico");
   });
 
-  it("o caso que prende: dois drenos juntos abrem UM aviso, e ninguém loga erro", async () => {
-    const { admin, linhas } = adminComOsIndicesDoRepositorio();
+  it("the case that holds: two drains together open ONE warning, and no one logs an error", async () => {
+    const { admin, linhas: rows } = adminWithIndexesOfRepository();
 
     await Promise.all([
-      avisarEventoMorto(admin, EVENTO, "derivação não voltou em 10 min"),
-      avisarEventoMorto(admin, EVENTO, "derivação não voltou em 10 min"),
+      avisarEventoMorto(admin, EVENT, "derivação não voltou em 10 min"),
+      avisarEventoMorto(admin, EVENT, "derivação não voltou em 10 min"),
     ]);
 
-    expect(linhas, "dois drenos leram 'não existe' juntos e os dois inseriram").toHaveLength(1);
-    expect(linhas[0]).toMatchObject({
+    expect(rows, "dois drenos leram 'não existe' juntos e os dois inseriram").toHaveLength(1);
+    expect(rows[0]).toMatchObject({
       organization_id: ORG,
       kind: "event_dead",
       severity: "critical",
       title: SEMANTICO,
       status: "open",
     });
-    // Quem chega segundo recebe `23505` — é o banco dizendo "já estava aberto",
-    // não uma falha do dreno.
+
+
     expect(logger.error).not.toHaveBeenCalled();
   });
 
-  it("o 23505 é desfecho normal em `insertInboxItem`: devolve `null`, não lança", async () => {
-    const { pool, linhas } = poolComOsIndicesDoRepositorio();
+  it("23505 is a normal outcome in `insertInboxItem`: returns `null`, does not launch", async () => {
+    const { pool, linhas: rows } = poolWithIndexesOfRepository();
 
     const [a, b] = await Promise.all([
       insertInboxItem(pool, ORG, { kind: "event_dead", title: SEMANTICO, severity: "critical" }, "kind_e_titulo"),
       insertInboxItem(pool, ORG, { kind: "event_dead", title: SEMANTICO, severity: "critical" }, "kind_e_titulo"),
     ]);
 
-    expect(linhas, "os dois passaram pelo `where not exists` e o índice não barrou").toHaveLength(1);
+    expect(rows, "os dois passaram pelo `where not exists` e o índice não barrou").toHaveLength(1);
     expect([a, b].filter((r) => r !== null), "quem perdeu a corrida devolve a linha de novo").toHaveLength(1);
     expect([a, b].filter((r) => r === null), "quem perdeu devolve `null`, como o contrato manda").toHaveLength(1);
   });
 });
 
-describe("o que o índice novo NÃO pode levar junto", () => {
-  it("kinds diferentes seguem gravando em paralelo, cada um no seu lugar", async () => {
-    const { pool, linhas } = poolComOsIndicesDoRepositorio();
+describe("what the new index CANNOT take with it", () => {
+  it("Different types continue recording in parallel, each in their own place", async () => {
+    const { pool, linhas: rows } = poolWithIndexesOfRepository();
 
     await Promise.all([
       insertInboxItem(pool, ORG, { kind: "event_dead", title: SEMANTICO, severity: "critical" }, "kind_e_titulo"),
       insertInboxItem(pool, ORG, { kind: "budget_exceeded", title: "Teto de orçamento estourado" }, "kind"),
-      insertInboxItem(pool, OUTRA_ORG, { kind: "event_dead", title: SEMANTICO, severity: "critical" }, "kind_e_titulo"),
+      insertInboxItem(pool, OTHER_ORG, { kind: "event_dead", title: SEMANTICO, severity: "critical" }, "kind_e_titulo"),
     ]);
 
-    expect(linhas.map((l) => `${l.organization_id}/${l.kind}`).sort()).toEqual([
+    expect(rows.map((l) => `${l.organization_id}/${l.kind}`).sort()).toEqual([
       `${ORG}/budget_exceeded`,
       `${ORG}/event_dead`,
-      `${OUTRA_ORG}/event_dead`,
+      `${OTHER_ORG}/event_dead`,
     ]);
   });
 
-  it("as duas famílias do `event_dead` continuam abertas juntas na mesma organização", async () => {
-    const { admin, linhas } = adminComOsIndicesDoRepositorio();
+  it("the two `event_dead` families remain open together in the same organization", async () => {
+    const { admin, linhas: rows } = adminWithIndexesOfRepository();
 
-    linhas.push({
+    rows.push({
       organization_id: ORG,
       kind: "event_dead",
       title: "The AI stopped replying to a customer message",
       status: "open",
     });
 
-    await avisarEventoMorto(admin, EVENTO, "derivação não voltou em 10 min");
+    await avisarEventoMorto(admin, EVENT, "derivação não voltou em 10 min");
 
-    expect(linhas).toHaveLength(2);
-    expect(linhas.filter((l) => l.status === "open")).toHaveLength(2);
+    expect(rows).toHaveLength(2);
+    expect(rows.filter((l) => l.status === "open")).toHaveLength(2);
   });
 
-  it("reabrir um aviso resolvido continua passando — o predicado é parcial", async () => {
-    const { pool, linhas } = poolComOsIndicesDoRepositorio([
+  it("reopen a resolved warning keeps passing — predicate is partial", async () => {
+    const { pool, linhas: rows } = poolWithIndexesOfRepository([
       {
         organization_id: ORG,
         kind: "event_dead",
@@ -329,22 +329,22 @@ describe("o que o índice novo NÃO pode levar junto", () => {
       },
     ]);
 
-    const reaberto = await insertInboxItem(
+    const reopened = await insertInboxItem(
       pool,
       ORG,
       { kind: "event_dead", title: SEMANTICO, severity: "critical" },
       "kind_e_titulo",
     );
 
-    expect(reaberto, "a linha resolvida segurou a nova abertura — reabertura quebrada").not.toBeNull();
-    expect(linhas.map((l) => l.status).sort()).toEqual(["open", "resolved"]);
+    expect(reopened, "a linha resolvida segurou a nova abertura — reabertura quebrada").not.toBeNull();
+    expect(rows.map((l) => l.status).sort()).toEqual(["open", "resolved"]);
   });
 
-  it("o dublê enxerga os índices de verdade (controle do instrumento)", () => {
-    const { indices } = adminComOsIndicesDoRepositorio();
-    expect(indices.length, "nenhum índice único de `agent_inbox_items` no SQL — regex quebrada?").toBeGreaterThan(
+  it("the stuntman sees the truth indices (instrument control)", () => {
+    const { indices: indexes } = adminWithIndexesOfRepository();
+    expect(indexes.length, "nenhum índice único de `agent_inbox_items` no SQL — regex quebrada?").toBeGreaterThan(
       0,
     );
-    expect(indices.map((i) => i.nome)).toContain("agent_inbox_routing_unique");
+    expect(indexes.map((i) => i.nome)).toContain("agent_inbox_routing_unique");
   });
 });

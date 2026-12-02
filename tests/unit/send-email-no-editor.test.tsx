@@ -19,8 +19,8 @@ import {
 afterEach(() => cleanup());
 afterAll(() => vi.restoreAllMocks());
 
-// jsdom não implementa captura de ponteiro; o gatilho do Select do Radix lê
-// `hasPointerCapture` antes de abrir — sem isto, abrir morre em TypeError.
+
+
 beforeAll(() => {
   const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>;
   proto.hasPointerCapture ??= () => false;
@@ -29,16 +29,16 @@ beforeAll(() => {
   proto.scrollIntoView ??= () => undefined;
 });
 
-function montar(action: ActionItem, onChange = vi.fn()) {
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  function Pai({ inicial }: { inicial: ActionItem }) {
-    const [atual, setAtual] = React.useState(inicial);
+function build(action: ActionItem, onChange = vi.fn()) {
+  const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  function Pai({ inicial: initial }: { inicial: ActionItem }) {
+    const [current, setCurrent] = React.useState(initial);
     return (
-      <QueryClientProvider client={cliente}>
+      <QueryClientProvider client={customer}>
         <ActionConfigForm
-          action={atual}
+          action={current}
           onChange={(next) => {
-            setAtual(next);
+            setCurrent(next);
             onChange(next);
           }}
         />
@@ -49,42 +49,42 @@ function montar(action: ActionItem, onChange = vi.fn()) {
   return { ...utils, onChange };
 }
 
-describe("labels.ts nomeia send_email", () => {
-  it("está no ACTION_LABELS e no ActionType, com frase própria", () => {
-    const tipos = Object.keys(ACTION_LABELS) as ActionType[];
-    expect(tipos).toContain("send_email");
+describe("labels.ts names send_email", () => {
+  it("is in ACTION_LABELS and ActionType, with its own phrase", () => {
+    const types = Object.keys(ACTION_LABELS) as ActionType[];
+    expect(types).toContain("send_email");
     expect(ACTION_LABELS.send_email).toMatch(/Email/i);
   });
 });
 
-describe("ActionConfigForm: o formulário do e-mail", () => {
+describe("ActionConfigForm: the email form", () => {
   beforeEach(() => vi.mocked(apiClient.get).mockReset());
 
-  it("defaultActionConfig nasce com destinatário Contato e o endereço fixo vazio", () => {
+  it("defaultActionConfig is born with recipient Contact and an empty fixed address", () => {
     expect(defaultActionConfig("send_email")).toEqual({
       type: "send_email",
       config: { destinatario: "contato", email_fixo: "", membro_id: "", assunto: "", corpo: "", formato: "texto" },
     });
   });
 
-  it("renderiza destinatário, assunto e corpo", () => {
-    montar(defaultActionConfig("send_email"));
+  it("renders recipient, subject and body", () => {
+    build(defaultActionConfig("send_email"));
     expect(screen.getByText("Recipient")).toBeInTheDocument();
     expect(screen.getByText("Subject")).toBeInTheDocument();
     expect(screen.getByText("Email body")).toBeInTheDocument();
-    // O aviso de POR ONDE sai é o que impede a pessoa de procurar uma
-    // credencial nova: o envio usa o e-mail que já está configurado.
+
+
     expect(
       screen.getByText(/The send uses the email configured in Admin › Email \(SMTP or Resend\)\./i),
     ).toBeInTheDocument();
   });
 
-  it("escolher Endereço fixo revela o campo do endereço", () => {
-    const { container, onChange } = montar(defaultActionConfig("send_email"));
-    const gatilho = container.querySelector("button");
-    expect(gatilho, "o seletor do destinatário não renderizou gatilho").not.toBeNull();
+  it("choosing Fixed address reveals the address field", () => {
+    const { container, onChange } = build(defaultActionConfig("send_email"));
+    const trigger = container.querySelector("button");
+    expect(trigger, "o seletor do destinatário não renderizou gatilho").not.toBeNull();
 
-    fireEvent.click(gatilho!);
+    fireEvent.click(trigger!);
     fireEvent.click(screen.getByText("Fixed address"));
 
     expect(onChange).toHaveBeenCalledWith(
@@ -93,17 +93,17 @@ describe("ActionConfigForm: o formulário do e-mail", () => {
     expect(screen.getByText("Email address")).toBeInTheDocument();
   });
 
-  it("o que a pessoa escreve no assunto chega na regra", () => {
-    const { onChange } = montar(defaultActionConfig("send_email"));
-    const assunto = screen.getByPlaceholderText("Your trip to {{destino}}");
-    fireEvent.change(assunto, { target: { value: "Seu voucher" } });
+  it("what the person writes in the subject arrives at the rule", () => {
+    const { onChange } = build(defaultActionConfig("send_email"));
+    const subject = screen.getByPlaceholderText("Your trip to {{destino}}");
+    fireEvent.change(subject, { target: { value: "Seu voucher" } });
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ config: expect.objectContaining({ assunto: "Seu voucher" }) }),
     );
   });
 });
 
-function regraComEmail(config: Partial<Extract<ActionItem, { type: "send_email" }>["config"]>) {
+function ruleWithEmail(config: Partial<Extract<ActionItem, { type: "send_email" }>["config"]>) {
   const base = defaultActionConfig("send_email");
   if (base.type !== "send_email") throw new Error("defaultActionConfig mudou de tipo");
   return {
@@ -115,39 +115,39 @@ function regraComEmail(config: Partial<Extract<ActionItem, { type: "send_email" 
   };
 }
 
-describe("o que o editor produz passa no schema da regra", () => {
+describe("what the editor produces passes into the rule schema", () => {
   it.each(["contato", "dono_do_lead"] as const)(
-    "destinatário %s salva com o endereço fixo vazio (e não grava o vazio)",
-    (destinatario) => {
-      const r = createAutomationRuleSchema.safeParse(regraComEmail({ destinatario }));
+    "recipient %s saves with the empty fixed address (and does not save the empty one)",
+    (recipient) => {
+      const r = createAutomationRuleSchema.safeParse(ruleWithEmail({ destinatario: recipient }));
       expect(r.success, JSON.stringify(r.error?.issues)).toBe(true);
-      // `undefined` some no JSON do POST: o "" não chega a ser gravado.
+
       expect(JSON.parse(JSON.stringify(r.data?.actions[0]?.config))).not.toHaveProperty("email_fixo");
-      // A edição (PATCH) passa pelo mesmo trecho do schema.
-      const u = updateAutomationRuleSchema.safeParse(regraComEmail({ destinatario }));
+
+      const u = updateAutomationRuleSchema.safeParse(ruleWithEmail({ destinatario: recipient }));
       expect(u.success, JSON.stringify(u.error?.issues)).toBe(true);
     },
   );
 
-  it("endereço fixo SEM endereço é recusado na porta, com frase em português", () => {
-    const r = createAutomationRuleSchema.safeParse(regraComEmail({ destinatario: "fixo" }));
+  it("fixed address WITHOUT address is refused at the door, with phrase in Portuguese", () => {
+    const r = createAutomationRuleSchema.safeParse(ruleWithEmail({ destinatario: "fixo" }));
     expect(r.success).toBe(false);
     const issue = r.error?.issues[0];
     expect(issue?.path).toEqual(["actions", 0, "config", "email_fixo"]);
     expect(issue?.message).toBe("Enter the email address that receives this rule's sends.");
   });
 
-  it("endereço fixo com endereço inválido é recusado em português", () => {
+  it("fixed address with invalid address is refused in Portuguese", () => {
     const r = createAutomationRuleSchema.safeParse(
-      regraComEmail({ destinatario: "fixo", email_fixo: "nao-e-email" }),
+      ruleWithEmail({ destinatario: "fixo", email_fixo: "nao-e-email" }),
     );
     expect(r.success).toBe(false);
     expect(r.error?.issues[0]?.message).toBe("Invalid email");
   });
 
-  it("endereço fixo com endereço válido salva e grava o endereço", () => {
+  it("fixed address with valid address saves and records the address", () => {
     const r = createAutomationRuleSchema.safeParse(
-      regraComEmail({ destinatario: "fixo", email_fixo: "vendas@agencia.com.br" }),
+      ruleWithEmail({ destinatario: "fixo", email_fixo: "vendas@agencia.com.br" }),
     );
     expect(r.success, JSON.stringify(r.error?.issues)).toBe(true);
     expect(r.data?.actions[0]?.config).toMatchObject({ email_fixo: "vendas@agencia.com.br" });

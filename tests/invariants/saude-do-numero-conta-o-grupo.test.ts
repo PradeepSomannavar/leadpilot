@@ -12,30 +12,30 @@ const pool = new pg.Pool({
   max: 3,
 });
 
-const JANELA_MS = 60 * 60 * 1000;
+const WINDOW_MS = 60 * 60 * 1000;
 
-async function contato(nome: string): Promise<string> {
+async function contact(name: string): Promise<string> {
   const id = randomUUID();
   await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,$3)", [
     id,
     GOV_ORG,
-    nome,
+    name,
   ]);
   return id;
 }
 
-async function conversa(contactId: string, grupo: boolean): Promise<string> {
+async function conversation(contactId: string, group: boolean): Promise<string> {
   const id = randomUUID();
   await pool.query(
     `insert into conversations(id,organization_id,contact_id,channel_session_id,channel,status,is_group,group_chat_id)
      values($1,$2,$3,$4,'whatsapp','open',$5,$6)`,
-    [id, GOV_ORG, contactId, GOV_SESSION, grupo, grupo ? `${id}@g.us` : null],
+    [id, GOV_ORG, contactId, GOV_SESSION, group, group ? `${id}@g.us` : null],
   );
   return id;
 }
 
-/** Uma linha do `send_ledger` — a tentativa de envio que o circuito conta. */
-async function envio(contactId: string, status: "accepted" | "vetoed"): Promise<void> {
+
+async function send(contactId: string, status: "accepted" | "vetoed"): Promise<void> {
   const jobId = randomUUID();
   await pool.query(
     `insert into job_queue (id, organization_id, contact_id, kind, payload, status, attempts)
@@ -49,7 +49,7 @@ async function envio(contactId: string, status: "accepted" | "vetoed"): Promise<
   );
 }
 
-/** O inbound do CRM: o evento que o drain emite para o turno do contato. */
+
 async function inbound(contactId: string): Promise<void> {
   await pool.query(
     `insert into event_log (organization_id, event_type, entity_kind, entity_id, payload)
@@ -64,36 +64,36 @@ async function inbound(contactId: string): Promise<void> {
 
 beforeAll(async () => {
   await seedGov();
-  const umParaUm = await contato("Contato 1:1");
-  const doGrupo = await contato("Contato do grupo");
-  const deOutroNumero = await contato("Contato de outro número");
-  await conversa(umParaUm, false);
-  await conversa(doGrupo, true);
-  // `deOutroNumero` não tem conversa nesta sessão: os envios dele não são deste
-  // número e não podem entrar na conta.
+  const oneToOne = await contact("Contato 1:1");
+  const ofGroup = await contact("Contato do grupo");
+  const ofOtherNumber = await contact("Contato de outro número");
+  await conversation(oneToOne, false);
+  await conversation(ofGroup, true);
+
+
   for (const [ct, status] of [
-    [umParaUm, "accepted"],
-    [umParaUm, "vetoed"],
-    [doGrupo, "accepted"],
-    [doGrupo, "vetoed"],
-    [deOutroNumero, "accepted"],
+    [oneToOne, "accepted"],
+    [oneToOne, "vetoed"],
+    [ofGroup, "accepted"],
+    [ofGroup, "vetoed"],
+    [ofOtherNumber, "accepted"],
   ] as const) {
-    await envio(ct, status);
+    await send(ct, status);
   }
-  await inbound(umParaUm);
-  await inbound(doGrupo);
+  await inbound(oneToOne);
+  await inbound(ofGroup);
 });
 
 afterAll(async () => {
   await pool.end();
 });
 
-it("#2729 — as quatro contagens incluem os envios de grupo da MESMA sessão", async () => {
-  const taxas = await computeSessionRates(pool, GOV_ORG, GOV_SESSION, JANELA_MS);
-  expect(taxas).toEqual({
-    totalSends: 4, // 2 do 1:1 + 2 do grupo
-    blockedSends: 2, // 1 vetado de cada
-    sentLeads: 2, // os dois contatos contatados
-    respondedLeads: 2, // os dois responderam
+it("#2729 — all four counts include group submissions from the SAME session", async () => {
+  const rates = await computeSessionRates(pool, GOV_ORG, GOV_SESSION, WINDOW_MS);
+  expect(rates).toEqual({
+    totalSends: 4,
+    blockedSends: 2,
+    sentLeads: 2,
+    respondedLeads: 2,
   });
 });

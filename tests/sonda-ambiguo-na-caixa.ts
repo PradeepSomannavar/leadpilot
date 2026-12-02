@@ -6,7 +6,7 @@ import pg from "pg";
 import { BASE, CREDS, EVIDENCE, carimbar, login, shotPage } from "./qa-helpers";
 import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
 
-const SUFIXO = carimbar([
+const SUFFIX = carimbar([
   "lib/ai/agent-inbox-copy.ts",
   "lib/agent-engine/db/repository.ts",
   "app/api/v1/pipelines/[id]/board/route.ts",
@@ -20,15 +20,15 @@ const PIPELINE = (CREDS as { crm_vivo: { pipeline_id: string } }).crm_vivo.pipel
 
 async function main(): Promise<void> {
   const pool = new pg.Pool({ connectionString: env.SUPABASE_DB_URL });
-  const marca = randomUUID();
+  const brand = randomUUID();
   let leadFantasma: string | null = null;
-  /** Só os avisos que ESTA execução fez nascer — a limpeza não pode levar junto
-   *  um item que já estava lá antes e não é dela. */
-  let avisosDesteRun: string[] = [];
+
+
+  let noticesRun: string[] = [];
 
   try {
-    // Contato com próxima ação e EXATAMENTE um negócio aberto: dá para criar o
-    // empate sem tocar em nada que já esteja ambíguo por conta própria.
+
+
     const { rows: alvos } = await pool.query(
       `select ls.contact_id,
               l.id            as lead_id,
@@ -51,29 +51,29 @@ async function main(): Promise<void> {
         limit 1`,
       [ORG],
     );
-    const alvo = alvos[0];
-    if (!alvo) throw new Error("sem contato com próxima ação e um único negócio aberto");
+    const target = alvos[0];
+    if (!target) throw new Error("sem contato com próxima ação e um único negócio aberto");
 
-    // O empate precisa ser GENUÍNO: mesmo pipeline (senão o default desempata)
-    // e mesmo instante de atividade (senão a ordenação escolhe um vencedor).
-    const { rows: criados } = await pool.query(
+
+
+    const { rows: created } = await pool.query(
       `insert into crm_leads
          (organization_id, pipeline_id, stage_id, contact_id, title, status,
           position_in_stage, last_activity_at)
        values ($1, $2, $3, $4, $5, 'open', 999999, $6)
        returning id`,
-      [ORG, alvo.pipeline_id, alvo.stage_id, alvo.contact_id, `[sonda ${marca}]`, alvo.atividade],
+      [ORG, target.pipeline_id, target.stage_id, target.contact_id, `[sonda ${brand}]`, target.atividade],
     );
-    leadFantasma = criados[0]!.id as string;
-    console.info(`empate criado: negócio fantasma ${leadFantasma} ao lado de ${alvo.lead_id}`);
+    leadFantasma = created[0]!.id as string;
+    console.info(`empate criado: negócio fantasma ${leadFantasma} ao lado de ${target.lead_id}`);
 
-    const { rows: antesRows } = await pool.query(
+    const { rows: beforeRows } = await pool.query(
       `select id from agent_inbox_items
         where organization_id = $1 and kind = 'next_action_ambiguous' and ref_id = $2`,
-      [ORG, alvo.contact_id],
+      [ORG, target.contact_id],
     );
-    const antes = new Set(antesRows.map((r) => r.id as string));
-    console.info(`avisos deste tipo ANTES de abrir o board: ${antes.size}`);
+    const before = new Set(beforeRows.map((r) => r.id as string));
+    console.info(`avisos deste tipo ANTES de abrir o board: ${before.size}`);
 
     const browser = await chromium.launch();
     const page = await browser
@@ -81,53 +81,53 @@ async function main(): Promise<void> {
       .then((c) => c.newPage());
     await login(page, "admin");
 
-    // O board é quem detecta — abrir a tela É disparar o código de produção.
+
     await page.goto(`${BASE}/app/pipelines/${PIPELINE}`, { waitUntil: "networkidle" });
 
-    const { rows: depoisRows } = await pool.query(
+    const { rows: afterRows } = await pool.query(
       `select id, title, status from agent_inbox_items
         where organization_id = $1 and kind = 'next_action_ambiguous' and ref_id = $2`,
-      [ORG, alvo.contact_id],
+      [ORG, target.contact_id],
     );
-    // O que interessa é o DELTA: item que não existia antes e existe depois de
-    // o board rodar. Um aviso plantado à mão está no "antes" e não conta.
-    const novos = depoisRows.filter((r) => !antes.has(r.id as string));
-    avisosDesteRun = novos.map((r) => r.id as string);
-    console.info(`avisos NASCIDOS do board (delta): ${novos.length}`);
+
+
+    const newValue = afterRows.filter((r) => !before.has(r.id as string));
+    noticesRun = newValue.map((r) => r.id as string);
+    console.info(`avisos NASCIDOS do board (delta): ${newValue.length}`);
 
     await page.goto(`${BASE}/app/ai/inbox`, { waitUntil: "networkidle" });
 
-    const linha = page
+    const row = page
       .locator('[data-testid="inbox-item"]')
       .filter({ hasText: "A IA propôs uma próxima ação" });
-    await linha.first().waitFor({ state: "visible", timeout: 15_000 });
-    const naTela = await linha.count();
-    const texto = await linha.first().innerText();
-    await shotPage(page, `wave-4-ambiguo-na-caixa${SUFIXO}.png`);
+    await row.first().waitFor({ state: "visible", timeout: 15_000 });
+    const inScreen = await row.count();
+    const text = await row.first().innerText();
+    await shotPage(page, `wave-4-ambiguo-na-caixa${SUFFIX}.png`);
     await browser.close();
 
-    const nasceu = antes.size === 0 && novos.length === 1 && naTela === 1;
-    const rotulado = /Próxima ação sem negócio definido/.test(texto);
-    const semGenerico = !/Aviso do assistente/.test(texto);
-    const pedeEscolha = /Escolha a qual negócio ela pertence/.test(texto);
+    const wasborn = before.size === 0 && newValue.length === 1 && inScreen === 1;
+    const rotulado = /Próxima ação sem negócio definido/.test(text);
+    const withoutGeneric = !/Aviso do assistente/.test(text);
+    const askChoice = /Escolha a qual negócio ela pertence/.test(text);
 
     console.info(
       `item NASCEU do board nesta execução (0 antes → 1 depois) e aparece uma vez só: ` +
-        `${nasceu ? "SIM" : "NÃO"}`,
+        `${wasborn ? "SIM" : "NÃO"}`,
     );
     console.info(`rótulo específico na linha: ${rotulado ? "SIM" : "NÃO"}`);
-    console.info(`a linha NÃO cai no genérico: ${semGenerico ? "SIM" : "NÃO"}`);
-    console.info(`corpo diz o que fazer: ${pedeEscolha ? "SIM" : "NÃO"}`);
-    console.info(`print: ${EVIDENCE}/wave-4-ambiguo-na-caixa${SUFIXO}.png`);
+    console.info(`a linha NÃO cai no genérico: ${withoutGeneric ? "SIM" : "NÃO"}`);
+    console.info(`corpo diz o que fazer: ${askChoice ? "SIM" : "NÃO"}`);
+    console.info(`print: ${EVIDENCE}/wave-4-ambiguo-na-caixa${SUFFIX}.png`);
 
-    if (!(nasceu && rotulado && semGenerico && pedeEscolha)) process.exitCode = 1;
+    if (!(wasborn && rotulado && withoutGeneric && askChoice)) process.exitCode = 1;
   } finally {
     if (leadFantasma) {
       await pool.query(`delete from crm_lead_activities where lead_id = $1`, [leadFantasma]);
       await pool.query(`delete from crm_leads where id = $1`, [leadFantasma]);
-      const { rowCount } = avisosDesteRun.length
+      const { rowCount } = noticesRun.length
         ? await pool.query(`delete from agent_inbox_items where id = any($1::uuid[])`, [
-            avisosDesteRun,
+            noticesRun,
           ])
         : { rowCount: 0 };
       console.info(`limpeza: negócio fantasma removido, ${rowCount} aviso(s) desta execução`);

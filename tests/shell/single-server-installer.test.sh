@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Contrato estrutural do instalador de uma pergunta, sem tocar no Docker real.
+# One-question installer structural contract, without touching the actual Docker.
 
 set -uo pipefail
 
@@ -43,8 +43,8 @@ check "dominio resolve internamente para o Caddy" grep -q -- '- ${DOMAIN}' "$ROO
 check "gateway Supabase escuta apenas em loopback" grep -q '127.0.0.1:${API_GW_HTTP_PORT' "$ROOT_DIR/hostgator-setup-kit/supabase-single-server.override.yml"
 check "Postgres Supabase nao publica porta no host" bash -c '! grep -q "POSTGRES_PORT" "$1"' _ "$OVERRIDE"
 
-# (a) Nomes. Os 11 servicos do docker-compose.yml de self-hosted/v0.8.1; um
-# bump do SUPABASE_REF que traga servico novo tem de entrar aqui e no override.
+# (a) Names. 11 self-hosted/v0.8.1 docker-compose.yml services; a bump from
+# SUPABASE_REF that brings new service must enter here and in the override.
 for svc in studio api-gw auth rest realtime storage imgproxy meta functions db supavisor; do
   check "override tira o container_name fixo de $svc" \
     bash -c 'awk -v s="  $2:" '"'"'$0==s{d=1;next} d&&/^  [a-z]/{exit} d&&/container_name: !reset null/{f=1} END{exit !f}'"'"' "$1"' _ "$OVERRIDE" "$svc"
@@ -57,7 +57,7 @@ primeiro_efeito="$(grep -n 'mkdir -p "$RUNTIME_DIR"' "$INSTALLER" | cut -d: -f1)
 check "guardas de dono (CRM e Supabase) antes de criar qualquer coisa" \
   test "${guardas:-999}" -lt "${primeiro_efeito:-0}"
 
-# (e) Piso de RAM: o mesmo do install.sh (uma VPS de "4 GB" reporta ~3.735.000 KB).
+# (e) RAM floor: the same as install.sh (a VPS of "4 GB" reports ~3.735.000 KB).
 piso_ss="$(sed -n 's/^readonly RAM_MINIMA_KB=\([0-9]*\)$/\1/p' "$INSTALLER")"
 piso_canon="$(sed -n 's/^RAM_MINIMA_KB=\([0-9]*\)$/\1/p' "$CANONICAL")"
 check "piso de RAM igual ao do install.sh ($piso_canon)" test -n "$piso_ss" -a "$piso_ss" = "$piso_canon"
@@ -65,15 +65,15 @@ check "VPS de 4 GB decimais (~3.735.000 KB) passa no piso" test 3735000 -ge "${p
 check "o gate de RAM usa o piso, nao um numero solto" grep -qF '"${mem_kb:-0}" -lt "$RAM_MINIMA_KB"' "$INSTALLER"
 check "8 GB seguem recomendados na mensagem" grep -qF 'requires at least 4 GB of RAM and recommends 8 GB' "$INSTALLER"
 
-# (c) E-mail de acesso: o GoTrue recebe o SMTP do CRM, e sem SMTP o dono le o aviso.
+# (c) Access email: GoTrue receives SMTP from the CRM, and without SMTP the owner reads the notice.
 check "instalador entrega o SMTP do CRM ao GoTrue" grep -q 'sincronizar_smtp_do_gotrue' "$INSTALLER"
 check "sem SMTP, o fim da instalacao avisa" grep -qF "without SMTP, password reset and sign-up confirmation emails won't be sent" "$INSTALLER"
 
-# (c3) #1653 — o `signup_mode` da instalação fecha e reabre o caminho DIRETO do
-# GoTrue (`POST /auth/v1/signup` com a anon key). O que se prova aqui é o
-# comportamento da função no kit, com `psql_run` e `dir_do_supabase` dublados:
-# sem este passo, `so_convite` só fecha o CRM e o GoTrue segue criando conta.
-sync_signup_mode() {  # sync_signup_mode <modo no banco | __falha__> <DISABLE_SIGNUP no .env | vazio> [SIGNUP_MODE do .env do CRM]
+# (c3) #1653 — the installation's `signup_mode` closes and reopens the DIRECT path of
+# GoTrue (`POST /auth/v1/signup` with the anon key). What is demonstrated here is the
+# behavior of the function in the kit, with `psql_run` and `dir_do_supabase` dubbed:
+# without this step, `so_convite` just closes the CRM and GoTrue continues creating an account.
+sync_signup_mode() {  # sync_signup_mode <database mode | __falha__> <DISABLE_SIGNUP in .env | empty> [SIGNUP_MODE from CRM .env]
   local tmp modo="$1" atual="$2" piso="${3:-}" saida valor
   tmp="$(mktemp -d)"
   mkdir -p "$tmp/app"
@@ -110,8 +110,8 @@ check "piso irreconhecivel vale aberto (nao fecha por erro de digitacao)" \
   test "$(sync_signup_mode '' false so_convit)" = 'IGUAL|false'
 check "banco fora ou sem a coluna: nao mexe em nada, nem cai no piso" \
   test "$(sync_signup_mode __falha__ false so_convite)" = 'IGUAL|false'
-# O efeito na atualização (o update.sh ANTIGO chamando a função do kit NOVO) é
-# provado em tests/shell/single-server-operacao.test.sh, bloco (d).
+# The effect on the update (the OLD update.sh calling the NEW kit
+# function) is proven in tests/shell/single-server-operacao.test.sh, block (d).
 check "instalador entrega a sincronizacao ao Supabase" \
   grep -q 'sincronizar_signup_mode_do_gotrue' "$INSTALLER"
 check "override leva a chave oficial DISABLE_SIGNUP ao container auth" \

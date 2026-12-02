@@ -5,132 +5,132 @@ import ts from "typescript";
 
 import { arquivosDeCodigo, RAIZ_DO_REPO, caminhoRelativo } from "./varrer-codigo";
 
-/** Um `t(expr)` cujo argumento não é literal, com os valores que ele pode assumir. */
+
 export interface SitioDeChaveDinamica {
-  /** Caminho relativo à raiz, em barra normal. */
+
   readonly arquivo: string;
-  /** 1-based. */
+
   readonly linha: number;
-  /** `arquivo:linha` — é assim que a mensagem de falha aponta o conserto. */
+
   readonly local: string;
-  /** O texto da expressão como está no código (`ROTULOS[tipo]`). */
+
   readonly expressao: string;
-  /** `t` ou `traduzir`; os dois são cobrados. */
+
   readonly chamada: string;
-  /** De onde saiu a lista de valores, para quem for conferir (`const ROTULOS em lib/x.ts`). */
+
   readonly procedencia: string;
-  /** Cada valor possível — a mesma chave que o dicionário precisa ter. */
+
   readonly valores: readonly string[];
 }
 
-/** Um `t(expr)` que esta varredura NÃO conseguiu resolver, só para relatório. */
+
 export interface SitioNaoResolvido {
   readonly local: string;
   readonly expressao: string;
 }
 
 export interface VarreduraDeChaves {
-  /** Chave literal (ou valor resolvido de chave dinâmica) → locais onde aparece. */
+
   readonly chaves: Map<string, string[]>;
-  /** Só os sítios dinâmicos, com a procedência — é o que a catraca da #603 cobra. */
+
   readonly dinamicos: SitioDeChaveDinamica[];
-  /** Sítios dinâmicos fora do alcance desta varredura (ver o cabeçalho). */
+
   readonly naoResolvidos: SitioNaoResolvido[];
-  /** Quantos arquivos foram de fato lidos — controle de não-vacuidade. */
+
   readonly arquivosVarridos: number;
 }
 
-/** As áreas de código de PRODUÇÃO que renderizam tela ou frase de tela. */
+
 export const AREAS_DE_PRODUTO = ["app", "components", "hooks", "lib"] as const;
 
-/** Onde as fixtures ficam. Fora da varredura do repositório; só o teste de dente as lê. */
-const DIRETORIO_DE_FIXTURES = "tests/fixtures";
 
-function arquivoExiste(caminho: string): boolean {
-  return existsSync(caminho) && !caminho.includes("node_modules");
+const DIRECTORY_OF_FIXTURES = "tests/fixtures";
+
+function fileThere(pathLocal: string): boolean {
+  return existsSync(pathLocal) && !pathLocal.includes("node_modules");
 }
 
 function desembrulhar(expr: ts.Expression): ts.Expression {
-  let no = expr;
+  let inValue = expr;
   while (
-    ts.isAsExpression(no) ||
-    ts.isSatisfiesExpression(no) ||
-    ts.isParenthesizedExpression(no) ||
-    ts.isTypeAssertionExpression(no)
+    ts.isAsExpression(inValue) ||
+    ts.isSatisfiesExpression(inValue) ||
+    ts.isParenthesizedExpression(inValue) ||
+    ts.isTypeAssertionExpression(inValue)
   ) {
-    no = no.expression;
+    inValue = inValue.expression;
   }
-  return no;
+  return inValue;
 }
 
-function valoresDe(expr: ts.Expression): string[] | null {
-  const no = desembrulhar(expr);
-  if (ts.isStringLiteral(no) || ts.isNoSubstitutionTemplateLiteral(no)) return [no.text];
-  const valores: string[] = [];
+function valuesOf(expr: ts.Expression): string[] | null {
+  const inValue = desembrulhar(expr);
+  if (ts.isStringLiteral(inValue) || ts.isNoSubstitutionTemplateLiteral(inValue)) return [inValue.text];
+  const values: string[] = [];
   const coletar = (n: ts.Expression): number => {
-    const folha = desembrulhar(n);
-    if (ts.isStringLiteral(folha) || ts.isNoSubstitutionTemplateLiteral(folha)) {
-      valores.push(folha.text);
+    const sheet = desembrulhar(n);
+    if (ts.isStringLiteral(sheet) || ts.isNoSubstitutionTemplateLiteral(sheet)) {
+      values.push(sheet.text);
       return 1;
     }
     let achados = 0;
-    if (ts.isObjectLiteralExpression(folha)) {
-      for (const p of folha.properties) {
+    if (ts.isObjectLiteralExpression(sheet)) {
+      for (const p of sheet.properties) {
         if (ts.isPropertyAssignment(p)) achados += coletar(p.initializer);
-        // spread e métodos ficam de fora: o valor deles não está escrito aqui.
+
       }
-    } else if (ts.isArrayLiteralExpression(folha)) {
-      for (const el of folha.elements) achados += coletar(el);
+    } else if (ts.isArrayLiteralExpression(sheet)) {
+      for (const el of sheet.elements) achados += coletar(el);
     }
     return achados;
   };
-  if (ts.isObjectLiteralExpression(no) || ts.isArrayLiteralExpression(no)) {
-    return coletar(no) > 0 ? valores : null;
+  if (ts.isObjectLiteralExpression(inValue) || ts.isArrayLiteralExpression(inValue)) {
+    return coletar(inValue) > 0 ? values : null;
   }
   return null;
 }
 
-/** Caminho absoluto de um módulo importado, ou `null` se não for fonte deste repo. */
-function caminhoDoModulo(especificador: string, arquivoDeOrigem: string): string | null {
+
+function pathOfModule(especificador: string, fileOfOrigin: string): string | null {
   let base: string;
   if (especificador.startsWith("@/")) base = path.join(RAIZ_DO_REPO, especificador.slice(2));
   else if (especificador.startsWith("."))
-    base = path.resolve(path.dirname(arquivoDeOrigem), especificador);
-  else return null; // pacote do npm: não é fonte deste repo.
-  for (const candidato of [
+    base = path.resolve(path.dirname(fileOfOrigin), especificador);
+  else return null;
+  for (const candidate of [
     `${base}.ts`,
     `${base}.tsx`,
     path.join(base, "index.ts"),
     path.join(base, "index.tsx"),
   ]) {
-    if (arquivoExiste(candidato)) return candidato;
+    if (fileThere(candidate)) return candidate;
   }
   return null;
 }
 
-interface FonteAnalisada {
+interface SourceAnalyzed {
   readonly fonte: ts.SourceFile;
-  /** Nome local → inicializador da constante de TOPO do módulo (`const`). */
+
   readonly constantes: Map<string, ts.Expression>;
-  /** Nome local → módulo de onde ele veio por import. */
+
   readonly importados: Map<string, { arquivo: string; exportado: string }>;
-  /** Nome local de um `import * as ns`. */
+
   readonly espacosDeNomes: Map<string, string>;
 }
 
-function analisar(arquivo: string): FonteAnalisada {
-  const fonte = ts.createSourceFile(
-    arquivo,
-    readFileSync(arquivo, "utf8"),
+function analyze(file: string): SourceAnalyzed {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
     ts.ScriptTarget.Latest,
     true,
     ts.ScriptKind.TSX,
   );
   const constantes = new Map<string, ts.Expression>();
-  const importados = new Map<string, { arquivo: string; exportado: string }>();
-  const espacosDeNomes = new Map<string, string>();
+  const imported = new Map<string, { arquivo: string; exportado: string }>();
+  const spacesOfNames = new Map<string, string>();
 
-  for (const stmt of fonte.statements) {
+  for (const stmt of source.statements) {
     if (ts.isVariableStatement(stmt) && (stmt.declarationList.flags & ts.NodeFlags.Const) !== 0) {
       for (const decl of stmt.declarationList.declarations) {
         if (ts.isIdentifier(decl.name) && decl.initializer)
@@ -138,242 +138,242 @@ function analisar(arquivo: string): FonteAnalisada {
       }
       continue;
     }
-    // `export default { ... }` — tabela única exportada como default.
+
     if (ts.isExportAssignment(stmt) && !stmt.isExportEquals) {
       constantes.set("default", stmt.expression);
       continue;
     }
     if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
-    const destino = caminhoDoModulo(stmt.moduleSpecifier.text, arquivo);
-    if (!destino) continue;
-    const clausula = stmt.importClause;
-    if (!clausula) continue;
-    if (clausula.name)
-      importados.set(clausula.name.text, { arquivo: destino, exportado: "default" });
-    const ligacoes = clausula.namedBindings;
-    if (ligacoes && ts.isNamespaceImport(ligacoes)) {
-      espacosDeNomes.set(ligacoes.name.text, destino);
-    } else if (ligacoes && ts.isNamedImports(ligacoes)) {
-      for (const el of ligacoes.elements) {
-        importados.set(el.name.text, {
-          arquivo: destino,
+    const destination = pathOfModule(stmt.moduleSpecifier.text, file);
+    if (!destination) continue;
+    const clause = stmt.importClause;
+    if (!clause) continue;
+    if (clause.name)
+      imported.set(clause.name.text, { arquivo: destination, exportado: "default" });
+    const calls = clause.namedBindings;
+    if (calls && ts.isNamespaceImport(calls)) {
+      spacesOfNames.set(calls.name.text, destination);
+    } else if (calls && ts.isNamedImports(calls)) {
+      for (const el of calls.elements) {
+        imported.set(el.name.text, {
+          arquivo: destination,
           exportado: el.propertyName?.text ?? el.name.text,
         });
       }
     }
   }
-  return { fonte, constantes, importados, espacosDeNomes };
+  return { fonte: source, constantes, importados: imported, espacosDeNomes: spacesOfNames };
 }
 
-/** Cache de módulos por arquivo: `lib/` é importado por dezenas de telas. */
-type CacheDeFontes = Map<string, FonteAnalisada | null>;
 
-function lerModulo(arquivo: string, cache: CacheDeFontes): FonteAnalisada | null {
-  if (cache.has(arquivo)) return cache.get(arquivo) ?? null;
-  const analisado = arquivoExiste(arquivo) ? analisar(arquivo) : null;
-  cache.set(arquivo, analisado);
-  return analisado;
+type CacheOfSources = Map<string, SourceAnalyzed | null>;
+
+function readModule(file: string, cache: CacheOfSources): SourceAnalyzed | null {
+  if (cache.has(file)) return cache.get(file) ?? null;
+  const analyzed = fileThere(file) ? analyze(file) : null;
+  cache.set(file, analyzed);
+  return analyzed;
 }
 
-interface ValoresResolvidos {
+interface ValuesResolved {
   readonly valores: string[];
   readonly procedencia: string;
 }
 
-const METODOS_DE_ITERACAO = new Set(["map", "flatMap", "forEach"]);
+const METODOS_OF_ITERATION = new Set(["map", "flatMap", "forEach"]);
 
-function resolverParametroDeIteracao(
-  no: ts.Identifier,
-  dono: FonteAnalisada,
-  cache: CacheDeFontes,
-): ValoresResolvidos | null {
-  for (let n: ts.Node | undefined = no.parent; n; n = n.parent) {
+function resolveParameterOfIteration(
+  inValue: ts.Identifier,
+  owner: SourceAnalyzed,
+  cache: CacheOfSources,
+): ValuesResolved | null {
+  for (let n: ts.Node | undefined = inValue.parent; n; n = n.parent) {
     if (!ts.isArrowFunction(n) && !ts.isFunctionExpression(n)) continue;
-    const parametro = n.parameters[0];
-    if (!parametro) return null;
-    let origem: "entries" | "values" | null = null;
-    if (ts.isIdentifier(parametro.name) && parametro.name.text === no.text) {
-      origem = "values";
+    const parameter = n.parameters[0];
+    if (!parameter) return null;
+    let origin: "entries" | "values" | null = null;
+    if (ts.isIdentifier(parameter.name) && parameter.name.text === inValue.text) {
+      origin = "values";
     } else if (
-      ts.isArrayBindingPattern(parametro.name) &&
-      parametro.name.elements[1] &&
-      ts.isBindingElement(parametro.name.elements[1]) &&
-      ts.isIdentifier(parametro.name.elements[1].name) &&
-      parametro.name.elements[1].name.text === no.text
+      ts.isArrayBindingPattern(parameter.name) &&
+      parameter.name.elements[1] &&
+      ts.isBindingElement(parameter.name.elements[1]) &&
+      ts.isIdentifier(parameter.name.elements[1].name) &&
+      parameter.name.elements[1].name.text === inValue.text
     ) {
-      origem = "entries";
+      origin = "entries";
     }
-    if (!origem) continue; // o nome pertence a uma função mais externa: sobe.
+    if (!origin) continue;
 
-    const chamada = n.parent;
-    if (!ts.isCallExpression(chamada) || chamada.arguments[0] !== n) return null;
-    const metodo = chamada.expression;
-    if (!ts.isPropertyAccessExpression(metodo) || !METODOS_DE_ITERACAO.has(metodo.name.text)) {
+    const call = n.parent;
+    if (!ts.isCallExpression(call) || call.arguments[0] !== n) return null;
+    const metodo = call.expression;
+    if (!ts.isPropertyAccessExpression(metodo) || !METODOS_OF_ITERATION.has(metodo.name.text)) {
       return null;
     }
-    const fonteDaLista = desembrulhar(metodo.expression);
-    if (!ts.isCallExpression(fonteDaLista) || fonteDaLista.arguments.length !== 1) return null;
-    const construtor = fonteDaLista.expression;
+    const sourceOfList = desembrulhar(metodo.expression);
+    if (!ts.isCallExpression(sourceOfList) || sourceOfList.arguments.length !== 1) return null;
+    const constructor = sourceOfList.expression;
     if (
-      !ts.isPropertyAccessExpression(construtor) ||
-      !ts.isIdentifier(construtor.expression) ||
-      construtor.expression.text !== "Object" ||
-      construtor.name.text !== origem
+      !ts.isPropertyAccessExpression(constructor) ||
+      !ts.isIdentifier(constructor.expression) ||
+      constructor.expression.text !== "Object" ||
+      constructor.name.text !== origin
     ) {
       return null;
     }
-    const alvo = fonteDaLista.arguments[0];
-    if (!alvo) return null;
-    const base = baseDeExpressao(desembrulhar(alvo), dono, cache);
-    const valores = base ? valoresDe(base.inicializador) : null;
-    if (!base || !valores) return null;
-    return { valores, procedencia: `${base.procedencia} (Object.${origem}().${metodo.name.text})` };
+    const target = sourceOfList.arguments[0];
+    if (!target) return null;
+    const base = baseOfExpression(desembrulhar(target), owner, cache);
+    const values = base ? valuesOf(base.inicializador) : null;
+    if (!base || !values) return null;
+    return { valores: values, procedencia: `${base.procedencia} (Object.${origin}().${metodo.name.text})` };
   }
   return null;
 }
 
-function resolver(
+function resolves(
   arg: ts.Expression,
-  dono: FonteAnalisada,
-  cache: CacheDeFontes,
-  profundidade = 0,
-): ValoresResolvidos | null {
-  if (profundidade > 4) return null; // tabela que se referencia em ciclo: para aqui.
-  const no = desembrulhar(arg);
+  owner: SourceAnalyzed,
+  cache: CacheOfSources,
+  depth = 0,
+): ValuesResolved | null {
+  if (depth > 4) return null;
+  const inValue = desembrulhar(arg);
 
-  // `t(a ? "A" : "B")`: os dois ramos são valores possíveis, e os dois são
-  // estáticos. Um ternário sobre dado de runtime cai no `null` do ramo.
-  if (ts.isConditionalExpression(no)) {
-    const sim = resolver(no.whenTrue, dono, cache, profundidade + 1);
-    const nao = resolver(no.whenFalse, dono, cache, profundidade + 1);
-    if (!sim && !nao) return null;
-    if (!sim) return nao;
-    if (!nao) return sim;
+
+
+  if (ts.isConditionalExpression(inValue)) {
+    const yes = resolves(inValue.whenTrue, owner, cache, depth + 1);
+    const not = resolves(inValue.whenFalse, owner, cache, depth + 1);
+    if (!yes && !not) return null;
+    if (!yes) return not;
+    if (!not) return yes;
     return {
-      valores: [...sim.valores, ...nao.valores],
-      procedencia: `${sim.procedencia} e ${nao.procedencia}`,
+      valores: [...yes.valores, ...not.valores],
+      procedencia: `${yes.procedencia} e ${not.procedencia}`,
     };
   }
 
-  if (ts.isIdentifier(no)) {
-    const viaTabela = resolverParametroDeIteracao(no, dono, cache);
-    if (viaTabela) return viaTabela;
+  if (ts.isIdentifier(inValue)) {
+    const viaTable = resolveParameterOfIteration(inValue, owner, cache);
+    if (viaTable) return viaTable;
   }
 
-  // `ROTULOS.tipo` / `ns.TABELA.tipo` — valor exato da propriedade quando o
-  // nome é literal; a tabela inteira não serve aqui, porque só um rótulo é usado.
-  if (ts.isPropertyAccessExpression(no) || ts.isElementAccessExpression(no)) {
-    const exato = acessoEstatico(no, dono, cache);
-    if (exato) return exato;
+
+
+  if (ts.isPropertyAccessExpression(inValue) || ts.isElementAccessExpression(inValue)) {
+    const exactly = accessEstatico(inValue, owner, cache);
+    if (exactly) return exactly;
   }
 
-  if (ts.isPropertyAccessExpression(no) || ts.isElementAccessExpression(no)) {
-    const base = baseDeExpressao(no.expression, dono, cache);
+  if (ts.isPropertyAccessExpression(inValue) || ts.isElementAccessExpression(inValue)) {
+    const base = baseOfExpression(inValue.expression, owner, cache);
     if (!base) return null;
-    const valores = valoresDe(base.inicializador);
-    if (!valores) return null;
-    return { valores, procedencia: `${base.procedencia} (acesso por índice)` };
+    const values = valuesOf(base.inicializador);
+    if (!values) return null;
+    return { valores: values, procedencia: `${base.procedencia} (acesso por índice)` };
   }
 
-  const base = baseDe(no, dono, cache);
+  const base = baseOf(inValue, owner, cache);
   if (!base) return null;
 
-  const valores = valoresDe(base.inicializador);
-  if (!valores) return null;
-  return { valores, procedencia: base.procedencia };
+  const values = valuesOf(base.inicializador);
+  if (!values) return null;
+  return { valores: values, procedencia: base.procedencia };
 }
 
-function baseDeExpressao(
-  alvo: ts.Expression,
-  dono: FonteAnalisada,
-  cache: CacheDeFontes,
+function baseOfExpression(
+  target: ts.Expression,
+  owner: SourceAnalyzed,
+  cache: CacheOfSources,
 ): { inicializador: ts.Expression; procedencia: string } | null {
-  if (ts.isIdentifier(alvo)) return baseDe(alvo, dono, cache);
-  if (ts.isPropertyAccessExpression(alvo) && ts.isIdentifier(alvo.expression)) {
-    const modulo = dono.espacosDeNomes.get(alvo.expression.text);
-    const moduloLido = modulo ? lerModulo(modulo, cache) : null;
-    const tabela = moduloLido?.constantes.get(alvo.name.text);
-    if (moduloLido && tabela) {
+  if (ts.isIdentifier(target)) return baseOf(target, owner, cache);
+  if (ts.isPropertyAccessExpression(target) && ts.isIdentifier(target.expression)) {
+    const mod = owner.espacosDeNomes.get(target.expression.text);
+    const moduleRead = mod ? readModule(mod, cache) : null;
+    const table = moduleRead?.constantes.get(target.name.text);
+    if (moduleRead && table) {
       return {
-        inicializador: tabela,
-        procedencia: `const ${alvo.name.text} em ${caminhoRelativo(modulo ?? "")} (importado como ${alvo.expression.text})`,
+        inicializador: table,
+        procedencia: `const ${target.name.text} em ${caminhoRelativo(mod ?? "")} (importado como ${target.expression.text})`,
       };
     }
   }
   return null;
 }
 
-/** Onde o valor está escrito: `const X` do módulo, ou `X` importado de outro módulo. */
-function baseDe(
-  no: ts.Expression,
-  dono: FonteAnalisada,
-  cache?: CacheDeFontes,
+
+function baseOf(
+  inValue: ts.Expression,
+  owner: SourceAnalyzed,
+  cache?: CacheOfSources,
 ): { inicializador: ts.Expression; procedencia: string } | null {
-  if (!ts.isIdentifier(no)) return null;
-  const local = dono.constantes.get(no.text);
-  if (local) return { inicializador: local, procedencia: `const ${no.text} no próprio arquivo` };
-  const importado = dono.importados.get(no.text);
-  if (importado && cache) {
-    const modulo = lerModulo(importado.arquivo, cache);
-    const destino = modulo?.constantes.get(importado.exportado);
-    if (modulo && destino) {
-      const onde = caminhoRelativo(importado.arquivo);
-      const nome =
-        importado.exportado === "default"
-          ? `default de ${onde}`
-          : `${importado.exportado} em ${onde}`;
-      return { inicializador: destino, procedencia: `const ${nome} (importado como ${no.text})` };
+  if (!ts.isIdentifier(inValue)) return null;
+  const local = owner.constantes.get(inValue.text);
+  if (local) return { inicializador: local, procedencia: `const ${inValue.text} no próprio arquivo` };
+  const importedLocal = owner.importados.get(inValue.text);
+  if (importedLocal && cache) {
+    const mod = readModule(importedLocal.arquivo, cache);
+    const destination = mod?.constantes.get(importedLocal.exportado);
+    if (mod && destination) {
+      const where = caminhoRelativo(importedLocal.arquivo);
+      const name =
+        importedLocal.exportado === "default"
+          ? `default de ${where}`
+          : `${importedLocal.exportado} em ${where}`;
+      return { inicializador: destination, procedencia: `const ${name} (importado como ${inValue.text})` };
     }
   }
   return null;
 }
 
-/** `TABELA.tipo` / `TABELA["tipo"]` — a folha exata, quando o nome da chave é literal. */
-function acessoEstatico(
-  no: ts.PropertyAccessExpression | ts.ElementAccessExpression,
-  dono: FonteAnalisada,
-  cache: CacheDeFontes,
-): ValoresResolvidos | null {
-  const nome = ts.isPropertyAccessExpression(no)
-    ? no.name.text
-    : ts.isStringLiteral(no.argumentExpression) ||
-        ts.isNoSubstitutionTemplateLiteral(no.argumentExpression)
-      ? no.argumentExpression.text
-      : ts.isIdentifier(no.argumentExpression)
-        ? null // `TABELA[chave]`: índice de runtime, tratado como tabela inteira.
-        : null;
-  if (!nome) return null;
 
-  // O alvo pode ser `TABELA`, mas também `ns.TABELA` (import * as).
-  const alvo: ts.Expression = no.expression;
-  if (ts.isPropertyAccessExpression(alvo) && ts.isIdentifier(alvo.expression)) {
-    const modulo = dono.espacosDeNomes.get(alvo.expression.text);
-    const moduloLido = modulo ? lerModulo(modulo, cache) : null;
-    const tabela = moduloLido?.constantes.get(alvo.name.text);
-    if (moduloLido && tabela) {
-      const folha = folhaDe(tabela, nome);
-      if (folha)
+function accessEstatico(
+  inValue: ts.PropertyAccessExpression | ts.ElementAccessExpression,
+  owner: SourceAnalyzed,
+  cache: CacheOfSources,
+): ValuesResolved | null {
+  const name = ts.isPropertyAccessExpression(inValue)
+    ? inValue.name.text
+    : ts.isStringLiteral(inValue.argumentExpression) ||
+        ts.isNoSubstitutionTemplateLiteral(inValue.argumentExpression)
+      ? inValue.argumentExpression.text
+      : ts.isIdentifier(inValue.argumentExpression)
+        ? null
+        : null;
+  if (!name) return null;
+
+
+  const target: ts.Expression = inValue.expression;
+  if (ts.isPropertyAccessExpression(target) && ts.isIdentifier(target.expression)) {
+    const mod = owner.espacosDeNomes.get(target.expression.text);
+    const moduleRead = mod ? readModule(mod, cache) : null;
+    const table = moduleRead?.constantes.get(target.name.text);
+    if (moduleRead && table) {
+      const sheet = sheetOf(table, name);
+      if (sheet)
         return {
-          valores: folha,
-          procedencia: `const ${alvo.name.text} em ${caminhoRelativo(modulo ?? "")} (importado como ${alvo.expression.text})`,
+          valores: sheet,
+          procedencia: `const ${target.name.text} em ${caminhoRelativo(mod ?? "")} (importado como ${target.expression.text})`,
         };
       return null;
     }
   }
-  const base = baseDe(alvo, dono, cache);
+  const base = baseOf(target, owner, cache);
   if (!base) return null;
-  const folha = folhaDe(base.inicializador, nome);
-  if (!folha) return null;
-  return { valores: folha, procedencia: `${base.procedencia}, campo "${nome}"` };
+  const sheet = sheetOf(base.inicializador, name);
+  if (!sheet) return null;
+  return { valores: sheet, procedencia: `${base.procedencia}, campo "${name}"` };
 }
 
-function folhaDe(inicializador: ts.Expression, nome: string): string[] | null {
-  const alvo = desembrulhar(inicializador);
-  if (ts.isObjectLiteralExpression(alvo)) {
-    for (const p of alvo.properties) {
+function sheetOf(inicializador: ts.Expression, name: string): string[] | null {
+  const target = desembrulhar(inicializador);
+  if (ts.isObjectLiteralExpression(target)) {
+    for (const p of target.properties) {
       if (ts.isPropertyAssignment(p)) {
-        const chave = ts.isIdentifier(p.name) || ts.isStringLiteral(p.name) ? p.name.text : null;
-        if (chave === nome) return valoresDe(p.initializer);
+        const key = ts.isIdentifier(p.name) || ts.isStringLiteral(p.name) ? p.name.text : null;
+        if (key === name) return valuesOf(p.initializer);
       }
     }
     return null;
@@ -382,99 +382,99 @@ function folhaDe(inicializador: ts.Expression, nome: string): string[] | null {
 }
 
 export function varrerChavesDeI18n(raizes: readonly string[]): VarreduraDeChaves {
-  const chaves = new Map<string, string[]>();
+  const keys = new Map<string, string[]>();
   const dinamicos: SitioDeChaveDinamica[] = [];
-  const naoResolvidos: SitioNaoResolvido[] = [];
-  const cache: CacheDeFontes = new Map();
-  let arquivosVarridos = 0;
+  const notResolved: SitioNaoResolvido[] = [];
+  const cache: CacheOfSources = new Map();
+  let filesVarridos = 0;
 
-  for (const arquivo of arquivosDeCodigo(raizes)) {
-    const rel = caminhoRelativo(arquivo);
-    // O dicionário declara as chaves; a função que as traduz não as usa.
+  for (const file of arquivosDeCodigo(raizes)) {
+    const rel = caminhoRelativo(file);
+
     if (rel === "lib/i18n/dicionario.ts") continue;
-    const src = readFileSync(arquivo, "utf8");
+    const src = readFileSync(file, "utf8");
     if (!/\bt\(|\btraduzir\(/.test(src)) continue;
-    arquivosVarridos++;
-    const dono = analisar(arquivo);
-    const registra = (texto: string, no: ts.Node) => {
-      const linha = dono.fonte.getLineAndCharacterOfPosition(no.getStart()).line + 1;
-      chaves.set(texto, [...(chaves.get(texto) ?? []), `${rel}:${linha}`]);
+    filesVarridos++;
+    const owner = analyze(file);
+    const records = (text: string, inValue: ts.Node) => {
+      const row = owner.fonte.getLineAndCharacterOfPosition(inValue.getStart()).line + 1;
+      keys.set(text, [...(keys.get(text) ?? []), `${rel}:${row}`]);
     };
 
-    const visita = (no: ts.Node): void => {
-      if (ts.isCallExpression(no) && no.arguments.length > 0) {
-        const alvo = no.expression;
-        const chamada = ts.isIdentifier(alvo)
-          ? alvo.text
-          : ts.isPropertyAccessExpression(alvo)
-            ? alvo.name.text
+    const visit = (inValue: ts.Node): void => {
+      if (ts.isCallExpression(inValue) && inValue.arguments.length > 0) {
+        const target = inValue.expression;
+        const call = ts.isIdentifier(target)
+          ? target.text
+          : ts.isPropertyAccessExpression(target)
+            ? target.name.text
             : "";
-        const arg = no.arguments[0];
-        if ((chamada === "t" || chamada === "traduzir") && arg) {
-          const linha = dono.fonte.getLineAndCharacterOfPosition(arg.getStart()).line + 1;
+        const arg = inValue.arguments[0];
+        if ((call === "t" || call === "traduzir") && arg) {
+          const row = owner.fonte.getLineAndCharacterOfPosition(arg.getStart()).line + 1;
           if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) {
-            registra(arg.text, arg);
+            records(arg.text, arg);
           } else {
-            const resolvido = resolver(arg, dono, cache);
-            const expressao = arg.getText(dono.fonte);
+            const resolvido = resolves(arg, owner, cache);
+            const expression = arg.getText(owner.fonte);
             if (resolvido && resolvido.valores.length > 0) {
-              for (const v of resolvido.valores) registra(v, arg);
+              for (const v of resolvido.valores) records(v, arg);
               dinamicos.push({
                 arquivo: rel,
-                linha,
-                local: `${rel}:${linha}`,
-                expressao,
-                chamada,
+                linha: row,
+                local: `${rel}:${row}`,
+                expressao: expression,
+                chamada: call,
                 procedencia: resolvido.procedencia,
                 valores: [...new Set(resolvido.valores)],
               });
             } else {
-              naoResolvidos.push({ local: `${rel}:${linha}`, expressao });
+              notResolved.push({ local: `${rel}:${row}`, expressao: expression });
             }
           }
         }
       }
-      ts.forEachChild(no, visita);
+      ts.forEachChild(inValue, visit);
     };
-    visita(dono.fonte);
+    visit(owner.fonte);
   }
 
-  return { chaves, dinamicos, naoResolvidos, arquivosVarridos };
+  return { chaves: keys, dinamicos, naoResolvidos: notResolved, arquivosVarridos: filesVarridos };
 }
 
-/** Diretório das fixtures da catraca — exposto para o teste de dente não repetir o caminho. */
-export const RAIZ_DAS_FIXTURES = `${DIRETORIO_DE_FIXTURES}/catraca-do-espanhol`;
 
-/** Uma chave que a catraca cobra e o dicionário não tem em espanhol. */
+export const RAIZ_DAS_FIXTURES = `${DIRECTORY_OF_FIXTURES}/catraca-do-espanhol`;
+
+
 export interface BuracoDeEspanhol {
   readonly arquivo: string;
   readonly chave: string;
-  /** `arquivo:linha` de CADA chamada que passa esse valor a `t()` / `traduzir()`. */
+
   readonly locais: string[];
-  /** A expressão resolvida e de onde ela veio — o que quem for consertar precisa ver. */
+
   readonly procedencia: string;
 }
 
 export function buracosDeEspanhol(
-  varredura: VarreduraDeChaves,
-  temEspanhol: (chave: string) => boolean,
+  scan: VarreduraDeChaves,
+  hasSpanish: (key: string) => boolean,
 ): BuracoDeEspanhol[] {
   const buracos = new Map<
     string,
     { arquivo: string; chave: string; locais: string[]; procedencia: string }
   >();
-  for (const sitio of varredura.dinamicos) {
-    for (const chave of sitio.valores) {
-      if (temEspanhol(chave)) continue;
-      const id = `${sitio.arquivo}\u0000${chave}`;
-      const existente = buracos.get(id);
-      if (existente) {
-        existente.locais.push(sitio.local);
+  for (const sitio of scan.dinamicos) {
+    for (const key of sitio.valores) {
+      if (hasSpanish(key)) continue;
+      const id = `${sitio.arquivo}\u0000${key}`;
+      const existing = buracos.get(id);
+      if (existing) {
+        existing.locais.push(sitio.local);
         continue;
       }
       buracos.set(id, {
         arquivo: sitio.arquivo,
-        chave,
+        chave: key,
         locais: [sitio.local],
         procedencia: `${sitio.expressao} — ${sitio.procedencia}`,
       });

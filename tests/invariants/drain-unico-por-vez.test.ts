@@ -49,9 +49,9 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: { message: string
     return this;
   }
 
-  update(data: Record<string, unknown>): this {
+  update(date: Record<string, unknown>): this {
     this.mode = "update";
-    this.updateData = data;
+    this.updateData = date;
     return this;
   }
 
@@ -104,15 +104,15 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: { message: string
       if (f.op === "lte") return `${f.col} <= ${sqlLiteral(f.val)}`;
       if (f.op === "lt") return `${f.col} < ${sqlLiteral(f.val)}`;
       if (f.op === "in") return `${f.col} in (${(f.val as unknown[]).map(sqlLiteral).join(",")})`;
-      // PostgREST "col.is.null,col.lte.<iso>" — o único shape que drain.ts emite.
-      const partes = f.raw!.split(",").map((p) => {
-        const [col, kind, ...resto] = p.split(".");
-        const arg = resto.join(".");
+
+      const parts = f.raw!.split(",").map((p) => {
+        const [col, kind, ...rest] = p.split(".");
+        const arg = rest.join(".");
         if (kind === "is" && arg === "null") return `${col} is null`;
         if (kind === "lte") return `${col} <= ${sqlLiteral(arg)}`;
         throw new Error(`fakeAdminClient: cláusula .or() não suportada: ${p}`);
       });
-      return `(${partes.join(" or ")})`;
+      return `(${parts.join(" or ")})`;
     });
     return ` where ${clausulas.join(" and ")}`;
   }
@@ -137,13 +137,13 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: { message: string
 
   private async execute(): Promise<{ data: unknown; error: { message: string } | null }> {
     try {
-      const precisaDeLinhas = this.mode === "select" || this.selectAfterUpdate;
-      if (precisaDeLinhas) {
-        const interno = this.toSql();
+      const needsOfRows = this.mode === "select" || this.selectAfterUpdate;
+      if (needsOfRows) {
+        const internal = this.toSql();
         const envolto =
           this.mode === "update"
-            ? `with w as (${interno}) select coalesce(json_agg(w), '[]') from w;`
-            : `select coalesce(json_agg(t), '[]') from (${interno}) t;`;
+            ? `with w as (${internal}) select coalesce(json_agg(w), '[]') from w;`
+            : `select coalesce(json_agg(t), '[]') from (${internal}) t;`;
         return { data: JSON.parse(sql(envolto)), error: null };
       }
       sql(`${this.toSql()};`);
@@ -153,10 +153,10 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: { message: string
     }
   }
 
-  then<T1 = { data: unknown; error: { message: string } | null }, T2 = never>(
-    onfulfilled?: ((v: { data: unknown; error: { message: string } | null }) => T1 | PromiseLike<T1>) | null,
-    onrejected?: ((r: unknown) => T2 | PromiseLike<T2>) | null,
-  ): PromiseLike<T1 | T2> {
+  then<T_1 = { data: unknown; error: { message: string } | null }, T_2 = never>(
+    onfulfilled?: ((v: { data: unknown; error: { message: string } | null }) => T_1 | PromiseLike<T_1>) | null,
+    onrejected?: ((r: unknown) => T_2 | PromiseLike<T_2>) | null,
+  ): PromiseLike<T_1 | T_2> {
     return this.execute().then(onfulfilled, onrejected);
   }
 }
@@ -165,7 +165,7 @@ function fakeAdminClient(): SupabaseClient {
   return { from: (table: string) => new FakeQuery(table) } as unknown as SupabaseClient;
 }
 
-/** A conexão DIRETA — a mesma que a trava usa em produção (`SUPABASE_DB_URL`). */
+
 const pool = new pg.Pool({
   host: "127.0.0.1",
   port: Number(process.env.TEST_DB_PORT ?? 54329),
@@ -175,39 +175,39 @@ const pool = new pg.Pool({
   max: 4,
 });
 
-function emitir(tipo: string): string {
+function emit(type: string): string {
   const out = sql(
-    `select public.emit_event('${tipo}', 'test', null, '{}'::jsonb, '{}'::jsonb, '${GOV_ORG}');`,
+    `select public.emit_event('${type}', 'test', null, '{}'::jsonb, '{}'::jsonb, '${GOV_ORG}');`,
   );
   return lastLine(out);
 }
 
-function estadoDaFila(ids: string[]): Record<string, string> {
+function stateOfQueue(ids: string[]): Record<string, string> {
   const out = sql(
     `select coalesce(json_agg(t), '[]') from (
        select id, status from public.event_log
         where id in (${ids.map((i) => `'${i}'`).join(",")})
      ) t;`,
   );
-  const linhas = JSON.parse(out) as Array<{ id: string; status: string }>;
-  return Object.fromEntries(linhas.map((l) => [l.id, l.status]));
+  const rowsLocal = JSON.parse(out) as Array<{ id: string; status: string }>;
+  return Object.fromEntries(rowsLocal.map((l) => [l.id, l.status]));
 }
 
-const execucoes: string[] = [];
-let aoEntrarNoHandler: (() => void) | null = null;
+const executions: string[] = [];
+let toSignInInHandler: (() => void) | null = null;
 
-const TIPO = "test.drain_unico_por_vez";
+const TYPE = "test.drain_unico_por_vez";
 registerHandler({
   key: "test-drain-unico-por-vez",
   naOrgParada: "roda",
-  events: [TIPO],
+  events: [TYPE],
   async handle(row: EventRow): Promise<HandlerResult> {
-    execucoes.push(row.id);
-    const sinal = aoEntrarNoHandler;
-    aoEntrarNoHandler = null;
-    sinal?.();
-    // Deixa a outra passada tentar a trava NO MEIO desta — é o que faz o teste
-    // medir concorrência de verdade em vez de duas chamadas em sequência.
+    executions.push(row.id);
+    const signal = toSignInInHandler;
+    toSignInInHandler = null;
+    signal?.();
+
+
     await new Promise((r) => setTimeout(r, 50));
     return { consumer_key: "test-drain-unico-por-vez", status: "ok" };
   },
@@ -217,80 +217,80 @@ beforeAll(() => {
   seedGov();
 });
 
-describe("event_log: um dreno por vez (trava de passada no banco)", () => {
-  it("(a) duas passadas concorrentes: cada evento executa UMA vez e só uma passada trabalha", async () => {
-    const ids = [emitir(TIPO), emitir(TIPO), emitir(TIPO)];
-    execucoes.length = 0;
+describe("event_log: one drain at a time (bank pass lock)", () => {
+  it("(a) two concurrent passes: each event executes ONE time and only one pass works", async () => {
+    const ids = [emit(TYPE), emit(TYPE), emit(TYPE)];
+    executions.length = 0;
 
-    let sinal!: () => void;
-    const entrouNoHandler = new Promise<void>((r) => (sinal = r));
-    aoEntrarNoHandler = sinal;
+    let signal!: () => void;
+    const enteredInHandler = new Promise<void>((r) => (signal = r));
+    toSignInInHandler = signal;
 
-    // A passada 1 pega a trava e entra no handler; é AÍ que a passada 2 chega.
-    const primeira = drenarSozinho(fakeAdminClient(), { pool });
-    await entrouNoHandler;
-    const segunda = await drenarSozinho(fakeAdminClient(), { pool });
-    const resumoPrimeira = await primeira;
 
-    // (a.1) cada evento processado UMA vez
-    expect([...execucoes].sort()).toEqual([...ids].sort());
-    expect(estadoDaFila(ids), "as três linhas devem terminar em done").toEqual(
+    const first = drenarSozinho(fakeAdminClient(), { pool });
+    await enteredInHandler;
+    const second = await drenarSozinho(fakeAdminClient(), { pool });
+    const summaryFirst = await first;
+
+
+    expect([...executions].sort()).toEqual([...ids].sort());
+    expect(stateOfQueue(ids), "as três linhas devem terminar em done").toEqual(
       Object.fromEntries(ids.map((i) => [i, "done"])),
     );
 
-    // (a.2) só UMA passada trabalhou — a outra pulou
-    expect(segunda, "a segunda passada deveria devolver o campo de pulo").toEqual({
+
+    expect(second, "a segunda passada deveria devolver o campo de pulo").toEqual({
       ok: true,
       pulado: "outro_dreno",
     });
-    expect(resumoPrimeira, "a primeira passada processou o lote").toMatchObject({
+    expect(summaryFirst, "a primeira passada processou o lote").toMatchObject({
       scanned: 3,
       done: 3,
     });
   });
 
-  it("(b) quem não pega a trava não tem efeito nenhum: contadores zerados", async () => {
-    const ids = [emitir(TIPO), emitir(TIPO)];
-    execucoes.length = 0;
+  it("(b) whoever does not take the lock has no effect: counters reset", async () => {
+    const ids = [emit(TYPE), emit(TYPE)];
+    executions.length = 0;
 
-    let sinal!: () => void;
-    const entrouNoHandler = new Promise<void>((r) => (sinal = r));
-    aoEntrarNoHandler = sinal;
+    let signal!: () => void;
+    const enteredInHandler = new Promise<void>((r) => (signal = r));
+    toSignInInHandler = signal;
 
-    const primeira = drenarSozinho(fakeAdminClient(), { pool });
-    await entrouNoHandler;
-    const segunda = await drenarSozinho(fakeAdminClient(), { pool });
-    await primeira;
+    const first = drenarSozinho(fakeAdminClient(), { pool });
+    await enteredInHandler;
+    const second = await drenarSozinho(fakeAdminClient(), { pool });
+    await first;
 
-    // O pulo é um resumo SÓ com o campo de pulo: nada de scanned/done/failed.
-    expect(Object.keys(segunda as object).sort()).toEqual(["ok", "pulado"]);
-    expect(execucoes).toHaveLength(ids.length);
-    expect(estadoDaFila(ids)).toEqual(Object.fromEntries(ids.map((i) => [i, "done"])));
+
+    expect(Object.keys(second as object).sort()).toEqual(["ok", "pulado"]);
+    expect(executions).toHaveLength(ids.length);
+    expect(stateOfQueue(ids)).toEqual(Object.fromEntries(ids.map((i) => [i, "done"])));
   });
 
-  it("(c) fila vazia responde o resumo normal (200), sem campo de pulo", async () => {
-    const resumo = await drenarSozinho(fakeAdminClient(), { pool });
-    expect(resumo).not.toHaveProperty("pulado");
-    expect(resumo).toMatchObject({ scanned: 0, done: 0, retried: 0, failed: 0, dead: 0 });
+  it("(c) empty queue responds to normal summary (200), without skip field", async () => {
+    const summary = await drenarSozinho(fakeAdminClient(), { pool });
+    expect(summary).not.toHaveProperty("pulado");
+    expect(summary).toMatchObject({ scanned: 0, done: 0, retried: 0, failed: 0, dead: 0 });
   });
 
-  it("(d) a trava é LIBERADA ao fim da passada: a passada seguinte volta a pegar", async () => {
-    const id = emitir(TIPO);
-    execucoes.length = 0;
-    const resumo = await drenarSozinho(fakeAdminClient(), { pool });
-    expect(resumo).not.toHaveProperty("pulado");
-    expect(execucoes).toEqual([id]);
+  it("(d) the lock is RELEASED at the end of the pass: the next pass picks up again", async () => {
+    const id = emit(TYPE);
+    executions.length = 0;
+    const summary = await drenarSozinho(fakeAdminClient(), { pool });
+    expect(summary).not.toHaveProperty("pulado");
+    expect(executions).toEqual([id]);
 
-    // E, solta a trava, uma conexão de fora consegue pegá-la.
-    const fora = await pool.connect();
+
+    const outside = await pool.connect();
     try {
-      const { rows } = await fora.query<{ locked: boolean }>(
+      const { rows } = await outside.query<{ locked: boolean }>(
         "select pg_try_advisory_lock(hashtextextended('event-log:drain', 0)) as locked",
       );
       expect(rows[0]?.locked, "a passada terminou e deixou a trava presa").toBe(true);
-      await fora.query("select pg_advisory_unlock(hashtextextended('event-log:drain', 0))");
+      await outside.query("select pg_advisory_unlock(hashtextextended('event-log:drain', 0))");
     } finally {
-      fora.release();
+      outside.release();
     }
   });
 });

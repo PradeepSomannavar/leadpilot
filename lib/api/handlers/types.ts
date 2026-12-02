@@ -31,7 +31,7 @@ export type Actor =
       role: string;
       api_token_id?: string;
       agent_id?: string;
-      /** `assisted` quando quem age é um agente em modo ASSISTIDO (doc 301 = B). */
+
       operation_mode?: "assisted";
     }
   /**
@@ -92,25 +92,22 @@ export interface HandlerCtx {
   proactiveContext?: ProactiveContext;
   /** Trusted origin captured by the runtime, never request-body metadata. */
   serviceBoundary?: ServiceBoundary | null;
-  /** Origem de evento derivado; não é campo de input público. */
+
   serviceOrigin?: ServiceOrigin;
   /**
    * Texto ORIGINAL de uma mensagem que saiu como nota de voz (Fase 6a do
    * plano de voz) — vira `messages.media_derived_text`, para a thread não …
    */
   aiVoiceDerivedText?: string | null;
-  /** Chave HTTP validada na borda para replay de uma criação. */
+
   idempotencyKey?: string;
-  /** Identidade estável do job interno; não usar claim, que muda em cada reclaim. */
+
   sourceJobId?: string;
   organization_id: string;
   actor: Actor;
-  /** Autoria "em nome de" (#1613): a PESSOA por cuja decisão o token envia. */
+
   onBehalfOf?: { userId: string; userName?: string | null; tokenName?: string | null };
   requestId: string;
-  /**
-   * Idioma de quem chamou, só quando é um usuário humano de verdade — as
-   * rotas REST passam `authz.user.idioma`.
-   */
+
   idioma?: Idioma;
 }

@@ -6,56 +6,56 @@ import { test } from "./helpers/test";
 import { admin, captura, creds, expect, registra, type Creds } from "./qa-l12-comum";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
-const ROTULO = "Ver se o horário está livre e já marcar";
+const LABEL = "Ver se o horário está livre e já marcar";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
-/** O `admin` da organização de teste tem TOTP; sem ele o login para em /login/mfa. */
-async function loginComTotp(
+
+async function loginWithTotp(
   page: import("@playwright/test").Page,
   email: string,
-  senha: string,
+  password: string,
 ): Promise<void> {
-  const segredo = (
+  const secret = (
     JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as {
       admin_totp?: { secret: string };
     }
   ).admin_totp?.secret;
-  if (!segredo) throw new Error("sem admin_totp em .e2e-creds.json");
+  if (!secret) throw new Error("sem admin_totp em .e2e-creds.json");
 
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click({ timeout: 15_000 });
   await page.waitForURL(/\/login\/mfa/, { timeout: 90_000 });
 
-  const digito1 = page.locator('input[aria-label="Dígito 1"]');
-  const recusa = page.locator("form").getByRole("alert");
+  const digit1 = page.locator('input[aria-label="Dígito 1"]');
+  const refusal = page.locator("form").getByRole("alert");
   for (let i = 0; i < 3; i++) {
     if (msUntilNextTotpWindow() < 3_000) await page.waitForTimeout(msUntilNextTotpWindow() + 200);
-    await digito1.click({ timeout: 15_000 });
-    await page.keyboard.type(generateTotp(segredo), { delay: 40 });
-    const desfecho = await Promise.race([
+    await digit1.click({ timeout: 15_000 });
+    await page.keyboard.type(generateTotp(secret), { delay: 40 });
+    const outcome = await Promise.race([
       page.waitForURL(/\/app\//, { timeout: 60_000 }).then(() => "entrou" as const, () => "nada" as const),
-      recusa.waitFor({ state: "visible", timeout: 60_000 }).then(() => "recusado" as const, () => "nada" as const),
+      refusal.waitFor({ state: "visible", timeout: 60_000 }).then(() => "recusado" as const, () => "nada" as const),
     ]);
-    if (desfecho === "entrou") return;
-    registra(`[ambiente] MFA de ${email}: tentativa ${i + 1} = ${desfecho}`);
+    if (outcome === "entrou") return;
+    registra(`[ambiente] MFA de ${email}: tentativa ${i + 1} = ${outcome}`);
     await page.waitForTimeout(msUntilNextTotpWindow() + 200);
   }
   throw new Error(`MFA falhou para ${email} (url=${page.url()})`);
 }
 
-test.describe("Lote 12 — #942 a capacidade na tela do agente", () => {
+test.describe("Lot 12 — #942 the capacity on the agent's screen", () => {
   test.describe.configure({ timeout: 420_000 });
   let c: Creds;
-  let agenteId = "";
+  let agentId = "";
 
   test.beforeAll(async () => {
     test.setTimeout(420_000);
     c = creds();
-    for (let i = 1; i <= 6 && !agenteId; i++) {
-      const { data, error } = await admin
+    for (let i = 1; i <= 6 && !agentId; i++) {
+      const { data: date, error } = await admin
         .from("ai_agents")
         .select("id, name, is_active, published_version_id")
         .eq("organization_id", c.org_id)
@@ -66,66 +66,66 @@ test.describe("Lote 12 — #942 a capacidade na tela do agente", () => {
         await new Promise((r) => setTimeout(r, 4000));
         continue;
       }
-      agenteId = (data as { id: string } | null)?.id ?? "";
-      registra(`#942 · agente da org = ${JSON.stringify(data)}`);
+      agentId = (date as { id: string } | null)?.id ?? "";
+      registra(`#942 · agente da org = ${JSON.stringify(date)}`);
     }
   });
 
-  test("a capacidade aparece com nome de gente, e o estado em que ela nasce fica registrado", async ({
+  test("the ability appears with a person's name, and the state in which it is born is registered", async ({
     page,
   }) => {
-    expect(agenteId, "a organização de teste tem um agente padrão").toBeTruthy();
-    await loginComTotp(page, c.users.admin!.email, c.password);
-    await page.goto(`/app/ai/agents/${agenteId}`);
+    expect(agentId, "a organização de teste tem um agente padrão").toBeTruthy();
+    await loginWithTotp(page, c.users.admin!.email, c.password);
+    await page.goto(`/app/ai/agents/${agentId}`);
     await page.waitForLoadState("networkidle").catch(() => {});
 
-    const secao = page.getByText("What the agent can do");
-    await expect(secao).toBeVisible({ timeout: 60_000 });
+    const section = page.getByText("What the agent can do");
+    await expect(section).toBeVisible({ timeout: 60_000 });
 
-    // O caminho padrão da tela é o PACOTE. A capacidade individual mora atrás
-    // de "Escolher uma a uma (modo avançado)" — um leigo clicaria aqui.
-    const pacote = page.locator('[data-testid="pacote-vender"]');
-    registra(`#942 · o pacote "Vender e mover o funil" está na tela = ${await pacote.count()}`);
-    if (await pacote.count()) {
-      registra(`#942 · texto do pacote = ${JSON.stringify((await pacote.innerText()).replace(/\n/g, " | "))}`);
+
+
+    const pkg = page.locator('[data-testid="pacote-vender"]');
+    registra(`#942 · o pacote "Vender e mover o funil" está na tela = ${await pkg.count()}`);
+    if (await pkg.count()) {
+      registra(`#942 · texto do pacote = ${JSON.stringify((await pkg.innerText()).replace(/\n/g, " | "))}`);
     }
     await captura(page, "942-00-pacotes-do-agente");
 
-    const avancado = page.locator('[data-testid="toggle-avancado"]');
-    await expect(avancado).toBeVisible({ timeout: 30_000 });
-    registra(`#942 · rótulo do avançado = "${await avancado.innerText()}"`);
-    await avancado.click();
+    const advanced = page.locator('[data-testid="toggle-avancado"]');
+    await expect(advanced).toBeVisible({ timeout: 30_000 });
+    registra(`#942 · rótulo do avançado = "${await advanced.innerText()}"`);
+    await advanced.click();
 
-    const caixa = page.getByRole("checkbox", { name: ROTULO });
-    const quantas = await caixa.count();
-    registra(`#942 · a caixa "${ROTULO}" existe na tela = ${quantas}`);
+    const box = page.getByRole("checkbox", { name: LABEL });
+    const quantas = await box.count();
+    registra(`#942 · a caixa "${LABEL}" existe na tela = ${quantas}`);
     expect(quantas, "a capacidade nova tem de estar na tela de capacidades").toBeGreaterThan(0);
 
-    // É `<input type="checkbox">` nativo: quem responde é `checked`, não
-    // `aria-checked` — que vem `null` e leria como "desligada" por acidente.
-    const marcada = await caixa.first().isChecked();
-    registra(`#942 · a capacidade está ligada nesta instalação = ${marcada}`);
-    const consumo = await page.locator('[data-testid="consumo-teto"]').innerText().catch(() => "?");
-    registra(`#942 · consumo do teto do agente semeado = "${consumo}"`);
+
+
+    const marked = await box.first().isChecked();
+    registra(`#942 · a capacidade está ligada nesta instalação = ${marked}`);
+    const consumption = await page.locator('[data-testid="consumo-teto"]').innerText().catch(() => "?");
+    registra(`#942 · consumo do teto do agente semeado = "${consumption}"`);
     await captura(page, "942-01-capacidade-na-tela-do-agente");
 
-    const descricao = await page
+    const description = await page
       .getByText(/Confere o horário que o cliente pediu/)
       .count();
-    registra(`#942 · a tela explica o que a capacidade faz = ${descricao}`);
+    registra(`#942 · a tela explica o que a capacidade faz = ${description}`);
 
-    // Ligar e publicar — a metade que a tela responde.
+
     const item = page.locator('[data-testid="capacidade-crm_find_and_book_appointment"]');
     registra(
-      `#942 · data-marcada=${await item.getAttribute("data-marcada")} data-risco=${await item.getAttribute("data-risco")} · caixa desabilitada = ${await caixa.first().isDisabled()}`,
+      `#942 · data-marcada=${await item.getAttribute("data-marcada")} data-risco=${await item.getAttribute("data-risco")} · caixa desabilitada = ${await box.first().isDisabled()}`,
     );
 
-    if (!marcada) {
-      // Curto de propósito: o que interessa é MEDIR se o clique liga, e um
-      // clique que não completa é dado, não motivo para a rodada parar.
+    if (!marked) {
+
+
       try {
-        await caixa.first().click({ timeout: 15_000 });
-        registra(`#942 · depois do clique, a capacidade está ligada = ${await caixa.first().isChecked()}`);
+        await box.first().click({ timeout: 15_000 });
+        registra(`#942 · depois do clique, a capacidade está ligada = ${await box.first().isChecked()}`);
       } catch (err) {
         registra(`#942 · o clique na capacidade NÃO completou: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`);
       }

@@ -23,13 +23,13 @@ const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const LEAD_ID = "33333333-3333-4333-8333-333333333333";
 const PIPELINE_ID = "44444444-4444-4444-8444-444444444444";
-const STAGE_A = "55555555-5555-4555-8555-555555555555";
+const STAGE = "55555555-5555-4555-8555-555555555555";
 const STAGE_B = "66666666-6666-4666-8666-666666666666";
 
-const CARREGADO = "2026-09-15T12:00:00.000Z";
-const DEPOIS_DO_MOVE = "2026-09-15T12:00:01.000Z";
+const LOADED = "2026-09-15T12:00:00.000Z";
+const AFTER_MOVE = "2026-09-15T12:00:01.000Z";
 
-/** O campo de arquivo do funil de teste — o "voucher" da operação de turismo. */
+
 const VOUCHER = {
   key: "voucher",
   label: "Voucher da emissão",
@@ -37,39 +37,39 @@ const VOUCHER = {
   obrigatorio_em: { etapas: [STAGE_B] },
 };
 
-/** Quantas leituras de `crm_lead_attachments` a régua fez (custo da pergunta). */
-interface BancoFalso {
+
+interface DatabaseFalse {
   stageId: string;
   ultimoPatch: Record<string, unknown> | null;
   leiturasDeAnexo: number;
 }
 
-function bancoFalso(
+function databaseFalse(
   settings: unknown = null,
-  opcoes: {
-    /** Linhas de `crm_lead_attachments` do negócio — só `field_key` importa. */
+  options: {
+
     anexos?: readonly { field_key: string }[];
     stageExtra?: Record<string, unknown>;
   } = {},
-): { from: (tabela: string) => unknown; rpc: () => Promise<{ error: null }>; banco: BancoFalso } {
-  const anexos = opcoes.anexos ?? [];
-  const banco: BancoFalso = { stageId: STAGE_A, ultimoPatch: null, leiturasDeAnexo: 0 };
+): { from: (table: string) => unknown; rpc: () => Promise<{ error: null }>; banco: DatabaseFalse } {
+  const attachments = options.anexos ?? [];
+  const database: DatabaseFalse = { stageId: STAGE, ultimoPatch: null, leiturasDeAnexo: 0 };
   vi.mocked(emitLeadActivity).mockImplementation(async () => ({ ok: true }) as never);
 
   const lead = () => ({
     id: LEAD_ID,
     organization_id: ORG_ID,
     pipeline_id: PIPELINE_ID,
-    stage_id: banco.stageId,
+    stage_id: database.stageId,
     contact_id: null,
     status: "open",
-    updated_at: CARREGADO,
+    updated_at: LOADED,
     custom_fields: {} as Record<string, unknown>,
     won_reason: null,
   });
 
-  const from = (tabela: string): unknown => {
-    if (tabela === "crm_pipelines") {
+  const from = (table: string): unknown => {
+    if (table === "crm_pipelines") {
       const chain = {
         select: () => chain,
         eq: () => chain,
@@ -77,20 +77,20 @@ function bancoFalso(
       };
       return chain;
     }
-    if (tabela === "crm_lead_attachments") {
-      banco.leiturasDeAnexo += 1;
+    if (table === "crm_lead_attachments") {
+      database.leiturasDeAnexo += 1;
       const chain = {
         select: () => chain,
         eq: () => chain,
-        then: (resolve: (resposta: unknown) => unknown) =>
-          resolve({ data: anexos.map((linha) => ({ ...linha })), error: null }),
+        then: (resolve: (answer: unknown) => unknown) =>
+          resolve({ data: attachments.map((row) => ({ ...row })), error: null }),
       };
       return chain;
     }
-    if (tabela === "crm_stages") {
+    if (table === "crm_stages") {
       const chain = {
         select: () => chain,
-        eq: (_coluna: string, id: string) => {
+        eq: (column: string, id: string) => {
           (chain as { id?: string }).id = id;
           return chain;
         },
@@ -101,37 +101,37 @@ function bancoFalso(
             name: "Stage",
             is_won: false,
             is_lost: false,
-            ...opcoes.stageExtra,
+            ...options.stageExtra,
           },
           error: null,
         }),
       };
       return chain;
     }
-    if (tabela === "crm_leads") {
+    if (table === "crm_leads") {
       return {
         select: () => {
-          const leitura = { eq: () => leitura, maybeSingle: async () => ({ data: lead(), error: null }) };
-          return leitura;
+          const reading = { eq: () => reading, maybeSingle: async () => ({ data: lead(), error: null }) };
+          return reading;
         },
-        update: (valores: { stage_id: string } & Record<string, unknown>) => {
-          const escrita = {
-            eq: () => escrita,
-            select: () => escrita,
+        update: (values: { stage_id: string } & Record<string, unknown>) => {
+          const write = {
+            eq: () => write,
+            select: () => write,
             maybeSingle: async () => {
-              banco.stageId = valores.stage_id;
-              banco.ultimoPatch = valores;
+              database.stageId = values.stage_id;
+              database.ultimoPatch = values;
               return { data: { id: LEAD_ID }, error: null };
             },
           };
-          return escrita;
+          return write;
         },
       };
     }
-    throw new Error(`tabela inesperada: ${tabela}`);
+    throw new Error(`tabela inesperada: ${table}`);
   };
 
-  return { from, rpc: () => Promise.resolve({ error: null }), banco };
+  return { from, rpc: () => Promise.resolve({ error: null }), banco: database };
 }
 
 function request(body: Record<string, unknown>): NextRequest {
@@ -142,9 +142,9 @@ function request(body: Record<string, unknown>): NextRequest {
   });
 }
 
-const MOVE = { stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: CARREGADO };
+const MOVE = { stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: LOADED };
 
-type CorpoDeRecusa = {
+type BodyOfRefusal = {
   error?: {
     code?: string;
     message?: string;
@@ -159,65 +159,65 @@ beforeEach(() => {
     user: { id: USER_ID, idioma: "pt-BR" },
     org: { orgId: ORG_ID },
   } as never);
-  vi.mocked(createClient).mockResolvedValue(bancoFalso() as never);
+  vi.mocked(createClient).mockResolvedValue(databaseFalse() as never);
 });
 
-describe("POST /api/v1/leads/[id]/move — a etapa que exige arquivo", () => {
-  it("sem anexo no campo exigido: 422 nomeia o campo e NADA é gravado", async () => {
-    const falso = bancoFalso({ fields: [VOUCHER] });
-    vi.mocked(createClient).mockResolvedValue(falso as never);
+describe("POST /api/v1/leads/[id]/move — the step that requires file", () => {
+  it("no attachment in required field: 422 names the field and NOTHING is written", async () => {
+    const falseValue = databaseFalse({ fields: [VOUCHER] });
+    vi.mocked(createClient).mockResolvedValue(falseValue as never);
     const { POST } = await import("@/app/api/v1/leads/[id]/move/route");
 
     const response = await POST(request(MOVE), { params: Promise.resolve({ id: LEAD_ID }) });
 
     expect(response.status).toBe(422);
-    const corpo = (await response.json()) as CorpoDeRecusa;
-    expect(corpo.error?.code).toBe("required_fields_missing");
-    // O `details.faltando` NOMEIA o campo: é o que a tela vira em formulário e
-    // o que a IA devolve ao modelo para pedir o documento ao cliente.
-    expect(corpo.error?.details?.faltando).toEqual([
+    const bodyLocal = (await response.json()) as BodyOfRefusal;
+    expect(bodyLocal.error?.code).toBe("required_fields_missing");
+
+
+    expect(bodyLocal.error?.details?.faltando).toEqual([
       { chave: "voucher", rotulo: "Voucher da emissão", tipo: "file" },
     ]);
-    // A frase também nomeia — o toast não pode dizer só "deu erro".
-    expect(corpo.error?.message).toContain("Voucher da emissão");
-    // A prova de que a recusa veio ANTES de qualquer escrita.
-    expect(falso.banco.leiturasDeAnexo).toBe(1);
-    expect(falso.banco.stageId).toBe(STAGE_A);
-    expect(falso.banco.ultimoPatch).toBeNull();
+
+    expect(bodyLocal.error?.message).toContain("Voucher da emissão");
+
+    expect(falseValue.banco.leiturasDeAnexo).toBe(1);
+    expect(falseValue.banco.stageId).toBe(STAGE);
+    expect(falseValue.banco.ultimoPatch).toBeNull();
   });
 
-  it("com o arquivo anexado no campo: passa e a etapa muda", async () => {
-    const falso = bancoFalso({ fields: [VOUCHER] }, { anexos: [{ field_key: "voucher" }] });
-    vi.mocked(createClient).mockResolvedValue(falso as never);
+  it("with the file attached in the field: pass and the step changes", async () => {
+    const falseValue = databaseFalse({ fields: [VOUCHER] }, { anexos: [{ field_key: "voucher" }] });
+    vi.mocked(createClient).mockResolvedValue(falseValue as never);
     const { POST } = await import("@/app/api/v1/leads/[id]/move/route");
 
     const response = await POST(request(MOVE), { params: Promise.resolve({ id: LEAD_ID }) });
 
     expect(response.status).toBe(200);
-    expect(falso.banco.stageId).toBe(STAGE_B);
-    expect(falso.banco.ultimoPatch).toMatchObject({ stage_id: STAGE_B });
+    expect(falseValue.banco.stageId).toBe(STAGE_B);
+    expect(falseValue.banco.ultimoPatch).toMatchObject({ stage_id: STAGE_B });
   });
 
-  it("anexo em OUTRO campo não satisfaz: a chave do arquivo é a do campo exigido", async () => {
-    const falso = bancoFalso(
+  it("attachment in ANOTHER field does not satisfy: the file key is that of the required field", async () => {
+    const falseValue = databaseFalse(
       { fields: [VOUCHER] },
       { anexos: [{ field_key: "comprovante" }, { field_key: "contrato" }] },
     );
-    vi.mocked(createClient).mockResolvedValue(falso as never);
+    vi.mocked(createClient).mockResolvedValue(falseValue as never);
     const { POST } = await import("@/app/api/v1/leads/[id]/move/route");
 
     const response = await POST(request(MOVE), { params: Promise.resolve({ id: LEAD_ID }) });
 
     expect(response.status).toBe(422);
-    const corpo = (await response.json()) as CorpoDeRecusa;
-    expect(corpo.error?.details?.faltando?.map((campo) => campo.chave)).toEqual(["voucher"]);
+    const bodyLocal = (await response.json()) as BodyOfRefusal;
+    expect(bodyLocal.error?.details?.faltando?.map((field) => field.chave)).toEqual(["voucher"]);
   });
 
-  it("`custom_fields` com a chave do arquivo não substitui o anexo", async () => {
-    // A lista de `custom_fields` seria uma SEGUNDA fonte do que está anexado, e
-    // um corpo forjado passaria a régua sem arquivo nenhum no Storage.
-    const falso = bancoFalso({ fields: [VOUCHER] });
-    vi.mocked(createClient).mockResolvedValue(falso as never);
+  it("`custom_fields` with file key does not replace attachment", async () => {
+
+
+    const falseValue = databaseFalse({ fields: [VOUCHER] });
+    vi.mocked(createClient).mockResolvedValue(falseValue as never);
     const { POST } = await import("@/app/api/v1/leads/[id]/move/route");
 
     const response = await POST(
@@ -226,26 +226,26 @@ describe("POST /api/v1/leads/[id]/move — a etapa que exige arquivo", () => {
     );
 
     expect(response.status).toBe(422);
-    expect(falso.banco.ultimoPatch).toBeNull();
+    expect(falseValue.banco.ultimoPatch).toBeNull();
   });
 
-  it("campo de arquivo que a etapa de destino NÃO exige não bloqueia (controle)", async () => {
-    const falso = bancoFalso({
-      fields: [{ ...VOUCHER, obrigatorio_em: { etapas: [STAGE_A] } }],
+  it("file field that the target step does NOT require does not block (control)", async () => {
+    const falseValue = databaseFalse({
+      fields: [{ ...VOUCHER, obrigatorio_em: { etapas: [STAGE] } }],
     });
-    vi.mocked(createClient).mockResolvedValue(falso as never);
+    vi.mocked(createClient).mockResolvedValue(falseValue as never);
     const { POST } = await import("@/app/api/v1/leads/[id]/move/route");
 
     const response = await POST(request(MOVE), { params: Promise.resolve({ id: LEAD_ID }) });
 
     expect(response.status).toBe(200);
-    expect(falso.banco.stageId).toBe(STAGE_B);
+    expect(falseValue.banco.stageId).toBe(STAGE_B);
   });
 
-  it("campo de TEXTO exigido continua bloqueando, mesmo com o arquivo no lugar (controle)", async () => {
-    // O arquivo anexado não pode mascarar a régua de texto — e a lista de
-    // faltando precisa sair do campo de TEXTO, não do de arquivo.
-    const falso = bancoFalso(
+  it("required TEXT field keeps blocking, even with the file in place (control)", async () => {
+
+
+    const falseValue = databaseFalse(
       {
         fields: [
           VOUCHER,
@@ -259,71 +259,71 @@ describe("POST /api/v1/leads/[id]/move — a etapa que exige arquivo", () => {
       },
       { anexos: [{ field_key: "voucher" }] },
     );
-    vi.mocked(createClient).mockResolvedValue(falso as never);
+    vi.mocked(createClient).mockResolvedValue(falseValue as never);
     const { POST } = await import("@/app/api/v1/leads/[id]/move/route");
 
     const response = await POST(request(MOVE), { params: Promise.resolve({ id: LEAD_ID }) });
 
     expect(response.status).toBe(422);
-    const corpo = (await response.json()) as CorpoDeRecusa;
-    expect(corpo.error?.details?.faltando).toEqual([
+    const bodyLocal = (await response.json()) as BodyOfRefusal;
+    expect(bodyLocal.error?.details?.faltando).toEqual([
       { chave: "concorrente", rotulo: "Concorrente", tipo: "text" },
     ]);
   });
 
-  it("etapa de GANHO que exige o arquivo segue a mesma régua: sem anexo 422, com anexo 200", async () => {
-    // O desfecho `won` é um dos gatilhos de `obrigatorio_em` — e o arrasto para
-    // a coluna Ganho passa pela MESMA pergunta que o botão de ganhar.
-    const ganhoExigeArquivo = {
+  it("GAIN step that requires the file follows the same rule: without attachment 422, with attachment 200", async () => {
+
+
+    const gainRequiresFile = {
       fields: [{ key: "voucher", label: "Voucher da emissão", type: "file", obrigatorio_em: { ao_ganhar: true } }],
     };
     const { POST } = await import("@/app/api/v1/leads/[id]/move/route");
 
-    const semAnexo = bancoFalso(ganhoExigeArquivo, { stageExtra: { is_won: true } });
-    vi.mocked(createClient).mockResolvedValue(semAnexo as never);
-    const recusado = await POST(request(MOVE), { params: Promise.resolve({ id: LEAD_ID }) });
-    expect(recusado.status).toBe(422);
-    expect(((await recusado.json()) as CorpoDeRecusa).error?.details?.faltando?.[0]?.chave).toBe(
+    const withoutAttachment = databaseFalse(gainRequiresFile, { stageExtra: { is_won: true } });
+    vi.mocked(createClient).mockResolvedValue(withoutAttachment as never);
+    const refused = await POST(request(MOVE), { params: Promise.resolve({ id: LEAD_ID }) });
+    expect(refused.status).toBe(422);
+    expect(((await refused.json()) as BodyOfRefusal).error?.details?.faltando?.[0]?.chave).toBe(
       "voucher",
     );
-    expect(semAnexo.banco.ultimoPatch).toBeNull();
+    expect(withoutAttachment.banco.ultimoPatch).toBeNull();
 
-    const comAnexo = bancoFalso(ganhoExigeArquivo, {
+    const withAttachment = databaseFalse(gainRequiresFile, {
       stageExtra: { is_won: true },
       anexos: [{ field_key: "voucher" }],
     });
-    vi.mocked(createClient).mockResolvedValue(comAnexo as never);
-    const aceito = await POST(request(MOVE), { params: Promise.resolve({ id: LEAD_ID }) });
-    expect(aceito.status).toBe(200);
-    expect(comAnexo.banco.stageId).toBe(STAGE_B);
+    vi.mocked(createClient).mockResolvedValue(withAttachment as never);
+    const accepted = await POST(request(MOVE), { params: Promise.resolve({ id: LEAD_ID }) });
+    expect(accepted.status).toBe(200);
+    expect(withAttachment.banco.stageId).toBe(STAGE_B);
   });
 });
 
-describe("a retomada entra na etapa que exige arquivo (criação, #3433)", () => {
-  const ORIGEM = "77777777-7777-4777-8777-777777777777";
-  const ETAPA = "88888888-8888-4888-8888-888888888888";
-  const CHEGOU_NA_CRIACAO = "chegou-na-criacao";
+describe("the resumption enters the step that requires archive (creation, #3433)", () => {
+  const ORIGIN = "77777777-7777-4777-8777-777777777777";
+  const StageLocal = "88888888-8888-4888-8888-888888888888";
+  const ARRIVED_IN_CREATION = "chegou-na-criacao";
 
-  function bancoDaRetomada(settings: unknown) {
-    const from = (tabela: string) => {
-      const filtros: Record<string, unknown> = {};
+  function databaseOfResume(settings: unknown) {
+    const from = (table: string) => {
+      const filters: Record<string, unknown> = {};
       const chain = {
         select: () => chain,
         order: () => chain,
         limit: () => chain,
-        eq: (coluna: string, valor: unknown) => {
-          filtros[coluna] = valor;
+        eq: (columnLocal: string, value: unknown) => {
+          filters[columnLocal] = value;
           return chain;
         },
         insert: () => {
-          throw new Error(CHEGOU_NA_CRIACAO);
+          throw new Error(ARRIVED_IN_CREATION);
         },
         maybeSingle: async () => {
-          if (tabela === "crm_leads" && filtros.retomado_de_lead_id) return { data: null, error: null };
-          if (tabela === "crm_leads") {
+          if (table === "crm_leads" && filters.retomado_de_lead_id) return { data: null, error: null };
+          if (table === "crm_leads") {
             return {
               data: {
-                id: ORIGEM,
+                id: ORIGIN,
                 organization_id: ORG_ID,
                 pipeline_id: PIPELINE_ID,
                 status: "lost",
@@ -334,20 +334,20 @@ describe("a retomada entra na etapa que exige arquivo (criação, #3433)", () =>
               error: null,
             };
           }
-          if (tabela === "crm_pipelines") return { data: { settings }, error: null };
-          // Qualquer outra leitura pontual é o `createLeadHandler` já em curso.
-          throw new Error(CHEGOU_NA_CRIACAO);
+          if (table === "crm_pipelines") return { data: { settings }, error: null };
+
+          throw new Error(ARRIVED_IN_CREATION);
         },
-        then: (resolve: (resposta: unknown) => unknown) => {
-          if (tabela === "crm_stages") {
+        then: (resolve: (answer: unknown) => unknown) => {
+          if (table === "crm_stages") {
             return resolve({
               data: [
-                { id: ETAPA, pipeline_id: PIPELINE_ID, is_won: false, is_lost: false, is_archived: false },
+                { id: StageLocal, pipeline_id: PIPELINE_ID, is_won: false, is_lost: false, is_archived: false },
               ],
               error: null,
             });
           }
-          throw new Error(`lista inesperada: ${tabela}`);
+          throw new Error(`lista inesperada: ${table}`);
         },
       };
       return chain;
@@ -361,32 +361,32 @@ describe("a retomada entra na etapa que exige arquivo (criação, #3433)", () =>
     requestId: "r-2829-f2",
   };
 
-  it("o arquivo exigido NÃO recusa a retomada; ela chega ao caminho de criação", async () => {
-    const supabase = bancoDaRetomada({
-      fields: [{ ...VOUCHER, obrigatorio_em: { etapas: [ETAPA] } }],
+  it("the required file does NOT refuse resumption; she arrives on the path of creation", async () => {
+    const supabase = databaseOfResume({
+      fields: [{ ...VOUCHER, obrigatorio_em: { etapas: [StageLocal] } }],
     });
 
-    const erro = await retomarLeadHandler(supabase, ctx, ORIGEM).catch((e: unknown) => e);
+    const error = await retomarLeadHandler(supabase, ctx, ORIGIN).catch((e: unknown) => e);
 
-    // Não é a recusa de campos: a régua deixou passar o `file` (a criação não o
-    // cobra) e o fluxo seguiu para a escrita.
-    expect(erro).not.toBeInstanceOf(ApiError);
-    expect((erro as Error).message).toBe(CHEGOU_NA_CRIACAO);
+
+
+    expect(error).not.toBeInstanceOf(ApiError);
+    expect((error as Error).message).toBe(ARRIVED_IN_CREATION);
   });
 
-  it("o campo de TEXTO exigido continua recusando a retomada (controle)", async () => {
-    // A mesma pré-checagem, com um campo que a criação PODE receber no corpo:
-    // a régua não foi afrouxada, só o arquivo saiu dela.
-    const supabase = bancoDaRetomada({
+  it("required TEXT field keeps refusing to resume (control)", async () => {
+
+
+    const supabase = databaseOfResume({
       fields: [
-        { key: "concorrente", label: "Concorrente", type: "text", obrigatorio_em: { etapas: [ETAPA] } },
+        { key: "concorrente", label: "Concorrente", type: "text", obrigatorio_em: { etapas: [StageLocal] } },
       ],
     });
 
-    const erro = await retomarLeadHandler(supabase, ctx, ORIGEM).catch((e: unknown) => e);
+    const error = await retomarLeadHandler(supabase, ctx, ORIGIN).catch((e: unknown) => e);
 
-    expect(erro).toBeInstanceOf(ApiError);
-    expect((erro as ApiError).code).toBe("required_fields_missing");
-    expect((erro as ApiError).details).toMatchObject({ faltando: [{ chave: "concorrente" }] });
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).code).toBe("required_fields_missing");
+    expect((error as ApiError).details).toMatchObject({ faltando: [{ chave: "concorrente" }] });
   });
 });

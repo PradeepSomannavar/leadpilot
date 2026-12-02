@@ -7,16 +7,16 @@ const fakes = vi.hoisted(() => ({
   agendaNaLigacao: false,
 }));
 
-// Só para o fio (h): `handleAudioSocketConnection` lê a linha de voice_calls e
-// o agente de voz. A ponte, nos demais casos, não toca em nada disto.
+
+
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => {
-      const consulta = {
-        select: () => consulta,
-        update: () => consulta,
-        eq: () => consulta,
-        in: () => consulta,
+      const query = {
+        select: () => query,
+        update: () => query,
+        eq: () => query,
+        in: () => query,
         single: async () => ({
           data: { id: "chamada-1", organization_id: "org-1", contact_id: "contato-1", direction: "inbound" },
           error: null,
@@ -25,7 +25,7 @@ vi.mock("@/lib/supabase/admin", () => ({
         then: (ok: (r: unknown) => unknown) =>
           Promise.resolve({ data: [{ id: "chamada-1" }], error: null }).then(ok),
       };
-      return consulta;
+      return query;
     },
   }),
 }));
@@ -54,7 +54,7 @@ vi.mock("@/lib/ai/usage/registrar-chamada", () => ({
   registrarChamadaDeIa: async () => undefined,
 }));
 
-// WebSocket de brinquedo: nenhum byte sai para a OpenAI.
+
 vi.mock("ws", async () => {
   const { EventEmitter: Emissor } = await import("node:events");
   class FakeWs extends Emissor {
@@ -76,7 +76,7 @@ import { handleAudioSocketConnection } from "./index";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
-function socketDeBrinquedo() {
+function socketOfBrinquedo() {
   const s = new EventEmitter() as EventEmitter & Record<string, unknown>;
   s.setNoDelay = vi.fn();
   s.write = vi.fn();
@@ -86,8 +86,8 @@ function socketDeBrinquedo() {
   return s;
 }
 
-/** A agenda de brinquedo: registra o que foi chamado e devolve fala pronta. */
-function agendaFalsa() {
+
+function calendarFalse() {
   return {
     listarTipos: vi.fn(async () => "Os atendimentos são: Consulta inicial, 30 minutos e Retorno, 15 minutos."),
     horariosLivres: vi.fn(
@@ -95,7 +95,7 @@ function agendaFalsa() {
     ),
     listarCompromissos: vi.fn(async () => "You have Consulta inicial on segunda-feira, 10 novembro, at 14 horas."),
     preparar: vi.fn(
-      async (_args?: unknown): Promise<PreparoDaVoz> => ({
+      async (argsLocal?: unknown): Promise<PreparoDaVoz> => ({
         operacao: "marcar",
         args: { event_type_slug: "consulta-inicial", starts_at: "2026-11-10T17:00:00.000Z" },
         resumo: "Consulta inicial, segunda-feira, 10 novembro, at 14 horas.",
@@ -105,37 +105,37 @@ function agendaFalsa() {
   };
 }
 
-/** Os `type` enviados à OpenAI, na ordem. */
-function enviados(): string[] {
+
+function sent(): string[] {
   return fakes.ultimoWs!.send.mock.calls.map(
     (c) => (JSON.parse(c[0] as string) as { type: string }).type,
   );
 }
 
-function sessao(): { instructions: string; tools: Array<{ name: string }> } {
+function session(): { instructions: string; tools: Array<{ name: string }> } {
   const bruto = fakes.ultimoWs!.send.mock.calls
     .map((c) => JSON.parse(c[0] as string) as { type: string; session?: unknown })
     .find((e) => e.type === "session.update");
   return (bruto as { session: { instructions: string; tools: Array<{ name: string }> } }).session;
 }
 
-function nomesDasTools(): string[] {
-  return (sessao().tools ?? []).map((t) => t.name);
+function namesOfTools(): string[] {
+  return (session().tools ?? []).map((t) => t.name);
 }
 
-/** O `output` devolvido ao modelo para um `call_id`, quando chegar. */
-async function outputDe(callId: string): Promise<string> {
+
+async function outputOf(callId: string): Promise<string> {
   await vi.waitFor(() => {
-    const achou = fakes.ultimoWs!.send.mock.calls.some((c) => {
+    const found = fakes.ultimoWs!.send.mock.calls.some((c) => {
       const e = JSON.parse(c[0] as string) as {
         type: string;
         item?: { call_id?: string; output?: string };
       };
       return e.type === "conversation.item.create" && e.item?.call_id === callId;
     });
-    expect(achou).toBe(true);
+    expect(found).toBe(true);
   });
-  const evento = fakes.ultimoWs!.send.mock.calls
+  const event = fakes.ultimoWs!.send.mock.calls
     .map(
       (c) =>
         JSON.parse(c[0] as string) as {
@@ -145,16 +145,16 @@ async function outputDe(callId: string): Promise<string> {
     )
     .filter((e) => e.type === "conversation.item.create" && e.item?.call_id === callId)
     .at(-1)!;
-  return evento.item!.output!;
+  return event.item!.output!;
 }
 
-/** Dispara uma function call completa (item + argumentos), como a API faz. */
-function chamarTool(nome: string, callId: string, args: unknown) {
+
+function callTool(name: string, callId: string, args: unknown) {
   fakes.ultimoWs!.emit(
     "message",
     JSON.stringify({
       type: "response.output_item.added",
-      item: { type: "function_call", call_id: callId, name: nome },
+      item: { type: "function_call", call_id: callId, name: name },
     }),
   );
   fakes.ultimoWs!.emit(
@@ -167,21 +167,21 @@ function chamarTool(nome: string, callId: string, args: unknown) {
   );
 }
 
-/** A pessoa terminou de falar (o VAD fechou o turno dela). */
-function falaDoCliente() {
+
+function speechCustomer() {
   fakes.ultimoWs!.emit("message", JSON.stringify({ type: "input_audio_buffer.committed", item_id: "item-x" }));
 }
 
-async function abrirSessao() {
+async function openSession() {
   fakes.ultimoWs!.emit("open");
-  await vi.waitFor(() => expect(enviados()).toContain("session.update"));
+  await vi.waitFor(() => expect(sent()).toContain("session.update"));
   await new Promise((r) => setTimeout(r, 0));
 }
 
-let ponte: AudioSocketCallBridge | null = null;
+let bridge: AudioSocketCallBridge | null = null;
 
-function abrirPonte(agenda?: AgendaDaVoz) {
-  ponte = new AudioSocketCallBridge(socketDeBrinquedo() as never, {
+function openBridge(calendar?: AgendaDaVoz) {
+  bridge = new AudioSocketCallBridge(socketOfBrinquedo() as never, {
     callId: "call1",
     organizationId: "org-da-ligacao",
     agentInstructions: "Você é a Ana.",
@@ -192,7 +192,7 @@ function abrirPonte(agenda?: AgendaDaVoz) {
     onCallEnded: () => {},
     knowledgeSourceIdsPromise: Promise.resolve([]),
     searchKnowledge: async () => ({ trechos: [] }),
-    ...(agenda ? { agenda } : {}),
+    ...(calendar ? { agenda: calendar } : {}),
   });
 }
 
@@ -202,16 +202,16 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  ponte?.close();
-  ponte = null;
+  bridge?.close();
+  bridge = null;
 });
 
-describe("(a) com agenda injetada", () => {
-  it("declara as cinco tools de agenda e a instrução entra na sessão", async () => {
-    abrirPonte(agendaFalsa());
-    await abrirSessao();
+describe("(a) with an injected agenda", () => {
+  it("declares the five agenda tools and the instruction enters the session", async () => {
+    openBridge(calendarFalse());
+    await openSession();
 
-    expect(nomesDasTools()).toEqual(
+    expect(namesOfTools()).toEqual(
       expect.arrayContaining([
         "encerrar_chamada",
         "listar_tipos_de_atendimento",
@@ -221,226 +221,226 @@ describe("(a) com agenda injetada", () => {
         "confirmar_agendamento",
       ]),
     );
-    expect(sessao().instructions).toContain("take care of the company's calendar");
-    expect(sessao().instructions).toContain("ASK whether you can confirm");
+    expect(session().instructions).toContain("take care of the company's calendar");
+    expect(session().instructions).toContain("ASK whether you can confirm");
   });
 });
 
-describe("(b) sem agenda injetada", () => {
-  it("não declara nenhuma das cinco e não manda a instrução", async () => {
-    abrirPonte(undefined);
-    await abrirSessao();
+describe("(b) no injected agenda", () => {
+  it("does not declare any of the five and does not send the instruction", async () => {
+    openBridge(undefined);
+    await openSession();
 
-    const nomes = nomesDasTools();
-    expect(nomes).toEqual(["encerrar_chamada"]);
-    expect(nomes).not.toContain("preparar_agendamento");
-    expect(sessao().instructions).not.toContain("take care of the company's calendar");
+    const names = namesOfTools();
+    expect(names).toEqual(["encerrar_chamada"]);
+    expect(names).not.toContain("preparar_agendamento");
+    expect(session().instructions).not.toContain("take care of the company's calendar");
   });
 });
 
-describe("(c) confirmar sem preparo", () => {
-  it("código desconhecido é recusado e a escrita NÃO é chamada", async () => {
-    const agenda = agendaFalsa();
-    abrirPonte(agenda);
-    await abrirSessao();
+describe("(c) confirm without preparation", () => {
+  it("unknown code is refused and write is NOT called", async () => {
+    const calendar = calendarFalse();
+    openBridge(calendar);
+    await openSession();
 
-    // O caso só existe se a tool existir: é esta a asserção que fica vermelha
-    // antes do conserto.
-    expect(nomesDasTools()).toContain("confirmar_agendamento");
 
-    chamarTool("confirmar_agendamento", "call-c", { id: "prep-99" });
-    const output = await outputDe("call-c");
+
+    expect(namesOfTools()).toContain("confirmar_agendamento");
+
+    callTool("confirmar_agendamento", "call-c", { id: "prep-99" });
+    const output = await outputOf("call-c");
 
     expect(output).toMatch(/I don't have anything prepared with that code, and nothing was booked\./i);
-    expect(agenda.executar).not.toHaveBeenCalled();
-    expect(agenda.preparar).not.toHaveBeenCalled();
+    expect(calendar.executar).not.toHaveBeenCalled();
+    expect(calendar.preparar).not.toHaveBeenCalled();
   });
 });
 
-describe("(d) preparar e confirmar", () => {
-  it("marca no segundo passo e devolve texto curto, sem UUID e sem JSON", async () => {
-    const agenda = agendaFalsa();
-    abrirPonte(agenda);
-    await abrirSessao();
+describe("(d) prepare and confirm", () => {
+  it("mark in the second step and returns short text, without UUID and without JSON", async () => {
+    const calendar = calendarFalse();
+    openBridge(calendar);
+    await openSession();
 
-    chamarTool("preparar_agendamento", "call-p", {
+    callTool("preparar_agendamento", "call-p", {
       tipo: "consulta-inicial",
       hora: "14:00",
       dias_a_frente: 7,
     });
-    const preparo = await outputDe("call-p");
+    const preparation = await outputOf("call-p");
 
-    expect(agenda.preparar).toHaveBeenCalledWith({
+    expect(calendar.preparar).toHaveBeenCalledWith({
       tipo: "consulta-inicial",
       hora: "14:00",
       dias_a_frente: 7,
     });
-    // Preparar NÃO escreve.
-    expect(agenda.executar).not.toHaveBeenCalled();
-    expect(preparo).toContain("Consulta inicial, segunda-feira, 10 novembro, at 14 horas.");
-    expect(preparo).toMatch(/ Read this to the person and ask whether you can confirm; if they say yes, call "confirmar_agendamento" with the code prep-1 — don't say the code out loud\./i);
 
-    const codigo = /prep-\d+/.exec(preparo)?.[0];
-    expect(codigo).toBeTruthy();
+    expect(calendar.executar).not.toHaveBeenCalled();
+    expect(preparation).toContain("Consulta inicial, segunda-feira, 10 novembro, at 14 horas.");
+    expect(preparation).toMatch(/ Read this to the person and ask whether you can confirm; if they say yes, call "confirmar_agendamento" with the code prep-1 — don't say the code out loud\./i);
 
-    falaDoCliente(); // "pode, sim"
-    chamarTool("confirmar_agendamento", "call-q", { id: codigo });
-    const confirmacao = await outputDe("call-q");
+    const code = /prep-\d+/.exec(preparation)?.[0];
+    expect(code).toBeTruthy();
 
-    expect(agenda.executar).toHaveBeenCalledTimes(1);
-    expect(agenda.executar).toHaveBeenCalledWith("marcar", {
+    speechCustomer();
+    callTool("confirmar_agendamento", "call-q", { id: code });
+    const confirmation = await outputOf("call-q");
+
+    expect(calendar.executar).toHaveBeenCalledTimes(1);
+    expect(calendar.executar).toHaveBeenCalledWith("marcar", {
       event_type_slug: "consulta-inicial",
       starts_at: "2026-11-10T17:00:00.000Z",
     });
-    expect(confirmacao).not.toMatch(UUID);
-    expect(confirmacao).not.toContain("{");
-    expect(confirmacao.split(/(?<=[.!?])\s+/).length).toBeLessThanOrEqual(2);
+    expect(confirmation).not.toMatch(UUID);
+    expect(confirmation).not.toContain("{");
+    expect(confirmation.split(/(?<=[.!?])\s+/).length).toBeLessThanOrEqual(2);
   });
 
-  it("o mesmo código não confirma duas vezes", async () => {
-    const agenda = agendaFalsa();
-    abrirPonte(agenda);
-    await abrirSessao();
+  it("the same code does not confirm twice", async () => {
+    const calendar = calendarFalse();
+    openBridge(calendar);
+    await openSession();
 
-    chamarTool("preparar_agendamento", "call-p", { tipo: "consulta-inicial", hora: "14:00" });
-    const codigo = /prep-\d+/.exec(await outputDe("call-p"))?.[0];
+    callTool("preparar_agendamento", "call-p", { tipo: "consulta-inicial", hora: "14:00" });
+    const code = /prep-\d+/.exec(await outputOf("call-p"))?.[0];
 
-    falaDoCliente();
-    chamarTool("confirmar_agendamento", "call-q", { id: codigo });
-    await outputDe("call-q");
-    chamarTool("confirmar_agendamento", "call-r", { id: codigo });
-    const segunda = await outputDe("call-r");
+    speechCustomer();
+    callTool("confirmar_agendamento", "call-q", { id: code });
+    await outputOf("call-q");
+    callTool("confirmar_agendamento", "call-r", { id: code });
+    const second = await outputOf("call-r");
 
-    expect(agenda.executar).toHaveBeenCalledTimes(1);
-    expect(segunda).toMatch(/I don't have anything prepared with that code, and nothing was booked\./i);
+    expect(calendar.executar).toHaveBeenCalledTimes(1);
+    expect(second).toMatch(/I don't have anything prepared with that code, and nothing was booked\./i);
   });
 });
 
 describe("(e) remarcar", () => {
-  it("preparo de remarcar executa remarcar, nunca marcar", async () => {
-    const agenda = agendaFalsa();
-    agenda.preparar.mockResolvedValueOnce({
+  it("preparation for rescheduling performs rescheduling, never rescheduling", async () => {
+    const calendar = calendarFalse();
+    calendar.preparar.mockResolvedValueOnce({
       operacao: "remarcar",
       args: { appointment_id: "3f0c1b7a-2d7e-4c1f-9a55-8f0f2f9e1d10", new_starts_at: "2026-11-11T12:00:00.000Z" },
       resumo: "Reschedule Consulta inicial, from segunda-feira, 10 novembro, at 14 horas, to terça-feira, 11 de novembro, às 9 horas.",
     });
-    abrirPonte(agenda);
-    await abrirSessao();
+    openBridge(calendar);
+    await openSession();
 
-    chamarTool("preparar_agendamento", "call-p", {
+    callTool("preparar_agendamento", "call-p", {
       tipo: "consulta-inicial",
       hora: "09:00",
       dia: "2026-11-11",
       remarcar: true,
     });
-    const preparo = await outputDe("call-p");
-    expect(preparo).toContain("Reschedule");
-    expect(preparo).not.toMatch(UUID);
+    const preparation = await outputOf("call-p");
+    expect(preparation).toContain("Reschedule");
+    expect(preparation).not.toMatch(UUID);
 
-    const codigo = /prep-\d+/.exec(preparo)?.[0];
-    falaDoCliente();
-    chamarTool("confirmar_agendamento", "call-q", { id: codigo });
-    await outputDe("call-q");
+    const code = /prep-\d+/.exec(preparation)?.[0];
+    speechCustomer();
+    callTool("confirmar_agendamento", "call-q", { id: code });
+    await outputOf("call-q");
 
-    expect(agenda.executar).toHaveBeenCalledWith("remarcar", {
+    expect(calendar.executar).toHaveBeenCalledWith("remarcar", {
       appointment_id: "3f0c1b7a-2d7e-4c1f-9a55-8f0f2f9e1d10",
       new_starts_at: "2026-11-11T12:00:00.000Z",
     });
-    expect(agenda.executar).not.toHaveBeenCalledWith("marcar", expect.anything());
+    expect(calendar.executar).not.toHaveBeenCalledWith("marcar", expect.anything());
   });
 });
 
-describe("(f) organização nos argumentos", () => {
-  it("organization_id de outra org não é encaminhado — a org é a da ligação", async () => {
-    const agenda = agendaFalsa();
-    abrirPonte(agenda);
-    await abrirSessao();
+describe("(f) organization in arguments", () => {
+  it("organization_id of another org is not forwarded — the org is the linking one", async () => {
+    const calendar = calendarFalse();
+    openBridge(calendar);
+    await openSession();
 
-    chamarTool("preparar_agendamento", "call-p", {
+    callTool("preparar_agendamento", "call-p", {
       tipo: "consulta-inicial",
       hora: "14:00",
       organization_id: "org-intrusa",
       org_id: "org-intrusa",
       supabase: { from: "nao-deveria-chegar" },
     });
-    await outputDe("call-p");
+    await outputOf("call-p");
 
-    const recebido = agenda.preparar.mock.calls[0]![0] as unknown as Record<string, unknown>;
-    expect(recebido).toEqual({ tipo: "consulta-inicial", hora: "14:00" });
-    expect(recebido).not.toHaveProperty("organization_id");
-    expect(recebido).not.toHaveProperty("org_id");
-    expect(recebido).not.toHaveProperty("supabase");
+    const received = calendar.preparar.mock.calls[0]![0] as unknown as Record<string, unknown>;
+    expect(received).toEqual({ tipo: "consulta-inicial", hora: "14:00" });
+    expect(received).not.toHaveProperty("organization_id");
+    expect(received).not.toHaveProperty("org_id");
+    expect(received).not.toHaveProperty("supabase");
 
-    chamarTool("achar_horario_livre", "call-h", {
+    callTool("achar_horario_livre", "call-h", {
       tipo: "consulta-inicial",
       organization_id: "org-intrusa",
     });
-    await outputDe("call-h");
-    expect(agenda.horariosLivres).toHaveBeenCalledWith({ tipo: "consulta-inicial" });
+    await outputOf("call-h");
+    expect(calendar.horariosLivres).toHaveBeenCalledWith({ tipo: "consulta-inicial" });
   });
 });
 
-describe("(g) sem o sim da pessoa, nada é gravado", () => {
-  it("confirmar logo depois do preparo, sem a pessoa falar, é recusado — e o mesmo código vale depois do sim", async () => {
-    const agenda = agendaFalsa();
-    abrirPonte(agenda);
-    await abrirSessao();
+describe("(g) without the person's yes, nothing is recorded", () => {
+  it("confirming right after preparation, without the person speaking, is refused — and the same code applies after yes", async () => {
+    const calendar = calendarFalse();
+    openBridge(calendar);
+    await openSession();
 
-    falaDoCliente(); // o pedido ("quero segunda às 14h") veio ANTES do preparo: não conta
-    chamarTool("preparar_agendamento", "call-p", { tipo: "consulta-inicial", hora: "14:00" });
-    const codigo = /prep-\d+/.exec(await outputDe("call-p"))?.[0];
+    speechCustomer();
+    callTool("preparar_agendamento", "call-p", { tipo: "consulta-inicial", hora: "14:00" });
+    const code = /prep-\d+/.exec(await outputOf("call-p"))?.[0];
 
-    chamarTool("confirmar_agendamento", "call-q", { id: codigo });
-    const semResposta = await outputDe("call-q");
+    callTool("confirmar_agendamento", "call-q", { id: code });
+    const withoutAnswer = await outputOf("call-q");
 
-    expect(semResposta).toMatch(/Nothing was booked:/i);
-    expect(agenda.executar).not.toHaveBeenCalled();
+    expect(withoutAnswer).toMatch(/Nothing was booked:/i);
+    expect(calendar.executar).not.toHaveBeenCalled();
 
-    falaDoCliente(); // "pode, sim"
-    chamarTool("confirmar_agendamento", "call-r", { id: codigo });
-    await outputDe("call-r");
+    speechCustomer();
+    callTool("confirmar_agendamento", "call-r", { id: code });
+    await outputOf("call-r");
 
-    expect(agenda.executar).toHaveBeenCalledTimes(1);
+    expect(calendar.executar).toHaveBeenCalledTimes(1);
   });
 
-  it("a ligação termina depois do preparo, sem confirmação: nada é gravado", async () => {
-    const agenda = agendaFalsa();
-    abrirPonte(agenda);
-    await abrirSessao();
+  it("the call ends after preparation, without confirmation: nothing is recorded", async () => {
+    const calendar = calendarFalse();
+    openBridge(calendar);
+    await openSession();
 
-    chamarTool("preparar_agendamento", "call-p", { tipo: "consulta-inicial", hora: "14:00" });
-    await outputDe("call-p");
-    falaDoCliente(); // "deixa eu ver e te ligo"
-    ponte!.close();
-    ponte = null;
+    callTool("preparar_agendamento", "call-p", { tipo: "consulta-inicial", hora: "14:00" });
+    await outputOf("call-p");
+    speechCustomer();
+    bridge!.close();
+    bridge = null;
 
-    expect(agenda.preparar).toHaveBeenCalledTimes(1);
-    expect(agenda.executar).not.toHaveBeenCalled();
+    expect(calendar.preparar).toHaveBeenCalledTimes(1);
+    expect(calendar.executar).not.toHaveBeenCalled();
   });
 });
 
-describe("(h) o fio: a opção da aba Voz decide", () => {
-  async function toolsDaLigacao(): Promise<string[]> {
-    const socket = socketDeBrinquedo();
+describe("(h) the thread: the Voice tab option decides", () => {
+  async function toolsOfCall(): Promise<string[]> {
+    const socket = socketOfBrinquedo();
     await handleAudioSocketConnection(socket as never, "uuid-1", Buffer.alloc(0));
-    await abrirSessao();
-    return nomesDasTools();
+    await openSession();
+    return namesOfTools();
   }
 
-  it("desligada (padrão): nenhuma ferramenta de agenda, nem de consulta, mesmo com contato", async () => {
+  it("off (default): no calendar or consultation tools, even with contact", async () => {
     fakes.agendaNaLigacao = false;
-    const nomes = await toolsDaLigacao();
+    const names = await toolsOfCall();
 
-    expect(nomes).toContain("encerrar_chamada");
+    expect(names).toContain("encerrar_chamada");
     for (const n of ["listar_tipos_de_atendimento", "achar_horario_livre", "listar_compromissos", "preparar_agendamento", "confirmar_agendamento"]) {
-      expect(nomes).not.toContain(n);
+      expect(names).not.toContain(n);
     }
-    expect(sessao().instructions).not.toContain("cuida da agenda da empresa");
+    expect(session().instructions).not.toContain("cuida da agenda da empresa");
   });
 
-  it("ligada: a ligação com contato recebe as cinco", async () => {
+  it("on: the call with contact receives the five", async () => {
     fakes.agendaNaLigacao = true;
-    expect(await toolsDaLigacao()).toEqual(
+    expect(await toolsOfCall()).toEqual(
       expect.arrayContaining(["achar_horario_livre", "preparar_agendamento", "confirmar_agendamento"]),
     );
   });

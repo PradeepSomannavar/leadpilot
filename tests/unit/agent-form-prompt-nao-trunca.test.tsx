@@ -14,7 +14,7 @@ vi.mock("sonner", () => ({
 
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 
-const CREDENCIAIS = [
+const CREDENTIALS = [
   {
     id: "11111111-1111-4111-8111-111111111111",
     provider: "anthropic",
@@ -22,41 +22,41 @@ const CREDENCIAIS = [
     is_active: true,
   },
 ];
-const SESSOES = [
+const SESSIONS = [
   { id: "22222222-2222-4222-8222-222222222222", label: "WhatsApp da clínica", status: "WORKING" },
 ];
 
-function montar() {
+function build() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
       <AgentForm
         mode="create"
-        credentials={CREDENCIAIS as never}
-        channelSessions={SESSOES as never}
+        credentials={CREDENTIALS as never}
+        channelSessions={SESSIONS as never}
       />
     </QueryClientProvider>,
   );
-  // O campo de instruções é o único textarea em fonte monoespaçada da tela.
-  const campos = screen.getAllByRole("textbox");
-  const prompt = campos.find(
+
+  const fields = screen.getAllByRole("textbox");
+  const prompt = fields.find(
     (el) => el.tagName === "TEXTAREA" && el.className.includes("font-mono"),
   );
   if (!prompt) throw new Error("não achei o campo de instruções do agente");
   return prompt as HTMLTextAreaElement;
 }
 
-describe("editor de instruções do agente", () => {
-  it("não declara maxLength — é o atributo que corta a colagem em silêncio", () => {
-    const prompt = montar();
+describe("agent instruction editor", () => {
+  it("does not declare maxLength — it is the attribute that cuts the paste silently", () => {
+    const prompt = build();
     expect(
       prompt.getAttribute("maxlength"),
       "com maxLength o navegador corta o texto colado sem avisar, e o autor publica menos do que escreveu",
     ).toBeNull();
   });
 
-  it("guarda o texto inteiro quando ele passa do limite, em vez de comer o fim", () => {
-    const prompt = montar();
+  it("saves the entire text when it passes the limit, instead of eating the end", () => {
+    const prompt = build();
     const gigante = "a".repeat(20_500);
     fireEvent.change(prompt, { target: { value: gigante } });
     expect(
@@ -65,16 +65,16 @@ describe("editor de instruções do agente", () => {
     ).toBe(20_500);
   });
 
-  it("mostra o tamanho contra o limite enquanto o autor escreve", () => {
-    // O aviso que chega ANTES do erro: quem cola um texto grande vê na hora que
-    // ele não cabe, em vez de descobrir no salvamento — ou nunca.
-    const prompt = montar();
+  it("shows the size against the limit as the author writes", () => {
+
+
+    const prompt = build();
     fireEvent.change(prompt, { target: { value: "a".repeat(20_500) } });
     expect(screen.getByTestId("contador-do-prompt")).toHaveTextContent("20.500/20.000");
   });
 
-  it("recusa o salvamento dizendo quanto passou", () => {
-    const prompt = montar();
+  it("refuses the rescue saying how much has passed", () => {
+    const prompt = build();
     fireEvent.change(prompt, { target: { value: "a".repeat(20_500) } });
     fireEvent.click(screen.getByRole("button", { name: /^(save|create)(?: changes| agent)?$/i }));
     expect(
@@ -83,8 +83,8 @@ describe("editor de instruções do agente", () => {
     ).toBeInTheDocument();
   });
 
-  it("mede o texto como o servidor mede, sem contar espaço de sobra", () => {
-    const prompt = montar();
+  it("measures the text as the server measures it, without counting extra space", () => {
+    const prompt = build();
     fireEvent.change(prompt, { target: { value: "a".repeat(20_000) + "\n\n   " } });
     expect(screen.getByTestId("contador-do-prompt")).toHaveTextContent("20.000/20.000");
     fireEvent.click(screen.getByRole("button", { name: /^(save|create)(?: changes| agent)?$/i }));

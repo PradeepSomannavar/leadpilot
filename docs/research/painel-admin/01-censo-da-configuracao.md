@@ -1,18 +1,18 @@
-# Censo da superfície de configuração — o que o painel de administração impacta
+# Configuration surface census — what the admin panel impacts
 
-> **Investigação A** do épico "painel de administração da instalação".
+> **Investigation A** of the epic "facility admin panel".
 > Worktree `/Users/rafaelmelgaco/wt/painel-admin`, branch `feat/painel-de-administracao`.
-> **SHA medido: `b264bd2d65539cb415f09f1e64742cdea6eb719a`**, `git status --porcelain` vazio no
-> início da medição. Medido em 2026-09-17.
+> **Measured SHA: `b264bd2d65539cb415f09f1e64742cdea6eb719a`**, `git status --porcelain` empty at the
+> start of measurement. Measured on 2026-09-17.
 >
-> Toda afirmação numérica aqui traz o comando que a produziu. Onde a afirmação pôde
-> virar comando, ela virou: número envelhece, `rode isto` não.
+> Every numerical statement here brings the command that produced it. Where could affirmation
+> turn command, she turned: number gets old, `rode isto` doesn't.
 
 ---
 
-## 0. O tamanho da superfície (e por que 57 não bate)
+## 0. The size of the surface (and why 57 doesn't add up)
 
-O briefing desta investigação dizia "medi 57". **Medi 64.** O comando:
+The briefing for this investigation said "I measured 57." **I measured 64.** The command:
 
 ```bash
 python3 - <<'PY'
@@ -26,8 +26,8 @@ PY
 # → 64
 ```
 
-Controle contra a régua trocada (a mesma contagem por outro caminho, contando só as
-linhas que abrem um validador):
+Control against the changed ruler (the same count in another way, counting only the
+lines that open a validator):
 
 ```bash
 awk '/^const schema = z.object\(\{$/,/^\}\);$/' lib/env.ts \
@@ -35,19 +35,19 @@ awk '/^const schema = z.object\(\{$/,/^\}\);$/' lib/env.ts \
 # → 60
 ```
 
-**As duas sondas discordam, e a diferença é explicável, não defeito.** As 4 chaves de
-diferença são as que abrem com validador em linha própria (`z` na linha de baixo):
+**The two probes disagree, and the difference is explainable, not a defect.** The 4
+The difference is those that open with a validator on their own line (`z` on the bottom line):
 `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_ADMIN_URL`, `INTERNAL_AGENT_RUN_STUB`,
-`NUVEMSHOP_ENABLED`. A régua do primeiro comando (nome de chave no início da linha) é
-a que corresponde a "chave declarada no schema"; a do segundo conta "chave cuja
-declaração cabe numa linha". **A autoridade é a primeira: 64.**
+`NUVEMSHOP_ENABLED`. The ruler of the first command (key name at the beginning of the line) is
+which corresponds to the "key declared in the schema"; that of the second account "key whose
+statement fits on one line." **The authority is first: 64.**
 
-Não achei como reproduzir 57 a partir deste SHA; declaro como não reconciliado.
+I didn't find how to reproduce 57 from this SHA; I declare as unreconciled.
 
-### ⚠ O schema de `lib/env.ts` NÃO é a superfície de configuração inteira
+### ⚠ `lib/env.ts`'s schema is NOT the entire configuration surface
 
-Existe **um segundo schema Zod**, o do worker, em `lib/agent-engine/env.ts`, com **84
-chaves**, das quais só **12** também estão no primeiro:
+There is **a second Zod schema**, that of the worker, at `lib/agent-engine/env.ts`, with **84
+keys**, of which only **12** are also in the first:
 
 ```bash
 python3 - <<'PY'
@@ -60,25 +60,25 @@ PY
 # → 84
 ```
 
-E existem **20 nomes lidos por `process.env.X` em código de produção que não estão em
-nenhum dos dois** — entre eles `INVITE_TOKEN_SECRET`, `AUTH_RATE_LIMIT_LOGIN_IP`,
+And there are **20 names read by `process.env.X` in production code that are not in
+neither** — among them `INVITE_TOKEN_SECRET`, `AUTH_RATE_LIMIT_LOGIN_IP`,
 `META_PHONE_NUMBER_ID`, `META_SYSTEM_USER_TOKEN`, `ZERNIO_API_KEY`,
-`META_GRAPH_VERSION`, `APP_VERSION`. O comando que os produz está na seção 6.
+`META_GRAPH_VERSION`, `APP_VERSION`. The command that produces them is in section 6.
 
-Mais dois (`META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`) escapam até desse comando,
-porque são lidos por **alias**: `lib/channels/meta/app.ts` recebe
-`source: Record<string,string|undefined> = process.env` e lê `source.META_APP_SECRET`.
-Uma sonda que procure `process.env.` não os vê.
+Two more (`META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`) even escape this command,
+because they are read by **alias**: `lib/channels/meta/app.ts` receives
+`source: Record<string,string|undefined> = process.env` and reads `source.META_APP_SECRET`.
+A probe looking for `process.env.` will not see them.
 
-**Consequência para quem desenha o painel:** "o painel cobre o `lib/env.ts`" não é o
-mesmo que "o painel cobre o `.env`". São três censos diferentes, e o `.env` que o
-`install.sh` escreve é o maior dos três.
+**Consequence for whoever designs the panel:** "the panel covers `lib/env.ts`" is not the
+even if "panel covers `.env`". There are three different censuses, and the `.env` that
+`install.sh` writes is the largest of the three.
 
 ---
 
-## 1. Os três processos — e onde mora o modo de falha silenciosa
+## 1. The three processes — and where silent failure mode lives
 
-Medido em `docker-compose.prod.yml`:
+Measured in `docker-compose.prod.yml`:
 
 ```bash
 grep -n "env_file" docker-compose.prod.yml
@@ -90,19 +90,19 @@ print('env_file?', 'env_file' in b, '| environment:', re.findall(r'^      ([A-Z_
 # → env_file? False | environment: ['TZ', 'INTERNAL_SECRET']
 ```
 
-| serviço | como nasce | o que roda | de onde vêm as variáveis |
+| service | how it is born | what runs | where the variables come from |
 |---|---|---|---|
-| `app` | `image: ghcr.io/…/deskcommcrm:stable` | `node server.js` (Next standalone) | `.env` inteiro (`env_file`) |
-| `worker` | `image: ghcr.io/…/deskcomm-worker:stable` | `pnpm exec tsx workers/agent-worker/main.ts` (`Dockerfile.worker:27`) | `.env` inteiro + override `WAHA_API_BASE_URL` |
-| `scheduler` | `image: ghcr.io/…/deskcomm-scheduler:stable` | `docker/scheduler/entrypoint.sh` → `crond` | **só `TZ` e `INTERNAL_SECRET`** |
+| `app` | `image: ghcr.io/…/deskcommcrm:stable` | `node server.js` (Next standalone) | Entire `.env` (`env_file`) |
+| `worker` | `image: ghcr.io/…/deskcomm-worker:stable` | `pnpm exec tsx workers/agent-worker/main.ts` (`Dockerfile.worker:27`) | Entire `.env` + `WAHA_API_BASE_URL` override |
+| `scheduler` | `image: ghcr.io/…/deskcomm-scheduler:stable` | `docker/scheduler/entrypoint.sh` → `crond` | **only `TZ` and `INTERNAL_SECRET`** |
 
-**O `scheduler` não é um terceiro leitor de configuração.** Ele escreve um crontab e
-bate `curl` em `http://app:3000/api/v1/cron/*` com `Bearer $INTERNAL_SECRET`. Todo cron
-executa **dentro do processo `app`**. Das 64 chaves, ele lê **uma**.
+**`scheduler` is not a third-party configuration reader.** It writes a crontab and
+beats `curl` in `http://app:3000/api/v1/cron/*` with `Bearer $INTERNAL_SECRET`. All cron
+executes **within process `app`**. Of the 64 keys, it reads **one**.
 
-### O `worker` carrega os DOIS schemas
+### `worker` loads BOTH schemas
 
-Tracei o grafo de módulos a partir do entrypoint do worker (450 módulos):
+I traced the module graph from the worker entrypoint (450 modules):
 
 ```bash
 # script completo em /tmp/painel-censo (resolve @/ e ./, segue import/export/require)
@@ -113,27 +113,27 @@ grep -rlE "from ['\"]@/lib/env['\"]" $(cat /tmp/painel-censo/worker-graph.txt | 
 
 Os importadores incluem `lib/supabase/admin.ts`, `lib/audit/index.ts`,
 `lib/branding/instalacao.ts`, `lib/crypto/aes_gcm.ts`, `lib/email/resend.ts`.
-Ou seja: **o worker também valida as 64 chaves no boot** — uma `required()` faltando
-derruba os dois contêineres, não só o app.
+In other words: **the worker also validates the 64 keys at boot** — one `required()` missing
+Takes down both containers, not just the app.
 
-### O modo de falha que pode matar o painel, em uma frase
+### The failure mode that can kill the panel, in one sentence
 
-`lib/env.ts:392` faz `schema.safeParse(process.env)` **uma vez**, e `lib/env.ts:415`
-exporta `const env = parsed.data`. `lib/agent-engine/env.ts:221` (`loadEnv`) é chamado
-**uma vez**, em `workers/agent-worker/main.ts:622`.
+`lib/env.ts:392` does `schema.safeParse(process.env)` **once**, and `lib/env.ts:415`
+exports `const env = parsed.data`. `lib/agent-engine/env.ts:221` (`loadEnv`) is called
+**once**, at `workers/agent-worker/main.ts:622`.
 
-> **Todo valor de `env.*` é uma foto do `process.env` no instante do boot DAQUELE
-> contêiner.** Uma tela no `app` que grave no banco só muda o comportamento do `worker`
-> se o código do worker **ler o banco**. Se ele lê `env.X`, a tela dirá "salvo" e o
-> agente continuará com o valor do `.env` até alguém reiniciar o contêiner — sem
-> sintoma em tela nenhuma.
+> **Every value of `env.*` is a photo of `process.env` at the time of THAT boot
+> container.** A screen on `app` that writes to the bank only changes the behavior of `worker`
+> if the worker code **reads the bank**. If it reads `env.X`, the screen will say "saved" and the
+> agent will continue with the `.env` value until someone restarts the container — without
+> symptom on no screen.
 
-O caso-limite mais puro é `AGENT_DISPATCH_CONSUMER`: leitor único em
-`workers/agent-worker/main.ts:314`, resolvido por `loadEnv()`. Nenhuma tela do `app`
-alcança esse valor, hoje ou depois.
+The purest limiting case is `AGENT_DISPATCH_CONSUMER`: single reader in
+`workers/agent-worker/main.ts:314`, solved by `loadEnv()`. No `app` screen
+reaches that value, today or later.
 
-**Boa notícia medida:** quase nada é lido em escopo de módulo, então trocar `env.X` por
-um resolvedor assíncrono é substituição local, não refatoração.
+**Measured good news:** almost nothing is read in module scope, so replace `env.X` with
+an async resolver is in-place replacement, not refactoring.
 
 ```bash
 # leituras de chave do schema em escopo de MÓDULO (congeladas no boot do módulo)
@@ -142,111 +142,111 @@ um resolvedor assíncrono é substituição local, não refatoração.
 #   sentry.server.config.ts / sentry.edge.config.ts / workers/agent-worker/main.ts (SENTRY_DSN)
 ```
 
-`SENTRY_DSN` é, portanto, a única chave do schema que um painel **não** consegue
-mudar a quente sem reiniciar: o SDK do Sentry é inicializado no topo do arquivo.
+`SENTRY_DSN` is therefore the only schema key that a panel **cannot** get
+Hot switch without restart: Sentry SDK is initialized at the top of the file.
 
 ---
 
-## 2. A tabela do censo
+## 2. The census table
 
-Colunas: **processos que leem** vem do cruzamento de dois grafos de módulos reais
-(entrypoint do worker × todas as entradas de `app/**` + `middleware`/`instrumentation`),
-não de convenção de pasta. **Nº de leitores** conta arquivos de produção
-(exclui `tests/`, `scripts/`, `evidence/`, `*.test.*`, `*.spec.*`) em que aparece
+Colunas: **processes that read** comes from the crossing of two graphs of real modules
+(worker entrypoint × all `app/**` entries + `middleware`/`instrumentation`),
+not from folder convention. **Number of readers** counts production files
+(excludes `tests/`, `scripts/`, `evidence/`, `*.test.*`, `*.spec.*`) in which it appears
 `env.X`, `process.env.X` ou `process.env["X"]`.
 
-| variável | categoria | processos que leem | nº leitores (prod) | evidência | justificativa |
+| variable | category | processes that read | number of readers (prod) | evidence | justification |
 |---|---|---|---|---|---|
-| `INTERNAL_SECRET` | BOOTSTRAP | app + scheduler | 31 | `app/api/internal/agents/run/route.ts:49` | ⚠ fora do molde: o par mora no contêiner `scheduler`, que NÃO tem `env_file` nem acesso ao banco — só `environment: TZ, INTERNAL_SECRET`. Trocar no banco não muda o crontab. |
-| `INTERNAL_CRON_SECRET` | BOOTSTRAP | app | 25 | `app/api/v1/cron/agenda-expira-pendentes/route.ts:67` | Mesmo par do anterior; e em produção `CRON_SECRET` do ambiente a sobrescreve (lib/env.ts:427). |
-| `NEXT_PUBLIC_SUPABASE_URL` | BOOTSTRAP | app + worker | 10 | `app/api/v1/health/route.ts:71` | É o endereço do próprio banco: sem ela `createAdminClient()` não existe, logo não há linha a ler. |
-| `NODE_ENV` | BOOTSTRAP | app + worker | 7 | `app/onboarding/layout.tsx:35` | Modo do processo, gravado na imagem (`Dockerfile` runner `ENV NODE_ENV=production`); nenhuma tela decide isto. |
-| `WAHA_API_KEY` | BOOTSTRAP | app + worker | 7 | `app/api/v1/channel-sessions/[id]/qr/route.ts:85` | ⚠ o par é `WAHA_API_KEY_SHA512`, entregue ao contêiner WAHA pelo compose — variável que nem está no schema. Trocar pela tela exigiria recriar o contêiner. |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | BOOTSTRAP | app + worker | 5 | `app/api/v1/health/route.ts:75` | Credencial do cliente de browser; sem ela ninguém loga para chegar ao painel. |
-| `SUPABASE_SERVICE_ROLE_KEY` | BOOTSTRAP | app + worker | 5 | `lib/agent-engine/agent/request-deps.ts:26` | Chave do admin client, o ÚNICO papel com grant nas tabelas `platform_*` (0201:60). |
-| `SUPABASE_DB_URL` | BOOTSTRAP | app + worker | 4 | `lib/agent-engine/db/request-pool.ts:15` | Connection string do `pg` cru — é por ela que o worker alcança o banco. |
-| `UPSTASH_REDIS_REST_TOKEN` | BOOTSTRAP | app + worker | 3 | `app/api/v1/health/route.ts:107` | ⚠ o par é `SRH_TOKEN` no contêiner `srh` (docker-compose.prod.yml). |
-| `WACALLS_API_TOKEN` | BOOTSTRAP | app + worker | 3 | `app/api/v1/voice/events/route.ts:75` | ⚠ o par é `WACALLS_API_TOKEN` no contêiner `wacalls` (profile `voz`). |
-| `WAHA_HMAC_SECRET` | BOOTSTRAP | app | 1 | `lib/waha/webhook-auth.ts:53` | ⚠ o par é `WHATSAPP_HOOK_HMAC_KEY` no contêiner WAHA (docker-compose.prod.yml) — com `_KEY`, o nome sem ele o WAHA ignora e nunca assina. |
-| `SUPABASE_DB_ADMIN_URL` | BOOTSTRAP | **nenhum** | 0 | `— (sem leitor)` | Conexão de DDL do kit; `tests/unit/env-ddl-fora-do-app.test.ts` PROÍBE o app de lê-la. |
-| `WAHA_WEBHOOK_BASE_URL` | BOOTSTRAP | **nenhum** | 0 | `— (sem leitor)` | ÓRFÃ no código; o único consumidor é o compose, que monta `WHATSAPP_HOOK_URL` do contêiner WAHA. |
-| `IMPERSONATE_COOKIE_SECRET` | CHAVE-MESTRA | app | 2 | `lib/impersonate/cookie.ts:84` | HMAC do cookie de impersonate; um segredo de sessão não volta ao banco que a sessão protege. |
-| `VAPID_PRIVATE_KEY` | CHAVE-MESTRA | app + worker | 2 | `lib/notifications/vapid.ts:4` | Metade privada do mesmo par. |
-| `AI_CRED_AES_KEY` | CHAVE-MESTRA | app + worker | 1 | `lib/crypto/aes_gcm.ts:4` | Cifra as API keys de `ai_provider_credentials` (AES-256-GCM em Node); guardá-la cifrada por si mesma é circular. |
-| `LGPD_SIGNING_KEY` | CHAVE-MESTRA | app + worker | 1 | `lib/lgpd/pades-signer.ts:24` | Assina o PDF PAdES do export; é chave de assinatura, não configuração. |
-| `VAPID_PUBLIC_KEY` | CHAVE-MESTRA | app + worker | 1 | `lib/notifications/vapid.ts:4` | Metade de um par assimétrico; trocar invalida toda inscrição de push já feita. |
-| `CPF_ENCRYPTION_KEY` | CHAVE-MESTRA | **nenhum** | 0 | `— (sem leitor)` | Chave de cifra declarada `required()` — e ÓRFÃ: zero leitores em código de produção. |
-| `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` | CHAVE-MESTRA | **nenhum** | 0 | `— (sem leitor)` | A chave mestra de `fn_encrypt_oauth`. JÁ MORA NO BANCO (`private.app_secrets`), semeada pelo kit — nenhum TS a lê. |
-| `WAHA_BYO_ENCRYPTION_KEY` | CHAVE-MESTRA | **nenhum** | 0 | `— (sem leitor)` | Chave de cifra declarada `required()` — e ÓRFÃ: zero leitores em código de produção. |
-| `NEXT_PUBLIC_ADMIN_URL` | BUILD-TIME | **nenhum** | 0 | `— (sem leitor)` | `ARG`+`ENV` no estágio de build do Dockerfile (linhas 28 e 37) e ZERO leitores em código: fica no bundle e não move nada. |
-| `SENTRY_DSN` | KNOB | app + worker | 4 | `app/public-env-script.tsx:64` | ⚠ lido em ESCOPO DE MÓDULO em `sentry.server.config.ts`, `sentry.edge.config.ts` e `workers/agent-worker/main.ts` — congelado no boot do SDK. |
-| `NUVEMSHOP_ENABLED` | KNOB | app | 3 | `app/onboarding/done/page.tsx:22` | Liga/desliga do módulo; leitor real, só no `app`. |
-| `AI_BUDGET_ENFORCEMENT` | KNOB | app + worker | 2 | `lib/agent-engine/edge/llm/credentials.ts:102` | Kill switch de gasto; lido nos DOIS processos, e no worker vem do `loadEnv()` de boot. |
-| `INTERNAL_AGENT_RUN_STUB` | KNOB | app | 2 | `app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts:169` | Liga/desliga de trace falso; leitor real, só no `app`. |
-| `AGENT_DISPATCH_CONSUMER` | KNOB | worker | 1 | `workers/agent-worker/main.ts:314` | ⚠ O CASO-LIMITE DO ÉPICO: leitor ÚNICO em `workers/agent-worker/main.ts:314`, lido no `loadEnv()` do boot (main.ts:622). Tela do `app` NÃO alcança. |
-| `AUDIT_LOG_RETENTION_DAYS` | KNOB | app | 1 | `app/api/v1/cron/data-retention/route.ts:250` | Dias de retenção; leitor real no cron `data-retention`. |
-| `EXTENSIONS_LOCAL_CATALOG_ORIGIN` | KNOB | app | 1 | `lib/extensions/service.ts:648` | Exceção de laboratório local (origem loopback); leitor real único. |
-| `JOB_QUEUE_RETENTION_DAYS` | KNOB | app | 1 | `app/api/v1/cron/data-retention/route.ts:249` | Dias de retenção; leitor real no cron `data-retention`. |
-| `LEAD_CAPTURE_RETENTION_DAYS` | KNOB | app | 1 | `app/api/v1/cron/webhook-log-retention/route.ts:70` | Dias de retenção; leitor real no cron (interpretada por lib/retencao/politica.ts). |
-| `LGPD_EXPORT_EXPIRES_HOURS` | KNOB | app + worker | 1 | `workers/lgpd-export-worker.ts:63` | Horas de validade do link de export; leitor real no worker de export. |
-| `SIGNUP_MODE` | KNOB | app | 1 | `lib/auth/politica-de-cadastro.ts:98` | JÁ MIGRADA: `platform_settings` está acima dela (lib/auth/politica-de-cadastro.ts) e a tela é `/admin/cadastro`. |
-| `TRANSCRIPTION_MODEL` | KNOB | app + worker | 1 | `workers/media-derive-worker.ts:491` | Nome de modelo de transcrição; leitor real no worker de derivação de mídia. |
-| `WAHA_WEBHOOK_REQUIRE_SIGNATURE` | KNOB | app | 1 | `lib/waha/webhook-auth.ts:61` | Booleano de exigência de assinatura; leitor real, só no processo `app`. |
-| `WEBHOOK_LOG_BODY_RETENTION_DAYS` | KNOB | app | 1 | `app/api/v1/cron/webhook-log-retention/route.ts:55` | Dias de retenção; leitor real no cron. |
-| `WEBHOOK_LOG_ROW_RETENTION_DAYS` | KNOB | app | 1 | `app/api/v1/cron/webhook-log-retention/route.ts:56` | Dias de retenção; leitor real no cron. |
-| `NEXT_PUBLIC_APP_URL` | MIGRÁVEL | app + worker | 18 | `app/actions/auth/requestPasswordReset.ts:37` | ⚠ Migrável pelo caminho `env.*` (runtime), MAS o acesso direto `process.env.NEXT_PUBLIC_APP_URL` É dobrado no build — ver `app/app/webhooks/_components/SourceDetail.tsx:50-57`. |
-| `WAHA_API_BASE_URL` | MIGRÁVEL | app + worker | 7 | `app/api/v1/channel-sessions/[id]/qr/route.ts:84` | Endereço interno do WAHA; lido nos dois processos, e o compose SOBRESCREVE no worker (`environment: WAHA_API_BASE_URL: http://waha:3000`). |
-| `WACALLS_API_BASE_URL` | MIGRÁVEL | app + worker | 6 | `app/api/v1/voice/events/route.ts:72` | Endereço interno do WaCalls; string vazia é o sinal de 'instalação não oferece voz'. |
-| `APP_NAME` | MIGRÁVEL | app + worker | 5 | `app/admin/(protected)/marca/_form.tsx:231` | JÁ MIGRADA (migration 0155 + `/admin/marca`). |
-| `OPENAI_API_KEY` | MIGRÁVEL | app + worker | 5 | `app/app/ai/routers/[id]/page.tsx:57` | Credencial de IA; é o ÚLTIMO degrau da escada (lib/ai/embeddings/chave.ts). |
-| `ANTHROPIC_API_KEY` | MIGRÁVEL | app + worker | 4 | `app/app/ai/routers/[id]/page.tsx:56` | Credencial de IA; precedente direto de `ai_provider_credentials`. |
-| `APP_LOGO_URL` | MIGRÁVEL | app + worker | 4 | `app/app/settings/marca/page.tsx:103` | JÁ MIGRADA (0155). |
-| `LGPD_DPO_EMAIL` | MIGRÁVEL | app + worker | 4 | `lib/legal/operador.ts:71` | Contato do DPO; `lib/legal/operador.ts` já resolve o DPO por camadas. |
-| `OPENROUTER_API_KEY` | MIGRÁVEL | app + worker | 4 | `lib/agent-engine/edge/llm/credentials.ts:96` | Credencial de IA; mesma escada de resolução das demais. |
-| `UPSTASH_REDIS_REST_URL` | MIGRÁVEL | app + worker | 3 | `app/api/v1/health/route.ts:106` | Endereço interno do `srh`; migrável, mas o valor de tela é quase nulo (é constante do compose). |
-| `AI_GATEWAY_API_KEY` | MIGRÁVEL | app + worker | 2 | `lib/ai/embeddings/chave.ts:149` | Credencial de IA — o repo JÁ guarda credencial de IA cifrada por organização em `ai_provider_credentials`. |
-| `AI_GATEWAY_BASE_URL` | MIGRÁVEL | app + worker | 2 | `lib/ai/embeddings/chave.ts:152` | URL de provedor de IA; lida por função, nunca em escopo de módulo. |
-| `SUPPORT_EMAIL` | MIGRÁVEL | app + worker | 2 | `lib/branding/saida.ts:238` | E-mail mostrado ao cliente final; já é conteúdo de marca — mesmo objeto de `platform_branding`. |
-| `APP_ACCENT_HEX` | MIGRÁVEL | app | 1 | `app/app/settings/marca/page.tsx:104` | JÁ MIGRADA (0155); o `.env` nem é semente aqui (install.sh nunca a grava). |
-| `GOOGLE_CALENDAR_CLIENT_ID` | MIGRÁVEL | app | 1 | `lib/agenda/google/config.ts:79` | JÁ MIGRADA (migration 0201 + `/admin/google`): banco primeiro, `.env` como piso. |
-| `GOOGLE_CALENDAR_CLIENT_SECRET` | MIGRÁVEL | app | 1 | `lib/agenda/google/config.ts:80` | JÁ MIGRADA (0201), cifrada por `fn_encrypt_oauth`. |
-| `NUVEMSHOP_APP_ID` | MIGRÁVEL | app + worker | 1 | `lib/nuvemshop/config.ts:22` | Credencial de app OAuth de instalação — molde idêntico ao do Google. |
-| `NUVEMSHOP_CLIENT_ID` | MIGRÁVEL | app + worker | 1 | `lib/nuvemshop/config.ts:23` | Idem. |
-| `NUVEMSHOP_CLIENT_SECRET` | MIGRÁVEL | app + worker | 1 | `lib/nuvemshop/config.ts:24` | Idem; é exatamente o caso que a 0201 resolveu para o Google. |
-| `OPENROUTER_APP_TITLE` | MIGRÁVEL | app + worker | 1 | `lib/agent-engine/edge/llm/providers.ts:65` | Atribuição opcional (`X-Title`); lida por função. |
-| `OPENROUTER_APP_URL` | MIGRÁVEL | app + worker | 1 | `lib/agent-engine/edge/llm/providers.ts:64` | Atribuição opcional (`HTTP-Referer`); lida por função. |
-| `OPENROUTER_BASE_URL` | MIGRÁVEL | app + worker | 1 | `lib/ai/gateway.ts:77` | URL de provedor de IA. |
-| `RESEND_API_KEY` | MIGRÁVEL | app + worker | 1 | `lib/email/resend.ts:56` | Credencial de e-mail; lida dentro de `fromAddress()`/cliente, nunca em escopo de módulo. |
-| `RESEND_FROM_EMAIL` | MIGRÁVEL | app + worker | 1 | `lib/email/resend.ts:70` | Remetente; lida por função. |
-| `TRANSCRIPTION_API_KEY` | MIGRÁVEL | app + worker | 1 | `workers/media-derive-worker.ts:485` | Credencial de transcrição; lida por função no worker de mídia. |
-| `TRANSCRIPTION_BASE_URL` | MIGRÁVEL | app + worker | 1 | `workers/media-derive-worker.ts:462` | URL do serviço de transcrição. |
-| `VERCEL_AI_GATEWAY_URL` | MIGRÁVEL | **nenhum** | 0 | `— (sem leitor)` | ÓRFÃ TOTAL: zero ocorrências fora de `.env.example` e `docs/SETUP.md`. |
+| `INTERNAL_SECRET` | BOOTSTRAP | app + scheduler | 31 | `app/api/internal/agents/run/route.ts:49` | ⚠ outside the mold: the pair lives in the container `scheduler`, which does NOT have `env_file` or access to the bank — just `environment: TZ, INTERNAL_SECRET`. Changing the bank does not change the crontab. |
+| `INTERNAL_CRON_SECRET` | BOOTSTRAP | app | 25 | `app/api/v1/cron/agenda-expira-pendentes/route.ts:67` | Same pair as above; and in production environment `CRON_SECRET` overwrites it (lib/env.ts:427). |
+| `NEXT_PUBLIC_SUPABASE_URL` | BOOTSTRAP | app + worker | 10 | `app/api/v1/health/route.ts:71` | It is the address of the bank itself: without it `createAdminClient()` does not exist, so there is no line to read. |
+| `NODE_ENV` | BOOTSTRAP | app + worker | 7 | `app/onboarding/layout.tsx:35` | Process mode, recorded in the image (`Dockerfile` runner `ENV NODE_ENV=production`); no screen decides this. |
+| `WAHA_API_KEY` | BOOTSTRAP | app + worker | 7 | `app/api/v1/channel-sessions/[id]/qr/route.ts:85` | ⚠ the pair is `WAHA_API_KEY_SHA512`, delivered to the container WAHA by compose — a variable that isn't even in the schema. Switching to canvas would require recreating the container. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | BOOTSTRAP | app + worker | 5 | `app/api/v1/health/route.ts:75` | Browser client credential; Without it, no one can log in to get to the panel. |
+| `SUPABASE_SERVICE_ROLE_KEY` | BOOTSTRAP | app + worker | 5 | `lib/agent-engine/agent/request-deps.ts:26` | Admin client key, the ONLY role with grant in tables `platform_*` (0201:60). |
+| `SUPABASE_DB_URL` | BOOTSTRAP | app + worker | 4 | `lib/agent-engine/db/request-pool.ts:15` | Raw `pg` Connection string — this is how the worker reaches the bank. |
+| `UPSTASH_REDIS_REST_TOKEN` | BOOTSTRAP | app + worker | 3 | `app/api/v1/health/route.ts:107` | ⚠ the pair is `SRH_TOKEN` in the container `srh` (docker-compose.prod.yml). |
+| `WACALLS_API_TOKEN` | BOOTSTRAP | app + worker | 3 | `app/api/v1/voice/events/route.ts:75` | ⚠ peer is `WACALLS_API_TOKEN` in container `wacalls` (profile `voz`). |
+| `WAHA_HMAC_SECRET` | BOOTSTRAP | app | 1 | `lib/waha/webhook-auth.ts:53` | ⚠ the pair is `WHATSAPP_HOOK_HMAC_KEY` in the container WAHA (docker-compose.prod.yml) — with `_KEY`, the name without it the WAHA ignores and never signs. |
+| `SUPABASE_DB_ADMIN_URL` | BOOTSTRAP | **none** | 0 | `— (sem leitor)` | Kit DDL connection; `tests/unit/env-ddl-fora-do-app.test.ts` PROHIBITS the app from reading it. |
+| `WAHA_WEBHOOK_BASE_URL` | BOOTSTRAP | **none** | 0 | `— (sem leitor)` | ORPHAN in the code; the only consumer is compose, which mounts `WHATSAPP_HOOK_URL` from the container WAHA. |
+| `IMPERSONATE_COOKIE_SECRET` | SKEY KEY | app | 2 | `lib/impersonate/cookie.ts:84` | impersonate cookie HMAC; a session secret does not go back to the bank that the session protects. |
+| `VAPID_PRIVATE_KEY` | SKEY KEY | app + worker | 2 | `lib/notifications/vapid.ts:4` | Private half of the same pair. |
+| `AI_CRED_AES_KEY` | SKEY KEY | app + worker | 1 | `lib/crypto/aes_gcm.ts:4` | Encrypts the API keys of `ai_provider_credentials` (AES-256-GCM in Node); keeping it encrypted by itself is circular. |
+| `LGPD_SIGNING_KEY` | SKEY KEY | app + worker | 1 | `lib/lgpd/pades-signer.ts:24` | Signs the export PDF PAdES; it's signing key, not configuration. |
+| `VAPID_PUBLIC_KEY` | SKEY KEY | app + worker | 1 | `lib/notifications/vapid.ts:4` | Half of an asymmetrical pair; changing invalidates all push subscriptions already made. |
+| `CPF_ENCRYPTION_KEY` | SKEY KEY | **none** | 0 | `— (sem leitor)` | Declared cipher key `required()` — and ORPHAN: zero readers in production code. |
+| `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` | SKEY KEY | **none** | 0 | `— (sem leitor)` | The master key of `fn_encrypt_oauth`. IT ALREADY LIVES IN THE BANK (`private.app_secrets`), sown by the kit — no TS reads it. |
+| `WAHA_BYO_ENCRYPTION_KEY` | SKEY KEY | **none** | 0 | `— (sem leitor)` | Declared cipher key `required()` — and ORPHAN: zero readers in production code. |
+| `NEXT_PUBLIC_ADMIN_URL` | BUILD-TIME | **none** | 0 | `— (sem leitor)` | `ARG`+`ENV` in the Dockerfile build stage (lines 28 and 37) and ZERO code readers: it stays in the bundle and doesn't move anything. |
+| `SENTRY_DSN` | KNOB | app + worker | 4 | `app/public-env-script.tsx:64` | ⚠ read in MODULE SCOPE at `sentry.server.config.ts`, `sentry.edge.config.ts` and `workers/agent-worker/main.ts` — frozen on SDK boot. |
+| `NUVEMSHOP_ENABLED` | KNOB | app | 3 | `app/onboarding/done/page.tsx:22` | Module on/off; real reader, only at `app`. |
+| `AI_BUDGET_ENFORCEMENT` | KNOB | app + worker | 2 | `lib/agent-engine/edge/llm/credentials.ts:102` | Spending kill switch; read in BOTH processes, and in the worker it comes from the boot `loadEnv()`. |
+| `INTERNAL_AGENT_RUN_STUB` | KNOB | app | 2 | `app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts:169` | False trace on/off; real reader, only at `app`. |
+| `AGENT_DISPATCH_CONSUMER` | KNOB | worker | 1 | `workers/agent-worker/main.ts:314` | ⚠ THE LIMIT CASE OF THE EPIC: SINGLE reader in `workers/agent-worker/main.ts:314`, read in `loadEnv()` of boot (main.ts:622). `app` screen DOES NOT reach. |
+| `AUDIT_LOG_RETENTION_DAYS` | KNOB | app | 1 | `app/api/v1/cron/data-retention/route.ts:250` | Retention days; real reader in cron `data-retention`. |
+| `EXTENSIONS_LOCAL_CATALOG_ORIGIN` | KNOB | app | 1 | `lib/extensions/service.ts:648` | Local laboratory exception (loopback origin); unique real reader. |
+| `JOB_QUEUE_RETENTION_DAYS` | KNOB | app | 1 | `app/api/v1/cron/data-retention/route.ts:249` | Retention days; real reader in cron `data-retention`. |
+| `LEAD_CAPTURE_RETENTION_DAYS` | KNOB | app | 1 | `app/api/v1/cron/webhook-log-retention/route.ts:70` | Retention days; real reader in cron (played by lib/retencao/politica.ts). |
+| `LGPD_EXPORT_EXPIRES_HOURS` | KNOB | app + worker | 1 | `workers/lgpd-export-worker.ts:63` | Export link validity times; real reader in the export worker. |
+| `SIGNUP_MODE` | KNOB | app | 1 | `lib/auth/politica-de-cadastro.ts:98` | ALREADY MIGRATED: `platform_settings` is above it (lib/auth/politica-de-cadastro.ts) and the screen is `/admin/cadastro`. |
+| `TRANSCRIPTION_MODEL` | KNOB | app + worker | 1 | `workers/media-derive-worker.ts:491` | Transcription template name; real reader in the media derivation worker. |
+| `WAHA_WEBHOOK_REQUIRE_SIGNATURE` | KNOB | app | 1 | `lib/waha/webhook-auth.ts:61` | Signature Requirement Boolean; real reader, only in process `app`. |
+| `WEBHOOK_LOG_BODY_RETENTION_DAYS` | KNOB | app | 1 | `app/api/v1/cron/webhook-log-retention/route.ts:55` | Retention days; real reader in cron. |
+| `WEBHOOK_LOG_ROW_RETENTION_DAYS` | KNOB | app | 1 | `app/api/v1/cron/webhook-log-retention/route.ts:56` | Retention days; real reader in cron. |
+| `NEXT_PUBLIC_APP_URL` | MIGRAABLE | app + worker | 18 | `app/actions/auth/requestPasswordReset.ts:37` | ⚠ Migratable via the `env.*` path (runtime), BUT direct access `process.env.NEXT_PUBLIC_APP_URL` IS doubled in the build — see `app/app/webhooks/_components/SourceDetail.tsx:50-57`. |
+| `WAHA_API_BASE_URL` | MIGRAABLE | app + worker | 7 | `app/api/v1/channel-sessions/[id]/qr/route.ts:84` | Internal address of WAHA; read in both processes, and compose OVERWRITEs in the worker (`environment: WAHA_API_BASE_URL: http://waha:3000`). |
+| `WACALLS_API_BASE_URL` | MIGRAABLE | app + worker | 6 | `app/api/v1/voice/events/route.ts:72` | Internal address of WaCalls; empty string is the 'installation does not offer voice' signal. |
+| `APP_NAME` | MIGRAABLE | app + worker | 5 | `app/admin/(protected)/marca/_form.tsx:231` | ALREADY MIGRATED (migration 0155 + `/admin/marca`). |
+| `OPENAI_API_KEY` | MIGRAABLE | app + worker | 5 | `app/app/ai/routers/[id]/page.tsx:57` | AI credential; is the LAST rung of the ladder (lib/ai/embeddings/chave.ts). |
+| `ANTHROPIC_API_KEY` | MIGRAABLE | app + worker | 4 | `app/app/ai/routers/[id]/page.tsx:56` | AI credential; direct precedent of `ai_provider_credentials`. |
+| `APP_LOGO_URL` | MIGRAABLE | app + worker | 4 | `app/app/settings/marca/page.tsx:103` | ALREADY MIGRATED (0155). |
+| `LGPD_DPO_EMAIL` | MIGRAABLE | app + worker | 4 | `lib/legal/operador.ts:71` | DPO contact; `lib/legal/operador.ts` already solves the DPO in layers. |
+| `OPENROUTER_API_KEY` | MIGRAABLE | app + worker | 4 | `lib/agent-engine/edge/llm/credentials.ts:96` | AI credential; same resolution ladder as the others. |
+| `UPSTASH_REDIS_REST_URL` | MIGRAABLE | app + worker | 3 | `app/api/v1/health/route.ts:106` | Internal address of `srh`; migrable, but the screen value is almost zero (it is constant in compose). |
+| `AI_GATEWAY_API_KEY` | MIGRAABLE | app + worker | 2 | `lib/ai/embeddings/chave.ts:149` | AI credential — the repo ALREADY stores encrypted AI credentials per organization in `ai_provider_credentials`. |
+| `AI_GATEWAY_BASE_URL` | MIGRAABLE | app + worker | 2 | `lib/ai/embeddings/chave.ts:152` | AI provider URL; read by function, never in module scope. |
+| `SUPPORT_EMAIL` | MIGRAABLE | app + worker | 2 | `lib/branding/saida.ts:238` | Email shown to the end customer; it’s already branded content — same object as `platform_branding`. |
+| `APP_ACCENT_HEX` | MIGRAABLE | app | 1 | `app/app/settings/marca/page.tsx:104` | ALREADY MIGRATED (0155); `.env` isn't even a seed here (install.sh never records it). |
+| `GOOGLE_CALENDAR_CLIENT_ID` | MIGRAABLE | app | 1 | `lib/agenda/google/config.ts:79` | ALREADY MIGRATED (migration 0201 + `/admin/google`): bench first, `.env` as floor. |
+| `GOOGLE_CALENDAR_CLIENT_SECRET` | MIGRAABLE | app | 1 | `lib/agenda/google/config.ts:80` | ALREADY MIGRATED (0201), encrypted by `fn_encrypt_oauth`. |
+| `NUVEMSHOP_APP_ID` | MIGRAABLE | app + worker | 1 | `lib/nuvemshop/config.ts:22` | OAuth app installation credential — identical template to Google. |
+| `NUVEMSHOP_CLIENT_ID` | MIGRAABLE | app + worker | 1 | `lib/nuvemshop/config.ts:23` | Idem. |
+| `NUVEMSHOP_CLIENT_SECRET` | MIGRAABLE | app + worker | 1 | `lib/nuvemshop/config.ts:24` | Idem; this is exactly the case that 0201 solved for Google. |
+| `OPENROUTER_APP_TITLE` | MIGRAABLE | app + worker | 1 | `lib/agent-engine/edge/llm/providers.ts:65` | Optional assignment (`X-Title`); read by function. |
+| `OPENROUTER_APP_URL` | MIGRAABLE | app + worker | 1 | `lib/agent-engine/edge/llm/providers.ts:64` | Optional assignment (`HTTP-Referer`); read by function. |
+| `OPENROUTER_BASE_URL` | MIGRAABLE | app + worker | 1 | `lib/ai/gateway.ts:77` | AI provider URL. |
+| `RESEND_API_KEY` | MIGRAABLE | app + worker | 1 | `lib/email/resend.ts:56` | Email credential; read within `fromAddress()`/client, never in module scope. |
+| `RESEND_FROM_EMAIL` | MIGRAABLE | app + worker | 1 | `lib/email/resend.ts:70` | Sender; read by function. |
+| `TRANSCRIPTION_API_KEY` | MIGRAABLE | app + worker | 1 | `workers/media-derive-worker.ts:485` | Transcription credential; read by function in the media worker. |
+| `TRANSCRIPTION_BASE_URL` | MIGRAABLE | app + worker | 1 | `workers/media-derive-worker.ts:462` | Transcription service URL. |
+| `VERCEL_AI_GATEWAY_URL` | MIGRAABLE | **none** | 0 | `— (sem leitor)` | TOTAL ORPHAN: zero occurrences outside of `.env.example` and `docs/SETUP.md`. |
 
-### Placar
+### Score
 
-| categoria | nº | o que significa para o painel |
+| category | no. | what does it mean for the panel |
 |---|---|---|
-| **MIGRÁVEL** | 27 | pode virar campo de tela; 5 delas **já viraram** |
-| **KNOB** | 15 | número/booleano de comportamento; 1 é inalcançável pelo `app` |
-| **BOOTSTRAP** | 13 | não pode morar no banco |
-| **CHAVE-MESTRA** | 8 | não pode ser guardada cifrada por si mesma |
-| **BUILD-TIME** | 1 | mudar em runtime não tem efeito |
+| **MIGRAABLE** | 27 | can become a screen field; 5 of them **have already been converted** |
+| **KNOB** | 15 | number/boolean of behavior; 1 is unreachable by `app` |
+| **BOOTSTRAP** | 13 | can't live in the bank |
+| **SKEY KEY** | 8 | cannot be stored encrypted by itself |
+| **BUILD-TIME** | 1 | changing at runtime has no effect |
 | **total** | **64** | |
 
-Reproduza o placar com o classificador versionado ao lado deste documento?
-**Não há um — a classificação é minha, em prosa, e é o único item deste relatório
-que não sai de um comando.** Está declarado na seção 6.
+Reproduce the scoreboard with the versioned classifier next to this document?
+**There is not one — the classification is mine, in prose, and is the only item in this report
+which does not come out of a command.** It is stated in section 6.
 
-### Já migradas (o painel não precisa inventá-las, precisa incorporá-las)
+### Already migrated (the panel doesn't need to invent them, it needs to incorporate them)
 
 `APP_NAME`, `APP_LOGO_URL`, `APP_ACCENT_HEX` (migration 0155 · `/admin/marca`),
 `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` (0201 · `/admin/google`),
-`SIGNUP_MODE` (`platform_settings` · `/admin/cadastro`). Fora do schema de `lib/env.ts`,
+`SIGNUP_MODE` (`platform_settings` · `/admin/cadastro`). Outside the `lib/env.ts` schema,
 `META_APP_SECRET` e `META_WEBHOOK_VERIFY_TOKEN` (0257 · `/admin/meta`).
 
-### As órfãs — campo que o painel ofereceria sem efeito
+### Orphans — field that the panel would offer without effect
 
-**7 chaves do schema têm ZERO leitores em código de produção.** O comando:
+**7 schema keys have ZERO readers in production code.** The command:
 
 ```bash
 # para cada chave K do schema, procurar env.K / process.env.K fora de lib/env.ts,
@@ -256,16 +256,16 @@ que não sai de um comando.** Está declarado na seção 6.
 #   NEXT_PUBLIC_ADMIN_URL
 ```
 
-Três delas **têm consumidor fora do TypeScript**, e portanto não são órfãs de verdade —
-são de outra jurisdição:
+Three of them **have consumers outside TypeScript**, and therefore are not true orphans —
+are from another jurisdiction:
 
-| chave | quem consome | onde |
+| key | who consumes | where |
 |---|---|---|
-| `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` | o **Postgres** | `hostgator-setup-kit/_common.sh:1034` semeia em `private.app_secrets`; `private.fn_oauth_key()` a lê |
-| `SUPABASE_DB_ADMIN_URL` | o **kit** (DDL) | `hostgator-setup-kit/_common.sh:434`; o app é PROIBIDO de lê-la por `tests/unit/env-ddl-fora-do-app.test.ts` |
-| `WAHA_WEBHOOK_BASE_URL` | o **compose** | `docker-compose.prod.yml:138` monta `WHATSAPP_HOOK_URL` do contêiner WAHA |
+| `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` | o **Postgres** | `hostgator-setup-kit/_common.sh:1034` sows into `private.app_secrets`; `private.fn_oauth_key()` reads it |
+| `SUPABASE_DB_ADMIN_URL` | the **kit** (DDL) | `hostgator-setup-kit/_common.sh:434`; the app is FORBIDDEN to read it by `tests/unit/env-ddl-fora-do-app.test.ts` |
+| `WAHA_WEBHOOK_BASE_URL` | o **compose** | `docker-compose.prod.yml:138` mounts `WHATSAPP_HOOK_URL` from container WAHA |
 
-**Quatro são órfãs de verdade — ninguém, em lugar nenhum, as lê:**
+**Four are real orphans — no one, anywhere, reads them:**
 
 ```bash
 rg -n "VERCEL_AI_GATEWAY_URL" -g '!node_modules' .   # → só .env.example:129 e docs/SETUP.md:274
@@ -273,45 +273,45 @@ rg -n "CPF_ENCRYPTION_KEY"    -g '!node_modules' . | grep -vE "^\./(tests|docs|s
 # → .env.example, .env.hostgator.example, install.sh (gera e grava). Nenhum leitor.
 ```
 
-E duas delas são piores que inertes: **`CPF_ENCRYPTION_KEY` e `WAHA_BYO_ENCRYPTION_KEY`
-são `required()`** (`lib/env.ts:117` e `lib/env.ts:120`), ou seja, **toda instalação de
-produção se recusa a subir sem duas chaves de cifra que nenhuma linha de código usa** —
-e os dois contêineres (app e worker) validam as mesmas 64. `NEXT_PUBLIC_ADMIN_URL` é a
-quarta, e é também o único exemplar puro de BUILD-TIME: `ARG` + `ENV` no estágio de
-build (`Dockerfile:28` e `:37`), assada no bundle, lida por ninguém.
+And two of them are worse than inert: **`CPF_ENCRYPTION_KEY` and `WAHA_BYO_ENCRYPTION_KEY`
+are `required()`** (`lib/env.ts:117` and `lib/env.ts:120`), that is, **every installation of
+production refuses to go up without two cipher keys that no line of code uses** —
+and the two containers (app and worker) validate the same 64. `NEXT_PUBLIC_ADMIN_URL` is the
+fourth, and is also the only pure copy of BUILD-TIME: `ARG` + `ENV` in the development stage.
+build (`Dockerfile:28` and `:37`), baked into the bundle, read by no one.
 
 ---
 
-## 3. BUILD-TIME neste repo — a prova, porque o conhecimento geral MENTE aqui
+## 3. BUILD-TIME in this repo — proof, why general knowledge LIES here
 
-A regra geral ("`NEXT_PUBLIC_*` é build-time") **não descreve este repo**, e tratá-la
-como verdade classificaria 5 chaves errado. O que foi medido:
+The general rule ("`NEXT_PUBLIC_*` is build-time") **does not describe this repo**, and handling it
+as true I would classify 5 keys wrong. What was measured:
 
-**(a) O estágio `runner` do Dockerfile NÃO define nenhuma `NEXT_PUBLIC_*`.**
+**(a) Dockerfile stage `runner` does NOT define any `NEXT_PUBLIC_*`.**
 
 ```bash
 awk '/FROM node:22-alpine AS runner/,0' Dockerfile | grep -cE "NEXT_PUBLIC"
 # → 0
 ```
 
-As `ARG`/`ENV NEXT_PUBLIC_*` existem só no estágio `build` (`Dockerfile:28-37`), e com
+The `ARG`/`ENV NEXT_PUBLIC_*` only exist at stage `build` (`Dockerfile:28-37`), and with
 valores **placeholder** (`https://placeholder.supabase.co`, `https://placeholder.invalid`).
 
-**(b) O que salva o app é o `safeParse` sobre o objeto inteiro.**
-`lib/env.ts:392` faz `schema.safeParse(process.env)` — acesso ao OBJETO, que a
-substituição estática do compilador não alcança. Por isso `env.NEXT_PUBLIC_APP_URL` é o
-valor de **runtime**, vindo do `env_file`. O comentário de `app/public-env-script.tsx:22-25`
-diz isso com a medição ao lado.
+**(b) What saves the app is the `safeParse` over the entire object.**
+`lib/env.ts:392` does `schema.safeParse(process.env)` — access to the OBJECT, which the
+compiler static overriding does not achieve. That's why `env.NEXT_PUBLIC_APP_URL` is the
+**runtime** value, coming from `env_file`. `app/public-env-script.tsx:22-25`'s comment
+It says this with the measurement next to it.
 
-**(c) O acesso DIRETO continua sendo dobrado — e há a cicatriz no repo.**
-`app/public-env-script.tsx:14-20` registra a medição: `lib/branding/logo.ts` acessava
-`process.env.NEXT_PUBLIC_SUPABASE_URL` de forma estática e o compilador dobrou a função
-inteira em `function n(){return"https://placeholder.supabase.co".trim()}` — logo quebrado
-em toda instalação Docker. Hoje `lib/branding/logo.ts:137-169` lê
-`window.__PUBLIC_ENV__` no browser e o `process.env` **inteiro** no servidor, com o
-motivo escrito. O gate é `tests/unit/marca-nao-pode-assar-o-dominio.test.ts`.
+**(c) DIRECT access continues to be bent — and there is the scar in the repo.**
+`app/public-env-script.tsx:14-20` records the measurement: `lib/branding/logo.ts` accessed
+`process.env.NEXT_PUBLIC_SUPABASE_URL` statically and the compiler doubled the function
+entirely into `function n(){return"https://placeholder.supabase.co".trim()}` — a broken logo
+in every Docker installation. Today `lib/branding/logo.ts:137-169` reads
+`window.__PUBLIC_ENV__` in the browser and `process.env` **integer** on the server, with the
+written reason. The gate is `tests/unit/marca-nao-pode-assar-o-dominio.test.ts`.
 
-**(d) O único acesso direto que sobrou em produção está consciente disso.**
+**(d) The only direct access left in production is aware of this.**
 
 ```bash
 rg -n "process\.env\.NEXT_PUBLIC_APP_URL" --glob '!tests/**' --glob '!scripts/**' .
@@ -319,187 +319,187 @@ rg -n "process\.env\.NEXT_PUBLIC_APP_URL" --glob '!tests/**' --glob '!scripts/**
 #   window.location.origin quando há window — o comentário nas linhas 50-53 explica)
 ```
 
-> **Regra que o painel deve herdar:** `NEXT_PUBLIC_*` só é build-time quando lido por
-> `process.env.NOME` literal. Lido via `env.*` (objeto inteiro) ou via
-> `window.__PUBLIC_ENV__`, é runtime. Um campo de painel sobre uma dessas chaves
-> funciona — desde que nenhum consumidor a acesse pelo nome literal.
+> **Rule that the panel must inherit:** `NEXT_PUBLIC_*` is only build-time when read by
+> literal `process.env.NOME`. Read through `env.*` (the whole object) or through
+> `window.__PUBLIC_ENV__`, it's runtime. A panel field over one of these keys
+> works — as long as no consumer accesses it by its literal name.
 
 ---
 
-## 4. O padrão de "tela que configura" que já passou pelo CI
+## 4. The "screen that configures" standard that has already passed CI
 
-São **quatro** instâncias do mesmo molde, e a terceira e a quarta se declaram clones da
-primeira no próprio cabeçalho. Copiar este molde é a decisão barata.
+There are **four** instances of the same mold, and the third and fourth declare themselves to be clones of the same mold.
+first in the header itself. Copying this template is the cheap decision.
 
-| tela | tabela | migration | escritor | leitor/resolvedor |
+| screen | table | migration | writer | reader/resolver |
 |---|---|---|---|---|
 | `app/admin/(protected)/marca` | `platform_branding` | `0155` | `app/actions/settings/updateBranding.ts` | `lib/branding/instalacao.ts` |
 | `app/admin/(protected)/google` | `platform_google_oauth` | `0201` | `app/actions/settings/updateGoogleOAuth.ts` | `lib/agenda/google/config.ts` |
 | `app/admin/(protected)/meta` | `platform_meta_app` | `0257` | `app/actions/settings/updateMetaApp.ts` | `lib/channels/meta/app.ts` |
 | `app/admin/(protected)/cadastro` | `platform_settings` | — | `app/actions/settings/updateSignupMode.ts` | `lib/auth/politica-de-cadastro.ts` |
 
-### As sete propriedades do molde (todas com evidência)
+### The seven properties of mold (all with evidence)
 
-1. **Singleton por construção.** `id smallint primary key default 1` +
-   `constraint …_singleton check (id = 1)` (`0201:44-49`). A segunda linha é recusada
-   pelo banco, não pela disciplina de quem escreve a query.
+1. **Singleton by construction.** `id smallint primary key default 1` +
+   `constraint …_singleton check (id = 1)` (`0201:44-49`). The second line is rejected
+   by the bank, not by the discipline of whoever writes the query.
 
-2. **RLS LIGADA com ZERO policies, e grants revogados.**
+2. **RLS ON with ZERO policies, and grants revoked.**
    ```sql
    alter table public.platform_google_oauth enable row level security;
    revoke all on public.platform_google_oauth from anon, authenticated;
    grant select, insert, update on public.platform_google_oauth to service_role;
    ```
-   (`0201:57-60`) — o raciocínio está no cabeçalho da migration: a anon key vai para o
-   browser; uma tabela "protegida por policy" depende de a policy estar certa, uma
-   tabela sem policy nenhuma e sem grants **não é servida pelo PostgREST de jeito nenhum**.
+(`0201:57-60`) — the reasoning is in the migration header: the anon key goes to the
+   browser; a "policy protected" table depends on the policy being right, a
+   table without any policy and without grants **is not served by PostgREST at all**.
 
-3. **Banco PRIMEIRO, `.env` como PISO DE ROLLBACK — nunca o contrário.**
-   `configuracaoDoGoogle()` (`lib/agenda/google/config.ts:166-184`) lê a linha, e só cai
-   em `configuracaoDoAmbiente()` quando ela não existe ou não decifra. O motivo escrito:
-   *"no contrário, um env esquecido silenciaria a configuração feita pela tela e o
-   operador não entenderia por que nada mudou."*
-   E o `.env` continua sendo escrito porque `agent.sh` reverte **só a imagem**, nunca o
-   schema: o rollback põe código antigo sobre banco novo **por construção**.
+3. **Seat FIRST, `.env` as ROLLBACK FLOOR — never the other way around.**
+   `configuracaoDoGoogle()` (`lib/agenda/google/config.ts:166-184`) reads the line, and just falls
+   in `configuracaoDoAmbiente()` when it does not exist or cannot be deciphered. The written reason:
+   *"otherwise, a forgotten env would silence the configuration made by the screen and the
+   operator wouldn't understand why nothing changed."*
+   And `.env` continues to be written because `agent.sh` reverses **only the image**, never the
+   schema: rollback puts old code on new database **by construction**.
 
-4. **As duas fontes NÃO se misturam.** Se o segredo do banco não decifra,
-   `configuracaoDoGoogle()` cai para o ambiente **inteiro**, e não usa o `client_id` do
-   banco com o secret do `.env` (`config.ts:174-180`). `lib/channels/meta/app.ts:31-37`
-   mede a consequência de misturar: handshake aceito e **toda** entrega morrendo em
+4. **The two sources DO NOT mix.** If the bank secret cannot be deciphered,
+   `configuracaoDoGoogle()` falls for the **entire** environment, and does not use the `client_id` of
+   bank with the secret of `.env` (`config.ts:174-180`). `lib/channels/meta/app.ts:31-37`
+   measures the consequence of mixing: handshake accepted and **every** delivery dying in
    `401 invalid_signature`.
 
-5. **Cache = memo de PROCESSO com TTL de 30 s, no `globalThis`, invalidado pela escrita.**
+5. **Cache = PROCESS memo with TTL of 30 s, at `globalThis`, invalidated by writing.**
    ```ts
    const TTL_MS = 30_000;
    declare global { var __memoDoAppDoGoogle: {...} | null | undefined }
    export function invalidarCredencialDoGoogle(): void { globalThis.__memoDoAppDoGoogle = null; }
    ```
-   (`config.ts:104-119`). **No `globalThis` e não num `let` de módulo** porque o Turbopack
-   instancia o mesmo módulo duas vezes no mesmo processo — já medido neste repo. Nada de
-   `unstable_cache`/`revalidateTag`: `lib/branding/instalacao.ts:25-33` registra que
-   `unstable_cache` tem **zero** ocorrências no repo, com `revalidatePath` (9 arquivos)
-   como controle positivo.
+(`config.ts:104-119`). **In `globalThis` and not in a module `let`** because the Turbopack
+   instantiates the same module twice in the same process — already measured in this repo. Nothing
+   `unstable_cache`/`revalidateTag`: `lib/branding/instalacao.ts:25-33` records that
+   `unstable_cache` has **zero** occurrences in the repo, with `revalidatePath` (9 files)
+   as a positive control.
 
-6. **O resolvedor NUNCA lança.** `config.ts:141-148` e o cabeçalho de
-   `lib/branding/instalacao.ts`: um throw ali é 500 na tela inteira (o resolvedor de
-   marca roda em `app/layout.tsx`). Clone que não aplicou a migration devolve `42P01`,
-   e isso é tratado como *"o banco não falou"*, com `logger.info`, não como erro.
+6. **Resolver NEVER launches.** `config.ts:141-148` and the
+   `lib/branding/instalacao.ts`: a throw there is 500 on the entire screen (the solver
+   mark runs at `app/layout.tsx`). Clone that did not apply the migration returns `42P01`,
+   and this is treated as *"the bank didn't speak"*, with `logger.info`, not as an error.
 
-7. **Gate `requirePlatformAdmin()` + `audit()` fire-and-forget, sem organização.**
-   `updateGoogleOAuth.ts:68` e `:108-130`. Três detalhes que o molde já pagou:
-   `resourceId: null` (a chave natural do singleton é `1`, e `api_audit_log.resource_id`
-   é `uuid` — `"1"` estouraria em `22P02` num write fire-and-forget, sem sintoma);
-   `metadata.campos` registra **o quê** mudou, **nunca o valor**; e sem `organizationId`,
-   porque a credencial da instalação não pertence a tenant nenhum.
+7. **Gate `requirePlatformAdmin()` + `audit()` fire-and-forget, no organization.**
+   `updateGoogleOAuth.ts:68` and `:108-130`. Three details that the mold has already paid for:
+   `resourceId: null` (the natural key of the singleton is `1`, and `api_audit_log.resource_id`
+   is `uuid` — `"1"` would burst at `22P02` in a write fire-and-forget, without symptoms);
+   `metadata.campos` records **what** changed, **never the value**; and without `organizationId`,
+   because the installation credential does not belong to any tenant.
 
-8. **`upsert`, jamais `update`.** `updateGoogleOAuth.ts:95-100`: a linha não existe numa
-   instalação que nunca configurou, e um `update` casaria zero linhas **devolvendo
-   sucesso** — a tela diria "salvo" e nada seria gravado (o modo de falha da issue #144).
+8. **`upsert`, never `update`.** `updateGoogleOAuth.ts:95-100`: the line does not exist in a
+   installation that you never configured, and a `update` would match zero lines **returning
+   success** — the screen would say "saved" and nothing would be recorded (the failure mode of issue #144).
 
 ---
 
-## 5. A cifragem em vigor
+## 5. Current encryption
 
-**Há duas cifras no repo, e a 0201 escolheu a primeira explicitamente** (`0201:33-41`).
+**There are two ciphers in the repo, and 0201 chose the first one explicitly** (`0201:33-41`).
 
-### Cifra A — `pgcrypto` no banco (a que a 0201 usa)
+### Cipher A — `pgcrypto` in the bank (the one 0201 uses)
 
-- **Como é guardado:** coluna `client_secret_encrypted bytea` (`0201:46`).
-- **Por quem:** `public.fn_encrypt_oauth(plaintext text) returns bytea`, `security definer`,
-  `search_path` fixo em `'public','private','extensions','pg_temp'`
+- **How it is saved:** column `client_secret_encrypted bytea` (`0201:46`).
+- **By whom:** `public.fn_encrypt_oauth(plaintext text) returns bytea`, `security definer`,
+  `search_path` fixed at `'public','private','extensions','pg_temp'`
   (`supabase/migrations/20260718150000_0041_webhook_secret_encryption.sql:43-55`).
-  O corpo é `pgp_sym_encrypt(plaintext, k, 'cipher-algo=aes256')`.
-- **De onde vem a chave `k`:** `private.fn_oauth_key()` (`0041:32-41`) —
+  The body is `pgp_sym_encrypt(plaintext, k, 'cipher-algo=aes256')`.
+- **Where does the key `k` come from:** `private.fn_oauth_key()` (`0041:32-41`) —
   `coalesce( nullif(current_setting('app.nuvemshop_oauth_key', true),''),
              (select value from private.app_secrets where name='nuvemshop_oauth_key') )`.
-  A GUC é override (VPS/psql/testes); a fonte normal é a tabela, porque **o Supabase
-  cloud não permite `ALTER DATABASE … SET` de GUC custom (42501)**.
-- **Quem semeia:** o kit, não o app —
-  `hostgator-setup-kit/_common.sh:1034` faz `insert into private.app_secrets … on conflict do update`,
-  a partir de `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` do `.env`.
-- **Guarda:** `k` com menos de 32 caracteres → `raise exception 'NUVEMSHOP_OAUTH_ENCRYPTION_KEY ausente'`
-  (`0041:46-52`). `revoke all … from public` nas duas funções, `grant execute … to service_role`
+  The GUC is override (VPS/psql/tests); the normal source is the table, because **o Supabase
+  cloud does not allow `ALTER DATABASE … SET` of GUC custom (42501)**.
+- **Who sows:** the kit, not the app —
+  `hostgator-setup-kit/_common.sh:1034` does `insert into private.app_secrets … on conflict do update`,
+  from `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` to `.env`.
+- **Guard:** `k` less than 32 characters → `raise exception 'NUVEMSHOP_OAUTH_ENCRYPTION_KEY ausente'`
+  (`0041:46-52`). `revoke all … from public` in both functions, `grant execute … to service_role`
   (`0041:66-70`).
-- **Como o TypeScript fala com ela:** `lib/webhooks/secrets.ts:16-38` —
-  `admin.rpc("fn_encrypt_oauth", { plaintext })` e `admin.rpc("fn_decrypt_oauth", …)`,
-  **sempre pelo admin client**. Contrato de erro declarado: encrypt sem chave devolve
-  `null` (quem chama decide), decrypt que falha devolve `null` (nunca 500).
-- **E o save RECUSA em vez de degradar:** `updateGoogleOAuth.ts:83-89` — se a cifra não
-  está disponível, a resposta é `ok:false`. O argumento está escrito na linha 46-49:
-  cair para texto puro trocaria *"não dá para configurar"* por *"está configurado e
-  desprotegido"*, **e o segundo não tem sintoma**.
+- **How TypeScript talks to her:** `lib/webhooks/secrets.ts:16-38` —
+  `admin.rpc("fn_encrypt_oauth", { plaintext })` and `admin.rpc("fn_decrypt_oauth", …)`,
+  **always via admin client**. Error declared contract: keyless encrypt returns
+  `null` (caller decides), decrypt that fails returns `null` (never 500).
+- **And the save REFUSES instead of degrading:** `updateGoogleOAuth.ts:83-89` — if the cipher does not
+  is available, the answer is `ok:false`. The argument is written in line 46-49:
+  dropping to plain text would change *"can't configure"* to *"is configured and
+  unprotected"*, **and the second has no symptoms**.
 
-### Cifra B — AES-256-GCM em Node (a que a 0201 RECUSOU)
+### Cipher B — AES-256-GCM on Node (which 0201 REFUSED)
 
-`lib/crypto/aes_gcm.ts`, chave em `AI_CRED_AES_KEY` (32 bytes base64), grava ciphertext
-+ IV(12) + tag(16) como três `bytea` em `ai_provider_credentials`. A 0201 recusou usá-la
-com dois motivos escritos: **é de escopo de ORGANIZAÇÃO e é exposta por view**
-(`ai_provider_credentials_safe`), e adotá-la seria um **terceiro caminho de cifra** num
-módulo que já usa o primeiro.
+`lib/crypto/aes_gcm.ts`, key in `AI_CRED_AES_KEY` (32 bytes base64), writes ciphertext
++ IV(12) + tag(16) as three `bytea` in `ai_provider_credentials`. 0201 refused to use it
+with two written reasons: **is within the scope of ORGANIZATION and is exposed by view**
+(`ai_provider_credentials_safe`), and adopting it would be a **third cipher path** in a
+module that already uses the first one.
 
-> **Recomendação medida para o painel:** credencial de INSTALAÇÃO → cifra A
-> (`fn_encrypt_oauth`, `bytea`, `service_role`, save que recusa sem chave).
-> Credencial de ORGANIZAÇÃO → cifra B, que já existe para isso. Não abrir uma terceira.
-> E note o efeito colateral bom: adotar a cifra A **dá leitor** à
-> `NUVEMSHOP_OAUTH_ENCRYPTION_KEY`, hoje invisível de dentro do TypeScript.
+> **Measured recommendation for the panel:** INSTALLATION credential → cipher A
+> (`fn_encrypt_oauth`, `bytea`, `service_role`, save that refuses without key).
+> ORGANIZATION Credential → cipher B, which already exists for this. Don't open a third one.
+> And note the nice side effect: adopting the A cipher **gives reader** the
+> `NUVEMSHOP_OAUTH_ENCRYPTION_KEY`, today invisible from inside TypeScript.
 
 ---
 
-## 6. O que eu NÃO medi
+## 6. What I DIDN'T measure
 
-1. **A classificação em 5 categorias é minha, em prosa.** Não há classificador
-   versionado que a reproduza, e ela é o único conteúdo deste relatório que não sai de
-   um comando. Três chaves em especial **não cabem em nenhuma das cinco** e foram postas
-   em BOOTSTRAP com a definição alargada ("pré-condição estabelecida antes de qualquer
-   código rodar"): `INTERNAL_SECRET`, `WAHA_API_KEY`/`WAHA_HMAC_SECRET` e
-   `UPSTASH_REDIS_REST_TOKEN`/`WACALLS_API_TOKEN`. O motivo real delas é outro: **o par
-   mora no `environment:` de OUTRO contêiner**, e o banco não alcança contêiner. Se essa
-   for uma categoria de verdade, ela deveria se chamar *PAREADA-COM-CONTÊINER* e tem
-   6 membros.
+1. **The classification into 5 categories is mine, in prose.** There is no classifier
+   versioned version that reproduces it, and it is the only content of this report that does not leave
+   a command. Three keys in particular **do not fit into any of the five** and were placed
+   in BOOTSTRAP with the extended definition ("precondition established before any
+   code run"): `INTERNAL_SECRET`, `WAHA_API_KEY`/`WAHA_HMAC_SECRET` and
+   `UPSTASH_REDIS_REST_TOKEN`/`WACALLS_API_TOKEN`. Their real reason is something else: **the pair
+   lives in `environment:` of ANOTHER container**, and the bank cannot reach the container. If this
+   is a real category, it should be called *PAIRED- WITH-CONTAINER* and it has
+   6 members.
 
-2. **Não rodei nada.** Nenhum `pnpm typecheck`, `test:unit`, `test:db` ou `e2e`. Todo o
-   relatório é leitura estática do SHA `b264bd2d6`. Nenhuma afirmação aqui foi observada
-   em execução.
+2. **I didn't run anything.** No `pnpm typecheck`, `test:unit`, `test:db` or `e2e`. All
+   report is static reading from SHA `b264bd2d6`. No statements here noted
+   running.
 
-3. **O grafo de módulos é estático e pode SUPERESTIMAR.** Ele segue `import`/`export
-   from`/`import()`/`require()` e resolve `@/` e `./`. Não distingue `import type`
-   (apagado na compilação) de import de valor, não conhece `"use client"` (um módulo pode
-   estar no grafo do app e nunca executar no servidor), e não conhece code splitting.
-   Um módulo no grafo é um módulo **alcançável**, não necessariamente **executado**.
+3. **The module graph is static and may OVERESTIMATE.** It follows `import`/`export
+   from`/`import()`/`require()` and resolves `@/` and `./`. It does not distinguish `import type`
+   (removed during compilation) from value imports, does not understand `"use client"` (a module can
+   be in the app graph without ever running on the server), and does not account for code splitting.
+   A module in the graph is a **reachable** module, not necessarily **executed**.
 
-4. **O grafo pode SUBESTIMAR.** Import dinâmico com caminho computado, e leitura por
-   alias (`source.META_APP_SECRET`) escapam das duas sondas. Achei 2 casos por acaso;
-   não varri a classe inteira.
+4. **The graph may UNDERESTIMATE.** Dynamic import with computed path, and reading by
+   alias (`source.META_APP_SECRET`) escape both probes. I found 2 cases by chance;
+   I didn't sweep the entire class.
 
-5. **Não medi os 84 knobs do worker um a um.** Contei-os e medi a interseção (12), mas a
-   classificação por migrabilidade só cobre as 64 do `lib/env.ts`. Os `QUEUE_*`,
-   `CRON_*`, `TOOL_BREAKER_*`, `LEAD_RECALL_*` etc. são exatamente o tipo de coisa que um
-   painel gostaria de expor **e que é lida no `loadEnv()` do boot** — isto é, a
-   superfície onde o modo de falha silenciosa é a regra, não a exceção.
+5. **I didn't measure the 84 worker knobs one by one.** I counted them and measured the intersection (12), but the
+   migrability classification only covers the 64 of `lib/env.ts`. The `QUEUE_*`,
+   `CRON_*`, `TOOL_BREAKER_*`, `LEAD_RECALL_*` etc. are exactly the kind of thing a
+panel would like to expose **e which is read in `loadEnv()` of boot** — that is, the
+surface where silent failure mode is the rule, not the exception.
 
-6. **Não medi o `.env.example` nem o `install.sh`.** O censo é do schema; o conjunto de
-   chaves que o instalador **escreve** no `.env` do cliente é outro conjunto, e é ele que
-   define o que o painel tem de saber preservar. `install.sh` escreve o `.env` com
-   truncamento (`} > .env`), o que já custou uma chave posta à mão (ver o cabeçalho de
+6. **I did not measure `.env.example` nor `install.sh`.** The census is from the schema; the set of
+keys that the installer **writes** to the client's `.env` is another set, and it is this that
+defines what the panel must know how to preserve. `install.sh` writes `.env` with
+truncation (`} > .env`), which already cost a handy key (see the header of
    `RESEND_API_KEY` em `lib/env.ts:259-271`).
 
-7. **Não medi o caminho de rollback.** A afirmação "o `.env` é piso de rollback" está
-   citada dos cabeçalhos de 0155/0201, não verificada rodando `agent.sh`.
+7. **I did not measure the rollback path.** The statement "`.env` is the rollback floor" is
+quoted from the headers of 0155/0201, not verified by running `agent.sh`.
 
-8. **Não medi se as tabelas `platform_*` estão no `supabase/baseline.sql`.** A doutrina
-   exige migration **+** apêndice idempotente no baseline; conferi a migration, não o
-   apêndice. Comando para conferir:
+8. **I did not measure whether the tables `platform_*` are in `supabase/baseline.sql`.** The doctrine
+requires migration **+** idempotent appendage in baseline; I checked the migration, not the
+appendix. Command to check:
    `grep -n "platform_google_oauth\|platform_branding\|platform_meta_app" supabase/baseline.sql`
 
-9. **Não medi `lint:channels`.** `lib/agenda/google/config.ts:156-162` avisa que ele
-   proíbe nomear provider fora de `lib/channels/` e que **lê comentário como lê código**.
-   Um painel que liste provedores de IA pelo nome pode esbarrar nele.
+9. **I didn't measure `lint:channels`.** `lib/agenda/google/config.ts:156-162` warns that it
+prohibits naming a provider outside of `lib/channels/` and that **reads comments like reading code**.
+A dashboard that lists AI providers by name might bump into it.
 
-10. **Não conferi a lista de leitores contra uma sonda independente.** O número da coluna
-    "nº leitores" vem de UMA regex. Não há controle cruzado, e a memória
-    `feedback_sonda_cega_repetida` diz exatamente o que isso vale.
+10. **I have not checked the reader list against an independent probe.** The column number
+"no readers" comes from A regex. There is no cross control, and the memory
+`feedback_sonda_cega_repetida` tells you exactly what this is worth.
 
-### O comando das 20 chaves fora do schema (seção 0)
+### The 20 keys command outside the schema (section 0)
 
 ```bash
 python3 - <<'PY'

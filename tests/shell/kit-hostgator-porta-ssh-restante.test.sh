@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Prova que o kit da HostGator (a entrada do `curl | bash`) e o runbook do WAHA
-# também mandam o operador para a porta em que o SSH da VPS escuta de verdade.
+# It proves that the HostGator kit (`curl | bash`'s entry) and the WAHA
+# runbook also send the operator to the port where the VPS's SSH actually listens.
 #
 #   bash tests/shell/kit-hostgator-porta-ssh-restante.test.sh
 #
-# O defeito que ele guarda é o mesmo do #2568 — a VPS da HostGator escuta SSH na
-# 22022, não na 22 —, nos três arquivos que aquele PR não tocou: o `comecar.sh`
-# (a primeira coisa que quem instala vê), o README do kit e o runbook do WAHA.
-# Mandar `ssh root@IP` leva à 22 e recebe porta fechada; liberar `ufw allow 22/tcp`
-# e ativar o ufw tranca a pessoa fora do servidor.
+# The defect it has is the same as #2568 — HostGator's VPS listens to SSH on
+# 22022, not on 22 —, in the three files that that PR didn't touch:
+# `comecar.sh` (the first thing the installer sees), the kit's README and the
+# WAHA runbook. Sending `ssh root@IP` leads to 22 and receives a closed door;
+# releasing `ufw allow 22/tcp` and activating ufw locks the person out of the server.
 #
-# Mede o texto, porque é o que a pessoa copia e cola. Nada aqui abre conexão de rede.
+# Measure the text, because it is what the person copies and pastes. Nothing here opens a network connection.
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -21,14 +21,14 @@ RUNBOOK="$RAIZ/docs/runbooks/waha-hostgator.md"
 FAILS=0
 check() { if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi; }
 
-# Todo comando ssh que aponta para um host (`ssh user@host`) — em bloco ou entre
-# crases, porque as duas formas são o que a pessoa copia. O `-p 22022` tem que estar
-# na MESMA linha; a linha que só traz a chave (`.ssh/authorized_keys`) não casa `@`.
+# Every ssh command that points to a host (`ssh user@host`) — in a block or in
+# backticks, because both ways are what the person copies. `-p 22022` has to be on the
+# SAME line; the line that only contains the key (`.ssh/authorized_keys`) does not match `@`.
 ssh_sem_porta() { grep -nE '(^|[[:space:]`])ssh[[:space:]]+[^[:space:]`]*@' "$1" | grep -vE '(^|[[:space:]])-p[[:space:]]*22022([[:space:]]|$)'; }
 scp_sem_porta() { grep -nE '(^|[[:space:]`])scp[[:space:]]+[^[:space:]`]*@' "$1" | grep -vE '(^|[[:space:]])-P[[:space:]]*22022([[:space:]]|$)'; }
 
-# Toda ocorrência de `ufw allow` que cita a porta de ssh (22) precisa citar a 22022.
-# Segmento por linha para o `-` do grep não mascarar a ocorrência inteira.
+# Every occurrence of `ufw allow` that mentions the ssh port (22) must
+# mention 22022. Segment by line so grep's `-` does not mask the entire occurrence.
 ufw_ssh_sem_22022() {
   grep -oE 'ufw allow [^`|]*' "$1" \
     | grep -E '(^|[ ,])22([,/ ]|$)' \
@@ -38,20 +38,20 @@ ufw_ssh_sem_22022() {
 tem_ssh() { grep -qE '^[[:space:]]*ssh ' "$1"; }
 tem_ufw() { grep -qE 'ufw allow ' "$1"; }
 
-# ── comecar.sh: o script de ENTRADA do kit (curl | bash) ────────────────────
+# ── comecar.sh: the kit's INPUT script (curl | bash) ────────────────────
 check "o comecar.sh tem ao menos um comando ssh (senão o resto passaria vazio)" tem_ssh "$COMECAR"
 check "todo ssh do comecar.sh leva -p 22022" test -z "$(ssh_sem_porta "$COMECAR")"
-# O texto do `ssh` mora num heredoc SEM aspas no delimitador: ali uma crase vira
-# substituição de comando, e quem roda o `curl | bash` vê "-p: command not found"
-# no lugar da frase. Executa o bloco como o bash executaria e exige stderr vazio.
+# The text of `ssh` lives in a heredoc WITHOUT quotation marks in the delimiter: there a
+# backtick becomes a command substitution, and whoever runs `curl | bash` sees "-p: command
+# not found" in place of the phrase. Executes the block as bash would and requires empty stderr.
 mensagem_ssh_stderr() { awk '/cat <<SSH$/{p=1} p{print} p&&/^SSH$/{exit}' "$1" | bash 2>&1 >/dev/null; }
 check "a mensagem de SSH do comecar.sh sai sem erro do bash (crase em heredoc vira comando)" test -z "$(mensagem_ssh_stderr "$COMECAR")"
 
-# ── README do kit: o firewall que ele ensina ────────────────────────────────
+# ── README of the kit: the firewall it teaches ────────────────────────────────
 check "o README do kit tem ao menos um ufw allow (senão o resto passaria vazio)" tem_ufw "$README_KIT"
 check "nenhum ufw allow do README do kit deixa a porta de ssh sem a 22022" test -z "$(ufw_ssh_sem_22022 "$README_KIT")"
 
-# ── runbook do WAHA: acesso ao VPS e firewall do mesmo passo ────────────────
+# ── WAHA runbook: access to VPS and firewall in the same step ────────────────
 check "o runbook tem ao menos um comando ssh (senão o resto passaria vazio)" tem_ssh "$RUNBOOK"
 check "todo ssh do runbook leva -p 22022" test -z "$(ssh_sem_porta "$RUNBOOK")"
 check "todo scp do runbook leva -P 22022 (maiúsculo: no scp, -p é outra coisa)" test -z "$(scp_sem_porta "$RUNBOOK")"

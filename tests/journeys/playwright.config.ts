@@ -11,8 +11,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
-    // Microfone falso: o composer grava áudio via getUserMedia/MediaRecorder —
-    // sem isto o passo 5 da jornada não existe em headless.
+
+
     launchOptions: {
       args: [
         "--use-fake-ui-for-media-stream",

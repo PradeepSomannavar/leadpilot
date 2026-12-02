@@ -1,7 +1,7 @@
-/** LÓGICA PURA do painel "O que o assistente pode ver" (Fatia 2b). */
+
 import { MAX_COLUNAS_POR_FONTE, MAX_DESCRICAO, MAX_FONTES, fontesSchema, type Fonte } from "./fontes";
 
-/** O que o painel precisa saber de uma tabela do catálogo (a `TabelaExterna` do servidor cabe aqui). */
+
 export interface TabelaDoCatalogo {
   schema: string;
   nome: string;
@@ -9,176 +9,170 @@ export interface TabelaDoCatalogo {
   colunas: ReadonlyArray<{ nome: string }>;
 }
 
-function chave(schema: string, tabela: string): string {
-  return `${schema}\u0000${tabela}`;
+function key(schema: string, table: string): string {
+  return `${schema}\u0000${table}`;
 }
 
-export function indiceDaFonte(lista: readonly Fonte[], schema: string, tabela: string): number {
-  return lista.findIndex((f) => f.schema === schema && f.tabela === tabela);
+export function indiceDaFonte(list: readonly Fonte[], schema: string, tableLocal: string): number {
+  return list.findIndex((f) => f.schema === schema && f.tabela === tableLocal);
 }
 
-export function estaMarcada(lista: readonly Fonte[], schema: string, tabela: string): boolean {
-  return indiceDaFonte(lista, schema, tabela) >= 0;
+export function estaMarcada(listLocal: readonly Fonte[], schema: string, tableLocal2: string): boolean {
+  return indiceDaFonte(listLocal, schema, tableLocal2) >= 0;
 }
 
-/**
- * Colunas de uma fonte nova: todas, na ordem do catálogo. Acima do teto, corta —
- * mas a coluna do cliente entra sempre.
- */
-export function colunasIniciais(tabela: TabelaDoCatalogo, colunaDoCliente: string | null): string[] {
-  const nomes = tabela.colunas.map((c) => c.nome);
-  if (nomes.length <= MAX_COLUNAS_POR_FONTE) return nomes;
-  const corte = nomes.slice(0, MAX_COLUNAS_POR_FONTE);
-  if (colunaDoCliente !== null && nomes.includes(colunaDoCliente) && !corte.includes(colunaDoCliente)) {
-    return [...corte.slice(0, MAX_COLUNAS_POR_FONTE - 1), colunaDoCliente];
+
+export function colunasIniciais(tableLocal3: TabelaDoCatalogo, columnOfCustomer: string | null): string[] {
+  const names = tableLocal3.colunas.map((c) => c.nome);
+  if (names.length <= MAX_COLUNAS_POR_FONTE) return names;
+  const cut = names.slice(0, MAX_COLUNAS_POR_FONTE);
+  if (columnOfCustomer !== null && names.includes(columnOfCustomer) && !cut.includes(columnOfCustomer)) {
+    return [...cut.slice(0, MAX_COLUNAS_POR_FONTE - 1), columnOfCustomer];
   }
-  return corte;
+  return cut;
 }
 
-/** Marca (com todas as colunas explícitas) ou desmarca. Respeita o teto e recusa tabela sem colunas. */
+
 export function alternarTabela(
-  lista: readonly Fonte[],
-  tabela: TabelaDoCatalogo,
-  colunaDoCliente: string | null,
+  listLocal2: readonly Fonte[],
+  tableLocal4: TabelaDoCatalogo,
+  columnOfCustomerLocal: string | null,
 ): Fonte[] {
-  const i = indiceDaFonte(lista, tabela.schema, tabela.nome);
-  if (i >= 0) return lista.filter((_, k) => k !== i);
-  if (lista.length >= MAX_FONTES) return [...lista];
-  const colunas = colunasIniciais(tabela, colunaDoCliente);
-  if (colunas.length === 0) return [...lista];
-  return [...lista, { schema: tabela.schema, tabela: tabela.nome, colunas, descricao: "" }];
+  const i = indiceDaFonte(listLocal2, tableLocal4.schema, tableLocal4.nome);
+  if (i >= 0) return listLocal2.filter((_, k) => k !== i);
+  if (listLocal2.length >= MAX_FONTES) return [...listLocal2];
+  const columns = colunasIniciais(tableLocal4, columnOfCustomerLocal);
+  if (columns.length === 0) return [...listLocal2];
+  return [...listLocal2, { schema: tableLocal4.schema, tabela: tableLocal4.nome, colunas: columns, descricao: "" }];
 }
 
-/**
- * Liga/desliga UMA coluna de uma fonte já marcada. Recusa (devolve a lista como
- * está) desligar a coluna do cliente ou a última coluna.
- */
+
 export function alternarColuna(
-  lista: readonly Fonte[],
-  tabela: TabelaDoCatalogo,
-  coluna: string,
-  colunaDoCliente: string | null,
+  listLocal3: readonly Fonte[],
+  tableLocal5: TabelaDoCatalogo,
+  column: string,
+  columnOfCustomerLocal2: string | null,
 ): Fonte[] {
-  const i = indiceDaFonte(lista, tabela.schema, tabela.nome);
-  if (i < 0) return [...lista];
-  const f = lista[i]!;
-  const todas = tabela.colunas.map((c) => c.nome);
-  const atuais = new Set(f.colunas ?? todas);
-  if (atuais.has(coluna)) {
-    if (coluna === colunaDoCliente) return [...lista];
-    if (atuais.size <= 1) return [...lista];
-    atuais.delete(coluna);
+  const i = indiceDaFonte(listLocal3, tableLocal5.schema, tableLocal5.nome);
+  if (i < 0) return [...listLocal3];
+  const f = listLocal3[i]!;
+  const all = tableLocal5.colunas.map((c) => c.nome);
+  const current = new Set(f.colunas ?? all);
+  if (current.has(column)) {
+    if (column === columnOfCustomerLocal2) return [...listLocal3];
+    if (current.size <= 1) return [...listLocal3];
+    current.delete(column);
   } else {
-    if (!todas.includes(coluna)) return [...lista];
-    if (atuais.size >= MAX_COLUNAS_POR_FONTE) return [...lista];
-    atuais.add(coluna);
+    if (!all.includes(column)) return [...listLocal3];
+    if (current.size >= MAX_COLUNAS_POR_FONTE) return [...listLocal3];
+    current.add(column);
   }
-  const colunas = todas.filter((nome) => atuais.has(nome));
-  return lista.map((x, k) => (k === i ? { ...x, colunas } : x));
+  const columnsLocal = all.filter((name) => current.has(name));
+  return listLocal3.map((x, k) => (k === i ? { ...x, colunas: columnsLocal } : x));
 }
 
-/** Escolha consciente: "todas, inclusive as que forem criadas depois". */
-export function usarTodasAsColunas(lista: readonly Fonte[], schema: string, tabela: string): Fonte[] {
-  return lista.map((f) => (f.schema === schema && f.tabela === tabela ? { ...f, colunas: null } : f));
+
+export function usarTodasAsColunas(listLocal4: readonly Fonte[], schema: string, tableLocal6: string): Fonte[] {
+  return listLocal4.map((f) => (f.schema === schema && f.tabela === tableLocal6 ? { ...f, colunas: null } : f));
 }
 
-/** Volta de `null` para a lista explícita (todas as colunas de hoje). Fonte que já é explícita não muda. */
+
 export function usarColunasMarcadas(
-  lista: readonly Fonte[],
-  tabela: TabelaDoCatalogo,
-  colunaDoCliente: string | null,
+  listLocal5: readonly Fonte[],
+  tableLocal7: TabelaDoCatalogo,
+  columnOfCustomerLocal3: string | null,
 ): Fonte[] {
-  return lista.map((f) =>
-    f.schema === tabela.schema && f.tabela === tabela.nome && f.colunas === null
-      ? { ...f, colunas: colunasIniciais(tabela, colunaDoCliente) }
+  return listLocal5.map((f) =>
+    f.schema === tableLocal7.schema && f.tabela === tableLocal7.nome && f.colunas === null
+      ? { ...f, colunas: colunasIniciais(tableLocal7, columnOfCustomerLocal3) }
       : f,
   );
 }
 
-export function definirDescricao(lista: readonly Fonte[], schema: string, tabela: string, texto: string): Fonte[] {
-  const descricao = texto.slice(0, MAX_DESCRICAO);
-  return lista.map((f) => (f.schema === schema && f.tabela === tabela ? { ...f, descricao } : f));
+export function definirDescricao(listLocal6: readonly Fonte[], schema: string, tableLocal8: string, text: string): Fonte[] {
+  const description = text.slice(0, MAX_DESCRICAO);
+  return listLocal6.map((f) => (f.schema === schema && f.tabela === tableLocal8 ? { ...f, descricao: description } : f));
 }
 
-/** "Marcar todas as visíveis": lista EXPLÍCITA (não é o modo `all`). `cortadas` = as que não couberam. */
+
 export function marcarVisiveis(
-  lista: readonly Fonte[],
-  visiveis: readonly TabelaDoCatalogo[],
-  colunaDoCliente: string | null,
+  listLocal7: readonly Fonte[],
+  visible: readonly TabelaDoCatalogo[],
+  columnOfCustomerLocal4: string | null,
 ): { lista: Fonte[]; cortadas: number } {
-  let atual: Fonte[] = [...lista];
-  let cortadas = 0;
-  for (const tabela of visiveis) {
-    if (estaMarcada(atual, tabela.schema, tabela.nome)) continue;
-    const depois = alternarTabela(atual, tabela, colunaDoCliente);
-    if (depois.length === atual.length) {
-      cortadas += 1;
+  let currentLocal: Fonte[] = [...listLocal7];
+  let cutLocal = 0;
+  for (const tableLocal9 of visible) {
+    if (estaMarcada(currentLocal, tableLocal9.schema, tableLocal9.nome)) continue;
+    const after = alternarTabela(currentLocal, tableLocal9, columnOfCustomerLocal4);
+    if (after.length === currentLocal.length) {
+      cutLocal += 1;
       continue;
     }
-    atual = depois;
+    currentLocal = after;
   }
-  return { lista: atual, cortadas };
+  return { lista: currentLocal, cortadas: cutLocal };
 }
 
-export function desmarcarVisiveis(lista: readonly Fonte[], visiveis: readonly TabelaDoCatalogo[]): Fonte[] {
-  const fora = new Set(visiveis.map((t) => chave(t.schema, t.nome)));
-  return lista.filter((f) => !fora.has(chave(f.schema, f.tabela)));
+export function desmarcarVisiveis(listLocal8: readonly Fonte[], visibleLocal: readonly TabelaDoCatalogo[]): Fonte[] {
+  const outside = new Set(visibleLocal.map((t) => key(t.schema, t.nome)));
+  return listLocal8.filter((f) => !outside.has(key(f.schema, f.tabela)));
 }
 
 export function filtrarCatalogo<T extends TabelaDoCatalogo>(
-  catalogo: readonly T[],
-  filtro: { busca: string; soViews: boolean },
+  catalog: readonly T[],
+  filterLocal: { busca: string; soViews: boolean },
 ): T[] {
-  const termo = filtro.busca.trim().toLowerCase();
-  return catalogo.filter((t) => {
-    if (filtro.soViews && t.tipo !== "view") return false;
-    if (termo === "") return true;
-    return `${t.schema}.${t.nome}`.toLowerCase().includes(termo);
+  const term = filterLocal.busca.trim().toLowerCase();
+  return catalog.filter((t) => {
+    if (filterLocal.soViews && t.tipo !== "view") return false;
+    if (term === "") return true;
+    return `${t.schema}.${t.nome}`.toLowerCase().includes(term);
   });
 }
 
-/** Fontes marcadas que não existem mais no catálogo do banco de origem. */
-export function fontesNaoEncontradas(lista: readonly Fonte[], catalogo: readonly TabelaDoCatalogo[]): Fonte[] {
-  const existentes = new Set(catalogo.map((t) => chave(t.schema, t.nome)));
-  return lista.filter((f) => !existentes.has(chave(f.schema, f.tabela)));
+
+export function fontesNaoEncontradas(listLocal9: readonly Fonte[], catalogLocal: readonly TabelaDoCatalogo[]): Fonte[] {
+  const existing = new Set(catalogLocal.map((t) => key(t.schema, t.nome)));
+  return listLocal9.filter((f) => !existing.has(key(f.schema, f.tabela)));
 }
 
 export function contarLiberadas(
-  lista: readonly Fonte[],
-  catalogo: readonly TabelaDoCatalogo[],
+  listLocal10: readonly Fonte[],
+  catalogLocal2: readonly TabelaDoCatalogo[],
 ): { liberadas: number; total: number } {
-  const existentes = new Set(catalogo.map((t) => chave(t.schema, t.nome)));
+  const existingLocal = new Set(catalogLocal2.map((t) => key(t.schema, t.nome)));
   return {
-    liberadas: lista.filter((f) => existentes.has(chave(f.schema, f.tabela))).length,
-    total: catalogo.length,
+    liberadas: listLocal10.filter((f) => existingLocal.has(key(f.schema, f.tabela))).length,
+    total: catalogLocal2.length,
   };
 }
 
-function colunasIguais(a: string[] | null, b: string[] | null): boolean {
+function columnsEqual(a: string[] | null, b: string[] | null): boolean {
   if (a === null || b === null) return a === b;
-  return a.length === b.length && a.every((nome, i) => nome === b[i]);
+  return a.length === b.length && a.every((nameLocal, i) => nameLocal === b[i]);
 }
 
-/** Compara campo a campo (não por `JSON.stringify`, que depende da ordem das chaves). A ORDEM das fontes conta. */
+
 export function rascunhoMudou(
-  salvo: { modo: string; fontes: readonly Fonte[] },
-  rascunho: { modo: string; fontes: readonly Fonte[] },
+  saved: { modo: string; fontes: readonly Fonte[] },
+  draft: { modo: string; fontes: readonly Fonte[] },
 ): boolean {
-  if (salvo.modo !== rascunho.modo) return true;
-  if (salvo.fontes.length !== rascunho.fontes.length) return true;
-  return salvo.fontes.some((a, i) => {
-    const b = rascunho.fontes[i]!;
-    return a.schema !== b.schema || a.tabela !== b.tabela || a.descricao !== b.descricao || !colunasIguais(a.colunas, b.colunas);
+  if (saved.modo !== draft.modo) return true;
+  if (saved.fontes.length !== draft.fontes.length) return true;
+  return saved.fontes.some((a, i) => {
+    const b = draft.fontes[i]!;
+    return a.schema !== b.schema || a.tabela !== b.tabela || a.descricao !== b.descricao || !columnsEqual(a.colunas, b.colunas);
   });
 }
 
-/** A lista passaria no `PUT`? (mesmo esquema do servidor) */
-export function listaValida(lista: readonly Fonte[]): boolean {
-  return fontesSchema.safeParse(lista).success;
+
+export function listaValida(listLocal11: readonly Fonte[]): boolean {
+  return fontesSchema.safeParse(listLocal11).success;
 }
 
-/** Aviso (nunca bloqueio): a conexão filtra por cliente, mas esta tabela não tem a coluna. */
-export function tabelaSemColunaDoCliente(tabela: TabelaDoCatalogo, colunaDoCliente: string | null): boolean {
-  if (colunaDoCliente === null) return false;
-  return !tabela.colunas.some((c) => c.nome === colunaDoCliente);
+
+export function tabelaSemColunaDoCliente(tableLocal10: TabelaDoCatalogo, columnOfCustomerLocal5: string | null): boolean {
+  if (columnOfCustomerLocal5 === null) return false;
+  return !tableLocal10.colunas.some((c) => c.nome === columnOfCustomerLocal5);
 }

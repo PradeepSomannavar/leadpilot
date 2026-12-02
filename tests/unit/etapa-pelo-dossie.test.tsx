@@ -9,8 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardData, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 
-// ─── Dublês do quadro (os mesmos de mover-etapa-pelo-menu.test.tsx) ─────────
-const papel = vi.hoisted(() => ({ podeMover: true }));
+
+const role = vi.hoisted(() => ({ podeMover: true }));
 
 vi.mock("@hello-pangea/dnd", () => ({
   DragDropContext: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -19,9 +19,9 @@ vi.mock("@hello-pangea/dnd", () => ({
   Draggable: ({ children }: { children: (p: unknown, s: unknown) => ReactNode }) =>
     children({ innerRef: () => {}, draggableProps: {}, dragHandleProps: {} }, { isDragging: false }),
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  usePermission: (chave: string) => chave === "pipeline.move_card" && papel.podeMover,
+  usePermission: (key: string) => key === "pipeline.move_card" && role.podeMover,
   useMoedaDaOrgAtiva: () => null,
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: () => ({ data: [] }) }));
@@ -46,70 +46,70 @@ vi.mock("@/components/kanban/LeadDossier", () => ({
 import { EtapaNoDossie } from "@/components/kanban/EtapaNoDossie";
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
 
-// O Select do Radix usa APIs de ponteiro/rolagem que o jsdom não tem (mesmo apoio de etapa-pela-conversa.test.tsx).
+
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
 window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
-const etapasDoSeletor = [
+const stagesSelector = [
   { id: "s-novo", name: "Novo Lead" },
   { id: "s-neg", name: "Negociando" },
   { id: "s-perdeu", name: "Perdemos" },
 ];
 
-function montarSeletor(extra: Partial<Parameters<typeof EtapaNoDossie>[0]> = {}) {
-  const onMudar = vi.fn();
-  render(<EtapaNoDossie etapaAtual="s-novo" etapas={etapasDoSeletor} podeMover onMudar={onMudar} {...extra} />);
-  return onMudar;
+function buildSelector(extra: Partial<Parameters<typeof EtapaNoDossie>[0]> = {}) {
+  const onChange = vi.fn();
+  render(<EtapaNoDossie etapaAtual="s-novo" etapas={stagesSelector} podeMover onMudar={onChange} {...extra} />);
+  return onChange;
 }
 
-describe("dossiê — o seletor Etapa do funil", () => {
-  it("mostra a etapa atual num seletor com as etapas do funil, na ordem", async () => {
-    montarSeletor();
+describe("dossier — the Funnel Stage selector", () => {
+  it("shows the current stage in a selector with the funnel stages, in order", async () => {
+    buildSelector();
     const user = userEvent.setup();
-    const seletor = screen.getByRole("combobox", { name: "Pipeline stage" });
-    expect(seletor.textContent).toContain("Novo Lead");
-    await user.click(seletor);
-    const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent);
-    expect(opcoes).toEqual(["Novo Lead", "Negociando", "Perdemos"]);
+    const selector = screen.getByRole("combobox", { name: "Pipeline stage" });
+    expect(selector.textContent).toContain("Novo Lead");
+    await user.click(selector);
+    const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(options).toEqual(["Novo Lead", "Negociando", "Perdemos"]);
   });
 
-  it("escolher outra etapa — inclusive a de perda — pede o movimento a quem chama, com o id da etapa", async () => {
-    // A perda NÃO é decidida aqui: quem chama (o quadro) pede o motivo antes do move.
-    const onMudar = montarSeletor();
+  it("choosing another stage — including the loss stage — requests the movement from the caller, with the stage id", async () => {
+
+    const onChange = buildSelector();
     const user = userEvent.setup();
     await user.click(screen.getByRole("combobox", { name: "Pipeline stage" }));
     await user.click(await screen.findByRole("option", { name: "Perdemos" }));
-    expect(onMudar).toHaveBeenCalledTimes(1);
-    expect(onMudar).toHaveBeenCalledWith("s-perdeu");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith("s-perdeu");
   });
 
-  it("escolher a etapa em que já está não move", async () => {
-    const onMudar = montarSeletor();
+  it("choosing the stage you are already in does not move", async () => {
+    const onChange = buildSelector();
     const user = userEvent.setup();
     await user.click(screen.getByRole("combobox", { name: "Pipeline stage" }));
     await user.click(await screen.findByRole("option", { name: "Novo Lead" }));
-    expect(onMudar).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("sem permissão de mover, fica o texto da etapa — sem seletor que recusaria no clique", () => {
-    montarSeletor({ podeMover: false });
+  it("Without permission to move, the step text remains — without a selector that would refuse on click", () => {
+    buildSelector({ podeMover: false });
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.getByText("Novo Lead")).toBeInTheDocument();
   });
 
-  it("sem a lista de etapas, também fica o texto", () => {
-    montarSeletor({ etapas: [] });
+  it("without the list of steps, there is also the text", () => {
+    buildSelector({ etapas: [] });
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 });
 
-// ─── O quadro: o dossiê move pela MESMA regra do "Mover para…" ──────────────
+
 const PIPELINE = "p-1";
 const UPDATED_AT = "2026-10-20T12:00:00.000Z";
 
-function etapa(id: string, name: string, position: number, extra: Partial<Stage> = {}): Stage {
+function stage(id: string, name: string, position: number, extra: Partial<Stage> = {}): Stage {
   return {
     id,
     organization_id: "o-1",
@@ -126,7 +126,7 @@ function etapa(id: string, name: string, position: number, extra: Partial<Stage>
   };
 }
 
-function lead(id: string, stageId: string, pos: number): Lead {
+function lead(id: string, stageId: string, post: number): Lead {
   return {
     id,
     organization_id: "o-1",
@@ -137,7 +137,7 @@ function lead(id: string, stageId: string, pos: number): Lead {
     description: null,
     status: "open",
     lost_reason: null,
-    position_in_stage: pos,
+    position_in_stage: post,
     value_cents: null,
     currency: null,
     owner_user_id: null,
@@ -159,49 +159,49 @@ function lead(id: string, stageId: string, pos: number): Lead {
   } as Lead;
 }
 
-const ETAPAS = [etapa("s-1", "Income", 0), etapa("s-2", "Contact", 1), etapa("s-3", "Lost", 2, { is_lost: true })];
-const MOVIDO = lead("l-1", "s-1", 1000);
-const VISIVEL_NO_CONTATO = lead("l-2", "s-2", 1000);
-// Escondido pelo filtro da página: está só no cache do quadro e define o topo da etapa (#2545, #3461).
-const ESCONDIDO_NO_CONTATO = lead("l-3", "s-2", -5000);
+const STAGES = [stage("s-1", "Income", 0), stage("s-2", "Contact", 1), stage("s-3", "Lost", 2, { is_lost: true })];
+const MOVED = lead("l-1", "s-1", 1000);
+const VISIBLE_IN_CONTACT = lead("l-2", "s-2", 1000);
+
+const HIDDEN_IN_CONTACT = lead("l-3", "s-2", -5000);
 
 let qc: QueryClient;
 let fetchMock: ReturnType<typeof vi.fn>;
 
-function respostaJson(status: number, corpo: unknown): Response {
-  return new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
+function answerJson(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-function movesEnviados(): Array<{ url: string; corpo: Record<string, unknown> }> {
+function movesSent(): Array<{ url: string; corpo: Record<string, unknown> }> {
   return fetchMock.mock.calls
     .filter(([url, init]) => String(url).endsWith("/move") && (init as RequestInit)?.method === "POST")
     .map(([url, init]) => ({ url: String(url), corpo: JSON.parse(String((init as RequestInit).body)) }));
 }
 
-async function abrirDossieDoMovido(user: ReturnType<typeof userEvent.setup>) {
-  const visiveis = [MOVIDO, VISIVEL_NO_CONTATO];
-  const funil: BoardData = {
+async function openDossierDoMoved(user: ReturnType<typeof userEvent.setup>) {
+  const visible = [MOVED, VISIBLE_IN_CONTACT];
+  const pipeline: BoardData = {
     pipeline: { id: PIPELINE, settings: {} } as unknown as BoardData["pipeline"],
-    stages: ETAPAS,
-    leads: [...visiveis, ESCONDIDO_NO_CONTATO],
+    stages: STAGES,
+    leads: [...visible, HIDDEN_IN_CONTACT],
   };
-  qc.setQueryData<BoardData>(["board", PIPELINE], funil);
+  qc.setQueryData<BoardData>(["board", PIPELINE], pipeline);
   render(
     <QueryClientProvider client={qc}>
-      <KanbanBoard pipelineId={PIPELINE} stages={ETAPAS} leads={visiveis} pipeline={funil.pipeline} />
+      <KanbanBoard pipelineId={PIPELINE} stages={STAGES} leads={visible} pipeline={pipeline.pipeline} />
     </QueryClientProvider>,
   );
-  await user.click(screen.getByText(MOVIDO.title));
+  await user.click(screen.getByText(MOVED.title));
   await screen.findByTestId("dossie");
 }
 
-describe("o quadro move pelo dossiê com a regra do Mover para…", () => {
+describe("the table moves through the dossier with the Move to… rule.", () => {
   beforeEach(() => {
-    papel.podeMover = true;
+    role.podeMover = true;
     qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-    fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+    fetchMock = vi.fn(async (urlLocal: string, init?: RequestInit) =>
       init?.method === "POST"
-        ? respostaJson(200, { data: { ...MOVIDO, stage_id: "s-2", updated_at: "2026-10-20T12:00:01.000Z" } })
+        ? answerJson(200, { data: { ...MOVED, stage_id: "s-2", updated_at: "2026-10-20T12:00:01.000Z" } })
         : new Promise<Response>(() => {}),
     );
     vi.stubGlobal("fetch", fetchMock);
@@ -211,38 +211,38 @@ describe("o quadro move pelo dossiê com a regra do Mover para…", () => {
     vi.unstubAllGlobals();
   });
 
-  it("entra no TOPO da etapa inteira (cache do quadro), com o updated_at do card", async () => {
+  it("enters the TOP of the entire stage (frame cache), with the updated_at of the card", async () => {
     const user = userEvent.setup();
-    await abrirDossieDoMovido(user);
+    await openDossierDoMoved(user);
     await user.click(screen.getByRole("button", { name: "Dossier → Contact" }));
 
-    await waitFor(() => expect(movesEnviados()).toHaveLength(1));
-    expect(movesEnviados()[0]).toEqual({
-      url: `/api/v1/leads/${MOVIDO.id}/move`,
+    await waitFor(() => expect(movesSent()).toHaveLength(1));
+    expect(movesSent()[0]).toEqual({
+      url: `/api/v1/leads/${MOVED.id}/move`,
       corpo: { stage_id: "s-2", position_in_stage: -6000, expected_updated_at: UPDATED_AT },
     });
   });
 
-  it("a etapa de perda abre a janela do motivo do quadro, e o move só sai com o motivo", async () => {
+  it("the loss step opens the frame motif window, and the move only exits with the motif", async () => {
     const user = userEvent.setup();
-    await abrirDossieDoMovido(user);
+    await openDossierDoMoved(user);
     await user.click(screen.getByRole("button", { name: "Dossier → Lost" }));
 
-    const janela = await screen.findByRole("dialog", { name: "Mark as lost" });
-    expect(movesEnviados()).toHaveLength(0);
+    const windowLocal = await screen.findByRole("dialog", { name: "Mark as lost" });
+    expect(movesSent()).toHaveLength(0);
 
-    const motivo = janela.querySelector<HTMLInputElement>('input[type="radio"]')!;
-    await user.click(motivo);
+    const reason = windowLocal.querySelector<HTMLInputElement>('input[type="radio"]')!;
+    await user.click(reason);
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
-    await waitFor(() => expect(movesEnviados()).toHaveLength(1));
-    expect(movesEnviados()[0]?.corpo).toMatchObject({ stage_id: "s-3", lost_reason: motivo.value });
+    await waitFor(() => expect(movesSent()).toHaveLength(1));
+    expect(movesSent()[0]?.corpo).toMatchObject({ stage_id: "s-3", lost_reason: reason.value });
   });
 
-  it("a recusa de campos obrigatórios abre a janela de campos do quadro", async () => {
-    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+  it("rejecting mandatory fields opens the table fields window", async () => {
+    fetchMock.mockImplementation(async (urlLocal: string, init?: RequestInit) =>
       init?.method === "POST"
-        ? respostaJson(422, {
+        ? answerJson(422, {
             error: {
               code: "required_fields_missing",
               message: "Faltam campos",
@@ -252,20 +252,20 @@ describe("o quadro move pelo dossiê com a regra do Mover para…", () => {
         : new Promise<Response>(() => {}),
     );
     const user = userEvent.setup();
-    await abrirDossieDoMovido(user);
+    await openDossierDoMoved(user);
     await user.click(screen.getByRole("button", { name: "Dossier → Contact" }));
 
     expect(await screen.findByRole("dialog", { name: "Required fields" })).toBeTruthy();
   });
 });
 
-describe("o dossiê real monta o seletor com esse fio", () => {
-  // Complemento, não prova: o comportamento está nos blocos de cima. Isto só
-  // pega o dossiê deixando de montar o seletor ou de usar a régua do arrasto.
-  const dossie = readFileSync("components/kanban/LeadDossier.tsx", "utf8");
+describe("the real dossier mounts the selector with this thread", () => {
 
-  it("passa onMudarEtapa ao seletor, com a permissão de mover card", () => {
-    expect(dossie).toMatch(/<EtapaNoDossie[\s\S]*?onMudar=\{onMudarEtapa\}/);
-    expect(dossie).toMatch(/usePermission\("pipeline\.move_card"\)/);
+
+  const dossier = readFileSync("components/kanban/LeadDossier.tsx", "utf8");
+
+  it("passes onChangeStep to the selector, with permission to move card", () => {
+    expect(dossier).toMatch(/<EtapaNoDossie[\s\S]*?onMudar=\{onMudarEtapa\}/);
+    expect(dossier).toMatch(/usePermission\("pipeline\.move_card"\)/);
   });
 });

@@ -27,16 +27,16 @@ const TEMPLATES = [
   },
 ] as unknown as MessageTemplate[];
 
-/** A mesma régua da tela: o dono do pessoal, ou manager+ no compartilhado. */
-const podeMover = (template: MessageTemplate) =>
+
+const canMove = (template: MessageTemplate) =>
   template.owner_user_id === "u1" || template.owner_user_id === null;
 
-function lista(grupos: GrupoDeRespostas[] | null | undefined) {
+function list(groups: GrupoDeRespostas[] | null | undefined) {
   return render(
     <ListaDeRespostas
       templates={TEMPLATES}
-      grupos={grupos}
-      podeMover={podeMover}
+      grupos={groups}
+      podeMover={canMove}
       onEditar={() => {}}
       onExcluir={() => {}}
       aoSoltar={() => {}}
@@ -44,65 +44,65 @@ function lista(grupos: GrupoDeRespostas[] | null | undefined) {
   );
 }
 
-const RECURSOS = [
+const RESOURCES = [
   { id: "1", title: "Meu Pessoal", body: "Oi", mostrar_na_barra: true },
   { id: "2", title: "Política da Equipe", body: "Policy", mostrar_na_barra: true },
   { id: "3", title: "Pessoal do Outro", body: "Segredo", mostrar_na_barra: true },
 ];
 
-const GRUPOS: GrupoDeRespostas[] = [
+const GROUPS: GrupoDeRespostas[] = [
   { id: "g-fechamento", name: "Fechamento", ordem: 3000 },
   { id: "g-abordagem", name: "Abordagem", ordem: 1000 },
   { id: "g-objecao", name: "Objeção", ordem: 2000 },
 ];
 
-const COM_GRUPO = TEMPLATES.map((template) => {
+const WITH_GROUP = TEMPLATES.map((template) => {
   if (template.id === "1") return { ...template, grupo_id: "g-fechamento" };
   if (template.id === "2") return { ...template, grupo_id: "g-abordagem" };
   if (template.id === "4") return { ...template, grupo_id: "g-objecao" };
-  // 3 e 5 ficam sem grupo de propósito: são a seção "Sem grupo".
+
   return { ...template, grupo_id: null };
 });
 
-describe("#3245 — sem grupo, a lista é a de HOJE (byte a byte)", () => {
-  it("`grupos=[]` desenha exatamente o HTML anterior à mudança", () => {
-    const { container } = lista([]);
+describe("#3245 — without group, the list is TODAY (byte by byte)", () => {
+  it("`grupos=[]` draws exactly the HTML before the change", () => {
+    const { container } = list([]);
     const ul = container.querySelector("ul")!;
     expect(ul).toHaveTextContent("Meu Pessoal");
     expect(ul).toHaveTextContent("Política da Equipe");
     expect(ul).not.toHaveAttribute("data-testid", "secao-de-respostas");
   });
 
-  it("`grupos` ausente (fixture antiga, GET que não devolveu) é o MESMO HTML", () => {
-    const { container } = lista(undefined);
+  it("Missing `grupos` (old fixture, GET not returned) is the SAME HTML", () => {
+    const { container } = list(undefined);
     const ul = container.querySelector("ul")!;
     expect(ul).toHaveTextContent("Meu Pessoal");
     expect(ul).toHaveTextContent("Política da Equipe");
     expect(container.querySelectorAll('[data-testid="secao-de-respostas"]')).toHaveLength(0);
   });
 
-  it("a barra do Inbox, com `grupos=[]`, mantém o CONTEÚDO anterior à mudança", () => {
+  it("the Inbox bar, with `grupos=[]`, keeps the CONTENT prior to the change", () => {
     const { container } = render(
-      <BarraDeRecursos recursos={RECURSOS as never} grupos={[]} onEscolher={() => {}} />,
+      <BarraDeRecursos recursos={RESOURCES as never} grupos={[]} onEscolher={() => {}} />,
     );
-    const barra = container.querySelector('[data-testid="barra-de-recursos"]')!;
-    const botoes = [...barra.querySelectorAll("button")];
-    expect(botoes.map((button) => button.getAttribute("data-recurso-id"))).toEqual([
+    const bar = container.querySelector('[data-testid="barra-de-recursos"]')!;
+    const buttons = [...bar.querySelectorAll("button")];
+    expect(buttons.map((button) => button.getAttribute("data-recurso-id"))).toEqual([
       "1",
       "2",
       "3",
     ]);
-    expect(botoes.map((button) => button.getAttribute("title"))).toEqual(
+    expect(buttons.map((button) => button.getAttribute("title"))).toEqual(
       Array(3).fill("Prepares in the composer — you review and send"),
     );
   });
 
-  it("sem grupo não há seção, cabeçalho nem botão de grupo na tela", () => {
-    const { container } = lista([]);
+  it("without a group there is no section, header or group button on the screen", () => {
+    const { container } = list([]);
     expect(container.querySelectorAll('[data-testid="secao-de-respostas"]')).toHaveLength(0);
     expect(container.querySelectorAll("h2")).toHaveLength(0);
     expect(screen.queryByLabelText("Rename group")).not.toBeInTheDocument();
-    // E a lista continua sendo UM droppable só, com o id de sempre.
+
     expect(container.querySelectorAll("ul")).toHaveLength(1);
     expect(container.querySelector("ul")!.getAttribute("data-rfd-droppable-id")).toBe(
       "respostas-rapidas",
@@ -110,59 +110,59 @@ describe("#3245 — sem grupo, a lista é a de HOJE (byte a byte)", () => {
   });
 });
 
-describe("#3245 — com grupo, as seções", () => {
-  it("as seções saem na ORDEM dos grupos, e 'Sem grupo' vem por último", () => {
+describe("#3245 — with group, sections", () => {
+  it("the sections come out in the ORDER of the groups, and 'No group' comes last", () => {
     const { container } = render(
       <ListaDeRespostas
-        templates={COM_GRUPO}
-        grupos={GRUPOS}
-        podeMover={podeMover}
+        templates={WITH_GROUP}
+        grupos={GROUPS}
+        podeMover={canMove}
         onEditar={() => {}}
         onExcluir={() => {}}
         aoSoltar={() => {}}
         podeGerirGrupos
       />,
     );
-    const secoes = [...container.querySelectorAll('[data-testid="secao-de-respostas"]')];
-    expect(secoes.map((secao) => secao.getAttribute("data-secao"))).toEqual([
+    const sections = [...container.querySelectorAll('[data-testid="secao-de-respostas"]')];
+    expect(sections.map((section) => section.getAttribute("data-secao"))).toEqual([
       "grupo:g-abordagem",
       "grupo:g-objecao",
       "grupo:g-fechamento",
       "sem-grupo",
     ]);
-    // A resposta sem grupo NÃO some: ela aparece na seção do fim.
-    const semGrupo = secoes.at(-1)!;
-    expect(semGrupo.textContent).toContain("Pessoal do Outro");
-    expect(semGrupo.textContent).toContain("Table");
+
+    const withoutGroup = sections.at(-1)!;
+    expect(withoutGroup.textContent).toContain("Pessoal do Outro");
+    expect(withoutGroup.textContent).toContain("Table");
   });
 
-  it("só há seção 'Sem grupo' quando existe resposta sem grupo", () => {
-    // Todas vinculadas: o cabeçalho "Sem grupo" vazio não aparece.
-    const todas = TEMPLATES.map((template) => ({ ...template, grupo_id: "g-abordagem" }));
+  it("there is only a 'No group' section when there is an answer without a group", () => {
+
+    const all = TEMPLATES.map((template) => ({ ...template, grupo_id: "g-abordagem" }));
     const { container } = render(
       <ListaDeRespostas
-        templates={todas}
-        grupos={GRUPOS}
-        podeMover={podeMover}
+        templates={all}
+        grupos={GROUPS}
+        podeMover={canMove}
         onEditar={() => {}}
         onExcluir={() => {}}
         aoSoltar={() => {}}
       />,
     );
     expect(container.querySelector('[data-secao="sem-grupo"]')).toBeNull();
-    // Mas os grupos vazios continuam: é neles que a pessoa vai soltar a
-    // primeira resposta.
+
+
     expect(container.querySelector('[data-secao="grupo:g-fechamento"]')).not.toBeNull();
-    // Dois grupos vazios (Fechamento e Objeção) mostram a frase de vazio.
+
     expect(screen.getAllByText("No replies in this group.")).toHaveLength(2);
   });
 
-  it("cada seção é um droppable próprio — o arrasto é dentro da seção", () => {
+  it("each section is its own droppable — dragging is within the section", () => {
     const { container } = render(
       <ListaDeRespostas
-        templates={COM_GRUPO}
-        grupos={GRUPOS}
-        podeMover={podeMover}
+        templates={WITH_GROUP}
+        grupos={GROUPS}
+        podeMover={canMove}
         onEditar={() => {}}
         onExcluir={() => {}}
         aoSoltar={() => {}}
@@ -174,12 +174,12 @@ describe("#3245 — com grupo, as seções", () => {
     expect(ids).toEqual(["grupo:g-abordagem", "grupo:g-objecao", "grupo:g-fechamento", "sem-grupo"]);
   });
 
-  it("grupo que a lista não conhece cai em 'Sem grupo' em vez de sumir", () => {
-    const orfa = [{ ...TEMPLATES[0]!, grupo_id: "g-apagado-agora-mesmo" }];
+  it("group that the list does not know drops to 'No group' instead of disappearing", () => {
+    const orphan = [{ ...TEMPLATES[0]!, grupo_id: "g-apagado-agora-mesmo" }];
     const { container } = render(
       <ListaDeRespostas
-        templates={orfa as unknown as MessageTemplate[]}
-        grupos={GRUPOS}
+        templates={orphan as unknown as MessageTemplate[]}
+        grupos={GROUPS}
         podeMover={() => true}
         onEditar={() => {}}
         onExcluir={() => {}}
@@ -189,12 +189,12 @@ describe("#3245 — com grupo, as seções", () => {
     expect(container.querySelector('[data-secao="sem-grupo"]')!.textContent).toContain("Meu Pessoal");
   });
 
-  it("quem não é manager+ não vê renomear/excluir/mover grupo", () => {
+  it("those who are not manager+ do not see rename/delete/move group", () => {
     render(
       <ListaDeRespostas
-        templates={COM_GRUPO}
-        grupos={GRUPOS}
-        podeMover={podeMover}
+        templates={WITH_GROUP}
+        grupos={GROUPS}
+        podeMover={canMove}
         onEditar={() => {}}
         onExcluir={() => {}}
         aoSoltar={() => {}}

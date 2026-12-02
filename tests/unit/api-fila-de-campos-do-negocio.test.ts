@@ -4,93 +4,93 @@ import { NextRequest } from "next/server";
 
 import { ApiError } from "@/lib/api/types";
 
-type Linha = Record<string, unknown>;
-interface Resultado {
+type Row = Record<string, unknown>;
+interface Result {
   data: unknown;
   error: { message: string; code?: string } | null;
 }
 
 const h = vi.hoisted(() => {
-  const estado = {
-    db: {} as Record<string, Linha[]>,
+  const state = {
+    db: {} as Record<string, Row[]>,
     auditados: [] as { action: string; metadata?: unknown }[],
     gravacoesNoCard: [] as { leadId: string; patch: unknown }[],
-    /** O funil de hoje — o teste pode trocá-lo antes de decidir. */
+
     funil: null as unknown,
     erroProfundo: null as { message: string; code?: string } | null,
     erroNaGravacao: null as Error | null,
   };
-  return estado;
+  return state;
 });
 
 const ORG = "9a0b7e00-0000-4000-8000-000000000001";
 const LEAD = "c2b0b7e0-0000-4000-8000-000000000003";
 const PID = "f4b0b7e0-0000-4000-8000-000000000005";
-/** O dado do passageiro — único, para o teste poder caçá-lo no audit. */
-const VALOR_PESSOAL = "LOCALIZADOR-SECRETO-DO-PASSAGEIRO";
 
-const FUNIL = {
+const VALUE_PERSONAL = "LOCALIZADOR-SECRETO-DO-PASSAGEIRO";
+
+const PIPELINE = {
   fields: [
     { key: "localizador", label: "Localizador", type: "text" },
     { key: "destino", label: "Destino", type: "text" },
   ],
 };
 
-/** Um cliente Supabase mínimo que APLICA os filtros e registra updates. */
-function clienteFalso() {
-  function consulta(tabela: string) {
-    const filtros: ((l: Linha) => boolean)[] = [];
+
+function customerFalse() {
+  function query(table: string) {
+    const filters: ((l: Row) => boolean)[] = [];
     let op: "select" | "update" = "select";
-    let patch: Linha | null = null;
-    const linhas = () => (h.db[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
-    const executa = (): Resultado => {
+    let patch: Row | null = null;
+    const rows = () => (h.db[table] ?? []).filter((l) => filters.every((f) => f(l)));
+    const executes = (): Result => {
       if (h.erroProfundo) return { data: null, error: h.erroProfundo };
       if (op === "update" && patch) {
-        const alvo = linhas();
-        for (const l of alvo) Object.assign(l, patch);
-        return { data: alvo.map((l) => ({ id: l.id })), error: null };
+        const target = rows();
+        for (const l of target) Object.assign(l, patch);
+        return { data: target.map((l) => ({ id: l.id })), error: null };
       }
-      return { data: linhas(), error: null };
+      return { data: rows(), error: null };
     };
     const b = {
       select: () => b,
       order: () => b,
       limit: () => b,
-      eq: (coluna: string, valor: unknown) => {
-        filtros.push((l) => l[coluna] === valor);
+      eq: (column: string, value: unknown) => {
+        filters.push((l) => l[column] === value);
         return b;
       },
-      gt: (coluna: string, valor: unknown) => {
-        filtros.push((l) => String(l[coluna]) > String(valor));
+      gt: (column: string, value: unknown) => {
+        filters.push((l) => String(l[column]) > String(value));
         return b;
       },
-      lt: (coluna: string, valor: unknown) => {
-        filtros.push((l) => String(l[coluna]) < String(valor));
+      lt: (column: string, value: unknown) => {
+        filters.push((l) => String(l[column]) < String(value));
         return b;
       },
-      update: (p: Linha) => {
+      update: (p: Row) => {
         op = "update";
         patch = p;
         return b;
       },
-      maybeSingle: async (): Promise<Resultado> => {
-        const r = executa();
+      maybeSingle: async (): Promise<Result> => {
+        const r = executes();
         const arr = Array.isArray(r.data) ? r.data : r.data ? [r.data] : [];
         return { data: arr[0] ?? null, error: r.error };
       },
-      single: async (): Promise<Resultado> => {
-        const r = executa();
+      single: async (): Promise<Result> => {
+        const r = executes();
         const arr = Array.isArray(r.data) ? r.data : r.data ? [r.data] : [];
         return { data: arr[0] ?? null, error: r.error };
       },
-      then: (ok: (r: Resultado) => unknown) => Promise.resolve(executa()).then(ok),
+      then: (ok: (r: Result) => unknown) => Promise.resolve(executes()).then(ok),
     };
     return b;
   }
-  return { from: (tabela: string) => consulta(tabela) };
+  return { from: (table: string) => query(table) };
 }
 
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => clienteFalso() }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerFalse() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/auth/require-role", () => ({
   requireRole: async () => ({
@@ -106,7 +106,7 @@ vi.mock("@/lib/audit", () => ({
 }));
 vi.mock("@/lib/leads/campos-exigidos", () => ({ settingsDoFunil: async () => h.funil }));
 vi.mock("@/app/api/v1/leads/_handler", () => ({
-  updateLeadHandler: async (_db: unknown, _ctx: unknown, leadId: string, patch: unknown) => {
+  updateLeadHandler: async (db: unknown, ctxLocal: unknown, leadId: string, patch: unknown) => {
     if (h.erroNaGravacao) throw h.erroNaGravacao;
     h.gravacoesNoCard.push({ leadId, patch });
     return { id: leadId };
@@ -121,15 +121,15 @@ function ctx(id = LEAD, pid = PID) {
   return { params: Promise.resolve({ id, pid }) };
 }
 
-function proposta(over: Linha = {}): Linha {
+function proposal(over: Row = {}): Row {
   return {
     id: PID,
     organization_id: ORG,
     lead_id: LEAD,
     campo: "localizador",
-    valor_proposto: VALOR_PESSOAL,
+    valor_proposto: VALUE_PERSONAL,
     valor_anterior: null,
-    trecho: `Localizador: ${VALOR_PESSOAL}`,
+    trecho: `Localizador: ${VALUE_PERSONAL}`,
     status: "pending",
     attachment_id: null,
     proposed_at: "2026-10-20T10:00:00.000Z",
@@ -139,11 +139,11 @@ function proposta(over: Linha = {}): Linha {
   };
 }
 
-function requisicao(corpo?: unknown) {
+function request(body?: unknown) {
   return new NextRequest("http://localhost/api/v1/leads/x/field-proposals", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: corpo === undefined ? null : JSON.stringify(corpo),
+    body: body === undefined ? null : JSON.stringify(body),
   });
 }
 
@@ -154,41 +154,41 @@ beforeEach(() => {
   };
   h.auditados = [];
   h.gravacoesNoCard = [];
-  h.funil = FUNIL;
+  h.funil = PIPELINE;
   h.erroProfundo = null;
   h.erroNaGravacao = null;
 });
 
-describe("a confirmação conserva o número que a revisão mostrou", () => {
+describe("the confirmation retains the number that the review showed", () => {
   it.each([
     { tipo: "number", documento: "1,234", esperado: 1.234 },
     { tipo: "number", documento: "1.234,567", esperado: 1234.567 },
     { tipo: "currency", documento: "-1,234", esperado: -1.234 },
     { tipo: "number", documento: "1234.56", esperado: 1234.56 },
-  ] as const)("$tipo: $documento não muda de escala ao salvar", async ({ tipo, documento, esperado }) => {
-    const campo = { key: "medida", label: "Medida", type: tipo };
-    // A mesma leitura que cria a proposta: o jsonb guarda um NÚMERO, não o
-    // texto regional do documento. A decisão usa esse dado já tipado.
-    const leitura = confereCampoLido(campo, documento);
-    expect(leitura).toEqual({ ok: true, valor: esperado });
-    if (!leitura.ok) return;
-    h.funil = { fields: [campo] };
-    h.db.lead_field_proposals = [proposta({ campo: campo.key, valor_proposto: leitura.valor })];
+  ] as const)("$type: $document does not change scale when saving", async ({ tipo: type, documento: document, esperado: expected }) => {
+    const field = { key: "medida", label: "Medida", type: type };
 
-    const r = await POST(requisicao({ decision: "accept" }), ctx());
+
+    const reading = confereCampoLido(field, document);
+    expect(reading).toEqual({ ok: true, valor: expected });
+    if (!reading.ok) return;
+    h.funil = { fields: [field] };
+    h.db.lead_field_proposals = [proposal({ campo: field.key, valor_proposto: reading.valor })];
+
+    const r = await POST(request({ decision: "accept" }), ctx());
 
     expect(r.status).toBe(200);
     expect(h.gravacoesNoCard).toEqual([
-      { leadId: LEAD, patch: { custom_fields: { medida: esperado } } },
+      { leadId: LEAD, patch: { custom_fields: { medida: expected } } },
     ]);
-    expect((await r.json()).data.valor).toBe(esperado);
+    expect((await r.json()).data.valor).toBe(expected);
   });
 
-  it("correção digitada continua sendo lida como texto do formulário", async () => {
+  it("Typed correction continues to be read as form text", async () => {
     h.funil = { fields: [{ key: "medida", label: "Medida", type: "number" }] };
-    h.db.lead_field_proposals = [proposta({ campo: "medida", valor_proposto: 1.234 })];
+    h.db.lead_field_proposals = [proposal({ campo: "medida", valor_proposto: 1.234 })];
 
-    const r = await POST(requisicao({ decision: "accept", valor: "9,876" }), ctx());
+    const r = await POST(request({ decision: "accept", valor: "9,876" }), ctx());
 
     expect(r.status).toBe(200);
     expect(h.gravacoesNoCard).toEqual([
@@ -196,11 +196,11 @@ describe("a confirmação conserva o número que a revisão mostrou", () => {
     ]);
   });
 
-  it("número já tipado continua sujeito ao padrão atual do funil", async () => {
+  it("number already typed remains subject to the current funnel pattern", async () => {
     h.funil = { fields: [{ key: "medida", label: "Medida", type: "number", padrao: "^[0-9]+$" }] };
-    h.db.lead_field_proposals = [proposta({ campo: "medida", valor_proposto: 1.234 })];
+    h.db.lead_field_proposals = [proposal({ campo: "medida", valor_proposto: 1.234 })];
 
-    const r = await POST(requisicao({ decision: "accept" }), ctx());
+    const r = await POST(request({ decision: "accept" }), ctx());
 
     expect(r.status).toBe(422);
     expect(h.gravacoesNoCard).toHaveLength(0);
@@ -208,13 +208,13 @@ describe("a confirmação conserva o número que a revisão mostrou", () => {
   });
 });
 
-// ─── A LEITURA ──────────────────────────────────────────────────────────────
 
-describe("GET da fila: proposta vencida NÃO é elegível (#3316)", () => {
-  it("⭐ a vencida some da fila e a viva fica — o filtro é do banco", async () => {
+
+describe("GET from queue: expired proposal is NOT eligible (#3316)", () => {
+  it("⭐ the loser disappears from the queue and the living one remains — the filter belongs to the bank", async () => {
     h.db.lead_field_proposals = [
-      proposta({ id: "vencida", campo: "localizador", expires_at: "2020-01-01T00:00:00.000Z" }),
-      proposta({
+      proposal({ id: "vencida", campo: "localizador", expires_at: "2020-01-01T00:00:00.000Z" }),
+      proposal({
         id: "viva",
         campo: "destino",
         valor_proposto: "Maceió",
@@ -222,97 +222,97 @@ describe("GET da fila: proposta vencida NÃO é elegível (#3316)", () => {
       }),
     ];
 
-    const r = await GET(requisicao() as never, { params: Promise.resolve({ id: LEAD }) });
-    const corpo = (await r.json()) as { data: { propostas: { id: string }[] } };
+    const r = await GET(request() as never, { params: Promise.resolve({ id: LEAD }) });
+    const body = (await r.json()) as { data: { propostas: { id: string }[] } };
 
     expect(r.status).toBe(200);
-    expect(corpo.data.propostas.map((p) => p.id)).toEqual(["viva"]);
+    expect(body.data.propostas.map((p) => p.id)).toEqual(["viva"]);
   });
 
-  it("o prazo limite (`expires_at` = agora) também não passa — vencida é `<=`", async () => {
-    // O `.gt()` do banco e o `propostaVencida` do lib têm de concordar no sinal:
-    // um deles usando `<` deixaria a proposta do instante exato em um lado só.
+  it("the deadline (`expires_at` = now) also doesn’t pass — the deadline is `<=`", async () => {
+
+
     h.db.lead_field_proposals = [
-      proposta({ id: "no-limite", expires_at: new Date(Date.now() - 1000).toISOString() }),
+      proposal({ id: "no-limite", expires_at: new Date(Date.now() - 1000).toISOString() }),
     ];
 
-    const r = await GET(requisicao() as never, { params: Promise.resolve({ id: LEAD }) });
-    const corpo = (await r.json()) as { data: { propostas: unknown[] } };
-    expect(corpo.data.propostas).toHaveLength(0);
+    const r = await GET(request() as never, { params: Promise.resolve({ id: LEAD }) });
+    const body = (await r.json()) as { data: { propostas: unknown[] } };
+    expect(body.data.propostas).toHaveLength(0);
   });
 });
 
-// ─── A DECISÃO: PRAZO ───────────────────────────────────────────────────────
 
-describe("POST da decisão: expiração vale ANTES de qualquer gravação (#3316)", () => {
-  it("⭐ vencida: 409, encerrada como `expired` e o card NÃO é tocado", async () => {
+
+describe("POST of the decision: expiration is valid BEFORE any recording (#3316)", () => {
+  it("⭐ won: 409, closed as `expired` and the card is NOT played", async () => {
     h.db.lead_field_proposals = [
-      proposta({ expires_at: "2020-01-01T00:00:00.000Z" }),
+      proposal({ expires_at: "2020-01-01T00:00:00.000Z" }),
     ];
 
-    const r = await POST(requisicao({ decision: "accept" }), ctx());
-    const corpo = (await r.json()) as { error: { code: string; message: string } };
+    const r = await POST(request({ decision: "accept" }), ctx());
+    const body = (await r.json()) as { error: { code: string; message: string } };
 
     expect(r.status).toBe(409);
-    expect(corpo.error.code).toBe("proposal_expired");
-    expect(corpo.error.message).toContain("This suggestion expired due to its deadline.");
-    // A linha deixou de ser pendente: a varredura não precisa passar por ela.
+    expect(body.error.code).toBe("proposal_expired");
+    expect(body.error.message).toContain("This suggestion expired due to its deadline.");
+
     expect(h.db.lead_field_proposals[0]!.status).toBe("expired");
-    // E o card NÃO recebeu nada — aceitar uma leitura de um prazo que passou
-    // gravaria no card um dado que o documento já não garante.
+
+
     expect(h.gravacoesNoCard).toHaveLength(0);
   });
 
-  it("vencida nem se DESCARTA: o 409 é o mesmo, e nada é decidido em nome de quem clicou", async () => {
-    h.db.lead_field_proposals = [proposta({ expires_at: "2020-01-01T00:00:00.000Z" })];
+  it("won't even be DISCARDED: the 409 is the same, and nothing is decided in the name of whoever clicked", async () => {
+    h.db.lead_field_proposals = [proposal({ expires_at: "2020-01-01T00:00:00.000Z" })];
 
-    const r = await POST(requisicao({ decision: "dismiss" }), ctx());
+    const r = await POST(request({ decision: "dismiss" }), ctx());
 
     expect(r.status).toBe(409);
     expect(h.db.lead_field_proposals[0]!.status).toBe("expired");
   });
 
-  it("viva e pendente: aceita, grava pela porta de edição e devolve 200", async () => {
-    h.db.lead_field_proposals = [proposta()];
+  it("live and pending: accepts, writes through the edit port and returns 200", async () => {
+    h.db.lead_field_proposals = [proposal()];
 
-    const r = await POST(requisicao({ decision: "accept" }), ctx());
+    const r = await POST(request({ decision: "accept" }), ctx());
 
     expect(r.status).toBe(200);
     expect(h.gravacoesNoCard).toEqual([
-      { leadId: LEAD, patch: { custom_fields: { localizador: VALOR_PESSOAL } } },
+      { leadId: LEAD, patch: { custom_fields: { localizador: VALUE_PERSONAL } } },
     ]);
     expect(h.db.lead_field_proposals[0]!.status).toBe("accepted");
   });
 });
 
-describe("falha ao gravar o card mantém a proposta pendente e o protocolo da API", () => {
-  it("erro inesperado devolve JSON 500 genérico sem copiar conteúdo pessoal", async () => {
-    h.db.lead_field_proposals = [proposta()];
-    h.erroNaGravacao = new Error(`Falha inesperada com ${VALOR_PESSOAL}`);
+describe("failure to save the card keeps the proposal pending and the API protocol", () => {
+  it("unexpected error returns generic JSON 500 without copying personal content", async () => {
+    h.db.lead_field_proposals = [proposal()];
+    h.erroNaGravacao = new Error(`Falha inesperada com ${VALUE_PERSONAL}`);
 
-    const r = await POST(requisicao({ decision: "accept" }), ctx());
-    const corpo = await r.json();
+    const r = await POST(request({ decision: "accept" }), ctx());
+    const body = await r.json();
 
     expect(r.status).toBe(500);
     expect(r.headers.get("content-type")).toContain("application/json");
     expect(r.headers.get("x-request-id")).toBeTruthy();
-    expect(corpo).toEqual({
+    expect(body).toEqual({
       error: { code: "internal_error", message: "It wasn't possible to save the data." },
     });
-    expect(JSON.stringify(corpo)).not.toContain(VALOR_PESSOAL);
+    expect(JSON.stringify(body)).not.toContain(VALUE_PERSONAL);
     expect(h.db.lead_field_proposals[0]).toMatchObject({
       status: "pending", decided_at: null, decided_by_user_id: null,
     });
     expect(h.auditados).toHaveLength(0);
   });
 
-  it("ApiError conserva o código, a mensagem e o status esperados", async () => {
-    h.db.lead_field_proposals = [proposta()];
+  it("ApiError preserves the expected code, message and status", async () => {
+    h.db.lead_field_proposals = [proposal()];
     h.erroNaGravacao = new ApiError(
       422, "custom_field_pattern_mismatch", undefined, "pedido-da-prova", "Valor fora do padrão.",
     );
 
-    const r = await POST(requisicao({ decision: "accept" }), ctx());
+    const r = await POST(request({ decision: "accept" }), ctx());
 
     expect(r.status).toBe(422);
     expect(await r.json()).toEqual({
@@ -325,24 +325,24 @@ describe("falha ao gravar o card mantém a proposta pendente e o protocolo da AP
   });
 });
 
-// ─── A AUDITORIA: SÓ METADADO ───────────────────────────────────────────────
 
-describe("a auditoria da decisão NÃO copia o conteúdo pessoal (#3316)", () => {
-  it("⭐ `lead.field_confirmed` sem o valor gravado — nem na raiz, nem aninhado", async () => {
-    h.db.lead_field_proposals = [proposta()];
 
-    const r = await POST(requisicao({ decision: "accept" }), ctx());
+describe("decision audit does NOT copy personal content (#3316)", () => {
+  it("⭐ `lead.field_confirmed` without the value recorded — neither in the root nor nested", async () => {
+    h.db.lead_field_proposals = [proposal()];
+
+    const r = await POST(request({ decision: "accept" }), ctx());
     expect(r.status).toBe(200);
 
-    const evento = h.auditados.find((a) => a.action === "lead.field_confirmed");
-    expect(evento).toBeDefined();
+    const event = h.auditados.find((a) => a.action === "lead.field_confirmed");
+    expect(event).toBeDefined();
 
-    const serializado = JSON.stringify(evento?.metadata ?? {});
-    expect(serializado).not.toContain(VALOR_PESSOAL);
+    const serializado = JSON.stringify(event?.metadata ?? {});
+    expect(serializado).not.toContain(VALUE_PERSONAL);
     expect(serializado).not.toContain("valor_gravado");
 
-    // E o que PRECISA estar: a rastreabilidade sem conteúdo.
-    expect(evento?.metadata).toMatchObject({
+
+    expect(event?.metadata).toMatchObject({
       proposal_id: PID,
       campo: "localizador",
       origem: "documento",
@@ -350,40 +350,40 @@ describe("a auditoria da decisão NÃO copia o conteúdo pessoal (#3316)", () =>
     });
   });
 
-  it("⭐ `lead.field_rejected` sem o valor recusado e sem o motivo livre", async () => {
-    h.db.lead_field_proposals = [proposta()];
+  it("⭐ `lead.field_rejected` without the amount refused and without the free reason", async () => {
+    h.db.lead_field_proposals = [proposal()];
 
     const r = await POST(
-      // O motivo cita o dado de propósito: é texto de PESSOA, e o lugar dele é
-      // `motivo_recusa` (coluna redigida pela cascata), nunca o audit.
-      requisicao({ decision: "dismiss", motivo: `leu errado: ${VALOR_PESSOAL}` }),
+
+
+      request({ decision: "dismiss", motivo: `leu errado: ${VALUE_PERSONAL}` }),
       ctx(),
     );
     expect(r.status).toBe(200);
 
-    const evento = h.auditados.find((a) => a.action === "lead.field_rejected");
-    const serializado = JSON.stringify(evento?.metadata ?? {});
-    expect(serializado).not.toContain(VALOR_PESSOAL);
+    const event = h.auditados.find((a) => a.action === "lead.field_rejected");
+    const serializado = JSON.stringify(event?.metadata ?? {});
+    expect(serializado).not.toContain(VALUE_PERSONAL);
     expect(serializado).not.toContain("valor_recusado");
-    expect(evento?.metadata).toMatchObject({
+    expect(event?.metadata).toMatchObject({
       proposal_id: PID,
       campo: "localizador",
       origem: "documento",
       tem_motivo: true,
     });
 
-    // O motivo livre foi para a coluna que a cascata redige.
-    expect(h.db.lead_field_proposals[0]!.motivo_recusa).toContain(VALOR_PESSOAL);
+
+    expect(h.db.lead_field_proposals[0]!.motivo_recusa).toContain(VALUE_PERSONAL);
   });
 
-  it("a expiração também só audita metadado (motivo: prazo)", async () => {
-    h.db.lead_field_proposals = [proposta({ expires_at: "2020-01-01T00:00:00.000Z" })];
+  it("expiration also only audits metadata (reason: deadline)", async () => {
+    h.db.lead_field_proposals = [proposal({ expires_at: "2020-01-01T00:00:00.000Z" })];
 
-    await POST(requisicao({ decision: "accept" }), ctx());
+    await POST(request({ decision: "accept" }), ctx());
 
-    const evento = h.auditados.find((a) => a.action === "lead.field_rejected");
-    expect(JSON.stringify(evento?.metadata ?? {})).not.toContain(VALOR_PESSOAL);
-    expect(evento?.metadata).toMatchObject({ motivo: "prazo", origem: "documento" });
-    expect(evento?.metadata).toHaveProperty("proposal_id", PID);
+    const event = h.auditados.find((a) => a.action === "lead.field_rejected");
+    expect(JSON.stringify(event?.metadata ?? {})).not.toContain(VALUE_PERSONAL);
+    expect(event?.metadata).toMatchObject({ motivo: "prazo", origem: "documento" });
+    expect(event?.metadata).toHaveProperty("proposal_id", PID);
   });
 });

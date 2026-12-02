@@ -1,12 +1,9 @@
-/** OS QUADROS PRONTOS, POR TIPO DE NEGÓCIO. */
+
 import type { PropostaDeFunil } from "@/lib/onboarding/proposta-de-funil";
 
 export interface PacoteDeFunil {
   id: string;
-  /**
-   * Como o dono reconhece o próprio negócio nesta lista. Não é o nome do nicho
-   * no material de marketing ("vertical de saúde") — é o que ele responderia se …
-   */
+
   comoSeApresenta: string;
   proposta: PropostaDeFunil;
 }
@@ -94,8 +91,8 @@ export const PACOTES: readonly PacoteDeFunil[] = [
   },
   {
     id: "generico",
-    // Último de propósito: quem não se reconhece em nenhum dos outros já leu
-    // todos antes de chegar aqui.
+
+
     comoSeApresenta: "Another type of business",
     proposta: {
       nome: "Clients",
@@ -112,7 +109,7 @@ export const PACOTES: readonly PacoteDeFunil[] = [
   },
 ] as const;
 
-/** O pacote de último recurso. */
+
 export const PACOTE_PADRAO: PacoteDeFunil =
   PACOTES.find((p) => p.id === "generico") ??
   (() => {

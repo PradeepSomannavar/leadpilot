@@ -26,12 +26,12 @@ beforeAll(() => {
 
 const ANA = "c405a1bb-0000-4000-8000-000000000001";
 const BETO = "d7e2f9aa-0000-4000-8000-000000000002";
-const MEMBROS: AssignableMember[] = [
+const MEMBERS: AssignableMember[] = [
   { user_id: ANA, role: "agent", full_name: "Ana Souza" },
   { user_id: BETO, role: "agent", full_name: "Beto Lima" },
 ];
 
-const COM_FALLBACK_FIXO: ActionItem = {
+const WITH_FALLBACK_FIXED: ActionItem = {
   type: "assign_owner",
   config: {
     modo: "destino",
@@ -40,7 +40,7 @@ const COM_FALLBACK_FIXO: ActionItem = {
   },
 };
 
-const COM_FALLBACK_RODIZIO: ActionItem = {
+const WITH_FALLBACK_ROTATION: ActionItem = {
   type: "assign_owner",
   config: {
     modo: "destino",
@@ -55,73 +55,73 @@ const COM_FALLBACK_RODIZIO: ActionItem = {
   },
 };
 
-function montar(action: ActionItem) {
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function build(action: ActionItem) {
+  const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={customer}>
       <ActionConfigForm action={action} onChange={() => undefined} />
     </QueryClientProvider>,
   );
 }
 
-describe("destino dinâmico no editor", () => {
-  it("os dois destinos aparecem na ordem da tentativa, e só os ligados ficam marcados", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue({ data: MEMBROS } as never);
-    montar(COM_FALLBACK_FIXO);
+describe("dynamic target in editor", () => {
+  it("the two destinations appear in the order of the attempt, and only those linked are marked", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: MEMBERS } as never);
+    build(WITH_FALLBACK_FIXED);
 
-    const lista = screen.getByTestId("destinos-do-atribuir");
-    const destinos = within(lista).getAllByTestId("destino-do-atribuir");
-    expect(destinos).toHaveLength(2);
-    // A ORDEM é a da cadeia: o responsável do negócio é tentado primeiro.
-    expect(destinos[0]!.textContent).toContain("Deal owner");
-    expect(destinos[1]!.textContent).toContain("Contact's portfolio owner");
+    const list = screen.getByTestId("destinos-do-atribuir");
+    const destinations = within(list).getAllByTestId("destino-do-atribuir");
+    expect(destinations).toHaveLength(2);
 
-    const marcas = destinos.map((d) => within(d).getByRole("switch").getAttribute("aria-checked"));
-    expect(marcas).toEqual(["true", "true"]);
+    expect(destinations[0]!.textContent).toContain("Deal owner");
+    expect(destinations[1]!.textContent).toContain("Contact's portfolio owner");
 
-    // O fallback fixo mostra a pessoa escolhida, pelo nome — nunca o uuid.
+    const brands = destinations.map((d) => within(d).getByRole("switch").getAttribute("aria-checked"));
+    expect(brands).toEqual(["true", "true"]);
+
+
     expect(await screen.findByText("Ana Souza")).toBeTruthy();
   });
 
 
-  it("com um destino só, ele não pode ser desligado: a regra ficaria sem o que tentar", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue({ data: MEMBROS } as never);
-    montar(COM_FALLBACK_RODIZIO);
+  it("with only one destination, it cannot be turned off: the rule would run out of things to try", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: MEMBERS } as never);
+    build(WITH_FALLBACK_ROTATION);
 
-    const destinos = within(screen.getByTestId("destinos-do-atribuir")).getAllByTestId("destino-do-atribuir");
-    const responsavel = within(destinos[0]!).getByRole("switch");
-    const carteira = within(destinos[1]!).getByRole("switch");
-    expect(responsavel.getAttribute("aria-checked")).toBe("false");
-    expect(responsavel.hasAttribute("disabled")).toBe(false);
-    expect(carteira.getAttribute("aria-checked")).toBe("true");
-    expect(carteira.hasAttribute("disabled")).toBe(true);
+    const destinations = within(screen.getByTestId("destinos-do-atribuir")).getAllByTestId("destino-do-atribuir");
+    const responsible = within(destinations[0]!).getByRole("switch");
+    const portfolio = within(destinations[1]!).getByRole("switch");
+    expect(responsible.getAttribute("aria-checked")).toBe("false");
+    expect(responsible.hasAttribute("disabled")).toBe(false);
+    expect(portfolio.getAttribute("aria-checked")).toBe("true");
+    expect(portfolio.hasAttribute("disabled")).toBe(true);
   });
 
-  it("o fallback em rodízio usa o MESMO editor da fila, com o título dizendo de onde ele é", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue({ data: MEMBROS } as never);
-    montar(COM_FALLBACK_RODIZIO);
+  it("the round-robin fallback uses the SAME editor as the queue, with the title saying where it is from", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: MEMBERS } as never);
+    build(WITH_FALLBACK_ROTATION);
 
-    const fila = screen.getByTestId("fila-do-rodizio");
-    expect(await within(fila).findByText("Ana Souza")).toBeTruthy();
-    expect(within(fila).getByText("Beto Lima")).toBeTruthy();
+    const queue = screen.getByTestId("fila-do-rodizio");
+    expect(await within(queue).findByText("Ana Souza")).toBeTruthy();
+    expect(within(queue).getByText("Beto Lima")).toBeTruthy();
     expect(screen.getByText("Fallback round-robin queue")).toBeTruthy();
-    // Duas pessoas, dois itens: a fila do fallback é a mesma estrutura do #2041.
-    expect(within(fila).getAllByRole("listitem")).toHaveLength(2);
+
+    expect(within(queue).getAllByRole("listitem")).toHaveLength(2);
   });
 });
 
-describe("a caixa da automação descreve o destino", () => {
-  it("diz quais destinos e com quem a regra conta no fallback", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue({ data: MEMBROS } as never);
-    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+describe("the automation box describes the destination", () => {
+  it("tells which destinations and who the rule counts on in fallback", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: MEMBERS } as never);
+    const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <QueryClientProvider client={cliente}>
-        <DescricaoDoAtendente config={COM_FALLBACK_FIXO.config as unknown as Record<string, unknown>} />
+      <QueryClientProvider client={customer}>
+        <DescricaoDoAtendente config={WITH_FALLBACK_FIXED.config as unknown as Record<string, unknown>} />
       </QueryClientProvider>,
     );
 
     expect(await screen.findByText(/Deal owner · Contact's portfolio owner/)).toBeTruthy();
-    // O nome do fallback chega depois da lista de membros; a frase é a MESMA.
+
     expect(await screen.findByText(/Ana Souza/)).toBeTruthy();
   });
 });

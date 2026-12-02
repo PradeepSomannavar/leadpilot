@@ -3,23 +3,23 @@ import { describe, expect, it } from "vitest";
 
 import { passoSeguinteLeuOCache } from "@/scripts/lib/cache-do-laco";
 
-const uso = (lidos: number, escritos: number, entrada = lidos + escritos + 3): Pick<LanguageModelUsage, "inputTokenDetails" | "inputTokens"> => ({
-  inputTokens: entrada,
-  inputTokenDetails: { noCacheTokens: entrada - lidos - escritos, cacheReadTokens: lidos, cacheWriteTokens: escritos },
+const use = (read: number, written: number, entry = read + written + 3): Pick<LanguageModelUsage, "inputTokenDetails" | "inputTokens"> => ({
+  inputTokens: entry,
+  inputTokenDetails: { noCacheTokens: entry - read - written, cacheReadTokens: read, cacheWriteTokens: written },
 });
 
-describe("o passo seguinte do laço leu o cache que o anterior deixou", () => {
-  it("leitura igual à escrita do passo 1 passa, mesmo com o prompt dele 3 tokens maior", () => {
-    expect(passoSeguinteLeuOCache(uso(0, 4100), uso(4100, 60))).toEqual({ deixado: 4100, lido: 4100, ok: true });
+describe("the next step of the loop read the cache that the previous one left", () => {
+  it("reading equal to writing in step 1 passes, even with its prompt 3 tokens higher", () => {
+    expect(passoSeguinteLeuOCache(use(0, 4100), use(4100, 60))).toEqual({ deixado: 4100, lido: 4100, ok: true });
   });
 
-  it("o que o passo 1 LEU também foi deixado no cache e tem de ser lido de novo", () => {
-    expect(passoSeguinteLeuOCache(uso(4096, 40), uso(4136, 30)).ok).toBe(true);
-    expect(passoSeguinteLeuOCache(uso(4096, 40), uso(4096, 70)).ok).toBe(false);
+  it("what step 1 READ was also left in the cache and has to be read again", () => {
+    expect(passoSeguinteLeuOCache(use(4096, 40), use(4136, 30)).ok).toBe(true);
+    expect(passoSeguinteLeuOCache(use(4096, 40), use(4096, 70)).ok).toBe(false);
   });
 
-  it("leitura menor que o deixado reprova; nada deixado é sonda cega e reprova", () => {
-    expect(passoSeguinteLeuOCache(uso(0, 4100), uso(2048, 2100)).ok).toBe(false);
-    expect(passoSeguinteLeuOCache(uso(0, 0), uso(0, 0)).ok).toBe(false);
+  it("reading less than left fails; nothing left is a blind probe and fails", () => {
+    expect(passoSeguinteLeuOCache(use(0, 4100), use(2048, 2100)).ok).toBe(false);
+    expect(passoSeguinteLeuOCache(use(0, 0), use(0, 0)).ok).toBe(false);
   });
 });

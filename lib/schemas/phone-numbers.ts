@@ -1,7 +1,3 @@
-/**
- * Zod source-of-truth para phone_numbers (números/DID de VoIP por org).
- * `trunk_endpoint` não entra aqui:
- */
 import { z } from "zod";
 
 export const routingModeEnum = z.enum(["ai", "human", "ai_then_human"]);

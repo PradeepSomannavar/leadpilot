@@ -24,7 +24,7 @@ const pool = new Pool({
 });
 const query = (text: string, args: unknown[] = []) => pool.query(text, args);
 
-const pedidos = async () =>
+const orders = async () =>
   (
     await query(
       `select status, next_attempt_at > now() + interval '30 minutes' as guardado, metadata
@@ -35,7 +35,7 @@ const pedidos = async () =>
     )
   ).rows as Array<{ status: string; guardado: boolean | null; metadata: Record<string, unknown> | null }>;
 
-const avisosDoPrazo = async () =>
+const noticesOfDeadline = async () =>
   (
     await query(
       "select status, ref_kind from agent_inbox_items where organization_id=$1 and ref_id=$2 and kind='routing_ia_wait_expired'",
@@ -43,15 +43,15 @@ const avisosDoPrazo = async () =>
     )
   ).rows as Array<{ status: string; ref_kind: string }>;
 
-/** O evento, por conversa: o `fn_wake_channel_routing` pode tocar outras. */
-const limparPedidos = () =>
+
+const cleanOrders = () =>
   query(
     "delete from event_log where organization_id=$1 and event_type='conversation.routing_requested'",
     [org],
   );
 
-/** Com sessão: a MESMA porta que a tela usa (`fn_set_channel_routing`). */
-async function asUser(user: string, text: string, args: unknown[] = [], aal = "aal1") {
+
+async function userLocal(user: string, text: string, args: unknown[] = [], aal = "aal1") {
   const c = await pool.connect();
   try {
     await c.query("begin");
@@ -68,21 +68,21 @@ async function asUser(user: string, text: string, args: unknown[] = [], aal = "a
   }
 }
 
-const policyDoNumero = (users: string[], destinoPadrao: string | null = null) =>
-  asUser(manager, "select fn_set_channel_routing($1,$2,$3,false,$4,$5) result", [
+const policyOfNumber = (users: string[], destinationPadrao: string | null = null) =>
+  userLocal(manager, "select fn_set_channel_routing($1,$2,$3,false,$4,$5) result", [
     org,
     channel,
     users,
     "round_robin",
-    destinoPadrao,
+    destinationPadrao,
   ]);
 
-/** A MESMA porta que a tela usa para ligar/desligar a espera do número. */
-const esperaDoNumero = (minutos: number | null, quem: string = manager) =>
-  asUser(quem, "select fn_set_channel_ai_wait($1,$2,$3) result", [org, channel, minutos]);
 
-/** Simula o UPDATE único de `performHumanHandoff`: status + marcador juntos. */
-const passarParaHumano = () =>
+const waitOfNumber = (minutes: number | null, who: string = manager) =>
+  userLocal(who, "select fn_set_channel_ai_wait($1,$2,$3) result", [org, channel, minutes]);
+
+
+const passToHuman = () =>
   query(
     `update conversations
         set status = case when status = 'ai_handling' then 'pending' else status end,
@@ -92,42 +92,42 @@ const passarParaHumano = () =>
     [org, conv],
   );
 
-const donoDaConversa = async () =>
+const ownerOfConversation = async () =>
   (
     (await query("select assigned_to_user_id from conversations where organization_id=$1 and id=$2", [org, conv]))
       .rows[0] as { assigned_to_user_id: string | null }
   ).assigned_to_user_id;
 
-const rodarWorker = async (daquiAMs = 5_000) => {
+const runWorker = async (fromHereMs = 5_000) => {
   const adapter = routingPgSupabase(pool);
   vi.mocked(createAdminClient).mockReturnValue(adapter.client as never);
-  const result = await runRoutingWorker({ now: new Date(Date.now() + daquiAMs) });
+  const result = await runRoutingWorker({ now: new Date(Date.now() + fromHereMs) });
   expect(adapter.errors).toEqual([]);
   return result;
 };
-const MINUTO = 60_000;
+const MINUTE = 60_000;
 
-/** O agente de qualificação publicado NESTE número (a régua do motor). */
-const publicarAgente = async () => {
-  const agente = await query(
+
+const publishAgent = async () => {
+  const agent = await query(
     `insert into ai_agents (organization_id, name, system_prompt, kind)
      values ($1, 'Qualificação', 'Qualifique o lead.', 'rag_bot')
      returning id`,
     [org],
   );
-  const versao = await query(
+  const version = await query(
     `insert into ai_agent_versions
        (organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status, published_at)
      values ($1, $2, 1, 'Qualifique o lead.', 'anthropic', 'claude-sonnet-4-6', $3, 'published', now())
      returning id`,
-    [org, (agente.rows[0] as { id: string }).id, channel],
+    [org, (agent.rows[0] as { id: string }).id, channel],
   );
-  const versaoId = (versao.rows[0] as { id: string }).id;
+  const versionId = (version.rows[0] as { id: string }).id;
   await query("update ai_agents set published_version_id = $1 where id = $2", [
-    versaoId,
-    (agente.rows[0] as { id: string }).id,
+    versionId,
+    (agent.rows[0] as { id: string }).id,
   ]);
-  return versaoId;
+  return versionId;
 };
 
 beforeAll(() => seedGov());
@@ -137,7 +137,7 @@ beforeEach(async () => {
   await query("delete from ai_agents where organization_id=$1", [org]);
   await query("delete from ai_agent_versions where organization_id=$1", [org]);
   await query("delete from channel_routing_policies where organization_id=$1", [org]);
-  await policyDoNumero([ana]);
+  await policyOfNumber([ana]);
   await query(
     `insert into attendant_availability (organization_id, user_id, is_available, capacity, schedule)
      values ($1, $2, true, 1, '{}')
@@ -162,155 +162,155 @@ beforeEach(async () => {
     [org, conv],
   );
   await query("delete from agent_inbox_items where organization_id=$1 and kind='routing_ia_wait_expired'", [org]);
-  await limparPedidos();
+  await cleanOrders();
 });
 
-describe("#3966 — opção DESLIGADA (o padrão de fábrica): igual à main", () => {
-  it("a regra do número nasce com a espera desligada", async () => {
-    const regra = await query(
+describe("#3966 — option OFF (the factory default): same as main", () => {
+  it("the number rule is born with waiting turned off", async () => {
+    const rule = await query(
       "select ai_wait_minutes from channel_routing_policies where organization_id=$1 and channel_session_id=$2",
       [org, channel],
     );
-    expect(regra.rows).toEqual([{ ai_wait_minutes: null }]);
+    expect(rule.rows).toEqual([{ ai_wait_minutes: null }]);
   });
 
-  it("⭐ com agente publicado no número, o worker distribui no NASCIMENTO", async () => {
-    await publicarAgente();
+  it("⭐ with an agent published in the number, the worker distributes it at BIRTH", async () => {
+    await publishAgent();
     await query("select fn_request_channel_routing($1,$2)", [org, conv]);
-    expect((await pedidos()).length).toBe(1);
+    expect((await orders()).length).toBe(1);
 
-    const result = await rodarWorker();
+    const result = await runWorker();
     expect(result.outcomes.waiting_ia_qualificando, JSON.stringify(result)).toBe(0);
     expect(result.outcomes.assigned, JSON.stringify(result)).toBe(1);
-    expect(await donoDaConversa()).toBe(ana);
-    expect(await avisosDoPrazo()).toEqual([]);
+    expect(await ownerOfConversation()).toBe(ana);
+    expect(await noticesOfDeadline()).toEqual([]);
   });
 
-  it("⭐ a passagem para humano NÃO emite pedido de roteamento", async () => {
-    await publicarAgente();
-    await passarParaHumano();
-    expect(await pedidos()).toHaveLength(0);
+  it("⭐ pass to human DOES NOT issue routing request", async () => {
+    await publishAgent();
+    await passToHuman();
+    expect(await orders()).toHaveLength(0);
   });
 
-  it("sem agente nenhum, distribui no nascimento (compatibilidade)", async () => {
+  it("without any agent, distributed at birth (compatibility)", async () => {
     await query("select fn_request_channel_routing($1,$2)", [org, conv]);
-    const result = await rodarWorker();
+    const result = await runWorker();
     expect(result.outcomes.assigned, JSON.stringify(result)).toBe(1);
-    expect(await donoDaConversa()).toBe(ana);
+    expect(await ownerOfConversation()).toBe(ana);
   });
 });
 
-describe("#3966 — opção LIGADA no número: espera a IA, com prazo", () => {
+describe("#3966 — option ON in the number: wait for the AI, with a deadline", () => {
   beforeEach(async () => {
-    await esperaDoNumero(60);
-    // Ligar a opção acorda as conversas sem dono do número; o cenário começa limpo.
-    await limparPedidos();
+    await waitOfNumber(60);
+
+    await cleanOrders();
   });
 
-  it("sem agente de IA no número, a opção ligada não atrasa ninguém", async () => {
+  it("without AI agent on the number, the option turned on does not delay anyone", async () => {
     await query("select fn_request_channel_routing($1,$2)", [org, conv]);
-    const result = await rodarWorker();
+    const result = await runWorker();
     expect(result.outcomes.waiting_ia_qualificando, JSON.stringify(result)).toBe(0);
     expect(result.outcomes.assigned, JSON.stringify(result)).toBe(1);
   });
 
-  it("com agente publicado e sem passagem, NADA é distribuído e o pedido fica guardado até o prazo", async () => {
-    await publicarAgente();
+  it("with a published agent and without a ticket, NOTHING is distributed and the order is kept until the deadline", async () => {
+    await publishAgent();
     await query("select fn_request_channel_routing($1,$2)", [org, conv]);
 
-    const result = await rodarWorker();
+    const result = await runWorker();
     expect(result.outcomes.waiting_ia_qualificando, JSON.stringify(result)).toBe(1);
     expect(result.outcomes.assigned).toBe(0);
-    expect(await donoDaConversa()).toBeNull();
+    expect(await ownerOfConversation()).toBeNull();
 
-    // O pedido NÃO morreu: segue pendente, agendado para o prazo. É o que
-    // garante a volta à fila mesmo se a IA nunca passar a conversa.
-    const guardados = await pedidos();
-    expect(guardados.map((p) => [p.status, p.guardado])).toEqual([["pending", true]]);
 
-    // E não volta à varredura a cada minuto: a rodada seguinte não o vê.
-    const segunda = await rodarWorker();
-    expect(segunda.batch_size, JSON.stringify(segunda)).toBe(0);
-    expect(await avisosDoPrazo()).toEqual([]);
+
+    const stored = await orders();
+    expect(stored.map((p) => [p.status, p.guardado])).toEqual([["pending", true]]);
+
+
+    const second = await runWorker();
+    expect(second.batch_size, JSON.stringify(second)).toBe(0);
+    expect(await noticesOfDeadline()).toEqual([]);
   });
 
-  it("a passagem para humano traz o MESMO pedido para agora, uma vez, e ele distribui", async () => {
-    await publicarAgente();
+  it("the pass to human brings the SAME order for now, once, and he distributes", async () => {
+    await publishAgent();
     await query("select fn_request_channel_routing($1,$2)", [org, conv]);
-    expect((await rodarWorker()).outcomes.waiting_ia_qualificando).toBe(1);
+    expect((await runWorker()).outcomes.waiting_ia_qualificando).toBe(1);
 
-    // A IA passa para humano: status + last_handoff_at no MESMO update.
-    await passarParaHumano();
-    const depois = await pedidos();
-    expect(depois.map((p) => [p.status, p.guardado])).toEqual([["pending", false]]);
 
-    // Repetir a passagem não abre outro pedido (o índice parcial deduplica).
-    await passarParaHumano();
-    expect(await pedidos()).toHaveLength(1);
+    await passToHuman();
+    const after = await orders();
+    expect(after.map((p) => [p.status, p.guardado])).toEqual([["pending", false]]);
 
-    const result = await rodarWorker();
+
+    await passToHuman();
+    expect(await orders()).toHaveLength(1);
+
+    const result = await runWorker();
     expect(result.outcomes.assigned, JSON.stringify(result)).toBe(1);
-    expect(await donoDaConversa(), JSON.stringify(result)).toBe(ana);
-    expect((await pedidos()).filter((p) => p.status === "pending")).toHaveLength(0);
-    // Passou dentro do prazo: nada a avisar.
-    expect(await avisosDoPrazo()).toEqual([]);
+    expect(await ownerOfConversation(), JSON.stringify(result)).toBe(ana);
+    expect((await orders()).filter((p) => p.status === "pending")).toHaveLength(0);
+
+    expect(await noticesOfDeadline()).toEqual([]);
   });
 
-  it("conversa COM dono não pede roteamento na passagem — quem manda é o dono", async () => {
+  it("conversation WITH owner does not ask for routing in the passage — the owner is in charge", async () => {
     await query(
       "update conversations set assigned_to_user_id=$1, assignee_kind='user', status='claimed' where organization_id=$2 and id=$3",
       [ana, org, conv],
     );
-    await passarParaHumano();
-    expect(await pedidos()).toHaveLength(0);
+    await passToHuman();
+    expect(await orders()).toHaveLength(0);
   });
 
-  it("⭐ venceu o prazo sem a IA passar: a conversa é distribuída e a Central avisa", async () => {
-    await publicarAgente();
+  it("⭐ the deadline passed without the AI passing: the conversation is distributed and the Center notifies", async () => {
+    await publishAgent();
     await query("select fn_request_channel_routing($1,$2)", [org, conv]);
-    expect((await rodarWorker()).outcomes.waiting_ia_qualificando).toBe(1);
+    expect((await runWorker()).outcomes.waiting_ia_qualificando).toBe(1);
 
-    // 59 minutos depois ainda é espera: o pedido nem entra na varredura.
-    expect((await rodarWorker(59 * MINUTO)).batch_size).toBe(0);
 
-    const result = await rodarWorker(61 * MINUTO);
+    expect((await runWorker(59 * MINUTE)).batch_size).toBe(0);
+
+    const result = await runWorker(61 * MINUTE);
     expect(result.outcomes.assigned, JSON.stringify(result)).toBe(1);
-    expect(await donoDaConversa()).toBe(ana);
-    expect(await avisosDoPrazo()).toEqual([{ status: "open", ref_kind: "conversation" }]);
+    expect(await ownerOfConversation()).toBe(ana);
+    expect(await noticesOfDeadline()).toEqual([{ status: "open", ref_kind: "conversation" }]);
   });
 
-  it("o aviso do prazo sai UMA vez, mesmo com a conversa girando sem elegível", async () => {
-    await publicarAgente();
+  it("the deadline notice comes out ONCE, even with the conversation turning to no eligible", async () => {
+    await publishAgent();
     await query("select fn_request_channel_routing($1,$2)", [org, conv]);
-    expect((await rodarWorker()).outcomes.waiting_ia_qualificando).toBe(1);
+    expect((await runWorker()).outcomes.waiting_ia_qualificando).toBe(1);
     await query(
       "update attendant_availability set is_available = false where organization_id = $1 and user_id = $2",
       [org, ana],
     );
-    // A indisponibilidade acorda o número; o pedido volta a esperar pelo MESMO prazo.
-    expect((await rodarWorker()).outcomes.assigned).toBe(0);
 
-    // `>= 1`: a indisponibilidade acorda TODA conversa sem dono da organização,
-    // e as vizinhas do fixture também giram sem elegível nesta rodada.
-    const primeira = await rodarWorker(61 * MINUTO);
-    expect(primeira.outcomes.requeued_no_eligible, JSON.stringify(primeira)).toBeGreaterThanOrEqual(1);
-    expect(primeira.outcomes.assigned, JSON.stringify(primeira)).toBe(0);
-    expect(await donoDaConversa()).toBeNull();
-    expect(await avisosDoPrazo()).toHaveLength(1);
+    expect((await runWorker()).outcomes.assigned).toBe(0);
 
-    const segunda = await rodarWorker(120 * MINUTO);
-    expect(segunda.outcomes.requeued_no_eligible, JSON.stringify(segunda)).toBeGreaterThanOrEqual(1);
-    expect(await donoDaConversa()).toBeNull();
-    expect(await avisosDoPrazo()).toHaveLength(1);
-    // A marca que impede a repetição mora no próprio pedido.
-    expect((await pedidos()).map((p) => (p.metadata?.espera_pela_ia as { avisada?: boolean })?.avisada)).toEqual([true]);
+
+
+    const first = await runWorker(61 * MINUTE);
+    expect(first.outcomes.requeued_no_eligible, JSON.stringify(first)).toBeGreaterThanOrEqual(1);
+    expect(first.outcomes.assigned, JSON.stringify(first)).toBe(0);
+    expect(await ownerOfConversation()).toBeNull();
+    expect(await noticesOfDeadline()).toHaveLength(1);
+
+    const second = await runWorker(120 * MINUTE);
+    expect(second.outcomes.requeued_no_eligible, JSON.stringify(second)).toBeGreaterThanOrEqual(1);
+    expect(await ownerOfConversation()).toBeNull();
+    expect(await noticesOfDeadline()).toHaveLength(1);
+
+    expect((await orders()).map((p) => (p.metadata?.espera_pela_ia as { avisada?: boolean })?.avisada)).toEqual([true]);
   });
 
-  it("⭐ o destino padrão do número não espera: entrega direto, como na main (#2331)", async () => {
-    await policyDoNumero([ana], ana);
-    await limparPedidos();
-    await publicarAgente();
-    // Regravar os responsáveis não desliga a espera do número.
+  it("⭐ the default destination of the number does not wait: direct delivery, as in main (#2331)", async () => {
+    await policyOfNumber([ana], ana);
+    await cleanOrders();
+    await publishAgent();
+
     expect(
       (
         await query(
@@ -321,33 +321,33 @@ describe("#3966 — opção LIGADA no número: espera a IA, com prazo", () => {
     ).toEqual([{ ai_wait_minutes: 60 }]);
     await query("select fn_request_channel_routing($1,$2)", [org, conv]);
 
-    const result = await rodarWorker();
+    const result = await runWorker();
     expect(result.outcomes.waiting_ia_qualificando, JSON.stringify(result)).toBe(0);
     expect(result.outcomes.assigned, JSON.stringify(result)).toBe(1);
-    expect(await donoDaConversa()).toBe(ana);
+    expect(await ownerOfConversation()).toBe(ana);
   });
 
-  it("desligar a opção devolve à fila quem estava esperando", async () => {
-    await publicarAgente();
+  it("Turning off the option returns whoever was waiting to the queue", async () => {
+    await publishAgent();
     await query("select fn_request_channel_routing($1,$2)", [org, conv]);
-    expect((await rodarWorker()).outcomes.waiting_ia_qualificando).toBe(1);
+    expect((await runWorker()).outcomes.waiting_ia_qualificando).toBe(1);
 
-    await esperaDoNumero(null);
-    const result = await rodarWorker();
+    await waitOfNumber(null);
+    const result = await runWorker();
     expect(result.outcomes.assigned, JSON.stringify(result)).toBe(1);
-    expect(await donoDaConversa()).toBe(ana);
+    expect(await ownerOfConversation()).toBe(ana);
   });
 });
 
-describe("#3966 — a porta da opção (fn_set_channel_ai_wait)", () => {
-  it("quem não é gestor não liga a espera", async () => {
-    await expect(esperaDoNumero(60, viewer)).rejects.toThrow("routing_forbidden");
-    await expect(esperaDoNumero(60, ana)).rejects.toThrow("routing_forbidden");
+describe("#3966 — the option port (fn_set_channel_ai_wait)", () => {
+  it("Those who are not managers don't care about waiting", async () => {
+    await expect(waitOfNumber(60, viewer)).rejects.toThrow("routing_forbidden");
+    await expect(waitOfNumber(60, ana)).rejects.toThrow("routing_forbidden");
   });
 
-  it("prazo fora da faixa é recusado sem gravar", async () => {
-    await expect(esperaDoNumero(14)).rejects.toThrow("routing_invalid_ai_wait");
-    await expect(esperaDoNumero(10081)).rejects.toThrow("routing_invalid_ai_wait");
+  it("deadline out of range is refused without recording", async () => {
+    await expect(waitOfNumber(14)).rejects.toThrow("routing_invalid_ai_wait");
+    await expect(waitOfNumber(10081)).rejects.toThrow("routing_invalid_ai_wait");
     expect(
       (
         await query(
@@ -358,9 +358,9 @@ describe("#3966 — a porta da opção (fn_set_channel_ai_wait)", () => {
     ).toEqual([{ ai_wait_minutes: null }]);
   });
 
-  it("número sem regra própria não ganha regra por esta porta", async () => {
+  it("number without its own rule does not gain rule through this port", async () => {
     await query("delete from channel_routing_policies where organization_id=$1", [org]);
-    await expect(esperaDoNumero(60)).rejects.toThrow("routing_channel_not_found");
+    await expect(waitOfNumber(60)).rejects.toThrow("routing_channel_not_found");
     expect(
       (await query("select count(*)::int n from channel_routing_policies where organization_id=$1", [org])).rows,
     ).toEqual([{ n: 0 }]);

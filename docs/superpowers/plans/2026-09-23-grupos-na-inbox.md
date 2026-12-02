@@ -1,16 +1,16 @@
-# Grupos de WhatsApp na inbox: plano de implementação
+# Groups of WhatsApp in inbox: implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** grupos de WhatsApp escolhidos por número aparecem na inbox, com histórico e resposta
-manual pelos atendentes; a IA nunca responde.
+**Goal:** groups of WhatsApp chosen by number appear in the inbox, with history and answer
+manual by attendants; the AI never responds.
 
-**Architecture:** uma lista de grupos permitidos por sessão (`channel_session_groups`) decide o
-que a entrada aceita. A mensagem aceita entra em `conversations`/`messages` com `is_group = true`
-e um "contato do grupo" (`contacts.kind = 'whatsapp_group'`). O banco para de rotear grupo e
-emite `message.group_received`, e não `message.received`, para conversa de grupo: todos os
-consumidores atuais ficam de fora por construção. O filtro `ignore.groups` do WAHA passa a ser
-propriedade desta funcionalidade.
+**Architecture:** a list of groups allowed per session (`channel_session_groups`) decides the
+that the input accepts. The accepted message enters `conversations`/`messages` with `is_group = true`
+and a "group contact" (`contacts.kind = 'whatsapp_group'`). The bank stops routing group and
+emits `message.group_received`, not `message.received`, for group chat: all
+current consumers are left out by construction. The filter `ignore.groups` of WAHA becomes
+ownership of this functionality.
 
 **Tech Stack:** Next.js 16 route handlers, Supabase (Postgres + RLS), WAHA NOWEB, Vitest,
 `pnpm test:db` (Postgres real), React 19.
@@ -19,74 +19,74 @@ propriedade desta funcionalidade.
 
 ## Global Constraints
 
-- Toda tabela nova: `organization_id uuid not null references organizations(id) on delete cascade` + RLS `tenant_isolation_<tabela>_all` via `fn_user_org_ids()`.
-- Service role (admin client) filtra `organization_id` manualmente, vindo de fonte confiável, **nunca do body**. A trava `tests/unit/admin-client-filtra-organizacao.test.ts` reprova consulta nova sem filtro.
-- Schema em tripla: migration em `supabase/migrations/` + apêndice idempotente no fim de `supabase/baseline.sql` + linha em `supabase/migrations/MANIFEST.md`.
-- Função nova ou recriada em `public` termina com `revoke execute ... from public, anon;` + `grant` só a quem precisa. Ao recriar uma função existente, repita exatamente os grants que ela tinha.
-- Ler função do baseline pela **última** definição (`rfind`), nunca pela primeira.
-- Nenhuma feature nomeia provider fora de `lib/channels/` (`pnpm lint:channels`).
-- `type` é `text` + `check`, não enum.
-- Sem `console.log` novo; use `logger`.
-- Mutação POST/PATCH/PUT bem-sucedida grava 1 linha em `api_audit_log` via `audit()`.
-- Zod em todo input externo.
-- `pnpm test:unit` é a suíte inteira (sem caminho); não corte a saída com `tail`.
-- A IA **nunca** responde em grupo; nenhum consumidor de `message.received` pode receber mensagem de grupo.
+- All new table: `organization_id uuid not null references organizations(id) on delete cascade` + RLS `tenant_isolation_<tabela>_all` via `fn_user_org_ids()`.
+- Service role (admin client) filters `organization_id` manually, coming from a trusted source, **never from the body**. The `tests/unit/admin-client-filtra-organizacao.test.ts` lock disapproves new queries without filters.
+- Schema in triple: migration in `supabase/migrations/` + idempotent appendage at the end of `supabase/baseline.sql` + line in `supabase/migrations/MANIFEST.md`.
+- New or recreated function in `public` ends with `revoke execute ... from public, anon;` + `grant` only for those who need it. When recreating an existing function, repeat exactly the grants it had.
+- Read baseline function by the **last** definition (`rfind`), never by the first.
+- No feature names provider outside of `lib/channels/` (`pnpm lint:channels`).
+- `type` is `text` + `check`, not enum.
+- Without `console.log` new; use `logger`.
+- Successful POST/PATCH/PUT mutation writes 1 line to `api_audit_log` via `audit()`.
+- Zod on all external input.
+- `pnpm test:unit` is the entire suite (no path); do not cut off the output with `tail`.
+- The AI **never** responds in groups; no consumer of `message.received` can receive group message.
 
-## Mapa de arquivos
+## Filemap
 
-| Arquivo | Responsabilidade |
+| Archive | Responsibility |
 |---|---|
-| `supabase/migrations/<ts>_<NNNN>_grupos_na_inbox.sql` (novo) | Tabela, coluna `kind`, guarda no roteamento, evento de grupo |
-| `supabase/baseline.sql` (apêndice) | O mesmo, idempotente |
-| `supabase/migrations/MANIFEST.md` | Linha da migration |
-| `tests/invariants/grupos-na-inbox.test.ts` (novo) | RLS, default de `kind`, roteamento pula grupo, evento de grupo |
-| `lib/messaging/remetente-de-grupo.ts` (novo) | Schema Zod único de `metadata.group_sender` |
+| `supabase/migrations/<ts>_<NNNN>_grupos_na_inbox.sql` (new) | Table, column `kind`, routing guard, group event |
+| `supabase/baseline.sql` (appendix) | The same, idempotent |
+| `supabase/migrations/MANIFEST.md` | Migration line |
+| `tests/invariants/grupos-na-inbox.test.ts` (new) | RLS, `kind` default, group skip routing, group event |
+| `lib/messaging/remetente-de-grupo.ts` (new) | Unique Zod Schema from `metadata.group_sender` |
 | `lib/waha/client.ts` | `groups` tolerado e preservado; `listarGrupos`; `definirRecebimentoDeGrupos` |
 | `lib/channels/types.ts`, `lib/channels/adapters/waha.ts` | `listGroups?` e `setGroupIntake?` no adapter |
-| `lib/grupos/servico.ts` (novo) | Listar e ligar/desligar grupo, com pós-condição e audit |
-| `lib/grupos/ingest.ts` (novo) | Gravar mensagem de grupo aceita |
-| `lib/waha/ingest.ts` | Desvio para `lib/grupos/ingest.ts` quando `@g.us` |
+| `lib/grupos/servico.ts` (new) | List and group on/off, with postcondition and audit |
+| `lib/grupos/ingest.ts` (new) | Record group message accepted |
+| `lib/waha/ingest.ts` | Dispatch to `lib/grupos/ingest.ts` for `@g.us` |
 | `app/api/v1/channel-sessions/[id]/groups/route.ts` (novo) | GET lista, PUT liga/desliga |
 | `lib/notifications/push.handler.ts` | Escuta `message.group_received` |
 | `app/api/v1/contacts/_handler.ts`, `lib/campanhas/consulta-de-audiencia.ts` | Excluem `kind = 'whatsapp_group'` |
-| `components/connections/GruposSheet.tsx` (novo) + `ConnectionsClient.tsx` | Tela de ligar grupos |
+| `components/connections/GruposSheet.tsx` (new) + `ConnectionsClient.tsx` | Link groups screen |
 | `components/inbox/ConversationListItem.tsx`, `MessageBubble.tsx`, `InboxFilters.tsx` | Etiqueta, remetente, filtro |
-| `.changes/grupos-na-inbox.md` (novo), `CLAUDE.md` (seção WAHA) | Nota pública e doutrina |
+| `.changes/grupos-na-inbox.md` (new), `CLAUDE.md` (section WAHA) | Public note and doctrine |
 
 ---
 
-### Task 0: Sonda do WAHA real (antes de codar contra ele)
+### Task 0: Probe the real WAHA (before coding against it)
 
-O formato de `GET /api/{session}/groups` e o efeito de `PUT /api/sessions/{name}` com
-`ignore.groups` numa sessão **em execução** não estão medidos neste repositório. A sonda os
-mede, e o resultado vira fixture dos testes da Task 3.
+The format of `GET /api/{session}/groups` and the effect of `PUT /api/sessions/{name}` with
+`ignore.groups` in a **running** session are not measured in this repository. The probe
+measures, and the result becomes a fixture for the Task 3 tests.
 
 **Files:**
 - Create: `lib/waha/__fixtures__/grupos-noweb-2026.7.2.json`
 
-- [ ] **Step 1: Com o ambiente local no ar e o número de teste conectado, ler a API key e o nome da sessão**
+- [ ] **Step 1: With the local environment live and the test number connected, read the API key and session name**
 
 ```bash
 grep -E '^WAHA_API_KEY=' .env.local | cut -d= -f1   # só confere que existe; não imprima o valor
 docker exec deskcommcrm-waha-1 sh -c 'wget -qO- --header "X-Api-Key: $WAHA_API_KEY_PLAIN" http://127.0.0.1:3000/api/sessions' | head -c 600
 ```
 
-Se `WAHA_API_KEY_PLAIN` não existir no contêiner, use a chave em texto do `.env.local` numa variável de shell, sem ecoá-la.
+If `WAHA_API_KEY_PLAIN` does not exist in the container, use the `.env.local` text key in a shell variable without echoing it.
 
-- [ ] **Step 2: Gravar a lista de grupos crua (o dono do número precisa estar em pelo menos um grupo de teste)**
+- [ ] **Step 2: Record the raw group list (the owner of the number must be in at least one test group)**
 
 ```bash
 S=<nome-da-sessao>
 node -e 'fetch(`http://127.0.0.1:3030/api/'"$S"'/groups`,{headers:{"X-Api-Key":process.env.K}}).then(r=>r.json()).then(j=>require("fs").writeFileSync("lib/waha/__fixtures__/grupos-noweb-2026.7.2.json",JSON.stringify(Array.isArray(j)?j.slice(0,3):j,null,2)))'
 ```
 
-Antes de commitar, troque na fixture os nomes reais de grupos e os números de participantes por valores fictícios (`Grupo de Teste`, `5500000000000`). **Nenhum dado pessoal em fixture.**
+Before committing, change the real group names and participant numbers to fictitious values (`Grupo de Teste`, `5500000000000`) in the fixture. **No personal data in fixture.**
 
-- [ ] **Step 3: Medir o PUT do filtro numa sessão em execução**
+- [ ] **Step 3: Measure filter PUT in a running session**
 
-Leia `GET /api/sessions/{S}`, faça `PUT /api/sessions/{S}` com `config.ignore.groups=false` preservando o resto do `config`, leia de novo e anote: (a) o GET reflete `false`? (b) o status continua `WORKING` ou exige restart? (c) uma mensagem enviada ao grupo de teste chega ao webhook (`docker compose logs app | grep g.us`)? Depois volte `groups=true` e confirme pelo GET.
+Read `GET /api/sessions/{S}`, do `PUT /api/sessions/{S}` with `config.ignore.groups=false` preserving the rest of `config`, read again and write down: (a) does the GET reflect `false`? (b) does the status continue `WORKING` or does it require a restart? (c) does a message sent to the test group reach the webhook (`docker compose logs app | grep g.us`)? Then go back to `groups=true` and confirm via GET.
 
-Registre as três respostas no cabeçalho da fixture como comentário no JSON (campo `"_medido"`). A Task 3 depende delas: se exigir restart, `definirRecebimentoDeGrupos` chama `startExistingSession` depois do PUT.
+Record the three responses in the fixture header as a comment in the JSON (field `"_medido"`). Task 3 depends on them: if it requires restart, `definirRecebimentoDeGrupos` calls `startExistingSession` after the PUT.
 
 - [ ] **Step 4: Commit**
 
@@ -97,27 +97,27 @@ git commit -m "test(waha): fixture medida de grupos e do filtro ignore.groups no
 
 ---
 
-### Task 1: Migration (tabela, `contacts.kind`, roteamento e evento)
+### Task 1: Migration (table, `contacts.kind`, routing and event)
 
 **Files:**
 - Create: `supabase/migrations/<ts>_<NNNN>_grupos_na_inbox.sql`
-- Modify: `supabase/baseline.sql` (apêndice no fim)
+- Modify: `supabase/baseline.sql` (appendix at the end)
 - Modify: `supabase/migrations/MANIFEST.md`
 - Test: `tests/invariants/grupos-na-inbox.test.ts`
 
 **Interfaces:**
-- Produces: tabela `public.channel_session_groups(id, organization_id, channel_session_id, group_chat_id, subject, enabled, enabled_at, enabled_by_user_id, contact_id, conversation_id, created_at, updated_at)`; coluna `public.contacts.kind text not null default 'person'` com `check (kind in ('person','whatsapp_group'))`; evento `message.group_received` com o mesmo payload de `message.received`.
+- Produces: table `public.channel_session_groups(id, organization_id, channel_session_id, group_chat_id, subject, enabled, enabled_at, enabled_by_user_id, contact_id, conversation_id, created_at, updated_at)`; column `public.contacts.kind text not null default 'person'` with `check (kind in ('person','whatsapp_group'))`; event `message.group_received` with the same payload as `message.received`.
 
-- [ ] **Step 1: Escolher o número da migration**
+- [ ] **Step 1: Choose migration number**
 
 ```bash
 pnpm checar:colisao-de-migration
 ls supabase/migrations/ | grep -oE '_[0-9]{4}_' | tr -d _ | sort -n | tail -1
 ```
 
-Use o próximo `NNNN` livre (em 23/09/2026 o maior era `0387`) e um timestamp `YYYYMMDDHHMMSS` atual.
+Use the next free `NNNN` (as of 9/23/2026 the largest was `0387`) and a current `YYYYMMDDHHMMSS` timestamp.
 
-- [ ] **Step 2: Escrever o teste de invariante (falha: tabela e coluna não existem)**
+- [ ] **Step 2: Write the invariant test (fail: table and column do not exist)**
 
 ```ts
 // tests/invariants/grupos-na-inbox.test.ts
@@ -215,16 +215,16 @@ describe("conversa de grupo no banco", () => {
 });
 ```
 
-Se `seedGov` não criar conversa individual em `GOV_SESSION`, use `GOV_CONV_UNASSIGNED` no terceiro caso, que é uma conversa individual do seed.
+If `seedGov` does not create an individual conversation in `GOV_SESSION`, use `GOV_CONV_UNASSIGNED` in the third case, which is a seed's individual conversation.
 
-- [ ] **Step 3: Rodar e ver falhar**
+- [ ] **Step 3: Run and watch fail**
 
 Run: `pnpm test:db tests/invariants/grupos-na-inbox.test.ts`
 Expected: FAIL (`relation "channel_session_groups" does not exist` / `column "kind" does not exist`).
 
 - [ ] **Step 4: Escrever a migration**
 
-Pegue o corpo **atual** das duas funções pela última definição, para não perder nada:
+Get the **current** body of the two functions by the last definition, so as not to lose anything:
 
 ```bash
 python3 -c "
@@ -236,7 +236,7 @@ for f in ['fn_request_channel_routing','fn_emit_message_event']:
 grep -nE "(revoke|grant) .*fn_emit_message_event" supabase/baseline.sql | tail -3
 ```
 
-Conteúdo da migration (idempotente; sem `BEGIN`/`COMMIT`):
+Migration content (idempotent; without `BEGIN`/`COMMIT`):
 
 ```sql
 -- Grupos de WhatsApp na inbox: histórico e resposta manual, IA nunca responde.
@@ -344,36 +344,36 @@ begin
 end$$;
 ```
 
-Os grants de `fn_emit_message_event`: repita **exatamente** o que o `grep` do início deste passo mostrou. Se não houver grant explícito, acrescente `revoke execute on function public.fn_emit_message_event() from public, anon;`, porque `tests/invariants/hardening-definer-varredura.test.ts` cobra isso.
+`fn_emit_message_event`'s grants: repeat **exactly** what `grep` at the beginning of this step showed. If there is no explicit grant, add `revoke execute on function public.fn_emit_message_event() from public, anon;`, because `tests/invariants/hardening-definer-varredura.test.ts` charges this.
 
-Se o `grep` mostrar que `event_log` tem um CHECK de `event_type` ou um vocabulário em `lib/audit/actions.ts` ou `lib/schemas/webhooks.ts`, acrescente `message.group_received` a esse vocabulário. O teste `tests/invariants/vocabulario-banco-x-typescript.test.ts` aponta o que falta.
+If `grep` shows that `event_log` has a CHECK of `event_type` or a vocabulary in `lib/audit/actions.ts` or `lib/schemas/webhooks.ts`, add `message.group_received` to that vocabulary. The `tests/invariants/vocabulario-banco-x-typescript.test.ts` test points out what is missing.
 
-- [ ] **Step 5: Copiar a migration para o apêndice do baseline**
+- [ ] **Step 5: Copy the migration to the baseline appendix**
 
-No fim de `supabase/baseline.sql`, um bloco rotulado com o mesmo conteúdo:
+At the end of `supabase/baseline.sql`, a labeled block with the same content:
 
 ```sql
 -- ---- grupos de WhatsApp na inbox (migration <NNNN>) ----
 <conteúdo idêntico ao da migration>
 ```
 
-E a linha no `MANIFEST.md` (tabela "Applied"):
+And the line in `MANIFEST.md` ("Applied" table):
 
 ```markdown
 | `<ts>` | `<NNNN>_grupos_na_inbox` | **Grupos de WhatsApp na inbox, só os escolhidos.** `channel_session_groups` (lista de permitidos por número, RLS com escrita de gerente), `contacts.kind` (`person`/`whatsapp_group`), roteamento pula grupo, e `fn_emit_message_event` emite `message.group_received` para conversa de grupo — nenhum consumidor de `message.received` vê grupo. Spec `docs/superpowers/specs/2026-09-23-grupos-na-inbox-design.md`. |
 ```
 
-- [ ] **Step 6: Rodar e ver passar (install + update + invariantes)**
+- [ ] **Step 6: Run and watch (install + update + invariants)**
 
 Run: `pnpm test:db tests/invariants/grupos-na-inbox.test.ts`
-Expected: PASS nos 5 casos.
+Expected: PASS in all 5 cases.
 
-Run: `pnpm test:db` (a suíte inteira de invariantes)
-Expected: sem falha nova, incluindo `hardening-definer-varredura`, `apendice-do-baseline-nao-diverge-da-cadeia` e `manifest-x-migrations`.
+Run: `pnpm test:db` (the entire suite of invariants)
+Expected: no new failure, including `hardening-definer-varredura`, `apendice-do-baseline-nao-diverge-da-cadeia` and `manifest-x-migrations`.
 
 - [ ] **Step 7: Sabotar**
 
-Remova a linha `if c.is_group then return; end if;` do apêndice do baseline. Previsto: 1 vermelho ("conversa de grupo nova NÃO pede roteamento"). Rode, confira e restaure. Depois troque `'message.group_received'` por `'message.received'`. Previsto: 1 vermelho. Restaure.
+Remove the line `if c.is_group then return; end if;` from the baseline appendix. Predicted: 1 red ("new group chat does NOT ask for routing"). Run, check and restore. Then change `'message.group_received'` to `'message.received'`. Predicted: 1 red. Restore.
 
 - [ ] **Step 8: Commit**
 
@@ -384,7 +384,7 @@ git commit -m "feat(grupos): schema de grupos na inbox, roteamento e evento sepa
 
 ---
 
-### Task 2: Remetente de grupo (schema Zod único)
+### Task 2: Group sender (single Zod schema)
 
 **Files:**
 - Create: `lib/messaging/remetente-de-grupo.ts`
@@ -393,7 +393,7 @@ git commit -m "feat(grupos): schema de grupos na inbox, roteamento e evento sepa
 **Interfaces:**
 - Produces: `remetenteDeGrupoSchema` (Zod); `type RemetenteDeGrupo = { name: string | null; phone: string | null; lid: string | null }`; `lerRemetenteDeGrupo(metadata: unknown): RemetenteDeGrupo | null`; `rotuloDoRemetente(r: RemetenteDeGrupo): string`.
 
-- [ ] **Step 1: Teste**
+- [ ] **Step 1: Test**
 
 ```ts
 // lib/messaging/remetente-de-grupo.test.ts
@@ -418,10 +418,10 @@ describe("remetente de grupo", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `pnpm exec vitest run lib/messaging/remetente-de-grupo.test.ts`
-Expected: FAIL (módulo não existe).
+Expected: FAIL (module does not exist).
 
 - [ ] **Step 3: Implementar**
 
@@ -455,7 +455,7 @@ export function rotuloDoRemetente(r: RemetenteDeGrupo): string {
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `pnpm exec vitest run lib/messaging/remetente-de-grupo.test.ts`
 Expected: PASS (3).
@@ -469,15 +469,15 @@ git commit -m "feat(grupos): schema único do remetente de mensagem de grupo"
 
 ---
 
-### Task 3: Cliente do WAHA (o filtro `groups` vira desta funcionalidade)
+### Task 3: WAHA client (the `groups` filter becomes part of this feature)
 
 **Files:**
 - Modify: `lib/waha/client.ts` (`compatibleSession`, `convergirConfigDaSessao`, `createSession`; novos `listarGrupos` e `definirRecebimentoDeGrupos`)
-- Test: `lib/waha/client-grupos.test.ts` (novo, no padrão de servidor HTTP local de `lib/waha/client.test.ts`)
+- Test: `lib/waha/client-grupos.test.ts` (new, in local HTTP server default of `lib/waha/client.test.ts`)
 
 **Interfaces:**
 - Consumes: a fixture da Task 0.
-- Produces: `WahaClient.listarGrupos(session: string): Promise<Array<{ chatId: string; subject: string | null }>>`; `WahaClient.definirRecebimentoDeGrupos(name: string, receber: boolean): Promise<boolean>` (true só se o GET posterior confirmar `ignore.groups === !receber`); `CHAVES_DO_FILTRO_FIXAS` (as chaves de `CONVERSAS_IGNORADAS` menos `groups`).
+- Produces: `WahaClient.listarGrupos(session: string): Promise<Array<{ chatId: string; subject: string | null }>>`; `WahaClient.definirRecebimentoDeGrupos(name: string, receber: boolean): Promise<boolean>` (true only if the subsequent GET confirms `ignore.groups === !receber`); `CHAVES_DO_FILTRO_FIXAS` (the keys of `CONVERSAS_IGNORADAS` minus `groups`).
 
 - [ ] **Step 1: Testes (servidor HTTP falso)**
 
@@ -566,14 +566,14 @@ describe("grupos no cliente do WAHA", () => {
 });
 ```
 
-O terceiro caso depende da ordem PUT→GET. Se ficar instável, troque por uma flag `ignorarProximoPut` no servidor falso: o PUT responde 200 sem aplicar. O objetivo do caso é: **200 sem efeito ⇒ `false`**.
+The third case depends on the PUT→GET order. If it becomes unstable, change it to a `ignorarProximoPut` flag on the fake server: the PUT responds 200 without applying. The objective of the case is: **200 no effect ⇒ `false`**.
 
-Se o construtor de `WahaClient` tiver outra assinatura, copie a de `lib/waha/client.test.ts`.
+If `WahaClient`'s constructor has another signature, copy the one from `lib/waha/client.test.ts`.
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `pnpm exec vitest run lib/waha/client-grupos.test.ts`
-Expected: FAIL (`listarGrupos is not a function`; o quarto caso falha porque a convergência reverte `groups`).
+Expected: FAIL (`listarGrupos is not a function`; the fourth case fails because convergence reverses `groups`).
 
 - [ ] **Step 3: Implementar em `lib/waha/client.ts`**
 
@@ -590,9 +590,9 @@ export const CHAVES_DO_FILTRO_FIXAS = Object.fromEntries(
 ) as Omit<typeof CONVERSAS_IGNORADAS, "groups">;
 ```
 
-2. Em `compatibleSession`, troque `Object.entries(CONVERSAS_IGNORADAS)` por `Object.entries(CHAVES_DO_FILTRO_FIXAS)`.
+2. In `compatibleSession`, replace `Object.entries(CONVERSAS_IGNORADAS)` with `Object.entries(CHAVES_DO_FILTRO_FIXAS)`.
 
-3. Em `convergirConfigDaSessao`, troque a montagem e a checagem:
+3. At `convergirConfigDaSessao`, change the assembly and check:
 
 ```ts
       const ignoreAtual = (typeof sessao.config.ignore === "object" && sessao.config.ignore !== null
@@ -604,11 +604,11 @@ export const CHAVES_DO_FILTRO_FIXAS = Object.fromEntries(
       if (jaConvergida) return;
 ```
 
-4. Em `startExistingSession` (linha ~263), a expressão `filtersCurrent` passa a usar `CHAVES_DO_FILTRO_FIXAS`.
+4. In `startExistingSession` (line ~263), the expression `filtersCurrent` changes to `CHAVES_DO_FILTRO_FIXAS`.
 
-5. `createSession` continua criando com `CONVERSAS_IGNORADAS` (`groups: true`): número novo nasce ignorando grupos.
+5. `createSession` continues creating with `CONVERSAS_IGNORADAS` (`groups: true`): new number is created ignoring groups.
 
-6. Métodos novos:
+6. New methods:
 
 ```ts
   /** Grupos em que o número está. O formato varia por engine: `id` string ou `{ _serialized }`. */
@@ -672,14 +672,14 @@ export const CHAVES_DO_FILTRO_FIXAS = Object.fromEntries(
   }
 ```
 
-- [ ] **Step 4: Rodar os testes novos e os antigos do cliente**
+- [ ] **Step 4: Run the client's new and old tests**
 
 Run: `pnpm exec vitest run lib/waha/client-grupos.test.ts lib/waha/client.test.ts`
-Expected: PASS em todos. Se algum caso antigo de `client.test.ts` exigia que `groups:false` fosse incompatível (linha ~346, "filtro explícito incompatível"), **atualize esse caso**: ele media o comportamento que esta tarefa muda de propósito. Explique no commit.
+Expected: PASS on all. If some old case of `client.test.ts` required `groups:false` to be incompatible (line ~346, "explicit filter incompatible"), **update that case**: it measures the behavior that this task changes on purpose. Explain in the commit.
 
 - [ ] **Step 5: Sabotar**
 
-Volte `compatibleSession` para `CONVERSAS_IGNORADAS`. Previsto: vermelho no caso "sessão com groups=false continua compatível". Restaure.
+Return `compatibleSession` to `CONVERSAS_IGNORADAS`. Predicted: red in case "session with groups=false is still supported". Restore.
 
 - [ ] **Step 6: Commit**
 
@@ -690,7 +690,7 @@ git commit -m "feat(grupos): o filtro de grupos do WAHA passa a ser decidido pel
 
 ---
 
-### Task 4: Adapter de canal (a porta sem nome de provider)
+### Task 4: Channel adapter (the port without provider name)
 
 **Files:**
 - Modify: `lib/channels/types.ts` (interface `ChannelAdapter`)
@@ -701,7 +701,7 @@ git commit -m "feat(grupos): o filtro de grupos do WAHA passa a ser decidido pel
 - Consumes: `WahaClient.listarGrupos`, `WahaClient.definirRecebimentoDeGrupos` (Task 3).
 - Produces: `interface ChannelGroup { chatId: string; subject: string | null }`; `ChannelAdapter.listGroups?(input: { sessionRef: string }): Promise<ChannelGroup[]>`; `ChannelAdapter.setGroupIntake?(input: { sessionRef: string; receive: boolean }): Promise<boolean>`.
 
-- [ ] **Step 1: Teste**
+- [ ] **Step 1: Test**
 
 ```ts
 // lib/channels/adapters/waha-grupos.test.ts
@@ -732,14 +732,14 @@ describe("adapter: grupos", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `pnpm exec vitest run lib/channels/adapters/waha-grupos.test.ts`
 Expected: FAIL (`listGroups` undefined).
 
 - [ ] **Step 3: Implementar**
 
-Em `lib/channels/types.ts`, perto de `ChannelAdapter`:
+At `lib/channels/types.ts`, close to `ChannelAdapter`:
 
 ```ts
 /** Um grupo em que o número está. Só canais com capacidade `groups` diferente de "none". */
@@ -749,7 +749,7 @@ export interface ChannelGroup {
 }
 ```
 
-Dentro de `interface ChannelAdapter`:
+Inside `interface ChannelAdapter`:
 
 ```ts
   /** Grupos do número. Ausente = o canal não lista grupos. */
@@ -758,7 +758,7 @@ Dentro de `interface ChannelAdapter`:
   setGroupIntake?(input: { sessionRef: string; receive: boolean }): Promise<boolean>;
 ```
 
-Em `lib/channels/adapters/waha.ts`, dentro de `wahaAdapter` (use o mesmo jeito de obter o cliente que os métodos vizinhos, como `resolveRegisteredPhone`):
+In `lib/channels/adapters/waha.ts`, inside `wahaAdapter` (use the same way of getting the client as neighboring methods, like `resolveRegisteredPhone`):
 
 ```ts
   async listGroups(input: { sessionRef: string }) {
@@ -773,7 +773,7 @@ Em `lib/channels/adapters/waha.ts`, dentro de `wahaAdapter` (use o mesmo jeito d
   },
 ```
 
-- [ ] **Step 4: Rodar teste e cerca de canal**
+- [ ] **Step 4: Run test and channel fence**
 
 Run: `pnpm exec vitest run lib/channels/adapters/waha-grupos.test.ts && pnpm lint:channels`
 Expected: PASS; `lint-channels: ok`.
@@ -787,7 +787,7 @@ git commit -m "feat(grupos): listar grupos e ligar recebimento pela porta do ada
 
 ---
 
-### Task 5: Serviço de grupos (listar, ligar, desligar)
+### Task 5: Group service (list, on, off)
 
 **Files:**
 - Create: `lib/grupos/servico.ts`
@@ -802,9 +802,9 @@ git commit -m "feat(grupos): listar grupos e ligar recebimento pela porta do ada
   - `listarGruposDoNumero(deps, { organizationId, channelSessionId }): Promise<GrupoDoNumero[]>`
   - `alternarGrupo(deps, { organizationId, channelSessionId, groupChatId, subject, ligar, actorUserId, requestId }): Promise<{ enabled: boolean }>`
   - `class GrupoError extends Error { code: "sessao_nao_encontrada" | "canal_sem_grupos" | "filtro_nao_confirmado" }`
-  - `criarDepsDeGrupos(admin: SupabaseClient): DepsDeGrupos` (implementação real, com `organization_id` em toda consulta)
+  - `criarDepsDeGrupos(admin: SupabaseClient): DepsDeGrupos` (real implementation, with `organization_id` in every query)
 
-- [ ] **Step 1: Teste com fakes**
+- [ ] **Step 1: Test with fakes**
 
 ```ts
 // lib/grupos/servico.test.ts
@@ -881,10 +881,10 @@ describe("alternarGrupo", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `pnpm exec vitest run lib/grupos/servico.test.ts`
-Expected: FAIL (módulo não existe).
+Expected: FAIL (module does not exist).
 
 - [ ] **Step 3: Implementar**
 
@@ -1052,18 +1052,18 @@ export function criarDepsDeGrupos(admin: SupabaseClient): DepsDeGrupos {
 }
 ```
 
-O provider vem da **própria sessão** (`lerSessao`), e o adapter é resolvido por ele, sem nomear provider fora de `lib/channels/`. Se `getAdapter` tiver outro nome em `lib/channels/index.ts`, use o nome real.
+The provider comes from the **own session** (`lerSessao`), and the adapter is resolved by it, without naming a provider outside of `lib/channels/`. If `getAdapter` has another name in `lib/channels/index.ts`, use the real name.
 
-Confira também a forma de `audit()` em `lib/audit/index.ts` (o campo do ator pode ser `actor`/`actorUserId`) e o nome das ações em `lib/audit/actions.ts`. Se houver lista fechada de ações, acrescente `channel.group_enabled` e `channel.group_disabled`.
+Also check the form of `audit()` in `lib/audit/index.ts` (the actor field can be `actor`/`actorUserId`) and the name of the actions in `lib/audit/actions.ts`. If there is a closed list of actions, add `channel.group_enabled` and `channel.group_disabled`.
 
-- [ ] **Step 4: Rodar teste e cercas**
+- [ ] **Step 4: Run test and fences**
 
 Run: `pnpm exec vitest run lib/grupos/servico.test.ts tests/unit/admin-client-filtra-organizacao.test.ts && pnpm lint:channels`
-Expected: PASS; nenhuma consulta nova sem filtro; `lint-channels: ok`.
+Expected: PASS; no new unfiltered queries; `lint-channels: ok`.
 
 - [ ] **Step 5: Sabotar**
 
-Troque `ligados === 0` por `true`. Previsto: vermelho em "ligar um SEGUNDO grupo não mexe no filtro". Restaure.
+Replace `ligados === 0` with `true`. Predicted: red in "connecting a SECOND group does not affect the filter". Restore.
 
 - [ ] **Step 6: Commit**
 
@@ -1078,14 +1078,14 @@ git commit -m "feat(grupos): serviço que lista e liga/desliga grupos com a troc
 
 **Files:**
 - Create: `app/api/v1/channel-sessions/[id]/groups/route.ts`
-- Create: `lib/auth/public-paths.ts` só se o padrão exigir (não exige: a rota é de sessão, com cookie)
+- Create: `lib/auth/public-paths.ts` only if the pattern requires it (does not require it: the route is session, with cookie)
 - Test: `app/api/v1/channel-sessions/[id]/groups/route.test.ts`
 
 **Interfaces:**
 - Consumes: `listarGruposDoNumero`, `alternarGrupo`, `GrupoError`, `criarDepsDeGrupos` (Task 5).
-- Produces: `GET → 200 { data: GrupoDoNumero[] }`; `PUT body { group_chat_id: string, subject?: string|null, enabled: boolean } → 200 { data: { enabled } }`; erros `403 forbidden` (papel < manager), `404 not_found` (sessão), `409 canal_sem_grupos`, `502 filtro_nao_confirmado`.
+- Produces: `GET → 200 { data: GrupoDoNumero[] }`; `PUT body { group_chat_id: string, subject?: string|null, enabled: boolean } → 200 { data: { enabled } }`; errors `403 forbidden` (role < manager), `404 not_found` (session), `409 canal_sem_grupos`, `502 filtro_nao_confirmado`.
 
-- [ ] **Step 1: Teste**
+- [ ] **Step 1: Test**
 
 ```ts
 // app/api/v1/channel-sessions/[id]/groups/route.test.ts
@@ -1150,12 +1150,12 @@ describe("grupos do número", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `pnpm exec vitest run "app/api/v1/channel-sessions/[id]/groups/route.test.ts"`
-Expected: FAIL (rota não existe).
+Expected: FAIL (route does not exist).
 
-- [ ] **Step 3: Implementar** (copie o uso de `requireRole`, `requireSupportWrite` e `fail/ok` de `app/api/v1/channel-sessions/[id]/route.ts`; o retorno exato de `requireRole` está em `lib/auth/require-role.ts`)
+- [ ] **Step 3: Implement** (copy the usage of `requireRole`, `requireSupportWrite` and `fail/ok` from `app/api/v1/channel-sessions/[id]/route.ts`; the exact return of `requireRole` is in `lib/auth/require-role.ts`)
 
 ```ts
 // app/api/v1/channel-sessions/[id]/groups/route.ts
@@ -1236,9 +1236,9 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
 }
 ```
 
-Ajuste `authz.org.orgId` e `authz.user.id` aos nomes reais do retorno de `requireRole`. O teste usa os mesmos nomes; mude os dois juntos.
+Set `authz.org.orgId` and `authz.user.id` to the real names of `requireRole` return. The test uses the same names; change the two together.
 
-- [ ] **Step 4: Rodar teste, cercas de rota e de navegação**
+- [ ] **Step 4: Run test, route and navigation fences**
 
 Run: `pnpm exec vitest run "app/api/v1/channel-sessions/[id]/groups/route.test.ts" tests/unit/admin-client-filtra-organizacao.test.ts`
 Expected: PASS.
@@ -1252,21 +1252,21 @@ git commit -m "feat(grupos): rota para listar e ligar/desligar grupos do número
 
 ---
 
-### Task 7: Entrada de mensagem de grupo
+### Task 7: Group Message Entry
 
 **Files:**
 - Create: `lib/grupos/ingest.ts`
-- Modify: `lib/waha/ingest.ts` (`handleInbound` linha ~597 e `handleOutboundFromUserPhone` linha ~817: o `return` de grupo vira desvio)
+- Modify: `lib/waha/ingest.ts` (`handleInbound` line ~597 and `handleOutboundFromUserPhone` line ~817: the group `return` becomes a deviation)
 - Test: `lib/grupos/ingest.test.ts`
 
 **Interfaces:**
-- Consumes: `remetenteDeGrupoSchema` (Task 2); tabela e colunas da Task 1.
+- Consumes: `remetenteDeGrupoSchema` (Task 2); table and columns from Task 1.
 - Produces: `gravarMensagemDeGrupo(db: IngestDeGrupoDb, e: EntradaDeGrupo): Promise<"gravada" | "grupo_desligado" | "duplicada" | "vazia">`, onde
   - `interface EntradaDeGrupo { organizationId: string; channelSessionId: string; groupChatId: string; direction: "inbound" | "outbound"; externalId: string; type: string; body: string | null; mediaUrl: string | null; mediaMime: string | null; sentAt: string; remetente: RemetenteDeGrupo | null; rawType: string | null }`
   - `interface IngestDeGrupoDb { grupoLigado(org, session, chatId): Promise<{ id: string; subject: string | null; contactId: string | null; conversationId: string | null } | null>; criarContatoDoGrupo(org, chatId, subject): Promise<string>; criarConversaDoGrupo(org, session, contactId, chatId): Promise<string>; vincular(org, grupoId, contactId, conversationId): Promise<void>; inserirMensagem(row: Record<string, unknown>): Promise<"ok" | "duplicada">; marcarConversa(org, conversationId, preview: string | null, quando: string): Promise<void> }`
   - `criarIngestDeGrupoDb(admin: SupabaseClient): IngestDeGrupoDb`
 
-- [ ] **Step 1: Teste**
+- [ ] **Step 1: Test**
 
 ```ts
 // lib/grupos/ingest.test.ts
@@ -1334,10 +1334,10 @@ describe("gravarMensagemDeGrupo", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `pnpm exec vitest run lib/grupos/ingest.test.ts`
-Expected: FAIL (módulo não existe).
+Expected: FAIL (module does not exist).
 
 - [ ] **Step 3: Implementar `lib/grupos/ingest.ts`**
 
@@ -1475,13 +1475,13 @@ export function criarIngestDeGrupoDb(admin: SupabaseClient): IngestDeGrupoDb {
 }
 ```
 
-Antes de fechar o passo, confira em `lib/channels/marcar-conversa.ts` como o carimbo é feito (nomes de coluna e RPC). Se existir `marcarConversaComMensagem(...)`, use-o em `marcarConversa` em vez do `update` à mão.
+Before completing the step, check `lib/channels/marcar-conversa.ts` how the stamp is done (column names and RPC). If `marcarConversaComMensagem(...)` exists, use it in `marcarConversa` instead of the `update` by hand.
 
-Duas corridas com dois webhooks simultâneos do mesmo grupo novo criariam dois contatos. Resolva com um `unique` parcial: acrescente à migration da Task 1, e ao teste de invariante, `create unique index if not exists uq_contacts_grupo on public.contacts (organization_id, (source_metadata->>'group_chat_id')) where kind = 'whatsapp_group';`. Em `criarContatoDoGrupo`, capture o `23505` e releia o contato existente pelo mesmo par.
+Two runs with two simultaneous webhooks from the same new group would create two contacts. Solve with a partial `unique`: add to the Task 1 migration, and to the invariant test, `create unique index if not exists uq_contacts_grupo on public.contacts (organization_id, (source_metadata->>'group_chat_id')) where kind = 'whatsapp_group';`. At `criarContatoDoGrupo`, capture `23505` and reread the existing contact by the same peer.
 
 - [ ] **Step 4: Ligar em `lib/waha/ingest.ts`**
 
-Em `handleInbound`, troque `if (parsed.kind === "group") return; // grupos não fazem binding CRM` por:
+In `handleInbound`, replace `if (parsed.kind === "group") return; // grupos não fazem binding CRM` with:
 
 ```ts
   if (parsed.kind === "group") {
@@ -1512,20 +1512,20 @@ Em `handleInbound`, troque `if (parsed.kind === "group") return; // grupos não 
   }
 ```
 
-Em `handleOutboundFromUserPhone`, o mesmo desvio com `direction: "outbound"` e `remetente: null`, **depois** do reconhecimento de eco (`ehEcoDeEnvioNosso`): a resposta que o atendente mandou pela inbox volta pelo webhook e não pode entrar de novo. Confira a ordem das guardas nessa função antes de inserir.
+In `handleOutboundFromUserPhone`, the same deviation with `direction: "outbound"` and `remetente: null`, **after** echo recognition (`ehEcoDeEnvioNosso`): the response that the attendant sent via inbox returns via the webhook and cannot be entered again. Check the order of the guards in this function before inserting.
 
-Se `p.author`/`p.participant` não existirem no tipo `WahaPayload`, acrescente-os como `string | null | undefined` (a doutrina: "Sender é `p.author`, não `p.from`"). Confirme o nome real do campo pela fixture da Task 0.
+If `p.author`/`p.participant` do not exist in type `WahaPayload`, append them as `string | null | undefined` (the doctrine: "Sender is `p.author`, not `p.from`"). Confirm the real name of the field by the Task 0 fixture.
 
 Imports no topo: `import { criarIngestDeGrupoDb, gravarMensagemDeGrupo } from "@/lib/grupos/ingest";`.
 
-- [ ] **Step 5: Rodar testes do grupo e do ingest existente**
+- [ ] **Step 5: Run tests on the group and the existing ingest**
 
 Run: `pnpm exec vitest run lib/grupos/ingest.test.ts lib/waha`
-Expected: PASS. Testes antigos que afirmavam "grupo é descartado" continuam válidos para grupo **desligado**. Se algum afirmava "nenhuma escrita para `@g.us`" com um banco falso que não conhece `channel_session_groups`, ajuste o banco falso para responder "não ligado" e mantenha a afirmação.
+Expected: PASS. Old tests that stated "group is discarded" are still valid for group **disconnected**. If one asserted "no writing to `@g.us`" with a fake bank that doesn't know `channel_session_groups`, adjust the fake bank to respond "not connected" and keep the assertion.
 
 - [ ] **Step 6: Sabotar**
 
-Em `gravarMensagemDeGrupo`, troque `if (!grupo) return "grupo_desligado";` por `if (false) ...`. Previsto: vermelho em "grupo desligado: descarta sem gravar nada". Restaure.
+In `gravarMensagemDeGrupo`, change `if (!grupo) return "grupo_desligado";` to `if (false) ...`. Predicted: red in "group off: discard without recording anything". Restore.
 
 - [ ] **Step 7: Commit**
 
@@ -1536,18 +1536,18 @@ git commit -m "feat(grupos): mensagem de grupo ligado entra na inbox com o remet
 
 ---
 
-### Task 8: Notificação do atendente e contatos fora das listas
+### Task 8: Agent notification and contacts outside the lists
 
 **Files:**
 - Modify: `lib/notifications/push.handler.ts:112`
 - Modify: `app/api/v1/contacts/_handler.ts` (listagem, linha ~100)
-- Modify: `lib/campanhas/consulta-de-audiencia.ts` (linhas ~66 e ~112)
-- Test: `lib/notifications/push.handler.test.ts` (existente ou novo), `tests/unit/grupo-fora-de-listas.test.ts` (novo)
+- Modify: `lib/campanhas/consulta-de-audiencia.ts` (lines ~66 and ~112)
+- Test: `lib/notifications/push.handler.test.ts` (existing or new), `tests/unit/grupo-fora-de-listas.test.ts` (new)
 
 **Interfaces:**
 - Consumes: evento `message.group_received` (Task 1); `contacts.kind` (Task 1).
 
-- [ ] **Step 1: Teste de inscrição e de listas**
+- [ ] **Step 1: Sign-up and list testing**
 
 ```ts
 // tests/unit/grupo-fora-de-listas.test.ts
@@ -1578,22 +1578,22 @@ describe("grupos: quem escuta e quem não escuta", () => {
 });
 ```
 
-Se o `dispatcher` não expuser a lista de handlers registrados, acrescente nele `export function handlersParaTeste(): readonly EventHandler[]` (só leitura, sem efeito). É a peça que torna a trava possível: um consumidor futuro que escute o evento de grupo reprova aqui, com nome.
+If `dispatcher` does not display the list of registered handlers, add `export function handlersParaTeste(): readonly EventHandler[]` to it (read only, with no effect). It's the piece that makes the lock possible: a future consumer who listens to the group event fails here, with name.
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `pnpm exec vitest run tests/unit/grupo-fora-de-listas.test.ts`
-Expected: FAIL (o evento não está na lista do push; as consultas não filtram `kind`).
+Expected: FAIL (event is not in the push list; queries do not filter `kind`).
 
 - [ ] **Step 3: Implementar**
 
-- `lib/notifications/push.handler.ts:112`: `events: ["message.received", "message.group_received", "lead.assigned", "lead.won", "lead.lost", "user.mentioned"],`. Confira no corpo do handler se ele usa `event_type === "message.received"` para escolher o texto da notificação. Se usar, trate `message.group_received` no mesmo ramo, com o título "Nova mensagem no grupo".
-- `app/api/v1/contacts/_handler.ts`: na consulta de listagem (a de `listContactsHandler`, linha ~100), acrescente `.eq("kind", "person")` logo depois de `.eq("organization_id", ctx.organization_id)`.
+- `lib/notifications/push.handler.ts:112`: `events: ["message.received", "message.group_received", "lead.assigned", "lead.won", "lead.lost", "user.mentioned"],`. Check the handler body to see if it uses `event_type === "message.received"` to choose the notification text. If used, address `message.group_received` in the same branch, with the title "New message in group".
+- `app/api/v1/contacts/_handler.ts`: in the listing query (that of `listContactsHandler`, line ~100), add `.eq("kind", "person")` right after `.eq("organization_id", ctx.organization_id)`.
 - `lib/campanhas/consulta-de-audiencia.ts`: nas duas consultas, `.eq("kind", "person")`.
 
-Se `lib/database.types.ts` não tiver `kind` em `contacts` e o typecheck reclamar, regenere os tipos contra o banco local (`npx supabase gen types typescript --local > lib/database.types.ts`) e confira o diff: ele deve acrescentar só `kind` e `channel_session_groups`.
+If `lib/database.types.ts` doesn't have `kind` in `contacts` and typecheck complains, regenerate the types against the local bank (`npx supabase gen types typescript --local > lib/database.types.ts`) and check the diff: it should only add `kind` and `channel_session_groups`.
 
-- [ ] **Step 4: Rodar**
+- [ ] **Step 4: Rotate**
 
 Run: `pnpm exec vitest run tests/unit/grupo-fora-de-listas.test.ts lib/notifications app/api/v1/contacts lib/campanhas`
 Expected: PASS.
@@ -1611,18 +1611,18 @@ git commit -m "feat(grupos): atendente é notificado; contato de grupo fica fora
 
 ---
 
-### Task 9: Tela de ligar grupos (Conexões)
+### Task 9: Link groups screen (Connections)
 
 **Files:**
 - Create: `components/connections/GruposSheet.tsx`
-- Modify: `components/connections/ConnectionsClient.tsx` (botão ao lado de "Proteção de envio", linha ~436, e o sheet, linha ~462)
+- Modify: `components/connections/ConnectionsClient.tsx` (button next to "Send Protection", line ~436, and the sheet, line ~462)
 - Test: `components/connections/GruposSheet.test.tsx`
 
 **Interfaces:**
 - Consumes: `GET/PUT /api/v1/channel-sessions/[id]/groups` (Task 6).
 - Produces: `GruposSheet({ channelId: string; onClose: () => void })`.
 
-- [ ] **Step 1: Teste (React Testing Library, no padrão de `components/connections/PairingOptions.test.tsx`)**
+- [ ] **Step 1: Test (React Testing Library, in the pattern of `components/connections/PairingOptions.test.tsx`)**
 
 ```tsx
 // components/connections/GruposSheet.test.tsx
@@ -1668,12 +1668,12 @@ describe("GruposSheet", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `pnpm exec vitest run components/connections/GruposSheet.test.tsx`
-Expected: FAIL (componente não existe).
+Expected: FAIL (component does not exist).
 
-- [ ] **Step 3: Implementar** (copie `Sheet`, `Switch`, `Button` e `t()` do mesmo jeito que `AntiBanSheet.tsx` os importa)
+- [ ] **Step 3: Implement** (copy `Sheet`, `Switch`, `Button` and `t()` the same way `AntiBanSheet.tsx` imports them)
 
 ```tsx
 // components/connections/GruposSheet.tsx
@@ -1771,12 +1771,12 @@ export function GruposSheet({ channelId, onClose }: { channelId: string; onClose
 }
 ```
 
-Confira os caminhos reais de `Sheet`, `Switch` e do hook de tradução em `AntiBanSheet.tsx` e use os mesmos. Se não houver `Switch` em `components/ui`, use o `Checkbox` que existir com `role="switch"`.
+Check the real paths of `Sheet`, `Switch` and the translation hook in `AntiBanSheet.tsx` and use them. If there is no `Switch` in `components/ui`, use the `Checkbox` that exists with `role="switch"`.
 
-Em `ConnectionsClient.tsx`:
+At `ConnectionsClient.tsx`:
 
 - estado `const [gruposId, setGruposId] = useState<string | null>(null);`
-- ao lado do botão "Proteção de envio", o botão abaixo. Use o dado que o cliente já tem para papel e capacidade; se o cartão não tiver o papel do usuário, leia-o do mesmo lugar que decide `canWrite` do `AntiBanSheet`:
+- next to the "Sending Protection" button, the button below. Use the data the customer already has for role and capacity; If the card doesn't have the user's role, read it from the same place that decides `canWrite` from `AntiBanSheet`:
 
 ```tsx
 {podeGerenciarGrupos(c) && (
@@ -1790,7 +1790,7 @@ Em `ConnectionsClient.tsx`:
 com `podeGerenciarGrupos = (c) => ehGerente && capabilitiesOf(c.provider).groups !== "none"`;
 - e o sheet: `{gruposId !== null && <GruposSheet channelId={gruposId} onClose={() => setGruposId(null)} />}`.
 
-- [ ] **Step 4: Rodar**
+- [ ] **Step 4: Rotate**
 
 Run: `pnpm exec vitest run components/connections && pnpm lint:channels && pnpm exec eslint components/connections/GruposSheet.tsx components/connections/ConnectionsClient.tsx`
 Expected: PASS.
@@ -1804,29 +1804,29 @@ git commit -m "feat(grupos): Conexões › Grupos liga e desliga cada grupo do n
 
 ---
 
-### Task 10: Grupo na inbox (etiqueta, remetente, filtro)
+### Task 10: Group in inbox (label, sender, filter)
 
 **Files:**
 - Modify: `components/inbox/ConversationListItem.tsx`
 - Modify: `components/inbox/MessageBubble.tsx`
-- Modify: `components/inbox/InboxFilters.tsx` e o handler de listagem de conversas (`app/api/v1/conversations/_handler.ts`), se o filtro for do servidor
+- Modify: `components/inbox/InboxFilters.tsx` and the conversation listing handle (`app/api/v1/conversations/_handler.ts`), if the filter is server-side
 - Test: `components/inbox/MessageBubble.test.tsx` (existente), `components/inbox/ConversationListItem.test.tsx` (novo)
 
 **Interfaces:**
 - Consumes: `lerRemetenteDeGrupo`, `rotuloDoRemetente` (Task 2); `conversations.is_group`.
 
-- [ ] **Step 1: Confirmar que `is_group` chega à inbox**
+- [ ] **Step 1: Confirm that `is_group` reaches your inbox**
 
 ```bash
 grep -nE "SELECT_COLS|is_group" app/api/v1/conversations/_handler.ts | head -5
 grep -nE "is_group" lib/types/messaging.ts
 ```
 
-Se `SELECT_COLS` não tiver `is_group`, acrescente-o, e acrescente `is_group: boolean` ao tipo `Conversation` em `lib/types/messaging.ts`.
+If `SELECT_COLS` does not have `is_group`, add it, and add `is_group: boolean` to the `Conversation` type in `lib/types/messaging.ts`.
 
-- [ ] **Step 2: Testes**
+- [ ] **Step 2: Testing**
 
-Em `components/inbox/MessageBubble.test.tsx`, um caso novo (copie o `render` e as props mínimas dos casos existentes do arquivo):
+In `components/inbox/MessageBubble.test.tsx`, a new case (copy `render` and the minimum props of existing cases from the file):
 
 ```tsx
 it("mensagem de grupo mostra quem mandou acima do balão", () => {
@@ -1839,7 +1839,7 @@ it("mensagem individual não mostra remetente", () => {
 });
 ```
 
-`components/inbox/ConversationListItem.test.tsx` (novo; copie as props mínimas de onde `ConversationListItem` é usado em `ConversationList.tsx`):
+`components/inbox/ConversationListItem.test.tsx` (new; copy the minimum props from where `ConversationListItem` is used into `ConversationList.tsx`):
 
 ```tsx
 import { render, screen } from "@testing-library/react";
@@ -1859,20 +1859,20 @@ describe("ConversationListItem", () => {
 });
 ```
 
-Crie `components/inbox/__fixtures__/conversa.ts` com uma conversa mínima válida (as props exigidas pelo componente) e reuse-a. Não invente campos: leia o tipo de props do componente.
+Create `components/inbox/__fixtures__/conversa.ts` with a minimum valid conversation (the props required by the component) and reuse it. Don't invent fields: read the component's props type.
 
-- [ ] **Step 3: Rodar e ver falhar**
+- [ ] **Step 3: Run and watch fail**
 
 Run: `pnpm exec vitest run components/inbox/MessageBubble.test.tsx components/inbox/ConversationListItem.test.tsx`
-Expected: FAIL nos casos novos.
+Expected: FAIL in new cases.
 
 - [ ] **Step 4: Implementar**
 
-- `MessageBubble.tsx`: `const remetente = message.direction === "inbound" ? lerRemetenteDeGrupo(message.metadata) : null;` e, acima do conteúdo do balão, `{remetente && <p className="mb-0.5 text-[11px] font-medium text-muted-foreground">{rotuloDoRemetente(remetente)}</p>}`.
-- `ConversationListItem.tsx`: ao lado do nome, `{conversation.is_group && <Badge variant="secondary">{t("Grupo")}</Badge>}` (use o `Badge` que o arquivo já importa ou o de `components/ui/badge`).
-- `InboxFilters.tsx`: uma opção "Grupos" que manda `is_group=true` para a listagem. No handler de conversas, aceite `is_group` na query (Zod, `z.enum(["true","false"]).optional()`) e aplique `.eq("is_group", q.is_group === "true")` quando presente. Sem o filtro, a lista mostra tudo, como hoje.
+- `MessageBubble.tsx`: `const remetente = message.direction === "inbound" ? lerRemetenteDeGrupo(message.metadata) : null;` and, above the contents of the balloon, `{remetente && <p className="mb-0.5 text-[11px] font-medium text-muted-foreground">{rotuloDoRemetente(remetente)}</p>}`.
+- `ConversationListItem.tsx`: next to the name, `{conversation.is_group && <Badge variant="secondary">{t("Grupo")}</Badge>}` (use `Badge` that the file already imports or `components/ui/badge`).
+- `InboxFilters.tsx`: a "Groups" option that sends `is_group=true` to the listing. In the conversation handler, accept `is_group` in the query (Zod, `z.enum(["true","false"]).optional()`) and apply `.eq("is_group", q.is_group === "true")` when present. Without the filter, the list shows everything, just like today.
 
-- [ ] **Step 5: Rodar**
+- [ ] **Step 5: Rotate**
 
 Run: `pnpm exec vitest run components/inbox app/api/v1/conversations`
 Expected: PASS.
@@ -1886,15 +1886,15 @@ git commit -m "feat(grupos): inbox mostra a etiqueta de grupo, quem mandou e o f
 
 ---
 
-### Task 11: A IA nunca responde em grupo (prova explícita)
+### Task 11: AI never responds in groups (explicit proof)
 
 **Files:**
-- Test: `tests/unit/ia-nunca-responde-grupo.test.ts` (novo)
+- Test: `tests/unit/ia-nunca-responde-grupo.test.ts` (new)
 
 **Interfaces:**
 - Consumes: `drain.ts` (guarda existente de `is_group`), `ai-response-worker.handler.ts`.
 
-- [ ] **Step 1: Teste**
+- [ ] **Step 1: Test**
 
 ```ts
 // tests/unit/ia-nunca-responde-grupo.test.ts
@@ -1914,14 +1914,14 @@ describe("a IA nunca responde em grupo", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar**
+- [ ] **Step 2: Rotate**
 
 Run: `pnpm exec vitest run tests/unit/ia-nunca-responde-grupo.test.ts`
-Expected: PASS (é prova do estado; a Task 1 já tirou `message.received` de grupo).
+Expected: PASS (it is a state test; Task 1 has already taken `message.received` from the group).
 
 - [ ] **Step 3: Sabotar**
 
-Acrescente `"message.group_received"` à lista de `aiResponseHandler.events`. Previsto: vermelho. Restaure.
+Add `"message.group_received"` to the list of `aiResponseHandler.events`. Predicted: red. Restore.
 
 - [ ] **Step 4: Commit**
 
@@ -1932,22 +1932,22 @@ git commit -m "test(grupos): a IA nunca responde em grupo, em duas camadas"
 
 ---
 
-### Task 12: Doutrina, fragmento e portões completos
+### Task 12: Doctrine, fragment and complete gates
 
 **Files:**
-- Modify: `CLAUDE.md` (seção WAHA, linha "Grupos: SKIP CRM binding…")
-- Modify: `AGENTS.md`, se ele repetir essa linha
+- Modify: `CLAUDE.md` (section WAHA, line "Groups: SKIP CRM binding…")
+- Modify: `AGENTS.md`, if it repeats this line
 - Create: `.changes/grupos-na-inbox.md`
 
 - [ ] **Step 1: Atualizar a doutrina**
 
-Troque a linha de grupos da seção WAHA do `CLAUDE.md` por:
+Replace the group line in the WAHA section of `CLAUDE.md` with:
 
 ```markdown
 - Grupos: entram **só os ligados** em Conexões › Grupos (`channel_session_groups`). O grupo ligado vira conversa `is_group` com um contato `kind = 'whatsapp_group'` que nunca entra em funil, lista, campanha ou IA; o remetente é `p.author` (nunca `p.from`), gravado em `messages.metadata.group_sender` (`lib/messaging/remetente-de-grupo.ts`). Para conversa de grupo o banco emite `message.group_received`, e não `message.received`, e o roteamento automático pula grupo. O filtro `ignore.groups` do WAHA é propriedade desta funcionalidade (`definirRecebimentoDeGrupos`); compatibilidade e convergência não o tocam. Spec: `docs/superpowers/specs/2026-09-23-grupos-na-inbox-design.md`
 ```
 
-`grep -n "SKIP CRM binding" AGENTS.md`: se aparecer, faça a mesma troca.
+`grep -n "SKIP CRM binding" AGENTS.md`: if it appears, make the same exchange.
 
 - [ ] **Step 2: Fragmento**
 
@@ -1962,9 +1962,9 @@ Em **Conexões**, o botão **Grupos** de cada número conectado por QR Code list
 ```
 
 Run: `pnpm release:conferir`
-Expected: o fragmento aparece na lista, sem erro de forma.
+Expected: the fragment appears in the list, without any form error.
 
-- [ ] **Step 3: Portões completos**
+- [ ] **Step 3: Complete Gates**
 
 ```bash
 rm -f tsconfig*.tsbuildinfo; pnpm typecheck; echo exit=$?
@@ -1976,7 +1976,7 @@ grep -aE "^ *FAIL " /tmp/vt.log | sed 's/ > .*//' | sort | uniq -c
 pnpm test:db; echo exit=$?
 ```
 
-Expected: typecheck, lint e `lint:channels` com exit 0. Em `test:unit`, compare a lista de arquivos vermelhos com a da `main` rodada nesta mesma máquina (neste Windows já existem falhas que não são desta mudança): **nenhum arquivo vermelho novo**. `test:db` com exit 0.
+Expected: typecheck, lint and `lint:channels` with exit 0. In `test:unit`, compare the list of red files with that of `main` run on this same machine (on this Windows there are already failures that are not due to this change): **no new red files**. `test:db` with exit 0.
 
 - [ ] **Step 4: Commit**
 
@@ -1987,26 +1987,26 @@ git commit -m "docs(grupos): doutrina de grupos na inbox e nota de versão"
 
 ---
 
-### Task 13: Prova na tela (DoD 12)
+### Task 13: On-Screen Proof (DoD 12)
 
-Com o ambiente local no ar (`docker compose -f docker-compose.local.yml --env-file .env.local up -d --build`), o número **de teste** conectado e **um grupo de teste criado para isso**, com um segundo celular dentro. Nunca um grupo de clientes reais.
+With the local environment on the air (`docker compose -f docker-compose.local.yml --env-file .env.local up -d --build`), the **test number** connected and **a test group created for this**, with a second cell phone inside. Never a group of real customers.
 
 **Files:**
 - Create: `evidence/grupos-na-inbox/2026-09-23/*.png`
-- Modify: `docs/testing/user-journey-map.md` (casos e resultado)
+- Modify: `docs/testing/user-journey-map.md` (cases and result)
 
-- [ ] **Step 1: Ligar o grupo** em Conexões › Grupos, pelo navegador, logado como admin. Captura: a lista com o grupo de teste ligado e o aviso de volume.
-- [ ] **Step 2: Mensagem do segundo celular no grupo** aparece na inbox com a etiqueta "Grupo" e o nome de quem mandou. Captura.
-- [ ] **Step 3: Resposta pela inbox** chega no grupo (confira no celular). Captura da inbox.
-- [ ] **Step 4: "parar" no grupo**: confira no banco que o contato do grupo segue com `is_blocked = false` e que nenhuma execução de agente foi criada:
+- [ ] **Step 1: Connect the group** in Connections › Groups, via the browser, logged in as admin. Capture: the list with the connected test group and the volume warning.
+- [ ] **Step 2: Message from the second cell phone in the group** appears in the inbox with the label "Group" and the name of the person who sent it. Capture.
+- [ ] **Step 3: Response via inbox** arrives in the group (check on cell phone). Inbox capture.
+- [ ] **Step 4: "stop" in the group**: check in the bank that the group contact continues with `is_blocked = false` and that no agent execution was created:
 
 ```bash
 MSYS_NO_PATHCONV=1 docker run --rm --network host postgres:15-alpine psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -Atc "select kind,is_blocked from contacts where kind='whatsapp_group'; select event_type,count(*) from event_log where created_at > now()-interval '10 minutes' and event_type like 'message.%received' group by 1;"
 ```
 
-Expected: `whatsapp_group|f`; só `message.group_received` para as mensagens do grupo.
-- [ ] **Step 5: Desligar o grupo** e mandar outra mensagem: ela não aparece. Captura.
-- [ ] **Step 6: Registrar** em `docs/testing/user-journey-map.md` uma jornada "Grupos na inbox" com os 5 casos e o resultado, e commitar as evidências:
+Expected: `whatsapp_group|f`; just `message.group_received` for group messages.
+- [ ] **Step 5: Disconnect the group** and send another message: it does not appear. Capture.
+- [ ] **Step 6: Register** in `docs/testing/user-journey-map.md` a "Groups in inbox" journey with the 5 cases and the result, and commit the evidence:
 
 ```bash
 git add evidence/grupos-na-inbox docs/testing/user-journey-map.md
@@ -2015,7 +2015,7 @@ git commit -m "test(grupos): prova na tela da jornada de grupos na inbox"
 
 ---
 
-## Fora deste plano (do spec)
+## Outside this plan (from the spec)
 
-Histórico anterior ao ligar; lista de atendentes por grupo (a saída 2); moderação, membros e
-criar ou sair de grupo; grupos em canais `limited`.
+History prior to calling; list of attendants by group (exit 2); moderation, members and
+create or leave a group; groups on `limited` channels.

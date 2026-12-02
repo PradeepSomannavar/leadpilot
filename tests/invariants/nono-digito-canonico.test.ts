@@ -35,8 +35,8 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("fn_upsert_wa_contact — nono dígito canônico", () => {
-  it("grava o celular de 12 dígitos COM o 9", async () => {
+describe("fn_upsert_wa_contact — ninth canonical digit", () => {
+  it("records 12-digit cell number WITH 9", async () => {
     const id = await upsert("+553284793301", null, "553284793301@c.us");
     const { rows } = await pool.query<{ phone_number: string }>(
       "select phone_number from contacts where id = $1",
@@ -45,10 +45,10 @@ describe("fn_upsert_wa_contact — nono dígito canônico", () => {
     expect(rows[0]!.phone_number).toBe("+5532984793301");
   });
 
-  it("reencontra o cadastro de 13 dígitos quando o WhatsApp manda sem o 9", async () => {
-    const primeiro = await upsert("+5531998966398", null, "5531998966398@c.us");
-    const segundo = await upsert("+553198966398", null, "553198966398@c.us");
-    expect(segundo).toBe(primeiro);
+  it("finds the 13-digit registration number again when WhatsApp sends it without the 9", async () => {
+    const first = await upsert("+5531998966398", null, "5531998966398@c.us");
+    const second = await upsert("+553198966398", null, "553198966398@c.us");
+    expect(second).toBe(first);
     const { rows } = await pool.query<{ n: string }>(
       "select count(*)::text as n from contacts where organization_id = $1 and is_merged_into is null and phone_number in ('+553198966398','+5531998966398')",
       [ORG],
@@ -56,7 +56,7 @@ describe("fn_upsert_wa_contact — nono dígito canônico", () => {
     expect(rows[0]!.n).toBe("1");
   });
 
-  it("fixo NÃO ganha 9", async () => {
+  it("fixed does NOT win 9", async () => {
     const id = await upsert("+553132345678", null, "553132345678@c.us");
     const { rows } = await pool.query<{ phone_number: string }>(
       "select phone_number from contacts where id = $1",

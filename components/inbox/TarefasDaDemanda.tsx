@@ -12,92 +12,84 @@ import { resumoDasTarefas, type NovaTarefa, type Tarefa } from "@/lib/tarefas/ti
 import { Plus } from "@/lib/ui/icons";
 
 interface Props {
-  /** A demanda vigente do atendimento (#2818). Sem ela, a seção mostra as tarefas do contato (#4630). */
   demandaId: string | null;
-  /** O contato da conversa vai junto: a tarefa nasce presa à demanda E ao contato. */
   contactId: string | null;
-  /** O negócio ativo do contato, quando houver: a tarefa também o aponta. */
   leadId?: string | null;
-  /** Quem pode criar, concluir, editar e apagar — `agent`+, a mesma régua da rota. */
   podeEditar: boolean;
 }
 
-/** A seção "Tarefas desta demanda" do inbox (#2818). */
-export function TarefasDaDemanda({ demandaId, contactId, leadId, podeEditar }: Props) {
-  // A seção desenha quando há demanda vigente OU contato identificado. O guarda
-  // vem ANTES dos hooks: conversa sem contato não monta `useUser` nem `useTasks`.
-  if (!demandaId && !contactId) return null;
+export function TarefasDaDemanda({ demandaId: requestId, contactId, leadId, podeEditar: canEdit }: Props) {
+  if (!requestId && !contactId) return null;
   return (
     <>
       <Separator />
-      <SecaoDeTarefasDaDemanda
-        demandaId={demandaId}
+      <SectionOfTasksOfRequest
+        demandaId={requestId}
         contactId={contactId}
         leadId={leadId}
-        podeEditar={podeEditar}
+        podeEditar={canEdit}
       />
     </>
   );
 }
 
-function SecaoDeTarefasDaDemanda({ demandaId, contactId, leadId, podeEditar }: Props) {
+function SectionOfTasksOfRequest({ demandaId: requestIdLocal, contactId, leadId, podeEditar: canEditLocal }: Props) {
   const t = useT();
-  const usuario = useUser();
-  const [formAberto, setFormAberto] = useState(false);
-  const [emEdicao, setEmEdicao] = useState<Tarefa | null>(null);
-  // A chave de remontagem do formulário — o motivo está no `TarefasClient`.
-  const [aberturas, setAberturas] = useState(0);
+  const user = useUser();
+  const [formOpen, setFormOpen] = useState(false);
+  const [inEditing, setInEditing] = useState<Tarefa | null>(null);
+  const [openings, setOpenings] = useState(0);
 
-  const { tarefas, carregando, falhou, criarTarefa, editarTarefa, apagarTarefa, alternarConcluida } =
+  const { tarefas: tasks, carregando: loading, falhou: failed, criarTarefa: createTask, editarTarefa: editTask, apagarTarefa: deleteTask, alternarConcluida: toggleCompleted } =
     useTasks(
-      demandaId
-        ? { demanda_id: demandaId, aberto: true }
+      requestIdLocal
+        ? { demanda_id: requestIdLocal, aberto: true }
         : { contact_id: contactId ?? undefined, aberto: true },
       { enabled: true },
     );
 
-  const resumo = resumoDasTarefas(tarefas);
+  const summary = resumoDasTarefas(tasks);
 
-  function abrirNova() {
-    setEmEdicao(null);
-    setAberturas((n) => n + 1);
-    setFormAberto(true);
+  function openNew() {
+    setInEditing(null);
+    setOpenings((n) => n + 1);
+    setFormOpen(true);
   }
 
-  function abrirEdicao(tarefa: Tarefa) {
-    setEmEdicao(tarefa);
-    setAberturas((n) => n + 1);
-    setFormAberto(true);
+  function openEditing(task: Tarefa) {
+    setInEditing(task);
+    setOpenings((n) => n + 1);
+    setFormOpen(true);
   }
 
-  async function salvar(entrada: NovaTarefa) {
-    if (emEdicao) await editarTarefa(emEdicao.id, entrada);
-    else await criarTarefa(entrada);
+  async function save(entry: NovaTarefa) {
+    if (inEditing) await editTask(inEditing.id, entry);
+    else await createTask(entry);
   }
 
   return (
     <section data-testid="inbox-tarefas-da-demanda">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-xs font-semibold text-text">
-          {demandaId ? t("Tasks for this request") : t("Contact tasks")}
-          {resumo.abertas > 0 ? (
+          {requestIdLocal ? t("Tasks for this request") : t("Contact tasks")}
+          {summary.abertas > 0 ? (
             <span className="ml-1.5 font-normal text-muted-foreground">
-              · {resumo.abertas} {resumo.abertas === 1 ? t("open") : t("open")}
-              {resumo.atrasadas > 0 ? (
+              · {summary.abertas} {summary.abertas === 1 ? t("open") : t("open")}
+              {summary.atrasadas > 0 ? (
                 <span className="font-semibold text-destructive">
                   {" "}
-                  · {resumo.atrasadas}{" "}
-                  {resumo.atrasadas === 1 ? t("overdue") : t("overdue")}
+                  · {summary.atrasadas}{" "}
+                  {summary.atrasadas === 1 ? t("overdue") : t("overdue")}
                 </span>
               ) : null}
             </span>
           ) : null}
         </h3>
-        {podeEditar ? (
+        {canEditLocal ? (
           <button
             type="button"
             data-testid="inbox-nova-tarefa"
-            onClick={abrirNova}
+            onClick={openNew}
             className="flex items-center gap-1 text-xs font-medium text-accent hover:underline"
           >
             <Plus size={12} aria-hidden />
@@ -106,39 +98,39 @@ function SecaoDeTarefasDaDemanda({ demandaId, contactId, leadId, podeEditar }: P
         ) : null}
       </div>
 
-      {falhou ? (
+      {failed ? (
         <p className="text-xs text-destructive">{t("Couldn't load the tasks.")}</p>
-      ) : carregando ? (
+      ) : loading ? (
         <p className="text-xs text-muted-foreground" aria-busy>
           {t("Loading…")}
         </p>
-      ) : tarefas.length === 0 ? (
+      ) : tasks.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          {demandaId
+          {requestIdLocal
             ? t("No tasks in this request. Note the agreed next step, with a due date and owner.")
             : t("No tasks for this contact. Note the agreed next step, with a due date and owner.")}
         </p>
       ) : (
         <ListaDeTarefas
-          tarefas={tarefas}
-          podeEditar={podeEditar}
-          aoAlternarConcluida={alternarConcluida}
-          aoEditar={abrirEdicao}
-          aoApagar={(tarefa) => apagarTarefa(tarefa.id)}
+          tarefas={tasks}
+          podeEditar={canEditLocal}
+          aoAlternarConcluida={toggleCompleted}
+          aoEditar={openEditing}
+          aoApagar={(taskLocal) => deleteTask(taskLocal.id)}
           mostrarNegocio={false}
         />
       )}
 
       <FormularioDeTarefa
-        key={aberturas}
-        aberto={formAberto}
-        aoMudarAbertura={setFormAberto}
-        tarefa={emEdicao}
-        aoSalvar={salvar}
-        demandaId={demandaId}
+        key={openings}
+        aberto={formOpen}
+        aoMudarAbertura={setFormOpen}
+        tarefa={inEditing}
+        aoSalvar={save}
+        demandaId={requestIdLocal}
         leadId={leadId ?? null}
         contactId={contactId}
-        responsavelPadrao={usuario.id}
+        responsavelPadrao={user.id}
       />
     </section>
   );

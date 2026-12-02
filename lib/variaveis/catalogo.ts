@@ -1,17 +1,10 @@
-/** O CATÁLOGO ÚNICO DE `{{variável}}` — uma lista, sem resolvedor, sem tela. */
 
-/** As fontes de `{{variável}}` conferidas contra este catálogo. */
 export const RESOLVEDORES = ["inbox", "campanha", "automacao", "fluxo"] as const;
 
 export type Resolvedor = (typeof RESOLVEDORES)[number];
 
-/**
- * As variáveis que falam do NOME da pessoa — as que a trava de envio do Inbox
- * precisa conferir quando o contato não tem nome (#2744).
- */
 export const VARIAVEIS_DE_NOME_DO_CONTATO: readonly string[] = ["nome", "primeiro_nome"];
 
-/** O arquivo de cada resolvedor — para o erro do teste nomear onde a variável nasceu. */
 export const ARQUIVOS_DOS_RESOLVEDORES: Readonly<Record<Resolvedor, string>> = {
   inbox: "lib/inbox/template-vars.ts",
   campanha: "lib/campanhas/renderizador.ts",
@@ -19,15 +12,11 @@ export const ARQUIVOS_DOS_RESOLVEDORES: Readonly<Record<Resolvedor, string>> = {
   fluxo: "lib/channels/meta/variaveis-do-fluxo.ts",
 };
 
-/** De onde o valor sai — a coluna que o operador não vê, mas decide o resultado. */
 export interface OrigemDoDado {
-  /** Onde o dado mora hoje: `tabela.coluna`, jsonb do cadastro, ou o relógio. */
   fonte: string;
-  /** A regra de leitura que cada resolvedor aplica — inclusive o fallback. */
   regra: string;
 }
 
-/** Os grupos em que o seletor mostra as variáveis — a ordem é a de leitura. */
 export const GRUPOS_DE_VARIAVEL = [
   "contato",
   "campo-do-negocio",
@@ -37,52 +26,34 @@ export const GRUPOS_DE_VARIAVEL = [
 
 export type GrupoDeVariavel = (typeof GRUPOS_DE_VARIAVEL)[number];
 
-/**
- * O título de cada grupo, em português — chave do dicionário, traduzida onde vira
- * cabeçalho de lista (`SeletorDeVariavel`). É rótulo de tela, não dado.
- */
 export const ROTULO_DO_GRUPO: Readonly<Record<GrupoDeVariavel, string>> = {
   contato: "Contact",
   "campo-do-negocio": "Deal field",
   "campo-do-contato": "Contact field",
-  // Grupo das variáveis que a AÇÃO preenche (o `{{resumo}}` do e-mail): não são
-  // variáveis de CRM e por isso não estão no catálogo.
   acao: "From the action",
 };
 
-/** Uma entrada do catálogo. Curinga (`lead.*`) termina em `.*` e cobre um mapa. */
 export interface VariavelDoCatalogo {
-  /** A chave literal, sem `{{` e sem `}}`. */
   nome: string;
-  /** O grupo do seletor — não é vocabulário, é a organização da lista. */
   grupo: GrupoDeVariavel;
   descricao: string;
-  /** Como o token fica DEPOIS de resolvido — o que o operador deve esperar ver. */
   exemplo: string;
   origem: OrigemDoDado;
-  /** As fontes que hoje têm regra para este nome. */
   disponivelEm: readonly Resolvedor[];
 }
 
-/** A chave que o catálogo usa para um caminho: raiz + `.*`. */
 export const SUFIXO_DE_CURINGA = ".*";
 
-/** As raízes de caminho do produto, cada uma no dialeto da fonte que a usa: */
 export const RAIZES_DE_CAMPO = ["lead", "contato", "contact"] as const;
 
 export type RaizDeCampo = (typeof RAIZES_DE_CAMPO)[number];
 
-/** O que o seletor mostra no lugar de um curinga. `{{lead.*}}` não é token: */
 export const DICA_DO_CURINGA: Readonly<Record<RaizDeCampo, string>> = {
   lead: "For other deal data, write {{lead.nome_do_campo}}",
   contato: "For a contact field, write {{contato.nome_do_campo}}",
   contact: "For a contact column, write {{contact.nome_da_coluna}}",
 };
 
-/**
- * O catálogo. A ORDEM é a de leitura na tela: primeiro o que toda mensagem usa,
- * depois os aliases que só a automação tem, e por último os caminhos — que não …
- */
 export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
   {
     nome: "nome",
@@ -184,90 +155,69 @@ export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
   },
 ];
 
-/** Um curinga cobre um mapa inteiro (`lead.*`); o resto é chave fechada. */
-export function eCuringa(nome: string): boolean {
-  return nome.endsWith(SUFIXO_DE_CURINGA);
+export function eCuringa(name: string): boolean {
+  return name.endsWith(SUFIXO_DE_CURINGA);
 }
 
-/** `lead.*` → `lead`; chave fechada → `null`. */
-export function raizDoCuringa(nome: string): RaizDeCampo | null {
-  if (!eCuringa(nome)) return null;
-  const raiz = nome.slice(0, -SUFIXO_DE_CURINGA.length).toLowerCase();
-  return (RAIZES_DE_CAMPO as readonly string[]).includes(raiz) ? (raiz as RaizDeCampo) : null;
+export function raizDoCuringa(nameLocal: string): RaizDeCampo | null {
+  if (!eCuringa(nameLocal)) return null;
+  const root = nameLocal.slice(0, -SUFIXO_DE_CURINGA.length).toLowerCase();
+  return (RAIZES_DE_CAMPO as readonly string[]).includes(root) ? (root as RaizDeCampo) : null;
 }
 
-/** Os nomes do catálogo, na ordem em que a tela os mostra. */
 export function nomesDoCatalogo(): string[] {
   return VARIAVEIS_DO_CATALOGO.map((v) => v.nome);
 }
 
-/** A entrada de um nome — `null` para chave desconhecida. */
 export function variavelDoCatalogo(token: string): VariavelDoCatalogo | null {
-  const caminho = normalizarToken(token);
-  if (caminho === "") return null;
-  const exata = VARIAVEIS_DO_CATALOGO.find((v) => v.nome.toLowerCase() === caminho);
-  if (exata) return exata;
-  const raiz = raizDoCuringa(caminho);
-  if (!raiz) return null;
-  return VARIAVEIS_DO_CATALOGO.find((v) => v.nome === `${raiz}${SUFIXO_DE_CURINGA}`) ?? null;
+  const path = normalizarToken(token);
+  if (path === "") return null;
+  const exact = VARIAVEIS_DO_CATALOGO.find((v) => v.nome.toLowerCase() === path);
+  if (exact) return exact;
+  const rootLocal = raizDoCuringa(path);
+  if (!rootLocal) return null;
+  return VARIAVEIS_DO_CATALOGO.find((v) => v.nome === `${rootLocal}${SUFIXO_DE_CURINGA}`) ?? null;
 }
 
 /** `{{ Primeiro_Nome }}` → `primeiro_nome`; `contact.custom_fields.x` → `contact.*`. */
 export function normalizarToken(token: string): string {
-  const semChaves = token.trim().replace(/^\{\{/, "").replace(/\}\}$/, "").trim().toLowerCase();
-  // A reserva (`{{nome|"aluno"}}`) é sintaxe do motor, não parte do nome.
-  const semReserva = semChaves.split("|")[0] ?? "";
-  const caminho = semReserva
+  const withoutKeys = token.trim().replace(/^\{\{/, "").replace(/\}\}$/, "").trim().toLowerCase();
+  const withoutReservation = withoutKeys.split("|")[0] ?? "";
+  const pathLocal = withoutReservation
     .trim()
     .replace(/^lead\.custom_fields\./, "lead.")
     .replace(/^contato\.custom_fields\./, "contato.")
     .replace(/^contact\.custom_fields\./, "contact.");
-  const ponto = caminho.indexOf(".");
-  if (ponto > 0) {
-    const raiz = caminho.slice(0, ponto);
-    if ((RAIZES_DE_CAMPO as readonly string[]).includes(raiz)) {
-      return `${raiz}${SUFIXO_DE_CURINGA}`;
+  const point = pathLocal.indexOf(".");
+  if (point > 0) {
+    const rootLocal2 = pathLocal.slice(0, point);
+    if ((RAIZES_DE_CAMPO as readonly string[]).includes(rootLocal2)) {
+      return `${rootLocal2}${SUFIXO_DE_CURINGA}`;
     }
   }
-  return caminho;
+  return pathLocal;
 }
 
-/** As variáveis que UMA fonte conhece hoje, na ordem do catálogo. */
-export function variaveisDe(resolvedor: Resolvedor): string[] {
-  return entradasDe(resolvedor).map((v) => v.nome);
+export function variaveisDe(resolver: Resolvedor): string[] {
+  return entradasDe(resolver).map((v) => v.nome);
 }
 
-/**
- * As ENTRADAS que uma fonte conhece — o que o seletor de tela precisa para
- * oferecer rótulo, descrição e grupo sem uma segunda lista.
- */
-export function entradasDe(resolvedor: Resolvedor): VariavelDoCatalogo[] {
-  return VARIAVEIS_DO_CATALOGO.filter((v) => v.disponivelEm.includes(resolvedor));
+export function entradasDe(resolver: Resolvedor): VariavelDoCatalogo[] {
+  return VARIAVEIS_DO_CATALOGO.filter((v) => v.disponivelEm.includes(resolver));
 }
 
-/**
- * As variáveis que uma fonte conhece e ALGUMA outra não — a divergência, sem
- * escolher lado. É o que a fatia seguinte vai decidir tela por tela.
- */
-export function exclusivasDe(resolvedor: Resolvedor): string[] {
+export function exclusivasDe(resolver: Resolvedor): string[] {
   return VARIAVEIS_DO_CATALOGO.filter(
-    (v) => v.disponivelEm.includes(resolvedor) && v.disponivelEm.length < RESOLVEDORES.length,
+    (v) => v.disponivelEm.includes(resolver) && v.disponivelEm.length < RESOLVEDORES.length,
   ).map((v) => v.nome);
 }
 
-/** Uma linha da tabela de lacunas: onde a variável NÃO existe e o que acontece lá. */
 export interface Lacuna {
   variavel: string;
-  /** A fonte que NÃO tem regra para este nome. */
   fonte: Resolvedor;
-  /** O que o operador vê nessa fonte — medido no motor, não suposto. */
   efeito: string;
 }
 
-/**
- * TODA lacuna do produto, uma por par (variável, fonte). Mantida à mão de
- * propósito: o efeito é texto para humano.
- */
 export const LACUNAS_CONHECIDAS: readonly Lacuna[] = [
   {
     variavel: "saudacao",
@@ -350,17 +300,11 @@ export const LACUNAS_CONHECIDAS: readonly Lacuna[] = [
   },
 ];
 
-/** Um token que existe em mais de uma fonte com SIGNIFICADOS diferentes. */
 export interface SentidoDivergente {
   variavel: string;
-  /** O que o token quer dizer em cada fonte que o conhece. */
   sentidoPorFonte: Partial<Record<Resolvedor, string>>;
 }
 
-/**
- * As armadilhas de significado — o caso em que a variável EXISTE nas duas pontas
- * e devolve dados diferentes. É pior que a lacuna:
- */
 export const SENTIDOS_DIVERGENTES: readonly SentidoDivergente[] = [
   {
     variavel: "lead.*",
@@ -373,19 +317,12 @@ export const SENTIDOS_DIVERGENTES: readonly SentidoDivergente[] = [
   },
 ];
 
-/** Uma fonte cujo vocabulário NÃO é uma lista fechada — declarada, não escondida. */
 export interface VocabularioAberto {
   arquivo: string;
-  /** O que ele aceita hoje, em uma frase. */
   dialeto: string;
-  /** Por que não cabe no catálogo como lista fechada. */
   motivo: string;
 }
 
-/**
- * O que este catálogo NÃO enumera, e por quê. São três naturezas diferentes: a
- * proposta tem vocabulário próprio;
- */
 export const VOCABULARIOS_ABERTOS: readonly VocabularioAberto[] = [
   {
     arquivo: "lib/propostas/documento/variaveis.ts",

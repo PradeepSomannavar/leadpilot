@@ -18,11 +18,11 @@ function sql(query: string): string {
   ).trim();
 }
 
-function linhas(query: string): string[] {
+function rows(query: string): string[] {
   return sql(query).split("\n").map((l) => l.trim()).filter((l) => l !== "");
 }
 
-/** Toda tabela de `public` que tem a coluna `organization_id`. */
+
 const TENANT_AWARE = `
   select c.relname
     from pg_class c
@@ -32,26 +32,26 @@ const TENANT_AWARE = `
    order by c.relname
 `;
 
-describe("completude: nenhuma tabela tenant-aware sem RLS", () => {
-  it("a varredura enxerga tabelas (guarda de vacuidade)", () => {
-    // Sem este caso, um `where` que não casa nada devolve lista vazia e o teste
-    // abaixo passa medindo o vácuo — o modo de falha que esta base já pagou.
-    expect(linhas(TENANT_AWARE).length).toBeGreaterThan(30);
+describe("completeness: no tenant-aware table without RLS", () => {
+  it("the scan sees tables (vacuity guard)", () => {
+
+
+    expect(rows(TENANT_AWARE).length).toBeGreaterThan(30);
   });
 
-  it("toda tabela com organization_id tem row level security LIGADA", () => {
-    const sem = linhas(`${TENANT_AWARE.replace("order by c.relname", "")}
+  it("every table with organization_id has row level security ON", () => {
+    const without = rows(`${TENANT_AWARE.replace("order by c.relname", "")}
       and c.relrowsecurity = false order by c.relname`);
     expect(
-      sem,
+      without,
       "Tabela com `organization_id` e SEM RLS: o service role a alcança e o " +
         "PostgREST também, com a anon key + o JWT de qualquer usuário logado. " +
         "Acrescente `alter table ... enable row level security` na migration.",
     ).toEqual([]);
   });
 
-  it("toda tabela com organization_id tem ao menos UMA policy", () => {
-    const sem = linhas(`
+  it("every table with organization_id has at least ONE policy", () => {
+    const without = rows(`
       select c.relname
         from pg_class c
         join pg_namespace n on n.oid = c.relnamespace
@@ -61,11 +61,11 @@ describe("completude: nenhuma tabela tenant-aware sem RLS", () => {
          and not exists (select 1 from pg_policies p
                           where p.schemaname = 'public' and p.tablename = c.relname)
        order by c.relname`);
-    expect(sem).toEqual([]);
+    expect(without).toEqual([]);
   });
 
-  it("nenhuma tabela de agenda é alcançável por `anon`", () => {
-    const alcancaveis = linhas(`
+  it("no schedule table is reachable by `anon`", () => {
+    const alcancaveis = rows(`
       select c.relname
         from pg_class c
         join pg_namespace n on n.oid = c.relnamespace

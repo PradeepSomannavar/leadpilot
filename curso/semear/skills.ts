@@ -1,19 +1,16 @@
-/** Semente do módulo "Skills" (Agente de IA › Ver tudo em IA › Skills). */
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 
-const versaoId = (n: number) => `d1180000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const DIA = 24 * 60;
+const versionId = (n: number) => `d1180000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const DAY = 24 * 60;
 
-const AGENDAMENTO = "agendamento";
-const OBJECAO = "objecao-preco";
-const PREPARO_PT = "preparo-primeira-consulta";
+const APPOINTMENT = "agendamento";
+const OBJECTION = "objecao-preco";
+const PREPARATION_PT = "preparo-primeira-consulta";
 
-/** Etiqueta de CONTATO que a base grava (sem tradução) na Mariana Souza. */
-const ETIQUETA_DA_BASE = "primeira-consulta";
+const BASE_TAG = "primeira-consulta";
 
-/** Corpo da skill enviada pela clínica: uma linha por entrada do catálogo de espanhol. */
-const CORPO_PREPARO = [
+const PREPARATION_BODY = [
   "# Preparo para a primeira consulta",
   "",
   "## Quando usar",
@@ -32,7 +29,7 @@ const CORPO_PREPARO = [
   "- Não dê orientação de saúde: isso é com o profissional, na consulta.",
 ];
 
-const PALAVRAS_PREPARO = [
+const PREPARATION_WORDS = [
   "primeira consulta",
   "primeira vez",
   "o que levar",
@@ -41,105 +38,96 @@ const PALAVRAS_PREPARO = [
   "convênio",
 ];
 
-/** Palavras-chave que a clínica acrescentou à sua cópia de `agendamento`. */
-const PALAVRAS_DA_CLINICA = ["avaliação", "encaixe"];
+const CLINIC_WORDS = ["avaliação", "encaixe"];
 
 type Matcher = { any_keywords: string[]; probe_keywords?: string[]; any_tags?: string[] };
-type VersaoDePlataforma = { id: string; description: string; body: string; matcher: Matcher; created_at: string };
+type PlatformVersion = { id: string; description: string; body: string; matcher: Matcher; created_at: string };
 
 export async function semear(c: Contexto) {
   const { db, org } = c;
-  const preparo = demo(PREPARO_PT);
+  const preparation = demo(PREPARATION_PT);
 
-  // 1) Limpeza: só as skills que este módulo semeia ou que as lições gravam pela tela.
-  //    O nome em PT e o traduzido entram os dois, para a troca de idioma não deixar resto.
-  const NOMES = [...new Set([AGENDAMENTO, OBJECAO, PREPARO_PT, preparo])];
+  const NAMES = [...new Set([APPOINTMENT, OBJECTION, PREPARATION_PT, preparation])];
   semErro(
-    await db.from("skill_pointers").delete().eq("organization_id", org).in("name", NOMES),
+    await db.from("skill_pointers").delete().eq("organization_id", org).in("name", NAMES),
     "apagar ponteiros de skill da organização",
   );
   semErro(
-    await db.from("skill_versions").delete().eq("organization_id", org).in("name", NOMES),
+    await db.from("skill_versions").delete().eq("organization_id", org).in("name", NAMES),
     "apagar versões de skill da organização",
   );
 
-  // 2) A versão de plataforma ATUAL de `agendamento` e uma ANTERIOR a ela (o baseline
-  //    grava as três publicações do catálogo; só a última recebe o ponteiro).
-  const ponteiro = exigir(
-    await db.from("skill_pointers").select("version_id").is("organization_id", null).eq("name", AGENDAMENTO).maybeSingle(),
+  const pointer = exigir(
+    await db.from("skill_pointers").select("version_id").is("organization_id", null).eq("name", APPOINTMENT).maybeSingle(),
     "ponteiro de plataforma de agendamento",
   ) as { version_id: string };
-  const versoes = exigir(
+  const versions = exigir(
     await db
       .from("skill_versions")
       .select("id, description, body, matcher, created_at")
       .is("organization_id", null)
-      .eq("name", AGENDAMENTO)
+      .eq("name", APPOINTMENT)
       .order("created_at", { ascending: true }),
     "versões de plataforma de agendamento",
-  ) as VersaoDePlataforma[];
-  const antiga = versoes.find((v) => v.id !== ponteiro.version_id);
-  if (!antiga) {
+  ) as PlatformVersion[];
+  const old = versions.find((v) => v.id !== pointer.version_id);
+  if (!old) {
     throw new Error(
       "o catálogo não tem versão anterior de 'agendamento' — o aviso de versão nova não tem como aparecer nesta instalação",
     );
   }
-  // A lição de instalar precisa de `objecao-preco` no catálogo: sem ela, falha aqui, alto.
   exigir(
-    await db.from("skill_pointers").select("name").is("organization_id", null).eq("name", OBJECAO).maybeSingle(),
+    await db.from("skill_pointers").select("name").is("organization_id", null).eq("name", OBJECTION).maybeSingle(),
     "ponteiro de plataforma de objecao-preco",
   );
 
-  // 3) `agendamento`: a cópia instalada (texto da versão antiga do catálogo) e a edição
-  //    da clínica, que acrescentou palavras-chave. O ponteiro aponta para a edição.
-  const palavrasDaClinica = PALAVRAS_DA_CLINICA.map((p) => demo(p));
-  const instalada = ha(60 * DIA);
-  const editada = ha(15 * DIA);
+  const wordsOfClinic = CLINIC_WORDS.map((p) => demo(p));
+  const installed = ha(60 * DAY);
+  const edited = ha(15 * DAY);
   semErro(
     await db.from("skill_versions").insert([
       {
-        id: versaoId(1),
+        id: versionId(1),
         organization_id: org,
-        name: AGENDAMENTO,
-        description: antiga.description,
-        body: antiga.body,
-        matcher: antiga.matcher,
+        name: APPOINTMENT,
+        description: old.description,
+        body: old.body,
+        matcher: old.matcher,
         manifest: [],
-        forked_from_version_id: antiga.id,
-        created_at: instalada,
+        forked_from_version_id: old.id,
+        created_at: installed,
       },
       {
-        id: versaoId(2),
+        id: versionId(2),
         organization_id: org,
-        name: AGENDAMENTO,
-        description: antiga.description,
-        body: antiga.body,
-        matcher: { ...antiga.matcher, any_keywords: [...antiga.matcher.any_keywords, ...palavrasDaClinica] },
+        name: APPOINTMENT,
+        description: old.description,
+        body: old.body,
+        matcher: { ...old.matcher, any_keywords: [...old.matcher.any_keywords, ...wordsOfClinic] },
         manifest: [],
-        forked_from_version_id: antiga.id,
-        created_at: editada,
+        forked_from_version_id: old.id,
+        created_at: edited,
       },
-      // 4) A skill que a clínica escreveu e enviou num .zip (sem arquivos de pacote).
       {
-        id: versaoId(3),
+        id: versionId(3),
         organization_id: org,
-        name: preparo,
+        name: preparation,
         description: demo(
           "Orienta o paciente sobre como se preparar para a primeira consulta: o que levar, a que horas chegar e o que não precisa fazer.",
         ),
-        body: CORPO_PREPARO.map((linha) => (linha === "" ? "" : demo(linha))).join("\n") + "\n",
-        matcher: { any_keywords: PALAVRAS_PREPARO.map((p) => demo(p)), any_tags: [ETIQUETA_DA_BASE] },
+        body: PREPARATION_BODY.map((row) => (row === "" ? "" : demo(row))).join("\n") + "\n",
+        matcher: { any_keywords: PREPARATION_WORDS.map((p) => demo(p)), any_tags: [BASE_TAG] },
         manifest: [],
         forked_from_version_id: null,
-        created_at: ha(25 * DIA),
+        created_at: ha(25 * DAY),
       },
     ]),
     "versões de skill da clínica",
   );
   semErro(
     await db.from("skill_pointers").insert([
-      { organization_id: org, name: AGENDAMENTO, version_id: versaoId(2), updated_at: editada },
-      { organization_id: org, name: preparo, version_id: versaoId(3), updated_at: ha(25 * DIA) },
+      { organization_id: org, name: APPOINTMENT, version_id: versionId(2), updated_at: edited },
+      { organization_id: org, name: preparation, version_id: versionId(3), updated_at: ha(25 * DAY) },
     ]),
     "ponteiros de skill da clínica",
   );

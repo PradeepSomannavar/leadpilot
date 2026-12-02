@@ -21,9 +21,9 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "eu"
 
 import { useContinuarPorOutroNumero } from "./useContinuarPorOutroNumero";
 
-const conflito = () => new ApiError(409, "conflict", undefined, "req-1");
+const conflict = () => new ApiError(409, "conflict", undefined, "req-1");
 
-function montar() {
+function build() {
   const qc = new QueryClient();
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
@@ -31,14 +31,14 @@ function montar() {
   return renderHook(() => useContinuarPorOutroNumero(), { wrapper });
 }
 
-async function continuar() {
-  const { result } = montar();
+async function proceed() {
+  const { result } = build();
   result.current.mutate({ contact_id: "c1", channel_session_id: "b" });
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   return result.current.data;
 }
 
-describe("useContinuarPorOutroNumero", () => {
+describe("continue on another number hook", () => {
   beforeEach(() => {
     post.mockReset();
     get.mockReset();
@@ -47,9 +47,9 @@ describe("useContinuarPorOutroNumero", () => {
     post.mockResolvedValueOnce({ data: { conversation_id: "conv-b" } });
   });
 
-  it("abre a conversa no número escolhido e assume", async () => {
+  it("opens the conversation on the chosen number and claims it", async () => {
     post.mockResolvedValueOnce({});
-    expect(await continuar()).toBe("conv-b");
+    expect(await proceed()).toBe("conv-b");
     expect(post.mock.calls[0]).toEqual([
       "/api/v1/conversations/open-with-contact",
       { contact_id: "c1", channel_session_id: "b" },
@@ -58,27 +58,27 @@ describe("useContinuarPorOutroNumero", () => {
     expect(toast.success).toHaveBeenCalled();
   });
 
-  it("409 com a conversa já sendo sua: segue sem aviso de conflito", async () => {
-    post.mockRejectedValueOnce(conflito());
+  it("409 when the conversation is already yours proceeds without a conflict notice", async () => {
+    post.mockRejectedValueOnce(conflict());
     get.mockResolvedValueOnce({ data: { assigned_to_user_id: "eu", assigned_to_user_name: "Me" } });
-    expect(await continuar()).toBe("conv-b");
+    expect(await proceed()).toBe("conv-b");
     expect(toast.success).toHaveBeenCalled();
     expect(toast.info).not.toHaveBeenCalled();
   });
 
-  it("409 com dono alheio: abre sem roubar e diz com quem está", async () => {
-    post.mockRejectedValueOnce(conflito());
+  it("409 with another owner opens without stealing and says who owns it", async () => {
+    post.mockRejectedValueOnce(conflict());
     get.mockResolvedValueOnce({ data: { assigned_to_user_id: "outra", assigned_to_user_name: "Ana" } });
-    expect(await continuar()).toBe("conv-b");
+    expect(await proceed()).toBe("conv-b");
     expect(toast.info).toHaveBeenCalledWith(expect.stringContaining("Ana"));
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("claim falha por outro motivo: a conversa já aberta ainda é mostrada, com o erro", async () => {
-    const erro = new ApiError(500, "internal_error", undefined, "req-2");
-    post.mockRejectedValueOnce(erro);
-    expect(await continuar()).toBe("conv-b");
-    expect(showApiError).toHaveBeenCalledWith(erro);
+  it("claim fails for another reason: still shows the already-open conversation and error", async () => {
+    const error = new ApiError(500, "internal_error", undefined, "req-2");
+    post.mockRejectedValueOnce(error);
+    expect(await proceed()).toBe("conv-b");
+    expect(showApiError).toHaveBeenCalledWith(error);
     expect(toast.success).not.toHaveBeenCalled();
   });
 });

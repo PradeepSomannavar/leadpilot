@@ -1,16 +1,13 @@
-/** Semente do módulo "Produtos" (CRM › Ver tudo em CRM › Produtos). */
 import { deflateSync } from "node:zlib";
 
 import { type Contexto, semErro } from "../semear-demonstracao";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 
-const produtoId = (n: number) => `d1070000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const fotoId = (n: number) => `d1070100-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const productId = (n: number) => `d1070000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const photoId = (n: number) => `d1070100-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-/** Códigos que as lições criam pela tela: limpos aqui para cada lição partir do mesmo estado. */
-const CRIADAS_NAS_LICOES = ["FIS-FAIXA"];
+const CREATED_IN_LESSONS = ["FIS-FAIXA"];
 
-// ---------- fotos: PNG RGB desenhado à mão, sem dependência ----------
 
 function crc32(buf: Buffer) {
   let c = ~0;
@@ -20,64 +17,59 @@ function crc32(buf: Buffer) {
   }
   return ~c >>> 0;
 }
-function bloco(tipo: string, dados: Buffer) {
-  const corpo = Buffer.concat([Buffer.from(tipo, "ascii"), dados]);
-  const tam = Buffer.alloc(4), crc = Buffer.alloc(4);
-  tam.writeUInt32BE(dados.length);
-  crc.writeUInt32BE(crc32(corpo));
-  return Buffer.concat([tam, corpo, crc]);
+function block(type: string, dataLocal: Buffer) {
+  const body = Buffer.concat([Buffer.from(type, "ascii"), dataLocal]);
+  const size = Buffer.alloc(4), crc = Buffer.alloc(4);
+  size.writeUInt32BE(dataLocal.length);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([size, body, crc]);
 }
-/** Letras 5x7 só das que o rótulo usa. */
-const FONTE: Record<string, string[]> = {
+const SOURCE: Record<string, string[]> = {
   W: ["10001", "10001", "10001", "10101", "10101", "11011", "10001"],
   H: ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
   E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
   Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
 };
-type Cor = readonly [number, number, number];
+type Color = readonly [number, number, number];
 
-/**
- * Pote de whey, 360x360. `frente`: rótulo baunilha com "WHEY"; senão o verso, com
- * a tabela nutricional em linhas cinza. Fundo claro, como foto de catálogo.
- */
-function poteDeWheyPng(frente: boolean) {
+function wheyJarPng(front: boolean) {
   const L = 360, A = 360;
-  const FUNDO: Cor = frente ? [244, 240, 232] : [236, 241, 238];
-  const POTE: Cor = [252, 252, 250], CONTORNO: Cor = [196, 200, 198];
-  const TAMPA: Cor = [47, 125, 109], ROTULO: Cor = [233, 199, 128], BRANCO: Cor = [255, 255, 255];
-  const CINZA: Cor = [150, 156, 154], SOMBRA: Cor = frente ? [226, 221, 211] : [218, 225, 221];
-  const px: Cor[][] = Array.from({ length: A }, () => Array.from({ length: L }, () => FUNDO));
-  const retangulo = (x0: number, y0: number, x1: number, y1: number, cor: Cor, raio = 0) => {
+  const BACKGROUND: Color = front ? [244, 240, 232] : [236, 241, 238];
+  const JAR: Color = [252, 252, 250], OUTLINE: Color = [196, 200, 198];
+  const LID: Color = [47, 125, 109], LABEL: Color = [233, 199, 128], WHITE: Color = [255, 255, 255];
+  const GRAY: Color = [150, 156, 154], SHADOW: Color = front ? [226, 221, 211] : [218, 225, 221];
+  const px: Color[][] = Array.from({ length: A }, () => Array.from({ length: L }, () => BACKGROUND));
+  const rectangle = (x0: number, y0: number, x1: number, y1: number, color: Color, radius = 0) => {
     for (let y = y0; y < y1; y++)
       for (let x = x0; x < x1; x++) {
-        const dx = Math.max(x0 + raio - x, 0, x - (x1 - 1 - raio));
-        const dy = Math.max(y0 + raio - y, 0, y - (y1 - 1 - raio));
-        if (dx * dx + dy * dy <= raio * raio) px[y]![x] = cor;
+        const dx = Math.max(x0 + radius - x, 0, x - (x1 - 1 - radius));
+        const dy = Math.max(y0 + radius - y, 0, y - (y1 - 1 - radius));
+        if (dx * dx + dy * dy <= radius * radius) px[y]![x] = color;
       }
   };
-  retangulo(96, 300, 264, 318, SOMBRA, 9); // sombra no chão
-  retangulo(98, 112, 262, 306, CONTORNO, 18);
-  retangulo(101, 115, 259, 303, POTE, 16);
-  retangulo(108, 70, 252, 118, TAMPA, 8);
-  retangulo(101, 160, 259, 262, ROTULO);
-  if (frente) {
-    const escala = 6, texto = "WHEY";
-    let x0 = Math.round((L - (texto.length * 6 * escala - escala)) / 2);
-    for (const letra of texto) {
-      FONTE[letra]?.forEach((linha, gy) =>
-        [...linha].forEach((b, gx) => {
-          if (b === "1") retangulo(x0 + gx * escala, 190 + gy * escala, x0 + (gx + 1) * escala, 190 + (gy + 1) * escala, BRANCO);
+  rectangle(96, 300, 264, 318, SHADOW, 9);
+  rectangle(98, 112, 262, 306, OUTLINE, 18);
+  rectangle(101, 115, 259, 303, JAR, 16);
+  rectangle(108, 70, 252, 118, LID, 8);
+  rectangle(101, 160, 259, 262, LABEL);
+  if (front) {
+    const scale = 6, text = "WHEY";
+    let x0 = Math.round((L - (text.length * 6 * scale - scale)) / 2);
+    for (const letter of text) {
+      SOURCE[letter]?.forEach((row, gy) =>
+        [...row].forEach((b, gx) => {
+          if (b === "1") rectangle(x0 + gx * scale, 190 + gy * scale, x0 + (gx + 1) * scale, 190 + (gy + 1) * scale, WHITE);
         }),
       );
-      x0 += 6 * escala;
+      x0 += 6 * scale;
     }
   } else {
-    retangulo(120, 172, 240, 250, BRANCO, 4);
-    for (let i = 0; i < 6; i++) retangulo(130, 182 + i * 11, i % 2 ? 200 : 228, 186 + i * 11, CINZA);
+    rectangle(120, 172, 240, 250, WHITE, 4);
+    for (let i = 0; i < 6; i++) rectangle(130, 182 + i * 11, i % 2 ? 200 : 228, 186 + i * 11, GRAY);
   }
-  const linhas = px.map((linha) => {
+  const rows = px.map((row) => {
     const b = Buffer.alloc(1 + L * 3);
-    linha.forEach((cor, x) => b.set(cor, 1 + x * 3));
+    row.forEach((color, x) => b.set(color, 1 + x * 3));
     return b;
   });
   const ihdr = Buffer.alloc(13);
@@ -86,13 +78,12 @@ function poteDeWheyPng(frente: boolean) {
   ihdr.set([8, 2, 0, 0, 0], 8);
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    bloco("IHDR", ihdr),
-    bloco("IDAT", deflateSync(Buffer.concat(linhas))),
-    bloco("IEND", Buffer.alloc(0)),
+    block("IHDR", ihdr),
+    block("IDAT", deflateSync(Buffer.concat(rows))),
+    block("IEND", Buffer.alloc(0)),
   ]);
 }
 
-// ---------- o catálogo ----------
 
 type Item = {
   n: number;
@@ -101,15 +92,13 @@ type Item = {
   descricao?: string;
   marca?: string;
   categoria: string;
-  /** Reais, com centavos. */
   preco: number;
   custo?: number;
-  /** `null` = sem controle de estoque (serviço, sob encomenda). */
   estoque: number | null;
   ativo?: boolean;
 };
 
-const CATALOGO: Item[] = [
+const CATALOG: Item[] = [
   {
     n: 1, codigo: "FIS-AVAL", nome: "Avaliação fisioterapêutica", categoria: "Fisioterapia", preco: 180, estoque: null,
     descricao: "Primeira consulta com o fisioterapeuta, com testes de postura e de movimento. Dura cerca de 50 minutos.",
@@ -151,58 +140,57 @@ const CATALOGO: Item[] = [
   },
 ];
 
-/** O whey: as duas fotos, a frente primeiro (é a capa). */
-const FOTOS_DO_WHEY = [
-  { arquivo: `${fotoId(1)}.png`, frente: true },
-  { arquivo: `${fotoId(2)}.png`, frente: false },
+const WHEY_PHOTOS = [
+  { arquivo: `${photoId(1)}.png`, frente: true },
+  { arquivo: `${photoId(2)}.png`, frente: false },
 ];
 
-const centavos = (reais: number) => Math.round(reais * 100);
+const cents = (reais: number) => Math.round(reais * 100);
 
 export async function semear(c: Contexto) {
   const { db, org } = c;
 
-  const { data: organizacao } = await db.from("organizations").select("currency").eq("id", org).maybeSingle();
-  const moeda = (organizacao as { currency?: string | null } | null)?.currency || "BRL";
+  const { data: organization } = await db.from("organizations").select("currency").eq("id", org).maybeSingle();
+  const currency = (organization as { currency?: string | null } | null)?.currency || "BRL";
 
   semErro(
-    await db.from("catalog_products").delete().eq("organization_id", org).in("id", CATALOGO.map((p) => produtoId(p.n))),
+    await db.from("catalog_products").delete().eq("organization_id", org).in("id", CATALOG.map((p) => productId(p.n))),
     "limpar produtos do módulo",
   );
   semErro(
-    await db.from("catalog_products").delete().eq("organization_id", org).in("codigo", CRIADAS_NAS_LICOES),
+    await db.from("catalog_products").delete().eq("organization_id", org).in("codigo", CREATED_IN_LESSONS),
     "limpar produtos criados nas lições",
   );
 
-  const whey = produtoId(7);
-  const caminhoDaFoto = (arquivo: string) => `${org}/${whey}/${arquivo}`;
-  for (const { arquivo, frente } of FOTOS_DO_WHEY) {
+  const whey = productId(7);
+  const photoPath = (file: string) => `${org}/${whey}/${file}`;
+  for (const { arquivo: file, frente: front } of WHEY_PHOTOS) {
     semErro(
       await db.storage
         .from("catalog-photos")
-        .upload(caminhoDaFoto(arquivo), poteDeWheyPng(frente), { contentType: "image/png", upsert: true }),
-      `subir a foto ${arquivo}`,
+        .upload(photoPath(file), wheyJarPng(front), { contentType: "image/png", upsert: true }),
+      `subir a foto ${file}`,
     );
   }
 
   semErro(
     await db.from("catalog_products").insert(
-      CATALOGO.map((p) => ({
-        id: produtoId(p.n),
+      CATALOG.map((p) => ({
+        id: productId(p.n),
         organization_id: org,
         codigo: p.codigo,
         nome: demo(p.nome),
         descricao: p.descricao ? demo(p.descricao) : null,
         marca: p.marca ? demo(p.marca) : null,
         categoria: demo(p.categoria),
-        preco_cents: centavos(p.preco),
-        moeda,
-        custo_cents: p.custo === undefined ? null : centavos(p.custo),
+        preco_cents: cents(p.preco),
+        moeda: currency,
+        custo_cents: p.custo === undefined ? null : cents(p.custo),
         controla_estoque: p.estoque !== null,
         quantidade: p.estoque ?? 0,
         ativo: p.ativo ?? true,
         origem: "manual",
-        fotos: p.n === 7 ? FOTOS_DO_WHEY.map((f) => caminhoDaFoto(f.arquivo)) : [],
+        fotos: p.n === 7 ? WHEY_PHOTOS.map((f) => photoPath(f.arquivo)) : [],
       })),
     ),
     "produtos do módulo",

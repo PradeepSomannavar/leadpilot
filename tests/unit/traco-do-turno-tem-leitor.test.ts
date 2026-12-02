@@ -9,44 +9,44 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { AI_TELEMETRY_RETENTION_DAYS: undefined } }));
 
 const { GET } = await import("@/app/api/v1/ai/turn-traces/route");
-const { COLUNAS_DO_TRACO, LIMITE_MAXIMO } =
+const { COLUNAS_DO_TRACO: COLUMNS_TRACO, LIMITE_MAXIMO: LIMIT_MAXIMUM } =
   await import("@/lib/agent-engine/agent/recibo-do-traco");
-const { JANELA_PADRAO_DIAS, janelaDaLeitura } = await import("@/lib/retencao/janela-do-traco");
+const { JANELA_PADRAO_DIAS: WINDOW_PATTERN_DAYS, janelaDaLeitura: windowOfReading } = await import("@/lib/retencao/janela-do-traco");
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "44444444-4444-4444-8444-444444444444";
-const CONTATO = "55555555-5555-4555-8555-555555555555";
+const CONVERSATION = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "55555555-5555-4555-8555-555555555555";
 const JOB = "66666666-6666-4666-8666-666666666666";
 
-type Chamada = { metodo: string; args: unknown[] };
+type Call = { metodo: string; args: unknown[] };
 
-/** Cliente Supabase de mentira: registra a cadeia e devolve as linhas pedidas. */
-function bancoFalso(linhas: Record<string, unknown>[] = []) {
-  const chamadas: Chamada[] = [];
-  const construtor: Record<string, unknown> = {};
+
+function databaseFalse(rows: Record<string, unknown>[] = []) {
+  const calls: Call[] = [];
+  const functionObjectnativecode: Record<string, unknown> = {};
   for (const metodo of ["select", "eq", "gte", "lt", "order", "limit"]) {
-    construtor[metodo] = (...args: unknown[]) => {
-      chamadas.push({ metodo, args });
-      return construtor;
+    functionObjectnativecode[metodo] = (...args: unknown[]) => {
+      calls.push({ metodo, args });
+      return functionObjectnativecode;
     };
   }
-  construtor.then = (resolve: (v: unknown) => unknown) =>
-    Promise.resolve({ data: linhas, error: null }).then(resolve);
-  const cliente = {
-    from: (tabela: string) => {
-      chamadas.push({ metodo: "from", args: [tabela] });
-      return construtor;
+  functionObjectnativecode.then = (resolve: (v: unknown) => unknown) =>
+    Promise.resolve({ data: rows, error: null }).then(resolve);
+  const customer = {
+    from: (table: string) => {
+      calls.push({ metodo: "from", args: [table] });
+      return functionObjectnativecode;
     },
   };
-  return { chamadas, cliente };
+  return { chamadas: calls, cliente: customer };
 }
 
-const chamadasDe = (chamadas: Chamada[], metodo: string) =>
-  chamadas.filter((c) => c.metodo === metodo);
-const argsDe = (chamadas: Chamada[], metodo: string) =>
-  chamadasDe(chamadas, metodo).map((c) => c.args);
+const callsOf = (calls: Call[], metodo: string) =>
+  calls.filter((c) => c.metodo === metodo);
+const argsOf = (calls: Call[], metodo: string) =>
+  callsOf(calls, metodo).map((c) => c.args);
 
-function sessao() {
+function session() {
   return {
     ok: true as const,
     user: { id: "11111111-1111-4111-8111-111111111111", idioma: "pt-BR" as const },
@@ -54,168 +54,168 @@ function sessao() {
   };
 }
 
-async function pedir(qs = "") {
+async function ask(qs = "") {
   return GET(new NextRequest(`http://localhost/api/v1/ai/turn-traces${qs}`));
 }
 
-const corpo = async (res: Response) =>
-  ((await res.json()) as { data: Record<string, unknown> }).data;
+const body = async (response: Response) =>
+  ((await response.json()) as { data: Record<string, unknown> }).data;
 
 beforeEach(() => {
-  vi.mocked(requireRole).mockResolvedValue(sessao() as never);
+  vi.mocked(requireRole).mockResolvedValue(session() as never);
 });
 
-describe("o leitor lê a organização da sessão", () => {
-  it("a query filtra organization_id pela sessão — nunca pelo pedido", async () => {
-    const { chamadas, cliente } = bancoFalso();
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+describe("the reader reads the session organization", () => {
+  it("the query filters organization_id by session — never by order", async () => {
+    const { chamadas: calls, cliente: customer } = databaseFalse();
+    vi.mocked(createClient).mockResolvedValue(customer as never);
 
-    const res = await pedir(`?conversation_id=${CONVERSA}`);
-    expect(res.status).toBe(200);
+    const response = await ask(`?conversation_id=${CONVERSATION}`);
+    expect(response.status).toBe(200);
 
-    expect(argsDe(chamadas, "from")).toEqual([["agent_turn_traces"]]);
-    expect(argsDe(chamadas, "eq")).toContainEqual(["organization_id", ORG_ID]);
-    // A query NÃO pede `select *`: a projeção é nominal (PII).
-    expect(argsDe(chamadas, "select")).toEqual([[COLUNAS_DO_TRACO]]);
+    expect(argsOf(calls, "from")).toEqual([["agent_turn_traces"]]);
+    expect(argsOf(calls, "eq")).toContainEqual(["organization_id", ORG_ID]);
+
+    expect(argsOf(calls, "select")).toEqual([[COLUMNS_TRACO]]);
   });
 
-  it("sem sessão, a resposta do portão sobe inteira (não consulta o banco)", async () => {
-    const negado = { ok: false as const, response: new Response("nope", { status: 403 }) };
-    vi.mocked(requireRole).mockResolvedValue(negado as never);
-    const { chamadas, cliente } = bancoFalso();
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+  it("without a session, the gate response goes up entirely (does not consult the bank)", async () => {
+    const denied = { ok: false as const, response: new Response("nope", { status: 403 }) };
+    vi.mocked(requireRole).mockResolvedValue(denied as never);
+    const { chamadas: calls, cliente: customer } = databaseFalse();
+    vi.mocked(createClient).mockResolvedValue(customer as never);
 
-    const res = await pedir();
-    expect(res.status).toBe(403);
-    expect(chamadasDe(chamadas, "from")).toHaveLength(0);
+    const response = await ask();
+    expect(response.status).toBe(403);
+    expect(callsOf(calls, "from")).toHaveLength(0);
   });
 });
 
-describe("os filtros da tela viram cláusulas", () => {
-  it("conversa, contato, job, status e tipo de execução", async () => {
-    const { chamadas, cliente } = bancoFalso();
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+describe("screen filters become clauses", () => {
+  it("conversation, contact, job, status and type of execution", async () => {
+    const { chamadas: calls, cliente: customer } = databaseFalse();
+    vi.mocked(createClient).mockResolvedValue(customer as never);
 
-    await pedir(
-      `?conversation_id=${CONVERSA}&contact_id=${CONTATO}&job_id=${JOB}&status=failed&tipo=previa&limite=10`,
+    await ask(
+      `?conversation_id=${CONVERSATION}&contact_id=${CONTACT}&job_id=${JOB}&status=failed&tipo=previa&limite=10`,
     );
 
-    const eqs = argsDe(chamadas, "eq");
-    expect(eqs).toContainEqual(["conversation_id", CONVERSA]);
-    expect(eqs).toContainEqual(["contact_id", CONTATO]);
+    const eqs = argsOf(calls, "eq");
+    expect(eqs).toContainEqual(["conversation_id", CONVERSATION]);
+    expect(eqs).toContainEqual(["contact_id", CONTACT]);
     expect(eqs).toContainEqual(["job_id", JOB]);
     expect(eqs).toContainEqual(["status", "failed"]);
-    // "previa" é `is_dry_run = true` na coluna — o vocabulário é da tela, não do banco.
+
     expect(eqs).toContainEqual(["is_dry_run", true]);
-    expect(argsDe(chamadas, "limit")).toEqual([[10]]);
-    expect(argsDe(chamadas, "order")).toEqual([["created_at", { ascending: false }]]);
+    expect(argsOf(calls, "limit")).toEqual([[10]]);
+    expect(argsOf(calls, "order")).toEqual([["created_at", { ascending: false }]]);
   });
 
-  it("tipo=real e tipo=previa não se confundem", async () => {
-    const { chamadas, cliente } = bancoFalso();
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
-    await pedir("?tipo=real");
-    expect(argsDe(chamadas, "eq")).toContainEqual(["is_dry_run", false]);
+  it("type=real and type=previous are not confused", async () => {
+    const { chamadas: calls, cliente: customer } = databaseFalse();
+    vi.mocked(createClient).mockResolvedValue(customer as never);
+    await ask("?tipo=real");
+    expect(argsOf(calls, "eq")).toContainEqual(["is_dry_run", false]);
   });
 });
 
-describe("o limite é validado — não é Number() solto", () => {
+describe("the limit is validated — Number() is not loose", () => {
   it.each(["0", "-5", "201", "abc", "1.5"])("limite=%s → 422", async (bruto) => {
-    const { cliente } = bancoFalso();
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+    const { cliente: customer } = databaseFalse();
+    vi.mocked(createClient).mockResolvedValue(customer as never);
 
-    const res = await pedir(`?limite=${bruto}`);
-    expect(res.status).toBe(422);
-    expect(LIMITE_MAXIMO).toBe(200);
+    const response = await ask(`?limite=${bruto}`);
+    expect(response.status).toBe(422);
+    expect(LIMIT_MAXIMUM).toBe(200);
   });
 
-  it("sem limite, o padrão é 50", async () => {
-    const { chamadas, cliente } = bancoFalso();
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
-    await pedir();
-    expect(argsDe(chamadas, "limit")).toEqual([[50]]);
+  it("no limit, default is 50", async () => {
+    const { chamadas: calls, cliente: customer } = databaseFalse();
+    vi.mocked(createClient).mockResolvedValue(customer as never);
+    await ask();
+    expect(argsOf(calls, "limit")).toEqual([[50]]);
   });
 });
 
-describe("a janela do leitor é a janela da poda", () => {
-  it("o padrão é o mesmo default de AI_TELEMETRY_RETENTION_DAYS (400)", async () => {
-    const { cliente } = bancoFalso();
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+describe("the reader's window is the pruning window", () => {
+  it("the default is the same default as AI_TELEMETRY_RETENTION_DAYS (400)", async () => {
+    const { cliente: customer } = databaseFalse();
+    vi.mocked(createClient).mockResolvedValue(customer as never);
 
-    const dados = await corpo(await pedir());
-    // 400 é RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO: o MESMO número que o cron
-    // passa para fn_expurgar_traco_do_turno_vencido.
-    expect(dados.retencao_dias).toBe(400);
-    expect(dados.truncado_pela_retencao).toBe(false);
-    expect((dados.janela as { dias: number }).dias).toBe(JANELA_PADRAO_DIAS);
+    const data = await body(await ask());
+
+
+    expect(data.retencao_dias).toBe(400);
+    expect(data.truncado_pela_retencao).toBe(false);
+    expect((data.janela as { dias: number }).dias).toBe(WINDOW_PATTERN_DAYS);
   });
 
-  it("pedir além da retenção é TRUNCADO e dito, não silenciado", async () => {
-    const { chamadas, cliente } = bancoFalso();
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+  it("asking beyond retention is TRUNCATED and said, not silenced", async () => {
+    const { chamadas: calls, cliente: customer } = databaseFalse();
+    vi.mocked(createClient).mockResolvedValue(customer as never);
 
-    const dados = await corpo(await pedir("?desde=2024-01-01"));
-    expect(dados.truncado_pela_retencao).toBe(true);
-    // A janela pedida começa em 2024 e a resposta começa no limite do que existe.
-    expect((dados.janela as { de: string }).de > "2024-01-01").toBe(true);
-    const [desde] = argsDe(chamadas, "gte")[0] as [string];
-    expect(desde > "2024-01-01").toBe(true);
+    const data = await body(await ask("?desde=2024-01-01"));
+    expect(data.truncado_pela_retencao).toBe(true);
+
+    expect((data.janela as { de: string }).de > "2024-01-01").toBe(true);
+    const [since] = argsOf(calls, "gte")[0] as [string];
+    expect(since > "2024-01-01").toBe(true);
   });
 
-  it("janelaDaLeitura é pura: mesma entrada, mesma saída", () => {
-    const agora = new Date("2026-10-26T12:00:00.000Z");
-    const a = janelaDaLeitura({}, 400, agora);
-    const b = janelaDaLeitura({}, 400, agora);
+  it("WindowOfReading is pure: same input, same output", () => {
+    const now = new Date("2026-10-26T12:00:00.000Z");
+    const a = windowOfReading({}, 400, now);
+    const b = windowOfReading({}, 400, now);
     expect(a).toEqual(b);
-    expect(a.dias).toBe(JANELA_PADRAO_DIAS);
-    // Pedir 10 dias atrás NÃO é truncado: está dentro dos 400.
-    expect(janelaDaLeitura({ desde: "2026-10-16" }, 400, agora).truncada).toBe(false);
-    // Pedir 500 dias atrás é.
-    expect(janelaDaLeitura({ desde: "2025-06-01" }, 400, agora).truncada).toBe(true);
+    expect(a.dias).toBe(WINDOW_PATTERN_DAYS);
+
+    expect(windowOfReading({ desde: "2026-10-16" }, 400, now).truncada).toBe(false);
+
+    expect(windowOfReading({ desde: "2025-06-01" }, 400, now).truncada).toBe(true);
   });
 });
 
-describe("o caso vazio DIZ por que está vazio", () => {
-  it("sem nenhum traço na janela: motivo nomeado, lista vazia e 200", async () => {
-    const { cliente } = bancoFalso([]);
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+describe("the empty case tells you why it is empty", () => {
+  it("with no dash in the window: named reason, empty list and 200", async () => {
+    const { cliente: customer } = databaseFalse([]);
+    vi.mocked(createClient).mockResolvedValue(customer as never);
 
-    const res = await pedir();
-    expect(res.status).toBe(200);
-    const dados = await corpo(res);
-    expect(dados.tracos).toEqual([]);
-    expect(dados.total).toBe(0);
-    expect(dados.motivo_do_vazio).toBe("nenhum_turno_na_janela");
+    const response = await ask();
+    expect(response.status).toBe(200);
+    const data = await body(response);
+    expect(data.tracos).toEqual([]);
+    expect(data.total).toBe(0);
+    expect(data.motivo_do_vazio).toBe("nenhum_turno_na_janela");
   });
 
-  it("janela truncada mas ainda consultável não afirma que houve expurgo", async () => {
-    const { cliente } = bancoFalso([]);
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+  it("Truncated but still consultable window does not state that there was a purge", async () => {
+    const { cliente: customer } = databaseFalse([]);
+    vi.mocked(createClient).mockResolvedValue(customer as never);
 
-    const dados = await corpo(await pedir("?desde=2023-01-01"));
-    expect(dados.motivo_do_vazio).toBe("nenhum_turno_na_janela");
+    const data = await body(await ask("?desde=2023-01-01"));
+    expect(data.motivo_do_vazio).toBe("nenhum_turno_na_janela");
   });
 
-  it("com traço, o motivo do vazio é nulo (o contrário também tem de ser medido)", async () => {
-    const { cliente } = bancoFalso([
+  it("with a dash, the reason for the void is null (the opposite must also be measured)", async () => {
+    const { cliente: customer } = databaseFalse([
       { id: "t1", status: "completed", created_at: "2026-10-26T10:00:00Z" },
     ]);
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+    vi.mocked(createClient).mockResolvedValue(customer as never);
 
-    const dados = await corpo(await pedir());
-    expect(dados.motivo_do_vazio).toBeNull();
-    expect(dados.total).toBe(1);
-    expect((dados.tracos as unknown[])[0]).toMatchObject({ id: "t1" });
+    const data = await body(await ask());
+    expect(data.motivo_do_vazio).toBeNull();
+    expect(data.total).toBe(1);
+    expect((data.tracos as unknown[])[0]).toMatchObject({ id: "t1" });
   });
 });
 
-describe("o leitor não inventa PII", () => {
-  it("a projeção é de METADADOS do turno — nenhuma coluna de texto de mensagem", () => {
-    // A projeção permanece fechada. Erros legados podem conter texto pessoal;
-    // os controles de conteúdo e JSON estão nos testes próprios do recibo.
-    expect(COLUNAS_DO_TRACO).toContain("ferramentas");
-    expect(COLUNAS_DO_TRACO).toContain("tokens_in");
-    expect(COLUNAS_DO_TRACO).toContain("created_at");
-    expect(COLUNAS_DO_TRACO).not.toMatch(/\bbody\b|message_body|conteudo|texto_da_mensagem/);
+describe("the reader does not invent PII", () => {
+  it("projection is shift METADATA — no message text columns", () => {
+
+
+    expect(COLUMNS_TRACO).toContain("ferramentas");
+    expect(COLUMNS_TRACO).toContain("tokens_in");
+    expect(COLUMNS_TRACO).toContain("created_at");
+    expect(COLUMNS_TRACO).not.toMatch(/\bbody\b|message_body|conteudo|texto_da_mensagem/);
   });
 });

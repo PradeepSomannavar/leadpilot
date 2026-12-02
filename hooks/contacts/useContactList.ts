@@ -16,15 +16,9 @@ interface ListResponse {
 
 export interface ContactListFilters {
   search?: string;
-  /** A etiqueta, ou VÁRIAS (#1274). */
   tag?: string | readonly string[];
-  /** E ou OU entre as etiquetas escolhidas (#1274). `e` e o padrao. */
   tagMode?: ModoDeEtiqueta;
   source?: string;
-  /**
-   * Só pessoais (spec 21, etapa 13): `true` lista SÓ pessoais, ausente/false
-   * exclui. Viaja como `?pessoais=true` — só o ligado viaja, como o `modo=ou`.
-   */
   pessoais?: boolean;
   order_by?: ContactOrderBy;
   order_dir?: "asc" | "desc";
@@ -38,16 +32,12 @@ export function useContactList(filters: ContactListFilters) {
     queryFn: async ({ pageParam }) => {
       const qs = new URLSearchParams();
       if (filters.search) qs.set("search", filters.search);
-      for (const marcador of marcadoresEscolhidos(
+      for (const marker of marcadoresEscolhidos(
         typeof filters.tag === "string" ? [filters.tag] : (filters.tag ?? []),
       ))
-        qs.append("tag", marcador);
-      // So `ou` viaja: `e` e o padrao, e um `&modo=e` colado num link de hoje
-      // mudaria a URL sem mudar o sentido do filtro.
+        qs.append("tag", marker);
       if (filters.tagMode === "ou") qs.set("modo", "ou");
       if (filters.source) qs.set("source", filters.source);
-      // Só o ligado viaja: desligado é o padrão do servidor, e um
-      // `&pessoais=false` colado num link de hoje mudaria a URL sem mudar nada.
       if (filters.pessoais) qs.set("pessoais", "true");
       if (filters.order_by) qs.set("order_by", filters.order_by);
       if (filters.order_dir) qs.set("order_dir", filters.order_dir);

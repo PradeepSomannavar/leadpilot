@@ -1,4 +1,4 @@
-/** Dados de exemplo enquanto a cadência só existe no front. */
+
 import type { Cadencia, ConfiguracaoDaCadencia } from "./tipos";
 
 export function configuracaoPadrao(): ConfiguracaoDaCadencia {
@@ -14,13 +14,13 @@ export function configuracaoPadrao(): ConfiguracaoDaCadencia {
 }
 
 export function cadenciaDeExemplo(): Cadencia {
-  const agora = new Date().toISOString();
+  const now = new Date().toISOString();
   return {
     id: "exemplo-papel-e-celulose",
     nome: "Pulp and paper — first outreach",
     status: "rascunho",
-    criadaEm: agora,
-    atualizadaEm: agora,
+    criadaEm: now,
+    atualizadaEm: now,
     configuracao: { ...configuracaoPadrao(), tagDoSegmento: "papel-e-celulose" },
     passos: [
       {

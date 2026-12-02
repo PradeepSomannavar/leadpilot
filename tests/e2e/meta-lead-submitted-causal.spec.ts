@@ -16,22 +16,21 @@ import { esperarARevelacao, expect, test, type APIRequestContext } from "./helpe
 const GRAPH_BASE = "http://127.0.0.1:3995";
 const DATASET_ID = `qa-dataset-${randomUUID()}`;
 const BEARER_SINTETICO = `qa-token-${randomUUID()}`;
-const SEGREDO_WAHA = `qa-hmac-${randomUUID()}-${randomUUID()}`;
+const SECRET_WAHA = `qa-hmac-${randomUUID()}-${randomUUID()}`;
 const TOKEN_WEBHOOK = `qa-causal-${randomUUID()}`;
-const NOME_SESSAO = `qa-causal-${randomUUID()}`;
+const NAME_SESSION = `qa-causal-${randomUUID()}`;
 const CONSUMIDOR = "conversoes.clique_meta";
 
-// Executa antes do beforeAll e antes de qualquer webhook/evento da spec.
 if (process.env.META_ADS_GRAPH_BASE_URL !== GRAPH_BASE)
   throw new Error("E2E causal recusado: destino Graph não é o receptor 127.0.0.1:3995");
 if (process.env.META_GRAPH_BASE_URL !== "http://127.0.0.1:9")
   throw new Error("E2E causal recusado: Graph do canal não está bloqueada em loopback");
 if (process.env.WAHA_WEBHOOK_REQUIRE_SIGNATURE !== "true")
   throw new Error("E2E causal exige assinatura WAHA no processo next start");
-const ambienteE2E = readFileSync(".env.e2e", "utf8");
+const environmentE2E = readFileSync(".env.e2e", "utf8");
 if (
   /^\s*(META_ADS_GRAPH_BASE_URL|META_GRAPH_BASE_URL|WAHA_WEBHOOK_REQUIRE_SIGNATURE)\s*=/m.test(
-    ambienteE2E,
+    environmentE2E,
   )
 )
   throw new Error(".env.e2e sobrescreveria a guarda Graph ou a assinatura no webServer");
@@ -47,14 +46,14 @@ const db = createClient<Database>(url, serviceRole, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-let ativacaoAlterada = false;
+let activationAmended = false;
 
 interface Creds {
   org_id: string;
   nascimento?: { pipeline_default_id: string };
 }
 
-interface Captura {
+interface Capture {
   method: string | undefined;
   path: string;
   bearerValido: boolean;
@@ -62,7 +61,7 @@ interface Captura {
   status: number;
 }
 
-interface Mensagem {
+interface Message {
   id: string;
   contact_id: string;
   conversation_id: string;
@@ -77,50 +76,50 @@ interface Lead {
   source_metadata: Record<string, unknown>;
 }
 
-const capturas: Captura[] = [];
-const respostasPlanejadas: number[] = [];
-let inicioCapturas = 0;
+const capturas: Capture[] = [];
+const responsesPlanejadas: number[] = [];
+let startCapturas = 0;
 let receptor: Server | undefined;
-let sessaoId: string | undefined;
-let conexaoId: string | undefined;
+let sessionId: string | undefined;
+let connectionId: string | undefined;
 let creds: Creds;
-const telefones = new Set<string>();
+const phones = new Set<string>();
 
-async function telefoneUnico(): Promise<string> {
-  for (let tentativa = 0; tentativa < 20; tentativa++) {
-    const numero = `55319${randomInt(60_000_000, 100_000_000)}`;
-    if (telefones.has(numero)) continue;
-    const { data, error } = await db
+async function phoneUnico(): Promise<string> {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const number = `55319${randomInt(60_000_000, 100_000_000)}`;
+    if (phones.has(number)) continue;
+    const { data: date, error } = await db
       .from("contacts")
       .select("id")
       .eq("organization_id", creds.org_id)
-      .in("phone_number", phoneLookupVariants(numero))
+      .in("phone_number", phoneLookupVariants(number))
       .limit(1);
     if (error) throw new Error(`verificar telefone sintético: ${error.message}`);
-    if (data?.length) continue;
-    telefones.add(numero);
-    return numero;
+    if (date?.length) continue;
+    phones.add(number);
+    return number;
   }
   throw new Error("não foi possível gerar telefone sintético livre no tenant E2E");
 }
 
-function mensagemWaha(
-  telefone: string,
+function messageWaha(
+  phoneLocal: string,
   externalId: string,
   adReply?: Record<string, unknown>,
   extra?: Record<string, unknown>,
 ) {
   return {
     event: "message",
-    session: NOME_SESSAO,
+    session: NAME_SESSION,
     payload: {
       id: externalId,
-      from: `${telefone}@c.us`,
+      from: `${phoneLocal}@c.us`,
       fromMe: false,
       body: `Olá, gostaria de informações (${externalId})`,
       timestamp: Math.floor(Date.now() / 1000),
       _data: {
-        notifyName: `Cliente causal ${telefone}`,
+        notifyName: `Cliente causal ${phoneLocal}`,
         ...(adReply
           ? { message: { extendedTextMessage: { contextInfo: { externalAdReply: adReply } } } }
           : {}),
@@ -130,57 +129,57 @@ function mensagemWaha(
   };
 }
 
-async function enviarWebhook(
+async function sendWebhook(
   request: APIRequestContext,
-  envelope: ReturnType<typeof mensagemWaha>,
-  assinatura: "valida" | "ausente" | "errada" = "valida",
+  envelope: ReturnType<typeof messageWaha>,
+  signature: "valida" | "ausente" | "errada" = "valida",
 ): Promise<number> {
   const body = JSON.stringify(envelope);
-  const hmac = createHmac("sha512", SEGREDO_WAHA).update(body, "utf8").digest("hex");
+  const hmac = createHmac("sha512", SECRET_WAHA).update(body, "utf8").digest("hex");
   const response = await request.post(`/api/v1/webhooks/waha/${TOKEN_WEBHOOK}`, {
     data: body,
     headers: {
       "content-type": "application/json",
-      ...(assinatura === "ausente"
+      ...(signature === "ausente"
         ? {}
-        : { "x-webhook-hmac": `sha512=${assinatura === "errada" ? "0".repeat(128) : hmac}` }),
+        : { "x-webhook-hmac": `sha512=${signature === "errada" ? "0".repeat(128) : hmac}` }),
     },
   });
   return response.status();
 }
 
-async function mensagens(externalId: string): Promise<Mensagem[]> {
-  const { data, error } = await db
+async function messages(externalId: string): Promise<Message[]> {
+  const { data: date, error } = await db
     .from("messages")
     .select("id,contact_id,conversation_id,created_at,metadata")
     .eq("organization_id", creds.org_id)
     .eq("external_id", externalId);
   if (error) throw new Error(`messages ${externalId}: ${error.message}`);
-  return (data ?? []) as Mensagem[];
+  return (date ?? []) as Message[];
 }
 
 async function leads(contactId: string): Promise<Lead[]> {
-  const { data, error } = await db
+  const { data: date, error } = await db
     .from("crm_leads")
     .select("id,contact_id,created_at,source_metadata")
     .eq("organization_id", creds.org_id)
     .eq("contact_id", contactId);
   if (error) throw new Error(`crm_leads ${contactId}: ${error.message}`);
-  return (data ?? []) as Lead[];
+  return (date ?? []) as Lead[];
 }
 
 async function ledger(leadId: string, eventName = "LeadSubmitted") {
-  const { data, error } = await db
+  const { data: date, error } = await db
     .from("ad_conversion_dispatches")
     .select("id,platform,event_name,status,event_id,reason,event_occurred_at")
     .eq("organization_id", creds.org_id)
     .eq("lead_id", leadId)
     .eq("event_name", eventName);
   if (error) throw new Error(`ledger ${leadId}: ${error.message}`);
-  return data ?? [];
+  return date ?? [];
 }
 
-interface CliqueRegistrado {
+interface ClickRegistered {
   id: string;
   contact_id: string;
   first_message_id: string;
@@ -191,35 +190,35 @@ interface CliqueRegistrado {
   event_id: string;
 }
 
-async function cliquesDaMensagem(messageId: string): Promise<CliqueRegistrado[]> {
-  const { data, error } = await db
+async function clicksOfMessage(messageId: string): Promise<ClickRegistered[]> {
+  const { data: date, error } = await db
     .from("meta_ctwa_click_dispatches" as never)
     .select("id,contact_id,first_message_id,ctwa_clid,captured_at,status,reason,event_id")
     .eq("organization_id", creds.org_id)
     .eq("first_message_id", messageId);
   if (error) throw new Error(`cliques ${messageId}: ${error.message}`);
-  return (data ?? []) as unknown as CliqueRegistrado[];
+  return (date ?? []) as unknown as ClickRegistered[];
 }
 
-async function cliquesDoContato(contactId: string): Promise<CliqueRegistrado[]> {
-  const { data, error } = await db
+async function clicksOfContact(contactId: string): Promise<ClickRegistered[]> {
+  const { data: date, error } = await db
     .from("meta_ctwa_click_dispatches" as never)
     .select("id,contact_id,first_message_id,ctwa_clid,captured_at,status,reason,event_id")
     .eq("organization_id", creds.org_id)
     .eq("contact_id", contactId);
   if (error) throw new Error(`cliques do contato ${contactId}: ${error.message}`);
-  return (data ?? []) as unknown as CliqueRegistrado[];
+  return (date ?? []) as unknown as ClickRegistered[];
 }
 
-async function eventos(leadId: string, eventType = "lead.created") {
-  const { data, error } = await db
+async function events(leadId: string, eventType = "lead.created") {
+  const { data: date, error } = await db
     .from("event_log")
     .select("id,event_type,entity_kind,entity_id,organization_id,payload,consumed_by,status")
     .eq("organization_id", creds.org_id)
     .eq("entity_id", leadId)
     .eq("event_type", eventType);
   if (error) throw new Error(`event_log ${leadId}: ${error.message}`);
-  return data ?? [];
+  return date ?? [];
 }
 
 async function drenar(request: APIRequestContext): Promise<void> {
@@ -229,7 +228,7 @@ async function drenar(request: APIRequestContext): Promise<void> {
   expect(response.status(), "cron local event-log-drain deve aceitar o secret sintético").toBe(200);
 }
 
-async function aguardarConsumo(
+async function waitConsumption(
   request: APIRequestContext,
   leadId: string,
   eventType = "lead.created",
@@ -237,9 +236,9 @@ async function aguardarConsumo(
   await expect
     .poll(
       async () => {
-        const rows = await eventos(leadId, eventType);
+        const rows = await events(leadId, eventType);
         if (rows.some((row) => row.consumed_by.includes(CONSUMIDOR))) return true;
-        await drenar(request); // rota real; jamais invoca diretamente o handler
+        await drenar(request);
         return false;
       },
       {
@@ -251,22 +250,22 @@ async function aguardarConsumo(
     .toBe(true);
 }
 
-async function nascer(
+async function be(
   request: APIRequestContext,
   adReply?: Record<string, unknown>,
   extra?: Record<string, unknown>,
   options: { aguardarConsumo?: boolean } = {},
 ) {
   const externalId = `qa-causal-${randomUUID()}`;
-  const envelope = mensagemWaha(await telefoneUnico(), externalId, adReply, extra);
-  expect(await enviarWebhook(request, envelope), `webhook ${externalId}`).toBe(200);
+  const envelope = messageWaha(await phoneUnico(), externalId, adReply, extra);
+  expect(await sendWebhook(request, envelope), `webhook ${externalId}`).toBe(200);
   await expect
-    .poll(async () => (await mensagens(externalId)).length, {
+    .poll(async () => (await messages(externalId)).length, {
       message: `mensagem ${externalId} não persistida`,
       timeout: 20_000,
     })
     .toBe(1);
-  const [message] = await mensagens(externalId);
+  const [message] = await messages(externalId);
   expect(message).toBeDefined();
   await expect
     .poll(async () => (await leads(message!.contact_id)).length, {
@@ -277,18 +276,18 @@ async function nascer(
   const [lead] = await leads(message!.contact_id);
   expect(lead).toBeDefined();
   if (options.aguardarConsumo !== false)
-    await aguardarConsumo(request, message!.id, "message.received");
+    await waitConsumption(request, message!.id, "message.received");
   return { envelope, externalId, message: message!, lead: lead! };
 }
 
-async function aguardarTentativaTransitoria(
+async function waitAttemptTransient(
   request: APIRequestContext,
   messageId: string,
 ): Promise<void> {
   await expect
     .poll(
       async () => {
-        const row = (await cliquesDaMensagem(messageId))[0];
+        const row = (await clicksOfMessage(messageId))[0];
         if (row?.status === "skipped" && row.reason === "nova_tentativa_agendada") return true;
         await drenar(request);
         return false;
@@ -302,29 +301,29 @@ async function aguardarTentativaTransitoria(
     .toBe(true);
 }
 
-function posts(eventId: string): Captura[] {
+function posts(eventId: string): Capture[] {
   return capturas.filter((c) => {
     if (!c.body || typeof c.body !== "object") return false;
-    const data = (c.body as { data?: Array<{ event_id?: string }> }).data;
-    return data?.[0]?.event_id === eventId;
+    const date = (c.body as { data?: Array<{ event_id?: string }> }).data;
+    return date?.[0]?.event_id === eventId;
   });
 }
 
-async function fecharReceptor(): Promise<void> {
+async function closeReceptor(): Promise<void> {
   if (!receptor?.listening) return;
-  await new Promise<void>((resolve, reject) =>
-    receptor!.close((error) => (error ? reject(error) : resolve())),
+  await new Promise<void>((resolves, reject) =>
+    receptor!.close((error) => (error ? reject(error) : resolves())),
   );
 }
 
-async function limparFixtures(): Promise<void> {
-  if (!creds?.org_id || !sessaoId) return;
+async function cleanFixtures(): Promise<void> {
+  if (!creds?.org_id || !sessionId) return;
   const org = creds.org_id;
   const { data: convs, error: convError } = await db
     .from("conversations")
     .select("id,contact_id")
     .eq("organization_id", org)
-    .eq("channel_session_id", sessaoId);
+    .eq("channel_session_id", sessionId);
   if (convError) throw convError;
   const contactIds = [...new Set((convs ?? []).map((c) => c.contact_id))];
   const convIds = (convs ?? []).map((c) => c.id);
@@ -350,7 +349,7 @@ async function limparFixtures(): Promise<void> {
     .from("messages")
     .select("id")
     .eq("organization_id", org)
-    .eq("channel_session_id", sessaoId);
+    .eq("channel_session_id", sessionId);
   if (msgError) throw msgError;
   const eventIds = [
     ...leadIds,
@@ -387,7 +386,7 @@ async function limparFixtures(): Promise<void> {
         .from("conversations")
         .delete()
         .eq("organization_id", org)
-        .eq("channel_session_id", sessaoId!),
+        .eq("channel_session_id", sessionId!),
     ...(contactIds.length
       ? [() => db.from("contacts").delete().eq("organization_id", org).in("id", contactIds)]
       : []),
@@ -396,16 +395,16 @@ async function limparFixtures(): Promise<void> {
         .from("channel_session_health")
         .delete()
         .eq("organization_id", org)
-        .eq("channel_session_id", sessaoId!),
-    () => db.from("channel_sessions").delete().eq("organization_id", org).eq("id", sessaoId!),
-    ...(conexaoId
+        .eq("channel_session_id", sessionId!),
+    () => db.from("channel_sessions").delete().eq("organization_id", org).eq("id", sessionId!),
+    ...(connectionId
       ? [
           () =>
             db
               .from("ad_platform_connections")
               .delete()
               .eq("organization_id", org)
-              .eq("id", conexaoId!),
+              .eq("id", connectionId!),
         ]
       : []),
   ];
@@ -415,11 +414,11 @@ async function limparFixtures(): Promise<void> {
   }
 }
 
-test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
+test.describe("LeadSubmitted causal by WAHA webhook", () => {
   test.describe.configure({ timeout: 90_000 });
 
   test.beforeEach(() => {
-    inicioCapturas = capturas.length;
+    startCapturas = capturas.length;
   });
 
   test.beforeAll(async () => {
@@ -427,15 +426,14 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
     if (!creds.org_id || !creds.nascimento?.pipeline_default_id)
       throw new Error("Rode os seeds E2E de credenciais e nascimento antes da spec causal");
 
-    // Uma conexão preexistente pode ser de outra suíte. Nunca a substituímos.
-    const { data: existente, error: existingError } = await db
+    const { data: existing, error: existingError } = await db
       .from("ad_platform_connections")
       .select("id")
       .eq("organization_id", creds.org_id)
       .eq("platform", "meta_ads")
       .maybeSingle();
     if (existingError) throw existingError;
-    if (existente)
+    if (existing)
       throw new Error("A organização E2E já tem conexão Meta; use banco descartável limpo");
 
     receptor = createServer(async (req, res) => {
@@ -449,9 +447,9 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
       try {
         body = JSON.parse(raw.toString("utf8"));
       } catch {
-        /* capturado como erro de contrato */
+        /* captured as a contract error */
       }
-      const status = valid && body !== null ? (respostasPlanejadas.shift() ?? 200) : 400;
+      const status = valid && body !== null ? (responsesPlanejadas.shift() ?? 200) : 400;
       capturas.push({
         method: req.method,
         path,
@@ -466,9 +464,9 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
           : '{"error":{"message":"falha sintética","code":2}}',
       );
     });
-    await new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolves, reject) => {
       receptor!.once("error", reject);
-      receptor!.listen(3995, "127.0.0.1", resolve);
+      receptor!.listen(3995, "127.0.0.1", resolves);
     });
     const address = receptor.address();
     if (
@@ -480,7 +478,7 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
       throw new Error("Receptor Graph não escuta no loopback autorizado");
 
     const { data: sessionSecret, error: secretError } = await db.rpc("fn_encrypt_oauth", {
-      plaintext: SEGREDO_WAHA,
+      plaintext: SECRET_WAHA,
     });
     if (secretError || !sessionSecret)
       throw new Error(`cifra local WAHA indisponível: ${secretError?.message ?? "vazia"}`);
@@ -488,7 +486,7 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
       .from("channel_sessions")
       .insert({
         organization_id: creds.org_id,
-        waha_session_name: NOME_SESSAO,
+        waha_session_name: NAME_SESSION,
         display_name: "Canal causal E2E",
         webhook_path_token: TOKEN_WEBHOOK,
         webhook_secret_encrypted: sessionSecret,
@@ -497,7 +495,7 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
       .single();
     if (sessionError || !session)
       throw new Error(`sessão WAHA E2E: ${sessionError?.message ?? "vazia"}`);
-    sessaoId = session.id;
+    sessionId = session.id;
 
     const { data: encryptedToken, error: tokenError } = await db.rpc("fn_encrypt_oauth", {
       plaintext: BEARER_SINTETICO,
@@ -511,14 +509,14 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
         platform: "meta_ads",
         dataset_id: DATASET_ID,
         access_token_encrypted: encryptedToken,
-        test_event_code: null, // o receptor é sintético; o ledger deve chegar a sent
+        test_event_code: null,
         enabled: true,
       } as never)
       .select("id")
       .single();
     if (connectionError || !connection)
       throw new Error(`conexão Graph E2E: ${connectionError?.message ?? "vazia"}`);
-    conexaoId = connection.id;
+    connectionId = connection.id;
 
     const { data: org, error: orgError } = await db
       .from("organizations")
@@ -534,23 +532,23 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
       throw new Error(
         "Organização E2E já tem LeadSubmitted causal ativo; use banco descartável limpo",
       );
-    const { error: ativacaoError } = await db.rpc(
+    const { error: activationError } = await db.rpc(
       "fn_definir_meta_lead_birth" as never,
       {
         p_org: creds.org_id,
         p_enabled: true,
       } as never,
     );
-    if (ativacaoError) throw new Error(`ativação causal E2E: ${ativacaoError.message}`);
-    ativacaoAlterada = true;
+    if (activationError) throw new Error(`ativação causal E2E: ${activationError.message}`);
+    activationAmended = true;
   });
 
   test.afterAll(async () => {
     try {
-      await limparFixtures();
+      await cleanFixtures();
     } finally {
       try {
-        if (ativacaoAlterada) {
+        if (activationAmended) {
           const { error } = await db.rpc(
             "fn_definir_meta_lead_birth" as never,
             {
@@ -561,24 +559,24 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
           if (error) throw new Error(`desativação causal E2E: ${error.message}`);
         }
       } finally {
-        await fecharReceptor();
+        await closeReceptor();
       }
     }
   });
 
   test.afterEach(async ({}, testInfo) => {
-    const recentes = capturas.slice(inicioCapturas);
-    respostasPlanejadas.length = 0;
+    const recentes = capturas.slice(startCapturas);
+    responsesPlanejadas.length = 0;
     await testInfo.attach("graph-local-sem-credencial.json", {
       body: Buffer.from(JSON.stringify(recentes, null, 2)),
       contentType: "application/json",
     });
-    for (const captura of recentes) {
-      expect(captura.method).toBe("POST");
-      expect(captura.path).toBe(`/${VERSAO_PADRAO_DA_GRAPH}/${DATASET_ID}/events`);
-      expect(captura.bearerValido, "somente o bearer sintético chega ao receptor").toBe(true);
-      expect(captura.status === 200 || captura.status === 503).toBe(true);
-      const body = captura.body as {
+    for (const capture of recentes) {
+      expect(capture.method).toBe("POST");
+      expect(capture.path).toBe(`/${VERSAO_PADRAO_DA_GRAPH}/${DATASET_ID}/events`);
+      expect(capture.bearerValido, "somente o bearer sintético chega ao receptor").toBe(true);
+      expect(capture.status === 200 || capture.status === 503).toBe(true);
+      const body = capture.body as {
         data?: Array<Record<string, unknown>>;
         test_event_code?: string;
       };
@@ -592,22 +590,22 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
     }
   });
 
-  test("CTWA assinado nasce e envia uma conversão com prova vinculada à mensagem", async ({
+  test("Signed CTWA is born and sends a conversion with proof linked to the message", async ({
     page,
     request,
   }, testInfo) => {
     const click = `ctwa-${randomUUID()}`;
     const adId = `ad-${randomUUID()}`;
-    const { externalId, message, lead } = await nascer(request, {
+    const { externalId, message, lead } = await be(request, {
       sourceType: "ad",
       ctwaClid: click,
       sourceId: adId,
     });
-    const [clique] = await cliquesDaMensagem(message.id);
-    expect(clique).toBeDefined();
-    const eventId = clique!.event_id;
+    const [clickLocal] = await clicksOfMessage(message.id);
+    expect(clickLocal).toBeDefined();
+    const eventId = clickLocal!.event_id;
     const proof = lead.source_metadata.meta_capi_lead_birth_v1 as Record<string, unknown>;
-    expect(await mensagens(externalId)).toHaveLength(1);
+    expect(await messages(externalId)).toHaveLength(1);
     expect(proof).toMatchObject({
       platform: "meta_ads",
       source_type: "ad",
@@ -619,7 +617,7 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
     expect((message.metadata.meta_ctwa_message_v1 as Record<string, unknown>).ctwa_clid).toBe(
       click,
     );
-    const eventRows = await eventos(lead.id);
+    const eventRows = await events(lead.id);
     expect(eventRows).toHaveLength(1);
     const [event] = eventRows;
     expect(event).toMatchObject({
@@ -629,22 +627,22 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
       organization_id: creds.org_id,
       payload: expect.objectContaining({ conversation_id: message.conversation_id }),
     });
-    const { data: arquivos, error: arquivoErro } = await db
+    const { data: files, error: fileError } = await db
       .from("webhook_events_log")
       .select("id,valid_signature")
       .eq("organization_id", creds.org_id)
       .eq("webhook_path_token", TOKEN_WEBHOOK)
       .eq("external_id", externalId);
-    if (arquivoErro) throw arquivoErro;
-    expect(arquivos).toHaveLength(1);
-    expect(arquivos?.[0]?.valid_signature).toBe(true);
+    if (fileError) throw fileError;
+    expect(files).toHaveLength(1);
+    expect(files?.[0]?.valid_signature).toBe(true);
     await expect
-      .poll(async () => (await cliquesDaMensagem(message.id))[0]?.status, {
+      .poll(async () => (await clicksOfMessage(message.id))[0]?.status, {
         message: `LeadSubmitted ${eventId} não chegou a sent`,
         timeout: 20_000,
       })
       .toBe("sent");
-    const rows = await cliquesDaMensagem(message.id);
+    const rows = await clicksOfMessage(message.id);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       event_id: eventId,
@@ -665,7 +663,7 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
     expect(body.data[0]).toMatchObject({
       event_name: "LeadSubmitted",
       event_id: eventId,
-      event_time: Math.floor(Date.parse(clique!.captured_at) / 1000),
+      event_time: Math.floor(Date.parse(clickLocal!.captured_at) / 1000),
       action_source: "business_messaging",
       messaging_channel: "whatsapp",
       user_data: expect.objectContaining({ ctwa_clid: click }),
@@ -679,15 +677,15 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
     }).from("honorarios_contratos").select("id")
       .eq("organization_id", creds.org_id).limit(0);
     mkdirSync("evidence/ctwa-3128", { recursive: true });
-    const ausenciaPath = "evidence/ctwa-3128/honorarios-ausente-postgrest.json";
-    writeFileSync(ausenciaPath, JSON.stringify({
+    const absencePath = "evidence/ctwa-3128/honorarios-ausente-postgrest.json";
+    writeFileSync(absencePath, JSON.stringify({
       run_id: process.env.GITHUB_RUN_ID ?? null,
       checkout_sha: process.env.GITHUB_SHA ?? null,
       observado_em: new Date().toISOString(),
       tabela: "honorarios_contratos", status: honorarios.status,
       error: honorarios.error,
     }, null, 2));
-    await testInfo.attach("honorarios-ausente-postgrest", { path: ausenciaPath, contentType: "application/json" });
+    await testInfo.attach("honorarios-ausente-postgrest", { path: absencePath, contentType: "application/json" });
     expect(honorarios.error).not.toBeNull();
     expect(["42P01", "PGRST205"]).toContain(honorarios.error?.code);
     const payload = await collectExportData({
@@ -702,144 +700,144 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
       captured_at: rows[0]!.captured_at,
       status: "sent",
     });
-    const copia = copiaDoTitular(payload, "BR");
-    expect(copia.meta_ctwa_click_dispatches).toEqual(payload.meta_ctwa_click_dispatches);
-    for (const campo of ["claim_token", "claimed_until", "detail", "first_message_id", "event_id"])
-      expect(payload.meta_ctwa_click_dispatches?.[0]).not.toHaveProperty(campo);
+    const copy = copiaDoTitular(payload, "BR");
+    expect(copy.meta_ctwa_click_dispatches).toEqual(payload.meta_ctwa_click_dispatches);
+    for (const field of ["claim_token", "claimed_until", "detail", "first_message_id", "event_id"])
+      expect(payload.meta_ctwa_click_dispatches?.[0]).not.toHaveProperty(field);
 
     await loginComoAdmin(page, lerCreds());
     await page.goto("/app/settings/conversoes");
-    const chave = page.getByRole("switch", { name: "Send LeadSubmitted to Meta for each CTWA click" });
-    await expect(chave).toBeChecked();
+    const key = page.getByRole("switch", { name: "Send LeadSubmitted to Meta for each CTWA click" });
+    await expect(key).toBeChecked();
     await page.getByRole("link", { name: "Submission history", exact: true }).click();
     await esperarARevelacao(page);
-    const historico = page.getByRole("main").getByTestId("historico-de-cliques-ctwa");
-    await expect(historico).toHaveCount(1);
-    await expect(historico).toBeVisible();
-    const linha = historico.locator("li").filter({ hasText: eventId });
-    await expect(linha).toHaveCount(1);
-    await linha.locator("summary").click();
-    await expect(linha).toContainText("Delivered");
-    await expect(linha.getByText(eventId, { exact: true })).toBeVisible();
+    const history = page.getByRole("main").getByTestId("historico-de-cliques-ctwa");
+    await expect(history).toHaveCount(1);
+    await expect(history).toBeVisible();
+    const rowLocal = history.locator("li").filter({ hasText: eventId });
+    await expect(rowLocal).toHaveCount(1);
+    await rowLocal.locator("summary").click();
+    await expect(rowLocal).toContainText("Delivered");
+    await expect(rowLocal.getByText(eventId, { exact: true })).toBeVisible();
     mkdirSync("evidence/ctwa-3128", { recursive: true });
     await page.screenshot({ path: "evidence/ctwa-3128/clique-entregue-conversoes.png", fullPage: true });
     await page.getByRole("link", { name: "Configuration", exact: true }).click();
-    await chave.click();
-    await expect(chave).not.toBeChecked();
-    await expect(chave).toBeEnabled();
+    await key.click();
+    await expect(key).not.toBeChecked();
+    await expect(key).toBeEnabled();
     await page.reload();
-    await expect(chave).not.toBeChecked();
+    await expect(key).not.toBeChecked();
     await page.getByRole("link", { name: "Submission history", exact: true }).click();
     await esperarARevelacao(page);
-    await expect(historico).toHaveCount(1);
-    await expect(historico).toBeVisible();
-    await expect(historico.locator("li").filter({ hasText: eventId })).toHaveCount(1);
+    await expect(history).toHaveCount(1);
+    await expect(history).toBeVisible();
+    await expect(history.locator("li").filter({ hasText: eventId })).toHaveCount(1);
     await page.screenshot({ path: "evidence/ctwa-3128/envio-desligado-conserva-historico.png", fullPage: true });
     await page.getByRole("link", { name: "Configuration", exact: true }).click();
-    await chave.click();
-    await expect(chave).toBeChecked();
-    await expect(chave).toBeEnabled();
+    await key.click();
+    await expect(key).toBeChecked();
+    await expect(key).toBeEnabled();
     await page.reload();
-    await expect(chave).toBeChecked();
+    await expect(key).toBeChecked();
   });
 
-  test("mensagem comum cria lead, mas nenhuma conversão", async ({ request }) => {
+  test("Common message creates leads but no conversions", async ({ request }) => {
     const before = capturas.length;
-    const { lead } = await nascer(request);
+    const { lead } = await be(request);
     expect(lead.source_metadata).not.toHaveProperty("meta_capi_lead_birth_v1");
-    expect(await eventos(lead.id)).toHaveLength(1);
-    expect(await cliquesDoContato(lead.contact_id!)).toHaveLength(0);
+    expect(await events(lead.id)).toHaveLength(1);
+    expect(await clicksOfContact(lead.contact_id!)).toHaveLength(0);
     expect(await ledger(lead.id)).toHaveLength(0);
     expect(capturas).toHaveLength(before);
   });
 
-  test("cliques A, B e C do mesmo contato e lead aberto enviam tres eventos sem novo card", async ({
+  test("clicks A, B and C from the same contact and open lead send three events without a new card", async ({
     request,
   }) => {
-    const first = await nascer(request, { sourceType: "ad", ctwaClid: `ctwa-${randomUUID()}` });
+    const first = await be(request, { sourceType: "ad", ctwaClid: `ctwa-${randomUUID()}` });
     const phone = first.envelope.payload.from.replace("@c.us", "");
-    const mensagensNovas: Mensagem[] = [];
+    const messagesNew: Message[] = [];
     for (const _ of [2, 3]) {
       const externalId = `qa-causal-${randomUUID()}`;
-      const envelope = mensagemWaha(phone, externalId, {
+      const envelope = messageWaha(phone, externalId, {
         sourceType: "ad",
         ctwaClid: `ctwa-${randomUUID()}`,
       });
-      expect(await enviarWebhook(request, envelope)).toBe(200);
+      expect(await sendWebhook(request, envelope)).toBe(200);
       await expect
-        .poll(async () => (await mensagens(externalId)).length, {
+        .poll(async () => (await messages(externalId)).length, {
           message: `mensagem ${externalId} não persistida`,
           timeout: 20_000,
         })
         .toBe(1);
-      const [message] = await mensagens(externalId);
+      const [message] = await messages(externalId);
       expect(message).toBeDefined();
-      mensagensNovas.push(message!);
-      await aguardarConsumo(request, message!.id, "message.received");
+      messagesNew.push(message!);
+      await waitConsumption(request, message!.id, "message.received");
     }
     expect(await leads(first.message.contact_id)).toHaveLength(1);
-    expect(await eventos(first.lead.id)).toHaveLength(1);
+    expect(await events(first.lead.id)).toHaveLength(1);
     expect(await ledger(first.lead.id)).toHaveLength(0);
-    const cliques = await cliquesDoContato(first.message.contact_id);
-    expect(cliques).toHaveLength(3);
-    expect(new Set(cliques.map((c) => c.event_id)).size).toBe(3);
-    expect(cliques.every((c) => c.status === "sent")).toBe(true);
-    expect(new Set(cliques.map((c) => c.first_message_id))).toEqual(
-      new Set([first.message.id, ...mensagensNovas.map((m) => m.id)]),
+    const clicks = await clicksOfContact(first.message.contact_id);
+    expect(clicks).toHaveLength(3);
+    expect(new Set(clicks.map((c) => c.event_id)).size).toBe(3);
+    expect(clicks.every((c) => c.status === "sent")).toBe(true);
+    expect(new Set(clicks.map((c) => c.first_message_id))).toEqual(
+      new Set([first.message.id, ...messagesNew.map((m) => m.id)]),
     );
-    for (const c of cliques) expect(posts(c.event_id)).toHaveLength(1);
+    for (const c of clicks) expect(posts(c.event_id)).toHaveLength(1);
   });
 
-  test("reentrega e drenagem repetida não duplicam mensagem nem POST", async ({ request }) => {
+  test("redelivery and repeated draining do not duplicate message or POST", async ({ request }) => {
     const click = `ctwa-${randomUUID()}`;
-    const { envelope, externalId, message, lead } = await nascer(request, {
+    const { envelope, externalId, message, lead } = await be(request, {
       sourceType: "ad",
       ctwaClid: click,
     });
-    const [clique] = await cliquesDaMensagem(message.id);
-    expect(clique).toBeDefined();
-    const eventId = clique!.event_id;
+    const [clickLocal] = await clicksOfMessage(message.id);
+    expect(clickLocal).toBeDefined();
+    const eventId = clickLocal!.event_id;
     expect(posts(eventId)).toHaveLength(1);
-    expect(await enviarWebhook(request, envelope)).toBe(200);
+    expect(await sendWebhook(request, envelope)).toBe(200);
     const secondExternalId = `qa-causal-${randomUUID()}`;
-    const sameClickAnotherMessage = mensagemWaha(
+    const sameClickAnotherMessage = messageWaha(
       envelope.payload.from.replace("@c.us", ""),
       secondExternalId,
       { sourceType: "ad", ctwaClid: click },
     );
-    expect(await enviarWebhook(request, sameClickAnotherMessage)).toBe(200);
+    expect(await sendWebhook(request, sameClickAnotherMessage)).toBe(200);
     await expect
-      .poll(async () => (await mensagens(secondExternalId)).length, {
+      .poll(async () => (await messages(secondExternalId)).length, {
         message: `segunda mensagem do clique ${click} não persistida`,
         timeout: 20_000,
       })
       .toBe(1);
-    const [secondMessage] = await mensagens(secondExternalId);
+    const [secondMessage] = await messages(secondExternalId);
     expect(secondMessage).toBeDefined();
-    await aguardarConsumo(request, secondMessage!.id, "message.received");
+    await waitConsumption(request, secondMessage!.id, "message.received");
     await drenar(request);
     await drenar(request);
-    expect(await mensagens(externalId)).toHaveLength(1);
-    expect(await mensagens(secondExternalId)).toHaveLength(1);
+    expect(await messages(externalId)).toHaveLength(1);
+    expect(await messages(secondExternalId)).toHaveLength(1);
     expect(await leads(message.contact_id)).toHaveLength(1);
-    expect(await eventos(lead.id)).toHaveLength(1);
-    expect(await cliquesDoContato(message.contact_id)).toHaveLength(1);
+    expect(await events(lead.id)).toHaveLength(1);
+    expect(await clicksOfContact(message.contact_id)).toHaveLength(1);
     expect(posts(eventId)).toHaveLength(1);
   });
 
-  test("503, retry autorizado e regressão conservam ledger, event_id e outros eventos", async ({
+  test("503, authorized retry and regression retain ledger, event_id and other events", async ({
     page,
     request,
   }) => {
-    respostasPlanejadas.push(503);
-    const { lead, message } = await nascer(
+    responsesPlanejadas.push(503);
+    const { lead, message } = await be(
       request,
       { sourceType: "ad", ctwaClid: `ctwa-${randomUUID()}` },
       undefined,
       { aguardarConsumo: false },
     );
-    await aguardarTentativaTransitoria(request, message.id);
-    const [firstRow] = await cliquesDaMensagem(message.id);
+    await waitAttemptTransient(request, message.id);
+    const [firstRow] = await clicksOfMessage(message.id);
     expect(firstRow).toBeDefined();
     const eventId = firstRow!.event_id;
     expect(posts(eventId)).toHaveLength(1);
@@ -850,10 +848,8 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
       event_id: eventId,
     });
 
-    // O retry por clique e independente dos consumidores por lead.
-    // As sentinelas ja existem ANTES do retry real.
-    const outrosEventos = ["Purchase", "QualifiedLead", `MetaEtapa:${randomUUID()}`];
-    for (const event_name of outrosEventos) {
+    const otherEvents = ["Purchase", "QualifiedLead", `MetaEtapa:${randomUUID()}`];
+    for (const event_name of otherEvents) {
       const { error } = await db.from("ad_conversion_dispatches").insert({
         organization_id: creds.org_id,
         lead_id: lead.id,
@@ -865,26 +861,26 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
       });
       if (error) throw error;
     }
-    const outrosAntes = await Promise.all(outrosEventos.map((name) => ledger(lead.id, name)));
+    const otherBefore = await Promise.all(otherEvents.map((name) => ledger(lead.id, name)));
 
     await loginComoAdmin(page, lerCreds());
     const retry = await page.request.post(`/api/v1/conversions/meta-clicks/${firstRow!.id}/retry`);
     expect(retry.status(), "retry exige admin autenticado e deve ser aceito").toBe(200);
     expect((await retry.json()).data?.queued).toBe(true);
-    await aguardarConsumo(request, firstRow!.id, "ad_conversion.click_retry_requested");
+    await waitConsumption(request, firstRow!.id, "ad_conversion.click_retry_requested");
     await expect
-      .poll(async () => (await cliquesDaMensagem(message.id))[0]?.status, {
+      .poll(async () => (await clicksOfMessage(message.id))[0]?.status, {
         message: `LeadSubmitted ${eventId} não chegou a sent após retry autorizado`,
         timeout: 20_000,
       })
       .toBe("sent");
-    const [lastRow] = await cliquesDaMensagem(message.id);
+    const [lastRow] = await clicksOfMessage(message.id);
     expect(lastRow?.id).toBe(firstRow?.id);
     expect(lastRow?.event_id).toBe(eventId);
-    expect(await cliquesDaMensagem(message.id)).toHaveLength(1);
+    expect(await clicksOfMessage(message.id)).toHaveLength(1);
     expect(posts(eventId).map((p) => p.status)).toEqual([503, 200]);
-    expect(await Promise.all(outrosEventos.map((name) => ledger(lead.id, name)))).toEqual(
-      outrosAntes,
+    expect(await Promise.all(otherEvents.map((name) => ledger(lead.id, name)))).toEqual(
+      otherBefore,
     );
     const repeatRetry = await page.request.post(
       `/api/v1/conversions/meta-clicks/${firstRow!.id}/retry`,
@@ -895,27 +891,27 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
     expect(posts(eventId)).toHaveLength(2);
   });
 
-  test("assinatura ausente ou errada é rejeitada antes da mensagem", async ({ request }) => {
+  test("missing or wrong signature is rejected before the message", async ({ request }) => {
     const before = capturas.length;
-    const phone = await telefoneUnico();
+    const phone = await phoneUnico();
     const unsignedId = `qa-causal-${randomUUID()}`;
     const wrongId = `qa-causal-${randomUUID()}`;
     expect(
-      await enviarWebhook(
+      await sendWebhook(
         request,
-        mensagemWaha(phone, unsignedId, { sourceType: "ad", ctwaClid: `ctwa-${randomUUID()}` }),
+        messageWaha(phone, unsignedId, { sourceType: "ad", ctwaClid: `ctwa-${randomUUID()}` }),
         "ausente",
       ),
     ).toBe(401);
     expect(
-      await enviarWebhook(
+      await sendWebhook(
         request,
-        mensagemWaha(phone, wrongId, { sourceType: "ad", ctwaClid: `ctwa-${randomUUID()}` }),
+        messageWaha(phone, wrongId, { sourceType: "ad", ctwaClid: `ctwa-${randomUUID()}` }),
         "errada",
       ),
     ).toBe(401);
-    expect(await mensagens(unsignedId)).toHaveLength(0);
-    expect(await mensagens(wrongId)).toHaveLength(0);
+    expect(await messages(unsignedId)).toHaveLength(0);
+    expect(await messages(wrongId)).toHaveLength(0);
     expect(capturas).toHaveLength(before);
   });
 
@@ -933,31 +929,29 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
       },
     },
   ]) {
-    test(`${invalid.name} não cria conversão`, async ({ request }) => {
+    test(`${invalid.name} does not create conversion`, async ({ request }) => {
       const before = capturas.length;
-      const { message, lead } = await nascer(request, invalid.ad, invalid.extra);
+      const { message, lead } = await be(request, invalid.ad, invalid.extra);
       expect(message.metadata).not.toHaveProperty("meta_ctwa_message_v1");
       expect(lead.source_metadata).not.toHaveProperty("meta_capi_lead_birth_v1");
-      expect(await cliquesDaMensagem(message.id)).toHaveLength(0);
+      expect(await clicksOfMessage(message.id)).toHaveLength(0);
       expect(await ledger(lead.id)).toHaveLength(0);
       expect(capturas).toHaveLength(before);
     });
   }
 
-  test("ctwaClid sem sourceType: extrator atual aceita e reporta (limitação conhecida)", async ({
+  test("ctwaClid without sourceType: current extractor accepts and reports (known limitation)", async ({
     request,
   }) => {
-    // Não transforma esta observação em uma regra nova: o extrator só rejeita
-    // sourceType explícito diferente de ad. Decisão de endurecer fica fora da spec.
     const click = `ctwa-${randomUUID()}`;
-    const { lead, message } = await nascer(request, { ctwaClid: click });
+    const { lead, message } = await be(request, { ctwaClid: click });
     expect(lead.source_metadata.meta_capi_lead_birth_v1).toMatchObject({
       ctwa_clid: click,
       source_type: "ad",
     });
-    const [clique] = await cliquesDaMensagem(message.id);
-    expect(clique?.ctwa_clid).toBe(click);
-    expect(posts(clique!.event_id)).toHaveLength(1);
-    expect(clique?.status).toBe("sent");
+    const [clickLocal] = await clicksOfMessage(message.id);
+    expect(clickLocal?.ctwa_clid).toBe(click);
+    expect(posts(clickLocal!.event_id)).toHaveLength(1);
+    expect(clickLocal?.status).toBe("sent");
   });
 });

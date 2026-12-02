@@ -1,9 +1,7 @@
-/** A fronteira entre o BANCO e o motor de horários livres. */
 import { availabilityScheduleSchema } from "@/lib/schemas/routing";
 
 import type { JornadaDaAgenda } from "./horarios-livres";
 
-/** A recusa que o CLIENTE FINAL recebe quando a agenda está mal configurada. */
 export const RECUSA_PARA_O_CLIENTE =
   "The service hours aren't available yet. Don't offer times and don't say it's fully booked — let them know someone from the team will confirm the time.";
 
@@ -11,30 +9,17 @@ export type LeituraDaJornada =
   | {
       ok: true;
       jornada: JornadaDaAgenda;
-      /**
-       * ⚠️ O FUSO FOI SUPOSTO, NÃO ESCOLHIDO — e depois do parse isso é
-       * INDISTINGUÍVEL.
-       */
       fusoSuposto: boolean;
-      /** ⚠️ "NÃO PUBLIQUEI" E "NÃO TENHO VAGA" SÃO ESTADOS DIFERENTES. */
       publicouHorarios: boolean;
     }
   | {
       ok: false;
-      /**
-       * Para o OPERADOR: a tela do dono da agenda e a Central. Nomeia o campo
-       * (`fuso horário inválido (em \`timezone\`)`), porque quem vai corrigir …
-       */
       motivoParaOperador: string;
-      /** ⚠️ PARA O CLIENTE FINAL — e existe como campo separado de propósito. */
       motivoParaCliente: string;
     };
 
-/** Lê o `schedule` como ele vem do banco. */
-export function lerJornadaDoBanco(scheduleDoBanco: unknown): LeituraDaJornada {
-  // A LINHA QUE NÃO EXISTE (nenhuma disponibilidade cadastrada para este
-  // responsável) é um estado diferente de "cadastrou errado":
-  if (scheduleDoBanco === null || scheduleDoBanco === undefined) {
+export function lerJornadaDoBanco(databaseSchedule: unknown): LeituraDaJornada {
+  if (databaseSchedule === null || databaseSchedule === undefined) {
     return {
       ok: false,
       motivoParaOperador: "hasn't been set up yet. Set it up in Team → Service.",
@@ -42,27 +27,25 @@ export function lerJornadaDoBanco(scheduleDoBanco: unknown): LeituraDaJornada {
     };
   }
 
-  // ANTES do parse, e só aqui: depois dele o default já preencheu o fuso e a
-  // suposição some sem rastro.
-  const cru = scheduleDoBanco as { timezone?: unknown };
-  const fusoSuposto = typeof cru.timezone !== "string" || cru.timezone.trim() === "";
+  const raw = databaseSchedule as { timezone?: unknown };
+  const assumedTimezone = typeof raw.timezone !== "string" || raw.timezone.trim() === "";
 
-  const lido = availabilityScheduleSchema.safeParse(scheduleDoBanco);
+  const read = availabilityScheduleSchema.safeParse(databaseSchedule);
 
-  if (!lido.success) {
-    const primeiro = lido.error.issues[0];
-    const onde = primeiro?.path?.length ? ` (em \`${primeiro.path.join(".")}\`)` : "";
+  if (!read.success) {
+    const first = read.error.issues[0];
+    const where = first?.path?.length ? ` (em \`${first.path.join(".")}\`)` : "";
     return {
       ok: false,
-      motivoParaOperador: `is misconfigured: ${primeiro?.message ?? "formato inesperado"}${onde}`,
+      motivoParaOperador: `is misconfigured: ${first?.message ?? "formato inesperado"}${where}`,
       motivoParaCliente: RECUSA_PARA_O_CLIENTE,
     };
   }
 
   return {
     ok: true,
-    jornada: { timezone: lido.data.timezone, windows: lido.data.windows },
-    publicouHorarios: lido.data.windows.length > 0,
-    fusoSuposto,
+    jornada: { timezone: read.data.timezone, windows: read.data.windows },
+    publicouHorarios: read.data.windows.length > 0,
+    fusoSuposto: assumedTimezone,
   };
 }

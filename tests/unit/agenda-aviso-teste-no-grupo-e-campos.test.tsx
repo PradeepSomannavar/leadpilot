@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResultadoDoTesteDeAgendamento } from "@/hooks/agenda/useAvisoDeAgendamento";
 import type { EstadoDaTelaDoAvisoDeAgendamento } from "@/lib/agenda/tela-do-aviso-de-agendamento";
 
-const { consulta, testar, toast, resultado } = vi.hoisted(() => ({
+const { consulta: query, testar: sendTest, toast, resultado: result } = vi.hoisted(() => ({
   consulta: vi.fn(),
   testar: vi.fn(),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
@@ -15,44 +15,44 @@ const { consulta, testar, toast, resultado } = vi.hoisted(() => ({
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/hooks/agenda/useAvisoDeAgendamento", () => ({
   CHAVE_DO_AVISO_DE_AGENDAMENTO: ["agenda-aviso-de-agendamento"],
-  useAvisoDeAgendamento: () => consulta(),
+  useAvisoDeAgendamento: () => query(),
   useGruposDaConexao: (id: string | null) => ({
-    data: id ? [{ chatId: GRUPO, subject: "Equipe da agenda", presente: true }] : [],
+    data: id ? [{ chatId: GROUP, subject: "Equipe da agenda", presente: true }] : [],
     isLoading: false,
     isError: false,
   }),
   useSalvarAvisoDeAgendamento: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useTestarAvisoDeAgendamento: () => ({ mutateAsync: testar, isPending: false, data: resultado.atual }),
+  useTestarAvisoDeAgendamento: () => ({ mutateAsync: sendTest, isPending: false, data: result.atual }),
 }));
 
 import { AvisoDeAgendamento } from "@/app/app/agenda/avisos/_components/AvisoDeAgendamento";
 
-const CONEXAO = "11111111-1111-4111-8111-111111111111";
-const GRUPO = "120363000000000001@g.us";
+const CONNECTION = "11111111-1111-4111-8111-111111111111";
+const GROUP = "120363000000000001@g.us";
 
-function estado(config: Partial<NonNullable<EstadoDaTelaDoAvisoDeAgendamento["config"]>> | null = {}) {
+function state(config: Partial<NonNullable<EstadoDaTelaDoAvisoDeAgendamento["config"]>> | null = {}) {
   return {
     config:
       config === null
         ? null
         : {
             usa_numero_do_aviso_de_caso: false,
-            channel_session_id: CONEXAO,
+            channel_session_id: CONNECTION,
             telefone: "+5531998966398",
-            grupo: GRUPO,
+            grupo: GROUP,
             ligado: true,
             atualizado_em: "2026-10-25T12:00:00.000Z",
             ...config,
           },
     aviso_de_caso: null,
-    conexoes: [{ id: CONEXAO, nome: "Calendar", status: "WORKING", aceitaMensagemLivre: true }],
+    conexoes: [{ id: CONNECTION, nome: "Calendar", status: "WORKING", aceitaMensagemLivre: true }],
     entregas: [],
     fuso: "America/Sao_Paulo",
   } as EstadoDaTelaDoAvisoDeAgendamento;
 }
 
-function montar(e: EstadoDaTelaDoAvisoDeAgendamento = estado()) {
-  consulta.mockReturnValue({ data: e, isLoading: false, error: null });
+function build(e: EstadoDaTelaDoAvisoDeAgendamento = state()) {
+  query.mockReturnValue({ data: e, isLoading: false, error: null });
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <AvisoDeAgendamento />
@@ -62,16 +62,16 @@ function montar(e: EstadoDaTelaDoAvisoDeAgendamento = estado()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  resultado.atual = undefined;
+  result.atual = undefined;
 });
 afterEach(cleanup);
 
-describe("'Enviar teste' diz para onde foi", () => {
-  it("número e grupo: a mensagem fala dos dois e a linha nomeia o grupo", async () => {
+describe("'Send test' tells you where it went", () => {
+  it("number and group: the message talks about both and the line names the group", async () => {
     const r: ResultadoDoTesteDeAgendamento = { enviado: true, destinoMascarado: "••••6398", grupo: { enviado: true } };
-    testar.mockResolvedValue(r);
-    resultado.atual = r;
-    montar();
+    sendTest.mockResolvedValue(r);
+    result.atual = r;
+    build();
 
     fireEvent.click(screen.getByRole("button", { name: /Send test/ }));
     await waitFor(() =>
@@ -82,13 +82,13 @@ describe("'Enviar teste' diz para onde foi", () => {
     );
   });
 
-  it("grupo que falhou: o número segue enviado e a falha do grupo aparece à parte", async () => {
-    testar.mockResolvedValue({
+  it("group that failed: the number is still sent and the group failure appears separately", async () => {
+    sendTest.mockResolvedValue({
       enviado: true,
       destinoMascarado: "••••6398",
       grupo: { enviado: false, codigo: "falha_no_envio" },
     } satisfies ResultadoDoTesteDeAgendamento);
-    montar();
+    build();
 
     fireEvent.click(screen.getByRole("button", { name: /Send test/ }));
     await waitFor(() =>
@@ -98,17 +98,17 @@ describe("'Enviar teste' diz para onde foi", () => {
     expect(String(toast.error.mock.calls[0]?.[0])).toMatch(/^The test didn't reach the group\./);
   });
 
-  // QA v3: o número não saiu e o grupo saiu — a tela não pode esconder o
-  // grupo atrás do erro do número, nem dizer "Enviado para" um número que não recebeu.
-  it("número que não saiu e grupo que saiu: o erro do número e o envio ao grupo aparecem os dois", async () => {
+
+
+  it("number that did not leave and group that left: the number error and sending to the group appear both", async () => {
     const r: ResultadoDoTesteDeAgendamento = {
       enviado: false,
       codigo: "falha_no_envio",
       grupo: { enviado: true },
     };
-    testar.mockResolvedValue(r);
-    resultado.atual = r;
-    montar();
+    sendTest.mockResolvedValue(r);
+    result.atual = r;
+    build();
 
     fireEvent.click(screen.getByRole("button", { name: /Send test/ }));
     await waitFor(() =>
@@ -119,29 +119,29 @@ describe("'Enviar teste' diz para onde foi", () => {
     expect(screen.getByTestId("teste-enviado-para").textContent).toBe("Sent to the group Equipe da agenda");
   });
 
-  it("controle: sem grupo salvo, a linha fala só do número", () => {
-    resultado.atual = { enviado: true, destinoMascarado: "••••6398", grupo: null };
-    montar(estado({ grupo: null }));
+  it("control: no group saved, the line only talks about the number", () => {
+    result.atual = { enviado: true, destinoMascarado: "••••6398", grupo: null };
+    build(state({ grupo: null }));
     expect(screen.getByTestId("teste-enviado-para").textContent).toBe("Sent to ••••6398");
   });
 });
 
-describe("o número sem +55 ganha um aviso que não bloqueia", () => {
-  it("número de outro país mostra a pergunta e o Salvar continua livre", () => {
-    montar(estado({ telefone: "+15551234567" }));
+describe("the number without +55 gets a warning that does not block", () => {
+  it("number from another country shows the question and Save remains free", () => {
+    build(state({ telefone: "+15551234567" }));
     expect(screen.getByTestId("telefone-fora-do-brasil").textContent).toContain("Is it from outside Brazil?");
     expect(screen.getByRole("button", { name: "Save" })).not.toHaveProperty("disabled", true);
   });
 
-  it("controle: número com +55 não mostra a pergunta", () => {
-    montar();
+  it("control: number with +55 does not show the question", () => {
+    build();
     expect(screen.queryByTestId("telefone-fora-do-brasil")).toBeNull();
   });
 });
 
-describe("o botão 'Receber avisos' travado diz o que falta", () => {
-  it("sem configuração: faltam a conexão e o número", () => {
-    montar(estado(null));
+describe("the stuck 'Receive notices' button tells you what's missing", () => {
+  it("no configuration: connection and number are missing", () => {
+    build(state(null));
     expect(screen.getByRole("switch", { name: "Receive appointment alerts on WhatsApp" })).toHaveProperty(
       "disabled",
       true,
@@ -151,15 +151,15 @@ describe("o botão 'Receber avisos' travado diz o que falta", () => {
     );
   });
 
-  it("número incompleto: falta o número", () => {
-    montar(estado({ telefone: "+55319" }));
+  it("incomplete number: the number is missing", () => {
+    build(state({ telefone: "+55319" }));
     expect(screen.getByTestId("o-que-falta-para-ligar").textContent).toBe(
       "To turn it on, fill in the full number that receives the alerts.",
     );
   });
 
-  it("número completo e nenhuma conexão escolhida: falta só a conexão", () => {
-    montar(estado({ channel_session_id: null, grupo: null }));
+  it("complete number and no connection chosen: only the connection is missing", () => {
+    build(state({ channel_session_id: null, grupo: null }));
     expect(screen.getByRole("switch", { name: "Receive appointment alerts on WhatsApp" })).toHaveProperty(
       "disabled",
       true,
@@ -169,8 +169,8 @@ describe("o botão 'Receber avisos' travado diz o que falta", () => {
     );
   });
 
-  it("controle: com conexão e número, nada aparece", () => {
-    montar();
+  it("control: with connection and number, nothing appears", () => {
+    build();
     expect(screen.queryByTestId("o-que-falta-para-ligar")).toBeNull();
   });
 });

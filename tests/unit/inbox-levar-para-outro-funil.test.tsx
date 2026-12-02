@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 import { ApiError } from "@/lib/api/types";
 
-const estado = vi.hoisted(() => ({ papel: "agent" as "agent" | "viewer" }));
+const state = vi.hoisted(() => ({ papel: "agent" as "agent" | "viewer" }));
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
 
@@ -31,48 +31,48 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
+
+
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { support: null, is_platform_admin: false },
-    activeOrg: { orgId: "org-1", name: "Org", role: estado.papel },
+    activeOrg: { orgId: "org-1", name: "Org", role: state.papel },
   }),
 }));
-// Busca o acervo por conta própria e não é o alvo desta fatia: fica fora da
-// conta para os GETs do resumo serem os únicos observáveis.
+
+
 vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
-// O bloco Carteira (#3026) busca a própria rota; o dublê de `get` deste arquivo
-// devolve o resumo do painel para TODA URL, então o cartão sai da cena aqui.
+
+
 vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () => null }));
 
-// O Select do Radix pede estas APIs do navegador, que o jsdom não implementa.
+
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
 window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
-const CONTATO = "c0000000-0000-4000-8000-000000000001";
+const CONTACT = "c0000000-0000-4000-8000-000000000001";
 
 const conversation = {
   id: "cv-1",
   organization_id: "org-1",
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   tags: [],
-  contacts: { id: CONTATO, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
+  contacts: { id: CONTACT, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
 } as unknown as React.ComponentProps<typeof CRMSidePanel>["conversation"];
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-/** O que `crm-summary` devolve: o embed já resolvido em nome de funil e etapa. */
+
 function lead(
   id: string,
   pipelineId: string,
-  funil: string,
-  etapa: string,
+  pipeline: string,
+  stage: string,
   status: string,
-): Linha {
+): Row {
   return {
     id,
     title: "Felipe",
@@ -84,17 +84,17 @@ function lead(
     stage_id: "s-1",
     custom_fields: {},
     field_defs: [],
-    funil_nome: funil,
-    etapa_nome: etapa,
-    etapas_do_funil: [{ id: "s-1", name: etapa, is_won: false, is_lost: false }],
+    funil_nome: pipeline,
+    etapa_nome: stage,
+    etapas_do_funil: [{ id: "s-1", name: stage, is_won: false, is_lost: false }],
   };
 }
 
-function resumo(leads: Linha[]) {
+function summary(leads: Row[]) {
   return { data: { leads, orders: [], activities: [], demandas: [], fatos: [], historico: [] } };
 }
 
-const DESTINOS = [
+const DESTINATIONS = [
   {
     id: "p-2",
     name: "Funil Destino",
@@ -102,15 +102,15 @@ const DESTINOS = [
   },
 ];
 
-function implementarLeituras(leadsAtuais: () => Linha[]) {
+function implementarReadings(leadsCurrent: () => Row[]) {
   get.mockImplementation(async (url: string) =>
     String(url).endsWith("/clone")
-      ? { data: { pipelines: DESTINOS } }
-      : resumo(leadsAtuais()),
+      ? { data: { pipelines: DESTINATIONS } }
+      : summary(leadsCurrent()),
   );
 }
 
-function renderPainel() {
+function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -119,106 +119,106 @@ function renderPainel() {
   );
 }
 
-/** As leituras do RESUMO — separadas das do `/clone` na hora de contar/afirmar. */
-const leiturasDoResumo = () =>
+
+const readingsDoSummary = () =>
   get.mock.calls.filter((c) => String(c[0]).includes("crm-summary")).length;
 
-// Dois negócios: com um só, o painel usa o layout `inbox-lead-unico` e não há
-// lista por id. O primeiro é o ativo (sem escolha, o painel usa `leads[0]`).
-const INICIAL = [
+
+
+const INITIAL = [
   lead("l-1", "p-1", "Source", "New", "open"),
   lead("l-0", "p-0", "Outro funil", "New", "open"),
 ];
 
 beforeEach(() => {
-  estado.papel = "agent";
+  state.papel = "agent";
   get.mockReset();
   post.mockReset();
 });
 
-describe("painel do inbox — Levar para outro funil", () => {
-  it("1. a ação aparece no lead ativo, ao lado de 'Etapa do funil'", async () => {
-    get.mockResolvedValue(resumo(INICIAL));
-    renderPainel();
+describe("inbox panel — Take to another funnel", () => {
+  it("1. the action appears in the active lead, next to 'Funnel stage'", async () => {
+    get.mockResolvedValue(summary(INITIAL));
+    renderPanel();
 
     await screen.findByTestId("inbox-lead-l-1");
-    const acao = screen.getByTestId("inbox-levar-para-outro-funil");
-    expect(acao.textContent).toContain("Move to another pipeline");
-    // "ao lado de Etapa do funil": as duas convivem no bloco do negócio ativo.
+    const action = screen.getByTestId("inbox-levar-para-outro-funil");
+    expect(action.textContent).toContain("Move to another pipeline");
+
     expect(screen.getByRole("combobox", { name: "Pipeline stage" })).toBeTruthy();
   });
 
-  it("2. o diálogo lista só os funis de destino válidos — o atual fica de fora", async () => {
-    implementarLeituras(() => INICIAL);
-    renderPainel();
+  it("2. the dialog only lists valid destination funnels — the current one is left out", async () => {
+    implementarReadings(() => INITIAL);
+    renderPanel();
     const user = userEvent.setup();
 
     await user.click(await screen.findByTestId("inbox-levar-para-outro-funil"));
 
-    const seletor = await screen.findByRole("combobox", { name: "Destination pipeline" });
-    await user.click(seletor);
-    const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent);
-    expect(opcoes).toEqual(["Funil Destino"]);
-    expect(opcoes).not.toContain("Source");
-    // A lista vem da rota que já exclui o funil ATUAL do negócio.
+    const selector = await screen.findByRole("combobox", { name: "Destination pipeline" });
+    await user.click(selector);
+    const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(options).toEqual(["Funil Destino"]);
+    expect(options).not.toContain("Source");
+
     expect(get).toHaveBeenCalledWith("/api/v1/leads/l-1/clone");
   });
 
-  it("3. confirmar recarrega o painel: o negócio novo vira o ATIVO e a origem aparece encerrada", async () => {
-    let atual = INICIAL;
-    implementarLeituras(() => atual);
+  it("3. confirm reloads the panel: the new business becomes ACTIVE and the origin appears closed", async () => {
+    let current = INITIAL;
+    implementarReadings(() => current);
     post.mockImplementation(async () => {
-      // A rota cria o negócio no destino e encerra a origem com o motivo canônico.
-      atual = [
+
+      current = [
         lead("l-2", "p-2", "Funil Destino", "New", "open"),
         lead("l-1", "p-1", "Source", "Lost", "lost"),
         lead("l-0", "p-0", "Outro funil", "New", "open"),
       ];
       return { data: { lead: {}, origem: {} } };
     });
-    renderPainel();
+    renderPanel();
     const user = userEvent.setup();
 
     await screen.findByTestId("inbox-lead-l-1");
-    const leiturasAntes = leiturasDoResumo();
+    const readingsBefore = readingsDoSummary();
 
     await user.click(screen.getByTestId("inbox-levar-para-outro-funil"));
     await user.click(await screen.findByRole("combobox", { name: "Destination pipeline" }));
     await user.click(await screen.findByRole("option", { name: "Funil Destino" }));
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
-    // Mesma rota do Kanban: o destino vai como `pipeline_id`.
+
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith("/api/v1/leads/l-1/clone", { pipeline_id: "p-2" }),
     );
-    // O painel recarregou o resumo (não usa react-query: invalidação não o alcança).
-    await waitFor(() => expect(leiturasDoResumo()).toBeGreaterThan(leiturasAntes));
 
-    const novo = await screen.findByTestId("inbox-lead-l-2");
-    expect(novo.getAttribute("aria-pressed")).toBe("true");
-    expect(novo.textContent).toContain("Funil Destino · New");
-    expect(novo.textContent).toContain("Open");
-    // A origem segue na lista, agora ENCERRADA.
-    const origem = screen.getByTestId("inbox-lead-l-1");
-    expect(origem.getAttribute("aria-pressed")).toBe("false");
-    expect(origem.textContent).toContain("Lost");
+    await waitFor(() => expect(readingsDoSummary()).toBeGreaterThan(readingsBefore));
+
+    const newValue = await screen.findByTestId("inbox-lead-l-2");
+    expect(newValue.getAttribute("aria-pressed")).toBe("true");
+    expect(newValue.textContent).toContain("Funil Destino · New");
+    expect(newValue.textContent).toContain("Open");
+
+    const origin = screen.getByTestId("inbox-lead-l-1");
+    expect(origin.getAttribute("aria-pressed")).toBe("false");
+    expect(origin.textContent).toContain("Lost");
   });
 
-  it("4. sem permissão de mover o negócio, a ação não aparece", async () => {
-    estado.papel = "viewer";
-    get.mockResolvedValue(resumo(INICIAL));
-    renderPainel();
+  it("4. without permission to move the deal, the action does not appear", async () => {
+    state.papel = "viewer";
+    get.mockResolvedValue(summary(INITIAL));
+    renderPanel();
 
-    // Controle de vacuidade: o bloco do negócio desenhou — a AÇÃO é que não.
+
     await screen.findByTestId("inbox-lead-l-1");
     expect(screen.queryByTestId("inbox-levar-para-outro-funil")).toBeNull();
   });
 
-  it("5. o erro da rota vira toast (igual ao quadro) e o diálogo fica aberto", async () => {
+  it("5. the route error becomes a toast (same as the board) and the dialog remains open", async () => {
     const { toast } = await import("sonner");
     vi.mocked(toast.error).mockClear();
     vi.mocked(toast.success).mockClear();
-    implementarLeituras(() => INICIAL);
+    implementarReadings(() => INITIAL);
     post.mockRejectedValue(
       new ApiError(
         422,
@@ -228,7 +228,7 @@ describe("painel do inbox — Levar para outro funil", () => {
         "O funil de origem não tem etapa de perda.",
       ),
     );
-    renderPainel();
+    renderPanel();
     const user = userEvent.setup();
 
     await user.click(await screen.findByTestId("inbox-levar-para-outro-funil"));
@@ -238,7 +238,7 @@ describe("painel do inbox — Levar para outro funil", () => {
 
     await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalled());
     expect(vi.mocked(toast.success)).not.toHaveBeenCalled();
-    // O diálogo NÃO fecha no erro: o operador lê o motivo e corrige o destino.
+
     expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
   });
 });

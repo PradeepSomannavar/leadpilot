@@ -6,8 +6,6 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-// `block` é LOAD-BEARING, e não estilo: `<label>` nasce `display: inline`, e
-// elemento inline IGNORA margem vertical.
 const labelVariants = cva(
   "inline-block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
 )

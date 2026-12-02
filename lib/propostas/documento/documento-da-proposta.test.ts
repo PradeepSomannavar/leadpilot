@@ -1,8 +1,8 @@
 // lib/propostas/documento/documento-da-proposta.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const resolverModelo = vi.hoisted(() => vi.fn());
-vi.mock("../modelos/resolver", () => ({ resolverModelo }));
+const resolveTemplate = vi.hoisted(() => vi.fn());
+vi.mock("../modelos/resolver", () => ({ resolverModelo: resolveTemplate }));
 
 import { MODELOS_BASE } from "../modelos/catalogo-base";
 import { lerSecoesEditadas, montarDocumentoDaProposta, type PropostaParaDocumento } from "./documento-da-proposta";
@@ -10,7 +10,7 @@ import { lerSecoesEditadas, montarDocumentoDaProposta, type PropostaParaDocument
 const ORG = "22222222-2222-4222-8222-222222222222";
 const db = {} as never;
 
-function dbComNegocio(opcoes: {
+function dbWithDeal(options: {
   lead?: unknown;
   settings?: unknown;
   etapa?: string | null;
@@ -18,19 +18,19 @@ function dbComNegocio(opcoes: {
   falharNoLead?: boolean;
 }) {
   return {
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       select: () => ({
         eq: () => ({
           eq: () => ({
             maybeSingle: async () => {
-              if (tabela === "crm_leads") {
-                if (opcoes.falharNoLead) return { data: null, error: { message: "indisponível" } };
-                return { data: opcoes.lead ?? null, error: null };
+              if (table === "crm_leads") {
+                if (options.falharNoLead) return { data: null, error: { message: "indisponível" } };
+                return { data: options.lead ?? null, error: null };
               }
-              if (tabela === "crm_pipelines") return { data: { settings: opcoes.settings ?? null }, error: null };
-              if (tabela === "crm_stages") return { data: opcoes.etapa ? { name: opcoes.etapa } : null, error: null };
-              if (tabela === "user_organizations") {
-                return { data: opcoes.membro ? { whatsapp_e164: opcoes.membro.whatsapp_e164 ?? null } : null, error: null };
+              if (table === "crm_pipelines") return { data: { settings: options.settings ?? null }, error: null };
+              if (table === "crm_stages") return { data: options.etapa ? { name: options.etapa } : null, error: null };
+              if (table === "user_organizations") {
+                return { data: options.membro ? { whatsapp_e164: options.membro.whatsapp_e164 ?? null } : null, error: null };
               }
               return { data: null, error: null };
             },
@@ -39,7 +39,7 @@ function dbComNegocio(opcoes: {
       }),
     }),
     rpc: async () => ({
-      data: opcoes.membro ? [{ user_id: LEAD_BASE.owner_user_id, full_name: opcoes.membro.full_name }] : [],
+      data: options.membro ? [{ user_id: LEAD_BASE.owner_user_id, full_name: options.membro.full_name }] : [],
       error: null,
     }),
   } as never;
@@ -57,15 +57,15 @@ const LEAD_BASE = {
   },
 };
 
-const FUNIL_BASE = {
+const PIPELINE_BASE = {
   fields: [
     { key: "endereco_do_imovel", label: "Endereço do imóvel", type: "text" },
     { key: "bairro", label: "Neighborhood", type: "text" },
   ],
 };
 
-/** Modelo mínimo que usa as duas variáveis do negócio (uma preenchida, outra não). */
-const MODELO_COM_NEGOCIO = {
+
+const TEMPLATE_WITH_DEAL = {
   slug: "com_negocio",
   version: 1,
   origem: "organizacao" as const,
@@ -83,7 +83,7 @@ const MODELO_COM_NEGOCIO = {
   sectionOrder: ["resumo"],
 };
 
-function proposta(over: Partial<PropostaParaDocumento> = {}): PropostaParaDocumento {
+function proposal(over: Partial<PropostaParaDocumento> = {}): PropostaParaDocumento {
   return {
     template_slug: "site_institucional",
     secoes_editadas: null,
@@ -97,7 +97,7 @@ function proposta(over: Partial<PropostaParaDocumento> = {}): PropostaParaDocume
   };
 }
 
-const BRIEFING_COMPLETO = {
+const BRIEFING_COMPLETE = {
   client: { company: "Imobiliária Exemplo" },
   project: { name: "Site da imobiliária", objective: "gerar contatos de compradores" },
   scope: { pages_list: "Home, Sobre, Contato" },
@@ -106,35 +106,35 @@ const BRIEFING_COMPLETO = {
 };
 
 beforeEach(() => {
-  resolverModelo.mockReset();
-  resolverModelo.mockImplementation(async (_db: unknown, _org: string, slug: string) =>
+  resolveTemplate.mockReset();
+  resolveTemplate.mockImplementation(async (_db: unknown, _org: string, slug: string) =>
     Object.hasOwn(MODELOS_BASE, slug) ? { ...MODELOS_BASE[slug]!, origem: "base" } : null,
   );
 });
 
 describe("montarDocumentoDaProposta", () => {
-  it("sem modelo confirmado devolve null e nem consulta o modelo", async () => {
-    expect(await montarDocumentoDaProposta(db, ORG, proposta({ template_slug: null }), null)).toBeNull();
-    expect(resolverModelo).not.toHaveBeenCalled();
+  it("without model confirmado returns null and nem consulta the model", async () => {
+    expect(await montarDocumentoDaProposta(db, ORG, proposal({ template_slug: null }), null)).toBeNull();
+    expect(resolveTemplate).not.toHaveBeenCalled();
   });
 
-  it("modelo que não resolve devolve null", async () => {
-    expect(await montarDocumentoDaProposta(db, ORG, proposta({ template_slug: "nao_existe" }), null)).toBeNull();
+  it("model that nãthe resolve returns null", async () => {
+    expect(await montarDocumentoDaProposta(db, ORG, proposal({ template_slug: "nao_existe" }), null)).toBeNull();
   });
 
-  it("MODELO REAL com briefing e prazo preenchidos: zero pendência (o bloqueio de §1.5 da spec)", async () => {
+  it("model REAL with briefing and prazo preenchidos: zero pendência (the bloqueio of §1.5 of the spec)", async () => {
     const doc = await montarDocumentoDaProposta(
       db,
       ORG,
-      proposta({ briefing_json: BRIEFING_COMPLETO, prazo_dias_uteis: 30 }),
+      proposal({ briefing_json: BRIEFING_COMPLETE, prazo_dias_uteis: 30 }),
       { name: "Maria", display_name: null },
     );
     expect(doc?.pendencias).toEqual([]);
     expect(doc?.camposFaltando).toEqual([]);
   });
 
-  it("sem prazo, a pendência aponta para o campo de prazo, com nome legível", async () => {
-    const doc = await montarDocumentoDaProposta(db, ORG, proposta({ briefing_json: BRIEFING_COMPLETO }), {
+  it("without prazo, the pendência aponta for the field of prazo, with name legível", async () => {
+    const doc = await montarDocumentoDaProposta(db, ORG, proposal({ briefing_json: BRIEFING_COMPLETE }), {
       name: "Maria",
       display_name: null,
     });
@@ -143,85 +143,85 @@ describe("montarDocumentoDaProposta", () => {
     ]);
   });
 
-  it("variável usada em várias seções aparece UMA vez em camposFaltando, com todas as seções", async () => {
+  it("variável usada in várias ifções aparece the vez in camposFaltando, with all the ifções", async () => {
     // `excluded.list` está em DUAS seções do projeto_personalizado: "limitations" e "excluded".
     const doc = await montarDocumentoDaProposta(
       db,
       ORG,
-      proposta({ template_slug: "projeto_personalizado", prazo_dias_uteis: 30 }),
+      proposal({ template_slug: "projeto_personalizado", prazo_dias_uteis: 30 }),
       { name: "Maria", display_name: null },
     );
-    const excluidos = doc?.camposFaltando.filter((c) => c.caminho === "excluded.list") ?? [];
-    expect(excluidos).toHaveLength(1);
-    expect(excluidos[0]!.secoes).toEqual(["limitations", "excluded"]);
+    const excluded = doc?.camposFaltando.filter((c) => c.caminho === "excluded.list") ?? [];
+    expect(excluded).toHaveLength(1);
+    expect(excluded[0]!.secoes).toEqual(["limitations", "excluded"]);
     expect(doc?.pendencias.filter((p) => p === "excluded.list")).toHaveLength(2);
   });
 
-  it("seção reescrita não gera pendência, fica marcada como editada e mantém o texto", async () => {
+  it("ifçãthe reescrita nãthe gera pendência, stays marcada how editada and mantém the texto", async () => {
     const doc = await montarDocumentoDaProposta(
       db,
       ORG,
-      proposta({ briefing_json: BRIEFING_COMPLETO, prazo_dias_uteis: 30, secoes_editadas: { summary: "Texto final." } }),
+      proposal({ briefing_json: BRIEFING_COMPLETE, prazo_dias_uteis: 30, secoes_editadas: { summary: "Texto final." } }),
       { name: "Maria", display_name: null },
     );
-    const resumo = doc?.secoes.find((s) => s.id === "summary");
-    expect(resumo).toMatchObject({ body: "Texto final.", faltantes: [], editada: true });
+    const summary = doc?.secoes.find((s) => s.id === "summary");
+    expect(summary).toMatchObject({ body: "Texto final.", faltantes: [], editada: true });
     expect(doc?.secoes.find((s) => s.id === "objectives")?.editada).toBe(false);
   });
 
-  it("lê o NEGÓCIO e renderiza {{lead.<chave>}}; o campo vazio vira pendência com o rótulo do funil", async () => {
-    resolverModelo.mockImplementationOnce(async () => MODELO_COM_NEGOCIO);
+  it("lê the NEGÓCIO and renderiza {{lead.<chave>}}; the field vazio vira pendência with the rótulo of the funil", async () => {
+    resolveTemplate.mockImplementationOnce(async () => TEMPLATE_WITH_DEAL);
     const doc = await montarDocumentoDaProposta(
-      dbComNegocio({
+      dbWithDeal({
         lead: LEAD_BASE,
-        settings: FUNIL_BASE,
+        settings: PIPELINE_BASE,
         etapa: "Sent proposal",
         membro: { full_name: "Ana Souza", whatsapp_e164: "+5511999998888" },
       }),
       ORG,
-      proposta({ lead_id: "lead-1" }),
+      proposal({ lead_id: "lead-1" }),
       null,
     );
 
-    const corpo = doc?.secoes[0]?.body ?? "";
-    expect(corpo).toContain("Imóvel: Rua X, 10");
-    expect(corpo).toContain("corretor: Ana Souza");
+    const body = doc?.secoes[0]?.body ?? "";
+    expect(body).toContain("Imóvel: Rua X, 10");
+    expect(body).toContain("corretor: Ana Souza");
     // Campo vazio NUNCA vira string vazia: a regra de sempre, agora no card.
-    expect(corpo).toContain("bairro: [a definir]");
+    expect(body).toContain("bairro: [a definir]");
     expect(doc?.camposFaltando).toEqual([
       { caminho: "lead.bairro", rotulo: "Neighborhood", onde: "negocio", secoes: ["resumo"] },
     ]);
   });
 
-  it("REGRESSÃO: lead_id nulo devolve o documento de hoje — nenhuma leitura de card, nenhuma pendência nova", async () => {
-    const semLeadId = await montarDocumentoDaProposta(
+  it("REGRESSÃthe: lead_id nulo returns the documento of hoje — none reading of card, none pendência nova", async () => {
+    const withoutLeadId = await montarDocumentoDaProposta(
       db,
       ORG,
-      proposta({ briefing_json: BRIEFING_COMPLETO, prazo_dias_uteis: 30 }),
+      proposal({ briefing_json: BRIEFING_COMPLETE, prazo_dias_uteis: 30 }),
       { name: "Maria", display_name: null },
     );
-    expect(semLeadId?.pendencias).toEqual([]);
-    expect(semLeadId?.camposFaltando).toEqual([]);
+    expect(withoutLeadId?.pendencias).toEqual([]);
+    expect(withoutLeadId?.camposFaltando).toEqual([]);
   });
 
-  it("leitura do card que FALHA não derruba a renderização: documento idêntico ao de antes", async () => {
-    resolverModelo.mockImplementationOnce(async () => MODELO_COM_NEGOCIO);
-    resolverModelo.mockImplementationOnce(async () => MODELO_COM_NEGOCIO);
-    const referencia = await montarDocumentoDaProposta(db, ORG, proposta({ lead_id: null }), null);
-    const comFalha = await montarDocumentoDaProposta(
-      dbComNegocio({ falharNoLead: true }),
+  it("reading of the card that failure nãthe derruba the renderizaçãthe: documento idêntico to the of before", async () => {
+    resolveTemplate.mockImplementationOnce(async () => TEMPLATE_WITH_DEAL);
+    resolveTemplate.mockImplementationOnce(async () => TEMPLATE_WITH_DEAL);
+    const reference = await montarDocumentoDaProposta(db, ORG, proposal({ lead_id: null }), null);
+    const withFailure = await montarDocumentoDaProposta(
+      dbWithDeal({ falharNoLead: true }),
       ORG,
-      proposta({ lead_id: "lead-1" }),
+      proposal({ lead_id: "lead-1" }),
       null,
     );
-    expect(comFalha).toEqual(referencia);
-    // Sem `lead` no contexto, as duas variáveis do negócio são [a definir].
-    expect(comFalha?.secoes[0]?.body).toContain("Imóvel: [a definir]");
+    expect(withFailure).toEqual(reference);
+
+    expect(withFailure?.secoes[0]?.body).toContain("Imóvel: [a definir]");
   });
 });
 
 describe("lerSecoesEditadas", () => {
-  it("ignora lixo de clone antigo, nunca lança", () => {
+  it("ignora lixo of clone antigo, NEVER lançthe", () => {
     expect(lerSecoesEditadas(null)).toEqual({});
     expect(lerSecoesEditadas(["a"])).toEqual({});
     expect(lerSecoesEditadas("texto")).toEqual({});

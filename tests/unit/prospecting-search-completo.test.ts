@@ -39,8 +39,8 @@ function item(placeId: string, extra: Record<string, unknown> = {}) {
   };
 }
 
-/** Banco falso: dedup por place_id como o `on conflict do nothing`. */
-function bancoFake(vistos: Set<string>) {
+
+function databaseFake(seen: Set<string>) {
   const updates: Array<{ sql: string; params: unknown[] }> = [];
   return {
     updates,
@@ -51,8 +51,8 @@ function bancoFake(vistos: Set<string>) {
         }
         if (sql.includes("insert into prospecting_candidates")) {
           const place = params[2] as string;
-          if (vistos.has(place)) return { rowCount: 0 };
-          vistos.add(place);
+          if (seen.has(place)) return { rowCount: 0 };
+          seen.add(place);
           updates.push({ sql, params });
           return { rowCount: 1 };
         }
@@ -62,12 +62,12 @@ function bancoFake(vistos: Set<string>) {
   };
 }
 
-describe("synchronizeSearch com enriquecimento puro", () => {
+describe("synchronizeSearch with pure enrichment", () => {
   beforeEach(() => {
     vi.mocked(audit).mockReset();
   });
 
-  it("resolve agregador no insert e audita o funil uma vez", async () => {
+  it("resolves aggregator in the insert and audits the funnel once", async () => {
     vi.mocked(provedorDaOrganizacao).mockResolvedValue({
       readSearch: async () => ({ status: "SUCCEEDED", defaultDatasetId: "data-1" }),
       readResults: async () => [
@@ -76,7 +76,7 @@ describe("synchronizeSearch com enriquecimento puro", () => {
         { title: "", placeId: "" },
       ],
     } as never);
-    const { db } = bancoFake(new Set());
+    const { db } = databaseFake(new Set());
     await synchronizeSearch(
       db,
       {} as never,
@@ -89,18 +89,18 @@ describe("synchronizeSearch com enriquecimento puro", () => {
       } as never,
     );
     expect(vi.mocked(audit)).toHaveBeenCalledTimes(1);
-    const chamada = vi.mocked(audit).mock.calls[0]![0] as { action: string; metadata: Record<string, unknown> };
-    expect(chamada.action).toBe("prospecting.search_completed");
-    expect(chamada.metadata).toMatchObject({ total: 3, inseridos: 2, invalidos: 1, duplicados: 0 });
-    expect(chamada.metadata["classes_puras"]).toMatchObject({ agregador: 1 });
+    const call = vi.mocked(audit).mock.calls[0]![0] as { action: string; metadata: Record<string, unknown> };
+    expect(call.action).toBe("prospecting.search_completed");
+    expect(call.metadata).toMatchObject({ total: 3, inseridos: 2, invalidos: 1, duplicados: 0 });
+    expect(call.metadata["classes_puras"]).toMatchObject({ agregador: 1 });
   });
 
-  it("duplicado conta como já-na-base e não reinsere", async () => {
+  it("duplicate counts as already-in-base and does not reinsert", async () => {
     vi.mocked(provedorDaOrganizacao).mockResolvedValue({
       readSearch: async () => ({ status: "SUCCEEDED", defaultDatasetId: "data-1" }),
       readResults: async () => [item("p1")],
     } as never);
-    const { db, updates } = bancoFake(new Set(["p1"]));
+    const { db, updates } = databaseFake(new Set(["p1"]));
     await synchronizeSearch(
       db,
       {} as never,
@@ -113,7 +113,7 @@ describe("synchronizeSearch com enriquecimento puro", () => {
       } as never,
     );
     expect(updates).toHaveLength(0);
-    const chamada = vi.mocked(audit).mock.calls[0]![0] as { metadata: Record<string, unknown> };
-    expect(chamada.metadata).toMatchObject({ total: 1, inseridos: 0, duplicados: 1, invalidos: 0 });
+    const call = vi.mocked(audit).mock.calls[0]![0] as { metadata: Record<string, unknown> };
+    expect(call.metadata).toMatchObject({ total: 1, inseridos: 0, duplicados: 1, invalidos: 0 });
   });
 });

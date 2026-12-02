@@ -1,7 +1,3 @@
-/**
- * O livro-razão dos envios de conversão — idempotência e superfície, na mesma
- * tabela e de propósito.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -15,7 +11,6 @@ export interface RegistroDeEnvio {
   plataforma: PlataformaDeAnuncio;
   evento: NomeDoEvento;
   status: StatusDeEnvio;
-  /** Slug estável. A tela traduz; o banco guarda o slug. */
   motivo: string | null;
   eventoId: string | null;
   valorCentavos?: number | null;
@@ -25,16 +20,14 @@ export interface RegistroDeEnvio {
   solicitadoEm?: string | null;
   ocorridoEm?: string;
   googleActionId?: string;
-  /** Retrato do evento de etapa da Meta (0524): o nome que sai no fio. */
   metaEventName?: string;
 }
 
-/** Leitura falha fechada: erro de banco nunca autoriza um segundo envio. */
 export async function lerRegistro(
   admin: SupabaseClient,
   organizationId: string,
   leadId: string,
-  evento: NomeDoEvento,
+  event: NomeDoEvento,
 ) {
   const { data, error } = await admin
     .from("ad_conversion_dispatches")
@@ -43,7 +36,7 @@ export async function lerRegistro(
     )
     .eq("organization_id", organizationId)
     .eq("lead_id", leadId)
-    .eq("event_name", evento)
+    .eq("event_name", event)
     .maybeSingle();
   if (error) throw new Error("Couldn't look up the conversion record.");
   return data as {
@@ -63,38 +56,34 @@ export async function jaFoiEnviada(
   admin: SupabaseClient,
   organizationId: string,
   leadId: string,
-  evento: NomeDoEvento,
+  eventLocal: NomeDoEvento,
 ): Promise<boolean> {
-  return (await lerRegistro(admin, organizationId, leadId, evento))?.status === "sent";
+  return (await lerRegistro(admin, organizationId, leadId, eventLocal))?.status === "sent";
 }
 
-/**
- * Grava o desfecho. Falhas propagam para o drain reagendar; o identificador
- * estável da venda protege uma nova tentativa após uma resposta já recebida.
- */
 export async function registraEnvio(
   admin: SupabaseClient,
-  registro: RegistroDeEnvio,
+  record: RegistroDeEnvio,
 ): Promise<void> {
   const { error } = await admin.from("ad_conversion_dispatches").upsert(
     {
-      organization_id: registro.organizationId,
-      lead_id: registro.leadId,
-      platform: registro.plataforma,
-      event_name: registro.evento,
-      status: registro.status,
-      reason: registro.motivo,
-      event_id: registro.eventoId,
-      value_cents: registro.valorCentavos ?? null,
-      currency: registro.moeda ?? null,
-      detail: registro.detalhe ?? null,
-      ...(registro.protocolo !== undefined ? { remote_request_id: registro.protocolo } : {}),
-      ...(registro.solicitadoEm !== undefined
-        ? { remote_requested_at: registro.solicitadoEm }
+      organization_id: record.organizationId,
+      lead_id: record.leadId,
+      platform: record.plataforma,
+      event_name: record.evento,
+      status: record.status,
+      reason: record.motivo,
+      event_id: record.eventoId,
+      value_cents: record.valorCentavos ?? null,
+      currency: record.moeda ?? null,
+      detail: record.detalhe ?? null,
+      ...(record.protocolo !== undefined ? { remote_request_id: record.protocolo } : {}),
+      ...(record.solicitadoEm !== undefined
+        ? { remote_requested_at: record.solicitadoEm }
         : {}),
-      ...(registro.ocorridoEm ? { event_occurred_at: registro.ocorridoEm } : {}),
-      ...(registro.googleActionId ? { google_action_id: registro.googleActionId } : {}),
-      ...(registro.metaEventName ? { meta_event_name: registro.metaEventName } : {}),
+      ...(record.ocorridoEm ? { event_occurred_at: record.ocorridoEm } : {}),
+      ...(record.googleActionId ? { google_action_id: record.googleActionId } : {}),
+      ...(record.metaEventName ? { meta_event_name: record.metaEventName } : {}),
       attempted_at: new Date().toISOString(),
     },
     { onConflict: "organization_id,lead_id,event_name" },
@@ -102,9 +91,9 @@ export async function registraEnvio(
 
   if (error) {
     logger.error("[conversoes.registro] falha ao gravar livro-razão", {
-      organizationId: registro.organizationId,
-      leadId: registro.leadId,
-      status: registro.status,
+      organizationId: record.organizationId,
+      leadId: record.leadId,
+      status: record.status,
       error: error.message,
     });
     throw new Error("Couldn't persist the conversion result.");

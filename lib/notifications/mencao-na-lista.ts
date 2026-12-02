@@ -1,48 +1,48 @@
-/** As conversas com menção PENDENTE na lista (#2372). */
-type Ouvinte = () => void;
 
-const ouvintes = new Set<Ouvinte>();
-let marcadas: ReadonlySet<string> = new Set();
+type Listener = () => void;
 
-/** O snapshot atual — identidade estável entre mudanças. */
+const listeners = new Set<Listener>();
+let booked: ReadonlySet<string> = new Set();
+
+
 export function conversasComMencao(): ReadonlySet<string> {
-  return marcadas;
+  return booked;
 }
 
-/** Quem quer saber de mudanças (a lista). Devolve o cancelamento. */
-export function inscreverNaListaDeMencoes(ouvinte: Ouvinte): () => void {
-  ouvintes.add(ouvinte);
+
+export function inscreverNaListaDeMencoes(listener: Listener): () => void {
+  listeners.add(listener);
   return () => {
-    ouvintes.delete(ouvinte);
+    listeners.delete(listener);
   };
 }
 
-function avisar(): void {
-  // Cópia: um ouvinte que se cancela durante o aviso não pula o próximo.
-  for (const ouvinte of [...ouvintes]) ouvinte();
+function notify(): void {
+
+  for (const listener of [...listeners]) listener();
 }
 
-/** A conversa da nota que citou esta pessoa entra na lista marcada. */
+
 export function marcarConversaMencionada(conversationId: string): void {
   const id = conversationId.trim();
-  if (!id || marcadas.has(id)) return;
-  marcadas = new Set([...marcadas, id]);
-  avisar();
+  if (!id || booked.has(id)) return;
+  booked = new Set([...booked, id]);
+  notify();
 }
 
-/** Abrir a conversa consome a marca dela — e só a dela. */
+
 export function desmarcarConversaMencionada(conversationId: string): void {
   const id = conversationId.trim();
-  if (!marcadas.has(id)) return;
-  const proximas = new Set(marcadas);
-  proximas.delete(id);
-  marcadas = proximas;
-  avisar();
+  if (!booked.has(id)) return;
+  const next = new Set(booked);
+  next.delete(id);
+  booked = next;
+  notify();
 }
 
 /** Troca de organização ou de pessoa: a marca de uma não vale para a outra. */
 export function limparMencoesDaLista(): void {
-  if (marcadas.size === 0) return;
-  marcadas = new Set();
-  avisar();
+  if (booked.size === 0) return;
+  booked = new Set();
+  notify();
 }

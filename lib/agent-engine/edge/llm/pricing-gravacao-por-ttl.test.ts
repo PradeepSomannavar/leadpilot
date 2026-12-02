@@ -5,8 +5,8 @@ import { usosCrusDosPassos } from "./run-model-call";
 
 const SONNET_5 = "claude-sonnet-5";
 
-describe("costCents com a divisão da gravação por TTL", () => {
-  it("cada parcela pela sua tarifa: 800 mil a 5 min e 200 mil a 1 h", () => {
+describe("costCents with cache-write splitting by TTL", () => {
+  it("each portion at its rate: 800 thousand at 5 min and 200 thousand at 1 h", () => {
     const c = costCents(SONNET_5, {
       inputTokens: 1_000_000,
       outputTokens: 0,
@@ -18,13 +18,13 @@ describe("costCents com a divisão da gravação por TTL", () => {
     expect(c).toBeCloseTo(280, 6);
   });
 
-  it("sem a divisão, vale o TTL do prefixo para a gravação inteira — o comportamento de antes", () => {
+  it("without the split, prefix TTL applies to the entire write (previous behavior)", () => {
     const usage = { inputTokens: 1_000_000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 1_000_000 };
     expect(costCents(SONNET_5, usage, "1h")).toBeCloseTo(400, 6);
     expect(costCents(SONNET_5, usage, "5m")).toBeCloseTo(250, 6);
   });
 
-  it("a divisão manda mais que o TTL: com ela, o knob não muda o custo", () => {
+  it("the split overrides TTL: with it the knob does not change cost", () => {
     const usage = {
       inputTokens: 1_000_000,
       outputTokens: 0,
@@ -35,7 +35,7 @@ describe("costCents com a divisão da gravação por TTL", () => {
     expect(costCents(SONNET_5, usage, "5m")).toBeCloseTo(400, 6);
   });
 
-  it("parcela de 1 h maior que a gravação não cobra a mais", () => {
+  it("a 1 h portion larger than the write does not overcharge", () => {
     expect(
       costCents(SONNET_5, {
         inputTokens: 100,
@@ -47,58 +47,58 @@ describe("costCents com a divisão da gravação por TTL", () => {
     ).toBeCloseTo((100 * 4) / 1_000_000 * 100, 9);
   });
 
-  it("⭐ o mês medido: com a divisão da fatura, o custo do CRM bate com a fatura (US$ 50,20)", () => {
-    // Tokens do CRM (llm_calls, 01–17/10) e a divisão por TTL tirada da fatura:
-    // US$ 15,41 a 5 min (÷ 2,50) e US$ 5,97 a 1 h (÷ 4,00).
-    const gravado = 7_626_010;
-    const umaHora = gravacaoDeUmaHora(
+  it("⭐ measured month: with invoice splitting, CRM cost matches the invoice (US$ 50.20)", () => {
+
+
+    const recorded = 7_626_010;
+    const oneHour = gravacaoDeUmaHora(
       [{ cache_creation: { ephemeral_5m_input_tokens: 6_164_000, ephemeral_1h_input_tokens: 1_492_500 } }],
-      gravado,
+      recorded,
     );
     const usage = {
       inputTokens: 81_278_386,
       outputTokens: 1_402_815,
       cacheReadTokens: 73_643_185,
-      cacheWriteTokens: gravado,
+      cacheWriteTokens: recorded,
     };
-    const antes = costCents(SONNET_5, usage)! / 100;
-    const depois = costCents(SONNET_5, { ...usage, cacheWrite1hTokens: umaHora })! / 100;
-    expect(antes).toBeCloseTo(59.28, 1);
-    expect(depois).toBeCloseTo(50.2, 0);
-    expect(Math.abs(depois - 50.2) / 50.2).toBeLessThan(0.005);
+    const before = costCents(SONNET_5, usage)! / 100;
+    const after = costCents(SONNET_5, { ...usage, cacheWrite1hTokens: oneHour })! / 100;
+    expect(before).toBeCloseTo(59.28, 1);
+    expect(after).toBeCloseTo(50.2, 0);
+    expect(Math.abs(after - 50.2) / 50.2).toBeLessThan(0.005);
   });
 });
 
-describe("gravacaoDeUmaHora — a divisão lida do usage cru de cada passo", () => {
-  it("soma os passos e devolve a parcela proporcional sobre o total gravado", () => {
-    const passos = [
+describe("gravacaoDeUmaHora — split read from each step raw usage", () => {
+  it("sums the steps and returns the proportional share of total writes", () => {
+    const steps = [
       { cache_creation: { ephemeral_5m_input_tokens: 300, ephemeral_1h_input_tokens: 100 } },
       { cache_creation: { ephemeral_5m_input_tokens: 500, ephemeral_1h_input_tokens: 100 } },
     ];
-    expect(gravacaoDeUmaHora(passos, 1000)).toBe(200);
-    // O total do motor discorda da soma dos passos: a proporção se mantém e nunca passa do total.
-    expect(gravacaoDeUmaHora(passos, 500)).toBe(100);
+    expect(gravacaoDeUmaHora(steps, 1000)).toBe(200);
+
+    expect(gravacaoDeUmaHora(steps, 500)).toBe(100);
   });
 
-  it("sem a divisão em passo nenhum (outro provedor): undefined, e o custo volta ao TTL", () => {
+  it("without a split in any step (another provider): undefined, cost falls back to TTL", () => {
     expect(gravacaoDeUmaHora([{ input_tokens: 10 }, undefined, null], 1000)).toBeUndefined();
     expect(gravacaoDeUmaHora([], 1000)).toBeUndefined();
   });
 
-  it("divisão presente e zerada (nada gravado): zero", () => {
+  it("a present zero split (nothing written): zero", () => {
     expect(gravacaoDeUmaHora([{ cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 } }], 0)).toBe(0);
   });
 });
 
-describe("usosCrusDosPassos — de onde o motor lê a divisão", () => {
-  it("o usage cru de cada passo do laço de ferramentas", () => {
+describe("usosCrusDosPassos — where the engine reads the split", () => {
+  it("raw usage of each tool-loop step", () => {
     const a = { cache_creation: { ephemeral_5m_input_tokens: 1 } };
     const b = { cache_creation: { ephemeral_1h_input_tokens: 2 } };
     expect(usosCrusDosPassos({ usage: {}, steps: [{ usage: { raw: a } }, { usage: { raw: b } }] })).toEqual([a, b]);
   });
 
-  it("sem passos, o usage do resultado", () => {
-    const cru = { cache_creation: { ephemeral_5m_input_tokens: 3 } };
-    expect(usosCrusDosPassos({ usage: { raw: cru }, steps: [] })).toEqual([cru]);
+  it("without steps, result usage", () => {
+    const raw = { cache_creation: { ephemeral_5m_input_tokens: 3 } };
+    expect(usosCrusDosPassos({ usage: { raw: raw }, steps: [] })).toEqual([raw]);
   });
 });

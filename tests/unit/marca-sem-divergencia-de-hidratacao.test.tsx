@@ -13,21 +13,21 @@ import { MarcaDaInstalacaoProvider } from "@/lib/branding/contexto";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/app/ai/agents", useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/app/actions/shell/toggleSidebar", () => ({ toggleSidebar: vi.fn() }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
-// Buscam estado do servidor e não falam de marca — fora do que se mede aqui.
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
+
 vi.mock("@/components/connections/ConnectionHealthDot", () => ({
   ConnectionHealthDot: () => null,
 }));
-// O contador de casos lê a fila pelo React Query; aqui não há provider, e o
-// número não é o objeto destes casos (o dele mora em contador-de-casos.test.tsx).
+
+
 vi.mock("@/components/shell/ContadorDeCasos", () => ({ ContadorDeCasos: () => null }));
 vi.mock("@/components/shell/ContadorDaFila", () => ({ ContadorDaFila: () => null }));
-// O de tarefas lê a lista pelo React Query, e sem provider ele lança: o número
-// dele mora em contador-de-tarefas.test.tsx.
+
+
 vi.mock("@/components/shell/ContadorDeTarefas", () => ({ ContadorDeTarefas: () => null }));
 vi.mock("@/components/shell/VersionFooter", () => ({ VersionFooter: () => null }));
 
-const usuario = {
+const user = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "dono@exemplo.test",
   is_platform_admin: false,
@@ -41,28 +41,28 @@ const org = {
 } as ActiveOrg;
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useAuth: () => ({ user: usuario, activeOrg: org }),
+  useAuth: () => ({ user: user, activeOrg: org }),
 }));
 
-/** A marca GRAVADA PELA TELA: nome e logo no banco, nada no `.env`. */
-const MARCA_DO_BANCO = {
+
+const BRAND_DATABASE = {
   name: "Sistema do Revendedor",
   logoUrl: "https://cdn.exemplo.test/revendedor.png",
   initial: "S",
 } as const;
 
-/** O que o `<PublicEnvScript/>` põe no navegador a partir dessa mesma marca. */
-const PUBLIC_ENV_DO_NAVEGADOR = {
-  APP_NAME: MARCA_DO_BANCO.name,
-  APP_LOGO_URL: MARCA_DO_BANCO.logoUrl,
+
+const PUBLIC_ENV_DO_BROWSER = {
+  APP_NAME: BRAND_DATABASE.name,
+  APP_LOGO_URL: BRAND_DATABASE.logoUrl,
 };
 
 type PublicEnv = Record<string, string> | undefined;
 
-function renderComAmbiente(no: PublicEnv, arvore: React.ReactElement): string {
-  (window as unknown as { __PUBLIC_ENV__?: unknown }).__PUBLIC_ENV__ = no;
+function renderWithEnvironment(inValue: PublicEnv, tree: React.ReactElement): string {
+  (window as unknown as { __PUBLIC_ENV__?: unknown }).__PUBLIC_ENV__ = inValue;
   return renderToStaticMarkup(
-    <MarcaDaInstalacaoProvider marca={MARCA_DO_BANCO}>{arvore}</MarcaDaInstalacaoProvider>,
+    <MarcaDaInstalacaoProvider marca={BRAND_DATABASE}>{tree}</MarcaDaInstalacaoProvider>,
   );
 }
 
@@ -76,101 +76,101 @@ afterEach(() => {
   delete (window as unknown as { __PUBLIC_ENV__?: unknown }).__PUBLIC_ENV__;
 });
 
-describe("a marca não diverge entre o SSR e a hidratação", () => {
-  it("a barra lateral renderiza IGUAL com e sem a marca no ambiente do navegador", () => {
-    const noServidor = renderComAmbiente(undefined, <Sidebar collapsed={false} />);
-    const noNavegador = renderComAmbiente(PUBLIC_ENV_DO_NAVEGADOR, <Sidebar collapsed={false} />);
+describe("the brand does not diverge between SSR and hydration", () => {
+  it("sidebar renders EQUAL with and without branding in browser environment", () => {
+    const inServer = renderWithEnvironment(undefined, <Sidebar collapsed={false} />);
+    const inBrowser = renderWithEnvironment(PUBLIC_ENV_DO_BROWSER, <Sidebar collapsed={false} />);
 
     expect(
-      noServidor,
+      inServer,
       "SSR e hidratação renderizaram HTML diferente para a MESMA marca. É React #418:\n" +
         "o componente voltou a ler a marca de uma fonte que só um dos lados enxerga\n" +
         "(`branding()` / `window.__PUBLIC_ENV__`) em vez do contexto alimentado pelo servidor.",
-    ).toBe(noNavegador);
+    ).toBe(inBrowser);
   });
 
-  it("a barra do admin de plataforma também", () => {
-    // A segunda instância, e não só a primeira: as duas liam `branding()` e a do
-    // admin troca TEXTO (não elemento), que é o mesmo #418 com outra assinatura.
-    const noServidor = renderComAmbiente(undefined, <AdminSidebar userEmail="dono@exemplo.test" />);
-    const noNavegador = renderComAmbiente(
-      PUBLIC_ENV_DO_NAVEGADOR,
+  it("the platform admin bar too", () => {
+
+
+    const inServer = renderWithEnvironment(undefined, <AdminSidebar userEmail="dono@exemplo.test" />);
+    const inBrowser = renderWithEnvironment(
+      PUBLIC_ENV_DO_BROWSER,
       <AdminSidebar userEmail="dono@exemplo.test" />,
     );
 
-    expect(noServidor).toBe(noNavegador);
+    expect(inServer).toBe(inBrowser);
   });
 
-  it("GUARDA DE VACUIDADE: com logo no contexto, a barra desenha mesmo o `<img>`", () => {
-    const noServidor = renderComAmbiente(undefined, <Sidebar collapsed={false} />);
+  it("VACUITY GUARD: with the logo in context, the bar really draws the `<img>`", () => {
+    const inServer = renderWithEnvironment(undefined, <Sidebar collapsed={false} />);
 
-    expect(noServidor).toContain(`src="${MARCA_DO_BANCO.logoUrl}"`);
-    expect(noServidor).toContain(`alt="${MARCA_DO_BANCO.name}"`);
-    // E o `<span>` de texto — o outro lado da troca de tipo — não está junto.
-    expect(noServidor).not.toContain(`>${MARCA_DO_BANCO.name}</span>`);
+    expect(inServer).toContain(`src="${BRAND_DATABASE.logoUrl}"`);
+    expect(inServer).toContain(`alt="${BRAND_DATABASE.name}"`);
+
+    expect(inServer).not.toContain(`>${BRAND_DATABASE.name}</span>`);
   });
 });
 
-describe("catraca: `branding()` é server-only", () => {
-  const RAIZ = process.cwd();
+describe("turnstile: `branding()` is server-only", () => {
+  const ROOT = process.cwd();
   const RAIZES_VARRIDAS = ["app", "components", "hooks", "lib", "workers"] as const;
 
-  function arquivos(dir: string): string[] {
+  function files(dir: string): string[] {
     const achados: string[] = [];
-    for (const entrada of fs.readdirSync(dir, { withFileTypes: true })) {
-      const completo = path.join(dir, entrada.name);
-      if (entrada.isDirectory()) {
-        if (entrada.name === "node_modules" || entrada.name.startsWith(".")) continue;
-        achados.push(...arquivos(completo));
-      } else if (/\.tsx?$/.test(entrada.name) && !/\.test\.tsx?$/.test(entrada.name)) {
-        achados.push(completo);
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const complete = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+        achados.push(...files(complete));
+      } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+        achados.push(complete);
       }
     }
     return achados;
   }
 
-  function semComentarios(fonte: string): string {
-    return fonte
+  function withoutComments(source: string): string {
+    return source
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .split("\n")
-      .filter((linha) => !linha.trimStart().startsWith("//"))
+      .filter((row) => !row.trimStart().startsWith("//"))
       .join("\n");
   }
 
-  const varridos = RAIZES_VARRIDAS.flatMap((r) => arquivos(path.join(RAIZ, r)));
-  const chamaBranding = (arquivo: string) =>
-    /\bbranding\(\)/.test(semComentarios(fs.readFileSync(arquivo, "utf8")));
+  const varridos = RAIZES_VARRIDAS.flatMap((r) => files(path.join(ROOT, r)));
+  const callsBranding = (file: string) =>
+    /\bbranding\(\)/.test(withoutComments(fs.readFileSync(file, "utf8")));
 
-  it("a varredura enxerga arquivo de verdade", () => {
-    // Uma lista vazia faria a asserção principal passar sem medir nada — que é o
-    // modo nº 1 de um gate ficar verde por engano.
+  it("the scan actually sees the file", () => {
+
+
     expect(varridos.length).toBeGreaterThan(500);
-    const clientes = varridos.filter((f) => /^["']use client["']/m.test(fs.readFileSync(f, "utf8")));
-    expect(clientes.length).toBeGreaterThan(100);
+    const customers = varridos.filter((f) => /^["']use client["']/m.test(fs.readFileSync(f, "utf8")));
+    expect(customers.length).toBeGreaterThan(100);
   });
 
-  it("o corte de comentário derruba a citação e PRESERVA a chamada", () => {
-    // O par que separa as duas falhas possíveis do instrumento.
-    expect(semComentarios(`{/*\n  fala de branding() na prosa\n*/}\nconst x = 1;`)).not.toMatch(
+  it("comment trimming drops the quote and PRESERVES the call", () => {
+
+    expect(withoutComments(`{/*\n  fala de branding() na prosa\n*/}\nconst x = 1;`)).not.toMatch(
       /\bbranding\(\)/,
     );
-    expect(semComentarios(`const nome = branding().name; // usa a marca`)).toMatch(/\bbranding\(\)/);
+    expect(withoutComments(`const nome = branding().name; // usa a marca`)).toMatch(/\bbranding\(\)/);
   });
 
-  it("o texto de `branding()` no CÓDIGO continua visível à varredura", () => {
-    const esperados = ["lib/branding.ts"];
-    const vistos = varridos.filter(chamaBranding).map((f) => relativoEmBarraNormal(RAIZ, f));
-    expect(esperados.filter((e) => !vistos.includes(e))).toEqual([]);
+  it("the `branding()` text in the CODE remains visible when scanning", () => {
+    const expected = ["lib/branding.ts"];
+    const seen = varridos.filter(callsBranding).map((f) => relativoEmBarraNormal(ROOT, f));
+    expect(expected.filter((e) => !seen.includes(e))).toEqual([]);
   });
 
-  it("nenhum componente `\"use client\"` chama `branding()`", () => {
+  it("no component `\"use client\"` calls `branding()`", () => {
     const infratores = varridos.filter(
-      (arquivo) =>
-        /^["']use client["']/m.test(fs.readFileSync(arquivo, "utf8")) && chamaBranding(arquivo),
+      (file) =>
+        /^["']use client["']/m.test(fs.readFileSync(file, "utf8")) && callsBranding(file),
     );
 
     expect(
-      infratores.map((f) => relativoEmBarraNormal(RAIZ, f)),
+      infratores.map((f) => relativoEmBarraNormal(ROOT, f)),
       "`branding()` lê `window.__PUBLIC_ENV__` no navegador e `process.env` no\n" +
         "servidor, e as duas fontes divergem desde que o layout raiz passou a\n" +
         "injetar a marca do BANCO. Num client component isso é hydration mismatch\n" +
@@ -178,9 +178,9 @@ describe("catraca: `branding()` é server-only", () => {
     ).toEqual([]);
   });
 
-  it("o layout raiz monta o provedor em volta de `children`", () => {
-    const layoutRaiz = fs.readFileSync(path.join(RAIZ, "app/layout.tsx"), "utf8");
-    expect(layoutRaiz).toMatch(/<MarcaDaInstalacaoProvider\s/);
-    expect(layoutRaiz).toMatch(/<MarcaDosClientComponents>/);
+  it("the root layout mounts the provider around `children`", () => {
+    const layoutRoot = fs.readFileSync(path.join(ROOT, "app/layout.tsx"), "utf8");
+    expect(layoutRoot).toMatch(/<MarcaDaInstalacaoProvider\s/);
+    expect(layoutRoot).toMatch(/<MarcaDosClientComponents>/);
   });
 });

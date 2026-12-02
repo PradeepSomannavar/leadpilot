@@ -8,9 +8,9 @@ import type { AttendantAvailability } from "@/hooks/team/useAttendants";
 import type { ScheduleWindow } from "@/lib/schemas/routing";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
-const NA_TELA = "America/Sao_Paulo";
+const IN_SCREEN = "America/Sao_Paulo";
 
-function disponibilidade(windows: ScheduleWindow[]): AttendantAvailability {
+function availability(windows: ScheduleWindow[]): AttendantAvailability {
   return {
     user_id: "11111111-1111-4111-8111-111111111111",
     role: "agent",
@@ -18,7 +18,7 @@ function disponibilidade(windows: ScheduleWindow[]): AttendantAvailability {
     email: "ana@exemplo.com.br",
     is_available: true,
     capacity: 5,
-    schedule: { timezone: NA_TELA, windows },
+    schedule: { timezone: IN_SCREEN, windows },
     updated_at: "2026-10-01T12:00:00.000Z",
     current_load: 0,
     last_heartbeat_at: null,
@@ -29,38 +29,38 @@ function disponibilidade(windows: ScheduleWindow[]): AttendantAvailability {
 
 type Salvador = (windows: ScheduleWindow[], timezone: string) => Promise<ScheduleWindow[]>;
 
-function abrir(windows: ScheduleWindow[], onSave: Salvador) {
+function open(windows: ScheduleWindow[], onSave: Salvador) {
   return render(
     <IdiomaProvider locale="en">
       <ScheduleDialog
-        attendant={{ userId: "11111111-1111-4111-8111-111111111111", name: "Ana", email: null, sectorIds: [], availability: disponibilidade(windows) }}
+        attendant={{ userId: "11111111-1111-4111-8111-111111111111", name: "Ana", email: null, sectorIds: [], availability: availability(windows) }}
         open
         onOpenChange={vi.fn()}
         onSave={onSave}
         isPending={false}
-        organizationTimezone={NA_TELA}
+        organizationTimezone={IN_SCREEN}
       />
     </IdiomaProvider>,
   );
 }
 
-/** As faixas visíveis na tela, por dia — lido do rótulo e dos dois campos. */
-function faixasNaTela(): Record<string, string[]> {
-  const porDia: Record<string, string[]> = {};
-  for (const linha of screen.getAllByTestId("janela")) {
-    const dow = linha.getAttribute("data-dow") ?? "?";
-    const inicio = linha.querySelector('input[aria-label="Start"]') as HTMLInputElement | null;
-    const fim = linha.querySelector('input[aria-label="End"]') as HTMLInputElement | null;
-    if (!inicio || !fim) continue;
-    (porDia[dow] ??= []).push(`${inicio.value}–${fim.value}`);
+
+function faixasInScreen(): Record<string, string[]> {
+  const byDay: Record<string, string[]> = {};
+  for (const row of screen.getAllByTestId("janela")) {
+    const dow = row.getAttribute("data-dow") ?? "?";
+    const start = row.querySelector('input[aria-label="Start"]') as HTMLInputElement | null;
+    const end = row.querySelector('input[aria-label="End"]') as HTMLInputElement | null;
+    if (!start || !end) continue;
+    (byDay[dow] ??= []).push(`${start.value}–${end.value}`);
   }
-  return porDia;
+  return byDay;
 }
 
-describe("copiar estes horários para os outros dias úteis", () => {
-  it("com horários na 2ª, os dias-alvo aparecem com as mesmas faixas", async () => {
+describe("copy these times to other business days", () => {
+  it("with times in 2nd, target days appear with the same bands", async () => {
     const user = userEvent.setup();
-    abrir(
+    open(
       [
         { dow: 1, start: "08:00", end: "11:30" },
         { dow: 1, start: "14:00", end: "18:00" },
@@ -68,113 +68,113 @@ describe("copiar estes horários para os outros dias úteis", () => {
       vi.fn(async () => []),
     );
 
-    expect(faixasNaTela()["2"]).toBeUndefined();
+    expect(faixasInScreen()["2"]).toBeUndefined();
 
     await user.click(screen.getByRole("button", { name: /Copy these hours to the other weekdays/i }));
 
-    const naTela = faixasNaTela();
+    const inScreen = faixasInScreen();
     for (const dow of ["2", "3", "4", "5"]) {
-      expect(naTela[dow]).toEqual(["08:00–11:30", "14:00–18:00"]);
+      expect(inScreen[dow]).toEqual(["08:00–11:30", "14:00–18:00"]);
     }
-    expect(naTela["1"]).toEqual(["08:00–11:30", "14:00–18:00"]);
+    expect(inScreen["1"]).toEqual(["08:00–11:30", "14:00–18:00"]);
   });
 });
 
-describe("resumo do que foi publicado", () => {
-  it("lê o retorno da gravação e não o formulário, e fica antes de sair", async () => {
+describe("summary of what was published", () => {
+  it("reads the recording return and not the form, and stays before exiting", async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
-    /** O que o BANCO guardou: uma faixa que ninguém digitou, e sem a digitada. */
-    const gravado: ScheduleWindow[] = [
+
+    const recorded: ScheduleWindow[] = [
       { dow: 1, start: "08:00", end: "11:30" },
       { dow: 1, start: "14:00", end: "18:00" },
     ];
-    const onSave = vi.fn(async () => gravado);
+    const onSave = vi.fn(async () => recorded);
 
     render(
       <IdiomaProvider locale="en">
         <ScheduleDialog
-          attendant={{ userId: "11111111-1111-4111-8111-111111111111", name: "Ana", email: null, sectorIds: [], availability: disponibilidade([{ dow: 1, start: "08:00", end: "11:30" }, { dow: 1, start: "20:00", end: "22:00" }]) }}
+          attendant={{ userId: "11111111-1111-4111-8111-111111111111", name: "Ana", email: null, sectorIds: [], availability: availability([{ dow: 1, start: "08:00", end: "11:30" }, { dow: 1, start: "20:00", end: "22:00" }]) }}
           open
           onOpenChange={onOpenChange}
           onSave={onSave}
           isPending={false}
-          organizationTimezone={NA_TELA}
+          organizationTimezone={IN_SCREEN}
         />
       </IdiomaProvider>,
     );
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const resumo = await screen.findByTestId("resumo-publicado");
+    const summary = await screen.findByTestId("resumo-publicado");
     expect(onSave).toHaveBeenCalledTimes(1);
-    // Veio do retorno, não do formulário.
-    expect(within(resumo).getByText("Mon 14:00–18:00")).toBeInTheDocument();
-    // Ficou no formulário e NÃO foi gravado: não pode aparecer no resumo.
-    expect(within(resumo).queryByText(/20:00/)).toBeNull();
-    expect(within(resumo).getByText("Mon 08:00–11:30")).toBeInTheDocument();
-    // Confere antes de sair: o diálogo continua aberto.
+
+    expect(within(summary).getByText("Mon 14:00–18:00")).toBeInTheDocument();
+
+    expect(within(summary).queryByText(/20:00/)).toBeNull();
+    expect(within(summary).getByText("Mon 08:00–11:30")).toBeInTheDocument();
+
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
-  it("gravando a semana inteira, o resumo lista os dias que o banco aceitou", async () => {
+  it("recording the entire week, the summary lists the days the bank accepted", async () => {
     const user = userEvent.setup();
-    const gravado: ScheduleWindow[] = [1, 2, 3, 4, 5].map((dow) => ({
+    const recorded: ScheduleWindow[] = [1, 2, 3, 4, 5].map((dow) => ({
       dow,
       start: "08:00",
       end: "11:30",
     }));
-    const onSave = vi.fn(async () => gravado);
+    const onSave = vi.fn(async () => recorded);
 
-    abrir([{ dow: 1, start: "08:00", end: "11:30" }], onSave);
+    open([{ dow: 1, start: "08:00", end: "11:30" }], onSave);
     await user.click(screen.getByRole("button", { name: /Copy these hours to the other weekdays/i }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    const resumo = await screen.findByTestId("resumo-publicado");
-    expect(within(resumo).getByText("Mon–Fri 08:00–11:30")).toBeInTheDocument();
+    const summary = await screen.findByTestId("resumo-publicado");
+    expect(within(summary).getByText("Mon–Fri 08:00–11:30")).toBeInTheDocument();
   });
 
-  it("mexer no rascunho depois do resumo devolve o Salvar — senão a edição some no Fechar", async () => {
+  it("Touching the draft after the summary returns the Save option — otherwise the edit disappears on Close", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn(async (w: ScheduleWindow[]) => w);
-    abrir([{ dow: 1, start: "08:00", end: "11:30" }], onSave);
+    open([{ dow: 1, start: "08:00", end: "11:30" }], onSave);
 
     await user.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByTestId("resumo-publicado");
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 
-    // A pessoa confere, vê só a segunda e corrige com o botão de copiar.
+
     await user.click(screen.getByRole("button", { name: /Copy these hours/i }));
     expect(screen.getAllByTestId("janela")).toHaveLength(5);
 
-    // O resumo falava do rascunho ANTERIOR: sai, e o Salvar volta.
+
     expect(screen.queryByTestId("resumo-publicado")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledTimes(2);
     expect(onSave.mock.calls[1]?.[0]).toHaveLength(5);
   });
 
-  it("a região de status já está montada ANTES do resumo — é a mudança dentro dela que se anuncia", async () => {
+  it("the status region is already assembled BEFORE the summary — it is the change within it that announces itself", async () => {
     const user = userEvent.setup();
-    abrir([{ dow: 1, start: "08:00", end: "11:30" }], vi.fn(async (w: ScheduleWindow[]) => w));
+    open([{ dow: 1, start: "08:00", end: "11:30" }], vi.fn(async (w: ScheduleWindow[]) => w));
 
-    const regiao = screen.getByRole("status");
-    expect(regiao).toBeEmptyDOMElement();
+    const region = screen.getByRole("status");
+    expect(region).toBeEmptyDOMElement();
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await screen.findByTestId("resumo-publicado");
-    // A MESMA região de antes, agora com o conteúdo — não uma nova que nasceu cheia.
-    expect(screen.getByRole("status")).toBe(regiao);
-    expect(within(regiao).getByText("Mon 08:00–11:30")).toBeInTheDocument();
+
+    expect(screen.getByRole("status")).toBe(region);
+    expect(within(region).getByText("Mon 08:00–11:30")).toBeInTheDocument();
   });
 
-  it("falhou a gravação não mostra resumo nenhum", async () => {
+  it("recording failed, no summary is shown", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn(async () => {
       throw new Error("internal_error");
     });
-    abrir([{ dow: 1, start: "08:00", end: "11:30" }], onSave);
+    open([{ dow: 1, start: "08:00", end: "11:30" }], onSave);
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -183,26 +183,26 @@ describe("resumo do que foi publicado", () => {
   });
 });
 
-describe("a linha da janela no celular (ADR-0006, F4)", () => {
-  it("os campos de hora podem encolher e perdem o respiro largo abaixo de md", () => {
-    abrir([{ dow: 1, start: "08:00", end: "18:00" }], vi.fn(async (w: ScheduleWindow[]) => w));
-    const linha = screen.getByTestId("janela");
-    for (const rotulo of ["Start", "End"]) {
-      expect(within(linha).getByLabelText(rotulo)).toHaveClass("min-w-0", "max-md:px-2");
+describe("the window line on cell phone (ADR-0006, F4)", () => {
+  it("hour fields may shrink and lose their wide breath below md", () => {
+    open([{ dow: 1, start: "08:00", end: "18:00" }], vi.fn(async (w: ScheduleWindow[]) => w));
+    const row = screen.getByTestId("janela");
+    for (const label of ["Start", "End"]) {
+      expect(within(row).getByLabelText(label)).toHaveClass("min-w-0", "max-md:px-2");
     }
   });
 });
 
-describe("fuso no resumo da coluna Horário", () => {
-  const janela = [{ dow: 1, start: "08:00", end: "18:00" }];
+describe("time zone in the Time column summary", () => {
+  const window = [{ dow: 1, start: "08:00", end: "18:00" }];
 
-  it("aparece quando o fuso da pessoa difere do da organização", () => {
-    expect(fusoNoResumo(janela, "America/Manaus", "America/Sao_Paulo")).toBe(" (America/Manaus)");
+  it("appears when the person's time zone differs from that of the organization", () => {
+    expect(fusoNoResumo(window, "America/Manaus", "America/Sao_Paulo")).toBe(" (America/Manaus)");
   });
 
-  it("some quando é o mesmo fuso, quando não há jornada ou quando o fuso não foi gravado", () => {
-    expect(fusoNoResumo(janela, "America/Sao_Paulo", "America/Sao_Paulo")).toBe("");
+  it("disappears when it is the same time zone, when there is no journey or when the time zone has not been recorded", () => {
+    expect(fusoNoResumo(window, "America/Sao_Paulo", "America/Sao_Paulo")).toBe("");
     expect(fusoNoResumo([], "America/Manaus", "America/Sao_Paulo")).toBe("");
-    expect(fusoNoResumo(janela, undefined, "America/Sao_Paulo")).toBe("");
+    expect(fusoNoResumo(window, undefined, "America/Sao_Paulo")).toBe("");
   });
 });

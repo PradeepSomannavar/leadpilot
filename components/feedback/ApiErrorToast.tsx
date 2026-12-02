@@ -9,7 +9,6 @@ import { tipoDeFalha } from "@/lib/api/retentativa";
 
 type Variant = "error" | "warning" | "info";
 
-/** `msg` é OPCIONAL de propósito. */
 const COPY: Record<string, { variant: Variant; msg?: string }> = {
   body_malformed: {
     variant: "error",
@@ -55,8 +54,6 @@ const COPY: Record<string, { variant: Variant; msg?: string }> = {
     variant: "warning",
     msg: "Easy — too many attempts. Wait a few seconds.",
   },
-  // Sem `msg`: a rota diz o que fazer (esperar, ou reparear), e o tom é de
-  // espera, não de quebra — o número continua pareado.
   wacalls_not_connected: { variant: "warning" },
   lgpd_anonymization_irreversible: {
     variant: "error",
@@ -67,41 +64,28 @@ const COPY: Record<string, { variant: Variant; msg?: string }> = {
     msg: "Internal error. Try again in a moment.",
   },
 
-  // ---- Agenda ----
   agenda_horario_indisponivel: { variant: "warning" },
   agenda_fora_da_jornada: { variant: "warning" },
   agenda_tipo_desativado: { variant: "warning" },
   agenda_sem_responsavel: { variant: "warning" },
-  // Esta é da CONFIGURAÇÃO e não de quem está marcando — erro mesmo, e a rota
-  // já diz qual campo está errado.
   agenda_disponibilidade_invalida: { variant: "error" },
-  // Sem período/alvo a rota recusa em vez de devolver lista vazia — e está
-  // certa:
   agenda_listagem_sem_recorte: { variant: "info" },
 
-  // ---- Motivo da perda (issue #917) ----
   lost_reason_required: { variant: "warning" },
   lost_reason_invalid: { variant: "warning" },
 
-  // ---- Chaves de IA em uso ----
   credential_in_use: { variant: "warning" },
 
-  // ---- Link de pagamento pelo dono (D-15) ----
   empresa_sem_email: { variant: "warning" },
 };
 
-/** `requestId` de um erro que NÃO é `ApiError`. */
-function requestIdDoErro(err: unknown): string | undefined {
+function requestIdOfError(err: unknown): string | undefined {
   if (typeof err !== "object" || err === null) return undefined;
   const id = (err as { requestId?: unknown }).requestId;
   return typeof id === "string" && id.length > 0 ? id : undefined;
 }
 
-/**
- * `t` chega pronto de fora: `showApiError` resolve via `idiomaAtual()` (fora da
- * árvore React), `useApiErrorHandler` via `useT()` (dentro dela).
- */
-function toastFor(err: unknown, t: (texto: string) => string): void {
+function toastFor(err: unknown, t: (text: string) => string): void {
   if (err instanceof ApiError) {
     const entry = COPY[err.code];
     const description = err.requestId ? `ID: ${err.requestId}` : undefined;
@@ -112,40 +96,32 @@ function toastFor(err: unknown, t: (texto: string) => string): void {
           : entry.variant === "info"
             ? toast.info
             : toast.error;
-      // `entry.msg ?? err.message`: entrada sem `msg` declara só o tom e deixa
-      // passar o texto da rota, que costuma ser mais específico.
       fn(entry.msg ? t(entry.msg) : t(err.message ?? err.code), { description });
       return;
     }
     toast.error(t(err.message) || err.code, { description });
     return;
   }
-  const requestId = requestIdDoErro(err);
-  // Tempo esgotado e conexão caída chegam aqui como `DOMException`
-  // (`TimeoutError`) e `TypeError`, e caíam no genérico abaixo:
-  const tipo = tipoDeFalha(err);
-  if (tipo === "tempo_esgotado" || tipo === "sem_conexao") {
-    const texto =
-      tipo === "tempo_esgotado"
+  const requestId = requestIdOfError(err);
+  const typeLocal = tipoDeFalha(err);
+  if (typeLocal === "tempo_esgotado" || typeLocal === "sem_conexao") {
+    const textLocal =
+      typeLocal === "tempo_esgotado"
         ? t("The query timed out. Try again.")
         : t("No connection to the server. Check the network and try again.");
-    toast.warning(texto, { description: requestId ? `ID: ${requestId}` : undefined });
+    toast.warning(textLocal, { description: requestId ? `ID: ${requestId}` : undefined });
     return;
   }
-  const generico = t("Unexpected error. Please try again.");
+  const generic = t("Unexpected error. Please try again.");
   if (requestId) {
-    toast.error(generico, { description: `ID: ${requestId}` });
+    toast.error(generic, { description: `ID: ${requestId}` });
     return;
   }
-  toast.error(generico);
+  toast.error(generic);
 }
 
-/**
- * `showApiError` é passado por REFERÊNCIA como `onError` em ~80 lugares, a
- * maioria dentro de `useMutation` — não pode virar hook.
- */
 export function showApiError(err: unknown): void {
-  toastFor(err, (texto) => traduzir(texto, idiomaAtual()));
+  toastFor(err, (textLocal2) => traduzir(textLocal2, idiomaAtual()));
 }
 
 export function useApiErrorHandler(): (err: unknown) => void {

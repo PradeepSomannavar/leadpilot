@@ -33,52 +33,52 @@ function lead(over: Partial<Lead> = {}): Lead {
 const opts = { stageName: "Proposal", ownerNames: new Map<string, string | null>() };
 
 describe("o score no card", () => {
-  it("score 0 RENDERIZA zero — não vira ausência", () => {
+  it("score 0 RENDERS zero — does not become absence", () => {
     const card = buildCardInput(
       lead({
         score: { probability: 0, reason: "−24 3 objeções em aberto, limitado a 0", band: "frio", factors: [], at: null },
       }),
       opts,
     );
-    const estado = resolveCardState(card);
-    expect(estado.slot.type).toBe("meter");
-    if (estado.slot.type !== "meter") return;
-    expect(estado.slot.probability).toBe(0);
+    const state = resolveCardState(card);
+    expect(state.slot.type).toBe("meter");
+    if (state.slot.type !== "meter") return;
+    expect(state.slot.probability).toBe(0);
   });
 
-  it("score AUSENTE não vira zero na tela", () => {
-    // `probability ?? 0` é o outro erro de uma linha — e este INVENTA score
-    // onde não há, que é exatamente o que o cenário 17 proíbe.
+  it("score ABSENT does not turn to zero on the screen", () => {
+
+
     const card = buildCardInput(lead({ score: null }), opts);
-    const estado = resolveCardState(card);
-    expect(estado.slot.type).toBe("idle");
+    const state = resolveCardState(card);
+    expect(state.slot.type).toBe("idle");
     expect(card.probability).toBeNull();
   });
 
-  it("A UI MOSTRA A FAIXA PERSISTIDA, não a que a régua crua daria", () => {
+  it("UI SHOWS THE PERSISTED RANGE, not what the raw ruler would give", () => {
     const card = buildCardInput(
       lead({
         score: { probability: 67, reason: "…", band: "quente", factors: [], at: null },
       }),
       opts,
     );
-    const estado = resolveCardState(card);
-    if (estado.slot.type !== "meter") throw new Error("esperava medidor");
-    expect(estado.slot.band).toBe("quente");
+    const state = resolveCardState(card);
+    if (state.slot.type !== "meter") throw new Error("esperava medidor");
+    expect(state.slot.band).toBe("quente");
   });
 
-  it("mostra ATÉ três evidências, e não preenche o que falta", () => {
-    // Teto, não cota: cota se preenche, e lastro inventado passa na constraint.
-    const quatro = [1, 2, 3, 4].map((n) => ({ pontos: n, frase: `fator ${n}` }));
+  it("shows UP TO three pieces of evidence, and does not fill in what is missing", () => {
+
+    const four = [1, 2, 3, 4].map((n) => ({ pontos: n, frase: `fator ${n}` }));
     const card = buildCardInput(
-      lead({ score: { probability: 70, reason: "…", band: "quente", factors: quatro, at: null } }),
+      lead({ score: { probability: 70, reason: "…", band: "quente", factors: four, at: null } }),
       opts,
     );
-    const estado = resolveCardState(card);
-    if (estado.slot.type !== "meter") throw new Error("esperava medidor");
-    expect(estado.slot.factors).toHaveLength(3);
+    const state = resolveCardState(card);
+    if (state.slot.type !== "meter") throw new Error("esperava medidor");
+    expect(state.slot.factors).toHaveLength(3);
 
-    const uma = buildCardInput(
+    const one = buildCardInput(
       lead({
         score: {
           probability: 70,
@@ -90,14 +90,14 @@ describe("o score no card", () => {
       }),
       opts,
     );
-    const estadoUma = resolveCardState(uma);
-    if (estadoUma.slot.type !== "meter") throw new Error("esperava medidor");
-    expect(estadoUma.slot.factors).toHaveLength(1); // não completou até 3
+    const stateOne = resolveCardState(one);
+    if (stateOne.slot.type !== "meter") throw new Error("esperava medidor");
+    expect(stateOne.slot.factors).toHaveLength(1);
   });
 
-  it("PRECEDÊNCIA: com proposta pendente, o score NÃO aparece — e isso é acerto", () => {
-    // A armadilha que reprova por funcionamento correto: quem vir "card sem
-    // medidor" vai caçar bug no score, e o slot está ocupado como projetado.
+  it("PRECEDENCE: with a pending proposal, the score DOES NOT appear — and that is correct", () => {
+
+
     const card = buildCardInput(
       lead({
         next_action: { label: "ligar amanhã", seq: 1, proposed_at: "2026-07-25T10:00:00Z" },
@@ -105,15 +105,15 @@ describe("o score no card", () => {
       }),
       opts,
     );
-    const estado = resolveCardState(card);
-    expect(estado.slot.type).toBe("awaiting");
+    const state = resolveCardState(card);
+    expect(state.slot.type).toBe("awaiting");
   });
 
-  it("faixa ausente com número presente não renderiza medidor pela metade", () => {
-    // Estado impossível pelo banco (o CHECK amarra os dois), mas possível por
-    // um bug de leitura. Melhor cair no estado normal que desenhar meio widget.
+  it("missing track with present number does not render meter at half", () => {
+
+
     const card = buildCardInput(lead({ score: null }), opts);
-    const estado = resolveCardState({ ...card, probability: 70, band: null });
-    expect(estado.slot.type).toBe("idle");
+    const state = resolveCardState({ ...card, probability: 70, band: null });
+    expect(state.slot.type).toBe("idle");
   });
 });

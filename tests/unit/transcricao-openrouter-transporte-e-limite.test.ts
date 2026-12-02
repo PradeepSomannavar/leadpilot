@@ -19,9 +19,9 @@ import { EgressBlockedError } from "@/lib/agent-engine/edge/egress";
 import { decidirTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
 import { MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
 
-const LIMITE_DOCUMENTADO_BYTES = 25_000_000; // 25 MB, apenas neste fornecedor.
-const AUDIO_GRANDE = Buffer.alloc(LIMITE_DOCUMENTADO_BYTES + 1);
-const CONVERSA = {
+const LIMIT_DOCUMENTED_BYTES = 25_000_000;
+const AUDIO_LARGE = Buffer.alloc(LIMIT_DOCUMENTED_BYTES + 1);
+const CONVERSATION = {
   provider: "openrouter",
   modelId: "mistralai/modelo-de-controle",
   apiKey: "chave-sintetica-de-controle",
@@ -30,11 +30,11 @@ const CONVERSA = {
 
 const fetchMock = vi.fn<typeof fetch>();
 
-async function escolher(chaveOpenai: string | null = null) {
+async function choose(keyOpenai: string | null = null) {
   return decidirTranscricao({
-    conversa: CONVERSA,
+    conversa: CONVERSATION,
     idiomas: ["pt"],
-    chaveOpenai: async () => chaveOpenai,
+    chaveOpenai: async () => keyOpenai,
   });
 }
 
@@ -48,10 +48,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("OpenRouter conserva a contenção do transporte de chat", () => {
-  it("usa o endpoint escolhido e redirect manual antes de enviar o multipart", async () => {
-    const decisao = await escolher();
-    expect(await decisao.transcriber!.transcribe(Buffer.from("controle"), "audio/ogg")).toBe("frase sintética");
+describe("OpenRouter preserves chat transport contention", () => {
+  it("use the chosen endpoint and manual redirect before sending the multipart", async () => {
+    const decision = await choose();
+    expect(await decision.transcriber!.transcribe(Buffer.from("controle"), "audio/ogg")).toBe("frase sintética");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(String(url)).toBe("https://stt.exemplo.invalid/api/v1/audio/transcriptions");
@@ -60,44 +60,44 @@ describe("OpenRouter conserva a contenção do transporte de chat", () => {
     expect((init?.body as FormData).get("language")).toBe("pt");
   });
 
-  it("recusa redirect para fora do endpoint e não segue para outro host", async () => {
+  it("refuses to redirect away from the endpoint and does not proceed to another host", async () => {
     fetchMock.mockResolvedValue(new Response(null, {
       status: 307,
       headers: { location: "https://outro.exemplo.invalid/arquivo" },
     }));
-    const decisao = await escolher();
-    await expect(decisao.transcriber!.transcribe(Buffer.from("controle"), "audio/ogg"))
+    const decision = await choose();
+    await expect(decision.transcriber!.transcribe(Buffer.from("controle"), "audio/ogg"))
       .rejects.toBeInstanceOf(EgressBlockedError);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("o limite multipart pertence ao degrau OpenRouter", () => {
-  it("recusa mais de 25 MB antes de chamar o transporte", async () => {
-    const decisao = await escolher();
-    await expect(decisao.transcriber!.transcribe(AUDIO_GRANDE, "audio/ogg"))
+describe("the multipart limit belongs to the OpenRouter rung", () => {
+  it("refuses more than 25 MB before calling transport", async () => {
+    const decision = await choose();
+    await expect(decision.transcriber!.transcribe(AUDIO_LARGE, "audio/ogg"))
       .rejects.toThrow("transcription_audio_too_large");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("aceita o limite exato, preservando o teto global de 50 MiB", async () => {
-    const decisao = await escolher();
-    await expect(decisao.transcriber!.transcribe(AUDIO_GRANDE.subarray(0, LIMITE_DOCUMENTADO_BYTES), "audio/ogg"))
+  it("accepts the exact limit, preserving the global 50 MiB cap", async () => {
+    const decision = await choose();
+    await expect(decision.transcriber!.transcribe(AUDIO_LARGE.subarray(0, LIMIT_DOCUMENTED_BYTES), "audio/ogg"))
       .resolves.toBe("frase sintética");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(MAX_MEDIA_BYTES).toBe(50 * 1024 * 1024);
   });
 
-  it("a prioridade OpenAI continua anterior e não recebe a restrição deste degrau", async () => {
-    const decisao = await escolher("outra-chave-de-controle");
-    expect(decisao.origem).toBe("padrao_openai_compativel");
-    await expect(decisao.transcriber!.transcribe(AUDIO_GRANDE, "audio/ogg"))
+  it("OpenAI priority remains previous and does not receive the restriction of this step", async () => {
+    const decision = await choose("outra-chave-de-controle");
+    expect(decision.origem).toBe("padrao_openai_compativel");
+    await expect(decision.transcriber!.transcribe(AUDIO_LARGE, "audio/ogg"))
       .resolves.toBe("frase sintética");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("usage.cost é medição em USD, sem estimativa de preço", () => {
+describe("usage.cost is measurement in USD, no price estimate", () => {
   it.each([
     { cost: 0.000508, cents: 0.0508 },
     { cost: 1, cents: 100 },
@@ -106,13 +106,13 @@ describe("usage.cost é medição em USD, sem estimativa de preço", () => {
     { cost: null, cents: null },
     { cost: -1, cents: null },
     { cost: "0.5", cents: null },
-  ])("converte $cost USD para $cents centavos, sem transformar ausência em zero", async ({ cost, cents }) => {
+  ])("converts $cost USD to $cents cents, without turning absence into zero", async ({ cost, cents }) => {
     fetchMock.mockImplementation(async () => Response.json({ text: "frase sintética", usage: { cost } }));
-    const decisao = await escolher();
-    const medir = decisao.transcriber!.transcribeMedindo;
-    expect(medir).toBeTypeOf("function");
-    const resultado = await medir!(Buffer.from("controle"), "audio/ogg");
-    expect(resultado).toMatchObject({ texto: "frase sintética", uso: null, custoCents: cents });
+    const decision = await choose();
+    const measure = decision.transcriber!.transcribeMedindo;
+    expect(measure).toBeTypeOf("function");
+    const result = await measure!(Buffer.from("controle"), "audio/ogg");
+    expect(result).toMatchObject({ texto: "frase sintética", uso: null, custoCents: cents });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

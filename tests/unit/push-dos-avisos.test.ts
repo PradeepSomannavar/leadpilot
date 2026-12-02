@@ -17,32 +17,32 @@ import { PAPEL_MINIMO_DA_CENTRAL } from "@/lib/ai/inbox-destino";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-const filtros: Array<[string, string, unknown]> = [];
+const filters: Array<[string, string, unknown]> = [];
 
-function banco(
-  linhas: Record<string, Record<string, unknown> | null>,
-  erros: Record<string, { message: string; code: string }> = {},
-  listas: Record<string, Array<Record<string, unknown>>> = {},
+function database(
+  rows: Record<string, Record<string, unknown> | null>,
+  errors: Record<string, { message: string; code: string }> = {},
+  lists: Record<string, Array<Record<string, unknown>>> = {},
 ) {
   return {
-    from(tabela: string) {
+    from(table: string) {
       const q = {
         select: () => q,
-        eq: (coluna: string, valor: unknown) => {
-          filtros.push([tabela, coluna, valor]);
+        eq: (column: string, value: unknown) => {
+          filters.push([table, column, value]);
           return q;
         },
-        maybeSingle: async () => ({ data: linhas[tabela] ?? null, error: erros[tabela] ?? null }),
-        // A leitura de lista termina no `await` da própria consulta, sem `maybeSingle`.
-        then: (resolver: (r: { data: unknown; error: unknown }) => unknown) =>
-          resolver({ data: listas[tabela] ?? [], error: erros[tabela] ?? null }),
+        maybeSingle: async () => ({ data: rows[table] ?? null, error: errors[table] ?? null }),
+
+        then: (resolve: (r: { data: unknown; error: unknown }) => unknown) =>
+          resolve({ data: lists[table] ?? [], error: errors[table] ?? null }),
       };
       return q;
     },
   };
 }
 
-const evento = (event_type: string, payload: Record<string, unknown>): EventRow => ({
+const event = (event_type: string, payload: Record<string, unknown>): EventRow => ({
   id: "evt", organization_id: ORG, event_type, entity_kind: "agent_inbox_item", entity_id: null,
   payload, metadata: {}, consumed_by: [], attempts: 0, created_at: new Date().toISOString(),
 });
@@ -50,25 +50,25 @@ const evento = (event_type: string, payload: Record<string, unknown>): EventRow 
 beforeEach(() => {
   vi.mocked(enviarPushDaOrg).mockClear();
   vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mockClear();
-  filtros.length = 0;
+  filters.length = 0;
 });
 
-describe("aviso da Central → celular", () => {
-  it("escuta o anúncio do aviso (migration 0442)", () => {
+describe("Central notice → cell phone", () => {
+  it("listen to the warning announcement (migration 0442)", () => {
     expect(webPushInboundHandler.events).toContain("central.aviso_criado");
   });
 
 
-  it("passagem para pessoa: em espanhol, abrindo a conversa", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({
+  it("passage to person: in Spanish, opening the conversation", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: { id: "i2", kind: "handoff", ref_kind: "conversation", ref_id: "c1", title: "Human handoff requested — take over the conversation", body: null },
       organizations: { locale: "es" },
     }) as never);
-    await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i2" }));
+    await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i2" }));
     expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![1]).toEqual({
       title: "La IA pasó una conversación al equipo",
       body: "Abre la conversación para responder al cliente.",
-      // Frase fixa, sem dado de cliente: pode aparecer no modo "só quem mandou".
+
       corpoSemPrevia: "Abre la conversación para responder al cliente.",
       tag: "aviso:i2",
       href: "/app/inbox/c1",
@@ -76,39 +76,39 @@ describe("aviso da Central → celular", () => {
     });
   });
 
-  it("passagem de clone antigo (ref no contato) abre o contato", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({
+  it("old clone pass (ref in contact) opens the contact", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: { id: "i3", kind: "handoff", ref_kind: "contact", ref_id: "k1", title: "Handoff", body: null },
       organizations: { locale: "pt-BR" },
     }) as never);
-    await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i3" }));
+    await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i3" }));
     expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![1]).toMatchObject({
       title: "The AI handed a conversation to the team",
       href: "/app/contacts/k1",
     });
   });
 
-  it("IA sem saldo: o título da Central e o remédio, levando às credenciais", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({
+  it("IA without balance: the Central title and the remedy, leading to credentials", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: {
         id: "i4", kind: "other", ref_kind: "ai_provider_credential", ref_id: "cred-1",
         title: "La IA se quedó sin saldo en el proveedor", body: "…",
       },
       organizations: { locale: "es" },
     }) as never);
-    await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i4" }));
+    await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i4" }));
     expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![1]).toEqual({
       title: "La IA se quedó sin saldo en el proveedor",
       body: "Recarga el saldo en la cuenta del proveedor: las respuestas salen solas cuando vuelva.",
-      // Frase fixa, sem dado de cliente: pode aparecer no modo "só quem mandou".
+
       corpoSemPrevia: "Recarga el saldo en la cuenta del proveedor: las respuestas salen solas cuando vuelva.",
       tag: "aviso:i4",
       href: "/app/ai/credentials",
     });
   });
 
-  it("proposta rascunhada pela IA: vai ao celular ABRINDO A PROPOSTA, com o título do aviso e a frase do CARTÃO", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({
+  it("proposal drafted by AI: go to your cell phone OPENING THE PROPOSAL, with the title of the notice and the phrase from the CARD", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: {
         id: "i7", kind: "proposta_pronta_para_revisao", ref_kind: "proposal", ref_id: "prop-1",
         title: "Proposal «Site» for Maria Souza is ready for review",
@@ -116,24 +116,24 @@ describe("aviso da Central → celular", () => {
       },
       organizations: { locale: "pt-BR" },
     }) as never);
-    const r = await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i7" }));
+    const r = await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i7" }));
     expect(r.status).toBe("ok");
-    // O destino é o mesmo que a Central daria ao aviso (`proposal`): um push
-    // que abre a Central obriga quem atende a procurar a proposta de novo.
+
+
     expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![1]).toEqual({
-      // O título é o `title` do aviso — o mesmo que o cartão da tela mostra
-      // (`AvisoDePropostaEmDestaque`), que já diz de quem é o orçamento.
+
+
       title: "Proposal «Site» for Maria Souza is ready for review",
       body: "The AI prepared a proposal. Check it before sending.",
-      // Frase fixa, sem dado de cliente: pode aparecer no modo "só quem mandou".
+
       corpoSemPrevia: "The AI prepared a proposal. Check it before sending.",
       tag: "aviso:i7",
       href: "/app/proposals/prop-1",
     });
   });
 
-  it("proposta rascunhada: no idioma da ORGANIZAÇÃO, e sem vestígio do texto de handoff", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({
+  it("draft proposal: in the language of the ORGANIZATION, and without trace of the handoff text", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: {
         id: "i8", kind: "proposta_pronta_para_revisao", ref_kind: "proposal", ref_id: "prop-2",
         title: "La propuesta «Sitio» de María Souza está lista para revisión",
@@ -141,138 +141,138 @@ describe("aviso da Central → celular", () => {
       },
       organizations: { locale: "es" },
     }) as never);
-    await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i8" }));
+    await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i8" }));
     const payload = vi.mocked(enviarPushDaOrg).mock.calls[0]![1];
     expect(payload.body).toBe("The AI prepared a proposal. Check it before sending.");
-    // A prova: nenhum resto do texto de passagem para pessoa.
+
     expect(JSON.stringify(payload)).not.toMatch(/conversación|equipo|responder al cliente/i);
   });
 
-  it("aviso que não pede gente fica só na tela", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({
+  it("warning that it doesn't ask people, it just stays on the screen", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: { id: "i5", kind: "channel_template_review", ref_kind: null, ref_id: null, title: "Approved template", body: null },
       organizations: { locale: "es" },
     }) as never);
-    const r = await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i5" }));
+    const r = await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i5" }));
     expect(r.status).toBe("skipped");
     expect(enviarPushDaOrg).not.toHaveBeenCalled();
   });
 
-  it("o espelho de etapa recusado (também `other` + negócio) NÃO vira push de etapa", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({
+  it("the declined step mirror (also `other` + business) does NOT become a step push", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: {
         id: "i6", kind: "other", ref_kind: "lead", ref_id: "l1",
         title: "The assistant tried to move a deal — the pipeline requires fields first", body: "…",
       },
       organizations: { locale: "pt-BR" },
     }) as never);
-    const r = await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i6" }));
+    const r = await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i6" }));
     expect(r.status).toBe("skipped");
     expect(enviarPushDaOrg).not.toHaveBeenCalled();
   });
 
-  it("o push segue o papel de quem recebe: aviso da empresa vai a quem vê a Central", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({
+  it("the push follows the role of the recipient: the company's notice goes to those who see the Center", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: { id: "i9", kind: "handoff", ref_kind: "conversation", ref_id: "c1", title: "Handoff", body: null, para_user_id: null },
       organizations: { locale: "pt-BR" },
     }) as never);
-    await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i9" }));
+    await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i9" }));
     expect(PAPEL_MINIMO_DA_CENTRAL).toBe("agent");
     expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![2]).toEqual({ papelMinimo: PAPEL_MINIMO_DA_CENTRAL });
   });
 
-  describe("passagem com responsável vai só a ele", () => {
-    const AVISO = { id: "i20", kind: "handoff", ref_kind: "conversation", ref_id: "c1", title: "Handoff", body: null, para_user_id: null };
+  describe("ticket with responsible goes only to him", () => {
+    const NOTICE = { id: "i20", kind: "handoff", ref_kind: "conversation", ref_id: "c1", title: "Handoff", body: null, para_user_id: null };
     const DO_TIME = { papelMinimo: PAPEL_MINIMO_DA_CENTRAL };
-    const conversa = (campos: Record<string, unknown>) => ({ assigned_to_user_id: null, contact_id: "k1", is_group: false, ...campos });
-    const entregar = (conv: Record<string, unknown> | null, negocios: Array<Record<string, unknown>> = []) => {
-      vi.mocked(createAdminClient).mockReturnValue(banco(
-        { agent_inbox_items: AVISO, organizations: { locale: "pt-BR" }, conversations: conv },
+    const conversation = (fields: Record<string, unknown>) => ({ assigned_to_user_id: null, contact_id: "k1", is_group: false, ...fields });
+    const deliver = (conv: Record<string, unknown> | null, deals: Array<Record<string, unknown>> = []) => {
+      vi.mocked(createAdminClient).mockReturnValue(database(
+        { agent_inbox_items: NOTICE, organizations: { locale: "pt-BR" }, conversations: conv },
         {},
-        { crm_leads: negocios },
+        { crm_leads: deals },
       ) as never);
-      return webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i20" }));
+      return webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i20" }));
     };
-    const destinos = () => vi.mocked(enviarPushDaOrg).mock.calls.map((c) => c[2]);
+    const destinations = () => vi.mocked(enviarPushDaOrg).mock.calls.map((c) => c[2]);
 
-    it("conversa atribuída: só o atendente, e o dono do negócio não entra", async () => {
-      await entregar(conversa({ assigned_to_user_id: "u-atende" }), [{ owner_user_id: "u-dono" }]);
-      expect(destinos()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-atende"] }]);
-      expect(filtros).toContainEqual(["conversations", "organization_id", ORG]);
+    it("assigned conversation: only the attendant, and the business owner does not enter", async () => {
+      await deliver(conversation({ assigned_to_user_id: "u-atende" }), [{ owner_user_id: "u-dono" }]);
+      expect(destinations()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-atende"] }]);
+      expect(filters).toContainEqual(["conversations", "organization_id", ORG]);
     });
 
-    it("conversa na fila com negócio aberto de dono: só o dono", async () => {
-      await entregar(conversa({}), [{ owner_user_id: "u-dono" }, { owner_user_id: null }]);
-      expect(destinos()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-dono"] }]);
-      expect(filtros).toEqual(expect.arrayContaining([
+    it("conversation in line with an open owner's business: only the owner", async () => {
+      await deliver(conversation({}), [{ owner_user_id: "u-dono" }, { owner_user_id: null }]);
+      expect(destinations()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-dono"] }]);
+      expect(filters).toEqual(expect.arrayContaining([
         ["crm_leads", "organization_id", ORG],
         ["crm_leads", "contact_id", "k1"],
         ["crm_leads", "status", "open"],
       ]));
     });
 
-    it("dois negócios abertos com donos diferentes: os dois, sem repetir", async () => {
-      await entregar(conversa({}), [{ owner_user_id: "u-a" }, { owner_user_id: "u-b" }, { owner_user_id: "u-a" }]);
-      expect(destinos()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-a", "u-b"] }]);
+    it("two businesses opened with different owners: both, without repeating", async () => {
+      await deliver(conversation({}), [{ owner_user_id: "u-a" }, { owner_user_id: "u-b" }, { owner_user_id: "u-a" }]);
+      expect(destinations()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-a", "u-b"] }]);
     });
 
-    it("sem responsável, o aviso segue indo ao time", async () => {
-      await entregar(conversa({}), [{ owner_user_id: null }]);
-      expect(destinos()).toEqual([DO_TIME]);
+    it("without a person responsible, the warning continues to go to the team", async () => {
+      await deliver(conversation({}), [{ owner_user_id: null }]);
+      expect(destinations()).toEqual([DO_TIME]);
     });
 
-    it("grupo é do time, mesmo com atendente", async () => {
-      await entregar(conversa({ is_group: true, assigned_to_user_id: "u-atende" }));
-      expect(destinos()).toEqual([DO_TIME]);
+    it("group belongs to the team, even with an attendant", async () => {
+      await deliver(conversation({ is_group: true, assigned_to_user_id: "u-atende" }));
+      expect(destinations()).toEqual([DO_TIME]);
     });
 
-    it("responsável sem celular inscrito: o aviso volta ao time, uma vez", async () => {
+    it("responsible person without registered cell phone: the notice returns to the team, once", async () => {
       vi.mocked(enviarPushDaOrg).mockResolvedValueOnce({ sent: 0, gone: 0 });
-      const r = await entregar(conversa({ assigned_to_user_id: "u-atende" }));
-      expect(destinos()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-atende"] }, DO_TIME]);
+      const r = await deliver(conversation({ assigned_to_user_id: "u-atende" }));
+      expect(destinations()).toEqual([{ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuarios: ["u-atende"] }, DO_TIME]);
       expect(r.detail).toBe("sent:1");
     });
 
-    it("responsável recebeu: o time não é avisado", async () => {
-      await entregar(conversa({ assigned_to_user_id: "u-atende" }));
-      expect(destinos()).toHaveLength(1);
+    it("person responsible received: the team is not notified", async () => {
+      await deliver(conversation({ assigned_to_user_id: "u-atende" }));
+      expect(destinations()).toHaveLength(1);
     });
 
-    it("falha ao ler a conversa não envia a ninguém: a retentativa do dreno decide", async () => {
-      vi.mocked(createAdminClient).mockReturnValue(banco(
-        { agent_inbox_items: AVISO, organizations: { locale: "pt-BR" } },
+    it("failure to read conversation does not send to anyone: drain retry decides", async () => {
+      vi.mocked(createAdminClient).mockReturnValue(database(
+        { agent_inbox_items: NOTICE, organizations: { locale: "pt-BR" } },
         { conversations: { message: "fora do ar", code: "XX000" } },
       ) as never);
-      await expect(webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i20" }))).rejects.toThrow("fora do ar");
-      expect(destinos()).toEqual([]);
+      await expect(webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i20" }))).rejects.toThrow("fora do ar");
+      expect(destinations()).toEqual([]);
     });
 
-    it("aviso de proposta ligado a conversa não muda: só a passagem restringe", async () => {
-      vi.mocked(createAdminClient).mockReturnValue(banco({
-        agent_inbox_items: { ...AVISO, kind: "proposta_pronta_para_revisao" },
+    it("proposal notice linked to the conversation does not change: only the passage restricts", async () => {
+      vi.mocked(createAdminClient).mockReturnValue(database({
+        agent_inbox_items: { ...NOTICE, kind: "proposta_pronta_para_revisao" },
         organizations: { locale: "pt-BR" },
-        conversations: conversa({ assigned_to_user_id: "u-atende" }),
+        conversations: conversation({ assigned_to_user_id: "u-atende" }),
       }) as never);
-      await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i20" }));
-      expect(destinos()).toEqual([DO_TIME]);
-      expect(filtros.some(([tabela]) => tabela === "conversations")).toBe(false);
+      await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i20" }));
+      expect(destinations()).toEqual([DO_TIME]);
+      expect(filters.some(([table]) => table === "conversations")).toBe(false);
     });
   });
 
-  it("aviso com destinatário vai só a ele, com o mesmo papel mínimo da Central", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({
+  it("notice with recipient goes only to him, with the same minimum paper as the Central", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: { id: "i10", kind: "handoff", ref_kind: "conversation", ref_id: "c1", title: "Handoff", body: null, para_user_id: "u-dono" },
       organizations: { locale: "pt-BR" },
     }) as never);
-    await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i10" }));
+    await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i10" }));
     expect(vi.mocked(enviarPushDaOrg).mock.calls[0]![2]).toEqual({
       papelMinimo: PAPEL_MINIMO_DA_CENTRAL,
       soUsuario: "u-dono",
     });
   });
 
-  it("aviso de etapa com destinatário vai só a ele e SEM valor: não passou pela régua de quem vê o negócio", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({
+  it("stage notice with recipient goes only to him and WITHOUT value: it did not pass the ruler of those who see the business", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: {
         id: "i11", kind: "other", ref_kind: "lead", ref_id: "l1",
         title: tituloDoAvisoDeEtapa("Pago", "en"), body: corpoDoAvisoDeEtapa("en"), para_user_id: "u-dono",
@@ -280,17 +280,17 @@ describe("aviso da Central → celular", () => {
       organizations: { locale: "pt-BR" },
       crm_leads: { pipeline_id: "p1", value_cents: 125000, currency: "BRL" },
     }) as never);
-    await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i11" }));
+    await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "i11" }));
     expect(enviarPushDaEtapaAQuemVeONegocio).not.toHaveBeenCalled();
-    const [, payload, para] = vi.mocked(enviarPushDaOrg).mock.calls[0]!;
-    expect(para).toEqual({ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuario: "u-dono" });
+    const [, payload, to] = vi.mocked(enviarPushDaOrg).mock.calls[0]!;
+    expect(to).toEqual({ papelMinimo: PAPEL_MINIMO_DA_CENTRAL, soUsuario: "u-dono" });
     expect(payload.title).toBe(tituloDoAvisoDeEtapa("Pago", "en"));
     expect(JSON.stringify(payload)).not.toContain("R$");
   });
 
-  it("aviso que sumiu antes do dreno não manda nada", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ agent_inbox_items: null }) as never);
-    const r = await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "ausente" }));
+  it("warning that disappeared before the drain does not send anything", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ agent_inbox_items: null }) as never);
+    const r = await webPushInboundHandler.handle(event("central.aviso_criado", { item_id: "ausente" }));
     expect(r.status).toBe("skipped");
     expect(enviarPushDaOrg).not.toHaveBeenCalled();
   });
@@ -298,33 +298,33 @@ describe("aviso da Central → celular", () => {
   it.each([
     { code: "57014", message: "canceling statement due to statement timeout" },
     { code: "PGRST002", message: "Could not query the database for the schema cache" },
-  ])("falha $code ao ler o aviso não vira descarte definitivo", async (erro) => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({}, { agent_inbox_items: erro }) as never);
+  ])("$code fails to read the warning does not become definitive disposal", async (error) => {
+    vi.mocked(createAdminClient).mockReturnValue(database({}, { agent_inbox_items: error }) as never);
     registerHandler(webPushInboundHandler);
-    const resultado = await dispatchEvent(evento("central.aviso_criado", { item_id: "i1" }), {
+    const result = await dispatchEvent(event("central.aviso_criado", { item_id: "i1" }), {
       orgParada: false, soHandlers: [webPushInboundHandler.key],
     });
 
-    // O dreno só põe ok/skipped em consumed_by. Error conserva este consumidor
-    // para a retentativa existente, antes de qualquer envio ao provedor.
-    expect(resultado).toEqual([{
+
+
+    expect(result).toEqual([{
       consumer_key: webPushInboundHandler.key, status: "error",
-      detail: expect.stringContaining(erro.message),
+      detail: expect.stringContaining(error.message),
     }]);
     expect(enviarPushDaOrg).not.toHaveBeenCalled();
-    expect(filtros).toContainEqual(["agent_inbox_items", "organization_id", ORG]);
-    expect(filtros).toContainEqual(["agent_inbox_items", "id", "i1"]);
+    expect(filters).toContainEqual(["agent_inbox_items", "organization_id", ORG]);
+    expect(filters).toContainEqual(["agent_inbox_items", "id", "i1"]);
   });
 
-  it("a leitura recuperada na tentativa seguinte entrega o aviso uma vez", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({}, {
+  it("the reading recovered on the next attempt delivers the warning once", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({}, {
       agent_inbox_items: { code: "57014", message: "statement timeout" },
     }) as never);
-    const row = evento("central.aviso_criado", { item_id: "i1" });
+    const row = event("central.aviso_criado", { item_id: "i1" });
     await expect(webPushInboundHandler.handle(row)).rejects.toThrow("statement timeout");
     expect(enviarPushDaOrg).not.toHaveBeenCalled();
 
-    vi.mocked(createAdminClient).mockReturnValue(banco({
+    vi.mocked(createAdminClient).mockReturnValue(database({
       agent_inbox_items: {
         id: "i1", kind: "handoff", ref_kind: "conversation", ref_id: "c1",
         title: "Handoff", body: null, para_user_id: "u-dono",

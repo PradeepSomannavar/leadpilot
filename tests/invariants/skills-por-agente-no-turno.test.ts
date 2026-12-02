@@ -41,7 +41,7 @@ function deps(prompts: string[]) {
   delete knobs.jailbreak;
   delete knobs.promiseSemantic;
   delete knobs.compaction;
-  const uso = {
+  const use = {
     inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
     outputTokens: { total: 1, text: 1, reasoning: 0 },
   };
@@ -67,14 +67,14 @@ function deps(prompts: string[]) {
             },
           ],
           finishReason: { unified: "stop" as const, raw: undefined },
-          usage: uso,
+          usage: use,
           warnings: [],
         };
-      const enviou = options.prompt.some(
+      const sent = options.prompt.some(
         (m) => m.role === "tool" && JSON.stringify(m.content).includes('"toolName":"send_message"'),
       );
       return {
-        content: enviou
+        content: sent
           ? [{ type: "text" as const, text: "Concluído." }]
           : [
               {
@@ -84,30 +84,30 @@ function deps(prompts: string[]) {
                 input: JSON.stringify({ body: "Claro, vamos ver isso." }),
               },
             ],
-        finishReason: { unified: enviou ? ("stop" as const) : ("tool-calls" as const), raw: undefined },
-        usage: uso,
+        finishReason: { unified: sent ? ("stop" as const) : ("tool-calls" as const), raw: undefined },
+        usage: use,
         warnings: [],
       };
     }),
   };
 }
 
-/** Rascunho do assistido com as duas skills na org e as duas palavras na mensagem. */
-async function turno(skillNames: string[] | null) {
+
+async function shift(skillNames: string[] | null) {
   const f = await replyFixture(pool);
-  for (const [nome, palavra] of [
+  for (const [name, word] of [
     [ALFA, "palavraalfa"],
     [BETA, "palavrabeta"],
   ] as const) {
-    const versao = randomUUID();
+    const version = randomUUID();
     await pool.query(
       "insert into skill_versions(id,organization_id,name,description,body,matcher) values($1,$2,$3,$4,$5,$6)",
-      [versao, f.org, nome, `descrição de ${nome}`, `corpo de ${nome}`, { any_keywords: [palavra] }],
+      [version, f.org, name, `descrição de ${name}`, `corpo de ${name}`, { any_keywords: [word] }],
     );
     await pool.query("insert into skill_pointers(organization_id,name,version_id) values($1,$2,$3)", [
       f.org,
-      nome,
-      versao,
+      name,
+      version,
     ]);
   }
   await pool.query(
@@ -122,33 +122,33 @@ async function turno(skillNames: string[] | null) {
     conversationId: f.conversation,
     contactId: f.contact,
     channelId: f.channel,
-    // A escolha da versão chega ao turno pela config publicada — a mesma que
-    // `loadAgentVersionConfig` monta; aqui só a lista muda entre os casos.
+
+
     agent: { ...config!, skillNames },
   });
-  const turnoDoAgente = prompts.find((p) => p.includes("Memória do lead"));
-  expect(turnoDoAgente, "o turno do agente não chegou ao modelo").toBeDefined();
-  return turnoDoAgente!;
+  const shiftOfAgent = prompts.find((p) => p.includes("Memória do lead"));
+  expect(shiftOfAgent, "o turno do agente não chegou ao modelo").toBeDefined();
+  return shiftOfAgent!;
 }
 
-it("CONTROLE: skillNames null (todas) — índice e corpo das duas skills, como antes", async () => {
-  const prompt = await turno(null);
+it("CONTROL: skillNames null (all) — index and body of the two skills, as before", async () => {
+  const prompt = await shift(null);
   expect(prompt).toContain(`- ${ALFA}:`);
   expect(prompt).toContain(`- ${BETA}:`);
   expect(prompt).toContain(`### ${ALFA}`);
   expect(prompt).toContain(`### ${BETA}`);
 });
 
-it("lista própria: o índice e o matcher só veem a skill escolhida", async () => {
-  const prompt = await turno([ALFA]);
+it("own list: the index and matcher only see the chosen skill", async () => {
+  const prompt = await shift([ALFA]);
   expect(prompt).toContain(`- ${ALFA}:`);
   expect(prompt).toContain(`### ${ALFA}`);
   expect(prompt, "o índice listou skill de fora da lista").not.toContain(`- ${BETA}:`);
   expect(prompt, "o matcher injetou o corpo de skill de fora da lista").not.toContain(`### ${BETA}`);
 });
 
-it("lista vazia: nenhuma skill — nem índice, nem corpo", async () => {
-  const prompt = await turno([]);
+it("empty list: no skills — no index, no body", async () => {
+  const prompt = await shift([]);
   expect(prompt).not.toContain(`- ${ALFA}:`);
   expect(prompt).not.toContain(`### ${BETA}`);
   expect(prompt).not.toContain("=== skills (índice");

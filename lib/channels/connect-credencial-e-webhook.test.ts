@@ -36,39 +36,39 @@ import {
 
 const ORG = "org-1";
 
-interface Escrita {
+interface Writing {
   tabela: string;
   op: string;
   valor?: Record<string, unknown>;
   filtros: Record<string, unknown>;
 }
 
-function dbFalso(linha: Record<string, unknown> | null = null, erroNoUpdate: string | null = null) {
-  const escritas: Escrita[] = [];
+function dbFake(row: Record<string, unknown> | null = null, errorInUpdate: string | null = null) {
+  const writes: Writing[] = [];
   const db = {
-    from(tabela: string) {
-      const filtros: Record<string, unknown> = {};
+    from(table: string) {
+      const filters: Record<string, unknown> = {};
       let op = "select";
-      let valor: Record<string, unknown> | undefined;
+      let value: Record<string, unknown> | undefined;
       const q = {
         select: () => q,
-        update: (v: Record<string, unknown>) => ((op = "update"), (valor = v), q),
+        update: (v: Record<string, unknown>) => ((op = "update"), (value = v), q),
         delete: () => ((op = "delete"), q),
-        eq: (k: string, v: unknown) => ((filtros[k] = v), q),
-        neq: (k: string, v: unknown) => ((filtros[`!${k}`] = v), q),
-        maybeSingle: async () => ({ data: linha, error: null }),
+        eq: (k: string, v: unknown) => ((filters[k] = v), q),
+        neq: (k: string, v: unknown) => ((filters[`!${k}`] = v), q),
+        maybeSingle: async () => ({ data: row, error: null }),
         then: (resolve: (r: unknown) => void) => {
-          escritas.push({ tabela, op, valor, filtros: { ...filtros } });
+          writes.push({ tabela: table, op, valor: value, filtros: { ...filters } });
           resolve({
             data: null,
-            error: op === "update" && erroNoUpdate ? { message: erroNoUpdate } : null,
+            error: op === "update" && errorInUpdate ? { message: errorInUpdate } : null,
           });
         },
       };
       return q;
     },
   };
-  return { db: db as never, escritas };
+  return { db: db as never, escritas: writes };
 }
 
 beforeEach(() => {
@@ -79,9 +79,9 @@ beforeEach(() => {
   h.contaEstaNoPerfil.mockResolvedValue(true);
 });
 
-describe("savePartnerSession pela instalação", () => {
-  it("chave própria nula, ponteiro ligado, perfil gravado e update filtrado pela organização", async () => {
-    const { db, escritas } = dbFalso();
+describe("savePartnerSession through the installation", () => {
+  it("Null own key, enabled pointer, saved profile and organization-filtered update", async () => {
+    const { db, escritas: writesLocal } = dbFake();
     const r = await savePartnerSession(db, {
       organizationId: ORG,
       existingId: "sessao-1",
@@ -93,7 +93,7 @@ describe("savePartnerSession pela instalação", () => {
       displayName: "Store",
     });
     expect(r).toEqual({ error: null, id: "sessao-1" });
-    const update = escritas.find((e) => e.tabela === "channel_sessions" && e.op === "update");
+    const update = writesLocal.find((e) => e.tabela === "channel_sessions" && e.op === "update");
     expect(update?.valor).toMatchObject({
       zernio_token_encrypted: null,
       zernio_credencial_da_instalacao: true,
@@ -104,8 +104,8 @@ describe("savePartnerSession pela instalação", () => {
     expect(update?.filtros).toEqual({ id: "sessao-1", organization_id: ORG });
   });
 
-  it("chave própria: grava a chave e desliga o ponteiro", async () => {
-    const { db, escritas } = dbFalso();
+  it("Own key: saves the key and disables the pointer", async () => {
+    const { db, escritas: writesLocal2 } = dbFake();
     await savePartnerSession(db, {
       organizationId: ORG,
       existingId: "sessao-1",
@@ -116,7 +116,7 @@ describe("savePartnerSession pela instalação", () => {
       phoneNumber: null,
       displayName: "Store",
     });
-    expect(escritas.find((e) => e.op === "update")?.valor).toMatchObject({
+    expect(writesLocal2.find((e) => e.op === "update")?.valor).toMatchObject({
       zernio_token_encrypted: "chave-cifrada",
       zernio_credencial_da_instalacao: false,
       zernio_profile_id: null,
@@ -124,8 +124,8 @@ describe("savePartnerSession pela instalação", () => {
   });
 });
 
-describe("registrarWebhookDoNumero", () => {
-  const entrada = {
+describe("Register number webhook", () => {
+  const entry = {
     organizationId: ORG,
     sessionId: "sessao-1",
     apiKey: "k",
@@ -135,18 +135,18 @@ describe("registrarWebhookDoNumero", () => {
     segredoNovo: false,
   };
 
-  it("grava o id da assinatura na sessão desta organização", async () => {
+  it("Saves the subscription ID in this organization's session", async () => {
     h.garantirWebhook.mockResolvedValue("w-1");
-    const { db, escritas } = dbFalso();
-    expect(await registrarWebhookDoNumero(db, entrada)).toBe("w-1");
+    const { db, escritas: writesLocal3 } = dbFake();
+    expect(await registrarWebhookDoNumero(db, entry)).toBe("w-1");
     expect(h.garantirWebhook).toHaveBeenCalledWith("k", {
-      url: entrada.url,
+      url: entry.url,
       segredo: "s",
       segredoNovo: false,
-      accountId: entrada.accountId,
+      accountId: entry.accountId,
       nome: `CRM WhatsApp ${"b".repeat(8)}`,
     });
-    expect(escritas).toEqual([
+    expect(writesLocal3).toEqual([
       {
         tabela: "channel_sessions",
         op: "update",
@@ -156,15 +156,15 @@ describe("registrarWebhookDoNumero", () => {
     ]);
   });
 
-  it("provedor recusa: devolve null e não lança — a conexão já está gravada", async () => {
+  it("Provider rejection returns null without throwing — the connection is already saved", async () => {
     h.garantirWebhook.mockRejectedValue(new Error("403"));
-    const { db, escritas } = dbFalso();
-    expect(await registrarWebhookDoNumero(db, entrada)).toBeNull();
-    expect(escritas).toHaveLength(0);
+    const { db, escritas: writesLocal4 } = dbFake();
+    expect(await registrarWebhookDoNumero(db, entry)).toBeNull();
+    expect(writesLocal4).toHaveLength(0);
   });
 });
 
-describe("desfazerNoProvedor", () => {
+describe("Undo at the provider", () => {
   const base = {
     zernio_account_id: "conta-1",
     zernio_token_encrypted: null,
@@ -173,9 +173,9 @@ describe("desfazerNoProvedor", () => {
     zernio_profile_id: null,
   };
 
-  it("um clique: tira o perfil do webhook da instalação, SEM apagá-lo, e desconecta o número", async () => {
+  it("One click removes the profile from the installation webhook WITHOUT deleting it, then disconnects the number", async () => {
     h.chave.mockResolvedValue("chave-da-instalacao");
-    const { db } = dbFalso({
+    const { db } = dbFake({
       ...base,
       zernio_credencial_da_instalacao: true,
       zernio_webhook_id: "w-instalacao",
@@ -191,9 +191,9 @@ describe("desfazerNoProvedor", () => {
     });
   });
 
-  it("um clique com assinatura que não é a compartilhada: ela sai, e o filtro é recalculado", async () => {
+  it("One click with a nonshared subscription removes it and recalculates the filter", async () => {
     h.chave.mockResolvedValue("chave-da-instalacao");
-    const { db } = dbFalso({
+    const { db } = dbFake({
       ...base,
       zernio_credencial_da_instalacao: true,
       zernio_webhook_id: "w-do-numero",
@@ -205,10 +205,10 @@ describe("desfazerNoProvedor", () => {
     expect(h.sincronizar).toHaveBeenCalledTimes(1);
   });
 
-  it("um clique com conta que o provedor NÃO mostra no perfil da organização: nada é desconectado nem apagado", async () => {
+  it("One click with an account NOT listed in the organization profile disconnects or deletes nothing", async () => {
     h.chave.mockResolvedValue("chave-da-instalacao");
     h.contaEstaNoPerfil.mockResolvedValue(false);
-    const { db } = dbFalso({
+    const { db } = dbFake({
       ...base,
       zernio_account_id: "conta-de-outro",
       zernio_credencial_da_instalacao: true,
@@ -219,20 +219,19 @@ describe("desfazerNoProvedor", () => {
     expect(h.contaEstaNoPerfil).toHaveBeenCalledWith("chave-da-instalacao", "perfil-1", "conta-de-outro");
     expect(h.desconectarConta).not.toHaveBeenCalled();
     expect(h.apagarWebhook).not.toHaveBeenCalled();
-    // o filtro do webhook único segue recalculado da base
     expect(h.sincronizar).toHaveBeenCalledTimes(1);
   });
 
-  it("um clique sem perfil gravado: não há como provar de quem é a conta, nada é desconectado", async () => {
+  it("One click without a stored profile cannot prove account ownership and disconnects nothing", async () => {
     h.chave.mockResolvedValue("chave-da-instalacao");
-    const { db } = dbFalso({ ...base, zernio_credencial_da_instalacao: true });
+    const { db } = dbFake({ ...base, zernio_credencial_da_instalacao: true });
     expect(await desfazerNoProvedor(db, ORG, "sessao-1")).toBe("desfeito");
     expect(h.contaEstaNoPerfil).not.toHaveBeenCalled();
     expect(h.desconectarConta).not.toHaveBeenCalled();
   });
 
-  it("chave própria com webhook da rota: apaga só o webhook, o número fica na conta da organização", async () => {
-    const { db } = dbFalso({
+  it("Own key with a route webhook deletes only the webhook, retaining the number in the organization account", async () => {
+    const { db } = dbFake({
       ...base,
       zernio_token_encrypted: "cifrada",
       zernio_webhook_id: "w-2",
@@ -243,16 +242,16 @@ describe("desfazerNoProvedor", () => {
     expect(h.sincronizar).not.toHaveBeenCalled();
   });
 
-  it("webhook colado à mão: nada a desfazer, nenhuma chamada ao provedor", async () => {
-    const { db } = dbFalso({ ...base, zernio_token_encrypted: "cifrada" });
+  it("Manually pasted webhook requires no rollback or provider call", async () => {
+    const { db } = dbFake({ ...base, zernio_token_encrypted: "cifrada" });
     expect(await desfazerNoProvedor(db, ORG, "sessao-1")).toBe("nada_a_desfazer");
     expect(h.apagarWebhook).not.toHaveBeenCalled();
     expect(h.desconectarConta).not.toHaveBeenCalled();
   });
 
-  it("um clique sem a chave da instalação: diz que não teve como, sem lançar", async () => {
+  it("One click without the installation key reports inability without throwing", async () => {
     h.chave.mockResolvedValue(null);
-    const { db } = dbFalso({
+    const { db } = dbFake({
       ...base,
       zernio_credencial_da_instalacao: true,
       zernio_webhook_id: "w-1",
@@ -262,8 +261,8 @@ describe("desfazerNoProvedor", () => {
   });
 });
 
-describe("registrarNoWebhookDaInstalacao", () => {
-  const entrada = {
+describe("Register with the installation webhook", () => {
+  const entryLocal = {
     organizationId: ORG,
     sessionId: "sessao-1",
     apiKey: "chave-da-instalacao",
@@ -272,15 +271,15 @@ describe("registrarNoWebhookDaInstalacao", () => {
     legado: null,
   };
 
-  it("entra no webhook da instalação pela rota ÚNICA e grava o id compartilhado na sessão desta organização", async () => {
-    const { db, escritas } = dbFalso();
-    expect(await registrarNoWebhookDaInstalacao(db, entrada)).toBe("w-instalacao");
+  it("Joins the installation webhook through its SINGLE route and saves the shared ID in the organization session", async () => {
+    const { db, escritas: writesLocal5 } = dbFake();
+    expect(await registrarNoWebhookDaInstalacao(db, entryLocal)).toBe("w-instalacao");
     expect(h.sincronizar).toHaveBeenCalledWith(db, "chave-da-instalacao", {
       url: "https://crm.exemplo.com/api/v1/webhooks/canal-da-instalacao",
       nome: "Marca Exemplo · um clique",
     });
     expect(h.garantirWebhook).not.toHaveBeenCalled();
-    expect(escritas).toEqual([
+    expect(writesLocal5).toEqual([
       {
         tabela: "channel_sessions",
         op: "update",
@@ -290,16 +289,16 @@ describe("registrarNoWebhookDaInstalacao", () => {
     ]);
   });
 
-  it("sessão com outra assinatura guardada: essa assinatura é apagada", async () => {
-    const { db } = dbFalso();
-    await registrarNoWebhookDaInstalacao(db, { ...entrada, legado: "w-do-numero" });
+  it("A session holding another subscription deletes that subscription", async () => {
+    const { db } = dbFake();
+    await registrarNoWebhookDaInstalacao(db, { ...entryLocal, legado: "w-do-numero" });
     expect(h.apagarWebhook).toHaveBeenCalledWith("chave-da-instalacao", "w-do-numero");
   });
 
-  it("provedor recusa: devolve null e não lança — a conexão já está gravada", async () => {
+  it("Provider rejection returns null without throwing — the connection is already saved", async () => {
     h.sincronizar.mockRejectedValue(new Error("502"));
-    const { db, escritas } = dbFalso();
-    expect(await registrarNoWebhookDaInstalacao(db, entrada)).toBeNull();
-    expect(escritas).toHaveLength(0);
+    const { db, escritas: writesLocal6 } = dbFake();
+    expect(await registrarNoWebhookDaInstalacao(db, entryLocal)).toBeNull();
+    expect(writesLocal6).toHaveLength(0);
   });
 });

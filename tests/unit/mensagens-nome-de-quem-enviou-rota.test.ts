@@ -18,13 +18,13 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({ listMessagesHandler: vi.fn() 
 vi.mock("@/lib/audit", () => ({ isServiceRoleConfigured: () => true }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
-const CONVERSA = "11111111-1111-4111-8111-111111111111";
+const CONVERSATION = "11111111-1111-4111-8111-111111111111";
 
-function mensagem(over: Partial<Message>): Message {
+function message(over: Partial<Message>): Message {
   return {
     id: "m1",
     organization_id: "org-1",
-    conversation_id: CONVERSA,
+    conversation_id: CONVERSATION,
     channel_session_id: "s1",
     contact_id: "ct1",
     external_id: null,
@@ -53,11 +53,11 @@ function mensagem(over: Partial<Message>): Message {
   };
 }
 
-let ultimasOrgsConferidas: string[] = [];
+let latestOrgsChecked: string[] = [];
 
-const rodar = () =>
-  GET(new NextRequest(`https://crm.example/api/v1/conversations/${CONVERSA}/messages?limit=50`), {
-    params: Promise.resolve({ id: CONVERSA }),
+const run = () =>
+  GET(new NextRequest(`https://crm.example/api/v1/conversations/${CONVERSATION}/messages?limit=50`), {
+    params: Promise.resolve({ id: CONVERSATION }),
   });
 
 beforeEach(() => {
@@ -68,15 +68,15 @@ beforeEach(() => {
   } as never);
   vi.mocked(loadAuthUser).mockResolvedValue({ id: "u-eu", idioma: "pt-BR" } as never);
   vi.mocked(orgAtivaDaApi).mockResolvedValue({ ok: true, org: { orgId: "org-1" } } as never);
-  // `user_organizations` da org ativa: as duas consultoras são membros.
-  const orgsConferidas: string[] = [];
+
+  const orgsChecked: string[] = [];
   vi.mocked(createAdminClient).mockReturnValue({
     from: () => ({
       select: () => ({
-        eq: (_c: string, orgId: string) => {
-          orgsConferidas.push(orgId);
+        eq: (c: string, orgId: string) => {
+          orgsChecked.push(orgId);
           return {
-            in: async (_c2: string, ids: string[]) => ({
+            in: async (c_2: string, ids: string[]) => ({
               data: orgId === "org-1" ? ids.map((user_id) => ({ user_id })) : [],
               error: null,
             }),
@@ -85,7 +85,7 @@ beforeEach(() => {
       }),
     }),
   } as never);
-  ultimasOrgsConferidas = orgsConferidas;
+  latestOrgsChecked = orgsChecked;
   vi.mocked(nomesDosAtendentes).mockResolvedValue(
     new Map([
       ["u-andreia", "Andreia Cristina de Souza"],
@@ -94,24 +94,24 @@ beforeEach(() => {
   );
 });
 
-describe("#4031 — o histórico entrega o nome de quem enviou", () => {
-  it("o payload traz sent_by_user_name das duas consultoras e mantém a IA sem nome de gente", async () => {
+describe("#4031 — the history gives the name of the sender", () => {
+  it("the payload contains sent_by_user_name of the two consultants and keeps the AI without human names", async () => {
     vi.mocked(listMessagesHandler).mockResolvedValue({
       messages: [
-        mensagem({ id: "m-andreia", sent_by_user_id: "u-andreia" }),
-        mensagem({
+        message({ id: "m-andreia", sent_by_user_id: "u-andreia" }),
+        message({
           id: "m-ia",
           sent_via: "ai",
           sent_by_user_id: null,
           metadata: { ai_actor_name: "Clara" },
         }),
-        mensagem({ id: "m-thamyres", sent_by_user_id: "u-thamyres" }),
+        message({ id: "m-thamyres", sent_by_user_id: "u-thamyres" }),
       ],
       cursor: "abc",
       has_more: true,
     });
 
-    const body = (await (await rodar()).json()) as {
+    const body = (await (await run()).json()) as {
       data: Message[];
       meta: { cursor: string; has_more: boolean };
     };
@@ -124,33 +124,33 @@ describe("#4031 — o histórico entrega o nome de quem enviou", () => {
     expect(body.meta).toEqual({ cursor: "abc", has_more: true });
   });
 
-  it("a leitura do nome é UMA por página — 50 mensagens de 2 pessoas não viram 50 consultas", async () => {
-    const pagina = Array.from({ length: 50 }, (_, i) =>
-      mensagem({ id: `m${i}`, sent_by_user_id: i % 2 === 0 ? "u-andreia" : "u-thamyres" }),
+  it("name reading is ONE per page — 50 messages from 2 people did not see 50 queries", async () => {
+    const page = Array.from({ length: 50 }, (_, i) =>
+      message({ id: `m${i}`, sent_by_user_id: i % 2 === 0 ? "u-andreia" : "u-thamyres" }),
     );
     vi.mocked(listMessagesHandler).mockResolvedValue({
-      messages: pagina,
+      messages: page,
       cursor: null,
       has_more: false,
     });
 
-    const body = (await (await rodar()).json()) as { data: Message[] };
+    const body = (await (await run()).json()) as { data: Message[] };
 
     expect(body.data).toHaveLength(50);
     expect(vi.mocked(nomesDosAtendentes)).toHaveBeenCalledOnce();
     expect(vi.mocked(nomesDosAtendentes).mock.calls[0]![1]).toEqual(["u-andreia", "u-thamyres"]);
-    // A conferência de membros usa a org ATIVA resolvida pela rota, uma vez.
-    expect(ultimasOrgsConferidas).toEqual(["org-1"]);
+
+    expect(latestOrgsChecked).toEqual(["org-1"]);
   });
 
-  it("página sem mensagem de pessoa não consulta o GoTrue", async () => {
+  it("page without message from person does not consult GoTrue", async () => {
     vi.mocked(listMessagesHandler).mockResolvedValue({
-      messages: [mensagem({ id: "m-ia", sent_via: "ai", sent_by_user_id: null })],
+      messages: [message({ id: "m-ia", sent_via: "ai", sent_by_user_id: null })],
       cursor: null,
       has_more: false,
     });
 
-    await rodar();
+    await run();
 
     expect(vi.mocked(nomesDosAtendentes)).not.toHaveBeenCalled();
   });

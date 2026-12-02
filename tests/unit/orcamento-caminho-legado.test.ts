@@ -9,13 +9,13 @@ vi.mock("@/lib/ai/gateway", () => ({
   gatewayConfig: () => ({ apiKey: "dublê" }),
   gatewayHeaders: () => ({}),
   isEmbeddingProviderConfigured: () => false,
-  // Resolvido via `resolverModeloDoPonto`; qualquer valor não-nulo serve, porque
-  // quem consome é o `generateText` dublê logo abaixo.
+
+
   resolveLanguageModel: () => "modelo-dublê",
 }));
 vi.mock("@/lib/ai/budget/check", () => ({ getBudgetStatus: vi.fn() }));
-// Hoje `elegivelParaWorkerLegado` devolve SEMPRE false e o veto é inalcançável.
-// O mock deixa o padrão real (false) e só o último `describe` força a passagem.
+
+
 vi.mock("@/lib/ai/agents/no-ar", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/agents/no-ar")>()),
   elegivelParaWorkerLegado: vi.fn(() => false),
@@ -24,8 +24,8 @@ vi.mock("@/lib/ai/gateway-binding", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/ai/gateway-binding")>();
   return { ...real, resolverModeloDoPonto: vi.fn(real.resolverModeloDoPonto) };
 });
-// O SDK nunca é alcançado de verdade: se o guard deixar passar, esta sentinela é
-// que prova a passagem — e nenhum byte sai para provedor nenhum.
+
+
 vi.mock("ai", () => ({
   generateText: vi.fn(async () => {
     throw new Error("SENTINELA: o pipeline passou do guard de orçamento");
@@ -49,24 +49,24 @@ const SERVICE = { organization_id: ORG_ID, contact_id: CONTACT_ID, conversation_
   service_revision: 1, demanda_id: null, demanda_revision: null, status: "open", demanda_fechada_em: null };
 const AGENT_ID = "88888888-8888-4888-8888-888888888888";
 
-const ONTEM = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-const AMANHA = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+const YESTERDAY = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+const TOMORROW = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
-/** Corpo neutro: qualquer gatilho de handoff desviaria antes do guard. */
+
 const INBOUND_BODY = "bom dia, qual o prazo de entrega?";
 
-/** Casa `G1_REGEX` (`lib/ai/handoff/regex.ts`): pedido explícito de humano. */
-const INBOUND_PEDINDO_HUMANO = "quero falar com um atendente";
 
-/** O estado que satisfaz TODAS as condições do bloqueio — o controle positivo. */
-const ARMADO_E_ESTOURADO: BudgetStatus = {
+const INBOUND_ASKING_HUMAN = "quero falar com um atendente";
+
+
+const ARMED_AND_EXCEEDED: BudgetStatus = {
   organization_id: ORG_ID,
   monthly_limit_cents: 1000,
   current_month_consumed_cents: 1500,
   pct: 150,
   alarm_threshold_pct: LIMIAR_PADRAO_PCT,
   enforcement_mode: "bloquear",
-  enforcement_effective_at: ONTEM,
+  enforcement_effective_at: YESTERDAY,
   enforcement_env: "on",
   blocked_now: false,
   gasto_incompleto: false,
@@ -75,21 +75,21 @@ const ARMADO_E_ESTOURADO: BudgetStatus = {
   updated_at: new Date().toISOString(),
 };
 
-interface Operacao {
+interface Operation {
   table: string;
   tipo: "insert" | "update";
   row: Record<string, unknown>;
 }
 
 function makeAdminStub(
-  contagens: { avisosNoMes: number; itensAbertos: number; tetoDoPlano?: number | null },
-  corpoInbound: string = INBOUND_BODY,
+  counts: { avisosNoMes: number; itensAbertos: number; tetoDoPlano?: number | null },
+  bodyInbound: string = INBOUND_BODY,
 ) {
-  const operacoes: Operacao[] = [];
-  const tabelasConsultadas: string[] = [];
+  const operations: Operation[] = [];
+  const tablesConsulted: string[] = [];
 
   const from = (table: string) => {
-    tabelasConsultadas.push(table);
+    tablesConsulted.push(table);
     const single: Record<string, unknown> | null =
       table === "conversations"
         ? {
@@ -104,14 +104,14 @@ function makeAdminStub(
             organizations: { status: "active" },
             contacts: {
               id: CONTACT_ID,
-              display_name: null, // sem PII em teste (LGPD)
+              display_name: null,
               locale: "pt-BR",
               is_blocked: false,
               force_human: false,
             },
           }
         : table === "messages"
-          ? { ...SERVICE, id: MSG_ID, body: corpoInbound, direction: "inbound", organization_id: ORG_ID }
+          ? { ...SERVICE, id: MSG_ID, body: bodyInbound, direction: "inbound", organization_id: ORG_ID }
           : table === "ai_agents"
             ? {
                 id: AGENT_ID,
@@ -129,17 +129,17 @@ function makeAdminStub(
               }
             : null;
 
-    let consultaDePublicado = false;
-    let filtraJanelaDoMes = false;
-    let filtraAberto = false;
+    let queryOfPublished = false;
+    let filtersWindowDoMonth = false;
+    let filtersOpen = false;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const terminais: any = {
       maybeSingle: () =>
-        Promise.resolve({ data: consultaDePublicado ? null : single, error: null }),
+        Promise.resolve({ data: queryOfPublished ? null : single, error: null }),
       single: () => Promise.resolve({ data: single, error: null }),
       insert: (row: Record<string, unknown>) => {
-        operacoes.push({ table, tipo: "insert", row });
+        operations.push({ table, tipo: "insert", row });
         return {
           select: () => ({
             single: () =>
@@ -150,17 +150,17 @@ function makeAdminStub(
         };
       },
       update: (row: Record<string, unknown>) => {
-        operacoes.push({ table, tipo: "update", row });
+        operations.push({ table, tipo: "update", row });
         return chain;
       },
       then: (resolve: (v: unknown) => unknown) => {
         const count =
           table !== "agent_inbox_items"
             ? undefined
-            : filtraAberto
-              ? contagens.itensAbertos
-              : filtraJanelaDoMes
-                ? contagens.avisosNoMes
+            : filtersOpen
+              ? counts.itensAbertos
+              : filtersWindowDoMonth
+                ? counts.avisosNoMes
                 : 0;
         return Promise.resolve({
           data:
@@ -169,7 +169,7 @@ function makeAdminStub(
                   {
                     ...SERVICE,
               id: MSG_ID,
-                    body: corpoInbound,
+                    body: bodyInbound,
                     direction: "inbound",
                     created_at: new Date().toISOString(),
                   },
@@ -185,13 +185,13 @@ function makeAdminStub(
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = new Proxy(terminais, {
-      get: (alvo, prop) =>
-        prop in alvo
-          ? alvo[prop as keyof typeof alvo]
+      get: (target, prop) =>
+        prop in target
+          ? target[prop as keyof typeof target]
           : (...args: unknown[]) => {
-              if (prop === "not" && args[0] === "published_version_id") consultaDePublicado = true;
-              if (prop === "gte" && args[0] === "created_at") filtraJanelaDoMes = true;
-              if (prop === "eq" && args[0] === "status" && args[1] === "open") filtraAberto = true;
+              if (prop === "not" && args[0] === "published_version_id") queryOfPublished = true;
+              if (prop === "gte" && args[0] === "created_at") filtersWindowDoMonth = true;
+              if (prop === "eq" && args[0] === "status" && args[1] === "open") filtersOpen = true;
               return chain;
             },
     });
@@ -206,12 +206,12 @@ function makeAdminStub(
         name === "fn_service_boundary"
           ? SERVICE
           : name === "fn_limite_do_plano"
-            ? (contagens.tetoDoPlano ?? null)
+            ? (counts.tetoDoPlano ?? null)
             : [],
       error: null,
     });
   };
-  return { stub: { from, rpc }, operacoes, tabelasConsultadas, rpcs };
+  return { stub: { from, rpc }, operacoes: operations, tabelasConsultadas: tablesConsulted, rpcs };
 }
 
 const eventRow = {
@@ -220,61 +220,61 @@ const eventRow = {
   payload: { message_id: MSG_ID, conversation_id: CONV_ID },
 } as unknown as EventRow;
 
-function montar(
-  orcamento: Partial<BudgetStatus> | "erro",
-  contagens: { avisosNoMes: number; itensAbertos: number; tetoDoPlano?: number | null } = {
+function build(
+  budget: Partial<BudgetStatus> | "erro",
+  counts: { avisosNoMes: number; itensAbertos: number; tetoDoPlano?: number | null } = {
     avisosNoMes: 0,
     itensAbertos: 0,
   },
-  corpoInbound: string = INBOUND_BODY,
+  bodyInbound: string = INBOUND_BODY,
 ) {
-  const { stub, operacoes, tabelasConsultadas, rpcs } = makeAdminStub(contagens, corpoInbound);
+  const { stub, operacoes: operations, tabelasConsultadas: tablesConsulted, rpcs } = makeAdminStub(counts, bodyInbound);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   vi.mocked(createAdminClient).mockReturnValue(stub as any);
-  if (orcamento === "erro") {
+  if (budget === "erro") {
     vi.mocked(getBudgetStatus).mockRejectedValue(new Error("PostgREST fora do ar"));
   } else {
-    vi.mocked(getBudgetStatus).mockResolvedValue({ ...ARMADO_E_ESTOURADO, ...orcamento });
+    vi.mocked(getBudgetStatus).mockResolvedValue({ ...ARMED_AND_EXCEEDED, ...budget });
   }
-  return { operacoes, tabelasConsultadas, rpcs };
+  return { operacoes: operations, tabelasConsultadas: tablesConsulted, rpcs };
 }
 
-const KINDS_DE_OUTROS_ASSUNTOS = new Set(["handoff", "qr_rescan", "job_dead", "event_dead"]);
-const itensDeOrcamento = (operacoes: Operacao[]) =>
-  operacoes.filter(
-    (o) => o.table === "agent_inbox_items" && !KINDS_DE_OUTROS_ASSUNTOS.has(String(o.row.kind)),
+const KINDS_OF_OTHER_SUBJECTS = new Set(["handoff", "qr_rescan", "job_dead", "event_dead"]);
+const itemsOfBudget = (operations: Operation[]) =>
+  operations.filter(
+    (o) => o.table === "agent_inbox_items" && !KINDS_OF_OTHER_SUBJECTS.has(String(o.row.kind)),
   );
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("recuperação substitui a resposta legada em qualquer estado de orçamento",()=>{
+describe("recovery replaces legacy response in any budget state",()=>{
  it.each([
   ["bloqueio armado",{}],
   ["desligado",{enforcement_mode:"off"}],
-  ["carência",{enforcement_effective_at:AMANHA}],
+  ["carência",{enforcement_effective_at:TOMORROW}],
   ["aviso",{enforcement_mode:"avisar",current_month_consumed_cents:99999}],
   ["no limit",{monthly_limit_cents:0,current_month_consumed_cents:0}],
   ["chave de emergência",{enforcement_env:"avisar"}],
   ["gasto normal",{current_month_consumed_cents:0}],
   ["leitura indisponível","erro"],
- ])("%s não consulta budget nem cria resposta órfã",async(_name,config)=>{
-  const {operacoes}=montar(config as Parameters<typeof montar>[0],{avisosNoMes:1,itensAbertos:1});
+ ])("%s does not query budget or create orphan response",async(nameLocal,config)=>{
+  const {operacoes: operations}=build(config as Parameters<typeof build>[0],{avisosNoMes:1,itensAbertos:1});
   const result=await processMessageReceived(eventRow);
   expect(result).toMatchObject({status:'skipped',reason:'agent_inactive_or_missing'});
   expect(getBudgetStatus).not.toHaveBeenCalled();
-  expect(itensDeOrcamento(operacoes)).toEqual([]);
-  expect(operacoes.filter(o=>o.table==='messages'&&o.tipo==='insert'&&o.row.direction==='outbound')).toEqual([]);
+  expect(itemsOfBudget(operations)).toEqual([]);
+  expect(operations.filter(o=>o.table==='messages'&&o.tipo==='insert'&&o.row.direction==='outbound')).toEqual([]);
  });
 });
 
-describe("a ORDEM do veto — o teto de gasto não cala a triagem determinística", () => {
-  it("um lead que PEDE um humano é atendido mesmo com o teto estourado", async () => {
-    const { operacoes } = montar(
+describe("the ORDER of the veto — the spending cap does not silence deterministic screening", () => {
+  it("a lead that ASKS for a human is answered even with the roof blown", async () => {
+    const { operacoes: operations } = build(
       {},
       { avisosNoMes: 1, itensAbertos: 0 },
-      INBOUND_PEDINDO_HUMANO,
+      INBOUND_ASKING_HUMAN,
     );
 
     const result = await processMessageReceived(eventRow);
@@ -283,72 +283,72 @@ describe("a ORDEM do veto — o teto de gasto não cala a triagem determinístic
       result,
       "o teto de gasto engoliu um pedido explícito de atendimento humano",
     ).toEqual({ status: "skipped", reason: "handoff_g1_requested_human" });
-    // E o teto nem chegou a ser consultado: o desvio veio antes.
+
     expect(vi.mocked(getBudgetStatus)).not.toHaveBeenCalled();
-    expect(itensDeOrcamento(operacoes)).toEqual([]);
+    expect(itemsOfBudget(operations)).toEqual([]);
   });
 
-  it("saudação sem publicação não finge handoff por orçamento",async()=>{
-    const {operacoes}=montar({}, {avisosNoMes:1,itensAbertos:0});
+  it("greeting without publication does not fake handoff due to budget",async()=>{
+    const {operacoes: operations}=build({}, {avisosNoMes:1,itensAbertos:0});
     const result=await processMessageReceived(eventRow);
     expect(result).toMatchObject({status:'skipped',reason:'agent_inactive_or_missing'});
     expect(getBudgetStatus).not.toHaveBeenCalled();
-    expect(operacoes.filter(o=>o.table==='conversations'&&o.tipo==='update'&&o.row.last_handoff_reason==='orcamento_de_ia')).toEqual([]);
+    expect(operations.filter(o=>o.table==='conversations'&&o.tipo==='update'&&o.row.last_handoff_reason==='orcamento_de_ia')).toEqual([]);
   });
 });
 
-describe("o teto de IA do plano no caminho legado (forçado: hoje o veto é inalcançável)", () => {
+describe("the plan's AI ceiling in the legacy path (forced: today the veto is unreachable)", () => {
   beforeEach(() => vi.mocked(elegivelParaWorkerLegado).mockReturnValue(true));
   afterEach(() => vi.mocked(elegivelParaWorkerLegado).mockReturnValue(false));
 
-  const comOrigem = (origem: "padrao" | "credencial_da_organizacao") =>
+  const withOrigin = (origin: "padrao" | "credencial_da_organizacao") =>
     vi.mocked(resolverModeloDoPonto).mockResolvedValueOnce({
       model: "modelo-dublê" as never,
       modelId: "anthropic/claude-sonnet-4-6",
-      origem,
-      // Campo exigido desde a #3098 (o provedor efetivo vai para a linha).
+      origem: origin,
+
       provider: "anthropic",
     });
-  const itensDoPlano = (operacoes: Operacao[]) =>
-    itensDeOrcamento(operacoes).filter((o) => o.tipo === "insert" && o.row.ref_kind === "plano");
+  const itemsDoPlan = (operations: Operation[]) =>
+    itemsOfBudget(operations).filter((o) => o.tipo === "insert" && o.row.ref_kind === "plano");
 
-  it("⭐ plano estourado com a chave da instalação: equipe assume e o item nasce com ref_kind 'plano', mesmo com o orçamento da org em 'off'", async () => {
-    const { operacoes } = montar(
+  it("⭐ plan broken with the installation key: team takes over and the item is born with ref_kind 'plan', even with the org's budget set to 'off'", async () => {
+    const { operacoes: operations } = build(
       { enforcement_mode: "off", current_month_consumed_cents: 1500 },
       { avisosNoMes: 0, itensAbertos: 0, tetoDoPlano: 1000 },
     );
-    comOrigem("padrao");
+    withOrigin("padrao");
 
     expect(await processMessageReceived(eventRow)).toEqual({ status: "skipped", reason: "budget_exceeded" });
-    expect(itensDoPlano(operacoes)).toHaveLength(1);
-    expect(itensDoPlano(operacoes)[0]!.row.title).toBe(TITULO_TETO_DO_PLANO);
+    expect(itemsDoPlan(operations)).toHaveLength(1);
+    expect(itemsDoPlan(operations)[0]!.row.title).toBe(TITULO_TETO_DO_PLANO);
     expect(
-      operacoes.filter(
+      operations.filter(
         (o) => o.table === "conversations" && o.tipo === "update" && o.row.last_handoff_reason === "orcamento_de_ia",
       ).length,
       "o teto do plano parou a IA sem passar a conversa para a equipe",
     ).toBeGreaterThan(0);
   });
 
-  it("chave da organização (BYOK): o teto do plano nem é lido", async () => {
-    const { operacoes, rpcs } = montar(
+  it("organization key (BYOK): the plan ceiling is not even read", async () => {
+    const { operacoes: operations, rpcs } = build(
       { enforcement_mode: "off", current_month_consumed_cents: 1500 },
       { avisosNoMes: 0, itensAbertos: 0, tetoDoPlano: 1000 },
     );
-    comOrigem("credencial_da_organizacao");
+    withOrigin("credencial_da_organizacao");
     await processMessageReceived(eventRow).catch(() => null);
     expect(rpcs).not.toContain("fn_limite_do_plano");
-    expect(itensDoPlano(operacoes)).toEqual([]);
+    expect(itemsDoPlan(operations)).toEqual([]);
   });
 
-  it("AI_BUDGET_ENFORCEMENT=off desliga o teto do plano (D-9)", async () => {
-    const { operacoes, rpcs } = montar(
+  it("AI_BUDGET_ENFORCEMENT=off turns off the plane ceiling (D-9)", async () => {
+    const { operacoes: operations, rpcs } = build(
       { enforcement_env: "off", current_month_consumed_cents: 1500 },
       { avisosNoMes: 0, itensAbertos: 0, tetoDoPlano: 1000 },
     );
-    comOrigem("padrao");
+    withOrigin("padrao");
     await processMessageReceived(eventRow).catch(() => null);
     expect(rpcs).not.toContain("fn_limite_do_plano");
-    expect(itensDoPlano(operacoes)).toEqual([]);
+    expect(itemsDoPlan(operations)).toEqual([]);
   });
 });

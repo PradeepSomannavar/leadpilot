@@ -1,4 +1,3 @@
-/** OS VALORES DE EXEMPLO DA PRÉVIA — dado, não tela. */
 import { resolverVariaveis, type ContextoDeVariaveis } from "./resolvedor";
 import type { Resolvedor } from "./catalogo";
 
@@ -16,10 +15,9 @@ export const CONTEXTO_DE_EXEMPLO: ContextoDeVariaveis = {
   camposDoContato: { link_previa: "https://loja.exemplo/previa/ana" },
 };
 
-/** A frase como ela sairia para o contato de exemplo, nesta fonte. */
-export function previaDoTexto(texto: string, fonte: Resolvedor): string {
-  return resolverVariaveis(texto, CONTEXTO_DE_EXEMPLO, {
-    fonte,
+export function previaDoTexto(text: string, source: Resolvedor): string {
+  return resolverVariaveis(text, CONTEXTO_DE_EXEMPLO, {
+    fonte: source,
     quandoVazio: "literal",
   }).texto;
 }

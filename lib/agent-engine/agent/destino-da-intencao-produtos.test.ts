@@ -16,13 +16,13 @@ import { transfereParaOFunil } from "@/lib/leads/transfere-para-o-funil";
 
 import { aplicaDestinoDaIntencao, funisDeProdutoDoRoteador } from "./destino-da-intencao";
 
-const transferir = vi.mocked(transfereParaOFunil);
-const abrirAdicional = vi.mocked(abreCardAdicionalNoFunil);
+const transfer = vi.mocked(transfereParaOFunil);
+const openAdditional = vi.mocked(abreCardAdicionalNoFunil);
 
-const RECEPCAO = "pipe-recepcao";
-const INVESTIMENTOS = "pipe-investimentos";
-const CONSORCIO = "pipe-consorcio";
-const PRODUTOS = [INVESTIMENTOS, CONSORCIO];
+const RECEPTION = "pipe-recepcao";
+const INVESTMENTS = "pipe-investimentos";
+const CONSORTIUM = "pipe-consorcio";
+const PRODUCTS = [INVESTMENTS, CONSORTIUM];
 
 const handlerCtx: HandlerCtx = {
   organization_id: "org-1",
@@ -30,7 +30,7 @@ const handlerCtx: HandlerCtx = {
   requestId: "job-1",
 };
 
-function negocio(id: string, pipeline: string, extra: Record<string, unknown> = {}) {
+function deal(id: string, pipeline: string, extra: Record<string, unknown> = {}) {
   return {
     id,
     organization_id: "org-1",
@@ -57,377 +57,377 @@ function negocio(id: string, pipeline: string, extra: Record<string, unknown> = 
 type Contato = { is_blocked: boolean; is_anonymized: boolean } | null;
 
 function admin({
-  abertos = [],
-  historico = [],
-  contato = { is_blocked: false, is_anonymized: false },
+  abertos: open = [],
+  historico: history = [],
+  contato: contact = { is_blocked: false, is_anonymized: false },
 }: {
   abertos?: unknown[];
   historico?: Array<{ pipeline_id: string }>;
   contato?: Contato;
 }) {
-  const avisos: Record<string, unknown>[] = [];
-  const filtrosDoContato: Array<[string, unknown]> = [];
-  const from = (tabela: string) => {
-    if (tabela === "contacts") {
-      const cadeia: Record<string, unknown> = {};
-      cadeia.select = () => cadeia;
-      cadeia.eq = (coluna: string, valor: unknown) => {
-        filtrosDoContato.push([coluna, valor]);
-        return cadeia;
+  const notices: Record<string, unknown>[] = [];
+  const filtersOfContact: Array<[string, unknown]> = [];
+  const from = (table: string) => {
+    if (table === "contacts") {
+      const chain: Record<string, unknown> = {};
+      chain.select = () => chain;
+      chain.eq = (column: string, value: unknown) => {
+        filtersOfContact.push([column, value]);
+        return chain;
       };
-      cadeia.maybeSingle = async () => ({ data: contato, error: null });
-      return cadeia;
+      chain.maybeSingle = async () => ({ data: contact, error: null });
+      return chain;
     }
-    if (tabela === "organizations") {
+    if (table === "organizations") {
       return {
         select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { locale: null }, error: null }) }) }),
       };
     }
-    if (tabela === "agent_inbox_items") {
-      const cadeia: Record<string, unknown> = {};
-      for (const nome of ["select", "eq", "limit"]) cadeia[nome] = () => cadeia;
-      cadeia.maybeSingle = async () => ({ data: null, error: null });
-      cadeia.insert = (linha: Record<string, unknown>) => {
-        avisos.push(linha);
+    if (table === "agent_inbox_items") {
+      const chainLocal: Record<string, unknown> = {};
+      for (const name of ["select", "eq", "limit"]) chainLocal[name] = () => chainLocal;
+      chainLocal.maybeSingle = async () => ({ data: null, error: null });
+      chainLocal.insert = (row: Record<string, unknown>) => {
+        notices.push(row);
         return { error: null };
       };
-      return cadeia;
+      return chainLocal;
     }
-    let usouIn = false;
-    const filtros: Record<string, unknown> = {};
-    const cadeia: Record<string, unknown> = {};
-    cadeia.select = () => cadeia;
-    cadeia.eq = (coluna: string, valor: unknown) => {
-      filtros[coluna] = valor;
-      return cadeia;
+    let usedIn = false;
+    const filters: Record<string, unknown> = {};
+    const chainLocal2: Record<string, unknown> = {};
+    chainLocal2.select = () => chainLocal2;
+    chainLocal2.eq = (columnLocal: string, valueLocal: unknown) => {
+      filters[columnLocal] = valueLocal;
+      return chainLocal2;
     };
-    cadeia.limit = () => cadeia;
-    cadeia.in = () => {
-      usouIn = true;
-      return cadeia;
+    chainLocal2.limit = () => chainLocal2;
+    chainLocal2.in = () => {
+      usedIn = true;
+      return chainLocal2;
     };
-    cadeia.then = (resolve: (v: unknown) => unknown) => {
-      if (filtros.status === "open") return resolve({ data: abertos, error: null });
-      if (usouIn) return resolve({ data: historico, error: null });
-      const noFunil = historico.filter((linha) => linha.pipeline_id === filtros.pipeline_id);
-      return resolve({ data: noFunil, error: null });
+    chainLocal2.then = (resolve: (v: unknown) => unknown) => {
+      if (filters.status === "open") return resolve({ data: open, error: null });
+      if (usedIn) return resolve({ data: history, error: null });
+      const inPipeline = history.filter((rowLocal) => rowLocal.pipeline_id === filters.pipeline_id);
+      return resolve({ data: inPipeline, error: null });
     };
-    return cadeia;
+    return chainLocal2;
   };
-  return { cliente: { from } as never, avisos, filtrosDoContato };
+  return { cliente: { from } as never, avisos: notices, filtrosDoContato: filtersOfContact };
 }
 
-function deps(cliente: never, destino: string, extra: Record<string, unknown> = {}) {
+function deps(customer: never, destination: string, extra: Record<string, unknown> = {}) {
   return {
-    admin: cliente,
+    admin: customer,
     organizationId: "org-1",
     contactId: "c1",
-    destinoPipelineId: destino,
+    destinoPipelineId: destination,
     destinoStageId: "stage-conversando",
     handlerCtx,
-    funisDeProduto: PRODUTOS,
+    funisDeProduto: PRODUCTS,
     ...extra,
   };
 }
 
 beforeEach(() => {
-  transferir.mockClear();
-  abrirAdicional.mockClear();
+  transfer.mockClear();
+  openAdditional.mockClear();
 });
 
-describe("o cliente de um produto que fala de outro ganha um card a mais", () => {
-  it("Investimentos → Consórcio: abre o card do consórcio e NÃO encerra o de investimentos", async () => {
-    const { cliente } = admin({ abertos: [negocio("lead-inv", INVESTIMENTOS)] });
+describe("a customer discussing another product gets an additional card", () => {
+  it("Investments → Consortium: opens a consortium card without closing investments", async () => {
+    const { cliente: customerLocal } = admin({ abertos: [deal("lead-inv", INVESTMENTS)] });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, CONSORCIO));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal, CONSORTIUM));
 
     expect(r.status).toBe("card_adicional");
     expect(r.origemId).toBe("lead-inv");
     expect(r.cloneId).toBe("card-novo");
-    expect(abrirAdicional).toHaveBeenCalledTimes(1);
-    expect(abrirAdicional.mock.calls[0]![3]).toMatchObject({ id: "lead-inv", pipeline_id: INVESTIMENTOS });
-    expect(abrirAdicional.mock.calls[0]![4]).toBe(CONSORCIO);
-    expect(abrirAdicional.mock.calls[0]![5]).toBe("stage-conversando");
-    // O que separa os dois desenhos: transferir ENCERRARIA o card de investimentos.
-    expect(transferir).not.toHaveBeenCalled();
+    expect(openAdditional).toHaveBeenCalledTimes(1);
+    expect(openAdditional.mock.calls[0]![3]).toMatchObject({ id: "lead-inv", pipeline_id: INVESTMENTS });
+    expect(openAdditional.mock.calls[0]![4]).toBe(CONSORTIUM);
+    expect(openAdditional.mock.calls[0]![5]).toBe("stage-conversando");
+
+    expect(transfer).not.toHaveBeenCalled();
   });
 
-  it("Consórcio → Investimentos: o espelho — abre o de investimentos e NÃO encerra o de consórcio", async () => {
-    const { cliente } = admin({ abertos: [negocio("lead-con", CONSORCIO)] });
+  it("Consortium → Investments: opens an investments card without closing consortium", async () => {
+    const { cliente: customerLocal2 } = admin({ abertos: [deal("lead-con", CONSORTIUM)] });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal2, INVESTMENTS));
 
     expect(r.status).toBe("card_adicional");
     expect(r.origemId).toBe("lead-con");
-    expect(abrirAdicional).toHaveBeenCalledTimes(1);
-    expect(abrirAdicional.mock.calls[0]![3]).toMatchObject({ id: "lead-con", pipeline_id: CONSORCIO });
-    expect(abrirAdicional.mock.calls[0]![4]).toBe(INVESTIMENTOS);
-    expect(transferir).not.toHaveBeenCalled();
+    expect(openAdditional).toHaveBeenCalledTimes(1);
+    expect(openAdditional.mock.calls[0]![3]).toMatchObject({ id: "lead-con", pipeline_id: CONSORTIUM });
+    expect(openAdditional.mock.calls[0]![4]).toBe(INVESTMENTS);
+    expect(transfer).not.toHaveBeenCalled();
   });
 
-  it("os dois produtos já têm card aberto → nada a fazer, nas duas direções (idempotente)", async () => {
-    const dois = [negocio("lead-inv", INVESTIMENTOS), negocio("lead-con", CONSORCIO)];
+  it("both products already have open cards → no action in either direction (idempotent)", async () => {
+    const two = [deal("lead-inv", INVESTMENTS), deal("lead-con", CONSORTIUM)];
 
-    const paraConsorcio = await aplicaDestinoDaIntencao(deps(admin({ abertos: dois }).cliente, CONSORCIO));
-    const paraInvestimentos = await aplicaDestinoDaIntencao(deps(admin({ abertos: dois }).cliente, INVESTIMENTOS));
+    const forConsortium = await aplicaDestinoDaIntencao(deps(admin({ abertos: two }).cliente, CONSORTIUM));
+    const forInvestments = await aplicaDestinoDaIntencao(deps(admin({ abertos: two }).cliente, INVESTMENTS));
 
-    expect(paraConsorcio.status).toBe("destino_ocupado");
-    expect(paraInvestimentos.status).toBe("destino_ocupado");
-    expect(abrirAdicional).not.toHaveBeenCalled();
-    expect(transferir).not.toHaveBeenCalled();
+    expect(forConsortium.status).toBe("destino_ocupado");
+    expect(forInvestments.status).toBe("destino_ocupado");
+    expect(openAdditional).not.toHaveBeenCalled();
+    expect(transfer).not.toHaveBeenCalled();
   });
 
-  it("a segunda mensagem do mesmo assunto não abre outro card (já está no destino)", async () => {
-    const { cliente } = admin({ abertos: [negocio("lead-con", CONSORCIO)] });
+  it("a second message on the same subject opens no new card; already at destination", async () => {
+    const { cliente: customerLocal3 } = admin({ abertos: [deal("lead-con", CONSORTIUM)] });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, CONSORCIO));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal3, CONSORTIUM));
 
     expect(r.status).toBe("ja_no_destino");
-    expect(abrirAdicional).not.toHaveBeenCalled();
+    expect(openAdditional).not.toHaveBeenCalled();
   });
 });
 
-describe("o card do funil de ENTRADA continua sendo transferido", () => {
-  it("Recepção → Investimentos e Recepção → Consórcio transferem, não abrem card a mais", async () => {
-    await aplicaDestinoDaIntencao(deps(admin({ abertos: [negocio("lead-r", RECEPCAO)] }).cliente, INVESTIMENTOS));
-    await aplicaDestinoDaIntencao(deps(admin({ abertos: [negocio("lead-r", RECEPCAO)] }).cliente, CONSORCIO));
+describe("the ENTRY pipeline card is still transferred", () => {
+  it("Reception → Investments and Reception → Consortium transfer instead of opening an extra card", async () => {
+    await aplicaDestinoDaIntencao(deps(admin({ abertos: [deal("lead-r", RECEPTION)] }).cliente, INVESTMENTS));
+    await aplicaDestinoDaIntencao(deps(admin({ abertos: [deal("lead-r", RECEPTION)] }).cliente, CONSORTIUM));
 
-    expect(transferir).toHaveBeenCalledTimes(2);
-    expect(transferir.mock.calls[0]![4]).toBe(INVESTIMENTOS);
-    expect(transferir.mock.calls[1]![4]).toBe(CONSORCIO);
-    expect(abrirAdicional).not.toHaveBeenCalled();
+    expect(transfer).toHaveBeenCalledTimes(2);
+    expect(transfer.mock.calls[0]![4]).toBe(INVESTMENTS);
+    expect(transfer.mock.calls[1]![4]).toBe(CONSORTIUM);
+    expect(openAdditional).not.toHaveBeenCalled();
   });
 
-  it("card de entrada E de outro produto abertos → transfere o de ENTRADA, o do produto fica", async () => {
-    const { cliente } = admin({
-      abertos: [negocio("lead-con", CONSORCIO), negocio("lead-r", RECEPCAO)],
+  it("entry and other-product cards open → transfers ENTRY and keeps the product card", async () => {
+    const { cliente: customerLocal4 } = admin({
+      abertos: [deal("lead-con", CONSORTIUM), deal("lead-r", RECEPTION)],
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal4, INVESTMENTS));
 
     expect(r.status).toBe("transferido");
     expect(r.origemId).toBe("lead-r");
-    expect(transferir.mock.calls[0]![3]).toMatchObject({ id: "lead-r", pipeline_id: RECEPCAO });
-    expect(abrirAdicional).not.toHaveBeenCalled();
+    expect(transfer.mock.calls[0]![3]).toMatchObject({ id: "lead-r", pipeline_id: RECEPTION });
+    expect(openAdditional).not.toHaveBeenCalled();
   });
 
-  it("sem a lista de funis de produto → o roteamento de antes: toda troca é transferência", async () => {
-    const { cliente } = admin({ abertos: [negocio("lead-inv", INVESTIMENTOS)] });
+  it("without a product pipeline list, retains previous routing: every change is a transfer", async () => {
+    const { cliente: customerLocal5 } = admin({ abertos: [deal("lead-inv", INVESTMENTS)] });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, CONSORCIO, { funisDeProduto: undefined }));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal5, CONSORTIUM, { funisDeProduto: undefined }));
 
     expect(r.status).toBe("transferido");
-    expect(abrirAdicional).not.toHaveBeenCalled();
+    expect(openAdditional).not.toHaveBeenCalled();
   });
 });
 
-describe("cliente que JÁ FECHOU um produto (card ganho, nenhum aberto)", () => {
-  it("Consórcio ganho → fala de Investimentos: nasce o card de investimentos", async () => {
-    const ganho = negocio("lead-con-ganho", CONSORCIO, { status: "won" });
-    const { cliente } = admin({ abertos: [], historico: [ganho] });
+describe("customer who ALREADY BOUGHT a product (won card, none open)", () => {
+  it("won Consortium → discusses Investments: creates an investments card", async () => {
+    const won = deal("lead-con-ganho", CONSORTIUM, { status: "won" });
+    const { cliente: customerLocal6 } = admin({ abertos: [], historico: [won] });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
-
-    expect(r.status).toBe("card_adicional");
-    expect(abrirAdicional.mock.calls[0]![3]).toMatchObject({ id: "lead-con-ganho" });
-    expect(abrirAdicional.mock.calls[0]![4]).toBe(INVESTIMENTOS);
-  });
-
-  it("Investimentos ganho → fala de Consórcio: o espelho", async () => {
-    const ganho = negocio("lead-inv-ganho", INVESTIMENTOS, { status: "won" });
-    const { cliente } = admin({ abertos: [], historico: [ganho] });
-
-    const r = await aplicaDestinoDaIntencao(deps(cliente, CONSORCIO));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal6, INVESTMENTS));
 
     expect(r.status).toBe("card_adicional");
-    expect(abrirAdicional.mock.calls[0]![4]).toBe(CONSORCIO);
+    expect(openAdditional.mock.calls[0]![3]).toMatchObject({ id: "lead-con-ganho" });
+    expect(openAdditional.mock.calls[0]![4]).toBe(INVESTMENTS);
   });
 
-  it("já tem card (de qualquer status) NO destino → não abre outro a cada mensagem", async () => {
-    const { cliente } = admin({
+  it("won Investments → discusses Consortium: the mirror case", async () => {
+    const wonLocal = deal("lead-inv-ganho", INVESTMENTS, { status: "won" });
+    const { cliente: customerLocal7 } = admin({ abertos: [], historico: [wonLocal] });
+
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal7, CONSORTIUM));
+
+    expect(r.status).toBe("card_adicional");
+    expect(openAdditional.mock.calls[0]![4]).toBe(CONSORTIUM);
+  });
+
+  it("any-status card already AT destination → does not open another on every message", async () => {
+    const { cliente: customerLocal8 } = admin({
       abertos: [],
       historico: [
-        negocio("lead-con-ganho", CONSORCIO, { status: "won" }),
-        negocio("lead-inv-perdido", INVESTIMENTOS, { status: "lost" }),
+        deal("lead-con-ganho", CONSORTIUM, { status: "won" }),
+        deal("lead-inv-perdido", INVESTMENTS, { status: "lost" }),
       ],
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal8, INVESTMENTS));
 
     expect(r.status).toBe("sem_negocio");
-    expect(abrirAdicional).not.toHaveBeenCalled();
+    expect(openAdditional).not.toHaveBeenCalled();
   });
 
-  it("só card PERDIDO em outro produto → não conta como cliente, nada se abre", async () => {
-    const { cliente } = admin({
+  it("only a LOST card in another product → not a customer; opens nothing", async () => {
+    const { cliente: customerLocal9 } = admin({
       abertos: [],
-      historico: [negocio("lead-con-perdido", CONSORCIO, { status: "lost" })],
+      historico: [deal("lead-con-perdido", CONSORTIUM, { status: "lost" })],
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal9, INVESTMENTS));
 
     expect(r.status).toBe("sem_negocio");
-    expect(abrirAdicional).not.toHaveBeenCalled();
+    expect(openAdditional).not.toHaveBeenCalled();
   });
 
-  it("sem nenhum card nos funis de produto → sem_negocio, como antes", async () => {
-    const { cliente } = admin({ abertos: [], historico: [] });
+  it("no cards in product pipelines → sem_negocio, as before", async () => {
+    const { cliente: customerLocal10 } = admin({ abertos: [], historico: [] });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal10, INVESTMENTS));
 
     expect(r.status).toBe("sem_negocio");
   });
 
-  it("sem a lista de funis de produto → nem consulta o histórico (o comportamento de antes)", async () => {
-    const { cliente } = admin({ abertos: [], historico: [negocio("x", CONSORCIO, { status: "won" })] });
+  it("no product pipeline list → does not query history; previous behavior", async () => {
+    const { cliente: customerLocal11 } = admin({ abertos: [], historico: [deal("x", CONSORTIUM, { status: "won" })] });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS, { funisDeProduto: [] }));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal11, INVESTMENTS, { funisDeProduto: [] }));
 
     expect(r.status).toBe("sem_negocio");
-    expect(abrirAdicional).not.toHaveBeenCalled();
+    expect(openAdditional).not.toHaveBeenCalled();
   });
 });
 
-describe("a recusa do card adicional é a mesma da transferência", () => {
-  it("a régua de campos obrigatórios LANÇA → recusado, aviso na Central, o card de origem intacto", async () => {
-    abrirAdicional.mockRejectedValueOnce(
+describe("additional card rejection matches transfer rejection", () => {
+  it("required-field rule THROWS → rejects, warns in Central, preserves source card", async () => {
+    openAdditional.mockRejectedValueOnce(
       new ApiError(422, "required_fields_missing", { faltando: [] }, "job-1", "Preencha os campos"),
     );
-    const { cliente, avisos } = admin({ abertos: [negocio("lead-con", CONSORCIO)] });
+    const { cliente: customerLocal12, avisos: noticesLocal } = admin({ abertos: [deal("lead-con", CONSORTIUM)] });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal12, INVESTMENTS));
 
     expect(r.status).toBe("recusado");
     expect(r.error).toBe("required_fields_missing");
     expect(r.origemId).toBe("lead-con");
-    expect(avisos).toHaveLength(1);
-    expect(avisos[0]).toMatchObject({ ref_kind: "lead", ref_id: "lead-con" });
+    expect(noticesLocal).toHaveLength(1);
+    expect(noticesLocal[0]).toMatchObject({ ref_kind: "lead", ref_id: "lead-con" });
   });
 
-  it("recusa que NÃO lança ({ok:false}) também abre o aviso", async () => {
-    abrirAdicional.mockResolvedValueOnce({ ok: false, error: "stage_pipeline_mismatch" });
-    const { cliente, avisos } = admin({ abertos: [negocio("lead-con", CONSORCIO)] });
+  it("non-throwing rejection ({ok:false}) also opens the warning", async () => {
+    openAdditional.mockResolvedValueOnce({ ok: false, error: "stage_pipeline_mismatch" });
+    const { cliente: customerLocal13, avisos: noticesLocal2 } = admin({ abertos: [deal("lead-con", CONSORTIUM)] });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal13, INVESTMENTS));
 
     expect(r.status).toBe("recusado");
-    expect(avisos).toHaveLength(1);
+    expect(noticesLocal2).toHaveLength(1);
   });
 
-  it("falha que não é a régua sobe ao chamador, sem aviso", async () => {
-    abrirAdicional.mockRejectedValueOnce(new Error("banco fora"));
-    const { cliente, avisos } = admin({ abertos: [negocio("lead-con", CONSORCIO)] });
+  it("failures unrelated to the rule propagate without a warning", async () => {
+    openAdditional.mockRejectedValueOnce(new Error("banco fora"));
+    const { cliente: customerLocal14, avisos: noticesLocal3 } = admin({ abertos: [deal("lead-con", CONSORTIUM)] });
 
-    await expect(aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS))).rejects.toThrow("banco fora");
-    expect(avisos).toHaveLength(0);
+    await expect(aplicaDestinoDaIntencao(deps(customerLocal14, INVESTMENTS))).rejects.toThrow("banco fora");
+    expect(noticesLocal3).toHaveLength(0);
   });
 });
 
 describe("funisDeProdutoDoRoteador", () => {
-  function leitura(resposta: { data: unknown; error: unknown }) {
-    const filtros: Array<[string, unknown]> = [];
-    const cadeia: Record<string, unknown> = {};
-    cadeia.select = () => cadeia;
-    cadeia.eq = (coluna: string, valor: unknown) => {
-      filtros.push([coluna, valor]);
-      return cadeia;
+  function read(reply: { data: unknown; error: unknown }) {
+    const filtersLocal: Array<[string, unknown]> = [];
+    const chainLocal3: Record<string, unknown> = {};
+    chainLocal3.select = () => chainLocal3;
+    chainLocal3.eq = (columnLocal2: string, valueLocal2: unknown) => {
+      filtersLocal.push([columnLocal2, valueLocal2]);
+      return chainLocal3;
     };
-    cadeia.not = () => cadeia;
-    cadeia.then = (resolve: (v: unknown) => unknown) => resolve(resposta);
-    return { cliente: { from: () => cadeia } as never, filtros };
+    chainLocal3.not = () => chainLocal3;
+    chainLocal3.then = (resolve: (v: unknown) => unknown) => resolve(reply);
+    return { cliente: { from: () => chainLocal3 } as never, filtros: filtersLocal };
   }
 
-  it("devolve o destino de cada intenção, sem repetir, e filtra por organização e roteador", async () => {
-    const { cliente, filtros } = leitura({
-      data: [{ pipeline_id: INVESTIMENTOS }, { pipeline_id: CONSORCIO }, { pipeline_id: INVESTIMENTOS }],
+  it("returns each intent destination once, filtering by organization and router", async () => {
+    const { cliente: customerLocal15, filtros: filtersLocal2 } = read({
+      data: [{ pipeline_id: INVESTMENTS }, { pipeline_id: CONSORTIUM }, { pipeline_id: INVESTMENTS }],
       error: null,
     });
 
-    const funis = await funisDeProdutoDoRoteador(cliente, "org-1", "router-1");
+    const pipelines = await funisDeProdutoDoRoteador(customerLocal15, "org-1", "router-1");
 
-    expect(funis).toEqual([INVESTIMENTOS, CONSORCIO]);
-    expect(filtros).toContainEqual(["organization_id", "org-1"]);
-    expect(filtros).toContainEqual(["router_id", "router-1"]);
+    expect(pipelines).toEqual([INVESTMENTS, CONSORTIUM]);
+    expect(filtersLocal2).toContainEqual(["organization_id", "org-1"]);
+    expect(filtersLocal2).toContainEqual(["router_id", "router-1"]);
   });
 
-  it("leitura que falha → lista vazia: cai no comportamento de antes, nunca abre card por engano", async () => {
-    const { cliente } = leitura({ data: null, error: { message: "falhou" } });
+  it("failed read → empty list: previous behavior, never opens a card by mistake", async () => {
+    const { cliente: customerLocal16 } = read({ data: null, error: { message: "falhou" } });
 
-    expect(await funisDeProdutoDoRoteador(cliente, "org-1", "router-1")).toEqual([]);
+    expect(await funisDeProdutoDoRoteador(customerLocal16, "org-1", "router-1")).toEqual([]);
   });
 });
 
-describe("as duas guardas do card adicional (#2799, decisão de 14/10)", () => {
-  it("card aberto em Consórcio e Investimentos JÁ GANHO → falar de Investimentos não abre outro card de venda", async () => {
-    const { cliente } = admin({
-      abertos: [negocio("lead-con", CONSORCIO)],
-      historico: [negocio("lead-inv-ganho", INVESTIMENTOS, { status: "won" })],
+describe("both additional-card guards (#2799, decision of 14/10)", () => {
+  it("open Consortium card and already WON Investments → discussing Investments opens no new sales card", async () => {
+    const { cliente: customerLocal17 } = admin({
+      abertos: [deal("lead-con", CONSORTIUM)],
+      historico: [deal("lead-inv-ganho", INVESTMENTS, { status: "won" })],
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal17, INVESTMENTS));
 
     expect(r.status).toBe("ja_passou_pelo_destino");
     expect(r.origemId).toBe("lead-inv-ganho");
-    expect(abrirAdicional).not.toHaveBeenCalled();
-    expect(transferir).not.toHaveBeenCalled();
+    expect(openAdditional).not.toHaveBeenCalled();
+    expect(transfer).not.toHaveBeenCalled();
   });
 
-  it("card aberto em Consórcio e Investimentos PERDIDO → também não abre (a regra do ramo sem card aberto)", async () => {
-    const { cliente } = admin({
-      abertos: [negocio("lead-con", CONSORCIO)],
-      historico: [negocio("lead-inv-perdido", INVESTIMENTOS, { status: "lost" })],
+  it("open Consortium card and LOST Investments → still opens nothing, as in the no-open-card branch", async () => {
+    const { cliente: customerLocal18 } = admin({
+      abertos: [deal("lead-con", CONSORTIUM)],
+      historico: [deal("lead-inv-perdido", INVESTMENTS, { status: "lost" })],
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal18, INVESTMENTS));
 
     expect(r.status).toBe("ja_passou_pelo_destino");
-    expect(abrirAdicional).not.toHaveBeenCalled();
+    expect(openAdditional).not.toHaveBeenCalled();
   });
 
-  it("contato BLOQUEADO que já comprou outro produto → não ganha card novo", async () => {
-    const { cliente, filtrosDoContato } = admin({
+  it("BLOCKED contact who bought another product → no new card", async () => {
+    const { cliente: customerLocal19, filtrosDoContato: filtersOfContactLocal } = admin({
       abertos: [],
-      historico: [negocio("lead-inv-ganho", INVESTIMENTOS, { status: "won" })],
+      historico: [deal("lead-inv-ganho", INVESTMENTS, { status: "won" })],
       contato: { is_blocked: true, is_anonymized: false },
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, CONSORCIO));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal19, CONSORTIUM));
 
     expect(r.status).toBe("contato_bloqueado");
-    expect(abrirAdicional).not.toHaveBeenCalled();
-    // A marca é lida na organização do turno, não só pelo id do contato.
-    expect(filtrosDoContato).toContainEqual(["organization_id", "org-1"]);
-    expect(filtrosDoContato).toContainEqual(["id", "c1"]);
+    expect(openAdditional).not.toHaveBeenCalled();
+
+    expect(filtersOfContactLocal).toContainEqual(["organization_id", "org-1"]);
+    expect(filtersOfContactLocal).toContainEqual(["id", "c1"]);
   });
 
-  it("contato ANONIMIZADO com card aberto em outro produto → não ganha card novo", async () => {
-    const { cliente } = admin({
-      abertos: [negocio("lead-con", CONSORCIO)],
+  it("ANONYMIZED contact with another product's open card → no new card", async () => {
+    const { cliente: customerLocal20 } = admin({
+      abertos: [deal("lead-con", CONSORTIUM)],
       contato: { is_blocked: false, is_anonymized: true },
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal20, INVESTMENTS));
 
     expect(r.status).toBe("contato_bloqueado");
-    expect(abrirAdicional).not.toHaveBeenCalled();
+    expect(openAdditional).not.toHaveBeenCalled();
   });
 
-  it("contato que não aparece na organização → não abre (falha fechada)", async () => {
-    const { cliente } = admin({ abertos: [negocio("lead-con", CONSORCIO)], contato: null });
+  it("contact absent from the organization → opens nothing (fails closed)", async () => {
+    const { cliente: customerLocal21 } = admin({ abertos: [deal("lead-con", CONSORTIUM)], contato: null });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal21, INVESTMENTS));
 
     expect(r.status).toBe("contato_bloqueado");
-    expect(abrirAdicional).not.toHaveBeenCalled();
+    expect(openAdditional).not.toHaveBeenCalled();
   });
 
-  it("a guarda de contato não toca a transferência do funil de entrada (comportamento de antes)", async () => {
-    const { cliente } = admin({
-      abertos: [negocio("lead-r", RECEPCAO)],
+  it("contact guard does not affect entry-pipeline transfers; previous behavior", async () => {
+    const { cliente: customerLocal22 } = admin({
+      abertos: [deal("lead-r", RECEPTION)],
       contato: { is_blocked: true, is_anonymized: false },
     });
 
-    const r = await aplicaDestinoDaIntencao(deps(cliente, INVESTIMENTOS));
+    const r = await aplicaDestinoDaIntencao(deps(customerLocal22, INVESTMENTS));
 
     expect(r.status).toBe("transferido");
   });

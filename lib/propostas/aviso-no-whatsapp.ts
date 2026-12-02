@@ -1,8 +1,5 @@
 // lib/propostas/aviso-no-whatsapp.ts
-/**
- * P4B — o rascunho da IA vira mensagem ao número da EQUIPE, onde o "Aviso no
- * WhatsApp" está configurado.
- */
+
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import {
   ADIAMENTO_DO_CANAL_MS,
@@ -27,24 +24,24 @@ export const EVENTO_PROPOSTA_PRONTA = "proposal.ready_for_review";
 export interface AvisoDePropostaDb {
   preferencia(orgId: string): Promise<boolean>;
   carregaConfig(orgId: string): Promise<ConfigDoAviso | null>;
-  carregaProposta(orgId: string, propostaId: string): Promise<{
+  carregaProposta(orgId: string, proposalId: string): Promise<{
     titulo: string | null;
     status: string;
     contact_id: string | null;
-    /** A conversa que gerou o rascunho — de onde a #3803 tira o responsável. */
+
     conversation_id?: string | null;
   } | null>;
-  /** O mundo do destino dinâmico (#3803), o MESMO do aviso de caso. */
-  carregaMundoDoAviso?(entrada: {
+
+  carregaMundoDoAviso?(entry: {
     organizationId: string;
     conversationId: string | null;
     contactId: string | null;
   }): Promise<MundoDoAviso>;
-  avisoAberto(orgId: string, propostaId: string): Promise<boolean>;
+  avisoAberto(orgId: string, proposalId: string): Promise<boolean>;
   nomeDoContato(orgId: string, contactId: string): Promise<string | null>;
   carregaCanal(orgId: string, channelSessionId: string): Promise<CanalDoAviso | null>;
   /** A mesma pergunta do aviso de caso: o destino é uma conexão ATIVA desta organização? */
-  destinoEhDaPropriaOrganizacao(orgId: string, telefone: string): Promise<boolean>;
+  destinoEhDaPropriaOrganizacao(orgId: string, phone: string): Promise<boolean>;
   registraJidDoAviso(orgId: string, jid: string): Promise<void>;
   marcaDaOrganizacao(orgId: string): Promise<{ nome: string; idioma: Idioma }>;
 }
@@ -56,7 +53,7 @@ export interface AvisoDePropostaDeps {
   clock: () => Date;
   urlPublica: string;
   origemDoDreno: () => "worker" | "request";
-  audita: (entrada: {
+  audita: (entry: {
     action: "proposal.aviso_whatsapp_enviado" | "proposal.aviso_whatsapp_falhou";
     organizationId: string;
     propostaId: string;
@@ -71,133 +68,133 @@ export interface DesfechoDoAvisoDeProposta {
 }
 
 const skipped = (detail: string): DesfechoDoAvisoDeProposta => ({ status: "skipped", detail });
-const retry = (quando: Date, detail: string): DesfechoDoAvisoDeProposta => ({ status: "retry", detail, retry_at: quando.toISOString() });
+const retry = (when: Date, detail: string): DesfechoDoAvisoDeProposta => ({ status: "retry", detail, retry_at: when.toISOString() });
 
-export function linkDaProposta(base: string, propostaId: string): string {
-  return `${base.replace(/\/+$/, "")}/app/proposals/${propostaId}`;
+export function linkDaProposta(base: string, proposalId: string): string {
+  return `${base.replace(/\/+$/, "")}/app/proposals/${proposalId}`;
 }
 
 export function montarAvisoDeProposta(e: { marca: string; idioma: Idioma; titulo: string | null; cliente: string | null; link: string }): string {
-  const t = (texto: string): string => traduzir(texto, e.idioma);
-  const linhas = [`📄 ${e.marca}: ${t("the AI drafted a proposal")}`, ""];
-  const titulo = (e.titulo ?? "").trim().slice(0, 80);
-  if (titulo) linhas.push(`${t("Proposal")}: ${titulo}`);
-  const cliente = primeiroNome(e.cliente);
-  if (cliente) linhas.push(`${t("Client")}: ${cliente}`);
-  linhas.push("", `${t("Review and send")}: ${e.link}`, "");
-  linhas.push(t("Replying here doesn't reach the client — open the link to review."));
-  return linhas.join("\n");
+  const t = (text: string): string => traduzir(text, e.idioma);
+  const rows = [`📄 ${e.marca}: ${t("the AI drafted a proposal")}`, ""];
+  const title = (e.titulo ?? "").trim().slice(0, 80);
+  if (title) rows.push(`${t("Proposal")}: ${title}`);
+  const customer = primeiroNome(e.cliente);
+  if (customer) rows.push(`${t("Client")}: ${customer}`);
+  rows.push("", `${t("Review and send")}: ${e.link}`, "");
+  rows.push(t("Replying here doesn't reach the client — open the link to review."));
+  return rows.join("\n");
 }
 
-function passouDoTeto(row: EventRow, agora: Date): boolean {
+function exceededLimit(row: EventRow, now: Date): boolean {
   if (!row.created_at) return false;
-  const emitido = Date.parse(row.created_at);
-  return !Number.isNaN(emitido) && agora.getTime() - emitido > IDADE_MAXIMA_DO_EVENTO_MS;
+  const issued = Date.parse(row.created_at);
+  return !Number.isNaN(issued) && now.getTime() - issued > IDADE_MAXIMA_DO_EVENTO_MS;
 }
 
 export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: EventRow): Promise<DesfechoDoAvisoDeProposta> {
   if (row.event_type !== EVENTO_PROPOSTA_PRONTA) return skipped("evento_ignorado");
-  const agora = deps.clock();
+  const now = deps.clock();
   const orgId = row.organization_id;
 
   if (deps.origemDoDreno() === "request") {
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_DRENO_EM_REQUEST_MS), "adiado: dreno dentro da requisição");
+    return retry(new Date(now.getTime() + ADIAMENTO_DO_DRENO_EM_REQUEST_MS), "adiado: dreno dentro da requisição");
   }
 
-  const propostaId =
+  const proposalId =
     (typeof row.payload.proposal_id === "string" ? row.payload.proposal_id : null) ??
     (typeof row.entity_id === "string" ? row.entity_id : null);
-  if (!propostaId) return skipped("payload_incompleto");
+  if (!proposalId) return skipped("payload_incompleto");
 
   if (!(await deps.db.preferencia(orgId))) return skipped("desligado_em_propostas");
 
   const cfg = await deps.db.carregaConfig(orgId);
   if (!cfg || !cfg.ligado || !cfg.channel_session_id) return skipped("sem_configuracao");
-  const canalId = cfg.channel_session_id;
+  const channelId = cfg.channel_session_id;
 
-  if (passouDoTeto(row, agora)) return skipped("evento_velho");
+  if (exceededLimit(row, now)) return skipped("evento_velho");
 
-  const proposta = await deps.db.carregaProposta(orgId, propostaId);
-  if (!proposta || proposta.status !== "rascunho") return skipped("proposta_fora_de_rascunho");
-  if (!(await deps.db.avisoAberto(orgId, propostaId))) return skipped("aviso_ja_resolvido");
+  const proposal = await deps.db.carregaProposta(orgId, proposalId);
+  if (!proposal || proposal.status !== "rascunho") return skipped("proposta_fora_de_rascunho");
+  if (!(await deps.db.avisoAberto(orgId, proposalId))) return skipped("aviso_ja_resolvido");
 
-  const tentativa = row.attempts + 1;
-  const falha = (codigo: string): DesfechoDoAvisoDeProposta => {
+  const attempt = row.attempts + 1;
+  const failure = (code: string): DesfechoDoAvisoDeProposta => {
     deps.audita({
       action: "proposal.aviso_whatsapp_falhou",
       organizationId: orgId,
-      propostaId,
-      metadata: { codigo, canal: canalId, tentativas: tentativa },
+      propostaId: proposalId,
+      metadata: { codigo: code, canal: channelId, tentativas: attempt },
     });
-    return skipped(codigo);
+    return skipped(code);
   };
 
-  const canal = await deps.db.carregaCanal(orgId, canalId);
-  if (!canal || canal.archived_at) return falha("canal_arquivado");
-  if (canal.desativado) return falha("canal_desativado");
-  if (!canal.aceitaMensagemLivre) return falha("canal_nao_aceita_aviso_livre");
-  if (canal.status !== "WORKING") {
-    if (tentativa >= TETO_DE_TENTATIVAS_DO_CANAL) return falha("canal_desconectado");
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), `canal ${canal.status}`);
+  const channel = await deps.db.carregaCanal(orgId, channelId);
+  if (!channel || channel.archived_at) return failure("canal_arquivado");
+  if (channel.desativado) return failure("canal_desativado");
+  if (!channel.aceitaMensagemLivre) return failure("canal_nao_aceita_aviso_livre");
+  if (channel.status !== "WORKING") {
+    if (attempt >= TETO_DE_TENTATIVAS_DO_CANAL) return failure("canal_desconectado");
+    return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), `canal ${channel.status}`);
   }
 
-  if (!urlPublicaUsavel(deps.urlPublica)) return falha("sem_endereco_publico");
+  if (!urlPublicaUsavel(deps.urlPublica)) return failure("sem_endereco_publico");
 
-  if (!(await deps.transporte.configurado(orgId, canal))) {
-    if (tentativa >= TETO_DE_TENTATIVAS_DE_ENVIO) return falha("transporte_ausente");
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "transport down");
+  if (!(await deps.transporte.configurado(orgId, channel))) {
+    if (attempt >= TETO_DE_TENTATIVAS_DE_ENVIO) return failure("transporte_ausente");
+    return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), "transport down");
   }
 
-  const pacing = await deps.pacing.decide(orgId, canalId, agora);
+  const pacing = await deps.pacing.decide(orgId, channelId, now);
   if (!pacing.liberado) return retry(pacing.liberaEm, `pacing:${pacing.motivo}`);
 
-  // Mesma decisão do aviso de caso, pela mesma função: o modo `fixo` (o
-  // `default` da coluna) devolve o número da empresa sem uma consulta a mais, e …
-  const destino = await resolveDestinoDoEnvio({
+
+
+  const destination = await resolveDestinoDoEnvio({
     config: { destino_modo: cfg.destino_modo, telefone_destino: cfg.telefone_destino },
     organizationId: orgId,
-    conversationId: proposta.conversation_id ?? null,
-    contactId: proposta.contact_id,
+    conversationId: proposal.conversation_id ?? null,
+    contactId: proposal.contact_id,
     carregaMundo: deps.db.carregaMundoDoAviso,
     aviso: "proposta",
   });
-  if (!destino.telefone) return falha("sem_destino");
-  // O destino agora pode vir do WhatsApp de uma pessoa (#3803), que nenhuma
-  // checagem de configuração viu na hora do envio.
-  if (await deps.db.destinoEhDaPropriaOrganizacao(orgId, destino.telefone)) {
-    return falha("destino_da_propria_organizacao");
+  if (!destination.telefone) return failure("sem_destino");
+
+
+  if (await deps.db.destinoEhDaPropriaOrganizacao(orgId, destination.telefone)) {
+    return failure("destino_da_propria_organizacao");
   }
 
-  const to = await deps.transporte.resolveDestino(orgId, canal, destino.telefone);
-  if (!to) return falha("destino_invalido");
+  const to = await deps.transporte.resolveDestino(orgId, channel, destination.telefone);
+  if (!to) return failure("destino_invalido");
 
-  const marca = await deps.db.marcaDaOrganizacao(orgId);
-  const cliente = proposta.contact_id ? await deps.db.nomeDoContato(orgId, proposta.contact_id) : null;
+  const brand = await deps.db.marcaDaOrganizacao(orgId);
+  const customer = proposal.contact_id ? await deps.db.nomeDoContato(orgId, proposal.contact_id) : null;
   const body = montarAvisoDeProposta({
-    marca: marca.nome,
-    idioma: marca.idioma,
-    titulo: proposta.titulo,
-    cliente,
-    link: linkDaProposta(deps.urlPublica, propostaId),
+    marca: brand.nome,
+    idioma: brand.idioma,
+    titulo: proposal.titulo,
+    cliente: customer,
+    link: linkDaProposta(deps.urlPublica, proposalId),
   });
 
   try {
-    await deps.transporte.envia(orgId, canal, to, body);
+    await deps.transporte.envia(orgId, channel, to, body);
   } catch {
-    if (tentativa >= TETO_DE_TENTATIVAS_DE_ENVIO) return falha("falha_no_envio");
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "sending refused");
+    if (attempt >= TETO_DE_TENTATIVAS_DE_ENVIO) return failure("falha_no_envio");
+    return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), "sending refused");
   }
 
-  // Depois do envio TUDO falha aberto: a mensagem já saiu, e lançar aqui faria
-  // o dreno reprocessar e a equipe receber de novo.
+
+
   try {
-    await deps.pacing.registraEnvio(orgId, canalId, agora);
+    await deps.pacing.registraEnvio(orgId, channelId, now);
   } catch {
     /* o ledger é best-effort depois do envio — ver comentário acima */
   }
-  // O JID só é registrado quando o destino é o número da EMPRESA: ele existe para
-  // o corte da ingestão reconhecer aquele chat como interno, e o celular de um …
-  if (destino.origem === "numero_da_empresa") {
+
+
+  if (destination.origem === "numero_da_empresa") {
     try {
       await deps.db.registraJidDoAviso(orgId, to);
     } catch {
@@ -207,15 +204,15 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
   deps.audita({
     action: "proposal.aviso_whatsapp_enviado",
     organizationId: orgId,
-    propostaId,
+    propostaId: proposalId,
     metadata: {
-      canal: canalId,
-      tentativas: tentativa,
-      destino_mascarado: mascara(destino.telefone),
-      // O elo que decidiu — sem isso o aviso que foi para a pessoa errada não
-      // tem como ser explicado depois.
-      destino: destino.origem,
+      canal: channelId,
+      tentativas: attempt,
+      destino_mascarado: mascara(destination.telefone),
+
+
+      destino: destination.origem,
     },
   });
-  return { status: "ok", detail: `sent channel=${canalId}` };
+  return { status: "ok", detail: `sent channel=${channelId}` };
 }

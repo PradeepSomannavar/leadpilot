@@ -1,70 +1,70 @@
-# Doutrina da Ação Destrutiva
+# Doctrine of Destructive Action
 
-> Lei sobre o **clique que apaga**: toda ação que destrói trabalho na tela pede confirmação, e a
-> confirmação diz **o que vai embora**. Complementa `docs/doctrine/versionamento.md` (o número que
-> a mudança produz) tratando do que a mudança **faz com o trabalho de quem está na tela**.
+> Law about the **click that deletes**: every action that destroys work on the screen requires confirmation, and the
+> confirmation says **what goes away**. Complements `docs/doctrine/versionamento.md` (the number that
+> the change produces) dealing with what the change **does to the work of whoever is on the screen**.
 
-## O princípio-raiz
+## The root principle
 
-A pergunta não é *"esta ação é perigosa?"* — quem escreveu o código responde "não" para o próprio
-botão. A pergunta é:
+The question is not *"is this action dangerous?"* — whoever wrote the code answers "no" to themselves
+button. The question is:
 
-> **"Se este clique estiver errado, o que o operador perde?"**
+> **"If this click is wrong, what does the operator lose?"**
 
-Se a resposta inclui trabalho que ele não refaz de memória — um canvas montado à mão durante
-meia hora, um fluxo com versões publicadas —, o clique não pode ser o primeiro. Não é sobre
-medo do usuário: é que o custo do erro é assimétrico. Confirmar custa um segundo; perder o
-canvas custa o turno.
+If the answer includes work that he doesn't redo from memory — a canvas assembled by hand during
+half an hour, a stream with published versions — the click cannot be the first. It's not about
+User fear: is that the cost of error is asymmetric. Confirming costs one second; lose the
+canvas costs the turn.
 
-## O caso que originou a regra (issue #700)
+## The case that originated the rule (issue #700)
 
-No builder de follow-up, o botão de excluir a **seleção** (nó ou aresta) e o botão de excluir o
-**fluxo inteiro** dividem o mesmo assento da barra: mesmo ícone de lixeira, mesma cor destrutiva,
-mesmo tamanho, a poucos pixels de distância — em
+In the follow-up builder, the button to delete the **selection** (node or edge) and the button to delete the
+**entire stream** share the same bar seat: same trash can icon, same destructive color,
+same size, just a few pixels apart — in
 `app/app/ai/followups/[id]/_components/PublishBar.tsx`.
 
-Só um dos dois pedia confirmação. O arranjo resultante é o pior possível entre dois irmãos: o
-botão mais à mão (o que existe para limpar o que o operador acabou de selecionar) disparava a
-exclusão no primeiro clique, enquanto o vizinho — o ícone idêntico que apaga o fluxo e, com ele,
-versões e inscrições — perguntava antes. Quem aprendeu a confiar na lixeira daquele canto
-confiava com metade da proteção, e o erro custava o trabalho do canvas.
+Only one of the two asked for confirmation. The resulting arrangement is the worst possible between two brothers: the
+button closest to hand (the one there to clear what the operator just selected) triggered the
+deletion on the first click, while the neighbor — the identical icon that deletes the stream and, with it,
+versions and inscriptions — I asked before. Who learned to trust the trash can in that corner
+I trusted with half the protection, and the error cost the canvas its work.
 
-**A assimetria era o defeito.** Não o botão: a ação é legítima e precisa existir. Dois botões
-gêmeos no mesmo lugar não podem ter contratos diferentes.
+**The asymmetry was the defect.** Not the button: the action is legitimate and needs to exist. Two buttons
+twins in the same place cannot have different contracts.
 
-## A régua
+## The ruler
 
-| O clique… | Confirmação |
+| The click… | Confirmation |
 |---|---|
-| Não apaga trabalho (salvar, publicar, organizar, alternar seleção) | **Nenhuma** — atrito puro não protege ninguém |
-| Apaga trabalho (nó, aresta, fluxo, template, fonte, credencial) | **Obrigatória**, com o **alvo nomeado** no título |
-| Apaga em lote ou tira a tela do lugar (ex.: excluir o fluxo aberto) | Obrigatória, dizendo **o que vai junto** e que **não há desfazer** |
+| Does not delete work (save, publish, organize, toggle selection) | **None** — pure friction protects no one |
+| Delete work (node, edge, flow, template, source, credential) | **Mandatory**, with **named target** in the title |
+| Delete in batch or remove the screen from place (e.g. delete the open flow) | Mandatory, saying **what goes together** and that **there is no undoing** |
 
-O alvo nomeado é metade da regra. "Tem certeza?" não informa nada: quem clicou por engano
-confirma de novo pelo mesmo motivo que errou. *"Excluir este nó?"* é uma pergunta que só faz
-sentido se era isso mesmo que ele queria — e o erro morre ali.
+The named target is half the rule. "He is sure?" doesn't say anything: who clicked by mistake
+confirm again for the same reason you made a mistake. *"Delete this node?"* is a question that only asks
+sense if that was what he wanted — and the error dies there.
 
-## Como aplicar
+## How to apply
 
-O padrão da casa é o `AlertDialog` de `components/ui/alert-dialog`, o mesmo de
+The house pattern is the `AlertDialog` of `components/ui/alert-dialog`, the same as
 `DeleteFollowupFlowButton`:
 
-1. O botão destrutivo **só abre o diálogo** (`setOpen(true)`) — nunca chama a exclusão.
-2. O título nomeia o alvo no vocabulário da tela: *"Excluir este nó?"*, *"Excluir esta aresta?"*.
-3. A descrição diz a **consequência** em uma frase: o que é apagado junto e que não há desfazer.
-4. Ações: `Cancelar` e a que exclui — **a exclusão acontece no clique de dentro do diálogo**.
-5. Quando o alvo varia (nó × aresta), o texto acompanha a seleção; variedade sem texto próprio
-   não é confirmação, é ruído.
+1. The destructive button **only opens the dialog** (`setOpen(true)`) — never calls for deletion.
+2. The title names the target in the on-screen vocabulary: *"Delete this node?"*, *"Delete this edge?"*.
+3. The description says the **consequence** in one sentence: what is erased together and there is no undoing.
+4. Actions: `Cancelar` and the one that excludes — **the deletion happens when clicking inside the dialog**.
+5. When the target varies (node × edge), the text follows the selection; variety without own text
+It's not confirmation, it's noise.
 
-## Verificação
+## Verification
 
-O contrato do call-site é medido em teste, não em prosa:
-`app/app/ai/followups/[id]/_components/PublishBar.test.tsx` fixa que nada é excluído antes da
-confirmação, que cancelar não exclui, que confirmar exclui uma vez, e que o diálogo nomeia o
-alvo conforme a seleção. Do lado do canvas,
-`tests/unit/followup-excluir-no-leva-as-arestas.test.ts` garante que apagar o nó continua levando
-as arestas ligadas — a frase que a confirmação promete.
+The call-site contract is measured in testing, not in prose:
+`app/app/ai/followups/[id]/_components/PublishBar.test.tsx` fixes that nothing is deleted before
+confirmation, that cancel does not delete, that confirm deletes once, and that the dialog names the
+target according to selection. On the canvas side,
+`tests/unit/followup-excluir-no-leva-as-arestas.test.ts` guarantees that deleting the node continues to take
+the edges connected — the phrase that confirmation promises.
 
-Não há gate de varredura: a regra se cobra na revisão de quem adiciona o próximo botão
-destrutivo e nos testes do call-site. Um alerta que só existe para telas já corrigidas não
-envelhece melhor que os outros.
+There is no scanning gate: the rule applies to the review of whoever adds the next button
+destructive and in call-site tests. An alert that only exists for already corrected screens does not
+ages better than others.

@@ -16,9 +16,8 @@ import { DefeitoDoNumero } from "./DefeitoDoNumero";
 import { ParaIntegrar } from "./ParaIntegrar";
 import { RenomearConexao } from "./RenomearConexao";
 
-/** Conectar um número por um PROVEDOR PARCEIRO. */
 
-interface Estado {
+interface State {
   channel_session_id?: string | null;
   label: string;
   connected: boolean;
@@ -26,55 +25,46 @@ interface Estado {
   phone_number: string | null;
   display_name: string | null;
   status: string | null;
-  /** O defeito de um número de pé (`lib/channels/defeito-do-numero.ts`), gravado pelo vigia de saúde. */
   status_reason?: string | null;
   has_api_key: boolean;
   webhook_url: string | null;
-  /** Endpoint base do provedor — usado no painel "Para integrar". */
   endpoint: string | null;
-  /** A instalação tem conta no provedor: dá para conectar com um clique. */
   um_clique?: boolean;
-  /** A conexão atual fala com o provedor pela chave da instalação. */
   pela_instalacao?: boolean;
-  /** O webhook foi registrado pela instalação (o da chave própria, ou o único das conexões de um clique). */
   webhook_automatico?: boolean;
 }
 
-interface Conectado {
+interface Connected {
   webhook_url: string;
-  /** `null` quando o webhook foi registrado sozinho: não há o que colar. */
   webhook_secret: string | null;
   phone_number: string | null;
   quality_rating: string | null;
-  /** A instalação registrou o webhook sozinha: não há nada a colar. */
   webhook_automatico?: boolean;
 }
 
-/** O que a volta do provedor deixou na URL — conferido pelo servidor, nunca aqui. */
-const PARAMS_DA_VOLTA = [
+const PARAMS_OF_RETURN = [
   "parceiro_estado",
   "parceiro_conta",
   "parceiro_perfil",
   "parceiro_erro",
 ] as const;
 
-/** Campo somente-leitura com botão de copiar — o que o operador cola do outro lado. */
-function ParaColar({ rotulo, valor }: { rotulo: string; valor: string }) {
+function ToPaste({ rotulo: labelLocal, valor: valueLocal }: { rotulo: string; valor: string }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        {rotulo}
+        {labelLocal}
       </span>
       <div className="flex items-center gap-2">
         <code className="flex-1 overflow-x-auto rounded-md bg-muted px-2 py-1.5 text-xs">
-          {valor}
+          {valueLocal}
         </code>
         <Button
           size="sm"
           variant="outline"
           onClick={async () => {
-            await copyToClipboard(valor);
+            await copyToClipboard(valueLocal);
             toast.success(t("Copied."));
           }}
         >
@@ -89,107 +79,100 @@ export function CanalParceiroClient() {
   const t = useT();
   const router = useRouter();
   const params = useSearchParams();
-  const [estado, setEstado] = useState<Estado | null>(null);
+  const [estado, setState] = useState<State | null>(null);
   const [accountId, setAccountId] = useState("");
   const [apiKey, setApiKey] = useState("");
-  const [salvando, setSalvando] = useState(false);
-  const [recemConectado, setRecemConectado] = useState<Conectado | null>(null);
-  const [coexistencia, setCoexistencia] = useState(true);
-  const [abrindo, setAbrindo] = useState(false);
-  const [concluindo, setConcluindo] = useState(false);
-  const [usarChavePropria, setUsarChavePropria] = useState(false);
-  const voltaTratada = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [recentlyConnected, setRecentlyConnected] = useState<Connected | null>(null);
+  const [coexistence, setCoexistence] = useState(true);
+  const [opening, setOpening] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const [useKeyOwn, setUseKeyOwn] = useState(false);
+  const returnHandled = useRef(false);
 
-  const carregar = async () => {
+  const load = async () => {
     try {
-      const r = await apiClient.get<{ data: Estado }>("/api/v1/channels/partner");
-      setEstado(r.data);
+      const r = await apiClient.get<{ data: State }>("/api/v1/channels/partner");
+      setState(r.data);
       if (r.data.account_id) setAccountId(r.data.account_id);
     } catch {
-      // Falha de leitura não deve travar a tela: o formulário continua servindo.
-      setEstado(null);
+      setState(null);
     }
   };
 
   useEffect(() => {
-    void carregar();
+    void load();
   }, []);
 
-  // A volta do provedor: conclui UMA vez e limpa a URL, para um recarregar da
-  // página não tentar concluir de novo com o mesmo estado.
   useEffect(() => {
-    const estadoDaVolta = params.get("parceiro_estado");
-    if (!estadoDaVolta || voltaTratada.current) return;
-    voltaTratada.current = true;
-    const corpo = {
+    const stateOfReturn = params.get("parceiro_estado");
+    if (!stateOfReturn || returnHandled.current) return;
+    returnHandled.current = true;
+    const body = {
       acao: "concluir",
-      estado: estadoDaVolta,
+      estado: stateOfReturn,
       account_id: params.get("parceiro_conta") ?? undefined,
       profile_id: params.get("parceiro_perfil") ?? undefined,
       erro: params.get("parceiro_erro") ?? undefined,
     };
-    const limpa = new URLSearchParams(params.toString());
-    for (const p of PARAMS_DA_VOLTA) limpa.delete(p);
-    router.replace(`?${limpa.toString()}`, { scroll: false });
-    setConcluindo(true);
+    const clean = new URLSearchParams(params.toString());
+    for (const p of PARAMS_OF_RETURN) clean.delete(p);
+    router.replace(`?${clean.toString()}`, { scroll: false });
+    setCompleting(true);
     void (async () => {
       try {
-        await apiClient.post("/api/v1/channels/partner/um-clique", corpo);
+        await apiClient.post("/api/v1/channels/partner/um-clique", body);
         toast.success(t("WhatsApp connected. Messages are already coming in here."));
-        await carregar();
+        await load();
       } catch (e) {
         toast.error(e instanceof Error ? t(e.message) : t("Couldn't connect."));
       } finally {
-        setConcluindo(false);
+        setCompleting(false);
       }
     })();
   }, [params, router, t]);
 
-  const abrirConexao = async () => {
-    setAbrindo(true);
+  const openConnection = async () => {
+    setOpening(true);
     try {
       const r = await apiClient.post<{ data: { url: string } }>(
         "/api/v1/channels/partner/um-clique",
         {
           acao: "iniciar",
-          coexistencia,
+          coexistencia: coexistence,
         },
       );
       window.location.assign(r.data.url);
     } catch (e) {
       toast.error(e instanceof Error ? t(e.message) : t("We couldn't open the connection."));
-      setAbrindo(false);
+      setOpening(false);
     }
   };
 
-  const conectar = async () => {
-    setSalvando(true);
+  const connect = async () => {
+    setSaving(true);
     try {
-      const r = await apiClient.post<{ data: Conectado }>("/api/v1/channels/partner", {
+      const r = await apiClient.post<{ data: Connected }>("/api/v1/channels/partner", {
         account_id: accountId,
         api_key: apiKey,
       });
-      setRecemConectado(r.data);
-      // A chave sai da memória da tela assim que é gravada: ela não volta num
-      // GET, e deixá-la no input só cria uma cópia a mais de um segredo.
+      setRecentlyConnected(r.data);
       setApiKey("");
       toast.success(t("Channel connected."));
-      await carregar();
+      await load();
     } catch (e) {
       toast.error(e instanceof Error ? t(e.message) : t("Couldn't connect."));
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
   };
 
-  const rotulo = estado?.label ?? t("partner provider");
-  const conectado = estado?.connected ?? false;
-  const pelaInstalacao = conectado && (estado?.pela_instalacao ?? false);
-  // Um clique para quem não conectou, ou para reconectar o que a instalação conectou.
-  const mostrarUmClique = (estado?.um_clique ?? false) && (!conectado || pelaInstalacao);
-  // A chave própria: sempre sem um clique; com ele, a pedido; e para quem já conectou assim.
-  const mostrarChavePropria =
-    !(estado?.um_clique ?? false) || usarChavePropria || (conectado && !pelaInstalacao);
+  const labelLocal2 = estado?.label ?? t("partner provider");
+  const connectedLocal = estado?.connected ?? false;
+  const byInstallation = connectedLocal && (estado?.pela_instalacao ?? false);
+  const showOneClick = (estado?.um_clique ?? false) && (!connectedLocal || byInstallation);
+  const showKeyOwn =
+    !(estado?.um_clique ?? false) || useKeyOwn || (connectedLocal && !byInstallation);
 
   return (
     <div className="flex flex-col gap-4">
@@ -197,7 +180,7 @@ export function CanalParceiroClient() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold">
-              {t("Connect via")} {rotulo}
+              {t("Connect via")} {labelLocal2}
             </h3>
             <p className="text-xs text-muted-foreground">
               {t(
@@ -205,14 +188,14 @@ export function CanalParceiroClient() {
               )}
             </p>
           </div>
-          {conectado ? (
+          {connectedLocal ? (
             <Badge variant="secondary">{t("Connected")}</Badge>
           ) : (
             <Badge variant="outline">{t("Not connected")}</Badge>
           )}
         </div>
 
-        {conectado && (
+        {connectedLocal && (
           <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
             <p className="font-medium">{estado?.display_name ?? t("Connected number")}</p>
             <p className="text-xs text-muted-foreground">
@@ -230,21 +213,21 @@ export function CanalParceiroClient() {
             <RenomearConexao
               channelId={estado.channel_session_id}
               currentName={estado.display_name}
-              onSaved={carregar}
+              onSaved={load}
             />
           </div>
         )}
-        {concluindo && (
+        {completing && (
           <p className="text-sm text-muted-foreground" role="status">
             {t("Completing the connection…")}
           </p>
         )}
 
-        {mostrarUmClique && (
+        {showOneClick && (
           <div className="flex flex-col gap-3 rounded-md border border-border p-3">
             <div>
               <p className="text-sm font-medium">
-                {conectado ? t("Reconnect WhatsApp") : t("Connect WhatsApp in one click")}
+                {connectedLocal ? t("Reconnect WhatsApp") : t("Connect WhatsApp in one click")}
               </p>
               <p className="text-xs text-muted-foreground">
                 {t(
@@ -259,8 +242,8 @@ export function CanalParceiroClient() {
                   type="radio"
                   name="parceiro-coexistencia"
                   className="mt-1"
-                  checked={coexistencia}
-                  onChange={() => setCoexistencia(true)}
+                  checked={coexistence}
+                  onChange={() => setCoexistence(true)}
                 />
                 <span>
                   {t("The number already uses the WhatsApp Business app")}
@@ -276,8 +259,8 @@ export function CanalParceiroClient() {
                   type="radio"
                   name="parceiro-coexistencia"
                   className="mt-1"
-                  checked={!coexistencia}
-                  onChange={() => setCoexistencia(false)}
+                  checked={!coexistence}
+                  onChange={() => setCoexistence(false)}
                 />
                 <span>
                   {t("New number, or one already on the official API")}
@@ -288,28 +271,28 @@ export function CanalParceiroClient() {
               </label>
             </fieldset>
             <div>
-              <Button onClick={abrirConexao} disabled={abrindo || concluindo}>
-                {abrindo
+              <Button onClick={openConnection} disabled={opening || completing}>
+                {opening
                   ? t("Opening…")
-                  : conectado
+                  : connectedLocal
                     ? t("Reconnect my WhatsApp")
                     : t("Connect my WhatsApp")}
               </Button>
             </div>
-            {!conectado && !usarChavePropria && (
+            {!connectedLocal && !useKeyOwn && (
               <button
                 type="button"
                 className="self-start text-xs text-muted-foreground underline underline-offset-4"
-                onClick={() => setUsarChavePropria(true)}
+                onClick={() => setUseKeyOwn(true)}
               >
-                {t("I already have an account at")} {rotulo}
+                {t("I already have an account at")} {labelLocal2}
                 {t(": use my key")}
               </button>
             )}
           </div>
         )}
 
-        {mostrarChavePropria && (
+        {showKeyOwn && (
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="parceiro-conta">{t("Account")}</Label>
@@ -345,8 +328,8 @@ export function CanalParceiroClient() {
             </div>
 
             <div>
-              <Button onClick={conectar} disabled={salvando || !accountId || !apiKey}>
-                {salvando ? t("Verifying…") : conectado ? t("Reconnect") : t("Connect")}
+              <Button onClick={connect} disabled={saving || !accountId || !apiKey}>
+                {saving ? t("Verifying…") : connectedLocal ? t("Reconnect") : t("Connect")}
               </Button>
               <p className="mt-1.5 text-xs text-muted-foreground">
                 {t("The credential is tested against the provider before it's saved.")}
@@ -356,9 +339,7 @@ export function CanalParceiroClient() {
         )}
       </Card>
 
-      {/* Só depois de conectar: antes disso não há URL nem segredo a mostrar, e
-          um passo 2 vazio faz parecer que falta algo que ainda não podia existir. */}
-      {recemConectado?.webhook_automatico && (
+      {recentlyConnected?.webhook_automatico && (
         <Card className="flex flex-col gap-1 p-4">
           <h3 className="text-sm font-semibold">{t("Webhook configured")}</h3>
           <p className="text-xs text-muted-foreground">
@@ -369,7 +350,7 @@ export function CanalParceiroClient() {
         </Card>
       )}
 
-      {recemConectado && !recemConectado.webhook_automatico && (
+      {recentlyConnected && !recentlyConnected.webhook_automatico && (
         <Card className="flex flex-col gap-4 border-warning/40 bg-warning-bg p-4">
           <div>
             <h3 className="text-sm font-semibold">{t("Receiving isn't connected yet")}</h3>
@@ -381,24 +362,24 @@ export function CanalParceiroClient() {
               {t(" — if you leave this screen without copying it, delete the connection and connect again to generate another one.")}
             </p>
           </div>
-          <ParaColar rotulo={t("Webhook URL")} valor={recemConectado.webhook_url} />
-          {recemConectado.webhook_secret && (
-            <ParaColar rotulo={t("Secret (signature)")} valor={recemConectado.webhook_secret} />
+          <ToPaste rotulo={t("Webhook URL")} valor={recentlyConnected.webhook_url} />
+          {recentlyConnected.webhook_secret && (
+            <ToPaste rotulo={t("Secret (signature)")} valor={recentlyConnected.webhook_secret} />
           )}
           <p className="text-xs text-muted-foreground">
             {t(
               "In the webhook subscription on the provider, fill the account filter (accountIds) with this number's Account: that way only its events arrive here.",
             )}
           </p>
-          {recemConectado.quality_rating && (
+          {recentlyConnected.quality_rating && (
             <p className="text-xs text-muted-foreground">
-              {t("Number quality according to the platform:")} {recemConectado.quality_rating}
+              {t("Number quality according to the platform:")} {recentlyConnected.quality_rating}
             </p>
           )}
         </Card>
       )}
 
-      {conectado && !recemConectado && estado?.webhook_automatico && (
+      {connectedLocal && !recentlyConnected && estado?.webhook_automatico && (
         <Card className="flex flex-col gap-1 p-4">
           <h3 className="text-sm font-semibold">Webhook</h3>
           <p className="text-xs text-muted-foreground">
@@ -407,7 +388,7 @@ export function CanalParceiroClient() {
         </Card>
       )}
 
-      {conectado && !recemConectado && !estado?.webhook_automatico && estado?.webhook_url && (
+      {connectedLocal && !recentlyConnected && !estado?.webhook_automatico && estado?.webhook_url && (
         <Card className="flex flex-col gap-3 p-4">
           <div>
             <h3 className="text-sm font-semibold">Webhook</h3>
@@ -417,7 +398,7 @@ export function CanalParceiroClient() {
               )}
             </p>
           </div>
-          <ParaColar rotulo={t("Webhook URL")} valor={estado.webhook_url} />
+          <ToPaste rotulo={t("Webhook URL")} valor={estado.webhook_url} />
           <p className="text-xs text-muted-foreground">
             {t(
               "In the webhook subscription on the provider, fill the account filter (accountIds) with this number's Account: that way only its events arrive here.",
@@ -426,7 +407,7 @@ export function CanalParceiroClient() {
         </Card>
       )}
 
-      {conectado && !pelaInstalacao ? (
+      {connectedLocal && !byInstallation ? (
         <ParaIntegrar
           campos={[
             { rotulo: t("API endpoint"), valor: estado?.endpoint ?? null },

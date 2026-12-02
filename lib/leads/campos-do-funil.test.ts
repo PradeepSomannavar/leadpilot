@@ -11,7 +11,7 @@ import {
 import { customFieldSchema } from "@/lib/schemas/settings";
 
 describe("camposDoFunil", () => {
-  it("ignora entradas que não passam no schema", () => {
+  it("ignores entries failing schema", () => {
     expect(
       camposDoFunil({
         fields: [{ key: "endereco", label: "Address", type: "text" }, { key: "??" }],
@@ -21,17 +21,17 @@ describe("camposDoFunil", () => {
 });
 
 describe("settingsDoEmbed", () => {
-  it("lê o objeto to-one do PostgREST", () => {
+  it("reads PostgREST to-one object", () => {
     expect(
       settingsDoEmbed({ settings: { fields: [{ key: "empresa", label: "Business", type: "text" }] } }),
     ).toEqual({ fields: [{ key: "empresa", label: "Business", type: "text" }] });
   });
 
-  it("lê array (relação que vacilou) pelo primeiro item", () => {
+  it("reads first array item when relationship returns array", () => {
     expect(settingsDoEmbed([{ settings: { fields: [] } }])).toEqual({ fields: [] });
   });
 
-  it("lixo vira null — o painel mostra os campos padrão, não explode", () => {
+  it("garbage becomes null: dashboard shows default fields, does not crash", () => {
     expect(settingsDoEmbed(null)).toBeNull();
     expect(settingsDoEmbed("x")).toBeNull();
     expect(settingsDoEmbed({ settings: "não" })).toBeNull();
@@ -40,12 +40,12 @@ describe("settingsDoEmbed", () => {
 });
 
 describe("escopoDoCampo (issue #2791)", () => {
-  it("a AUSÊNCIA é negocio — nenhuma definição que já existe muda de comportamento", () => {
+  it("ABSENCE means negocio: existing definitions keep behavior", () => {
     expect(escopoDoCampo({})).toBe("negocio");
     expect(escopoDoCampo({ escopo: undefined })).toBe("negocio");
   });
 
-  it("lê os dois valores declarados", () => {
+  it("reads both declared values", () => {
     expect(escopoDoCampo({ escopo: "negocio" })).toBe("negocio");
     expect(escopoDoCampo({ escopo: "contato" })).toBe("contato");
   });
@@ -59,25 +59,25 @@ describe("camposPorEscopo (issue #2791)", () => {
       { key: "endereco", label: "Address", type: "text" },
     ],
   };
-  const campos = camposDoFunil(settings);
+  const fields = camposDoFunil(settings);
 
-  it("o escopo contato separa o que a ficha do contato mostra", () => {
-    expect(camposPorEscopo(campos, "contato").map((c) => c.key)).toEqual(["cor_favorita"]);
+  it("contato scope selects fields shown in contact record", () => {
+    expect(camposPorEscopo(fields, "contato").map((c) => c.key)).toEqual(["cor_favorita"]);
   });
 
-  it("o escopo negocio leva o campo do negócio e o campo sem escopo (o de sempre)", () => {
-    expect(camposPorEscopo(campos, "negocio").map((c) => c.key)).toEqual(["prazo", "endereco"]);
+  it("negocio scope includes deal fields and legacy unscoped fields", () => {
+    expect(camposPorEscopo(fields, "negocio").map((c) => c.key)).toEqual(["prazo", "endereco"]);
   });
 
-  it("parte a lista em dois sem perder nem duplicar campo", () => {
-    const contato = camposPorEscopo(campos, "contato").length;
-    const negocio = camposPorEscopo(campos, "negocio").length;
-    expect(contato + negocio).toBe(campos.length);
+  it("splits list without losing or duplicating fields", () => {
+    const contact = camposPorEscopo(fields, "contato").length;
+    const deal = camposPorEscopo(fields, "negocio").length;
+    expect(contact + deal).toBe(fields.length);
   });
 });
 
-describe("customFieldSchema: o escopo (issue #2791)", () => {
-  it("aceita os dois valores e a ausência", () => {
+describe("customFieldSchema: scope (issue #2791)", () => {
+  it("accepts both values and absence", () => {
     expect(customFieldSchema.safeParse({ key: "k", label: "K", type: "text" }).success).toBe(true);
     expect(
       customFieldSchema.safeParse({ key: "k", label: "K", type: "text", escopo: "contato" }).success,
@@ -87,14 +87,14 @@ describe("customFieldSchema: o escopo (issue #2791)", () => {
     ).toBe(true);
   });
 
-  it("recusa escopo que não seja os dois declarados", () => {
+  it("rejects scope other than the two declared values", () => {
     expect(
       customFieldSchema.safeParse({ key: "k", label: "K", type: "text", escopo: "empresa" }).success,
     ).toBe(false);
   });
 });
 
-describe("camposDeDataDoNegocio: o que o gatilho por data pode usar (achado na prova do #2852)", () => {
+describe("camposDeDataDoNegocio: fields usable by date trigger (found proving #2852)", () => {
   const settings = {
     fields: [
       { key: "nascimento", label: "Nascimento", type: "date", escopo: "contato" },
@@ -104,15 +104,15 @@ describe("camposDeDataDoNegocio: o que o gatilho por data pode usar (achado na p
     ],
   };
 
-  it("oferece só data do NEGÓCIO (declarada ou sem escopo) — o campo do contato fica de fora", () => {
+  it("offers only DEAL dates, explicit or unscoped: contact fields excluded", () => {
     expect(camposDeDataDoNegocio(settings).map((c) => c.key)).toEqual(["entrega", "casamento"]);
   });
 
-  it("campoEhDoContato: a recusa do servidor reconhece só a chave declarada como do contato", () => {
+  it("campoEhDoContato: server rejection recognizes only explicitly contact-scoped keys", () => {
     expect(campoEhDoContato(settings, "nascimento")).toBe(true);
     expect(campoEhDoContato(settings, "entrega")).toBe(false);
     expect(campoEhDoContato(settings, "casamento")).toBe(false);
-    // Chave não declarada é livre no custom_fields do negócio, e a varredura a lê.
+
     expect(campoEhDoContato(settings, "nao_declarada")).toBe(false);
     expect(campoEhDoContato(null, "nascimento")).toBe(false);
   });

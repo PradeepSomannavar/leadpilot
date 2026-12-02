@@ -12,11 +12,11 @@ beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => {};
 });
 
-function SeletorDeFuso() {
-  const [fuso, setFuso] = useState("America/Sao_Paulo");
+function SelectorOfTimezone() {
+  const [timezone, setTimezone] = useState("America/Sao_Paulo");
   return (
     <form>
-      <Select name="timezone" value={fuso} onValueChange={setFuso}>
+      <Select name="timezone" value={timezone} onValueChange={setTimezone}>
         <SelectTrigger aria-label="Fuso">
           <SelectValue />
         </SelectTrigger>
@@ -29,35 +29,35 @@ function SeletorDeFuso() {
   );
 }
 
-describe("Select — tradução do navegador", () => {
+describe("Select — browser translation", () => {
   it.each([false, true])(
-    "troca a opção sem perder o formulário quando o navegador traduz o texto: %s",
-    async (traduzir) => {
+    "Changes the option without losing the form when the browser translates text: %s",
+    async (translate) => {
       const user = userEvent.setup();
-      const { container } = render(<SeletorDeFuso />);
-      const gatilho = screen.getByRole("combobox", { name: "Fuso" });
-      expect(gatilho).toHaveTextContent("São Paulo");
+      const { container } = render(<SelectorOfTimezone />);
+      const trigger = screen.getByRole("combobox", { name: "Fuso" });
+      expect(trigger).toHaveTextContent("São Paulo");
 
-      await user.click(gatilho);
-      if (traduzir) {
-        const walker = document.createTreeWalker(gatilho, NodeFilter.SHOW_TEXT);
-        const texto = walker.nextNode();
-        if (!texto?.parentNode) throw new Error("O gatilho não tem texto para traduzir");
-        const traduzido = document.createElement("font");
-        traduzido.textContent = "Sao Paulo";
-        texto.parentNode.replaceChild(traduzido, texto);
+      await user.click(trigger);
+      if (translate) {
+        const walker = document.createTreeWalker(trigger, NodeFilter.SHOW_TEXT);
+        const text = walker.nextNode();
+        if (!text?.parentNode) throw new Error("O gatilho não tem texto para traduzir");
+        const translated = document.createElement("font");
+        translated.textContent = "Sao Paulo";
+        text.parentNode.replaceChild(translated, text);
       }
       await user.click(screen.getByRole("option", { name: "Los Angeles" }));
 
-      expect(gatilho).toHaveTextContent("Los Angeles");
-      const formulario = container.querySelector("form");
-      if (!formulario) throw new Error("O formulário desapareceu");
-      expect(new FormData(formulario).get("timezone")).toBe("America/Los_Angeles");
+      expect(trigger).toHaveTextContent("Los Angeles");
+      const formLocal = container.querySelector("form");
+      if (!formLocal) throw new Error("O formulário desapareceu");
+      expect(new FormData(formLocal).get("timezone")).toBe("America/Los_Angeles");
 
-      await user.click(gatilho);
+      await user.click(trigger);
       await user.click(screen.getByRole("option", { name: "São Paulo" }));
-      expect(gatilho).toHaveTextContent("São Paulo");
-      expect(new FormData(formulario).get("timezone")).toBe("America/Sao_Paulo");
+      expect(trigger).toHaveTextContent("São Paulo");
+      expect(new FormData(formLocal).get("timezone")).toBe("America/Sao_Paulo");
     },
   );
 });

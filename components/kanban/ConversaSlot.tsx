@@ -10,9 +10,8 @@ import type { Lead } from "@/lib/types/leads";
 import { cn } from "@/lib/utils";
 import { AbrirConversaDoLead, temAlvoParaAbrir } from "./AbrirConversaDoLead";
 
-/** A última mensagem do negócio, com atalho para o inbox. */
 export function ConversaSlot({
-  conversa,
+  conversa: conversation,
   contactId,
   phone,
 }: {
@@ -22,27 +21,21 @@ export function ConversaSlot({
 }) {
   const t = useT();
   const locale = useLocaleDeData();
-  if (conversa === undefined) return null;
-  if (conversa === null) {
-    // A guarda de alvo fica AQUI, antes de montar: montar o botão sem contato
-    // nem telefone desenharia (e custaria router + query client) uma linha que …
+  if (conversation === undefined) return null;
+  if (conversation === null) {
     return temAlvoParaAbrir(contactId, phone) ? (
       <AbrirConversaDoLead contactId={contactId} phone={phone} />
     ) : null;
   }
 
-  const preview = conversa.preview?.trim();
-  const temNaoLidas = conversa.unread > 0;
-  // O `last_message_at` já vinha no payload do quadro desde a #1993 e o card o
-  // ignorava: a prévia dizia O QUE a pessoa falou e não QUANDO.
-  const hora = horaCurta(conversa.last_message_at, locale);
-  const horaCompleta = dataEHoraCompletas(conversa.last_message_at, locale);
+  const preview = conversation.preview?.trim();
+  const hasNotReadItems = conversation.unread > 0;
+  const timeLocal = horaCurta(conversation.last_message_at, locale);
+  const timeComplete = dataEHoraCompletas(conversation.last_message_at, locale);
 
   return (
     <Link
-      href={`/app/inbox?id=${conversa.id}`}
-      // O card inteiro é arrastável e clicável (abre o dossiê). Sem parar a
-      // propagação, o clique no atalho também abriria o dossiê por baixo — dois …
+      href={`/app/inbox?id=${conversation.id}`}
       onClick={(e: MouseEvent) => e.stopPropagation()}
       onPointerDown={(e: MouseEvent) => e.stopPropagation()}
       className={cn(
@@ -55,30 +48,24 @@ export function ConversaSlot({
       <span className="min-w-0 flex-1 truncate">
         {preview || <span className="italic">{t("conversation with no messages")}</span>}
       </span>
-      {(hora || temNaoLidas) && (
-        // Hora e não-lidas no mesmo grupo à direita: um bloco só, alinhado, em
-        // vez de dois `ml-auto` brigando por quem empurra quem.
+      {(timeLocal || hasNotReadItems) && (
         <span className="ml-auto flex shrink-0 items-center gap-1">
-          {hora && (
+          {timeLocal && (
             <time
-              dateTime={conversa.last_message_at ?? undefined}
-              title={horaCompleta || undefined}
-              // `data-hora-da-mensagem` é o observável do teste: o card precisa
-              // mostrar QUANDO, e um texto qualquer na linha não prova isso.
-              data-hora-da-mensagem={hora}
+              dateTime={conversation.last_message_at ?? undefined}
+              title={timeComplete || undefined}
+              data-hora-da-mensagem={timeLocal}
               className="whitespace-nowrap tabular-nums text-[10px]"
             >
-              {hora}
+              {timeLocal}
             </time>
           )}
-          {temNaoLidas && (
-            // O número, não um ponto: "3 sem ler" e "12 sem ler" pedem urgências
-            // diferentes, e um ponto colapsa as duas.
+          {hasNotReadItems && (
             <span
               className="rounded-full bg-primary px-1.5 text-[10px] font-medium text-primary-foreground tabular-nums"
-              aria-label={`${conversa.unread} ${t("unread")}`}
+              aria-label={`${conversation.unread} ${t("unread")}`}
             >
-              {conversa.unread}
+              {conversation.unread}
             </span>
           )}
         </span>

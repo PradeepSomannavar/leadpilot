@@ -5,23 +5,23 @@
 import type pg from 'pg';
 import type { Queryable } from '../../queue/queue';
 
-/** Valores estruturados PERMITIDOS. Cada campo é uma dimensão de risco comercial; */
+
 export interface PromiseTable {
-  /** Piso de preço em centavos: preço candidato ABAIXO disso → veto (anti-"R$1"). */
+
   minPriceCents?: number;
-  /** Teto de desconto %: desconto candidato ACIMA disso → veto. */
+
   maxDiscountPercent?: number;
-  /** Teto de parcelas: parcelamento candidato ACIMA disso → veto. */
+
   maxInstallments?: number;
 }
 
 export interface LoadedPromiseTable {
   table: PromiseTable;
-  /** Versão ativa no momento da carga (auditoria/telemetria). */
+
   versionId: string;
 }
 
-/** Valida o shape do jsonb antes de publicar: só números finitos ≥ 0 nos campos conhecidos. */
+
 export function validatePromiseTable(values: unknown): PromiseTable {
   if (typeof values !== 'object' || values === null || Array.isArray(values)) {
     throw new Error('invalid promise table: expected an object of allowed values');
@@ -39,7 +39,7 @@ export function validatePromiseTable(values: unknown): PromiseTable {
   return table;
 }
 
-/** Publica uma versão nova (imutável desde o INSERT — o trigger do banco veta UPDATE). */
+
 export async function insertPromiseTableVersion(
   db: pg.Pool,
   input: { tenantId: string; values: PromiseTable },
@@ -76,10 +76,7 @@ export async function setPromiseTablePointer(
   }
 }
 
-/**
- * Resolve o ponteiro da org. Chamada sob o lock de cada tentativa de envio
- * (sem cache de processo):
- */
+
 export async function loadPromiseTable(db: Queryable, tenantId: string): Promise<LoadedPromiseTable | null> {
   const { rows } = await db.query<{ version_id: string; values: unknown }>(
     `select v.id as version_id, v.values

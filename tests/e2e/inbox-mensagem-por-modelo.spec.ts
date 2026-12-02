@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA = path.join(process.cwd(), "evidence/inbox-mensagem-por-modelo");
+const EVIDENCE = path.join(process.cwd(), "evidence/inbox-mensagem-por-modelo");
 
 interface Creds {
   password: string;
@@ -21,37 +21,36 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-/** A limpeza apaga por prefixo: a rodada anterior (worker reiniciado) também sai. */
-const PREFIXO = "Mensagem por Modelo E2E";
-const NOME_DO_CONTATO = `${PREFIXO} ${Date.now()}`;
-const CORPO_DO_MODELO = "CORPO DO MODELO DE ENTREGA";
-const CORPO_DE_TEXTO = "RESPOSTA DIGITADA COMUM";
+const PREFIX = "Mensagem por Modelo E2E";
+const NAME_OF_CONTACT = `${PREFIX} ${Date.now()}`;
+const BODY_OF_TEMPLATE = "CORPO DO MODELO DE ENTREGA";
+const BODY_OF_TEXT = "RESPOSTA DIGITADA COMUM";
 
 let creds: Creds;
-let conversaId = "";
+let conversationId = "";
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-async function limpar(): Promise<void> {
-  const { data } = await admin
+async function clean(): Promise<void> {
+  const { data: date } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", creds.org_id)
-    .like("display_name", `${PREFIXO}%`);
-  const ids = ((data as Array<{ id: string }> | null) ?? []).map((c) => c.id);
+    .like("display_name", `${PREFIX}%`);
+  const ids = ((date as Array<{ id: string }> | null) ?? []).map((c) => c.id);
   if (ids.length === 0) return;
   await admin.from("messages").delete().in("contact_id", ids);
   await admin.from("conversations").delete().in("contact_id", ids);
   await admin.from("contacts").delete().in("id", ids);
 }
 
-test.describe("Inbox — a mensagem que saiu por modelo diz qual e mostra as opções", () => {
+test.describe("Inbox — the message that came out by model says which one and shows the options", () => {
   test.describe.configure({ timeout: 180_000 });
 
   test.beforeAll(async () => {
@@ -59,17 +58,17 @@ test.describe("Inbox — a mensagem que saiu por modelo diz qual e mostra as op�
       execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
     }
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-    await limpar();
+    await clean();
 
-    const { data: sessaoExistente } = await admin
+    const { data: sessionExisting } = await admin
       .from("channel_sessions")
       .select("id")
       .eq("organization_id", creds.org_id)
       .limit(1)
       .maybeSingle();
-    let sessaoId = (sessaoExistente as { id: string } | null)?.id ?? null;
-    if (!sessaoId) {
-      const { data, error } = await admin
+    let sessionId = (sessionExisting as { id: string } | null)?.id ?? null;
+    if (!sessionId) {
+      const { data: date, error } = await admin
         .from("channel_sessions")
         .insert({
           organization_id: creds.org_id,
@@ -79,97 +78,93 @@ test.describe("Inbox — a mensagem que saiu por modelo diz qual e mostra as op�
         .select("id")
         .single();
       if (error) throw new Error(`channel_sessions: ${error.message}`);
-      sessaoId = (data as { id: string }).id;
+      sessionId = (date as { id: string }).id;
     }
 
-    const { data: contato, error: erroContato } = await admin
+    const { data: contact, error: errorContact } = await admin
       .from("contacts")
       .insert({
         organization_id: creds.org_id,
-        display_name: NOME_DO_CONTATO,
+        display_name: NAME_OF_CONTACT,
         phone_number: `+55119${String(Date.now()).slice(-8)}`,
       })
       .select("id")
       .single();
-    if (erroContato) throw new Error(`contacts: ${erroContato.message}`);
-    const contatoId = (contato as { id: string }).id;
+    if (errorContact) throw new Error(`contacts: ${errorContact.message}`);
+    const contactId = (contact as { id: string }).id;
 
-    const { data: conversa, error: erroConversa } = await admin
+    const { data: conversation, error: errorConversation } = await admin
       .from("conversations")
       .insert({
         organization_id: creds.org_id,
-        contact_id: contatoId,
-        channel_session_id: sessaoId,
+        contact_id: contactId,
+        channel_session_id: sessionId,
         status: "open",
         last_message_at: new Date().toISOString(),
         last_inbound_at: new Date().toISOString(),
       })
       .select("id")
       .single();
-    if (erroConversa) throw new Error(`conversations: ${erroConversa.message}`);
-    conversaId = (conversa as { id: string }).id;
+    if (errorConversation) throw new Error(`conversations: ${errorConversation.message}`);
+    conversationId = (conversation as { id: string }).id;
 
     const base = {
       organization_id: creds.org_id,
-      conversation_id: conversaId,
-      channel_session_id: sessaoId,
-      contact_id: contatoId,
+      conversation_id: conversationId,
+      channel_session_id: sessionId,
+      contact_id: contactId,
       direction: "outbound",
       status: "sent",
       sent_via: "user",
       sent_by_user_id: creds.users.agent!.id,
     };
     const t0 = Date.now();
-    const linhas = [
-      // O CONTROLE: texto comum na mesma conversa — sem selo, sem opções.
-      { ...base, type: "text", body: CORPO_DE_TEXTO, sent_at: new Date(t0).toISOString() },
+    const rows = [
+      { ...base, type: "text", body: BODY_OF_TEXT, sent_at: new Date(t0).toISOString() },
       {
         ...base,
         type: "template",
-        body: CORPO_DO_MODELO,
+        body: BODY_OF_TEMPLATE,
         template_name: "confirmacao_de_entrega_e2e",
         template_language: "pt_BR",
         metadata: { template_buttons: ["Sim, confirmo", "Quero mudar algo"] },
         sent_at: new Date(t0 + 1000).toISOString(),
       },
     ];
-    for (const linha of linhas) {
-      const { error } = await admin.from("messages").insert(linha);
-      if (error) throw new Error(`messages (${linha.body}): ${error.message}`);
+    for (const row of rows) {
+      const { error } = await admin.from("messages").insert(row);
+      if (error) throw new Error(`messages (${row.body}): ${error.message}`);
     }
   });
 
   test.afterAll(async () => {
-    await limpar();
+    await clean();
   });
 
-  test("o balão do modelo leva o selo com o nome e as opções; o texto comum não", async ({ page }) => {
+  test("the model balloon bears the stamp with the name and options; the common text does not", async ({ page }) => {
     await login(page, creds.users.agent!.email, creds.password);
-    await page.goto(`/app/inbox/${conversaId}`);
+    await page.goto(`/app/inbox/${conversationId}`);
 
-    // Precondição: a conversa carregou (senão toda ausência abaixo passaria por vacuidade).
-    await expect(page.getByText(CORPO_DE_TEXTO, { exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(BODY_OF_TEXT, { exact: true })).toBeVisible({ timeout: 60_000 });
 
-    // O balão que CONTÉM o corpo: o selo, o corpo e a lista são irmãos dentro dele.
-    const balaoCom = (corpo: string) => page.getByText(corpo, { exact: true }).locator("xpath=..");
-    const doModelo = balaoCom(CORPO_DO_MODELO);
-    await expect(doModelo.getByTestId("selo-do-modelo")).toHaveText(/confirmacao_de_entrega_e2e/);
-    const opcoes = doModelo.getByRole("list", { name: /Opções enviadas ao cliente|Opciones enviadas al cliente/ });
-    await expect(opcoes.getByRole("listitem")).toHaveText(["Sim, confirmo", "Quero mudar algo"]);
+    const bubbleWith = (body: string) => page.getByText(body, { exact: true }).locator("xpath=..");
+    const ofTemplate = bubbleWith(BODY_OF_TEMPLATE);
+    await expect(ofTemplate.getByTestId("selo-do-modelo")).toHaveText(/confirmacao_de_entrega_e2e/);
+    const options = ofTemplate.getByRole("list", { name: /Opções enviadas ao cliente|Opciones enviadas al cliente/ });
+    await expect(options.getByRole("listitem")).toHaveText(["Sim, confirmo", "Quero mudar algo"]);
 
-    const comum = balaoCom(CORPO_DE_TEXTO);
-    await expect(comum.getByTestId("selo-do-modelo")).toHaveCount(0);
-    await expect(comum.getByRole("list")).toHaveCount(0);
+    const common = bubbleWith(BODY_OF_TEXT);
+    await expect(common.getByTestId("selo-do-modelo")).toHaveCount(0);
+    await expect(common.getByRole("list")).toHaveCount(0);
 
-    // As opções cabem no balão: nenhuma sai pela lateral (medido, não a olho).
-    const caixaDoBalao = await doModelo.boundingBox();
-    for (const item of await opcoes.getByRole("listitem").all()) {
-      const caixa = await item.boundingBox();
-      expect(caixa && caixaDoBalao && caixa.x + caixa.width <= caixaDoBalao.x + caixaDoBalao.width + 1).toBeTruthy();
+    const boxOfBubble = await ofTemplate.boundingBox();
+    for (const item of await options.getByRole("listitem").all()) {
+      const box = await item.boundingBox();
+      expect(box && boxOfBubble && box.x + box.width <= boxOfBubble.x + boxOfBubble.width + 1).toBeTruthy();
     }
 
-    fs.mkdirSync(EVIDENCIA, { recursive: true });
-    await doModelo.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: path.join(EVIDENCIA, "01-modelo-com-selo-e-opcoes.png"), animations: "disabled" });
+    fs.mkdirSync(EVIDENCE, { recursive: true });
+    await ofTemplate.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(EVIDENCE, "01-modelo-com-selo-e-opcoes.png"), animations: "disabled" });
   });
 });

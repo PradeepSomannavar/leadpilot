@@ -1,5 +1,4 @@
 "use client";
-/** A confirmação da fusão, uma só para as três portas que juntam contatos: */
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
 import {
@@ -17,38 +16,37 @@ import type { ResultadoDaFusao } from "@/hooks/contacts/useMergeContacts";
 
 interface Props {
   aberto: boolean;
-  onAbertoChange: (aberto: boolean) => void;
+  onAbertoChange: (openLocal: boolean) => void;
   nomeDeQuemFica: string;
   nomesAbsorvidos: string;
   pendente: boolean;
   onConfirmar: () => void;
 }
 
-/** O porteiro da única ação sem desfazer. Ele NOMEIA os dois lados: */
 export function ConfirmarJuncao({
-  aberto,
-  onAbertoChange,
-  nomeDeQuemFica,
-  nomesAbsorvidos,
-  pendente,
-  onConfirmar,
+  aberto: openLocal2,
+  onAbertoChange: onOpenChangeLocal,
+  nomeDeQuemFica: nameOfWhoStays,
+  nomesAbsorvidos: namesAbsorbedItems,
+  pendente: pending,
+  onConfirmar: onConfirm,
 }: Props) {
   const t = useT();
   return (
-    <AlertDialog open={aberto} onOpenChange={onAbertoChange}>
+    <AlertDialog open={openLocal2} onOpenChange={onOpenChangeLocal}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("Merge these records?")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {`${nomeDeQuemFica} ${t("stays.")} ${nomesAbsorvidos} ${t(
+            {`${nameOfWhoStays} ${t("stays.")} ${namesAbsorbedItems} ${t(
               "will be merged in and removed from the contact list. Messages, deals, and history move to the one that stays. This can't be undone.",
             )}`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pendente}>{t("Cancel")}</AlertDialogCancel>
-          <Button variant="destructive" onClick={onConfirmar} disabled={pendente}>
-            {pendente ? t("Merging…") : t("Merge contacts")}
+          <AlertDialogCancel disabled={pending}>{t("Cancel")}</AlertDialogCancel>
+          <Button variant="destructive" onClick={onConfirm} disabled={pending}>
+            {pending ? t("Merging…") : t("Merge contacts")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -56,17 +54,16 @@ export function ConfirmarJuncao({
   );
 }
 
-/** O aviso de uma fusão que terminou. O parcial tem voz própria: */
 export function avisarResultadoDaJuncao(
   res: ResultadoDaFusao,
-  t: (texto: string) => string,
+  t: (text: string) => string,
 ): void {
-  const pendentes = Object.values(res.nao_repontado).reduce((a, b) => a + b, 0);
-  if (pendentes > 0) {
+  const pendingItems = Object.values(res.nao_repontado).reduce((a, b) => a + b, 0);
+  if (pendingItems > 0) {
     toast.warning(
       t("Contacts merged. {n} record(s) remained on the old record — check the audit log.").replace(
         "{n}",
-        String(pendentes),
+        String(pendingItems),
       ),
     );
   } else {

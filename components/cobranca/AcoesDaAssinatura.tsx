@@ -34,21 +34,16 @@ export interface PropsDasAcoes {
   trocaPagamentoUrl: string | null;
   trocaStatus: string | null;
   instanteCalculo: string;
-  /** A página recebeu `?voltou=1`: relê uma vez e dá o recado. */
   voltouDoCheckout: boolean;
-  /** No hub de conta suspensa: pagar e voltar ao sistema é o único assunto. */
   noHub: boolean;
-  /** IANA da empresa; o mesmo dia do painel. Ausente, o padrão. */
   fuso?: string | null;
-  /** Quem cobra: o provedor da assinatura; sem ele, o da instalação (D-8). */
   provedor: ProvedorDeCobranca | null;
-  /** CNPJ do cadastro, já conferido e sem máscara: pré-preenche o documento que o Asaas exige. */
   documentoDoCadastro: string | null;
 }
 
 const BASE = "/api/v1/cobranca/assinatura";
 /** Código da API → frase do dicionário. Nunca a `message` do servidor, que não é traduzida. */
-const FRASE_DO_ERRO: Record<string, string> = {
+const PHRASE_OF_ERROR: Record<string, string> = {
   rate_limited: "Too many attempts in a row. Wait a minute and try again.",
   provedor_indisponivel: "The payment provider didn't respond. Nothing changed; try again in a few minutes.",
   provedor_recusou: "The payment provider rejected the request. Talk to whoever manages the system.",
@@ -69,217 +64,192 @@ const FRASE_DO_ERRO: Record<string, string> = {
   pagamento_nao_registrado: "The charge was started, but we couldn't record the payment. Try again; if there's an open charge, contact support.",
   periodo_indisponivel: "We couldn't calculate the paid period. Refresh the subscription and try again.",
 };
-const FRASE_GENERICA = "Couldn't complete this right now. Try again.";
-type Leitura = { estado: EstadoDaAssinatura | null; assinaturas_vivas: number; org_operante: boolean };
+const PHRASE_GENERIC = "Couldn't complete this right now. Try again.";
+type Read = { estado: EstadoDaAssinatura | null; assinaturas_vivas: number; org_operante: boolean };
 
-/**
- * As ações de Plano e cobrança (spec §7b–§7f, §9). Pagar em UM clique é o que
- * recupera a receita: o link da fatura aparece sempre que existe.
- */
 export function AcoesDaAssinatura(p: PropsDasAcoes) {
   const t = useT();
-  const idioma = useIdioma();
+  const language = useIdioma();
   const router = useRouter();
   const link = linkDePagamentoSeguro(p.linkDePagamento);
-  const linkDoAjuste = linkDePagamentoSeguro(p.trocaPagamentoUrl);
-  const [ocupado, setOcupado] = useState(false);
-  const [recado, setRecado] = useState<string | null>(null);
-  const [trocando, setTrocando] = useState(false);
-  const [novo, setNovo] = useState(p.planosParaTroca[0]?.id ?? "");
-  const [cancelando, setCancelando] = useState(false);
-  const [documento, setDocumento] = useState(p.documentoDoCadastro ?? "");
-  // A fatura do Asaas que o Assinar acabou de gerar: abre numa NOVA aba, por um link
-  // que a pessoa clica (popup aberto depois de um await é bloqueado no Safari).
-  const [fatura, setFatura] = useState<string | null>(null);
-  const releu = useRef(false);
-  // Falso depois do desmonte: a espera da volta do checkout para, sem setState nem router.
-  const montado = useRef(true);
+  const linkOfAdjustment = linkDePagamentoSeguro(p.trocaPagamentoUrl);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [switching, setSwitching] = useState(false);
+  const [newLocal, setNew] = useState(p.planosParaTroca[0]?.id ?? "");
+  const [canceling, setCanceling] = useState(false);
+  const [document, setDocument] = useState(p.documentoDoCadastro ?? "");
+  const [invoice, setInvoice] = useState<string | null>(null);
+  const reread = useRef(false);
+  const mounted = useRef(true);
   useEffect(() => {
-    montado.current = true;
+    mounted.current = true;
     return () => {
-      montado.current = false;
+      mounted.current = false;
     };
   }, []);
-  const dia = (v: string | null) => (v ? formatadorDeData(idioma, p.fuso ?? null, { day: "2-digit", month: "2-digit" }).format(new Date(v)) : "");
-  const selecionado = p.planosParaTroca.find((plano) => plano.id === novo) ?? null;
-  // A MESMA conta da cobrança (`troca.ts`), mínimo do provedor incluído: abaixo
-  // dele a tela diz "na próxima renovação", que é o que o servidor faz.
-  const ajusteProporcional = !p.planoAtual || !selecionado
+  const dayLocal = (v: string | null) => (v ? formatadorDeData(language, p.fuso ?? null, { day: "2-digit", month: "2-digit" }).format(new Date(v)) : "");
+  const selected = p.planosParaTroca.find((plan) => plan.id === newLocal) ?? null;
+  const adjustmentProportional = !p.planoAtual || !selected
     ? 0
     : calcularAjusteProporcional({
         precoAtualCents: p.planoAtual.preco_cents,
-        precoNovoCents: selecionado.preco_cents,
+        precoNovoCents: selected.preco_cents,
         periodoPagoDesde: p.periodoPagoDesde ? new Date(p.periodoPagoDesde) : null,
         proximoVencimento: p.proximoVencimento ? new Date(p.proximoVencimento) : null,
         agora: new Date(p.instanteCalculo),
       });
-  // A moeda é a do plano atual (migration 9332): a troca só oferece planos nela.
-  const reais = (centavos: number) => formatCents(centavos, p.planoAtual?.moeda ?? selecionado?.moeda ?? "BRL");
-  const dolares = (centavos: number) => new Intl.NumberFormat(idioma, { style: "currency", currency: "USD" }).format(centavos / 100);
+  const reais = (cents: number) => formatCents(cents, p.planoAtual?.moeda ?? selected?.moeda ?? "BRL");
+  const dollars = (centsLocal: number) => new Intl.NumberFormat(language, { style: "currency", currency: "USD" }).format(centsLocal / 100);
 
-  const emDivida = p.estado === "em_atraso" || p.estado === "cancelada";
-  const podeAssinar = p.assinaturasVivas === 0 && p.estado !== "ativa";
-  // Em atraso com assinatura viva e sem fatura pagável agora (pausada; incobrável
-  // sem página):
-  const temPortal = p.provedor !== "asaas";
-  const soPeloPortal = temPortal && emDivida && p.temProvedor && p.assinaturasVivas > 0 && !link;
-  // O Asaas só cria o cliente com CPF/CNPJ; quem já é cliente lá (reassinar) não digita de novo.
-  const pedeDocumento = exigeDocumento(p.provedor, p.temProvedor);
-  const documentoNormalizado = documentoDoPagador(documento);
-  const documentoErrado = documento.trim() !== "" && documentoNormalizado === null;
-  // A fatura do Asaas não devolve o cliente ao sistema: quem pagou o Pix volta à aba
-  // que ficou aberta e relê aqui, sem esperar o cron — também no teste grátis.
-  const aguardandoAsaas = p.provedor === "asaas" && (fatura !== null || (p.temProvedor && (p.estado === "trial" || link !== null)));
-  // "Já paguei" só onde há o que reler: quem nunca assinou (teste que acabou) não pagou nada.
-  const podeDizerQuePagou = (emDivida && p.temProvedor) || p.noHub || aguardandoAsaas || p.trocaPagamentoUrl !== null;
-  const podeTrocar = p.planosParaTroca.length > 0 && (p.estado === "trial" || p.estado === "ativa") && !p.cancelaNoFim && p.trocaStatus !== "criando";
-  const podeCancelar = p.temProvedor && p.assinaturasVivas > 0 && !p.cancelaNoFim && (p.estado === "ativa" || p.estado === "trial");
+  const inDebt = p.estado === "em_atraso" || p.estado === "cancelada";
+  const canSubscribe = p.assinaturasVivas === 0 && p.estado !== "ativa";
+  const hasPortal = p.provedor !== "asaas";
+  const onlyByPortal = hasPortal && inDebt && p.temProvedor && p.assinaturasVivas > 0 && !link;
+  const requestsDocument = exigeDocumento(p.provedor, p.temProvedor);
+  const documentNormalized = documentoDoPagador(document);
+  const documentWrong = document.trim() !== "" && documentNormalized === null;
+  const waitingAsaas = p.provedor === "asaas" && (invoice !== null || (p.temProvedor && (p.estado === "trial" || link !== null)));
+  const canSayThatPaid = (inDebt && p.temProvedor) || p.noHub || waitingAsaas || p.trocaPagamentoUrl !== null;
+  const canSwitch = p.planosParaTroca.length > 0 && (p.estado === "trial" || p.estado === "ativa") && !p.cancelaNoFim && p.trocaStatus !== "criando";
+  const canCancel = p.temProvedor && p.assinaturasVivas > 0 && !p.cancelaNoFim && (p.estado === "ativa" || p.estado === "trial");
 
-  async function agir(acao: () => Promise<void>) {
-    setOcupado(true);
-    setRecado(null);
+  async function act(action: () => Promise<void>) {
+    setBusy(true);
+    setMessage(null);
     try {
-      await acao();
+      await action();
     } catch (e) {
       if (e instanceof ApiError && e.code === "plan_limit_reached") {
-        const excedente = (e.details?.excedente ?? {}) as Record<string, number>;
-        const passos = (Object.keys(FRASE_DO_EXCEDENTE) as Array<keyof typeof FRASE_DO_EXCEDENTE>)
-          .filter((r) => (excedente[r] ?? 0) > 0)
-          .map((r) => t(FRASE_DO_EXCEDENTE[r]).replace("{n}", String(excedente[r])));
-        setRecado([t("Current usage doesn't fit in the chosen plan. To change, first:"), ...passos].join(" "));
+        const excess = (e.details?.excedente ?? {}) as Record<string, number>;
+        const steps = (Object.keys(FRASE_DO_EXCEDENTE) as Array<keyof typeof FRASE_DO_EXCEDENTE>)
+          .filter((r) => (excess[r] ?? 0) > 0)
+          .map((r) => t(FRASE_DO_EXCEDENTE[r]).replace("{n}", String(excess[r])));
+        setMessage([t("Current usage doesn't fit in the chosen plan. To change, first:"), ...steps].join(" "));
       } else if (e instanceof ApiError) {
-        setRecado(t(FRASE_DO_ERRO[e.code] ?? FRASE_GENERICA));
+        setMessage(t(PHRASE_OF_ERROR[e.code] ?? PHRASE_GENERIC));
       } else {
         showApiError(e);
       }
     } finally {
-      if (montado.current) setOcupado(false);
+      if (mounted.current) setBusy(false);
     }
   }
 
-  /** Relê o provedor. `true` = a empresa voltou a operar no hub (e já foi levada ao sistema). */
-  async function reler(): Promise<boolean> {
-    const { data: r } = await apiClient.post<{ data: Leitura }>(`${BASE}/sincronizar`, {});
-    if (!montado.current) return true;
+  async function rereadLocal(): Promise<boolean> {
+    const { data: r } = await apiClient.post<{ data: Read }>(`${BASE}/sincronizar`, {});
+    if (!mounted.current) return true;
     if (p.noHub && r.org_operante) {
       router.push("/app");
       return true;
     }
-    if (r.estado === "ativa") setRecado(t("Payment confirmed. Thank you!"));
-    else if (r.estado === "trial" && r.assinaturas_vivas > 0) setRecado(t("All set: the first charge goes out at the end of the free trial."));
-    else setRecado(t("We haven't detected the payment yet. If you paid by bank slip (boleto), clearance takes up to 1 business day."));
+    if (r.estado === "ativa") setMessage(t("Payment confirmed. Thank you!"));
+    else if (r.estado === "trial" && r.assinaturas_vivas > 0) setMessage(t("All set: the first charge goes out at the end of the free trial."));
+    else setMessage(t("We haven't detected the payment yet. If you paid by bank slip (boleto), clearance takes up to 1 business day."));
     router.refresh();
     return false;
   }
 
-  /**
-   * A volta do checkout. No hub, quem acabou de pagar não pode ver "suspensa" sem
-   * retorno:
-   */
-  async function confirmarNaVolta(): Promise<boolean> {
-    for (let tentativa = 0; tentativa < (p.noHub ? 4 : 1); tentativa += 1) {
-      if (tentativa > 0) {
-        if (!montado.current) return true;
-        setRecado(t("Confirming your payment…"));
-        await new Promise((pronto) => setTimeout(pronto, 30_000));
-        if (!montado.current) return true;
+  async function confirmInReturn(): Promise<boolean> {
+    for (let attempt = 0; attempt < (p.noHub ? 4 : 1); attempt += 1) {
+      if (attempt > 0) {
+        if (!mounted.current) return true;
+        setMessage(t("Confirming your payment…"));
+        await new Promise((ready) => setTimeout(ready, 30_000));
+        if (!mounted.current) return true;
       }
-      if (await reler()) return true;
+      if (await rereadLocal()) return true;
     }
     return false;
   }
 
   useEffect(() => {
-    if (!p.voltouDoCheckout || releu.current) return;
-    releu.current = true;
-    void agir(async () => {
-      // Tira o ?voltou=1 da barra (recarregar não relê de novo) — salvo se a empresa já voltou e foi levada a /app.
-      if (!(await confirmarNaVolta())) router.replace(p.noHub ? "/account-suspended" : "/app/settings/billing");
+    if (!p.voltouDoCheckout || reread.current) return;
+    reread.current = true;
+    void act(async () => {
+      if (!(await confirmInReturn())) router.replace(p.noHub ? "/account-suspended" : "/app/settings/billing");
     });
-    // agir/reler são recriadas a cada render; o ref garante uma leitura só.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.voltouDoCheckout]);
 
-  const gerenciar = () =>
-    void agir(async () => {
+  const manage = () =>
+    void act(async () => {
       const { data: r } = await apiClient.post<{ data: { url: string } }>(`${BASE}/gerenciar`, {});
       abrirNoNavegador(r.url);
     });
 
   return (
     <div className="max-w-xl space-y-3">
-      {soPeloPortal && (
+      {onlyByPortal && (
         <p className="text-sm">
           {t("There's no open charge to pay right now. Update the card in Manage payment: the next attempt goes out on its own.")}
         </p>
       )}
-      {podeAssinar && pedeDocumento && (
+      {canSubscribe && requestsDocument && (
         <div className="space-y-1">
           <Label htmlFor="documento-de-quem-paga">{t("Payer's tax ID (CPF or CNPJ)")}</Label>
           <Input
             id="documento-de-quem-paga"
             className="max-w-xs"
             autoComplete="off"
-            value={documento}
-            onChange={(e) => setDocumento(e.target.value)}
-            aria-invalid={documentoErrado}
+            value={document}
+            onChange={(e) => setDocument(e.target.value)}
+            aria-invalid={documentWrong}
             aria-describedby="documento-de-quem-paga-ajuda"
           />
           <p id="documento-de-quem-paga-ajuda" className="text-xs text-muted-foreground">
-            {documentoErrado
+            {documentWrong
               ? t("Check the tax ID (CPF or CNPJ): the digits don't match.")
               : t("Goes straight to Asaas, which issues the charge to this document; it isn't stored in this system. Check it before subscribing: to change it later, talk to whoever manages the system.")}
           </p>
         </div>
       )}
-      {fatura && (
+      {invoice && (
         <div className="space-y-2 rounded-md border p-3 text-sm">
           <p>{t("Your invoice is ready. Pay by Pix, bank slip (boleto) or card.")}</p>
           <Button asChild>
-            <a href={fatura} target="_blank" rel="noopener noreferrer">
+            <a href={invoice} target="_blank" rel="noopener noreferrer">
               {t("Open the invoice")}
             </a>
           </Button>
         </div>
       )}
-      {p.provedor === "asaas" && (fatura !== null || link !== null) && (
+      {p.provedor === "asaas" && (invoice !== null || link !== null) && (
         <p className="text-xs text-muted-foreground">
           {t("The invoice opens in Asaas, in a new tab. After paying, come back here and click I've paid: Pix confirms in minutes; bank slip, within 1 business day.")}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {soPeloPortal && (
-          <Button disabled={ocupado} onClick={gerenciar}>
+        {onlyByPortal && (
+          <Button disabled={busy} onClick={manage}>
             {t("Manage payment")}
           </Button>
         )}
         {link && (
           <Button asChild>
             <a href={link} target="_blank" rel="noopener noreferrer">
-              {/* Asaas em dia: o link é a cobrança seguinte, gerada até 40 dias antes. "Pagar agora" ao lado de "Em dia" leria como dívida. */}
               {p.provedor === "asaas" && p.estado === "ativa" ? t("Pay the next monthly fee early") : t("Pay now")}
             </a>
           </Button>
         )}
-        {linkDoAjuste && (
+        {linkOfAdjustment && (
           <Button asChild variant="outline">
-            <a href={linkDoAjuste} target="_blank" rel="noopener noreferrer">{t("Pay the upgrade adjustment")}</a>
+            <a href={linkOfAdjustment} target="_blank" rel="noopener noreferrer">{t("Pay the upgrade adjustment")}</a>
           </Button>
         )}
-        {podeAssinar && (
+        {canSubscribe && (
           <Button
-            disabled={ocupado || (pedeDocumento && documentoNormalizado === null)}
+            disabled={busy || (requestsDocument && documentNormalized === null)}
             variant={link ? "outline" : "default"}
             onClick={() =>
-              void agir(async () => {
-                const corpo = {
+              void act(async () => {
+                const body = {
                   ...(p.noHub ? { volta: "hub" } : {}),
-                  ...(pedeDocumento && documentoNormalizado !== null ? { documento: documentoNormalizado } : {}),
+                  ...(requestsDocument && documentNormalized !== null ? { documento: documentNormalized } : {}),
                 };
-                const { data: r } = await apiClient.post<{ data: { url: string } }>(`${BASE}/checkout`, corpo);
+                const { data: r } = await apiClient.post<{ data: { url: string } }>(`${BASE}/checkout`, body);
                 if (p.provedor !== "asaas") return abrirNoNavegador(r.url);
-                // O Asaas não devolve o cliente: a fatura vai para uma aba nova e esta fica, com o "Já paguei".
-                setFatura(linkDePagamentoSeguro(r.url));
+                setInvoice(linkDePagamentoSeguro(r.url));
                 router.refresh();
               })
             }
@@ -287,26 +257,26 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
             {t(p.estado === "cancelada" ? "Subscribe again" : "Subscribe")}
           </Button>
         )}
-        {podeDizerQuePagou && (
+        {canSayThatPaid && (
           <Button
             variant="outline"
-            disabled={ocupado}
+            disabled={busy}
             onClick={() =>
-              void agir(async () => {
-                await reler();
+              void act(async () => {
+                await rereadLocal();
               })
             }
           >
             {t("I've paid")}
           </Button>
         )}
-        {temPortal && p.temProvedor && p.assinaturasVivas > 0 && !soPeloPortal && (
-          <Button variant="outline" disabled={ocupado} onClick={gerenciar}>
+        {hasPortal && p.temProvedor && p.assinaturasVivas > 0 && !onlyByPortal && (
+          <Button variant="outline" disabled={busy} onClick={manage}>
             {t("Manage payment")}
           </Button>
         )}
-        {podeTrocar && !trocando && (
-          <Button variant="outline" disabled={ocupado} onClick={() => setTrocando(true)}>
+        {canSwitch && !switching && (
+          <Button variant="outline" disabled={busy} onClick={() => setSwitching(true)}>
             {t("Change plan")}
           </Button>
         )}
@@ -315,69 +285,69 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
             {t(p.trocaStatus === "criando" ? "We're preparing the prorated adjustment. Wait a few seconds." : "There's a prorated adjustment awaiting payment. Choosing another plan cancels that adjustment.")}
           </p>
         )}
-        {podeCancelar && !cancelando && (
-          <Button variant="ghost" disabled={ocupado} onClick={() => setCancelando(true)}>
+        {canCancel && !canceling && (
+          <Button variant="ghost" disabled={busy} onClick={() => setCanceling(true)}>
             {t("Cancel subscription")}
           </Button>
         )}
       </div>
 
-      {trocando && (
+      {switching && (
         <div className="space-y-3 rounded-md border p-3">
           <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
             <Label htmlFor="novo-plano">{t("New plan")}</Label>
-            <select id="novo-plano" className="h-9 rounded-md border bg-background px-2 text-sm" value={novo} onChange={(e) => setNovo(e.target.value)}>
-              {p.planosParaTroca.map((plano) => (
-                <option key={plano.id} value={plano.id}>
-                  {plano.nome}
+            <select id="novo-plano" className="h-9 rounded-md border bg-background px-2 text-sm" value={newLocal} onChange={(e) => setNew(e.target.value)}>
+              {p.planosParaTroca.map((planLocal) => (
+                <option key={planLocal.id} value={planLocal.id}>
+                  {planLocal.nome}
                 </option>
               ))}
             </select>
           </div>
           </div>
-          {p.planoAtual && selecionado && (
+          {p.planoAtual && selected && (
             <div className="grid gap-2 text-sm sm:grid-cols-2" aria-live="polite">
-              {[p.planoAtual, selecionado].map((plano, i) => (
-                <section key={plano.id} className="rounded-md bg-muted/40 p-3">
-                  <h3 className="font-medium">{i === 0 ? t("Current plan") : t("New plan")}: {plano.nome}</h3>
-                  <p>{reais(plano.preco_cents)} / {plano.intervalo === "ano" ? t("year") : t("month")}</p>
+              {[p.planoAtual, selected].map((planLocal2, i) => (
+                <section key={planLocal2.id} className="rounded-md bg-muted/40 p-3">
+                  <h3 className="font-medium">{i === 0 ? t("Current plan") : t("New plan")}: {planLocal2.nome}</h3>
+                  <p>{reais(planLocal2.preco_cents)} / {planLocal2.intervalo === "ano" ? t("year") : t("month")}</p>
                   <ul className="mt-2 space-y-1 text-muted-foreground">
-                    <li>{t("People")}: {plano.max_assentos ?? t("no limit")}</li>
-                    <li>{t("Connected numbers")}: {plano.max_canais ?? t("no limit")}</li>
-                    <li>{t("AI per month")}: {plano.teto_ia_usd_cents === null ? t("no limit") : dolares(plano.teto_ia_usd_cents)}</li>
+                    <li>{t("People")}: {planLocal2.max_assentos ?? t("no limit")}</li>
+                    <li>{t("Connected numbers")}: {planLocal2.max_canais ?? t("no limit")}</li>
+                    <li>{t("AI per month")}: {planLocal2.teto_ia_usd_cents === null ? t("no limit") : dollars(planLocal2.teto_ia_usd_cents)}</li>
                   </ul>
                 </section>
               ))}
             </div>
           )}
-          {selecionado && selecionado.preco_cents > (p.planoAtual?.preco_cents ?? 0) && (
+          {selected && selected.preco_cents > (p.planoAtual?.preco_cents ?? 0) && (
             <p className="text-sm">
-              {ajusteProporcional === null
+              {adjustmentProportional === null
                 ? t("We couldn't calculate the prorated amount from the paid period data. No change will be made.")
-                : ajusteProporcional === 0
-                  ? `${t("The prorated adjustment is zero; the new plan takes effect at the next renewal")}: ${dia(p.proximoVencimento)}.`
-                  : `${t("Estimated prorated adjustment for today")}: ${reais(ajusteProporcional)}. ${t("The next renewal date stays the same")}: ${dia(p.proximoVencimento)}.`}
+                : adjustmentProportional === 0
+                  ? `${t("The prorated adjustment is zero; the new plan takes effect at the next renewal")}: ${dayLocal(p.proximoVencimento)}.`
+                  : `${t("Estimated prorated adjustment for today")}: ${reais(adjustmentProportional)}. ${t("The next renewal date stays the same")}: ${dayLocal(p.proximoVencimento)}.`}
             </p>
           )}
-          {selecionado && p.planoAtual && selecionado.preco_cents <= p.planoAtual.preco_cents && (
+          {selected && p.planoAtual && selected.preco_cents <= p.planoAtual.preco_cents && (
             <p className="text-sm text-muted-foreground">{t("The chosen plan and its limits take effect at the next renewal. The current invoice keeps its amount and due date.")}</p>
           )}
           <Button
-            disabled={ocupado || !novo}
+            disabled={busy || !newLocal}
             onClick={() =>
-              void agir(async () => {
-                const { data: r } = await apiClient.post<{ data: { quando: string; vale_a_partir_de: string | null; url_pagamento?: string | null } }>(`${BASE}/plano`, { plano_id: novo });
-                setTrocando(false);
+              void act(async () => {
+                const { data: r } = await apiClient.post<{ data: { quando: string; vale_a_partir_de: string | null; url_pagamento?: string | null } }>(`${BASE}/plano`, { plano_id: newLocal });
+                setSwitching(false);
                 if (r.url_pagamento) {
-                  if (p.provedor === "asaas") setFatura(linkDePagamentoSeguro(r.url_pagamento));
+                  if (p.provedor === "asaas") setInvoice(linkDePagamentoSeguro(r.url_pagamento));
                   else abrirNoNavegador(r.url_pagamento);
-                  setRecado(t("Pay the prorated adjustment to apply the new plan. Your current limits stay until it's confirmed."));
+                  setMessage(t("Pay the prorated adjustment to apply the new plan. Your current limits stay until it's confirmed."));
                   return;
                 }
-                setRecado(
+                setMessage(
                   r.quando === "agendado" && r.vale_a_partir_de
-                    ? t("The new plan applies from {data}.").replace("{data}", dia(r.vale_a_partir_de))
+                    ? t("The new plan applies from {data}.").replace("{data}", dayLocal(r.vale_a_partir_de))
                     : t("Plan changed."),
                 );
                 router.refresh();
@@ -389,17 +359,17 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
         </div>
       )}
 
-      {cancelando && (
+      {canceling && (
         <div className="space-y-2 rounded-md border p-3 text-sm">
           <p>{t("You keep access until the end of the period already paid. There's no prorated refund.")}</p>
           <Button
             variant="destructive"
-            disabled={ocupado}
+            disabled={busy}
             onClick={() =>
-              void agir(async () => {
+              void act(async () => {
                 const { data: r } = await apiClient.post<{ data: { acesso_ate: string | null } }>(`${BASE}/cancelar`, {});
-                setCancelando(false);
-                setRecado(t("You keep access until {data}.").replace("{data}", dia(r.acesso_ate)));
+                setCanceling(false);
+                setMessage(t("You keep access until {data}.").replace("{data}", dayLocal(r.acesso_ate)));
                 router.refresh();
               })
             }
@@ -409,9 +379,9 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
         </div>
       )}
 
-      {recado && (
+      {message && (
         <p role="status" className="text-sm">
-          {recado}
+          {message}
         </p>
       )}
     </div>

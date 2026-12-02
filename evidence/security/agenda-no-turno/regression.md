@@ -1,25 +1,25 @@
-# Evidência de segurança e isolamento — agenda no turno
+# Evidence of safety and isolation — shift schedule
 
-PR #2523. Medição em 07/10/2026, com dados fictícios, PostgreSQL descartável e
-canal de captura. Nenhuma leitura ou escrita de dados de produção, nenhum envio
-pelo WhatsApp e nenhuma credencial consta destes artefatos.
+PR #2523. Measured on 10/7/2026, with dummy data, disposable PostgreSQL and
+capture channel. No reading or writing production data, no sending
+by WhatsApp and no credentials appear in these artifacts.
 
-## Revisão do diff
+## Diff Review
 
-`report.md`, `results.sarif` e `artifacts/agenda-diff-review.md` são saídas do
-Codex Security 0.1.32, scan `11ab7568-2e7a-48f5-9bd5-9aae81927444`, concluído
-em `2026-10-07T20:38:55Z`. Os seis arquivos de produção do intervalo imutável
-`17a67d3da..1adb4ee92` foram revisados; não foi identificada vulnerabilidade
-reportável nesse diff. Isso não certifica o repositório inteiro.
+`report.md`, `results.sarif` and `artifacts/agenda-diff-review.md` are outputs of
+Codex Security 0.1.32, scan `11ab7568-2e7a-48f5-9bd5-9aae81927444`, completed
+at `2026-10-07T20:38:55Z`. The six immutable range production files
+`17a67d3da..1adb4ee92` have been reviewed; no vulnerability identified
+reportable in this diff. This does not certify the entire repository.
 
-Os commits posteriores do mantenedor (`6c4250817` e `b62f68fa1`) estão fora desse
-scan imutável. Foram lidos separadamente: a releitura mantém os filtros de
-organização e contato; o aviso de falha conserva uma causa truncada; a conversão
-da fita em texto não acrescenta ferramentas nem escritores ao fechamento.
+The maintainer's later commits (`6c4250817` and `b62f68fa1`) are outside this
+immutable scan. They were read separately: rereading maintains the filters
+organization and contact; the failure warning retains a truncated cause; the conversion
+of the tape to text does not add tools or writers to the closure.
 
-## Regressões repetidas após os ajustes do mantenedor
+## Repeated regressions after maintainer adjustments
 
-Código medido: `b62f68fa11dee48cc051856e4ea6b8b39bba7ee5`.
+Measured code: `b62f68fa11dee48cc051856e4ea6b8b39bba7ee5`.
 
 ```text
 pnpm test:db \
@@ -36,30 +36,30 @@ Duration    11.90s
 ```
 
 O executor instalou e reaplicou o baseline com `ON_ERROR_STOP=1`, conferindo
-as 164 regras de isolamento antes dos testes. Os casos verificam que:
+the 164 isolation rules before testing. The cases verify that:
 
-- O agente não recebe compromissos de outra organização.
-- A ferramenta não lista compromissos de outro contato durante a conversa.
-- Uma alteração de 17h30 para 17h durante o turno chega ao registro persistido;
-  a ação de envio anterior continua visível e nenhuma parte de ferramenta é
-  entregue à chamada de fechamento sem ferramentas.
+- The agent does not receive appointments from another organization.
+- The tool does not list other contact's appointments during the conversation.
+- A change from 5:30 pm to 5:00 pm during the shift makes it to the persisted record;
+the previous send action remains visible and no tool parts are
+delivered to closing call without tools.
 
-Os cinco arquivos unitários de agenda e o novo arquivo de fechamento do
-mantenedor passaram no mesmo código: **6 arquivos, 78 testes**, em 7,66 segundos.
-Esse recorte cobre fusos, preservação do instante, falha de leitura, reserva
-cancelada, listagem/escrita e a fita de ferramentas convertida em texto.
+The five unitary agenda files and the new closing file
+maintainer passed the same code: **6 files, 78 tests**, in 7.66 seconds.
+This cut covers spindles, instant preservation, reading failure, reserve
+cancelled, listing/writing and the tool tape converted to text.
 
 `pnpm typecheck` passou com `NODE_OPTIONS=--max-old-space-size=8192`; a primeira
-tentativa atingiu o limite padrão de memória do processo. O código não mudou
-entre essas tentativas. O verificador dos cinco arquivos de código/testes
-alterados pelo mantenedor terminou com zero erros e dois avisos existentes.
+attempt reached the default process memory limit. The code has not changed
+between these attempts. The five code/test file checker
+changed by the maintainer ended up with zero errors and two existing warnings.
 
 ## Limites
 
-- Os invariantes usam modelo determinístico; os cinco ensaios com modelo real
-  registrados em `docs/testing/agenda-horarios-e-fechamento.md` pertencem à
-  contribuição anterior aos dois ajustes do mantenedor.
-- Não houve teste de transporte WhatsApp, autenticação completa da instalação
-  ou implantação em produção.
-- A suíte completa local teve falhas de ambiente e limites de tempo documentados;
-  estes 78 testes e oito invariantes verdes não significam suíte inteira verde.
+- Invariants use deterministic model; the five tests with a real model
+registered at `docs/testing/agenda-horarios-e-fechamento.md` belong to
+previous contribution to the two maintainer adjustments.
+- No transport test WhatsApp, installation authentication complete
+or deployment into production.
+- The local full suite has documented environment failures and timeouts;
+these 78 tests and eight green invariants do not mean entire green suite.

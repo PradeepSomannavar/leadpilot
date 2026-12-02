@@ -11,8 +11,6 @@ const BINDINGS: { keys: string; description: string }[] = [
   { keys: "j", description: "Next conversation" },
   { keys: "k", description: "Previous conversation" },
   { keys: "r", description: "Go to the reply field" },
-  // O atalho mais usado do inbox não estava aqui — vivia só no placeholder do
-  // composer, que some no instante em que você começa a escrever, ou seja …
   { keys: "Enter", description: "Send the message" },
   { keys: "Shift + Enter", description: "Line break without sending" },
   { keys: "a", description: "Take over conversation" },

@@ -6,13 +6,11 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-/** As ações em lote da tela de Contatos — o mesmo discriminante da rota (#2484, F3). */
 export type AcaoEmLoteDeContatos =
   | { action: "tag"; op: "add" | "remove"; tag: string }
   | { action: "carteira"; dono_user_id: string | null; origem?: "manual" }
   | { action: "custom-field"; chave: string; valor: string | number | boolean | null };
 
-/** Uma linha do relatório por item, como a rota devolve. */
 export interface ResultadoDoItem {
   id: string;
   feito: boolean;
@@ -21,7 +19,6 @@ export interface ResultadoDoItem {
   request_id?: string;
 }
 
-/** O relatório inteiro da chamada em lote. */
 export interface RelatorioDoLote {
   acao: string;
   teto: number;
@@ -35,7 +32,6 @@ interface BulkArgs {
   ids: string[];
 }
 
-/** A camada de lote dos contatos: UMA chamada para N contatos (#2484, F3). */
 export function useBulkContacts() {
   const qc = useQueryClient();
   const t = useT();
@@ -46,7 +42,6 @@ export function useBulkContacts() {
         ...args,
       }),
     onError: (err) => {
-      // 403/422 da CHAMADA (sem permissão, acima do teto): o lote nem começou.
       showApiError(err);
     },
     onSuccess: (res) => {
@@ -54,20 +49,17 @@ export function useBulkContacts() {
       qc.invalidateQueries({ queryKey: ["contacts"] });
       qc.invalidateQueries({ queryKey: ["contact"] });
 
-      const recusados = r.resultados.filter((x) => !x.feito);
-      if (recusados.length === 0) {
-        // Texto próprio dos contatos: "atualizadas"/"recusadas" são as chaves
-        // das conversas (F1) e davam "2 contatos atualizadas".
+      const refused = r.resultados.filter((x) => !x.feito);
+      if (refused.length === 0) {
         toast.success(
           r.feitos === 1 ? t("1 contact updated.") : `${r.feitos} ${t("contacts updated")}.`,
         );
         return;
       }
-      // Número e palavra concordam: "1 atualizados, 1 recusados." foi medido na tela (#2913).
-      const feitos = `${r.feitos} ${r.feitos === 1 ? t("updated") : t("updated")}`;
-      const recusas = `${recusados.length} ${recusados.length === 1 ? t("rejected") : t("rejected")}`;
-      toast.warning(`${feitos}, ${recusas}.`, {
-        description: recusados.map((x) => x.motivo ?? x.codigo ?? t("Rejected.")).join(" · "),
+      const completed = `${r.feitos} ${r.feitos === 1 ? t("updated") : t("updated")}`;
+      const refusals = `${refused.length} ${refused.length === 1 ? t("rejected") : t("rejected")}`;
+      toast.warning(`${completed}, ${refusals}.`, {
+        description: refused.map((x) => x.motivo ?? x.codigo ?? t("Rejected.")).join(" · "),
       });
     },
   });

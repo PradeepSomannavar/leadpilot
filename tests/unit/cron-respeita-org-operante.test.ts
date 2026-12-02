@@ -4,17 +4,17 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(__dirname, "..", "..");
-const DIR_CRON = join(RAIZ, "app", "api", "v1", "cron");
-const MODULO_DA_REGUA = "@/lib/organizacao/operante";
-const FUNCAO_SQL_DA_REGUA = "fn_org_operante(";
-/** Só estes FILTRAM. `OrgNaoOperanteError`/`assertOrgOperante` recusam na saída e não contam. */
-const SIMBOLOS_DE_FILTRO = new Set(["idsDeOrgsParadas", "ehOperante"]);
-const PROFUNDIDADE_MAXIMA = 4;
-/** Importar isto não faz a rota respeitar a org parada: assert na saída não é filtro. */
-const NAO_E_FILTRO = new Set([join(RAIZ, "app", "api", "v1", "messages", "_handler.ts")]);
+const ROOT = join(__dirname, "..", "..");
+const DIR_CRON = join(ROOT, "app", "api", "v1", "cron");
+const MODULE_OF_RULE = "@/lib/organizacao/operante";
+const FUNCTION_SQL_OF_RULE = "fn_org_operante(";
 
-const SEM_FILTRO: Record<string, string> = {
+const SYMBOLS_OF_FILTER = new Set(["idsDeOrgsParadas", "ehOperante"]);
+const DEPTH_MAXIMUM = 4;
+
+const NOT_AND_FILTER = new Set([join(ROOT, "app", "api", "v1", "messages", "_handler.ts")]);
+
+const WITHOUT_FILTER: Record<string, string> = {
   "agenda-google-push": "sincronia com o Google Agenda: deliberadamente não gatilhada (spec §4)",
   "agenda-google-refresh": "renova token do Google Agenda: deliberadamente não gatilhado (spec §4)",
   "agenda-google-sync": "sincronia com o Google Agenda: deliberadamente não gatilhada (spec §4)",
@@ -51,21 +51,21 @@ const SEM_FILTRO: Record<string, string> = {
   "webhook-replay": "reprocessa ENTRADA dos canais pela mesma ingestão da rota; mensagem que chega continua gravada (spec §1.3)",
 };
 
-function rotasDeCron(): string[] {
+function routesOfCron(): string[] {
   return readdirSync(DIR_CRON, { withFileTypes: true })
     .filter((e) => e.isDirectory() && existsSync(join(DIR_CRON, e.name, "route.ts")))
     .map((e) => e.name)
     .sort();
 }
 
-/** Todo especificador só de tipo equivale a `import type`: tipo não executa filtro nenhum. */
-function soDeTipo(no: ts.ImportDeclaration): boolean {
-  const clausula = no.importClause;
-  if (!clausula) return false;
-  if (clausula.isTypeOnly) return true;
-  const nomeados = clausula.namedBindings;
+
+function onlyOfType(inValue: ts.ImportDeclaration): boolean {
+  const clause = inValue.importClause;
+  if (!clause) return false;
+  if (clause.isTypeOnly) return true;
+  const nomeados = clause.namedBindings;
   return (
-    !clausula.name &&
+    !clause.name &&
     nomeados !== undefined &&
     ts.isNamedImports(nomeados) &&
     nomeados.elements.length > 0 &&
@@ -73,218 +73,218 @@ function soDeTipo(no: ts.ImportDeclaration): boolean {
   );
 }
 
-/** O módulo CHAMA um símbolo de filtro da régua, ou escreve `fn_org_operante(` num literal SQL. */
-function usaAReguaNaFonte(fonte: string, nome: string): boolean {
-  const arquivo = ts.createSourceFile(nome, fonte, ts.ScriptTarget.Latest, true);
-  const nomesLocais = new Set<string>();
-  for (const st of arquivo.statements) {
+
+function usesRuleInSource(source: string, name: string): boolean {
+  const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true);
+  const namesLocais = new Set<string>();
+  for (const st of file.statements) {
     if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier)) continue;
-    if (st.moduleSpecifier.text !== MODULO_DA_REGUA || soDeTipo(st)) continue;
+    if (st.moduleSpecifier.text !== MODULE_OF_RULE || onlyOfType(st)) continue;
     const nomeados = st.importClause?.namedBindings;
     if (!nomeados || !ts.isNamedImports(nomeados)) continue;
     for (const el of nomeados.elements) {
-      if (!el.isTypeOnly && SIMBOLOS_DE_FILTRO.has((el.propertyName ?? el.name).text)) nomesLocais.add(el.name.text);
+      if (!el.isTypeOnly && SYMBOLS_OF_FILTER.has((el.propertyName ?? el.name).text)) namesLocais.add(el.name.text);
     }
   }
-  let usa = false;
-  const visitar = (no: ts.Node): void => {
-    if (usa || ts.isImportDeclaration(no)) return;
-    if (ts.isIdentifier(no) && nomesLocais.has(no.text)) {
-      usa = true;
+  let uses = false;
+  const visitar = (inValue: ts.Node): void => {
+    if (uses || ts.isImportDeclaration(inValue)) return;
+    if (ts.isIdentifier(inValue) && namesLocais.has(inValue.text)) {
+      uses = true;
       return;
     }
     if (
-      (ts.isStringLiteral(no) ||
-        ts.isNoSubstitutionTemplateLiteral(no) ||
-        ts.isTemplateHead(no) ||
-        ts.isTemplateMiddle(no) ||
-        ts.isTemplateTail(no)) &&
-      no.text.includes(FUNCAO_SQL_DA_REGUA)
+      (ts.isStringLiteral(inValue) ||
+        ts.isNoSubstitutionTemplateLiteral(inValue) ||
+        ts.isTemplateHead(inValue) ||
+        ts.isTemplateMiddle(inValue) ||
+        ts.isTemplateTail(inValue)) &&
+      inValue.text.includes(FUNCTION_SQL_OF_RULE)
     ) {
-      usa = true;
+      uses = true;
       return;
     }
-    ts.forEachChild(no, visitar);
+    ts.forEachChild(inValue, visitar);
   };
-  visitar(arquivo);
-  return usa;
+  visitar(file);
+  return uses;
 }
 
-function resolverNoDisco(especificador: string): string | null {
-  const base = join(RAIZ, especificador.slice(2));
-  for (const candidato of [`${base}.ts`, `${base}.tsx`, join(base, "index.ts")]) {
-    if (existsSync(candidato)) return candidato;
+function resolveInDisk(especificador: string): string | null {
+  const base = join(ROOT, especificador.slice(2));
+  for (const candidate of [`${base}.ts`, `${base}.tsx`, join(base, "index.ts")]) {
+    if (existsSync(candidate)) return candidate;
   }
   return null;
 }
 
-type Ler = (caminho: string) => string;
-type Resolver = (especificador: string) => string | null;
+type Read = (path: string) => string;
+type Resolve = (especificador: string) => string | null;
 
-function importsDe(caminho: string, ler: Ler, resolver: Resolver): string[] {
-  const arquivo = ts.createSourceFile(caminho, ler(caminho), ts.ScriptTarget.Latest, true);
-  const saida: string[] = [];
-  for (const st of arquivo.statements) {
+function importsOf(path: string, read: Read, resolve: Resolve): string[] {
+  const file = ts.createSourceFile(path, read(path), ts.ScriptTarget.Latest, true);
+  const output: string[] = [];
+  for (const st of file.statements) {
     if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier)) continue;
-    if (soDeTipo(st) || !st.moduleSpecifier.text.startsWith("@/")) continue;
-    const alvo = resolver(st.moduleSpecifier.text);
-    if (alvo && !NAO_E_FILTRO.has(alvo)) saida.push(alvo);
+    if (onlyOfType(st) || !st.moduleSpecifier.text.startsWith("@/")) continue;
+    const target = resolve(st.moduleSpecifier.text);
+    if (target && !NOT_AND_FILTER.has(target)) output.push(target);
   }
-  return saida;
+  return output;
 }
 
-function caminhoAteOFiltro(entrada: string, ler: Ler, resolver: Resolver): string[] | null {
-  const visitados = new Set([entrada]);
-  let fronteira = [{ atual: entrada, cadeia: [entrada] }];
-  for (let nivel = 0; nivel <= PROFUNDIDADE_MAXIMA && fronteira.length > 0; nivel++) {
-    const proxima: typeof fronteira = [];
-    for (const { atual, cadeia } of fronteira) {
-      if (usaAReguaNaFonte(ler(atual), atual)) return cadeia;
-      for (const alvo of importsDe(atual, ler, resolver)) {
-        if (visitados.has(alvo)) continue;
-        visitados.add(alvo);
-        proxima.push({ atual: alvo, cadeia: [...cadeia, alvo] });
+function pathUntilFilter(entry: string, read: Read, resolve: Resolve): string[] | null {
+  const visitados = new Set([entry]);
+  let boundary = [{ atual: entry, cadeia: [entry] }];
+  for (let level = 0; level <= DEPTH_MAXIMUM && boundary.length > 0; level++) {
+    const next: typeof boundary = [];
+    for (const { atual: current, cadeia: chain } of boundary) {
+      if (usesRuleInSource(read(current), current)) return chain;
+      for (const target of importsOf(current, read, resolve)) {
+        if (visitados.has(target)) continue;
+        visitados.add(target);
+        next.push({ atual: target, cadeia: [...chain, target] });
       }
     }
-    fronteira = proxima;
+    boundary = next;
   }
   return null;
 }
 
-const lerDoDisco: Ler = (caminho) => readFileSync(caminho, "utf8");
+const readDisk: Read = (path) => readFileSync(path, "utf8");
 
-function rotaRespeita(rota: string): boolean {
-  return caminhoAteOFiltro(join(DIR_CRON, rota, "route.ts"), lerDoDisco, resolverNoDisco) !== null;
+function routeRespect(route: string): boolean {
+  return pathUntilFilter(join(DIR_CRON, route, "route.ts"), readDisk, resolveInDisk) !== null;
 }
 
 describe("a sonda", () => {
-  it("reconhece a chamada da régua e a função SQL (controles positivos)", () => {
-    expect(usaAReguaNaFonte(`import { idsDeOrgsParadas } from "@/lib/organizacao/operante";\nawait idsDeOrgsParadas(admin);`, "a.ts")).toBe(true);
+  it("recognizes ruler call and SQL function (positive controls)", () => {
+    expect(usesRuleInSource(`import { idsDeOrgsParadas } from "@/lib/organizacao/operante";\nawait idsDeOrgsParadas(admin);`, "a.ts")).toBe(true);
     expect(
-      usaAReguaNaFonte("await pool.query(`select public.fn_org_operante($1) as operante`, [id]);", "b.ts"),
+      usesRuleInSource("await pool.query(`select public.fn_org_operante($1) as operante`, [id]);", "b.ts"),
     ).toBe(true);
   });
 
-  it("a porta de saída existe e é a que não conta como filtro (controle do NAO_E_FILTRO)", () => {
-    for (const caminho of NAO_E_FILTRO) expect(existsSync(caminho), caminho).toBe(true);
+  it("the output port exists and is the one that does not count as a filter (NAO_E_FILTRO control)", () => {
+    for (const path of NOT_AND_FILTER) expect(existsSync(path), path).toBe(true);
   });
 
-  it("importar a régua não basta: só USAR um símbolo de filtro conta (controles negativos)", () => {
-    // Tratamento de recusa na saída não é filtro.
+  it("importing the ruler is not enough: just USING a filter symbol counts (negative controls)", () => {
+
     expect(
-      usaAReguaNaFonte(
+      usesRuleInSource(
         `import { OrgNaoOperanteError } from "@/lib/organizacao/operante";\nif (e instanceof OrgNaoOperanteError) x();`,
         "e.ts",
       ),
     ).toBe(false);
     expect(
-      usaAReguaNaFonte(`import { assertOrgOperante } from "@/lib/organizacao/operante";\nawait assertOrgOperante(db, id);`, "f.ts"),
+      usesRuleInSource(`import { assertOrgOperante } from "@/lib/organizacao/operante";\nawait assertOrgOperante(db, id);`, "f.ts"),
     ).toBe(false);
-    // Importar o símbolo de filtro sem chamá-lo não filtra nada.
-    expect(usaAReguaNaFonte(`import { ehOperante } from "@/lib/organizacao/operante";\nexport const x = 1;`, "g.ts")).toBe(false);
-    // Todos os especificadores só de tipo equivalem a `import type`.
+
+    expect(usesRuleInSource(`import { ehOperante } from "@/lib/organizacao/operante";\nexport const x = 1;`, "g.ts")).toBe(false);
+
     expect(
-      usaAReguaNaFonte(`import { type TipoDeSuspensao } from "@/lib/organizacao/operante";\nlet t: TipoDeSuspensao;`, "h.ts"),
+      usesRuleInSource(`import { type TipoDeSuspensao } from "@/lib/organizacao/operante";\nlet t: TipoDeSuspensao;`, "h.ts"),
     ).toBe(false);
   });
 
-  it("usar um símbolo de filtro conta, inclusive com alias (controles positivos)", () => {
+  it("using an account filter symbol, including with alias (positive controls)", () => {
     expect(
-      usaAReguaNaFonte(`import { ehOperante as op } from "@/lib/organizacao/operante";\nif (!op(s)) return;`, "i.ts"),
+      usesRuleInSource(`import { ehOperante as op } from "@/lib/organizacao/operante";\nif (!op(s)) return;`, "i.ts"),
     ).toBe(true);
     expect(
-      usaAReguaNaFonte(
+      usesRuleInSource(
         `import { type TipoDeSuspensao, idsDeOrgsParadas } from "@/lib/organizacao/operante";\nawait idsDeOrgsParadas(admin);`,
         "j.ts",
       ),
     ).toBe(true);
   });
 
-  it("segue os imports @/ transitivamente até o módulo que usa o filtro (controles da árvore)", () => {
-    const arvore = (folha: string, importDaRota = `import { a } from "@/lib/a";`): Record<string, string> => ({
-      [join(RAIZ, "rota.ts")]: `${importDaRota}\na();`,
-      [join(RAIZ, "lib", "a.ts")]: `import { b } from "@/lib/b";\nimport { rota } from "@/rota";\nexport const a = () => b();`,
-      [join(RAIZ, "lib", "b.ts")]: folha,
+  it("follows imports @/ transitively to the module that uses the filter (tree controls)", () => {
+    const tree = (sheet: string, importOfRoute = `import { a } from "@/lib/a";`): Record<string, string> => ({
+      [join(ROOT, "rota.ts")]: `${importOfRoute}\na();`,
+      [join(ROOT, "lib", "a.ts")]: `import { b } from "@/lib/b";\nimport { rota } from "@/rota";\nexport const a = () => b();`,
+      [join(ROOT, "lib", "b.ts")]: sheet,
     });
-    const respeitaNa = (arquivos: Record<string, string>) =>
-      caminhoAteOFiltro(
-        join(RAIZ, "rota.ts"),
-        (c) => arquivos[c] ?? "",
+    const respectIn = (files: Record<string, string>) =>
+      pathUntilFilter(
+        join(ROOT, "rota.ts"),
+        (c) => files[c] ?? "",
         (esp) => {
-          const alvo = join(RAIZ, `${esp.slice(2)}.ts`);
-          return alvo in arquivos ? alvo : null;
+          const target = join(ROOT, `${esp.slice(2)}.ts`);
+          return target in files ? target : null;
         },
       );
-    const usaDoisNiveisAbaixo = `import { idsDeOrgsParadas } from "@/lib/organizacao/operante";\nexport const b = () => idsDeOrgsParadas(admin);`;
-    expect(respeitaNa(arvore(usaDoisNiveisAbaixo))).toEqual([
-      join(RAIZ, "rota.ts"),
-      join(RAIZ, "lib", "a.ts"),
-      join(RAIZ, "lib", "b.ts"),
+    const usesTwoLevelsBelow = `import { idsDeOrgsParadas } from "@/lib/organizacao/operante";\nexport const b = () => idsDeOrgsParadas(admin);`;
+    expect(respectIn(tree(usesTwoLevelsBelow))).toEqual([
+      join(ROOT, "rota.ts"),
+      join(ROOT, "lib", "a.ts"),
+      join(ROOT, "lib", "b.ts"),
     ]);
-    const soAClasseDeErro = `import { OrgNaoOperanteError } from "@/lib/organizacao/operante";\nexport const b = () => { throw new OrgNaoOperanteError("o", null); };`;
-    expect(respeitaNa(arvore(soAClasseDeErro))).toBeNull();
-    // Import só de tipo não é aresta: tipo não executa o filtro de ninguém.
-    expect(respeitaNa(arvore(usaDoisNiveisAbaixo, `import { type a } from "@/lib/a";`))).toBeNull();
+    const onlyClassOfError = `import { OrgNaoOperanteError } from "@/lib/organizacao/operante";\nexport const b = () => { throw new OrgNaoOperanteError("o", null); };`;
+    expect(respectIn(tree(onlyClassOfError))).toBeNull();
+
+    expect(respectIn(tree(usesTwoLevelsBelow, `import { type a } from "@/lib/a";`))).toBeNull();
   });
 
-  it("não se engana com comentário nem com import só de tipo (controles negativos)", () => {
-    expect(usaAReguaNaFonte("// não chama fn_org_operante( aqui\nexport const x = 1;", "c.ts")).toBe(false);
-    expect(usaAReguaNaFonte(`import type { TipoDeSuspensao } from "@/lib/organizacao/operante";`, "d.ts")).toBe(false);
+  it("You can't make mistakes with comments or imports just by type (negative controls)", () => {
+    expect(usesRuleInSource("// não chama fn_org_operante( aqui\nexport const x = 1;", "c.ts")).toBe(false);
+    expect(usesRuleInSource(`import type { TipoDeSuspensao } from "@/lib/organizacao/operante";`, "d.ts")).toBe(false);
   });
 });
 
-describe("crons × organização parada", () => {
-  const rotas = rotasDeCron();
+describe("crons × stopped organization", () => {
+  const routes = routesOfCron();
 
-  it("o diretório de crons foi lido (instrumento vivo)", () => {
-    expect(rotas).toContain("event-log-drain");
-    expect(rotas).toContain("kb-conversations-batch");
+  it("crons directory was read (live instrument)", () => {
+    expect(routes).toContain("event-log-drain");
+    expect(routes).toContain("kb-conversations-batch");
   });
 
-  // A cerca vê o followup-flow-worker pela aresta silence-sweep → gate, e o gate filtra só
-  // a varredura. O tick (claim) é filtrado no SQL: tests/invariants/followup-org-suspensa.test.ts.
-  it("followup-flow-worker alcança a régua PELO silence-sweep → gate, e sem o filtro do gate fica vermelho", () => {
-    const rota = join(DIR_CRON, "followup-flow-worker", "route.ts");
-    const gate = join(RAIZ, "lib", "ai", "elegibilidade", "gate.ts");
-    const envio = join(RAIZ, "lib", "followup", "enviar-texto-fixo.ts");
-    // Sem a aresta do envio (que também chega ao gate), a varredura sozinha sustenta o verde.
-    const semOEnvio: Ler = (c) => (c === envio ? "" : lerDoDisco(c));
-    expect(caminhoAteOFiltro(rota, semOEnvio, resolverNoDisco)).toEqual([
-      rota,
-      join(RAIZ, "lib", "followup", "silence-sweep.ts"),
+
+
+  it("followup-flow-worker reaches the ruler BY silence-sweep → gate, and without the gate filter it turns red", () => {
+    const route = join(DIR_CRON, "followup-flow-worker", "route.ts");
+    const gate = join(ROOT, "lib", "ai", "elegibilidade", "gate.ts");
+    const send = join(ROOT, "lib", "followup", "enviar-texto-fixo.ts");
+
+    const withoutSend: Read = (c) => (c === send ? "" : readDisk(c));
+    expect(pathUntilFilter(route, withoutSend, resolveInDisk)).toEqual([
+      route,
+      join(ROOT, "lib", "followup", "silence-sweep.ts"),
       gate,
     ]);
-    // Sabotagem em memória: o gate deixa de chamar ehOperante (o import fica, sem uso). O envio
-    // segue importando OrgNaoOperanteError — e isso, sozinho, não mantém a rota verde.
-    expect(lerDoDisco(gate)).toContain("ehOperante(");
-    expect(lerDoDisco(envio)).toContain("OrgNaoOperanteError");
-    const gateSemFiltro: Ler = (c) => (c === gate ? lerDoDisco(c).replaceAll("ehOperante(", "Boolean(") : lerDoDisco(c));
-    expect(caminhoAteOFiltro(rota, gateSemFiltro, resolverNoDisco)).toBeNull();
+
+
+    expect(readDisk(gate)).toContain("ehOperante(");
+    expect(readDisk(send)).toContain("OrgNaoOperanteError");
+    const gateWithoutFilter: Read = (c) => (c === gate ? readDisk(c).replaceAll("ehOperante(", "Boolean(") : readDisk(c));
+    expect(pathUntilFilter(route, gateWithoutFilter, resolveInDisk)).toBeNull();
   });
 
-  it.each(rotas)("%s usa a régua ou consta de SEM_FILTRO com motivo", (rota) => {
+  it.each(routes)("%s uses the ruler or appears in SEM_FILTRO for a reason", (route) => {
     expect(
-      rotaRespeita(rota) || rota in SEM_FILTRO,
-      `app/api/v1/cron/${rota} não filtra organização parada. Chame idsDeOrgsParadas/ehOperante ` +
-        `de ${MODULO_DA_REGUA} (ou fn_org_operante no SQL) — ou, se ela não custa nem sai para fora, ` +
+      routeRespect(route) || route in WITHOUT_FILTER,
+      `app/api/v1/cron/${route} não filtra organização parada. Chame idsDeOrgsParadas/ehOperante ` +
+        `de ${MODULE_OF_RULE} (ou fn_org_operante no SQL) — ou, se ela não custa nem sai para fora, ` +
         "acrescente-a a SEM_FILTRO com o motivo.",
     ).toBe(true);
   });
 
-  it("a lista só encolhe: toda entrada existe e ainda não usa a régua", () => {
-    for (const rota of Object.keys(SEM_FILTRO)) {
-      expect(existsSync(join(DIR_CRON, rota, "route.ts")), `${rota} não existe mais — tire de SEM_FILTRO`).toBe(true);
-      expect(rotaRespeita(rota), `${rota} já usa a régua — tire de SEM_FILTRO`).toBe(false);
+  it("the list just shrinks: every entry exists and still doesn't use the ruler", () => {
+    for (const route of Object.keys(WITHOUT_FILTER)) {
+      expect(existsSync(join(DIR_CRON, route, "route.ts")), `${route} não existe mais — tire de SEM_FILTRO`).toBe(true);
+      expect(routeRespect(route), `${route} já usa a régua — tire de SEM_FILTRO`).toBe(false);
     }
   });
 
-  it("todo motivo tem ao menos 20 caracteres", () => {
-    for (const [rota, motivo] of Object.entries(SEM_FILTRO)) {
-      expect(motivo.trim().length, `${rota}: motivo curto demais`).toBeGreaterThanOrEqual(20);
+  it("every reason has at least 20 characters", () => {
+    for (const [route, reason] of Object.entries(WITHOUT_FILTER)) {
+      expect(reason.trim().length, `${route}: motivo curto demais`).toBeGreaterThanOrEqual(20);
     }
   });
 
-  it("a rota da cobrança não entra na lista — ela filtra pela régua (PR 3a)", () => {
-    expect(Object.keys(SEM_FILTRO)).not.toContain("cobranca");
+  it("the billing route is not included in the list — it filters by the ruler (PR 3a)", () => {
+    expect(Object.keys(WITHOUT_FILTER)).not.toContain("cobranca");
   });
 });

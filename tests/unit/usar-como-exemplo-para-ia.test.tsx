@@ -21,9 +21,9 @@ vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
-// O dicionário de verdade exigiria um `IdiomaProvider`; o texto não é o que este
-// arquivo mede (quem o mede é `i18n-espanhol-cobre-a-tela`).
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+
+
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
 }));
@@ -34,17 +34,17 @@ vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
 const { ConversationList } = await import("@/components/inbox/ConversationList");
 const { ConversationListItem } = await import("@/components/inbox/ConversationListItem");
 
-const ROTA = `/api/v1/conversations/${conversaDeExemplo.conversation.id}/usable-for-rag`;
+const ROUTE = `/api/v1/conversations/${conversaDeExemplo.conversation.id}/usable-for-rag`;
 
-const ROTULO_MARCAR = "Use as an example for the AI";
-const ROTULO_DESMARCAR = "Stop using as an example";
+const LABEL_MARK = "Use as an example for the AI";
+const LABEL_UNCHECK = "Stop using as an example";
 
-function comExemplo(usable: boolean): ConversationWithContact {
+function withExemplo(usable: boolean): ConversationWithContact {
   return { ...conversaDeExemplo.conversation, usable_for_rag: usable };
 }
 
-/** A linha sozinha, com a ação ligada — como a lista a monta. */
-function montarLinha(conversation: ConversationWithContact) {
+
+function buildRow(conversation: ConversationWithContact) {
   return render(
     <ConversationListItem
       {...conversaDeExemplo.props}
@@ -54,7 +54,7 @@ function montarLinha(conversation: ConversationWithContact) {
   );
 }
 
-function montarLista(conversation: ConversationWithContact, podeMarcarExemplo = true) {
+function buildList(conversation: ConversationWithContact, canMarkExemplo = true) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -75,7 +75,7 @@ function montarLista(conversation: ConversationWithContact, podeMarcarExemplo = 
         filters={{} as ConversationsFilters}
         selectedId={null}
         onSelect={() => undefined}
-        podeMarcarExemplo={podeMarcarExemplo}
+        podeMarcarExemplo={canMarkExemplo}
       />
     </QueryClientProvider>,
   );
@@ -85,78 +85,78 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("o clique chega na rota usable-for-rag (#3006)", () => {
-  it("marcar envia POST .../usable-for-rag com enabled true", async () => {
+describe("the click arrives on the usable-for-rag route (#3006)", () => {
+  it("mark sends POST .../usable-for-rag with enabled true", async () => {
     const user = userEvent.setup();
-    montarLista(comExemplo(false));
+    buildList(withExemplo(false));
 
-    await user.click(screen.getByRole("button", { name: ROTULO_MARCAR }));
+    await user.click(screen.getByRole("button", { name: LABEL_MARK }));
 
     await waitFor(() => expect(apiClient.post).toHaveBeenCalledTimes(1));
-    expect(apiClient.post).toHaveBeenCalledWith(ROTA, { enabled: true });
+    expect(apiClient.post).toHaveBeenCalledWith(ROUTE, { enabled: true });
   });
 
-  it("desmarcar envia POST .../usable-for-rag com enabled false", async () => {
+  it("unchecking sends POST .../usable-for-rag with enabled false", async () => {
     const user = userEvent.setup();
-    montarLista(comExemplo(true));
+    buildList(withExemplo(true));
 
-    await user.click(screen.getByRole("button", { name: ROTULO_DESMARCAR }));
+    await user.click(screen.getByRole("button", { name: LABEL_UNCHECK }));
 
     await waitFor(() => expect(apiClient.post).toHaveBeenCalledTimes(1));
-    expect(apiClient.post).toHaveBeenCalledWith(ROTA, { enabled: false });
+    expect(apiClient.post).toHaveBeenCalledWith(ROUTE, { enabled: false });
   });
 
-  it("CONTROLE: sem clique, nenhuma chamada sai — o botão não dispara sozinho", async () => {
-    montarLista(comExemplo(false));
-    expect(screen.getByRole("button", { name: ROTULO_MARCAR })).toBeInTheDocument();
+  it("CONTROL: no click, no call goes out — the button doesn't fire on its own", async () => {
+    buildList(withExemplo(false));
+    expect(screen.getByRole("button", { name: LABEL_MARK })).toBeInTheDocument();
     expect(apiClient.post).not.toHaveBeenCalled();
   });
 });
 
-describe("o selo da conversa marcada (#3006)", () => {
-  it("marcada mostra o selo", () => {
-    montarLinha(comExemplo(true));
-    const selo = screen.getByTestId("selo-exemplo-ia");
-    expect(selo).toHaveTextContent("AI example");
+describe("the stamp of the marked conversation (#3006)", () => {
+  it("marked shows the seal", () => {
+    buildRow(withExemplo(true));
+    const badge = screen.getByTestId("selo-exemplo-ia");
+    expect(badge).toHaveTextContent("AI example");
   });
 
-  it("não marcada não mostra selo nenhum", () => {
-    montarLinha(comExemplo(false));
+  it("unmarked shows no stamp", () => {
+    buildRow(withExemplo(false));
     expect(screen.queryByTestId("selo-exemplo-ia")).toBeNull();
   });
 
-  it("o controle diz o que vai acontecer: marcar quando está fora, desmarcar quando está dentro", () => {
-    const { unmount } = montarLinha(comExemplo(false));
-    expect(screen.getByRole("button", { name: ROTULO_MARCAR })).toHaveAttribute(
+  it("the control tells you what will happen: mark when you are out, deselect when you are in", () => {
+    const { unmount } = buildRow(withExemplo(false));
+    expect(screen.getByRole("button", { name: LABEL_MARK })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
     unmount();
 
-    montarLinha(comExemplo(true));
-    expect(screen.getByRole("button", { name: ROTULO_DESMARCAR })).toHaveAttribute(
+    buildRow(withExemplo(true));
+    expect(screen.getByRole("button", { name: LABEL_UNCHECK })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
   });
 });
 
-describe("a linha sem a ação continua sendo a linha de antes (#3006)", () => {
-  it("sem `onAlternarExemplo` não há controle nem selo", () => {
+describe("the line without the action remains the line before (#3006)", () => {
+  it("without `onAlternarExemplo` there is no control or seal", () => {
     render(
       <ConversationListItem
         {...conversaDeExemplo.props}
-        conversation={comExemplo(true)}
+        conversation={withExemplo(true)}
       />,
     );
     expect(screen.queryByTestId(`exemplo-ia-${conversaDeExemplo.conversation.id}`)).toBeNull();
-    expect(screen.queryByRole("button", { name: ROTULO_DESMARCAR })).toBeNull();
+    expect(screen.queryByRole("button", { name: LABEL_UNCHECK })).toBeNull();
   });
 });
 
-describe("quem só lê vê o selo e não o controle (#3006)", () => {
-  it("sem `podeMarcarExemplo` a lista não monta o botão, e o selo continua", () => {
-    montarLista(comExemplo(true), false);
+describe("those who only read it see the seal and do not control it (#3006)", () => {
+  it("without `podeMarcarExemplo` the list does not mount the button, and the seal continues", () => {
+    buildList(withExemplo(true), false);
     expect(screen.queryByTestId(`exemplo-ia-${conversaDeExemplo.conversation.id}`)).toBeNull();
     expect(screen.getByTestId("selo-exemplo-ia")).toHaveTextContent("AI example");
   });

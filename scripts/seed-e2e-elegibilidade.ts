@@ -1,7 +1,7 @@
-/**
- * Seed E2E do GATE DE ELEGIBILIDADE DA IA (J20) — fixtures que as três specs
- * compartilham:
- */
+
+
+
+
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -10,10 +10,10 @@ import { createClient } from "@supabase/supabase-js";
 
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-elegibilidade", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-elegibilidade", credentials);
 
-const admin = createClient(credenciais.url, credenciais.serviceRole, {
+const admin = createClient(credentials.url, credentials.serviceRole, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
@@ -36,7 +36,7 @@ interface Creds {
   };
 }
 
-async function primeiroFunil(orgId: string): Promise<{ pipelineId: string; stageId: string }> {
+async function firstPipeline(orgId: string): Promise<{ pipelineId: string; stageId: string }> {
   const { data, error } = await admin
     .from("crm_pipelines")
     .select("id, crm_stages(id, position)")
@@ -69,8 +69,8 @@ async function ensureChannelSession(orgId: string): Promise<{ id: string; token:
 
   if (existing) {
     const row = existing as { id: string; webhook_path_token: string; metadata: Record<string, unknown> };
-    // Auto-cura: garante que o gate está LIGADO e a sessão WORKING (uma corrida
-    // anterior pode ter deixado noutro estado).
+
+
     await admin
       .from("channel_sessions")
       .update({
@@ -179,7 +179,7 @@ async function main(): Promise<void> {
   const orgId = creds.org_id;
   if (!orgId) throw new Error(".e2e-creds.json sem org_id — re-rode seed-e2e-credentials.ts");
 
-  const { pipelineId, stageId } = await primeiroFunil(orgId);
+  const { pipelineId, stageId } = await firstPipeline(orgId);
   const session = await ensureChannelSession(orgId);
   const credentialId = await ensureCredential(orgId);
   const source = await ensureWebhookSource(orgId, pipelineId, stageId);

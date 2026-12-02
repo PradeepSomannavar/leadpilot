@@ -4,10 +4,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 
-/**
- * "Não tem interesse" pela ficha (decisão D3): grava a recusa de marketing e encerra o
- * negócio aberto da prospecção.
- */
 export function useMarcarSemInteresse(id: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -25,7 +21,6 @@ export function useMarcarSemInteresse(id: string) {
   });
 }
 
-/** Desfaz a recusa "sem interesse" (aba LGPD, só admin). Não reabre o negócio. */
 export function useDesfazerSemInteresse(id: string) {
   const qc = useQueryClient();
   return useMutation({

@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORIGINAL = { ...process.env };
 
-/** O que o dublê do banco devolve — trocado caso a caso. */
-let linhaDoBanco: { app_secret_encrypted: string | null; verify_token_encrypted: string | null } | null = null;
-let erroDaLeitura: { code: string; message: string } | null = null;
-/** Leitura que ESTOURA (client quebrado, rede caindo) — não é o mesmo que erro devolvido. */
+
+let rowOfDatabase: { app_secret_encrypted: string | null; verify_token_encrypted: string | null } | null = null;
+let errorOfReading: { code: string; message: string } | null = null;
+
 let estoura: Error | null = null;
-/** Quantas vezes o banco foi consultado — o memo é medido, não declarado. */
-let leituras = 0;
-/** O que a decifra devolve, por texto cifrado. `undefined` = não decifrou. */
+
+let readings = 0;
+
 let decifrado: Record<string, string | null> = {};
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -19,9 +19,9 @@ vi.mock("@/lib/supabase/admin", () => ({
         eq: () => ({
           abortSignal: () => ({
             maybeSingle: async () => {
-              leituras += 1;
+              readings += 1;
               if (estoura) throw estoura;
-              return { data: linhaDoBanco, error: erroDaLeitura };
+              return { data: rowOfDatabase, error: errorOfReading };
             },
           }),
         }),
@@ -31,16 +31,16 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 vi.mock("@/lib/webhooks/secrets", () => ({
-  decryptWebhookSecret: async (_admin: unknown, cifrado: string) => decifrado[cifrado] ?? null,
+  decryptWebhookSecret: async (admin: unknown, encrypted: string) => decifrado[encrypted] ?? null,
 }));
 
-/** O par como o `.env` de uma instalação que só tem ambiente o traz. */
-const NO_ENV = {
+
+const IN_ENV = {
   META_APP_SECRET: "segredo-do-env",
   META_WEBHOOK_VERIFY_TOKEN: "token-do-env",
 };
 
-async function importarComEnv(vars: Record<string, string | undefined>) {
+async function importWithEnv(vars: Record<string, string | undefined>) {
   vi.resetModules();
   for (const [k, v] of Object.entries(vars)) {
     if (v === undefined) delete process.env[k];
@@ -51,17 +51,17 @@ async function importarComEnv(vars: Record<string, string | undefined>) {
   return mod;
 }
 
-/** A linha com as duas metades gravadas, como a server action a deixa. */
-const LINHA_CHEIA = {
+
+const ROW_FULL = {
   app_secret_encrypted: "\\xSEGREDO_CIFRADO",
   verify_token_encrypted: "\\xTOKEN_CIFRADO",
 };
 
 beforeEach(() => {
-  linhaDoBanco = null;
-  erroDaLeitura = null;
+  rowOfDatabase = null;
+  errorOfReading = null;
   estoura = null;
-  leituras = 0;
+  readings = 0;
   decifrado = {};
   delete process.env.META_APP_SECRET;
   delete process.env.META_WEBHOOK_VERIFY_TOKEN;
@@ -72,123 +72,123 @@ afterEach(() => {
   vi.resetModules();
 });
 
-describe("appDaMeta: banco primeiro, .env como piso", () => {
-  it("o que está no BANCO vence o que está no .env", async () => {
-    // A propriedade nº 1. Sem ela, quem cadastra pela tela numa instalação que
-    // já tem o par no `.env` não vê efeito nenhum e conclui que a tela não salva.
-    linhaDoBanco = LINHA_CHEIA;
+describe("appDaMeta: bank first, .env as floor", () => {
+  it("what's in the BANK beats what's in the .env", async () => {
+
+
+    rowOfDatabase = ROW_FULL;
     decifrado = { "\\xSEGREDO_CIFRADO": "segredo-do-banco", "\\xTOKEN_CIFRADO": "token-do-banco" };
 
-    const { appDaMeta } = await importarComEnv(NO_ENV);
-    const app = await appDaMeta();
+    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    const app = await appOfGoal();
 
     expect(app.appSecret).toBe("segredo-do-banco");
     expect(app.verifyToken).toBe("token-do-banco");
   });
 
-  it("sem linha no banco, valem as duas variáveis do .env — é o piso de rollback", async () => {
-    linhaDoBanco = null;
+  it("without a line in the bank, both .env variables apply — it’s the rollback floor", async () => {
+    rowOfDatabase = null;
 
-    const { appDaMeta } = await importarComEnv(NO_ENV);
-    const app = await appDaMeta();
-
-    expect(app.appSecret).toBe("segredo-do-env");
-    expect(app.verifyToken).toBe("token-do-env");
-  });
-
-  it("tabela inexistente (clone sem a 0257) NÃO derruba o webhook", async () => {
-    erroDaLeitura = { code: "42P01", message: 'relation "platform_meta_app" does not exist' };
-
-    const { appDaMeta } = await importarComEnv(NO_ENV);
-    const app = await appDaMeta();
+    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    const app = await appOfGoal();
 
     expect(app.appSecret).toBe("segredo-do-env");
     expect(app.verifyToken).toBe("token-do-env");
   });
 
-  it("leitura que ESTOURA não sobe — a rota responde com o que o .env tem", async () => {
+  it("non-existent table (clone without 0257) DOES NOT drop the webhook", async () => {
+    errorOfReading = { code: "42P01", message: 'relation "platform_meta_app" does not exist' };
+
+    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    const app = await appOfGoal();
+
+    expect(app.appSecret).toBe("segredo-do-env");
+    expect(app.verifyToken).toBe("token-do-env");
+  });
+
+  it("reading that OVERflow does not go up — the route responds with what the .env has", async () => {
     estoura = new Error("fetch failed");
 
-    const { appDaMeta } = await importarComEnv(NO_ENV);
-    await expect(appDaMeta()).resolves.toEqual({
+    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    await expect(appOfGoal()).resolves.toEqual({
       appSecret: "segredo-do-env",
       verifyToken: "token-do-env",
     });
   });
 
-  it("decifra que falha cai para o .env INTEIRO — as fontes não se misturam", async () => {
-    linhaDoBanco = LINHA_CHEIA;
+  it("decrypts that failure falls to the ENTIRE .env — sources do not mix", async () => {
+    rowOfDatabase = ROW_FULL;
     decifrado = { "\\xSEGREDO_CIFRADO": "segredo-do-banco", "\\xTOKEN_CIFRADO": null };
 
-    const { appDaMeta } = await importarComEnv(NO_ENV);
-    const app = await appDaMeta();
+    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    const app = await appOfGoal();
 
     expect(app.appSecret, "misturou o segredo do banco com o verify token do .env").toBe("segredo-do-env");
     expect(app.verifyToken).toBe("token-do-env");
   });
 
-  it("meia credencial no banco não conta — o par só vale inteiro", async () => {
-    linhaDoBanco = { app_secret_encrypted: "\\xSEGREDO_CIFRADO", verify_token_encrypted: null };
+  it("Half a bank card doesn't count - the pair is only worth the whole amount", async () => {
+    rowOfDatabase = { app_secret_encrypted: "\\xSEGREDO_CIFRADO", verify_token_encrypted: null };
     decifrado = { "\\xSEGREDO_CIFRADO": "segredo-do-banco" };
 
-    const { appDaMeta } = await importarComEnv(NO_ENV);
-    const app = await appDaMeta();
+    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    const app = await appOfGoal();
 
     expect(app.appSecret).toBe("segredo-do-env");
     expect(app.verifyToken).toBe("token-do-env");
   });
 
-  it("sem nada em lugar nenhum, os DOIS campos são null — nem string vazia", async () => {
-    const { appDaMeta } = await importarComEnv({ META_APP_SECRET: "   ", META_WEBHOOK_VERIFY_TOKEN: "" });
-    expect(await appDaMeta()).toEqual({ appSecret: null, verifyToken: null });
+  it("with nothing anywhere, BOTH fields are null — not even empty string", async () => {
+    const { appDaMeta: appOfGoal } = await importWithEnv({ META_APP_SECRET: "   ", META_WEBHOOK_VERIFY_TOKEN: "" });
+    expect(await appOfGoal()).toEqual({ appSecret: null, verifyToken: null });
   });
 });
 
-describe("o memo do processo", () => {
-  it("duas leituras seguidas NÃO fazem duas consultas — o webhook não paga uma ida ao banco por evento", async () => {
-    linhaDoBanco = LINHA_CHEIA;
+describe("the process memo", () => {
+  it("two readings in a row DO NOT make two queries — the webhook does not pay for one trip to the bank per event", async () => {
+    rowOfDatabase = ROW_FULL;
     decifrado = { "\\xSEGREDO_CIFRADO": "s", "\\xTOKEN_CIFRADO": "t" };
 
-    const { appDaMeta } = await importarComEnv(NO_ENV);
-    await appDaMeta();
-    await appDaMeta();
+    const { appDaMeta: appOfGoal } = await importWithEnv(IN_ENV);
+    await appOfGoal();
+    await appOfGoal();
 
-    expect(leituras).toBe(1);
+    expect(readings).toBe(1);
   });
 
-  it("invalidarAppDaMeta() faz a próxima leitura ir ao banco de novo", async () => {
-    // É o que a server action chama no MESMO processo que renderiza (na VPS há
-    // um processo de app só), para a credencial nova valer sem esperar o TTL.
-    linhaDoBanco = LINHA_CHEIA;
+  it("invalidarAppDaMeta() makes the next reading go to the database again", async () => {
+
+
+    rowOfDatabase = ROW_FULL;
     decifrado = { "\\xSEGREDO_CIFRADO": "s", "\\xTOKEN_CIFRADO": "t" };
 
-    const { appDaMeta, invalidarAppDaMeta } = await importarComEnv(NO_ENV);
-    await appDaMeta();
-    invalidarAppDaMeta();
-    linhaDoBanco = null;
-    const app = await appDaMeta();
+    const { appDaMeta: appOfGoal, invalidarAppDaMeta: invalidarAppOfGoal } = await importWithEnv(IN_ENV);
+    await appOfGoal();
+    invalidarAppOfGoal();
+    rowOfDatabase = null;
+    const app = await appOfGoal();
 
-    expect(leituras).toBe(2);
+    expect(readings).toBe(2);
     expect(app.appSecret, "serviu credencial velha depois de invalidar").toBe("segredo-do-env");
   });
 });
 
-describe("fontesDoAppDaMeta: as mesmas chaves do .env, para quem lê por nome de variável", () => {
-  it("com o par no BANCO, a instalação PODE receber sem tocar no .env", async () => {
-    linhaDoBanco = LINHA_CHEIA;
+describe("fontsDoAppDaMeta: the same keys as .env, for those who read by variable name", () => {
+  it("with the pair in the BANK, the installation CAN receive without touching the .env", async () => {
+    rowOfDatabase = ROW_FULL;
     decifrado = { "\\xSEGREDO_CIFRADO": "segredo-do-banco", "\\xTOKEN_CIFRADO": "token-do-banco" };
 
-    const { fontesDoAppDaMeta } = await importarComEnv({});
-    expect(await fontesDoAppDaMeta()).toEqual({
+    const { fontesDoAppDaMeta: sourcesOfAppOfGoal } = await importWithEnv({});
+    expect(await sourcesOfAppOfGoal()).toEqual({
       META_APP_SECRET: "segredo-do-banco",
       META_WEBHOOK_VERIFY_TOKEN: "token-do-banco",
     });
   });
 
-  it("sem banco e sem env, o que falta vem como `undefined`, não como string vazia", async () => {
-    const { fontesDoAppDaMeta } = await importarComEnv({});
-    const fontes = await fontesDoAppDaMeta();
-    expect(fontes.META_APP_SECRET).toBeUndefined();
-    expect(fontes.META_WEBHOOK_VERIFY_TOKEN).toBeUndefined();
+  it("without bank and without env, what is missing comes as `undefined`, not as an empty string", async () => {
+    const { fontesDoAppDaMeta: sourcesOfAppOfGoal } = await importWithEnv({});
+    const sources = await sourcesOfAppOfGoal();
+    expect(sources.META_APP_SECRET).toBeUndefined();
+    expect(sources.META_WEBHOOK_VERIFY_TOKEN).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
-# Etiquetas pesquisáveis e paginadas
+# Searchable and paginated tags
 
-Entrada: vocabulário curado, tags em uso e regras add_tag e remove_tag da organização. Saída: gerência paginada e sugestões nos editores do Inbox. Porta: Configurações → Tags e editor de etiquetas do Inbox. Leitura usa sessão e security invoker; não recebe organização do cliente. Operações e audit transacionais existentes permanecem.
+Entrada: curated vocabulary, tags in use and organization rules add_tag and remove_tag. Output: paged management and suggestions in Inbox editors. Port: Settings → Inbox Tags and Label Editor. Reading uses session and security invoker; does not receive organization from the client. Existing transactional operations and audit remain.
 
-A busca é literal, inclui nomes após a 500ª posição e mostra total verdadeiro. Erro de leitura aparece nos dois editores. A função antiga permanece para consumidores sem parâmetros. Junção aceita nome exato existente para destino fora da página, validado pelo banco.
+The search is literal, includes names after the 500th position and shows true total. Reading error appears in both editors. The old function remains for parameterless consumers. Junction accepts exact existing name for destination outside the page, validated by the bank.
 
-Leitura não cria demanda nem dispara mensagens. Editar vocabulário preserva a continuidade das regras e expõe os efeitos. Falha mostra erro e permite correção; paginação/busca impede sumiço silencioso. Mapa fonte: etiquetas-paginadas.architecture.json.
+Reading does not create demand or trigger messages. Editing vocabulary preserves the continuity of the rules and exposes the effects. Failure shows error and allows correction; paging/search prevents silent disappearance. Source map: etiquetas-paginadas.architecture.json.

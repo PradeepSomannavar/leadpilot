@@ -14,7 +14,7 @@ const CONTACT = "33333333-3333-4333-8333-333333333333";
 const AGENT = "55555555-5555-4555-8555-555555555555";
 const VERSION = "66666666-6666-4666-8666-666666666666";
 
-const FRONTEIRA = {
+const BOUNDARY = {
   organization_id: ORG,
   contact_id: CONTACT,
   conversation_id: CONV,
@@ -23,7 +23,7 @@ const FRONTEIRA = {
   demanda_revision: null,
 };
 
-function banco() {
+function database() {
   const sqls: string[] = [];
   const db: Queryable = {
     query: vi.fn(async (sql: string) => {
@@ -41,9 +41,9 @@ function banco() {
           ],
         };
       if (sql.includes("from job_queue"))
-        return { rows: [{ kind: "agent_turn", payload: { service_boundary: FRONTEIRA } }] };
+        return { rows: [{ kind: "agent_turn", payload: { service_boundary: BOUNDARY } }] };
       if (sql === SERVICE_BOUNDARY_SQL)
-        return { rows: [{ ...FRONTEIRA, status: "open", demanda_fechada_em: null }] };
+        return { rows: [{ ...BOUNDARY, status: "open", demanda_fechada_em: null }] };
       if (sql.includes("insert into send_ledger")) return { rows: [{ id: "chave-1" }] };
       return { rows: [] };
     }),
@@ -51,11 +51,11 @@ function banco() {
   return { db, sqls };
 }
 
-describe("sendTurnMessage com o agente pausado", () => {
-  it("recusa antes de gravar no send_ledger e sem chamar o handler", async () => {
-    // Se a recusa ficasse só no handler, ele lançaria isto depois do insert.
+describe("sendTurnMessage with the agent paused", () => {
+  it("refuses before writing to send_ledger and without calling the handler", async () => {
+
     sendMessageHandler.mockRejectedValue(new StaleServiceBoundaryError());
-    const { db, sqls } = banco();
+    const { db, sqls } = database();
 
     await expect(
       sendTurnMessage(db, { supabase: {} } as never, {

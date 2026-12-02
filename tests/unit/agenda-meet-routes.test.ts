@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.mocked(googleRpc).mockResolvedValue(true);
 });
 it.each([retry, deliver])(
-  "nega suporte antes de ler body ou realizar qualquer efeito",
+  "denies support before reading body or performing any effect",
   async (route) => {
     const req = request(),
       read = vi.spyOn(req, "json");
@@ -46,7 +46,7 @@ it.each([retry, deliver])(
     expect(audit).not.toHaveBeenCalled();
   },
 );
-it("entrega usa sessão, org confiável e CAS textual; no-op não audita", async () => {
+it("delivery uses session, trusted org, and textual CAS; no-op does not audit", async () => {
   expect((await deliver(request(), ctx)).status).toBe(200);
   expect(googleRpc).toHaveBeenCalledWith({ session: true }, "fn_meet_action", {
     p_org: org,
@@ -64,7 +64,7 @@ it("entrega usa sessão, org confiável e CAS textual; no-op não audita", async
   await deliver(request(), ctx);
   expect(audit).not.toHaveBeenCalled();
 });
-it("body não forja autorização e CAS vencido não escreve audit", async () => {
+it("body does not forge authorization and expired CAS does not write audit", async () => {
   expect(
     (await deliver(request({ ...body, organization_id: org, authorized: true }), ctx)).status,
   ).toBe(422);
@@ -74,7 +74,7 @@ it("body não forja autorização e CAS vencido não escreve audit", async () =>
   expect(audit).not.toHaveBeenCalled();
 });
 it.each(["42501", "XX000", "network"])(
-  "erro %s conserva status e registro sanitizado",
+  "error %s preserves status and sanitized record",
   async (code) => {
     vi.mocked(googleRpc).mockRejectedValue(
       Object.assign(Error("https://meet.google.com/secret?token=private"), { code }),
@@ -96,13 +96,13 @@ it.each(["42501", "XX000", "network"])(
 );
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-it("detalhe consulta o telefone real e formata o destino no idioma de quem lê", async () => {
+it("detail consults the real phone and formats the destination in the language of the reader", async () => {
   const { createAdminClient } = await import("@/lib/supabase/admin");
   const { GET } = await import("@/app/api/v1/agenda/agendamentos/[id]/route");
   const contact = { name: null, locale: "pt-BR", phone_number: "+5511999999999" };
   const from = (table: string) => {
     let error: { code: string } | null = null;
-    const data =
+    const date =
       table === "calendar_appointments"
         ? {
             id,
@@ -121,7 +121,7 @@ it("detalhe consulta o telefone real e formata o destino no idioma de quem lê",
             : null;
     const query = {
       select: (columns: string) => {
-        // O mock anterior ignorava a projeção e escondia o 42703 do PostgREST.
+
         const fields = /contacts\(([^)]+)\)/.exec(columns)?.[1]?.split(",") ?? [];
         if (fields.some(field => !Object.hasOwn(contact, field.trim()))) error = { code: "42703" };
         return query;
@@ -130,8 +130,8 @@ it("detalhe consulta o telefone real e formata o destino no idioma de quem lê",
       not: () => query,
       gte: () => query,
       order: () => query,
-      limit: () => Promise.resolve({ data: error ? null : data, error }),
-      maybeSingle: () => Promise.resolve({ data: error ? null : data, error }),
+      limit: () => Promise.resolve({ data: error ? null : date, error }),
+      maybeSingle: () => Promise.resolve({ data: error ? null : date, error }),
     };
     return query;
   };

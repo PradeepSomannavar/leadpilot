@@ -29,16 +29,16 @@ export async function replaceRouterMembersHttp(
     if (agents.error) throw agents.error;
     if (agents.data?.length !== ids.length) throw new Error("member_agent_not_found");
   }
-  const roteiros = roteirosApontados(members);
-  if (roteiros.length > 0) {
-    const achados = await admin
+  const scripts = roteirosApontados(members);
+  if (scripts.length > 0) {
+    const foundItems = await admin
       .from("followup_flow_pointers")
       .select("id")
       .eq("organization_id", orgId)
       .eq("surface", "atendimento")
-      .in("id", roteiros);
-    if (achados.error) throw achados.error;
-    if (achados.data?.length !== roteiros.length) throw new Error("member_flow_not_found");
+      .in("id", scripts);
+    if (foundItems.error) throw foundItems.error;
+    if (foundItems.data?.length !== scripts.length) throw new Error("member_flow_not_found");
   }
   const existing = await admin
     .from("ai_router_members")

@@ -1,77 +1,74 @@
-/** A ESCADA DE TOQUES — a forma que todo modelo de reengajamento tem. */
+
 import type { FlowGraph, FlowNode, FlowEdge } from "@/lib/followup/graph-schema";
 
-/** Um toque: a mensagem que sai e quanto tempo se espera ANTES dela. */
+
 export interface Toque {
-  /** Espera antes de mandar. Ausente = manda assim que o gatilho dispara. */
+
   esperaAntesMs?: number;
-  /** O texto, exatamente como o paciente lê. Sem variável: o modo `text` não interpola nada. */
+
   texto: string;
-  /** Rótulo do nó no construtor — é o que a pessoa vê no canvas. */
+
   rotulo: string;
 }
 
 export interface EscadaSpec {
   toques: Toque[];
-  /** Quanto cada nó de resposta segura a inscrição antes de seguir por "sem resposta". */
+
   prazoDeRespostaMs: number;
-  /** O ramo que fecha o fluxo como ganho — o que o paciente escreve quando topa. */
+
   sim: { rotulo: string; padrao: string };
-  /** Nota do fim "o paciente respondeu": quem assume dali em diante. */
+
   notaDeResposta: string;
 }
 
-const COLUNA = 260;
+const COLUMN = 260;
 
-/**
- * Monta a escada. Os ids são estáveis e legíveis (`msg-1`, `resposta-1`) porque
- * eles aparecem no dossiê da inscrição e nas mensagens de erro do publish …
- */
+
 export function montarEscada(spec: EscadaSpec): FlowGraph {
   const nodes: FlowNode[] = [];
   const edges: FlowEdge[] = [];
-  let coluna = 0;
-  const x = () => COLUNA * coluna++;
+  let column = 0;
+  const x = () => COLUMN * column++;
 
-  const INICIO = "inicio";
-  const FIM_MARCOU = "fim-marcou";
-  const FIM_RESPONDEU = "fim-respondeu";
-  const FIM_ESGOTOU = "fim-esgotou";
+  const START = "inicio";
+  const END_BOOKED = "fim-marcou";
+  const END_REPLIED = "fim-respondeu";
+  const END_EXHAUSTED = "fim-esgotou";
 
-  nodes.push({ id: INICIO, type: "trigger", label: "Start", position: { x: x(), y: 0 }, config: {} });
+  nodes.push({ id: START, type: "trigger", label: "Start", position: { x: x(), y: 0 }, config: {} });
 
-  spec.toques.forEach((toque, i) => {
+  spec.toques.forEach((touch, i) => {
     const n = i + 1;
-    // ⚠️ SÓ O PRIMEIRO DEGRAU PENDURA NO GATILHO. Do segundo em diante quem liga
-    // é a saída "sem resposta" do degrau anterior, lá embaixo — e é uma aresta …
-    let anterior = i === 0 ? INICIO : null;
 
-    if (toque.esperaAntesMs !== undefined) {
-      const espera = `espera-${n}`;
+
+    let previous = i === 0 ? START : null;
+
+    if (touch.esperaAntesMs !== undefined) {
+      const wait = `espera-${n}`;
       nodes.push({
-        id: espera,
+        id: wait,
         type: "wait",
-        label: rotuloDaEspera(toque.esperaAntesMs),
+        label: rotuloDaEspera(touch.esperaAntesMs),
         position: { x: x(), y: 0 },
-        config: { mode: "fixed", duration_ms: toque.esperaAntesMs },
+        config: { mode: "fixed", duration_ms: touch.esperaAntesMs },
       });
-      if (anterior) edges.push(aresta(anterior, espera));
-      anterior = espera;
+      if (previous) edges.push(edge(previous, wait));
+      previous = wait;
     }
 
     const msg = `msg-${n}`;
     nodes.push({
       id: msg,
       type: "action",
-      label: toque.rotulo,
+      label: touch.rotulo,
       position: { x: x(), y: 0 },
-      config: { mode: "text", body: toque.texto },
+      config: { mode: "text", body: touch.texto },
     });
-    if (anterior) edges.push(aresta(anterior, msg));
+    if (previous) edges.push(edge(previous, msg));
 
-    const resposta = `resposta-${n}`;
+    const reply = `resposta-${n}`;
     nodes.push({
-      id: resposta,
+      id: reply,
       type: "match_reply",
       label: "Waits for the reply",
       position: { x: x(), y: 0 },
@@ -80,73 +77,73 @@ export function montarEscada(spec: EscadaSpec): FlowGraph {
         grace_timeout_ms: spec.prazoDeRespostaMs,
       },
     });
-    edges.push(aresta(msg, resposta));
+    edges.push(edge(msg, reply));
 
-    // O ramo declarado fecha como ganho; qualquer outra resposta encerra o fluxo
-    // e devolve a conversa a quem atende.
-    edges.push(aresta(resposta, FIM_MARCOU, { type: "branch", branch_id: "topou" }));
-    edges.push(aresta(resposta, FIM_RESPONDEU, { type: "always" }));
+
+
+    edges.push(edge(reply, END_BOOKED, { type: "branch", branch_id: "topou" }));
+    edges.push(edge(reply, END_REPLIED, { type: "always" }));
 
     if (i === spec.toques.length - 1) {
-      edges.push(aresta(resposta, FIM_ESGOTOU, { type: "branch", branch_id: "no_reply" }));
+      edges.push(edge(reply, END_EXHAUSTED, { type: "branch", branch_id: "no_reply" }));
     }
   });
 
-  const xFim = COLUNA * coluna;
+  const xEnd = COLUMN * column;
   nodes.push(
     {
-      id: FIM_MARCOU,
+      id: END_BOOKED,
       type: "end",
       label: "Fim: quis marcar",
-      position: { x: xFim, y: -200 },
+      position: { x: xEnd, y: -200 },
       config: { outcome: "converted" },
     },
     {
-      id: FIM_RESPONDEU,
+      id: END_REPLIED,
       type: "end",
       label: "Fim: respondeu",
-      position: { x: xFim, y: 0 },
+      position: { x: xEnd, y: 0 },
       config: { outcome: "custom", note: spec.notaDeResposta },
     },
     {
-      id: FIM_ESGOTOU,
+      id: END_EXHAUSTED,
       type: "end",
       label: "End: no reply",
-      position: { x: xFim, y: 200 },
+      position: { x: xEnd, y: 200 },
       config: { outcome: "exhausted" },
     },
   );
 
-  // "Sem resposta" de um toque que não é o último cai no próximo degrau — é a
-  // espinha da escada, e por isso é ligada depois que todos os nós existem.
+
+
   spec.toques.forEach((_, i) => {
     if (i === spec.toques.length - 1) return;
-    const proximo = spec.toques[i + 1]!;
-    const alvo = proximo.esperaAntesMs !== undefined ? `espera-${i + 2}` : `msg-${i + 2}`;
-    edges.push(aresta(`resposta-${i + 1}`, alvo, { type: "branch", branch_id: "no_reply" }));
+    const next = spec.toques[i + 1]!;
+    const targetLocal = next.esperaAntesMs !== undefined ? `espera-${i + 2}` : `msg-${i + 2}`;
+    edges.push(edge(`resposta-${i + 1}`, targetLocal, { type: "branch", branch_id: "no_reply" }));
   });
 
   return { nodes, edges };
 }
 
-function aresta(
+function edge(
   source: string,
   target: string,
   condition: FlowEdge["condition"] = { type: "always" },
 ): FlowEdge {
-  const sufixo = condition.type === "branch" ? condition.branch_id : "segue";
-  return { id: `${source}__${target}__${sufixo}`, source, target, priority: 0, condition };
+  const suffix = condition.type === "branch" ? condition.branch_id : "segue";
+  return { id: `${source}__${target}__${suffix}`, source, target, priority: 0, condition };
 }
 
-const DIA_MS = 86_400_000;
-const HORA_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+const TIME_MS = 3_600_000;
 
-/** O rótulo do nó de espera, em dias ou horas — é o que a pessoa lê no canvas. */
+
 export function rotuloDaEspera(ms: number): string {
-  if (ms >= DIA_MS) {
-    const dias = Math.round(ms / DIA_MS);
-    return dias === 1 ? "Espera 1 dia" : `Espera ${dias} dias`;
+  if (ms >= DAY_MS) {
+    const days = Math.round(ms / DAY_MS);
+    return days === 1 ? "Espera 1 dia" : `Espera ${days} dias`;
   }
-  const horas = Math.max(1, Math.round(ms / HORA_MS));
-  return horas === 1 ? "Espera 1 hora" : `Espera ${horas} horas`;
+  const hours = Math.max(1, Math.round(ms / TIME_MS));
+  return hours === 1 ? "Espera 1 hora" : `Espera ${hours} horas`;
 }

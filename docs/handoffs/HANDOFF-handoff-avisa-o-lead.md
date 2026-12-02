@@ -1,16 +1,16 @@
-# HANDOFF — o handoff avisa o lead antes de silenciar
+# HANDOFF — handoff warns lead before muting
 
-> ⚠️ **INSTRUÇÃO PERMANENTE:** ler no INÍCIO de toda sessão que trabalhe nesta
-> feature e ATUALIZAR + COMMITAR a cada avanço. Progresso só conta com PROVA
-> VISÍVEL (output de teste real, log de produção, screenshot). Commitar este
-> arquivo junto — mudança só no working tree se perde.
+> ⚠️ **PERMANENT INSTRUCTION:** read at the BEGINNING of every session working on this
+> feature and UPDATE + COMMIT with each advancement. Progress only counts on PROOF
+> VISIBLE (real test output, production log, screenshot). Commit this
+> file together — changes only in the working tree are lost.
 
-## O defeito (relatado pelo dono do produto, com 2 screenshots)
+## The defect (reported by the product owner, with 2 screenshots)
 
-O agente faz o handoff CORRETAMENTE, mas não manda mensagem nenhuma avisando o
-lead. A pessoa fala e ninguém responde.
+The agent performs the handoff CORRECTLY, but does not send any message warning the
+lead. The person speaks and no one responds.
 
-## Causa raiz — MEDIDA no banco de produção, e são DUAS
+## Root cause — MEASUREMENT in the production bench, and there are TWO
 
 ```
 $ psql "$SUPABASE_DB_URL" -c "select c.status, c.bot_silenced_until, c.last_handoff_reason, ct.force_human
@@ -21,99 +21,99 @@ open    | infinity           | requested_human     | t            <- screenshot 
 pending | infinity           | low_sentiment       | f            <- screenshot 1 (Dennis)
 ```
 
-| Screenshot | Motor | Gatilho | Arquivo |
+| Screenshot | Engine | Trigger | Archive |
 |---|---|---|---|
-| 2 — "preciso de falar com atendente" | `performHumanHandoff` (`pg`) | regex determinístico | `lib/agent-engine/agent/inbound-turn.ts` — `return` com "bot silencia: sem modelo, sem envio" |
-| 1 — não conseguia acessar o curso | `triggerHandoff` (`supabase-js`) | worker de SENTIMENTO | `workers/ai-handoff-from-sentiment.handler.ts` → `lib/ai/handoff/orchestrator.ts` |
+| 2 — "I need to speak to an attendant" | `performHumanHandoff` (`pg`) | deterministic regex | `lib/agent-engine/agent/inbound-turn.ts` — `return` with "bot silences: no template, no submission" |
+| 1 — could not access the course | `triggerHandoff` (`supabase-js`) | FEELING worker | `workers/ai-handoff-from-sentiment.handler.ts` → `lib/ai/handoff/orchestrator.ts` |
 
-Log da VPS (`evidence/handoff-avisa-antes/producao-2026-08-26.txt`) — o pior caso
-é o Dennis: às 14:50:32 o agente PERGUNTOU o e-mail dele; às 14:51:01 o
-sentimento disparou o handoff; às 14:51:27 o e-mail chegou e o turno foi pulado.
-Ele respondeu uma pergunta da própria IA para o vazio.
+VPS log (`evidence/handoff-avisa-antes/producao-2026-08-26.txt`) — worst case
+it's Dennis: at 14:50:32 the agent ASKED for his email; at 14:51:01 o
+feeling triggered the handoff; at 14:51:27 the email arrived and the shift was skipped.
+He answered a question from the AI itself into the void.
 
-**São dois motores, em dois mundos de banco.** Um conserto só no `inbound-turn`
-conserta o screenshot 2 e deixa o 1 exatamente como está.
+**There are two engines, in two worlds of bench.** A repair just for `inbound-turn`
+fix screenshot 2 and leave 1 exactly as it is.
 
-## A ordem é obrigatória, não estética
+## Order is mandatory, not aesthetic
 
-`performHumanHandoff` grava `contacts.force_human = true`, e o gate 1 da cadeia
-de envio (`stopGate`, `before-send.ts`) relê `(is_blocked or force_human)` direto
-da fonte a cada tentativa. **Avisar depois é avisar ninguém.** Medido: invertendo
-a ordem, o turno registra `gate: stop → veto → contato_bloqueado`
+`performHumanHandoff` writes `contacts.force_human = true`, and gate 1 of the chain
+sending (`stopGate`, `before-send.ts`) direct relay `(is_blocked or force_human)`
+from the source on each attempt. **Warning later is warning no one.** Measured: reversing
+the order, the shift registers `gate: stop → veto → contato_bloqueado`
 (`evidence/handoff-avisa-antes/sabotagem-ordem-invertida.txt`).
 
-## O que foi feito
+## What was done
 
-| Arquivo | O quê |
+| Archive | What |
 |---|---|
-| `lib/escalacao/aviso-ao-lead.ts` (novo) | O TEXTO — puro, um só para os dois mundos. Varia por motivo e por disponibilidade real da equipe; 3 variantes por lead (hash) |
-| `lib/agent-engine/agent/aviso-de-escalacao.ts` (novo) | Envio do lado do MOTOR, atrás de `runBeforeSend` (cadeia completa), `seq: 0` |
-| `lib/ai/handoff/aviso-ao-lead.ts` (novo) | Envio do lado do CRM, por `sendMessageHandler` (não há `pg.Pool` nem job ali) |
-| `lib/agent-engine/agent/inbound-turn.ts` | Avisa nos 3 desvios: pedido explícito, opt-out ambíguo, teto de gasto. Canal hoistado para antes deles |
-| `lib/ai/handoff/orchestrator.ts` | `Step 0` avisa antes do UPDATE; `Step 6` abre item na Central (não abria) |
-| `lib/agent-engine/agent/human-handoff.ts` | `avisoAoLead` vira LINHA no item da Central; retorno da tool deixa de mandar calar |
-| `lib/agent-engine/guardrails/before-send.ts` | `spinningEnforced` — desarme explícito do gate de spinning só para o aviso |
-| `app/api/v1/ai/cases/[id]/reply/route.ts` | Escalação de caso avisa antes |
+| `lib/escalacao/aviso-ao-lead.ts` (new) | THE TEXT — pure, one for both worlds. It varies depending on the reason and the actual availability of the team; 3 variants per lead (hash) |
+| `lib/agent-engine/agent/aviso-de-escalacao.ts` (new) | Send from ENGINE side, behind `runBeforeSend` (full chain), `seq: 0` |
+| `lib/ai/handoff/aviso-ao-lead.ts` (new) | Sending from the CRM side, by `sendMessageHandler` (there is no `pg.Pool` or job there) |
+| `lib/agent-engine/agent/inbound-turn.ts` | Warns about 3 deviations: explicit request, ambiguous opt-out, spending cap. Channel hosted before them |
+| `lib/ai/handoff/orchestrator.ts` | `Step 0` warns before UPDATE; `Step 6` opens item in Central (did not open) |
+| `lib/agent-engine/agent/human-handoff.ts` | `avisoAoLead` becomes a LINE in the Central item; return of the tool stops shutting up |
+| `lib/agent-engine/guardrails/before-send.ts` | `spinningEnforced` — explicit disarming of the spinning gate just for the warning |
+| `app/api/v1/ai/cases/[id]/reply/route.ts` | Case escalation warns ahead of time |
 
-### Por que o gate de spinning é desarmado (a conta que reprovou a v1)
+### Why is the spinning gate disarmed (the account that failed v1)
 
-`decideSpinning` veta candidata idêntica/quase (Jaccard ≥ 0,8) a 2+ das últimas
-20 mensagens DAQUELE NÚMERO — janela que cruza leads. Medido com a função real:
-com 3 variantes, **14 de 20** avisos seguidos eram vetados. Variante não é
-garantia; o desarme é. Congelado em `tests/unit/aviso-ao-lead.test.ts`.
+`decideSpinning` vetoes identical/almost candidate (Jaccard ≥ 0.8) to 2+ of the last
+20 messages FROM THAT NUMBER — window that crosses leads. Measured with the real function:
+with 3 variants, **14 out of 20** warnings in a row were vetoed. Variant is not
+guarantee; disarming is. Frozen at `tests/unit/aviso-ao-lead.test.ts`.
 
-## Provas observadas
+## Observed evidence
 
-- `pnpm test:db tests/invariants/handoff-avisa-o-lead.test.ts` → **8/8**, turno
-  REAL contra Postgres do `baseline.sql`. Log em
+- `pnpm test:db tests/invariants/handoff-avisa-o-lead.test.ts` → **8/8**, shift
+  REAL against Postgres of `baseline.sql`. Log in
   `evidence/handoff-avisa-antes/ordem-no-turno-real.txt`: 10 gates → `spinning:
-  skipped` → "lead avisado" → **só então** "handoff humano aplicado".
-- Sabotagem (inverter a ordem) → **4 de 8 vermelhos**, incluindo
-  `expected [] to have a length of 1` — o defeito original reproduzido.
-- `tests/unit/aviso-ao-lead.test.ts` 14/14; sabotado (colapsar variantes) → vermelho.
-- `tests/unit/handoff-avisa-o-lead.test.ts` 11/11 (varredura AST dos 2 motores);
-  3 sabotagens distintas → 3 vermelhos.
-- `tests/unit/handoff-por-orcamento.test.ts` 24/24 (3 casos novos).
+  skipped` → "lead warned" → **only then** "human handoff applied".
+- Sabotage (reverse order) → **4 of 8 reds**, including
+  `expected [] to have a length of 1` — the original defect reproduced.
+- `tests/unit/aviso-ao-lead.test.ts` 14/14; sabotaged (collapse variants) → red.
+- `tests/unit/handoff-avisa-o-lead.test.ts` 11/11 (AST scan of the 2 engines);
+  3 different sabotages → 3 reds.
+- `tests/unit/handoff-por-orcamento.test.ts` 24/24 (3 new cases).
 - `pnpm typecheck` 0, `pnpm lint:channels` ok.
 
-## O corte de release — o trabalho NÃO termina no merge
+## The release cutoff — the work does NOT end at the merge
 
-Instrução do Rafael (2026-08-26): *"toda nova atualização deve respeitar a
-doutrina de packaging e releases, senão os usuários não conseguem atualizar na
-VPS deles."* Merge na `main` não chega a instalação nenhuma — o self-hoster puxa
-IMAGEM PUBLICADA por número de versão.
+Instruction from Rafael (2026-08-26): *"every new update must respect the
+packaging and releases doctrine, otherwise users cannot update in
+their VPS."* Merge into `main` doesn't get any installation — the self-hoster pulls
+PUBLISHED IMAGE by version number.
 
-**Esta entrega é MINOR: v1.5.0 → v1.6.0** (muda comportamento visível ao cliente).
+**This delivery is MINOR: v1.5.0 → v1.6.0** (changes behavior visible to the client).
 
-Checklist em `docs/doctrine/packaging.md` (12 itens). Já verificado ANTES do merge:
+Checklist at `docs/doctrine/packaging.md` (12 items). Already checked BEFORE the merge:
 
-| Item | Estado |
+| Item | Status |
 |---|---|
-| 1 — seção no CHANGELOG | ✅ três entradas na voz de quem opera |
-| 2 — nenhuma variável nova obrigatória | ✅ `git diff ... -- .env.example` vazio |
-| 3 — o número nunca foi publicado | ✅ tag local vazia; `ghcr_status deskcommcrm 1.6.0` → 404, com controle positivo (1.5.0 → 200) e negativo (9.9.9 → 404) |
-| 4 — pins upstream revisitados | ✅ **decidido: ficam** (waha 2026.7.2, redis:7-alpine, caddy:2-alpine, srh por digest). Bump de infra não entra em release corretiva |
+| 1 — section in CHANGELOG | ✅ three inputs in the voice of the operator |
+| 2 — no new mandatory variables | ✅ `git diff ... -- .env.example` empty |
+| 3 — the number was never published | ✅ empty local tag; `ghcr_status deskcommcrm 1.6.0` → 404, with positive (1.5.0 → 200) and negative (9.9.9 → 404) control |
+| 4 — upstream pins revisited | ✅ **decided: stay** (waha 2026.7.2, redis:7-alpine, caddy:2-alpine, srh by digest). Infra bump does not go into corrective release |
 | 5 — tag `v1.6.0` empurrada | ✅ de `bf386c19` |
-| 6 — run de publicação verde | ✅ |
-| 7 — as três imagens existem e são PÚBLICAS | ✅ 200/200/200, com controle negativo (9.9.9 → 404) |
-| 8 — a imagem reporta a versão | ✅ label `1.6.0` |
-| 9 — release no GitHub | ✅ notas extraídas de `git show v1.6.0:CHANGELOG.md`, não do disco |
-| 10 — `stable` == `1.6.0` no digest, nas três | ✅ BATE nas três (a sonda quebrou no zsh e o guarda "SONDA VAZIA" pegou) |
-| 11 — tags de branch órfãs | ⬜ exige `gh auth refresh -s delete:packages` |
-| 12 — `update.sh` numa instalação real | ✅ **feito na VPS do dono** — ver abaixo |
+| 6 — green publishing run | ✅ |
+| 7 — the three images exist and are PUBLIC | ✅ 200/200/200, with negative control (9.9.9 → 404) |
+| 8 — the image reports the version | ✅ label `1.6.0` |
+| 9 — release on GitHub | ✅ notes taken from `git show v1.6.0:CHANGELOG.md`, not from disk |
+| 10 — `stable` == `1.6.0` in the digest, in all three | ✅ HIT all three (the probe broke in zsh and the "EMPTY PROBE" guard took it) |
+| 11 — orphaned branch tags | ⬜ demands `gh auth refresh -s delete:packages` |
+| 12 — `update.sh` in a real installation | ✅ **made on the owner's VPS** — see below |
 
-O item 12 (ensaio de `update.sh` numa instalação real) é o único que exige VPS e
-**é ele que responde a pergunta do Rafael** — se o cliente consegue atualizar.
+Item 12 (`update.sh` test in a real installation) is the only one that requires VPS and
+**he is the one who answers Rafael's question** — whether the customer can update.
 
-## A prova na VPS (v1.6.0, imagem `bf386c19`)
+## The test on VPS (v1.6.0, image `bf386c19`)
 
-`update.sh` de 1.5.0 → 1.6.0 **sem o operador editar arquivo nenhum** (invariante 6).
-Verificado pelo artefato: os três contêineres com label `1.6.0` + revision
-`bf386c19`; `/api/v1/health` responde 1.6.0 com supabase/redis/waha ok; domínio
-responde 307. O código chegou: `grep` do símbolo novo acha na imagem 1.6.0 e dá
-**zero** na 1.5.0.
+`update.sh` from 1.5.0 → 1.6.0 **without the edit none file operator** (invariant 6).
+Checked by artifact: the three containers with label `1.6.0` + revision
+`bf386c19`; `/api/v1/health` responds 1.6.0 with supabase/redis/waha ok; domain
+responds 307. The code arrived: `grep` of the new symbol found in image 1.6.0 and gives
+**zero** in 1.5.0.
 
-Turno real pelo caminho de produção, com número sintético — o caso exato do
+Real shift along the production path, with a synthetic number — the exact case of
 screenshot 2:
 
 ```
@@ -122,20 +122,20 @@ screenshot 2:
                     No momento ninguém está disponível, mas seu pedido ficou registrado.
 ```
 
-A segunda frase é o estado REAL da equipe às 21h46. Log, na ordem:
+The second sentence is the REAL state of the team at 9:46 pm. Log, in order:
 `spinning=skipped/not_applicable` → `lead avisado` (21:46:36) → `handoff aplicado`
-(21:46:38). Central: *"O cliente JÁ FOI avisado de que uma pessoa vai assumir."*
+(21:46:38). Central: *"The client HAS ALREADY BEEN notified that someone will take over."*
 
-Evidência em `evidence/handoff-avisa-antes/vps-v1.6.0-turno-real.txt`. Contato de
-teste removido da produção depois da prova.
+Evidence at `evidence/handoff-avisa-antes/vps-v1.6.0-turno-real.txt`. Contact
+test removed from production after proof.
 
-## O que NÃO foi provado ainda
+## What has NOT been proven yet
 
-- **Entrega no aparelho.** O número da prova é sintético: a mensagem sai com
-  `status='sent'` e não chega a um WhatsApp real. Confirmar mandando "preciso
-  falar com atendente" de um celular para **55 11 4863-3324**.
-- **E2E de tela:** não escrito.
-- **Assimetria conhecida:** o aviso do lado do CRM nasce marcado
-  (`metadata.aviso_de_escalacao`); o do MOTOR não — lá a identidade é o `seq 0` no
-  `send_ledger`. Funciona, mas a mesma mensagem se declara num caminho e não no
-  outro. Candidato à próxima versão.
+- **Delivery to the device.** The proof number is synthetic: the message comes out with
+`status='sent'` and doesn't reach a real WhatsApp. Confirm by sending "I need
+speak to an attendant" from a cell phone to **55 11 4863-3324**.
+- **Screen E2E:** not written.
+- **Known asymmetry:** the warning on the CRM side is marked
+(`metadata.aviso_de_escalacao`); that of MOTOR does not — there the identity is `seq 0` in
+`send_ledger`. It works, but the same message is declared in a path and not in the
+other. Candidate for the next version.

@@ -7,34 +7,34 @@ import {
   sectorPatchSchema,
 } from "@/lib/schemas/routing";
 
-describe("contratos da fila de atendimento", () => {
+describe("service queue contracts", () => {
   const uuid = "11111111-1111-4111-8111-111111111111";
-  const outro = "22222222-2222-4222-8222-222222222222";
+  const other = "22222222-2222-4222-8222-222222222222";
 
-  it("vínculo do atendente é CONJUNTO: vazio = sem fila, e o formato antigo não passa", () => {
+  it("attendant link is SET: empty = no queue, and the old format does not pass", () => {
     expect(sectorAssignmentSchema.parse({ sector_ids: [] })).toEqual({ sector_ids: [] });
-    expect(sectorAssignmentSchema.parse({ sector_ids: [uuid, outro] })).toEqual({
-      sector_ids: [uuid, outro],
+    expect(sectorAssignmentSchema.parse({ sector_ids: [uuid, other] })).toEqual({
+      sector_ids: [uuid, other],
     });
-    // O corpo de antes desta migration.
+
     expect(sectorAssignmentSchema.safeParse({ sector_id: uuid }).success).toBe(false);
-    // Estrito: campo desconhecido não entra pela porta dos fundos.
+
     expect(sectorAssignmentSchema.safeParse({ sector_ids: [uuid], extra: 1 }).success).toBe(false);
   });
 
-  it("o horário é o MESMO shape da jornada (e janela inválida é recusada)", () => {
-    const horario = {
+  it("the timetable is the SAME shape as the journey (and invalid window is rejected)", () => {
+    const schedule = {
       timezone: "America/Sao_Paulo",
       windows: [{ dow: 1, start: "09:00", end: "18:00" }],
     };
-    expect(availabilityScheduleSchema.parse(horario)).toMatchObject({ timezone: "America/Sao_Paulo" });
+    expect(availabilityScheduleSchema.parse(schedule)).toMatchObject({ timezone: "America/Sao_Paulo" });
     expect(
       availabilityScheduleSchema.safeParse({
         timezone: "America/Sao_Paulo",
         windows: [{ dow: 1, start: "18:00", end: "09:00" }],
       }).success,
     ).toBe(false);
-    // Fuso inexistente quebraria o cálculo de janela (localMoment lança).
+
     expect(
       availabilityScheduleSchema.safeParse({
         timezone: "Marte/Olympus",
@@ -43,28 +43,28 @@ describe("contratos da fila de atendimento", () => {
     ).toBe(false);
   });
 
-  it("PATCH do setor aceita horário sozinho e continua recusando corpo vazio", () => {
+  it("Sector PATCH accepts time alone and continues to refuse empty body", () => {
     expect(sectorPatchSchema.safeParse({ schedule: { timezone: "UTC", windows: [] } }).success).toBe(true);
     expect(sectorPatchSchema.safeParse({}).success).toBe(false);
   });
 
-  it("(#3876 F3) a cor da fila é #rrggbb ou null — a FORMA é da borda, a paleta é da tela", () => {
-    for (const tom of ["#00655a", "#3E63DD", "#000000", "#ffffff"]) {
-      expect(sectorPatchSchema.safeParse({ color: tom }).success, tom).toBe(true);
+  it("(#3876 F3) the queue color is #rrggbb or null — the SHAPE is the border, the palette is the screen", () => {
+    for (const tone of ["#00655a", "#3E63DD", "#000000", "#ffffff"]) {
+      expect(sectorPatchSchema.safeParse({ color: tone }).success, tone).toBe(true);
     }
     expect(sectorPatchSchema.parse({ color: null })).toEqual({ color: null });
-    // `undefined` não entra na lista: em JSON o campo simplesmente não existe, e
-    // ausente = "não mexe na cor" (o `.partial()` do schema), não cor inválida.
+
+
     for (const invalido of ["azul", "#abc", "#00655g", "00655a", "#00655aa", "", 123]) {
       expect(sectorPatchSchema.safeParse({ color: invalido }).success, String(invalido)).toBe(false);
     }
-    // A cor sozinha é corpo suficiente: quem só repinta a fila não reenvia o nome.
+
     expect(sectorPatchSchema.safeParse({ color: "#00655a" }).success).toBe(true);
-    // Estrito: a rota não aceita campo que não conhece (e `color` não abre exceção).
+
     expect(sectorPatchSchema.safeParse({ color: "#00655a", cor: "#00655a" }).success).toBe(false);
   });
 
-  it("a fila de uma conversa aceita null (voltar ao comportamento de sempre)", () => {
+  it("the queue of a conversation accepts null (return to the usual behavior)", () => {
     expect(conversationSectorSchema.parse({ sector_id: null })).toEqual({ sector_id: null });
     expect(conversationSectorSchema.parse({ sector_id: uuid })).toEqual({ sector_id: uuid });
     expect(conversationSectorSchema.safeParse({ sector_id: "não-é-uuid" }).success).toBe(false);

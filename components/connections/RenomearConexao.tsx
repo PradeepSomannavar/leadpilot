@@ -34,9 +34,7 @@ export function RenomearConexao({
 
   useEffect(() => setName(currentName ?? ""), [currentName]);
 
-  // #2892: o `name` digitado sobrevivia ao Cancelar e reaparecia na
-  // reabertura — o useEffect acima só repunha quando `currentName` MUDAVA. …
-  function abrirDialogo() {
+  function openDialog() {
     setName(currentName ?? "");
     setOpen(true);
   }
@@ -61,13 +59,13 @@ export function RenomearConexao({
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={abrirDialogo}>
+      <Button variant="outline" size="sm" onClick={openDialog}>
         <PencilSimple size={14} aria-hidden />
         {t("Rename")}
       </Button>
       <Dialog
         open={open}
-        onOpenChange={(next) => (next ? abrirDialogo() : setOpen(false))}
+        onOpenChange={(next) => (next ? openDialog() : setOpen(false))}
       >
         <DialogContent>
           <DialogHeader>

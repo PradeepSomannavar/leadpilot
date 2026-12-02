@@ -6,12 +6,11 @@ import { describe, expect, it, vi } from "vitest";
 import { LeadDossier } from "./LeadDossier";
 import type { Lead } from "@/lib/types/leads";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({ id: "u1", is_platform_admin: false, support: false }),
   useActiveOrg: () => ({ role: "agent" }),
-  // O seletor de etapa do cabeçalho lê a régua de mover card.
   usePermission: () => true,
 }));
 vi.mock("@/hooks/leads/useLeadTimeline", () => ({
@@ -25,8 +24,6 @@ vi.mock("@/hooks/leads/useLeadTimeline", () => ({
   }),
 }));
 
-// A seção dos números (#3669) lê as pessoas relacionadas por react-query; aqui
-// o negócio não tem relacionado, que é o caso em que a seção nem é montada.
 vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
   chaveDosContatosRelacionados: (leadId: string | null) => ["contatos-relacionados", leadId],
   useContatosRelacionados: () => ({ data: { data: [] }, isLoading: false, isError: false }),
@@ -61,11 +58,11 @@ const LEAD = {
   updated_at: "2026-11-08T12:00:00.000Z",
 } as unknown as Lead;
 
-function montar(opcoes: { expandirHref?: string; onOpenChange?: (v: boolean) => void } = {}) {
+function mount(options: { expandirHref?: string; onOpenChange?: (v: boolean) => void } = {}) {
   return render(
     <LeadDossier
       open
-      onOpenChange={opcoes.onOpenChange ?? (() => undefined)}
+      onOpenChange={options.onOpenChange ?? (() => undefined)}
       lead={LEAD}
       pipelineId="funil-1"
       fieldDefs={[]}
@@ -75,38 +72,36 @@ function montar(opcoes: { expandirHref?: string; onOpenChange?: (v: boolean) => 
         { id: "etapa-2", name: "Closed" },
       ]}
       onMudarEtapa={() => undefined}
-      expandirHref={opcoes.expandirHref}
+      expandirHref={options.expandirHref}
     />,
   );
 }
 
-describe("o botão Expandir (#4151)", () => {
-  it("aparece no cabeçalho do painel e aponta para a página do negócio", () => {
+describe("Expand button (#4151)", () => {
+  it("Appears in the panel header and links to the deal page", () => {
     const href = "/app/leads/lead-1/pagina?voltar=%2Fapp%2Fpipelines%2Ffunil-1%3Ftag%3Dquente";
-    montar({ expandirHref: href });
+    mount({ expandirHref: href });
 
     const link = screen.getByTestId("dossie-expandir");
     expect(link).toHaveAttribute("href", href);
     expect(link).toHaveTextContent("Expand");
   });
 
-  it("NÃO aparece sem endereço — a lista e o calendário seguem só com o painel", () => {
-    montar();
+  it("Does NOT appear without an address — list and calendar still use only the panel", () => {
+    mount();
 
     expect(screen.queryByTestId("dossie-expandir")).toBeNull();
   });
 });
 
-describe("o drawer continua abrindo e fechando (#4151, regressão)", () => {
-  it("monta como diálogo e o fechar devolve `false` a quem abriu", async () => {
+describe("The drawer still opens and closes (#4151, regression)", () => {
+  it("Mounts as a dialog and closing returns `false` to the opener", async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
-    montar({ onOpenChange });
+    mount({ onOpenChange });
 
-    // A gaveta é a mesma de antes: diálogo modal, com o título do negócio.
-    const painel = await screen.findByRole("dialog");
-    expect(painel).toHaveTextContent("Viagem Rio");
-    // E o conteúdo montou dentro dela — não sumiu na variante "painel".
+    const panel = await screen.findByRole("dialog");
+    expect(panel).toHaveTextContent("Viagem Rio");
     expect(screen.getByText("Deal details")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Close" }));

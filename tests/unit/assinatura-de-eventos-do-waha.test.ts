@@ -4,59 +4,59 @@ import { describe, expect, it } from "vitest";
 
 const COMPOSES = ["docker-compose.prod.yml", "docker-compose.yml", "docker-compose.local.yml"];
 
-/** A lista de eventos do `WHATSAPP_HOOK_EVENTS` de um compose, em ordem. */
-function eventosDe(arquivo: string): string[] {
-  const linha =
-    readFileSync(arquivo, "utf8")
+
+function eventsOf(file: string): string[] {
+  const row =
+    readFileSync(file, "utf8")
       .split("\n")
       .find((l) => l.includes("WHATSAPP_HOOK_EVENTS")) ?? "";
-  return (linha.split('"')[1] ?? "").split(",").map((e) => e.trim()).filter(Boolean);
+  return (row.split('"')[1] ?? "").split(",").map((e) => e.trim()).filter(Boolean);
 }
 
-describe("a assinatura de eventos do canal por QR", () => {
-  for (const arquivo of COMPOSES) {
-    const linha =
-      readFileSync(arquivo, "utf8")
+describe("subscription to channel events via QR", () => {
+  for (const file of COMPOSES) {
+    const row =
+      readFileSync(file, "utf8")
         .split("\n")
         .find((l) => l.includes("WHATSAPP_HOOK_EVENTS")) ?? "";
 
-    it(`${arquivo}: assina \`message.any\``, () => {
-      // O superconjunto. Sem ele o canal perde as mensagens que SAEM de nós,
-      // que é o caso multi-device da doutrina.
-      expect(linha).toContain("message.any");
+    it(`${file}: signs \`message.any\``, () => {
+
+
+      expect(row).toContain("message.any");
     });
 
-    it(`${arquivo}: NÃO assina \`message\` sozinho`, () => {
-      const eventos = (linha.split('"')[1] ?? "").split(",").map((e) => e.trim());
-      expect(eventos, "`message` voltou — dobra o arquivo sem trazer mensagem nova").not.toContain(
+    it(`${file}: DOES NOT sign \`message\` alone`, () => {
+      const events = (row.split('"')[1] ?? "").split(",").map((e) => e.trim());
+      expect(events, "`message` voltou — dobra o arquivo sem trazer mensagem nova").not.toContain(
         "message",
       );
     });
 
-    it(`${arquivo}: os outros eventos continuam`, () => {
+    it(`${file}: other events continue`, () => {
       for (const e of ["message.ack", "message.edited", "message.revoked", "session.status", "state.change"]) {
-        expect(linha, `sumiu ${e}`).toContain(e);
+        expect(row, `sumiu ${e}`).toContain(e);
       }
     });
   }
 });
 
-describe("os três composes assinam os mesmos eventos do canal por QR", () => {
-  it("todos assinam `message.reaction` (sem ele a reação nunca chega)", () => {
-    for (const arquivo of COMPOSES) {
+describe("the three composes subscribe to the same channel events via QR", () => {
+  it("everyone signs `message.reaction` (without it the reaction never arrives)", () => {
+    for (const file of COMPOSES) {
       expect(
-        eventosDe(arquivo),
-        `${arquivo} não assina message.reaction — a reação do cliente não chega`,
+        eventsOf(file),
+        `${file} não assina message.reaction — a reação do cliente não chega`,
       ).toContain("message.reaction");
     }
   });
 
-  it("a lista de eventos é IDÊNTICA nos três (a divergência fica vermelha)", () => {
-    const referencia = eventosDe(COMPOSES[0]!);
-    for (const arquivo of COMPOSES) {
+  it("the list of events is IDENTICAL in all three (the divergence turns red)", () => {
+    const referencia = eventsOf(COMPOSES[0]!);
+    for (const file of COMPOSES) {
       expect(
-        eventosDe(arquivo),
-        `${arquivo} divergiu do ${COMPOSES[0]} — a instalação que sobe este compose não vê os mesmos eventos`,
+        eventsOf(file),
+        `${file} divergiu do ${COMPOSES[0]} — a instalação que sobe este compose não vê os mesmos eventos`,
       ).toEqual(referencia);
     }
   });

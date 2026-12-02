@@ -11,7 +11,7 @@ vi.mock("@/lib/agenda/google/calendar-executor", () => ({
   syncCalendar: vi.fn(),
 }));
 vi.mock("@/lib/agenda/google/membros", () => ({
-  apenasDeMembrosAtivos: vi.fn(async (_db, rows) => rows),
+  apenasDeMembrosAtivos: vi.fn(async (dbLocal, rows) => rows),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const connection = {
@@ -52,8 +52,8 @@ beforeEach(() => {
           if (c) c.sync_next_attempt_at = String(patch.sync_next_attempt_at);
           return { data: null, error: null };
         }
-        // A tabela bruta ainda contém identidades redigidas; só a view canônica
-        // pode afirmar que existe consumidor reconciliável.
+
+
         if (table === "calendar_appointments") return { data: [{ id: "redacted" }], error: null };
         if (table === "calendar_service_calendar_sources")
           return { data: serviceConsumer === "source" && filters.calendar_id === "calendar-0" ? [{ event_type_id: "service" }] : [], error: null };
@@ -94,14 +94,14 @@ beforeEach(() => {
           return q;
         },
         limit: async () => execute(),
-        then: (resolve: (value: unknown) => void) => resolve(execute()),
+        then: (resolves: (value: unknown) => void) => resolves(execute()),
       };
       return q;
     },
   };
   vi.mocked(createAdminClient).mockReturnValue(db as never);
 });
-it("calendários sem fonte/destino/vínculo não escondem para sempre o26º elegível", async () => {
+it("calendars without source/destination/link do not hide the eligible 26th forever", async () => {
   const req = () =>
     new NextRequest("http://local/cron", { headers: { authorization: "Bearer cron" } });
   expect((await GET(req())).status).toBe(200);
@@ -115,7 +115,7 @@ it("calendários sem fonte/destino/vínculo não escondem para sempre o26º eleg
   expect(audit).toHaveBeenCalledTimes(1);
 });
 
-it("calendários só com identidades redigidas não escondem vínculo saudável sem fonte", async () => {
+it("calendars with only redacted identities do not hide a healthy bond without a source", async () => {
   healthyLinked = true;
   calendars[25]!.counts_for_conflicts = false;
   const req = () =>
@@ -129,7 +129,7 @@ it("calendários só com identidades redigidas não escondem vínculo saudável 
   expect(audit).toHaveBeenCalledTimes(1);
 });
 
-it.each(["source", "destination"] as const)("um calendário com consumidor de serviço %s é sincronizado sem mudar a seleção pessoal", async (consumer) => {
+it.each(["source", "destination"] as const)("a calendar with service consumer %s is synchronized without changing the personal selection", async (consumer) => {
   serviceConsumer = consumer;
   const req = new NextRequest("http://local/cron", { headers: { authorization: "Bearer cron" } });
   expect((await GET(req)).status).toBe(200);

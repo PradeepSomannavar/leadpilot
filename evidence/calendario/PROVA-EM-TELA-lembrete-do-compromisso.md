@@ -1,37 +1,37 @@
-# Prova em tela — ligar o aviso de compromisso
+# Screen test — turn on appointment notification
 
-**Régua:** worktree `/Users/rafaelmelgaco/wt/rsky` (exclusivo), branch
-`resgate/rafaesky` @ `cb388641`, árvore limpa. Ambiente fresco estilo VPS:
-Supabase local do projeto `deskcomm-crm` com a cadeia de migrations movida para
-fora e **só o `supabase/baseline.sql`** aplicado (`ON_ERROR_STOP=1`) — o mesmo
-que o `install.sh` do kit aplica —, `scripts/seed-e2e-credentials.ts`, app de
-**produção** (`pnpm e2e:build` + `next start`) na 3007. Login pelo formulário,
-navegação por clique, como um leigo faria.
+**Ruler:** worktree `/Users/rafaelmelgaco/wt/rsky` (unique), branch
+`resgate/rafaesky` @ `cb388641`, clean tree. Cool VPS-style environment:
+Supabase project location `deskcomm-crm` with migration chain moved to
+outside and **only `supabase/baseline.sql`** applied (`ON_ERROR_STOP=1`) — the same
+that the `install.sh` of the kit applies —, `scripts/seed-e2e-credentials.ts`,
+**production** (`pnpm e2e:build` + `next start`) on 3007. Login using the form,
+click navigation, as a layman would do.
 
 ## O buraco
 
-O cron `agenda-reminder` (`99c33257`) lê `calendar_event_types.reminder_enabled`
-e `reminder_minutes_before` desde que nasceu. Nenhum dos dois existia no
-`criarSchema`, no `alterarSchema` ou na projeção do GET de
+Cron `agenda-reminder` (`99c33257`) reads `calendar_event_types.reminder_enabled`
+and `reminder_minutes_before` since he was born. Neither of them existed in the
+`criarSchema`, `alterarSchema` or the GET projection of
 `app/api/v1/agenda/tipos/route.ts`, nem em `app/app/settings/tenant/agenda/`.
-Ninguém conseguia ligar o aviso — a varredura devolvia zero linhas em toda
-instalação.
+No one could turn on the warning—the scan returned zero lines across the board.
+installation.
 
-## O que a tela mostra agora
+## What the screen shows now
 
-![a lista diz quem avisa, sem abrir nada](lembrete-ligado.png)
+![the list says who notifies, without opening anything](lembrete-ligado.png)
 
-Na linha `Lembrete E2E 037319`: **"avisa o cliente 60 min antes"**, ao lado da
-duração e do local. Mensagem que sai sozinha para o telefone de um cliente não
-pode viver escondida atrás de um clique em "Editar" — e as outras oito linhas da
-mesma captura, que não têm o aviso ligado, não exibem nada. O estado aparece
-porque é estado, não porque é enfeite.
+On line `Lembrete E2E 037319`: **"notify the customer 60 minutes before"**, next to the
+duration and location. Message that goes out alone to a customer's phone
+can live hidden behind a click on "Edit" — and the other eight lines of the
+The same capture, which does not have the warning turned on, does not display anything. The status appears
+because it is a state, not because it is an ornament.
 
-## O que o caso de Playwright exerce, medido por ferramenta
+## What does the case of Playwright exert, measured by tool
 
-`tests/e2e/agenda-tipos-de-agendamento.spec.ts` — "ligo o aviso do compromisso
-pela tela, e ele fica ligado" (registrado em `SPECS_PARTE_2` do
-`.github/workflows/e2e.yml`, junto com os outros quatro casos do arquivo):
+`tests/e2e/agenda-tipos-de-agendamento.spec.ts` — "I turn on the appointment notice
+on the screen, and it stays on" (registered to `SPECS_PARTE_2` of
+`.github/workflows/e2e.yml`, along with the other four cases in the file):
 
 ```
 o tipo NASCE desligado          getByTestId(/^lembrete-ligado-/) → toHaveCount(0)
@@ -41,9 +41,9 @@ salvo, a lista conta            "avisa o cliente 60 min antes"
 recarrego a página              o texto continua lá  ← não é estado de React
 ```
 
-Resultado do arquivo inteiro, num run só: **5 passed (44.7s)**.
+Result of the entire file, in a single run: **5 passed (44.7s)**.
 
-E a linha do banco, depois do run — porque tela verde não é gravação:
+And the bank line, after the run — because green screen is not recording:
 
 ```
 $ psql … -c "select name, reminder_enabled, reminder_minutes_before
@@ -51,9 +51,9 @@ $ psql … -c "select name, reminder_enabled, reminder_minutes_before
  Lembrete E2E 037319 | t | 60
 ```
 
-## O que NÃO foi provado em tela
+## What was NOT proven on screen
 
-O **envio** em si. Ligar o aviso é o que esta entrega fecha; que a mensagem saia
-depende de WAHA de pé, contato com telefone e janela do canal aberta — e é o que
-`app/api/v1/cron/agenda-reminder/route.test.ts` cobre sem banco, mais a
-`vps-fresh-onboarding` (a P0 que segue fora do CI por dependência externa).
+The **shipping** itself. Turning on the warning is what this delivery closes; get the message out
+depends on WAHA standing up, having phone contact and opening the channel window — and that's what
+`app/api/v1/cron/agenda-reminder/route.test.ts` covers without a bank, plus the
+`vps-fresh-onboarding` (the P0 that remains outside the CI due to external dependency).

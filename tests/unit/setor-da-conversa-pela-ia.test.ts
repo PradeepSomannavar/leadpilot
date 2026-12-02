@@ -21,60 +21,60 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn(async () => true) }));
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const OUTRA_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const CONVERSA = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const OTHER_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const CONVERSATION = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const SETOR = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-const SETOR_ANTIGO = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+const SETOR_OLD = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
 interface Fake {
   client: Record<string, unknown>;
-  updates: Array<{ table: string; patch: Linha }>;
-  rpcs: Array<{ fn: string; args: Linha }>;
+  updates: Array<{ table: string; patch: Row }>;
+  rpcs: Array<{ fn: string; args: Row }>;
   tabelasTocadas: string[];
 }
 
-/** Cliente Supabase mínimo: cadeia `from().select/update().eq().select().maybeSingle()`. */
-function clienteFake(
-  tabelas: Record<string, Linha[]>,
-  opcoes: { erroNoUpdate?: string; updateSemLinha?: boolean } = {},
+
+function customerFake(
+  tables: Record<string, Row[]>,
+  options: { erroNoUpdate?: string; updateSemLinha?: boolean } = {},
 ): Fake {
   const updates: Fake["updates"] = [];
   const rpcs: Fake["rpcs"] = [];
-  const tabelasTocadas: string[] = [];
+  const tablesTocadas: string[] = [];
 
-  function consulta(table: string) {
+  function query(table: string) {
     if (table === "event_log") {
-      // A ação NÃO pode emitir evento: é isso que garante que mudar setor não
-      // redispara a regra que muda setor.
+
+
       throw new Error("a ação de setor não pode tocar event_log");
     }
-    const filtros: Array<[string, unknown]> = [];
-    let patch: Linha | null = null;
+    const filters: Array<[string, unknown]> = [];
+    let patch: Row | null = null;
     const api = {
       select: () => api,
-      update: (p: Linha) => {
+      update: (p: Row) => {
         patch = p;
         return api;
       },
-      eq: (coluna: string, valor: unknown) => {
-        filtros.push([coluna, valor]);
+      eq: (column: string, value: unknown) => {
+        filters.push([column, value]);
         return api;
       },
       not: () => api,
       order: () => api,
       limit: () => api,
       maybeSingle: async () => {
-        const linhas = (tabelas[table] ?? []).filter((linha) =>
-          filtros.every(([coluna, valor]) => linha[coluna] === valor),
+        const rows = (tables[table] ?? []).filter((row) =>
+          filters.every(([column, value]) => row[column] === value),
         );
-        if (!linhas.length) return { data: null, error: null };
-        if (!patch) return { data: linhas[0], error: null };
+        if (!rows.length) return { data: null, error: null };
+        if (!patch) return { data: rows[0], error: null };
         updates.push({ table, patch });
-        if (opcoes.erroNoUpdate) return { data: null, error: { message: opcoes.erroNoUpdate } };
-        if (opcoes.updateSemLinha) return { data: null, error: null };
-        return { data: { ...linhas[0], ...patch }, error: null };
+        if (options.erroNoUpdate) return { data: null, error: { message: options.erroNoUpdate } };
+        if (options.updateSemLinha) return { data: null, error: null };
+        return { data: { ...rows[0], ...patch }, error: null };
       },
     };
     return api;
@@ -82,21 +82,21 @@ function clienteFake(
 
   const client = {
     from: (table: string) => {
-      tabelasTocadas.push(table);
-      return consulta(table);
+      tablesTocadas.push(table);
+      return query(table);
     },
-    rpc: async (fn: string, args: Linha) => {
+    rpc: async (fn: string, args: Row) => {
       rpcs.push({ fn, args });
       return { data: null, error: null };
     },
   };
 
-  return { client, updates, rpcs, tabelasTocadas };
+  return { client, updates, rpcs, tabelasTocadas: tablesTocadas };
 }
 
-function conversa(extra: Linha = {}): Linha {
+function conversation(extra: Row = {}): Row {
   return {
-    id: CONVERSA,
+    id: CONVERSATION,
     organization_id: ORG,
     status: "open",
     assigned_to_user_id: null,
@@ -106,58 +106,58 @@ function conversa(extra: Linha = {}): Linha {
   };
 }
 
-function setores(): Linha[] {
+function sectors(): Row[] {
   return [
     { id: SETOR, organization_id: ORG, name: "Internacional" },
-    { id: SETOR_ANTIGO, organization_id: ORG, name: "Recepção" },
-    // Mesmo id pedido, mas de OUTRA organização: quem recusa é o filtro por
-    // organização da régua, não a FK.
-    { id: SETOR, organization_id: OUTRA_ORG, name: "Setor alheio" },
+    { id: SETOR_OLD, organization_id: ORG, name: "Recepção" },
+
+
+    { id: SETOR, organization_id: OTHER_ORG, name: "Setor alheio" },
   ];
 }
 
-const atorDaIA = { tipo: "ai_agent" as const, id: "run-1", userId: null };
+const actorOfIA = { tipo: "ai_agent" as const, id: "run-1", userId: null };
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(moduloLigado).mockResolvedValue(true);
 });
 
-describe("a régua do setor: o que ela grava e o que ela recusa", () => {
-  it("grava o setor, marca a origem e audita de qual para qual", async () => {
-    const fake = clienteFake({
-      conversations: [conversa({ sector_id: SETOR_ANTIGO, metadata: { setor_origem: "ia" } })],
-      attendant_sectors: setores(),
+describe("the industry ruler: what it records and what it refuses", () => {
+  it("records the sector, marks the origin and audits from which to which", async () => {
+    const fake = customerFake({
+      conversations: [conversation({ sector_id: SETOR_OLD, metadata: { setor_origem: "ia" } })],
+      attendant_sectors: sectors(),
     });
 
     const r = await definirSetorDaConversa({
       db: fake.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: SETOR,
       origem: "ia",
-      ator: atorDaIA,
+      ator: actorOfIA,
       requestId: "req-1",
     });
 
-    expect(r).toMatchObject({ ok: true, de: SETOR_ANTIGO, para: SETOR, mudou: true });
+    expect(r).toMatchObject({ ok: true, de: SETOR_OLD, para: SETOR, mudou: true });
     expect(fake.updates).toHaveLength(1);
     expect(fake.updates[0]).toMatchObject({
       table: "conversations",
       patch: { sector_id: SETOR, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } },
     });
-    // Conversa sem dono e aberta: o vínculo novo pede distribuição, pela MESMA
-    // RPC do trigger de atribuição.
+
+
     expect(fake.rpcs).toEqual([
-      { fn: "fn_request_channel_routing", args: { p_org: ORG, p_conversation: CONVERSA } },
+      { fn: "fn_request_channel_routing", args: { p_org: ORG, p_conversation: CONVERSATION } },
     ]);
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "conversation.sector_changed",
         organizationId: ORG,
-        resourceId: CONVERSA,
+        resourceId: CONVERSATION,
         metadata: expect.objectContaining({
-          de: SETOR_ANTIGO,
+          de: SETOR_OLD,
           para: SETOR,
           origem: "ia",
           actor_type: "ai_agent",
@@ -167,15 +167,15 @@ describe("a régua do setor: o que ela grava e o que ela recusa", () => {
     );
   });
 
-  it("conversa COM dono não é redistribuída: mudar de setor não é transferência", async () => {
-    const fake = clienteFake({
-      conversations: [conversa({ assigned_to_user_id: "user-1", status: "claimed" })],
-      attendant_sectors: setores(),
+  it("conversation WITH owner is not redistributed: changing sector is not a transfer", async () => {
+    const fake = customerFake({
+      conversations: [conversation({ assigned_to_user_id: "user-1", status: "claimed" })],
+      attendant_sectors: sectors(),
     });
     const r = await definirSetorDaConversa({
       db: fake.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: SETOR,
       origem: "automacao",
       ator: { tipo: "automacao", id: "rule-1" },
@@ -184,121 +184,121 @@ describe("a régua do setor: o que ela grava e o que ela recusa", () => {
     expect(fake.rpcs).toEqual([]);
   });
 
-  it("setor INEXISTENTE é recusado e nada é gravado (nem nulo)", async () => {
-    const fake = clienteFake({ conversations: [conversa()], attendant_sectors: setores() });
+  it("NON-EXISTENT sector is rejected and nothing is written (not even null)", async () => {
+    const fake = customerFake({ conversations: [conversation()], attendant_sectors: sectors() });
     const r = await definirSetorDaConversa({
       db: fake.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: "99999999-9999-4999-8999-999999999999",
       origem: "ia",
-      ator: atorDaIA,
+      ator: actorOfIA,
     });
     expect(r).toMatchObject({ ok: false, motivo: "setor_inexistente" });
     expect(fake.updates).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("setor de OUTRA organização é recusado — pelo filtro da régua, não pela FK", async () => {
-    // O setor existe (com esse id) na outra organização; para esta, não existe.
-    const fake = clienteFake({ conversations: [conversa()], attendant_sectors: setores() });
+  it("sector of ANOTHER organization is rejected — by the ruler filter, not by FK", async () => {
+
+    const fake = customerFake({ conversations: [conversation()], attendant_sectors: sectors() });
     const r = await definirSetorDaConversa({
       db: fake.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: SETOR,
       origem: "ia",
-      ator: atorDaIA,
+      ator: actorOfIA,
     });
     expect(r).toMatchObject({ ok: true, para: SETOR });
 
-    // E a conversa da OUTRA organização não é alcançável: a leitura filtra por
-    // `organization_id`, então a régua nem a encontra.
-    const alheio = clienteFake({
-      conversations: [conversa({ organization_id: OUTRA_ORG })],
-      attendant_sectors: setores(),
+
+
+    const alheio = customerFake({
+      conversations: [conversation({ organization_id: OTHER_ORG })],
+      attendant_sectors: sectors(),
     });
-    const negado = await definirSetorDaConversa({
+    const denied = await definirSetorDaConversa({
       db: alheio.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: SETOR,
       origem: "ia",
-      ator: atorDaIA,
+      ator: actorOfIA,
     });
-    expect(negado).toMatchObject({ ok: false, motivo: "conversa_nao_encontrada" });
+    expect(denied).toMatchObject({ ok: false, motivo: "conversa_nao_encontrada" });
     expect(alheio.updates).toEqual([]);
   });
 
-  it("conversa ENCERRADA recusa", async () => {
+  it("conversation CLOSED refuses", async () => {
     for (const status of ["closed", "archived"]) {
-      const fake = clienteFake({
-        conversations: [conversa({ status })],
-        attendant_sectors: setores(),
+      const fake = customerFake({
+        conversations: [conversation({ status })],
+        attendant_sectors: sectors(),
       });
       const r = await definirSetorDaConversa({
         db: fake.client as never,
         organizationId: ORG,
-        conversationId: CONVERSA,
+        conversationId: CONVERSATION,
         sectorId: SETOR,
         origem: "ia",
-        ator: atorDaIA,
+        ator: actorOfIA,
       });
       expect(r).toMatchObject({ ok: false, motivo: "conversa_encerrada" });
       expect(fake.updates).toEqual([]);
     }
   });
 
-  it("setor escolhido por uma PESSOA não é sobrescrito pela IA sem opção explícita", async () => {
-    const fake = clienteFake({
+  it("sector chosen by a PERSON is not overwritten by AI without explicit choice", async () => {
+    const fake = customerFake({
       conversations: [
-        conversa({ sector_id: SETOR_ANTIGO, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "manual" } }),
+        conversation({ sector_id: SETOR_OLD, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "manual" } }),
       ],
-      attendant_sectors: setores(),
+      attendant_sectors: sectors(),
     });
     const r = await definirSetorDaConversa({
       db: fake.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: SETOR,
       origem: "ia",
-      ator: atorDaIA,
+      ator: actorOfIA,
     });
     expect(r).toMatchObject({ ok: false, motivo: "setor_manual_preservado" });
     expect(fake.updates).toEqual([]);
   });
 
-  it("com a opção explícita, a IA sobrescreve o setor manual e a marca vira `ia`", async () => {
-    const fake = clienteFake({
+  it("with the explicit option, the AI overwrites the manual sector and the mark becomes `ia`", async () => {
+    const fake = customerFake({
       conversations: [
-        conversa({ sector_id: SETOR_ANTIGO, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "manual" } }),
+        conversation({ sector_id: SETOR_OLD, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "manual" } }),
       ],
-      attendant_sectors: setores(),
+      attendant_sectors: sectors(),
     });
     const r = await definirSetorDaConversa({
       db: fake.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: SETOR,
       origem: "ia",
       sobrescreverSetorManual: true,
-      ator: atorDaIA,
+      ator: actorOfIA,
     });
-    expect(r).toMatchObject({ ok: true, de: SETOR_ANTIGO, para: SETOR });
+    expect(r).toMatchObject({ ok: true, de: SETOR_OLD, para: SETOR });
     expect(fake.updates[0]?.patch).toMatchObject({
       metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" },
     });
   });
 
-  it("setor SEM marca (gravado antes desta fatia) conta como manual", async () => {
-    const fake = clienteFake({
-      conversations: [conversa({ sector_id: SETOR_ANTIGO })],
-      attendant_sectors: setores(),
+  it("sector WITHOUT brand (recorded before this slice) counts as manual", async () => {
+    const fake = customerFake({
+      conversations: [conversation({ sector_id: SETOR_OLD })],
+      attendant_sectors: sectors(),
     });
     const r = await definirSetorDaConversa({
       db: fake.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: SETOR,
       origem: "automacao",
       ator: { tipo: "automacao", id: "rule-1" },
@@ -306,83 +306,83 @@ describe("a régua do setor: o que ela grava e o que ela recusa", () => {
     expect(r).toMatchObject({ ok: false, motivo: "setor_manual_preservado" });
   });
 
-  it("a IA reclassifica o que ELA MESMA gravou (a triagem erra e volta atrás)", async () => {
-    const fake = clienteFake({
+  it("the AI reclassifies what IT ITSELF recorded (the screening makes mistakes and goes back)", async () => {
+    const fake = customerFake({
       conversations: [
-        conversa({ sector_id: SETOR_ANTIGO, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } }),
+        conversation({ sector_id: SETOR_OLD, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } }),
       ],
-      attendant_sectors: setores(),
+      attendant_sectors: sectors(),
     });
     const r = await definirSetorDaConversa({
       db: fake.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: SETOR,
       origem: "ia",
-      ator: atorDaIA,
+      ator: actorOfIA,
     });
     expect(r).toMatchObject({ ok: true, mudou: true });
   });
 
-  it("é idempotente: repetir o mesmo setor não grava nem audita de novo", async () => {
-    const fake = clienteFake({
-      conversations: [conversa({ sector_id: SETOR, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } })],
-      attendant_sectors: setores(),
+  it("is idempotent: repeating the same sector does not record or audit again", async () => {
+    const fake = customerFake({
+      conversations: [conversation({ sector_id: SETOR, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } })],
+      attendant_sectors: sectors(),
     });
     const r = await definirSetorDaConversa({
       db: fake.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: SETOR,
       origem: "ia",
-      ator: atorDaIA,
+      ator: actorOfIA,
     });
     expect(r).toMatchObject({ ok: true, mudou: false });
     expect(fake.updates).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("a IA não LIMPA o setor: nulo pela IA é recusado, não gravado", async () => {
-    const fake = clienteFake({
-      conversations: [conversa({ sector_id: SETOR_ANTIGO })],
-      attendant_sectors: setores(),
+  it("AI does not CLEAR sector: null by AI is rejected, not written", async () => {
+    const fake = customerFake({
+      conversations: [conversation({ sector_id: SETOR_OLD })],
+      attendant_sectors: sectors(),
     });
     const r = await definirSetorDaConversa({
       db: fake.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: null,
       origem: "ia",
-      ator: atorDaIA,
+      ator: actorOfIA,
     });
     expect(r).toMatchObject({ ok: false, motivo: "limpeza_nao_permitida" });
     expect(fake.updates).toEqual([]);
   });
 
-  it("módulo `setores` desligado recusa antes de tocar na conversa", async () => {
+  it("module `setores` off refuses before touching the conversation", async () => {
     vi.mocked(moduloLigado).mockResolvedValue(false);
-    const fake = clienteFake({ conversations: [conversa()], attendant_sectors: setores() });
+    const fake = customerFake({ conversations: [conversation()], attendant_sectors: sectors() });
     const r = await definirSetorDaConversa({
       db: fake.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: SETOR,
       origem: "ia",
-      ator: atorDaIA,
+      ator: actorOfIA,
     });
     expect(r).toMatchObject({ ok: false, motivo: "setores_desligados" });
     expect(fake.tabelasTocadas).toEqual([]);
   });
 
-  it("a rota humana (origem manual) audita mesmo quando o setor não mudou", async () => {
-    const fake = clienteFake({
-      conversations: [conversa({ sector_id: SETOR })],
-      attendant_sectors: setores(),
+  it("the human route (manual source) audits even when the industry has not changed", async () => {
+    const fake = customerFake({
+      conversations: [conversation({ sector_id: SETOR })],
+      attendant_sectors: sectors(),
     });
     const r = await definirSetorDaConversa({
       db: fake.client as never,
       organizationId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       sectorId: SETOR,
       origem: "manual",
       ator: { tipo: "user", userId: "user-1" },
@@ -392,54 +392,54 @@ describe("a régua do setor: o que ela grava e o que ela recusa", () => {
   });
 });
 
-describe("a precedência, como função pura", () => {
-  it("origem gravada: marca manda; setor sem marca conta como manual; sem setor é livre", () => {
+describe("precedence, as a pure function", () => {
+  it("recorded origin: manda brand; sector without brand counts as manual; no sector is free", () => {
     expect(origemGravada({ sector_id: SETOR, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } })).toBe("ia");
     expect(origemGravada({ sector_id: SETOR, metadata: {} })).toBe("manual");
     expect(origemGravada({ sector_id: null, metadata: {} })).toBeNull();
-    // Marca desconhecida não vira passe livre.
+
     expect(origemGravada({ sector_id: SETOR, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "outro" } })).toBe(
       "manual",
     );
   });
 
-  it("gente sempre sobrescreve; a IA só com a opção ligada ou sobre o que ela mesma gravou", () => {
-    const manual = { sector_id: SETOR_ANTIGO, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "manual" } };
+  it("people always overwrite; the AI only with the option turned on or on what it itself recorded", () => {
+    const manual = { sector_id: SETOR_OLD, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "manual" } };
     expect(podeSobrescreverSetorManual(manual, "manual", false)).toBe(true);
     expect(podeSobrescreverSetorManual(manual, "ia", false)).toBe(false);
     expect(podeSobrescreverSetorManual(manual, "ia", true)).toBe(true);
     expect(
-      podeSobrescreverSetorManual({ sector_id: SETOR_ANTIGO, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } }, "automacao", false),
+      podeSobrescreverSetorManual({ sector_id: SETOR_OLD, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "ia" } }, "automacao", false),
     ).toBe(true);
     expect(podeSobrescreverSetorManual({ sector_id: null, metadata: {} }, "ia", false)).toBe(true);
   });
 });
 
-describe("GREEN na borda: o caminho existe e está registrado", () => {
-  it("a ferramenta da IA aparece na lista de ferramentas do servidor", () => {
-    // Espelho do RED medido contra `origin/main`: lá o nome não está na lista.
+describe("GREEN at the edge: the path exists and is registered", () => {
+  it("the AI tool appears in the server tools list", () => {
+
     expect(allTools.map((t) => t.name)).toContain("crm_set_conversation_sector");
   });
 
-  it("o schema das regras aceita `define_sector` — e exige um setor", () => {
-    // Espelho do RED: em `origin/main` o mesmo parse devolve `success: false`.
+  it("the rules schema accepts `define_sector` — and requires a sector", () => {
+
     expect(actionSchema.safeParse({ type: "define_sector", config: { sector_id: SETOR } }).success).toBe(
       true,
     );
     expect(actionSchema.safeParse({ type: "define_sector", config: {} }).success).toBe(false);
-    // Sem setor não existe destino: a regra não pode ser salva apontando para nada.
+
     expect(actionSchema.safeParse({ type: "define_sector", config: { sector_id: "nao-e-uuid" } }).success).toBe(
       false,
     );
   });
 
-  it("o catálogo descreve a ferramenta e a prende ao módulo `setores`", () => {
-    const entrada = TOOL_CATALOG.find((t) => t.name === "crm_set_conversation_sector");
-    expect(entrada).toMatchObject({ modulo: "setores", category: "write" });
+  it("the catalog describes the tool and attaches it to the `setores` module", () => {
+    const entry = TOOL_CATALOG.find((t) => t.name === "crm_set_conversation_sector");
+    expect(entry).toMatchObject({ modulo: "setores", category: "write" });
   });
 });
 
-function ctxDaTool(fake: Fake): McpContext {
+function ctxOfTool(fake: Fake): McpContext {
   return {
     organizationId: ORG,
     role: "agent",
@@ -450,19 +450,19 @@ function ctxDaTool(fake: Fake): McpContext {
   };
 }
 
-describe("ferramenta da IA: crm_set_conversation_sector", () => {
-  it("grava a fila e devolve de onde para onde", async () => {
-    const fake = clienteFake({
-      conversations: [conversa({ sector_id: null })],
-      attendant_sectors: setores(),
+describe("AI tool: crm_set_conversation_sector", () => {
+  it("records the queue and returns it from where to where", async () => {
+    const fake = customerFake({
+      conversations: [conversation({ sector_id: null })],
+      attendant_sectors: sectors(),
     });
     const r = (await crmSetConversationSector.handler(
-      { conversation_id: CONVERSA, sector_id: SETOR },
-      ctxDaTool(fake),
+      { conversation_id: CONVERSATION, sector_id: SETOR },
+      ctxOfTool(fake),
     )) as Record<string, unknown>;
 
     expect(r).toMatchObject({
-      conversation_id: CONVERSA,
+      conversation_id: CONVERSATION,
       sector_id: SETOR,
       previous_sector_id: null,
       changed: true,
@@ -476,51 +476,51 @@ describe("ferramenta da IA: crm_set_conversation_sector", () => {
     );
   });
 
-  it("recusa com CÓDIGO nomeado — nunca 200 mudo", async () => {
-    const semSetor = clienteFake({ conversations: [conversa()], attendant_sectors: setores() });
+  it("refuse with named CODE — never 200 mute", async () => {
+    const withoutSetor = customerFake({ conversations: [conversation()], attendant_sectors: sectors() });
     await expect(
       crmSetConversationSector.handler(
-        { conversation_id: CONVERSA, sector_id: "99999999-9999-4999-8999-999999999999" },
-        ctxDaTool(semSetor),
+        { conversation_id: CONVERSATION, sector_id: "99999999-9999-4999-8999-999999999999" },
+        ctxOfTool(withoutSetor),
       ),
     ).rejects.toThrow("sector_not_found");
 
-    const encerrada = clienteFake({
-      conversations: [conversa({ status: "closed" })],
-      attendant_sectors: setores(),
+    const closed = customerFake({
+      conversations: [conversation({ status: "closed" })],
+      attendant_sectors: sectors(),
     });
     await expect(
-      crmSetConversationSector.handler({ conversation_id: CONVERSA, sector_id: SETOR }, ctxDaTool(encerrada)),
+      crmSetConversationSector.handler({ conversation_id: CONVERSATION, sector_id: SETOR }, ctxOfTool(closed)),
     ).rejects.toThrow("conversation_closed");
 
-    const manual = clienteFake({
+    const manual = customerFake({
       conversations: [
-        conversa({ sector_id: SETOR_ANTIGO, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "manual" } }),
+        conversation({ sector_id: SETOR_OLD, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "manual" } }),
       ],
-      attendant_sectors: setores(),
+      attendant_sectors: sectors(),
     });
     await expect(
-      crmSetConversationSector.handler({ conversation_id: CONVERSA, sector_id: SETOR }, ctxDaTool(manual)),
+      crmSetConversationSector.handler({ conversation_id: CONVERSATION, sector_id: SETOR }, ctxOfTool(manual)),
     ).rejects.toThrow("sector_set_manually");
 
-    const alheia = clienteFake({
-      conversations: [conversa({ organization_id: OUTRA_ORG })],
-      attendant_sectors: setores(),
+    const alheia = customerFake({
+      conversations: [conversation({ organization_id: OTHER_ORG })],
+      attendant_sectors: sectors(),
     });
     await expect(
-      crmSetConversationSector.handler({ conversation_id: CONVERSA, sector_id: SETOR }, ctxDaTool(alheia)),
+      crmSetConversationSector.handler({ conversation_id: CONVERSATION, sector_id: SETOR }, ctxOfTool(alheia)),
     ).rejects.toThrow("conversation_not_found");
   });
 
-  it("a ferramenta exige papel `agent` e escopo de escrita", () => {
+  it("tool requires `agent` paper and writing scope", () => {
     expect(crmSetConversationSector.requiresRole).toBe("agent");
     expect(crmSetConversationSector.requiresScope).toBe("mcp:write");
   });
 });
 
-function ctxDaAcao(
+function ctxOfAction(
   fake: Fake,
-  opcoes: { conversationId?: string; contactId?: string } = {},
+  options: { conversationId?: string; contactId?: string } = {},
 ): ActionCtx {
   return {
     admin: fake.client as never,
@@ -535,29 +535,29 @@ function ctxDaAcao(
       entity_kind: "message",
       entity_id: "msg-1",
       payload: {
-        ...(opcoes.conversationId ? { conversation_id: opcoes.conversationId } : {}),
-        ...(opcoes.contactId ? { contact_id: opcoes.contactId } : {}),
+        ...(options.conversationId ? { conversation_id: options.conversationId } : {}),
+        ...(options.contactId ? { contact_id: options.contactId } : {}),
       },
       metadata: {},
       consumed_by: [],
       attempts: 0,
     },
-    context: opcoes.contactId ? { contact: { id: opcoes.contactId } } : {},
+    context: options.contactId ? { contact: { id: options.contactId } } : {},
   };
 }
 
-describe("ação de automação: define_sector", () => {
-  it("classifica a conversa do EVENTO e audita como automação", async () => {
-    const fake = clienteFake({ conversations: [conversa()], attendant_sectors: setores() });
+describe("automation action: define_sector", () => {
+  it("classifies EVENT conversation and audits as automation", async () => {
+    const fake = customerFake({ conversations: [conversation()], attendant_sectors: sectors() });
     const r = await getAction("define_sector")!.execute(
-      ctxDaAcao(fake, { conversationId: CONVERSA, contactId: "contato-1" }),
+      ctxOfAction(fake, { conversationId: CONVERSATION, contactId: "contato-1" }),
       { sector_id: SETOR },
     );
 
     expect(r).toMatchObject({
       type: "define_sector",
       status: "success",
-      detail: expect.objectContaining({ conversa_id: CONVERSA, conversa_de: "evento", para: SETOR }),
+      detail: expect.objectContaining({ conversa_id: CONVERSATION, conversa_de: "evento", para: SETOR }),
     });
     expect(fake.updates[0]?.patch).toMatchObject({ sector_id: SETOR });
     expect(audit).toHaveBeenCalledWith(
@@ -567,84 +567,84 @@ describe("ação de automação: define_sector", () => {
     );
   });
 
-  it("evento sem conversa (negócio) usa a conversa aberta do contato", async () => {
-    const fake = clienteFake({
-      conversations: [conversa({ contact_id: "contato-1", last_message_at: "2026-11-05T10:00:00Z" })],
-      attendant_sectors: setores(),
+  it("conversationless event (business) uses the contact's open conversation", async () => {
+    const fake = customerFake({
+      conversations: [conversation({ contact_id: "contato-1", last_message_at: "2026-11-05T10:00:00Z" })],
+      attendant_sectors: sectors(),
     });
-    const r = await getAction("define_sector")!.execute(ctxDaAcao(fake, { contactId: "contato-1" }), {
+    const r = await getAction("define_sector")!.execute(ctxOfAction(fake, { contactId: "contato-1" }), {
       sector_id: SETOR,
     });
     expect(r).toMatchObject({ status: "success", detail: expect.objectContaining({ conversa_de: "contato" }) });
     expect(fake.updates).toHaveLength(1);
   });
 
-  it("não entra em laço: a segunda execução do mesmo evento não grava nem audita", async () => {
-    const fake = clienteFake({
-      conversations: [conversa({ sector_id: SETOR, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "automacao" } })],
-      attendant_sectors: setores(),
+  it("does not enter a loop: the second execution of the same event does not record or audit", async () => {
+    const fake = customerFake({
+      conversations: [conversation({ sector_id: SETOR, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "automacao" } })],
+      attendant_sectors: sectors(),
     });
-    const r = await getAction("define_sector")!.execute(ctxDaAcao(fake, { conversationId: CONVERSA }), {
+    const r = await getAction("define_sector")!.execute(ctxOfAction(fake, { conversationId: CONVERSATION }), {
       sector_id: SETOR,
     });
     expect(r).toMatchObject({ status: "success", detail: expect.objectContaining({ mudou: false }) });
     expect(fake.updates).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
-    // E nenhuma linha de `event_log` foi tocada: o fake estoura se alguém tentar.
+
     expect(fake.tabelasTocadas).not.toContain("event_log");
   });
 
-  it("mudar setor não é gatilho de automação", () => {
-    const gatilhos = Object.keys(ENTIDADE_ESPERADA_POR_GATILHO);
-    expect(gatilhos.filter((gatilho) => gatilho.startsWith("conversation."))).toEqual([]);
-    expect(gatilhos).not.toContain("conversation.sector_changed");
+  it("Changing the sector is not an automation trigger", () => {
+    const triggers = Object.keys(ENTIDADE_ESPERADA_POR_GATILHO);
+    expect(triggers.filter((trigger) => trigger.startsWith("conversation."))).toEqual([]);
+    expect(triggers).not.toContain("conversation.sector_changed");
   });
 
-  it("sem setor configurado, falha nomeada (regra quebrada não passa calada)", async () => {
-    const fake = clienteFake({ conversations: [conversa()], attendant_sectors: setores() });
-    const r = await getAction("define_sector")!.execute(ctxDaAcao(fake, { conversationId: CONVERSA }), {});
+  it("no sector configured, named failure (broken rule does not pass silently)", async () => {
+    const fake = customerFake({ conversations: [conversation()], attendant_sectors: sectors() });
+    const r = await getAction("define_sector")!.execute(ctxOfAction(fake, { conversationId: CONVERSATION }), {});
     expect(r).toMatchObject({ status: "failed", error: "sector_id_ausente" });
     expect(fake.updates).toEqual([]);
   });
 
-  it("sem conversa para classificar, é ignorada com motivo — não inventa alvo", async () => {
-    const fake = clienteFake({ conversations: [], attendant_sectors: setores() });
-    const r = await getAction("define_sector")!.execute(ctxDaAcao(fake, { contactId: "contato-1" }), {
+  it("with no conversation to classify, it is ignored for good reason — it does not invent a target", async () => {
+    const fake = customerFake({ conversations: [], attendant_sectors: sectors() });
+    const r = await getAction("define_sector")!.execute(ctxOfAction(fake, { contactId: "contato-1" }), {
       sector_id: SETOR,
     });
     expect(r).toMatchObject({ status: "skipped", detail: { reason: "sem_conversa" } });
     expect(fake.updates).toEqual([]);
   });
 
-  it("setor inexistente e conversa encerrada chegam como recusa nomeada, e a frase é a do mapa traduzido", async () => {
-    const semSetor = clienteFake({ conversations: [conversa()], attendant_sectors: setores() });
-    const r1 = await getAction("define_sector")!.execute(ctxDaAcao(semSetor, { conversationId: CONVERSA }), {
+  it("non-existent sector and closed conversation arrive as a named refusal, and the phrase is that of the translated map", async () => {
+    const withoutSetor = customerFake({ conversations: [conversation()], attendant_sectors: sectors() });
+    const r1 = await getAction("define_sector")!.execute(ctxOfAction(withoutSetor, { conversationId: CONVERSATION }), {
       sector_id: "99999999-9999-4999-8999-999999999999",
     });
     expect(r1).toMatchObject({ status: "failed", error: "setor_inexistente" });
-    // Sem `explicacao`: na Atividade ela venceria MOTIVO_DA_PARADA, e a frase da
-    // régua não tem tradução — a tela em espanhol mostraria português.
+
+
     expect((r1.detail as { explicacao?: unknown }).explicacao).toBeUndefined();
 
-    const encerrada = clienteFake({
-      conversations: [conversa({ status: "closed" })],
-      attendant_sectors: setores(),
+    const closed = customerFake({
+      conversations: [conversation({ status: "closed" })],
+      attendant_sectors: sectors(),
     });
-    const r2 = await getAction("define_sector")!.execute(ctxDaAcao(encerrada, { conversationId: CONVERSA }), {
+    const r2 = await getAction("define_sector")!.execute(ctxOfAction(closed, { conversationId: CONVERSATION }), {
       sector_id: SETOR,
     });
     expect(r2).toMatchObject({ status: "failed", error: "conversa_encerrada" });
-    expect(encerrada.updates).toEqual([]);
+    expect(closed.updates).toEqual([]);
   });
 
-  it("com `sobrescrever_setor_manual` desligado, o setor de uma pessoa fica", async () => {
-    const fake = clienteFake({
+  it("with `sobrescrever_setor_manual` off, a person's sector is", async () => {
+    const fake = customerFake({
       conversations: [
-        conversa({ sector_id: SETOR_ANTIGO, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "manual" } }),
+        conversation({ sector_id: SETOR_OLD, metadata: { [CHAVE_DA_ORIGEM_DO_SETOR]: "manual" } }),
       ],
-      attendant_sectors: setores(),
+      attendant_sectors: sectors(),
     });
-    const r = await getAction("define_sector")!.execute(ctxDaAcao(fake, { conversationId: CONVERSA }), {
+    const r = await getAction("define_sector")!.execute(ctxOfAction(fake, { conversationId: CONVERSATION }), {
       sector_id: SETOR,
     });
     expect(r).toMatchObject({ status: "failed", error: "setor_manual_preservado" });

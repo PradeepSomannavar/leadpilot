@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const espiao = vi.hoisted(() => ({
+const spy = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   del: vi.fn(),
@@ -10,11 +10,11 @@ const espiao = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api/client", () => ({
-  apiClient: { get: espiao.get, post: espiao.post, delete: espiao.del },
+  apiClient: { get: spy.get, post: spy.post, delete: spy.del },
 }));
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
-  useRealtimeChannel: (opcoes: { onChange?: (p: unknown) => void }) => {
-    espiao.onChange = opcoes.onChange ?? null;
+  useRealtimeChannel: (options: { onChange?: (p: unknown) => void }) => {
+    spy.onChange = options.onChange ?? null;
     return { status: "SUBSCRIBED" };
   },
 }));
@@ -33,46 +33,46 @@ import { RECONCILIAR_CHAMADA_MS, useVoiceCallSession } from "@/hooks/voice/useVo
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const EU = "22222222-2222-4222-8222-222222222222";
-const CHAMADA = "33333333-3333-4333-8333-333333333333";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
+const CALL = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
 
-interface ConexaoFalsa {
+interface ConnectionFalse {
   connectionState: RTCPeerConnectionState;
   onconnectionstatechange: (() => void) | null;
   fechada: boolean;
 }
-let conexoes: ConexaoFalsa[] = [];
-let trilhas: Array<{ stop: ReturnType<typeof vi.fn> }> = [];
-/** Quando definido, `getUserMedia` fica pendente até o teste chamar. */
-let liberarMicrofone: (() => void) | null = null;
-let microfoneAdiado = false;
+let connections: ConnectionFalse[] = [];
+let trails: Array<{ stop: ReturnType<typeof vi.fn> }> = [];
 
-function instalarDublesDoNavegador() {
-  conexoes = [];
-  trilhas = [];
-  liberarMicrofone = null;
-  microfoneAdiado = false;
+let releaseMicrophone: (() => void) | null = null;
+let microphonePostponed = false;
+
+function installDublesDoBrowser() {
+  connections = [];
+  trails = [];
+  releaseMicrophone = null;
+  microphonePostponed = false;
 
   Object.defineProperty(globalThis.navigator, "mediaDevices", {
     configurable: true,
     value: {
       getUserMedia: vi.fn(async () => {
-        const trilha = { stop: vi.fn(), enabled: true };
-        trilhas.push(trilha);
-        if (microfoneAdiado) await new Promise<void>((r) => (liberarMicrofone = r));
-        return { getTracks: () => [trilha], getAudioTracks: () => [trilha] };
+        const trail = { stop: vi.fn(), enabled: true };
+        trails.push(trail);
+        if (microphonePostponed) await new Promise<void>((r) => (releaseMicrophone = r));
+        return { getTracks: () => [trail], getAudioTracks: () => [trail] };
       }),
     },
   });
 
-  class RTCPeerConnectionFalsa {
+  class RTCPeerConnectionFalse {
     connectionState: RTCPeerConnectionState = "new";
     iceGatheringState: RTCIceGatheringState = "complete";
     localDescription = { sdp: "v=0 oferta" };
     onconnectionstatechange: (() => void) | null = null;
     fechada = false;
     constructor() {
-      conexoes.push(this as unknown as ConexaoFalsa);
+      connections.push(this as unknown as ConnectionFalse);
     }
     createDataChannel(label: string) {
       return { label, readyState: "connecting", binaryType: "blob", onopen: null, onmessage: null, send: vi.fn(), close: vi.fn() };
@@ -88,12 +88,12 @@ function instalarDublesDoNavegador() {
       this.fechada = true;
     }
   }
-  class AudioWorkletNodeFalso {
+  class AudioWorkletNodeFalse {
     port = { onmessage: null, postMessage: vi.fn() };
     connect() {}
     disconnect() {}
   }
-  class AudioContextFalso {
+  class AudioContextFalse {
     destination = {};
     audioWorklet = { addModule: vi.fn(async () => {}) };
     async resume() {}
@@ -105,17 +105,17 @@ function instalarDublesDoNavegador() {
       return { stream: {} };
     }
   }
-  vi.stubGlobal("RTCPeerConnection", RTCPeerConnectionFalsa);
-  vi.stubGlobal("AudioWorkletNode", AudioWorkletNodeFalso);
-  vi.stubGlobal("AudioContext", AudioContextFalso);
+  vi.stubGlobal("RTCPeerConnection", RTCPeerConnectionFalse);
+  vi.stubGlobal("AudioWorkletNode", AudioWorkletNodeFalse);
+  vi.stubGlobal("AudioContext", AudioContextFalse);
   (globalThis as unknown as { window: Record<string, unknown> }).window.AudioContext =
-    AudioContextFalso as unknown as typeof AudioContext;
+    AudioContextFalse as unknown as typeof AudioContext;
 }
 
-function linha(over: Record<string, unknown> = {}) {
+function rowLocal(over: Record<string, unknown> = {}) {
   return {
-    id: CHAMADA,
-    contact_id: CONTATO,
+    id: CALL,
+    contact_id: CONTACT,
     direction: "outbound",
     peer_phone: "553198966398",
     status: "ringing",
@@ -128,7 +128,7 @@ function linha(over: Record<string, unknown> = {}) {
   };
 }
 
-const conectada = () => linha({ status: "connected", answered_at: new Date().toISOString() });
+const connected = () => rowLocal({ status: "connected", answered_at: new Date().toISOString() });
 
 async function assentar(voltas = 12) {
   for (let i = 0; i < voltas; i++) {
@@ -138,15 +138,15 @@ async function assentar(voltas = 12) {
   }
 }
 
-function postsDeMidia() {
-  return espiao.post.mock.calls.filter((c) => String(c[0]).endsWith("/webrtc"));
+function postsOfMedia() {
+  return spy.post.mock.calls.filter((c) => String(c[0]).endsWith("/webrtc"));
 }
 
-async function montar() {
+async function build() {
   const ref = { current: null };
   const user = { id: EU, email: "q@e.com", full_name: "Q", avatar_url: null, is_platform_admin: false, idioma: "en", organizations: [] } as AuthUser;
   const activeOrg: ActiveOrg = { orgId: ORG, name: "Org", role: "agent" };
-  const vista = renderHook(() => useVoiceCallSession(ref), {
+  const view = renderHook(() => useVoiceCallSession(ref), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <AuthProvider user={user} activeOrg={activeOrg}>
         {children}
@@ -154,12 +154,12 @@ async function montar() {
     ),
   });
   await assentar();
-  return vista;
+  return view;
 }
 
-async function entregar(row: Record<string, unknown>) {
+async function deliver(row: Record<string, unknown>) {
   await act(async () => {
-    espiao.onChange?.({ new: row });
+    spy.onChange?.({ new: row });
   });
   await assentar();
 }
@@ -168,11 +168,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   window.sessionStorage.clear();
   vi.useFakeTimers();
-  instalarDublesDoNavegador();
-  espiao.get.mockResolvedValue({ data: [] });
-  espiao.del.mockResolvedValue(undefined);
-  espiao.post.mockImplementation(async (url: string) =>
-    String(url).endsWith("/webrtc") ? { data: { sdpAnswer: "v=0 resposta" } } : { data: linha() },
+  installDublesDoBrowser();
+  spy.get.mockResolvedValue({ data: [] });
+  spy.del.mockResolvedValue(undefined);
+  spy.post.mockImplementation(async (url: string) =>
+    String(url).endsWith("/webrtc") ? { data: { sdpAnswer: "v=0 resposta" } } : { data: rowLocal() },
   );
 });
 
@@ -181,207 +181,207 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("só a aba do gesto abre o áudio", () => {
-  it("OUTRA aba do mesmo usuário recebe 'connected' e NÃO troca a ponte — avisa", async () => {
-    // O incidente: esta aba não discou, mas a ligação é do mesmo usuário.
-    const { result } = await montar();
-    await entregar(conectada());
-    expect(postsDeMidia(), "abriu áudio numa aba que não discou — derruba a ponte da aba certa").toHaveLength(0);
-    expect(conexoes).toHaveLength(0);
+describe("only the gesture tab opens the audio", () => {
+  it("ANOTHER tab from the same user receives 'connected' and DOES NOT change the bridge - warns", async () => {
+
+    const { result } = await build();
+    await deliver(connected());
+    expect(postsOfMedia(), "abriu áudio numa aba que não discou — derruba a ponte da aba certa").toHaveLength(0);
+    expect(connections).toHaveLength(0);
     expect(result.current.midiaEmOutraAba).toBe(true);
   });
 
-  it("'Chamar' abre o áudio NO GESTO, ainda tocando, uma vez só — e o 'connected' não abre de novo", async () => {
-    const { result } = await montar();
+  it("'Call' opens the audio NO GESTO, still playing, just once — and 'connected' doesn't open again", async () => {
+    const { result } = await build();
     await act(async () => {
-      await result.current.startCall(CONTATO);
+      await result.current.startCall(CONTACT);
     });
     await assentar();
-    expect(postsDeMidia(), "o áudio não abriu no clique").toHaveLength(1);
-    // A troca carrega o id aleatório da aba — é a prova no audit em produção.
-    expect((postsDeMidia()[0]![1] as { aba?: string }).aba).toMatch(/^[0-9a-f-]{36}$/);
+    expect(postsOfMedia(), "o áudio não abriu no clique").toHaveLength(1);
 
-    await entregar(linha({ status: "ringing" }));
-    await entregar(conectada());
-    await entregar(conectada());
-    expect(postsDeMidia(), "dois 'connected' abriram duas pernas").toHaveLength(1);
+    expect((postsOfMedia()[0]![1] as { aba?: string }).aba).toMatch(/^[0-9a-f-]{36}$/);
+
+    await deliver(rowLocal({ status: "ringing" }));
+    await deliver(connected());
+    await deliver(connected());
+    expect(postsOfMedia(), "dois 'connected' abriram duas pernas").toHaveLength(1);
     expect(result.current.midiaEmOutraAba).toBe(false);
   });
 
-  it("recarregar no meio da ligação: a aba dona reabre uma vez, mesmo com dois 'connected' e o microfone pendente", async () => {
-    window.sessionStorage.setItem("voz:midia", CHAMADA);
-    microfoneAdiado = true;
-    await montar();
-    await entregar(conectada());
-    await entregar(conectada());
-    await act(async () => liberarMicrofone?.());
+  it("recharge in the middle of the call: the flap reopens once, even with two 'connected' and the microphone pending", async () => {
+    window.sessionStorage.setItem("voz:midia", CALL);
+    microphonePostponed = true;
+    await build();
+    await deliver(connected());
+    await deliver(connected());
+    await act(async () => releaseMicrophone?.());
     await assentar();
-    expect(postsDeMidia()).toHaveLength(1);
+    expect(postsOfMedia()).toHaveLength(1);
   });
 
-  it("troca de SDP que falha não entra em laço de novas tentativas", async () => {
-    window.sessionStorage.setItem("voz:midia", CHAMADA);
-    espiao.post.mockImplementation(async (url: string) => {
+  it("SDP exchange that fails does not enter a retry loop", async () => {
+    window.sessionStorage.setItem("voz:midia", CALL);
+    spy.post.mockImplementation(async (url: string) => {
       if (String(url).endsWith("/webrtc")) throw new Error("wacalls_502");
-      return { data: linha() };
+      return { data: rowLocal() };
     });
-    await montar();
-    await entregar(conectada());
-    await entregar(conectada());
-    await entregar(conectada());
-    expect(postsDeMidia()).toHaveLength(1);
+    await build();
+    await deliver(connected());
+    await deliver(connected());
+    await deliver(connected());
+    expect(postsOfMedia()).toHaveLength(1);
   });
 
-  it("'Ouvir aqui' traz o áudio para esta aba: uma troca nova, e o aviso some", async () => {
-    const { result } = await montar();
-    await entregar(conectada());
+  it("'Listen here' brings the audio to this tab: a new exchange, and the warning disappears", async () => {
+    const { result } = await build();
+    await deliver(connected());
     expect(result.current.midiaEmOutraAba).toBe(true);
     await act(async () => result.current.ouvirAqui());
     await assentar();
-    expect(postsDeMidia()).toHaveLength(1);
-    expect(window.sessionStorage.getItem("voz:midia")).toBe(CHAMADA);
+    expect(postsOfMedia()).toHaveLength(1);
+    expect(window.sessionStorage.getItem("voz:midia")).toBe(CALL);
     expect(result.current.midiaEmOutraAba).toBe(false);
   });
 
-  it("tentativa superada não pendura microfone nem manda oferta: a ligação acaba com o microfone pendente", async () => {
-    window.sessionStorage.setItem("voz:midia", CHAMADA);
-    microfoneAdiado = true;
-    await montar();
-    await entregar(conectada());
-    await entregar(linha({ status: "ended" }));
-    await act(async () => liberarMicrofone?.());
+  it("Successful attempt does not hang the microphone or send an offer: the call ends with the microphone pending", async () => {
+    window.sessionStorage.setItem("voz:midia", CALL);
+    microphonePostponed = true;
+    await build();
+    await deliver(connected());
+    await deliver(rowLocal({ status: "ended" }));
+    await act(async () => releaseMicrophone?.());
     await assentar();
-    expect(postsDeMidia(), "a tentativa morta ainda trocou SDP — derrubaria a ponte de outra").toHaveLength(0);
-    expect(trilhas.every((t) => t.stop.mock.calls.length > 0), "microfone ficou aceso").toBe(true);
-    expect(conexoes.every((c) => c.fechada)).toBe(true);
+    expect(postsOfMedia(), "a tentativa morta ainda trocou SDP — derrubaria a ponte de outra").toHaveLength(0);
+    expect(trails.every((t) => t.stop.mock.calls.length > 0), "microfone ficou aceso").toBe(true);
+    expect(connections.every((c) => c.fechada)).toBe(true);
   });
 
-  it("a tentativa superada não deixa restos: a PRÓXIMA ligação desta aba ainda abre o áudio", async () => {
-    window.sessionStorage.setItem("voz:midia", CHAMADA);
-    microfoneAdiado = true;
-    await montar();
-    await entregar(conectada());
-    await entregar(linha({ status: "ended" }));
-    await act(async () => liberarMicrofone?.());
+  it("the successful attempt leaves no remains: the NEXT call from this tab still opens the audio", async () => {
+    window.sessionStorage.setItem("voz:midia", CALL);
+    microphonePostponed = true;
+    await build();
+    await deliver(connected());
+    await deliver(rowLocal({ status: "ended" }));
+    await act(async () => releaseMicrophone?.());
     await assentar();
 
-    microfoneAdiado = false;
-    const SEGUNDA = "77777777-7777-4777-8777-777777777777";
-    window.sessionStorage.setItem("voz:midia", SEGUNDA);
-    await entregar(linha({ id: SEGUNDA, status: "connected", answered_at: new Date().toISOString() }));
-    expect(postsDeMidia().map((c) => String(c[0]))).toEqual([`/api/v1/voice/calls/${SEGUNDA}/webrtc`]);
+    microphonePostponed = false;
+    const SECOND = "77777777-7777-4777-8777-777777777777";
+    window.sessionStorage.setItem("voz:midia", SECOND);
+    await deliver(rowLocal({ id: SECOND, status: "connected", answered_at: new Date().toISOString() }));
+    expect(postsOfMedia().map((c) => String(c[0]))).toEqual([`/api/v1/voice/calls/${SECOND}/webrtc`]);
   });
 
-  it("microfone negado no clique: o painel diz que falhou e 'Tentar de novo' abre uma tentativa nova", async () => {
+  it("microphone denied on click: the panel says it failed and 'Try again' opens a new attempt", async () => {
     (navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       Object.assign(new Error("Permission denied"), { name: "NotAllowedError" }),
     );
-    const { result } = await montar();
+    const { result } = await build();
     await act(async () => {
-      await result.current.startCall(CONTATO);
+      await result.current.startCall(CONTACT);
     });
     await assentar();
     expect(result.current.estadoDaMidia).toBe("falhou");
-    await entregar(conectada());
+    await deliver(connected());
     expect(result.current.estadoDaMidia, "o 'connected' apagou o aviso de falha").toBe("falhou");
-    expect(postsDeMidia()).toHaveLength(0);
+    expect(postsOfMedia()).toHaveLength(0);
 
     await act(async () => result.current.ouvirAqui());
     await assentar();
-    expect(postsDeMidia()).toHaveLength(1);
+    expect(postsOfMedia()).toHaveLength(1);
     expect(result.current.estadoDaMidia).toBe("negociando");
   });
 
-  it("recarregar prefere a ligação marcada nesta aba, mesmo com outra mais nova na organização", async () => {
-    window.sessionStorage.setItem("voz:midia", CHAMADA);
-    const OUTRA = "88888888-8888-4888-8888-888888888888";
-    espiao.get.mockImplementation(async (url: string) =>
-      String(url).includes(`id=${CHAMADA}`)
-        ? { data: [conectada()] }
-        : { data: [linha({ id: OUTRA, status: "ringing", direction: "inbound", owner_user_id: null, created_by: null })] },
+  it("reload prefers the connection marked in this tab, even with a newer one in the organization", async () => {
+    window.sessionStorage.setItem("voz:midia", CALL);
+    const OTHER = "88888888-8888-4888-8888-888888888888";
+    spy.get.mockImplementation(async (url: string) =>
+      String(url).includes(`id=${CALL}`)
+        ? { data: [connected()] }
+        : { data: [rowLocal({ id: OTHER, status: "ringing", direction: "inbound", owner_user_id: null, created_by: null })] },
     );
-    const { result } = await montar();
-    expect(result.current.call?.id, "adotou a ligação mais nova da organização").toBe(CHAMADA);
-    expect(postsDeMidia().map((c) => String(c[0]))).toEqual([`/api/v1/voice/calls/${CHAMADA}/webrtc`]);
+    const { result } = await build();
+    expect(result.current.call?.id, "adotou a ligação mais nova da organização").toBe(CALL);
+    expect(postsOfMedia().map((c) => String(c[0]))).toEqual([`/api/v1/voice/calls/${CALL}/webrtc`]);
   });
 
-  it("a marca da aba é apagada quando a ligação que ela marcou acaba", async () => {
-    const { result } = await montar();
+  it("the tab mark is erased when the call it marked ends", async () => {
+    const { result } = await build();
     await act(async () => {
-      await result.current.startCall(CONTATO);
+      await result.current.startCall(CONTACT);
     });
     await assentar();
-    expect(window.sessionStorage.getItem("voz:midia")).toBe(CHAMADA);
-    await entregar(linha({ status: "ended" }));
+    expect(window.sessionStorage.getItem("voz:midia")).toBe(CALL);
+    await deliver(rowLocal({ status: "ended" }));
     expect(window.sessionStorage.getItem("voz:midia")).toBeNull();
   });
 });
 
-describe("o painel percebe o fim mesmo sem o aviso do tempo real", () => {
-  it("o 'ended' que não chegou: em até um intervalo, o servidor diz que acabou e o painel some", async () => {
-    window.sessionStorage.setItem("voz:midia", CHAMADA);
-    const { result } = await montar();
-    await entregar(conectada());
+describe("the panel notices the end even without the real time warning", () => {
+  it("the 'ended' that has not arrived: within an interval, the server says it is finished and the panel disappears", async () => {
+    window.sessionStorage.setItem("voz:midia", CALL);
+    const { result } = await build();
+    await deliver(connected());
     expect(result.current.call?.status).toBe("connected");
 
-    // Só as consultas DA CONFERÊNCIA contam: a carga da página, com a marca da
-    // aba, já busca pelo id — medir "alguma consulta com id" acertava por sorte.
-    espiao.get.mockClear();
-    espiao.get.mockResolvedValue({ data: [linha({ status: "ended" })] });
+
+
+    spy.get.mockClear();
+    spy.get.mockResolvedValue({ data: [rowLocal({ status: "ended" })] });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(RECONCILIAR_CHAMADA_MS);
     });
     await assentar();
     expect(result.current.call, "painel fantasma: o banco disse ended e a tela não soube").toBeNull();
-    // Pelo id: entre "as 5 mais recentes" a ligação sai da janela num escritório movimentado.
-    const daConferencia = espiao.get.mock.calls.map((c) => String(c[0]));
-    expect(daConferencia.length).toBeGreaterThan(0);
-    expect(daConferencia.every((u) => u.includes(`id=${CHAMADA}`)), daConferencia.join(" | ")).toBe(true);
-    expect(trilhas.every((t) => t.stop.mock.calls.length > 0)).toBe(true);
+
+    const ofCheck = spy.get.mock.calls.map((c) => String(c[0]));
+    expect(ofCheck.length).toBeGreaterThan(0);
+    expect(ofCheck.every((u) => u.includes(`id=${CALL}`)), ofCheck.join(" | ")).toBe(true);
+    expect(trails.every((t) => t.stop.mock.calls.length > 0)).toBe(true);
   });
 
-  it("o canal voltou ('reassinado'): confere na hora, sem esperar o intervalo", async () => {
-    const { result } = await montar();
-    await entregar(conectada());
-    espiao.get.mockClear();
-    espiao.get.mockResolvedValue({ data: [linha({ status: "ended" })] });
+  it("the channel is back ('resubscribed'): check it instantly, without waiting for the break", async () => {
+    const { result } = await build();
+    await deliver(connected());
+    spy.get.mockClear();
+    spy.get.mockResolvedValue({ data: [rowLocal({ status: "ended" })] });
     await act(async () => {
-      espiao.onChange?.({ tipo: "reassinado" });
+      spy.onChange?.({ tipo: "reassinado" });
     });
     await assentar();
-    expect(espiao.get).toHaveBeenCalledTimes(1);
+    expect(spy.get).toHaveBeenCalledTimes(1);
     expect(result.current.call).toBeNull();
   });
 
-  it("a conexão de áudio caiu: confere na hora — é a primeira notícia do fim", async () => {
-    window.sessionStorage.setItem("voz:midia", CHAMADA);
-    const { result } = await montar();
-    await entregar(conectada());
-    espiao.get.mockClear();
-    espiao.get.mockResolvedValue({ data: [linha({ status: "ended" })] });
+  it("the audio connection dropped: check it immediately — this is the first news of the end", async () => {
+    window.sessionStorage.setItem("voz:midia", CALL);
+    const { result } = await build();
+    await deliver(connected());
+    spy.get.mockClear();
+    spy.get.mockResolvedValue({ data: [rowLocal({ status: "ended" })] });
     await act(async () => {
-      const pc = conexoes.at(-1)!;
+      const pc = connections.at(-1)!;
       pc.connectionState = "closed";
       pc.onconnectionstatechange?.();
     });
     await assentar();
-    expect(espiao.get).toHaveBeenCalledTimes(1);
+    expect(spy.get).toHaveBeenCalledTimes(1);
     expect(result.current.call).toBeNull();
   });
 
-  it("leitura velha não ressuscita a ligação encerrada", async () => {
-    const { result } = await montar();
-    await entregar(conectada());
-    await entregar(linha({ status: "ended" }));
+  it("old reading does not resurrect the closed connection", async () => {
+    const { result } = await build();
+    await deliver(connected());
+    await deliver(rowLocal({ status: "ended" }));
     expect(result.current.call).toBeNull();
-    await entregar(conectada());
+    await deliver(connected());
     expect(result.current.call, "um evento atrasado trouxe o painel de volta").toBeNull();
   });
 
-  it("controle: leitura do servidor com status ANTERIOR não rebaixa a ligação", async () => {
-    const { result } = await montar();
-    await entregar(conectada());
-    espiao.get.mockResolvedValue({ data: [linha({ status: "ringing" })] });
+  it("control: reading from the server with PREVIOUS status does not downgrade the connection", async () => {
+    const { result } = await build();
+    await deliver(connected());
+    spy.get.mockResolvedValue({ data: [rowLocal({ status: "ringing" })] });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(RECONCILIAR_CHAMADA_MS);
     });
@@ -389,22 +389,22 @@ describe("o painel percebe o fim mesmo sem o aviso do tempo real", () => {
     expect(result.current.call?.status).toBe("connected");
   });
 
-  it("sem ligação, nenhuma consulta além do boot", async () => {
-    await montar();
-    const antes = espiao.get.mock.calls.length;
+  it("no connection, no query beyond boot", async () => {
+    await build();
+    const before = spy.get.mock.calls.length;
     await act(async () => {
       await vi.advanceTimersByTimeAsync(RECONCILIAR_CHAMADA_MS * 6);
     });
-    expect(espiao.get.mock.calls.length).toBe(antes);
+    expect(spy.get.mock.calls.length).toBe(before);
   });
 });
 
-describe("encerrar sai uma vez", () => {
-  it("dois cliques seguidos em encerrar mandam UM pedido", async () => {
+describe("close exits once", () => {
+  it("two consecutive clicks on close send ONE request", async () => {
     let responder!: () => void;
-    espiao.del.mockImplementation(() => new Promise<void>((r) => (responder = r)));
-    const { result } = await montar();
-    await entregar(conectada());
+    spy.del.mockImplementation(() => new Promise<void>((r) => (responder = r)));
+    const { result } = await build();
+    await deliver(connected());
     let a!: Promise<void>;
     let b!: Promise<void>;
     act(() => {
@@ -416,7 +416,7 @@ describe("encerrar sai uma vez", () => {
       responder();
       await Promise.all([a, b]);
     });
-    expect(espiao.del).toHaveBeenCalledTimes(1);
+    expect(spy.del).toHaveBeenCalledTimes(1);
     expect(result.current.call).toBeNull();
   });
 });

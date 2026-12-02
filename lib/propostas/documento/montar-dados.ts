@@ -9,7 +9,7 @@ export interface DadosDaPropostaParaDocumento {
   prazo_dias_uteis: number | null;
   valid_until: string | null;
   created_at: string;
-  /** O negócio de onde saem as variáveis `{{lead.<chave>}}` (#4533). */
+
   lead_id?: string | null;
 }
 
@@ -18,28 +18,22 @@ export interface ContatoParaDocumento {
   display_name: string | null;
 }
 
-function diasEntre(inicio: string, fim: string): number {
-  return Math.round((new Date(fim).getTime() - new Date(inicio).getTime()) / 86_400_000);
+function daysBetween(start: string, end: string): number {
+  return Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86_400_000);
 }
 
-/**
- * `{{approval.date}}` é a data em que o CLIENTE assina — ninguém a sabe no
- * envio.
- */
+
 export const LINHA_EM_BRANCO = "____/____/______";
 
-/**
- * Monta o objeto de dados que `renderizarDocumento` (M2) consome — spec §7
- * item 1:
- */
+
 export function montarDadosDoDocumento(
-  proposta: DadosDaPropostaParaDocumento,
-  contato: ContatoParaDocumento | null,
-  negocio?: Record<string, unknown> | null,
+  proposal: DadosDaPropostaParaDocumento,
+  contact: ContatoParaDocumento | null,
+  deal?: Record<string, unknown> | null,
 ): Record<string, unknown> {
   const briefing =
-    proposta.briefing_json && typeof proposta.briefing_json === "object" && !Array.isArray(proposta.briefing_json)
-      ? (proposta.briefing_json as Record<string, unknown>)
+    proposal.briefing_json && typeof proposal.briefing_json === "object" && !Array.isArray(proposal.briefing_json)
+      ? (proposal.briefing_json as Record<string, unknown>)
       : {};
   const briefingClient = (
     briefing.client && typeof briefing.client === "object" ? briefing.client : {}
@@ -50,31 +44,31 @@ export function montarDadosDoDocumento(
       : {}
   ) as Record<string, unknown>;
 
-  const nomeApresentavel = nomeDoContato(contato);
+  const nameDisplayable = nomeDoContato(contact);
   const company = (briefingClient.company as string | undefined) ?? null;
-  const nomeDoBriefing = (briefingClient.name as string | undefined) ?? null;
+  const nameOfBriefing = (briefingClient.name as string | undefined) ?? null;
 
-  const dados: Record<string, unknown> = {
+  const data: Record<string, unknown> = {
     ...briefing,
     numero: null,
     client: {
       ...briefingClient,
-      name: nomeApresentavel ?? nomeDoBriefing ?? null,
+      name: nameDisplayable ?? nameOfBriefing ?? null,
       company,
-      company_or_name: company ?? nomeApresentavel ?? nomeDoBriefing ?? null,
+      company_or_name: company ?? nameDisplayable ?? nameOfBriefing ?? null,
     },
-    investment: { total_formatted: formatCents(proposta.total_cents, proposta.moeda) },
-    schedule: { estimated_days: proposta.prazo_dias_uteis },
+    investment: { total_formatted: formatCents(proposal.total_cents, proposal.moeda) },
+    schedule: { estimated_days: proposal.prazo_dias_uteis },
     commercial_terms: {
       ...briefingCommercialTerms,
-      validity_days: proposta.valid_until ? diasEntre(proposta.created_at, proposta.valid_until) : null,
+      validity_days: proposal.valid_until ? daysBetween(proposal.created_at, proposal.valid_until) : null,
     },
     approval: { date: LINHA_EM_BRANCO },
   };
 
-  // O card vence o briefing: `{{lead.x}}` é fato do negócio, não algo que a IA
-  // escreveu na conversa.
-  if (negocio && Object.keys(negocio).length > 0) dados.lead = negocio;
 
-  return dados;
+
+  if (deal && Object.keys(deal).length > 0) data.lead = deal;
+
+  return data;
 }

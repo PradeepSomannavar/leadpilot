@@ -1,142 +1,136 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Linha = Record<string, unknown>;
-type Filtro = [string, unknown];
+type Filter = [string, unknown];
 
 export function bancoFalso(
-  opcoes: {
+  options: {
     sessao?: Linha | null;
     idem?: Map<string, Linha>;
-    /** Linhas de `contacts`: `{ phone_number, is_blocked, is_anonymized, is_personal }`. */
     contatos?: Linha[];
-    /** Linhas de `contact_phones`, com a ficha embutida em `contacts`, como o PostgREST devolve. */
     telefonesExtras?: Linha[];
-    /** Erro de leitura em `contacts`, para medir a falha fechada. */
     erroEmContatos?: { message: string };
-    /** Dígitos que a marca de apagamento reconhece: o que sobra de quem passou pela cascata. */
     apagados?: string[];
-    /** O que `fn_titular_apagado_a_pedido` responde, quando não é sim nem não. */
     respostaDaMarca?: { data: unknown; error: { message: string } | null };
   } = {},
 ) {
-  const idem = opcoes.idem ?? new Map<string, Linha>();
-  const contagem = { escritasEmCanais: 0 };
+  const same = options.idem ?? new Map<string, Linha>();
+  const count = { escritasEmCanais: 0 };
 
-  const casa = (l: Linha, filtros: Filtro[]) => filtros.every(([c, v]) => l[c] === v);
-  const chaveDe = (l: Linha) => `${String(l.endpoint)}|${String(l.key)}`;
+  const home = (l: Linha, filters: Filter[]) => filters.every(([c, v]) => l[c] === v);
+  const keyOf = (l: Linha) => `${String(l.endpoint)}|${String(l.key)}`;
 
-  const selecaoIdem = () => {
-    const filtros: Filtro[] = [];
-    let dentroDaJanela: Filtro | null = null;
+  const selectionSame = () => {
+    const filters: Filter[] = [];
+    let insideOfWindow: Filter | null = null;
     const b: Record<string, unknown> = {
       select: () => b,
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return b;
       },
       gt: (c: string, v: unknown) => {
-        dentroDaJanela = [c, v];
+        insideOfWindow = [c, v];
         return b;
       },
       maybeSingle: async () => {
-        const achada = [...idem.values()].find(
+        const found = [...same.values()].find(
           (l) =>
-            casa(l, filtros) &&
-            (dentroDaJanela === null ||
-              String(l[dentroDaJanela[0]]) > String(dentroDaJanela[1])),
+            home(l, filters) &&
+            (insideOfWindow === null ||
+              String(l[insideOfWindow[0]]) > String(insideOfWindow[1])),
         );
-        return { data: achada ?? null, error: null };
+        return { data: found ?? null, error: null };
       },
     };
     return b;
   };
 
-  const insercaoIdem = (linha: Linha) => {
-    const gravar = async () => {
-      if (idem.has(chaveDe(linha))) {
+  const insertionSame = (row: Linha) => {
+    const write = async () => {
+      if (same.has(keyOf(row))) {
         return { data: null, error: { code: "23505", message: "duplicate key value" } };
       }
-      idem.set(chaveDe(linha), { ...linha, id: `idem-${idem.size + 1}` });
+      same.set(keyOf(row), { ...row, id: `idem-${same.size + 1}` });
       return { data: null, error: null };
     };
     const b: Record<string, unknown> = {
       select: () => b,
-      maybeSingle: gravar,
-      then: (r?: (v: unknown) => unknown) => gravar().then(r ?? ((v: unknown) => v)),
+      maybeSingle: write,
+      then: (r?: (v: unknown) => unknown) => write().then(r ?? ((v: unknown) => v)),
     };
     return b;
   };
 
-  const atualizacaoIdem = (patch: Linha) => {
-    const filtros: Filtro[] = [];
-    const aplicar = () => {
-      const alvos = [...idem.values()].filter((l) => casa(l, filtros));
-      for (const alvo of alvos) Object.assign(alvo, patch);
+  const updateSame = (patch: Linha) => {
+    const filters: Filter[] = [];
+    const apply = () => {
+      const alvos = [...same.values()].filter((l) => home(l, filters));
+      for (const target of alvos) Object.assign(target, patch);
       return alvos;
     };
     const b: Record<string, unknown> = {
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return b;
       },
       select: () => b,
       maybeSingle: async () => {
-        const alvos = aplicar();
+        const alvos = apply();
         return { data: alvos[0] ? { id: alvos[0].id } : null, error: null };
       },
       then: (r?: (v: unknown) => unknown) => {
-        aplicar();
+        apply();
         return Promise.resolve({ data: null, error: null }).then(r ?? ((v: unknown) => v));
       },
     };
     return b;
   };
 
-  const selecaoSessao = () => {
+  const selectionSession = () => {
     const b: Record<string, unknown> = {
       select: () => b,
       eq: () => b,
-      maybeSingle: async () => ({ data: opcoes.sessao ?? null, error: null }),
+      maybeSingle: async () => ({ data: options.sessao ?? null, error: null }),
     };
     return b;
   };
 
-  const escritaProibida = () => {
-    contagem.escritasEmCanais += 1;
-    const resultado = { data: null, error: null };
+  const writeForbidden = () => {
+    count.escritasEmCanais += 1;
+    const result = { data: null, error: null };
     return {
-      select: () => ({ maybeSingle: async () => resultado }),
-      maybeSingle: async () => resultado,
-      then: (r?: (v: unknown) => unknown) => Promise.resolve(resultado).then(r ?? ((v: unknown) => v)),
+      select: () => ({ maybeSingle: async () => result }),
+      maybeSingle: async () => result,
+      then: (r?: (v: unknown) => unknown) => Promise.resolve(result).then(r ?? ((v: unknown) => v)),
     };
   };
 
-  /** Só o que o SELECT pediu: coluna esquecida chega `undefined`, como no PostgREST. */
-  const projetar = (linha: Linha, colunas: string): Linha => {
-    const embed = /(\w+):\w+\(([^)]*)\)/.exec(colunas);
-    const nomes = (lista: string) => lista.split(",").map((c) => c.trim()).filter(Boolean);
+  const projetar = (row: Linha, columns: string): Linha => {
+    const embed = /(\w+):\w+\(([^)]*)\)/.exec(columns);
+    const names = (list: string) => list.split(",").map((c) => c.trim()).filter(Boolean);
     const saida: Linha = {};
-    for (const coluna of nomes(colunas.replace(embed?.[0] ?? "", ""))) saida[coluna] = linha[coluna];
+    for (const column of names(columns.replace(embed?.[0] ?? "", ""))) saida[column] = row[column];
     if (embed) {
-      const ficha = linha[embed[1] as string] as Linha | null | undefined;
+      const ficha = row[embed[1] as string] as Linha | null | undefined;
       saida[embed[1] as string] = ficha
-        ? Object.fromEntries(nomes(embed[2] as string).map((c) => [c, ficha[c]]))
+        ? Object.fromEntries(names(embed[2] as string).map((c) => [c, ficha[c]]))
         : null;
     }
     return saida;
   };
 
-  const leituraDeContatos = (linhas: Linha[], erro: { message: string } | null) => (colunas: string) => {
-    let grafias: unknown[] = [];
+  const readingOfContacts = (rows: Linha[], error: { message: string } | null) => (columns: string) => {
+    let spellings: unknown[] = [];
     const b: Record<string, unknown> = {
       eq: () => b,
-      in: (_coluna: string, valores: unknown[]) => {
-        grafias = valores;
+      in: (columnLocal: string, values: unknown[]) => {
+        spellings = values;
         return b;
       },
       then: (r?: (v: unknown) => unknown) => {
-        const data = linhas.filter((l) => grafias.includes(l.phone_number)).map((l) => projetar(l, colunas));
-        return Promise.resolve(erro ? { data: null, error: erro } : { data, error: null }).then(
+        const date = rows.filter((l) => spellings.includes(l.phone_number)).map((l) => projetar(l, columns));
+        return Promise.resolve(error ? { data: null, error: error } : { data: date, error: null }).then(
           r ?? ((v: unknown) => v),
         );
       },
@@ -145,32 +139,32 @@ export function bancoFalso(
   };
 
   const db = {
-    rpc: async (funcao: string, args: { p_org: string; p_telefone: string; p_lid: null }) => {
-      if (funcao !== "fn_titular_apagado_a_pedido") throw new Error(`rpc inesperada: ${funcao}`);
+    rpc: async (functionValue: string, args: { p_org: string; p_telefone: string; p_lid: null }) => {
+      if (functionValue !== "fn_titular_apagado_a_pedido") throw new Error(`rpc inesperada: ${functionValue}`);
       return (
-        opcoes.respostaDaMarca ?? {
-          data: (opcoes.apagados ?? []).includes(args.p_telefone),
+        options.respostaDaMarca ?? {
+          data: (options.apagados ?? []).includes(args.p_telefone),
           error: null,
         }
       );
     },
-    from: (tabela: string) =>
-      tabela === "contacts"
-        ? { select: leituraDeContatos(opcoes.contatos ?? [], opcoes.erroEmContatos ?? null) }
-        : tabela === "contact_phones"
-          ? { select: leituraDeContatos(opcoes.telefonesExtras ?? [], null) }
-          : tabela === "idempotency_keys"
+    from: (table: string) =>
+      table === "contacts"
+        ? { select: readingOfContacts(options.contatos ?? [], options.erroEmContatos ?? null) }
+        : table === "contact_phones"
+          ? { select: readingOfContacts(options.telefonesExtras ?? [], null) }
+          : table === "idempotency_keys"
             ? {
-                select: () => selecaoIdem(),
-                insert: (linha: Linha) => insercaoIdem(linha),
-                update: (patch: Linha) => atualizacaoIdem(patch),
+                select: () => selectionSame(),
+                insert: (row: Linha) => insertionSame(row),
+                update: (patch: Linha) => updateSame(patch),
               }
             : {
-                select: () => selecaoSessao(),
-                insert: escritaProibida,
-                update: escritaProibida,
+                select: () => selectionSession(),
+                insert: writeForbidden,
+                update: writeForbidden,
               },
   };
 
-  return { db: db as unknown as SupabaseClient, contagem, idem };
+  return { db: db as unknown as SupabaseClient, contagem: count, idem: same };
 }

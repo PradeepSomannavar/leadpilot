@@ -8,7 +8,7 @@ export const BUCKET_DOS_SONS = "org-sounds";
 export const TIPOS_DE_SOM = ["venda", "pessoa"] as const;
 export type TipoDeSom = (typeof TIPOS_DE_SOM)[number];
 
-/** 1 MB: um efeito sonoro curto; o bucket recusa acima disso. */
+
 export const TAMANHO_MAXIMO_DO_SOM = 1024 * 1024;
 
 export const TIPOS_DE_AUDIO_ACEITOS = ["audio/mpeg", "audio/ogg", "audio/wav"] as const;
@@ -22,44 +22,44 @@ export const SOM_PADRAO: Record<TipoDeSom, SoundId> = { venda: "success", pessoa
  * `Content-Type` que o navegador declarou (os dois são do cliente).
  */
 export function farejarAudio(bytes: Uint8Array): TipoDeAudio | null {
-  const ascii = (inicio: number, fim: number) => String.fromCharCode(...bytes.slice(inicio, fim));
+  const ascii = (start: number, end: number) => String.fromCharCode(...bytes.slice(start, end));
   if (bytes.length < 12) return null;
   if (ascii(0, 3) === "ID3") return "audio/mpeg";
-  // Quadro MPEG sem cabeçalho ID3: sincronismo de 11 bits.
+
   if (bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0) return "audio/mpeg";
   if (ascii(0, 4) === "OggS") return "audio/ogg";
   if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WAVE") return "audio/wav";
   return null;
 }
 
-export function extensaoDoAudio(tipo: TipoDeAudio): string {
-  return tipo === "audio/mpeg" ? "mp3" : tipo === "audio/ogg" ? "ogg" : "wav";
+export function extensaoDoAudio(type: TipoDeAudio): string {
+  return type === "audio/mpeg" ? "mp3" : type === "audio/ogg" ? "ogg" : "wav";
 }
 
-/** Qual som um aviso da Central pede — `null` = aviso sem som próprio. */
-export function somDoAviso(aviso: { kind: string; ref_kind: string | null; title?: string | null }): TipoDeSom | null {
-  if (aviso.kind === "handoff") return "pessoa";
-  // A IA preparou uma proposta e só uma pessoa pode revisar e enviar: conferir
-  // o modelo, os itens e os preços é decisão de quem responde ao cliente.
-  if (aviso.kind === "proposta_pronta_para_revisao") return "pessoa";
-  if (ehAvisoDeEtapa(aviso)) return "venda";
-  // A IA ficou sem saldo no provedor (`espera-de-saldo.ts`): as respostas estão
-  // paradas até alguém recarregar — é o aviso que mais pede uma pessoa.
-  if (aviso.kind === "other" && aviso.ref_kind === "ai_provider_credential") return "pessoa";
+
+export function somDoAviso(notice: { kind: string; ref_kind: string | null; title?: string | null }): TipoDeSom | null {
+  if (notice.kind === "handoff") return "pessoa";
+
+
+  if (notice.kind === "proposta_pronta_para_revisao") return "pessoa";
+  if (ehAvisoDeEtapa(notice)) return "venda";
+
+
+  if (notice.kind === "other" && notice.ref_kind === "ai_provider_credential") return "pessoa";
   return null;
 }
 
-/** Os sons a tocar para os avisos que apareceram DESDE a última leitura. */
+
 export function sonsNovos(
-  vistos: ReadonlySet<string> | null,
-  avisos: ReadonlyArray<{ id: string; kind: string; ref_kind: string | null; title?: string | null }>,
+  seen: ReadonlySet<string> | null,
+  notices: ReadonlyArray<{ id: string; kind: string; ref_kind: string | null; title?: string | null }>,
 ): TipoDeSom[] {
-  if (vistos === null) return [];
-  const tipos = new Set<TipoDeSom>();
-  for (const a of avisos) {
-    if (vistos.has(a.id)) continue;
-    const som = somDoAviso(a);
-    if (som) tipos.add(som);
+  if (seen === null) return [];
+  const types = new Set<TipoDeSom>();
+  for (const a of notices) {
+    if (seen.has(a.id)) continue;
+    const sound = somDoAviso(a);
+    if (sound) types.add(sound);
   }
-  return [...tipos];
+  return [...types];
 }

@@ -1,4 +1,4 @@
-/** Duas decisões: instalação do módulo e habilitação explícita desta empresa. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ehOperante } from "@/lib/organizacao/operante";
@@ -11,7 +11,7 @@ export function cadenciasHabilitadas(settings: unknown): boolean {
     (value as { enabled?: unknown }).enabled === true;
 }
 
-/** Sem memo: desativar precisa impedir o próximo efeito do worker/pixel. */
+
 export async function cadenciasLigadas(db: SupabaseClient, orgId: string): Promise<boolean> {
   try {
   if (!(await moduloLigado(db, "cadencias"))) return false;

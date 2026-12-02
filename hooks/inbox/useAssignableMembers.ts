@@ -8,7 +8,6 @@ export interface AssignableMember {
   full_name: string | null;
 }
 
-/** G3-01: destinos válidos de transferência (membros ativos agent+ da org). */
 export function useAssignableMembers(enabled: boolean) {
   return useQuery({
     queryKey: ["team", "assignable"],

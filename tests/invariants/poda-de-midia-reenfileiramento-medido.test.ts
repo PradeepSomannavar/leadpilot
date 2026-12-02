@@ -3,56 +3,56 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { lastLine, sql } from "./gov-helpers";
 
 const ORG = "17390000-0000-4000-8000-000000000001";
-const CONTATO = "17390000-0000-4000-8000-000000000002";
-const SESSAO = "17390000-0000-4000-8000-000000000003";
-const CONVERSA = "17390000-0000-4000-8000-000000000004";
+const CONTACT = "17390000-0000-4000-8000-000000000002";
+const SESSION = "17390000-0000-4000-8000-000000000003";
+const CONVERSATION = "17390000-0000-4000-8000-000000000004";
 const MSG = "17390000-0000-4000-8000-000000000010";
 
-/** Caminho de mensagem: determinístico por mensagem (`storagePathFor`). */
-const MENSAGEM = `${ORG}/${CONVERSA}/reenfileirada.mp4`;
-/** Caminho de avatar: ESTÁVEL por contato, reaproveitado a cada refresh do cron. */
-const AVATAR_PULADO = `${ORG}/avatars/pulado.jpg`;
-const AVATAR_PENDENTE = `${ORG}/avatars/pendente.jpg`;
-const AVATAR_FALHO = `${ORG}/avatars/falho.jpg`;
-/** Linhas do expurgo: sem objeto no bucket, nunca entram no passo 2. */
-const VELHA = `${ORG}/avatars/expurgo-antigo.jpg`;
-const RECENTE = `${ORG}/avatars/expurgo-recente.jpg`;
-const PENDENTE_VELHA = `${ORG}/avatars/pendente-velha.jpg`;
 
-const conta = (q: string) => Number(lastLine(sql(q)));
-const naFila = (p: string) =>
-  conta(
+const MESSAGE = `${ORG}/${CONVERSATION}/reenfileirada.mp4`;
+
+const AVATAR_SKIPPED = `${ORG}/avatars/pulado.jpg`;
+const AVATAR_PENDING = `${ORG}/avatars/pendente.jpg`;
+const AVATAR_FALHO = `${ORG}/avatars/falho.jpg`;
+
+const OLD = `${ORG}/avatars/expurgo-antigo.jpg`;
+const RECENT = `${ORG}/avatars/expurgo-recente.jpg`;
+const PENDING_OLD = `${ORG}/avatars/pendente-velha.jpg`;
+
+const account = (q: string) => Number(lastLine(sql(q)));
+const inQueue = (p: string) =>
+  account(
     `select count(*) from storage_redaction_queue where bucket = 'whatsapp-media' and object_path = '${p}'`,
   );
-/** `status|attempts|processed_at|error_message` da linha do caminho. */
-const estado = (p: string) =>
+
+const state = (p: string) =>
   lastLine(
     sql(
       `select coalesce(status, 'NULA') || '|' || attempts || '|' || coalesce(processed_at::text, 'NULO') || '|' || coalesce(error_message, 'NULO')
          from storage_redaction_queue where bucket = 'whatsapp-media' and object_path = '${p}'`,
     ),
   );
-const rodar = () => JSON.parse(lastLine(sql(`select public.fn_enfileirar_midia_vencida(500)::text`)));
+const run = () => JSON.parse(lastLine(sql(`select public.fn_enfileirar_midia_vencida(500)::text`)));
 
-function objeto(nome: string, idadeDias: number): string {
+function object(name: string, ageDays: number): string {
   return `insert into storage.objects (bucket_id, name, metadata, created_at)
-          values ('whatsapp-media', '${nome}', '{"size": 1000}'::jsonb, now() - interval '${idadeDias} days');`;
+          values ('whatsapp-media', '${name}', '{"size": 1000}'::jsonb, now() - interval '${ageDays} days');`;
 }
 
-/** Linha já existente na fila, com o estado que se quer observar. */
-function linhaFila(
-  caminho: string,
+
+function rowQueue(
+  path: string,
   status: string,
   o: { attempts?: number; enqueuedDias?: number; processadaDias?: number | null; erro?: string | null } = {},
 ): string {
-  const processada =
+  const processed =
     o.processadaDias === undefined || o.processadaDias === null
       ? "null"
       : `now() - interval '${o.processadaDias} days'`;
-  const erro = o.erro === undefined || o.erro === null ? "null" : `'${o.erro}'`;
+  const error = o.erro === undefined || o.erro === null ? "null" : `'${o.erro}'`;
   return `insert into storage_redaction_queue (organization_id, bucket, object_path, status, attempts, enqueued_at, processed_at, error_message)
-          values ('${ORG}', 'whatsapp-media', '${caminho}', '${status}', ${o.attempts ?? 0},
-                  now() - interval '${o.enqueuedDias ?? 1} days', ${processada}, ${erro});`;
+          values ('${ORG}', 'whatsapp-media', '${path}', '${status}', ${o.attempts ?? 0},
+                  now() - interval '${o.enqueuedDias ?? 1} days', ${processed}, ${error});`;
 }
 
 beforeEach(() => {
@@ -68,78 +68,78 @@ beforeEach(() => {
       values ('${ORG}', 'org-midia-1739', 'Org Midia 1739 LTDA', 'Org Midia 1739', 60)
       on conflict (id) do update set media_retention_days = 60;
     insert into contacts (id, organization_id, name, phone_number)
-      values ('${CONTATO}', '${ORG}', 'Cliente', '+5511900001739');
+      values ('${CONTACT}', '${ORG}', 'Cliente', '+5511900001739');
     insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
-      values ('${SESSAO}', '${ORG}', 'midia-1739', 'WORKING', '\\x00'::bytea);
+      values ('${SESSION}', '${ORG}', 'midia-1739', 'WORKING', '\\x00'::bytea);
     insert into conversations (id, organization_id, contact_id, channel_session_id, status, is_group)
-      values ('${CONVERSA}', '${ORG}', '${CONTATO}', '${SESSAO}', 'open', false);
+      values ('${CONVERSATION}', '${ORG}', '${CONTACT}', '${SESSION}', 'open', false);
     insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
                           type, direction, status, body, sent_via, sent_at, created_at, media_storage_path)
-      values ('${MSG}', '${ORG}', '${CONVERSA}', '${SESSAO}', '${CONTATO}', 'video', 'inbound', 'delivered',
-              'a mensagem que já perdeu o arquivo', 'external_device', now() - interval '100 days', now() - interval '100 days', '${MENSAGEM}');
-    ${objeto(MENSAGEM, 100)}
+      values ('${MSG}', '${ORG}', '${CONVERSATION}', '${SESSION}', '${CONTACT}', 'video', 'inbound', 'delivered',
+              'a mensagem que já perdeu o arquivo', 'external_device', now() - interval '100 days', now() - interval '100 days', '${MESSAGE}');
+    ${object(MESSAGE, 100)}
   `);
 });
 
-describe("fn_enfileirar_midia_vencida — reenfileiramento (0434)", () => {
-  it("deleted reabre pela via da VENCIDA: o pedido novo volta a pending e a mensagem perde o arquivo", () => {
-    sql(linhaFila(MENSAGEM, "deleted", { attempts: 1, enqueuedDias: 40, processadaDias: 30 }));
+describe("fn_enfileirar_midia_vancida — requeuing (0434)", () => {
+  it("deleted reopens via VINIDA: the new request returns to pending and the message loses the file", () => {
+    sql(rowQueue(MESSAGE, "deleted", { attempts: 1, enqueuedDias: 40, processadaDias: 30 }));
 
-    const r = rodar();
+    const r = run();
 
     expect(r.vencidas).toBeGreaterThanOrEqual(1);
-    expect(naFila(MENSAGEM)).toBe(1);
-    expect(estado(MENSAGEM)).toBe("pending|0|NULO|NULO");
+    expect(inQueue(MESSAGE)).toBe(1);
+    expect(state(MESSAGE)).toBe("pending|0|NULO|NULO");
     expect(lastLine(sql(`select coalesce(media_storage_path, 'NULO') from messages where id = '${MSG}'`))).toBe("NULO");
   });
 
-  it("skipped reabre pela via do ÓRFÃO: o avatar reaproveitado volta para a fila", () => {
-    sql(objeto(AVATAR_PULADO, 50));
-    sql(linhaFila(AVATAR_PULADO, "skipped", { attempts: 1, enqueuedDias: 20, processadaDias: 20 }));
+  it("skipped reopens via ORPHÃO: the reused avatar returns to the queue", () => {
+    sql(object(AVATAR_SKIPPED, 50));
+    sql(rowQueue(AVATAR_SKIPPED, "skipped", { attempts: 1, enqueuedDias: 20, processadaDias: 20 }));
 
-    const r = rodar();
+    const r = run();
 
     expect(r.orfas).toBeGreaterThanOrEqual(1);
-    expect(naFila(AVATAR_PULADO)).toBe(1);
-    expect(estado(AVATAR_PULADO)).toBe("pending|0|NULO|NULO");
+    expect(inQueue(AVATAR_SKIPPED)).toBe(1);
+    expect(state(AVATAR_SKIPPED)).toBe("pending|0|NULO|NULO");
   });
 
-  it("pending e failed em curso não são tocados — o where do do update é a garantia", () => {
-    sql(objeto(AVATAR_PENDENTE, 50));
-    sql(objeto(AVATAR_FALHO, 50));
-    sql(linhaFila(AVATAR_PENDENTE, "pending", { attempts: 2, enqueuedDias: 2, erro: "storage_remove_failed" }));
-    sql(linhaFila(AVATAR_FALHO, "failed", { attempts: 3, enqueuedDias: 6, processadaDias: 4, erro: "storage_remove_failed" }));
+  it("pending and failed in progress are not touched — the where do of the update is the guarantee", () => {
+    sql(object(AVATAR_PENDING, 50));
+    sql(object(AVATAR_FALHO, 50));
+    sql(rowQueue(AVATAR_PENDING, "pending", { attempts: 2, enqueuedDias: 2, erro: "storage_remove_failed" }));
+    sql(rowQueue(AVATAR_FALHO, "failed", { attempts: 3, enqueuedDias: 6, processadaDias: 4, erro: "storage_remove_failed" }));
 
-    const r = rodar();
+    const r = run();
 
     expect(r).toEqual({ vencidas: 1, orfas: 0, expurgadas: 0 });
-    expect(estado(AVATAR_PENDENTE)).toBe("pending|2|NULO|storage_remove_failed");
-    expect(estado(AVATAR_FALHO)).toMatch(/^failed\|3\|[^N]/);
-    expect(estado(AVATAR_FALHO).endsWith("|storage_remove_failed")).toBe(true);
-    expect(naFila(AVATAR_PENDENTE)).toBe(1);
-    expect(naFila(AVATAR_FALHO)).toBe(1);
+    expect(state(AVATAR_PENDING)).toBe("pending|2|NULO|storage_remove_failed");
+    expect(state(AVATAR_FALHO)).toMatch(/^failed\|3\|[^N]/);
+    expect(state(AVATAR_FALHO).endsWith("|storage_remove_failed")).toBe(true);
+    expect(inQueue(AVATAR_PENDING)).toBe(1);
+    expect(inQueue(AVATAR_FALHO)).toBe(1);
   });
 
-  it("deleted com mais de 90 dias é expurgada; a recente e a pending antiga ficam", () => {
-    sql(linhaFila(VELHA, "deleted", { attempts: 1, enqueuedDias: 100, processadaDias: 100 }));
-    sql(linhaFila(RECENTE, "deleted", { attempts: 1, enqueuedDias: 10, processadaDias: 10 }));
-    sql(linhaFila(PENDENTE_VELHA, "pending", { attempts: 1, enqueuedDias: 200 }));
+  it("deleted with more than 90 days is purged; the recent and the old pending remain", () => {
+    sql(rowQueue(OLD, "deleted", { attempts: 1, enqueuedDias: 100, processadaDias: 100 }));
+    sql(rowQueue(RECENT, "deleted", { attempts: 1, enqueuedDias: 10, processadaDias: 10 }));
+    sql(rowQueue(PENDING_OLD, "pending", { attempts: 1, enqueuedDias: 200 }));
 
-    rodar();
+    run();
 
-    expect(naFila(VELHA)).toBe(0);
-    expect(naFila(RECENTE)).toBe(1);
-    expect(naFila(PENDENTE_VELHA)).toBe(1);
+    expect(inQueue(OLD)).toBe(0);
+    expect(inQueue(RECENT)).toBe(1);
+    expect(inQueue(PENDING_OLD)).toBe(1);
   });
 
-  it("a rodada seguinte continua idempotente: reabrir não enfileira duas vezes", () => {
-    sql(linhaFila(MENSAGEM, "deleted", { attempts: 1, enqueuedDias: 40, processadaDias: 30 }));
-    rodar();
+  it("the next round remains idempotent: reopen does not queue twice", () => {
+    sql(rowQueue(MESSAGE, "deleted", { attempts: 1, enqueuedDias: 40, processadaDias: 30 }));
+    run();
 
-    const segunda = rodar();
+    const second = run();
 
-    expect(segunda).toEqual({ vencidas: 0, orfas: 0, expurgadas: 0 });
-    expect(naFila(MENSAGEM)).toBe(1);
-    expect(estado(MENSAGEM)).toBe("pending|0|NULO|NULO");
+    expect(second).toEqual({ vencidas: 0, orfas: 0, expurgadas: 0 });
+    expect(inQueue(MESSAGE)).toBe(1);
+    expect(state(MESSAGE)).toBe("pending|0|NULO|NULO");
   });
 });

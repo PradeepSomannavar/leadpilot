@@ -17,34 +17,34 @@ const pool = new pg.Pool({
 });
 const db = pgComoSupabase(pool);
 
-/** A opção LIGADA, 30 dias — o cenário do GREEN. */
-const ORG_REABRE = "4076a000-0000-4000-8000-000000000001";
-/** Nenhuma opção gravada — o comportamento de HOJE, e o RED literal. */
-const ORG_PADRAO = "4076a000-0000-4000-8000-000000000002";
-/** Opção ligada, mas o funil já escolheu `novo_negocio` na retomada. */
-const ORG_RETOMA_NOVO = "4076a000-0000-4000-8000-000000000003";
-/** Outro tenant, com a MESMA pessoa como contato (mesmo telefone). */
-const ORG_VIZINHA = "4076a000-0000-4000-8000-000000000004";
 
-const CONVERSA = "4076a000-0000-4000-8000-00000000c001";
-const DONO = "4076a000-0000-4000-8000-00000000d001";
+const ORG_REOPENS = "4076a000-0000-4000-8000-000000000001";
 
-interface Funil {
+const ORG_DEFAULT = "4076a000-0000-4000-8000-000000000002";
+
+const ORG_RESUMES_NEW = "4076a000-0000-4000-8000-000000000003";
+
+const ORGNEIGHBOR = "4076a000-0000-4000-8000-000000000004";
+
+const CONVERSATION = "4076a000-0000-4000-8000-00000000c001";
+const OWNER = "4076a000-0000-4000-8000-00000000d001";
+
+interface pipeline {
   pipelineId: string;
-  /** Primeira etapa aberta — onde o card nasce. */
+
   entrada: string;
-  /** Segunda etapa aberta — de onde o card "morreu" nos casos abaixo. */
+
   meio: string;
-  /** A etapa de perda do funil. */
+
   perdido: string;
 }
 
-let funilReabre: Funil;
-let funilPadrao: Funil;
-let funilRetomaNovo: Funil;
-let funilVizinho: Funil;
+let pipelineReopens: pipeline;
+let pipelinePadrao: pipeline;
+let pipelineResumesNew: pipeline;
+let pipelineNeighbor: pipeline;
 
-async function criarOrg(id: string, slug: string): Promise<void> {
+async function createOrg(id: string, slug: string): Promise<void> {
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name)
      values ($1, $2, 'Reabertura LTDA', 'Reabertura') on conflict (id) do nothing`,
@@ -52,17 +52,17 @@ async function criarOrg(id: string, slug: string): Promise<void> {
   );
 }
 
-async function criarContato(org: string, nome: string, telefone: string): Promise<string> {
+async function createContact(org: string, name: string, phone: string): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, display_name, source, phone_number)
      values ($1, $2, 'whatsapp', $3) returning id`,
-    [org, nome, telefone],
+    [org, name, phone],
   );
   return rows[0]!.id;
 }
 
-/** O funil padrão que o trigger semeou + as etapas que os casos usam. */
-async function lerFunil(org: string): Promise<Funil> {
+
+async function readPipeline(org: string): Promise<pipeline> {
   const { rows: pipelines } = await pool.query<{ id: string }>(
     `select id from crm_pipelines
       where organization_id = $1 and is_default = true
@@ -70,43 +70,43 @@ async function lerFunil(org: string): Promise<Funil> {
     [org],
   );
   const pipelineId = pipelines[0]!.id;
-  const { rows: etapas } = await pool.query<{ id: string; is_lost: boolean }>(
+  const { rows: stages } = await pool.query<{ id: string; is_lost: boolean }>(
     `select id, is_lost from crm_stages
       where organization_id = $1 and pipeline_id = $2
       order by position asc`,
     [org, pipelineId],
   );
-  const abertas = etapas.filter((e) => !e.is_lost);
-  const perdido = etapas.find((e) => e.is_lost);
-  if (abertas.length < 2 || !perdido) {
+  const open = stages.filter((e) => !e.is_lost);
+  const lost = stages.find((e) => e.is_lost);
+  if (open.length < 2 || !lost) {
     throw new Error(`funil semeado de ${org} precisa de 2 etapas abertas e 1 de perda`);
   }
-  return { pipelineId, entrada: abertas[0]!.id, meio: abertas[1]!.id, perdido: perdido.id };
+  return { pipelineId, entrada: open[0]!.id, meio: open[1]!.id, perdido: lost.id };
 }
 
-/** A opção no jsonb do funil — a MESMA chave que a tela grava. */
-async function configurar(funil: Funil, settings: Record<string, unknown>): Promise<void> {
+
+async function configure(pipeline: pipeline, settings: Record<string, unknown>): Promise<void> {
   await pool.query(
     `update crm_pipelines set settings = coalesce(settings, '{}'::jsonb) || $2::jsonb where id = $1`,
-    [funil.pipelineId, JSON.stringify(settings)],
+    [pipeline.pipelineId, JSON.stringify(settings)],
   );
 }
 
-interface PerdidoDeTeste {
+interface LostOfTeste {
   org: string;
   contato: string;
-  funil: Funil;
-  /** `interval` do Postgres: '5 minutes', '20 days', '60 days'. */
+  funil: pipeline;
+
   quando: string;
   descricao?: string | null;
   campos?: Record<string, unknown>;
   motivo?: string;
-  /** Etapa de onde ele saiu — o `lost_from_stage_id` (migration 0426). */
+
   deEtapa?: string;
   dono?: string;
 }
 
-async function criarPerdido(p: PerdidoDeTeste): Promise<string> {
+async function createLost(p: LostOfTeste): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into crm_leads
        (organization_id, pipeline_id, stage_id, contact_id, title, status, lost_reason,
@@ -130,7 +130,7 @@ async function criarPerdido(p: PerdidoDeTeste): Promise<string> {
   return rows[0]!.id;
 }
 
-interface LinhaDoCard {
+interface rowOfCard {
   id: string;
   status: string;
   stage_id: string;
@@ -143,18 +143,18 @@ interface LinhaDoCard {
   assigned_at: Date | null;
 }
 
-async function cardsDoContato(contato: string): Promise<LinhaDoCard[]> {
-  const { rows } = await pool.query<LinhaDoCard>(
+async function cardsOfContact(contact: string): Promise<rowOfCard[]> {
+  const { rows } = await pool.query<rowOfCard>(
     `select id, status, stage_id, description, custom_fields, lost_reason, closed_at,
             lost_from_stage_id, owner_user_id, assigned_at
        from crm_leads where contact_id = $1 order by created_at asc`,
-    [contato],
+    [contact],
   );
   return rows;
 }
 
-async function cardPorId(id: string): Promise<LinhaDoCard> {
-  const { rows } = await pool.query<LinhaDoCard>(
+async function cardById(id: string): Promise<rowOfCard> {
+  const { rows } = await pool.query<rowOfCard>(
     `select id, status, stage_id, description, custom_fields, lost_reason, closed_at,
             lost_from_stage_id, owner_user_id, assigned_at
        from crm_leads where id = $1`,
@@ -163,239 +163,239 @@ async function cardPorId(id: string): Promise<LinhaDoCard> {
   return rows[0]!;
 }
 
-/** A mensagem chegou: é ESTE o chamador do nascimento do card. */
-async function mensagemChegou(org: string, contato: string, nome: string) {
+
+async function messageArrived(org: string, contact: string, name: string) {
   return garantirLeadDaConversa(db, {
     organizationId: org,
-    contactId: contato,
-    conversationId: CONVERSA,
-    nomeDoContato: nome,
+    contactId: contact,
+    conversationId: CONVERSATION,
+    nomeDoContato: name,
   });
 }
 
 beforeAll(async () => {
-  await criarOrg(ORG_REABRE, "org-4076-reabre");
-  await criarOrg(ORG_PADRAO, "org-4076-padrao");
-  await criarOrg(ORG_RETOMA_NOVO, "org-4076-retoma-novo");
-  await criarOrg(ORG_VIZINHA, "org-4076-vizinho");
+  await createOrg(ORG_REOPENS, "org-4076-reabre");
+  await createOrg(ORG_DEFAULT, "org-4076-padrao");
+  await createOrg(ORG_RESUMES_NEW, "org-4076-retoma-novo");
+  await createOrg(ORGNEIGHBOR, "org-4076-vizinho");
 
   await pool.query("insert into auth.users (id, email) values ($1, $2)", [
-    DONO,
+    OWNER,
     "dono-do-negocio@invariant.test",
   ]);
-  // Sem vínculo ativo, o gatilho de responsável recusa: "Responsável não é um
-  // atendente ativo desta organização". O dono do caso precisa ser atendente.
+
+
   await pool.query(
     `insert into user_organizations (user_id, organization_id, role, accepted_at)
      values ($1, $2, 'agent', now())`,
-    [DONO, ORG_REABRE],
+    [OWNER, ORG_REOPENS],
   );
 
-  funilReabre = await lerFunil(ORG_REABRE);
-  funilPadrao = await lerFunil(ORG_PADRAO);
-  funilRetomaNovo = await lerFunil(ORG_RETOMA_NOVO);
-  funilVizinho = await lerFunil(ORG_VIZINHA);
+  pipelineReopens = await readPipeline(ORG_REOPENS);
+  pipelinePadrao = await readPipeline(ORG_DEFAULT);
+  pipelineResumesNew = await readPipeline(ORG_RESUMES_NEW);
+  pipelineNeighbor = await readPipeline(ORGNEIGHBOR);
 
-  await configurar(funilReabre, { reabrir_perdido_dias: 30 });
-  await configurar(funilVizinho, { reabrir_perdido_dias: 30 });
-  await configurar(funilRetomaNovo, { reabrir_perdido_dias: 30, reabertura: "novo_negocio" });
-  // ORG_PADRAO não recebe nada: é o funil de todo mundo hoje.
+  await configure(pipelineReopens, { reabrir_perdido_dias: 30 });
+  await configure(pipelineNeighbor, { reabrir_perdido_dias: 30 });
+  await configure(pipelineResumesNew, { reabrir_perdido_dias: 30, reabertura: "novo_negocio" });
+
 });
 
 afterAll(async () => {
   await pool.end();
 });
 
-describe("#4076 · o perdido de minutos atrás volta a ser o MESMO card", () => {
-  it("GREEN · opção ligada: reabre o card perdido, mesmo id, histórico intacto, UM card", async () => {
-    const contato = await criarContato(ORG_REABRE, "Cliente Que Voltou", "+5511990000001");
-    const perdidoId = await criarPerdido({
-      org: ORG_REABRE,
-      contato,
-      funil: funilReabre,
+describe("#4076 · the one lost a few minutes ago is once again the SAME card", () => {
+  it("GREEN · option on: reopens lost card, same id, history intact, ONE card", async () => {
+    const contact = await createContact(ORG_REOPENS, "Cliente Que Voltou", "+5511990000001");
+    const lostId = await createLost({
+      org: ORG_REOPENS,
+      contato: contact,
+      funil: pipelineReopens,
       quando: "5 minutes",
       motivo: "price",
-      deEtapa: funilReabre.meio,
+      deEtapa: pipelineReopens.meio,
     });
 
-    const r = await mensagemChegou(ORG_REABRE, contato, "Cliente Que Voltou");
+    const r = await messageArrived(ORG_REOPENS, contact, "Cliente Que Voltou");
 
-    const cards = await cardsDoContato(contato);
+    const cards = await cardsOfContact(contact);
     expect(
       r.criado,
       `esperava reabrir. Nascimento: ${JSON.stringify(r)}. Cards do contato: ${JSON.stringify(cards)}`,
     ).toBe(false);
     if (r.criado) return;
     expect(r.motivo).toBe("reaberto");
-    // O MESMO id — é isto que a issue pede: nada de card novo, nada de cópia.
-    expect(r.leadId).toBe(perdidoId);
 
-    // Um card só — o perdido reaberto.
+    expect(r.leadId).toBe(lostId);
+
+
     expect(cards).toHaveLength(1);
     const card = cards[0]!;
-    expect(card.id).toBe(perdidoId);
-    // Quem devolveu o status foi o GATILHO, não a função: `stage_id` mudou e
-    // `fn_crm_lead_close_on_stage` fez o resto (é o único escritor de `status`).
+    expect(card.id).toBe(lostId);
+
+
     expect(card.status).toBe("open");
     expect(card.closed_at, "aberto não tem data de fechamento").toBeNull();
-    expect(card.stage_id, "volta para a etapa de onde saiu").toBe(funilReabre.meio);
-    // O HISTÓRICO COMERCIAL — o que a issue relata ter ficado no fantasma.
+    expect(card.stage_id, "volta para a etapa de onde saiu").toBe(pipelineReopens.meio);
+
     expect(card.description).toBe("Pedido de 3 portas de correr, medida 2,10 x 0,90");
     expect(card.custom_fields).toMatchObject({ origem_do_contato: "site", ambientes: 4 });
-    // O MOTIVO DA PERDA não é apagado: é a memória de por que a tentativa
-    // anterior morreu. Apagá-lo faria o card reaberto mentir sobre o passado.
+
+
     expect(card.lost_reason).toBe("price");
-    // O gatilho zerou a etapa de origem ao reabrir (0426) — a passagem fica na
-    // timeline, que é o `it` do "motivo preservado".
+
+
     expect(card.lost_from_stage_id).toBeNull();
   });
 
-  it("RED literal · opção desligada (o padrão de hoje): nasce um SEGUNDO card, vazio", async () => {
-    const contato = await criarContato(ORG_PADRAO, "Cliente Sem Opção", "+5511990000002");
-    const perdidoId = await criarPerdido({
-      org: ORG_PADRAO,
-      contato,
-      funil: funilPadrao,
+  it("RED literal · option off (today's default): a SECOND card is born, empty", async () => {
+    const contact = await createContact(ORG_DEFAULT, "Cliente Sem Opção", "+5511990000002");
+    const lostId = await createLost({
+      org: ORG_DEFAULT,
+      contato: contact,
+      funil: pipelinePadrao,
       quando: "5 minutes",
     });
 
-    const r = await mensagemChegou(ORG_PADRAO, contato, "Cliente Sem Opção");
+    const r = await messageArrived(ORG_DEFAULT, contact, "Cliente Sem Opção");
 
     expect(r.criado, "sem a opção, o comportamento é o de hoje").toBe(true);
     if (!r.criado) return;
-    expect(r.leadId).not.toBe(perdidoId);
+    expect(r.leadId).not.toBe(lostId);
 
-    const cards = await cardsDoContato(contato);
+    const cards = await cardsOfContact(contact);
     expect(cards, "dois cards do mesmo contato — o defeito da issue").toHaveLength(2);
 
-    const novo = cards.find((c) => c.id !== perdidoId)!;
-    const antigo = cards.find((c) => c.id === perdidoId)!;
-    // O CARD VAZIO: nasce na entrada, SEM descrição, SEM os campos e SEM o
-    // motivo da perda — e o histórico comercial fica no card perdido.
-    expect(novo.status).toBe("open");
-    expect(novo.stage_id).toBe(funilPadrao.entrada);
-    expect(novo.description, "o card novo nasce sem a descrição do negócio").toBeNull();
+    const newValue = cards.find((c) => c.id !== lostId)!;
+    const old = cards.find((c) => c.id === lostId)!;
+
+
+    expect(newValue.status).toBe("open");
+    expect(newValue.stage_id).toBe(pipelinePadrao.entrada);
+    expect(newValue.description, "o card novo nasce sem a descrição do negócio").toBeNull();
     expect(
-      novo.custom_fields.origem_do_contato,
+      newValue.custom_fields.origem_do_contato,
       "os campos comerciais ficam no card perdido",
     ).toBeUndefined();
-    expect(antigo.status, "o histórico continua no fantasma").toBe("lost");
-    expect(antigo.description).not.toBeNull();
-    expect(antigo.lost_reason).toBe("price");
+    expect(old.status, "o histórico continua no fantasma").toBe("lost");
+    expect(old.description).not.toBeNull();
+    expect(old.lost_reason).toBe("price");
   });
 
-  it("fora da janela: perdido há 60 dias, janela de 30 — card novo, e o perdido continua perdido", async () => {
-    const contato = await criarContato(
-      ORG_REABRE,
+  it("outside the window: lost for 60 days, window of 30 — new card, and the lost one remains lost", async () => {
+    const contact = await createContact(
+      ORG_REOPENS,
       "Cliente Do Trimestre Passado",
       "+5511990000003",
     );
-    const perdidoId = await criarPerdido({
-      org: ORG_REABRE,
-      contato,
-      funil: funilReabre,
+    const lostId = await createLost({
+      org: ORG_REOPENS,
+      contato: contact,
+      funil: pipelineReopens,
       quando: "60 days",
     });
-    const antes = await cardPorId(perdidoId);
+    const before = await cardById(lostId);
 
-    const r = await mensagemChegou(ORG_REABRE, contato, "Cliente Do Trimestre Passado");
+    const r = await messageArrived(ORG_REOPENS, contact, "Cliente Do Trimestre Passado");
 
     expect(r.criado, "reabrir um morto antigo esconderia a rotatividade").toBe(true);
-    const cards = await cardsDoContato(contato);
+    const cards = await cardsOfContact(contact);
     expect(cards).toHaveLength(2);
-    const antigo = await cardPorId(perdidoId);
-    expect(antigo.status).toBe("lost");
-    expect(antigo.closed_at, "a perda continua registrada na data dela").toEqual(antes.closed_at);
-    expect(antigo.lost_from_stage_id, "e a etapa de origem continua lá").toBe(funilReabre.meio);
+    const old = await cardById(lostId);
+    expect(old.status).toBe("lost");
+    expect(old.closed_at, "a perda continua registrada na data dela").toEqual(before.closed_at);
+    expect(old.lost_from_stage_id, "e a etapa de origem continua lá").toBe(pipelineReopens.meio);
   });
 
-  it("contato SEM nenhum negócio: nasce normal (a opção não inventa card)", async () => {
-    const contato = await criarContato(ORG_REABRE, "Cliente Novo", "+5511990000004");
+  it("contact WITHOUT any business: it is born normal (the option does not create a card)", async () => {
+    const contact = await createContact(ORG_REOPENS, "Cliente Novo", "+5511990000004");
 
-    const r = await mensagemChegou(ORG_REABRE, contato, "Cliente Novo");
+    const r = await messageArrived(ORG_REOPENS, contact, "Cliente Novo");
 
     expect(r.criado).toBe(true);
     if (!r.criado) return;
-    const cards = await cardsDoContato(contato);
+    const cards = await cardsOfContact(contact);
     expect(cards).toHaveLength(1);
-    expect(cards[0]!.stage_id).toBe(funilReabre.entrada);
+    expect(cards[0]!.stage_id).toBe(pipelineReopens.entrada);
     expect(cards[0]!.status).toBe("open");
   });
 
-  it("dois perdidos do mesmo contato: reabre o MAIS RECENTE, um só, e o outro fica perdido", async () => {
-    const contato = await criarContato(ORG_REABRE, "Cliente Com Duas Perdas", "+5511990000005");
-    const antigo = await criarPerdido({
-      org: ORG_REABRE,
-      contato,
-      funil: funilReabre,
+  it("two lost from the same contact: reopens the MOST RECENT one, just one, and the other is lost", async () => {
+    const contact = await createContact(ORG_REOPENS, "Cliente Com Duas Perdas", "+5511990000005");
+    const old = await createLost({
+      org: ORG_REOPENS,
+      contato: contact,
+      funil: pipelineReopens,
       quando: "20 days",
       motivo: "no_response",
       descricao: "Primeira tentativa",
     });
-    const recente = await criarPerdido({
-      org: ORG_REABRE,
-      contato,
-      funil: funilReabre,
+    const recent = await createLost({
+      org: ORG_REOPENS,
+      contato: contact,
+      funil: pipelineReopens,
       quando: "5 minutes",
       motivo: "price",
       descricao: "Segunda tentativa",
     });
 
-    const r = await mensagemChegou(ORG_REABRE, contato, "Cliente Com Duas Perdas");
+    const r = await messageArrived(ORG_REOPENS, contact, "Cliente Com Duas Perdas");
 
     expect(r.criado).toBe(false);
     if (r.criado) return;
-    expect(r.leadId, "o mais recente, e não o mais antigo").toBe(recente);
-    const cards = await cardsDoContato(contato);
+    expect(r.leadId, "o mais recente, e não o mais antigo").toBe(recent);
+    const cards = await cardsOfContact(contact);
     expect(cards, "um card aberto só").toHaveLength(2);
-    expect(cards.find((c) => c.id === antigo)!.status, "o antigo não é tocado").toBe("lost");
+    expect(cards.find((c) => c.id === old)!.status, "o antigo não é tocado").toBe("lost");
     expect(cards.filter((c) => c.status === "open")).toHaveLength(1);
-    expect((await cardPorId(recente)).stage_id).toBe(funilReabre.meio);
+    expect((await cardById(recent)).stage_id).toBe(pipelineReopens.meio);
   });
 
-  it("outra organização: o card perdido do vizinho NUNCA é usado, nem com o mesmo telefone", async () => {
-    const telefone = "+5511990000006";
-    const contatoDoVizinho = await criarContato(ORG_VIZINHA, "Mesma Pessoa", telefone);
-    const doVizinho = await criarPerdido({
-      org: ORG_VIZINHA,
-      contato: contatoDoVizinho,
-      funil: funilVizinho,
+  it("another organization: the neighbor's lost card is NEVER used, not even with the same phone", async () => {
+    const phone = "+5511990000006";
+    const contactOfNeighbor = await createContact(ORGNEIGHBOR, "Mesma Pessoa", phone);
+    const ofNeighbor = await createLost({
+      org: ORGNEIGHBOR,
+      contato: contactOfNeighbor,
+      funil: pipelineNeighbor,
       quando: "5 minutes",
     });
-    const contatoDaLoja = await criarContato(ORG_REABRE, "Mesma Pessoa", telefone);
-    const daLoja = await criarPerdido({
-      org: ORG_REABRE,
-      contato: contatoDaLoja,
-      funil: funilReabre,
+    const contactOfStore = await createContact(ORG_REOPENS, "Mesma Pessoa", phone);
+    const ofStore = await createLost({
+      org: ORG_REOPENS,
+      contato: contactOfStore,
+      funil: pipelineReopens,
       quando: "5 minutes",
     });
 
-    const r = await mensagemChegou(ORG_REABRE, contatoDaLoja, "Mesma Pessoa");
+    const r = await messageArrived(ORG_REOPENS, contactOfStore, "Mesma Pessoa");
 
     expect(r.criado).toBe(false);
     if (r.criado) return;
-    // O mesmo humano é cliente das duas empresas: a mensagem daqui reabre o
-    // card DAQUI, e o card do vizinho fica exatamente como estava.
-    expect(r.leadId).toBe(daLoja);
-    expect(r.leadId).not.toBe(doVizinho);
-    const cardDoVizinho = await cardPorId(doVizinho);
-    expect(cardDoVizinho.status).toBe("lost");
-    expect(cardDoVizinho.stage_id).toBe(funilVizinho.perdido);
-    expect(cardDoVizinho.closed_at).not.toBeNull();
+
+
+    expect(r.leadId).toBe(ofStore);
+    expect(r.leadId).not.toBe(ofNeighbor);
+    const cardOfNeighbor = await cardById(ofNeighbor);
+    expect(cardOfNeighbor.status).toBe("lost");
+    expect(cardOfNeighbor.stage_id).toBe(pipelineNeighbor.perdido);
+    expect(cardOfNeighbor.closed_at).not.toBeNull();
   });
 
-  it("motivo preservado e registro de QUEM reabriu e QUANDO — uma linha, não um evento de criação", async () => {
-    const contato = await criarContato(ORG_REABRE, "Cliente Com Timeline", "+5511990000007");
-    const perdidoId = await criarPerdido({
-      org: ORG_REABRE,
-      contato,
-      funil: funilReabre,
+  it("preserved motif and record of WHO reopened and WHEN — a line, not a creation event", async () => {
+    const contact = await createContact(ORG_REOPENS, "Cliente Com Timeline", "+5511990000007");
+    const lostId = await createLost({
+      org: ORG_REOPENS,
+      contato: contact,
+      funil: pipelineReopens,
       quando: "10 minutes",
       motivo: "no_response",
-      deEtapa: funilReabre.meio,
+      deEtapa: pipelineReopens.meio,
     });
 
-    await mensagemChegou(ORG_REABRE, contato, "Cliente Com Timeline");
+    await messageArrived(ORG_REOPENS, contact, "Cliente Com Timeline");
 
     const { rows } = await pool.query<{
       type: string;
@@ -409,24 +409,24 @@ describe("#4076 · o perdido de minutos atrás volta a ser o MESMO card", () => 
     }>(
       `select type, actor_kind, source_module, source_id, contact_id, reason, payload, performed_at
          from crm_lead_activities where lead_id = $1 order by performed_at asc`,
-      [perdidoId],
+      [lostId],
     );
     expect(rows, "uma linha na timeline — a reabertura, e só ela").toHaveLength(1);
     const at = rows[0]!;
     expect(at.type).toBe("lead_reopened");
-    // `system` e não `ai`: quem agiu foi o runtime a partir da mensagem. A
-    // fixture gravou o card direto, então não há `lead_created` aqui.
+
+
     expect(at.actor_kind).toBe("system");
     expect(at.source_module).toBe("canal.ingest");
-    expect(at.source_id, "a conversa que reabriu fica registrada").toBe(CONVERSA);
-    expect(at.contact_id).toBe(contato);
+    expect(at.source_id, "a conversa que reabriu fica registrada").toBe(CONVERSATION);
+    expect(at.contact_id).toBe(contact);
     expect(at.reason).toContain("janela de 30 dias");
-    // QUANDO: a data da linha é a da reabertura, e o payload guarda quando o
-    // negócio tinha morrido e por quê.
+
+
     expect(at.performed_at.getTime()).toBeGreaterThan(Date.now() - 60_000);
     expect(at.payload).toMatchObject({
-      etapa_da_perda: funilReabre.meio,
-      etapa_de_volta: funilReabre.meio,
+      etapa_da_perda: pipelineReopens.meio,
+      etapa_de_volta: pipelineReopens.meio,
       lost_reason: "no_response",
       janela_dias: 30,
     });
@@ -434,138 +434,138 @@ describe("#4076 · o perdido de minutos atrás volta a ser o MESMO card", () => 
 
     const { rows: nascidos } = await pool.query<{ event_type: string }>(
       `select event_type from event_log where entity_id = $1 and event_type = 'lead.created'`,
-      [perdidoId],
+      [lostId],
     );
     expect(nascidos, "a reabertura não é criação").toHaveLength(0);
 
     const { rows: reabertos } = await pool.query<{ event_type: string }>(
       `select event_type from event_log
         where entity_kind = 'lead' and entity_id = $1 and event_type = 'lead.reopened'`,
-      [perdidoId],
+      [lostId],
     );
     expect(reabertos).toHaveLength(1);
   });
 
-  it("sem laço: três mensagens seguidas = UM card, UMA reabertura, UM evento", async () => {
-    const contato = await criarContato(ORG_REABRE, "Cliente Que Escreve Muito", "+5511990000008");
-    const perdidoId = await criarPerdido({
-      org: ORG_REABRE,
-      contato,
-      funil: funilReabre,
+  it("no loop: three messages in a row = ONE card, ONE reopening, ONE event", async () => {
+    const contact = await createContact(ORG_REOPENS, "Cliente Que Escreve Muito", "+5511990000008");
+    const lostId = await createLost({
+      org: ORG_REOPENS,
+      contato: contact,
+      funil: pipelineReopens,
       quando: "2 minutes",
     });
 
-    const primeira = await mensagemChegou(ORG_REABRE, contato, "Cliente Que Escreve Muito");
-    const segunda = await mensagemChegou(ORG_REABRE, contato, "Cliente Que Escreve Muito");
-    const terceira = await mensagemChegou(ORG_REABRE, contato, "Cliente Que Escreve Muito");
+    const first = await messageArrived(ORG_REOPENS, contact, "Cliente Que Escreve Muito");
+    const second = await messageArrived(ORG_REOPENS, contact, "Cliente Que Escreve Muito");
+    const third = await messageArrived(ORG_REOPENS, contact, "Cliente Que Escreve Muito");
 
-    expect(primeira.criado).toBe(false);
-    if (primeira.criado) return;
-    expect(primeira.motivo).toBe("reaberto");
-    // Depois da primeira, o card JÁ está aberto: as outras caem no
-    // `ja_existe` de sempre, sem reabrir nem reescrever etapa.
-    expect(segunda).toMatchObject({ criado: false, motivo: "ja_existe" });
-    expect(terceira).toMatchObject({ criado: false, motivo: "ja_existe" });
+    expect(first.criado).toBe(false);
+    if (first.criado) return;
+    expect(first.motivo).toBe("reaberto");
 
-    expect(await cardsDoContato(contato)).toHaveLength(1);
-    const { rows: atividades } = await pool.query<{ type: string }>(
+
+    expect(second).toMatchObject({ criado: false, motivo: "ja_existe" });
+    expect(third).toMatchObject({ criado: false, motivo: "ja_existe" });
+
+    expect(await cardsOfContact(contact)).toHaveLength(1);
+    const { rows: activities } = await pool.query<{ type: string }>(
       `select type from crm_lead_activities where lead_id = $1`,
-      [perdidoId],
+      [lostId],
     );
-    expect(atividades.filter((a) => a.type === "lead_reopened")).toHaveLength(1);
+    expect(activities.filter((a) => a.type === "lead_reopened")).toHaveLength(1);
     const { rows: reabertos } = await pool.query<{ event_type: string }>(
       `select event_type from event_log
         where entity_kind = 'lead' and entity_id = $1 and event_type = 'lead.reopened'`,
-      [perdidoId],
+      [lostId],
     );
     expect(reabertos).toHaveLength(1);
   });
 
-  it("dono intacto: reabrir não muda o dono do negócio nem o atendente da conversa", async () => {
-    const contato = await criarContato(ORG_REABRE, "Cliente Com Dono", "+5511990000009");
-    const perdidoId = await criarPerdido({
-      org: ORG_REABRE,
-      contato,
-      funil: funilReabre,
+  it("owner intact: reopening does not change the owner of the business or the attendant in the conversation", async () => {
+    const contact = await createContact(ORG_REOPENS, "Cliente Com Dono", "+5511990000009");
+    const lostId = await createLost({
+      org: ORG_REOPENS,
+      contato: contact,
+      funil: pipelineReopens,
       quando: "3 minutes",
-      dono: DONO,
+      dono: OWNER,
     });
-    const { rows: sessoes } = await pool.query<{ id: string }>(
+    const { rows: sessions } = await pool.query<{ id: string }>(
       `insert into channel_sessions (organization_id, waha_session_name, status, webhook_secret_encrypted)
        values ($1, 'sessao-4076', 'WORKING', '\\x00'::bytea) returning id`,
-      [ORG_REABRE],
+      [ORG_REOPENS],
     );
-    const { rows: conversas } = await pool.query<{ id: string }>(
+    const { rows: conversations } = await pool.query<{ id: string }>(
       `insert into conversations (organization_id, contact_id, channel_session_id, assigned_to_user_id, assigned_at)
        values ($1, $2, $3, $4, now() - interval '2 hours') returning id`,
-      [ORG_REABRE, contato, sessoes[0]!.id, DONO],
+      [ORG_REOPENS, contact, sessions[0]!.id, OWNER],
     );
-    const conversa = conversas[0]!.id;
-    const antesDoCard = await cardPorId(perdidoId);
+    const conversation = conversations[0]!.id;
+    const beforeOfCard = await cardById(lostId);
 
     await garantirLeadDaConversa(db, {
-      organizationId: ORG_REABRE,
-      contactId: contato,
-      conversationId: conversa,
+      organizationId: ORG_REOPENS,
+      contactId: contact,
+      conversationId: conversation,
       nomeDoContato: "Cliente Com Dono",
     });
 
-    const depoisDoCard = await cardPorId(perdidoId);
-    expect(depoisDoCard.owner_user_id, "o dono do negócio não muda ao reabrir").toBe(DONO);
-    expect(depoisDoCard.assigned_at, "e a data de atribuição menos ainda").toEqual(
-      antesDoCard.assigned_at,
+    const afterOfCard = await cardById(lostId);
+    expect(afterOfCard.owner_user_id, "o dono do negócio não muda ao reabrir").toBe(OWNER);
+    expect(afterOfCard.assigned_at, "e a data de atribuição menos ainda").toEqual(
+      beforeOfCard.assigned_at,
     );
 
-    const { rows: depois } = await pool.query<{
+    const { rows: after } = await pool.query<{
       assigned_to_user_id: string | null;
       assigned_at: Date | null;
-    }>(`select assigned_to_user_id, assigned_at from conversations where id = $1`, [conversa]);
-    expect(depois[0]!.assigned_to_user_id, "o atendimento segue com quem já atendia").toBe(DONO);
-    expect(depois[0]!.assigned_at).not.toBeNull();
+    }>(`select assigned_to_user_id, assigned_at from conversations where id = $1`, [conversation]);
+    expect(after[0]!.assigned_to_user_id, "o atendimento segue com quem já atendia").toBe(OWNER);
+    expect(after[0]!.assigned_at).not.toBeNull();
   });
 
-  it("a escolha de RETOMADA vence a janela: funil em `novo_negocio` cria card novo", async () => {
-    const contato = await criarContato(
-      ORG_RETOMA_NOVO,
+  it("choosing RESUME wins the window: funnel in `novo_negocio` creates new card", async () => {
+    const contact = await createContact(
+      ORG_RESUMES_NEW,
       "Cliente Do Funil De Retomada",
       "+5511990000010",
     );
-    await criarPerdido({
-      org: ORG_RETOMA_NOVO,
-      contato,
-      funil: funilRetomaNovo,
+    await createLost({
+      org: ORG_RESUMES_NEW,
+      contato: contact,
+      funil: pipelineResumesNew,
       quando: "5 minutes",
     });
 
-    const r = await mensagemChegou(ORG_RETOMA_NOVO, contato, "Cliente Do Funil De Retomada");
+    const r = await messageArrived(ORG_RESUMES_NEW, contact, "Cliente Do Funil De Retomada");
 
     expect(r.criado).toBe(true);
-    expect(await cardsDoContato(contato)).toHaveLength(2);
+    expect(await cardsOfContact(contact)).toHaveLength(2);
   });
 
-  it("etapa de origem ARQUIVADA: reabre na etapa de entrada, em vez de sumir do quadro", async () => {
-    const contato = await criarContato(ORG_REABRE, "Cliente Da Etapa Arquivada", "+5511990000011");
-    const perdidoId = await criarPerdido({
-      org: ORG_REABRE,
-      contato,
-      funil: funilReabre,
+  it("ARCHIVED source step: reopens in the input step, instead of disappearing from the frame", async () => {
+    const contact = await createContact(ORG_REOPENS, "Cliente Da Etapa Arquivada", "+5511990000011");
+    const lostId = await createLost({
+      org: ORG_REOPENS,
+      contato: contact,
+      funil: pipelineReopens,
       quando: "5 minutes",
-      deEtapa: funilReabre.meio,
+      deEtapa: pipelineReopens.meio,
     });
-    // O funil mudou depois da perda: a etapa de onde ele saiu saiu do quadro.
-    await pool.query("update crm_stages set is_archived = true where id = $1", [funilReabre.meio]);
+
+    await pool.query("update crm_stages set is_archived = true where id = $1", [pipelineReopens.meio]);
 
     try {
-      const r = await mensagemChegou(ORG_REABRE, contato, "Cliente Da Etapa Arquivada");
+      const r = await messageArrived(ORG_REOPENS, contact, "Cliente Da Etapa Arquivada");
       expect(r.criado).toBe(false);
       if (r.criado) return;
-      expect(r.leadId).toBe(perdidoId);
-      // Reabrir numa etapa arquivada daria um card invisível no quadro — pior
-      // que reabrir na entrada, e indistinguível de "o card sumiu".
-      expect((await cardPorId(perdidoId)).stage_id).toBe(funilReabre.entrada);
+      expect(r.leadId).toBe(lostId);
+
+
+      expect((await cardById(lostId)).stage_id).toBe(pipelineReopens.entrada);
     } finally {
       await pool.query("update crm_stages set is_archived = false where id = $1", [
-        funilReabre.meio,
+        pipelineReopens.meio,
       ]);
     }
   });

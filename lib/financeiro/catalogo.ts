@@ -1,16 +1,16 @@
-/** O CATÁLOGO FINANCEIRO — a decisão de o que cada entidade aceita. */
+
 import { z } from "zod";
 
-/** As três tabelas do catálogo, e o que a rota aceita em `tipo`. */
+
 export const ENTIDADES_DO_CATALOGO = {
   contas: "financial_accounts",
   formas_de_pagamento: "payment_methods",
   planos_de_conta: "account_plans",
-  // A REGRA DE COMISSÃO entra aqui, e não numa rota própria, porque é a mesma
-  // coisa que as três acima:
+
+
   regras_de_comissao: "commission_rules",
-  // O MOLDE do lançamento que se repete. Entra aqui pelo mesmo motivo das
-  // outras: é o que o negócio define uma vez e o cron consome todo mês.
+
+
   recorrencias: "recurring_entries",
 } as const;
 
@@ -19,53 +19,44 @@ export type EntidadeDoCatalogo = keyof typeof ENTIDADES_DO_CATALOGO;
 export const TIPOS_DE_CONTA = ["cash", "bank", "other"] as const;
 export const DIRECOES = ["in", "out"] as const;
 
-const nome = z.string().trim().min(2, "The name needs at least 2 characters").max(80);
+const nameLocal = z.string().trim().min(2, "The name needs at least 2 characters").max(80);
 
-/** A conta do catálogo. */
+
 export const contaSchema = z.object({
-  name: nome,
+  name: nameLocal,
   kind: z.enum(TIPOS_DE_CONTA).default("cash"),
-  /**
-   * Em centavos e assinado: uma conta pode começar negativa (cheque especial,
-   * cartão com fatura aberta).
-   */
+
   opening_balance_cents: z.coerce.number().int().default(0),
 });
 
 export const formaDePagamentoSchema = z.object({
-  name: nome,
-  /**
-   * `nullish` e não obrigatório: dá para cadastrar a forma antes de decidir a
-   * conta, e é comum — quem está montando o catálogo lista as formas que aceita …
-   */
+  name: nameLocal,
+
   account_id: z.string().uuid().nullish(),
 });
 
 export const planoDeContaSchema = z.object({
-  name: nome,
-  /**
-   * Sem default, de propósito. No sistema de origem as 17 linhas eram todas
-   * `debito` — inclusive "Serviços" e "Comissão", que são coisas opostas:
-   */
+  name: nameLocal,
+
   direction: z.enum(DIRECOES),
 });
 
-/** A regra de comissão. */
-const regraDeComissaoCampos = z.object({
-  name: nome,
+
+const ruleOfCommissionFields = z.object({
+  name: nameLocal,
   attendant_user_id: z.string().uuid().nullish(),
   event_type_id: z.string().uuid().nullish(),
   percent: z.number().min(0).max(100),
 });
-const temAlvo = (v: { attendant_user_id?: string | null; event_type_id?: string | null }) =>
+const hasTarget = (v: { attendant_user_id?: string | null; event_type_id?: string | null }) =>
   Boolean(v.attendant_user_id) || Boolean(v.event_type_id);
-const SEM_ALVO = { message: "Choose at least one person or one service." };
+const WITHOUT_TARGET = { message: "Choose at least one person or one service." };
 
-export const regraDeComissaoSchema = regraDeComissaoCampos.refine(temAlvo, SEM_ALVO);
+export const regraDeComissaoSchema = ruleOfCommissionFields.refine(hasTarget, WITHOUT_TARGET);
 
-/** O molde recorrente. */
+
 export const recorrenciaSchema = z.object({
-  name: nome,
+  name: nameLocal,
   account_id: z.string().uuid(),
   account_plan_id: z.string().uuid().nullish(),
   direction: z.enum(DIRECOES),
@@ -81,30 +72,30 @@ export const SCHEMA_POR_ENTIDADE = {
   recorrencias: recorrenciaSchema,
 } as const;
 
-/** As entidades do catálogo cuja tabela tem coluna de MOEDA. */
-const ENTIDADES_COM_MOEDA = new Set<EntidadeDoCatalogo>(["contas", "recorrencias"]);
 
-export function temColunaDeMoeda(tipo: EntidadeDoCatalogo): boolean {
-  return ENTIDADES_COM_MOEDA.has(tipo);
+const ENTITIES_WITH_CURRENCY = new Set<EntidadeDoCatalogo>(["contas", "recorrencias"]);
+
+export function temColunaDeMoeda(type: EntidadeDoCatalogo): boolean {
+  return ENTITIES_WITH_CURRENCY.has(type);
 }
 
-/** O que a EDIÇÃO (PATCH) aceita: cada campo opcional. */
-const SCHEMA_PARCIAL_POR_ENTIDADE = {
+
+const SCHEMA_PARTIAL_BY_ENTITY = {
   contas: contaSchema.partial(),
   formas_de_pagamento: formaDePagamentoSchema.partial(),
   planos_de_conta: planoDeContaSchema.partial(),
-  regras_de_comissao: regraDeComissaoCampos
+  regras_de_comissao: ruleOfCommissionFields
     .partial()
-    .refine((v) => !("attendant_user_id" in v && "event_type_id" in v) || temAlvo(v), SEM_ALVO),
+    .refine((v) => !("attendant_user_id" in v && "event_type_id" in v) || hasTarget(v), WITHOUT_TARGET),
   recorrencias: recorrenciaSchema.partial(),
 } as const;
 
-/** Lê o corpo de uma edição e devolve SÓ as chaves que vieram nele. */
+
 export function lerAlteracao(
-  tipo: EntidadeDoCatalogo,
+  typeLocal: EntidadeDoCatalogo,
   corpo: Record<string, unknown>,
 ): { ok: true; campos: Record<string, unknown> } | { ok: false; mensagem: string } {
-  const lido = SCHEMA_PARCIAL_POR_ENTIDADE[tipo].safeParse(corpo);
+  const lido = SCHEMA_PARTIAL_BY_ENTITY[typeLocal].safeParse(corpo);
   if (!lido.success) return { ok: false, mensagem: lido.error.issues[0]?.message ?? "invalid body" };
   return {
     ok: true,
@@ -112,7 +103,7 @@ export function lerAlteracao(
   };
 }
 
-/** As colunas que cada entidade devolve. */
+
 export const COLUNAS_POR_ENTIDADE: Record<EntidadeDoCatalogo, string> = {
   contas: "id, name, kind, opening_balance_cents, currency, is_active, created_at",
   formas_de_pagamento: "id, name, account_id, is_active, created_at",
@@ -123,7 +114,7 @@ export const COLUNAS_POR_ENTIDADE: Record<EntidadeDoCatalogo, string> = {
     "id, name, account_id, account_plan_id, direction, amount_cents, currency, day_of_month, is_active, created_at",
 };
 
-/** O que a tela chama cada coisa. Nunca o nome da tabela. */
+
 export const ROTULO_DA_ENTIDADE: Record<EntidadeDoCatalogo, string> = {
   contas: "Account",
   formas_de_pagamento: "Payment method",

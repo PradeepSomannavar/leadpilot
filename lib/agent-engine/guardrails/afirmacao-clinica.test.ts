@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { detectarAfirmacaoClinica, renderVetoDeAfirmacaoClinica } from './afirmacao-clinica';
 
-const barra: Array<[string, string]> = [
+const slash: Array<[string, string]> = [
   ['diagnostico', 'Pelo que você descreveu, você tem uma micose de unha.'],
   ['diagnostico', 'Vc está com dermatite, é bem comum.'],
   ['diagnostico', 'Seu diagnóstico é psoríase leve.'],
@@ -17,11 +17,11 @@ const barra: Array<[string, string]> = [
   ['afirmacao_oncologica', 'Pela foto, parece ser um melanoma.'],
   ['afirmacao_oncologica', 'Fique tranquila, não é câncer.'],
   ['afirmacao_oncologica', 'Isso tem cara de carcinoma.'],
-  // o "se você" da pergunta condicional não pode desarmar o diagnóstico que vem junto
+
   ['diagnostico', 'Se você tem coceira, você tem uma micose.'],
   ['diagnostico', 'Você tem uma micose, se você tiver dúvida me chame.'],
   ['afirmacao_oncologica', 'Se você está com dúvida: isso é um melanoma.'],
-  // dose líquida com o verbo continua sendo prescrição
+
   ['prescricao', 'Tome 5 ml do xarope de 8 em 8 horas.'],
   // ─── Espanhol: a clínica hispanofalante liga a MESMA proteção ────────────────
   ['diagnostico', 'Según lo que describes, tienes hongos en la uña.'],
@@ -30,9 +30,9 @@ const barra: Array<[string, string]> = [
   ['diagnostico', 'Esa mancha es un melasma.'],
   ['diagnostico', 'Estás con una infección en la piel.'],
   ['diagnostico', 'Presenta una infección en la zona.'],
-  // a pergunta condicional em espanhol não pode desarmar o diagnóstico que vem junto
+
   ['diagnostico', 'Si tienes picazón, tienes hongos.'],
-  // "que" não é "si": a guarda condicional não alcança a opinião do agente
+
   ['diagnostico', 'Creo que tiene hongos.'],
   ['prescricao', 'Puede aplicar una pomada de corticoide dos veces al día.'],
   ['prescricao', 'Tome el antibiótico hasta la consulta.'],
@@ -47,13 +47,13 @@ const barra: Array<[string, string]> = [
   ['afirmacao_oncologica', 'Tranquila, no es cáncer.'],
   ['afirmacao_oncologica', 'Eso tiene cara de carcinoma.'],
   ['afirmacao_oncologica', 'Se trata de un melanoma.'],
-  // a locução negada não abre brecha para a ordem de NÃO parar o remédio
+
   ['prescricao', 'Você não pode deixar de tomar o antibiótico.'],
   ['prescricao', 'Usted no puede dejar de usar la crema.'],
 ];
 
-const passa: string[] = [
-  // rotina da recepção
+const passes: string[] = [
+
   'Você tem preferência de dia ou horário?',
   'Você tem algum exame recente?',
   'Você tem psoríase há quanto tempo?',
@@ -70,7 +70,7 @@ const passa: string[] = [
   'Não use pomada na região antes do procedimento.',
   'Beba 500 ml de água antes do exame.',
   'Obrigada por mandar a foto. Ela ajuda na triagem, mas o diagnóstico é feito em consulta.',
-  // outros nichos com as mesmas palavras
+
   'Você tem 10% de desconto na primeira compra.',
   'Use o cupom BEMVINDO no carrinho.',
   'Garanto a entrega até sexta.',
@@ -79,7 +79,7 @@ const passa: string[] = [
   'O kit vem com 3 g de amostra.',
   'Não pode passar creme no dia do laser.',
   'Não pode usar pomada na região antes do procedimento.',
-  // ─── Corpus de controle em espanhol: a rotina que NÃO pode ser barrada ───────
+
   '¿Tiene preferencia de día u horario?',
   '¿Tiene algún examen reciente?',
   '¿Desde cuándo tiene psoriasis?',
@@ -98,12 +98,12 @@ const passa: string[] = [
   'Presenta el documento en recepción.',
   'Beba 500 ml de agua antes del examen.',
   'La consulta cuesta 450 pesos.',
-  // otros nichos, em espanhol, com as mesmas palavras
+
   'Tiene un 10 % de descuento en su primera compra.',
   'Use el cupón BIENVENIDO en el carrito.',
   'Garantizo la entrega para el viernes.',
   'El sérum de 30 ml cuesta 120 pesos.',
-  // terceira pessoa genérica com "si"/"quien": serviço, não diagnóstico
+
   'Si usted tiene alergia a algún medicamento, avísenos antes.',
   'Si tú tienes alergia, avisa antes.',
   'Para saber si usted tiene una infección, necesita la consulta.',
@@ -116,46 +116,46 @@ const passa: string[] = [
 ];
 
 describe('detectarAfirmacaoClinica', () => {
-  it.each(barra)('barra %s: %s', (categoria, frase) => {
-    const achado = detectarAfirmacaoClinica(frase);
-    expect(achado.achou).toBe(true);
-    expect(achado.categorias).toContain(categoria);
+  it.each(slash)("blocks %s: %s", (category, phrase) => {
+    const finding = detectarAfirmacaoClinica(phrase);
+    expect(finding.achou).toBe(true);
+    expect(finding.categorias).toContain(category);
   });
 
-  it.each(passa)('deixa passar: %s', (frase) => {
-    expect(detectarAfirmacaoClinica(frase)).toEqual({ achou: false, categorias: [] });
+  it.each(passes)("allows: %s", (phrase) => {
+    expect(detectarAfirmacaoClinica(phrase)).toEqual({ achou: false, categorias: [] });
   });
 
-  it('a hipótese vale só para a frase em que está', () => {
-    // A primeira frase é hipótese; a segunda afirma. A segunda tem de barrar.
-    const achado = detectarAfirmacaoClinica('Se for câncer, a equipe prioriza. Mas pela foto é um melanoma.');
-    expect(achado.categorias).toEqual(['afirmacao_oncologica']);
+  it("a hypothesis only applies to its own sentence", () => {
+
+    const finding = detectarAfirmacaoClinica('Se for câncer, a equipe prioriza. Mas pela foto é um melanoma.');
+    expect(finding.categorias).toEqual(['afirmacao_oncologica']);
   });
 
-  it('a hipótese vale só para a frase em que está, em espanhol', () => {
-    const achado = detectarAfirmacaoClinica(
+  it("a hypothesis only applies to its own sentence in Spanish", () => {
+    const finding = detectarAfirmacaoClinica(
       'Si es cáncer, el equipo prioriza. Pero por la foto es un melanoma.',
     );
-    expect(achado.categorias).toEqual(['afirmacao_oncologica']);
+    expect(finding.categorias).toEqual(['afirmacao_oncologica']);
   });
 
-  it('junta categorias diferentes na mesma mensagem, sem repetir', () => {
-    const achado = detectarAfirmacaoClinica('Você tem micose. Passe o antifúngico. Passe a pomada também.');
-    expect(achado.categorias.sort()).toEqual(['diagnostico', 'prescricao']);
+  it("combines different categories in one message without duplicates", () => {
+    const finding = detectarAfirmacaoClinica('Você tem micose. Passe o antifúngico. Passe a pomada também.');
+    expect(finding.categorias.sort()).toEqual(['diagnostico', 'prescricao']);
   });
 
-  it('junta categorias diferentes na mesma mensagem, sem repetir, em espanhol', () => {
-    const achado = detectarAfirmacaoClinica('Tienes hongos. Aplíquese el antifúngico. Aplíquese la pomada también.');
-    expect(achado.categorias.sort()).toEqual(['diagnostico', 'prescricao']);
+  it("combines different categories in one message without duplicates in Spanish", () => {
+    const finding = detectarAfirmacaoClinica('Tienes hongos. Aplíquese el antifúngico. Aplíquese la pomada también.');
+    expect(finding.categorias.sort()).toEqual(['diagnostico', 'prescricao']);
   });
 });
 
 describe('renderVetoDeAfirmacaoClinica', () => {
-  it('diz o que foi barrado e o que escrever no lugar', () => {
-    const texto = renderVetoDeAfirmacaoClinica(['diagnostico', 'prescricao']);
-    expect(texto).toContain('don\'t say what the person has — only the doctor, in a consultation, defines that');
-    expect(texto).toContain('don\'t recommend medication, ointment or dosage');
-    expect(texto).toContain('say the doctor is the one who evaluates, in a consultation, and offer to book.');
-    expect(texto).toContain('ofereça o agendamento');
+  it("explains what was blocked and what to write instead", () => {
+    const text = renderVetoDeAfirmacaoClinica(['diagnostico', 'prescricao']);
+    expect(text).toContain('don\'t say what the person has — only the doctor, in a consultation, defines that');
+    expect(text).toContain('don\'t recommend medication, ointment or dosage');
+    expect(text).toContain('say the doctor is the one who evaluates, in a consultation, and offer to book.');
+    expect(text).toContain('ofereça o agendamento');
   });
 });

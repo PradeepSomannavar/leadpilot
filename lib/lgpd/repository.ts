@@ -29,9 +29,9 @@ export async function createLgpdRequest(
 ): Promise<{ id: string; due_at: string }> {
   const admin = createAdminClient();
 
-  // O prazo é contado no calendário ÚTIL do PAÍS da organização (issue #1033):
-  const perfil = await perfilDaOrganizacao(admin, input.organizationId);
-  const dueAt = computeDueAt(input.receivedAt, input.slaDays, new Set(perfil.calendario.feriados));
+
+  const profile = await perfilDaOrganizacao(admin, input.organizationId);
+  const dueAt = computeDueAt(input.receivedAt, input.slaDays, new Set(profile.calendario.feriados));
 
   const { data, error } = await admin
     .from("lgpd_requests")

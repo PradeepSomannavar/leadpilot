@@ -5,153 +5,153 @@ import { describe, expect, it } from "vitest";
 
 const DIR_MIGRATIONS = path.join(process.cwd(), "supabase", "migrations");
 
-type Violacao = { arquivo: string; constraint: string; criadaEm: string };
+type Violation = { arquivo: string; constraint: string; criadaEm: string };
 
-/** Comentários fora: nome de constraint citado em prosa não é constraint. */
-function semComentarios(sql: string): string {
+
+function withoutComments(sql: string): string {
   return sql
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .split("\n")
-    .map((linha) => {
-      const i = linha.indexOf("--");
-      return i === -1 ? linha : linha.slice(0, i);
+    .map((row) => {
+      const i = row.indexOf("--");
+      return i === -1 ? row : row.slice(0, i);
     })
     .join("\n");
 }
 
 const ADD = /\badd\s+constraint\s+(?:if\s+not\s+exists\s+)?"?([a-z0-9_]+)"?/gi;
-const NOMEADA = /\bconstraint\s+"?([a-z0-9_]+)"?\s+(?:check|unique|primary|foreign|exclude)\b/gi;
+const NAMED = /\bconstraint\s+"?([a-z0-9_]+)"?\s+(?:check|unique|primary|foreign|exclude)\b/gi;
 const CREATE_TABLE = /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z0-9_]+)"?\s*\(/gi;
-const PALAVRAS_QUE_NAO_SAO_COLUNA = new Set([
+const WORDS_THAT_NOT_ARE_COLUMN = new Set([
   "constraint", "primary", "unique", "foreign", "check", "exclude", "like",
 ]);
 
-function nomesAutomaticos(sql: string): string[] {
-  const nomes: string[] = [];
+function namesAutomatic(sql: string): string[] {
+  const names: string[] = [];
   for (const m of sql.matchAll(CREATE_TABLE)) {
-    const tabela = m[1]!;
-    let profundidade = 1;
-    let fim = m.index! + m[0].length;
-    while (fim < sql.length && profundidade > 0) {
-      if (sql[fim] === "(") profundidade++;
-      else if (sql[fim] === ")") profundidade--;
-      fim++;
+    const table = m[1]!;
+    let depth = 1;
+    let end = m.index! + m[0].length;
+    while (end < sql.length && depth > 0) {
+      if (sql[end] === "(") depth++;
+      else if (sql[end] === ")") depth--;
+      end++;
     }
-    const corpo = sql.slice(m.index! + m[0].length, fim - 1);
-    // Colunas separadas por vírgula no nível zero de parênteses.
-    const colunas: string[] = [];
-    let nivel = 0;
-    let inicio = 0;
-    for (let i = 0; i < corpo.length; i++) {
-      if (corpo[i] === "(") nivel++;
-      else if (corpo[i] === ")") nivel--;
-      else if (corpo[i] === "," && nivel === 0) {
-        colunas.push(corpo.slice(inicio, i));
-        inicio = i + 1;
+    const body = sql.slice(m.index! + m[0].length, end - 1);
+
+    const columns: string[] = [];
+    let level = 0;
+    let start = 0;
+    for (let i = 0; i < body.length; i++) {
+      if (body[i] === "(") level++;
+      else if (body[i] === ")") level--;
+      else if (body[i] === "," && level === 0) {
+        columns.push(body.slice(start, i));
+        start = i + 1;
       }
     }
-    colunas.push(corpo.slice(inicio));
-    for (const col of colunas) {
-      const nome = /^\s*"?([a-z0-9_]+)"?\s+[a-z]/i.exec(col)?.[1]?.toLowerCase();
-      if (!nome || PALAVRAS_QUE_NAO_SAO_COLUNA.has(nome)) continue;
+    columns.push(body.slice(start));
+    for (const col of columns) {
+      const name = /^\s*"?([a-z0-9_]+)"?\s+[a-z]/i.exec(col)?.[1]?.toLowerCase();
+      if (!name || WORDS_THAT_NOT_ARE_COLUMN.has(name)) continue;
       if (/\bcheck\s*\(/i.test(col) && !/\bconstraint\b/i.test(col)) {
-        nomes.push(`${tabela}_${nome}_check`);
+        names.push(`${table}_${name}_check`);
       }
     }
   }
-  return nomes;
+  return names;
 }
 
-/** O add em `posicao` está protegido dentro do próprio arquivo? */
-function protegido(sql: string, nome: string, posicao: number): boolean {
-  const antes = sql.slice(0, posicao);
-  if (new RegExp(`\\bdrop\\s+constraint\\s+(?:if\\s+exists\\s+)?"?${nome}"?\\b`, "i").test(antes)) {
+
+function protectedValue(sql: string, name: string, position: number): boolean {
+  const before = sql.slice(0, position);
+  if (new RegExp(`\\bdrop\\s+constraint\\s+(?:if\\s+exists\\s+)?"?${name}"?\\b`, "i").test(before)) {
     return true;
   }
-  const abre = antes.search(/do\s+\$\$(?![\s\S]*do\s+\$\$)/i);
-  const fechaAntes = antes.search(/end\s*;?\s*\$\$(?![\s\S]*end\s*;?\s*\$\$)/i);
-  if (abre === -1 || fechaAntes > abre) return false;
-  const depois = sql.slice(posicao);
-  const fim = depois.search(/end\s*;?\s*\$\$/i);
-  const bloco = sql.slice(abre, fim === -1 ? sql.length : posicao + fim);
-  if (/exception\s+when\s+duplicate_object/i.test(bloco)) return true;
-  return new RegExp(`conname\\s*=\\s*'${nome}'`, "i").test(sql.slice(abre, posicao));
+  const opens = before.search(/do\s+\$\$(?![\s\S]*do\s+\$\$)/i);
+  const closesBefore = before.search(/end\s*;?\s*\$\$(?![\s\S]*end\s*;?\s*\$\$)/i);
+  if (opens === -1 || closesBefore > opens) return false;
+  const after = sql.slice(position);
+  const end = after.search(/end\s*;?\s*\$\$/i);
+  const block = sql.slice(opens, end === -1 ? sql.length : position + end);
+  if (/exception\s+when\s+duplicate_object/i.test(block)) return true;
+  return new RegExp(`conname\\s*=\\s*'${name}'`, "i").test(sql.slice(opens, position));
 }
 
-/** O verificador, sobre uma cadeia qualquer — o teste o usa também em cadeia sintética. */
-function violacoes(cadeia: Array<{ arquivo: string; sql: string }>): Violacao[] {
-  const existentes = new Map<string, string>();
-  const achados: Violacao[] = [];
-  for (const { arquivo, sql: bruto } of cadeia) {
-    const sql = semComentarios(bruto);
+
+function violations(chain: Array<{ arquivo: string; sql: string }>): Violation[] {
+  const existing = new Map<string, string>();
+  const achados: Violation[] = [];
+  for (const { arquivo: file, sql: bruto } of chain) {
+    const sql = withoutComments(bruto);
     for (const m of sql.matchAll(ADD)) {
-      const nome = m[1]!;
-      const criadaEm = existentes.get(nome);
-      if (criadaEm !== undefined && !protegido(sql, nome, m.index!)) {
-        achados.push({ arquivo, constraint: nome, criadaEm });
+      const name = m[1]!;
+      const createdIn = existing.get(name);
+      if (createdIn !== undefined && !protectedValue(sql, name, m.index!)) {
+        achados.push({ arquivo: file, constraint: name, criadaEm: createdIn });
       }
     }
-    for (const m of [...sql.matchAll(ADD), ...sql.matchAll(NOMEADA)]) {
-      if (!existentes.has(m[1]!)) existentes.set(m[1]!, arquivo);
+    for (const m of [...sql.matchAll(ADD), ...sql.matchAll(NAMED)]) {
+      if (!existing.has(m[1]!)) existing.set(m[1]!, file);
     }
-    for (const nome of nomesAutomaticos(sql)) {
-      if (!existentes.has(nome)) existentes.set(nome, `${arquivo} (nome automático)`);
+    for (const name of namesAutomatic(sql)) {
+      if (!existing.has(name)) existing.set(name, `${file} (nome automático)`);
     }
   }
   return achados;
 }
 
-function cadeiaReal(): Array<{ arquivo: string; sql: string }> {
+function chainReal(): Array<{ arquivo: string; sql: string }> {
   return readdirSync(DIR_MIGRATIONS)
     .filter((f) => f.endsWith(".sql"))
-    // Prefixo de timestamp de largura fixa: ordem lexicográfica é a ordem de
-    // aplicação do Supabase CLI.
+
+
     .sort()
-    .map((arquivo) => ({ arquivo, sql: readFileSync(path.join(DIR_MIGRATIONS, arquivo), "utf8") }));
+    .map((file) => ({ arquivo: file, sql: readFileSync(path.join(DIR_MIGRATIONS, file), "utf8") }));
 }
 
-describe("recriar uma constraint existente derruba a anterior antes", () => {
-  it("controle positivo: o parser enxerga a cadeia e o nome automático da 0050", () => {
-    const cadeia = cadeiaReal();
-    // Sem isto, um erro de caminho devolveria zero arquivo e o caso de baixo
-    // passaria sem medir nada.
-    expect(cadeia.length).toBeGreaterThan(200);
-    const adds = cadeia.reduce((n, { sql }) => n + [...semComentarios(sql).matchAll(ADD)].length, 0);
+describe("recreating an existing constraint overturns the previous one before", () => {
+  it("positive control: the parser sees the string and the automatic name of 0050", () => {
+    const chain = chainReal();
+
+
+    expect(chain.length).toBeGreaterThan(200);
+    const adds = chain.reduce((n, { sql }) => n + [...withoutComments(sql).matchAll(ADD)].length, 0);
     expect(adds).toBeGreaterThan(100);
-    const zero050 = cadeia.find((c) => c.arquivo.includes("_0050_"));
+    const zero050 = chain.find((c) => c.arquivo.includes("_0050_"));
     expect(zero050, "a 0050 sumiu da pasta").toBeTruthy();
-    expect(nomesAutomaticos(semComentarios(zero050!.sql))).toContain("agent_inbox_items_kind_check");
+    expect(namesAutomatic(withoutComments(zero050!.sql))).toContain("agent_inbox_items_kind_check");
   });
 
-  it("controle de vivacidade: o verificador reprova o defeito e aceita as três proteções", () => {
-    const criacao = {
+  it("liveness control: the checker fails the defect and accepts the three protections", () => {
+    const creation = {
       arquivo: "0001_cria.sql",
       sql: "create table public.t (id int, kind text not null check (kind in ('a')));",
     };
-    const semDrop = "alter table public.t add constraint t_kind_check check (kind in ('a','b'));";
-    // O defeito da 0326, em miniatura — inclusive a prosa que promete o drop.
+    const withoutDrop = "alter table public.t add constraint t_kind_check check (kind in ('a','b'));";
+
     expect(
-      violacoes([criacao, { arquivo: "0002_recria.sql", sql: `-- drop constraint if exists t_kind_check\n${semDrop}` }]),
+      violations([creation, { arquivo: "0002_recria.sql", sql: `-- drop constraint if exists t_kind_check\n${withoutDrop}` }]),
     ).toEqual([{ arquivo: "0002_recria.sql", constraint: "t_kind_check", criadaEm: "0001_cria.sql (nome automático)" }]);
 
-    const protecoes = [
-      `alter table public.t drop constraint if exists t_kind_check;\n${semDrop}`,
-      `do $$ begin\n${semDrop}\nexception when duplicate_object then null; end $$;`,
-      `do $$ begin if not exists (select 1 from pg_constraint where conname = 't_kind_check') then\n${semDrop}\nend if; end $$;`,
+    const protections = [
+      `alter table public.t drop constraint if exists t_kind_check;\n${withoutDrop}`,
+      `do $$ begin\n${withoutDrop}\nexception when duplicate_object then null; end $$;`,
+      `do $$ begin if not exists (select 1 from pg_constraint where conname = 't_kind_check') then\n${withoutDrop}\nend if; end $$;`,
     ];
-    for (const sql of protecoes) {
-      expect(violacoes([criacao, { arquivo: "0002_recria.sql", sql }]), sql).toEqual([]);
+    for (const sql of protections) {
+      expect(violations([creation, { arquivo: "0002_recria.sql", sql }]), sql).toEqual([]);
     }
 
-    // O `duplicate_object` de OUTRO bloco não absolve este add.
-    const outroBloco =
+
+    const otherBlock =
       "do $$ begin alter table public.t add constraint outra check (true);\nexception when duplicate_object then null; end $$;\n" +
-      semDrop;
-    expect(violacoes([criacao, { arquivo: "0002_recria.sql", sql: outroBloco }])).toHaveLength(1);
+      withoutDrop;
+    expect(violations([creation, { arquivo: "0002_recria.sql", sql: otherBlock }])).toHaveLength(1);
   });
 
-  it("nenhuma migration recria constraint existente sem derrubá-la antes", () => {
-    const achados = violacoes(cadeiaReal()).map(
+  it("no migration recreates existing constraint without dropping it first", () => {
+    const achados = violations(chainReal()).map(
       (v) => `${v.arquivo}: add constraint ${v.constraint} sem drop antes (ela já existe desde ${v.criadaEm})`,
     );
     expect(

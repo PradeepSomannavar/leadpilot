@@ -12,7 +12,7 @@ const uploadMock = vi.fn(async ({ file }: { file: File }) => {
   if (h.chamadas === h.falharNaChamada) throw new Error("upload_failed");
   return { storage_path: `org/conv/out-${file.name}`, media_mime: "image/jpeg", media_size_bytes: 3, kind: "image" as const };
 });
-const sendMock = vi.fn((_v: unknown, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.());
+const sendMock = vi.fn((vLocal: unknown, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.());
 
 vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: uploadMock, isPending: false }),
@@ -21,7 +21,7 @@ vi.mock("@/hooks/inbox/useSendMessage", () => ({
   useSendMessage: () => ({ mutate: sendMock, isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
-  // Sem grupo (#3245): a barra e o slash-menu são os de antes dos grupos.
+
   useGruposDeRespostas: () => ({ data: [] }),
   useMessageTemplates: () => ({
     data: [
@@ -41,28 +41,28 @@ vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
 }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
-  // A escolha de contato do Composer lê o país da organização (o exemplo do telefone); sem organização, o Brasil.
+
   usePaisDaOrgAtiva: () => null,
 }));
 
 import { Composer } from "@/components/inbox/Composer";
 
-async function escolherTemplate() {
+async function chooseTemplate() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <Composer conversationId="conv-1" />
     </QueryClientProvider>,
   );
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "/cat" } });
-  // O título aparece duas vezes desde a barra de recursos (#2833): no menu do `/`
-  // e no botão da barra. Este teste é sobre o `/`, então procura só no menu.
+
+
   fireEvent.click(await within(await screen.findByRole("listbox")).findByText("Catalogo"));
   await screen.findByRole("dialog");
 }
 
-const enviar = () => fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
+const send = () => fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 const corpos = () => sendMock.mock.calls.map(([v]) => (v as { body?: string }).body);
-const arquivos = () => uploadMock.mock.calls.map(([v]) => v.file.name);
+const files = () => uploadMock.mock.calls.map(([v]) => v.file.name);
 
 beforeEach(() => {
   h.chamadas = 0;
@@ -77,37 +77,37 @@ beforeEach(() => {
   })) as never;
 });
 
-describe("resposta rápida com imagem — retry e remoção na prévia (#2526)", () => {
-  it("(1) a 2ª imagem falha e o operador reenvia: só a 2ª sobe de novo, e SEM a legenda", async () => {
+describe("quick response with image — retry and remove in preview (#2526)", () => {
+  it("(1) the 2nd image fails and the operator sends it again: only the 2nd image goes up again, and WITHOUT the caption", async () => {
     h.falharNaChamada = 2;
-    await escolherTemplate();
+    await chooseTemplate();
 
-    enviar();
+    send();
     await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(2));
     expect(corpos()).toEqual(["Veja o modelo"]);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
-    enviar(); // retry
+    send();
     await waitFor(() => expect(sendMock).toHaveBeenCalledTimes(2));
-    expect(arquivos()).toEqual(["a.jpg", "b.jpg", "b.jpg"]);
+    expect(files()).toEqual(["a.jpg", "b.jpg", "b.jpg"]);
     expect(corpos()).toEqual(["Veja o modelo", undefined]);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("(2) remover a 1ª imagem na prévia: só a 2ª sai, levando a legenda", async () => {
-    await escolherTemplate();
+  it("(2) remove the 1st image in the preview: only the 2nd comes out, carrying the caption", async () => {
+    await chooseTemplate();
 
     fireEvent.click(screen.getAllByRole("button", { name: /Remove image/i })[0]!);
     expect(screen.getAllByRole("button", { name: /Remove image/i })).toHaveLength(1);
-    enviar();
+    send();
 
     await waitFor(() => expect(sendMock).toHaveBeenCalledTimes(1));
-    expect(arquivos()).toEqual(["b.jpg"]);
+    expect(files()).toEqual(["b.jpg"]);
     expect(corpos()).toEqual(["Veja o modelo"]);
   });
 
-  it("(3) remover todas: a prévia fecha e o texto volta para o campo, sem envio", async () => {
-    await escolherTemplate();
+  it("(3) remove all: the preview closes and the text returns to the field, without sending", async () => {
+    await chooseTemplate();
 
     fireEvent.click(screen.getAllByRole("button", { name: /Remove image/i })[0]!);
     fireEvent.click(screen.getByRole("button", { name: /Remove image/i }));

@@ -8,89 +8,89 @@ import {
   FRASE_DO_ERRO_DO_AVISO,
 } from "@/lib/escalacao/vocabulario-do-aviso";
 
-const RAIZ = join(process.cwd(), "supabase");
-const MIGRATIONS = join(RAIZ, "migrations");
-const BASELINE = readFileSync(join(RAIZ, "baseline.sql"), "utf8");
+const ROOT = join(process.cwd(), "supabase");
+const MIGRATIONS = join(ROOT, "migrations");
+const BASELINE = readFileSync(join(ROOT, "baseline.sql"), "utf8");
 
-/** O código que a recusa no envio grava. */
-const CODIGO = "destino_da_propria_organizacao";
 
-/** O nome da constraint — é ele que torna a medida ancorada, e não por substring. */
+const CODE = "destino_da_propria_organizacao";
+
+
 const CONSTRAINT = "entregas_de_aviso_de_caso_erro_codigo_check";
 
-function literaisDoCheck(texto: string): string[] {
-  const i = texto.lastIndexOf(CONSTRAINT);
+function literalsOfCheck(text: string): string[] {
+  const i = text.lastIndexOf(CONSTRAINT);
   expect(i, `a constraint ${CONSTRAINT} sumiu do artefato`).toBeGreaterThan(-1);
-  // Do nome da constraint até o primeiro `check (` que vem depois dele.
-  const abre = texto.indexOf("check (", i);
-  expect(abre, "nenhum `check (` depois do nome da constraint").toBeGreaterThan(-1);
-  const fecha = texto.indexOf("));", abre);
-  expect(fecha, "o `check (` não fecha").toBeGreaterThan(-1);
-  const corpo = texto.slice(abre, fecha);
-  // Os literais entre apóstrofos, na ordem em que estão no arquivo.
-  return [...corpo.matchAll(/'([^']+)'/g)].map((m) => m[1]!);
+
+  const opens = text.indexOf("check (", i);
+  expect(opens, "nenhum `check (` depois do nome da constraint").toBeGreaterThan(-1);
+  const closes = text.indexOf("));", opens);
+  expect(closes, "o `check (` não fecha").toBeGreaterThan(-1);
+  const body = text.slice(opens, closes);
+
+  return [...body.matchAll(/'([^']+)'/g)].map((m) => m[1]!);
 }
 
-/** As migrations que nomeiam a constraint, em ordem de aplicação. */
-const naCadeia = readdirSync(MIGRATIONS)
+
+const inChain = readdirSync(MIGRATIONS)
   .filter((f) => f.endsWith(".sql"))
   .sort()
-  .map((arquivo) => ({ arquivo, texto: readFileSync(join(MIGRATIONS, arquivo), "utf8") }))
+  .map((file) => ({ arquivo: file, texto: readFileSync(join(MIGRATIONS, file), "utf8") }))
   .filter((x) => x.texto.includes(CONSTRAINT));
 
-describe("o código da recusa no envio, no vocabulário fechado", () => {
-  it("a sonda está viva — a constraint existe na cadeia e no baseline", () => {
-    expect(naCadeia.length, "nenhuma migration nomeia a constraint").toBeGreaterThan(0);
+describe("the shipping refusal code, in closed vocabulary", () => {
+  it("the probe is alive — the constraint exists in the chain and in the baseline", () => {
+    expect(inChain.length, "nenhuma migration nomeia a constraint").toBeGreaterThan(0);
     expect(BASELINE, "a constraint sumiu do baseline").toContain(CONSTRAINT);
   });
 
-  it("está na tupla do TypeScript", () => {
-    expect(ERROS_DA_ENTREGA_DE_AVISO).toContain(CODIGO);
+  it("is in the TypeScript tuple", () => {
+    expect(ERROS_DA_ENTREGA_DE_AVISO).toContain(CODE);
   });
 
 
-  it("os DOIS artefatos de schema aceitam o código — e dizem a MESMA coisa", () => {
-    const daCadeia = literaisDoCheck(naCadeia.at(-1)!.texto);
-    const doBaseline = literaisDoCheck(BASELINE);
+  it("BOTH schema artifacts accept the code — and say the SAME thing", () => {
+    const ofChain = literalsOfCheck(inChain.at(-1)!.texto);
+    const ofBaseline = literalsOfCheck(BASELINE);
 
     expect(
-      daCadeia,
+      ofChain,
       "a migration nova não acrescentou o código ao CHECK: o UPDATE do motor estouraria 23514",
-    ).toContain(CODIGO);
+    ).toContain(CODE);
     expect(
-      doBaseline,
+      ofBaseline,
       "o baseline ficou para trás: quem instala numa VPS não receberia o código novo",
-    ).toContain(CODIGO);
+    ).toContain(CODE);
 
-    expect(doBaseline, "cadeia e baseline listam o vocabulário em ordens diferentes").toEqual(
-      daCadeia,
+    expect(ofBaseline, "cadeia e baseline listam o vocabulário em ordens diferentes").toEqual(
+      ofChain,
     );
   });
 
-  it("o vocabulário do TIPO é exatamente o do CHECK — nenhum sobre, nenhum falta", () => {
-    const daCadeia = literaisDoCheck(naCadeia.at(-1)!.texto);
-    expect([...ERROS_DA_ENTREGA_DE_AVISO].sort()).toEqual([...daCadeia].sort());
+  it("the vocabulary of TYPE is exactly that of CHECK — none over, none missing", () => {
+    const ofChain = literalsOfCheck(inChain.at(-1)!.texto);
+    expect([...ERROS_DA_ENTREGA_DE_AVISO].sort()).toEqual([...ofChain].sort());
   });
 });
 
-describe("a recusa não é silêncio — o registro do desfecho", () => {
-  it("o motor condena a entrega com este código, e não com um genérico", () => {
-    const motor = readFileSync(
+describe("refusal is not silence — the record of the outcome", () => {
+  it("the engine condemns delivery with this code, and not with a generic one", () => {
+    const engine = readFileSync(
       join(process.cwd(), "lib", "escalacao", "aviso-ao-suporte.ts"),
       "utf8",
     );
-    const i = motor.indexOf("destinoEhDaPropriaOrganizacao(orgId, ");
+    const i = engine.indexOf("destinoEhDaPropriaOrganizacao(orgId, ");
     expect(
       i,
       "o motor deixou de conferir o destino antes de enviar — o laço volta a ser possível",
     ).toBeGreaterThan(-1);
-    // A janela é generosa de propósito: ela existe para exigir que a checagem e a
-    // recusa estejam no MESMO ramo, não para medir quantas linhas cabem entre elas.
-    const ramo = motor.slice(i, i + 700);
-    expect(ramo, "a recusa da guarda não usa o código próprio").toContain(
-      `"${CODIGO}"`,
+
+
+    const branch = engine.slice(i, i + 700);
+    expect(branch, "a recusa da guarda não usa o código próprio").toContain(
+      `"${CODE}"`,
     );
-    expect(ramo, "a recusa chama \`condena\` — sem isso não há linha, nem Central").toContain(
+    expect(branch, "a recusa chama \`condena\` — sem isso não há linha, nem Central").toContain(
       "condena(",
     );
   });

@@ -20,41 +20,41 @@ const NOW = '2026-10-24T12:00:00.000Z';
 
 // Simula apenas o contrato PostgREST (filtros + CAS indivisível). Não é prova
 // de SQL executado, RLS, conexão externa nem entrega real de WhatsApp.
-type Linhas = {
+type Rows = {
   event_log: EventRow[];
   conversations: { id: string; organization_id: string; contact_id: string; status: string;
     bot_silenced_until: string | null; metadata: Record<string, unknown> }[];
   agent_inbox_items: { id: string; organization_id: string; ref_kind: string; ref_id: string; body: string }[];
   organizations: { id: string; settings: Record<string, unknown> }[];
 };
-type Linha = Linhas[keyof Linhas][number];
-type Alteracao = { metadata?: Record<string, { estado?: string }>; body?: string };
-type Resultado = { data: Linha | Linha[] | null; error: { message: string } | null };
-function banco(linhas: Linhas) {
-  const consultas: { tabela: keyof Linhas; filtros: [string, unknown][]; alteracao?: Alteracao }[] = [];
-  const api = { linhas, consultas, falharResultado: false,
-    aposLeitura: undefined as ((tabela: keyof Linhas) => Promise<void>) | undefined,
-    from(tabela: keyof Linhas) {
-      const filtros: [string, unknown][] = []; let alteracao: Alteracao | undefined;
+type Row = Rows[keyof Rows][number];
+type Change = { metadata?: Record<string, { estado?: string }>; body?: string };
+type Result = { data: Row | Row[] | null; error: { message: string } | null };
+function database(rows: Rows) {
+  const queries: { tabela: keyof Rows; filtros: [string, unknown][]; alteracao?: Change }[] = [];
+  const api = { linhas: rows, consultas: queries, falharResultado: false,
+    aposLeitura: undefined as ((table: keyof Rows) => Promise<void>) | undefined,
+    from(tableLocal: keyof Rows) {
+      const filters: [string, unknown][] = []; let change: Change | undefined;
       const q = {
         select() { return q; },
-        update(valor: Alteracao) { alteracao = valor; return q; },
-        eq(coluna: string, valor: unknown) { filtros.push([coluna, valor]); return q; },
-        is(coluna: string, valor: unknown) { filtros.push([coluna, valor]); return q; },
-        maybeSingle() { return executar(true); },
-        then(resolve: (resultado: Resultado) => unknown, reject?: (erro: unknown) => unknown) { return executar(false).then(resolve, reject); },
+        update(value: Change) { change = value; return q; },
+        eq(column: string, valueLocal: unknown) { filters.push([column, valueLocal]); return q; },
+        is(columnLocal: string, valueLocal2: unknown) { filters.push([columnLocal, valueLocal2]); return q; },
+        maybeSingle() { return run(true); },
+        then(resolve: (result: Result) => unknown, reject?: (errorLocal: unknown) => unknown) { return run(false).then(resolve, reject); },
       };
-      async function executar(single: boolean): Promise<Resultado> {
-        consultas.push({ tabela, filtros: structuredClone(filtros), alteracao });
-        const selecionadas = linhas[tabela].filter(linha => filtros.every(([coluna, valor]) =>
-          coluna === 'metadata' ? JSON.stringify((linha as unknown as Record<string, unknown>).metadata) === valor : (linha as unknown as Record<string, unknown>)[coluna] === valor));
-        if (alteracao?.metadata?.[MARCA_ENVIO_HANDOFF]?.estado === 'enviado' && api.falharResultado) {
+      async function run(single: boolean): Promise<Result> {
+        queries.push({ tabela: tableLocal, filtros: structuredClone(filters), alteracao: change });
+        const selected = rows[tableLocal].filter(rowLocal => filters.every(([columnLocal2, valueLocal3]) =>
+          columnLocal2 === 'metadata' ? JSON.stringify((rowLocal as unknown as Record<string, unknown>).metadata) === valueLocal3 : (rowLocal as unknown as Record<string, unknown>)[columnLocal2] === valueLocal3));
+        if (change?.metadata?.[MARCA_ENVIO_HANDOFF]?.estado === 'enviado' && api.falharResultado) {
           api.falharResultado = false;
           return { data: null, error: { message: 'simulado' } };
         }
-        if (alteracao) for (const linha of selecionadas) Object.assign(linha, structuredClone(alteracao));
-        const data = structuredClone(single ? selecionadas[0] ?? null : selecionadas);
-        if (!alteracao && api.aposLeitura) await api.aposLeitura(tabela);
+        if (change) for (const rowLocal2 of selected) Object.assign(rowLocal2, structuredClone(change));
+        const data = structuredClone(single ? selected[0] ?? null : selected);
+        if (!change && api.aposLeitura) await api.aposLeitura(tableLocal);
         return { data, error: null };
       }
       return q;
@@ -66,38 +66,38 @@ function fixture() {
   const row: EventRow = { id: EVENT, organization_id: ORG, event_type: EVENTO_AVISO_HANDOFF,
     entity_kind: 'conversation', entity_id: CONV, payload: { central_id: CENTRAL },
     metadata: { source: 'human_handoff' }, consumed_by: [], attempts: 0, created_at: NOW };
-  const admin = banco({
+  const admin = database({
     event_log: [structuredClone(row)],
     conversations: [{ id: CONV, organization_id: ORG, contact_id: CONTACT,
       status: 'pending', bot_silenced_until: 'infinity', metadata: { [MARCA_EPISODIO_HANDOFF]: EVENT } }],
     agent_inbox_items: [{ id: CENTRAL, organization_id: ORG, ref_kind: 'conversation', ref_id: CONV,
       body: 'Uma pessoa precisa assumir esta conversa.' }],
-    // Sem a chave: ausente é ligado, como o aviso de Propostas.
+
     organizations: [{ id: ORG, settings: { crm: {} } }],
   });
   const config: ConfigDoAviso = { organization_id: ORG, channel_session_id: CHANNEL,
     telefone_destino: '+5511999990000', destino_jid: null, ligado: true, resposta_whatsapp_habilitada: false };
-  const canal: CanalDoAviso = { id: CHANNEL, status: 'WORKING', archived_at: null, aceitaMensagemLivre: true };
-  const chamadas: Parameters<TransporteDoAviso['envia']>[] = [];
-  const pacing: Parameters<PacingDoAviso['registraEnvio']>[] = []; let agora = new Date(NOW);
+  const channel: CanalDoAviso = { id: CHANNEL, status: 'WORKING', archived_at: null, aceitaMensagemLivre: true };
+  const calls: Parameters<TransporteDoAviso['envia']>[] = [];
+  const pacing: Parameters<PacingDoAviso['registraEnvio']>[] = []; let now = new Date(NOW);
   const deps: AvisoHandoffDeps = {
     ...criarPersistenciaAvisoHandoff(admin as unknown as SupabaseClient),
     db: { carregaConfig: async org => { assert.equal(org, ORG); return structuredClone(config); },
-      carregaCanal: async (org, id) => { assert.equal(org, ORG); assert.equal(id, CHANNEL); return canal; },
+      carregaCanal: async (org, id) => { assert.equal(org, ORG); assert.equal(id, CHANNEL); return channel; },
       contatoAnonimizado: async () => false, destinoEhDaPropriaOrganizacao: async () => false,
       registraJidDoAviso: async () => {} },
     transporte: { configurado: async () => true, resolveDestino: async () => 'destino-configurado',
-      envia: async (...args) => { chamadas.push(args); return { externalId: 'recibo' }; } },
+      envia: async (...args) => { calls.push(args); return { externalId: 'recibo' }; } },
     pacing: { decide: async () => ({ liberado: true }), registraEnvio: async (...args) => { pacing.push(args); } },
-    clock: () => agora, urlPublica: 'https://crm.exemplo.test', origemDoDreno: () => 'worker',
+    clock: () => now, urlPublica: 'https://crm.exemplo.test', origemDoDreno: () => 'worker',
   };
-  return { deps, row, admin, config, canal, chamadas, pacing,
-    avancar: (ms: number) => { agora = new Date(agora.getTime() + ms); },
+  return { deps, row, admin, config, canal: channel, chamadas: calls, pacing,
+    avancar: (ms: number) => { now = new Date(now.getTime() + ms); },
     marca: () => admin.linhas.event_log[0]!.metadata[MARCA_ENVIO_HANDOFF] as EstadoEnvioHandoff | undefined,
   };
 }
 
-test('um aviso usa só destino configurado, depois de reserva durável, sem conteúdo da conversa', async () => {
+test('notices use only configured destinations after durable reservation, without conversation content', async () => {
   const f = fixture();
   f.deps.transporte.envia = async (...args) => {
     assert.equal(f.marca()!.estado, 'reservado');
@@ -113,7 +113,7 @@ test('um aviso usa só destino configurado, depois de reserva durável, sem cont
   assert.equal(f.pacing.length, 1);
 });
 
-test('concorrência e replay só fazem uma tentativa externa', async () => {
+test('concurrency and replay make only one external attempt', async () => {
   const f = fixture();
   await Promise.all(Array.from({ length: 20 }, () => aplicaAvisoHandoff(f.deps, f.row)));
   await aplicaAvisoHandoff(f.deps, f.row);
@@ -122,7 +122,7 @@ test('concorrência e replay só fazem uma tentativa externa', async () => {
   assert.equal(f.admin.linhas.agent_inbox_items[0]!.body.split('Team notification').length - 1, 1);
 });
 
-test('timeout depois da reserva é incerto, nunca autoriza reenvio', async () => {
+test('timeout after reservation is uncertain, never permission to resend', async () => {
   const f = fixture();
   f.deps.transporte.envia = async () => { f.chamadas.push([ORG, f.canal, 'destino-configurado', 'tentativa']); throw new Error('timeout'); };
   await aplicaAvisoHandoff(f.deps, f.row); f.avancar(600_000);
@@ -131,13 +131,13 @@ test('timeout depois da reserva é incerto, nunca autoriza reenvio', async () =>
   assert.match(f.admin.linhas.agent_inbox_items[0]!.body, /There will be no automatic resend/);
 });
 
-test('crash após reserva e antes do transporte não abre uma segunda tentativa', async () => {
+test('crash between reservation and transport permits no second attempt', async () => {
   const f = fixture(); await f.deps.reservar(f.row, NOW); f.avancar(180_000);
   await aplicaAvisoHandoff(f.deps, f.row);
   assert.equal(f.chamadas.length, 0); assert.equal(f.marca()!.estado, 'incerto');
 });
 
-test('falha de persistência depois do aceite não repete envio', async () => {
+test('persistence failure after acceptance never repeats sending', async () => {
   const f = fixture(); f.admin.falharResultado = true;
   await assert.rejects(aplicaAvisoHandoff(f.deps, f.row));
   assert.equal(f.chamadas.length, 1); assert.equal(f.marca()!.estado, 'reservado');
@@ -145,7 +145,7 @@ test('falha de persistência depois do aceite não repete envio', async () => {
   assert.equal(f.chamadas.length, 1); assert.equal(f.marca()!.estado, 'incerto');
 });
 
-test('cancelamento concorrente nunca apaga reserva nem recibo positivo', async () => {
+test('concurrent cancellation never erases reservation or positive receipt', async () => {
   const f = fixture(); await f.deps.reservar(f.row, NOW);
   await f.deps.concluir(f.row, { estado: 'cancelado', em: NOW });
   assert.equal(f.marca()!.estado, 'reservado');
@@ -154,17 +154,17 @@ test('cancelamento concorrente nunca apaga reserva nem recibo positivo', async (
   assert.equal(f.marca()!.estado, 'enviado');
 });
 
-test('retomada do automático cancela aviso pendente; outro episódio pode avisar', async () => {
+test('automatic resumption cancels pending notice; another episode may notify', async () => {
   const f = fixture(); f.admin.linhas.conversations[0]!.bot_silenced_until = null;
   await aplicaAvisoHandoff(f.deps, f.row);
   assert.equal(f.marca()!.estado, 'cancelado'); assert.equal(f.chamadas.length, 0);
   const id = '30000000-0000-4000-8000-000000000007';
-  const novo = { ...f.row, id }; f.admin.linhas.event_log.push(structuredClone(novo));
+  const newValue = { ...f.row, id }; f.admin.linhas.event_log.push(structuredClone(newValue));
   Object.assign(f.admin.linhas.conversations[0]!, { bot_silenced_until: 'infinity', metadata: { [MARCA_EPISODIO_HANDOFF]: id } });
-  await aplicaAvisoHandoff(f.deps, novo); assert.equal(f.chamadas.length, 1);
+  await aplicaAvisoHandoff(f.deps, newValue); assert.equal(f.chamadas.length, 1);
 });
 
-test('pacing e canal offline adiam sem consumir tentativa', async () => {
+test('pacing and offline channels defer without consuming attempts', async () => {
   const f = fixture(); f.canal.status = 'STOPPED';
   assert.equal((await aplicaAvisoHandoff(f.deps, f.row)).status, 'retry');
   f.canal.status = 'WORKING'; f.deps.pacing.decide = async () => ({ liberado: false, motivo: 'espacamento', liberaEm: new Date(NOW) });
@@ -174,14 +174,14 @@ test('pacing e canal offline adiam sem consumir tentativa', async () => {
   await aplicaAvisoHandoff(f.deps, f.row); assert.equal(f.chamadas.length, 1);
 });
 
-test('opt-in retirado na releitura impede envio', async () => {
-  const f = fixture(); let leituras = 0;
-  f.deps.db.carregaConfig = async () => ({ ...f.config, ligado: ++leituras === 1 });
+test('opt-in withdrawn on reread prevents sending', async () => {
+  const f = fixture(); let reads = 0;
+  f.deps.db.carregaConfig = async () => ({ ...f.config, ligado: ++reads === 1 });
   await aplicaAvisoHandoff(f.deps, f.row);
   assert.equal(f.chamadas.length, 0); assert.equal(f.marca()!.estado, 'cancelado');
 });
 
-test('transferências desligadas na organização cancelam antes da reserva', async () => {
+test('organization-disabled transfers cancel before reservation', async () => {
   const f = fixture();
   f.admin.linhas.organizations[0]!.settings = { crm: { avisar_transferencia_no_whatsapp: false } };
   const r = await aplicaAvisoHandoff(f.deps, f.row);
@@ -190,7 +190,7 @@ test('transferências desligadas na organização cancelam antes da reserva', as
   assert.equal(f.marca()!.estado, 'cancelado');
 });
 
-test('só o booleano false desliga as transferências; lixo e ausência continuam ligados', async () => {
+test('only boolean false disables transfers; garbage and absence remain enabled', async () => {
   for (const crm of [{}, { avisar_transferencia_no_whatsapp: 'false' }, { avisar_transferencia_no_whatsapp: null }]) {
     const f = fixture(); f.admin.linhas.organizations[0]!.settings = { crm };
     assert.equal((await aplicaAvisoHandoff(f.deps, f.row)).status, 'ok', JSON.stringify(crm));
@@ -198,63 +198,63 @@ test('só o booleano false desliga as transferências; lixo e ausência continua
   }
 });
 
-test('evento de outra organização não lê nem grava dados desta', async () => {
+test('cross-organization events neither read nor write this organization\'s data', async () => {
   const f = fixture();
   await assert.rejects(aplicaAvisoHandoff(f.deps, { ...f.row, organization_id: 'outra-org' }));
   assert.equal(f.chamadas.length, 0); assert.equal(f.marca(), undefined);
 });
 
-test('todas as leituras e escritas do adapter carregam organization_id', async () => {
+test('every adapter read and write includes organization_id', async () => {
   const f = fixture(); await aplicaAvisoHandoff(f.deps, f.row);
   assert.ok(f.admin.consultas.length > 6);
-  // `organizations` é a própria organização: a chave dela é `id`.
+
   for (const q of f.admin.consultas) {
-    const coluna = q.tabela === 'organizations' ? 'id' : 'organization_id';
-    assert.ok(q.filtros.some(([col, val]) => col === coluna && val === ORG));
+    const columnLocal3 = q.tabela === 'organizations' ? 'id' : 'organization_id';
+    assert.ok(q.filtros.some(([col, val]) => col === columnLocal3 && val === ORG));
   }
 });
 
-test('marcador ilegível falha fechado e não libera novo envio', async () => {
+test('unreadable markers fail closed without releasing another send', async () => {
   const f = fixture(); f.admin.linhas.event_log[0]!.metadata[MARCA_ENVIO_HANDOFF] = 'corrompido';
   await aplicaAvisoHandoff(f.deps, f.row); assert.equal(f.chamadas.length, 0);
 });
 
-test('recibo substitui só sua própria linha e conserva adendos da Central', () => {
+test('receipts replace only their own row, preserving Central additions', () => {
   const original = 'Passagem\nAdendo humano';
-  const incerto = corpoComResultadoHandoff(original, EVENT, { estado: 'incerto', em: NOW });
-  const enviado = corpoComResultadoHandoff(incerto, EVENT, { estado: 'enviado', em: NOW });
-  assert.match(enviado, /^Passagem\nAdendo humano/);
-  assert.equal(enviado.split(`Team notification (${EVENT}): `).length - 1, 1);
-  assert.match(enviado, /accepted by the WhatsApp channel/);
+  const uncertain = corpoComResultadoHandoff(original, EVENT, { estado: 'incerto', em: NOW });
+  const sent = corpoComResultadoHandoff(uncertain, EVENT, { estado: 'enviado', em: NOW });
+  assert.match(sent, /^Passagem\nAdendo humano/);
+  assert.equal(sent.split(`Team notification (${EVENT}): `).length - 1, 1);
+  assert.match(sent, /accepted by the WhatsApp channel/);
 });
 
-test('substitui o recibo legado do mesmo evento sem alterar outras linhas', () => {
-  const outroRecibo = 'Aviso à equipe (outro-evento): aceito pelo canal de WhatsApp.';
-  const original = `Passagem\nAviso à equipe (${EVENT}): entrega não confirmada.\n${outroRecibo}\nAdendo humano`;
-  const enviado = corpoComResultadoHandoff(original, EVENT, { estado: 'enviado', em: NOW });
+test('replaces the same event\'s legacy receipt without changing other rows', () => {
+  const otherReceipt = 'Aviso à equipe (outro-evento): aceito pelo canal de WhatsApp.';
+  const original = `Passagem\nAviso à equipe (${EVENT}): entrega não confirmada.\n${otherReceipt}\nAdendo humano`;
+  const sentLocal = corpoComResultadoHandoff(original, EVENT, { estado: 'enviado', em: NOW });
   assert.equal(
-    enviado,
-    `Passagem\n${outroRecibo}\nAdendo humano\nTeam notification (${EVENT}): accepted by the WhatsApp channel.`,
+    sentLocal,
+    `Passagem\n${otherReceipt}\nAdendo humano\nTeam notification (${EVENT}): accepted by the WhatsApp channel.`,
   );
 });
 
-test('link usa a rota real e remove query e fragmento da configuração', () => {
-  const texto = textoDoAvisoHandoff('https://crm.exemplo.test/path?secreto=sim#fragmento', CONV);
-  assert.ok(texto);
-  assert.match(texto, new RegExp(`https://crm.exemplo.test/app/inbox\\?id=${CONV}`));
-  assert.doesNotMatch(texto, /secreto|fragmento/);
+test('links use the real route and remove configured query/fragment', () => {
+  const text = textoDoAvisoHandoff('https://crm.exemplo.test/path?secreto=sim#fragmento', CONV);
+  assert.ok(text);
+  assert.match(text, new RegExp(`https://crm.exemplo.test/app/inbox\\?id=${CONV}`));
+  assert.doesNotMatch(text, /secreto|fragmento/);
   assert.equal(textoDoAvisoHandoff('http://crm.exemplo.test', CONV), null);
   assert.equal(textoDoAvisoHandoff('https://user:password@crm.exemplo.test', CONV), null);
 });
 
-test('evento sem Central e eventos do dreno HTTP nunca enviam', async () => {
+test('events without Central and HTTP-drain events never send', async () => {
   const f = fixture();
   assert.equal((await aplicaAvisoHandoff(f.deps, { ...f.row, payload: {} })).detail, 'evento_invalido');
   f.deps.origemDoDreno = () => 'request';
   assert.equal((await aplicaAvisoHandoff(f.deps, f.row)).status, 'retry');
   assert.equal(f.chamadas.length, 0); assert.equal(f.marca(), undefined);
 });
-test('closed, resolved e archived cancelam aviso ainda pendente', async () => {
+test('closed, resolved and archived cancel pending notices', async () => {
   for (const status of ['closed', 'resolved', 'archived']) {
     const f = fixture(); f.admin.linhas.conversations[0]!.status = status;
     await aplicaAvisoHandoff(f.deps, f.row);
@@ -262,16 +262,16 @@ test('closed, resolved e archived cancelam aviso ainda pendente', async () => {
     assert.equal(f.marca()!.estado, 'cancelado', status);
   }
 });
-test('recibo concorrente da Central nunca rebaixa aceite positivo para incerto', async () => {
+test('concurrent Central receipts never downgrade acceptance to uncertainty', async () => {
   const f = fixture(); await f.deps.reservar(f.row, NOW);
-  let intercalou = false;
-  f.admin.aposLeitura = async tabela => {
-    if (tabela !== 'agent_inbox_items' || intercalou) return;
-    intercalou = true;
+  let interleaved = false;
+  f.admin.aposLeitura = async tableLocal2 => {
+    if (tableLocal2 !== 'agent_inbox_items' || interleaved) return;
+    interleaved = true;
     await f.deps.concluir(f.row, { estado: 'enviado', em: NOW });
   };
   await f.deps.concluir(f.row, { estado: 'incerto', em: NOW });
-  assert.ok(intercalou);
+  assert.ok(interleaved);
   assert.equal(f.marca()!.estado, 'enviado');
   assert.match(f.admin.linhas.agent_inbox_items[0]!.body, /accepted by the WhatsApp channel/);
   assert.doesNotMatch(f.admin.linhas.agent_inbox_items[0]!.body, /entrega não confirmada/);

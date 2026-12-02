@@ -3,75 +3,75 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const PASTAS = ["app", "components"];
-const LIMITE = 80;
+const ROOT = process.cwd();
+const FOLDERS = ["app", "components"];
+const LIMIT = 80;
 const TOOLTIP_UI = "components/ui/tooltip.tsx";
 
-function arquivos(dir: string): string[] {
-  const saida: string[] = [];
-  for (const nome of readdirSync(dir)) {
-    if (nome === "node_modules" || nome === ".next") continue;
-    const caminho = join(dir, nome);
-    if (statSync(caminho).isDirectory()) saida.push(...arquivos(caminho));
-    else if (/\.tsx$/.test(nome)) saida.push(caminho);
+function files(dir: string): string[] {
+  const output: string[] = [];
+  for (const name of readdirSync(dir)) {
+    if (name === "node_modules" || name === ".next") continue;
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) output.push(...files(path));
+    else if (/\.tsx$/.test(name)) output.push(path);
   }
-  return saida;
+  return output;
 }
 
-/** Cada `<TooltipContent …> … </TooltipContent>` do arquivo. */
-function blocos(fonte: string): Array<{ abertura: string; corpo: string }> {
+
+function blocks(source: string): Array<{ abertura: string; corpo: string }> {
   const achados: Array<{ abertura: string; corpo: string }> = [];
   const re = /<TooltipContent([^>]*)>([\s\S]*?)<\/TooltipContent>/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(fonte)) !== null) achados.push({ abertura: m[1]!, corpo: m[2]! });
+  while ((m = re.exec(source)) !== null) achados.push({ abertura: m[1]!, corpo: m[2]! });
   return achados;
 }
 
-function textoLiteral(corpo: string): string {
-  const deT = [...corpo.matchAll(/\bt\(\s*["'`]([^"'`]+)["'`]/g)].map((x) => x[1]!).join(" ");
-  const fora = corpo.replace(/\{[\s\S]*?\}/g, " ").replace(/\s+/g, " ").trim();
-  return `${deT} ${fora}`.trim();
+function textLiteral(body: string): string {
+  const ofT = [...body.matchAll(/\bt\(\s*["'`]([^"'`]+)["'`]/g)].map((x) => x[1]!).join(" ");
+  const out = body.replace(/\{[\s\S]*?\}/g, " ").replace(/\s+/g, " ").trim();
+  return `${ofT} ${out}`.trim();
 }
 
-function classeBase(): string {
-  const fonte = readFileSync(join(RAIZ, TOOLTIP_UI), "utf-8").replace(/\/\/[^\n]*/g, " ");
-  const bloco = fonte.match(/className=\{cn\(([\s\S]*?)\)\}/);
-  if (!bloco) throw new Error(`não achei o className={cn(…)} em ${TOOLTIP_UI}`);
-  return [...bloco[1]!.matchAll(/"([^"]*)"/g)].map((m) => m[1]!).join(" ");
+function classBase(): string {
+  const source = readFileSync(join(ROOT, TOOLTIP_UI), "utf-8").replace(/\/\/[^\n]*/g, " ");
+  const block = source.match(/className=\{cn\(([\s\S]*?)\)\}/);
+  if (!block) throw new Error(`não achei o className={cn(…)} em ${TOOLTIP_UI}`);
+  return [...block[1]!.matchAll(/"([^"]*)"/g)].map((m) => m[1]!).join(" ");
 }
 
-const TOOLTIPS = arquivos(join(RAIZ, "app"))
-  .concat(...PASTAS.slice(1).map((p) => arquivos(join(RAIZ, p))))
-  .flatMap((caminho) =>
-    blocos(readFileSync(caminho, "utf-8")).map((b) => ({
-      arquivo: caminho.slice(RAIZ.length + 1),
+const TOOLTIPS = files(join(ROOT, "app"))
+  .concat(...FOLDERS.slice(1).map((p) => files(join(ROOT, p))))
+  .flatMap((path) =>
+    blocks(readFileSync(path, "utf-8")).map((b) => ({
+      arquivo: path.slice(ROOT.length + 1),
       ...b,
-      texto: textoLiteral(b.corpo),
+      texto: textLiteral(b.corpo),
     })),
   );
 
-describe("tooltip com frase longa declara largura máxima", () => {
-  it("a varredura acha tooltips (controle de vivacidade)", () => {
-    // Sem isto, um caminho errado devolveria lista vazia e a regra abaixo
-    // passaria sobre nada.
+describe("tooltip with long sentence declares maximum width", () => {
+  it("scan finds tooltips (liveliness control)", () => {
+
+
     expect(TOOLTIPS.length).toBeGreaterThanOrEqual(3);
   });
 
-  it(`todo tooltip com mais de ${LIMITE} caracteres de texto literal tem max-w`, () => {
-    const semLargura = TOOLTIPS.filter(
-      (x) => x.texto.length > LIMITE && !/\bmax-w-/.test(x.abertura),
+  it(`every tooltip with more than ${LIMIT} characters of literal text has max-w`, () => {
+    const withoutWidth = TOOLTIPS.filter(
+      (x) => x.texto.length > LIMIT && !/\bmax-w-/.test(x.abertura),
     ).map((x) => `${x.arquivo}: ${x.texto.length} caracteres`);
-    expect(semLargura).toEqual([]);
+    expect(withoutWidth).toEqual([]);
   });
 
-  it("a classe base do TooltipContent tem largura máxima (é o que cobre o texto de fora do código)", () => {
-    const base = classeBase();
-    // O teto na base é o único que alcança `{message.error_message}`: o texto
-    // vem do provedor, não tem tamanho no código e não tem teto no banco.
+  it("the TooltipContent base class has maximum width (this is what covers the text outside the code)", () => {
+    const base = classBase();
+
+
     expect(base).toMatch(/\bmax-w-/);
-    // Sem quebra de palavra, `overflow-hidden` corta o erro de provedor que não
-    // tem espaço nenhum (URL, hash) em vez de quebrar a linha.
+
+
     expect(base).toMatch(/\bbreak-words\b/);
   });
 });

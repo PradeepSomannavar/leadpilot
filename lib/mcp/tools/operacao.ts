@@ -1,7 +1,4 @@
-/**
- * Capacidades de ORGANIZAR A OPERAÇÃO — funil, marcadores, respostas prontas,
- * entradas automáticas de contatos, regras automáticas e time (épico IA 360, W4).
- */
+
 import { z } from "zod";
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -37,7 +34,7 @@ import {
 } from "@/lib/operacao/regras-automaticas";
 import type { McpContext, McpToolDefinition } from "../types";
 
-/** O contexto MCP traduzido para o que as operações pedem. */
+
 function deps(ctx: McpContext): DepsDaOperacao {
   return {
     supabase: ctx.supabase,
@@ -47,7 +44,7 @@ function deps(ctx: McpContext): DepsDaOperacao {
   };
 }
 
-// funil e etapas
+
 
 const listStagesShape = {
   pipeline_id: z.string().uuid(),
@@ -62,11 +59,11 @@ export const crmListStages: McpToolDefinition<typeof listStagesShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    const etapas = await lerFunil(ctx.supabase, ctx.organizationId, input.pipeline_id);
-    if (!etapas) {
+    const stages = await lerFunil(ctx.supabase, ctx.organizationId, input.pipeline_id);
+    if (!stages) {
       throw new ApiError(404, "not_found", undefined, ctx.requestId, "Pipeline not found.");
     }
-    return corpoDoFunil(etapas);
+    return corpoDoFunil(stages);
   },
 };
 
@@ -84,11 +81,11 @@ export const crmCreateStage: McpToolDefinition<typeof createStageShape> = {
   requiresRole: "manager",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const { stageId, funil } = await criarEtapa(deps(ctx), {
+    const { stageId, funil: pipeline } = await criarEtapa(deps(ctx), {
       pipelineId: input.pipeline_id,
       nome: input.name,
     });
-    return { stage_id: stageId, ...funil };
+    return { stage_id: stageId, ...pipeline };
   },
 };
 
@@ -98,17 +95,11 @@ const updateStageShape = {
   name: z.string().min(1).max(80).optional(),
   is_won: z.boolean().optional(),
   is_lost: z.boolean().optional(),
-  /** Id da etapa VIZINHA DA ESQUERDA; `null` = primeira coluna. Não é posição numérica. */
+
   after_stage_id: z.string().uuid().nullable().optional(),
-  /**
-   * Probabilidade de GANHO da etapa, 0–100 (migration 0426). `null` limpa a
-   * calibração:
-   */
+
   win_probability: z.number().int().min(0).max(100).nullable().optional(),
-  /**
-   * Janela de "esfriando" da etapa, em HORAS (1 a 8760; `null` limpa e o radar
-   * volta ao padrão de 24 h/72 h).
-   */
+
   expected_duration_hours: z.number().int().min(1).max(8760).nullable().optional(),
 };
 
@@ -121,16 +112,16 @@ export const crmUpdateStage: McpToolDefinition<typeof updateStageShape> = {
   requiresRole: "manager",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const pedido: Parameters<typeof atualizarEtapa>[1]["pedido"] = {};
-    if (input.name !== undefined) pedido.name = input.name;
-    if (input.is_won !== undefined) pedido.is_won = input.is_won;
-    if (input.is_lost !== undefined) pedido.is_lost = input.is_lost;
-    if (input.after_stage_id !== undefined) pedido.depois_de = input.after_stage_id;
-    if (input.win_probability !== undefined) pedido.win_probability = input.win_probability;
+    const request: Parameters<typeof atualizarEtapa>[1]["pedido"] = {};
+    if (input.name !== undefined) request.name = input.name;
+    if (input.is_won !== undefined) request.is_won = input.is_won;
+    if (input.is_lost !== undefined) request.is_lost = input.is_lost;
+    if (input.after_stage_id !== undefined) request.depois_de = input.after_stage_id;
+    if (input.win_probability !== undefined) request.win_probability = input.win_probability;
     if (input.expected_duration_hours !== undefined) {
-      pedido.expected_duration_hours = input.expected_duration_hours;
+      request.expected_duration_hours = input.expected_duration_hours;
     }
-    if (Object.keys(pedido).length === 0) {
+    if (Object.keys(request).length === 0) {
       throw new ApiError(
         422,
         "unprocessable_entity",
@@ -139,12 +130,12 @@ export const crmUpdateStage: McpToolDefinition<typeof updateStageShape> = {
         "Say what to change in the stage: the name, the order, the cooling window or its role in the deal's outcome.",
       );
     }
-    const { funil } = await atualizarEtapa(deps(ctx), {
+    const { funil: pipeline } = await atualizarEtapa(deps(ctx), {
       pipelineId: input.pipeline_id,
       stageId: input.stage_id,
-      pedido,
+      pedido: request,
     });
-    return funil;
+    return pipeline;
   },
 };
 
@@ -164,16 +155,16 @@ export const crmArchiveStage: McpToolDefinition<typeof archiveStageShape> = {
   requiresRole: "manager",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const { funil, negociosMovidos } = await arquivarEtapa(deps(ctx), {
+    const { funil: pipeline, negociosMovidos: dealsMoved } = await arquivarEtapa(deps(ctx), {
       pipelineId: input.pipeline_id,
       stageId: input.stage_id,
       destinoId: input.move_leads_to_stage_id,
     });
-    return { leads_movidos: negociosMovidos, ...funil };
+    return { leads_movidos: dealsMoved, ...pipeline };
   },
 };
 
-// marcadores
+
 
 const listTagsShape = {
   limit: z.number().int().min(1).max(200).default(60),
@@ -192,7 +183,7 @@ export const crmListTags: McpToolDefinition<typeof listTagsShape> = {
   },
 };
 
-// respostas prontas
+
 
 const listTemplatesShape = {
   incluir_pessoais: z.boolean().default(false),
@@ -230,11 +221,11 @@ const renderTemplateShape = {
     ),
 };
 
-/** Tira os VALORES do audit: o texto montado é do cliente, o log guarda quais variáveis vieram. */
-function redigirValores(args: Record<string, unknown>): Record<string, unknown> {
-  const valores = args.valores;
-  if (!valores || typeof valores !== "object") return args;
-  return { ...args, valores: Object.keys(valores).sort() };
+
+function writeValues(args: Record<string, unknown>): Record<string, unknown> {
+  const values = args.valores;
+  if (!values || typeof values !== "object") return args;
+  return { ...args, valores: Object.keys(values).sort() };
 }
 
 export const crmRenderMessageTemplate: McpToolDefinition<typeof renderTemplateShape> = {
@@ -245,17 +236,17 @@ export const crmRenderMessageTemplate: McpToolDefinition<typeof renderTemplateSh
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
-  redigirParaAuditoria: redigirValores,
+  redigirParaAuditoria: writeValues,
   handler: async (input, ctx) => {
-    // Mesmo escopo das demais leituras do turno: `ctx.contatoDoTurno` é
+
     // contexto de CONFIANÇA (injetado pelo runtime, nunca escrito pelo …
-    const doTurno = ctx.contatoDoTurno;
-    const leadId = doTurno && input.lead_id === doTurno ? undefined : input.lead_id;
-    if (doTurno) {
-      const foraDoTurno =
-        (input.contact_id !== undefined && input.contact_id !== doTurno) ||
-        (leadId !== undefined && (await contatoDoNegocio(deps(ctx), leadId)) !== doTurno);
-      if (foraDoTurno) {
+    const ofShift = ctx.contatoDoTurno;
+    const leadId = ofShift && input.lead_id === ofShift ? undefined : input.lead_id;
+    if (ofShift) {
+      const outsideOfShift =
+        (input.contact_id !== undefined && input.contact_id !== ofShift) ||
+        (leadId !== undefined && (await contatoDoNegocio(deps(ctx), leadId)) !== ofShift);
+      if (outsideOfShift) {
         return {
           permitido: false,
           motivo: "fora_da_conversa",
@@ -266,14 +257,14 @@ export const crmRenderMessageTemplate: McpToolDefinition<typeof renderTemplateSh
     }
     return preencherModeloDeMensagem(deps(ctx), {
       templateId: input.template_id,
-      contactId: input.contact_id ?? doTurno,
+      contactId: input.contact_id ?? ofShift,
       leadId,
       valores: input.valores,
     });
   },
 };
 
-// entradas automáticas de contatos (webhook_sources)
+
 
 const listSourcesShape = {
   only_active: z.boolean().default(false),
@@ -333,7 +324,7 @@ export const crmCreateWebhookSource: McpToolDefinition<typeof createSourceShape>
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
     // Segredo nunca fica em claro no banco (migration 0041). Sem chave de cifra
-    // configurada, RECUSA em vez de degradar para plaintext — mesma decisão da rota.
+
     let secretEncrypted: string | null = null;
     if (input.secret) {
       secretEncrypted = await encryptWebhookSecret(createAdminClient(), input.secret);
@@ -375,7 +366,7 @@ export const crmSetWebhookSourceActive: McpToolDefinition<typeof setSourceActive
   },
 };
 
-// regras automáticas (automation_rules)
+
 
 const listRulesShape = {
   only_active: z.boolean().default(false),
@@ -437,7 +428,7 @@ export const crmSetAutomationRuleActive: McpToolDefinition<typeof setRuleActiveS
   },
 };
 
-// time
+
 
 const listTeamShape = {};
 
@@ -451,13 +442,13 @@ export const crmListTeamMembers: McpToolDefinition<typeof listTeamShape> = {
   requiresScope: "mcp:read",
   handler: async (_input, ctx) => {
     const time = await listarTime(deps(ctx));
-    // Nome sem UUID na ponta (issue #1539): a mesma resolução de `nome` da
-    // `crm_list_available_attendants`, pelo helper que expõe SÓ full_name.
-    const nomes = await nomesDosAtendentesCom(
+
+
+    const names = await nomesDosAtendentesCom(
       ctx.supabase,
       ctx.organizationId,
       time.map((p) => p.user_id),
     );
-    return { time: time.map((p) => ({ ...p, nome: nomes.get(p.user_id) ?? null })) };
+    return { time: time.map((p) => ({ ...p, nome: names.get(p.user_id) ?? null })) };
   },
 };

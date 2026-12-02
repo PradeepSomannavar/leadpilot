@@ -15,25 +15,24 @@ const db = createClient(credentials.url, credentials.serviceRole, {
 const evidence = "evidence/comunidade-360";
 test.use({ trace: "on" });
 async function insert(table: string, values: Record<string, unknown>) {
-  const { data, error } = await db.from(table).insert(values).select("id").single();
+  const { data: date, error } = await db.from(table).insert(values).select("id").single();
   if (error) throw error;
-  return data.id as string;
+  return date.id as string;
 }
-const PRAZO_DA_RECARGA = { timeout: 15_000 };
+const DEADLINE_OF_RECARGA = { timeout: 15_000 };
 
-async function abrirConversa(page: Page, conversation: string): Promise<void> {
+async function openConversation(page: Page, conversation: string): Promise<void> {
   await page.goto(`/app/inbox/${conversation}`);
   await page.waitForURL(new RegExp(`/app/inbox\\?id=${conversation}`));
 }
 
-test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à fila", async ({
+test("closing the channel preserves demand, explicit outcome and new entry returns to the queue", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   context.on("page", esperarARevelacaoNasCargas);
   const page = await context.newPage();
-  // Medição por elo da rajada do inbox (#2399) — inerte sem E2E_MEDIR_HOPS=1.
   const medidor = new MedidorDeHops(page);
   medidor.iniciar();
   const password = `Local-${randomUUID()}!`,
@@ -47,9 +46,9 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     res.end(JSON.stringify({ id: `test-${randomUUID()}` }));
   });
   const receiverUrl = new URL(process.env.WAHA_API_BASE_URL!);
-  await new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolves, reject) => {
     receiver.once("error", reject);
-    receiver.listen(Number(receiverUrl.port), receiverUrl.hostname, resolve);
+    receiver.listen(Number(receiverUrl.port), receiverUrl.hostname, resolves);
   });
   mkdirSync(evidence, { recursive: true });
   try {
@@ -150,9 +149,9 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     await page.getByLabel(/senha/i).fill(password);
     await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.waitForURL(/\/app(?:\/|$)/);
-    await abrirConversa(page, conversation);
+    await openConversation(page, conversation);
     const panel = page.getByTestId("inbox-demandas");
-    await expect(panel.getByText("Active case in this channel")).toBeVisible(PRAZO_DA_RECARGA);
+    await expect(panel.getByText("Active case in this channel")).toBeVisible(DEADLINE_OF_RECARGA);
     await expect(page.getByTestId("inbox-memoria")).toContainText("Preferência de horário");
     await expect(page.getByRole("button", { name: "New deal", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Close", exact: true }).click();
@@ -188,13 +187,13 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     await expect(page.getByTestId("inbox-memoria")).toContainText("Histórico encerrado");
     medidor.marcar("antes_da_entrada_2");
     await inbound("Voltei para novo atendimento");
-    await expect(panel.getByText("Active case in this channel")).toBeVisible(PRAZO_DA_RECARGA);
+    await expect(panel.getByText("Active case in this channel")).toBeVisible(DEADLINE_OF_RECARGA);
     medidor.marcar("depois_da_asseracao_240");
     await page.goto("/app/inbox?filter=unassigned");
     await page.getByText("Voltei para novo atendimento", { exact: true }).first().click();
     await expect(
       page.getByTestId("inbox-demandas").getByText("Active case in this channel"),
-    ).toBeVisible(PRAZO_DA_RECARGA);
+    ).toBeVisible(DEADLINE_OF_RECARGA);
     const current = await db
       .from("conversations")
       .select("current_demanda_id,status")
@@ -242,11 +241,10 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     await expect(page.getByRole("heading", { name: "Notification center" })).toBeVisible();
     await expect(page.getByTestId("inbox-item")).toContainText("Resposta registrada; atendimento mudou");
     await page.screenshot({ path: `${evidence}/task4-caso-obsoleto-aviso.png`, fullPage: true });
-    await abrirConversa(page, conversation);
-    await expect(page.getByTestId("inbox-memoria")).toContainText("Histórico encerrado", PRAZO_DA_RECARGA);
-    // Pela tela: o idioma viaja no cache curto da autorização (#3696), e quem invalida é o `trocarIdioma`.
+    await openConversation(page, conversation);
+    await expect(page.getByTestId("inbox-memoria")).toContainText("Histórico encerrado", DEADLINE_OF_RECARGA);
     await trocarIdiomaPelaTela(page, "es");
-    await expect(page.getByTestId("inbox-memoria")).toContainText("Historial cerrado — sin tareas pendientes", PRAZO_DA_RECARGA);
+    await expect(page.getByTestId("inbox-memoria")).toContainText("Historial cerrado — sin tareas pendientes", DEADLINE_OF_RECARGA);
     await expect(page.getByTestId("inbox-memoria")).toContainText("Resuelto");
     await page.screenshot({ path: `${evidence}/task4-historico-es.png`, fullPage: true });
     await page.getByRole("button", { name: "Reopen", exact: true }).click();
@@ -262,14 +260,14 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
   } finally {
     medidor.despejar(`${evidence}/hops-2399.json`);
     await context.close().catch(() => undefined);
-    await new Promise<void>((resolve) => receiver.close(() => resolve()));
+    await new Promise<void>((resolves) => receiver.close(() => resolves()));
     if (org) await db.from("organizations").delete().eq("id", org);
     if (user) await db.auth.admin.deleteUser(user);
   }
 });
 
 
-test("silêncio consulta proveniência real pelo PostgREST: legado e reabertura não viram nova autorização", async () => {
+test("silence queries real provenance via PostgREST: legacy and reopening did not see new authorization", async () => {
   const org = await insert("organizations", { slug: `silence-${randomUUID()}`, display_name: "Silêncio local", legal_name: "Silêncio local" });
   try {
     const contact = await insert("contacts", { organization_id: org, name: "Silence", phone_number: "+5511988776554" });

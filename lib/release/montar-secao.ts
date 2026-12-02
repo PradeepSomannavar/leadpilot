@@ -1,29 +1,19 @@
-/** Fragmentos → a seção do CHANGELOG que a tela da VPS mostra. */
 import type { Fragmento, Secao } from "./fragmento";
 
-/** Exatamente o que `ATTENTION_HEADING` casa, com o U+26A0 que ela espera. */
-const HEADING_ATENCAO = "### ⚠️ Requer atenção";
+const HEADING_ATTENTION = "### ⚠️ Requer atenção";
 
-/**
- * O bloco de atenção vem PRIMEIRO, e isso não é estética: o agente do host
- * corta o CHANGELOG em bytes antes de mandar, e `findAttentionRange` acha o …
- */
-const ORDEM: readonly Secao[] = ["adicionado", "alterado", "corrigido"];
+const ORDER: readonly Secao[] = ["adicionado", "alterado", "corrigido"];
 
-const TITULO_DA_SECAO: Record<Secao, string> = {
+const TITLE_OF_SECTION: Record<Secao, string> = {
   adicionado: "### Adicionado",
   alterado: "### Alterado",
   corrigido: "### Corrigido",
 };
 
-/**
- * Um item vira `- **titulo** corpo`, com as quebras de linha do fragmento
- * PRESERVADAS e a continuação indentada em dois espaços.
- */
 function item(f: Fragmento): string {
-  const [primeira, ...resto] = f.corpo.split("\n");
-  const continuacao = resto.map((l) => (l.trim() === "" ? "" : `  ${l}`));
-  return [`- **${f.titulo}** ${primeira ?? ""}`.trimEnd(), ...continuacao].join("\n");
+  const [first, ...rest] = f.corpo.split("\n");
+  const continuation = rest.map((l) => (l.trim() === "" ? "" : `  ${l}`));
+  return [`- **${f.titulo}** ${first ?? ""}`.trimEnd(), ...continuation].join("\n");
 }
 
 export interface SecaoMontada {
@@ -31,69 +21,62 @@ export interface SecaoMontada {
   texto: string;
 }
 
-/** porque um teste que chama `new Date()` mede o relógio, não a montagem. */
 export function montarSecao(
-  fragmentos: readonly Fragmento[],
-  versao: string,
+  fragments: readonly Fragmento[],
+  version: string,
   data: string,
 ): SecaoMontada {
-  if (fragmentos.length === 0) {
+  if (fragments.length === 0) {
     throw new Error("montarSecao sem fragmento: não há seção a escrever");
   }
 
-  const partes: string[] = [`## [${versao}] — ${data}`, ""];
+  const parts: string[] = [`## [${version}] — ${data}`, ""];
 
-  // TODOS os avisos sob UM heading só. Dois headings de atenção fariam
-  // `findAttentionRange` pegar o primeiro e deixar o segundo vazando para …
-  const avisos = fragmentos.filter((f) => f.atencao);
-  if (avisos.length > 0) {
-    partes.push(HEADING_ATENCAO, "");
-    for (const f of avisos) {
-      partes.push(`- **${f.titulo}** ${f.atencao?.split("\n")[0] ?? ""}`.trimEnd());
-      const resto = (f.atencao ?? "").split("\n").slice(1);
-      for (const l of resto) partes.push(l.trim() === "" ? "" : `  ${l}`);
+  const notices = fragments.filter((f) => f.atencao);
+  if (notices.length > 0) {
+    parts.push(HEADING_ATTENTION, "");
+    for (const f of notices) {
+      parts.push(`- **${f.titulo}** ${f.atencao?.split("\n")[0] ?? ""}`.trimEnd());
+      const restLocal = (f.atencao ?? "").split("\n").slice(1);
+      for (const l of restLocal) parts.push(l.trim() === "" ? "" : `  ${l}`);
     }
-    partes.push("");
+    parts.push("");
   }
 
-  for (const secao of ORDEM) {
-    const daSecao = fragmentos.filter((f) => f.secao === secao);
-    if (daSecao.length === 0) continue;
-    partes.push(TITULO_DA_SECAO[secao], "");
-    for (const f of daSecao) {
-      partes.push(item(f), "");
+  for (const section of ORDER) {
+    const ofSection = fragments.filter((f) => f.secao === section);
+    if (ofSection.length === 0) continue;
+    parts.push(TITLE_OF_SECTION[section], "");
+    for (const f of ofSection) {
+      parts.push(item(f), "");
     }
   }
 
-  return { versao, texto: partes.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() };
+  return { versao: version, texto: parts.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() };
 }
 
-/** `## [Não lançado]` — a âncora que a seção nova nasce logo abaixo. */
-const ANCORA = /^##\s+\[Não lançado\].*$/m;
+const ANCHOR = /^##\s+\[Não lançado\].*$/m;
 
-/** Insere a seção montada e atualiza o rodapé de referências de link. */
 export function aplicarNoChangelog(
   raw: string,
-  secao: SecaoMontada,
-  anterior: string,
-  compararUrl: (de: string, para: string) => string,
+  sectionLocal: SecaoMontada,
+  previous: string,
+  compareUrl: (of: string, to: string) => string,
 ): string {
-  if (!ANCORA.test(raw)) {
+  if (!ANCHOR.test(raw)) {
     throw new Error("CHANGELOG.md sem `## [Não lançado]`: não sei onde inserir a seção");
   }
 
-  // `replace` com FUNÇÃO, nunca com string: `$&`, `$'` e `` $` `` são
-  // sequências especiais no argumento de substituição, e o texto do fragmento …
-  let saida = raw.replace(ANCORA, (ancora) => `${ancora}\n\n${secao.texto}`);
+  let output = raw.replace(ANCHOR, (anchor) => `${anchor}\n\n${sectionLocal.texto}`);
 
-  const refNova = `[${secao.versao}]: ${compararUrl(`v${anterior}`, `v${secao.versao}`)}`;
-  const refNaoLancado = `[Não lançado]: ${compararUrl(`v${secao.versao}`, "HEAD")}`;
+  const refNew = `[${sectionLocal.versao}]: ${compareUrl(`v${previous}`, `v${sectionLocal.versao}`)}`;
+  const refNotReleased = `[Não lançado]: ${compareUrl(`v${sectionLocal.versao}`, "HEAD")}`;
 
-  if (/^\[Não lançado\]:\s+\S+$/m.test(saida)) {
-    saida = saida.replace(/^\[Não lançado\]:\s+\S+$/m, () => `${refNaoLancado}\n${refNova}`);
+  if (/^\[Não lançado\]:\s+\S+$/m.test(output)) {
+    output = output.replace(/^\[Não lançado\]:\s+\S+$/m, () => `${refNotReleased}\n${refNew}`);
   } else {
-    saida = `${saida.trimEnd()}\n\n${refNaoLancado}\n${refNova}\n`;
+    output = `${output.trimEnd()}\n\n${refNotReleased}\n${refNew}\n`;
   }
 
-  return saida.endsWith("\n") ? saida : `${saida}\n`;
+  return output.endsWith("\n") ? output : `${output}\n`;
 }

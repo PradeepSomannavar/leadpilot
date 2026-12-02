@@ -5,27 +5,24 @@ export type MessageKind = "image" | "video" | "audio" | "document";
 
 /** Leitura por service role: a organização vem da autorização no backend. */
 export function isMediaPathInOrganization(path: string, orgId: string): boolean {
-  const segmentos = path.split("/");
-  if (segmentos.length < 2 || segmentos[0] !== orgId) return false;
+  const segments = path.split("/");
+  if (segments.length < 2 || segments[0] !== orgId) return false;
   if (/[%\\?#\p{Cc}]/u.test(path) || path.endsWith(" ")) return false;
-  return segmentos.every((segmento) => segmento !== "" && segmento !== "." && segmento !== "..");
+  return segments.every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
 
-/** Posse do objeto para envio: o path DEVE estar sob {org}/{conversation}/. */
+
 export function isMediaPathOwnedBy(path: string, orgId: string, conversationId: string): boolean {
-  const prefixo = `${orgId}/${conversationId}/`;
-  if (!path.startsWith(prefixo)) return false;
-  // O prefixo sozinho não prova posse: `{org}/{conv}/../../{outra}/x` começa certo e,
+  const prefix = `${orgId}/${conversationId}/`;
+  if (!path.startsWith(prefix)) return false;
+
   // se o Storage resolver o `..`, aponta para o arquivo de outra conversa ou organização. …
-  const resto = path.slice(prefixo.length);
-  if (resto.includes("\\")) return false;
-  return resto.split("/").every((s) => s !== "" && s !== "." && s !== "..");
+  const rest = path.slice(prefix.length);
+  if (rest.includes("\\")) return false;
+  return rest.split("/").every((s) => s !== "" && s !== "." && s !== "..");
 }
 
-/**
- * A mesma régua para o anexo do negócio (#3229): o objeto mora sob
- * `{org}/leads/{lead}/…` no `internal-media`.
- */
+
 export function isLeadAttachmentPathOwnedBy(path: string, orgId: string, leadId: string): boolean {
   return isMediaPathOwnedBy(path, orgId, `leads/${leadId}`);
 }
@@ -49,10 +46,7 @@ export const DOCUMENT_MIMES = new Set([
   "text/xml",
 ]);
 
-/**
- * Classe de mídia a partir do MIME — o MESMO corte que a validação do upload
- * faz, exposto para o render.
- */
+
 export function kindFromMime(mime: string): MessageKind | null {
   const base = (mime || "").split(";")[0]!.trim().toLowerCase();
   if (base.startsWith("image/")) return "image";

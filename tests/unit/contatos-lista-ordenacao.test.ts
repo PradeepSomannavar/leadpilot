@@ -4,15 +4,15 @@ import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-interface Captura {
+interface Capture {
   orders: Array<{ col: string; asc: boolean }>;
   orFilters: string[];
   isFilters: Array<{ col: string }>;
   ltGt: Array<{ col: string; op: string; val: string }>;
 }
 
-function supabaseEspiao() {
-  const cap: Captura = { orders: [], orFilters: [], isFilters: [], ltGt: [] };
+function supabaseSpy() {
+  const cap: Capture = { orders: [], orFilters: [], isFilters: [], ltGt: [] };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const chain: any = {
     select: () => chain,
@@ -39,7 +39,7 @@ function supabaseEspiao() {
       cap.ltGt.push({ col, op: "lt", val });
       return chain;
     },
-    then: (res: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(res),
+    then: (response: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(response),
   };
   return { client: { from: () => chain } as never, cap };
 }
@@ -48,9 +48,9 @@ function encodeCursor(sort: string | null, id: string): string {
   return Buffer.from(JSON.stringify({ sort, id }), "utf8").toString("base64url");
 }
 
-describe("lista de contatos — ordenação e cursor", () => {
-  it("ordena pela coluna pedida + id como desempate", async () => {
-    const { client, cap } = supabaseEspiao();
+describe("contact list — sorting and cursor", () => {
+  it("sort by the requested column + id as a tiebreaker", async () => {
+    const { client, cap } = supabaseSpy();
     await listContactsHandler(
       client,
       { organization_id: ORG, actor: { type: "user", id: "u-1" }, requestId: "req" },
@@ -60,8 +60,8 @@ describe("lista de contatos — ordenação e cursor", () => {
     expect(cap.orders[0]?.asc).toBe(true);
   });
 
-  it("cursor pagina pela coluna de ordenação (desc)", async () => {
-    const { client, cap } = supabaseEspiao();
+  it("cursor page by sort column (desc)", async () => {
+    const { client, cap } = supabaseSpy();
     await listContactsHandler(
       client,
       { organization_id: ORG, actor: { type: "user", id: "u-1" }, requestId: "req" },
@@ -76,8 +76,8 @@ describe("lista de contatos — ordenação e cursor", () => {
     expect(cap.orFilters[0]).toContain("id.lt.cccccccc-cccc-4ccc-8ccc-cccccccccccc");
   });
 
-  it("cursor na região de NULL pagina só por id (asc)", async () => {
-    const { client, cap } = supabaseEspiao();
+  it("cursor in NULL region page only by id (asc)", async () => {
+    const { client, cap } = supabaseSpy();
     await listContactsHandler(
       client,
       { organization_id: ORG, actor: { type: "user", id: "u-1" }, requestId: "req" },

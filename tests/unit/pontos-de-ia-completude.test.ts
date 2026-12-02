@@ -20,8 +20,8 @@ import { arquivosDeCodigo, RAIZ_DO_REPO } from "./helpers/varrer-codigo";
 
 /** Literal values emitted by object properties, including both branches of a conditional.
  * Type declarations, comments and string contents cannot manufacture a call site. */
-function purposesDoTexto(texto: string, arquivo = "source.ts"): string[] {
-  const ast = ts.createSourceFile(arquivo, texto, ts.ScriptTarget.Latest, true, arquivo.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+function purposesDoText(text: string, file = "source.ts"): string[] {
+  const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const result: string[] = [];
   const literals = (node: ts.Expression): string[] => {
     if (ts.isStringLiteralLike(node)) return [node.text];
@@ -35,29 +35,29 @@ function purposesDoTexto(texto: string, arquivo = "source.ts"): string[] {
       const enqueueResult = ts.isObjectLiteralExpression(object) && ts.isReturnStatement(object.parent) &&
         object.properties.some(p => ts.isPropertyAssignment(p) && p.name.getText(ast) === "kind" &&
           ts.isStringLiteralLike(p.initializer) && p.initializer.text === "enqueue_turn");
-      const temIrma = (nome: string) => ts.isObjectLiteralExpression(object) &&
-        object.properties.some(p => ts.isPropertyAssignment(p) && p.name.getText(ast).replace(/["']/g, "") === nome);
-      const iconeDoManifest = temIrma("src") && temIrma("sizes");
-      if (!enqueueResult && !iconeDoManifest) result.push(...literals(node.initializer));
+      const hasIrma = (name: string) => ts.isObjectLiteralExpression(object) &&
+        object.properties.some(p => ts.isPropertyAssignment(p) && p.name.getText(ast).replace(/["']/g, "") === name);
+      const iconDoManifest = hasIrma("src") && hasIrma("sizes");
+      if (!enqueueResult && !iconDoManifest) result.push(...literals(node.initializer));
     }
     ts.forEachChild(node, visit);
   };
   visit(ast);
   return result;
 }
-function purposesEmitidosNoCodigo(): Map<string, string[]> {
-  const encontrados = new Map<string, string[]>();
-  for (const arquivo of arquivosDeCodigo(["lib", "workers", "app"])) {
-    for (const purpose of purposesDoTexto(readFileSync(arquivo, "utf8"), arquivo)) {
-      const lista = encontrados.get(purpose) ?? [];
-      lista.push(path.relative(RAIZ_DO_REPO, arquivo));
-      encontrados.set(purpose, lista);
+function purposesEmitidosInCode(): Map<string, string[]> {
+  const found = new Map<string, string[]>();
+  for (const file of arquivosDeCodigo(["lib", "workers", "app"])) {
+    for (const purpose of purposesDoText(readFileSync(file, "utf8"), file)) {
+      const list = found.get(purpose) ?? [];
+      list.push(path.relative(RAIZ_DO_REPO, file));
+      found.set(purpose, list);
     }
   }
-  return encontrados;
+  return found;
 }
 
-const FORA_DO_SEAM: Record<string, { arquivo: string; marcador: string }> = {
+const OUT_DO_SEAM: Record<string, { arquivo: string; marcador: string }> = {
   sentiment_classify: {
     arquivo: "workers/ai-sentiment-worker.ts",
     marcador: "resolverModeloDoPonto",
@@ -89,43 +89,43 @@ const FORA_DO_SEAM: Record<string, { arquivo: string; marcador: string }> = {
   },
 };
 
-const CHAMADAS_DO_JEV_SEM_PONTO: ReadonlySet<string> = new Set([
+const CALLS_JEV_WITHOUT_POINT: ReadonlySet<string> = new Set([
   PEDIDOS_DO_CLIENTE.purpose,
-  // A conferência de campo (#2234): as perguntas são por CAMPO, não por tarefa.
+
   CONFERENCIA_DE_CAMPO.purpose,
-  // O sinal de urgência da mensagem represada (#2232): a pergunta é do turno,
-  // e quem decide se ela vale é a regra léxica, sem modelo nenhum.
+
+
   SINAL_DE_URGENCIA.purpose,
 ]);
 
-describe("registro de pontos de IA × código", () => {
-  const emitidos = purposesEmitidosNoCodigo();
-  it("instrumento lê os dois ramos e aspas distintas sem contar tipos/comentários", () => {
-    expect(purposesDoTexto(`
+describe("AI points record × code", () => {
+  const emitidos = purposesEmitidosInCode();
+  it("instrument reads both branches and distinct quotes without counting types/comments", () => {
+    expect(purposesDoText(`
       type Input = { purpose: 'nao_emitido' };
       // purpose: 'comentario'
       const a = { purpose: preview ? "agent_preview" : 'agent_turn' };
     `)).toEqual(["agent_preview", "agent_turn"]);
-    expect(purposesDoTexto(`const a = { purpose: preview ? 'ponto_orfao' : 'agent_turn' };`)).toContain("ponto_orfao");
-    expect(purposesDoTexto(`const a = { purpose: payload.purpose };`)).toEqual([]);
-    expect(purposesDoTexto(`function queue() { return { kind: "enqueue_turn", purpose: "send_message" }; }`)).toEqual([]);
-    expect(purposesDoTexto(`runModelCall(db, cfg, { purpose: "send_message" });`)).toEqual(["send_message"]);
-    expect(purposesDoTexto(`const icons = [{ src: "/i", sizes: "512x512", purpose: "maskable" }];`)).toEqual([]);
-    expect(purposesDoTexto(`runModelCall(db, cfg, { src: "x", purpose: "agent_turn" });`)).toEqual(["agent_turn"]);
+    expect(purposesDoText(`const a = { purpose: preview ? 'ponto_orfao' : 'agent_turn' };`)).toContain("ponto_orfao");
+    expect(purposesDoText(`const a = { purpose: payload.purpose };`)).toEqual([]);
+    expect(purposesDoText(`function queue() { return { kind: "enqueue_turn", purpose: "send_message" }; }`)).toEqual([]);
+    expect(purposesDoText(`runModelCall(db, cfg, { purpose: "send_message" });`)).toEqual(["send_message"]);
+    expect(purposesDoText(`const icons = [{ src: "/i", sizes: "512x512", purpose: "maskable" }];`)).toEqual([]);
+    expect(purposesDoText(`runModelCall(db, cfg, { src: "x", purpose: "agent_turn" });`)).toEqual(["agent_turn"]);
   });
 
-  it("a varredura enxerga o código (controle positivo)", () => {
+  it("the scan sees the code (positive control)", () => {
     expect(emitidos.size).toBeGreaterThan(10);
     expect(emitidos.get("agent_turn")).toBeDefined();
     expect(arquivosDeCodigo(["lib"]).length).toBeGreaterThan(200);
   });
 
-  it("todo purpose emitido no código está no registro", () => {
-    const registrados = new Set(PONTOS_DE_IA.map((p) => p.id));
+  it("every purpose issued in the code is in the registry", () => {
+    const registered = new Set(PONTOS_DE_IA.map((p) => p.id));
 
     const orfaos = [...emitidos.entries()]
-      .filter(([purpose]) => !registrados.has(purpose) && !CHAMADAS_DO_JEV_SEM_PONTO.has(purpose))
-      .map(([purpose, arquivos]) => `${purpose} (emitido em ${arquivos.join(", ")})`);
+      .filter(([purpose]) => !registered.has(purpose) && !CALLS_JEV_WITHOUT_POINT.has(purpose))
+      .map(([purpose, files]) => `${purpose} (emitido em ${files.join(", ")})`);
 
     expect(
       orfaos,
@@ -134,29 +134,29 @@ describe("registro de pontos de IA × código", () => {
     ).toEqual([]);
   });
 
-  it("a chamada do Jev sem ponto é emitida, tem nome de gente e não é ponto do registro", () => {
-    for (const purpose of CHAMADAS_DO_JEV_SEM_PONTO) {
+  it("Jev's call without a point is issued, has people's names and is not a point in the record", () => {
+    for (const purpose of CALLS_JEV_WITHOUT_POINT) {
       expect(emitidos.has(purpose), `${purpose} não é emitido: a exceção ficou sem objeto`).toBe(true);
       expect(PONTOS_DE_IA.some((p) => p.id === purpose), `${purpose} virou ponto: tire-o da exceção`).toBe(false);
       expect(rotuloDaChamadaDoJev(purpose), `${purpose} apareceria cru em Execuções`).not.toBeNull();
     }
   });
 
-  it("todo ponto do registro é emitido por algum código", () => {
+  it("every point in the record is issued by some code", () => {
 
     const fantasmas: string[] = [];
-    for (const ponto of PONTOS_DE_IA) {
-      if (emitidos.has(ponto.id)) continue;
+    for (const point of PONTOS_DE_IA) {
+      if (emitidos.has(point.id)) continue;
 
-      const foraDoSeam = FORA_DO_SEAM[ponto.id];
-      if (foraDoSeam === undefined) {
-        fantasmas.push(`${ponto.id} (nem purpose no código, nem entrada em FORA_DO_SEAM)`);
+      const outDoSeam = OUT_DO_SEAM[point.id];
+      if (outDoSeam === undefined) {
+        fantasmas.push(`${point.id} (nem purpose no código, nem entrada em FORA_DO_SEAM)`);
         continue;
       }
-      const fonte = readFileSync(path.join(RAIZ_DO_REPO, foraDoSeam.arquivo), "utf8");
-      if (!fonte.includes(foraDoSeam.marcador)) {
+      const source = readFileSync(path.join(RAIZ_DO_REPO, outDoSeam.arquivo), "utf8");
+      if (!source.includes(outDoSeam.marcador)) {
         fantasmas.push(
-          `${ponto.id} (${foraDoSeam.arquivo} não contém mais "${foraDoSeam.marcador}")`,
+          `${point.id} (${outDoSeam.arquivo} não contém mais "${outDoSeam.marcador}")`,
         );
       }
     }
@@ -169,91 +169,91 @@ describe("registro de pontos de IA × código", () => {
   });
 });
 
-describe("forma de cada ponto", () => {
-  const naoVazio = (v: string) => v.trim().length > 0;
+describe("shape of each point", () => {
+  const notEmpty = (v: string) => v.trim().length > 0;
 
-  it("todo ponto tem rótulo, descrição e sintoma de falha preenchidos", () => {
-    const incompletos = PONTOS_DE_IA.filter(
-      (p) => !naoVazio(p.rotulo) || !naoVazio(p.oQueFaz) || !naoVazio(p.sintomaDeFalha),
+  it("every point has a label, description and fault symptom filled in", () => {
+    const incomplete = PONTOS_DE_IA.filter(
+      (p) => !notEmpty(p.rotulo) || !notEmpty(p.oQueFaz) || !notEmpty(p.sintomaDeFalha),
     ).map((p) => p.id);
-    expect(incompletos).toEqual([]);
+    expect(incomplete).toEqual([]);
   });
 
-  it("o sintoma de falha descreve o que o USUÁRIO vê, não o erro técnico", () => {
-    // A tela de logs existe para responder "por que falhou" a quem não lê
-    // stack trace. Um sintoma escrito em jargão devolve o problema original.
+  it("the failure symptom describes what the USER sees, not the technical error", () => {
+
+
     const jargao = /\b(401|403|404|429|500|HTTP|null|undefined|exception|stack|timeout)\b/i;
-    const tecnicos = PONTOS_DE_IA.filter((p) => jargao.test(p.sintomaDeFalha)).map(
+    const technical = PONTOS_DE_IA.filter((p) => jargao.test(p.sintomaDeFalha)).map(
       (p) => `${p.id}: "${p.sintomaDeFalha}"`,
     );
-    expect(tecnicos).toEqual([]);
+    expect(technical).toEqual([]);
   });
 
-  it("ponto fixo por arquitetura declara a razão por escrito", () => {
-    const semRazao = PONTOS_DE_IA.filter(
-      (p) => p.fixo !== undefined && !naoVazio(p.fixo.razao),
+  it("fixed point by architecture states the reason in writing", () => {
+    const withoutReason = PONTOS_DE_IA.filter(
+      (p) => p.fixo !== undefined && !notEmpty(p.fixo.razao),
     ).map((p) => p.id);
-    expect(semRazao).toEqual([]);
+    expect(withoutReason).toEqual([]);
   });
 
-  it("id e rótulo são únicos", () => {
+  it("id and label are unique", () => {
     const ids = PONTOS_DE_IA.map((p) => p.id);
-    const rotulos = PONTOS_DE_IA.map((p) => p.rotulo);
+    const labels = PONTOS_DE_IA.map((p) => p.rotulo);
     expect(new Set(ids).size, "id duplicado").toBe(ids.length);
-    expect(new Set(rotulos).size, "rótulo duplicado confunde na tela").toBe(rotulos.length);
+    expect(new Set(labels).size, "rótulo duplicado confunde na tela").toBe(labels.length);
   });
 });
 
-describe("capacidade exigida", () => {
-  const porId = (id: string): PontoDeIa => {
+describe("required capacity", () => {
+  const byId = (id: string): PontoDeIa => {
     const p = PONTOS_DE_IA.find((x) => x.id === id);
     if (p === undefined) throw new Error(`ponto ausente do registro: ${id}`);
     return p;
   };
 
-  it("os pontos que passam ToolSet ao seam exigem tools", () => {
-    expect(porId("agent_turn").exige.tools).toBe(true);
-    expect(porId("operator_turn").exige.tools).toBe(true);
-    expect(porId("followup_turn").exige.tools).toBe(true);
+  it("points that pass ToolSet to the seam require tools", () => {
+    expect(byId("agent_turn").exige.tools).toBe(true);
+    expect(byId("operator_turn").exige.tools).toBe(true);
+    expect(byId("followup_turn").exige.tools).toBe(true);
   });
 
-  it("os pontos de embedding declaram a dimensão do contrato", () => {
-    // 1536 é pin de contrato: indexador e consulta precisam do MESMO modelo,
-    // senão os vetores deixam de ser comparáveis e o recall morre em silêncio.
-    expect(porId("embedding_indexar").exige.embeddingDims).toBe(1536);
-    expect(porId("embedding_consultar").exige.embeddingDims).toBe(1536);
+  it("embedding points declare the contract dimension", () => {
+
+
+    expect(byId("embedding_indexar").exige.embeddingDims).toBe(1536);
+    expect(byId("embedding_consultar").exige.embeddingDims).toBe(1536);
   });
 
-  it("os pontos que leem mídia declaram a modalidade", () => {
-    expect(porId("visao_de_imagem").exige.imagem).toBe(true);
-    expect(porId("transcricao_de_audio").exige.audio).toBe(true);
+  it("the points that read media declare the modality", () => {
+    expect(byId("visao_de_imagem").exige.imagem).toBe(true);
+    expect(byId("transcricao_de_audio").exige.audio).toBe(true);
   });
 
-  it("classificador barato não exige tools", () => {
-    // O contrário do teste acima: marcar tools onde não precisa encarece a
-    // conta do cliente sem motivo, porque a tela filtraria os modelos baratos.
+  it("cheap classifier requires no tools", () => {
+
+
     for (const id of ["stage_classifier", "jailbreak_detect", "promise_semantic"]) {
-      expect(porId(id).exige.tools ?? false, `${id} não deveria exigir tools`).toBe(false);
+      expect(byId(id).exige.tools ?? false, `${id} não deveria exigir tools`).toBe(false);
     }
   });
 });
 
-describe("agrupamento por papel", () => {
-  it("todo ponto configurável cai em algum papel da tela", () => {
-    const agrupado = pontosPorPapel();
-    const noAgrupamento = new Set(
-      Object.values(agrupado).flatMap((ps) => ps.map((p) => p.id)),
+describe("grouping by role", () => {
+  it("every configurable point falls on some role on the screen", () => {
+    const grouped = pontosPorPapel();
+    const grouping = new Set(
+      Object.values(grouped).flatMap((ps) => ps.map((p) => p.id)),
     );
-    const foraDaTela = PONTOS_DE_IA.filter((p) => !noAgrupamento.has(p.id)).map((p) => p.id);
-    expect(foraDaTela, "ponto sem papel não aparece na tela agrupada").toEqual([]);
+    const outOfScreen = PONTOS_DE_IA.filter((p) => !grouping.has(p.id)).map((p) => p.id);
+    expect(outOfScreen, "ponto sem papel não aparece na tela agrupada").toEqual([]);
   });
 
-  it("nenhum papel nasce vazio", () => {
-    // Papel vazio vira uma seção em branco na tela — ruído que ensina o
-    // operador a ignorar o painel.
-    const vazios = Object.entries(pontosPorPapel())
+  it("no paper is born empty", () => {
+
+
+    const empty = Object.entries(pontosPorPapel())
       .filter(([, ps]) => ps.length === 0)
-      .map(([papel]) => papel);
-    expect(vazios).toEqual([]);
+      .map(([role]) => role);
+    expect(empty).toEqual([]);
   });
 });

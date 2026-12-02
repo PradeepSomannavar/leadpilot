@@ -13,7 +13,7 @@ vi.mock("@/lib/mcp/tools", () => {
   };
   return { allTools: [def], getToolByName: (id: string) => (id === def.name ? def : undefined) };
 });
-// A suíte de escopo de funil mede a autorização. Aqui isolamos o resultado da ponte.
+
 vi.mock("@/lib/leads/escopo-de-funil", () => ({
   podeChamarFerramenta: async () => ({ permitido: true }),
   recusaParaOModelo: () => null,
@@ -24,7 +24,7 @@ import type { McpContext } from "@/lib/mcp/types";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 
 const contactId = "33333333-3333-4333-8333-333333333333";
-const resultado = {
+const result = {
   marcado: true,
   compromisso: {
     id: "11111111-1111-4111-8111-111111111111",
@@ -34,8 +34,8 @@ const resultado = {
     ends_at: "2026-12-10T13:30:00Z",
   },
 };
-function montar() {
-  const efeitos = criarEfeitoDasEscrituras();
+function build() {
+  const effects = criarEfeitoDasEscrituras();
   const ctx = {
     organizationId: "22222222-2222-4222-8222-222222222222",
     requestId: "turno-sintetico",
@@ -50,86 +50,86 @@ function montar() {
     toolIds: ["crm_book_appointment"],
     handoffToolEnabled: false,
     handoffSignal: { triggered: false },
-    efeitos,
+    efeitos: effects,
   });
   const execute = tools.crm_book_appointment!.execute!;
   return {
-    efeitos,
+    efeitos: effects,
     execute: (args: unknown) =>
       execute(args, { toolCallId: "sintetico", messages: [], context: {} }),
   };
 }
 
-describe("a ponte alimenta o comprovante a partir do resultado, após as guardas", () => {
+describe("the bridge feeds receipts from results after guards", () => {
   beforeEach(() => {
     fake.handler.mockReset();
     fake.audit.mockReset();
     fake.audit.mockResolvedValue(undefined);
   });
 
-  it("recibo é o retorno real, mesmo quando argumentos trazem comprovante fabricado", async () => {
-    fake.handler.mockResolvedValue(resultado);
-    const { efeitos, execute } = montar();
+  it("the receipt is the real return even when arguments carry a fabricated receipt", async () => {
+    fake.handler.mockResolvedValue(result);
+    const { efeitos: effects, execute } = build();
     await execute({
       contact_id: contactId,
-      compromisso: { ...resultado.compromisso, starts_at: "2099-01-01T10:00:00Z" },
+      compromisso: { ...result.compromisso, starts_at: "2099-01-01T10:00:00Z" },
     });
-    expect(efeitos.recibosDeAgendamento()).toEqual([resultado.compromisso]);
-    expect(efeitos.produziuEfeito("crm_book_appointment")).toBe(true);
+    expect(effects.recibosDeAgendamento()).toEqual([result.compromisso]);
+    expect(effects.produziuEfeito("crm_book_appointment")).toBe(true);
   });
 
-  it("recusa de contato na guarda não chama o handler nem publica recibo", async () => {
-    fake.handler.mockResolvedValue(resultado);
-    const { efeitos, execute } = montar();
+  it("a contact guard refusal calls no handler and publishes no receipt", async () => {
+    fake.handler.mockResolvedValue(result);
+    const { efeitos: effects, execute } = build();
     await execute({ contact_id: "55555555-5555-4555-8555-555555555555" });
     expect(fake.handler).not.toHaveBeenCalled();
-    expect(efeitos.recibosDeAgendamento()).toEqual([]);
+    expect(effects.recibosDeAgendamento()).toEqual([]);
   });
 
   it.each([
-    { marcado: false, compromisso: resultado.compromisso },
-    { marcado: true, compromisso: { ...resultado.compromisso, status: "pending" } },
-    { resultado_incerto: true, compromisso: resultado.compromisso },
-  ])("um retorno posterior sem confirmação retira o comprovante: %j", async (segundo) => {
-    fake.handler.mockResolvedValueOnce(resultado).mockResolvedValueOnce(segundo);
-    const { efeitos, execute } = montar();
+    { marcado: false, compromisso: result.compromisso },
+    { marcado: true, compromisso: { ...result.compromisso, status: "pending" } },
+    { resultado_incerto: true, compromisso: result.compromisso },
+  ])("a later unconfirmed return removes the receipt: %j", async (secondValue) => {
+    fake.handler.mockResolvedValueOnce(result).mockResolvedValueOnce(secondValue);
+    const { efeitos: effects, execute } = build();
     await execute({ contact_id: contactId });
-    expect(efeitos.recibosDeAgendamento()).toHaveLength(1);
+    expect(effects.recibosDeAgendamento()).toHaveLength(1);
     await execute({ contact_id: contactId });
-    expect(efeitos.recibosDeAgendamento()).toEqual([]);
+    expect(effects.recibosDeAgendamento()).toEqual([]);
   });
 
-  it("exceção posterior retira comprovante sem apagar o efeito monotônico", async () => {
+  it("a later exception removes the receipt without erasing monotonic effects", async () => {
     fake.handler
-      .mockResolvedValueOnce(resultado)
+      .mockResolvedValueOnce(result)
       .mockRejectedValueOnce(new Error("falha sintética"));
-    const { efeitos, execute } = montar();
+    const { efeitos: effects, execute } = build();
     await execute({ contact_id: contactId });
     await expect(execute({ contact_id: contactId })).resolves.toEqual({ error: "falha sintética" });
-    expect(efeitos.recibosDeAgendamento()).toEqual([]);
-    expect(efeitos.produziuEfeito("crm_book_appointment")).toBe(true);
+    expect(effects.recibosDeAgendamento()).toEqual([]);
+    expect(effects.produziuEfeito("crm_book_appointment")).toBe(true);
   });
 
-  it("retorno atrasado de outra tentativa não ressuscita o recibo após falha nova", async () => {
-    let resolver: (r: unknown) => void = () => {
+  it("a late response from another attempt does not resurrect a receipt after a newer failure", async () => {
+    let resolveValue: (r: unknown) => void = () => {
       throw new Error("handler ainda não começou");
     };
-    const iniciou = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
     fake.handler
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
-            resolver = resolve;
-            iniciou.resolve();
+            resolveValue = resolve;
+            started.resolve();
           }),
       )
       .mockResolvedValueOnce({ marcado: false });
-    const { efeitos, execute } = montar();
-    const primeira = execute({ contact_id: contactId });
-    await iniciou.promise;
+    const { efeitos: effects, execute } = build();
+    const first = execute({ contact_id: contactId });
+    await started.promise;
     await execute({ contact_id: contactId });
-    resolver(resultado);
-    await primeira;
-    expect(efeitos.recibosDeAgendamento()).toEqual([]);
+    resolveValue(result);
+    await first;
+    expect(effects.recibosDeAgendamento()).toEqual([]);
   });
 });

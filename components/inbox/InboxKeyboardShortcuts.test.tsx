@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { InboxKeyboardShortcuts } from "./InboxKeyboardShortcuts";
 
-function renderAtalhos(
+function renderShortcuts(
   overrides: Partial<React.ComponentProps<typeof InboxKeyboardShortcuts>> = {},
 ) {
   const onClose = vi.fn();
@@ -23,18 +23,18 @@ function renderAtalhos(
   return { onClose };
 }
 
-describe("atalho de teclado 'e' — fechar conversa", () => {
-  it("apertar 'e' abre a confirmação e só fecha no clique de dentro dela", async () => {
+describe("Keyboard shortcut 'e' — close conversation", () => {
+  it("Pressing 'e' opens confirmation and closes only after clicking inside it", async () => {
     const user = userEvent.setup();
-    const { onClose } = renderAtalhos();
+    const { onClose } = renderShortcuts();
 
     await user.keyboard("e");
 
-    const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Close conversation?")).toBeTruthy();
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Close conversation?")).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Cancel" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(onClose).not.toHaveBeenCalled();
 
@@ -45,21 +45,21 @@ describe("atalho de teclado 'e' — fechar conversa", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
-  it("com os atalhos desligados, 'e' não abre confirmação nenhuma", async () => {
+  it("With shortcuts disabled, 'e' opens no confirmation", async () => {
     const user = userEvent.setup();
-    renderAtalhos({ enabled: false });
+    renderShortcuts({ enabled: false });
 
     await user.keyboard("e");
 
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("com a confirmação aberta, 'j' não troca a conversa e 'Fechar' encerra a que foi confirmada", async () => {
-    const fechou = vi.fn();
+  it("With confirmation open, 'j' does not switch conversations and closing affects the confirmed one", async () => {
+    const closed = vi.fn();
     function Inbox() {
       const [sel, setSel] = useState<string | null>("c1");
       const onClose = useCallback(() => {
-        if (sel) fechou(sel);
+        if (sel) closed(sel);
       }, [sel]);
       return (
         <InboxKeyboardShortcuts
@@ -77,11 +77,11 @@ describe("atalho de teclado 'e' — fechar conversa", () => {
     render(<Inbox />);
 
     await user.keyboard("e");
-    const dialogo = await screen.findByRole("alertdialog");
+    const dialogLocal = await screen.findByRole("alertdialog");
     await user.keyboard("j");
-    await user.click(within(dialogo).getByRole("button", { name: "Close" }));
+    await user.click(within(dialogLocal).getByRole("button", { name: "Close" }));
 
-    await waitFor(() => expect(fechou).toHaveBeenCalledTimes(1));
-    expect(fechou).toHaveBeenCalledWith("c1");
+    await waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    expect(closed).toHaveBeenCalledWith("c1");
   });
 });

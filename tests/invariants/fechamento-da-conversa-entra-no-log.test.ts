@@ -3,11 +3,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 
 const ORG = "dddddddd-0000-4000-8000-000000000001";
-const VIZINHA = "dddddddd-0000-4000-8000-000000000002";
-const AGENTE = "dddddddd-1111-4000-8000-000000000001";
-const SESSAO = "dddddddd-2222-4000-8000-000000000001";
+const NEIGHBOR = "dddddddd-0000-4000-8000-000000000002";
+const AGENT = "dddddddd-1111-4000-8000-000000000001";
+const SESSION = "dddddddd-2222-4000-8000-000000000001";
 
-/** Uma conversa por caso, para um caso não consumir o cenário do vizinho. */
+
 const CONV = {
   feliz: "dddddddd-4444-4000-8000-000000000001",
   idempotente: "dddddddd-4444-4000-8000-000000000002",
@@ -17,7 +17,7 @@ const CONV = {
   lote3: "dddddddd-4444-4000-8000-000000000006",
   falha: "dddddddd-4444-4000-8000-000000000007",
 } as const;
-const CONTATO = {
+const CONTACT = {
   feliz: "dddddddd-3333-4000-8000-000000000001",
   idempotente: "dddddddd-3333-4000-8000-000000000002",
   jaFechada: "dddddddd-3333-4000-8000-000000000003",
@@ -26,11 +26,11 @@ const CONTATO = {
   lote3: "dddddddd-3333-4000-8000-000000000006",
   falha: "dddddddd-3333-4000-8000-000000000007",
 } as const;
-const CONV_VIZINHA = "dddddddd-4444-4000-8000-0000000000fe";
-const CONTATO_VIZINHO = "dddddddd-3333-4000-8000-0000000000fe";
+const CONVNEIGHBOR = "dddddddd-4444-4000-8000-0000000000fe";
+const CONTACTNEIGHBOR = "dddddddd-3333-4000-8000-0000000000fe";
 
-/** Quantas linhas de `conversation.closed` a organização tem. */
-function fatos(org: string = ORG): number {
+
+function facts(org: string = ORG): number {
   return Number(
     sql(
       `select count(*) from public.event_log where organization_id = '${org}' and event_type = 'conversation.closed';`,
@@ -38,42 +38,42 @@ function fatos(org: string = ORG): number {
   );
 }
 
-/** O status instalado da conversa, lido do banco. */
-function status(conversa: string): string {
-  return sql(`select status from public.conversations where id = '${conversa}';`);
+
+function status(conversation: string): string {
+  return sql(`select status from public.conversations where id = '${conversation}';`);
 }
 
 beforeAll(() => {
   sql(`
-    insert into auth.users (id, email) values ('${AGENTE}', 'fechamento-inv@invariant.test')
+    insert into auth.users (id, email) values ('${AGENT}', 'fechamento-inv@invariant.test')
       on conflict do nothing;
     insert into public.organizations (id, slug, legal_name, display_name)
       values ('${ORG}', 'fechamento-inv', 'Fechamento Invariant', 'Fechamento Inv'),
-             ('${VIZINHA}', 'fechamento-inv-vizinha', 'Vizinha Invariant', 'Vizinha Inv')
+             ('${NEIGHBOR}', 'fechamento-inv-vizinha', 'Vizinha Invariant', 'Vizinha Inv')
       on conflict do nothing;
     insert into public.user_organizations (user_id, organization_id, role, accepted_at)
-      values ('${AGENTE}', '${ORG}', 'agent', now()) on conflict do nothing;
+      values ('${AGENT}', '${ORG}', 'agent', now()) on conflict do nothing;
     do $fec$ begin
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-        values ('${SESSAO}', '${ORG}', 'fechamento-inv', '\\x00'::bytea);
+        values ('${SESSION}', '${ORG}', 'fechamento-inv', '\\x00'::bytea);
     exception when unique_violation then null; end $fec$;
     insert into public.contacts (id, organization_id, display_name)
-      values ${Object.values(CONTATO)
+      values ${Object.values(CONTACT)
         .map((c, i) => `('${c}', '${ORG}', 'Contato Fechamento ${i + 1}')`)
         .join(",\n             ")},
-             ('${CONTATO_VIZINHO}', '${VIZINHA}', 'Contato da Vizinha')
+             ('${CONTACTNEIGHBOR}', '${NEIGHBOR}', 'Contato da Vizinha')
       on conflict do nothing;
     insert into public.conversations (id, organization_id, contact_id, channel_session_id, status)
       values ${Object.entries(CONV)
         .map(
-          ([caso, c]) =>
-            `('${c}', '${ORG}', '${CONTATO[caso as keyof typeof CONTATO]}', '${SESSAO}', ` +
-            `'${caso === "jaFechada" ? "closed" : "open"}')`,
+          ([caseItem, c]) =>
+            `('${c}', '${ORG}', '${CONTACT[caseItem as keyof typeof CONTACT]}', '${SESSION}', ` +
+            `'${caseItem === "jaFechada" ? "closed" : "open"}')`,
         )
         .join(",\n             ")}
       on conflict do nothing;
     insert into public.conversations (id, organization_id, contact_id, channel_session_id, status)
-      values ('${CONV_VIZINHA}', '${VIZINHA}', '${CONTATO_VIZINHO}', '${SESSAO}', 'open')
+      values ('${CONVNEIGHBOR}', '${NEIGHBOR}', '${CONTACTNEIGHBOR}', '${SESSION}', 'open')
       on conflict do nothing;
     -- Estado limpo mesmo se o arquivo rodar duas vezes no mesmo banco: as
     -- conversas voltam a 'open' (menos a do caso 3, que nasce encerrada) e os
@@ -88,14 +88,14 @@ beforeAll(() => {
   `);
 });
 
-describe("encerrar a conversa emite conversation.closed no event_log", () => {
-  it("RED/GREEN: fechar grava EXATAMENTE uma linha, com org, entidade e payload do fechamento", () => {
-    expect(fatos()).toBe(0);
+describe("closing the conversation emits conversation.closed in the event_log", () => {
+  it("RED/GREEN: close writes EXACTLY one line, with org, entity and closing payload", () => {
+    expect(facts()).toBe(0);
 
     sql(`select public.fn_service_status('${ORG}', '${CONV.feliz}', 'closed');`);
 
-    expect(fatos()).toBe(1);
-    const linha = sql(`
+    expect(facts()).toBe(1);
+    const row = sql(`
       select event_type || '|' || entity_kind || '|' || entity_id || '|' || organization_id
              || '|' || coalesce(payload->>'conversation_id', '-')
              || '|' || coalesce(payload->>'contact_id', '-')
@@ -105,17 +105,17 @@ describe("encerrar a conversa emite conversation.closed no event_log", () => {
        where organization_id = '${ORG}' and event_type = 'conversation.closed'
          and entity_id = '${CONV.feliz}';
     `);
-    const [tipo, entidade, entidadeId, org, conversa, contato, fechadoEm, ator] = linha.split("|");
-    expect(tipo).toBe("conversation.closed");
-    expect(entidade).toBe("conversation");
-    expect(entidadeId).toBe(CONV.feliz);
+    const [type, entity, entityId, org, conversation, contact, closedIn, actor] = row.split("|");
+    expect(type).toBe("conversation.closed");
+    expect(entity).toBe("conversation");
+    expect(entityId).toBe(CONV.feliz);
     expect(org).toBe(ORG);
-    // O QUE A ISSUE PEDE: a conversa. O contato e o instante do fechamento
-    // poupam o consumidor de uma ida ao banco para achar de quem é o telefone.
-    expect(conversa).toBe(CONV.feliz);
-    expect(contato).toBe(CONTATO.feliz);
-    expect(fechadoEm === "-" || fechadoEm === "").toBe(false);
-    expect(ator).toBe("system");
+
+
+    expect(conversation).toBe(CONV.feliz);
+    expect(contact).toBe(CONTACT.feliz);
+    expect(closedIn === "-" || closedIn === "").toBe(false);
+    expect(actor).toBe("system");
 
     expect(
       sql(
@@ -123,7 +123,7 @@ describe("encerrar a conversa emite conversation.closed no event_log", () => {
       ),
     ).toBe("done");
 
-    // E o fechamento em si continua acontecendo: status e instante gravados.
+
     expect(status(CONV.feliz)).toBe("closed");
     expect(
       sql(
@@ -132,55 +132,55 @@ describe("encerrar a conversa emite conversation.closed no event_log", () => {
     ).toBe("true");
   });
 
-  it("IDEMPOTÊNCIA: fechar duas vezes não duplica o fato", () => {
-    const antes = fatos();
+  it("IDEMPOTENCE: closing twice does not double the fact", () => {
+    const before = facts();
     sql(`select public.fn_service_status('${ORG}', '${CONV.idempotente}', 'closed');`);
-    const depoisDaPrimeira = fatos();
-    expect(depoisDaPrimeira).toBe(antes + 1);
+    const afterOfFirst = facts();
+    expect(afterOfFirst).toBe(before + 1);
 
     sql(`select public.fn_service_status('${ORG}', '${CONV.idempotente}', 'closed');`);
-    expect(fatos()).toBe(depoisDaPrimeira);
+    expect(facts()).toBe(afterOfFirst);
     expect(status(CONV.idempotente)).toBe("closed");
   });
 
-  it("CONVERSA JÁ ENCERRADA não gera fato novo, nem por UPDATE direto", () => {
-    const antes = fatos();
+  it("CONVERSATION ALREADY CLOSED does not generate a new fact, not even by direct UPDATE", () => {
+    const before = facts();
 
-    // O caminho canônico devolve a linha como está, sem UPDATE.
+
     sql(`select public.fn_service_status('${ORG}', '${CONV.jaFechada}', 'closed');`);
-    expect(fatos()).toBe(antes);
+    expect(facts()).toBe(before);
 
-    // E um UPDATE direto que regrava o MESMO status também não: o gatilho olha
-    // a TRANSIÇÃO, não o valor.
+
+
     sql(`update public.conversations set status = 'closed' where id = '${CONV.jaFechada}';`);
-    expect(fatos()).toBe(antes);
+    expect(facts()).toBe(before);
   });
 
-  it("OUTRA ORGANIZAÇÃO: o fato nasce na org da conversa e a vizinha não ganha linha", () => {
-    const antesDaVizinha = fatos(VIZINHA);
-    const antesDaCasa = fatos();
+  it("ANOTHER ORGANIZATION: the fact arises in the org of the conversation and the neighbor does not get a line", () => {
+    const beforeOfNeighbor = facts(NEIGHBOR);
+    const beforeOfHome = facts();
 
     sql(`select public.fn_service_status('${ORG}', '${CONV.lote1}', 'closed');`);
 
-    expect(fatos()).toBe(antesDaCasa + 1);
-    expect(fatos(VIZINHA)).toBe(antesDaVizinha);
+    expect(facts()).toBe(beforeOfHome + 1);
+    expect(facts(NEIGHBOR)).toBe(beforeOfNeighbor);
 
-    // Fechar na VIZINHA grava lá, e só lá.
-    sql(`select public.fn_service_status('${VIZINHA}', '${CONV_VIZINHA}', 'closed');`);
-    expect(fatos(VIZINHA)).toBe(antesDaVizinha + 1);
+
+    sql(`select public.fn_service_status('${NEIGHBOR}', '${CONVNEIGHBOR}', 'closed');`);
+    expect(facts(NEIGHBOR)).toBe(beforeOfNeighbor + 1);
     expect(
       sql(
-        `select organization_id from public.event_log where event_type = 'conversation.closed' and entity_id = '${CONV_VIZINHA}';`,
+        `select organization_id from public.event_log where event_type = 'conversation.closed' and entity_id = '${CONVNEIGHBOR}';`,
       ),
-    ).toBe(VIZINHA);
-    expect(fatos()).toBe(antesDaCasa + 1);
+    ).toBe(NEIGHBOR);
+    expect(facts()).toBe(beforeOfHome + 1);
   });
 
-  it("LOTE: três conversas fechadas na mesma chamada geram três fatos, um por conversa", () => {
-    const antes = fatos();
+  it("BATCH: three closed conversations in the same call generate three facts, one per conversation", () => {
+    const before = facts();
 
-    // O lote da Inbox reusa a rota de fechamento item a item, que é a mesma
-    // transição daqui — três chamadas na MESMA transação.
+
+
     sql(`
       begin;
       select public.fn_service_status('${ORG}', '${CONV.lote2}', 'closed');
@@ -188,20 +188,20 @@ describe("encerrar a conversa emite conversation.closed no event_log", () => {
       commit;
     `);
 
-    expect(fatos()).toBe(antes + 2);
+    expect(facts()).toBe(before + 2);
     const entidades = sql(`
       select string_agg(distinct entity_id::text, ',' order by entity_id::text)
         from public.event_log
        where organization_id = '${ORG}' and event_type = 'conversation.closed';
     `).split(",");
-    // Nenhum fato agregado: cada conversa tem o seu.
+
     expect(entidades).toContain(CONV.lote1);
     expect(entidades).toContain(CONV.lote2);
     expect(entidades).toContain(CONV.lote3);
   });
 
-  it("FALHA AO EMITIR não derruba o fechamento (emit_event sabotado na transação)", () => {
-    const saida = sql(`
+  it("FAILURE TO ISSUE does not overturn the closure (emit_event sabotaged in the transaction)", () => {
+    const output = sql(`
       begin;
       alter function public.emit_event(text, text, uuid, jsonb, jsonb, uuid)
         rename to emit_event_sabotado_pelo_teste;
@@ -221,12 +221,12 @@ describe("encerrar a conversa emite conversation.closed no event_log", () => {
       rollback;
     `);
 
-    // A linha do marcador é a última antes do ROLLBACK.
-    const marcador = saida.split("\n").filter((l) => l.startsWith("fechou=")).pop();
-    expect(marcador).toBe("fechou=closed|fatos=0");
 
-    // Depois do rollback, a conversa continua aberta e o emit_event original
-    // está de volta: a sabotagem não vazou para os outros casos.
+    const marker = output.split("\n").filter((l) => l.startsWith("fechou=")).pop();
+    expect(marker).toBe("fechou=closed|fatos=0");
+
+
+
     expect(status(CONV.falha)).toBe("open");
     expect(
       sql(

@@ -10,11 +10,11 @@ beforeAll(() => {
   proto.scrollIntoView ??= () => undefined;
 });
 
-const FUNIS = [
+const PIPELINES = [
   { id: "funil-1", name: "Sales pipeline", is_default: true, settings: null },
   { id: "funil-2", name: "Pós-venda", is_default: false, settings: null },
 ];
-const ETAPAS: Record<string, Array<{ id: string; name: string; is_lost: boolean }>> = {
+const STAGES: Record<string, Array<{ id: string; name: string; is_lost: boolean }>> = {
   "funil-1": [
     { id: "etapa-1", name: "New", is_lost: false },
     { id: "etapa-2", name: "Proposal", is_lost: false },
@@ -31,9 +31,9 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
     get: vi.fn(async (url: string) => {
-      if (url === "/api/v1/pipelines") return { data: FUNIS };
-      const funil = /\/api\/v1\/pipelines\/([^/]+)\/agent-mapping$/.exec(url)?.[1];
-      if (funil) return { data: { etapas: ETAPAS[decodeURIComponent(funil)] ?? [], mapeamento: {} } };
+      if (url === "/api/v1/pipelines") return { data: PIPELINES };
+      const pipeline = /\/api\/v1\/pipelines\/([^/]+)\/agent-mapping$/.exec(url)?.[1];
+      if (pipeline) return { data: { etapas: STAGES[decodeURIComponent(pipeline)] ?? [], mapeamento: {} } };
       throw new Error(`GET inesperado: ${url}`);
     }),
     post: vi.fn(),
@@ -48,12 +48,12 @@ vi.mock("@/hooks/webhooks/useAutomationRules", () => ({
 }));
 vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
   useWebhookSources: () => ({ data: { data: [] } }),
-  usePipelines: () => ({ data: { data: FUNIS } }),
-  // O seletor antigo lia daqui o funil PADRÃO; o dublê responde por funil para
-  // que a sabotagem (voltar ao seletor antigo) reprove pelo motivo certo.
+  usePipelines: () => ({ data: { data: PIPELINES } }),
+
+
   usePipelineStages: (pipelineId: string | null) => ({
     data: pipelineId
-      ? { data: { stages: (ETAPAS[pipelineId] ?? []).map(({ id, name }) => ({ id, name })) } }
+      ? { data: { stages: (STAGES[pipelineId] ?? []).map(({ id, name }) => ({ id, name })) } }
       : undefined,
   }),
 }));
@@ -61,7 +61,7 @@ vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
 import { RuleEditor } from "@/app/app/webhooks/_components/RuleEditor";
 import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
 
-function regraComEtapa(stageId: string): AutomationRuleRow {
+function ruleWithStage(stageId: string): AutomationRuleRow {
   return {
     id: "regra-1",
     organization_id: "org-1",
@@ -80,10 +80,10 @@ function regraComEtapa(stageId: string): AutomationRuleRow {
   };
 }
 
-function montar(rule: AutomationRuleRow) {
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function build(rule: AutomationRuleRow) {
+  const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={customer}>
       <RuleEditor open onOpenChange={vi.fn()} rule={rule} />
     </QueryClientProvider>,
   );
@@ -94,26 +94,26 @@ beforeEach(() => {
   h.atualizar.mockReset();
 });
 
-describe("condição 'Etapa de destino' com mais de um funil", () => {
-  it("⭐ a regra que aponta para etapa de outro funil abre mostrando essa etapa", async () => {
-    montar(regraComEtapa("etapa-21"));
+describe("'Target stage' condition with more than one funnel", () => {
+  it("⭐ the rule that points to a stage in another funnel opens showing that stage", async () => {
+    build(ruleWithStage("etapa-21"));
 
-    const seletor = screen.getByRole("combobox", { name: "Stage" });
+    const selector = screen.getByRole("combobox", { name: "Stage" });
     await waitFor(() =>
       expect(
-        seletor.textContent,
+        selector.textContent,
         "a etapa do segundo funil abriu em branco: a tela só conhece o funil padrão",
       ).toContain("Onboarding · Pós-venda"),
     );
   });
 
-  it("⭐ escolher a etapa do segundo funil grava o id dela, distinguindo etapas homônimas", async () => {
-    montar(regraComEtapa("etapa-1"));
+  it("⭐ choosing the stage of the second funnel records its ID, distinguishing homonymous stages", async () => {
+    build(ruleWithStage("etapa-1"));
 
-    const seletor = screen.getByRole("combobox", { name: "Stage" });
-    await waitFor(() => expect(seletor).not.toBeDisabled());
-    fireEvent.click(seletor);
-    // Os dois funis têm «Novo»: o nome do funil viaja junto para não serem a mesma opção.
+    const selector = screen.getByRole("combobox", { name: "Stage" });
+    await waitFor(() => expect(selector).not.toBeDisabled());
+    fireEvent.click(selector);
+
     fireEvent.click(await screen.findByRole("option", { name: "Novo · Pós-venda" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));

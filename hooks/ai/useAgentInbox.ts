@@ -16,7 +16,6 @@ export interface AgentInboxItem {
   status: "open" | "ack" | "resolved";
   created_at: string;
   destination: DestinoDoAviso;
-  /** Só nos avisos da cobrança, e só para quem administra: o link que paga em um clique. */
   link_de_pagamento?: string | null;
 }
 
@@ -25,21 +24,18 @@ export interface AgentInboxData {
   open_count: number;
 }
 
-/** Central de avisos do runtime (F1). Polling 30s — avisos nascem no worker. */
 export function useAgentInbox(status: "open" | "resolved" = "open") {
-  const podeConsultar = usePermission("ai.inbox.view");
-  const consulta = useQuery({
-    enabled: podeConsultar,
+  const canQuery = usePermission("ai.inbox.view");
+  const query = useQuery({
+    enabled: canQuery,
     queryKey: ["agent-inbox", status],
-    // 30 s: é esta leitura que toca o som da etapa que avisa e do pedido de
-    // pessoa (`useSonsDaCentral`) — um minuto de atraso num pedido de pessoa pesa.
     refetchInterval: 30_000,
     queryFn: () =>
       apiClient
         .get<{ data: AgentInboxData }>(`/api/v1/ai/inbox?status=${status}`)
         .then((r) => r.data),
   });
-  return { ...consulta, podeConsultar };
+  return { ...query, podeConsultar: canQuery };
 }
 
 export function useUpdateInboxItem() {
@@ -51,10 +47,6 @@ export function useUpdateInboxItem() {
   });
 }
 
-/**
- * Doc 301 = B: dispara o que a automação segurou porque a IA mexeu no modo
- * assistido.
- */
 export function useDispararAcoesParadas() {
   const qc = useQueryClient();
   return useMutation({
@@ -63,7 +55,6 @@ export function useDispararAcoesParadas() {
   });
 }
 
-/** Resolve TODOS os avisos abertos da organização de uma vez. */
 export function useResolveAllInboxItems() {
   const qc = useQueryClient();
   return useMutation({

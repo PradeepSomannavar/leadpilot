@@ -1,50 +1,40 @@
-/**
- * Consulta com `.in(coluna, ids)` quebrada em lotes — para listas que crescem
- * com o tamanho da organização.
- */
 export const IDS_POR_LOTE = 100;
 
-/**
- * Peso de um valor dentro de `in.("a","b")` depois de codificado na URL. Serve
- * para lista de valores que NÃO são uuid (ex.:
- */
-function pesoNaUrl(id: string): number {
+function weightInUrl(id: string): number {
   return encodeURIComponent(`"${id}",`).length;
 }
 
 export async function buscaEmLotes<T>(
   ids: readonly string[],
-  consulta: (lote: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-  opcoes: {
-    /** Teto, em bytes já codificados, dos valores de um lote. Além do teto de contagem. */
+  query: (batch: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  options: {
     bytesPorLote?: number;
   } = {},
 ): Promise<{ data: T[]; error: { message: string } | null }> {
   if (ids.length === 0) return { data: [], error: null };
-  const lotes: string[][] = [];
-  if (opcoes.bytesPorLote === undefined) {
+  const batches: string[][] = [];
+  if (options.bytesPorLote === undefined) {
     for (let i = 0; i < ids.length; i += IDS_POR_LOTE) {
-      lotes.push(ids.slice(i, i + IDS_POR_LOTE));
+      batches.push(ids.slice(i, i + IDS_POR_LOTE));
     }
   } else {
-    let atual: string[] = [];
+    let current: string[] = [];
     let bytes = 0;
     for (const id of ids) {
-      const peso = pesoNaUrl(id);
-      // Um valor sozinho maior que o orçamento ainda vai, num lote só dele.
-      if (atual.length > 0 && (bytes + peso > opcoes.bytesPorLote || atual.length >= IDS_POR_LOTE)) {
-        lotes.push(atual);
-        atual = [];
+      const weight = weightInUrl(id);
+      if (current.length > 0 && (bytes + weight > options.bytesPorLote || current.length >= IDS_POR_LOTE)) {
+        batches.push(current);
+        current = [];
         bytes = 0;
       }
-      atual.push(id);
-      bytes += peso;
+      current.push(id);
+      bytes += weight;
     }
-    if (atual.length > 0) lotes.push(atual);
+    if (current.length > 0) batches.push(current);
   }
-  const respostas = await Promise.all(lotes.map((lote) => consulta(lote)));
+  const responses = await Promise.all(batches.map((batchLocal) => query(batchLocal)));
   const data: T[] = [];
-  for (const r of respostas) {
+  for (const r of responses) {
     if (r.error) return { data: [], error: r.error };
     data.push(...(r.data ?? []));
   }

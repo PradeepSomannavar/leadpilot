@@ -7,16 +7,16 @@ import { describe, expect, it } from "vitest";
 import { localeDeData, tagDeIdioma } from "@/lib/i18n/datas";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 const AREAS = ["app", "components", "lib", "hooks", "workers"];
-const IGNORADAS = new Set(["node_modules"]);
+const IGNORED = new Set(["node_modules"]);
 
-const A_CAMADA_DE_DATA = new Set([
+const LAYER_OF_DATA = new Set([
   "lib/i18n/datas.ts",
   "hooks/i18n/useLocaleDeData.ts",
 ]);
 
-const FORA_DE_INTERFACE: Record<string, string> = {
+const OUT_OF_INTERFACE: Record<string, string> = {
   "app/api/v1/admin/dashboard/kpis/route.ts":
     "monta o texto do aviso no momento em que ele nasce — é conteúdo gravado, não interface",
 
@@ -29,114 +29,114 @@ const FORA_DE_INTERFACE: Record<string, string> = {
   "lib/lgpd/pdf-renderer.tsx": "documento legal brasileiro: a data acompanha a lei, não a interface",
 };
 
-function arquivos(dir: string, acc: string[] = []): string[] {
+function files(dir: string, acc: string[] = []): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
-    if (IGNORADAS.has(e.name) || e.name.startsWith(".")) continue;
+    if (IGNORED.has(e.name) || e.name.startsWith(".")) continue;
     const p = join(dir, e.name);
-    if (e.isDirectory()) arquivos(p, acc);
+    if (e.isDirectory()) files(p, acc);
     else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) acc.push(p);
   }
   return acc;
 }
 
-function varrer(padrao: RegExp): string[] {
+function scan(pattern: RegExp): string[] {
   const achados: string[] = [];
   for (const area of AREAS) {
-    for (const arq of arquivos(join(RAIZ, area))) {
-      const rel = relative(RAIZ, arq).split(sep).join("/");
-      if (A_CAMADA_DE_DATA.has(rel) || rel in FORA_DE_INTERFACE) continue;
-      const linhas = readFileSync(arq, "utf8").split("\n");
-      linhas.forEach((linha, i) => {
-        // O comentário explica; quem formata é o código.
-        if (/^\s*(\/\/|\*|\/\*)/.test(linha)) return;
-        if (padrao.test(linha)) achados.push(`${rel}:${i + 1} → ${linha.trim().slice(0, 90)}`);
+    for (const arq of files(join(ROOT, area))) {
+      const rel = relative(ROOT, arq).split(sep).join("/");
+      if (LAYER_OF_DATA.has(rel) || rel in OUT_OF_INTERFACE) continue;
+      const rows = readFileSync(arq, "utf8").split("\n");
+      rows.forEach((row, i) => {
+
+        if (/^\s*(\/\/|\*|\/\*)/.test(row)) return;
+        if (pattern.test(row)) achados.push(`${rel}:${i + 1} → ${row.trim().slice(0, 90)}`);
       });
     }
   }
   return achados;
 }
 
-/** O receptor da chamada é uma DATA? Decide pelo que está à esquerda do ponto. */
-function receptorEhData(alvo: ts.Expression, fonte: ts.SourceFile): boolean {
-  if (ts.isNewExpression(alvo) && alvo.expression.getText(fonte) === "Date") return true;
-  const texto = alvo.getText(fonte);
-  return /\bnew Date\b/.test(texto) || /(^|\.)(data|date|dia|quando|[\w]*_at|[\w]*At)$/i.test(texto);
+
+function receptorIsData(target: ts.Expression, source: ts.SourceFile): boolean {
+  if (ts.isNewExpression(target) && target.expression.getText(source) === "Date") return true;
+  const text = target.getText(source);
+  return /\bnew Date\b/.test(text) || /(^|\.)(data|date|dia|quando|[\w]*_at|[\w]*At)$/i.test(text);
 }
 
-function varrerDatasNoAst(): string[] {
+function scanDatesInAst(): string[] {
   const achados: string[] = [];
   for (const area of AREAS) {
-    for (const arq of arquivos(join(RAIZ, area))) {
-      const rel = relative(RAIZ, arq).split(sep).join("/");
-      if (A_CAMADA_DE_DATA.has(rel) || rel in FORA_DE_INTERFACE) continue;
+    for (const arq of files(join(ROOT, area))) {
+      const rel = relative(ROOT, arq).split(sep).join("/");
+      if (LAYER_OF_DATA.has(rel) || rel in OUT_OF_INTERFACE) continue;
       const src = readFileSync(arq, "utf8");
       if (!src.includes('"pt-BR"') && !src.includes("'pt-BR'")) continue;
-      const fonte = ts.createSourceFile(arq, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-      const visita = (no: ts.Node): void => {
-        if (ts.isStringLiteral(no) && no.text === "pt-BR") {
-          // Sobe pelo ramo de um ternário: `idioma === "es" ? "es" : "pt-BR"`
-          // também fixa o português para todo idioma que não seja o espanhol.
-          let pai = no.parent;
-          let filho: ts.Node = no;
+      const source = ts.createSourceFile(arq, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      const visit = (inValue: ts.Node): void => {
+        if (ts.isStringLiteral(inValue) && inValue.text === "pt-BR") {
+
+
+          let pai = inValue.parent;
+          let child: ts.Node = inValue;
           while (
             ts.isParenthesizedExpression(pai) ||
-            (ts.isConditionalExpression(pai) && pai.condition !== filho)
+            (ts.isConditionalExpression(pai) && pai.condition !== child)
           ) {
-            filho = pai;
+            child = pai;
             pai = pai.parent;
           }
-          let ehData = false;
-          if (ts.isNewExpression(pai) && /DateTimeFormat$/.test(pai.expression.getText(fonte))) {
-            ehData = true;
+          let isData = false;
+          if (ts.isNewExpression(pai) && /DateTimeFormat$/.test(pai.expression.getText(source))) {
+            isData = true;
           } else if (ts.isCallExpression(pai) && ts.isPropertyAccessExpression(pai.expression)) {
             const metodo = pai.expression.name.text;
-            if (metodo === "toLocaleDateString" || metodo === "toLocaleTimeString") ehData = true;
-            else if (metodo === "toLocaleString") ehData = receptorEhData(pai.expression.expression, fonte);
+            if (metodo === "toLocaleDateString" || metodo === "toLocaleTimeString") isData = true;
+            else if (metodo === "toLocaleString") isData = receptorIsData(pai.expression.expression, source);
           }
-          if (ehData) {
-            const linha = fonte.getLineAndCharacterOfPosition(no.getStart()).line + 1;
-            achados.push(`${rel}:${linha} → ${src.split("\n")[linha - 1]?.trim().slice(0, 90)}`);
+          if (isData) {
+            const row = source.getLineAndCharacterOfPosition(inValue.getStart()).line + 1;
+            achados.push(`${rel}:${row} → ${src.split("\n")[row - 1]?.trim().slice(0, 90)}`);
           }
         }
-        ts.forEachChild(no, visita);
+        ts.forEachChild(inValue, visit);
       };
-      visita(fonte);
+      visit(source);
     }
   }
   return achados;
 }
 
-describe("a camada de data traduz de verdade", () => {
-  it("cada idioma servido tem um Locale de data PRÓPRIO", () => {
-    // Um mapa que devolvesse o mesmo objeto para todos passaria em qualquer
-    // teste de "existe" — e a data sairia em português para todo mundo.
+describe("the date layer actually translates", () => {
+  it("each language served has its OWN date Locale", () => {
+
+
     const locais = IDIOMAS.map((i) => localeDeData(i));
     expect(new Set(locais).size, "dois idiomas compartilham o mesmo Locale de data").toBe(
       IDIOMAS.length,
     );
   });
 
-  it("a data REALMENTE muda de idioma — não é só um objeto diferente", async () => {
+  it("the date REALLY changes languages — it's not just a different object", async () => {
     const { format } = await import("date-fns");
-    const dia = new Date("2026-03-05T12:00:00Z");
-    const saidas = IDIOMAS.map((i) => format(dia, "EEEE, MMMM d", { locale: localeDeData(i) }));
-    expect(new Set(saidas).size, `os idiomas renderizaram a mesma data: ${saidas.join(" | ")}`).toBe(
+    const day = new Date("2026-03-05T12:00:00Z");
+    const exits = IDIOMAS.map((i) => format(day, "EEEE, MMMM d", { locale: localeDeData(i) }));
+    expect(new Set(exits).size, `os idiomas renderizaram a mesma data: ${exits.join(" | ")}`).toBe(
       IDIOMAS.length,
     );
-    // E o português continua o que era — a camada acrescenta idioma, não muda o
-    // que quem já usava enxerga.
-    expect(saidas[0]).toBe("Thursday, March 5");
+
+
+    expect(exits[0]).toBe("Thursday, March 5");
   });
 
-  it("a etiqueta BCP-47 é distinta por idioma", () => {
+  it("the BCP-47 label is distinct by language", () => {
     const tags = IDIOMAS.map((i) => tagDeIdioma(i));
     expect(new Set(tags).size).toBe(IDIOMAS.length);
   });
 });
 
-describe("ninguém fixa o idioma da data fora da camada", () => {
-  it("nenhuma tela importa o locale do date-fns direto", () => {
-    const vazando = varrer(/from ["']date-fns\/locale["']/);
+describe("no one fixes the date language outside the layer", () => {
+  it("no screen imports the locale of date-fns directly", () => {
+    const vazando = scan(/from ["']date-fns\/locale["']/);
     expect(
       vazando,
       `${vazando.length} arquivo(s) importam o locale do date-fns direto. ` +
@@ -145,8 +145,8 @@ describe("ninguém fixa o idioma da data fora da camada", () => {
     ).toEqual([]);
   });
 
-  it('nenhuma DATA é formatada com "pt-BR" fixo', () => {
-    const vazando = varrerDatasNoAst();
+  it('no DATE is formatted with fixed "pt-BR"', () => {
+    const vazando = scanDatesInAst();
     expect(
       vazando,
       `${vazando.length} data(s) com o idioma fixo em "pt-BR". Use \`useTagDeIdioma()\`.`,

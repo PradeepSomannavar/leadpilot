@@ -11,7 +11,7 @@ import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
 import { TETO_DO_PUBLICO } from "@/lib/agent-engine/agent/publico-do-gatilho";
 import { IDS_DE_PROVEDOR } from "@/lib/ai/pontos/provedores";
 
-/** Derivado de `lib/ai/pontos/provedores.ts` (a lista única desde a 0127). */
+
 export const PROVIDERS = IDS_DE_PROVEDOR;
 export type Provider = (typeof PROVIDERS)[number];
 
@@ -31,27 +31,27 @@ const triggerConfigSchema = z
             start: z.string(),
             end: z.string(),
             weekdays: z.array(z.number().int().min(0).max(6)),
-            // Aviso de fora do horário (#1926). Sem esta linha o Zod descarta o
-            // campo ao salvar e o aviso nunca liga pela tela.
+
+
             notice: z.string().max(1000).nullable().optional(),
-            // Aviso PRÓPRIO de feriado nacional (#3877). Opcional e com o mesmo
-            // teto:
+
+
             notice_feriado: z.string().max(1000).nullable().optional(),
-            // "Não atender em feriado nacional" (#3877, doc 316 A). DESLIGADA de
-            // fábrica:
+
+
             fechado_em_feriado_nacional: z.boolean().optional(),
           })
           .nullable()
           .optional()
           .default(null),
-        // PÚBLICO DO AGENTE (#3722). Seis listas opcionais, no jsonb da
-        // versão — sem coluna nova, sem migration.
+
+
         include_tags: z.array(z.string().trim().min(1).max(60)).max(TETO_DO_PUBLICO).default([]),
         exclude_tags: z.array(z.string().trim().min(1).max(60)).max(TETO_DO_PUBLICO).default([]),
         include_pipeline_ids: z.array(UUID).max(TETO_DO_PUBLICO).default([]),
         exclude_pipeline_ids: z.array(UUID).max(TETO_DO_PUBLICO).default([]),
-        // Origem do contato (`contacts.source`). Vocabulário ABERTO, como a
-        // coluna:
+
+
         include_sources: z.array(z.string().trim().min(1).max(60)).max(TETO_DO_PUBLICO).default([]),
         exclude_sources: z.array(z.string().trim().min(1).max(60)).max(TETO_DO_PUBLICO).default([]),
       })
@@ -75,7 +75,7 @@ export type TriggerConfig = z.infer<typeof triggerConfigSchema>;
 
 const HHMM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
-/** Janela PROATIVA do follow-up. O fuso não é configurável aqui: */
+
 const followupSendWindowSchema = z
   .object({
     start: z.string().regex(HHMM),
@@ -88,14 +88,14 @@ const followupSendWindowSchema = z
     message: "followup_window_end_must_be_after_start",
   });
 
-// Task 7.2 — vínculo do agente com fluxos de follow-up publicados. Aditivo:
+
 const followupConfigObjectSchema = z
   .object({
     enabled: z.boolean().default(false),
     flow_pointer_ids: z.array(UUID).max(20).default([]),
     send_window: followupSendWindowSchema.nullable().optional().default(null),
     callback_enabled: z.boolean().optional(),
-    /** #3813 — "Quando o contato tiver horário marcado", por FLUXO de follow-up: */
+
     quando_ha_compromisso: z.enum(ESCOLHAS_NO_ENVIO).optional(),
   })
   .strict();
@@ -122,7 +122,7 @@ const versionShapeSchema = z
     system_prompt: z.string().trim().min(10).max(20000),
     provider: z.enum(PROVIDERS),
     model: z.string().trim().min(1).max(120),
-    /** `null` = usar a chave que veio na INSTALAÇÃO. */
+
     credential_id: UUID.nullable(),
     tool_ids: z
       .array(z.string().min(1).max(120))
@@ -141,7 +141,7 @@ const versionShapeSchema = z
         { message: "tool_id_invalid" },
       ),
     trigger_config: triggerConfigSchema.optional(),
-    /** Por qual número o agente atende. `null` = AINDA NÃO ESCOLHIDO. */
+
     channel_session_id: UUID.nullable(),
     max_steps: z.number().int().min(1).max(25).default(10),
     token_budget: z.number().int().min(1000).max(500000).default(50000),
@@ -153,37 +153,34 @@ const versionShapeSchema = z
       .max(20)
       .default(["talk to a human", "human agent", "real person"]),
     handoff_tool_enabled: z.boolean().default(true),
-    // Passar para uma pessoa por ASSUNTO JURÍDICO — irmão da linha acima, com
-    // o MESMO molde: booleano com default LIGADO (#2097, #2156).
+
+
     handoff_legal_enabled: z.boolean().default(true),
-    // Ver as fotos que o cliente envia (migration 9108) — mesmo molde: ligado por
-    // padrão, porque quem não mexer fica com o que tem hoje.
+
+
     image_vision_enabled: z.boolean().default(true),
     proposal_ai_draft_enabled: z.boolean().default(true),
     cases_enabled: z.boolean().default(false),
-    // Onda 4 — quebra a resposta em bolhas curtas (splitIntoBubbles) espaçadas
-    // pelo pacing anti-ban. Defaults espelham a migration 0059.
+
+
     split_messages: z.boolean().default(false),
     split_max_chars: z.number().int().min(80).max(4000).default(600),
-    /** Janela de coalescência de rajada inbound para ESTE agente (ms). */
+
     inbound_debounce_ms: z.number().int().min(0).max(60000).nullable().optional(),
-    /**
-     * Intervalo mínimo, em ms, entre uma resposta da IA e a próxima à MESMA
-     * conversa.
-     */
+
     reply_min_interval_ms: z.number().int().min(0).max(600000).nullable().optional(),
     followup: followupConfigSchema,
-    // Todos com `.default(...)`, e é o que mantém retrocompatível:
+
     voz_enabled: z.boolean().default(false),
-    // `quando_pede` (#4345) é o quarto comportamento: espelhar o áudio do
-    // cliente OU falar quando ele pedir por escrito / avisar que não lê.
+
+
     voz_quando: z.enum(["nunca", "espelhar", "sempre", "quando_pede"]).default("espelhar"),
     operator_enabled: z.boolean().default(false),
-    // `.nullable()` e não opcional: null é o valor que SIGNIFICA "herda o modelo
-    // do Conversador". Omitir seria indistinguível de "ainda não decidi".
+
+
     operator_model: z.string().trim().min(1).max(120).nullable().default(null),
-    // Teto PRÓPRIO, não compartilhado com `tool_ids`: o Operador tem as 25 vagas
-    // dele, o Conversador as dele, e nenhum come a lista do outro.
+
+
     operator_tool_ids: z
       .array(z.string().min(1).max(120))
       .max(TETO_TOOLS_POR_AGENTE)
@@ -198,18 +195,15 @@ const versionShapeSchema = z
           ),
         { message: "tool_id_invalid" },
       ),
-    /** Funis em que este agente pode ESCREVER (spec 17 passo 3). Vazio = NENHUM. */
+
     pipeline_ids: z.array(z.string().uuid()).default([]),
-    /** Materiais que este agente consulta (0181). Vazio = NENHUM. */
+
     knowledge_source_ids: z.array(z.string().uuid()).default([]),
-    /**
-     * Skills que este agente usa (migration 9107). `null` = TODAS as da
-     * organização e da plataforma — o comportamento de antes, e o default …
-     */
+
     skill_names: z
       .array(z.string().trim().min(1).max(120))
       .max(100)
-      .transform((nomes) => [...new Set(nomes)])
+      .transform((names) => [...new Set(names)])
       .nullable()
       .default(null),
   })
@@ -267,11 +261,11 @@ export const agentMcpPatchSchema = z
 
 export const publishSchema = z.object({ version_id: UUID }).strict();
 
-/** Limites do histórico do Testar como conversa (#4424). */
+
 export const LIMITE_DO_HISTORICO_EM_MENSAGENS = 30;
 export const LIMITE_DO_HISTORICO_EM_CARACTERES = 20_000;
 
-/** Uma mensagem anterior do teste — o cliente digitou ou a IA respondeu. */
+
 export const testeHistoryMessageSchema = z
   .object({
     direction: z.enum(["inbound", "outbound"]),
@@ -292,8 +286,8 @@ export const testRunSchema = z
         phone: z.string().trim().min(3).max(40).optional(),
       })
       .optional(),
-    // Etiquetas da conversa SIMULADA (spec 27, fatia 3): é o que deixa o Testar provar que a
-    // skill entra pela etiqueta. Mesma normalização do CRM; até 20. Ausente = nenhuma.
+
+
     sample_tags: z
       .array(z.string().max(TAMANHO_MAXIMO_DA_TAG))
       .max(20)

@@ -10,55 +10,55 @@ import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import { BLOCKED_TOOL_IDS } from "@/lib/agent-engine/edge/crm/mcp-tools";
 import type { DeclaracaoDoTurno } from "@/lib/agent-engine/agent/declaracao";
 
-describe("o Operador não tem canal", () => {
-  it("send_message é uma tool NATIVA do engine — não existe id de catálogo que a ligue", () => {
+describe("the Operator has no channel", () => {
+  it("send_message is a NATIVE engine tool — there is no catalog id that links it", () => {
     expect(Object.keys(AGENT_TOOL_DEFS)).toContain("send_message");
     expect(TOOL_CATALOG.map((t) => t.name)).not.toContain("send_message");
   });
 
-  it("a tool de envio do catálogo é BLOQUEADA pela ponte, para qualquer papel", () => {
-    // Controle positivo primeiro: a tool existe mesmo (o MCP externo a usa).
-    // Sem ele, um typo no nome faria o teste passar medindo nada.
+  it("the catalog sending tool is LOCKED by the bridge, for any paper", () => {
+
+
     expect(
       TOOL_CATALOG.map((t) => t.name),
       "controle: a tool de envio existe no catálogo",
     ).toContain("crm_send_whatsapp_message");
 
-    // A asserção real: mesmo que alguém a marque em `operator_tool_ids`, a ponte
-    // a recusa. É isto que faz "sem canal" ser estrutural em vez de confiança.
+
+
     expect(BLOCKED_TOOL_IDS.has("crm_send_whatsapp_message")).toBe(true);
   });
 
-  it("o system do Operador é explícito sobre não falar — cinto, além da ausência", () => {
+  it("the Operator system is explicit about not talking — belt, in addition to the absence", () => {
     expect(SYSTEM_DO_OPERADOR).toContain("YOU DON'T TALK TO THE CUSTOMER.");
   });
 
-  it("o system do Operador PODE usar vocabulário de sistema — é o inverso do Conversador", () => {
+  it("the Operator system MAY use system vocabulary — it is the inverse of the Conversator", () => {
     expect(SYSTEM_DO_OPERADOR).toContain("CRM");
   });
 });
 
-describe("briefing do Operador", () => {
-  it("declaração AUSENTE gera instrução diferente de declaração vazia", () => {
-    // De novo a distinção do passo 2, agora virando texto: dizer "não houve
-    // declaração" é diferente de deixar o modelo achar que o turno foi vazio.
+describe("Operator briefing", () => {
+  it("MISSING statement generates statement different from empty statement", () => {
+
+
     const ausente = renderBriefingDoOperador(null, []);
     expect(ausente).toContain("The previous turn did NOT leave a statement of what happened (incomplete closing).");
     expect(ausente).toContain("When in doubt, do nothing");
   });
 
-  it("promessa com prazo chega com o prazo — é o que decide a ação", () => {
+  it("promise with deadline arrives with the deadline — that’s what decides the action", () => {
     const d: DeclaracaoDoTurno = {
       intencoes: [{ o_que: "quer remarcar", evidencia: "não posso terça" }],
       promessas: [{ o_que: "confirmar o horário", prazo: "2026-08-08T12:00:00Z" }],
       nada_a_declarar: false,
     };
-    const texto = renderBriefingDoOperador(d, d.promessas);
-    expect(texto).toContain("quer remarcar");
-    expect(texto).toContain("confirmar o horário — até 2026-08-08T12:00:00Z");
+    const text = renderBriefingDoOperador(d, d.promessas);
+    expect(text).toContain("quer remarcar");
+    expect(text).toContain("confirmar o horário — até 2026-08-08T12:00:00Z");
   });
 
-  it("a evidência viaja junto da intenção — sem ela o Operador agiria sobre afirmação sem lastro", () => {
+  it("the evidence travels with the intention — without it the Operator would act on an unsupported statement", () => {
     const d: DeclaracaoDoTurno = {
       intencoes: [{ o_que: "desistiu por preço", evidencia: "tá caro demais pra mim" }],
       promessas: [],
@@ -67,63 +67,63 @@ describe("briefing do Operador", () => {
     expect(renderBriefingDoOperador(d, [])).toContain("tá caro demais pra mim");
   });
 
-  it("manda não repetir o que já está registrado — o Conversador pode ter agido no mesmo turno", () => {
-    // Enquanto os dois papéis convivem (spec 16, passo 4 roda em paralelo), esta
-    // linha é o que evita ação em dobro.
+  it("order not to repeat what is already registered — the Conversator may have acted in the same turn", () => {
+
+
     const d: DeclaracaoDoTurno = { intencoes: [], promessas: [], nada_a_declarar: false };
     expect(renderBriefingDoOperador(d, [])).toContain("Don't repeat what's already recorded.");
   });
 
-  it("leva os identificadores REAIS do atendimento (o modelo não inventa UUID)", () => {
-    const texto = renderBriefingDoOperador(null, [], "", {
+  it("takes the REAL identifiers of the service (the model does not invent UUID)", () => {
+    const text = renderBriefingDoOperador(null, [], "", {
       leadId: "11111111-1111-4111-8111-111111111111",
       contactId: "33333333-3333-4333-8333-333333333333",
       conversationId: "22222222-2222-4222-8222-222222222222",
     });
-    // `lead_id` é o CARD do funil — diferente do contato.
-    expect(texto).toContain("lead_id=11111111-1111-4111-8111-111111111111");
-    expect(texto).toContain("contact_id=33333333-3333-4333-8333-333333333333");
-    expect(texto).toContain("conversation_id=22222222-2222-4222-8222-222222222222");
-    expect(texto).toContain("When using lead tools, use the `lead_id` above (the pipeline card) — never make up a UUID.");
-    // Sem ids, nada é injetado (chamadores antigos não quebram).
+
+    expect(text).toContain("lead_id=11111111-1111-4111-8111-111111111111");
+    expect(text).toContain("contact_id=33333333-3333-4333-8333-333333333333");
+    expect(text).toContain("conversation_id=22222222-2222-4222-8222-222222222222");
+    expect(text).toContain("When using lead tools, use the `lead_id` above (the pipeline card) — never make up a UUID.");
+
     expect(renderBriefingDoOperador(null, [])).not.toContain("lead_id=");
   });
 
-  it("sem card de funil: diz explicitamente para não chamar ferramenta de lead", () => {
-    const texto = renderBriefingDoOperador(null, [], "", {
+  it("no funnel card: explicitly says not to call a lead tool", () => {
+    const text = renderBriefingDoOperador(null, [], "", {
       leadId: null,
       contactId: "33333333-3333-4333-8333-333333333333",
       conversationId: "22222222-2222-4222-8222-222222222222",
     });
-    expect(texto).toContain("lead_id=(no card)");
-    expect(texto).toContain("don't call lead tools");
+    expect(text).toContain("lead_id=(no card)");
+    expect(text).toContain("don't call lead tools");
   });
 });
 
-describe("cardDoFunil — o lead_id que o briefing leva", () => {
+describe("cardDoFunil — the lead_id that the briefing takes", () => {
   const ORG = "org-1";
-  const lead = (id: string, status: string, ultima: string) => ({
+  const lead = (id: string, status: string, last: string) => ({
     id,
     organization_id: ORG,
     pipeline_id: "p-1",
     status,
-    last_activity_at: ultima,
+    last_activity_at: last,
     created_at: "2026-09-01T00:00:00Z",
   });
   const pool = (rows: unknown[]) => ({ query: vi.fn(async () => ({ rows })) });
   const log = () => ({ warn: vi.fn() });
 
-  it("é o negócio ABERTO — não o mais recente, que pode estar perdido", async () => {
+  it("it's the OPEN deal — not the most recent one, which may be lost", async () => {
     const p = pool([lead("aberto", "open", "2026-09-10T00:00:00Z"), lead("perdido", "lost", "2026-09-20T00:00:00Z")]);
     expect(await cardDoFunil(p as never, ORG, "ct-1", log())).toBe("aberto");
   });
 
-  it("só negócio fechado: sem card", async () => {
+  it("only closed business: no card", async () => {
     const p = pool([lead("ganho", "won", "2026-09-20T00:00:00Z")]);
     expect(await cardDoFunil(p as never, ORG, "ct-1", log())).toBeNull();
   });
 
-  it("leitura que falha: sem card, e a falha fica no log — não é engolida", async () => {
+  it("reading that fails: no card, and the failure is in the log — it is not swallowed", async () => {
     const l = log();
     const p = { query: vi.fn(async () => Promise.reject(new Error("connection terminated"))) };
     expect(await cardDoFunil(p as never, ORG, "ct-1", l)).toBeNull();

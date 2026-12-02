@@ -5,8 +5,8 @@ import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 import { inscricoesDeDemonstracao } from "../../scripts/lib/followups-de-demonstracao";
 import { GRAFO_DE_DEMONSTRACAO, NO_ESPERA } from "../../scripts/lib/grafo-de-demonstracao";
 
-describe("grafo de demonstração do follow-up", () => {
-  it("passa pelo flowGraphSchema que a API usa", () => {
+describe("follow-up demonstration graph", () => {
+  it("passes through the flowGraphSchema that the API uses", () => {
     const r = flowGraphSchema.safeParse(GRAFO_DE_DEMONSTRACAO);
     expect(
       r.success ? null : JSON.stringify(r.error.issues, null, 2),
@@ -14,35 +14,35 @@ describe("grafo de demonstração do follow-up", () => {
     ).toBeNull();
   });
 
-  it("o schema REPROVA um grafo quebrado (controle do instrumento)", () => {
-    const curto = flowGraphSchema.safeParse({ nodes: [GRAFO_DE_DEMONSTRACAO.nodes[0]], edges: [] });
-    expect(curto.success, "um grafo de um nó só deveria ser recusado").toBe(false);
+  it("the schema FAILS a broken graph (instrument control)", () => {
+    const short = flowGraphSchema.safeParse({ nodes: [GRAFO_DE_DEMONSTRACAO.nodes[0]], edges: [] });
+    expect(short.success, "um grafo de um nó só deveria ser recusado").toBe(false);
 
-    const esperaCurta = flowGraphSchema.safeParse({
+    const waitShort = flowGraphSchema.safeParse({
       ...GRAFO_DE_DEMONSTRACAO,
       nodes: GRAFO_DE_DEMONSTRACAO.nodes.map((n) =>
         n.id === NO_ESPERA ? { ...n, config: { mode: "fixed", duration_ms: 30_000 } } : n,
       ),
     });
-    expect(esperaCurta.success, "30s está abaixo do piso de 300.000 ms").toBe(false);
+    expect(waitShort.success, "30s está abaixo do piso de 300.000 ms").toBe(false);
   });
 
-  it("o construtor PUBLICARIA este grafo", () => {
+  it("the constructor would PUBLISH this graph", () => {
     const r = validateFlowForPublish(flowGraphSchema.parse(GRAFO_DE_DEMONSTRACAO));
     expect(r.ok ? null : JSON.stringify(r.errors, null, 2)).toBeNull();
   });
 
-  it("os ids que as inscrições e a trilha delas apontam existem no grafo", () => {
+  it("the ids that the inscriptions and their trail point to exist in the graph", () => {
     const ids = new Set(GRAFO_DE_DEMONSTRACAO.nodes.map((n) => n.id));
-    for (const inscricao of inscricoesDeDemonstracao(Date.now(), "evento")) {
-      const usados = [inscricao.estado.current_node_id, ...inscricao.passos("inscricao").map((p) => p.node_id)];
+    for (const registration of inscricoesDeDemonstracao(Date.now(), "evento")) {
+      const usados = [registration.estado.current_node_id, ...registration.passos("inscricao").map((p) => p.node_id)];
       for (const id of usados) {
-        expect(ids.has(id), `"${inscricao.contato.nome}" usa o nó "${id}", que não está no grafo`).toBe(true);
+        expect(ids.has(id), `"${registration.contato.nome}" usa o nó "${id}", que não está no grafo`).toBe(true);
       }
     }
   });
 
-  it("toda aresta liga dois nós que existem", () => {
+  it("every edge connects two nodes that exist", () => {
     const ids = new Set(GRAFO_DE_DEMONSTRACAO.nodes.map((n) => n.id));
     for (const e of GRAFO_DE_DEMONSTRACAO.edges) {
       expect(ids.has(e.source), `aresta ${e.id}: origem "${e.source}" não existe`).toBe(true);

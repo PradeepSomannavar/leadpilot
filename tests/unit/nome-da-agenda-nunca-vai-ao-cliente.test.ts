@@ -12,8 +12,8 @@ import { interpolateTemplate } from "@/lib/inbox/template-vars";
 
 const APELIDO = "Maria caloteira";
 
-/** A linha como o banco a devolve num `select("*")`: só a agenda tem nome. */
-const CONTATO = {
+
+const CONTACT = {
   id: "c1",
   name: null,
   display_name: null,
@@ -21,62 +21,62 @@ const CONTATO = {
   phone_number: "+5562984480025",
 };
 
-describe("o nome da agenda não entra em mensagem", () => {
-  it("automação: {{nome}}, {{primeiro_nome}} e o caminho explícito ficam sem ele", () => {
-    const texto = renderTemplate(
+describe("the name of the calendar does not appear in the message", () => {
+  it("automation: {{name}}, {{first_name}} and the explicit path are left without it", () => {
+    const text = renderTemplate(
       "Oi {{nome}} / {{primeiro_nome}} / {{contact.address_book_name}} / {{ contact.address_book_name }}",
-      { contact: CONTATO },
+      { contact: CONTACT },
     );
-    expect(texto).not.toContain("caloteira");
-    expect(texto).not.toContain("Maria");
+    expect(text).not.toContain("caloteira");
+    expect(text).not.toContain("Maria");
   });
 
-  it("follow-up: nem {{nome}} nem o caminho explícito trazem o apelido", () => {
-    const texto = renderizarTextoDeFollowup(
+  it("follow-up: neither {{name}} nor the explicit path contain the nickname", () => {
+    const text = renderizarTextoDeFollowup(
       "Oi {{nome}}, {{primeiro_nome}}! Lembrete para {{contact.address_book_name}}.",
-      { contact: CONTATO },
+      { contact: CONTACT },
     );
-    expect(texto).not.toContain("caloteira");
-    expect(texto).not.toContain("Maria");
-    expect(texto).not.toContain("{{");
+    expect(text).not.toContain("caloteira");
+    expect(text).not.toContain("Maria");
+    expect(text).not.toContain("{{");
   });
 
-  it("campanha: o nome do destinatário falta, e a variável é marcada como faltando", () => {
-    const r = renderizar("Oi {{nome}}, {{primeiro_nome}}", { nome: nomeDoContato(CONTATO) });
+  it("campaign: recipient name is missing, and variable is marked as missing", () => {
+    const r = renderizar("Oi {{nome}}, {{primeiro_nome}}", { nome: nomeDoContato(CONTACT) });
     expect(r.texto).not.toContain("Maria");
     expect(r.faltando).toEqual(expect.arrayContaining(["nome", "primeiro_nome"]));
   });
 
-  it("resposta rápida da caixa de entrada: {{nome}} fica literal", () => {
-    expect(interpolateTemplate("Oi {{nome}}", CONTATO)).toBe("Oi {{nome}}");
+  it("inbox quick reply: {{name}} becomes literal", () => {
+    expect(interpolateTemplate("Oi {{nome}}", CONTACT)).toBe("Oi {{nome}}");
   });
 
-  it("rótulo que sai para o cliente (PDF da proposta) cai no telefone, não no apelido", () => {
-    expect(nomeDoContato(CONTATO)).toBeNull();
-    expect(rotuloDoContato(CONTATO)).not.toContain("Maria");
+  it("label that goes out to the client (PDF of the proposal) appears on the phone, not on the nickname", () => {
+    expect(nomeDoContato(CONTACT)).toBeNull();
+    expect(rotuloDoContato(CONTACT)).not.toContain("Maria");
   });
 
-  it("a varredura grava a agenda só no campo da equipe", () => {
-    const patch = patchDoNome(CONTATO, { agenda: APELIDO, perfil: null });
+  it("the scan writes the agenda only in the team field", () => {
+    const patch = patchDoNome(CONTACT, { agenda: APELIDO, perfil: null });
     expect(patch).toEqual({ address_book_name: APELIDO });
     expect(patch).not.toHaveProperty("name");
     expect(patch).not.toHaveProperty("display_name");
   });
 });
 
-describe("controle: a equipe vê o nome", () => {
-  it("rotuloParaAEquipe mostra a agenda quando não há nome escolhido no CRM", () => {
-    expect(rotuloParaAEquipe(CONTATO)).toBe(APELIDO);
+describe("control: the team sees the name", () => {
+  it("labelParaAEquipe shows the agenda when there is no name chosen in the CRM", () => {
+    expect(rotuloParaAEquipe(CONTACT)).toBe(APELIDO);
   });
 
-  it("o nome escolhido no CRM vence a agenda; a agenda vence o apelido do perfil", () => {
-    expect(rotuloParaAEquipe({ ...CONTATO, name: "Maria Souza" })).toBe("Maria Souza");
-    expect(rotuloParaAEquipe({ ...CONTATO, display_name: "Mari" })).toBe(APELIDO);
-    expect(rotuloParaAEquipe({ ...CONTATO, address_book_name: null, display_name: "Mari" })).toBe("Mari");
+  it("the name chosen in the CRM wins the agenda; the agenda beats the profile nickname", () => {
+    expect(rotuloParaAEquipe({ ...CONTACT, name: "Maria Souza" })).toBe("Maria Souza");
+    expect(rotuloParaAEquipe({ ...CONTACT, display_name: "Mari" })).toBe(APELIDO);
+    expect(rotuloParaAEquipe({ ...CONTACT, address_book_name: null, display_name: "Mari" })).toBe("Mari");
   });
 });
 
-const QUEM_LE_A_AGENDA: Record<string, string> = {
+const WHO_READS_CALENDAR: Record<string, string> = {
   "app/api/v1/cron/contact-names/route.ts": "a varredura que ESCREVE o campo",
   "lib/channels/meta/ingest.ts": "o app WhatsApp Business (coexistência) que ESCREVE o campo",
   "lib/contacts/nome-da-agenda.ts": "decide o que a varredura grava",
@@ -103,21 +103,21 @@ const QUEM_LE_A_AGENDA: Record<string, string> = {
   "components/contacts/ComparacaoDeFichas.tsx": "a comparação mostra o nome da agenda à equipe, ao lado do nome da ficha",
 };
 
-function arquivos(dir: string): string[] {
-  return readdirSync(dir).flatMap((nome) => {
-    const caminho = join(dir, nome);
-    if (nome === "node_modules" || nome.startsWith(".")) return [];
-    if (statSync(caminho).isDirectory()) return arquivos(caminho);
-    return /\.(ts|tsx)$/.test(nome) && !/\.test\.tsx?$/.test(nome) ? [caminho] : [];
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (name === "node_modules" || name.startsWith(".")) return [];
+    if (statSync(path).isDirectory()) return files(path);
+    return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
   });
 }
 
-describe("quem lê a coluna", () => {
-  it("só os arquivos listados citam address_book_name", () => {
+describe("who reads the column", () => {
+  it("only the files listed mention address_book_name", () => {
     const citam = ["app", "lib", "components", "hooks", "workers"]
-      .flatMap((d) => arquivos(d))
+      .flatMap((d) => files(d))
       .filter((f) => readFileSync(f, "utf8").includes("address_book_name"))
       .sort();
-    expect(citam).toEqual(Object.keys(QUEM_LE_A_AGENDA).sort());
+    expect(citam).toEqual(Object.keys(WHO_READS_CALENDAR).sort());
   });
 });

@@ -5,27 +5,21 @@ import type { RecursoDoPlano } from "@/lib/cobranca/vocabulario";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-/**
- * LIMITES DO PLANO NO APP — a língua entre os gatilhos do banco e as telas
- * (spec da cobrança do revendedor §5).
- */
 
 export type RecursoComLimite = Extract<RecursoDoPlano, "assentos" | "canais">;
 
-const LIMITE_ESTOURADO = /limite_do_plano:(assentos|canais):(\d+)/;
+const LIMIT_EXCEEDED = /limite_do_plano:(assentos|canais):(\d+)/;
 
 export function lerLimiteEstourado(
-  erro: unknown,
+  errorLocal: unknown,
 ): { recurso: RecursoComLimite; limite: number } | null {
-  const texto =
-    typeof erro === "string" ? erro : (erro as { message?: unknown } | null | undefined)?.message;
-  const achado = typeof texto === "string" ? LIMITE_ESTOURADO.exec(texto) : null;
-  return achado ? { recurso: achado[1] as RecursoComLimite, limite: Number(achado[2]) } : null;
+  const text =
+    typeof errorLocal === "string" ? errorLocal : (errorLocal as { message?: unknown } | null | undefined)?.message;
+  const found = typeof text === "string" ? LIMIT_EXCEEDED.exec(text) : null;
+  return found ? { recurso: found[1] as RecursoComLimite, limite: Number(found[2]) } : null;
 }
 
-// PR 3a: a empresa troca de plano sozinha, então a frase diz ONDE — é a saída
-// que o convite recusado com o plano cheio precisa mostrar.
-const FRASE_DO_LIMITE: Record<RecursoComLimite, { um: string; varios: string }> = {
+const PHRASE_OF_LIMIT: Record<RecursoComLimite, { um: string; varios: string }> = {
   assentos: {
     um: "Your plan allows 1 person and the seat is taken. Revoke someone's access in Team or change plans in Settings › Plan and billing.",
     varios:
@@ -38,9 +32,9 @@ const FRASE_DO_LIMITE: Record<RecursoComLimite, { um: string; varios: string }> 
   },
 };
 
-export function mensagemDoLimite(recurso: RecursoComLimite, limite: number, idioma: Idioma): string {
-  const frase = FRASE_DO_LIMITE[recurso];
-  return traduzir(limite === 1 ? frase.um : frase.varios, idioma).replace("{n}", String(limite));
+export function mensagemDoLimite(feature: RecursoComLimite, limit: number, language: Idioma): string {
+  const phrase = PHRASE_OF_LIMIT[feature];
+  return traduzir(limit === 1 ? phrase.um : phrase.varios, language).replace("{n}", String(limit));
 }
 
 export interface LimiteDoPlanoTraduzido {
@@ -49,30 +43,24 @@ export interface LimiteDoPlanoTraduzido {
   details: { recurso: RecursoComLimite; limite: number };
 }
 
-export function traduzirLimiteDoPlano(erro: unknown, idioma: Idioma): LimiteDoPlanoTraduzido | null {
-  const estourado = lerLimiteEstourado(erro);
-  if (!estourado) return null;
+export function traduzirLimiteDoPlano(errorLocal2: unknown, languageLocal: Idioma): LimiteDoPlanoTraduzido | null {
+  const exceeded = lerLimiteEstourado(errorLocal2);
+  if (!exceeded) return null;
   return {
     code: "plan_limit_reached",
-    message: mensagemDoLimite(estourado.recurso, estourado.limite, idioma),
-    details: estourado,
+    message: mensagemDoLimite(exceeded.recurso, exceeded.limite, languageLocal),
+    details: exceeded,
   };
 }
 
-/**
- * O teto vigente do recurso. `null` = sem limite: cobrança desligada, org sem
- * assinatura (isenta) ou plano sem teto.
- */
 export async function lerLimiteDoPlano(
   db: SupabaseClient,
   organizationId: string,
-  recurso: RecursoComLimite,
+  featureLocal: RecursoComLimite,
 ): Promise<number | null> {
   const { data, error } = await db.rpc("fn_limite_do_plano", {
     p_org: organizationId,
-    // o recurso passa pelo vocabulário ANTES do banco: valor fora da lista é
-    // recusa explícita aqui, não um `22023` que só o log do Postgres explica.
-    p_recurso: recursoDoPlanoOuErro(recurso),
+    p_recurso: recursoDoPlanoOuErro(featureLocal),
   });
   if (error) throw new Error(`fn_limite_do_plano: ${error.code ?? "sem_sqlstate"} ${error.message}`);
   return typeof data === "number" ? data : null;

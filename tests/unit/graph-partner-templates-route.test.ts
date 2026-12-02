@@ -32,27 +32,27 @@ vi.mock("@/lib/channels", async (original) => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
+    from: (table: string) => {
       const q = {
         select: () => q,
         eq: () => q,
         in: () => q,
         not: () => q,
         order: () => q,
-        // O apagar tira a linha do espelho depois de falar com a plataforma
-        // (lib/channels/gestao-de-modelos.ts) — sem `delete` o mock estourava.
+
+
         delete: () => q,
         maybeSingle: async () => ({
           data: { id: "sess-1", provider: "datafy", datafy_phone_number_id: "PN" },
           error: null,
         }),
-        upsert: async (linha: Record<string, unknown>) => {
-          h.upserts.push(linha);
+        upsert: async (row: Record<string, unknown>) => {
+          h.upserts.push(row);
           return { error: null };
         },
         then: (ok: (r: unknown) => unknown) =>
           ok({
-            data: tabela === "meta_templates" ? h.espelho : (h.tabelas[tabela] ?? []),
+            data: table === "meta_templates" ? h.espelho : (h.tabelas[table] ?? []),
             error: null,
           }),
       };
@@ -63,11 +63,11 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { GET, POST } from "@/app/api/v1/channels/graph-partner/templates/route";
 
-const URL_ = "https://crm.test/api/v1/channels/graph-partner/templates";
+const URL = "https://crm.test/api/v1/channels/graph-partner/templates";
 const post = (body: unknown) =>
-  POST(new NextRequest(URL_, { method: "POST", body: JSON.stringify(body) }));
+  POST(new NextRequest(URL, { method: "POST", body: JSON.stringify(body) }));
 
-const CORPO = [{ type: "BODY", text: "Olá {{1}}", example: { body_text: [["Ana"]] } }];
+const BODY = [{ type: "BODY", text: "Olá {{1}}", example: { body_text: [["Ana"]] } }];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -78,13 +78,13 @@ beforeEach(() => {
   h.role.mockResolvedValue({ ok: true, org: { orgId: "org-da-sessao" }, user: { id: "u-1", idioma: "pt-BR" } });
   h.find.mockResolvedValue({ id: "sess-1", archivedAt: null });
   h.list.mockResolvedValue([
-    { name: "boas_vindas", language: "pt_BR", status: "APPROVED", category: "UTILITY", components: CORPO },
+    { name: "boas_vindas", language: "pt_BR", status: "APPROVED", category: "UTILITY", components: BODY },
   ]);
   h.create.mockResolvedValue({});
 });
 
-describe("rota de modelos do canal parceiro Graph", () => {
-  it("desligado na instalação: 404 e nem pergunta o papel", async () => {
+describe("partner channel model route Graph", () => {
+  it("turned off during installation: 404 and doesn't even ask for the role", async () => {
     h.ligado.mockReturnValue(false);
     expect((await GET()).status).toBe(404);
     expect((await post({ acao: "sincronizar" })).status).toBe(404);
@@ -92,31 +92,31 @@ describe("rota de modelos do canal parceiro Graph", () => {
     expect(h.find).not.toHaveBeenCalled();
   });
 
-  it("ler pede agent; sincronizar e criar pedem admin", async () => {
+  it("read asks agent; sync and create ask admin", async () => {
     await GET();
     await post({ acao: "sincronizar" });
     expect(h.role.mock.calls.map((c) => c[0])).toEqual(["agent", "admin"]);
   });
 
-  it("papel recusado devolve a resposta do guarda e não toca a plataforma", async () => {
+  it("rejected paper returns the guard's response and does not touch the platform", async () => {
     h.role.mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) });
     expect((await post({ acao: "sincronizar" })).status).toBe(403);
     expect(h.list).not.toHaveBeenCalled();
   });
 
-  it("corpo inválido é 422 e não cria nada", async () => {
-    for (const corpo of [null, {}, { acao: "apagar" }, { acao: "criar", name: "x", language: "pt_BR" }, { acao: "criar", name: "x", language: "pt_BR", category: "OUTRA", components: CORPO }]) {
-      expect((await post(corpo)).status, JSON.stringify(corpo)).toBe(422);
+  it("invalid body is 422 and does not create anything", async () => {
+    for (const bodyLocal of [null, {}, { acao: "apagar" }, { acao: "criar", name: "x", language: "pt_BR" }, { acao: "criar", name: "x", language: "pt_BR", category: "OUTRA", components: BODY }]) {
+      expect((await post(bodyLocal)).status, JSON.stringify(bodyLocal)).toBe(422);
     }
     expect(h.create).not.toHaveBeenCalled();
     expect(h.list).not.toHaveBeenCalled();
   });
 
-  it("⭐ editar e apagar miram a VARIANTE (nome + idioma) e passam pela gestão", async () => {
+  it("⭐ edit and delete target the VARIANT (name + language) and go through management", async () => {
     h.espelho = [{ id: "tpl-1", name: "boas_vindas", language: "pt_BR" }];
-    const alvo = { name: "boas_vindas", language: "pt_BR" };
+    const target = { name: "boas_vindas", language: "pt_BR" };
 
-    const apagado = await post({ acao: "apagar", ...alvo, confirmado: true });
+    const apagado = await post({ acao: "apagar", ...target, confirmado: true });
     expect(apagado.status).toBe(200);
     expect(h.remove).toHaveBeenCalledTimes(1);
     expect(h.remove).toHaveBeenCalledWith({
@@ -134,31 +134,31 @@ describe("rota de modelos do canal parceiro Graph", () => {
       }),
     );
 
-    const editado = await post({ acao: "editar", ...alvo, components: CORPO });
-    expect(editado.status).toBe(200);
+    const edited = await post({ acao: "editar", ...target, components: BODY });
+    expect(edited.status).toBe(200);
     expect(h.update).toHaveBeenCalledWith({
       organizationId: "org-da-sessao",
       sessionRef: "PN",
       name: "boas_vindas",
       language: "pt_BR",
-      patch: { components: CORPO },
+      patch: { components: BODY },
     });
     expect(h.audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "template.updated", actorUserId: "u-1" }),
     );
-    // A organização é a da SESSÃO: um corpo mandando outra não muda o dono.
-    await post({ acao: "apagar", ...alvo, organization_id: "org-do-atacante", confirmado: true });
+
+    await post({ acao: "apagar", ...target, organization_id: "org-do-atacante", confirmado: true });
     expect(h.remove).toHaveBeenLastCalledWith(
       expect.objectContaining({ organizationId: "org-da-sessao" }),
     );
     expect(h.update.mock.calls[0]![0]).toMatchObject({ organizationId: "org-da-sessao" });
-    // Sem idioma não há variante que mirar — a chamada é 422 e nada é tocado.
+
     h.remove.mockClear();
     expect((await post({ acao: "apagar", name: "boas_vindas" })).status).toBe(422);
     expect(h.remove).not.toHaveBeenCalled();
   });
 
-  it("apagar modelo em uso responde 409 com onde ele está, e não apaga", async () => {
+  it("delete model in use responds 409 with where it is, and does not delete", async () => {
     h.espelho = [{ id: "tpl-1", name: "boas_vindas", language: "pt_BR" }];
     h.tabelas.followup_flow_pointers = [
       { name: "Remarketing", active_version_id: null, draft_graph: { t: "tpl-1" } },
@@ -172,19 +172,19 @@ describe("rota de modelos do canal parceiro Graph", () => {
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("criar usa a organização da SESSÃO (não do corpo), audita com o autor e sincroniza com hash real", async () => {
+  it("create uses SESSION organization (not body), audits with author and synchronizes with real hash", async () => {
     const r = await post({
       acao: "criar",
       organization_id: "org-do-atacante",
       name: "boas_vindas",
       language: "pt_BR",
-      components: CORPO,
+      components: BODY,
     });
     expect(r.status).toBe(200);
     expect(h.create).toHaveBeenCalledWith({
       organizationId: "org-da-sessao",
       sessionRef: "PN",
-      draft: { name: "boas_vindas", language: "pt_BR", category: "UTILITY", components: CORPO },
+      draft: { name: "boas_vindas", language: "pt_BR", category: "UTILITY", components: BODY },
     });
     expect(h.audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "template.created", actorUserId: "u-1", organizationId: "org-da-sessao" }),
@@ -194,9 +194,9 @@ describe("rota de modelos do canal parceiro Graph", () => {
     expect(h.upserts[0]!.contract_hash).toMatch(/^[0-9a-f]{16,}$/);
   });
 
-  it("o GET devolve os slots do contrato, com a chave que o envio confere", async () => {
+  it("GET returns the contract slots, with the key that the sending checks", async () => {
     h.espelho = [
-      { name: "boas_vindas", language: "pt_BR", status: "APPROVED", category: "UTILITY", components: CORPO, parameter_format: "POSITIONAL", synced_at: "2026-09-23T00:00:00Z" },
+      { name: "boas_vindas", language: "pt_BR", status: "APPROVED", category: "UTILITY", components: BODY, parameter_format: "POSITIONAL", synced_at: "2026-09-23T00:00:00Z" },
     ];
     const r = await GET();
     const json = (await r.json()) as { data: { templates: { slots: { key: string; valueKey: string }[] }[] } };

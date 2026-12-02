@@ -14,8 +14,8 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/admin/inbox",
 }));
 
-// O `ThemeProvider` lê `matchMedia`, que o jsdom não implementa — mesmo stub de
-// `tests/unit/admin-shell-tooltip.test.tsx`.
+
+
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -28,79 +28,79 @@ afterEach(() => {
   push.mockClear();
 });
 
-function abrir(modulosLigados: readonly ("cobranca")[] = []) {
+function open(modulesLinked: readonly ("cobranca")[] = []) {
   return render(
-    <AdminCommandPalette open onOpenChange={() => {}} modulosLigados={modulosLigados} />,
+    <AdminCommandPalette open onOpenChange={() => {}} modulosLigados={modulesLinked} />,
   );
 }
 
-describe("busca do painel do administrador", () => {
-  it("sem digitar nada, mostra o catálogo inteiro (as telas do menu)", () => {
-    abrir();
+describe("admin panel search", () => {
+  it("without typing anything, shows the entire catalog (the menu screens)", () => {
+    open();
     expect(screen.getAllByRole("option").length).toBe(destinosDoAdmin([]).length);
     expect(screen.getByRole("option", { name: /Dashboard/ })).toBeTruthy();
     expect(screen.getByRole("option", { name: /Modules/ })).toBeTruthy();
   });
 
-  it("acha por intenção: 'smtp' leva a E-mail", async () => {
+  it("finds by intention: 'smtp' leads to Email", async () => {
     const user = userEvent.setup();
-    abrir();
+    open();
     await user.type(screen.getByRole("combobox"), "smtp");
     expect(screen.getByRole("option", { name: /Email/ })).toBeTruthy();
   });
 
-  it("ignora acento, porque ninguém digita acento com pressa", async () => {
+  it("ignore accent, because no one types accent in a hurry", async () => {
     const user = userEvent.setup();
-    abrir();
+    open();
     await user.type(screen.getByRole("combobox"), "modulos");
     expect(screen.getByRole("option", { name: /Modules/ })).toBeTruthy();
   });
 
-  it("acha pelo nome que a pessoa conhece, não pelo rótulo interno", async () => {
+  it("think by the name that the person knows, not by the internal label", async () => {
     const user = userEvent.setup();
-    abrir();
+    open();
     await user.type(screen.getByRole("combobox"), "chave");
     expect(screen.getByRole("option", { name: /Credentials/ })).toBeTruthy();
   });
 
-  it("acha tenant pelo nome da tela", async () => {
+  it("find tenant by screen name", async () => {
     const user = userEvent.setup();
-    abrir();
+    open();
     await user.type(screen.getByRole("combobox"), "tenant");
     expect(screen.getByRole("option", { name: /Tenants/ })).toBeTruthy();
   });
 
-  it("não mostra Cobrança com o módulo desligado", async () => {
+  it("does not show Charge with the module turned off", async () => {
     const user = userEvent.setup();
-    abrir();
+    open();
     await user.type(screen.getByRole("combobox"), "cobranca");
     expect(screen.queryByRole("option", { name: /Billing/ })).toBeNull();
   });
 
-  it("mostra Cobrança com o módulo ligado", async () => {
+  it("shows Billing with the module connected", async () => {
     const user = userEvent.setup();
-    abrir(["cobranca"]);
+    open(["cobranca"]);
     await user.type(screen.getByRole("combobox"), "cobranca");
     expect(screen.getByRole("option", { name: /Billing/ })).toBeTruthy();
   });
 
-  it("Enter navega para o destino destacado", async () => {
+  it("Enter navigates to the highlighted destination", async () => {
     const user = userEvent.setup();
-    abrir();
+    open();
     await user.type(screen.getByRole("combobox"), "credenciais");
     await user.keyboard("{Enter}");
     expect(push).toHaveBeenCalledWith("/admin/configuracao");
   });
 
-  it("diz quando não achou, em vez de sumir sem explicação", async () => {
+  it("say when you didn't find it, instead of disappearing without explanation", async () => {
     const user = userEvent.setup();
-    abrir();
+    open();
     await user.type(screen.getByRole("combobox"), "zzzzzz");
     expect(screen.queryAllByRole("option")).toHaveLength(0);
     expect(screen.getByText(/Nothing found/i)).toBeTruthy();
   });
 
-  it("o gatilho anuncia o nome acessível mesmo com o rótulo escondido no celular", () => {
+  it("the trigger announces the accessible name even with the label hidden on the cell phone", () => {
     render(<BuscaDoAdmin />);
     expect(
       screen.getByRole("button", { name: /Search installation screens/i }),
@@ -108,8 +108,8 @@ describe("busca do painel do administrador", () => {
   });
 });
 
-describe("a casca do painel monta a busca", () => {
-  it("o botão de busca existe na barra do topo do painel", () => {
+describe("panel shell mount search", () => {
+  it("the search button exists in the bar at the top of the panel", () => {
     render(
       <ThemeProvider>
         <AdminShell userEmail="dono@exemplo.com">

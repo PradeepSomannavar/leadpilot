@@ -12,11 +12,11 @@ export interface ModeloListado {
   origem: OrigemDoModelo;
   secoes: number;
   version: number;
-  /** Desligado pela empresa em `organizations.settings.proposals.modelos_ocultos`. */
+
   oculto: boolean;
 }
 
-interface LinhaAtiva {
+interface RowActive {
   slug: string;
   nome: string | null;
   version: number;
@@ -30,48 +30,45 @@ export async function listarModelosDaOrganizacao(db: SupabaseClient, organizatio
     .select("slug, nome, version, sections")
     .eq("organization_id", organizationId)
     .eq("is_active", true);
-  const linhas = (data ?? []) as LinhaAtiva[];
-  const porSlug = new Map(linhas.map((l) => [l.slug, l]));
-  const contar = (s: unknown) => (Array.isArray(s) ? s.length : 0);
+  const rows = (data ?? []) as RowActive[];
+  const bySlug = new Map(rows.map((l) => [l.slug, l]));
+  const count = (s: unknown) => (Array.isArray(s) ? s.length : 0);
 
-  const ocultos = await lerSlugsOcultos(db, organizationId);
+  const hidden = await readSlugsHidden(db, organizationId);
 
-  const daPlataforma: ModeloListado[] = Object.keys(ROTULO_DO_MODELO).map((slug) => {
-    const copia = porSlug.get(slug);
+  const ofPlatform: ModeloListado[] = Object.keys(ROTULO_DO_MODELO).map((slug) => {
+    const copy = bySlug.get(slug);
     const base = MODELOS_BASE[slug]!;
-    // Só modelo da plataforma/personalizado pode ser oculto — o da empresa se
+
     // remove pela tela, nunca se desliga por slug.
-    const oculto = ocultos.has(slug);
-    return copia
-      ? { slug, nome: copia.nome?.trim() || ROTULO_DO_MODELO[slug]!, origem: "personalizado", secoes: contar(copia.sections), version: copia.version, oculto }
-      : { slug, nome: ROTULO_DO_MODELO[slug]!, origem: "plataforma", secoes: base.sections.length, version: base.version, oculto };
+    const hiddenLocal = hidden.has(slug);
+    return copy
+      ? { slug, nome: copy.nome?.trim() || ROTULO_DO_MODELO[slug]!, origem: "personalizado", secoes: count(copy.sections), version: copy.version, oculto: hiddenLocal }
+      : { slug, nome: ROTULO_DO_MODELO[slug]!, origem: "plataforma", secoes: base.sections.length, version: base.version, oculto: hiddenLocal };
   });
 
-  const daEmpresa: ModeloListado[] = linhas
+  const ofCompany: ModeloListado[] = rows
     .filter((l) => !Object.hasOwn(ROTULO_DO_MODELO, l.slug))
-    .map((l) => ({ slug: l.slug, nome: l.nome?.trim() || l.slug, origem: "empresa" as const, secoes: contar(l.sections), version: l.version, oculto: false }))
+    .map((l) => ({ slug: l.slug, nome: l.nome?.trim() || l.slug, origem: "empresa" as const, secoes: count(l.sections), version: l.version, oculto: false }))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
-  return [...daPlataforma, ...daEmpresa];
+  return [...ofPlatform, ...ofCompany];
 }
 
-/**
- * A lista sem os desligados — o que o seletor mostra e o que a IA pode
- * sugerir. `resolverModelo` NÃO passa por aqui de propósito:
- */
+
 export async function listarModelosAtivos(db: SupabaseClient, organizationId: string): Promise<ModeloListado[]> {
   return (await listarModelosDaOrganizacao(db, organizationId)).filter((m) => !m.oculto);
 }
 
-function objeto(v: unknown): Record<string, unknown> | null {
+function object(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
-/** `organizations.settings.proposals.modelos_ocultos` — lista de slugs. */
-async function lerSlugsOcultos(db: SupabaseClient, organizationId: string): Promise<Set<string>> {
+
+async function readSlugsHidden(db: SupabaseClient, organizationId: string): Promise<Set<string>> {
   const { data } = await db.from("organizations").select("settings").eq("id", organizationId).maybeSingle();
-  const propostas = objeto(objeto((data as { settings?: unknown } | null)?.settings)?.proposals);
-  const lista = propostas?.modelos_ocultos;
-  if (!Array.isArray(lista)) return new Set();
-  return new Set(lista.filter((s): s is string => typeof s === "string"));
+  const proposals = object(object((data as { settings?: unknown } | null)?.settings)?.proposals);
+  const list = proposals?.modelos_ocultos;
+  if (!Array.isArray(list)) return new Set();
+  return new Set(list.filter((s): s is string => typeof s === "string"));
 }

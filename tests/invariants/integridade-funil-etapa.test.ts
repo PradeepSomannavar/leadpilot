@@ -8,7 +8,7 @@ const pool = new pg.Pool({
   max: 1,
 });
 afterAll(() => pool.end());
-it("recusa etapa de outro funil e organização sem corrigir dados silenciosamente", async () => {
+it("rejects step from other funnel and organization without silently correcting data", async () => {
   const c = await pool.connect();
   const [org, other, p1, p2, foreign, s1, s2, sf, lead] = Array.from({ length: 9 }, () =>
     randomUUID(),
@@ -69,19 +69,19 @@ it("recusa etapa de outro funil e organização sem corrigir dados silenciosamen
   }
 });
 
-const BLOCO = readFileSync(
+const BLOCK = readFileSync(
   "supabase/migrations/20261104171703_9111_integridade_organizacao_funil_etapa.sql",
   "utf8",
 );
-const CHAVES = [
+const KEYS = [
   ["crm_stages", "crm_stages_pipeline_id_fkey"],
   ["crm_leads", "crm_leads_pipeline_id_fkey"],
   ["crm_leads", "crm_leads_stage_id_fkey"],
 ] as const;
 
-async function voltaAoEstadoDeAntesDa9111(c: pg.PoolClient) {
-  for (const [tabela, nome] of CHAVES)
-    await c.query(`alter table ${tabela} drop constraint ${nome}`);
+async function returnsToStateOfBeforeOf9111(c: pg.PoolClient) {
+  for (const [table, name] of KEYS)
+    await c.query(`alter table ${table} drop constraint ${name}`);
   await c.query(
     "alter table crm_stages add constraint crm_stages_pipeline_id_fkey foreign key(pipeline_id) references crm_pipelines(id) on delete cascade",
   );
@@ -93,16 +93,16 @@ async function voltaAoEstadoDeAntesDa9111(c: pg.PoolClient) {
   );
 }
 
-async function chaves(c: pg.PoolClient) {
+async function keys(c: pg.PoolClient) {
   const { rows } = await c.query(
     `select conname, array_length(conkey,1) as colunas, convalidated, obj_description(oid,'pg_constraint') as marker
        from pg_constraint where conname = any($1) order by conname`,
-    [CHAVES.map(([, nome]) => nome)],
+    [KEYS.map(([, name]) => name)],
   );
   return rows;
 }
 
-async function semeiaLegadoInconsistente(c: pg.PoolClient) {
+async function seedsLegacyInconsistent(c: pg.PoolClient) {
   const [org, p1, p2, s1, s2, sujo] = Array.from({ length: 6 }, () => randomUUID());
   await c.query(
     "insert into organizations(id,slug,legal_name,display_name) values($1,$2,'Synthetic','Synthetic')",
@@ -121,7 +121,7 @@ async function semeiaLegadoInconsistente(c: pg.PoolClient) {
       "insert into crm_stages(id,organization_id,pipeline_id,name,slug,position) values($1,$2,$3,'Synthetic',$4,1)",
       [id, org, p, id],
     );
-  // negócio no funil p1 com a etapa s2, que é do funil p2
+
   await c.query(
     "insert into crm_leads(id,organization_id,pipeline_id,stage_id,title) values($1,$2,$3,$4,'Synthetic')",
     [sujo, org, p1, s2],
@@ -129,22 +129,22 @@ async function semeiaLegadoInconsistente(c: pg.PoolClient) {
   return { p1, s1, s2, sujo };
 }
 
-it("clone com legado inconsistente atualiza sem erro e mantém as chaves antigas", async () => {
+it("clone with inconsistent legacy updates without error and keeps old keys", async () => {
   const c = await pool.connect();
   try {
     await c.query("begin");
-    await voltaAoEstadoDeAntesDa9111(c);
-    const { p1, s2, sujo } = await semeiaLegadoInconsistente(c);
+    await returnsToStateOfBeforeOf9111(c);
+    const { p1, s2, sujo } = await seedsLegacyInconsistent(c);
 
-    await c.query(BLOCO);
-    await c.query(BLOCO); // o update.sh reaplica
+    await c.query(BLOCK);
+    await c.query(BLOCK);
 
-    expect(await chaves(c)).toEqual([
+    expect(await keys(c)).toEqual([
       { conname: "crm_leads_pipeline_id_fkey", colunas: 1, convalidated: true, marker: null },
       { conname: "crm_leads_stage_id_fkey", colunas: 1, convalidated: true, marker: null },
       { conname: "crm_stages_pipeline_id_fkey", colunas: 1, convalidated: true, marker: null },
     ]);
-    // apagar a etapa ou o funil a que o negócio legado aponta continua barrado
+
     for (const [sql, id] of [
       ["delete from crm_stages where id=$1", s2],
       ["delete from crm_pipelines where id=$1", p1],
@@ -162,19 +162,19 @@ it("clone com legado inconsistente atualiza sem erro e mantém as chaves antigas
   }
 });
 
-it("com o legado revisto, a reaplicação troca pelas chaves compostas já validadas", async () => {
+it("with the revised legacy, the reapplication switches to the already validated composite keys", async () => {
   const c = await pool.connect();
   try {
     await c.query("begin");
-    await voltaAoEstadoDeAntesDa9111(c);
-    const { s1, sujo } = await semeiaLegadoInconsistente(c);
-    await c.query(BLOCO);
+    await returnsToStateOfBeforeOf9111(c);
+    const { s1, sujo } = await seedsLegacyInconsistent(c);
+    await c.query(BLOCK);
     await c.query("update crm_leads set stage_id=$1 where id=$2", [s1, sujo]);
 
-    await c.query(BLOCO);
-    await c.query(BLOCO);
+    await c.query(BLOCK);
+    await c.query(BLOCK);
 
-    expect(await chaves(c)).toEqual([
+    expect(await keys(c)).toEqual([
       {
         conname: "crm_leads_pipeline_id_fkey",
         colunas: 2,

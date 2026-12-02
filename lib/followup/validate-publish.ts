@@ -30,28 +30,28 @@ export const PUBLISH_ERROR_CODES = [
   'immune_wait_too_short',
   'cycle_without_wait',
   'max_steps_exceeded',
-  // #2965 — o teto do MOTOR (`steps_taken`/`MAX_STEPS`, ver `custo-no-motor.ts`):
-  // o caminho linear que ele não conseguiria terminar.
+
+
   'max_engine_steps_exceeded',
   'no_fora_da_superficie',
   'interno_com_envio',
   'roteiro_ramificado',
   'campo_repetido',
   'roteiro_em_ciclo',
-  // #2065 — configuração dos dois nós de ação que não falam com o cliente.
+
   'etapa_destino_ausente',
   'etapa_destino_arquivada',
   'motivo_da_perda_ausente',
   'motivo_da_perda_invalido',
   'tag_ausente',
-  // Seguimento do #3056 — o modelo de mensagem do passo não existe nesta conta
-  // (importado de outra, ou apagado): o motor lançaria a cada envio.
+
+
   'modelo_inexistente',
-  // Regra de data (item 14): sem o campo do negócio ela não tem o que comparar
-  // e responderia `false` para sempre, sem dizer por quê.
+
+
   'campo_de_data_ausente',
-  // Espera com horário (`ate_o_horario`): início depois do fim, nenhum dia ou
-  // hora torta — o motor não teria como obedecer e terminaria a espera na …
+
+
   'horario_da_espera_invalido',
 ] as const;
 export type PublishErrorCode = (typeof PUBLISH_ERROR_CODES)[number];
@@ -60,7 +60,7 @@ export type PublishValidationError = {
   node_id: string | null;
   code: PublishErrorCode;
   message: string;
-  /** Qual saída do nó ficou descoberta — o editor ancora o aviso na bolinha certa, não no nó inteiro. */
+
   branch_id?: string;
 };
 
@@ -69,11 +69,11 @@ export type PublishValidationError = {
  * precisa ler antes de clicar.
  */
 export const PUBLISH_WARNING_CODES = [
-  /** Fluxo de silêncio sem teto: alcança todo contato calado além do mínimo, de uma vez, ao ser ligado. */
+
   'silencio_sem_teto',
-  /** Fluxo de silêncio sem teto de repetições: a pausa só espaça, e quem nunca responde recomeça para sempre. */
+
   'silencio_sem_limite_de_repeticoes',
-  /** Fluxo de silêncio que alcança quem a EQUIPE não respondeu. */
+
   'silencio_alcanca_nao_atendido',
 ] as const;
 export type PublishWarningCode = (typeof PUBLISH_WARNING_CODES)[number];
@@ -83,86 +83,62 @@ export type PublishValidationWarning = {
   message: string;
 };
 
-/**
- * `warnings` é OPCIONAL nos dois braços de propósito: todo consumidor atual lê
- * `ok` e, no `false`, `errors`.
- */
+
 export type PublishValidationResult =
   | { ok: true; warnings?: PublishValidationWarning[] }
   | { ok: false; errors: PublishValidationError[]; warnings?: PublishValidationWarning[] };
 
-/**
- * O que só o banco sabe, lido por quem chama (a rota de publish). Ausente, a
- * conferência que depende dele não roda — nunca adivinha.
- */
+
 export interface ContextoDoPublish {
-  /** Etapas da organização por `stage_id`, com o nome como a tela mostra («Etapa · Funil»). */
+
   etapas?: ReadonlyMap<string, EtapaCitada>;
-  /** Superfície do pointer. Ausente = follow-up (o que a coluna tem por padrão). */
+
   surface?: FollowupFlowSurface;
-  /**
-   * Roteiro: o id do que está sendo publicado e, dos OUTROS roteiros ativos da
-   * empresa, para onde o "ao concluir" de cada um encadeia (versão publicada). …
-   */
+
   roteiro?: RoteiroDoPublish;
-  /**
-   * Alguma conexão da organização EXIGE modelo aprovado com a janela de 24 h
-   * fechada — canal que tem a regra da janela E tem catálogo de definições …
-   */
+
   exigeModeloForaDaJanela?: boolean;
-  /**
-   * O gatilho que vai armar este fluxo. Só os AVISOS o leem — nenhuma recusa
-   * depende dele —, e ausente significa "não há o que avisar sobre o gatilho".
-   */
+
   trigger?: TriggerConfig;
-  /**
-   * Dos modelos que o grafo cita (`template_id`/`fallback_template_id`), os que
-   * existem na organização (`carregaModelosCitados`). Ausente = não confere.
-   */
+
   modelos?: ModelosDaConta;
 }
 
-/** Chave do dicionário (a rota traduz): a frase não cita id, que a pessoa não lê. */
+
 export const MENSAGEM_MODELO_INEXISTENTE =
   'Choose a message template: the one that was here doesn\'t exist in this account.';
 
-/**
- * Os avisos que o gatilho de silêncio rende. Nenhum reprova; todos são coisas
- * medidas em instalação real que quem publica não tinha como ver na tela.
- */
+
 export function avisosDoGatilho(trigger: TriggerConfig | undefined): PublishValidationWarning[] {
   if (!trigger || trigger.kind !== 'silence') return [];
-  const avisos: PublishValidationWarning[] = [];
+  const notices: PublishValidationWarning[] = [];
   const p = trigger.params;
 
   if (!p.max_silence_minutes) {
-    avisos.push({
+    notices.push({
       code: 'silencio_sem_teto',
       message:
         'Without a “maximum silence”, the flow reaches EVERY contact silent for longer than the minimum — including those who disappeared months ago — and starts for all of them on the first sweep, one minute after publishing.',
     });
   }
   if (!p.max_enrollments_por_contato) {
-    avisos.push({
+    notices.push({
       code: 'silencio_sem_limite_de_repeticoes',
       message:
         'Without a repetition limit, the pause only SPACES OUT the restarts: someone who never replies keeps receiving the flow after each pause, indefinitely.',
     });
   }
   if (!p.exige_resposta_da_equipe) {
-    avisos.push({
+    notices.push({
       code: 'silencio_alcanca_nao_atendido',
       message:
         'Silence is counted from the CUSTOMER\'s last message, and a team message doesn\'t reset that count: someone who wrote and wasn\'t helped also enters the flow. Turn on “Only start if the team has already replied to the customer\'s last message” if the flow is for people who went quiet, not for people who are waiting.',
     });
   }
-  return avisos;
+  return notices;
 }
 
-/**
- * `true` quando alguma conexão da organização EXIGE modelo aprovado fora da
- * janela de 24 h — a única situação em que o plano B (`fallback_template_id`) de …
- */
+
 export function algumCanalExigeModeloForaDaJanela(providers: readonly (string | null)[]): boolean {
   return providers.some((p) => {
     if (!transportaMensagem(p)) return false;
@@ -176,74 +152,65 @@ export interface RoteiroDoPublish {
   encadeamentos: ReadonlyMap<string, { nome: string; proximos: readonly string[] }>;
 }
 
-/** Para onde o "ao concluir" dos Fins de um grafo encadeia (ids de ponteiro). */
+
 export function proximosDoGrafo(graph: unknown): string[] {
   const nodes = (graph as { nodes?: unknown } | null)?.nodes;
   if (!Array.isArray(nodes)) return [];
   return nodes.flatMap((n) => {
-    const fim = (n as { type?: unknown; config?: { ao_finalizar?: { tipo?: unknown; fluxo?: unknown } } }).config
+    const endLocal = (n as { type?: unknown; config?: { ao_finalizar?: { tipo?: unknown; fluxo?: unknown } } }).config
       ?.ao_finalizar;
-    return (n as { type?: unknown }).type === 'end' && fim?.tipo === 'proximo_fluxo' && typeof fim.fluxo === 'string'
-      ? [fim.fluxo]
+    return (n as { type?: unknown }).type === 'end' && endLocal?.tipo === 'proximo_fluxo' && typeof endLocal.fluxo === 'string'
+      ? [endLocal.fluxo]
       : [];
   });
 }
 
-/**
- * Caminho do encadeamento que volta ao próprio roteiro (nomes, para a
- * mensagem), ou `null`.
- */
-function cicloDoEncadeamento(
+
+function cycleOfChaining(
   graph: FlowGraph,
-  roteiro: RoteiroDoPublish,
+  script: RoteiroDoPublish,
 ): string[] | null {
-  const visitados = new Set<string>();
-  const busca = (id: string, caminho: string[]): string[] | null => {
-    if (id === roteiro.pointerId) return caminho;
-    if (visitados.has(id)) return null;
-    visitados.add(id);
-    const outro = roteiro.encadeamentos.get(id);
-    if (!outro) return null;
-    for (const prox of outro.proximos) {
-      const achou = busca(prox, [...caminho, roteiro.encadeamentos.get(prox)?.nome ?? 'this script']);
-      if (achou) return achou;
+  const visitedLocal = new Set<string>();
+  const search = (id: string, path: string[]): string[] | null => {
+    if (id === script.pointerId) return path;
+    if (visitedLocal.has(id)) return null;
+    visitedLocal.add(id);
+    const other = script.encadeamentos.get(id);
+    if (!other) return null;
+    for (const prox of other.proximos) {
+      const found = search(prox, [...path, script.encadeamentos.get(prox)?.nome ?? 'this script']);
+      if (found) return found;
     }
     return null;
   };
   for (const prox of proximosDoGrafo(graph)) {
-    const achou = busca(prox, [roteiro.encadeamentos.get(prox)?.nome ?? 'this script']);
-    if (achou) return achou;
+    const foundLocal = search(prox, [script.encadeamentos.get(prox)?.nome ?? 'this script']);
+    if (foundLocal) return foundLocal;
   }
   return null;
 }
 
-/**
- * Os tipos de nó que cada superfície EXECUTA. É a mesma lista que a paleta do
- * editor oferece: o que um motor não sabe rodar, a tela não deixa pôr.
- */
+
 export const NOS_DA_SUPERFICIE: Record<FollowupFlowSurface, readonly NodeType[]> = {
   followup: ['trigger', 'wait', 'condition', 'ai_classify', 'match_reply', 'repeat', 'action', 'internal_task', 'move_lead', 'edit_lead_tag', 'end'],
   crm_automation: ['trigger', 'wait', 'condition', 'ai_classify', 'match_reply', 'repeat', 'action', 'internal_task', 'move_lead', 'edit_lead_tag', 'end'],
   atendimento: ['trigger', 'collect', 'skill', 'end'],
 };
 
-/** Os nós que ENVIAM mensagem ao cliente num follow-up (#1540). */
-const NOS_QUE_ENVIAM: readonly NodeType[] = ['action'];
 
-/**
- * SOMENTE INTERNO (#1540): o fluxo marcou que não fala com o cliente, e tem nó
- * de envio.
- */
-function validarSomenteInterno(
+const NODES_THAT_SEND: readonly NodeType[] = ['action'];
+
+
+function validateOnlyInternal(
   graph: FlowGraph,
   surface: FollowupFlowSurface,
   errors: PublishValidationError[],
 ): void {
   if (surface === 'atendimento') return;
   if (graph.settings?.somente_interno !== true) return;
-  const enviadores = new Set(NOS_QUE_ENVIAM);
+  const senders = new Set(NODES_THAT_SEND);
   for (const n of [...graph.nodes].sort(byId)) {
-    if (!enviadores.has(n.type)) continue;
+    if (!senders.has(n.type)) continue;
     errors.push({
       node_id: n.id,
       code: 'interno_com_envio',
@@ -252,16 +219,16 @@ function validarSomenteInterno(
   }
 }
 
-/** Regras do roteiro de atendimento que o grafo sozinho não carrega. */
-function validarSuperficie(
+
+function validateSurface(
   graph: FlowGraph,
   surface: FollowupFlowSurface,
   errors: PublishValidationError[],
-  roteiro?: RoteiroDoPublish,
+  scriptLocal?: RoteiroDoPublish,
 ): void {
-  const permitidos = new Set<NodeType>(NOS_DA_SUPERFICIE[surface]);
+  const allowed = new Set<NodeType>(NOS_DA_SUPERFICIE[surface]);
   for (const n of [...graph.nodes].sort(byId)) {
-    if (!permitidos.has(n.type)) {
+    if (!allowed.has(n.type)) {
       errors.push({
         node_id: n.id,
         code: 'no_fora_da_superficie',
@@ -274,9 +241,9 @@ function validarSuperficie(
   }
   if (surface !== 'atendimento') return;
 
-  const saidas = new Map<string, number>();
+  const outputs = new Map<string, number>();
   for (const e of graph.edges) {
-    saidas.set(e.source, (saidas.get(e.source) ?? 0) + 1);
+    outputs.set(e.source, (outputs.get(e.source) ?? 0) + 1);
     if (e.condition.type !== 'always') {
       errors.push({
         node_id: e.source,
@@ -285,37 +252,37 @@ function validarSuperficie(
       });
     }
   }
-  for (const [origem, n] of [...saidas.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [origin, n] of [...outputs.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     if (n > 1) {
       errors.push({
-        node_id: origem,
+        node_id: origin,
         code: 'roteiro_ramificado',
         message: 'A support script follows a single line: each box links to one next box.',
       });
     }
   }
-  const chaves = new Map<string, string>();
+  const keys = new Map<string, string>();
   for (const n of [...graph.nodes].sort(byId)) {
     if (n.type !== 'collect') continue;
-    const dona = chaves.get(n.config.key);
-    if (dona !== undefined) {
+    const owner = keys.get(n.config.key);
+    if (owner !== undefined) {
       errors.push({
         node_id: n.id,
         code: 'campo_repetido',
         message: `The field "${n.config.key}" is already asked in another box — each question saves a different field.`,
       });
     } else {
-      chaves.set(n.config.key, n.id);
+      keys.set(n.config.key, n.id);
     }
   }
-  if (roteiro) {
-    const ciclo = cicloDoEncadeamento(graph, roteiro);
-    if (ciclo) {
-      const fim = [...graph.nodes].sort(byId).find((n) => proximosDoGrafo({ nodes: [n] }).length > 0);
+  if (scriptLocal) {
+    const cycle = cycleOfChaining(graph, scriptLocal);
+    if (cycle) {
+      const endLocal2 = [...graph.nodes].sort(byId).find((n) => proximosDoGrafo({ nodes: [n] }).length > 0);
       errors.push({
-        node_id: fim?.id ?? null,
+        node_id: endLocal2?.id ?? null,
         code: 'roteiro_em_ciclo',
-        message: `The "on completion" comes back to this script through the chain (${['este roteiro', ...ciclo].join(' → ')}) — the customer would answer the same questions endlessly. Choose another script or "Nothing".`,
+        message: `The "on completion" comes back to this script through the chain (${['este roteiro', ...cycle].join(' → ')}) — the customer would answer the same questions endlessly. Choose another script or "Nothing".`,
       });
     }
   }
@@ -324,24 +291,24 @@ function validarSuperficie(
 const LONG_WAIT_THRESHOLD_MS = 86_400_000; // 24h
 const MIN_CYCLE_WAIT_MS = 300_000; // 5min
 const MAX_PATH_STEPS = 30;
-/**
- * O QUE o teto de passos conta (#2896): o que o CLIENTE sente, não o que a tela
- * desenha.
- */
+
+
+
+
 export const CONTA_NO_TETO: Record<NodeType, boolean> = {
-  // Fala com o cliente.
-  action: true, // mensagem: texto, IA ou modelo
-  collect: true, // pergunta do roteiro de atendimento
-  skill: true, // o turno em que a skill entra no contexto do agente
-  // Faz o cliente esperar.
+
+  action: true,
+  collect: true,
+  skill: true,
+
   wait: true,
-  ai_classify: true, // parado esperando a resposta classificar (grace)
-  match_reply: true, // parado esperando a resposta casar o texto (grace)
-  // Controle e trabalho interno: não chegam ao cliente.
-  trigger: false, // entrada do fluxo
+  ai_classify: true,
+  match_reply: true,
+
+  trigger: false,
   condition: false, // decide o caminho
   repeat: false, // conta as voltas
-  internal_task: false, // lembrete para a equipe
+  internal_task: false,
   move_lead: false, // move o card no funil
   edit_lead_tag: false, // grava tag no lead
   end: false, // desfecho
@@ -471,8 +438,8 @@ function analyzeCondensedPaths(
       return node && node.type === 'wait' ? sum + waitMs(node.config) : sum;
     }, 0)
   );
-  // O passo do teto é o que o cliente sente: mensagem, pergunta, espera. Um nó
-  // interno (condição, tag, mover, fim) não conta — ver `CONTA_NO_TETO` (#2896).
+
+
   const stepWeight = components.map((comp) =>
     comp.reduce((sum, id) => {
       const node = nodesById.get(id);
@@ -536,26 +503,23 @@ function byId(a: { id: string }, b: { id: string }): number {
   return a.id.localeCompare(b.id);
 }
 
-/** Trava da multiplicação das voltas de um ciclo com `repeat` (#2977). */
-const TETO_DAS_VOLTAS = 1_000_000;
+
+const CAP_OF_RETURNS = 1_000_000;
 
 export interface CustoNoMotorDoFluxo {
-  /** Ticks que o motor gasta no caminho mais caro a partir do gatilho. */
+
   total: number;
-  /** O ciclo com `repeat` que mais pesa no caminho MAIS CARO — o que a recusa nomeia. `null` se esse caminho não passa por `repeat`. */
+
   cicloDeRepeat: { node_id: string; voltas: number; peso: number } | null;
 }
 
-/**
- * O custo, em ticks do MOTOR (ver `custo-no-motor.ts`), do caminho mais caro a
- * partir do gatilho — o que o `steps_taken` gasta até o fim do fluxo (#2965).
- */
+
 export function custoNoMotorDoFluxo(graph: FlowGraph): CustoNoMotorDoFluxo {
-  const semCiclo: CustoNoMotorDoFluxo = { total: 0, cicloDeRepeat: null };
+  const withoutCycle: CustoNoMotorDoFluxo = { total: 0, cicloDeRepeat: null };
   const nodesById = new Map(graph.nodes.map((n) => [n.id, n]));
   const outEdges = buildOutEdges(graph.edges);
   const trigger = graph.nodes.find((n) => n.type === 'trigger');
-  if (!trigger) return semCiclo;
+  if (!trigger) return withoutCycle;
 
   const components = stronglyConnectedComponents(
     graph.nodes.map((n) => n.id),
@@ -564,47 +528,44 @@ export function custoNoMotorDoFluxo(graph: FlowGraph): CustoNoMotorDoFluxo {
   const componentIndexById = new Map<string, number>();
   components.forEach((comp, idx) => comp.forEach((id) => componentIndexById.set(id, idx)));
 
-  const emCiclo = components.map((comp) => isCycleComponent(comp, outEdges));
+  const inCycle = components.map((comp) => isCycleComponent(comp, outEdges));
 
-  /** O que uma volta pelo componente custa: todos os nós dele, contados uma vez. */
-  const peso = components.map((comp) =>
+
+  const weight = components.map((comp) =>
     comp.reduce((sum, id) => {
       const node = nodesById.get(id);
       return sum + (node ? CUSTO_NO_MOTOR[node.type] : 0);
     }, 0)
   );
 
-  const voltas = components.map((comp, idx) => {
-    if (!emCiclo[idx]) return 1;
-    let voltasDeclaradas = 1;
+  const returns = components.map((comp, idx) => {
+    if (!inCycle[idx]) return 1;
+    let returnsDeclared = 1;
     for (const id of comp) {
       const node = nodesById.get(id);
       if (node?.type === 'repeat') {
-        voltasDeclaradas = Math.min(voltasDeclaradas * node.config.max_count, TETO_DAS_VOLTAS);
+        returnsDeclared = Math.min(returnsDeclared * node.config.max_count, CAP_OF_RETURNS);
       }
     }
-    return voltasDeclaradas;
+    return returnsDeclared;
   });
 
-  /**
-   * A passada EXTRA do `repeat`: além das `max_count` voltas pelo corpo, ele
-   * ainda decide uma vez que `taken >= total` e segue pela saída `done`.
-   */
-  const passadaDoRepeat = components.map((comp, idx) => {
-    if (!emCiclo[idx]) return 0;
+
+  const passOfRepeat = components.map((comp, idx) => {
+    if (!inCycle[idx]) return 0;
     return comp.reduce((sum, id) => {
       const node = nodesById.get(id);
       return node?.type === 'repeat' ? sum + CUSTO_NO_MOTOR.repeat : sum;
     }, 0);
   });
 
-  const custoDoComponente = components.map((_, idx) => peso[idx]! * voltas[idx]! + passadaDoRepeat[idx]!);
+  const costOfComponent = components.map((_, idx) => weight[idx]! * returns[idx]! + passOfRepeat[idx]!);
 
-  const detalheDoCiclo = components.map((comp, idx) => {
-    if (!emCiclo[idx]) return null;
+  const detailOfCycle = components.map((comp, idx) => {
+    if (!inCycle[idx]) return null;
     const repeatId = comp.filter((id) => nodesById.get(id)?.type === 'repeat').sort()[0];
     if (repeatId === undefined) return null;
-    return { node_id: repeatId, voltas: voltas[idx]!, peso: peso[idx]! };
+    return { node_id: repeatId, voltas: returns[idx]!, peso: weight[idx]! };
   });
 
   const condOut = new Map<number, Set<number>>();
@@ -620,58 +581,55 @@ export function custoNoMotorDoFluxo(graph: FlowGraph): CustoNoMotorDoFluxo {
   }
 
   const startComp = componentIndexById.get(trigger.id);
-  if (startComp === undefined) return semCiclo;
-  // Gatilho DENTRO de um ciclo: o motor não produz esse desenho (o gatilho é a
-  // entrada) e somar voltas por ele não diria nada. Fica fora, como no #2965.
-  if (emCiclo[startComp]) return semCiclo;
+  if (startComp === undefined) return withoutCycle;
 
-  const chegaEm = new Map<number, number>([[startComp, 0]]);
-  // O ciclo com `repeat` que mais pesa no caminho MAIS CARO até cada componente:
-  // a recusa cita o repeat do caminho que estoura, não o de um ramo paralelo.
-  const cicloNoCaminho = new Map<number, CustoNoMotorDoFluxo['cicloDeRepeat']>([[startComp, null]]);
+
+  if (inCycle[startComp]) return withoutCycle;
+
+  const arrivesIn = new Map<number, number>([[startComp, 0]]);
+
+
+  const cycleInPath = new Map<number, CustoNoMotorDoFluxo['cicloDeRepeat']>([[startComp, null]]);
   let total = 0;
-  let cicloDeRepeat: CustoNoMotorDoFluxo['cicloDeRepeat'] = null;
+  let cycleOfRepeat: CustoNoMotorDoFluxo['cicloDeRepeat'] = null;
 
-  // `components[]` está em ordem reversa de topologia (fim do Tarjan): varrer de
-  // trás para frente visita todo componente ANTES dos seus sucessores.
+
+
   for (let idx = components.length - 1; idx >= 0; idx--) {
-    const chegou = chegaEm.get(idx);
-    if (chegou === undefined) continue; // não é alcançável a partir do gatilho
-    const custoAqui = chegou + custoDoComponente[idx]!;
+    const arrived = arrivesIn.get(idx);
+    if (arrived === undefined) continue;
+    const costHere = arrived + costOfComponent[idx]!;
 
-    const herdado = cicloNoCaminho.get(idx) ?? null;
-    const detalhe = detalheDoCiclo[idx];
-    const cicloAqui =
-      detalhe && (herdado === null || detalhe.peso * detalhe.voltas > herdado.peso * herdado.voltas)
-        ? detalhe
-        : herdado;
+    const inherited = cycleInPath.get(idx) ?? null;
+    const detail = detailOfCycle[idx];
+    const cycleHere =
+      detail && (inherited === null || detail.peso * detail.voltas > inherited.peso * inherited.voltas)
+        ? detail
+        : inherited;
 
-    if (custoAqui > total) {
-      total = custoAqui;
-      cicloDeRepeat = cicloAqui;
+    if (costHere > total) {
+      total = costHere;
+      cycleOfRepeat = cycleHere;
     }
 
     for (const succ of condOut.get(idx) ?? []) {
-      if (custoAqui > (chegaEm.get(succ) ?? -Infinity)) {
-        chegaEm.set(succ, custoAqui);
-        cicloNoCaminho.set(succ, cicloAqui);
+      if (costHere > (arrivesIn.get(succ) ?? -Infinity)) {
+        arrivesIn.set(succ, costHere);
+        cycleInPath.set(succ, cycleHere);
       }
     }
   }
 
-  return { total, cicloDeRepeat };
+  return { total, cicloDeRepeat: cycleOfRepeat };
 }
 
 
-/**
- * Toda saída declarada do nó precisa levar a algum lugar, e a mensagem nomeia
- * QUAL ficou solta.
- */
-function cobrirRamos(
+
+function coverBranches(
   node: FlowNode,
   outgoing: FlowEdge[],
   errors: PublishValidationError[],
-  nomes: NomesDeValor
+  names: NomesDeValor
 ): void {
   for (const branch of nodeBranches(node)) {
     if (outgoing.some((e) => branchIdForCondition(node, e.condition) === branch.id)) continue;
@@ -688,75 +646,69 @@ function cobrirRamos(
       node_id: node.id,
       code: 'missing_branch_edge',
       branch_id: branch.id,
-      message: `Node "${node.id}": the exit "${rotuloDoRamo(branch, nomes)}" isn't connected to anything.`,
+      message: `Node "${node.id}": the exit "${rotuloDoRamo(branch, names)}" isn't connected to anything.`,
     });
   }
 }
 
-/**
- * #2065 — nó `move_lead` sem etapa de destino, ou com uma etapa que não existe
- * mais / está arquivada.
- */
-function conferirEtapaDestino(
+
+function checkStageDestination(
   node: Extract<FlowNode, { type: 'move_lead' }>,
-  contexto: ContextoDoPublish,
+  context: ContextoDoPublish,
   errors: PublishValidationError[]
 ): void {
-  const destino = node.config.stage_id.trim();
-  const ancora = { node_id: node.id };
-  if (destino === '') {
+  const destination = node.config.stage_id.trim();
+  const anchor = { node_id: node.id };
+  if (destination === '') {
     errors.push({
-      ...ancora,
+      ...anchor,
       code: 'etapa_destino_ausente',
       message: `The box "${node.label}" has no destination stage — choose where the card goes.`,
     });
     return;
   }
-  if (contexto.etapas === undefined) return;
-  const etapa = contexto.etapas.get(destino);
-  if (etapa === undefined) {
+  if (context.etapas === undefined) return;
+  const stage = context.etapas.get(destination);
+  if (stage === undefined) {
     errors.push({
-      ...ancora,
+      ...anchor,
       code: 'etapa_destino_ausente',
       message: `The box "${node.label}" points to a stage that no longer exists — choose the stage from the list.`,
     });
     return;
   }
-  if (etapa.arquivada) {
+  if (stage.arquivada) {
     errors.push({
-      ...ancora,
+      ...anchor,
       code: 'etapa_destino_arquivada',
-      message: `The box "${node.label}" moves to the archived stage "${etapa.nome}" — choose an active stage.`,
+      message: `The box "${node.label}" moves to the archived stage "${stage.nome}" — choose an active stage.`,
     });
   }
-  if (!etapa.isPerda) return;
-  const motivo = (node.config.lost_reason ?? '').trim();
-  if (motivo === '') {
+  if (!stage.isPerda) return;
+  const reason = (node.config.lost_reason ?? '').trim();
+  if (reason === '') {
     errors.push({
-      ...ancora,
+      ...anchor,
       code: 'motivo_da_perda_ausente',
-      message: `The box "${node.label}" moves to the loss stage "${etapa.nome}" — choose the loss reason in the block before publishing.`,
+      message: `The box "${node.label}" moves to the loss stage "${stage.nome}" — choose the loss reason in the block before publishing.`,
     });
     return;
   }
-  const foraDoVocabulario = recusaDeMotivoForaDoVocabulario({
-    motivo,
-    settingsDoFunil: etapa.settingsDoFunil,
+  const outsideOfVocabulary = recusaDeMotivoForaDoVocabulario({
+    motivo: reason,
+    settingsDoFunil: stage.settingsDoFunil,
   });
-  if (foraDoVocabulario) {
+  if (outsideOfVocabulary) {
     errors.push({
-      ...ancora,
+      ...anchor,
       code: 'motivo_da_perda_invalido',
       message: `The box "${node.label}" has a loss reason that isn't in this pipeline's list — choose one of the configured reasons.`,
     });
   }
 }
 
-/**
- * #2065 — nó `edit_lead_tag` sem tag (lista vazia ou com tag em branco). O
- * schema aceita, porque o rascunho tem de salvar trabalho pela metade;
- */
-function conferirTags(
+
+function checkTags(
   node: Extract<FlowNode, { type: 'edit_lead_tag' }>,
   errors: PublishValidationError[]
 ): void {
@@ -770,83 +722,80 @@ function conferirTags(
   }
 }
 
-/**
- * Uma regra de condição que não pode decidir nada. O rascunho aceita todas estas
- * formas — trabalho pela metade precisa salvar —, mas publicada cada uma é uma …
- */
-function conferirRegras(
+
+function checkRules(
   node: Extract<FlowNode, { type: 'condition' }>,
-  contexto: ContextoDoPublish,
+  contextLocal: ContextoDoPublish,
   errors: PublishValidationError[]
 ): void {
   node.config.checks.forEach((check, i) => {
-    const regra = `Rule ${i + 1}`;
-    const ancora = {
+    const rule = `Rule ${i + 1}`;
+    const anchorLocal = {
       node_id: node.id,
       ...(node.config.branching === 'per_check' && check.id !== undefined ? { branch_id: check.id } : {}),
     };
-    const valor = String(check.value).trim();
+    const valueLocal = String(check.value).trim();
 
-    // A regra de DATA é conferida antes: o "valor" dela é um prazo em dias, e
-    // `0` — o caso mais comum, "hoje ou já passou" — não pode cair no …
+
+
     if (check.field === 'lead_date') {
-      const chave = (check.key ?? '').trim();
-      if (chave === '') {
+      const keyLocal = (check.key ?? '').trim();
+      if (keyLocal === '') {
         errors.push({
-          ...ancora,
+          ...anchorLocal,
           code: 'campo_de_data_ausente',
-          message: `${regra}: choose the deal field that holds the date.`,
+          message: `${rule}: choose the deal field that holds the date.`,
         });
         return;
       }
-      // `valor` vazio NAO pode virar 0: `Number("")` e 0, e um prazo em branco
-      // publicaria como "inclui hoje" sem ninguem ver. Achado pela prova de tela.
-      const dias = valor === "" ? Number.NaN : Number(valor);
-      if (!Number.isInteger(dias) || dias < 0) {
+
+
+      const days = valueLocal === "" ? Number.NaN : Number(valueLocal);
+      if (!Number.isInteger(days) || days < 0) {
         errors.push({
-          ...ancora,
+          ...anchorLocal,
           code: 'check_value_not_number',
-          message: `${regra}: the deadline in days is a number from 0 up (0 includes today).`,
+          message: `${rule}: the deadline in days is a number from 0 up (0 includes today).`,
         });
       }
       return;
     }
 
-    if (valor === '') {
-      errors.push({ ...ancora, code: 'empty_check_value', message: `${regra} without a value: fill it in or remove the rule.` });
+    if (valueLocal === '') {
+      errors.push({ ...anchorLocal, code: 'empty_check_value', message: `${rule} without a value: fill it in or remove the rule.` });
       return;
     }
-    // A pergunta é "o motor consegue comparar isto?", não "é inteiro?":
-    if (check.field === 'steps_taken' && !Number.isFinite(Number(valor))) {
-      errors.push({
-        ...ancora,
-        code: 'check_value_not_number',
-        message: `${regra}: “${valor}” isn't a number of steps.`,
-      });
-      return;
-    }
-    if (check.field !== 'lead_stage' || contexto.etapas === undefined) return;
 
-    const etapa = contexto.etapas.get(valor);
-    if (etapa === undefined) {
+    if (check.field === 'steps_taken' && !Number.isFinite(Number(valueLocal))) {
       errors.push({
-        ...ancora,
-        code: 'check_stage_not_found',
-        // Id que não existe mais não vira texto de tela; o nome digitado à mão,
-        // sim — é a única pista de qual regra a pessoa escreveu.
-        message: UUID_RX.test(valor)
-          ? `${regra}: the chosen stage no longer exists — choose the stage from the list.`
-          : `${regra}: “${valor}” isn't a pipeline stage — choose the stage from the list.`,
+        ...anchorLocal,
+        code: 'check_value_not_number',
+        message: `${rule}: “${valueLocal}” isn't a number of steps.`,
       });
       return;
     }
-    if (etapa.arquivada) {
+    if (check.field !== 'lead_stage' || contextLocal.etapas === undefined) return;
+
+    const stageLocal = contextLocal.etapas.get(valueLocal);
+    if (stageLocal === undefined) {
       errors.push({
-        ...ancora,
+        ...anchorLocal,
+        code: 'check_stage_not_found',
+
+
+        message: UUID_RX.test(valueLocal)
+          ? `${rule}: the chosen stage no longer exists — choose the stage from the list.`
+          : `${rule}: “${valueLocal}” isn't a pipeline stage — choose the stage from the list.`,
+      });
+      return;
+    }
+    if (stageLocal.arquivada) {
+      errors.push({
+        ...anchorLocal,
         code: 'check_stage_archived',
-        // "está arquivada" é o que o banco disse; "nenhum negócio fica nela" era
-        // afirmação que o produto NÃO garante (mover um lead de volta não é barrado).
-        message: `${regra}: the stage “${etapa.nome}” was archived and is no longer on the board — choose an active stage.`,
+
+
+        message: `${rule}: the stage “${stageLocal.nome}” was archived and is no longer on the board — choose an active stage.`,
       });
     }
   });
@@ -856,15 +805,15 @@ const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export function validateFlowForPublish(
   graph: FlowGraph,
-  contexto: ContextoDoPublish = {}
+  contextLocal2: ContextoDoPublish = {}
 ): PublishValidationResult {
   const { nodes, edges } = graph;
   const errors: PublishValidationError[] = [];
-  const surface = contexto.surface ?? 'followup';
-  validarSuperficie(graph, surface, errors, contexto.roteiro);
-  validarSomenteInterno(graph, surface, errors);
-  const etapas = contexto.etapas;
-  const nomes: NomesDeValor = etapas ? { etapa: (id) => etapas.get(id)?.nome ?? null } : {};
+  const surface = contextLocal2.surface ?? 'followup';
+  validateSurface(graph, surface, errors, contextLocal2.roteiro);
+  validateOnlyInternal(graph, surface, errors);
+  const stages = contextLocal2.etapas;
+  const namesLocal: NomesDeValor = stages ? { etapa: (id) => stages.get(id)?.nome ?? null } : {};
   const nodesById = new Map(nodes.map((n) => [n.id, n]));
   const outEdges = buildOutEdges(edges);
   const inEdges = buildOutEdges(edges.map((e) => ({ ...e, source: e.target, target: e.source })));
@@ -918,8 +867,8 @@ export function validateFlowForPublish(
       nodesById,
       outEdges
     );
-    const exigeModelo = contexto.exigeModeloForaDaJanela !== false;
-    for (const id of exigeModelo ? [...longWaitNodeIds].sort() : []) {
+    const requiresModel = contextLocal2.exigeModeloForaDaJanela !== false;
+    for (const id of requiresModel ? [...longWaitNodeIds].sort() : []) {
       errors.push({
         node_id: id,
         code: 'long_wait_needs_template',
@@ -934,30 +883,30 @@ export function validateFlowForPublish(
       });
     }
 
-    // A SEGUNDA ponta do teto (#2965): o do MOTOR. O caminho LINEAR que custa mais
-    // ticks do que o relógio consegue dar publicava e morria no meio — a inscrição …
+
+
     if (surface !== 'atendimento') {
-      const { total: custoNoMotor, cicloDeRepeat } = custoNoMotorDoFluxo(graph);
-      if (custoNoMotor > TETO_DE_PASSOS_DO_MOTOR) {
-        // A caixa é nomeada pelo RÓTULO que a pessoa vê no editor, não pelo id
-        // interno (`repeat-3`).
-        const repeatQuePesa = cicloDeRepeat && cicloDeRepeat.voltas > 1 ? cicloDeRepeat : null;
-        const rotuloDoRepeat = repeatQuePesa
-          ? graph.nodes.find((n) => n.id === repeatQuePesa.node_id)?.label ?? repeatQuePesa.node_id
+      const { total: costInEngine, cicloDeRepeat: cycleOfRepeatLocal } = custoNoMotorDoFluxo(graph);
+      if (costInEngine > TETO_DE_PASSOS_DO_MOTOR) {
+
+
+        const repeatThatWeighs = cycleOfRepeatLocal && cycleOfRepeatLocal.voltas > 1 ? cycleOfRepeatLocal : null;
+        const labelOfRepeat = repeatThatWeighs
+          ? graph.nodes.find((n) => n.id === repeatThatWeighs.node_id)?.label ?? repeatThatWeighs.node_id
           : null;
         errors.push({
           node_id: null,
           code: 'max_engine_steps_exceeded',
-          message: `This flow's longest path costs ${custoNoMotor} steps in the engine (the clock counts each tick: trigger, message, wait and record) and it gives up on the enrollment after ${TETO_DE_PASSOS_DO_MOTOR} — the re-engagement would die halfway, without reaching the end.${repeatQuePesa
-              ? ` The stretch the box "${rotuloDoRepeat}" repeats costs ${repeatQuePesa.peso} steps per round and it allows up to ${repeatQuePesa.voltas} rounds — reduce the rounds or remove a touch from inside the repeat.`
+          message: `This flow's longest path costs ${costInEngine} steps in the engine (the clock counts each tick: trigger, message, wait and record) and it gives up on the enrollment after ${TETO_DE_PASSOS_DO_MOTOR} — the re-engagement would die halfway, without reaching the end.${repeatThatWeighs
+              ? ` The stretch the box "${labelOfRepeat}" repeats costs ${repeatThatWeighs.peso} steps per round and it allows up to ${repeatThatWeighs.voltas} rounds — reduce the rounds or remove a touch from inside the repeat.`
               : ' Shorten the cadence.'}`,
         });
       }
     }
   }
 
-  // Espera imune é para cadência LONGA. Uma imune de dez minutos prende um lead
-  // no meio da conversa:
+
+
   for (const node of [...nodes].sort(byId)) {
     if (node.type !== 'wait') continue;
     const cfg = node.config;
@@ -971,12 +920,12 @@ export function validateFlowForPublish(
     }
   }
 
-  // Espera com horário: o rascunho aceita o horário torto (o painel grava a cada
-  // clique — ver `horarioDaEsperaSchema`), a publicação não.
+
+
   for (const node of [...nodes].sort(byId)) {
     if (node.type !== 'wait' || node.config.mode !== 'fixed') continue;
-    const horario = node.config.ate_o_horario;
-    if (horario === undefined || horarioDaEsperaValido(horario)) continue;
+    const time = node.config.ate_o_horario;
+    if (time === undefined || horarioDaEsperaValido(time)) continue;
     errors.push({
       node_id: node.id,
       code: 'horario_da_espera_invalido',
@@ -984,32 +933,32 @@ export function validateFlowForPublish(
     });
   }
 
-  // Cobertura por ramo — SÓ no modo 'per_check'. É deliberado que o modo
-  // combinado fique de fora:
+
+
   for (const node of [...nodes].sort(byId)) {
     if (node.type !== 'condition' || node.config.branching !== 'per_check') continue;
     const outgoing = outEdges.get(node.id) ?? [];
 
-    cobrirRamos(node, outgoing, errors, nomes);
+    coverBranches(node, outgoing, errors, namesLocal);
   }
 
   for (const node of [...nodes].sort(byId)) {
-    if (node.type === 'condition') conferirRegras(node, contexto, errors);
+    if (node.type === 'condition') checkRules(node, contextLocal2, errors);
   }
 
-  // #2065 — os nós de ação nascem sem destino (o rascunho valida só a forma) e
-  // é AQUI que a escolha passa a ser obrigatória:
+
+
   for (const node of [...nodes].sort(byId)) {
-    if (node.type === 'move_lead') conferirEtapaDestino(node, contexto, errors);
-    if (node.type === 'edit_lead_tag') conferirTags(node, errors);
-    if (node.type === 'action' && contexto.modelos !== undefined) {
-      const { prontos, doCanal } = contexto.modelos;
+    if (node.type === 'move_lead') checkStageDestination(node, contextLocal2, errors);
+    if (node.type === 'edit_lead_tag') checkTags(node, errors);
+    if (node.type === 'action' && contextLocal2.modelos !== undefined) {
+      const { prontos: ready, doCanal: ofChannel } = contextLocal2.modelos;
       const cfg = node.config;
-      const faltando =
+      const missing =
         cfg.mode === 'template'
-          ? !!cfg.template_id && !prontos.has(cfg.template_id) && !doCanal.has(cfg.template_id)
-          : cfg.mode === 'ai_message' && !!cfg.fallback_template_id && !doCanal.has(cfg.fallback_template_id);
-      if (faltando) {
+          ? !!cfg.template_id && !ready.has(cfg.template_id) && !ofChannel.has(cfg.template_id)
+          : cfg.mode === 'ai_message' && !!cfg.fallback_template_id && !ofChannel.has(cfg.fallback_template_id);
+      if (missing) {
         errors.push({ node_id: node.id, code: 'modelo_inexistente', message: MENSAGEM_MODELO_INEXISTENTE });
       }
     }
@@ -1020,7 +969,7 @@ export function validateFlowForPublish(
     const outgoing = outEdges.get(node.id) ?? [];
 
     if (node.type === 'match_reply' || node.type === 'repeat' || node.config.branches !== undefined) {
-      cobrirRamos(node, outgoing, errors, nomes);
+      coverBranches(node, outgoing, errors, namesLocal);
       if (node.type === 'repeat') continue;
       if (node.config.grace_timeout_ms < 900_000) {
         errors.push({
@@ -1045,10 +994,10 @@ export function validateFlowForPublish(
       }
     }
 
-    const hasNoReply = outgoing.some(
+    const hasInReply = outgoing.some(
       (e) => e.condition.type === 'class_match' && e.condition.value === 'no_reply'
     );
-    if (!hasNoReply) {
+    if (!hasInReply) {
       errors.push({
         node_id: node.id,
         code: 'missing_no_reply_edge',
@@ -1093,7 +1042,7 @@ export function validateFlowForPublish(
     });
   }
 
-  const warnings = avisosDoGatilho(contexto.trigger);
+  const warnings = avisosDoGatilho(contextLocal2.trigger);
 
   if (errors.length === 0) {
     return warnings.length > 0 ? { ok: true, warnings } : { ok: true };

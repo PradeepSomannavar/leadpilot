@@ -1,7 +1,7 @@
-/**
- * REPRODUÇÃO do defeito relatado: "configurei a automação de enviar WhatsApp
- * quando entra contato novo pelo webhook, e a mensagem não foi enviada".
- */
+
+
+
+
 
 import { carregarEnvLocal } from "./lib/env-de-teste";
 
@@ -37,7 +37,7 @@ async function main(): Promise<void> {
   const orgId = creds.org_id;
   const ts = Date.now();
 
-  // ── 1. Um número de WhatsApp CONECTADO, como o da tela do relato ──────────
+
   const [session] = await pg<Array<{ id: string }>>("channel_sessions", {
     method: "POST",
     body: JSON.stringify({
@@ -51,7 +51,7 @@ async function main(): Promise<void> {
   });
   const sessionId = session!.id;
 
-  // ── 2. A fonte de captação e a regra, iguais às da tela ───────────────────
+
   const [pipeline] = await pg<Array<{ id: string }>>(
     `crm_pipelines?organization_id=eq.${orgId}&select=id&limit=1`,
   );
@@ -91,7 +91,7 @@ async function main(): Promise<void> {
     }),
   });
 
-  // ── 3. O formulário sendo preenchido de verdade ───────────────────────────
+
   const capt = await fetch(`${APP}/api/v1/webhooks/in/${token}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -104,7 +104,7 @@ async function main(): Promise<void> {
   const captBody = await capt.json();
   console.log("POST no webhook →", capt.status, JSON.stringify(captBody));
 
-  // ── 4. O drain, como o scheduler faz a cada minuto ────────────────────────
+
   for (let i = 0; i < 3; i++) {
     const d = await fetch(`${APP}/api/v1/cron/event-log-drain`, {
       method: "POST",
@@ -113,7 +113,7 @@ async function main(): Promise<void> {
     console.log("drain", i + 1, "→", d.status, (await d.text()).slice(0, 200));
   }
 
-  // ── 5. O QUE A AUTOMAÇÃO DIZ vs O QUE A MENSAGEM É ────────────────────────
+
   const runs = await pg<
     Array<{ id: string; status: string; actions_result: unknown; error: string | null }>
   >(`automation_rule_runs?rule_id=eq.${rule!.id}&select=id,status,actions_result,error`);
@@ -148,7 +148,7 @@ async function main(): Promise<void> {
     );
   }
 
-  // ── 6. Limpeza ────────────────────────────────────────────────────────────
+
   if (!process.env.MANTER) {
     await pg(`automation_rule_runs?rule_id=eq.${rule!.id}`, { method: "DELETE" });
     await pg(`automation_rules?id=eq.${rule!.id}`, { method: "DELETE" });

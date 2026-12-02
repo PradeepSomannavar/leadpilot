@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const contexto = vi.hoisted(() => ({
+const context = vi.hoisted(() => ({
   org: "org-a" as string | null,
   pedidos: [] as { org: string | null; numero: string | null }[],
 }));
@@ -10,7 +10,7 @@ const contexto = vi.hoisted(() => ({
 const get = vi.fn(async (bruta?: string): Promise<unknown> => {
   const url = bruta ?? "";
   if (url.startsWith("/api/v1/conversations?")) {
-    contexto.pedidos.push({ org: contexto.org, numero: new URLSearchParams(url.split("?")[1]).get("channel_session_id") });
+    context.pedidos.push({ org: context.org, numero: new URLSearchParams(url.split("?")[1]).get("channel_session_id") });
     return { data: [], meta: { has_more: false } };
   }
   if (url === "/api/v1/ai/automatico-ativo") return { data: { ativo: false } };
@@ -35,7 +35,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "u-1", role: "admin" },
-    activeOrg: contexto.org ? { orgId: contexto.org } : null,
+    activeOrg: context.org ? { orgId: context.org } : null,
   }),
   usePermission: () => true,
 }));
@@ -53,7 +53,7 @@ vi.mock("@/components/inbox/InboxFilters", () => ({
     onChange: (v: unknown) => void;
   }) => <>
     <output data-testid="filtros">{JSON.stringify(value)}</output>
-    <button onClick={() => onChange({ ...value, channel_session_id: `numero-${contexto.org}`, onlyUnread: true })}>Lembrar número</button>
+    <button onClick={() => onChange({ ...value, channel_session_id: `numero-${context.org}`, onlyUnread: true })}>Lembrar número</button>
     <button onClick={() => onChange({ ...value, channel_session_id: undefined, onlyUnread: false })}>Turn off</button>
   </>,
 }));
@@ -77,40 +77,40 @@ import { CHAVE_DOS_FILTROS, lerFiltrosLembrados } from "@/lib/inbox/filtros-lemb
 const A = { channel_session_id: "numero-org-a", onlyUnread: true };
 const B = { channel_session_id: "numero-org-b" };
 
-function montar() {
+function build() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const tela = () => <QueryClientProvider client={client}><InboxLayout /></QueryClientProvider>;
-  const view = render(tela());
-  return { mudarOrg(org: string | null) { contexto.org = org; view.rerender(tela()); } };
+  const screenLocal = () => <QueryClientProvider client={client}><InboxLayout /></QueryClientProvider>;
+  const view = render(screenLocal());
+  return { mudarOrg(org: string | null) { context.org = org; view.rerender(screenLocal()); } };
 }
 
 beforeEach(() => {
   vi.restoreAllMocks();
-  contexto.org = "org-a";
-  contexto.pedidos = [];
+  context.org = "org-a";
+  context.pedidos = [];
   localStorage.clear();
   localStorage.setItem(CHAVE_DOS_FILTROS, JSON.stringify({ "org-a": A, "org-b": B }));
 });
 
-describe("os efeitos do Inbox preservam a memória do contexto", () => {
-  it("restaurar nunca grava o valor inicial por cima da preferência lembrada", async () => {
-    const gravar = vi.spyOn(Storage.prototype, "setItem");
-    montar();
+describe("Inbox effects preserve context memory", () => {
+  it("restore never writes the initial value over the remembered preference", async () => {
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    build();
     await waitFor(() => expect(screen.getByTestId("filtros")).toHaveTextContent("numero-org-a"));
-    const escritas = gravar.mock.calls.filter(([chave]) => chave === CHAVE_DOS_FILTROS);
-    expect(escritas.length).toBeGreaterThan(0);
-    for (const [, valor] of escritas) expect(JSON.parse(valor)["org-a"]).toEqual(A);
+    const writes = write.mock.calls.filter(([key]) => key === CHAVE_DOS_FILTROS);
+    expect(writes.length).toBeGreaterThan(0);
+    for (const [, valueLocal] of writes) expect(JSON.parse(valueLocal)["org-a"]).toEqual(A);
   });
 
-  it("trocar A/B/A e passar por contexto ausente não grava o número anterior na nova organização", async () => {
-    const view = montar();
+  it("switching A/B/A and passing through missing context does not save the previous number in the new organization", async () => {
+    const view = build();
     await waitFor(() => expect(screen.getByTestId("filtros")).toHaveTextContent("numero-org-a"));
-    const gravar = vi.spyOn(Storage.prototype, "setItem");
+    const write = vi.spyOn(Storage.prototype, "setItem");
     view.mudarOrg("org-b");
     await waitFor(() => expect(screen.getByTestId("filtros")).toHaveTextContent("numero-org-b"));
-    expect(contexto.pedidos.filter((p) => p.org === "org-b").some((p) => p.numero === "numero-org-a")).toBe(false);
-    for (const [, valor] of gravar.mock.calls.filter(([chave]) => chave === CHAVE_DOS_FILTROS)) {
-      expect(JSON.parse(valor)["org-b"]).toEqual(B);
+    expect(context.pedidos.filter((p) => p.org === "org-b").some((p) => p.numero === "numero-org-a")).toBe(false);
+    for (const [, valueLocal] of write.mock.calls.filter(([key]) => key === CHAVE_DOS_FILTROS)) {
+      expect(JSON.parse(valueLocal)["org-b"]).toEqual(B);
     }
     view.mudarOrg(null);
     view.mudarOrg("org-a");
@@ -122,19 +122,19 @@ describe("os efeitos do Inbox preservam a memória do contexto", () => {
     expect(lerFiltrosLembrados(localStorage, "org-b")).toEqual(B);
   });
 
-  it("desligar persiste sem apagar a preferência da outra organização", async () => {
-    montar();
+  it("disconnect persists without deleting the other organization's preference", async () => {
+    build();
     await waitFor(() => expect(screen.getByTestId("filtros")).toHaveTextContent("numero-org-a"));
     fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
     await waitFor(() => expect(lerFiltrosLembrados(localStorage, "org-a")).toEqual({}));
     expect(lerFiltrosLembrados(localStorage, "org-b")).toEqual(B);
   });
 
-  it("storage bloqueado permite escolher os filtros para a visita", () => {
+  it("blocked storage allows you to choose filters for the visit", () => {
     const descriptor = Object.getOwnPropertyDescriptor(window, "localStorage")!;
     Object.defineProperty(window, "localStorage", { configurable: true, get() { throw new Error("bloqueado"); } });
     try {
-      montar();
+      build();
       fireEvent.click(screen.getByRole("button", { name: "Lembrar número" }));
       expect(screen.getByTestId("filtros")).toHaveTextContent("numero-org-a");
     } finally {

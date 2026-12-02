@@ -1,10 +1,10 @@
-/** Introspecção AO VIVO do banco externo. */
+
 import type pg from "pg";
 
 import { consultar } from "./conexao";
 import type { TabelaExterna } from "./types";
 
-interface LinhaCatalogo {
+interface CatalogRow {
   schema: string;
   nome: string;
   tipo: string;
@@ -12,15 +12,12 @@ interface LinhaCatalogo {
   tipo_dado: string;
   nulavel: string;
   posicao: number;
-  /**
-   * A PK chega como `text[]` (OID 1009, que o driver parseia) ou como o literal
-   * cru `"{id}"` quando o driver não conhece o OID do array de origem (`name[]` …
-   */
+
   chave_primaria: string[] | string | null;
   estimativa: string | number;
 }
 
-const SQL_CATALOGO = `
+const SQL_CATALOG = `
   select
     c.table_schema      as schema,
     c.table_name        as nome,
@@ -51,86 +48,83 @@ const SQL_CATALOGO = `
     and t.table_type in ('BASE TABLE', 'VIEW')
 `;
 
-function tipoDe(t: string): TabelaExterna["tipo"] {
+function typeOf(t: string): TabelaExterna["tipo"] {
   if (t === "BASE TABLE") return "tabela";
   if (t === "VIEW") return "view";
   return "outro";
 }
 
-/** Garante que a PK seja SEMPRE `string[]`. */
-function normalizarPk(valor: string[] | string | null | undefined): string[] {
-  if (Array.isArray(valor)) return valor.map((v) => String(v));
-  if (typeof valor !== "string") return [];
-  const interno = valor.trim().replace(/^\{/, "").replace(/\}$/, "").trim();
-  if (!interno) return [];
-  return interno
+
+function normalizePk(value: string[] | string | null | undefined): string[] {
+  if (Array.isArray(value)) return value.map((v) => String(v));
+  if (typeof value !== "string") return [];
+  const internal = value.trim().replace(/^\{/, "").replace(/\}$/, "").trim();
+  if (!internal) return [];
+  return internal
     .split(",")
-    .map((parte) => parte.trim().replace(/^"(.*)"$/, "$1"))
+    .map((part) => part.trim().replace(/^"(.*)"$/, "$1"))
     .filter(Boolean);
 }
 
-function agrupar(rows: LinhaCatalogo[]): TabelaExterna[] {
-  const mapa = new Map<string, TabelaExterna>();
+function group(rows: CatalogRow[]): TabelaExterna[] {
+  const mapLocal = new Map<string, TabelaExterna>();
   for (const r of rows) {
-    const chave = `${r.schema}\u0000${r.nome}`;
-    let tabela = mapa.get(chave);
-    if (!tabela) {
-      tabela = {
+    const key = `${r.schema}\u0000${r.nome}`;
+    let table = mapLocal.get(key);
+    if (!table) {
+      table = {
         schema: r.schema,
         nome: r.nome,
-        tipo: tipoDe(r.tipo),
+        tipo: typeOf(r.tipo),
         colunas: [],
-        chavePrimaria: normalizarPk(r.chave_primaria),
+        chavePrimaria: normalizePk(r.chave_primaria),
         estimativaLinhas: Math.max(0, Math.round(Number(r.estimativa) || 0)),
       };
-      mapa.set(chave, tabela);
+      mapLocal.set(key, table);
     }
-    tabela.colunas.push({
+    table.colunas.push({
       nome: r.coluna,
       tipo: r.tipo_dado,
       nulavel: r.nulavel === "YES",
       posicao: r.posicao,
     });
   }
-  return [...mapa.values()];
+  return [...mapLocal.values()];
 }
 
-/** Todas as tabelas e views visíveis ao usuário da conexão, com suas colunas. */
+
 export async function listarTabelas(pool: pg.Pool): Promise<TabelaExterna[]> {
-  const { rows } = await consultar<LinhaCatalogo>(
+  const { rows } = await consultar<CatalogRow>(
     pool,
-    `${SQL_CATALOGO} order by c.table_schema, c.table_name, c.ordinal_position`,
+    `${SQL_CATALOG} order by c.table_schema, c.table_name, c.ordinal_position`,
   );
-  return agrupar(rows);
+  return group(rows);
 }
 
-/** Retrato de uma tabela/view específica. `null` quando ela não existe. */
+
 export async function descreverTabela(
   pool: pg.Pool,
   schema: string,
-  tabela: string,
+  tableLocal: string,
 ): Promise<TabelaExterna | null> {
-  const { rows } = await consultar<LinhaCatalogo>(
+  const { rows } = await consultar<CatalogRow>(
     pool,
-    `${SQL_CATALOGO}
+    `${SQL_CATALOG}
       and c.table_schema = $1 and c.table_name = $2
      order by c.ordinal_position`,
-    [schema, tabela],
+    [schema, tableLocal],
   );
-  const [primeira] = agrupar(rows);
-  return primeira ?? null;
+  const [first] = group(rows);
+  return first ?? null;
 }
 
-/**
- * Nomes de coluna da tabela, para validar o pedido de leitura. `null` quando a
- * tabela não existe — o chamador distingue "não existe" de "existe sem colunas".
- */
+
 export async function colunasDaTabela(
   pool: pg.Pool,
   schema: string,
-  tabela: string,
+  tableLocal2: string,
 ): Promise<Set<string> | null> {
-  const descricao = await descreverTabela(pool, schema, tabela);
-  if (!descricao) return null;
-  return new Set(descricao.colunas.map((c) => c.nome));
+  const description = await descreverTabela(pool, schema, tableLocal2);
+  if (!description) return null;
+  return new Set(description.colunas.map((c) => c.nome));
 }

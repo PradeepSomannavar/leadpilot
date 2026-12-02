@@ -28,7 +28,7 @@ import { RuleEditor } from "@/app/app/webhooks/_components/RuleEditor";
 import { PaletaDaAutomacao } from "@/app/app/webhooks/automacoes/[id]/_components/PaletaDaAutomacao";
 import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
 
-const ROTULO = "Set the conversation's department";
+const LABEL = "Set the conversation's department";
 
 afterEach(() => cleanup());
 
@@ -40,7 +40,7 @@ beforeAll(() => {
   proto.scrollIntoView ??= () => undefined;
 });
 
-function regra(actions: AutomationRuleRow["actions"]): AutomationRuleRow {
+function rule(actions: AutomationRuleRow["actions"]): AutomationRuleRow {
   return {
     id: "regra-1",
     organization_id: "org-1",
@@ -59,42 +59,42 @@ function regra(actions: AutomationRuleRow["actions"]): AutomationRuleRow {
   };
 }
 
-function montarEditor(modulos: string[], actions: AutomationRuleRow["actions"]) {
-  h.modulos = modulos;
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function buildEditor(modules: string[], actions: AutomationRuleRow["actions"]) {
+  h.modulos = modules;
+  const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={cliente}>
-      <RuleEditor open onOpenChange={vi.fn()} rule={regra(actions)} />
+    <QueryClientProvider client={customer}>
+      <RuleEditor open onOpenChange={vi.fn()} rule={rule(actions)} />
     </QueryClientProvider>,
   );
 }
 
-async function abrirAdicionarAcao() {
-  const gatilho = (await screen.findByText("Add action")).closest("button");
-  fireEvent.click(gatilho!);
-  // A lista abriu: uma ação de núcleo aparece sempre.
+async function openAddAction() {
+  const trigger = (await screen.findByText("Add action")).closest("button");
+  fireEvent.click(trigger!);
+
   await screen.findByRole("option", { name: "Add tag" });
 }
 
-describe("Definir o setor da conversa segue o módulo Setores", () => {
-  it("módulo ligado: o seletor 'Adicionar ação' oferece", async () => {
-    montarEditor(["setores"], [{ type: "add_tag", config: { tags: ["x"] } }]);
-    await abrirAdicionarAcao();
-    expect(screen.getByRole("option", { name: ROTULO })).toBeInTheDocument();
+describe("Defining the sector of the conversation follows the Sectors module", () => {
+  it("linked module: the 'Add action' selector offers", async () => {
+    buildEditor(["setores"], [{ type: "add_tag", config: { tags: ["x"] } }]);
+    await openAddAction();
+    expect(screen.getByRole("option", { name: LABEL })).toBeInTheDocument();
   });
 
-  it("módulo desligado: o seletor 'Adicionar ação' não oferece", async () => {
-    montarEditor([], [{ type: "add_tag", config: { tags: ["x"] } }]);
-    await abrirAdicionarAcao();
-    expect(screen.queryByRole("option", { name: ROTULO })).toBeNull();
+  it("module off: 'Add action' selector does not offer", async () => {
+    buildEditor([], [{ type: "add_tag", config: { tags: ["x"] } }]);
+    await openAddAction();
+    expect(screen.queryByRole("option", { name: LABEL })).toBeNull();
   });
 
-  it("módulo desligado numa regra que já grava a ação: a caixa salva continua na tela", async () => {
-    montarEditor([], [{ type: "define_sector", config: { sector_id: "" } }]);
-    expect(await screen.findByText(ROTULO)).toBeInTheDocument();
+  it("module turned off in a rule that already records the action: the saved box remains on the screen", async () => {
+    buildEditor([], [{ type: "define_sector", config: { sector_id: "" } }]);
+    expect(await screen.findByText(LABEL)).toBeInTheDocument();
   });
 
-  it("paleta do canvas: oferece com o módulo ligado e esconde com ele desligado", () => {
+  it("canvas palette: offers with the module on and hides with it off", () => {
     h.modulos = ["setores"];
     render(<PaletaDaAutomacao evento="message.received" temCondicoes={false} onAdd={() => {}} />);
     expect(screen.getByTestId("paleta-define_sector")).toBeInTheDocument();
@@ -103,7 +103,7 @@ describe("Definir o setor da conversa segue o módulo Setores", () => {
     h.modulos = [];
     render(<PaletaDaAutomacao evento="message.received" temCondicoes={false} onAdd={() => {}} />);
     expect(screen.queryByTestId("paleta-define_sector")).toBeNull();
-    // Guarda de vacuidade: a paleta renderizou as ações de núcleo.
+
     expect(screen.getByTestId("paleta-add_tag")).toBeInTheDocument();
   });
 });

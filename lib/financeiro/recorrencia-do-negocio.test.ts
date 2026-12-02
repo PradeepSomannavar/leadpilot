@@ -9,138 +9,138 @@ import {
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
-const FUNIL = "77777777-7777-4777-8777-777777777777";
-const CONTA = "88888888-8888-4888-8888-888888888888";
-const MOLDE = "99999999-9999-4999-8999-999999999999";
+const PIPELINE = "77777777-7777-4777-8777-777777777777";
+const ACCOUNT = "88888888-8888-4888-8888-888888888888";
+const TEMPLATE = "99999999-9999-4999-8999-999999999999";
 
-type Registro = Record<string, unknown>;
+type RecordRow = Record<string, unknown>;
 
-/** Resposta com forma de promise: `await` resolve como no supabase-js. */
-function resposta(data: unknown, error: { message: string; code?: string } | null = null) {
+
+function reply(data: unknown, error: { message: string; code?: string } | null = null) {
   return {
-    then(ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) {
-      return Promise.resolve({ data, error }).then(ok, erro);
+    then(ok: (v: unknown) => unknown, errorLocal?: (e: unknown) => unknown) {
+      return Promise.resolve({ data, error }).then(ok, errorLocal);
     },
   };
 }
 
-function bancoFalso(
-  opcoes: {
-    /** `settings.financeiro.recorrencia_no_ganho` da empresa. Padrão do teste: ligada. */
+function databaseFake(
+  options: {
+
     opcaoLigada?: boolean;
     moduloLigado?: boolean;
-    moldeExistente?: Registro | null;
-    contas?: Registro[];
+    moldeExistente?: RecordRow | null;
+    contas?: RecordRow[];
     nomeDoFunil?: string | null;
     falhaInsert?: { message: string; code?: string } | null;
     falhaLeitura?: { message: string } | null;
     /** O que o UPDATE devolve: os moldes atingidos. */
-    desativados?: Registro[];
+    desativados?: RecordRow[];
     falhaUpdate?: { message: string } | null;
   } = {},
 ) {
-  const escritas: { tabela: string; dados: Registro }[] = [];
-  const atualizacoes: { tabela: string; dados: Registro; filtros: Registro }[] = [];
-  const filtrosPorAtualizacao: Registro[] = [];
+  const writes: { tabela: string; dados: RecordRow }[] = [];
+  const updates: { tabela: string; dados: RecordRow; filtros: RecordRow }[] = [];
+  const filtersByUpdate: RecordRow[] = [];
 
-  const cadeia = (tabela: string) => {
-    const estado: { filtros: Registro; inserido: Registro | null } = { filtros: {}, inserido: null };
+  const chain = (table: string) => {
+    const state: { filtros: RecordRow; inserido: RecordRow | null } = { filtros: {}, inserido: null };
 
-    const resolver = () => {
-      if (estado.inserido) {
-        if (tabela === "recurring_entries" && opcoes.falhaInsert) {
-          return resposta(null, opcoes.falhaInsert);
+    const resolveLocal = () => {
+      if (state.inserido) {
+        if (table === "recurring_entries" && options.falhaInsert) {
+          return reply(null, options.falhaInsert);
         }
-        return resposta({ id: MOLDE });
+        return reply({ id: TEMPLATE });
       }
-      switch (tabela) {
+      switch (table) {
         case "platform_config":
-          return resposta([]);
+          return reply([]);
         case "modulos_instalados":
-          return resposta(opcoes.moduloLigado === false ? [] : [{ modulo: "financeiro" }]);
+          return reply(options.moduloLigado === false ? [] : [{ modulo: "financeiro" }]);
         case "recurring_entries":
-          if (opcoes.falhaLeitura) return resposta(null, opcoes.falhaLeitura);
-          return resposta(opcoes.moldeExistente ?? null);
+          if (options.falhaLeitura) return reply(null, options.falhaLeitura);
+          return reply(options.moldeExistente ?? null);
         case "financial_accounts":
-          return resposta((opcoes.contas ?? [{ id: CONTA }])[0] ?? null);
+          return reply((options.contas ?? [{ id: ACCOUNT }])[0] ?? null);
         case "crm_pipelines":
-          return resposta(
-            opcoes.nomeDoFunil === null ? null : { name: opcoes.nomeDoFunil ?? "Sales" },
+          return reply(
+            options.nomeDoFunil === null ? null : { name: options.nomeDoFunil ?? "Sales" },
           );
         case "organizations":
-          return resposta({
+          return reply({
             currency: "BRL",
-            settings: { financeiro: { recorrencia_no_ganho: opcoes.opcaoLigada !== false } },
+            settings: { financeiro: { recorrencia_no_ganho: options.opcaoLigada !== false } },
           });
         default:
-          throw new Error(`consulta inesperada no teste: ${tabela}`);
+          throw new Error(`consulta inesperada no teste: ${table}`);
       }
     };
 
     const c: Record<string, unknown> = {};
     Object.assign(c, {
       select: () => c,
-      eq: (coluna: string, valor: unknown) => {
-        estado.filtros[coluna] = valor;
+      eq: (column: string, value: unknown) => {
+        state.filtros[column] = value;
         return c;
       },
       in: () => c,
       order: () => c,
       limit: () => c,
-      insert: (dados: Registro) => {
-        estado.inserido = dados;
-        escritas.push({ tabela, dados });
+      insert: (dataLocal: RecordRow) => {
+        state.inserido = dataLocal;
+        writes.push({ tabela: table, dados: dataLocal });
         return c;
       },
-      update: (dados: Registro) => {
-        atualizacoes.push({ tabela, dados, filtros: estado.filtros });
-        filtrosPorAtualizacao.push(estado.filtros);
+      update: (dataLocal2: RecordRow) => {
+        updates.push({ tabela: table, dados: dataLocal2, filtros: state.filtros });
+        filtersByUpdate.push(state.filtros);
         return c;
       },
-      maybeSingle: async () => resolver(),
-      single: async () => resolver(),
-      then: (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) => {
-        // O UPDATE devolve linhas; o resto, o que o resolver mandar.
-        if (atualizacoes.length > 0) {
+      maybeSingle: async () => resolveLocal(),
+      single: async () => resolveLocal(),
+      then: (ok: (v: unknown) => unknown, errorLocal2?: (e: unknown) => unknown) => {
+
+        if (updates.length > 0) {
           return Promise.resolve({
-            data: opcoes.falhaUpdate ? null : (opcoes.desativados ?? [{ id: MOLDE }]),
-            error: opcoes.falhaUpdate ?? null,
-          }).then(ok, erro);
+            data: options.falhaUpdate ? null : (options.desativados ?? [{ id: TEMPLATE }]),
+            error: options.falhaUpdate ?? null,
+          }).then(ok, errorLocal2);
         }
-        return Promise.resolve(resolver()).then(ok, erro);
+        return Promise.resolve(resolveLocal()).then(ok, errorLocal2);
       },
     });
     return c;
   };
 
-  const supabase = { from: (tabela: string) => cadeia(tabela) };
+  const supabase = { from: (tableLocal: string) => chain(tableLocal) };
 
   return {
     supabase: supabase as never,
-    escritas,
-    atualizacoes,
-    filtrosPorAtualizacao,
+    escritas: writes,
+    atualizacoes: updates,
+    filtrosPorAtualizacao: filtersByUpdate,
   };
 }
 
-const entrada = (sobrescrita: Partial<Parameters<typeof recorrenciaDoNegocio>[1]> = {}) => ({
+const input = (overwrite: Partial<Parameters<typeof recorrenciaDoNegocio>[1]> = {}) => ({
   organizationId: ORG,
   leadId: LEAD,
-  pipelineId: FUNIL,
+  pipelineId: PIPELINE,
   valorCents: 50_000,
   criadoEm: "2026-03-05T23:30:00.000Z",
   userId: "55555555-5555-4555-8555-555555555555",
-  ...sobrescrita,
+  ...overwrite,
 });
 
 describe("diaDoMesDoNegocio", () => {
-  it("sai do created_at em UTC — o mesmo negócio tem o mesmo dia em qualquer servidor", () => {
-    // 23:30 UTC do dia 5 é dia 6 em São Paulo: o dia civil do DADO é o 5.
+  it("UTC created_at gives the same day on every server", () => {
+
     expect(diaDoMesDoNegocio("2026-03-05T23:30:00.000Z")).toBe(5);
     expect(diaDoMesDoNegocio("2026-01-31T12:00:00.000Z")).toBe(31);
   });
 
-  it("data ausente ou ilegível cai no dia 1, nunca derruba o ganho", () => {
+  it("absent/unreadable dates default to day 1 without crashing wins", () => {
     expect(diaDoMesDoNegocio(null)).toBe(1);
     expect(diaDoMesDoNegocio("não é data")).toBe(1);
   });
@@ -149,16 +149,16 @@ describe("diaDoMesDoNegocio", () => {
 describe("fimDaRecorrencia", () => {
   const NOV = new Date("2026-11-20T12:00:00Z");
 
-  it("N meses = N competências a partir do mês do ganho, no dia do molde", () => {
+  it("N months produce N periods from winning month on template day", () => {
     expect(fimDaRecorrencia(1, 5, NOV)).toBe("2026-11-05");
     expect(fimDaRecorrencia(12, 5, NOV)).toBe("2027-10-05");
   });
 
-  it("o dia que o mês não tem cai no último dia dele", () => {
+  it("nonexistent month days clamp to month's final day", () => {
     expect(fimDaRecorrencia(4, 31, NOV)).toBe("2027-02-28");
   });
 
-  it("sem prazo (nulo ou ilegível) não tem fim", () => {
+  it("absent/unreadable term means no end date", () => {
     expect(fimDaRecorrencia(null, 5, NOV)).toBeNull();
     expect(fimDaRecorrencia(undefined, 5, NOV)).toBeNull();
     expect(fimDaRecorrencia(0, 5, NOV)).toBeNull();
@@ -166,36 +166,36 @@ describe("fimDaRecorrencia", () => {
 });
 
 describe("recorrenciaDoNegocio — doc 312 = A", () => {
-  it("opção desligada (o padrão de fábrica): ganhar NÃO grava nada", async () => {
-    const falso = bancoFalso({ opcaoLigada: false });
+  it("disabled default means winning writes nothing", async () => {
+    const fake = databaseFake({ opcaoLigada: false });
 
-    const desfecho = await recorrenciaDoNegocio(falso.supabase, entrada());
+    const outcome = await recorrenciaDoNegocio(fake.supabase, input());
 
-    expect(desfecho).toEqual({ estado: "ignorado", motivo: "opcao_desligada" });
-    expect(falso.escritas).toHaveLength(0);
-    expect(falso.atualizacoes).toHaveLength(0);
+    expect(outcome).toEqual({ estado: "ignorado", motivo: "opcao_desligada" });
+    expect(fake.escritas).toHaveLength(0);
+    expect(fake.atualizacoes).toHaveLength(0);
   });
 
-  it("recurring_months vira o fim do molde; sem prazo, ends_on nulo", async () => {
-    const comPrazo = bancoFalso();
-    await recorrenciaDoNegocio(comPrazo.supabase, entrada({ meses: 12 }));
-    expect(comPrazo.escritas[0]?.dados.ends_on).toBe(fimDaRecorrencia(12, 5));
-    expect(comPrazo.escritas[0]?.dados.ends_on).not.toBeNull();
+  it("recurring_months sets template end; absent term leaves ends_on null", async () => {
+    const withDeadline = databaseFake();
+    await recorrenciaDoNegocio(withDeadline.supabase, input({ meses: 12 }));
+    expect(withDeadline.escritas[0]?.dados.ends_on).toBe(fimDaRecorrencia(12, 5));
+    expect(withDeadline.escritas[0]?.dados.ends_on).not.toBeNull();
 
-    const semPrazo = bancoFalso();
-    await recorrenciaDoNegocio(semPrazo.supabase, entrada());
-    expect(semPrazo.escritas[0]?.dados.ends_on).toBeNull();
+    const withoutDeadline = databaseFake();
+    await recorrenciaDoNegocio(withoutDeadline.supabase, input());
+    expect(withoutDeadline.escritas[0]?.dados.ends_on).toBeNull();
   });
 
-  it("re-ganho depois da perda reativa o MESMO molde, sem segunda linha", async () => {
-    const falso = bancoFalso({ moldeExistente: { id: MOLDE, is_active: false, desativada_pela_perda: true } });
+  it("winning again after losing reactivates SAME template without duplication", async () => {
+    const fakeLocal = databaseFake({ moldeExistente: { id: TEMPLATE, is_active: false, desativada_pela_perda: true } });
 
-    const desfecho = await recorrenciaDoNegocio(falso.supabase, entrada({ meses: 6 }));
+    const outcomeLocal = await recorrenciaDoNegocio(fakeLocal.supabase, input({ meses: 6 }));
 
-    expect(desfecho).toEqual({ estado: "reativado", recorrenciaId: MOLDE });
-    expect(falso.escritas).toHaveLength(0);
-    expect(falso.atualizacoes).toHaveLength(1);
-    expect(falso.atualizacoes[0]).toMatchObject({
+    expect(outcomeLocal).toEqual({ estado: "reativado", recorrenciaId: TEMPLATE });
+    expect(fakeLocal.escritas).toHaveLength(0);
+    expect(fakeLocal.atualizacoes).toHaveLength(1);
+    expect(fakeLocal.atualizacoes[0]).toMatchObject({
       tabela: "recurring_entries",
       dados: {
         is_active: true,
@@ -203,43 +203,43 @@ describe("recorrenciaDoNegocio — doc 312 = A", () => {
         amount_cents: 50_000,
         ends_on: fimDaRecorrencia(6, 5),
       },
-      filtros: { id: MOLDE, organization_id: ORG },
+      filtros: { id: TEMPLATE, organization_id: ORG },
     });
   });
 
-  it("molde que a EQUIPE desligou à mão não volta com o re-ganho (#4256)", async () => {
-    // Desligado, sem a marca da perda: alguém decidiu parar de cobrar no
-    // catálogo do financeiro. O ganho não passa por cima.
-    const falso = bancoFalso({ moldeExistente: { id: MOLDE, is_active: false, desativada_pela_perda: false } });
+  it("manually TEAM-disabled templates never reactivate on another win (#4256)", async () => {
 
-    const desfecho = await recorrenciaDoNegocio(falso.supabase, entrada({ meses: 6 }));
 
-    expect(desfecho).toEqual({ estado: "desligado_pela_equipe", recorrenciaId: MOLDE });
-    expect(falso.escritas).toHaveLength(0);
-    expect(falso.atualizacoes).toHaveLength(0);
+    const fakeLocal2 = databaseFake({ moldeExistente: { id: TEMPLATE, is_active: false, desativada_pela_perda: false } });
+
+    const outcomeLocal2 = await recorrenciaDoNegocio(fakeLocal2.supabase, input({ meses: 6 }));
+
+    expect(outcomeLocal2).toEqual({ estado: "desligado_pela_equipe", recorrenciaId: TEMPLATE });
+    expect(fakeLocal2.escritas).toHaveLength(0);
+    expect(fakeLocal2.atualizacoes).toHaveLength(0);
   });
 });
 
 describe("recorrenciaDoNegocio", () => {
-  it("ganho com recorrência: UM molde ativo, com o valor, o dia e o vínculo do negócio", async () => {
-    const falso = bancoFalso();
+  it("recurring wins create ONE active template with amount, day and deal link", async () => {
+    const fakeLocal3 = databaseFake();
 
-    const desfecho = await recorrenciaDoNegocio(falso.supabase, entrada());
+    const outcomeLocal3 = await recorrenciaDoNegocio(fakeLocal3.supabase, input());
 
-    expect(desfecho).toEqual({
+    expect(outcomeLocal3).toEqual({
       estado: "criado",
-      recorrenciaId: MOLDE,
+      recorrenciaId: TEMPLATE,
       valorCents: 50_000,
       diaDoMes: 5,
     });
-    expect(falso.escritas).toHaveLength(1);
-    const [escrita] = falso.escritas;
-    expect(escrita).toMatchObject({
+    expect(fakeLocal3.escritas).toHaveLength(1);
+    const [write] = fakeLocal3.escritas;
+    expect(write).toMatchObject({
       tabela: "recurring_entries",
       dados: {
         organization_id: ORG,
         crm_lead_id: LEAD,
-        account_id: CONTA,
+        account_id: ACCOUNT,
         direction: "in",
         amount_cents: 50_000,
         currency: "BRL",
@@ -247,108 +247,108 @@ describe("recorrenciaDoNegocio", () => {
         is_active: true,
       },
     });
-    // A descrição vem do FUNIL: o título do negócio costuma ser nome ou
-    // telefone do contato e ficaria fora da cascata de redact da LGPD.
-    expect((escrita?.dados as { name?: string } | undefined)?.name).toBe("Recurrence · Sales");
+
+
+    expect((write?.dados as { name?: string } | undefined)?.name).toBe("Recurrence · Sales");
   });
 
-  it("ganho de novo NÃO duplica: o molde existente é devolvido e nada é escrito", async () => {
-    const falso = bancoFalso({ moldeExistente: { id: MOLDE, is_active: true } });
+  it("repeated wins return existing template without writes", async () => {
+    const fakeLocal4 = databaseFake({ moldeExistente: { id: TEMPLATE, is_active: true } });
 
-    const desfecho = await recorrenciaDoNegocio(falso.supabase, entrada());
+    const outcomeLocal4 = await recorrenciaDoNegocio(fakeLocal4.supabase, input());
 
-    expect(desfecho).toEqual({ estado: "ja_existia", recorrenciaId: MOLDE });
-    expect(falso.escritas).toHaveLength(0);
+    expect(outcomeLocal4).toEqual({ estado: "ja_existia", recorrenciaId: TEMPLATE });
+    expect(fakeLocal4.escritas).toHaveLength(0);
   });
 
-  it("a corrida de dois ganhos é resolvida pelo índice único: 23505 é ja_existia", async () => {
-    const falso = bancoFalso({
+  it("unique index resolves concurrent wins; 23505 means ja_existia", async () => {
+    const fakeLocal5 = databaseFake({
       falhaInsert: { message: "duplicate key value violates unique constraint", code: "23505" },
     });
 
-    await expect(recorrenciaDoNegocio(falso.supabase, entrada())).resolves.toEqual({
+    await expect(recorrenciaDoNegocio(fakeLocal5.supabase, input())).resolves.toEqual({
       estado: "ja_existia",
       recorrenciaId: null,
     });
   });
 
-  it("sem valor declarado não há molde — e nem consulta ao banco", async () => {
-    for (const valorCents of [null, 0, -100, 1.5, "50.000"]) {
-      const falso = bancoFalso();
-      const desfecho = await recorrenciaDoNegocio(falso.supabase, entrada({ valorCents }));
-      expect(desfecho).toEqual({ estado: "ignorado", motivo: "sem_valor_valido" });
-      expect(falso.escritas).toHaveLength(0);
+  it("undeclared amounts create no template and incur no database read", async () => {
+    for (const valueCents of [null, 0, -100, 1.5, "50.000"]) {
+      const fakeLocal6 = databaseFake();
+      const outcomeLocal5 = await recorrenciaDoNegocio(fakeLocal6.supabase, input({ valorCents: valueCents }));
+      expect(outcomeLocal5).toEqual({ estado: "ignorado", motivo: "sem_valor_valido" });
+      expect(fakeLocal6.escritas).toHaveLength(0);
     }
   });
 
-  it("sem o módulo financeiro instalado, não grava receita que ninguém veria", async () => {
-    const falso = bancoFalso({ moduloLigado: false });
+  it("missing finance module prevents invisible revenue records", async () => {
+    const fakeLocal7 = databaseFake({ moduloLigado: false });
 
-    const desfecho = await recorrenciaDoNegocio(falso.supabase, entrada());
+    const outcomeLocal6 = await recorrenciaDoNegocio(fakeLocal7.supabase, input());
 
-    expect(desfecho).toEqual({
+    expect(outcomeLocal6).toEqual({
       estado: "ignorado",
       motivo: "modulo_financeiro_nao_instalado",
     });
-    expect(falso.escritas).toHaveLength(0);
+    expect(fakeLocal7.escritas).toHaveLength(0);
   });
 
-  it("sem conta ativa na organização não há onde o dinheiro cair: ignorado, sem inventar conta", async () => {
-    const falso = bancoFalso({ contas: [] });
+  it("no active organization account means ignored, without inventing accounts", async () => {
+    const fakeLocal8 = databaseFake({ contas: [] });
 
-    const desfecho = await recorrenciaDoNegocio(falso.supabase, entrada());
+    const outcomeLocal7 = await recorrenciaDoNegocio(fakeLocal8.supabase, input());
 
-    expect(desfecho).toEqual({ estado: "ignorado", motivo: "sem_conta_financeira" });
-    expect(falso.escritas).toHaveLength(0);
+    expect(outcomeLocal7).toEqual({ estado: "ignorado", motivo: "sem_conta_financeira" });
+    expect(fakeLocal8.escritas).toHaveLength(0);
   });
 
-  it("falha de escrita vira `falhou`, nunca exceção para a rota", async () => {
-    const falso = bancoFalso({ falhaInsert: { message: "permissão negada" } });
+  it("write failures return falhou, never route exceptions", async () => {
+    const fakeLocal9 = databaseFake({ falhaInsert: { message: "permissão negada" } });
 
-    const desfecho = await recorrenciaDoNegocio(falso.supabase, entrada());
+    const outcomeLocal8 = await recorrenciaDoNegocio(fakeLocal9.supabase, input());
 
-    expect(desfecho).toMatchObject({ estado: "falhou" });
+    expect(outcomeLocal8).toMatchObject({ estado: "falhou" });
   });
 });
 
 describe("desativaRecorrenciaDoNegocio", () => {
-  it("desativa o molde DAQUELE negócio — e o filtro carrega a organização", async () => {
-    const falso = bancoFalso({ desativados: [{ id: MOLDE }] });
+  it("disables THAT deal's template with organization filter", async () => {
+    const fakeLocal10 = databaseFake({ desativados: [{ id: TEMPLATE }] });
 
-    const desfecho = await desativaRecorrenciaDoNegocio(falso.supabase, {
+    const outcomeLocal9 = await desativaRecorrenciaDoNegocio(fakeLocal10.supabase, {
       organizationId: ORG,
       leadId: LEAD,
     });
 
-    expect(desfecho).toEqual({ estado: "desativado", recorrenciaId: MOLDE });
-    expect(falso.atualizacoes).toHaveLength(1);
-    const [atualizacao] = falso.atualizacoes;
-    expect(atualizacao).toMatchObject({
+    expect(outcomeLocal9).toEqual({ estado: "desativado", recorrenciaId: TEMPLATE });
+    expect(fakeLocal10.atualizacoes).toHaveLength(1);
+    const [updateLocal] = fakeLocal10.atualizacoes;
+    expect(updateLocal).toMatchObject({
       tabela: "recurring_entries",
       dados: { is_active: false, desativada_pela_perda: true },
       filtros: { organization_id: ORG, crm_lead_id: LEAD, is_active: true },
     });
   });
 
-  it("negócio sem molde (ou perdido de novo) é no-op, não erro", async () => {
-    const falso = bancoFalso({ desativados: [] });
+  it("missing templates and repeated losses are no-ops", async () => {
+    const fakeLocal11 = databaseFake({ desativados: [] });
 
-    const desfecho = await desativaRecorrenciaDoNegocio(falso.supabase, {
+    const outcomeLocal10 = await desativaRecorrenciaDoNegocio(fakeLocal11.supabase, {
       organizationId: ORG,
       leadId: LEAD,
     });
 
-    expect(desfecho).toEqual({ estado: "nada_a_desativar" });
+    expect(outcomeLocal10).toEqual({ estado: "nada_a_desativar" });
   });
 
-  it("falha no UPDATE vira `falhou`, nunca exceção", async () => {
-    const falso = bancoFalso({ falhaUpdate: { message: "conexão caiu" } });
+  it("UPDATE failure returns falhou without throwing", async () => {
+    const fakeLocal12 = databaseFake({ falhaUpdate: { message: "conexão caiu" } });
 
-    const desfecho = await desativaRecorrenciaDoNegocio(falso.supabase, {
+    const outcomeLocal11 = await desativaRecorrenciaDoNegocio(fakeLocal12.supabase, {
       organizationId: ORG,
       leadId: LEAD,
     });
 
-    expect(desfecho).toMatchObject({ estado: "falhou" });
+    expect(outcomeLocal11).toMatchObject({ estado: "falhou" });
   });
 });

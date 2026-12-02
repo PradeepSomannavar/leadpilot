@@ -8,7 +8,7 @@ import { ToolPicker } from "@/app/app/ai/agents/[id]/_components/ToolPicker";
 const api = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 
-const BUSCA = {
+const SEARCH = {
   id: "crm_search_contacts",
   description: "Busca contatos.",
   category: "read",
@@ -27,7 +27,7 @@ let client: QueryClient;
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   api.get.mockResolvedValue({
-    data: { tools: [BUSCA], desligadas_pela_organizacao: ["crm_draft_proposal"] },
+    data: { tools: [SEARCH], desligadas_pela_organizacao: ["crm_draft_proposal"] },
   });
 });
 afterEach(() => {
@@ -35,7 +35,7 @@ afterEach(() => {
   client.clear();
 });
 
-function abrir(value: string[]) {
+function open(value: string[]) {
   return render(
     <IdiomaProvider locale="pt-BR">
       <QueryClientProvider client={client}>
@@ -45,9 +45,9 @@ function abrir(value: string[]) {
   );
 }
 
-describe("ToolPicker — capacidade desligada pela organização", () => {
-  it("não chama de 'não existe mais' e diz onde se liga", async () => {
-    abrir(["crm_search_contacts", "crm_draft_proposal"]);
+describe("ToolPicker — capacity turned off by organization", () => {
+  it("it doesn't call it 'no longer exists' and says where it connects", async () => {
+    open(["crm_search_contacts", "crm_draft_proposal"]);
     await waitFor(() => expect(screen.getByTestId("capacidades-desligadas-pela-organizacao")).toBeTruthy());
     expect(screen.queryByTestId("capacidades-orfas")).toBeNull();
     expect(screen.getByTestId("capacidades-desligadas-pela-organizacao").textContent).toContain(
@@ -55,8 +55,8 @@ describe("ToolPicker — capacidade desligada pela organização", () => {
     );
   });
 
-  it("capacidade que o servidor não conhece continua sendo órfã (controle)", async () => {
-    abrir(["crm_search_contacts", "crm_que_nao_existe"]);
+  it("capacity that the server does not know about continues to be orphaned (control)", async () => {
+    open(["crm_search_contacts", "crm_que_nao_existe"]);
     await waitFor(() => expect(screen.getByTestId("capacidades-orfas")).toBeTruthy());
     expect(screen.queryByTestId("capacidades-desligadas-pela-organizacao")).toBeNull();
   });

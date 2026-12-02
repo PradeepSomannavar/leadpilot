@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock(import("@/hooks/auth/AuthProvider"), async (original) => ({
   ...(await original()),
-  // Só a moeda e o país interessam aqui; o resto da organização ativa não é lido por estas telas.
+
   useActiveOrg: () => h.org as unknown as ActiveOrg | null,
   useMoedaDaOrgAtiva: () => h.org?.currency ?? null,
   usePaisDaOrgAtiva: () => h.org?.country ?? null,
@@ -35,7 +35,7 @@ import { exemploDoCampoDeMoeda, lerCampoDeMoeda, semAMoeda, valorDoCampoDeMoeda 
 import type { ActiveOrg } from "@/lib/auth/types";
 
 beforeAll(() => {
-  // Radix Select usa pointer capture e scrollIntoView; o jsdom não tem nenhum dos dois.
+
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.setPointerCapture ??= () => {};
   Element.prototype.releasePointerCapture ??= () => {};
@@ -51,105 +51,105 @@ beforeEach(() => {
   h.org = { currency: "EUR", country: "PT" };
 });
 
-/** O espaço do `Intl` (fino, inseparável) vira espaço comum — a comparação é do texto, não do caractere. */
-const plano = (s: string | null | undefined) => (s ?? "").replace(/[  ]/g, " ");
 
-// ─── 1. O campo de moeda ─────────────────────────────────────────────────────────────────────────────
+const plan = (s: string | null | undefined) => (s ?? "").replace(/[  ]/g, " ");
 
-describe("1. o campo de moeda segue a moeda da organização", () => {
-  it("em real, o valor e o exemplo saem exatamente como antes (o `Intl` pt-BR)", () => {
-    const antes = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-    expect(valorDoCampoDeMoeda(1250.5, "BRL")).toBe(antes.format(1250.5));
-    expect(exemploDoCampoDeMoeda("BRL")).toBe(antes.format(0));
+
+
+describe("1. the currency field follows the organization's currency", () => {
+  it("in real, the value and the example come out exactly as before (the `Intl` pt-BR)", () => {
+    const before = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+    expect(valorDoCampoDeMoeda(1250.5, "BRL")).toBe(before.format(1250.5));
+    expect(exemploDoCampoDeMoeda("BRL")).toBe(before.format(0));
     expect(lerCampoDeMoeda("R$ 1.250,50", "BRL")).toBe(125050);
     expect(lerCampoDeMoeda("r$1250,5", "BRL")).toBe(125050);
   });
 
-  it("⭐ em dólar, `$1,300.00` são mil e trezentos e `$1.30` é um e trinta", () => {
+  it("⭐ in dollars, `$1,300.00` is one thousand three hundred and `$1.30` is one thirty", () => {
     expect(lerCampoDeMoeda("$1,300.00", "USD")).toBe(130000);
     expect(lerCampoDeMoeda("1,300", "USD")).toBe(130000);
     expect(lerCampoDeMoeda("$1.30", "USD")).toBe(130);
   });
 
-  it("em euro, escreve o valor em euro e lê o que se digita, com ou sem o símbolo", () => {
-    expect(plano(valorDoCampoDeMoeda(1250.5, "EUR"))).toContain("€");
-    expect(plano(valorDoCampoDeMoeda(1250.5, "EUR"))).not.toContain("R$");
+  it("in euro, writes the amount in euro and reads what you type, with or without the symbol", () => {
+    expect(plan(valorDoCampoDeMoeda(1250.5, "EUR"))).toContain("€");
+    expect(plan(valorDoCampoDeMoeda(1250.5, "EUR"))).not.toContain("R$");
     expect(lerCampoDeMoeda("1 300,25 €", "EUR")).toBe(130025);
     expect(lerCampoDeMoeda("EUR 12", "EUR")).toBe(1200);
     expect(lerCampoDeMoeda("12abc", "EUR")).toBeNull();
     expect(semAMoeda(" € ", "EUR")).toBe("");
   });
 
-  it("no editor de campos, numa organização em euro: exemplo, valor e leitura em euro", () => {
+  it("in the field editor, in a euro organization: example, value and reading in euro", () => {
     const mudancas: Array<Record<string, unknown>> = [];
-    const campos = [{ key: "orcamento", label: "Budget", type: "currency" as const }];
-    const { rerender } = render(<CustomFieldsEditor fields={campos} value={{}} onChange={(v) => mudancas.push(v)} mode="lead" />);
-    const campo = screen.getByLabelText("Budget") as HTMLInputElement;
-    expect(plano(campo.placeholder)).toBe(plano(exemploDoCampoDeMoeda("EUR")));
-    expect(campo.placeholder).not.toContain("R$");
+    const fields = [{ key: "orcamento", label: "Budget", type: "currency" as const }];
+    const { rerender } = render(<CustomFieldsEditor fields={fields} value={{}} onChange={(v) => mudancas.push(v)} mode="lead" />);
+    const field = screen.getByLabelText("Budget") as HTMLInputElement;
+    expect(plan(field.placeholder)).toBe(plan(exemploDoCampoDeMoeda("EUR")));
+    expect(field.placeholder).not.toContain("R$");
 
-    fireEvent.change(campo, { target: { value: "1 300,25 €" } });
-    fireEvent.blur(campo);
+    fireEvent.change(field, { target: { value: "1 300,25 €" } });
+    fireEvent.blur(field);
     expect(mudancas.at(-1)).toEqual({ orcamento: 1300.25 });
 
-    rerender(<CustomFieldsEditor fields={campos} value={{ orcamento: 1250.5 }} onChange={(v) => mudancas.push(v)} mode="lead" />);
-    expect(plano((screen.getByLabelText("Budget") as HTMLInputElement).value)).toBe(plano(valorDoCampoDeMoeda(1250.5, "EUR")));
+    rerender(<CustomFieldsEditor fields={fields} value={{ orcamento: 1250.5 }} onChange={(v) => mudancas.push(v)} mode="lead" />);
+    expect(plan((screen.getByLabelText("Budget") as HTMLInputElement).value)).toBe(plan(valorDoCampoDeMoeda(1250.5, "EUR")));
   });
 
-  it("no editor, só o símbolo apaga o campo, e texto que não é número não grava nada", () => {
+  it("In the editor, only the symbol erases the field, and text that is not a number does not record anything", () => {
     const mudancas: Array<Record<string, unknown>> = [];
-    const campos = [{ key: "orcamento", label: "Budget", type: "currency" as const }];
-    render(<CustomFieldsEditor fields={campos} value={{ orcamento: 10 }} onChange={(v) => mudancas.push(v)} mode="lead" />);
-    const campo = screen.getByLabelText("Budget");
-    fireEvent.change(campo, { target: { value: "abc" } });
-    fireEvent.blur(campo);
+    const fields = [{ key: "orcamento", label: "Budget", type: "currency" as const }];
+    render(<CustomFieldsEditor fields={fields} value={{ orcamento: 10 }} onChange={(v) => mudancas.push(v)} mode="lead" />);
+    const field = screen.getByLabelText("Budget");
+    fireEvent.change(field, { target: { value: "abc" } });
+    fireEvent.blur(field);
     expect(mudancas).toEqual([]);
-    fireEvent.change(campo, { target: { value: "€" } });
-    fireEvent.blur(campo);
+    fireEvent.change(field, { target: { value: "€" } });
+    fireEvent.blur(field);
     expect(mudancas.at(-1)).toEqual({ orcamento: null });
   });
 
-  it("no diálogo dos campos obrigatórios, em euro: o exemplo e o valor que vai para o funil", () => {
-    const confirmados: Array<{ customFields: Record<string, unknown> }> = [];
+  it("in the mandatory fields dialog, in euros: the example and the value that goes into the funnel", () => {
+    const confirmed: Array<{ customFields: Record<string, unknown> }> = [];
     render(
       <CamposObrigatoriosDialog
         open
         onOpenChange={() => {}}
         recusa={{ args: {} as never, faltando: [{ chave: "orcamento", rotulo: "Budget", tipo: "currency" }] }}
-        onConfirmar={(v) => confirmados.push(v)}
+        onConfirmar={(v) => confirmed.push(v)}
       />,
     );
-    const exemplo = plano(exemploDoCampoDeMoeda("EUR", 1250));
-    const campo = screen.getByPlaceholderText((_, el) => plano(el?.getAttribute("placeholder")) === exemplo);
-    fireEvent.change(campo, { target: { value: "1 300,25 €" } });
+    const exemplo = plan(exemploDoCampoDeMoeda("EUR", 1250));
+    const field = screen.getByPlaceholderText((_, el) => plan(el?.getAttribute("placeholder")) === exemplo);
+    fireEvent.change(field, { target: { value: "1 300,25 €" } });
     fireEvent.click(screen.getByRole("button", { name: "Move now" }));
-    expect(confirmados).toEqual([{ customFields: { orcamento: 1300.25 } }]);
+    expect(confirmed).toEqual([{ customFields: { orcamento: 1300.25 } }]);
   });
 
-  it("nas Configurações › Funis, o tipo diz a moeda da organização — e em real, o « Moeda (BRL) » de antes", () => {
-    const funil = {
+  it("in Settings › Funnels, the type says the organization's currency — and in real, the « Currency (BRL) » from before", () => {
+    const pipeline = {
       id: "11111111-1111-4111-8111-111111111111",
       name: "Sales",
       slug: "vendas",
       vocabulary: {},
       settings: { fields: [{ key: "orcamento", label: "Budget", type: "currency" }] },
     } as unknown as PipelineRow;
-    // O editor do funil monta sob demanda (#3176): abre-se pelo botão, como quem configura.
-    const abrirEditor = () =>
+
+    const openEditor = () =>
       fireEvent.click(screen.getByRole("button", { name: "Edit this pipeline's vocabulary and fields" }));
-    const { unmount } = render(<PipelinesClient pipelines={[funil]} podeEditarConfig />);
-    abrirEditor();
+    const { unmount } = render(<PipelinesClient pipelines={[pipeline]} podeEditarConfig />);
+    openEditor();
     expect(screen.getAllByText("Currency (EUR)").length).toBeGreaterThan(0);
     expect(screen.queryByText(/BRL/)).toBeNull();
     unmount();
 
     h.org = { currency: "BRL", country: null };
-    render(<PipelinesClient pipelines={[funil]} podeEditarConfig />);
-    abrirEditor();
+    render(<PipelinesClient pipelines={[pipeline]} podeEditarConfig />);
+    openEditor();
     expect(screen.getAllByText("Currency (BRL)").length).toBeGreaterThan(0);
   });
 
-  it("ao cadastrar um campo vindo da captação, o tipo moeda é o da organização", () => {
+  it("When registering a field coming from capture, the currency type is that of the organization", () => {
     render(<CadastrarCampo chave="orcamento" valor={1250} tipoInicial="currency" cadastrar={async () => true} />);
     fireEvent.click(screen.getByRole("button", { name: "Add as a lead field" }));
     expect(screen.getAllByText("Currency (EUR)").length).toBeGreaterThan(0);
@@ -157,46 +157,46 @@ describe("1. o campo de moeda segue a moeda da organização", () => {
   });
 });
 
-// ─── 2. O papel no convite ───────────────────────────────────────────────────────────────────────────
 
-describe("2. o convite de equipe diz o papel pelo nome", () => {
-  const MARCA = { nome: "Vendas Turbo", logoUrl: null, accent: "#2f6f4e", accentFg: "#ffffff", origens: { nome: "banco", cor: "banco" } } as const;
 
-  it("« Atendente », não « agent » — no HTML e no texto", () => {
+describe("2. the team invite says the role by name", () => {
+  const BRAND = { nome: "Vendas Turbo", logoUrl: null, accent: "#2f6f4e", accentFg: "#ffffff", origens: { nome: "banco", cor: "banco" } } as const;
+
+  it("« Attendee », not « agent » — in HTML and text", () => {
     const { html, text } = buildInviteEmail({
       inviterName: "Ana",
       orgName: "Clínica Bem Viver",
       acceptUrl: "https://x/y",
       role: "agent",
       expiresAt: new Date("2026-10-28T12:00:00.000Z"),
-      marca: MARCA,
+      marca: BRAND,
     });
     expect(html).toContain("<strong>Agent</strong>");
     expect(html).not.toContain(">agent<");
     expect(text.split("\n")[0]).toBe("You've been invited to Clínica Bem Viver as Agent on Vendas Turbo.");
   });
 
-  it("papel desconhecido continua aparecendo pelo código: nunca some", () => {
+  it("unknown paper keeps appearing in the code: it never disappears", () => {
     const { html } = buildInviteEmail({
       inviterName: "Ana",
       orgName: "Clínica Bem Viver",
       acceptUrl: "https://x/y",
       role: "papel-novo",
       expiresAt: new Date("2026-10-28T12:00:00.000Z"),
-      marca: MARCA,
+      marca: BRAND,
     });
     expect(html).toContain("<strong>papel-novo</strong>");
   });
 });
 
-// ─── 3. O telefone de exemplo ────────────────────────────────────────────────────────────────────────
+
 
 function Exemplo() {
   return <span data-testid="exemplo">{useTelefoneExemplo()}</span>;
 }
 
-describe("3. o exemplo de telefone é do país da organização", () => {
-  it("Portugal, e o Brasil quando a organização não diz o país", () => {
+describe("3. the telephone example is from the organization's country", () => {
+  it("Portugal, and Brazil when the organization does not say the country", () => {
     const { unmount } = render(<Exemplo />);
     expect(screen.getByTestId("exemplo").textContent).toBe("+351912345678");
     unmount();
@@ -205,36 +205,36 @@ describe("3. o exemplo de telefone é do país da organização", () => {
     expect(screen.getByTestId("exemplo").textContent).toBe("+5511999998888");
   });
 
-  it("o pareamento por código usa o exemplo que a página entrega — o onboarding, que não tem o provider", () => {
+  it("pairing by code uses the example that the page delivers — onboarding, which does not have the provider", () => {
     h.org = null;
     render(<PairingOptions sessionId="s1" qr={null} telefoneExemplo="+351912345678" />);
     fireEvent.click(screen.getByRole("button", { name: "Connect by code" }));
     expect(screen.getByRole("textbox").getAttribute("placeholder")).toBe("+351912345678");
   });
 
-  it("nenhuma tela escreve um telefone de exemplo em duro", () => {
-    const RAIZ = join(__dirname, "..", "..");
-    // Cada exceção com o motivo. SÓ ENCOLHE.
-    const EXCECOES: Record<string, string> = {};
+  it("no screen writes an example phone in hard", () => {
+    const ROOT = join(__dirname, "..", "..");
+
+    const EXCEPTIONS: Record<string, string> = {};
     const achados: string[] = [];
-    const visita = (dir: string) => {
-      for (const nome of readdirSync(dir)) {
-        if (nome === "node_modules" || nome.startsWith(".")) continue;
-        const caminho = join(dir, nome);
-        if (statSync(caminho).isDirectory()) visita(caminho);
-        else if (/\.tsx$/.test(nome) && !/\.test\.tsx$/.test(nome)) {
-          const rel = relative(RAIZ, caminho).split(sep).join("/");
-          if (EXCECOES[rel]) continue;
-          readFileSync(caminho, "utf8")
+    const visit = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        if (name === "node_modules" || name.startsWith(".")) continue;
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) visit(path);
+        else if (/\.tsx$/.test(name) && !/\.test\.tsx$/.test(name)) {
+          const rel = relative(ROOT, path).split(sep).join("/");
+          if (EXCEPTIONS[rel]) continue;
+          readFileSync(path, "utf8")
             .split("\n")
-            .forEach((linha, i) => {
-              const telefone = /placeholder=\{?["'`]\+\d/.test(linha) || /placeholder=\{?["'`]55\d{8,}/.test(linha);
-              if (telefone) achados.push(`${rel}:${i + 1} → ${linha.trim().slice(0, 80)}`);
+            .forEach((row, i) => {
+              const phone = /placeholder=\{?["'`]\+\d/.test(row) || /placeholder=\{?["'`]55\d{8,}/.test(row);
+              if (phone) achados.push(`${rel}:${i + 1} → ${row.trim().slice(0, 80)}`);
             });
         }
       }
     };
-    for (const area of ["app", "components"]) visita(join(RAIZ, area));
+    for (const area of ["app", "components"]) visit(join(ROOT, area));
     expect(achados, "telefone de exemplo em duro: use `useTelefoneExemplo()` (ou o `perfil.telefoneExemplo`)").toEqual([]);
   });
 });

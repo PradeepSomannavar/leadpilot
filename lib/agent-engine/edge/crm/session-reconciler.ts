@@ -1,7 +1,4 @@
-/**
- * Watchdog de sessão (Fase 4A-2) — o pedaço do Vendaval que ficou de fora do
- * porte e cuja falta causou o incidente real das mensagens presas:
- */
+
 import type pg from 'pg';
 
 import { canonicalWahaExternalId, chatIdFromWaMessageId, parseWahaMessageId, wahaEchoExternalIds } from '@/lib/waha/message-id';
@@ -14,13 +11,13 @@ import type { Logger } from '../../obs/logger';
 export interface WatchdogConfig {
   wahaBaseUrl: string;
   wahaApiKey: string;
-  /** intervalo do tick (knob WATCHDOG_INTERVAL_MS) */
+
   intervalMs: number;
-  /** idade mínima de uma queued para redrive — evita corrida com o insert do handler */
+
   redriveMinAgeMs: number;
-  /** teto de redrives por tick (anti-rajada) */
+
   redriveBatchSize: number;
-  /** espaçamento entre redrives (base + jitter) */
+
   redriveSpacingMs: number;
 }
 
@@ -29,7 +26,7 @@ interface WahaSession {
   status: string;
 }
 
-/** Só STOPPED: a credencial no disco ainda vale e o start a reaproveita. */
+
 export function deveRetomarSessao(status: string): boolean {
   return status.toUpperCase() === 'STOPPED';
 }
@@ -45,7 +42,7 @@ async function startWahaSession(cfg: WatchdogConfig, name: string): Promise<bool
         signal: AbortSignal.timeout(15_000),
       },
     );
-    // 422/409 = já está subindo ou WORKING — o efeito que queremos.
+
     return res.ok || res.status === 422 || res.status === 409;
   } catch {
     return false;
@@ -66,7 +63,7 @@ async function fetchWahaSessions(cfg: WatchdogConfig): Promise<WahaSession[] | n
   }
 }
 
-/** Corrige o espelho channel_sessions para o status REAL do WAHA e retoma STOPPED. */
+
 export async function reconcileSessions(
   pool: pg.Pool,
   cfg: WatchdogConfig,
@@ -83,17 +80,17 @@ export async function reconcileSessions(
   for (const s of sessions) {
     if (signal?.aborted) break;
     const wahaStatus = (s.status ?? '').toUpperCase();
-    // Arquivada não é nossa: a exclusão desloga o aparelho. Uma sessão STOPPED
-    // órfã no transporte não pode voltar a receber mensagem num canal que a UI …
-    const { rows: nossas } = await pool.query<{ id: string; status: string }>(
-      // `to_jsonb(cs) ->> 'archived_at'` em vez de `cs.archived_at`, como em
-      // `agent/followup-turn.ts:254` e pelo mesmo motivo:
+
+
+    const { rows: ourItems } = await pool.query<{ id: string; status: string }>(
+
+
       `select cs.id, cs.status from channel_sessions cs
        where cs.waha_session_name = $1 and to_jsonb(cs) ->> 'archived_at' is null`,
       [s.name],
     );
     if (signal?.aborted) break;
-    if (nossas.length === 0) continue;
+    if (ourItems.length === 0) continue;
 
     let nextStatus = wahaStatus;
     if (deveRetomarSessao(wahaStatus)) {
@@ -107,13 +104,13 @@ export async function reconcileSessions(
       }
     }
 
-    // ZERO LINHAS PARA ESCREVER NÃO É UMA ESCRITA (#3695). O `where` abaixo já
-    // traz `status is distinct from $2`, então o banco devolvia 0 linhas — mas a …
 
-    if (nossas.every((nossa) => nossa.status === nextStatus)) continue;
 
-    // Sem guarda de parada aqui: o start acima pode já ter religado a sessão, e
-    // parar agora deixaria o transporte STARTING com o espelho ainda STOPPED. …
+
+    if (ourItems.every((ours) => ours.status === nextStatus)) continue;
+
+
+
     const { rows } = await pool.query<{ id: string; status: string }>(
       `update channel_sessions
           set status = $2, updated_at = now()
@@ -138,9 +135,9 @@ export async function reconcileSessions(
 interface QueuedRow {
   id: string;
   organization_id: string;
-  /** A limpeza do eco só procura na conversa da própria mensagem. */
+
   conversation_id: string;
-  /** Ficha da mensagem: a regra do telefone extra parte dela. */
+
   contact_id: string | null;
   body: string | null;
   waha_session_name: string;
@@ -151,13 +148,10 @@ interface QueuedRow {
   group_chat_id: string | null;
 }
 
-/**
- * chatId do WAHA a partir da identidade do contato — MESMA REGRA de
- * `resolveWahaChatId` (lib/waha/send.ts), e as duas precisam continuar iguais …
- */
-function chatIdOf(m: QueuedRow, ultimoRecebido: string | null): string | null {
+
+function chatIdOf(m: QueuedRow, lastReceived: string | null): string | null {
   if (m.is_group && m.group_chat_id) return m.group_chat_id;
-  if (ultimoRecebido) return ultimoRecebido;
+  if (lastReceived) return lastReceived;
   if (m.wa_lid) return `${m.wa_lid}@lid`;
   if (m.wa_identity?.startsWith('lid:')) return `${m.wa_identity.slice(4)}@lid`;
   if (m.wa_identity?.startsWith('phone:+')) return `${m.wa_identity.slice(7)}@c.us`;
@@ -165,11 +159,8 @@ function chatIdOf(m: QueuedRow, ultimoRecebido: string | null): string | null {
   return null;
 }
 
-/**
- * O chat da última mensagem RECEBIDA da conversa, quando a ficha tem telefone
- * extra.
- */
-async function ultimaRecebidaDaFicha(
+
+async function lastContactInbound(
   pool: pg.Pool,
   m: QueuedRow,
   log: Logger,
@@ -182,7 +173,7 @@ async function ultimaRecebidaDaFicha(
       [m.organization_id, m.contact_id],
     );
     if (extras.length === 0) return null;
-    const { rows: recebidas } = await pool.query<{ external_id: string | null }>(
+    const { rows: receivedItems } = await pool.query<{ external_id: string | null }>(
       `select external_id from messages
        where organization_id = $1 and conversation_id = $2
          and direction = 'inbound' and external_id is not null
@@ -190,13 +181,13 @@ async function ultimaRecebidaDaFicha(
        limit 1`,
       [m.organization_id, m.conversation_id],
     );
-    const externalId = recebidas[0]?.external_id;
+    const externalId = receivedItems[0]?.external_id;
     if (!externalId) return null;
     const chat = chatIndividualDaMensagem(chatIdFromWaMessageId(externalId));
     if (!chat) return null;
     return chatSegueNaFicha(chat, [m.phone_number, ...extras.map((e) => e.phone_number)]) ? chat : null;
   } catch (err) {
-    // Só a organização no log: o chat e o contato carregam telefone.
+
     log.warn('watchdog: endereço da última recebida indisponível; segue pela regra de hoje', {
       organization_id: m.organization_id,
       error: (err instanceof Error ? err.message : String(err)).slice(0, 120),
@@ -205,13 +196,13 @@ async function ultimaRecebidaDaFicha(
   }
 }
 
-/** Marca `sent` a mensagem que o WAHA acabou de aceitar. */
+
 async function markRedriveSent(
   pool: pg.Pool,
   m: QueuedRow,
   externalId: string | null,
 ): Promise<boolean> {
-  const canonico = externalId === null ? null : canonicalWahaExternalId(externalId);
+  const canonical = externalId === null ? null : canonicalWahaExternalId(externalId);
   try {
     await pool.query(
       `update messages
@@ -219,7 +210,7 @@ async function markRedriveSent(
            external_id = coalesce($2, external_id),
            metadata = metadata || '{"redrive":"watchdog"}'::jsonb
        where id = $1 and organization_id = $3 and status = 'queued'`,
-      [m.id, canonico, m.organization_id],
+      [m.id, canonical, m.organization_id],
     );
     return false;
   } catch (err) {
@@ -235,7 +226,7 @@ async function markRedriveSent(
   }
 }
 
-/** Apaga a linha que o webhook criou para o eco desta mensagem reenviada. */
+
 async function removeRedriveEcho(
   pool: pg.Pool,
   m: QueuedRow,
@@ -261,7 +252,7 @@ async function removeRedriveEcho(
   }
 }
 
-/** Grava o id que o eco ocupava, agora que o eco saiu. */
+
 async function stampExternalIdAfterEcho(
   pool: pg.Pool,
   m: QueuedRow,
@@ -282,7 +273,7 @@ async function stampExternalIdAfterEcho(
   }
 }
 
-/** Reenvia mensagens AI presas em queued com sessão WORKING. */
+
 export async function redriveQueued(
   pool: pg.Pool,
   cfg: WatchdogConfig,
@@ -318,9 +309,9 @@ export async function redriveQueued(
     [cfg.redriveMinAgeMs, cfg.redriveBatchSize],
   );
 
-  // As que este resgate NÃO alcança. Não são reenviadas daqui — enviar em dobro
-  // é pior que não enviar, e este processo não tem como saber se o outro …
-  const { rows: foraDoAlcance } = await pool.query<{ n: string }>(
+
+
+  const { rows: outOfScope } = await pool.query<{ n: string }>(
     `select count(*)::text as n
      from messages m
      join channel_sessions s on s.id = m.channel_session_id
@@ -330,28 +321,28 @@ export async function redriveQueued(
        and m.created_at < now() - make_interval(secs => $1 / 1000.0)`,
     [cfg.redriveMinAgeMs],
   );
-  const presas = Number(foraDoAlcance[0]?.n ?? '0');
-  if (presas > 0) {
+  const stuck = Number(outOfScope[0]?.n ?? '0');
+  if (stuck > 0) {
     log.warn('watchdog: mensagens presas em canal que este resgate não alcança', {
-      quantidade: presas,
+      quantidade: stuck,
     });
   }
 
   let sent = 0;
   for (const m of rows) {
-    // PARA ENTRE itens (#2823): o shutdown não pode herdar o lote inteiro, mas
-    // também não se vira contra quem já saiu — quem está em voo termina e grava …
+
+
     if (signal?.aborted) break;
-    const chatId = chatIdOf(m, await ultimaRecebidaDaFicha(pool, m, log));
+    const chatId = chatIdOf(m, await lastContactInbound(pool, m, log));
     if (chatId === null || m.body === null) {
       log.warn('watchdog: queued sem destino/corpo — pulada', { message_id: m.id });
       continue;
     }
-    // `jaSaiu` separa os dois desfechos que o `catch` de baixo confundia:
-    let jaSaiu = false;
+
+    let alreadySent = false;
     try {
-      // A lista pode mudar enquanto a mensagem espera ou entre itens do lote.
-      const { rows: acesso } = await pool.query<{ metadata: unknown; phone_number: string | null; operante: boolean }>(
+
+      const { rows: access } = await pool.query<{ metadata: unknown; phone_number: string | null; operante: boolean }>(
         `select s.metadata, c.phone_number, public.fn_org_operante(m.organization_id) as operante
          from messages m
          join channel_sessions s on s.id = m.channel_session_id and s.organization_id = m.organization_id
@@ -359,14 +350,14 @@ export async function redriveQueued(
          where m.id = $1 and m.organization_id = $2 and m.status = 'queued'`,
         [m.id, m.organization_id],
       );
-      // ABORT DURANTE a espera de elegibilidade (#2823): a releitura terminou e
-      // NADA foi enviado ainda, então parar aqui não larga envio no meio — é a …
+
+
       if (signal?.aborted) break;
-      const atual = acesso[0];
-      if (!atual) continue;
-      // Organização parada não fala: o resgate direto ao WAHA não pode ser a
-      // porta dos fundos da suspensão. Mesmo desfecho que a suspensão grava.
-      if (atual.operante !== true) {
+      const current = access[0];
+      if (!current) continue;
+
+
+      if (current.operante !== true) {
         await pool.query(
           `update messages set status = 'failed', error_code = 'org_suspensa',
              error_message = 'Envio automático bloqueado: a organização está suspensa.'
@@ -376,8 +367,8 @@ export async function redriveQueued(
         log.info('watchdog: reenvio bloqueado — organização não operante', { message_id: m.id });
         continue;
       }
-      // Canal PAUSADO pelo operador: a fila de antes da pausa não sai por aqui.
-      if (canalDesativado(atual.metadata)) {
+
+      if (canalDesativado(current.metadata)) {
         await pool.query(
           `update messages set status = 'failed', error_code = 'channel_disabled',
              error_message = 'Este canal está desativado. Reative-o na Central de Conexões para voltar a enviar.'
@@ -387,7 +378,7 @@ export async function redriveQueued(
         log.info('watchdog: reenvio bloqueado — canal pausado', { message_id: m.id });
         continue;
       }
-      if (preGoLiveAtivo(atual.metadata) && !numeroPodeTestar(atual.phone_number ?? '', lerNumerosDeTeste(atual.metadata))) {
+      if (preGoLiveAtivo(current.metadata) && !numeroPodeTestar(current.phone_number ?? '', lerNumerosDeTeste(current.metadata))) {
         await pool.query(
           `update messages set status = 'failed', error_code = 'pre_go_live',
              error_message = 'Envio automático bloqueado pelo modo de teste do canal.'
@@ -410,37 +401,37 @@ export async function redriveQueued(
         });
         continue;
       }
-      jaSaiu = true;
+      alreadySent = true;
       const data = (await res.json().catch(() => null)) as unknown;
       const externalId = parseWahaMessageId(data);
-      // Daqui em diante a mensagem JÁ SAIU para o cliente. Devolvê-la a `queued`
-      // é o pior desfecho possível:
+
+
       const idTakenByEcho = await markRedriveSent(pool, m, externalId);
       if (externalId !== null) {
-        // O eco desta mensagem pode ter chegado pelo webhook ANTES de a linha
-        // acima gravar o id:
+
+
         await removeRedriveEcho(pool, m, externalId, chatId, log);
         if (idTakenByEcho) await stampExternalIdAfterEcho(pool, m, externalId, log);
       }
       sent += 1;
       log.info('watchdog: mensagem presa reenviada', { message_id: m.id, has_external_id: externalId !== null });
     } catch (err) {
-      const erro = (err instanceof Error ? err.message : String(err)).slice(0, 120);
-      if (jaSaiu) {
-        // O comentário acima promete que a mensagem que já saiu não volta para
-        // `queued`.
+      const error = (err instanceof Error ? err.message : String(err)).slice(0, 120);
+      if (alreadySent) {
+
+
         log.error('watchdog: a mensagem SAIU para o cliente e o banco não registrou — o próximo tick pode reenviar', {
           message_id: m.id,
-          error: erro,
+          error: error,
         });
       } else {
         log.warn('watchdog: redrive com erro transiente — mantida queued', {
           message_id: m.id,
-          error: erro,
+          error: error,
         });
       }
     }
-    // Espaçamento anti-rajada entre reenvios. ABORTÁVEL (#2823):
+
     await new Promise<void>((resolve) => {
       if (signal?.aborted) {
         resolve();
@@ -458,7 +449,7 @@ export async function redriveQueued(
   return sent;
 }
 
-/** Loop do watchdog — reconcilia e redrive a cada tick; erro nunca derruba o worker. */
+
 export async function runSessionWatchdogLoop(
   pool: pg.Pool,
   cfg: WatchdogConfig,
@@ -468,8 +459,8 @@ export async function runSessionWatchdogLoop(
   while (!signal.aborted) {
     try {
       const fixed = await reconcileSessions(pool, cfg, log, signal);
-      // (a) o abort pode ter chegado DURANTE o tick: sem esta linha o redrive
-      // abaixo abriria um lote NOVO com o processo já de saída.
+
+
       if (signal.aborted) break;
       const redriven = await redriveQueued(pool, cfg, log, signal);
       if (fixed + redriven > 0) {
@@ -480,11 +471,11 @@ export async function runSessionWatchdogLoop(
         error: (err instanceof Error ? err.message : String(err)).slice(0, 200),
       });
     }
-    // (a) DEPOIS de cada await e ANTES da espera (#2823): o `addEventListener`
-    // de um signal JÁ abortado nunca dispara (o `abort` aconteceu antes), então …
+
+
     if (signal.aborted) break;
     await new Promise<void>((resolve) => {
-      // O ouvinte é REMOVIDO no fim de cada espera, como no laço do drain:
+
       const finish = (): void => {
         clearTimeout(timer);
         signal.removeEventListener('abort', finish);

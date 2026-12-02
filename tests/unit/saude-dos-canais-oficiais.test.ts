@@ -6,9 +6,9 @@ const zernioCreds = vi.fn(async () => ({
   baseUrl: "https://z.example",
   source: "session" as const,
 }));
-const metaCreds = vi.fn(async () => ({ phoneNumberId: "555", token: "tok" }));
+const goalCreds = vi.fn(async () => ({ phoneNumberId: "555", token: "tok" }));
 
-/** A organização atravessa o seam desde a issue #236. */
+
 const ORG = "00000000-0000-4000-8000-000000000236";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) as never }));
@@ -18,10 +18,10 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
 }));
 vi.mock("@/lib/channels/meta/credentials", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  resolveMetaCreds: (...a: unknown[]) => metaCreds(...(a as [])),
+  resolveMetaCreds: (...a: unknown[]) => goalCreds(...(a as [])),
 }));
 
-function respondeCom(body: unknown, init: { status?: number } = {}) {
+function respondeWith(body: unknown, init: { status?: number } = {}) {
   const status = init.status ?? 200;
   return vi.fn(async () => ({
     ok: status >= 200 && status < 300,
@@ -35,42 +35,42 @@ const fetchOriginal = globalThis.fetch;
 
 beforeEach(() => {
   zernioCreds.mockClear();
-  metaCreds.mockClear();
+  goalCreds.mockClear();
 });
 afterEach(() => {
   globalThis.fetch = fetchOriginal;
 });
 
-describe("canal intermediado", () => {
-  async function saude() {
+describe("intermediated channel", () => {
+  async function health() {
     const { zernioAdapter } = await import("@/lib/channels/adapters/zernio");
     return zernioAdapter.checkHealth!({ organizationId: ORG, sessionRef: "conta-1" });
   }
 
-  const ELO_VIVO = {
+  const ELO_ALIVE = {
     status: "healthy",
     platformConnection: { status: "connected", phoneStatus: "CONNECTED", metaError: null },
   };
 
-  it("elo com a Meta vivo → está de pé", async () => {
-    globalThis.fetch = respondeCom(ELO_VIVO);
-    expect(await saude()).toMatchObject({ reachable: true, status: "WORKING", detail: null });
+  it("link with Meta alive → is standing", async () => {
+    globalThis.fetch = respondeWith(ELO_ALIVE);
+    expect(await health()).toMatchObject({ reachable: true, status: "WORKING", detail: null });
   });
 
-  it("chave recusada → FAILED, que é a falha calada que se procura", async () => {
-    // Token revogado responde 401 e mais nada acontece: nenhum webhook avisa,
-    // nenhuma tela muda. É exatamente o caso que motivou este método.
-    globalThis.fetch = respondeCom({}, { status: 401 });
-    expect(await saude()).toMatchObject({ reachable: true, status: "FAILED" });
+  it("key refused → FAILED, which is the hidden fault that is being looked for", async () => {
+
+
+    globalThis.fetch = respondeWith({}, { status: 401 });
+    expect(await health()).toMatchObject({ reachable: true, status: "FAILED" });
   });
 
-  it("conta que sumiu do lado de lá → STOPPED, não FAILED", async () => {
-    globalThis.fetch = respondeCom({}, { status: 404 });
-    expect(await saude()).toMatchObject({ reachable: true, status: "STOPPED" });
+  it("account that disappeared from there → STOPPED, not FAILED", async () => {
+    globalThis.fetch = respondeWith({}, { status: 404 });
+    expect(await health()).toMatchObject({ reachable: true, status: "STOPPED" });
   });
 
-  it("token VÁLIDO com o número desligado do lado do aparelho → FAILED", async () => {
-    globalThis.fetch = respondeCom({
+  it("VALID token with the number turned off on the device side → FAILED", async () => {
+    globalThis.fetch = respondeWith({
       status: "error",
       platformConnection: {
         status: "disconnected",
@@ -78,200 +78,200 @@ describe("canal intermediado", () => {
         metaError: { code: 100, subcode: 33, message: "Unsupported get request" },
       },
     });
-    const r = await saude();
+    const r = await health();
     expect(r.status).toBe("FAILED");
     expect(r.detail, "o código da Meta é o que diz ao operador o que fazer").toBe("meta_100_33");
   });
 
-  it("o detalhe NÃO carrega a mensagem crua da Meta", async () => {
-    // Ela é longa e às vezes leva identificadores que não têm por que entrar
-    // num aviso que vai para a tela.
-    globalThis.fetch = respondeCom({
+  it("the detail does NOT carry the raw message of the Goal", async () => {
+
+
+    globalThis.fetch = respondeWith({
       platformConnection: {
         status: "disconnected",
         metaError: { code: 100, subcode: 33, message: "objeto 1234567890 do usuário fulano" },
       },
     });
-    expect((await saude()).detail).not.toContain("fulano");
+    expect((await health()).detail).not.toContain("fulano");
   });
 
-  it("sonda inconclusiva é NÃO SEI — jamais 'caiu'", async () => {
-    globalThis.fetch = respondeCom({
+  it("inconclusive probe is I DON'T KNOW — it never 'fell'", async () => {
+    globalThis.fetch = respondeWith({
       status: "warning",
       platformConnection: { status: "unknown", phoneStatus: null, metaError: null },
     });
-    const r = await saude();
+    const r = await health();
     expect(r.reachable, "'não sei' virou queda de canal").toBe(false);
     expect(r.status, "inventou um status que não mediu").toBeNull();
   });
 
-  it("sem o campo do elo, decide pelo veredito geral — e ausência não é má notícia", async () => {
-    // Conta que não é WhatsApp, ou provedor que ainda não publicou a sonda.
-    // Falhar aqui derrubaria canais saudáveis no dia em que a resposta mudasse.
-    globalThis.fetch = respondeCom({ status: "healthy" });
-    expect(await saude()).toMatchObject({ reachable: true, status: "WORKING" });
+  it("without the link field, decides on the general verdict — and absence is not bad news", async () => {
+
+
+    globalThis.fetch = respondeWith({ status: "healthy" });
+    expect(await health()).toMatchObject({ reachable: true, status: "WORKING" });
   });
 
-  it("sem o campo do elo, mas a conta em erro → FAILED", async () => {
-    globalThis.fetch = respondeCom({ status: "error", issues: ["token expiring"] });
-    expect(await saude()).toMatchObject({ reachable: true, status: "FAILED" });
+  it("without the link field, but the account is in error → FAILED", async () => {
+    globalThis.fetch = respondeWith({ status: "error", issues: ["token expiring"] });
+    expect(await health()).toMatchObject({ reachable: true, status: "FAILED" });
   });
 
-  it("rede caída é NÃO SEI, nunca 'canal caído'", async () => {
+  it("fallen network is I DON'T KNOW, never 'dropped channel'", async () => {
     globalThis.fetch = vi.fn(async () => {
       throw new Error("ECONNRESET");
     }) as unknown as typeof fetch;
-    const r = await saude();
+    const r = await health();
     expect(r.reachable, "uma oscilação de rede virou queda de canal").toBe(false);
     expect(r.status, "inventou um status que não mediu").toBeNull();
   });
 
-  it("erro inesperado do provedor também é NÃO SEI", async () => {
-    // 500 do lado deles não diz nada sobre a nossa credencial.
-    globalThis.fetch = respondeCom({}, { status: 503 });
-    expect(await saude()).toMatchObject({ reachable: false, status: null });
+  it("unexpected provider error is also I DON'T KNOW", async () => {
+
+    globalThis.fetch = respondeWith({}, { status: 503 });
+    expect(await health()).toMatchObject({ reachable: false, status: null });
   });
 
-  it("sessão sem credencial não vira alarme de queda", async () => {
+  it("session without credential does not become a fall alarm", async () => {
     zernioCreds.mockResolvedValue(null as never);
-    expect(await saude()).toMatchObject({ reachable: false, status: null });
+    expect(await health()).toMatchObject({ reachable: false, status: null });
   });
 
-  it("pergunta pela CONTA, no caminho de saúde — não varre a lista", async () => {
+  it("asks about the ACCOUNT, on the health path — does not scan the list", async () => {
     zernioCreds.mockResolvedValue({
       accountId: "conta-1",
       apiKey: "chave",
       baseUrl: "https://z.example",
       source: "session",
     } as never);
-    const espia = respondeCom(ELO_VIVO);
+    const espia = respondeWith(ELO_ALIVE);
     globalThis.fetch = espia;
-    await saude();
+    await health();
     const url = String((espia as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]![0]);
     expect(url).toContain("/v1/accounts/conta-1/health");
   });
 });
 
-describe("canal oficial direto", () => {
-  async function saude() {
-    const { metaCloudAdapter } = await import("@/lib/channels/adapters/meta-cloud");
-    return metaCloudAdapter.checkHealth!({ organizationId: ORG, sessionRef: "555" });
+describe("direct official channel", () => {
+  async function health() {
+    const { metaCloudAdapter: goalCloudAdapter } = await import("@/lib/channels/adapters/meta-cloud");
+    return goalCloudAdapter.checkHealth!({ organizationId: ORG, sessionRef: "555" });
   }
 
-  it("número responde → está de pé", async () => {
-    globalThis.fetch = respondeCom({ display_phone_number: "+595..." });
-    expect(await saude()).toEqual({ reachable: true, status: "WORKING", detail: null });
+  it("number responds → is standing", async () => {
+    globalThis.fetch = respondeWith({ display_phone_number: "+595..." });
+    expect(await health()).toEqual({ reachable: true, status: "WORKING", detail: null });
   });
 
-  it("token recusado → FAILED", async () => {
-    globalThis.fetch = respondeCom({}, { status: 401 });
-    expect(await saude()).toMatchObject({ reachable: true, status: "FAILED" });
+  it("token refused → FAILED", async () => {
+    globalThis.fetch = respondeWith({}, { status: 401 });
+    expect(await health()).toMatchObject({ reachable: true, status: "FAILED" });
   });
 
-  it("erro no CORPO com HTTP 200 também é FAILED", async () => {
-    // Comportamento real da Graph: ela devolve 200 com `error` no corpo. Olhar
-    // só o status HTTP deixaria passar justamente o token vencido.
-    globalThis.fetch = respondeCom({ error: { message: "Session has expired", code: 190 } });
-    const r = await saude();
+  it("error in BODY with HTTP 200 is also FAILED", async () => {
+
+
+    globalThis.fetch = respondeWith({ error: { message: "Session has expired", code: 190 } });
+    const r = await health();
     expect(r.status).toBe("FAILED");
     expect(r.detail).toContain("expired");
   });
 
-  it("rede caída é NÃO SEI", async () => {
+  it("fallen network is I DON'T KNOW", async () => {
     globalThis.fetch = vi.fn(async () => {
       throw new Error("ETIMEDOUT");
     }) as unknown as typeof fetch;
-    expect(await saude()).toMatchObject({ reachable: false, status: null });
+    expect(await health()).toMatchObject({ reachable: false, status: null });
   });
 
-  it("sessão sem credencial não vira alarme de queda", async () => {
-    metaCreds.mockResolvedValue(null as never);
-    expect(await saude()).toMatchObject({ reachable: false, status: null });
+  it("session without credential does not become a fall alarm", async () => {
+    goalCreds.mockResolvedValue(null as never);
+    expect(await health()).toMatchObject({ reachable: false, status: null });
   });
 });
 
-describe("a varredura não fecha o que o provedor abriu", () => {
-  let episodioGravado: string | null = null;
-  let resolveu = false;
+describe("the scan does not close what the provider opened", () => {
+  let episodeRecorded: string | null = null;
+  let resolved = false;
 
-  function bancoCom(escalado: string | null) {
-    episodioGravado = null;
-    resolveu = false;
+  function databaseWith(escalado: string | null) {
+    episodeRecorded = null;
+    resolved = false;
     return {
-      from(tabela: string) {
-        if (tabela === "channel_session_health") {
-          const cadeia: Record<string, unknown> = {
-            select: () => cadeia,
-            eq: () => cadeia,
+      from(table: string) {
+        if (table === "channel_session_health") {
+          const chain: Record<string, unknown> = {
+            select: () => chain,
+            eq: () => chain,
             maybeSingle: async () => ({ data: { escalated_status: escalado }, error: null }),
-            upsert: async (linha: Record<string, unknown>) => {
-              episodioGravado = (linha.escalated_status as string | null) ?? null;
+            upsert: async (row: Record<string, unknown>) => {
+              episodeRecorded = (row.escalated_status as string | null) ?? null;
               return { error: null };
             },
           };
-          return cadeia;
+          return chain;
         }
-        const itens: Record<string, unknown> = {
+        const items: Record<string, unknown> = {
           insert: async () => ({ error: null }),
           update: () => {
-            resolveu = true;
-            return itens;
+            resolved = true;
+            return items;
           },
-          eq: () => itens,
+          eq: () => items,
           then: (r: (v: unknown) => void) => Promise.resolve({ error: null }).then(r),
         };
-        return itens;
+        return items;
       },
     } as never;
   }
 
-  const DE_PE = { reachable: true, status: "WORKING", detail: null };
-  const SESSAO = { id: "s-1", organization_id: "org-1", status: "WORKING" };
+  const OF_PE = { reachable: true, status: "WORKING", detail: null };
+  const SESSION = { id: "s-1", organization_id: "org-1", status: "WORKING" };
 
-  it("número suspenso pelo provedor NÃO é dado como resolvido pela varredura", async () => {
-    // O caso que motivou tudo: a conta segue listada, então a varredura vê
-    // "WORKING" — mas ela não mediu o número.
-    const { sincronizarSaudeDaConexao, PREFIXO_EMPURRAO } = await import("@/lib/channels/health");
-    const db = bancoCom(`${PREFIXO_EMPURRAO}FAILED`);
-    const r = await sincronizarSaudeDaConexao(db, SESSAO, DE_PE, "Comercial", "varredura");
+  it("number suspended by the provider is NOT considered resolved by the scan", async () => {
+
+
+    const { sincronizarSaudeDaConexao: syncHealthOfConnection, PREFIXO_EMPURRAO: PREFIX_PUSH } = await import("@/lib/channels/health");
+    const db = databaseWith(`${PREFIX_PUSH}FAILED`);
+    const r = await syncHealthOfConnection(db, SESSION, OF_PE, "Comercial", "varredura");
     expect(r).toBe("sem_mudanca");
-    expect(resolveu, "a varredura fechou um aviso que não podia observar").toBe(false);
+    expect(resolved, "a varredura fechou um aviso que não podia observar").toBe(false);
   });
 
-  it("mas o provedor dizendo que voltou FECHA", async () => {
-    // A autoridade sobre o número é quem abriu. Sem este caso, o aviso viraria
-    // eterno — que é o defeito que o commit anterior existia para consertar.
-    const { sincronizarSaudeDaConexao, PREFIXO_EMPURRAO } = await import("@/lib/channels/health");
-    const db = bancoCom(`${PREFIXO_EMPURRAO}FAILED`);
-    const r = await sincronizarSaudeDaConexao(db, SESSAO, DE_PE, "Comercial", "empurrao");
+  it("but the provider saying he came back CLOSES", async () => {
+
+
+    const { sincronizarSaudeDaConexao: syncHealthOfConnection, PREFIXO_EMPURRAO: PREFIX_PUSH } = await import("@/lib/channels/health");
+    const db = databaseWith(`${PREFIX_PUSH}FAILED`);
+    const r = await syncHealthOfConnection(db, SESSION, OF_PE, "Comercial", "empurrao");
     expect(r).toBe("resolvido");
-    expect(resolveu).toBe(true);
+    expect(resolved).toBe(true);
   });
 
-  it("e a varredura segue fechando o que ela mesma abriu", async () => {
-    // O canal por QR depende disto: lá a varredura É a autoridade.
-    const { sincronizarSaudeDaConexao } = await import("@/lib/channels/health");
-    const db = bancoCom("STOPPED");
-    const r = await sincronizarSaudeDaConexao(db, SESSAO, DE_PE, "Sales", "varredura");
+  it("and the scan continues to close what it itself opened", async () => {
+
+    const { sincronizarSaudeDaConexao: syncHealthOfConnection } = await import("@/lib/channels/health");
+    const db = databaseWith("STOPPED");
+    const r = await syncHealthOfConnection(db, SESSION, OF_PE, "Sales", "varredura");
     expect(r).toBe("resolvido");
   });
 
-  it("o episódio do provedor fica MARCADO — é o que permite distinguir depois", async () => {
-    const { sincronizarSaudeDaConexao, PREFIXO_EMPURRAO } = await import("@/lib/channels/health");
-    const db = bancoCom(null);
-    await sincronizarSaudeDaConexao(
+  it("the provider episode is MARKED — this is what allows you to distinguish later", async () => {
+    const { sincronizarSaudeDaConexao: syncHealthOfConnection, PREFIXO_EMPURRAO: PREFIX_PUSH } = await import("@/lib/channels/health");
+    const db = databaseWith(null);
+    await syncHealthOfConnection(
       db,
-      SESSAO,
+      SESSION,
       { reachable: true, status: "FAILED", detail: null },
       "Comercial",
       "empurrao",
     );
-    expect(episodioGravado).toBe(`${PREFIXO_EMPURRAO}FAILED`);
+    expect(episodeRecorded).toBe(`${PREFIX_PUSH}FAILED`);
   });
 });
 
-describe("o cron enxerga os três canais", () => {
-  it("todo adapter registrado sabe responder pela própria saúde", async () => {
+describe("cron sees the three channels", () => {
+  it("Every registered adapter knows how to respond to their own health", async () => {
     const { getAdapter, CHANNEL_CAPABILITIES } = await import("@/lib/channels");
     const mudos = Object.keys(CHANNEL_CAPABILITIES).filter(
       (p) => typeof getAdapter(p as never).checkHealth !== "function",

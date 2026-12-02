@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let inserido: Record<string, unknown> | null = null;
-let atualizado: Record<string, unknown> | null = null;
-let erroInsert: { message: string } | null = null;
-let linhaTemplate: Record<string, unknown> | null = null;
-let erroSelect: { message: string } | null = null;
+let updated: Record<string, unknown> | null = null;
+let errorInsert: { message: string } | null = null;
+let rowTemplate: Record<string, unknown> | null = null;
+let errorSelect: { message: string } | null = null;
 
 const admin = {
   from() {
@@ -16,22 +16,22 @@ const admin = {
         return {
           select: () => ({
             maybeSingle: async () =>
-              erroInsert ? { data: null, error: erroInsert } : { data: { id: "log-1" }, error: null },
+              errorInsert ? { data: null, error: errorInsert } : { data: { id: "log-1" }, error: null },
           }),
         };
       },
       update(payload: Record<string, unknown>) {
-        atualizado = payload;
+        updated = payload;
         return { eq: async () => ({ error: null }) };
       },
       select() {
-        const cadeia: Record<string, unknown> = {
-          eq: () => cadeia,
-          is: () => cadeia,
+        const chain: Record<string, unknown> = {
+          eq: () => chain,
+          is: () => chain,
           maybeSingle: async () =>
-            erroSelect ? { data: null, error: erroSelect } : { data: linhaTemplate, error: null },
+            errorSelect ? { data: null, error: errorSelect } : { data: rowTemplate, error: null },
         };
-        return cadeia;
+        return chain;
       },
     };
   },
@@ -39,16 +39,16 @@ const admin = {
 
 beforeEach(() => {
   inserido = null;
-  atualizado = null;
-  erroInsert = null;
-  erroSelect = null;
-  linhaTemplate = null;
+  updated = null;
+  errorInsert = null;
+  errorSelect = null;
+  rowTemplate = null;
 });
 
-describe("o arquivo do corpo cru", () => {
-  async function abrir(rawBody: string, headers: Headers) {
-    const { abrirArquivoDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
-    return abrirArquivoDoWebhook(admin, {
+describe("the raw body archive", () => {
+  async function open(rawBody: string, headers: Headers) {
+    const { abrirArquivoDoWebhook: openFileDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
+    return openFileDoWebhook(admin, {
       organizationId: "org-1",
       channelSessionId: "sessao-1",
       provider: "canal-de-teste",
@@ -57,98 +57,98 @@ describe("o arquivo do corpo cru", () => {
     });
   }
 
-  it("grava o corpo CRU, e não só o interpretado", async () => {
-    // O interpretado é o que já se sabe ler. O cru é o que responde a pergunta
-    // que ainda não se sabe fazer — que é a razão de o arquivo existir.
-    await abrir('{"event":"x"}', new Headers());
+  it("records the RAW body, and not just the interpreted one", async () => {
+
+
+    await open('{"event":"x"}', new Headers());
     expect(inserido).toMatchObject({ raw_body: '{"event":"x"}', status: "received" });
   });
 
-  it("o provider vem de quem chamou, nunca de um literal", async () => {
-    await abrir("{}", new Headers());
+  it("the provider comes from the caller, never from a literal", async () => {
+    await open("{}", new Headers());
     expect(inserido).toMatchObject({ provider: "canal-de-teste" });
   });
 
-  it("corpo que NÃO é JSON também é arquivado", async () => {
-    // É o caso que ninguém consegue reproduzir depois. Descartá-lo por não
-    // parsear perderia exatamente o payload que se quer investigar.
-    const id = await abrir("<html>erro do proxy</html>", new Headers());
+  it("body that is NOT JSON is also archived", async () => {
+
+
+    const id = await open("<html>erro do proxy</html>", new Headers());
     expect(id).toBe("log-1");
     expect(inserido).toMatchObject({ raw_body: "<html>erro do proxy</html>", payload_parsed: null });
   });
 
-  it("payload que é LISTA não vai para a coluna de objeto", async () => {
-    await abrir("[1,2,3]", new Headers());
+  it("payload that is LIST does not go to the object column", async () => {
+    await open("[1,2,3]", new Headers());
     expect(inserido).toMatchObject({ payload_parsed: null, raw_body: "[1,2,3]" });
   });
 
-  it("guarda a assinatura mas NUNCA a credencial", async () => {
-    // A assinatura permite reconferir depois se o payload recusado tinha mesmo
-    // assinatura errada — e não abre nada sozinha. `authorization` abre.
+  it("keep the signature but NEVER the credential", async () => {
+
+
     const h = new Headers({
       "x-zernio-signature": "abc123",
       authorization: "Bearer segredo",
       "x-api-key": "chave",
       cookie: "sessao=1",
     });
-    await abrir("{}", h);
-    const cabecalhos = inserido?.headers as Record<string, string>;
-    expect(cabecalhos["x-zernio-signature"]).toBe("abc123");
-    expect(Object.keys(cabecalhos), "vazou credencial para o arquivo").not.toContain("authorization");
-    expect(Object.keys(cabecalhos)).not.toContain("x-api-key");
-    expect(Object.keys(cabecalhos)).not.toContain("cookie");
+    await open("{}", h);
+    const headersLocal = inserido?.headers as Record<string, string>;
+    expect(headersLocal["x-zernio-signature"]).toBe("abc123");
+    expect(Object.keys(headersLocal), "vazou credencial para o arquivo").not.toContain("authorization");
+    expect(Object.keys(headersLocal)).not.toContain("x-api-key");
+    expect(Object.keys(headersLocal)).not.toContain("cookie");
   });
 
-  it("falha ao arquivar NÃO derruba a ingestão", async () => {
-    // Perder o log é ruim; perder a mensagem do cliente é pior. Devolver 500 ao
-    // provedor faria ele reenviar tudo.
-    erroInsert = { message: "tabela indisponível" };
-    await expect(abrir("{}", new Headers())).resolves.toBeNull();
+  it("failure to archive DOES NOT drop intake", async () => {
+
+
+    errorInsert = { message: "tabela indisponível" };
+    await expect(open("{}", new Headers())).resolves.toBeNull();
   });
 
-  it("fechar sem id é no-op, não exceção", async () => {
-    const { fecharArquivoDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
+  it("close without id is no-op, not exception", async () => {
+    const { fecharArquivoDoWebhook: closeFileDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
     await expect(
-      fecharArquivoDoWebhook(admin, null, { status: "processed", validSignature: true }),
+      closeFileDoWebhook(admin, null, { status: "processed", validSignature: true }),
     ).resolves.toBeUndefined();
-    expect(atualizado).toBeNull();
+    expect(updated).toBeNull();
   });
 
-  it("o desfecho fecha a linha", async () => {
-    const { fecharArquivoDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
-    await fecharArquivoDoWebhook(admin, "log-1", {
+  it("the outcome closes the line", async () => {
+    const { fecharArquivoDoWebhook: closeFileDoWebhook } = await import("@/lib/channels/arquivo-de-webhook");
+    await closeFileDoWebhook(admin, "log-1", {
       status: "error",
       validSignature: false,
       erro: "bad_signature",
     });
-    expect(atualizado).toMatchObject({ status: "error", valid_signature: false });
+    expect(updated).toMatchObject({ status: "error", valid_signature: false });
   });
 });
 
-describe("a rota chama o arquivo nos dois lados", () => {
-  // As duas entradas de canal delegam a `_entrada-do-canal.ts` depois de saber a
-  // sessão: é ali que o arquivo abre e fecha.
-  const ROTA = readFileSync("app/api/v1/webhooks/_entrada-do-canal.ts", "utf8");
+describe("the route calls the file on both sides", () => {
 
-  it("abre ANTES de processar", () => {
-    // Se o processo morrer no meio, o corpo cru precisa já estar gravado — que é
-    // justamente quando alguém vai querer lê-lo.
-    const abertura = ROTA.indexOf("abrirArquivoDoWebhook");
-    const processamento = ROTA.indexOf("await handleInboundWebhook");
-    expect(abertura).toBeGreaterThan(-1);
-    expect(abertura, "o arquivo abre depois do processamento").toBeLessThan(processamento);
+
+  const ROUTE = readFileSync("app/api/v1/webhooks/_entrada-do-canal.ts", "utf8");
+
+  it("open BEFORE processing", () => {
+
+
+    const opening = ROUTE.indexOf("abrirArquivoDoWebhook");
+    const processing = ROUTE.indexOf("await handleInboundWebhook");
+    expect(opening).toBeGreaterThan(-1);
+    expect(opening, "o arquivo abre depois do processamento").toBeLessThan(processing);
   });
 
-  it("fecha em TODOS os desfechos — sucesso, recusa, exceção, assinatura inválida e outra conta", () => {
-    const fechamentos = [...ROTA.matchAll(/await fecharArquivoDoWebhook\(/g)];
+  it("closes on ALL outcomes — success, decline, exception, invalid signature and other account", () => {
+    const fechamentos = [...ROUTE.matchAll(/await fecharArquivoDoWebhook\(/g)];
     expect(fechamentos.length, "algum desfecho deixa a linha eternamente 'received'").toBe(6);
   });
 });
 
-describe("o pré-voo da definição", () => {
-  async function conferir(values: Record<string, string> = {}) {
-    const { conferirDefinicao } = await import("@/lib/channels/conferir-definicao");
-    return conferirDefinicao(admin, {
+describe("the pre-flight of the definition", () => {
+  async function check(values: Record<string, string> = {}) {
+    const { conferirDefinicao: checkDefinition } = await import("@/lib/channels/conferir-definicao");
+    return checkDefinition(admin, {
       organizationId: "org-1",
       channelSessionId: "sessao-1",
       name: "boas_vindas",
@@ -157,59 +157,59 @@ describe("o pré-voo da definição", () => {
     });
   }
 
-  it("recusa definição que NÃO está aprovada, dizendo em que estado está", async () => {
-    linhaTemplate = {
+  it("refuses definition that is NOT approved, saying what state it is in", async () => {
+    rowTemplate = {
       name: "boas_vindas",
       language: "pt_BR",
       status: "REJECTED",
       contract_hash: "h1",
       components: [],
     };
-    await expect(conferir()).rejects.toThrow(/template_not_approved.*REJECTED/s);
+    await expect(check()).rejects.toThrow(/template_not_approved.*REJECTED/s);
   });
 
-  it("recusa quando falta valor, e diz QUAL falta", async () => {
-    // "faltam 2" não serve: o operador precisa saber qual preencher, e essa é a
-    // diferença entre a frase ajudar e não ajudar.
-    linhaTemplate = {
+  it("refuses when value is missing, and says WHICH is missing", async () => {
+
+
+    rowTemplate = {
       name: "boas_vindas",
       language: "pt_BR",
       status: "APPROVED",
       contract_hash: "h1",
       components: [{ type: "BODY", text: "Olá {{1}}, seu pedido {{2}} saiu." }],
     };
-    await expect(conferir({})).rejects.toThrow(/template_missing_values/);
+    await expect(check({})).rejects.toThrow(/template_missing_values/);
   });
 
-  it("deixa passar quando os valores estão completos", async () => {
-    linhaTemplate = {
+  it("lets it pass when the values are complete", async () => {
+    rowTemplate = {
       name: "boas_vindas",
       language: "pt_BR",
       status: "APPROVED",
       contract_hash: "h1",
       components: [{ type: "BODY", text: "Olá {{1}}." }],
     };
-    const contrato = await conferir({ "1": "Marcela" });
-    expect(contrato?.slots.map((s) => s.key)).toEqual(["1"]);
+    const contract = await check({ "1": "Marcela" });
+    expect(contract?.slots.map((s) => s.key)).toEqual(["1"]);
   });
 
-  it("definição NÃO espelhada passa — o provedor é a autoridade, não o espelho", async () => {
-    // Um espelho vazio (sync nunca rodou) barraria todo envio de modelo numa
-    // instalação que está com tudo certo do lado da plataforma.
-    linhaTemplate = null;
-    await expect(conferir()).resolves.toBeNull();
+  it("NOT mirrored definition passes — provider is the authority, not the mirror", async () => {
+
+
+    rowTemplate = null;
+    await expect(check()).resolves.toBeNull();
   });
 
-  it("falha de LEITURA não vira recusa de envio", async () => {
-    // Barrar aqui trocaria um envio que ia dar certo por um erro nosso.
-    erroSelect = { message: "banco fora" };
-    await expect(conferir()).resolves.toBeNull();
+  it("READ failure does not result in refusal to send", async () => {
+
+    errorSelect = { message: "banco fora" };
+    await expect(check()).resolves.toBeNull();
   });
 
-  it("exige nome e idioma", async () => {
-    const { conferirDefinicao } = await import("@/lib/channels/conferir-definicao");
+  it("requires name and language", async () => {
+    const { conferirDefinicao: checkDefinition } = await import("@/lib/channels/conferir-definicao");
     await expect(
-      conferirDefinicao(admin, {
+      checkDefinition(admin, {
         organizationId: "org-1",
         channelSessionId: null,
         name: "",
@@ -220,42 +220,42 @@ describe("o pré-voo da definição", () => {
   });
 });
 
-describe("o pré-voo roda antes de escolher transporte", () => {
+describe("pre-flight runs before choosing transportation", () => {
   const HANDLER = readFileSync("app/api/v1/messages/_handler.ts", "utf8");
 
-  it("vale para os DOIS caminhos de envio de modelo", () => {
-    // Colocá-lo dentro de um dos ramos deixaria o outro sem conferência — que é
-    // exatamente o estado anterior.
+  it("applies to BOTH model submission paths", () => {
+
+
     const preVoo = HANDLER.indexOf("await conferirDefinicao(");
-    const escolha = HANDLER.indexOf("externalId = adapter.sendTemplate");
+    const choice = HANDLER.indexOf("externalId = adapter.sendTemplate");
     expect(preVoo).toBeGreaterThan(-1);
-    expect(preVoo, "o pré-voo ficou depois da escolha de transporte").toBeLessThan(escolha);
+    expect(preVoo, "o pré-voo ficou depois da escolha de transporte").toBeLessThan(choice);
   });
 
-  it("confere a definição DESTA conexão", () => {
-    // Dois números têm modelos diferentes; conferir o do número errado aprovaria
-    // um envio que a plataforma recusa.
+  it("Check the definition of THIS connection", () => {
+
+
     expect(HANDLER).toMatch(/channelSessionId: c\.channel_session_id/);
   });
 });
 
-describe("o resgate de presas não toca canal que não alcança", () => {
+describe("prey rescue does not touch channels it cannot reach", () => {
   const WATCHDOG = readFileSync("lib/agent-engine/edge/crm/session-reconciler.ts", "utf8");
 
-  it("filtra para as sessões que este transporte resolve", () => {
-    // Sem o filtro, a consulta trazia mensagem de QUALQUER canal e postava com
-    // a sessão nula.
+  it("filters for sessions that this transport resolves", () => {
+
+
     expect(WATCHDOG).toMatch(/and s\.waha_session_name is not null/);
   });
 
-  it("mas CONTA as que ficaram de fora — silêncio é o que fez isso durar", () => {
+  it("but COUNT those who were left out — silence is what made it last", () => {
     expect(WATCHDOG).toMatch(/mensagens presas em canal que este resgate não alcança/);
   });
 
-  it("e não as reenvia daqui", () => {
-    // Enviar em dobro é pior que não enviar, e este processo não tem como saber
-    // se o outro caminho já mandou.
-    const envios = [...WATCHDOG.matchAll(/\/api\/sendText/g)];
-    expect(envios.length, "apareceu um segundo caminho de envio no watchdog").toBe(1);
+  it("and don't send them back from here", () => {
+
+
+    const sends = [...WATCHDOG.matchAll(/\/api\/sendText/g)];
+    expect(sends.length, "apareceu um segundo caminho de envio no watchdog").toBe(1);
   });
 });

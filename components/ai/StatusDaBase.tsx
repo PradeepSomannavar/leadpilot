@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * ESTADO DA BASE DE CONHECIMENTO — quantos materiais estão prontos, quantos
- * ainda preparando e quantos falharam.
- */
 import { CheckCircle2, Loader2, TriangleAlert } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
@@ -17,28 +13,27 @@ export interface ResumoDaBase {
   comErro: number;
 }
 
-/** Puro: a contagem que o cartão mostra, só dos materiais não arquivados. */
-export function resumirBase(materiais: readonly Pick<SourceRow, "status" | "last_index_status">[]): ResumoDaBase {
-  const ativos = materiais.filter((m) => m.status !== "archived");
-  const contar = (...estados: Array<SourceRow["last_index_status"]>) =>
-    ativos.filter((m) => estados.includes(m.last_index_status)).length;
+export function resumirBase(materials: readonly Pick<SourceRow, "status" | "last_index_status">[]): ResumoDaBase {
+  const activeItems = materials.filter((m) => m.status !== "archived");
+  const count = (...states: Array<SourceRow["last_index_status"]>) =>
+    activeItems.filter((m) => states.includes(m.last_index_status)).length;
   return {
-    total: ativos.length,
-    prontos: contar("success"),
-    preparando: contar("indexando"),
-    comErro: contar("failed", "partial"),
+    total: activeItems.length,
+    prontos: count("success"),
+    preparando: count("indexando"),
+    comErro: count("failed", "partial"),
   };
 }
 
 export function StatusDaBase({
-  materiais,
-  podeIndexar,
+  materiais: materialsLocal,
+  podeIndexar: canIndex,
 }: {
   materiais: readonly SourceRow[];
   podeIndexar: boolean;
 }) {
   const t = useT();
-  const r = resumirBase(materiais);
+  const r = resumirBase(materialsLocal);
   if (r.total === 0) return null;
 
   return (
@@ -74,7 +69,7 @@ export function StatusDaBase({
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
             {t("preparing the material…")}
           </span>
-        ) : podeIndexar && r.comErro === 0 && r.prontos === r.total ? (
+        ) : canIndex && r.comErro === 0 && r.prontos === r.total ? (
           <span className="flex items-center gap-1 text-xs text-success-fg">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
             {t("all set")}

@@ -1,4 +1,4 @@
-/** O GATE DE ELEGIBILIDADE DA IA — "deny by default" por canal. */
+
 import {
   AI_GATE_PRE_GO_LIVE,
   lerNumerosDeTeste,
@@ -11,14 +11,11 @@ import { tagsDaEquipeDaOrg, tagsInternasDaOrg } from "@/lib/schemas/settings";
 
 import { donoHumanoVetaIA, lerModoIaComDono } from "./ia-com-dono";
 
-/** Valores aceitos em `channel_sessions.metadata.ai_gate`. */
+
 export const AI_GATE_MODES = ["open", "allowlist"] as const;
 export type AiGateMode = (typeof AI_GATE_MODES)[number];
 
-/**
- * Normaliza o valor cru do jsonb para um modo conhecido. Ausente, `null`,
- * string desconhecida → `'open'` (o padrão seguro:
- */
+
 export function lerModoDoGate(raw: unknown): AiGateMode {
   return raw === "allowlist" ? "allowlist" : "open";
 }
@@ -34,7 +31,7 @@ export interface EstadoDeElegibilidade {
    * Veto que vale SEMPRE (mesmo com o gate aberto): desativado nunca atende.
    */
   canalDesativado: boolean;
-  /** `channel_sessions.metadata.ai_gate` já normalizado. */
+
   modo: AiGateMode;
   /** `contacts.force_human` — a trava irrevogável pelo agente (regra dura 2). */
   forceHuman: boolean;
@@ -43,34 +40,25 @@ export interface EstadoDeElegibilidade {
    * (#2353):
    */
   contatoInterno: boolean;
-  /**
-   * `contacts.tags` cruza com `organizations.settings.crm.team_contact_tags`
-   * (#3534): contato da EQUIPE que continua sendo atendido.
-   */
+
   contatoDaEquipe: boolean;
-  /**
-   * `contacts.ai_opt_out` — a marca PERMANENTE "sempre atendimento humano"
-   * (migration 0624 / issue 2379). Convive com `force_human` de propósito:
-   */
+
   aiOptOut: boolean;
-  /** `conversations.bot_silenced_until` (ou o da conversa em questão). `'infinity'` do Postgres vira `Infinity`. */
+
   botSilencedUntil: Date | number | null;
-  /** `conversations.assignee_kind` — `'user'` = uma pessoa é a dona do thread. */
+
   assigneeKind: string | null;
-  /**
-   * `conversations.metadata.ai_com_dono` — o modo explícito da #3967: nesta
-   * conversa, a IA responde SEM soltar o dono humano.
-   */
+
   iaComDono: boolean;
-  /** `contacts.ai_authorized_at`. `null` = nunca autorizado. */
+
   aiAuthorizedAt: Date | null;
-  /** O allowlist representa o período de teste deste canal. */
+
   preGoLiveAtivo: boolean;
-  /** O telefone da conversa está na lista durável de testadores do canal. */
+
   numeroDeTesteAutorizado: boolean;
-  /** Agora, injetável para teste. */
+
   agora: Date;
-  /** Janela de validade da autorização (`AI_ALLOWLIST_TTL_DAYS` em ms). */
+
   ttlMs: number;
 }
 
@@ -92,26 +80,20 @@ export type MotivoDeElegibilidade =
 export interface DecisaoDeElegibilidade {
   permite: boolean;
   motivo: MotivoDeElegibilidade;
-  /**
-   * `true` quando o motivo do NÃO é específico do gate 'allowlist'
-   * (sem_autorizacao / autorizacao_expirada).
-   */
+
   bloqueioPorAllowlist: boolean;
 }
 
-/** A decisão + o fato que a régua da equipe precisa carregar (#3534). */
+
 export type DecisaoDaConversa = DecisaoDeElegibilidade & { contatoDaEquipe: boolean };
 
-function silenciadoAgora(until: Date | number | null, agora: Date): boolean {
+function silencedNow(until: Date | number | null, now: Date): boolean {
   if (until === null) return false;
   const t = typeof until === "number" ? until : until.getTime();
-  return t > agora.getTime();
+  return t > now.getTime();
 }
 
-/**
- * A decisão. Vetos que valem SEMPRE (mesmo com o gate aberto) vêm primeiro —
- * eles já eram lidos pelo motor (`isLeadInHandoff`, `skip("assigned_to_human")`) …
- */
+
 export function decidirElegibilidade(e: EstadoDeElegibilidade): DecisaoDeElegibilidade {
   if (!ehOperante(e.orgStatus)) {
     return { permite: false, motivo: "org_nao_operante", bloqueioPorAllowlist: false };
@@ -122,19 +104,19 @@ export function decidirElegibilidade(e: EstadoDeElegibilidade): DecisaoDeElegibi
   if (e.forceHuman) {
     return { permite: false, motivo: "force_human", bloqueioPorAllowlist: false };
   }
-  // A marca PERMANENTE (issue 2379): mesmo com `force_human` já limpo pela
-  // devolução, o contato segue vetado — motivo próprio para o rastro de quem …
+
+
   if (e.aiOptOut) {
     return { permite: false, motivo: "ai_opt_out", bloqueioPorAllowlist: false };
   }
-  if (silenciadoAgora(e.botSilencedUntil, e.agora)) {
+  if (silencedNow(e.botSilencedUntil, e.agora)) {
     return { permite: false, motivo: "conversa_silenciada", bloqueioPorAllowlist: false };
   }
   if (donoHumanoVetaIA(e)) {
     return { permite: false, motivo: "conversa_de_humano", bloqueioPorAllowlist: false };
   }
-  // #2353: contato marcado como interno não é atendido pela IA em canal nenhum —
-  // é veto de CONTATO, no mesmo lugar dos outros vetos que valem sempre, e não …
+
+
   if (e.contatoInterno) {
     return { permite: false, motivo: "contato_interno", bloqueioPorAllowlist: false };
   }
@@ -154,28 +136,25 @@ export function decidirElegibilidade(e: EstadoDeElegibilidade): DecisaoDeElegibi
   if (e.aiAuthorizedAt === null) {
     return { permite: false, motivo: "sem_autorizacao", bloqueioPorAllowlist: true };
   }
-  const idadeMs = e.agora.getTime() - e.aiAuthorizedAt.getTime();
-  if (idadeMs > e.ttlMs) {
+  const ageMs = e.agora.getTime() - e.aiAuthorizedAt.getTime();
+  if (ageMs > e.ttlMs) {
     return { permite: false, motivo: "autorizacao_expirada", bloqueioPorAllowlist: true };
   }
   return { permite: true, motivo: "autorizado", bloqueioPorAllowlist: false };
 }
 
-/** Default da janela de validade da autorização, em dias. Knob: `AI_ALLOWLIST_TTL_DAYS`. */
+
 export const AI_ALLOWLIST_TTL_DAYS_DEFAULT = 21;
 
-/** Lê o knob do ambiente (dias → ms). Valor ausente/inválido → default. */
+
 export function ttlDaAutorizacaoMs(env: Record<string, string | undefined>): number {
   const raw = env.AI_ALLOWLIST_TTL_DAYS;
-  const dias = raw !== undefined && raw !== "" ? Number(raw) : NaN;
-  const efetivo = Number.isFinite(dias) && dias > 0 ? dias : AI_ALLOWLIST_TTL_DAYS_DEFAULT;
-  return efetivo * 24 * 60 * 60 * 1000;
+  const days = raw !== undefined && raw !== "" ? Number(raw) : NaN;
+  const effective = Number.isFinite(days) && days > 0 ? days : AI_ALLOWLIST_TTL_DAYS_DEFAULT;
+  return effective * 24 * 60 * 60 * 1000;
 }
 
-/**
- * Normaliza um instante cru de qualquer transporte para o que `silenciadoAgora`
- * entende:
- */
+
 export function normalizarInstante(v: Date | string | number | null | undefined): Date | number | null {
   if (v === null || v === undefined) return null;
   if (v instanceof Date) return v;
@@ -186,42 +165,39 @@ export function normalizarInstante(v: Date | string | number | null | undefined)
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/**
- * Monta o `EstadoDeElegibilidade` a partir dos campos crus lidos do banco — a
- * MESMA normalização para os dois transportes (`consulta-pg.ts` via pool `pg` e …
- */
+
 export function montarEstadoDeElegibilidade(raw: {
   aiGate: unknown;
-  /** `organizations.status`; obrigatório como CHAVE — quem monta tem de dizer de onde leu. */
+
   orgStatus: string | null | undefined;
-  /** `channel_sessions.metadata.disabled` (cru); só `true` desliga. */
+
   canalDesativado?: unknown;
   aiGateMode?: unknown;
   aiTestPhoneNumbers?: unknown;
   contactPhoneNumber?: string | null;
   forceHuman: unknown;
-  /** `contacts.tags` cru (array de `text[]`), para a régua de contato interno (#2353). */
+
   contactTags?: readonly string[] | null | undefined;
-  /** `organizations.settings` cru; a lista interna mora em `.crm.internal_contact_tags`. */
+
   orgSettings?: unknown;
-  /** `contacts.ai_opt_out` (cru). Obrigatório de propósito, igual a `forceHuman`: */
+
   aiOptOut: unknown;
   assigneeKind: string | null;
-  /** `conversations.metadata` cru. Obrigatório como CHAVE, igual a `forceHuman`: */
+
   metadataDaConversa: unknown;
   botSilencedUntil: Date | string | number | null | undefined;
   aiAuthorizedAt: Date | string | null | undefined;
   agora: Date;
   ttlMs: number;
 }): EstadoDeElegibilidade {
-  const autorizadoEm = normalizarInstante(raw.aiAuthorizedAt);
-  const modo = lerModoDoGate(raw.aiGate);
-  const preGoLive = modo === "allowlist" && raw.aiGateMode === AI_GATE_PRE_GO_LIVE;
-  const numerosDeTeste = lerNumerosDeTeste({ ai_test_phone_numbers: raw.aiTestPhoneNumbers });
+  const authorizedAt = normalizarInstante(raw.aiAuthorizedAt);
+  const mode = lerModoDoGate(raw.aiGate);
+  const preGoLive = mode === "allowlist" && raw.aiGateMode === AI_GATE_PRE_GO_LIVE;
+  const testNumbers = lerNumerosDeTeste({ ai_test_phone_numbers: raw.aiTestPhoneNumbers });
   return {
     orgStatus: raw.orgStatus ?? null,
     canalDesativado: raw.canalDesativado === true,
-    modo,
+    modo: mode,
     forceHuman: raw.forceHuman === true,
     contatoInterno: ehContatoInterno(raw.contactTags, tagsInternasDaOrg(raw.orgSettings)),
     contatoDaEquipe: ehContatoDaEquipe(raw.contactTags, tagsDaEquipeDaOrg(raw.orgSettings)),
@@ -229,10 +205,10 @@ export function montarEstadoDeElegibilidade(raw: {
     botSilencedUntil: normalizarInstante(raw.botSilencedUntil),
     assigneeKind: raw.assigneeKind,
     iaComDono: lerModoIaComDono(raw.metadataDaConversa),
-    aiAuthorizedAt: autorizadoEm instanceof Date ? autorizadoEm : null,
+    aiAuthorizedAt: authorizedAt instanceof Date ? authorizedAt : null,
     preGoLiveAtivo: preGoLive,
     numeroDeTesteAutorizado:
-      preGoLive && numeroPodeTestar(raw.contactPhoneNumber, numerosDeTeste),
+      preGoLive && numeroPodeTestar(raw.contactPhoneNumber, testNumbers),
     agora: raw.agora,
     ttlMs: raw.ttlMs,
   };

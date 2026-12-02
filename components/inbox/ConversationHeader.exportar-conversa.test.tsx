@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConversationHeader } from "./ConversationHeader";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   auth: {
     user: { id: "u1", support: null } as Record<string, unknown>,
     activeOrg: null as null | { role: string },
@@ -12,7 +12,7 @@ const estado = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useAuth: () => estado.auth,
+  useAuth: () => state.auth,
   usePermission: () => true,
 }));
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({
@@ -32,7 +32,6 @@ vi.mock("@/hooks/inbox/useResumeAiAttendance", () => ({
 vi.mock("@/hooks/inbox/usePauseAiAttendance", () => ({
   usePauseAiAttendance: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// "IA com o dono" (#3967) usa `useMutation`: sem o mock, exigiria QueryClientProvider.
 vi.mock("@/hooks/inbox/useIaComDono", () => ({
   useIaComDono: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -65,7 +64,7 @@ vi.mock("@/components/agenda/ReservarServicoNaConversa", () => ({
   ReservarServicoNaConversa: () => null,
 }));
 
-const CONVERSA = {
+const CONVERSATION = {
   id: "conv-1",
   organization_id: "org-1",
   contact_id: "contato-1",
@@ -92,47 +91,43 @@ const CONVERSA = {
   channel_sessions: null,
 } as unknown as ConversationWithContact;
 
-function montar() {
-  return render(<ConversationHeader conversation={CONVERSA} />);
+function mount() {
+  return render(<ConversationHeader conversation={CONVERSATION} />);
 }
 
-/** Abre o "⋯" (o Radix abre no `pointerdown`) e devolve o conteúdo portalizado. */
-async function abrirOMenu(): Promise<HTMLElement> {
+async function openOMenu(): Promise<HTMLElement> {
   fireEvent.pointerDown(screen.getByTestId("menu-de-acoes"), {
     button: 0,
     ctrlKey: false,
     pointerId: 1,
   });
-  const conteudo = await screen.findByTestId("menu-de-acoes-conteudo");
-  expect(conteudo, "o menu ⋯ não abriu").toBeTruthy();
-  return conteudo;
+  const content = await screen.findByTestId("menu-de-acoes-conteudo");
+  expect(content, "o menu ⋯ não abriu").toBeTruthy();
+  return content;
 }
 
-describe("#1982 — exportar conversa em PDF pelo menu ⋯", () => {
+describe("#1982 — export conversation as PDF through the ⋯ menu", () => {
   beforeEach(() => {
-    estado.auth = { user: { id: "u1", support: null }, activeOrg: { role: "agent" } };
+    state.auth = { user: { id: "u1", support: null }, activeOrg: { role: "agent" } };
   });
 
-  it("o item existe no menu ⋯ e baixa pela rota que já existe", async () => {
-    montar();
-    const menu = await abrirOMenu();
+  it("The item exists in the ⋯ menu and downloads through the existing route", async () => {
+    mount();
+    const menu = await openOMenu();
 
     const item = within(menu).getByTestId("exportar-conversa");
-    // Nome acessível é o rótulo visível — a guia vai no `title`, não no nome.
     expect(item.textContent?.trim()).toContain("Export conversation");
     expect(item.getAttribute("title")?.trim()).not.toBe("");
 
-    // Âncora de download, não `fetch`: o browser faz o GET com o cookie da
-    // sessão e a rota responde com `Content-Disposition: attachment`.
     expect(item.tagName).toBe("A");
     expect(item.getAttribute("href")).toBe("/api/v1/conversations/conv-1/export?formato=pdf");
     expect(item.hasAttribute("download")).toBe(true);
   });
 
-  it("viewer não vê o item — a rota devolve 403 para quem só lê", async () => {
-    estado.auth = { user: { id: "u1", support: null }, activeOrg: { role: "viewer" } };
-    montar();
-    const menu = await abrirOMenu();
+  it("viewer cannot see the item — the route returns 403 for read-only users", async () => {
+    state.auth = { user: { id: "u1", support: null }, activeOrg: { role: "viewer" } };
+    mount();
+    const menu = await openOMenu();
 
     expect(within(menu).queryByTestId("exportar-conversa")).toBeNull();
   });

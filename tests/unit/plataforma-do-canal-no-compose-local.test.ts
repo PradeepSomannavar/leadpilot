@@ -3,78 +3,78 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 
-function lerServicos(yaml: string): Map<string, string> {
-  const linhas = yaml.split("\n");
-  const servicos = new Map<string, string>();
-  let dentroDeServices = false;
-  let atual: string | null = null;
+function readServices(yaml: string): Map<string, string> {
+  const rows = yaml.split("\n");
+  const services = new Map<string, string>();
+  let insideOfServices = false;
+  let current: string | null = null;
   let buffer: string[] = [];
 
-  const fechar = () => {
-    if (atual) servicos.set(atual, buffer.join("\n"));
-    atual = null;
+  const close = () => {
+    if (current) services.set(current, buffer.join("\n"));
+    current = null;
     buffer = [];
   };
 
-  for (const linha of linhas) {
-    if (/^services:\s*$/.test(linha)) {
-      dentroDeServices = true;
+  for (const row of rows) {
+    if (/^services:\s*$/.test(row)) {
+      insideOfServices = true;
       continue;
     }
-    if (!dentroDeServices) continue;
-    if (/^\S/.test(linha) && linha.trim() !== "") {
-      fechar();
-      dentroDeServices = false;
+    if (!insideOfServices) continue;
+    if (/^\S/.test(row) && row.trim() !== "") {
+      close();
+      insideOfServices = false;
       continue;
     }
-    const cabecalho = linha.match(/^ {2}([a-z0-9_-]+):\s*$/i);
-    if (cabecalho) {
-      fechar();
-      atual = cabecalho[1] ?? null;
+    const header = row.match(/^ {2}([a-z0-9_-]+):\s*$/i);
+    if (header) {
+      close();
+      current = header[1] ?? null;
       continue;
     }
-    if (atual) buffer.push(linha);
+    if (current) buffer.push(row);
   }
-  fechar();
-  return servicos;
+  close();
+  return services;
 }
 
-const LOCAL = lerServicos(fs.readFileSync(path.join(RAIZ, "docker-compose.local.yml"), "utf8"));
-const PROD = lerServicos(fs.readFileSync(path.join(RAIZ, "docker-compose.prod.yml"), "utf8"));
+const LOCAL = readServices(fs.readFileSync(path.join(ROOT, "docker-compose.local.yml"), "utf8"));
+const PROD = readServices(fs.readFileSync(path.join(ROOT, "docker-compose.prod.yml"), "utf8"));
 
-function doCanal(servicos: Map<string, string>): [string, string][] {
-  return [...servicos].filter(([, bloco]) => /^\s+WHATSAPP_HOOK_URL:/m.test(bloco));
+function channel(services: Map<string, string>): [string, string][] {
+  return [...services].filter(([, block]) => /^\s+WHATSAPP_HOOK_URL:/m.test(block));
 }
 
-describe("a plataforma da imagem do canal no compose local", () => {
-  it("a sonda enxerga os serviços e acha o serviço do canal", () => {
+describe("the channel image platform in local compose", () => {
+  it("the probe sees the services and finds the channel service", () => {
     expect([...LOCAL.keys()], "o parser parou de enxergar os serviços").toEqual(
       expect.arrayContaining(["app", "worker", "scheduler", "redis", "srh"]),
     );
-    expect(doCanal(LOCAL).length, "o achador do serviço do canal casou zero ou mais de um").toBe(1);
+    expect(channel(LOCAL).length, "o achador do serviço do canal casou zero ou mais de um").toBe(1);
   });
 
-  it("o serviço do canal declara a arquitetura que a imagem dele publica", () => {
-    const [, bloco] = doCanal(LOCAL)[0] ?? [];
+  it("the channel service declares the architecture that its image publishes", () => {
+    const [, block] = channel(LOCAL)[0] ?? [];
     expect(
-      bloco,
+      block,
       "sem `platform:` o Compose pede o manifesto da arquitetura do host e o pull " +
         "falha em host arm64 (`no matching manifest for linux/arm64/v8`)",
     ).toMatch(/^\s+platform: linux\/amd64$/m);
   });
 
-  it("o compose de produção NÃO fixa plataforma: a imagem dele é escolhida por arquitetura", () => {
-    const [, bloco] = doCanal(PROD)[0] ?? [];
-    expect(bloco, "não achei o serviço do canal no compose de produção").toBeTruthy();
+  it("production compose does NOT fix the platform: its image is chosen by architecture", () => {
+    const [, block] = channel(PROD)[0] ?? [];
+    expect(block, "não achei o serviço do canal no compose de produção").toBeTruthy();
     expect(
-      bloco,
+      block,
       "fixar plataforma no compose de produção quebra o host arm64, que recebe a " +
         "tag publicada só para arm64 (medido)",
     ).not.toMatch(/^\s+platform:/m);
     expect(
-      bloco,
+      block,
       "a imagem do compose de produção saiu de interpolação: sem ela o instalador " +
         "não consegue gravar a variante nativa da arquitetura do host",
     ).toMatch(/^\s+image: \$\{/m);

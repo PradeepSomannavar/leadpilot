@@ -12,13 +12,13 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-const numeroDiscavel = vi.hoisted(() => ({
-  resolver: vi.fn(async (_db: unknown, _org: string, telefone: string) => ({
-    digitos: telefone.replace(/\D/g, ""),
+const numberDiscavel = vi.hoisted(() => ({
+  resolver: vi.fn(async (db: unknown, org: string, phone: string) => ({
+    digitos: phone.replace(/\D/g, ""),
     fonte: "cadastro" as "cadastro" | "whatsapp",
   })),
 }));
-vi.mock("@/lib/voice/numero-discavel", () => ({ resolverNumeroDiscavel: numeroDiscavel.resolver }));
+vi.mock("@/lib/voice/numero-discavel", () => ({ resolverNumeroDiscavel: numberDiscavel.resolver }));
 vi.mock("@/lib/wacalls/client", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getWacallsClient: vi.fn(),
@@ -26,61 +26,61 @@ vi.mock("@/lib/wacalls/client", async (importOriginal) => ({
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const EU = "11111111-1111-4111-8111-111111111111";
-const COLEGA = "33333333-3333-4333-8333-333333333333";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
-const CHAMADA = "55555555-5555-4555-8555-555555555555";
+const COLLEAGUE = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
+const CALL = "55555555-5555-4555-8555-555555555555";
 
-/** O que cada `from(<tabela>)` devolve nesta rodada, e o que foi escrito nela. */
-type Resposta = { data: unknown; error: { message: string; code?: string } | null };
-let respostas: Record<string, Resposta | (() => Resposta)>;
-let escritas: Array<{ tabela: string; patch: unknown; filtros: Array<[string, unknown]> }>;
+
+type Answer = { data: unknown; error: { message: string; code?: string } | null };
+let responses: Record<string, Answer | (() => Answer)>;
+let writes: Array<{ tabela: string; patch: unknown; filtros: Array<[string, unknown]> }>;
 let inseridas: Array<{ tabela: string; linha: Record<string, unknown> }>;
-/** O que cada tabela pediu em `.select(...)` — a resposta da rota é o que ela seleciona. */
-let selecionadas: Array<{ tabela: string; colunas: string }>;
-/** Todo `.eq()` de leitura, por tabela — o filtro é o que decide QUAL linha volta. */
-let filtrosLidos: Array<{ tabela: string; coluna: string; valor: unknown }>;
 
-function dubleSupabase() {
+let selected: Array<{ tabela: string; colunas: string }>;
+
+let filtersRead: Array<{ tabela: string; coluna: string; valor: unknown }>;
+
+function doubleSupabase() {
   return {
-    from(tabela: string) {
-      const cadeia: Record<string, unknown> = {};
-      let filtrosDaEscrita: Array<[string, unknown]> | null = null;
+    from(table: string) {
+      const chain: Record<string, unknown> = {};
+      let filtersOfWrite: Array<[string, unknown]> | null = null;
       for (const m of ["is", "order", "limit"]) {
-        cadeia[m] = () => cadeia;
+        chain[m] = () => chain;
       }
-      cadeia.select = (colunas?: string) => {
-        selecionadas.push({ tabela, colunas: colunas ?? "*" });
-        return cadeia;
+      chain.select = (columns?: string) => {
+        selected.push({ tabela: table, colunas: columns ?? "*" });
+        return chain;
       };
-      cadeia.eq = (coluna: string, valor: unknown) => {
-        if (filtrosDaEscrita) filtrosDaEscrita.push([coluna, valor]);
-        else filtrosLidos.push({ tabela, coluna, valor });
-        return cadeia;
+      chain.eq = (column: string, value: unknown) => {
+        if (filtersOfWrite) filtersOfWrite.push([column, value]);
+        else filtersRead.push({ tabela: table, coluna: column, valor: value });
+        return chain;
       };
-      cadeia.in = (coluna: string, valores: unknown) => {
-        if (filtrosDaEscrita) filtrosDaEscrita.push([coluna, valores]);
-        else filtrosLidos.push({ tabela, coluna, valor: valores });
-        return cadeia;
+      chain.in = (column: string, values: unknown) => {
+        if (filtersOfWrite) filtersOfWrite.push([column, values]);
+        else filtersRead.push({ tabela: table, coluna: column, valor: values });
+        return chain;
       };
-      cadeia.update = (patch: unknown) => {
-        filtrosDaEscrita = [];
-        escritas.push({ tabela, patch, filtros: filtrosDaEscrita });
-        return cadeia;
+      chain.update = (patch: unknown) => {
+        filtersOfWrite = [];
+        writes.push({ tabela: table, patch, filtros: filtersOfWrite });
+        return chain;
       };
-      cadeia.insert = (linha: Record<string, unknown>) => {
-        inseridas.push({ tabela, linha });
-        return cadeia;
+      chain.insert = (row: Record<string, unknown>) => {
+        inseridas.push({ tabela: table, linha: row });
+        return chain;
       };
-      // Função = resposta que muda a cada chamada (a corrida com a ponte
-      // precisa de duas respostas diferentes para a mesma tabela).
-      const resposta = (): Resposta | undefined => {
-        const r = respostas[tabela];
+
+
+      const answer = (): Answer | undefined => {
+        const r = responses[table];
         return typeof r === "function" ? r() : r;
       };
-      cadeia.single = async () => resposta() ?? { data: null, error: null };
-      cadeia.maybeSingle = async () => resposta() ?? { data: null, error: null };
-      cadeia.then = (ok: (r: unknown) => unknown) => ok(resposta() ?? { data: [], error: null });
-      return cadeia;
+      chain.single = async () => answer() ?? { data: null, error: null };
+      chain.maybeSingle = async () => answer() ?? { data: null, error: null };
+      chain.then = (ok: (r: unknown) => unknown) => ok(answer() ?? { data: [], error: null });
+      return chain;
     },
   };
 }
@@ -93,7 +93,7 @@ const wacalls = {
   exchangeWebrtc: vi.fn(async () => ({ sdpAnswer: "v=0" })),
 };
 
-function autorizadoComo(userId: string) {
+function authorizedHow(userId: string) {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: userId, idioma: "pt-BR" },
@@ -101,14 +101,14 @@ function autorizadoComo(userId: string) {
   } as never);
 }
 
-/** A chamada como o banco a devolve para `resolveVoiceCall`. */
-function chamadaNoBanco(over: Record<string, unknown> = {}) {
+
+function callInDatabase(over: Record<string, unknown> = {}) {
   return {
     data: {
-      id: CHAMADA,
+      id: CALL,
       wacalls_call_id: "up-1",
       status: "connected",
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       owner_user_id: EU,
       created_by: EU,
       channel_sessions: { wacalls_session_id: "sessao-up" },
@@ -118,44 +118,44 @@ function chamadaNoBanco(over: Record<string, unknown> = {}) {
   };
 }
 
-async function corpo(res: Response): Promise<Record<string, unknown>> {
-  return (await res.json()) as Record<string, unknown>;
+async function body(response: Response): Promise<Record<string, unknown>> {
+  return (await response.json()) as Record<string, unknown>;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  respostas = {};
-  escritas = [];
+  responses = {};
+  writes = [];
   inseridas = [];
-  selecionadas = [];
-  filtrosLidos = [];
-  autorizadoComo(EU);
-  respostas["org_voice_calls"] = { data: { enabled: true, risco_aceito_em: null }, error: null };
-  vi.mocked(createClient).mockResolvedValue(dubleSupabase() as never);
+  selected = [];
+  filtersRead = [];
+  authorizedHow(EU);
+  responses["org_voice_calls"] = { data: { enabled: true, risco_aceito_em: null }, error: null };
+  vi.mocked(createClient).mockResolvedValue(doubleSupabase() as never);
   vi.mocked(getWacallsClient).mockReturnValue(wacalls as never);
 });
 
-describe("o discador respeita quem pediu para não ser incomodado", () => {
-  async function discar() {
+describe("the dialer respects those who asked not to be disturbed", () => {
+  async function dial() {
     const { POST } = await import("@/app/api/v1/voice/calls/route");
     return POST(
       new Request("http://x/api/v1/voice/calls", {
         method: "POST",
-        body: JSON.stringify({ contactId: CONTATO }),
+        body: JSON.stringify({ contactId: CONTACT }),
       }),
     );
   }
 
-  const SESSAO_PAREADA = {
+  const SESSION_PAIRED = {
     data: { id: "canal-de-voz", wacalls_session_id: "sessao-up" },
     error: null,
   };
 
-  it("controle positivo: contato normal recebe a ligação", async () => {
-    respostas["channel_sessions"] = SESSAO_PAREADA;
-    respostas["contacts"] = {
+  it("positive control: normal contact receives the call", async () => {
+    responses["channel_sessions"] = SESSION_PAIRED;
+    responses["contacts"] = {
       data: {
-        id: CONTATO,
+        id: CONTACT,
         phone_number: "5511900000000",
         name: "Fulano",
         is_blocked: false,
@@ -163,19 +163,19 @@ describe("o discador respeita quem pediu para não ser incomodado", () => {
       },
       error: null,
     };
-    respostas["voice_calls"] = { data: { id: CHAMADA }, error: null };
-    const res = await discar();
-    expect(res.status).toBe(201);
+    responses["voice_calls"] = { data: { id: CALL }, error: null };
+    const response = await dial();
+    expect(response.status).toBe(201);
     expect(wacalls.startCall).toHaveBeenCalledTimes(1);
-    // Quem discou já está na linha: o dono nasce com a chamada.
+
     expect(inseridas.find((i) => i.tabela === "voice_calls")?.linha.owner_user_id).toBe(EU);
   });
 
-  it("contato que mandou PARAR não recebe ligação", async () => {
-    respostas["channel_sessions"] = SESSAO_PAREADA;
-    respostas["contacts"] = {
+  it("Contact who told STOP does not receive a call", async () => {
+    responses["channel_sessions"] = SESSION_PAIRED;
+    responses["contacts"] = {
       data: {
-        id: CONTATO,
+        id: CONTACT,
         phone_number: "5511900000000",
         name: "Fulano",
         is_blocked: true,
@@ -183,18 +183,18 @@ describe("o discador respeita quem pediu para não ser incomodado", () => {
       },
       error: null,
     };
-    const res = await discar();
-    expect(res.status).toBe(403);
-    // O que importa não é o código: é que NADA saiu para o telefone da pessoa.
+    const response = await dial();
+    expect(response.status).toBe(403);
+
     expect(wacalls.startCall).not.toHaveBeenCalled();
     expect(inseridas).toEqual([]);
   });
 
-  it("contato marcado como pessoal não recebe ligação (spec 21)", async () => {
-    respostas["channel_sessions"] = SESSAO_PAREADA;
-    respostas["contacts"] = {
+  it("contact marked as personal does not receive calls (spec 21)", async () => {
+    responses["channel_sessions"] = SESSION_PAIRED;
+    responses["contacts"] = {
       data: {
-        id: CONTATO,
+        id: CONTACT,
         phone_number: "5511900000000",
         name: "Mãe",
         is_blocked: false,
@@ -203,18 +203,18 @@ describe("o discador respeita quem pediu para não ser incomodado", () => {
       },
       error: null,
     };
-    const res = await discar();
-    expect(res.status).toBe(403);
-    expect((await corpo(res)).error).toMatchObject({ message: "Contact marked as personal." });
+    const response = await dial();
+    expect(response.status).toBe(403);
+    expect((await body(response)).error).toMatchObject({ message: "Contact marked as personal." });
     expect(wacalls.startCall).not.toHaveBeenCalled();
     expect(inseridas).toEqual([]);
   });
 
-  it("contato anonimizado não recebe ligação", async () => {
-    respostas["channel_sessions"] = SESSAO_PAREADA;
-    respostas["contacts"] = {
+  it("anonymized contact does not receive calls", async () => {
+    responses["channel_sessions"] = SESSION_PAIRED;
+    responses["contacts"] = {
       data: {
-        id: CONTATO,
+        id: CONTACT,
         phone_number: "5511900000000",
         name: "Cliente Anonimizado #1",
         is_blocked: false,
@@ -222,42 +222,42 @@ describe("o discador respeita quem pediu para não ser incomodado", () => {
       },
       error: null,
     };
-    const res = await discar();
-    expect(res.status).toBe(422);
-    expect((await corpo(res)).error).toMatchObject({ code: "contact_anonymized" });
+    const response = await dial();
+    expect(response.status).toBe(422);
+    expect((await body(response)).error).toMatchObject({ code: "contact_anonymized" });
     expect(wacalls.startCall).not.toHaveBeenCalled();
   });
 });
 
-describe("a ponte de eventos grava a ligação antes da rota — e a rota completa em vez de recusar", () => {
-  const SESSAO_PAREADA = {
+describe("event bridge writes the call before the route — and the route completes instead of declining", () => {
+  const SESSION_PAIRED = {
     data: { id: "canal-de-voz", wacalls_session_id: "sessao-up" },
     error: null,
   };
 
-  async function discar() {
+  async function dial() {
     const { POST } = await import("@/app/api/v1/voice/calls/route");
     return POST(
       new Request("http://x/api/v1/voice/calls", {
         method: "POST",
-        body: JSON.stringify({ contactId: CONTATO }),
+        body: JSON.stringify({ contactId: CONTACT }),
         headers: { "content-type": "application/json" },
       }),
     );
   }
 
   beforeEach(() => {
-    respostas["channel_sessions"] = SESSAO_PAREADA;
-    respostas["contacts"] = {
-      data: { id: CONTATO, phone_number: "5511900000000", name: "Fulano", is_blocked: false, is_anonymized: false },
+    responses["channel_sessions"] = SESSION_PAIRED;
+    responses["contacts"] = {
+      data: { id: CONTACT, phone_number: "5511900000000", name: "Fulano", is_blocked: false, is_anonymized: false },
       error: null,
     };
   });
 
-  it("chave duplicada vira reconciliação: 201 com a linha da ponte, sentido e dono corrigidos, status intacto", async () => {
-    let vez = 0;
-    respostas["voice_calls"] = () =>
-      vez++ === 0
+  it("duplicate key becomes reconciliation: 201 with bridge line, direction and owner corrected, status intact", async () => {
+    let time = 0;
+    responses["voice_calls"] = () =>
+      time++ === 0
         ? {
             data: null,
             error: {
@@ -268,449 +268,449 @@ describe("a ponte de eventos grava a ligação antes da rota — e a rota comple
           }
         : {
             data: {
-              id: CHAMADA,
+              id: CALL,
               status: "ringing",
               owner_user_id: EU,
               created_by: EU,
               direction: "outbound",
-              contact_id: CONTATO,
+              contact_id: CONTACT,
             },
             error: null,
           };
 
-    const res = await discar();
-    expect(res.status).toBe(201);
-    expect((await corpo(res)).data).toMatchObject({
-      id: CHAMADA,
+    const response = await dial();
+    expect(response.status).toBe(201);
+    expect((await body(response)).data).toMatchObject({
+      id: CALL,
       callId: "up-1",
       status: "ringing",
       owner_user_id: EU,
       direction: "outbound",
     });
-    const escrita = escritas.find((e) => e.tabela === "voice_calls");
-    // A reconciliação toca UMA linha: a desta ligação, desta organização.
-    expect(escrita?.filtros).toEqual([
+    const write = writes.find((e) => e.tabela === "voice_calls");
+
+    expect(write?.filtros).toEqual([
       ["organization_id", ORG],
       ["wacalls_call_id", "up-1"],
     ]);
-    const patch = escrita?.patch as Record<string, unknown>;
+    const patch = write?.patch as Record<string, unknown>;
     expect(patch).toMatchObject({
       direction: "outbound",
       created_by: EU,
       owner_user_id: EU,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
     });
-    // O status da ponte é mais novo que o "starting" daqui: não se regride.
+
     expect(patch).not.toHaveProperty("status");
-    const doPainel = selecionadas.filter((x) => x.tabela === "voice_calls").map((x) => x.colunas);
-    expect(doPainel.length).toBeGreaterThan(0);
-    for (const colunas of doPainel) {
+    const panel = selected.filter((x) => x.tabela === "voice_calls").map((x) => x.colunas);
+    expect(panel.length).toBeGreaterThan(0);
+    for (const columns of panel) {
       for (const c of ["id", "status", "direction", "owner_user_id", "created_by", "contact_id"]) {
-        expect(colunas.split(",").map((x) => x.trim()), `faltou ${c} em "${colunas}"`).toContain(c);
+        expect(columns.split(",").map((x) => x.trim()), `faltou ${c} em "${columns}"`).toContain(c);
       }
     }
   });
 
-  it("o número discado é o que o WhatsApp registrou, não o do cadastro", async () => {
-    // Medido na VPS em 2026-09-15: cadastro +5531998966398, WhatsApp
-    // 553198966398. Discar o do cadastro mandava a oferta para lugar nenhum.
-    numeroDiscavel.resolver.mockResolvedValueOnce({ digitos: "553198966398", fonte: "whatsapp" });
-    respostas["contacts"] = {
-      data: { id: CONTATO, phone_number: "+5531998966398", name: "Fulano", is_blocked: false, is_anonymized: false },
+  it("the number dialed is the one that WhatsApp registered, not the one registered", async () => {
+
+
+    numberDiscavel.resolver.mockResolvedValueOnce({ digitos: "553198966398", fonte: "whatsapp" });
+    responses["contacts"] = {
+      data: { id: CONTACT, phone_number: "+5531998966398", name: "Fulano", is_blocked: false, is_anonymized: false },
       error: null,
     };
-    respostas["voice_calls"] = { data: { id: CHAMADA, status: "starting" }, error: null };
+    responses["voice_calls"] = { data: { id: CALL, status: "starting" }, error: null };
 
-    const res = await discar();
-    expect(res.status).toBe(201);
-    expect(numeroDiscavel.resolver).toHaveBeenCalledWith(expect.anything(), ORG, "+5531998966398");
+    const response = await dial();
+    expect(response.status).toBe(201);
+    expect(numberDiscavel.resolver).toHaveBeenCalledWith(expect.anything(), ORG, "+5531998966398");
     expect(wacalls.startCall).toHaveBeenCalledWith("sessao-up", EU, "553198966398");
-    // O registro guarda o telefone do cadastro, com o nono — é como o CRM lê.
+
     expect(inseridas.find((i) => i.tabela === "voice_calls")?.linha.peer_phone).toBe("+5531998966398");
   });
 
-  it("controle: outro erro de escrita continua sendo erro", async () => {
-    respostas["voice_calls"] = { data: null, error: { message: "conexão caiu" } };
-    const res = await discar();
-    expect(res.status).toBe(502);
-    expect(escritas.filter((e) => e.tabela === "voice_calls")).toEqual([]);
+  it("control: another writing error remains an error", async () => {
+    responses["voice_calls"] = { data: null, error: { message: "conexão caiu" } };
+    const response = await dial();
+    expect(response.status).toBe(502);
+    expect(writes.filter((e) => e.tabela === "voice_calls")).toEqual([]);
   });
 });
 
-describe("o número pareado cujo socket com o WhatsApp caiu", () => {
+describe("the paired number whose socket with WhatsApp dropped", () => {
   const SOCKET_CAIDO = new Error(
     'wacalls_500: {"error":"usync devices: failed to send usync query: websocket not connected"}\n',
   );
-  const SESSAO_PAREADA = {
+  const SESSION_PAIRED = {
     data: { id: "canal-de-voz", wacalls_session_id: "sessao-up" },
     error: null,
   };
 
-  async function discar() {
+  async function dial() {
     const { POST } = await import("@/app/api/v1/voice/calls/route");
     return POST(
       new Request("http://x/api/v1/voice/calls", {
         method: "POST",
-        body: JSON.stringify({ contactId: CONTATO }),
+        body: JSON.stringify({ contactId: CONTACT }),
         headers: { "content-type": "application/json" },
       }),
     );
   }
 
   beforeEach(() => {
-    respostas["channel_sessions"] = SESSAO_PAREADA;
-    respostas["contacts"] = {
-      data: { id: CONTATO, phone_number: "5511900000000", name: "Fulano", is_blocked: false, is_anonymized: false },
+    responses["channel_sessions"] = SESSION_PAIRED;
+    responses["contacts"] = {
+      data: { id: CONTACT, phone_number: "5511900000000", name: "Fulano", is_blocked: false, is_anonymized: false },
       error: null,
     };
   });
 
-  it("responde 503 com Retry-After, o código próprio e a orientação — não o 502 genérico", async () => {
+  it("responds 503 with Retry-After, own code and guidance — not the generic 502", async () => {
     wacalls.startCall.mockRejectedValueOnce(SOCKET_CAIDO);
 
-    const res = await discar();
-    expect(res.status).toBe(503);
-    // `Retry-After` é o que faz `lib/api/client.ts` repetir o POST sozinho: a
-    // pessoa clica uma vez, e a janela de reconexão do whatsmeow é absorvida.
-    expect(res.headers.get("Retry-After")).toBe("3");
-    const erro = (await corpo(res)).error as { code: string; message: string };
-    expect(erro.code).toBe("wacalls_not_connected");
-    expect(erro.message).toContain("The voice number is disconnected from WhatsApp right now.");
-    expect(erro.message).not.toBe("Couldn't complete the call. Try again in a moment.");
-    // Nada foi discado, então repetir é seguro — é o que torna o 503 honesto.
+    const response = await dial();
+    expect(response.status).toBe(503);
+
+
+    expect(response.headers.get("Retry-After")).toBe("3");
+    const error = (await body(response)).error as { code: string; message: string };
+    expect(error.code).toBe("wacalls_not_connected");
+    expect(error.message).toContain("The voice number is disconnected from WhatsApp right now.");
+    expect(error.message).not.toBe("Couldn't complete the call. Try again in a moment.");
+
     expect(inseridas.filter((i) => i.tabela === "voice_calls")).toEqual([]);
   });
 
-  it("controle: outra recusa do upstream continua 502 sem Retry-After", async () => {
+  it("control: other upstream refusal continues 502 without Retry-After", async () => {
     wacalls.startCall.mockRejectedValueOnce(new Error("wacalls_429: max concurrent calls"));
 
-    const res = await discar();
-    expect(res.status).toBe(502);
-    expect(res.headers.get("Retry-After")).toBeNull();
-    expect((await corpo(res)).error).toMatchObject({ code: "wacalls_error" });
+    const response = await dial();
+    expect(response.status).toBe(502);
+    expect(response.headers.get("Retry-After")).toBeNull();
+    expect((await body(response)).error).toMatchObject({ code: "wacalls_error" });
   });
 });
 
-describe("o discador exige o consentimento da organização", () => {
-  const SESSAO_PAREADA = {
+describe("the dialer requires the organization's consent", () => {
+  const SESSION_PAIRED = {
     data: { id: "canal-de-voz", wacalls_session_id: "sessao-up" },
     error: null,
   };
 
-  async function discar() {
+  async function dial() {
     const { POST } = await import("@/app/api/v1/voice/calls/route");
     return POST(
       new Request("http://x/api/v1/voice/calls", {
         method: "POST",
-        body: JSON.stringify({ contactId: CONTATO }),
+        body: JSON.stringify({ contactId: CONTACT }),
         headers: { "content-type": "application/json" },
       }),
     );
   }
 
-  it("organização que nunca escolheu não liga, e nada sai para o telefone", async () => {
-    // `escolha = null` — a linha nem existe. É o estado de TODA organização
-    // antes de alguém aceitar o risco na tela de Segurança, e o mais comum.
-    respostas["org_voice_calls"] = { data: null, error: null };
-    respostas["channel_sessions"] = SESSAO_PAREADA;
-    respostas["contacts"] = {
-      data: { id: CONTATO, phone_number: "5511900000000", name: "Fulano", is_blocked: false, is_anonymized: false },
+  it("organization that you never chose doesn't call, and nothing comes to the phone", async () => {
+
+
+    responses["org_voice_calls"] = { data: null, error: null };
+    responses["channel_sessions"] = SESSION_PAIRED;
+    responses["contacts"] = {
+      data: { id: CONTACT, phone_number: "5511900000000", name: "Fulano", is_blocked: false, is_anonymized: false },
       error: null,
     };
 
-    const res = await discar();
-    expect(res.status).toBe(422);
-    expect((await corpo(res)).error).toMatchObject({ code: "voice_desligada_na_organizacao" });
+    const response = await dial();
+    expect(response.status).toBe(422);
+    expect((await body(response)).error).toMatchObject({ code: "voice_desligada_na_organizacao" });
     expect(wacalls.startCall, "discou sem a organização ter ligado a chamada de voz").not.toHaveBeenCalled();
     expect(inseridas).toEqual([]);
   });
 
-  it("organização que DESLIGOU não liga", async () => {
-    respostas["org_voice_calls"] = { data: { enabled: false, risco_aceito_em: null }, error: null };
-    respostas["channel_sessions"] = SESSAO_PAREADA;
-    respostas["contacts"] = {
-      data: { id: CONTATO, phone_number: "5511900000000", name: "Fulano", is_blocked: false, is_anonymized: false },
+  it("organization that TURNED OFF does not call", async () => {
+    responses["org_voice_calls"] = { data: { enabled: false, risco_aceito_em: null }, error: null };
+    responses["channel_sessions"] = SESSION_PAIRED;
+    responses["contacts"] = {
+      data: { id: CONTACT, phone_number: "5511900000000", name: "Fulano", is_blocked: false, is_anonymized: false },
       error: null,
     };
 
-    const res = await discar();
-    expect(res.status).toBe(422);
+    const response = await dial();
+    expect(response.status).toBe(422);
     expect(wacalls.startCall).not.toHaveBeenCalled();
   });
 
-  it("leitura que não volta recusa com 503, e NÃO afirma que está desligada", async () => {
-    respostas["org_voice_calls"] = { data: null, error: { message: "conexão caiu" } };
-    respostas["channel_sessions"] = SESSAO_PAREADA;
-    respostas["contacts"] = {
-      data: { id: CONTATO, phone_number: "5511900000000", name: "Fulano", is_blocked: false, is_anonymized: false },
+  it("reading that doesn't come back refuses with 503, and DOES NOT state that it is off", async () => {
+    responses["org_voice_calls"] = { data: null, error: { message: "conexão caiu" } };
+    responses["channel_sessions"] = SESSION_PAIRED;
+    responses["contacts"] = {
+      data: { id: CONTACT, phone_number: "5511900000000", name: "Fulano", is_blocked: false, is_anonymized: false },
       error: null,
     };
 
-    const res = await discar();
-    expect(res.status).toBe(503);
-    expect((await corpo(res)).error).toMatchObject({ code: "voice_estado_indeterminado" });
+    const response = await dial();
+    expect(response.status).toBe(503);
+    expect((await body(response)).error).toMatchObject({ code: "voice_estado_indeterminado" });
     expect(wacalls.startCall).not.toHaveBeenCalled();
   });
 });
 
-describe("recusar a chamada recebida: SIP e WaCalls", () => {
-  async function recusar() {
+describe("refuse incoming call: SIP and WaCalls", () => {
+  async function refuse() {
     const { POST } = await import("@/app/api/v1/voice/calls/[id]/reject/route");
-    return POST(new Request("http://x", { method: "POST" }), { params: Promise.resolve({ id: CHAMADA }) });
+    return POST(new Request("http://x", { method: "POST" }), { params: Promise.resolve({ id: CALL }) });
   }
 
-  /** Respostas em sequência para `voice_calls`: a leitura do provider, depois o UPDATE (e a releitura). */
-  function sequencia(...rs: Resposta[]) {
+
+  function sequence(...rs: Answer[]) {
     let i = 0;
-    respostas["voice_calls"] = () => rs[Math.min(i++, rs.length - 1)]!;
+    responses["voice_calls"] = () => rs[Math.min(i++, rs.length - 1)]!;
   }
 
-  it("SIP tocando, instalação SEM WaCalls: encerra como recusada, só se ainda tocando, sem chamar o WaCalls", async () => {
-    // Era 503 `wacalls_not_configured` (ou 404, sem sessão WaCalls), e a tela
-    // escondia o banner só em memória — recarregou, voltou.
-    vi.mocked(getWacallsClient).mockReturnValue(null as never);
-    sequencia(
-      { data: { provider: "sip", contact_id: CONTATO }, error: null },
-      { data: [{ id: CHAMADA }], error: null },
-    );
-    const res = await recusar();
+  it("SIP ringing, installation WITHOUT WaCalls: closes as refused, only if it is still ringing, without calling WaCalls", async () => {
 
-    expect(res.status).toBe(200);
+
+    vi.mocked(getWacallsClient).mockReturnValue(null as never);
+    sequence(
+      { data: { provider: "sip", contact_id: CONTACT }, error: null },
+      { data: [{ id: CALL }], error: null },
+    );
+    const response = await refuse();
+
+    expect(response.status).toBe(200);
     expect(wacalls.rejectCall).not.toHaveBeenCalled();
-    const escrita = escritas.find((e) => e.tabela === "voice_calls");
-    expect(escrita?.patch).toMatchObject({ status: "ended", end_reason: "declined" });
-    expect(escrita?.filtros).toEqual(
+    const write = writes.find((e) => e.tabela === "voice_calls");
+    expect(write?.patch).toMatchObject({ status: "ended", end_reason: "declined" });
+    expect(write?.filtros).toEqual(
       expect.arrayContaining([
         ["organization_id", ORG],
-        ["id", CHAMADA],
+        ["id", CALL],
         ["provider", "sip"],
         ["status", ["starting", "ringing"]],
       ]),
     );
   });
 
-  it("SIP que alguém já atendeu: 409, não 200", async () => {
-    sequencia(
-      { data: { provider: "sip", contact_id: CONTATO }, error: null },
+  it("SIP that someone has already answered: 409, not 200", async () => {
+    sequence(
+      { data: { provider: "sip", contact_id: CONTACT }, error: null },
       { data: [], error: null },
       { data: { status: "connected" }, error: null },
     );
-    const res = await recusar();
-    expect(res.status).toBe(409);
-    expect((await corpo(res)).error).toMatchObject({ code: "state_conflict" });
+    const response = await refuse();
+    expect(response.status).toBe(409);
+    expect((await body(response)).error).toMatchObject({ code: "state_conflict" });
   });
 
-  it("SIP que já acabou (fantasma encerrado pelo cron, outra aba): 200 sem auditar recusa", async () => {
+  it("SIP that has already ended (ghost closed by cron, another tab): 200 without auditing refusal", async () => {
     const { audit } = await import("@/lib/audit");
-    sequencia(
-      { data: { provider: "sip", contact_id: CONTATO }, error: null },
+    sequence(
+      { data: { provider: "sip", contact_id: CONTACT }, error: null },
       { data: [], error: null },
       { data: { status: "ended" }, error: null },
     );
-    const res = await recusar();
-    expect(res.status).toBe(200);
+    const response = await refuse();
+    expect(response.status).toBe(200);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("controle: chamada do WaCalls continua recusada no WaCalls", async () => {
-    sequencia(
-      { data: { provider: "wacalls", contact_id: CONTATO }, error: null },
-      chamadaNoBanco({ status: "ringing", owner_user_id: null, created_by: null }),
+  it("control: WaCalls call continues to be declined on WaCalls", async () => {
+    sequence(
+      { data: { provider: "wacalls", contact_id: CONTACT }, error: null },
+      callInDatabase({ status: "ringing", owner_user_id: null, created_by: null }),
     );
-    const res = await recusar();
-    expect(res.status).toBe(200);
+    const response = await refuse();
+    expect(response.status).toBe(200);
     expect(wacalls.rejectCall).toHaveBeenCalledWith("sessao-up", "up-1");
   });
 });
 
-describe("só quem está na linha desliga", () => {
-  async function desligar() {
+describe("only those on the line hang up", () => {
+  async function turn() {
     const { DELETE } = await import("@/app/api/v1/voice/calls/[id]/route");
     return DELETE(new Request("http://x", { method: "DELETE" }), {
-      params: Promise.resolve({ id: CHAMADA }),
+      params: Promise.resolve({ id: CALL }),
     });
   }
 
-  it("controle positivo: quem está na linha desliga", async () => {
-    respostas["voice_calls"] = chamadaNoBanco({ owner_user_id: EU });
-    const res = await desligar();
-    expect(res.status).toBe(204);
+  it("positive control: whoever is on the line hangs up", async () => {
+    responses["voice_calls"] = callInDatabase({ owner_user_id: EU });
+    const response = await turn();
+    expect(response.status).toBe(204);
     expect(wacalls.endCall).toHaveBeenCalledTimes(1);
   });
 
-  it("ligação que JÁ acabou: 204 sem pedir ao serviço de voz e sem gravar encerramento falso", async () => {
+  it("call that has ALREADY ended: 204 without asking the voice service and without recording false termination", async () => {
     const { audit } = await import("@/lib/audit");
-    respostas["voice_calls"] = chamadaNoBanco({ owner_user_id: EU, status: "ended" });
-    const res = await desligar();
-    expect(res.status).toBe(204);
+    responses["voice_calls"] = callInDatabase({ owner_user_id: EU, status: "ended" });
+    const response = await turn();
+    expect(response.status).toBe(204);
     expect(wacalls.endCall).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("colega da mesma organização NÃO derruba a ligação alheia", async () => {
-    respostas["voice_calls"] = chamadaNoBanco({ owner_user_id: COLEGA, created_by: COLEGA });
-    const res = await desligar();
-    expect(res.status).toBe(403);
-    expect((await corpo(res)).error).toMatchObject({ code: "voice_call_not_yours" });
-    // A prova é o áudio que NÃO foi cortado, não o código de status.
+  it("colleague from the same organization DOES NOT drop someone else's call", async () => {
+    responses["voice_calls"] = callInDatabase({ owner_user_id: COLLEAGUE, created_by: COLLEAGUE });
+    const response = await turn();
+    expect(response.status).toBe(403);
+    expect((await body(response)).error).toMatchObject({ code: "voice_call_not_yours" });
+
     expect(wacalls.endCall).not.toHaveBeenCalled();
   });
 
-  it("chamada recebida que ninguém assumiu não é de ninguém para desligar", async () => {
-    respostas["voice_calls"] = chamadaNoBanco({
+  it("incoming call that no one took over is no one's to hang up", async () => {
+    responses["voice_calls"] = callInDatabase({
       owner_user_id: null,
       created_by: null,
       status: "ringing",
     });
-    const res = await desligar();
-    expect(res.status).toBe(403);
+    const response = await turn();
+    expect(response.status).toBe(403);
     expect(wacalls.endCall).not.toHaveBeenCalled();
   });
 
-  it("a troca de SDP grava a aba no audit — a pergunta 'quantas abas abriram áudio?' tem resposta", async () => {
+  it("SDP switching writes the tab to audit — the question 'how many tabs opened audio?' have an answer", async () => {
     const { audit } = await import("@/lib/audit");
-    respostas["voice_calls"] = chamadaNoBanco({ owner_user_id: EU });
+    responses["voice_calls"] = callInDatabase({ owner_user_id: EU });
     const { POST } = await import("@/app/api/v1/voice/calls/[id]/webrtc/route");
-    const aba = "66666666-6666-4666-8666-666666666666";
-    const res = await POST(
-      new Request("http://x", { method: "POST", body: JSON.stringify({ sdpOffer: "v=0", aba }) }),
-      { params: Promise.resolve({ id: CHAMADA }) },
+    const tab = "66666666-6666-4666-8666-666666666666";
+    const response = await POST(
+      new Request("http://x", { method: "POST", body: JSON.stringify({ sdpOffer: "v=0", aba: tab }) }),
+      { params: Promise.resolve({ id: CALL }) },
     );
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "voice.call_media_attached", metadata: expect.objectContaining({ aba }) }),
+      expect.objectContaining({ action: "voice.call_media_attached", metadata: expect.objectContaining({ aba: tab }) }),
     );
   });
 
-  it("aba que não é uuid é recusada antes de falar com o serviço de voz", async () => {
-    respostas["voice_calls"] = chamadaNoBanco({ owner_user_id: EU });
+  it("tab that is not uuid is refused before talking to voice service", async () => {
+    responses["voice_calls"] = callInDatabase({ owner_user_id: EU });
     const { POST } = await import("@/app/api/v1/voice/calls/[id]/webrtc/route");
-    const res = await POST(
+    const response = await POST(
       new Request("http://x", { method: "POST", body: JSON.stringify({ sdpOffer: "v=0", aba: "<script>" }) }),
-      { params: Promise.resolve({ id: CHAMADA }) },
+      { params: Promise.resolve({ id: CALL }) },
     );
-    expect(res.status).toBe(400);
+    expect(response.status).toBe(400);
     expect(wacalls.exchangeWebrtc).not.toHaveBeenCalled();
   });
 
-  it("o áudio de uma ligação alheia não abre no navegador de um colega", async () => {
-    respostas["voice_calls"] = chamadaNoBanco({ owner_user_id: COLEGA, created_by: COLEGA });
+  it("the audio of another person's call does not open in a colleague's browser", async () => {
+    responses["voice_calls"] = callInDatabase({ owner_user_id: COLLEAGUE, created_by: COLLEAGUE });
     const { POST } = await import("@/app/api/v1/voice/calls/[id]/webrtc/route");
-    const res = await POST(
+    const response = await POST(
       new Request("http://x", { method: "POST", body: JSON.stringify({ sdpOffer: "v=0" }) }),
-      { params: Promise.resolve({ id: CHAMADA }) },
+      { params: Promise.resolve({ id: CALL }) },
     );
-    expect(res.status).toBe(403);
+    expect(response.status).toBe(403);
     expect(wacalls.exchangeWebrtc).not.toHaveBeenCalled();
   });
 });
 
-describe("quem perde a corrida do atender ouve isso, não 'conectado'", () => {
-  async function atender() {
+describe("whoever loses the race to answer hears this, not 'connected'", () => {
+  async function answerLocal() {
     const { POST } = await import("@/app/api/v1/voice/calls/[id]/accept/route");
     return POST(new Request("http://x", { method: "POST" }), {
-      params: Promise.resolve({ id: CHAMADA }),
+      params: Promise.resolve({ id: CALL }),
     });
   }
 
-  it("controle positivo: quem atende primeiro conecta e vira dono", async () => {
-    respostas["voice_calls"] = chamadaNoBanco({ owner_user_id: null, status: "ringing" });
-    const res = await atender();
-    expect(res.status).toBe(200);
+  it("positive control: whoever responds first connects and becomes the owner", async () => {
+    responses["voice_calls"] = callInDatabase({ owner_user_id: null, status: "ringing" });
+    const response = await answerLocal();
+    expect(response.status).toBe(200);
     expect(wacalls.acceptCall).toHaveBeenCalledTimes(1);
-    expect(escritas.find((e) => e.tabela === "voice_calls")?.patch).toEqual({ owner_user_id: EU });
+    expect(writes.find((e) => e.tabela === "voice_calls")?.patch).toEqual({ owner_user_id: EU });
   });
 
-  it("409 do upstream vira recusa, e não sucesso", async () => {
-    respostas["voice_calls"] = chamadaNoBanco({ owner_user_id: null, status: "ringing" });
+  it("409 from upstream becomes refusal, not success", async () => {
+    responses["voice_calls"] = callInDatabase({ owner_user_id: null, status: "ringing" });
     wacalls.acceptCall.mockRejectedValueOnce(new Error("wacalls_409: call already claimed"));
-    const res = await atender();
-    expect(res.status).toBe(409);
-    expect((await corpo(res)).error).toMatchObject({ code: "voice_call_taken" });
+    const response = await answerLocal();
+    expect(response.status).toBe(409);
+    expect((await body(response)).error).toMatchObject({ code: "voice_call_taken" });
   });
 
-  it("chamada que outra pessoa já atendeu nem chega ao upstream", async () => {
-    respostas["voice_calls"] = chamadaNoBanco({ owner_user_id: COLEGA, status: "connected" });
-    const res = await atender();
-    expect(res.status).toBe(409);
+  it("call that someone else has already answered does not reach the upstream", async () => {
+    responses["voice_calls"] = callInDatabase({ owner_user_id: COLLEAGUE, status: "connected" });
+    const response = await answerLocal();
+    expect(response.status).toBe(409);
     expect(wacalls.acceptCall).not.toHaveBeenCalled();
   });
 
-  it("atender de novo a MESMA chamada que já é minha segue idempotente", async () => {
-    respostas["voice_calls"] = chamadaNoBanco({ owner_user_id: EU, status: "connected" });
-    const res = await atender();
-    expect(res.status).toBe(200);
+  it("answering again the SAME call that is already mine remains idempotent", async () => {
+    responses["voice_calls"] = callInDatabase({ owner_user_id: EU, status: "connected" });
+    const response = await answerLocal();
+    expect(response.status).toBe(200);
     expect(wacalls.acceptCall).not.toHaveBeenCalled();
   });
 });
 
-describe("erro de consulta não é 'nunca ligou'", () => {
-  async function historico() {
+describe("query error is not 'never called'", () => {
+  async function history() {
     const { GET } = await import("@/app/api/v1/voice/calls/history/route");
     return GET(new Request("http://x/api/v1/voice/calls/history"));
   }
 
-  it("controle positivo: sem erro, devolve a lista", async () => {
-    respostas["voice_calls"] = { data: [{ id: CHAMADA }], error: null };
-    const res = await historico();
-    expect(res.status).toBe(200);
-    expect((await corpo(res)).data).toHaveLength(1);
+  it("positive control: no error, returns the list", async () => {
+    responses["voice_calls"] = { data: [{ id: CALL }], error: null };
+    const response = await history();
+    expect(response.status).toBe(200);
+    expect((await body(response)).data).toHaveLength(1);
   });
 
-  it("com ?id=, filtra pela ligação — é assim que o painel confere UMA ligação", async () => {
-    respostas["voice_calls"] = { data: [{ id: CHAMADA }], error: null };
+  it("with ?id=, filter by connection — this is how the panel checks ONE connection", async () => {
+    responses["voice_calls"] = { data: [{ id: CALL }], error: null };
     const { GET } = await import("@/app/api/v1/voice/calls/history/route");
-    const res = await GET(new Request(`http://x/api/v1/voice/calls/history?id=${CHAMADA}&limit=1`));
-    expect(res.status).toBe(200);
-    expect(filtrosLidos).toEqual(
+    const response = await GET(new Request(`http://x/api/v1/voice/calls/history?id=${CALL}&limit=1`));
+    expect(response.status).toBe(200);
+    expect(filtersRead).toEqual(
       expect.arrayContaining([
         { tabela: "voice_calls", coluna: "organization_id", valor: ORG },
-        { tabela: "voice_calls", coluna: "id", valor: CHAMADA },
+        { tabela: "voice_calls", coluna: "id", valor: CALL },
       ]),
     );
   });
 
-  it("?id= que não é uuid é 400, sem consultar", async () => {
+  it("?id= which is not uuid is 400, without consulting", async () => {
     const { GET } = await import("@/app/api/v1/voice/calls/history/route");
-    const res = await GET(new Request("http://x/api/v1/voice/calls/history?id=1%20or%201=1"));
-    expect(res.status).toBe(400);
-    expect(filtrosLidos).toEqual([]);
+    const response = await GET(new Request("http://x/api/v1/voice/calls/history?id=1%20or%201=1"));
+    expect(response.status).toBe(400);
+    expect(filtersRead).toEqual([]);
   });
 
-  it("falha de consulta responde erro, e não lista vazia", async () => {
-    respostas["voice_calls"] = { data: null, error: { message: "conexão caiu" } };
-    const res = await historico();
-    expect(res.status).toBe(500);
-    // O desfecho proibido: 200 com `[]`, que a tela lê como "nunca ligou".
-    expect((await corpo(res)).data).toBeUndefined();
+  it("query failure responds error, not empty list", async () => {
+    responses["voice_calls"] = { data: null, error: { message: "conexão caiu" } };
+    const response = await history();
+    expect(response.status).toBe(500);
+
+    expect((await body(response)).data).toBeUndefined();
   });
 });
 
-describe("podeEncerrar — a regra, isolada", () => {
+describe("canClose — the rule, isolated", () => {
   const base: VoiceCallWithSession = {
-    id: CHAMADA,
+    id: CALL,
     wacallsCallId: "up-1",
     wacallsSessionId: "s",
     status: "connected",
-    contactId: CONTATO,
+    contactId: CONTACT,
     ownerUserId: null,
     createdBy: null,
   };
 
-  it("quem está na linha pode; mais ninguém", () => {
+  it("whoever is on the line can; no one else", () => {
     expect(podeEncerrar({ ...base, ownerUserId: EU }, EU)).toBe(true);
-    expect(podeEncerrar({ ...base, ownerUserId: EU }, COLEGA)).toBe(false);
-    // O dono VENCE quem discou: se um colega assumiu, quem discou saiu da linha.
-    expect(podeEncerrar({ ...base, ownerUserId: COLEGA, createdBy: EU }, EU)).toBe(false);
+    expect(podeEncerrar({ ...base, ownerUserId: EU }, COLLEAGUE)).toBe(false);
+
+    expect(podeEncerrar({ ...base, ownerUserId: COLLEAGUE, createdBy: EU }, EU)).toBe(false);
   });
 
-  it("sem dono, quem discou pelo CRM ainda está na linha", () => {
+  it("without an owner, whoever dialed through the CRM is still on the line", () => {
     expect(podeEncerrar({ ...base, createdBy: EU }, EU)).toBe(true);
-    expect(podeEncerrar({ ...base, createdBy: COLEGA }, EU)).toBe(false);
+    expect(podeEncerrar({ ...base, createdBy: COLLEAGUE }, EU)).toBe(false);
   });
 
-  it("chamada de ninguém não é de todos", () => {
+  it("Nobody's call is not everyone's", () => {
     expect(podeEncerrar(base, EU)).toBe(false);
-    expect(podeEncerrar(base, COLEGA)).toBe(false);
+    expect(podeEncerrar(base, COLLEAGUE)).toBe(false);
   });
 });

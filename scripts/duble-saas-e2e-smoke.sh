@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Prova de vida do dublê de SaaS do e2e (issue #179).
+# e2e SaaS double proof of life (issue #179).
 #
-# Exercita o CONTRATO inteiro do `scripts/duble-saas-e2e.mjs` — Resend e o
-# handshake OAuth da Nuvemshop incluído — contra a porta onde ele subiu. Serve
-# a dois consumidores, e é por isso que ele existe como script e não como um
-# bloco de `curl` solto dentro do YAML:
+# Exercises `scripts/duble-saas-e2e.mjs`'s entire CONTRACT —
+# Resend and Nuvemshop's OAuth handshake included — against the
+# door he climbed up to. It serves two consumers, which is why it
+# exists as a script and not as a block of `curl` loose within YAML:
 #
-#   1. o job do CI, que o roda ANTES da spec. Se o dublê não responde o
-#      contrato, o job falha aqui, com a rota nomeada, em vez de falhar 6
-#      minutos depois dentro do Playwright com "elemento não encontrado";
-#   2. quem está na VPS sem Docker, onde a spec Playwright não roda: dá para
-#      provar o dublê localmente com `bash scripts/duble-saas-e2e-smoke.sh`.
+#   1. the CI job, which runs it BEFORE the spec. If the test double doesn't respond
+#      contract, the job fails here, with the named route, instead of
+#      failing 6 minutes later within Playwright with "elemento não encontrado";
+#   2. who is on the VPS without Docker, where the spec Playwright does not run: you can
+#      prove the stunt locally with `bash scripts/duble-saas-e2e-smoke.sh`.
 #
-# Uso:  bash scripts/duble-saas-e2e-smoke.sh [http://127.0.0.1:3997]
+# Usage: bash scripts/duble-saas-e2e-smoke.sh [http://127.0.0.1:3997]
 #
-# Sem dependência de `jq` (o runner tem, a VPS pode não ter): o que se cobra é
-# o status HTTP e a presença de campos, com `grep -q`.
+# No dependence on `jq` (the runner has it, the VPS may not have it): what
+# is charged is the HTTP status and the presence of fields, with `grep -q`.
 set -u -o pipefail
 
 BASE="${1:-http://127.0.0.1:3997}"
@@ -23,11 +23,11 @@ CHAVE_RESEND="${E2E_RESEND_API_KEY:-re_placeholder_nao_e_segredo}"
 SEGREDO_NUVEMSHOP="${NUVEMSHOP_CLIENT_SECRET:-e2e-placeholder-nao-e-segredo}"
 FALHAS=0
 
-# `-s -o corpo -w status`: o corpo fica no arquivo, o status na variável.
+# `-s -o corpo -w status`: the body is in the file, the status is in the variable.
 CORPO="$(mktemp)"
 trap 'rm -f "$CORPO"' EXIT
 
-# checar <nome> <status-esperado> <substring-no-corpo> -- <curl...>
+# checar <name> <expected-status> <body-substring> -- <curl...>
 checar() {
   local nome="$1" esperado="$2" trecho="$3"
   shift 3
@@ -54,13 +54,13 @@ checar() {
 
 echo "── dublê de SaaS do e2e em $BASE ──"
 
-# ── Plano de controle ──
+# ── Control plan ──
 checar "saúde"                     200 '"ok":true'  "$BASE/__duble/saude"
 curl -s -X DELETE "$BASE/__duble/recebidos" >/dev/null
 
 # ── Resend ──
-# Sem chave o SaaS real devolve 401: dublê permissivo esconderia do teste que o
-# produto parou de mandar o `Authorization`.
+# Without a key, the real SaaS returns 401: permissive double would
+# hide from the test that the product stopped sending `Authorization`.
 checar "resend: sem chave → 401"   401 'missing_api_key' \
   -X POST "$BASE/emails" -H 'content-type: application/json' -d '{"to":"qa@deskcomm.test"}'
 checar "resend: POST /emails"      200 '"id"' \
@@ -72,8 +72,8 @@ checar "resend: GET /emails/:id"   200 '"last_event"' \
   "$BASE/emails/$ID_EMAIL"
 
 # ── Nuvemshop: handshake OAuth ──
-# O 302 com `code` e `state` na query é o passo que o teste de instalação
-# exercita; sem `-L` de propósito, porque o que se cobra é o redirecionamento.
+# The 302 with `code` and `state` in the query is the step that the installation
+# test exercises; without `-L` on purpose, because what is charged is redirection.
 STATUS_REDIR="$(curl -s -o /dev/null -w '%{http_code}' \
   "$BASE/apps/e2e-app-id/authorize?client_id=e2e-app-id&state=xyz&redirect_uri=https%3A%2F%2Fqa.local%2Fapi%2Fnuvemshop%2Fcallback")"
 LOCAL="$(curl -s -D - -o /dev/null \
@@ -94,7 +94,7 @@ checar "nuvemshop: token (handshake)" 200 '"access_token"' \
   -X POST "$BASE/apps/authorize/token" -H 'content-type: application/json' \
   -d "{\"client_id\":\"e2e-app-id\",\"client_secret\":\"$SEGREDO_NUVEMSHOP\",\"code\":\"codigo-e2e\"}"
 
-# ── Nuvemshop: API autenticada ──
+# ── Nuvemshop: Authenticated API ──
 checar "nuvemshop: GET /:store_id/store" 200 '"Loja E2E"' \
   "$BASE/123456/store" -H "authorization: Bearer token-e2e"
 checar "nuvemshop: POST /webhooks"  201 '"order/paid"' \
@@ -106,8 +106,8 @@ checar "nuvemshop: DELETE /webhooks" 204 '' \
   -X DELETE "$BASE/123456/webhooks/1001"
 
 # ── Registro ──
-# É o que permite ao teste afirmar "o e-mail saiu" e "o webhook foi registrado"
-# sem mock em processo.
+# This is what allows the test to assert "o e-mail saiu"
+# and "o webhook foi registrado" without mocking in process.
 checar "registro de recebidos"      200 '"total"' "$BASE/__duble/recebidos"
 echo "        requisições registradas: $(cat "$CORPO" | sed -n 's/.*"total":\([0-9]*\).*/\1/p')"
 

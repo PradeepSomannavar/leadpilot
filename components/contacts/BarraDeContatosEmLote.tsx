@@ -33,73 +33,66 @@ import { Check, PencilSimple, Tag, Users, X } from "@/lib/ui/icons";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
 interface Props {
-  /** Quantos contatos estão marcados. Zero = a barra não existe. */
   quantidade: number;
   pendente: boolean;
   onAdicionarEtiqueta: (tag: string) => void;
   onRemoverEtiqueta: (tag: string) => void;
-  /**
-   * Ausente = o item "Mudar responsável" não aparece. A rota de carteira é
-   * ≥manager (`requireRole("manager")`), mais alta que o piso da barra …
-   */
-  onMudarResponsavel?: (donoUserId: string) => void;
-  onPreencherCampo: (chave: string, valor: string) => void;
+  onMudarResponsavel?: (ownerUserId: string) => void;
+  onPreencherCampo: (keyLocal: string, valueLocal: string) => void;
   onLimpar: () => void;
 }
 
-/** A barra de ações do lote da tela de Contatos (#2484, fatia F3). */
 export function BarraDeContatosEmLote({
-  quantidade,
-  pendente,
-  onAdicionarEtiqueta,
-  onRemoverEtiqueta,
-  onMudarResponsavel,
-  onPreencherCampo,
-  onLimpar,
+  quantidade: quantity,
+  pendente: pending,
+  onAdicionarEtiqueta: onAddTag,
+  onRemoverEtiqueta: onRemoveTag,
+  onMudarResponsavel: onChangeOwner,
+  onPreencherCampo: onFillField,
+  onLimpar: onClear,
 }: Props) {
   const t = useT();
-  /** Um diálogo só para as duas faces da etiqueta: `add` ou `remove`. */
-  const [etiquetaAberta, setEtiquetaAberta] = useState<false | "add" | "remove">(false);
+  const [tagOpen, setTagOpen] = useState<false | "add" | "remove">(false);
   const [tag, setTag] = useState("");
-  const [responsavelAberto, setResponsavelAberto] = useState(false);
-  const [destino, setDestino] = useState("");
-  const [campoAberto, setCampoAberto] = useState(false);
-  const [chave, setChave] = useState("");
-  const [valor, setValor] = useState("");
-  const membros = useAssignableMembers(responsavelAberto);
-  const lista = membros.data ?? [];
+  const [ownerOpen, setOwnerOpen] = useState(false);
+  const [destination, setDestination] = useState("");
+  const [fieldOpen, setFieldOpen] = useState(false);
+  const [keyLocal2, setKey] = useState("");
+  const [valueLocal2, setValue] = useState("");
+  const members = useAssignableMembers(ownerOpen);
+  const list = members.data ?? [];
 
-  if (quantidade === 0) return null;
+  if (quantity === 0) return null;
 
-  const fecharEtiqueta = () => {
-    setEtiquetaAberta(false);
+  const closeTag = () => {
+    setTagOpen(false);
     setTag("");
   };
-  const confirmarEtiqueta = () => {
-    const limpa = tag.trim();
-    if (!limpa) return;
-    if (etiquetaAberta === "add") onAdicionarEtiqueta(limpa);
-    else if (etiquetaAberta === "remove") onRemoverEtiqueta(limpa);
-    fecharEtiqueta();
+  const confirmTag = () => {
+    const clean = tag.trim();
+    if (!clean) return;
+    if (tagOpen === "add") onAddTag(clean);
+    else if (tagOpen === "remove") onRemoveTag(clean);
+    closeTag();
   };
-  const fecharResponsavel = () => {
-    setResponsavelAberto(false);
-    setDestino("");
+  const closeOwner = () => {
+    setOwnerOpen(false);
+    setDestination("");
   };
-  const confirmarResponsavel = () => {
-    if (!destino || !onMudarResponsavel) return;
-    onMudarResponsavel(destino);
-    fecharResponsavel();
+  const confirmOwner = () => {
+    if (!destination || !onChangeOwner) return;
+    onChangeOwner(destination);
+    closeOwner();
   };
-  const fecharCampo = () => {
-    setCampoAberto(false);
-    setChave("");
-    setValor("");
+  const closeField = () => {
+    setFieldOpen(false);
+    setKey("");
+    setValue("");
   };
-  const confirmarCampo = () => {
-    if (!chave.trim()) return;
-    onPreencherCampo(chave.trim(), valor);
-    fecharCampo();
+  const confirmField = () => {
+    if (!keyLocal2.trim()) return;
+    onFillField(keyLocal2.trim(), valueLocal2);
+    closeField();
   };
 
   return (
@@ -110,36 +103,36 @@ export function BarraDeContatosEmLote({
       data-testid="barra-de-contatos-em-lote"
     >
       <span className="mr-1 text-xs font-medium text-foreground">
-        {quantidade === 1
+        {quantity === 1
           ? t("1 contact selected")
-          : `${quantidade} ${t("contacts selected")}`}
+          : `${quantity} ${t("contacts selected")}`}
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="outline" disabled={pendente} data-testid="lote-mais-acoes">
+          <Button size="sm" variant="outline" disabled={pending} data-testid="lote-mais-acoes">
             {t("More actions")}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           <DropdownMenuLabel>{t("Bulk actions")}</DropdownMenuLabel>
           <DropdownMenuItem
-            onSelect={() => setEtiquetaAberta("add")}
+            onSelect={() => setTagOpen("add")}
             data-testid="lote-adicionar-etiqueta"
           >
             <Tag size={14} className="mr-2" aria-hidden />
             {t("Add tag")}
           </DropdownMenuItem>
           <DropdownMenuItem
-            onSelect={() => setEtiquetaAberta("remove")}
+            onSelect={() => setTagOpen("remove")}
             data-testid="lote-remover-etiqueta"
           >
             <Tag size={14} className="mr-2" aria-hidden />
             {t("Remove tag")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          {onMudarResponsavel && (
+          {onChangeOwner && (
             <DropdownMenuItem
-              onSelect={() => setResponsavelAberto(true)}
+              onSelect={() => setOwnerOpen(true)}
               data-testid="lote-mudar-responsavel"
             >
               <Users size={14} className="mr-2" aria-hidden />
@@ -147,7 +140,7 @@ export function BarraDeContatosEmLote({
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
-            onSelect={() => setCampoAberto(true)}
+            onSelect={() => setFieldOpen(true)}
             data-testid="lote-preencher-campo"
           >
             <PencilSimple size={14} className="mr-2" aria-hidden />
@@ -158,7 +151,7 @@ export function BarraDeContatosEmLote({
       <Button
         size="sm"
         variant="ghost"
-        onClick={onLimpar}
+        onClick={onClear}
         className="ml-auto"
         aria-label={t("Clear selection")}
         data-testid="lote-limpar"
@@ -167,18 +160,18 @@ export function BarraDeContatosEmLote({
       </Button>
 
       <Dialog
-        open={etiquetaAberta !== false}
+        open={tagOpen !== false}
         onOpenChange={(v) => {
-          if (!v) fecharEtiqueta();
+          if (!v) closeTag();
         }}
       >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {etiquetaAberta === "remove" ? t("Remove tag") : t("Add tag")}
+              {tagOpen === "remove" ? t("Remove tag") : t("Add tag")}
             </DialogTitle>
             <DialogDescription>
-              {etiquetaAberta === "remove"
+              {tagOpen === "remove"
                 ? t("The tag is removed from the selected contacts the same way as individual editing, with an audit per contact.")
                 : t("The tag is added to the selected contacts the same way as individual editing, with an audit per contact.")}
             </DialogDescription>
@@ -194,25 +187,25 @@ export function BarraDeContatosEmLote({
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={fecharEtiqueta}>
+            <Button variant="outline" onClick={closeTag}>
               {t("Cancel")}
             </Button>
             <Button
-              onClick={confirmarEtiqueta}
-              disabled={pendente || tag.trim().length === 0}
+              onClick={confirmTag}
+              disabled={pending || tag.trim().length === 0}
               data-testid="lote-tag-confirmar"
             >
               <Check size={14} className="mr-1.5" aria-hidden />
-              {etiquetaAberta === "remove" ? t("Remove") : t("Add")}
+              {tagOpen === "remove" ? t("Remove") : t("Add")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog
-        open={responsavelAberto}
+        open={ownerOpen}
         onOpenChange={(v) => {
-          if (!v) fecharResponsavel();
+          if (!v) closeOwner();
         }}
       >
         <DialogContent>
@@ -224,29 +217,29 @@ export function BarraDeContatosEmLote({
           </DialogHeader>
           <div className="space-y-1.5">
             <Label htmlFor="lote-responsavel">{t("For whom")}</Label>
-            <Select value={destino} onValueChange={setDestino}>
+            <Select value={destination} onValueChange={setDestination}>
               <SelectTrigger id="lote-responsavel">
                 <SelectValue placeholder={t("Choose an agent")} />
               </SelectTrigger>
               <SelectContent>
-                {lista.map((m) => (
+                {list.map((m) => (
                   <SelectItem key={m.user_id} value={m.user_id}>
                     {rotuloDoMembro(m, t)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {!membros.isLoading && lista.length === 0 && (
+            {!members.isLoading && list.length === 0 && (
               <p className="text-xs text-text-subtle">{t("No agent available.")}</p>
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={fecharResponsavel}>
+            <Button variant="outline" onClick={closeOwner}>
               {t("Cancel")}
             </Button>
             <Button
-              onClick={confirmarResponsavel}
-              disabled={pendente || destino.length === 0}
+              onClick={confirmOwner}
+              disabled={pending || destination.length === 0}
               data-testid="lote-responsavel-confirmar"
             >
               <Check size={14} className="mr-1.5" aria-hidden />
@@ -257,9 +250,9 @@ export function BarraDeContatosEmLote({
       </Dialog>
 
       <Dialog
-        open={campoAberto}
+        open={fieldOpen}
         onOpenChange={(v) => {
-          if (!v) fecharCampo();
+          if (!v) closeField();
         }}
       >
         <DialogContent>
@@ -274,9 +267,9 @@ export function BarraDeContatosEmLote({
               <Label htmlFor="lote-campo-chave">{t("Field")}</Label>
               <Input
                 id="lote-campo-chave"
-                value={chave}
+                value={keyLocal2}
                 maxLength={80}
-                onChange={(e) => setChave(e.target.value)}
+                onChange={(e) => setKey(e.target.value)}
                 data-testid="lote-campo-chave"
               />
             </div>
@@ -284,20 +277,20 @@ export function BarraDeContatosEmLote({
               <Label htmlFor="lote-campo-valor">{t("Value")}</Label>
               <Input
                 id="lote-campo-valor"
-                value={valor}
+                value={valueLocal2}
                 maxLength={500}
-                onChange={(e) => setValor(e.target.value)}
+                onChange={(e) => setValue(e.target.value)}
                 data-testid="lote-campo-valor"
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={fecharCampo}>
+            <Button variant="outline" onClick={closeField}>
               {t("Cancel")}
             </Button>
             <Button
-              onClick={confirmarCampo}
-              disabled={pendente || chave.trim().length === 0}
+              onClick={confirmField}
+              disabled={pending || keyLocal2.trim().length === 0}
               data-testid="lote-campo-confirmar"
             >
               <Check size={14} className="mr-1.5" aria-hidden />

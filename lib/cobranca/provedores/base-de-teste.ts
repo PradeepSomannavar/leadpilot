@@ -1,37 +1,32 @@
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
-/**
- * "Só fora de produção", medido pelo ÚNICO sinal que distingue bancada de VPS:
- * o endereço do próprio app.
- */
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-function urlDeLoopback(bruto: string): URL | null {
+function urlOfLoopback(raw: string): URL | null {
   try {
-    const url = new URL(bruto);
+    const url = new URL(raw);
     return (url.protocol === "http:" || url.protocol === "https:") && LOOPBACK.has(url.hostname) ? url : null;
   } catch {
     return null;
   }
 }
 
-export function resolverBaseDeTeste(bruto: string, urlDoApp: string): string | null {
-  const limpo = bruto.trim();
-  if (limpo === "") return null;
-  const base = urlDeLoopback(limpo);
-  if (base === null || urlDeLoopback(urlDoApp) === null) return null;
+export function resolverBaseDeTeste(rawLocal: string, urlOfApp: string): string | null {
+  const clean = rawLocal.trim();
+  if (clean === "") return null;
+  const base = urlOfLoopback(clean);
+  if (base === null || urlOfLoopback(urlOfApp) === null) return null;
   return `${base.origin}${base.pathname.replace(/\/+$/, "")}`;
 }
 
-let avisado = false;
+let notified = false;
 
-/** A base de teste em vigor, ou `null` (vale a URL oficial do provedor). */
 export function baseDeTesteDaCobranca(): string | null {
-  const bruto = env.COBRANCA_API_BASE_URL_TESTE ?? "";
-  const base = resolverBaseDeTeste(bruto, env.NEXT_PUBLIC_APP_URL ?? "");
-  if (base === null && bruto.trim() !== "" && !avisado) {
-    avisado = true;
+  const rawLocal2 = env.COBRANCA_API_BASE_URL_TESTE ?? "";
+  const base = resolverBaseDeTeste(rawLocal2, env.NEXT_PUBLIC_APP_URL ?? "");
+  if (base === null && rawLocal2.trim() !== "" && !notified) {
+    notified = true;
     logger.warn("cobranca.base_de_teste_ignorada", { motivo: "so_vale_em_loopback_com_o_app_em_loopback" });
   }
   return base;

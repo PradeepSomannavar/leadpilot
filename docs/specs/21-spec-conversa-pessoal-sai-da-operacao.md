@@ -1,145 +1,145 @@
-# Spec 21 — Contato pessoal: esconder e inutilizar
+# Spec 21 — Personal contact: hide and unusable
 
-> Doutrina: [`sistema-vivo.md`](../doctrine/sistema-vivo.md) (invariantes 3, 4 e 7: log visível, nada fora do radar, todo laço se fecha).
+> Doctrine: [`sistema-vivo.md`](../doctrine/sistema-vivo.md) (invariants 3, 4 and 7: visible log, nothing off the radar, every loop closes).
 >
-> Base medida: leitura direta dos arquivos citados, em 03/10/2026.
-> Revisão cega da v2: 14 pontos confirmados, 5 endereços corrigidos (ver rodapé). Regra do dono: nunca se responde contato pessoal por dentro do CRM.
+> Base measurement: direct reading of the aforementioned files, on 10/03/2026.
+> Blind review of v2: 14 points confirmed, 5 addresses corrected (see footer). Owner's rule: personal contact is never responded to within the CRM.
 
 ---
 
-## 1. O problema é UM só
+## 1. The problem is just ONE
 
-Quem usa o mesmo número para vender e para a vida — família, fornecedor, amigo — entrega os dois mundos para a mesma operação. A IA assume conversa que era de gente, o inbox mistura trabalho com vida, e o funil ganha card que nunca foi oportunidade. Inbox poluído, IA intrometida e funil sujo são **sintomas disso**, não problemas separados.
+Anyone who uses the same number for sales and for life — family, supplier, friend — delivers both worlds to the same operation. The AI takes over conversations that were about people, the inbox mixes work with life, and the pipeline gains cards that were never opportunities. Polluted inbox, nosy AI, and dirty pipeline are **symptoms of this**, not separate problems.
 
-### Medido no código
+### Measured in code
 
-| fato | onde |
+| fact | where |
 |---|---|
-| marca de pessoal **não existe** em contato nenhum | o select da lista (`app/api/v1/contacts/_handler.ts`) lista as colunas sem nenhuma marca de pessoal |
-| o inbox lista por organização e não sabe esconder ninguém | `app/api/v1/conversations/_handler.ts` fixa `organization_id`; o filtro de não-lidas é `unread_count_for_assignee` |
-| a busca casa por nome, telefone e prévia, via ids de contato | `app/api/v1/conversations/_handler.ts` (termo seguro, `ilike`, teto de ids) |
-| a contagem **ignora a busca de propósito** | `app/api/v1/conversations/counts/route.ts` (repetir a busca ali criaria segunda régua que diverge) |
-| o board lista os negócios do funil, menos arquivados | `app/api/v1/pipelines/[id]/board/route.ts` (leitura de `crm_leads` por `pipeline_id`) |
-| a IA já sabe recusar bloqueado, humano-forçado e silenciado — pessoal ela não conhece | função `checkGuards` em `workers/ai-response-worker.ts` (pula `is_blocked` e `force_human`; pula silêncio pós-handoff) |
-| o caminho de entrada grava bloqueio ANTES do lead, nessa ordem de propósito | função `aplicarEfeitosPosEntrada` em `lib/channels/pos-entrada.ts` (inverter faz quem pediu para sair virar oportunidade) |
-| o RAG só ingere conversa resolvida e marcada, anonimizada e com guarda de vazamento | `lib/ai/rag/ingest/conversations.ts` (filtro `usable_for_rag` + `resolved`, anonimização, isolamento por organização) |
-| o contexto do lead lê bloqueio direto da fonte, sem cache | `lib/agent-engine/edge/crm/get-lead-context.ts` |
-| escrita sensível em contato já exige gerente | `app/api/v1/contacts/merge/route.ts` usa `requireRole("manager")` |
-| selo se lê de coluna, nunca de tag | `components/contacts/ContactsTable.tsx` (tag `cliente` é removível à mão e pelo PATCH, então selo por tag mentiria) |
+| personal brand **does not exist** in any contact | list select (`app/api/v1/contacts/_handler.ts`) lists columns without any personal tags |
+| inbox lists by organization and doesn't know how to hide anyone | `app/api/v1/conversations/_handler.ts` sets `organization_id`; the unread filter is `unread_count_for_assignee` |
+| house search by name, phone number and preview, via contact ids | `app/api/v1/conversations/_handler.ts` (safe term, `ilike`, id ceiling) |
+| the count **ignores the search for purpose** | `app/api/v1/conversations/counts/route.ts` (repeating the search there would create a second ruler that diverges) |
+| the board lists the least archived businesses in the pipeline | `app/api/v1/pipelines/[id]/board/route.ts` (reading of `crm_leads` by `pipeline_id`) |
+| the AI already knows how to refuse blocked, human-forced and silenced — people it doesn't know | function `checkGuards` in `workers/ai-response-worker.ts` (skips `is_blocked` and `force_human`; skips post-handoff silence) |
+| input path writes block BEFORE lead, in that order on purpose | function `aplicarEfeitosPosEntrada` in `lib/channels/pos-entrada.ts` (inverting turns the person who asked to leave into an opportunity) |
+| RAG only ingests resolved and marked conversations, anonymized and leak protected | `lib/ai/rag/ingest/conversations.ts` (filter `usable_for_rag` + `resolved`, anonymization, isolation by organization) |
+| lead context reads lock directly from source, no cache | `lib/agent-engine/edge/crm/get-lead-context.ts` |
+| sensitive writing in contact already requires manager | `app/api/v1/contacts/merge/route.ts` uses `requireRole("manager")` |
+| seal reads from column, never from tag | `components/contacts/ContactsTable.tsx` (tag `cliente` is removable by hand and by PATCH, so seal by tag would lie) |
 
 ---
 
-## 2. Decisões fechadas
+## 2. Closed decisions
 
-> Decididas pelo dono da instalação em 03/10/2026. Não se reabre sem ele.
+> Decided by the owner of the facility on 10/03/2026. It won't reopen without it.
 
-| # | decisão | consequência |
+| # | decision | consequence |
 |---|---|---|
-| **1** | **só gerente e dono marcam e desmarcam** | no código: `requireRole("manager")` (o rank cobre gerente e admin; atendente não esconde conversa da operação) |
-| **2** | **o negócio aberto some da vista mas continua por trás, e volta ao desmarcar** | esconder não é apagar: o board deixa de listar, a linha continua no banco, desmarcar relista |
-| **3** | **contato pessoal fica inutilizado: nenhum envio pelo CRM, nem manual** | o veto segue o padrão do bloqueio que `sendMessageHandler` em `app/api/v1/messages/_handler.ts` já aplica para `is_blocked`, mas em coluna e eventos próprios (ver §3.1 e §3.6): `is_blocked` continua significando só descadastro/STOP |
+| **1** | **only manager and owner mark and unmark** | in the code: `requireRole("manager")` (the rank covers manager and admin; attendant does not hide conversations from the operation) |
+| **2** | **the open business disappears from view but remains behind, and returns when unmarked** | hiding is not deleting: the board stops listing, the line remains in the bank, unmark relist |
+| **3** | **personal contact is unusable: no sending via CRM, nor manual** | the veto follows the blocking pattern that `sendMessageHandler` in `app/api/v1/messages/_handler.ts` already applies to `is_blocked`, but in its own column and events (see §3.1 and §3.6): `is_blocked` continues to mean only unsubscribe/STOP |
 
 ---
 
-## 3. O contrato
+## 3. The contract
 
-### 3.1 Onde a marca fica
+### 3.1 Where the brand is
 
-- Tabela `contacts`, coluna boolean nova com prefixo `is_`, no padrão de `is_blocked` e `is_anonymized`. É coluna nova de propósito: reutilizar `is_blocked` misturaria descadastro com pessoal na auditoria e nas regras.
-- Valor padrão desligado. Tripla da casa: arquivo novo em `supabase/migrations/` com linha `-- manifest:` no cabeçalho, apêndice idempotente em `supabase/baseline.sql`; `MANIFEST.md` é histórico e não recebe linha.
+- Table `contacts`, new boolean column with prefix `is_`, in the pattern of `is_blocked` and `is_anonymized`. It's a new column on purpose: reusing `is_blocked` would mix unsubscribes with personnel in the audit and rules.
+- Default value off. House triple: new file at `supabase/migrations/` with line `-- manifest:` in the header, idempotent appendix at `supabase/baseline.sql`; `MANIFEST.md` is historical and does not receive a line.
 
-### 3.2 Marcar e desmarcar
+### 3.2 Mark and unmark
 
-- Só gerente e dono (`requireRole("manager")`). Marcar grava quem marcou e quando; desmarcar grava quem desmarcou e quando.
-- Marcar cancela follow-up de fluxo pendente (mesmo comportamento do bloqueio: parada total, inclusive dormente).
-- Marcar cancela retorno avulso pendente. Hoje o retorno avulso só tem veto na hora do envio; para pessoal a spec decide: cancela na hora de marcar, para não deixar lixo pendente.
-- Marcar tira o contato da campanha com efeito de saída (marca saída sem remover a linha, como o pedido de saída faz).
-- Candidato de prospecção nativa que virar pessoal vira pulado (a prospecção não tem estado de bloqueio; pulado é o estado que diz não chamar mais).
-- A marca fica no contato e vale para WhatsApp, Instagram e Facebook juntos: um contato tem N conversas, uma por sessão (`fn_upsert_wa_conversation`, uma linha por organização + contato + sessão). Os robôs de envio já leem o contato a cada envio, então o veto vale nos três canais sem marca por conversa.
+- Just manager and owner (`requireRole("manager")`). Tag records who tagged and when; unmarking records who unmarked and when.
+- Marking cancels follow-up of pending flow (same behavior as blocking: complete stop, including dormant).
+- Marking cancels pending individual returns. Today, single returns are only vetoed at the time of submission; for staff, the spec decides: cancel when booking, so as not to leave any rubbish pending.
+- Marking removes the contact from the campaign with exit effect (marks exit without removing the line, as the exit request does).
+- Native prospecting candidate who becomes personal becomes skipped (prospecting does not have a blocking state; skipped is the state that says no more calls).
+- The tag is on the contact and applies to WhatsApp, Instagram and Facebook together: a contact has N conversations, one per session (`fn_upsert_wa_conversation`, one line per organization + contact + session). The sending robots already read the contact with each sending, so the veto applies to the three unbranded channels per conversation.
 
-### 3.3 Envio: tudo recusado
+### 3.3 Shipping: all refused
 
-- Toda rota de envio recusa contato marcado, manual ou automática, no mesmo ponto onde `sendMessageHandler` já recusa bloqueado.
-- Sem exceção para gerente. Gerente marca e desmarca, mas não envia para marcado.
-- Erro padrão de envio recusado, sem vazar dado do contato.
+- Every shipping route rejects marked contact, manually or automatically, at the same point where `sendMessageHandler` already refuses blocked.
+- No exception for manager. Manager marks and unmarks, but does not send it to marked.
+- Standard error of sending refused, without leaking contact data.
 
-### 3.4 Resposta: guarda, mas esconde — e não gera nada
+### 3.4 Answer: guard, but hide — and generate nothing
 
-- A resposta do pessoal entra pelo ingest normal (contato e conversa gravados, carimbo de não-lida atualizado pela função SQL de marcação de mensagem).
-- Depois de gravada, ela some de tudo: inbox, funil, busca, contadores, relatórios, base de busca da IA e contexto do agente.
-- **Não cria negócio**: mensagem nova de marcado não abre negócio no funil (o aberto continua por trás e volta ao desmarcar, decisão 2).
-- **Não chama a IA**: nenhum trabalho é enfileirado e nenhum turno roda para marcado.
-- Cada caminho que reage a mensagem nova ignora pessoal:
-  - alerta no navegador (`useInboundMessageAlerts` → `entregarAviso` em `lib/notifications/deliver.ts` → `emitNotification` em `lib/notifications/emit.ts` + `playSound` em `lib/notifications/sounds.ts`);
-  - inbox em tempo real (`useConversationsRealtime` em `hooks/inbox/useConversationsRealtime.ts` + `useMessagesRealtime` em `hooks/inbox/useMessagesRealtime.ts`, via `useRealtimeChannel`): a invalidação chega, mas a lista filtrada não mostra nada;
-  - push no celular (`webPushInboundHandler` → `montarPayloadDeInbound` em `lib/notifications/push_payload.ts` → `enviarPushDaOrg` em `lib/notifications/web_push.ts`);
-  - follow-up quente (`aplicarEfeitosPosEntrada` → `acelerarPipelineDeEventos` → `followupReactivityHandler` em `lib/followup/reactivity.handler.ts` / `applyReactivityEvent` em `lib/followup/reactivity.ts` / `aplicarTextoNosFollowups` em `lib/followup/aplicar-inbound.ts`) e morno (`aplicarRespostasQueChegaram` em `lib/relogio/executar.ts`);
-  - campanha (`campanhaRespostaHandler` → `aplicarRespostaNaCampanha`: resposta de pessoal não carimba nada);
-  - Jev (`processSentiment` → `medirClima` em `lib/ai/decisao/clima.ts` → `observarPedidos`/`avisarAEquipe` em `lib/ai/decisao/pedidos.ts` → `aiHandoffFromSentimentHandler` em `workers/ai-handoff-from-sentiment.handler.ts`): pessoal não entra no caminho e não cria item de revisão;
-  - webhook externo (`automationRulesHandler` → `executeCallWebhook`: evento de pessoal não casa com regra);
-  - distribuição (`runRoutingWorker`/`decideRouting`: conversa de pessoal não distribui);
-  - métricas (`taxasDaCampanha`, contagens, função SQL de marcação, uso da plataforma): pessoal não soma.
-  - ferramentas externas (`lib/mcp/tools/`: leitura exclui pessoal; escrita recusa pessoal): o assistente externo não lê nem escreve para pessoal.
-  - ligação (`workers/voice-agent`): chamada de pessoal recebe o mesmo tratamento de bloqueado — ver achado e regra abaixo.
-- Contador no título da aba não existe (nenhum `document.title` escrito em `app/`, `hooks/`, `components/` ou `lib/`), então não há nada para esconder ali.
-- Tudo só volta a aparecer ao desmarcar, com o histórico inteiro.
+- The staff response comes in via normal ingest (contact and conversation recorded, unread stamp updated by the message marking SQL function).
+- Once recorded, it disappears from everything: inbox, pipeline, search, counters, reports, AI search base and agent context.
+- **Does not create business**: new marked message does not open business in the pipeline (open continues behind and returns when unmarked, decision 2).
+- **Does not call the AI**: no work is queued and no shift runs to scheduled.
+- Each path that reacts to the new message ignores people:
+  - browser alert (`useInboundMessageAlerts` → `entregarAviso` on `lib/notifications/deliver.ts` → `emitNotification` on `lib/notifications/emit.ts` + `playSound` on `lib/notifications/sounds.ts`);
+  - inbox in real time (`useConversationsRealtime` on `hooks/inbox/useConversationsRealtime.ts` + `useMessagesRealtime` on `hooks/inbox/useMessagesRealtime.ts`, via `useRealtimeChannel`): invalidation arrives, but the filtered list shows nothing;
+  - push on cell phone (`webPushInboundHandler` → `montarPayloadDeInbound` on `lib/notifications/push_payload.ts` → `enviarPushDaOrg` on `lib/notifications/web_push.ts`);
+  - follow-up hot (`aplicarEfeitosPosEntrada` → `acelerarPipelineDeEventos` → `followupReactivityHandler` on `lib/followup/reactivity.handler.ts` / `applyReactivityEvent` on `lib/followup/reactivity.ts` / `aplicarTextoNosFollowups` on `lib/followup/aplicar-inbound.ts`) and warm (`aplicarRespostasQueChegaram` on `lib/relogio/executar.ts`);
+  - campanha (`campanhaRespostaHandler` → `aplicarRespostaNaCampanha`: staff response does not stamp anything);
+  - Jev (`processSentiment` → `medirClima` in `lib/ai/decisao/clima.ts` → `observarPedidos`/`avisarAEquipe` in `lib/ai/decisao/pedidos.ts` → `aiHandoffFromSentimentHandler` in `workers/ai-handoff-from-sentiment.handler.ts`): staff does not enter the path and does not create a review item;
+  - external webhook (`automationRulesHandler` → `executeCallWebhook`: personnel event does not match rule);
+  - distribution (`runRoutingWorker`/`decideRouting`: staff conversation does not distribute);
+  - metrics (`taxasDaCampanha`, counts, SQL tagging function, platform usage): personal does not add up.
+  - external tools (`lib/mcp/tools/`: reading excludes personnel; writing refuses personnel): the external assistant does not read or write to personnel.
+  - call (`workers/voice-agent`): staff call receives the same treatment as blocked — see finding and rule below.
+- Counter in tab title does not exist (no `document.title` written in `app/`, `hooks/`, `components/` or `lib/`), so there is nothing to hide there.
+- Everything only appears again when you deselect it, with the entire history.
 
-### 3.5 Ligação: mesmo tratamento do bloqueado
+### 3.5 Connection: same treatment as blocked
 
-- Achado medido em 03/10/2026 (`workers/voice-agent/index.ts`, função `handleStasisStart`): hoje o contato bloqueado NÃO é recusado na ligação. O caminho resolve o contato (`resolveOrCreateCallerContact` em `lib/voip/resolve-caller.ts`, que não lê `is_blocked`), grava a linha em `voice_calls`, recusa só o negócio (`garantirLeadDaConversa` recusa bloqueado) e segue: devolve o controle ao dialplan (`continueDialplan`) e a IA de voz atende pelo agente padrão. É defeito do bloqueio também, registrado aqui.
-- Regra da spec: pessoal E bloqueado são recusados no mesmo ponto, antes da IA e antes de tocar. Ao identificar o contato da chamada, se bloqueado ou pessoal: grava a chamada (escondida, como a mensagem), desliga (`hangupChannel`), sem IA, sem negócio, sem tocar para atendente, sem alerta.
-- A chamada gravada some do histórico de voz e só volta ao desmarcar (pessoal) ou desbloquear (bloqueado).
+- Finding measured on 10/03/2026 (`workers/voice-agent/index.ts`, function `handleStasisStart`): today the blocked contact is NOT refused the call. The path resolves the contact (`resolveOrCreateCallerContact` to `lib/voip/resolve-caller.ts`, which does not read `is_blocked`), writes the line to `voice_calls`, rejects only the deal (`garantirLeadDaConversa` refuses blocked) and continues: returns control to the dialplan (`continueDialplan`) and the voice AI responds via the default agent. It is also a blocking defect, registered here.
+- Spec rule: personal AND blocked are declined at the same point, before AI and before touching. When identifying the call contact, whether blocked or personal: records the call (hidden, like the message), hangs up (`hangupChannel`), no AI, no business, no ringing to attendant, no alert.
+- The recorded call disappears from the voice history and only returns when undialing (personal) or unblocking (blocked).
 
-### 3.6 Registro: auditoria e timeline
+### 3.6 Registration: audit and timeline
 
-- Auditoria pelo emissor `audit` (`lib/audit/index.ts`), lista `AUDIT_ACTIONS` (`lib/audit/actions.ts`; regra: acrescenta no fim, nunca renomeia).
-- Eventos novos no fim da lista, no padrão de `contact.blocked` (emitido na pós-entrada) e `contact.unblocked` (emitido na rota de desbloqueio): um para marcar, outro para desmarcar, com quem fez e quando. São eventos novos de propósito, para não misturar com descadastro.
-- Quem marcou e quando fica só na auditoria + timeline, sem coluna extra no contato.
-- Timeline pela função `emitLeadActivity` (`lib/leads/activity-emitter.ts`): organização, contato, tipo, ator e motivo sem dado pessoal.
+- Audit by issuer `audit` (`lib/audit/index.ts`), list `AUDIT_ACTIONS` (`lib/audit/actions.ts`; rule: adds at the end, never renames).
+- New events at the end of the list, in the pattern of `contact.blocked` (issued in post-entry) and `contact.unblocked` (issued in the unlock route): one to mark, another to unmark, with who did it and when. These are new events on purpose, so as not to mix with unsubscribes.
+- Who scored and when is only in the audit + timeline, without an extra column in the contact.
+- Timeline by function `emitLeadActivity` (`lib/leads/activity-emitter.ts`): organization, contact, type, actor and reason without personal data.
 
-### 3.7 Tela e atendimento em curso (decidido pelo dono em 03/10/2026)
+### 3.7 Screen and ongoing service (decided by owner on 10/03/2026)
 
-- Botão marcar/desmarcar no cabeçalho da conversa e na ficha do contato; filtro "Pessoais" na lista de Contatos. Botão em tela existente não cria tela nova e não exige porta no menu.
-- Ao marcar, a conversa fecha e sai do atendente, sem nada pendurado.
-
----
-
-## 4. Critérios de aceite
-
-1. Marca contato com conversa ativa e lê a lista: a conversa não está. Sabotagem: tirar o filtro da lista — o teste quebra.
-2. Com a conversa marcada, busca por nome, telefone e prévia: zero resultados. Sabotagem: filtrar só a prévia e deixar os ids passarem — o teste acusa.
-3. Marca com não-lidas pendentes e lê a contagem: o número cai exatamente nas não-lidas daquele contato. Sabotagem: manter somando — o badge diverge da lista.
-4. Com negócio aberto, marca: o board não lista, a linha continua no banco; mensagem nova: nenhum negócio nasce. Sabotagem: apagar a linha em vez de esconder — a volta vem vazia e acusa.
-5. Marca e abre Contatos: selo "Pessoal" visível; edita as etiquetas: o selo fica. Sabotagem: ler o selo da etiqueta — some ao editar e acusa.
-6. Manda inbound para marcado: nenhum trabalho enfileirado, nenhuma resposta, nenhum negócio; nenhum alerta, push, follow-up, carimbo de campanha, análise do Jev, webhook ou redistribuição. Sabotagem por caminho: ligar cada efeito de volta — o teste daquele efeito acusa.
-7. Tentar enviar para marcado (qualquer papel): recusado. Sabotagem: liberar para gerente — o teste acusa.
-8. Marcar cancela fluxo e retorno pendentes, tira da campanha com saída e pula candidato de prospecção. Sabotagem: cancelar só o fluxo — o retorno dispara depois e acusa.
-9. Auditoria guarda os dois eventos novos e a timeline guarda o registro. Sabotagem: reutilizar os eventos de bloqueio — o teste de nome acusa.
-10. Filtra pessoais, desmarca: conversa de volta no inbox e negócio de volta no board, mensagens antigas todas lá. Sabotagem: limpar mensagem ao marcar — a volta vem vazia e acusa.
-11. Contato pessoal liga: a IA não atende, ninguém recebe a chamada, nenhum negócio nasce, a chamada fica registrada. Sabotagem: deixar a IA atender — o teste acusa.
+- Mark/unmark button in the conversation header and on the contact file; "Personal" filter in the Contacts list. A button on an existing screen does not create a new screen and does not require a port in the menu.
+- When dialing, the conversation closes and leaves the attendant, with nothing hanging.
 
 ---
 
-## 5. Fora do escopo
+## 4. Acceptance criteria
 
-- Ler o celular ou importar agenda. Marca manual, uma a uma, por gerente ou dono.
-- Apagar qualquer coisa. Marcar esconde; tudo continua no banco.
-- Bloquear no WhatsApp ou mudar o STOP. Descadastro continua separado, com sentido próprio.
-- Anonimização LGPD. `is_anonymized` e o trabalho de privacidade continuam como estão.
-- Regra automática para adivinhar quem é pessoal. Só pessoa marca.
-- Permissão nova. O teto é gerente/dono via rank existente.
+1. Mark a contact with an active conversation and read the list: the conversation is not there. Sabotage: remove the filter from the list — the test breaks.
+2. With the conversation marked, search by name, telephone number and preview: zero results. Sabotage: filter only the preview and let the ids pass — the test reports it.
+3. Marks pending unreads and reads the count: the number falls exactly into the unreads of that contact. Sabotage: keep adding — the badge diverges from the list.
+4. With an open deal, mark: the board does not list it, the line remains at the bank; new message: no business is born. Sabotage: erase the line instead of hiding it — the return comes empty and accuses.
+5. Mark and open Contacts: "Personal" badge visible; edit the labels: the seal stays. Sabotage: read the label seal — disappears when editing and accuses.
+6. Send inbound to marked: no work queued, no response, no business; no alerts, pushes, follow-ups, campaign stamps, Jev analytics, webhooks or redistributions. Sabotage by path: turn each effect back on — the test for that effect charges.
+7. Try to send to marked (any paper): declined. Sabotage: release to manager — the test indicates.
+8. Marking cancels pending flow and return, removes the campaign with exit and skips prospecting candidate. Sabotage: canceling only the flow — the feedback triggers later and accuses.
+9. Audit stores the two new events and the timeline stores the record. Sabotage: reuse blocking events — name test accuses.
+10. Filter personal, uncheck: conversation back in inbox and business back on the board, old messages all there. Sabotage: clear message when marking — the return comes empty and accuses.
+11. Personal contact calls: the AI does not answer, no one receives the call, no business is created, the call is registered. Sabotage: letting the AI respond — the test indicates.
 
 ---
 
-## 6. O que a v4 muda (03/10/2026, segunda rodada de revisão)
+## 5. Out of scope
 
-Regra nova do dono: contato marcado fica inutilizado (nenhum envio, nem manual). Mais 6 pontos:
+- Read your cell phone or import your calendar. Manually mark, one by one, by manager or owner.
+- Delete anything. Mark hide; everything remains in the bank.
+- Block on WhatsApp or change STOP. Unsubscription remains separate, with its own meaning.
+- Anonymization LGPD. `is_anonymized` and privacy work continue as is.
+- Automatic rule to guess who is personal. Only people score.
+- New permission. The ceiling is manager/owner via existing rank.
 
-1. **Ferramentas externas (MCP) entram na regra.** Medido em `lib/mcp/tools/`: `crmSearchContacts` e `crmGetContact` (`contacts.ts`), `crmListConversations`, `crmGetConversation` e `crmGetConversationHistory` (`conversations.ts`), `crmListLeads`, `crmGetLead`, `crmCreateLead`, `crmUpdateLead`, `crmMoveLeadStage` e `crmRetomarLead` (`leads.ts`), `crmSendWhatsappMessage` (`messages.ts`) e `crmStartConversationAndSend` (`start-conversation.ts`, abre ou reabre a 1:1 pelo mesmo helper da rota). Decisão: leitura (lista, busca, ficha, histórico) exclui pessoal; escrita (criar lead, mover, enviar, abrir conversa) recusa pessoal. Sem isso o assistente externo lê e escreve para pessoal furando a decisão 3.
-2. **Ligação entra na regra.** Superado pela §3.5: ligação de pessoal ou bloqueado é recusada no mesmo ponto, antes da IA e antes de tocar.
-3. **Contrato cita os dois efeitos principais.** "Não cria negócio" e "não chama a IA" agora estão no contrato (§3.4), não só no aceite.
-4. **Critério 3 corrigido.** Antes dizia "contagem igual a antes" — errado: ao marcar, as não-lidas do pessoal saem da conta e o número cai. Texto certo: marca e a contagem cai exatamente nas não-lidas daquele contato.
-5. **Tela (pergunta ao dono, ponto 5).** Proposta: botão marcar/desmarcar dentro da conversa (cabeçalho da inbox) e na ficha do contato; filtro "Pessoais" na lista de Contatos. Botão em tela existente não cria tela nova e não exige porta no menu (`lib/navigation/registry.ts`).
-6. **Quem está atendendo (pergunta ao dono, ponto 6).** Proposta: ao marcar, a conversa fecha e sai do atendente, sem nada pendurado.
+---
 
-Detalhe: quem marcou e quando fica só na auditoria + timeline, sem coluna extra no contato (menos coluna, mesma prova).
+## 6. What v4 changes (03/10/2026, second round of review)
+
+New rule from the owner: marked contact is unusable (no sending, no manual). 6 more points:
+
+1. **External tools (MCP) are included in the rule.** Measured in `lib/mcp/tools/`: `crmSearchContacts` and `crmGetContact` (`contacts.ts`), `crmListConversations`, `crmGetConversation` and `crmGetConversationHistory` (`conversations.ts`), `crmListLeads`, `crmGetLead`, `crmCreateLead`, `crmUpdateLead`, `crmMoveLeadStage` and `crmRetomarLead` (`leads.ts`), `crmSendWhatsappMessage` (`messages.ts`) and `crmStartConversationAndSend` (`start-conversation.ts`, opens or reopens 1:1 by the same route helper). Decision: reading (list, search, record, history) excludes personnel; writing (create lead, move, send, open conversation) personal refusal. Without this, the external assistant reads and writes to staff, bypassing decision 3.
+2. **Call is included in the rule.** Overridden by §3.5: personnel or blocked call is refused at the same point, before the AI and before ringing.
+3. **Contract cites the two main effects.** "Does not create business" and "does not call AI" are now in the contract (§3.4), not just in the acceptance.
+4. **Criterion 3 corrected.** Previously it said "count the same as before" — wrong: when marked, staff's unread items are removed from the account and the number drops. Correct text: mark and the count drops exactly to the unread numbers for that contact.
+5. **Screen (question to owner, point 5).** Proposal: select/uncheck button within the conversation (inbox header) and on the contact file; "Personal" filter in the Contacts list. Button on existing screen does not create a new screen and does not require a port in the menu (`lib/navigation/registry.ts`).
+6. **Whoever is answering the phone (ask the owner, point 6).** Proposal: when making an appointment, the conversation ends and the attendant leaves, with nothing hanging.
+
+Detalhe: who scored and when is only in the audit + timeline, without an extra column in the contact (less column, same test).

@@ -19,21 +19,21 @@ import { enviarComSaidaConfiguravel } from "@/lib/prospecting/saida-configuravel
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const auditMock = vi.mocked(audit);
 
-/** O que o `audit` recebeu — o dublê não infere os parâmetros da função real. */
-type RegistroAuditado = { action: string; metadata: Record<string, unknown> };
-function registroAuditado(indice: number): RegistroAuditado | undefined {
-  return (auditMock.mock.calls as unknown as Array<[RegistroAuditado]>)[indice]?.[0];
+
+type RecordAudited = { action: string; metadata: Record<string, unknown> };
+function recordAudited(index: number): RecordAudited | undefined {
+  return (auditMock.mock.calls as unknown as Array<[RecordAudited]>)[index]?.[0];
 }
 
-const RAIZ = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "../..");
 
-/** A frase de hoje, escrita por extenso: é o contrato do item 3. */
-const PADRAO_PT = "If you don't want to receive any more messages, reply PARAR.";
-const PADRAO_ES = "If you don't want to receive any more messages, reply BAJA.";
-const PADRAO_EN = "If you'd rather not receive these messages, reply STOP.";
 
-/** Exemplo do próprio issue — a redação que o autor quer poder usar. */
-const TEXTO_DO_DONO = "Se não fizer sentido pra vocês, é só escrever PARAR que eu não chamo mais.";
+const PATTERN_PT = "If you don't want to receive any more messages, reply PARAR.";
+const PATTERN_ES = "If you don't want to receive any more messages, reply BAJA.";
+const PATTERN_EN = "If you'd rather not receive these messages, reply STOP.";
+
+
+const TEXT_DO_OWNER = "Se não fizer sentido pra vocês, é só escrever PARAR que eu não chamo mais.";
 
 const BASE = {
   agent_id: "00000000-0000-4000-8000-000000000001",
@@ -46,93 +46,93 @@ const BASE = {
   legal_basis_ref: "LIA-2026-11",
 };
 
-/** db falso com respostas por trecho de SQL; a ORDEM decide o casamento. */
-function dbFalso(respostas: ReadonlyArray<readonly [string, unknown[]]>) {
+
+function dbFalse(responses: ReadonlyArray<readonly [string, unknown[]]>) {
   const sqls: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     sqls.push({ sql, params: [...params] });
-    const achou = respostas.find(([trecho]) => sql.includes(trecho));
-    return { rows: achou ? achou[1] : [] };
+    const found = responses.find(([excerpt]) => sql.includes(excerpt));
+    return { rows: found ? found[1] : [] };
   });
   return { query, sqls };
 }
 
-describe("(3) campanha sem texto próprio: a frase de hoje, byte por byte", () => {
-  it("o rodapé padrão não mudou em nenhum idioma", () => {
-    // Controle positivo: se alguém "melhorar" a frase padrão, este teste cai.
-    expect(rodapeDeSaida("pt-BR")).toBe(PADRAO_PT);
-    expect(rodapeDeSaida("es-AR")).toBe(PADRAO_ES);
-    expect(rodapeDeSaida("en-US")).toBe(PADRAO_EN);
-    expect(rodapeDeSaida(null)).toBe(PADRAO_PT);
+describe("(3) campaign without its own text: today’s phrase, byte by byte", () => {
+  it("the default footer has not changed in any language", () => {
+
+    expect(rodapeDeSaida("pt-BR")).toBe(PATTERN_PT);
+    expect(rodapeDeSaida("es-AR")).toBe(PATTERN_ES);
+    expect(rodapeDeSaida("en-US")).toBe(PATTERN_EN);
+    expect(rodapeDeSaida(null)).toBe(PATTERN_PT);
   });
 
-  it("vazio, ausente ou só espaço = a MESMA frase, no mesmo lugar do corpo", () => {
-    const esperado = `Oi, tudo bem?\n\n${PADRAO_PT}`;
-    expect(comSaida("Oi, tudo bem?", "pt-BR", "")).toBe(esperado);
-    expect(comSaida("Oi, tudo bem?", "pt-BR", undefined)).toBe(esperado);
-    expect(comSaida("Oi, tudo bem?", "pt-BR", "   ")).toBe(esperado);
-    // Assinatura antiga (dois argumentos) continua idêntica: é ela que o worker
-    // e o `saida-configuravel.ts` chamam hoje.
-    expect(comSaida("Oi, tudo bem?", "pt-BR")).toBe(esperado);
+  it("empty, absent or just space = the SAME sentence, in the same place in the body", () => {
+    const expected = `Oi, tudo bem?\n\n${PATTERN_PT}`;
+    expect(comSaida("Oi, tudo bem?", "pt-BR", "")).toBe(expected);
+    expect(comSaida("Oi, tudo bem?", "pt-BR", undefined)).toBe(expected);
+    expect(comSaida("Oi, tudo bem?", "pt-BR", "   ")).toBe(expected);
+
+
+    expect(comSaida("Oi, tudo bem?", "pt-BR")).toBe(expected);
   });
 });
 
-describe("(1) e (2) campanha com texto do dono: sai o dele, e só se contiver a palavra", () => {
-  it("o texto do dono SUBSTITUI a frase padrão — não soma a ela", () => {
-    const corpo = comSaida("Oi! Vi a clínica de vocês no mapa.", "pt-BR", TEXTO_DO_DONO);
-    expect(corpo).toBe(`Oi! Vi a clínica de vocês no mapa.\n\n${TEXTO_DO_DONO}`);
+describe("(1) and (2) campaign with the owner's text: theirs comes out, and only if it contains the word", () => {
+  it("the owner's text REPLACES the standard phrase — does not add to it", () => {
+    const body = comSaida("Oi! Vi a clínica de vocês no mapa.", "pt-BR", TEXT_DO_OWNER);
+    expect(body).toBe(`Oi! Vi a clínica de vocês no mapa.\n\n${TEXT_DO_OWNER}`);
     expect(
-      corpo.includes(PADRAO_PT),
+      body.includes(PATTERN_PT),
       "a frase padrão continuou saindo junto do texto do dono — a saída virou duas frases",
     ).toBe(false);
   });
 
-  it("não duplica quando o corpo já termina com o texto do dono", () => {
-    const uma = comSaida("Bom dia.", "pt-BR", TEXTO_DO_DONO);
-    expect(temSaida(uma, "pt-BR", TEXTO_DO_DONO)).toBe(true);
-    expect(comSaida(uma, "pt-BR", TEXTO_DO_DONO)).toBe(uma);
+  it("does not duplicate when the body already ends with the owner's text", () => {
+    const one = comSaida("Bom dia.", "pt-BR", TEXT_DO_OWNER);
+    expect(temSaida(one, "pt-BR", TEXT_DO_OWNER)).toBe(true);
+    expect(comSaida(one, "pt-BR", TEXT_DO_OWNER)).toBe(one);
   });
 
-  it("texto sem a palavra de opt-out é RECUSADO na validação do schema", () => {
-    const recusado = campaignConfigSchema.safeParse({
+  it("text without the opt-out word is REFUSED in schema validation", () => {
+    const refused = campaignConfigSchema.safeParse({
       ...BASE,
       texto_da_saida: "Se não fizer sentido, é só me avisar que eu não chamo mais.",
     });
-    expect(recusado.success, "texto sem PARAR passou na validação").toBe(false);
-    const recusa = recusado.success
+    expect(refused.success, "texto sem PARAR passou na validação").toBe(false);
+    const refusal = refused.success
       ? undefined
-      : recusado.error.issues.find((i) => i.path.join(".") === "texto_da_saida");
+      : refused.error.issues.find((i) => i.path.join(".") === "texto_da_saida");
     expect(
-      recusa,
+      refusal,
       "a recusa tem de ser DO CAMPO `texto_da_saida`, e não um 'chave desconhecida'",
     ).toBeDefined();
   });
 
-  it("texto com a palavra passa na validação e chega ao schema como veio", () => {
-    const ok = campaignConfigSchema.safeParse({ ...BASE, texto_da_saida: TEXTO_DO_DONO });
+  it("text with the word passes validation and reaches the schema as it came", () => {
+    const ok = campaignConfigSchema.safeParse({ ...BASE, texto_da_saida: TEXT_DO_OWNER });
     expect(ok.success, ok.success ? "" : JSON.stringify(ok.error.issues)).toBe(true);
-    expect(ok.success ? ok.data.texto_da_saida : null).toBe(TEXTO_DO_DONO);
+    expect(ok.success ? ok.data.texto_da_saida : null).toBe(TEXT_DO_OWNER);
   });
 });
 
-describe("(2) a palavra exigida é a do IDIOMA da instalação", () => {
-  it("a régua do servidor e da tela recusa a palavra de OUTRO idioma", () => {
-    expect(problemaNoTextoDaSaidaNoIdioma(TEXTO_DO_DONO, "pt-BR")).toBeNull();
+describe("(2) the word required is that of the installation LANGUAGE", () => {
+  it("server and screen ruler refuse word from OTHER language", () => {
+    expect(problemaNoTextoDaSaidaNoIdioma(TEXT_DO_OWNER, "pt-BR")).toBeNull();
     expect(
       problemaNoTextoDaSaidaNoIdioma("Si no tiene sentido, escriba BAJA y no escribo más.", "es-AR"),
     ).toBeNull();
-    // PARAR numa instalação em espanhol: o schema genérico deixaria passar, e a
-    // plantilla dali pede BAJA. A régua do idioma é que fecha isso.
-    expect(problemaNoTextoDaSaidaNoIdioma(TEXTO_DO_DONO, "es-AR")).toBe("sem_palavra");
+
+
+    expect(problemaNoTextoDaSaidaNoIdioma(TEXT_DO_OWNER, "es-AR")).toBe("sem_palavra");
   });
 
-  it("texto de outro idioma gravado por fora cai no padrão do idioma — nunca promete palavra morta", () => {
-    expect(textoDaSaidaEfetivo(TEXTO_DO_DONO, "es-AR")).toBe(PADRAO_ES);
-    expect(textoDaSaidaEfetivo(TEXTO_DO_DONO, "pt-BR")).toBe(TEXTO_DO_DONO);
-    expect(comSaida("Hola", "es-AR", TEXTO_DO_DONO)).toBe(`Hola\n\n${PADRAO_ES}`);
+  it("text from another language recorded outside falls into the language standard — never promises a dead word", () => {
+    expect(textoDaSaidaEfetivo(TEXT_DO_OWNER, "es-AR")).toBe(PATTERN_ES);
+    expect(textoDaSaidaEfetivo(TEXT_DO_OWNER, "pt-BR")).toBe(TEXT_DO_OWNER);
+    expect(comSaida("Hola", "es-AR", TEXT_DO_OWNER)).toBe(`Hola\n\n${PATTERN_ES}`);
   });
 
-  it("tamanho e link, sem palavra, e vazio como válido", () => {
+  it("size and link, without word, and empty as valid", () => {
     expect(problemaNoTextoDaSaida("Se não fizer sentido, é só me avisar.")).toBe("sem_palavra");
     expect(
       problemaNoTextoDaSaida(`Responda PARAR que eu não chamo mais. ${"a".repeat(TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA)}`),
@@ -140,21 +140,21 @@ describe("(2) a palavra exigida é a do IDIOMA da instalação", () => {
     expect(problemaNoTextoDaSaida("Para sair, escreva PARAR em https://exemplo.com/sair")).toBe(
       "link",
     );
-    // Vazio é o contrato do item 3: significa "usa a frase padrão".
+
     expect(problemaNoTextoDaSaida("")).toBeNull();
     expect(problemaNoTextoDaSaida("   ")).toBeNull();
     expect(problemaNoTextoDaSaida(undefined)).toBeNull();
   });
 });
 
-describe("(4) a reserva da saída continua acontecendo no MESMO envio de antes", () => {
+describe("(4) the departure reservation continues to happen in the SAME shipment as before", () => {
   beforeEach(() => {
     auditMock.mockClear();
   });
 
-  const AGORA = "2026-11-11T13:00:00.000000Z";
+  const NOW = "2026-11-11T13:00:00.000000Z";
 
-  function contagem(extra: Record<string, unknown> = {}) {
+  function count(extra: Record<string, unknown> = {}) {
     return [
       ["exit_offer_message_id", [{ id: "msg-1" }]],
       [
@@ -163,11 +163,11 @@ describe("(4) a reserva da saída continua acontecendo no MESMO envio de antes",
           {
             candidato_id: "cand-1",
             campanha_id: "camp-1",
-            exit_offered_at: AGORA,
+            exit_offered_at: NOW,
             leva_a_saida: true,
             numero_da_mensagem: 2,
             locale: "pt-BR",
-            reservada_em_texto: AGORA,
+            reservada_em_texto: NOW,
             ...extra,
           },
         ],
@@ -175,9 +175,9 @@ describe("(4) a reserva da saída continua acontecendo no MESMO envio de antes",
     ] as ReadonlyArray<readonly [string, unknown[]]>;
   }
 
-  it("quem reserva leva o texto do dono, e a reserva fica amarrada a ESTA mensagem", async () => {
-    const { query, sqls } = dbFalso(contagem({ texto_da_saida: TEXTO_DO_DONO }));
-    const enviar = vi.fn(async (_corpo: string): Promise<ChannelSendResult> => ({
+  it("Whoever makes the reservation takes the owner's text, and the reservation is tied to THIS message", async () => {
+    const { query, sqls } = dbFalse(count({ texto_da_saida: TEXT_DO_OWNER }));
+    const send = vi.fn(async (bodyLocal: string): Promise<ChannelSendResult> => ({
       kind: "sent",
       idempotencyKey: "k",
       messageId: "m",
@@ -193,40 +193,40 @@ describe("(4) a reserva da saída continua acontecendo no MESMO envio de antes",
         avisar: vi.fn(),
       },
       "só cumprimento",
-      enviar,
+      send,
     );
 
-    // O corpo que o canal transmite tem o texto do dono.
-    expect(enviar.mock.calls[0]?.[0]).toContain(TEXTO_DO_DONO);
 
-    const amarrar = sqls.find(({ sql }) => sql.includes("exit_offer_message_id = alvo.id"));
-    expect(amarrar, "o envio que reserva tem de amarrar a saída à mensagem").toBeDefined();
-    expect(amarrar!.params[3]).toBe(TEXTO_DO_DONO);
+    expect(send.mock.calls[0]?.[0]).toContain(TEXT_DO_OWNER);
 
-    // O contador continua sendo o mesmo: texto próprio não mudou QUEM reserva.
-    const contar = sqls.find(({ sql }) => sql.includes("automatic_sends = p.automatic_sends + 1"));
-    expect(contar, "a contagem atômica da saída continua no caminho").toBeDefined();
-    expect(contar!.sql).toContain("p.exit_offered_at is null");
-    expect(contar!.sql).toContain("c.config->>'exit_offer' = 'second_message'");
+    const tie = sqls.find(({ sql }) => sql.includes("exit_offer_message_id = alvo.id"));
+    expect(tie, "o envio que reserva tem de amarrar a saída à mensagem").toBeDefined();
+    expect(tie!.params[3]).toBe(TEXT_DO_OWNER);
 
-    // Nada foi desfeito, e a auditoria registra que o texto era do dono.
+
+    const countLocal = sqls.find(({ sql }) => sql.includes("automatic_sends = p.automatic_sends + 1"));
+    expect(countLocal, "a contagem atômica da saída continua no caminho").toBeDefined();
+    expect(countLocal!.sql).toContain("p.exit_offered_at is null");
+    expect(countLocal!.sql).toContain("c.config->>'exit_offer' = 'second_message'");
+
+
     expect(
       sqls.some(({ sql }) => sql.includes("greatest(automatic_sends - 1, 0)")),
       "a reserva foi desfeita mesmo com a mensagem enviada",
     ).toBe(false);
     expect(auditMock).toHaveBeenCalledTimes(1);
-    const registro = registroAuditado(0);
-    expect(registro, "a saída oferecida tem de continuar auditada").toBeDefined();
-    expect(registro!.action).toBe("prospecting.exit_offered");
-    expect(registro!.metadata).toMatchObject({
+    const record = recordAudited(0);
+    expect(record, "a saída oferecida tem de continuar auditada").toBeDefined();
+    expect(record!.action).toBe("prospecting.exit_offered");
+    expect(record!.metadata).toMatchObject({
       message_number: 2,
       texto_personalizado: true,
     });
   });
 
-  it("sem texto próprio, o mesmo envio audita texto_personalizado=false", async () => {
-    const { query } = dbFalso(contagem({ texto_da_saida: null }));
-    const enviar = vi.fn(async (_corpo: string): Promise<ChannelSendResult> => ({
+  it("without its own text, the same sending audits texto_personalizado=false", async () => {
+    const { query } = dbFalse(count({ texto_da_saida: null }));
+    const send = vi.fn(async (bodyLocal: string): Promise<ChannelSendResult> => ({
       kind: "sent",
       idempotencyKey: "k",
       messageId: "m",
@@ -241,18 +241,18 @@ describe("(4) a reserva da saída continua acontecendo no MESMO envio de antes",
         avisar: vi.fn(),
       },
       "só cumprimento",
-      enviar,
+      send,
     );
-    expect(enviar.mock.calls[0]?.[0]).toBe(`só cumprimento\n\n${PADRAO_PT}`);
-    const registro = registroAuditado(0);
-    expect(registro, "a saída padrão também é auditada").toBeDefined();
-    expect(registro!.metadata).toMatchObject({ texto_personalizado: false });
+    expect(send.mock.calls[0]?.[0]).toBe(`só cumprimento\n\n${PATTERN_PT}`);
+    const record = recordAudited(0);
+    expect(record, "a saída padrão também é auditada").toBeDefined();
+    expect(record!.metadata).toMatchObject({ texto_personalizado: false });
   });
 });
 
-describe("o caminho de envio lê o texto da CAMPANHA, não o do modelo", () => {
-  it("o worker passa `cfg.texto_da_saida` para o `comSaida` da 1ª bolha", () => {
-    const worker = fs.readFileSync(path.join(RAIZ, "lib/prospecting/worker.ts"), "utf8");
+describe("the sending path reads the CAMPAIGN text, not the template text", () => {
+  it("the worker passes `cfg.texto_da_saida` to the `comSaida` of the 1st bubble", () => {
+    const worker = fs.readFileSync(path.join(ROOT, "lib/prospecting/worker.ts"), "utf8");
     expect(
       worker,
       "o modo `first_message` não usa o texto configurado da campanha",

@@ -25,7 +25,7 @@ export const avisoDeHandoffHandler: EventHandler = {
         clock: () => new Date(), urlPublica: env.NEXT_PUBLIC_APP_URL, origemDoDreno,
       }, row);
     } catch {
-      // Sem motivo livre, telefone ou detalhe de provedor nos logs do evento.
+
       return { consumer_key: HANDLER_AVISO_HANDOFF, status: 'error', detail: 'aviso_handoff_falha_persistencia' };
     }
   },

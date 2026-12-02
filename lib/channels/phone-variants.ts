@@ -1,35 +1,24 @@
-/** Nono dígito brasileiro: a mesma pessoa chega com 12 ou 13 dígitos. */
 
-/** Só dígitos, sem `+`. */
 function digitsOf(raw: string): string {
   return raw.replace(/\D/g, "");
 }
 
-/**
- * Formas pelas quais este número pode estar gravado. A primeira é sempre a original;
- * a segunda (quando existe) é a contraparte com/sem o nono dígito.
- */
 export function phoneLookupVariants(raw: string): string[] {
   const d = digitsOf(raw);
   if (d.length === 0) return [];
 
   const original = `+${d}`;
-  // Fora do Brasil o nono dígito não existe — variante única, sem inventar regra.
   if (!d.startsWith("55")) return [original];
 
   const ddd = d.slice(2, 4);
   const local = d.slice(4);
-  // DDD brasileiro válido começa em 1 (11..99). Fora disso não arriscamos nada.
   if (ddd.length !== 2 || !/^[1-9][0-9]$/.test(ddd)) return [original];
 
-  // 12 dígitos: 55 + DDD + 8 locais. Celular antigo perdeu o 9 → a variante o devolve.
-  // Só quando o local começa em 6-9, que é a faixa de celular; 2-5 é fixo e fica fora.
   if (local.length === 8) {
     if (!/^[6-9]/.test(local)) return [original];
     return [original, `+55${ddd}9${local}`];
   }
 
-  // 13 dígitos: 55 + DDD + 9 locais começando em 9 → a variante remove o nono.
   if (local.length === 9 && local.startsWith("9") && /^[6-9]/.test(local.slice(1))) {
     return [original, `+55${ddd}${local.slice(1)}`];
   }
@@ -37,34 +26,29 @@ export function phoneLookupVariants(raw: string): string[] {
   return [original];
 }
 
-/** Forma canônica de CRM: celular BR sempre COM o nono dígito. */
 export function canonicalPhoneBR(raw: string): string {
   const variants = phoneLookupVariants(raw);
   if (variants.length === 0) return raw.trim();
   return variants.reduce((a, b) => (digitsOf(a).length >= digitsOf(b).length ? a : b));
 }
 
-/** Exibição: mesma regra da gravação. Vazio continua vazio. */
 export function phoneForDisplay(raw: string | null | undefined): string {
   if (raw == null || !raw.trim()) return "";
   return canonicalPhoneBR(raw);
 }
 
-/** Os dois números são a MESMA pessoa, considerando o nono dígito? */
 export function samePhone(a: string, b: string): boolean {
   const va = new Set(phoneLookupVariants(a));
   return phoneLookupVariants(b).some((v) => va.has(v));
 }
 
-/** O número da lista que é o mesmo telefone de `numero`, considerando o nono dígito. */
 export function mesmoTelefoneNaLista(
-  numeros: ReadonlyArray<string | null | undefined>,
-  numero: string,
+  numbers: ReadonlyArray<string | null | undefined>,
+  number: string,
 ): string | undefined {
-  return numeros.find((n): n is string => Boolean(n) && samePhone(n as string, numero));
+  return numbers.find((n): n is string => Boolean(n) && samePhone(n as string, number));
 }
 
-/** Normaliza telefone BR para E.164 com o nono dígito no celular. */
 export function normalizePhoneBR(raw: unknown): string | null {
   if (typeof raw !== "string" || !raw.trim()) return null;
   const digits = raw.replace(/\D/g, "");

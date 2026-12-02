@@ -18,48 +18,48 @@ import {
 } from "@/lib/ai/decisao/roteador";
 
 const ADMIN = "22222222-2222-4222-8222-222222222222";
-const LIGADO = { jev: { ligado: true, aceite: { em: "2026-09-23T12:00:00.000Z", por: ADMIN } } };
+const ENABLED = { jev: { ligado: true, aceite: { em: "2026-09-23T12:00:00.000Z", por: ADMIN } } };
 
-/** O disjuntor é por (organização, tarefa) e vive no processo: cada caso usa a sua. */
+
 let seq = 0;
-const novaOrg = () => `org-roteador-${++seq}`;
+const newOrg = () => `org-roteador-${++seq}`;
 
-const MEMBROS: RouterMember[] = [
+const MEMBERS: RouterMember[] = [
   { agentId: "agente-vendas", intentName: "vendas", intentDescription: "Quer comprar", examples: ["quanto custa"] },
   { agentId: "agente-suporte", intentName: "suporte", intentDescription: "Tem um problema", examples: [] },
 ];
 
-function poolCom(settings: unknown): { pool: pg.Pool; consultas: Array<{ sql: string; params: unknown[] }> } {
-  const consultas: Array<{ sql: string; params: unknown[] }> = [];
+function poolWith(settings: unknown): { pool: pg.Pool; consultas: Array<{ sql: string; params: unknown[] }> } {
+  const queries: Array<{ sql: string; params: unknown[] }> = [];
   const pool = {
     query: vi.fn(async (sql: string, params: unknown[]) => {
-      consultas.push({ sql, params });
+      queries.push({ sql, params });
       return { rows: [{ settings }] };
     }),
   } as unknown as pg.Pool;
-  return { pool, consultas };
+  return { pool, consultas: queries };
 }
 
-function respostaCom(escolha: string, probabilidades: Record<string, number> = { [escolha]: 0.93 }): Response {
+function responseWith(choice: string, probabilities: Record<string, number> = { [choice]: 0.93 }): Response {
   return new Response(
     JSON.stringify({
       model: "jev-1.13.0",
-      answers: { roteador: { type: "choice", choice: escolha, probabilities: probabilidades, confidence: 0.8 } },
+      answers: { roteador: { type: "choice", choice: choice, probabilities: probabilities, confidence: 0.8 } },
       usage: { input_tokens: 400, output_tokens: 3 },
     }),
     { status: 200, headers: { "content-type": "application/json" } },
   );
 }
 
-const entrada = (organizationId: string, mensagem = "meu pedido não chegou", membros = MEMBROS) => ({
+const input = (organizationId: string, message = "meu pedido não chegou", members = MEMBERS) => ({
   organizationId,
-  mensagem,
-  membros,
+  mensagem: message,
+  membros: members,
   contactId: "contato-1",
   jobId: "job-1",
 });
 
-const membros = (n: number): RouterMember[] =>
+const members = (n: number): RouterMember[] =>
   Array.from({ length: n }, (_, i) => ({
     agentId: `agente-${i}`,
     intentName: `intencao-${i}`,
@@ -67,9 +67,9 @@ const membros = (n: number): RouterMember[] =>
     examples: [],
   }));
 
-describe("perguntaDoRoteador — uma escolha entre as intenções do roteador, e 'nenhuma'", () => {
-  it("critérios iguais aos do prompt da IA de sempre, intenção a intenção", () => {
-    expect(perguntaDoRoteador(MEMBROS)).toEqual({
+describe("perguntaDoRoteador — a choice among router intents and none", () => {
+  it("criteria match the existing AI prompt intent by intent", () => {
+    expect(perguntaDoRoteador(MEMBERS)).toEqual({
       tipo: "choice",
       instrucao: expect.stringContaining("Client's last message"),
       criterios: {
@@ -80,30 +80,30 @@ describe("perguntaDoRoteador — uma escolha entre as intenções do roteador, e
     });
   });
 
-  it(`de 1 a ${MEMBROS_NO_MAXIMO} membros; fora disso não pergunta (a API recusaria a chamada inteira)`, () => {
+  it(`from 1 to ${MEMBROS_NO_MAXIMO} members; outside that range does not ask (API would reject the whole call)`, () => {
     expect(perguntaDoRoteador([])).toBeNull();
-    expect(perguntaDoRoteador(membros(1))).not.toBeNull();
-    const cheia = perguntaDoRoteador(membros(MEMBROS_NO_MAXIMO));
-    // 254 intenções + "nenhuma" = 255, o teto do fornecedor.
-    expect(cheia?.tipo === "choice" && Object.keys(cheia.criterios)).toHaveLength(255);
-    expect(perguntaDoRoteador(membros(MEMBROS_NO_MAXIMO + 1))).toBeNull();
+    expect(perguntaDoRoteador(members(1))).not.toBeNull();
+    const full = perguntaDoRoteador(members(MEMBROS_NO_MAXIMO));
+
+    expect(full?.tipo === "choice" && Object.keys(full.criterios)).toHaveLength(255);
+    expect(perguntaDoRoteador(members(MEMBROS_NO_MAXIMO + 1))).toBeNull();
   });
 });
 
 describe("consultarJevNoRoteador", () => {
-  it("Jev desligado: nada sai, e a tarefa vale desligada", async () => {
-    const { pool } = poolCom({});
+  it("Jev disabled: sends nothing and the task counts as disabled", async () => {
+    const { pool } = poolWith({});
     const fetchImpl = vi.fn();
-    const jev = consultarJevNoRoteador(pool, entrada(novaOrg()), { buscarChave: async () => "tsk_x", fetchImpl });
+    const jev = consultarJevNoRoteador(pool, input(newOrg()), { buscarChave: async () => "tsk_x", fetchImpl });
     expect(await jev.estado).toBe("desligada");
     expect(await jev.escolha).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it("ligado, sem nada gravado: a tarefa nova OBSERVA (R7); só a pergunta dela e a mensagem sozinha, sem telefone (R4/R6)", async () => {
-    const { pool } = poolCom(LIGADO);
-    const fetchImpl = vi.fn().mockResolvedValue(respostaCom("suporte", { vendas: 0.05, suporte: 0.9, none: 0.05 }));
-    const jev = consultarJevNoRoteador(pool, entrada(novaOrg(), "meu pedido não chegou, liga no 11 98765-4321"), {
+  it("enabled with no stored setting: the new task OBSERVES (R7), only its question and message without phone (R4/R6)", async () => {
+    const { pool } = poolWith(ENABLED);
+    const fetchImpl = vi.fn().mockResolvedValue(responseWith("suporte", { vendas: 0.05, suporte: 0.9, none: 0.05 }));
+    const jev = consultarJevNoRoteador(pool, input(newOrg(), "meu pedido não chegou, liga no 11 98765-4321"), {
       buscarChave: async () => "tsk_x",
       baseUrl: "https://jev.duble.test",
       fetchImpl,
@@ -116,44 +116,44 @@ describe("consultarJevNoRoteador", () => {
       modelo: "jev-1.13.0",
       tokensDeEntrada: 400,
     });
-    const chamada = fetchImpl.mock.calls[0]!;
-    const corpo = JSON.parse(String(chamada[1]?.body)) as {
+    const call = fetchImpl.mock.calls[0]!;
+    const body = JSON.parse(String(call[1]?.body)) as {
       state: string;
       questions: Record<string, unknown>;
     };
-    expect(Object.keys(corpo.questions)).toEqual(["roteador"]);
-    expect(corpo.state).toContain("meu pedido não chegou");
-    expect(corpo.state).not.toContain("98765-4321");
+    expect(Object.keys(body.questions)).toEqual(["roteador"]);
+    expect(body.state).toContain("meu pedido não chegou");
+    expect(body.state).not.toContain("98765-4321");
   });
 
-  it("'nenhuma' vira intenção nula com a probabilidade dela; fora da lista vira nula com confiança zero", async () => {
-    const nenhuma = consultarJevNoRoteador(poolCom(LIGADO).pool, entrada(novaOrg()), {
+  it("none becomes a null intent with its probability; an unlisted option becomes null with zero confidence", async () => {
+    const none = consultarJevNoRoteador(poolWith(ENABLED).pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
-      fetchImpl: vi.fn().mockResolvedValue(respostaCom("none", { none: 0.95 })),
+      fetchImpl: vi.fn().mockResolvedValue(responseWith("none", { none: 0.95 })),
     });
-    expect((await nenhuma.escolha)?.veredito).toEqual({ intentName: null, confidence: 0.95 });
+    expect((await none.escolha)?.veredito).toEqual({ intentName: null, confidence: 0.95 });
 
-    // O roteamento dá ao cliente as ferramentas do agente: uma intenção que o
-    // roteador não tem nunca vira agente.
-    const inventada = consultarJevNoRoteador(poolCom(LIGADO).pool, entrada(novaOrg()), {
+
+
+    const invented = consultarJevNoRoteador(poolWith(ENABLED).pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
-      fetchImpl: vi.fn().mockResolvedValue(respostaCom("financeiro", { financeiro: 0.99 })),
+      fetchImpl: vi.fn().mockResolvedValue(responseWith("financeiro", { financeiro: 0.99 })),
     });
-    expect((await inventada.escolha)?.veredito).toEqual({ intentName: null, confidence: 0 });
+    expect((await invented.escolha)?.veredito).toEqual({ intentName: null, confidence: 0 });
   });
 
-  it("tarefa desligada pela empresa: nem pergunta", async () => {
-    const { pool } = poolCom({ jev: { ...LIGADO.jev, tarefas: { roteador: { estado: "desligada" } } } });
+  it("company-disabled task does not ask", async () => {
+    const { pool } = poolWith({ jev: { ...ENABLED.jev, tarefas: { roteador: { estado: "desligada" } } } });
     const fetchImpl = vi.fn();
-    const jev = consultarJevNoRoteador(pool, entrada(novaOrg()), { buscarChave: async () => "tsk_x", fetchImpl });
+    const jev = consultarJevNoRoteador(pool, input(newOrg()), { buscarChave: async () => "tsk_x", fetchImpl });
     expect(await jev.estado).toBe("desligada");
     expect(await jev.escolha).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it("roteador com mais intenções do que cabe numa pergunta: não pergunta, e ninguém espera por ele", async () => {
+  it("a router with too many intents for one question does not ask or delay anyone", async () => {
     const fetchImpl = vi.fn();
-    const jev = consultarJevNoRoteador(poolCom(LIGADO).pool, entrada(novaOrg(), "oi", membros(MEMBROS_NO_MAXIMO + 1)), {
+    const jev = consultarJevNoRoteador(poolWith(ENABLED).pool, input(newOrg(), "oi", members(MEMBROS_NO_MAXIMO + 1)), {
       buscarChave: async () => "tsk_x",
       fetchImpl,
     });
@@ -161,40 +161,40 @@ describe("consultarJevNoRoteador", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it("mensagem vazia (mídia sem legenda): nem lê o banco", async () => {
-    const { pool, consultas } = poolCom(LIGADO);
-    const jev = consultarJevNoRoteador(pool, entrada(novaOrg(), "   "), { buscarChave: async () => "tsk_x" });
+  it("an empty message (uncaptioned media) does not read the database", async () => {
+    const { pool, consultas: queries } = poolWith(ENABLED);
+    const jev = consultarJevNoRoteador(pool, input(newOrg(), "   "), { buscarChave: async () => "tsk_x" });
     expect(await jev.estado).toBe("desligada");
     expect(await jev.escolha).toBeNull();
-    expect(consultas).toEqual([]);
+    expect(queries).toEqual([]);
   });
 
-  it("um membro torto (sem exemplos) não rejeita: vale a IA de sempre", async () => {
-    const torto = [{ agentId: "a", intentName: "x", intentDescription: "y" }] as unknown as RouterMember[];
-    const jev = consultarJevNoRoteador(poolCom(LIGADO).pool, entrada(novaOrg(), "oi", torto), {
+  it("a malformed member without examples is not rejected: uses the existing AI", async () => {
+    const malformed = [{ agentId: "a", intentName: "x", intentDescription: "y" }] as unknown as RouterMember[];
+    const jev = consultarJevNoRoteador(poolWith(ENABLED).pool, input(newOrg(), "oi", malformed), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn(),
     });
     await expect(jev.escolha).resolves.toBeNull();
   });
 
-  it("chave recusada: linha de erro em Execuções no ponto do roteador, com a origem de quem só opina ao lado", async () => {
-    const { pool, consultas } = poolCom(LIGADO);
-    const jev = consultarJevNoRoteador(pool, entrada(novaOrg()), {
+  it("rejected key: Runs error row at the router point, with opinion-only origin", async () => {
+    const { pool, consultas: queries } = poolWith(ENABLED);
+    const jev = consultarJevNoRoteador(pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(new Response("{}", { status: 401 })),
     });
     expect(await jev.escolha).toBeNull();
-    const erro = consultas.find((c) => /insert into public\.llm_calls/.test(c.sql));
-    expect(erro?.sql).toMatch(/'erro'/);
-    expect(erro?.sql).toMatch(/'jev_observacao'\)/);
-    expect(erro?.params).toEqual(
+    const error = queries.find((c) => /insert into public\.llm_calls/.test(c.sql));
+    expect(error?.sql).toMatch(/'erro'/);
+    expect(error?.sql).toMatch(/'jev_observacao'\)/);
+    expect(error?.params).toEqual(
       expect.arrayContaining(["intent_router", "contato-1", "job-1", "jev_credencial_invalida", 401]),
     );
   });
 });
 
-const ESCOLHA: EscolhaDoJev = {
+const CHOICE: EscolhaDoJev = {
   estado: "observando",
   veredito: { intentName: "suporte", confidence: 0.9 },
   confianca: 0.8,
@@ -204,12 +204,12 @@ const ESCOLHA: EscolhaDoJev = {
   latenciaMs: 250,
 };
 
-describe("o que se grava", () => {
-  it("observar: o par em jev_observacoes E o custo em llm_calls, no mesmo comando, com o agente de cada lado", async () => {
-    const { pool, consultas } = poolCom(LIGADO);
-    const jev = consultarJevNoRoteador(pool, entrada(novaOrg()), {
+describe("what is recorded", () => {
+  it("observing: the pair in jev_observacoes AND cost in llm_calls in the same statement with each agent", async () => {
+    const { pool, consultas: queries } = poolWith(ENABLED);
+    const jev = consultarJevNoRoteador(pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
-      fetchImpl: vi.fn().mockResolvedValue(respostaCom("suporte", { suporte: 0.9 })),
+      fetchImpl: vi.fn().mockResolvedValue(responseWith("suporte", { suporte: 0.9 })),
     });
     jev.observar({
       conversationId: "conversa-1",
@@ -219,12 +219,12 @@ describe("o que se grava", () => {
       decidiu: false,
       aIaCobriu: false,
     });
-    await vi.waitFor(() => expect(consultas.some((c) => /jev_observacoes/.test(c.sql))).toBe(true));
+    await vi.waitFor(() => expect(queries.some((c) => /jev_observacoes/.test(c.sql))).toBe(true));
 
-    const gravacao = consultas.find((c) => /jev_observacoes/.test(c.sql))!;
-    expect(gravacao.sql).toMatch(/insert into public\.llm_calls/);
-    expect(gravacao.sql).toMatch(/'intent_router', 'typesafe'/);
-    expect(gravacao.params).toEqual(
+    const write = queries.find((c) => /jev_observacoes/.test(c.sql))!;
+    expect(write.sql).toMatch(/insert into public\.llm_calls/);
+    expect(write.sql).toMatch(/'intent_router', 'typesafe'/);
+    expect(write.params).toEqual(
       expect.arrayContaining([
         "roteador",
         "observando",
@@ -238,39 +238,39 @@ describe("o que se grava", () => {
     );
   });
 
-  it("observar sem a IA de sempre: o lado dela fica nulo (sem par), e decidindo a origem é jev", async () => {
-    const { pool, consultas } = poolCom(LIGADO);
-    const jev = consultarJevNoRoteador(pool, entrada(novaOrg()), {
+  it("observing without the existing AI leaves its side null (unpaired); deciding uses jev origin", async () => {
+    const { pool, consultas: queries } = poolWith(ENABLED);
+    const jev = consultarJevNoRoteador(pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
-      fetchImpl: vi.fn().mockResolvedValue(respostaCom("suporte")),
+      fetchImpl: vi.fn().mockResolvedValue(responseWith("suporte")),
     });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: true, aIaCobriu: false });
-    await vi.waitFor(() => expect(consultas.some((c) => /jev_observacoes/.test(c.sql))).toBe(true));
-    const { params } = consultas.find((c) => /jev_observacoes/.test(c.sql))!;
-    // $17 = rotulo_atual; $9 = origem da linha de custo.
+    await vi.waitFor(() => expect(queries.some((c) => /jev_observacoes/.test(c.sql))).toBe(true));
+    const { params } = queries.find((c) => /jev_observacoes/.test(c.sql))!;
+
     expect(params[16]).toBeNull();
     expect(params[8]).toBe("jev");
   });
 
-  it("observar sem escolha do Jev não grava nada", async () => {
-    const { pool, consultas } = poolCom({});
-    const jev = consultarJevNoRoteador(pool, entrada(novaOrg()), { buscarChave: async () => "tsk_x" });
+  it("observing without a Jev choice records nothing", async () => {
+    const { pool, consultas: queries } = poolWith({});
+    const jev = consultarJevNoRoteador(pool, input(newOrg()), { buscarChave: async () => "tsk_x" });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: false, aIaCobriu: false });
     await jev.escolha;
     await new Promise((r) => setTimeout(r, 0));
-    expect(consultas.filter((c) => /insert/.test(c.sql))).toEqual([]);
+    expect(queries.filter((c) => /insert/.test(c.sql))).toEqual([]);
   });
 
-  it("um rótulo que lança não vira rejeição solta (derrubaria o worker): vira aviso", async () => {
-    const { pool } = poolCom(LIGADO);
-    const soltas: unknown[] = [];
-    const ouvir = (e: unknown) => soltas.push(e);
-    process.on("unhandledRejection", ouvir);
-    const aviso = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  it("a throwing label does not become an unhandled rejection crashing the worker: becomes a warning", async () => {
+    const { pool } = poolWith(ENABLED);
+    const looseItems: unknown[] = [];
+    const listen = (e: unknown) => looseItems.push(e);
+    process.on("unhandledRejection", listen);
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
-      const jev = consultarJevNoRoteador(pool, entrada(novaOrg()), {
+      const jev = consultarJevNoRoteador(pool, input(newOrg()), {
         buscarChave: async () => "tsk_x",
-        fetchImpl: vi.fn().mockResolvedValue(respostaCom("suporte")),
+        fetchImpl: vi.fn().mockResolvedValue(responseWith("suporte")),
       });
       jev.observar({
         conversationId: null,
@@ -282,263 +282,263 @@ describe("o que se grava", () => {
         decidiu: false,
         aIaCobriu: false,
       });
-      await vi.waitFor(() => expect(aviso).toHaveBeenCalledWith(expect.stringContaining("não foi gravada")));
-      expect(soltas).toEqual([]);
+      await vi.waitFor(() => expect(warning).toHaveBeenCalledWith(expect.stringContaining("não foi gravada")));
+      expect(looseItems).toEqual([]);
     } finally {
-      process.off("unhandledRejection", ouvir);
-      aviso.mockRestore();
+      process.off("unhandledRejection", listen);
+      warning.mockRestore();
     }
   });
 
-  it("decidindo, o Jev fora do ar e a IA de sempre cobrindo: uma linha de cobertura, com o motivo", async () => {
-    const { pool, consultas } = poolCom(LIGADO);
-    const jev = consultarJevNoRoteador(pool, entrada(novaOrg()), {
+  it("deciding with Jev down and existing AI covering: a coverage row with the reason", async () => {
+    const { pool, consultas: queries } = poolWith(ENABLED);
+    const jev = consultarJevNoRoteador(pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(new Response("{}", { status: 503 })),
     });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: false, aIaCobriu: true });
-    await vi.waitFor(() => expect(consultas.some((c) => /'reserva_do_jev'/.test(c.sql))).toBe(true));
-    const cobertura = consultas.find((c) => /'reserva_do_jev'/.test(c.sql))!;
-    expect(cobertura.sql).toMatch(/insert into public\.llm_calls/);
-    expect(cobertura.sql).toMatch(/'intent_router', 'typesafe'/);
-    expect(cobertura.sql).toMatch(/'erro'/);
-    expect(cobertura.params).toEqual(expect.arrayContaining(["contato-1", "job-1", "jev_provedor_indisponivel", 503]));
+    await vi.waitFor(() => expect(queries.some((c) => /'reserva_do_jev'/.test(c.sql))).toBe(true));
+    const coverage = queries.find((c) => /'reserva_do_jev'/.test(c.sql))!;
+    expect(coverage.sql).toMatch(/insert into public\.llm_calls/);
+    expect(coverage.sql).toMatch(/'intent_router', 'typesafe'/);
+    expect(coverage.sql).toMatch(/'erro'/);
+    expect(coverage.params).toEqual(expect.arrayContaining(["contato-1", "job-1", "jev_provedor_indisponivel", 503]));
   });
 
-  it("decidindo, a chave recusada: a linha de erro que ela já deixou é remarcada como cobertura, sem duplicar", async () => {
-    const consultas: Array<{ sql: string; params: unknown[] }> = [];
+  it("deciding with a rejected key: the existing error row is relabeled as coverage without duplication", async () => {
+    const queries: Array<{ sql: string; params: unknown[] }> = [];
     const pool = {
       query: vi.fn(async (sql: string, params: unknown[]) => {
-        consultas.push({ sql, params });
-        return { rows: [{ settings: LIGADO, id: "linha-da-falha" }] };
+        queries.push({ sql, params });
+        return { rows: [{ settings: ENABLED, id: "linha-da-falha" }] };
       }),
     } as unknown as pg.Pool;
-    const org = novaOrg();
-    const jev = consultarJevNoRoteador(pool, entrada(org), {
+    const org = newOrg();
+    const jev = consultarJevNoRoteador(pool, input(org), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(new Response("{}", { status: 401 })),
     });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: false, aIaCobriu: true });
-    await vi.waitFor(() => expect(consultas.some((c) => /^update public\.llm_calls/.test(c.sql.trim()))).toBe(true));
-    expect(consultas.filter((c) => /insert into public\.llm_calls/.test(c.sql))).toHaveLength(1);
-    expect(consultas.find((c) => /^update/.test(c.sql.trim()))!.params).toEqual(["linha-da-falha", org]);
+    await vi.waitFor(() => expect(queries.some((c) => /^update public\.llm_calls/.test(c.sql.trim()))).toBe(true));
+    expect(queries.filter((c) => /insert into public\.llm_calls/.test(c.sql))).toHaveLength(1);
+    expect(queries.find((c) => /^update/.test(c.sql.trim()))!.params).toEqual(["linha-da-falha", org]);
   });
 
-  const casosSemRede: Array<{ caso: string; codigo: string; chave: string | null; disjuntorAberto: boolean }> = [
+  const offlineCases: Array<{ caso: string; codigo: string; chave: string | null; disjuntorAberto: boolean }> = [
     { caso: "no key", codigo: "jev_sem_credencial", chave: null, disjuntorAberto: false },
     { caso: "com o disjuntor aberto", codigo: "jev_disjuntor_aberto", chave: "tsk_x", disjuntorAberto: true },
   ];
-  it.each(casosSemRede)("decidindo e $caso: a cobertura deixa linha, sem observação de concordância", async ({ codigo, chave, disjuntorAberto }) => {
-    const { pool, consultas } = poolCom(LIGADO);
-    const org = novaOrg();
-    // O fornecedor pediu pausa: o disjuntor abre na hora, e nada sai para a rede.
-    if (disjuntorAberto) registrarFalha({ organizationId: org, tarefa: "roteador" }, "limite_de_taxa");
+  it.each(offlineCases)("deciding and $caso: coverage creates a row without an agreement observation", async ({ codigo: code, chave: key, disjuntorAberto: circuitOpen }) => {
+    const { pool, consultas: queries } = poolWith(ENABLED);
+    const org = newOrg();
+
+    if (circuitOpen) registrarFalha({ organizationId: org, tarefa: "roteador" }, "limite_de_taxa");
     const fetchImpl = vi.fn();
-    const jev = consultarJevNoRoteador(pool, entrada(org), { buscarChave: async () => chave, fetchImpl });
+    const jev = consultarJevNoRoteador(pool, input(org), { buscarChave: async () => key, fetchImpl });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: false, aIaCobriu: true });
-    await vi.waitFor(() => expect(consultas.some((c) => /'reserva_do_jev'/.test(c.sql))).toBe(true));
-    const cobertura = consultas.find((c) => /'reserva_do_jev'/.test(c.sql))!;
-    expect(cobertura.sql).toMatch(/insert into public\.llm_calls/);
-    expect(cobertura.params).toEqual([org, "contato-1", "job-1", "typesafe/jev-1.13.0", null, codigo, null]);
-    expect(consultas.filter((c) => /jev_observacoes/.test(c.sql))).toEqual([]);
+    await vi.waitFor(() => expect(queries.some((c) => /'reserva_do_jev'/.test(c.sql))).toBe(true));
+    const coverage = queries.find((c) => /'reserva_do_jev'/.test(c.sql))!;
+    expect(coverage.sql).toMatch(/insert into public\.llm_calls/);
+    expect(coverage.params).toEqual([org, "contato-1", "job-1", "typesafe/jev-1.13.0", null, code, null]);
+    expect(queries.filter((c) => /jev_observacoes/.test(c.sql))).toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it("controle: sem chave e observando, nada a registrar — a IA de sempre não cobriu ninguém", async () => {
-    const { pool, consultas } = poolCom(LIGADO);
-    const jev = consultarJevNoRoteador(pool, entrada(novaOrg()), { buscarChave: async () => null });
+  it("control: without a key while observing, nothing to record; the existing AI covered nobody", async () => {
+    const { pool, consultas: queries } = poolWith(ENABLED);
+    const jev = consultarJevNoRoteador(pool, input(newOrg()), { buscarChave: async () => null });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: false, aIaCobriu: false });
     await jev.escolha;
     await new Promise((r) => setTimeout(r, 0));
-    expect(consultas.filter((c) => /insert|update/.test(c.sql))).toEqual([]);
+    expect(queries.filter((c) => /insert|update/.test(c.sql))).toEqual([]);
   });
 
-  it("controle: observando, a falha que passa sozinha não vira linha nenhuma", async () => {
-    const { pool, consultas } = poolCom(LIGADO);
-    const jev = consultarJevNoRoteador(pool, entrada(novaOrg()), {
+  it("control: while observing, a transient failure creates no row", async () => {
+    const { pool, consultas: queries } = poolWith(ENABLED);
+    const jev = consultarJevNoRoteador(pool, input(newOrg()), {
       buscarChave: async () => "tsk_x",
       fetchImpl: vi.fn().mockResolvedValue(new Response("{}", { status: 503 })),
     });
     jev.observar({ conversationId: null, messageId: null, rotuloDe: () => "a", vereditoDaIa: null, decidiu: false, aIaCobriu: false });
     await jev.escolha;
     await new Promise((r) => setTimeout(r, 0));
-    expect(consultas.filter((c) => /insert|update/.test(c.sql))).toEqual([]);
+    expect(queries.filter((c) => /insert|update/.test(c.sql))).toEqual([]);
   });
 
-  it("sem observação (a tela de teste, R5): só o custo, nenhuma linha de concordância", async () => {
-    const { pool, consultas } = poolCom(LIGADO);
+  it("without observation (test screen, R5): only cost, no agreement row", async () => {
+    const { pool, consultas: queries } = poolWith(ENABLED);
     await registrarRoteadorDoJev(pool, {
-      organizationId: novaOrg(),
+      organizationId: newOrg(),
       contactId: null,
       jobId: null,
-      jev: ESCOLHA,
+      jev: CHOICE,
       decidiu: false,
       observacao: null,
     });
-    expect(consultas).toHaveLength(1);
-    expect(consultas[0]!.sql).toMatch(/insert into public\.llm_calls/);
-    expect(consultas[0]!.sql).not.toMatch(/jev_observacoes/);
-    // A origem é a do teste: "registrada para comparar" seria falso em Execuções.
-    expect(consultas[0]!.params[8]).toBe("jev_teste");
+    expect(queries).toHaveLength(1);
+    expect(queries[0]!.sql).toMatch(/insert into public\.llm_calls/);
+    expect(queries[0]!.sql).not.toMatch(/jev_observacoes/);
+
+    expect(queries[0]!.params[8]).toBe("jev_teste");
   });
 
-  it("falha do banco na gravação não lança", async () => {
+  it("a database write failure does not throw", async () => {
     const pool = { query: vi.fn().mockRejectedValue(new Error("banco fora")) } as unknown as pg.Pool;
-    const aviso = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     await expect(
       registrarRoteadorDoJev(pool, {
-        organizationId: novaOrg(),
+        organizationId: newOrg(),
         contactId: null,
         jobId: null,
-        jev: ESCOLHA,
+        jev: CHOICE,
         decidiu: false,
         observacao: { conversationId: null, messageId: null, rotuloDoJev: "a", rotuloDaIa: "b" },
       }),
     ).resolves.toBeUndefined();
-    aviso.mockRestore();
+    warning.mockRestore();
   });
 });
 
-describe("o histórico do Jev espera a TypeSafe (DEC-012, escolha 2)", () => {
-  it("mesmo com um aceite de histórico gravado e mensagens anteriores à mão, sai só a mensagem atual", async () => {
-    const aceiteGravado = { em: "2026-09-29T12:00:00.000Z", por: ADMIN, versao: 2 };
-    const { pool } = poolCom({ jev: { ...LIGADO.jev, contexto_roteador: aceiteGravado } });
-    const fetchImpl = vi.fn().mockResolvedValue(respostaCom("vendas"));
-    // O que o turno do PR original passava: o adaptador não tem mais onde pô-lo.
-    const anteriores = { recentMessages: [{ direction: "inbound", body: "Quero comprar" }], contextMessageCount: 4 };
-    const jev = consultarJevNoRoteador(pool, { ...entrada(novaOrg(), "a primeira"), ...anteriores } as never, {
+describe("Jev history awaits TypeSafe (DEC-012, choice 2)", () => {
+  it("even with stored history consent and prior messages available, only the current message is sent", async () => {
+    const storedConsent = { em: "2026-09-29T12:00:00.000Z", por: ADMIN, versao: 2 };
+    const { pool } = poolWith({ jev: { ...ENABLED.jev, contexto_roteador: storedConsent } });
+    const fetchImpl = vi.fn().mockResolvedValue(responseWith("vendas"));
+
+    const previousItems = { recentMessages: [{ direction: "inbound", body: "Quero comprar" }], contextMessageCount: 4 };
+    const jev = consultarJevNoRoteador(pool, { ...input(newOrg(), "a primeira"), ...previousItems } as never, {
       buscarChave: async () => "tsk_x", fetchImpl,
     });
     await jev.escolha;
-    const corpo = JSON.parse(String(fetchImpl.mock.calls[0]![1].body));
-    expect(corpo.state).toBe("a primeira");
+    const body = JSON.parse(String(fetchImpl.mock.calls[0]![1].body));
+    expect(body.state).toBe("a primeira");
   });
 });
 
-describe("#3917 — o contexto do CRM entra na pergunta feita ao Jev", () => {
-  const FATOS = {
+describe("#3917 — CRM context enters the question sent to Jev", () => {
+  const FACTS = {
     funis: [{ funil: "Experiência", etapas: ["Pós-viagem"] }],
     etiquetas: ["cliente", "viagem-fechada"],
     funisOmitidos: 0,
     etiquetasOmitidas: 0,
   };
 
-  it("sem fatos a pergunta é a de antes — nem um caractere de contexto", () => {
-    const semFatos = perguntaDoRoteador(MEMBROS);
-    const vazio = perguntaDoRoteador(MEMBROS, {
+  it("without facts, the question is unchanged with no context characters", () => {
+    const withoutFacts = perguntaDoRoteador(MEMBERS);
+    const empty = perguntaDoRoteador(MEMBERS, {
       funis: [],
       etiquetas: [],
       funisOmitidos: 0,
       etiquetasOmitidas: 0,
     });
-    expect(vazio).toEqual(semFatos);
-    expect(semFatos?.instrucao).not.toContain("Fatos do CRM");
+    expect(empty).toEqual(withoutFacts);
+    expect(withoutFacts?.instrucao).not.toContain("Fatos do CRM");
   });
 
-  it("com fatos, funil, etapa e etiqueta vão para a instrução, DEPOIS do que se pede", () => {
-    const p = perguntaDoRoteador(MEMBROS, FATOS);
+  it("with facts, pipeline, stage and tag enter the instruction AFTER the request", () => {
+    const p = perguntaDoRoteador(MEMBERS, FACTS);
     expect(p?.instrucao).toContain("This contact's CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):");
     expect(p?.instrucao).toContain('Funil "Experiência"');
     expect(p?.instrucao).toContain('"Pós-viagem"');
     expect(p?.instrucao).toContain("negócio ABERTO");
     expect(p?.instrucao).toContain("Etiquetas do contato: cliente, viagem-fechada");
-    // O pedido original continua primeiro: o bloco é contexto, não a tarefa.
+
     expect(p?.instrucao?.indexOf("Client's last message")).toBeLessThan(
       p?.instrucao?.indexOf("Fatos do CRM deste contato") ?? -1,
     );
-    // E a lista de intenções não muda — o contexto não vira critério novo.
-    expect(p?.criterios).toEqual(perguntaDoRoteador(MEMBROS)?.criterios);
+
+    expect(p?.criterios).toEqual(perguntaDoRoteador(MEMBERS)?.criterios);
   });
 
-  it("o contexto chega ao Jev pela leitura do TURNO, e só uma vez por decisão", async () => {
-    const fatos = vi.fn(async () => FATOS);
-    // Parâmetros declarados para o `mock.calls` ter forma: o corpo enviado é o
-    // que se lê abaixo, e sem tipo a tupla sai vazia no typecheck do CI.
+  it("context reaches Jev through the TURN read, only once per decision", async () => {
+    const facts = vi.fn(async () => FACTS);
+
+
     const fetchImpl = vi.fn(async (_input: URL | RequestInfo, _init?: RequestInit) =>
-      respostaCom("suporte"),
+      responseWith("suporte"),
     );
     const jev = consultarJevNoRoteador(
-      poolCom(LIGADO).pool,
-      { ...entrada(novaOrg(), "Bom dia! Tudo bem?"), fatosDoCrmDoTurno: fatos },
+      poolWith(ENABLED).pool,
+      { ...input(newOrg(), "Bom dia! Tudo bem?"), fatosDoCrmDoTurno: facts },
       { buscarChave: async () => "tsk_x", fetchImpl },
     );
-    const escolha = await jev.escolha;
+    const choice = await jev.escolha;
 
-    expect(escolha?.veredito).toEqual({ intentName: "suporte", confidence: 0.93 });
-    expect(fatos).toHaveBeenCalledTimes(1);
-    const chamada = fetchImpl.mock.calls[0]!;
-    const corpo = JSON.parse(String(chamada[1]?.body)) as {
+    expect(choice?.veredito).toEqual({ intentName: "suporte", confidence: 0.93 });
+    expect(facts).toHaveBeenCalledTimes(1);
+    const call = fetchImpl.mock.calls[0]!;
+    const body = JSON.parse(String(call[1]?.body)) as {
       questions: { roteador: { instructions: string; criteria: Record<string, string> } };
     };
-    expect(corpo.questions.roteador.instructions).toContain("This contact's CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):");
-    expect(corpo.questions.roteador.instructions).toContain("Experiência");
-    expect(corpo.questions.roteador.instructions).toContain("viagem-fechada");
-    // O critério de cada intenção continua sendo só a descrição da empresa.
-    expect(corpo.questions.roteador.criteria.suporte).not.toContain("Experiência");
+    expect(body.questions.roteador.instructions).toContain("This contact's CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):");
+    expect(body.questions.roteador.instructions).toContain("Experiência");
+    expect(body.questions.roteador.instructions).toContain("viagem-fechada");
+
+    expect(body.questions.roteador.criteria.suporte).not.toContain("Experiência");
   });
 
-  it("dado do cliente digitado no nome de etapa ou etiqueta sai mascarado; nome comum sai igual", async () => {
-    const instrucaoEnviada = async (fatos: typeof FATOS): Promise<string> => {
+  it("customer data typed into a stage or tag name is masked; ordinary names stay unchanged", async () => {
+    const sentInstruction = async (facts: typeof FACTS): Promise<string> => {
       const fetchImpl = vi.fn(async (_input: URL | RequestInfo, _init?: RequestInit) =>
-        respostaCom("suporte"),
+        responseWith("suporte"),
       );
       const jev = consultarJevNoRoteador(
-        poolCom(LIGADO).pool,
-        { ...entrada(novaOrg(), "oi"), fatosDoCrmDoTurno: async () => fatos },
+        poolWith(ENABLED).pool,
+        { ...input(newOrg(), "oi"), fatosDoCrmDoTurno: async () => facts },
         { buscarChave: async () => "tsk_x", fetchImpl },
       );
       await jev.escolha;
-      const corpo = JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)) as {
+      const body = JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)) as {
         questions: { roteador: { instructions: string } };
       };
-      return corpo.questions.roteador.instructions;
+      return body.questions.roteador.instructions;
     };
 
-    const comDado = await instrucaoEnviada({
+    const withData = await sentInstruction({
       funis: [{ funil: "Sales", etapas: ["Ligar 11 98765-4321"] }],
       etiquetas: ["cpf 123.456.789-09", "ana@exemplo.com"],
       funisOmitidos: 0,
       etiquetasOmitidas: 0,
     });
-    expect(comDado).toContain("This contact's CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):");
-    expect(comDado).toContain('Funil "Vendas"');
-    expect(comDado).not.toContain("98765");
-    expect(comDado).not.toContain("123.456.789-09");
-    expect(comDado).not.toContain("ana@exemplo.com");
-    expect(comDado).toContain("[EMAIL]");
+    expect(withData).toContain("This contact's CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):");
+    expect(withData).toContain('Funil "Vendas"');
+    expect(withData).not.toContain("98765");
+    expect(withData).not.toContain("123.456.789-09");
+    expect(withData).not.toContain("ana@exemplo.com");
+    expect(withData).toContain("[EMAIL]");
 
-    // Controle: sem dado pessoal, o scrub não toca em nada.
-    const comum = await instrucaoEnviada(FATOS);
-    expect(comum).toContain('- Pipeline "Experiência", etapa "Pós-viagem": OPEN deal');
-    expect(comum).toContain("- Contact's tags: cliente, viagem-fechada");
+
+    const common = await sentInstruction(FACTS);
+    expect(common).toContain('- Pipeline "Experiência", etapa "Pós-viagem": OPEN deal');
+    expect(common).toContain("- Contact's tags: cliente, viagem-fechada");
   });
 
-  it("a tarefa desligada NÃO paga a leitura dos fatos", async () => {
-    const fatos = vi.fn(async () => FATOS);
+  it("a disabled task does NOT pay for facts reading", async () => {
+    const facts = vi.fn(async () => FACTS);
     const jev = consultarJevNoRoteador(
-      poolCom({}).pool,
-      { ...entrada(novaOrg(), "oi"), fatosDoCrmDoTurno: fatos },
+      poolWith({}).pool,
+      { ...input(newOrg(), "oi"), fatosDoCrmDoTurno: facts },
       { buscarChave: async () => "tsk_x" },
     );
     expect(await jev.escolha).toBeNull();
-    expect(fatos).not.toHaveBeenCalled();
+    expect(facts).not.toHaveBeenCalled();
   });
 
-  it("a leitura que falha não derruba a pergunta: ela sai como antes", async () => {
-    const fatos = vi.fn(async () => {
+  it("a failed read does not crash the question: it is sent as before", async () => {
+    const facts = vi.fn(async () => {
       throw new Error("banco fora");
     });
     const jev = consultarJevNoRoteador(
-      poolCom(LIGADO).pool,
-      { ...entrada(novaOrg()), fatosDoCrmDoTurno: fatos },
-      { buscarChave: async () => "tsk_x", fetchImpl: async () => respostaCom("vendas") },
+      poolWith(ENABLED).pool,
+      { ...input(newOrg()), fatosDoCrmDoTurno: facts },
+      { buscarChave: async () => "tsk_x", fetchImpl: async () => responseWith("vendas") },
     );
     expect((await jev.escolha)?.veredito.intentName).toBe("vendas");
-    expect(fatos).toHaveBeenCalledTimes(1);
+    expect(facts).toHaveBeenCalledTimes(1);
   });
 });
 
-function publicoVazio(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
+function emptyAudience(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
   return {
     incluirEtiquetas: [],
     excluirEtiquetas: [],
@@ -550,7 +550,7 @@ function publicoVazio(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
   };
 }
 
-function routerDeTeste(members: RouterMember[]): LoadedRouter {
+function testRouter(members: RouterMember[]): LoadedRouter {
   return {
     id: "router-1",
     name: "R",
@@ -563,79 +563,79 @@ function routerDeTeste(members: RouterMember[]): LoadedRouter {
   };
 }
 
-const CLIENTE: FatosDoContato = { etiquetas: ["cliente ativo"], funisAbertos: [], origem: "whatsapp" };
+const CLIENT: FatosDoContato = { etiquetas: ["cliente ativo"], funisAbertos: [], origem: "whatsapp" };
 
-describe("filtrarMembrosPeloPublico — o membro barrado não vira pergunta (#3722)", () => {
-  it("sem público declarado: o MESMO router volta e os fatos do contato NÃO são lidos", async () => {
-    const router = routerDeTeste(MEMBROS);
-    const lerFatos = vi.fn(async () => CLIENTE);
+describe("filtrarMembrosPeloPublico — a blocked member never becomes a question (#3722)", () => {
+  it("without a declared audience, returns the SAME router and does NOT read contact facts", async () => {
+    const router = testRouter(MEMBERS);
+    const readFacts = vi.fn(async () => CLIENT);
 
-    const filtro = await filtrarMembrosPeloPublico(router, lerFatos);
+    const filter = await filtrarMembrosPeloPublico(router, readFacts);
 
-    expect(filtro.router).toBe(router);
-    expect(filtro.avaliado).toBe(false);
-    expect(filtro.rastro).toBeNull();
-    expect(lerFatos, "quem não configura público não paga consulta").not.toHaveBeenCalled();
+    expect(filter.router).toBe(router);
+    expect(filter.avaliado).toBe(false);
+    expect(filter.rastro).toBeNull();
+    expect(readFacts, "quem não configura público não paga consulta").not.toHaveBeenCalled();
   });
 
-  it("remove o membro barrado, mantém o elegível e o rastro diz quantos e por qual regra", async () => {
-    const router = routerDeTeste([
-      { ...MEMBROS[0]!, publico: publicoVazio({ excluirEtiquetas: ["cliente ativo"] }) },
-      { ...MEMBROS[1]!, agentName: "Suporte", publico: null },
+  it("removes blocked members, retains eligible ones and traces counts and rules", async () => {
+    const router = testRouter([
+      { ...MEMBERS[0]!, publico: emptyAudience({ excluirEtiquetas: ["cliente ativo"] }) },
+      { ...MEMBERS[1]!, agentName: "Suporte", publico: null },
     ]);
 
-    const filtro = await filtrarMembrosPeloPublico(router, async () => CLIENTE);
+    const filter = await filtrarMembrosPeloPublico(router, async () => CLIENT);
 
-    expect(filtro.router.members.map((m) => m.agentId)).toEqual(["agente-suporte"]);
-    expect(filtro.elegiveis).toBe(1);
-    expect(filtro.barrados).toBe(1);
-    expect(filtro.rastro).toMatchObject({
+    expect(filter.router.members.map((m) => m.agentId)).toEqual(["agente-suporte"]);
+    expect(filter.elegiveis).toBe(1);
+    expect(filter.barrados).toBe(1);
+    expect(filter.rastro).toMatchObject({
       origem: "roteador",
       contatoAvaliado: true,
       barrados: 1,
       escolhidoAgentId: null,
     });
-    expect(filtro.rastro?.candidatos.map((c) => [c.agentId, c.semPublico, c.decisao?.regra])).toEqual([
+    expect(filter.rastro?.candidatos.map((c) => [c.agentId, c.semPublico, c.decisao?.regra])).toEqual([
       ["agente-vendas", false, "barrado_por_etiqueta_excluida"],
       ["agente-suporte", true, undefined],
     ]);
-    // A pergunta que sai para o classificador (e para o Jev) não oferece o
-    // barrado — é o defeito da issue, com nome.
-    const pergunta = perguntaDoRoteador(filtro.router.members);
-    expect(Object.keys(pergunta?.tipo === "choice" ? pergunta.criterios : {})).toEqual(["suporte", "none"]);
+
+
+    const question = perguntaDoRoteador(filter.router.members);
+    expect(Object.keys(question?.tipo === "choice" ? question.criterios : {})).toEqual(["suporte", "none"]);
   });
 
-  it("erro ao ler os fatos sobe tipado — o turno não decide no escuro", async () => {
-    const router = routerDeTeste([
-      { ...MEMBROS[0]!, publico: publicoVazio({ excluirEtiquetas: ["cliente ativo"] }) },
+  it("a facts-read error propagates typed: the turn does not decide blindly", async () => {
+    const router = testRouter([
+      { ...MEMBERS[0]!, publico: emptyAudience({ excluirEtiquetas: ["cliente ativo"] }) },
     ]);
-    const lerFatos = vi.fn(async () => {
+    const readFacts = vi.fn(async () => {
       throw new Error("banco fora");
     });
 
-    await expect(filtrarMembrosPeloPublico(router, lerFatos)).rejects.toBeInstanceOf(
+    await expect(filtrarMembrosPeloPublico(router, readFacts)).rejects.toBeInstanceOf(
       ErroDeLeituraDoPublico,
     );
   });
 });
 
-describe("avaliarAgentePeloPublico — o fallback do roteador também tem público (#3722)", () => {
-  it("sem público declarado não lê os fatos e não gera candidato", async () => {
-    const lerFatos = vi.fn(async () => CLIENTE);
-    const candidato = await avaliarAgentePeloPublico("fb", "Fallback", null, lerFatos, 2);
-    expect(candidato).toBeNull();
-    expect(lerFatos).not.toHaveBeenCalled();
+describe("avaliarAgentePeloPublico — router fallback also has an audience (#3722)", () => {
+  it("without a declared audience, reads no facts and generates no candidate", async () => {
+    const readFacts = vi.fn(async () => CLIENT);
+    const candidateItem = await avaliarAgentePeloPublico("fb", "Fallback", null, readFacts, 2);
+    expect(candidateItem).toBeNull();
+    expect(readFacts).not.toHaveBeenCalled();
   });
 
-  it("com público, devolve o candidato com a decisão para o rastro", async () => {
-    const candidato = await avaliarAgentePeloPublico(
+  it("with an audience, returns the candidate and traced decision", async () => {
+    const candidateItem = await avaliarAgentePeloPublico(
       "fb",
       "Fallback",
-      publicoVazio({ excluirEtiquetas: ["cliente ativo"] }),
-      async () => CLIENTE,
+      emptyAudience({ excluirEtiquetas: ["cliente ativo"] }),
+      async () => CLIENT,
       2,
     );
-    expect(candidato).toMatchObject({
+    expect(candidateItem).toMatchObject({
       agentId: "fb",
       agentName: "Fallback",
       posicao: 2,

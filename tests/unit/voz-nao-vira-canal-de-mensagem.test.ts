@@ -3,47 +3,47 @@ import { describe, expect, it } from "vitest";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { sessaoProntaParaEnvio } from "@/lib/automation/start-conversation";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function bancoDeMentira(linhas: Linha[]) {
-  const chamadas: string[] = [];
+function databaseOfLie(rows: Row[]) {
+  const calls: string[] = [];
   const construir = () => {
-    let atual = [...linhas];
-    let teto: number | null = null;
-    const cadeia = {
-      select: () => cadeia,
-      order: (coluna: string) => {
-        atual = [...atual].sort((a, b) =>
-          String(a[coluna] ?? "").localeCompare(String(b[coluna] ?? "")),
+    let current = [...rows];
+    let ceiling: number | null = null;
+    const chain = {
+      select: () => chain,
+      order: (column: string) => {
+        current = [...current].sort((a, b) =>
+          String(a[column] ?? "").localeCompare(String(b[column] ?? "")),
         );
-        return cadeia;
+        return chain;
       },
       eq: (c: string, v: unknown) => {
-        atual = atual.filter((l) => l[c] === v);
-        return cadeia;
+        current = current.filter((l) => l[c] === v);
+        return chain;
       },
       is: (c: string, v: unknown) => {
-        atual = atual.filter((l) => (l[c] ?? null) === v);
-        return cadeia;
+        current = current.filter((l) => (l[c] ?? null) === v);
+        return chain;
       },
       in: (c: string, vs: unknown[]) => {
-        chamadas.push(c);
-        atual = atual.filter((l) => vs.includes(l[c]));
-        return cadeia;
+        calls.push(c);
+        current = current.filter((l) => vs.includes(l[c]));
+        return chain;
       },
       limit: (n: number) => {
-        teto = n;
-        return cadeia;
+        ceiling = n;
+        return chain;
       },
-      then: (ok: (r: { data: Linha[]; error: null }) => unknown) =>
-        ok({ data: teto === null ? atual : atual.slice(0, teto), error: null }),
+      then: (ok: (r: { data: Row[]; error: null }) => unknown) =>
+        ok({ data: ceiling === null ? current : current.slice(0, ceiling), error: null }),
     };
-    return cadeia;
+    return chain;
   };
-  return { db: { from: () => construir() } as never, chamadas };
+  return { db: { from: () => construir() } as never, chamadas: calls };
 }
 
-const VOZ: Linha = {
+const VOICE: Row = {
   id: "linha-de-voz",
   organization_id: "org",
   provider: "wacalls",
@@ -52,9 +52,9 @@ const VOZ: Linha = {
   status: "WORKING",
   waha_session_name: null,
   archived_at: null,
-  created_at: "2020-01-01T00:00:00Z", // a MAIS ANTIGA: ganharia o `[0]` e o `limit(1)`
+  created_at: "2020-01-01T00:00:00Z",
 };
-const WHATSAPP: Linha = {
+const WHATSAPP: Row = {
   id: "numero-de-verdade",
   organization_id: "org",
   provider: "waha",
@@ -66,42 +66,42 @@ const WHATSAPP: Linha = {
   created_at: "2026-01-01T00:00:00Z",
 };
 
-describe("o seletor de canais não oferece a linha de chamada de voz", () => {
-  it("controle positivo: o canal de mensagem continua sendo oferecido", async () => {
-    const { db } = bancoDeMentira([WHATSAPP]);
-    const canais = await listSelectableChannels(db, "org");
-    expect(canais.map((c) => c.id)).toEqual(["numero-de-verdade"]);
+describe("channel selector does not offer voice call line", () => {
+  it("positive control: the message channel continues to be offered", async () => {
+    const { db } = databaseOfLie([WHATSAPP]);
+    const channels = await listSelectableChannels(db, "org");
+    expect(channels.map((c) => c.id)).toEqual(["numero-de-verdade"]);
   });
 
-  it("a voz some da lista, mesmo sendo a sessão mais antiga da organização", async () => {
-    const { db } = bancoDeMentira([VOZ, WHATSAPP]);
-    const canais = await listSelectableChannels(db, "org");
-    expect(canais.map((c) => c.id)).toEqual(["numero-de-verdade"]);
-    // O `[0]` de `first-publication.ts` é o que amarra o primeiro agente.
-    expect(canais[0]?.id).not.toBe("linha-de-voz");
+  it("the voice disappears from the list, even though it is the oldest session in the organization", async () => {
+    const { db } = databaseOfLie([VOICE, WHATSAPP]);
+    const channels = await listSelectableChannels(db, "org");
+    expect(channels.map((c) => c.id)).toEqual(["numero-de-verdade"]);
+
+    expect(channels[0]?.id).not.toBe("linha-de-voz");
   });
 
-  it("organização que SÓ pareou voz não tem canal nenhum a oferecer", async () => {
-    const { db } = bancoDeMentira([VOZ]);
+  it("organization that ONLY paired voice has no channel to offer", async () => {
+    const { db } = databaseOfLie([VOICE]);
     expect(await listSelectableChannels(db, "org")).toEqual([]);
   });
 });
 
-describe("a automação não envia texto pela linha de chamada de voz", () => {
-  it("controle positivo: escolhe o canal de mensagem WORKING", async () => {
-    const { db } = bancoDeMentira([WHATSAPP]);
+describe("automation does not send text over the voice call line", () => {
+  it("positive control: chooses the WORKING message channel", async () => {
+    const { db } = databaseOfLie([WHATSAPP]);
     expect(await sessaoProntaParaEnvio(db, "org")).toBe("numero-de-verdade");
   });
 
-  it("com voz e WhatsApp, escolhe o WhatsApp mesmo a voz sendo mais antiga", async () => {
-    const { db } = bancoDeMentira([VOZ, WHATSAPP]);
+  it("with voice and WhatsApp, choose WhatsApp even if the voice is older", async () => {
+    const { db } = databaseOfLie([VOICE, WHATSAPP]);
     expect(await sessaoProntaParaEnvio(db, "org")).toBe("numero-de-verdade");
   });
 
-  it("só voz: devolve null em vez de um canal que não entrega", async () => {
-    // O caminho de queda (`tentar(false)`, sem exigir WORKING) também precisa do
-    // filtro — sem ele a voz voltava justamente quando não havia mais ninguém.
-    const { db } = bancoDeMentira([VOZ]);
+  it("voice only: returns null instead of a channel that does not deliver", async () => {
+
+
+    const { db } = databaseOfLie([VOICE]);
     expect(await sessaoProntaParaEnvio(db, "org")).toBeNull();
   });
 });

@@ -1,8 +1,5 @@
 import { guardServiceEffect } from "@/lib/atendimento/fronteira-server";
-/**
- * Handoff humano como cidadão de 1ª classe (F4-06; blueprint 5.5 — escalação humana
- * clara e imediata é EXIGÊNCIA fiscalizada da Meta, não fallback).
- */
+
 import { z } from 'zod';
 import type pg from 'pg';
 
@@ -41,13 +38,10 @@ import { cancelPendingCronsForLead } from '../cron/scheduler';
 import { findForbiddenKey, zodIssuesSummary } from './lead-state';
 import type { DeclaracaoDoTurno } from './declaracao';
 
-/** Postgres `infinity`: o bot nunca reassume após handoff. */
+
 const SILENCE_INFINITY = 'infinity';
 
-/**
- * Normaliza para a detecção determinística: minúsculas + sem acento (NFD) — os padrões
- * abaixo são escritos sem acento, então "atendente"/"consultor" casam com/sem diacrítico.
- */
+
 function normalize(text: string): string {
   return text
     .toLowerCase()
@@ -55,10 +49,7 @@ function normalize(text: string): string {
     .replace(/[\u0300-\u036f]/gu, '');
 }
 
-/**
- * Padrões PT-BR CONSERVADORES de pedido explícito de atendimento humano (evita falso
- * positivo: exige o verbo de contato + o alvo humano, ou expressões inequívocas).
- */
+
 const HUMAN_HANDOFF_PATTERNS: readonly RegExp[] = [
   /\b(?:falar|conversar)\s+com\s+(?:um[a]?\s+)?(?:atendente|humano|pessoa|gente|consultor|vendedor|representante|responsavel)\b/,
   /\bme\s+(?:passa|passe|transfere|transfira|encaminha|encaminhe|manda|mande)\s+(?:pra|para|pro)\s+(?:um[a]?\s+)?(?:atendente|humano|pessoa|gente|setor|comercial)\b/,
@@ -66,48 +57,36 @@ const HUMAN_HANDOFF_PATTERNS: readonly RegExp[] = [
   /\b(?:atendente|humano|pessoa)\s+de\s+verdade\b/,
 ];
 
-/** True se a mensagem do lead é um pedido explícito de atendimento humano (determinístico). */
+
 export function detectHumanHandoffRequest(message: string): boolean {
   if (message.trim() === '') return false;
   const normalized = normalize(message);
   return HUMAN_HANDOFF_PATTERNS.some((re) => re.test(normalized));
 }
 
-/** ═══ A GUARDA CONTRA O MENU DO ROBÔ DO OUTRO LADO (issue 3106) ═══ */
 
-/** Uma mensagem do histórico do turno, como a guarda a lê. */
+
+
 export interface MensagemDoHistorico {
   direction: 'inbound' | 'outbound';
   body: string;
   sent_at?: string;
 }
 
-/**
- * Quantos segundos depois da NOSSA abertura a resposta ainda é a saudação
- * automática do outro lado.
- */
-const SEGUNDOS_DA_SAUDACAO_AUTOMATICA = 60;
 
-/**
- * Onde começa um ITEM de menu: quebra de linha, ou o separador com espaço dos
- * dois lados (" / ", " | ", " • ") do menu de uma linha só — o da issue é …
- */
-const SEPARADOR_DE_ITEM = /\n|\s[/|•]\s/;
+const SECONDS_FROM_GREETING_AUTOMATIC = 60;
 
-/**
- * Rótulos de OPÇÃO numerada: "1 - …", "2)", "3.", "*4*. Só no começo de um ITEM
- * (ver `SEPARADOR_DE_ITEM`), não números soltos no meio de uma frase:
- */
-const OPCAO_NUMERADA = /(?:^|\n|\s[/|•]\s)\s*\*{0,2}\d{1,2}\s*[-–—.)\]]|\*\d{1,2}\*|\d\ufe0f?\u20e3/g;
 
-/** O mesmo rótulo, perguntado a UM item já separado (sem `g`: `test` sem estado). */
-const ITEM_NUMERADO = /^\s*\*{0,2}\d{1,2}\s*[-–—.)\]]|\*\d{1,2}\*|\d\ufe0f?\u20e3/;
+const SEPARATOR_OF_ITEM = /\n|\s[/|•]\s/;
 
-/**
- * Como um menu PEDE a escolha. "digite o número", "responda com a opção",
- * "selecione uma opção", "menu de opções" — a moldura que transforma uma frase …
- */
-const INSTRUCOES_DE_MENU: readonly RegExp[] = [
+
+const OPTION_NUMBERED = /(?:^|\n|\s[/|•]\s)\s*\*{0,2}\d{1,2}\s*[-–—.)\]]|\*\d{1,2}\*|\d\ufe0f?\u20e3/g;
+
+
+const ITEM_NUMBERED = /^\s*\*{0,2}\d{1,2}\s*[-–—.)\]]|\*\d{1,2}\*|\d\ufe0f?\u20e3/;
+
+
+const INSTRUCTIONS_OF_MENU: readonly RegExp[] = [
   /\bdigite\s+(?:o\s+|a\s+)?(?:numero|opcao|palavra)\b/,
   /\b(?:responda|responde|escolha|escolhe|selecione|seleciona|aperte|toque)\s+(?:com\s+)?(?:o\s+|a\s+|um\s+|uma\s+)?(?:numero|opcao|palavra)\b/,
   /\bopcao\s+desejada\b/,
@@ -115,79 +94,73 @@ const INSTRUCOES_DE_MENU: readonly RegExp[] = [
   /\b(?:as|nas)\s+opcoes\s+(?:abaixo|acima|ao\s+lado)\b/,
 ];
 
-/**
- * Marcas em que a própria mensagem se declara AUTOMAÇÃO. Lista CURTA e
- * deliberada:
- */
-const MARCAS_DE_ROBO: readonly RegExp[] = [
+
+const MARKERS_OF_ROBOT: readonly RegExp[] = [
   /(?<!\bnao\s+)\bsou\s+(?:o|a|um|uma)\s+(?:assistente\s+(?:virtual|digital)|robo|bot)\b/,
   /\best[ae]\s+(?:e\s+uma\s+(?:mensagem|resposta)\s+automatica|(?:mensagem|resposta)\s+e\s+automatica)\b/,
 ];
 
-/** A mensagem é um MENU de opções numeradas? (marca 1) */
+
 export function ehMenuDeOpcoesNumeradas(mensagem: string): boolean {
   if (mensagem.trim() === '') return false;
-  const normalizada = normalize(mensagem);
-  if (INSTRUCOES_DE_MENU.some((re) => re.test(normalizada))) return true;
-  const opcoes = normalizada.match(OPCAO_NUMERADA);
-  return opcoes !== null && new Set(opcoes.map((o) => o.replace(/\D/gu, ''))).size >= 2;
+  const normalizedLocal = normalize(mensagem);
+  if (INSTRUCTIONS_OF_MENU.some((re) => re.test(normalizedLocal))) return true;
+  const options = normalizedLocal.match(OPTION_NUMBERED);
+  return options !== null && new Set(options.map((o) => o.replace(/\D/gu, ''))).size >= 2;
 }
 
-/** O pedido casado é UMA OPÇÃO do menu? (marca 1, a que a guarda usa) */
+
 export function pedidoEhOpcaoDoMenu(mensagem: string): boolean {
   if (!ehMenuDeOpcoesNumeradas(mensagem)) return false;
-  const normalizada = normalize(mensagem);
-  const numerados = normalizada.split(SEPARADOR_DE_ITEM).filter((item) => ITEM_NUMERADO.test(item));
-  if (numerados.some((item) => HUMAN_HANDOFF_PATTERNS.some((re) => re.test(item)))) return true;
-  return numerados.length > 0 && INSTRUCOES_DE_MENU.some((re) => re.test(normalizada));
+  const normalizedLocal2 = normalize(mensagem);
+  const numbered = normalizedLocal2.split(SEPARATOR_OF_ITEM).filter((item) => ITEM_NUMBERED.test(item));
+  if (numbered.some((item) => HUMAN_HANDOFF_PATTERNS.some((re) => re.test(item)))) return true;
+  return numbered.length > 0 && INSTRUCTIONS_OF_MENU.some((re) => re.test(normalizedLocal2));
 }
 
-/** A mensagem se declara automação? (marca 2) */
+
 export function ehMensagemDeRobo(mensagem: string): boolean {
   if (mensagem.trim() === '') return false;
-  const normalizada = normalize(mensagem);
-  return MARCAS_DE_ROBO.some((re) => re.test(normalizada));
+  const normalizedLocal3 = normalize(mensagem);
+  return MARKERS_OF_ROBOT.some((re) => re.test(normalizedLocal3));
 }
 
-/**
- * A mensagem chegou na janela em que o ROBÔ do outro lado responde sozinho?
- * (marca 3)
- */
+
 export function chegouNaJanelaDaSaudacaoAutomatica(
   mensagem: string,
-  historico: readonly MensagemDoHistorico[],
+  history: readonly MensagemDoHistorico[],
 ): boolean {
-  const abertura = historico[0];
-  if (abertura === undefined || abertura.direction !== 'outbound') return false;
+  const opening = history[0];
+  if (opening === undefined || opening.direction !== 'outbound') return false;
 
-  const corpo = mensagem.trim();
-  let avaliada: MensagemDoHistorico | null = null;
-  for (let i = historico.length - 1; i >= 0; i -= 1) {
-    const m = historico[i];
-    if (m !== undefined && m.direction === 'inbound' && m.body.trim() === corpo) {
-      avaliada = m;
+  const bodyLocal = mensagem.trim();
+  let evaluated: MensagemDoHistorico | null = null;
+  for (let i = history.length - 1; i >= 0; i -= 1) {
+    const m = history[i];
+    if (m !== undefined && m.direction === 'inbound' && m.body.trim() === bodyLocal) {
+      evaluated = m;
       break;
     }
   }
-  if (avaliada === null) return false;
+  if (evaluated === null) return false;
 
-  const t0 = typeof abertura.sent_at === 'string' ? Date.parse(abertura.sent_at) : NaN;
-  const t1 = typeof avaliada.sent_at === 'string' ? Date.parse(avaliada.sent_at) : NaN;
+  const t0 = typeof opening.sent_at === 'string' ? Date.parse(opening.sent_at) : NaN;
+  const t1 = typeof evaluated.sent_at === 'string' ? Date.parse(evaluated.sent_at) : NaN;
   if (!Number.isFinite(t0) || !Number.isFinite(t1)) return false;
 
-  const segundos = (t1 - t0) / 1000;
-  return segundos >= 0 && segundos <= SEGUNDOS_DA_SAUDACAO_AUTOMATICA;
+  const seconds = (t1 - t0) / 1000;
+  return seconds >= 0 && seconds <= SECONDS_FROM_GREETING_AUTOMATIC;
 }
 
-/** A resposta que casou um padrão de pedido de humano é de um ROBÔ? (issue 3106) */
+
 export function ehRespostaDeRobo(
   mensagem: string,
-  historico: readonly MensagemDoHistorico[] = [],
+  historyLocal: readonly MensagemDoHistorico[] = [],
 ): boolean {
   if (mensagem.trim() === '') return false;
   if (pedidoEhOpcaoDoMenu(mensagem)) return true;
   if (ehMensagemDeRobo(mensagem)) return true;
-  return chegouNaJanelaDaSaudacaoAutomatica(mensagem, historico);
+  return chegouNaJanelaDaSaudacaoAutomatica(mensagem, historyLocal);
 }
 
 
@@ -208,11 +181,11 @@ export function detectAmbiguousOptOut(message: string): boolean {
  * Lista de status terminais em SQL (`'closed', 'archived'`), derivada da fonte
  * única em `lib/schemas/messaging.ts`.
  */
-const STATUS_TERMINAIS_EM_SQL = CONVERSATION_TERMINAL_STATUSES.map((s) => `'${s}'`).join(', ');
+const STATUS_TERMINAL_IN_SQL = CONVERSATION_TERMINAL_STATUSES.map((s) => `'${s}'`).join(', ');
 
-/** Onde o silêncio vale — a conversa do turno, quando o chamador a tem. */
+
 export interface OpcoesDaGuardaDeHandoff {
-  /** conversations.id do turno. Ausente/null = leitura por contato. */
+
   conversationId?: string | null;
 }
 
@@ -220,12 +193,12 @@ export async function isLeadInHandoff(
   db: pg.Pool,
   tenantId: string,
   leadId: string,
-  opcoes: OpcoesDaGuardaDeHandoff = {},
+  optionsLocal: OpcoesDaGuardaDeHandoff = {},
 ): Promise<boolean> {
-  const conversationId = opcoes.conversationId ?? null;
-  // Escopo por conversa: `$3` só entra na consulta quando há id — assim os
-  // chamadores antigos continuam mandando dois parâmetros.
-  const escopo = conversationId === null ? '' : 'and v.id = $3';
+  const conversationId = optionsLocal.conversationId ?? null;
+
+
+  const scope = conversationId === null ? '' : 'and v.id = $3';
   const { rows } = await db.query<{ handoff: boolean }>(
     `select (
        c.force_human
@@ -240,14 +213,14 @@ export async function isLeadInHandoff(
            -- #4146: conversa ENCERRADA não cala mais ninguém. Sem esta linha, o
            -- silêncio de uma conversa arquivada seguia vetando as outras do
            -- mesmo contato, para sempre ('infinity' não vence nunca).
-           and v.status not in (${STATUS_TERMINAIS_EM_SQL})
+           and v.status not in (${STATUS_TERMINAL_IN_SQL})
            and v.bot_silenced_until is not null and v.bot_silenced_until > now()
-           ${escopo}
+           ${scope}
        )
      ) as handoff
      from contacts c
      where c.organization_id = $1 and c.id = $2`,
-    escopo === '' ? [tenantId, leadId] : [tenantId, leadId, conversationId],
+    scope === '' ? [tenantId, leadId] : [tenantId, leadId, conversationId],
   );
   return rows[0]?.handoff === true;
 }
@@ -255,14 +228,11 @@ export async function isLeadInHandoff(
 export interface HandoffIds {
   tenantId: string;
   leadId: string;
-  /** conversations.id — a conversa que transiciona para a fila humana. */
+
   conversationId: string;
 }
 
-/**
- * Executa o handoff (idempotente, at-least-once) — tudo no banco do CRM, sem transporte.
- * Re-executar no mesmo episódio é no-op semântico:
- */
+
 export async function performHumanHandoff(
   db: pg.Pool,
   ids: HandoffIds,
@@ -270,44 +240,35 @@ export async function performHumanHandoff(
     reason: string;
     conversationSummary: string;
     inboxTitle?: string;
-    /** Os fatos da passagem, para a LINHA de `passagens_de_atendimento`. */
+
     passagem?: {
       origem: OrigemDaPassagem;
       motivoCodigo: MotivoDaPassagem;
-      /** O briefing montado por `montarBriefingDaPassagem`. */
+
       briefing: BriefingDaPassagem;
       casoId?: string | null;
-      /** O idioma da ORGANIZAÇÃO, quando o chamador já o tem. Default: pt-BR. */
+
       idioma?: Idioma;
     };
-    /**
-     * O desfecho do aviso que o chamador mandou ao lead ANTES desta passagem
-     * (`avisarLeadDaEscalacao`).
-     */
+
     avisoAoLead?: DesfechoDoAviso;
-    /**
-     * A mensagem cuja derivação ainda estava ABERTA quando o handoff disparou
-     * (#2210).
-     */
+
     derivacaoPendente?: { messageId: string };
-    /**
-     * Os campos que um fluxo DETERMINÍSTICO coletou no turno (pergunta de um
-     * campo por turno), em pares rótulo/valor — nome, exame, data…
-     */
+
     camposColetados?: Readonly<Record<string, string>>;
     log: Logger;
   },
 ): Promise<void> {
-  // (a) FONTE DA VERDADE: force_human no contato — irrevogável pelo agente (regra dura 2).
+
   await guardServiceEffect();
   await db.query(`update contacts set force_human = true where organization_id = $1 and id = $2`, [
     ids.tenantId,
     ids.leadId,
   ]);
 
-  // (b) Conversa: silencia o bot para sempre e devolve à fila humana. O status SÓ
-  // transiciona 'ai_handling'→'pending' — conversa já claimed/closed/pending fica como …
-  const marcaDaDerivacao = opts.derivacaoPendente
+
+
+  const markFromDerivation = opts.derivacaoPendente
     ? JSON.stringify({
         [CHAVE_DO_HANDOFF_TECNICO]: {
           causa: "derivacao_ausente",
@@ -318,7 +279,7 @@ export async function performHumanHandoff(
     : "{}";
 
   await guardServiceEffect();
-  const conversaSilenciada = await db.query<{ aviso_episodio: string }>(
+  const conversationMuted = await db.query<{ aviso_episodio: string }>(
     `update conversations
         set status = case when status = 'ai_handling' then 'pending' else status end,
             bot_silenced_until = $3,
@@ -341,21 +302,21 @@ export async function performHumanHandoff(
             active_agent_transfer_at = null
       where organization_id = $1 and id = $2
       returning metadata->>$7::text as aviso_episodio`,
-    [ids.tenantId, ids.conversationId, SILENCE_INFINITY, opts.reason, CHAVE_DO_HANDOFF_TECNICO, marcaDaDerivacao, MARCA_EPISODIO_HANDOFF],
+    [ids.tenantId, ids.conversationId, SILENCE_INFINITY, opts.reason, CHAVE_DO_HANDOFF_TECNICO, markFromDerivation, MARCA_EPISODIO_HANDOFF],
   );
-  // O UPDATE trava a linha: chamadas concorrentes no mesmo silêncio reutilizam
-  // o UUID. Depois de devolver ao automático (silêncio limpo), nasce outro episódio.
-  const episodioDoAviso = conversaSilenciada.rows[0]?.aviso_episodio ?? null;
+
+
+  const episodeOfNotice = conversationMuted.rows[0]?.aviso_episodio ?? null;
 
   // (c) Cancela os crons PENDENTES do lead (follow-ups agendados — F3-01/02). Idempotente,
   // via o cancel compartilhado (mesma garantia que o opt-out irrevogável usa — F4-07).
   await guardServiceEffect();
   await cancelPendingCronsForLead(db, ids.tenantId, ids.leadId);
 
-  // (c2) A LINHA DE FATO. Vem antes do aviso porque o aviso REMETE a ela:
+
   if (opts.passagem !== undefined) {
     await guardServiceEffect();
-    const gravou = await registrarPassagem(db, {
+    const recorded = await registrarPassagem(db, {
       organizationId: ids.tenantId,
       contactId: ids.leadId,
       conversationId: ids.conversationId,
@@ -364,25 +325,25 @@ export async function performHumanHandoff(
       origem: opts.passagem.origem,
       motivoCodigo: opts.passagem.motivoCodigo,
       briefing: opts.passagem.briefing,
-      ...(opts.avisoAoLead !== undefined ? { aviso: desfechoDaPassagem(opts.avisoAoLead) } : {}),
+      ...(opts.avisoAoLead !== undefined ? { aviso: outcomeFromHandoff(opts.avisoAoLead) } : {}),
     });
-    // Falhar fechado na AÇÃO, aberto na INFORMAÇÃO: a passagem já aconteceu
-    // (force_human gravado, conversa fora do automático).
-    if (!gravou.gravada) {
-      opts.log.warn('passagem não registrada — o aviso sai, o contexto não', { erro: gravou.erro });
+
+
+    if (!recorded.gravada) {
+      opts.log.warn('passagem não registrada — o aviso sai, o contexto não', { erro: recorded.erro });
     }
   }
 
-  // (c3) SEM passagem declarada, mas com DADOS COLETADOS: o fluxo
-  // determinístico que pergunta campo a campo encerra em handoff, e os campos …
-  if (opts.passagem === undefined && temCamposColetados(opts.camposColetados)) {
+
+
+  if (opts.passagem === undefined && hasFieldsCollected(opts.camposColetados)) {
     await guardServiceEffect();
     const briefing = montarBriefingDaPassagem({
       checkpoint: null,
       camposColetados: opts.camposColetados,
       motivo: { codigo: 'verificacao_manual' },
     });
-    const gravou = await registrarPassagem(db, {
+    const recordedLocal = await registrarPassagem(db, {
       organizationId: ids.tenantId,
       contactId: ids.leadId,
       conversationId: ids.conversationId,
@@ -391,15 +352,15 @@ export async function performHumanHandoff(
       motivoCodigo: 'verificacao_manual',
       briefing,
     });
-    // Mesma disciplina do (c2): a passagem já aconteceu, o erro vira log.
-    if (!gravou.gravada) {
+
+    if (!recordedLocal.gravada) {
       opts.log.warn('passagem com dados coletados não registrada — o aviso sai, os campos não', {
-        erro: gravou.erro,
+        erro: recordedLocal.erro,
       });
     }
   }
 
-  // (d) O AVISO na Central. Dois consertos no mesmo statement:
+
   await guardServiceEffect();
   await db.query(
     `with alvo as (
@@ -442,16 +403,16 @@ export async function performHumanHandoff(
         and exists (select 1 from evento)`,
     [
       ids.tenantId,
-      // No idioma da ORGANIZAÇÃO, como o corpo: o título da Central sai como foi
-      // gravado (nunca passa por t() na tela).
+
+
       opts.inboxTitle ??
         traduzir(
           'Human handoff requested — take over the conversation',
-          opts.passagem?.idioma ?? (await idiomaDaOrganizacao(db, ids.tenantId, opts.log)),
+          opts.passagem?.idioma ?? (await languageFromOrganization(db, ids.tenantId, opts.log)),
         ),
-      await corpoDaCentral(db, ids.tenantId, opts),
+      await bodyFromCentral(db, ids.tenantId, opts),
       ids.conversationId,
-      episodioDoAviso,
+      episodeOfNotice,
       EVENTO_AVISO_HANDOFF,
       MARCA_SOLICITACAO_HANDOFF,
       MARCA_EPISODIO_HANDOFF,
@@ -461,7 +422,7 @@ export async function performHumanHandoff(
   // (e) A IDA na linha do tempo do NEGÓCIO. `triggerHandoff` (o caminho do CRM)
   // já gravava `handoff_triggered`;
   try {
-    const roteou = await emitAgentActivityForContact({
+    const routedLocal = await emitAgentActivityForContact({
       pool: db,
       organizationId: ids.tenantId,
       contactId: ids.leadId,
@@ -471,8 +432,8 @@ export async function performHumanHandoff(
       reason: 'Conversation handed to a person',
       payload: { conversation_id: ids.conversationId },
     });
-    if (!roteou.routed) {
-      opts.log.warn('handoff: atividade não roteada para um negócio', { reason: roteou.reason });
+    if (!routedLocal.routed) {
+      opts.log.warn('handoff: atividade não roteada para um negócio', { reason: routedLocal.reason });
     }
   } catch (err) {
     opts.log.warn('handoff: atividade da passagem não foi gravada', {
@@ -488,20 +449,14 @@ export async function performHumanHandoff(
   });
 }
 
-/**
- * Há algum campo realmente preenchido? Um objeto `{ nome: " " }` é coleta sem
- * resultado — e sem resultado não há passagem a gravar:
- */
-function temCamposColetados(campos: Readonly<Record<string, string>> | undefined): boolean {
-  if (campos === undefined) return false;
-  return Object.values(campos).some((v) => typeof v === 'string' && v.trim() !== '');
+
+function hasFieldsCollected(fields: Readonly<Record<string, string>> | undefined): boolean {
+  if (fields === undefined) return false;
+  return Object.values(fields).some((v) => typeof v === 'string' && v.trim() !== '');
 }
 
-/**
- * Traduz o desfecho técnico do aviso para o vocabulário FECHADO que a linha da
- * passagem guarda. `porque` (o código do gate) fica de fora:
- */
-function desfechoDaPassagem(aviso: DesfechoDoAviso): DesfechoDoAvisoDaPassagem {
+
+function outcomeFromHandoff(aviso: DesfechoDoAviso): DesfechoDoAvisoDaPassagem {
   if (aviso.avisado) return { avisado: true };
   return {
     avisado: false,
@@ -509,8 +464,8 @@ function desfechoDaPassagem(aviso: DesfechoDoAviso): DesfechoDoAvisoDaPassagem {
   };
 }
 
-/** O idioma da ORGANIZAÇÃO — ninguém está logado quando o motor escreve. */
-async function idiomaDaOrganizacao(db: pg.Pool, tenantId: string, log: Logger): Promise<Idioma> {
+
+async function languageFromOrganization(db: pg.Pool, tenantId: string, log: Logger): Promise<Idioma> {
   try {
     const { rows } = await db.query<{ locale: string | null }>(
       'select locale from organizations where id = $1',
@@ -525,8 +480,8 @@ async function idiomaDaOrganizacao(db: pg.Pool, tenantId: string, log: Logger): 
   }
 }
 
-/** O CORPO do aviso da Central. Curto, e sem conteúdo da conversa. */
-async function corpoDaCentral(
+
+async function bodyFromCentral(
   db: pg.Pool,
   tenantId: string,
   opts: {
@@ -536,12 +491,12 @@ async function corpoDaCentral(
     log: Logger;
   },
 ): Promise<string> {
-  const idioma = opts.passagem?.idioma ?? (await idiomaDaOrganizacao(db, tenantId, opts.log));
-  const t = (texto: string): string => traduzir(texto, idioma);
-  const aviso = opts.avisoAoLead === undefined ? null : desfechoDaPassagem(opts.avisoAoLead);
+  const language = opts.passagem?.idioma ?? (await languageFromOrganization(db, tenantId, opts.log));
+  const t = (texto: string): string => traduzir(texto, language);
+  const aviso = opts.avisoAoLead === undefined ? null : outcomeFromHandoff(opts.avisoAoLead);
   if (opts.passagem === undefined) {
-    const linha = linhaDoAvisoAoCliente(aviso, t);
-    return [`${t('Reason')}: ${opts.reason}.`, ...(linha === null ? [] : [linha])].join(' · ');
+    const row = linhaDoAvisoAoCliente(aviso, t);
+    return [`${t('Reason')}: ${opts.reason}.`, ...(row === null ? [] : [row])].join(' · ');
   }
   return corpoCurtoDoAviso({ motivoCodigo: opts.passagem.motivoCodigo, aviso }, t);
 }
@@ -579,21 +534,15 @@ export async function applyRequestHumanHandoff(
   ids: HandoffIds,
   opts: {
     conversationSummary: string;
-    /** Ver `performHumanHandoff` — o desfecho do aviso vira linha no aviso da Central. */
+
     avisoAoLead?: DesfechoDoAviso;
-    /**
-     * O checkpoint durável e o que o cliente disse e ainda não foi respondido —
-     * o que a montagem do briefing precisa e que só o turno tem.
-     */
+
     contextoDoTurno?: {
       checkpoint?: CheckpointParaBriefing | null;
       pendentesDoCliente?: readonly string[];
       declaracaoDoTurno?: DeclaracaoDoTurno | null;
     };
-    /**
-     * A mensagem que TRIGGOU o turno (#2210). Com ela o handoff pergunta ao
-     * banco se a derivação da mídia ainda estava em aberto — e, se estiver …
-     */
+
     gatilho?: { inboundMessageId?: string };
     log: Logger;
   },
@@ -608,20 +557,21 @@ export async function applyRequestHumanHandoff(
     return { ok: false, error: { code: 'invalid_payload', message: `invalid payload in request_human_handoff (${zodIssuesSummary(parsed.error)}). ${PAYLOAD_TEACHING}` } };
   }
 
+
   // O que o MODELO declarou é dado NÃO CONFIÁVEL, e a montagem sabe disso:
-  const declarado = parsed.data;
-  const porQue = declarado.por_que ?? declarado.reason ?? null;
-  // ⚠️ **AUSENTE NÃO É "O CLIENTE PEDIU" (#3310).** Era `?? 'requested_human'`,
-  // e o modelo que passava a conversa sem declarar o motivo — escalar por não ter …
-  const motivoCodigo = declarado.motivo_codigo ?? 'low_confidence';
-  // #4303 — OS CAMPOS DO CARD NO RESUMO. Aqui há TURNO, então o card é o do
-  // atendimento:
-  const camposDoCard = await camposDoCardDoContatoNoBanco(db, ids.tenantId, ids.leadId);
+  const declared = parsed.data;
+  const byThat = declared.por_que ?? declared.reason ?? null;
+
+
+  const reasonCode = declared.motivo_codigo ?? 'low_confidence';
+
+
+  const fieldsOfCard = await camposDoCardDoContatoNoBanco(db, ids.tenantId, ids.leadId);
   const briefing = montarBriefingDaPassagem({
     checkpoint: opts.contextoDoTurno?.checkpoint ?? null,
     declaradoPeloModelo: {
-      ...(declarado.o_que_tentei !== undefined ? { tentativas: declarado.o_que_tentei } : {}),
-      cliente_quer: declarado.cliente_quer ?? null,
+      ...(declared.o_que_tentei !== undefined ? { tentativas: declared.o_que_tentei } : {}),
+      cliente_quer: declared.cliente_quer ?? null,
     },
     ...(opts.contextoDoTurno?.pendentesDoCliente !== undefined
       ? { pendentesDoCliente: opts.contextoDoTurno.pendentesDoCliente }
@@ -629,32 +579,32 @@ export async function applyRequestHumanHandoff(
     ...(opts.contextoDoTurno?.declaracaoDoTurno !== undefined
       ? { declaracaoDoTurno: opts.contextoDoTurno.declaracaoDoTurno }
       : {}),
-    ...(Object.keys(camposDoCard).length > 0 ? { camposColetados: camposDoCard } : {}),
-    motivo: { codigo: motivoCodigo, texto: porQue },
+    ...(Object.keys(fieldsOfCard).length > 0 ? { camposColetados: fieldsOfCard } : {}),
+    motivo: { codigo: reasonCode, texto: byThat },
   });
 
-  // #2210: o handoff só carrega a marca quando a causa é a falta de texto —
-  // a mensagem que disparou o turno ainda sem derivação E nada legível do …
-  const derivacaoPendente = turnoSemPalavraDoCliente(opts.contextoDoTurno?.pendentesDoCliente)
+
+
+  const derivationPending = turnoSemPalavraDoCliente(opts.contextoDoTurno?.pendentesDoCliente)
     ? await derivacaoPendenteDoGatilho(db, ids.tenantId, opts.gatilho?.inboundMessageId)
     : null;
 
   await performHumanHandoff(db, ids, {
-    reason: porQue ?? motivoCodigo,
+    reason: byThat ?? reasonCode,
     conversationSummary: briefing.body,
-    passagem: { origem: 'ferramenta_do_modelo', motivoCodigo, briefing },
+    passagem: { origem: 'ferramenta_do_modelo', motivoCodigo: reasonCode, briefing },
     ...(opts.avisoAoLead !== undefined ? { avisoAoLead: opts.avisoAoLead } : {}),
-    ...(derivacaoPendente !== null ? { derivacaoPendente } : {}),
+    ...(derivationPending !== null ? { derivacaoPendente: derivationPending } : {}),
     log: opts.log,
   });
 
-  // ACH-03: a expectativa vai JUNTO com a confirmação. Antes, a mensagem afirmava
-  // que "um atendente vai assumir" sem que ninguém tivesse olhado se havia …
-  const { frase } = await expectativaDeAtendimento(db, ids.tenantId, new Date());
 
-  // ⚠️ A frase anterior era "encerre o turno AGORA, sem enviar mais mensagens ao
-  // lead além do aviso" — e prometia uma saída que a PRIMEIRA linha de …
-  const jaAvisado =
+
+  const { frase: phrase } = await expectativaDeAtendimento(db, ids.tenantId, new Date());
+
+
+
+  const alreadyNotified =
     opts.avisoAoLead === undefined || opts.avisoAoLead.avisado
       ? 'The lead was ALREADY told that a person will take over.'
       : 'WARNING: couldn\'t notify the lead (the channel refused the message); the team was alerted to this.';
@@ -663,24 +613,18 @@ export async function applyRequestHumanHandoff(
     ok: true,
     status: 'handoff_solicitado',
     message:
-      `Human handoff triggered; the conversation left automated support. ${jaAvisado} ${frase} End the turn NOW — you can no longer send messages to this lead.`,
+      `Human handoff triggered; the conversation left automated support. ${alreadyNotified} ${phrase} End the turn NOW — you can no longer send messages to this lead.`,
   };
 }
 
-/**
- * Resumo curto da conversa para o inbox de escalação — a partir do checkpoint durável
- * (compromissos/objeções/próxima ação/resumo). Vai ao inbox (PARA o humano), nunca a log.
- */
+
 export function buildHandoffSummary(
   previous: {
     commitments: string[];
     objections: string[];
     next_action: string | null;
     rolling_summary: string;
-    /**
-     * A declaração do último turno (spec 16 §5). Opcional na assinatura porque
-     * chamador antigo (e checkpoint gravado antes da coluna existir) não a tem …
-     */
+
     declaracao?: DeclaracaoDoTurno | null;
   } | null,
 ): string {

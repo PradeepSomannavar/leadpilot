@@ -3,21 +3,21 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const raiz = path.resolve(__dirname, "../..");
-const ler = (arquivo: string) => fs.readFileSync(path.join(raiz, arquivo), "utf8");
+const root = path.resolve(__dirname, "../..");
+const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
 
-describe("keep-alive do servidor", () => {
-  const naImagem = Number(/KEEP_ALIVE_TIMEOUT=(\d+)/.exec(ler("Dockerfile"))?.[1]);
-  const noE2e = Number(/--keepAliveTimeout (\d+)/.exec(ler("playwright.config.ts"))?.[1]);
+describe("server keep-alive", () => {
+  const inImage = Number(/KEEP_ALIVE_TIMEOUT=(\d+)/.exec(read("Dockerfile"))?.[1]);
+  const inAnd2And = Number(/--keepAliveTimeout (\d+)/.exec(read("playwright.config.ts"))?.[1]);
 
-  it("o e2e sobe o servidor com o mesmo prazo da imagem", () => {
-    expect(naImagem).toBeGreaterThan(0);
-    expect(noE2e).toBe(naImagem);
+  it("e2e uploads the server with the same deadline as the image", () => {
+    expect(inImage).toBeGreaterThan(0);
+    expect(inAnd2And).toBe(inImage);
   });
 
-  it("o prazo passa do reaproveitamento do proxy (Caddy: 2 min; Traefik: 90 s)", () => {
-    // Quem fecha primeiro tem de ser o proxy; senão ele manda a requisição num
-    // socket morto e o usuário vê 502.
-    expect(naImagem).toBeGreaterThan(120_000);
+  it("the deadline passes after reusing the proxy (Caddy: 2 min; Traefik: 90 s)", () => {
+
+
+    expect(inImage).toBeGreaterThan(120_000);
   });
 });

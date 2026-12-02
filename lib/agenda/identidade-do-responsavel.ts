@@ -1,11 +1,10 @@
 import { sufixoDoMembro } from "@/lib/users/rotulo-do-atendente";
 
-/** Rótulos de apresentação da agenda. Nunca altera o ID ou o responsável. */
-export function textoDeIdentidade(valor: unknown): string | null {
-  return typeof valor === "string" && valor.trim() ? valor.trim() : null;
+export function textoDeIdentidade(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-export type TraduzirIdentidade = (texto: string) => string;
+export type TraduzirIdentidade = (text: string) => string;
 export interface IdentidadeDaAgenda {
   full_name: string | null;
   display_label: string;
@@ -13,33 +12,32 @@ export interface IdentidadeDaAgenda {
 
 export function identidadeDoResponsavel(
   id: string,
-  usuario: { email?: unknown; user_metadata?: unknown } | null,
-  indisponivel: boolean,
-  t: TraduzirIdentidade = (texto) => texto,
+  user: { email?: unknown; user_metadata?: unknown } | null,
+  unavailable: boolean,
+  t: TraduzirIdentidade = (text) => text,
 ): IdentidadeDaAgenda {
-  if (indisponivel || !usuario) {
+  if (unavailable || !user) {
     return { full_name: null, display_label: `${t("Identity unavailable")} · ${sufixoDoMembro(id)}` };
   }
-  const metadata = usuario.user_metadata;
-  const nome = textoDeIdentidade(
+  const metadata = user.user_metadata;
+  const name = textoDeIdentidade(
     metadata && typeof metadata === "object" && !Array.isArray(metadata)
       ? (metadata as Record<string, unknown>).full_name
       : null,
   );
-  const email = textoDeIdentidade(usuario.email);
+  const email = textoDeIdentidade(user.email);
   return {
-    full_name: nome,
-    display_label: nome ?? email ?? `${t("No name or email")} · ${sufixoDoMembro(id)}`,
+    full_name: name,
+    display_label: name ?? email ?? `${t("No name or email")} · ${sufixoDoMembro(id)}`,
   };
 }
 
-/** DTO novo ou legado: somente texto, nunca HTML/metadata; fallback distinguível. */
 export function rotuloDoResponsavel(
   id: string,
-  rotulo: unknown,
-  nome: unknown,
-  t: TraduzirIdentidade = (texto) => texto,
+  label: unknown,
+  name: unknown,
+  t: TraduzirIdentidade = (text) => text,
 ): string {
-  return textoDeIdentidade(nome) ?? textoDeIdentidade(rotulo)
+  return textoDeIdentidade(name) ?? textoDeIdentidade(label)
     ?? `${t("Identity unavailable")} · ${sufixoDoMembro(id)}`;
 }

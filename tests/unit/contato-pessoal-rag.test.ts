@@ -5,53 +5,53 @@ import { describe, expect, it, vi } from "vitest";
 
 import { getLeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-const RAIZ = process.cwd();
-const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
-const semComentarios = (src: string) =>
+const ROOT = process.cwd();
+const source = (...parts: string[]) => fs.readFileSync(path.join(ROOT, ...parts), "utf8");
+const withoutComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-const LOTE = semComentarios(fonte("lib", "ai", "rag", "ingest", "conversations.ts"));
-const GUARD = semComentarios(fonte("workers", "ai-response-worker.ts"));
-const ROTA = semComentarios(
-  fonte("app", "api", "v1", "contacts", "[id]", "personal", "route.ts"),
+const BATCH = withoutComments(source("lib", "ai", "rag", "ingest", "conversations.ts"));
+const GUARD = withoutComments(source("workers", "ai-response-worker.ts"));
+const ROUTE = withoutComments(
+  source("app", "api", "v1", "contacts", "[id]", "personal", "route.ts"),
 );
-const CONTEXTO = semComentarios(
-  fonte("lib", "agent-engine", "edge", "crm", "get-lead-context.ts"),
+const CONTEXT = withoutComments(
+  source("lib", "agent-engine", "edge", "crm", "get-lead-context.ts"),
 );
 
-describe("RAG nunca ingere pessoal", () => {
-  it("o lote exclui conversas de contatos pessoais na leitura", () => {
-    expect(LOTE).toMatch(/semConversasDePessoal/);
-    expect(LOTE).toMatch(/\.eq\("is_personal",\s*true\)/);
+describe("RAG never ingests personnel", () => {
+  it("batch deletes conversations from personal contacts on read", () => {
+    expect(BATCH).toMatch(/semConversasDePessoal/);
+    expect(BATCH).toMatch(/\.eq\("is_personal",\s*true\)/);
   });
 
-  it("marcar zera usable_for_rag (o passado sai do acervo)", () => {
-    expect(ROTA).toMatch(/usable_for_rag/);
-    expect(ROTA).toMatch(/\.update\(\{\s*usable_for_rag:\s*false\s*\}\)/);
+  it("mark zero usable_for_rag (the past leaves the collection)", () => {
+    expect(ROUTE).toMatch(/usable_for_rag/);
+    expect(ROUTE).toMatch(/\.update\(\{\s*usable_for_rag:\s*false\s*\}\)/);
   });
 });
 
-describe("turno nunca roda para pessoal", () => {
-  it("o guard pula com motivo próprio, ao lado do bloqueio", () => {
+describe("shift never rotates for staff", () => {
+  it("the guard jumps with his own motive, next to the block", () => {
     expect(GUARD).toMatch(/skip\("contact_personal"\)/);
     expect(GUARD).toMatch(/contacts:contact_id\([^)]*is_personal/);
   });
 
-  it("o motivo existe no vocabulário de skip", () => {
-    const tipos = semComentarios(fonte("lib", "ai", "types.ts"));
-    expect(tipos).toMatch(/"contact_personal"/);
+  it("the reason exists in skip's vocabulary", () => {
+    const types = withoutComments(source("lib", "ai", "types.ts"));
+    expect(types).toMatch(/"contact_personal"/);
   });
 });
 
-describe("contexto do agente sinaliza pessoal", () => {
-  it("o payload carrega is_personal lido na hora", () => {
-    expect(CONTEXTO).toMatch(/is_personal:\s*contact\.is_personal/);
+describe("agent context signals personal", () => {
+  it("the payload loads is_personal read immediately", () => {
+    expect(CONTEXT).toMatch(/is_personal:\s*contact\.is_personal/);
   });
 
-  it("com contato pessoal, o contexto vem marcado", async () => {
+  it("with personal contact, the context is marked", async () => {
     const db = {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      query: vi.fn(async (sql: string, _params: any[]) => {
+      query: vi.fn(async (sql: string, params: any[]) => {
         if (sql.includes("from contacts")) {
           return {
             rows: [

@@ -6,85 +6,85 @@ import {
   normalizarEtiqueta,
 } from "./mediana-e-recorte-por-etiqueta";
 
-describe("mediana — o valor do meio, com a ausência preservada", () => {
-  it("amostra VAZIA devolve null — não medida, NUNCA zero", () => {
+describe("mediana — the valor of the meio, with the ausência preservada", () => {
+  it("amostra VAZIA returns null — nãthe medida, NEVER zero", () => {
     expect(mediana([])).toBeNull();
-    // O zero é o defeito que este teste existe para impedir: "ninguém respondeu"
-    // não é "respondeu na hora zero".
+
+
     expect(mediana([])).not.toBe(0);
   });
 
-  it("amostra de UM elemento é ela mesma", () => {
+  it("amostra of the elemento é ela mesma", () => {
     expect(mediana([42])).toBe(42);
   });
 
-  it("tamanho ÍMPAR devolve o elemento do meio", () => {
+  it("tamanho ÍMPAR returns the elemento of the meio", () => {
     expect(mediana([5, 1, 3])).toBe(3);
     expect(mediana([900, 60, 300, 120, 30])).toBe(120);
   });
 
-  it("tamanho PAR devolve a média dos DOIS do meio", () => {
-    // O caso da tela: 60 s e 120 s nos extremos não podem arrastar o número.
+  it("tamanho PAR returns the méday of the DOIS of the meio", () => {
+
     expect(mediana([60, 120, 300, 900])).toBe(210);
-    // O que a mediana NÃO é: a média aritmética da amostra.
+
     expect(mediana([60, 120, 300, 900])).not.toBe(345);
   });
 
-  it("a MÉDIA de um atendimento longo não arrasta a mediana", () => {
-    // 25 dias entre a entrada e a 1ª resposta, e três respostas rápidas: a média
-    // vai a horas, a mediana fica nos segundos. É a razão de existir da fatia.
-    const amostra = [10, 20, 30, 25 * 86_400 + 1800];
-    expect(mediana(amostra)).toBe(25);
-    expect(amostra.reduce((a, b) => a + b, 0) / amostra.length).toBeGreaterThan(1000);
+  it("the MÉday of the atendimento longo nãthe arrasta the mediana", () => {
+
+
+    const sample = [10, 20, 30, 25 * 86_400 + 1800];
+    expect(mediana(sample)).toBe(25);
+    expect(sample.reduce((a, b) => a + b, 0) / sample.length).toBeGreaterThan(1000);
   });
 
-  it("não muta a amostra de quem chama", () => {
-    const amostra = [3, 1, 2];
-    mediana(amostra);
-    expect(amostra).toEqual([3, 1, 2]);
+  it("nãthe muta the amostra of quem chama", () => {
+    const sample = [3, 1, 2];
+    mediana(sample);
+    expect(sample).toEqual([3, 1, 2]);
   });
 });
 
-describe("normalizarEtiqueta — a porta da rota", () => {
-  it("espaços das pontas saem", () => {
+describe("normalizarEtiqueta — the porta of the rota", () => {
+  it("espaçthe of the pontas saem", () => {
     expect(normalizarEtiqueta("  fornecedor  ")).toBe("fornecedor");
   });
 
-  it("vazio e só-espaço são AUSÊNCIA de etiqueta, não etiqueta vazia", () => {
+  it("vazio and só-espaçthe sãthe AUSÊNCIA of etiqueta, nãthe etiqueta vazia", () => {
     expect(normalizarEtiqueta("")).toBeNull();
     expect(normalizarEtiqueta("   ")).toBeNull();
     expect(normalizarEtiqueta(null)).toBeNull();
     expect(normalizarEtiqueta(undefined)).toBeNull();
   });
 
-  it("a caixa é PRESERVADA aqui — quem compara em caixa baixa é o predicado", () => {
+  it("the caixa é PRESERVADA aqui — quem compara in caixa baixa é the predicado", () => {
     expect(normalizarEtiqueta("Supplier")).toBe("Supplier");
   });
 });
 
-describe("contatoCarregaEtiqueta — o predicado do recorte", () => {
-  it("acha a etiqueta exata", () => {
+describe("contatoCarregaEtiqueta — the predicado of the recorte", () => {
+  it("acha the etiqueta exata", () => {
     expect(contatoCarregaEtiqueta(["cliente", "fornecedor"], "fornecedor")).toBe(true);
   });
 
-  it("a comparação é normalizada dos DOIS lados — `Fornecedor ` do operador casa", () => {
+  it("the comparaçãthe é normalizada of the DOIS lados — `Fornecedor ` of the operador casa", () => {
     expect(contatoCarregaEtiqueta([" Fornecedor "], "fornecedor")).toBe(true);
     expect(contatoCarregaEtiqueta(["fornecedor"], " FORNECEDOR ")).toBe(true);
   });
 
-  it("não casa etiqueta parecida, só a igual", () => {
+  it("nãthe casa etiqueta parecida, só the igual", () => {
     expect(contatoCarregaEtiqueta(["fornecedores"], "fornecedor")).toBe(false);
     expect(contatoCarregaEtiqueta(["fornecedor_antigo"], "fornecedor")).toBe(false);
   });
 
-  it("contato sem tags (null/vazio/outro tipo) nunca é excluído", () => {
+  it("contact without tags (null/vazio/outro tipo) NEVER é excluíof the", () => {
     expect(contatoCarregaEtiqueta(null, "fornecedor")).toBe(false);
     expect(contatoCarregaEtiqueta(undefined, "fornecedor")).toBe(false);
     expect(contatoCarregaEtiqueta([], "fornecedor")).toBe(false);
     expect(contatoCarregaEtiqueta(["cliente"], "fornecedor")).toBe(false);
   });
 
-  it("SEM etiqueta pedida ninguém sai da conta — o não-caso é o recorte desligado", () => {
+  it("without etiqueta pedida ninguém leaves of the conta — the nãthe-case é the recorte disabled", () => {
     expect(contatoCarregaEtiqueta(["fornecedor"], null)).toBe(false);
     expect(contatoCarregaEtiqueta(["fornecedor"], "")).toBe(false);
     expect(contatoCarregaEtiqueta(["fornecedor"], "   ")).toBe(false);

@@ -1,7 +1,3 @@
-/**
- * TAGS DE CONTATO DA EQUIPE (#3534) — a régua de "quem é da equipe, mas
- * continua sendo atendido".
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -9,14 +5,13 @@ import { tagsDaEquipeDaOrg } from "@/lib/schemas/settings";
 
 import { normalizarTags } from "./tag-normalizada";
 
-/** O contato tem alguma etiqueta da lista da equipe? */
 export function ehContatoDaEquipe(
-  tagsDoContato: readonly string[] | null | undefined,
-  tagsDaEquipe: readonly string[] | null | undefined,
+  tagsOfContact: readonly string[] | null | undefined,
+  tagsOfTeam: readonly string[] | null | undefined,
 ): boolean {
-  const daEquipe = new Set(normalizarTags(tagsDaEquipe ?? []));
-  if (daEquipe.size === 0) return false;
-  return normalizarTags(tagsDoContato ?? []).some((tag) => daEquipe.has(tag));
+  const ofTeam = new Set(normalizarTags(tagsOfTeam ?? []));
+  if (ofTeam.size === 0) return false;
+  return normalizarTags(tagsOfContact ?? []).some((tag) => ofTeam.has(tag));
 }
 
 /** Lê a lista da equipe da organização (servidor, service role). */

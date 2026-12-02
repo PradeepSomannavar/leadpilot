@@ -9,7 +9,7 @@ const transcribeDoSvcMock = vi.fn(async () => "transcrição de mentira");
 const transcribeMedindoDoSvcMock = vi.fn(async () => ({
   texto: "transcrição de mentira", uso: null, custoCents: 0.0508,
 }));
-const atualizacoesDaMensagem = vi.fn();
+const updatesOfMessage = vi.fn();
 
 const dns = vi.hoisted(() => ({ resposta: [] as Array<{ address: string; family: number }> }));
 vi.mock("node:dns/promises", () => {
@@ -23,9 +23,9 @@ const BINDING = {
   credential_id: "cred-1",
   base_url: null as string | null,
 };
-let bindingDaVez: typeof BINDING | null = BINDING;
+let bindingOfTime: typeof BINDING | null = BINDING;
 
-let linhaDaMensagem = {
+let rowOfMessage = {
   id: "msg1",
   organization_id: "org1",
   type: "image" as string,
@@ -36,29 +36,29 @@ let linhaDaMensagem = {
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      const linha =
-        tabela === "ai_purpose_bindings" ? bindingDaVez : tabela === "agent_inbox_items" ? null : linhaDaMensagem;
+    from: (table: string) => {
+      const rowLocal =
+        table === "ai_purpose_bindings" ? bindingOfTime : table === "agent_inbox_items" ? null : rowOfMessage;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const terminais: any = {
-        maybeSingle: async () => ({ data: linha, error: null }),
+        maybeSingle: async () => ({ data: rowLocal, error: null }),
         insert: async (row: Record<string, unknown>) => {
-          if (tabela === "llm_calls") llmCallsInsertMock(row);
+          if (table === "llm_calls") llmCallsInsertMock(row);
           return { error: null };
         },
         update: (patch: Record<string, unknown>) => {
-          if (tabela === "messages") atualizacoesDaMensagem(patch);
-          return credencial.limiteConhecido
+          if (table === "messages") updatesOfMessage(patch);
+          return credential.limiteConhecido
             ? { eq: () => ({ eq: () => ({ filter: async () => {
-                if (credencial.rejeitaUpdate) throw new Error("rejeição sintética de UPDATE");
-                return { error: credencial.falhaUpdate ? { message: "falha sintética de UPDATE" } : null };
+                if (credential.rejeitaUpdate) throw new Error("rejeição sintética de UPDATE");
+                return { error: credential.falhaUpdate ? { message: "falha sintética de UPDATE" } : null };
               } }) }) }
             : { eq: () => ({ eq: async () => ({ error: null }) }) };
         },
       };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const chain: any = new Proxy(terminais, {
-        get: (alvo, prop) => (prop in alvo ? alvo[prop as keyof typeof alvo] : () => chain),
+        get: (target, prop) => (prop in target ? target[prop as keyof typeof target] : () => chain),
       });
       return chain;
     },
@@ -70,11 +70,11 @@ vi.mock("@/lib/messaging/media/derive", () => ({
   deriveMediaText: vi.fn(async () => "derivado de mentira"),
 }));
 
-const credencial = vi.hoisted(() => ({
+const credential = vi.hoisted(() => ({
   origemDaChave: "credencial_da_organizacao" as "credencial_da_organizacao" | "chave_da_instalacao",
   conversaGoogle: null as string | null,
   conversaOpenRouter: false,
-  /** O dublê do serviço expõe `transcribeMedindo` com 0,3 centavo (30 s de whisper-1). */
+
   medirNoDegrau2: false,
   limiteConhecido: false,
   falhaUpdate: false,
@@ -82,14 +82,14 @@ const credencial = vi.hoisted(() => ({
   params: {} as Record<string, unknown>,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
-  resolveOrgLlmConfig: vi.fn(async (_db: unknown, _cfg: unknown, _org: string, override?: { provider?: string }) => {
-    if ((credencial.conversaGoogle || credencial.conversaOpenRouter) && override?.provider === "openai") throw new Error("sem credencial openai");
+  resolveOrgLlmConfig: vi.fn(async (db: unknown, cfg: unknown, org: string, override?: { provider?: string }) => {
+    if ((credential.conversaGoogle || credential.conversaOpenRouter) && override?.provider === "openai") throw new Error("sem credencial openai");
     return {
-      provider: credencial.conversaOpenRouter ? "openrouter" : credencial.conversaGoogle ? "google" : "anthropic",
+      provider: credential.conversaOpenRouter ? "openrouter" : credential.conversaGoogle ? "google" : "anthropic",
       apiKey: "chave-do-binding",
-      origemDaChave: credencial.origemDaChave,
-      defaultModel: credencial.conversaOpenRouter ? "mistralai/modelo-controle" : credencial.conversaGoogle ?? "claude-haiku-4-5",
-      params: credencial.params,
+      origemDaChave: credential.origemDaChave,
+      defaultModel: credential.conversaOpenRouter ? "mistralai/modelo-controle" : credential.conversaGoogle ?? "claude-haiku-4-5",
+      params: credential.params,
       enabledModels: [],
       orcamento: { modo: "off", tetoCents: 0, efetivoEm: null, limiarPct: 80 },
       orcamentoIndisponivelPorque: null,
@@ -104,20 +104,20 @@ vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
     openrouter: factoryMock,
     google: factoryMock,
   }),
-  // A escada lê estes dois para o degrau OpenRouter (#3382); o mock tem de
-  // exportá-los, senão o import do worker morre antes de qualquer caso.
+
+
   OPENROUTER_ENDPOINT: "https://openrouter.ai/api/v1",
   cabecalhosDeAtribuicaoOpenRouter: () => undefined,
   fetchDoProvedor: () => globalThis.fetch,
 }));
 
-// O catálogo da instalação: controlável por caso, e por padrão "não conhece"
-// (null) — o estado de quem não cadastrou preço. Nunca toca um banco.
-const catalogo = vi.hoisted(() => ({
+
+
+const catalog = vi.hoisted(() => ({
   custo: vi.fn(async (): Promise<number | null> => null),
 }));
 vi.mock("@/lib/agent-engine/edge/llm/pricing-do-catalogo", () => ({
-  custoDoModeloForaDoMotor: catalogo.custo,
+  custoDoModeloForaDoMotor: catalog.custo,
 }));
 
 vi.mock("@/lib/logger", async (importOriginal) => {
@@ -144,24 +144,24 @@ vi.mock("@/lib/messaging/media/transcription", async (importOriginal) => ({
   ...(await importOriginal<typeof ModuloDeTranscricao>()),
   apiTranscriptionProvider: () => ({
     transcribe: transcribeDoSvcMock,
-    ...(credencial.conversaOpenRouter ? { transcribeMedindo: transcribeMedindoDoSvcMock } : {}),
-    ...(credencial.medirNoDegrau2
+    ...(credential.conversaOpenRouter ? { transcribeMedindo: transcribeMedindoDoSvcMock } : {}),
+    ...(credential.medirNoDegrau2
       ? { transcribeMedindo: async () => ({ texto: "transcrição de mentira", uso: null, custoCents: 0.3 }) }
       : {}),
   }),
 }));
 
-const transcricaoDoEnv = vi.hoisted(() => ({ apiKey: "", baseUrl: "" }));
+const transcriptionDoEnv = vi.hoisted(() => ({ apiKey: "", baseUrl: "" }));
 vi.mock("@/lib/env", async (importOriginal) => {
   const real = await importOriginal<{ env: Env }>();
   return {
     env: {
       ...real.env,
       get TRANSCRIPTION_API_KEY() {
-        return transcricaoDoEnv.apiKey;
+        return transcriptionDoEnv.apiKey;
       },
       get TRANSCRIPTION_BASE_URL() {
-        return transcricaoDoEnv.baseUrl;
+        return transcriptionDoEnv.baseUrl;
       },
       TRANSCRIPTION_MODEL: "",
       TRANSCRIPTION_LANGUAGES: "",
@@ -193,32 +193,32 @@ function eventRow() {
   };
 }
 
-function depsDaChamada(): DeriveDeps {
+function depsOfCall(): DeriveDeps {
   const deps = vi.mocked(deriveMediaText).mock.calls[0]?.[3];
   if (!deps) throw new Error("deriveMediaText não recebeu deps: a derivação parou antes");
   return deps;
 }
 
-function comAudio(): void {
-  linhaDaMensagem = { ...linhaDaMensagem, type: "audio", media_mime: "audio/ogg", media_storage_path: "org1/conv1/msg1.ogg" };
+function withAudio(): void {
+  rowOfMessage = { ...rowOfMessage, type: "audio", media_mime: "audio/ogg", media_storage_path: "org1/conv1/msg1.ogg" };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   esquecerDestinosInternos();
   dns.resposta = [{ address: "93.184.216.34", family: 4 }];
-  credencial.origemDaChave = "credencial_da_organizacao";
-  credencial.conversaGoogle = null;
-  credencial.conversaOpenRouter = false;
-  credencial.medirNoDegrau2 = false;
-  credencial.limiteConhecido = false;
-  credencial.falhaUpdate = false;
-  credencial.rejeitaUpdate = false;
-  credencial.params = {};
-  bindingDaVez = BINDING;
-  transcricaoDoEnv.apiKey = "";
-  transcricaoDoEnv.baseUrl = "";
-  linhaDaMensagem = {
+  credential.origemDaChave = "credencial_da_organizacao";
+  credential.conversaGoogle = null;
+  credential.conversaOpenRouter = false;
+  credential.medirNoDegrau2 = false;
+  credential.limiteConhecido = false;
+  credential.falhaUpdate = false;
+  credential.rejeitaUpdate = false;
+  credential.params = {};
+  bindingOfTime = BINDING;
+  transcriptionDoEnv.apiKey = "";
+  transcriptionDoEnv.baseUrl = "";
+  rowOfMessage = {
     id: "msg1",
     organization_id: "org1",
     type: "image",
@@ -227,18 +227,18 @@ beforeEach(() => {
     media_derived_status: null,
   };
   downloadMock.mockResolvedValue({ data: { arrayBuffer: async () => new ArrayBuffer(8) }, error: null });
-  catalogo.custo.mockImplementation(async () => null);
+  catalog.custo.mockImplementation(async () => null);
 });
 
-describe("worker de mídia: chamada paga grava em llm_calls", () => {
-  it("visão que saiu grava uma linha no ponto da visão, com tokens e custo da tabela de preços", async () => {
+describe("media worker: paid call writes to llm_calls", () => {
+  it("view that left writes a line at the point of view, with tokens and price table cost", async () => {
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
     expect(factoryMock).toHaveBeenCalled();
     expect(llmCallsInsertMock).toHaveBeenCalledTimes(1);
-    const linha = llmCallsInsertMock.mock.calls[0]![0] as Record<string, unknown>;
-    expect(linha).toMatchObject({
+    const rowLocal = llmCallsInsertMock.mock.calls[0]![0] as Record<string, unknown>;
+    expect(rowLocal).toMatchObject({
       organization_id: "org1",
       purpose: PONTO_VISAO_DE_IMAGEM,
       provider: "anthropic",
@@ -247,63 +247,63 @@ describe("worker de mídia: chamada paga grava em llm_calls", () => {
       output_tokens: 40,
       status: "ok",
     });
-    // haiku-4-5: 1 USD/MTok de entrada, 5 de saída → (1200×1 + 40×5)/1e6 USD
-    expect(linha.cost_cents).toBeCloseTo(((1200 * 1 + 40 * 5) / 1_000_000) * 100, 10);
-    expect(typeof linha.latency_ms).toBe("number");
+
+    expect(rowLocal.cost_cents).toBeCloseTo(((1200 * 1 + 40 * 5) / 1_000_000) * 100, 10);
+    expect(typeof rowLocal.latency_ms).toBe("number");
   });
 
-  it("visão sai com teto de saída: sem ele a OpenRouter reserva o máximo do modelo contra o saldo", async () => {
+  it("vision comes with an output ceiling: without it, OpenRouter reserves the maximum of the model against the balance", async () => {
     const { generateText } = await import("ai");
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
-    const pedido = vi.mocked(generateText).mock.calls[0]?.[0] as { maxOutputTokens?: number } | undefined;
-    expect(pedido?.maxOutputTokens).toBe(TETO_DE_SAIDA_PADRAO);
+    await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    const order = vi.mocked(generateText).mock.calls[0]?.[0] as { maxOutputTokens?: number } | undefined;
+    expect(order?.maxOutputTokens).toBe(TETO_DE_SAIDA_PADRAO);
   });
 
-  it("visão respeita o teto que a organização subiu (modelo de raciocínio), como as respostas do agente", async () => {
+  it("vision respects the ceiling that the organization has raised (reasoning model), as the agent's responses", async () => {
     const { generateText } = await import("ai");
-    credencial.params = { maxOutputTokens: 32000 };
+    credential.params = { maxOutputTokens: 32000 };
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
-    const pedido = vi.mocked(generateText).mock.calls[0]?.[0] as { maxOutputTokens?: number } | undefined;
-    expect(pedido?.maxOutputTokens).toBe(32000);
+    await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    const order = vi.mocked(generateText).mock.calls[0]?.[0] as { maxOutputTokens?: number } | undefined;
+    expect(order?.maxOutputTokens).toBe(32000);
   });
 
-  it("teto da organização com forma errada vale como ausente: a visão sai com o padrão", async () => {
+  it("Wrongly shaped organization ceiling counts as absent: the vision comes out with the standard", async () => {
     const { generateText } = await import("ai");
-    credencial.params = { maxOutputTokens: "muito" };
+    credential.params = { maxOutputTokens: "muito" };
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
-    const pedido = vi.mocked(generateText).mock.calls[0]?.[0] as { maxOutputTokens?: number } | undefined;
-    expect(pedido?.maxOutputTokens).toBe(TETO_DE_SAIDA_PADRAO);
+    await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    const order = vi.mocked(generateText).mock.calls[0]?.[0] as { maxOutputTokens?: number } | undefined;
+    expect(order?.maxOutputTokens).toBe(TETO_DE_SAIDA_PADRAO);
   });
 
-  it("visão recusada por destino interno não grava linha", async () => {
-    bindingDaVez = { ...BINDING, base_url: "http://169.254.169.254/v1" };
+  it("vision refused by internal destination does not write line", async () => {
+    bindingOfTime = { ...BINDING, base_url: "http://169.254.169.254/v1" };
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
     expect(factoryMock).not.toHaveBeenCalled();
     expect(llmCallsInsertMock).not.toHaveBeenCalled();
   });
 
-  it("visão recusada por endereço da empresa com chave da instalação não grava linha", async () => {
-    credencial.origemDaChave = "chave_da_instalacao";
-    bindingDaVez = { ...BINDING, base_url: "https://gateway.publico.exemplo/v1" };
+  it("vision refused by company address with installation key does not record line", async () => {
+    credential.origemDaChave = "chave_da_instalacao";
+    bindingOfTime = { ...BINDING, base_url: "https://gateway.publico.exemplo/v1" };
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
     expect(factoryMock).not.toHaveBeenCalled();
     expect(llmCallsInsertMock).not.toHaveBeenCalled();
   });
 
-  it("transcrição que saiu grava uma linha no ponto do áudio, com custo desconhecido (null, nunca 0)", async () => {
-    comAudio();
+  it("transcription that came out records a line at the audio point, with unknown cost (null, never 0)", async () => {
+    withAudio();
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+    await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
     expect(transcribeDoSvcMock).toHaveBeenCalled();
     expect(llmCallsInsertMock).toHaveBeenCalledTimes(1);
@@ -319,12 +319,12 @@ describe("worker de mídia: chamada paga grava em llm_calls", () => {
     });
   });
 
-  it("fiação: o custo que o serviço mede (duração cobrada pela OpenAI) chega à linha do degrau 2", async () => {
-    comAudio();
-    credencial.medirNoDegrau2 = true;
+  it("wiring: the cost that the service measures (duration charged by OpenAI) reaches the step 2 line", async () => {
+    withAudio();
+    credential.medirNoDegrau2 = true;
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+    await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
     expect(llmCallsInsertMock).toHaveBeenCalledTimes(1);
     expect(llmCallsInsertMock.mock.calls[0]![0]).toMatchObject({
@@ -334,22 +334,22 @@ describe("worker de mídia: chamada paga grava em llm_calls", () => {
     });
   });
 
-  it("transcrição pelo serviço grava o degrau da escada, que é o que a separa do furo de medição", async () => {
-    comAudio();
+  it("transcription by the service records the step of the ladder, which is what separates it from the measuring hole", async () => {
+    withAudio();
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+    await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
     expect(llmCallsInsertMock.mock.calls[0]![0]).toMatchObject({ origem_da_escolha: "padrao_openai_compativel" });
   });
 
-  it("persiste o custo medido pelo serviço OpenRouter sem estimar preço por tokens", async () => {
-    comAudio();
-    credencial.conversaOpenRouter = true;
-    bindingDaVez = null;
+  it("the cost measured by the OpenRouter service persists without estimating price per tokens", async () => {
+    withAudio();
+    credential.conversaOpenRouter = true;
+    bindingOfTime = null;
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().transcriber.transcribe(Buffer.from("controle"), "audio/ogg");
+    await depsOfCall().transcriber.transcribe(Buffer.from("controle"), "audio/ogg");
 
     expect(transcribeMedindoDoSvcMock).toHaveBeenCalledTimes(1);
     expect(llmCallsInsertMock).toHaveBeenCalledTimes(1);
@@ -363,58 +363,58 @@ describe("worker de mídia: chamada paga grava em llm_calls", () => {
     });
   });
 
-  it("o limite conhecido termina em failed já na primeira tentativa, sem chamada de custo", async () => {
-    comAudio();
-    credencial.conversaOpenRouter = true;
-    credencial.limiteConhecido = true;
-    bindingDaVez = null;
-    // O tamanho/zero fetch são medidos no contrato do provider. Aqui o dublê
-    // devolve a recusa tipada para medir o tratamento pelo worker real.
+  it("the known limit ends in failure on the first attempt, with no cost call", async () => {
+    withAudio();
+    credential.conversaOpenRouter = true;
+    credential.limiteConhecido = true;
+    bindingOfTime = null;
+
+
     transcribeMedindoDoSvcMock.mockRejectedValueOnce(new TranscriptionTooLargeError(25_000_000));
-    vi.mocked(deriveMediaText).mockImplementationOnce(async (_tipo, audio, mime, deps) =>
+    vi.mocked(deriveMediaText).mockImplementationOnce(async (type, audio, mime, deps) =>
       deps.transcriber.transcribe(audio, mime));
 
-    const resultado = await deriveMessageMedia(eventRow());
+    const result = await deriveMessageMedia(eventRow());
 
-    expect(resultado).toMatchObject({ status: "skipped", detail: "transcription_audio_too_large" });
-    expect(atualizacoesDaMensagem).toHaveBeenCalledWith(expect.objectContaining({
+    expect(result).toMatchObject({ status: "skipped", detail: "transcription_audio_too_large" });
+    expect(updatesOfMessage).toHaveBeenCalledWith(expect.objectContaining({
       media_derived_status: "failed",
       metadata: expect.objectContaining({ media_derived_motivo: expect.stringContaining("25 MB") }),
     }));
     expect(llmCallsInsertMock).not.toHaveBeenCalled();
   });
 
-  it.each(["erro", "rejeicao"])("não declara o limite terminado quando o UPDATE de failed devolve %s", async (modo) => {
-    comAudio();
-    credencial.conversaOpenRouter = true;
-    credencial.limiteConhecido = true;
-    credencial.falhaUpdate = true;
-    credencial.rejeitaUpdate = modo === "rejeicao";
-    bindingDaVez = null;
+  it.each(["erro", "rejeicao"])("does not declare limit finished when failed UPDATE returns %s", async (modo) => {
+    withAudio();
+    credential.conversaOpenRouter = true;
+    credential.limiteConhecido = true;
+    credential.falhaUpdate = true;
+    credential.rejeitaUpdate = modo === "rejeicao";
+    bindingOfTime = null;
     transcribeMedindoDoSvcMock.mockRejectedValueOnce(new TranscriptionTooLargeError(25_000_000));
-    vi.mocked(deriveMediaText).mockImplementationOnce(async (_tipo, audio, mime, deps) =>
+    vi.mocked(deriveMediaText).mockImplementationOnce(async (type, audio, mime, deps) =>
       deps.transcriber.transcribe(audio, mime));
 
-    const resultado = await deriveMessageMedia(eventRow());
+    const result = await deriveMessageMedia(eventRow());
 
-    expect(resultado.status).toBe("error");
+    expect(result.status).toBe("error");
     expect(llmCallsInsertMock).not.toHaveBeenCalled();
   });
 
-  it("transcrição pelo modelo da organização (degrau 4) grava tokens e o custo da tabela de preços", async () => {
-    comAudio();
-    credencial.conversaGoogle = "gemini-2.5-flash";
-    bindingDaVez = null;
+  it("transcription by organization template (step 4) records tokens and price table cost", async () => {
+    withAudio();
+    credential.conversaGoogle = "gemini-2.5-flash";
+    bindingOfTime = null;
 
     await deriveMessageMedia(eventRow());
-    const texto = await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+    const text = await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
-    // O áudio foi ao MODELO, não ao serviço de transcrição.
+
     expect(transcribeDoSvcMock).not.toHaveBeenCalled();
-    expect(texto).toBe("descrição de mentira");
+    expect(text).toBe("descrição de mentira");
     expect(llmCallsInsertMock).toHaveBeenCalledTimes(1);
-    const linha = llmCallsInsertMock.mock.calls[0]![0] as Record<string, unknown>;
-    expect(linha).toMatchObject({
+    const rowLocal = llmCallsInsertMock.mock.calls[0]![0] as Record<string, unknown>;
+    expect(rowLocal).toMatchObject({
       organization_id: "org1",
       purpose: PONTO_TRANSCRICAO_DE_AUDIO,
       provider: "google",
@@ -424,19 +424,19 @@ describe("worker de mídia: chamada paga grava em llm_calls", () => {
       output_tokens: 40,
       status: "ok",
     });
-    // gemini-2.5-flash: 0,30 USD/MTok de entrada, 2,50 de saída
-    expect(linha.cost_cents).toBeCloseTo(((1200 * 0.3 + 40 * 2.5) / 1_000_000) * 100, 10);
+
+    expect(rowLocal.cost_cents).toBeCloseTo(((1200 * 0.3 + 40 * 2.5) / 1_000_000) * 100, 10);
   });
 
-  it("degrau 4 com modelo fora da tabela de preços grava os tokens e custo null — nunca 0", async () => {
-    comAudio();
-    credencial.conversaGoogle = "gemini-modelo-que-ninguem-precificou";
-    bindingDaVez = null;
+  it("step 4 with model outside the price table records the tokens and null cost — never 0", async () => {
+    withAudio();
+    credential.conversaGoogle = "gemini-modelo-que-ninguem-precificou";
+    bindingOfTime = null;
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+    await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
-    // A consulta ao catálogo corre DEPOIS de o texto voltar: a linha chega em seguida.
+
     await vi.waitFor(() => expect(llmCallsInsertMock).toHaveBeenCalledTimes(1));
     expect(llmCallsInsertMock.mock.calls[0]![0]).toMatchObject({
       origem_da_escolha: "modelo_da_organizacao",
@@ -445,14 +445,14 @@ describe("worker de mídia: chamada paga grava em llm_calls", () => {
     });
   });
 
-  it("degrau 4 com modelo fora da tabela, mas no catálogo da instalação, grava o custo do catálogo", async () => {
-    comAudio();
-    credencial.conversaGoogle = "gemini-modelo-que-ninguem-precificou";
-    bindingDaVez = null;
-    catalogo.custo.mockImplementation(async () => 2.5);
+  it("step 4 with model not in the table, but in the installation catalogue, records the catalog cost", async () => {
+    withAudio();
+    credential.conversaGoogle = "gemini-modelo-que-ninguem-precificou";
+    bindingOfTime = null;
+    catalog.custo.mockImplementation(async () => 2.5);
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+    await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
     await vi.waitFor(() => expect(llmCallsInsertMock).toHaveBeenCalledTimes(1));
     expect(llmCallsInsertMock.mock.calls[0]![0]).toMatchObject({
@@ -460,19 +460,19 @@ describe("worker de mídia: chamada paga grava em llm_calls", () => {
       model: "gemini-modelo-que-ninguem-precificou",
       cost_cents: 2.5,
     });
-    expect(catalogo.custo).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+    expect(catalog.custo).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       model: "gemini-modelo-que-ninguem-precificou",
       provider: "google",
     }));
   });
 
-  it("visão com modelo fora da tabela consulta o catálogo, como o seam", async () => {
-    credencial.conversaGoogle = "gemini-modelo-que-ninguem-precificou";
-    bindingDaVez = null;
-    catalogo.custo.mockImplementation(async () => 1.23);
+  it("view with model outside the table queries the catalog, like seam", async () => {
+    credential.conversaGoogle = "gemini-modelo-que-ninguem-precificou";
+    bindingOfTime = null;
+    catalog.custo.mockImplementation(async () => 1.23);
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
     await vi.waitFor(() => expect(llmCallsInsertMock).toHaveBeenCalledTimes(1));
     expect(llmCallsInsertMock.mock.calls[0]![0]).toMatchObject({
@@ -482,32 +482,32 @@ describe("worker de mídia: chamada paga grava em llm_calls", () => {
     });
   });
 
-  it("guarda: catálogo que nunca responde não segura o texto da visão nem o do degrau 4", async () => {
-    credencial.conversaGoogle = "gemini-modelo-que-ninguem-precificou";
-    bindingDaVez = null;
-    catalogo.custo.mockImplementation(() => new Promise<number | null>(() => {}));
+  it("guard: catalog that never responds does not hold the text of the vision or that of step 4", async () => {
+    credential.conversaGoogle = "gemini-modelo-que-ninguem-precificou";
+    bindingOfTime = null;
+    catalog.custo.mockImplementation(() => new Promise<number | null>(() => {}));
 
     await deriveMessageMedia(eventRow());
-    await expect(depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg")).resolves.toBe("descrição de mentira");
+    await expect(depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg")).resolves.toBe("descrição de mentira");
 
     vi.mocked(deriveMediaText).mockClear();
-    comAudio();
+    withAudio();
     await deriveMessageMedia(eventRow());
-    await expect(depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg")).resolves.toBe(
+    await expect(depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg")).resolves.toBe(
       "descrição de mentira",
     );
     expect(llmCallsInsertMock).not.toHaveBeenCalled();
   });
 
-  it("catálogo que rejeita: o texto volta e sai o aviso de montagem, sem linha", async () => {
-    credencial.conversaGoogle = "gemini-modelo-que-ninguem-precificou";
-    bindingDaVez = null;
-    catalogo.custo.mockImplementation(async () => {
+  it("catalog that rejects: the text returns and the assembly notice comes out, without a line", async () => {
+    credential.conversaGoogle = "gemini-modelo-que-ninguem-precificou";
+    bindingOfTime = null;
+    catalog.custo.mockImplementation(async () => {
       throw new Error("catálogo fora do ar");
     });
 
     await deriveMessageMedia(eventRow());
-    await expect(depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg")).resolves.toBe("descrição de mentira");
+    await expect(depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg")).resolves.toBe("descrição de mentira");
 
     await vi.waitFor(() =>
       expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
@@ -518,46 +518,46 @@ describe("worker de mídia: chamada paga grava em llm_calls", () => {
     expect(llmCallsInsertMock).not.toHaveBeenCalled();
   });
 
-  it("transcrição recusada por destino interno não grava linha", async () => {
-    comAudio();
-    transcricaoDoEnv.apiKey = "chave-do-servico";
-    transcricaoDoEnv.baseUrl = "http://169.254.169.254/v1";
+  it("transcript rejected by internal destination does not record line", async () => {
+    withAudio();
+    transcriptionDoEnv.apiKey = "chave-do-servico";
+    transcriptionDoEnv.baseUrl = "http://169.254.169.254/v1";
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+    await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
     expect(transcribeDoSvcMock).not.toHaveBeenCalled();
     expect(llmCallsInsertMock).not.toHaveBeenCalled();
   });
 
-  it("transcrição que falha no provedor grava a linha de erro e o erro continua subindo", async () => {
-    comAudio();
+  it("transcription that fails at the provider writes the error line and the error keeps rising", async () => {
+    withAudio();
     transcribeDoSvcMock.mockRejectedValueOnce(new Error("transcription_401"));
 
     await deriveMessageMedia(eventRow());
-    await expect(depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg")).rejects.toThrow(
+    await expect(depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg")).rejects.toThrow(
       "transcription_401",
     );
 
     expect(llmCallsInsertMock).toHaveBeenCalledTimes(1);
-    const linha = llmCallsInsertMock.mock.calls[0]![0] as Record<string, unknown>;
-    expect(linha).toMatchObject({
+    const rowLocal = llmCallsInsertMock.mock.calls[0]![0] as Record<string, unknown>;
+    expect(rowLocal).toMatchObject({
       organization_id: "org1",
       purpose: PONTO_TRANSCRICAO_DE_AUDIO,
       status: "erro",
       cost_cents: null,
       input_tokens: 0,
     });
-    expect(String(linha.error_message)).toContain("transcription_401");
-    expect(typeof linha.error_code).toBe("string");
+    expect(String(rowLocal.error_message)).toContain("transcription_401");
+    expect(typeof rowLocal.error_code).toBe("string");
   });
 
-  it("visão que falha no provedor grava a linha de erro e o erro continua subindo", async () => {
+  it("view that fails in the provider writes the error line and the error continues to rise", async () => {
     const { generateText } = await import("ai");
     vi.mocked(generateText).mockRejectedValueOnce(Object.assign(new Error("invalid x-api-key"), { statusCode: 401 }));
 
     await deriveMessageMedia(eventRow());
-    await expect(depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg")).rejects.toThrow("invalid x-api-key");
+    await expect(depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg")).rejects.toThrow("invalid x-api-key");
 
     expect(llmCallsInsertMock).toHaveBeenCalledTimes(1);
     expect(llmCallsInsertMock.mock.calls[0]![0]).toMatchObject({
@@ -570,10 +570,10 @@ describe("worker de mídia: chamada paga grava em llm_calls", () => {
   });
 });
 
-describe("as constantes de purpose da mídia casam com o registro de pontos", () => {
-  it("cada uma é o id de uma entrada — senão a linha em llm_calls fica sem rótulo em Execuções", async () => {
-    const { PONTO_POR_ID } = await import("@/lib/ai/pontos/registro");
-    expect(PONTO_POR_ID.get(PONTO_TRANSCRICAO_DE_AUDIO)?.registraEm).toBe("llm_calls");
-    expect(PONTO_POR_ID.get(PONTO_VISAO_DE_IMAGEM)).toBeDefined();
+describe("the purpose constants of the media match the recording of points", () => {
+  it("each is the id of an entry — otherwise the line in llm_calls is left unlabeled in Executions", async () => {
+    const { PONTO_POR_ID: POINT_BY_ID } = await import("@/lib/ai/pontos/registro");
+    expect(POINT_BY_ID.get(PONTO_TRANSCRICAO_DE_AUDIO)?.registraEm).toBe("llm_calls");
+    expect(POINT_BY_ID.get(PONTO_VISAO_DE_IMAGEM)).toBeDefined();
   });
 });

@@ -24,11 +24,11 @@ async function upsert(kind: "phone" | "lid", phone: string | null, lid: string |
   return rows[0]!.fn_upsert_wa_contact;
 }
 
-async function criarPorTelefone(nome: string, telefone: string): Promise<string> {
+async function createByPhone(name: string, phoneLocal: string): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, display_name, phone_number, source)
      values ($1, $2, $3, 'manual') returning id`,
-    [ORG, nome, telefone],
+    [ORG, name, phoneLocal],
   );
   return rows[0]!.id;
 }
@@ -46,35 +46,35 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("controle positivo — o instrumento está vivo", () => {
-  it("telefone INÉDITO entra no contato @lid que já existia", async () => {
-    // Sem gêmeo por telefone, a etapa 3 grava e a identidade migra de `lid:` para
-    // `phone:` sem colidir com ninguém. É o caso feliz que a 0122 desenhou.
+describe("positive control — the instrument is alive", () => {
+  it("UNPRECEDENTED telephone contact @lid which already existed", async () => {
+
+
     const lid = "60100000000001";
-    const primeiro = await upsert("lid", null, lid, `${lid}@lid`, "Inedito Silva");
-    const segundo = await upsert("lid", "+5531900010001", lid, `${lid}@lid`, null);
-    expect(segundo, "tem de ser o MESMO contato").toBe(primeiro);
+    const first = await upsert("lid", null, lid, `${lid}@lid`, "Inedito Silva");
+    const second = await upsert("lid", "+5531900010001", lid, `${lid}@lid`, null);
+    expect(second, "tem de ser o MESMO contato").toBe(first);
     const { rows } = await pool.query<{ phone_number: string | null; wa_identity: string | null }>(
       "select phone_number, wa_identity from contacts where id = $1",
-      [primeiro],
+      [first],
     );
     expect(rows[0]!.phone_number).toBe("+5531900010001");
     expect(rows[0]!.wa_identity).toBe("phone:+5531900010001");
   });
 
-  it("lid INÉDITO cujo telefone já existe funde no contato do telefone", async () => {
-    const existente = await criarPorTelefone("Veio do Pedido", "+5531900010002");
-    const doWhats = await upsert("lid", "+5531900010002", "60100000000002", "60100000000002@lid", "Zap do Pedido");
-    expect(doWhats).toBe(existente);
+  it("UNPRECEDENTED lid whose telephone number already exists merges into the telephone contact", async () => {
+    const existing = await createByPhone("Veio do Pedido", "+5531900010002");
+    const ofWhats = await upsert("lid", "+5531900010002", "60100000000002", "60100000000002@lid", "Zap do Pedido");
+    expect(ofWhats).toBe(existing);
   });
 });
 
-describe("o telefone descoberto pertence a OUTRO contato", () => {
-  it("a RPC devolve um id em vez de estourar", async () => {
+describe("the discovered phone belongs to ANOTHER contact", () => {
+  it("RPC returns an id instead of overflowing", async () => {
     const lid = "60100000000003";
-    const doLid = await upsert("lid", null, lid, `${lid}@lid`, "Privacidade Souza");
-    const doImport = await criarPorTelefone("Souza da Planilha", "+5531900010003");
-    expect(doLid, "precondição: são dois contatos distintos").not.toBe(doImport);
+    const ofLid = await upsert("lid", null, lid, `${lid}@lid`, "Privacidade Souza");
+    const ofImport = await createByPhone("Souza da Planilha", "+5531900010003");
+    expect(ofLid, "precondição: são dois contatos distintos").not.toBe(ofImport);
 
     await expect(
       upsert("lid", "+5531900010003", lid, `${lid}@lid`, "Privacidade Souza"),
@@ -82,13 +82,13 @@ describe("o telefone descoberto pertence a OUTRO contato", () => {
     ).resolves.toBeTruthy();
   });
 
-  it("pelo caminho que o ingest usa, o erro vira mensagem PERDIDA e não erro visível", async () => {
+  it("Due to the path that ingest uses, the error becomes a LOST message and not a visible error", async () => {
     const lid = "60100000000004";
     await upsert("lid", null, lid, `${lid}@lid`, "Perdida Lima");
-    await criarPorTelefone("Lima da Planilha", "+5531900010004");
+    await createByPhone("Lima da Planilha", "+5531900010004");
 
     const admin = pgComoSupabase(pool);
-    const { data, error } = await admin.rpc("fn_upsert_wa_contact" as never, {
+    const { data: date, error } = await admin.rpc("fn_upsert_wa_contact" as never, {
       p_org: ORG,
       p_kind: "lid",
       p_phone: "+5531900010004",
@@ -98,6 +98,6 @@ describe("o telefone descoberto pertence a OUTRO contato", () => {
     } as never);
 
     expect(error, `a RPC devolveu erro — o ingest descartaria a mensagem: ${error?.message ?? ""}`).toBeNull();
-    expect(data, "sem contact_id o ingest faz `return` e a mensagem some").toBeTruthy();
+    expect(date, "sem contact_id o ingest faz `return` e a mensagem some").toBeTruthy();
   });
 });

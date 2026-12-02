@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const SESSAO = {
+const SESSION = {
   id: "sess-1",
   organization_id: "org-1",
   waha_session_name: "default",
@@ -12,9 +12,9 @@ const SESSAO = {
 
 const TOKEN = "token-da-rota-de-producao-0001";
 
-const arquivados: Record<string, unknown>[] = [];
+const archived: Record<string, unknown>[] = [];
 const despachados: unknown[] = [];
-let autenticacao: { ok: true; signatureVerified: boolean } | { ok: false; reason: string } = {
+let authentication: { ok: true; signatureVerified: boolean } | { ok: false; reason: string } = {
   ok: true,
   signatureVerified: true,
 };
@@ -22,10 +22,10 @@ let autenticacao: { ok: true; signatureVerified: boolean } | { ok: false; reason
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => ({
-      // A rota lê o id da linha arquivada (`insert().select("id")`) e depois grava
-      // o desfecho nela (`update().eq("id", …)`) — ver `lib/waha/desfecho-do-webhook.ts`.
-      insert: (linha: Record<string, unknown>) => {
-        arquivados.push(linha);
+
+
+      insert: (row: Record<string, unknown>) => {
+        archived.push(row);
         return { select: () => ({ maybeSingle: async () => ({ data: { id: "log-1" }, error: null }) }) };
       },
       update: () => ({ eq: async () => ({ error: null }) }),
@@ -36,18 +36,18 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 vi.mock("@/lib/channels/archived", () => ({
   ARCHIVED_AT: "archived_at",
-  queryTolerantToMissingArchived: async () => ({ data: SESSAO, error: null }),
+  queryTolerantToMissingArchived: async () => ({ data: SESSION, error: null }),
 }));
 
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 
 vi.mock("@/lib/waha/webhook-auth", () => ({
-  authenticateWahaWebhook: () => autenticacao,
+  authenticateWahaWebhook: () => authentication,
 }));
 
 vi.mock("@/lib/waha/ingest", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  dispatchWahaEvent: async (_a: unknown, _s: unknown, envelope: unknown) => {
+  dispatchWahaEvent: async (_a: unknown, s: unknown, envelope: unknown) => {
     despachados.push(envelope);
   },
 }));
@@ -57,172 +57,172 @@ import { POST as postGlobal } from "@/app/api/v1/webhooks/waha/route";
 import { POST as postPorToken } from "@/app/api/v1/webhooks/waha/[token]/route";
 import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
 
-const pedido = (corpo: unknown) =>
+const order = (body: unknown) =>
   ({
-    text: async () => (typeof corpo === "string" ? corpo : JSON.stringify(corpo)),
+    text: async () => (typeof body === "string" ? body : JSON.stringify(body)),
     headers: new Headers({ "x-webhook-hmac": "sha512=abc" }),
   }) as never;
 
-const ROTAS = [
-  { nome: "global", nivelDoEstagio1: "error", chamar: (corpo: unknown) => postGlobal(pedido(corpo)) },
+const ROUTES = [
+  { nome: "global", nivelDoEstagio1: "error", chamar: (body: unknown) => postGlobal(order(body)) },
   {
     nome: "por token",
     nivelDoEstagio1: "warn",
-    chamar: (corpo: unknown) => postPorToken(pedido(corpo), { params: Promise.resolve({ token: TOKEN }) }),
+    chamar: (body: unknown) => postPorToken(order(body), { params: Promise.resolve({ token: TOKEN }) }),
   },
 ] as const;
 
-const EVENTO_VALIDO = {
+const EVENT_VALIDO = {
   event: "message",
   session: "default",
   payload: { id: "wamid.OK", from: "5531988887777@c.us", body: "oi" },
 };
 
-/** Um telefone que, se aparecer no arquivo, é dado de cliente vazado. */
-const TELEFONE = "5531988887777";
 
-let avisos: ReturnType<typeof vi.spyOn>;
-let erros: ReturnType<typeof vi.spyOn>;
+const PHONE = "5531988887777";
 
-/** Os níveis em que a recusa de um estágio foi registrada, na ordem. */
-const niveisDoEstagio = (estagio: "roteamento" | "conteudo"): string[] => {
-  const niveis: string[] = [];
-  for (const [nivel, espiao] of [
-    ["warn", avisos],
-    ["error", erros],
+let notices: ReturnType<typeof vi.spyOn>;
+let errors: ReturnType<typeof vi.spyOn>;
+
+
+const levelsStage = (stage: "roteamento" | "conteudo"): string[] => {
+  const levels: string[] = [];
+  for (const [level, spy] of [
+    ["warn", notices],
+    ["error", errors],
   ] as const) {
-    for (const chamada of espiao.mock.calls) {
-      const ctx = chamada[1] as { estagio?: string } | undefined;
-      if (ctx?.estagio === estagio) niveis.push(nivel);
+    for (const call of spy.mock.calls) {
+      const ctx = call[1] as { estagio?: string } | undefined;
+      if (ctx?.estagio === stage) levels.push(level);
     }
   }
-  return niveis;
+  return levels;
 };
 
 beforeEach(() => {
-  // A sessão `default` é reutilizada entre casos.
+
   limparMemoriaDeSessoes();
-  arquivados.length = 0;
+  archived.length = 0;
   despachados.length = 0;
-  autenticacao = { ok: true, signatureVerified: true };
-  avisos = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
-  erros = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+  authentication = { ok: true, signatureVerified: true };
+  notices = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+  errors = vi.spyOn(logger, "error").mockImplementation(() => undefined);
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("item 1 — a rota por token não recusa, antes de arquivar, o que ela não usa", () => {
-  it("`session` de tipo errado passa pelo estágio 1 e o corpo cru chega ao arquivo", async () => {
-    const corpo = { event: "message", session: 1, payload: { id: "wamid.SESS", from: "5531@c.us" } };
+describe("item 1 — the token route does not refuse, before archiving, what it does not use", () => {
+  it("`session` of wrong type passes through stage 1 and the raw body reaches the archive", async () => {
+    const body = { event: "message", session: 1, payload: { id: "wamid.SESS", from: "5531@c.us" } };
 
-    await postPorToken(pedido(corpo), { params: Promise.resolve({ token: TOKEN }) });
+    await postPorToken(order(body), { params: Promise.resolve({ token: TOKEN }) });
 
-    expect(arquivados, "o estágio 1 recusou a sessão e o corpo cru não foi arquivado").toHaveLength(1);
-    expect(arquivados[0]).toMatchObject({
-      raw_body: JSON.stringify(corpo),
+    expect(archived, "o estágio 1 recusou a sessão e o corpo cru não foi arquivado").toHaveLength(1);
+    expect(archived[0]).toMatchObject({
+      raw_body: JSON.stringify(body),
       webhook_path_token: TOKEN,
       event_type: "message",
       external_id: "wamid.SESS",
     });
-    expect(niveisDoEstagio("roteamento"), "a recusa veio do estágio 1").toEqual([]);
+    expect(levelsStage("roteamento"), "a recusa veio do estágio 1").toEqual([]);
   });
 
-  it("o que a sessão de tipo errado AINDA custa ali: o estágio 2 a recusa, e a linha diz isso", async () => {
-    const corpo = { event: "message", session: 1, payload: { id: "wamid.SESS" } };
+  it("what does the wrong type session STILL cost there: stage 2 refuses it, and the line says so", async () => {
+    const body = { event: "message", session: 1, payload: { id: "wamid.SESS" } };
 
-    const res = await postPorToken(pedido(corpo), { params: Promise.resolve({ token: TOKEN }) });
+    const response = await postPorToken(order(body), { params: Promise.resolve({ token: TOKEN }) });
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: { details: { campos: ["session"] } } });
-    expect(arquivados).toHaveLength(1);
-    expect(arquivados[0]).toMatchObject({ status: "error" });
-    expect(String(arquivados[0]?.error_message)).toContain("session");
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { details: { campos: ["session"] } } });
+    expect(archived).toHaveLength(1);
+    expect(archived[0]).toMatchObject({ status: "error" });
+    expect(String(archived[0]?.error_message)).toContain("session");
     expect(despachados).toHaveLength(0);
   });
 
-  it("o estágio 1 da rota por token segue recusando o id, que vai numa coluna do arquivo", async () => {
-    const res = await postPorToken(pedido({ event: "message", payload: { id: 2 } }), {
+  it("stage 1 of the token route continues refusing the id, which goes in a column of the file", async () => {
+    const response = await postPorToken(order({ event: "message", payload: { id: 2 } }), {
       params: Promise.resolve({ token: TOKEN }),
     });
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: { details: { campos: ["payload.id"] } } });
-    expect(arquivados).toHaveLength(0);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { details: { campos: ["payload.id"] } } });
+    expect(archived).toHaveLength(0);
   });
 
-  it("a rota GLOBAL continua recusando a sessão no estágio 1 — lá é ela que resolve a organização", async () => {
-    const res = await postGlobal(pedido({ event: "message", session: 1, payload: { id: "x" } }));
+  it("the GLOBAL route continues to refuse the session in stage 1 — it is there that resolves the organization", async () => {
+    const response = await postGlobal(order({ event: "message", session: 1, payload: { id: "x" } }));
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: { details: { campos: ["session"] } } });
-    expect(arquivados).toHaveLength(0);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { details: { campos: ["session"] } } });
+    expect(archived).toHaveLength(0);
   });
 
-  it("nada é gravado antes da autenticação: assinatura recusada é 401 e arquivo vazio", async () => {
-    autenticacao = { ok: false, reason: "invalid_signature" };
+  it("nothing is written before authentication: subscription refused is 401 and file is empty", async () => {
+    authentication = { ok: false, reason: "invalid_signature" };
 
-    const res = await postPorToken(pedido(EVENTO_VALIDO), { params: Promise.resolve({ token: TOKEN }) });
+    const response = await postPorToken(order(EVENT_VALIDO), { params: Promise.resolve({ token: TOKEN }) });
 
-    expect(res.status).toBe(401);
-    expect(arquivados).toHaveLength(0);
+    expect(response.status).toBe(401);
+    expect(archived).toHaveLength(0);
     expect(despachados).toHaveLength(0);
   });
 });
 
-describe.each(ROTAS)("rota $nome", ({ chamar, nivelDoEstagio1 }) => {
-  describe("item 2 — a recusa do contrato deixa rastro distinguível no arquivo", () => {
-    it("recusa do estágio 2: linha `error` com os NOMES dos campos, sem os valores", async () => {
-      const corpo = {
+describe.each(ROUTES)("route $name", ({ chamar: callLocal, nivelDoEstagio1: levelStage1 }) => {
+  describe("item 2 — refusal of the contract leaves a distinguishable trace in the file", () => {
+    it("stage 2 refusal: line `error` with the field NAMES, without the values", async () => {
+      const body = {
         event: "message",
         session: "default",
-        payload: { id: "wamid.RECUSADO", from: Number(TELEFONE), timestamp: TELEFONE.repeat(1500) },
+        payload: { id: "wamid.RECUSADO", from: Number(PHONE), timestamp: PHONE.repeat(1500) },
       };
 
-      const res = await chamar(corpo);
+      const response = await callLocal(body);
 
-      expect(res.status).toBe(400);
-      expect(arquivados, "o corpo cru se perdeu — o AC do PRD §3.3 manda arquivar").toHaveLength(1);
-      const linha = arquivados[0] ?? {};
-      expect(linha.raw_body).toBe(JSON.stringify(corpo));
-      expect(linha.status, "a recusa gravou a mesma palavra de um evento que deu certo").toBe("error");
-      const mensagem = String(linha.error_message);
-      expect(mensagem, "o prefixo que a spec manda usar sumiu da linha arquivada").toMatch(
+      expect(response.status).toBe(400);
+      expect(archived, "o corpo cru se perdeu — o AC do PRD §3.3 manda arquivar").toHaveLength(1);
+      const row = archived[0] ?? {};
+      expect(row.raw_body).toBe(JSON.stringify(body));
+      expect(row.status, "a recusa gravou a mesma palavra de um evento que deu certo").toBe("error");
+      const message = String(row.error_message);
+      expect(message, "o prefixo que a spec manda usar sumiu da linha arquivada").toMatch(
         /^contrato_violado: /,
       );
-      expect(mensagem).toContain("payload.from");
-      expect(mensagem).toContain("payload.timestamp");
-      expect(mensagem, "o valor recusado (dado de cliente) vazou para o arquivo").not.toContain(TELEFONE);
+      expect(message).toContain("payload.from");
+      expect(message).toContain("payload.timestamp");
+      expect(message, "o valor recusado (dado de cliente) vazou para o arquivo").not.toContain(PHONE);
       expect(despachados).toHaveLength(0);
     });
 
-    it("evento dentro do contrato segue `received`, sem mensagem de erro", async () => {
-      const res = await chamar(EVENTO_VALIDO);
+    it("event within the contract follows `received`, without error message", async () => {
+      const response = await callLocal(EVENT_VALIDO);
 
-      expect(res.status).toBe(200);
-      expect(arquivados).toHaveLength(1);
-      expect(arquivados[0]?.status).toBe("received");
-      expect(arquivados[0]?.error_message ?? null).toBeNull();
-      // O estágio 1 de cada rota é LOOSE: o dispatch recebe o corpo inteiro,
-      // sem campo perdido no caminho.
-      expect(despachados).toEqual([EVENTO_VALIDO]);
+      expect(response.status).toBe(200);
+      expect(archived).toHaveLength(1);
+      expect(archived[0]?.status).toBe("received");
+      expect(archived[0]?.error_message ?? null).toBeNull();
+
+
+      expect(despachados).toEqual([EVENT_VALIDO]);
     });
   });
 
-  describe("item 5 — o nível do log acompanha quem pode provocá-lo", () => {
-    it("recusa do estágio 1 sai no nível de quem alcança AQUELA rota", async () => {
-      const res = await chamar({ event: "message", session: "default", payload: { id: 2 } });
+  describe("item 5 — the log level tracks who can trigger it", () => {
+    it("refusal of stage 1 leaves at the level of those who reach THAT route", async () => {
+      const response = await callLocal({ event: "message", session: "default", payload: { id: 2 } });
 
-      expect(res.status).toBe(400);
-      expect(niveisDoEstagio("roteamento")).toEqual([nivelDoEstagio1]);
+      expect(response.status).toBe(400);
+      expect(levelsStage("roteamento")).toEqual([levelStage1]);
     });
 
-    it("recusa do estágio 2 (depois da autenticação) continua `error` — ali é o fio que mudou", async () => {
-      const res = await chamar({ event: "message", session: "default", payload: { id: "x", from: 5 } });
+    it("stage 2 refusal (after authentication) continues `error` — that's the thread that changed", async () => {
+      const response = await callLocal({ event: "message", session: "default", payload: { id: "x", from: 5 } });
 
-      expect(res.status).toBe(400);
-      expect(niveisDoEstagio("conteudo")).toEqual(["error"]);
+      expect(response.status).toBe(400);
+      expect(levelsStage("conteudo")).toEqual(["error"]);
     });
   });
 });

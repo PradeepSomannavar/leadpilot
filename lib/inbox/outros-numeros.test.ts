@@ -8,7 +8,7 @@ import {
 
 import { numeroForaDoArComSaida, outrosNumerosDoContato, type SessaoDeNumero } from "./outros-numeros";
 
-const sessao = (id: string, over: Partial<SessaoDeNumero> = {}): SessaoDeNumero => ({
+const session = (id: string, over: Partial<SessaoDeNumero> = {}): SessaoDeNumero => ({
   id,
   provider: DEFAULT_CHANNEL_PROVIDER,
   status: "WORKING",
@@ -18,9 +18,9 @@ const sessao = (id: string, over: Partial<SessaoDeNumero> = {}): SessaoDeNumero 
 });
 
 describe("outrosNumerosDoContato", () => {
-  it("lista os outros números com telefone, marcando quem está conectado", () => {
+  it("lists other phone numbers and marks connected ones", () => {
     const r = outrosNumerosDoContato(
-      [sessao("a"), sessao("b"), sessao("c", { status: "FAILED" })],
+      [session("a"), session("b"), session("c", { status: "FAILED" })],
       "a",
     );
     expect(r.map((n) => [n.id, n.conectado])).toEqual([
@@ -29,12 +29,12 @@ describe("outrosNumerosDoContato", () => {
     ]);
   });
 
-  it("deixa de fora rede social (sem telefone) e linha de voz (sem mensagem)", () => {
+  it("excludes social networks without phones and voice lines without messaging", () => {
     const r = outrosNumerosDoContato(
       [
-        sessao("a"),
-        sessao("social", { phone_number: null, provider: CHANNEL_PROVIDER_SOCIAL }),
-        sessao("voz", { provider: PROVIDERS_SEM_MENSAGEM[0] }),
+        session("a"),
+        session("social", { phone_number: null, provider: CHANNEL_PROVIDER_SOCIAL }),
+        session("voz", { provider: PROVIDERS_SEM_MENSAGEM[0] }),
       ],
       "a",
     );
@@ -43,22 +43,22 @@ describe("outrosNumerosDoContato", () => {
 });
 
 describe("numeroForaDoArComSaida", () => {
-  it("avisa quando o número da conversa caiu e há outro conectado", () => {
-    expect(numeroForaDoArComSaida([sessao("a", { status: "FAILED" }), sessao("b")], "a")).toBe(true);
+  it("warns when the conversation number goes offline and another is connected", () => {
+    expect(numeroForaDoArComSaida([session("a", { status: "FAILED" }), session("b")], "a")).toBe(true);
   });
 
-  it("fica quieto com o número da conversa conectado", () => {
-    expect(numeroForaDoArComSaida([sessao("a"), sessao("b")], "a")).toBe(false);
+  it("stays silent when the conversation number is connected", () => {
+    expect(numeroForaDoArComSaida([session("a"), session("b")], "a")).toBe(false);
   });
 
-  it("fica quieto quando não há outro número conectado para onde ir", () => {
+  it("stays silent without another connected number to switch to", () => {
     expect(
-      numeroForaDoArComSaida([sessao("a", { status: "FAILED" }), sessao("b", { status: "STOPPED" })], "a"),
+      numeroForaDoArComSaida([session("a", { status: "FAILED" }), session("b", { status: "STOPPED" })], "a"),
     ).toBe(false);
   });
 
-  it("não afirma queda sem ter lido o status (lista ausente ou sessão fora dela)", () => {
+  it("does not claim an outage without reading status (missing list or session)", () => {
     expect(numeroForaDoArComSaida(undefined, "a")).toBe(false);
-    expect(numeroForaDoArComSaida([sessao("b")], "a")).toBe(false);
+    expect(numeroForaDoArComSaida([session("b")], "a")).toBe(false);
   });
 });

@@ -194,7 +194,7 @@ async function snapshot(f: ReturnType<typeof fixture>, sendsAlreadyCounted = 0) 
   return result;
 }
 
-describe("integração da seleção persistida com a disposição do worker", () => {
+describe("persisted selection integration with worker disposition", () => {
   it.each([
     {
       name: "item sem apresentação",
@@ -217,10 +217,10 @@ describe("integração da seleção persistida com a disposição do worker", ()
       limit: 1,
       code: "max_sends_per_turn",
     },
-  ])("$name devolve o controle ao agente para responder ao cliente", async (case_) => {
+  ])("$name returns control to the agent to answer the customer", async (case_) => {
     const f = fixture([], { withoutPresentation: case_.withoutPresentation });
-    const responder = vi.fn(async () => ({ ok: true, message: "Resposta ao cliente" }));
-    const acionada = vi.fn();
+    const respond = vi.fn(async () => ({ ok: true, message: "Resposta ao cliente" }));
+    const triggered = vi.fn();
     const tools = terminalizarApresentacaoNoTurno(
       {
         present_catalog_items: tool({
@@ -241,10 +241,10 @@ describe("integração da seleção persistida com a disposição do worker", ()
               : { ok: false, code: `catalog_presentation_${selection.error.code}` };
           },
         }),
-        send_message: tool({ inputSchema: z.object({}), execute: responder }),
+        send_message: tool({ inputSchema: z.object({}), execute: respond }),
       },
       "present_catalog_items",
-      acionada,
+      triggered,
       apresentacaoEncerraTurno,
     );
     const options = { toolCallId: "turno", messages: [], context: {} };
@@ -257,8 +257,8 @@ describe("integração da seleção persistida com a disposição do worker", ()
       ok: true,
       message: "Resposta ao cliente",
     });
-    expect(responder).toHaveBeenCalledOnce();
-    expect(acionada).not.toHaveBeenCalled();
+    expect(respond).toHaveBeenCalledOnce();
+    expect(triggered).not.toHaveBeenCalled();
     expect(f.job().payload).not.toHaveProperty(CHAVE_DO_SNAPSHOT_DA_APRESENTACAO);
     expect(f.sends).toEqual([]);
   });
@@ -267,11 +267,11 @@ describe("integração da seleção persistida com a disposição do worker", ()
     { name: "presentation_not_found", codes: ["A"], withoutPresentation: true, limit: 10 },
     { name: "product_not_found", codes: ["INEXISTENTE"], withoutPresentation: false, limit: 10 },
     { name: "max_sends_per_turn", codes: ["A", "B"], withoutPresentation: false, limit: 1 },
-  ])("SDK continua o turno após $name e entrega a resposta ao lead", async (case_) => {
+  ])("SDK continues the turn after $name and delivers the answer to the lead", async (case_) => {
     const f = fixture([], { withoutPresentation: case_.withoutPresentation });
     const leadMessages: string[] = [];
-    const acionada = vi.fn();
-    const responder = vi.fn(async ({ message }: { message: string }) => {
+    const triggered = vi.fn();
+    const respond = vi.fn(async ({ message }: { message: string }) => {
       leadMessages.push(message);
       return { ok: true, message };
     });
@@ -297,11 +297,11 @@ describe("integração da seleção persistida com a disposição do worker", ()
         }),
         send_message: tool({
           inputSchema: z.object({ message: z.string() }),
-          execute: responder,
+          execute: respond,
         }),
       },
       "present_catalog_items",
-      acionada,
+      triggered,
       apresentacaoEncerraTurno,
     );
     const model: MockLanguageModelV3 = new MockLanguageModelV3({
@@ -353,15 +353,15 @@ describe("integração da seleção persistida com a disposição do worker", ()
       code: `catalog_presentation_${case_.name}`,
     });
     expect(result.steps[1]?.toolCalls[0]?.toolName).toBe("send_message");
-    expect(responder).toHaveBeenCalledOnce();
+    expect(respond).toHaveBeenCalledOnce();
     expect(leadMessages).toEqual(["Resposta ao cliente"]);
-    expect(acionada).not.toHaveBeenCalled();
+    expect(triggered).not.toHaveBeenCalled();
     expect(f.job().payload).not.toHaveProperty(CHAVE_DO_SNAPSHOT_DA_APRESENTACAO);
     expect(f.sends).toEqual([]);
     expect(f.events).not.toContain("snapshot-written");
   });
 
-  it("commita o snapshot antes do canal e conclui na ordem e seq congeladas", async () => {
+  it("commits the snapshot before channel effects and completes in frozen order and sequence", async () => {
     const f = fixture();
     await snapshot(f, 2);
     expect(await f.resume()).toEqual({ handled: true, disposition: "completed" });
@@ -376,7 +376,7 @@ describe("integração da seleção persistida com a disposição do worker", ()
     expect(f.beforeSend).toHaveBeenCalledTimes(2);
   });
 
-  it("queued preserva o snapshot e o mesmo job; replay reconcilia a seq sem duplicar", async () => {
+  it("queued preserves snapshot and job; replay reconciles sequence without duplication", async () => {
     const f = fixture(["queued", "sent"]);
     await snapshot(f);
     const persisted = structuredClone({payload:f.job().payload,snapshot:f.job().catalog_presentation_snapshot});
@@ -390,7 +390,7 @@ describe("integração da seleção persistida com a disposição do worker", ()
     expect(f.reconcileMock.mock.calls.map((call) => call[1].seq)).toEqual([1, 1, 2]);
   });
 
-  it("teto insuficiente barra antes de ledger, guardrail ou canal", async () => {
+  it("insufficient capacity blocks before ledger, guardrail or channel", async () => {
     const f = fixture();
     await snapshot(f, 2);
     await expect(f.resume(3)).rejects.toThrow("catalog_presentation_max_sends_per_turn");

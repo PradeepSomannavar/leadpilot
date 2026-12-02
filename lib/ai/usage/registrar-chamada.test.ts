@@ -9,24 +9,24 @@ import { logger } from "@/lib/logger";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-function adminQueGrava(resposta: { error: { message: string } | null } = { error: null }) {
-  const linhas: Array<{ tabela: string; row: Record<string, unknown> }> = [];
+function recordingAdmin(response: { error: { message: string } | null } = { error: null }) {
+  const rows: Array<{ tabela: string; row: Record<string, unknown> }> = [];
   const admin = {
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       insert: async (row: Record<string, unknown>) => {
-        linhas.push({ tabela, row });
-        return resposta;
+        rows.push({ tabela: table, row });
+        return response;
       },
     }),
   };
-  return { admin: admin as never, linhas };
+  return { admin: admin as never, linhas: rows };
 }
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("registrarChamadaDeIa", () => {
-  it("grava em llm_calls com as colunas de logInvocation", async () => {
-    const { admin, linhas } = adminQueGrava();
+  it("writes llm_calls using logInvocation columns", async () => {
+    const { admin, linhas: rows } = recordingAdmin();
     await registrarChamadaDeIa(admin, {
       organization_id: ORG,
       agent_id: "",
@@ -37,16 +37,16 @@ describe("registrarChamadaDeIa", () => {
       cost_cents: 0.25,
       latency_ms: 812.6,
     });
-    expect(linhas).toEqual([
+    expect(rows).toEqual([
       {
         tabela: "llm_calls",
         row: {
           organization_id: ORG,
-          // `""` vira null — a mesma rede da issue #160.
+
           agent_id: null,
           contact_id: null,
           purpose: "visao_de_imagem",
-          // Sem provider explícito, a régua de `logInvocation`.
+
           provider: "openai",
           model: "openai/gpt-4o-mini",
           input_tokens: 120,
@@ -61,8 +61,8 @@ describe("registrarChamadaDeIa", () => {
     ]);
   });
 
-  it("falha vira status erro com o código canônico do motor", async () => {
-    const { admin, linhas } = adminQueGrava();
+  it("a failure becomes error status with the engine canonical code", async () => {
+    const { admin, linhas: rows } = recordingAdmin();
     await registrarChamadaDeIa(admin, {
       organization_id: ORG,
       purpose: "transcricao_de_audio",
@@ -74,15 +74,15 @@ describe("registrarChamadaDeIa", () => {
       latency_ms: 10,
       erro: { message: "Incorrect API key provided", status: 401 },
     });
-    const row = linhas[0]!.row;
+    const row = rows[0]!.row;
     expect(row.status).toBe("erro");
     expect(row.error_message).toBe("Incorrect API key provided");
     expect(typeof row.error_code).toBe("string");
     expect(row.error_code).not.toBe("");
   });
 
-  it("insert recusado pelo banco loga e não lança", async () => {
-    const { admin } = adminQueGrava({ error: { message: "violates check" } });
+  it("a database-rejected insert logs without throwing", async () => {
+    const { admin } = recordingAdmin({ error: { message: "violates check" } });
     await expect(
       registrarChamadaDeIa(admin, {
         organization_id: ORG,
@@ -97,7 +97,7 @@ describe("registrarChamadaDeIa", () => {
     expect(logger.warn).toHaveBeenCalled();
   });
 
-  it("admin que lança não propaga", async () => {
+  it("a throwing admin does not propagate", async () => {
     const admin = {
       from: () => {
         throw new Error("sem banco");

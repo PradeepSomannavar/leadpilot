@@ -19,15 +19,15 @@ const PORT = Number(process.env.TEST_DB_PORT ?? 54329);
 const pool = new pg.Pool({ connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`, max: 3 });
 const db = pgComoSupabase(pool);
 
-const ORG_A = "f2ec0000-0000-4000-8000-000000000001";
+const ORG = "f2ec0000-0000-4000-8000-000000000001";
 const ORG_B = "f2ec0000-0000-4000-8000-000000000002";
-const USUARIO = "f2ec0000-0000-4000-8000-0000000000a1";
+const USER = "f2ec0000-0000-4000-8000-0000000000a1";
 
 function ctx(org: string): HandlerCtx {
-  return { organization_id: org, actor: { type: "user", id: USUARIO }, requestId: "req-f2" };
+  return { organization_id: org, actor: { type: "user", id: USER }, requestId: "req-f2" };
 }
 
-async function criarContato(org: string, consent?: Record<string, unknown>): Promise<string> {
+async function createContact(org: string, consent?: Record<string, unknown>): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, display_name, source, phone_number${consent ? ", consent" : ""})
      values ($1, 'Alvo da recusa', 'manual', '+55119' || lpad((floor(random() * 1e7))::int::text, 8, '0')${consent ? ", $2" : ""})
@@ -37,14 +37,14 @@ async function criarContato(org: string, consent?: Record<string, unknown>): Pro
   return rows[0]!.id;
 }
 
-/** O contato como o MOTOR o monta para uma regra, e a guarda que toda ação de mensagem chama. */
-async function guardaDoMotor(org: string, contato: string) {
+
+async function storesOfEngine(org: string, contact: string) {
   const row = {
     id: "evt-f2",
     organization_id: org,
     event_type: "contact.updated",
     entity_kind: "contact",
-    entity_id: contato,
+    entity_id: contact,
     payload: {},
     metadata: {},
     consumed_by: [],
@@ -59,58 +59,58 @@ beforeAll(async () => {
     `insert into organizations (id, slug, legal_name, display_name) values
        ($1, 'org-f2-a', 'Recusa F2 A', 'F2 A'), ($2, 'org-f2-b', 'Recusa F2 B', 'F2 B')
      on conflict (id) do nothing`,
-    [ORG_A, ORG_B],
+    [ORG, ORG_B],
   );
 });
 
 afterAll(async () => {
-  await pool.query("delete from organizations where id in ($1, $2)", [ORG_A, ORG_B]);
+  await pool.query("delete from organizations where id in ($1, $2)", [ORG, ORG_B]);
   await pool.end();
 });
 
-describe("a recusa gravada pela ficha bloqueia o envio", () => {
-  it("a ficha revoga (`granted: false`): o motor monta o contato e a guarda recusa com `consent_declined`", async () => {
-    const id = await criarContato(ORG_A, { marketing: { granted: true, granted_at: "2026-01-01T00:00:00Z" } });
-    expect((await guardaDoMotor(ORG_A, id)).ok, "controle: antes da revogação, a guarda deixa passar").toBe(true);
+describe("the refusal recorded by the form blocks the sending", () => {
+  it("the plug revokes (`granted: false`): the motor mounts the contact and the guard refuses with `consent_declined`", async () => {
+    const id = await createContact(ORG, { marketing: { granted: true, granted_at: "2026-01-01T00:00:00Z" } });
+    expect((await storesOfEngine(ORG, id)).ok, "controle: antes da revogação, a guarda deixa passar").toBe(true);
 
-    await patchContactHandler(db, ctx(ORG_A), id, { consent: { marketing: { granted: false, granted_at: null } } } as never);
+    await patchContactHandler(db, ctx(ORG), id, { consent: { marketing: { granted: false, granted_at: null } } } as never);
 
-    expect(await guardaDoMotor(ORG_A, id)).toEqual({ ok: false, reason: "consent_declined" });
+    expect(await storesOfEngine(ORG, id)).toEqual({ ok: false, reason: "consent_declined" });
   });
 
-  it("a recusa da captação (`declined_at`, o formato de `buildContactConsentDenial`) segue bloqueando", async () => {
-    const id = await criarContato(ORG_A);
+  it("refusal of capture (`declined_at`, the format of `buildContactConsentDenial`) continues to block", async () => {
+    const id = await createContact(ORG);
     await pool.query("update contacts set consent = $1 where id = $2 and organization_id = $3", [
       JSON.stringify(buildContactConsentDenial("form-teste")),
       id,
-      ORG_A,
+      ORG,
     ]);
-    expect(await guardaDoMotor(ORG_A, id)).toEqual({ ok: false, reason: "consent_declined" });
+    expect(await storesOfEngine(ORG, id)).toEqual({ ok: false, reason: "consent_declined" });
   });
 
-  it("o que NÃO é recusa: o default da coluna (ninguém perguntou) e `granted: null` deixam passar", async () => {
-    const padrao = await criarContato(ORG_A);
-    expect((await guardaDoMotor(ORG_A, padrao)).ok).toBe(true);
+  it("what is NOT refusal: the column default (no one asked) and `granted: null` let it pass", async () => {
+    const padrao = await createContact(ORG);
+    expect((await storesOfEngine(ORG, padrao)).ok).toBe(true);
 
-    const nulo = await criarContato(ORG_A, { marketing: { granted: null, granted_at: null } });
-    expect((await guardaDoMotor(ORG_A, nulo)).ok).toBe(true);
+    const nulo = await createContact(ORG, { marketing: { granted: null, granted_at: null } });
+    expect((await storesOfEngine(ORG, nulo)).ok).toBe(true);
   });
 
-  it("a ficha concede de novo (`granted: true`) depois de revogar: a guarda volta a deixar passar", async () => {
-    const id = await criarContato(ORG_A, { marketing: { granted: false, granted_at: null } });
-    expect((await guardaDoMotor(ORG_A, id)).ok).toBe(false);
-    await patchContactHandler(db, ctx(ORG_A), id, {
+  it("the token grants again (`granted: true`) after revoking: the guard lets it pass again", async () => {
+    const id = await createContact(ORG, { marketing: { granted: false, granted_at: null } });
+    expect((await storesOfEngine(ORG, id)).ok).toBe(false);
+    await patchContactHandler(db, ctx(ORG), id, {
       consent: { marketing: { granted: true, granted_at: "2026-11-09T00:00:00Z" } },
     } as never);
-    expect((await guardaDoMotor(ORG_A, id)).ok).toBe(true);
+    expect((await storesOfEngine(ORG, id)).ok).toBe(true);
   });
 
-  it("isolamento entre duas empresas: o motor de A não monta o contato de B, e a revogação em B não toca A", async () => {
-    const deB = await criarContato(ORG_B, { marketing: { granted: false } });
-    expect(await guardaDoMotor(ORG_A, deB)).toEqual({ ok: false, reason: "no_contact" });
+  it("isolation between two companies: the motor of A does not mount the contact of B, and the revocation in B does not touch A", async () => {
+    const ofB = await createContact(ORG_B, { marketing: { granted: false } });
+    expect(await storesOfEngine(ORG, ofB)).toEqual({ ok: false, reason: "no_contact" });
 
-    const deA = await criarContato(ORG_A, { marketing: { granted: true } });
-    await patchContactHandler(db, ctx(ORG_B), deA, { consent: { marketing: { granted: false } } } as never).catch(() => null);
-    expect((await guardaDoMotor(ORG_A, deA)).ok, "a ficha de B não alcança o contato de A").toBe(true);
+    const ofValue = await createContact(ORG, { marketing: { granted: true } });
+    await patchContactHandler(db, ctx(ORG_B), ofValue, { consent: { marketing: { granted: false } } } as never).catch(() => null);
+    expect((await storesOfEngine(ORG, ofValue)).ok, "a ficha de B não alcança o contato de A").toBe(true);
   });
 });

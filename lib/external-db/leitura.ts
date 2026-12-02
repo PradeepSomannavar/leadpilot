@@ -1,4 +1,4 @@
-/** Leitura paginada de uma tabela/view do banco externo. */
+
 import type pg from "pg";
 
 import { consultar } from "./conexao";
@@ -15,17 +15,17 @@ import type { PedidoDeLeitura } from "./types";
 export { LeituraInvalidaError, LIMITE_PADRAO };
 export type { ConsultaMontada };
 
-/** Aspas duplas escapadas: um identificador nunca fecha a aspa por conta própria. */
+
 export function quotarIdentificador(nome: string): string {
   return SINTAXE_POSTGRES.quotar(nome);
 }
 
 export function montarConsulta(
   pedido: PedidoDeLeitura,
-  permitidas: ReadonlySet<string>,
-  opcoes: { limiteMax?: number } = {},
+  allowed: ReadonlySet<string>,
+  options: { limiteMax?: number } = {},
 ): ConsultaMontada {
-  return montarConsultaCom(SINTAXE_POSTGRES, pedido, permitidas, opcoes);
+  return montarConsultaCom(SINTAXE_POSTGRES, pedido, allowed, options);
 }
 
 export interface ResultadoDeLeitura {
@@ -38,15 +38,15 @@ export interface ResultadoDeLeitura {
 export async function lerTabela(
   pool: pg.Pool,
   pedido: PedidoDeLeitura,
-  permitidas: ReadonlySet<string>,
-  opcoes: { limiteMax?: number } = {},
+  allowedLocal: ReadonlySet<string>,
+  optionsLocal: { limiteMax?: number } = {},
 ): Promise<ResultadoDeLeitura> {
-  const { text, values, limite, offset } = montarConsulta(pedido, permitidas, opcoes);
+  const { text, values, limite: limit, offset } = montarConsulta(pedido, allowedLocal, optionsLocal);
   const resultado = await consultar<Record<string, unknown>>(pool, text, values);
   return {
     colunas: resultado.fields.map((f) => f.name),
     linhas: resultado.rows.map((l) => serializarLinha(l, "\\x")),
-    limite,
+    limite: limit,
     offset,
   };
 }

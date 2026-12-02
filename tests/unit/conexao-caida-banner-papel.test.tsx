@@ -21,9 +21,9 @@ const support: NonNullable<AuthUser["support"]> = {
   previous_organization_id: null, expires_at: "2030-01-01T00:00:00Z", name: "Organization",
   locale: "pt-BR", access_mode: "support_readonly", status: "active",
 };
-function view(role: Role, locale: "pt-BR" | "es", who = baseUser, caidas: ConexaoCaida[] = [{ id: "channel", apelido: "Sales", status: "SCAN_QR_CODE" }]) {
+function view(role: Role, locale: "pt-BR" | "es", who = baseUser, falls: ConexaoCaida[] = [{ id: "channel", apelido: "Sales", status: "SCAN_QR_CODE" }]) {
   return <AuthProvider user={who} activeOrg={{ orgId: "org", name: "Organization", role }}>
-    <IdiomaProvider locale={locale}><ConexaoCaidaBanner caidas={caidas} /></IdiomaProvider>
+    <IdiomaProvider locale={locale}><ConexaoCaidaBanner caidas={falls} /></IdiomaProvider>
   </AuthProvider>;
 }
 const copy = {
@@ -31,12 +31,12 @@ const copy = {
   es: { qr: "Scan the QR code", connections: "View connections", help: "Ask an administrator to review the WhatsApp connection.", outage: "no messages come in or go out." },
 };
 
-describe.each(["pt-BR", "es"] as const)("alerta de conexão em %s", locale => {
+describe.each(["pt-BR", "es"] as const)("connection alert on %s", locale => {
   it.each([
     ["admin do tenant", "admin", baseUser],
     ["plataforma fora do suporte", "agent", { ...baseUser, is_platform_admin: true }],
     ["suporte de edição", "admin", { ...baseUser, is_platform_admin: true, support: { ...support, access_mode: "full" } }],
-  ] as const)("%s abre Conexões com a ação adequada ao estado", (_name, role, who) => {
+  ] as const)("%s opens Connections with the appropriate action for the state", (name, role, who) => {
     const mounted = render(view(role, locale, who));
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("Sales");
@@ -51,7 +51,7 @@ describe.each(["pt-BR", "es"] as const)("alerta de conexão em %s", locale => {
     ["gerente", "manager", baseUser],
     ["viewer", "viewer", baseUser],
     ["plataforma em suporte somente leitura com vínculo físico admin", "viewer", { ...baseUser, is_platform_admin: true, support }],
-  ] as const)("%s recebe o alerta e uma orientação, sem CTA proibida", (_name, role, who) => {
+  ] as const)("%s receives the alert and guidance, without prohibited CTA", (name, role, who) => {
     render(view(role, locale, who));
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("Sales");
@@ -60,7 +60,7 @@ describe.each(["pt-BR", "es"] as const)("alerta de conexão em %s", locale => {
     expect(within(alert).getByText(copy[locale].help)).toBeVisible();
   });
 
-  it("retira o alerta quando não há conexão caída", () => {
+  it("removes the alert when there is no dropped connection", () => {
     const mounted = render(view("agent", locale));
     expect(screen.getByRole("alert")).toBeVisible();
     mounted.rerender(view("agent", locale, baseUser, []));

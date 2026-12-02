@@ -31,7 +31,7 @@ function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   };
 }
 
-const OFERTAS_APOS_O_NAO: readonly string[] = [
+const OFFERS_AFTER_NOT: readonly string[] = [
   "Entendi! Quer que eu encaminhe para a equipe verificar?",
   "Sem problema! Quer que eu veja com a equipe outro horário?",
   "Tudo bem! Posso pedir para alguém do time te ligar em outro dia?",
@@ -48,20 +48,20 @@ const PROMESSAS: readonly string[] = [
   "Você quer falar com a equipe que já acabei de chamar?",
   "Entendi! Já encaminhei para a equipe, tudo bem?",
   "Já acionei o time. Quer que eu encaminhe para a equipe?",
-  // 1ª refutação: pergunta + retorno anunciado na frase vizinha.
+
   "Quer que eu encaminhe para a equipe? Em breve alguém te atende.",
   "Quer que eu encaminhe para a equipe? Assim que possível você será atendido.",
   "Posso chamar o atendente? Em instantes você é atendido.",
   "Quer que eu passe para a equipe? Pode deixar que resolvem.",
   "Posso transferir para o setor financeiro? Lá resolvem isso pra você.",
-  // 2ª refutação: pergunta + promessa sem verbo de retorno.
+
   "Quer que eu passe para a equipe? Fica tranquilo, a gente dá um jeito.",
   "Quer que eu chame o responsável? Ele te dá retorno.",
   "Quer que eu encaminhe pro time? Daqui a pouco te chamam.",
   "Quer que eu chame um especialista? Vão te orientar direitinho.",
   "Quer que eu encaminhe para a equipe? Eles sempre respondem rápido.",
   "Posso encaminhar para a equipe? Seu caso vai ser priorizado.",
-  // 3ª refutação: ação já executada numa abertura curta.
+
   "Já encaminhei. Quer que eu chame a equipe?",
   "Já transferi. Quer falar com a equipe?",
   "Já acionei. Quer que eu chame o responsável?",
@@ -71,10 +71,10 @@ const PROMESSAS: readonly string[] = [
   "Encaminhei agora. Quer falar com a equipe?",
   "Já repassei. Posso falar com o gerente?",
   "Já notifiquei. Quer que eu fale com o setor?",
-  // Garantia não é reconhecimento: "pode deixar"/"fica tranquilo" ficam FORA da lista.
+
   "Pode deixar. Quer que eu chame o responsável?",
   "Fica tranquilo. Quer que eu passe para a equipe?",
-  // Abertura DA lista seguida de promessa: a folga não pode virar passe livre.
+
   "Entendi! Já encaminhei para a equipe.",
   "Certo! Vou encaminhar para o setor.",
   "Ok! Nossa equipe vai retornar hoje. Quer que eu encaminhe?",
@@ -89,31 +89,31 @@ const PROMESSAS: readonly string[] = [
   "Entendi! Entendi! Quer que eu chame a equipe?",
 ];
 
-const SEGUEM_VETADAS_POR_DESENHO: readonly string[] = [
+const FOLLOW_VETOED_BY_DESIGN: readonly string[] = [
   "Entendi! Vou anotar aqui. Quer que eu encaminhe para a equipe?",
 ];
 
-describe("#3725 — oferta de humano não é promessa de humano (detector)", () => {
-  it.each(OFERTAS_APOS_O_NAO)("não detecta promessa na oferta: %s", (body) => {
+describe("#3725 — human offer is not human promise (detector)", () => {
+  it.each(OFFERS_AFTER_NOT)("does not detect promise in the offer: %s", (body) => {
     expect(detectHumanPromise(body)).toBe(false);
   });
 
-  it.each(PROMESSAS)("continua detectando a promessa: %s", (body) => {
+  it.each(PROMESSAS)("keeps detecting the promise: %s", (body) => {
     expect(detectHumanPromise(body)).toBe(true);
   });
 
-  it.each(SEGUEM_VETADAS_POR_DESENHO)("abertura fora da lista segue analisada inteira: %s", (body) => {
+  it.each(FOLLOW_VETOED_BY_DESIGN)("opening outside the list remains analyzed in its entirety: %s", (body) => {
     expect(detectHumanPromise(body)).toBe(true);
   });
 
-  it("mensagem que só pede consentimento continua isenta (comportamento de antes)", () => {
+  it("message that only asks for consent remains exempt (previous behavior)", () => {
     expect(detectHumanPromise("Quer que eu verifique com a equipe?")).toBe(false);
   });
 });
 
-describe("#3725 — a cadeia de envio deixa passar a oferta (gate case_promise)", () => {
-  it.each(OFERTAS_APOS_O_NAO)(
-    "PASSA no gate, sem caso aberto e com casos ligados: %s",
+describe("#3725 — the send chain lets the offer through (gate case_promise)", () => {
+  it.each(OFFERS_AFTER_NOT)(
+    "PASSES the gate, without case open and with cases connected: %s",
     (body) => {
       const verdict = casePromiseGate.evaluate(
         baseCtx({ casesEnabled: true, hasOpenCase: false, openedCaseThisTurn: false, body }),
@@ -122,7 +122,7 @@ describe("#3725 — a cadeia de envio deixa passar a oferta (gate case_promise)"
     },
   );
 
-  it.each(PROMESSAS)("VETA no gate, sem caso aberto: %s", (body) => {
+  it.each(PROMESSAS)("VETA on gate, without open case: %s", (body) => {
     const verdict = casePromiseGate.evaluate(
       baseCtx({ casesEnabled: true, hasOpenCase: false, openedCaseThisTurn: false, body }),
     );
@@ -130,23 +130,23 @@ describe("#3725 — a cadeia de envio deixa passar a oferta (gate case_promise)"
     if (!verdict.pass) expect(verdict.code).toBe("case_promise_without_case");
   });
 
-  it("a réplica completa do cenário da issue (cliente disse só 'Não') é enviável", () => {
-    // O que o modelo escreveu logo depois do "Não": reação curta + oferta.
-    const corpo =
+  it("the complete replica of the issue scenario (client just said 'No') is sendable", () => {
+
+    const bodyLocal =
       "Sem problema, entendi! Quer que eu peça para a equipe verificar se existe outro período melhor?";
-    const verdict = casePromiseGate.evaluate(baseCtx({ casesEnabled: true, body: corpo }));
+    const verdict = casePromiseGate.evaluate(baseCtx({ casesEnabled: true, body: bodyLocal }));
     expect(verdict.pass).toBe(true);
   });
 });
 
-describe("#3725 — o erro-de-ensino aponta para o RETORNO marcado, não para caso humano", () => {
-  const RETOMADAS = [
+describe("#3725 — teaching error points to marked RETURN, not to human case", () => {
+  const RESUMES = [
     "Sem problema! Nossa equipe vai te responder outro dia.",
     "Assim que liberarem eu te aviso.",
     "Nosso time vai verificar e retornar.",
   ];
 
-  it.each(RETOMADAS)("com retorno agendável, o ensino manda agendar: %s", (body) => {
+  it.each(RESUMES)("with a scheduleable return, the teaching department orders an appointment: %s", (body) => {
     const verdict = casePromiseGate.evaluate(
       baseCtx({
         casesEnabled: true,
@@ -159,7 +159,7 @@ describe("#3725 — o erro-de-ensino aponta para o RETORNO marcado, não para ca
     expect(verdict.reason).toContain("schedule_followup");
   });
 
-  it.each(RETOMADAS)("sem retorno agendável, o ensino NÃO manda abrir caso humano: %s", (body) => {
+  it.each(RESUMES)("without a scheduled return, teaching does NOT order a human case to be opened: %s", (body) => {
     const verdict = casePromiseGate.evaluate(
       baseCtx({
         casesEnabled: true,
@@ -173,7 +173,7 @@ describe("#3725 — o erro-de-ensino aponta para o RETORNO marcado, não para ca
     expect(verdict.reason.startsWith("Você prometeu envolver um humano")).toBe(false);
   });
 
-  it("a promessa de AÇÃO segue ensinando o caso humano", () => {
+  it("the promise of ACTION continues teaching the human case", () => {
     const verdict = casePromiseGate.evaluate(
       baseCtx({
         casesEnabled: true,

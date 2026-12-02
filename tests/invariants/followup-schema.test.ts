@@ -19,21 +19,21 @@ afterAll(async () => {
   await pool.end();
 });
 
-// ---- Caso 1: RLS 2-tenant isolation ---------------------------------------
 
-const ORG_A = "99999999-0000-4000-8000-000000000001";
+
+const ORG = "99999999-0000-4000-8000-000000000001";
 const ORG_B = "99999999-0000-4000-8000-000000000002";
-const USER_A = "99999999-1111-4000-8000-000000000001";
+const USER = "99999999-1111-4000-8000-000000000001";
 const USER_B = "99999999-1111-4000-8000-000000000002";
-const CONTACT_A = "99999999-2222-4000-8000-000000000001";
+const CONTACT = "99999999-2222-4000-8000-000000000001";
 const CONTACT_B = "99999999-2222-4000-8000-000000000002";
-const VERSION_A = "99999999-3333-4000-8000-000000000001";
+const VERSION = "99999999-3333-4000-8000-000000000001";
 const VERSION_B = "99999999-3333-4000-8000-000000000002";
-const POINTER_A = "99999999-4444-4000-8000-000000000001";
+const POINTER = "99999999-4444-4000-8000-000000000001";
 const POINTER_B = "99999999-4444-4000-8000-000000000002";
-const ENROLLMENT_A = "99999999-5555-4000-8000-000000000001";
+const ENROLLMENT = "99999999-5555-4000-8000-000000000001";
 const ENROLLMENT_B = "99999999-5555-4000-8000-000000000002";
-const EVENT_A = "99999999-6666-4000-8000-000000000001";
+const EVENT = "99999999-6666-4000-8000-000000000001";
 const EVENT_B = "99999999-6666-4000-8000-000000000002";
 
 function seedRlsOrg(
@@ -46,7 +46,7 @@ function seedRlsOrg(
   event: string,
   tag: string,
 ): string {
-  // No real PII: dados sintéticos apenas (LGPD).
+
   return `
     insert into auth.users (id, email) values ('${user}', 'followup-rls-${tag}@invariant.test')
       on conflict (id) do nothing;
@@ -76,7 +76,7 @@ function seedRlsOrg(
 
 beforeAll(() => {
   sql(
-    seedRlsOrg(ORG_A, USER_A, CONTACT_A, VERSION_A, POINTER_A, ENROLLMENT_A, EVENT_A, "a") +
+    seedRlsOrg(ORG, USER, CONTACT, VERSION, POINTER, ENROLLMENT, EVENT, "a") +
       seedRlsOrg(ORG_B, USER_B, CONTACT_B, VERSION_B, POINTER_B, ENROLLMENT_B, EVENT_B, "b"),
   );
 });
@@ -92,7 +92,7 @@ describe("followup schema (0054) — RLS tenant isolation", () => {
   for (const table of FOLLOWUP_TABLES) {
     it(`user of org A reads 0 rows of org B in ${table}`, () => {
       const crossTenant = countAs(
-        USER_A,
+        USER,
         `select count(*) from public.${table} where organization_id = '${ORG_B}';`,
       );
       expect(crossTenant).toBe(0);
@@ -100,15 +100,15 @@ describe("followup schema (0054) — RLS tenant isolation", () => {
 
     it(`user of org A still reads their own org rows in ${table} (positive control)`, () => {
       const ownRows = countAs(
-        USER_A,
-        `select count(*) from public.${table} where organization_id = '${ORG_A}';`,
+        USER,
+        `select count(*) from public.${table} where organization_id = '${ORG}';`,
       );
       expect(ownRows).toBeGreaterThanOrEqual(1);
     });
   }
 });
 
-// ---- Casos 2-5: constraints + concorrência (via pg, precisa de código de erro) --
+
 
 async function seedFlow(org: string): Promise<{ pointerId: string; versionId: string }> {
   const orgTag = `followup-inv-${org}`;
@@ -139,12 +139,12 @@ async function seedContact(org: string): Promise<string> {
 }
 
 const ORG_UNIQUE = "99999999-7777-4000-8000-000000000001";
-const ORG_IDEM = "99999999-7777-4000-8000-000000000002";
+const ORG_SAME = "99999999-7777-4000-8000-000000000002";
 const ORG_CHECK = "99999999-7777-4000-8000-000000000003";
 const ORG_CLAIM = "99999999-7777-4000-8000-000000000004";
 
-describe("followup schema (0054) — unique: 1 enrollment vivo por (pointer, contact)", () => {
-  it("2º enrollment vivo do mesmo (pointer, contact) → 23505; libera após completar o 1º", async () => {
+describe("followup scheme (0054) — unique: 1 live enrollment per (pointer, contact)", () => {
+  it("2nd live enrollment of the same (pointer, contact) → 23505; releases after completing the 1st", async () => {
     const { pointerId, versionId } = await seedFlow(ORG_UNIQUE);
     const contactId = await seedContact(ORG_UNIQUE);
 
@@ -176,35 +176,35 @@ describe("followup schema (0054) — unique: 1 enrollment vivo por (pointer, con
   });
 });
 
-describe("followup schema (0054) — unique: idempotency_key por enrollment", () => {
-  it("2º evento com mesmo (enrollment_id, idempotency_key) → 23505", async () => {
-    const { pointerId, versionId } = await seedFlow(ORG_IDEM);
-    const contactId = await seedContact(ORG_IDEM);
+describe("followup schema (0054) — unique: idempotency_key per enrollment", () => {
+  it("2nd event with same (enrollment_id, idempotency_key) → 23505", async () => {
+    const { pointerId, versionId } = await seedFlow(ORG_SAME);
+    const contactId = await seedContact(ORG_SAME);
     const { rows: enrollment } = await pool.query<{ id: string }>(
       `insert into followup_enrollments (organization_id, pointer_id, version_id, contact_id, current_node_id, status, next_eval_at)
        values ($1, $2, $3, $4, 'start', 'active', now()) returning id`,
-      [ORG_IDEM, pointerId, versionId, contactId],
+      [ORG_SAME, pointerId, versionId, contactId],
     );
     const enrollmentId = enrollment[0]!.id;
 
     await pool.query(
       `insert into followup_enrollment_events (organization_id, enrollment_id, event_type, idempotency_key)
        values ($1, $2, 'node_entered', 'dedupe-key-1')`,
-      [ORG_IDEM, enrollmentId],
+      [ORG_SAME, enrollmentId],
     );
 
     await expect(
       pool.query(
         `insert into followup_enrollment_events (organization_id, enrollment_id, event_type, idempotency_key)
          values ($1, $2, 'node_entered', 'dedupe-key-1')`,
-        [ORG_IDEM, enrollmentId],
+        [ORG_SAME, enrollmentId],
       ),
     ).rejects.toMatchObject({ code: "23505" });
   });
 });
 
-describe("followup schema (0054) — check: active exige next_eval_at", () => {
-  it("enrollment 'active' sem next_eval_at → 23514", async () => {
+describe("followup schema (0054) — check: active requires next_eval_at", () => {
+  it("enrollment 'active' without next_eval_at → 23514", async () => {
     const { pointerId, versionId } = await seedFlow(ORG_CHECK);
     const contactId = await seedContact(ORG_CHECK);
 
@@ -218,12 +218,12 @@ describe("followup schema (0054) — check: active exige next_eval_at", () => {
   });
 });
 
-describe("followup schema (0054) — fn_claim_due_followup_enrollments concorrência", () => {
+describe("followup schema (0054) — fn_claim_due_followup_enrollments competition", () => {
   beforeEach(async () => {
     await isolarFixtureDeFollowup(pool);
   });
 
-  it("2 conexões concorrentes pedindo limit 5 não retornam o mesmo id (união = 5, sem interseção)", async () => {
+  it("2 concurrent connections asking for limit 5 do not return the same id (union = 5, no intersection)", async () => {
     const { pointerId, versionId } = await seedFlow(ORG_CLAIM);
     const contactIds = await Promise.all(Array.from({ length: 5 }, () => seedContact(ORG_CLAIM)));
 
@@ -237,16 +237,16 @@ describe("followup schema (0054) — fn_claim_due_followup_enrollments concorrê
       myIds.add(rows[0]!.id);
     }
 
-    const [resultA, resultB] = await Promise.all([
+    const [result, resultB] = await Promise.all([
       pool.query<{ id: string }>(`select * from fn_claim_due_followup_enrollments($1, $2)`, [5, 300]),
       pool.query<{ id: string }>(`select * from fn_claim_due_followup_enrollments($1, $2)`, [5, 300]),
     ]);
 
-    const idsA = resultA.rows.map((r) => r.id).filter((id) => myIds.has(id));
+    const ids = result.rows.map((r) => r.id).filter((id) => myIds.has(id));
     const idsB = resultB.rows.map((r) => r.id).filter((id) => myIds.has(id));
-    const intersection = idsA.filter((id) => idsB.includes(id));
+    const intersection = ids.filter((id) => idsB.includes(id));
 
     expect(intersection).toHaveLength(0);
-    expect(new Set([...idsA, ...idsB]).size).toBe(5);
+    expect(new Set([...ids, ...idsB]).size).toBe(5);
   });
 });

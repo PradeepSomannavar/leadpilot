@@ -7,10 +7,7 @@ export type DecisaoPreGoLive =
   | { ativo: true; permite: true; motivo: "numero_de_teste" }
   | { ativo: true; permite: false; motivo: "fora_da_lista_de_teste" };
 
-/**
- * Guarda para caminhos proativos que ainda não têm conversa. O gate normal
- * decide sobre uma conversa;
- */
+
 export async function decidirPreGoLiveDoCanalViaSupabase(
   admin: SupabaseClient,
   input: { organizationId: string; channelSessionId: string; contactPhoneNumber: string },

@@ -6,7 +6,7 @@ import { test, expect, type Page } from "./helpers/test";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const AGENTE_PATH = path.join(process.cwd(), ".e2e-agente-mcp.json");
+const AGENT_PATH = path.join(process.cwd(), ".e2e-agente-mcp.json");
 const SAIDA = path.join(process.cwd(), "evidence", "ia-360-w4");
 
 interface Creds {
@@ -24,22 +24,21 @@ async function login(page: Page): Promise<void> {
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
-/** O que a tela mostra quando alguém abre: título, vazio, erro — o que der. */
-async function radiografia(page: Page, rotulo: string): Promise<void> {
+async function radiografia(page: Page, label: string): Promise<void> {
   const h1 = await page
     .getByRole("heading", { level: 1 })
     .first()
     .textContent()
     .catch(() => null);
-  const corpo = (await page.locator("main, body").first().innerText().catch(() => "")) ?? "";
-  const botoes = await page.getByRole("button").allTextContents();
-  console.info(`[QA] ${rotulo} · h1="${(h1 ?? "(sem h1)").trim()}"`);
-  console.info(`[QA] ${rotulo} · botões: ${botoes.filter(Boolean).slice(0, 8).join(" | ") || "(nenhum)"}`);
-  console.info(`[QA] ${rotulo} · primeiros 220 chars: ${corpo.replace(/\s+/g, " ").slice(0, 220)}`);
+  const body = (await page.locator("main, body").first().innerText().catch(() => "")) ?? "";
+  const buttons = await page.getByRole("button").allTextContents();
+  console.info(`[QA] ${label} · h1="${(h1 ?? "(sem h1)").trim()}"`);
+  console.info(`[QA] ${label} · botões: ${buttons.filter(Boolean).slice(0, 8).join(" | ") || "(nenhum)"}`);
+  console.info(`[QA] ${label} · primeiros 220 chars: ${body.replace(/\s+/g, " ").slice(0, 220)}`);
 }
 
-test.describe("QA — as telas da W4 que ninguém abria", () => {
-  test("respostas prontas: o usuário cria uma PELA TELA", async ({ page }) => {
+test.describe("QA — the W4 screens that no one opened", () => {
+  test("ready answers: the user creates one ON THE SCREEN", async ({ page }) => {
     test.setTimeout(180_000);
     fs.mkdirSync(SAIDA, { recursive: true });
     await login(page);
@@ -49,17 +48,15 @@ test.describe("QA — as telas da W4 que ninguém abria", () => {
     await radiografia(page, "/app/templates");
     await page.screenshot({ path: path.join(SAIDA, "qa-tela-templates.png"), fullPage: true });
 
-    // O caminho do leigo: achar o botão de criar sem saber o nome dele.
-    const criar = page
+    const create = page
       .getByRole("button", { name: /nov[ao]|criar|adicionar/i })
       .first();
-    const temBotao = (await criar.count()) > 0;
-    console.info(`[QA] /app/templates · dá para criar pela tela? ${temBotao ? "SIM" : "NÃO"}`);
-    expect(temBotao, "sem caminho de criação, a tela nasce vazia e sem saída").toBe(true);
+    const hasButton = (await create.count()) > 0;
+    console.info(`[QA] /app/templates · dá para criar pela tela? ${hasButton ? "SIM" : "NÃO"}`);
+    expect(hasButton, "sem caminho de criação, a tela nasce vazia e sem saída").toBe(true);
 
-    await criar.click();
+    await create.click();
     const titulo = `Resposta QA ${ts}`;
-    // Os campos, pelo rótulo que o usuário lê — não por testid.
     await page.getByLabel(/t[íi]tulo/i).first().fill(titulo);
     await page.getByLabel(/mensagem|texto|corpo/i).first().fill(
       "Olá {{nome}}, recebemos seu contato e retornamos em breve.",
@@ -70,13 +67,12 @@ test.describe("QA — as telas da W4 que ninguém abria", () => {
     });
 
     await page.getByRole("button", { name: /salvar|criar|adicionar/i }).last().click();
-    // A prova é a resposta aparecer na lista, não o toast sumir.
     await expect(page.getByText(titulo, { exact: false }).first()).toBeVisible({ timeout: 15_000 });
     console.info(`[QA] /app/templates · resposta criada pela interface e visível na lista`);
     await page.screenshot({ path: path.join(SAIDA, "qa-tela-templates-criada.png"), fullPage: true });
   });
 
-  test("settings/templates: o que é essa segunda porta", async ({ page }) => {
+  test("settings/templates: what is this second port", async ({ page }) => {
     test.setTimeout(120_000);
     await login(page);
     await page.goto(`${APP_URL}/app/settings/templates`);
@@ -89,19 +85,18 @@ test.describe("QA — as telas da W4 que ninguém abria", () => {
     });
   });
 
-  test("histórico: o dono consegue achar o que o assistente mudou?", async ({ page }) => {
+  test("history: can the owner find what the assistant changed?", async ({ page }) => {
     test.setTimeout(240_000);
     await login(page);
 
-    // Primeiro faz o assistente mexer em algo, para haver o que procurar.
     execFileSync("npx", ["tsx", "scripts/seed-e2e-agente-mcp.ts"], { stdio: "pipe" });
-    const { bearer } = JSON.parse(fs.readFileSync(AGENTE_PATH, "utf8")) as { bearer: string };
-    const funis = await page.request.get(`${APP_URL}/api/v1/pipelines`);
-    const funilId = ((await funis.json()) as { data?: Array<{ id: string }> }).data?.[0]?.id;
+    const { bearer } = JSON.parse(fs.readFileSync(AGENT_PATH, "utf8")) as { bearer: string };
+    const pipelines = await page.request.get(`${APP_URL}/api/v1/pipelines`);
+    const pipelineId = ((await pipelines.json()) as { data?: Array<{ id: string }> }).data?.[0]?.id;
 
-    console.info(`[QA] funil alvo: ${funilId ?? "(NENHUM — /api/v1/pipelines não devolveu id)"}`);
+    console.info(`[QA] funil alvo: ${pipelineId ?? "(NENHUM — /api/v1/pipelines não devolveu id)"}`);
 
-    const criacao = await page.request.post(`${APP_URL}/api/mcp`, {
+    const creation = await page.request.post(`${APP_URL}/api/mcp`, {
       headers: { authorization: `Bearer ${bearer}`, accept: "application/json, text/event-stream" },
       data: {
         jsonrpc: "2.0",
@@ -109,28 +104,26 @@ test.describe("QA — as telas da W4 que ninguém abria", () => {
         method: "tools/call",
         params: {
           name: "crm_create_stage",
-          arguments: { pipeline_id: funilId, name: `Etapa QA audit ${ts}` },
+          arguments: { pipeline_id: pipelineId, name: `Etapa QA audit ${ts}` },
         },
       },
     });
-    const corpoMcp = await criacao.text();
-    console.info(`[QA] assistente criou etapa → HTTP ${criacao.status()}`);
-    console.info(`[QA] corpo da resposta MCP: ${corpoMcp.replace(/\s+/g, " ").slice(0, 500)}`);
+    const bodyMcp = await creation.text();
+    console.info(`[QA] assistente criou etapa → HTTP ${creation.status()}`);
+    console.info(`[QA] corpo da resposta MCP: ${bodyMcp.replace(/\s+/g, " ").slice(0, 500)}`);
 
     await page.goto(`${APP_URL}/app/audit`);
     await page.waitForLoadState("networkidle");
     await radiografia(page, "/app/audit");
     await page.screenshot({ path: path.join(SAIDA, "qa-tela-audit.png"), fullPage: true });
 
-    // A promessa do selo é "ver o que mudou". Um dono que clicou nele chega aqui
-    // e procura pela etapa que o assistente acabou de criar. Ele acha?
-    const corpo = await page.locator("body").innerText();
-    const achaAcao = corpo.includes("pipeline.stage_created");
-    const achaNome = corpo.includes(`Etapa QA audit ${ts}`);
-    console.info(`[QA] /app/audit · encontra a AÇÃO (pipeline.stage_created)? ${achaAcao ? "SIM" : "NÃO"}`);
-    console.info(`[QA] /app/audit · encontra O QUE MUDOU (nome da etapa)? ${achaNome ? "SIM" : "NÃO"}`);
+    const body = await page.locator("body").innerText();
+    const thinksAction = body.includes("pipeline.stage_created");
+    const thinksName = body.includes(`Etapa QA audit ${ts}`);
+    console.info(`[QA] /app/audit · encontra a AÇÃO (pipeline.stage_created)? ${thinksAction ? "SIM" : "NÃO"}`);
+    console.info(`[QA] /app/audit · encontra O QUE MUDOU (nome da etapa)? ${thinksName ? "SIM" : "NÃO"}`);
     console.info(
-      `[QA] /app/audit · a linha diz que foi o ASSISTENTE? ${/assistente|ai_agent|agente/i.test(corpo) ? "SIM" : "NÃO"}`,
+      `[QA] /app/audit · a linha diz que foi o ASSISTENTE? ${/assistente|ai_agent|agente/i.test(body) ? "SIM" : "NÃO"}`,
     );
   });
 });

@@ -69,10 +69,10 @@ export const GRUPO_NO_RODAPE: NavGroupId = "organizacao";
 /** A PORTA SOBE AO MENU LATERAL? — a regra, num lugar só. */
 export function sobeAoMenuLateral(
   d: Pick<NavMetadata, "sidebar" | "group">,
-  temEscolhaExplicita: boolean,
+  hasChoiceExplicit: boolean,
 ): boolean {
-  const grupo = NAV_GROUPS.find((g) => g.id === d.group);
-  return !!d.sidebar || (!grupo?.hub && temEscolhaExplicita);
+  const group = NAV_GROUPS.find((g) => g.id === d.group);
+  return !!d.sidebar || (!group?.hub && hasChoiceExplicit);
 }
 
 /** Como `minRole` foi escolhido — medido tela a tela, não estimado: */

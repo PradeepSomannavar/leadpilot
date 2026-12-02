@@ -1,5 +1,4 @@
-/** O motivo do fim de uma chamada, em linguagem de gente. */
-const MOTIVOS: Record<string, string> = {
+const REASONS: Record<string, string> = {
   user_ended: 'The caller hung up before anyone answered.',
   declined: 'The call was declined.',
   rejected: 'The call was declined.',
@@ -12,11 +11,10 @@ const MOTIVOS: Record<string, string> = {
   unknown: 'The call ended without WhatsApp reporting the reason.',
 };
 
-/** Frase em português para o `end_reason` cru do upstream. */
-export function motivoDaChamadaEmPortugues(motivo: string | null | undefined): string {
-  const cru = (motivo ?? '').trim();
-  if (!cru) return MOTIVOS['unknown']!;
-  const conhecido = MOTIVOS[cru.toLowerCase()];
-  if (conhecido) return conhecido;
-  return `The call ended for a reason we don't know how to translate yet (${cru}).`;
+export function motivoDaChamadaEmPortugues(reason: string | null | undefined): string {
+  const raw = (reason ?? '').trim();
+  if (!raw) return REASONS['unknown']!;
+  const known = REASONS[raw.toLowerCase()];
+  if (known) return known;
+  return `The call ended for a reason we don't know how to translate yet (${raw}).`;
 }

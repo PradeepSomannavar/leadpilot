@@ -28,7 +28,7 @@ const KIND_LABELS: Record<GuardrailKind, string> = {
   contact_flag: "Contact flag",
 };
 
-function defaultForKind(kind: GuardrailKind, t: (texto: string) => string = (texto) => texto): GuardrailItem {
+function defaultForKind(kind: GuardrailKind, t: (text: string) => string = (textLocal) => textLocal): GuardrailItem {
   switch (kind) {
     case "regex_output_block":
       return {

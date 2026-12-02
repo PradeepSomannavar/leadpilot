@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RolagemDeChegada } from "./rolagem-de-chegada";
 
-const rolagem = vi.fn();
+const scroll = vi.fn();
 
 beforeEach(() => {
-  rolagem.mockReset();
-  window.HTMLElement.prototype.scrollIntoView = rolagem;
+  scroll.mockReset();
+  window.HTMLElement.prototype.scrollIntoView = scroll;
   window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia;
   Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
 });
@@ -15,52 +15,52 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function alvo(id: string) {
+function target(id: string) {
   const el = document.createElement("button");
   el.id = id;
   document.body.appendChild(el);
   return el;
 }
 
-describe("RolagemDeChegada", () => {
-  it("espera a leitura de cima terminar antes de rolar", () => {
-    alvo("cases_enabled");
-    const aoTerminar = vi.fn();
+describe("Arrival scrolling", () => {
+  it("Waits for the upper read to finish before scrolling", () => {
+    target("cases_enabled");
+    const onFinish = vi.fn();
     const { rerender } = render(
-      <RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando aoTerminar={aoTerminar} />,
+      <RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando aoTerminar={onFinish} />,
     );
-    expect(rolagem).not.toHaveBeenCalled();
-    rerender(<RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={aoTerminar} />);
-    expect(rolagem).toHaveBeenCalledTimes(1);
-    expect(rolagem).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
-    expect(aoTerminar).toHaveBeenCalledTimes(1);
+    expect(scroll).not.toHaveBeenCalled();
+    rerender(<RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={onFinish} />);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    expect(onFinish).toHaveBeenCalledTimes(1);
   });
 
-  it("espera o alvo aparecer no DOM", async () => {
-    const aoTerminar = vi.fn();
-    render(<RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={aoTerminar} />);
-    expect(rolagem).not.toHaveBeenCalled();
+  it("Waits for the target to appear in DOM", async () => {
+    const onFinishLocal = vi.fn();
+    render(<RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={onFinishLocal} />);
+    expect(scroll).not.toHaveBeenCalled();
     await act(async () => {
-      alvo("cases_enabled");
+      target("cases_enabled");
       await Promise.resolve();
     });
-    expect(rolagem).toHaveBeenCalledTimes(1);
-    expect(aoTerminar).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(onFinishLocal).toHaveBeenCalledTimes(1);
   });
 
-  it("não rola por cima de quem rolou enquanto carregava, mas sai de cena", () => {
-    alvo("cases_enabled");
+  it("Does not override user scrolling during loading but leaves the scene", () => {
+    target("cases_enabled");
     Object.defineProperty(window, "scrollY", { value: 300, configurable: true });
-    const aoTerminar = vi.fn();
-    render(<RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={aoTerminar} />);
-    expect(rolagem).not.toHaveBeenCalled();
-    expect(aoTerminar).toHaveBeenCalledTimes(1);
+    const onFinishLocal2 = vi.fn();
+    render(<RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={onFinishLocal2} />);
+    expect(scroll).not.toHaveBeenCalled();
+    expect(onFinishLocal2).toHaveBeenCalledTimes(1);
   });
 
-  it("respeita quem pediu menos movimento", () => {
-    alvo("cases_enabled");
+  it("Respects reduced motion", () => {
+    target("cases_enabled");
     window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
     render(<RolagemDeChegada ancora="cases_enabled" scrollY={0} esperando={false} aoTerminar={vi.fn()} />);
-    expect(rolagem).toHaveBeenCalledWith({ behavior: "auto", block: "start" });
+    expect(scroll).toHaveBeenCalledWith({ behavior: "auto", block: "start" });
   });
 });

@@ -5,40 +5,40 @@ import { gerarSenhaProvisoria, podeCriarPessoaComSenha } from "@/lib/auth/criar-
 
 type Admin = Parameters<typeof podeCriarPessoaComSenha>[1];
 
-const comEmpresas = (count: number | null, error: unknown = null) =>
+const withCompanies = (count: number | null, error: unknown = null) =>
   ({ from: () => ({ select: async () => ({ count, error }) }) }) as unknown as Admin;
 
-const adminDeEmpresa = { is_platform_admin: false, platform_admin_scope: null };
+const companyAdmin = { is_platform_admin: false, platform_admin_scope: null };
 
 describe("gerarSenhaProvisoria", () => {
-  it("toda senha gerada passa pela régua da recuperação e não se repete", () => {
-    const senhas = Array.from({ length: 500 }, gerarSenhaProvisoria);
-    for (const s of senhas) {
+  it("every generated password passes recovery validation and is unique", () => {
+    const passwords = Array.from({ length: 500 }, gerarSenhaProvisoria);
+    for (const s of passwords) {
       expect(senhaForteSchema.safeParse(s).success).toBe(true);
       expect(s).toMatch(/^[A-HJ-NP-Za-hj-km-np-z2-9]{4}(-[A-HJ-NP-Za-hj-km-np-z2-9]{4}){2}$/);
     }
-    expect(new Set(senhas).size).toBe(senhas.length);
+    expect(new Set(passwords).size).toBe(passwords.length);
   });
 });
 
 describe("podeCriarPessoaComSenha (doc 310 A)", () => {
-  it("admin de empresa: só numa instalação de uma empresa", async () => {
-    expect(await podeCriarPessoaComSenha(adminDeEmpresa, comEmpresas(1))).toBe(true);
-    expect(await podeCriarPessoaComSenha(adminDeEmpresa, comEmpresas(2))).toBe(false);
+  it("company admin: only on a single-company installation", async () => {
+    expect(await podeCriarPessoaComSenha(companyAdmin, withCompanies(1))).toBe(true);
+    expect(await podeCriarPessoaComSenha(companyAdmin, withCompanies(2))).toBe(false);
   });
 
-  it("dono da instalação (scope full, fora de acompanhamento) com várias empresas", async () => {
-    const dono = { is_platform_admin: true, platform_admin_scope: "full" as const };
-    expect(await podeCriarPessoaComSenha(dono, comEmpresas(9))).toBe(true);
+  it("installation owner (full scope, outside support mode) with multiple companies", async () => {
+    const owner = { is_platform_admin: true, platform_admin_scope: "full" as const };
+    expect(await podeCriarPessoaComSenha(owner, withCompanies(9))).toBe(true);
     expect(
-      await podeCriarPessoaComSenha({ ...dono, support: { status: "active" } as never }, comEmpresas(9)),
+      await podeCriarPessoaComSenha({ ...owner, support: { status: "active" } as never }, withCompanies(9)),
     ).toBe(false);
     expect(
-      await podeCriarPessoaComSenha({ ...dono, platform_admin_scope: "support_readonly" }, comEmpresas(9)),
+      await podeCriarPessoaComSenha({ ...owner, platform_admin_scope: "support_readonly" }, withCompanies(9)),
     ).toBe(false);
   });
 
-  it("leitura que falha fecha a porta", async () => {
-    expect(await podeCriarPessoaComSenha(adminDeEmpresa, comEmpresas(null, { code: "XX000" }))).toBe(false);
+  it("a failed read closes the door", async () => {
+    expect(await podeCriarPessoaComSenha(companyAdmin, withCompanies(null, { code: "XX000" }))).toBe(false);
   });
 });

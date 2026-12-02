@@ -37,8 +37,8 @@ function msg(over: Partial<Message> = {}): Message {
   };
 }
 
-describe("MessageBubble — links no corpo (#4576)", () => {
-  it("1. URL com https vira âncora que abre em nova aba com rel seguro", () => {
+describe("MessageBubble — links in the body (#4576)", () => {
+  it("1. An https URL becomes an anchor opening a new tab with safe rel", () => {
     const url = "https://www.domtravel.com.br/orcamento?viagem=recife";
     render(<MessageBubble message={msg({ body: `Segue o orçamento: ${url}` })} />);
 
@@ -47,11 +47,10 @@ describe("MessageBubble — links no corpo (#4576)", () => {
     expect(link).toHaveAttribute("target", "_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
     expect(link.getAttribute("rel")).toContain("noreferrer");
-    // O texto em volta continua na bolha, sem reescrita.
     expect(screen.getByText(/Segue o orçamento/)).toBeInTheDocument();
   });
 
-  it("2. URL sem protocolo (www.) vira âncora para https://", () => {
+  it("2. A URL without a protocol (www.) becomes an anchor to https://", () => {
     render(<MessageBubble message={msg({ body: "O site é www.domtravel.com.br hoje" })} />);
 
     const link = screen.getByRole("link", { name: "www.domtravel.com.br" });
@@ -60,7 +59,7 @@ describe("MessageBubble — links no corpo (#4576)", () => {
     expect(link.getAttribute("rel")).toContain("noopener");
   });
 
-  it("3. javascript: NÃO vira link — fica texto", () => {
+  it("3. javascript: does NOT become a link — remains text", () => {
     const { container } = render(
       <MessageBubble message={msg({ body: "clique javascript:alert(1) agora" })} />,
     );
@@ -73,16 +72,16 @@ describe("MessageBubble — links no corpo (#4576)", () => {
     );
   });
 
-  it("4. mensagem sem URL continua texto puro, com quebras e espaços intactos", () => {
-    const corpo = "Bom dia,\n  volto às 14h.\n\nObrigado!";
-    const { container } = render(<MessageBubble message={msg({ body: corpo })} />);
+  it("4. A message without URLs stays plain text with newlines and spaces intact", () => {
+    const bodyLocal = "Bom dia,\n  volto às 14h.\n\nObrigado!";
+    const { container } = render(<MessageBubble message={msg({ body: bodyLocal })} />);
 
     expect(screen.queryAllByRole("link")).toHaveLength(0);
-    const paragrafo = container.querySelector("p.whitespace-pre-wrap");
-    expect(paragrafo?.textContent).toBe(corpo);
+    const paragraph = container.querySelector("p.whitespace-pre-wrap");
+    expect(paragraph?.textContent).toBe(bodyLocal);
   });
 
-  it("5. legenda da mensagem com mídia também tem link clicável", () => {
+  it("5. A media-message caption also has clickable links", () => {
     render(
       <MessageBubble
         message={msg({
@@ -100,7 +99,7 @@ describe("MessageBubble — links no corpo (#4576)", () => {
     expect(link).toHaveAttribute("target", "_blank");
   });
 
-  it("6. HTML no corpo sai como texto — nada é injetado na bolha", () => {
+  it("6. HTML in the body renders as text — nothing is injected into the bubble", () => {
     const { container } = render(
       <MessageBubble message={msg({ body: "<b>negrito</b> e <script>x</script>" })} />,
     );
@@ -110,23 +109,21 @@ describe("MessageBubble — links no corpo (#4576)", () => {
     expect(screen.getByText(/<b>negrito<\/b> e <script>x<\/script>/)).toBeInTheDocument();
   });
 
-  it("7. endereço na citação clicável sai como texto: link dentro do botão é controle aninhado", () => {
+  it("7. An address in a clickable quote stays text because a link inside a button is a nested control", () => {
     const url = "https://www.domtravel.com.br/orcamento";
-    const citada = msg({ id: "orig", body: `veja ${url}` });
-    const resposta = msg({ id: "m2", body: "ok", reply_to_message_id: "orig" });
+    const quoted = msg({ id: "orig", body: `veja ${url}` });
+    const response = msg({ id: "m2", body: "ok", reply_to_message_id: "orig" });
 
     const { unmount } = render(
-      <MessageBubble message={resposta} citada={citada} onIrParaCitada={() => {}} />,
+      <MessageBubble message={response} citada={quoted} onIrParaCitada={() => {}} />,
     );
-    const botao = screen.getByRole("button", { name: "Go to the quoted message" });
-    expect(botao.querySelector("a")).toBeNull();
-    expect(botao).toHaveTextContent(url);
-    // O nome é a ação; o trecho citado chega ao leitor de tela como descrição.
-    expect(botao).toHaveAccessibleDescription(expect.stringContaining(url));
+    const button = screen.getByRole("button", { name: "Go to the quoted message" });
+    expect(button.querySelector("a")).toBeNull();
+    expect(button).toHaveTextContent(url);
+    expect(button).toHaveAccessibleDescription(expect.stringContaining(url));
     unmount();
 
-    // Sem para onde ir, a citação não é botão e o endereço continua link (#4582).
-    render(<MessageBubble message={resposta} citada={citada} />);
+    render(<MessageBubble message={response} citada={quoted} />);
     expect(screen.queryByRole("button", { name: "Go to the quoted message" })).toBeNull();
     expect(screen.getByRole("link", { name: url })).toHaveAttribute("href", url);
   });

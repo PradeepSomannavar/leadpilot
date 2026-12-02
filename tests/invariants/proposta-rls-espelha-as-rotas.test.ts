@@ -2,15 +2,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_CONTACT_1, GOV_MANAGER, GOV_ORG, GOV_VIEWER, seedGov, sql } from "./gov-helpers";
 
-const RASCUNHO = "cccccccc-9999-4000-8000-00000000c001";
-const ENVIADA = "cccccccc-9999-4000-8000-00000000c002";
-const DESCARTE = "cccccccc-9999-4000-8000-00000000c003";
-const ITEM_RASCUNHO = "cccccccc-9999-4000-8000-00000000c011";
-const ITEM_ENVIADA = "cccccccc-9999-4000-8000-00000000c012";
-const CRIADA = "cccccccc-9999-4000-8000-00000000c021";
+const DRAFT = "cccccccc-9999-4000-8000-00000000c001";
+const SENT = "cccccccc-9999-4000-8000-00000000c002";
+const DISCARD = "cccccccc-9999-4000-8000-00000000c003";
+const ITEM_DRAFT = "cccccccc-9999-4000-8000-00000000c011";
+const ITEM_SENT = "cccccccc-9999-4000-8000-00000000c012";
+const CREATED = "cccccccc-9999-4000-8000-00000000c021";
 
-/** Linhas afetadas, ou "negado" quando a RLS ou o gatilho recusam. */
-function como(userId: string, dml: string): number | "negado" {
+
+function how(userId: string, dml: string): number | "negado" {
   try {
     const out = sql(`
       set role authenticated;
@@ -32,82 +32,82 @@ function status(id: string): string {
 beforeAll(() => {
   seedGov();
   sql(`
-    delete from public.crm_proposals where id in ('${RASCUNHO}', '${ENVIADA}', '${DESCARTE}', '${CRIADA}');
+    delete from public.crm_proposals where id in ('${DRAFT}', '${SENT}', '${DISCARD}', '${CREATED}');
     insert into public.crm_proposals (id, organization_id, contact_id, titulo, status, numero, ano, sent_at, pdf_path)
     values
-      ('${RASCUNHO}', '${GOV_ORG}', '${GOV_CONTACT_1}', 'rascunho', 'rascunho', null, null, null, null),
-      ('${ENVIADA}', '${GOV_ORG}', '${GOV_CONTACT_1}', 'enviada', 'enviada', 9001, 2026, now(), '${GOV_ORG}/${ENVIADA}.pdf'),
-      ('${DESCARTE}', '${GOV_ORG}', '${GOV_CONTACT_1}', 'para descartar', 'rascunho', null, null, null, null);
+      ('${DRAFT}', '${GOV_ORG}', '${GOV_CONTACT_1}', 'rascunho', 'rascunho', null, null, null, null),
+      ('${SENT}', '${GOV_ORG}', '${GOV_CONTACT_1}', 'enviada', 'enviada', 9001, 2026, now(), '${GOV_ORG}/${SENT}.pdf'),
+      ('${DISCARD}', '${GOV_ORG}', '${GOV_CONTACT_1}', 'para descartar', 'rascunho', null, null, null, null);
     insert into public.crm_proposal_items (id, proposal_id, organization_id, descricao, quantidade, preco_unitario_cents, position)
     values
-      ('${ITEM_RASCUNHO}', '${RASCUNHO}', '${GOV_ORG}', 'item', 1, 1000, 1000),
-      ('${ITEM_ENVIADA}', '${ENVIADA}', '${GOV_ORG}', 'item', 1, 1000, 1000);
+      ('${ITEM_DRAFT}', '${DRAFT}', '${GOV_ORG}', 'item', 1, 1000, 1000),
+      ('${ITEM_SENT}', '${SENT}', '${GOV_ORG}', 'item', 1, 1000, 1000);
   `);
 });
 
-describe("proposta enviada: nenhuma sessão apaga nem reescreve", () => {
-  it("⭐ agent não apaga a proposta enviada", () => {
-    expect(como(GOV_AGENT_A, `delete from public.crm_proposals where id = '${ENVIADA}'`)).toBe(0);
-    expect(status(ENVIADA)).toBe("enviada");
+describe("proposal sent: no session deletes or rewrites", () => {
+  it("⭐ agent does not delete the proposal sent", () => {
+    expect(how(GOV_AGENT_A, `delete from public.crm_proposals where id = '${SENT}'`)).toBe(0);
+    expect(status(SENT)).toBe("enviada");
   });
 
-  it("⭐ agent não devolve a enviada para rascunho nem mexe no valor dela", () => {
-    expect(como(GOV_AGENT_A, `update public.crm_proposals set status = 'rascunho' where id = '${ENVIADA}'`)).toBe("negado");
-    expect(como(GOV_AGENT_A, `update public.crm_proposals set total_cents = 1 where id = '${ENVIADA}'`)).toBe("negado");
+  it("⭐ agent does not return the draft or change its value", () => {
+    expect(how(GOV_AGENT_A, `update public.crm_proposals set status = 'rascunho' where id = '${SENT}'`)).toBe("negado");
+    expect(how(GOV_AGENT_A, `update public.crm_proposals set total_cents = 1 where id = '${SENT}'`)).toBe("negado");
   });
 
-  it("⭐ agent não mexe no item de uma proposta enviada", () => {
-    expect(como(GOV_AGENT_A, `update public.crm_proposal_items set preco_unitario_cents = 1 where id = '${ITEM_ENVIADA}'`)).toBe(0);
-    expect(como(GOV_AGENT_A, `delete from public.crm_proposal_items where id = '${ITEM_ENVIADA}'`)).toBe(0);
+  it("⭐ agent does not change the item in a submitted proposal", () => {
+    expect(how(GOV_AGENT_A, `update public.crm_proposal_items set preco_unitario_cents = 1 where id = '${ITEM_SENT}'`)).toBe(0);
+    expect(how(GOV_AGENT_A, `delete from public.crm_proposal_items where id = '${ITEM_SENT}'`)).toBe(0);
   });
 
-  it("agent DECIDE a enviada (a rota /decide é agent) — controle positivo", () => {
+  it("agent DECIDES the sent one (the /decide route is agent) — positive control", () => {
     expect(
-      como(GOV_AGENT_A, `update public.crm_proposals set status = 'aceita', decided_at = now() where id = '${ENVIADA}'`),
+      how(GOV_AGENT_A, `update public.crm_proposals set status = 'aceita', decided_at = now() where id = '${SENT}'`),
     ).toBe(1);
-    sql(`update public.crm_proposals set status = 'enviada', decided_at = null where id = '${ENVIADA}';`);
+    sql(`update public.crm_proposals set status = 'enviada', decided_at = null where id = '${SENT}';`);
   });
 });
 
-describe("rascunho: agent edita, só o servidor envia, só manager descarta", () => {
-  it("agent edita o rascunho e os itens dele — controle positivo", () => {
-    expect(como(GOV_AGENT_A, `update public.crm_proposals set titulo = 'editado' where id = '${RASCUNHO}'`)).toBe(1);
-    expect(como(GOV_AGENT_A, `update public.crm_proposal_items set quantidade = 2 where id = '${ITEM_RASCUNHO}'`)).toBe(1);
+describe("draft: agent edits, only the server sends, only the manager discards", () => {
+  it("agent edits the draft and its items — positive control", () => {
+    expect(how(GOV_AGENT_A, `update public.crm_proposals set titulo = 'editado' where id = '${DRAFT}'`)).toBe(1);
+    expect(how(GOV_AGENT_A, `update public.crm_proposal_items set quantidade = 2 where id = '${ITEM_DRAFT}'`)).toBe(1);
   });
 
-  it("⭐ agent não marca o rascunho como aceito nem como enviado, nem numera", () => {
-    expect(como(GOV_AGENT_A, `update public.crm_proposals set status = 'aceita' where id = '${RASCUNHO}'`)).toBe("negado");
-    expect(como(GOV_AGENT_A, `update public.crm_proposals set status = 'enviada' where id = '${RASCUNHO}'`)).toBe("negado");
-    expect(como(GOV_AGENT_A, `update public.crm_proposals set numero = 1, ano = 2026 where id = '${RASCUNHO}'`)).toBe("negado");
-    expect(status(RASCUNHO)).toBe("rascunho");
+  it("⭐ agent does not mark the draft as accepted or sent, nor does it number it", () => {
+    expect(how(GOV_AGENT_A, `update public.crm_proposals set status = 'aceita' where id = '${DRAFT}'`)).toBe("negado");
+    expect(how(GOV_AGENT_A, `update public.crm_proposals set status = 'enviada' where id = '${DRAFT}'`)).toBe("negado");
+    expect(how(GOV_AGENT_A, `update public.crm_proposals set numero = 1, ano = 2026 where id = '${DRAFT}'`)).toBe("negado");
+    expect(status(DRAFT)).toBe("rascunho");
   });
 
-  it("⭐ descartar é de manager (a rota DELETE exige manager): agent não cancela nem apaga", () => {
-    expect(como(GOV_AGENT_A, `update public.crm_proposals set status = 'cancelada' where id = '${DESCARTE}'`)).toBe("negado");
-    expect(como(GOV_AGENT_A, `delete from public.crm_proposals where id = '${DESCARTE}'`)).toBe(0);
-    expect(como(GOV_MANAGER, `update public.crm_proposals set status = 'cancelada' where id = '${DESCARTE}'`)).toBe(1);
+  it("⭐ discarding is a manager's task (the DELETE route requires a manager): agent does not cancel or delete", () => {
+    expect(how(GOV_AGENT_A, `update public.crm_proposals set status = 'cancelada' where id = '${DISCARD}'`)).toBe("negado");
+    expect(how(GOV_AGENT_A, `delete from public.crm_proposals where id = '${DISCARD}'`)).toBe(0);
+    expect(how(GOV_MANAGER, `update public.crm_proposals set status = 'cancelada' where id = '${DISCARD}'`)).toBe(1);
   });
 
-  it("viewer não escreve nada", () => {
-    expect(como(GOV_VIEWER, `update public.crm_proposals set titulo = 'x' where id = '${RASCUNHO}'`)).toBe(0);
+  it("viewer doesn't write anything", () => {
+    expect(how(GOV_VIEWER, `update public.crm_proposals set titulo = 'x' where id = '${DRAFT}'`)).toBe(0);
   });
 });
 
-describe("criar: só rascunho, sem nada do envio", () => {
-  it("⭐ agent não cria proposta já enviada nem com arquivo apontado", () => {
+describe("create: just draft, without sending anything", () => {
+  it("⭐ agent does not create a proposal that has already been sent or has a file indicated", () => {
     expect(
-      como(GOV_AGENT_A, `insert into public.crm_proposals (organization_id, titulo, status) values ('${GOV_ORG}', 'x', 'enviada')`),
+      how(GOV_AGENT_A, `insert into public.crm_proposals (organization_id, titulo, status) values ('${GOV_ORG}', 'x', 'enviada')`),
     ).toBe("negado");
-    // pdf_path é o que a anonimização põe na fila de expurgo: aceitar um
-    // caminho da sessão seria deixá-la apontar o expurgo para o arquivo alheio.
+
+
     expect(
-      como(GOV_AGENT_A, `insert into public.crm_proposals (organization_id, titulo, pdf_path) values ('${GOV_ORG}', 'x', 'outra-org/p.pdf')`),
+      how(GOV_AGENT_A, `insert into public.crm_proposals (organization_id, titulo, pdf_path) values ('${GOV_ORG}', 'x', 'outra-org/p.pdf')`),
     ).toBe("negado");
   });
 
-  it("agent cria rascunho (a rota POST é agent) — controle positivo", () => {
+  it("agent creates draft (POST route is agent) — positive control", () => {
     expect(
-      como(GOV_AGENT_A, `insert into public.crm_proposals (id, organization_id, titulo) values ('${CRIADA}', '${GOV_ORG}', 'novo')`),
+      how(GOV_AGENT_A, `insert into public.crm_proposals (id, organization_id, titulo) values ('${CREATED}', '${GOV_ORG}', 'novo')`),
     ).toBe(1);
   });
 });

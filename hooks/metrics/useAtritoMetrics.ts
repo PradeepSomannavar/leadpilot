@@ -6,26 +6,22 @@ import type { AtritoRaw, Par } from "@/lib/metrics/atrito";
 export interface AtritoMetrics {
   window: { from: string; to: string };
   escopo: AtritoRaw["escopo"];
-  /** Pares eficiência/dano — nunca uma lista solta de números (doutrina §3.3). */
   pares: Par[];
-  /** A régua em vigor + o default, para a tela dizer de onde o número veio. */
   regua: { abandono_horas: number; default: number };
   componentes: { cliente: AtritoRaw["cliente"]; empresa: AtritoRaw["empresa"] };
 }
 
-/** Muda a régua do abandono (manager+). Invalida o índice inteiro: */
 export function useSalvarReguaAbandono() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (abandono_horas: number) =>
+    mutationFn: async (abandonment_hours: number) =>
       apiClient.patch<{ data: { abandono_horas: number } }>("/api/v1/metrics/atrito", {
-        abandono_horas,
+        abandono_horas: abandonment_hours,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["metrics", "atrito"] }),
   });
 }
 
-/** Spec 17 — o Índice de Atrito. Mede o propósito, não a atividade. */
 export function useAtritoMetrics() {
   return useQuery({
     queryKey: ["metrics", "atrito"],

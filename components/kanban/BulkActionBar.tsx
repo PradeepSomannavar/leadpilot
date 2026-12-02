@@ -36,12 +36,7 @@ interface BulkActionBarProps {
   selectedIds: string[];
   stages: Stage[];
   pipelineId: string;
-  /**
-   * Como ESTE funil chama o que está nos cards. Vem de `crm_pipelines.vocabulary`
-   * — é o pilar que faz o mesmo código servir e-commerce, clínica e imobiliária …
-   */
   vocabulary?: PipelineVocabulary | null;
-  /** Tags dos leads do quadro — sem isto o menu só oferecia "nova tag" (#852). */
   tagsExistentes: string[];
   onClear: () => void;
 }
@@ -51,7 +46,7 @@ export function BulkActionBar({
   stages,
   pipelineId,
   vocabulary,
-  tagsExistentes,
+  tagsExistentes: tagsExisting,
   onClear,
 }: BulkActionBarProps) {
   const t = useT();
@@ -62,41 +57,37 @@ export function BulkActionBar({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [loseOpen, setLoseOpen] = useState(false);
   const [tagInput, setTagInput] = useState("");
-  // D10: só olha propostas quando a confirmação de excluir abre, e no máximo
-  // 50 negócios (o mesmo teto que a rota em lote já aplica por chamada) — um …
-  const [algumTemProposta, setAlgumTemProposta] = useState(false);
+  const [anyHasProposal, setAnyHasProposal] = useState(false);
   useEffect(() => {
     if (!confirmDelete || selectedIds.length === 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setAlgumTemProposta(false);
+      setAnyHasProposal(false);
       return;
     }
-    let cancelado = false;
+    let canceled = false;
     Promise.all(
       selectedIds.slice(0, 50).map((id) =>
         apiClient.get<{ data: Array<{ status: string }> }>(`/api/v1/proposals?lead_id=${id}`),
       ),
     )
-      .then((respostas) => {
-        if (cancelado) return;
-        setAlgumTemProposta(
-          respostas.some((r) => r.data.some((p) => p.status !== "rascunho" && p.status !== "cancelada")),
+      .then((responses) => {
+        if (canceled) return;
+        setAnyHasProposal(
+          responses.some((r) => r.data.some((p) => p.status !== "rascunho" && p.status !== "cancelada")),
         );
       })
       .catch(() => {
-        if (!cancelado) setAlgumTemProposta(false);
+        if (!canceled) setAnyHasProposal(false);
       });
     return () => {
-      cancelado = true;
+      canceled = true;
     };
   }, [confirmDelete, selectedIds]);
 
-  // Reatribuir dono em lote é ≥manager NA ROTA (spec 04 §6.5). Sem este gate a
-  // barra oferecia "Atribuir a…" para um `agent`, que clicava e recebia 403 …
-  const podeAtribuir = Boolean(
+  const canAssign = Boolean(
     user.is_platform_admin || (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager),
   );
-  const { data: members } = useAssignableMembers(podeAtribuir);
+  const { data: members } = useAssignableMembers(canAssign);
 
   // Esc to clear selection
   useEffect(() => {
@@ -110,9 +101,7 @@ export function BulkActionBar({
 
   if (selectedIds.length === 0) return null;
 
-  // O substantivo do funil só entra no SINGULAR. Plural de palavra livre é
-  // heurística que erra ("Negociação" → "Negociaçãos"), e a contagem já diz …
-  const rotuloDaContagem =
+  const labelOfCount =
     selectedIds.length === 1
       ? `1 ${t(vocab.deal)} ${t("selected")}`
       : `${selectedIds.length} ${t("selected")}`;
@@ -122,8 +111,6 @@ export function BulkActionBar({
       {
         action: "move",
         lead_ids: selectedIds,
-        // Sem `position_in_stage`: um escalar não posiciona N cards sem
-        // empatá-los, e empate quebra o `midpoint()` do arrasto
         params: { stage_id: stageId },
       },
       { onSuccess: () => onClear() },
@@ -151,8 +138,8 @@ export function BulkActionBar({
     );
   };
 
-  const runTagAdd = (escolhida?: string) => {
-    const tag = (escolhida ?? tagInput).trim();
+  const runTagAdd = (chosen?: string) => {
+    const tag = (chosen ?? tagInput).trim();
     if (!tag) return;
     bulk.mutate(
       { action: "tag", lead_ids: selectedIds, params: { add: [tag] } },
@@ -177,16 +164,14 @@ export function BulkActionBar({
     );
   };
 
-  // F2 (#2484): "Marcar como perdido" em lote = mover para a etapa de PERDA do
-  // funil com UM motivo único, pela `leads/bulk` que já decide o motivo (#917 …
-  const etapaDePerda = stages.find((s) => s.is_lost) ?? null;
+  const stageOfLoss = stages.find((s) => s.is_lost) ?? null;
 
-  const runLose = async (motivo: string) => {
-    if (!etapaDePerda) return;
+  const runLose = async (reason: string) => {
+    if (!stageOfLoss) return;
     const res = await bulk.mutateAsync({
       action: "move",
       lead_ids: selectedIds,
-      params: { stage_id: etapaDePerda.id, lost_reason: motivo },
+      params: { stage_id: stageOfLoss.id, lost_reason: reason },
     });
     const n = res.data.updated_count;
     toast.success(`${n} ${t(n > 1 ? "marked as lost." : "marked as lost.")}`);
@@ -195,17 +180,11 @@ export function BulkActionBar({
 
   return (
     <>
-      {/* `w-fit` sozinho não tinha teto: seis itens (rótulo + 5 ações) numa
-          linha só passavam da largura da tela em qualquer smartphone e essa
-          barra `sticky` virava scroll horizontal da PÁGINA inteira — a barra
-          é `mx-auto`, então o excesso ficava invisível dos dois lados, não só
-          cortado. `max-w-[calc(100vw-2rem)]` + `flex-wrap` deixam a barra
-          quebrar em linhas em vez de vazar. */}
       <div
         data-lote-selecionados={selectedIds.length}
         className="sticky bottom-4 z-30 mx-auto flex w-fit max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 shadow-md"
       >
-        <span className="text-sm font-medium">{rotuloDaContagem}</span>
+        <span className="text-sm font-medium">{labelOfCount}</span>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -224,11 +203,7 @@ export function BulkActionBar({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Extraído do PR #418 (@clinicacentrodosorrisosc-code): a lista de
-            atendentes. Antes só dava para atribuir a SI MESMO, e "redistribuir
-            a carteira" — o caso que faz a ação em lote existir — era o único
-            que a barra não atendia. */}
-        {podeAtribuir && (
+        {canAssign && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm" variant="outline" disabled={bulk.isPending}>
@@ -266,8 +241,6 @@ export function BulkActionBar({
                 placeholder={t("new tag")}
                 className="h-8 w-40"
                 onKeyDown={(e) => {
-                  // ⚠️ O MENU DO RADIX FAZ TYPEAHEAD A CADA TECLA DE UM
-                  // CARACTERE dentro do conteúdo — sem exceção para `<input>` …
                   if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
                     e.stopPropagation();
                   }
@@ -281,7 +254,7 @@ export function BulkActionBar({
                 {t("Add")}
               </Button>
             </div>
-            {filtrarEtiquetas(tagsExistentes, tagInput)
+            {filtrarEtiquetas(tagsExisting, tagInput)
               .slice(0, 10)
               .map((tag) => (
                 <DropdownMenuItem key={tag} onClick={() => runTagAdd(tag)}>
@@ -292,7 +265,7 @@ export function BulkActionBar({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {etapaDePerda && (
+        {stageOfLoss && (
           <Button
             size="sm"
             variant="outline"
@@ -327,7 +300,7 @@ export function BulkActionBar({
             </DialogTitle>
             <DialogDescription>
               {t("This action removes what's selected. It can't be undone.")}
-              {algumTemProposta && (
+              {anyHasProposal && (
                 <> {t("Proposals already sent stay available in Proposals.")}</>
               )}
             </DialogDescription>
@@ -343,12 +316,7 @@ export function BulkActionBar({
         </DialogContent>
       </Dialog>
 
-      {/* F2 (#2484): o MESMO diálogo de motivo do card, reusado — em modo lote
-          ele entrega o motivo escolhido ao `runLose`, que escreve pela
-          `leads/bulk`. Motivo é obrigatório (o diálogo já barra o "Confirmar"
-          sem motivo) e a escrita respeita organização/permissão de cada item na
-          rota. Só monta quando há etapa de perda (mesmo gate do gatilho). */}
-      {etapaDePerda && (
+      {stageOfLoss && (
         <LoseLeadDialog
           open={loseOpen}
           onOpenChange={setLoseOpen}

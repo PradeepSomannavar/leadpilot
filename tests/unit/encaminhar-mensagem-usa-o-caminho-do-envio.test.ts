@@ -3,19 +3,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-const { enviado } = vi.hoisted(() => ({ enviado: vi.fn() }));
+const { enviado: sent } = vi.hoisted(() => ({ enviado: vi.fn() }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({
-  sendMessageHandler: enviado,
+  sendMessageHandler: sent,
   listMessagesHandler: vi.fn(),
 }));
 
 import { ApiError } from "@/lib/api/types";
 import { encaminharMensagem, motivoParaNaoEncaminhar } from "@/lib/inbox/encaminhar-mensagem";
 const ORG = "11111111-1111-4111-8111-111111111111";
-const ORIGEM_ID = "22222222-2222-4222-8222-222222222222";
-const ORIGEM_CONV = "33333333-3333-4333-8333-333333333333";
-const DESTINO_CONV = "44444444-4444-4444-8444-444444444444";
-const SESSAO = "55555555-5555-4555-8555-555555555555";
+const ORIGIN_ID = "22222222-2222-4222-8222-222222222222";
+const ORIGIN_CONV = "33333333-3333-4333-8333-333333333333";
+const DESTINATION_CONV = "44444444-4444-4444-8444-444444444444";
+const SESSION = "55555555-5555-4555-8555-555555555555";
 
 const ctx: HandlerCtx = {
   organization_id: ORG,
@@ -24,8 +24,8 @@ const ctx: HandlerCtx = {
   idioma: "en",
 };
 
-/** A linha devolvida pelo envio dublado: carrega a conversa que recebeu. */
-function mensagemEnviada(conversationId: string, body: string | null) {
+
+function messageSent(conversationId: string, body: string | null) {
   return {
     id: "mensagem-nova",
     organization_id: ORG,
@@ -37,51 +37,51 @@ function mensagemEnviada(conversationId: string, body: string | null) {
   };
 }
 
-interface Cenario {
+interface Scenario {
   origem?: Record<string, unknown> | null;
   destino?: Record<string, unknown> | null;
   sessao?: Record<string, unknown> | null;
 }
 
-function fakeSupabase(cenario: Cenario) {
-  const escritas: Array<{ tabela: string; operacao: string }> = [];
-  const linhas: Record<string, unknown> = {
-    messages: cenario.origem === undefined ? origemValida() : cenario.origem,
+function fakeSupabase(scenario: Scenario) {
+  const writes: Array<{ tabela: string; operacao: string }> = [];
+  const rows: Record<string, unknown> = {
+    messages: scenario.origem === undefined ? originValidates() : scenario.origem,
     conversations:
-      cenario.destino === undefined ? { id: DESTINO_CONV, channel_session_id: SESSAO } : cenario.destino,
-    channel_sessions: cenario.sessao === undefined ? { id: SESSAO, metadata: {} } : cenario.sessao,
+      scenario.destino === undefined ? { id: DESTINATION_CONV, channel_session_id: SESSION } : scenario.destino,
+    channel_sessions: scenario.sessao === undefined ? { id: SESSION, metadata: {} } : scenario.sessao,
   };
 
   const client = {
-    from(tabela: string) {
+    from(table: string) {
       const builder = {
         select: () => builder,
         eq: () => builder,
-        maybeSingle: async () => ({ data: linhas[tabela] ?? null, error: null }),
+        maybeSingle: async () => ({ data: rows[table] ?? null, error: null }),
         insert: () => {
-          escritas.push({ tabela, operacao: "insert" });
+          writes.push({ tabela: table, operacao: "insert" });
           return builder;
         },
         update: () => {
-          escritas.push({ tabela, operacao: "update" });
+          writes.push({ tabela: table, operacao: "update" });
           return builder;
         },
         delete: () => {
-          escritas.push({ tabela, operacao: "delete" });
+          writes.push({ tabela: table, operacao: "delete" });
           return builder;
         },
       };
       return builder;
     },
   };
-  return { supabase: client as unknown as SupabaseClient, escritas };
+  return { supabase: client as unknown as SupabaseClient, escritas: writes };
 }
 
-function origemValida(extra: Record<string, unknown> = {}) {
+function originValidates(extra: Record<string, unknown> = {}) {
   return {
-    id: ORIGEM_ID,
+    id: ORIGIN_ID,
     organization_id: ORG,
-    conversation_id: ORIGEM_CONV,
+    conversation_id: ORIGIN_CONV,
     type: "text",
     body: "Segue o orçamento combinado.",
     media_url: null,
@@ -96,97 +96,97 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("encaminhar mensagem — mesmo caminho de envio do Inbox", () => {
-  it("(a) leva o conteúdo para a conversa escolhida pelo sendMessageHandler", async () => {
-    enviado.mockImplementation(async (_sb: unknown, _ctx: unknown, input: { conversation_id: string; body?: string }) =>
-      mensagemEnviada(input.conversation_id, input.body ?? null),
+describe("forward message — same sending path as Inbox", () => {
+  it("(a) takes the content to the conversation chosen by sendMessageHandler", async () => {
+    sent.mockImplementation(async (sb: unknown, ctxLocal: unknown, input: { conversation_id: string; body?: string }) =>
+      messageSent(input.conversation_id, input.body ?? null),
     );
     const { supabase } = fakeSupabase({});
 
-    const resultado = await encaminharMensagem(supabase, ctx, {
-      messageId: ORIGEM_ID,
-      conversationIdDestino: DESTINO_CONV,
+    const result = await encaminharMensagem(supabase, ctx, {
+      messageId: ORIGIN_ID,
+      conversationIdDestino: DESTINATION_CONV,
       via: "session",
     });
 
-    expect(enviado).toHaveBeenCalledTimes(1);
-    const [sbRecebido, ctxRecebido, input] = enviado.mock.calls[0] as [
+    expect(sent).toHaveBeenCalledTimes(1);
+    const [sbReceived, ctxReceived, input] = sent.mock.calls[0] as [
       unknown,
       HandlerCtx,
       { conversation_id: string; body?: string; metadata?: Record<string, unknown> },
     ];
-    // O caminho é o MESMO objeto de banco e o MESMO ctx da rota de envio.
-    expect(sbRecebido).toBe(supabase);
-    expect(ctxRecebido.organization_id).toBe(ORG);
-    // O conteúdo original viaja; o destino é a conversa ESCOLHIDA, não a de origem.
-    expect(input.conversation_id).toBe(DESTINO_CONV);
-    expect(input.conversation_id).not.toBe(ORIGEM_CONV);
+
+    expect(sbReceived).toBe(supabase);
+    expect(ctxReceived.organization_id).toBe(ORG);
+
+    expect(input.conversation_id).toBe(DESTINATION_CONV);
+    expect(input.conversation_id).not.toBe(ORIGIN_CONV);
     expect(input.body).toBe("Segue o orçamento combinado.");
-    expect(input.metadata?.forwarded_from_message_id).toBe(ORIGEM_ID);
-    // E a linha devolvida é a que o envio criou no destino.
-    expect(resultado.conversation_id).toBe(DESTINO_CONV);
+    expect(input.metadata?.forwarded_from_message_id).toBe(ORIGIN_ID);
+
+    expect(result.conversation_id).toBe(DESTINATION_CONV);
   });
 
-  it("(b) não escreve na mensagem de origem — só a lê", async () => {
-    enviado.mockImplementation(async (_sb: unknown, _ctx: unknown, input: { conversation_id: string; body?: string }) =>
-      mensagemEnviada(input.conversation_id, input.body ?? null),
+  it("(b) does not write to the source message — only reads it", async () => {
+    sent.mockImplementation(async (sb: unknown, ctxLocal: unknown, input: { conversation_id: string; body?: string }) =>
+      messageSent(input.conversation_id, input.body ?? null),
     );
-    const origem = origemValida();
-    const { supabase, escritas } = fakeSupabase({ origem });
+    const origin = originValidates();
+    const { supabase, escritas: writes } = fakeSupabase({ origem: origin });
 
     await encaminharMensagem(supabase, ctx, {
-      messageId: ORIGEM_ID,
-      conversationIdDestino: DESTINO_CONV,
+      messageId: ORIGIN_ID,
+      conversationIdDestino: DESTINATION_CONV,
       via: "session",
     });
 
-    // Nenhum insert/update/delete em tabela nenhuma passou por este caminho:
-    // a origem continua exatamente como estava.
-    expect(escritas).toEqual([]);
-    expect(origem.body).toBe("Segue o orçamento combinado.");
+
+
+    expect(writes).toEqual([]);
+    expect(origin.body).toBe("Segue o orçamento combinado.");
   });
 
-  it("(c) destino sem conversa válida recusa com motivo, sem enviar", async () => {
+  it("(c) destination without valid conversation refuses with reason, without sending", async () => {
     const { supabase } = fakeSupabase({ destino: null });
 
     await expect(
-      encaminharMensagem(supabase, ctx, { messageId: ORIGEM_ID, conversationIdDestino: DESTINO_CONV, via: "session" }),
+      encaminharMensagem(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" }),
     ).rejects.toMatchObject({ status: 422, code: "destino_invalido" });
-    expect(enviado).not.toHaveBeenCalled();
+    expect(sent).not.toHaveBeenCalled();
   });
 
-  it("(c) destino sem canal de envio recusa com motivo, sem enviar", async () => {
-    const { supabase } = fakeSupabase({ destino: { id: DESTINO_CONV, channel_session_id: null } });
+  it("(c) destination without shipping channel refuses with reason, without sending", async () => {
+    const { supabase } = fakeSupabase({ destino: { id: DESTINATION_CONV, channel_session_id: null } });
 
     await expect(
-      encaminharMensagem(supabase, ctx, { messageId: ORIGEM_ID, conversationIdDestino: DESTINO_CONV, via: "session" }),
+      encaminharMensagem(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" }),
     ).rejects.toMatchObject({ status: 422, code: "destino_sem_canal" });
-    expect(enviado).not.toHaveBeenCalled();
+    expect(sent).not.toHaveBeenCalled();
   });
 
-  it("(c) canal do destino desativado recusa com motivo, sem enviar", async () => {
-    const { supabase } = fakeSupabase({ sessao: { id: SESSAO, metadata: { disabled: true } } });
+  it("(c) destination channel deactivated refuses with reason, without sending", async () => {
+    const { supabase } = fakeSupabase({ sessao: { id: SESSION, metadata: { disabled: true } } });
 
     await expect(
-      encaminharMensagem(supabase, ctx, { messageId: ORIGEM_ID, conversationIdDestino: DESTINO_CONV, via: "session" }),
+      encaminharMensagem(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" }),
     ).rejects.toMatchObject({ status: 422, code: "canal_desativado" });
-    expect(enviado).not.toHaveBeenCalled();
+    expect(sent).not.toHaveBeenCalled();
   });
 
-  it("mensagem apagada não é encaminhada — recusa antes de tocar o destino", async () => {
-    const { supabase } = fakeSupabase({ origem: origemValida({ revoked_at: new Date().toISOString() }) });
+  it("Deleted message is not forwarded — declines before reaching destination", async () => {
+    const { supabase } = fakeSupabase({ origem: originValidates({ revoked_at: new Date().toISOString() }) });
 
     await expect(
-      encaminharMensagem(supabase, ctx, { messageId: ORIGEM_ID, conversationIdDestino: DESTINO_CONV, via: "session" }),
+      encaminharMensagem(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" }),
     ).rejects.toMatchObject({ status: 422, code: "nao_encaminhavel" });
-    expect(enviado).not.toHaveBeenCalled();
+    expect(sent).not.toHaveBeenCalled();
   });
 
-  it("a recusa é um ApiError com mensagem legível, nunca um silêncio", async () => {
+  it("refusal is an ApiError with readable message, never silence", async () => {
     const { supabase } = fakeSupabase({ destino: null });
     let capturado: unknown;
     try {
-      await encaminharMensagem(supabase, ctx, { messageId: ORIGEM_ID, conversationIdDestino: DESTINO_CONV, via: "session" });
+      await encaminharMensagem(supabase, ctx, { messageId: ORIGIN_ID, conversationIdDestino: DESTINATION_CONV, via: "session" });
     } catch (err) {
       capturado = err;
     }
@@ -195,23 +195,23 @@ describe("encaminhar mensagem — mesmo caminho de envio do Inbox", () => {
   });
 });
 
-describe("motivoParaNaoEncaminhar — a régua da origem", () => {
-  it("mídia só no Storage, sem URL e sem texto, NÃO tem impedimento", () => {
-    const motivo = motivoParaNaoEncaminhar({
-      ...origemValida({ body: null, media_url: null }),
-      media_storage_path: `${ORG}/${ORIGEM_CONV}/foto.jpg`,
+describe("reasonToNotForward — the origin ruler", () => {
+  it("media only in Storage, without URL and without text, there is NO impediment", () => {
+    const reason = motivoParaNaoEncaminhar({
+      ...originValidates({ body: null, media_url: null }),
+      media_storage_path: `${ORG}/${ORIGIN_CONV}/foto.jpg`,
     });
-    expect(motivo).toBeNull();
+    expect(reason).toBeNull();
   });
 
-  it("texto puro não tem impedimento", () => {
-    expect(motivoParaNaoEncaminhar(origemValida())).toBeNull();
+  it("plain text has no impediment", () => {
+    expect(motivoParaNaoEncaminhar(originValidates())).toBeNull();
   });
 
-  it("sem texto e sem mídia nenhuma: sem_conteudo", () => {
-    const motivo = motivoParaNaoEncaminhar(
-      origemValida({ body: null, media_url: null, media_storage_path: null }),
+  it("without text and without any media: sem_conteudo", () => {
+    const reason = motivoParaNaoEncaminhar(
+      originValidates({ body: null, media_url: null, media_storage_path: null }),
     );
-    expect(motivo).toBe("sem_conteudo");
+    expect(reason).toBe("sem_conteudo");
   });
 });

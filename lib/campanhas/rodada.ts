@@ -1,7 +1,4 @@
-/**
- * Uma RODADA de campanha: no máximo um envio por NÚMERO, e só se o ritmo
- * permitir.
- */
+
 import { randomUUID } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -35,18 +32,18 @@ import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { TEXTO_DA_EXCLUSAO } from "./tipos";
 
 export interface ResultadoDaRodada {
-  /** Mensagens que saíram de fato. */
+
   enviadas: number;
-  /** Destinatários marcados como excluídos nesta rodada (veto revalidado). */
+
   pulados: number;
-  /** Campanhas que terminaram. */
+
   concluidas: number;
-  /** Campanhas agendadas que viraram `running` porque a hora chegou. */
+
   promovidas: number;
   detalhe: string;
 }
 
-const VAZIA: ResultadoDaRodada = {
+const EMPTY: ResultadoDaRodada = {
   enviadas: 0,
   pulados: 0,
   concluidas: 0,
@@ -54,39 +51,33 @@ const VAZIA: ResultadoDaRodada = {
   detalhe: "nada_a_fazer",
 };
 
-/** Teto de números atendidos por rodada — a rodada é de um minuto, não de um dia. */
+
 export const NUMEROS_POR_RODADA = 10;
 
-/**
- * Campanhas por PÁGINA da varredura — o mesmo 3× o teto de números que a janela
- * única lia de uma vez.
- */
+
 export const CAMPANHAS_POR_PAGINA = NUMEROS_POR_RODADA * 3;
 
-/**
- * Orçamento de varredura: páginas lidas por rodada, no máximo, quando as
- * anteriores não preenchem o teto de números.
- */
+
 export const PAGINAS_POR_RODADA = 10;
 
-/** O CURSOR ENTRE TIQUES (#4495, a segunda metade). */
-const CONSUMIDOR_DO_CURSOR = "campanha:rodada";
-/** `epoch` + uuid zero = "começa do início": é o default da tabela e o que se grava ao fechar a volta. */
-const CURSOR_DO_COMECO = "1970-01-01T00:00:00.000Z";
-const ID_DO_COMECO = "00000000-0000-0000-0000-000000000000";
 
-interface CursorDaVarredura {
+const CURSOR_CONSUMER = "campanha:rodada";
+
+const INITIAL_CURSOR = "1970-01-01T00:00:00.000Z";
+const INITIAL_ID = "00000000-0000-0000-0000-000000000000";
+
+interface ScanCursor {
   startedAt: string;
   id: string;
 }
 
-/** Teto de agendadas promovidas por rodada: a sobra vira `running` no minuto seguinte. */
-const PROMOVIDAS_POR_RODADA = 100;
 
-interface CampanhaRow {
+const PROMOTED_PER_RUN = 100;
+
+interface CampaignRow {
   id: string;
   organization_id: string;
-  /** O número PRINCIPAL. O pool efetivo inclui os vinculados (migration 0377). */
+
   channel_session_id: string;
   name: string;
   message_body: string | null;
@@ -96,39 +87,36 @@ interface CampanhaRow {
   janela_fim_hora: number | null;
   teto_diario: number | null;
   teto_horario: number | null;
-  /** Migration 0710: `template` = modelo aprovado pelo número oficial. */
+
   message_mode: string;
   provider_template_name: string | null;
   provider_template_language: string | null;
-  /** Migration 0711: `rapida` = rajada na rodada (só com modelo); `gradual` = uma por rodada. */
+
   velocidade: string;
-  /** Migration 0712: com `velocidade = transmissao`, as origens das variáveis e o id no provedor. */
+
   provider_template_variables: unknown;
   provider_broadcast_id: string | null;
-  /** Migration 0765: texto sai em balões, um por parágrafo. Modelo nunca se divide. */
+
   split_messages: boolean;
   started_at: string | null;
   paused_at: string | null;
 }
 
-const COLUNAS_DA_CAMPANHA =
+const CAMPAIGN_COLUMNS =
   "id, organization_id, channel_session_id, name, message_body, content_version, " +
   "intervalo_segundos, janela_inicio_hora, janela_fim_hora, teto_diario, teto_horario, " +
   "message_mode, provider_template_name, provider_template_language, velocidade, started_at, paused_at, " +
   "provider_template_variables, provider_broadcast_id, split_messages";
 
-/**
- * O status da organização embutido com `!inner` no `select`, e filtrado na
- * própria consulta (`organizations.status`):
- */
-const COLUNAS_DA_CAMPANHA_COM_EMBED = `${COLUNAS_DA_CAMPANHA}, organizations:organization_id!inner(status)`;
 
-/** De onde a varredura deste tique começa. `null` = da campanha mais antiga. */
-async function lerCursorDaVarredura(admin: SupabaseClient): Promise<CursorDaVarredura | null> {
+const CAMPAIGN_COLUMNS_WITH_EMBED = `${CAMPAIGN_COLUMNS}, organizations:organization_id!inner(status)`;
+
+
+async function readCursorOfScan(admin: SupabaseClient): Promise<ScanCursor | null> {
   const { data, error } = await admin
     .from("watchdog_cursors")
     .select("last_created_at, last_event_id")
-    .eq("consumer", CONSUMIDOR_DO_CURSOR)
+    .eq("consumer", CURSOR_CONSUMER)
     .maybeSingle();
   if (error) {
     logger.warn("[campanha] cursor da varredura não pôde ser lido; varrendo desde a mais antiga", {
@@ -136,24 +124,24 @@ async function lerCursorDaVarredura(admin: SupabaseClient): Promise<CursorDaVarr
     });
     return null;
   }
-  const linha = data as { last_created_at?: string | null; last_event_id?: string | null } | null;
-  if (!linha?.last_created_at || !linha.last_event_id) return null;
-  // `epoch` é o "começa do início": default da coluna e o que se grava ao fechar
-  // a volta. Comparar por data, e não por string:
-  if (new Date(linha.last_created_at).getTime() <= 0) return null;
-  return { startedAt: linha.last_created_at, id: linha.last_event_id };
+  const row = data as { last_created_at?: string | null; last_event_id?: string | null } | null;
+  if (!row?.last_created_at || !row.last_event_id) return null;
+
+
+  if (new Date(row.last_created_at).getTime() <= 0) return null;
+  return { startedAt: row.last_created_at, id: row.last_event_id };
 }
 
-/** Grava (ou apaga, com `null`) o cursor entre tiques. Nunca lança: é memória, não efeito. */
-async function gravarCursorDaVarredura(
+
+async function storeCursorOfScan(
   admin: SupabaseClient,
-  cursor: CursorDaVarredura | null,
+  cursor: ScanCursor | null,
 ): Promise<void> {
   const { error } = await admin.from("watchdog_cursors").upsert(
     {
-      consumer: CONSUMIDOR_DO_CURSOR,
-      last_created_at: cursor?.startedAt ?? CURSOR_DO_COMECO,
-      last_event_id: cursor?.id ?? ID_DO_COMECO,
+      consumer: CURSOR_CONSUMER,
+      last_created_at: cursor?.startedAt ?? INITIAL_CURSOR,
+      last_event_id: cursor?.id ?? INITIAL_ID,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "consumer" },
@@ -167,145 +155,142 @@ async function gravarCursorDaVarredura(
 
 export async function rodarUmaRodadaDeCampanha(
   admin: SupabaseClient,
-  agora: Date = new Date(),
+  now: Date = new Date(),
 ): Promise<ResultadoDaRodada> {
-  // Organização que não OPERA (suspensa, redigida ou arquivada) não dispara
-  // campanha: disparo em massa custa ao dono da instalação e sai para fora.
-  const promovidas = await promoverAgendadas(admin, agora);
 
-  // A leitura era `order(started_at asc).limit(30)`, e a decisão `ocupaONumero`
-  // vinha DEPOIS do corte.
-  const principaisOcupados = new Set<string>();
-  const numerosQueFalaram = new Set<string>();
-  const total: ResultadoDaRodada = { ...VAZIA, promovidas, detalhe: "" };
-  const detalhes: string[] = [];
 
-  const cursorLido = await lerCursorDaVarredura(admin);
-  let cursor: CursorDaVarredura | null = cursorLido;
-  let paginas = 0;
-  let ultimaPaginaCheia = false;
+  const promoted = await promoteScheduled(admin, now);
 
-  while (paginas < PAGINAS_POR_RODADA) {
-    let consulta = admin
+
+
+  const busyPrimaries = new Set<string>();
+  const numbersThatSpoke = new Set<string>();
+  const total: ResultadoDaRodada = { ...EMPTY, promovidas: promoted, detalhe: "" };
+  const details: string[] = [];
+
+  const cursorRead = await readCursorOfScan(admin);
+  let cursor: ScanCursor | null = cursorRead;
+  let pages = 0;
+  let lastFullPage = false;
+
+  while (pages < PAGINAS_POR_RODADA) {
+    let query = admin
       .from("campaigns")
-      .select(COLUNAS_DA_CAMPANHA_COM_EMBED)
+      .select(CAMPAIGN_COLUMNS_WITH_EMBED)
       .eq("status", "running")
       .eq("organizations.status", STATUS_OPERANTE)
       .order("started_at", { ascending: true })
       .order("id", { ascending: true })
       .limit(CAMPANHAS_POR_PAGINA);
     if (cursor) {
-      consulta = consulta.or(
+      query = query.or(
         `started_at.gt.${cursor.startedAt},and(started_at.eq.${cursor.startedAt},id.gt.${cursor.id})`,
       );
     }
-    const { data: campanhas, error: falhaDaBusca } = await consulta;
-    if (falhaDaBusca) {
-      // Sem isto a falha virava "nada_a_fazer": indistinguível de rodada vazia.
-      logger.warn("[campanha] busca das campanhas em andamento falhou", { motivo: falhaDaBusca.message });
-      return { ...VAZIA, promovidas, detalhe: "busca_falhou" };
+    const { data: campaigns, error: failureOfSearch } = await query;
+    if (failureOfSearch) {
+
+      logger.warn("[campanha] busca das campanhas em andamento falhou", { motivo: failureOfSearch.message });
+      return { ...EMPTY, promovidas: promoted, detalhe: "busca_falhou" };
     }
-    // `as unknown as`: a lista de colunas é montada por concatenação, e o tipo
-    // gerado do PostgREST só sabe inferir literal — o mesmo caminho que …
-    const linhas = (campanhas ?? []) as unknown as Array<
-      CampanhaRow & { organizations?: { status?: string | null } | Array<{ status?: string | null }> | null }
+
+
+    const rows = (campaigns ?? []) as unknown as Array<
+      CampaignRow & { organizations?: { status?: string | null } | Array<{ status?: string | null }> | null }
     >;
-    if (linhas.length === 0) {
-      // Fim provado por página VAZIA — o mesmo critério de `lib/supabase/pagina.ts`.
-      // Página curta não serve:
-      ultimaPaginaCheia = false;
+    if (rows.length === 0) {
+
+
+      lastFullPage = false;
       break;
     }
-    paginas += 1;
-    ultimaPaginaCheia = linhas.length === CAMPANHAS_POR_PAGINA;
-    const ultimaDaLinha = linhas[linhas.length - 1];
-    cursor = ultimaDaLinha?.started_at ? { startedAt: ultimaDaLinha.started_at, id: ultimaDaLinha.id } : null;
+    pages += 1;
+    lastFullPage = rows.length === CAMPANHAS_POR_PAGINA;
+    const lastOfRow = rows[rows.length - 1];
+    cursor = lastOfRow?.started_at ? { startedAt: lastOfRow.started_at, id: lastOfRow.id } : null;
 
-    // ponytail: o `ehOperante` aqui é cinto — o banco já cortou; ele só segura o
-    // dia em que alguém tirar o filtro da consulta.
-    const emExecucao = linhas.filter((campanha) => ehOperante(statusDaOrgEmbutida(campanha.organizations)));
 
-    for (const campanha of emExecucao) {
-      // Um número, uma mensagem por rodada. A campanha mais antiga do número ganha
-      // a vez: sem isso, a última criada poderia monopolizar a fila para sempre.
-      if (principaisOcupados.has(campanha.channel_session_id)) continue;
-      // O teto conta os principais, não a união com `numerosQueFalaram`:
-      if (principaisOcupados.size >= NUMEROS_POR_RODADA) break;
+
+    const running = rows.filter((campaign) => ehOperante(statusDaOrgEmbutida(campaign.organizations)));
+
+    for (const campaign of running) {
+
+
+      if (busyPrimaries.has(campaign.channel_session_id)) continue;
+
+      if (busyPrimaries.size >= NUMEROS_POR_RODADA) break;
 
       try {
-        const r = emTransmissao(campanha)
-          ? await rodarCampanhaEmTransmissao(admin, campanha, agora)
-          : emRajada(campanha)
-            ? await rodarCampanhaEmRajada(admin, campanha, numerosQueFalaram)
-            : await rodarUmaCampanha(admin, campanha, agora, numerosQueFalaram);
+        const r = broadcasting(campaign)
+          ? await rodarCampanhaEmTransmissao(admin, campaign, now)
+          : burstMode(campaign)
+            ? await runCampaignAtBurst(admin, campaign, numbersThatSpoke)
+            : await runOneCampaign(admin, campaign, now, numbersThatSpoke);
         total.enviadas += r.enviadas;
         total.pulados += r.pulados;
         total.concluidas += r.concluidas;
-        detalhes.push(`${campanha.id.slice(0, 8)}:${r.detalhe}`);
-        if (ocupaONumero(r)) principaisOcupados.add(campanha.channel_session_id);
-        // O número que FALOU nesta rodada, que no rodízio pode não ser o principal
-        // (#3112):
-        for (const numero of numerosQueAFalaUsou(r)) numerosQueFalaram.add(numero);
+        details.push(`${campaign.id.slice(0, 8)}:${r.detalhe}`);
+        if (ocupaONumero(r)) busyPrimaries.add(campaign.channel_session_id);
+
+
+        for (const number of numbersUsedInSpeech(r)) numbersThatSpoke.add(number);
       } catch (err) {
-        const motivo = err instanceof Error ? err.message : String(err);
-        logger.warn("[campanha] rodada falhou", { campanha: campanha.id, motivo });
-        detalhes.push(`${campanha.id.slice(0, 8)}:erro`);
-        principaisOcupados.add(campanha.channel_session_id);
+        const reason = err instanceof Error ? err.message : String(err);
+        logger.warn("[campanha] rodada falhou", { campanha: campaign.id, motivo: reason });
+        details.push(`${campaign.id.slice(0, 8)}:erro`);
+        busyPrimaries.add(campaign.channel_session_id);
       }
     }
 
-    if (principaisOcupados.size >= NUMEROS_POR_RODADA) break;
-    // Sem `started_at` não há chave para a página seguinte: o cursor não anda, e
-    // insistir devolveria as mesmas linhas.
+    if (busyPrimaries.size >= NUMEROS_POR_RODADA) break;
+
+
     if (!cursor) break;
   }
 
-  const parouNoOrcamento =
-    paginas >= PAGINAS_POR_RODADA && ultimaPaginaCheia && principaisOcupados.size < NUMEROS_POR_RODADA;
+  const stoppedInBudget =
+    pages >= PAGINAS_POR_RODADA && lastFullPage && busyPrimaries.size < NUMEROS_POR_RODADA;
 
-  if (parouNoOrcamento) {
-    // A fila foi lida até o limite do tique, e não até o fim. Dizer isso é o que
-    // impede o operador de concluir que não havia mais campanha.
-    logger.warn("[campanha] varredura parou no orçamento de páginas", { paginas, campanhas: detalhes.length });
-    detalhes.push("varredura:orcamento");
+  if (stoppedInBudget) {
+
+
+    logger.warn("[campanha] varredura parou no orçamento de páginas", { paginas: pages, campanhas: details.length });
+    details.push("varredura:orcamento");
   }
 
-  // Quem continua de onde parou: só quem parou no orçamento E tem chave para a
-  // próxima página.
-  const proximoCursor = parouNoOrcamento && cursor ? cursor : null;
-  if (proximoCursor?.startedAt !== cursorLido?.startedAt || proximoCursor?.id !== cursorLido?.id) {
-    await gravarCursorDaVarredura(admin, proximoCursor);
+
+
+  const nextCursor = stoppedInBudget && cursor ? cursor : null;
+  if (nextCursor?.startedAt !== cursorRead?.startedAt || nextCursor?.id !== cursorRead?.id) {
+    await storeCursorOfScan(admin, nextCursor);
   }
 
-  total.detalhe = detalhes.join(" ") || (promovidas > 0 ? "promovidas" : "nada_a_fazer");
+  total.detalhe = details.join(" ") || (promoted > 0 ? "promovidas" : "nada_a_fazer");
   return total;
 }
 
-/**
- * `scheduled` cuja hora chegou vira `running` — só de org operante, em dois
- * passos limitados.
- */
-async function promoverAgendadas(
+
+async function promoteScheduled(
   admin: SupabaseClient,
-  agora: Date,
+  now: Date,
 ): Promise<number> {
-  const { data: vencidas, error: falhaDaEscolha } = await admin
+  const { data: expired, error: failureOfChoice } = await admin
     .from("campaigns")
     .select("id, organizations:organization_id!inner(status)")
     .eq("status", "scheduled")
-    .lte("scheduled_at", agora.toISOString())
+    .lte("scheduled_at", now.toISOString())
     .eq("organizations.status", STATUS_OPERANTE)
     .order("scheduled_at", { ascending: true })
-    .limit(PROMOVIDAS_POR_RODADA);
-  if (falhaDaEscolha) {
-    logger.warn("[campanha] promoção de agendadas falhou", { motivo: falhaDaEscolha.message });
+    .limit(PROMOTED_PER_RUN);
+  if (failureOfChoice) {
+    logger.warn("[campanha] promoção de agendadas falhou", { motivo: failureOfChoice.message });
     return 0;
   }
-  const ids = ((vencidas ?? []) as Array<{ id: string }>).map((c) => c.id);
+  const ids = ((expired ?? []) as Array<{ id: string }>).map((c) => c.id);
   if (ids.length === 0) return 0;
   const { data, error } = await admin
     .from("campaigns")
-    .update({ status: "running", started_at: agora.toISOString() })
+    .update({ status: "running", started_at: now.toISOString() })
     .in("id", ids)
     .eq("status", "scheduled")
     .select("id");
@@ -316,12 +301,12 @@ async function promoverAgendadas(
   return (data ?? []).length;
 }
 
-interface DestinatarioRow {
+interface RecipientRow {
   id: string;
   contact_id: string;
   recipient_address: string | null;
   rendered_body: string | null;
-  /** `{ nome, modelo? }` — com modelo, os valores congelados na preparação. */
+
   variables: unknown;
   contacts: {
     id: string;
@@ -335,7 +320,7 @@ interface DestinatarioRow {
   } | null;
 }
 
-/** A campanha avaliada nesta rodada ocupa o número para as seguintes? */
+
 export function ocupaONumero(r: { concluidas: number; detalhe: string }): boolean {
   if (r.concluidas > 0) return false;
   if (r.detalhe.startsWith("ritmo:")) return false;
@@ -343,63 +328,57 @@ export function ocupaONumero(r: { concluidas: number; detalhe: string }): boolea
   return true;
 }
 
-/** Por onde a campanha falou na rodada: o envio de sempre devolve um número; a rajada, todos os dela. */
-function numerosQueAFalaUsou(r: { detalhe: string; numero?: string; numeros?: readonly string[] }): readonly string[] {
+
+function numbersUsedInSpeech(r: { detalhe: string; numero?: string; numeros?: readonly string[] }): readonly string[] {
   return r.numeros ?? (r.numero ? [r.numero] : []);
 }
 
-/** Os próximos pendentes da campanha cuja vez chegou, na ordem da fila. */
-async function pendentesDaCampanha(
+
+async function pendingOfCampaign(
   admin: SupabaseClient,
-  campanhaId: string,
-  agora: Date,
-  quantos: number,
-): Promise<DestinatarioRow[]> {
+  campaignId: string,
+  now: Date,
+  howMany: number,
+): Promise<RecipientRow[]> {
   const { data } = await admin
     .from("campaign_recipients")
     .select(
       "id, contact_id, recipient_address, rendered_body, variables, " +
         "contacts(id, name, display_name, phone_number, is_blocked, is_personal, is_anonymized, consent)",
     )
-    .eq("campaign_id", campanhaId)
+    .eq("campaign_id", campaignId)
     .eq("status", "pending")
-    .or(`next_attempt_at.is.null,next_attempt_at.lte.${agora.toISOString()}`)
+    .or(`next_attempt_at.is.null,next_attempt_at.lte.${now.toISOString()}`)
     .order("created_at", { ascending: true })
-    .limit(quantos);
-  return (data ?? []) as unknown as DestinatarioRow[];
+    .limit(howMany);
+  return (data ?? []) as unknown as RecipientRow[];
 }
 
-/** Velocidade rápida só com modelo: o CHECK da 0711 garante, e o despacho confere de novo. */
-function emRajada(campanha: CampanhaRow): boolean {
-  return campanha.velocidade === "rapida" && campanha.message_mode === "template";
+
+function burstMode(campaign: CampaignRow): boolean {
+  return campaign.velocidade === "rapida" && campaign.message_mode === "template";
 }
 
-/**
- * Transmissão só com modelo, como a rápida. Quem manda é o provedor; a rodada
- * entrega a lista e depois acompanha o relatório (`transmissao.ts`).
- */
-function emTransmissao(campanha: CampanhaRow): boolean {
-  return campanha.velocidade === "transmissao" && campanha.message_mode === "template";
+
+function broadcasting(campaign: CampaignRow): boolean {
+  return campaign.velocidade === "transmissao" && campaign.message_mode === "template";
 }
 
-/**
- * A rodada de uma campanha RÁPIDA: o envio de sempre, repetido em rajada no
- * prazo da rodada. As regras (ritmo, lotes, quando parar) estão em `rajada.ts`.
- */
-async function rodarCampanhaEmRajada(
+
+async function runCampaignAtBurst(
   admin: SupabaseClient,
-  campanha: CampanhaRow,
-  numerosJaUsados: ReadonlySet<string>,
+  campaign: CampaignRow,
+  numbersAlreadyUsed: ReadonlySet<string>,
 ): Promise<{ enviadas: number; pulados: number; concluidas: number; detalhe: string; numeros: string[] }> {
-  return rodarEmRajada<DestinatarioRow>(
+  return rodarEmRajada<RecipientRow>(
     {
-      buscarLote: (quantos) => pendentesDaCampanha(admin, campanha.id, new Date(), quantos),
-      enviarUm: (alvo) => rodarUmaCampanha(admin, campanha, new Date(), numerosJaUsados, alvo),
+      buscarLote: (howMany) => pendingOfCampaign(admin, campaign.id, new Date(), howMany),
+      enviarUm: (target) => runOneCampaign(admin, campaign, new Date(), numbersAlreadyUsed, target),
       aindaEmAndamento: async () => {
-        const { data } = await admin.from("campaigns").select("status").eq("id", campanha.id).maybeSingle();
+        const { data } = await admin.from("campaigns").select("status").eq("id", campaign.id).maybeSingle();
         return (data as { status?: string } | null)?.status === "running";
       },
-      concluirSeAcabou: () => rodarUmaCampanha(admin, campanha, new Date(), numerosJaUsados),
+      concluirSeAcabou: () => runOneCampaign(admin, campaign, new Date(), numbersAlreadyUsed),
       agora: () => Date.now(),
       esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)),
     },
@@ -407,40 +386,40 @@ async function rodarCampanhaEmRajada(
   );
 }
 
-async function rodarUmaCampanha(
+async function runOneCampaign(
   admin: SupabaseClient,
-  campanha: CampanhaRow,
-  agora: Date,
-  numerosJaUsados: ReadonlySet<string>,
-  /** A rajada escolhe o destinatário do lote; sem ele, o primeiro da fila. */
-  escolhido?: DestinatarioRow,
+  campaign: CampaignRow,
+  now: Date,
+  numbersAlreadyUsed: ReadonlySet<string>,
+
+  chosen?: RecipientRow,
 ): Promise<{ enviadas: number; pulados: number; concluidas: number; detalhe: string; numero?: string }> {
-  // Campanha com modelo: uma falha que vale para o ENVIO INTEIRO (modelo
-  // pausado, número restringido, pagamento) chega pelo webhook, depois do envio. …
-  if (campanha.message_mode === "template") {
-    const parada = await falhaQueParaACampanha(admin, campanha);
-    if (parada) {
-      await pausarPorFalha(admin, campanha.id, parada, agora);
-      return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: `pausada:${parada.codigo}` };
+
+
+  if (campaign.message_mode === "template") {
+    const stop = await falhaQueParaACampanha(admin, campaign);
+    if (stop) {
+      await pauseByFailure(admin, campaign.id, stop, now);
+      return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: `pausada:${stop.codigo}` };
     }
   }
 
-  const alvo = escolhido ?? (await pendentesDaCampanha(admin, campanha.id, agora, 1))[0];
+  const target = chosen ?? (await pendingOfCampaign(admin, campaign.id, now, 1))[0];
 
-  if (!alvo) {
-    // Nada pendente AGORA não é o mesmo que nada pendente: pode haver gente
-    // esperando `next_attempt_at`. Só conclui quem não tem mais nenhum em voo.
+  if (!target) {
+
+
     const { count } = await admin
       .from("campaign_recipients")
       .select("id", { count: "exact", head: true })
-      .eq("campaign_id", campanha.id)
+      .eq("campaign_id", campaign.id)
       .in("status", ["pending", "queued", "sending"]);
     if ((count ?? 0) > 0) return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: "aguardando" };
 
     const { data } = await admin
       .from("campaigns")
-      .update({ status: "completed", completed_at: agora.toISOString() })
-      .eq("id", campanha.id)
+      .update({ status: "completed", completed_at: now.toISOString() })
+      .eq("id", campaign.id)
       .eq("status", "running")
       .select("id");
     return {
@@ -451,42 +430,42 @@ async function rodarUmaCampanha(
     };
   }
 
-  // Vêm ANTES do ritmo de propósito: pular não gasta janela de envio, e uma fila
-  // cheia de bloqueados não pode consumir o teto diário do número.
-  const contato = alvo.contacts;
-  const motivo = motivoParaExcluir({
-    contactId: alvo.contact_id,
-    telefone: contato?.phone_number ?? alvo.recipient_address,
-    bloqueado: !!contato?.is_blocked,
-    pessoal: !!contato?.is_personal,
-    anonimizado: !!contato?.is_anonymized,
-    recusouMarketing: recusouMarketing(contato?.consent),
+
+
+  const contact = target.contacts;
+  const reason = motivoParaExcluir({
+    contactId: target.contact_id,
+    telefone: contact?.phone_number ?? target.recipient_address,
+    bloqueado: !!contact?.is_blocked,
+    pessoal: !!contact?.is_personal,
+    anonimizado: !!contact?.is_anonymized,
+    recusouMarketing: recusouMarketing(contact?.consent),
   });
-  if (motivo) {
+  if (reason) {
     await admin
       .from("campaign_recipients")
       .update({
-        status: statusDaSaida(motivo),
+        status: statusDaSaida(reason),
         eligibility_status: "excluded",
-        exclusion_reason: motivo,
-        opted_out_at: motivo === "opt_out" ? agora.toISOString() : null,
+        exclusion_reason: reason,
+        opted_out_at: reason === "opt_out" ? now.toISOString() : null,
       })
-      .eq("id", alvo.id)
+      .eq("id", target.id)
       .eq("status", "pending");
-    return { enviadas: 0, pulados: 1, concluidas: 0, detalhe: `pulado:${motivo}` };
+    return { enviadas: 0, pulados: 1, concluidas: 0, detalhe: `pulado:${reason}` };
   }
 
-  // A lista de exclusão da operação, revalidada AQUI e não só na preparação:
-  // ela pode ter crescido depois do snapshot, e o ponto dela é impedir o envio.
-  const enderecoAtual = (contato?.phone_number ?? alvo.recipient_address ?? "").trim();
-  if (enderecoAtual !== "") {
-    const { data: suprimido } = await admin
+
+
+  const addressCurrent = (contact?.phone_number ?? target.recipient_address ?? "").trim();
+  if (addressCurrent !== "") {
+    const { data: suppressed } = await admin
       .from("campaign_suppressions")
       .select("id")
-      .eq("organization_id", campanha.organization_id)
-      .eq("recipient_address_hash", hashDoEndereco(enderecoAtual))
+      .eq("organization_id", campaign.organization_id)
+      .eq("recipient_address_hash", hashDoEndereco(addressCurrent))
       .maybeSingle();
-    if (suprimido) {
+    if (suppressed) {
       await admin
         .from("campaign_recipients")
         .update({
@@ -494,329 +473,323 @@ async function rodarUmaCampanha(
           eligibility_status: "excluded",
           exclusion_reason: "suprimido",
         })
-        .eq("id", alvo.id)
+        .eq("id", target.id)
         .eq("status", "pending");
       return { enviadas: 0, pulados: 1, concluidas: 0, detalhe: "pulado:suprimido" };
     }
   }
 
-  // Antes do rodízio de propósito: o intervalo e o teto da campanha somam TODOS
-  // os números dela.
+
+
   const pool = getRequestPool();
-  const ritmo: RitmoDaCampanha = {
-    // Na rápida o intervalo não vale: a rajada tem o próprio espaçamento, e um
-    // intervalo de campanha a reduziria a uma mensagem por rodada.
-    intervaloSegundos: emRajada(campanha) ? null : campanha.intervalo_segundos,
-    janelaInicioHora: campanha.janela_inicio_hora,
-    janelaFimHora: campanha.janela_fim_hora,
-    tetoDiario: campanha.teto_diario,
-    tetoHorario: campanha.teto_horario,
+  const pacing: RitmoDaCampanha = {
+
+
+    intervaloSegundos: burstMode(campaign) ? null : campaign.intervalo_segundos,
+    janelaInicioHora: campaign.janela_inicio_hora,
+    janelaFimHora: campaign.janela_fim_hora,
+    tetoDiario: campaign.teto_diario,
+    tetoHorario: campaign.teto_horario,
   };
-  const numeros = await numerosDaCampanha(admin, campanha);
-  // O fuso da janela da campanha é o do número PRINCIPAL: ela é uma decisão da
-  // campanha, e precisa de um relógio só — três números em fusos diferentes …
-  const knobsDoPrincipal = await loadChannelKnobs(pool, campanha.organization_id, campanha.channel_session_id);
-  // ⚠️ O estado do ritmo é lido DEPOIS dos knobs porque precisa do MESMO fuso
-  // que a janela usa.
-  const usaEstado = ritmo.intervaloSegundos !== null || ritmo.tetoDiario !== null || ritmo.tetoHorario !== null;
-  const estado = usaEstado
-    ? await estadoDeEnvio(admin, campanha.id, agora, knobsDoPrincipal.knobs.timezone)
+  const numbers = await numbersOfCampaign(admin, campaign);
+
+
+  const knobsOfPrimary = await loadChannelKnobs(pool, campaign.organization_id, campaign.channel_session_id);
+
+
+  const usesState = pacing.intervaloSegundos !== null || pacing.tetoDiario !== null || pacing.tetoHorario !== null;
+  const state = usesState
+    ? await estadoDeEnvio(admin, campaign.id, now, knobsOfPrimary.knobs.timezone)
     : { ultimoEnvio: null, enviadasHoje: 0, enviadasNaUltimaHora: 0 };
-  const doRitmo = podeMandarAgora(ritmo, estado, agora, knobsDoPrincipal.knobs.timezone);
-  if (!doRitmo.pode) {
-    // Espera não é falha: grava QUANDO tentar de novo para a fila não ser varrida
-    // a cada tique por uma campanha que só volta amanhã.
-    const proxima = proximaTentativa(doRitmo, agora);
-    if (proxima) {
+  const ofPacing = podeMandarAgora(pacing, state, now, knobsOfPrimary.knobs.timezone);
+  if (!ofPacing.pode) {
+
+
+    const next = proximaTentativa(ofPacing, now);
+    if (next) {
       await admin
         .from("campaign_recipients")
-        .update({ next_attempt_at: proxima.toISOString() })
-        .eq("id", alvo.id)
+        .update({ next_attempt_at: next.toISOString() })
+        .eq("id", target.id)
         .eq("status", "pending");
     }
-    return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: `ritmo:${doRitmo.motivo}` };
+    return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: `ritmo:${ofPacing.motivo}` };
   }
 
-  // Quantos balões esta pessoa vai receber, medido no texto congelado (a
-  // saudação do render não cria parágrafo).
-  const comModelo = campanha.message_mode === "template";
-  const dividir = !comModelo && campanha.split_messages === true;
-  const congelado = alvo.rendered_body ?? campanha.message_body ?? "";
-  const baloesPrevistos = baloesDaCampanha(congelado, dividir).length;
 
-  // ─── O RODÍZIO: qual número fala com esta pessoa ───
-  const disponiveis: NumeroDisponivel[] = [];
-  const knobsPorNumero = new Map<string, Awaited<ReturnType<typeof loadChannelKnobs>>>();
-  for (const sessionId of numeros) {
+
+  const withTemplate = campaign.message_mode === "template";
+  const divide = !withTemplate && campaign.split_messages === true;
+  const frozen = target.rendered_body ?? campaign.message_body ?? "";
+  const bubblesExpected = baloesDaCampanha(frozen, divide).length;
+
+
+  const available: NumeroDisponivel[] = [];
+  const knobsByNumber = new Map<string, Awaited<ReturnType<typeof loadChannelKnobs>>>();
+  for (const sessionId of numbers) {
     const k =
-      sessionId === campanha.channel_session_id
-        ? knobsDoPrincipal
-        : await loadChannelKnobs(pool, campanha.organization_id, sessionId);
-    knobsPorNumero.set(sessionId, k);
+      sessionId === campaign.channel_session_id
+        ? knobsOfPrimary
+        : await loadChannelKnobs(pool, campaign.organization_id, sessionId);
+    knobsByNumber.set(sessionId, k);
 
-    const { data: canal } = await admin
+    const { data: channel } = await admin
       .from("channel_sessions")
       .select("daily_message_limit, status, provider")
-      .eq("organization_id", campanha.organization_id)
+      .eq("organization_id", campaign.organization_id)
       .eq("id", sessionId)
       .maybeSingle();
-    const linha = canal as { daily_message_limit: number | null; status: string; provider: string | null } | null;
-    // Número fora do ar não entra no rodízio: mandar por ele seria fabricar uma
-    // mensagem presa em `sending` que o recovery depois marca como falha.
-    if (!linha || linha.status !== "WORKING") continue;
+    const row = channel as { daily_message_limit: number | null; status: string; provider: string | null } | null;
 
-    const estadoDoNumero = await loadPacingState(pool, campanha.organization_id, sessionId, {
-      now: agora,
+
+    if (!row || row.status !== "WORKING") continue;
+
+    const stateOfNumber = await loadPacingState(pool, campaign.organization_id, sessionId, {
+      now: now,
       timezone: k.knobs.timezone,
       numberActivatedAt: k.numberActivatedAt,
     });
-    const decisao = decidePacing({
-      now: agora,
+    const decision = decidePacing({
+      now: now,
       knobs: k.knobs,
-      // O último balão tem de caber no teto: conferir como se os anteriores já
-      // tivessem saído. Com um balão só, é o estado de sempre.
-      state: { ...estadoDoNumero, sentToday: estadoDoNumero.sentToday + baloesPrevistos - 1 },
-      crmDailyLimit: linha.daily_message_limit ?? null,
-      // Aquecimento e teto anti-ban são do número por QR. O oficial não é banido
-      // por volume — quem limita ali é a plataforma (nível de mensagens) —, e o …
-      banRisk: canalTemRiscoDeBanimento(linha.provider),
+
+
+      state: { ...stateOfNumber, sentToday: stateOfNumber.sentToday + bubblesExpected - 1 },
+      crmDailyLimit: row.daily_message_limit ?? null,
+
+
+      banRisk: canalTemRiscoDeBanimento(row.provider),
     });
-    disponiveis.push({
+    available.push({
       sessionId,
       folgaDoDia:
-        linha.daily_message_limit === null
+        row.daily_message_limit === null
           ? null
-          : Math.max(0, linha.daily_message_limit - estadoDoNumero.sentToday),
-      // `allow` com `waitMs > 0` é "ainda não": falta o intervalo do número.
-      podeAgora: decisao.allow && decisao.waitMs === 0 && !numerosJaUsados.has(sessionId),
-      ultimoEnvio: estadoDoNumero.lastSentAt,
+          : Math.max(0, row.daily_message_limit - stateOfNumber.sentToday),
+
+      podeAgora: decision.allow && decision.waitMs === 0 && !numbersAlreadyUsed.has(sessionId),
+      ultimoEnvio: stateOfNumber.lastSentAt,
     });
   }
 
-  const escolha = escolherNumero(disponiveis, await numeroDoHistorico(admin, campanha, alvo.contact_id));
-  if (!escolha) {
-    // Nenhum número pode agora. Não é falha do destinatário: é o ritmo dos
-    // números. Volta para a fila e tenta no próximo tique.
+  const choice = escolherNumero(available, await numberOfHistory(admin, campaign, target.contact_id));
+  if (!choice) {
+
+
     return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: "canal:sem_numero_livre" };
   }
-  const sessionEscolhida = escolha.sessionId;
-  const knobs = knobsPorNumero.get(sessionEscolhida)!.knobs;
+  const chosenSession = choice.sessionId;
+  const knobs = knobsByNumber.get(chosenSession)!.knobs;
 
-  // O id da mensagem nasce AQUI, e não do insert: com ele, o destinatário já
-  // aponta para a mensagem antes de ela existir, e o trigger de ack sempre …
+
+
   const messageId = randomUUID();
-  const reserva = await reservarDestinatario(admin, alvo.id, agora);
-  if (!reserva.reservado) {
+  const reservation = await reservarDestinatario(admin, target.id, now);
+  if (!reservation.reservado) {
     return {
       enviadas: 0,
       pulados: 0,
       concluidas: 0,
-      detalhe: reserva.erro ? `erro_na_reserva:${reserva.erro.slice(0, 40)}` : "ja_reservado",
+      detalhe: reservation.erro ? `erro_na_reserva:${reservation.erro.slice(0, 40)}` : "ja_reservado",
     };
   }
 
-  // O corpo é montado DEPOIS do ritmo: a saudação ("bom dia" × "boa tarde") tem
-  // de ser a do instante em que a mensagem SAI, no fuso do canal.
-  const valoresDoModelo = comModelo ? valoresCongelados(alvo.variables) : null;
-  if (comModelo && valoresDoModelo === null) {
+
+
+  const templateValues = withTemplate ? frozenValues(target.variables) : null;
+  if (withTemplate && templateValues === null) {
     await admin
       .from("campaign_recipients")
       .update({ status: "failed", last_error_code: "modelo_sem_valores", sending_at: null })
-      .eq("id", alvo.id)
+      .eq("id", target.id)
       .eq("status", "sending");
     return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: "falha:modelo_sem_valores" };
   }
-  const corpo = comModelo
-    ? congelado
-    : renderizar(congelado, { nome: nomeDoContato(contato) }, { agora, fuso: knobs.timezone }).texto;
-  const conteudo: ConteudoDoEnvio = comModelo
+  const body = withTemplate
+    ? frozen
+    : renderizar(frozen, { nome: nomeDoContato(contact) }, { agora: now, fuso: knobs.timezone }).texto;
+  const content: ConteudoDoEnvio = withTemplate
     ? {
         type: "template",
-        template_name: campanha.provider_template_name ?? "",
-        template_language: campanha.provider_template_language ?? "",
-        template_values: valoresDoModelo ?? {},
-        body: corpo,
+        template_name: campaign.provider_template_name ?? "",
+        template_language: campaign.provider_template_language ?? "",
+        template_values: templateValues ?? {},
+        body: body,
       }
-    : { type: "text", body: corpo };
+    : { type: "text", body: body };
 
   try {
     const boundary = await beginServiceAtOrigin(
       admin,
-      campanha.organization_id,
-      alvo.contact_id,
-      sessionEscolhida,
+      campaign.organization_id,
+      target.contact_id,
+      chosenSession,
     );
     await admin
       .from("campaign_recipients")
-      .update({ conversation_id: boundary.conversation_id, channel_session_id: sessionEscolhida })
-      .eq("id", alvo.id);
+      .update({ conversation_id: boundary.conversation_id, channel_session_id: chosenSession })
+      .eq("id", target.id);
 
-    // O 1º balão leva as chaves de sempre (id da mensagem, requestId,
-    // idempotência):
-    const baloes = comModelo ? [corpo] : baloesDaCampanha(corpo, dividir, baloesPrevistos);
-    const relogioDosBaloes = Date.now();
-    const { primeira, desfecho: mensagem, indiceDoDesfecho } = await enviarEmBaloes(baloes, {
-      enviar: (texto, i) =>
+
+
+    const bubbles = withTemplate ? [body] : baloesDaCampanha(body, divide, bubblesExpected);
+    const bubbleClock = Date.now();
+    const { primeira: first, desfecho: message, indiceDoDesfecho: indexOfOutcome } = await enviarEmBaloes(bubbles, {
+      enviar: (text, i) =>
         sendMessageHandler(
           admin,
           {
-            organization_id: campanha.organization_id,
+            organization_id: campaign.organization_id,
             serviceBoundary: boundary,
-            proactiveContext: { organizationId: campanha.organization_id, contactId: alvo.contact_id },
-            actor: { type: "webhook_source", id: `campaign:${campanha.id}` },
-            requestId: i === 0 ? `campaign:${campanha.id}:${alvo.id}` : `campaign:${campanha.id}:${alvo.id}:${i}`,
+            proactiveContext: { organizationId: campaign.organization_id, contactId: target.contact_id },
+            actor: { type: "webhook_source", id: `campaign:${campaign.id}` },
+            requestId: i === 0 ? `campaign:${campaign.id}:${target.id}` : `campaign:${campaign.id}:${target.id}:${i}`,
             internalMessageId: i === 0 ? messageId : randomUUID(),
           } as Parameters<typeof sendMessageHandler>[1],
           {
             conversation_id: boundary.conversation_id,
-            ...conteudo,
-            ...(conteudo.type === "text" ? { body: texto } : {}),
+            ...content,
+            ...(content.type === "text" ? { body: text } : {}),
             metadata: {
               source: "campaign",
-              campaign_id: campanha.id,
-              campaign_recipient_id: alvo.id,
-              campaign_content_version: campanha.content_version,
-              idempotency_key: i === 0 ? `campaign:${alvo.id}` : `campaign:${alvo.id}:${i}`,
+              campaign_id: campaign.id,
+              campaign_recipient_id: target.id,
+              campaign_content_version: campaign.content_version,
+              idempotency_key: i === 0 ? `campaign:${target.id}` : `campaign:${target.id}:${i}`,
             },
           } as Parameters<typeof sendMessageHandler>[2],
         ),
-      // Cada balão entra no ledger no instante em que SAIU: o throttle do próximo
-      // envio do número conta a partir do último registro, e gravar todos com o …
+
+
       registrar: (i) =>
         recordSend(
           pool,
-          campanha.organization_id,
-          sessionEscolhida,
-          i === 0 ? agora : new Date(agora.getTime() + (Date.now() - relogioDosBaloes)),
+          campaign.organization_id,
+          chosenSession,
+          i === 0 ? now : new Date(now.getTime() + (Date.now() - bubbleClock)),
         ),
-      // Pausa curta e fixa no ritmo anti-ban do número, nunca o intervalo da
-      // campanha: este laço é dividido por todas as campanhas da instalação.
+
+
       esperar: () => new Promise((ok) => setTimeout(ok, pausaEntreBaloes(knobs))),
     });
 
-    // O desfecho vem do ESTADO da mensagem, nunca da ausência de exceção — o
-    // handler marca `failed` e devolve normalmente.
-    const status = mensagem.status;
-    const falhou = status === "failed";
-    const erro = mensagem;
-    const codigoDaFalha = falhou ? codigoDaPlataforma(erro.error_code, erro.error_message) : null;
 
-    // O provedor ou a plataforma pediram para DESACELERAR (429 do parceiro,
-    // 130429 da plataforma). A mensagem não saiu e não tem nada de errado:
-    if (falhou && indiceDoDesfecho === 0 && ehLimiteDeVelocidade(codigoDaFalha, erro.error_message)) {
+
+    const status = message.status;
+    const failed = status === "failed";
+    const errorLocal = message;
+    const codeOfFailure = failed ? codigoDaPlataforma(errorLocal.error_code, errorLocal.error_message) : null;
+
+
+
+    if (failed && indexOfOutcome === 0 && ehLimiteDeVelocidade(codeOfFailure, errorLocal.error_message)) {
       await admin
         .from("campaign_recipients")
         .update({
           status: "pending",
           sending_at: null,
-          next_attempt_at: new Date(agora.getTime() + 60_000).toISOString(),
+          next_attempt_at: new Date(now.getTime() + 60_000).toISOString(),
           last_error_code: "limite_de_velocidade",
-          last_error_detail: (erro.error_message ?? "").slice(0, 300) || null,
+          last_error_detail: (errorLocal.error_message ?? "").slice(0, 300) || null,
         })
-        .eq("id", alvo.id)
+        .eq("id", target.id)
         .eq("status", "sending");
-      return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: `limite:${codigoDaFalha ?? "429"}` };
+      return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: `limite:${codeOfFailure ?? "429"}` };
     }
-    // `.eq("status","sending")` porque o ack pode ter chegado ANTES desta linha:
+
     await admin
       .from("campaign_recipients")
       .update({
-        status: falhou ? "failed" : "sent",
-        sent_at: falhou ? null : agora.toISOString(),
-        // O código da PLATAFORMA quando há (131050, 132015…): é ele que a tela
-        // traduz em motivo e que decide se a campanha para.
-        last_error_code: falhou ? (codigoDaFalha ?? "send_failed") : null,
-        last_error_detail: falhou ? (erro.error_message ?? null) : null,
-        // O `message_id` só pode ser gravado AQUI: a coluna tem FK para
-        // `messages`, e a linha da mensagem só existe depois do envio.
-        message_id: primeira.id ?? messageId,
+        status: failed ? "failed" : "sent",
+        sent_at: failed ? null : now.toISOString(),
+
+
+        last_error_code: failed ? (codeOfFailure ?? "send_failed") : null,
+        last_error_detail: failed ? (errorLocal.error_message ?? null) : null,
+
+
+        message_id: first.id ?? messageId,
       })
-      .eq("id", alvo.id)
+      .eq("id", target.id)
       .eq("status", "sending");
 
-    if (falhou && falhaDoEnvioInteiro(codigoDaFalha)) {
-      await pausarPorFalha(
+    if (failed && falhaDoEnvioInteiro(codeOfFailure)) {
+      await pauseByFailure(
         admin,
-        campanha.id,
-        { codigo: codigoDaFalha!, detalhe: fraseDaFalha(codigoDaFalha, erro.error_message) },
-        agora,
+        campaign.id,
+        { codigo: codeOfFailure!, detalhe: fraseDaFalha(codeOfFailure, errorLocal.error_message) },
+        now,
       );
-      return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: `pausada:${codigoDaFalha}` };
+      return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: `pausada:${codeOfFailure}` };
     }
 
     return {
-      enviadas: falhou ? 0 : 1,
+      enviadas: failed ? 0 : 1,
       pulados: 0,
       concluidas: 0,
-      detalhe: `enviado:${status ?? "?"}:${escolha.motivo}`,
-      numero: sessionEscolhida,
+      detalhe: `enviado:${status ?? "?"}:${choice.motivo}`,
+      numero: chosenSession,
     };
   } catch (err) {
-    logger.warn("[campanha] envio falhou", { campanha: campanha.id, destinatario: alvo.id });
-    // A exceção pode ter vindo depois de a mensagem sair: o número conta como usado.
+    logger.warn("[campanha] envio falhou", { campanha: campaign.id, destinatario: target.id });
+
     return {
       enviadas: 0,
       pulados: 0,
       concluidas: 0,
-      detalhe: await registrarExcecaoDoEnvio(admin, alvo.id, err),
-      numero: sessionEscolhida,
+      detalhe: await registrarExcecaoDoEnvio(admin, target.id, err),
+      numero: chosenSession,
     };
   }
 }
 
-/**
- * O que a exceção do envio faz com o destinatário já reservado (`sending`).
- * Exportada para o teste:
- */
+
 export async function registrarExcecaoDoEnvio(
   admin: SupabaseClient,
-  destinatarioId: string,
+  recipientId: string,
   err: unknown,
 ): Promise<string> {
   if (err instanceof OrgNaoOperanteError) {
     await admin
       .from("campaign_recipients")
       .update({ status: "pending", sending_at: null })
-      .eq("id", destinatarioId)
+      .eq("id", recipientId)
       .eq("status", "sending");
     return "org_nao_operante";
   }
-  const motivoErro = err instanceof Error ? err.message : String(err);
+  const reasonError = err instanceof Error ? err.message : String(err);
   await admin
     .from("campaign_recipients")
     .update({
       status: "failed",
       last_error_code: "send_exception",
-      last_error_detail: motivoErro.slice(0, 300),
+      last_error_detail: reasonError.slice(0, 300),
     })
-    .eq("id", destinatarioId)
+    .eq("id", recipientId)
     .eq("status", "sending");
   return "falhou";
 }
 
-/**
- * Reserva o destinatário para ESTA rodada: `pending` → `sending`, em
- * compare-and-set.
- */
+
 export async function reservarDestinatario(
   admin: SupabaseClient,
-  destinatarioId: string,
-  agora: Date,
+  recipientId: string,
+  now: Date,
 ): Promise<{ reservado: boolean; erro?: string }> {
   const { data, error } = await admin
     .from("campaign_recipients")
     .update({
       status: "sending",
-      sending_at: agora.toISOString(),
-      last_attempt_at: agora.toISOString(),
+      sending_at: now.toISOString(),
+      last_attempt_at: now.toISOString(),
       attempt_count: 1,
     })
-    .eq("id", destinatarioId)
+    .eq("id", recipientId)
     .eq("status", "pending")
     .select("id");
   if (error) {
     logger.warn("[campanha] reserva do destinatário falhou", {
-      destinatario: destinatarioId,
+      destinatario: recipientId,
       motivo: error.message,
     });
     return { reservado: false, erro: error.message };
@@ -824,107 +797,101 @@ export async function reservarDestinatario(
   return { reservado: (data ?? []).length > 0 };
 }
 
-/** Os números que esta campanha pode usar: o principal mais os vinculados. */
-async function numerosDaCampanha(admin: SupabaseClient, campanha: CampanhaRow): Promise<string[]> {
+
+async function numbersOfCampaign(admin: SupabaseClient, campaign: CampaignRow): Promise<string[]> {
   const { data, error } = await admin
     .from("campaign_channel_sessions")
     .select("channel_session_id")
-    .eq("organization_id", campanha.organization_id)
-    .eq("campaign_id", campanha.id);
+    .eq("organization_id", campaign.organization_id)
+    .eq("campaign_id", campaign.id);
   if (error) {
     logger.warn("[campanha] pool de números falhou; seguindo pelo principal", {
-      campanha: campanha.id,
+      campanha: campaign.id,
       motivo: error.message,
     });
-    return [campanha.channel_session_id];
+    return [campaign.channel_session_id];
   }
   return poolDaCampanha(
-    campanha.channel_session_id,
+    campaign.channel_session_id,
     (data ?? []).map((l) => (l as { channel_session_id: string }).channel_session_id),
   );
 }
 
-/** O número em que esta pessoa JÁ conversa, se houver. */
-async function numeroDoHistorico(
+
+async function numberOfHistory(
   admin: SupabaseClient,
-  campanha: CampanhaRow,
+  campaign: CampaignRow,
   contactId: string,
 ): Promise<string | null> {
   const { data } = await admin
     .from("conversations")
     .select("channel_session_id, last_message_at")
-    .eq("organization_id", campanha.organization_id)
+    .eq("organization_id", campaign.organization_id)
     .eq("contact_id", contactId)
     .order("last_message_at", { ascending: false, nullsFirst: false })
     .limit(1);
-  const linha = (data ?? [])[0] as { channel_session_id: string } | undefined;
-  return linha?.channel_session_id ?? null;
+  const row = (data ?? [])[0] as { channel_session_id: string } | undefined;
+  return row?.channel_session_id ?? null;
 }
 
-/** Exportado só para a tela e o teste lerem a mesma frase do motivo. */
+
 export { TEXTO_DA_EXCLUSAO };
 
 
-/** Os valores do modelo congelados em `variables.modelo`, ou `null` se não há. */
-function valoresCongelados(variables: unknown): Record<string, string> | null {
+
+function frozenValues(variables: unknown): Record<string, string> | null {
   if (!variables || typeof variables !== "object") return null;
-  const modelo = (variables as Record<string, unknown>).modelo;
-  if (!modelo || typeof modelo !== "object" || Array.isArray(modelo)) return null;
-  const saida: Record<string, string> = {};
-  for (const [k, v] of Object.entries(modelo as Record<string, unknown>)) {
-    if (typeof v === "string") saida[k] = v;
+  const template = (variables as Record<string, unknown>).modelo;
+  if (!template || typeof template !== "object" || Array.isArray(template)) return null;
+  const output: Record<string, string> = {};
+  for (const [k, v] of Object.entries(template as Record<string, unknown>)) {
+    if (typeof v === "string") output[k] = v;
   }
-  return saida;
+  return output;
 }
 
-/**
- * A falha que vale para o envio inteiro, chegada DEPOIS do envio (webhook), desde
- * que a campanha começou ou foi retomada. "Desde a retomada" importa:
- */
+
 export async function falhaQueParaACampanha(
   admin: SupabaseClient,
-  campanha: Pick<CampanhaRow, "id" | "started_at" | "paused_at">,
+  campaign: Pick<CampaignRow, "id" | "started_at" | "paused_at">,
 ): Promise<{ codigo: string; detalhe: string | null } | null> {
-  const desde = [campanha.started_at, campanha.paused_at]
+  const since = [campaign.started_at, campaign.paused_at]
     .filter((d): d is string => typeof d === "string")
     .sort()
     .pop();
-  let consulta = admin
+  let query = admin
     .from("campaign_recipients")
     .select("last_error_code, last_error_detail")
-    .eq("campaign_id", campanha.id)
+    .eq("campaign_id", campaign.id)
     .eq("status", "failed")
     .order("updated_at", { ascending: false })
     .limit(20);
-  if (desde) consulta = consulta.gt("updated_at", desde);
-  const { data } = await consulta;
-  for (const linha of (data ?? []) as Array<{ last_error_code: string | null; last_error_detail: string | null }>) {
-    const codigo = codigoDaPlataforma(linha.last_error_code, linha.last_error_detail);
-    if (falhaDoEnvioInteiro(codigo)) {
-      return { codigo: codigo!, detalhe: fraseDaFalha(codigo, linha.last_error_detail) };
+  if (since) query = query.gt("updated_at", since);
+  const { data } = await query;
+  for (const row of (data ?? []) as Array<{ last_error_code: string | null; last_error_detail: string | null }>) {
+    const code = codigoDaPlataforma(row.last_error_code, row.last_error_detail);
+    if (falhaDoEnvioInteiro(code)) {
+      return { codigo: code!, detalhe: fraseDaFalha(code, row.last_error_detail) };
     }
   }
   return null;
 }
 
-/**
- * Pausa por falha do envio inteiro, com o motivo em `failure_code`/`failure_detail`
- * — a tela de detalhe mostra a frase, e retomar é decisão de quem opera, depois …
- */
-async function pausarPorFalha(
+
+async function pauseByFailure(
   admin: SupabaseClient,
-  campanhaId: string,
-  falha: { codigo: string; detalhe: string | null },
-  agora: Date,
+  campaignId: string,
+  failure: { codigo: string; detalhe: string | null },
+  now: Date,
 ): Promise<void> {
   await admin
     .from("campaigns")
     .update({
       status: "paused",
-      paused_at: agora.toISOString(),
-      failure_code: falha.codigo,
-      failure_detail: falha.detalhe,
+      paused_at: now.toISOString(),
+      failure_code: failure.codigo,
+      failure_detail: failure.detalhe,
     })
-    .eq("id", campanhaId)
+    .eq("id", campaignId)
     .eq("status", "running");
 }

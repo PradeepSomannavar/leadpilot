@@ -8,7 +8,7 @@ import type { McpContext } from "@/lib/mcp/types";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const DRAFT = "crm_draft_proposal";
 
-function contexto() {
+function context() {
   const ctx = {
     organizationId: ORG,
     role: "ai_operator",
@@ -27,8 +27,8 @@ function contexto() {
   return { ctx, auth };
 }
 
-function montar(opts: { toolIds: string[]; draft?: boolean; capacidades?: "propostas"[] }) {
-  const { ctx, auth } = contexto();
+function build(opts: { toolIds: string[]; draft?: boolean; capacidades?: "propostas"[] }) {
+  const { ctx, auth } = context();
   return pickToolsFromMcp({
     supabase: ctx.supabase,
     ctx,
@@ -41,48 +41,48 @@ function montar(opts: { toolIds: string[]; draft?: boolean; capacidades?: "propo
   });
 }
 
-describe("o catálogo declara a capacidade", () => {
-  it("crm_draft_proposal pertence à capacidade propostas", () => {
+describe("the catalog declares the capacity", () => {
+  it("crm_draft_proposal belongs to the proposals capability", () => {
     expect(catalogEntry(DRAFT)?.capacidade).toBe("propostas");
   });
-  it("deCapacidadeDesligada: desligada sem a capacidade, ligada com ela, neutra para quem não declara", () => {
+  it("ofCapacityOff: turned off without the capacity, connected with it, neutral for those who do not declare", () => {
     expect(deCapacidadeDesligada(DRAFT, [])).toBe(true);
     expect(deCapacidadeDesligada(DRAFT, ["propostas"])).toBe(false);
     expect(deCapacidadeDesligada("crm_search_contacts", [])).toBe(false);
   });
 });
 
-describe("o turno do agente", () => {
-  it("as duas chaves ligadas: a ferramenta chega (controle positivo)", () => {
-    expect(montar({ toolIds: [], draft: true, capacidades: ["propostas"] })).toHaveProperty(DRAFT);
+describe("the agent's shift", () => {
+  it("both switches on: tool arrives (positive control)", () => {
+    expect(build({ toolIds: [], draft: true, capacidades: ["propostas"] })).toHaveProperty(DRAFT);
   });
-  it("organização desligada: não chega, nem pelo acréscimo automático", () => {
-    expect(montar({ toolIds: [], draft: true, capacidades: [] })).not.toHaveProperty(DRAFT);
+  it("disconnected organization: not enough, not even through automatic addition", () => {
+    expect(build({ toolIds: [], draft: true, capacidades: [] })).not.toHaveProperty(DRAFT);
   });
-  it("organização desligada: não chega nem marcada na versão publicada", () => {
-    expect(montar({ toolIds: [DRAFT], draft: true, capacidades: [] })).not.toHaveProperty(DRAFT);
+  it("organization disconnected: not even marked in the published version", () => {
+    expect(build({ toolIds: [DRAFT], draft: true, capacidades: [] })).not.toHaveProperty(DRAFT);
   });
-  it("capacidades AUSENTES valem como nenhuma", () => {
-    expect(montar({ toolIds: [DRAFT], draft: true })).not.toHaveProperty(DRAFT);
+  it("ABSENT capabilities are as good as none", () => {
+    expect(build({ toolIds: [DRAFT], draft: true })).not.toHaveProperty(DRAFT);
   });
-  it("D2: chave do agente desligada tira a ferramenta vinda do pacote", () => {
-    expect(montar({ toolIds: [DRAFT], draft: false, capacidades: ["propostas"] })).not.toHaveProperty(DRAFT);
+  it("D2: agent key turned off removes the tool from the package", () => {
+    expect(build({ toolIds: [DRAFT], draft: false, capacidades: ["propostas"] })).not.toHaveProperty(DRAFT);
   });
-  it("D2: chave do agente ausente também tira", () => {
-    expect(montar({ toolIds: [DRAFT], capacidades: ["propostas"] })).not.toHaveProperty(DRAFT);
+  it("D2: missing agent's key also takes away", () => {
+    expect(build({ toolIds: [DRAFT], capacidades: ["propostas"] })).not.toHaveProperty(DRAFT);
   });
-  it("as outras ferramentas não são afetadas", () => {
-    expect(montar({ toolIds: ["crm_search_contacts"], capacidades: [] })).toHaveProperty("crm_search_contacts");
+  it("other tools are not affected", () => {
+    expect(build({ toolIds: ["crm_search_contacts"], capacidades: [] })).toHaveProperty("crm_search_contacts");
   });
 });
 
-describe("o handler recusa sozinho (cliente MCP externo que chama direto)", () => {
-  it("organização desligada: devolve erro e não escreve", async () => {
+describe("the handler refuses alone (external MCP client that calls directly)", () => {
+  it("organization disconnected: returns error and does not write", async () => {
     const { crmDraftProposal } = await import("@/lib/mcp/tools/propostas");
     const insert = vi.fn();
     const supabase = {
-      from: vi.fn((tabela: string) => {
-        if (tabela === "organizations") {
+      from: vi.fn((table: string) => {
+        if (table === "organizations") {
           return {
             select: () => ({
               eq: () => ({
@@ -94,7 +94,7 @@ describe("o handler recusa sozinho (cliente MCP externo que chama direto)", () =
         return { insert, select: vi.fn(), eq: vi.fn() };
       }),
     };
-    const { ctx } = contexto();
+    const { ctx } = context();
     const r = await crmDraftProposal.handler(
       {
         lead_id: "22222222-2222-4222-8222-222222222222",

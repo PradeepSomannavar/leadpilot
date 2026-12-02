@@ -18,10 +18,7 @@ export const pushPayloadSchema = z.object({
   href: z.string().optional(),
   icon: z.string().optional(),
   corpoSemPrevia: z.string().optional(),
-  /**
-   * O tipo do aviso, para o funil não mandar a aparelho que o calou
-   * (`push_subscriptions.tipos_calados`). Ausente = chega sempre.
-   */
+
   tipo: z.enum(NOTIFY_UI_CATEGORIES).optional(),
 });
 
@@ -38,26 +35,23 @@ export function montarPayloadDeInbound(input: {
   const title = input.contactName?.trim() || "New message";
   void input.brand;
   const body = truncar(input.preview);
-  const prefixo = NOTIFY_KINDS.message_inbound.tagPrefix;
-  const tag = input.conversationId ? `${prefixo}:${input.conversationId}` : prefixo;
+  const prefix = NOTIFY_KINDS.message_inbound.tagPrefix;
+  const tag = input.conversationId ? `${prefix}:${input.conversationId}` : prefix;
   const href = input.conversationId ? `/app/inbox?id=${input.conversationId}` : "/app/inbox";
   const icon = input.icon?.trim() || undefined;
   return { title, body, tag, href, icon, corpoSemPrevia: input.corpoSemPrevia, tipo: "message" };
 }
 
-const NOVA_MENSAGEM = "New message";
+const NEW_MESSAGE = "New message";
 
-/**
- * O corpo do aviso de uma mensagem recebida, com e sem a prévia. Texto mostra
- * o começo;
- */
+
 export function corpoDoAvisoDeMensagem(
-  tipo: string,
-  previa: string | null | undefined,
+  type: string,
+  preview: string | null | undefined,
 ): { body: string; corpoSemPrevia: string } {
-  if (tipo === "text") return { body: truncar(previa?.trim() || NOVA_MENSAGEM), corpoSemPrevia: NOVA_MENSAGEM };
-  const rotulo = Object.hasOwn(ROTULO_DO_TIPO, tipo) ? ROTULO_DO_TIPO[tipo]! : NOVA_MENSAGEM;
-  return { body: rotulo, corpoSemPrevia: rotulo };
+  if (type === "text") return { body: truncar(preview?.trim() || NEW_MESSAGE), corpoSemPrevia: NEW_MESSAGE };
+  const label = Object.hasOwn(ROTULO_DO_TIPO, type) ? ROTULO_DO_TIPO[type]! : NEW_MESSAGE;
+  return { body: label, corpoSemPrevia: label };
 }
 
 export function truncar(text: string): string {

@@ -47,7 +47,6 @@ export function EmptyState({
   primary,
   secondary,
 }: EmptyStateProps) {
-  // A tradução mora AQUI, no ponto de render, e não em `variants.tsx`:
   const t = useT();
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">

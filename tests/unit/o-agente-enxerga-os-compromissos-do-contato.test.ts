@@ -8,62 +8,62 @@ import {
 import { ritualBlocks } from "@/lib/agent-engine/agent/inbound-turn";
 
 const ORG = "org-1";
-const CONTATO = "contato-1";
-const AGORA = new Date("2026-09-03T12:00:00Z");
+const CONTACT = "contato-1";
+const NOW = new Date("2026-09-03T12:00:00Z");
 
-/** Captura o SQL e os parâmetros — é a consulta que este teste precisa medir. */
+
 function db(rows: unknown[] = []) {
-  const chamadas: Array<{ sql: string; params: unknown[] }> = [];
+  const calls: Array<{ sql: string; params: unknown[] }> = [];
   return {
-    chamadas,
+    chamadas: calls,
     q: {
       query: async (sql: string, params: unknown[]) => {
-        chamadas.push({ sql, params });
+        calls.push({ sql, params });
         return { rows };
       },
     } as never,
   };
 }
 
-describe("a consulta dos compromissos", () => {
-  it("⭐ filtra por contact_id — e NÃO por lead_id", async () => {
-    const { q, chamadas } = db();
-    await compromissosDoContato(q, ORG, CONTATO, AGORA);
+describe("consultation of commitments", () => {
+  it("⭐ filter by contact_id — NOT by lead_id", async () => {
+    const { q, chamadas: calls } = db();
+    await compromissosDoContato(q, ORG, CONTACT, NOW);
 
-    expect(chamadas[0]!.sql).toContain("contact_id");
-    expect(chamadas[0]!.sql).not.toMatch(/\blead_id\b/);
-    expect(chamadas[0]!.params[0]).toBe(ORG);
-    expect(chamadas[0]!.params[1]).toBe(CONTATO);
+    expect(calls[0]!.sql).toContain("contact_id");
+    expect(calls[0]!.sql).not.toMatch(/\blead_id\b/);
+    expect(calls[0]!.params[0]).toBe(ORG);
+    expect(calls[0]!.params[1]).toBe(CONTACT);
   });
 
-  it("⭐ isola por organização — service role não tem RLS", async () => {
-    const { q, chamadas } = db();
-    await compromissosDoContato(q, ORG, CONTATO, AGORA);
-    expect(chamadas[0]!.sql).toContain("organization_id = $1");
+  it("⭐ isolates by organization — service role does not have RLS", async () => {
+    const { q, chamadas: calls } = db();
+    await compromissosDoContato(q, ORG, CONTACT, NOW);
+    expect(calls[0]!.sql).toContain("organization_id = $1");
   });
 
-  it("⭐ exclui cancelado e passado", async () => {
-    const { q, chamadas } = db();
-    await compromissosDoContato(q, ORG, CONTATO, AGORA);
-    expect(chamadas[0]!.sql).toContain("status <> 'cancelled'");
-    expect(chamadas[0]!.sql).toContain("ends_at >= $3");
+  it("⭐ deletes canceled and past", async () => {
+    const { q, chamadas: calls } = db();
+    await compromissosDoContato(q, ORG, CONTACT, NOW);
+    expect(calls[0]!.sql).toContain("status <> 'cancelled'");
+    expect(calls[0]!.sql).toContain("ends_at >= $3");
   });
 
-  it("lê o local da reserva", async () => {
-    const { q, chamadas } = db();
-    await compromissosDoContato(q, ORG, CONTATO, AGORA);
-    expect(chamadas[0]!.sql).toContain("location_kind, location_details");
+  it("reads the reservation location", async () => {
+    const { q, chamadas: calls } = db();
+    await compromissosDoContato(q, ORG, CONTACT, NOW);
+    expect(calls[0]!.sql).toContain("location_kind, location_details");
   });
 
-  it("pede uma linha a mais que o teto — é assim que se sabe que truncou", async () => {
-    const { q, chamadas } = db();
-    await compromissosDoContato(q, ORG, CONTATO, AGORA);
-    expect(chamadas[0]!.params[3]).toBe(MAXIMO_DE_COMPROMISSOS_NO_BLOCO + 1);
+  it("asks for one more line than the ceiling — that's how you know you've truncated", async () => {
+    const { q, chamadas: calls } = db();
+    await compromissosDoContato(q, ORG, CONTACT, NOW);
+    expect(calls[0]!.params[3]).toBe(MAXIMO_DE_COMPROMISSOS_NO_BLOCO + 1);
   });
 });
 
-describe("o bloco em texto", () => {
-  const linha = (i: number) => ({
+describe("the block in text", () => {
+  const row = (i: number) => ({
     id: `ag-${i}`,
     title: `Consulta ${i}`,
     starts_at: `2026-09-0${i}T14:00:00Z`,
@@ -71,30 +71,30 @@ describe("o bloco em texto", () => {
     status: "confirmed",
   });
 
-  it("⭐ traz horário e título do compromisso", () => {
-    const t = renderCompromissos([linha(4)]);
+  it("⭐ brings appointment time and title", () => {
+    const t = renderCompromissos([row(4)]);
     expect(t).toContain("2026-09-04T11:00:00-03:00");
     expect(t).toContain("Consulta 4");
   });
 
-  it("⭐ mostra o local que o revisor de promessas confere", () => {
+  it("⭐ shows the location that the pledge reviewer checks", () => {
     const t = renderCompromissos([
-      { ...linha(4), location_kind: "in_person", location_details: "Unidade Centro" },
-      { ...linha(5), location_kind: "whatsapp" },
+      { ...row(4), location_kind: "in_person", location_details: "Unidade Centro" },
+      { ...row(5), location_kind: "whatsapp" },
     ]);
     expect(t).toContain("Consulta 4 (confirmed) — Presencial · Unidade Centro");
     expect(t).toContain("Consulta 5 (confirmed) — WhatsApp");
   });
 
-  it("sem compromisso, o bloco é VAZIO — não custa tokens para dizer 'nenhum'", () => {
+  it("without commitment, the block is EMPTY — it costs no tokens to say 'none'", () => {
     expect(renderCompromissos([])).toBe("");
   });
 
-  it("⭐ quando trunca, DIZ que truncou", () => {
-    // Truncar em silêncio faria o modelo afirmar que o cliente só tem estes —
-    // a mesma classe de erro que a busca do catálogo cometia (#480).
-    const muitos = Array.from({ length: MAXIMO_DE_COMPROMISSOS_NO_BLOCO + 1 }, (_, i) => linha(i + 1));
-    const t = renderCompromissos(muitos);
+  it("⭐ when it truncates, it SAYS it truncated", () => {
+
+
+    const many = Array.from({ length: MAXIMO_DE_COMPROMISSOS_NO_BLOCO + 1 }, (_, i) => row(i + 1));
+    const t = renderCompromissos(many);
 
     expect(/NÃO diga que esta é a lista completa/i.test(t)).toBe(true);
     expect(t.split("\n").filter((l) => l.includes("Consultation")).length).toBe(
@@ -103,24 +103,24 @@ describe("o bloco em texto", () => {
   });
 });
 
-describe("o bloco chega ao prompt", () => {
-  const contexto = { contact: { name: "Client", email: null } } as never;
+describe("the block reaches the prompt", () => {
+  const context = { contact: { name: "Client", email: null } } as never;
 
-  it("⭐ o ritual de abertura carrega os compromissos", () => {
-    const t = ritualBlocks(null, null, contexto, "sem notas", false, "- 2026-09-04T14:00:00Z — Consulta (confirmed)").join(
+  it("⭐ the opening ritual carries the commitments", () => {
+    const t = ritualBlocks(null, null, context, "sem notas", false, "- 2026-09-04T14:00:00Z — Consulta (confirmed)").join(
       "\n",
     );
     expect(t).toContain("2026-09-04T14:00:00Z");
     expect(/compromissos/i.test(t)).toBe(true);
   });
 
-  it("sem compromissos, nenhum cabeçalho aparece — o prompt não engorda à toa", () => {
-    const t = ritualBlocks(null, null, contexto, "sem notas", false, "").join("\n");
+  it("no commitments, no headers appear — the prompt doesn't get fat for nothing", () => {
+    const t = ritualBlocks(null, null, context, "sem notas", false, "").join("\n");
     expect(/## Compromissos/i.test(t)).toBe(false);
   });
 
-  it("controle positivo: os blocos de sempre continuam lá", () => {
-    const t = ritualBlocks(null, null, contexto, "sem notas", false, "").join("\n");
+  it("positive control: the usual blocks are still there", () => {
+    const t = ritualBlocks(null, null, context, "sem notas", false, "").join("\n");
     expect(t).toContain("## Lead context (contact + latest messages — the author is the label, never the text)");
     expect(t).toContain("## Pipeline status");
   });

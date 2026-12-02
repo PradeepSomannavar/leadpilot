@@ -10,16 +10,14 @@ import {
   temEndereco,
 } from "@/lib/contacts/endereco-por-cep";
 
-describe("normalizarCep", () => {
-  it("aceita as três grafias que o brasileiro digita", () => {
+describe("Normalize CEP", () => {
+  it("Accepts the three Brazilian CEP spellings", () => {
     expect(normalizarCep("01310100")).toBe("01310100");
     expect(normalizarCep("01310-100")).toBe("01310100");
     expect(normalizarCep(" 01310 100 ")).toBe("01310100");
   });
 
-  it("recusa 7 dígitos, letras e vazio — sem lançar", () => {
-    // O caso da issue: "CEP inválido não derruba a gravação". Aqui ele só
-    // deixa de ser consultável; quem grava é o schema, e o campo é texto livre.
+  it("Rejects 7 digits, letters and empty without throwing", () => {
     expect(normalizarCep("0131010")).toBeNull();
     expect(normalizarCep("013101000")).toBeNull();
     expect(normalizarCep("ABCDEFGH")).toBeNull();
@@ -29,20 +27,20 @@ describe("normalizarCep", () => {
   });
 });
 
-describe("formatarCep", () => {
-  it("põe o hífen só quando há 8 dígitos", () => {
+describe("Format CEP", () => {
+  it("Adds a hyphen only for 8 digits", () => {
     expect(formatarCep("01310100")).toBe("01310-100");
     expect(formatarCep("01310-100")).toBe("01310-100");
   });
 
-  it("devolve o texto como veio quando não são 8 dígitos", () => {
+  it("Returns original text when not 8 digits", () => {
     expect(formatarCep("0131010")).toBe("0131010");
     expect(formatarCep("")).toBe("");
   });
 });
 
-describe("enderecoDoCep", () => {
-  it("traduz a resposta da BrasilAPI para as colunas do contato", () => {
+describe("Address from CEP", () => {
+  it("Translates BrasilAPI response into contact columns", () => {
     expect(
       enderecoDoCep({
         cep: "80000000",
@@ -60,30 +58,30 @@ describe("enderecoDoCep", () => {
     });
   });
 
-  it("não devolve campo que veio vazio — vazio não apaga o que existe", () => {
-    const campos = enderecoDoCep({ cep: "80000000", city: "Curitiba", state: "PR" });
-    expect(campos).toEqual({ zip_code: "80000-000", city: "Curitiba", state: "PR" });
-    expect(campos).not.toHaveProperty("district");
-    expect(campos).not.toHaveProperty("street");
+  it("Returns no empty field because empty must not erase existing values", () => {
+    const fields = enderecoDoCep({ cep: "80000000", city: "Curitiba", state: "PR" });
+    expect(fields).toEqual({ zip_code: "80000-000", city: "Curitiba", state: "PR" });
+    expect(fields).not.toHaveProperty("district");
+    expect(fields).not.toHaveProperty("street");
   });
 
-  it("tolera resposta nula em qualquer campo", () => {
+  it("Tolerates null responses in any field", () => {
     expect(enderecoDoCep({ cep: null, street: null, district: null, city: "Araucária" })).toEqual({
       city: "Araucária",
     });
   });
 });
 
-describe("comEnderecoDoCep", () => {
-  const digitado = {
+describe("Include address from CEP", () => {
+  const typed = {
     ...ENDERECO_VAZIO,
     number: "120",
     complement: "apto 42",
     district: "Bairro Digitado",
   };
 
-  it("preenche o que o CEP sabe e NÃO toca em número nem complemento", () => {
-    const resultado = comEnderecoDoCep(digitado, {
+  it("Fills known CEP data WITHOUT touching number or complement", () => {
+    const result = comEnderecoDoCep(typed, {
       cep: "80000000",
       street: "Rua XV de Novembro",
       district: "Centro",
@@ -91,33 +89,33 @@ describe("comEnderecoDoCep", () => {
       state: "PR",
     });
 
-    expect(resultado.number).toBe("120");
-    expect(resultado.complement).toBe("apto 42");
-    expect(resultado.street).toBe("Rua XV de Novembro");
-    expect(resultado.district).toBe("Centro");
-    expect(resultado.city).toBe("Curitiba");
-    expect(resultado.state).toBe("PR");
-    expect(resultado.zip_code).toBe("80000-000");
+    expect(result.number).toBe("120");
+    expect(result.complement).toBe("apto 42");
+    expect(result.street).toBe("Rua XV de Novembro");
+    expect(result.district).toBe("Centro");
+    expect(result.city).toBe("Curitiba");
+    expect(result.state).toBe("PR");
+    expect(result.zip_code).toBe("80000-000");
   });
 
-  it("CEP sem bairro não apaga o bairro digitado à mão", () => {
-    const resultado = comEnderecoDoCep(digitado, {
+  it("A CEP without district does not erase the manually typed district", () => {
+    const resultLocal = comEnderecoDoCep(typed, {
       cep: "80000000",
       city: "Curitiba",
       state: "PR",
     });
-    expect(resultado.district).toBe("Bairro Digitado");
+    expect(resultLocal.district).toBe("Bairro Digitado");
   });
 });
 
-describe("temEndereco", () => {
-  it("é falso só quando os sete estão vazios", () => {
+describe("Has address", () => {
+  it("False only when all seven fields are empty", () => {
     expect(temEndereco(ENDERECO_VAZIO)).toBe(false);
     expect(temEndereco(null)).toBe(false);
     expect(temEndereco({ ...ENDERECO_VAZIO, city: "Curitiba" })).toBe(true);
   });
 
-  it("cobre os sete campos que a tela mostra", () => {
+  it("Covers all seven fields shown on screen", () => {
     expect(CAMPOS_DO_ENDERECO).toEqual([
       "zip_code",
       "street",

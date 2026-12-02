@@ -96,17 +96,17 @@ describe("selectEdge", () => {
     expect(selectEdge(edges, "n1", { type: "branch", branch_id: "chk_vip" })?.target).toBe("ramo");
   });
 
-  it("falls back to 'always' for a branch nobody wired — escape, não lead preso", () => {
+  it("falls back to always for unwired branches, escaping rather than trapping leads", () => {
     expect(selectEdge(edges, "n1", { type: "branch", branch_id: "chk_orfao" })?.target).toBe("high");
   });
 
-  it("não confunde branch com class_match de mesmo nome", () => {
-    const homonimos: FlowEdge[] = [
+  it("distinguishes branches from same-name class_match", () => {
+    const homonyms: FlowEdge[] = [
       edge({ source: "n1", target: "por-classe", condition: { type: "class_match", value: "vip" } }),
       edge({ source: "n1", target: "por-ramo", condition: { type: "branch", branch_id: "vip" } }),
     ];
-    expect(selectEdge(homonimos, "n1", { type: "branch", branch_id: "vip" })?.target).toBe("por-ramo");
-    expect(selectEdge(homonimos, "n1", { type: "class_match", value: "vip" })?.target).toBe("por-classe");
+    expect(selectEdge(homonyms, "n1", { type: "branch", branch_id: "vip" })?.target).toBe("por-ramo");
+    expect(selectEdge(homonyms, "n1", { type: "class_match", value: "vip" })?.target).toBe("por-classe");
   });
 
   it("returns null when the node has no outbound edges at all", () => {
@@ -138,7 +138,7 @@ describe("resolveWaitPhase", () => {
 });
 
 describe("occupancyEventCount", () => {
-  it("conta eventos do nó atual mesmo se a chave steps_taken-1 não bater", () => {
+  it("counts current-node events despite mismatched steps_taken-1", () => {
     const events = [{ node_id: "cap_nome", idempotency_key: "cap_nome:3" }];
     expect(resolveWaitPhase(events, "cap_nome", 8)).toBe(false);
     expect(occupancyEventCount(events, "cap_nome")).toBe(1);
@@ -146,7 +146,7 @@ describe("occupancyEventCount", () => {
 });
 
 describe("pisoDoInboundDaEspera", () => {
-  const no = {
+  const inValue = {
     id: "mr1",
     type: "match_reply" as const,
     label: "Casar",
@@ -164,12 +164,12 @@ describe("pisoDoInboundDaEspera", () => {
     payload: { wake_status: "waiting_reply", next_eval_at: "2026-09-20T19:02:31.053Z" },
   };
 
-  it("volta ao instante em que a espera começou, não ao updated_at do wake", () => {
-    expect(pisoDoInboundDaEspera(no, [wait], "2026-09-20T19:18:00.000Z")).toBe(park);
+  it("anchors wait start rather than wake updated_at", () => {
+    expect(pisoDoInboundDaEspera(inValue, [wait], "2026-09-20T19:18:00.000Z")).toBe(park);
   });
 
-  it("sem wait_started, usa o fallback", () => {
-    expect(pisoDoInboundDaEspera(no, [], "2026-09-20T19:18:00.000Z")).toBe("2026-09-20T19:18:00.000Z");
+  it("absent wait_started uses fallback", () => {
+    expect(pisoDoInboundDaEspera(inValue, [], "2026-09-20T19:18:00.000Z")).toBe("2026-09-20T19:18:00.000Z");
   });
 });
 
@@ -232,8 +232,8 @@ describe("processNode — action after send closed", () => {
   });
 });
 
-describe("processNode — collect/skill (passagem no relógio)", () => {
-  it("collect avança pela aresta única", () => {
+describe("processNode — collect/skill clock traversal", () => {
+  it("collect advances through sole edge", () => {
     const node: FlowNode = {
       id: "c1",
       type: "collect",
@@ -246,7 +246,7 @@ describe("processNode — collect/skill (passagem no relógio)", () => {
     expect(r).toMatchObject({ kind: "advance", next_node_id: "n2" });
   });
 
-  it("skill avança pela aresta única", () => {
+  it("skill advances through sole edge", () => {
     const node: FlowNode = {
       id: "s1",
       type: "skill",
@@ -259,7 +259,7 @@ describe("processNode — collect/skill (passagem no relógio)", () => {
     expect(r).toMatchObject({ kind: "advance", next_node_id: "n2" });
   });
 
-  it("collect sem aresta de saída falha com motivo claro", () => {
+  it("collect without output edge fails with clear reason", () => {
     const node: FlowNode = {
       id: "c1",
       type: "collect",
@@ -307,7 +307,7 @@ describe("processNode — wait (fixed)", () => {
     expect(result).toEqual({ kind: "advance", next_node_id: "n2", next_eval_at: NOW });
   });
 
-  it("resposta do lead (wokeEarly) corta o timer e avança na hora", () => {
+  it("wokeEarly lead replies interrupt timers immediately", () => {
     const result = processNode({
       node,
       edges,
@@ -326,7 +326,7 @@ describe("processNode — wait (fixed)", () => {
   });
 });
 
-describe("processNode — wait (smart): o instante vem do plano de tempo do enrollment", () => {
+describe("processNode — smart waits use enrollment timing plans", () => {
   const node: FlowNode = {
     id: "w2",
     type: "wait",
@@ -335,17 +335,17 @@ describe("processNode — wait (smart): o instante vem do plano de tempo do enro
     config: { mode: "smart", min_ms: 600_000, max_ms: 1_800_000 },
   };
 
-  function comPlano(escolhidoMs: number, nodeId = "w2"): EnrollmentRow {
+  function withPlan(selectedMs: number, nodeId = "w2"): EnrollmentRow {
     return enrollment({
       timing_plan: {
         decidido_em: NOW.toISOString(),
         modelo: "anthropic/claude-sonnet-4-6",
         esperas: {
           [nodeId]: {
-            escolhido_ms: escolhidoMs,
+            escolhido_ms: selectedMs,
             min_ms: 600_000,
             max_ms: 1_800_000,
-            proposto_ms: escolhidoMs,
+            proposto_ms: selectedMs,
             clampado: false,
             motivo: "lead respondeu rápido nas últimas trocas",
           },
@@ -354,13 +354,13 @@ describe("processNode — wait (smart): o instante vem do plano de tempo do enro
     });
   }
 
-  // ESTE é o caso que reprova a versão anterior: com plano, ela ainda esperava
-  // max_ms (1_800_000) — a tela oferecia o modo adaptativo e o motor ignorava.
-  it("com plano: espera o instante planejado, NÃO o máximo", () => {
+
+
+  it("plans select planned instant, NOT maximum", () => {
     const result = processNode({
       node,
       edges: [],
-      enrollment: comPlano(900_000),
+      enrollment: withPlan(900_000),
       lead: lead(),
       clock,
       waitElapsed: false,
@@ -368,11 +368,11 @@ describe("processNode — wait (smart): o instante vem do plano de tempo do enro
     expect(result).toEqual({ kind: "wait", next_eval_at: new Date(NOW.getTime() + 900_000) });
   });
 
-  it("com plano no MÍNIMO: espera o mínimo (prova que o plano manda, e não um teto qualquer)", () => {
+  it("plans at MINIMUM wait minimum, proving plan authority", () => {
     const result = processNode({
       node,
       edges: [],
-      enrollment: comPlano(600_000),
+      enrollment: withPlan(600_000),
       lead: lead(),
       clock,
       waitElapsed: false,
@@ -380,11 +380,11 @@ describe("processNode — wait (smart): o instante vem do plano de tempo do enro
     expect(result).toEqual({ kind: "wait", next_eval_at: new Date(NOW.getTime() + 600_000) });
   });
 
-  it("plano de OUTRO nó: este nó não se serve dele — cai no máximo", () => {
+  it("OTHER-node plans do not apply; uses maximum", () => {
     const result = processNode({
       node,
       edges: [],
-      enrollment: comPlano(900_000, "outro-no"),
+      enrollment: withPlan(900_000, "outro-no"),
       lead: lead(),
       clock,
       waitElapsed: false,
@@ -392,16 +392,16 @@ describe("processNode — wait (smart): o instante vem do plano de tempo do enro
     expect(result).toEqual({ kind: "wait", next_eval_at: new Date(NOW.getTime() + 1_800_000) });
   });
 
-  it("sem plano (enrollment de antes da feature): máximo — compatibilidade v1", () => {
+  it("legacy planless enrollments use v1-compatible maximum", () => {
     const result = processNode({ node, edges: [], enrollment: enrollment(), lead: lead(), clock, waitElapsed: false });
     expect(result).toEqual({ kind: "wait", next_eval_at: new Date(NOW.getTime() + 1_800_000) });
   });
 
-  it("plano com valor ACIMA do máximo do nó é grampeado na leitura", () => {
+  it("clamps plans ABOVE node maximum", () => {
     const result = processNode({
       node,
       edges: [],
-      enrollment: comPlano(30 * 86_400_000), // 30 dias, contra um máximo de 30min
+      enrollment: withPlan(30 * 86_400_000),
       lead: lead(),
       clock,
       waitElapsed: false,
@@ -409,11 +409,11 @@ describe("processNode — wait (smart): o instante vem do plano de tempo do enro
     expect(result).toEqual({ kind: "wait", next_eval_at: new Date(NOW.getTime() + 1_800_000) });
   });
 
-  it("plano com valor ABAIXO do mínimo do nó é grampeado na leitura", () => {
+  it("clamps plans BELOW node minimum", () => {
     const result = processNode({
       node,
       edges: [],
-      enrollment: comPlano(1_000), // 1s, contra um mínimo de 10min
+      enrollment: withPlan(1_000),
       lead: lead(),
       clock,
       waitElapsed: false,
@@ -421,7 +421,7 @@ describe("processNode — wait (smart): o instante vem do plano de tempo do enro
     expect(result).toEqual({ kind: "wait", next_eval_at: new Date(NOW.getTime() + 600_000) });
   });
 
-  it("plano corrompido (jsonb de clone com lixo): máximo, sem lançar", () => {
+  it("corrupted JSONB plans use maximum without throwing", () => {
     const result = processNode({
       node,
       edges: [],
@@ -528,25 +528,25 @@ describe("processNode — condition", () => {
     ["lte", "2", 3, "no"],
     ["eq", "3", 3, "yes"],
     ["neq", "3", 3, "no"],
-  ] as const)("steps_taken %s %j (texto salvo pela tela) compara como número", (op, valor, passos, esperado) => {
-    const node = conditionNode({ combinator: "and", checks: [{ field: "steps_taken", op, value: valor }] });
-    const result = processNode({ node, edges, enrollment: enrollment(), lead: lead({ steps_taken: passos }), clock });
-    expect(result).toMatchObject({ kind: "advance", next_node_id: esperado });
+  ] as const)("textual steps_taken %s %j compare numerically", (op, valueLocal, steps, expected) => {
+    const node = conditionNode({ combinator: "and", checks: [{ field: "steps_taken", op, value: valueLocal }] });
+    const result = processNode({ node, edges, enrollment: enrollment(), lead: lead({ steps_taken: steps }), clock });
+    expect(result).toMatchObject({ kind: "advance", next_node_id: expected });
   });
 
-  it("passos com fração (escrita por API) compara como número, como sempre comparou", () => {
+  it("fractional API step values retain numeric comparisons", () => {
     const node = conditionNode({ combinator: "and", checks: [{ field: "steps_taken", op: "lte", value: "2.5" }] });
     const result = processNode({ node, edges, enrollment: enrollment(), lead: lead({ steps_taken: 2 }), clock });
     expect(result).toMatchObject({ kind: "advance", next_node_id: "yes" });
   });
 
-  it("steps_taken com texto que não é número continua nunca satisfazendo maior/menor", () => {
+  it("nonnumeric steps_taken never satisfy greater/less comparisons", () => {
     const node = conditionNode({ combinator: "and", checks: [{ field: "steps_taken", op: "gte", value: "três" }] });
     const result = processNode({ node, edges, enrollment: enrollment(), lead: lead({ steps_taken: 9 }), clock });
     expect(result).toMatchObject({ kind: "advance", next_node_id: "no" });
   });
 
-  it("a leitura como número é só de passos: etapa continua comparada ao pé da letra", () => {
+  it("numeric coercion affects steps only; stages compare literally", () => {
     const node = conditionNode({ combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: "3" }] });
     const result = processNode({ node, edges, enrollment: enrollment(), lead: lead({ lead_stage: "3" }), clock });
     expect(result).toMatchObject({ kind: "advance", next_node_id: "yes" });
@@ -565,9 +565,9 @@ describe("processNode — condition", () => {
   });
 });
 
-describe("processNode — condition com uma saída por regra", () => {
+describe("processNode — one condition output per rule", () => {
   const VIP = { id: "chk_vip", field: "tag" as const, op: "contains" as const, value: "vip" };
-  const FRIO = { id: "chk_frio", field: "steps_taken" as const, op: "gte" as const, value: 3 };
+  const COLD = { id: "chk_frio", field: "steps_taken" as const, op: "gte" as const, value: 3 };
 
   function perCheckNode(): FlowNode {
     return {
@@ -575,7 +575,7 @@ describe("processNode — condition com uma saída por regra", () => {
       type: "condition",
       label: "Triagem",
       position: { x: 0, y: 0 },
-      config: { combinator: "and", branching: "per_check", checks: [VIP, FRIO] },
+      config: { combinator: "and", branching: "per_check", checks: [VIP, COLD] },
     };
   }
 
@@ -585,27 +585,27 @@ describe("processNode — condition com uma saída por regra", () => {
     edge({ source: "c1", target: "nenhuma-delas", condition: { type: "always" } }),
   ];
 
-  it("cada regra manda o lead pelo SEU caminho", () => {
-    const soVip = processNode({
+  it("each rule routes through its OWN path", () => {
+    const onlyVip = processNode({
       node: perCheckNode(),
       edges,
       enrollment: enrollment(),
       lead: lead({ tags: ["vip"], steps_taken: 0 }),
       clock,
     });
-    expect(soVip).toMatchObject({ kind: "advance", next_node_id: "caminho-vip" });
+    expect(onlyVip).toMatchObject({ kind: "advance", next_node_id: "caminho-vip" });
 
-    const soFrio = processNode({
+    const onlyCold = processNode({
       node: perCheckNode(),
       edges,
       enrollment: enrollment(),
       lead: lead({ tags: [], steps_taken: 5 }),
       clock,
     });
-    expect(soFrio).toMatchObject({ kind: "advance", next_node_id: "caminho-frio" });
+    expect(onlyCold).toMatchObject({ kind: "advance", next_node_id: "caminho-frio" });
   });
 
-  it("nenhuma regra passando cai no ramo obrigatório 'nenhuma delas'", () => {
+  it("no matches use mandatory no-rule branch", () => {
     const result = processNode({
       node: perCheckNode(),
       edges,
@@ -616,53 +616,53 @@ describe("processNode — condition com uma saída por regra", () => {
     expect(result).toMatchObject({ kind: "advance", next_node_id: "nenhuma-delas" });
   });
 
-  it("duas regras verdadeiras: vence a PRIMEIRA da lista, não é sorteio", () => {
+  it("multiple true rules choose FIRST listed, never random", () => {
     const result = processNode({
       node: perCheckNode(),
       edges,
       enrollment: enrollment(),
-      lead: lead({ tags: ["vip"], steps_taken: 9 }), // as duas passam
+      lead: lead({ tags: ["vip"], steps_taken: 9 }),
       clock,
     });
     expect(result).toMatchObject({ kind: "advance", next_node_id: "caminho-vip" });
   });
 
-  it("a ordem é a da lista, não a do id: invertidas as regras, inverte o vencedor", () => {
-    const invertido: FlowNode = {
+  it("list order, not id order, determines winner", () => {
+    const inverted: FlowNode = {
       id: "c1",
       type: "condition",
       label: "Triagem",
       position: { x: 0, y: 0 },
-      config: { combinator: "and", branching: "per_check", checks: [FRIO, VIP] },
+      config: { combinator: "and", branching: "per_check", checks: [COLD, VIP] },
     };
     const result = processNode({
-      node: invertido,
+      node: inverted,
       edges,
       enrollment: enrollment(),
-      lead: lead({ tags: ["vip"], steps_taken: 9 }), // as duas passam, de novo
+      lead: lead({ tags: ["vip"], steps_taken: 9 }),
       clock,
     });
     expect(result).toMatchObject({ kind: "advance", next_node_id: "caminho-frio" });
   });
 
-  it("ramo sem aresta sai pela escape em vez de prender o lead no nó", () => {
-    const semArestaDoFrio = [
+  it("edgeless branches escape rather than trap leads", () => {
+    const withoutEdgeOfCold = [
       edge({ source: "c1", target: "caminho-vip", condition: { type: "branch", branch_id: "chk_vip" } }),
       edge({ source: "c1", target: "nenhuma-delas", condition: { type: "always" } }),
     ];
     const result = processNode({
       node: perCheckNode(),
-      edges: semArestaDoFrio,
+      edges: withoutEdgeOfCold,
       enrollment: enrollment(),
-      lead: lead({ tags: [], steps_taken: 5 }), // bate na regra do frio, que ninguém ligou
+      lead: lead({ tags: [], steps_taken: 5 }),
       clock,
     });
     expect(result).toMatchObject({ kind: "advance", next_node_id: "nenhuma-delas" });
   });
 
-  it("'combinator' não é consultado neste modo — 'and' com uma só regra batendo ainda roteia", () => {
-    // No modo combinado este mesmo nó daria FALSE (uma das duas regras falha) e
-    // iria para a saída do 'não'. Aqui ele vai pelo caminho da regra que passou.
+  it("combinator is ignored here; one matching rule routes even with and", () => {
+
+
     const result = processNode({
       node: perCheckNode(),
       edges,
@@ -700,7 +700,7 @@ describe("processNode — ai_classify / action", () => {
       edge({ source: "ac1", target: "no-reply-node", condition: { type: "class_match", value: "no_reply" } }),
     ];
     const result = processNode({ node, edges, enrollment: enrollment(), lead: lead(), clock, waitElapsed: true });
-    // `class` é o desfecho que a condição "Desfecho do passo anterior" lê depois.
+
     expect(result).toEqual({ kind: "advance", next_node_id: "no-reply-node", next_eval_at: NOW, class: "no_reply" });
   });
 
@@ -717,7 +717,7 @@ describe("processNode — ai_classify / action", () => {
       edge({ source: "ac1", target: "fallback-node", condition: { type: "always" } }),
     ];
     const result = processNode({ node, edges, enrollment: enrollment(), lead: lead(), clock, waitElapsed: true });
-    // Pela saída de escape ou não, o lead saiu por "sem resposta": é esse o desfecho.
+
     expect(result).toEqual({ kind: "advance", next_node_id: "fallback-node", next_eval_at: NOW, class: "no_reply" });
   });
 
@@ -801,8 +801,8 @@ describe("processNode — end", () => {
   });
 });
 
-describe("processNode — ai_classify migrado para ramos nomeados", () => {
-  const RAMOS = [
+describe("processNode — ai_classify migrated to named branches", () => {
+  const BRANCHES = [
     { id: "br_quente", label: "quente" },
     { id: "br_frio", label: "frio" },
   ];
@@ -815,7 +815,7 @@ describe("processNode — ai_classify migrado para ramos nomeados", () => {
       position: { x: 0, y: 0 },
       config: {
         classes: ["quente", "frio"],
-        branches: RAMOS,
+        branches: BRANCHES,
         grace_timeout_ms: 900_000,
         target: "last_reply",
       },
@@ -829,7 +829,7 @@ describe("processNode — ai_classify migrado para ramos nomeados", () => {
     edge({ source: "ac1", target: "escape", condition: { type: "always" } }),
   ];
 
-  it("grace vencido sem resposta sai pelo ramo 'sem resposta', não pela escape", () => {
+  it("expired unanswered grace uses no-reply branch, not escape", () => {
     const result = processNode({
       node: classifyV2(),
       edges,
@@ -842,7 +842,7 @@ describe("processNode — ai_classify migrado para ramos nomeados", () => {
     expect(result).toMatchObject({ kind: "advance", next_node_id: "no-sem-resposta" });
   });
 
-  it("um nó v1 continua saindo pela aresta class_match de 'no_reply'", () => {
+  it("v1 nodes retain no_reply class_match edges", () => {
     const v1: FlowNode = {
       id: "ac1",
       type: "ai_classify",
@@ -850,13 +850,13 @@ describe("processNode — ai_classify migrado para ramos nomeados", () => {
       position: { x: 0, y: 0 },
       config: { classes: ["quente"], grace_timeout_ms: 900_000, target: "last_reply" },
     };
-    const arestasV1 = [
+    const edgesV1 = [
       edge({ source: "ac1", target: "no-sem-resposta", condition: { type: "class_match", value: "no_reply" } }),
       edge({ source: "ac1", target: "escape", condition: { type: "always" } }),
     ];
     const result = processNode({
       node: v1,
-      edges: arestasV1,
+      edges: edgesV1,
       enrollment: enrollment(),
       lead: lead(),
       clock,
@@ -868,7 +868,7 @@ describe("processNode — ai_classify migrado para ramos nomeados", () => {
 });
 
 describe("processNode — match_reply", () => {
-  const RAMOS = [
+  const BRANCHESLocal = [
     { id: "br_sim", label: "Yes", op: "eq" as const, pattern: "sim" },
     { id: "br_preco", label: "Price", op: "contains" as const, pattern: "preco" },
   ];
@@ -882,7 +882,7 @@ describe("processNode — match_reply", () => {
       type: "match_reply",
       label: "Casar",
       position: { x: 0, y: 0 },
-      config: { branches: RAMOS, grace_timeout_ms: 900_000, ...extra },
+      config: { branches: BRANCHESLocal, grace_timeout_ms: 900_000, ...extra },
     };
   }
 
@@ -950,7 +950,7 @@ describe("processNode — match_reply", () => {
     expect(result).toMatchObject({ kind: "advance", next_node_id: "escape" });
   });
 
-  it("wokeEarly sem texto desta pergunta permanece na espera — não ALWAYS", () => {
+  it("wokeEarly without this question's text keeps waiting, never ALWAYS", () => {
     const result = processNode({
       node: matchNode(),
       edges,
@@ -965,14 +965,14 @@ describe("processNode — match_reply", () => {
     expect(result).toMatchObject({ wake_status: "waiting_reply" });
   });
 
-  it("wokeEarly + save_to sem aresta Sempre usa o primeiro ramo que não é no_reply", () => {
+  it("wokeEarly + save_to without Always edge selects first non-no_reply branch", () => {
     const node = matchNode({ save_to: { kind: "contact_name" } });
-    const soRamo = [
+    const onlyBranch = [
       edge({ source: "mr1", target: "no-sim", condition: { type: "branch", branch_id: "br_sim" } }),
     ];
     const result = processNode({
       node,
-      edges: soRamo,
+      edges: onlyBranch,
       enrollment: enrollment(),
       lead: lead(),
       clock,
@@ -983,7 +983,7 @@ describe("processNode — match_reply", () => {
     expect(result).toMatchObject({ kind: "advance", next_node_id: "no-sim" });
   });
 
-  it("wokeEarly + save_to: qualquer texto segue o Sempre (nome já na ficha não importa)", () => {
+  it("wokeEarly + save_to sends any text through Always regardless of stored name", () => {
     const node = matchNode({ save_to: { kind: "contact_name" } });
     const result = processNode({
       node,
@@ -998,7 +998,7 @@ describe("processNode — match_reply", () => {
     expect(result).toMatchObject({ kind: "advance", next_node_id: "escape" });
   });
 
-  it("if_exists skip: nome já na ficha avança na hora", () => {
+  it("if_exists skip advances existing names immediately", () => {
     const node = matchNode({ save_to: { kind: "contact_name" }, if_exists: "skip" });
     const result = processNode({
       node,
@@ -1010,7 +1010,7 @@ describe("processNode — match_reply", () => {
     expect(result).toMatchObject({ kind: "advance", next_node_id: "escape" });
   });
 
-  it("if_exists confirm: nome já na ficha enfileira pergunta de confirmação", () => {
+  it("if_exists confirm queues confirmation for existing names", () => {
     const node = matchNode({ save_to: { kind: "contact_name" }, if_exists: "confirm" });
     const result = processNode({
       node,
@@ -1028,7 +1028,7 @@ describe("processNode — match_reply", () => {
     }
   });
 
-  it("action não envia a pergunta se o próximo match_reply vai pular ou confirmar", () => {
+  it("action omits questions next match_reply will skip or confirm", () => {
     const ask: FlowNode = {
       id: "ask",
       type: "action",
@@ -1092,7 +1092,7 @@ describe("processNode — repeat", () => {
     edge({ source: "rp1", target: "de-novo", condition: { type: "always" } }),
   ];
 
-  it("primeira visita com 2 sai para o corpo na volta 1", () => {
+  it("first visit with 2 enters body on iteration 1", () => {
     const result = processNode({
       node: repeatNode(),
       edges,
@@ -1106,7 +1106,7 @@ describe("processNode — repeat", () => {
     expect(result).toMatchObject({ kind: "advance", next_node_id: "corpo", repeat: { index: 1, total: 2 } });
   });
 
-  it("zero filhos vai direto para acabou", () => {
+  it("zero children go directly to completion", () => {
     const result = processNode({
       node: repeatNode(),
       edges,
@@ -1120,7 +1120,7 @@ describe("processNode — repeat", () => {
     expect(result).toMatchObject({ kind: "advance", next_node_id: "fim" });
   });
 
-  it("depois de N voltas sai por acabou sem reler a resposta", () => {
+  it("after N iterations exits without rereading answer", () => {
     const result = processNode({
       node: repeatNode(),
       edges,
@@ -1134,7 +1134,7 @@ describe("processNode — repeat", () => {
     expect(result).toMatchObject({ kind: "advance", next_node_id: "fim" });
   });
 
-  it("texto sem número cai no fallback", () => {
+  it("nonnumeric text uses fallback", () => {
     const result = processNode({
       node: repeatNode(),
       edges,
@@ -1149,27 +1149,27 @@ describe("processNode — repeat", () => {
   });
 });
 
-describe("turno descartado pela suspensão (migration 0501)", () => {
+describe("suspension-discarded turns (migration 0501)", () => {
   const ev = (event_type: string, node_id = "a1") => ({ node_id, event_type, idempotency_key: null, payload: {} });
 
-  it("o último turno descartado e não substituído pede um turno novo", () => {
-    const eventos = [ev("turn_enqueued"), ev("action_recheck"), ev("turn_discarded")];
-    expect(turnoDaAcaoDescartado(eventos, "a1")).toBe(true);
+  it("latest unreplaced discarded turn requests a new turn", () => {
+    const eventsLocal = [ev("turn_enqueued"), ev("action_recheck"), ev("turn_discarded")];
+    expect(turnoDaAcaoDescartado(eventsLocal, "a1")).toBe(true);
   });
 
-  it("depois do turno novo, a estadia volta a esperar por ele", () => {
-    const eventos = [ev("turn_enqueued"), ev("turn_discarded"), ev("turn_enqueued"), ev("action_recheck")];
-    expect(turnoDaAcaoDescartado(eventos, "a1")).toBe(false);
+  it("after new turn, node visit waits for it", () => {
+    const eventsLocal2 = [ev("turn_enqueued"), ev("turn_discarded"), ev("turn_enqueued"), ev("action_recheck")];
+    expect(turnoDaAcaoDescartado(eventsLocal2, "a1")).toBe(false);
   });
 
-  it("descarte de outra estadia (outro nó no meio) não vale", () => {
-    const eventos = [ev("turn_discarded"), ev("node_advanced", "w1"), ev("turn_enqueued")];
-    expect(turnoDaAcaoDescartado(eventos, "a1")).toBe(false);
+  it("discard from another visit does not count", () => {
+    const eventsLocal3 = [ev("turn_discarded"), ev("node_advanced", "w1"), ev("turn_enqueued")];
+    expect(turnoDaAcaoDescartado(eventsLocal3, "a1")).toBe(false);
   });
 
-  it("o dead-man recomeça no descarte: o turno novo tem o orçamento inteiro", () => {
-    const antes = [ev("turn_enqueued"), ...Array.from({ length: 13 }, () => ev("action_recheck"))];
-    expect(rechecksOciososDaAcao(antes, "a1")).toBe(14);
-    expect(rechecksOciososDaAcao([...antes, ev("turn_discarded"), ev("turn_enqueued")], "a1")).toBe(1);
+  it("discard resets dead-man budget for the new turn", () => {
+    const before = [ev("turn_enqueued"), ...Array.from({ length: 13 }, () => ev("action_recheck"))];
+    expect(rechecksOciososDaAcao(before, "a1")).toBe(14);
+    expect(rechecksOciososDaAcao([...before, ev("turn_discarded"), ev("turn_enqueued")], "a1")).toBe(1);
   });
 });

@@ -25,78 +25,69 @@ export type ProtecaoAgenda = {
   reavaliar_em: string | null;
 };
 export function protecaoDaAgenda(
-  compromissos: CompromissoProtetor[],
+  appointmentsLocal: CompromissoProtetor[],
   settings: unknown,
-  agora: Date,
+  now: Date,
 ): ProtecaoAgenda {
   const config = agendaSettingsSchema.parse(settings);
-  const agoraMs = agora.getTime();
-  const vivos = compromissos.filter((a) => a.status === "pending" || a.status === "confirmed");
-  let vencido: CompromissoProtetor | undefined;
-  for (const a of vivos.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))) {
-    const inicio = Date.parse(a.starts_at),
-      fim = Date.parse(a.ends_at);
-    const horizonte = fim + config.unknown_protection_minutes * 60_000;
-    if (agoraMs >= horizonte) {
-      vencido ??= a;
+  const nowMs = now.getTime();
+  const live = appointmentsLocal.filter((a) => a.status === "pending" || a.status === "confirmed");
+  let expired: CompromissoProtetor | undefined;
+  for (const a of live.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))) {
+    const start = Date.parse(a.starts_at),
+      end = Date.parse(a.ends_at);
+    const horizon = end + config.unknown_protection_minutes * 60_000;
+    if (nowMs >= horizon) {
+      expired ??= a;
       continue;
     }
     return {
       adiar: true,
       motivo:
-        agoraMs < inicio ? "agendado" : agoraMs < fim ? "em_atendimento" : "presenca_pendente",
+        nowMs < start ? "agendado" : nowMs < end ? "em_atendimento" : "presenca_pendente",
       appointment_id: a.id,
       reavaliar_em: new Date(
-        Math.min(horizonte, Math.max(agoraMs + 60_000, agoraMs < inicio ? inicio : fim)),
+        Math.min(horizon, Math.max(nowMs + 60_000, nowMs < start ? start : end)),
       ).toISOString(),
     };
   }
   return {
     adiar: false,
-    motivo: vencido ? "presenca_vencida" : "sem_compromisso",
-    appointment_id: vencido?.id ?? null,
+    motivo: expired ? "presenca_vencida" : "sem_compromisso",
+    appointment_id: expired?.id ?? null,
     reavaliar_em: null,
   };
 }
-function indisponivel(agora: Date): ProtecaoAgenda {
+function unavailable(now: Date): ProtecaoAgenda {
   return {
     adiar: true,
     motivo: "leitura_indisponivel",
     appointment_id: null,
-    reavaliar_em: new Date(agora.getTime() + 60_000).toISOString(),
+    reavaliar_em: new Date(now.getTime() + 60_000).toISOString(),
   };
 }
-/** O PostgREST devolve `{ message }` no `error`, não um `Error`. */
-function mensagemDoErro(erro: unknown): string {
-  if (erro instanceof Error) return erro.message;
-  if (typeof erro === "object" && erro !== null && "message" in erro) {
-    return String((erro as { message: unknown }).message);
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null && "message" in error) {
+    return String((error as { message: unknown }).message);
   }
-  return String(erro);
+  return String(error);
 }
-/** Um aviso por LEITURA, não por contato: com 500 contatos eram 500 linhas iguais. */
-function avisoDeIndisponivel(contexto?: Record<string, unknown>): void {
-  // Sem contexto, a linha sai exatamente como sempre saiu (uma por contato).
-  if (contexto) logger.warn("[agenda] proteção indisponível; cobrança adiada", contexto);
+function unavailableNotice(context?: Record<string, unknown>): void {
+  if (context) logger.warn("[agenda] proteção indisponível; cobrança adiada", context);
   else logger.warn("[agenda] proteção indisponível; cobrança adiada");
 }
 
-/** Quantos contatos entram em cada `.in("contact_id", …)`. */
-const CONTATOS_POR_LOTE = IDS_POR_LOTE;
+const CONTACTS_PER_BATCH = IDS_POR_LOTE;
 
-/**
- * Lotes da agenda em voo ao mesmo tempo. São `ceil(contatos / 100)` consultas
- * (50 numa instalação de 5.000):
- */
-const LOTES_EM_PARALELO = 4;
+const PARALLEL_BATCHES = 4;
 
-type LeituraDoLote = { ok: true; compromissos: CompromissoProtetor[] } | { ok: false };
+type BatchReading = { ok: true; compromissos: CompromissoProtetor[] } | { ok: false };
 
-/** Todas as páginas de UM lote de contatos. */
-async function compromissosDoLote(
+async function batchAppointments(
   db: SupabaseClient,
   org: string,
-  contatos: string[],
+  contacts: string[],
 ): Promise<CompromissoProtetor[]> {
   const appointments: CompromissoProtetor[] = [];
   let after: string | undefined;
@@ -105,7 +96,7 @@ async function compromissosDoLote(
       .from("calendar_appointments")
       .select("id,contact_id,revision,starts_at,ends_at,status")
       .eq("organization_id", org)
-      .in("contact_id", contatos)
+      .in("contact_id", contacts)
       .in("status", ["pending", "confirmed"])
       .order("id", { ascending: true })
       .limit(500);
@@ -124,92 +115,87 @@ async function compromissosDoLote(
 export async function protecaoAgendaSupabase(
   db: SupabaseClient,
   org: string,
-  contatos: string[],
-  agora = new Date(),
+  contacts: string[],
+  now = new Date(),
 ): Promise<Map<string, ProtecaoAgenda>> {
-  if (!contatos.length) return new Map();
-  // Um contato cai em UM lote só — senão o mesmo compromisso entraria duas vezes.
-  const unicos = [...new Set(contatos)];
-  const lotes: string[][] = [];
-  for (let i = 0; i < unicos.length; i += CONTATOS_POR_LOTE) {
-    lotes.push(unicos.slice(i, i + CONTATOS_POR_LOTE));
+  if (!contacts.length) return new Map();
+  const unique = [...new Set(contacts)];
+  const batches: string[][] = [];
+  for (let i = 0; i < unique.length; i += CONTACTS_PER_BATCH) {
+    batches.push(unique.slice(i, i + CONTACTS_PER_BATCH));
   }
   try {
-    // Lotes em paralelo, com teto; o erro de UM lote fica preso nele.
-    const leituras: LeituraDoLote[] = Array.from({ length: lotes.length }, () => ({ ok: false }));
-    const falhas: unknown[] = [];
-    let proximo = 0;
-    const trabalhador = async (): Promise<void> => {
+    const reads: BatchReading[] = Array.from({ length: batches.length }, () => ({ ok: false }));
+    const failures: unknown[] = [];
+    let next = 0;
+    const worker = async (): Promise<void> => {
       for (;;) {
-        const indice = proximo++;
-        if (indice >= lotes.length) return;
+        const index = next++;
+        if (index >= batches.length) return;
         try {
-          leituras[indice] = { ok: true, compromissos: await compromissosDoLote(db, org, lotes[indice]!) };
-        } catch (erro) {
-          falhas.push(erro);
+          reads[index] = { ok: true, compromissos: await batchAppointments(db, org, batches[index]!) };
+        } catch (error) {
+          failures.push(error);
         }
       }
     };
     await Promise.all(
-      Array.from({ length: Math.min(LOTES_EM_PARALELO, lotes.length) }, () => trabalhador()),
+      Array.from({ length: Math.min(PARALLEL_BATCHES, batches.length) }, () => worker()),
     );
 
     const organization = await db.from("organizations").select("settings").eq("id", org).single();
     if (organization.error) throw organization.error;
 
-    const porContato = new Map<string, CompromissoProtetor[]>();
-    const semLeitura = new Set<string>();
-    for (let i = 0; i < lotes.length; i += 1) {
-      const leitura = leituras[i]!;
-      if (!leitura.ok) {
-        // Lote que falhou NÃO vira "sem compromisso": quem estava nele adia.
-        for (const id of lotes[i]!) semLeitura.add(id);
+    const byContact = new Map<string, CompromissoProtetor[]>();
+    const withoutReading = new Set<string>();
+    for (let i = 0; i < batches.length; i += 1) {
+      const reading = reads[i]!;
+      if (!reading.ok) {
+        for (const id of batches[i]!) withoutReading.add(id);
         continue;
       }
-      for (const compromisso of leitura.compromissos) {
-        if (!compromisso.contact_id) continue;
-        const atual = porContato.get(compromisso.contact_id);
-        if (atual) atual.push(compromisso);
-        else porContato.set(compromisso.contact_id, [compromisso]);
+      for (const appointment of reading.compromissos) {
+        if (!appointment.contact_id) continue;
+        const current = byContact.get(appointment.contact_id);
+        if (current) current.push(appointment);
+        else byContact.set(appointment.contact_id, [appointment]);
       }
     }
-    if (semLeitura.size > 0) {
-      avisoDeIndisponivel({
-        contatos: unicos.length,
-        contatos_adiados: semLeitura.size,
-        lotes: lotes.length,
-        lotes_com_falha: lotes.length - leituras.filter((l) => l.ok).length,
-        error: mensagemDoErro(falhas[0]),
+    if (withoutReading.size > 0) {
+      unavailableNotice({
+        contatos: unique.length,
+        contatos_adiados: withoutReading.size,
+        lotes: batches.length,
+        lotes_com_falha: batches.length - reads.filter((l) => l.ok).length,
+        error: errorMessage(failures[0]),
       });
     }
-    // A ordem do Map é a da entrada (`contatos`), como antes; dentro de cada
-    // contato `protecaoDaAgenda` reordena por `starts_at`.
     return new Map(
-      contatos.map((id) => [
+      contacts.map((id) => [
         id,
-        semLeitura.has(id)
-          ? indisponivel(agora)
+        withoutReading.has(id)
+          ? unavailable(now)
           : protecaoDaAgenda(
-              porContato.get(id) ?? [],
+              byContact.get(id) ?? [],
               organization.data.settings?.agenda,
-              agora,
+              now,
             ),
       ]),
     );
-  } catch (erro) {
-    avisoDeIndisponivel({
-      contatos: unicos.length,
-      contatos_adiados: unicos.length,
-      error: mensagemDoErro(erro),
+  } catch (error) {
+    unavailableNotice({
+      contatos: unique.length,
+      contatos_adiados: unique.length,
+      error: errorMessage(error),
     });
-    return new Map(contatos.map((id) => [id, indisponivel(agora)]));
+    return new Map(contacts.map((id) => [id, unavailable(now)]));
   }
 }
 export async function protecaoAgendaPg(
   db: Queryable,
   org: string,
   contact: string,
-  agora = new Date(),
+  now = new Date(),
 ): Promise<ProtecaoAgenda> {
   try {
     const [appointments, organization] = await Promise.all([
@@ -223,10 +209,10 @@ export async function protecaoAgendaPg(
       ),
     ]);
     if (!organization.rows[0]) throw new Error("agenda_org_missing");
-    return protecaoDaAgenda(appointments.rows, organization.rows[0].settings?.agenda, agora);
+    return protecaoDaAgenda(appointments.rows, organization.rows[0].settings?.agenda, now);
   } catch {
-    avisoDeIndisponivel();
-    return indisponivel(agora);
+    unavailableNotice();
+    return unavailable(now);
   }
 }
 export class AgendaDeferredError extends Error {

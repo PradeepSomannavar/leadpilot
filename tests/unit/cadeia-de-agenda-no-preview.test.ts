@@ -17,11 +17,11 @@ import type { GateContext } from '@/lib/agent-engine/guardrails/before-send';
 import { PACING_DEFAULTS } from '@/lib/agent-engine/pacing/defaults';
 import { SPINNING_DEFAULTS } from '@/lib/agent-engine/spinning/defaults';
 
-/** O agente do relato #1019: as três capacidades de agenda ligadas. */
+
 const LIST = 'crm_list_event_types';
 const FIND = 'crm_find_free_slots';
 const BOOK = 'crm_book_appointment';
-const TRES = [LIST, FIND, BOOK];
+const THREE = [LIST, FIND, BOOK];
 
 const gate = (): GateContext => ({
   now: new Date('2026-09-16T19:00:00Z'),
@@ -51,7 +51,7 @@ const preview = (): TurnPreview =>
     runId: 'preview-run',
     contactId: null,
     channelId: null,
-    agent: { toolIds: TRES } as TurnPreview['agent'],
+    agent: { toolIds: THREE } as TurnPreview['agent'],
     context: scenarioContext([
       { direction: 'inbound', body: 'Que horário vocês têm para limpeza?', sent_at: '2026-09-16T19:00:00Z' },
     ]),
@@ -72,15 +72,15 @@ async function exec(
   return t[name]!.execute!(args, { toolCallId: 'test', messages: [], context: undefined });
 }
 
-describe('a cadeia de agenda na prévia (#1019)', () => {
-  it('lista -> horários -> marca: o slug do primeiro passo vira argumento do segundo', async () => {
+describe('the agenda chain in the preview (#1019)', () => {
+  it('list -> times -> brand: the slug of the first step becomes an argument for the second', async () => {
     const p = preview();
-    let chamouHorarios = false;
+    let calledTimes = false;
     const ctx = {
       ...gate(),
       agenda: {
-        active: temFerramentaDeAgenda(TRES),
-        ferramentas: ferramentasDeAgendaDoAgente(TRES),
+        active: temFerramentaDeAgenda(THREE),
+        ferramentas: ferramentasDeAgendaDoAgente(THREE),
         toolCalledThisTurn: false,
       },
     };
@@ -88,7 +88,7 @@ describe('a cadeia de agenda na prévia (#1019)', () => {
       {
         [LIST]: definition(() => ({ ok: true, tipos: [{ slug: 'limpeza', nome: 'Limpeza' }] })),
         [FIND]: definition((args) => {
-          chamouHorarios = true;
+          calledTimes = true;
           return { ok: true, horarios: [{ inicio: '2026-09-22T14:00:00Z', quando: 'terça às 14h' }], recebido: args.event_type_slug };
         }),
         [BOOK]: definition(() => ({ ok: true, compromisso: { id: 'ap-1' } })),
@@ -98,20 +98,20 @@ describe('a cadeia de agenda na prévia (#1019)', () => {
       ctx,
       () => [],
       undefined,
-      () => ({ agenda: { active: true, ferramentas: ferramentasDeAgendaDoAgente(TRES), toolCalledThisTurn: chamouHorarios } }),
+      () => ({ agenda: { active: true, ferramentas: ferramentasDeAgendaDoAgente(THREE), toolCalledThisTurn: calledTimes } }),
     );
 
-    const lista = (await exec(tools, LIST)) as { tipos: Array<{ slug: string }> };
-    expect(lista.tipos[0]?.slug).toBe('limpeza');
+    const list = (await exec(tools, LIST)) as { tipos: Array<{ slug: string }> };
+    expect(list.tipos[0]?.slug).toBe('limpeza');
 
     await exec(tools, 'send_message', { body: 'Vou verificar o horário para você.' });
     expect(p.result.impediments.some((i) => i.code === 'agenda_stall_sem_ferramenta')).toBe(true);
 
-    const slots = (await exec(tools, FIND, { event_type_slug: lista.tipos[0]!.slug })) as {
+    const slots = (await exec(tools, FIND, { event_type_slug: list.tipos[0]!.slug })) as {
       ok: boolean;
       recebido: string;
     };
-    expect(chamouHorarios).toBe(true);
+    expect(calledTimes).toBe(true);
     expect(slots.recebido).toBe('limpeza');
 
     await exec(tools, 'send_message', { body: 'Terça às 14h está livre, posso marcar?' });

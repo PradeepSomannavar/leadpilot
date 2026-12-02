@@ -1,7 +1,4 @@
-/**
- * Abre o acesso ao banco externo para uma leitura: carrega a conexão (com a
- * organização no filtro), revalida o destino contra a guarda de rede e devolve o …
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { moduloLigado } from "@/lib/instalacao/modulos";
@@ -23,20 +20,20 @@ export async function abrirAcesso(
   organizationId: string,
   connectionId: string,
 ): Promise<Acesso> {
-  // A porta de saída que o doc 37 manda fechar é ESTA: abrir conexão com o
-  // banco de outro sistema.
+
+
   if (!(await moduloLigado(admin, "banco_externo"))) return { ok: false, motivo: "modulo_desligado" };
 
   const leitura = await carregarConexao(admin, organizationId, connectionId);
   if (!leitura.ok) return { ok: false, motivo: leitura.motivo };
 
-  const alvo = await validarHostDeBanco(leitura.conexao.host);
-  // "Bloqueado" e "não resolveu" são coisas diferentes para quem lê: a primeira
-  // pede trocar o host, a segunda pode ser DNS indisponível agora.
-  if (!alvo.ok) {
+  const target = await validarHostDeBanco(leitura.conexao.host);
+
+
+  if (!target.ok) {
     return {
       ok: false,
-      motivo: alvo.motivo === "dns_falhou" || alvo.motivo === "dns_vazio" ? "dns_falhou" : "host_bloqueado",
+      motivo: target.motivo === "dns_falhou" || target.motivo === "dns_vazio" ? "dns_falhou" : "host_bloqueado",
     };
   }
 

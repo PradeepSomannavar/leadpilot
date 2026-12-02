@@ -25,59 +25,59 @@ function prospect(phone: string, name = "Empresa Exemplo"): Prospect & { phone: 
   };
 }
 
-function candidato(linha: number, phone: string): CandidatoNaPlanilha {
-  return { linha, prospect: prospect(phone) };
+function candidate(row: number, phone: string): CandidatoNaPlanilha {
+  return { linha: row, prospect: prospect(phone) };
 }
 
-const FONE_A = "+5511900000001";
-const FONE_B = "+5511900000002";
-const FONE_C = "+5511900000003";
+const PHONE_A = "+5511900000001";
+const PHONE_B = "+5511900000002";
+const PHONE_C = "+5511900000003";
 
-function semFontes() {
+function withoutSources() {
   return { contatos: new Set<string>(), suprimidos: new Set<string>() };
 }
 
-describe("montarPrevia — o que entra e o que fica de fora", () => {
-  it("sem nada contra, todo mundo entra e ninguém é recusado", () => {
-    const previa = montarPrevia(
-      { candidatos: [candidato(2, FONE_A), candidato(3, FONE_B)], erros: [] },
-      semFontes(),
+describe("Build preview — included and excluded rows", () => {
+  it("Without exclusions, everyone is accepted", () => {
+    const preview = montarPrevia(
+      { candidatos: [candidate(2, PHONE_A), candidate(3, PHONE_B)], erros: [] },
+      withoutSources(),
     );
-    expect(previa.entram.map((c) => c.linha)).toEqual([2, 3]);
-    expect(previa.fora).toEqual([]);
-    expect(previa.total_linhas).toBe(2);
+    expect(preview.entram.map((c) => c.linha)).toEqual([2, 3]);
+    expect(preview.fora).toEqual([]);
+    expect(preview.total_linhas).toBe(2);
   });
 
-  it("o telefone que já é contato do CRM fica de fora com o motivo escrito", () => {
-    const previa = montarPrevia(
-      { candidatos: [candidato(2, FONE_A), candidato(3, FONE_B)], erros: [] },
-      { contatos: new Set([FONE_B]), suprimidos: new Set<string>() },
+  it("An existing CRM contact phone is excluded with a written reason", () => {
+    const previewLocal = montarPrevia(
+      { candidatos: [candidate(2, PHONE_A), candidate(3, PHONE_B)], erros: [] },
+      { contatos: new Set([PHONE_B]), suprimidos: new Set<string>() },
     );
-    expect(previa.entram.map((c) => c.prospect.phone)).toEqual([FONE_A]);
-    expect(previa.fora).toEqual([
+    expect(previewLocal.entram.map((c) => c.prospect.phone)).toEqual([PHONE_A]);
+    expect(previewLocal.fora).toEqual([
       {
         linha: 3,
-        telefone: FONE_B,
+        telefone: PHONE_B,
         codigo: "contato_do_crm",
         motivo: TEXTO_DO_MOTIVO.contato_do_crm,
       },
     ]);
-    expect(previa.resumo.contato_do_crm).toBe(1);
+    expect(previewLocal.resumo.contato_do_crm).toBe(1);
   });
 
-  it("quem pediu exclusão (LGPD) sai como LGPD mesmo sendo contato do CRM", () => {
-    const previa = montarPrevia(
-      { candidatos: [candidato(2, FONE_A)], erros: [] },
-      { contatos: new Set([FONE_A]), suprimidos: new Set([FONE_A]) },
+  it("An LGPD deletion request takes precedence over existing CRM contact status", () => {
+    const previewLocal2 = montarPrevia(
+      { candidatos: [candidate(2, PHONE_A)], erros: [] },
+      { contatos: new Set([PHONE_A]), suprimidos: new Set([PHONE_A]) },
     );
-    expect(previa.entram).toEqual([]);
-    expect(previa.fora[0]).toMatchObject({ codigo: "suprimido_lgpd", linha: 2 });
-    expect(previa.resumo.suprimido_lgpd).toBe(1);
-    expect(previa.resumo.contato_do_crm).toBe(0);
+    expect(previewLocal2.entram).toEqual([]);
+    expect(previewLocal2.fora[0]).toMatchObject({ codigo: "suprimido_lgpd", linha: 2 });
+    expect(previewLocal2.resumo.suprimido_lgpd).toBe(1);
+    expect(previewLocal2.resumo.contato_do_crm).toBe(0);
   });
 
-  it("as recusas da própria planilha contam no total e no resumo, sem perder a linha", () => {
-    const erros: LinhaExcluida[] = [
+  it("Spreadsheet rejections count in totals and summary without losing row numbers", () => {
+    const errors: LinhaExcluida[] = [
       { linha: 3, telefone: null, codigo: "sem_telefone", motivo: TEXTO_DO_MOTIVO.sem_telefone },
       {
         linha: 4,
@@ -86,30 +86,30 @@ describe("montarPrevia — o que entra e o que fica de fora", () => {
         motivo: TEXTO_DO_MOTIVO.telefone_invalido,
       },
     ];
-    const previa = montarPrevia({ candidatos: [candidato(2, FONE_A)], erros }, semFontes());
-    expect(previa.total_linhas).toBe(3);
-    expect(previa.resumo.sem_telefone).toBe(1);
-    expect(previa.resumo.telefone_invalido).toBe(1);
+    const previewLocal3 = montarPrevia({ candidatos: [candidate(2, PHONE_A)], erros: errors }, withoutSources());
+    expect(previewLocal3.total_linhas).toBe(3);
+    expect(previewLocal3.resumo.sem_telefone).toBe(1);
+    expect(previewLocal3.resumo.telefone_invalido).toBe(1);
   });
 
-  it("a saída sai na ordem da planilha, misturando as recusas do arquivo com as do banco", () => {
-    const erros: LinhaExcluida[] = [
+  it("Output preserves spreadsheet order across file and database rejections", () => {
+    const errorsLocal: LinhaExcluida[] = [
       { linha: 4, telefone: null, codigo: "sem_nome", motivo: TEXTO_DO_MOTIVO.sem_nome },
     ];
-    const previa = montarPrevia(
-      { candidatos: [candidato(2, FONE_A), candidato(3, FONE_B), candidato(5, FONE_C)], erros },
-      { contatos: new Set([FONE_C]), suprimidos: new Set([FONE_B]) },
+    const previewLocal4 = montarPrevia(
+      { candidatos: [candidate(2, PHONE_A), candidate(3, PHONE_B), candidate(5, PHONE_C)], erros: errorsLocal },
+      { contatos: new Set([PHONE_C]), suprimidos: new Set([PHONE_B]) },
     );
-    expect(previa.fora.map((f) => [f.linha, f.codigo])).toEqual([
+    expect(previewLocal4.fora.map((f) => [f.linha, f.codigo])).toEqual([
       [3, "suprimido_lgpd"],
       [4, "sem_nome"],
       [5, "contato_do_crm"],
     ]);
   });
 
-  it("o resumo traz TODOS os motivos, inclusive os zerados, para a tela não esconder coluna", () => {
-    const previa = montarPrevia({ candidatos: [candidato(2, FONE_A)], erros: [] }, semFontes());
-    expect(Object.keys(previa.resumo).sort()).toEqual([...MOTIVOS_DE_EXCLUSAO].sort());
-    expect(Object.values(previa.resumo).every((n) => n === 0)).toBe(true);
+  it("Summary includes ALL reasons, even zero counts, so the screen retains columns", () => {
+    const previewLocal5 = montarPrevia({ candidatos: [candidate(2, PHONE_A)], erros: [] }, withoutSources());
+    expect(Object.keys(previewLocal5.resumo).sort()).toEqual([...MOTIVOS_DE_EXCLUSAO].sort());
+    expect(Object.values(previewLocal5.resumo).every((n) => n === 0)).toBe(true);
   });
 });

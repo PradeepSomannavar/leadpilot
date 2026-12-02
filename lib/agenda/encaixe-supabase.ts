@@ -1,4 +1,3 @@
-/** A PORTA DO ENCAIXE CONTRA O SUPABASE — e os ganchos que a agenda chama. */
 import { randomUUID } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -36,39 +35,31 @@ import {
 
 type SB = SupabaseClient;
 
-/** Teto da fila lida por vaga. Uma clínica não tem mil pedidos de encaixe. */
-const TETO_DA_FILA = 200;
+const QUEUE_LIMIT = 200;
 
-/** Teto por rodada de cron. O que sobrar volta na rodada seguinte. */
-const TETO_DA_VARREDURA = 500;
+const SCAN_LIMIT = 500;
 
-/** O módulo, no vocabulário de `lib/instalacao/modulos.ts`. */
-const MODULO = "lista_de_espera" as const;
+const MODULE = "lista_de_espera" as const;
 
-function dataOuNulo(v: unknown): Date | null {
+function dateOrNull(v: unknown): Date | null {
   if (typeof v !== "string") return null;
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/**
- * `janelas` é jsonb. `null` = a coluna não é uma lista de janelas válidas, e a
- * inscrição não entra na fila:
- */
-export function lerJanelas(bruto: unknown): ScheduleWindow[] | null {
-  const lidas = janelasDaEsperaSchema.safeParse(bruto);
-  return lidas.success ? lidas.data : null;
+export function lerJanelas(raw: unknown): ScheduleWindow[] | null {
+  const read = janelasDaEsperaSchema.safeParse(raw);
+  return read.success ? read.data : null;
 }
 
-/** Traduz a linha da fila para o vocabulário da decisão. */
-function lerInscricao(linha: Record<string, unknown>): InscricaoNaEspera | null {
-  const id = typeof linha.id === "string" ? linha.id : null;
-  const contactId = typeof linha.contact_id === "string" ? linha.contact_id : null;
-  const eventTypeId = typeof linha.event_type_id === "string" ? linha.event_type_id : null;
-  const createdAt = dataOuNulo(linha.created_at);
-  const janelas = lerJanelas(linha.janelas);
+function readEnrollment(row: Record<string, unknown>): InscricaoNaEspera | null {
+  const id = typeof row.id === "string" ? row.id : null;
+  const contactId = typeof row.contact_id === "string" ? row.contact_id : null;
+  const eventTypeId = typeof row.event_type_id === "string" ? row.event_type_id : null;
+  const createdAt = dateOrNull(row.created_at);
+  const windows = lerJanelas(row.janelas);
   if (!id || !contactId || !eventTypeId || !createdAt) return null;
-  if (!janelas) {
+  if (!windows) {
     logger.warn("[encaixe] inscrição com janelas ilegíveis fora da fila", { espera_id: id });
     return null;
   }
@@ -76,23 +67,19 @@ function lerInscricao(linha: Record<string, unknown>): InscricaoNaEspera | null 
     id,
     contactId,
     eventTypeId,
-    ownerUserId: typeof linha.owner_user_id === "string" ? linha.owner_user_id : null,
-    janelas,
-    antecedenciaMinimaHoras: Number(linha.antecedencia_minima_horas ?? 0),
-    validoAte: dataOuNulo(linha.valido_ate),
-    urgencia: Number(linha.urgencia ?? 0),
+    ownerUserId: typeof row.owner_user_id === "string" ? row.owner_user_id : null,
+    janelas: windows,
+    antecedenciaMinimaHoras: Number(row.antecedencia_minima_horas ?? 0),
+    validoAte: dateOrNull(row.valido_ate),
+    urgencia: Number(row.urgencia ?? 0),
     createdAt,
-    vagaRecusadaInicio: dataOuNulo(linha.vaga_recusada_inicio),
+    vagaRecusadaInicio: dateOrNull(row.vaga_recusada_inicio),
   };
 }
 
-const COLUNAS_DA_INSCRICAO =
+const ENROLLMENT_COLUMNS =
   "id, contact_id, event_type_id, owner_user_id, janelas, antecedencia_minima_horas, valido_ate, urgencia, vaga_recusada_inicio, created_at";
 
-/**
- * Os prazos da organização, se o recurso está ligado e a organização opera. Só o
- * que passa inteiro pelo schema vale:
- */
 export async function configDaEspera(
   admin: SB,
   organizationId: string,
@@ -103,42 +90,40 @@ export async function configDaEspera(
     .eq("id", organizationId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  const linha = data as { settings?: Record<string, unknown> | null; status?: string } | null;
-  if (!ehOperante(linha?.status)) return null;
-  const config = configDaListaDeEsperaSchema.safeParse(linha?.settings?.lista_de_espera);
+  const row = data as { settings?: Record<string, unknown> | null; status?: string } | null;
+  if (!ehOperante(row?.status)) return null;
+  const config = configDaListaDeEsperaSchema.safeParse(row?.settings?.lista_de_espera);
   return config.success && config.data.ativa ? config.data : null;
 }
 
-/** O número pelo qual a pessoa seria avisada. `null` = não dá para avisar por aqui. */
-async function canalDoAviso(admin: SB, organizationId: string, contatoId: string): Promise<string | null> {
-  const { data: contato, error } = await admin
+async function noticeChannel(admin: SB, organizationId: string, contactIdLocal: string): Promise<string | null> {
+  const { data: contact, error } = await admin
     .from("contacts")
     .select("id, is_blocked, is_anonymized, is_personal, phone_number, consent")
     .eq("organization_id", organizationId)
-    .eq("id", contatoId)
+    .eq("id", contactIdLocal)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  const linha = contato as ({ is_anonymized?: boolean; is_personal?: boolean } & Record<string, unknown>) | null;
-  if (!linha || linha.is_anonymized || ehContatoPessoal(linha)) return null;
-  if (!checarGuardasDeContato({ context: { contact: linha } }).ok) return null;
+  const row = contact as ({ is_anonymized?: boolean; is_personal?: boolean } & Record<string, unknown>) | null;
+  if (!row || row.is_anonymized || ehContatoPessoal(row)) return null;
+  if (!checarGuardasDeContato({ context: { contact: row } }).ok) return null;
 
-  const { data: conversas, error: erroConversa } = await admin
+  const { data: conversations, error: conversationError } = await admin
     .from("conversations")
     .select("channel_session_id")
     .eq("organization_id", organizationId)
-    .eq("contact_id", contatoId)
+    .eq("contact_id", contactIdLocal)
     .eq("is_group", false)
     .not("channel_session_id", "is", null)
     .order("last_message_at", { ascending: false, nullsFirst: false })
     .limit(1);
-  if (erroConversa) throw new Error(erroConversa.message);
-  const sessao = (conversas as Array<{ channel_session_id?: string | null }> | null)?.[0]?.channel_session_id;
-  return sessao ?? null;
+  if (conversationError) throw new Error(conversationError.message);
+  const session = (conversations as Array<{ channel_session_id?: string | null }> | null)?.[0]?.channel_session_id;
+  return session ?? null;
 }
 
-/** A porta de verdade. `agora` NÃO é lido aqui: quem chama decide o instante. */
 export function portaSupabase(admin: SB): PortaDoEncaixe {
-  async function revisaoAtual(organizationId: string, id: string, status: string) {
+  async function currentRevision(organizationId: string, id: string, status: string) {
     const { data, error } = await admin
       .from("calendar_appointments")
       .select("revision, status")
@@ -146,10 +131,10 @@ export function portaSupabase(admin: SB): PortaDoEncaixe {
       .eq("id", id)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    const linha = data as { revision?: unknown; status?: unknown } | null;
-    if (!linha) return null;
-    if (String(linha.status) !== status) return null;
-    return Number(linha.revision);
+    const row = data as { revision?: unknown; status?: unknown } | null;
+    if (!row) return null;
+    if (String(row.status) !== status) return null;
+    return Number(row.revision);
   }
 
   return {
@@ -163,51 +148,48 @@ export function portaSupabase(admin: SB): PortaDoEncaixe {
         .eq("id", appointmentId)
         .maybeSingle();
       if (error) throw new Error(error.message);
-      const linha = data as Record<string, unknown> | null;
-      if (!linha) return null;
-      // Só compromisso DESMARCADO abre vaga. `completed` e `no_show` já
-      // passaram, e `pending`/`confirmed` ainda ocupam o horário.
-      if (String(linha.status) !== "cancelled") return null;
-      const startsAt = dataOuNulo(linha.starts_at);
-      const endsAt = dataOuNulo(linha.ends_at);
-      if (!startsAt || !endsAt || !linha.id) return null;
+      const row = data as Record<string, unknown> | null;
+      if (!row) return null;
+      if (String(row.status) !== "cancelled") return null;
+      const startsAt = dateOrNull(row.starts_at);
+      const endsAt = dateOrNull(row.ends_at);
+      if (!startsAt || !endsAt || !row.id) return null;
       return {
-        appointmentId: String(linha.id),
+        appointmentId: String(row.id),
         startsAt,
         endsAt,
-        ownerUserId: typeof linha.owner_user_id === "string" ? linha.owner_user_id : null,
-        timeZone: typeof linha.time_zone === "string" ? linha.time_zone : "America/Sao_Paulo",
+        ownerUserId: typeof row.owner_user_id === "string" ? row.owner_user_id : null,
+        timeZone: typeof row.time_zone === "string" ? row.time_zone : "America/Sao_Paulo",
       };
     },
 
     async fila(organizationId) {
       const { data, error } = await admin
         .from("calendar_waitlist")
-        .select(COLUNAS_DA_INSCRICAO)
+        .select(ENROLLMENT_COLUMNS)
         .eq("organization_id", organizationId)
         .eq("status", "waiting")
         .is("fora_da_fila_em", null)
         .order("urgencia", { ascending: false })
         .order("created_at", { ascending: true })
-        .limit(TETO_DA_FILA);
+        .limit(QUEUE_LIMIT);
       if (error) throw new Error(error.message);
-      const lidas: InscricaoNaEspera[] = [];
-      for (const linha of (data ?? []) as Record<string, unknown>[]) {
-        const inscricao = lerInscricao(linha);
-        if (inscricao) lidas.push(inscricao);
+      const read: InscricaoNaEspera[] = [];
+      for (const row of (data ?? []) as Record<string, unknown>[]) {
+        const enrollment = readEnrollment(row);
+        if (enrollment) read.push(enrollment);
       }
-      if (lidas.length === 0) return [];
-      // Bloqueado ou anonimizado não recebe vaga: quem pediu para sair saiu.
-      const { data: contatos, error: erroContatos } = await admin
+      if (read.length === 0) return [];
+      const { data: contacts, error: contactsError } = await admin
         .from("contacts")
         .select("id")
         .eq("organization_id", organizationId)
-        .in("id", [...new Set(lidas.map((i) => i.contactId))])
+        .in("id", [...new Set(read.map((i) => i.contactId))])
         .eq("is_blocked", false)
         .eq("is_anonymized", false);
-      if (erroContatos) throw new Error(erroContatos.message);
-      const disponiveis = new Set(((contatos ?? []) as Array<{ id: string }>).map((c) => c.id));
-      return lidas.filter((i) => disponiveis.has(i.contactId));
+      if (contactsError) throw new Error(contactsError.message);
+      const available = new Set(((contacts ?? []) as Array<{ id: string }>).map((c) => c.id));
+      return read.filter((i) => available.has(i.contactId));
     },
 
     async servico(organizationId, eventTypeId) {
@@ -218,193 +200,183 @@ export function portaSupabase(admin: SB): PortaDoEncaixe {
         .eq("id", eventTypeId)
         .maybeSingle();
       if (error) throw new Error(error.message);
-      const linha = data as Record<string, unknown> | null;
-      // Tipo desativado não está sendo agendado: oferecer encaixe nele seria
-      // vender um atendimento que a clínica parou de fazer.
-      if (!linha || linha.is_active === false) return null;
-      const servico: ServicoDaEspera = {
-        eventTypeId: String(linha.id),
-        nome: String(linha.name ?? "atendimento"),
-        duracaoMinutos: Number(linha.duration_minutes ?? 30),
-        avisoMinimoMinutos: Number(linha.minimum_notice_minutes ?? 0),
+      const row = data as Record<string, unknown> | null;
+      if (!row || row.is_active === false) return null;
+      const service: ServicoDaEspera = {
+        eventTypeId: String(row.id),
+        nome: String(row.name ?? "atendimento"),
+        duracaoMinutos: Number(row.duration_minutes ?? 30),
+        avisoMinimoMinutos: Number(row.minimum_notice_minutes ?? 0),
       };
-      return servico;
+      return service;
     },
 
-    async podeAvisar(organizationId, contatoId) {
-      const sessao = await canalDoAviso(admin, organizationId, contatoId);
-      if (!sessao) return false;
-      if (await adiarAteAJanelaAbrir(admin, organizationId, sessao)) return false;
-      const ritmo = await (await criarPacingDoCanal(admin)).decide(organizationId, sessao, new Date());
-      // Espaçamento é questão de segundos e `avisar` espera por ele; o teto do dia não.
-      return ritmo.liberado || ritmo.motivo === "espacamento";
+    async podeAvisar(organizationId, contactIdLocal) {
+      const session = await noticeChannel(admin, organizationId, contactIdLocal);
+      if (!session) return false;
+      if (await adiarAteAJanelaAbrir(admin, organizationId, session)) return false;
+      const pacing = await (await criarPacingDoCanal(admin)).decide(organizationId, session, new Date());
+      return pacing.liberado || pacing.motivo === "espacamento";
     },
 
-    async ofertar(pedido) {
+    async ofertar(request) {
       const { data, error } = await admin.rpc("fn_lista_de_espera_ofertar", {
-        p_org: pedido.organizationId,
-        p_espera: pedido.esperaId,
-        p_inicio: pedido.inicio.toISOString(),
-        p_fim: pedido.fim.toISOString(),
-        p_fuso: pedido.fuso,
-        p_owner: pedido.ownerUserId,
-        p_vaga_fim: pedido.vagaFim.toISOString(),
-        p_expira: pedido.expiraEm.toISOString(),
+        p_org: request.organizationId,
+        p_espera: request.esperaId,
+        p_inicio: request.inicio.toISOString(),
+        p_fim: request.fim.toISOString(),
+        p_fuso: request.fuso,
+        p_owner: request.ownerUserId,
+        p_vaga_fim: request.vagaFim.toISOString(),
+        p_expira: request.expiraEm.toISOString(),
       });
       if (error) throw new Error(error.message);
       const r = data as { ok?: boolean; compromisso_id?: string; motivo?: string };
       if (r.ok && r.compromisso_id) return { ok: true, compromissoId: r.compromisso_id };
-      const motivo = r.motivo;
-      if (motivo === "inscricao_mudou" || motivo === "contato_indisponivel" || motivo === "vaga_ja_ocupada") {
-        return { ok: false, motivo };
+      const reason = r.motivo;
+      if (reason === "inscricao_mudou" || reason === "contato_indisponivel" || reason === "vaga_ja_ocupada") {
+        return { ok: false, motivo: reason };
       }
       return { ok: false, motivo: "servico_indisponivel" };
     },
 
-    async avisar(organizationId, contatoId, texto) {
+    async avisar(organizationId, contactIdLocal, text) {
       try {
-        const sessao = await canalDoAviso(admin, organizationId, contatoId);
-        if (!sessao) return false;
-        await espacarEnvio(sessao);
-        const boundary = await beginServiceAtOrigin(admin, organizationId, contatoId, sessao);
-        const mensagem = await sendMessageHandler(
+        const session = await noticeChannel(admin, organizationId, contactIdLocal);
+        if (!session) return false;
+        await espacarEnvio(session);
+        const boundary = await beginServiceAtOrigin(admin, organizationId, contactIdLocal, session);
+        const message = await sendMessageHandler(
           admin,
           {
             organization_id: organizationId,
             serviceBoundary: boundary,
-            // A vaga segurada é um compromisso da própria pessoa, e sem esta
-            // escolha a guarda da agenda adiaria justamente o convite dela.
-            proactiveContext: { organizationId, contactId: contatoId, escolhaNoEnvio: "enviar" },
-            actor: { type: "webhook_source", id: MODULO },
+            proactiveContext: { organizationId, contactId: contactIdLocal, escolhaNoEnvio: "enviar" },
+            actor: { type: "webhook_source", id: MODULE },
             requestId: `lista-de-espera:${randomUUID()}`,
           },
-          { conversation_id: boundary.conversation_id, type: "text", body: texto },
+          { conversation_id: boundary.conversation_id, type: "text", body: text },
         );
-        // `queued` conta como saída: o motor reenvia quando o canal volta.
-        const saiu = desfechoDoEnvio(MODULO, mensagem as unknown as MensagemEnviada).status !== "failed";
-        if (saiu) await (await criarPacingDoCanal(admin)).registraEnvio(organizationId, sessao, new Date());
-        return saiu;
-      } catch (erro) {
+        const left = desfechoDoEnvio(MODULE, message as unknown as MensagemEnviada).status !== "failed";
+        if (left) await (await criarPacingDoCanal(admin)).registraEnvio(organizationId, session, new Date());
+        return left;
+      } catch (errorLocal) {
         logger.warn("[encaixe] o aviso da vaga não saiu", {
           organization_id: organizationId,
-          contact_id: contatoId,
-          error: erro instanceof Error ? erro.message : String(erro),
+          contact_id: contactIdLocal,
+          error: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
         });
         return false;
       }
     },
 
-    async oferta(organizationId, esperaId) {
+    async oferta(organizationId, waitId) {
       const { data, error } = await admin
         .from("calendar_waitlist")
         .select("id, contact_id, status, oferta_appointment_id, oferta_expira_em, oferta_vaga_fim")
         .eq("organization_id", organizationId)
-        .eq("id", esperaId)
+        .eq("id", waitId)
         .maybeSingle();
       if (error) throw new Error(error.message);
-      const linha = data as Record<string, unknown> | null;
-      if (!linha || String(linha.status) !== "offered") return null;
-      return ofertaComCompromisso(admin, organizationId, linha);
+      const row = data as Record<string, unknown> | null;
+      if (!row || String(row.status) !== "offered") return null;
+      return offerWithAppointment(admin, organizationId, row);
     },
 
-    async ofertasVencidas(organizationId, agora) {
+    async ofertasVencidas(organizationId, now) {
       const { data, error } = await admin
         .from("calendar_waitlist")
         .select("id, contact_id, oferta_appointment_id, oferta_expira_em, oferta_vaga_fim")
         .eq("organization_id", organizationId)
         .eq("status", "offered")
-        .lte("oferta_expira_em", agora.toISOString())
+        .lte("oferta_expira_em", now.toISOString())
         .order("oferta_expira_em", { ascending: true })
-        .limit(TETO_DA_FILA);
+        .limit(QUEUE_LIMIT);
       if (error) throw new Error(error.message);
-      const vencidas: OfertaCorrente[] = [];
-      for (const linha of (data ?? []) as Record<string, unknown>[]) {
-        const oferta = await ofertaComCompromisso(admin, organizationId, linha);
-        if (oferta) vencidas.push(oferta);
-        // O compromisso sumiu (a FK zerou a coluna): não há vaga a soltar.
-        else await this.situar(organizationId, String(linha.id), "waiting");
+      const expired: OfertaCorrente[] = [];
+      for (const row of (data ?? []) as Record<string, unknown>[]) {
+        const offer = await offerWithAppointment(admin, organizationId, row);
+        if (offer) expired.push(offer);
+        else await this.situar(organizationId, String(row.id), "waiting");
       }
-      return vencidas;
+      return expired;
     },
 
-    async soltar(organizationId, compromissoId, motivo) {
-      const revision = await revisaoAtual(organizationId, compromissoId, "pending");
-      // Soltar o que já está solto é o desfecho esperado quando a varredura de
-      // pendentes venceu a corrida com a recusa. Não é erro.
+    async soltar(organizationId, appointmentIdLocal, reason) {
+      const revision = await currentRevision(organizationId, appointmentIdLocal, "pending");
       if (revision === null) return;
       const { error } = await admin.rpc("fn_appointment_change", {
         p_org: organizationId,
-        p_id: compromissoId,
+        p_id: appointmentIdLocal,
         p_revision: revision,
-        p_patch: { status: "cancelled", cancellation_reason: motivo },
+        p_patch: { status: "cancelled", cancellation_reason: reason },
       });
       if (error) throw new Error(error.message);
     },
 
-    async situar(organizationId, esperaId, situacao, vagaRecusada) {
+    async situar(organizationId, waitId, statusLocal, slotRefused) {
       const { error } = await admin
         .from("calendar_waitlist")
         .update({
-          status: situacao,
+          status: statusLocal,
           updated_at: new Date().toISOString(),
-          ...(situacao === "waiting"
+          ...(statusLocal === "waiting"
             ? { oferta_appointment_id: null, oferta_expira_em: null, oferta_vaga_fim: null, ofertada_em: null }
             : {}),
-          ...(vagaRecusada ? { vaga_recusada_inicio: vagaRecusada.toISOString() } : {}),
+          ...(slotRefused ? { vaga_recusada_inicio: slotRefused.toISOString() } : {}),
         })
         .eq("organization_id", organizationId)
-        .eq("id", esperaId);
+        .eq("id", waitId);
       if (error) throw new Error(error.message);
     },
   };
 }
 
-/** Completa a oferta com o compromisso segurado e o estado do contato. */
-async function ofertaComCompromisso(
+async function offerWithAppointment(
   admin: SB,
   organizationId: string,
-  linha: Record<string, unknown>,
+  row: Record<string, unknown>,
 ): Promise<OfertaCorrente | null> {
-  const compromissoId = typeof linha.oferta_appointment_id === "string" ? linha.oferta_appointment_id : null;
-  const contatoId = typeof linha.contact_id === "string" ? linha.contact_id : null;
-  const expiraEm = dataOuNulo(linha.oferta_expira_em);
-  const vagaFim = dataOuNulo(linha.oferta_vaga_fim);
-  if (!compromissoId || !contatoId || !expiraEm || !vagaFim) return null;
+  const appointmentIdLocal = typeof row.oferta_appointment_id === "string" ? row.oferta_appointment_id : null;
+  const contactIdLocal = typeof row.contact_id === "string" ? row.contact_id : null;
+  const expiresAt = dateOrNull(row.oferta_expira_em);
+  const slotEnd = dateOrNull(row.oferta_vaga_fim);
+  if (!appointmentIdLocal || !contactIdLocal || !expiresAt || !slotEnd) return null;
 
   const { data, error } = await admin
     .from("calendar_appointments")
     .select("id, starts_at, ends_at, owner_user_id, time_zone, status")
     .eq("organization_id", organizationId)
-    .eq("id", compromissoId)
+    .eq("id", appointmentIdLocal)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  const compromisso = data as Record<string, unknown> | null;
-  const startsAt = dataOuNulo(compromisso?.starts_at);
-  const endsAt = dataOuNulo(compromisso?.ends_at);
-  if (!compromisso || !startsAt || !endsAt) return null;
+  const appointment = data as Record<string, unknown> | null;
+  const startsAt = dateOrNull(appointment?.starts_at);
+  const endsAt = dateOrNull(appointment?.ends_at);
+  if (!appointment || !startsAt || !endsAt) return null;
 
-  const { data: contato, error: erroContato } = await admin
+  const { data: contact, error: contactError } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", organizationId)
-    .eq("id", contatoId)
+    .eq("id", contactIdLocal)
     .eq("is_blocked", false)
     .eq("is_anonymized", false)
     .maybeSingle();
-  if (erroContato) throw new Error(erroContato.message);
+  if (contactError) throw new Error(contactError.message);
 
   return {
-    esperaId: String(linha.id),
-    contatoId,
-    compromissoId,
-    compromissoStatus: String(compromisso.status),
-    contatoDisponivel: contato !== null,
-    expiraEm,
-    vagaFim,
+    esperaId: String(row.id),
+    contatoId: contactIdLocal,
+    compromissoId: appointmentIdLocal,
+    compromissoStatus: String(appointment.status),
+    contatoDisponivel: contact !== null,
+    expiraEm: expiresAt,
+    vagaFim: slotEnd,
     startsAt,
     endsAt,
-    ownerUserId: typeof compromisso.owner_user_id === "string" ? compromisso.owner_user_id : null,
-    timeZone: typeof compromisso.time_zone === "string" ? compromisso.time_zone : "America/Sao_Paulo",
+    ownerUserId: typeof appointment.owner_user_id === "string" ? appointment.owner_user_id : null,
+    timeZone: typeof appointment.time_zone === "string" ? appointment.time_zone : "America/Sao_Paulo",
   };
 }
 
@@ -418,10 +390,8 @@ export interface InscricaoPedida {
   validoAte?: Date | null;
   urgencia?: number;
   observacoes?: string | null;
-  /** Quando e por onde a pessoa aceitou ser avisada (doc 208). Sem isto não há inscrição. */
   consentimentoEm: Date;
   consentimentoOrigem: "tela" | "agente" | "contato";
-  /** Quem inscreveu. */
   createdByKind: "user" | "ai" | "system" | "contact";
   createdByUserId?: string | null;
 }
@@ -430,166 +400,156 @@ export type ResultadoDaInscricao =
   | { inscrito: true; esperaId: string; jaEstava: boolean }
   | { inscrito: false; motivo: "contato_sem_servico" };
 
-/** "Quero encaixe" — a marca que hoje vive no caderno da recepção. */
 export async function inscreverNaEspera(
   supabase: SB,
-  pedido: InscricaoPedida,
+  request: InscricaoPedida,
 ): Promise<ResultadoDaInscricao> {
-  const janelas = Array.isArray(pedido.janelas) ? pedido.janelas : [];
+  const windows = Array.isArray(request.janelas) ? request.janelas : [];
   const { data, error } = await supabase
     .from("calendar_waitlist")
     .insert({
-      organization_id: pedido.organizationId,
-      contact_id: pedido.contactId,
-      event_type_id: pedido.eventTypeId,
-      owner_user_id: pedido.ownerUserId ?? null,
-      janelas,
-      antecedencia_minima_horas: pedido.antecedenciaMinimaHoras ?? 0,
-      valido_ate: pedido.validoAte ? pedido.validoAte.toISOString() : null,
-      urgencia: pedido.urgencia ?? 0,
-      observacoes: pedido.observacoes ?? null,
-      consentimento_em: pedido.consentimentoEm.toISOString(),
-      consentimento_origem: pedido.consentimentoOrigem,
-      created_by_kind: pedido.createdByKind,
-      created_by_user_id: pedido.createdByUserId ?? null,
+      organization_id: request.organizationId,
+      contact_id: request.contactId,
+      event_type_id: request.eventTypeId,
+      owner_user_id: request.ownerUserId ?? null,
+      janelas: windows,
+      antecedencia_minima_horas: request.antecedenciaMinimaHoras ?? 0,
+      valido_ate: request.validoAte ? request.validoAte.toISOString() : null,
+      urgencia: request.urgencia ?? 0,
+      observacoes: request.observacoes ?? null,
+      consentimento_em: request.consentimentoEm.toISOString(),
+      consentimento_origem: request.consentimentoOrigem,
+      created_by_kind: request.createdByKind,
+      created_by_user_id: request.createdByUserId ?? null,
     })
     .select("id")
     .maybeSingle();
 
   if (error) {
     if (error.code !== "23505") throw new Error(error.message);
-    const { data: existente, error: erroLeitura } = await supabase
+    const { data: existing, error: readError } = await supabase
       .from("calendar_waitlist")
       .select("id")
-      .eq("organization_id", pedido.organizationId)
-      .eq("contact_id", pedido.contactId)
-      .eq("event_type_id", pedido.eventTypeId)
+      .eq("organization_id", request.organizationId)
+      .eq("contact_id", request.contactId)
+      .eq("event_type_id", request.eventTypeId)
       .in("status", ["waiting", "offered"])
       .maybeSingle();
-    if (erroLeitura) throw new Error(erroLeitura.message);
-    const linha = existente as { id?: unknown } | null;
-    if (!linha?.id) return { inscrito: false, motivo: "contato_sem_servico" };
-    return { inscrito: true, esperaId: String(linha.id), jaEstava: true };
+    if (readError) throw new Error(readError.message);
+    const row = existing as { id?: unknown } | null;
+    if (!row?.id) return { inscrito: false, motivo: "contato_sem_servico" };
+    return { inscrito: true, esperaId: String(row.id), jaEstava: true };
   }
 
-  const linha = data as { id?: unknown } | null;
-  if (!linha?.id) return { inscrito: false, motivo: "contato_sem_servico" };
-  return { inscrito: true, esperaId: String(linha.id), jaEstava: false };
+  const row = data as { id?: unknown } | null;
+  if (!row?.id) return { inscrito: false, motivo: "contato_sem_servico" };
+  return { inscrito: true, esperaId: String(row.id), jaEstava: false };
 }
 
-/**
- * A vaga abriu. Chamado pelo cancelamento da agenda, pela expiração de pendentes
- * e pelo cancelamento vindo do Google.
- */
-export async function aposVagaLiberada(entrada: {
+export async function aposVagaLiberada(entry: {
   organizationId: string;
   appointmentId: string;
   agora: Date;
 }): Promise<ResultadoDaOferta | { ofertada: false; motivo: "erro" }> {
   try {
     const admin = createAdminClient();
-    if (!(await moduloLigadoComMemo(admin, MODULO))) return { ofertada: false, motivo: "desligada" };
+    if (!(await moduloLigadoComMemo(admin, MODULE))) return { ofertada: false, motivo: "desligada" };
     return await foraDaFronteira(async () => {
-      const porta = portaSupabase(admin);
+      const port = portaSupabase(admin);
       const { data, error } = await admin
         .from("calendar_waitlist")
         .select("id")
-        .eq("organization_id", entrada.organizationId)
-        .eq("oferta_appointment_id", entrada.appointmentId)
+        .eq("organization_id", entry.organizationId)
+        .eq("oferta_appointment_id", entry.appointmentId)
         .eq("status", "offered")
         .maybeSingle();
       if (error) throw new Error(error.message);
-      const dono = data as { id?: unknown } | null;
-      if (dono?.id) {
-        const recusa = await recusarEncaixe(porta, {
-          organizationId: entrada.organizationId,
-          esperaId: String(dono.id),
+      const owner = data as { id?: unknown } | null;
+      if (owner?.id) {
+        const refusal = await recusarEncaixe(port, {
+          organizationId: entry.organizationId,
+          esperaId: String(owner.id),
           definitivo: false,
-          agora: entrada.agora,
+          agora: entry.agora,
         });
-        return recusa.proximo ?? { ofertada: false, motivo: "sem_candidato" };
+        return refusal.proximo ?? { ofertada: false, motivo: "sem_candidato" };
       }
-      return await oferecerVagaQueAbriu(porta, entrada);
+      return await oferecerVagaQueAbriu(port, entry);
     });
-  } catch (erro) {
+  } catch (errorLocal) {
     logger.warn("[encaixe] a vaga abriu e o encaixe falhou", {
-      organizationId: entrada.organizationId,
-      appointmentId: entrada.appointmentId,
-      error: erro instanceof Error ? erro.message : String(erro),
+      organizationId: entry.organizationId,
+      appointmentId: entry.appointmentId,
+      error: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     });
     return { ofertada: false, motivo: "erro" };
   }
 }
 
-/**
- * O compromisso segurado foi CONFIRMADO, por qualquer porta da agenda: a
- * inscrição sai da fila como `booked`.
- */
-export async function fecharEncaixeConfirmado(entrada: {
+export async function fecharEncaixeConfirmado(entry: {
   organizationId: string;
   appointmentId: string;
 }): Promise<void> {
   try {
     const admin = createAdminClient();
-    if (!(await moduloLigadoComMemo(admin, MODULO))) return;
+    if (!(await moduloLigadoComMemo(admin, MODULE))) return;
     const { error } = await admin
       .from("calendar_waitlist")
       .update({ status: "booked", updated_at: new Date().toISOString() })
-      .eq("organization_id", entrada.organizationId)
-      .eq("oferta_appointment_id", entrada.appointmentId)
+      .eq("organization_id", entry.organizationId)
+      .eq("oferta_appointment_id", entry.appointmentId)
       .eq("status", "offered");
     if (error) throw new Error(error.message);
-  } catch (erro) {
+  } catch (errorLocal) {
     logger.warn("[encaixe] confirmar o compromisso não fechou a inscrição", {
-      organizationId: entrada.organizationId,
-      appointmentId: entrada.appointmentId,
-      error: erro instanceof Error ? erro.message : String(erro),
+      organizationId: entry.organizationId,
+      appointmentId: entry.appointmentId,
+      error: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     });
   }
 }
 
-/** A varredura de TODAS as organizações, para a rota de cron. */
 export async function varrerOfertasVencidas(
   admin: SB,
-  entrada: { agora: Date },
+  entry: { agora: Date },
 ): Promise<{ organizacoes: number; vencidas: number; reoferecidas: number }> {
   const zero = { organizacoes: 0, vencidas: 0, reoferecidas: 0 };
   try {
-    if (!(await moduloLigado(admin, MODULO))) return zero;
+    if (!(await moduloLigado(admin, MODULE))) return zero;
     const { data, error } = await admin
       .from("calendar_waitlist")
       .select("organization_id")
       .eq("status", "offered")
-      .lte("oferta_expira_em", entrada.agora.toISOString())
-      .limit(TETO_DA_VARREDURA);
+      .lte("oferta_expira_em", entry.agora.toISOString())
+      .limit(SCAN_LIMIT);
     if (error) throw new Error(error.message);
-    const organizacoes = [
+    const organizations = [
       ...new Set(
         ((data ?? []) as Array<{ organization_id?: unknown }>)
           .map((l) => (typeof l.organization_id === "string" ? l.organization_id : null))
           .filter((id): id is string => id !== null),
       ),
     ];
-    let vencidas = 0;
-    let reoferecidas = 0;
+    let expired = 0;
+    let reoffered = 0;
     await foraDaFronteira(async () => {
-      for (const organizationId of organizacoes) {
-        const r = await vencerOfertas(portaSupabase(admin), { organizationId, agora: entrada.agora });
-        vencidas += r.vencidas;
-        reoferecidas += r.reoferecidas;
+      for (const organizationId of organizations) {
+        const r = await vencerOfertas(portaSupabase(admin), { organizationId, agora: entry.agora });
+        expired += r.vencidas;
+        reoffered += r.reoferecidas;
       }
     });
-    if (vencidas > 0) {
+    if (expired > 0) {
       await audit({
         action: "agenda.encaixe_vencido",
         resourceType: "calendar_waitlist",
-        metadata: { vencidas, reoferecidas, organizacoes: organizacoes.length },
+        metadata: { vencidas: expired, reoferecidas: reoffered, organizacoes: organizations.length },
       });
     }
-    return { organizacoes: organizacoes.length, vencidas, reoferecidas };
-  } catch (erro) {
+    return { organizacoes: organizations.length, vencidas: expired, reoferecidas: reoffered };
+  } catch (errorLocal) {
     logger.warn("[encaixe] a varredura de ofertas vencidas falhou", {
-      error: erro instanceof Error ? erro.message : String(erro),
+      error: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     });
     return zero;
   }

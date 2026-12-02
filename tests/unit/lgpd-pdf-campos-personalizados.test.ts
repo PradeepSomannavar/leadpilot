@@ -109,10 +109,10 @@ async function rendered(data: ExportPayload) {
   }
 }
 
-it("o PDF lista as respostas pelo rótulo da pergunta, e o CPF só na linha do documento", async () => {
+it("the PDF lists the answers by the question label, and the CPF only in the document line", async () => {
   const data = payload();
   const custom_fields = { cpf: "52998224725", modelo_interesse: "XRE 300", cidade_natal: "Uberaba" };
-  const { campos, cpfInformado } = camposLegiveis(
+  const { campos: fields, cpfInformado: cpfInformed } = camposLegiveis(
     custom_fields,
     perguntasDosGrafos([
       {
@@ -149,19 +149,19 @@ it("o PDF lista as respostas pelo rótulo da pergunta, e o CPF só na linha do d
     last_activity_at: null,
     first_service_at: null,
     custom_fields,
-    campos_legiveis: campos,
-    cpf_informado_na_conversa: cpfInformado,
+    campos_legiveis: fields,
+    cpf_informado_na_conversa: cpfInformed,
   };
   const pdf = await rendered(data);
-  for (const valor of [
+  for (const value of [
     "Respostas e campos personalizados",
     "Qual modelo te interessa?",
     "XRE 300",
-    // Chave sem pergunta conhecida: legível, não técnica.
+
     "Cidade natal",
     "Uberaba",
     "Informado na conversa",
   ])
-    expect(pdf.text).toContain(valor);
-  for (const valor of ["modelo_interesse", "cidade_natal", "52998224725", "Seu CPF"]) expect(pdf.text).not.toContain(valor);
+    expect(pdf.text).toContain(value);
+  for (const value of ["modelo_interesse", "cidade_natal", "52998224725", "Seu CPF"]) expect(pdf.text).not.toContain(value);
 });

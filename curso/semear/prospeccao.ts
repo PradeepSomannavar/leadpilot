@@ -1,30 +1,27 @@
-/** Semente do módulo "Prospecção" (CRM › Ver tudo em CRM › Prospecção). */
 import pg from "pg";
 
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 import { exigirBancoLocal } from "../seguranca";
 
-const campanhaId = (n: number) => `d1010000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const pedidoId = (n: number) => `d1010200-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const empresaId = (n: number) => `d1010100-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const CAMPANHAS = [1, 2].map(campanhaId);
+const campaignId = (n: number) => `d1010000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const requestId = (n: number) => `d1010200-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const companyId = (n: number) => `d1010100-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const CAMPAIGNS = [1, 2].map(campaignId);
 
-/** O motivo que a tela compara byte a byte (RAZAO_NAO_SELECIONADA, lib/prospecting/schema.ts). */
-const NAO_SELECIONADA = "Não selecionada pelo operador.";
-/** O motivo que a triagem grava (`triarCandidato`, lib/prospecting/store.ts). */
-const SEM_TELEFONE = "Sem telefone brasileiro válido.";
+const NOT_SELECTED = "Não selecionada pelo operador.";
+const WITHOUT_PHONE = "Sem telefone brasileiro válido.";
 
-type Classe = "site-ok" | "site-ruim" | "fora-do-ar" | "agregador";
-type Veredito = {
-  classe: Classe;
+type Class = "site-ok" | "site-ruim" | "fora-do-ar" | "agregador";
+type Verdict = {
+  classe: Class;
   problemas?: string[];
   tem?: string[];
   falta?: string[];
   http?: number | null;
 };
 
-const TODOS_OS_ITENS = [
+const ALL_THE_ITEMS = [
   "whatsapp",
   "tel",
   "mailto",
@@ -36,29 +33,28 @@ const TODOS_OS_ITENS = [
   "favicon",
 ];
 
-/** O veredito no formato de `siteEnrichmentSchema`, como o worker grava. */
-function site(v: Veredito, website: string, verificadoEm: string) {
-  const semRede = v.classe === "agregador";
-  const tem = v.tem ?? (v.classe === "site-ok" ? TODOS_OS_ITENS : []);
-  const falta = v.falta ?? TODOS_OS_ITENS.filter((i) => !tem.includes(i));
+function site(v: Verdict, website: string, verifiedAt: string) {
+  const withoutNetwork = v.classe === "agregador";
+  const has = v.tem ?? (v.classe === "site-ok" ? ALL_THE_ITEMS : []);
+  const missing = v.falta ?? ALL_THE_ITEMS.filter((i) => !has.includes(i));
   return {
     ver: 1,
     classe: v.classe,
     problemas: v.problemas ?? [],
-    checklist: semRede || v.classe === "fora-do-ar" ? { tem: [], falta: [] } : { tem, falta },
-    final_url: semRede || v.classe === "fora-do-ar" ? null : website,
+    checklist: withoutNetwork || v.classe === "fora-do-ar" ? { tem: [], falta: [] } : { tem: has, falta: missing },
+    final_url: withoutNetwork || v.classe === "fora-do-ar" ? null : website,
     http_status:
-      v.http === undefined ? (semRede || v.classe === "fora-do-ar" ? null : 200) : v.http,
-    tempo_ms: semRede ? 0 : v.classe === "fora-do-ar" ? 8000 : 900,
+      v.http === undefined ? (withoutNetwork || v.classe === "fora-do-ar" ? null : 200) : v.http,
+    tempo_ms: withoutNetwork ? 0 : v.classe === "fora-do-ar" ? 8000 : 900,
     conteudo_resumo: null,
     pagespeed: null,
-    verificado_em: verificadoEm,
+    verificado_em: verifiedAt,
     provisorio: false,
     tentativas: 0,
   };
 }
 
-type Empresa = {
+type Company = {
   n: number;
   campanha: number;
   nome: string;
@@ -70,23 +66,22 @@ type Empresa = {
   avaliacoes: number;
   emails?: string[];
   redes?: string[];
-  veredito?: Veredito;
+  veredito?: Verdict;
   status: "new" | "queued" | "skipped";
   selected: boolean;
   erro?: string;
   previa?: string;
 };
 
-const CONTABIL = "Escritório de contabilidade";
-const ADVOCACIA = "Escritório de advocacia";
+const ACCOUNTING = "Escritório de contabilidade";
+const LAW = "Escritório de advocacia";
 
-const EMPRESAS: Empresa[] = [
-  // ---------- campanha 1: pausada antes do primeiro envio ----------
+const COMPANIES: Company[] = [
   {
     n: 1,
     campanha: 1,
     nome: "Contábil Domingos de Morais",
-    categoria: CONTABIL,
+    categoria: ACCOUNTING,
     endereco: "R. Domingos de Morais, 1450 - Vila Mariana, São Paulo - SP",
     telefone: "+5511931410001",
     website: "https://www.contabildomingos.exemplo.com.br/",
@@ -104,7 +99,7 @@ const EMPRESAS: Empresa[] = [
     n: 2,
     campanha: 1,
     nome: "Vila Contabilidade e Assessoria",
-    categoria: CONTABIL,
+    categoria: ACCOUNTING,
     endereco: "R. Joaquim Távora, 512 - Vila Mariana, São Paulo - SP",
     telefone: "+5511931410002",
     website: "https://www.vilacontabilidade.exemplo.com.br/",
@@ -124,7 +119,7 @@ const EMPRESAS: Empresa[] = [
     n: 3,
     campanha: 1,
     nome: "Lopes & Martins Contadores",
-    categoria: CONTABIL,
+    categoria: ACCOUNTING,
     endereco: "R. Coronel Lisboa, 88 - Vila Mariana, São Paulo - SP",
     telefone: "+5511931410003",
     website: null,
@@ -139,7 +134,7 @@ const EMPRESAS: Empresa[] = [
     n: 4,
     campanha: 1,
     nome: "Escritório Contábil Ibirapuera",
-    categoria: CONTABIL,
+    categoria: ACCOUNTING,
     endereco: "Av. Conselheiro Rodrigues Alves, 930 - Vila Mariana, São Paulo - SP",
     telefone: "+5511931410004",
     website: "https://www.instagram.com/contabilibirapuera.exemplo",
@@ -155,7 +150,7 @@ const EMPRESAS: Empresa[] = [
     n: 5,
     campanha: 1,
     nome: "Prisma Contabilidade",
-    categoria: CONTABIL,
+    categoria: ACCOUNTING,
     endereco: "R. França Pinto, 301 - Vila Mariana, São Paulo - SP",
     telefone: "+5511931410005",
     website: "https://www.prismacontabil.exemplo.com.br/",
@@ -164,13 +159,13 @@ const EMPRESAS: Empresa[] = [
     veredito: { classe: "fora-do-ar", problemas: ["dns-morto"] },
     status: "skipped",
     selected: false,
-    erro: NAO_SELECIONADA,
+    erro: NOT_SELECTED,
   },
   {
     n: 6,
     campanha: 1,
     nome: "Contabilidade Santa Cruz",
-    categoria: CONTABIL,
+    categoria: ACCOUNTING,
     endereco: "R. Santa Cruz, 640 - Vila Mariana, São Paulo - SP",
     telefone: null,
     website: "https://www.contabilsantacruz.exemplo.com.br/",
@@ -180,14 +175,13 @@ const EMPRESAS: Empresa[] = [
     veredito: { classe: "site-ok" },
     status: "skipped",
     selected: true,
-    erro: SEM_TELEFONE,
+    erro: WITHOUT_PHONE,
   },
-  // ---------- campanha 2: busca concluída, em preparação ----------
   {
     n: 11,
     campanha: 2,
     nome: "Ferraz & Oliveira Advogados",
-    categoria: ADVOCACIA,
+    categoria: LAW,
     endereco: "R. Abílio Soares, 233 - Paraíso, São Paulo - SP",
     telefone: "+5511932410011",
     website: "http://www.ferrazoliveira.exemplo.com.br/",
@@ -208,7 +202,7 @@ const EMPRESAS: Empresa[] = [
     n: 12,
     campanha: 2,
     nome: "Bianchi Advocacia Trabalhista",
-    categoria: ADVOCACIA,
+    categoria: LAW,
     endereco: "R. Tutóia, 1157 - Paraíso, São Paulo - SP",
     telefone: "+5511932410012",
     website: null,
@@ -224,7 +218,7 @@ const EMPRESAS: Empresa[] = [
     n: 13,
     campanha: 2,
     nome: "Mendes Paraíso Sociedade de Advogados",
-    categoria: ADVOCACIA,
+    categoria: LAW,
     endereco: "Av. Bernardino de Campos, 98 - Paraíso, São Paulo - SP",
     telefone: "+5511932410013",
     website: "https://www.instagram.com/mendesparaiso.exemplo",
@@ -240,7 +234,7 @@ const EMPRESAS: Empresa[] = [
     n: 14,
     campanha: 2,
     nome: "Castro Lima Advogados Associados",
-    categoria: ADVOCACIA,
+    categoria: LAW,
     endereco: "R. Desembargador Eliseu Guilherme, 200 - Paraíso, São Paulo - SP",
     telefone: "+5511932410014",
     website: "https://www.castrolima.exemplo.com.br/",
@@ -257,7 +251,7 @@ const EMPRESAS: Empresa[] = [
     n: 15,
     campanha: 2,
     nome: "Escritório Jurídico Abílio Soares",
-    categoria: ADVOCACIA,
+    categoria: LAW,
     endereco: "R. Abílio Soares, 1020 - Paraíso, São Paulo - SP",
     telefone: "+5511932410015",
     website: "https://www.juridicoabilio.exemplo.com.br/",
@@ -269,11 +263,10 @@ const EMPRESAS: Empresa[] = [
   },
 ];
 
-/** Limpeza chamada antes de QUALQUER aula: a prospecção da clínica não sobra em outra tela. */
 export async function limpar(c: Contexto) {
   const { db, org } = c;
   semErro(
-    await db.from("prospecting_campaigns").delete().eq("organization_id", org).in("id", CAMPANHAS),
+    await db.from("prospecting_campaigns").delete().eq("organization_id", org).in("id", CAMPAIGNS),
     "limpar campanhas de prospecção",
   );
   semErro(
@@ -283,11 +276,10 @@ export async function limpar(c: Contexto) {
 }
 
 export async function semear(c: Contexto) {
-  const { db, org, sessao, agenteId, funil } = c;
+  const { db, org, sessao: session, agenteId: agentId, funil: pipeline } = c;
   await limpar(c);
 
-  // ---------- a chave de busca, cifrada como o `configure` cifra ----------
-  const cifrada = exigir(
+  const encrypted = exigir(
     (await db.rpc("fn_encrypt_oauth", { plaintext: "apify_api_CURSO0FICTICIA0SEM0VALOR0000" })) as {
       data: string | null;
       error: { message: string } | null;
@@ -297,12 +289,10 @@ export async function semear(c: Contexto) {
   semErro(
     await db
       .from("prospecting_settings")
-      .insert({ organization_id: org, credential_encrypted: cifrada }),
+      .insert({ organization_id: org, credential_encrypted: encrypted }),
     "chave de busca",
   );
 
-  // ---------- personalização vazia: a lição a preenche ----------
-  // Atômico no Postgres local, como em planos-de-tarefa.ts:
   const url = process.env.SUPABASE_DB_URL;
   if (url) {
     const cli = new pg.Client({ connectionString: exigirBancoLocal(url) });
@@ -318,24 +308,23 @@ export async function semear(c: Contexto) {
       await cli.end();
     }
   } else {
-    const linha = exigir(
+    const row = exigir(
       await db.from("organizations").select("settings").eq("id", org).single(),
       "settings",
     ) as {
       settings: Record<string, unknown> | null;
     };
-    const { prospeccao: _vazia, ...resto } = linha.settings ?? {};
-    void _vazia;
+    const { prospeccao: _empty, ...rest } = row.settings ?? {};
+    void _empty;
     semErro(
-      await db.from("organizations").update({ settings: resto }).eq("id", org),
+      await db.from("organizations").update({ settings: rest }).eq("id", org),
       "personalização da prospecção",
     );
   }
 
-  // ---------- campanhas ----------
-  const busca = (nicho: string, local: string) => ({
-    name: `${nicho} · ${local}`,
-    niche: nicho,
+  const search = (niche: string, local: string) => ({
+    name: `${niche} · ${local}`,
+    niche: niche,
     location: local,
     limit: 20,
     budget_usd: 1,
@@ -343,23 +332,23 @@ export async function semear(c: Contexto) {
     avaliar_site: true,
     gerar_previa: true,
   });
-  const contabil = busca(demo("escritórios de contabilidade"), "Vila Mariana, São Paulo, SP");
-  const advocacia = busca(demo("escritórios de advocacia"), "Paraíso, São Paulo, SP");
-  const DIA = 24 * 60;
+  const accounting = search(demo("escritórios de contabilidade"), "Vila Mariana, São Paulo, SP");
+  const law = search(demo("escritórios de advocacia"), "Paraíso, São Paulo, SP");
+  const DAY = 24 * 60;
   semErro(
     await db.from("prospecting_campaigns").insert([
       {
-        id: campanhaId(1),
+        id: campaignId(1),
         organization_id: org,
-        request_id: pedidoId(1),
-        name: contabil.name,
-        search: contabil,
+        request_id: requestId(1),
+        name: accounting.name,
+        search: accounting,
         config: {
-          agent_id: agenteId,
-          channel_session_id: sessao,
-          pipeline_id: funil.id,
-          stage_id: funil.etapas[0],
-          qualified_stage_id: funil.etapas[1],
+          agent_id: agentId,
+          channel_session_id: session,
+          pipeline_id: pipeline.id,
+          stage_id: pipeline.etapas[0],
+          qualified_stage_id: pipeline.etapas[1],
           instruction: demo(
             "Apresente o programa Empresa Saudável da Clínica Bem Viver: ginástica laboral e avaliação postural para a equipe, feitas no próprio escritório. O objetivo da primeira conversa é saber se a empresa aceita uma visita sem compromisso.",
           ),
@@ -383,15 +372,15 @@ export async function semear(c: Contexto) {
         skipped_count: 3,
         error: null,
         next_send_at: ha(-60),
-        created_at: ha(3 * DIA),
-        updated_at: ha(2 * DIA),
+        created_at: ha(3 * DAY),
+        updated_at: ha(2 * DAY),
       },
       {
-        id: campanhaId(2),
+        id: campaignId(2),
         organization_id: org,
-        request_id: pedidoId(2),
-        name: advocacia.name,
-        search: advocacia,
+        request_id: requestId(2),
+        name: law.name,
+        search: law,
         config: null,
         status: "draft",
         search_status: "succeeded",
@@ -408,17 +397,15 @@ export async function semear(c: Contexto) {
     "campanhas de prospecção",
   );
 
-  // ---------- empresas encontradas ----------
-  const linhas = EMPRESAS.map((e, i) => {
-    const verificadoEm = ha(70 + i);
-    const veredito =
-      e.veredito && e.website ? site(e.veredito, e.website, verificadoEm) : undefined;
-    // A âncora da prévia é a MESMA chave que a tela confere (chaveDaAuditoria).
-    const ancora = veredito ? `${veredito.classe}@${veredito.verificado_em}` : "sem-site@derivado";
+  const rows = COMPANIES.map((e, i) => {
+    const verifiedAt = ha(70 + i);
+    const verdict =
+      e.veredito && e.website ? site(e.veredito, e.website, verifiedAt) : undefined;
+    const anchor = verdict ? `${verdict.classe}@${verdict.verificado_em}` : "sem-site@derivado";
     return {
-      id: empresaId(e.n),
+      id: companyId(e.n),
       organization_id: org,
-      campaign_id: campanhaId(e.campanha),
+      campaign_id: campaignId(e.campanha),
       place_id: `curso-prospeccao-${e.n}`,
       phone: e.telefone,
       status: e.status,
@@ -436,22 +423,21 @@ export async function semear(c: Contexto) {
         reviews: e.avaliacoes,
         emails: e.emails ?? [],
         socials: e.redes ?? [],
-        ...(veredito ? { site: veredito } : {}),
+        ...(verdict ? { site: verdict } : {}),
         ...(e.previa
           ? {
               previa: {
                 texto: demo(e.previa),
-                baseada_em: ancora,
+                baseada_em: anchor,
                 gerada_em: ha(60),
-                agente_id: agenteId,
+                agente_id: agentId,
               },
             }
           : {}),
       },
-      // a ordem da lista ("Recentes") é a ordem desta tabela
-      created_at: ha(e.campanha === 1 ? 3 * DIA + i : 85 + i),
+      created_at: ha(e.campanha === 1 ? 3 * DAY + i : 85 + i),
       updated_at: ha(60),
     };
   });
-  semErro(await db.from("prospecting_candidates").insert(linhas), "empresas da prospecção");
+  semErro(await db.from("prospecting_candidates").insert(rows), "empresas da prospecção");
 }

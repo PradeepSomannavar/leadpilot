@@ -14,10 +14,10 @@ const pool = new pg.Pool({
 
 const ORG = "a9e0da00-0000-4000-8000-000000000001";
 const REQ = "a9e0da00-0000-4000-8000-000000000002";
-const CONTATO = "a9e0da00-0000-4000-8000-0000000000c1";
-const CONTROLE = "a9e0da00-0000-4000-8000-0000000000c2";
+const CONTACT = "a9e0da00-0000-4000-8000-0000000000c1";
+const CONTROL = "a9e0da00-0000-4000-8000-0000000000c2";
 
-async function agendaDe(id: string): Promise<string | null> {
+async function calendarOf(id: string): Promise<string | null> {
   const { rows } = await pool.query<{ address_book_name: string | null }>(
     `select address_book_name from contacts where id = $1 and organization_id = $2`,
     [id, ORG],
@@ -38,8 +38,8 @@ beforeAll(async () => {
     [REQ, ORG],
   );
   for (const [id, tel] of [
-    [CONTATO, "+5562984480025"],
-    [CONTROLE, "+5562984480026"],
+    [CONTACT, "+5562984480025"],
+    [CONTROL, "+5562984480026"],
   ] as const) {
     await pool.query(
       `insert into contacts (id, organization_id, phone_number, address_book_name)
@@ -56,18 +56,18 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("LGPD: o nome da agenda sai junto", () => {
-  it("a anonimização pela RPC zera address_book_name; o contato vizinho fica", async () => {
-    expect(await agendaDe(CONTATO)).toBe("Maria caloteira");
+describe("LGPD: the name of the agenda comes out together", () => {
+  it("anonymization by RPC resets address_book_name; the neighboring contact stays", async () => {
+    expect(await calendarOf(CONTACT)).toBe("Maria caloteira");
 
-    await pool.query(`select fn_lgpd_cascade_redact_contact($1, $2, $3)`, [ORG, CONTATO, REQ]);
+    await pool.query(`select fn_lgpd_cascade_redact_contact($1, $2, $3)`, [ORG, CONTACT, REQ]);
 
-    expect(await agendaDe(CONTATO)).toBeNull();
-    expect(await agendaDe(CONTROLE)).toBe("Maria caloteira");
+    expect(await calendarOf(CONTACT)).toBeNull();
+    expect(await calendarOf(CONTROL)).toBe("Maria caloteira");
   });
 
-  it("escrita posterior num contato já anonimizado não grava o nome de volta", async () => {
-    await pool.query(`update contacts set address_book_name = 'Maria caloteira' where id = $1`, [CONTATO]);
-    expect(await agendaDe(CONTATO)).toBeNull();
+  it("subsequent writing to an already anonymized contact does not record the name back", async () => {
+    await pool.query(`update contacts set address_book_name = 'Maria caloteira' where id = $1`, [CONTACT]);
+    expect(await calendarOf(CONTACT)).toBeNull();
   });
 });

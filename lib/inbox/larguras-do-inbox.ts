@@ -1,6 +1,5 @@
-/** AS DIVISÓRIAS DO INBOX — limites, piso da conversa e memória por faixa (#2579). */
 
-/** Faixa de viewport do Tailwind que define o FORMATO da grade. */
+
 export type FaixaId = "md" | "xl" | "2xl";
 
 export interface LargurasDoInbox {
@@ -10,153 +9,144 @@ export interface LargurasDoInbox {
 
 export interface Faixa {
   id: FaixaId;
-  /** Início da faixa em px de viewport — igual ao breakpoint do Tailwind. */
+
   min: number;
-  /** Padrão da lista, igual ao `grid-cols` de hoje nesta faixa. */
+
   lista: number;
-  /** Padrão da ficha, igual ao `grid-cols` de hoje nesta faixa. */
+
   ficha: number;
-  /** A ficha só existe como coluna a partir do `xl` (abaixo é Sheet). */
+
   temFicha: boolean;
 }
 
 export const LIMITES_LISTA = { min: 240, max: 520 } as const;
 export const LIMITES_FICHA = { min: 260, max: 560 } as const;
 export const CONVERSA_MINIMA = 420;
-/** Passo da seta do teclado, igual ao do explorador de dados. */
+
 export const PASSO_TECLADO = 16;
 
-/** Da faixa maior para a menor: `find` devolve a primeira que cabe. */
+
 export const FAIXAS: readonly Faixa[] = [
   { id: "2xl", min: 1536, lista: 300, ficha: 320, temFicha: true },
   { id: "xl", min: 1280, lista: 272, ficha: 296, temFicha: true },
   { id: "md", min: 768, lista: 300, ficha: 300, temFicha: false },
 ];
 
-/** Abaixo do `md` o inbox é uma coluna por vez e não tem divisória nenhuma. */
-export function faixaDaLargura(largura: number): Faixa | null {
-  if (!Number.isFinite(largura) || largura <= 0) return null;
-  return FAIXAS.find((f) => largura >= f.min) ?? null;
+
+export function faixaDaLargura(width: number): Faixa | null {
+  if (!Number.isFinite(width) || width <= 0) return null;
+  return FAIXAS.find((f) => width >= f.min) ?? null;
 }
 
-export function largurasPadrao(faixa: Faixa): LargurasDoInbox {
-  return { lista: faixa.lista, ficha: faixa.ficha };
+export function largurasPadrao(band: Faixa): LargurasDoInbox {
+  return { lista: band.lista, ficha: band.ficha };
 }
 
-function limitar(valor: number, minimo: number, maximo: number): number {
-  return Math.min(maximo, Math.max(minimo, valor));
+function limit(value: number, minimum: number, maximum: number): number {
+  return Math.min(maximum, Math.max(minimum, value));
 }
 
-/** Arredonda e prende a lista nos seus próprios limites (240–520). */
-export function limitarLista(valor: number): number {
-  if (!Number.isFinite(valor)) return LIMITES_LISTA.min;
-  return limitar(Math.round(valor), LIMITES_LISTA.min, LIMITES_LISTA.max);
+
+export function limitarLista(value: number): number {
+  if (!Number.isFinite(value)) return LIMITES_LISTA.min;
+  return limit(Math.round(value), LIMITES_LISTA.min, LIMITES_LISTA.max);
 }
 
-/** Arredonda e prende a ficha nos seus próprios limites (260–560). */
-export function limitarFicha(valor: number): number {
-  if (!Number.isFinite(valor)) return LIMITES_FICHA.min;
-  return limitar(Math.round(valor), LIMITES_FICHA.min, LIMITES_FICHA.max);
+
+export function limitarFicha(value: number): number {
+  if (!Number.isFinite(value)) return LIMITES_FICHA.min;
+  return limit(Math.round(value), LIMITES_FICHA.min, LIMITES_FICHA.max);
 }
 
-/** A REGRA COMPLETA: limites próprios primeiro, depois o piso da conversa. */
-export function resolverLarguras(pedido: {
+
+export function resolverLarguras(request: {
   lista: number;
   ficha: number;
   larguraContainer: number;
   temFicha: boolean;
 }): LargurasDoInbox {
-  let lista = limitarLista(pedido.lista);
-  let ficha = limitarFicha(pedido.ficha);
-  const fichaOcupada = pedido.temFicha ? ficha : 0;
+  let list = limitarLista(request.lista);
+  let record = limitarFicha(request.ficha);
+  const recordBusy = request.temFicha ? record : 0;
 
-  const mede = Number.isFinite(pedido.larguraContainer) && pedido.larguraContainer > 0;
-  if (!mede) return { lista, ficha };
+  const measure = Number.isFinite(request.larguraContainer) && request.larguraContainer > 0;
+  if (!measure) return { lista: list, ficha: record };
 
-  const sobra = () => pedido.larguraContainer - lista - fichaOcupada;
-  if (sobra() < CONVERSA_MINIMA && lista > LIMITES_LISTA.min) {
-    lista = Math.max(
+  const remainder = () => request.larguraContainer - list - recordBusy;
+  if (remainder() < CONVERSA_MINIMA && list > LIMITES_LISTA.min) {
+    list = Math.max(
       LIMITES_LISTA.min,
-      Math.min(lista, Math.round(pedido.larguraContainer - fichaOcupada - CONVERSA_MINIMA)),
+      Math.min(list, Math.round(request.larguraContainer - recordBusy - CONVERSA_MINIMA)),
     );
   }
-  if (pedido.temFicha && sobra() < CONVERSA_MINIMA && ficha > LIMITES_FICHA.min) {
-    ficha = Math.max(
+  if (request.temFicha && remainder() < CONVERSA_MINIMA && record > LIMITES_FICHA.min) {
+    record = Math.max(
       LIMITES_FICHA.min,
-      Math.min(ficha, Math.round(pedido.larguraContainer - lista - CONVERSA_MINIMA)),
+      Math.min(record, Math.round(request.larguraContainer - list - CONVERSA_MINIMA)),
     );
   }
-  return { lista, ficha };
+  return { lista: list, ficha: record };
 }
 
-/**
- * O que a tecla faz: seta move a DIVISÓRIA no sentido da seta (padrão Window
- * Splitter do WAI-ARIA).
- */
+
 export function moverPorSeta(
-  coluna: "lista" | "ficha",
-  atual: number,
-  tecla: string,
+  column: "lista" | "ficha",
+  current: number,
+  key: string,
 ): number | null {
-  const passo = tecla === "ArrowLeft" ? -PASSO_TECLADO : tecla === "ArrowRight" ? PASSO_TECLADO : 0;
-  if (passo === 0) return null;
-  return coluna === "lista"
-    ? limitarLista(atual + passo)
-    : limitarFicha(atual - passo);
+  const step = key === "ArrowLeft" ? -PASSO_TECLADO : key === "ArrowRight" ? PASSO_TECLADO : 0;
+  if (step === 0) return null;
+  return column === "lista"
+    ? limitarLista(current + step)
+    : limitarFicha(current - step);
 }
 
-/** Recorte mínimo do `Storage` — o teste passa um objeto falso e segue o resto. */
+
 export interface StorageLeve {
-  getItem(chave: string): string | null;
-  setItem(chave: string, valor: string): void;
-  removeItem(chave: string): void;
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
 }
 
-export function chaveDaFaixa(faixa: FaixaId): string {
-  return `inbox:divisorias:${faixa}`;
+export function chaveDaFaixa(band: FaixaId): string {
+  return `inbox:divisorias:${band}`;
 }
 
-/**
- * Lê a largura salva da faixa. Valor corrompido, tipo errado ou ausência
- * nenhum devolvem `null` — que o layout interpreta como "padrão de hoje" …
- */
+
 export function lerLarguras(
   storage: StorageLeve | null | undefined,
-  faixa: FaixaId,
+  band: FaixaId,
 ): LargurasDoInbox | null {
   if (!storage) return null;
   try {
-    const bruto = storage.getItem(chaveDaFaixa(faixa));
-    if (!bruto) return null;
-    const dado = JSON.parse(bruto) as { lista?: unknown; ficha?: unknown };
-    if (typeof dado?.lista !== "number" || typeof dado?.ficha !== "number") return null;
-    if (!Number.isFinite(dado.lista) || !Number.isFinite(dado.ficha)) return null;
-    // O limite na LEITURA também: uma chave gravada por uma versão antiga com
-    // outra regra não pode entrar já estourada.
-    return { lista: limitarLista(dado.lista), ficha: limitarFicha(dado.ficha) };
+    const raw = storage.getItem(chaveDaFaixa(band));
+    if (!raw) return null;
+    const data = JSON.parse(raw) as { lista?: unknown; ficha?: unknown };
+    if (typeof data?.lista !== "number" || typeof data?.ficha !== "number") return null;
+    if (!Number.isFinite(data.lista) || !Number.isFinite(data.ficha)) return null;
+
+
+    return { lista: limitarLista(data.lista), ficha: limitarFicha(data.ficha) };
   } catch {
     return null;
   }
 }
 
-/**
- * Grava (ou apaga, com `null`) a largura da faixa. Falha silenciosa de
- * propósito:
- */
+
 export function gravarLarguras(
   storage: StorageLeve | null | undefined,
-  faixa: FaixaId,
-  larguras: LargurasDoInbox | null,
+  band: FaixaId,
+  widths: LargurasDoInbox | null,
 ): void {
   if (!storage) return;
   try {
-    if (!larguras) {
-      storage.removeItem(chaveDaFaixa(faixa));
+    if (!widths) {
+      storage.removeItem(chaveDaFaixa(band));
       return;
     }
     storage.setItem(
-      chaveDaFaixa(faixa),
-      JSON.stringify({ lista: limitarLista(larguras.lista), ficha: limitarFicha(larguras.ficha) }),
+      chaveDaFaixa(band),
+      JSON.stringify({ lista: limitarLista(widths.lista), ficha: limitarFicha(widths.ficha) }),
     );
   } catch {
     // Sem persistência o ajuste vale nesta sessão.

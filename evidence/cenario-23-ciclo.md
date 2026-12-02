@@ -1,57 +1,57 @@
-# Cenário 23 — o ciclo inteiro, numa gravação
+# Scenario 23 — the entire cycle, in one recording
 
-> Medido em 25/07 com `tests/capture-cenario-23-ciclo.ts`.
-> Gravação: `video-c23/cenario-23-ciclo-5ecb8f.webm`.
+> Measured on 25/07 with `tests/capture-cenario-23-ciclo.ts`.
+> Recording: `video-c23/cenario-23-ciclo-5ecb8f.webm`.
 
-O contrato promete uma volta completa: o negócio esfria, o sistema propõe retomar
-**com prazo**, o humano aceita, o agente envia, a atividade fica registrada, o
-estado volta ao normal e o card anda. O valor está em serem **sete elos**, não em
-cada um funcionar sozinho — cada um já tinha sido provado separado; ninguém tinha
-percorrido a volta.
+The contract promises a complete cycle: the deal cools down, the system proposes resuming
+**with a deadline**, the human accepts, the agent sends, the activity is registered, the
+state returns to normal and the card moves. The value lies in the **seven links**, not in
+each function alone — each had already been proven separately; no one had
+completed the full cycle.
 
-Por isso uma gravação e não só asserções: sete verdes em sete execuções separadas
-provam sete pedaços, não a continuidade. O vídeo é a única forma de ver a mesma
-tela atravessando os estados sem corte.
+Therefore, a recording and not just assertions: seven greens in seven separate executions
+prove seven pieces, not continuity. The video is the only way to see the same
+screen move through the states without a cut.
 
-## Veredito: 2 bloqueados · 0 vermelhos · 5 verdes
+## Verdict: 2 blocked · 0 red · 5 green
 
-O placar começa pelo que o invalida.
+The scorecard starts with what invalidates it.
 
-| elo | resultado |
+| link | result |
 |---|---|
-| E1 · esfria | verde — a passada do produto registrou o esfriamento |
-| E2 · propõe com prazo | verde — "Retomar contato? · 24h", oferta e prazo na mesma faixa |
-| E3 · humano aceita | verde — o clique virou `accepted` no servidor |
-| E4 · agente envia | **bloqueado** |
-| E5 · atividade registrada | verde — gravada e visível no dossiê |
-| E6 · estado volta ao normal | **bloqueado, pela mesma causa do E4** |
-| E7 · card anda | verde — a faixa de decisão saiu do card |
+| E1 · cools | green — the product's swipe registered cooling |
+| E2 · proposes with deadline | green — "Resume contact? · 24h", offer and deadline in the same range |
+| E3 · human accepts | green — the click became `accepted` on the server |
+| E4 · agent sends | **blocked** |
+| E5 · registered activity | green — recorded and visible in the dossier |
+| E6 · status returns to normal | **blocked, for the same reason as E4** |
+| E7 card walks | green — the decision strip has left the card |
 
-## Os dois bloqueios são um só
+## The two locks are one
 
-**Não há worker consumindo `cron_jobs` neste ambiente** — havia inclusive quatro
-`followup_turn` vencidos na fila, de aceites anteriores que ninguém consumiu. Não
-subi um: consumir fila alheia é proibido e roubaria trabalho de outra sessão.
+**There is no worker consuming `cron_jobs` in this environment** — there were even four
+`followup_turn` expired in the queue, from previous acceptances that no one consumed. No
+I raised one: consuming someone else's queue is prohibited and would steal work from another session.
 
-Do E4 dá para provar o **compromisso** — a linha de envio existe, com
-`source=reactivation`. Compromisso não é envio, e chamar isso de verde seria dar
-por entregue o único elo que fala com o cliente.
+From E4 you can prove the **commitment** — the sending line exists, with
+`source=reactivation`. Commitment is not sending, and calling it green would be giving
+by delivering the only link that speaks to the customer.
 
-E o E6 cai junto, por um mecanismo que vale registrar: o estado só volta quando o
-negócio recebe **movimento**, e a lista positiva do gatilho de última atividade
-**não inclui** `reactivation_accepted` — inclui `ai_turn`, que é o turno do
-agente. Aceitar é *autorizar*; quem quebra o silêncio é o *envio*. Sem worker não
-há envio, sem envio não há `ai_turn`, e o negócio fica em "crítico" com a última
-atividade parada 45 dias atrás.
+And the E6 falls together, through a mechanism worth noting: the state only returns when the
+business receives **movement**, and the positive list of the last activity trigger
+**does not include** `reactivation_accepted` — includes `ai_turn`, which is the
+agent. Accepting is *authorizing*; the one who breaks the silence is the *sending*. No worker
+there is shipping, without shipping there is no `ai_turn`, and the business is in "critical" with the last
+activity stopped 45 days ago.
 
-Eu quase reprovei esse elo. O número estava certo e a leitura, errada: teria
-acusado o produto de não fechar um ciclo que ninguém deixou rodar até o fim.
+I almost failed that link. The number was right and the reading was wrong: it would have
+The product is accused of not closing a cycle that no one allowed to run until the end.
 
-## Duas leituras declaradas, para serem corrigidas se estiverem erradas
+## Two readings stated, to be corrected if wrong
 
-1. **"o card anda"** eu li como *o card deixa de pedir decisão e volta ao normal*.
-   Nada no caminho do aceite muda o estágio, então exigir movimento de coluna
-   reprovaria o produto por uma promessa que ele não faz.
-2. **O ciclo não é verificável fim-a-fim aqui.** Com worker, a expectativa é que
-   o envio emita `ai_turn`, o relógio do negócio ande e a passada seguinte
-   devolva `em_dia`. Isso é o que o mecanismo *prevê*, não o que eu medi.
+1. **"the card is moving"** I read how *the card stops asking for a decision and returns to normal*.
+Nothing in the way of acceptance changes the stage, so requiring spinal movement
+would disapprove the product for a promise it doesn't make.
+2. **The cycle is not verifiable end-to-end here.** With worker, the expectation is that
+the sending emits `ai_turn`, the business clock ticks and the next pass
+return `em_dia`. This is what the engine *predicts*, not what I measured.

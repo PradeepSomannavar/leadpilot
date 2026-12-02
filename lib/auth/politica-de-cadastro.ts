@@ -1,13 +1,10 @@
-/** A instalação aceita cadastro aberto, ou só quem foi convidado? */
+
 
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 
-/**
- * `com_aprovacao` (migration 0383, recorte do PR #714): a conta é criada como
- * no `aberto`, mas a empresa só nasce quando o administrador da instalação …
- */
+
 export type ModoDeCadastro = "aberto" | "com_aprovacao" | "so_convite";
 
 export const MODOS_DE_CADASTRO: readonly ModoDeCadastro[] = [
@@ -21,94 +18,88 @@ export const MODOS_DE_CADASTRO: readonly ModoDeCadastro[] = [
  * processo. Sai do `.env`, e o padrão dele é `aberto`.
  */
 export function padraoDaInstalacao(): ModoDeCadastro {
-  const declarado = (env.SIGNUP_MODE ?? "").trim();
-  if (declarado === "") return "aberto";
-  if (ehModoDeCadastro(declarado)) return declarado;
-  avisarUmaVez(`env|${declarado}`, { SIGNUP_MODE: declarado }, "erro");
+  const declared = (env.SIGNUP_MODE ?? "").trim();
+  if (declared === "") return "aberto";
+  if (ehModoDeCadastro(declared)) return declared;
+  warnOnce(`env|${declared}`, { SIGNUP_MODE: declared }, "erro");
   return "aberto";
 }
 
-export function ehModoDeCadastro(valor: unknown): valor is ModoDeCadastro {
-  return typeof valor === "string" && MODOS_DE_CADASTRO.includes(valor as ModoDeCadastro);
+export function ehModoDeCadastro(value: unknown): value is ModoDeCadastro {
+  return typeof value === "string" && MODOS_DE_CADASTRO.includes(value as ModoDeCadastro);
 }
 
-/**
- * Curto: cadastro é ação rara, e o custo de uma leitura a mais é irrelevante
- * perto de a tela demorar a refletir uma escolha de quem administra.
- */
+
 const TTL_MS = 30_000;
 
-type Memoria = { readonly modo: ModoDeCadastro; readonly expiraEm: number };
+type Memory = { readonly modo: ModoDeCadastro; readonly expiraEm: number };
 
 declare global {
-  var __memoDoModoDeCadastro: Memoria | undefined;
-  /** O último valor LIDO COM SUCESSO. Sobrevive à expiração do memo. */
+  var __memoDoModoDeCadastro: Memory | undefined;
+
   var __ultimoModoDeCadastroConhecido: ModoDeCadastro | undefined;
-  /** Sobe a cada escrita; impede leitura em voo de reinstalar valor pré-escrita. */
+
   var __geracaoDoModoDeCadastro: number | undefined;
 }
 
-/** Chamada por quem ESCREVE o modo. */
+
 export function invalidarModoDeCadastro(): void {
   globalThis.__geracaoDoModoDeCadastro = (globalThis.__geracaoDoModoDeCadastro ?? 0) + 1;
   globalThis.__memoDoModoDeCadastro = undefined;
 }
 
-/** Só para os testes: devolve o processo ao estado de quem nunca leu nada. */
+
 export function esquecerModoDeCadastro(): void {
   globalThis.__memoDoModoDeCadastro = undefined;
   globalThis.__ultimoModoDeCadastroConhecido = undefined;
   globalThis.__geracaoDoModoDeCadastro = undefined;
 }
 
-const avisado = new Set<string>();
+const notified = new Set<string>();
 
-function avisarUmaVez(
-  chave: string,
-  contexto: Record<string, unknown>,
-  nivel: "warn" | "erro" = "warn",
+function warnOnce(
+  key: string,
+  context: Record<string, unknown>,
+  level: "warn" | "erro" = "warn",
 ): void {
-  if (avisado.has(chave)) return;
-  avisado.add(chave);
-  if (nivel === "erro") {
+  if (notified.has(key)) return;
+  notified.add(key);
+  if (level === "erro") {
     logger.error(
       "política de cadastro: SIGNUP_MODE no .env não é 'aberto', 'com_aprovacao' nem 'so_convite'; vale 'aberto'",
-      contexto,
+      context,
     );
     return;
   }
   logger.warn(
     "política de cadastro: não deu para ler do banco; vale o último valor conhecido",
-    contexto,
+    context,
   );
 }
 
-/**
- * NUNCA LANÇA. É lida no caminho de renderizar `/signup` e no de confirmar
- * e-mail; uma exceção aqui viraria 500 na porta de entrada do produto.
- */
+
 export async function modoDeCadastro(): Promise<ModoDeCadastro> {
-  const memoria = globalThis.__memoDoModoDeCadastro;
-  if (memoria && memoria.expiraEm > Date.now()) return memoria.modo;
+  const memory = globalThis.__memoDoModoDeCadastro;
+  if (memory && memory.expiraEm > Date.now()) return memory.modo;
 
-  // Lida ANTES do await e conferida depois: sem isto, uma leitura que entrou em
-  // voo antes de `invalidarModoDeCadastro()` volta com o valor PRÉ-ESCRITA e o …
-  const geracao = globalThis.__geracaoDoModoDeCadastro ?? 0;
-  const lido = await lerModo();
 
-  if (lido !== null) {
-    globalThis.__ultimoModoDeCadastroConhecido = lido;
+
+  const generation = globalThis.__geracaoDoModoDeCadastro ?? 0;
+  const readValue = await readMode();
+
+  if (readValue !== null) {
+    globalThis.__ultimoModoDeCadastroConhecido = readValue;
   }
-  const valor = lido ?? globalThis.__ultimoModoDeCadastroConhecido ?? padraoDaInstalacao();
+  const value = readValue ?? globalThis.__ultimoModoDeCadastroConhecido ?? padraoDaInstalacao();
 
-  if ((globalThis.__geracaoDoModoDeCadastro ?? 0) === geracao) {
-    globalThis.__memoDoModoDeCadastro = { modo: valor, expiraEm: Date.now() + TTL_MS };
+  if ((globalThis.__geracaoDoModoDeCadastro ?? 0) === generation) {
+    globalThis.__memoDoModoDeCadastro = { modo: value, expiraEm: Date.now() + TTL_MS };
   }
-  return valor;
+  return value;
 }
 
-/** `null` = o banco não falou. Linha ausente NÃO é isso: é o default, com sucesso. */
-async function lerModo(): Promise<ModoDeCadastro | null> {
+
+async function readMode(): Promise<ModoDeCadastro | null> {
   try {
     const { data, error } = await createAdminClient()
       .from("platform_settings")
@@ -122,29 +113,29 @@ async function lerModo(): Promise<ModoDeCadastro | null> {
       .maybeSingle();
 
     if (error) {
-      avisarUmaVez(`leitura|${error.code ?? "?"}`, {
+      warnOnce(`leitura|${error.code ?? "?"}`, {
         codigo: error.code,
         detalhe: error.message,
       });
       return null;
     }
-    // Sem linha = instalação que nunca configurou nada. É uma resposta, não uma
-    // falha: vale o default, e ele fica sendo o "último conhecido".
+
+
     if (!data) return padraoDaInstalacao();
 
-    const bruto = (data as { signup_mode?: unknown }).signup_mode;
-    // O CHECK do banco já garante o vocabulário. Um valor fora dele só aparece
-    // se alguém editou a coluna à mão depois de dropar a constraint — e aí a …
-    return ehModoDeCadastro(bruto) ? bruto : null;
-  } catch (erro) {
-    avisarUmaVez("leitura|excecao", {
-      detalhe: erro instanceof Error ? erro.message : String(erro),
+    const raw = (data as { signup_mode?: unknown }).signup_mode;
+
+
+    return ehModoDeCadastro(raw) ? raw : null;
+  } catch (error) {
+    warnOnce("leitura|excecao", {
+      detalhe: error instanceof Error ? error.message : String(error),
     });
     return null;
   }
 }
 
-/** Garante que a linha da instalação exista ANTES de outra tela gravar nela. */
+
 export async function semearLinhaDaInstalacao(): Promise<boolean> {
   try {
     const { error } = await createAdminClient()
@@ -161,28 +152,25 @@ export async function semearLinhaDaInstalacao(): Promise<boolean> {
       return false;
     }
     return true;
-  } catch (erro) {
+  } catch (error) {
     logger.error("política de cadastro: semear a linha da instalação falhou", {
-      detalhe: erro instanceof Error ? erro.message : String(erro),
+      detalhe: error instanceof Error ? error.message : String(error),
     });
     return false;
   }
 }
 
-/**
- * Grava o modo. Devolve `false` quando o banco recusou — quem chama transforma
- * isso em mensagem na tela, nunca em silêncio.
- */
+
 export async function gravarModoDeCadastro(
-  modo: ModoDeCadastro,
-  atorUserId: string,
+  mode: ModoDeCadastro,
+  actorUserId: string,
 ): Promise<boolean> {
   try {
-    // `upsert` e não `update`: a linha só passa a existir quando alguém
-    // configura algo.
+
+
     const { error } = await createAdminClient()
       .from("platform_settings")
-      .upsert({ id: 1, signup_mode: modo, updated_by: atorUserId }, { onConflict: "id" });
+      .upsert({ id: 1, signup_mode: mode, updated_by: actorUserId }, { onConflict: "id" });
     if (error) {
       logger.error("política de cadastro: não deu para gravar", {
         codigo: error.code,
@@ -192,9 +180,9 @@ export async function gravarModoDeCadastro(
     }
     invalidarModoDeCadastro();
     return true;
-  } catch (erro) {
+  } catch (error) {
     logger.error("política de cadastro: gravação falhou", {
-      detalhe: erro instanceof Error ? erro.message : String(erro),
+      detalhe: error instanceof Error ? error.message : String(error),
     });
     return false;
   }

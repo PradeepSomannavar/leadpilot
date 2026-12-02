@@ -18,20 +18,20 @@ vi.mock("@/lib/catalogo/fotos-no-bucket", () => ({ apagarDoBucket: vi.fn(async (
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
-const PRODUTO = "33333333-3333-4333-8333-333333333333";
-const URL_A = "https://cdn.loja.test/carro/frente.jpg";
+const PRODUCT = "33333333-3333-4333-8333-333333333333";
+const URL = "https://cdn.loja.test/carro/frente.jpg";
 const URL_B = "https://cdn.loja.test/carro/painel.jpg";
 
-/** O que a rota mandou gravar, por tabela e por operação. */
-let insercoes: Array<Record<string, unknown>> = [];
-let atualizacoes: Array<Record<string, unknown>> = [];
-/** A linha que a leitura de apoio do PATCH encontra (null = produto de fora). */
-let linhaAtual: { id: string; fotos: string[] | null } | null = null;
-/** Erro que o banco devolve no insert/update (null = grava normalmente). */
-let erroDoBanco: { code: string } | null = null;
 
-/** Cadeia auto-referente do supabase-js: `eq`/`or`/`select` devolvem a si mesmos. */
-function consulta(resolver: () => { data: unknown; error: unknown }) {
+let insertions: Array<Record<string, unknown>> = [];
+let updates: Array<Record<string, unknown>> = [];
+
+let rowCurrent: { id: string; fotos: string[] | null } | null = null;
+
+let errorDatabase: { code: string } | null = null;
+
+
+function query(resolve: () => { data: unknown; error: unknown }) {
   const elo: Record<string, unknown> = {};
   elo.eq = () => elo;
   elo.neq = () => elo;
@@ -39,20 +39,20 @@ function consulta(resolver: () => { data: unknown; error: unknown }) {
   elo.in = () => elo;
   elo.order = () => elo;
   elo.limit = () => elo;
-  elo.maybeSingle = async () => resolver();
-  elo.single = async () => resolver();
+  elo.maybeSingle = async () => resolve();
+  elo.single = async () => resolve();
   elo.select = () => elo;
   return elo;
 }
 
-function montarMundo() {
-  insercoes = [];
-  atualizacoes = [];
-  linhaAtual = null;
-  erroDoBanco = null;
+function buildWorld() {
+  insertions = [];
+  updates = [];
+  rowCurrent = null;
+  errorDatabase = null;
 
-  // `mockReset` (e não só o `mockImplementation` abaixo): sem zerar a contagem,
-  // "não foi chamado" de um teste passa a ler as chamadas do teste anterior.
+
+
   vi.mocked(guardarFotosPorUrl).mockReset();
   vi.mocked(apagarDoBucket).mockClear();
 
@@ -65,36 +65,36 @@ function montarMundo() {
       }) as never,
   );
 
-  vi.mocked(guardarFotosPorUrl).mockImplementation(async ({ produtoId, urls }) => ({
+  vi.mocked(guardarFotosPorUrl).mockImplementation(async ({ produtoId: productId, urls }) => ({
     ok: true,
-    caminhos: urls.map((_, i) => `${ORG}/${produtoId}/foto-${i + 1}.jpg`),
+    caminhos: urls.map((_, i) => `${ORG}/${productId}/foto-${i + 1}.jpg`),
   }));
 
-  const from = (tabela: string) => ({
-    insert: (linha: Record<string, unknown>) => {
-      insercoes.push(linha);
-      const gravado = { ...linha, id: (linha.id as string) ?? PRODUTO };
-      return consulta(() => (erroDoBanco ? { data: null, error: erroDoBanco } : { data: gravado, error: null }));
+  const from = (table: string) => ({
+    insert: (row: Record<string, unknown>) => {
+      insertions.push(row);
+      const recorded = { ...row, id: (row.id as string) ?? PRODUCT };
+      return query(() => (errorDatabase ? { data: null, error: errorDatabase } : { data: recorded, error: null }));
     },
-    update: (mudanca: Record<string, unknown>) => {
-      atualizacoes.push(mudanca);
-      if (erroDoBanco) return consulta(() => ({ data: null, error: erroDoBanco }));
-      return consulta(() => ({
-        data: linhaAtual
-          ? { ...linhaAtual, ...mudanca, id: linhaAtual.id }
+    update: (change: Record<string, unknown>) => {
+      updates.push(change);
+      if (errorDatabase) return query(() => ({ data: null, error: errorDatabase }));
+      return query(() => ({
+        data: rowCurrent
+          ? { ...rowCurrent, ...change, id: rowCurrent.id }
           : null,
         error: null,
       }));
     },
-    select: () => consulta(() => ({ data: linhaAtual, error: null })),
-    delete: () => consulta(() => ({ data: null, error: null })),
-    __tabela: tabela,
+    select: () => query(() => ({ data: rowCurrent, error: null })),
+    delete: () => query(() => ({ data: null, error: null })),
+    __tabela: table,
   });
 
   vi.mocked(createClient).mockResolvedValue({ from } as never);
 }
 
-function corpo(json: unknown): NextRequest {
+function body(json: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/products", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -102,7 +102,7 @@ function corpo(json: unknown): NextRequest {
   });
 }
 
-function pedidoDePatch(id: string, json: unknown): NextRequest {
+function orderOfPatch(id: string, json: unknown): NextRequest {
   return new NextRequest(`http://localhost/api/v1/products/${id}`, {
     method: "PATCH",
     headers: { "content-type": "application/json" },
@@ -110,134 +110,134 @@ function pedidoDePatch(id: string, json: unknown): NextRequest {
   });
 }
 
-const produtoNovo = { codigo: "CARRO-1", nome: "Fiat Uno 2019", preco_cents: 4590000 };
+const productNew = { codigo: "CARRO-1", nome: "Fiat Uno 2019", preco_cents: 4590000 };
 
-describe("#3587 — fotos por URL na API de produto", () => {
+describe("#3587 — photos by URL in Product API", () => {
   beforeEach(() => {
-    montarMundo();
+    buildWorld();
   });
 
-  it("POST guarda as duas fotos, na ordem enviada", async () => {
-    const resposta = await POST(corpo({ ...produtoNovo, fotos: [URL_A, URL_B] }));
-    const json = (await resposta.json()) as { data?: { id: string; fotos?: string[] } };
+  it("POST saves both photos, in the order sent", async () => {
+    const answer = await POST(body({ ...productNew, fotos: [URL, URL_B] }));
+    const json = (await answer.json()) as { data?: { id: string; fotos?: string[] } };
 
-    expect(resposta.status).toBe(201);
+    expect(answer.status).toBe(201);
     expect(guardarFotosPorUrl).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(guardarFotosPorUrl).mock.calls[0]![0]).toMatchObject({ orgId: ORG, urls: [URL_A, URL_B] });
+    expect(vi.mocked(guardarFotosPorUrl).mock.calls[0]![0]).toMatchObject({ orgId: ORG, urls: [URL, URL_B] });
 
-    const gravado = insercoes[0]!;
-    const caminhos = gravado.fotos as string[];
-    expect(caminhos).toHaveLength(2);
-    // A ORDEM é o contrato: a primeira URL é a capa.
-    expect(caminhos[0]).toMatch(/\/foto-1\.jpg$/);
-    expect(caminhos[1]).toMatch(/\/foto-2\.jpg$/);
-    // O arquivo é NOSSO: o caminho do bucket, nunca a URL de fora.
-    expect(caminhos.every((c) => c.startsWith(`${ORG}/${gravado.id as string}/`))).toBe(true);
-    expect(json.data?.fotos).toEqual(caminhos);
+    const recorded = insertions[0]!;
+    const paths = recorded.fotos as string[];
+    expect(paths).toHaveLength(2);
+
+    expect(paths[0]).toMatch(/\/foto-1\.jpg$/);
+    expect(paths[1]).toMatch(/\/foto-2\.jpg$/);
+
+    expect(paths.every((c) => c.startsWith(`${ORG}/${recorded.id as string}/`))).toBe(true);
+    expect(json.data?.fotos).toEqual(paths);
   });
 
-  it("POST recusa o corpo inteiro com mais de 5 fotos", async () => {
-    const seis = Array.from({ length: 6 }, (_, i) => `https://cdn.loja.test/carro/${i + 1}.jpg`);
+  it("POST refuses full body with more than 5 photos", async () => {
+    const six = Array.from({ length: 6 }, (_, i) => `https://cdn.loja.test/carro/${i + 1}.jpg`);
 
-    const resposta = await POST(corpo({ ...produtoNovo, fotos: seis }));
-    const json = (await resposta.json()) as { error: { code: string; details?: { fotos?: string[] } } };
+    const answer = await POST(body({ ...productNew, fotos: six }));
+    const json = (await answer.json()) as { error: { code: string; details?: { fotos?: string[] } } };
 
-    expect(resposta.status).toBe(422);
+    expect(answer.status).toBe(422);
     expect(json.error.code).toBe("validation_failed");
     expect((json.error.details?.fotos ?? []).join(" ")).toContain("5");
-    // Nada é baixado e nada é gravado: a recusa é do corpo, não de uma foto.
+
     expect(guardarFotosPorUrl).not.toHaveBeenCalled();
-    expect(insercoes).toHaveLength(0);
+    expect(insertions).toHaveLength(0);
   });
 
-  it("POST recusa URL que não é http(s), nomeando o item", async () => {
-    const resposta = await POST(corpo({ ...produtoNovo, fotos: [URL_A, "ftp://cdn.loja.test/carro/painel.jpg"] }));
-    const json = (await resposta.json()) as { error: { code: string; details?: { fotos?: string[] } } };
+  it("POST refuses non-http(s) URL, naming item", async () => {
+    const answer = await POST(body({ ...productNew, fotos: [URL, "ftp://cdn.loja.test/carro/painel.jpg"] }));
+    const json = (await answer.json()) as { error: { code: string; details?: { fotos?: string[] } } };
 
-    expect(resposta.status).toBe(422);
+    expect(answer.status).toBe(422);
     expect((json.error.details?.fotos ?? []).join(" ")).toContain("ftp://cdn.loja.test/carro/painel.jpg");
     expect(guardarFotosPorUrl).not.toHaveBeenCalled();
-    expect(insercoes).toHaveLength(0);
+    expect(insertions).toHaveLength(0);
   });
 
-  it("POST recusa quando uma foto não baixa — e não grava o produto pela metade", async () => {
+  it("POST refuses when a photo doesn't download — and doesn't save the product halfway", async () => {
     vi.mocked(guardarFotosPorUrl).mockResolvedValue({
       ok: false,
       motivo: `não consegui baixar a foto (HTTP 404): ${URL_B}`,
     });
 
-    const resposta = await POST(corpo({ ...produtoNovo, fotos: [URL_A, URL_B] }));
-    const json = (await resposta.json()) as { error: { code: string; message: string; details?: { fotos?: string[] } } };
+    const answer = await POST(body({ ...productNew, fotos: [URL, URL_B] }));
+    const json = (await answer.json()) as { error: { code: string; message: string; details?: { fotos?: string[] } } };
 
-    expect(resposta.status).toBe(422);
+    expect(answer.status).toBe(422);
     expect(json.error.code).toBe("validation_failed");
-    // O motivo do downloader chega a quem chamou — sem ele, "não deu" não ajuda.
+
     expect(`${json.error.message} ${(json.error.details?.fotos ?? []).join(" ")}`).toContain("HTTP 404");
-    expect(insercoes).toHaveLength(0);
+    expect(insertions).toHaveLength(0);
   });
 
-  it("POST que esbarra em código repetido (409) apaga as fotos que já baixou", async () => {
-    erroDoBanco = { code: "23505" };
+  it("POST that encounters a repeated code (409) deletes the photos you have already downloaded", async () => {
+    errorDatabase = { code: "23505" };
 
-    const resposta = await POST(corpo({ ...produtoNovo, fotos: [URL_A, URL_B] }));
-    const json = (await resposta.json()) as { error: { code: string } };
+    const answer = await POST(body({ ...productNew, fotos: [URL, URL_B] }));
+    const json = (await answer.json()) as { error: { code: string } };
 
-    expect(resposta.status).toBe(409);
+    expect(answer.status).toBe(409);
     expect(json.error.code).toBe("conflict");
-    const { produtoId } = vi.mocked(guardarFotosPorUrl).mock.calls[0]![0];
-    const baixadas = [`${ORG}/${produtoId}/foto-1.jpg`, `${ORG}/${produtoId}/foto-2.jpg`];
-    // A linha não existe e os arquivos já subiram: sem a limpeza, ficam órfãos no bucket.
-    expect(apagarDoBucket).toHaveBeenCalledWith(ORG, produtoId, baixadas, expect.any(String));
+    const { produtoId: productId } = vi.mocked(guardarFotosPorUrl).mock.calls[0]![0];
+    const baixadas = [`${ORG}/${productId}/foto-1.jpg`, `${ORG}/${productId}/foto-2.jpg`];
+
+    expect(apagarDoBucket).toHaveBeenCalledWith(ORG, productId, baixadas, expect.any(String));
   });
 
-  it("PATCH cujo update falha apaga as fotos novas e preserva as antigas", async () => {
-    const antiga = `${ORG}/${PRODUTO}/00000000-0000-4000-8000-000000000001.jpg`;
-    linhaAtual = { id: PRODUTO, fotos: [antiga] };
-    erroDoBanco = { code: "23505" };
+  it("PATCH whose update fails deletes new photos and preserves old ones", async () => {
+    const old = `${ORG}/${PRODUCT}/00000000-0000-4000-8000-000000000001.jpg`;
+    rowCurrent = { id: PRODUCT, fotos: [old] };
+    errorDatabase = { code: "23505" };
 
-    const resposta = await PATCH(pedidoDePatch(PRODUTO, { fotos: [URL_A, URL_B] }), {
-      params: Promise.resolve({ id: PRODUTO }),
+    const answer = await PATCH(orderOfPatch(PRODUCT, { fotos: [URL, URL_B] }), {
+      params: Promise.resolve({ id: PRODUCT }),
     });
 
-    expect(resposta.status).toBe(409);
-    const novas = [`${ORG}/${PRODUTO}/foto-1.jpg`, `${ORG}/${PRODUTO}/foto-2.jpg`];
+    expect(answer.status).toBe(409);
+    const newValue = [`${ORG}/${PRODUCT}/foto-1.jpg`, `${ORG}/${PRODUCT}/foto-2.jpg`];
     expect(apagarDoBucket).toHaveBeenCalledTimes(1);
-    expect(apagarDoBucket).toHaveBeenCalledWith(ORG, PRODUTO, novas, expect.any(String));
-    // A linha não mudou: a foto antiga continua sendo a do produto.
-    expect(vi.mocked(apagarDoBucket).mock.calls.flatMap((c) => c[2])).not.toContain(antiga);
+    expect(apagarDoBucket).toHaveBeenCalledWith(ORG, PRODUCT, newValue, expect.any(String));
+
+    expect(vi.mocked(apagarDoBucket).mock.calls.flatMap((c) => c[2])).not.toContain(old);
   });
 
-  it("PATCH troca o conjunto de fotos e apaga os arquivos que saíram", async () => {
-    const antiga = `${ORG}/${PRODUTO}/00000000-0000-4000-8000-000000000001.jpg`;
-    linhaAtual = { id: PRODUTO, fotos: [antiga] };
+  it("PATCH changes the set of photos and deletes the files that were left", async () => {
+    const old = `${ORG}/${PRODUCT}/00000000-0000-4000-8000-000000000001.jpg`;
+    rowCurrent = { id: PRODUCT, fotos: [old] };
 
-    const resposta = await PATCH(pedidoDePatch(PRODUTO, { fotos: [URL_A, URL_B] }), {
-      params: Promise.resolve({ id: PRODUTO }),
+    const answer = await PATCH(orderOfPatch(PRODUCT, { fotos: [URL, URL_B] }), {
+      params: Promise.resolve({ id: PRODUCT }),
     });
-    const json = (await resposta.json()) as { data?: { fotos?: string[] } };
+    const json = (await answer.json()) as { data?: { fotos?: string[] } };
 
-    expect(resposta.status).toBe(200);
-    // Só `fotos` no corpo já é uma alteração válida.
-    expect(atualizacoes).toHaveLength(1);
-    const caminhos = atualizacoes[0]!.fotos as string[];
-    expect(caminhos).toHaveLength(2);
-    // SUBSTITUI, não acrescenta: a foto antiga não sobrevive ao novo conjunto.
-    expect(caminhos).not.toContain(antiga);
-    expect(caminhos.every((c) => c.startsWith(`${ORG}/${PRODUTO}/`))).toBe(true);
-    expect(json.data?.fotos).toEqual(caminhos);
-    // O arquivo que saiu do produto sai do bucket.
-    expect(apagarDoBucket).toHaveBeenCalledWith(ORG, PRODUTO, [antiga], expect.any(String));
+    expect(answer.status).toBe(200);
+
+    expect(updates).toHaveLength(1);
+    const paths = updates[0]!.fotos as string[];
+    expect(paths).toHaveLength(2);
+
+    expect(paths).not.toContain(old);
+    expect(paths.every((c) => c.startsWith(`${ORG}/${PRODUCT}/`))).toBe(true);
+    expect(json.data?.fotos).toEqual(paths);
+
+    expect(apagarDoBucket).toHaveBeenCalledWith(ORG, PRODUCT, [old], expect.any(String));
   });
 
-  it("PATCH de produto que não é desta organização responde 404 e não baixa nada", async () => {
-    linhaAtual = null;
+  it("PATCH of a product that is not from this organization responds 404 and does not download anything", async () => {
+    rowCurrent = null;
 
-    const resposta = await PATCH(pedidoDePatch(PRODUTO, { fotos: [URL_A] }), {
-      params: Promise.resolve({ id: PRODUTO }),
+    const answer = await PATCH(orderOfPatch(PRODUCT, { fotos: [URL] }), {
+      params: Promise.resolve({ id: PRODUCT }),
     });
 
-    expect(resposta.status).toBe(404);
+    expect(answer.status).toBe(404);
     expect(guardarFotosPorUrl).not.toHaveBeenCalled();
-    expect(atualizacoes).toHaveLength(0);
+    expect(updates).toHaveLength(0);
   });
 });

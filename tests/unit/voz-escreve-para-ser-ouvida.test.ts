@@ -9,41 +9,41 @@ import {
   type VozResolvidaDoTurno,
 } from "@/lib/agent-engine/agent/voz-do-turno";
 
-const VOZ: VozResolvidaDoTurno = { apiKey: "sk", voiceId: "v1", formato: "ogg_opus" };
+const VOICE: VozResolvidaDoTurno = { apiKey: "sk", voiceId: "v1", formato: "ogg_opus" };
 
-describe("o bloco da resposta falada", () => {
-  it("só entra quando o turno vai falar", () => {
+describe("the spoken response block", () => {
+  it("only enters when the shift is about to speak", () => {
     expect(blocoDaRespostaFalada(null)).toBeNull();
-    expect(blocoDaRespostaFalada(VOZ)).toBe(BLOCO_DA_RESPOSTA_FALADA);
+    expect(blocoDaRespostaFalada(VOICE)).toBe(BLOCO_DA_RESPOSTA_FALADA);
   });
 
-  it("pede o que faz uma nota de voz boa de ouvir — curta, uma ideia, sem lista nem sigla", () => {
+  it("asks what makes a voice note good to listen to — short, an idea, without a list or acronym", () => {
     const b = BLOCO_DA_RESPOSTA_FALADA;
     expect(b).toContain("NOTA DE VOZ");
     expect(b).toContain("20 segundos");
     expect(b).toMatch(/uma ideia por vez/i);
     expect(b).toMatch(/sem listas/i);
     expect(b).toMatch(/siglas/i);
-    // No idioma da CONVERSA — o bloco é instrução, não o idioma da resposta.
+
     expect(b).toContain("no idioma da conversa");
   });
 });
 
-describe("no turno, a voz é resolvida antes do `system` — e o bloco entra nele", () => {
-  const fonte = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
+describe("in the turn, the voice is resolved before `system` — and the block enters it", () => {
+  const source = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
 
-  it("resolve a voz → monta o bloco → junta o `system`, nessa ordem", () => {
-    const resolve = fonte.indexOf("await resolverVozDoTurno({");
-    const bloco = fonte.indexOf("blocoDaRespostaFalada(vozParaEsteTurno)");
-    const junta = fonte.indexOf("const system = blocosResidentes.join(");
+  it("solve the voice → assemble the block → add the `system`, in that order", () => {
+    const resolve = source.indexOf("await resolverVozDoTurno({");
+    const block = source.indexOf("blocoDaRespostaFalada(vozParaEsteTurno)");
+    const junta = source.indexOf("const system = blocosResidentes.join(");
     expect(resolve).toBeGreaterThan(-1);
-    expect(bloco).toBeGreaterThan(resolve);
-    expect(junta).toBeGreaterThan(bloco);
-    // Um `system` só: um segundo, montado antes, voltaria a não ter o bloco.
-    expect(fonte.split("const system = blocosResidentes.join(").length).toBe(2);
+    expect(block).toBeGreaterThan(resolve);
+    expect(junta).toBeGreaterThan(block);
+
+    expect(source.split("const system = blocosResidentes.join(").length).toBe(2);
   });
 
-  it("o bloco vai para os blocos do `system`, não só é calculado", () => {
-    expect(fonte).toMatch(/const blocoDaVoz = blocoDaRespostaFalada\(vozParaEsteTurno\);\s*if \(blocoDaVoz\) blocosResidentes\.push\(blocoDaVoz\);/);
+  it("the block goes to the `system` blocks, it is not only calculated", () => {
+    expect(source).toMatch(/const blocoDaVoz = blocoDaRespostaFalada\(vozParaEsteTurno\);\s*if \(blocoDaVoz\) blocosResidentes\.push\(blocoDaVoz\);/);
   });
 });

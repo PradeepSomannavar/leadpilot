@@ -1,4 +1,4 @@
-/** O catálogo das chaves da instalação — o que a tela mostra, em português. */
+
 
 import { CHAVES_DE_CANAL_DA_INSTALACAO } from "@/lib/channels/chaves-da-instalacao";
 
@@ -14,53 +14,41 @@ export type GrupoDaInstalacao =
 
 export type NaturezaDoValor = "segredo" | "texto" | "numero" | "liga_desliga";
 
-/**
- * Por que uma chave NÃO é editável. O nome é o contrato: a tela mostra esta
- * razão para a pessoa, então ela precisa ser verdadeira e específica.
- */
+
 export type MotivoDeDiagnostico =
-  /** Sem ela não se alcança o banco — logo ela não pode morar nele. */
+
   | "de_partida"
   /** É a chave que tranca as outras; guardá-la cifrada por si mesma é circular. */
   | "chave_mestra"
-  /** Fica gravada dentro do programa quando ele é montado; trocar depois não move nada. */
+
   | "gravada_na_montagem"
-  /** O par dela vive em OUTRO contêiner: trocar aqui não bastaria. */
+
   | "pareada_com_conteiner"
-  /** Lida quando o processo liga, e o processo que a lê não é este. */
+
   | "lida_no_boot_de_outro_processo";
 
 export interface ChaveDaInstalacao {
-  /** O nome da variável de ambiente — é também a chave da linha no banco. */
+
   readonly chave: string;
-  /**
-   * QUAL TELA mostra esta chave. O padrão é a tela de Credenciais
-   * (`/admin/configuracao`);
-   */
-  // `"cobranca"` (spec da cobrança do revendedor §10): as chaves da cobrança
-  // moram em `/admin/cobranca`, e SÓ a Conexão e a Régua as escrevem — as ações …
+
+
+
   readonly telaDona?: "credenciais" | "email" | "cobranca";
   readonly rotulo: string;
-  /** O que é, para quem não programa. Uma frase. */
+
   readonly explicacao: string;
   readonly grupo: GrupoDaInstalacao;
   readonly natureza: NaturezaDoValor;
   readonly controle: "edita" | "diagnostico";
-  /** Obrigatório quando `controle` é `diagnostico`. */
+
   readonly motivo?: MotivoDeDiagnostico;
-  /** O que a pessoa faz para trocar, quando não dá pela tela. */
+
   readonly comoTrocar?: string;
 }
 
-/**
- * E-mail e contatos, e a escolha não é arbitrária: a doutrina de QA do projeto
- * manda testar "com os envs opcionais AUSENTES (ex.:
- */
-/**
- * As chaves de CANAL vêm de `lib/channels/`, e não estão escritas aqui de
- * propósito:
- */
-const DE_CANAL: readonly ChaveDaInstalacao[] = CHAVES_DE_CANAL_DA_INSTALACAO.map((c) =>
+
+
+const OF_CHANNEL: readonly ChaveDaInstalacao[] = CHAVES_DE_CANAL_DA_INSTALACAO.map((c) =>
   c.comoTrocar
     ? {
         chave: c.chave,
@@ -83,7 +71,7 @@ const DE_CANAL: readonly ChaveDaInstalacao[] = CHAVES_DE_CANAL_DA_INSTALACAO.map
 );
 
 export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
-  ...DE_CANAL,
+  ...OF_CHANNEL,
   {
     chave: "RESEND_API_KEY",
     rotulo: "Email service key",
@@ -92,7 +80,7 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
     grupo: "email",
     natureza: "segredo",
     controle: "edita",
-    // Mora na tela E-mail, ao lado do servidor próprio (DEC-009, opção A).
+
     telaDona: "email",
   },
   {
@@ -103,7 +91,7 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
     grupo: "email",
     natureza: "texto",
     controle: "edita",
-    // Mora na tela E-mail, ao lado do servidor próprio (DEC-009, opção A).
+
     telaDona: "email",
   },
   {
@@ -124,8 +112,8 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
     controle: "edita",
   },
 
-  // Moram em /admin/cobranca. A Conexão é a ÚNICA escritora do provedor e das
-  // credenciais (confere a chave, registra o webhook, recusa trocar o provedor …
+
+
   {
     chave: "COBRANCA_PROVEDOR",
     rotulo: "Your customers' billing provider",
@@ -187,7 +175,7 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
     telaDona: "cobranca",
   },
 
-  // ── DIAGNÓSTICO: de partida ───────────────────────────────────────────────
+
   {
     chave: "NEXT_PUBLIC_SUPABASE_URL",
     rotulo: "Database address",
@@ -211,7 +199,7 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
       "Without it the system can't read the database — not even this screen. It's changed in the server's installation file.",
   },
 
-  // ── DIAGNÓSTICO: pareada com outro contêiner ──────────────────────────────
+
   {
     chave: "UPSTASH_REDIS_REST_TOKEN",
     rotulo: "Task queue password",
@@ -235,7 +223,7 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
       "The scheduler is a separate program that receives this password when it starts and doesn't query the database. Changing it here wouldn't change the scheduler. The change is made in the installation file.",
   },
 
-  // ── DIAGNÓSTICO: chave-mestra ─────────────────────────────────────────────
+
   {
     chave: "AI_CRED_AES_KEY",
     rotulo: "Key that locks the credentials",
@@ -260,7 +248,7 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
       "It's a signing key, not a setting: changing it invalidates verification of documents already signed. It stays in the installation file.",
   },
 
-  // ── DIAGNÓSTICO: lida no boot de outro processo ───────────────────────────
+
   {
     chave: "AGENT_DISPATCH_CONSUMER",
     rotulo: "AI conversation distribution mode",
@@ -274,14 +262,14 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
   },
 ] as const;
 
-export function chavesDoGrupo(grupo: GrupoDaInstalacao): readonly ChaveDaInstalacao[] {
-  return CATALOGO_DA_INSTALACAO.filter((c) => c.grupo === grupo);
+export function chavesDoGrupo(group: GrupoDaInstalacao): readonly ChaveDaInstalacao[] {
+  return CATALOGO_DA_INSTALACAO.filter((c) => c.grupo === group);
 }
 
 export function chavesEditaveis(): readonly ChaveDaInstalacao[] {
   return CATALOGO_DA_INSTALACAO.filter((c) => c.controle === "edita");
 }
 
-export function acharChave(chave: string): ChaveDaInstalacao | undefined {
-  return CATALOGO_DA_INSTALACAO.find((c) => c.chave === chave);
+export function acharChave(key: string): ChaveDaInstalacao | undefined {
+  return CATALOGO_DA_INSTALACAO.find((c) => c.chave === key);
 }

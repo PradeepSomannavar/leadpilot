@@ -1,6 +1,6 @@
-/** VARIANTE EM LOTE NÃO CONVERSA. */
-const SUFIXO_EM_LOTE = ":batch";
+
+const BATCH_SUFFIX = ":batch";
 
 export function ehVarianteEmLote(modelId: string | null | undefined): boolean {
-  return typeof modelId === "string" && modelId.trim().toLowerCase().endsWith(SUFIXO_EM_LOTE);
+  return typeof modelId === "string" && modelId.trim().toLowerCase().endsWith(BATCH_SUFFIX);
 }

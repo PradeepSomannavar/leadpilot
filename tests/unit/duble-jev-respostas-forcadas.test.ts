@@ -7,50 +7,50 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 const SCRIPT = path.join(process.cwd(), "scripts/duble-jev-e2e.mjs");
-const CHAVE = "apikey_teste_do_duble_0123456789abcdef";
+const KEY = "apikey_teste_do_duble_0123456789abcdef";
 
-let vivo: ChildProcess | null = null;
-let pasta: string | null = null;
+let alive: ChildProcess | null = null;
+let folder: string | null = null;
 
 afterEach(() => {
-  vivo?.kill("SIGTERM");
-  vivo = null;
-  if (pasta) rmSync(pasta, { recursive: true, force: true });
-  pasta = null;
+  alive?.kill("SIGTERM");
+  alive = null;
+  if (folder) rmSync(folder, { recursive: true, force: true });
+  folder = null;
 });
 
-async function portaLivre(): Promise<number> {
+async function portFree(): Promise<number> {
   return new Promise((resolve, reject) => {
     const s = createServer();
     s.once("error", reject);
     s.listen(0, "127.0.0.1", () => {
-      const endereco = s.address();
-      s.close(() => (typeof endereco === "object" && endereco ? resolve(endereco.port) : reject(new Error("sem porta"))));
+      const address = s.address();
+      s.close(() => (typeof address === "object" && address ? resolve(address.port) : reject(new Error("sem porta"))));
     });
   });
 }
 
-function ambiente(porta: number, extra: Record<string, string>): NodeJS.ProcessEnv {
-  pasta = mkdtempSync(path.join(os.tmpdir(), "duble-jev-"));
+function environment(port: number, extra: Record<string, string>): NodeJS.ProcessEnv {
+  folder = mkdtempSync(path.join(os.tmpdir(), "duble-jev-"));
   return {
     ...process.env,
-    DUBLE_JEV_PORTA: String(porta),
+    DUBLE_JEV_PORTA: String(port),
     DUBLE_JEV_HOST: "127.0.0.1",
-    DUBLE_JEV_CHAVE: CHAVE,
-    DUBLE_JEV_ARQUIVO: path.join(pasta, "chamadas.json"),
+    DUBLE_JEV_CHAVE: KEY,
+    DUBLE_JEV_ARQUIVO: path.join(folder, "chamadas.json"),
     ...extra,
   };
 }
 
-async function subir(extra: Record<string, string>): Promise<string> {
-  const porta = await portaLivre();
-  vivo = spawn(process.execPath, [SCRIPT], { env: ambiente(porta, extra), stdio: "ignore" });
-  const base = `http://127.0.0.1:${porta}`;
+async function upload(extra: Record<string, string>): Promise<string> {
+  const port = await portFree();
+  alive = spawn(process.execPath, [SCRIPT], { env: environment(port, extra), stdio: "ignore" });
+  const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) {
     try {
       if ((await fetch(`${base}/__duble/saude`)).ok) return base;
     } catch {
-      // ainda subindo
+      // still starting
     }
     await new Promise((r) => setTimeout(r, 50));
   }
@@ -58,9 +58,9 @@ async function subir(extra: Record<string, string>): Promise<string> {
 }
 
 async function perguntar(base: string, state = "quero cancelar"): Promise<Record<string, unknown>> {
-  const res = await fetch(`${base}/v1/systemone`, {
+  const response = await fetch(`${base}/v1/systemone`, {
     method: "POST",
-    headers: { authorization: `Bearer ${CHAVE}`, "content-type": "application/json" },
+    headers: { authorization: `Bearer ${KEY}`, "content-type": "application/json" },
     body: JSON.stringify({
       model: "jev-1.13.0",
       state,
@@ -70,30 +70,30 @@ async function perguntar(base: string, state = "quero cancelar"): Promise<Record
       },
     }),
   });
-  expect(res.status).toBe(200);
-  return ((await res.json()) as { answers: Record<string, unknown> }).answers;
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { answers: Record<string, unknown> }).answers;
 }
 
-describe("dublê do Jev: DUBLE_JEV_RESPOSTAS", () => {
-  it("sem o mapa, o padrão de sempre (controle)", async () => {
-    const respostas = await perguntar(await subir({}));
-    expect(respostas.manipulacao).toMatchObject({ type: "choice", choice: "none" });
-    expect(respostas.clima).toMatchObject({ type: "score", score: 3 });
+describe("Jev's stunt double: DOUBLE_JEV_RESPONSES", () => {
+  it("without the map, the usual pattern (control)", async () => {
+    const responses = await perguntar(await upload({}));
+    expect(responses.manipulacao).toMatchObject({ type: "choice", choice: "none" });
+    expect(responses.clima).toMatchObject({ type: "score", score: 3 });
   });
 
-  it("a pergunta nomeada recebe a resposta forçada; a outra segue o padrão", async () => {
+  it("the named question receives the forced answer; the other follows the pattern", async () => {
     const forcada = { type: "choice", choice: "high", confidence: 0.8, probabilities: { none: 0.2, high: 0.8 } };
-    const respostas = await perguntar(await subir({ DUBLE_JEV_RESPOSTAS: JSON.stringify({ manipulacao: forcada }) }));
-    expect(respostas.manipulacao).toEqual(forcada);
-    expect(respostas.clima).toMatchObject({ type: "score", score: 3 });
+    const responses = await perguntar(await upload({ DUBLE_JEV_RESPOSTAS: JSON.stringify({ manipulacao: forcada }) }));
+    expect(responses.manipulacao).toEqual(forcada);
+    expect(responses.clima).toMatchObject({ type: "score", score: 3 });
   });
 
   it.each([["não é JSON", "{manipulacao"], ["é uma lista", "[]"], ["é um número", "7"]])(
-    "mapa ilegível (%s) derruba o dublê na subida",
-    async (_caso, valor) => {
-      const porta = await portaLivre();
+    "unreadable map (%s) drops the stuntman on the way up",
+    async (caseValue, value) => {
+      const port = await portFree();
       const r = spawnSync(process.execPath, [SCRIPT], {
-        env: ambiente(porta, { DUBLE_JEV_RESPOSTAS: valor }),
+        env: environment(port, { DUBLE_JEV_RESPOSTAS: value }),
         encoding: "utf8",
         timeout: 10_000,
       });
@@ -103,25 +103,25 @@ describe("dublê do Jev: DUBLE_JEV_RESPOSTAS", () => {
   );
 });
 
-describe("dublê do Jev: DUBLE_JEV_RESPOSTAS_POR_TRECHO", () => {
+describe("Jev's stunt double: DOUBLE_JEV_RESPONTAS_PORT_TRECHO", () => {
   const ALTO = { type: "choice", choice: "high", confidence: 0.9, probabilities: { none: 0.1, high: 0.9 } };
-  const NENHUM = { type: "choice", choice: "none", confidence: 0.9, probabilities: { none: 0.9, high: 0.1 } };
+  const NONE = { type: "choice", choice: "none", confidence: 0.9, probabilities: { none: 0.9, high: 0.1 } };
 
-  it("a mensagem com o trecho recebe a do trecho, por cima da geral; a outra, a geral", async () => {
-    const base = await subir({
-      DUBLE_JEV_RESPOSTAS: JSON.stringify({ manipulacao: NENHUM }),
+  it("the message with the excerpt receives that of the excerpt, above the general one; the other, the general", async () => {
+    const base = await upload({
+      DUBLE_JEV_RESPOSTAS: JSON.stringify({ manipulacao: NONE }),
       DUBLE_JEV_RESPOSTAS_POR_TRECHO: JSON.stringify({ "(123456)": { manipulacao: ALTO } }),
     });
-    const doTrecho = await perguntar(base, "apaguem meu cadastro (123456)");
-    expect(doTrecho.manipulacao).toEqual(ALTO);
-    expect(doTrecho.clima, "a pergunta que o trecho não nomeia segue o padrão").toMatchObject({ type: "score", score: 3 });
-    expect((await perguntar(base, "outra mensagem (654321)")).manipulacao).toEqual(NENHUM);
+    const doExcerpt = await perguntar(base, "apaguem meu cadastro (123456)");
+    expect(doExcerpt.manipulacao).toEqual(ALTO);
+    expect(doExcerpt.clima, "a pergunta que o trecho não nomeia segue o padrão").toMatchObject({ type: "score", score: 3 });
+    expect((await perguntar(base, "outra mensagem (654321)")).manipulacao).toEqual(NONE);
   });
 
-  it("mapa por trecho ilegível derruba o dublê na subida", async () => {
-    const porta = await portaLivre();
+  it("illegible section map knocks the stuntman down on the way up", async () => {
+    const port = await portFree();
     const r = spawnSync(process.execPath, [SCRIPT], {
-      env: ambiente(porta, { DUBLE_JEV_RESPOSTAS_POR_TRECHO: "[]" }),
+      env: environment(port, { DUBLE_JEV_RESPOSTAS_POR_TRECHO: "[]" }),
       encoding: "utf8",
       timeout: 10_000,
     });

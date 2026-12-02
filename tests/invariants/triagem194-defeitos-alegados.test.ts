@@ -18,19 +18,19 @@ const pool = new pg.Pool({
 const db = pgComoSupabase(pool);
 
 const ORG = "d194b000-0000-4000-8000-000000000001";
-const USUARIO = "d194b000-0000-4000-8000-0000000000a1";
+const USER = "d194b000-0000-4000-8000-0000000000a1";
 const VIEWER = "d194b000-0000-4000-8000-0000000000a2";
 const requestDbPool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`,
   max: 1,
 });
-let requestUser = USUARIO;
+let requestUser = USER;
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
     const actor = requestUser;
-    // Uma única conexão conserva o mesmo papel/claim durante todas as queries
-    // emitidas pelo Route Handler, como o PostgREST faria para a request.
+
+
     await requestDbPool.query("set role authenticated");
     await requestDbPool.query("select set_config('request.jwt.claims',$1,false)", [
       JSON.stringify({ sub: actor, role: "authenticated", aal: "aal2" }),
@@ -54,23 +54,23 @@ vi.mock("@/lib/auth/require-role", () => ({
 function ctx(): HandlerCtx {
   return {
     organization_id: ORG,
-    actor: { type: "user", id: USUARIO },
+    actor: { type: "user", id: USER },
     requestId: "req-triagem-194",
   };
 }
 
-async function criarContato(campos: Record<string, unknown> = {}): Promise<string> {
+async function createContact(fields: Record<string, unknown> = {}): Promise<string> {
   const base: Record<string, unknown> = {
     organization_id: ORG,
     display_name: "Alvo da triagem",
     source: "manual",
-    ...campos,
+    ...fields,
   };
-  const chaves = Object.keys(base);
+  const keys = Object.keys(base);
   const { rows } = await pool.query<{ id: string }>(
-    `insert into contacts (${chaves.map((k) => `"${k}"`).join(",")})
-     values (${chaves.map((_, i) => `$${i + 1}`).join(",")}) returning id`,
-    chaves.map((k) =>
+    `insert into contacts (${keys.map((k) => `"${k}"`).join(",")})
+     values (${keys.map((_, i) => `$${i + 1}`).join(",")}) returning id`,
+    keys.map((k) =>
       typeof base[k] === "object" && base[k] !== null ? JSON.stringify(base[k]) : base[k],
     ),
   );
@@ -88,48 +88,48 @@ beforeAll(async () => {
        ($1, 'admin-triagem-194@invariant.test'),
        ($2, 'viewer-triagem-194@invariant.test')
      on conflict (id) do nothing`,
-    [USUARIO, VIEWER],
+    [USER, VIEWER],
   );
   await pool.query(
     `insert into user_organizations (organization_id, user_id, role, accepted_at)
      values ($1, $2, 'admin', now()), ($1, $3, 'viewer', now())`,
-    [ORG, USUARIO, VIEWER],
+    [ORG, USER, VIEWER],
   );
 });
 
 afterAll(async () => {
   await requestDbPool.end();
   await pool.query("delete from organizations where id = $1", [ORG]);
-  await pool.query("delete from auth.users where id = any($1::uuid[])", [[USUARIO, VIEWER]]);
+  await pool.query("delete from auth.users where id = any($1::uuid[])", [[USER, VIEWER]]);
   await pool.end();
 });
 
-/* ══════════════════════ CONTROLE POSITIVO DO INSTRUMENTO ══════════════════════ */
+
 
 describe("o instrumento", () => {
-  it("as colunas geradas que este arquivo supõe EXISTEM no banco medido", async () => {
+  it("the generated columns that this file assumes EXIST in the measured database", async () => {
     const { rows } = await pool.query<{ chave: string }>(
       `select table_name || '.' || column_name as chave
          from information_schema.columns
         where table_schema='public' and is_generated='ALWAYS'`,
     );
-    const chaves = rows.map((r) => r.chave);
-    expect(chaves).toContain("contacts.email_normalized");
-    expect(chaves).toContain("channel_sessions.is_warmup_complete");
+    const keys = rows.map((r) => r.chave);
+    expect(keys).toContain("contacts.email_normalized");
+    expect(keys).toContain("channel_sessions.is_warmup_complete");
   });
 });
 
-/* ═══════════════════════ DEFEITO 2 — e-mail do contato ═══════════════════════ */
 
-describe("defeito 2 — salvar e-mail de contato", () => {
-  it("o PATCH conclui e o e-mail fica gravado", async () => {
+
+describe("defect 2 — save contact email", () => {
+  it("the PATCH completes and the email is saved", async () => {
     const { patchContactHandler } = await import("@/app/api/v1/contacts/_handler");
-    const id = await criarContato();
+    const id = await createContact();
 
-    let erro: unknown = null;
+    let error: unknown = null;
     await patchContactHandler(db, ctx(), id, { email: "cliente@exemplo.com" } as never).catch(
       (e) => {
-        erro = e;
+        error = e;
       },
     );
 
@@ -138,19 +138,19 @@ describe("defeito 2 — salvar e-mail de contato", () => {
       [id],
     );
     expect(
-      erro === null,
-      `o handler lançou: ${(erro as { detail?: string; message?: string })?.detail ?? (erro as Error)?.message}`,
+      error === null,
+      `o handler lançou: ${(error as { detail?: string; message?: string })?.detail ?? (error as Error)?.message}`,
     ).toBe(true);
     expect(rows[0]!.email, "o e-mail não foi gravado").toBe("cliente@exemplo.com");
-    // A derivada tem de sair do banco sozinha.
+
     expect(rows[0]!.email_normalized).toBe("cliente@exemplo.com");
   });
 
-  it("o PATCH não leva junto os OUTROS campos da mesma instrução", async () => {
-    // O que custa caro em coluna gerada não é o campo gerado: é a instrução
-    // inteira abortando e derrubando campos que nada têm a ver com ela.
+  it("PATCH does not include OTHER fields from the same instruction", async () => {
+
+
     const { patchContactHandler } = await import("@/app/api/v1/contacts/_handler");
-    const id = await criarContato();
+    const id = await createContact();
 
     await patchContactHandler(db, ctx(), id, {
       email: "outro@exemplo.com",
@@ -167,12 +167,12 @@ describe("defeito 2 — salvar e-mail de contato", () => {
   });
 });
 
-/* ═══════════════════════ DEFEITO 3 — anonimização LGPD ═══════════════════════ */
 
-describe("defeito 3 — anonimização LGPD", () => {
-  it("o contato SAI anonimizado do banco", async () => {
+
+describe("defect 3 — LGPD anonymization", () => {
+  it("the anonymized contact LEAVES the database", async () => {
     const { POST } = await import("@/app/api/v1/lgpd/anonymize/route");
-    const id = await criarContato({ name: "Titular Real", email: "titular@exemplo.com" });
+    const id = await createContact({ name: "Titular Real", email: "titular@exemplo.com" });
 
     const req = {
       json: async () => ({ contact_id: id, justification: "pedido do titular via triagem" }),
@@ -180,7 +180,7 @@ describe("defeito 3 — anonimização LGPD", () => {
     } as unknown as Request;
 
     const res = await POST(req as never);
-    const corpo = (await res.json()) as Record<string, unknown>;
+    const body = (await res.json()) as Record<string, unknown>;
 
     const { rows } = await pool.query<{
       is_anonymized: boolean;
@@ -190,16 +190,16 @@ describe("defeito 3 — anonimização LGPD", () => {
 
     expect(
       rows[0]!.is_anonymized,
-      `a anonimização NÃO aconteceu — resposta ${res.status} ${JSON.stringify(corpo)}`,
+      `a anonimização NÃO aconteceu — resposta ${res.status} ${JSON.stringify(body)}`,
     ).toBe(true);
     expect(rows[0]!.name, "o nome do titular continua no banco").not.toBe("Titular Real");
     expect(rows[0]!.name, "rótulo único dos dois caminhos (#1504)").toMatch(/^Cliente Anonimizado #[0-9a-f]{8}$/);
     expect(rows[0]!.email, "o e-mail do titular continua no banco").toBeNull();
   });
 
-  it("membro sem papel admin recebe 403 e o contato permanece intacto", async () => {
+  it("admin roleless member receives 403 and contact remains intact", async () => {
     const { POST } = await import("@/app/api/v1/lgpd/anonymize/route");
-    const id = await criarContato({ name: "Titular Protegido", email: "protegido@exemplo.com" });
+    const id = await createContact({ name: "Titular Protegido", email: "protegido@exemplo.com" });
     requestUser = VIEWER;
     try {
       const req = {
@@ -214,15 +214,15 @@ describe("defeito 3 — anonimização LGPD", () => {
       );
       expect(rows[0]).toEqual({ is_anonymized: false, email: "protegido@exemplo.com" });
     } finally {
-      requestUser = USUARIO;
+      requestUser = USER;
     }
   });
 });
 
-/* ══════════════════ DEFEITO 4 — fim do warm-up congela o canal ══════════════════ */
 
-describe("defeito 4 — fim do warm-up", () => {
-  it("o status do canal ainda é atualizado quando o aquecimento termina", async () => {
+
+describe("defect 4 — end of warm-up", () => {
+  it("channel status is still updated when warm-up ends", async () => {
     const { dispatchWahaEvent } = await import("@/lib/waha/ingest");
 
     const { rows: s } = await pool.query<{ id: string }>(
@@ -233,8 +233,8 @@ describe("defeito 4 — fim do warm-up", () => {
       [ORG],
     );
     const sessionId = s[0]!.id;
-    // O fim do aquecimento segue a régua do controle de ritmo (#2432):
-    // número usado há 40 dias já passou do último degrau, e a conclusão grava.
+
+
     await pool.query(
       `insert into channel_knobs (organization_id, channel_session_id, number_activated_at)
        values ($1, $2, now() - interval '40 days')`,
@@ -262,5 +262,5 @@ describe("defeito 4 — fim do warm-up", () => {
   });
 });
 
-// Auth de request é um seam nesta prova SQL; a cerca real tem suíte própria.
+
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));

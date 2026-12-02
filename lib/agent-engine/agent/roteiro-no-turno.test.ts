@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FlowGraph } from '@/lib/followup/graph-schema';
 import { garantirPerguntaDoRoteiro, perguntaDoRoteiroPodeSair, prepararRoteiroDoTurno, type RoteiroDoTurno, type ValidarResposta } from './roteiro-no-turno';
 
-const GRAFO: FlowGraph = {
+const GRAPH: FlowGraph = {
   nodes: [
     { id: 't', type: 'trigger', label: 'Start', position: { x: 0, y: 0 }, config: {} },
     {
@@ -25,65 +25,65 @@ const GRAFO: FlowGraph = {
   settings: { max_tentativas_pergunta: 3, gatilhos: ['financiar'] },
 };
 
-/** Primeira pergunta sim/não: a captura determinística leria "sim" como resposta. */
-const GRAFO_SIM_NAO: FlowGraph = {
-  ...GRAFO,
-  nodes: GRAFO.nodes.map((n) =>
+
+const GRAPH_YES_NOT: FlowGraph = {
+  ...GRAPH,
+  nodes: GRAPH.nodes.map((n) =>
     n.type === 'collect'
       ? { ...n, config: { key: 'tem_cnh', label: 'Tem CNH', type: 'boolean', required: true, permite_correcao: true } }
       : n,
   ),
 };
 
-/** #2630: o roteiro que liga pela ETAPA do funil — sem palavra-gatilho nenhuma. */
-const ETAPA = '11111111-1111-4111-8111-111111111111';
-const ENTRADA_DO_CARD = '2026-10-01T10:00:00.000Z';
-const ANTES_DA_ENTRADA = '2026-09-01T10:00:00.000Z';
-const DEPOIS_DA_ENTRADA = '2026-10-02T10:00:00.000Z';
-const GRAFO_POR_ETAPA: FlowGraph = {
-  ...GRAFO,
-  settings: { max_tentativas_pergunta: 3, etapas_do_funil: [ETAPA] },
+
+const STAGE = '11111111-1111-4111-8111-111111111111';
+const INPUT_OF_CARD = '2026-10-01T10:00:00.000Z';
+const BEFORE_FROM_INPUT = '2026-09-01T10:00:00.000Z';
+const AFTER_FROM_INPUT = '2026-10-02T10:00:00.000Z';
+const GRAPH_BY_STAGE: FlowGraph = {
+  ...GRAPH,
+  settings: { max_tentativas_pergunta: 3, etapas_do_funil: [STAGE] },
 };
 
-/** Banco fake: um roteiro 'coletando' passa a existir quando alguém o insere. */
-function banco(
+
+function database(
   opts: {
     roteiroJaExiste?: boolean;
     grafo?: FlowGraph;
-    /** A linha da mensagem do turno, como o roteiro a lê (legenda + derivado da mídia). */
+
     mensagem?: { body: string | null; media_derived_text?: string | null } | null;
-    /** Perguntas já feitas ao cliente (eventos `roteiro_pergunta_feita`). */
+
     perguntasFeitas?: string[];
-    /** Tentativas por pergunta (eventos `roteiro_tentativa`) — no teto, a pergunta esgota. */
+
     tentativas?: Record<string, number>;
-    /** O LOTE inteiro (rajada): vence `mensagem` quando presente. */
+
     lote?: Array<{ id: string; body: string | null; media_derived_text?: string | null }>;
-    /** A etapa do funil do card do contato (#2630): `crm_leads.stage_id`. */
+
     etapaDoContato?: string | null;
-    /** `crm_leads.stage_changed_at` (#3253): a ENTRADA do card na etapa. */
+
     etapaDoContatoDesde?: string | null;
-    /** `crm_leads.created_at` — a reserva, para o card criado direto na etapa. */
+
     cardCriadoEm?: string;
-    /** `crm_leads.status` (#3253): o card ganho/perdido pode ficar parado na etapa. */
+
     statusDoCard?: string;
-    /** Enrollments já nascidos do contato: (roteiro, quando nasceu). */
+
     enrollments?: Array<{ pointer_id: string; started_at: string }>;
   } = {},
 ) {
-  const GRAFO_DO_BANCO = opts.grafo ?? GRAFO;
-  const mensagem =
+  const GRAPH_OF_DATABASE = opts.grafo ?? GRAPH;
+  const message =
     opts.mensagem === undefined ? { body: 'quero financiar, meu nome é Lia Mendes', media_derived_text: null } : opts.mensagem;
-  let existe = opts.roteiroJaExiste ?? false;
+  let exists = opts.roteiroJaExiste ?? false;
   const sqls: string[] = [];
-  const chaves = new Set<string>();
+  const keys = new Set<string>();
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     sqls.push(sql);
     if (/insert into followup_enrollment_events/.test(sql) && typeof params[5] === 'string') {
-      if (chaves.has(params[5])) return { rows: [], rowCount: 0 };
-      chaves.add(params[5]);
+      if (keys.has(params[5])) return { rows: [], rowCount: 0 };
+      keys.add(params[5]);
     }
     if (/from followup_enrollments e[\s\S]*e\.status = 'coletando'/.test(sql)) {
-      return existe
+      return exists
         ? {
             rows: [
               {
@@ -94,7 +94,7 @@ function banco(
                 current_node_id: 't',
                 status: 'coletando',
                 nome: 'Sign-up',
-                graph: GRAFO_DO_BANCO,
+                graph: GRAPH_OF_DATABASE,
               },
             ],
             rowCount: 1,
@@ -102,8 +102,8 @@ function banco(
         : { rows: [], rowCount: 0 };
     }
     if (/select p\.id, p\.name as nome, v\.graph/.test(sql)) {
-      const pedeNascimento = /max\(e\.started_at\)/.test(sql);
-      const nascimentos = (opts.enrollments ?? [])
+      const requestsBirth = /max\(e\.started_at\)/.test(sql);
+      const births = (opts.enrollments ?? [])
         .filter((e) => e.pointer_id === 'ptr-1')
         .map((e) => e.started_at)
         .sort();
@@ -112,48 +112,48 @@ function banco(
           {
             id: 'ptr-1',
             nome: 'Sign-up',
-            graph: GRAFO_DO_BANCO,
+            graph: GRAPH_OF_DATABASE,
             ja_concluiu: false,
-            ultimo_nascimento: pedeNascimento ? (nascimentos.at(-1) ?? null) : null,
+            ultimo_nascimento: requestsBirth ? (births.at(-1) ?? null) : null,
           },
         ],
         rowCount: 1,
       };
     }
     if (/select p\.active_version_id, v\.graph/.test(sql)) {
-      return { rows: [{ active_version_id: 'ver-1', graph: GRAFO_DO_BANCO }], rowCount: 1 };
+      return { rows: [{ active_version_id: 'ver-1', graph: GRAPH_OF_DATABASE }], rowCount: 1 };
     }
     if (/insert into followup_enrollments/.test(sql)) {
-      existe = true;
+      exists = true;
       return { rows: [{ id: 'enr-1' }], rowCount: 1 };
     }
     if (/event_type in \('roteiro_tentativa', 'roteiro_pergunta_feita'\)/.test(sql)) {
-      const linhas = [
-        ...(opts.perguntasFeitas ?? []).map((campo) => ({ tipo: 'roteiro_pergunta_feita', campo, n: 1 })),
-        ...Object.entries(opts.tentativas ?? {}).map(([campo, n]) => ({ tipo: 'roteiro_tentativa', campo, n })),
+      const rowsLocal = [
+        ...(opts.perguntasFeitas ?? []).map((field) => ({ tipo: 'roteiro_pergunta_feita', campo: field, n: 1 })),
+        ...Object.entries(opts.tentativas ?? {}).map(([fieldLocal, n]) => ({ tipo: 'roteiro_tentativa', campo: fieldLocal, n })),
       ];
-      return { rows: linhas, rowCount: linhas.length };
+      return { rows: rowsLocal, rowCount: rowsLocal.length };
     }
     if (/from messages/.test(sql)) {
-      const linhas = opts.lote ?? (mensagem === null ? [] : [{ id: 'msg-1', ...mensagem }]);
-      return { rows: linhas, rowCount: linhas.length };
+      const rowsLocal2 = opts.lote ?? (message === null ? [] : [{ id: 'msg-1', ...message }]);
+      return { rows: rowsLocal2, rowCount: rowsLocal2.length };
     }
-    // #2630: a etapa do card do contato, que a entrada por etapa lê — com a
-    // ENTRADA nela (#3253): o carimbo da 0071, e o `created_at` de reserva.
+
+
     if (/from crm_leads/.test(sql)) {
-      const etapa = opts.etapaDoContato ?? null;
-      // O card FECHADO não conta (#3253): o filtro de status é do SQL, e sem ele
-      // o card ganho/perdido parado na etapa volta a ligar o roteiro.
-      const soAberto = /status = 'open'/.test(sql);
-      if (etapa === null || (soAberto && (opts.statusDoCard ?? 'open') !== 'open')) {
+      const stage = opts.etapaDoContato ?? null;
+
+
+      const onlyOpen = /status = 'open'/.test(sql);
+      if (stage === null || (onlyOpen && (opts.statusDoCard ?? 'open') !== 'open')) {
         return { rows: [], rowCount: 0 };
       }
       return {
         rows: [
           {
-            stage_id: etapa,
-            stage_changed_at: opts.etapaDoContatoDesde === undefined ? ENTRADA_DO_CARD : opts.etapaDoContatoDesde,
-            created_at: opts.cardCriadoEm ?? ENTRADA_DO_CARD,
+            stage_id: stage,
+            stage_changed_at: opts.etapaDoContatoDesde === undefined ? INPUT_OF_CARD : opts.etapaDoContatoDesde,
+            created_at: opts.cardCriadoEm ?? INPUT_OF_CARD,
           },
         ],
         rowCount: 1,
@@ -170,7 +170,7 @@ function log() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 }
 
-const turno = {
+const turn = {
   organizationId: 'org',
   contactId: 'ct',
   conversationId: 'conv',
@@ -180,34 +180,34 @@ const turno = {
   mensagens: [{ de: 'cliente' as const, texto: 'quero financiar, meu nome é Lia Mendes' }],
 };
 
-const semLeitura: ValidarResposta = async () => ({ resultado: 'nao_respondeu' });
+const withoutRead: ValidarResposta = async () => ({ resultado: 'nao_respondeu' });
 
 describe('prepararRoteiroDoTurno', () => {
-  it('chave desligada: null, sem uma consulta sequer — mesmo com roteiro em andamento', async () => {
-    const b = banco({ roteiroJaExiste: true });
+  it('disabled switch: null without any query, even with an ongoing script', async () => {
+    const b = database({ roteiroJaExiste: true });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => false, validar: semLeitura, log: log() as never },
-      turno,
+      { pool: b.pool, moduloLigado: async () => false, validar: withoutRead, log: log() as never },
+      turn,
     );
     expect(r).toBeNull();
     expect(b.query).not.toHaveBeenCalled();
   });
 
-  it('sem roteiro e sem palavra-gatilho: null, nada é criado', async () => {
-    const b = banco({ mensagem: { body: 'oi, tudo bem?' } });
+  it('no script or trigger word: null, creates nothing', async () => {
+    const b = database({ mensagem: { body: 'oi, tudo bem?' } });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, texto: 'oi, tudo bem?' },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, texto: 'oi, tudo bem?' },
     );
     expect(r).toBeNull();
     expect(b.sqls.some((s) => /insert into followup_enrollments/.test(s))).toBe(false);
   });
 
-  it('palavra-gatilho começa o roteiro; sem leitura do validador, a frase de gatilho NÃO vira resposta', async () => {
-    const b = banco();
+  it('trigger word starts script; without validator reading, trigger text is NOT an answer', async () => {
+    const b = database();
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      turno,
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      turn,
     );
     expect(r?.iniciadoNesteTurno).toBe(true);
     expect(r?.estado.situacao.pendentes.map((n) => n.config.key)).toEqual(['nome_completo']);
@@ -215,19 +215,19 @@ describe('prepararRoteiroDoTurno', () => {
     expect(b.sqls.some((s) => /update contacts/.test(s))).toBe(false);
   });
 
-  it('no turno de início, a captura determinística não roda: "sim, quero financiar" não responde a CNH', async () => {
-    const b = banco({ grafo: GRAFO_SIM_NAO, mensagem: { body: 'sim, quero financiar' } });
+  it('deterministic capture does not run in the starting turn: "sim, quero financiar" does not answer CNH', async () => {
+    const b = database({ grafo: GRAPH_YES_NOT, mensagem: { body: 'sim, quero financiar' } });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, texto: 'sim, quero financiar' },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, texto: 'sim, quero financiar' },
     );
     expect(r?.iniciadoNesteTurno).toBe(true);
     expect(b.sqls.some((s) => /update contacts/.test(s))).toBe(false);
     expect(r?.estado.situacao.pendentes.map((n) => n.config.key)).toEqual(['tem_cnh']);
   });
 
-  it('no turno de início, o que o validador leu na mensagem já é gravado', async () => {
-    const b = banco();
+  it('starting turn immediately records what the validator read from the message', async () => {
+    const b = database();
     const r = await prepararRoteiroDoTurno(
       {
         pool: b.pool,
@@ -235,24 +235,24 @@ describe('prepararRoteiroDoTurno', () => {
         validar: async () => ({ resultado: 'respondeu', respostas: [{ campo: 'nome_completo', valor: 'Lia Mendes' }] }),
         log: log() as never,
       },
-      turno,
+      turn,
     );
     expect(b.sqls.some((s) => /update contacts/.test(s))).toBe(true);
     expect(r?.estado.situacao.pendentes).toHaveLength(0);
   });
 
-  it('o roteador começa o roteiro que a intenção aponta, sem olhar palavra-gatilho', async () => {
-    const b = banco({ mensagem: { body: 'oi' } });
+  it('router starts the intent\'s script without checking trigger words', async () => {
+    const b = database({ mensagem: { body: 'oi' } });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, texto: 'oi', flowPointerDoRoteador: 'ptr-1' },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, texto: 'oi', flowPointerDoRoteador: 'ptr-1' },
     );
     expect(r?.iniciadoNesteTurno).toBe(true);
     expect(b.sqls.some((s) => /select p\.id, p\.name as nome, v\.graph/.test(s))).toBe(false);
   });
 
-  it('o log do turno nunca leva o texto do cliente nem o valor lido', async () => {
-    const b = banco({ roteiroJaExiste: true, mensagem: { body: 'meu CPF é 529.982.247-25 e sou Lia Mendes' } });
+  it('turn logs never include customer text or read values', async () => {
+    const b = database({ roteiroJaExiste: true, mensagem: { body: 'meu CPF é 529.982.247-25 e sou Lia Mendes' } });
     const l = log();
     await prepararRoteiroDoTurno(
       {
@@ -261,265 +261,265 @@ describe('prepararRoteiroDoTurno', () => {
         validar: async () => ({ resultado: 'respondeu', respostas: [{ campo: 'nome_completo', valor: 'Lia Mendes' }] }),
         log: l as never,
       },
-      { ...turno, texto: 'meu CPF é 529.982.247-25 e sou Lia Mendes' },
+      { ...turn, texto: 'meu CPF é 529.982.247-25 e sou Lia Mendes' },
     );
-    const tudo = JSON.stringify([...l.info.mock.calls, ...l.warn.mock.calls]);
+    const everything = JSON.stringify([...l.info.mock.calls, ...l.warn.mock.calls]);
     expect(l.info).toHaveBeenCalled();
-    expect(tudo).not.toContain('529');
-    expect(tudo).not.toContain('Lia');
+    expect(everything).not.toContain('529');
+    expect(everything).not.toContain('Lia');
   });
 
-  it('banco que falha: o turno segue sem roteiro (null), com aviso', async () => {
+  it('failed database: turn continues without script (null), with a warning', async () => {
     const l = log();
     const r = await prepararRoteiroDoTurno(
       {
         pool: { query: async () => { throw new Error('conexão caiu'); } } as unknown as pg.Pool,
         moduloLigado: async () => true,
-        validar: semLeitura,
+        validar: withoutRead,
         log: l as never,
       },
-      turno,
+      turn,
     );
     expect(r).toBeNull();
     expect(l.warn).toHaveBeenCalled();
   });
 });
 
-describe('prepararRoteiroDoTurno — entrada por etapa do funil (#2630)', () => {
-  const semGatilho = { body: 'oi, tudo bem?' };
+describe('prepararRoteiroDoTurno — pipeline-stage entry (#2630)', () => {
+  const withoutTrigger = { body: 'oi, tudo bem?' };
 
-  /** A origem gravada no evento `roteiro_iniciado` da trilha. */
-  function iniciadoCom(b: ReturnType<typeof banco>, origem: string): boolean {
+
+  function startedWith(b: ReturnType<typeof database>, origin: string): boolean {
     return b.query.mock.calls
       .filter(([sql]) => /insert into followup_enrollment_events/.test(String(sql)))
       .map(([, params]) => params as unknown[])
       .filter((p) => p[3] === 'roteiro_iniciado')
-      .some((p) => (JSON.parse(String(p[4])) as { origem?: string }).origem === origem);
+      .some((p) => (JSON.parse(String(p[4])) as { origem?: string }).origem === origin);
   }
 
-  it('⭐ card na etapa e mensagem sem palavra-gatilho: o roteiro começa, com origem etapa na trilha', async () => {
-    const b = banco({ grafo: GRAFO_POR_ETAPA, mensagem: semGatilho, etapaDoContato: ETAPA });
+  it('⭐ card at the stage and no trigger word: script starts with stage origin in the trace', async () => {
+    const b = database({ grafo: GRAPH_BY_STAGE, mensagem: withoutTrigger, etapaDoContato: STAGE });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, texto: 'oi, tudo bem?' },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, texto: 'oi, tudo bem?' },
     );
     expect(r?.iniciadoNesteTurno).toBe(true);
     expect(b.sqls.some((s) => /insert into followup_enrollments/.test(s))).toBe(true);
     expect(
-      iniciadoCom(b, 'etapa'),
+      startedWith(b, 'etapa'),
       'a trilha precisa dizer que quem armou foi a etapa, e não a palavra-gatilho',
     ).toBe(true);
   });
 
-  it('card em OUTRA etapa: nada começa — quem liga é a etapa do roteiro', async () => {
-    const b = banco({
-      grafo: GRAFO_POR_ETAPA,
-      mensagem: semGatilho,
+  it('card at ANOTHER stage: nothing starts; the script stage enables it', async () => {
+    const b = database({
+      grafo: GRAPH_BY_STAGE,
+      mensagem: withoutTrigger,
       etapaDoContato: '22222222-2222-4222-8222-222222222222',
     });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, texto: 'oi, tudo bem?' },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, texto: 'oi, tudo bem?' },
     );
     expect(r).toBeNull();
     expect(b.sqls.some((s) => /insert into followup_enrollments/.test(s))).toBe(false);
   });
 
-  it('contato sem card: nenhuma etapa liga, e a busca de roteiros não é repetida à toa', async () => {
-    const b = banco({ grafo: GRAFO_POR_ETAPA, mensagem: semGatilho });
+  it('contact without card: no stage enables it and script search is not repeated unnecessarily', async () => {
+    const b = database({ grafo: GRAPH_BY_STAGE, mensagem: withoutTrigger });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, texto: 'oi, tudo bem?' },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, texto: 'oi, tudo bem?' },
     );
     expect(r).toBeNull();
-    // Uma leitura de roteiros (a da palavra-gatilho); a etapa não paga a dela,
-    // porque não há etapa nenhuma no card.
+
+
     expect(b.sqls.filter((s) => /select p\.id, p\.name as nome, v\.graph/.test(s))).toHaveLength(1);
   });
 
-  it('⭐ o ROTEADOR ganha da etapa: com roteiro apontado, a etapa nem é lida', async () => {
-    const b = banco({ grafo: GRAFO_POR_ETAPA, mensagem: semGatilho, etapaDoContato: ETAPA });
+  it('⭐ ROUTER overrides stage: selected script means no stage read', async () => {
+    const b = database({ grafo: GRAPH_BY_STAGE, mensagem: withoutTrigger, etapaDoContato: STAGE });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, texto: 'oi', flowPointerDoRoteador: 'ptr-1' },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, texto: 'oi', flowPointerDoRoteador: 'ptr-1' },
     );
     expect(r?.iniciadoNesteTurno).toBe(true);
     expect(b.sqls.some((s) => /from crm_leads/.test(s))).toBe(false);
-    expect(iniciadoCom(b, 'roteador')).toBe(true);
+    expect(startedWith(b, 'roteador')).toBe(true);
   });
 
-  it('a palavra-gatilho ganha da etapa: o pedido explícito vence o contexto do card', async () => {
-    const grafo: FlowGraph = {
-      ...GRAFO_POR_ETAPA,
-      settings: { max_tentativas_pergunta: 3, gatilhos: ['financiar'], etapas_do_funil: [ETAPA] },
+  it('trigger word overrides stage: explicit request beats card context', async () => {
+    const graphLocal: FlowGraph = {
+      ...GRAPH_BY_STAGE,
+      settings: { max_tentativas_pergunta: 3, gatilhos: ['financiar'], etapas_do_funil: [STAGE] },
     };
-    const b = banco({ grafo, mensagem: { body: 'quero financiar' }, etapaDoContato: ETAPA });
+    const b = database({ grafo: graphLocal, mensagem: { body: 'quero financiar' }, etapaDoContato: STAGE });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, texto: 'quero financiar' },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, texto: 'quero financiar' },
     );
     expect(r?.iniciadoNesteTurno).toBe(true);
     expect(b.sqls.some((s) => /from crm_leads/.test(s))).toBe(false);
-    expect(iniciadoCom(b, 'gatilho')).toBe(true);
+    expect(startedWith(b, 'gatilho')).toBe(true);
   });
 
-  it('⭐ card PARADO na etapa com a entrada já gasta: o turno seguinte NÃO recomeça', async () => {
-    // O roteiro já nasceu depois da entrada (e não está vivo — venceu pelo prazo
-    // e virou terminal, que o `ja_concluiu` não conta). O card segue na etapa.
-    const b = banco({
-      grafo: GRAFO_POR_ETAPA,
-      mensagem: semGatilho,
-      etapaDoContato: ETAPA,
-      enrollments: [{ pointer_id: 'ptr-1', started_at: DEPOIS_DA_ENTRADA }],
+  it('⭐ card STUCK at stage with consumed entry: next turn does NOT restart', async () => {
+
+
+    const b = database({
+      grafo: GRAPH_BY_STAGE,
+      mensagem: withoutTrigger,
+      etapaDoContato: STAGE,
+      enrollments: [{ pointer_id: 'ptr-1', started_at: AFTER_FROM_INPUT }],
     });
-    const deps = { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never };
-    const primeira = await prepararRoteiroDoTurno(deps, { ...turno, texto: 'oi, tudo bem?' });
-    const segunda = await prepararRoteiroDoTurno(deps, { ...turno, texto: 'oi de novo' });
-    expect(primeira).toBeNull();
-    expect(segunda).toBeNull();
+    const deps = { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never };
+    const first = await prepararRoteiroDoTurno(deps, { ...turn, texto: 'oi, tudo bem?' });
+    const second = await prepararRoteiroDoTurno(deps, { ...turn, texto: 'oi de novo' });
+    expect(first).toBeNull();
+    expect(second).toBeNull();
     expect(b.sqls.some((s) => /insert into followup_enrollments/.test(s))).toBe(false);
   });
 
-  it('entrada NOVA: o roteiro nascido antes de o card voltar à etapa não gasta esta entrada', async () => {
-    const b = banco({
-      grafo: GRAFO_POR_ETAPA,
-      mensagem: semGatilho,
-      etapaDoContato: ETAPA,
-      enrollments: [{ pointer_id: 'ptr-1', started_at: ANTES_DA_ENTRADA }],
+  it('NEW entry: script predating the card\'s return to stage does not consume this entry', async () => {
+    const b = database({
+      grafo: GRAPH_BY_STAGE,
+      mensagem: withoutTrigger,
+      etapaDoContato: STAGE,
+      enrollments: [{ pointer_id: 'ptr-1', started_at: BEFORE_FROM_INPUT }],
     });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, texto: 'oi, tudo bem?' },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, texto: 'oi, tudo bem?' },
     );
     expect(r?.iniciadoNesteTurno).toBe(true);
-    expect(iniciadoCom(b, 'etapa')).toBe(true);
+    expect(startedWith(b, 'etapa')).toBe(true);
   });
 
-  it('⭐ card criado DIRETO na etapa, sem `stage_changed_at`: a entrada é o `created_at` do card', async () => {
-    // Sem movimento não há carimbo (o caso que o mantenedor nomeou): a data
-    // honesta da entrada é a criação do card.
-    const b = banco({
-      grafo: GRAFO_POR_ETAPA,
-      mensagem: semGatilho,
-      etapaDoContato: ETAPA,
+  it('⭐ card created DIRECTLY at stage without `stage_changed_at`: entry uses card `created_at`', async () => {
+
+
+    const b = database({
+      grafo: GRAPH_BY_STAGE,
+      mensagem: withoutTrigger,
+      etapaDoContato: STAGE,
       etapaDoContatoDesde: null,
-      cardCriadoEm: ENTRADA_DO_CARD,
-      enrollments: [{ pointer_id: 'ptr-1', started_at: DEPOIS_DA_ENTRADA }],
+      cardCriadoEm: INPUT_OF_CARD,
+      enrollments: [{ pointer_id: 'ptr-1', started_at: AFTER_FROM_INPUT }],
     });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, texto: 'oi, tudo bem?' },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, texto: 'oi, tudo bem?' },
     );
     expect(r).toBeNull();
     expect(b.sqls.some((s) => /insert into followup_enrollments/.test(s))).toBe(false);
   });
 
-  // ─── O CARD FECHADO E A LEITURA ÚNICA (#3253, detalhes do mantenedor) ───────
 
-  it('⭐ card GANHO parado na etapa: o roteiro não começa por um negócio que já terminou', async () => {
-    const b = banco({
-      grafo: GRAFO_POR_ETAPA,
-      mensagem: semGatilho,
-      etapaDoContato: ETAPA,
+
+  it('⭐ WON card remaining at stage: completed deals do not start scripts', async () => {
+    const b = database({
+      grafo: GRAPH_BY_STAGE,
+      mensagem: withoutTrigger,
+      etapaDoContato: STAGE,
       statusDoCard: 'won',
     });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, texto: 'oi, tudo bem?' },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, texto: 'oi, tudo bem?' },
     );
     expect(r).toBeNull();
     expect(b.sqls.some((s) => /insert into followup_enrollments/.test(s))).toBe(false);
-    // O card do contato é lido com o STATUS: o filtro é do SQL.
+
     expect(b.sqls.find((s) => /from crm_leads/.test(s)) ?? '').toMatch(/status = 'open'/);
   });
 
-  it('⭐ palavra-gatilho que NÃO casa: a lista de roteiros ativos é lida UMA vez no turno', async () => {
-    // Antes do arremate, a palavra-gatilho e a etapa pediam cada uma a sua
-    // consulta de roteiros ativos: o turno pagava a lista duas vezes.
-    const b = banco({ grafo: GRAFO_POR_ETAPA, mensagem: semGatilho, etapaDoContato: ETAPA });
+  it('⭐ unmatched trigger word: active scripts are read ONCE per turn', async () => {
+
+
+    const b = database({ grafo: GRAPH_BY_STAGE, mensagem: withoutTrigger, etapaDoContato: STAGE });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, texto: 'oi, tudo bem?' },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, texto: 'oi, tudo bem?' },
     );
     expect(r?.iniciadoNesteTurno).toBe(true);
-    expect(iniciadoCom(b, 'etapa')).toBe(true);
+    expect(startedWith(b, 'etapa')).toBe(true);
     expect(b.sqls.filter((s) => /select p\.id, p\.name as nome, v\.graph/.test(s))).toHaveLength(1);
   });
 });
 
-describe('mídia e retry (achado 8 da prova; revisão do PR 1)', () => {
-  it('figurinha ou áudio sem transcrição: nem tentativa, nem validador', async () => {
-    const b = banco({ roteiroJaExiste: true, mensagem: { body: null, media_derived_text: null } });
-    const validar = vi.fn(semLeitura);
+describe('media and retry (proof finding 8; PR review 1)', () => {
+  it('sticker or untranscribed audio: neither attempt nor validator', async () => {
+    const b = database({ roteiroJaExiste: true, mensagem: { body: null, media_derived_text: null } });
+    const validate = vi.fn(withoutRead);
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar, log: log() as never },
-      { ...turno, texto: '[sticker]' },
+      { pool: b.pool, moduloLigado: async () => true, validar: validate, log: log() as never },
+      { ...turn, texto: '[sticker]' },
     );
     expect(r).not.toBeNull();
-    expect(validar).not.toHaveBeenCalled();
-    // A mensagem é reivindicada (o retry não a relê), mas nada conta tentativa.
-    const tipos = b.query.mock.calls
+    expect(validate).not.toHaveBeenCalled();
+
+    const types = b.query.mock.calls
       .filter(([sql]) => /insert into followup_enrollment_events/.test(String(sql)))
       .map(([, params]) => (params as unknown[])[3]);
-    expect(tipos).toEqual(['roteiro_mensagem']);
+    expect(types).toEqual(['roteiro_mensagem']);
   });
 
-  it('áudio TRANSCRITO: o roteiro lê a transcrição, sem o enquadramento do histórico', async () => {
-    const b = banco({ roteiroJaExiste: true, mensagem: { body: null, media_derived_text: 'meu nome é Lia Mendes' } });
-    const validar = vi.fn(semLeitura);
+  it('TRANSCRIBED audio: script reads transcription without history framing', async () => {
+    const b = database({ roteiroJaExiste: true, mensagem: { body: null, media_derived_text: 'meu nome é Lia Mendes' } });
+    const validateLocal = vi.fn(withoutRead);
     await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar, log: log() as never },
-      { ...turno, texto: '[Mídia do cliente: ele enviou um áudio…]\nConteúdo: meu nome é Lia Mendes' },
+      { pool: b.pool, moduloLigado: async () => true, validar: validateLocal, log: log() as never },
+      { ...turn, texto: '[Mídia do cliente: ele enviou um áudio…]\nConteúdo: meu nome é Lia Mendes' },
     );
-    expect(validar).toHaveBeenCalledWith(expect.objectContaining({ textoAtual: 'meu nome é Lia Mendes' }));
+    expect(validateLocal).toHaveBeenCalledWith(expect.objectContaining({ textoAtual: 'meu nome é Lia Mendes' }));
   });
 
-  it('retry da mesma mensagem não chama o validador de novo', async () => {
-    const b = banco({ roteiroJaExiste: true });
-    const validar = vi.fn(semLeitura);
-    const deps = { pool: b.pool, moduloLigado: async () => true, validar, log: log() as never };
-    await prepararRoteiroDoTurno(deps, turno);
-    await prepararRoteiroDoTurno(deps, turno);
-    expect(validar).toHaveBeenCalledTimes(1);
+  it('retrying the same message does not call the validator again', async () => {
+    const b = database({ roteiroJaExiste: true });
+    const validateLocal2 = vi.fn(withoutRead);
+    const deps = { pool: b.pool, moduloLigado: async () => true, validar: validateLocal2, log: log() as never };
+    await prepararRoteiroDoTurno(deps, turn);
+    await prepararRoteiroDoTurno(deps, turn);
+    expect(validateLocal2).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('revisão adversarial do PR 2 — dado inventado', () => {
-  it('⭐ turno que COMEÇA o roteiro: "sim, quero financiar" não vira tem_cnh = true', async () => {
-    const b = banco({ grafo: GRAFO_SIM_NAO, mensagem: { body: 'sim, quero financiar' } });
-    const validar = vi.fn<ValidarResposta>(async () => ({ resultado: 'nao_respondeu' }));
+describe('adversarial PR review 2 — invented data', () => {
+  it('⭐ script STARTING turn: "sim, quero financiar" does not become tem_cnh = true', async () => {
+    const b = database({ grafo: GRAPH_YES_NOT, mensagem: { body: 'sim, quero financiar' } });
+    const validateLocal3 = vi.fn<ValidarResposta>(async () => ({ resultado: 'nao_respondeu' }));
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar, log: log() as never },
-      { ...turno, texto: 'sim, quero financiar' },
+      { pool: b.pool, moduloLigado: async () => true, validar: validateLocal3, log: log() as never },
+      { ...turn, texto: 'sim, quero financiar' },
     );
-    // Nenhuma pergunta foi feita: não há "pergunta atual" para o validador.
-    expect(validar).toHaveBeenCalledWith(expect.objectContaining({ perguntaAtual: null }));
+
+    expect(validateLocal3).toHaveBeenCalledWith(expect.objectContaining({ perguntaAtual: null }));
     expect(b.sqls.some((s) => /update contacts/.test(s))).toBe(false);
     expect(r?.estado.situacao.pendentes.map((n) => n.config.key)).toEqual(['tem_cnh']);
   });
 
-  it('pergunta já FEITA é a pergunta atual no turno seguinte', async () => {
-    const b = banco({
+  it('an already ASKED question becomes the current question next turn', async () => {
+    const b = database({
       roteiroJaExiste: true,
-      grafo: GRAFO_SIM_NAO,
+      grafo: GRAPH_YES_NOT,
       mensagem: { body: 'sim' },
       perguntasFeitas: ['tem_cnh'],
     });
-    const validar = vi.fn<ValidarResposta>(async () => ({ resultado: 'nao_respondeu' }));
+    const validateLocal4 = vi.fn<ValidarResposta>(async () => ({ resultado: 'nao_respondeu' }));
     await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar, log: log() as never },
-      { ...turno, texto: 'sim' },
+      { pool: b.pool, moduloLigado: async () => true, validar: validateLocal4, log: log() as never },
+      { ...turn, texto: 'sim' },
     );
-    expect(validar).toHaveBeenCalledWith(expect.objectContaining({ perguntaAtual: 'tem_cnh' }));
+    expect(validateLocal4).toHaveBeenCalledWith(expect.objectContaining({ perguntaAtual: 'tem_cnh' }));
   });
 
-  it('⭐ RESPOSTA TARDIA (#1130, @vgamkt): a pergunta esgotada vai ao validador, e o que ele leu é gravado', async () => {
-    // Duas perguntas: `cidade` já bateu no teto (3 de 3) e está ENCERRADA; a
-    // CNH segue pendente, então o roteiro continua vivo.
-    const grafo: FlowGraph = {
-      ...GRAFO,
+  it('⭐ LATE REPLY (#1130, @vgamkt): exhausted question reaches validator and its reading is stored', async () => {
+
+
+    const graphLocal2: FlowGraph = {
+      ...GRAPH,
       nodes: [
-        GRAFO.nodes[0]!,
+        GRAPH.nodes[0]!,
         {
           id: 'c1',
           type: 'collect',
@@ -534,7 +534,7 @@ describe('revisão adversarial do PR 2 — dado inventado', () => {
           position: { x: 0, y: 0 },
           config: { key: 'tem_cnh', label: 'Tem CNH', type: 'boolean', required: true, permite_correcao: false },
         },
-        GRAFO.nodes[2]!,
+        GRAPH.nodes[2]!,
       ],
       edges: [
         { id: 'a', source: 't', target: 'c1', priority: 0, condition: { type: 'always' } },
@@ -542,159 +542,159 @@ describe('revisão adversarial do PR 2 — dado inventado', () => {
         { id: 'c', source: 'c2', target: 'e', priority: 0, condition: { type: 'always' } },
       ],
     };
-    const b = banco({
+    const b = database({
       roteiroJaExiste: true,
-      grafo,
+      grafo: graphLocal2,
       mensagem: { body: 'ah, eu moro em Campinas' },
       perguntasFeitas: ['cidade', 'tem_cnh'],
       tentativas: { cidade: 3 },
     });
-    const validar = vi.fn<ValidarResposta>(async () => ({
+    const validateLocal5 = vi.fn<ValidarResposta>(async () => ({
       resultado: 'respondeu',
       respostas: [{ campo: 'cidade', valor: 'Campinas' }],
     }));
     await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar, log: log() as never },
-      { ...turno, texto: 'ah, eu moro em Campinas' },
+      { pool: b.pool, moduloLigado: async () => true, validar: validateLocal5, log: log() as never },
+      { ...turn, texto: 'ah, eu moro em Campinas' },
     );
 
-    const args = validar.mock.calls[0]![0];
+    const args = validateLocal5.mock.calls[0]![0];
     expect(args.perguntas.map((p) => p.key)).toEqual(['tem_cnh']);
     expect(args.esgotados?.map((p) => p.key)).toEqual(['cidade']);
-    const gravacao = b.query.mock.calls.find(([sql]) => /update contacts/.test(sql));
-    expect(gravacao, 'a resposta tardia precisa chegar ao contato').toBeDefined();
-    expect(gravacao![1]).toEqual(expect.arrayContaining(['cidade', 'Campinas']));
+    const recording = b.query.mock.calls.find(([sql]) => /update contacts/.test(sql));
+    expect(recording, 'a resposta tardia precisa chegar ao contato').toBeDefined();
+    expect(recording![1]).toEqual(expect.arrayContaining(['cidade', 'Campinas']));
   });
 
-  it('⭐ rajada "oi" + "meu cpf é 529.982.247-25": o validador lê o LOTE, e o retry não relê', async () => {
-    const b = banco({
+  it('⭐ burst "oi" + "meu cpf é 529.982.247-25": validator reads the BATCH; retry does not reread', async () => {
+    const b = database({
       roteiroJaExiste: true,
       lote: [
         { id: 'm1', body: 'oi' },
         { id: 'm2', body: 'meu cpf é 529.982.247-25' },
       ],
     });
-    const validar = vi.fn<ValidarResposta>(async () => ({ resultado: 'nao_respondeu' }));
-    const deps = { pool: b.pool, moduloLigado: async () => true, validar, log: log() as never };
-    await prepararRoteiroDoTurno(deps, { ...turno, messageId: 'm1', texto: 'oi' });
-    expect(validar).toHaveBeenCalledWith(
+    const validateLocal6 = vi.fn<ValidarResposta>(async () => ({ resultado: 'nao_respondeu' }));
+    const deps = { pool: b.pool, moduloLigado: async () => true, validar: validateLocal6, log: log() as never };
+    await prepararRoteiroDoTurno(deps, { ...turn, messageId: 'm1', texto: 'oi' });
+    expect(validateLocal6).toHaveBeenCalledWith(
       expect.objectContaining({ textoAtual: 'oi\nmeu cpf é 529.982.247-25' }),
     );
-    await prepararRoteiroDoTurno(deps, { ...turno, messageId: 'm1', texto: 'oi' });
-    expect(validar).toHaveBeenCalledTimes(1);
+    await prepararRoteiroDoTurno(deps, { ...turn, messageId: 'm1', texto: 'oi' });
+    expect(validateLocal6).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('garantirPerguntaDoRoteiro', () => {
-  async function roteiroAtivo() {
-    const b = banco({ roteiroJaExiste: true });
+  async function scriptActive() {
+    const b = database({ roteiroJaExiste: true });
     const r = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, messageId: null },
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, messageId: null },
     );
     return { roteiro: r!, b };
   }
 
-  it('o modelo já perguntou: o motor não manda de novo', async () => {
-    const { roteiro, b } = await roteiroAtivo();
-    const enviar = vi.fn(async () => true);
+  it('model already asked: engine does not ask again', async () => {
+    const { roteiro: script, b } = await scriptActive();
+    const send = vi.fn(async () => true);
     await garantirPerguntaDoRoteiro(
       { pool: b.pool, log: log() as never },
-      { organizationId: 'org', roteiro, corposEnviados: ['Great! What is your full name?'], enviar },
+      { organizationId: 'org', roteiro: script, corposEnviados: ['Great! What is your full name?'], enviar: send },
     );
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it('o modelo não perguntou: o motor manda a pergunta pela cadeia', async () => {
-    const { roteiro, b } = await roteiroAtivo();
-    const enviar = vi.fn(async () => true);
+  it('model did not ask: engine sends the question through the chain', async () => {
+    const { roteiro: scriptLocal, b } = await scriptActive();
+    const sendLocal = vi.fn(async () => true);
     await garantirPerguntaDoRoteiro(
       { pool: b.pool, log: log() as never },
-      { organizationId: 'org', roteiro, corposEnviados: ['Temos várias opções de financiamento.'], enviar },
+      { organizationId: 'org', roteiro: scriptLocal, corposEnviados: ['Temos várias opções de financiamento.'], enviar: sendLocal },
     );
-    expect(enviar).toHaveBeenCalledWith('Full name?');
+    expect(sendLocal).toHaveBeenCalledWith('Full name?');
   });
 });
 
-describe('#1943 — turno descartado como resposta obsoleta não emite a pergunta do roteiro', () => {
-  async function roteiroAtivoComDescarte(): Promise<{ roteiro: RoteiroDoTurno; b: ReturnType<typeof banco> }> {
-    const b = banco({ roteiroJaExiste: true });
-    const roteiro = await prepararRoteiroDoTurno(
-      { pool: b.pool, moduloLigado: async () => true, validar: semLeitura, log: log() as never },
-      { ...turno, messageId: null },
+describe('#1943 — turn discarded as stale does not emit the script question', () => {
+  async function scriptActiveWithDiscard(): Promise<{ roteiro: RoteiroDoTurno; b: ReturnType<typeof database> }> {
+    const b = database({ roteiroJaExiste: true });
+    const scriptLocal2 = await prepararRoteiroDoTurno(
+      { pool: b.pool, moduloLigado: async () => true, validar: withoutRead, log: log() as never },
+      { ...turn, messageId: null },
     );
-    return { roteiro: roteiro!, b };
+    return { roteiro: scriptLocal2!, b };
   }
 
-  it('perguntaDoRoteiroPodeSair: turno descartado veta, teto de envios segue valendo', () => {
+  it('perguntaDoRoteiroPodeSair: discarded turn vetoes; send cap still applies', () => {
     expect(perguntaDoRoteiroPodeSair({ turnoDescartado: true, seq: 0, maxSendsPerTurn: 5 })).toBe(false);
     expect(perguntaDoRoteiroPodeSair({ turnoDescartado: true, seq: 4, maxSendsPerTurn: 5 })).toBe(false);
-    // Sem descarte, o teto de mensagens físicas (F2-15b) continua sendo o guard.
+
     expect(perguntaDoRoteiroPodeSair({ turnoDescartado: false, seq: 0, maxSendsPerTurn: 5 })).toBe(true);
     expect(perguntaDoRoteiroPodeSair({ turnoDescartado: false, seq: 5, maxSendsPerTurn: 5 })).toBe(false);
   });
 
-  it('⭐ num turno descartado, garantirPerguntaDoRoteiro NÃO manda a pergunta nem registra roteiro_pergunta_feita', async () => {
-    const { roteiro, b } = await roteiroAtivoComDescarte();
-    const enviar = vi.fn(async () =>
+  it('⭐ discarded turn: garantirPerguntaDoRoteiro neither sends nor records roteiro_pergunta_feita', async () => {
+    const { roteiro: scriptLocal3, b } = await scriptActiveWithDiscard();
+    const sendLocal2 = vi.fn(async () =>
       perguntaDoRoteiroPodeSair({ turnoDescartado: true, seq: 0, maxSendsPerTurn: 5 }),
     );
     await garantirPerguntaDoRoteiro(
       { pool: b.pool, log: log() as never },
-      { organizationId: 'org', roteiro, corposEnviados: [], enviar },
+      { organizationId: 'org', roteiro: scriptLocal3, corposEnviados: [], enviar: sendLocal2 },
     );
-    expect(enviar).toHaveBeenCalledTimes(1);
-    expect(await enviar.mock.results[0]!.value).toBe(false);
-    const eventos = b.query.mock.calls
+    expect(sendLocal2).toHaveBeenCalledTimes(1);
+    expect(await sendLocal2.mock.results[0]!.value).toBe(false);
+    const events = b.query.mock.calls
       .filter(([sql]) => /insert into followup_enrollment_events/.test(String(sql)))
       .map(([, params]) => (params as unknown[])[3]);
-    expect(eventos).not.toContain('roteiro_pergunta_feita');
-    // A pergunta continua pendente: roteiro_pergunta_feita NÃO foi registrado.
-    expect(roteiro.estado.situacao.pendentes.map((n) => n.config.key)).toEqual(['nome_completo']);
+    expect(events).not.toContain('roteiro_pergunta_feita');
+
+    expect(scriptLocal3.estado.situacao.pendentes.map((n) => n.config.key)).toEqual(['nome_completo']);
   });
 
-  it('fiado no turno: a guarda liga o descarte e o enviar do roteiro veta por ele', () => {
+  it('turn wiring: guard sets discard and script sending vetoes based on it', () => {
     const src = readFileSync(join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'), 'utf8');
-    const guarda = src.indexOf("code: 'resposta_obsoleta'");
-    // Uso no `enviar` do roteiro — o import (com `} perguntaDoRoteiroPodeSair,`)
-    // vem antes da guarda e enganaria um `indexOf` simples no nome.
-    const enviaRoteiro = src.indexOf('!perguntaDoRoteiroPodeSair(');
-    const marcaDescarte = src.indexOf('turnoDescartado = true');
-    expect(marcaDescarte).toBeGreaterThan(0);
-    // Uma só atribuição, e DENTRO da guarda: depois da chamada da régua.
+    const guard = src.indexOf("code: 'resposta_obsoleta'");
+
+
+    const sendsScript = src.indexOf('!perguntaDoRoteiroPodeSair(');
+    const markDiscard = src.indexOf('turnoDescartado = true');
+    expect(markDiscard).toBeGreaterThan(0);
+
     expect(src.split('turnoDescartado = true').length - 1).toBe(1);
-    expect(marcaDescarte).toBeGreaterThan(src.indexOf('await respostaFicouObsoleta('));
-    expect(marcaDescarte).toBeLessThan(guarda); // liga ANTES de devolver resposta_obsoleta
-    expect(enviaRoteiro).toBeGreaterThan(guarda); // o enviar do roteiro lê o descarte
-    const tornoDoEnviar = src.slice(enviaRoteiro, enviaRoteiro + 200);
-    expect(tornoDoEnviar).toContain('turnoDescartado');
+    expect(markDiscard).toBeGreaterThan(src.indexOf('await respostaFicouObsoleta('));
+    expect(markDiscard).toBeLessThan(guard);
+    expect(sendsScript).toBeGreaterThan(guard);
+    const aroundOfSend = src.slice(sendsScript, sendsScript + 200);
+    expect(aroundOfSend).toContain('turnoDescartado');
   });
 });
 
-describe('ordem no turno (achado 5 da prova do #1130)', () => {
+describe('turn order (finding 5 of #1130 proof)', () => {
   const src = readFileSync(join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'), 'utf8');
-  const chamada = src.indexOf('await prepararRoteiroDoTurno(');
+  const call = src.indexOf('await prepararRoteiroDoTurno(');
 
-  it('o roteiro entra DEPOIS da pausa, do pedido de humano e do opt-out ambíguo', () => {
-    expect(chamada).toBeGreaterThan(0);
-    for (const trava of [
+  it('script enters AFTER pause, human request and ambiguous opt-out', () => {
+    expect(call).toBeGreaterThan(0);
+    for (const lock of [
       'agentConfig.pausedAt',
       'detectHumanHandoffRequest(texto)',
       'detectAmbiguousOptOut(texto)',
-      // O 4º argumento (`conversationId`, #4146) entra depois: o que se pina aqui
-      // é a CHAMADA, não a lista de parâmetros.
+
+
       'isLeadInHandoff(pool, tenantId, leadId,',
     ]) {
-      const posicao = src.indexOf(trava);
-      expect(posicao, trava).toBeGreaterThan(0);
-      expect(posicao, trava).toBeLessThan(chamada);
+      const positionLocal = src.indexOf(lock);
+      expect(positionLocal, lock).toBeGreaterThan(0);
+      expect(positionLocal, lock).toBeLessThan(call);
     }
   });
 
-  it('e nunca para contato bloqueado, nem fora do turno de inbound', () => {
-    const guarda = src.slice(src.lastIndexOf('const roteiro =', chamada), chamada);
-    expect(guarda).toContain("liveJob().kind === 'inbound_turn'");
-    expect(guarda).toContain('!optedOutThisTurn');
-    expect(guarda).toContain('!preview');
+  it('never for blocked contacts or outside inbound turns', () => {
+    const guardLocal = src.slice(src.lastIndexOf('const roteiro =', call), call);
+    expect(guardLocal).toContain("liveJob().kind === 'inbound_turn'");
+    expect(guardLocal).toContain('!optedOutThisTurn');
+    expect(guardLocal).toContain('!preview');
   });
 });

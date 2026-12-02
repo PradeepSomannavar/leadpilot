@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * O DIÁLOGO QUE ESCOLHE A LATERAL (#3008) — quais módulos aparecem e em que
- * ordem.
- */
 
 import { useCallback, useState } from "react";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
@@ -32,70 +28,64 @@ import { ArrowsClockwise, DragHandle, Gear } from "@/lib/ui/icons";
 import { salvarModulosDaLateral, type ErroDosModulosDaLateral } from "@/app/actions/inbox/modulosDaLateral";
 
 interface Props {
-  /** A lista GRAVADA, já normalizada pelo servidor. */
   modulos: ModuloDaLateral[];
-  /** Chamado com o que o servidor gravou — o que a lateral deve desenhar. */
-  onSalvos: (modulos: ModuloDaLateral[]) => void;
+  onSalvos: (modules: ModuloDaLateral[]) => void;
 }
 
-const MENSAGEM_DO_ERRO: Record<ErroDosModulosDaLateral, string> = {
+const MESSAGE_OF_ERROR: Record<ErroDosModulosDaLateral, string> = {
   sessao: "Your session expired. Sign in again to save the sidebar.",
   somente_leitura: "This access is read-only: the sidebar can't be saved.",
   validacao: "The submitted choice isn't valid. Reload the page and try again.",
   falha: "We couldn't save the sidebar. Try again.",
 };
 
-export function DialogoDosModulos({ modulos, onSalvos }: Props) {
+export function DialogoDosModulos({ modulos: modulesLocal, onSalvos: onSavedItems }: Props) {
   const t = useT();
-  const [aberto, setAberto] = useState(false);
-  const [rascunho, setRascunho] = useState<ModuloDaLateral[]>(modulos);
-  const [salvando, setSalvando] = useState(false);
+  const [openLocal, setOpen] = useState(false);
+  const [draft, setDraft] = useState<ModuloDaLateral[]>(modulesLocal);
+  const [saving, setSaving] = useState(false);
 
-  /**
-   * O rascunho nasce do GRAVADO a cada abertura: sair sem salvar não deixa
-   * resíduo para a próxima vez.
-   */
-  const aoMudarAbertura = useCallback((proximo: boolean) => {
-    if (proximo) setRascunho(modulos);
-    setAberto(proximo);
-  }, [modulos]);
+  const onChangeOpening = useCallback((next: boolean) => {
+    if (next) setDraft(modulesLocal);
+    setOpen(next);
+  }, [modulesLocal]);
 
-  const alternar = useCallback((id: string, visivel: boolean) => {
-    setRascunho((atual) => atual.map((m) => (m.id === id ? { ...m, visivel } : m)));
+  const toggle = useCallback((id: string, visible: boolean) => {
+    setDraft((current) => current.map((m) => (m.id === id ? { ...m, visivel: visible } : m)));
   }, []);
 
-  const mover = useCallback((de: number, para: number) => {
-    setRascunho((atual) => moverModulo(atual, de, para));
+  const move = useCallback((of: number, to: number) => {
+    setDraft((currentLocal) => moverModulo(currentLocal, of, to));
   }, []);
 
-  const aoSoltar = useCallback((resultado: DropResult) => {
-    if (!resultado.destination) return;
-    if (resultado.source.index === resultado.destination.index) return;
-    mover(resultado.source.index, resultado.destination.index);
-  }, [mover]);
+  const onDrop = useCallback((result: DropResult) => {
+    if (!result.destination) return;
+    if (result.source.index === result.destination.index) return;
+    move(result.source.index, result.destination.index);
+  }, [move]);
 
-  const salvar = useCallback(async () => {
-    setSalvando(true);
+  const save = useCallback(async () => {
+    setSaving(true);
     try {
-      const resposta = await salvarModulosDaLateral(rascunho);
-      if (!resposta.ok) {
-        toast.error(t(MENSAGEM_DO_ERRO[resposta.erro]));
+      const response = await salvarModulosDaLateral(draft);
+      if (!response.ok) {
+        toast.error(t(MESSAGE_OF_ERROR[response.erro]));
         return;
       }
-      onSalvos(resposta.modulos);
+      onSavedItems(response.modulos);
       toast.success(t("Inbox sidebar updated."));
-      setAberto(false);
+      setOpen(false);
     } catch {
-      toast.error(t(MENSAGEM_DO_ERRO.falha));
+      toast.error(t(MESSAGE_OF_ERROR.falha));
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
-  }, [onSalvos, rascunho, t]);
+  }, [onSavedItems, draft, t]);
 
-  const escondidos = rascunho.filter((m) => !m.visivel).length;
+  const hiddenItems = draft.filter((m) => !m.visivel).length;
 
   return (
-    <Dialog open={aberto} onOpenChange={aoMudarAbertura}>
+    <Dialog open={openLocal} onOpenChange={onChangeOpening}>
       <DialogTrigger asChild>
         <button
           type="button"
@@ -116,64 +106,61 @@ export function DialogoDosModulos({ modulos, onSalvos }: Props) {
           </DialogDescription>
         </DialogHeader>
 
-        <DragDropContext onDragEnd={aoSoltar}>
+        <DragDropContext onDragEnd={onDrop}>
           <Droppable droppableId="modulos-da-lateral">
-            {(provido) => (
-              <ul ref={provido.innerRef} {...provido.droppableProps} className="space-y-1.5">
-                {rascunho.map((modulo, indice) => (
-                  <Draggable key={modulo.id} draggableId={modulo.id} index={indice}>
-                    {(arrastavel) => (
+            {(provided) => (
+              <ul ref={provided.innerRef} {...provided.droppableProps} className="space-y-1.5">
+                {draft.map((module, indexLocal) => (
+                  <Draggable key={module.id} draggableId={module.id} index={indexLocal}>
+                    {(draggable) => (
                       <li
-                        ref={arrastavel.innerRef}
-                        {...arrastavel.draggableProps}
-                        data-testid={`modulo-${modulo.id}`}
+                        ref={draggable.innerRef}
+                        {...draggable.draggableProps}
+                        data-testid={`modulo-${module.id}`}
                         className="flex items-center gap-2 rounded-md border border-border bg-background p-2"
                       >
                         <span
-                          {...arrastavel.dragHandleProps}
+                          {...draggable.dragHandleProps}
                           aria-label={t("Drag to reorder")}
                           className="shrink-0 cursor-grab text-muted-foreground"
                         >
                           <DragHandle size={14} aria-hidden />
                         </span>
-                        <span className="flex-1 text-sm">{t(ROTULO_DO_MODULO[modulo.id])}</span>
-                        {/* Os botões existem para quem não arrasta: teclado,
-                            leitor de tela e ponteiro impreciso. Desabilitados
-                            nas pontas, para o gesto não parecer possível. */}
+                        <span className="flex-1 text-sm">{t(ROTULO_DO_MODULO[module.id])}</span>
                         <button
                           type="button"
-                          aria-label={`${t("Move up")} · ${t(ROTULO_DO_MODULO[modulo.id])}`}
-                          disabled={indice === 0}
-                          onClick={() => mover(indice, indice - 1)}
+                          aria-label={`${t("Move up")} · ${t(ROTULO_DO_MODULO[module.id])}`}
+                          disabled={indexLocal === 0}
+                          onClick={() => move(indexLocal, indexLocal - 1)}
                           className="h-6 w-6 rounded-md text-xs text-muted-foreground hover:bg-surface disabled:opacity-40"
                         >
                           ↑
                         </button>
                         <button
                           type="button"
-                          aria-label={`${t("Move down")} · ${t(ROTULO_DO_MODULO[modulo.id])}`}
-                          disabled={indice === rascunho.length - 1}
-                          onClick={() => mover(indice, indice + 1)}
+                          aria-label={`${t("Move down")} · ${t(ROTULO_DO_MODULO[module.id])}`}
+                          disabled={indexLocal === draft.length - 1}
+                          onClick={() => move(indexLocal, indexLocal + 1)}
                           className="h-6 w-6 rounded-md text-xs text-muted-foreground hover:bg-surface disabled:opacity-40"
                         >
                           ↓
                         </button>
                         <Switch
-                          checked={modulo.visivel}
-                          onCheckedChange={(visivel) => alternar(modulo.id, visivel)}
-                          aria-label={`${t("Show module")} · ${t(ROTULO_DO_MODULO[modulo.id])}`}
+                          checked={module.visivel}
+                          onCheckedChange={(visibleLocal) => toggle(module.id, visibleLocal)}
+                          aria-label={`${t("Show module")} · ${t(ROTULO_DO_MODULO[module.id])}`}
                         />
                       </li>
                     )}
                   </Draggable>
                 ))}
-                {provido.placeholder}
+                {provided.placeholder}
               </ul>
             )}
           </Droppable>
         </DragDropContext>
 
-        {escondidos > 0 && (
+        {hiddenItems > 0 && (
           <p className="text-xs text-muted-foreground">
             {t("Hidden modules still exist: nothing is deleted or turned off in the CRM.")}
           </p>
@@ -183,18 +170,18 @@ export function DialogoDosModulos({ modulos, onSalvos }: Props) {
           <Button
             type="button"
             variant="ghost"
-            onClick={() => setRascunho(modulosPadrao())}
-            disabled={salvando}
+            onClick={() => setDraft(modulosPadrao())}
+            disabled={saving}
           >
             <ArrowsClockwise size={14} className="mr-1" aria-hidden />
             {t("Restore default")}
           </Button>
           <div className="flex gap-2">
-            <Button type="button" variant="outline" onClick={() => setAberto(false)} disabled={salvando}>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={saving}>
               {t("Cancel")}
             </Button>
-            <Button type="button" onClick={() => void salvar()} disabled={salvando}>
-              {salvando ? t("Saving…") : t("Save")}
+            <Button type="button" onClick={() => void save()} disabled={saving}>
+              {saving ? t("Saving…") : t("Save")}
             </Button>
           </div>
         </DialogFooter>

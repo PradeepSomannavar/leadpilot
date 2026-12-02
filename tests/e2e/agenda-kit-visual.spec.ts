@@ -2,14 +2,14 @@ import { esperarARevelacaoNasCargas, expect, test, type Page } from "./helpers/t
 
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 
-const ESPERA = 60_000;
+const WAIT = 60_000;
 
-const VITRINE = "/vitrine-agenda";
+const SHOWCASE = "/vitrine-agenda";
 
 test.describe.configure({ mode: "serial", timeout: 180_000 });
 
-/** sRGB → OKLab, para medir distância entre cores como o olho a percebe. */
-const OKLAB_NO_BROWSER = `
+
+const OKLAB_IN_BROWSER = `
 function _srgbLinear(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
 function _parse(css) {
   const m = css.match(/rgba?\\(([^)]+)\\)/);
@@ -39,9 +39,9 @@ function contraste(a, b) {
 }
 `;
 
-async function medirTrilhas(page: Page) {
+async function measureTrails(page: Page) {
   return page.evaluate(`(() => {
-    ${OKLAB_NO_BROWSER}
+    ${OKLAB_IN_BROWSER}
     // O fundo que vale é o do ancestral OPACO mais próximo — onde a cor
     // realmente pousa. Um pai transparente não é fundo, é vidro.
     function fundoEfetivo(el) {
@@ -87,12 +87,12 @@ async function medirTrilhas(page: Page) {
   }>;
 }
 
-/** Impressão digital do estilo MEDIDO — o dado que a asserção usa. */
-function estiloMedido(m: Awaited<ReturnType<typeof medirTrilhas>>): string {
+
+function styleMeasured(m: Awaited<ReturnType<typeof measureTrails>>): string {
   return `${m.cores.join("|")}//${m.fundo}`;
 }
 
-test.describe("kit visual da Agenda", () => {
+test.describe("Agenda visual kit", () => {
   let page: Page;
 
   test.beforeAll(async ({ browser }) => {
@@ -107,171 +107,171 @@ test.describe("kit visual da Agenda", () => {
   });
 
   test.beforeEach(async () => {
-    await page.goto(VITRINE);
+    await page.goto(SHOWCASE);
     await page.evaluate(() => {
       try {
         window.localStorage.removeItem("deskcomm-theme");
       } catch {
-        /* modo privado: o tema já é o default */
+        /* private mode: the theme is already the default */
       }
     });
     await page.reload();
-    await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: ESPERA });
+    await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: WAIT });
   });
 
-  test("a grade troca de visão pelo clique, e cada visão desenha o que promete", async () => {
+  test("the grid changes view by click, and each view draws what it promises", async () => {
     const grade = page.getByTestId("grade-da-agenda");
     await expect(grade).toHaveAttribute("data-visao", "semana");
 
-    // SEMANA: sete colunas de dia, uma por dia da semana.
-    await expect(page.locator('[data-testid^="coluna-dia-"]')).toHaveCount(7, { timeout: ESPERA });
+
+    await expect(page.locator('[data-testid^="coluna-dia-"]')).toHaveCount(7, { timeout: WAIT });
 
     await page.getByTestId("visao-dia").click();
-    await expect(grade).toHaveAttribute("data-visao", "dia", { timeout: ESPERA });
+    await expect(grade).toHaveAttribute("data-visao", "dia", { timeout: WAIT });
     await expect(page.locator('[data-testid^="coluna-dia-"]')).toHaveCount(1);
 
     await page.getByTestId("visao-mes").click();
-    await expect(grade).toHaveAttribute("data-visao", "mes", { timeout: ESPERA });
-    // 6 semanas × 7 dias — a grade do mês é sempre retangular, senão as células
-    // mudam de tamanho de um mês para o outro.
+    await expect(grade).toHaveAttribute("data-visao", "mes", { timeout: WAIT });
+
+
     await expect(page.locator('[data-testid^="celula-mes-"]')).toHaveCount(42);
 
     await page.getByTestId("visao-semana").click();
-    await expect(grade).toHaveAttribute("data-visao", "semana", { timeout: ESPERA });
+    await expect(grade).toHaveAttribute("data-visao", "semana", { timeout: WAIT });
   });
 
-  test("a régua do agora cai no minuto certo, medida em pixels", async () => {
-    const regua = page.getByTestId("regua-do-agora");
-    await expect(regua).toBeVisible({ timeout: ESPERA });
+  test("the now ruler falls at the right minute, measured in pixels", async () => {
+    const rule = page.getByTestId("regua-do-agora");
+    await expect(rule).toBeVisible({ timeout: WAIT });
 
-    // A âncora da vitrine é fixa: quarta, 14h37. Com a grade começando às 7h e
-    // 48px por hora, o topo da régua tem de ser (14-7)*48 + (37/60)*48 = 365.6px.
-    const medido = await regua.evaluate((el) => parseFloat((el as HTMLElement).style.top));
-    expect(medido).toBeCloseTo((14 - 7) * 48 + (37 / 60) * 48, 1);
+
+
+    const measured = await rule.evaluate((el) => parseFloat((el as HTMLElement).style.top));
+    expect(measured).toBeCloseTo((14 - 7) * 48 + (37 / 60) * 48, 1);
   });
 
-  test("a coluna de horários NÃO está lá, e entra quando o dia é escolhido", async () => {
-    const painel = page.getByTestId("secao-marcacao").getByTestId("painel-de-marcacao");
-    const coluna = painel.getByTestId("coluna-de-horarios");
-    await painel.scrollIntoViewIfNeeded();
+  test("the times column is NOT there, and comes in when the day is chosen", async () => {
+    const panel = page.getByTestId("secao-marcacao").getByTestId("painel-de-marcacao");
+    const column = panel.getByTestId("coluna-de-horarios");
+    await panel.scrollIntoViewIfNeeded();
 
-    const largura = (loc: typeof coluna) =>
+    const width = (loc: typeof column) =>
       loc.evaluate((el) => el.getBoundingClientRect().width);
 
-    await expect(painel).toHaveAttribute("data-tempo", "escolhendo-dia", { timeout: ESPERA });
-    const larguraAntes = await largura(coluna);
-    expect(larguraAntes).toBe(0);
-    const painelAntes = await largura(painel);
+    await expect(panel).toHaveAttribute("data-tempo", "escolhendo-dia", { timeout: WAIT });
+    const widthBefore = await width(column);
+    expect(widthBefore).toBe(0);
+    const panelBefore = await width(panel);
 
-    await painel.getByTestId("dia-2026-08-28").click();
+    await panel.getByTestId("dia-2026-08-28").click();
 
-    await expect(painel).toHaveAttribute("data-tempo", "escolhendo-horario", { timeout: ESPERA });
-    await expect(coluna).toHaveAttribute("data-aberta", "true");
+    await expect(panel).toHaveAttribute("data-tempo", "escolhendo-horario", { timeout: WAIT });
+    await expect(column).toHaveAttribute("data-aberta", "true");
 
     await expect
-      .poll(async () => Math.round(await largura(coluna)), { timeout: ESPERA })
+      .poll(async () => Math.round(await width(column)), { timeout: WAIT })
       .toBeGreaterThanOrEqual(240);
-    const painelDepois = await largura(painel);
+    const panelAfter = await width(panel);
     console.info(
-      `[coluna de horários] fechada=${larguraAntes}px  aberta=${Math.round(await largura(coluna))}px  ` +
-        `painel ${Math.round(painelAntes)}px -> ${Math.round(painelDepois)}px`,
+      `[coluna de horários] fechada=${widthBefore}px  aberta=${Math.round(await width(column))}px  ` +
+        `painel ${Math.round(panelBefore)}px -> ${Math.round(panelAfter)}px`,
     );
-    expect(painelDepois).toBeGreaterThan(painelAntes);
+    expect(panelAfter).toBeGreaterThan(panelBefore);
 
-    // E os horários estão lá, clicáveis, levando ao terceiro tempo.
-    await painel.getByTestId("horario-09:30").click();
-    await expect(painel).toHaveAttribute("data-tempo", "confirmando", { timeout: ESPERA });
-    await painel.getByTestId("confirmar-marcacao").click();
-    await expect(painel).toHaveAttribute("data-tempo", "marcado", { timeout: ESPERA });
-    await expect(painel.getByText("Booked.")).toBeVisible();
+
+    await panel.getByTestId("horario-09:30").click();
+    await expect(panel).toHaveAttribute("data-tempo", "confirmando", { timeout: WAIT });
+    await panel.getByTestId("confirmar-marcacao").click();
+    await expect(panel).toHaveAttribute("data-tempo", "marcado", { timeout: WAIT });
+    await expect(panel.getByText("Booked.")).toBeVisible();
   });
 
-  test("quem pediu para não receber mensagem: marca igual, mas a tela avisa ANTES", async () => {
-    // Decisão 10 da entrega. O opt-out não impede marcar — impede o lembrete —
-    // e o requisito é que a tela diga isso no momento em que se marca.
-    const painel = page.getByTestId("secao-sem-lembrete").getByTestId("painel-de-marcacao");
-    await painel.scrollIntoViewIfNeeded();
+  test("who asked not to receive a message: marks the same, but the screen warns you BEFORE", async () => {
 
-    await painel.getByTestId("dia-2026-08-28").click();
-    await painel.getByTestId("horario-10:00").click();
-    await expect(painel).toHaveAttribute("data-tempo", "confirmando", { timeout: ESPERA });
 
-    const aviso = painel.getByTestId("aviso-sem-lembrete");
-    await expect(aviso).toBeVisible();
-    await expect(aviso).toContainText("pediu para não receber mensagens");
-    // Diz o que fazer no lugar — informar a restrição sem dar saída deixa a
-    // pessoa parada decidindo sozinha.
-    await expect(aviso).toContainText("combine por telefone");
+    const panel = page.getByTestId("secao-sem-lembrete").getByTestId("painel-de-marcacao");
+    await panel.scrollIntoViewIfNeeded();
 
-    const confirmar = painel.getByTestId("confirmar-marcacao");
-    await expect(confirmar).toBeEnabled();
-    await confirmar.click();
+    await panel.getByTestId("dia-2026-08-28").click();
+    await panel.getByTestId("horario-10:00").click();
+    await expect(panel).toHaveAttribute("data-tempo", "confirmando", { timeout: WAIT });
 
-    // O aviso sobrevive ao sucesso: quem fecha o painel agora não teria como
-    // saber que aquele agendamento não terá lembrete.
-    await expect(painel).toHaveAttribute("data-tempo", "marcado", { timeout: ESPERA });
-    await expect(painel.getByTestId("aviso-sem-lembrete-no-resumo")).toBeVisible();
+    const notice = panel.getByTestId("aviso-sem-lembrete");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText("pediu para não receber mensagens");
+
+
+    await expect(notice).toContainText("combine por telefone");
+
+    const confirm = panel.getByTestId("confirmar-marcacao");
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+
+
+
+    await expect(panel).toHaveAttribute("data-tempo", "marcado", { timeout: WAIT });
+    await expect(panel.getByTestId("aviso-sem-lembrete-no-resumo")).toBeVisible();
   });
 
-  test("e quem aceita mensagem NÃO vê o aviso", async () => {
-    // O par do teste acima. Sem ele, um aviso que aparecesse SEMPRE passaria
-    // nos dois — e um aviso que aparece sempre não informa nada.
-    const painel = page.getByTestId("secao-marcacao").getByTestId("painel-de-marcacao");
-    await painel.scrollIntoViewIfNeeded();
-    await painel.getByTestId("dia-2026-08-28").click();
-    await painel.getByTestId("horario-10:00").click();
-    await expect(painel).toHaveAttribute("data-tempo", "confirmando", { timeout: ESPERA });
-    await expect(painel.getByTestId("aviso-sem-lembrete")).toHaveCount(0);
+  test("and whoever accepts the message DOES NOT see the warning", async () => {
+
+
+    const panel = page.getByTestId("secao-marcacao").getByTestId("painel-de-marcacao");
+    await panel.scrollIntoViewIfNeeded();
+    await panel.getByTestId("dia-2026-08-28").click();
+    await panel.getByTestId("horario-10:00").click();
+    await expect(panel).toHaveAttribute("data-tempo", "confirmando", { timeout: WAIT });
+    await expect(panel.getByTestId("aviso-sem-lembrete")).toHaveCount(0);
   });
 
-  test("dia sem horário nasce apagado e não aceita clique", async () => {
-    const painel = page.getByTestId("secao-marcacao").getByTestId("painel-de-marcacao");
-    await painel.scrollIntoViewIfNeeded();
-    // A fixture não publica horário na quinta (2026-08-27).
-    const vazio = painel.getByTestId("dia-2026-08-27");
-    await expect(vazio).toHaveAttribute("data-disponivel", "false", { timeout: ESPERA });
-    await expect(vazio).toBeDisabled();
+  test("day without time appears erased and does not accept clicks", async () => {
+    const panel = page.getByTestId("secao-marcacao").getByTestId("painel-de-marcacao");
+    await panel.scrollIntoViewIfNeeded();
+
+    const empty = panel.getByTestId("dia-2026-08-27");
+    await expect(empty).toHaveAttribute("data-disponivel", "false", { timeout: WAIT });
+    await expect(empty).toBeDisabled();
   });
 
-  test("filtrar por pessoa isola a agenda dela — e só a dela", async () => {
-    const blocos = page.locator('[data-testid^="agendamento-"]');
-    const antes = await blocos.count();
-    expect(antes).toBeGreaterThan(3);
+  test("filtering by person isolates their calendar — and only theirs", async () => {
+    const blocks = page.locator('[data-testid^="agendamento-"]');
+    const before = await blocks.count();
+    expect(before).toBeGreaterThan(3);
 
     await page.getByTestId("botao-pessoa-ana").click();
     await expect(page.getByTestId("filtro-de-pessoas")).toHaveAttribute("data-isolada", "ana", {
-      timeout: ESPERA,
+      timeout: WAIT,
     });
 
-    // Todo bloco que sobrou é da trilha da Ana (1) — medido no DOM, não contado
-    // a olho. Contar só "diminuiu" passaria mesmo que sobrasse gente errada.
-    await expect.poll(async () => await blocos.count(), { timeout: ESPERA }).toBeLessThan(antes);
-    const trilhas = await blocos.evaluateAll((els) =>
+
+
+    await expect.poll(async () => await blocks.count(), { timeout: WAIT }).toBeLessThan(before);
+    const trails = await blocks.evaluateAll((els) =>
       els.map((e) => (e as HTMLElement).dataset.trilha),
     );
-    expect(trilhas.length).toBeGreaterThan(0);
-    expect(new Set(trilhas)).toEqual(new Set(["1"]));
+    expect(trails.length).toBeGreaterThan(0);
+    expect(new Set(trails)).toEqual(new Set(["1"]));
 
-    // "Todos" devolve a agenda inteira.
+
     await page.getByTestId("botao-todos").click();
-    await expect.poll(async () => await blocos.count(), { timeout: ESPERA }).toBe(antes);
+    await expect.poll(async () => await blocks.count(), { timeout: WAIT }).toBe(before);
   });
 
-  test("dois agendamentos no mesmo horário dividem a largura — nenhum some atrás do outro", async () => {
+  test("two appointments at the same time share the width — none disappears after the other", async () => {
     const a = page.getByTestId("agendamento-c11");
     const b = page.getByTestId("agendamento-c6");
-    await expect(a).toBeVisible({ timeout: ESPERA });
+    await expect(a).toBeVisible({ timeout: WAIT });
     await expect(b).toBeVisible();
 
     await expect(a).toHaveAttribute("data-colunas", "2");
     await expect(b).toHaveAttribute("data-colunas", "2");
-    const colunas = [
+    const columns = [
       await a.getAttribute("data-coluna"),
       await b.getAttribute("data-coluna"),
     ].sort();
-    expect(colunas).toEqual(["0", "1"]);
+    expect(columns).toEqual(["0", "1"]);
 
-    // A prova que vale é geométrica: os retângulos NÃO se cruzam no eixo x.
+
     const rect = (l: typeof a) =>
       l.evaluate((el) => {
         const r = el.getBoundingClientRect();
@@ -290,42 +290,42 @@ test.describe("kit visual da Agenda", () => {
     );
   });
 
-  test("ocupação vinda do Google é ocupação, não agendamento: não abre", async () => {
-    const doGoogle = page.locator('[data-testid^="agendamento-"][data-origem="google_sync"]').first();
-    await expect(doGoogle).toBeVisible({ timeout: ESPERA });
-    await expect(doGoogle).toBeDisabled();
+  test("occupation coming from Google is occupation, not scheduling: it does not open", async () => {
+    const ofGoogle = page.locator('[data-testid^="agendamento-"][data-origem="google_sync"]').first();
+    await expect(ofGoogle).toBeVisible({ timeout: WAIT });
+    await expect(ofGoogle).toBeDisabled();
 
-    const idDoGoogle = await doGoogle.getAttribute("data-testid");
-    const corDeFora = await page
-      .getByTestId(`faixa-${idDoGoogle!.replace("agendamento-", "")}`)
+    const idOfGoogle = await ofGoogle.getAttribute("data-testid");
+    const colorOfOut = await page
+      .getByTestId(`faixa-${idOfGoogle!.replace("agendamento-", "")}`)
       .evaluate((el) => getComputedStyle(el).backgroundColor);
-    const nosso = page.locator('[data-testid^="agendamento-"][data-origem="ui"]').first();
-    const idNosso = await nosso.getAttribute("data-testid");
-    const corNossa = await page
-      .getByTestId(`faixa-${idNosso!.replace("agendamento-", "")}`)
+    const our = page.locator('[data-testid^="agendamento-"][data-origem="ui"]').first();
+    const idOur = await our.getAttribute("data-testid");
+    const colorOur = await page
+      .getByTestId(`faixa-${idOur!.replace("agendamento-", "")}`)
       .evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(corDeFora).not.toBe(corNossa);
-    const neutra = await page.evaluate(() =>
+    expect(colorOfOut).not.toBe(colorOur);
+    const neutral = await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue("--color-border-strong").trim(),
     );
-    expect(neutra, "a faixa de fora usa a cor de borda forte, não uma trilha").toBeTruthy();
+    expect(neutral, "a faixa de fora usa a cor de borda forte, não uma trilha").toBeTruthy();
   });
 
-  test("as oito trilhas passam em contraste e são distinguíveis — nos DOIS temas", async () => {
-    const relatorio: string[] = [];
+  test("the eight tracks pass in contrast and are distinguishable — in BOTH themes", async () => {
+    const report: string[] = [];
 
-    for (const tema of ["claro", "escuro"] as const) {
-      if (tema === "escuro") {
+    for (const theme of ["claro", "escuro"] as const) {
+      if (theme === "escuro") {
         await page.getByTestId("alternar-tema").click();
         await expect
           .poll(async () => page.evaluate(() => document.documentElement.getAttribute("data-theme")), {
-            timeout: ESPERA,
+            timeout: WAIT,
           })
           .toBe("dark");
       }
 
-      const m = await medirTrilhas(page);
-      relatorio.push(
+      const m = await measureTrails(page);
+      report.push(
         `tema=${m.tema} fundo=${m.fundo}\n` +
           m.cores
             .map((c, i) => `  trilha ${i + 1}: ${c}  contraste ${m.contrastes[i]!.toFixed(2)}:1`)
@@ -334,239 +334,239 @@ test.describe("kit visual da Agenda", () => {
       );
 
       for (const [i, c] of m.contrastes.entries()) {
-        expect(c, `trilha ${i + 1} no tema ${tema} (${m.cores[i]})`).toBeGreaterThanOrEqual(3);
+        expect(c, `trilha ${i + 1} no tema ${theme} (${m.cores[i]})`).toBeGreaterThanOrEqual(3);
       }
 
-      expect(m.menorDistancia, `par mais próximo no tema ${tema}`).toBeGreaterThan(0.1);
+      expect(m.menorDistancia, `par mais próximo no tema ${theme}`).toBeGreaterThan(0.1);
     }
 
-    console.info("\n[medidas das trilhas]\n" + relatorio.join("\n\n") + "\n");
+    console.info("\n[medidas das trilhas]\n" + report.join("\n\n") + "\n");
   });
 
-  test("controle que promete ação ou FAZ, ou está desabilitado com o motivo", async () => {
+  test("control that promises action or DOES, or is disabled with the reason", async () => {
     await page.goto("/app/agenda");
-    const novo = page.getByRole("button", { name: /novo agendamento/i });
-    await expect(novo).toBeVisible({ timeout: ESPERA });
+    const newValue = page.getByRole("button", { name: /novo agendamento/i });
+    await expect(newValue).toBeVisible({ timeout: WAIT });
 
-    const habilitado = await novo.isEnabled();
-    if (habilitado) {
-      // Se está habilitado, TEM de fazer algo: o DOM muda ao clicar.
-      const antes = await page.evaluate(() => document.querySelectorAll("*").length);
-      await novo.click();
+    const enabled = await newValue.isEnabled();
+    if (enabled) {
+
+      const before = await page.evaluate(() => document.querySelectorAll("*").length);
+      await newValue.click();
       await expect
         .poll(async () => page.evaluate(() => document.querySelectorAll("*").length), {
           timeout: 5_000,
         })
-        .not.toBe(antes);
+        .not.toBe(before);
     } else {
-      // Se está desabilitado, o motivo tem de estar À VISTA — não só no `title`,
-      // que não existe para quem usa toque.
+
+
       await expect(page.getByTestId("motivo-novo-agendamento")).toHaveText(/.{10,}/);
     }
   });
 
-  test("o NÚMERO que a tela afirma é o número que a tela mede", async () => {
-    await page.goto(VITRINE);
-    await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: ESPERA });
-    const texto = await page.getByTestId("secao-paleta").innerText();
+  test("the NUMBER the screen states is the number the screen measures", async () => {
+    await page.goto(SHOWCASE);
+    await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: WAIT });
+    const text = await page.getByTestId("secao-paleta").innerText();
 
-    const afirmados = [...texto.matchAll(/0,(\d{3})/g)].map((m) => Number(`0.${m[1]}`));
-    expect(afirmados.length, `a seção deveria afirmar números; texto: ${texto}`).toBeGreaterThanOrEqual(2);
+    const afirmados = [...text.matchAll(/0,(\d{3})/g)].map((m) => Number(`0.${m[1]}`));
+    expect(afirmados.length, `a seção deveria afirmar números; texto: ${text}`).toBeGreaterThanOrEqual(2);
 
-    const medido = { claro: 0, escuro: 0 };
-    let estiloDoClaro = "";
-    for (const tema of ["claro", "escuro"] as const) {
-      if (tema === "escuro") {
+    const measured = { claro: 0, escuro: 0 };
+    let styleOfLight = "";
+    for (const theme of ["claro", "escuro"] as const) {
+      if (theme === "escuro") {
         await page.getByTestId("alternar-tema").click();
         await expect
           .poll(async () => page.evaluate(() => document.documentElement.getAttribute("data-theme")), {
-            timeout: ESPERA,
+            timeout: WAIT,
           })
           .toBe("dark");
         await expect
-          .poll(async () => estiloMedido(await medirTrilhas(page)), { timeout: ESPERA })
-          .not.toBe(estiloDoClaro);
+          .poll(async () => styleMeasured(await measureTrails(page)), { timeout: WAIT })
+          .not.toBe(styleOfLight);
       }
-      const medida = await medirTrilhas(page);
-      if (tema === "claro") estiloDoClaro = estiloMedido(medida);
-      medido[tema] = medida.menorDistancia;
+      const measurement = await measureTrails(page);
+      if (theme === "claro") styleOfLight = styleMeasured(measurement);
+      measured[theme] = measurement.menorDistancia;
     }
 
-    // Os dois primeiros números do texto são o par mais próximo em cada tema.
-    // Tolerância de 0.002: o texto arredonda para três casas.
+
+
     expect(
-      Math.abs(afirmados[0]! - medido.claro),
-      `a tela afirma ${afirmados[0]} no claro, e mede ${medido.claro.toFixed(4)}`,
+      Math.abs(afirmados[0]! - measured.claro),
+      `a tela afirma ${afirmados[0]} no claro, e mede ${measured.claro.toFixed(4)}`,
     ).toBeLessThan(0.002);
     expect(
-      Math.abs(afirmados[1]! - medido.escuro),
-      `a tela afirma ${afirmados[1]} no escuro, e mede ${medido.escuro.toFixed(4)}`,
+      Math.abs(afirmados[1]! - measured.escuro),
+      `a tela afirma ${afirmados[1]} no escuro, e mede ${measured.escuro.toFixed(4)}`,
     ).toBeLessThan(0.002);
   });
 
-  test("a data em pt-br não maiúscula a preposição", async () => {
-    await page.goto(VITRINE);
-    await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: ESPERA });
-    const errados = await page.evaluate(() => {
-      const texto = document.body.innerText;
-      // preposições e composto de dia da semana que nunca levam maiúscula no meio
+  test("the date in pt-br does not capitalize the preposition", async () => {
+    await page.goto(SHOWCASE);
+    await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: WAIT });
+    const wrong = await page.evaluate(() => {
+      const text = document.body.innerText;
+
       const re = /\b(De|Da|Do|Das|Dos|E)\b(?!\s*[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{2,})|-Feira/g;
-      return [...new Set(texto.match(re) ?? [])];
+      return [...new Set(text.match(re) ?? [])];
     });
-    expect(errados, `texto com maiúscula indevida: ${errados.join(", ")}`).toEqual([]);
+    expect(wrong, `texto com maiúscula indevida: ${wrong.join(", ")}`).toEqual([]);
   });
 
-  test("o histórico separa as quatro abas, e cancelado NÃO aparece em próximos", async () => {
+  test("the history separates the four tabs, and canceled does NOT appear in next", async () => {
     const hist = page.getByTestId("historico-da-agenda");
     await hist.scrollIntoViewIfNeeded();
-    await expect(hist).toHaveAttribute("data-aba", "proximos", { timeout: ESPERA });
+    await expect(hist).toHaveAttribute("data-aba", "proximos", { timeout: WAIT });
 
-    const contagens: Record<string, number> = {};
-    for (const aba of ["proximos", "aguardando", "passados", "cancelados"]) {
-      contagens[aba] = Number(await page.getByTestId(`contador-${aba}`).innerText());
+    const counts: Record<string, number> = {};
+    for (const tab of ["proximos", "aguardando", "passados", "cancelados"]) {
+      counts[tab] = Number(await page.getByTestId(`contador-${tab}`).innerText());
     }
-    const soma = Object.values(contagens).reduce((a, b) => a + b, 0);
+    const sum = Object.values(counts).reduce((a, b) => a + b, 0);
     const total = await page.locator('[data-testid^="agendamento-"]').count();
-    expect(soma, `abas somam ${soma} e a fixture tem ${total}: ${JSON.stringify(contagens)}`)
+    expect(sum, `abas somam ${sum} e a fixture tem ${total}: ${JSON.stringify(counts)}`)
       .toBeGreaterThan(0);
 
-    // O cancelado (c7) vive em "Cancelados" e em lugar nenhum mais — inclusive
-    // não em "Passados", onde a data dele o colocaria.
+
+
     await page.getByTestId("aba-cancelados").click();
     await expect(hist).toHaveAttribute("data-aba", "cancelados");
     await expect(hist.getByTestId("linha-c7")).toBeVisible();
-    for (const outra of ["proximos", "aguardando", "passados"]) {
-      await page.getByTestId(`aba-${outra}`).click();
+    for (const other of ["proximos", "aguardando", "passados"]) {
+      await page.getByTestId(`aba-${other}`).click();
       await expect(hist.getByTestId("linha-c7")).toHaveCount(0);
     }
   });
 
-  test("o histórico não oferece ação que não pode cumprir", async () => {
+  test("history does not offer action it cannot fulfill", async () => {
     await page.getByTestId("aba-proximos").click();
-    const remarcar = page.locator('[data-testid^="remarcar-"]').first();
-    await expect(remarcar).toBeVisible({ timeout: ESPERA });
-    await expect(remarcar).toBeDisabled();
+    const reschedule = page.locator('[data-testid^="remarcar-"]').first();
+    await expect(reschedule).toBeVisible({ timeout: WAIT });
+    await expect(reschedule).toBeDisabled();
 
     await page.getByTestId("aba-passados").click();
     await expect(page.locator('[data-testid^="remarcar-"]')).toHaveCount(0);
   });
 
-  test("o passado registra o desfecho — senão `realizado` e `faltou` ficam sem escritor", async () => {
+  test("the past records the outcome — otherwise `realizado` and `faltou` are left without a writer", async () => {
     await page.getByTestId("aba-passados").click();
     await expect(page.getByTestId("historico-da-agenda")).toHaveAttribute("data-aba", "passados");
 
-    // c1 é passado e ainda SEM desfecho: oferece os dois.
-    await expect(page.getByTestId("realizado-c1")).toBeVisible({ timeout: ESPERA });
+
+    await expect(page.getByTestId("realizado-c1")).toBeVisible({ timeout: WAIT });
     await expect(page.getByTestId("faltou-c1")).toBeVisible();
-    // e, sem API ligada, nascem desabilitados — não habilitados e inertes
+
     await expect(page.getByTestId("realizado-c1")).toBeDisabled();
 
-    // c12 é passado e JÁ resolvido: não pergunta de novo o que já foi respondido.
+
     await expect(page.getByTestId("linha-c12")).toBeVisible();
     await expect(page.getByTestId("realizado-c12")).toHaveCount(0);
     await expect(page.getByTestId("faltou-c12")).toHaveCount(0);
   });
 
-  test("a tela distingue “não publiquei horário” de “não tenho vaga”", async () => {
-    const painel = page.getByTestId("secao-nao-configurado").getByTestId("painel-de-marcacao");
-    await painel.scrollIntoViewIfNeeded();
+  test("the screen distinguishes “I didn’t publish a timetable” from “I don’t have a vacancy”", async () => {
+    const panel = page.getByTestId("secao-nao-configurado").getByTestId("painel-de-marcacao");
+    await panel.scrollIntoViewIfNeeded();
 
-    const aviso = painel.getByTestId("sem-jornada-publicada");
-    await expect(aviso).toBeVisible({ timeout: ESPERA });
-    await expect(aviso).toContainText("The support schedule hasn't been published yet");
-    const porta = aviso.getByTestId("ir-configurar-horarios");
-    await expect(porta).toBeVisible();
-    await expect(porta).toHaveAttribute("href", "/app/team?aba=atendimento");
+    const notice = panel.getByTestId("sem-jornada-publicada");
+    await expect(notice).toBeVisible({ timeout: WAIT });
+    await expect(notice).toContainText("The support schedule hasn't been published yet");
+    const port = notice.getByTestId("ir-configurar-horarios");
+    await expect(port).toBeVisible();
+    await expect(port).toHaveAttribute("href", "/app/team?aba=atendimento");
 
-    // E o painel do caso normal NÃO mostra este aviso — senão ele apareceria
-    // sempre, e aviso que aparece sempre não informa nada.
+
+
     const normal = page.getByTestId("secao-marcacao").getByTestId("painel-de-marcacao");
     await expect(normal.getByTestId("sem-jornada-publicada")).toHaveCount(0);
   });
 
-  test("o dia apagado diz POR QUÊ, e não só que está apagado", async () => {
-    const painel = page.getByTestId("secao-nao-configurado").getByTestId("painel-de-marcacao");
-    await painel.scrollIntoViewIfNeeded();
+  test("the erased day says WHY, and not just that it is erased", async () => {
+    const panel = page.getByTestId("secao-nao-configurado").getByTestId("painel-de-marcacao");
+    await panel.scrollIntoViewIfNeeded();
 
-    const apagados = painel.locator('[data-testid^="dia-"][data-disponivel="false"]');
-    await expect(apagados.first()).toBeVisible({ timeout: ESPERA });
+    const deleted = panel.locator('[data-testid^="dia-"][data-disponivel="false"]');
+    await expect(deleted.first()).toBeVisible({ timeout: WAIT });
 
-    // O motivo tem de estar no rótulo — e ser O MOTIVO, não a constatação.
-    const rotulos = await apagados.evaluateAll((nos) =>
-      nos.map((n) => n.getAttribute("aria-label") ?? ""),
+
+    const labels = await deleted.evaluateAll((inValue) =>
+      inValue.map((n) => n.getAttribute("aria-label") ?? ""),
     );
-    expect(rotulos.length, "nenhum dia apagado nesta seção — o cenário mudou").toBeGreaterThan(0);
+    expect(labels.length, "nenhum dia apagado nesta seção — o cenário mudou").toBeGreaterThan(0);
     expect(
-      rotulos.some((r) => /não publicou seus horários/i.test(r)),
-      `nenhum dia diz por que está apagado: ${JSON.stringify(rotulos.slice(0, 3))}`,
+      labels.some((r) => /não publicou seus horários/i.test(r)),
+      `nenhum dia diz por que está apagado: ${JSON.stringify(labels.slice(0, 3))}`,
     ).toBe(true);
     expect(
-      rotulos.some((r) => /— sem horário$/.test(r)),
+      labels.some((r) => /— sem horário$/.test(r)),
       "ainda há dia com o rótulo genérico antigo, que não distingue as causas",
     ).toBe(false);
   });
 
-  test("o que a API conta além dos slots chega à tela", async () => {
-    const painel = page.getByTestId("secao-nao-configurado").getByTestId("painel-de-marcacao");
+  test("what the API counts beyond slots comes to the screen", async () => {
+    const panel = page.getByTestId("secao-nao-configurado").getByTestId("painel-de-marcacao");
 
-    await expect(painel.getByTestId("fuso-suposto")).toContainText(/supondo o fuso/i);
+    await expect(panel.getByTestId("fuso-suposto")).toContainText(/supondo o fuso/i);
 
-    const defasada = painel.getByTestId("fontes-defasadas");
+    const defasada = panel.getByTestId("fontes-defasadas");
     await expect(defasada).toBeVisible();
-    // Falha fechado na AÇÃO e aberto na INFORMAÇÃO: diz que bloqueou E desde quando.
+
     await expect(defasada).toContainText(/bloquead/i);
     await expect(defasada).toContainText(/desde/i);
   });
 
-  test("evidência visual: claro, escuro e celular", async () => {
+  test("visual evidence: light, dark and cell", async () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: ESPERA });
+    await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: WAIT });
     await page.screenshot({ path: "evidence/calendario/kit-visual-claro.png", fullPage: true });
 
-    const painelDaFoto = page.getByTestId("secao-marcacao").getByTestId("painel-de-marcacao");
-    await painelDaFoto.getByTestId("dia-2026-08-28").click();
-    await expect(painelDaFoto.getByTestId("coluna-de-horarios")).toHaveAttribute(
+    const panelOfPhoto = page.getByTestId("secao-marcacao").getByTestId("painel-de-marcacao");
+    await panelOfPhoto.getByTestId("dia-2026-08-28").click();
+    await expect(panelOfPhoto.getByTestId("coluna-de-horarios")).toHaveAttribute(
       "data-aberta",
       "true",
-      { timeout: ESPERA },
+      { timeout: WAIT },
     );
-    await painelDaFoto.screenshot({ path: "evidence/calendario/painel-coluna-aberta.png" });
+    await panelOfPhoto.screenshot({ path: "evidence/calendario/painel-coluna-aberta.png" });
 
     await page.getByTestId("alternar-tema").click();
     await expect
       .poll(async () => page.evaluate(() => document.documentElement.getAttribute("data-theme")), {
-        timeout: ESPERA,
+        timeout: WAIT,
       })
       .toBe("dark");
     await page.screenshot({ path: "evidence/calendario/kit-visual-escuro.png", fullPage: true });
 
-    // 390px é o iPhone que o dono da clínica tem no bolso.
+
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByTestId("alternar-tema").click();
-    await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: ESPERA });
+    await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: WAIT });
     await page.screenshot({ path: "evidence/calendario/kit-visual-celular.png", fullPage: true });
 
-    // A página NUNCA rola na horizontal: `html, body` têm `overflow-x: clip`,
-    // então uma grade larga demais não ganharia barra — sumiria pela direita.
+
+
     const estouro = await page.evaluate(
       () => document.body.scrollWidth - document.documentElement.clientWidth,
     );
-    // Quem estoura, nomeado. Uma asserção que só diz "67" manda a próxima pessoa
-    // caçar o elemento na mão — e essa caçada já custou uma sessão.
+
+
     const culpados = await page.evaluate(() => {
-      const limite = document.documentElement.clientWidth;
-      const fora: string[] = [];
+      const limit = document.documentElement.clientWidth;
+      const out: string[] = [];
       document.querySelectorAll("*").forEach((el) => {
         const b = el.getBoundingClientRect();
-        if (b.right > limite + 1 && b.width > 0) {
+        if (b.right > limit + 1 && b.width > 0) {
           const e = el as HTMLElement;
           const id = e.getAttribute("data-testid");
-          fora.push(
+          out.push(
             `${e.tagName.toLowerCase()}${id ? `[${id}]` : ""} right=${Math.round(b.right)} w=${Math.round(b.width)} cls=${String(e.className).slice(0, 60)}`,
           );
         }
       });
-      return fora.slice(0, 5);
+      return out.slice(0, 5);
     });
     expect(
       estouro,

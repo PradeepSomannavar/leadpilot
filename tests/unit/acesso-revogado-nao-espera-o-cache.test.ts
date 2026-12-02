@@ -6,13 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-const relogio = { agora: Date.UTC(2026, 9, 29, 12, 0, 0) };
-const EXPIRACAO_DO_TOKEN_S = Math.floor(relogio.agora / 1000) + 3600;
+const clock = { agora: Date.UTC(2026, 9, 29, 12, 0, 0) };
+const EXPIRACAO_DO_TOKEN_S = Math.floor(clock.agora / 1000) + 3600;
 
-/** O jar de cookies da requisição — trocado por caso, como o navegador faria. */
+
 let cookieStore: { name: string; value: string }[] = [];
 
-const estado = {
+const state = {
   membros: [] as { organization_id: string; role: string; organizations: unknown }[],
   erroDeVinculo: null as null | { code: string; message: string },
   platformAdmin: null as null | { user_id: string; scope: string },
@@ -23,7 +23,7 @@ const estado = {
   leiturasDeSuporte: 0,
 };
 
-function cookieDeSessao(): { name: string; value: string } {
+function cookieOfSession(): { name: string; value: string } {
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const token = `${b64({ alg: "HS256" })}.${b64({ sub: USER_ID, exp: EXPIRACAO_DO_TOKEN_S })}.assinatura`;
   return {
@@ -32,22 +32,22 @@ function cookieDeSessao(): { name: string; value: string } {
   };
 }
 
-function cadeia(resultado: () => unknown) {
+function chain(result: () => unknown) {
   const elo = {
     select: () => elo,
     eq: () => elo,
     is: () => elo,
     order: () => elo,
     not: () => elo,
-    maybeSingle: async () => resultado(),
-    then: (resolver: (v: unknown) => unknown) => Promise.resolve(resultado()).then(resolver),
+    maybeSingle: async () => result(),
+    then: (resolves: (v: unknown) => unknown) => Promise.resolve(result()).then(resolves),
   };
   return elo;
 }
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({
-    get: (nome: string) => cookieStore.find((c) => c.name === nome),
+    get: (name: string) => cookieStore.find((c) => c.name === name),
     getAll: () => cookieStore,
     set: () => {},
     delete: () => {},
@@ -63,7 +63,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: () => cadeia(() => ({ data: null, error: null })),
+    from: () => chain(() => ({ data: null, error: null })),
     rpc: async () => ({ data: null, error: null }),
   }),
 }));
@@ -72,7 +72,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
       getUser: async () => {
-        estado.getUsers += 1;
+        state.getUsers += 1;
         return {
           data: { user: { id: USER_ID, email: "membro@example.com", user_metadata: {} } },
           error: null,
@@ -82,23 +82,23 @@ vi.mock("@/lib/supabase/server", () => ({
         getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: "aal2" } }),
       },
     },
-    from: (tabela: string) => {
-      if (tabela === "user_organizations") {
-        estado.leiturasDeVinculo += 1;
-        return cadeia(() => ({ data: estado.membros, error: estado.erroDeVinculo }));
+    from: (table: string) => {
+      if (table === "user_organizations") {
+        state.leiturasDeVinculo += 1;
+        return chain(() => ({ data: state.membros, error: state.erroDeVinculo }));
       }
-      if (tabela === "platform_admins") {
-        return cadeia(() => ({ data: estado.platformAdmin, error: null }));
+      if (table === "platform_admins") {
+        return chain(() => ({ data: state.platformAdmin, error: null }));
       }
-      return cadeia(() => ({ data: null, error: null }));
+      return chain(() => ({ data: null, error: null }));
     },
     rpc: async (fn: string) => {
-      if (fn === "fn_user_role_in_org") return { data: estado.papel, error: null };
-      // Contexto de acompanhamento e prova de MFA: nada em curso, salvo o caso
-      // que semeia `estado.suporte`.
+      if (fn === "fn_user_role_in_org") return { data: state.papel, error: null };
+
+
       if (fn === "fn_support_context") {
-        estado.leiturasDeSuporte += 1;
-        return { data: estado.suporte, error: null };
+        state.leiturasDeSuporte += 1;
+        return { data: state.suporte, error: null };
       }
       return { data: true, error: null };
     },
@@ -107,97 +107,97 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-const { esquecerTudo, invalidarUsuario } = await import("@/lib/auth/cache-curto");
+const { esquecerTudo: forgetEverything, invalidarUsuario: invalidarUser } = await import("@/lib/auth/cache-curto");
 const { loadAuthUser } = await import("@/lib/auth/server");
 const { requireRole } = await import("@/lib/auth/require-role");
 
 beforeEach(() => {
-  esquecerTudo();
-  relogio.agora = Date.UTC(2026, 9, 29, 12, 0, 0);
-  vi.spyOn(Date, "now").mockImplementation(() => relogio.agora);
-  cookieStore = [cookieDeSessao()];
-  estado.membros = [
+  forgetEverything();
+  clock.agora = Date.UTC(2026, 9, 29, 12, 0, 0);
+  vi.spyOn(Date, "now").mockImplementation(() => clock.agora);
+  cookieStore = [cookieOfSession()];
+  state.membros = [
     { organization_id: ORG_ID, role: "admin", organizations: { display_name: "Acme", status: "active" } },
   ];
-  estado.erroDeVinculo = null;
-  estado.platformAdmin = null;
-  estado.papel = "admin";
-  estado.leiturasDeVinculo = 0;
-  estado.getUsers = 0;
-  estado.suporte = null;
-  estado.leiturasDeSuporte = 0;
+  state.erroDeVinculo = null;
+  state.platformAdmin = null;
+  state.papel = "admin";
+  state.leiturasDeVinculo = 0;
+  state.getUsers = 0;
+  state.suporte = null;
+  state.leiturasDeSuporte = 0;
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  esquecerTudo();
+  forgetEverything();
 });
 
-describe("cache curto entre requisições (#3696)", () => {
-  it("duas requisições na janela leem o vínculo UMA vez", async () => {
+describe("short cache between requests (#3696)", () => {
+  it("two requests in the window read the link ONCE", async () => {
     await loadAuthUser();
     await loadAuthUser();
-    expect(estado.leiturasDeVinculo).toBe(1);
+    expect(state.leiturasDeVinculo).toBe(1);
   });
 
-  it("passado o TTL de 30 s, volta a ler — o cache vence sozinho", async () => {
+  it("After the 30 s TTL, read again — the cache wins on its own", async () => {
     await loadAuthUser();
-    relogio.agora += 31_000;
+    clock.agora += 31_000;
     await loadAuthUser();
-    expect(estado.leiturasDeVinculo).toBe(2);
+    expect(state.leiturasDeVinculo).toBe(2);
   });
 
-  it("o cache de sessão também poupa o `/auth/v1/user` da segunda requisição", async () => {
+  it("the session cache also saves the `/auth/v1/user` of the second request", async () => {
     await loadAuthUser();
     await loadAuthUser();
-    expect(estado.getUsers).toBe(1);
+    expect(state.getUsers).toBe(1);
   });
 
-  it("sem cookie de sessão reconhecível o `getUser` não é reaproveitado", async () => {
+  it("without a recognizable session cookie, `getUser` is not reused", async () => {
     cookieStore = [{ name: "active_org", value: ORG_ID }];
     await loadAuthUser();
     await loadAuthUser();
-    expect(estado.getUsers).toBe(2);
-    expect(estado.leiturasDeVinculo).toBe(1);
+    expect(state.getUsers).toBe(2);
+    expect(state.leiturasDeVinculo).toBe(1);
   });
 
-  it("erro de banco NÃO é cacheado: estoura agora e a próxima requisição tenta de novo", async () => {
-    estado.erroDeVinculo = { code: "PGRST002", message: "name resolution failed" };
+  it("database error is NOT cached: it overflows now and the next request tries again", async () => {
+    state.erroDeVinculo = { code: "PGRST002", message: "name resolution failed" };
     await expect(loadAuthUser()).rejects.toThrow(/auth_permissions_unavailable/);
 
-    estado.erroDeVinculo = null;
-    const depois = await loadAuthUser();
-    expect(depois?.organizations).toHaveLength(1);
-    expect(estado.leiturasDeVinculo).toBe(2);
+    state.erroDeVinculo = null;
+    const after = await loadAuthUser();
+    expect(after?.organizations).toHaveLength(1);
+    expect(state.leiturasDeVinculo).toBe(2);
   });
 });
 
-describe("REVOGAÇÃO — a próxima requisição tem de NEGAR", () => {
-  it("revogar o vínculo + invalidar derruba o acesso na hora (não em 30 s)", async () => {
-    // 1. Uma requisição autorizada enche o cache.
-    const antes = await requireRole("admin");
-    expect(antes.ok).toBe(true);
+describe("REVOCATION — the next request must DENY", () => {
+  it("revoking the link + invalidating drops access immediately (not in 30 seconds)", async () => {
 
-    // 2. A revogação: o banco deixa de ter vínculo. É o que
-    //    `app/api/v1/team/[user_id]/revoke/route.ts` faz, na mesma requisição.
-    estado.membros = [];
-    estado.papel = null;
-    invalidarUsuario(USER_ID);
+    const before = await requireRole("admin");
+    expect(before.ok).toBe(true);
 
-    // 3. Próxima requisição: negada, sem esperar o TTL.
-    const depois = await requireRole("admin");
-    expect(depois.ok).toBe(false);
-    if (depois.ok) throw new Error("unreachable");
-    expect(depois.response.status).toBe(403);
-    const corpo = await depois.response.json();
-    expect(corpo.error.code).toBe("forbidden_tenant");
+
+
+    state.membros = [];
+    state.papel = null;
+    invalidarUser(USER_ID);
+
+
+    const after = await requireRole("admin");
+    expect(after.ok).toBe(false);
+    if (after.ok) throw new Error("unreachable");
+    expect(after.response.status).toBe(403);
+    const body = await after.response.json();
+    expect(body.error.code).toBe("forbidden_tenant");
   });
 
-  it("trocar o papel também vale na hora — promoção e rebaixamento", async () => {
+  it("changing the role is also worth it instantly — promotion and demotion", async () => {
     expect((await requireRole("admin")).ok).toBe(true);
 
-    estado.papel = "agent";
-    invalidarUsuario(USER_ID);
+    state.papel = "agent";
+    invalidarUser(USER_ID);
 
     const rebaixado = await requireRole("admin");
     expect(rebaixado.ok).toBe(false);
@@ -205,71 +205,71 @@ describe("REVOGAÇÃO — a próxima requisição tem de NEGAR", () => {
     expect((await rebaixado.response.json()).error.code).toBe("forbidden_role");
   });
 
-  it("o preço declarado: SEM a invalidação, a janela do TTL autoriza", async () => {
+  it("the declared price: WITHOUT invalidation, the TTL window authorizes", async () => {
     expect((await requireRole("admin")).ok).toBe(true);
-    estado.membros = [];
+    state.membros = [];
 
-    // Snapshot velho: `orgAtivaSemPortao` responde pela membership em cache.
+
     expect((await requireRole("admin")).ok).toBe(true);
 
-    // A invalidação é o que transforma isso em negação imediata.
-    invalidarUsuario(USER_ID);
+
+    invalidarUser(USER_ID);
     expect((await requireRole("admin")).ok).toBe(false);
 
-    // E, se ela faltar, o TTL ainda fecha a janela.
-    esquecerTudo();
+
+    forgetEverything();
     expect((await requireRole("admin")).ok).toBe(false);
   });
 });
 
-describe("a identidade alcança as OUTRAS sessões e o acompanhamento ativo não é guardado", () => {
-  it("invalidarUsuario derruba o getUser em cache de uma sessão cujo cookie a requisição não tem", async () => {
-    const outraSessao = { ...cookieDeSessao(), value: `${cookieDeSessao().value}x` };
-    cookieStore = [outraSessao];
+describe("identity reaches OTHER sessions and active tracking is not saved", () => {
+  it("invalidarUsuario drops getUser in the cache of a session whose cookie the request does not have", async () => {
+    const otherSession = { ...cookieOfSession(), value: `${cookieOfSession().value}x` };
+    cookieStore = [otherSession];
     await loadAuthUser();
     await loadAuthUser();
-    expect(estado.getUsers).toBe(1);
+    expect(state.getUsers).toBe(1);
 
-    // Sair de todos os aparelhos roda na sessão que clicou, com OUTRO cookie.
-    cookieStore = [cookieDeSessao()];
-    invalidarUsuario(USER_ID);
 
-    cookieStore = [outraSessao];
+    cookieStore = [cookieOfSession()];
+    invalidarUser(USER_ID);
+
+    cookieStore = [otherSession];
     await loadAuthUser();
-    expect(estado.getUsers).toBe(2);
+    expect(state.getUsers).toBe(2);
   });
 
-  it("acompanhamento ATIVO é relido a cada requisição (vence pelo relógio, sem invalidação)", async () => {
-    estado.suporte = {
+  it("ACTIVE monitoring is reread with each request (expires by the clock, without invalidation)", async () => {
+    state.suporte = {
       id: "33333333-3333-4333-8333-333333333333",
       organization_id: ORG_ID,
       actor_user_id: USER_ID,
       auth_session_id: "44444444-4444-4444-8444-444444444444",
       previous_organization_id: null,
-      expires_at: new Date(relogio.agora + 60_000).toISOString(),
+      expires_at: new Date(clock.agora + 60_000).toISOString(),
       name: "Acme",
       locale: null,
       access_mode: "full",
       status: "active",
     };
     expect((await loadAuthUser())?.support?.status).toBe("active");
-    estado.suporte = { ...(estado.suporte as object), status: "expired" };
+    state.suporte = { ...(state.suporte as object), status: "expired" };
     expect((await loadAuthUser())?.support?.status).toBe("expired");
-    expect(estado.leiturasDeSuporte).toBe(2);
+    expect(state.leiturasDeSuporte).toBe(2);
   });
 
-  it("controle: a AUSÊNCIA de acompanhamento continua no cache", async () => {
+  it("control: the ABSENCE of monitoring remains in the cache", async () => {
     await loadAuthUser();
     await loadAuthUser();
-    expect(estado.leiturasDeSuporte).toBe(1);
+    expect(state.leiturasDeSuporte).toBe(1);
   });
 });
 
-describe("CERCA — quem escreve vínculo, papel ou estado de org invalida", () => {
-  const RAIZ = path.resolve(__dirname, "../..");
+describe("CERCA — whoever writes a bond, role or state of organization invalidates", () => {
+  const ROOT = path.resolve(__dirname, "../..");
 
-  /** Arquivos que a revisão precisa conferir sempre que um caminho novo nascer. */
-  const ESCRITAS_DE_AUTORIZACAO = [
+
+  const WRITES_OF_AUTHORIZATION = [
     "app/api/v1/team/[user_id]/revoke/route.ts",
     "app/api/v1/team/[user_id]/reactivate/route.ts",
     "app/api/v1/team/[user_id]/_shared.ts",
@@ -282,119 +282,119 @@ describe("CERCA — quem escreve vínculo, papel ou estado de org invalida", () 
     "app/actions/settings/signOutEverywhere.ts",
     "lib/auth/aplicar-convite.ts",
     "lib/auth/provision.ts",
-    // Colunas da empresa que viajam no snapshot (nome, idioma, fuso, moeda, país).
+
     "lib/tenants/dados-cadastrais.ts",
     "app/actions/onboarding/_shared.ts",
-    // Metadata da pessoa (idioma, nome, e-mail) — o `getUser` também está no cache.
+
     "app/actions/settings/trocarIdioma.ts",
     "app/actions/settings/updateProfile.ts",
     "app/api/v1/admin/tenants/[id]/members/[userId]/email/route.ts",
-    // Entradas: o vínculo gravado FORA do app (seed, worker, SQL) não invalida
-    // ninguém, e entrar de novo tem de mostrar o estado atual na hora.
+
+
     "app/actions/auth/signInWithPassword.ts",
     "app/auth/callback/route.ts",
     "app/auth/confirm/route.ts",
   ];
 
-  it.each(ESCRITAS_DE_AUTORIZACAO)("%s invalida o cache curto", (relativo) => {
-    const fonte = readFileSync(path.join(RAIZ, relativo), "utf8");
-    expect(fonte).toMatch(/@\/lib\/auth\/cache-curto/);
-    expect(fonte).toMatch(/invalidar(Usuario|Org|Sessao)\(/);
+  it.each(WRITES_OF_AUTHORIZATION)("%s invalidates short cache", (relativo) => {
+    const source = readFileSync(path.join(ROOT, relativo), "utf8");
+    expect(source).toMatch(/@\/lib\/auth\/cache-curto/);
+    expect(source).toMatch(/invalidar(Usuario|Org|Sessao)\(/);
   });
 
-  it("nenhum outro arquivo escreve em user_organizations sem invalidar", async () => {
+  it("no other file writes to user_organizations without invalidating", async () => {
     const { readdirSync, statSync } = await import("node:fs");
     const problematicos: string[] = [];
 
-    const ESCRITA = /^\.(update|insert|upsert|delete)\(/;
+    const WRITE = /^\.(update|insert|upsert|delete)\(/;
 
     const percorrer = (dir: string) => {
-      for (const entrada of readdirSync(dir)) {
-        const caminho = path.join(dir, entrada);
-        if (statSync(caminho).isDirectory()) {
-          percorrer(caminho);
+      for (const entry of readdirSync(dir)) {
+        const pathLocal = path.join(dir, entry);
+        if (statSync(pathLocal).isDirectory()) {
+          percorrer(pathLocal);
           continue;
         }
-        if (!entrada.endsWith(".ts") || entrada.includes(".test.")) continue;
-        const fonte = readFileSync(caminho, "utf8");
-        const escreveVinculo = [...fonte.matchAll(/\.from\("user_organizations"\)/g)].some((m) =>
-          ESCRITA.test(fonte.slice((m.index ?? 0) + m[0].length).trimStart()),
+        if (!entry.endsWith(".ts") || entry.includes(".test.")) continue;
+        const source = readFileSync(pathLocal, "utf8");
+        const writesBond = [...source.matchAll(/\.from\("user_organizations"\)/g)].some((m) =>
+          WRITE.test(source.slice((m.index ?? 0) + m[0].length).trimStart()),
         );
-        if (!escreveVinculo) continue;
-        if (!fonte.includes("@/lib/auth/cache-curto")) {
-          problematicos.push(path.relative(RAIZ, caminho));
+        if (!writesBond) continue;
+        if (!source.includes("@/lib/auth/cache-curto")) {
+          problematicos.push(path.relative(ROOT, pathLocal));
         }
       }
     };
 
-    percorrer(path.join(RAIZ, "app"));
-    percorrer(path.join(RAIZ, "lib"));
+    percorrer(path.join(ROOT, "app"));
+    percorrer(path.join(ROOT, "lib"));
 
-    // Caminho novo de vínculo entra aqui: o cache dele precisa cair junto com a
-    // escrita, senão a revogação vira "até 30 s".
+
+
     expect(problematicos).toEqual([]);
   });
 
-  it("quem grava o metadata da pessoa (updateUser) invalida o usuário", async () => {
+  it("whoever records the person's metadata (updateUser) invalidates the user", async () => {
     const { readdirSync, statSync } = await import("node:fs");
-    const ESCREVE_METADATA = /\.updateUser(ById)?\(/;
-    // Senha não está no snapshot (nem no `user_metadata`).
-    const FORA = new Set(["app/actions/auth/updatePassword.ts"]);
-    const vistos: string[] = [];
+    const WRITES_METADATA = /\.updateUser(ById)?\(/;
+
+    const OUT = new Set(["app/actions/auth/updatePassword.ts"]);
+    const seen: string[] = [];
     const problematicos: string[] = [];
     const percorrer = (dir: string) => {
-      for (const entrada of readdirSync(dir)) {
-        const caminho = path.join(dir, entrada);
-        if (statSync(caminho).isDirectory()) {
-          percorrer(caminho);
+      for (const entry of readdirSync(dir)) {
+        const pathLocal = path.join(dir, entry);
+        if (statSync(pathLocal).isDirectory()) {
+          percorrer(pathLocal);
           continue;
         }
-        if (!/\.tsx?$/.test(entrada) || entrada.includes(".test.")) continue;
-        const fonte = readFileSync(caminho, "utf8");
-        if (!ESCREVE_METADATA.test(fonte)) continue;
-        const relativo = path.relative(RAIZ, caminho);
-        vistos.push(relativo);
-        if (FORA.has(relativo)) continue;
-        if (!fonte.includes("@/lib/auth/cache-curto") || !/invalidarUsuario\(/.test(fonte)) {
+        if (!/\.tsx?$/.test(entry) || entry.includes(".test.")) continue;
+        const source = readFileSync(pathLocal, "utf8");
+        if (!WRITES_METADATA.test(source)) continue;
+        const relativo = path.relative(ROOT, pathLocal);
+        seen.push(relativo);
+        if (OUT.has(relativo)) continue;
+        if (!source.includes("@/lib/auth/cache-curto") || !/invalidarUsuario\(/.test(source)) {
           problematicos.push(relativo);
         }
       }
     };
-    percorrer(path.join(RAIZ, "app"));
-    percorrer(path.join(RAIZ, "lib"));
+    percorrer(path.join(ROOT, "app"));
+    percorrer(path.join(ROOT, "lib"));
 
-    // Controle: a sonda enxerga quem troca o idioma (senão o vazio não prova nada).
-    expect(vistos).toEqual(expect.arrayContaining(["app/actions/settings/trocarIdioma.ts"]));
+
+    expect(seen).toEqual(expect.arrayContaining(["app/actions/settings/trocarIdioma.ts"]));
     expect(problematicos).toEqual([]);
   });
 
-  it("quem suspende ou reativa a empresa por RPC invalida a org (cobrança inclusive)", async () => {
+  it("whoever suspends or reactivates the company through RPC invalidates the organization (including charges)", async () => {
     const { readdirSync, statSync } = await import("node:fs");
-    const MUDA_ESTADO_DA_ORG = /\.rpc\(\s*"fn_(reativar_organizacao|suspender_organizacao|cobranca_suspender_se_devendo)"/;
-    const vistos: string[] = [];
+    const CHANGES_STATE_OF_ORG = /\.rpc\(\s*"fn_(reativar_organizacao|suspender_organizacao|cobranca_suspender_se_devendo)"/;
+    const seen: string[] = [];
     const problematicos: string[] = [];
     const percorrer = (dir: string) => {
-      for (const entrada of readdirSync(dir)) {
-        const caminho = path.join(dir, entrada);
-        if (statSync(caminho).isDirectory()) {
-          percorrer(caminho);
+      for (const entry of readdirSync(dir)) {
+        const pathLocal = path.join(dir, entry);
+        if (statSync(pathLocal).isDirectory()) {
+          percorrer(pathLocal);
           continue;
         }
-        if (!entrada.endsWith(".ts") || entrada.includes(".test.")) continue;
-        const fonte = readFileSync(caminho, "utf8");
-        if (!MUDA_ESTADO_DA_ORG.test(fonte)) continue;
-        vistos.push(path.relative(RAIZ, caminho));
-        if (!fonte.includes("@/lib/auth/cache-curto") || !/invalidarOrg\(/.test(fonte)) {
-          problematicos.push(path.relative(RAIZ, caminho));
+        if (!entry.endsWith(".ts") || entry.includes(".test.")) continue;
+        const source = readFileSync(pathLocal, "utf8");
+        if (!CHANGES_STATE_OF_ORG.test(source)) continue;
+        seen.push(path.relative(ROOT, pathLocal));
+        if (!source.includes("@/lib/auth/cache-curto") || !/invalidarOrg\(/.test(source)) {
+          problematicos.push(path.relative(ROOT, pathLocal));
         }
       }
     };
-    percorrer(path.join(RAIZ, "app"));
-    percorrer(path.join(RAIZ, "lib"));
+    percorrer(path.join(ROOT, "app"));
+    percorrer(path.join(ROOT, "lib"));
 
-    // Controle: a sonda enxerga os quatro caminhos conhecidos (senão o vazio
-    // abaixo não prova nada).
-    expect(vistos).toEqual(
+
+
+    expect(seen).toEqual(
       expect.arrayContaining([
         "app/api/v1/admin/tenants/[id]/reactivate/route.ts",
         "app/api/v1/admin/tenants/[id]/suspend/route.ts",

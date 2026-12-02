@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Env do self-host padrão: SÓ a chave da Anthropic, que é a única que o
-// install.sh exige. É esta combinação que reproduz o defeito.
+
+
 const envMock: Record<string, string> = {
   ANTHROPIC_API_KEY: "sk-ant-teste",
   AI_GATEWAY_API_KEY: "",
@@ -52,7 +52,7 @@ function makeAdminStub() {
             organizations: { status: "active" },
             contacts: {
               id: CONTACT_ID,
-              display_name: null, // sem PII em teste (LGPD)
+              display_name: null,
               locale: "pt-BR",
               is_blocked: false,
               force_human: false,
@@ -70,7 +70,7 @@ function makeAdminStub() {
             ? {
                 id: AGENT_ID,
                 organization_id: ORG_ID,
-                // Vem do banco como STRING — é a origem exata do defeito.
+
                 model: "anthropic/claude-sonnet-4-6",
                 system_prompt: "Você é um atendente.",
                 config: {},
@@ -82,13 +82,13 @@ function makeAdminStub() {
                 published_version_id: null,
                 archived_at: null,
               }
-            : null; // ai_budgets sem linha = sem throttle; crm_leads sem lead
+            : null;
 
-    let consultaDePublicado = false;
+    let queryOfPublished = false;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const terminais: any = {
       maybeSingle: () =>
-        Promise.resolve({ data: consultaDePublicado ? null : single, error: null }),
+        Promise.resolve({ data: queryOfPublished ? null : single, error: null }),
       single: () => Promise.resolve({ data: single, error: null }),
       insert: (row: Record<string, unknown>) => {
         inserted.push({ table, row });
@@ -97,12 +97,12 @@ function makeAdminStub() {
             single: () =>
               Promise.resolve({ data: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }, error: null }),
           }),
-          then: (resolve: (v: unknown) => unknown) =>
-            Promise.resolve({ data: null, error: null }).then(resolve),
+          then: (resolves: (v: unknown) => unknown) =>
+            Promise.resolve({ data: null, error: null }).then(resolves),
         };
       },
-      // Await direto na query = lista (mensagens recentes).
-      then: (resolve: (v: unknown) => unknown) =>
+
+      then: (resolves: (v: unknown) => unknown) =>
         Promise.resolve({
           data:
             table === "messages"
@@ -111,23 +111,23 @@ function makeAdminStub() {
                 ? (single ? [single] : [])
                 : [],
           error: null,
-        }).then(resolve),
+        }).then(resolves),
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = new Proxy(terminais, {
-      get: (alvo, prop) =>
-        prop in alvo
-          ? alvo[prop as keyof typeof alvo]
+      get: (target, prop) =>
+        prop in target
+          ? target[prop as keyof typeof target]
           : (...args: unknown[]) => {
-              if (prop === "not" && args[0] === "published_version_id") consultaDePublicado = true;
+              if (prop === "not" && args[0] === "published_version_id") queryOfPublished = true;
               return chain;
             },
     });
     return chain;
   };
 
-  // `emit_event` (evento message.send_requested) e o RPC de RAG passam por aqui.
+
   const rpc = (name: string) => Promise.resolve({ data: name === "fn_service_boundary" ? SERVICE : [], error: null });
 
   return { stub: { from, rpc }, inserted };
@@ -140,15 +140,15 @@ const eventRow = {
 } as unknown as EventRow;
 
 let fetchOriginal: typeof globalThis.fetch;
-let destinos: string[];
+let destinations: string[];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  destinos = [];
+  destinations = [];
   fetchOriginal = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === "string" || input instanceof URL ? String(input) : input.url;
-    destinos.push(new URL(url).host);
+    destinations.push(new URL(url).host);
     return new Response(
       JSON.stringify({
         id: "msg_stub",
@@ -171,43 +171,43 @@ afterEach(() => {
   globalThis.fetch = fetchOriginal;
 });
 
-describe("ai-response-worker — resolução do modelo numa instalação self-host", () => {
-  it("chave de provedor não reativa resposta legada sem publicação", async () => {
+describe("ai-response-worker — model resolution in a self-host installation", () => {
+  it("provider key does not reactivate legacy unpublished response", async () => {
     const result = await processMessageReceived(eventRow);
 
-    // A asserção que importa: a requisição SAIU, e saiu para a Anthropic.
-    expect(destinos).toEqual([]);
+
+    expect(destinations).toEqual([]);
     expect(result).toMatchObject({status:"skipped",reason:"agent_inactive_or_missing"});
   });
 
-  it("o defeito, explicitado: model como STRING nem emite requisição", async () => {
+  it("the defect, explained: model as STRING does not even issue a request", async () => {
     const { generateText } = await import("ai");
     const { createAnthropic } = await import("@ai-sdk/anthropic");
 
-    destinos = [];
+    destinations = [];
     await expect(
       generateText({ model: "anthropic/claude-sonnet-4-6", prompt: INBOUND_BODY }),
     ).rejects.toThrow(/AI Gateway/i);
-    expect(destinos).toEqual([]); // nem tentou a rede
+    expect(destinations).toEqual([]);
 
-    destinos = [];
+    destinations = [];
     await generateText({
       model: createAnthropic({ apiKey: "sk-ant-teste" })("claude-sonnet-4-6"),
       prompt: INBOUND_BODY,
     });
-    expect(destinos).toEqual(["api.anthropic.com"]);
+    expect(destinations).toEqual(["api.anthropic.com"]);
   });
 
-  it("sem chave nenhuma o worker PULA com motivo claro, em vez de estourar", async () => {
-    const anterior = envMock.ANTHROPIC_API_KEY ?? "";
+  it("without any key the worker SKIP with a clear reason, instead of popping", async () => {
+    const previous = envMock.ANTHROPIC_API_KEY ?? "";
     envMock.ANTHROPIC_API_KEY = "";
     try {
       const result = await processMessageReceived(eventRow);
       expect(result.status).toBe("skipped");
       expect(result.reason).toBe("agent_inactive_or_missing");
-      expect(destinos).toEqual([]);
+      expect(destinations).toEqual([]);
     } finally {
-      envMock.ANTHROPIC_API_KEY = anterior;
+      envMock.ANTHROPIC_API_KEY = previous;
     }
   });
 });

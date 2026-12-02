@@ -1,59 +1,56 @@
-/**
- * Os campos personalizados do contato como o TITULAR os lê no relatório de
- * acesso:
- */
+
 export interface CampoLegivel {
   rotulo: string;
   valor: string;
 }
 
-interface Pergunta {
+interface Question {
   label: string;
   type: string;
 }
 
-/** key → pergunta, de todos os grafos de roteiro do contato (o mais recente vence). */
-export function perguntasDosGrafos(grafos: readonly unknown[]): Map<string, Pergunta> {
-  const mapa = new Map<string, Pergunta>();
-  for (const g of grafos) {
+
+export function perguntasDosGrafos(graphs: readonly unknown[]): Map<string, Question> {
+  const map = new Map<string, Question>();
+  for (const g of graphs) {
     const nodes = (g as { nodes?: unknown } | null)?.nodes;
     if (!Array.isArray(nodes)) continue;
     for (const n of nodes) {
       const no = n as { type?: unknown; config?: { key?: unknown; label?: unknown; type?: unknown } };
       const c = no.config;
-      if (no.type !== "collect" || typeof c?.key !== "string" || mapa.has(c.key)) continue;
-      mapa.set(c.key, {
+      if (no.type !== "collect" || typeof c?.key !== "string" || map.has(c.key)) continue;
+      map.set(c.key, {
         label: typeof c.label === "string" && c.label.trim() ? c.label : legivel(c.key),
         type: typeof c.type === "string" ? c.type : "text",
       });
     }
   }
-  return mapa;
+  return map;
 }
 
-/** `modelo_interesse` → "Modelo interesse": para chave sem pergunta conhecida. */
-export function legivel(chave: string): string {
-  const texto = chave.replace(/[_-]+/g, " ").trim();
-  return texto ? texto[0]!.toUpperCase() + texto.slice(1) : chave;
+
+export function legivel(key: string): string {
+  const text = key.replace(/[_-]+/g, " ").trim();
+  return text ? text[0]!.toUpperCase() + text.slice(1) : key;
 }
 
 export function camposLegiveis(
   customFields: Record<string, unknown>,
-  perguntas: Map<string, Pergunta>,
+  questions: Map<string, Question>,
 ): { campos: CampoLegivel[]; cpfInformado: boolean } {
-  const campos: CampoLegivel[] = [];
-  let cpfInformado = false;
-  for (const [chave, bruto] of Object.entries(customFields)) {
-    if (bruto === null || bruto === undefined || bruto === "") continue;
-    const pergunta = perguntas.get(chave);
-    if (pergunta?.type === "cpf" || (!pergunta && chave.toLowerCase() === "cpf")) {
-      cpfInformado = true;
+  const fields: CampoLegivel[] = [];
+  let cpfProvided = false;
+  for (const [key, raw] of Object.entries(customFields)) {
+    if (raw === null || raw === undefined || raw === "") continue;
+    const question = questions.get(key);
+    if (question?.type === "cpf" || (!question && key.toLowerCase() === "cpf")) {
+      cpfProvided = true;
       continue;
     }
-    campos.push({
-      rotulo: pergunta?.label ?? legivel(chave),
-      valor: typeof bruto === "string" ? bruto : JSON.stringify(bruto),
+    fields.push({
+      rotulo: question?.label ?? legivel(key),
+      valor: typeof raw === "string" ? raw : JSON.stringify(raw),
     });
   }
-  return { campos, cpfInformado };
+  return { campos: fields, cpfInformado: cpfProvided };
 }

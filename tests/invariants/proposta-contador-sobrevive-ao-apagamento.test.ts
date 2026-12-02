@@ -2,41 +2,41 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, seedGov, sql } from "./gov-helpers";
 
-describe("o contador de propostas não recua quando a linha é apagada", () => {
+describe("the proposal counter does not go back when the line is deleted", () => {
   beforeAll(() => seedGov());
 
-  it("cresce sempre, mesmo sem nenhuma proposta existir para a organização/ano", () => {
-    const ano = 2030; // ano isolado desta suíte — nunca usado por outro seed.
-    const primeiro = sql(`select public.fn_proposta_aloca_numero('${GOV_ORG}', ${ano});`);
-    expect(primeiro).toBe("1");
+  it("always grows, even without any proposal existing for the organization/year", () => {
+    const year = 2030;
+    const first = sql(`select public.fn_proposta_aloca_numero('${GOV_ORG}', ${year});`);
+    expect(first).toBe("1");
 
-    const segundo = sql(`select public.fn_proposta_aloca_numero('${GOV_ORG}', ${ano});`);
-    expect(segundo).toBe("2");
+    const second = sql(`select public.fn_proposta_aloca_numero('${GOV_ORG}', ${year});`);
+    expect(second).toBe("2");
   });
 
-  it("duas alocações concorrentes na mesma organização/ano não colidem", () => {
-    const ano = 2031;
+  it("two competing allocations in the same organization/year do not collide", () => {
+    const year = 2031;
     const out = sql(`
-      with a as (select public.fn_proposta_aloca_numero('${GOV_ORG}', ${ano}) as n),
-           b as (select public.fn_proposta_aloca_numero('${GOV_ORG}', ${ano}) as n)
+      with a as (select public.fn_proposta_aloca_numero('${GOV_ORG}', ${year}) as n),
+           b as (select public.fn_proposta_aloca_numero('${GOV_ORG}', ${year}) as n)
       select a.n, b.n from a, b;
     `);
-    const partes = out.split("|");
-    const n1 = Number(partes[0]);
-    const n2 = Number(partes[1]);
+    const parts = out.split("|");
+    const n1 = Number(parts[0]);
+    const n2 = Number(parts[1]);
     expect(new Set([n1, n2]).size).toBe(2);
     expect(Math.max(n1, n2)).toBe(2);
   });
 
-  it("semente do backfill: maior número já visto em crm_proposals OU em api_audit_log vence", () => {
+  it("backfill seed: largest number ever seen in crm_proposals OR in api_audit_log wins", () => {
     const org2 = "cccccccc-9999-4000-8000-000000000401";
-    const contatoId = "cccccccc-9999-4000-8000-000000000402";
+    const contactId = "cccccccc-9999-4000-8000-000000000402";
     const leadId = "cccccccc-9999-4000-8000-000000000403";
     sql(`
       insert into public.organizations (id, slug, legal_name, display_name)
         values ('${org2}', 'gov-inv-0401', 'Gov 0401', 'Gov 0401') on conflict do nothing;
       insert into public.contacts (id, organization_id, display_name)
-        values ('${contatoId}', '${org2}', 'contato 0401') on conflict do nothing;
+        values ('${contactId}', '${org2}', 'contato 0401') on conflict do nothing;
       insert into public.crm_pipelines (id, organization_id, name, slug)
         values ('cccccccc-9999-4000-8000-000000000404', '${org2}', 'P', 'p-0401') on conflict do nothing;
       insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position)
@@ -46,10 +46,10 @@ describe("o contador de propostas não recua quando a linha é apagada", () => {
         values ('${leadId}', '${org2}', 'cccccccc-9999-4000-8000-000000000404', 'cccccccc-9999-4000-8000-000000000405', 'legado')
         on conflict do nothing;
       insert into public.crm_proposals (organization_id, lead_id, contact_id, titulo, status, numero, ano)
-        values ('${org2}', '${leadId}', '${contatoId}', 'legado', 'enviada', 3, 2026)
+        values ('${org2}', '${leadId}', '${contactId}', 'legado', 'enviada', 3, 2026)
         on conflict do nothing;
     `);
-    // Reaplica o backfill do apêndice manualmente (é o que o update.sh faria de novo):
+
     sql(`
       insert into public.crm_proposal_counters (organization_id, ano, ultimo_numero)
       select organization_id, ano, max(numero) from public.crm_proposals
@@ -57,11 +57,11 @@ describe("o contador de propostas não recua quando a linha é apagada", () => {
       on conflict (organization_id, ano) do update
         set ultimo_numero = greatest(public.crm_proposal_counters.ultimo_numero, excluded.ultimo_numero);
     `);
-    const proximo = sql(`select public.fn_proposta_aloca_numero('${org2}', 2026);`);
-    expect(proximo).toBe("4");
+    const next = sql(`select public.fn_proposta_aloca_numero('${org2}', 2026);`);
+    expect(next).toBe("4");
   });
 
-  it("semente do backfill não quebra com auditoria de organização já apagada (I4)", () => {
+  it("backfill seed does not break with organization audit already deleted (I4)", () => {
     const org3 = "cccccccc-9999-4000-8000-000000000406";
     sql(`
       insert into public.organizations (id, slug, legal_name, display_name)
@@ -70,10 +70,10 @@ describe("o contador de propostas não recua quando a linha é apagada", () => {
         values ('${org3}', 'proposal.sent', '{"numero": 9, "ano": 2026}'::jsonb);
       delete from public.organizations where id = '${org3}';
     `);
-    const orgNaLinha = sql(`select organization_id is null from public.api_audit_log where action = 'proposal.sent' and metadata->>'numero' = '9';`);
-    expect(orgNaLinha).toBe("t"); // controle: a linha de auditoria sobreviveu, órfã.
+    const orgInRow = sql(`select organization_id is null from public.api_audit_log where action = 'proposal.sent' and metadata->>'numero' = '9';`);
+    expect(orgInRow).toBe("t");
 
-    // Reaplica o backfill CORRIGIDO (mesma consulta do apêndice) — não pode lançar.
+
     expect(() =>
       sql(`
         insert into public.crm_proposal_counters (organization_id, ano, ultimo_numero)

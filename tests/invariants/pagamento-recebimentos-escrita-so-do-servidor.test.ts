@@ -2,29 +2,29 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-describe("pagamento_recebimentos: a sessão do usuário lê e não escreve", () => {
-  it("authenticated e anon não têm insert, update, delete nem truncate", () => {
-    for (const papel of ["anon", "authenticated"]) {
-      for (const privilegio of ["insert", "update", "delete", "truncate"]) {
+describe("payment_receipts: the user session reads and does not write", () => {
+  it("authenticated and anon do not have insert, update, delete or truncate", () => {
+    for (const role of ["anon", "authenticated"]) {
+      for (const privilege of ["insert", "update", "delete", "truncate"]) {
         expect(
           sql(`
-            select case when to_regrole('${papel}') is null then 'sem-role'
-                        when has_table_privilege('${papel}', 'public.pagamento_recebimentos', '${privilegio}')
+            select case when to_regrole('${role}') is null then 'sem-role'
+                        when has_table_privilege('${role}', 'public.pagamento_recebimentos', '${privilege}')
                           then 'exposta'
                         else 'fechada' end;
           `),
-          `pagamento_recebimentos com ${privilegio} para ${papel}`,
+          `pagamento_recebimentos com ${privilege} para ${role}`,
         ).toBe("fechada");
       }
     }
   });
 
-  it("controle: authenticated lê, e o servidor escreve", () => {
+  it("control: authenticated reads, and the server writes", () => {
     expect(sql(`select has_table_privilege('authenticated', 'public.pagamento_recebimentos', 'select');`)).toBe("t");
     expect(sql(`select has_table_privilege('service_role', 'public.pagamento_recebimentos', 'update');`)).toBe("t");
   });
 
-  it("nenhuma policy de escrita para a sessão", () => {
+  it("no write policy for the session", () => {
     expect(
       sql(`
         select count(*) from pg_policies

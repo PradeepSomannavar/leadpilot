@@ -6,36 +6,35 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { esquecerMemoDosModulos } from "@/lib/instalacao/modulos";
 import { revisaoPorKmLigada, revisaoPorKmLigadaComMemo } from "@/lib/revisao-por-km/modulo";
 
-type Resposta = { data: unknown; error: { code: string; message: string } | null };
+type Response = { data: unknown; error: { code: string; message: string } | null };
 
-/** Dublê do supabase-js: `from(t).select().in()[.eq()]` resolve na resposta da tabela. */
-function clienteCom(platformConfig: Resposta | (() => never)) {
-  const leituras: string[] = [];
-  const cadeia = (tabela: string) => {
-    const resolver = () => {
-      if (tabela === "platform_config") {
+function customerWith(platformConfig: Response | (() => never)) {
+  const readings: string[] = [];
+  const chain = (table: string) => {
+    const resolveLocal = () => {
+      if (table === "platform_config") {
         if (typeof platformConfig === "function") platformConfig();
-        return platformConfig as Resposta;
+        return platformConfig as Response;
       }
       return { data: [], error: null };
     };
-    const no: Record<string, unknown> = {};
-    for (const metodo of ["select", "in", "eq"]) no[metodo] = () => no;
-    no.then = (ok: (v: Resposta) => unknown, falha: (e: unknown) => unknown) => {
+    const inLocal: Record<string, unknown> = {};
+    for (const method of ["select", "in", "eq"]) inLocal[method] = () => inLocal;
+    inLocal.then = (ok: (v: Response) => unknown, failure: (e: unknown) => unknown) => {
       try {
-        return Promise.resolve(resolver()).then(ok, falha);
-      } catch (erro) {
-        return Promise.reject(erro).then(ok, falha);
+        return Promise.resolve(resolveLocal()).then(ok, failure);
+      } catch (errorLocal) {
+        return Promise.reject(errorLocal).then(ok, failure);
       }
     };
-    return no;
+    return inLocal;
   };
   return {
-    leituras,
+    leituras: readings,
     cliente: {
-      from: (tabela: string) => {
-        leituras.push(tabela);
-        return cadeia(tabela);
+      from: (tableLocal: string) => {
+        readings.push(tableLocal);
+        return chain(tableLocal);
       },
     },
   };
@@ -47,49 +46,49 @@ beforeEach(() => {
 });
 afterEach(() => esquecerMemoDosModulos());
 
-describe("revisaoPorKmLigada — só `ligado` liga", () => {
-  it("linha ausente em platform_config (o padrão de fábrica) = desligado", async () => {
-    const { cliente } = clienteCom({ data: [], error: null });
-    vi.mocked(createAdminClient).mockReturnValue(cliente as never);
+describe("Mileage review — only ligado enables", () => {
+  it("Missing platform_config row means factory-default disabled", async () => {
+    const { cliente: customer } = customerWith({ data: [], error: null });
+    vi.mocked(createAdminClient).mockReturnValue(customer as never);
     expect(await revisaoPorKmLigada()).toBe(false);
   });
 
-  it("MODULO_REVISAO_POR_KM = ligado = ligado", async () => {
-    const { cliente } = clienteCom({ data: [{ chave: "MODULO_REVISAO_POR_KM", valor: "ligado" }], error: null });
-    vi.mocked(createAdminClient).mockReturnValue(cliente as never);
+  it("MODULO_REVISAO_POR_KM with ligado enables", async () => {
+    const { cliente: customerLocal } = customerWith({ data: [{ chave: "MODULO_REVISAO_POR_KM", valor: "ligado" }], error: null });
+    vi.mocked(createAdminClient).mockReturnValue(customerLocal as never);
     expect(await revisaoPorKmLigada()).toBe(true);
   });
 
-  it("valor estranho (`sim`, `true`, `desligado`) = desligado", async () => {
-    for (const valor of ["sim", "true", "desligado", null]) {
-      const { cliente } = clienteCom({ data: [{ chave: "MODULO_REVISAO_POR_KM", valor }], error: null });
-      vi.mocked(createAdminClient).mockReturnValue(cliente as never);
+  it("Unexpected sim, true or desligado values disable", async () => {
+    for (const value of ["sim", "true", "desligado", null]) {
+      const { cliente: customerLocal2 } = customerWith({ data: [{ chave: "MODULO_REVISAO_POR_KM", valor: value }], error: null });
+      vi.mocked(createAdminClient).mockReturnValue(customerLocal2 as never);
       expect(await revisaoPorKmLigada()).toBe(false);
     }
   });
 
-  it("outro módulo ligado não liga este", async () => {
-    const { cliente } = clienteCom({ data: [{ chave: "MODULO_COLD_CALL", valor: "ligado" }], error: null });
-    vi.mocked(createAdminClient).mockReturnValue(cliente as never);
+  it("Another enabled module does not enable this one", async () => {
+    const { cliente: customerLocal3 } = customerWith({ data: [{ chave: "MODULO_COLD_CALL", valor: "ligado" }], error: null });
+    vi.mocked(createAdminClient).mockReturnValue(customerLocal3 as never);
     expect(await revisaoPorKmLigada()).toBe(false);
   });
 
-  it("platform_config recusada pelo banco = desligado (falha fechada)", async () => {
-    const { cliente } = clienteCom({ data: null, error: { code: "42501", message: "permission denied" } });
-    vi.mocked(createAdminClient).mockReturnValue(cliente as never);
+  it("Database-rejected platform_config disables, failing closed", async () => {
+    const { cliente: customerLocal4 } = customerWith({ data: null, error: { code: "42501", message: "permission denied" } });
+    vi.mocked(createAdminClient).mockReturnValue(customerLocal4 as never);
     expect(await revisaoPorKmLigada()).toBe(false);
   });
 
-  it("banco fora (a leitura lança) = desligado, sem lançar", async () => {
-    const { cliente } = clienteCom(() => {
+  it("A throwing database read disables without throwing", async () => {
+    const { cliente: customerLocal5 } = customerWith(() => {
       throw new Error("ECONNREFUSED");
     });
-    vi.mocked(createAdminClient).mockReturnValue(cliente as never);
+    vi.mocked(createAdminClient).mockReturnValue(customerLocal5 as never);
     await expect(revisaoPorKmLigada()).resolves.toBe(false);
     await expect(revisaoPorKmLigadaComMemo()).resolves.toBe(false);
   });
 
-  it("ambiente sem cliente de serviço (createAdminClient lança) = desligado, sem lançar", async () => {
+  it("A throwing createAdminClient disables without throwing", async () => {
     vi.mocked(createAdminClient).mockImplementation(() => {
       throw new Error("Variáveis de ambiente inválidas");
     });
@@ -98,11 +97,11 @@ describe("revisaoPorKmLigada — só `ligado` liga", () => {
   });
 });
 
-describe("revisaoPorKmLigadaComMemo — o caminho quente lê a chave uma vez por janela", () => {
-  it("dez respostas de roteiro seguidas = uma leitura de platform_config", async () => {
-    const { cliente, leituras } = clienteCom({ data: [], error: null });
-    vi.mocked(createAdminClient).mockReturnValue(cliente as never);
+describe("Memoized mileage review reads the key once per window", () => {
+  it("Ten consecutive script replies cause one platform_config read", async () => {
+    const { cliente: customerLocal6, leituras: readingsLocal } = customerWith({ data: [], error: null });
+    vi.mocked(createAdminClient).mockReturnValue(customerLocal6 as never);
     for (let i = 0; i < 10; i++) expect(await revisaoPorKmLigadaComMemo()).toBe(false);
-    expect(leituras.filter((t) => t === "platform_config")).toHaveLength(1);
+    expect(readingsLocal.filter((t) => t === "platform_config")).toHaveLength(1);
   });
 });

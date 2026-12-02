@@ -5,8 +5,8 @@ import type { JobRow } from "@/lib/agent-engine/queue/queue";
 
 const runAgentTurn = vi.fn(async () => undefined);
 
-// Só `runAgentTurn` é dublado: o resto do módulo (JobSettledError, ritualBlocks)
-// continua real, e é dele que o handler depende para chegar até a guarda.
+
+
 vi.mock("@/lib/agent-engine/agent/inbound-turn", async (original) => {
   const real = await original<typeof InboundTurnModule>();
   return { ...real, runAgentTurn };
@@ -14,10 +14,10 @@ vi.mock("@/lib/agent-engine/agent/inbound-turn", async (original) => {
 
 const ORG = "org-1";
 const LEAD = "lead-1";
-const CONVERSA = "conversa-1";
-const CANAL = "canal-1";
+const CONVERSATION = "conversa-1";
+const CHANNEL = "canal-1";
 
-const boundary = { organization_id: ORG, contact_id: LEAD, conversation_id: CONVERSA, service_revision: 1, demanda_id: null, demanda_revision: null };
+const boundary = { organization_id: ORG, contact_id: LEAD, conversation_id: CONVERSATION, service_revision: 1, demanda_id: null, demanda_revision: null };
 
 function job(over: Partial<JobRow> = {}): JobRow {
   return {
@@ -42,16 +42,16 @@ function job(over: Partial<JobRow> = {}): JobRow {
 
 interface PoolOpts {
   archivedAt?: string | null;
-  /** Clone sem a migration 0106: a coluna simplesmente não existe na tabela. */
+
   semColuna?: boolean;
 }
 
-/** Pool que responde como o Postgres responderia, inclusive quando erra. */
+
 function fakePool(opts: PoolOpts = {}) {
-  const consultas: string[] = [];
-  // Cada SQL devolve um shape diferente; o dublê não tenta unificar colunas.
+  const queries: string[] = [];
+
   const query = vi.fn(async (sql: string): Promise<{ rows: Array<Record<string, unknown>> }> => {
-    consultas.push(sql);
+    queries.push(sql);
     if (sql.includes("d.fechada_em::text")) return { rows: [{ ...boundary, status: "open", demanda_fechada_em: null }] };
     if (opts.semColuna === true && /\bcs\.archived_at\b/.test(sql)) {
       throw Object.assign(new Error('column cs.archived_at does not exist'), { code: "42703" });
@@ -59,32 +59,32 @@ function fakePool(opts: PoolOpts = {}) {
     return {
       rows: [
         {
-          id: CONVERSA,
-          channel_session_id: CANAL,
+          id: CONVERSATION,
+          channel_session_id: CHANNEL,
           archived_at: opts.semColuna === true ? null : (opts.archivedAt ?? null),
         },
       ],
     };
   });
-  return { pool: { query } as never, query, consultas };
+  return { pool: { query } as never, query, consultas: queries };
 }
 
 const ctx = { workerId: "w1" };
 
-let criarHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
+let createHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
 
 beforeAll(async () => {
-  ({ createFollowupTurnHandler: criarHandler } = await import(
+  ({ createFollowupTurnHandler: createHandler } = await import(
     "@/lib/agent-engine/agent/followup-turn"
   ));
 }, 60_000);
 
 function handler() {
-  return criarHandler({} as never);
+  return createHandler({} as never);
 }
 
-describe("followup_turn — canal arquivado", () => {
-  it("⭐ canal EXCLUÍDO: o job morre com o motivo escrito, sem pagar o turno de modelo", async () => {
+describe("followup_turn — archived channel", () => {
+  it("⭐ channel DELETED: the job dies with the written reason, without paying for the model shift", async () => {
     runAgentTurn.mockClear();
     const { pool } = fakePool({ archivedAt: "2026-08-01T10:00:00.000Z" });
     const run = handler();
@@ -93,7 +93,7 @@ describe("followup_turn — canal arquivado", () => {
     expect(runAgentTurn).not.toHaveBeenCalled();
   });
 
-  it("canal ATIVO: o turno acontece (a guarda não matou o caminho bom)", async () => {
+  it("ACTIVE channel: the turn happens (the guard did not kill the good path)", async () => {
     runAgentTurn.mockClear();
     const { pool } = fakePool({ archivedAt: null });
     const run = handler();
@@ -102,18 +102,18 @@ describe("followup_turn — canal arquivado", () => {
     expect(runAgentTurn).toHaveBeenCalledTimes(1);
   });
 
-  it("clone sem a migration 0106: o follow-up roda igual, a consulta não explode", async () => {
+  it("clone without migration 0106: the follow-up runs the same, the query does not explode", async () => {
     runAgentTurn.mockClear();
-    const { pool, consultas } = fakePool({ semColuna: true });
+    const { pool, consultas: queries } = fakePool({ semColuna: true });
     const run = handler();
 
     await run(job(), pool, ctx);
     expect(runAgentTurn).toHaveBeenCalledTimes(1);
-    // Não-vacuidade: a consulta que rodou é mesmo a que resolve a conversa.
-    expect(consultas[0]).toMatch(/from conversations/);
+
+    expect(queries[0]).toMatch(/from conversations/);
   });
 
-  it("contato sem conversa e sem número na org: dead-letter, não turno contra o vazio", async () => {
+  it("contact without conversation and without number in the org: dead-letter, no shift against the void", async () => {
     runAgentTurn.mockClear();
     const { pool, query } = fakePool();
     query.mockImplementation(async (sql: string) => {
@@ -127,13 +127,13 @@ describe("followup_turn — canal arquivado", () => {
     expect(runAgentTurn).not.toHaveBeenCalled();
   });
 
-  it("job sem conversa de origem não cria uma thread no disparo", async () => {
+  it("job without source conversation does not create a thread on firing", async () => {
     runAgentTurn.mockClear();
     const { pool, query } = fakePool();
     query.mockImplementation(async (sql: string) => {
       if (/from conversations/.test(sql) && /select c\.id/.test(sql)) return { rows: [] };
-      if (/from channel_sessions/.test(sql)) return { rows: [{ id: CANAL }] };
-      if (/insert into conversations/.test(sql)) return { rows: [{ id: CONVERSA }] };
+      if (/from channel_sessions/.test(sql)) return { rows: [{ id: CHANNEL }] };
+      if (/insert into conversations/.test(sql)) return { rows: [{ id: CONVERSATION }] };
       return { rows: [] };
     });
     const run = handler();

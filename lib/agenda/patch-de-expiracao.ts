@@ -1,8 +1,7 @@
-/** O que o cron `agenda-expira-pendentes` grava ao liberar um pedido que ninguém decidiu. */
-export function patchDeExpiracao(agora: Date) {
+export function patchDeExpiracao(now: Date) {
   return {
     status: "cancelled" as const,
-    cancelled_at: agora.toISOString(),
+    cancelled_at: now.toISOString(),
     cancellation_reason: "Request expired: nobody confirmed within the deadline.",
   };
 }

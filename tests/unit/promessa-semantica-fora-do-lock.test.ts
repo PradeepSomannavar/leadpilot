@@ -12,23 +12,23 @@ import {
   type PromiseClassification,
 } from '@/lib/agent-engine/guardrails/promise/semantic';
 
-type Eventos = string[];
+type Events = string[];
 
-function poolFalso(eventos: Eventos) {
+function poolFalse(events: Events) {
   const client = {
     query: vi.fn(async (sql: string): Promise<{ rows: unknown[] }> => {
       const s = String(sql).toLowerCase().trim();
-      if (s.includes('pg_advisory_xact_lock')) eventos.push('lock');
-      if (s === 'begin') eventos.push('begin');
-      if (s === 'commit') eventos.push('commit');
-      if (s === 'rollback') eventos.push('rollback');
+      if (s.includes('pg_advisory_xact_lock')) events.push('lock');
+      if (s === 'begin') events.push('begin');
+      if (s === 'commit') events.push('commit');
+      if (s === 'rollback') events.push('rollback');
       return { rows: [] };
     }),
     release: vi.fn(),
   };
   const pool = {
     connect: vi.fn(async () => {
-      eventos.push('connect');
+      events.push('connect');
       return client;
     }),
     query: vi.fn().mockResolvedValue({ rows: [{ id: 'trace-1' }] }),
@@ -56,75 +56,75 @@ function args(pool: pg.Pool, extras: Partial<RunBeforeSendArgs> = {}): RunBefore
   };
 }
 
-const NAO_E_PROMESSA: PromiseClassification = {
+const NOT_AND_PROMISE: PromiseClassification = {
   isPromise: false,
   suspectPhrase: null,
   prometeuRetornoHumano: false,
   retornoSoDoAssistente: false,
 };
 
-describe('a conferência semântica roda fora da posse do lock do número', () => {
-  it('a classificação termina antes de o guardrail tomar conexão', async () => {
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos);
+describe('semantic conference runs out of number lock possession', () => {
+  it('classification ends before the guardrail takes connection', async () => {
+    const events: Events = [];
+    const { pool } = poolFalse(events);
     const r = await runBeforeSend(
       args(pool, {
         classifyPromiseSemantic: async () => {
-          eventos.push('classificou');
-          return NAO_E_PROMESSA;
+          events.push('classificou');
+          return NOT_AND_PROMISE;
         },
       }),
     );
     expect(r.status).toBe('sent');
-    expect(eventos).toEqual(['classificou', 'connect', 'begin', 'lock', 'commit']);
+    expect(events).toEqual(['classificou', 'connect', 'begin', 'lock', 'commit']);
   });
 
-  it('roda JUNTO com a pausa humana — o cliente espera o maior dos dois, não a soma', async () => {
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos);
-    let liberarEspera!: () => void;
-    const espera = new Promise<void>((resolve) => (liberarEspera = resolve));
-    const envio = runBeforeSend(
+  it('runs ALONG with the human pause — the customer expects the greater of the two, not the sum', async () => {
+    const events: Events = [];
+    const { pool } = poolFalse(events);
+    let releaseWait!: () => void;
+    const wait = new Promise<void>((resolve) => (releaseWait = resolve));
+    const send = runBeforeSend(
       args(pool, {
         esperaForaDoLock: async () => {
-          eventos.push('espera:inicio');
-          await espera;
-          eventos.push('espera:fim');
+          events.push('espera:inicio');
+          await wait;
+          events.push('espera:fim');
         },
         classifyPromiseSemantic: async () => {
-          eventos.push('classificou');
-          return NAO_E_PROMESSA;
+          events.push('classificou');
+          return NOT_AND_PROMISE;
         },
       }),
     );
-    // A pausa ainda não acabou, e a classificação já correu.
+
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(eventos).toEqual(['espera:inicio', 'classificou']);
-    liberarEspera();
-    await envio;
-    expect(eventos.indexOf('connect')).toBeGreaterThan(eventos.indexOf('espera:fim'));
+    expect(events).toEqual(['espera:inicio', 'classificou']);
+    releaseWait();
+    await send;
+    expect(events.indexOf('connect')).toBeGreaterThan(events.indexOf('espera:fim'));
   });
 
-  it('o veredito continua chegando aos gates, e classifica o corpo DEPOIS do estilo', async () => {
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos);
-    const classificar = vi.fn(
-      async (_corpo: string): Promise<PromiseClassification> => ({
+  it('the verdict keeps coming in at the gates, and ranks the body AFTER the style', async () => {
+    const events: Events = [];
+    const { pool } = poolFalse(events);
+    const sort = vi.fn(
+      async (body: string): Promise<PromiseClassification> => ({
         isPromise: true,
         suspectPhrase: '50% de desconto',
         prometeuRetornoHumano: false,
         retornoSoDoAssistente: false,
       }),
     );
-    const vistos: unknown[] = [];
+    const seen: unknown[] = [];
     const r = await runBeforeSend(
       args(pool, {
-        classifyPromiseSemantic: classificar,
+        classifyPromiseSemantic: sort,
         gates: [
           {
             name: 'espiao',
             evaluate: (ctx) => {
-              vistos.push(ctx.semanticPromise);
+              seen.push(ctx.semanticPromise);
               return { pass: true };
             },
           } satisfies Gate,
@@ -132,15 +132,15 @@ describe('a conferência semântica roda fora da posse do lock do número', () =
       }),
     );
     expect(r.status).toBe('sent');
-    expect(classificar).toHaveBeenCalledWith('Consigo te dar 50% de desconto hoje.');
-    expect(vistos).toEqual([
+    expect(sort).toHaveBeenCalledWith('Consigo te dar 50% de desconto hoje.');
+    expect(seen).toEqual([
       { isPromise: true, suspectPhrase: '50% de desconto', prometeuRetornoHumano: false, retornoSoDoAssistente: false },
     ]);
   });
 
-  it('falha do classificador sobe SEM abrir conexão nem transação', async () => {
-    const eventos: Eventos = [];
-    const { pool, cru } = poolFalso(eventos);
+  it('classifier failure rises WITHOUT opening connection or transaction', async () => {
+    const events: Events = [];
+    const { pool, cru: raw } = poolFalse(events);
     await expect(
       runBeforeSend(
         args(pool, {
@@ -150,115 +150,115 @@ describe('a conferência semântica roda fora da posse do lock do número', () =
         }),
       ),
     ).rejects.toThrow('upstream 503');
-    expect(cru.connect).not.toHaveBeenCalled();
-    expect(eventos).toEqual([]);
+    expect(raw.connect).not.toHaveBeenCalled();
+    expect(events).toEqual([]);
   });
 });
 
-describe('memoizarPorCandidata — a mesma frase não é paga duas vezes no turno', () => {
-  it('o re-run do fail-safe com o mesmo corpo reaproveita a classificação', async () => {
-    const classificar = vi.fn(async (_c: string): Promise<PromiseClassification> => NAO_E_PROMESSA);
-    const memo = memoizarPorCandidata(classificar);
+describe('memoizeByCandidate — the same phrase is not paid twice in a shift', () => {
+  it('fail-safe re-run with the same body reuses classification', async () => {
+    const sort = vi.fn(async (cLocal: string): Promise<PromiseClassification> => NOT_AND_PROMISE);
+    const memo = memoizarPorCandidata(sort);
     await memo('frase A');
     await memo('frase A');
     await memo('frase B');
-    expect(classificar.mock.calls.map((c) => c[0])).toEqual(['frase A', 'frase B']);
+    expect(sort.mock.calls.map((c) => c[0])).toEqual(['frase A', 'frase B']);
   });
 
-  it('falha não fica no memo — a passagem seguinte tenta de novo', async () => {
-    let vez = 0;
+  it('failure is not left in the memo — the next pass tries again', async () => {
+    let time = 0;
     const memo = memoizarPorCandidata(async () => {
-      vez += 1;
-      if (vez === 1) throw new Error('upstream 503');
-      return NAO_E_PROMESSA;
+      time += 1;
+      if (time === 1) throw new Error('upstream 503');
+      return NOT_AND_PROMISE;
     });
     await expect(memo('frase')).rejects.toThrow('upstream 503');
-    await expect(memo('frase')).resolves.toEqual(NAO_E_PROMESSA);
-    expect(vez).toBe(2);
+    await expect(memo('frase')).resolves.toEqual(NOT_AND_PROMISE);
+    expect(time).toBe(2);
   });
 });
 
-describe('memoizarPorCandidata — evidência nova invalida o veredito de antes', () => {
-  it('a mesma frase depois de o modelo consultar o preço é classificada de novo', async () => {
+describe('memoizarByCandidata — new evidence invalidates the previous verdict', () => {
+  it('the same sentence after the model queries the price is classified again', async () => {
     let evidencias: string[] = [];
-    const classificar = vi.fn(async (_c: string): Promise<PromiseClassification> => NAO_E_PROMESSA);
-    const memo = memoizarPorCandidata(classificar, () => JSON.stringify(evidencias));
+    const sort = vi.fn(async (cLocal: string): Promise<PromiseClassification> => NOT_AND_PROMISE);
+    const memo = memoizarPorCandidata(sort, () => JSON.stringify(evidencias));
     await memo('faço por R$ 90');
     await memo('faço por R$ 90');
     evidencias = ['catalogo:produto-1'];
     await memo('faço por R$ 90');
-    expect(classificar).toHaveBeenCalledTimes(2);
+    expect(sort).toHaveBeenCalledTimes(2);
   });
 });
 
-describe('a posse do número não contém o classificador (bancada do #2363)', () => {
-  it('a janela begin→commit não contém o tempo do classificador', async () => {
-    const eventos: Eventos = [];
-    const { pool, client } = poolFalso(eventos);
-    const CLASSIFICADOR_MS = 40;
-    let posseInicio = 0;
-    let posseFim = 0;
+describe('possession of the number does not contain the classifier (workbench of #2363)', () => {
+  it('the begin→commit window does not contain the classifier time', async () => {
+    const events: Events = [];
+    const { pool, client } = poolFalse(events);
+    const CLASSIFIER_MS = 40;
+    let ownershipStart = 0;
+    let ownershipEnd = 0;
     const original = client.query;
     client.query = vi.fn(async (sql: string) => {
       const s = String(sql).toLowerCase().trim();
-      if (s === 'begin') posseInicio = performance.now();
-      if (s === 'commit') posseFim = performance.now();
+      if (s === 'begin') ownershipStart = performance.now();
+      if (s === 'commit') ownershipEnd = performance.now();
       return original(sql);
     }) as unknown as typeof client.query;
 
     const r = await runBeforeSend(
       args(pool, {
         classifyPromiseSemantic: async () => {
-          await new Promise((resolve) => setTimeout(resolve, CLASSIFICADOR_MS));
-          return NAO_E_PROMESSA;
+          await new Promise((resolve) => setTimeout(resolve, CLASSIFIER_MS));
+          return NOT_AND_PROMISE;
         },
       }),
     );
 
     expect(r.status).toBe('sent');
-    expect(posseInicio).toBeGreaterThan(0);
-    expect(posseFim - posseInicio).toBeLessThan(CLASSIFICADOR_MS);
+    expect(ownershipStart).toBeGreaterThan(0);
+    expect(ownershipEnd - ownershipStart).toBeLessThan(CLASSIFIER_MS);
   });
 
-  it('julga o mesmo corpo que vai ao canal', async () => {
-    const { pool } = poolFalso([]);
+  it('judges the same body that goes to the canal', async () => {
+    const { pool } = poolFalse([]);
     let julgado = '';
-    let enviado = '';
+    let sent = '';
     await runBeforeSend(
       args(pool, {
-        classifyPromiseSemantic: async (corpo: string) => {
-          julgado = corpo;
-          return NAO_E_PROMESSA;
+        classifyPromiseSemantic: async (bodyLocal: string) => {
+          julgado = bodyLocal;
+          return NOT_AND_PROMISE;
         },
-        send: async (corpo: string) => {
-          enviado = corpo;
+        send: async (bodyLocal: string) => {
+          sent = bodyLocal;
           return { kind: 'sent', idempotencyKey: 'k', messageId: 'm1' };
         },
       }),
     );
     expect(julgado).toBe('Consigo te dar 50% de desconto hoje.');
-    expect(enviado).toBe(julgado);
+    expect(sent).toBe(julgado);
   });
 
-  it('o veto semântico real continua barrando: sem envio e com a transação desfeita', async () => {
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos);
-    const envio = vi.fn(async () => ({ kind: 'sent' as const, idempotencyKey: 'k', messageId: 'm1' }));
+  it('the real semantic veto continues to block: without sending and with the transaction undone', async () => {
+    const events: Events = [];
+    const { pool } = poolFalse(events);
+    const send = vi.fn(async () => ({ kind: 'sent' as const, idempotencyKey: 'k', messageId: 'm1' }));
     const r = await runBeforeSend(
       args(pool, {
         body: 'Pode deixar que eu faço de graça para você.',
         gates: [semanticPromiseGate],
         classifyPromiseSemantic: async () => ({
-          ...NAO_E_PROMESSA,
+          ...NOT_AND_PROMISE,
           isPromise: true,
           suspectPhrase: 'faço de graça',
         }),
-        send: envio,
+        send: send,
       }),
     );
     expect(r.status).toBe('vetoed');
-    expect(envio).not.toHaveBeenCalled();
-    expect(eventos).toContain('rollback');
-    expect(eventos).not.toContain('commit');
+    expect(send).not.toHaveBeenCalled();
+    expect(events).toContain('rollback');
+    expect(events).not.toContain('commit');
   });
 });

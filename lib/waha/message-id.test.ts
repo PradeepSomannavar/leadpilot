@@ -3,36 +3,34 @@ import { describe, expect, it } from "vitest";
 import { canonicalWahaExternalId, wahaEchoExternalIds, parseWahaMessageId } from "./message-id";
 
 describe("parseWahaMessageId (4A-3)", () => {
-  it("id string plana", () => {
+  it("Plain string ID", () => {
     expect(parseWahaMessageId({ id: "3EB0ABC123" })).toBe("3EB0ABC123");
   });
 
-  it("WEBJS: id como WAMessageKey {_serialized}", () => {
+  it("WEBJS ID as WAMessageKey with _serialized", () => {
     expect(
       parseWahaMessageId({ id: { fromMe: true, remote: "x@c.us", _serialized: "true_x@c.us_ABC" } }),
     ).toBe("true_x@c.us_ABC");
   });
 
-  it("NOWEB: id aninhado {id:{id}}", () => {
+  it("NOWEB nested ID object", () => {
     expect(parseWahaMessageId({ id: { id: "3EB0C759991E0DF28C5543" } })).toBe(
       "3EB0C759991E0DF28C5543",
     );
   });
 
-  it("NOWEB: key {key:{id}}", () => {
+  it("NOWEB key object", () => {
     expect(parseWahaMessageId({ key: { remoteJid: "x@lid", id: "3EB0KEY" } })).toBe("3EB0KEY");
   });
 
-  it("shapes inválidos → null (nunca lixo JSON-stringificado no external_id)", () => {
+  it("Invalid shapes return null, never JSON-stringified external_id garbage", () => {
     expect(parseWahaMessageId(null)).toBeNull();
     expect(parseWahaMessageId("solto")).toBeNull();
     expect(parseWahaMessageId({})).toBeNull();
     expect(parseWahaMessageId({ id: { fromMe: true } })).toBeNull();
   });
 
-  it("o id extraído é a MESMA string plana que o webhook de ack usa (casa a mesma linha)", () => {
-    // o webhook do WAHA entrega o ack com payload.id string plana; a linha só é
-    // atualizada (e não duplicada) se external_id armazenado === esse id.
+  it("Extracted ID is the SAME plain string used by ack webhook to match the row", () => {
     const ackWebhookId = "3EB0C759991E0DF28C5543";
     const sendTextResponse = { id: { id: ackWebhookId } }; // NOWEB
     expect(parseWahaMessageId(sendTextResponse)).toBe(ackWebhookId);
@@ -40,22 +38,21 @@ describe("parseWahaMessageId (4A-3)", () => {
 });
 
 describe("wahaEchoExternalIds", () => {
-  it("NOWEB: o envio devolve o id cru e o eco chega composto — as duas formas entram", () => {
+  it("NOWEB send returns raw ID and echo uses compound ID; accepts both forms", () => {
     expect(wahaEchoExternalIds("3EB0ABC123", "5511900000002@c.us")).toEqual([
       "3EB0ABC123",
       "true_5511900000002@c.us_3EB0ABC123",
     ]);
   });
 
-  it("contato @lid: o composto é montado com o chat @lid, que é o que o engine grava", () => {
-    // Payload real de eco, o mesmo documentado em `chatIdFromWaMessageId`.
-    const ecoDoWebhook = "true_250302204792918@lid_2A1B890FB8AA87730CBC";
+  it("@lid contacts build compound IDs with @lid chat as stored by the engine", () => {
+    const echoOfWebhook = "true_250302204792918@lid_2A1B890FB8AA87730CBC";
     expect(wahaEchoExternalIds("2A1B890FB8AA87730CBC", "250302204792918@lid")).toContain(
-      ecoDoWebhook,
+      echoOfWebhook,
     );
   });
 
-  it("WEBJS: os dois lados usam o serializado — ele entra, junto da cauda, sem repetir", () => {
+  it("WEBJS uses serialized ID on both sides, includes it and the tail without duplicates", () => {
     expect(
       wahaEchoExternalIds("true_5511900000002@c.us_3EB0ABC123", "5511900000002@c.us"),
     ).toEqual(["true_5511900000002@c.us_3EB0ABC123", "3EB0ABC123"]);
@@ -63,13 +60,12 @@ describe("wahaEchoExternalIds", () => {
 });
 
 describe("canonicalWahaExternalId", () => {
-  it("conversa individual: reduz à cauda, como o eco grava", () => {
+  it("Individual conversations reduce IDs to the tail as echo storage does", () => {
     expect(canonicalWahaExternalId("true_5531999998888@c.us_3EB0AB")).toBe("3EB0AB");
     expect(canonicalWahaExternalId("3EB0AB")).toBe("3EB0AB");
   });
 
-  it("grupo: id intacto, inclusive com o participante no 4º segmento", () => {
-    // Reduzido, o de 4 segmentos viraria o JID do participante.
+  it("Group IDs remain intact including fourth-segment participant", () => {
     expect(canonicalWahaExternalId("true_120363@g.us_3EB0AB")).toBe("true_120363@g.us_3EB0AB");
     expect(canonicalWahaExternalId("true_120363@g.us_3EB0AB_9999@lid")).toBe("true_120363@g.us_3EB0AB_9999@lid");
   });

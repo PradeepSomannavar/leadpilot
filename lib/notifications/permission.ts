@@ -3,18 +3,18 @@ export type NotificationPermissionState = NotificationPermission | "unsupported"
 const ALERTS_ENABLED_KEY = "alerts.enabled";
 
 /** ASSINATURA DA PERMISSÃO — para `useSyncExternalStore`. */
-type OuvinteDePermissao = () => void;
-const ouvintes = new Set<OuvinteDePermissao>();
+type ListenerOfPermission = () => void;
+const listeners = new Set<ListenerOfPermission>();
 
-export function assinarPermissao(ouvinte: OuvinteDePermissao): () => void {
-  ouvintes.add(ouvinte);
+export function assinarPermissao(listener: ListenerOfPermission): () => void {
+  listeners.add(listener);
   return () => {
-    ouvintes.delete(ouvinte);
+    listeners.delete(listener);
   };
 }
 
-function avisarMudancaDePermissao(): void {
-  for (const ouvinte of ouvintes) ouvinte();
+function notifyChangeOfPermission(): void {
+  for (const listener of listeners) listener();
 }
 
 export function getPermission(): NotificationPermissionState {
@@ -24,9 +24,9 @@ export function getPermission(): NotificationPermissionState {
 
 export async function requestPermission(): Promise<NotificationPermissionState> {
   if (typeof Notification === "undefined") return "unsupported";
-  const resultado = await Notification.requestPermission();
-  avisarMudancaDePermissao();
-  return resultado;
+  const result = await Notification.requestPermission();
+  notifyChangeOfPermission();
+  return result;
 }
 
 export function areAlertsEnabled(): boolean {

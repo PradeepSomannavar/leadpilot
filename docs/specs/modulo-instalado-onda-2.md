@@ -1,97 +1,97 @@
-# Módulo instalado — onda 2 da ADR-0002 (D3 + D6)
+# Module installed — wave 2 of ADR-0002 (D3 + D6)
 
-Estado em 19/set/2026: **implementado** na migration 0340 (número re-derivado no push), empilhado sobre o #1178 (onda 1: D4, D5 e o
-molde). Issue #1114. A lei é a [ADR-0002](../adr/0002-tabelas-de-modulo-num-banco-so.md); este
-documento só a transforma em peças.
+Status on 19/Sep/2026: **implemented** in migration 0340 (number re-derived in push), stacked on top of #1178 (wave 1: D4, D5 and the
+mold). Issue #1114. The law is [ADR-0002](../adr/0002-tabelas-de-modulo-num-banco-so.md); this
+document only transforms it into parts.
 
-## O que esta onda entrega, e o que não entrega
+## What this wave delivers, and what it doesn't deliver
 
-| Entrega | Não entrega (e por quê) |
+| Delivery | Does not deliver (and why) |
 |---|---|
-| **D3** — instalar um módulo na instância cria as tabelas dele na hora | A provisionadora de um módulo concreto: nenhum módulo com tabelas está na `main`. O primeiro (financeiro/comanda) escreve o próprio corpo depois |
-| **D6** — reaplicar nas atualizações é explícito, e falha alto | Tela de instalação: sem módulo real, seria uma lista vazia — não se anuncia o que não existe (doutrina, nº 11). A tela chega com o primeiro módulo |
-| O registro de quais módulos estão instalados | D7 e D8 (compilar sem tabelas; LGPD/export/varreduras) — onda 3 |
+| **D3** — installing a module on the instance creates its tables instantly | The provisioner of a concrete module: no module with tables is in `main`. The first (financial/command) writes his own body afterwards |
+| **D6** — reapplying on updates is explicit, and fails high | Installation screen: without a real module, it would be an empty list — what does not exist is not announced (doctrine, nº 11). The screen arrives with the first module |
+| The record of which modules are installed | D7 and D8 (compile without tables; LGPD/export/scans) — wave 3 |
 
-**O consumidor real** é o financeiro, com seis PRs esperando. Enquanto ele não entra, o mecanismo
-é provado ponta a ponta por um **módulo de teste que só existe na bateria de invariantes** — nunca
-no `baseline.sql`, nunca no banco de um cliente.
+**The real consumer** is the financial one, with six PRs waiting. Until it enters, the mechanism
+is tested end-to-end by a **test module that only exists in the battery of invariants** — never
+at `baseline.sql`, never at a customer's bank.
 
-## As peças
+## The pieces
 
-### 1. `public.modulos_instalados` — o registro da instância
+### 1. `public.modulos_instalados` — the instance registration
 
-Uma linha por módulo instalado: nome, estado (`ativo` | `suspenso`), quem instalou e quando, a
-última reaplicação e o motivo de uma suspensão. Sem `organization_id`: o corte é por **instalação**
-(ADR-0002, D3 — decisão do dono). Fechada a `anon` e `authenticated`.
+One line per installed module: name, status (`ativo` | `suspenso`), who installed it and when, the
+last reapplication and the reason for a suspension. Without `organization_id`: the cut is by **installation**
+(ADR-0002, D3 — owner's decision). Closed at `anon` and `authenticated`.
 
-### 2. `public.fn_modulo_instalar(p_actor, p_operation, p_modulo)` — a porta de instalação
+### 2. `public.fn_modulo_instalar(p_actor, p_operation, p_modulo)` — the installation port
 
-`security definer`, executável só por `service_role`, busca de schema fixa. Na ordem:
+`security definer`, executable only by `service_role`, fixed schema search. In order:
 
-1. confere no banco que o ator administra a instalação (a mesma conferência das extensões);
-2. aceita só nome de módulo em forma de slug, e só se a provisionadora dele **existe** — a lista de
-   módulos disponíveis é o conjunto de funções `fn_<modulo>_provisionar()` entregues pela tripla
-   migration + baseline + MANIFEST. Não há segunda lista para divergir;
-3. toma a trava que coordena com a atualização do núcleo (a mesma das extensões) e confere o
-   ator de novo depois dela;
-4. se a chave já tem recibo, devolve o mesmo recibo com `applied_now=false` — e com outro módulo,
-   `extension_idempotency_conflict`. Só então confere que a provisionadora existe
-   (`extension_module_unknown`) e recusa se uma atualização do núcleo estiver em curso;
-5. chama a provisionadora pelo nome montado com `%I` — o nome só chega aqui depois do passo 2;
-6. registra o módulo como `ativo` e grava o recibo **no mesmo livro das extensões**
-   (`extension_operations`, tipo novo `module_install`, recibo de plataforma);
-7. emite `pg_notify('pgrst', 'reload schema')`. Tabela criada em tempo de execução é invisível à
-   API até o PostgREST recarregar o schema: sem este passo o módulo estaria instalado e o app
-   receberia 404 ao consultá-lo — "instalar e usar, sem espera" seria falso.
+1. checks the bank where the actor manages the installation (the same check as the extensions);
+2. only accepts module names in the form of a slug, and only if their provisioner **exists** — the list of
+   available modules is the set of `fn_<modulo>_provisionar()` functions delivered by the triple
+   migration + baseline + MANIFEST. There is no second list to diverge from;
+3. takes the lock that coordinates with the core update (the same as the extensions) and checks the
+   actor again after her;
+4. if the key already has a receipt, return the same receipt with `applied_now=false` — and with another module,
+   `extension_idempotency_conflict`. Only then does it check that the provisioner exists
+   (`extension_module_unknown`) and refuses if a core update is in progress;
+5. calls the provisioner by the name created with `%I` — the name only arrives here after step 2;
+6. registers the module as `ativo` and saves the receipt **in the same book as the extensions**
+   (`extension_operations`, new type `module_install`, platform receipt);
+7. emits `pg_notify('pgrst', 'reload schema')`. Table created at run time is invisible to
+   API until PostgREST reloads the schema: without this step the module would be installed and the app
+   would get 404 when querying it — "install and use, no waiting" would be false.
 
-### 3. A reaplicação nas atualizações — dois comandos, de propósito
+### 3. Reapplying updates — two commands, on purpose
 
-O kit aplica o `baseline.sql` **sem transação única** (`psql -f`, medido em `_common.sh`), e trata
-como falha toda linha `ERROR` que não esteja na lista de erros benignos (`already exists` e afins).
-Isso decide o desenho:
+The kit applies `baseline.sql` **no single transaction** (`psql -f`, measured in `_common.sh`), and handles
+as every line `ERROR` that is not in the list of benign errors (`already exists` and the like) fails.
+This decides the design:
 
-- **Comando A** — para cada módulo instalado, chama a provisionadora dentro de um bloco que
-  captura a falha, marca o módulo `suspenso` com a mensagem original, e **não relança**. Como o
-  comando se confirma sozinho, a marca de suspensão **persiste**.
-- **Comando B** — se há módulo suspenso, levanta um `ERROR` com texto próprio, que não casa com
-  nenhum erro benigno. O `update.sh` já coleta esse tipo de linha e avisa o operador: a
-  atualização **não diz que deu certo**.
+- **Command A** — for each installed module, calls the provisioner within a block that
+  captures the failure, marks the module `suspenso` with the original message, and **does not relaunch**. How the
+  command confirms itself, the suspension mark **persists**.
+- **Command B** — if there is a suspended module, raises a `ERROR` with its own text, which does not match
+  no benign errors. `update.sh` already collects this type of line and notifies the operator:
+  update **doesn't say it worked**.
 
-Se fosse um comando só, relançar o erro desfaria a marca de suspensão junto; e não relançar
-deixaria o kit dizer "banco atualizado". Dois comandos resolvem as duas coisas sem mexer no kit.
+If it were just one command, relaunching the error would undo the suspension tag along with it; and not relaunch
+would let the kit say "upgraded seat". Two commands solve both things without touching the kit.
 
-**Disputa de trava não suspende.** Se a provisionadora falha por `deadlock detected`,
+**Lock dispute does not suspend.** If the provisioner fails for `deadlock detected`,
 `could not serialize access` ou `could not obtain lock` — o app no ar disputando a tabela —, o
-comando A relança em vez de marcar. A passada inteira se desfaz, e o texto do Postgres é
-exatamente o que o `_common.sh` reconhece como disputa: o kit aplica de novo. Suspender ali
-tiraria do ar um módulo que só precisava esperar.
+command A relaunches instead of marking. The entire stride falls apart, and the Postgres text is
+exactly what `_common.sh` recognizes as a dispute: the kit applies again. Suspend there
+it would take down a module that just needed to wait.
 
-Consequência que vale registrar: uma provisionadora que falhe com `already exists` — a mensagem
-que o kit engole — **deixa de ser engolida**, porque o comando B troca o texto.
+Consequence worth noting: a provisioner that fails with `already exists` — the message
+that the kit swallows — **no longer swallows**, because command B changes the text.
 
 ## Prova
 
-Invariantes em **arquivos novos** (`tests/invariants/` é congelado para edição):
+Invariants in **new files** (`tests/invariants/` is frozen for editing):
 
-Em `tests/invariants/modulo-instalado.test.ts`:
+At `tests/invariants/modulo-instalado.test.ts`:
 
-- instalar: recusa quem não administra a instalação; recusa módulo sem provisionadora; é
-  idempotente pela chave; é recusado durante atualização do núcleo; cria a tabela do módulo de
-  teste com RLS, isolamento por organização e sem `anon`; e o PostgREST recebe `reload schema`
-  (medido por `LISTEN pgrst` numa segunda conexão). O molde da onda 1 não se aplica a um módulo
-  de mentira — ele espera a provisionadora no baseline —, então as propriedades são medidas direto;
-- reaplicar: módulo cuja provisionadora falha fica `suspenso` **e** o comando B levanta um erro que
-  não casa com a lista de benignos do kit — medido contra a própria expressão do `_common.sh`,
-  lida do arquivo; disputa de trava relança sem suspender; provisionadora que sumiu suspende;
-  consertada, a próxima reaplicação reativa;
-- superfície: `fn_modulo_instalar` fora de `public`, `anon` e `authenticated`; o registro fechado.
+- install: refuses anyone who does not manage the installation; refuses module without provisioner; and
+idempotent by key; is refused during core update; creates the module table
+test with RLS, isolation by organization and without `anon`; and PostgREST receives `reload schema`
+(measured by `LISTEN pgrst` on a second connection). Wave 1 template does not apply to a module
+fake — it waits for the provisioner in the baseline —, so the properties are measured directly;
+- reapply: module whose provisioner fails becomes `suspenso` **and** command B raises an error that
+does not match the list of benign items in the kit — measured against `_common.sh`'s own expression,
+read from file; lock dispute relaunches without suspending; provisioner who disappeared suspends;
+fixed, next reapplication reactivates;
+- surface: `fn_modulo_instalar` outside of `public`, `anon` and `authenticated`; the record closed.
 
-Em `tests/invariants/modulo-suspenso-o-kit-reporta.test.ts`, o caminho do operador: as duas linhas
-do rodapé, lidas do `baseline.sql`, aplicadas com `psql -q -f` sem `ON_ERROR_STOP` (como o
-`reaplicar_baseline` faz) e filtradas pela expressão do kit. Módulo são → nada acusado; módulo
-quebrado com `already exists` → uma linha acusada, nomeando o módulo, e a suspensão persiste.
+In `tests/invariants/modulo-suspenso-o-kit-reporta.test.ts`, the operator path: the two lines
+footer, read from `baseline.sql`, applied with `psql -q -f` without `ON_ERROR_STOP` (like
+`reaplicar_baseline` does) and filtered by the kit expression. Sane module → nothing accused; module
+broken with `already exists` → an accused line, naming the module, and the suspension persists.
 
-**Não medido:** o `update.sh` inteiro numa VPS com um módulo suspenso (a tela de atualização, o
-`status` do run). O que está provado é a entrada dele — a linha que o filtro acusa.
+**Not measured:** the entire `update.sh` on a VPS with a suspended module (the update screen, the
+`status` do run). What is proven is his input — the line that the filter detects.
 
-`pnpm test:db` local antes de abrir; sabotagem com contagem prevista antes, e commit antes dela.
+`pnpm test:db` location before opening; sabotage with predicted count before, and commit before it.

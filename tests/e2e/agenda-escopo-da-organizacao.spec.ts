@@ -4,12 +4,11 @@ import * as path from "node:path";
 
 import { test, expect } from "./helpers/test";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const root = path.resolve(__dirname, "../..");
 
-// Login + duas travessias da Agenda + troca de organização.
 test.describe.configure({ timeout: 150_000 });
 
-interface DuasOrgs {
+interface twoOrgs {
   org_a_id: string;
   org_b_id: string;
   org_b_nome: string;
@@ -17,79 +16,74 @@ interface DuasOrgs {
   tipo_b: { slug: string; nome: string; id: string };
 }
 
-interface Creds {
+interface credentials {
   password: string;
   users: Record<string, { email: string } | undefined>;
-  duas_orgs?: DuasOrgs;
+  duas_orgs?: twoOrgs;
 }
 
-function lerCreds(): Creds {
-  const p = path.join(RAIZ, ".e2e-creds.json");
+function readcredentials(): credentials {
+  const p = path.join(root, ".e2e-creds.json");
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
-  let c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
+  let c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   if (!c.duas_orgs) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-duas-organizacoes.ts"], { stdio: "inherit" });
-    c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
+    c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   }
   if (!c.duas_orgs) throw new Error("o seed rodou e não gravou o bloco `duas_orgs`");
   return c;
 }
 
-async function entrar(page: import("@playwright/test").Page, creds: Creds) {
-  // `manager` pelo mesmo motivo das specs irmãs: o `admin` do seed tem TOTP, e a
-  // tela de 2FA não é o assunto aqui.
-  const usuario = creds.users.manager;
-  if (!usuario) throw new Error(".e2e-creds.json sem o usuário `manager`");
+async function signIn(page: import("@playwright/test").Page, credentialsLocal1: credentials) {
+  const user = credentialsLocal1.users.manager;
+  if (!user) throw new Error(".e2e-creds.json sem o usuário `manager`");
   await page.goto("/login");
-  await page.getByLabel(/e-?mail/i).fill(usuario.email);
-  await page.getByLabel(/senha/i).fill(creds.password);
+  await page.getByLabel(/e-?mail/i).fill(user.email);
+  await page.getByLabel(/senha/i).fill(credentialsLocal1.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
-/** Os nomes dos chips de tipo, como quem olha a tela os leria. */
-async function tiposOferecidos(page: import("@playwright/test").Page): Promise<string[]> {
+async function typesoffered(page: import("@playwright/test").Page): Promise<string[]> {
   await page.goto("/app/agenda");
   await page.getByRole("button", { name: /Novo agendamento/i }).click();
-  const lista = page.getByTestId("tipos-de-agendamento");
-  await expect(lista, "o painel de marcação não ofereceu tipo nenhum").toBeVisible({ timeout: 20_000 });
-  const textos = await lista.getByRole("button").allInnerTexts();
+  const list = page.getByTestId("tipos-de-agendamento");
+  await expect(list, "o painel de marcação não ofereceu tipo nenhum").toBeVisible({ timeout: 20_000 });
+  const texts = await list.getByRole("button").allInnerTexts();
   await page.keyboard.press("Escape");
-  await expect(lista).toBeHidden({ timeout: 10_000 });
-  // O chip é "Nome" + a duração colada ("Consulta E2E 30min"). O nome é a
-  // primeira linha; o `replace` tira o sufixo de duração quando não há quebra.
-  return textos.map((t) => t.split("\n")[0]!.replace(/\d+\s*min$/i, "").trim());
+  await expect(list).toBeHidden({ timeout: 10_000 });
+  return texts.map((t) => t.split("\n")[0]!.replace(/\d+\s*min$/i, "").trim());
 }
 
-async function trocarPara(page: import("@playwright/test").Page, orgId: string, nome: string) {
+async function switchTo(page: import("@playwright/test").Page, orgId: string, name: string) {
   await page.getByTestId("tenant-switcher").click();
   await page.getByTestId(`tenant-switcher-item-${orgId}`).click();
-  if (nome) {
-    const seletor = page.getByTestId("tenant-switcher");
-    await expect(seletor, `a troca para "${nome}" não terminou`).toBeEnabled({ timeout: 60_000 });
-    await expect(seletor, `a troca para "${nome}" não pegou`).toContainText(nome, { timeout: 20_000 });
+  if (name) {
+    const selector = page.getByTestId("tenant-switcher");
+    await expect(selector, `a troca para "${name}" não terminou`).toBeEnabled({ timeout: 60_000 });
+    await expect(selector, `a troca para "${name}" não pegou`).toContainText(name, { timeout: 20_000 });
   }
 }
 
-test("membro de duas organizações vê na Agenda só os tipos da organização ativa", async ({ page }) => {
-  const creds = lerCreds();
-  const d = creds.duas_orgs as DuasOrgs;
-  await entrar(page, creds);
+test("member of two organizations sees only the types of the active organization in the Agenda", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  const d = credentialsLocal1.duas_orgs as twoOrgs;
+  await signIn(page, credentialsLocal1);
 
-  await trocarPara(page, d.org_a_id, "");
-  const naOrgA = await tiposOferecidos(page);
-  expect(naOrgA, `a Agenda da org A não ofereceu "${d.tipo_a.nome}"`).toContain(d.tipo_a.nome);
+  await switchTo(page, d.org_a_id, "");
+  const naorg = await typesoffered(page);
+  expect(naorg, `a Agenda da org A não ofereceu "${d.tipo_a.nome}"`).toContain(d.tipo_a.nome);
   expect(
-    naOrgA,
+    naorg,
     `a Agenda da org A ofereceu "${d.tipo_b.nome}", que é da OUTRA organização — ` +
       "é exatamente o defeito da v1.7.0: a consulta confiava na RLS, que é piso e não escopo.",
   ).not.toContain(d.tipo_b.nome);
 
-  await trocarPara(page, d.org_b_id, d.org_b_nome);
-  const naOrgB = await tiposOferecidos(page);
-  expect(naOrgB, `troquei para a org B e "${d.tipo_b.nome}" não apareceu`).toContain(d.tipo_b.nome);
+  await switchTo(page, d.org_b_id, d.org_b_nome);
+  const naorgB = await typesoffered(page);
+  expect(naorgB, `troquei para a org B e "${d.tipo_b.nome}" não apareceu`).toContain(d.tipo_b.nome);
   expect(
-    naOrgB,
+    naorgB,
     `a Agenda da org B ofereceu "${d.tipo_a.nome}", que ficou para trás na troca`,
   ).not.toContain(d.tipo_a.nome);
 

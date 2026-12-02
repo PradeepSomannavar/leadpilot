@@ -7,9 +7,9 @@ import { describe, expect, it } from "vitest";
 import { EXTENSION_PERMISSIONS } from "@/lib/extensions/capacidades";
 import { nomeDaPorta } from "@/lib/extensions/portas-legiveis";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 
-const ARQUIVOS = [
+const FILES = [
   "components/extensions/ExtensionCatalog.tsx",
   "components/extensions/ExtensionGuide.tsx",
   "components/extensions/InstalledExtensionCard.tsx",
@@ -17,60 +17,60 @@ const ARQUIVOS = [
   "components/shell/NavHub.tsx",
 ];
 
-const NOMES = EXTENSION_PERMISSIONS.map(nomeDaPorta);
+const NAMES = EXTENSION_PERMISSIONS.map(nomeDaPorta);
 
-/** Todo texto de string literal, template e texto solto de JSX do arquivo. */
-function textosLiterais(caminho: string): string[] {
-  const origem = ts.createSourceFile(
-    caminho,
-    readFileSync(caminho, "utf8"),
+
+function textsLiterals(path: string): string[] {
+  const origin = ts.createSourceFile(
+    path,
+    readFileSync(path, "utf8"),
     ts.ScriptTarget.Latest,
     true,
     ts.ScriptKind.TSX,
   );
   const achados: string[] = [];
-  const visitar = (no: ts.Node) => {
-    if (ts.isStringLiteral(no) || ts.isNoSubstitutionTemplateLiteral(no)) achados.push(no.text);
-    else if (ts.isTemplateExpression(no)) {
-      achados.push(no.head.text, ...no.templateSpans.map((s) => s.literal.text));
-    } else if (ts.isJsxText(no)) achados.push(no.text);
-    ts.forEachChild(no, visitar);
+  const visitar = (inValue: ts.Node) => {
+    if (ts.isStringLiteral(inValue) || ts.isNoSubstitutionTemplateLiteral(inValue)) achados.push(inValue.text);
+    else if (ts.isTemplateExpression(inValue)) {
+      achados.push(inValue.head.text, ...inValue.templateSpans.map((s) => s.literal.text));
+    } else if (ts.isJsxText(inValue)) achados.push(inValue.text);
+    ts.forEachChild(inValue, visitar);
   };
-  ts.forEachChild(origem, visitar);
+  ts.forEachChild(origin, visitar);
   return achados;
 }
 
-function afirmaPorta(texto: string): boolean {
-  return NOMES.some((nome) => texto.includes(`Abre ${nome}`));
+function statesPort(text: string): boolean {
+  return NAMES.some((name) => text.includes(`Abre ${name}`));
 }
 
-describe("a tela não afirma porta fixa", () => {
-  it.each(ARQUIVOS)("%s não nomeia uma porta em texto literal", (relativo) => {
-    const suspeitos = textosLiterais(join(RAIZ, relativo)).filter(afirmaPorta);
+describe("the screen does not state fixed port", () => {
+  it.each(FILES)("%s does not name a port in literal text", (relativo) => {
+    const suspeitos = textsLiterals(join(ROOT, relativo)).filter(statesPort);
     expect(
       suspeitos,
       "a frase da porta sai de portasLegiveis(), nunca de literal na tela",
     ).toEqual([]);
   });
 
-  it("controle positivo: a sonda ENXERGA a frase quando ela é um literal", () => {
-    // Sem isto, um extrator quebrado devolveria zero em tudo e o arquivo ficaria verde sem medir.
-    const caminho = join(RAIZ, "tests", "unit", "__sonda-porta-fixa.tsx");
-    writeFileSync(caminho, `export const x = t("Abre ${NOMES[0]}; não lê seus dados.");\n`);
+  it("positive control: the probe SEES the sentence when it is a literal", () => {
+
+    const path = join(ROOT, "tests", "unit", "__sonda-porta-fixa.tsx");
+    writeFileSync(path, `export const x = t("Abre ${NAMES[0]}; não lê seus dados.");\n`);
     try {
-      expect(textosLiterais(caminho).filter(afirmaPorta).length).toBeGreaterThan(0);
+      expect(textsLiterals(path).filter(statesPort).length).toBeGreaterThan(0);
     } finally {
-      rmSync(caminho, { force: true });
+      rmSync(path, { force: true });
     }
   });
 
-  it("controle negativo: comentário que cita a frase NÃO é acusado", () => {
-    const caminho = join(RAIZ, "tests", "unit", "__sonda-comentario.tsx");
-    writeFileSync(caminho, `// antes dizia "Abre ${NOMES[0]}" e virou portasLegiveis()\nexport const y = 1;\n`);
+  it("negative control: comment that mentions the phrase NOT accused", () => {
+    const path = join(ROOT, "tests", "unit", "__sonda-comentario.tsx");
+    writeFileSync(path, `// antes dizia "Abre ${NAMES[0]}" e virou portasLegiveis()\nexport const y = 1;\n`);
     try {
-      expect(textosLiterais(caminho).filter(afirmaPorta)).toEqual([]);
+      expect(textsLiterals(path).filter(statesPort)).toEqual([]);
     } finally {
-      rmSync(caminho, { force: true });
+      rmSync(path, { force: true });
     }
   });
 });

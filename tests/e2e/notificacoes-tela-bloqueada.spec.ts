@@ -4,15 +4,14 @@ import * as path from "node:path";
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 import { expect, test, type Page } from "./helpers/test";
 
-const EVIDENCIA = path.join(process.cwd(), "evidence/notificacoes-tela-bloqueada");
+const EVIDENCE = path.join(process.cwd(), "evidence/notificacoes-tela-bloqueada");
 
-async function captura(page: Page, nome: string): Promise<void> {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
+async function capture(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`), fullPage: true });
 }
 
-/** `agent` não tem TOTP no seed: o login simples chega a /app (ver a spec irmã). */
-async function loginComoAtendente(page: Page): Promise<void> {
+async function loginHowAttendant(page: Page): Promise<void> {
   const creds = lerCreds();
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.agent!.email);
@@ -21,15 +20,15 @@ async function loginComoAtendente(page: Page): Promise<void> {
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-test.describe("Notificações — o que aparece com o celular bloqueado", () => {
+test.describe("Notifications — what appears when your phone is locked", () => {
   test.describe.configure({ timeout: 120_000 });
 
-  test("o admin vê o padrão, escolhe esconder tudo e a escolha fica gravada", async ({ page }) => {
+  test("the admin sees the pattern, chooses to hide everything and the choice is recorded", async ({ page }) => {
     await loginComoAdmin(page, lerCreds());
     await page.goto("/app/settings/notifications");
 
-    const secao = page.getByTestId("tela-bloqueada");
-    await expect(secao).toBeVisible();
+    const section = page.getByTestId("tela-bloqueada");
+    await expect(section).toBeVisible();
     try {
       await expect(page.getByTestId("tela-bloqueada-nome")).toBeChecked();
       await expect(page.getByTestId("tela-bloqueada-oculto")).toBeEnabled();
@@ -39,7 +38,7 @@ test.describe("Notificações — o que aparece com o celular bloqueado", () => 
 
       await page.reload();
       await expect(page.getByTestId("tela-bloqueada-oculto")).toBeChecked();
-      await captura(page, "01-admin-escolheu-esconder-tudo");
+      await capture(page, "01-admin-escolheu-esconder-tudo");
     } finally {
       await page.goto("/app/settings/notifications");
       const padrao = page.getByTestId("tela-bloqueada-nome");
@@ -50,15 +49,15 @@ test.describe("Notificações — o que aparece com o celular bloqueado", () => 
     }
   });
 
-  test("quem não é admin vê a escolha em vigor e não muda", async ({ page }) => {
-    await loginComoAtendente(page);
+  test("anyone who is not an admin sees the choice in effect and does not change", async ({ page }) => {
+    await loginHowAttendant(page);
     await page.goto("/app/settings/notifications");
 
     await expect(page.getByTestId("tela-bloqueada")).toBeVisible();
-    for (const opcao of ["oculto", "nome", "nome_e_previa"]) {
-      await expect(page.getByTestId(`tela-bloqueada-${opcao}`)).toBeDisabled();
+    for (const option of ["oculto", "nome", "nome_e_previa"]) {
+      await expect(page.getByTestId(`tela-bloqueada-${option}`)).toBeDisabled();
     }
     await expect(page.getByText("An administrator decides.")).toBeVisible();
-    await captura(page, "02-atendente-so-le");
+    await capture(page, "02-atendente-so-le");
   });
 });

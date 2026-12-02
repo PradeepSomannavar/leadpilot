@@ -3,49 +3,49 @@ import { describe, expect, it } from "vitest";
 import { recusaDeCapacidadeParaOModelo } from "@/lib/mcp/recusa-para-o-modelo";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 
-/** Os termos que fizeram o modelo errar o sujeito da frase. */
-const VOCABULARIO_INTERNO = ["agent", "manager", "role", "insufficient", "requiresRole"];
 
-describe("recusa de capacidade — o texto que vai ao modelo", () => {
-  it("tem pelo menos uma capacidade apenasHumano para exercitar (guarda de vacuidade)", () => {
-    // Sem isto, o teste do ramo `apenasHumano` passaria por ausência de dado.
+const VOCABULARY_INTERNAL = ["agent", "manager", "role", "insufficient", "requiresRole"];
+
+describe("denial of capacity — the text that goes into the template", () => {
+  it("has at least one Human-only ability to exercise (vacuity guard)", () => {
+
     expect(TOOL_CATALOG.filter((t) => t.apenasHumano).length).toBeGreaterThan(0);
   });
 
-  it("não entrega ao modelo os termos que ele repetiu errado", () => {
+  it("does not give the model the terms that he repeated wrongly", () => {
     const vazamentos: string[] = [];
     for (const tool of TOOL_CATALOG) {
-      const texto = recusaDeCapacidadeParaOModelo(tool.name);
-      for (const termo of VOCABULARIO_INTERNO) {
-        // As aspas do próprio texto ("não cite `agent`") são a instrução de NÃO
-        // usar — o que se caça é o termo solto, afirmando algo.
-        const solto = new RegExp(`(?<!")\\b${termo}\\b(?!")`, "i");
-        if (solto.test(texto)) vazamentos.push(`${tool.name}: "${termo}"`);
+      const text = recusaDeCapacidadeParaOModelo(tool.name);
+      for (const term of VOCABULARY_INTERNAL) {
+
+
+        const loose = new RegExp(`(?<!")\\b${term}\\b(?!")`, "i");
+        if (loose.test(text)) vazamentos.push(`${tool.name}: "${term}"`);
       }
     }
     expect(vazamentos).toEqual([]);
   });
 
-  it("capacidade operada por pessoa diz que É por pessoa, e oferece caminho", () => {
-    const humana = TOOL_CATALOG.find((t) => t.apenasHumano)!;
-    const texto = recusaDeCapacidadeParaOModelo(humana.name);
-    expect(texto).toMatch(/This action \(«start a conversation with a new customer and send a message»\) is carried out by a PERSON on the team with manager access — you don't execute it\./i);
-    // "não conseguiu" sem próximo passo é beco — o invariante 5 pede a saída.
-    expect(texto).toMatch(/"agent", "manager", "role" or "permission", and offer for someone on the team to do it\./i);
-    // E a instrução tem que dizer que a culpa não é de quem está falando.
-    expect(texto).toMatch(/não é falha sua/i);
+  it("capacity operated per person says it is per person, and offers way", () => {
+    const human = TOOL_CATALOG.find((t) => t.apenasHumano)!;
+    const text = recusaDeCapacidadeParaOModelo(human.name);
+    expect(text).toMatch(/This action \(«start a conversation with a new customer and send a message»\) is carried out by a PERSON on the team with manager access — you don't execute it\./i);
+
+    expect(text).toMatch(/"agent", "manager", "role" or "permission", and offer for someone on the team to do it\./i);
+
+    expect(text).toMatch(/não é falha sua/i);
   });
 
-  it("capacidade inalcançável por ACIDENTE não promete que um gestor resolve", () => {
+  it("unattainable capacity by ACCIDENT does not promise that a manager will solve", () => {
     const acidental = recusaDeCapacidadeParaOModelo("crm_capacidade_inexistente");
     expect(acidental).toMatch(/This is a limitation of the system's configuration, not a problem with whoever is talking to you\./i);
     expect(acidental).not.toMatch(/ofereça que alguém do time faça/i);
     expect(acidental).toMatch(/"agent", "manager", "role" or "permission", and point the person to whoever looks after the system\./i);
   });
 
-  it("usa o rótulo em português da capacidade, não o identificador técnico", () => {
-    const texto = recusaDeCapacidadeParaOModelo("crm_create_stage");
-    expect(texto).toContain("criar etapa no funil");
-    expect(texto).not.toContain("crm_create_stage");
+  it("uses the Portuguese label of the capacity, not the technical identifier", () => {
+    const text = recusaDeCapacidadeParaOModelo("crm_create_stage");
+    expect(text).toContain("criar etapa no funil");
+    expect(text).not.toContain("crm_create_stage");
   });
 });

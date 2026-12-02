@@ -9,103 +9,103 @@ import {
   podeVerTextoRetido,
 } from "./texto-retido";
 
-const comPerfis = (perfis: unknown) => ({ [CHAVE_DO_TEXTO_RETIDO]: { perfis } });
+const withProfiles = (profiles: unknown) => ({ [CHAVE_DO_TEXTO_RETIDO]: { perfis: profiles } });
 
-describe("perfis autorizados — começa vazio", () => {
-  it("sem bloco em settings, ninguém vê — nem admin", () => {
+describe("perfis autorizados — começthe vazio", () => {
+  it("without bloco in settings, ninguém vê — nem admin", () => {
     expect(perfisDoTextoRetido({})).toEqual([]);
     expect(perfisDoTextoRetido(null)).toEqual([]);
     expect(perfisDoTextoRetido(undefined)).toEqual([]);
     expect(podeVerTextoRetido({}, "admin")).toBe(false);
   });
 
-  it("bloco vazio e formatos errados negam, em vez de estourar", () => {
+  it("bloco vazio and formatos errados negam, in vez of estourar", () => {
     expect(perfisDoTextoRetido({ [CHAVE_DO_TEXTO_RETIDO]: {} })).toEqual([]);
     expect(perfisDoTextoRetido({ [CHAVE_DO_TEXTO_RETIDO]: "admin" })).toEqual([]);
-    expect(perfisDoTextoRetido(comPerfis("admin"))).toEqual([]);
-    expect(perfisDoTextoRetido(comPerfis([null, 7, {}]))).toEqual([]);
+    expect(perfisDoTextoRetido(withProfiles("admin"))).toEqual([]);
+    expect(perfisDoTextoRetido(withProfiles([null, 7, {}]))).toEqual([]);
     expect(perfisDoTextoRetido("texto")).toEqual([]);
   });
 
-  it("papel desconhecido e `ai_operator` são descartados na leitura", () => {
-    expect(perfisDoTextoRetido(comPerfis(["admin", "super_admin", "ai_operator"]))).toEqual([
+  it("role unknown and `ai_operator` sãthe descartados in the reading", () => {
+    expect(perfisDoTextoRetido(withProfiles(["admin", "super_admin", "ai_operator"]))).toEqual([
       "admin",
     ]);
   });
 });
 
-describe("perfis autorizados — por organização", () => {
-  it("a lista de uma organização não vale para a outra", () => {
-    const orgA = comPerfis(["manager"]);
-    const orgB = comPerfis([]);
+describe("perfis autorizados — by organizaçãthe", () => {
+  it("the lista of the organizaçãthe nãthe counts for the outra", () => {
+    const orgA = withProfiles(["manager"]);
+    const orgB = withProfiles([]);
 
     expect(podeVerTextoRetido(orgA, "manager")).toBe(true);
     expect(podeVerTextoRetido(orgB, "manager")).toBe(false);
   });
 
-  it("lê só os perfis marcados, na ordem em que foram gravados", () => {
-    expect(perfisDoTextoRetido(comPerfis(["admin", "manager"]))).toEqual(["admin", "manager"]);
+  it("lê só the perfis marcados, in the ordem in that foram gravados", () => {
+    expect(perfisDoTextoRetido(withProfiles(["admin", "manager"]))).toEqual(["admin", "manager"]);
     expect(blocoDoTextoRetido(["manager"])).toEqual({ perfis: ["manager"] });
   });
 
-  it("os perfis oferecidos ao administrador são os papéis humanos", () => {
+  it("the perfis oferecidos to the administrator sãthe the papéis humanos", () => {
     expect([...PERFIS_AUTORIZAVEIS]).toEqual(["viewer", "agent", "manager", "admin"]);
   });
 
-  it("papel nulo nunca vê", () => {
-    expect(podeVerTextoRetido(comPerfis(["viewer"]), null)).toBe(false);
-    expect(podeVerTextoRetido(comPerfis(["viewer"]), undefined)).toBe(false);
+  it("role nulo NEVER vê", () => {
+    expect(podeVerTextoRetido(withProfiles(["viewer"]), null)).toBe(false);
+    expect(podeVerTextoRetido(withProfiles(["viewer"]), undefined)).toBe(false);
   });
 });
 
-describe("máscara do payload da conversa", () => {
-  const apagadaPeloContato = {
+describe("máscara of the payload of the conversation", () => {
+  const deletedByContact = {
     direction: "inbound",
     revoked_at: "2026-11-10T12:00:00.000Z",
     body: "texto fictício que o contato apagou",
     media_derived_text: null as string | null,
   };
 
-  it("apagada pelo contato: o corpo não sai e o sinal de texto retido fica", () => {
-    const mascarada = mascararTextoRetido(apagadaPeloContato, true);
-    expect(mascarada.body).toBeNull();
-    expect(mascarada.texto_retido).toBe(true);
-    expect(JSON.stringify(mascarada)).not.toContain("texto fictício");
+  it("apagada by the contact: the corpo nãthe leaves and the sinal of texto retido stays", () => {
+    const masked = mascararTextoRetido(deletedByContact, true);
+    expect(masked.body).toBeNull();
+    expect(masked.texto_retido).toBe(true);
+    expect(JSON.stringify(masked)).not.toContain("texto fictício");
   });
 
-  it("transcrição de mídia da apagada também não sai", () => {
-    const mascarada = mascararTextoRetido({
-      ...apagadaPeloContato,
+  it("transcriçãthe of míday of the apagada também nãthe leaves", () => {
+    const masked = mascararTextoRetido({
+      ...deletedByContact,
       body: null,
       media_derived_text: "áudio transcrito fictício",
     }, true);
-    expect(mascarada.media_derived_text).toBeNull();
-    // A rota revela o CORPO, não a transcrição: prometer o botão aqui era
-    // prometer um clique que sempre responde "Texto não disponível".
-    expect(mascarada.texto_retido).toBeUndefined();
+    expect(masked.media_derived_text).toBeNull();
+
+
+    expect(masked.texto_retido).toBeUndefined();
   });
 
-  it("porta DESLIGADA (lista vazia): mascara igual e NÃO promete botão", () => {
-    const mascarada = mascararTextoRetido(apagadaPeloContato, false);
-    expect(mascarada.body).toBeNull();
-    expect(mascarada.texto_retido).toBeUndefined();
-    expect(JSON.stringify(mascarada)).not.toContain("texto fictício");
+  it("porta DESLIGADA (lista vazia): mascara igual and NÃthe promete botãthe", () => {
+    const masked = mascararTextoRetido(deletedByContact, false);
+    expect(masked.body).toBeNull();
+    expect(masked.texto_retido).toBeUndefined();
+    expect(JSON.stringify(masked)).not.toContain("texto fictício");
   });
 
-  it("sem corpo restante: mascara e NÃO promete botão", () => {
-    const mascarada = mascararTextoRetido({ ...apagadaPeloContato, body: "   " }, true);
-    expect(mascarada.body).toBeNull();
-    expect(mascarada.texto_retido).toBeUndefined();
+  it("without corpo restante: mascara and NÃthe promete botãthe", () => {
+    const masked = mascararTextoRetido({ ...deletedByContact, body: "   " }, true);
+    expect(masked.body).toBeNull();
+    expect(masked.texto_retido).toBeUndefined();
   });
 
-  it("apagada pelo ATENDENTE mantém o corpo (a régua do balão não muda)", () => {
-    const mascarada = mascararTextoRetido({ ...apagadaPeloContato, direction: "outbound" }, true);
-    expect(mascarada.body).toBe("texto fictício que o contato apagou");
-    expect(mascarada.texto_retido).toBeUndefined();
+  it("apagada by the ATENDENTE mantém the corpo (the régua of the balãthe nãthe muda)", () => {
+    const masked = mascararTextoRetido({ ...deletedByContact, direction: "outbound" }, true);
+    expect(masked.body).toBe("texto fictício que o contato apagou");
+    expect(masked.texto_retido).toBeUndefined();
   });
 
-  it("mensagem viva passa intacta", () => {
-    const viva = { direction: "inbound", revoked_at: null, body: "oi" };
-    expect(mascararTextoRetido(viva, true)).toEqual(viva);
+  it("message viva passes intacta", () => {
+    const live = { direction: "inbound", revoked_at: null, body: "oi" };
+    expect(mascararTextoRetido(live, true)).toEqual(live);
   });
 });

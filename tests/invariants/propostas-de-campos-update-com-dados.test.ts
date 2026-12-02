@@ -5,13 +5,13 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-/** Uma instalação que aplicou a 0772 pode já ter anonimizados com motivo legível. */
-describe("propostas: atualização sobre dados da migration original", () => {
-  it("corrige o motivo legado de contato já anonimizado sem exigir nova anonimização", () => {
+
+describe("proposals: update on original migration data", () => {
+  it("fixes legacy reason of already anonymized contact without requiring new anonymization", () => {
     const original = readFileSync(join(process.cwd(), "supabase/migrations/20261026140000_0772_fila_de_proposta_de_campos_do_negocio.sql"), "utf8");
-    const correcao = readFileSync(join(process.cwd(), "supabase/migrations/20261026190000_0797_propostas_de_campos_redigem_motivo_recusa.sql"), "utf8");
-    const legado = readFileSync(join(process.cwd(), "supabase/migrations/20261026191100_0807_propostas_de_campos_vinculo_e_legado.sql"), "utf8");
-    const saida = sql(`
+    const correction = readFileSync(join(process.cwd(), "supabase/migrations/20261026190000_0797_propostas_de_campos_redigem_motivo_recusa.sql"), "utf8");
+    const legacy = readFileSync(join(process.cwd(), "supabase/migrations/20261026191100_0807_propostas_de_campos_vinculo_e_legado.sql"), "utf8");
+    const output = sql(`
       begin;
       ${original}
       create temporary table prova_update_propostas (fase text, dados jsonb);
@@ -70,8 +70,8 @@ describe("propostas: atualização sobre dados da migration original", () => {
             where id in (direta,vinculada) and motivo_recusa is not null)
         ));
       end $prova$;
-      ${correcao}
-      ${legado}
+      ${correction}
+      ${legacy}
       insert into prova_update_propostas select 'depois', jsonb_build_object(
         'propostas_preservadas',(select count(*) from public.lead_field_proposals p
           where p.id in (a.direta,a.vinculada,a.vizinha,a.outra_org)),
@@ -91,9 +91,9 @@ describe("propostas: atualização sobre dados da migration original", () => {
       select jsonb_object_agg(fase,dados) from prova_update_propostas;
       rollback;
     `);
-    const linha = saida.split("\n").find((l) => l.startsWith("{"));
-    expect(linha, "a prova de atualização não produziu o retrato antes/depois").toBeDefined();
-    expect(JSON.parse(linha!)).toEqual({
+    const row = output.split("\n").find((l) => l.startsWith("{"));
+    expect(row, "a prova de atualização não produziu o retrato antes/depois").toBeDefined();
+    expect(JSON.parse(row!)).toEqual({
       antes: { anonimizado: true, motivos_legiveis: 2 },
       depois: {
         propostas_preservadas: 4, alvos_redigidos: 2, decisoes_preservadas: 2,

@@ -4,58 +4,58 @@ import { primeiroDoLado, proximoIrmao } from "./proximo-passo";
 import type { Passo } from "./tipos";
 
 const email = (id: string): Passo => ({ id, tipo: "email", assunto: "a", corpo: "b", mesmaConversa: false });
-const espera = (id: string): Passo => ({ id, tipo: "espera", diasUteis: 2 });
-const ramo = (id: string, sim: Passo[], nao: Passo[]): Passo => ({
+const wait = (id: string): Passo => ({ id, tipo: "espera", diasUteis: 2 });
+const branch = (id: string, yes: Passo[], not: Passo[]): Passo => ({
   id,
   tipo: "ramo",
   condicao: { tipo: "abriu", vezes: 1, dentroDeDias: 3 },
-  sim,
-  nao,
+  sim: yes,
+  nao: not,
 });
 
 describe("proximoIrmao", () => {
-  it("acha o próximo na raiz", () => {
-    const passos = [email("e1"), espera("s1"), email("e2")];
-    expect(proximoIrmao(passos, "e1")?.id).toBe("s1");
-    expect(proximoIrmao(passos, "s1")?.id).toBe("e2");
+  it("finds the next root step", () => {
+    const steps = [email("e1"), wait("s1"), email("e2")];
+    expect(proximoIrmao(steps, "e1")?.id).toBe("s1");
+    expect(proximoIrmao(steps, "s1")?.id).toBe("e2");
   });
 
-  it("fim da raiz devolve null", () => {
-    const passos = [email("e1")];
-    expect(proximoIrmao(passos, "e1")).toBeNull();
+  it("end of root returns null", () => {
+    const steps = [email("e1")];
+    expect(proximoIrmao(steps, "e1")).toBeNull();
   });
 
-  it("acha o próximo DENTRO do lado sim de um ramo", () => {
-    const passos = [ramo("r1", [email("sim1"), email("sim2")], [email("nao1")])];
-    expect(proximoIrmao(passos, "sim1")?.id).toBe("sim2");
+  it("finds the next step INSIDE a branch's yes side", () => {
+    const steps = [branch("r1", [email("sim1"), email("sim2")], [email("nao1")])];
+    expect(proximoIrmao(steps, "sim1")?.id).toBe("sim2");
   });
 
-  it("fim do lado sim NÃO cai no lado não — conclui (null)", () => {
-    const passos = [ramo("r1", [email("sim1")], [email("nao1")])];
-    expect(proximoIrmao(passos, "sim1")).toBeNull();
+  it("end of yes side does NOT enter no side: completes with null", () => {
+    const steps = [branch("r1", [email("sim1")], [email("nao1")])];
+    expect(proximoIrmao(steps, "sim1")).toBeNull();
   });
 
-  it("acha o próximo dentro de um ramo aninhado", () => {
-    const interno = ramo("r2", [email("aninhado")], []);
-    const passos = [ramo("r1", [interno], [])];
-    expect(proximoIrmao(passos, "aninhado")).toBeNull();
+  it("finds the next step inside a nested branch", () => {
+    const internal = branch("r2", [email("aninhado")], []);
+    const steps = [branch("r1", [internal], [])];
+    expect(proximoIrmao(steps, "aninhado")).toBeNull();
   });
 
-  it("id que não existe na árvore devolve undefined→null pelo chamador", () => {
-    const passos = [email("e1")];
-    expect(proximoIrmao(passos, "fantasma")).toBeNull();
+  it("nonexistent tree ID returns undefined, converted to null by the caller", () => {
+    const steps = [email("e1")];
+    expect(proximoIrmao(steps, "fantasma")).toBeNull();
   });
 });
 
 describe("primeiroDoLado", () => {
-  it("devolve o primeiro passo do lado escolhido", () => {
-    const r = ramo("r1", [email("sim1")], [espera("nao1")]) as Extract<Passo, { tipo: "ramo" }>;
+  it("returns the first step on the chosen side", () => {
+    const r = branch("r1", [email("sim1")], [wait("nao1")]) as Extract<Passo, { tipo: "ramo" }>;
     expect(primeiroDoLado(r, "sim")?.id).toBe("sim1");
     expect(primeiroDoLado(r, "nao")?.id).toBe("nao1");
   });
 
-  it("lado vazio devolve null", () => {
-    const r = ramo("r1", [], []) as Extract<Passo, { tipo: "ramo" }>;
+  it("empty side returns null", () => {
+    const r = branch("r1", [], []) as Extract<Passo, { tipo: "ramo" }>;
     expect(primeiroDoLado(r, "sim")).toBeNull();
   });
 });

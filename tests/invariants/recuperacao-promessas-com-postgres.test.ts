@@ -34,7 +34,7 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
-async function fonte(f: Awaited<ReturnType<typeof replyFixture>>, content: string, quantity = 1) {
+async function sourceLocal(f: Awaited<ReturnType<typeof replyFixture>>, content: string, quantity = 1) {
   const source = randomUUID(),
     version =
       (await pool.query("select active_kb_version_id from ai_agents where id=$1", [f.agent]))
@@ -60,14 +60,14 @@ async function fonte(f: Awaited<ReturnType<typeof replyFixture>>, content: strin
   return { source, version };
 }
 
-it("a busca real encontra acentos, limita a cinco e exclui fonte alheia, inativa ou versão antiga", async () => {
+it("the real search finds accents, limits it to five and excludes foreign source, inactive or old version", async () => {
   const own = await replyFixture(pool),
     other = await replyFixture(pool);
   const content =
     "Matrícula grátis no período anual de demonstração; cadastro antes da confirmação.";
-  const a = await fonte(own, content, 8),
-    b = await fonte(other, "Matrícula grátis SENTINELA ALHEIA");
-  const inactive = await fonte(own, "Matrícula grátis SENTINELA INATIVA");
+  const a = await sourceLocal(own, content, 8),
+    b = await sourceLocal(other, "Matrícula grátis SENTINELA ALHEIA");
+  const inactive = await sourceLocal(own, "Matrícula grátis SENTINELA INATIVA");
   await pool.query("update ai_knowledge_sources set is_active=false where id=$1", [
     inactive.source,
   ]);
@@ -82,22 +82,22 @@ it("a busca real encontra acentos, limita a cinco e exclui fonte alheia, inativa
     [own.org, a.source, oldVersion],
   );
   const results: Array<{ content: string; knowledge_source_id: string }> = [];
-  const recuperar = criarRecuperadorDeEvidencias(pool, {
+  const recover = criarRecuperadorDeEvidencias(pool, {
     tenantId: own.org,
     fontes: [a.source, b.source, inactive.source],
     registrar: (r) => results.push(...(r as { results: typeof results }).results),
     log: createLogger(),
   });
-  await recuperar("Temos matrícula grátis no período de demonstração");
+  await recover("Temos matrícula grátis no período de demonstração");
   expect(results).toHaveLength(5);
   expect(results.every((r) => r.knowledge_source_id === a.source && r.content === content)).toBe(
     true,
   );
 });
 
-it("o índice textual do baseline atende uma busca seletiva num acervo real", async () => {
+it("the textual index of the baseline serves a selective search in a real collection", async () => {
   const f = await replyFixture(pool);
-  const a = await fonte(
+  const a = await sourceLocal(
     f,
     "Texto sintético comum. " + "Material informativo comum. ".repeat(30),
     5000,
@@ -116,11 +116,11 @@ it("o índice textual do baseline atende uma busca seletiva num acervo real", as
   expect(JSON.stringify(plan.rows)).toContain("ai_chunks_content_pt_gin");
 });
 
-it("o turno recupera a oferta antes do revisor mesmo sem chamar search_knowledge", async () => {
+it("shift retrieves the offer before the reviewer even without calling search_knowledge", async () => {
   const f = await replyFixture(pool);
   const policy =
     "Matrícula grátis no período anual de demonstração; cadastro antes da confirmação.";
-  const kb = await fonte(f, policy);
+  const kb = await sourceLocal(f, policy);
   const agent = (await loadAgentVersionConfig(pool, f.org, f.agent, f.version))!;
   agent.knowledgeSourceIds = [kb.source];
   const knobs = turnKnobsFromEnv(

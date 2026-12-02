@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORIGINAL = { ...process.env };
 
-// Estes casos medem o leitor do ambiente. A credencial de uma instalação local
-// já configurada pela tela não pode transformar "sem chave" em teste falso.
+
+
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => ({
@@ -20,7 +20,7 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: async () => null,
 }));
 
-async function importarComEnv(vars: Record<string, string>) {
+async function importWithEnv(vars: Record<string, string>) {
   vi.resetModules();
   for (const [k, v] of Object.entries(vars)) process.env[k] = v;
   return import("@/lib/agenda/google/config");
@@ -36,99 +36,99 @@ afterEach(() => {
   vi.resetModules();
 });
 
-const COMPLETO = {
+const COMPLETE = {
   GOOGLE_CALENDAR_CLIENT_ID: "123.apps.googleusercontent.com",
   GOOGLE_CALENDAR_CLIENT_SECRET: "GOCSPX-segredo",
   NEXT_PUBLIC_APP_URL: "https://crm.exemplo",
 };
 
 describe("configuracaoDoAmbiente", () => {
-  it("devolve a configuração quando a instalação tem app OAuth", async () => {
-    const { configuracaoDoAmbiente } = await importarComEnv(COMPLETO);
-    expect(configuracaoDoAmbiente()).toEqual({
+  it("returns the configuration when the installation has an OAuth app", async () => {
+    const { configuracaoDoAmbiente: configurationOfEnvironment } = await importWithEnv(COMPLETE);
+    expect(configurationOfEnvironment()).toEqual({
       clientId: "123.apps.googleusercontent.com",
       clientSecret: "GOCSPX-segredo",
       redirectUri: "https://crm.exemplo/api/v1/agenda/google/callback",
     });
   });
 
-  it("devolve `null` — e NÃO lança — quando falta chave", async () => {
-    // Lançar aqui derrubaria a tela de Agenda inteira numa instalação que só
-    // não conectou o Google, que é o estado normal de um primeiro deploy.
-    const { configuracaoDoAmbiente } = await importarComEnv({
-      ...COMPLETO,
+  it("returns `null` — and DOES NOT launch — when key is missing", async () => {
+
+
+    const { configuracaoDoAmbiente: configurationOfEnvironment } = await importWithEnv({
+      ...COMPLETE,
       GOOGLE_CALENDAR_CLIENT_SECRET: "",
     });
-    expect(() => configuracaoDoAmbiente()).not.toThrow();
-    expect(configuracaoDoAmbiente()).toBeNull();
+    expect(() => configurationOfEnvironment()).not.toThrow();
+    expect(configurationOfEnvironment()).toBeNull();
   });
 
-  it("a URL pública vazia nem carrega o módulo — a garantia é do env.ts, não guarda daqui", async () => {
+  it("the empty public URL doesn't even load the module — the guarantee is from env.ts, don't save it from here", async () => {
     vi.resetModules();
     process.env.NEXT_PUBLIC_APP_URL = "";
     await expect(import("@/lib/env")).rejects.toThrow(/Invalid environment variables/);
   });
 
-  it("espaço em branco não conta como configurado", async () => {
-    // `install.sh` grava a chave declarada mesmo quando o operador não
-    // responde, então "vazio" chega como string — às vezes com espaço.
-    const { configuracaoDoAmbiente } = await importarComEnv({ ...COMPLETO, GOOGLE_CALENDAR_CLIENT_ID: "   " });
-    expect(configuracaoDoAmbiente()).toBeNull();
+  it("white space does not count as configured", async () => {
+
+
+    const { configuracaoDoAmbiente: configurationOfEnvironment } = await importWithEnv({ ...COMPLETE, GOOGLE_CALENDAR_CLIENT_ID: "   " });
+    expect(configurationOfEnvironment()).toBeNull();
   });
 });
 
 describe("enderecoDeRetorno", () => {
-  it("é UMA fonte só, e o consentimento e a troca do código usam ela", async () => {
-    const { enderecoDeRetorno, configuracaoDoAmbiente } = await importarComEnv(COMPLETO);
-    expect(configuracaoDoAmbiente()?.redirectUri).toBe(enderecoDeRetorno());
+  it("it is just ONE source, and consent and code exchange use it", async () => {
+    const { enderecoDeRetorno: addressOfReturn, configuracaoDoAmbiente: configurationOfEnvironment } = await importWithEnv(COMPLETE);
+    expect(configurationOfEnvironment()?.redirectUri).toBe(addressOfReturn());
   });
 
-  it("não produz barra dupla nem barra final", async () => {
-    const { enderecoDeRetorno } = await importarComEnv(COMPLETO);
-    expect(enderecoDeRetorno("https://crm.exemplo/")).toBe("https://crm.exemplo/api/v1/agenda/google/callback");
-    expect(enderecoDeRetorno("https://crm.exemplo///")).toBe("https://crm.exemplo/api/v1/agenda/google/callback");
-    expect(enderecoDeRetorno("https://crm.exemplo")).toBe("https://crm.exemplo/api/v1/agenda/google/callback");
+  it("does not produce double slash or trailing slash", async () => {
+    const { enderecoDeRetorno: addressOfReturn } = await importWithEnv(COMPLETE);
+    expect(addressOfReturn("https://crm.exemplo/")).toBe("https://crm.exemplo/api/v1/agenda/google/callback");
+    expect(addressOfReturn("https://crm.exemplo///")).toBe("https://crm.exemplo/api/v1/agenda/google/callback");
+    expect(addressOfReturn("https://crm.exemplo")).toBe("https://crm.exemplo/api/v1/agenda/google/callback");
   });
 
-  it("aceita a origem localhost do navegador no desenvolvimento local", async () => {
-    const { enderecoDeRetorno, origemLocalDoNavegador } = await importarComEnv({
-      ...COMPLETO,
+  it("accept browser localhost origin in local development", async () => {
+    const { enderecoDeRetorno: addressOfReturn, origemLocalDoNavegador: originLocalOfBrowser } = await importWithEnv({
+      ...COMPLETE,
       NEXT_PUBLIC_APP_URL: "http://192.168.0.21:3001",
     });
-    const origem = origemLocalDoNavegador("http://localhost:3001");
-    expect(origem).toBe("http://localhost:3001");
-    expect(enderecoDeRetorno(origem ?? undefined)).toBe("http://localhost:3001/api/v1/agenda/google/callback");
+    const origin = originLocalOfBrowser("http://localhost:3001");
+    expect(origin).toBe("http://localhost:3001");
+    expect(addressOfReturn(origin ?? undefined)).toBe("http://localhost:3001/api/v1/agenda/google/callback");
   });
 
-  it("não deixa host externo substituir a URL canônica", async () => {
-    const { origemLocalDoNavegador } = await importarComEnv(COMPLETO);
-    expect(origemLocalDoNavegador("https://nao-confiavel.exemplo")).toBeNull();
+  it("does not let external host replace the canonical URL", async () => {
+    const { origemLocalDoNavegador: originLocalOfBrowser } = await importWithEnv(COMPLETE);
+    expect(originLocalOfBrowser("https://nao-confiavel.exemplo")).toBeNull();
   });
 
-  it("lê localhost do Host real da requisição", async () => {
-    const { origemLocalDosCabecalhos } = await importarComEnv(COMPLETO);
-    expect(origemLocalDosCabecalhos(new Headers({ host: "localhost:3001" }))).toBe("http://localhost:3001");
-    expect(origemLocalDosCabecalhos(new Headers({ host: "192.168.0.21:3001" }))).toBeNull();
+  it("reads localhost from the real host of the request", async () => {
+    const { origemLocalDosCabecalhos: originLocalOfHeaders } = await importWithEnv(COMPLETE);
+    expect(originLocalOfHeaders(new Headers({ host: "localhost:3001" }))).toBe("http://localhost:3001");
+    expect(originLocalOfHeaders(new Headers({ host: "192.168.0.21:3001" }))).toBeNull();
   });
 });
 
 describe("faltaParaConectarOGoogle", () => {
-  it("diz o que falta pelo NOME, em vez de só desabilitar o botão", async () => {
-    // Controle desabilitado sem explicação é o defeito do controle decorativo
-    // virado do avesso: o operador vê que não pode e não descobre por quê.
-    const { faltaParaConectarOGoogle } = await importarComEnv({
-      ...COMPLETO,
+  it("tells what is missing by the NAME, instead of just disabling the button", async () => {
+
+
+    const { faltaParaConectarOGoogle: missingToConnectGoogle } = await importWithEnv({
+      ...COMPLETE,
       GOOGLE_CALENDAR_CLIENT_ID: "",
       GOOGLE_CALENDAR_CLIENT_SECRET: "",
     });
-    expect(await faltaParaConectarOGoogle()).toEqual([
+    expect(await missingToConnectGoogle()).toEqual([
       "GOOGLE_CALENDAR_CLIENT_ID",
       "GOOGLE_CALENDAR_CLIENT_SECRET",
     ]);
   });
 
-  it("nada falta quando está tudo lá", async () => {
-    const { faltaParaConectarOGoogle } = await importarComEnv(COMPLETO);
-    expect(await faltaParaConectarOGoogle()).toEqual([]);
+  it("nothing is missing when everything is there", async () => {
+    const { faltaParaConectarOGoogle: missingToConnectGoogle } = await importWithEnv(COMPLETE);
+    expect(await missingToConnectGoogle()).toEqual([]);
   });
 });

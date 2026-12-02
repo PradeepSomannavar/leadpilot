@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { lerHierarquiaDoAnuncio } from "@/lib/plataformas-de-anuncio/meta/hierarquia-do-anuncio";
 
-function respostaDe(status: number, corpo: unknown): Response {
+function answerOf(status: number, body: unknown): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
-    text: async () => (typeof corpo === "string" ? corpo : JSON.stringify(corpo)),
+    text: async () => (typeof body === "string" ? body : JSON.stringify(body)),
   } as Response;
 }
 
@@ -23,12 +23,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("a leitura da hierarquia", () => {
-  it("traz anúncio, conjunto e campanha de UMA chamada só", async () => {
-    // Três chamadas encadeadas custariam o triplo da cota para a mesma
-    // resposta, e cota é o recurso escasso nesta conta.
+describe("reading the hierarchy", () => {
+  it("brings ad, set and campaign from ONE call", async () => {
+
+
     const fetchMock = mockFetch(
-      respostaDe(200, {
+      answerOf(200, {
         name: "Criativo 07",
         adset: { id: "6123", name: "Lookalike 1%" },
         campaign: { id: "2345", name: "Leads Setembro" },
@@ -51,10 +51,10 @@ describe("a leitura da hierarquia", () => {
     });
   });
 
-  it("o token vai no HEADER, nunca na query", async () => {
-    // Token em URL vaza para log de proxy e para breadcrumb de erro. Mesma
-    // regra de `insights.ts` e do anti-pattern 12.
-    const fetchMock = mockFetch(respostaDe(200, { name: "X" }));
+  it("the token goes in the HEADER, never in the query", async () => {
+
+
+    const fetchMock = mockFetch(answerOf(200, { name: "X" }));
     await lerHierarquiaDoAnuncio("segredo-do-token", "120210000000000");
 
     const [url, init] = fetchMock.mock.calls[0]! as unknown as [string, RequestInit];
@@ -64,10 +64,10 @@ describe("a leitura da hierarquia", () => {
     );
   });
 
-  it("campo ausente na resposta vira null, não string vazia", async () => {
-    // Anúncio sem conjunto não acontece na plataforma, mas a resposta pode vir
-    // podada por permissão. `""` na ficha desenharia uma linha em branco.
-    const r = await (mockFetch(respostaDe(200, { name: "  " })),
+  it("missing field in the response becomes null, not empty string", async () => {
+
+
+    const r = await (mockFetch(answerOf(200, { name: "  " })),
     lerHierarquiaDoAnuncio("tok", "ad-1"));
     expect(r).toEqual({
       ok: true,
@@ -83,10 +83,10 @@ describe("a leitura da hierarquia", () => {
   });
 });
 
-describe("as falhas, e a diferença entre elas", () => {
-  it("613 é COTA — transitório, e nunca 'o anúncio não existe'", async () => {
+describe("the flaws, and the difference between them", () => {
+  it("613 is COTA — transitory, and never 'the ad does not exist'", async () => {
     mockFetch(
-      respostaDe(400, {
+      answerOf(400, {
         error: { code: 613, message: "Calls to this api have exceeded the rate limit" },
       }),
     );
@@ -95,34 +95,34 @@ describe("as falhas, e a diferença entre elas", () => {
     expect(r).toMatchObject({ falha: "limite_de_chamadas" });
   });
 
-  it("100 é campo inválido — bug nosso ou campo removido, não espera", async () => {
+  it("100 is an invalid field — our bug or field removed, don't wait", async () => {
     mockFetch(
-      respostaDe(400, { error: { code: 100, message: "is not valid for fields param" } }),
+      answerOf(400, { error: { code: 100, message: "is not valid for fields param" } }),
     );
     const r = await lerHierarquiaDoAnuncio("tok", "ad-1");
     expect(r).toMatchObject({ ok: false, falha: "campo_invalido" });
   });
 
-  it("190 é token — quem opera precisa reconectar", async () => {
-    mockFetch(respostaDe(401, { error: { code: 190, message: "Invalid OAuth token" } }));
+  it("190 is a token — whoever operates needs to reconnect", async () => {
+    mockFetch(answerOf(401, { error: { code: 190, message: "Invalid OAuth token" } }));
     const r = await lerHierarquiaDoAnuncio("tok", "ad-1");
     expect(r).toMatchObject({ ok: false, falha: "token_invalido" });
   });
 
-  it("5xx é instabilidade do outro lado", async () => {
-    mockFetch(respostaDe(500, "<html>bad gateway</html>"));
+  it("5xx is instability on the other side", async () => {
+    mockFetch(answerOf(500, "<html>bad gateway</html>"));
     const r = await lerHierarquiaDoAnuncio("tok", "ad-1");
     expect(r).toMatchObject({ ok: false, falha: "transitorio" });
   });
 
-  it("falha de rede não lança — vira resultado", async () => {
+  it("network failure does not launch — becomes result", async () => {
     mockFetch(new Error("ECONNRESET"));
     const r = await lerHierarquiaDoAnuncio("tok", "ad-1");
     expect(r).toMatchObject({ ok: false, falha: "transitorio", detalhe: "ECONNRESET" });
   });
 
-  it("200 com corpo ilegível não estoura o chamador", async () => {
-    mockFetch(respostaDe(200, "isto não é json"));
+  it("200 with illegible body does not overflow the caller", async () => {
+    mockFetch(answerOf(200, "isto não é json"));
     const r = await lerHierarquiaDoAnuncio("tok", "ad-1");
     expect(r).toMatchObject({ ok: false, falha: "transitorio" });
   });

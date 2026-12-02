@@ -1,4 +1,4 @@
-/** A marca nas saídas SEM DOM — e-mail, autenticador, remetente, suporte. */
+
 
 import { DEFAULT_APP_NAME } from "@/lib/branding";
 import { env } from "@/lib/env";
@@ -15,73 +15,64 @@ import { camadaDaInstalacao, camadaDoAmbiente, resolverMarca } from "./resolve";
 
 export type MarcaDeSaida = {
   readonly nome: string;
-  /**
-   * `null` = não há logo configurado, e quem renderiza NÃO desenha nada no
-   * lugar.
-   */
+
   readonly logoUrl: string | null;
   readonly logoDarkUrl?: string | null;
-  /** `#hex` sempre — o formato que cliente de e-mail e @react-pdf entendem. */
+
   readonly accent: string;
-  /** Preto ou branco, já com o piso de contraste aplicado. */
+
   readonly accentFg: string;
-  /** De qual camada veio cada campo. `padrao` = ninguém configurou. */
+
   readonly origens: { readonly nome: string; readonly cor: string };
 };
 
-/** O accent do tema CLARO do produto — LIDO da régua, nunca redigitado. */
-const ACCENT_DO_PRODUTO = stop(
+
+const PRODUCT_ACCENT = stop(
   REGUA_DO_PRODUTO.rampaDoProduto,
   REGUA_DO_PRODUTO.claro.indices.accent,
 );
 
-/** Os neutros do tema claro, para o texto que NÃO é o botão. */
+
 export const NEUTROS_DE_SAIDA = {
-  /** Corpo do texto. */
+
   texto: stop(REGUA_DO_PRODUTO.claro.neutros, 9),
-  /** Rodapé, legenda, aviso — o que não é a mensagem principal. */
+
   suave: stop(REGUA_DO_PRODUTO.claro.neutros, 5),
-  /** Fundo da página do e-mail. */
+
   fundo: stop(REGUA_DO_PRODUTO.claro.neutros, 0),
-  /** Régua e borda. */
+
   linha: stop(REGUA_DO_PRODUTO.claro.neutros, 2),
 } as const;
 
-/** O que sobra quando nada pôde ser lido. Uma instalação funcionando. */
-function padraoDoProduto(): MarcaDeSaida {
+
+function defaultOfProduct(): MarcaDeSaida {
   return {
     nome: DEFAULT_APP_NAME,
     logoUrl: null,
-    accent: ACCENT_DO_PRODUTO,
-    accentFg: melhorFrenteSobre(ACCENT_DO_PRODUTO),
+    accent: PRODUCT_ACCENT,
+    accentFg: melhorFrenteSobre(PRODUCT_ACCENT),
     origens: { nome: "padrao", cor: "padrao" },
   };
 }
 
-/**
- * Avisos já registrados neste processo — mesmo desenho de `instalacao.ts:223`.
- * Sem isto, um banco fora do ar encheria o log com uma linha por e-mail.
- */
-const avisosRegistrados = new Set<string>();
 
-function avisarUmaVez(chave: string, mensagem: string, contexto: Record<string, unknown>): void {
-  if (avisosRegistrados.has(chave)) return;
-  avisosRegistrados.add(chave);
-  logger.warn(mensagem, contexto);
+const noticesRecorded = new Set<string>();
+
+function notifyOnce(key: string, message: string, context: Record<string, unknown>): void {
+  if (noticesRecorded.has(key)) return;
+  noticesRecorded.add(key);
+  logger.warn(message, context);
 }
 
-/**
- * O `settings` da organização, cru. `null` = "não deu para ler" E TAMBÉM
- * "a organização não fala de marca" — as duas descem para a camada de baixo …
- */
-async function settingsDaOrganizacao(organizationId: string): Promise<unknown> {
+
+async function organizationSettings(organizationId: string): Promise<unknown> {
   const { data, error } = await createAdminClient()
     .from("organizations")
     .select("settings")
     .eq("id", organizationId)
     .maybeSingle();
   if (error) {
-    avisarUmaVez(
+    notifyOnce(
       `organizacao|${error.code ?? "?"}`,
       "output branding: couldn't read the organization's branding; the installation's applies",
       { codigo: error.code, detalhe: error.message },
@@ -91,48 +82,48 @@ async function settingsDaOrganizacao(organizationId: string): Promise<unknown> {
   return data?.settings ?? null;
 }
 
-/** A marca que vai numa saída sem DOM. */
+
 export async function marcaDaSaida(
   organizationId: string | null,
-  opcoes: { semMemo?: boolean } = {},
+  options: { semMemo?: boolean } = {},
 ): Promise<MarcaDeSaida> {
   try {
-    const linha = await marcaDaInstalacao({ semMemo: opcoes.semMemo });
-    const marca =
+    const row = await marcaDaInstalacao({ semMemo: options.semMemo });
+    const brand =
       organizationId === null
-        ? resolverMarca([camadaDaInstalacao(linha), camadaDoAmbiente(env)], REGUA_DO_PRODUTO)
-        : resolverMarcaDaOrganizacao(await settingsDaOrganizacao(organizationId), linha, env);
+        ? resolverMarca([camadaDaInstalacao(row), camadaDoAmbiente(env)], REGUA_DO_PRODUTO)
+        : resolverMarcaDaOrganizacao(await organizationSettings(organizationId), row, env);
 
-    // `claro`, sempre — ver o cabeçalho. `derivada` é `null` quando a semente
-    // não pinta (cor acromática, papel só de identidade, hex recusado):
-    const derivada = marca.cor?.derivada ?? null;
-    const accent = derivada?.claro.accent ?? ACCENT_DO_PRODUTO;
+
+
+    const derived = brand.cor?.derivada ?? null;
+    const accent = derived?.claro.accent ?? PRODUCT_ACCENT;
 
     return {
-      nome: marca.name,
-      logoUrl: marca.logoUrl,
-      ...(marca.logoDarkUrl ? { logoDarkUrl: marca.logoDarkUrl } : {}),
+      nome: brand.name,
+      logoUrl: brand.logoUrl,
+      ...(brand.logoDarkUrl ? { logoDarkUrl: brand.logoDarkUrl } : {}),
       accent,
-      // Nunca `#ffffff` fixo: `melhorFrenteSobre` (`contraste.ts:79`) já
-      // decide preto ou branco pelo contraste real.
-      accentFg: derivada?.claro.accentFg ?? melhorFrenteSobre(accent),
+
+
+      accentFg: derived?.claro.accentFg ?? melhorFrenteSobre(accent),
       origens: {
-        nome: marca.origens.nome,
-        // Sem derivação a cor EXIBIDA é a do produto, mesmo que alguma camada
-        // tenha declarado uma semente.
-        cor: derivada ? marca.origens.cor : "padrao",
+        nome: brand.origens.nome,
+
+
+        cor: derived ? brand.origens.cor : "padrao",
       },
     };
-  } catch (erro) {
-    avisarUmaVez("resolucao|excecao", "output branding: resolution failed; the product default applies", {
-      detalhe: erro instanceof Error ? erro.message : String(erro),
+  } catch (errorLocal) {
+    notifyOnce("resolucao|excecao", "output branding: resolution failed; the product default applies", {
+      detalhe: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     });
-    return padraoDoProduto();
+    return defaultOfProduct();
   }
 }
 
-/** O e-mail de suporte que a instalação mostra ao cliente final. */
+
 export async function emailDeSuporte(): Promise<string> {
-  const { valor } = await valorDaInstalacao("SUPPORT_EMAIL");
-  return (valor ?? "").trim();
+  const { valor: value } = await valorDaInstalacao("SUPPORT_EMAIL");
+  return (value ?? "").trim();
 }

@@ -22,8 +22,6 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      // `ds-cortina` no lugar de `animate-in`/`fade-in-0`: aquelas classes vêm
-      // do plugin `tailwindcss-animate`, que nunca foi instalado neste repo, e …
       "ds-cortina fixed inset-0 z-50 bg-black/80",
       className,
     )}
@@ -43,21 +41,12 @@ const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          // `ds-modal` no lugar das OITO classes de animação que estavam aqui
-          // (`animate-in`, `fade-in-0`, `zoom-in-95`, `slide-in-from-left-1/2` …
           "ds-modal fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto border bg-background p-6 shadow-lg sm:rounded-lg",
           className,
         )}
         {...props}
       >
         {children}
-        {/*
-          44px de alvo sem mover o ícone um pixel: `p-3.5` dá uma caixa de 44px
-          em volta do ícone de 16px, e `-m-3.5` puxa a caixa de volta para que a
-          borda do X continue a 16px do canto. Piso de toque do princípio 4 de
-          `docs/design-system/screen-flow/07-responsive-strategy.md`, sem
-          redesenhar os ~27 diálogos. `lg:m-0 lg:p-0` devolve o desktop idêntico.
-        */}
         <DialogPrimitive.Close className="absolute top-4 right-4 -m-3.5 rounded-sm p-3.5 opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground lg:m-0 lg:p-0">
           <X className="h-4 w-4" />
           <span className="sr-only">{t("Close")}</span>
@@ -87,8 +76,6 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    // `overflow-wrap:anywhere` e não `break-words`: o título pode trazer um
-    // identificador sem espaço (o nome técnico da sessão do canal, `org_0d20…_f0c0…`), e só …
     className={cn(
       "text-lg leading-tight font-semibold tracking-tight [overflow-wrap:anywhere]",
       className,

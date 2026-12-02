@@ -9,15 +9,10 @@ import type { Conversation } from "@/lib/types/messaging";
 interface CloseArgs {
   conversation_id: string;
   expected_revision?: number;
-  /**
-   * "Devolver ao automático ao fechar" (#3313) — a escolha que o diálogo de
-   * fechamento mostra quando o CONTATO está travado com a equipe …
-   */
   devolver_ao_automatico?: boolean;
 }
 
-/** O que a rota responde sobre a devolução: `null`/ausente = ninguém pediu. */
-interface RespostaDeFechamento {
+interface ClosureResponse {
   data: Conversation & { devolucao?: { ok: boolean; motivo?: string } | null };
 }
 
@@ -27,15 +22,15 @@ export function useCloseConversation() {
 
   return useMutation({
     mutationFn: async (args: CloseArgs) => {
-      const corpo: { expected_revision?: number; devolver_ao_automatico?: boolean } = {
+      const body: { expected_revision?: number; devolver_ao_automatico?: boolean } = {
         expected_revision: args.expected_revision,
       };
       if (args.devolver_ao_automatico !== undefined) {
-        corpo.devolver_ao_automatico = args.devolver_ao_automatico;
+        body.devolver_ao_automatico = args.devolver_ao_automatico;
       }
-      return apiClient.post<RespostaDeFechamento>(
+      return apiClient.post<ClosureResponse>(
         `/api/v1/conversations/${args.conversation_id}/close`,
-        corpo,
+        body,
       );
     },
     onError: (err, args) => {
@@ -43,15 +38,13 @@ export function useCloseConversation() {
       qc.invalidateQueries({ queryKey: ["conversation", args.conversation_id] });
       showApiError(err);
     },
-    onSuccess: (resposta, args) => {
+    onSuccess: (response, args) => {
       qc.invalidateQueries({ queryKey: ["conversations"] });
       qc.invalidateQueries({ queryKey: ["conversation", args.conversation_id] });
 
-      const devolucao = resposta?.data?.devolucao;
-      if (!devolucao || devolucao.ok) return;
-      // A conversa encerrou; o que NÃO aconteceu foi a volta da IA. Duas razões
-      // diferentes, duas frases diferentes:
-      if (devolucao.motivo === "contato_sempre_humano") {
+      const returned = response?.data?.devolucao;
+      if (!returned || returned.ok) return;
+      if (returned.motivo === "contato_sempre_humano") {
         toast.info(
           t(
             "Conversation closed. The AI didn't come back for this contact: they're marked as always human support, and the mark still applies. For the AI to serve them, remove the mark on the contact record.",
@@ -59,9 +52,7 @@ export function useCloseConversation() {
         );
         return;
       }
-      // Regra de dono do botão "Devolver ao automático" (#3436): a conversa é
-      // de outro atendente e quem fechou não é gerente — tentar de novo pelo …
-      if (devolucao.motivo === "conversa_de_outro_atendente") {
+      if (returned.motivo === "conversa_de_outro_atendente") {
         toast.info(
           t(
             "Conversation closed. The AI didn't come back for this contact: the conversation belongs to another agent, and only a manager can return it to automatic.",
@@ -78,7 +69,6 @@ export function useCloseConversation() {
   });
 }
 
-/** ARQUIVAR (#923) — tira a conversa do fluxo vivo sem destruir nada. */
 export function useArchiveConversation() {
   const qc = useQueryClient();
   return useMutation({
@@ -86,8 +76,6 @@ export function useArchiveConversation() {
       `/api/v1/conversations/${args.conversation_id}`,
       { status: "archived", expected_revision: args.expected_revision },
     ),
-    // `onSettled`, e não `onSuccess`: mesmo no 409 (alguém mexeu na conversa
-    // entre a leitura e este clique) a tela precisa reler — é o estado do …
     onError: showApiError,
     onSettled: (_data, _error, args) => {
       qc.invalidateQueries({ queryKey: ["conversations"] });
@@ -96,7 +84,6 @@ export function useArchiveConversation() {
   });
 }
 
-/** Reabertura explícita preserva as proteções de automação do contato. */
 export function useReopenConversation() {
   const qc = useQueryClient();
   return useMutation({

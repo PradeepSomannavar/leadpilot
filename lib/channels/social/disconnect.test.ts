@@ -159,13 +159,13 @@ it("logs and reports a health-alert failure instead of swallowing it, without un
 it("closes the pause alert AFTER archiving, so a paused account does not leave it open (#2389)", async () => {
   provider({});
   const { db, updates } = fakeDb([channel]);
-  let arquivadasNaHora = -1;
+  let archivedItemsInTime = -1;
   h.pausa.mockImplementation(async () => {
-    arquivadasNaHora = updates.length;
+    archivedItemsInTime = updates.length;
     return "resolvido";
   });
   await disconnectSocialAccount(db, org, account, false);
   expect(h.pausa).toHaveBeenCalledWith(db, { id: "ch-1", organization_id: org });
   // With the row already archived the rule only resolves (`canal_arquivado`).
-  expect(arquivadasNaHora).toBe(1);
+  expect(archivedItemsInTime).toBe(1);
 });

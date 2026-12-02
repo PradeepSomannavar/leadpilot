@@ -11,7 +11,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-// A tela do servidor MCP externo lê a lista de escrita já gravada (#4445).
+
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => ({
@@ -38,8 +38,8 @@ vi.mock("@/lib/auth/server", async (importOriginal) => {
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
   headers: async () => {
-    const { cabecalhosQueOProxyEntrega } = await import("./helpers/cabecalhos-do-proxy");
-    return cabecalhosQueOProxyEntrega(`https://crm.exemplo${h.caminho}`);
+    const { cabecalhosQueOProxyEntrega: headersThatProxyDelivery } = await import("./helpers/cabecalhos-do-proxy");
+    return headersThatProxyDelivery(`https://crm.exemplo${h.caminho}`);
   },
 }));
 vi.mock("@supabase/ssr", async (importOriginal) => ({
@@ -60,7 +60,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/extensions/ExtensionsManager", () => ({ ExtensionsManager: () => null }));
 vi.mock("@/app/app/settings/atualizacao/_components/UpdatePanel", () => ({ UpdatePanel: () => null }));
 
-function sessao(nivel: "aal1" | "aal2", confiada = true) {
+function session(level: "aal1" | "aal2", confiada = true) {
   vi.mocked(createClient).mockResolvedValue({
     rpc: async () => ({ data: confiada, error: null }),
     auth: {
@@ -68,27 +68,27 @@ function sessao(nivel: "aal1" | "aal2", confiada = true) {
         data: { user: { id: U, factors: [{ factor_type: "totp", status: "verified" }] } },
         error: null,
       }),
-      mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: nivel }, error: null }) },
+      mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: level }, error: null }) },
     },
   } as unknown as Awaited<ReturnType<typeof createClient>>);
 }
 
-async function extensoes() {
+async function extensions() {
   h.caminho = "/app/extensions";
-  const { default: Pagina } = await import("@/app/app/extensions/page");
-  return Pagina();
+  const { default: Page } = await import("@/app/app/extensions/page");
+  return Page();
 }
 
-async function servidorMcp() {
+async function serverMcp() {
   h.caminho = "/app/settings/servidor-mcp-externo";
-  const { default: Pagina } = await import("@/app/app/settings/servidor-mcp-externo/page");
-  return Pagina();
+  const { default: Page } = await import("@/app/app/settings/servidor-mcp-externo/page");
+  return Page();
 }
 
-async function atualizacao() {
+async function update() {
   h.caminho = "/app/settings/atualizacao";
-  const { default: Pagina } = await import("@/app/app/settings/atualizacao/page");
-  return Pagina();
+  const { default: Page } = await import("@/app/app/settings/atualizacao/page");
+  return Page();
 }
 
 beforeEach(() => {
@@ -96,40 +96,40 @@ beforeEach(() => {
   h.plataforma = true;
 });
 
-describe("dono da instalação que entrou pelo dispositivo confiável", () => {
-  it("Extensões leva ao código, de volta para a própria tela", async () => {
-    sessao("aal1");
-    await expect(extensoes()).rejects.toThrow("REDIRECT:/login/mfa?next=%2Fapp%2Fextensions");
+describe("installation owner who signed in via the trusted device", () => {
+  it("Extensions takes you to the code, back to the screen itself", async () => {
+    session("aal1");
+    await expect(extensions()).rejects.toThrow("REDIRECT:/login/mfa?next=%2Fapp%2Fextensions");
   });
 
-  it("Servidor MCP externo leva ao código, de volta para a própria tela", async () => {
-    sessao("aal1");
-    await expect(servidorMcp()).rejects.toThrow(
+  it("External MCP server leads to the code, back to the screen itself", async () => {
+    session("aal1");
+    await expect(serverMcp()).rejects.toThrow(
       "REDIRECT:/login/mfa?next=%2Fapp%2Fsettings%2Fservidor-mcp-externo",
     );
   });
 
-  it("Atualização do sistema leva ao código, de volta para a própria tela", async () => {
-    sessao("aal1");
-    await expect(atualizacao()).rejects.toThrow(
+  it("System update takes you to the code, back to the screen itself", async () => {
+    session("aal1");
+    await expect(update()).rejects.toThrow(
       "REDIRECT:/login/mfa?next=%2Fapp%2Fsettings%2Fatualizacao",
     );
   });
 });
 
-describe("controles: quem não deve ir ao código abre a tela", () => {
-  it("o dono com o código provado nesta sessão (aal2)", async () => {
-    sessao("aal2");
-    await expect(extensoes()).resolves.toBeTruthy();
-    await expect(servidorMcp()).resolves.toBeTruthy();
-    await expect(atualizacao()).resolves.toBeTruthy();
+describe("controls: whoever should not go to the code opens the screen", () => {
+  it("the owner with the code tested in this session (aal2)", async () => {
+    session("aal2");
+    await expect(extensions()).resolves.toBeTruthy();
+    await expect(serverMcp()).resolves.toBeTruthy();
+    await expect(update()).resolves.toBeTruthy();
   });
 
-  it("quem não é dono da instalação, no dispositivo confiável (as ações dele não usam a régua estrita)", async () => {
+  it("who does not own the installation, on the trusted device (his actions do not use the strict rule)", async () => {
     h.plataforma = false;
-    sessao("aal1");
-    await expect(extensoes()).resolves.toBeTruthy();
-    // A Atualização não existe para ele: some (404), em vez de pedir um código.
-    await expect(atualizacao()).rejects.toThrow("NOT_FOUND");
+    session("aal1");
+    await expect(extensions()).resolves.toBeTruthy();
+
+    await expect(update()).rejects.toThrow("NOT_FOUND");
   });
 });

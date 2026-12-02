@@ -3,73 +3,73 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(process.cwd(), "supabase");
-const BASELINE = readFileSync(join(RAIZ, "baseline.sql"), "utf8");
+const ROOT = join(process.cwd(), "supabase");
+const BASELINE = readFileSync(join(ROOT, "baseline.sql"), "utf8");
 
-const CADEIA = readdirSync(join(RAIZ, "migrations"))
+const CHAIN = readdirSync(join(ROOT, "migrations"))
   .filter((a) => a.endsWith(".sql"))
-  .sort() // nome de arquivo = ordem de aplicação (timestamp no prefixo)
-  .map((a) => readFileSync(join(RAIZ, "migrations", a), "utf8"))
+  .sort()
+  .map((a) => readFileSync(join(ROOT, "migrations", a), "utf8"))
   .join("\n");
 
-function ultimoCorpo(texto: string): string {
+function lastBody(text: string): string {
   const re = /create or replace function public\.fn_mesclar_contatos\s*\(/gi;
-  let ultimo: string | null = null;
-  for (let m = re.exec(texto); m !== null; m = re.exec(texto)) {
-    const abertura = /\$([a-z_]*)\$/i.exec(texto.slice(m.index, m.index + 600));
-    if (!abertura) continue;
-    const marca = abertura[0];
-    const fim = texto.indexOf(marca, m.index + abertura.index + marca.length);
-    ultimo = texto.slice(m.index, fim + marca.length);
+  let last: string | null = null;
+  for (let m = re.exec(text); m !== null; m = re.exec(text)) {
+    const opening = /\$([a-z_]*)\$/i.exec(text.slice(m.index, m.index + 600));
+    if (!opening) continue;
+    const brand = opening[0];
+    const end = text.indexOf(brand, m.index + opening.index + brand.length);
+    last = text.slice(m.index, end + brand.length);
   }
-  if (ultimo === null) {
+  if (last === null) {
     throw new Error("fn_mesclar_contatos não encontrada no artefato");
   }
-  return ultimo;
+  return last;
 }
 
-const CORPO_BASELINE = ultimoCorpo(BASELINE);
-const CORPO_CADEIA = ultimoCorpo(CADEIA);
+const BODY_BASELINE = lastBody(BASELINE);
+const BODY_CHAIN = lastBody(CHAIN);
 
-describe("a fusão de fichas e a identidade social", () => {
-  it("a fusão HERDA o social_identity do contato que sai, nos DOIS artefatos", () => {
-    for (const [nome, corpo] of [
-      ["baseline", CORPO_BASELINE],
-      ["cadeia de migrations", CORPO_CADEIA],
+describe("the fusion of tokens and social identity", () => {
+  it("the fusion INHERITS the social_identity of the outgoing contact, in the TWO artifacts", () => {
+    for (const [name, body] of [
+      ["baseline", BODY_BASELINE],
+      ["cadeia de migrations", BODY_CHAIN],
     ] as const) {
       expect(
-        corpo,
-        `${nome}: o select que lê a identidade social dos perdedores não está no corpo`,
+        body,
+        `${name}: o select que lê a identidade social dos perdedores não está no corpo`,
       ).toContain("c.social_identity into v_social");
       expect(
-        corpo,
-        `${nome}: o update não escreve a identidade herdada no vencedor`,
+        body,
+        `${name}: o update não escreve a identidade herdada no vencedor`,
       ).toContain("social_identity = coalesce(social_identity, v_social)");
     }
   });
 
-  it("a herança tem guarda de unicidade contra um TERCEIRO contato vivo", () => {
-    expect(CORPO_BASELINE).toMatch(
+  it("the inheritance has sole custody against a THIRD living contact", () => {
+    expect(BODY_BASELINE).toMatch(
       /if v_social is not null and exists \(\s*select 1 from public\.contacts o\s*where o\.organization_id = p_organization_id and o\.is_merged_into is null\s*and o\.id <> p_contato_principal and o\.social_identity = v_social\s*\) then v_social := null; end if;/,
     );
-    expect(CORPO_CADEIA).toMatch(
+    expect(BODY_CHAIN).toMatch(
       /if v_social is not null and exists \([\s\S]*?o\.social_identity = v_social[\s\S]*?\) then v_social := null; end if;/,
     );
   });
 
-  it("o vencedor que JÁ tem identidade social não é sobrescrito", () => {
+  it("the winner who ALREADY has a social identity is not overwritten", () => {
     const update = /update public\.contacts set([\s\S]*?)where id = p_contato_principal/.exec(
-      CORPO_BASELINE,
+      BODY_BASELINE,
     );
     expect(update, "o update do vencedor não foi encontrado no corpo").not.toBeNull();
     expect(update?.[1]).toContain("social_identity = coalesce(social_identity, v_social)");
     expect(update?.[1]).not.toMatch(/social_identity\s*=\s*v_social\b/);
   });
 
-  it("controle: a herança do waha_lid continua no lugar (corte vermelho/verde)", () => {
-    // Caso que NÃO depende do conserto: se ele acusar, o instrumento (extração
-    // do corpo) é que quebrou, não a mudança.
-    expect(CORPO_BASELINE).toContain("source_metadata->>'waha_lid' into v_lid");
-    expect(CORPO_CADEIA).toContain("source_metadata->>'waha_lid' into v_lid");
+  it("control: waha_lid inheritance remains in place (red/green cut)", () => {
+
+
+    expect(BODY_BASELINE).toContain("source_metadata->>'waha_lid' into v_lid");
+    expect(BODY_CHAIN).toContain("source_metadata->>'waha_lid' into v_lid");
   });
 });

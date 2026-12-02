@@ -130,8 +130,8 @@ async function stopFlows() {
     [GOV_ORG],
   );
 }
-describe("presença e recuperação transacionais", () => {
-  it("exige humano, início real, papel e CAS; metadado técnico não muda revisão", async () => {
+describe("transactional presence and recovery", () => {
+  it("requires human, real start, paper and CAS; technical metadata does not change revision", async () => {
     const a = await fixture();
     await expect(
       pool.query('select fn_appointment_change($1,$2,1,\'{"status":"no_show"}\')', [GOV_ORG, a.id]),
@@ -163,7 +163,7 @@ describe("presença e recuperação transacionais", () => {
     );
     await expect(change(future.id, 2)).rejects.toMatchObject({ code: "22023" });
   });
-  it("relógio solicita, deduplica e escala sem converter desconhecido em falta", async () => {
+  it("clock requests, deduplicates and scales without converting unknown to missing", async () => {
     const a = await fixture();
     await pool.query("select fn_appointment_confirmation_sweep(500,now())");
     await pool.query("select fn_appointment_confirmation_sweep(500,now())");
@@ -185,7 +185,7 @@ describe("presença e recuperação transacionais", () => {
         .severity,
     ).toBe("critical");
   });
-  it("sem configuração é decisão terminal, inclusive depois de configurar; recibo privado e evento ausente falham fechado", async () => {
+  it("without configuration is a terminal decision, even after configuring; private receipt and missing event fail closed", async () => {
     await stopFlows();
     const a = await fixture();
     await change(a.id);
@@ -213,7 +213,7 @@ describe("presença e recuperação transacionais", () => {
       ).rows[0],
     ).toEqual({ i: false, u: false });
   });
-  it("inicia uma vez, preserva versão, não ressuscita após inbound mesmo pausado/cancel_on_reply=false", async () => {
+  it("starts once, preserves version, does not resurrect after inbound even when paused/cancel_on_reply=false", async () => {
     await stopFlows();
     await flow();
     const a = await fixture();
@@ -243,7 +243,7 @@ describe("presença e recuperação transacionais", () => {
       ]),
     ).rejects.toMatchObject({ code: "P0001", message: "followup_stale" });
   });
-  it("histórico e saída não cancelam; entrada certificada antes do consumer impede início", async () => {
+  it("history and exit do not cancel; certified entry before the consumer prevents start", async () => {
     await stopFlows();
     await flow();
     const a = await fixture();
@@ -261,7 +261,7 @@ describe("presença e recuperação transacionais", () => {
     await inbound(a, r.outcome_recorded_at);
     expect((await recover(a.id)).result).toBe("stale");
   });
-  it("transação inbound começa antes do desfecho e certifica depois: created_at antigo não preserva recuperação", async () => {
+  it("inbound transaction starts before the outcome and certifies after: old created_at does not preserve recovery", async () => {
     await stopFlows();
     await flow();
     const a = await fixture();
@@ -285,7 +285,7 @@ describe("presença e recuperação transacionais", () => {
       c.release();
     }
   });
-  it("dois retornos pós-desfecho fora de ordem não mantêm recuperação viva", async () => {
+  it("two out-of-order post-closing returns fail to keep recovery alive", async () => {
     await stopFlows();
     await flow();
     const a = await fixture();
@@ -295,7 +295,7 @@ describe("presença e recuperação transacionais", () => {
     await inbound(a, new Date(Date.parse(r.outcome_recorded_at) + 1000).toISOString());
     expect((await recover(a.id)).invalidated_at).toBeTruthy();
   });
-  it("múltiplos fluxos resultam em ambiguidade visível sem escolher UUID", async () => {
+  it("multiple streams result in visible ambiguity without choosing UUID", async () => {
     await stopFlows();
     await flow();
     await flow();
@@ -311,10 +311,10 @@ describe("presença e recuperação transacionais", () => {
       ).rows[0].n,
     ).toBe(1);
   });
-  it("régua de recuperação esgotada sem resposta abre aviso na Central referenciando o compromisso", async () => {
+  it("recovery rule exhausted without response opens notice in the Center referencing the commitment", async () => {
     await stopFlows();
-    // Fluxo mínimo que chega direto ao fim com outcome `exhausted` — o motor
-    // conclui num tick só e o hook de `no-show-recuperacao-esgotada` dispara.
+
+
     const v = (
       await pool.query(
         "insert into followup_flow_versions(organization_id,graph) values($1,$2) returning id",
@@ -352,14 +352,14 @@ describe("presença e recuperação transacionais", () => {
     const rec = await recover(a.id);
     expect(rec.result).toBe("started");
 
-    // O enrollment recém-criado pode estar a alguns ms no futuro para o Postgres
-    // (ver followup-relogio.ts) — força-o a devido antes do tick.
+
+
     await pool.query(
       "update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1",
       [rec.enrollment_id],
     );
 
-    for (let rodada = 0; rodada < 2; rodada += 1) {
+    for (let run = 0; run < 2; run += 1) {
       await pool.query(
         "update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1 and status = 'active'",
         [rec.enrollment_id],
@@ -375,16 +375,16 @@ describe("presença e recuperação transacionais", () => {
     ).rows[0];
     expect(enr).toMatchObject({ status: "completed", outcome: "exhausted" });
 
-    const aviso = (
+    const notice = (
       await pool.query(
         "select severity, ref_kind, appointment_revision::int rev from agent_inbox_items where organization_id=$1 and ref_id=$2 and kind='appointment_recovery_review'",
         [GOV_ORG, a.id],
       )
     ).rows;
-    expect(aviso).toHaveLength(1);
-    expect(aviso[0]).toMatchObject({ severity: "warn", ref_kind: "appointment", rev: 2 });
+    expect(notice).toHaveLength(1);
+    expect(notice[0]).toMatchObject({ severity: "warn", ref_kind: "appointment", rev: 2 });
 
-    // Idempotente: reprocessar o mesmo passo não abre um segundo aviso.
+
     await runFollowupTick(
       { db: createPgAdminClient(pool), clock: () => new Date(), enqueueJob: async () => {} },
       { limit: 10 },
@@ -398,7 +398,7 @@ describe("presença e recuperação transacionais", () => {
       ).rows[0].n,
     ).toBe(1);
   });
-  it("outro fluxo ativo gera recibo terminal e retry tardio não inicia", async () => {
+  it("another active flow generates terminal receipt and late retry does not start", async () => {
     await stopFlows();
     await flow();
     const a = await fixture();
@@ -425,7 +425,7 @@ describe("presença e recuperação transacionais", () => {
       ).rows[0].n,
     ).toBe(0);
   });
-  it("recibo e callback com CAS não deixam evento órfão nem reativam cancelamento", async () => {
+  it("receipt and callback with CAS do not leave an orphan event or reactivate cancellation", async () => {
     await stopFlows();
     await flow();
     const a = await fixture();
@@ -463,7 +463,7 @@ describe("presença e recuperação transacionais", () => {
       ).rows[0].n,
     ).toBe(0);
   });
-  it("evidência precisa ser inbound do contato e com serviço certificado; ator não vem do patch", async () => {
+  it("evidence needs to be inbound from the contact and with certified service; actor does not come from the patch", async () => {
     const a = await fixture(),
       b = await fixture();
     const foreign = await inbound(b, new Date().toISOString());
@@ -482,7 +482,7 @@ describe("presença e recuperação transacionais", () => {
       outcome_source_kind: "contact_message",
     });
   });
-  it("snooze reabre o mesmo aviso; prazo malformado degrada sem quebrar o sweep", async () => {
+  it("snooze reopens the same warning; malformed term degrades without breaking the sweep", async () => {
     const a = await fixture();
     await pool.query("select fn_appointment_confirmation_sweep(500,now())");
     const r = await change(a.id, 1, {
@@ -510,7 +510,7 @@ describe("presença e recuperação transacionais", () => {
       ).rows[0].n,
     ).toBe(10);
   });
-  it("job inline esgotado cria aviso no mesmo commit e lease antigo não duplica", async () => {
+  it("Exhausted inline job creates warning in the same commit and old lease does not duplicate", async () => {
     const a = await fixture();
     const j = (
       await pool.query(
@@ -546,7 +546,7 @@ describe("presença e recuperação transacionais", () => {
       ).rows[0].n,
     ).toBe(1);
   });
-  it("turno sem envio encerra com motivo visível e retry não repete mutações", async () => {
+  it("shift without sending ends with a visible reason and retry does not repeat mutations", async () => {
     await stopFlows();
     await flow();
     const a = await fixture();
@@ -581,7 +581,7 @@ describe("presença e recuperação transacionais", () => {
     ).toBe(1);
   });
 
-  it("job do mesmo nó pertence ao enqueue original; rechecks passam, loop e callback antigo não", async () => {
+  it("job from the same node belongs to the original enqueue; rechecks pass, loop and old callback do not", async () => {
     await stopFlows();
     await flow();
     const a = await fixture();
@@ -614,7 +614,7 @@ describe("presença e recuperação transacionais", () => {
       "update followup_enrollments set current_node_id='t',steps_taken=4 where id=$1",
       [enr],
     );
-    // Antes mesmo de outro enqueue, voltar ao mesmo UUID não revalida o job.
+
     expect(await current(old)).toBe(false);
     await step("t", 4, "turn_enqueued");
     const fresh = await job("t:4");
@@ -668,17 +668,17 @@ describe("presença e recuperação transacionais", () => {
       await c.query("select set_config('request.jwt.claims',$1,true)", [
         JSON.stringify({ sub: GOV_AGENT_A, role: "authenticated" }),
       ]);
-      const apagou = await c.query(
+      const erased = await c.query(
         "delete from followup_enrollment_events where enrollment_id=$1 and idempotency_key='t:2'",
         [enr],
       );
-      expect(apagou.rowCount).toBe(0);
+      expect(erased.rowCount).toBe(0);
     } finally {
       await c.query("rollback");
       c.release();
     }
-    // Controle: o evento que a sessão tentou apagar existia (senão o zero acima
-    // seria trivial) e segue lá.
+
+
     expect(
       (
         await pool.query(
@@ -687,14 +687,14 @@ describe("presença e recuperação transacionais", () => {
         )
       ).rows[0].n,
     ).toBe(1);
-    // Retenção do evento não autoriza reconstituir a origem pela posição atual.
+
     await pool.query(
       "delete from followup_enrollment_events where enrollment_id=$1 and idempotency_key='t:4'",
       [enr],
     );
     expect(await current(fresh)).toBe(false);
   });
-  it("origem de recuperação não pode ser apagada para escapar da guarda; FK apagada cancela", async () => {
+  it("recovery source cannot be deleted to escape custody; FK off cancels", async () => {
     await stopFlows();
     await flow();
     const a = await fixture();
@@ -721,7 +721,7 @@ describe("presença e recuperação transacionais", () => {
       ).rows[0],
     ).toEqual({ status: "cancelled", appointment_id: null });
   });
-  it("retenção da evidência conserva o desfecho e remove só o ponteiro", async () => {
+  it("Withholding the evidence preserves the outcome and only removes the pointer", async () => {
     const a = await fixture();
     const msg = await inbound(a, new Date().toISOString());
     await change(a.id, 1, { status: "completed", outcome_message_id: msg });
@@ -740,7 +740,7 @@ describe("presença e recuperação transacionais", () => {
       outcome_user_id: GOV_AGENT_A,
     });
   });
-  it("contato ANONIMIZADO não ganha aviso — a régua termina calada", async () => {
+  it("ANONYMIZED contact does not receive warning — the ruler ends up silent", async () => {
     await stopFlows();
     const v = (
       await pool.query(
@@ -757,7 +757,7 @@ describe("presença e recuperação transacionais", () => {
         ],
       )
     ).rows[0].id;
-    const ponteiro = (
+    const pointer = (
       await pool.query(
         "insert into followup_flow_pointers(organization_id,name,status,active_version_id,trigger_config) values($1,'Recuperação anonimizada '||gen_random_uuid(),'active',$2,$3) returning id",
         [GOV_ORG, v, { kind: "appointment_no_show", cancel_on_reply: false }],
@@ -771,7 +771,7 @@ describe("presença e recuperação transacionais", () => {
     ).rows[0].id;
     await pool.query(
       "insert into ai_agent_versions(organization_id,agent_id,version_number,system_prompt,provider,model,channel_session_id,status,followup) values($1,$2,1,'Prompt','anthropic','claude-sonnet-4-6',$3,'published',$4)",
-      [GOV_ORG, agent, GOV_SESSION, { enabled: true, flow_pointer_ids: [ponteiro] }],
+      [GOV_ORG, agent, GOV_SESSION, { enabled: true, flow_pointer_ids: [pointer] }],
     );
 
     const a = await fixture();
@@ -779,8 +779,8 @@ describe("presença e recuperação transacionais", () => {
     const rec = await recover(a.id);
     expect(rec.result).toBe("started");
 
-    // A redação acontece DEPOIS da matrícula — é exatamente a ordem que cria o
-    // problema, e a que a cascata de LGPD produz hoje.
+
+
     await pool.query(
       "update contacts set is_anonymized = true, anonymized_at = now(), display_name = 'Cliente Anonimizado #1' where id = $1",
       [a.contact],
@@ -791,7 +791,7 @@ describe("presença e recuperação transacionais", () => {
       "a cascata de LGPD passou a cancelar o enrollment — se isso mudou de propósito, este caso perdeu o objeto",
     ).toBe("active");
 
-    for (let rodada = 0; rodada < 2; rodada += 1) {
+    for (let run = 0; run < 2; run += 1) {
       await pool.query(
         "update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1 and status = 'active'",
         [rec.enrollment_id],
@@ -802,7 +802,7 @@ describe("presença e recuperação transacionais", () => {
       );
     }
 
-    // CONTROLE: a régua CHEGOU AO FIM — senão "nenhum aviso" seria trivial.
+
     expect(
       (await pool.query("select status, outcome from followup_enrollments where id = $1", [rec.enrollment_id])).rows[0],
     ).toMatchObject({ status: "completed", outcome: "exhausted" });

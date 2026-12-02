@@ -58,44 +58,41 @@ export function useFollowupEnrollment(id: string) {
       );
       return res.data;
     },
-    // O dossiê é uma leitura de estado vivo: o motor pode avançar o passo entre
-    // dois olhares.
     staleTime: 10_000,
   });
 }
 
-type Intervencao = "pause" | "resume" | "snooze" | "skip";
+type Intervention = "pause" | "resume" | "snooze" | "skip";
 
-interface Variaveis {
+interface Variables {
   id: string;
-  acao: Intervencao;
+  acao: Intervention;
   body?: Record<string, unknown>;
 }
 
-const AVISO: Record<Intervencao, string> = {
+const NOTICE: Record<Intervention, string> = {
   pause: "Follow-up paused.",
   resume: "Follow-up resumed.",
   snooze: "Follow-up postponed.",
   skip: "Step skipped.",
 };
 
-/** As quatro intervenções, uma mutação. */
 export function useIntervirNoFollowup() {
   const t = useT();
   const qc = useQueryClient();
   return useMutation({
     mutationKey: ["followup", "enrollment", "intervencao"],
-    mutationFn: async ({ id, acao, body }: Variaveis) => {
+    mutationFn: async ({ id, acao: action, body }: Variables) => {
       const res = await apiClient.post<{ data: { id: string; status: string; next_eval_at: string | null } }>(
-        `/api/v1/ai/followups/enrollments/${id}/${acao}`,
+        `/api/v1/ai/followups/enrollments/${id}/${action}`,
         body ?? {},
       );
       return res.data;
     },
-    onSuccess: (_data, variaveis) => {
-      void qc.invalidateQueries({ queryKey: dossieQueryKey(variaveis.id) });
+    onSuccess: (_data, variables) => {
+      void qc.invalidateQueries({ queryKey: dossieQueryKey(variables.id) });
       void qc.invalidateQueries({ queryKey: ["followup", "queue"] });
-      toast.success(t(AVISO[variaveis.acao]));
+      toast.success(t(NOTICE[variables.acao]));
     },
     onError: (err) => {
       showApiError(err);

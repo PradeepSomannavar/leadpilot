@@ -6,7 +6,7 @@ import { Pool } from "pg";
 import { BASE, CARD_ATTR, carimbar, login } from "./qa-helpers";
 import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
 
-const sufixo = carimbar([
+const suffix = carimbar([
   "tests/sonda-score-no-card.ts",
   "components/kanban/ScoreSlot.tsx",
   "lib/kanban/card-state.ts",
@@ -44,9 +44,9 @@ async function main(): Promise<void> {
   const pool = new Pool({ connectionString: DB });
   await reponResiduo(pool);
 
-  // ALVO COM SCORE que satisfaz a pré-condição da precedência: sem proposta
-  // pendente (o slot é um só) e sem estar esfriando.
-  const { rows: comScore } = await pool.query<{ id: string; title: string; prob: string; band: string }>(
+
+
+  const { rows: withScore } = await pool.query<{ id: string; title: string; prob: string; band: string }>(
     `select l.id, l.title, sc.ai_probability::text as prob, sc.ai_probability_band as band
        from crm_leads l
        join crm_lead_scores sc on sc.lead_id = l.id
@@ -59,10 +59,10 @@ async function main(): Promise<void> {
       limit 1`,
     [pipelineId],
   );
-  let alvo = comScore[0];
-  let propostaLiberada: { contact: string; org: string; texto: string } | null = null;
+  let target = withScore[0];
+  let proposalReleased: { contact: string; org: string; texto: string } | null = null;
 
-  if (!alvo) {
+  if (!target) {
     const { rows } = await pool.query<{
       id: string; title: string; prob: string; band: string; contact_id: string;
       organization_id: string; next_action: string;
@@ -78,34 +78,34 @@ async function main(): Promise<void> {
         limit 1`,
       [pipelineId],
     );
-    const candidato = rows[0];
-    if (!candidato) throw new Error("nenhum lead com score no board — nada a provar");
+    const candidate = rows[0];
+    if (!candidate) throw new Error("nenhum lead com score no board — nada a provar");
     console.info(
-      `PRECEDÊNCIA: "${candidato.title}" tem proposta pendente, então o medidor está escondido ` +
+      `PRECEDÊNCIA: "${candidate.title}" tem proposta pendente, então o medidor está escondido ` +
         `pelo slot único. Encenando a decisão humana para liberá-lo.`,
     );
     fs.writeFileSync(
       RESIDUO,
       JSON.stringify({
-        org: candidato.organization_id,
-        contact: candidato.contact_id,
-        texto: candidato.next_action,
+        org: candidate.organization_id,
+        contact: candidate.contact_id,
+        texto: candidate.next_action,
       }),
     );
     await pool.query(
       `update lead_state set next_action = null, next_action_seq = next_action_seq + 1
         where organization_id = $1 and contact_id = $2`,
-      [candidato.organization_id, candidato.contact_id],
+      [candidate.organization_id, candidate.contact_id],
     );
-    propostaLiberada = {
-      contact: candidato.contact_id,
-      org: candidato.organization_id,
-      texto: candidato.next_action,
+    proposalReleased = {
+      contact: candidate.contact_id,
+      org: candidate.organization_id,
+      texto: candidate.next_action,
     };
-    alvo = { id: candidato.id, title: candidato.title, prob: candidato.prob, band: candidato.band };
+    target = { id: candidate.id, title: candidate.title, prob: candidate.prob, band: candidate.band };
   }
 
-  const { rows: semScore } = await pool.query<{ id: string; title: string }>(
+  const { rows: withoutScore } = await pool.query<{ id: string; title: string }>(
     `select l.id, l.title
        from crm_leads l
        left join crm_lead_scores sc on sc.lead_id = l.id
@@ -115,11 +115,11 @@ async function main(): Promise<void> {
       limit 1`,
     [pipelineId],
   );
-  const controle = semScore[0];
-  if (!controle) throw new Error("nenhum lead SEM score — o par do cenário 17 não existe");
+  const control = withoutScore[0];
+  if (!control) throw new Error("nenhum lead SEM score — o par do cenário 17 não existe");
 
-  console.info(`alvo COM score:  "${alvo.title}" → ${alvo.prob}% ${alvo.band}`);
-  console.info(`controle SEM:    "${controle.title}"`);
+  console.info(`alvo COM score:  "${target.title}" → ${target.prob}% ${target.band}`);
+  console.info(`controle SEM:    "${control.title}"`);
 
   const browser = await chromium.launch();
   const page = await browser
@@ -129,47 +129,47 @@ async function main(): Promise<void> {
     await login(page, "manager");
     await page.goto(`${BASE}/app/pipelines/${pipelineId}`, { waitUntil: "networkidle" });
 
-    const card = page.locator(`[${CARD_ATTR}="${alvo.id}"]`);
+    const card = page.locator(`[${CARD_ATTR}="${target.id}"]`);
     await card.waitFor({ state: "visible", timeout: 20_000 });
     await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(1_000);
 
-    // PRÉ-CONDIÇÃO EXPLÍCITA (armadilha 3), no teste e não no comentário.
-    const temProposta = await card.getByRole("button", { name: /^Aprovar:/ }).count();
-    console.info(`0. pré-condição — o alvo NÃO tem proposta pendente: ${temProposta === 0}`);
+
+    const hasProposal = await card.getByRole("button", { name: /^Aprovar:/ }).count();
+    console.info(`0. pré-condição — o alvo NÃO tem proposta pendente: ${hasProposal === 0}`);
 
     const medidor = card.getByRole("button", { name: /^Probabilidade/ });
-    const mostraMedidor = await medidor.isVisible().catch(() => false);
-    const texto = (await card.textContent()) ?? "";
-    const mostraNumero = texto.includes(`${Math.round(Number(alvo.prob))}%`);
-    console.info(`1. o card mostra o medidor: ${mostraMedidor}`);
-    console.info(`2. e o número: ${mostraNumero}`);
+    const showsMedidor = await medidor.isVisible().catch(() => false);
+    const text = (await card.textContent()) ?? "";
+    const showsNumber = text.includes(`${Math.round(Number(target.prob))}%`);
+    console.info(`1. o card mostra o medidor: ${showsMedidor}`);
+    console.info(`2. e o número: ${showsNumber}`);
 
-    await page.screenshot({ path: `evidence/wave5-15-card-com-score${sufixo}.png` });
+    await page.screenshot({ path: `evidence/wave5-15-card-com-score${suffix}.png` });
 
-    // O PORQUÊ a um gesto: clique (que é o gatilho que existe em toque também).
+
     await medidor.click();
     await page.waitForTimeout(600);
-    const painel = page.getByTestId("score-evidencias");
-    const abriu = await painel.isVisible().catch(() => false);
-    const conteudo = abriu ? ((await painel.textContent()) ?? "") : "";
-    const temEvidencias = /[+−]\d+/.test(conteudo);
-    console.info(`3. o porquê abre ao clique: ${abriu}`);
-    console.info(`4. e traz as evidências com peso: ${temEvidencias}`);
-    if (abriu) console.info(`   painel: ${conteudo.slice(0, 120).replace(/\s+/g, " ")}`);
-    await page.screenshot({ path: `evidence/wave5-15-evidencias-abertas${sufixo}.png` });
+    const panel = page.getByTestId("score-evidencias");
+    const opened = await panel.isVisible().catch(() => false);
+    const content = opened ? ((await panel.textContent()) ?? "") : "";
+    const hasEvidencias = /[+−]\d+/.test(content);
+    console.info(`3. o porquê abre ao clique: ${opened}`);
+    console.info(`4. e traz as evidências com peso: ${hasEvidencias}`);
+    if (opened) console.info(`   painel: ${content.slice(0, 120).replace(/\s+/g, " ")}`);
+    await page.screenshot({ path: `evidence/wave5-15-evidencias-abertas${suffix}.png` });
     await page.keyboard.press("Escape");
 
-    // CENÁRIO 17, NA MESMA TELA (armadilha 6).
-    const cardCtrl = page.locator(`[${CARD_ATTR}="${controle.id}"]`);
+
+    const cardCtrl = page.locator(`[${CARD_ATTR}="${control.id}"]`);
     await cardCtrl.waitFor({ state: "visible", timeout: 10_000 });
     const ctrlMedidor = await cardCtrl.getByRole("button", { name: /^Probabilidade/ }).count();
-    const ctrlTexto = (await cardCtrl.textContent()) ?? "";
-    const semScoreInventado = ctrlMedidor === 0 && !/\d+%/.test(ctrlTexto);
-    console.info(`5. o lead sem sinal NÃO mostra score inventado: ${semScoreInventado}`);
+    const ctrlText = (await cardCtrl.textContent()) ?? "";
+    const withoutScoreInvented = ctrlMedidor === 0 && !/\d+%/.test(ctrlText);
+    console.info(`5. o lead sem sinal NÃO mostra score inventado: ${withoutScoreInvented}`);
 
     const passou =
-      temProposta === 0 && mostraMedidor && mostraNumero && abriu && temEvidencias && semScoreInventado;
+      hasProposal === 0 && showsMedidor && showsNumber && opened && hasEvidencias && withoutScoreInvented;
     console.info(
       passou
         ? "PASS   cenário 15 (medidor + porquê) e 17 (vazio honesto), na mesma tela"
@@ -178,12 +178,12 @@ async function main(): Promise<void> {
     if (!passou) process.exitCode = 1;
   } finally {
     await browser.close();
-    if (propostaLiberada) {
-      // Repõe o que a sonda tirou: o banco tem de ficar como estava.
+    if (proposalReleased) {
+
       await pool.query(
         `update lead_state set next_action = $3, next_action_seq = next_action_seq + 1
           where organization_id = $1 and contact_id = $2`,
-        [propostaLiberada.org, propostaLiberada.contact, propostaLiberada.texto],
+        [proposalReleased.org, proposalReleased.contact, proposalReleased.texto],
       );
       if (fs.existsSync(RESIDUO)) fs.unlinkSync(RESIDUO);
     }

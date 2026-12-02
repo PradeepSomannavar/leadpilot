@@ -32,10 +32,10 @@ const job = {
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 const deps = { log, llmCfg: {}, crmCfg: {}, knobs: {} } as unknown as InboundTurnDeps;
 
-const FERRAMENTAS = ['crm_move_lead_stage', 'crm_update_lead', 'crm_manage_tags', 'crm_list_stages'];
+const TOOLS = ['crm_move_lead_stage', 'crm_update_lead', 'crm_manage_tags', 'crm_list_stages'];
 
-const REMOTA_DE_LEITURA = 'mcp_externo:leitura:buscar_pedido';
-const DE_SAIDA = [
+const REMOTE_OF_READING = 'mcp_externo:leitura:buscar_pedido';
+const OF_OUTPUT = [
   'crm_start_conversation_and_send',
   'crm_send_whatsapp_message',
   'crm_schedule_followup',
@@ -47,108 +47,108 @@ const DE_SAIDA = [
   'mcp_externo:escrita:cancelar_pedido',
   'mcp_externo:22000000-0000-4000-8000-0000000000aa:escrita:enviar_email',
 ];
-const agente = (extra: Partial<PublishedAgentConfig> = {}): PublishedAgentConfig =>
+const agent = (extra: Partial<PublishedAgentConfig> = {}): PublishedAgentConfig =>
   ({
     agentId: ids.agent, versionId: 'v1', operationRevision: null, operationMode: 'assisted', pausedAt: null,
-    operatorEnabled: true, operatorToolIds: FERRAMENTAS, operatorModel: null, model: 'm', maxSteps: 4,
+    operatorEnabled: true, operatorToolIds: TOOLS, operatorModel: null, model: 'm', maxSteps: 4,
     provider: 'openai', credentialId: 'cred-1', ...extra,
   }) as unknown as PublishedAgentConfig;
 
-/** pool de mentira: nenhuma linha em lugar nenhum (sem checkpoint, sem card), e guarda o que foi escrito. */
+
 const pool = () => ({ query: vi.fn(async () => ({ rows: [] })) });
-const rodar = (p: ReturnType<typeof pool>) =>
+const run = (p: ReturnType<typeof pool>) =>
   createOperatorTurnHandler(deps)(job as never, p as never, { workerId: 'worker' });
 
-/** o `desfecho` que foi para o event_log neste turno. */
-function desfechoGravado(p: ReturnType<typeof pool>): Record<string, unknown> | undefined {
-  const chamada = (p.query.mock.calls as unknown as Array<[string, unknown[]?]>).find(([sql]) =>
+
+function outcomeRecorded(p: ReturnType<typeof pool>): Record<string, unknown> | undefined {
+  const call = (p.query.mock.calls as unknown as Array<[string, unknown[]?]>).find(([sql]) =>
     sql.includes("'agent.operator_turn'"),
   );
-  const json = chamada?.[1]?.[2];
+  const json = call?.[1]?.[2];
   return typeof json === 'string' ? (JSON.parse(json) as Record<string, unknown>) : undefined;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.handoff.mockResolvedValue(false);
-  mocks.byId.mockResolvedValue(agente());
+  mocks.byId.mockResolvedValue(agent());
   mocks.cleanup.mockResolvedValue(undefined);
-  mocks.mcp.mockResolvedValue({ tools: {}, toolIds: FERRAMENTAS, cleanup: mocks.cleanup });
+  mocks.mcp.mockResolvedValue({ tools: {}, toolIds: TOOLS, cleanup: mocks.cleanup });
   mocks.model.mockResolvedValue({ result: { steps: [{ toolCalls: [{ toolName: 'crm_move_lead_stage' }] }] } });
 });
 
-describe('agente em modo assistido', () => {
-  it('o Operador RODA (antes: `operationMode === "assisted"` dava return)', async () => {
+describe('agent in assisted mode', () => {
+  it('the RODA Operator (before: `operationMode === "assisted"` gave return)', async () => {
     const p = pool();
-    await rodar(p);
+    await run(p);
     expect(mocks.model).toHaveBeenCalledOnce();
-    expect(desfechoGravado(p)).toMatchObject({ desfecho: 'agiu' });
+    expect(outcomeRecorded(p)).toMatchObject({ desfecho: 'agiu' });
     expect(mocks.cleanup).toHaveBeenCalledOnce();
   });
 
-  it('só recebe a mão do Operador — as 4 ferramentas de CRM', async () => {
-    await rodar(pool());
+  it('only receives the hand of the Operator — the 4 CRM tools', async () => {
+    await run(pool());
 
-    const mao = mocks.mcp.mock.calls[0]![2] as { toolIds: string[] };
-    expect(mao.toolIds).toEqual(FERRAMENTAS);
+    const hand = mocks.mcp.mock.calls[0]![2] as { toolIds: string[] };
+    expect(hand.toolIds).toEqual(TOOLS);
   });
 
-  it('com ferramentas de SAÍDA marcadas na lista dele, a mão chega SEM elas', async () => {
+  it('with EXIT tools marked on his list, the hand arrives WITHOUT them', async () => {
     mocks.byId.mockResolvedValue(
-      agente({ operatorToolIds: [...FERRAMENTAS, ...DE_SAIDA, REMOTA_DE_LEITURA] }),
+      agent({ operatorToolIds: [...TOOLS, ...OF_OUTPUT, REMOTE_OF_READING] }),
     );
-    await rodar(pool());
+    await run(pool());
 
-    const mao = mocks.mcp.mock.calls[0]![2] as { toolIds: string[] };
-    expect(mao.toolIds).toEqual([...FERRAMENTAS, REMOTA_DE_LEITURA]);
+    const hand = mocks.mcp.mock.calls[0]![2] as { toolIds: string[] };
+    expect(hand.toolIds).toEqual([...TOOLS, REMOTE_OF_READING]);
   });
 
-  it('a remota marcada leitura só entra se MONTAR como leitura (remotasSoLeitura)', async () => {
-    await rodar(pool());
+  it('the remote marked reading only enters if MOUNTED as reading (remotesSoReading)', async () => {
+    await run(pool());
 
     expect(mocks.mcp.mock.calls[0]![4]).toMatchObject({ remotasSoLeitura: true });
   });
 });
 
-describe('controles — o que continua barrando', () => {
-  it('agente PAUSADO continua sem rodar o Operador', async () => {
-    mocks.byId.mockResolvedValue(agente({ pausedAt: new Date('2026-11-01T00:00:00Z') as never }));
+describe('controls — what keeps blocking', () => {
+  it('PAUSED agent continues without running the Operator', async () => {
+    mocks.byId.mockResolvedValue(agent({ pausedAt: new Date('2026-11-01T00:00:00Z') as never }));
     const p = pool();
-    await rodar(p);
+    await run(p);
     expect(mocks.model).not.toHaveBeenCalled();
     expect(mocks.mcp).not.toHaveBeenCalled();
   });
 
-  it('papel do Operador desligado continua sem chamar modelo', async () => {
-    mocks.byId.mockResolvedValue(agente({ operatorEnabled: false }));
+  it('Disconnected Operator role continues without calling model', async () => {
+    mocks.byId.mockResolvedValue(agent({ operatorEnabled: false }));
     const p = pool();
-    await rodar(p);
+    await run(p);
     expect(mocks.model).not.toHaveBeenCalled();
-    expect(desfechoGravado(p)).toMatchObject({ desfecho: 'pulado', porque: 'papel_desligado' });
+    expect(outcomeRecorded(p)).toMatchObject({ desfecho: 'pulado', porque: 'papel_desligado' });
   });
 
-  it('lead em handoff humano: o Operador continua SEM rodar (fora deste recorte)', async () => {
+  it('lead in human handoff: the Operator continues WITHOUT running (outside this cutout)', async () => {
     mocks.handoff.mockResolvedValue(true);
     const p = pool();
-    await rodar(p);
+    await run(p);
     expect(mocks.model).not.toHaveBeenCalled();
-    expect(desfechoGravado(p)).toMatchObject({ desfecho: 'pulado', porque: 'handoff_humano' });
+    expect(outcomeRecorded(p)).toMatchObject({ desfecho: 'pulado', porque: 'handoff_humano' });
   });
 
-  it('agente AUTOMÁTICO com a mesma lista: as ferramentas de saída continuam na mão', async () => {
+  it('AUTOMATIC agent with the same list: exit tools remain at hand', async () => {
     mocks.byId.mockResolvedValue(
-      agente({ operationMode: 'automatic', operatorToolIds: [...FERRAMENTAS, ...DE_SAIDA] }),
+      agent({ operationMode: 'automatic', operatorToolIds: [...TOOLS, ...OF_OUTPUT] }),
     );
-    await rodar(pool());
+    await run(pool());
 
-    const mao = mocks.mcp.mock.calls[0]![2] as { toolIds: string[] };
-    expect(mao.toolIds).toEqual([...FERRAMENTAS, ...DE_SAIDA]);
+    const hand = mocks.mcp.mock.calls[0]![2] as { toolIds: string[] };
+    expect(hand.toolIds).toEqual([...TOOLS, ...OF_OUTPUT]);
     expect(mocks.mcp.mock.calls[0]![4]).toMatchObject({ remotasSoLeitura: false });
   });
 
-  it('lead sem handoff e agente automático: roda como sempre (controle positivo)', async () => {
-    mocks.byId.mockResolvedValue(agente({ operationMode: 'autonomous' as never }));
-    await rodar(pool());
+  it('lead without handoff and automatic agent: runs as usual (positive control)', async () => {
+    mocks.byId.mockResolvedValue(agent({ operationMode: 'autonomous' as never }));
+    await run(pool());
     expect(mocks.model).toHaveBeenCalledOnce();
   });
 });

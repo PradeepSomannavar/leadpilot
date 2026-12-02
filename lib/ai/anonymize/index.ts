@@ -1,17 +1,11 @@
-/**
- * O anonimizador de dado pessoal da conversa que vai para o RAG (S-06.07) —
- * agora dirigido pelo PERFIL DO PAÍS da organização (issue #1033).
- */
+
 
 import { perfilDoPais, type PadraoDePiiDoPais, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
 
 import { FIRST_NAMES_PT_BR } from "./pt-br-first-names";
 
-/**
- * Os padrões que não são de país nenhum: e-mail e telefone existem em qualquer
- * idioma e não dependem de lei local.
- */
-const PADROES_UNIVERSAIS: readonly PadraoDePiiDoPais[] = [
+
+const UNIVERSAL_DEFAULTS: readonly PadraoDePiiDoPais[] = [
   {
     tipo: "email",
     marcador: "[EMAIL]",
@@ -26,25 +20,22 @@ const PADROES_UNIVERSAIS: readonly PadraoDePiiDoPais[] = [
   },
 ];
 
-/** A lista efetiva de padrões: os do país primeiro, os universais depois. */
-export function padroesDePii(perfis?: readonly PerfilDoPais[]): PadraoDePiiDoPais[] {
-  const lista = perfis && perfis.length > 0 ? perfis : [perfilDoPais(null)];
-  const vistos = new Set<string>();
-  const saida: PadraoDePiiDoPais[] = [];
-  for (const padrao of [...lista.flatMap((p) => p.padroesDePii), ...PADROES_UNIVERSAIS]) {
-    if (vistos.has(padrao.tipo)) continue;
-    vistos.add(padrao.tipo);
-    saida.push(padrao);
+
+export function padroesDePii(profiles?: readonly PerfilDoPais[]): PadraoDePiiDoPais[] {
+  const list = profiles && profiles.length > 0 ? profiles : [perfilDoPais(null)];
+  const seenValues = new Set<string>();
+  const output: PadraoDePiiDoPais[] = [];
+  for (const defaultValue of [...list.flatMap((p) => p.padroesDePii), ...UNIVERSAL_DEFAULTS]) {
+    if (seenValues.has(defaultValue.tipo)) continue;
+    seenValues.add(defaultValue.tipo);
+    output.push(defaultValue);
   }
-  return saida;
+  return output;
 }
 
-/**
- * A máscara da INGESTÃO para o RAG: os padrões do país da organização e, por
- * baixo, os do Brasil.
- */
-export function padroesDaIngestao(perfil: PerfilDoPais): PadraoDePiiDoPais[] {
-  return padroesDePii([perfil, perfilDoPais(null)]);
+
+export function padroesDaIngestao(profile: PerfilDoPais): PadraoDePiiDoPais[] {
+  return padroesDePii([profile, perfilDoPais(null)]);
 }
 
 /**
@@ -52,21 +43,18 @@ export function padroesDaIngestao(perfil: PerfilDoPais): PadraoDePiiDoPais[] {
  * across `.test()` calls and would silently corrupt the leak guard.
  */
 export function buildPiiPatterns(
-  padroes: readonly PadraoDePiiDoPais[] = padroesDePii(),
+  defaults: readonly PadraoDePiiDoPais[] = padroesDePii(),
 ): Record<string, RegExp> {
-  const mapa: Record<string, RegExp> = {};
-  for (const padrao of padroes) mapa[padrao.tipo] = new RegExp(padrao.fonte, "g");
-  return mapa;
+  const map: Record<string, RegExp> = {};
+  for (const defaultValue of defaults) map[defaultValue.tipo] = new RegExp(defaultValue.fonte, "g");
+  return map;
 }
 
-/** Os padrões brasileiros, como antes: quem os lê não precisa saber do perfil. */
+
 export const PII_PATTERNS = buildPiiPatterns();
 
 export interface AnonymizeHit {
-  /**
-   * O tipo do dado, pelo perfil do país: `cpf`, `cep`, `email`, `phone` — e o
-   * que o país declarar (`bi`, `nif`, …).
-   */
+
   type: string;
   original: string;
   replacement: string;
@@ -79,15 +67,15 @@ export interface AnonymizeResult {
 
 export function anonymize(
   text: string,
-  padroes: readonly PadraoDePiiDoPais[] = padroesDePii(),
+  defaults: readonly PadraoDePiiDoPais[] = padroesDePii(),
 ): AnonymizeResult {
   const hits: AnonymizeHit[] = [];
   let out = text;
 
-  for (const padrao of padroes) {
-    out = out.replace(new RegExp(padrao.fonte, "g"), (match) => {
-      hits.push({ type: padrao.tipo, original: match, replacement: padrao.marcador });
-      return padrao.marcador;
+  for (const defaultValue of defaults) {
+    out = out.replace(new RegExp(defaultValue.fonte, "g"), (match) => {
+      hits.push({ type: defaultValue.tipo, original: match, replacement: defaultValue.marcador });
+      return defaultValue.marcador;
     });
   }
 
@@ -112,9 +100,9 @@ export function anonymize(
  */
 export function detectResidualPii(
   text: string,
-  padroes: readonly PadraoDePiiDoPais[] = padroesDePii(),
+  defaults: readonly PadraoDePiiDoPais[] = padroesDePii(),
 ): string | null {
-  const patterns = buildPiiPatterns(padroes);
+  const patterns = buildPiiPatterns(defaults);
   for (const [type, pattern] of Object.entries(patterns)) {
     if (pattern.test(text)) return type;
   }

@@ -1,34 +1,34 @@
-# 7. O projeto como sistema
+# 7. The project as a system
 
-> Os mesmos invariantes valem um nível acima: o projeto que produz o software também é um sistema, e falha pelas mesmas razões.
+> The same invariants apply one level higher: the project that produces the software is also a system, and fails for the same reasons.
 
 ---
 
-# Princípio
+# Principle
 
-## 7.1 O meta-invariante
+## 7.1 The meta-invariant
 
-Um projeto de software aberto é um sistema com elementos (código, documentação, pessoas), relações (contribuição, adoção, financiamento) e um propósito. Portanto está sujeito aos sete invariantes — e o mais violado, com folga, é o quinto: **informação com propósito**.
+An open software project is a system with elements (code, documentation, people), relationships (contribution, adoption, funding), and a purpose. Therefore, it is subject to the seven invariants — and the most violated, by far, is the fifth: **information with purpose**.
 
-A ironia recorrente: equipes constroem observabilidade impecável para o cliente do cliente e **nenhuma para si mesmas**. Elas sabem quantos leads o usuário perdeu, e não sabem quantas instalações do próprio software existem, onde elas travam, ou o que ninguém usa.
+The recurring irony: teams build impeccable observability for the customer's customer and **none for themselves**. They know how many leads the user lost, and they don't know how many installations of the software itself there are, where they get stuck, or what no one uses.
 
-> Se você não consegue responder "quantas instâncias estão vivas e onde elas falham", seu projeto viola o invariante 5 no nível meta — e está pilotando no escuro.
+> If you can't answer "how many instances are alive and where they fail", your design violates invariant 5 at level meta — and is flying in the dark.
 
-## 7.2 Três públicos, três loops distintos
+## 7.2 Three audiences, three distinct loops
 
-O erro estratégico mais comum é tratar isso como um funil só. São três sistemas com incentivos diferentes, e cada um tem seu próprio atrito.
+The most common strategic mistake is to treat this as a single pipeline. There are three systems with different incentives, and each has its own friction.
 
-| Público | O que quer | O que retém | Atrito fatal |
+| Public | What do you want | What holds back | Fatal friction |
 |---|---|---|---|
-| **Quem implanta** | Que funcione hoje, na infraestrutura dele | Instalação sem surpresa; primeira semana sem susto | Erro no primeiro deploy |
-| **Quem contribui** | Entender rápido e ver o próprio código entrar | Primeira contribuição aceita em pouco tempo | Verificação vermelha que não é culpa dele |
-| **Quem patrocina** | Justificar orçamento internamente | Número que cresce e pode ser mostrado | Nenhuma métrica além de popularidade aparente |
+| **Who implements** | Let it work today, on its infrastructure | Installation without surprises; first week without scare | Error on first deploy |
+| **Who contributes** | Understand quickly and see the code itself enter | First contribution accepted in a short time | Red check it's not his fault |
+| **Who sponsors** | Justify budget internally | Number that grows and can be shown | No metrics other than apparent popularity |
 
-Cada um exige um artefato diferente, e nenhum deles é "mais código".
+Each requires a different artifact, and none of them are "more code."
 
-## 7.3 O loop de reforço da adoção — e por que ele fica aberto
+## 7.3 The adoption reinforcement loop — and why it stays open
 
-Existe um loop de reforço disponível em todo projeto aberto:
+There is a boost loop available in every open project:
 
 ```
 implantação real → caso de uso concreto → conteúdo → atenção
@@ -36,98 +36,98 @@ implantação real → caso de uso concreto → conteúdo → atenção
        └──────────── mais implantação ←───────────────────┘
 ```
 
-Ele é o motor inteiro. E **fica aberto por um motivo técnico banal: software auto-hospedado é cego.** Sem sinal de volta, quem constrói não sabe quantas instâncias existem, onde elas quebram, o que foi abandonado na primeira semana. O loop não fecha porque falta o retorno — invariante 7, aplicado ao projeto.
+He is the entire engine. And **it stays open for a banal technical reason: self-hosted software is blind.** Without a signal back, whoever builds it doesn't know how many instances there are, where they break, which was abandoned in the first week. The loop does not close because the feedback is missing — invariant 7, applied to the project.
 
-Isso tem três consequências que se acumulam:
+This has three consequences that accumulate:
 
-1. **A prioridade é adivinhada.** Trabalha-se no que parece importante, e não no que trava gente de verdade.
-2. **O patrocinador não tem número.** Popularidade em repositório não converte em orçamento, porque não se traduz em nada que ele mede.
-3. **O caso de uso não volta.** Cada implantação bem-sucedida é conteúdo em potencial que ninguém sabe que existe.
+1. **Priority is guessed.** We work on what seems important, and not on what really stops people.
+2. **The sponsor does not have a number.** Popularity in a repository does not convert into a budget, because it does not translate into anything it measures.
+3. **The use case doesn't come back.** Every successful deployment is potential content that no one knows exists.
 
-## 7.4 Telemetria com integridade
+## 7.4 Telemetry with integrity
 
-Fechar esse loop exige sinal de volta, e sinal de volta em software auto-hospedado é assunto delicado — merecidamente. Fazer certo é possível, e a diferença está inteira em cinco regras:
+Closing this loop requires feedback, and feedback in self-hosted software is a delicate matter—deservedly so. Doing it right is possible, and the difference lies in five rules:
 
-1. **Consentimento explícito.** Perguntar na instalação, com a resposta padrão sendo a que o usuário escolheu — não a que favorece quem coleta.
-2. **Conteúdo declarado por extenso.** Uma página que lista cada campo enviado, em linguagem comum. Não uma política jurídica.
-3. **Desligável por um comando**, documentado no mesmo lugar em que é ativado.
-4. **Nada identificável.** Sem dado de cliente final, sem conteúdo de mensagem, sem identificador que reconstrua quem é. Versão, plataforma, funcionalidade acionada, erro ocorrido — e só.
-5. **Agregado devolvido ao público.** Quem contribuiu com o dado enxerga o resultado.
+1. **Explicit consent.** Ask at installation, with the default answer being the one the user chose — not the one that favors the collector.
+2. **Content declared in full.** A page that lists each field sent, in common language. Not a legal policy.
+3. **Switchable by command**, documented in the same place it is activated.
+4. **Nothing identifiable.** No end customer data, no message content, no identifier to reconstruct who you are. Version, platform, triggered functionality, error occurred — and that’s it.
+5. **Aggregate returned to the public.** Whoever contributed the data sees the result.
 
-A quinta regra é a que transforma coleta em reciprocidade, e ela paga triplo: é a métrica do patrocinador, é o mapa de onde o produto falha, e é conteúdo por si só — um painel público de adoção de um projeto aberto é material de divulgação que se atualiza sozinho.
+The fifth rule is the one that transforms collection into reciprocity, and it pays triple: it is the sponsor's metric, it is the map of where the product fails, and it is content in itself — a public adoption panel for an open project is promotional material that updates itself.
 
-Sem essas cinco, telemetria é extração, e extração num projeto aberto custa reputação — que é o único capital que ele tem.
+Without these five, telemetry is extraction, and extraction in an open project costs reputation — which is the only capital it has.
 
-## 7.5 O atrito de contribuição
+## 7.5 Contribution friction
 
-Vale a mesma análise do capítulo 3, aplicada a quem contribui. O desfecho é: **primeira contribuição aceita.** Tudo antes disso é atrito.
+The same analysis as in chapter 3 applies to those who contribute. The outcome is: **first contribution accepted.** Everything before that is friction.
 
-Onde ele se acumula, em ordem de mortalidade:
+Where it accumulates, in order of mortality:
 
-| Atrito | Por que mata |
+| Friction | Why it kills |
 |---|---|
-| **Verificação vermelha por configuração, não por código** | A pessoa conclui que quebrou algo e desiste antes de perguntar |
-| **Ambiente que não sobe em uma tentativa** | O custo de entrada excede a curiosidade |
-| **Nenhuma tarefa de entrada real** | Sem porta, só quem já conhece o sistema consegue começar |
-| **Revisão lenta** | O interesse tem meia-vida curta; uma semana já dissipou |
-| **Doutrina implícita** | A contribuição é recusada por uma regra que não estava escrita — e ninguém volta depois disso |
+| **Red check by configuration, not by code** | The person concludes that they broke something and gives up before asking |
+| **Environment that does not go up in one attempt** | The cost of entry exceeds curiosity |
+| **No actual input tasks** | Without a door, only those who already know the system can get started |
+| **Slow review** | Interest has a short half-life; a week has already dissipated |
+| **Implicit doctrine** | The contribution is refused due to an unwritten rule — and no one comes back after that |
 
-A última é a mais cara e a menos percebida. **Uma doutrina escrita é, entre outras coisas, um instrumento de acolhimento**: ela permite que alguém de fora acerte na primeira tentativa. Doutrina que só existe na cabeça de quem mantém o projeto transforma toda contribuição externa em tentativa e erro — e ninguém tenta duas vezes.
+The last one is the most expensive and the least noticed. **A written doctrine is, among other things, a welcoming instrument**: it allows someone from the outside to get it right on the first try. A doctrine that only exists in the head of those who maintain the project turns all external contributions into trial and error — and no one tries twice.
 
-## 7.6 A métrica certa não é a popular
+## 7.6 The right metric is not the popular one
 
-Popularidade em repositório mede intenção, não uso. Alguém marca um projeto e nunca volta.
+Popularity in repository measures intent, not usage. Someone schedules a project and never comes back.
 
-O desfecho que importa depende do modelo. Para software que se instala:
+The outcome that matters depends on the model. For software that installs:
 
-| Sinal | Mede | Vale |
+| Signal | Measure | Valley |
 |---|---|---|
-| Estrelas | Intenção momentânea | Pouco |
-| Cópias do repositório | Intenção de mexer | Algo |
-| **Instalações que sobrevivem à primeira semana** | Uso real | **Muito** |
-| **Contribuições aceitas de fora** | Saúde da comunidade | **Muito** |
-| Instâncias ativas por período | Retenção | Muito |
+| Stars | Momentary intention | Little |
+| Repository copies | Intention to move | Something |
+| **Installations that survive the first week** | Actual use | **Very** |
+| **Contributions accepted from outside** | Community health | **Very** |
+| Active instances by period | Retention | Very |
 
-Aplique aqui a regra 3.3, do par eficiência/dano: **a contra-métrica da adoção é a mortalidade** — quantas instalações morreram na primeira semana, e por quê. Um projeto que só publica adoção está publicando metade da verdade, e é a metade que não ajuda a melhorar nada.
+Apply rule 3.3 here, from the efficiency/damage pair: **the adoption counter-metric is mortality** — how many facilities died in the first week, and why. A project that only publishes adoption is publishing half the truth, and it's the half that doesn't help improve anything.
 
-## 7.7 Sustentação sem cobrar do usuário final
+## 7.7 Support without charging the end user
 
-Quando o financiamento vem de terceiros que se beneficiam do crescimento — em vez de assinatura do usuário —, o desenho de incentivos muda e precisa ser explícito:
+When funding comes from third parties who benefit from growth — rather than user subscription — the incentive design changes and needs to be explicit:
 
-- O patrocinador precisa de **um número que ele já saiba interpretar**, ligado ao benefício dele.
-- O número precisa ser **verificável e publicado**, não uma afirmação de quem pede o patrocínio.
-- O interesse do patrocinador precisa estar **alinhado ao do usuário**, não em conflito. Financiamento que empurra o produto para um lado que o usuário não quer corrói a base que o financiava.
+- The sponsor needs **a number that he already knows how to interpret**, linked to his benefit.
+- The number needs to be **verifiable and published**, not an assertion by those asking for sponsorship.
+- The sponsor's interest must be **aligned with the user's**, not in conflict. Financing that pushes the product in a direction that the user does not want erodes the basis that financed it.
 
-O teste de sanidade: **se o produto melhorar muito para o usuário, o patrocinador ganha mais ou menos?** Se ganha mais, o alinhamento é estrutural e o arranjo dura. Se ganha menos, o arranjo tem prazo de validade e é melhor saber disso desde o começo.
+The sanity test: **if the product improves a lot for the user, does the sponsor earn more or less?** If it earns more, the alignment is structural and the arrangement lasts. If you earn less, the arrangement has an expiration date and it's best to know that from the beginning.
 
-## 7.8 A doutrina é o artefato que viaja
+## 7.8 Doctrine is the artifact that travels
 
-Uma observação estratégica, e ela vale para além deste projeto.
+A strategic observation, and it applies beyond this project.
 
-**O código é um exemplar. A doutrina é o que se replica.**
+**The code is a sample. Doctrine is what replicates itself.**
 
-Um sistema resolve um domínio; ele compete com todos os outros que resolvem o mesmo domínio. Um método atravessa domínios e não compete com ninguém, porque a categoria costuma estar vazia. Quem se estabelece como arquiteto de sistemas se estabelece por um **texto que outras pessoas passam a usar para pensar** — e o software é a prova de que o texto funciona.
+A system solves a domain; it competes with all others that solve the same domain. A method crosses domains and does not compete with anyone, because the category is usually empty. Whoever establishes himself as a systems architect establishes himself through a **text that other people start to use to think** — and the software is proof that the text works.
 
-Consequências práticas:
+Practical consequences:
 
-- A doutrina precisa **existir fora** do repositório do produto. Enterrada em uma pasta de documentação, ela só encontra quem já chegou — é uma tela sem porta, no vocabulário do invariante 6.
-- Ela precisa ser **aplicável a outro sistema**, o que exige a separação princípio/aplicação (ver o README deste manual). Doutrina que só funciona citando as tabelas do próprio produto nunca foi doutrina.
-- O produto passa a ser apresentado como **implementação de referência** do método — não como um produto que por acaso tem um método.
+- The doctrine must **exist outside** the product repository. Buried in a documentation folder, it only finds those who have already arrived — it is a screen without a door, in the vocabulary of invariant 6.
+- It needs to be **applicable to another system**, which requires a principle/application separation (see the README of this manual). A doctrine that only works by citing the product's own tables was never a doctrine.
+- The product is now presented as a **reference implementation** of the method — not as a product that happens to have a method.
 
 ---
 
-# Aplicação de referência — DeskcommCRM
+# Reference application — DeskcommCRM
 
-**Modelo:** distribuição aberta, instalação em infraestrutura própria, monetização por patrocínio de empresas que se beneficiam do crescimento da base instalada — notadamente provedores de infraestrutura, cujo produto é vendido por quem sobe a aplicação. O alinhamento passa no teste de 7.7: quanto melhor o produto para o usuário, mais instalações, mais benefício para o patrocinador.
+**Model:** open distribution, installation on own infrastructure, monetization through sponsorship of companies that benefit from the growth of the installed base — notably infrastructure providers, whose product is sold by those who upload the application. The alignment passes the 7.7 test: the better the product for the user, the more installs, the more benefit for the sponsor.
 
-**O que está aberto hoje:**
+**What's open today:**
 
-| Item | Estado |
+| Item | Status |
 |---|---|
-| Telemetria opt-in | Não existe — o loop de 7.3 está aberto |
-| Painel público de adoção | Não existe — patrocinador sem número verificável |
-| Verificação em cópia externa do repositório | Parada por padrão — atrito fatal de 7.5, já identificado |
-| Tarefas de entrada para quem chega | Não sistematizado |
-| Doutrina publicada fora do repositório | Não — este manual é o primeiro passo |
+| Opt-in telemetry | Does not exist — 7.3 loop is open |
+| Public Adoption Panel | Does not exist — sponsor without verifiable number |
+| Checking an external copy of the repository | Stop by default — fatal friction of 7.5, already identified |
+| Entrance tasks for arrivals | Not systematized |
+| Doctrine published outside the repository | No — this manual is the first step |
 
-**Ordem de menor custo e maior efeito:** destravar a verificação em cópia externa (dias) → telemetria opt-in com painel público (semana) → publicar a doutrina como artefato próprio (semana). Os três atacam loops abertos distintos e nenhum depende do outro.
+**Order of lowest cost and highest effect:** unlock external copy verification (days) → opt-in telemetry with public panel (week) → publish the doctrine as its own artifact (week). The three attack different open loops and none depend on the other.

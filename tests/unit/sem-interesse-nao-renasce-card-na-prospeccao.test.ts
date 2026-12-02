@@ -11,28 +11,28 @@ vi.mock("@/lib/contacts/cliente-pela-agenda", () => ({ lerClientePelaAgenda: vi.
 import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
 import { consentComSemInteresse } from "@/lib/lgpd/sem-interesse";
 
-interface Cena {
+interface Scene {
   consent: unknown;
   metadataDaConversa: Record<string, unknown> | null;
   nascimentos: number;
-  /** Os filtros `.eq` de CADA leitura de `conversations`, para a cerca de tenancy. */
+
   leiturasDaConversa: Array<Array<[string, unknown]>>;
 }
 
-function adminFake(c: Cena) {
+function adminFake(c: Scene) {
   const table = (name: string) => {
     const chain: Record<string, unknown> = {};
-    const passa = () => chain;
-    for (const m of ["select", "eq", "is", "in", "limit", "order", "neq", "not", "gte", "lte"]) chain[m] = passa;
+    const passes = () => chain;
+    for (const m of ["select", "eq", "is", "in", "limit", "order", "neq", "not", "gte", "lte"]) chain[m] = passes;
     if (name === "conversations") {
-      const filtros: Array<[string, unknown]> = [];
-      c.leiturasDaConversa.push(filtros);
-      chain.eq = (coluna: string, valor: unknown) => {
-        filtros.push([coluna, valor]);
+      const filters: Array<[string, unknown]> = [];
+      c.leiturasDaConversa.push(filters);
+      chain.eq = (column: string, value: unknown) => {
+        filters.push([column, value]);
         return chain;
       };
     }
-    chain.update = passa;
+    chain.update = passes;
     chain.maybeSingle = () => {
       if (name === "contacts")
         return Promise.resolve({
@@ -71,40 +71,40 @@ function adminFake(c: Cena) {
   } as never;
 }
 
-const recusaHa = (ms: number) =>
+const refusalAgo = (ms: number) =>
   consentComSemInteresse({}, { agora: new Date(Date.now() - ms).toISOString(), origem: "conversa_de_prospeccao" });
-const RECUSA = recusaHa(60 * 1000);
-const DADOS = { organizationId: "org-1", contactId: "contato-1", conversationId: "conv-1", nomeDoContato: "Oficina do Zé" };
+const REFUSAL = refusalAgo(60 * 1000);
+const DATA = { organizationId: "org-1", contactId: "contato-1", conversationId: "conv-1", nomeDoContato: "Oficina do Zé" };
 
-let cena: Cena;
+let scene: Scene;
 beforeEach(() => {
   vi.clearAllMocks();
-  cena = {
-    consent: RECUSA,
+  scene = {
+    consent: REFUSAL,
     metadataDaConversa: { prospecting_campaign_id: "campanha-1" },
     nascimentos: 0,
     leiturasDaConversa: [],
   };
 });
 
-describe("D3 · o card da prospecção não renasce", () => {
-  it("recusa 'sem interesse' + conversa da prospecção → nenhum card", async () => {
-    const r = await garantirLeadDaConversa(adminFake(cena), DADOS);
+describe("D3 · the prospecting card is not reborn", () => {
+  it("'no interest' refusal + prospecting conversation → no card", async () => {
+    const r = await garantirLeadDaConversa(adminFake(scene), DATA);
     expect(r).toMatchObject({ criado: false, motivo: "sem_interesse_na_prospeccao" });
-    expect(cena.nascimentos).toBe(0);
+    expect(scene.nascimentos).toBe(0);
   });
 
-  it("a mesma recusa numa conversa que NÃO é de prospecção → o card nasce como sempre", async () => {
-    cena.metadataDaConversa = { origem: "inbox" };
-    const r = await garantirLeadDaConversa(adminFake(cena), DADOS);
+  it("the same refusal in a conversation that is NOT prospecting → the card is born as always", async () => {
+    scene.metadataDaConversa = { origem: "inbox" };
+    const r = await garantirLeadDaConversa(adminFake(scene), DATA);
     expect(r).toMatchObject({ criado: true });
   });
 
-  it("toda leitura da conversa leva a cerca da organização e o id", async () => {
-    await garantirLeadDaConversa(adminFake(cena), DADOS);
-    expect(cena.leiturasDaConversa.length).toBeGreaterThan(0);
-    for (const filtros of cena.leiturasDaConversa) {
-      expect(filtros).toEqual(
+  it("every reading of the conversation leads to about the organization and the id", async () => {
+    await garantirLeadDaConversa(adminFake(scene), DATA);
+    expect(scene.leiturasDaConversa.length).toBeGreaterThan(0);
+    for (const filters of scene.leiturasDaConversa) {
+      expect(filters).toEqual(
         expect.arrayContaining([
           ["organization_id", "org-1"],
           ["id", "conv-1"],
@@ -113,22 +113,22 @@ describe("D3 · o card da prospecção não renasce", () => {
     }
   });
 
-  it("dentro da janela da despedida (5 h depois), o 'ok, obrigado' ainda não abre card", async () => {
-    cena.consent = recusaHa(5 * 60 * 60 * 1000);
-    const r = await garantirLeadDaConversa(adminFake(cena), DADOS);
+  it("within the farewell window (5 hours later), the 'ok, thank you' still doesn't open the card", async () => {
+    scene.consent = refusalAgo(5 * 60 * 60 * 1000);
+    const r = await garantirLeadDaConversa(adminFake(scene), DATA);
     expect(r).toMatchObject({ criado: false, motivo: "sem_interesse_na_prospeccao" });
   });
 
-  it("quem volta semanas depois para comprar, na MESMA conversa da prospecção, ganha card", async () => {
-    cena.consent = recusaHa(20 * 24 * 60 * 60 * 1000);
-    const r = await garantirLeadDaConversa(adminFake(cena), DADOS);
+  it("whoever comes back weeks later to buy, in the SAME prospecting conversation, gets a card", async () => {
+    scene.consent = refusalAgo(20 * 24 * 60 * 60 * 1000);
+    const r = await garantirLeadDaConversa(adminFake(scene), DATA);
     expect(r).toMatchObject({ criado: true });
-    expect(cena.nascimentos).toBe(1);
+    expect(scene.nascimentos).toBe(1);
   });
 
-  it("sem recusa, a conversa da prospecção abre card como sempre (a guarda não alarga)", async () => {
-    cena.consent = {};
-    const r = await garantirLeadDaConversa(adminFake(cena), DADOS);
+  it("without refusal, the prospecting conversation opens the card as always (the guard does not extend)", async () => {
+    scene.consent = {};
+    const r = await garantirLeadDaConversa(adminFake(scene), DATA);
     expect(r).toMatchObject({ criado: true });
   });
 });

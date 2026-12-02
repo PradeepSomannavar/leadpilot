@@ -20,94 +20,94 @@ const base = {
   contacts: { id: "ct1", display_name: "Client", name: null, phone_number: "+595999", tags: [], is_blocked: false, is_anonymized: false },
 } as unknown as ConversationWithContact;
 
-const comCanal = (canal: { phone_number: string | null; display_name: string | null } | null) =>
-  ({ ...base, channel_sessions: canal }) as ConversationWithContact;
+const withChannel = (channel: { phone_number: string | null; display_name: string | null } | null) =>
+  ({ ...base, channel_sessions: channel }) as ConversationWithContact;
 
-const pintar = (conv: ConversationWithContact, mostrarCanal: boolean) =>
+const pintar = (conv: ConversationWithContact, showChannel: boolean) =>
   render(
     <ConversationListItem
       conversation={conv}
       isSelected={false}
       onSelect={() => {}}
-      mostrarCanal={mostrarCanal}
+      mostrarCanal={showChannel}
     />,
   );
 
-describe("mostra POR ONDE a conversa entrou — o canal da empresa, nunca o cliente", () => {
-  it("pinta o NOME do canal — o número cru só entra quando não há nome", () => {
-    pintar(comCanal({ phone_number: "+19392301037", display_name: "MP wp" }), true);
+describe("shows WHERE the conversation came in — the company channel, never the customer", () => {
+  it("paints the channel NAME — the raw number only comes in when there is no name", () => {
+    pintar(withChannel({ phone_number: "+19392301037", display_name: "MP wp" }), true);
     expect(screen.getByText("MP wp")).toBeInTheDocument();
     expect(screen.queryByText("+19392301037")).not.toBeInTheDocument();
   });
 
-  it("sem nome amigável, o número é o que sobra — e ele aparece", () => {
-    pintar(comCanal({ phone_number: "+19392301037", display_name: null }), true);
+  it("without a friendly name, the number is what remains — and it appears", () => {
+    pintar(withChannel({ phone_number: "+19392301037", display_name: null }), true);
     expect(screen.getByText("+19392301037")).toBeInTheDocument();
   });
 
-  it("cai no NOME do canal quando ainda não há número", () => {
-    // Canal recém-conectado pode não ter número resolvido; mostrar nada seria
-    // pior que mostrar como ele se chama.
-    pintar(comCanal({ phone_number: null, display_name: "Canal novo" }), true);
+  it("falls on the channel NAME when there is no number yet", () => {
+
+
+    pintar(withChannel({ phone_number: null, display_name: "Canal novo" }), true);
     expect(screen.getByText("Canal novo")).toBeInTheDocument();
   });
 
-  it("dois números do MESMO provider continuam distinguíveis — nome/número", () => {
-    const mesmoProvider = (canal: { phone_number: string | null; display_name: string | null }) =>
-      ({ ...comCanal(canal), channel: "whatsapp", provider: "waha" }) as ConversationWithContact;
+  it("two numbers from the SAME provider are still distinguishable — name/number", () => {
+    const sameProvider = (channel: { phone_number: string | null; display_name: string | null }) =>
+      ({ ...withChannel(channel), channel: "whatsapp", provider: "waha" }) as ConversationWithContact;
 
-    pintar(mesmoProvider({ phone_number: "+55179991111", display_name: "Peças" }), true);
-    pintar(mesmoProvider({ phone_number: "+55179992222", display_name: null }), true);
+    pintar(sameProvider({ phone_number: "+55179991111", display_name: "Peças" }), true);
+    pintar(sameProvider({ phone_number: "+55179992222", display_name: null }), true);
 
     expect(screen.getByText("Peças")).toBeInTheDocument();
     expect(screen.getByText("+55179992222")).toBeInTheDocument();
     expect(screen.queryByText("+55179991111")).not.toBeInTheDocument();
   });
 
-  it("nome de canal comprido encolhe — `min-w-0` + `max-w` + `truncate` na faixa", () => {
-    // #2383 (critério 5): a linha de selos é `flex-wrap`; sem limite o nome
-    // "Centro Automotivo Norte" levaria a faixa inteira para fora da coluna.
-    pintar(comCanal({ phone_number: null, display_name: "Centro Automotivo Norte" }), true);
+  it("long channel name shrinks — `min-w-0` + `max-w` + `truncate` in range", () => {
+
+
+    pintar(withChannel({ phone_number: null, display_name: "Centro Automotivo Norte" }), true);
     const badge = screen.getByTitle("Came in through Centro Automotivo Norte");
     expect(badge.className).toContain("max-w-");
     expect(badge.className).toContain("truncate");
     expect(badge.querySelector("span.truncate")).not.toBeNull();
   });
 
-  it("explica o rótulo no title — o número solto não diz o que é", () => {
-    pintar(comCanal({ phone_number: "+19392301037", display_name: null }), true);
+  it("explains the label in the title — the loose number doesn't say what it is", () => {
+    pintar(withChannel({ phone_number: "+19392301037", display_name: null }), true);
     expect(screen.getByTitle("Came in through +19392301037")).toBeInTheDocument();
   });
 
-  it("não confunde com o número do CLIENTE", () => {
-    // O contato tem +595999; o canal tem +1939. O que aparece no badge é o da
-    // EMPRESA — trocar os dois faria o atendente ligar para si mesmo.
-    pintar(comCanal({ phone_number: "+19392301037", display_name: null }), true);
+  it("Do not confuse with the CUSTOMER number", () => {
+
+
+    pintar(withChannel({ phone_number: "+19392301037", display_name: null }), true);
     expect(screen.getByTitle("Came in through +19392301037")).toBeInTheDocument();
     expect(screen.queryByTitle("Came in through +595999")).not.toBeInTheDocument();
   });
 });
 
-describe("NÃO mostra quando não ajuda", () => {
-  it("com um canal só — seria a mesma palavra em toda linha", () => {
-    pintar(comCanal({ phone_number: "+19392301037", display_name: "MP wp" }), false);
+describe("DOESN'T show it when it doesn't help", () => {
+  it("with just one channel — it would be the same word on every line", () => {
+    pintar(withChannel({ phone_number: "+19392301037", display_name: "MP wp" }), false);
     expect(screen.queryByText("+19392301037")).not.toBeInTheDocument();
   });
 
-  it("sem canal no payload não quebra a linha", () => {
-    // Conversa em cache de antes do campo existir, ou sessão apagada.
-    expect(() => pintar(comCanal(null), true)).not.toThrow();
+  it("without channel in the payload does not break the line", () => {
+
+    expect(() => pintar(withChannel(null), true)).not.toThrow();
     expect(screen.getByText("Client")).toBeInTheDocument();
   });
 
-  it("canal sem número E sem nome não vira badge vazio", () => {
-    pintar(comCanal({ phone_number: null, display_name: null }), true);
+  it("channel without number And without name does not become empty badge", () => {
+    pintar(withChannel({ phone_number: null, display_name: null }), true);
     expect(screen.getByText("Client")).toBeInTheDocument();
     expect(screen.queryByTitle(/Came in through/)).not.toBeInTheDocument();
   });
 });
 
-describe("o elo que some sem barulho", () => {
+describe("the link that disappears without noise", () => {
   it.each([
     ["waha", null, "WhatsApp"],
     ["meta_cloud", null, "WhatsApp"],
@@ -115,22 +115,22 @@ describe("o elo que some sem barulho", () => {
     ["zernio_social", "instagram", "Instagram"],
     ["zernio_social", "facebook", "Messenger"],
     ["zernio_social", null, "Channel"],
-  ])("identifica %s/%s mesmo com uma conexão", (provider, social_platform, label) => {
+  ])("identifies %s/%s even with a connection", (provider, social_platform, label) => {
     pintar({ ...base, channel_sessions: { provider, social_platform, phone_number: null, display_name: "Comercial" } }, false);
     expect(screen.getByRole("img", { name: label })).toBeInTheDocument();
     expect(screen.getByText("Client")).toBeInTheDocument();
   });
 
-  it("o SELECT do listado traz a sessão — sem isso o badge nunca tem o que mostrar", () => {
-    const fonte = readFileSync("app/api/v1/conversations/_handler.ts", "utf8");
-    expect(fonte, "falta o embed da sessão no SELECT_COLS").toMatch(
+  it("SELECT from the list brings up the session — without this the badge never has anything to show", () => {
+    const source = readFileSync("app/api/v1/conversations/_handler.ts", "utf8");
+    expect(source, "falta o embed da sessão no SELECT_COLS").toMatch(
       /channel_sessions:channel_session_id\s*\([^)]*phone_number/,
     );
   });
 
-  it("a lista decide pelo NÚMERO de canais, não por um literal", () => {
-    const fonte = readFileSync("components/inbox/ConversationList.tsx", "utf8");
-    expect(fonte).toContain("useChannelSessions");
-    expect(fonte).toMatch(/length > 1/);
+  it("the list decides by the NUMBER of channels, not a literal", () => {
+    const source = readFileSync("components/inbox/ConversationList.tsx", "utf8");
+    expect(source).toContain("useChannelSessions");
+    expect(source).toMatch(/length > 1/);
   });
 });

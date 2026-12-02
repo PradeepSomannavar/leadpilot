@@ -12,8 +12,8 @@ import {
 } from "./idioma";
 
 afterEach(() => vi.unstubAllEnvs());
-describe("idioma das fotografias reais", () => {
-  it("mantém português como padrão e separa a pasta espanhola", () => {
+describe("language of real photographs", () => {
+  it("keeps Portuguese as the default and separates the Spanish directory", () => {
     vi.stubEnv("CURSO_IDIOMA", "pt-BR");
     vi.stubEnv("CURSO_SAIDA", "");
     expect(idiomaDaCaptura()).toBe("pt-BR");
@@ -23,7 +23,7 @@ describe("idioma das fotografias reais", () => {
     expect(pastaDaSaida()).toMatch(/curso\/saida\/es$/);
     expect(textoDaInterface("Take over")).toBe("Asumir");
   });
-  it("recusa idiomas que o app não serve e commit sem proveniência", () => {
+  it("rejects languages not served by the app and commits without provenance", () => {
     vi.stubEnv("CURSO_IDIOMA", "en");
     expect(idiomaDaCaptura).toThrow(/a interface inglesa/);
     vi.stubEnv("CURSO_COMMIT_FOTOS", "main");
@@ -31,20 +31,20 @@ describe("idioma das fotografias reais", () => {
     vi.stubEnv("CURSO_COMMIT_FOTOS", "1".repeat(40));
     expect(commitDaFoto()).toBe("1".repeat(40));
   });
-  it("permite saída explícita sem alterar a pasta das contas da bancada", () => {
+  it("allows explicit output without changing the workbench accounts directory", () => {
     vi.stubEnv("CURSO_SAIDA", "curso/saida/rodada-es");
     expect(pastaDaSaida()).toBe(path.resolve("curso/saida/rodada-es"));
   });
-  it("traduz seletores visíveis e mantém ids, coordenadas e nomes próprios", () => {
+  it("translates visible selectors and preserves IDs, coordinates, and proper names", () => {
     vi.stubEnv("CURSO_IDIOMA", "es");
-    const alvo = {
+    const target = {
       role: "button",
       nome: "Take over",
       exato: true,
       dentro: { testid: "conversation-header" },
     };
-    expect(alvoNoIdioma(alvo)).toEqual({ ...alvo, nome: "Asumir" });
-    expect(alvo.nome).toBe("Take over");
+    expect(alvoNoIdioma(target)).toEqual({ ...target, nome: "Asumir" });
+    expect(target.nome).toBe("Take over");
     expect(textoDoAlvo("Helena Prado")).toBe("Helena Prado");
     expect(textoDoAlvo("^Fila", true)).toBe("^Cola");
     expect(seletorNoIdioma('button[aria-label="Assumir"]:has-text("Fechar")')).toBe(
@@ -64,7 +64,7 @@ describe("idioma das fotografias reais", () => {
       '[data-testid="assumir-conversa"]',
     );
   });
-  it("encontra trechos de conversa traduzidos sem confundir rótulos da interface", () => {
+  it("finds translated conversation excerpts without confusing interface labels", () => {
     vi.stubEnv("CURSO_IDIOMA", "es");
     expect(seletorNoIdioma('div:has-text("Pode sim! Preciso levar algum exame?")')).toContain(
       "¿Necesito llevar algún examen?",
@@ -74,15 +74,15 @@ describe("idioma das fotografias reais", () => {
     expect(textoDaInterface("laudo")).toBe("informe");
   });
 
-  it("preserva nomes da semente sem impedir a tradução dos botões dentro deles", () => {
+  it("preserves seed names without preventing translation of buttons within them", () => {
     vi.stubEnv("CURSO_IDIOMA", "es");
-    const alvo = {
+    const target = {
       role: "button",
       nome: "Edit",
       dentro: { css: 'li:has-text("Profissional")', literal: true },
     };
-    expect(alvoNoIdioma(alvo)).toEqual({ ...alvo, nome: "Edit" });
-    expect(seletorNoIdioma(alvo.dentro.css)).toBe('li:has-text("Professional")');
-    expect(alvoNoIdioma({ ...alvo, nome: "Save" })).toEqual({ ...alvo, nome: "Guardar" });
+    expect(alvoNoIdioma(target)).toEqual({ ...target, nome: "Edit" });
+    expect(seletorNoIdioma(target.dentro.css)).toBe('li:has-text("Professional")');
+    expect(alvoNoIdioma({ ...target, nome: "Save" })).toEqual({ ...target, nome: "Guardar" });
   });
 });

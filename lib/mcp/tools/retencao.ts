@@ -1,4 +1,4 @@
-/** As MÃOS que impedem uma demanda de morrer (IA 360 · wave 2). */
+
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
@@ -16,7 +16,7 @@ import { propoeReativacao } from "@/lib/leads/reactivation";
 import { resolveStageWindow } from "@/lib/leads/risk-radar";
 import type { McpContext, McpToolDefinition } from "../types";
 
-/** Payload de auditoria a partir do ator do ctx (user humano ou agente). */
+
 function actorAudit(ctx: McpContext): {
   actorUserId: string | null;
   metadataActor: Record<string, unknown>;
@@ -30,8 +30,8 @@ function actorAudit(ctx: McpContext): {
   };
 }
 
-/** Texto de ENSINO para os alvos que não existem — o modelo corrige e segue. */
-const ENSINO_DE_ALVO: Record<string, string> = {
+
+const GUIDANCE_OF_TARGET: Record<string, string> = {
   negocio_nao_encontrado:
     "there's no opportunity with that identifier in this organization — check with the list-opportunities capability before trying again.",
   negocio_sem_contato:
@@ -40,41 +40,41 @@ const ENSINO_DE_ALVO: Record<string, string> = {
     "provide the opportunity's identifier (lead_id) or the customer's (contact_id) — one of the two is required and must exist in this organization.",
 };
 
-// crm_schedule_followup
 
-const agendarShape = {
+
+const scheduleShape = {
   /** Preferido: o alvo é exato e a timeline nunca cai no negócio errado. */
   lead_id: z.string().uuid().optional(),
   contact_id: z.string().uuid().optional(),
-  /** Instante ABSOLUTO (ISO 8601). Use quando você souber a data exata. */
+
   promised_at: z.string().min(1).max(64).optional(),
-  /** ⚠️ O CAMINHO QUE NÃO DEPENDE DE O AGENTE SABER QUE DIA É HOJE. */
+
   in_hours: z.number().positive().max(4_320).optional(),
   reason: z.string().min(1).max(500),
   promise: z.string().min(1).max(1_000),
   context: z.string().max(4_000).optional(),
 };
 
-export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
+export const crmScheduleFollowup: McpToolDefinition<typeof scheduleShape> = {
   name: "crm_schedule_followup",
   description:
     "Schedules a follow-up with the customer at a future time. Provide lead_id OR contact_id. WHEN: provide `in_hours` (time frame from now — e.g.: 72 for 'in three days') OR `promised_at` (absolute ISO 8601 instant). IF YOU DON'T KNOW WHAT DAY IT IS TODAY, USE `in_hours` — it's the right path and doesn't require guessing the date. One live follow-up per customer: if there's already one, the call returns agendado=false with the reason, and it's not an error — it's so you carry on without duplicating. THIS ISN'T AN APPOINTMENT AT A SET TIME: it's our internal decision to talk again. The customer doesn't find out, and nothing is reserved on anyone's calendar. If they CHOSE a time to be served, that's something else — use the booking tool, if you have one; if you don't, say someone from the team will confirm the time and DON'T record it as a follow-up.",
-  inputSchema: agendarShape,
+  inputSchema: scheduleShape,
   category: "write",
   requiresRole: "ai_operator",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    // ⚠️ UM RELÓGIO SÓ para decidir E para ensinar. O modelo NÃO SABE QUE DIA É
-    // HOJE — medido num turno real:
-    const agora = new Date();
 
-    // ⚠️ `in_hours` GANHA quando os dois vêm — e a primeira versão fazia o
-    // contrário, "instante explícito é mais específico que prazo".
-    const prometidoPara =
+
+    const now = new Date();
+
+
+
+    const promisedTo =
       input.in_hours !== undefined
-        ? new Date(agora.getTime() + input.in_hours * 3_600_000).toISOString()
+        ? new Date(now.getTime() + input.in_hours * 3_600_000).toISOString()
         : (input.promised_at ?? null);
-    if (prometidoPara === null) {
+    if (promisedTo === null) {
       return {
         agendado: false,
         motivo: "quando_ausente",
@@ -83,49 +83,49 @@ export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
       };
     }
 
-    const resultado = await agendaRetornoNoCrm(
+    const result = await agendaRetornoNoCrm(
       {
         admin: ctx.supabase,
         orgId: ctx.organizationId,
         actor: ctx.actor,
         requestId: ctx.requestId,
-        agora,
+        agora: now,
       },
       { leadId: input.lead_id ?? null, contactId: input.contact_id ?? null },
       {
         motivo: input.reason,
-        prometidoPara,
+        prometidoPara: promisedTo,
         promessa: input.promise,
         contexto: input.context ?? null,
       },
     );
 
-    if (!resultado.ok) {
-      if ("janela" in resultado) {
-        const { minAheadMs, maxAheadMs } = resultado.janela;
-        const agoraIso = agora.toISOString();
-        const cedoDemais = new Date(agora.getTime() + minAheadMs).toISOString();
-        const tardeDemais = new Date(agora.getTime() + maxAheadMs).toISOString();
-        const ensino: Record<string, string> = {
+    if (!result.ok) {
+      if ("janela" in result) {
+        const { minAheadMs, maxAheadMs } = result.janela;
+        const nowIso = now.toISOString();
+        const earlyTooMuch = new Date(now.getTime() + minAheadMs).toISOString();
+        const lateTooMuch = new Date(now.getTime() + maxAheadMs).toISOString();
+        const guidance: Record<string, string> = {
           instante_invalido:
-            `promised_at isn't a valid ISO 8601 date. NOW is ${agoraIso} — add the requested time frame to this instant and send the absolute result (e.g.: '${cedoDemais}').`,
+            `promised_at isn't a valid ISO 8601 date. NOW is ${nowIso} — add the requested time frame to this instant and send the absolute result (e.g.: '${earlyTooMuch}').`,
           instante_no_passado:
-            `the given date has already passed: NOW is ${agoraIso}. Add the agreed time frame to this instant and send the resulting absolute date — don't repeat the same date.`,
+            `the given date has already passed: NOW is ${nowIso}. Add the agreed time frame to this instant and send the resulting absolute date — don't repeat the same date.`,
           instante_fora_da_janela:
-            `time outside the acceptable window. NOW is ${agoraIso}; the follow-up has to fall between ${cedoDemais} and ${tardeDemais} (${duracaoLegivel(minAheadMs)} to ${duracaoLegivel(maxAheadMs)} from now).`,
+            `time outside the acceptable window. NOW is ${nowIso}; the follow-up has to fall between ${earlyTooMuch} and ${lateTooMuch} (${duracaoLegivel(minAheadMs)} to ${duracaoLegivel(maxAheadMs)} from now).`,
           ja_existe_retorno:
             "this customer ALREADY has a follow-up scheduled — don't schedule another (avoids insisting with the same person several times). If you need to change the time, cancel the existing one first.",
         };
         return {
           agendado: false,
-          motivo: resultado.codigo,
-          mensagem: ensino[resultado.codigo] ?? "couldn't schedule the follow-up.",
-          ...(resultado.existente
+          motivo: result.codigo,
+          mensagem: guidance[result.codigo] ?? "couldn't schedule the follow-up.",
+          ...(result.existente
             ? {
                 retorno_existente: {
-                  id: resultado.existente.id,
-                  quando: resultado.existente.quando,
-                  motivo: resultado.existente.motivo,
+                  id: result.existente.id,
+                  quando: result.existente.quando,
+                  motivo: result.existente.motivo,
                 },
               }
             : {}),
@@ -133,8 +133,8 @@ export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
       }
       return {
         agendado: false,
-        motivo: resultado.codigo,
-        mensagem: ENSINO_DE_ALVO[resultado.codigo] ?? "target not found.",
+        motivo: result.codigo,
+        mensagem: GUIDANCE_OF_TARGET[result.codigo] ?? "target not found.",
       };
     }
 
@@ -145,46 +145,46 @@ export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
       actorApiTokenId: ctx.apiTokenId,
       organizationId: ctx.organizationId,
       resourceType: "cron_job",
-      resourceId: resultado.retorno.id,
+      resourceId: result.retorno.id,
       requestId: ctx.requestId,
       metadata: {
         ...a.metadataActor,
         via: "mcp",
-        contact_id: resultado.retorno.contactId,
-        lead_id: resultado.alvo?.leadId ?? null,
-        quando: resultado.retorno.quando,
+        contact_id: result.retorno.contactId,
+        lead_id: result.alvo?.leadId ?? null,
+        quando: result.retorno.quando,
       },
     });
 
     return {
       agendado: true,
-      retorno_id: resultado.retorno.id,
-      quando: resultado.retorno.quando,
-      lead_id: resultado.alvo?.leadId ?? null,
-      contact_id: resultado.retorno.contactId,
+      retorno_id: result.retorno.id,
+      quando: result.retorno.quando,
+      lead_id: result.alvo?.leadId ?? null,
+      contact_id: result.retorno.contactId,
       mensagem:
         "follow-up scheduled. End the turn now; the system will talk to the customer again at the agreed time.",
     };
   },
 };
 
-// crm_cancel_followup
 
-const cancelarShape = {
+
+const cancelShape = {
   followup_id: z.string().uuid(),
   reason: z.string().min(1).max(200),
 };
 
-export const crmCancelFollowup: McpToolDefinition<typeof cancelarShape> = {
+export const crmCancelFollowup: McpToolDefinition<typeof cancelShape> = {
   name: "crm_cancel_followup",
   description:
     "Cancels a scheduled follow-up that hasn't triggered yet. Use it when the customer has already replied or the reason for the follow-up no longer exists — insisting with someone who already replied is harmful. A follow-up already triggered or already canceled returns cancelado=false, and that's not an error. It cancels the INTERNAL FOLLOW-UP, not an appointment at a set time: if the customer said they won't make a time agreed with them, this tool doesn't cancel that.",
-  inputSchema: cancelarShape,
+  inputSchema: cancelShape,
   category: "write",
   requiresRole: "ai_operator",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    const resultado = await cancelaRetornoNoCrm(
+    const result = await cancelaRetornoNoCrm(
       {
         admin: ctx.supabase,
         orgId: ctx.organizationId,
@@ -195,15 +195,15 @@ export const crmCancelFollowup: McpToolDefinition<typeof cancelarShape> = {
       { motivo: input.reason },
     );
 
-    if (!resultado.ok) {
+    if (!result.ok) {
       return {
         cancelado: false,
-        motivo: resultado.codigo,
+        motivo: result.codigo,
         mensagem:
-          resultado.codigo === "nao_encontrado"
+          result.codigo === "nao_encontrado"
             ? "there's no follow-up with that identifier in this organization."
             : "this follow-up has already happened or had already been canceled — there's nothing to cancel.",
-        ...(resultado.existente ? { situacao: resultado.existente.situacao } : {}),
+        ...(result.existente ? { situacao: result.existente.situacao } : {}),
       };
     }
 
@@ -214,54 +214,54 @@ export const crmCancelFollowup: McpToolDefinition<typeof cancelarShape> = {
       actorApiTokenId: ctx.apiTokenId,
       organizationId: ctx.organizationId,
       resourceType: "cron_job",
-      resourceId: resultado.retorno.id,
+      resourceId: result.retorno.id,
       requestId: ctx.requestId,
       metadata: {
         ...a.metadataActor,
         via: "mcp",
-        contact_id: resultado.retorno.contactId,
-        lead_id: resultado.alvo?.leadId ?? null,
+        contact_id: result.retorno.contactId,
+        lead_id: result.alvo?.leadId ?? null,
       },
     });
 
     return {
       cancelado: true,
-      retorno_id: resultado.retorno.id,
-      contact_id: resultado.retorno.contactId,
-      lead_id: resultado.alvo?.leadId ?? null,
+      retorno_id: result.retorno.id,
+      contact_id: result.retorno.contactId,
+      lead_id: result.alvo?.leadId ?? null,
     };
   },
 };
 
-// crm_list_followups
 
-const listarShape = {
+
+const listShape = {
   lead_id: z.string().uuid().optional(),
   contact_id: z.string().uuid().optional(),
   limit: z.number().int().min(1).max(100).default(20),
 };
 
-export const crmListFollowups: McpToolDefinition<typeof listarShape> = {
+export const crmListFollowups: McpToolDefinition<typeof listShape> = {
   name: "crm_list_followups",
   description:
     "Lists a customer's follow-ups (provide lead_id OR contact_id), from nearest to oldest. Each item brings situacao: 'agendado' (still to happen), 'disparado' (already happened), 'nao_disparado' (the company was stopped and the follow-up did NOT go out: don't tell the customer it went out) or 'cancelado' (someone canceled it, with motivo_do_cancelamento). New situacao values may appear in future versions: treat an unknown value as 'I don't know if it went out', never as 'it went out'. This is how you find out a human canceled the follow-up — if you find out, DON'T reschedule the same follow-up. It lists INTERNAL FOLLOW-UPS, not appointments at a set time. The same customer can have both, and finding nothing here doesn't mean they don't have an agreed time. In a support conversation, it lists only the follow-ups of this conversation's contact (without lead_id or contact_id, it uses that contact).",
-  inputSchema: listarShape,
+  inputSchema: listShape,
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    // Mesma regra de `crm_list_appointments`: sem alvo, o contato do turno;
-    const doTurno = ctx.contatoDoTurno;
-    const leadId = doTurno && input.lead_id === doTurno ? undefined : input.lead_id;
-    if (doTurno) {
-      const foraDoTurno =
-        (input.contact_id !== undefined && input.contact_id !== doTurno) ||
+
+    const ofShift = ctx.contatoDoTurno;
+    const leadId = ofShift && input.lead_id === ofShift ? undefined : input.lead_id;
+    if (ofShift) {
+      const outsideOfShift =
+        (input.contact_id !== undefined && input.contact_id !== ofShift) ||
         (leadId !== undefined &&
           (await contatoDoNegocio(
             { supabase: ctx.supabase, organizationId: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
             leadId,
-          )) !== doTurno);
-      if (foraDoTurno) {
+          )) !== ofShift);
+      if (outsideOfShift) {
         return {
           permitido: false,
           motivo: "fora_da_conversa",
@@ -270,24 +270,24 @@ export const crmListFollowups: McpToolDefinition<typeof listarShape> = {
         };
       }
     }
-    const resultado = await listaRetornosNoCrm(
+    const result = await listaRetornosNoCrm(
       { admin: ctx.supabase, orgId: ctx.organizationId, actor: ctx.actor, requestId: ctx.requestId },
-      { leadId: leadId ?? null, contactId: doTurno ?? input.contact_id ?? null },
+      { leadId: leadId ?? null, contactId: ofShift ?? input.contact_id ?? null },
       { limite: input.limit },
     );
 
-    if (!resultado.ok) {
+    if (!result.ok) {
       return {
         retornos: [],
-        motivo: resultado.codigo,
-        mensagem: ENSINO_DE_ALVO[resultado.codigo] ?? "target not found.",
+        motivo: result.codigo,
+        mensagem: GUIDANCE_OF_TARGET[result.codigo] ?? "target not found.",
       };
     }
 
     return {
-      lead_id: resultado.alvo.leadId,
-      contact_id: resultado.alvo.contactId,
-      retornos: resultado.retornos.map((r) => ({
+      lead_id: result.alvo.leadId,
+      contact_id: result.alvo.contactId,
+      retornos: result.retornos.map((r) => ({
         id: r.id,
         quando: r.quando,
         prometido_para: r.prometidoPara,
@@ -301,16 +301,16 @@ export const crmListFollowups: McpToolDefinition<typeof listarShape> = {
   },
 };
 
-// crm_list_at_risk_leads
+
 
 const radarShape = {
   limit: z.number().int().min(1).max(200).default(50),
-  /** Piso de horas sem movimento. Abaixo disso a demanda ainda está fresca. */
+
   min_hours: z.number().int().min(0).max(2000).optional(),
 };
 
-// A descrição declara `sem_proximo_passo` porque o dado chegar não basta: o
-// modelo só usa o que a descrição promete.
+
+
 export const crmListAtRiskLeads: McpToolDefinition<typeof radarShape> = {
   name: "crm_list_at_risk_leads",
   description:
@@ -322,8 +322,8 @@ export const crmListAtRiskLeads: McpToolDefinition<typeof radarShape> = {
   handler: async (input, ctx) => {
     const radar = await carregaRadarDeRisco(ctx.supabase, {
       organizationId: ctx.organizationId,
-      // Escopo do turno nas CONSULTAS do radar, antes do corte: filtrar a
-      // página depois esconderia negócios do próprio cliente.
+
+
       ...(ctx.contatoDoTurno ? { contactId: ctx.contatoDoTurno } : {}),
       limit: input.limit,
       ...(input.min_hours !== undefined ? { minHours: input.min_hours } : {}),
@@ -332,26 +332,26 @@ export const crmListAtRiskLeads: McpToolDefinition<typeof radarShape> = {
   },
 };
 
-// crm_close_demand
 
-const encerrarShape = {
+
+const closeShape = {
   lead_id: z.string().uuid(),
   outcome: z.enum(["won", "lost"]),
   /** Obrigatório em `lost`: perder sem motivo não ensina nada a ninguém. */
   reason: z.string().min(1).max(500).optional(),
 };
 
-export const crmCloseDemand: McpToolDefinition<typeof encerrarShape> = {
+export const crmCloseDemand: McpToolDefinition<typeof closeShape> = {
   name: "crm_close_demand",
   description:
     "Closes the request: moves the opportunity to the pipeline's terminal stage as won (outcome='won') or lost (outcome='lost', with a required reason). It's the other side of follow-up: an open request needs a next step OR a recorded outcome. Idempotent — closing again returns the current state without changing anything.",
-  inputSchema: encerrarShape,
+  inputSchema: closeShape,
   category: "write",
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
     try {
-      const { lead, jaEstava } = await encerraDemanda(
+      const { lead, jaEstava: alreadyWas } = await encerraDemanda(
         ctx.supabase,
         {
           organization_id: ctx.organizationId,
@@ -362,14 +362,14 @@ export const crmCloseDemand: McpToolDefinition<typeof encerrarShape> = {
       );
       return {
         encerrado: true,
-        ja_estava: jaEstava,
+        ja_estava: alreadyWas,
         lead_id: input.lead_id,
         desfecho: input.outcome,
         status: (lead as { status?: string }).status ?? null,
       };
     } catch (err) {
-      // ApiError aqui é sempre recusa de NEGÓCIO (não existe, funil sem estágio
-      // terminal, perda sem motivo). Vira ensino; o modelo corrige e segue.
+
+
       if (err instanceof ApiError) {
         return { encerrado: false, motivo: err.code, mensagem: err.message };
       }
@@ -378,17 +378,17 @@ export const crmCloseDemand: McpToolDefinition<typeof encerrarShape> = {
   },
 };
 
-// crm_propose_reactivation
 
-const reativacaoShape = {
+
+const reactivationShape = {
   lead_id: z.string().uuid(),
 };
 
-export const crmProposeReactivation: McpToolDefinition<typeof reativacaoShape> = {
+export const crmProposeReactivation: McpToolDefinition<typeof reactivationShape> = {
   name: "crm_propose_reactivation",
   description:
     "Creates a proposal to get back in touch for an opportunity that cooled down. The proposal appears on the deal card for a human to approve; NOTHING is sent to the customer because of it, and it expires on its own if nobody decides. Refuses if there's already a live proposal or the deal has no linked customer.",
-  inputSchema: reativacaoShape,
+  inputSchema: reactivationShape,
   category: "write",
   requiresRole: "agent",
   requiresScope: "mcp:write",
@@ -404,45 +404,45 @@ export const crmProposeReactivation: McpToolDefinition<typeof reativacaoShape> =
       return {
         proposta_criada: false,
         motivo: "negocio_nao_encontrado",
-        mensagem: ENSINO_DE_ALVO.negocio_nao_encontrado,
+        mensagem: GUIDANCE_OF_TARGET.negocio_nao_encontrado,
       };
     }
-    const alvo = lead as { contact_id: string | null; stage_id: string; status: string };
-    if (alvo.status !== "open") {
+    const target = lead as { contact_id: string | null; stage_id: string; status: string };
+    if (target.status !== "open") {
       return {
         proposta_criada: false,
         motivo: "negocio_encerrado",
         mensagem: "this deal has already been closed — there's no contact to resume.",
       };
     }
-    if (!alvo.contact_id) {
+    if (!target.contact_id) {
       return {
         proposta_criada: false,
         motivo: "negocio_sem_contato",
-        mensagem: ENSINO_DE_ALVO.negocio_sem_contato,
+        mensagem: GUIDANCE_OF_TARGET.negocio_sem_contato,
       };
     }
 
-    // A janela da proposta é a MESMA que definiu o esfriamento (cabeçalho da
-    // 0082):
+
+
     const { data: stage } = await ctx.supabase
       .from("crm_stages")
       .select("expected_duration_hours")
       .eq("organization_id", ctx.organizationId)
-      .eq("id", alvo.stage_id)
+      .eq("id", target.stage_id)
       .maybeSingle();
     const { coldHours } = resolveStageWindow(
       stage as { expected_duration_hours: number | null } | null,
     );
 
-    const proposta = await propoeReativacao(ctx.supabase, {
+    const proposal = await propoeReativacao(ctx.supabase, {
       organizationId: ctx.organizationId,
       leadId: input.lead_id,
       coldHours,
     });
-    if (!proposta) {
-      // `propoeReativacao` devolve null quando já existe proposta viva (ou o
-      // negócio perdeu o contato entre a checagem e a criação).
+    if (!proposal) {
+
+
       return {
         proposta_criada: false,
         motivo: "ja_existe_proposta",
@@ -460,34 +460,34 @@ export const crmProposeReactivation: McpToolDefinition<typeof reativacaoShape> =
       resourceType: "crm_lead",
       resourceId: input.lead_id,
       requestId: ctx.requestId,
-      metadata: { ...a.metadataActor, via: "mcp", proposta_id: proposta.id },
+      metadata: { ...a.metadataActor, via: "mcp", proposta_id: proposal.id },
     });
 
     return {
       proposta_criada: true,
-      proposta_id: proposta.id,
+      proposta_id: proposal.id,
       lead_id: input.lead_id,
-      vence_em: proposta.expiresAt.toISOString(),
+      vence_em: proposal.expiresAt.toISOString(),
       mensagem:
         "suggestion recorded. A person needs to approve it before any message goes out to the customer.",
     };
   },
 };
 
-// crm_enroll_followup_flow
 
-const inscreverShape = {
+
+const enrollShape = {
   contact_id: z.string().uuid(),
-  /** O fluxo em que inscrever. `crm_list_followups` não lista fluxos; o operador escolhe na tela e o prompt traz o id. */
+
   flow_id: z.string().uuid(),
 };
 
-/** Inscreve o contato num fluxo de acompanhamento já publicado. */
-export const crmEnrollFollowupFlow: McpToolDefinition<typeof inscreverShape> = {
+
+export const crmEnrollFollowupFlow: McpToolDefinition<typeof enrollShape> = {
   name: "crm_enroll_followup_flow",
   description:
     "Enrolls the customer in a follow-up already set up (a flow), which takes care of the rest: when to talk, what to say and when to stop. Use it when the conversation is over and there's still a reason to talk again later — for example, a maintenance follow-up. THIS DOESN'T TALK TO THE CUSTOMER NOW and doesn't reserve anything on their calendar: it's the follow-up starting to run. One live follow-up per customer: if there's already one, the response comes with inscrito=false and the reason, and it's NOT an error — carry on without trying again.",
-  inputSchema: inscreverShape,
+  inputSchema: enrollShape,
   category: "write",
   requiresRole: "ai_operator",
   requiresScope: "mcp:write",
@@ -505,8 +505,8 @@ export const crmEnrollFollowupFlow: McpToolDefinition<typeof inscreverShape> = {
     });
 
     if (!r.ok) {
-      // Recusa de negócio vira RESPOSTA. Só falha de infraestrutura sobe como
-      // exceção — o wrapper do runtime a devolve como `{ error }` e o audit …
+
+
       if (r.status >= 500) throw new ApiError(r.status, r.code, undefined, ctx.requestId, r.message);
       return {
         inscrito: false,

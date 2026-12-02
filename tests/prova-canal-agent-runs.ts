@@ -11,14 +11,14 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-/** Lê o papel do JWT sem validar assinatura — só para dizer QUEM o socket diz ser. */
-function papelDoToken(jwt: string | undefined): string {
+
+function roleDoToken(jwt: string | undefined): string {
   if (!jwt) return "(sem token)";
   try {
-    const corpo = JSON.parse(
+    const body = JSON.parse(
       Buffer.from(jwt.replace(/^Bearer /, "").split(".")[1]!, "base64").toString(),
     );
-    return `role=${corpo.role}${corpo.sub ? ` sub=${String(corpo.sub).slice(0, 8)}` : " sub=(nenhum)"}`;
+    return `role=${body.role}${body.sub ? ` sub=${String(body.sub).slice(0, 8)}` : " sub=(nenhum)"}`;
   } catch {
     return "(jwt ilegível)";
   }
@@ -27,16 +27,16 @@ function papelDoToken(jwt: string | undefined): string {
 async function main(): Promise<void> {
   fs.mkdirSync(EVIDENCE, { recursive: true });
 
-  const runsRes = await admin
+  const runsResponse = await admin
     .from("ai_agent_runs")
     .select("id,agent_id,latency_ms")
     .eq("organization_id", CREDS.org_id)
     .order("created_at", { ascending: false })
     .limit(1);
-  if (runsRes.error) throw new Error(`runs: ${runsRes.error.message}`);
-  const run = (runsRes.data ?? [])[0] as { id: string; agent_id: string; latency_ms: number | null };
+  if (runsResponse.error) throw new Error(`runs: ${runsResponse.error.message}`);
+  const run = (runsResponse.data ?? [])[0] as { id: string; agent_id: string; latency_ms: number | null };
   if (!run) throw new Error("nenhuma execução de agente na org — sem caso para provar");
-  const latenciaOriginal = run.latency_ms;
+  const latencyOriginal = run.latency_ms;
 
   const browser = await chromium.launch();
   const page = await (
@@ -47,25 +47,25 @@ async function main(): Promise<void> {
 
   const quadros: string[] = [];
   let tokenDoSocket = "(socket não abriu)";
-  let entrouNoCanal = false;
-  let joinDoCanal = "";
+  let enteredInChannel = false;
+  let joinChannel = "";
   const joins: { canal: string; temToken: boolean }[] = [];
   page.on("websocket", (ws) => {
     if (!ws.url().includes("supabase")) return;
     const url = new URL(ws.url());
-    tokenDoSocket = papelDoToken(url.searchParams.get("apikey") ?? undefined);
+    tokenDoSocket = roleDoToken(url.searchParams.get("apikey") ?? undefined);
     ws.on("framesent", (f) => {
       const s = String(f.payload);
       if (s.includes("ai-agent-runs")) {
-        entrouNoCanal = true;
-        // O quadro INTEIRO do canal sob teste: é nele que se vê se há identidade.
-        joinDoCanal = s;
+        enteredInChannel = true;
+
+        joinChannel = s;
       }
       if (/phx_join/.test(s)) {
-        // A/B na MESMA página: canal curado (passa pelo hook, com setAuth) contra
-        // canal cru (abre .channel direto). A digital é o access_token no join.
-        const nome = (s.match(/realtime:([^"]+)/) ?? [])[1] ?? "?";
-        joins.push({ canal: nome.slice(0, 46), temToken: /access_token/.test(s) });
+
+
+        const name = (s.match(/realtime:([^"]+)/) ?? [])[1] ?? "?";
+        joins.push({ canal: name.slice(0, 46), temToken: /access_token/.test(s) });
       }
       if (/phx_join|access_token/.test(s)) quadros.push(`ENVIOU ${s.slice(0, 220)}`);
     });
@@ -78,11 +78,11 @@ async function main(): Promise<void> {
   await login(page, "manager");
   await page.goto(`${BASE}/app/ai/agents/${run.agent_id}`);
   await page.waitForLoadState("networkidle").catch(() => null);
-  // O canal só liga quando a aba de execuções abre — sem clicar, eu mediria uma
-  // tela que nunca assinou e concluiria "canal morto" sobre um canal ausente.
-  const abaRuns = page.getByRole("tab", { name: /runs|execu/i }).first();
-  if ((await abaRuns.count()) > 0) {
-    await abaRuns.click();
+
+
+  const tabRuns = page.getByRole("tab", { name: /runs|execu/i }).first();
+  if ((await tabRuns.count()) > 0) {
+    await tabRuns.click();
     console.info("[nav] abriu a aba de execuções");
   } else {
     console.info("[nav] ATENÇÃO: aba de execuções não encontrada — o canal pode nem ligar");
@@ -90,27 +90,27 @@ async function main(): Promise<void> {
   await page.waitForTimeout(6000);
   await shotPage(page, "prova-canal-agent-runs-antes.png", false);
 
-  const textoAntes = ((await page.locator("main").first().innerText()) ?? "").replace(/\s+/g, " ");
-  const marcaAntes = quadros.length;
+  const textBefore = ((await page.locator("main").first().innerText()) ?? "").replace(/\s+/g, " ");
+  const brandBefore = quadros.length;
 
-  // GATILHO: mudança real na tabela vigiada, dentro do filtro do canal.
-  const novaLatencia = (latenciaOriginal ?? 0) + 4242;
+
+  const newLatency = (latencyOriginal ?? 0) + 4242;
   const up = await admin
     .from("ai_agent_runs")
-    .update({ latency_ms: novaLatencia } as never)
+    .update({ latency_ms: newLatency } as never)
     .eq("id", run.id);
   if (up.error) throw new Error(`gatilho: ${up.error.message}`);
-  console.info(`[gatilho] latency_ms ${latenciaOriginal} -> ${novaLatencia} no run ${run.id.slice(0, 8)}`);
+  console.info(`[gatilho] latency_ms ${latencyOriginal} -> ${newLatency} no run ${run.id.slice(0, 8)}`);
 
   await page.waitForTimeout(12_000);
-  const textoDepois = ((await page.locator("main").first().innerText()) ?? "").replace(/\s+/g, " ");
-  const quadrosNovos = quadros.length - marcaAntes;
-  const telaMudou = textoAntes !== textoDepois;
+  const textAfter = ((await page.locator("main").first().innerText()) ?? "").replace(/\s+/g, " ");
+  const quadrosNew = quadros.length - brandBefore;
+  const screenChanged = textBefore !== textAfter;
 
-  // Restaura o dado — a prova não pode deixar rastro.
+
   const back = await admin
     .from("ai_agent_runs")
-    .update({ latency_ms: latenciaOriginal } as never)
+    .update({ latency_ms: latencyOriginal } as never)
     .eq("id", run.id);
   if (back.error) throw new Error(`restaurar: ${back.error.message}`);
 
@@ -119,27 +119,27 @@ async function main(): Promise<void> {
 
   console.info("\n=== RESULTADO ===");
   console.info(`  socket abriu com: ${tokenDoSocket}`);
-  console.info(`  entrou no canal ai-agent-runs? ${entrouNoCanal ? "SIM" : "NÃO"}`);
-  if (joinDoCanal) {
-    const temToken = /access_token/.test(joinDoCanal);
-    console.info(`  o join do canal leva access_token de usuário? ${temToken ? "SIM" : "NÃO — vai sem identidade"}`);
-    console.info(`  quadro do join: ${joinDoCanal.slice(0, 300)}`);
+  console.info(`  entrou no canal ai-agent-runs? ${enteredInChannel ? "SIM" : "NÃO"}`);
+  if (joinChannel) {
+    const hasToken = /access_token/.test(joinChannel);
+    console.info(`  o join do canal leva access_token de usuário? ${hasToken ? "SIM" : "NÃO — vai sem identidade"}`);
+    console.info(`  quadro do join: ${joinChannel.slice(0, 300)}`);
   }
   console.info("\n  A/B dos canais nesta MESMA página (identidade no join):");
   for (const j of joins) {
     console.info(`    ${j.temToken ? "COM token " : "SEM token "} ${j.canal}`);
   }
-  console.info(`\n  quadros novos após o gatilho: ${quadrosNovos}`);
-  console.info(`  a tela mudou sem recarregar? ${telaMudou ? "SIM" : "NÃO"}`);
-  console.info(`  [restaurado] latency_ms de volta para ${latenciaOriginal}`);
+  console.info(`\n  quadros novos após o gatilho: ${quadrosNew}`);
+  console.info(`  a tela mudou sem recarregar? ${screenChanged ? "SIM" : "NÃO"}`);
+  console.info(`  [restaurado] latency_ms de volta para ${latencyOriginal}`);
   if (quadros.length) {
     console.info("\n  amostra de quadros:");
     for (const q of quadros.slice(0, 4)) console.info(`    ${q.slice(0, 180)}`);
   }
 
-  const canalMorto = entrouNoCanal && quadrosNovos === 0 && !telaMudou;
+  const channelMorto = enteredInChannel && quadrosNew === 0 && !screenChanged;
   console.info(
-    canalMorto
+    channelMorto
       ? "\n==> CANAL MORTO CONFIRMADO: assina, recebe ok, e não entrega evento."
       : "\n==> NÃO confirmado como morto — ver números acima antes de concluir.",
   );

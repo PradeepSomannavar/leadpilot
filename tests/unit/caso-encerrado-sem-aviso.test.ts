@@ -15,8 +15,8 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// Espiões dos três efeitos que NÃO podem acontecer. A rota não os importa hoje;
-// se alguém os trouxer para cá, esta é a linha que acusa.
+
+
 vi.mock("@/lib/agent-engine/queue/queue", () => ({ enqueueJob: vi.fn(async () => undefined) }));
 vi.mock("@/lib/agent-engine/agent/human-handoff", () => ({
   performHumanHandoff: vi.fn(async () => undefined),
@@ -26,7 +26,7 @@ vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({ avisarLeadDoCrm: vi.fn(async 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const CASE_ID = "33333333-3333-4333-8333-333333333333";
-const NOTA = "o cliente comprou em outra loja";
+const NOTE = "o cliente comprou em outra loja";
 
 function session(effectiveRole: Role) {
   const user: AuthUser = {
@@ -46,21 +46,21 @@ function session(effectiveRole: Role) {
   });
 }
 
-type Chamada = { sql: string; params: unknown[] };
+type Call = { sql: string; params: unknown[] };
 
 function makePoolStub(opts: { status?: string | null; encerrou?: boolean } = {}) {
-  const chamadas: Chamada[] = [];
+  const calls: Call[] = [];
   const status = opts.status === undefined ? "awaiting_human" : opts.status;
-  const encerrou = opts.encerrou ?? true;
+  const closed = opts.encerrou ?? true;
 
   const responder = (sql: string) => {
     if (sql.includes("select status from agent_cases")) {
       return { rows: status === null ? [] : [{ status }], rowCount: status === null ? 0 : 1 };
     }
-    // O statement do encerramento (update + insert do evento) só "fecha" quando
-    // a transição casa — `encerrou: false` simula a corrida perdida.
+
+
     if (sql.includes("insert into agent_case_events")) {
-      return { rows: [], rowCount: encerrou ? 1 : 0 };
+      return { rows: [], rowCount: closed ? 1 : 0 };
     }
     if (sql.includes("update agent_inbox_items")) {
       return { rows: [], rowCount: 1 };
@@ -70,19 +70,19 @@ function makePoolStub(opts: { status?: string | null; encerrou?: boolean } = {})
 
   const client = {
     query: vi.fn(async (sql: string, params: unknown[] = []) => {
-      chamadas.push({ sql, params });
+      calls.push({ sql, params });
       return responder(sql);
     }),
     release: vi.fn(),
   };
   const pool = {
     query: vi.fn(async (sql: string, params: unknown[] = []) => {
-      chamadas.push({ sql, params });
+      calls.push({ sql, params });
       return responder(sql);
     }),
     connect: vi.fn(async () => client),
     __client: client,
-    __chamadas: chamadas,
+    __chamadas: calls,
   };
   return pool;
 }
@@ -94,7 +94,7 @@ function closeReq(body: Record<string, unknown>) {
   });
 }
 
-async function importarRota() {
+async function importRoute() {
   return import("@/app/api/v1/ai/cases/[id]/close/route");
 }
 
@@ -102,42 +102,42 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("POST /api/v1/ai/cases/:id/close — encerrar sem avisar o cliente", () => {
-  it("cancela o caso, grava a nota no evento, resolve o sino e NÃO enfileira nada", async () => {
+describe("POST /api/v1/ai/cases/:id/close — close without warning the client", () => {
+  it("cancel the case, record the note in the event, resolve the bell and DO NOT queue anything", async () => {
     session("agent");
     const pool = makePoolStub({ status: "awaiting_human" });
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
 
-    const { POST } = await importarRota();
-    const res = await POST(closeReq({ note: NOTA }), { params: Promise.resolve({ id: CASE_ID }) });
+    const { POST } = await importRoute();
+    const response = await POST(closeReq({ note: NOTE }), { params: Promise.resolve({ id: CASE_ID }) });
 
-    expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data: { status: string } };
-    expect(corpo.data.status).toBe("cancelled");
+    expect(response.status).toBe(200);
+    const bodyLocal = (await response.json()) as { data: { status: string } };
+    expect(bodyLocal.data.status).toBe("cancelled");
 
-    // A transição: `cancelled` de verdade, e não `resolved` (que fingiria que
-    // alguém concluiu algo).
-    const encerramento = pool.__chamadas.find((c) => c.sql.includes("insert into agent_case_events"));
-    expect(encerramento, "a rota não gravou evento nenhum").toBeDefined();
-    expect(encerramento!.sql).toContain("update agent_cases");
-    expect(encerramento!.params).toContain("cancelled");
-    // A nota é OBRIGATÓRIA e vai no corpo do evento — é o que o próximo
-    // atendente lê para entender por que o caso morreu.
-    expect(encerramento!.params).toContain(NOTA);
-    // E o ator é a PESSOA: `human` (o CHECK do banco não conhece 'user') com o
-    // id de quem decidiu. Sem isto, a timeline diria que a IA agiu.
-    expect(encerramento!.sql).toContain("actor_kind");
-    expect(encerramento!.sql).toContain("'human'");
-    expect(encerramento!.params).toContain(USER_ID);
-    expect(encerramento!.params).toContain("cancelled");
 
-    // O sino do caso fecha no MESMO commit.
+
+    const closing = pool.__chamadas.find((c) => c.sql.includes("insert into agent_case_events"));
+    expect(closing, "a rota não gravou evento nenhum").toBeDefined();
+    expect(closing!.sql).toContain("update agent_cases");
+    expect(closing!.params).toContain("cancelled");
+
+
+    expect(closing!.params).toContain(NOTE);
+
+
+    expect(closing!.sql).toContain("actor_kind");
+    expect(closing!.sql).toContain("'human'");
+    expect(closing!.params).toContain(USER_ID);
+    expect(closing!.params).toContain("cancelled");
+
+
     const sino = pool.__chamadas.find((c) => c.sql.includes("update agent_inbox_items"));
     expect(sino, "os avisos do sino do caso não foram resolvidos").toBeDefined();
     expect(sino!.sql).toContain("'resolved'");
     expect(sino!.params).toEqual([ORG_ID, CASE_ID]);
 
-    // ZERO job — o ponto do issue. Nem por statement, nem por função.
+
     expect(
       pool.__chamadas.filter((c) => c.sql.includes("job_queue")),
       "a ação enfileirou um job: o cliente seria avisado",
@@ -146,12 +146,12 @@ describe("POST /api/v1/ai/cases/:id/close — encerrar sem avisar o cliente", ()
     expect(performHumanHandoff).not.toHaveBeenCalled();
     expect(avisarLeadDoCrm).not.toHaveBeenCalled();
 
-    // Transição e sino no mesmo commit (um caso `cancelled` é terminal: meio
-    // efeito não tem retentativa que se cure).
-    const comandos = pool.__client.query.mock.calls.map(([sql]) => String(sql));
-    expect(comandos[0]).toBe("begin");
-    expect(comandos).toContain("commit");
-    expect(comandos).not.toContain("rollback");
+
+
+    const commands = pool.__client.query.mock.calls.map(([sql]) => String(sql));
+    expect(commands[0]).toBe("begin");
+    expect(commands).toContain("commit");
+    expect(commands).not.toContain("rollback");
 
     expect(
       vi
@@ -160,88 +160,88 @@ describe("POST /api/v1/ai/cases/:id/close — encerrar sem avisar o cliente", ()
     ).toBe(true);
   });
 
-  it("sem nota → 400 e NADA muda (nem transação aberta)", async () => {
+  it("no rating → 400 and NOTHING changes (not even open transaction)", async () => {
     session("agent");
     const pool = makePoolStub();
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
 
-    const { POST } = await importarRota();
-    const res = await POST(closeReq({}), { params: Promise.resolve({ id: CASE_ID }) });
+    const { POST } = await importRoute();
+    const response = await POST(closeReq({}), { params: Promise.resolve({ id: CASE_ID }) });
 
-    expect(res.status).toBe(400);
+    expect(response.status).toBe(400);
     expect(pool.query).not.toHaveBeenCalled();
     expect(pool.connect).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("nota em branco também é 400 (espaço não é nota)", async () => {
+  it("blank note is also 400 (space is not a note)", async () => {
     session("agent");
     const pool = makePoolStub();
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
 
-    const { POST } = await importarRota();
-    const res = await POST(closeReq({ note: "   " }), { params: Promise.resolve({ id: CASE_ID }) });
+    const { POST } = await importRoute();
+    const response = await POST(closeReq({ note: "   " }), { params: Promise.resolve({ id: CASE_ID }) });
 
-    expect(res.status).toBe(400);
+    expect(response.status).toBe(400);
     expect(pool.connect).not.toHaveBeenCalled();
   });
 
-  it("caso que NÃO está em awaiting_human → 409, sem tocar no banco", async () => {
+  it("case that is NOT in awaiting_human → 409, without touching the bank", async () => {
     session("agent");
     const pool = makePoolStub({ status: "resolved" });
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
 
-    const { POST } = await importarRota();
-    const res = await POST(closeReq({ note: NOTA }), { params: Promise.resolve({ id: CASE_ID }) });
+    const { POST } = await importRoute();
+    const response = await POST(closeReq({ note: NOTE }), { params: Promise.resolve({ id: CASE_ID }) });
 
-    expect(res.status).toBe(409);
+    expect(response.status).toBe(409);
     expect(pool.connect).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("caso de outra org (ou inexistente) → 404", async () => {
+  it("case of another (or non-existent) org → 404", async () => {
     session("agent");
     const pool = makePoolStub({ status: null });
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
 
-    const { POST } = await importarRota();
-    const res = await POST(closeReq({ note: NOTA }), { params: Promise.resolve({ id: CASE_ID }) });
+    const { POST } = await importRoute();
+    const response = await POST(closeReq({ note: NOTE }), { params: Promise.resolve({ id: CASE_ID }) });
 
-    expect(res.status).toBe(404);
+    expect(response.status).toBe(404);
     expect(pool.connect).not.toHaveBeenCalled();
   });
 
-  it("corrida perdida (transição não casou) → 409 e rollback: nada fica pela metade", async () => {
+  it("lost race (transition did not match) → 409 and rollback: nothing is half done", async () => {
     session("agent");
     const pool = makePoolStub({ status: "awaiting_human", encerrou: false });
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
 
-    const { POST } = await importarRota();
-    const res = await POST(closeReq({ note: NOTA }), { params: Promise.resolve({ id: CASE_ID }) });
+    const { POST } = await importRoute();
+    const response = await POST(closeReq({ note: NOTE }), { params: Promise.resolve({ id: CASE_ID }) });
 
-    expect(res.status).toBe(409);
-    const comandos = pool.__client.query.mock.calls.map(([sql]) => String(sql));
-    expect(comandos).toContain("rollback");
-    expect(comandos).not.toContain("commit");
-    // O sino NÃO pode ter sido fechado por um encerramento que não aconteceu.
+    expect(response.status).toBe(409);
+    const commands = pool.__client.query.mock.calls.map(([sql]) => String(sql));
+    expect(commands).toContain("rollback");
+    expect(commands).not.toContain("commit");
+
     expect(pool.__chamadas.some((c) => c.sql.includes("update agent_inbox_items"))).toBe(false);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("viewer é barrado (403) antes de qualquer leitura", async () => {
+  it("viewer is blocked (403) before any reading", async () => {
     session("viewer");
     const pool = makePoolStub();
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
 
-    const { POST } = await importarRota();
-    const res = await POST(closeReq({ note: NOTA }), { params: Promise.resolve({ id: CASE_ID }) });
+    const { POST } = await importRoute();
+    const response = await POST(closeReq({ note: NOTE }), { params: Promise.resolve({ id: CASE_ID }) });
 
-    expect(res.status).toBe(403);
+    expect(response.status).toBe(403);
     expect(pool.query).not.toHaveBeenCalled();
     expect(pool.connect).not.toHaveBeenCalled();
   });
 
-  it("recusa da guarda de impersonação chega ao cliente intacta", async () => {
+  it("refusal of impersonation custody reaches the client intact", async () => {
     session("agent");
     vi.mocked(requireSupportWrite).mockResolvedValueOnce(
       fail("forbidden", "Sessão de acompanhamento é somente leitura.", 403) as never,
@@ -249,10 +249,10 @@ describe("POST /api/v1/ai/cases/:id/close — encerrar sem avisar o cliente", ()
     const pool = makePoolStub();
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
 
-    const { POST } = await importarRota();
-    const res = await POST(closeReq({ note: NOTA }), { params: Promise.resolve({ id: CASE_ID }) });
+    const { POST } = await importRoute();
+    const response = await POST(closeReq({ note: NOTE }), { params: Promise.resolve({ id: CASE_ID }) });
 
-    expect(res.status).toBe(403);
+    expect(response.status).toBe(403);
     expect(pool.query).not.toHaveBeenCalled();
   });
 });

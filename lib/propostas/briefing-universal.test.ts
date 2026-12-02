@@ -10,7 +10,7 @@ import {
   nucleoDoBriefingSchema,
 } from "./briefing-universal";
 
-function nucleoCompleto() {
+function coreComplete() {
   return {
     objetivo: "Vender mais pelo site",
     entregas: "Site com catálogo e contato",
@@ -23,27 +23,27 @@ function nucleoCompleto() {
 }
 
 describe("categoriasFaltando", () => {
-  it("núcleo completo não deve nada", () => {
-    expect(categoriasFaltando({ nucleo: nucleoCompleto() })).toEqual([]);
+  it("núcleo completo nãthe deve nada", () => {
+    expect(categoriasFaltando({ nucleo: coreComplete() })).toEqual([]);
   });
 
-  it("aponta as chaves ausentes", () => {
-    const resto = nucleoCompleto() as Record<string, unknown>;
-    delete resto.prazo;
-    delete resto.referencia;
-    expect(categoriasFaltando({ nucleo: resto })).toEqual(["prazo", "referencia"]);
+  it("aponta the chaves ausentes", () => {
+    const rest = coreComplete() as Record<string, unknown>;
+    delete rest.prazo;
+    delete rest.referencia;
+    expect(categoriasFaltando({ nucleo: rest })).toEqual(["prazo", "referencia"]);
   });
 
-  it("string vazia ou só espaço conta como faltando", () => {
-    expect(categoriasFaltando({ nucleo: { ...nucleoCompleto(), prazo: "   " } })).toEqual(["prazo"]);
+  it("string vazia or só espaçthe conta how faltando", () => {
+    expect(categoriasFaltando({ nucleo: { ...coreComplete(), prazo: "   " } })).toEqual(["prazo"]);
   });
 
-  it('"cliente_nao_sabe" e "nao_se_aplica" contam como preenchido', () => {
-    const nucleo = { ...nucleoCompleto(), referencia: "cliente_nao_sabe", prazo: "nao_se_aplica" };
-    expect(categoriasFaltando({ nucleo })).toEqual([]);
+  it('"cliente_nao_sabe" and "nao_se_aplica" contam how preenchido', () => {
+    const core = { ...coreComplete(), referencia: "cliente_nao_sabe", prazo: "nao_se_aplica" };
+    expect(categoriasFaltando({ nucleo: core })).toEqual([]);
   });
 
-  it("briefing ausente ou malformado devolve as 7, sem lançar", () => {
+  it("briefing ausente or malformado returns the 7, without lançar", () => {
     expect(categoriasFaltando(undefined)).toHaveLength(7);
     expect(categoriasFaltando(null)).toHaveLength(7);
     expect(categoriasFaltando("texto solto")).toHaveLength(7);
@@ -54,61 +54,61 @@ describe("categoriasFaltando", () => {
 });
 
 describe("fraseConfere", () => {
-  it('mensagem inteira "sim" casa', () => {
+  it('message inteira "sim" casa', () => {
     expect(fraseConfere("sim", ["Sim"])).toBe(true);
   });
 
-  it('"sim" NÃO casa dentro de "assim que puder"', () => {
+  it('"sim" NÃthe casa dentro of "assim that puder"', () => {
     expect(fraseConfere("sim", ["assim que puder"])).toBe(false);
   });
 
-  it("trecho de 12+ caracteres casa com acento e maiúsculas diferentes", () => {
+  it("trecho of 12+ caracteres casa with acento and maiúsculas diferentes", () => {
     expect(fraseConfere("CERTO, PODE MANDAR", ["certo, pode mandar o resumo"])).toBe(true);
     expect(fraseConfere("pode mandar o resumo", ["Certo, póde mandar o resúmo!"])).toBe(true);
   });
 
-  it("trecho curto não casa dentro de mensagem maior", () => {
+  it("trecho curto nãthe casa dentro of message maior", () => {
     expect(fraseConfere("pode mandar", ["certo, pode mandar o resumo"])).toBe(false);
   });
 
-  it("frase vazia ou não-string nunca confere", () => {
+  it("frase vazia or nãthe-string NEVER confere", () => {
     expect(fraseConfere("", [""])).toBe(false);
     expect(fraseConfere("   ", ["   "])).toBe(false);
     expect(fraseConfere(null, ["sim"])).toBe(false);
     expect(fraseConfere("sim", [])).toBe(false);
   });
 
-  it("normalizar tira acento, caixa e espaço sobrando", () => {
+  it("normalizar tira acento, caixa and espaçthe sobrando", () => {
     expect(normalizar("  CERTO,   Póde   Mandar  ")).toBe("certo, pode mandar");
   });
 });
 
-describe("schemas do briefing", () => {
-  it("núcleo completo passa, com as marcas explícitas", () => {
-    expect(nucleoDoBriefingSchema.safeParse(nucleoCompleto()).success).toBe(true);
+describe("schemas of the briefing", () => {
+  it("núcleo completo passes, with the marcas explícitas", () => {
+    expect(nucleoDoBriefingSchema.safeParse(coreComplete()).success).toBe(true);
     expect(
-      nucleoDoBriefingSchema.safeParse({ ...nucleoCompleto(), referencia: "cliente_nao_sabe" }).success,
+      nucleoDoBriefingSchema.safeParse({ ...coreComplete(), referencia: "cliente_nao_sabe" }).success,
     ).toBe(true);
   });
 
-  it("núcleo com categoria vazia ou ausente reprova", () => {
-    expect(nucleoDoBriefingSchema.safeParse({ ...nucleoCompleto(), prazo: "" }).success).toBe(false);
-    const semPrazo = nucleoCompleto() as Record<string, unknown>;
-    delete semPrazo.prazo;
-    expect(nucleoDoBriefingSchema.safeParse(semPrazo).success).toBe(false);
+  it("núcleo with categoria vazia or ausente reprova", () => {
+    expect(nucleoDoBriefingSchema.safeParse({ ...coreComplete(), prazo: "" }).success).toBe(false);
+    const withoutDeadline = coreComplete() as Record<string, unknown>;
+    delete withoutDeadline.prazo;
+    expect(nucleoDoBriefingSchema.safeParse(withoutDeadline).success).toBe(false);
   });
 
-  it("confirmação exige a frase do cliente", () => {
+  it("confirmaçãthe exige the frase of the cliente", () => {
     expect(confirmacaoDoBriefingSchema.safeParse({ frase_do_cliente: "certo, pode mandar" }).success).toBe(true);
     expect(confirmacaoDoBriefingSchema.safeParse({}).success).toBe(false);
   });
 
-  it("são 7 categorias, cada uma com chave, rótulo e orientação", () => {
+  it("sãthe 7 categorias, each the with chave, rótulo and orientaçãthe", () => {
     expect(CATEGORIAS_DO_BRIEFING).toHaveLength(7);
-    for (const categoria of CATEGORIAS_DO_BRIEFING) {
-      expect(categoria.chave.trim()).not.toBe("");
-      expect(categoria.rotulo.trim()).not.toBe("");
-      expect(categoria.orientacao.trim()).not.toBe("");
+    for (const category of CATEGORIAS_DO_BRIEFING) {
+      expect(category.chave.trim()).not.toBe("");
+      expect(category.rotulo.trim()).not.toBe("");
+      expect(category.orientacao.trim()).not.toBe("");
     }
   });
 });

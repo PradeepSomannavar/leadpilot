@@ -6,20 +6,20 @@ import { describe, expect, it } from "vitest";
 import { validaPadraoDoCampo } from "@/lib/leads/padrao-do-campo";
 import { testaComPrazo } from "@/lib/leads/padrao-do-campo-no-servidor";
 
-const LENTO = "^(a+)+$";
-const TEXTO_LENTO = `${"a".repeat(26)}!`;
+const SLOW = "^(a+)+$";
+const TEXT_SLOW = `${"a".repeat(26)}!`;
 
-describe("conferência do padrão no servidor", () => {
-  it("o padrão que não termina no prazo fecha como inválido, sem segurar o processo", () => {
-    const inicio = performance.now();
-    const veredito = validaPadraoDoCampo({ key: "k", padrao: LENTO }, TEXTO_LENTO, testaComPrazo);
-    const gasto = performance.now() - inicio;
+describe("pattern checking on the server", () => {
+  it("the pattern that does not finish within the deadline closes as invalid, without holding the process", () => {
+    const start = performance.now();
+    const verdict = validaPadraoDoCampo({ key: "k", padrao: SLOW }, TEXT_SLOW, testaComPrazo);
+    const gasto = performance.now() - start;
 
-    expect(veredito).toEqual({ ok: false, motivo: "padrao_invalido" });
+    expect(verdict).toEqual({ ok: false, motivo: "padrao_invalido" });
     expect(gasto, "a conferência passou do prazo").toBeLessThan(1000);
   });
 
-  it("o padrão comum confere igual ao `test` direto", () => {
+  it("the common pattern matches direct `test`", () => {
     const def = { key: "idades", padrao: "^\\d{1,2}(,\\d{1,2})*$" };
     expect(validaPadraoDoCampo(def, "2,9", testaComPrazo)).toEqual({ ok: true });
     expect(validaPadraoDoCampo(def, "dois", testaComPrazo)).toEqual({
@@ -29,28 +29,28 @@ describe("conferência do padrão no servidor", () => {
     expect(testaComPrazo(/^[A-Z0-9]{6}$/, "ABC123")).toBe(true);
   });
 
-  it("todo escritor do servidor confere com prazo", () => {
-    const chamadores = execFileSync(
+  it("every writer on the server checks the deadline", () => {
+    const callers = execFileSync(
       "git",
       ["grep", "-l", "recusasDePadrao(", "--", "app", "lib", ":!*.test.ts", ":!*.test.tsx"],
       { encoding: "utf8" },
     )
       .split("\n")
-      .filter((arquivo) => arquivo && arquivo !== "lib/leads/padrao-do-campo.ts");
+      .filter((file) => file && file !== "lib/leads/padrao-do-campo.ts");
 
-    // Controle positivo: os três escritores conhecidos estão na lista.
-    expect(chamadores).toEqual(
+
+    expect(callers).toEqual(
       expect.arrayContaining([
         "app/api/v1/contacts/_handler.ts",
         "app/api/v1/leads/_handler.ts",
         "lib/mcp/conferencia-de-campos.ts",
       ]),
     );
-    for (const arquivo of chamadores) {
-      const fonte = readFileSync(arquivo, "utf8");
-      const chamadas = fonte.match(/recusasDePadrao\([^;]*?\);/gs) ?? [];
-      expect(chamadas.length, arquivo).toBeGreaterThan(0);
-      for (const chamada of chamadas) expect(chamada, arquivo).toContain("testaComPrazo");
+    for (const file of callers) {
+      const source = readFileSync(file, "utf8");
+      const calls = source.match(/recusasDePadrao\([^;]*?\);/gs) ?? [];
+      expect(calls.length, file).toBeGreaterThan(0);
+      for (const call of calls) expect(call, file).toContain("testaComPrazo");
     }
   });
 });

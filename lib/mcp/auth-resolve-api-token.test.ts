@@ -10,16 +10,16 @@ import { ApiTokenError, McpAuthError, resolveApiToken, validateBearerToken } fro
 
 const TOKEN_ID = "aaaaaaaa-1111-4111-8111-111111111111";
 const ORG_ID = "bbbbbbbb-2222-4222-8222-222222222222";
-const CRIADOR_ID = "cccccccc-3333-4333-8333-333333333333";
+const CREATOR_ID = "cccccccc-3333-4333-8333-333333333333";
 
 const PLAINTEXT = "dsk_abcd_segredoquenaovaipralugarnenhum";
 /** O que a coluna `token_hash` (bytea) guarda: `\x` + sha256 hex do plaintext. */
-const HASH_ESPERADO = `\\x${createHash("sha256").update(PLAINTEXT).digest("hex")}`;
+const HASH_EXPECTED = `\\x${createHash("sha256").update(PLAINTEXT).digest("hex")}`;
 
-const NO_FUTURO = new Date(Date.now() + 3_600_000).toISOString();
-const NO_PASSADO = "2020-01-01T00:00:00.000Z";
+const IN_FUTURE = new Date(Date.now() + 3_600_000).toISOString();
+const IN_PAST = "2020-01-01T00:00:00.000Z";
 
-interface LinhaDoToken {
+interface RowOfToken {
   id: string;
   organization_id: string;
   scopes: unknown;
@@ -29,55 +29,55 @@ interface LinhaDoToken {
   organizations: { status: string };
 }
 
-function linhaViva(patch: Partial<LinhaDoToken> = {}): LinhaDoToken {
+function rowLive(patch: Partial<RowOfToken> = {}): RowOfToken {
   return {
     id: TOKEN_ID,
     organization_id: ORG_ID,
     scopes: ["mcp:read", "mcp:write"],
     revoked_at: null,
     expires_at: null,
-    created_by: CRIADOR_ID,
+    created_by: CREATOR_ID,
     organizations: { status: "active" },
     ...patch,
   };
 }
 
-interface Registro {
-  /** Colunas pedidas no `select` — é onde `created_by` tem de aparecer. */
+interface Registration {
+
   colunas: string[];
   filtros: Array<[string, unknown]>;
   updates: Array<Record<string, unknown>>;
-  /** Filtro de cada `.eq(...)` do update, na ordem encadeada. */
+
   filtrosDeUpdate: Array<[string, unknown]>;
   idsAtualizados: unknown[];
 }
 
-type Resposta = { data: LinhaDoToken | null; error: { message: string } | null };
+type Response = { data: RowOfToken | null; error: { message: string } | null };
 
-function adminDeTokens(resposta: Resposta, reg: Registro) {
+function adminOfTokens(response: Response, reg: Registration) {
   return {
-    from: (tabela: string) => {
-      if (tabela !== "api_tokens") throw new Error(`tabela inesperada: ${tabela}`);
+    from: (table: string) => {
+      if (table !== "api_tokens") throw new Error(`tabela inesperada: ${table}`);
       return {
-        select: (colunas: string) => {
-          reg.colunas.push(colunas);
+        select: (columns: string) => {
+          reg.colunas.push(columns);
           const c: Record<string, unknown> = {};
-          c.eq = (coluna: string, valor: unknown) => {
-            reg.filtros.push([coluna, valor]);
+          c.eq = (column: string, value: unknown) => {
+            reg.filtros.push([column, value]);
             return c;
           };
-          c.maybeSingle = async () => resposta;
+          c.maybeSingle = async () => response;
           return c;
         },
-        update: (valores: Record<string, unknown>) => {
-          reg.updates.push(valores);
+        update: (values: Record<string, unknown>) => {
+          reg.updates.push(values);
           const c: Record<string, unknown> = {};
-          c.eq = (coluna: string, valor: unknown) => {
-            reg.filtrosDeUpdate.push([coluna, valor]);
-            if (coluna === "id") reg.idsAtualizados.push(valor);
+          c.eq = (column: string, value: unknown) => {
+            reg.filtrosDeUpdate.push([column, value]);
+            if (column === "id") reg.idsAtualizados.push(value);
             return c;
           };
-          c.then = (resolver: (v: unknown) => unknown) => resolver({ error: null });
+          c.then = (resolve: (v: unknown) => unknown) => resolve({ error: null });
           return c;
         },
       };
@@ -85,18 +85,18 @@ function adminDeTokens(resposta: Resposta, reg: Registro) {
   };
 }
 
-function armar(resposta: Resposta): Registro {
-  const reg: Registro = { colunas: [], filtros: [], updates: [], filtrosDeUpdate: [], idsAtualizados: [] };
-  vi.mocked(createAdminClient).mockReturnValue(adminDeTokens(resposta, reg) as never);
+function arm(response: Response): Registration {
+  const reg: Registration = { colunas: [], filtros: [], updates: [], filtrosDeUpdate: [], idsAtualizados: [] };
+  vi.mocked(createAdminClient).mockReturnValue(adminOfTokens(response, reg) as never);
   return reg;
 }
 
-const achou = (linha: LinhaDoToken): Resposta => ({ data: linha, error: null });
-const naoAchou: Resposta = { data: null, error: null };
-const falhou: Resposta = { data: null, error: { message: "connection reset" } };
+const found = (row: RowOfToken): Response => ({ data: row, error: null });
+const notFound: Response = { data: null, error: null };
+const failed: Response = { data: null, error: { message: "connection reset" } };
 
 /** O `reason` de `ApiTokenError`, ou explode dizendo que não houve recusa. */
-async function reasonDe(plaintext: string): Promise<ApiTokenError["reason"]> {
+async function reasonOf(plaintext: string): Promise<ApiTokenError["reason"]> {
   try {
     await resolveApiToken(plaintext);
   } catch (err) {
@@ -106,8 +106,8 @@ async function reasonDe(plaintext: string): Promise<ApiTokenError["reason"]> {
   throw new Error("resolveApiToken devolveu um token onde a recusa era esperada");
 }
 
-/** O par (código MCP, status HTTP, mensagem) que a casca produz. */
-async function recusaMcp(authHeader: string | null) {
+
+async function refusalMcp(authHeader: string | null) {
   try {
     await validateBearerToken(authHeader);
   } catch (err) {
@@ -123,50 +123,50 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("resolveApiToken — os cinco motivos de recusa", () => {
-  it("token que não começa com `dsk_` é `malformed`, e o banco nem é aberto", async () => {
-    armar(achou(linhaViva()));
+describe("resolveApiToken — the cinco reasons of rejection", () => {
+  it("token that nãthe começthe with `dsk_` é `malformed`, and the database nem é open", async () => {
+    arm(found(rowLive()));
 
-    expect(await reasonDe("Bearer-sem-prefixo")).toBe("malformed");
+    expect(await reasonOf("Bearer-sem-prefixo")).toBe("malformed");
     expect(
       createAdminClient,
       "um plaintext de formato errado chegou a abrir conexão e consultar `api_tokens` — o curto-circuito de formato deixou de existir",
     ).not.toHaveBeenCalled();
   });
 
-  it("hash que não casa com linha nenhuma é `not_found`", async () => {
-    armar(naoAchou);
-    expect(await reasonDe(PLAINTEXT)).toBe("not_found");
+  it("hash that nãthe casa with row none é `not_found`", async () => {
+    arm(notFound);
+    expect(await reasonOf(PLAINTEXT)).toBe("not_found");
   });
 
-  it("token com `revoked_at` é `revoked`", async () => {
-    armar(achou(linhaViva({ revoked_at: "2026-09-01T10:00:00.000Z" })));
-    expect(await reasonDe(PLAINTEXT)).toBe("revoked");
+  it("token with `revoked_at` é `revoked`", async () => {
+    arm(found(rowLive({ revoked_at: "2026-09-01T10:00:00.000Z" })));
+    expect(await reasonOf(PLAINTEXT)).toBe("revoked");
   });
 
-  it("token com `expires_at` no passado é `expired`", async () => {
-    armar(achou(linhaViva({ expires_at: NO_PASSADO })));
-    expect(await reasonDe(PLAINTEXT)).toBe("expired");
+  it("token with `expires_at` in the passado é `expired`", async () => {
+    arm(found(rowLive({ expires_at: IN_PAST })));
+    expect(await reasonOf(PLAINTEXT)).toBe("expired");
   });
 
-  it("token vivo de organização SUSPENSA é `org_suspended` e não registra uso", async () => {
-    const reg = armar(achou(linhaViva({ organizations: { status: "suspended" } })));
-    expect(await reasonDe(PLAINTEXT)).toBe("org_suspended");
+  it("token live of organizaçãthe suspended é `org_suspended` and nãthe registra uso", async () => {
+    const reg = arm(found(rowLive({ organizations: { status: "suspended" } })));
+    expect(await reasonOf(PLAINTEXT)).toBe("org_suspended");
     expect(reg.updates).toEqual([]);
     expect(reg.colunas.join(",")).toContain("organizations!inner(status)");
   });
 
-  it("erro do banco é `lookup_failed` — falha de infra NÃO é token inválido", async () => {
-    armar(falhou);
-    // A distinção é o que separa 500 de 401 lá na casca. Se as duas colapsarem,
+  it("error of the database é `lookup_failed` — failure of infra NÃthe é token inválido", async () => {
+    arm(failed);
+
     // um banco fora do ar passa a ser reportado ao cliente como token ruim.
-    expect(await reasonDe(PLAINTEXT)).toBe("lookup_failed");
+    expect(await reasonOf(PLAINTEXT)).toBe("lookup_failed");
   });
 });
 
-describe("resolveApiToken — o caminho feliz (par de vacuidade dos casos acima)", () => {
-  it("token vivo resolve, com id, org, scopes e quem provisionou", async () => {
-    armar(achou(linhaViva()));
+describe("resolveApiToken — the caminho feliz (par of vacuidade of the cases acima)", () => {
+  it("token live resolve, with id, org, scopes and quem provisionou", async () => {
+    arm(found(rowLive()));
 
     const r = await resolveApiToken(PLAINTEXT);
 
@@ -177,23 +177,23 @@ describe("resolveApiToken — o caminho feliz (par de vacuidade dos casos acima)
       id: TOKEN_ID,
       organizationId: ORG_ID,
       scopes: ["mcp:read", "mcp:write"],
-      createdBy: CRIADOR_ID,
+      createdBy: CREATOR_ID,
     });
   });
 
-  it("`expires_at` no futuro não expira — senão `expired` passaria por acidente", async () => {
-    armar(achou(linhaViva({ expires_at: NO_FUTURO })));
+  it("`expires_at` in the futuro nãthe expira — senãthe `expired` passaria by acidente", async () => {
+    arm(found(rowLive({ expires_at: IN_FUTURE })));
     await expect(resolveApiToken(PLAINTEXT)).resolves.toMatchObject({ id: TOKEN_ID });
   });
 
-  it("busca pelo HASH, nunca pelo plaintext, e pede `created_by`", async () => {
-    const reg = armar(achou(linhaViva()));
+  it("busca by the HASH, NEVER by the plaintext, and pede `created_by`", async () => {
+    const reg = arm(found(rowLive()));
 
     await resolveApiToken(PLAINTEXT);
 
-    expect(reg.filtros).toEqual([["token_hash", HASH_ESPERADO]]);
-    // Redundante de propósito: se o dia em que alguém trocar o filtro por
-    // plaintext o hash esperado também for reescrito, esta linha ainda pega.
+    expect(reg.filtros).toEqual([["token_hash", HASH_EXPECTED]]);
+
+
     expect(
       JSON.stringify(reg.filtros),
       "o plaintext do token apareceu no filtro da consulta — o segredo passou a viajar para o banco em claro",
@@ -204,8 +204,8 @@ describe("resolveApiToken — o caminho feliz (par de vacuidade dos casos acima)
     ).toContain("created_by");
   });
 
-  it("registra `last_used_at` do token que passou", async () => {
-    const reg = armar(achou(linhaViva()));
+  it("registra `last_used_at` of the token that passou", async () => {
+    const reg = arm(found(rowLive()));
 
     await resolveApiToken(PLAINTEXT);
 
@@ -223,10 +223,10 @@ describe("resolveApiToken — o caminho feliz (par de vacuidade dos casos acima)
     ]);
   });
 
-  it("token REVOGADO não registra uso — a validação vem antes do efeito", async () => {
-    const reg = armar(achou(linhaViva({ revoked_at: "2026-09-01T10:00:00.000Z" })));
+  it("token REVOGADO nãthe registra uso — the validaçãthe vem before of the efeito", async () => {
+    const reg = arm(found(rowLive({ revoked_at: "2026-09-01T10:00:00.000Z" })));
 
-    await reasonDe(PLAINTEXT);
+    await reasonOf(PLAINTEXT);
 
     expect(
       reg.updates,
@@ -235,10 +235,10 @@ describe("resolveApiToken — o caminho feliz (par de vacuidade dos casos acima)
   });
 });
 
-const TABELA_DE_TRADUCAO: Array<{
+const TABLE_OF_TRANSLATION: Array<{
   caso: string;
   header: string | null;
-  resposta: Resposta;
+  resposta: Response;
   mcpCode: number;
   httpStatus: number;
   message: string;
@@ -246,7 +246,7 @@ const TABELA_DE_TRADUCAO: Array<{
   {
     caso: "sem header Authorization",
     header: null,
-    resposta: achou(linhaViva()),
+    resposta: found(rowLive()),
     mcpCode: -32001,
     httpStatus: 401,
     message: "Missing or malformed Authorization header.",
@@ -254,7 +254,7 @@ const TABELA_DE_TRADUCAO: Array<{
   {
     caso: "header sem `Bearer`",
     header: "Token dsk_qualquer",
-    resposta: achou(linhaViva()),
+    resposta: found(rowLive()),
     mcpCode: -32001,
     httpStatus: 401,
     message: "Missing or malformed Authorization header.",
@@ -262,7 +262,7 @@ const TABELA_DE_TRADUCAO: Array<{
   {
     caso: "bearer sem prefixo `dsk_` (malformed)",
     header: "Bearer chave_de_outro_produto",
-    resposta: achou(linhaViva()),
+    resposta: found(rowLive()),
     mcpCode: -32001,
     httpStatus: 401,
     message: "Invalid token format.",
@@ -270,7 +270,7 @@ const TABELA_DE_TRADUCAO: Array<{
   {
     caso: "hash sem linha (not_found)",
     header: `Bearer ${PLAINTEXT}`,
-    resposta: naoAchou,
+    resposta: notFound,
     mcpCode: -32001,
     httpStatus: 401,
     message: "Token not recognized.",
@@ -278,7 +278,7 @@ const TABELA_DE_TRADUCAO: Array<{
   {
     caso: "token revogado (revoked)",
     header: `Bearer ${PLAINTEXT}`,
-    resposta: achou(linhaViva({ revoked_at: "2026-09-01T10:00:00.000Z" })),
+    resposta: found(rowLive({ revoked_at: "2026-09-01T10:00:00.000Z" })),
     mcpCode: -32001,
     httpStatus: 401,
     message: "Token revoked.",
@@ -286,7 +286,7 @@ const TABELA_DE_TRADUCAO: Array<{
   {
     caso: "token expirado (expired)",
     header: `Bearer ${PLAINTEXT}`,
-    resposta: achou(linhaViva({ expires_at: NO_PASSADO })),
+    resposta: found(rowLive({ expires_at: IN_PAST })),
     mcpCode: -32001,
     httpStatus: 401,
     message: "Token expired.",
@@ -294,7 +294,7 @@ const TABELA_DE_TRADUCAO: Array<{
   {
     caso: "token vivo de organização suspensa (org_suspended)",
     header: `Bearer ${PLAINTEXT}`,
-    resposta: achou(linhaViva({ organizations: { status: "suspended" } })),
+    resposta: found(rowLive({ organizations: { status: "suspended" } })),
     mcpCode: -32002,
     httpStatus: 403,
     message: "Organization suspended.",
@@ -302,28 +302,28 @@ const TABELA_DE_TRADUCAO: Array<{
   {
     caso: "banco falhou (lookup_failed) — o ÚNICO 500 da tabela",
     header: `Bearer ${PLAINTEXT}`,
-    resposta: falhou,
+    resposta: failed,
     mcpCode: -32603,
     httpStatus: 500,
     message: "Token lookup failed: connection reset",
   },
 ];
 
-describe("validateBearerToken — a tradução para MCP não mudou", () => {
-  for (const linha of TABELA_DE_TRADUCAO) {
-    it(`${linha.caso} → ${linha.mcpCode} / HTTP ${linha.httpStatus}`, async () => {
-      armar(linha.resposta);
+describe("validateBearerToken — the traduçãthe for MCP nãthe mudou", () => {
+  for (const row of TABLE_OF_TRANSLATION) {
+    it(`${row.caso} → ${row.mcpCode} / HTTP ${row.httpStatus}`, async () => {
+      arm(row.resposta);
 
-      expect(await recusaMcp(linha.header)).toEqual({
-        mcpCode: linha.mcpCode,
-        httpStatus: linha.httpStatus,
-        message: linha.message,
+      expect(await refusalMcp(row.header)).toEqual({
+        mcpCode: row.mcpCode,
+        httpStatus: row.httpStatus,
+        message: row.message,
       });
     });
   }
 
-  it("um token válido continua devolvendo o mesmo `McpAuthResult`", async () => {
-    armar(achou(linhaViva()));
+  it("the token válido continues devolvendo the same `McpAuthResult`", async () => {
+    arm(found(rowLive()));
 
     const r = await validateBearerToken(`Bearer ${PLAINTEXT}`);
 
@@ -331,15 +331,15 @@ describe("validateBearerToken — a tradução para MCP não mudou", () => {
       organizationId: ORG_ID,
       role: "agent",
       // `api_token`, NUNCA `user` — ver `lib/mcp/auth-ator.test.ts`, que é o
-      // arquivo que guarda esta decisão e o motivo dela.
+
       actor: { type: "api_token", id: TOKEN_ID, role: "agent" },
       apiTokenId: TOKEN_ID,
       scopes: ["mcp:read", "mcp:write"],
     });
   });
 
-  it("`role:` e `actor:ai_agent` nos scopes continuam chegando ao ator", async () => {
-    armar(achou(linhaViva({ scopes: ["mcp:write", "role:manager", "actor:ai_agent"] })));
+  it("`role:` and `actor:ai_agent` nos scopes continuam chegando to the ator", async () => {
+    arm(found(rowLive({ scopes: ["mcp:write", "role:manager", "actor:ai_agent"] })));
 
     const r = await validateBearerToken(`Bearer ${PLAINTEXT}`);
 
@@ -352,37 +352,37 @@ describe("validateBearerToken — a tradução para MCP não mudou", () => {
     });
   });
 
-  it("scopes com lixo continuam filtrados a strings", async () => {
-    armar(achou(linhaViva({ scopes: ["mcp:read", 42, null, { a: 1 }] })));
+  it("scopes with lixo continuam filtrados the strings", async () => {
+    arm(found(rowLive({ scopes: ["mcp:read", 42, null, { a: 1 }] })));
     await expect(validateBearerToken(`Bearer ${PLAINTEXT}`)).resolves.toMatchObject({
       scopes: ["mcp:read"],
     });
   });
 
   // Decisão do dono (30/09): a ferramenta de privacidade atende empresa suspensa.
-  // Só o `/api/mcp` passa a opção; sem ela, a régua acima (403) vale.
-  it("com `permiteOrgSuspensa`, token de org suspensa autentica marcado `orgSuspensa`", async () => {
-    armar(achou(linhaViva({ organizations: { status: "suspended" } })));
+
+  it("with `permiteOrgSuspensa`, token of org suspended autentica marcado `orgSuspensa`", async () => {
+    arm(found(rowLive({ organizations: { status: "suspended" } })));
     const r = await validateBearerToken(`Bearer ${PLAINTEXT}`, { permiteOrgSuspensa: true });
     expect(r).toMatchObject({ organizationId: ORG_ID, orgSuspensa: true });
   });
 
-  it("com `permiteOrgSuspensa`, org que opera não ganha a marca", async () => {
-    armar(achou(linhaViva()));
+  it("with `permiteOrgSuspensa`, org that opera nãthe ganha the marca", async () => {
+    arm(found(rowLive()));
     const r = await validateBearerToken(`Bearer ${PLAINTEXT}`, { permiteOrgSuspensa: true });
     expect(r).not.toHaveProperty("orgSuspensa");
   });
 
-  it("erro que NÃO é `ApiTokenError` sobe inteiro, sem virar recusa de auth", async () => {
+  it("error that NÃthe é `ApiTokenError` sobe inteiro, without virar rejection of auth", async () => {
     vi.mocked(createAdminClient).mockImplementation(() => {
       throw new TypeError("SUPABASE_SERVICE_ROLE_KEY ausente");
     });
 
-    const erro = await validateBearerToken(`Bearer ${PLAINTEXT}`).catch((e: unknown) => e);
+    const error = await validateBearerToken(`Bearer ${PLAINTEXT}`).catch((e: unknown) => e);
 
-    expect(erro).toBeInstanceOf(TypeError);
+    expect(error).toBeInstanceOf(TypeError);
     expect(
-      erro,
+      error,
       "um erro de infraestrutura foi convertido em recusa de autenticação — o 500 desapareceu e virou 401",
     ).not.toBeInstanceOf(McpAuthError);
   });

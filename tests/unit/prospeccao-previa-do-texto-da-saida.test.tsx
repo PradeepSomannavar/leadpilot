@@ -3,31 +3,31 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-const AGENTE = "55555555-5555-4555-8555-555555555555";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const ETAPA = "44444444-4444-4444-8444-444444444444";
-const FUNIL = "33333333-3333-4333-8333-333333333333";
-const CAMPANHA = "11111111-1111-4111-8111-111111111111";
+const AGENT = "55555555-5555-4555-8555-555555555555";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const STAGE = "44444444-4444-4444-8444-444444444444";
+const PIPELINE = "33333333-3333-4333-8333-333333333333";
+const CAMPAIGN = "11111111-1111-4111-8111-111111111111";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/app/app/prospecting/_create-agent", () => ({
   ProspectingAgentBuilder: (props: {
     campaign: { id: string };
-    onCreated: (id: string, agente: unknown, setup: unknown) => Promise<void>;
+    onCreated: (id: string, agent: unknown, setup: unknown) => Promise<void>;
   }) => (
     <button
       type="button"
       onClick={() =>
         void props.onCreated(
           props.campaign.id,
-          { agent: { id: AGENTE, name: "Agent" }, model_label: "m" },
+          { agent: { id: AGENT, name: "Agent" }, model_label: "m" },
           {
-            channel_session_id: CANAL,
-            pipeline_id: FUNIL,
-            stage_id: ETAPA,
-            qualified_stage_id: ETAPA,
+            channel_session_id: CHANNEL,
+            pipeline_id: PIPELINE,
+            stage_id: STAGE,
+            qualified_stage_id: STAGE,
             instruction: "Oferecer uma avaliação comercial.",
             qualification: "Confirmou a necessidade.",
           },
@@ -42,14 +42,14 @@ vi.mock("@/app/app/prospecting/_create-agent", () => ({
 import { ProspectingClient } from "@/app/app/prospecting/_client";
 import { rodapeDeSaida } from "@/lib/prospecting/rodape-de-saida";
 
-function abrir() {
+function open() {
   api.get.mockResolvedValue({
     data: {
       configured: true,
       organization_locale: "pt-BR",
       campaigns: [
         {
-          id: CAMPANHA,
+          id: CAMPAIGN,
           name: "Clínicas A",
           status: "draft",
           search_status: "succeeded",
@@ -65,7 +65,7 @@ function abrir() {
       candidates: [
         {
           id: "cand-1",
-          campaign_id: CAMPANHA,
+          campaign_id: CAMPAIGN,
           progress: "new",
           message_status: null,
           error: null,
@@ -84,9 +84,9 @@ function abrir() {
           },
         },
       ],
-      agents: [{ id: AGENTE, name: "Agent" }],
-      channels: [{ id: CANAL, display_name: "Comercial", phone_number: null, status: "WORKING" }],
-      stages: [{ id: ETAPA, name: "Novos", pipeline_id: FUNIL, pipeline_name: "Comercial" }],
+      agents: [{ id: AGENT, name: "Agent" }],
+      channels: [{ id: CHANNEL, display_name: "Comercial", phone_number: null, status: "WORKING" }],
+      stages: [{ id: STAGE, name: "Novos", pipeline_id: PIPELINE, pipeline_name: "Comercial" }],
     },
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -97,31 +97,31 @@ function abrir() {
   );
 }
 
-const PREFIXO = "The opening already says how to stop:";
+const PREFIX = "The opening already says how to stop:";
 
-/** A frase citada depois do prefixo, no texto renderizado da dica. */
-function fraseDaPrevia(): string {
-  const dica = screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent!.startsWith(PREFIXO));
-  return dica.textContent!.slice(PREFIXO.length).trim();
+
+function phraseOfPreview(): string {
+  const hint = screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent!.startsWith(PREFIX));
+  return hint.textContent!.slice(PREFIX.length).trim();
 }
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
-describe("a prévia do rádio 'Na primeira mensagem' cita o texto que o envio leva", () => {
-  it("campo vazio: a frase padrão; texto próprio válido: o texto do dono", async () => {
-    abrir();
+describe("the radio preview 'In the first message' quotes the text that the sending takes", () => {
+  it("empty field: the default phrase; valid own text: the owner's text", async () => {
+    open();
     fireEvent.click(await screen.findByRole("button", { name: /Clínicas A/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Entregar agente" }));
     await screen.findByRole("region", { name: "Agent selected" });
 
-    expect(fraseDaPrevia()).toBe(rodapeDeSaida("pt-BR"));
+    expect(phraseOfPreview()).toBe(rodapeDeSaida("pt-BR"));
 
-    const proprio = "Se não fizer sentido agora, responda PARAR e eu não insisto.";
+    const own = "Se não fizer sentido agora, responda PARAR e eu não insisto.";
     fireEvent.change(screen.getByLabelText("Stop option text"), {
-      target: { value: proprio },
+      target: { value: own },
     });
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(fraseDaPrevia()).toBe(proprio);
+    expect(phraseOfPreview()).toBe(own);
   });
 });

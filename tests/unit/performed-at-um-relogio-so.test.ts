@@ -4,54 +4,54 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "../..");
 
-/** Onde mora código de produção. Sondas e testes ficam de fora de propósito:
- *  elas PODEM forjar instantes — é assim que se testa um relógio. */
-const PASTAS = ["lib", "app", "hooks", "components"];
 
-const MARCAS = ["crm_lead_activities", "emitLeadActivity", "buildLeadActivityRow"];
 
-function arquivosQueEscrevemAtividade(): string[] {
+const FOLDERS = ["lib", "app", "hooks", "components"];
+
+const BRANDS = ["crm_lead_activities", "emitLeadActivity", "buildLeadActivityRow"];
+
+function filesThatWriteActivity(): string[] {
   const achados = new Set<string>();
-  for (const marca of MARCAS) {
-    let saida = "";
+  for (const brand of BRANDS) {
+    let output = "";
     try {
-      saida = execFileSync(
+      output = execFileSync(
         "grep",
-        ["-rl", "--include=*.ts", "--include=*.tsx", "--exclude=*.test.ts", "--exclude=*.test.tsx", marca, ...PASTAS],
-        { cwd: RAIZ, encoding: "utf8" },
+        ["-rl", "--include=*.ts", "--include=*.tsx", "--exclude=*.test.ts", "--exclude=*.test.tsx", brand, ...FOLDERS],
+        { cwd: ROOT, encoding: "utf8" },
       );
     } catch {
-      saida = "";
+      output = "";
     }
-    for (const a of saida.split("\n").filter(Boolean)) achados.add(a);
+    for (const a of output.split("\n").filter(Boolean)) achados.add(a);
   }
   return [...achados].sort();
 }
 
-describe("performed_at vem de UM relógio só (o do banco)", () => {
-  const arquivos = arquivosQueEscrevemAtividade();
+describe("performed_at comes from ONE clock only (the one from the bank)", () => {
+  const files = filesThatWriteActivity();
 
-  it("a varredura achou escritores — lista vazia é falha do instrumento", () => {
+  it("the scan found writers — empty list is instrument failure", () => {
     expect(
-      arquivos.length,
-      `a varredura por ${MARCAS.join(" / ")} não achou arquivo nenhum em ` +
-        `${PASTAS.join(", ")}. Isso é ERRO DO INSTRUMENTO — a tabela tem ` +
+      files.length,
+      `a varredura por ${BRANDS.join(" / ")} não achou arquivo nenhum em ` +
+        `${FOLDERS.join(", ")}. Isso é ERRO DO INSTRUMENTO — a tabela tem ` +
         "escritores. Ensine a varredura antes de confiar neste teste.",
     ).toBeGreaterThan(0);
   });
 
-  it("nenhum deles define performed_at na escrita", () => {
+  it("none of them define performed_at in writing", () => {
     const infratores: string[] = [];
-    for (const rel of arquivos) {
-      const fonte = readFileSync(path.join(RAIZ, rel), "utf8");
-      const RELOGIO_DO_CLIENTE = /new Date\(|Date\.now\(|toISOString\(|dayjs\(|DateTime\./;
-      for (const linha of fonte.split("\n")) {
-        const semComentario = linha.replace(/\/\/.*$/, "").replace(/^\s*\*.*$/, "");
-        if (!/\bperformed_at\s*:/.test(semComentario)) continue;
-        if (!RELOGIO_DO_CLIENTE.test(semComentario)) continue;
-        infratores.push(`${rel}: ${linha.trim()}`);
+    for (const rel of files) {
+      const source = readFileSync(path.join(ROOT, rel), "utf8");
+      const CLOCK_CUSTOMER = /new Date\(|Date\.now\(|toISOString\(|dayjs\(|DateTime\./;
+      for (const row of source.split("\n")) {
+        const withoutComment = row.replace(/\/\/.*$/, "").replace(/^\s*\*.*$/, "");
+        if (!/\bperformed_at\s*:/.test(withoutComment)) continue;
+        if (!CLOCK_CUSTOMER.test(withoutComment)) continue;
+        infratores.push(`${rel}: ${row.trim()}`);
       }
     }
     expect(

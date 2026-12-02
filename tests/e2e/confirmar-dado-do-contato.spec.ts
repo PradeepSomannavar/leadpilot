@@ -12,7 +12,7 @@ interface Creds {
   users: Record<string, { email: string }>;
 }
 
-function lerCreds(): Creds {
+function readCreds(): Creds {
   if (!fs.existsSync(CREDS_PATH)) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
@@ -24,8 +24,8 @@ function lerCreds(): Creds {
   return c;
 }
 
-const creds = lerCreds();
-const sufixo = `${process.pid}`.slice(-6);
+const creds = readCreds();
+const suffix = `${process.pid}`.slice(-6);
 
 async function login(page: Page): Promise<void> {
   await page.goto("/login");
@@ -35,13 +35,12 @@ async function login(page: Page): Promise<void> {
   await page.waitForURL(/\/app/, { timeout: 30_000 });
 }
 
-/** Cria contato + proposta pendente, como o turno da IA faria. */
-async function cenario(page: Page, nome: string, valor: string, trecho: string): Promise<string> {
-  const criado = await page.request.post("/api/v1/contacts", {
-    data: { display_name: nome, source: "manual" },
+async function scenario(page: Page, name: string, value: string, trecho: string): Promise<string> {
+  const created = await page.request.post("/api/v1/contacts", {
+    data: { display_name: name, source: "manual" },
   });
-  expect(criado.status(), "não deu para criar o contato").toBe(201);
-  const contatoId = ((await criado.json()) as { data: { contact: { id: string } } }).data.contact.id;
+  expect(created.status(), "não deu para criar o contato").toBe(201);
+  const contactId = ((await created.json()) as { data: { contact: { id: string } } }).data.contact.id;
 
   const script = `
     import { createClient } from "@supabase/supabase-js";
@@ -52,9 +51,9 @@ async function cenario(page: Page, nome: string, valor: string, trecho: string):
     async function main() {
       const r = await proporDadoDoContato(db, {
         organizationId: ${JSON.stringify(creds.org_id)},
-        contactId: ${JSON.stringify(contatoId)},
+        contactId: ${JSON.stringify(contactId)},
         campo: "email",
-        valor: ${JSON.stringify(valor)},
+        valor: ${JSON.stringify(value)},
         trecho: ${JSON.stringify(trecho)},
       });
       if (!r.criada) throw new Error("proposta não criada: " + JSON.stringify(r));
@@ -62,49 +61,43 @@ async function cenario(page: Page, nome: string, valor: string, trecho: string):
     }
     void main();
   `;
-  const tmp = path.join(process.cwd(), "scripts", `zz-proposta-${sufixo}.ts`);
+  const tmp = path.join(process.cwd(), "scripts", `zz-proposta-${suffix}.ts`);
   fs.writeFileSync(tmp, script);
   try {
-    // A proposta é criada pela MESMA função que a ferramenta MCP chama — não por
-    // um insert à mão, que mentiria sobre a origem e sobre as recusas.
     const saida = execFileSync("npx", ["tsx", tmp], { encoding: "utf8" });
     expect(saida, "a proposta precisa ter sido criada de verdade").toContain("PROPOSTA_OK");
   } finally {
     fs.unlinkSync(tmp);
   }
-  return contatoId;
+  return contactId;
 }
 
-test.describe("o dado que o cliente disse espera confirmação", () => {
-  test("aparece na ficha com o trecho, e CONFIRMAR grava", async ({ page }) => {
+test.describe("the data that the customer said awaits confirmation", () => {
+  test("appears on the record with the excerpt, and CONFIRM records", async ({ page }) => {
     await login(page);
-    const email = `disse.${sufixo}@exemplo.com.br`;
-    const contatoId = await cenario(
+    const email = `disse.${suffix}@exemplo.com.br`;
+    const contactId = await scenario(
       page,
-      `Cliente Proposta ${sufixo}`,
+      `Cliente Proposta ${suffix}`,
       email,
       `pode anotar meu email: ${email}`,
     );
 
-    await page.goto(`/app/contacts/${contatoId}`);
+    await page.goto(`/app/contacts/${contactId}`);
 
-    // A pendência aparece — e diz que nada foi salvo ainda.
     await expect(page.getByText(/o assistente ouviu isto na conversa/i)).toBeVisible({
       timeout: 20_000,
     });
     await expect(page.getByText(/nada foi salvo ainda/i)).toBeVisible();
 
-    // O TRECHO está à vista: confirmar sem ver o que a pessoa escreveu seria
-    // um ato de fé, e o botão ficaria mais fácil de clicar do que de conferir.
     await expect(page.getByText(`pode anotar meu email: ${email}`)).toBeVisible();
 
-    const fichaAntes = await page.request.get(`/api/v1/contacts/${contatoId}`);
-    const antes = (await fichaAntes.json()) as { data: { email?: string | null } };
-    expect(antes.data.email, "a IA não pode ter gravado").toBeFalsy();
+    const fichaBefore = await page.request.get(`/api/v1/contacts/${contactId}`);
+    const before = (await fichaBefore.json()) as { data: { email?: string | null } };
+    expect(before.data.email, "a IA não pode ter gravado").toBeFalsy();
 
     await page.getByRole("button", { name: /está certo, salvar/i }).click();
 
-    // A pendência some — não fica botão para o que já foi decidido.
     await expect(page.getByText(/o assistente ouviu isto na conversa/i)).toHaveCount(0, {
       timeout: 20_000,
     });
@@ -114,24 +107,23 @@ test.describe("o dado que o cliente disse espera confirmação", () => {
       "o e-mail confirmado tem de aparecer na FICHA, não só na citação",
     ).toBeVisible({ timeout: 20_000 });
 
-    // E veio do banco, não do estado da tela.
     await page.reload();
     await expect(page.locator("header").getByText(email)).toBeVisible({ timeout: 20_000 });
 
     await page.screenshot({ path: "evidence/spec-17/proposta-confirmada.png", fullPage: true });
   });
 
-  test("DESCARTAR tira da tela sem gravar", async ({ page }) => {
+  test("DISCARD removes the screen without recording", async ({ page }) => {
     await login(page);
-    const email = `errado.${sufixo}@exemplo.com.br`;
-    const contatoId = await cenario(
+    const email = `errado.${suffix}@exemplo.com.br`;
+    const contactId = await scenario(
       page,
-      `Cliente Descarte ${sufixo}`,
+      `Cliente Descarte ${suffix}`,
       email,
       `acho que era ${email}, mas não tenho certeza`,
     );
 
-    await page.goto(`/app/contacts/${contatoId}`);
+    await page.goto(`/app/contacts/${contactId}`);
     await expect(page.getByText(/o assistente ouviu isto na conversa/i)).toBeVisible({
       timeout: 20_000,
     });
@@ -141,10 +133,9 @@ test.describe("o dado que o cliente disse espera confirmação", () => {
       timeout: 20_000,
     });
 
-    // O dado NÃO entrou. Descartar precisa ser tão real quanto confirmar.
     await page.reload();
-    const ficha = await page.request.get(`/api/v1/contacts/${contatoId}`);
-    const dados = (await ficha.json()) as { data: { email?: string | null } };
-    expect(dados.data.email, "descartar não pode gravar").toBeFalsy();
+    const ficha = await page.request.get(`/api/v1/contacts/${contactId}`);
+    const date = (await ficha.json()) as { data: { email?: string | null } };
+    expect(date.data.email, "descartar não pode gravar").toBeFalsy();
   });
 });

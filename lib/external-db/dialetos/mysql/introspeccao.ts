@@ -1,8 +1,8 @@
-/** Introspecção AO VIVO do MySQL. Mesmo contrato `TabelaExterna` do PostgreSQL. */
+
 import { consultarMysql, type PoolMysql } from "./conexao";
 import type { TabelaExterna } from "../../types";
 
-interface LinhaCatalogo {
+interface CatalogRow {
   schema: string;
   nome: string;
   tipo: string;
@@ -10,12 +10,12 @@ interface LinhaCatalogo {
   tipo_dado: string;
   nulavel: string;
   posicao: number;
-  /** `group_concat` das colunas da PK, separadas por vírgula, ou `null`. */
+
   chave_primaria: string | null;
   estimativa: string | number | null;
 }
 
-const SQL_CATALOGO = `
+const SQL_CATALOG = `
   select
     c.table_schema      as \`schema\`,
     c.table_name        as nome,
@@ -40,80 +40,80 @@ const SQL_CATALOGO = `
     and t.table_type in ('BASE TABLE', 'VIEW')
 `;
 
-function tipoDe(t: string): TabelaExterna["tipo"] {
+function typeOf(t: string): TabelaExterna["tipo"] {
   if (t === "BASE TABLE") return "tabela";
   if (t === "VIEW") return "view";
   return "outro";
 }
 
-function pkComoLista(valor: string | null): string[] {
-  if (!valor) return [];
-  return valor
+function pkAsList(value: string | null): string[] {
+  if (!value) return [];
+  return value
     .split(",")
     .map((p) => p.trim())
     .filter(Boolean);
 }
 
-function agrupar(rows: LinhaCatalogo[]): TabelaExterna[] {
-  const mapa = new Map<string, TabelaExterna>();
+function group(rows: CatalogRow[]): TabelaExterna[] {
+  const mapLocal = new Map<string, TabelaExterna>();
   for (const r of rows) {
-    const chave = `${r.schema}\u0000${r.nome}`;
-    let tabela = mapa.get(chave);
-    if (!tabela) {
-      tabela = {
+    const key = `${r.schema}\u0000${r.nome}`;
+    let table = mapLocal.get(key);
+    if (!table) {
+      table = {
         schema: r.schema,
         nome: r.nome,
-        tipo: tipoDe(r.tipo),
+        tipo: typeOf(r.tipo),
         colunas: [],
-        chavePrimaria: pkComoLista(r.chave_primaria),
+        chavePrimaria: pkAsList(r.chave_primaria),
         estimativaLinhas: Math.max(0, Math.round(Number(r.estimativa) || 0)),
       };
-      mapa.set(chave, tabela);
+      mapLocal.set(key, table);
     }
-    tabela.colunas.push({
+    table.colunas.push({
       nome: r.coluna,
       tipo: r.tipo_dado,
       nulavel: r.nulavel === "YES",
       posicao: Number(r.posicao),
     });
   }
-  return [...mapa.values()];
+  return [...mapLocal.values()];
 }
 
-/** Todas as tabelas e views do banco da conexão, com as colunas. `database` = o banco cadastrado. */
+
 export async function listarTabelasMysql(pool: PoolMysql, database: string): Promise<TabelaExterna[]> {
-  const { rows } = await consultarMysql<LinhaCatalogo>(
+  const { rows } = await consultarMysql<CatalogRow>(
     pool,
-    `${SQL_CATALOGO} order by c.table_name, c.ordinal_position`,
+    `${SQL_CATALOG} order by c.table_name, c.ordinal_position`,
     [database, database],
   );
-  return agrupar(rows);
+  return group(rows);
 }
 
-/** Retrato de uma tabela/view. `null` quando não existe — inclusive quando o `schema` pedido não é o banco da conexão. */
+
 export async function descreverTabelaMysql(
   pool: PoolMysql,
   database: string,
   schema: string,
-  tabela: string,
+  tableLocal: string,
 ): Promise<TabelaExterna | null> {
   if (schema !== database) return null;
-  const { rows } = await consultarMysql<LinhaCatalogo>(
+  const { rows } = await consultarMysql<CatalogRow>(
     pool,
-    `${SQL_CATALOGO} and c.table_name = ? order by c.ordinal_position`,
-    [database, database, tabela],
+    `${SQL_CATALOG} and c.table_name = ? order by c.ordinal_position`,
+    [database, database, tableLocal],
   );
-  const [primeira] = agrupar(rows);
-  return primeira ?? null;
+  const [first] = group(rows);
+  return first ?? null;
 }
 
 export async function colunasDaTabelaMysql(
   pool: PoolMysql,
   database: string,
   schema: string,
-  tabela: string,
+  tableLocal2: string,
 ): Promise<Set<string> | null> {
-  const descricao = await descreverTabelaMysql(pool, database, schema, tabela);
-  if (!descricao) return null;
-  return new Set(descricao.colunas.map((c) => c.nome));
+  const description = await descreverTabelaMysql(pool, database, schema, tableLocal2);
+  if (!description) return null;
+  return new Set(description.colunas.map((c) => c.nome));
 }

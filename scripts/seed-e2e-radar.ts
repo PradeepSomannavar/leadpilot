@@ -1,18 +1,18 @@
-/** Seed E2E do Radar de Risco (C1) e sua alça de ação. Cria: */
+
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-radar", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-radar", credentials);
 const env = {
-  NEXT_PUBLIC_SUPABASE_URL: credenciais.url,
-  SUPABASE_SERVICE_ROLE_KEY: credenciais.serviceRole,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: credenciais.anonKey,
-  NEXT_PUBLIC_APP_URL: credenciais.appUrl,
-  SUPABASE_DB_URL: credenciais.dbUrl,
+  NEXT_PUBLIC_SUPABASE_URL: credentials.url,
+  SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
+  NEXT_PUBLIC_APP_URL: credentials.appUrl,
+  SUPABASE_DB_URL: credentials.dbUrl,
 } as Record<string, string>;
 
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -75,7 +75,7 @@ async function ensureContact(orgId: string): Promise<string> {
 }
 
 async function ensureConversation(orgId: string, contactId: string, sessionId: string): Promise<string> {
-  // Estado claimável: aberta, sem dono.
+
   const state = {
     assigned_to_user_id: null,
     assignee_kind: null,
@@ -132,7 +132,7 @@ async function main(): Promise<void> {
   const contactId = await ensureContact(orgId);
   const conversationId = await ensureConversation(orgId, contactId, sessionId);
 
-  // 5 dias sem atividade → crítico; sem follow-up → "sem próximo passo".
+
   const coldAt = new Date(Date.now() - 5 * 24 * 3_600_000).toISOString();
   const leadFields = {
     stage_id: stageId,

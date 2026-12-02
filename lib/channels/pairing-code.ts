@@ -29,7 +29,7 @@ export async function requestChannelPairingCode(
   channelId: string,
   phoneNumber: string,
 ): Promise<{ code: string }> {
-  const buscar = (columns: string) =>
+  const search = (columns: string) =>
     db
       .from("channel_sessions")
       .select(columns)
@@ -37,8 +37,8 @@ export async function requestChannelPairingCode(
       .eq("id", channelId)
       .maybeSingle();
   const { data, error } = await queryTolerantToMissingArchived(
-    () => buscar(`waha_session_name, ${ARCHIVED_AT}`),
-    () => buscar("waha_session_name"),
+    () => search(`waha_session_name, ${ARCHIVED_AT}`),
+    () => search("waha_session_name"),
   );
   if (error)
     throw new PairingCodeError(

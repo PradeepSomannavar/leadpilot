@@ -1,30 +1,30 @@
-# Aula 3 · Primeiro dia de dono e primeiro cliente
+# Class 3 · First day as owner and first customer
 
-**Entrega:** a instalação com a marca do aluno, o modo de cadastro escolhido e uma
-empresa-cliente criada e entregue por convite.
-**Guia de referência:** [`../README.md`](../README.md), etapas 1, 3 e 4.
+**Delivery:** installation with the student's brand, the chosen registration method and a
+client company created and delivered by invitation.
+**Reference guide:** [`../README.md`](../README.md), steps 1, 3 and 4.
 
-## Preparar antes de gravar
+## Prepare before recording
 
-- A Aula 2 concluída. Um logo PNG ou JPG de até 512 KB.
-- Dois e-mails seus: o do dono da instalação e outro para fazer de cliente
-  (ex.: `voce+cliente@…`).
+- Class 2 completed. A PNG or JPG logo up to 512 KB.
+- Two emails from you: the one from the owner of the installation and another to act as a customer
+(e.g.: `voce+cliente@…`).
 
 ## Cenas
 
-1. **O modelo** (etapa 1): uma instalação, várias empresas; cliente novo = empresa nova.
-2. **O painel do dono** em `/admin`: Marca, Credenciais (e-mail de suporte), E-mail, Cadastro.
-   No E-mail, mostre a ordem certa: **Salvar** e depois **Testar conexão**.
-3. **Modo de cadastro**: quando usar aberto, com aprovação ou só por convite.
-4. **Criar a empresa** em Tenants › **Novo tenant**, com a razão social e o e-mail do responsável. Diga por que nunca usar o
-   próprio e-mail.
-5. **O convite**: enviado por e-mail ou copiado com **Copiar convite**; vale 24 horas.
-6. **Aceitar o convite** numa janela anônima, como o cliente faria.
+1. **The model** (step 1): one installation, several companies; new customer = new company.
+2. **The owner's panel** at `/admin`: Brand, Credentials (support email), Email, Registration.
+In the Email, show the correct order: **Save** and then **Test connection**.
+3. **Registration mode**: when using open, with approval or by invitation only.
+4. **Create the company** in Tenants › **New tenant**, with the company name and email address of the person responsible. Tell why never use the
+own email.
+5. **The invitation**: sent by email or copied with **Copy invitation**; valid for 24 hours.
+6. **Accept the invitation** in an anonymous window, as the client would do.
 
-## O erro que vale mostrar
+## The error worth showing
 
-Criar a empresa com o próprio e-mail como responsável: ela vira sua e nenhum convite sai.
+Create the company with your own email as responsible: it becomes yours and no invitation goes out.
 
-## Tarefa do aluno
+## Student task
 
-Uma empresa-cliente criada e o convite aceito numa janela anônima.
+A client company created and the invitation accepted in an anonymous window.

@@ -3,12 +3,12 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const DIR_E2E = path.join(RAIZ, "tests/e2e");
-const MODULO = path.join(DIR_E2E, "helpers/agenda-semana-integra.ts");
+const ROOT = process.cwd();
+const DIR_E_2_E = path.join(ROOT, "tests/e2e");
+const MODULE = path.join(DIR_E_2_E, "helpers/agenda-semana-integra.ts");
 
-/** As funções que o módulo publica — chamar qualquer uma satisfaz a régua 2. */
-const CHAMADAS = [
+
+const CALLS = [
   "irParaASemanaSeguinte",
   "irParaASemanaDoCompromisso",
   "escolherDiaDesenhado",
@@ -52,57 +52,57 @@ const DISPENSADAS: Record<string, string> = {
     "volta a medir o calendário, e a spec precisa de `irParaASemanaSeguinte`.",
 };
 
-function foraDoBrowser(fonte: string): string {
-  let fora = "";
+function outOfBrowser(source: string): string {
+  let out = "";
   let i = 0;
   for (;;) {
-    const inicio = fonte.indexOf("page.evaluate(", i);
-    if (inicio === -1) return fora + fonte.slice(i);
-    fora += fonte.slice(i, inicio);
-    let k = inicio + "page.evaluate".length;
-    let nivel = 0;
-    for (; k < fonte.length; k++) {
-      if (fonte[k] === "(") nivel++;
-      else if (fonte[k] === ")" && --nivel === 0) {
+    const start = source.indexOf("page.evaluate(", i);
+    if (start === -1) return out + source.slice(i);
+    out += source.slice(i, start);
+    let k = start + "page.evaluate".length;
+    let level = 0;
+    for (; k < source.length; k++) {
+      if (source[k] === "(") level++;
+      else if (source[k] === ")" && --level === 0) {
         k++;
         break;
       }
     }
-    fora += "<browser>";
+    out += "<browser>";
     i = k;
   }
 }
 
-function specsDeAgenda(): string[] {
-  return readdirSync(DIR_E2E)
+function specsOfCalendar(): string[] {
+  return readdirSync(DIR_E_2_E)
     .filter((f) => f.endsWith(".spec.ts"))
     .filter((f) => {
-      const fonte = readFileSync(path.join(DIR_E2E, f), "utf8");
-      const naAgenda = /\/app\/agenda|tela-agenda|painel-de-marcacao/.test(fonte);
-      const escolhePeriodo =
-        /\[data-testid\^="(dia|bloco|horario)-"\]|getByTestId\(`(dia|bloco|faixa)-/.test(fonte) ||
-        /faixa-\$\{|confirmar-marcacao|crm_book_appointment/.test(fonte) ||
-        /from "\.\/helpers\/agenda-semana-integra"/.test(fonte);
-      return naAgenda && escolhePeriodo;
+      const source = readFileSync(path.join(DIR_E_2_E, f), "utf8");
+      const inCalendar = /\/app\/agenda|tela-agenda|painel-de-marcacao/.test(source);
+      const choosesPeriod =
+        /\[data-testid\^="(dia|bloco|horario)-"\]|getByTestId\(`(dia|bloco|faixa)-/.test(source) ||
+        /faixa-\$\{|confirmar-marcacao|crm_book_appointment/.test(source) ||
+        /from "\.\/helpers\/agenda-semana-integra"/.test(source);
+      return inCalendar && choosesPeriod;
     });
 }
 
-describe("spec de agenda não escolhe o período sozinha", () => {
-  it("a varredura ENCONTRA specs — uma lista vazia passaria por vacuidade", () => {
-    expect(specsDeAgenda().length).toBeGreaterThanOrEqual(7);
+describe("agenda spec does not choose the period itself", () => {
+  it("the scan FINDS specs — an empty list would pass for emptiness", () => {
+    expect(specsOfCalendar().length).toBeGreaterThanOrEqual(7);
   });
 
-  it("toda spec que escolhe dia ou bloco na agenda passa pelo módulo do período", () => {
-    const faltando: string[] = [];
-    for (const spec of specsDeAgenda()) {
+  it("every spec that chooses a day or block on the agenda goes through the period module", () => {
+    const missing: string[] = [];
+    for (const spec of specsOfCalendar()) {
       if (spec in DISPENSADAS) continue;
-      const fonte = readFileSync(path.join(DIR_E2E, spec), "utf8");
-      const importa = /from "\.\/helpers\/agenda-semana-integra"/.test(fonte);
-      const chama = CHAMADAS.some((f) => new RegExp(`\\b${f}\\(`).test(fonte));
-      if (!importa || !chama) faltando.push(`${spec} (importa=${importa}, chama=${chama})`);
+      const source = readFileSync(path.join(DIR_E_2_E, spec), "utf8");
+      const matters = /from "\.\/helpers\/agenda-semana-integra"/.test(source);
+      const calls = CALLS.some((f) => new RegExp(`\\b${f}\\(`).test(source));
+      if (!matters || !calls) missing.push(`${spec} (importa=${matters}, chama=${calls})`);
     }
     expect(
-      faltando,
+      missing,
       "estas specs escolhem dia ou bloco na agenda sem passar por " +
         "`tests/e2e/helpers/agenda-semana-integra`. O período que elas pegarem será o de " +
         "HOJE, e hoje encolhe: 16 vagas às 9h, 2 às 16h, ZERO das 17h em diante e zero o " +
@@ -112,12 +112,12 @@ describe("spec de agenda não escolhe o período sozinha", () => {
     ).toEqual([]);
   });
 
-  it("o módulo do período não lê o relógio do processo", () => {
-    const fonte = readFileSync(MODULO, "utf8");
-    const semProsa = fonte.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-    const noNode = foraDoBrowser(semProsa).match(/new Date\(|Date\.now\(/g) ?? [];
+  it("the period module does not read the process clock", () => {
+    const source = readFileSync(MODULE, "utf8");
+    const withoutProse = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    const inNode = outOfBrowser(withoutProse).match(/new Date\(|Date\.now\(/g) ?? [];
     expect(
-      noNode,
+      inNode,
       "o módulo passou a ler o relógio do processo. O período tem de sair do que a TELA " +
         "desenhou (`coluna-dia-…`) ou de um `page.evaluate`, que roda no relógio do browser — " +
         "senão o Node escolhe uma data e a tela desenha outra, e a divergência aparece uma " +

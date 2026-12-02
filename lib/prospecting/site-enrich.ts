@@ -1,4 +1,3 @@
-/** Enriquecimento de sites pendentes (spec 24, §3.2). */
 import type pg from "pg";
 
 import { audit } from "@/lib/audit";
@@ -10,7 +9,6 @@ import {
   LIMITE_TENTATIVAS,
 } from "@/lib/prospecting/site-fetch";
 
-/** Teto por org/rodada: 6 paralelos × ~1s médio medido cabem no deadline. */
 export const TETO_POR_RODADA = 30;
 
 export interface ResumoEnriquecimento {
@@ -18,36 +16,29 @@ export interface ResumoEnriquecimento {
   classes: Record<string, number>;
 }
 
-/**
- * Enriquece candidatos sem veredito e reverifica os provisórios
- * (`provisorio=true`, abaixo de `LIMITE_TENTATIVAS` e com `verificado_em` …
- */
 export async function enriquecerSitesPendentes(
   db: Pick<pg.PoolClient, "query">,
   org: string,
   requestId: string,
   deadline: number,
-  campanhaId?: string,
-  /** Teto de candidatos de rede nesta chamada (padrão: `TETO_POR_RODADA`, 30). */
-  teto: number = TETO_POR_RODADA,
+  campaignId?: string,
+  limit: number = TETO_POR_RODADA,
 ): Promise<ResumoEnriquecimento> {
-  const vazio: ResumoEnriquecimento = { enriquecidos: 0, classes: {} };
-  let curados = 0;
+  const empty: ResumoEnriquecimento = { enriquecidos: 0, classes: {} };
+  let repairedItems = 0;
   try {
-    // Cura das linhas ÓRFÃS: sem `website` não há rede a fazer, mas elas
-    // também nunca passam pelo select de baixo (que exige website não-nulo). …
-    const semSite = vereditoPuro(null, new Date().toISOString());
-    if (semSite) {
-      const curadas = await db.query(
+    const withoutSite = vereditoPuro(null, new Date().toISOString());
+    if (withoutSite) {
+      const repairedItemsLocal = await db.query(
         "update prospecting_candidates set data = data || jsonb_build_object('site', $3::jsonb), " +
           "updated_at = now() where organization_id = $1 " +
           "and ($2::uuid is null or campaign_id = $2::uuid) " +
           "and selected is not false " +
           "and data->'site' is null " +
           "and nullif(trim(data->>'website'), '') is null",
-        [org, campanhaId ?? null, JSON.stringify(semSite)],
+        [org, campaignId ?? null, JSON.stringify(withoutSite)],
       );
-      curados = curadas.rowCount ?? 0;
+      repairedItems = repairedItemsLocal.rowCount ?? 0;
     }
   } catch (error) {
     logger.error("[prospecting.enriquecer-sites] cura de sem-site falhou", {
@@ -58,62 +49,57 @@ export async function enriquecerSitesPendentes(
   }
   let rows: Array<{ id: string; website: string; tentativas: number }>;
   try {
-    const resultado = await db.query<{ id: string; website: string; tentativas: number }>(
+    const resultLocal = await db.query<{ id: string; website: string; tentativas: number }>(
       "select id, data->>'website' as website, " +
         "coalesce(nullif(data->'site'->>'tentativas', '')::int, 0) as tentativas " +
         "from prospecting_candidates " +
         "where organization_id=$1 " +
-        // O botão da tela é POR CAMPANHA: sem este filtro, "Verificar sites" de
-        // uma campanha gastava o lote da org inteira.
         "and ($5::uuid is null or campaign_id = $5::uuid) " +
         "and nullif(trim(data->>'website'), '') is not null " +
-        // Desmarcado na preparação fica de fora: ele não vai ser abordado, e a
-        // auditoria é para decidir QUEM abordar (retorna ao marcar de novo).
         "and selected is not false " +
         "and (data->'site' is null or (coalesce((data->'site'->>'provisorio')::boolean, false) " +
         "and coalesce(nullif(data->'site'->>'tentativas', '')::int, 0) < $3 " +
         "and coalesce(nullif(data->'site'->>'verificado_em','')::timestamptz, 'epoch'::timestamptz) <= now() - make_interval(mins => $4))) " +
         "order by created_at limit $2",
-      [org, Math.min(Math.max(teto, 0), TETO_POR_RODADA), LIMITE_TENTATIVAS, INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN, campanhaId ?? null],
+      [org, Math.min(Math.max(limit, 0), TETO_POR_RODADA), LIMITE_TENTATIVAS, INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN, campaignId ?? null],
     );
-    rows = resultado.rows;
+    rows = resultLocal.rows;
   } catch (error) {
-    // Nunca quebra o tick por causa do enriquecimento (fail-open, spec 24).
+// Enrichment never breaks the tick (fail-open, spec 24).
     logger.error("[prospecting.enriquecer-sites] seleção falhou", {
       organizationId: org,
       error: error instanceof Error ? error.message : String(error),
       requestId,
     });
-    return vazio;
+    return empty;
   }
   const classes: Record<string, number> = {};
-  let enriquecidos = 0;
-  if (curados > 0) {
-    enriquecidos += curados;
-    classes["sem-site"] = (classes["sem-site"] ?? 0) + curados;
+  let enrichedItems = 0;
+  if (repairedItems > 0) {
+    enrichedItems += repairedItems;
+    classes["sem-site"] = (classes["sem-site"] ?? 0) + repairedItems;
   }
-  if (rows.length === 0 || Date.now() >= deadline) {    // A cura em lote pode ter rodado MESMO sem linha de rede: o resumo precisa
-  // dela (o botão mostra "N verificadas") — o early return antigo devolvia 0 …
-    if (enriquecidos > 0) {
+  if (rows.length === 0 || Date.now() >= deadline) {
+    if (enrichedItems > 0) {
       void audit({
         action: "prospecting.site_enriched",
         organizationId: org,
         bypassedRls: true,
         resourceType: "prospecting",
         resourceId: null,
-        metadata: { enriquecidos, classes },
+        metadata: { enriquecidos: enrichedItems, classes },
         requestId,
       });
     }
-    return { enriquecidos, classes };
+    return { enriquecidos: enrichedItems, classes };
   }
 
-  const agoraIso = new Date().toISOString();
-  let veredictos: Awaited<ReturnType<typeof auditarSites>>;
+  const nowIso = new Date().toISOString();
+  let verdicts: Awaited<ReturnType<typeof auditarSites>>;
   try {
-    veredictos = await auditarSites(
+    verdicts = await auditarSites(
       rows.map((r) => r.website),
-      agoraIso,
+      nowIso,
       6,
       fetch,
       undefined,
@@ -125,20 +111,20 @@ export async function enriquecerSitesPendentes(
       error: error instanceof Error ? error.message : String(error),
       requestId,
     });
-    return vazio;
+    return empty;
   }
   for (let i = 0; i < rows.length; i++) {
-    const veredito = veredictos[i]!;
+    const verdict = verdicts[i]!;
     try {
       const result = await db.query(
         "update prospecting_candidates set data = data || jsonb_build_object('site', $3::jsonb), " +
           "updated_at = now() where organization_id = $1 and id = $2 " +
           "and (data->'site' is null or coalesce((data->'site'->>'provisorio')::boolean, false))",
-        [org, rows[i]!.id, JSON.stringify(veredito)],
+        [org, rows[i]!.id, JSON.stringify(verdict)],
       );
       if ((result.rowCount ?? 0) > 0) {
-        enriquecidos++;
-        classes[veredito.classe] = (classes[veredito.classe] ?? 0) + 1;
+        enrichedItems++;
+        classes[verdict.classe] = (classes[verdict.classe] ?? 0) + 1;
       }
     } catch (error) {
       logger.error("[prospecting.enriquecer-sites] candidato falhou, seguindo", {
@@ -150,16 +136,16 @@ export async function enriquecerSitesPendentes(
     if (Date.now() >= deadline) break;
   }
 
-  if (enriquecidos > 0) {
+  if (enrichedItems > 0) {
     void audit({
       action: "prospecting.site_enriched",
       organizationId: org,
       bypassedRls: true,
       resourceType: "prospecting",
       resourceId: null,
-      metadata: { enriquecidos, classes },
+      metadata: { enriquecidos: enrichedItems, classes },
       requestId,
     });
   }
-  return { enriquecidos, classes };
+  return { enriquecidos: enrichedItems, classes };
 }

@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
 
-let papel = "admin";
-let suporte: Record<string, unknown> | null = null;
-let respostaDaRpc: { data: unknown; error: { code: string; message: string } | null } = {
+let role = "admin";
+let support: Record<string, unknown> | null = null;
+let answerOfRpc: { data: unknown; error: { code: string; message: string } | null } = {
   data: null,
   error: null,
 };
-const rpc = vi.fn(async (_nome: string, _args: Record<string, unknown>) => respostaDaRpc);
+const rpc = vi.fn(async (name: string, argsLocal: Record<string, unknown>) => answerOfRpc);
 const auditadas: Array<Record<string, unknown>> = [];
 const revalidatePath = vi.fn();
 
@@ -20,16 +20,16 @@ vi.mock("@/lib/audit", () => ({
   }),
 }));
 vi.mock("@/lib/auth/server", () => ({
-  loadAuthUser: vi.fn(async () => ({ id: USER, is_platform_admin: false, support: suporte })),
-  resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "Clínica", role: papel })),
+  loadAuthUser: vi.fn(async () => ({ id: USER, is_platform_admin: false, support: support })),
+  resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "Clínica", role: role })),
 }));
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ rpc: (nome: string, args: Record<string, unknown>) => rpc(nome, args) }),
+  createClient: async () => ({ rpc: (nameLocal: string, args: Record<string, unknown>) => rpc(nameLocal, args) }),
 }));
 
-const { definirClientePelaAgenda } = await import("@/app/actions/settings/definirClientePelaAgenda");
+const { definirClientePelaAgenda: setCustomerByCalendar } = await import("@/app/actions/settings/definirClientePelaAgenda");
 
-const LIGOU = {
+const CALLED = {
   ligado: true,
   mudou: true,
   ganharam_etiqueta: 3,
@@ -39,24 +39,24 @@ const LIGOU = {
 };
 
 beforeEach(() => {
-  papel = "admin";
-  suporte = null;
-  respostaDaRpc = { data: LIGOU, error: null };
+  role = "admin";
+  support = null;
+  answerOfRpc = { data: CALLED, error: null };
   rpc.mockClear();
   revalidatePath.mockClear();
   auditadas.length = 0;
 });
 
 describe("definirClientePelaAgenda", () => {
-  it.each(["manager", "agent", "viewer"])("%s → sem_permissao, e a RPC NÃO é chamada", async (p) => {
-    papel = p;
-    expect(await definirClientePelaAgenda(true)).toEqual({ ok: false, erro: "sem_permissao" });
+  it.each(["manager", "agent", "viewer"])("%s → without_permission, and RPC is NOT called", async (p) => {
+    role = p;
+    expect(await setCustomerByCalendar(true)).toEqual({ ok: false, erro: "sem_permissao" });
     expect(rpc).not.toHaveBeenCalled();
     expect(auditadas).toEqual([]);
   });
 
-  it("suporte somente leitura → somente_leitura, e a RPC não é chamada", async () => {
-    suporte = {
+  it("support read-only → read-only, and RPC is not called", async () => {
+    support = {
       id: "s",
       organization_id: ORG,
       actor_user_id: USER,
@@ -68,40 +68,40 @@ describe("definirClientePelaAgenda", () => {
       access_mode: "support_readonly",
       status: "active",
     };
-    expect(await definirClientePelaAgenda(true)).toEqual({ ok: false, erro: "somente_leitura" });
+    expect(await setCustomerByCalendar(true)).toEqual({ ok: false, erro: "somente_leitura" });
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("admin → a RPC recebe a organização DA SESSÃO", async () => {
-    await definirClientePelaAgenda(true);
+  it("admin → RPC receives the organization of THE SESSION", async () => {
+    await setCustomerByCalendar(true);
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith("fn_definir_cliente_pela_agenda", { p_org: ORG, p_ligado: true });
   });
 
-  it("entrada que não é booleano (a action é endpoint público) não chega à RPC", async () => {
-    const qualquer: unknown = "true";
-    expect(await definirClientePelaAgenda(qualquer as boolean)).toEqual({ ok: false, erro: "falha" });
+  it("input that is not boolean (the action is a public endpoint) does not reach the RPC", async () => {
+    const any: unknown = "true";
+    expect(await setCustomerByCalendar(any as boolean)).toEqual({ ok: false, erro: "falha" });
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("42501 com mfa_required → mfa; 42501 sem → sem_permissao; 55P03/40P01 → tente_de_novo", async () => {
-    respostaDaRpc = { data: null, error: { code: "42501", message: "cliente_pela_agenda_mfa_required" } };
-    expect(await definirClientePelaAgenda(true)).toEqual({ ok: false, erro: "mfa" });
-    respostaDaRpc = { data: null, error: { code: "42501", message: "cliente_pela_agenda_forbidden" } };
-    expect(await definirClientePelaAgenda(true)).toEqual({ ok: false, erro: "sem_permissao" });
-    // O prazo de trava do papel `authenticated` (4s, migration 0243) vencido
-    // esperando uma junção ou um agendamento em voo.
-    respostaDaRpc = { data: null, error: { code: "55P03", message: "canceling statement due to lock timeout" } };
-    expect(await definirClientePelaAgenda(true)).toEqual({ ok: false, erro: "tente_de_novo" });
-    respostaDaRpc = { data: null, error: { code: "40P01", message: "deadlock detected" } };
-    expect(await definirClientePelaAgenda(true)).toEqual({ ok: false, erro: "tente_de_novo" });
+  it("42501 with mfa_required → mfa; 42501 without → without_permission; 55P03/40P01 → try_again", async () => {
+    answerOfRpc = { data: null, error: { code: "42501", message: "cliente_pela_agenda_mfa_required" } };
+    expect(await setCustomerByCalendar(true)).toEqual({ ok: false, erro: "mfa" });
+    answerOfRpc = { data: null, error: { code: "42501", message: "cliente_pela_agenda_forbidden" } };
+    expect(await setCustomerByCalendar(true)).toEqual({ ok: false, erro: "sem_permissao" });
+
+
+    answerOfRpc = { data: null, error: { code: "55P03", message: "canceling statement due to lock timeout" } };
+    expect(await setCustomerByCalendar(true)).toEqual({ ok: false, erro: "tente_de_novo" });
+    answerOfRpc = { data: null, error: { code: "40P01", message: "deadlock detected" } };
+    expect(await setCustomerByCalendar(true)).toEqual({ ok: false, erro: "tente_de_novo" });
     expect(auditadas).toEqual([]);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("mudou → auditoria com as contagens e o layout invalidado; devolve o corpo da RPC", async () => {
-    const r = await definirClientePelaAgenda(true);
-    expect(r).toEqual({ ok: true, ...LIGOU });
+  it("changed → audit with counts and layout invalidated; returns the body of the PRC", async () => {
+    const r = await setCustomerByCalendar(true);
+    expect(r).toEqual({ ok: true, ...CALLED });
     expect(auditadas).toEqual([
       expect.objectContaining({
         action: "crm.cliente_pela_agenda_alterado",
@@ -109,28 +109,28 @@ describe("definirClientePelaAgenda", () => {
         organizationId: ORG,
         resourceType: "organization",
         resourceId: ORG,
-        metadata: LIGOU,
+        metadata: CALLED,
       }),
     ]);
     expect(revalidatePath).toHaveBeenCalledWith("/app", "layout");
   });
 
-  it("mudou=false (já estava ligada) → sem auditoria", async () => {
-    respostaDaRpc = { data: { ...LIGOU, mudou: false, ganharam_etiqueta: 0 }, error: null };
-    const r = await definirClientePelaAgenda(true);
+  it("changed=false (was already on) → no audit", async () => {
+    answerOfRpc = { data: { ...CALLED, mudou: false, ganharam_etiqueta: 0 }, error: null };
+    const r = await setCustomerByCalendar(true);
     expect(r).toMatchObject({ ok: true, mudou: false });
     expect(auditadas).toEqual([]);
   });
 
-  it("corpo SEM o quarto número (banco que ainda não aplicou o apêndice) → 0, e a action não falha", async () => {
-    const { com_agendamento_que_nao_conta: _, ...antigo } = LIGOU;
-    respostaDaRpc = { data: antigo, error: null };
-    expect(await definirClientePelaAgenda(true)).toEqual({ ok: true, ...LIGOU });
+  it("body WITHOUT the fourth number (bank that has not yet applied the appendix) → 0, and the action does not fail", async () => {
+    const { com_agendamento_que_nao_conta: _, ...old } = CALLED;
+    answerOfRpc = { data: old, error: null };
+    expect(await setCustomerByCalendar(true)).toEqual({ ok: true, ...CALLED });
   });
 
-  it("corpo inesperado da RPC → falha, sem auditoria", async () => {
-    respostaDaRpc = { data: { ligado: "sim" }, error: null };
-    expect(await definirClientePelaAgenda(true)).toEqual({ ok: false, erro: "falha" });
+  it("unexpected PRC body → failure, no audit", async () => {
+    answerOfRpc = { data: { ligado: "sim" }, error: null };
+    expect(await setCustomerByCalendar(true)).toEqual({ ok: false, erro: "falha" });
     expect(auditadas).toEqual([]);
   });
 });

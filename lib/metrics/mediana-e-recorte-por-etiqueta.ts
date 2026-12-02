@@ -1,36 +1,33 @@
-/** A MEDIANA da 1ª resposta humana e o RECORTE por ETIQUETA DO CONTATO (issue #3212). */
+
 
 /**
  * A etiqueta como o recorte a entende: sem espaços nas pontas e sem a string
  * vazia. `null` = sem recorte (nenhuma conversa sai da conta).
  */
-export function normalizarEtiqueta(bruta: string | null | undefined): string | null {
-  if (typeof bruta !== "string") return null;
-  const limpa = bruta.trim();
-  return limpa === "" ? null : limpa;
+export function normalizarEtiqueta(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const clean = raw.trim();
+  return clean === "" ? null : clean;
 }
 
-/**
- * O contato carrega a etiqueta pedida? O par TS do `exists (... lower(btrim(t)) =
- * lower(btrim(p_excluir_etiqueta)))` da RPC — inclusive no não-caso:
- */
+
 export function contatoCarregaEtiqueta(
   tags: readonly string[] | null | undefined,
-  etiqueta: string | null | undefined,
+  tagLocal: string | null | undefined,
 ): boolean {
-  const alvo = normalizarEtiqueta(etiqueta);
-  if (alvo === null || !Array.isArray(tags)) return false;
-  const procurada = alvo.toLowerCase();
+  const target = normalizarEtiqueta(tagLocal);
+  if (target === null || !Array.isArray(tags)) return false;
+  const requested = target.toLowerCase();
   return tags.some(
-    (tag) => typeof tag === "string" && tag.trim().toLowerCase() === procurada,
+    (tag) => typeof tag === "string" && tag.trim().toLowerCase() === requested,
   );
 }
 
-/** A MEDIANA de uma amostra de durações em segundos. */
-export function mediana(amostra: readonly number[]): number | null {
-  if (!Array.isArray(amostra) || amostra.length === 0) return null;
-  const ordenada = [...amostra].sort((a, b) => a - b);
-  const meio = Math.floor(ordenada.length / 2);
-  if (ordenada.length % 2 === 1) return ordenada[meio]!;
-  return (ordenada[meio - 1]! + ordenada[meio]!) / 2;
+
+export function mediana(sample: readonly number[]): number | null {
+  if (!Array.isArray(sample) || sample.length === 0) return null;
+  const sorted = [...sample].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[mid]!;
+  return (sorted[mid - 1]! + sorted[mid]!) / 2;
 }

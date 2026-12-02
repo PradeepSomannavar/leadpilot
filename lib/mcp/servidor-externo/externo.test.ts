@@ -38,22 +38,22 @@ import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
-const CHAVE = "chave-do-erp-123";
-const FRASE = 'Achei 5 ou mais produtos com "pelicula iphone 15".';
-const DADOS = {
+const KEY = "chave-do-erp-123";
+const SENTENCE = 'Achei 5 ou mais produtos com "pelicula iphone 15".';
+const DATA = {
   produtos: [{ name: "PELÍCULA 3D IPHONE 14 PRO / 15 / 15 PRO / 16", price: "79.9" }],
 };
 
 let http: Server;
 let base = "";
-const autorizacoesRecebidas: Array<string | null | undefined> = [];
+const authorizationsReceived: Array<string | null | undefined> = [];
 /** TODA requisição que chegou ao stub, com os cabeçalhos como saíram no fio. */
-const requisicoes: Array<{ metodo: string | undefined; cabecalhos: IncomingHttpHeaders }> = [];
-let ultimaChamada: { nome: unknown; argumentos: unknown } | null = null;
+const requests: Array<{ metodo: string | undefined; cabecalhos: IncomingHttpHeaders }> = [];
+let lastCall: { nome: unknown; argumentos: unknown } | null = null;
 
-function responderA(mensagem: any): any | null {
-  if (mensagem?.id === undefined || mensagem?.method === undefined) return null;
-  const { id, method, params } = mensagem;
+function respondA(message: any): any | null {
+  if (message?.id === undefined || message?.method === undefined) return null;
+  const { id, method, params } = message;
   if (method === "initialize") {
     return {
       jsonrpc: "2.0",
@@ -90,18 +90,18 @@ function responderA(mensagem: any): any | null {
     };
   }
   if (method === "tools/call") {
-    ultimaChamada = { nome: params?.name, argumentos: params?.arguments };
+    lastCall = { nome: params?.name, argumentos: params?.arguments };
     // Mesma chave, pedindo comissão: o ERP diz 403 (issue #2147). A permissão
     // fica lá, onde o dado mora — o cliente só propaga o recuso.
-    const recusado = String(params?.arguments?.consulta ?? "").includes("comissao");
+    const refused = String(params?.arguments?.consulta ?? "").includes("comissao");
     return {
       jsonrpc: "2.0",
       id,
-      result: recusado
+      result: refused
         ? { content: [{ type: "text", text: "403: seu nível não alcança comissão." }], isError: true }
         : {
-            content: [{ type: "text", text: FRASE }],
-            structuredContent: DADOS,
+            content: [{ type: "text", text: SENTENCE }],
+            structuredContent: DATA,
           },
     };
   }
@@ -110,7 +110,7 @@ function responderA(mensagem: any): any | null {
 
 beforeAll(async () => {
   http = createServer((req, res) => {
-    requisicoes.push({ metodo: req.method, cabecalhos: req.headers });
+    requests.push({ metodo: req.method, cabecalhos: req.headers });
     if (req.method === "GET") {
       res.writeHead(405).end();
       return;
@@ -119,21 +119,21 @@ beforeAll(async () => {
       res.writeHead(200).end();
       return;
     }
-    let corpo = "";
-    req.on("data", (pedaco) => (corpo += pedaco));
+    let body = "";
+    req.on("data", (piece) => (body += piece));
     req.on("end", () => {
-      autorizacoesRecebidas.push(req.headers.authorization);
-      let mensagens: any[] = [];
+      authorizationsReceived.push(req.headers.authorization);
+      let messages: any[] = [];
       try {
-        const bruto = JSON.parse(corpo || "[]");
-        mensagens = Array.isArray(bruto) ? bruto : [bruto];
+        const raw = JSON.parse(body || "[]");
+        messages = Array.isArray(raw) ? raw : [raw];
       } catch {
         res.writeHead(400).end();
         return;
       }
-      const respostas = mensagens.map(responderA).filter((r) => r !== null);
+      const responses = messages.map(respondA).filter((r) => r !== null);
       res.writeHead(200, { "content-type": "application/json", "mcp-session-id": "stub-1" });
-      res.end(JSON.stringify(respostas.length === 1 ? respostas[0] : respostas));
+      res.end(JSON.stringify(responses.length === 1 ? responses[0] : responses));
     });
   });
   await new Promise<void>((ok) => http.listen(0, "127.0.0.1", ok));
@@ -145,15 +145,15 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  autorizacoesRecebidas.length = 0;
-  requisicoes.length = 0;
-  ultimaChamada = null;
+  authorizationsReceived.length = 0;
+  requests.length = 0;
+  lastCall = null;
   auditSpy.mockClear();
 });
 
-const servidor = () => ({ endpoint: base, chave: CHAVE });
+const server = () => ({ endpoint: base, chave: KEY });
 
-function fetchDoStub() {
+function fetchOfStub() {
   return fetchDeSaida(base, {
     conferirUrl: (url) => {
       if (!url.startsWith(base)) assertSafeOutboundUrl(url);
@@ -166,46 +166,46 @@ function fetchDoStub() {
 
 // ─── Registro ───────────────────────────────────────────────────────────────
 
-describe("registro em organizations.settings.mcp_externo (#2147)", () => {
-  it("mescla em dois níveis e preserva os outros bolsos do jsonb", () => {
+describe("registro in organizations.settings.mcp_externo (#2147)", () => {
+  it("mescla in dois níveis and preserva the outros bolsos of the jsonb", () => {
     const settings = {
       conversions: { meta_page_id: "111" },
       proposals: { enabled: true },
       llm: { provider: "openai" },
     };
 
-    const gravado = mesclarServidorMcpExterno(settings, {
+    const stored = mesclarServidorMcpExterno(settings, {
       endpoint: "https://erp.loja/mcp",
-      chave: CHAVE,
+      chave: KEY,
     });
 
     // O outro dono de `settings` continua intacto — é o bolso compartilhado.
-    expect(gravado.conversions).toEqual({ meta_page_id: "111" });
-    expect(gravado.proposals).toEqual({ enabled: true });
-    expect(gravado.llm).toEqual({ provider: "openai" });
+    expect(stored.conversions).toEqual({ meta_page_id: "111" });
+    expect(stored.proposals).toEqual({ enabled: true });
+    expect(stored.llm).toEqual({ provider: "openai" });
     // E o bolso do MCP externo NÃO guarda mais a chave (item 3): ela vive
     // cifrada nas colunas, que a RLS não entrega a membro nenhum.
-    expect(gravado.mcp_externo).toEqual({ endpoint: "https://erp.loja/mcp" });
-    expect(JSON.stringify(gravado)).not.toContain(CHAVE);
+    expect(stored.mcp_externo).toEqual({ endpoint: "https://erp.loja/mcp" });
+    expect(JSON.stringify(stored)).not.toContain(KEY);
 
     // E a leitura devolve o que foi gravado.
-    expect(lerEndpointMcpExterno(gravado)).toBe("https://erp.loja/mcp");
+    expect(lerEndpointMcpExterno(stored)).toBe("https://erp.loja/mcp");
   });
 
-  it("endpoint vazio apaga o registro e devolve os outros bolsos como estavam", () => {
+  it("endpoint vazio apaga the registro and returns the outros bolsos how estavam", () => {
     const settings = {
       conversions: { meta_page_id: "111" },
-      mcp_externo: { endpoint: "https://erp.loja/mcp", chave: CHAVE },
+      mcp_externo: { endpoint: "https://erp.loja/mcp", chave: KEY },
     };
 
-    const gravado = mesclarServidorMcpExterno(settings, { endpoint: "", chave: "" });
+    const stored = mesclarServidorMcpExterno(settings, { endpoint: "", chave: "" });
 
-    expect(gravado.mcp_externo).toBeUndefined();
-    expect(gravado.conversions).toEqual({ meta_page_id: "111" });
-    expect(lerEndpointMcpExterno(gravado)).toBeNull();
+    expect(stored.mcp_externo).toBeUndefined();
+    expect(stored.conversions).toEqual({ meta_page_id: "111" });
+    expect(lerEndpointMcpExterno(stored)).toBeNull();
   });
 
-  it("a leitura recusa o que não dá para chamar: sem registro, URL que não é http(s)", () => {
+  it("the reading rejection what nãthe dá for chamar: without registro, URL that nãthe é http(s)", () => {
     expect(lerEndpointMcpExterno(undefined)).toBeNull();
     expect(lerEndpointMcpExterno(null)).toBeNull();
     expect(lerEndpointMcpExterno({})).toBeNull();
@@ -214,7 +214,7 @@ describe("registro em organizations.settings.mcp_externo (#2147)", () => {
     expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: 12 } })).toBeNull();
   });
 
-  it("endereço com SEGREDO DENTRO não é registrável (item 5)", () => {
+  it("endereçthe with SEGREDO DENTRO nãthe é registrável (item 5)", () => {
     expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: "https://erp.loja/mcp?token=abc" } })).toBeNull();
     expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: "https://erp.loja/mcp#abc" } })).toBeNull();
     expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: "***@erp.loja/mcp" } })).toBeNull();
@@ -223,197 +223,197 @@ describe("registro em organizations.settings.mcp_externo (#2147)", () => {
 
 // ─── Descoberta (a ponte entre registro e turno) ────────────────────────────
 
-describe("descoberta das ferramentas anunciadas (#2147)", () => {
-  function bancoCom(settings: unknown) {
+describe("descoberta of the tools anunciadas (#2147)", () => {
+  function databaseWith(settings: unknown) {
     // A linha devolvida traz as QUATRO colunas cifradas: é por elas que a chave
     // abre (migration 0580) — o jsonb não tem chave nenhuma para entregar.
-    const cifrado = cifrarChaveMcpExterno(CHAVE);
+    const encrypted = cifrarChaveMcpExterno(KEY);
     const ids: Array<string | undefined> = [];
-    const cadeia: Record<string, unknown> = {
-      select: () => cadeia,
-      eq: (coluna: string, valor: unknown) =>
-        (ids.push(coluna === "id" ? (valor as string) : undefined), cadeia),
-      maybeSingle: async () => ({ data: { settings, ...cifrado }, error: null }),
+    const chain: Record<string, unknown> = {
+      select: () => chain,
+      eq: (column: string, value: unknown) =>
+        (ids.push(column === "id" ? (value as string) : undefined), chain),
+      maybeSingle: async () => ({ data: { settings, ...encrypted }, error: null }),
     };
-    return { ids, cliente: { from: () => cadeia } as never };
+    return { ids, cliente: { from: () => chain } as never };
   }
 
-  it("sem registro devolve null e não contata rede nenhuma", async () => {
-    const { cliente } = bancoCom({ proposals: { enabled: true } });
-    expect(await carregarServidorMcpExterno(cliente, ORG)).toBeNull();
+  it("without registro returns null and nãthe contata rede none", async () => {
+    const { cliente: customer } = databaseWith({ proposals: { enabled: true } });
+    expect(await carregarServidorMcpExterno(customer, ORG)).toBeNull();
   });
 
-  it("a leitura é SEMPRE pela organização do turno, nunca por um id vindo de fora (item 2)", async () => {
-    const primeiro = bancoCom({ mcp_externo: { endpoint: base } });
-    const segundo = bancoCom({ mcp_externo: { endpoint: base } });
-    await carregarServidorMcpExterno(primeiro.cliente, "00000000-0000-4000-8000-000000000001");
-    await carregarServidorMcpExterno(segundo.cliente, "00000000-0000-4000-8000-000000000002");
-    expect(primeiro.ids).toEqual(["00000000-0000-4000-8000-000000000001"]);
-    expect(segundo.ids).toEqual(["00000000-0000-4000-8000-000000000002"]);
+  it("the reading é SEMPRE by the organizaçãthe of the turno, NEVER by the id vindo of fora (item 2)", async () => {
+    const first = databaseWith({ mcp_externo: { endpoint: base } });
+    const second = databaseWith({ mcp_externo: { endpoint: base } });
+    await carregarServidorMcpExterno(first.cliente, "00000000-0000-4000-8000-000000000001");
+    await carregarServidorMcpExterno(second.cliente, "00000000-0000-4000-8000-000000000002");
+    expect(first.ids).toEqual(["00000000-0000-4000-8000-000000000001"]);
+    expect(second.ids).toEqual(["00000000-0000-4000-8000-000000000002"]);
   });
 
-  it("servidor registrado que não responde devolve null — o turno não morre por isso", async () => {
-    const { cliente } = bancoCom({ mcp_externo: { endpoint: "http://127.0.0.1:1/mcp" } });
-    expect(await carregarServidorMcpExterno(cliente, ORG, { fetch: fetchDoStub() })).toBeNull();
+  it("server registrado that nãthe responde returns null — the turno nãthe morre by isso", async () => {
+    const { cliente: customer } = databaseWith({ mcp_externo: { endpoint: "http://127.0.0.1:1/mcp" } });
+    expect(await carregarServidorMcpExterno(customer, ORG, { fetch: fetchOfStub() })).toBeNull();
   });
 
-  it("com registro devolve endpoint + chave ABERTA das colunas e o que o servidor anunciou", async () => {
+  it("with registro returns endpoint + chave ABERTA of the colunas and what the server anunciou", async () => {
     // A chave foi CIFRADA no banco e aberta aqui — o jsonb não a contém, e é
     // por isso que a descoberta é a prova de ponta a ponta da migration 0580.
-    const { cliente, ids } = bancoCom({ mcp_externo: { endpoint: base } });
-    const montado = await carregarServidorMcpExterno(cliente, ORG, { fetch: fetchDoStub() });
-    expect(montado?.servidor).toEqual({ endpoint: base, chave: CHAVE });
-    expect(montado?.ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
+    const { cliente: customer, ids } = databaseWith({ mcp_externo: { endpoint: base } });
+    const built = await carregarServidorMcpExterno(customer, ORG, { fetch: fetchOfStub() });
+    expect(built?.servidor).toEqual({ endpoint: base, chave: KEY });
+    expect(built?.ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
     expect(ids).toEqual([ORG]);
   });
 });
 
-describe("sem escolha no agente, NADA abre rede (#2147, item 7)", () => {
+describe("without escolha in the agent, NADA abre rede (#2147, item 7)", () => {
   // Registro EXISTENTE e servidor de pé: o único motivo para não haver rede é
   // o `tool_ids` do agente não ter escolha remota.
-  function bancoRegistrado() {
-    const consultas: string[] = [];
-    const cadeia: Record<string, unknown> = {
-      select: () => cadeia,
-      eq: () => cadeia,
+  function databaseRegistered() {
+    const queries: string[] = [];
+    const chain: Record<string, unknown> = {
+      select: () => chain,
+      eq: () => chain,
       maybeSingle: async () => ({
-        data: { settings: { mcp_externo: { endpoint: base } }, ...cifrarChaveMcpExterno(CHAVE) },
+        data: { settings: { mcp_externo: { endpoint: base } }, ...cifrarChaveMcpExterno(KEY) },
         error: null,
       }),
     };
-    return { consultas, cliente: { from: (t: string) => (consultas.push(t), cadeia) } as never };
+    return { consultas: queries, cliente: { from: (t: string) => (queries.push(t), chain) } as never };
   }
-  function fetchEspiao() {
-    const real = fetchDoStub();
+  function fetchSpy() {
+    const real = fetchOfStub();
     return vi.fn((...args: Parameters<typeof real>) => real(...args));
   }
 
-  it("agente só com ferramentas compiladas: nem banco, nem fetch, nem byte no servidor", async () => {
-    const { consultas, cliente } = bancoRegistrado();
-    const espiao = fetchEspiao();
-    const montado = await carregarServidorMcpExternoDoTurno(cliente, ORG, ["crm_search_products"], {
-      fetch: espiao,
+  it("agent só with tools compiladas: nem database, nem fetch, nem byte in the server", async () => {
+    const { consultas: queries, cliente: customer } = databaseRegistered();
+    const spy = fetchSpy();
+    const built = await carregarServidorMcpExternoDoTurno(customer, ORG, ["crm_search_products"], {
+      fetch: spy,
     });
-    expect(montado).toBeNull();
-    expect(espiao, "abriu rede sem escolha remota no agente").not.toHaveBeenCalled();
-    expect(autorizacoesRecebidas, "o servidor remoto recebeu pedido").toEqual([]);
-    expect(consultas).toEqual([]);
+    expect(built).toBeNull();
+    expect(spy, "abriu rede sem escolha remota no agente").not.toHaveBeenCalled();
+    expect(authorizationsReceived, "o servidor remoto recebeu pedido").toEqual([]);
+    expect(queries).toEqual([]);
   });
 
-  it("com escolha remota a descoberta acontece (o gate não é geral demais)", async () => {
-    const { cliente } = bancoRegistrado();
-    const espiao = fetchEspiao();
-    const montado = await carregarServidorMcpExternoDoTurno(
-      cliente,
+  it("with escolha remota the descoberta acontece (the gate nãthe é geral demais)", async () => {
+    const { cliente: customer } = databaseRegistered();
+    const spy = fetchSpy();
+    const built = await carregarServidorMcpExternoDoTurno(
+      customer,
       ORG,
       ["crm_search_products", toolIdRemoto("erp_achar", "leitura")],
-      { fetch: espiao },
+      { fetch: spy },
     );
-    expect(montado?.ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
-    expect(espiao).toHaveBeenCalled();
-    expect(autorizacoesRecebidas.length).toBeGreaterThan(0);
+    expect(built?.ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
+    expect(spy).toHaveBeenCalled();
+    expect(authorizationsReceived.length).toBeGreaterThan(0);
   });
 });
 
 // ─── Invocação ──────────────────────────────────────────────────────────────
 
-describe("invocação da ferramenta remota (#2147)", () => {
-  it("lista as ferramentas do servidor com a chave no cabeçalho", async () => {
-    const ferramentas = await listarFerramentasDoServidor(servidor(), { fetch: fetchDoStub() });
-    expect(ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
-    expect(autorizacoesRecebidas.at(-1)).toBe(`Bearer ${CHAVE}`);
+describe("invocaçãthe of the tool remota (#2147)", () => {
+  it("lista the tools of the server with the chave in the cabeçalho", async () => {
+    const tools = await listarFerramentasDoServidor(server(), { fetch: fetchOfStub() });
+    expect(tools.map((f) => f.name)).toEqual(["erp_achar"]);
+    expect(authorizationsReceived.at(-1)).toBe(`Bearer ${KEY}`);
   });
 
-  it("chama e devolve a frase medida na issue, com os dados junto", async () => {
-    const resultado = await chamarFerramentaRemota(servidor(), "erp_achar", {
+  it("chama and returns the frase medida in the issue, with the dados junto", async () => {
+    const result = await chamarFerramentaRemota(server(), "erp_achar", {
       consulta: "pelicula iphone 15",
-    }, { fetch: fetchDoStub() });
+    }, { fetch: fetchOfStub() });
 
-    expect(resultado.texto).toBe(FRASE);
-    expect(resultado.dados).toEqual(DADOS);
-    expect(autorizacoesRecebidas.at(-1)).toBe(`Bearer ${CHAVE}`);
-    expect(ultimaChamada).toMatchObject({
+    expect(result.texto).toBe(SENTENCE);
+    expect(result.dados).toEqual(DATA);
+    expect(authorizationsReceived.at(-1)).toBe(`Bearer ${KEY}`);
+    expect(lastCall).toMatchObject({
       nome: "erp_achar",
       argumentos: { consulta: "pelicula iphone 15" },
     });
   });
 
-  it("o 403 do ERP sobe como erro — a permissão continua morando no servidor", async () => {
+  it("the 403 of the ERP sobe how error — the permissãthe continues morando in the server", async () => {
     await expect(
-      chamarFerramentaRemota(servidor(), "erp_achar", { consulta: "comissao" }, { fetch: fetchDoStub() }),
+      chamarFerramentaRemota(server(), "erp_achar", { consulta: "comissao" }, { fetch: fetchOfStub() }),
     ).rejects.toThrow(/403/);
   });
 });
 
 // ─── O guard de saída (item 4) ──────────────────────────────────────────────
 
-describe("a saída do processo passa pelo guard anti-SSRF (#2147, item 4)", () => {
-  it("sem nenhuma opção injetada, o loopback NÃO sai — o default é o guard", async () => {
+describe("the saíof the of the processo passes by the guard anti-SSRF (#2147, item 4)", () => {
+  it("without none opçãthe injetada, the loopback NÃthe leaves — the default é the guard", async () => {
     await expect(
-      chamarFerramentaRemota(servidor(), "erp_achar", { consulta: "oi" }),
+      chamarFerramentaRemota(server(), "erp_achar", { consulta: "oi" }),
     ).rejects.toThrow(/unsafe_url|private_host/);
-    expect(autorizacoesRecebidas, "saiu byte antes da conferência").toEqual([]);
+    expect(authorizationsReceived, "saiu byte antes da conferência").toEqual([]);
   });
 
-  it("literal de metadados da nuvem é recusado no pedaço textual, sem rede", async () => {
+  it("literal of metadados of the nuvem é recusado in the pedaçthe textual, without rede", async () => {
     const guard = fetchDeSaida("https://erp.loja/mcp");
     await expect(guard("http://169.254.169.254/latest/meta-data/")).rejects.toThrow(
       /unsafe_url/,
     );
   });
 
-  it("host fora do cadastrado falha fechado, antes do DNS", async () => {
+  it("host fora of the cadastrado failure closed, before of the DNS", async () => {
     // O guard injetado SÓ relaxa o loopback; um host diferente do registrado
     // continua caindo na allowlist.
     const guard = fetchDeSaida(base, { conferirUrl: () => {} });
     await expect(guard("https://fora-da-allowlist.loja/mcp")).rejects.toThrow(/egress|fora/i);
   });
 
-  it("host cadastrado que RESOLVE para faixa privada não sai — a peça de DNS é chamada", async () => {
+  it("host cadastrado that RESOLVE for faixa privada nãthe leaves — the peçthe of DNS é call", async () => {
     // O pedaço textual aceita `erp.loja`; quem barra o rebinding é a
     // resolução. Sem a chamada a `conferirIp`, o fetch sairia.
-    const saidas: string[] = [];
+    const outputs: string[] = [];
     const guard = fetchDeSaida("https://erp.loja/mcp", {
       conferirUrl: () => {},
       conferirIp: async (host) => {
         throw new Error(`unsafe_url:private_ip ${host}`);
       },
       fetchImpl: (async (url: string) => {
-        saidas.push(url);
+        outputs.push(url);
         return new Response("{}");
       }) as unknown as typeof fetch,
     });
     await expect(guard("https://erp.loja/mcp")).rejects.toThrow(/private_ip erp\.loja/);
-    expect(saidas, "saiu byte sem conferir o IP resolvido").toEqual([]);
+    expect(outputs, "saiu byte sem conferir o IP resolvido").toEqual([]);
   });
 
-  it("SEM `conferirIp` injetado, o default resolve o host e barra a faixa privada", async () => {
+  it("without `conferirIp` injetado, the default resolve the host and barra the faixa privada", async () => {
     vi.mocked(lookup).mockResolvedValueOnce([{ address: "10.0.0.5", family: 4 }] as never);
-    const saidas: string[] = [];
+    const outputs: string[] = [];
     const guard = fetchDeSaida("https://erp.loja/mcp", {
       conferirUrl: () => {},
       fetchImpl: (async (url: string) => {
-        saidas.push(url);
+        outputs.push(url);
         return new Response("{}");
       }) as unknown as typeof fetch,
     });
     await expect(guard("https://erp.loja/mcp")).rejects.toThrow(/private_ip/);
     expect(vi.mocked(lookup)).toHaveBeenCalledWith("erp.loja", { all: true });
-    expect(saidas, "saiu byte com o host resolvendo para 10.0.0.5").toEqual([]);
+    expect(outputs, "saiu byte com o host resolvendo para 10.0.0.5").toEqual([]);
   });
 
-  it("controle: o mesmo default deixa sair quando o host resolve para IP público", async () => {
+  it("controle: the same default deixa sair when the host resolve for IP público", async () => {
     vi.mocked(lookup).mockResolvedValueOnce([{ address: "93.184.216.34", family: 4 }] as never);
-    const saidas: string[] = [];
+    const outputs: string[] = [];
     const guard = fetchDeSaida("https://erp.loja/mcp", {
       conferirUrl: () => {},
       fetchImpl: (async (url: string) => {
-        saidas.push(url);
+        outputs.push(url);
         return new Response("{}");
       }) as unknown as typeof fetch,
     });
     await guard("https://erp.loja/mcp");
-    expect(saidas).toEqual(["https://erp.loja/mcp"]);
+    expect(outputs).toEqual(["https://erp.loja/mcp"]);
   });
 });
 
@@ -427,7 +427,7 @@ const auth = {
   scopes: ["mcp:read", "mcp:write"],
 } as unknown as McpAuthResult;
 
-function contexto(supabase: unknown): McpContext {
+function context(supabase: unknown): McpContext {
   return {
     organizationId: ORG,
     role: auth.role,
@@ -438,98 +438,98 @@ function contexto(supabase: unknown): McpContext {
   } as unknown as McpContext;
 }
 
-function bancoDeMentira() {
-  const cadeia: Record<string, unknown> = {
-    select: () => cadeia,
-    eq: () => cadeia,
+function databaseOfFake() {
+  const chain: Record<string, unknown> = {
+    select: () => chain,
+    eq: () => chain,
     maybeSingle: async () => ({ data: null, error: null }),
     then: (resolve: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
   };
-  return { from: () => cadeia };
+  return { from: () => chain };
 }
 
-describe("o turno do agente enxerga e chama a ferramenta remota (#2147)", () => {
-  it("sem registro nada muda: só o catálogo compilado está no turno", () => {
-    const montadas = pickToolsFromMcp({
-      supabase: bancoDeMentira() as never,
-      ctx: contexto(bancoDeMentira()),
+describe("the turno of the agent enxerga and chama the tool remota (#2147)", () => {
+  it("without registro nada muda: só the catálogo compilado está in the turno", () => {
+    const builtLocal = pickToolsFromMcp({
+      supabase: databaseOfFake() as never,
+      ctx: context(databaseOfFake()),
       auth,
       toolIds: ["crm_search_products"],
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
     });
 
-    expect(Object.keys(montadas)).toEqual(["crm_search_products"]);
-    expect(montadas.erp_achar).toBeUndefined();
+    expect(Object.keys(builtLocal)).toEqual(["crm_search_products"]);
+    expect(builtLocal.erp_achar).toBeUndefined();
   });
 
-  it("com registro E ESCOLHA do agente a remota aparece ao lado das compiladas e executa", async () => {
-    const supabase = bancoDeMentira();
-    const montadas = pickToolsFromMcp({
+  it("with registro and ESCOLHA of the agent the remota aparece to the lado of the compiladas and executa", async () => {
+    const supabase = databaseOfFake();
+    const builtLocal = pickToolsFromMcp({
       supabase: supabase as never,
-      ctx: contexto(supabase),
+      ctx: context(supabase),
       auth,
       // Item 6: a remota só entra pelo `tool_ids` do agente, com o prefixo.
       toolIds: ["crm_search_products", toolIdRemoto("erp_achar", "leitura")],
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
       servidorMcpExterno: {
-        servidor: { endpoint: base, chave: CHAVE },
+        servidor: { endpoint: base, chave: KEY },
         ferramentas: await listarFerramentasDoServidor(
-          { endpoint: base, chave: CHAVE },
-          { fetch: fetchDoStub() },
+          { endpoint: base, chave: KEY },
+          { fetch: fetchOfStub() },
         ),
         // Junta de teste: sem ela o guard recusaria o loopback, que é
         // justamente o que o teste logo acima prova que ele faz.
-        fetch: fetchDoStub(),
+        fetch: fetchOfStub(),
       },
     });
 
     // Enxerga: a remota AO LADO da compilada, sem substituir nenhuma.
-    expect(Object.keys(montadas).sort()).toEqual(["crm_search_products", "erp_achar"]);
+    expect(Object.keys(builtLocal).sort()).toEqual(["crm_search_products", "erp_achar"]);
 
     // Chama: o mesmo seam que o turno usa (auditoria, papel e escopo valem
     // para a ferramenta remota porque ela passa pelo MESMO wrapMcpTool).
-    const ferramenta = montadas.erp_achar as unknown as {
+    const tool = builtLocal.erp_achar as unknown as {
       execute: (a: unknown) => Promise<unknown>;
     };
-    const resposta = await ferramenta.execute({ consulta: "pelicula iphone 15" });
+    const response = await tool.execute({ consulta: "pelicula iphone 15" });
 
-    expect(resposta).toEqual({ texto: FRASE, dados: DADOS });
-    expect(ultimaChamada?.nome).toBe("erp_achar");
+    expect(response).toEqual({ texto: SENTENCE, dados: DATA });
+    expect(lastCall?.nome).toBe("erp_achar");
 
-    const auditoria = auditSpy.mock.calls.at(-1)?.[0] as {
+    const audit = auditSpy.mock.calls.at(-1)?.[0] as {
       action?: string;
       metadata?: Record<string, unknown>;
     };
-    expect(auditoria.action).toBe("mcp.tool_called");
-    expect(auditoria.metadata).toMatchObject({ tool_name: "erp_achar", success: true });
+    expect(audit.action).toBe("mcp.tool_called");
+    expect(audit.metadata).toMatchObject({ tool_name: "erp_achar", success: true });
   });
 
-  it("servidor registrado mas agente SEM escolha: nada remoto monta (item 7)", () => {
-    const supabase = bancoDeMentira();
-    const montadas = pickToolsFromMcp({
+  it("server registrado mas agent without escolha: nada remoto monta (item 7)", () => {
+    const supabase = databaseOfFake();
+    const builtLocal = pickToolsFromMcp({
       supabase: supabase as never,
-      ctx: contexto(supabase),
+      ctx: context(supabase),
       auth,
       toolIds: ["crm_search_products"],
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
       servidorMcpExterno: {
-        servidor: { endpoint: base, chave: CHAVE },
+        servidor: { endpoint: base, chave: KEY },
         ferramentas: [{ name: "erp_achar" }],
       },
     });
 
-    expect(Object.keys(montadas)).toEqual(["crm_search_products"]);
-    expect(montadas.erp_achar).toBeUndefined();
+    expect(Object.keys(builtLocal)).toEqual(["crm_search_products"]);
+    expect(builtLocal.erp_achar).toBeUndefined();
   });
 
-  it("agente com escolha mas SEM servidor registrado: o catálogo é o de antes (item 7)", () => {
-    const supabase = bancoDeMentira();
-    const montadas = pickToolsFromMcp({
+  it("agent with escolha mas without server registrado: the catálogo é the of before (item 7)", () => {
+    const supabase = databaseOfFake();
+    const builtLocal = pickToolsFromMcp({
       supabase: supabase as never,
-      ctx: contexto(supabase),
+      ctx: context(supabase),
       auth,
       toolIds: ["crm_search_products", toolIdRemoto("erp_achar", "escrita")],
       handoffToolEnabled: false,
@@ -538,67 +538,67 @@ describe("o turno do agente enxerga e chama a ferramenta remota (#2147)", () => 
       // `null`: sem registro, sem descoberta, sem rede.
     });
 
-    expect(Object.keys(montadas)).toEqual(["crm_search_products"]);
-    expect(montadas.erp_achar).toBeUndefined();
+    expect(Object.keys(builtLocal)).toEqual(["crm_search_products"]);
+    expect(builtLocal.erp_achar).toBeUndefined();
   });
 });
 
-const CONTATO = "4f1c2d3e-0000-4000-8000-00000000c0a1";
-const OUTRA_ORG = "9e9e9e9e-0000-4000-8000-000000000002";
-const TELEFONE_NO_BANCO = "+5511987654321";
-const CONVERSA = "4f1c2d3e-0000-4000-8000-0000000c0a7a";
+const CONTACT = "4f1c2d3e-0000-4000-8000-00000000c0a1";
+const OTHER_ORG = "9e9e9e9e-0000-4000-8000-000000000002";
+const PHONE_IN_DATABASE = "+5511987654321";
+const CONVERSATION = "4f1c2d3e-0000-4000-8000-0000000c0a7a";
 
-function bancoDoAtendimento(op: {
+function databaseOfCustomerService(op: {
   contato?: { id: string; organization_id: string; phone_number: string | null } | null;
   erroNoContato?: boolean;
   canal?: string;
 }) {
-  const consultas: string[] = [];
-  const cliente = {
-    from: (tabela: string) => {
-      consultas.push(tabela);
-      const filtros: Record<string, unknown> = {};
-      const cadeia: Record<string, unknown> = {
-        select: () => cadeia,
-        eq: (coluna: string, valor: unknown) => ((filtros[coluna] = valor), cadeia),
-        order: () => cadeia,
-        limit: () => cadeia,
+  const queries: string[] = [];
+  const customer = {
+    from: (table: string) => {
+      queries.push(table);
+      const filters: Record<string, unknown> = {};
+      const chain: Record<string, unknown> = {
+        select: () => chain,
+        eq: (column: string, value: unknown) => ((filters[column] = value), chain),
+        order: () => chain,
+        limit: () => chain,
         maybeSingle: async () => {
-          if (tabela === "organizations") {
+          if (table === "organizations") {
             return {
-              data: { settings: { mcp_externo: { endpoint: base } }, ...cifrarChaveMcpExterno(CHAVE) },
+              data: { settings: { mcp_externo: { endpoint: base } }, ...cifrarChaveMcpExterno(KEY) },
               error: null,
             };
           }
-          if (tabela === "contacts") {
+          if (table === "contacts") {
             if (op.erroNoContato) return { data: null, error: { message: "leitura falhou" } };
             const c = op.contato;
             // Service role não tem RLS: quem separa as organizações é o filtro.
-            const casa =
-              c && c.id === filtros.id && c.organization_id === filtros.organization_id;
-            return { data: casa ? { id: c.id, phone_number: c.phone_number } : null, error: null };
+            const matches =
+              c && c.id === filters.id && c.organization_id === filters.organization_id;
+            return { data: matches ? { id: c.id, phone_number: c.phone_number } : null, error: null };
           }
-          if (tabela === "conversations") {
+          if (table === "conversations") {
             // A conversa do turno, e só se for DESTE contato nesta organização.
-            const casa =
-              filtros.id === CONVERSA &&
-              filtros.contact_id === CONTATO &&
-              filtros.organization_id === ORG;
-            return { data: casa && op.canal ? { channel: op.canal } : null, error: null };
+            const matches =
+              filters.id === CONVERSATION &&
+              filters.contact_id === CONTACT &&
+              filters.organization_id === ORG;
+            return { data: matches && op.canal ? { channel: op.canal } : null, error: null };
           }
           return { data: null, error: null };
         },
       };
-      return cadeia;
+      return chain;
     },
   };
-  return { consultas, cliente: cliente as never };
+  return { consultas: queries, cliente: customer as never };
 }
 
-const contatoDaOrg = { id: CONTATO, organization_id: ORG, phone_number: TELEFONE_NO_BANCO };
+const contactOfOrg = { id: CONTACT, organization_id: ORG, phone_number: PHONE_IN_DATABASE };
 
 /** Os três cabeçalhos de identidade como chegaram ao stub (nomes em minúsculas no fio). */
-function identidadeNoFio(cab: IncomingHttpHeaders) {
+function identityInWire(cab: IncomingHttpHeaders) {
   return {
     id: cab[CABECALHOS_DO_CONTATO.id.toLowerCase()],
     telefone: cab[CABECALHOS_DO_CONTATO.telefone.toLowerCase()],
@@ -606,191 +606,191 @@ function identidadeNoFio(cab: IncomingHttpHeaders) {
   };
 }
 
-describe("uso durante o atendimento: opção do agente + identidade do contato (#2147)", () => {
-  it("(a) opção DESLIGADA + contato: nada carrega — nem banco, nem rede (igual a antes)", async () => {
-    const { consultas, cliente } = bancoDoAtendimento({ contato: contatoDaOrg, canal: "whatsapp" });
-    for (const opcoes of [
-      { contatoDoTurno: CONTATO },
-      { contatoDoTurno: CONTATO, noAtendimento: false },
+describe("uso durante the atendimento: opçãthe of the agent + identidade of the contact (#2147)", () => {
+  it("(the) opçãthe DESLIGADA + contact: nada carrega — nem database, nem rede (igual the before)", async () => {
+    const { consultas: queries, cliente: customer } = databaseOfCustomerService({ contato: contactOfOrg, canal: "whatsapp" });
+    for (const options of [
+      { contatoDoTurno: CONTACT },
+      { contatoDoTurno: CONTACT, noAtendimento: false },
     ]) {
-      const montado = await carregarServidorMcpExternoDoTurno(
-        cliente,
+      const built = await carregarServidorMcpExternoDoTurno(
+        customer,
         ORG,
         [toolIdRemoto("erp_achar", "leitura")],
-        { ...opcoes, fetch: fetchDoStub() },
+        { ...options, fetch: fetchOfStub() },
       );
-      expect(montado).toBeNull();
+      expect(built).toBeNull();
     }
-    expect(consultas).toEqual([]);
-    expect(requisicoes, "o servidor remoto recebeu pedido").toEqual([]);
+    expect(queries).toEqual([]);
+    expect(requests, "o servidor remoto recebeu pedido").toEqual([]);
   });
 
-  it("(b) opção LIGADA + contato: listar e chamar levam os três cabeçalhos com os valores do BANCO", async () => {
-    const { cliente } = bancoDoAtendimento({ contato: contatoDaOrg, canal: "whatsapp" });
-    const montado = await carregarServidorMcpExternoDoTurno(
-      cliente,
+  it("(b) opçãthe LIGADA + contact: listar and chamar levam the três cabeçalhos with the valores of the database", async () => {
+    const { cliente: customer } = databaseOfCustomerService({ contato: contactOfOrg, canal: "whatsapp" });
+    const built = await carregarServidorMcpExternoDoTurno(
+      customer,
       ORG,
       [toolIdRemoto("erp_achar", "leitura")],
-      { contatoDoTurno: CONTATO, noAtendimento: true, conversaDoTurno: CONVERSA, fetch: fetchDoStub() },
+      { contatoDoTurno: CONTACT, noAtendimento: true, conversaDoTurno: CONVERSATION, fetch: fetchOfStub() },
     );
-    expect(montado?.ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
-    expect(montado?.contato).toBe(CONTATO);
+    expect(built?.ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
+    expect(built?.contato).toBe(CONTACT);
 
-    const esperado = { id: CONTATO, telefone: "5511987654321", canal: "whatsapp" };
-    const daListagem = requisicoes.filter((r) => r.metodo === "POST");
-    expect(daListagem.length).toBeGreaterThan(0);
-    for (const r of daListagem) expect(identidadeNoFio(r.cabecalhos)).toEqual(esperado);
+    const expected = { id: CONTACT, telefone: "5511987654321", canal: "whatsapp" };
+    const ofListing = requests.filter((r) => r.metodo === "POST");
+    expect(ofListing.length).toBeGreaterThan(0);
+    for (const r of ofListing) expect(identityInWire(r.cabecalhos)).toEqual(expected);
 
     // Chamar, pelo MESMO caminho do turno (pickToolsFromMcp → wrapMcpTool).
-    requisicoes.length = 0;
-    const supabase = bancoDeMentira();
-    const montadas = pickToolsFromMcp({
+    requests.length = 0;
+    const supabase = databaseOfFake();
+    const builtLocal = pickToolsFromMcp({
       supabase: supabase as never,
-      ctx: contexto(supabase),
+      ctx: context(supabase),
       auth,
       toolIds: [toolIdRemoto("erp_achar", "leitura")],
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
-      contatoDoTurno: CONTATO,
-      servidorMcpExterno: { ...montado!, fetch: fetchDoStub() },
+      contatoDoTurno: CONTACT,
+      servidorMcpExterno: { ...built!, fetch: fetchOfStub() },
     });
-    const ferramenta = montadas.erp_achar as unknown as { execute: (a: unknown) => Promise<unknown> };
-    expect(ferramenta, "a leitura remota identificada não montou no turno com contato").toBeDefined();
-    expect(await ferramenta.execute({ consulta: "pelicula iphone 15" })).toEqual({ texto: FRASE, dados: DADOS });
+    const tool = builtLocal.erp_achar as unknown as { execute: (a: unknown) => Promise<unknown> };
+    expect(tool, "a leitura remota identificada não montou no turno com contato").toBeDefined();
+    expect(await tool.execute({ consulta: "pelicula iphone 15" })).toEqual({ texto: SENTENCE, dados: DATA });
 
-    const daChamada = requisicoes.filter((r) => r.metodo === "POST");
-    expect(daChamada.length).toBeGreaterThan(0);
-    for (const r of daChamada) expect(identidadeNoFio(r.cabecalhos)).toEqual(esperado);
+    const ofCall = requests.filter((r) => r.metodo === "POST");
+    expect(ofCall.length).toBeGreaterThan(0);
+    for (const r of ofCall) expect(identityInWire(r.cabecalhos)).toEqual(expected);
     // A chave segue sendo a do cadastro — a identidade não a substitui.
-    for (const r of daChamada) expect(r.cabecalhos.authorization).toBe(`Bearer ${CHAVE}`);
+    for (const r of ofCall) expect(r.cabecalhos.authorization).toBe(`Bearer ${KEY}`);
 
     // Item 3: a chamada remota fica auditada com o contato da conversa.
-    const auditoria = auditSpy.mock.calls.at(-1)?.[0] as { metadata?: Record<string, unknown> };
-    expect(auditoria.metadata).toMatchObject({ tool_name: "erp_achar", success: true, contact_id: CONTATO });
+    const audit = auditSpy.mock.calls.at(-1)?.[0] as { metadata?: Record<string, unknown> };
+    expect(audit.metadata).toMatchObject({ tool_name: "erp_achar", success: true, contact_id: CONTACT });
   });
 
-  it("(b) contato sem telefone: o cabeçalho de telefone fica AUSENTE, os outros seguem", async () => {
-    const { cliente } = bancoDoAtendimento({ contato: { ...contatoDaOrg, phone_number: null } });
-    const montado = await carregarServidorMcpExterno(cliente, ORG, {
-      contatoDoTurno: CONTATO,
+  it("(b) contact without telefone: the cabeçalho of telefone stays AUSENTE, the outros seguem", async () => {
+    const { cliente: customer } = databaseOfCustomerService({ contato: { ...contactOfOrg, phone_number: null } });
+    const built = await carregarServidorMcpExterno(customer, ORG, {
+      contatoDoTurno: CONTACT,
       noAtendimento: true,
-      fetch: fetchDoStub(),
+      fetch: fetchOfStub(),
     });
-    expect(montado).not.toBeNull();
-    for (const r of requisicoes.filter((x) => x.metodo === "POST")) {
-      expect(identidadeNoFio(r.cabecalhos)).toEqual({ id: CONTATO, telefone: undefined, canal: undefined });
+    expect(built).not.toBeNull();
+    for (const r of requests.filter((x) => x.metodo === "POST")) {
+      expect(identityInWire(r.cabecalhos)).toEqual({ id: CONTACT, telefone: undefined, canal: undefined });
     }
   });
 
-  it("(c) argumento de ferramenta não muda o que sai no fio — nem por nome, nem por caixa, nem por `headers`", async () => {
-    const { cliente } = bancoDoAtendimento({ contato: contatoDaOrg, canal: "whatsapp" });
-    const montado = await carregarServidorMcpExterno(cliente, ORG, {
-      contatoDoTurno: CONTATO,
+  it("(c) argumento of tool nãthe muda what leaves in the fio — nem by name, nem by caixa, nem by `headers`", async () => {
+    const { cliente: customer } = databaseOfCustomerService({ contato: contactOfOrg, canal: "whatsapp" });
+    const built = await carregarServidorMcpExterno(customer, ORG, {
+      contatoDoTurno: CONTACT,
       noAtendimento: true,
-      conversaDoTurno: CONVERSA,
-      fetch: fetchDoStub(),
+      conversaDoTurno: CONVERSATION,
+      fetch: fetchOfStub(),
     });
-    requisicoes.length = 0;
+    requests.length = 0;
 
-    const forjado = {
+    const forged = {
       consulta: "meu número é outro",
       "X-Deskcomm-Contato-Telefone": "5599000000000",
-      "x-deskcomm-contato-id": OUTRA_ORG,
+      "x-deskcomm-contato-id": OTHER_ORG,
       "X-DESKCOMM-CANAL": "sms",
       headers: {
         "X-Deskcomm-Contato-Telefone": "5599000000000",
-        "x-deskcomm-contato-id": OUTRA_ORG,
+        "x-deskcomm-contato-id": OTHER_ORG,
         "X-Deskcomm-Extra": "1",
         Authorization: "Bearer outra",
       },
     };
-    await chamarFerramentaRemota(montado!.servidor, "erp_achar", forjado, {
-      fetch: fetchDoStub(),
-      cabecalhos: montado!.cabecalhos,
+    await chamarFerramentaRemota(built!.servidor, "erp_achar", forged, {
+      fetch: fetchOfStub(),
+      cabecalhos: built!.cabecalhos,
     });
 
-    const posts = requisicoes.filter((r) => r.metodo === "POST");
+    const posts = requests.filter((r) => r.metodo === "POST");
     expect(posts.length).toBeGreaterThan(0);
     for (const r of posts) {
-      expect(identidadeNoFio(r.cabecalhos)).toEqual({ id: CONTATO, telefone: "5511987654321", canal: "whatsapp" });
+      expect(identityInWire(r.cabecalhos)).toEqual({ id: CONTACT, telefone: "5511987654321", canal: "whatsapp" });
       expect(r.cabecalhos["x-deskcomm-extra"], "argumento acrescentou cabeçalho").toBeUndefined();
-      expect(r.cabecalhos.authorization).toBe(`Bearer ${CHAVE}`);
+      expect(r.cabecalhos.authorization).toBe(`Bearer ${KEY}`);
     }
     // O que o modelo escreveu chega ao servidor como ARGUMENTO, no corpo — que
     // é onde o servidor deve ignorá-lo.
-    expect(ultimaChamada?.argumentos).toMatchObject({ consulta: "meu número é outro" });
+    expect(lastCall?.argumentos).toMatchObject({ consulta: "meu número é outro" });
   });
 
-  it("canal: sai da conversa DO TURNO; sem ela, ou conversa de outro contato, fica ausente", async () => {
-    const { cliente } = bancoDoAtendimento({ contato: contatoDaOrg, canal: "instagram" });
-    for (const [conversaDoTurno, canal] of [
-      [CONVERSA, "instagram"],
+  it("channel: leaves of the conversation of the TURNO; without ela, or conversation of outro contact, stays ausente", async () => {
+    const { cliente: customer } = databaseOfCustomerService({ contato: contactOfOrg, canal: "instagram" });
+    for (const [conversationOfShift, channel] of [
+      [CONVERSATION, "instagram"],
       [undefined, undefined],
       ["4f1c2d3e-0000-4000-8000-0000000c0bbb", undefined],
     ] as const) {
-      requisicoes.length = 0;
-      const montado = await carregarServidorMcpExterno(cliente, ORG, {
-        contatoDoTurno: CONTATO,
+      requests.length = 0;
+      const built = await carregarServidorMcpExterno(customer, ORG, {
+        contatoDoTurno: CONTACT,
         noAtendimento: true,
-        ...(conversaDoTurno ? { conversaDoTurno } : {}),
-        fetch: fetchDoStub(),
+        ...(conversationOfShift ? { conversaDoTurno: conversationOfShift } : {}),
+        fetch: fetchOfStub(),
       });
-      expect(montado).not.toBeNull();
-      const posts = requisicoes.filter((x) => x.metodo === "POST");
+      expect(built).not.toBeNull();
+      const posts = requests.filter((x) => x.metodo === "POST");
       expect(posts.length).toBeGreaterThan(0);
-      for (const x of posts) expect(identidadeNoFio(x.cabecalhos).canal).toBe(canal);
+      for (const x of posts) expect(identityInWire(x.cabecalhos).canal).toBe(channel);
     }
   });
 
-  it("(d) contato de OUTRA organização: não carrega e não abre rede", async () => {
-    const { cliente } = bancoDoAtendimento({ contato: { ...contatoDaOrg, organization_id: OUTRA_ORG } });
-    const montado = await carregarServidorMcpExterno(cliente, ORG, {
-      contatoDoTurno: CONTATO,
+  it("(d) contact of OUTRA organizaçãthe: nãthe carrega and nãthe abre rede", async () => {
+    const { cliente: customer } = databaseOfCustomerService({ contato: { ...contactOfOrg, organization_id: OTHER_ORG } });
+    const built = await carregarServidorMcpExterno(customer, ORG, {
+      contatoDoTurno: CONTACT,
       noAtendimento: true,
-      fetch: fetchDoStub(),
+      fetch: fetchOfStub(),
     });
-    expect(montado).toBeNull();
-    expect(requisicoes).toEqual([]);
+    expect(built).toBeNull();
+    expect(requests).toEqual([]);
   });
 
-  it("(d) leitura do contato com erro: não carrega e não abre rede (falha fechada)", async () => {
-    const { cliente } = bancoDoAtendimento({ erroNoContato: true });
-    const montado = await carregarServidorMcpExterno(cliente, ORG, {
-      contatoDoTurno: CONTATO,
+  it("(d) reading of the contact with error: nãthe carrega and nãthe abre rede (failure fechada)", async () => {
+    const { cliente: customer } = databaseOfCustomerService({ erroNoContato: true });
+    const built = await carregarServidorMcpExterno(customer, ORG, {
+      contatoDoTurno: CONTACT,
       noAtendimento: true,
-      fetch: fetchDoStub(),
+      fetch: fetchOfStub(),
     });
-    expect(montado).toBeNull();
-    expect(requisicoes).toEqual([]);
+    expect(built).toBeNull();
+    expect(requests).toEqual([]);
   });
 
-  it("turno SEM contato segue como antes: carrega, e sem cabeçalho de identidade", async () => {
-    const { cliente } = bancoDoAtendimento({ contato: contatoDaOrg });
-    const montado = await carregarServidorMcpExterno(cliente, ORG, { noAtendimento: true, fetch: fetchDoStub() });
-    expect(montado?.ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
-    expect(montado).not.toHaveProperty("cabecalhos");
-    for (const r of requisicoes) {
-      expect(identidadeNoFio(r.cabecalhos)).toEqual({ id: undefined, telefone: undefined, canal: undefined });
+  it("turno without contact continues how before: carrega, and without cabeçalho of identidade", async () => {
+    const { cliente: customer } = databaseOfCustomerService({ contato: contactOfOrg });
+    const built = await carregarServidorMcpExterno(customer, ORG, { noAtendimento: true, fetch: fetchOfStub() });
+    expect(built?.ferramentas.map((f) => f.name)).toEqual(["erp_achar"]);
+    expect(built).not.toHaveProperty("cabecalhos");
+    for (const r of requests) {
+      expect(identityInWire(r.cabecalhos)).toEqual({ id: undefined, telefone: undefined, canal: undefined });
     }
   });
 
-  it("servidor montado para OUTRO contato: a leitura remota não monta neste turno", () => {
-    const supabase = bancoDeMentira();
-    const montadas = pickToolsFromMcp({
+  it("server montado for OUTRO contact: the reading remota nãthe monta neste turno", () => {
+    const supabase = databaseOfFake();
+    const builtLocal = pickToolsFromMcp({
       supabase: supabase as never,
-      ctx: contexto(supabase),
+      ctx: context(supabase),
       auth,
       toolIds: [toolIdRemoto("erp_achar", "leitura")],
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
-      contatoDoTurno: CONTATO,
+      contatoDoTurno: CONTACT,
       servidorMcpExterno: {
-        servidor: { endpoint: base, chave: CHAVE },
+        servidor: { endpoint: base, chave: KEY },
         ferramentas: [{ name: "erp_achar", somenteLeitura: true }],
         contato: "00000000-0000-4000-8000-0000000000ff",
         cabecalhos: { [CABECALHOS_DO_CONTATO.id]: "00000000-0000-4000-8000-0000000000ff" },
       },
     });
-    expect(montadas.erp_achar).toBeUndefined();
+    expect(builtLocal.erp_achar).toBeUndefined();
   });
 });

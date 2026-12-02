@@ -1,22 +1,19 @@
-/** O RETORNO AGENDADO SEGURA O FLUXO DE SILÊNCIO. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/**
- * Menor espera depois de um retorno, qualquer que seja o gatilho do fluxo. É a
- * proteção da issue #2907:
- */
+
 export const PISO_DA_FOLGA_DEPOIS_DO_RETORNO_MS = 4 * 3_600_000;
 
-/** Quanto o fluxo de silêncio espera DEPOIS do retorno antes de falar: */
-export function folgaDepoisDoRetorno(gatilhoMinutos: number): number {
-  return Math.max(gatilhoMinutos * 60_000, PISO_DA_FOLGA_DEPOIS_DO_RETORNO_MS);
+
+export function folgaDepoisDoRetorno(triggerMinutes: number): number {
+  return Math.max(triggerMinutes * 60_000, PISO_DA_FOLGA_DEPOIS_DO_RETORNO_MS);
 }
 
-export function reavaliarDepoisDoRetorno(quandoDoRetorno: string, gatilhoMinutos: number): string {
-  return new Date(Date.parse(quandoDoRetorno) + folgaDepoisDoRetorno(gatilhoMinutos)).toISOString();
+export function reavaliarDepoisDoRetorno(whenOfReturn: string, triggerMinutesLocal: number): string {
+  return new Date(Date.parse(whenOfReturn) + folgaDepoisDoRetorno(triggerMinutesLocal)).toISOString();
 }
 
-function retornosVivos(admin: SupabaseClient, orgId: string) {
+function returnsLive(admin: SupabaseClient, orgId: string) {
   return admin
     .from("cron_jobs")
     .select("contact_id, next_run_at")
@@ -28,9 +25,9 @@ function retornosVivos(admin: SupabaseClient, orgId: string) {
     .is("payload->>followup_enrollment_id", null);
 }
 
-/** Contatos da organização com retorno vivo — a varredura de silêncio os pula. */
+
 export async function contatosComRetornoVivo(admin: SupabaseClient, orgId: string): Promise<Set<string>> {
-  const { data, error } = await retornosVivos(admin, orgId);
+  const { data, error } = await returnsLive(admin, orgId);
   if (error) throw new Error(`retorno_vivo_query_failed: ${error.message}`);
   const ids = new Set<string>();
   for (const row of (data ?? []) as Array<{ contact_id: string | null }>) {
@@ -39,11 +36,8 @@ export async function contatosComRetornoVivo(admin: SupabaseClient, orgId: strin
   return ids;
 }
 
-/**
- * Retornos one-shot JÁ EXECUTADOS dentro da folga — a mesma linha de `cron_jobs`,
- * uma janela depois.
- */
-function retornosJaDisparados(admin: SupabaseClient, orgId: string, folgaMs: number, agora: Date) {
+
+function returnsAlreadyTriggered(admin: SupabaseClient, orgId: string, slackMs: number, now: Date) {
   return admin
     .from("cron_jobs")
     .select("contact_id, next_run_at")
@@ -54,44 +48,41 @@ function retornosJaDisparados(admin: SupabaseClient, orgId: string, folgaMs: num
     .is("cancelled_at", null)
     .is("last_error", null)
     .is("payload->>followup_enrollment_id", null)
-    .lte("next_run_at", agora.toISOString())
-    .gt("next_run_at", new Date(agora.getTime() - folgaMs).toISOString());
+    .lte("next_run_at", now.toISOString())
+    .gt("next_run_at", new Date(now.getTime() - slackMs).toISOString());
 }
 
-/** Contatos que o retorno AINDA segura: o vivo e o recém-executado. */
+
 export async function contatosQueORetornoSegura(
   admin: SupabaseClient,
   orgId: string,
-  folgaMs: number,
-  agora: Date = new Date(),
+  slackMsLocal: number,
+  nowLocal: Date = new Date(),
 ): Promise<Set<string>> {
-  const segura = await contatosComRetornoVivo(admin, orgId);
-  const { data, error } = await retornosJaDisparados(admin, orgId, folgaMs, agora);
+  const holds = await contatosComRetornoVivo(admin, orgId);
+  const { data, error } = await returnsAlreadyTriggered(admin, orgId, slackMsLocal, nowLocal);
   if (error) throw new Error(`retorno_disparado_query_failed: ${error.message}`);
-  const fim = agora.getTime();
-  const corte = fim - folgaMs;
+  const end = nowLocal.getTime();
+  const cut = end - slackMsLocal;
   for (const row of (data ?? []) as Array<{ contact_id: string | null; next_run_at: string }>) {
     if (!row.contact_id) continue;
-    const quando = Date.parse(row.next_run_at);
-    if (Number.isNaN(quando)) continue;
-    // A mesma janela da consulta, refeita aqui: o PostgREST já corta, e uma data
-    // torta que escapasse dele não pode segurar o fluxo deste contato para sempre.
-    if (quando > fim || quando <= corte) continue;
-    segura.add(row.contact_id);
+    const when = Date.parse(row.next_run_at);
+    if (Number.isNaN(when)) continue;
+
+
+    if (when > end || when <= cut) continue;
+    holds.add(row.contact_id);
   }
-  return segura;
+  return holds;
 }
 
-/**
- * Quando dispara o retorno vivo MAIS TARDIO do contato, ou `null` sem retorno.
- * O mais tardio porque é depois dele que o fluxo pode voltar a falar.
- */
+
 export async function quandoDoRetornoVivo(
   admin: SupabaseClient,
   orgId: string,
   contactId: string,
 ): Promise<string | null> {
-  const { data, error } = await retornosVivos(admin, orgId)
+  const { data, error } = await returnsLive(admin, orgId)
     .eq("contact_id", contactId)
     .order("next_run_at", { ascending: false })
     .limit(1);

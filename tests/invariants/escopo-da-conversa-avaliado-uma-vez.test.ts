@@ -2,73 +2,73 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-const ORG_PERF = "99999999-0000-4000-8000-000000000001"; // settings ausente (=G1-06a)
-const ORG_PADRAO = "99999999-0000-4000-8000-000000000002"; // settings {} (default)
-const ORG_ALL = "99999999-0000-4000-8000-000000000003"; // visibility_mode = 'all'
-const ORG_OWN = "99999999-0000-4000-8000-000000000004"; // visibility_mode = 'own'
-const ORG_LIXO = "99999999-0000-4000-8000-000000000005"; // visibility_mode inválido
+const ORG_PERF = "99999999-0000-4000-8000-000000000001";
+const ORG_DEFAULT = "99999999-0000-4000-8000-000000000002";
+const ORG_ALL = "99999999-0000-4000-8000-000000000003";
+const ORG_OWN = "99999999-0000-4000-8000-000000000004";
+const ORG_LIXO = "99999999-0000-4000-8000-000000000005";
 
-const AGENTE = "99999999-1111-4000-8000-000000000001";
+const AGENT = "99999999-1111-4000-8000-000000000001";
 const OBSERVADOR = "99999999-1111-4000-8000-000000000002";
-const GERENTE = "99999999-1111-4000-8000-000000000003";
-const DONO = "99999999-1111-4000-8000-000000000004";
+const MANAGER = "99999999-1111-4000-8000-000000000003";
+const OWNER = "99999999-1111-4000-8000-000000000004";
 const FORASTEIRO = "99999999-1111-4000-8000-000000000005";
-const PLATAFORMA = "99999999-1111-4000-8000-000000000006";
+const PLATFORM = "99999999-1111-4000-8000-000000000006";
 
-const SESSOES: Record<string, string> = {
+const SESSIONS: Record<string, string> = {
   [ORG_PERF]: "99999999-2222-4000-8000-000000000001",
-  [ORG_PADRAO]: "99999999-2222-4000-8000-000000000002",
+  [ORG_DEFAULT]: "99999999-2222-4000-8000-000000000002",
   [ORG_ALL]: "99999999-2222-4000-8000-000000000003",
   [ORG_OWN]: "99999999-2222-4000-8000-000000000004",
   [ORG_LIXO]: "99999999-2222-4000-8000-000000000005",
 };
 
-/** Quantas conversas a instalação pequena do relato tinha — o número da dor. */
-const CONVERSAS_DA_DOR = 142;
 
-/** O teto do item 3, em ms. Medido depois: ~5 ms (pg15/pg17); antes: ~220 ms. */
-const TETO_MS = 60;
+const CONVERSATIONS_OF_PAIN = 142;
+
+
+const CEILING_MS = 60;
 
 beforeAll(() => {
   sql(`
     insert into public.organizations (id, slug, legal_name, display_name, settings) values
       ('${ORG_PERF}',   's9999-perf',   'S9999 Perf',   'S9999 Perf',   '{}'::jsonb),
-      ('${ORG_PADRAO}', 's9999-padrao', 'S9999 Padrao', 'S9999 Padrao', '{}'::jsonb),
+      ('${ORG_DEFAULT}', 's9999-padrao', 'S9999 Padrao', 'S9999 Padrao', '{}'::jsonb),
       ('${ORG_ALL}',    's9999-tudo',   'S9999 Tudo',   'S9999 Tudo',   '{"visibility_mode":"all"}'::jsonb),
       ('${ORG_OWN}',    's9999-proprio','S9999 Proprio','S9999 Proprio','{"visibility_mode":"own"}'::jsonb),
       ('${ORG_LIXO}',   's9999-lixo',   'S9999 Lixo',   'S9999 Lixo',   '{"visibility_mode":"lixo"}'::jsonb)
     on conflict (id) do nothing;
 
     insert into auth.users (id, email) values
-      ('${AGENTE}',    'agente@s9999.test'),
+      ('${AGENT}',    'agente@s9999.test'),
       ('${OBSERVADOR}','observador@s9999.test'),
-      ('${GERENTE}',   'gerente@s9999.test'),
-      ('${DONO}',      'dono@s9999.test'),
+      ('${MANAGER}',   'gerente@s9999.test'),
+      ('${OWNER}',      'dono@s9999.test'),
       ('${FORASTEIRO}','forasteiro@s9999.test'),
-      ('${PLATAFORMA}','plataforma@s9999.test')
+      ('${PLATFORM}','plataforma@s9999.test')
     on conflict (id) do nothing;
 
     insert into public.user_organizations (user_id, organization_id, role)
     select u.uid, o.oid, u.papel
       from (values
-        ('${AGENTE}'::uuid, 'agent'),
+        ('${AGENT}'::uuid, 'agent'),
         ('${OBSERVADOR}'::uuid, 'viewer'),
-        ('${GERENTE}'::uuid, 'manager'),
-        ('${DONO}'::uuid, 'admin')
+        ('${MANAGER}'::uuid, 'manager'),
+        ('${OWNER}'::uuid, 'admin')
       ) as u(uid, papel)
-      cross join (values ('${ORG_PERF}'::uuid), ('${ORG_PADRAO}'::uuid),
+      cross join (values ('${ORG_PERF}'::uuid), ('${ORG_DEFAULT}'::uuid),
                          ('${ORG_ALL}'::uuid), ('${ORG_OWN}'::uuid), ('${ORG_LIXO}'::uuid)) as o(oid)
     on conflict do nothing;
 
     -- O forasteiro NÃO é membro de organização nenhuma: é o caso que a alínea
     -- "não é membro ⇒ nada" precisa cobrir (nenhuma disjunção pode casar por ele).
     insert into public.platform_admins (user_id, granted_by, scope, mfa_required, reason)
-    values ('${PLATAFORMA}', '${DONO}', 'full', false, 'fixture do invariante #3090')
+    values ('${PLATFORM}', '${OWNER}', 'full', false, 'fixture do invariante #3090')
     on conflict (user_id) do nothing;
 
     insert into public.channel_sessions (id, organization_id, webhook_secret_encrypted, waha_session_name)
-    values ${Object.entries(SESSOES)
-      .map(([org, sessao]) => `('${sessao}', '${org}', '\\x00'::bytea, 's9999-${sessao.slice(-4)}')`)
+    values ${Object.entries(SESSIONS)
+      .map(([org, session]) => `('${session}', '${org}', '\\x00'::bytea, 's9999-${session.slice(-4)}')`)
       .join(",\n           ")}
     on conflict (id) do nothing;
   `);
@@ -78,8 +78,8 @@ beforeAll(() => {
     select ('99999999-c' || lpad(o.org::text, 3, '0') || '-4000-8000-' || lpad(g.i::text, 12, '0'))::uuid,
            o.organization_id, 'Contato ' || o.org || '-' || g.i
       from (values
-        ('${ORG_PERF}'::uuid, 0, ${CONVERSAS_DA_DOR}),
-        ('${ORG_PADRAO}'::uuid, 1, 3),
+        ('${ORG_PERF}'::uuid, 0, ${CONVERSATIONS_OF_PAIN}),
+        ('${ORG_DEFAULT}'::uuid, 1, 3),
         ('${ORG_ALL}'::uuid, 2, 3),
         ('${ORG_OWN}'::uuid, 3, 3),
         ('${ORG_LIXO}'::uuid, 4, 3)
@@ -93,25 +93,25 @@ beforeAll(() => {
            o.channel_session_id,
            case
              when o.org = 0 and g.i % 10 = 0 then null                    -- a fila sem responsável
-             when o.org = 0 and g.i % 2 = 0 then '${AGENTE}'::uuid        -- 57 do agente
-             when o.org = 0 then '${DONO}'::uuid                          -- 71 do dono
-             when g.i = 1 then '${AGENTE}'::uuid
-             when g.i = 2 then '${DONO}'::uuid
+             when o.org = 0 and g.i % 2 = 0 then '${AGENT}'::uuid        -- 57 do agente
+             when o.org = 0 then '${OWNER}'::uuid                          -- 71 do dono
+             when g.i = 1 then '${AGENT}'::uuid
+             when g.i = 2 then '${OWNER}'::uuid
              else null
            end
       from (values
-        ('${ORG_PERF}'::uuid, 0, '${SESSOES[ORG_PERF]}'::uuid, ${CONVERSAS_DA_DOR}),
-        ('${ORG_PADRAO}'::uuid, 1, '${SESSOES[ORG_PADRAO]}'::uuid, 3),
-        ('${ORG_ALL}'::uuid, 2, '${SESSOES[ORG_ALL]}'::uuid, 3),
-        ('${ORG_OWN}'::uuid, 3, '${SESSOES[ORG_OWN]}'::uuid, 3),
-        ('${ORG_LIXO}'::uuid, 4, '${SESSOES[ORG_LIXO]}'::uuid, 3)
+        ('${ORG_PERF}'::uuid, 0, '${SESSIONS[ORG_PERF]}'::uuid, ${CONVERSATIONS_OF_PAIN}),
+        ('${ORG_DEFAULT}'::uuid, 1, '${SESSIONS[ORG_DEFAULT]}'::uuid, 3),
+        ('${ORG_ALL}'::uuid, 2, '${SESSIONS[ORG_ALL]}'::uuid, 3),
+        ('${ORG_OWN}'::uuid, 3, '${SESSIONS[ORG_OWN]}'::uuid, 3),
+        ('${ORG_LIXO}'::uuid, 4, '${SESSIONS[ORG_LIXO]}'::uuid, 3)
       ) as o(organization_id, org, channel_session_id, total)
       cross join lateral generate_series(1, o.total) as g(i);
   `);
 });
 
-/** O que a POLICY devolve: role authenticated + claims, igual ao PostgREST. */
-function visiveisPelaPolicy(userId: string): string {
+
+function visibleByPolicy(userId: string): string {
   return sql(`
     set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
@@ -121,8 +121,8 @@ function visiveisPelaPolicy(userId: string): string {
     .pop() as string;
 }
 
-/** O que a FUNÇÃO devolve, com os MESMOS claims: a escada por linha, como referência. */
-function visiveisPelaFuncao(userId: string): string {
+
+function visibleByFunction(userId: string): string {
   return sql(`
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
     select coalesce(string_agg(id::text, ',' order by id), '-')
@@ -133,8 +133,8 @@ function visiveisPelaFuncao(userId: string): string {
     .pop() as string;
 }
 
-/** Quantas conversas a policy mostra (o `count(*)` da caixa de entrada). */
-function contarPelaPolicy(userId: string): number {
+
+function countByPolicy(userId: string): number {
   return Number(
     sql(`
       set role authenticated;
@@ -146,52 +146,52 @@ function contarPelaPolicy(userId: string): number {
   );
 }
 
-/** O plano (formato json) da consulta de contagem, como o usuário a roda. */
-function planoDaContagem(userId: string): { texto: string; execucaoMs: number } {
-  const saida = sql(`
+
+function planOfCount(userId: string): { texto: string; execucaoMs: number } {
+  const output = sql(`
     set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
     explain (analyze, format json, costs off) select count(*) from public.conversations;
   `);
-  const json = JSON.parse(saida.slice(saida.indexOf("["))) as Array<Record<string, unknown>>;
+  const json = JSON.parse(output.slice(output.indexOf("["))) as Array<Record<string, unknown>>;
   return {
     texto: JSON.stringify(json),
     execucaoMs: Number(json[0]?.["Execution Time"] ?? Number.NaN),
   };
 }
 
-describe("#3090 — escopo da conversa avaliado uma vez, não por linha", () => {
-  it("a policy e a fn_can_view_conversation concordam pessoa por pessoa", () => {
-    // A escada antiga continua sendo a régua: a policy nova tem de devolver o
-    // MESMO conjunto, para cada papel e cada modo de visibilidade.
-    for (const usuario of [AGENTE, OBSERVADOR, GERENTE, DONO, FORASTEIRO, PLATAFORMA]) {
-      const pelaPolicy = visiveisPelaPolicy(usuario).split(",");
-      const pelaFuncao = visiveisPelaFuncao(usuario).split(",");
-      expect([usuario, pelaPolicy]).toEqual([usuario, pelaFuncao]);
+describe("#3090 — conversation scope evaluated once, not per line", () => {
+  it("policy and fn_can_view_conversation agree on a person-by-person basis", () => {
+
+
+    for (const user of [AGENT, OBSERVADOR, MANAGER, OWNER, FORASTEIRO, PLATFORM]) {
+      const byPolicy = visibleByPolicy(user).split(",");
+      const byFunction = visibleByFunction(user).split(",");
+      expect([user, byPolicy]).toEqual([user, byFunction]);
     }
   });
 
-  it("pina a escada em números explícitos (dono, membro, observador, forasteiro)", () => {
-    expect(contarPelaPolicy(AGENTE)).toBe(57 + 14 + 2 + 3 + 1 + 1); // 78
-    expect(contarPelaPolicy(OBSERVADOR)).toBe(142 + 12); // org-wide: 154
-    expect(contarPelaPolicy(GERENTE)).toBe(142 + 12);
-    expect(contarPelaPolicy(DONO)).toBe(142 + 12);
-    expect(contarPelaPolicy(FORASTEIRO)).toBe(0); // não é membro de nada
-    expect(contarPelaPolicy(PLATAFORMA)).toBe(154); // a plataforma vê tudo
+  it("Pin the ladder to explicit numbers (owner, member, observer, outsider)", () => {
+    expect(countByPolicy(AGENT)).toBe(57 + 14 + 2 + 3 + 1 + 1);
+    expect(countByPolicy(OBSERVADOR)).toBe(142 + 12);
+    expect(countByPolicy(MANAGER)).toBe(142 + 12);
+    expect(countByPolicy(OWNER)).toBe(142 + 12);
+    expect(countByPolicy(FORASTEIRO)).toBe(0);
+    expect(countByPolicy(PLATFORM)).toBe(154);
   });
 
-  it("o plano não chama fn_can_view_conversation por linha", () => {
-    const { texto } = planoDaContagem(AGENTE);
-    // O defeito do #3090 é esta chamada, uma vez por linha candidata.
-    expect(texto).not.toContain("fn_can_view_conversation");
-    // O conserto é esta função, resolvida em conjunto antes do scan.
-    expect(texto).toContain("fn_conversation_scope");
+  it("plan does not call fn_can_view_conversation per line", () => {
+    const { texto: text } = planOfCount(AGENT);
+
+    expect(text).not.toContain("fn_can_view_conversation");
+
+    expect(text).toContain("fn_conversation_scope");
   });
 
-  it("a função de escopo roda 3 vezes por consulta, não 154 (uma por conversa)", () => {
-    const sonda = (forma: "por_consulta" | "por_linha"): { visiveis: number; execucoes: number } => {
+  it("the scope function runs 3 times per query, not 154 (once per conversation)", () => {
+    const probe = (shape: "por_consulta" | "por_linha"): { visiveis: number; execucoes: number } => {
       const policy =
-        forma === "por_consulta"
+        shape === "por_consulta"
           ? `(select public.fn_is_platform_admin())
              or organization_id in (select s.organization_id from public.tmp_sonda_3090_por_consulta() s
                                      where s.org_wide_read)
@@ -202,7 +202,7 @@ describe("#3090 — escopo da conversa avaliado uma vez, não por linha", () => 
                                           where s.sees_unassigned))`
           : `public.tmp_sonda_3090_por_linha(organization_id, assigned_to_user_id)`;
 
-      const saida = sql(`
+      const output = sql(`
         begin;
         create table public.tmp_sonda_3090 (pid int);
         create function public.tmp_sonda_3090_por_consulta()
@@ -226,7 +226,7 @@ describe("#3090 — escopo da conversa avaliado uma vez, não por linha", () => 
         end $sonda$;
         grant execute on function public.tmp_sonda_3090_por_consulta() to authenticated;
         grant execute on function public.tmp_sonda_3090_por_linha(uuid, uuid) to authenticated;
-        select set_config('request.jwt.claims', '{"sub":"${AGENTE}"}', false);
+        select set_config('request.jwt.claims', '{"sub":"${AGENT}"}', false);
 
         drop policy "conversations_select" on public.conversations;
         create policy "conversations_select" on public.conversations for select using (${policy});
@@ -240,22 +240,22 @@ describe("#3090 — escopo da conversa avaliado uma vez, não por linha", () => 
       `);
 
       return {
-        visiveis: Number(/visiveis=(\d+)/.exec(saida)?.[1]),
-        execucoes: Number(/execucoes=(\d+)/.exec(saida)?.[1]),
+        visiveis: Number(/visiveis=(\d+)/.exec(output)?.[1]),
+        execucoes: Number(/execucoes=(\d+)/.exec(output)?.[1]),
       };
     };
 
-    // A forma nova: três avaliações (uma por disjunção) para 154 conversas.
-    expect(sonda("por_consulta")).toEqual({ visiveis: 78, execucoes: 3 });
-    // A forma antiga (o defeito): uma avaliação por LINHA candidata — 154, e o
-    // custo cresce com o tamanho da caixa de entrada.
-    expect(sonda("por_linha")).toEqual({ visiveis: 154, execucoes: 154 });
+
+    expect(probe("por_consulta")).toEqual({ visiveis: 78, execucoes: 3 });
+
+
+    expect(probe("por_linha")).toEqual({ visiveis: 154, execucoes: 154 });
   });
 
-  it(`conta ${CONVERSAS_DA_DOR} conversas sem pagar por linha (teto de ${TETO_MS} ms)`, () => {
-    const tempos = [0, 1, 2].map(() => planoDaContagem(AGENTE).execucaoMs);
-    const melhor = Math.min(...tempos);
+  it(`account ${CONVERSATIONS_OF_PAIN} conversations without paying per line (ceiling of ${CEILING_MS} ms)`, () => {
+    const times = [0, 1, 2].map(() => planOfCount(AGENT).execucaoMs);
+    const melhor = Math.min(...times);
     expect(Number.isFinite(melhor)).toBe(true);
-    expect(melhor, `tempos medidos: ${tempos.join(", ")} ms`).toBeLessThan(TETO_MS);
+    expect(melhor, `tempos medidos: ${times.join(", ")} ms`).toBeLessThan(CEILING_MS);
   });
 });

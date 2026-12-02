@@ -10,18 +10,18 @@ const leads = [
   card("com-telefone", { contact_phone: "+5511999998888" }),
   card("outro", { contact_phone: "+5521333334444" }),
 ];
-const buscar = (search: string) => applyFilters(leads, { search }).map((l) => l.id);
+const searchLocal = (search: string) => applyFilters(leads, { search }).map((l) => l.id);
 
-describe("applyFilters — busca pelo telefone", () => {
-  it("acha pelos dígitos escritos com máscara", () => {
-    expect(buscar("(11) 99999-8888")).toEqual(["com-telefone"]);
+describe("applyFilters — phone search", () => {
+  it("find by digits written with mask", () => {
+    expect(searchLocal("(11) 99999-8888")).toEqual(["com-telefone"]);
   });
 
-  it("acha pelo telefone como foi gravado", () => {
-    expect(buscar("+5511999998888")).toEqual(["com-telefone"]);
+  it("find out on the phone how it was recorded", () => {
+    expect(searchLocal("+5511999998888")).toEqual(["com-telefone"]);
   });
 
-  it("busca com letra não compara por dígitos", () => {
-    expect(buscar("Pedido 9")).toEqual([]);
+  it("letter search does not compare by digits", () => {
+    expect(searchLocal("Pedido 9")).toEqual([]);
   });
 });

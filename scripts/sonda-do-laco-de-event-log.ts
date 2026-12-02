@@ -1,50 +1,50 @@
-/**
- * Sonda do gate de publicação (issue #604): prova, DENTRO da imagem do worker,
- * que o laço do `event_log` CARREGA — não só que o contêiner sobe.
- */
+
+
+
+
 import {
   carregarDepsDoLaco,
   MARCA_LACO_CARREGADO,
   prontidaoDoLacoDeEventLog,
 } from "@/lib/event-log/drain-loop";
 
-const linhas: string[] = [];
+const rows: string[] = [];
 
 // Logger falso: a sonda não quer o log formatado, quer saber SE a marca saiu —
 // e sai pelo mesmo `log.info` do boot, então a marca é observada de verdade.
 const sonda = {
-  info: (msg: string) => linhas.push("info " + msg),
-  warn: (msg: string) => linhas.push("warn " + msg),
-  error: (msg: string) => linhas.push("error " + msg),
+  info: (msg: string) => rows.push("info " + msg),
+  warn: (msg: string) => rows.push("warn " + msg),
+  error: (msg: string) => rows.push("error " + msg),
   debug: () => {},
   child: () => sonda,
 } as unknown as Parameters<typeof carregarDepsDoLaco>[0];
 
-function veredito(ok: boolean, dados: Record<string, unknown>): void {
+function verdict(ok: boolean, data: Record<string, unknown>): void {
   process.stdout.write(
-    JSON.stringify({ ok, marca: MARCA_LACO_CARREGADO, ...dados }) + "\n",
+    JSON.stringify({ ok, marca: MARCA_LACO_CARREGADO, ...data }) + "\n",
   );
   process.exit(ok ? 0 : 1);
 }
 
 async function main(): Promise<void> {
   const deps = await carregarDepsDoLaco(sonda);
-  const prontidao = prontidaoDoLacoDeEventLog();
-  const motivo = prontidao.motivo ?? "sem motivo registrado";
+  const readiness = prontidaoDoLacoDeEventLog();
+  const reason = readiness.motivo ?? "sem motivo registrado";
 
-  if (!deps) veredito(false, { etapa: "carregarDepsDoLaco", carregado: false, motivo, linhas });
-  if (!linhas.some((l) => l.includes(MARCA_LACO_CARREGADO))) {
-    veredito(false, { etapa: "marca-ausente-no-log", carregado: prontidao.carregado, motivo, linhas });
+  if (!deps) verdict(false, { etapa: "carregarDepsDoLaco", carregado: false, motivo: reason, linhas: rows });
+  if (!rows.some((l) => l.includes(MARCA_LACO_CARREGADO))) {
+    verdict(false, { etapa: "marca-ausente-no-log", carregado: readiness.carregado, motivo: reason, linhas: rows });
   }
-  if (!prontidao.carregado) veredito(false, { etapa: "prontidao", carregado: false, motivo, linhas });
+  if (!readiness.carregado) verdict(false, { etapa: "prontidao", carregado: false, motivo: reason, linhas: rows });
 
-  veredito(true, { etapa: "ok", carregado: true, motivo: null, linhas });
+  verdict(true, { etapa: "ok", carregado: true, motivo: null, linhas: rows });
 }
 
 main().catch((err: unknown) => {
-  veredito(false, {
+  verdict(false, {
     etapa: "excecao-na-sonda",
     motivo: err instanceof Error ? err.message : String(err),
-    linhas,
+    linhas: rows,
   });
 });

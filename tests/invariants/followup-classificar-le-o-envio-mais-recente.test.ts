@@ -1,4 +1,4 @@
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
@@ -32,29 +32,29 @@ afterAll(async () => {
 });
 
 const WORKER = "classificar-envio-recente";
-const CARENCIA_MS = 24 * 60 * 60 * 1000;
-const ENVIO = "Oi! Posso te mandar o link do plano?";
-const SEGUNDO_ENVIO = "Tudo bem! E se eu te mandar uma proposta com desconto?";
-const RECUSA = "agora não, obrigado";
+const GRACE_MS = 24 * 60 * 60 * 1000;
+const SEND = "Oi! Posso te mandar o link do plano?";
+const SECOND_SEND = "Tudo bem! E se eu te mandar uma proposta com desconto?";
+const REFUSAL = "agora não, obrigado";
 const log: Logger = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
 const P = { x: 0, y: 0 };
-const classificar = (id: string, label: string) => ({
+const sort = (id: string, label: string) => ({
   id,
   type: "ai_classify" as const,
   label,
   position: P,
-  config: { classes: ["quer", "não quer"], grace_timeout_ms: CARENCIA_MS, target: "last_reply" as const },
+  config: { classes: ["quer", "não quer"], grace_timeout_ms: GRACE_MS, target: "last_reply" as const },
 });
 
-/** Oferta → classifica; "não quer" → 2ª oferta → classifica de novo. */
-const GRAFO: FlowGraph = {
+
+const GRAPH: FlowGraph = {
   nodes: [
     { id: "t1", type: "trigger", label: "Start", position: P, config: {} },
-    { id: "a1", type: "action", label: "Oferta", position: P, config: { mode: "text", body: ENVIO } },
-    classificar("c1", "Classify reply"),
-    { id: "a2", type: "action", label: "Segunda oferta", position: P, config: { mode: "text", body: SEGUNDO_ENVIO } },
-    classificar("c2", "Classificar de novo"),
+    { id: "a1", type: "action", label: "Oferta", position: P, config: { mode: "text", body: SEND } },
+    sort("c1", "Classify reply"),
+    { id: "a2", type: "action", label: "Segunda oferta", position: P, config: { mode: "text", body: SECOND_SEND } },
+    sort("c2", "Classificar de novo"),
     { id: "e_quer", type: "end", label: "Quer", position: P, config: { outcome: "converted" } },
     { id: "e_nao", type: "end", label: "Desiste", position: P, config: { outcome: "exhausted" } },
     { id: "e_sem", type: "end", label: "No response", position: P, config: { outcome: "exhausted" } },
@@ -75,14 +75,14 @@ const GRAFO: FlowGraph = {
   ],
 };
 
-// ---- o modelo dublê: registra o que recebeu e responde a classe da vez ----
 
-let promptsAoModelo: string[] = [];
-let classeDoDuble = "não quer";
+
+let promptsToTemplate: string[] = [];
+let classOfDouble = "não quer";
 const registry = createFakeRegistry((async (options: { prompt: unknown }) => {
-  promptsAoModelo.push(JSON.stringify(options.prompt));
+  promptsToTemplate.push(JSON.stringify(options.prompt));
   return {
-    content: [{ type: "text" as const, text: JSON.stringify({ class: classeDoDuble }) }],
+    content: [{ type: "text" as const, text: JSON.stringify({ class: classOfDouble }) }],
     finishReason: { unified: "stop" as const, raw: undefined },
     usage: {
       inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
@@ -118,9 +118,9 @@ const turnDeps: FollowupTurnDeps = {
 };
 const handler = createFollowupTurnHandler(turnDeps);
 
-// ---- a fila e o motor como produção ----
 
-async function enfileirarComoProducao(job: FollowupJobRequest): Promise<void> {
+
+async function enfileirarProduction(job: FollowupJobRequest): Promise<void> {
   await pool.query(
     `insert into job_queue (organization_id, contact_id, kind, payload) values ($1, $2, 'followup_turn', $3)`,
     [job.organization_id, job.contact_id, job.payload],
@@ -130,7 +130,7 @@ async function enfileirarComoProducao(job: FollowupJobRequest): Promise<void> {
 const tickDeps: TickDeps = {
   db: createPgAdminClient(pool),
   clock: relogioAncoradoNoBanco(),
-  enqueueJob: enfileirarComoProducao,
+  enqueueJob: enfileirarProduction,
 };
 
 async function tick(): Promise<void> {
@@ -138,7 +138,7 @@ async function tick(): Promise<void> {
   expect(r.failed, "o tick falhou num enrollment — ver last_error").toBe(0);
 }
 
-async function vencerAgora(enrollmentId: string): Promise<void> {
+async function winNow(enrollmentId: string): Promise<void> {
   await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
     enrollmentId,
   ]);
@@ -149,7 +149,7 @@ async function enrollment(id: string): Promise<{ current_node_id: string; status
   return rows[0];
 }
 
-async function eventos(id: string): Promise<{ node_id: string; event_type: string; payload: Record<string, unknown> }[]> {
+async function events(id: string): Promise<{ node_id: string; event_type: string; payload: Record<string, unknown> }[]> {
   const { rows } = await pool.query(
     `select node_id, event_type, payload from followup_enrollment_events where enrollment_id = $1 order by created_at, id`,
     [id],
@@ -157,7 +157,7 @@ async function eventos(id: string): Promise<{ node_id: string; event_type: strin
   return rows;
 }
 
-async function jobsPendentes(enrollmentId: string): Promise<{ id: string; payload: Record<string, unknown> }[]> {
+async function jobsPending(enrollmentId: string): Promise<{ id: string; payload: Record<string, unknown> }[]> {
   const { rows } = await pool.query(
     `select id, payload from job_queue
       where kind = 'followup_turn' and status = 'pending' and payload->>'followup_enrollment_id' = $1
@@ -173,10 +173,10 @@ async function reivindicar(jobId: string) {
   return job!;
 }
 
-/** Roda pelo HANDLER REAL todo `followup_turn` pendente deste enrollment. */
-async function rodarJobsDoFluxo(enrollmentId: string): Promise<number> {
-  const pendentes = await jobsPendentes(enrollmentId);
-  for (const p of pendentes) {
+
+async function runJobsOfFlow(enrollmentId: string): Promise<number> {
+  const pending = await jobsPending(enrollmentId);
+  for (const p of pending) {
     const job = await reivindicar(p.id);
     try {
       await handler(job, pool, { workerId: WORKER });
@@ -186,10 +186,10 @@ async function rodarJobsDoFluxo(enrollmentId: string): Promise<number> {
       throw err;
     }
   }
-  return pendentes.length;
+  return pending.length;
 }
 
-interface Cenario {
+interface Scenario {
   org: string;
   contato: string;
   conversa: string;
@@ -197,7 +197,7 @@ interface Cenario {
   enrollmentId: string;
 }
 
-async function mensagem(c: Cenario, direcao: "inbound" | "outbound", texto: string, haSegundos: number): Promise<void> {
+async function message(c: Scenario, direction: "inbound" | "outbound", text: string, agoSeconds: number): Promise<void> {
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, body, sent_via, sent_at)
@@ -208,30 +208,30 @@ async function mensagem(c: Cenario, direcao: "inbound" | "outbound", texto: stri
       c.conversa,
       c.sessao,
       c.contato,
-      direcao,
-      direcao === "inbound" ? "delivered" : "sent",
-      texto,
-      direcao === "inbound" ? "external_device" : "ai",
-      haSegundos,
+      direction,
+      direction === "inbound" ? "delivered" : "sent",
+      text,
+      direction === "inbound" ? "external_device" : "ai",
+      agoSeconds,
     ],
   );
 }
 
-/** Folga entre mensagens: o contexto do handler trunca `sent_at` no segundo. */
-const umPouco = () => new Promise((r) => setTimeout(r, 1100));
 
-async function enviar(c: Cenario, nodeId: string, texto: string, haSegundos: number): Promise<void> {
-  await vencerAgora(c.enrollmentId);
+const oneLittle = () => new Promise((r) => setTimeout(r, 1100));
+
+async function send(c: Scenario, nodeId: string, text: string, agoSeconds: number): Promise<void> {
+  await winNow(c.enrollmentId);
   await tick();
-  const [envio] = await jobsPendentes(c.enrollmentId);
-  expect(envio?.payload).toMatchObject({ node_id: nodeId, purpose: "send_message", fixed_body: texto });
-  const job = await reivindicar(envio!.id);
-  await mensagem(c, "outbound", texto, haSegundos);
+  const [sendLocal] = await jobsPending(c.enrollmentId);
+  expect(sendLocal?.payload).toMatchObject({ node_id: nodeId, purpose: "send_message", fixed_body: text });
+  const job = await reivindicar(sendLocal!.id);
+  await message(c, "outbound", text, agoSeconds);
   await completeTurnForEnrollment(createPgAdminClient(pool), c.org, c.enrollmentId, nodeId, { kind: "sent" }, undefined, job.id, claimOfJob(job));
   await completeJob(pool, job.id, WORKER);
 }
 
-async function cenario(): Promise<Cenario> {
+async function scenario(): Promise<Scenario> {
   const org = randomUUID();
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2, 'Classificar Recente', 'Classificar Recente')`,
@@ -241,27 +241,27 @@ async function cenario(): Promise<Cenario> {
     `insert into contacts (organization_id, name, phone_number) values ($1, 'Lead', '+5511900001748') returning id`,
     [org],
   );
-  const contato = ct[0]!.id;
-  const origem = await criarOrigemDeFollowup(pool, org, contato);
+  const contact = ct[0]!.id;
+  const origin = await createOrigemDeFollowup(pool, org, contact);
   const { rows: cv } = await pool.query<{ channel_session_id: string }>(
     `select channel_session_id from conversations where id = $1`,
-    [origem.conversation_id],
+    [origin.conversation_id],
   );
   await pool.query(`update conversations set service_started_at = now() - interval '1 hour' where id = $1`, [
-    origem.conversation_id,
+    origin.conversation_id,
   ]);
-  const parcial = { org, contato, conversa: origem.conversation_id, sessao: cv[0]!.channel_session_id };
-  await mensagem({ ...parcial, enrollmentId: "" }, "inbound", "oi, queria saber do plano", 50 * 60);
-  const boundary = await criarOrigemDeFollowup(pool, org, contato);
+  const partial = { org, contato: contact, conversa: origin.conversation_id, sessao: cv[0]!.channel_session_id };
+  await message({ ...partial, enrollmentId: "" }, "inbound", "oi, queria saber do plano", 50 * 60);
+  const boundary = await createOrigemDeFollowup(pool, org, contact);
 
-  const { rows: ver } = await pool.query<{ id: string }>(
+  const { rows: see } = await pool.query<{ id: string }>(
     `insert into followup_flow_versions (organization_id, graph) values ($1, $2) returning id`,
-    [org, JSON.stringify(GRAFO)],
+    [org, JSON.stringify(GRAPH)],
   );
   const { rows: ptr } = await pool.query<{ id: string }>(
     `insert into followup_flow_pointers (organization_id, name, status, active_version_id)
      values ($1, 'Oferta e insistência', 'active', $2) returning id`,
-    [org, ver[0]!.id],
+    [org, see[0]!.id],
   );
   const { rows: en } = await pool.query<{ id: string }>(
     `insert into followup_enrollments
@@ -269,37 +269,37 @@ async function cenario(): Promise<Cenario> {
         steps_taken, conversation_id, service_boundary)
      values ($1, $2, $3, $4, 't1', 'active', now() - interval '1 second', 0, $5, $6::jsonb)
      returning id`,
-    [org, ptr[0]!.id, ver[0]!.id, contato, boundary.conversation_id, JSON.stringify(boundary)],
+    [org, ptr[0]!.id, see[0]!.id, contact, boundary.conversation_id, JSON.stringify(boundary)],
   );
-  const c: Cenario = { ...parcial, enrollmentId: en[0]!.id };
+  const c: Scenario = { ...partial, enrollmentId: en[0]!.id };
 
-  await tick(); // trigger → a1
+  await tick();
   expect((await enrollment(c.enrollmentId)).current_node_id).toBe("a1");
-  await enviar(c, "a1", ENVIO, 60);
+  await send(c, "a1", SEND, 60);
   expect((await enrollment(c.enrollmentId)).current_node_id).toBe("c1");
-  await vencerAgora(c.enrollmentId);
-  await tick(); // 1ª entrada no 1º classificar
+  await winNow(c.enrollmentId);
+  await tick();
   expect(await enrollment(c.enrollmentId)).toMatchObject({ current_node_id: "c1", status: "waiting_reply" });
   return c;
 }
 
-async function ateOSegundoClassificar(respostaASegunda?: string): Promise<Cenario> {
-  const c = await cenario();
-  await mensagem(c, "inbound", RECUSA, 0);
-  expect(await rodarJobsDoFluxo(c.enrollmentId)).toBe(1);
+async function untilSecondSort(responseSecond?: string): Promise<Scenario> {
+  const c = await scenario();
+  await message(c, "inbound", REFUSAL, 0);
+  expect(await runJobsOfFlow(c.enrollmentId)).toBe(1);
   expect((await enrollment(c.enrollmentId)).current_node_id).toBe("a2");
-  expect(promptsAoModelo).toHaveLength(1);
-  expect(promptsAoModelo[0]).toContain(RECUSA);
+  expect(promptsToTemplate).toHaveLength(1);
+  expect(promptsToTemplate[0]).toContain(REFUSAL);
 
-  await umPouco();
-  await enviar(c, "a2", SEGUNDO_ENVIO, 0);
+  await oneLittle();
+  await send(c, "a2", SECOND_SEND, 0);
   expect((await enrollment(c.enrollmentId)).current_node_id).toBe("c2");
-  if (respostaASegunda !== undefined) {
-    await umPouco();
-    await mensagem(c, "inbound", respostaASegunda, 0);
+  if (responseSecond !== undefined) {
+    await oneLittle();
+    await message(c, "inbound", responseSecond, 0);
   }
-  await vencerAgora(c.enrollmentId);
-  await tick(); // 1ª entrada no 2º classificar
+  await winNow(c.enrollmentId);
+  await tick();
   expect(await enrollment(c.enrollmentId)).toMatchObject({ current_node_id: "c2", status: "waiting_reply" });
   return c;
 }
@@ -307,46 +307,46 @@ async function ateOSegundoClassificar(respostaASegunda?: string): Promise<Cenari
 beforeEach(async () => {
   await isolarFixtureDeFollowup(pool);
   await pool.query(`delete from job_queue where kind = 'followup_turn'`);
-  promptsAoModelo = [];
-  classeDoDuble = "não quer";
+  promptsToTemplate = [];
+  classOfDouble = "não quer";
 });
 
-describe("o grafo do teste é o que o construtor publica", () => {
-  it("passa no schema e no validador de publish de produção", () => {
-    flowGraphSchema.parse(GRAFO);
-    expect(validateFlowForPublish(GRAFO)).toEqual({ ok: true });
+describe("the test graph is what the constructor publishes", () => {
+  it("passes schema and production publish validator", () => {
+    flowGraphSchema.parse(GRAPH);
+    expect(validateFlowForPublish(GRAPH)).toEqual({ ok: true });
   });
 });
 
-describe("o 2º classificar lê a resposta ao 2º envio, nunca a resposta ao 1º", () => {
-  it("sem resposta à 2ª oferta: o 2º classificar ESPERA — a recusa à 1ª não é classificada de novo", async () => {
-    const c = await ateOSegundoClassificar();
+describe("the 2nd ranker reads the response to the 2nd submission, never the response to the 1st", () => {
+  it("no response to the 2nd offer: the 2nd class WAIT — the refusal to the 1st is not classified again", async () => {
+    const c = await untilSecondSort();
 
-    expect(await rodarJobsDoFluxo(c.enrollmentId)).toBe(1);
+    expect(await runJobsOfFlow(c.enrollmentId)).toBe(1);
 
     expect(await enrollment(c.enrollmentId)).toMatchObject({ current_node_id: "c2", status: "waiting_reply", last_error: null });
-    expect(promptsAoModelo, "o 2º classificar chamou o modelo com uma resposta que não era à 2ª oferta").toHaveLength(1);
-    const noSegundo = (await eventos(c.enrollmentId)).filter((e) => e.node_id === "c2");
-    expect(noSegundo.map((e) => e.event_type)).toEqual(["classify_enqueued", "classify_waiting"]);
+    expect(promptsToTemplate, "o 2º classificar chamou o modelo com uma resposta que não era à 2ª oferta").toHaveLength(1);
+    const inSecond = (await events(c.enrollmentId)).filter((e) => e.node_id === "c2");
+    expect(inSecond.map((e) => e.event_type)).toEqual(["classify_enqueued", "classify_waiting"]);
 
-    // E a espera termina como toda espera: pela carência, com o desfecho gravado.
-    await vencerAgora(c.enrollmentId);
+
+    await winNow(c.enrollmentId);
     await tick();
     expect((await enrollment(c.enrollmentId)).current_node_id).toBe("e_sem");
-    const saida = (await eventos(c.enrollmentId)).filter((e) => e.node_id === "c2" && e.event_type === "node_advanced");
-    expect(saida.map((e) => e.payload)).toEqual([{ next_node_id: "e_sem", class: "no_reply" }]);
-    expect(promptsAoModelo).toHaveLength(1);
+    const output = (await events(c.enrollmentId)).filter((e) => e.node_id === "c2" && e.event_type === "node_advanced");
+    expect(output.map((e) => e.payload)).toEqual([{ next_node_id: "e_sem", class: "no_reply" }]);
+    expect(promptsToTemplate).toHaveLength(1);
   });
 
-  it("controle: COM resposta à 2ª oferta, o 2º classificar lê a resposta NOVA e sai pela classe dela", async () => {
-    const c = await ateOSegundoClassificar("pode ser, me manda a proposta");
-    classeDoDuble = "quer";
+  it("control: WITH response to the 2nd offer, the 2nd classifier reads the NEW response and leaves her class", async () => {
+    const c = await untilSecondSort("pode ser, me manda a proposta");
+    classOfDouble = "quer";
 
-    expect(await rodarJobsDoFluxo(c.enrollmentId)).toBe(1);
+    expect(await runJobsOfFlow(c.enrollmentId)).toBe(1);
 
     expect((await enrollment(c.enrollmentId)).current_node_id).toBe("e_quer");
-    expect(promptsAoModelo).toHaveLength(2);
-    expect(promptsAoModelo[1]).toContain("pode ser, me manda a proposta");
-    expect(promptsAoModelo[1]).not.toContain(RECUSA);
+    expect(promptsToTemplate).toHaveLength(2);
+    expect(promptsToTemplate[1]).toContain("pode ser, me manda a proposta");
+    expect(promptsToTemplate[1]).not.toContain(REFUSAL);
   });
 });

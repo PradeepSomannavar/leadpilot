@@ -12,48 +12,48 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const USUARIO = "33333333-3333-4333-8333-333333333333";
+const USER = "33333333-3333-4333-8333-333333333333";
 const ID = "22222222-2222-4222-8222-222222222222";
-const ACEITE = { em: "2026-09-01T12:00:00.000Z", por: USUARIO };
+const ACCEPT = { em: "2026-09-01T12:00:00.000Z", por: USER };
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface Estado {
+interface State {
   provider: string;
-  settings: Linha;
-  /** As credenciais do Jev que sobram depois da exclusão. */
-  restantes: Linha[];
+  settings: Row;
+
+  restantes: Row[];
   tabelasLidas: string[];
-  escritasEmOrg: Array<{ eq: Array<[string, unknown]>; settings: Linha }>;
+  escritasEmOrg: Array<{ eq: Array<[string, unknown]>; settings: Row }>;
 }
 
-let estado: Estado;
+let state: State;
 
 function fakeAdmin() {
   return {
-    from(tabela: string) {
-      estado.tabelasLidas.push(tabela);
+    from(table: string) {
+      state.tabelasLidas.push(table);
       let op: "select" | "update" | "delete" = "select";
-      let patch: Linha | null = null;
+      let patch: Row | null = null;
       const eq: Array<[string, unknown]> = [];
-      const lista = () => {
-        if (tabela === "ai_provider_credentials" && op === "select") {
-          // Aplica os filtros de igualdade: sem isto, a chave de OUTRA
-          // organização contaria como "sobra outra chave" sem ninguém ver.
+      const list = () => {
+        if (table === "ai_provider_credentials" && op === "select") {
+
+
           return {
-            data: estado.restantes.filter((l) => eq.every(([col, v]) => l[col] === v)),
+            data: state.restantes.filter((l) => eq.every(([col, v]) => l[col] === v)),
             error: null,
           };
         }
-        return { data: tabela === "ai_agent_versions" ? [] : null, error: null };
+        return { data: table === "ai_agent_versions" ? [] : null, error: null };
       };
       const chain = {
         select: () => chain,
-        eq: (coluna: string, valor: unknown) => {
-          eq.push([coluna, valor]);
+        eq: (column: string, value: unknown) => {
+          eq.push([column, value]);
           return chain;
         },
-        update: (p: Linha) => {
+        update: (p: Row) => {
           op = "update";
           patch = p;
           return chain;
@@ -63,28 +63,28 @@ function fakeAdmin() {
           return chain;
         },
         maybeSingle: async () => {
-          if (tabela === "ai_provider_credentials") {
+          if (table === "ai_provider_credentials") {
             return {
-              data: { id: ID, organization_id: ORG, provider: estado.provider, label: "Jev", api_key_last4: "wxyz" },
+              data: { id: ID, organization_id: ORG, provider: state.provider, label: "Jev", api_key_last4: "wxyz" },
               error: null,
             };
           }
-          expect(tabela).toBe("organizations");
+          expect(table).toBe("organizations");
           if (op === "update" && patch) {
-            estado.settings = patch.settings as Linha;
-            estado.escritasEmOrg.push({ eq, settings: estado.settings });
+            state.settings = patch.settings as Row;
+            state.escritasEmOrg.push({ eq, settings: state.settings });
           }
-          return { data: { settings: estado.settings }, error: null };
+          return { data: { settings: state.settings }, error: null };
         },
-        then: (ok: (r: unknown) => unknown, erro?: (e: unknown) => unknown) =>
-          Promise.resolve(lista()).then(ok, erro),
+        then: (ok: (r: unknown) => unknown, error?: (e: unknown) => unknown) =>
+          Promise.resolve(list()).then(ok, error),
       };
       return chain;
     },
   };
 }
 
-function chaveDoJev(over: Linha = {}): Linha {
+function keyJev(over: Row = {}): Row {
   return {
     organization_id: ORG,
     provider: "typesafe",
@@ -95,23 +95,23 @@ function chaveDoJev(over: Linha = {}): Linha {
   };
 }
 
-async function excluir() {
-  const res = await DELETE(
+async function deleteValue() {
+  const response = await DELETE(
     new NextRequest(`http://localhost/api/v1/ai/credentials/${ID}`, { method: "DELETE" }),
     { params: Promise.resolve({ id: ID }) },
   );
-  return { status: res.status, corpo: await res.json() };
+  return { status: response.status, corpo: await response.json() };
 }
 
-const acoesAuditadas = () => vi.mocked(audit).mock.calls.map(([a]) => a.action);
+const actionsAuditadas = () => vi.mocked(audit).mock.calls.map(([a]) => a.action);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  estado = {
+  state = {
     provider: "typesafe",
     settings: {
       branding: { app_name: "Store" },
-      jev: { ligado: true, modo: "decide", aceite: ACEITE },
+      jev: { ligado: true, modo: "decide", aceite: ACCEPT },
     },
     restantes: [],
     tabelasLidas: [],
@@ -120,97 +120,97 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: ORG, role: "admin", name: "Org" },
-    user: { id: USUARIO, idioma: "en" },
+    user: { id: USER, idioma: "en" },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(createAdminClient).mockReturnValue(
     fakeAdmin() as unknown as ReturnType<typeof createAdminClient>,
   );
 });
 
-describe("DELETE /api/v1/ai/credentials/:id — a chave do Jev", () => {
-  it("a última chave apta desliga o Jev, na organização da sessão, e audita o desligamento", async () => {
-    const { status, corpo } = await excluir();
+describe("DELETE /api/v1/ai/credentials/:id — Jev's key", () => {
+  it("the last fit key shuts down Jev, in the session organization, and audits the shutdown", async () => {
+    const { status, corpo: body } = await deleteValue();
 
     expect(status).toBe(200);
-    expect(corpo.data).toMatchObject({ id: ID, deleted: true, jev_desligado: true });
+    expect(body.data).toMatchObject({ id: ID, deleted: true, jev_desligado: true });
 
-    expect(estado.escritasEmOrg).toHaveLength(1);
-    expect(estado.escritasEmOrg[0]?.eq).toContainEqual(["id", ORG]);
-    expect(estado.settings.jev).toMatchObject({ ligado: false, modo: "decide", aceite: ACEITE });
-    // `settings` é compartilhado: o resto da organização fica como estava.
-    expect(estado.settings.branding).toEqual({ app_name: "Store" });
+    expect(state.escritasEmOrg).toHaveLength(1);
+    expect(state.escritasEmOrg[0]?.eq).toContainEqual(["id", ORG]);
+    expect(state.settings.jev).toMatchObject({ ligado: false, modo: "decide", aceite: ACCEPT });
 
-    expect(acoesAuditadas()).toEqual(["ai.credential_deleted", "ai.jev.desligado"]);
+    expect(state.settings.branding).toEqual({ app_name: "Store" });
+
+    expect(actionsAuditadas()).toEqual(["ai.credential_deleted", "ai.jev.desligado"]);
     expect(audit).toHaveBeenLastCalledWith(
       expect.objectContaining({
         action: "ai.jev.desligado",
         organizationId: ORG,
-        actorUserId: USUARIO,
+        actorUserId: USER,
         metadata: expect.objectContaining({ motivo: "chave_excluida" }),
       }),
     );
   });
 
-  it("sobra só chave NÃO validada: ela não sai para a rede, então o Jev desliga igual", async () => {
-    estado.restantes = [chaveDoJev({ validated_at: null })];
-    const { corpo } = await excluir();
-    expect(corpo.data.jev_desligado).toBe(true);
-    expect(estado.settings.jev).toMatchObject({ ligado: false });
+  it("All that's left is an UNvalidated key: it doesn't go out to the network, so Jev turns it off the same way", async () => {
+    state.restantes = [keyJev({ validated_at: null })];
+    const { corpo: body } = await deleteValue();
+    expect(body.data.jev_desligado).toBe(true);
+    expect(state.settings.jev).toMatchObject({ ligado: false });
   });
 
-  it("sobra outra chave validada: o Jev segue ligado, sem escrita e sem auditoria dele", async () => {
-    estado.restantes = [chaveDoJev()];
-    const { status, corpo } = await excluir();
+  it("there is another validated key left: Jev is still connected, without writing and without auditing him", async () => {
+    state.restantes = [keyJev()];
+    const { status, corpo: body } = await deleteValue();
     expect(status).toBe(200);
-    expect(corpo.data.jev_desligado).toBe(false);
-    expect(estado.escritasEmOrg).toEqual([]);
-    expect(acoesAuditadas()).toEqual(["ai.credential_deleted"]);
+    expect(body.data.jev_desligado).toBe(false);
+    expect(state.escritasEmOrg).toEqual([]);
+    expect(actionsAuditadas()).toEqual(["ai.credential_deleted"]);
   });
 
-  it("a chave validada de OUTRA organização não segura o Jev desta ligado", async () => {
-    // Cliente admin passa por cima da RLS: o filtro de organização é a única
-    // cerca entre "sobrou chave" e "sobrou chave de outra empresa".
-    estado.restantes = [chaveDoJev({ organization_id: "99999999-9999-4999-8999-999999999999" })];
-    const { corpo } = await excluir();
-    expect(corpo.data.jev_desligado).toBe(true);
-    expect(estado.settings.jev).toMatchObject({ ligado: false });
+  it("the validated key from ANOTHER organization does not secure Jev from this connection", async () => {
+
+
+    state.restantes = [keyJev({ organization_id: "99999999-9999-4999-8999-999999999999" })];
+    const { corpo: body } = await deleteValue();
+    expect(body.data.jev_desligado).toBe(true);
+    expect(state.settings.jev).toMatchObject({ ligado: false });
   });
 
-  it("o Jev já desligado: nada a desligar", async () => {
-    estado.settings = { jev: { ligado: false, modo: "observacao", aceite: ACEITE } };
-    const { corpo } = await excluir();
-    expect(corpo.data.jev_desligado).toBe(false);
-    expect(estado.escritasEmOrg).toEqual([]);
-    expect(acoesAuditadas()).toEqual(["ai.credential_deleted"]);
+  it("Jev already disconnected: nothing to disconnect", async () => {
+    state.settings = { jev: { ligado: false, modo: "observacao", aceite: ACCEPT } };
+    const { corpo: body } = await deleteValue();
+    expect(body.data.jev_desligado).toBe(false);
+    expect(state.escritasEmOrg).toEqual([]);
+    expect(actionsAuditadas()).toEqual(["ai.credential_deleted"]);
   });
 
-  it("controle: chave de quem conversa nem olha o interruptor do Jev", async () => {
-    estado.provider = "anthropic";
-    const { corpo } = await excluir();
-    expect(corpo.data.jev_desligado).toBe(false);
-    expect(estado.tabelasLidas).not.toContain("organizations");
-    expect(acoesAuditadas()).toEqual(["ai.credential_deleted"]);
+  it("control: key whoever talks doesn't even look at Jev's switch", async () => {
+    state.provider = "anthropic";
+    const { corpo: body } = await deleteValue();
+    expect(body.data.jev_desligado).toBe(false);
+    expect(state.tabelasLidas).not.toContain("organizations");
+    expect(actionsAuditadas()).toEqual(["ai.credential_deleted"]);
   });
 });
 
-describe("DELETE — com o Jev respondendo pela OpenRouter (#2964)", () => {
+describe("DELETE — with Jev responding via OpenRouter (#2964)", () => {
   beforeEach(() => {
-    estado.settings = { jev: { ligado: true, modo: "decide", aceite: ACEITE, origem: "openrouter" } };
+    state.settings = { jev: { ligado: true, modo: "decide", aceite: ACCEPT, origem: "openrouter" } };
   });
 
-  it("excluir a chave TypeSafe velha NÃO desliga o Jev que responde pela credencial OpenRouter", async () => {
-    estado.provider = "typesafe";
-    estado.restantes = [chaveDoJev({ provider: "openrouter" })];
-    const { corpo } = await excluir();
-    expect(corpo.data.jev_desligado).toBe(false);
-    expect(estado.settings.jev).toMatchObject({ ligado: true });
+  it("deleting the old TypeSafe key does NOT turn off Jev that responds to the OpenRouter credential", async () => {
+    state.provider = "typesafe";
+    state.restantes = [keyJev({ provider: "openrouter" })];
+    const { corpo: body } = await deleteValue();
+    expect(body.data.jev_desligado).toBe(false);
+    expect(state.settings.jev).toMatchObject({ ligado: true });
   });
 
-  it("excluir a ÚLTIMA credencial OpenRouter desliga o Jev que respondia por ela", async () => {
-    estado.provider = "openrouter";
-    estado.restantes = [];
-    const { corpo } = await excluir();
-    expect(corpo.data.jev_desligado).toBe(true);
-    expect(estado.settings.jev).toMatchObject({ ligado: false });
+  it("deleting the LAST OpenRouter credential shuts down the Jev that responded to it", async () => {
+    state.provider = "openrouter";
+    state.restantes = [];
+    const { corpo: body } = await deleteValue();
+    expect(body.data.jev_desligado).toBe(true);
+    expect(state.settings.jev).toMatchObject({ ligado: false });
   });
 });

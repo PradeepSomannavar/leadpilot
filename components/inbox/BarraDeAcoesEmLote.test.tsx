@@ -13,9 +13,9 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   }),
 }));
 
-const DESTINO = "user-destino-1";
+const DESTINATION = "user-destino-1";
 
-function mao() {
+function hand() {
   return {
     onFechar: vi.fn(),
     onArquivar: vi.fn(),
@@ -27,21 +27,21 @@ function mao() {
   };
 }
 
-describe("BarraDeAcoesEmLote", () => {
-  it("sem seleção, a barra não existe", () => {
+describe("Conversation batch action bar", () => {
+  it("Without a selection, the bar does not exist", () => {
     render(
       <BarraDeAcoesEmLote
         quantidade={0}
         pendente={false}
-        {...mao()}
+        {...hand()}
       />,
     );
     expect(screen.queryByTestId("barra-de-acoes-em-lote")).toBeNull();
   });
 
-  it("com 3 selecionadas, a barra aparece e Fechar delega", async () => {
+  it("With 3 selected, the bar appears and closing delegates", async () => {
     const user = userEvent.setup();
-    const h = mao();
+    const h = hand();
     render(<BarraDeAcoesEmLote quantidade={3} pendente={false} {...h} />);
 
     expect(screen.getByTestId("barra-de-acoes-em-lote")).toBeInTheDocument();
@@ -57,29 +57,27 @@ describe("BarraDeAcoesEmLote", () => {
     expect(h.onLimpar).toHaveBeenCalledTimes(1);
   });
 
-  it("com 1 selecionada, o texto é singular", () => {
-    render(<BarraDeAcoesEmLote quantidade={1} pendente={false} {...mao()} />);
+  it("With 1 selected, the text is singular", () => {
+    render(<BarraDeAcoesEmLote quantidade={1} pendente={false} {...hand()} />);
     expect(screen.getByText("1 conversation selected")).toBeInTheDocument();
   });
 
-  it("a contagem passa 4.5:1 sobre o fundo da barra nos dois temas", () => {
-    render(<BarraDeAcoesEmLote quantidade={3} pendente={false} {...mao()} />);
-    // Medido na prova do #2990 com `text-text-muted` sobre `bg-surface-elevated`:
-    // 4.44:1 no escuro, em texto de 12px — abaixo dos 4,5:1 da WCAG 1.4.3.
-    const barra = screen.getByTestId("barra-de-acoes-em-lote");
-    const fundo = tokenDaClasse(barra.className, "bg");
-    const frente = tokenDaClasse(screen.getByText("3 conversations selected").className, "text");
-    for (const tema of ["claro", "escuro"] as const) {
+  it("The count exceeds 4.5:1 against the bar background in both themes", () => {
+    render(<BarraDeAcoesEmLote quantidade={3} pendente={false} {...hand()} />);
+    const bar = screen.getByTestId("barra-de-acoes-em-lote");
+    const background = tokenDaClasse(bar.className, "bg");
+    const front = tokenDaClasse(screen.getByText("3 conversations selected").className, "text");
+    for (const theme of ["claro", "escuro"] as const) {
       expect(
-        contrasteNoTema(frente, fundo, tema),
-        `${frente} sobre ${fundo} no ${tema}`,
+        contrasteNoTema(front, background, theme),
+        `${front} sobre ${background} no ${theme}`,
       ).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it("as ações secundárias saem do Mais ações e delegam", async () => {
+  it("Secondary actions appear under more actions and delegate", async () => {
     const user = userEvent.setup();
-    const h = mao();
+    const h = hand();
     render(<BarraDeAcoesEmLote quantidade={2} pendente={false} {...h} />);
 
     await user.click(screen.getByRole("button", { name: "More actions" }));
@@ -95,30 +93,26 @@ describe("BarraDeAcoesEmLote", () => {
     expect(h.onDevolverAoAutomatico).toHaveBeenCalledTimes(1);
   });
 
-  it("transferir em lote escolhe o destino e devolve (to_user_id, reason)", async () => {
+  it("Batch transfer chooses a destination and returns (to_user_id, reason)", async () => {
     const user = userEvent.setup();
-    const h = mao();
+    const h = hand();
     render(<BarraDeAcoesEmLote quantidade={2} pendente={false} {...h} />);
 
     await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(screen.getByTestId("lote-transferir"));
 
-    // Sem destino, o confirmar fica desligado: transferir "para ninguém" não
-    // é ação, é rodada de erro 422 depois.
-    const confirmar = screen.getByTestId("lote-transferir-confirmar");
-    expect(confirmar).toBeDisabled();
+    const confirm = screen.getByTestId("lote-transferir-confirmar");
+    expect(confirm).toBeDisabled();
 
-    // O gatilho do Select abre por teclado (Enter) — o caminho que funciona
-    // sem PointerEvent, que o jsdom não implementa.
-    const gatilho = screen.getByRole("combobox");
-    gatilho.focus();
-    fireEvent.keyDown(gatilho, { key: "Enter" });
+    const trigger = screen.getByRole("combobox");
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
     fireEvent.click(screen.getByRole("option", { name: "Bruno" }));
-    expect(confirmar).toBeEnabled();
+    expect(confirm).toBeEnabled();
 
     await user.type(screen.getByLabelText("Reason (optional)"), "plantão");
-    await user.click(confirmar);
+    await user.click(confirm);
 
-    expect(h.onTransferir).toHaveBeenCalledWith(DESTINO, "plantão");
+    expect(h.onTransferir).toHaveBeenCalledWith(DESTINATION, "plantão");
   });
 });

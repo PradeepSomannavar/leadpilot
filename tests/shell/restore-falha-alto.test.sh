@@ -1,30 +1,30 @@
 #!/usr/bin/env bash
-# Prova do `restore.sh` em dois bancos (issue #2120, reescrito pelo pedido do
-# mantenedor em 03/10):
+# Proof of `restore.sh` in two banks (issue
+# #2120, rewritten by maintainer's request in 03/10):
 #
 #   bash tests/shell/restore-falha-alto.test.sh
 #
-# O dump do backup.sh vem SEM --clean e traz os schemas internos (auth,
-# storage, realtime, vault) e extensões como pg_net. Por isso ele grita
-# "already exists" e "extension is not available" até num banco VAZIO — o que
-# era o problema medido: com `-v ON_ERROR_STOP=1 --single-transaction` o
-# restore morria em Supabase novo, Postgres 17 puro e database nova (rc=3,
-# 0 tabelas), e sem elas, nos dois primeiros, o mesmo dump entrou com rc=0 e
-# 110 tabelas.
+# The backup.sh dump comes WITHOUT --clean and brings the internal
+# schemas (auth, storage, realtime, vault) and extensions like pg_net.
+# That's why it screams "already exists" and "extension is not
+# available" even in an EMPTY database — which was the measured problem:
+# with `-v ON_ERROR_STOP=1 --single-transaction` the restore died in
+# Supabase new, Postgres pure 17 and new database (rc=3, 0 tables), and
+# without them, in the first two, the same dump came in with rc=0 and 110 tables.
 #
-# Duas provas, e elas são o par:
+# Two proofs, and they are the pair:
 #
-#  1. banco que JÁ tem o schema → paramos ANTES do psql, com mensagem própria,
-#     e o psql do restore nem é chamado (só a checagem da contagem).
-#  2. banco vazio (o caso que as flags quebravam) → o dublê emite os erros
-#     reais do dump, o psql SEGUE porque não há ON_ERROR_STOP, e o script
-#     sai 0 anunciando o ✓ — com a conferência do resultado fechando (as
-#     contagens dos COPY do dump batendo, #2381: a reescrita de 16/10 trocou
-#     o veredito dos erros impressos pela conferência). É esta prova que fica
-#     vermelha de volta se as flags voltarem.
+#  1. database that ALREADY has the schema → we stop BEFORE psql, with its own message,
+#     and the restore psql is not even called (just checking the count).
+#  2. empty seat (the case where the flags broke) → the test doubles makes the errors
+#     real values from the dump, psql FOLLOWS because there is no
+#     ON_ERROR_STOP, and the script exits 0 announcing the ✓ — with the
+#     result check closing (the COPY counts from the dump beating, #2381:
+#     the rewrite of 16/10 changed the verdict of the errors printed by
+#     the check). It is this test that turns red back if the flags return.
 #
-# Nada aqui toca a máquina de quem roda: `docker` é um dublê que registra o
-# que recebeu, e o dump é um .sql.gz de mentira com um CREATE TABLE dentro.
+# Nothing here touches the machine of whoever runs it: `docker` is a double that
+# records what it received, and the dump is a fake .sql.gz with a CREATE TABLE inside.
 set -uo pipefail
 unset COMPOSE_PROJECT_NAME SINGLE_SERVER PSQL_DOCKER_NETWORK REVERSE_PROXY
 
@@ -34,7 +34,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 FAILS=0
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 igual() { [ "$1" = "$2" ] || { printf '    esperado [%s], veio [%s]\n' "$2" "$1"; return 1; }; }
@@ -42,15 +42,15 @@ diferente() { [ "$1" != "$2" ] || { printf '    esperado diferente de [%s], veio
 contem() { grep -qF -- "$2" "$1" || { printf '    [%s] não está em %s\n' "$2" "$1"; return 1; }; }
 nao_contem() { ! grep -qF -- "$2" "$1" || { printf '    [%s] apareceu em %s\n' "$2" "$1"; return 1; }; }
 
-# ── Dublê de docker ──────────────────────────────────────────────────────────
-# Duas funções distintas, e é por isso que ele reproduz a medição:
-#   a) a checagem da contagem (query com pg_tables) devolve quantas tabelas o
-#      banco falso tem em public — 118 se existe schema, 0 se está vazio;
-#   b) o psql do restore LÊ o dump no stdin e emite os erros que o dump real
-#      dá também num banco vazio (schema "auth" already exists, extension
-#      "pg_net" is not available) mais o "already exists" da tabela do produto
-#      quando o banco já a tem. Só aí ON_ERROR_STOP=1 decalaria rc=3 — é a
-#      volta do bug, e o teste tem de pegá-la.
+# ── docker's test double ───────────────────────────── ─────────────────────────────
+# Two distinct functions, which is why it reproduces the measurement: a)
+#   checking the count (query with pg_tables) returns how many tables the
+#      fake database has in public — 118 if schema exists, 0 if it is empty; b)
+#   the restore psql READS the dump on stdin and emits the errors that the
+#      real dump gives also in an empty database (schema "auth" already exists,
+#      extension "pg_net" is not available) plus the "already exists" of the
+#      product table when the database already has it. Only then would
+#      ON_ERROR_STOP=1 trigger rc=3 — the bug has returned, and the test has to catch it.
 export DUBLE_LOG="$WORK/docker.log"
 mkdir -p "$WORK/bin"
 {
@@ -104,14 +104,14 @@ STUB
 chmod +x "$WORK/bin/docker"
 PATH="$WORK/bin:$PATH"
 
-# ── Projeto falso com o que o restore.sh exige ───────────────────────────────
+# ── False project with what restore.sh demands ───────────────────────────────
 PROJ="$WORK/projeto"
 mkdir -p "$PROJ/backups"
 : > "$PROJ/docker-compose.prod.yml"
 printf '%s\n' 'SUPABASE_DB_URL="postgresql://postgres:***@db.exemplo.supabase.co:5432/postgres"' \
   'NEXT_PUBLIC_SUPABASE_URL="https://exemplo.supabase.co"' > "$PROJ/.env"
-# O dump sem --clean: um CREATE TABLE que, num banco populado, é um "already
-# exists", mais um bloco COPY — é contra ele que a conferência do resultado mede.
+# The dump without --clean: a CREATE TABLE which, in a populated database, is a
+# "already exists", plus a COPY block — it is against this that the result check measures.
 { printf '%s\n' '-- dump do backup.sh (sem --clean)' \
   'CREATE TABLE public.contacts (' '  id uuid NOT NULL PRIMARY KEY' ');' \
   'COPY public.contacts (id) FROM stdin;' \
@@ -119,7 +119,7 @@ printf '%s\n' 'SUPABASE_DB_URL="postgresql://postgres:***@db.exemplo.supabase.co
   '\.'; } \
   | gzip > "$PROJ/backups/db-20261002-030000.sql.gz"
 
-rodar_restore() {  # rodar_restore <arquivo-de-saída> <DUBLE_BANCO_EXISTE> → rc
+rodar_restore() {  # rodar_restore <output-file> <DUBLE_BANCO_EXISTE> → rc
   local saida="$1" existe="${2:-0}" confirmacao="${3:-RESTAURAR}" rc=0
   ( cd "$PROJ" && printf '%s\n' "$confirmacao" \
       | DUBLE_BANCO_EXISTE="$existe" bash "$KIT_DIR/restore.sh" backups/db-20261002-030000.sql.gz \

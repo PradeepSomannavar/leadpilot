@@ -22,10 +22,6 @@ const DEFAULT_FIELD_MAP: Required<FieldMap> = {
   email: ["email", "e-mail", "mail"],
 };
 
-/**
- * Chaves que a PLATAFORMA do formulário põe no envio e que não são resposta de
- * ninguém.
- */
 export const CHAVES_DE_PLATAFORMA = new Set([
   "__refer",
   "__form_id",
@@ -40,10 +36,6 @@ export const CHAVES_DE_PLATAFORMA = new Set([
   "_jfb_current_render_states[]",
 ]);
 
-/**
- * As chaves com que uma PLATAFORMA DE ANÚNCIO marca o clique que trouxe a pessoa
- * (issue #2317).
- */
 export const CHAVES_DE_ANUNCIO: ReadonlySet<string> = new Set([
   "fbclid",
   "fbc",
@@ -62,16 +54,10 @@ export interface MappedLead {
   source_metadata: Record<string, string>;
 }
 
-/**
- * A chave é de anúncio? Normaliza a chave do payload (é o que os mapeadores
- * dedicados precisam chamar quando o identificador do campo deles é livre — o …
- */
-export function ehChaveDeAnuncio(chave: string): boolean {
-  return CHAVES_DE_ANUNCIO.has(chave.trim().toLowerCase());
+export function ehChaveDeAnuncio(keyLocal: string): boolean {
+  return CHAVES_DE_ANUNCIO.has(keyLocal.trim().toLowerCase());
 }
 
-// A regra mora em `lib/channels/phone-variants.ts`, que o componente de cliente
-// também importa (este módulo carrega `node:crypto`).
 export { normalizePhoneBR };
 
 function firstMatch(payload: Record<string, unknown>, aliases: string[]): { key: string; value: string } | null {
@@ -107,11 +93,9 @@ export function mapInboundPayload(
     if (consumed.has(key) || CHAVES_DE_PLATAFORMA.has(key)) continue;
     const str =
       typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : null;
-    if (str === null) continue; // objetos/arrays aninhados: descartados no v1
-    const chave = key.toLowerCase();
-    // As chaves de CAMPANHA — `utm_*` e as de anúncio reservadas — descrevem como
-    // a pessoa CHEGOU, não o que ela respondeu:
-    if (chave.startsWith("utm_") || CHAVES_DE_ANUNCIO.has(chave)) source_metadata[chave] = str;
+    if (str === null) continue;
+    const keyLocal2 = key.toLowerCase();
+    if (keyLocal2.startsWith("utm_") || CHAVES_DE_ANUNCIO.has(keyLocal2)) source_metadata[keyLocal2] = str;
     else custom_fields[key] = str;
   }
 
@@ -124,64 +108,53 @@ export function mapInboundPayload(
   };
 }
 
-/**
- * `fb.1.<instante em ms>.<clique>` — o `fbc` que o pixel da Meta escreve no
- * navegador quando o anúncio levou a uma página.
- */
-export function fbcAPartirDoFbclid(fbclid: string, capturadoEmMs: number): string {
-  return `fb.1.${capturadoEmMs}.${fbclid}`;
+export function fbcAPartirDoFbclid(fbclid: string, capturedInMs: number): string {
+  return `fb.1.${capturedInMs}.${fbclid}`;
 }
 
-/** String não-vazia de um valor de payload (string, número) ou null. */
-function chaveDeAnuncio(valor: unknown): string | null {
-  if (typeof valor === "string") return valor.trim() || null;
-  if (typeof valor === "number") return String(valor);
+function keyOfAd(valueLocal: unknown): string | null {
+  if (typeof valueLocal === "string") return valueLocal.trim() || null;
+  if (typeof valueLocal === "number") return String(valueLocal);
   return null;
 }
 
-/**
- * A atribuição de anúncio do webhook de entrada (issue #2317) — a MESMA gravação
- * do clique-pro-WhatsApp, a partir de outro transporte: o formulário.
- */
 export function extrairAtribuicaoDoInbound(
-  origens: Record<string, unknown>,
+  sources: Record<string, unknown>,
 ): AtribuicaoDeAnuncio | null {
-  const chaves: Record<string, string> = {};
-  for (const [key, value] of Object.entries(origens)) {
+  const keysLocal: Record<string, string> = {};
+  for (const [key, value] of Object.entries(sources)) {
     const k = key.trim().toLowerCase();
     if (!CHAVES_DE_ANUNCIO.has(k)) continue;
-    const v = chaveDeAnuncio(value);
-    if (v !== null) chaves[k] = v;
+    const v = keyOfAd(value);
+    if (v !== null) keysLocal[k] = v;
   }
 
-  const fbclid = chaves.fbclid ?? null;
-  const fbc = chaves.fbc ?? null;
-  const gclid = chaves.gclid ?? null;
-  const plataforma: PlataformaDeAnuncio | null =
+  const fbclid = keysLocal.fbclid ?? null;
+  const fbc = keysLocal.fbc ?? null;
+  const gclid = keysLocal.gclid ?? null;
+  const platform: PlataformaDeAnuncio | null =
     fbclid || fbc ? "meta_ads" : gclid ? "google_ads" : null;
-  if (!plataforma) return null;
+  if (!platform) return null;
 
-  const sourceId = plataforma === "meta_ads" ? (fbclid ?? fbc) : gclid;
+  const sourceId = platform === "meta_ads" ? (fbclid ?? fbc) : gclid;
   if (!sourceId) return null;
 
   return {
-    plataforma,
+    plataforma: platform,
     sourceId,
-    adId: chaves.ad_id ?? null,
+    adId: keysLocal.ad_id ?? null,
     titulo: null,
     corpo: null,
     sourceUrl: null,
-    // Na Meta, a identidade de quem chegou por PÁGINA é o par `fbc`/`fbp` (o
-    // cookie que o pixel escreveu), não o `ctwa_clid` do anúncio …
-    ...(plataforma === "meta_ads"
+    ...(platform === "meta_ads"
       ? {
           identidadeDoNavegador: {
             fbc: fbc ?? (fbclid ? fbcAPartirDoFbclid(fbclid, Date.now()) : null),
-            fbp: chaves.fbp ?? null,
+            fbp: keysLocal.fbp ?? null,
           },
         }
       : {}),
-    bruto: chaves,
+    bruto: keysLocal,
   };
 }
 

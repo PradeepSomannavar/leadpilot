@@ -1,53 +1,53 @@
 #!/usr/bin/env bash
-# Prova do #2381, na reescrita pedida pelo mantenedor em 16/10: quem decide o
-# restore é a CONFERÊNCIA DO RESULTADO, não a lista de erros tolerados.
+# Proof of #2381, in the rewrite requested by the maintainer in 16/10: who
+# decides the restore is the RESULT check, not the list of tolerated errors.
 #
 #   bash tests/shell/restore-sucesso-falso.test.sh
 #
-# O defeito original da issue: o psql roda SEM ON_ERROR_STOP, então ele devolve
-# rc=0 mesmo com 2.887 linhas `permission denied` — no single-server a conexão
-# da atualização (`postgres`) não é dona de auth/storage/realtime, e as linhas
-# do dump para esses schemas internos são recusadas até num restore que
-# funcionou —, e o `&&` de antes só via o rc do pipe. Resultado: banco vazio,
-# script verde.
+# The issue's original defect: psql runs WITHOUT ON_ERROR_STOP, so it returns
+# rc=0 even with 2.887 lines `permission denied` — on single-server the connection
+# of the update (`postgres`) does not own auth/storage/realtime, and the
+# dump lines for these internal schemas are rejected even in a restore that
+# it worked —, and the `&&` from before only saw the rc of the pipe. Result: empty database,
+# green script.
 #
-# O que o mantenedor mediu em 16/10, e que derrubou a PRIMEIRA correção (a
-# lista de erros tolerados): os erros INOFENSIVOS mudam com o papel e com a
-# versão do Postgres. No mesmo restore que voltou com as 189 tabelas de public,
-# o usuário em auth.users, a organização e a FK (07/10, `supabase/postgres`
-# 15.8 e 17.6, pela role supabase_admin), o psql imprime também
-# `multiple primary keys for table ... are not allowed` e `duplicate key value
-# violates unique constraint "schema_migrations_pkey"`. Com a lista decidindo,
-# aquele restore que FUNCIONOU terminava em die: falso negativo.
+# What the maintainer measured in 16/10, and which dropped the FIRST fix
+# (the list of tolerated errors): HARMLESS errors change with the role and
+# with the version of Postgres. In the same restore that returned with the
+# 189 public tables, the user in auth.users, the organization and the FK
+# (07/10, `supabase/postgres` 15.8 and 17.6, through the role supabase_admin),
+# psql also prints `multiple primary keys for table ... are not allowed` and
+# `duplicate key value violates unique constraint "schema_migrations_pkey"`.
+# With the list deciding, that restore that WORKED ended in die: false negative.
 #
-# Prova-se o desenho novo em cinco tempos:
+# The new design is tested in five steps:
 #
-#  1. erro de PERMISSÃO (o caso da issue) → rc ≠ 0, sem ✓, e o que a
-#     conferência acusa é o RESULTADO (tabela faltando), não o texto do erro;
-#  2. erro qualquer fora do que o dump explica, ou psql que sai ≠0 → idem;
-#  3. single-server → a conexão do restore é a MESMA da atualização
-#     (`url_do_restore` → `url_do_schema`: a string de `SUPABASE_DB_URL`, a
-#     conta `postgres`), e NÃO mais a de `supabase_admin` que esta suíte exigia
-#     antes. É o ajuste pedido pelo mantenedor em 22/10: o dump volta sem dono
-#     (`--no-owner`) e, restaurando pela conta errada, as tabelas e funções de
-#     `public` ficavam com o dono errado — a atualização seguinte não reaplicava
-#     o banco (2.714 `must be owner`, todos em objetos admin_*); pela conta da
-#     atualização, 0;
-#  4. o FALSO NEGATIVO: o dublê imprime a saída do supabase_admin 17.6 (a
-#     fixture `tests/shell/fixtures/restore-supabase-admin-17.6.txt`) e a
-#     conferência fecha → rc 0 e ✓. É este caso que cai se alguém voltar a
-#     decidir pelos erros tolerados;
-#  5. e o outro lado do item 4: a MESMA saída benigna, com a conferência
-#     acusando tabela faltando ou contagem menor → rc ≠ 0, sem ✓, com a
-#     tabela, o esperado e o obtido nomeados.
+#  1. PERMISSION error (the issue case) → rc ≠ 0, without ✓, and what the
+#     check accuses is the RESULT (missing table), not the error text;
+#  2. any error outside of what the dump explains, or psql that comes out ≠0 → ditto;
+#  3. single-server → the restore connection is the SAME as the update
+#     (`url_do_restore` → `url_do_schema`: the string of `SUPABASE_DB_URL`,
+#     the account `postgres`), and NO longer the one of `supabase_admin` that
+#     this suite required before. This is the adjustment requested by the
+#     maintainer in 22/10: the dump returns without an owner (`--no-owner`)
+#     and, restoring from the wrong account, the tables and functions of
+#     `public` had the wrong owner — the next update did not reapply the database
+#     (2.714 `must be owner`, all in admin_* objects); for the update account, 0;
+#  4. o FALSE NEGATIVE: the double prints the output of supabase_admin 17.6 (the
+#     fixture
+#     `tests/shell/fixtures/restore-supabase-admin-17.6.txt`) and the check closes → rc
+#     0 and ✓. This is the case that falls if someone decides again on tolerated errors;
+#  5. and the other side of item 4: the SAME benign output, with the check
+#     reporting missing table or lower count → rc ≠ 0,
+#     without ✓, with table, expected and obtained named.
 #
-# A fixture do item 4 foi escrita pelo formato que o mantenedor descreveu no
-# comentário do PR, a partir dos dois erros que ele mediu. A saída LITERAL do
-# psql dele (supabase_admin, 17.6) substitui a fixture linha a linha quando ele
-# mandar — é só trocar o conteúdo do arquivo.
+# The fixture for item 4 was written in the format that the maintainer described
+# in the PR comment, based on the two errors he measured. The LITERAL output of
+# his psql (supabase_admin, 17.6) replaces the fixture line by line when he
+# send it — just change the contents of the file.
 #
-# Nada aqui toca a máquina de quem roda: `docker` é um dublê que registra o
-# que recebe, e o dump é um .sql.gz de mentira com tabelas e blocos COPY.
+# Nothing here touches the machine of whoever runs it: `docker` is a double that
+# records what it receives, and the dump is a fake .sql.gz with tables and COPY blocks.
 set -uo pipefail
 unset COMPOSE_PROJECT_NAME PSQL_DOCKER_NETWORK REVERSE_PROXY SINGLE_SERVER
 
@@ -58,7 +58,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 FAILS=0
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 igual() { [ "$1" = "$2" ] || { printf '    esperado [%s], veio [%s]\n' "$2" "$1"; return 1; }; }
@@ -66,21 +66,21 @@ diferente() { [ "$1" != "$2" ] || { printf '    esperado diferente de [%s], veio
 contem() { grep -qF -- "$2" "$1" || { printf '    [%s] não está em %s\n' "$2" "$1"; return 1; }; }
 nao_contem() { ! grep -qF -- "$2" "$1" || { printf '    [%s] apareceu em %s\n' "$2" "$1"; return 1; }; }
 
-# ── Dublê de docker ──────────────────────────────────────────────────────────
-# O comportamento do psql do restore é escolhido por DUBLE_PSQL:
-#   permissao      → o log da issue (permission denied, rc 0 — é assim que o
-#                    psql sem ON_ERROR_STOP se comporta);
-#   erro           → erro qualquer que o dump não explica (syntax error);
-#   rc             → psql fatal (conexão/disco), sai ≠0;
-#   supabase_admin → a saída real de 17.6 pela role dona (a fixture);
-#   (default)      → os erros benignos reais de banco VAZIO (#2120), rc 0.
+# ── docker's test double ───────────────────────────── ─────────────────────────────
+# psql's restore behavior is chosen by DUBLE_PSQL: permission
+#   → the issue log (permission denied, rc 0 — this is how the
+#                    psql without ON_ERROR_STOP behaves);
+#   erro → any error unexplained by the dump (syntax error); rc →
+#   fatal psql error (connection/disk), exits ≠0; supabase_admin →
+#   actual output from 17.6 using the owning role (the fixture);
+#   (default) → actual benign errors for an EMPTY database (#2120), rc 0.
 #
-# A CONFERÊNCIA do resultado tem as duas consultas identificadas pelos
-# marcadores que o restore.sh põe no próprio SQL. É o dublê que responde por
-# elas: `benignos` e `supabase_admin` respondem um banco que TEM o que o dump
-# declara (a conferência fecha); os outros modos respondem um banco vazio (a
-# conferência acusa tudo faltando). DUBLE_CONF_TABELAS e DUBLE_CONF_LINHAS
-# trocam essas respostas — é o que mede a tabela faltando e a contagem menor.
+# The check of the result has the two queries identified by the markers that
+# restore.sh places in the SQL itself. It is the test doubles who responds for
+# them: `benignos` and `supabase_admin` respond to a database that HAS what the
+# dump declares (the check closes); the other modes respond to an empty database
+# (the check reports everything missing). DUBLE_CONF_TABELAS and DUBLE_CONF_LINHAS
+# exchange these answers — it's what measures the missing table and the smaller count.
 export DUBLE_LOG="$WORK/docker.log"
 export DUBLE_FIXTURE="$FIXTURE"
 mkdir -p "$WORK/bin"
@@ -154,9 +154,9 @@ STUB
 chmod +x "$WORK/bin/docker"
 PATH="$WORK/bin:$PATH"
 
-# ── Os projetos falsos, com o que o restore.sh exige ─────────────────────────
-# O dump declara duas tabelas: public.contacts com 2 linhas e auth.users com 1.
-# É contra as contagens destes COPY que a conferência mede.
+# ── The false projects, with what restore.sh demands ─────────────────────────
+# The dump declares two tables: public.contacts with 2 rows and
+# auth.users with 1. It is against these COPY counts that the check measures.
 dump() {
   { printf '%s\n' '-- dump do backup.sh (sem --clean)' \
     'CREATE TABLE public.contacts (' '  id uuid NOT NULL PRIMARY KEY' ');' \
@@ -169,10 +169,10 @@ dump() {
     '\.'; } | gzip > "$1"
 }
 
-# Single-server: a conta do restore passa a ser a MESMA da atualização
-# (`url_do_schema` → a string de `SUPABASE_DB_URL`), então o antigo caminho que
-# lia a senha do `.env` do Supabase e montava um `supabase_admin` não existe
-# mais — a senha crua do `.env` do Supabase não deve aparecer em URL nenhuma.
+# Single-server: the restore account becomes the SAME as the update
+# (`url_do_schema` → the `SUPABASE_DB_URL` string), so the old path that read
+# the `.env` password from Supabase and created a `supabase_admin` no longer
+# exists — the raw `.env` password from Supabase should not appear in any URL.
 PROJ="$WORK/projeto"
 mkdir -p "$PROJ/.runtime/supabase" "$PROJ/backups"
 : > "$PROJ/docker-compose.prod.yml"
@@ -183,8 +183,8 @@ printf '%s\n' 'SINGLE_SERVER="1"' \
 printf '%s\n' 'POSTGRES_PASSWORD=s3nh:@/a' > "$PROJ/.runtime/supabase/.env"
 dump "$PROJ/backups/db-20261004-030000.sql.gz"
 
-# Supabase GERENCIADO (nuvem): o operador não tem — e não pode ter — uma
-# conexão de supabase_admin.
+# Supabase MANAGED (cloud): the operator does not
+# have — and cannot have — a supabase_admin connection.
 NUVEM="$WORK/nuvem"
 mkdir -p "$NUVEM/backups"
 : > "$NUVEM/docker-compose.prod.yml"
@@ -192,7 +192,7 @@ printf '%s\n' 'SUPABASE_DB_URL="postgresql://postgres:***@db.projeto.supabase.co
   'NEXT_PUBLIC_SUPABASE_URL="https://projeto.supabase.co"' > "$NUVEM/.env"
 dump "$NUVEM/backups/db-20261004-030000.sql.gz"
 
-rodar_restore() {  # rodar_restore <saída> [DUBLE_PSQL] [ADMIN_URL] [PROJETO] → rc
+rodar_restore() {  # rodar_restore <output> [DUBLE_PSQL] [ADMIN_URL] [PROJECT] → rc
   local saida="$1" modo="${2:-benignos}" admin="${3:-}" proj="${4:-$PROJ}" rc=0
   ( cd "$proj" && printf 'RESTAURAR\n' \
       | DUBLE_PSQL="$modo" SUPABASE_DB_ADMIN_URL="$admin" \
@@ -208,11 +208,11 @@ check "sai com rc 0 (só erros benignos de banco vazio)" igual "$RC_DONO" 0
 check "imprime '✓ banco restaurado'" contem "$WORK/dono.txt" "✓ banco restaurado"
 check "anuncia a conferência do resultado, com as tabelas e as linhas medidas" \
   contem "$WORK/dono.txt" "2 tabela(s) de public/auth.users conferidas contra os COPY do dump (3 linha(s))"
-# 4 chamadas com a MESMA conexão: a checagem de banco vazio, o restore e as
-# duas consultas da conferência. A conta é a de `url_do_schema` — a MESMA que o
-# update.sh passa ao psql do baseline. Restaurar por outra conta (o
-# `supabase_admin` de antes) devolvia as tabelas e funções de `public` com outro
-# dono, e a atualização seguinte não reaplicava o banco (2.714 `must be owner`).
+# 4 calls with the SAME connection: the empty database check, the restore and the
+# two check queries. The account is `url_do_schema` — the SAME one that update.sh
+# passes to psql from the baseline. Restoring from another account (the
+# `supabase_admin` from before) returned the tables and functions from `public` with
+# another owner, and the next update did not reapply the database (2.714 `must be owner`).
 check "a checagem, o restore e a conferência usam a conta da atualização (postgres)" \
   igual "$(grep -c 'psql postgresql://postgres:' "$DUBLE_LOG")" 4
 check "nenhum psql pela conexão de supabase_admin (o dono errado que a suíte prendia)" \

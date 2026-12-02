@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-let clientesCriados = 0;
-const arquivados: Record<string, unknown>[] = [];
+let customersCreated = 0;
+const archived: Record<string, unknown>[] = [];
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
-    clientesCriados += 1;
+    customersCreated += 1;
     return {
       from: () => ({
-        insert: (linha: Record<string, unknown>) => {
-          arquivados.push(linha);
+        insert: (row: Record<string, unknown>) => {
+          archived.push(row);
           return { select: () => ({ maybeSingle: async () => ({ data: { id: "log-1" }, error: null }) }) };
         },
         update: () => ({ eq: async () => ({ error: null }) }),
@@ -51,22 +51,22 @@ import { POST as postPorToken } from "@/app/api/v1/webhooks/waha/[token]/route";
 import { chegouPelaBorda } from "@/lib/http/ip-do-cliente";
 import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
 
-const EVENTO = {
+const EVENT = {
   event: "message",
   session: "default",
   payload: { id: "wamid.REDE", from: "5531988887777@c.us", body: "oi" },
 };
 
-const pedido = (cabecalhos: Record<string, string>) =>
+const order = (headers: Record<string, string>) =>
   ({
-    text: async () => JSON.stringify(EVENTO),
-    headers: new Headers({ "x-webhook-hmac": "sha512=abc", ...cabecalhos }),
+    text: async () => JSON.stringify(EVENT),
+    headers: new Headers({ "x-webhook-hmac": "sha512=abc", ...headers }),
   }) as never;
 
-/** O que o Next entrega à rota quando o WAHA chama pela rede do Docker. */
-const INTERNA = { "x-forwarded-for": "10.0.4.3", "x-forwarded-proto": "http", "x-forwarded-port": "3000" };
 
-const PELA_BORDA: Record<string, Record<string, string>> = {
+const INTERNAL = { "x-forwarded-for": "10.0.4.3", "x-forwarded-proto": "http", "x-forwarded-port": "3000" };
+
+const BY_BORDER: Record<string, Record<string, string>> = {
   "Caddy (x-forwarded-for público)": { "x-forwarded-for": "200.160.2.3", "x-forwarded-proto": "http" },
   "Caddy atrás do Docker (endereço privado, mas https)": { "x-forwarded-for": "172.18.0.1", "x-forwarded-proto": "https" },
   "Traefik (medido)": {
@@ -88,54 +88,54 @@ const PELA_BORDA: Record<string, Record<string, string>> = {
 
 beforeEach(() => {
   limparMemoriaDeSessoes();
-  clientesCriados = 0;
-  arquivados.length = 0;
+  customersCreated = 0;
+  archived.length = 0;
 });
 
-describe("rota global: o que atravessou a borda pública recebe 404 sem tocar o banco", () => {
-  for (const [nome, cabecalhos] of Object.entries(PELA_BORDA)) {
-    it(nome, async () => {
-      const res = await postGlobal(pedido(cabecalhos));
+describe("global route: what crossed the public edge receives 404 without touching the bank", () => {
+  for (const [name, headers] of Object.entries(BY_BORDER)) {
+    it(name, async () => {
+      const response = await postGlobal(order(headers));
 
-      expect(res.status).toBe(404);
-      expect(clientesCriados, "a recusa tocou o banco").toBe(0);
-      expect(arquivados).toHaveLength(0);
+      expect(response.status).toBe(404);
+      expect(customersCreated, "a recusa tocou o banco").toBe(0);
+      expect(archived).toHaveLength(0);
     });
   }
 });
 
-describe("rota global: a rede interna segue o fluxo de hoje", () => {
+describe("global route: the internal network follows today's flow", () => {
   it.each([
-    ["como o Next entrega a chamada do WAHA (medido)", INTERNA],
+    ["como o Next entrega a chamada do WAHA (medido)", INTERNAL],
     ["IPv4 dentro de IPv6", { "x-forwarded-for": "::ffff:172.18.0.5", "x-forwarded-proto": "http" }],
     ["loopback", { "x-forwarded-for": "127.0.0.1" }],
     ["sem cabeçalho de encaminhamento nenhum", {}],
-  ])("%s", async (_nome, cabecalhos) => {
-    const res = await postGlobal(pedido(cabecalhos));
+  ])("%s", async (nameLocal, headers) => {
+    const response = await postGlobal(order(headers));
 
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ data: { accepted: true } });
-    expect(arquivados).toHaveLength(1);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ data: { accepted: true } });
+    expect(archived).toHaveLength(1);
   });
 });
 
-describe("a rota por token é pública de propósito e não muda", () => {
-  it("chegando pela borda (Traefik medido), ela atende", async () => {
-    const res = await postPorToken(pedido(PELA_BORDA["Traefik (medido)"]!), {
+describe("the token route is public on purpose and does not change", () => {
+  it("arriving at the edge (Traefik measured), it meets", async () => {
+    const response = await postPorToken(order(BY_BORDER["Traefik (medido)"]!), {
       params: Promise.resolve({ token: "token-da-rota-de-producao-0001" }),
     });
 
-    expect(res.status).toBe(200);
-    expect(arquivados).toHaveLength(1);
+    expect(response.status).toBe(200);
+    expect(archived).toHaveLength(1);
   });
 });
 
-describe("chegouPelaBorda — a régua sozinha", () => {
-  it("todos os casos de borda são borda e os internos não", () => {
-    for (const cabecalhos of Object.values(PELA_BORDA)) {
-      expect(chegouPelaBorda(new Headers(cabecalhos)), JSON.stringify(cabecalhos)).toBe(true);
+describe("arrivedPelaBorda — the ruler alone", () => {
+  it("all edge cases are edge and internal ones are not", () => {
+    for (const headers of Object.values(BY_BORDER)) {
+      expect(chegouPelaBorda(new Headers(headers)), JSON.stringify(headers)).toBe(true);
     }
-    expect(chegouPelaBorda(new Headers(INTERNA))).toBe(false);
+    expect(chegouPelaBorda(new Headers(INTERNAL))).toBe(false);
     expect(chegouPelaBorda(new Headers())).toBe(false);
   });
 });

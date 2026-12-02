@@ -1,4 +1,4 @@
-/** A consulta real de `apresentacaoOferecidaNoTurno`, por organização, em PG real. */
+
 import { randomUUID } from "node:crypto";
 
 import pg from "pg";
@@ -14,37 +14,37 @@ const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 2,
 });
-const [ATIVA, SO_INATIVA, SEM_LINHA] = [randomUUID(), randomUUID(), randomUUID()];
-const oferecida = (org: string) =>
+const [ACTIVE, ONLY_INACTIVE, WITHOUTROW] = [randomUUID(), randomUUID(), randomUUID()];
+const offered = (org: string) =>
   apresentacaoOferecidaNoTurno({} as never, pool, org, {
-    warn: (mensagem) => { throw new Error(mensagem); },
+    warn: (message) => { throw new Error(message); },
   });
 
 beforeAll(async () => {
-  for (const org of [ATIVA, SO_INATIVA, SEM_LINHA]) {
+  for (const org of [ACTIVE, ONLY_INACTIVE, WITHOUTROW]) {
     await pool.query(
       "insert into organizations(id,slug,legal_name,display_name) values($1::uuid,$1::text,'Sintética','Sintética')",
       [org],
     );
   }
-  for (const [org, ativa] of [[ATIVA, true], [SO_INATIVA, false]] as const) {
-    const produto = randomUUID();
+  for (const [org, active] of [[ACTIVE, true], [ONLY_INACTIVE, false]] as const) {
+    const product = randomUUID();
     await pool.query(
       "insert into catalog_products(id,organization_id,codigo,nome,preco_cents) values($1,$2,'A','Produto',100)",
-      [produto, org],
+      [product, org],
     );
     await pool.query(
       "insert into catalog_product_presentations(organization_id,catalog_product_id,enabled,kind,text_content) values($1,$2,$3,'text','Texto')",
-      [org, produto, ativa],
+      [org, product, active],
     );
   }
 });
 afterAll(() => pool.end());
 
-describe("apresentação oferecida no turno", () => {
-  it("só a organização com apresentação ativa recebe a ferramenta", async () => {
-    expect(await oferecida(ATIVA)).toBe(true);
-    expect(await oferecida(SO_INATIVA)).toBe(false);
-    expect(await oferecida(SEM_LINHA)).toBe(false);
+describe("presentation offered in shift", () => {
+  it("only the organization with active presentation receives the tool", async () => {
+    expect(await offered(ACTIVE)).toBe(true);
+    expect(await offered(ONLY_INACTIVE)).toBe(false);
+    expect(await offered(WITHOUTROW)).toBe(false);
   });
 });

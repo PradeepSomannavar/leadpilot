@@ -6,74 +6,74 @@ import { describe, expect, it } from "vitest";
 import { INTERNOS } from "@/lib/plataformas-de-anuncio/google/conversions";
 import { VERSAO_DA_API_DO_GOOGLE_ADS } from "@/lib/plataformas-de-anuncio/google/versao-da-api";
 
-const RAIZ = path.join(__dirname, "..", "..");
+const ROOT = path.join(__dirname, "..", "..");
 
-/** A mais velha ainda viva, medida em 18/09/2026. Só sobe. */
-const PISO_DA_JANELA_VIVA = 22;
 
-const MODULO_UNICO = path.join("lib", "plataformas-de-anuncio", "google", "versao-da-api.ts");
-const PASTA_DO_GOOGLE_ADS = path.join("lib", "plataformas-de-anuncio", "google");
-const ONDE_PROCURAR = ["app", "lib", "components", "hooks", "workers", "scripts"];
-const PASTAS_IGNORADAS = new Set(["node_modules", ".git", ".next"]);
-const CODIGO = /\.(ts|tsx|mjs|js)$/;
+const FLOOR_OF_WINDOW_LIVE = 22;
 
-/** Endereço do Google Ads com versão embutida, em qualquer arquivo. */
-const ENDERECO_COM_VERSAO = /googleads\.googleapis\.com\/v\d+/;
-/** Literal de versão solto (`"v25"`, `/v25/`) — só dentro da pasta do Google Ads. */
-const LITERAL_DE_VERSAO = /(?<=["'`/])v\d{2}(?=["'`/:])/;
+const MODULE_UNIQUE = path.join("lib", "plataformas-de-anuncio", "google", "versao-da-api.ts");
+const FOLDER_DO_GOOGLE_ADS = path.join("lib", "plataformas-de-anuncio", "google");
+const WHERE_SEARCH = ["app", "lib", "components", "hooks", "workers", "scripts"];
+const FOLDERS_IGNORED = new Set(["node_modules", ".git", ".next"]);
+const CODE = /\.(ts|tsx|mjs|js)$/;
 
-function arquivosDeCodigo(dir: string): string[] {
-  const abs = path.join(RAIZ, dir);
+
+const ADDRESS_WITH_VERSION = /googleads\.googleapis\.com\/v\d+/;
+
+const LITERAL_OF_VERSION = /(?<=["'`/])v\d{2}(?=["'`/:])/;
+
+function filesOfCode(dir: string): string[] {
+  const abs = path.join(ROOT, dir);
   if (!fs.existsSync(abs)) return [];
-  const saida: string[] = [];
-  for (const entrada of fs.readdirSync(abs, { withFileTypes: true })) {
-    if (PASTAS_IGNORADAS.has(entrada.name)) continue;
-    const rel = path.join(dir, entrada.name);
-    if (entrada.isDirectory()) saida.push(...arquivosDeCodigo(rel));
-    else if (CODIGO.test(entrada.name) && !/\.test\.tsx?$/.test(entrada.name)) saida.push(rel);
+  const output: string[] = [];
+  for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
+    if (FOLDERS_IGNORED.has(entry.name)) continue;
+    const rel = path.join(dir, entry.name);
+    if (entry.isDirectory()) output.push(...filesOfCode(rel));
+    else if (CODE.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) output.push(rel);
   }
-  return saida;
+  return output;
 }
 
-/** Tira comentários de linha e de bloco — história medida em comentário não reprova. */
-function semComentarios(fonte: string): string {
-  return fonte.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 }
 
-describe("versão da API do Google Ads", () => {
-  it(`está dentro da janela viva (>= v${PISO_DA_JANELA_VIVA}) — a v17 da main reprovava aqui`, () => {
-    const casa = /^v(\d+)$/.exec(VERSAO_DA_API_DO_GOOGLE_ADS);
-    expect(casa, `formato inesperado: ${VERSAO_DA_API_DO_GOOGLE_ADS}`).not.toBeNull();
-    expect(Number(casa![1])).toBeGreaterThanOrEqual(PISO_DA_JANELA_VIVA);
+describe("Google Ads API version", () => {
+  it(`is within the live window (>= v${FLOOR_OF_WINDOW_LIVE}) — v17 of main failed here`, () => {
+    const home = /^v(\d+)$/.exec(VERSAO_DA_API_DO_GOOGLE_ADS);
+    expect(home, `formato inesperado: ${VERSAO_DA_API_DO_GOOGLE_ADS}`).not.toBeNull();
+    expect(Number(home![1])).toBeGreaterThanOrEqual(FLOOR_OF_WINDOW_LIVE);
   });
 
-  it("mora num lugar só: nenhum outro arquivo de produção escreve a versão", () => {
+  it("lives in one place: no other production file writes the version", () => {
     const infratores: string[] = [];
-    for (const arquivo of ONDE_PROCURAR.flatMap(arquivosDeCodigo)) {
-      if (arquivo === MODULO_UNICO) continue;
-      const fonte = semComentarios(fs.readFileSync(path.join(RAIZ, arquivo), "utf8"));
-      const naPasta = arquivo.startsWith(PASTA_DO_GOOGLE_ADS + path.sep);
-      if (ENDERECO_COM_VERSAO.test(fonte) || (naPasta && LITERAL_DE_VERSAO.test(fonte))) {
-        infratores.push(arquivo);
+    for (const file of WHERE_SEARCH.flatMap(filesOfCode)) {
+      if (file === MODULE_UNIQUE) continue;
+      const source = withoutComments(fs.readFileSync(path.join(ROOT, file), "utf8"));
+      const inFolder = file.startsWith(FOLDER_DO_GOOGLE_ADS + path.sep);
+      if (ADDRESS_WITH_VERSION.test(source) || (inFolder && LITERAL_OF_VERSION.test(source))) {
+        infratores.push(file);
       }
     }
     expect(infratores).toEqual([]);
   });
 
-  it("o transporte monta o endereço COM a constante (não com um literal)", () => {
-    const fonte = fs.readFileSync(path.join(RAIZ, PASTA_DO_GOOGLE_ADS, "conversions.ts"), "utf8");
-    expect(fonte).toMatch(/\$\{ENDERECO_BASE\}\/\$\{VERSAO_DA_API_DO_GOOGLE_ADS\}\/customers\//);
+  it("transport assembles the address WITH the constant (not with a literal)", () => {
+    const source = fs.readFileSync(path.join(ROOT, FOLDER_DO_GOOGLE_ADS, "conversions.ts"), "utf8");
+    expect(source).toMatch(/\$\{ENDERECO_BASE\}\/\$\{VERSAO_DA_API_DO_GOOGLE_ADS\}\/customers\//);
   });
 });
 
-describe("erro sem JSON vira motivo legível", () => {
+describe("error without JSON becomes readable reason", () => {
   const HTML_DO_404 =
     "<!DOCTYPE html><html lang=en><meta charset=utf-8><title>Error 404 (Not Found)!!1</title>" +
     "<p><b>404.</b> <ins>That’s an error.</ins><p>The requested URL was not found on this server.";
 
-  it("404 em HTML: nada de marcação no detalhe, e a pista da versão aparece", () => {
-    const corpo = INTERNOS.lerCorpoDeErro(404, HTML_DO_404);
-    const r = INTERNOS.classificaErro(404, corpo);
+  it("404 in HTML: no markup in the detail, and the version clue appears", () => {
+    const body = INTERNOS.lerCorpoDeErro(404, HTML_DO_404);
+    const r = INTERNOS.classificaErro(404, body);
     expect(r.tipo).toBe("permanente");
     if (r.tipo !== "permanente") throw new Error("inalcançável");
     expect(r.detalhe).not.toMatch(/[<>]/);
@@ -81,17 +81,17 @@ describe("erro sem JSON vira motivo legível", () => {
     expect(r.detalhe).toMatch(/deactivated/);
   });
 
-  it("outro status sem JSON: diz o status, sem a pista da versão", () => {
-    const corpo = INTERNOS.lerCorpoDeErro(400, "Bad Request");
-    expect(corpo.message).toContain("HTTP 400");
-    expect(corpo.message).not.toMatch(/disabled/);
+  it("another status without JSON: says the status, without the version clue", () => {
+    const body = INTERNOS.lerCorpoDeErro(400, "Bad Request");
+    expect(body.message).toContain("HTTP 400");
+    expect(body.message).not.toMatch(/disabled/);
   });
 
-  it("erro em JSON continua lido como o Google manda", () => {
-    const corpo = INTERNOS.lerCorpoDeErro(
+  it("error in JSON continues to be read as Google says", () => {
+    const body = INTERNOS.lerCorpoDeErro(
       400,
       JSON.stringify({ error: { code: 400, status: "INVALID_ARGUMENT", message: "gclid inválido" } }),
     );
-    expect(corpo).toEqual({ code: 400, status: "INVALID_ARGUMENT", message: "gclid inválido" });
+    expect(body).toEqual({ code: 400, status: "INVALID_ARGUMENT", message: "gclid inválido" });
   });
 });

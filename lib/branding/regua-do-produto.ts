@@ -1,4 +1,4 @@
-/** A régua do design system, congelada em módulo — a fonte da derivação em RUNTIME. */
+
 
 import type { Regua } from "./contraste";
 

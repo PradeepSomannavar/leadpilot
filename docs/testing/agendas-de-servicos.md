@@ -1,40 +1,40 @@
-# Agendas de serviços
+# Service schedules
 
-A expansão é opt-in sobre `calendar_event_types` e `calendar_appointments`. Cada pessoa mantém sua reserva; a ocorrência coletiva ocupa profissional/recurso uma vez. A consulta não comprova reserva, e reserva não comprova comunicação ou publicação Google.
+Expansion is opt-in over `calendar_event_types` and `calendar_appointments`. Each person keeps their reservation; the collective occurrence occupies professional/resource once. The query does not prove reservation, and reservation does not prove communication or publication Google.
 
 ## Caminhos reais
 
-- Configurações da Agenda → **Serviço e horários** → `POST /api/v1/agenda/servicos`: gerente atual, organização e revisão. Programação semanal e exceção em uma data são distintas; exceções não dispensam bloqueios/conflitos. Reservas existentes permanecem. Recursos podem ser criados/alterados, sem apagar reservas.
-- Inbox → **Reservar serviço** → consulta → pessoas pedidas → escritor compartilhado `POST /api/v1/agenda/agendamentos`. O grupo inteiro é reservado na transação ou nenhuma pessoa é criada. A sessão humana usa a porta autenticada `fn_appointment_change`; RPCs internas continuam restritas ao servidor.
-- Agenda → **Turmas e reservas coletivas**: agrupamento pela ocorrência persistida; remarcação/cancelamento afetam a pessoa escolhida. Teto de consulta e regra guardada na reserva são visíveis. Tipos sem opt-in preservam jornada individual, opção sobre colegas e encaixe humano anteriores.
+- Calendar Settings → **Service and Schedules** → `POST /api/v1/agenda/servicos`: Current manager, organization and review. Weekly scheduling and exception on a date are different; exceptions do not eliminate blockages/conflicts. Existing reservations remain. Resources can be created/changed without deleting reservations.
+- Inbox → **Book service** → inquiry → requested people → shared writer `POST /api/v1/agenda/agendamentos`. Either the entire group is reserved in the transaction, or no people are created. The human session uses the authenticated port `fn_appointment_change`; Internal RPCs remains restricted to the server.
+- Agenda → **Classes and collective reservations**: grouping by persisted occurrence; rescheduling/cancellation affects the chosen person. Query ceiling and rule saved in the reservation are visible. No-opt-in types preserve individual journey, choice over colleagues, and previous human fit.
 
-## Google e revisão
+## Google and review
 
-A publicação usa somente CRM, calendário compartilhado do serviço ou calendário do profissional atribuído. O titular vem da conexão real; turma sem profissional não precisa de responsável fictício. Claims/leases/revisão/ETag/intenção/evento estável/reconciliação nativos são preservados. Rede fica fora da transação. A cópia gerenciada é reconhecida pela tupla persistida organização/conexão/calendário/evento, nunca por título/prefixo. Revogação, acesso e cobertura são conferidos. Fontes do serviço usam crons existentes, sem alterar escolhas globais pessoais. Alterar o destino não transfere reservas já publicadas.
+Publishing only uses CRM, shared service calendar, or assigned professional calendar. The holder comes from the real connection; a class without a professional does not need a fictitious person in charge. Native claims/leases/revision/ETag/intent/stable event/reconciliation are preserved. Network stays out of the transaction. The managed copy is recognized by the persisted tuple organization/connection/calendar/event, never by title/prefix. Revocation, access and coverage are checked. Service sources use existing crons, without changing personal global choices. Changing the destination does not transfer already published reservations.
 
-Uma edição remota precisa respeitar programação, duração e estoque. A recusa conserva a reserva original e gera conflito visível, sem declarar sincronização de horários diferentes. Cancelar uma reserva existente não exige disponibilidade para uma nova entrada. Eventos de bloqueio não alteram o alcance do bloqueio local: o operador retira ou ajusta o bloqueio pela porta própria. A exceção de capacidade do horário permanece ao alternar entre os dois modos coletivos.
+A remote edition must respect scheduling, duration and stock. Refusal preserves the original reservation and generates visible conflict, without declaring synchronization of different times. Canceling an existing reservation does not require availability for a new entry. Blocking events do not change the local blocking range: the operator removes or adjusts the blocking via the door itself. The schedule capacity exception remains when switching between the two collective modes.
 
-O coletor factual lê somente reservas do contato/conversa atuais, com participante, estado, regra guardada, revisão atual e publicação verificável. A projeção factual local é compartilhável por consumidores, mas esta contribuição não altera o runtime de revisão, os consentimentos ou os provedores. A integração com revisores pertence à contribuição dependente. Outros participantes da turma não vão ao contexto desse contato.
+The factual collector reads only current contact/conversation bookings, with participant, status, saved rule, current revision and verifiable publication. The local factual projection is shareable by consumers, but this contribution does not change the review runtime, consents, or providers. Integration with reviewers belongs to dependent contribution. Other class participants do not go into the context of this contact.
 
-## Provas e limites
+## Proofs and limits
 
-`regras.test.ts` cobre fuso/programação/duração/capacidade. `agenda-servicos.test.ts` usa PostgreSQL real para capacidade durante todo o intervalo, corrida, grupo atômico, dedup, remarcação/cancelamento, profissional/recurso coletivo, bloqueios, cobertura, duas organizações e criação autenticada. `agenda-servicos-update.test.ts` reaplica o baseline com turma já reservada e confere preservação e exclusividade individual. A deduplicação histórica do baseline não desloca participantes de turma.
+`regras.test.ts` covers zone/programming/duration/capacity. `agenda-servicos.test.ts` uses real PostgreSQL for capacity throughout range, run, atomic group, dedup, markdown/cancellation, pro/crowd resource, locks, coverage, two org, and authenticated creation. `agenda-servicos-update.test.ts` reapplies the baseline with a class already reserved and provides individual preservation and exclusivity. Historical deduplication of the baseline does not displace class participants.
 
-As cercas existentes de RLS e definer permanecem sem afrouxamento. Regressões de MCP, ferramenta conjunta, horários locais, colegas, encaixe, contexto, Inbox e i18n cobrem as integrações afetadas. Provas isoladas não demonstram precisão universal de modelos, entrega externa ou publicação real. Gates completos, build normal, UI autenticada e integração dirigida continuam necessários antes da promoção; o protótipo não é prova do CRM.
+Existing RLS and define fences remain unloosened. Regressions from MCP, Joint Tool, Local Times, Colleagues, Docking, Context, Inbox, and i18n cover the affected integrations. Isolated evidence does not demonstrate universal model accuracy, external delivery, or actual publication. Full gates, normal build, authenticated UI, and directed integration are still required before promotion; the prototype is not proof of the CRM.
 
-`agenda-servicos.spec.ts` usa sessão e PostgREST reais para painel/Inbox, capacidade por horário e agrupamento. Seu caso de Google compartilhado injeta somente o transporte HTTP: a máquina real de claims/intenção/ETag recupera resposta perdida sem novo evento, preserva a identidade na remarcação, aceita mudança remota válida, sinaliza duração incompatível, permite escolha autenticada e cancela mesmo quando o horário está bloqueado. O receptor sintético não comprova a disponibilidade do provedor real.
+`agenda-servicos.spec.ts` uses real session and PostgREST for dashboard/Inbox, capacity by time and grouping. Your shared Google case injects only HTTP transport: the real claims/intent/ETag machine recovers lost response without new event, preserves identity on rescheduling, accepts valid remote change, flags incompatible duration, allows authenticated choice, and cancels even when time is locked. The synthetic receiver does not prove the availability of the real provider.
 
-Depois de haver coletivas, a reversão conserva schema e processador compatíveis. Desativar novas entradas e corrigir para frente é seguro; voltar indiscriminadamente a imagem que desconhece coletivas não é reversão comprovada. Backup próprio/manifesto de imagens precedem a promoção; restore de banco não é automático.
+After there are collectives, the rollback maintains compatible schema and processor. Disabling new entries and patching forward is safe; indiscriminately returning to an image that is unknown to the collective is not a proven reversal. Own backup/image manifest precede promotion; bank restore is not automatic.
 
-## Sistema Vivo — artefatos
+## Sistema Vivo — artifacts
 
-1. Entrada: ator/revisão atuais, programação e fontes de `fn_calendar_service_check`.
-2. Saída: handlers REST/MCP, prévia, recibos, crons e contexto factual.
-3. Registro: atividade/`fecharOLaco` e audit nativos; audit da configuração e estado Google persistido.
-4. Tela: `ConfiguracaoDoServico`, `ReservarServicoNaConversa`, `ReservasColetivas`.
-5. Porta: Configurações da Agenda, Inbox e Agenda existentes.
-6. Anti-morte: retry/conflito Google e comunicação pelo Caso existente; consulta pura não requer follow-up.
-7. Configuração: formulário condicional e prévia com motivo; configuração incompleta não vira vaga.
-8. IA↔humano: fatos comuns e autoria real; texto livre não vira execução.
-9. Retorno: recusa/revisão pede reconsulta; reconexão/conciliação altera disponibilidade futura. Veto não cria outra reserva.
-10. Mapa: configuração/escrita/inventário/contexto têm entrada e saída no mapa de reconciliação Google.
+1. Input: current actor/review, schedule and `fn_calendar_service_check` sources.
+2. Output: REST/MCP handlers, preview, receipts, crons and factual context.
+3. Record: native activity/`fecharOLaco` and audit; configuration audit and Google state persisted.
+4. Screen: `ConfiguracaoDoServico`, `ReservarServicoNaConversa`, `ReservasColetivas`.
+5. Port: Existing Calendar, Inbox and Calendar Settings.
+6. Anti-death: retry/conflict Google and communication via existing Case; Pure consultation does not require follow-up.
+7. Configuration: conditional and preview form with reason; Incomplete configuration does not become a vacancy.
+8. AI↔human: common facts and real authorship; Free text does not become execution.
+9. Return: refusal/revision requests re-consultation; reconnection/reconciliation changes future availability. Veto does not create another reservation.
+10. Map: configuration/write/inventory/context have input and output on reconciliation map Google.

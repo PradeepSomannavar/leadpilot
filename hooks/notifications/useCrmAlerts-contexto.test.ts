@@ -1,144 +1,143 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { sessao, canais, buscar, entregar } = vi.hoisted(() => ({
+const { sessao: session, canais: channels, buscar: search, entregar: deliver } = vi.hoisted(() => ({
   sessao: { orgId: "org-a" as string | null, userId: "pessoa-a" },
   canais: {} as Record<string, (payload: unknown) => void>,
   buscar: vi.fn(),
   entregar: vi.fn(),
 }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useActiveOrg: () => sessao.orgId ? { orgId: sessao.orgId } : null,
-  useUser: () => ({ id: sessao.userId, email: "sintetico@example.test", full_name: "Pessoa sintética" }),
+  useActiveOrg: () => session.orgId ? { orgId: session.orgId } : null,
+  useUser: () => ({ id: session.userId, email: "sintetico@example.test", full_name: "Pessoa sintética" }),
 }));
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   useRealtimeChannel: (opts: { name: string; onChange: (p: unknown) => void }) => {
-    canais[opts.name] = opts.onChange;
+    channels[opts.name] = opts.onChange;
     return { status: "subscribed" };
   },
 }));
-vi.mock("./eventos-do-negocio", () => ({ buscaEventosDoNegocio: buscar }));
-vi.mock("@/lib/notifications/deliver", () => ({ entregarAviso: entregar }));
+vi.mock("./eventos-do-negocio", () => ({ buscaEventosDoNegocio: search }));
+vi.mock("@/lib/notifications/deliver", () => ({ entregarAviso: deliver }));
 
 import type { EventoDeNegocio } from "./aviso-de-negocio";
 import { useCrmAlerts } from "./useCrmAlerts";
 
-const CARIMBO = "2026-10-25T15:00:01.123456Z";
+const TIMESTAMP = "2026-10-25T15:00:01.123456Z";
 const LEAD = "negocio-a";
-function pendente() {
-  let resolver!: (eventos: EventoDeNegocio[]) => void;
-  const promessa = new Promise<EventoDeNegocio[]>((resolve) => { resolver = resolve; });
-  return { promessa, resolver };
+function pending() {
+  let resolveLocal!: (events: EventoDeNegocio[]) => void;
+  const promise = new Promise<EventoDeNegocio[]>((resolve) => { resolveLocal = resolve; });
+  return { promessa: promise, resolver: resolveLocal };
 }
-function linha(orgId = "org-a", userId = "pessoa-a"): EventoDeNegocio {
-  return { organization_id: orgId, entity_id: LEAD, event_type: "lead.assigned", created_at: CARIMBO, to_user_id: userId };
+function row(orgId = "org-a", userId = "pessoa-a"): EventoDeNegocio {
+  return { organization_id: orgId, entity_id: LEAD, event_type: "lead.assigned", created_at: TIMESTAMP, to_user_id: userId };
 }
 function update(owner: string | null = "pessoa-a", extra: Record<string, unknown> = {}) {
   return {
     old: { id: LEAD },
-    new: { id: LEAD, organization_id: sessao.orgId, title: "Negócio sintético", pipeline_id: "funil-a", status: "open", updated_at: CARIMBO, owner_user_id: owner, ...extra },
+    new: { id: LEAD, organization_id: session.orgId, title: "Negócio sintético", pipeline_id: "funil-a", status: "open", updated_at: TIMESTAMP, owner_user_id: owner, ...extra },
   };
 }
-function emitir(owner: string | null = "pessoa-a", extra: Record<string, unknown> = {}) {
-  act(() => { canais[`alerts-leads-${sessao.orgId}`]!(update(owner, extra)); });
+function emit(owner: string | null = "pessoa-a", extra: Record<string, unknown> = {}) {
+  act(() => { channels[`alerts-leads-${session.orgId}`]!(update(owner, extra)); });
 }
-async function responder(p: ReturnType<typeof pendente>, eventos = [linha()]) {
-  await act(async () => { p.resolver(eventos); await p.promessa; });
+async function respond(p: ReturnType<typeof pending>, events = [row()]) {
+  await act(async () => { p.resolver(events); await p.promessa; });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  buscar.mockReset();
-  sessao.orgId = "org-a";
-  sessao.userId = "pessoa-a";
-  for (const nome of Object.keys(canais)) delete canais[nome];
+  search.mockReset();
+  session.orgId = "org-a";
+  session.userId = "pessoa-a";
+  for (const name of Object.keys(channels)) delete channels[name];
 });
 
-describe("a consulta pendente dos avisos pertence ao contexto em que começou", () => {
-  it.each(["org", "pessoa", "sem-org"])("descarta resposta depois da mudança de %s", async (mudanca) => {
-    const p = pendente();
-    buscar.mockReturnValueOnce(p.promessa);
+describe("a pending notice query belongs to the context where it started", () => {
+  it.each(["org", "pessoa", "sem-org"])("discards the response after changing %s", async (change) => {
+    const p = pending();
+    search.mockReturnValueOnce(p.promessa);
     const hook = renderHook(() => useCrmAlerts());
-    emitir();
-    expect(buscar).toHaveBeenCalledWith(LEAD);
+    emit();
+    expect(search).toHaveBeenCalledWith(LEAD);
     act(() => {
-      if (mudanca === "org") sessao.orgId = "org-b";
-      else if (mudanca === "pessoa") sessao.userId = "pessoa-b";
-      else sessao.orgId = null;
+      if (change === "org") session.orgId = "org-b";
+      else if (change === "pessoa") session.userId = "pessoa-b";
+      else session.orgId = null;
       hook.rerender();
     });
-    await responder(p);
-    expect(entregar).not.toHaveBeenCalled();
+    await respond(p);
+    expect(deliver).not.toHaveBeenCalled();
   });
 
-  it("descarta resposta depois de desmontar o hook", async () => {
-    const p = pendente();
-    buscar.mockReturnValueOnce(p.promessa);
+  it("discards the response after unmounting the hook", async () => {
+    const p = pending();
+    search.mockReturnValueOnce(p.promessa);
     const hook = renderHook(() => useCrmAlerts());
-    emitir();
+    emit();
     hook.unmount();
-    await responder(p);
-    expect(entregar).not.toHaveBeenCalled();
+    await respond(p);
+    expect(deliver).not.toHaveBeenCalled();
   });
 
-  it("voltar à org A não revalida a consulta antiga; a geração atual ainda avisa", async () => {
-    const antiga = pendente();
-    const atual = pendente();
-    buscar.mockReturnValueOnce(antiga.promessa).mockReturnValueOnce(atual.promessa);
+  it("returning to organization A does not revalidate an old query; the current generation still notifies", async () => {
+    const old = pending();
+    const current = pending();
+    search.mockReturnValueOnce(old.promessa).mockReturnValueOnce(current.promessa);
     const hook = renderHook(() => useCrmAlerts());
-    emitir();
-    act(() => { sessao.orgId = "org-b"; hook.rerender(); });
-    act(() => { sessao.orgId = "org-a"; hook.rerender(); });
-    emitir();
-    expect(buscar).toHaveBeenCalledTimes(2);
-    await responder(antiga);
-    expect(entregar).not.toHaveBeenCalled();
-    await responder(atual);
-    expect(entregar).toHaveBeenCalledTimes(1);
-    expect(entregar).toHaveBeenCalledWith(expect.objectContaining({ category: "lead_assigned", tag: LEAD }));
+    emit();
+    act(() => { session.orgId = "org-b"; hook.rerender(); });
+    act(() => { session.orgId = "org-a"; hook.rerender(); });
+    emit();
+    expect(search).toHaveBeenCalledTimes(2);
+    await respond(old);
+    expect(deliver).not.toHaveBeenCalled();
+    await respond(current);
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ category: "lead_assigned", tag: LEAD }));
   });
 
-  it.each([null, "pessoa-b"])("UPDATE posterior retira o responsável (%s): resposta antiga não avisa", async (dono) => {
-    const p = pendente();
-    buscar.mockReturnValueOnce(p.promessa);
+  it.each([null, "pessoa-b"])("a later UPDATE removes the assignee (%s): the old response does not notify", async (ownerLocal) => {
+    const p = pending();
+    search.mockReturnValueOnce(p.promessa);
     renderHook(() => useCrmAlerts());
-    emitir();
-    emitir(dono, { updated_at: "2026-10-25T15:00:02.123456Z" });
-    await responder(p);
-    expect(entregar).not.toHaveBeenCalled();
+    emit();
+    emit(ownerLocal, { updated_at: "2026-10-25T15:00:02.123456Z" });
+    await respond(p);
+    expect(deliver).not.toHaveBeenCalled();
   });
 
-  it("uma nova atribuição à mesma pessoa não revalida a consulta anterior à retirada", async () => {
-    const p = pendente();
-    buscar.mockReturnValueOnce(p.promessa);
+  it("reassigning the same person does not revalidate the query from before removal", async () => {
+    const p = pending();
+    search.mockReturnValueOnce(p.promessa);
     renderHook(() => useCrmAlerts());
-    emitir();
-    emitir("pessoa-b", { updated_at: "2026-10-25T15:00:02.123456Z" });
-    emitir("pessoa-a", { updated_at: "2026-10-25T15:00:03.123456Z" });
-    // A nova transição já avisou pelo histórico; a consulta antiga perdeu o destinatário.
-    expect(entregar).toHaveBeenCalledTimes(1);
-    await responder(p);
-    expect(entregar).toHaveBeenCalledTimes(1);
+    emit();
+    emit("pessoa-b", { updated_at: "2026-10-25T15:00:02.123456Z" });
+    emit("pessoa-a", { updated_at: "2026-10-25T15:00:03.123456Z" });
+    expect(deliver).toHaveBeenCalledTimes(1);
+    await respond(p);
+    expect(deliver).toHaveBeenCalledTimes(1);
   });
 
-  it("controle: contexto ativo e responsável mantido recebem o evento confirmado", async () => {
-    const p = pendente();
-    buscar.mockReturnValueOnce(p.promessa);
+  it("control: active context and retained assignee receive the confirmed event", async () => {
+    const p = pending();
+    search.mockReturnValueOnce(p.promessa);
     renderHook(() => useCrmAlerts());
-    emitir();
-    await responder(p);
-    expect(entregar).toHaveBeenCalledTimes(1);
-    expect(entregar).toHaveBeenCalledWith(expect.objectContaining({ category: "lead_assigned", tag: LEAD, body: "Negócio sintético" }));
+    emit();
+    await respond(p);
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(deliver).toHaveBeenCalledWith(expect.objectContaining({ category: "lead_assigned", tag: LEAD, body: "Negócio sintético" }));
   });
 
-  it("controle: UPDATE irrelevante com o mesmo dono não cancela a confirmação pendente", async () => {
-    const p = pendente();
-    buscar.mockReturnValueOnce(p.promessa);
+  it("control: an irrelevant UPDATE with the same owner does not cancel pending confirmation", async () => {
+    const p = pending();
+    search.mockReturnValueOnce(p.promessa);
     renderHook(() => useCrmAlerts());
-    emitir();
-    emitir("pessoa-a", { updated_at: "2026-10-25T15:00:02.123456Z", last_activity_at: "2026-10-25T15:00:02.123456Z" });
-    await responder(p);
-    expect(entregar).toHaveBeenCalledTimes(1);
-    expect(buscar).toHaveBeenCalledTimes(1);
+    emit();
+    emit("pessoa-a", { updated_at: "2026-10-25T15:00:02.123456Z", last_activity_at: "2026-10-25T15:00:02.123456Z" });
+    await respond(p);
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenCalledTimes(1);
   });
 });

@@ -24,10 +24,10 @@ const pool = new pg.Pool({
   max: 4,
 });
 
-const pointersCriados: string[] = [];
+const pointersCreated: string[] = [];
 
 afterAll(async () => {
-  if (pointersCriados.length > 0) {
+  if (pointersCreated.length > 0) {
     const { rows } = await pool.query<{ devidos: string; totais: string }>(
       `select
          count(*) filter (
@@ -38,15 +38,15 @@ afterAll(async () => {
            where status in ('active','waiting_reply','paused_handoff','paused_manual')
          ) as totais
        from followup_enrollments where pointer_id = any($1::uuid[])`,
-      [pointersCriados],
+      [pointersCreated],
     );
     process.stdout.write(
       `[followup-gatilho-etapa] deixados para trás antes da limpeza — ` +
         `devidos: ${rows[0]!.devidos}, vivos no total: ${rows[0]!.totais}\n`,
     );
-    await pool.query(`delete from followup_flow_pointers where id = any($1::uuid[])`, [pointersCriados]);
+    await pool.query(`delete from followup_flow_pointers where id = any($1::uuid[])`, [pointersCreated]);
 
-    const { rows: sobrou } = await pool.query<{ devidos: string; totais: string }>(
+    const { rows: remained } = await pool.query<{ devidos: string; totais: string }>(
       `select
          count(*) filter (
            where status in ('active','waiting_reply')
@@ -56,11 +56,11 @@ afterAll(async () => {
            where status in ('active','waiting_reply','paused_handoff','paused_manual')
          ) as totais
        from followup_enrollments where pointer_id = any($1::uuid[])`,
-      [pointersCriados],
+      [pointersCreated],
     );
     process.stdout.write(
       `[followup-gatilho-etapa] DEPOIS da limpeza — ` +
-        `devidos: ${sobrou[0]!.devidos}, vivos no total: ${sobrou[0]!.totais}\n`,
+        `devidos: ${remained[0]!.devidos}, vivos no total: ${remained[0]!.totais}\n`,
     );
   }
   await pool.end();
@@ -73,9 +73,9 @@ beforeEach(async () => {
   );
 });
 
-// ---- GatilhoEtapaDb sobre pg puro (prod usa createSupabaseGatilhoEtapaDb) ----
 
-function gatilhoDb(): GatilhoEtapaDb {
+
+function triggerDb(): GatilhoEtapaDb {
   return {
     async carregaPointersDeEtapa(orgId) {
       const { rows } = await pool.query<{
@@ -92,8 +92,8 @@ function gatilhoDb(): GatilhoEtapaDb {
       const pointers: PointerDeEtapa[] = [];
       for (const row of rows) {
         if (!row.active_version_id) continue;
-        // O MESMO parse do adapter de produção e do publish: é ele que separa
-        // um pointer de etapa de um de silêncio.
+
+
         const parsed = triggerConfigSchema.safeParse(row.trigger_config);
         if (!parsed.success || parsed.data.kind !== "stage_change") continue;
         pointers.push({
@@ -146,19 +146,19 @@ function gatilhoDb(): GatilhoEtapaDb {
         throw err;
       }
     },
-    async insereEventoDoEnrollment(evento) {
+    async insereEventoDoEnrollment(event) {
       try {
         await pool.query(
           `insert into followup_enrollment_events
              (organization_id, enrollment_id, node_id, event_type, payload, idempotency_key)
            values ($1, $2, $3, $4, $5, $6)`,
           [
-            evento.organization_id,
-            evento.enrollment_id,
-            evento.node_id,
-            evento.event_type,
-            JSON.stringify(evento.payload),
-            evento.idempotency_key,
+            event.organization_id,
+            event.enrollment_id,
+            event.node_id,
+            event.event_type,
+            JSON.stringify(event.payload),
+            event.idempotency_key,
           ],
         );
       } catch (err) {
@@ -168,7 +168,7 @@ function gatilhoDb(): GatilhoEtapaDb {
   };
 }
 
-/** Espelha `createSupabaseFollowupGateDb` contra `ai_agent_versions` real. */
+
 function pgGateDb(): FollowupGateDb {
   return {
     async loadEnabledPublishedFollowupAgents(orgId) {
@@ -189,7 +189,7 @@ function pgGateDb(): FollowupGateDb {
   };
 }
 
-// ---- seeds ----
+
 
 let orgSeq = 0;
 function nextOrgId(): string {
@@ -213,33 +213,33 @@ async function seedContact(org: string): Promise<string> {
   return rows[0]!.id;
 }
 
-/** Funil com DUAS etapas e um negócio na primeira — o desenho mínimo do "entrou na etapa X". */
-async function seedFunilComNegocio(
+
+async function seedPipelineWithDeal(
   org: string,
   contactId: string | null,
 ): Promise<{ etapaOrigem: string; etapaDestino: string; leadId: string }> {
-  const marca = `${Date.now()}${Math.floor(Math.random() * 10_000)}`;
+  const brand = `${Date.now()}${Math.floor(Math.random() * 10_000)}`;
   const { rows: pipe } = await pool.query<{ id: string }>(
     `insert into crm_pipelines (organization_id, name, slug) values ($1, 'Funil', $2) returning id`,
-    [org, `funil-${marca}`.slice(0, 40)],
+    [org, `funil-${brand}`.slice(0, 40)],
   );
   const pipelineId = pipe[0]!.id;
-  const { rows: origem } = await pool.query<{ id: string }>(
+  const { rows: origin } = await pool.query<{ id: string }>(
     `insert into crm_stages (organization_id, pipeline_id, name, slug, position) values ($1, $2, 'Contato', $3, 1000) returning id`,
-    [org, pipelineId, `contato-${marca}`.slice(0, 40)],
+    [org, pipelineId, `contato-${brand}`.slice(0, 40)],
   );
-  const { rows: destino } = await pool.query<{ id: string }>(
+  const { rows: destination } = await pool.query<{ id: string }>(
     `insert into crm_stages (organization_id, pipeline_id, name, slug, position) values ($1, $2, 'Proposta enviada', $3, 2000) returning id`,
-    [org, pipelineId, `proposta-${marca}`.slice(0, 40)],
+    [org, pipelineId, `proposta-${brand}`.slice(0, 40)],
   );
   const { rows: lead } = await pool.query<{ id: string }>(
     `insert into crm_leads (organization_id, pipeline_id, stage_id, contact_id, title) values ($1, $2, $3, $4, 'Negócio') returning id`,
-    [org, pipelineId, destino[0]!.id, contactId],
+    [org, pipelineId, destination[0]!.id, contactId],
   );
-  return { etapaOrigem: origem[0]!.id, etapaDestino: destino[0]!.id, leadId: lead[0]!.id };
+  return { etapaOrigem: origin[0]!.id, etapaDestino: destination[0]!.id, leadId: lead[0]!.id };
 }
 
-async function seedFluxo(
+async function seedFlow(
   org: string,
   trigger: Record<string, unknown>,
   opts?: { comIa?: boolean },
@@ -263,13 +263,13 @@ async function seedFluxo(
      values ($1, $2, 'active', $3, $4) returning id`,
     [org, `Gatilho Etapa ${Date.now()}-${Math.random()}`, version[0]!.id, JSON.stringify(trigger)],
   );
-  // Registrado para o `afterAll` apagar exatamente o que este arquivo criou —
-  // é o cascade deste pointer que leva embora os enrollments devidos.
-  pointersCriados.push(pointer[0]!.id);
+
+
+  pointersCreated.push(pointer[0]!.id);
   return { pointerId: pointer[0]!.id, versionId: version[0]!.id };
 }
 
-async function seedAgentePublicado(
+async function seedAgentPublished(
   org: string,
   opts: { status?: string; enabled?: boolean; pointerIds?: string[] },
 ): Promise<string> {
@@ -293,7 +293,7 @@ async function seedAgentePublicado(
 }
 
 let eventSeq = 0;
-function eventoDeEtapa(org: string, leadId: string, de: string | null, para: string): EventRow {
+function eventOfStage(org: string, leadId: string, from: string | null, to: string): EventRow {
   eventSeq += 1;
   return {
     id: `f0000000-0000-4000-8000-${String(eventSeq).padStart(12, "0")}`,
@@ -301,7 +301,7 @@ function eventoDeEtapa(org: string, leadId: string, de: string | null, para: str
     event_type: EVENTO_DE_ETAPA,
     entity_kind: "crm_lead",
     entity_id: leadId,
-    payload: { from_stage_id: de, to_stage_id: para },
+    payload: { from_stage_id: from, to_stage_id: to },
     metadata: {},
     consumed_by: [],
     attempts: 0,
@@ -309,20 +309,20 @@ function eventoDeEtapa(org: string, leadId: string, de: string | null, para: str
 }
 
 const CLOCK = () => new Date();
-const deps = () => ({ db: gatilhoDb(), gateDb: pgGateDb(), clock: CLOCK });
+const deps = () => ({ db: triggerDb(), gateDb: pgGateDb(), clock: CLOCK });
 
-// ---- 1. enrolla + não duplica -------------------------------------------
 
-describe("gatilho de etapa — enrolla o negócio que entrou na etapa armada", () => {
-  it("fluxo armado na etapa + agente publicado → 1 enrollment no nó trigger; reprocessar o evento não duplica", async () => {
+
+describe("stage trigger — enrolls the business that entered the armed stage", () => {
+  it("flow armed in the stage + published agent → 1 enrollment in the trigger node; reprocessing the event does not duplicate", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
-    const { etapaOrigem, etapaDestino, leadId } = await seedFunilComNegocio(org, contactId);
-    const { pointerId } = await seedFluxo(org, { kind: "stage_change", params: { stage_id: etapaDestino } });
-    const agentId = await seedAgentePublicado(org, { pointerIds: [pointerId] });
+    const { etapaOrigem: stageOrigin, etapaDestino: stageDestination, leadId } = await seedPipelineWithDeal(org, contactId);
+    const { pointerId } = await seedFlow(org, { kind: "stage_change", params: { stage_id: stageDestination } });
+    const agentId = await seedAgentPublished(org, { pointerIds: [pointerId] });
 
-    const row = eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino);
+    const row = eventOfStage(org, leadId, stageOrigin, stageDestination);
     const s1 = await aplicaGatilhoDeEtapa(deps(), row);
     expect(s1.matched).toBe(true);
     expect(s1.pointers_armados).toBe(1);
@@ -337,26 +337,26 @@ describe("gatilho de etapa — enrolla o negócio que entrou na etapa armada", (
     expect(rows[0]!.status).toBe("active");
     expect(rows[0]!.agent_id).toBe(agentId);
 
-    // O índice org-wide é quem barra a 2ª vez — não uma condição no TS.
+
     const s2 = await aplicaGatilhoDeEtapa(deps(), row);
     expect(s2.enrolled).toBe(0);
     expect(s2.skipped_existing).toBe(1);
-    const { rows: depois } = await pool.query<{ n: string }>(
+    const { rows: after } = await pool.query<{ n: string }>(
       `select count(*) as n from followup_enrollments where pointer_id = $1 and contact_id = $2`,
       [pointerId, contactId],
     );
-    expect(Number(depois[0]!.n)).toBe(1);
+    expect(Number(after[0]!.n)).toBe(1);
   });
 
-  it("grava a proveniência na timeline do enrollment (de que negócio e de qual etapa para qual)", async () => {
+  it("records the provenance in the enrollment timeline (from which business and from which stage to which)", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
-    const { etapaOrigem, etapaDestino, leadId } = await seedFunilComNegocio(org, contactId);
-    const { pointerId } = await seedFluxo(org, { kind: "stage_change", params: { stage_id: etapaDestino } });
-    await seedAgentePublicado(org, { pointerIds: [pointerId] });
+    const { etapaOrigem: stageOrigin, etapaDestino: stageDestination, leadId } = await seedPipelineWithDeal(org, contactId);
+    const { pointerId } = await seedFlow(org, { kind: "stage_change", params: { stage_id: stageDestination } });
+    await seedAgentPublished(org, { pointerIds: [pointerId] });
 
-    await aplicaGatilhoDeEtapa(deps(), eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino));
+    await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
 
     const { rows } = await pool.query<{ event_type: string; payload: Record<string, unknown> }>(
       `select e.event_type, e.payload
@@ -368,117 +368,117 @@ describe("gatilho de etapa — enrolla o negócio que entrou na etapa armada", (
     expect(rows).toHaveLength(1);
     expect(rows[0]!.event_type).toBe("enrolled_by_stage_change");
     expect(rows[0]!.payload.lead_id).toBe(leadId);
-    expect(rows[0]!.payload.from_stage_id).toBe(etapaOrigem);
-    expect(rows[0]!.payload.to_stage_id).toBe(etapaDestino);
+    expect(rows[0]!.payload.from_stage_id).toBe(stageOrigin);
+    expect(rows[0]!.payload.to_stage_id).toBe(stageDestination);
   });
 });
 
-// ---- 2. gate real contra ai_agent_versions -------------------------------
 
-describe("gatilho de etapa — o gate do agente, contra ai_agent_versions real", () => {
-  it("versão em RASCUNHO, grafo de IA, não libera o fluxo", async () => {
+
+describe("step trigger — the agent gate, versus actual ai_agent_versions", () => {
+  it("DRAFT version, AI graph, does not release the flow", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
-    const { etapaOrigem, etapaDestino, leadId } = await seedFunilComNegocio(org, contactId);
-    const { pointerId } = await seedFluxo(
+    const { etapaOrigem: stageOrigin, etapaDestino: stageDestination, leadId } = await seedPipelineWithDeal(org, contactId);
+    const { pointerId } = await seedFlow(
       org,
-      { kind: "stage_change", params: { stage_id: etapaDestino } },
+      { kind: "stage_change", params: { stage_id: stageDestination } },
       { comIa: true },
     );
-    await seedAgentePublicado(org, { status: "draft", pointerIds: [pointerId] });
+    await seedAgentPublished(org, { status: "draft", pointerIds: [pointerId] });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino));
+    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.pointers_barrados_pelo_gate).toBe(1);
     expect(s.enrolled).toBe(0);
   });
 
-  it("agente publicado com follow-up DESLIGADO, grafo de IA, não libera o fluxo", async () => {
+  it("agent published with follow-up OFF, AI graph, does not release the flow", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
-    const { etapaOrigem, etapaDestino, leadId } = await seedFunilComNegocio(org, contactId);
-    const { pointerId } = await seedFluxo(
+    const { etapaOrigem: stageOrigin, etapaDestino: stageDestination, leadId } = await seedPipelineWithDeal(org, contactId);
+    const { pointerId } = await seedFlow(
       org,
-      { kind: "stage_change", params: { stage_id: etapaDestino } },
+      { kind: "stage_change", params: { stage_id: stageDestination } },
       { comIa: true },
     );
-    await seedAgentePublicado(org, { enabled: false, pointerIds: [pointerId] });
+    await seedAgentPublished(org, { enabled: false, pointerIds: [pointerId] });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino));
+    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.pointers_barrados_pelo_gate).toBe(1);
     expect(s.enrolled).toBe(0);
   });
 
-  it("sem agente, grafo só de texto enrolla com agent_id nulo", async () => {
+  it("without agent, text-only graph enrolls with null agent_id", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
-    const { etapaOrigem, etapaDestino, leadId } = await seedFunilComNegocio(org, contactId);
-    await seedFluxo(org, { kind: "stage_change", params: { stage_id: etapaDestino } });
+    const { etapaOrigem: stageOrigin, etapaDestino: stageDestination, leadId } = await seedPipelineWithDeal(org, contactId);
+    await seedFlow(org, { kind: "stage_change", params: { stage_id: stageDestination } });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino));
+    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.enrolled).toBe(1);
     expect(s.pointers_barrados_pelo_gate).toBe(0);
   });
 });
 
-// ---- 3. o que não é este gatilho ----------------------------------------
 
-describe("gatilho de etapa — não dispara no que não é dele", () => {
-  it("fluxo armado em OUTRA etapa do mesmo funil não dispara", async () => {
+
+describe("step trigger — does not fire on what is not its own", () => {
+  it("armed flow in ANOTHER stage of the same funnel does not trigger", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
-    const { etapaOrigem, etapaDestino, leadId } = await seedFunilComNegocio(org, contactId);
-    const { pointerId } = await seedFluxo(org, { kind: "stage_change", params: { stage_id: etapaOrigem } });
-    await seedAgentePublicado(org, { pointerIds: [pointerId] });
+    const { etapaOrigem: stageOrigin, etapaDestino: stageDestination, leadId } = await seedPipelineWithDeal(org, contactId);
+    const { pointerId } = await seedFlow(org, { kind: "stage_change", params: { stage_id: stageOrigin } });
+    await seedAgentPublished(org, { pointerIds: [pointerId] });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino));
+    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.pointers_armados).toBe(0);
     expect(s.enrolled).toBe(0);
   });
 
-  it("fluxo de SILÊNCIO ativo na mesma org não é confundido com um de etapa", async () => {
+  it("active SILENCE flow in the same org is not confused with a step one", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
-    const { etapaOrigem, etapaDestino, leadId } = await seedFunilComNegocio(org, contactId);
-    const { pointerId } = await seedFluxo(org, {
+    const { etapaOrigem: stageOrigin, etapaDestino: stageDestination, leadId } = await seedPipelineWithDeal(org, contactId);
+    const { pointerId } = await seedFlow(org, {
       kind: "silence",
       params: { threshold_minutes: 30 },
     });
-    await seedAgentePublicado(org, { pointerIds: [pointerId] });
+    await seedAgentPublished(org, { pointerIds: [pointerId] });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino));
+    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.pointers_armados).toBe(0);
     expect(s.enrolled).toBe(0);
   });
 
-  it("negócio SEM contato não enrolla — e o desfecho é contado, não engolido", async () => {
+  it("contactless business does not enroll — and the outcome is told, not swallowed", async () => {
     const org = nextOrgId();
     await seedOrg(org);
-    const { etapaOrigem, etapaDestino, leadId } = await seedFunilComNegocio(org, null);
-    const { pointerId } = await seedFluxo(org, { kind: "stage_change", params: { stage_id: etapaDestino } });
-    await seedAgentePublicado(org, { pointerIds: [pointerId] });
+    const { etapaOrigem: stageOrigin, etapaDestino: stageDestination, leadId } = await seedPipelineWithDeal(org, null);
+    const { pointerId } = await seedFlow(org, { kind: "stage_change", params: { stage_id: stageDestination } });
+    await seedAgentPublished(org, { pointerIds: [pointerId] });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino));
+    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.sem_contato).toBe(1);
     expect(s.enrolled).toBe(0);
   });
 });
 
-// ---- 4. um follow-up vivo por lead, ORG-WIDE -----------------------------
 
-describe("gatilho de etapa — respeita 'um follow-up vivo por lead' entre fluxos diferentes", () => {
-  it("contato já vivo em OUTRO fluxo da org não é enrollado de novo", async () => {
+
+describe("stage trigger — respects 'one live follow-up per lead' between different flows", () => {
+  it("contact already alive in ANOTHER org stream is not enrolled again", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
-    const { etapaOrigem, etapaDestino, leadId } = await seedFunilComNegocio(org, contactId);
+    const { etapaOrigem: stageOrigin, etapaDestino: stageDestination, leadId } = await seedPipelineWithDeal(org, contactId);
 
-    // Fluxo A: manual, com o contato JÁ vivo nele.
-    const { pointerId: manualId, versionId: manualVersion } = await seedFluxo(org, { kind: "manual" });
+
+    const { pointerId: manualId, versionId: manualVersion } = await seedFlow(org, { kind: "manual" });
     await pool.query(
       `insert into followup_enrollments
          (organization_id, pointer_id, version_id, contact_id, current_node_id, status, next_eval_at)
@@ -486,11 +486,11 @@ describe("gatilho de etapa — respeita 'um follow-up vivo por lead' entre fluxo
       [org, manualId, manualVersion, contactId],
     );
 
-    // Fluxo B: o de etapa, devidamente armado e liberado.
-    const { pointerId } = await seedFluxo(org, { kind: "stage_change", params: { stage_id: etapaDestino } });
-    await seedAgentePublicado(org, { pointerIds: [pointerId] });
 
-    const s = await aplicaGatilhoDeEtapa(deps(), eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino));
+    const { pointerId } = await seedFlow(org, { kind: "stage_change", params: { stage_id: stageDestination } });
+    await seedAgentPublished(org, { pointerIds: [pointerId] });
+
+    const s = await aplicaGatilhoDeEtapa(deps(), eventOfStage(org, leadId, stageOrigin, stageDestination));
     expect(s.pointers_armados).toBe(1);
     expect(s.enrolled).toBe(0);
     expect(s.skipped_existing).toBe(1);

@@ -13,9 +13,9 @@ const tenants = [0, 1].map(() => ({
 }));
 type Tenant = (typeof tenants)[number];
 
-// Cada probe usa uma conexão/transação própria: uma negação real não contamina
-// o positivo seguinte, e nenhum JWT vaza para outro papel no pool.
-async function asRole(
+
+
+async function roleLocal(
   role: "anon" | "authenticated" | "service_role",
   user: string | null,
   query: string,
@@ -76,43 +76,43 @@ async function appointment(tenant: Tenant) {
 const changeQuery = "select fn_appointment_change($1,$2,1,$3) result";
 const settingsQuery = "select fn_agenda_settings($1,$2) result";
 const recoverQuery = "select fn_appointment_recover($1,$2) result";
-const colegasQuery = "select fn_definir_colegas_podem_mexer_na_agenda($1,$2) result";
+const colleaguesQuery = "select fn_definir_colegas_podem_mexer_na_agenda($1,$2) result";
 
-describe("agenda: superfícies humanas e recibo privado têm autorização comportamental", () => {
-  it("MFA direto de presença exige prova do fator e preserva o caller service_role", async () => {
+describe("agenda: human surfaces and private receipt have behavioral authorization", () => {
+  it("Direct presence MFA requires proof of factor and preserves caller service_role", async () => {
     const tenant = tenants[0]!;
     const args = [tenant.org, await appointment(tenant), { status: "no_show" }];
-    await asRole("authenticated", tenant.agent, changeQuery, args);
+    await roleLocal("authenticated", tenant.agent, changeQuery, args);
     const id = await appointment(tenant), factor = randomUUID();
     const snapshot = async () => (await pool.query("select jsonb_build_object('appointment',(select to_jsonb(a) from calendar_appointments a where id=$1),'events',(select jsonb_agg(to_jsonb(e)) from event_log e where entity_id=$1),'notices',(select jsonb_agg(to_jsonb(n)) from agent_inbox_items n where ref_id=$1)) state", [id])).rows[0].state;
     await pool.query("insert into auth.mfa_factors(id,user_id,status,factor_type) values($1,$2,'verified','totp')", [factor, tenant.agent]);
     try {
       const before = await snapshot();
-      await expect(asRole("authenticated", tenant.agent, changeQuery, [tenant.org, id, { status: "no_show" }], "aal1")).rejects.toMatchObject({ code: "42501" });
+      await expect(roleLocal("authenticated", tenant.agent, changeQuery, [tenant.org, id, { status: "no_show" }], "aal1")).rejects.toMatchObject({ code: "42501" });
       expect(await snapshot()).toEqual(before);
-      const allowed = await asRole("authenticated", tenant.agent, changeQuery, [tenant.org, id, { status: "no_show" }], "aal2");
+      const allowed = await roleLocal("authenticated", tenant.agent, changeQuery, [tenant.org, id, { status: "no_show" }], "aal2");
       expect(allowed.rows[0].result).toMatchObject({ status: "no_show", outcome_user_id: tenant.agent, revision: 2 });
-      const internal = await asRole("service_role", null, changeQuery, [tenant.org, await appointment(tenant), { status: "cancelled" }]);
+      const internal = await roleLocal("service_role", null, changeQuery, [tenant.org, await appointment(tenant), { status: "cancelled" }]);
       expect(internal.rows[0].result.status).toBe("cancelled");
     } finally { await pool.query("delete from auth.mfa_factors where id=$1", [factor]); }
   });
 
-  it("MFA direto de settings distingue sem fator, fator aal1 e mesmo fator aal2", async () => {
+  it("Direct MFA from settings distinguishes without factor, factor aal1 and even factor aal2", async () => {
     const tenant = tenants[0]!, factor = randomUUID();
     const config = { confirmation_delay_minutes: 17, unknown_protection_minutes: 130 };
-    await asRole("authenticated", tenant.manager, settingsQuery, [tenant.org, config]);
+    await roleLocal("authenticated", tenant.manager, settingsQuery, [tenant.org, config]);
     await pool.query("insert into auth.mfa_factors(id,user_id,status,factor_type) values($1,$2,'verified','totp')", [factor, tenant.manager]);
     const next = { confirmation_delay_minutes: 18, unknown_protection_minutes: 140 };
     try {
       const before = (await pool.query("select settings from organizations where id=$1", [tenant.org])).rows[0].settings;
-      await expect(asRole("authenticated", tenant.manager, settingsQuery, [tenant.org, next], "aal1")).rejects.toMatchObject({ code: "42501" });
+      await expect(roleLocal("authenticated", tenant.manager, settingsQuery, [tenant.org, next], "aal1")).rejects.toMatchObject({ code: "42501" });
       expect((await pool.query("select settings from organizations where id=$1", [tenant.org])).rows[0].settings).toEqual(before);
-      expect((await asRole("authenticated", tenant.manager, settingsQuery, [tenant.org, next], "aal2")).rows[0].result).toEqual(next);
+      expect((await roleLocal("authenticated", tenant.manager, settingsQuery, [tenant.org, next], "aal2")).rows[0].result).toEqual(next);
       expect((await pool.query("select settings->'agenda' config from organizations where id=$1", [tenant.org])).rows[0].config).toEqual(next);
     } finally { await pool.query("delete from auth.mfa_factors where id=$1", [factor]); }
   });
 
-  it("a opção da agenda dos colegas: manager da PRÓPRIA org com fator grava, e papéis, sessão sem prova e org vizinha não gravam", async () => {
+  it("the option of colleagues' agenda: manager of OWN org with recording factor, and papers, session without exam and neighboring org do not record", async () => {
     const a = tenants[0]!, b = tenants[1]!;
     const factor = randomUUID();
     await pool.query(
@@ -120,35 +120,35 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
       [factor, a.manager],
     );
     try {
-      const antes = (await pool.query("select settings from organizations where id=$1", [a.org]))
+      const beforeLocal = (await pool.query("select settings from organizations where id=$1", [a.org]))
         .rows[0].settings;
-      // Abaixo de manager: Atendente e Somente-leitura.
+
       await expect(
-        asRole("authenticated", a.agent, colegasQuery, [a.org, false], "aal2"),
+        roleLocal("authenticated", a.agent, colleaguesQuery, [a.org, false], "aal2"),
       ).rejects.toMatchObject({ code: "42501" });
       await expect(
-        asRole("authenticated", a.viewer, colegasQuery, [a.org, false], "aal2"),
+        roleLocal("authenticated", a.viewer, colleaguesQuery, [a.org, false], "aal2"),
       ).rejects.toMatchObject({ code: "42501" });
-      // A org VIZINHA: manager de A pedindo em nome de B.
+
       await expect(
-        asRole("authenticated", a.manager, colegasQuery, [b.org, false], "aal2"),
+        roleLocal("authenticated", a.manager, colleaguesQuery, [b.org, false], "aal2"),
       ).rejects.toMatchObject({ code: "42501" });
-      // O mesmo manager, com fator verificado, numa sessão que NÃO provou o fator.
+
       await expect(
-        asRole("authenticated", a.manager, colegasQuery, [a.org, false], "aal1"),
+        roleLocal("authenticated", a.manager, colleaguesQuery, [a.org, false], "aal1"),
       ).rejects.toMatchObject({ code: "42501" });
-      // Sem sessão nenhuma.
-      await expect(asRole("anon", null, colegasQuery, [a.org, false])).rejects.toMatchObject({
+
+      await expect(roleLocal("anon", null, colleaguesQuery, [a.org, false])).rejects.toMatchObject({
         code: "42501",
       });
-      // Nenhuma recusa escreveu: a configuração está intacta.
+
       expect(
         (await pool.query("select settings from organizations where id=$1", [a.org])).rows[0]
           .settings,
-      ).toEqual(antes);
-      // O positivo: manager da própria org, com o fator provado.
+      ).toEqual(beforeLocal);
+
       expect(
-        (await asRole("authenticated", a.manager, colegasQuery, [a.org, false], "aal2")).rows[0]
+        (await roleLocal("authenticated", a.manager, colleaguesQuery, [a.org, false], "aal2")).rows[0]
           .result,
       ).toEqual({ ligado: false, mudou: true });
       expect(
@@ -159,18 +159,18 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
           )
         ).rows[0].valor,
       ).toBe("false");
-      // A MESMA leitura que o núcleo e a rota usam enxerga o desligado.
+
       expect(
         (await pool.query("select fn_colegas_podem_mexer_na_agenda($1) v", [a.org])).rows[0].v,
       ).toBe(false);
-      // Idempotente: pedir o que já está diz que não mudou — e não reescreve.
+
       expect(
-        (await asRole("authenticated", a.manager, colegasQuery, [a.org, false], "aal2")).rows[0]
+        (await roleLocal("authenticated", a.manager, colleaguesQuery, [a.org, false], "aal2")).rows[0]
           .result,
       ).toEqual({ ligado: false, mudou: false });
     } finally {
-      // O padrão da opção é LIGADA, e os outros casos deste arquivo dependem disso:
-      // um `agent` cancelando compromisso de colega passa por esta opção.
+
+
       await pool.query(
         "update organizations set settings = coalesce(settings,'{}'::jsonb) || jsonb_build_object('colegas_podem_mexer_na_agenda', true) where id=$1",
         [a.org],
@@ -179,17 +179,17 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
     }
   });
 
-  it("RPC de presença exige JWT com papel e org próprios, nos dois sentidos A/B, e preserva autoria humana", async () => {
+  it("Presence RPC requires JWT with its own role and org, in both A/B directions, and preserves human authorship", async () => {
     for (const tenant of tenants) {
       const other = tenants.find((t) => t.org !== tenant.org)!;
       const id = await appointment(tenant);
       const args = [tenant.org, id, { status: "no_show", outcome_user_id: other.manager }];
       for (const user of [tenant.viewer, other.agent, other.manager]) {
-        await expect(asRole("authenticated", user, changeQuery, args)).rejects.toMatchObject({
+        await expect(roleLocal("authenticated", user, changeQuery, args)).rejects.toMatchObject({
           code: "42501",
         });
       }
-      await expect(asRole("anon", null, changeQuery, args)).rejects.toMatchObject({
+      await expect(roleLocal("anon", null, changeQuery, args)).rejects.toMatchObject({
         code: "42501",
       });
       expect(
@@ -200,7 +200,7 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
           )
         ).rows[0],
       ).toEqual({ status: "confirmed", revision: "1", outcome_user_id: null });
-      const result = (await asRole("authenticated", tenant.agent, changeQuery, args)).rows[0]
+      const result = (await roleLocal("authenticated", tenant.agent, changeQuery, args)).rows[0]
         .result;
       expect(result).toMatchObject({
         id,
@@ -209,9 +209,9 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
         revision: 2,
         outcome_user_id: tenant.agent,
       });
-      // Mesmo usuário autorizado não transforma id da outra org em entidade própria.
+
       await expect(
-        asRole("authenticated", tenant.agent, changeQuery, [
+        roleLocal("authenticated", tenant.agent, changeQuery, [
           tenant.org,
           await appointment(other),
           { status: "no_show" },
@@ -220,7 +220,7 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
     }
   });
 
-  it("RPC dos prazos aceita manager da própria org; agent/viewer, manager vizinho e anon não escrevem", async () => {
+  it("RPC of deadlines accepts managers from the org itself; agent/viewer, neighbor manager and anon don't write", async () => {
     for (const tenant of tenants) {
       const other = tenants.find((t) => t.org !== tenant.org)!;
       const config = { confirmation_delay_minutes: 15, unknown_protection_minutes: 120 };
@@ -229,21 +229,21 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
       ).rows[0].settings;
       for (const user of [tenant.agent, tenant.viewer, other.manager]) {
         await expect(
-          asRole("authenticated", user, settingsQuery, [tenant.org, config]),
+          roleLocal("authenticated", user, settingsQuery, [tenant.org, config]),
         ).rejects.toMatchObject({ code: "42501" });
       }
-      await expect(asRole("anon", null, settingsQuery, [tenant.org, config])).rejects.toMatchObject(
+      await expect(roleLocal("anon", null, settingsQuery, [tenant.org, config])).rejects.toMatchObject(
         { code: "42501" },
       );
       await expect(
-        asRole("service_role", null, settingsQuery, [tenant.org, config]),
+        roleLocal("service_role", null, settingsQuery, [tenant.org, config]),
       ).rejects.toMatchObject({ code: "42501" });
       expect(
         (await pool.query("select settings from organizations where id=$1", [tenant.org])).rows[0]
           .settings,
       ).toEqual(before);
       expect(
-        (await asRole("authenticated", tenant.manager, settingsQuery, [tenant.org, config])).rows[0]
+        (await roleLocal("authenticated", tenant.manager, settingsQuery, [tenant.org, config])).rows[0]
           .result,
       ).toEqual(config);
       expect(
@@ -256,11 +256,11 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
     }
   });
 
-  it("recuperação service-only rejeita tupla cruzada A/B antes e depois do recibo; operação válida cria uma decisão própria", async () => {
+  it("service-only recovery rejects A/B cross tuple before and after receipt; valid operation creates an own decision", async () => {
     const sources: { org: string; id: string; event: string }[] = [];
     for (const tenant of tenants) {
       const id = await appointment(tenant);
-      await asRole("authenticated", tenant.agent, changeQuery, [
+      await roleLocal("authenticated", tenant.agent, changeQuery, [
         tenant.org,
         id,
         { status: "no_show" },
@@ -277,14 +277,14 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
       const other = sources.find((s) => s.org !== source.org)!;
       for (const tenant of tenants) {
         await expect(
-          asRole("authenticated", tenant.manager, recoverQuery, [source.org, source.event]),
+          roleLocal("authenticated", tenant.manager, recoverQuery, [source.org, source.event]),
         ).rejects.toMatchObject({ code: "42501" });
       }
       await expect(
-        asRole("anon", null, recoverQuery, [source.org, source.event]),
+        roleLocal("anon", null, recoverQuery, [source.org, source.event]),
       ).rejects.toMatchObject({ code: "42501" });
       await expect(
-        asRole("service_role", null, recoverQuery, [other.org, source.event]),
+        roleLocal("service_role", null, recoverQuery, [other.org, source.event]),
       ).rejects.toMatchObject({ code: "P0002" });
       expect(
         (
@@ -294,7 +294,7 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
           )
         ).rows[0].n,
       ).toBe(0);
-      const result = (await asRole("service_role", null, recoverQuery, [source.org, source.event]))
+      const result = (await roleLocal("service_role", null, recoverQuery, [source.org, source.event]))
         .rows[0].result;
       expect(result).toMatchObject({
         organization_id: source.org,
@@ -304,15 +304,15 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
         result: "not_configured",
       });
       expect(
-        (await asRole("service_role", null, recoverQuery, [source.org, source.event])).rows[0]
+        (await roleLocal("service_role", null, recoverQuery, [source.org, source.event])).rows[0]
           .result,
       ).toEqual(result);
       await expect(
-        asRole("service_role", null, recoverQuery, [other.org, source.event]),
+        roleLocal("service_role", null, recoverQuery, [other.org, source.event]),
       ).rejects.toMatchObject({ code: "P0002" });
       expect(
         (
-          await asRole(
+          await roleLocal(
             "service_role",
             null,
             "select organization_id,appointment_id from appointment_recovery_receipts where organization_id=$1",
@@ -341,7 +341,7 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
       ] as const) {
         if (role !== "service_role") {
           await expect(
-            asRole(
+            roleLocal(
               role,
               user,
               "select * from appointment_recovery_receipts where appointment_id=$1",
@@ -350,13 +350,13 @@ describe("agenda: superfícies humanas e recibo privado têm autorização compo
           ).rejects.toMatchObject({ code: "42501" });
         }
         for (const [query, values] of writes) {
-          await expect(asRole(role, user, query, [...values])).rejects.toMatchObject({
+          await expect(roleLocal(role, user, query, [...values])).rejects.toMatchObject({
             code: "42501",
           });
         }
       }
       expect(
-        (await asRole("service_role", null, recoverQuery, [source.org, source.event])).rows[0]
+        (await roleLocal("service_role", null, recoverQuery, [source.org, source.event])).rows[0]
           .result,
       ).toEqual(result);
     }

@@ -4,9 +4,9 @@ import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const orgAtiva = vi.hoisted(() => ({ atual: { currency: "BRL", country: null as string | null } }));
+const orgActive = vi.hoisted(() => ({ atual: { currency: "BRL", country: null as string | null } }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useActiveOrg: () => orgAtiva.atual,
+  useActiveOrg: () => orgActive.atual,
   useAuth: () => ({ activeOrg: null }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
@@ -24,55 +24,53 @@ function render(ui: ReactElement) {
 
 afterEach(() => {
   cleanup();
-  orgAtiva.atual = { currency: "BRL", country: null };
+  orgActive.atual = { currency: "BRL", country: null };
   vi.clearAllMocks();
 });
 
-describe("documento do contato: a tela valida no campo", () => {
-  it("CPF com dígito errado acusa embaixo do campo ao sair, sem clicar em criar", async () => {
-    const usuario = userEvent.setup();
+describe("Contact document: the screen validates in the field", () => {
+  it("CPF with an incorrect digit warns below the field on blur without clicking create", async () => {
+    const user = userEvent.setup();
     render(<NewContactDialog open onOpenChange={() => {}} />);
 
-    const campo = screen.getByLabelText(/CPF/i);
-    await usuario.type(campo, "123.456.789-00");
-    await usuario.tab();
+    const field = screen.getByLabelText(/CPF/i);
+    await user.type(field, "123.456.789-00");
+    await user.tab();
 
-    const erro = await screen.findByRole("alert");
-    expect(erro.textContent).toBe("invalid CPF");
-    // O fio é o CAMPO: o erro nasce apontado por aria-describedby/aria-invalid.
-    expect(campo.getAttribute("aria-invalid")).toBe("true");
-    expect(campo.getAttribute("aria-describedby")).toBe("cpf-erro");
-    // E nada foi enviado: a régua barrou antes da API.
+    const errorLocal = await screen.findByRole("alert");
+    expect(errorLocal.textContent).toBe("invalid CPF");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(field.getAttribute("aria-describedby")).toBe("cpf-erro");
     expect(api.post).not.toHaveBeenCalled();
   });
 
-  it("CPF válido não acusa nada", async () => {
-    const usuario = userEvent.setup();
+  it("A valid CPF produces no warning", async () => {
+    const userLocal = userEvent.setup();
     render(<NewContactDialog open onOpenChange={() => {}} />);
 
-    await usuario.type(screen.getByLabelText(/CPF/i), "529.982.247-25");
-    await usuario.tab();
+    await userLocal.type(screen.getByLabelText(/CPF/i), "529.982.247-25");
+    await userLocal.tab();
 
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByLabelText(/CPF/i).getAttribute("aria-invalid")).toBeNull();
   });
 
-  it("submit inválido não envia; corrigir apaga o erro e permite criar", async () => {
-    const usuario = userEvent.setup();
+  it("Invalid submit sends nothing; correcting clears the error and allows creation", async () => {
+    const userLocal2 = userEvent.setup();
     api.post.mockResolvedValue({ data: { contact: { id: "contato-teste" } } });
     render(<NewContactDialog open onOpenChange={() => {}} />);
-    await usuario.type(screen.getByLabelText(/^Email$/), "contato@example.test");
-    const campo = screen.getByLabelText(/CPF/i);
-    await usuario.type(campo, "123.456.789-00");
-    await usuario.click(screen.getByRole("button", { name: "Create contact" }));
+    await userLocal2.type(screen.getByLabelText(/^Email$/), "contato@example.test");
+    const fieldLocal = screen.getByLabelText(/CPF/i);
+    await userLocal2.type(fieldLocal, "123.456.789-00");
+    await userLocal2.click(screen.getByRole("button", { name: "Create contact" }));
     await screen.findByRole("alert");
     expect(api.post).not.toHaveBeenCalled();
 
-    await usuario.clear(campo);
-    await usuario.type(campo, "529.982.247-25");
-    await usuario.tab();
+    await userLocal2.clear(fieldLocal);
+    await userLocal2.type(fieldLocal, "529.982.247-25");
+    await userLocal2.tab();
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-    await usuario.click(screen.getByRole("button", { name: "Create contact" }));
+    await userLocal2.click(screen.getByRole("button", { name: "Create contact" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledOnce());
     expect(api.post).toHaveBeenCalledWith(
       "/api/v1/contacts",
@@ -80,12 +78,12 @@ describe("documento do contato: a tela valida no campo", () => {
     );
   });
 
-  it("vazio continua opcional: sair do campo sem digitar não acusa", async () => {
-    const usuario = userEvent.setup();
+  it("Empty remains optional: leaving without typing produces no warning", async () => {
+    const userLocal3 = userEvent.setup();
     render(<NewContactDialog open onOpenChange={() => {}} />);
 
-    await usuario.click(screen.getByLabelText(/CPF/i));
-    await usuario.tab();
+    await userLocal3.click(screen.getByLabelText(/CPF/i));
+    await userLocal3.tab();
 
     expect(screen.queryByRole("alert")).toBeNull();
   });

@@ -164,13 +164,13 @@ begin
   elsif v_is_lost then
     new.status := 'lost';
     new.closed_at := coalesce(new.closed_at, now());
-    -- #1537: DE QUEM ERA a etapa que este negócio deixou — a perda sem a
-    -- etapa de origem não diz em que momento o funil vazou. Só na transição:
-    -- um card já perdido arrastado entre etapas de perda mantém a origem
-    -- verdadeira (a etapa ABERTA em que morreu), e reabrir não a herda.
-    -- Todo caminho de perda MOVE a etapa (quadro, 0209 em lote, 0263 em lote,
-    -- encerramento) e este gatilho é o único escritor de `status` (P-02), então
-    -- a transição de status SEM troca de etapa não existe para escrever aqui.
+    -- #1537: WHICH stage this deal left — a loss without its
+    -- source stage does not show where the pipeline leaked. Only on transition:
+    -- an already lost card dragged between loss stages keeps its true
+    -- source (the OPEN stage where it died), and reopening does not inherit it.
+    -- Every loss path MOVES the stage (board, 0209 in bulk, 0263 in bulk,
+    -- closure) and this trigger is the only writer of `status` (P-02), so
+    -- there is no status transition WITHOUT a stage change to record here.
     if tg_op = 'UPDATE' and old.status is distinct from 'lost' then
       new.lost_from_stage_id := coalesce(new.lost_from_stage_id, old.stage_id);
     end if;
@@ -178,8 +178,8 @@ begin
     if tg_op = 'UPDATE' and old.status in ('won','lost') then
       new.status := 'open';
       new.closed_at := null;
-      -- #1537: reabriu — a origem da perda passada não pertence a um negócio
-      -- que voltou a ser aberto. Se morrer de novo, nasce a nova origem.
+      -- #1537: reopened — the previous loss source does not belong to a deal
+      -- that is open again. If it dies again, a new source is recorded.
       new.lost_from_stage_id := null;
     end if;
   end if;
@@ -386,9 +386,9 @@ begin
     name = v_anon_label,
     display_name = v_anon_label,
     email = null,
-    -- email_normalized NÃO entra: é GENERATED ALWAYS AS (lower(trim(email)))
-    -- e o Postgres recusa escrita nela — a linha acima já a zera por derivação.
-    -- Com a atribuição, o cascade INTEIRO abortava e nada era anonimizado.
+    -- email_normalized is EXCLUDED: it is GENERATED ALWAYS AS (lower(trim(email)))
+    -- and Postgres rejects writes to it — the line above already clears it by derivation.
+    -- With the assignment, the ENTIRE cascade aborted and nothing was anonymized.
     phone_number = null,
     cpf_encrypted = null,
     cpf_hash = null,
@@ -429,10 +429,10 @@ begin
   get diagnostics v_count = row_count;
   v_counts := v_counts || jsonb_build_object('messages', v_count);
 
-  -- 4. crm_lead_activities — strip payload, metadata E reason (migration 0071).
-  --    `reason` é texto livre escrito por LLM sobre a conversa do lead: supor que
-  --    nunca conterá um nome é a suposição que falha. `evidence` NÃO é limpa —
-  --    guarda só ids, e as linhas apontadas são redigidas por conta própria.
+  -- 4. crm_lead_activities — strip payload, metadata AND reason (migration 0071).
+  --    `reason` is free text written by an LLM about the lead's conversation: assuming
+  --    it will never contain a name is the failing assumption. `evidence` is NOT cleared —
+  --    it stores only ids, and the referenced rows are redacted separately.
   update crm_lead_activities set
     payload = '{}'::jsonb,
     metadata = '{}'::jsonb,
@@ -941,17 +941,17 @@ ALTER FUNCTION "public"."retrieve_top_k_chunks"("p_organization_id" "uuid", "p_k
 
 COMMENT ON FUNCTION "public"."retrieve_top_k_chunks"("p_organization_id" "uuid", "p_kb_version_id" "uuid", "p_embedding" "public"."vector", "p_k" integer, "p_threshold" real) IS 'Top-K cosine similarity over ai_chunks. SECURITY DEFINER + programmatic org_id filter. Caller must validate p_organization_id matches authenticated tenant.';
 
--- `rls_auto_enable()` (event trigger candidato para ligar RLS automaticamente em
--- toda CREATE TABLE) foi removida em 2026-08-27: nunca existiu um `CREATE EVENT
--- TRIGGER ... EXECUTE FUNCTION rls_auto_enable()` em lugar nenhum do baseline ou
--- das migrations, então a função nunca foi de fato invocada pelo Postgres — e,
--- sendo do tipo `event_trigger`, também não pode ser chamada manualmente via
--- SQL. Era uma promessa de proteção automática que o código nunca cumpriu; quem
--- lesse o baseline podia concluir, errado, que tabela nova nascia com RLS
--- ligada sozinha. A garantia real de isolamento por tabela é comportamental
+-- `rls_auto_enable()` (candidate event trigger to enable RLS automatically on
+-- every CREATE TABLE) was removed on 2026-08-27: there was never a `CREATE EVENT
+-- TRIGGER ... EXECUTE FUNCTION rls_auto_enable()` anywhere in the baseline or
+-- migrations, so Postgres never actually invoked the function — and,
+-- being of type `event_trigger`, it cannot be called manually through
+-- SQL either. It promised automatic protection the code never delivered; anyone
+-- reading the baseline could wrongly conclude that new tables had RLS
+-- enabled automatically. The actual per-table isolation guarantee is behavioral
 -- (tests/invariants/rls-isolation.test.ts + rls-completude-varredura.test.ts),
--- não um event trigger. Ligar o event trigger de verdade é mudança de
--- comportamento de runtime do banco e mereceria revisão própria — não esta.
+-- not an event trigger. Actually enabling the event trigger changes database
+-- runtime behavior and would deserve its own review — not this one.
 
 SET default_tablespace = '';
 
@@ -1235,11 +1235,11 @@ CREATE TABLE IF NOT EXISTS "public"."ai_provider_credentials" (
 ALTER TABLE "public"."ai_provider_credentials" OWNER TO "postgres";
 
 
--- (migration 0413) `base_url` entra AQUI, antes da view do dump, e não só no
--- apêndice: o `update.sh`/modo UPDATE reaplica este bloco num banco em que a
--- view já tem `base_url`, e `create or replace view` não remove coluna
--- ("cannot drop columns from view"). Com a coluna no fim das duas definições,
--- a reaplicação é no-op e o clone antigo ganha a coluna no fim (permitido).
+-- (migration 0413) `base_url` goes HERE, before the dump's view, not just in the
+-- appendix: `update.sh`/UPDATE mode reapplies this block to a database where the
+-- view already has `base_url`, and `create or replace view` cannot remove a column
+-- ("cannot drop columns from view"). With the column last in both definitions,
+-- reapplication is a no-op and the old clone gains the column at the end (allowed).
 ALTER TABLE "public"."ai_provider_credentials" ADD COLUMN IF NOT EXISTS "base_url" "text";
 
 
@@ -4526,12 +4526,12 @@ GRANT ALL ON TABLE "public"."ai_budgets" TO "anon";
 GRANT ALL ON TABLE "public"."ai_budgets" TO "authenticated";
 GRANT ALL ON TABLE "public"."ai_budgets" TO "service_role";
 
--- I/U/D/T de `anon` e `authenticated` saem junto dos grants: morando no bloco
--- da 0160, no fim do arquivo, a chave anon recuperava a escrita a cada passada
--- até a linha de lá — e a mantinha se a passada morresse no meio (#2255). O `T`
--- entrou na #2258: TRUNCATE não passa pela RLS e nenhum consumidor o usa (toda
--- escrita de `ai_budgets` é service role, medido na 0160). A decisão segue
--- comentada no bloco da 0160.
+-- I/U/D/T for `anon` and `authenticated` are removed alongside the grants: when in the
+-- 0160 block at the end of the file, the anon key regained writes on every pass
+-- until that line — and kept them if the pass died midway (#2255). `T`
+-- was added in #2258: TRUNCATE bypasses RLS and no consumer uses it (all
+-- `ai_budgets` writes use service role, measured in 0160). The decision remains
+-- documented in the 0160 block.
 revoke insert, update, delete, truncate on table public.ai_budgets from authenticated, anon;
 
 
@@ -4588,12 +4588,12 @@ GRANT SELECT,INSERT,REFERENCES,TRIGGER,TRUNCATE ON TABLE "public"."api_audit_log
 GRANT SELECT,INSERT,REFERENCES,TRIGGER,TRUNCATE ON TABLE "public"."api_audit_log" TO "authenticated";
 GRANT SELECT,INSERT,REFERENCES,TRIGGER,TRUNCATE ON TABLE "public"."api_audit_log" TO "service_role";
 
--- O bloco da 0258, no fim do arquivo, revoga U/D/T destes papéis e continua
--- sendo a fonte do contrato (o invariante `audit-log-sob-o-default-acl-do-supabase`
--- o extrai por rótulo). Mas o TRUNCATE que o snapshot concede às chaves anon e
--- service_role — o único destes que a RLS não alcança — sai JÁ AQUI: entre o
--- grant e o bloco, a chave o recuperava a cada passada, e uma passada
--- interrompida o deixaria de pé (#2255; `service_role` entrou na #2258).
+-- The 0258 block at the end of the file revokes U/D/T from these roles and remains
+-- the contract's source (the `audit-log-sob-o-default-acl-do-supabase` invariant
+-- extracts it by label). But the TRUNCATE granted by the snapshot to the anon and
+-- service_role keys — the only one of these outside RLS — is removed RIGHT HERE: between the
+-- grant and the block, the key regained it on every pass, and an interrupted
+-- pass would leave it in place (#2255; `service_role` was added in #2258).
 revoke update, delete, truncate on table public.api_audit_log from public, anon, authenticated, service_role;
 
 
@@ -4668,11 +4668,11 @@ GRANT ALL ON TABLE "public"."idempotency_keys" TO "anon";
 GRANT ALL ON TABLE "public"."idempotency_keys" TO "authenticated";
 GRANT ALL ON TABLE "public"."idempotency_keys" TO "service_role";
 
--- TRUNCATE ignora RLS; nenhum consumidor de idempotência precisa dele. A
--- revogação acompanha os grants acima de propósito: o `update.sh` reaplica o
--- arquivo inteiro, e deixá-la no fim do apêndice devolvia o privilégio ao `anon`
--- a cada atualização até essa linha — e o mantinha, se a passada morresse no
--- meio (issue #2251).
+-- TRUNCATE bypasses RLS; no idempotency consumer needs it. The
+-- revocation deliberately accompanies the grants above: `update.sh` reapplies the
+-- entire file, and leaving it at the end of the appendix restored the privilege to `anon`
+-- on every update until that line — and kept it if the pass died
+-- midway (issue #2251).
 revoke truncate on public.idempotency_keys from public, anon, authenticated;
 
 
@@ -4687,11 +4687,11 @@ GRANT ALL ON TABLE "public"."lgpd_requests" TO "anon";
 GRANT ALL ON TABLE "public"."lgpd_requests" TO "authenticated";
 GRANT ALL ON TABLE "public"."lgpd_requests" TO "service_role";
 
--- I/U/D/T de `anon` e `authenticated` saem junto dos grants (migration 0672):
--- a escrita em `lgpd_requests` é do servidor — o pedido nasce do webhook e muda
--- de estado pelos workers e pela aprovação, todos com a chave de serviço. Colada
--- no grant para a chave anon não recuperar a escrita até o bloco do apêndice a
--- cada passada (o mesmo desenho de `ai_budgets`). O bloco da 0672 repete a linha.
+-- I/U/D/T for `anon` and `authenticated` are removed alongside the grants (migration 0672):
+-- `lgpd_requests` writes belong to the server — requests originate in the webhook and change
+-- state through workers and approval, all using the service key. Kept next
+-- to the grant so the anon key does not regain writes until the appendix block on
+-- each pass (the same design as `ai_budgets`). The 0672 block repeats the line.
 revoke insert, update, delete, truncate on table public.lgpd_requests from authenticated, anon;
 
 
@@ -4792,9 +4792,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TAB
 
 
 -- ============================================================================
--- COMPLEMENTO DO BASELINE (não capturado pelo dump --schema public):
---   storage buckets + policies (migrations 0014/0017) e realtime publication.
---   Aplicar DEPOIS do schema public (dependem de public.user_organizations).
+-- BASELINE SUPPLEMENT (not captured by the --schema public dump):
+--   storage buckets + policies (migrations 0014/0017) and realtime publication.
+--   Apply AFTER the public schema (they depend on public.user_organizations).
 -- ============================================================================
 
 -- ---- storage: bucket ai-policy + policies (migration 0014) ----
@@ -4869,13 +4869,13 @@ create policy "tenant_read_lgpd_exports" on storage.objects for select
     )
   );
 
--- ---- bucket de assets de skills (migration 0068) ----
+-- ---- skill assets bucket (migration 0068) ----
 insert into storage.buckets (id, name, public, file_size_limit)
 values ('skill-assets', 'skill-assets', false, 5242880)
 on conflict (id) do nothing;
 
--- Leitura por org (path {org_id}/...) OU plataforma (path platform/...) por qualquer
--- usuário autenticado (assets de plataforma são públicos p/ tenants; conteúdo é curado).
+-- Reads by org (path {org_id}/...) OR platform (path platform/...) by any
+-- authenticated user (platform assets are public to tenants; content is curated).
 drop policy if exists "skill_assets_read" on storage.objects;
 create policy "skill_assets_read" on storage.objects for select to authenticated
   using (
@@ -4889,9 +4889,9 @@ create policy "skill_assets_read" on storage.objects for select to authenticated
       )
     )
   );
--- Escrita/DELETE de assets é sempre via service role (rota de import) — sem policy de write.
+-- Asset writes/DELETE always use service role (import route) — no write policy.
 
--- ---- realtime: inbox (messages/conversations), kanban (crm_leads) e IA ----
+-- ---- realtime: inbox (messages/conversations), kanban (crm_leads) and AI ----
 do $$ begin
   if not exists (select 1 from pg_publication where pubname='supabase_realtime') then
     create publication supabase_realtime;
@@ -4900,9 +4900,9 @@ end $$;
 do $$
 declare t text;
 begin
-  -- crm_lead_activities (migration 0071): o dossiê assina a timeline filtrada
-  -- por lead_id (§3.5). O board não assina esta tabela — ele escuta crm_leads
-  -- por pipeline_id, e toda atividade toca o lead via fn_update_last_activity_at.
+  -- crm_lead_activities (migration 0071): the dossier subscribes to the timeline filtered
+  -- by lead_id (§3.5). The board does not subscribe to this table — it listens to crm_leads
+  -- by pipeline_id, and every activity touches the lead via fn_update_last_activity_at.
   foreach t in array array['messages','conversations','crm_leads','ai_agents','ai_agent_runs','ai_knowledge_sources','crm_lead_activities']
   loop
     if not exists (
@@ -4914,9 +4914,9 @@ begin
   end loop;
 end $$;
 
--- ---- ai_models: catálogo curado global (migration 0023, §Seed Spec 10 §2.2) ----
--- Também não capturado pelo dump --schema-only. Sem isto, /api/v1/ai/providers/:p/models
--- devolve lista vazia pra todo provedor e o seletor de modelo do agente fica sem opções.
+-- ---- ai_models: global curated catalog (migration 0023, §Seed Spec 10 §2.2) ----
+-- Also not captured by the --schema-only dump. Without this, /api/v1/ai/providers/:p/models
+-- returns an empty list for every provider and the agent's model selector has no options.
 insert into public.ai_models (provider, model_id, display_name, description, context_window, input_price_per_million_cents, output_price_per_million_cents, supports_tools, is_default_for_provider)
 values
   ('anthropic', 'claude-opus-4-7',    'Claude Opus 4.7',    'Flagship Anthropic — raciocínio complexo',                  200000,  1500, 7500, true, false),
@@ -4929,16 +4929,16 @@ values
   ('google',    'gemini-2.5-flash',   'Gemini 2.5 Flash',   'Cheap/fast Google',                                        1000000,    30,  120, true, true)
 on conflict (provider, model_id) do nothing;
 
--- ---- WhatsApp: unificação de conversas por contato (migration 0027) ----
--- O dump --schema-only não traz mudanças pós-snapshot. Sem este bloco, clones
--- (install.sh) e clones atualizando (update.sh, que re-aplica baseline.sql)
--- ficam com o bug: 1 pessoa vira N contatos/conversas (WAHA emite
--- message+message.any por mensagem; contatos @lid sem unique + check-then-act).
--- Idempotente e AUTO-CURATIVO: em banco novo o dedup é no-op; em clone já bugado
--- ele deduplica o histórico ANTES de criar as constraints. Ver a migration
--- 20260706210000_0027_whatsapp_conversation_unification.sql para o detalhe.
+-- ---- WhatsApp: conversation unification by contact (migration 0027) ----
+-- The --schema-only dump lacks post-snapshot changes. Without this block, clones
+-- (install.sh) and updating clones (update.sh, which reapplies baseline.sql)
+-- retain the bug: 1 person becomes N contacts/conversations (WAHA emits
+-- message+message.any per message; @lid contacts without unique + check-then-act).
+-- Idempotent and SELF-HEALING: dedup is a no-op in a new database; in an affected clone
+-- it deduplicates history BEFORE creating constraints. See migration
+-- 20260706210000_0027_whatsapp_conversation_unification.sql for details.
 
--- A. Identidade canônica (generated)
+-- A. Canonical identity (generated)
 alter table public.contacts
   add column if not exists wa_identity text
   generated always as (
@@ -4950,7 +4950,7 @@ alter table public.contacts
     end
   ) stored;
 
--- B1. Merge de contatos duplicados (usa is_merged_into como mapa; sem temp tables)
+-- B1. Merge duplicate contacts (uses is_merged_into as a map; no temp tables)
 with ranked as (
   select id, first_value(id) over (partition by organization_id, wa_identity order by created_at asc, id asc) as canonical_id
   from public.contacts where wa_identity is not null and is_merged_into is null
@@ -4978,7 +4978,7 @@ from (
 where can.id = better.canonical_id and better.name is not null
   and (can.display_name is null or can.display_name = '' or can.display_name ~ '^Contato ');
 
--- B2. Merge de conversas 1:1 duplicadas
+-- B2. Merge duplicate 1:1 conversations
 update public.messages t set conversation_id = canon.canonical_id
 from (select id, first_value(id) over (partition by organization_id, contact_id, channel_session_id order by created_at asc, id asc) as canonical_id from public.conversations where is_group = false) canon
 where t.conversation_id = canon.id and canon.id <> canon.canonical_id;
@@ -4992,7 +4992,7 @@ delete from public.conversations d
 using (select id, first_value(id) over (partition by organization_id, contact_id, channel_session_id order by created_at asc, id asc) as canonical_id from public.conversations where is_group = false) canon
 where d.id = canon.id and canon.id <> canon.canonical_id;
 
--- C. Constraints anti-reduplicação
+-- C. Anti-reduplication constraints
 create unique index if not exists uniq_contacts_org_wa_identity
   on public.contacts (organization_id, wa_identity)
   where wa_identity is not null and is_merged_into is null;
@@ -5000,7 +5000,7 @@ create unique index if not exists uniq_conversations_1to1_per_contact_session
   on public.conversations (organization_id, contact_id, channel_session_id)
   where is_group = false;
 
--- D. Upsert atômico (a aplicação usa via lib/waha/ingest.ts)
+-- D. Atomic upsert (used by the application via lib/waha/ingest.ts)
 create or replace function public.fn_upsert_wa_contact(
   p_org uuid, p_kind text, p_phone text, p_lid text, p_chat_id text, p_notify text
 ) returns uuid language plpgsql security definer set search_path = public as $$
@@ -5054,13 +5054,13 @@ grant execute on function public.fn_upsert_wa_contact(uuid, text, text, text, te
 grant execute on function public.fn_upsert_wa_conversation(uuid, uuid, uuid) to service_role;
 grant execute on function public.fn_mark_conversation_message(uuid, text, text, timestamptz) to service_role;
 
--- ---- RLS por role em tabelas de config + viewer read-only (migration 0030) ----
+-- ---- RLS by role on config tables + read-only viewer (migration 0030) ----
 -- G2-03: spec 13 §4 — pipelines/stages (config) write manager+; conversations
--- write agent+ (viewer read-only). SELECT permanece org-flat (escopo own é G4).
--- Idempotente: drop if exists + create (auto-curativo no update.sh de clones).
--- Em conversations este bloco só DERRUBA a policy ampla: o SELECT e a escrita
--- que valem hoje nascem na 0035. Recriar aqui a versão intermediária (SELECT
--- org-flat, escrita agent+ FOR ALL) fazia cada update.sh reabri-la até a 0035.
+-- write agent+ (viewer read-only). SELECT remains org-flat (own scope is G4).
+-- Idempotent: drop if exists + create (self-healing in clones' update.sh).
+-- For conversations this block only DROPS the broad policy: the current SELECT and write
+-- policies originate in 0035. Recreating the intermediate version here (org-flat
+-- SELECT, agent+ FOR ALL writes) made every update.sh reopen it until 0035.
 
 drop policy if exists "tenant_isolation_crm_pipelines_all" on public.crm_pipelines;
 drop policy if exists "crm_pipelines_select" on public.crm_pipelines;
@@ -5109,12 +5109,12 @@ create policy "crm_stages_manager_write" on public.crm_stages
 drop policy if exists "conversations_tenant_isolation_all" on public.conversations;
 drop policy if exists "conversations_agent_write" on public.conversations;
 
--- ---- Auditoria de atribuição de conversas + fn_conversation_assign (migration 0031) ----
--- G3-01 (gov-loop): toda mudança de dono de conversa vira evento estruturado
--- (spec 13 §3.1) e as rotas de claim/transfer/release passam a mudar o dono via
--- fn_conversation_assign — UPDATE condicional + INSERT do evento na MESMA
--- transação (spec 04 §9; 0 rows = optimistic lock perdeu → 409). Idempotente:
--- em clone atualizado é no-op; sem dados a corrigir.
+-- ---- Conversation assignment audit + fn_conversation_assign (migration 0031) ----
+-- G3-01 (gov-loop): every conversation ownership change becomes a structured event
+-- (spec 13 §3.1) and claim/transfer/release routes now change the owner via
+-- fn_conversation_assign — conditional UPDATE + event INSERT in the SAME
+-- transaction (spec 04 §9; 0 rows = optimistic lock lost → 409). Idempotent:
+-- a no-op on updated clones; no data to correct.
 
 create table if not exists public.conversation_assignment_events (
   id              uuid primary key default gen_random_uuid(),
@@ -5133,17 +5133,17 @@ create index if not exists idx_cae_conversation
 
 alter table public.conversation_assignment_events enable row level security;
 
--- cae_select nasce na 0173, com o escopo da conversa. A versão org-flat que
--- vivia aqui era reinstalada a cada update.sh e valia até aquele bloco.
+-- cae_select originates in 0173, scoped to the conversation. The org-flat version
+-- that lived here was reinstalled by every update.sh and applied until that block.
 
--- `cae_insert` não nasce mais aqui, e nem é derrubada aqui: desde a 0279 a
--- tabela é server-only, e o INSERT legítimo é feito por dentro de
--- `fn_conversation_assign`, que é `security definer`. Quem a derruba — no clone
--- que já a tem — é o bloco da 0279, lá embaixo, junto do revoke. Criar aqui para
--- derrubar lá faria a regra antiga valer no meio de cada instalação
--- (tests/unit/baseline-nao-constroi-o-que-derruba.test.ts); derrubar aqui deixaria
--- a tabela sem policy nenhuma por 20 mil linhas de DDL, que num `update.sh` sobre
--- banco vivo é uma janela de leitura vazia na tela.
+-- `cae_insert` is no longer created here, nor dropped here: since 0279 the
+-- table is server-only, and legitimate INSERTs happen inside
+-- `fn_conversation_assign`, which is `security definer`. The policy is dropped — on clones
+-- that already have it — by the 0279 block below, next to the revoke. Creating it here to
+-- drop it there would activate the old rule midway through every installation
+-- (tests/unit/baseline-nao-constroi-o-que-derruba.test.ts); dropping it here would leave
+-- the table without any policy for 20 thousand lines of DDL, which during `update.sh` on
+-- a live database is a window of empty reads on screen.
 
 revoke all on public.conversation_assignment_events from anon;
 
@@ -5199,18 +5199,18 @@ revoke all on function public.fn_conversation_assign(uuid, uuid, uuid, text, uui
 grant execute on function public.fn_conversation_assign(uuid, uuid, uuid, text, uuid, boolean)
   to authenticated, service_role;
 
--- ---- assignee_kind + guard de membership na fn_conversation_assign (migration 0032) ----
--- G3-02 (gov-loop): IA como assignee de 1ª classe (spec 13 §3.2). Coluna
--- conversations.assignee_kind ('user'|'ai') + CHECK de coerência em forma de
--- implicação (kind='user' ⇒ dono humano; kind='ai' ⇒ sem dono; kind null livre
--- pra escritas legadas). Backfill ANTES da constraint (auto-curativo em clones).
--- Forward-fix INB-06a: fn_conversation_assign valida DENTRO da função que o
--- destino é membro ativo agent+ da org (via fn_member_role_in_org, SECURITY
--- DEFINER) e mantém assignee_kind coerente em claim/transfer/release/handoff.
--- fn_member_role_in_org é executável APENAS por authenticated (responde só a
--- membro ativo da org) e service_role (auth.uid() null); anon tem EXECUTE
--- revogado EXPLICITAMENTE — o default privilege do Supabase concede EXECUTE a
--- anon em toda função nova e o JWT anon também tem uid null.
+-- ---- assignee_kind + membership guard in fn_conversation_assign (migration 0032) ----
+-- G3-02 (gov-loop): AI as a first-class assignee (spec 13 §3.2). Column
+-- conversations.assignee_kind ('user'|'ai') + consistency CHECK expressed as an
+-- implication (kind='user' ⇒ human owner; kind='ai' ⇒ no owner; null kind unrestricted
+-- for legacy writes). Backfill BEFORE the constraint (self-healing on clones).
+-- Forward-fix INB-06a: fn_conversation_assign validates INSIDE the function that the
+-- target is an active agent+ org member (via fn_member_role_in_org, SECURITY
+-- DEFINER) and keeps assignee_kind consistent on claim/transfer/release/handoff.
+-- fn_member_role_in_org is executable ONLY by authenticated (responds only to an
+-- active org member) and service_role (auth.uid() null); anon has EXECUTE
+-- EXPLICITLY revoked — Supabase's default privilege grants EXECUTE to
+-- anon on every new function and the anon JWT also has null uid.
 
 alter table public.conversations
   add column if not exists assignee_kind text
@@ -5264,11 +5264,11 @@ as $$
 $$;
 
 revoke all on function public.fn_member_role_in_org(uuid, uuid) from public;
--- O revoke from public NÃO cobre o grant DIRETO que anon carrega via
--- ALTER DEFAULT PRIVILEGES ... GRANT ALL ON FUNCTIONS TO anon (padrão
--- Supabase). Sem esta linha, o PostgREST expõe a função como RPC pública
--- (anon key vai pro browser) e o ramo auth.uid() null responde a request
--- anônimo — enumeração de membership/role de qualquer tenant.
+-- The revoke from public does NOT cover the DIRECT grant anon carries via
+-- ALTER DEFAULT PRIVILEGES ... GRANT ALL ON FUNCTIONS TO anon (the Supabase
+-- default). Without this line, PostgREST exposes the function as a public RPC
+-- (the anon key goes to the browser) and the auth.uid() null branch responds to anonymous
+-- requests — enumerating membership/role for any tenant.
 revoke execute on function public.fn_member_role_in_org(uuid, uuid) from anon;
 grant execute on function public.fn_member_role_in_org(uuid, uuid)
   to authenticated, service_role;
@@ -5336,10 +5336,10 @@ grant execute on function public.fn_conversation_assign(uuid, uuid, uuid, text, 
 
 
 -- ---- conversation tags (migration 0033) ----
--- G3-05 (gov-loop): eixo 7 — tags de conversa (spec 13 §3.3). Mesmo shape de
--- contacts.tags/crm_leads.tags (text[] + GIN). Vocabulário canônico em
--- organizations.settings.canonical_conversation_tags (org-scoped), semeado só
--- onde ausente. Idempotente/auto-curativo.
+-- G3-05 (gov-loop): axis 7 — conversation tags (spec 13 §3.3). Same shape as
+-- contacts.tags/crm_leads.tags (text[] + GIN). Canonical vocabulary in
+-- organizations.settings.canonical_conversation_tags (org-scoped), seeded only
+-- where absent. Idempotent/self-healing.
 alter table public.conversations
   add column if not exists tags text[] not null default '{}';
 
@@ -5358,13 +5358,13 @@ update public.organizations
  where not (coalesce(settings, '{}'::jsonb) ? 'canonical_conversation_tags');
 
 
--- ---- revoke anon EXECUTE em SECURITY DEFINER de escrita (migration 0034) ----
--- G4-00 (gov-loop): defesa em profundidade (INB-07). Duas origens de EXECUTE a
--- anon: (A) grant DIRETO do ALTER DEFAULT PRIVILEGES ... TO anon acima (funções
--- criadas depois dele, já sem grant a PUBLIC) → revoke anon; (B) grant via
--- PUBLIC (funções criadas ANTES do ALTER e nunca revogadas de public) → revoke
--- public + re-afirma authenticated/service_role (call sites legítimos). Nenhum
--- fluxo anônimo depende delas. Idempotente/auto-curativo.
+-- ---- revoke anon EXECUTE on write SECURITY DEFINER functions (migration 0034) ----
+-- G4-00 (gov-loop): defense in depth (INB-07). Two sources of EXECUTE for
+-- anon: (A) DIRECT grant from ALTER DEFAULT PRIVILEGES ... TO anon above (functions
+-- created after it, already without a PUBLIC grant) → revoke anon; (B) grant via
+-- PUBLIC (functions created BEFORE ALTER and never revoked from public) → revoke
+-- public + reaffirm authenticated/service_role (legitimate call sites). No
+-- anonymous flow depends on them. Idempotent/self-healing.
 revoke execute on function public.fn_upsert_wa_contact(uuid, text, text, text, text, text) from anon;
 revoke execute on function public.fn_upsert_wa_conversation(uuid, uuid, uuid) from anon;
 revoke execute on function public.fn_mark_conversation_message(uuid, text, text, timestamptz) from anon;
@@ -5382,16 +5382,16 @@ revoke execute on function public.fn_audit_log_row() from anon;
 grant execute on function public.fn_audit_log_row() to service_role;
 
 
--- ---- visibility_mode: RLS de conversas/mensagens por atendente (migration 0035) ----
--- G4-01 (gov-loop): eixo 5 (spec 13 §3.5 + §4). organizations.settings.visibility_mode
--- ('all'|'own_and_unassigned'|'own', default 'own_and_unassigned' — G1-06a) restringe o
--- SELECT de conversations/messages APENAS para o role agent; viewer/manager/admin seguem
--- org-wide read. fn_can_view_conversation recebe os campos da ROW (evita lookup/recursão
--- por-row); DEFINER + search_path blindado + revoke anon/public (lição G4-00). A escrita
--- 0030 era FOR ALL, cujo USING também governa SELECT (policies OR-adas) — por isso é
--- re-expressa por-comando (mesmo agent+/org; quem escreve não muda), removendo só o grant
--- implícito de SELECT. messages SELECT herda o escopo da conversa via exists(). Idempotente,
--- auto-curativo. Escrita não restringida; ingestão/outbound via service_role bypassa RLS.
+-- ---- visibility_mode: conversation/message RLS by attendant (migration 0035) ----
+-- G4-01 (gov-loop): axis 5 (spec 13 §3.5 + §4). organizations.settings.visibility_mode
+-- ('all'|'own_and_unassigned'|'own', default 'own_and_unassigned' — G1-06a) restricts
+-- conversations/messages SELECT ONLY for the agent role; viewer/manager/admin retain
+-- org-wide read. fn_can_view_conversation takes ROW fields (avoids per-row lookup/recursion);
+-- DEFINER + hardened search_path + revoke anon/public (G4-00 lesson). The 0030 write
+-- policy was FOR ALL, whose USING also governs SELECT (OR-combined policies) — so it is
+-- re-expressed per command (same agent+/org; writers unchanged), removing only the implicit
+-- SELECT grant. messages SELECT inherits conversation scope via exists(). Idempotent,
+-- self-healing. Writes unrestricted; ingestion/outbound via service_role bypasses RLS.
 
 create or replace function public.fn_can_view_conversation(
   p_org uuid,
@@ -5420,18 +5420,18 @@ revoke execute on function public.fn_can_view_conversation(uuid, uuid) from anon
 grant execute on function public.fn_can_view_conversation(uuid, uuid)
   to authenticated, service_role;
 
--- `conversations_select` nasce na 0035 com o escopo da conversa, linha por linha.
--- Desde a 0726 a policy resolve o escopo em conjunto, uma vez por consulta, e vive
--- no bloco da 0726, lá embaixo, junto do `fn_conversation_scope()`. A versão
--- linha-por-linha que vivia aqui era reinstalada a cada update.sh e valia até
--- aquele bloco, e era ela que fazia a caixa de entrada custar ~7 ms por linha
--- (#3090): quem derruba o clone antigo é o `drop` colado no bloco final.
--- A policy `conversations_select` saiu daqui: a 0035 a criava só com
--- `fn_can_view_conversation` e o ramo de PARTICIPANTE da 0661 a redefine adiante.
--- Deixar as duas reabria uma janela — em todo install/update a versão
--- intermediária (sem o `or exists`) valia até a final chegar, e o convidado não
--- via a conversa nesse intervalo. O `drop policy if exists` do bloco da 0661
--- continua, e é ele que limpa o clone que recebeu a versão antiga. Vigiado por
+-- `conversations_select` originates in 0035 with conversation scope, row by row.
+-- Since 0726 the policy resolves scope as a set, once per query, and lives
+-- in the 0726 block below, next to `fn_conversation_scope()`. The
+-- row-by-row version that lived here was reinstalled by every update.sh and applied until
+-- that block, and it made the inbox cost ~7 ms per row
+-- (#3090): the `drop` next to the final block removes it from old clones.
+-- The `conversations_select` policy was removed from here: 0035 created it using only
+-- `fn_can_view_conversation` and the PARTICIPANT branch of 0661 redefines it below.
+-- Keeping both reopened a window — on every install/update the intermediate
+-- version (without `or exists`) applied until the final one arrived, and the guest could not
+-- see the conversation during that interval. The 0661 block's `drop policy if exists`
+-- remains, and cleans up clones that received the old version. Guarded by
 -- `tests/unit/baseline-nao-constroi-o-que-derruba.test.ts`.
 
 drop policy if exists "conversations_agent_write" on public.conversations;
@@ -5496,13 +5496,13 @@ create policy "messages_delete" on public.messages
     or public.fn_is_platform_admin_full()
   );
 
--- Forward-fix do G4-01: fn_conversation_assign (0031/0032) passa a SECURITY
--- DEFINER. Com o SELECT de conversations visibility-aware, o `update ... returning
--- *` re-aplica a policy de SELECT à NOVA linha — numa transferência o dono passa a
--- ser outro atendente, invisível ao autor, e o RETURNING falharia. DEFINER bypassa
--- a RLS na escrita interna; a autorização do caller (antes garantida pela RLS
--- INVOKER) é re-afirmada dentro da função: agent+ ativo da MESMA org (service_role
--- com auth.uid() null é dispensado). Corpo idêntico ao 0032 fora o guard.
+-- G4-01 forward-fix: fn_conversation_assign (0031/0032) becomes SECURITY
+-- DEFINER. With visibility-aware conversations SELECT, `update ... returning
+-- *` reapplies the SELECT policy to the NEW row — on transfer the owner becomes
+-- another attendant, invisible to the author, and RETURNING would fail. DEFINER bypasses
+-- RLS for internal writes; caller authorization (previously guaranteed by INVOKER
+-- RLS) is reaffirmed inside the function: active agent+ of the SAME org (service_role
+-- with auth.uid() null is exempt). Body identical to 0032 except for the guard.
 create or replace function public.fn_conversation_assign(
   p_organization_id uuid,
   p_conversation_id uuid,
@@ -5571,19 +5571,19 @@ revoke execute on function public.fn_conversation_assign(uuid, uuid, uuid, text,
 grant execute on function public.fn_conversation_assign(uuid, uuid, uuid, text, uuid, boolean)
   to authenticated, service_role;
 
--- ---- visibility_mode: RLS de crm_leads (kanban) por atendente (migration 0036) ----
--- G4-03 (gov-loop): eixo 5 (spec 13 §4 linha 220). Espelha a G4-01 (conversations,
--- 0035) para crm_leads — "dono" do lead = owner_user_id (não assigned_to). REUSE do
--- mesmo organizations.settings.visibility_mode ('all'|'own_and_unassigned'|'own',
--- default 'own_and_unassigned' — G1-06a; a matriz diz "mesmo escopo"). Só o role
--- agent é restrito; viewer/manager/admin org-wide read; platform_admin tudo.
--- fn_can_view_lead recebe os campos da ROW (sem lookup/recursão); DEFINER +
--- search_path blindado + revoke anon/public (lição G4-00). A FOR ALL org-flat
--- `tenant_isolation_crm_leads_all` governava SELECT junto (USING OR-ado) — dropada e
--- re-expressa por-comando: SELECT visibility-aware + escrita por-role (agent=own-scope
--- via a mesma fn, manager+=org-wide, viewer=none via piso 'agent'). Drag-and-drop de
--- lead próprio (UPDATE de stage/position sem mudar owner) passa; lead de outro agent
--- bloqueado; bulk assign (G3-04, ≥manager) intacto. Idempotente, auto-curativo.
+-- ---- visibility_mode: crm_leads (kanban) RLS by attendant (migration 0036) ----
+-- G4-03 (gov-loop): axis 5 (spec 13 §4 line 220). Mirrors G4-01 (conversations,
+-- 0035) for crm_leads — lead "owner" = owner_user_id (not assigned_to). REUSE of the
+-- same organizations.settings.visibility_mode ('all'|'own_and_unassigned'|'own',
+-- default 'own_and_unassigned' — G1-06a; the matrix says "same scope"). Only the
+-- agent role is restricted; viewer/manager/admin org-wide read; platform_admin everything.
+-- fn_can_view_lead takes ROW fields (no lookup/recursion); DEFINER +
+-- hardened search_path + revoke anon/public (G4-00 lesson). The org-flat FOR ALL
+-- `tenant_isolation_crm_leads_all` also governed SELECT (OR-combined USING) — dropped and
+-- re-expressed per command: visibility-aware SELECT + writes by role (agent=own-scope
+-- via the same fn, manager+=org-wide, viewer=none via 'agent' floor). Drag-and-drop of an
+-- owned lead (stage/position UPDATE without changing owner) passes; another agent's lead
+-- is blocked; bulk assign (G3-04, ≥manager) intact. Idempotent, self-healing.
 
 create or replace function public.fn_can_view_lead(
   p_org uuid,
@@ -5650,10 +5650,10 @@ create policy "crm_leads_delete" on public.crm_leads
   );
 
 
--- ---- métricas por responsável: índices + fn_attendant_metrics (migration 0037) ----
--- spec 13 §6. Índices dedicados (won/lost por owner na janela de closed_at;
--- conversas por assignee org-leading) + agregação SECURITY INVOKER (a RLS de
--- crm_leads/conversations define o escopo por atendente). Idempotente.
+-- ---- metrics by assignee: indexes + fn_attendant_metrics (migration 0037) ----
+-- spec 13 §6. Dedicated indexes (won/lost by owner in the closed_at window;
+-- conversations by assignee with org leading) + SECURITY INVOKER aggregation (RLS on
+-- crm_leads/conversations defines scope per attendant). Idempotent.
 
 create index if not exists idx_crm_leads_org_status_closed_owner
   on public.crm_leads (organization_id, status, closed_at, owner_user_id)
@@ -5771,9 +5771,9 @@ grant execute on function public.fn_attendant_metrics(uuid, timestamptz, timesta
   to authenticated, service_role;
 
 
--- ---- webhooks universais + motor de regras (migration 0038) ----
--- Spec: docs/superpowers/specs/2026-07-17-webhooks-design.md. Idempotente
--- (create if not exists / drop policy if exists) — auto-curativo no update.sh.
+-- ---- universal webhooks + rules engine (migration 0038) ----
+-- Spec: docs/superpowers/specs/2026-07-17-webhooks-design.md. Idempotent
+-- (create if not exists / drop policy if exists) — self-healing in update.sh.
 
 create table if not exists public.webhook_sources (
   id uuid primary key default gen_random_uuid(),
@@ -5883,11 +5883,11 @@ create policy "automation_rule_runs_select" on public.automation_rule_runs
     or public.fn_is_platform_admin()
   );
 
--- ---- disponibilidade/horário por atendente: attendant_availability (migration 0039) ----
--- spec 13 §3.4/§5. Persiste o <AttendantStatusToggle> (spec 04 §8): is_available,
--- capacity (>0), schedule jsonb tz-aware, last_heartbeat_at (AT-08 auto-offline
--- 15min via worker TS). RLS por-comando (nunca FOR ALL): SELECT org-wide;
--- INSERT/UPDATE/DELETE = própria linha OU manager+. Idempotente.
+-- ---- availability/schedule by attendant: attendant_availability (migration 0039) ----
+-- spec 13 §3.4/§5. Persists <AttendantStatusToggle> (spec 04 §8): is_available,
+-- capacity (>0), tz-aware schedule jsonb, last_heartbeat_at (AT-08 auto-offline
+-- 15min via TS worker). RLS per command (never FOR ALL): org-wide SELECT;
+-- INSERT/UPDATE/DELETE = own row OR manager+. Idempotent.
 
 create table if not exists public.attendant_availability (
   id                uuid primary key default gen_random_uuid(),
@@ -5946,12 +5946,12 @@ create policy "attendant_availability_delete" on public.attendant_availability
              or public.fn_role_at_least(organization_id, 'manager')))
   );
 
--- ---- roteamento: disponibilidade/horário por atendente (migration 0039) ----
--- spec 13 §3.4/§5. attendant_availability (1 linha por org×user): toggle
--- online/offline + capacity ajustável + schedule tz-aware + last_heartbeat_at
--- (AT-08). RLS por-comando (nunca FOR ALL): SELECT org-wide; WRITE própria linha
--- OU manager+. settings.routing (§3.5) fica no jsonb organizations.settings,
--- validado por Zod (lib/schemas/routing.ts) — sem coluna nova. Idempotente.
+-- ---- routing: availability/schedule by attendant (migration 0039) ----
+-- spec 13 §3.4/§5. attendant_availability (1 row per org×user): online/offline
+-- toggle + adjustable capacity + tz-aware schedule + last_heartbeat_at
+-- (AT-08). RLS per command (never FOR ALL): org-wide SELECT; WRITE own row
+-- OR manager+. settings.routing (§3.5) stays in organizations.settings jsonb,
+-- validated by Zod (lib/schemas/routing.ts) — no new column. Idempotent.
 
 create table if not exists public.attendant_availability (
   id                uuid primary key default gen_random_uuid(),
@@ -6011,12 +6011,12 @@ create policy "attendant_availability_delete" on public.attendant_availability
   );
 
 
--- ---- roteamento: emissão de conversation.routing_requested (migration 0040) ----
--- AT-03: a ENTRADA de uma conversa na fila emite o evento; o worker (cron TS
--- lib/routing/worker.ts) consome e distribui. Trigger NUNCA faz HTTP — só
--- emit_event. ANTI-ECO: AFTER INSERT APENAS + WHEN sem-dono numa fila aberta;
--- não há trigger de UPDATE, então o UPDATE de atribuição do worker NUNCA re-emite
--- (sem isso ⇒ loop infinito). Idempotente (create or replace + drop if exists).
+-- ---- routing: emitting conversation.routing_requested (migration 0040) ----
+-- AT-03: a conversation ENTERING the queue emits the event; the worker (TS cron
+-- lib/routing/worker.ts) consumes and distributes it. The trigger NEVER performs HTTP — only
+-- emit_event. ANTI-ECHO: AFTER INSERT ONLY + WHEN unowned in an open queue;
+-- no UPDATE trigger, so the worker's assignment UPDATE NEVER re-emits
+-- (otherwise ⇒ infinite loop). Idempotent (create or replace + drop if exists).
 create or replace function public.fn_emit_conversation_routing() returns trigger
   language plpgsql
   security definer
@@ -6045,20 +6045,20 @@ create trigger trg_conversation_routing_requested
   execute function public.fn_emit_conversation_routing();
 
 
--- ---- cifragem at-rest dos secrets de webhooks (migration 0041) ----
--- Idempotente e auto-curativo (ver migrations/20260718150000_0041). Chave em
--- private.app_secrets (GUC como override); sem chave, plaintext é descartado com WARNING.
--- Forward-fix de raiz: fn_encrypt_oauth/fn_decrypt_oauth fixavam
--- search_path='public', mas pgcrypto vive no schema `extensions` no Supabase
--- (e faltava no baseline) — pgp_sym_* NUNCA resolvia. Garante a extensão e
--- recria as funções com o search_path correto.
+-- ---- at-rest encryption of webhook secrets (migration 0041) ----
+-- Idempotent and self-healing (see migrations/20260718150000_0041). Key in
+-- private.app_secrets (GUC as override); without a key, plaintext is discarded with WARNING.
+-- Root forward-fix: fn_encrypt_oauth/fn_decrypt_oauth fixed
+-- search_path='public', but pgcrypto lives in the `extensions` schema on Supabase
+-- (and was missing from the baseline) — pgp_sym_* NEVER resolved. Ensures the extension and
+-- recreates functions with the correct search_path.
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 
--- Fonte da chave: Supabase cloud NÃO permite ALTER DATABASE/ROLE SET de GUC
--- custom (42501) — GUC-only nunca funcionaria lá. A chave vive em
--- private.app_secrets (schema sem grants; só as SECURITY DEFINER leem);
--- a GUC, quando setada (VPS/psql/testes), tem precedência como override.
+-- Key source: Supabase cloud does NOT allow ALTER DATABASE/ROLE SET for custom
+-- GUCs (42501) — GUC-only would never work there. The key lives in
+-- private.app_secrets (schema without grants; only SECURITY DEFINER functions read it);
+-- when set (VPS/psql/tests), the GUC takes precedence as an override.
 create schema if not exists private;
 create table if not exists private.app_secrets (
   name text primary key,
@@ -6121,7 +6121,7 @@ begin
     where table_schema = 'public' and table_name = 'webhook_sources' and column_name = 'secret'
   ) into has_plain;
   if not has_plain then
-    return; -- já migrado
+    return; -- already migrated
   end if;
 
   if k is not null and length(k) >= 32 then
@@ -6138,7 +6138,7 @@ begin
   alter table public.webhook_sources drop column secret;
 end$$;
 
--- automation_rules: reescreve configs de call_webhook trocando secret -> secret_enc
+-- automation_rules: rewrites call_webhook configs replacing secret -> secret_enc
 do $$
 declare
   k text := current_setting('app.nuvemshop_oauth_key', true);
@@ -6176,19 +6176,19 @@ begin
 end$$;
 
 
--- ---- trigger de leads sem duplicatas de evento (migration 0043) ----
--- Idempotente (create or replace + drop/create trigger). Ver migrations/20260718160001_0043.
+-- ---- lead trigger without duplicate events (migration 0043) ----
+-- Idempotent (create or replace + drop/create trigger). See migrations/20260718160001_0043.
 create or replace function public.fn_emit_event_on_lead_change() returns trigger
     language plpgsql
     set search_path to 'public', 'pg_temp'
     as $$
 begin
   if tg_op = 'INSERT' then
-    -- lead.created é emitido pelo createLeadHandler (entity_kind='crm_lead').
+    -- lead.created is emitted by createLeadHandler (entity_kind='crm_lead').
     return new;
   end if;
 
-  -- lead.stage_changed é emitido pelo moveLeadHandler (entity_kind='crm_lead').
+  -- lead.stage_changed is emitted by moveLeadHandler (entity_kind='crm_lead').
 
   if new.status is distinct from old.status then
     if new.status = 'won' then
@@ -6211,29 +6211,29 @@ begin
   return new;
 end$$;
 
--- INSERT não emite mais nada — dispara só em UPDATE.
+-- INSERT no longer emits anything — fires only on UPDATE.
 drop trigger if exists trg_emit_event_on_lead_change on public.crm_leads;
 create trigger trg_emit_event_on_lead_change
   after update on public.crm_leads
   for each row execute function public.fn_emit_event_on_lead_change();
 
--- Backlog morto: duplicatas antigas do trigger nunca terão consumer.
+-- Dead backlog: old trigger duplicates will never have a consumer.
 update public.event_log
   set status = 'done', updated_at = now()
   where status = 'pending'
     and entity_kind = 'lead'
     and event_type in ('lead.created', 'lead.stage_changed');
 
--- ---- RLS por role em crm_lead_activities/crm_lead_links (migration 0042) ----
--- G6-00 (INB-10): timeline/vínculos de lead seguiam org-flat no SELECT — agent em
--- modo 'own' não via o lead (0036) mas lia as activities/links dele por query direta.
--- FIX: SELECT das tabelas-filhas HERDA a visibilidade do lead-pai via a MESMA
--- fn_can_view_lead (0036), por EXISTS no lead_id (NÃO scalar de owner — lição G4-01:
--- scalar devolveria NULL pro lead oculto e own_and_unassigned trataria como fila ⇒
--- vazamento; o EXISTS fecha). WRITE fica org-scope IDÊNTICO ao de hoje (defesa em
--- profundidade, não o vetor: todo escritor real usa service role e bypassa RLS;
--- activities é append-only). crm_lead_links era FOR ALL (USING governa SELECT via OR,
--- a armadilha G4-01) — dropada e re-expressa POR-COMANDO. Idempotente, auto-curativo.
+-- ---- RLS by role on crm_lead_activities/crm_lead_links (migration 0042) ----
+-- G6-00 (INB-10): lead timeline/links retained org-flat SELECT — an agent in
+-- 'own' mode could not see the lead (0036) but could read its activities/links by direct query.
+-- FIX: child-table SELECT INHERITS parent-lead visibility via the SAME
+-- fn_can_view_lead (0036), using EXISTS on lead_id (NOT an owner scalar — G4-01 lesson:
+-- a scalar would return NULL for the hidden lead and own_and_unassigned would treat it as queued ⇒
+-- leak; EXISTS closes it). WRITE retains IDENTICAL org scope (defense in
+-- depth, not the vector: every actual writer uses service role and bypasses RLS;
+-- activities is append-only). crm_lead_links was FOR ALL (USING governs SELECT via OR,
+-- the G4-01 trap) — dropped and re-expressed PER COMMAND. Idempotent, self-healing.
 
 drop policy if exists "tenant_isolation_crm_lead_activities_select" on public.crm_lead_activities;
 drop policy if exists "tenant_isolation_crm_lead_activities_insert" on public.crm_lead_activities;
@@ -6272,11 +6272,11 @@ create policy "crm_lead_links_delete" on public.crm_lead_links
   );
 
 
--- ---- user_organizations SELECT org-wide para manager+ (migration 0044) ----
--- G6-06 (INB-14): manager passa a ler todo o roster da org (matriz spec 13 §4:
--- team=org:read a manager). Antes: só admin org-wide, manager caía no self-read
--- e GET /api/v1/team devolvia 1 linha. Self-read preservado p/ todos; WRITE
--- inalterado (insert/update/delete = admin). Idempotente e auto-curativo.
+-- ---- user_organizations org-wide SELECT for manager+ (migration 0044) ----
+-- G6-06 (INB-14): manager can now read the whole org roster (spec 13 §4 matrix:
+-- team=org:read for manager). Previously: only admin had org-wide access, manager fell back to self-read
+-- and GET /api/v1/team returned 1 row. Self-read preserved for all; WRITE
+-- unchanged (insert/update/delete = admin). Idempotent and self-healing.
 drop policy if exists "user_orgs_select" on public.user_organizations;
 create policy "user_orgs_select" on public.user_organizations
   for select using (
@@ -6286,28 +6286,28 @@ create policy "user_orgs_select" on public.user_organizations
   );
 
 -- ============================================================================
--- Dumps do Supabase zeram o search_path (set_config('search_path','',false));
--- os apêndices da fusão criam objetos NÃO-qualificados — restaura o público.
+-- Supabase dumps clear search_path (set_config('search_path','',false));
+-- the merge appendices create UNQUALIFIED objects — restore public.
 select pg_catalog.set_config('search_path', 'public, extensions', false);
 
--- APÊNDICE 0050_agent_harness (fusão Vendaval) — idempotente, espelho exato da
--- migration 20260719000000 (kit self-host aplica via install.sh/update.sh).
+-- APPENDIX 0050_agent_harness (Vendaval merge) — idempotent, exact mirror of
+-- migration 20260719000000 (self-host kit applies via install.sh/update.sh).
 -- ============================================================================
 
--- 0050_agent_harness — schema do motor SDR (harness) portado do Vendaval para o
--- banco do CRM (fusão). Mapeamento canônico (lib/agent-engine/PORT-NOTES.md):
+-- 0050_agent_harness — SDR engine (harness) schema ported from Vendaval to the
+-- CRM database (merge). Canonical mapping (lib/agent-engine/PORT-NOTES.md):
 --   tenants → organizations · tenant_id → organization_id · leads → contacts ·
---   lead_id → contact_id · channel_session_id → FK real p/ channel_sessions(id).
--- Mortos no porte: tenants/leads (espelhos — o CRM é o mesmo banco agora),
--- event_inbox (o drain lê event_log direto), org_llm_credentials (BYOK do CRM =
--- ai_provider_credentials), colunas LGPD/handoff de leads (contacts.consent /
--- is_anonymized / conversations.bot_silenced_until já existem).
--- Idempotente (if not exists / or replace / do $$); SEM begin/commit; psql puro.
+--   lead_id → contact_id · channel_session_id → actual FK to channel_sessions(id).
+-- Removed in the port: tenants/leads (mirrors — the CRM is now the same database),
+-- event_inbox (draining reads event_log directly), org_llm_credentials (CRM BYOK =
+-- ai_provider_credentials), LGPD/handoff columns on leads (contacts.consent /
+-- is_anonymized / conversations.bot_silenced_until already exist).
+-- Idempotent (if not exists / or replace / do $$); NO begin/commit; plain psql.
 
 -- ============================================================================
--- Escalação humana do RUNTIME (ex-inbox_items do Vendaval; a UI lê daqui).
--- organization_id NULL = plataforma (ex.: infra) — visível só ao service role.
--- Kind já inclui 'judge_unaligned' (extensão da 0025 do Vendaval, embutida).
+-- RUNTIME human escalation (formerly Vendaval's inbox_items; the UI reads from here).
+-- organization_id NULL = platform (e.g.: infra) — visible only to service role.
+-- Kind already includes 'judge_unaligned' (embedded extension from Vendaval's 0025).
 -- ============================================================================
 create table if not exists agent_inbox_items (
   id uuid primary key default gen_random_uuid(),
@@ -6327,14 +6327,14 @@ create index if not exists idx_agent_inbox_items_open on agent_inbox_items (orga
   where status = 'open';
 
 -- ============================================================================
--- 0002 — fila durável FOR UPDATE SKIP LOCKED com lane por contact_id.
+-- 0002 — durable FOR UPDATE SKIP LOCKED queue with a lane per contact_id.
 -- ============================================================================
 create table if not exists job_queue (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id) on delete cascade,
-  contact_id uuid references contacts(id) on delete cascade, -- NULL para watchdog/flywheel (jobs sem contato)
+  contact_id uuid references contacts(id) on delete cascade, -- NULL for watchdog/flywheel (jobs without contacts)
   kind text not null check (kind in ('inbound_turn','followup_turn','watchdog','flywheel')),
-  source_event_id uuid,                -- event_log.id (CRM, mesmo banco) que originou o job — dedup evento→job
+  source_event_id uuid,                -- event_log.id (CRM, same database) that originated the job — event→job dedup
   payload jsonb not null default '{}',
   status text not null default 'pending'
     check (status in ('pending','running','done','failed','dead')),
@@ -6342,68 +6342,68 @@ create table if not exists job_queue (
   run_after timestamptz not null default now(),
   attempts smallint not null default 0,
   max_attempts smallint not null default 5,
-  last_error text,                     -- normalizado/truncado no código — nunca conteúdo de mensagem (PII)
+  last_error text,                     -- normalized/truncated in code — never message content (PII)
   locked_by text,
   locked_at timestamptz,
   created_at timestamptz not null default now(),
-  -- jobs de turno TÊM contato; watchdog/flywheel NÃO — o schema força a coerência
+  -- turn jobs HAVE a contact; watchdog/flywheel do NOT — the schema enforces consistency
   check ((kind in ('inbound_turn','followup_turn')) = (contact_id is not null))
 );
 
 create index if not exists idx_job_queue_claim on job_queue (status, run_after) where status = 'pending';
 
--- INVARIANTE (lane): 1 job 'running' por contato por vez; paralelismo entre contatos.
--- É o CINTO — o claim em duas etapas evita chegar aqui; na corrida residual o 23505
--- é capturado e o claim perde só a rodada.
+-- INVARIANT (lane): 1 'running' job per contact at a time; parallelism across contacts.
+-- This is the SAFETY BELT — two-stage claiming avoids reaching here; in a residual race 23505
+-- is caught and the claim loses only that round.
 create unique index if not exists uniq_job_queue_one_running_per_contact on job_queue (contact_id)
   where status = 'running' and contact_id is not null;
 
--- DEDUP evento→job: o handoff é at-least-once; evento re-entregue não vira 2º turno.
+-- Event→job DEDUP: handoff is at-least-once; a redelivered event does not become a second turn.
 create unique index if not exists uniq_job_queue_source_event on job_queue (organization_id, source_event_id)
   where source_event_id is not null;
 
 -- ============================================================================
--- 0003 — ledger de envio idempotente. Uma linha por mensagem `seq` do turno; `id`
--- É a idempotency_key da tentativa LÓGICA (re-attempt após 'failed' rotaciona o id).
+-- 0003 — idempotent send ledger. One row per turn message `seq`; `id`
+-- IS the idempotency_key of the LOGICAL attempt (reattempt after 'failed' rotates the id).
 -- ============================================================================
 create table if not exists send_ledger (
-  id uuid primary key default gen_random_uuid(), -- a idempotency_key da tentativa lógica corrente
+  id uuid primary key default gen_random_uuid(), -- the idempotency_key of the current logical attempt
   organization_id uuid not null references organizations(id) on delete cascade,
   contact_id uuid references contacts(id) on delete cascade,
   job_id uuid not null references job_queue(id) on delete cascade,
   seq smallint not null,
-  -- sha256 hex do corpo — PII (o corpo em si) NUNCA entra no ledger nem em log.
+  -- sha256 hex of the body — PII (the body itself) NEVER enters the ledger or logs.
   body_hash text not null,
-  -- requested: inserido imediatamente antes do envio (crash aqui → retry re-envia a MESMA key)
-  -- accepted:  envio confirmado ('sent') — retry pula
-  -- queued:    aceito e retido (sessão ≠ WORKING / waha_not_configured)
-  -- vetoed:    is_blocked — veto permanente de negócio (irrevogável)
-  -- failed:    'failed' (sem telefone / erro WAHA) — retry = tentativa lógica nova
+  -- requested: inserted immediately before sending (crash here → retry resends the SAME key)
+  -- accepted:  confirmed send ('sent') — retry skips
+  -- queued:    accepted and held (session ≠ WORKING / waha_not_configured)
+  -- vetoed:    is_blocked — permanent business veto (irrevocable)
+  -- failed:    'failed' (no phone / WAHA error) — retry = new logical attempt
   status text not null default 'requested'
     check (status in ('requested','accepted','queued','vetoed','failed')),
-  crm_message_id uuid,                 -- messages.id (mesmo banco; vem na resposta do handler de envio)
-  last_error text,                     -- normalizado/truncado no código — nunca corpo de mensagem (PII)
+  crm_message_id uuid,                 -- messages.id (same database; returned by the send handler)
+  last_error text,                     -- normalized/truncated in code — never message body (PII)
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  -- 1 linha por mensagem do turno — a base do "intenção exactly-once".
+  -- 1 row per turn message — the basis of "exactly-once intent".
   unique (job_id, seq)
 );
 
--- O throttle/spinning da cadeia before_send consulta envios recentes por org.
+-- The before_send chain's throttle/spinning queries recent sends by org.
 create index if not exists idx_send_ledger_recent on send_ledger (organization_id, created_at desc);
 
 -- ============================================================================
--- Imutabilidade compartilhada das tabelas *_versions: conteúdo publicado é
--- imutável — mudança = versão nova; rollback = mover o ponteiro. DELETE fica de
--- fora de propósito (o cascade de organizations precisa passar; versão apontada
--- é protegida pelo FK do ponteiro correspondente).
+-- Shared immutability of *_versions tables: published content is
+-- immutable — change = new version; rollback = move the pointer. DELETE is deliberately
+-- excluded (organizations cascade must pass; a referenced version
+-- is protected by the corresponding pointer's FK).
 -- ============================================================================
 create or replace function fn_agent_versions_immutable() returns trigger
 language plpgsql as $fn$
 begin
-  -- `skill_versions.pointer_id` só existe em instalações legadas. Quando o
-  -- ponteiro é apagado, a FK o limpa para preservar o histórico; nenhum outro
-  -- campo pode mudar. Nas demais tabelas de versões este ramo nem é avaliado.
+  -- `skill_versions.pointer_id` exists only in legacy installations. When the
+  -- pointer is deleted, the FK clears it to preserve history; no other
+  -- field may change. Other version tables do not even evaluate this branch.
   if tg_table_name = 'skill_versions'
      and (to_jsonb(old) ->> 'pointer_id') is not null
      and (to_jsonb(new) ->> 'pointer_id') is null
@@ -6416,24 +6416,24 @@ begin
 end;
 $fn$;
 
--- Função exclusiva de trigger: nenhuma sessão deve chamá-la como RPC.
+-- Trigger-only function: no session should call it as an RPC.
 revoke execute on function public.fn_agent_versions_immutable()
   from public, anon, authenticated, service_role;
 
 -- ============================================================================
--- 0004 — playbook em camadas versionado + carga por ponteiro. 1 linha por CAMADA
--- (platform|tenant|campaign); o runtime carrega por ponteiro no início de cada
--- run: trocar versão/rollback = mover ponteiro, sem restart. Camada platform é
--- global (organization_id NULL); tenant/campaign pertencem a uma org.
+-- 0004 — versioned layered playbook + loading by pointer. 1 row per LAYER
+-- (platform|tenant|campaign); the runtime loads by pointer at the start of each
+-- run: version change/rollback = move pointer, no restart. The platform layer is
+-- global (organization_id NULL); tenant/campaign belong to an org.
 -- ============================================================================
 create table if not exists playbook_versions (
   id uuid primary key default gen_random_uuid(),
-  organization_id uuid references organizations(id) on delete cascade, -- NULL = plataforma (global)
+  organization_id uuid references organizations(id) on delete cascade, -- NULL = platform (global)
   layer text not null check (layer in ('platform', 'tenant', 'campaign')),
-  -- Markdown com seções nomeadas (## ...), máx. 200 linhas por camada — validado no insert.
+  -- Markdown with named sections (## ...), max. 200 lines per layer — validated on insert.
   content text not null,
   created_at timestamptz not null default now(),
-  -- platform é global; tenant/campaign SEMPRE têm dono — o schema força a coerência
+  -- platform is global; tenant/campaign ALWAYS have an owner — the schema enforces consistency
   check ((layer = 'platform') = (organization_id is null))
 );
 
@@ -6442,26 +6442,26 @@ create trigger trg_playbook_versions_immutable
   before update on playbook_versions
   for each row execute function fn_agent_versions_immutable();
 
--- Ponteiro → versão ativa por escopo. SEM cascade no version_id: versão apontada
--- não pode sumir debaixo do ponteiro.
+-- Pointer → active version per scope. NO cascade on version_id: a referenced version
+-- cannot disappear from under the pointer.
 create table if not exists playbook_pointers (
-  organization_id uuid references organizations(id) on delete cascade, -- NULL = plataforma (global)
+  organization_id uuid references organizations(id) on delete cascade, -- NULL = platform (global)
   layer text not null check (layer in ('platform', 'tenant', 'campaign')),
   version_id uuid not null references playbook_versions(id),
   updated_at timestamptz not null default now(),
   check ((layer = 'platform') = (organization_id is null))
 );
 
--- Unicidade do escopo (PK não serve: organization_id é NULL na plataforma).
+-- Scope uniqueness (PK cannot be used: organization_id is NULL for platform).
 create unique index if not exists uniq_playbook_pointers_org
   on playbook_pointers (organization_id, layer) where organization_id is not null;
 create unique index if not exists uniq_playbook_pointers_platform
   on playbook_pointers (layer) where organization_id is null;
 
 -- ============================================================================
--- 0005 + 0012 — espelho de saúde da sessão WAHA + circuito de saúde do número.
--- status_changed_at só avança quando o status MUDA (métrica "tempo no estado").
--- Os holds de status e de saúde coexistem — job retido sob QUALQUER hold.
+-- 0005 + 0012 — WAHA session health mirror + number health circuit.
+-- status_changed_at advances only when status CHANGES ("time in state" metric).
+-- Status and health holds coexist — a job is held under EITHER hold.
 -- ============================================================================
 create table if not exists channel_session_health (
   id uuid primary key default gen_random_uuid(),
@@ -6469,25 +6469,25 @@ create table if not exists channel_session_health (
   channel_session_id uuid not null references channel_sessions(id) on delete cascade,
   status text not null,
   status_changed_at timestamptz not null default now(),
-  -- Status já escalado (agent_inbox_items kind='qr_rescan') no EPISÓDIO corrente —
-  -- dedup do "exatamente 1×". Volta a null quando a sessão volta a WORKING.
+  -- Status already escalated (agent_inbox_items kind='qr_rescan') in the current EPISODE —
+  -- "exactly 1×" dedup. Returns to null when the session returns to WORKING.
   escalated_status text,
-  -- Circuito de saúde (0012): default false — linhas criadas pelo watchdog NÃO
-  -- nascem health-held; o "nasce em hold" (fail-safe de go-live) é decidido pelo
-  -- tick de saúde quando health_released_at is null, nunca pelo default.
+  -- Health circuit (0012): default false — rows created by the watchdog do NOT
+  -- start health-held; "starts on hold" (go-live fail-safe) is decided by the
+  -- health tick when health_released_at is null, never by the default.
   health_hold_active boolean not null default false,
   health_hold_reason text,          -- 'go_live' | 'block_rate' | 'response_rate'
-  health_held_at timestamptz,       -- início do episódio de hold (base do cool-down)
-  -- Liberação explícita inicial (go-live). NULL = número novo, nunca liberado →
-  -- nasce em hold (fail-safe). Uma vez setado, permanece.
+  health_held_at timestamptz,       -- start of the hold episode (cool-down basis)
+  -- Initial explicit release (go-live). NULL = new number, never released →
+  -- starts on hold (fail-safe). Once set, it remains.
   health_released_at timestamptz,
   updated_at timestamptz not null default now(),
   unique (organization_id, channel_session_id)
 );
 
--- Cursor durável de consumo do event_log do CRM por consumidor do harness (o
--- watchdog é o 1º). Tabela de PLATAFORMA (sem org): RLS habilitada sem policy —
--- só o service role (worker) lê/escreve.
+-- Durable cursor for consuming the CRM's event_log per harness consumer (the
+-- watchdog is first). PLATFORM table (no org): RLS enabled without a policy —
+-- only service role (worker) reads/writes.
 create table if not exists watchdog_cursors (
   consumer text primary key,
   last_created_at timestamptz not null default 'epoch',
@@ -6496,43 +6496,43 @@ create table if not exists watchdog_cursors (
 );
 
 -- ============================================================================
--- 0006 — toda chamada de modelo (custo, cache, atribuição); agregado mensal =
--- enforcement do budget. Credenciais BYOK são do CRM (ai_provider_credentials) —
--- org_llm_credentials do Vendaval NÃO foi portada.
+-- 0006 — every model call (cost, cache, attribution); monthly aggregate =
+-- budget enforcement. BYOK credentials belong to the CRM (ai_provider_credentials) —
+-- Vendaval's org_llm_credentials was NOT ported.
 -- ============================================================================
 create table if not exists llm_calls (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id) on delete cascade,
   contact_id uuid references contacts(id) on delete set null,
   job_id uuid references job_queue(id) on delete set null,
-  variant_id uuid,                       -- experiment_variants (flywheel); nasce p/ atribuição
+  variant_id uuid,                       -- experiment_variants (flywheel); created for attribution
   purpose text not null default 'agent_turn',  -- 'agent_turn' | 'classifier' | 'compaction' | 'connection_test'
   provider text not null,
   model text not null,
   input_tokens int not null default 0,
   output_tokens int not null default 0,
-  cache_read_tokens int not null default 0,   -- métrica de 1ª classe
+  cache_read_tokens int not null default 0,   -- first-class metric
   cache_write_tokens int not null default 0,
-  cost_cents numeric,                    -- null = preço desconhecido — nunca inventar 0
+  cost_cents numeric,                    -- null = unknown price — never invent 0
   latency_ms int,
   created_at timestamptz not null default now()
 );
 create index if not exists idx_llm_calls_org_time on llm_calls (organization_id, created_at);
 
 -- ============================================================================
--- 0007 — artefato durável do loop do agente: cada run fecha escrevendo um
--- checkpoint; o run seguinte do MESMO contato abre lendo o mais recente —
--- sessões descartáveis, artefatos duráveis. Conteúdo validado por Zod no handler.
+-- 0007 — durable agent-loop artifact: each run closes by writing a
+-- checkpoint; the next run for the SAME contact opens by reading the latest —
+-- disposable sessions, durable artifacts. Content validated by Zod in the handler.
 -- ============================================================================
 create table if not exists lead_checkpoints (
   id uuid primary key default gen_random_uuid(),
-  -- ordem de escrita estrita (created_at pode empatar) — abertura lê por seq.
+  -- strict write order (created_at can tie) — opening reads by seq.
   seq bigint generated always as identity,
   organization_id uuid not null references organizations(id) on delete cascade,
   contact_id uuid not null references contacts(id) on delete cascade,
-  job_id uuid references job_queue(id) on delete set null, -- o run É o job
-  commitments jsonb not null default '[]',      -- string[] — compromissos assumidos no turno
-  objections jsonb not null default '[]',       -- string[] — objeções levantadas
+  job_id uuid references job_queue(id) on delete set null, -- the run IS the job
+  commitments jsonb not null default '[]',      -- string[] — commitments made during the turn
+  objections jsonb not null default '[]',       -- string[] — objections raised
   next_action text,
   rolling_summary text not null default '',
   created_at timestamptz not null default now()
@@ -6541,8 +6541,8 @@ create index if not exists idx_lead_checkpoints_latest
   on lead_checkpoints (organization_id, contact_id, seq desc);
 
 -- ============================================================================
--- 0008 — estado do funil por contato. O modelo MARCA avanços via tool; quem
--- valida a transição é a máquina de estados NO CÓDIGO — o CHECK é backstop.
+-- 0008 — pipeline state per contact. The model MARKS progress via a tool; the
+-- state machine IN CODE validates the transition — the CHECK is a backstop.
 -- ============================================================================
 create table if not exists lead_state (
   id uuid primary key default gen_random_uuid(),
@@ -6550,14 +6550,14 @@ create table if not exists lead_state (
   contact_id uuid not null references contacts(id) on delete cascade,
   stage text not null default 'new' check (stage in
     ('new','contacted','qualifying','qualified','negotiating','won','lost')),
-  -- qualificação whitelisted (BANT) — Zod .strict() rejeita outras chaves antes daqui.
+  -- allowlisted qualification (BANT) — Zod .strict() rejects other keys before this point.
   qualification jsonb not null default '{}',
   next_action text,
   updated_at timestamptz not null default now(),
   unique (organization_id, contact_id)
 );
 
--- Histórico append-only de transições — auditoria/diffabilidade do funil.
+-- Append-only transition history — pipeline auditability/diffability.
 create table if not exists lead_state_transitions (
   id uuid primary key default gen_random_uuid(),
   seq bigint generated always as identity,
@@ -6573,12 +6573,12 @@ create index if not exists idx_lead_state_transitions_contact
   on lead_state_transitions (organization_id, contact_id, seq desc);
 
 -- ============================================================================
--- 0009 — métricas de 1ª classe persistidas. Labels SÓ com ids/contagens — PII
--- jamais entra. organization_id NULL = plataforma.
+-- 0009 — persisted first-class metrics. Labels contain ONLY ids/counts — PII
+-- never enters. organization_id NULL = platform.
 -- ============================================================================
 create table if not exists metrics (
   id uuid primary key default gen_random_uuid(),
-  organization_id uuid references organizations(id) on delete cascade, -- null = plataforma
+  organization_id uuid references organizations(id) on delete cascade, -- null = platform
   name text not null,
   labels jsonb not null default '{}',
   value double precision not null,
@@ -6588,43 +6588,43 @@ create index if not exists idx_metrics_name_time on metrics (name, created_at de
 create index if not exists idx_metrics_org_name_time on metrics (organization_id, name, created_at desc);
 
 -- ============================================================================
--- 0010 + 0011 + 0012 — knobs anti-ban por número/sessão + ledger de pacing.
--- Coluna NULL = default conservador no código (knobs, nunca constantes). O cap
--- diário ABSOLUTO não mora aqui: fonte única é channel_sessions.daily_message_limit.
+-- 0010 + 0011 + 0012 — anti-ban knobs per number/session + pacing ledger.
+-- NULL column = conservative default in code (knobs, never constants). The ABSOLUTE
+-- daily cap does not live here: the sole source is channel_sessions.daily_message_limit.
 -- ============================================================================
 create table if not exists channel_knobs (
   organization_id uuid not null references organizations(id) on delete cascade,
   channel_session_id uuid not null references channel_sessions(id) on delete cascade,
-  throttle_ms integer,                -- intervalo mínimo entre envios do número
-  jitter_max_ms integer,              -- teto do jitter randômico somado ao throttle
-  window_start_hour smallint,         -- janela [start, end) na hora local da org
+  throttle_ms integer,                -- minimum interval between sends from the number
+  jitter_max_ms integer,              -- cap on random jitter added to throttle
+  window_start_hour smallint,         -- [start, end) window in org local time
   window_end_hour smallint,
-  allow_sunday boolean,               -- NULL = default do código (hoje: enviar)
-  timezone text,                      -- IANA tz da org (a janela é avaliada nela)
-  -- degraus [{"minAgeDays":N,"cap":M|null}, ...]; CHECK (array NÃO-VAZIO) +
-  -- validação de shape no load — NULL cai no default; `[]` é rejeitado.
+  allow_sunday boolean,               -- NULL = code default (currently: send)
+  timezone text,                      -- org IANA tz (the window is evaluated in it)
+  -- steps [{"minAgeDays":N,"cap":M|null}, ...]; CHECK (NONEMPTY array) +
+  -- shape validation on load — NULL falls back to default; `[]` is rejected.
   warmup_daily_caps jsonb
     constraint channel_knobs_warmup_caps_is_array
     check (
       warmup_daily_caps is null
       or (jsonb_typeof(warmup_daily_caps) = 'array' and jsonb_array_length(warmup_daily_caps) > 0)
     ),
-  -- knobs de spinning / saúde (0011/0012): CHECK só garante "é objeto"; campo a
-  -- campo é validado no load. NULL ou shape inválido → defaults conservadores.
+  -- spinning / health knobs (0011/0012): CHECK only guarantees "is an object"; field-by-field
+  -- validation happens on load. NULL or invalid shape → conservative defaults.
   spinning_knobs jsonb
     constraint channel_knobs_spinning_is_object
     check (spinning_knobs is null or jsonb_typeof(spinning_knobs) = 'object'),
   health_knobs jsonb
     constraint channel_knobs_health_is_object
     check (health_knobs is null or jsonb_typeof(health_knobs) = 'object'),
-  number_activated_at timestamptz not null default now(), -- idade do número p/ warm-up
+  number_activated_at timestamptz not null default now(), -- number age for warm-up
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   primary key (organization_id, channel_session_id)
 );
 
--- Ledger de envios efetivados por número — estado durável do throttle e dos caps
--- diários (na tz da org).
+-- Ledger of completed sends per number — durable state for throttle and daily
+-- caps (in the org tz).
 create table if not exists pacing_ledger (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id) on delete cascade,
@@ -6634,49 +6634,49 @@ create table if not exists pacing_ledger (
 create index if not exists idx_pacing_ledger_session
   on pacing_ledger (organization_id, channel_session_id, sent_at desc);
 
--- 0011 — janela deslizante de copies enviadas (gate anti-template-idêntico):
--- copy NORMALIZADA das últimas outbound por NÚMERO (across contatos).
+-- 0011 — sliding window of sent copy (anti-identical-template gate):
+-- NORMALIZED copy of recent outbound messages per NUMBER (across contacts).
 create table if not exists outbound_copies (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id) on delete cascade,
   channel_session_id uuid not null references channel_sessions(id) on delete cascade,
-  normalized_text text not null,      -- copy normalizada (lower/trim/whitespace) p/ similaridade
-  normalized_hash text not null,      -- sha256 do normalizado p/ igualdade exata
+  normalized_text text not null,      -- normalized copy (lower/trim/whitespace) for similarity
+  normalized_hash text not null,      -- sha256 of normalized copy for exact equality
   sent_at timestamptz not null default now()
 );
 create index if not exists idx_outbound_copies_session
   on outbound_copies (organization_id, channel_session_id, sent_at desc);
 
 -- ============================================================================
--- 0013 — cron persistente POR CONTATO. Irmão da fila: a fila processa AGORA, o
--- cron AGENDA e, no disparo, ENFILEIRA um job em job_queue. Sobrevive a restart
--- porque TODO o estado mora aqui.
+-- 0013 — persistent cron PER CONTACT. Queue sibling: the queue processes NOW, the
+-- cron SCHEDULES and, when triggered, ENQUEUES a job in job_queue. Survives restart
+-- because ALL state lives here.
 -- ============================================================================
 create table if not exists cron_jobs (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id) on delete cascade,
   contact_id uuid not null references contacts(id) on delete cascade,
   kind text not null check (kind in ('at','every','cron')),
-  --   'at'   → one-shot: next_run_at guarda o instante; dispara e desabilita.
-  --   'every'→ recorrência fixa: interval_ms é o período (ms).
-  --   'cron' → expressão 5-campos avaliada em tz (IANA).
+  --   'at'   → one-shot: next_run_at stores the instant; fires and disables.
+  --   'every'→ fixed recurrence: interval_ms is the period (ms).
+  --   'cron' → 5-field expression evaluated in tz (IANA).
   interval_ms bigint check (interval_ms is null or interval_ms > 0),
   cron_expr text,
   tz text not null default 'UTC',
-  -- o que enfileirar quando disparar; coerência kind⇔contato é do CHECK de
-  -- job_queue no enqueue — cron mal-configurado falha PERMANENTE (23514), nunca
-  -- silenciosamente.
+  -- what to enqueue when triggered; kind⇔contact consistency is enforced by the
+  -- job_queue CHECK on enqueue — misconfigured cron fails PERMANENTLY (23514), never
+  -- silently.
   job_kind text not null default 'followup_turn'
     check (job_kind in ('inbound_turn','followup_turn','watchdog','flywheel')),
   payload jsonb not null default '{}',
-  -- próximo disparo — JÁ com o offset de stagger determinístico (anti-rajada).
+  -- next trigger — ALREADY includes deterministic stagger offset (anti-burst).
   next_run_at timestamptz not null,
   enabled boolean not null default true,
-  -- retry do disparo CORRENTE: transiente incrementa + adia (backoff); esgotar
-  -- max_attempts desabilita + agent_inbox_items.
+  -- retry of the CURRENT trigger: transient failure increments + postpones (backoff); exhausting
+  -- max_attempts disables + agent_inbox_items.
   attempts smallint not null default 0,
   max_attempts smallint not null default 5,
-  last_error text,                        -- normalizado/truncado — nunca PII
+  last_error text,                        -- normalized/truncated — never PII
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (kind <> 'every' or interval_ms is not null),
@@ -6686,9 +6686,9 @@ create index if not exists idx_cron_jobs_due on cron_jobs (next_run_at)
   where enabled = true;
 
 -- ============================================================================
--- 0014 — templates de re-entrada versionados + ponteiro. Uma versão guarda N
--- VARIANTES pt-br de spinning; a re-entrada determinística envia a variante
--- DIRETO pela cadeia de guardrails, sem LLM — custo $0.
+-- 0014 — versioned reentry templates + pointer. A version holds N
+-- pt-br spinning VARIANTS; deterministic reentry sends the variant
+-- DIRECTLY through the guardrail chain, without an LLM — cost $0.
 -- ============================================================================
 create table if not exists reentry_template_versions (
   id uuid primary key default gen_random_uuid(),
@@ -6709,22 +6709,22 @@ create table if not exists reentry_template_pointers (
 );
 
 -- ============================================================================
--- 0015 + 0016 — memória durável por contato. O ÍNDICE (headlines) é injetado no
--- sufixo do prompt com orçamento fixo; o CORPO vem sob demanda. Hard cap imposto
--- na ESCRITA (recusa nota que estouraria) — sem truncamento silencioso.
--- Nota de um contato NUNCA aparece em run de outro (query sempre filtra
--- organization_id + contact_id de fonte confiável).
+-- 0015 + 0016 — durable memory per contact. The INDEX (headlines) is injected into the
+-- prompt suffix with a fixed budget; the BODY comes on demand. Hard cap enforced
+-- on WRITE (rejects notes that would exceed it) — no silent truncation.
+-- One contact's note NEVER appears in another's run (queries always filter
+-- organization_id + contact_id from a trusted source).
 -- ============================================================================
 create table if not exists lead_notes (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id) on delete cascade,
   contact_id uuid not null references contacts(id) on delete cascade,
-  headline text not null check (length(headline) > 0), -- a LINHA do índice
-  body text not null check (length(body) > 0),         -- corpo sob demanda
-  -- 0016: vetor derivado p/ recall híbrido. jsonb (array de floats), não pgvector:
-  -- a DIMENSÃO é do provedor (BYOK agnóstico) e o conjunto por contato é pequeno
-  -- (hard cap) ⇒ cosseno exato em app, sem índice ANN. Populado preguiçosamente;
-  -- notas são write-once ⇒ o embedding cacheado nunca fica stale.
+  headline text not null check (length(headline) > 0), -- the index LINE
+  body text not null check (length(body) > 0),         -- body on demand
+  -- 0016: derived vector for hybrid recall. jsonb (float array), not pgvector:
+  -- DIMENSION belongs to the provider (BYOK-agnostic) and the per-contact set is small
+  -- (hard cap) ⇒ exact cosine in app, no ANN index. Populated lazily;
+  -- notes are write-once ⇒ the cached embedding never becomes stale.
   embedding jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -6733,18 +6733,18 @@ create index if not exists idx_lead_notes_contact
   on lead_notes (organization_id, contact_id, created_at);
 
 -- ============================================================================
--- 0017 — playbooks SITUACIONAIS como skills versionadas com disclosure
--- progressivo: só name+description (o ÍNDICE) reside no prompt; o body carrega
--- SÓ quando o matcher if-then DETERMINÍSTICO dispara. platform = global
--- (organization_id NULL, ex.: "STOP ambíguo"/compliance).
+-- 0017 — SITUATIONAL playbooks as versioned skills with progressive
+-- disclosure: only name+description (the INDEX) lives in the prompt; body loads
+-- ONLY when the DETERMINISTIC if-then matcher fires. platform = global
+-- (organization_id NULL, e.g.: "ambiguous STOP"/compliance).
 -- ============================================================================
 create table if not exists skill_versions (
   id uuid primary key default gen_random_uuid(),
-  organization_id uuid references organizations(id) on delete cascade, -- NULL = plataforma (global)
+  organization_id uuid references organizations(id) on delete cascade, -- NULL = platform (global)
   name text not null check (length(name) > 0),
   description text not null check (length(description) > 0),
-  body text not null check (length(body) > 0), -- markdown ≤200 linhas; carrega SÓ no match
-  -- { "any_keywords": string[], "probe_keywords"?: string[] } — shape validado no código.
+  body text not null check (length(body) > 0), -- markdown ≤200 lines; loads ONLY on match
+  -- { "any_keywords": string[], "probe_keywords"?: string[] } — shape validated in code.
   matcher jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
@@ -6755,7 +6755,7 @@ create trigger trg_skill_versions_immutable
   for each row execute function fn_agent_versions_immutable();
 
 create table if not exists skill_pointers (
-  organization_id uuid references organizations(id) on delete cascade, -- NULL = plataforma (global)
+  organization_id uuid references organizations(id) on delete cascade, -- NULL = platform (global)
   name text not null check (length(name) > 0),
   version_id uuid not null references skill_versions(id),
   updated_at timestamptz not null default now()
@@ -6766,14 +6766,14 @@ create unique index if not exists uniq_skill_pointers_platform
   on skill_pointers (name) where organization_id is null;
 
 -- ============================================================================
--- 0018 — tabela de preços/promessas versionada por ponteiro (anti-"vendo por
--- R$1"): o gate before_send carrega por ponteiro sob o lock de cada tentativa.
+-- 0018 — price/promise table versioned by pointer (prevents "selling for
+-- R$1"): the before_send gate loads by pointer under each attempt's lock.
 -- ============================================================================
 create table if not exists promise_table_versions (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id) on delete cascade,
-  -- { minPriceCents?, maxDiscountPercent?, maxInstallments? } — shape validado no
-  -- insert. Campo ausente = dimensão não fiscalizada.
+  -- { minPriceCents?, maxDiscountPercent?, maxInstallments? } — shape validated on
+  -- insert. Missing field = unchecked dimension.
   values jsonb not null,
   created_at timestamptz not null default now()
 );
@@ -6792,14 +6792,14 @@ create unique index if not exists uniq_promise_table_pointers_org
   on promise_table_pointers (organization_id);
 
 -- ============================================================================
--- 0019 — template de disclosure "assistente virtual" versionado por ponteiro
--- (disclosure by design — CDC hoje / PL 2338 amanhã). Injetado na 1ª mensagem
--- (modo inject) ou exigido do modelo (modo veto).
+-- 0019 — "virtual assistant" disclosure template versioned by pointer
+-- (disclosure by design — CDC today / PL 2338 tomorrow). Injected into the first message
+-- (inject mode) or required from the model (veto mode).
 -- ============================================================================
 create table if not exists disclosure_template_versions (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id) on delete cascade,
-  body text not null, -- texto pt-br do disclosure
+  body text not null, -- pt-br disclosure text
   created_at timestamptz not null default now()
 );
 
@@ -6817,10 +6817,10 @@ create unique index if not exists uniq_disclosure_template_pointers_org
   on disclosure_template_pointers (organization_id);
 
 -- ============================================================================
--- 0021 — trace de auditoria da cadeia before_send por tentativa: array de gates
--- avaliados + gate/código do veto (null = passou). Escrita autônoma (fora da tx
--- serializada) — a auditoria do veto SOBREVIVE ao rollback. PII fora: só
--- gate/verdict/code/detail — o CORPO da mensagem NUNCA entra aqui.
+-- 0021 — per-attempt audit trace of the before_send chain: array of evaluated
+-- gates + veto gate/code (null = passed). Autonomous write (outside the serialized
+-- tx) — veto auditing SURVIVES rollback. No PII: only
+-- gate/verdict/code/detail — the message BODY NEVER enters here.
 -- ============================================================================
 create table if not exists before_send_traces (
   id uuid primary key default gen_random_uuid(),
@@ -6828,7 +6828,7 @@ create table if not exists before_send_traces (
   job_id uuid not null references job_queue(id) on delete cascade, -- RUN = job_queue.id
   contact_id uuid references contacts(id) on delete cascade,
   channel_session_id uuid not null references channel_sessions(id) on delete cascade,
-  -- GateTraceEntry[]: [{ gate, verdict, code?, detail? }, ...] — sem PII.
+  -- GateTraceEntry[]: [{ gate, verdict, code?, detail? }, ...] — no PII.
   trace jsonb not null,
   vetoed_gate text,
   vetoed_code text,
@@ -6838,23 +6838,23 @@ create index if not exists idx_before_send_traces_run
   on before_send_traces (organization_id, job_id, created_at);
 
 -- ============================================================================
--- 0023 — vereditos dos judges em produção, batch offline (NUNCA inline por
--- mensagem). Idempotente/resumível: unique (dataset, trace_id, dimension) +
--- on conflict do nothing. PII fora do DB: só metadata/proveniência anonimizada.
+-- 0023 — production judge verdicts, offline batch (NEVER inline per
+-- message). Idempotent/resumable: unique (dataset, trace_id, dimension) +
+-- on conflict do nothing. No PII in DB: only anonymized metadata/provenance.
 -- ============================================================================
 create table if not exists flywheel_judge_verdicts (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id) on delete cascade,
-  dataset text not null,               -- namespace da proveniência (replay)
+  dataset text not null,               -- provenance namespace (replay)
   trace_id text not null,
   dimension text not null,
   verdict text not null check (verdict in ('yes', 'no', 'unknown')),
-  option_order text not null,          -- auditoria da mitigação de position bias
+  option_order text not null,          -- audit of position-bias mitigation
   judge_family text not null,
   model text not null,
-  -- ORIGEM do trace: proveniência do dataset (replay) ou playbook_version (live).
+  -- Trace SOURCE: dataset provenance (replay) or playbook_version (live).
   provenance jsonb not null default '{}',
-  run_id uuid not null,                -- agrupa uma RODADA de batch
+  run_id uuid not null,                -- groups one batch ROUND
   judged_at timestamptz not null default now()
 );
 create unique index if not exists uq_flywheel_judge_verdicts_key
@@ -6865,9 +6865,9 @@ create index if not exists idx_flywheel_judge_verdicts_dataset
   on flywheel_judge_verdicts (dataset, dimension);
 
 -- ============================================================================
--- 0024 — CANDIDATOS de melhoria propostos pelo distiller isolado. NUNCA aplica:
--- aplicar é o merge sob gate humano. Este é o ÚNICO store de escrita do distiller
--- (anti "curator-takeover"). Cada proposta REFERENCIA a evidência que a motivou.
+-- 0024 — improvement CANDIDATES proposed by the isolated distiller. NEVER applies:
+-- applying means merging under a human gate. This is the distiller's ONLY writable store
+-- (prevents "curator-takeover"). Each proposal REFERENCES the evidence that motivated it.
 -- ============================================================================
 create table if not exists flywheel_distiller_proposals (
   id uuid primary key default gen_random_uuid(),
@@ -6875,9 +6875,9 @@ create table if not exists flywheel_distiller_proposals (
   run_id uuid not null,
   dataset text not null,
   type text not null check (type in ('playbook_bullet', 'golden_case', 'reentry_trigger')),
-  target text not null,                -- camada de playbook / arquivo golden / família de gatilho
-  content text not null check (length(content) > 0), -- texto proposto, pt-br, sem PII
-  evidence jsonb not null,             -- trace_ids + run_ids + taxa/amostra
+  target text not null,                -- playbook layer / golden file / trigger family
+  content text not null check (length(content) > 0), -- proposed text, pt-br, no PII
+  evidence jsonb not null,             -- trace_ids + run_ids + rate/sample
   proposed_at timestamptz not null default now()
 );
 create index if not exists idx_flywheel_distiller_proposals_run
@@ -6886,10 +6886,10 @@ create index if not exists idx_flywheel_distiller_proposals_dataset
   on flywheel_distiller_proposals (dataset, type);
 
 -- ============================================================================
--- 0025 — MANUTENÇÃO do judge: rotaciona casos frescos julgados em produção para
--- um POOL de alinhamento (candidatos a novo lote de labels humanos no drift).
--- A unique é o DEDUP da rotação. (A extensão de kind 'judge_unaligned' já está
--- embutida no CHECK de agent_inbox_items acima.)
+-- 0025 — judge MAINTENANCE: rotates fresh cases judged in production into
+-- an alignment POOL (candidates for a new batch of human labels upon drift).
+-- The unique constraint DEDUPLICATES rotation. (The 'judge_unaligned' kind extension is already
+-- embedded in the agent_inbox_items CHECK above.)
 -- ============================================================================
 create table if not exists judge_alignment_pool (
   id uuid primary key default gen_random_uuid(),
@@ -6905,15 +6905,15 @@ create index if not exists idx_judge_alignment_pool_dim
   on judge_alignment_pool (organization_id, dimension);
 
 -- ============================================================================
--- 0026 — knobs de re-entrada (timing de follow-up + segmentação) versionados +
--- ponteiro. O 1º alvo concreto do flywheel: timing não é constante nem env —
--- é config versionada por org, otimizável e rollbackável pelo ponteiro.
+-- 0026 — versioned reentry knobs (follow-up timing + segmentation) +
+-- pointer. The flywheel's first concrete target: timing is not a constant or env —
+-- it is versioned org config, optimizable and reversible via the pointer.
 -- ============================================================================
 create table if not exists reentry_knob_versions (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references organizations(id) on delete cascade,
   -- { follow_up_window_hours: number>0, enabled_segments: string[] } — shape
-  -- revalidado no insert.
+  -- revalidated on insert.
   knobs jsonb not null,
   created_at timestamptz not null default now()
 );

@@ -2,17 +2,17 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";
 
-// Conversa na fila com unread "stale" de um dono anterior.
+
 const CONV_STALE = "cccccccc-4050-4000-8000-000000000001";
 const CONTACT = "cccccccc-3050-4000-8000-000000000001";
 
-// 3 conversas de tempos de espera conhecidos (coerência ordem↔posição).
-const CONV_OLD = "cccccccc-4050-4000-8000-000000000002"; // espera há 30 min ⇒ pos 1
-const CONV_MID = "cccccccc-4050-4000-8000-000000000003"; // espera há 10 min ⇒ pos 2
-const CONV_NEW = "cccccccc-4050-4000-8000-000000000004"; // espera há 2 min  ⇒ pos 3
+
+const CONV_OLD = "cccccccc-4050-4000-8000-000000000002";
+const CONV_MID = "cccccccc-4050-4000-8000-000000000003";
+const CONV_NEW = "cccccccc-4050-4000-8000-000000000004";
 const CONTACT_N = (n: number) => `cccccccc-3050-4000-8000-00000000000${n}`;
 
-// Predicado ÚNICO da fila = o de counts.unassigned (app/api/v1/conversations/counts).
+
 const QUEUE_PREDICATE = `assigned_to_user_id is null and status = 'open'`;
 
 function unreadOf(id: string): number {
@@ -69,8 +69,8 @@ beforeAll(() => {
   `);
 });
 
-describe("G5-03 — coerência ordem↔posição (acceptance 1)", () => {
-  it("fila ordenada por awaiting_since ASC, id ASC (a MESMA ordem que gera a posição) ⇒ mais antigo na espera = posição 1", () => {
+describe("G5-03 — order↔position coherence (acceptance 1)", () => {
+  it("queue ordered by awaiting_since ASC, ASC id (the SAME order that generates the position) ⇒ oldest in waiting = position 1", () => {
     const ordered = sql(
       `select string_agg(id::text, ',' order by awaiting_since asc nulls last, id asc)
          from public.conversations
@@ -80,34 +80,34 @@ describe("G5-03 — coerência ordem↔posição (acceptance 1)", () => {
     expect(ordered).toBe(`${CONV_OLD},${CONV_MID},${CONV_NEW}`);
   });
 
-  it("o fixture separa as duas réguas (no CONV_OLD o awaiting_since é mais antigo que o last_inbound_at)", () => {
-    const discordam = sql(
+  it("the fixture separates the two rulers (in CONV_OLD, awaiting_since is older than last_inbound_at)", () => {
+    const disagree = sql(
       `select (awaiting_since < last_inbound_at)::int
          from public.conversations where id = '${CONV_OLD}';`,
     );
-    expect(discordam).toBe("1");
+    expect(disagree).toBe("1");
   });
 });
 
-describe("G5-03 — fila: membresia coerente com counts.unassigned (acceptance 1)", () => {
-  it("conversa sem dono + open ⇒ está na fila (mesmo predicado do counts)", () => {
+describe("G5-03 — queue: membership coherent with counts.unassigned (acceptance 1)", () => {
+  it("conversation without owner + open ⇒ is in the queue (same predicate as counts)", () => {
     expect(inQueue(CONV_STALE)).toBe(true);
   });
 });
 
-describe("G5-03 — atribuição via worker zera unread (acceptance 3)", () => {
-  it("antes do assign: unread stale do dono anterior = 7", () => {
+describe("G5-03 — assignment via worker resets unread (acceptance 3)", () => {
+  it("before assign: unread stale from previous owner = 7", () => {
     expect(unreadOf(CONV_STALE)).toBe(7);
   });
 
-  it("após fn_conversation_assign(reason='routing'): unread_count_for_assignee = 0 (fresh, sem stale)", () => {
+  it("after fn_conversation_assign(reason='routing'): unread_count_for_assignee = 0 (fresh, no stale)", () => {
     sql(
       `select 1 from public.fn_conversation_assign('${GOV_ORG}', '${CONV_STALE}', '${GOV_AGENT_A}', 'routing', null, false);`,
     );
     expect(unreadOf(CONV_STALE)).toBe(0);
   });
 
-  it("após o assign: conversa SAI da fila (ganhou dono) — coerência fila↔counts", () => {
+  it("after assign: conversation LEAVES the queue (gains owner) — coherence queue↔counts", () => {
     expect(inQueue(CONV_STALE)).toBe(false);
     const assignee = sql(
       `select (assigned_to_user_id = '${GOV_AGENT_A}')::int from public.conversations where id = '${CONV_STALE}';`,

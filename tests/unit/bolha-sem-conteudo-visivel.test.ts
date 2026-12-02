@@ -4,41 +4,41 @@ import { semConteudoVisivel } from "@/lib/agent-engine/agent/conteudo-visivel";
 import { splitIntoBubbles } from "@/lib/agent-engine/agent/split-message";
 
 describe("semConteudoVisivel", () => {
-  it("vazio, espaço e quebra de linha não têm conteúdo visível", () => {
+  it("empty, space and line break have no visible content", () => {
     expect(semConteudoVisivel("")).toBe(true);
     expect(semConteudoVisivel("   \n\t ")).toBe(true);
   });
 
-  it("caractere de formatação invisível sozinho não tem conteúdo visível", () => {
-    expect(semConteudoVisivel("‎")).toBe(true); // marca de direção (caso medido em 26/10)
-    expect(semConteudoVisivel("​\n ⁠")).toBe(true); // largura zero + word joiner
-    expect(semConteudoVisivel("﻿")).toBe(true); // BOM
+  it("invisible formatting character alone has no visible content", () => {
+    expect(semConteudoVisivel("‎")).toBe(true);
+    expect(semConteudoVisivel("​\n ⁠")).toBe(true);
+    expect(semConteudoVisivel("﻿")).toBe(true);
   });
 
-  it("texto com letra ou emoji é conteúdo", () => {
+  it("text with letters or emoji is content", () => {
     expect(semConteudoVisivel("ok")).toBe(false);
     expect(semConteudoVisivel("👍")).toBe(false);
     expect(semConteudoVisivel("‎ ok")).toBe(false);
   });
 
-  it("trim() sozinho NÃO basta: a régua existe porque o trim deixa o U+200E passar", () => {
+  it("trim() alone is NOT enough: the ruler exists because trim lets U+200E through", () => {
     expect("‎".trim()).toBe("‎");
     expect(semConteudoVisivel("‎".trim())).toBe(true);
   });
 });
 
-describe("splitIntoBubbles — nunca devolve bolha invisível", () => {
-  it("corpo só com caractere invisível não gera bolha", () => {
+describe("splitIntoBubbles — never returns invisible bubble", () => {
+  it("body with only invisible character does not generate bubble", () => {
     expect(splitIntoBubbles("‎", 600)).toEqual([]);
     expect(splitIntoBubbles("​\n\n﻿", 600)).toEqual([]);
   });
 
-  it("parágrafo invisível entre dois visíveis é descartado; a ordem dos outros se mantém", () => {
+  it("invisible paragraph between two visible ones is discarded; the order of others remains", () => {
     const out = splitIntoBubbles("Primeiro.\n\n‎\n\nSegundo.", 600);
     expect(out).toEqual(["Primeiro.", "Segundo."]);
   });
 
-  it("pedaço invisível de parágrafo longo não vira bolha sozinha", () => {
+  it("invisible piece of long paragraph does not turn into a bubble on its own", () => {
     const out = splitIntoBubbles("Uma frase bem comprida sobre o pedido. ‎", 25);
     expect(out.length).toBeGreaterThan(0);
     expect(out.every((b) => !semConteudoVisivel(b))).toBe(true);

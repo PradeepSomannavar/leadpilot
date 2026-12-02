@@ -7,88 +7,88 @@ import {
   turnoDisparaNasMensagens,
 } from "@/lib/agent-engine/agent/palavra-chave-do-gatilho";
 
-/** Shape que `TriggerEditor` grava (via `lib/ai/agents/validation.ts`). */
-const triggerCom = (keywordRegex: unknown) => ({
+/** Shape that `TriggerEditor` writes (via `lib/ai/agents/validation.ts`). */
+const triggerWith = (keywordRegex: unknown) => ({
   events: ["message"],
   filters: { ignore_groups: true, ignore_self: true, keyword_regex: keywordRegex },
 });
 
 describe("lerFiltroDePalavraChave", () => {
-  it("lê a regex gravada na versão publicada, sem diferenciar maiúscula", () => {
-    const filtro = lerFiltroDePalavraChave(triggerCom("orçamento|pedido"));
-    expect(filtro).not.toBeNull();
-    expect(filtro?.test("quero um orçamento")).toBe(true);
-    expect(filtro?.test("Tem PEDIDO em aberto?")).toBe(true);
+  it("reads the regex recorded in the published version, case insensitive", () => {
+    const filter = lerFiltroDePalavraChave(triggerWith("orçamento|pedido"));
+    expect(filter).not.toBeNull();
+    expect(filter?.test("quero um orçamento")).toBe(true);
+    expect(filter?.test("Tem PEDIDO em aberto?")).toBe(true);
   });
 
-  it("sem keyword_regex preenchido é sem filtro (o agente entra em tudo)", () => {
-    expect(lerFiltroDePalavraChave(triggerCom(null))).toBeNull();
-    expect(lerFiltroDePalavraChave(triggerCom(""))).toBeNull();
-    expect(lerFiltroDePalavraChave(triggerCom("   "))).toBeNull();
+  it("without keyword_regex filled in it is without filter (the agent enters everything)", () => {
+    expect(lerFiltroDePalavraChave(triggerWith(null))).toBeNull();
+    expect(lerFiltroDePalavraChave(triggerWith(""))).toBeNull();
+    expect(lerFiltroDePalavraChave(triggerWith("   "))).toBeNull();
     expect(lerFiltroDePalavraChave({ events: ["message"], filters: {} })).toBeNull();
     expect(lerFiltroDePalavraChave({ events: ["message"] })).toBeNull();
     expect(lerFiltroDePalavraChave(null)).toBeNull();
     expect(lerFiltroDePalavraChave("orçamento")).toBeNull();
   });
 
-  it("FALHA ABERTA em regex malformada — nunca vira mordaça", () => {
-    expect(lerFiltroDePalavraChave(triggerCom("["))).toBeNull();
-    expect(lerFiltroDePalavraChave(triggerCom("(orçamento"))).toBeNull();
-    expect(lerFiltroDePalavraChave(triggerCom(42))).toBeNull();
-    expect(lerFiltroDePalavraChave(triggerCom({}))).toBeNull();
+  it("OPEN FAIL in malformed regex — never becomes a gag", () => {
+    expect(lerFiltroDePalavraChave(triggerWith("["))).toBeNull();
+    expect(lerFiltroDePalavraChave(triggerWith("(orçamento"))).toBeNull();
+    expect(lerFiltroDePalavraChave(triggerWith(42))).toBeNull();
+    expect(lerFiltroDePalavraChave(triggerWith({}))).toBeNull();
   });
 });
 
 describe("turnoDisparaNaPalavraChave", () => {
-  const filtro = lerFiltroDePalavraChave(triggerCom("orçamento|pedido"));
+  const filter = lerFiltroDePalavraChave(triggerWith("orçamento|pedido"));
 
-  it("mensagem COM a keyword dispara o turno", () => {
-    expect(turnoDisparaNaPalavraChave(filtro, "quero um orçamento")).toBe(true);
-    expect(turnoDisparaNaPalavraChave(filtro, "Tem pedido em aberto?")).toBe(true);
+  it("message WITH the keyword triggers the turn", () => {
+    expect(turnoDisparaNaPalavraChave(filter, "quero um orçamento")).toBe(true);
+    expect(turnoDisparaNaPalavraChave(filter, "Tem pedido em aberto?")).toBe(true);
   });
 
-  it("mensagem SEM a keyword não dispara o turno", () => {
-    expect(turnoDisparaNaPalavraChave(filtro, "oi, bom dia")).toBe(false);
-    expect(turnoDisparaNaPalavraChave(filtro, "camiseta azul, tamanho M")).toBe(false);
+  it("message WITHOUT the keyword does not trigger the turn", () => {
+    expect(turnoDisparaNaPalavraChave(filter, "oi, bom dia")).toBe(false);
+    expect(turnoDisparaNaPalavraChave(filter, "camiseta azul, tamanho M")).toBe(false);
   });
 
-  it("sem keyword preenchido continua disparando sempre (retrocompatível)", () => {
+  it("without a keyword filled in, it always fires (backwards compatible)", () => {
     expect(turnoDisparaNaPalavraChave(null, "oi, bom dia")).toBe(true);
     expect(turnoDisparaNaPalavraChave(null, "")).toBe(true);
     expect(turnoDisparaNaPalavraChave(null, null)).toBe(true);
   });
 
-  it("corpo sem texto (mídia sem legenda/transcrição) falha ABERTA — dispara", () => {
-    expect(turnoDisparaNaPalavraChave(filtro, null)).toBe(true);
+  it("body without text (media without caption/transcription) failure OPEN — triggers", () => {
+    expect(turnoDisparaNaPalavraChave(filter, null)).toBe(true);
   });
 
-  it("MÍDIA chega como `[audio]`/`[image]`, não como null — e também falha ABERTA", () => {
+  it("MEDIA arrives as `[audio]`/`[image]`, not null — and also fails OPEN", () => {
     for (const marcador of ["[audio]", "[image]", "[document]", "[video]"]) {
-      expect(turnoDisparaNaPalavraChave(filtro, marcador), marcador).toBe(true);
+      expect(turnoDisparaNaPalavraChave(filter, marcador), marcador).toBe(true);
     }
   });
 
-  it("mídia COM derivado é julgada pelo texto transcrito (a régua do roteador)", () => {
-    const transcrito =
+  it("COM derived media is judged by transcribed text (the router ruler)", () => {
+    const transcribed =
       "[Mídia do cliente: ele enviou um áudio e o sistema já processou o conteúdo pra você.]\n" +
       "Conteúdo: oi, tudo bem?";
-    expect(turnoDisparaNaPalavraChave(filtro, transcrito)).toBe(false);
-    expect(corpoTemTexto(transcrito)).toBe(true);
+    expect(turnoDisparaNaPalavraChave(filter, transcribed)).toBe(false);
+    expect(corpoTemTexto(transcribed)).toBe(true);
   });
 
-  it("corpo vazio/whitespace é 'sem texto' — nada a casar não é 'não casou'", () => {
-    expect(turnoDisparaNaPalavraChave(filtro, "")).toBe(true);
-    expect(turnoDisparaNaPalavraChave(filtro, "   ")).toBe(true);
+  it("empty body/whitespace is 'no text' — nothing to match is not 'not matched'", () => {
+    expect(turnoDisparaNaPalavraChave(filter, "")).toBe(true);
+    expect(turnoDisparaNaPalavraChave(filter, "   ")).toBe(true);
   });
 });
 
 describe("corpoTemTexto", () => {
-  it("texto de gente tem texto", () => {
+  it("people's text has text", () => {
     expect(corpoTemTexto("quero um orçamento")).toBe(true);
     expect(corpoTemTexto("  [audio] do cliente falando de preço")).toBe(true);
   });
 
-  it("nulo, vazio, whitespace e o marcador de mídia não têm", () => {
+  it("null, empty, whitespace and media marker do not have", () => {
     expect(corpoTemTexto(null)).toBe(false);
     expect(corpoTemTexto("")).toBe(false);
     expect(corpoTemTexto(" \n ")).toBe(false);
@@ -98,28 +98,28 @@ describe("corpoTemTexto", () => {
   });
 });
 
-describe("turnoDisparaNasMensagens — a RAJADA é julgada pelo conjunto (#2696, ponto 3)", () => {
-  const filtro = lerFiltroDePalavraChave(triggerCom("orçamento|pedido"));
+describe("shiftDisparaNasMensagens — the RAJADA is judged by the group (#2696, point 3)", () => {
+  const filter = lerFiltroDePalavraChave(triggerWith("orçamento|pedido"));
 
-  it("'oi' + 'quero um orçamento' entra: o drain coalesce a 2ª no job da 1ª", () => {
-    // Medido com o portão lendo só a mensagem fixada: a rajada era descartada
-    // inteira, e o cliente que pediu orçamento ficava sem resposta.
-    expect(turnoDisparaNaPalavraChave(filtro, "oi")).toBe(false);
-    expect(turnoDisparaNasMensagens(filtro, ["oi", "quero um orçamento"])).toBe(true);
+  it("'hi' + 'I want a quote' enters: the drain coalesces the 2nd one into the 1st job", () => {
+
+
+    expect(turnoDisparaNaPalavraChave(filter, "oi")).toBe(false);
+    expect(turnoDisparaNasMensagens(filter, ["oi", "quero um orçamento"])).toBe(true);
   });
 
-  it("nenhuma mensagem da rajada casa ⇒ não entra", () => {
-    expect(turnoDisparaNasMensagens(filtro, ["oi", "camiseta azul, tamanho M"])).toBe(false);
+  it("no message from burst home ⇒ does not enter", () => {
+    expect(turnoDisparaNasMensagens(filter, ["oi", "camiseta azul, tamanho M"])).toBe(false);
   });
 
-  it("mídia sem texto em qualquer mensagem da rajada falha ABERTA", () => {
-    // Cada mensagem é julgada sozinha — a régua da mídia não pode depender de
-    // quem mais veio na rajada.
-    expect(turnoDisparaNasMensagens(filtro, ["camiseta azul", "[audio]"])).toBe(true);
+  it("media without text in any burst message fails OPEN", () => {
+
+
+    expect(turnoDisparaNasMensagens(filter, ["camiseta azul", "[audio]"])).toBe(true);
   });
 
-  it("lista vazia (nada a julgar) falha ABERTA e sem filtro entra sempre", () => {
-    expect(turnoDisparaNasMensagens(filtro, [])).toBe(true);
+  it("empty list (nothing to judge) OPEN failure and no filter always enters", () => {
+    expect(turnoDisparaNasMensagens(filter, [])).toBe(true);
     expect(turnoDisparaNasMensagens(null, ["oi"])).toBe(true);
   });
 });

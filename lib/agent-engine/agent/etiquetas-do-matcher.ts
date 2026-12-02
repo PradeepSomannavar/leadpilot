@@ -4,10 +4,7 @@ import type { Logger } from '../obs/logger';
 import type { TurnPreview } from './preview';
 import type { LoadedSkill } from './skills';
 
-/**
- * Etiquetas da CONVERSA e do CONTATO que o matcher de skills (`any_tags`) lê. O agente põe
- * essas etiquetas com `crm_manage_tags`.
- */
+
 export async function etiquetasParaOMatcher(
   pool: Pick<pg.Pool, 'query'>,
   tenantId: string,
@@ -16,7 +13,7 @@ export async function etiquetasParaOMatcher(
   preview: TurnPreview | undefined,
   log: Logger,
 ): Promise<string[]> {
-  // Prévia (Testar): não há conversa real; as etiquetas são as que o operador simulou.
+
   if (preview) return preview.tags ?? [];
   if (!skills.some((s) => (s.matcher.any_tags?.length ?? 0) > 0)) return [];
   try {
@@ -28,9 +25,9 @@ export async function etiquetasParaOMatcher(
       [tenantId, conversationId],
     );
     return rows[0]?.tags ?? [];
-  } catch (erro) {
+  } catch (error) {
     log.warn('etiquetas da conversa não lidas — a skill segue só pela palavra-chave', {
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: error instanceof Error ? error.message : String(error),
     });
     return [];
   }

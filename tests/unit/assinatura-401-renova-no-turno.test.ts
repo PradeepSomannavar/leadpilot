@@ -34,11 +34,11 @@ vi.mock("@/lib/ai/credenciais/login-codex", () => ({
 }));
 
 const ORG = "33333333-3333-4333-8333-333333333333";
-const TOKEN_VELHO = "token-de-assinatura-de-teste";
-const TOKEN_NOVO = "at-renovado";
+const TOKEN_OLD = "token-de-assinatura-de-teste";
+const TOKEN_NEW = "at-renovado";
 
-/** Um par de tokens no formato que `lerLoginCodex` devolve. */
-function par(access_token: string) {
+
+function pair(access_token: string) {
   return {
     access_token,
     refresh_token: "refresh-de-teste",
@@ -48,15 +48,15 @@ function par(access_token: string) {
   } as never;
 }
 
-/** O erro que o provedor devolve: 401 com sinal de expiração. */
-function erro401(): Error {
+
+function error401(): Error {
   return Object.assign(new Error("Provided authentication token is expired"), {
     statusCode: 401,
     name: "AI_APICallError",
   });
 }
 
-function poolDaAssinatura() {
+function poolOfSignature() {
   const query = vi.fn(async (sql: string) => {
     if (sql.includes("settings->'llm'")) {
       return {
@@ -73,8 +73,8 @@ function poolDaAssinatura() {
         ],
       };
     }
-    // Sem chave `openai` cadastrada: não há reserva para onde cair — é o cenário
-    // do cliente que ficou sem resposta.
+
+
     if (sql.includes("from ai_provider_credentials")) return { rows: [] };
     if (sql.includes("insert into llm_calls")) return { rows: [{ id: "call-401" }] };
     return { rows: [] };
@@ -82,11 +82,11 @@ function poolDaAssinatura() {
   return { query } as never;
 }
 
-const tokensPorTentativa: string[] = [];
+const tokensByAttempt: string[] = [];
 
 const registry = {
   "openai-assinatura": (apiKey: string) => {
-    tokensPorTentativa.push(apiKey);
+    tokensByAttempt.push(apiKey);
     return {
       specificationVersion: "v3",
       provider: "openai-assinatura",
@@ -101,7 +101,7 @@ const registry = {
   },
 } as never;
 
-function respostaBoa() {
+function answerBoa() {
   return {
     text: Promise.resolve("Estamos abertos das 9h às 18h."),
     usage: Promise.resolve({
@@ -118,42 +118,42 @@ function respostaBoa() {
   };
 }
 
-function respostaRecusada(erro: Error) {
+function answerRecusada(error: Error) {
   return {
-    ...respostaBoa(),
-    text: Promise.reject(erro),
+    ...answerBoa(),
+    text: Promise.reject(error),
   };
 }
 
-function roteiroDoProvedor(passos: Array<"ok" | "401">) {
-  let indice = 0;
-  const erro = erro401();
-  vi.mocked(streamText).mockImplementation(((opcoes: { onError?: (a: { error: unknown }) => void }) => {
-    const passo = passos[indice] ?? "ok";
-    indice += 1;
-    if (passo === "401") {
-      // O SDK entrega o erro original ao callback; é ele que o seam relança.
-      opcoes.onError?.({ error: erro });
-      return respostaRecusada(erro) as never;
+function scriptOfProvider(steps: Array<"ok" | "401">) {
+  let index = 0;
+  const error = error401();
+  vi.mocked(streamText).mockImplementation(((options: { onError?: (a: { error: unknown }) => void }) => {
+    const step = steps[index] ?? "ok";
+    index += 1;
+    if (step === "401") {
+
+      options.onError?.({ error: error });
+      return answerRecusada(error) as never;
     }
-    return respostaBoa() as never;
+    return answerBoa() as never;
   }) as never);
-  return () => indice;
+  return () => index;
 }
 
-/** Os avisos do turno, para asserções sobre o motivo da desistência. */
-let errosDoTurno: Array<{ msg: string; campos?: Record<string, unknown> }>;
-let avisosDoTurno: Array<{ msg: string; campos?: Record<string, unknown> }>;
 
-async function rodar() {
+let errorsOfShift: Array<{ msg: string; campos?: Record<string, unknown> }>;
+let noticesOfShift: Array<{ msg: string; campos?: Record<string, unknown> }>;
+
+async function run() {
   const log = {
     debug: vi.fn(),
     info: vi.fn(),
-    warn: (msg: string, campos?: Record<string, unknown>) => avisosDoTurno.push({ msg, campos }),
-    error: (msg: string, campos?: Record<string, unknown>) => errosDoTurno.push({ msg, campos }),
+    warn: (msg: string, fields?: Record<string, unknown>) => noticesOfShift.push({ msg, campos: fields }),
+    error: (msg: string, fields?: Record<string, unknown>) => errorsOfShift.push({ msg, campos: fields }),
   };
   return runModelCall(
-    poolDaAssinatura(),
+    poolOfSignature(),
     { anthropicApiKey: "chave...te", openaiApiKey: "chave...te", cacheTtl: "1h" },
     {
       tenantId: ORG,
@@ -163,30 +163,30 @@ async function rodar() {
     {
       registry,
       log: log as never,
-      // A espera do `em_curso` não pode custar 1 s REAL por espiada no teste —
-      // é o único motivo deste dublê (o mesmo relógio injetável de `agora`).
+
+
       dormir: async () => undefined,
     },
   );
 }
 
 beforeEach(() => {
-  tokensPorTentativa.length = 0;
-  errosDoTurno = [];
-  avisosDoTurno = [];
+  tokensByAttempt.length = 0;
+  errorsOfShift = [];
+  noticesOfShift = [];
   vi.mocked(streamText).mockReset();
   vi.mocked(renovarAssinaturaNoTurno).mockReset();
   vi.mocked(renovarAssinaturaNoTurno).mockResolvedValue({
     ok: true,
     tokens: {
-      access_token: TOKEN_NOVO,
+      access_token: TOKEN_NEW,
       refresh_token: "rt-renovado",
       expires_at: Date.now() + 3_600_000,
     },
   });
   vi.mocked(lerLoginCodexRenovandoSeProxima).mockClear();
   vi.mocked(lerLoginCodex).mockReset();
-  vi.mocked(lerLoginCodex).mockResolvedValue(par(TOKEN_NOVO));
+  vi.mocked(lerLoginCodex).mockResolvedValue(pair(TOKEN_NEW));
   vi.mocked(sincronizarAvisoDaAssinatura).mockClear();
 });
 
@@ -194,126 +194,126 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("401 → renova → 200: o turno é entregue com o token NOVO", () => {
-  it("⭐ dois POSTs, UMA renovação, e a resposta chega", async () => {
-    roteiroDoProvedor(["401", "ok"]);
+describe("401 → renew → 200: the turn is delivered with the NEW token", () => {
+  it("⭐ two POSTs, ONE renewal, and the answer arrives", async () => {
+    scriptOfProvider(["401", "ok"]);
 
-    const resultado = await rodar();
+    const result = await run();
 
     expect(vi.mocked(renovarAssinaturaNoTurno), "o 401 não renovou nada").toHaveBeenCalledTimes(1);
     expect(vi.mocked(renovarAssinaturaNoTurno).mock.calls[0]?.[0]).toMatchObject({ orgId: ORG });
     expect(vi.mocked(streamText), "não repetiu a chamada depois de renovar").toHaveBeenCalledTimes(2);
-    expect(resultado.result.text).toBe("Estamos abertos das 9h às 18h.");
-    expect(resultado.provider).toBe("openai-assinatura");
+    expect(result.result.text).toBe("Estamos abertos das 9h às 18h.");
+    expect(result.provider).toBe("openai-assinatura");
   });
 
-  it("⭐ a 2ª tentativa sai com o token RENOVADO, não com o que deu 401 (#4361)", async () => {
-    roteiroDoProvedor(["401", "ok"]);
+  it("⭐ the 2nd attempt comes out with the RENEWED token, not the one that gave 401 (#4361)", async () => {
+    scriptOfProvider(["401", "ok"]);
 
-    await rodar();
+    await run();
 
-    expect(tokensPorTentativa, "cada tentativa deve sair por um POST").toHaveLength(2);
-    expect(tokensPorTentativa[0], "a 1ª tentativa deve sair com o token em uso").toBe(TOKEN_VELHO);
-    expect(tokensPorTentativa[1], "a 2ª tentativa repetiu o token que acabou de dar 401").toBe(TOKEN_NOVO);
+    expect(tokensByAttempt, "cada tentativa deve sair por um POST").toHaveLength(2);
+    expect(tokensByAttempt[0], "a 1ª tentativa deve sair com o token em uso").toBe(TOKEN_OLD);
+    expect(tokensByAttempt[1], "a 2ª tentativa repetiu o token que acabou de dar 401").toBe(TOKEN_NEW);
   });
 
-  it("a credencial é RELIDA antes da repetição (#4361)", async () => {
-    roteiroDoProvedor(["401", "ok"]);
+  it("credential is REREAD before repeating (#4361)", async () => {
+    scriptOfProvider(["401", "ok"]);
 
-    await rodar();
+    await run();
 
     expect(vi.mocked(lerLoginCodex), "repetiu sem reler a credencial").toHaveBeenCalledTimes(1);
     expect(vi.mocked(lerLoginCodex).mock.calls[0]?.[0]).toMatchObject({ orgId: ORG });
   });
 
-  it("⭐ releitura devolvendo o MESMO token: não insiste — UM POST só, com o motivo (#4361)", async () => {
-    roteiroDoProvedor(["401", "401"]);
-    vi.mocked(lerLoginCodex).mockResolvedValue(par(TOKEN_VELHO));
+  it("⭐ rereading returning the SAME token: don’t insist — ONE POST, with the reason (#4361)", async () => {
+    scriptOfProvider(["401", "401"]);
+    vi.mocked(lerLoginCodex).mockResolvedValue(pair(TOKEN_OLD));
 
-    await expect(rodar()).rejects.toThrow("Provided authentication token is expired");
+    await expect(run()).rejects.toThrow("Provided authentication token is expired");
 
     expect(vi.mocked(streamText), "insistiu com o token que a releitura confirmou velho").toHaveBeenCalledTimes(1);
-    expect(tokensPorTentativa).toEqual([TOKEN_VELHO]);
-    // A desistência tem nome no log do turno — senão a rua fica muda de novo.
+    expect(tokensByAttempt).toEqual([TOKEN_OLD]);
+
     expect(
-      avisosDoTurno.some((a) => a.campos?.motivo === "releitura_sem_token_novo"),
+      noticesOfShift.some((a) => a.campos?.motivo === "releitura_sem_token_novo"),
       "a desistência não saiu no log com o motivo",
     ).toBe(true);
   });
 });
 
-describe("em_curso: o turno ESPERA a renovação de quem tem a trava (#4361)", () => {
-  it("⭐ relê até o vencedor gravar o token novo, e repete com ELE", async () => {
+describe("em_curso: the turn WAITS for the renewal of those who have the lock (#4361)", () => {
+  it("⭐ rereads until the winner writes the new token, and repeats with HIM", async () => {
     vi.mocked(renovarAssinaturaNoTurno).mockResolvedValue({ ok: false, motivo: "em_curso" });
-    roteiroDoProvedor(["401", "ok"]);
-    // O dono da trava ainda não gravou na 1ª espiada; na espiada seguinte, gravou.
+    scriptOfProvider(["401", "ok"]);
+
     vi.mocked(lerLoginCodex)
-      .mockResolvedValueOnce(par(TOKEN_VELHO))
-      .mockResolvedValueOnce(par("at-do-vencedor"));
+      .mockResolvedValueOnce(pair(TOKEN_OLD))
+      .mockResolvedValueOnce(pair("at-do-vencedor"));
 
-    const resultado = await rodar();
+    const result = await run();
 
-    expect(resultado.result.text).toBe("Estamos abertos das 9h às 18h.");
+    expect(result.result.text).toBe("Estamos abertos das 9h às 18h.");
     expect(vi.mocked(lerLoginCodex), "não esperou a renovação em curso").toHaveBeenCalledTimes(2);
-    expect(tokensPorTentativa[0]).toBe(TOKEN_VELHO);
-    expect(tokensPorTentativa[1], "a 2ª tentativa não esperou o token do vencedor").toBe("at-do-vencedor");
-    // Esperar não é reconectar: a conta está boa, só havia uma trava em curso.
+    expect(tokensByAttempt[0]).toBe(TOKEN_OLD);
+    expect(tokensByAttempt[1], "a 2ª tentativa não esperou o token do vencedor").toBe("at-do-vencedor");
+
     expect(vi.mocked(sincronizarAvisoDaAssinatura), "em_curso virou aviso de conta").not.toHaveBeenCalled();
   });
 
-  it("⭐ esgotada a espera sem token novo: desiste com o motivo, UM POST só", async () => {
+  it("⭐ the wait is over without a new token: give up with the reason, ONE POST only", async () => {
     vi.mocked(renovarAssinaturaNoTurno).mockResolvedValue({ ok: false, motivo: "em_curso" });
-    roteiroDoProvedor(["401", "401"]);
-    // O dono da trava nunca chegou a gravar nada de novo nesta espera.
-    vi.mocked(lerLoginCodex).mockResolvedValue(par(TOKEN_VELHO));
+    scriptOfProvider(["401", "401"]);
 
-    await expect(rodar()).rejects.toThrow("Provided authentication token is expired");
+    vi.mocked(lerLoginCodex).mockResolvedValue(pair(TOKEN_OLD));
+
+    await expect(run()).rejects.toThrow("Provided authentication token is expired");
 
     expect(vi.mocked(streamText), "repetiu com o token velho depois de esperar à toa").toHaveBeenCalledTimes(1);
-    expect(tokensPorTentativa).toEqual([TOKEN_VELHO]);
+    expect(tokensByAttempt).toEqual([TOKEN_OLD]);
     expect(
-      avisosDoTurno.some((a) => a.campos?.motivo === "em_curso_sem_token_novo"),
+      noticesOfShift.some((a) => a.campos?.motivo === "em_curso_sem_token_novo"),
       "a espera esgotada não saiu no log com o motivo",
     ).toBe(true);
   });
 
-  it("⭐ `em_curso` (outro processo renovando) NÃO abre aviso de conta desconectada", async () => {
+  it("⭐ `em_curso` (another process renewing) DOES NOT open a disconnected account notice", async () => {
     vi.mocked(renovarAssinaturaNoTurno).mockResolvedValue({ ok: false, motivo: "em_curso" });
-    roteiroDoProvedor(["401", "401"]);
-    vi.mocked(lerLoginCodex).mockResolvedValue(par(TOKEN_VELHO));
+    scriptOfProvider(["401", "401"]);
+    vi.mocked(lerLoginCodex).mockResolvedValue(pair(TOKEN_OLD));
 
-    await expect(rodar()).rejects.toThrow();
+    await expect(run()).rejects.toThrow();
 
-    // A conta não desconectou: só a trava estava com outro processo.
+
     expect(vi.mocked(sincronizarAvisoDaAssinatura)).not.toHaveBeenCalled();
   });
 });
 
-describe("401 → renova → 401: dois POSTs e ponto (sem laço)", () => {
-  it("⭐ a chamada falha DEPOIS de uma renovação e de uma repetição — nunca uma terceira", async () => {
-    roteiroDoProvedor(["401", "401"]);
+describe("401 → renew → 401: two POSTs and period (no loop)", () => {
+  it("⭐ the call fails AFTER a renewal and a repeat — never a third", async () => {
+    scriptOfProvider(["401", "401"]);
 
-    await expect(rodar()).rejects.toThrow("Provided authentication token is expired");
+    await expect(run()).rejects.toThrow("Provided authentication token is expired");
 
     expect(vi.mocked(renovarAssinaturaNoTurno)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(streamText), "insistiu além do retry único").toHaveBeenCalledTimes(2);
-    // Mesmo no 401 duplo, a 2ª tentativa é com o token NOVO: a recusa da segunda
-    // tentativa precisa ser do estado do provedor, não de um token velho repetido.
-    expect(tokensPorTentativa).toEqual([TOKEN_VELHO, TOKEN_NOVO]);
+
+
+    expect(tokensByAttempt).toEqual([TOKEN_OLD, TOKEN_NEW]);
   });
 
-  it("⭐ a recusa VIRA aviso na Central, com o motivo — não fica só no log", async () => {
+  it("⭐ the refusal BECOMES a notice in the Center, with the reason — it is not just in the log", async () => {
     vi.mocked(renovarAssinaturaNoTurno).mockResolvedValue({
       ok: false,
       motivo: "falha",
       motivoDetalhe: "refresh_token_revoked",
     });
-    roteiroDoProvedor(["401", "401"]);
+    scriptOfProvider(["401", "401"]);
 
-    await expect(rodar()).rejects.toThrow();
+    await expect(run()).rejects.toThrow();
 
-    // A Central de avisos do cliente Obralivre ficou VAZIA em ~26 h de 401. O
-    // turno que falha é quem abre o item — e o motivo vem da fatia 3.
+
+
     expect(vi.mocked(sincronizarAvisoDaAssinatura), "a recusa não virou aviso").toHaveBeenCalledTimes(1);
     expect(vi.mocked(sincronizarAvisoDaAssinatura).mock.calls[0]?.[1]).toMatchObject({
       organizationId: ORG,
@@ -323,74 +323,74 @@ describe("401 → renova → 401: dois POSTs e ponto (sem laço)", () => {
   });
 });
 
-describe("renovação RECUSADA: não insiste (#4361)", () => {
-  it("⭐ recusa de login = UM POST só, o erro com o motivo, sem segundo 401 garantido", async () => {
+describe("renewal REFUSED: does not insist (#4361)", () => {
+  it("⭐ login refusal = ONE POST only, error with reason, no second 401 guaranteed", async () => {
     vi.mocked(renovarAssinaturaNoTurno).mockResolvedValue({
       ok: false,
       motivo: "falha",
       motivoDetalhe: "refresh_token_revoked",
     });
-    roteiroDoProvedor(["401", "401"]);
+    scriptOfProvider(["401", "401"]);
 
-    await expect(rodar()).rejects.toThrow("Provided authentication token is expired");
+    await expect(run()).rejects.toThrow("Provided authentication token is expired");
 
     expect(vi.mocked(renovarAssinaturaNoTurno)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(streamText), "insistiu depois de recusa de renovação").toHaveBeenCalledTimes(1);
-    expect(tokensPorTentativa).toEqual([TOKEN_VELHO]);
-    // O motivo da desistência sai no log do turno.
+    expect(tokensByAttempt).toEqual([TOKEN_OLD]);
+
     expect(
-      avisosDoTurno.some((a) => a.campos?.motivo === "renovacao_recusada"),
+      noticesOfShift.some((a) => a.campos?.motivo === "renovacao_recusada"),
       "a desistência por recusa não saiu no log com o motivo",
     ).toBe(true);
   });
 });
 
-describe("o contrato do retry único, na função que agora tem chamador", () => {
-  it("devolve `tentativas: 2` nos DOIS desfechos", async () => {
-    const renovar = vi.fn(async () => undefined);
+describe("the single retry contract, in the function that now has a caller", () => {
+  it("returns `tentativas: 2` in BOTH outcomes", async () => {
+    const renew = vi.fn(async () => undefined);
 
-    const primeiro200 = vi
+    const first200 = vi
       .fn()
       .mockResolvedValueOnce({ status: 401, corpo: "recusado" })
       .mockResolvedValueOnce({ status: 200, corpo: "ok" });
-    expect(await chamarComRetryUnicoEm401({ tentar: primeiro200, renovarApos401: renovar })).toEqual({
+    expect(await chamarComRetryUnicoEm401({ tentar: first200, renovarApos401: renew })).toEqual({
       status: 200,
       corpo: "ok",
       tentativas: 2,
     });
 
-    const dois401 = vi
+    const two401 = vi
       .fn()
       .mockResolvedValueOnce({ status: 401, corpo: "recusado" })
       .mockResolvedValueOnce({ status: 401, corpo: "recusado de novo" });
-    expect(await chamarComRetryUnicoEm401({ tentar: dois401, renovarApos401: renovar })).toEqual({
+    expect(await chamarComRetryUnicoEm401({ tentar: two401, renovarApos401: renew })).toEqual({
       status: 401,
       corpo: "recusado de novo",
       tentativas: 2,
     });
 
-    // Um status que não é 401 não gasta renovação nem repetição.
-    const outroErro = vi.fn().mockResolvedValue({ status: 500, corpo: "fora do ar" });
-    expect(await chamarComRetryUnicoEm401({ tentar: outroErro, renovarApos401: renovar })).toEqual({
+
+    const otherError = vi.fn().mockResolvedValue({ status: 500, corpo: "fora do ar" });
+    expect(await chamarComRetryUnicoEm401({ tentar: otherError, renovarApos401: renew })).toEqual({
       status: 500,
       corpo: "fora do ar",
       tentativas: 1,
     });
-    expect(renovar).toHaveBeenCalledTimes(2);
+    expect(renew).toHaveBeenCalledTimes(2);
   });
 
-  it("⭐ renovação que responde `repetir: false` devolve o PRIMEIRO erro com o motivo, sem segundo POST", async () => {
-    const tentar = vi.fn(async () => ({ status: 401, corpo: "recusado" }));
-    const renovarApos401 = vi.fn(async () => ({ repetir: false as const, motivo: "em_curso_sem_token_novo" }));
+  it("⭐ renewal that responds `repetir: false` returns FIRST error with reason, no second POST", async () => {
+    const tryValue = vi.fn(async () => ({ status: 401, corpo: "recusado" }));
+    const renewAfter401 = vi.fn(async () => ({ repetir: false as const, motivo: "em_curso_sem_token_novo" }));
 
-    const resultado = await chamarComRetryUnicoEm401({ tentar, renovarApos401 });
+    const result = await chamarComRetryUnicoEm401({ tentar: tryValue, renovarApos401: renewAfter401 });
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       status: 401,
       corpo: "recusado",
       tentativas: 1,
       motivoDaRenovacao: "em_curso_sem_token_novo",
     });
-    expect(tentar).toHaveBeenCalledTimes(1);
+    expect(tryValue).toHaveBeenCalledTimes(1);
   });
 });

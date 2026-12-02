@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Agente de atualização: roda por cron a cada 5 minutos no HOST.
+# Update agent: runs by cron every 5 minutes on the HOST.
 #
-# Ele NÃO recebe comandos do app — recebe um booleano. Anuncia a versão
-# instalada, lê na resposta se alguém clicou em "Atualizar agora" na tela e, se
-# sim, roda o update.sh da tag publicada. É o que mantém o CRM em container sem
-# nenhum acesso ao Docker do host.
+# It does NOT receive commands from the app — it receives a boolean. Announces
+# the installed version, reads in the response whether someone clicked on
+# "Atualizar agora" on the screen and, if so, runs the update.sh of the published
+# tag. This is what keeps the CRM in a container without any access to the host's Docker.
 source "$(dirname "$0")/_common.sh"
 enter_project
 
@@ -15,43 +15,43 @@ SECRET="${INTERNAL_CRON_SECRET:-${INTERNAL_SECRET:-}}"
 API="${NEXT_PUBLIC_APP_URL}/api/v1/system/agent"
 LOCK="${PROJECT_DIR}/.update.lock"
 LOG="${PROJECT_DIR}/.update.log"
-# Log PERSISTENTE (append) de falha de comunicação/execução — distinto do
-# .update.log acima, que é sobrescrito a cada corrida do update.sh. Um POST que
-# falha em silêncio é o pior modo de falha desta feature (o sintoma vira "o
-# botão não aparece" e ninguém sabe por quê); tudo que não for 2xx (ou uma
-# falha de comando que a gente escolheu não deixar matar o script) cai aqui.
+# PERSISTENT log (append) of communication/execution failure — distinct from
+# the .update.log above, which is overwritten with each run of update.sh. A
+# POST that fails silently is the worst failure mode of this feature (the
+# symptom becomes "o botão não aparece" and no one knows why); everything that is
+# not 2xx (or a command failure that we chose not to kill the script) falls here.
 ERRLOG="${PROJECT_DIR}/.update-agent.log"
 
-# _common.sh liga `set -e -o pipefail`. Com pipefail, QUALQUER substituição de
-# comando/pipe cujo status não seja explicitamente neutralizado mata o script
-# ali mesmo, sem imprimir nada — pior ainda depois de responder ao app que vai
-# executar (run "dispatched"): o agente morre, nunca reporta, e o run fica
-# travado pra sempre (o índice único da migration 0090 recusa qualquer novo
-# pedido). Regra seguida abaixo: NENHUMA substituição pode derrubar o script —
-# ou o comando dentro dela já tem seu próprio "|| true"/"|| echo" (git
-# describe/rev-parse), ou a atribuição inteira termina em "|| true" — e valor
-# vazio resultante é sempre tratado explicitamente, nunca deixado para o `-e`
-# decidir por nós.
-log_err() {  # log_err <mensagem> — grava com timestamp, corta pra ~200 linhas
+# _common.sh calls `set -e -o pipefail`. With pipefail, ANY command/pipe
+# substitution whose status is not explicitly neutralized kills the script
+# right there, without printing anything — even worse after responding to the
+# app that is going to run (run "dispatched"): the agent dies, never reports,
+# and the run is stuck forever (the unique index of the migration 0090 refuses
+# any new request). Rule followed below: NO substitution can overturn the script —
+# or the command inside it already has its own "|| true"/"|| echo" (git
+# describe/rev-parse), or the entire assignment ends in "|| true" — and value
+# resulting void is always handled
+# explicitly, never left to `-e` to decide for us.
+log_err() {  # log_err <message> — records with timestamp, cuts to ~200 lines
   printf '%s [agent] %s\n' "$(date -u +%FT%TZ)" "$1" >> "$ERRLOG" || true
   { tail -n 200 "$ERRLOG" > "${ERRLOG}.tmp" && mv "${ERRLOG}.tmp" "$ERRLOG"; } 2>/dev/null || true
 }
 
-# Antes de qualquer outra coisa: esta cópia do repo manda neste projeto Docker?
+# Before anything else: does this copy of the repo run this project Docker?
 #
-# Cedo de propósito — antes até de ANUNCIAR a versão. Uma cópia que não é a dona
-# anunciaria a versão da árvore dela, e o app ofereceria "Atualizar agora" com
-# base num número que não descreve o que está no ar.
+# Early on purpose — before even ANNOUNCING the version. A copy that is not
+# the owner would announce its version of the tree, and the app would offer
+# "Atualizar agora" based on a number that does not describe what is in the air.
 recusar_projeto_de_outra_arvore log_err || exit 0
 
-# A senha das rotinas que o log do sistema guardou (#1054) é trocada AQUI quando
-# a atualização veio do botão da tela: o `update.sh` dirigido por um agent.sh
-# não pode trocá-la (o agente que o dirige fala com a senha velha até o fim).
-# Esta execução já é a do kit novo — o cron relê o arquivo a cada 5 minutos — e
-# ainda não segura nenhuma atualização. Uma vez só: a marca em disco encerra.
-# Depois da troca, `setup_event_log_drain_cron` reescreve a linha do crontab
-# (numa instalação que atualizou por um update.sh antigo, ela ainda carrega a
-# senha escrita) e o SECRET desta execução passa a ser o novo.
+# Rotate HERE the scheduled-task password leaked into system logs (#1054)
+# when the update came from the screen's button: an `update.sh` controlled
+# by agent.sh cannot rotate it (the agent uses the old password until
+# completion). This run already uses the new kit — cron rereads the file
+# every 5 minutes — and does not yet hold an update lock. Only once: the
+# on-disk marker ends this step. After rotation, `setup_event_log_drain_cron`
+# rewrites the crontab line (an installation updated through an old update.sh
+# still has the password in that line), and this run's SECRET becomes the new value.
 if [ ! -e "${PROJECT_DIR}/${MARCA_SEGREDO_DO_CRON_NOME}" ]; then
   if trocar_segredo_do_cron_vazado >/dev/null 2>&1; then
     if [ -n "${SEGREDO_DO_CRON_TROCADO:-}" ]; then
@@ -64,9 +64,9 @@ if [ ! -e "${PROJECT_DIR}/${MARCA_SEGREDO_DO_CRON_NOME}" ]; then
   SECRET="${INTERNAL_CRON_SECRET:-${INTERNAL_SECRET:-}}"
 fi
 
-post() {  # post <json> → corpo da resposta em 2xx; VAZIO em qualquer falha
-  # (quem chama, ex. o laço de retry do run_result, usa "saiu vazio" como sinal
-  # de falha — por isso o corpo só é impresso no ramo de sucesso).
+post() {  # post <json> → response body in 2xx; EMPTY on any failure
+  # (whoever calls, e.g. the run_result retry loop, uses "saiu vazio" as a
+  # failure signal — that's why the body is only printed in the success branch).
   local out http_code body
   out="$(curl -sS -X POST "$API" \
     -H "Authorization: Bearer ${SECRET}" \
@@ -85,25 +85,25 @@ post() {  # post <json> → corpo da resposta em 2xx; VAZIO em qualquer falha
   esac
 }
 
-# A volta sozinha contada ao painel (#2757).
+# The lap alone told to the panel (#2757).
 #
-# O agente já fala com o app por esta rota (heartbeat e run_result); este é o
-# terceiro recado, e existe porque a volta automática era invisível para quem
-# usa a tela: o registro ficava só no `.update-agent.log` da VPS, e quem abria
-# o painel via a versão mudar sem explicação. O corpo não leva comando nenhum —
-# só o fato (de qual versão para qual, por quê) —, pela mesma regra do resto da
-# rota: o que atravessa a fronteira é informação, nunca instrução.
+# The agent already talks to the app via this route (heartbeat and run_result); This is
+# the third message, and it exists because the automatic return was invisible to anyone
+# using the screen: the record was only in `.update-agent.log` on the VPS, and anyone who
+# opened the panel saw the version change without explanation. The body does not carry
+# any commands — just the fact (from which version to which, why) —, following the same
+# rule as the rest of the route: what crosses the border is information, never instruction.
 #
-# O recado leva o DESFECHO da volta (#3271), num campo próprio (`ok`). Sem ele
-# o painel tratava igual a volta que terminou bem e a que falhou: a tela
-# afirmava "está no ar agora" nos dois casos e ainda oferecia o botão de voltar
-# apontando para a versão que já estava rodando. O motivo continua no `reason`
-# (é o texto que quem lê entende), mas quem decide o desfecho é o campo: código
-# 0 = a volta terminou; qualquer outro = não terminou.
+# The message contains the ENDING of the lap (#3271), in a specific field (`ok`).
+# Without it, the panel treated the lap that ended well and the one that failed in
+# the same way: the screen stated "está no ar agora" in both cases and also
+# offered a return button pointing to the version that was already running. The
+# reason remains in `reason` (it is the text that anyone who reads it understands),
+# but the field decides the outcome: code 0 = the lap is over; any other = not finished.
 #
-# Falha aqui NÃO derruba nada: a volta já aconteceu, e o pior desfecho de um
-# aviso que não passa é o `.update-agent.log` de sempre.
-avisar_volta_no_painel() {  # avisar_volta_no_painel <para onde voltou> <versão que não respondeu> <falhas> <rc da volta>
+# Failure here DOESN'T knock anything down: the return has already happened, and
+# the worst outcome of a warning that doesn't pass is the usual `.update-agent.log`.
+avisar_volta_no_painel() {  # avisar_volta_no_painel <where did you return> <version that did not respond> <failures> <return rc>
   local para="${1:-}" falhou="${2:-}" falhas="${3:-}" rc="${4:-0}" ok motivo corpo
   [ -n "$para" ] || return 0
   motivo="the site didn't respond in ${falhas:-2} health checks in a row right after the update"
@@ -118,40 +118,40 @@ avisar_volta_no_painel() {  # avisar_volta_no_painel <para onde voltou> <versão
   return 0
 }
 
-json_field() {  # json_field <corpo> <campo> — sem jq, que pode não existir no VPS
+json_field() {  # json_field <body> <field> — no jq, which may not exist on VPS
   printf '%s' "$1" | tr ',' '\n' | grep -o "\"$2\":[^,}]*" | head -1 | cut -d: -f2- | tr -d '" '
 }
 
-# Não confunde o booleano JSON true com a string "true" ou outro valor.
+# Do not confuse the JSON boolean true with the string "true" or another value.
 json_bool_true() {
   printf '%s' "$1" | LC_ALL=C grep -E "\"$2\"[[:space:]]*:[[:space:]]*true([[:space:]]*[,}]|[[:space:]]*$)" >/dev/null
 }
 
-# Escapa texto pra caber dentro de uma string JSON, sem depender de jq:
+# Escapes text to fit inside a JSON string, without relying on jq:
 # 1) remove controle C0 cru (0x00-0x08, 0x0B-0x0C, 0x0E-0x1F) e DEL — cobre
-#    inclusive sequências ANSI (ESC=0x1B), que o PRÓPRIO update.sh emite via
-#    c_grn/c_ylw/c_red e que por isso aparecem de verdade em log_tail, não só
-#    em teoria; \t e \n ficam de fora do -d porque viram placeholder abaixo.
-# 2) troca tab/newline reais por bytes-placeholder (0x02/0x01 — já removidos
-#    do texto pelo passo 1, então não colidem com conteúdo real).
-# 3) escapa barra invertida e aspas do conteúdo ORIGINAL (antes de reintroduzir
-#    qualquer barra invertida nova).
-# 4) troca os placeholders pelas sequências JSON de verdade (\t, \n) — via
-#    tr/sed sobre o STREAM inteiro, nunca por registro (awk 'ORS=...' junta
-#    quebras de linha com um separador acrescentado SEMPRE, inclusive depois
-#    do último registro — isso inventava um "\n" a mais quando o texto não
-#    termina em quebra de linha real, ex.: truncamento no meio de uma linha).
+#    including ANSI sequences (ESC=0x1B), which update.sh ITSELF emits via
+#    c_grn/c_ylw/c_red and which therefore actually appear in log_tail, not just
+#    in theory; \t and \n are left out of -d because they become placeholders below.
+# 2) exchange real tab/newline for placeholder bytes (0x02/0x01 — already removed
+#    of the text by step 1, so they do not collide with real content).
+# 3) escapes backslash and quotation marks from ORIGINAL content (before reintroducing
+#    any new backslash).
+# 4) replaces placeholders with real JSON sequences (\t, \n) — via
+#    tr/sed over the entire STREAM, never per record (awk 'ORS=...'
+#    joins line breaks with a separator added ALWAYS, including after
+#    the last record — this created an extra "\n" when the text does not
+#    end in a real line break, e.g.: truncation in the middle of a line).
 #
-# `LC_ALL=C` em CADA estágio: sob locale UTF-8 (o padrão em Debian/Ubuntu,
-# inclusive via cron), `tr`/`sed` validam a entrada como texto multibyte e
-# ABORTAM com "Illegal byte sequence" ao encontrar um byte inválido — e byte
-# inválido é exatamente o que sobra quando `head -c` corta no meio de um
-# caractere UTF-8 (achado reproduzindo de propósito: o mesmo bug do item 1a,
-# por uma porta que só aparece sob locale UTF-8 — funciona na máquina de quem
-# testa em LC_ALL=C e morre na VPS do cliente, que roda UTF-8 por padrão). Com
-# `LC_ALL=C`, essas ferramentas tratam a entrada como bytes crus: nunca
-# validam multibyte, então nunca têm como abortar por sequência ilegal, em
-# nenhum host.
+# `LC_ALL=C` at EVERY stage: under a UTF-8 locale (the
+# Debian/Ubuntu default, including cron), `tr`/`sed`
+# validate multibyte input and ABORT with "Illegal byte
+# sequence" on an invalid byte — precisely what `head -c`
+# can leave when truncating a UTF-8 character (deliberately
+# reproduced: the same bug as item 1a, exposed only under
+# UTF-8 — works on a tester's LC_ALL=C machine, fails on the
+# customer's default UTF-8 VPS). With `LC_ALL=C`, these
+# tools process raw bytes and never perform multibyte
+# validation, so illegal sequences cannot abort processing on any host.
 esc() {
   printf '%s' "$1" \
     | LC_ALL=C tr -d '\000-\010\013\014\015\016-\037\177' \
@@ -160,29 +160,29 @@ esc() {
     | LC_ALL=C sed $'s/\002/\\\\t/g; s/\001/\\\\n/g'
 }
 
-# ── 1. Que versão está instalada e qual é a última publicada? ────────────────
+# ── 1. What version is installed and what is the latest published? ────────────────
 FETCH_OK=1
 git fetch --tags --quiet origin 2>/dev/null || FETCH_OK=0
 
 CURRENT_TAG="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
 CURRENT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo '?')"
-# A AUTORIDADE é a release publicada, NUNCA a maior tag. Ver
-# `ultima_release_estavel` em _common.sh para o caso real que obrigou a troca
-# (v1.20.0 existia como tag manual, sem release — e a pergunta antiga mandava
-# instalá-la). O `git fetch --tags` acima continua necessário: a API decide
-# QUAL tag, o git fornece o CONTEÚDO dela (changelog, ancestralidade).
+# AUTHORITY is the published release, NEVER the biggest tag. See
+# `ultima_release_estavel` in _common.sh for the real case that forced the
+# change (v1.20.0 existed as a manual tag, without release — and the old
+# question asked to install it). The `git fetch --tags` above is still necessary:
+# the API decides WHICH tag, git provides the CONTENT of it (changelog, ancestry).
 LATEST_TAG="$(ultima_release_estavel)" || true
-# "A API não respondeu" é diferente de "não há release". Sem esta distinção o
-# app leria o silêncio como boa notícia e diria "você está em dia" a uma
-# instalação atrasada — o mesmo defeito que COMPARE_FAILED já evita do outro
-# lado.
+# "A API não respondeu" is different from "não há release".
+# Without this distinction, the app would read silence as good
+# news and say "você está em dia" to a delayed installation — the
+# same defect that COMPARE_FAILED already avoids on the other side.
 if [ -n "$LATEST_TAG" ]; then RELEASE_OK=1; else RELEASE_OK=0; fi
 
-# Guardado ANTES de qualquer zeragem abaixo: "vi uma tag" e "não anunciei"
-# são coisas diferentes. Sem isto, um fork sem NENHUMA tag `v*` chega ao app
-# com a mesma combinação de uma instalação que já contém a última publicada
-# (LATEST_TAG zerado, compare_failed=false) — e a tela não tem como saber se
-# está à frente de uma release real ou se nunca houve release nenhuma.
+# Saved BEFORE any reset below: "vi uma tag" and "não anunciei" are different
+# things. Without this, a fork without ANY `v*` tags arrives at the app with the
+# same combination as an installation that already contains the last one
+# published (LATEST_TAG zeroed, compare_failed=false) — and the screen has no way
+# of knowing if it is ahead of a real release or if there never was a release at all.
 if [ -n "$LATEST_TAG" ]; then HAS_KNOWN_RELEASE=true; else HAS_KNOWN_RELEASE=false; fi
 
 if [ -n "$CURRENT_TAG" ]; then
@@ -206,20 +206,20 @@ if [ -f "$(dirname "$0")/_runtime.sh" ]; then
   fi
 fi
 
-# Tag que já está CONTIDA no que roda aqui não é atualização — é retrocesso, e
-# o update.sh recusa instalar (sem --force). Anunciá-la mesmo assim acenderia
-# na tela um botão que o agente é obrigado a recusar depois: o mesmo teste de
-# ancestralidade nas duas pontas é o que impede o app de prometer o que o host
-# não vai cumprir. Sem tag anunciada, a tela diz que a instalação está à frente
-# da versão publicada.
+# A tag that is already CONTAINED in what runs here is not an update — it
+# is a throwback, and update.sh refuses to install (without --force).
+# Announcing it anyway would light up a button on the screen that the agent
+# is forced to refuse later: the same ancestry test on both ends is what
+# prevents the app from promising what the host will not fulfill. With no
+# advertised tag, the screen says the installation is ahead of the published version.
 #
-# Na dúvida (repositório raso que não deu pra completar), também NÃO anuncia:
-# oferecer o botão seria oferecer o que o update.sh vai recusar do outro lado.
+# When in doubt (shallow repository that could not be completed), also DO NOT
+# announce: offering the button would be offering what update.sh will refuse on the other side.
 #
-# Mas "não anunciei" e "não existe versão nova" são coisas DIFERENTES, e o app
-# não tem como distinguir uma da outra olhando um campo vazio — ele leria o
-# silêncio como boa notícia e diria "você está em dia" a uma instalação
-# atrasada. Por isso o "não sei" viaja explícito no heartbeat.
+# But "não anunciei" and "não existe versão nova" are DIFFERENT things, and
+# the app has no way of distinguishing one from the other by looking at an
+# empty field — it would read silence as good news and say "você está em dia" to a
+# delayed installation. That's why "não sei" travels explicitly in the heartbeat.
 COMPARE_FAILED=false
 if [ -n "$LATEST_TAG" ]; then
   if [ "$RUNTIME_CONFIRMED" = true ]; then
@@ -231,51 +231,51 @@ if [ -n "$LATEST_TAG" ]; then
   fi
   case "$CONTIDA" in 0|1) ;; *) CONTIDA=2 ;; esac
   [ "$CONTIDA" = 2 ] && COMPARE_FAILED=true
-  [ "$CONTIDA" = 1 ] || LATEST_TAG=""   # 0 = retrocesso, 2 = não sei: nos dois, não anuncia
+  [ "$CONTIDA" = 1 ] || LATEST_TAG=""   # 0 = setback, 2 = I don't know: in both, it doesn't announce
 fi
-# Sem nenhuma tag conhecida E sem ter conseguido buscar: também não dá para
-# afirmar que não há versão nova — nem sabemos se existe alguma publicada.
+# Without any known tag AND without having been able to search: it is also not
+# possible to say that there is no new version — we don't even know if there is one published.
 [ -z "$LATEST_TAG" ] && [ "$FETCH_OK" = 0 ] && COMPARE_FAILED=true
-# Idem quando quem não respondeu foi a API de releases: não sabemos se existe
-# versão nova, e dizer que não existe seria mentir com cara de boa notícia.
+# Ditto when the one who didn't respond was the releases API: we don't know if there is a
+# new version, and to say that there isn't would be lying with the appearance of good news.
 [ -z "$LATEST_TAG" ] && [ "$RELEASE_OK" = 0 ] && COMPARE_FAILED=true
 
-# ── A ETIQUETA PODE SAIR NA FRENTE DA IMAGEM ─────────────────────────────────
+# ── THE LABEL MAY COME IN FRONT OF THE IMAGE ─────────────────────────────────
 #
-# MEDIDO em 2026-09-13: a tela ofereceu a "Nova versão · 1.17.16" enquanto a
-# imagem dela ainda estava sendo construída — porque este agente decidia olhando
-# SÓ a etiqueta no Git. São uns seis minutos entre uma coisa e outra.
+# MEASURED in 2026-09-13: the screen offered "Nova versão · 1.17.16" while
+# its image was still being built — because this agent decided by JUST
+# looking at the tag in Git. It's about six minutes between one thing and another.
 #
-# Antes da pausa dos serviços, clicar naquela janela era um susto: a atualização
-# avisava "a versão ainda está publicando" e o sistema seguia no ar com a versão
-# antiga. Agora o app é PARADO antes do banco e a volta usa o endereço da imagem
-# NOVA. Sem imagem, ele não volta.
+# Before the services were paused, clicking on that window was a shock: the
+# update warned "a versão ainda está publicando" and the system continued to
+# run with the old version. Now the app is STOPPED before the database and
+# the return uses the NEW image address. Without an image, he won't come back.
 #
-# ⚠️ E aqui o silêncio é ESCOLHIDO, ao contrário de todo o resto deste arquivo.
-# Este bloco não acende `COMPARE_FAILED`: seria inventar um sinal falso, porque
-# a comparação funcionou — o que falta é a imagem, não a resposta. E não há
-# campo no batimento para "existe versão nova, mas ainda não dá para instalar".
-# Ficar calado por alguns minutos é a escolha certa aqui e só aqui, por três
-# razões: o estado é transitório, ele se cura sozinho na passada seguinte (5
-# min), e a alternativa é um botão que derruba o sistema.
+# ⚠️ And here silence is CHOSEN, unlike everything else in this file. This
+# block doesn't light up `COMPARE_FAILED`: that would be inventing a false
+# signal, because the comparison worked — what's missing is the image, not the
+# answer. And there is no field in the beat for "existe versão nova, mas ainda
+# não dá para instalar". Staying silent for a few minutes is the right choice here
+# and only here, for three reasons: the state is transient, it heals itself in
+# the next pass (5 min), and the alternative is a button that takes down the system.
 VEREDITO_IMAGEM=""
 if [ -n "$LATEST_TAG" ] && [ "$LATEST_TAG" != "$CURRENT" ]; then
   VEREDITO_IMAGEM="$(veredito_da_imagem_do_app "${LATEST_TAG#v}" "${CURRENT_TAG#v}")" || VEREDITO_IMAGEM=""
-  # Só `ausente` cala. `indisponivel` é "não consegui perguntar ao registro", e
-  # nesse caso anunciar é o que preserva o comportamento de sempre — uma VPS com
-  # saída de rede ruim não pode ficar sem atualização para sempre, em silêncio.
+  # Only `ausente` shuts up. `indisponivel` is "não consegui perguntar ao
+  # registro", and in this case announcing is what preserves the usual behavior — a
+  # VPS with poor network output cannot remain without updates forever, in silence.
   [ "$VEREDITO_IMAGEM" = "ausente" ] && LATEST_TAG=""
-  # ── E a release tem as QUATRO imagens? (#1955, critério 1) ──────────────
-  # O veredito de cima olha SÓ a imagem do app. Um run de publicação que morre
-  # no meio deixa a ETIQUETA publicada com o worker (ou o scheduler, ou a voz)
-  # inexistente — e quem clica em "Atualizar" descobre no `up -d`, com o CRM
-  # parado e o build local queimando a memória da VPS. Uma release sem todas
-  # as imagens prontas não é oferecida: o silêncio aqui é transitório (a
-  # próxima passada, 5 min, reavalia) e a alternativa é um botão que derruba
-  # o sistema.
-  # Só `incompleta` cala, pelo MESMO motivo do `ausente`: `indisponivel` é o
-  # registro fora do ar, e uma VPS com rede ruim não pode ficar sem
-  # atualização para sempre, em silêncio.
+  # ── And the release has FOUR images? (#1955, criterion 1) ──────────────
+  # The verdict above JUST looks at the image of the app. A publication
+  # run that dies in the middle leaves the TAG published with the
+  # worker (or the scheduler, or the voice) non-existent — and whoever
+  # clicks on "Atualizar" finds it in `up -d`, with the CRM stopped and
+  # the local build burning up the VPS's memory. A release without all
+  # the images ready is not offered: the silence here is transient (the
+  # next pass, 5 min, reevaluates) and the alternative is a button that
+  # brings down the system. Only `incompleta` is silent, for the SAME
+  # reason as `ausente`: `indisponivel` is the registry down, and a VPS
+  # with a bad network cannot remain without updates forever, in silence.
   if [ -n "$LATEST_TAG" ] && [ "$(veredito_das_imagens_da_release "${LATEST_TAG#v}")" = "incompleta" ]; then
     LATEST_TAG=""
   fi
@@ -283,104 +283,104 @@ fi
 
 CHANGELOG=""
 if [ -n "$LATEST_TAG" ] && [ "$LATEST_TAG" != "$CURRENT" ]; then
-  # Corta em 30000 bytes CRUS, não 60000: o teto do Zod (CHANGELOG_MAX_BYTES,
-  # lib/system/changelog.ts) é 64000 e vale sobre a string JÁ ESCAPADA — cada
-  # aspas/barra/tab/quebra de linha dobra de tamanho no esc() acima. Cortar
-  # cru em 60000 dava só 6,7% de folga: um changelog técnico (trechos de
-  # código, regex) passaria de 64000 escapado sem nunca bater 60000 cru, e o
-  # HEARTBEAT INTEIRO morreria com 422 — sem short-circuit, isso morre calado.
-  # 30000 cru garante ≤60000 escapado mesmo no pior caso (100% do texto
-  # escapando 2x), com folga sobre o teto de 64000.
-  # O corte deixou de ser cego. O `awk` para de imprimir AO IMPRIMIR o cabeçalho
-  # da versão instalada — e o cabeçalho entra de propósito: é ele que prova ao
-  # app que a faixa está completa. Isso encolhe o payload no caso comum (uma ou
-  # duas versões de salto) em vez de subir o teto, que mataria o heartbeat
-  # inteiro com 422, calado. O `head -c 30000` continua depois, como teto para o
-  # salto grande. `index()` e não regex: o rótulo tem `[` e `]`, e escapar isso
-  # em awk é onde se erra. Instalação fora de release (CURRENT é um SHA) nunca
-  # casa, cai no arquivo inteiro cortado, e o app declara que não alcançou.
-  # MANTENHA numa linha física só: `lib/release/cabe-na-tela.ts` lê o teto E o
-  # `-v cur=` daqui por regex de linha única e EXPLODE se ela for quebrada. São
-  # dois os leitores, com atores diferentes — o teste que cobra o AUTOR DO PR
-  # (tests/unit/changelog-cabe-na-tela-da-vps.test.ts) e o que cobra a CASA
-  # (pnpm release:acervo-cabe, fora de pull_request) —, mas a régua é uma só:
-  # duas cópias do número seriam duas fontes da verdade, e a que envelhece é
-  # sempre a cópia.
+  # Cuts to 30000 RAW bytes, not 60000: Zod's ceiling (CHANGELOG_MAX_BYTES,
+  # lib/system/changelog.ts) is 64000 and applies to the ALREADY ESCAPE string —
+  # each quote/slash/tab/line break doubles in size in the esc() above. Cutting
+  # raw in 60000 would only give 6,7% clearance: a technical changelog (code
+  # snippets, regex) would go from escaped 64000 without ever hitting raw 60000,
+  # and the ENTIRE HEARTBEAT would die with 422 — without short-circuiting, it
+  # dies silently. Raw 30000 guarantees ≤60000 escaped even in the worst case
+  # (100% of text escaping 2x), with clearance over the ceiling of 64000. The cut
+  # is no longer blunt. The `awk` stops printing WHEN PRINTING the header of the
+  # installed version — and the header comes on on purpose: it is what proves to
+  # the app that the track is complete. This shrinks the payload in the common
+  # case (one or two jump versions) instead of raising the ceiling, which would
+  # kill the entire heartbeat with 422, silent. The `head -c 30000` continues
+  # later, as a ceiling for the big jump. `index()` and not regex: the label has
+  # `[` and `]`, and escaping that in awk is where it goes wrong. Installation
+  # outside of release (CURRENT is a SHA) never works, it ends up in the entire cut
+  # file, and the app declares that it did not reach it. KEEP on a single physical
+  # line: `lib/release/cabe-na-tela.ts` reads the ceiling AND `-v cur=` from here by
+  # single-line regex and EXPLODES if it is broken. There are two readers, with
+  # different actors — the test charged by the PR AUTHOR
+  # (tests/unit/changelog-cabe-na-tela-da-vps.test.ts) and the one charged by the HOUSE (pnpm
+  # release:acervo-cabe, outside pull_request) —, but the measurement criterion is the same: two
+  # copies of the number would be two sources of truth, and the one that ages is always the copy.
   CHANGELOG="$(git show "${LATEST_TAG}:CHANGELOG.md" 2>/dev/null | awk -v cur="## [${CURRENT#v}]" 'index($0, cur) == 1 { print; exit } { print }' | head -c 30000 || true)"
-  # `head -c` corta em byte fixo, e o CHANGELOG tem emoji/acento multi-byte
-  # (UTF-8) — um corte no meio de um caractere quebraria o JSON de um jeito
-  # difícil de rastrear. `iconv -c` descarta o byte incompleto do final sem
-  # depender do corte cair "certo". Guardado por `command -v`: se faltar no
-  # host, pulamos a limpeza (o changelog fica como está, cru) em vez de o
-  # changelog inteiro sumir em silêncio por causa de uma dependência ausente.
+  # `head -c` cuts at fixed byte, and CHANGELOG has multi-byte emoji/accent
+  # (UTF-8) — a cut in the middle of a character would break the JSON in a way
+  # that is difficult to trace. `iconv -c` discards the incomplete byte from the
+  # end without relying on the trimming of "certo". Saved by `command -v`: If it's
+  # missing on the host, we skip the cleanup (the changelog stays as is, raw) rather
+  # than the entire changelog disappearing silently because of a missing dependency.
   if command -v iconv >/dev/null 2>&1; then
     CHANGELOG="$(printf '%s' "$CHANGELOG" | iconv -f UTF-8 -t UTF-8 -c 2>/dev/null || true)"
   fi
 fi
 
-# Cinto e suspensório: o "LC_ALL=C" acima já torna esc() incapaz de abortar
-# por sequência inválida, mas a morte do agente é grave o bastante (run
-# travado pra sempre) pra justificar a redundância explícita do "|| true".
-# Pin pela metade: o app fixado numa versão e o worker/scheduler seguindo canal
-# móvel. É o estado que a PRIMEIRA atualização de uma instalação legada deixa —
-# medido em ensaio e na produção —, e o `update.sh` que o produz é o antigo, que
-# não sabe avisar. Este agente é o único que roda DEPOIS dele já com o kit novo
-# em disco (cron de 5 min, lido a cada execução), então é por aqui que a
-# informação alcança quem parou na primeira e não voltou.
+# Belt and suspenders: the "LC_ALL=C" above already makes esc() unable to abort
+# due to an invalid sequence, but the death of the agent is serious enough (run
+# locked forever) to justify the explicit redundancy of "|| true".
+# Half pin: the app fixed to one version and the worker/scheduler following the
+# mobile channel. It is the state that the FIRST update of a legacy installation
+# leaves — measured in testing and in production —, and the `update.sh` that produces
+# it is the old one, which does not know how to warn. This agent is the only one that
+# runs AFTER it with the new kit on disk (cron of 5 min, read at each run), so this is
+# where the information reaches those who stopped the first time and didn't come back.
 #
-# Ele AVISA, não corrige. Gravar no `.env` de uma instalação alheia é mudança de
-# comportamento e precisa de decisão de quem opera — não de um cron.
-# Preenche a lacuna sozinho, e só a lacuna. O estado dura no máximo um ciclo de
-# cron (5 min) em vez de durar até alguém rodar o update de novo — que era o que
-# acontecia, porque a tela dizia "concluída" e ninguém volta.
+# It warns, does not correct. Writing to `.env` from someone else's installation
+# is a change in behavior and requires a decision from the operator — not a
+# cron. Fill the gap alone, and only the gap. The state lasts for a maximum of
+# one cron cycle (5 min) instead of lasting until someone runs the update again —
+# which is what happened, because the screen said "concluída" and no one comes back.
 PIN_CORRIGIDO="$(completar_pin_ausente .env)" || PIN_CORRIGIDO=""
 [ -n "$PIN_CORRIGIDO" ] && log_err "I pinned the version of $PIN_CORRIGIDO in .env (it had no fixed version; I used the one already running)"
 
-# O que sobra depois de corrigir: valor explícito em canal móvel, que é decisão
-# do operador e não se toca. Aqui só se avisa.
+# What remains after correcting: explicit value on the mobile channel,
+# which is the operator's decision and is not touched. Just let us know here.
 PIN_FALTANDO="$(pin_incompleto .env)" || PIN_FALTANDO=""
 
-# ── 2. Uma atualização por vez — e o cadeado cobre o agente INTEIRO (#2757) ─
-# O `flock` protegia só o caminho de quem executa o pedido. A vigília do app
-# logo abaixo TAMBÉM dispara uma atualização (a volta sozinha), então o
-# cadeado passa a valer desde aqui: um segundo cron que suba enquanto este
-# segura um update — ou uma volta — não sonda o app no meio da troca nem
-# encosta nas marcas da vigília. `flock -n`: quem não pegou sai em silêncio,
-# e o próximo ciclo (5 minutos) pega.
+# ── 2. One update at a time — and the padlock covers the ENTIRE agent (#2757) ─
+# `flock` only protected the path of the person executing the order.
+# The app vigil below ALSO triggers an update (the return alone), so
+# the padlock comes into effect from here: a second cron that goes up
+# while it holds an update — or a return — does not poll the app in the
+# middle of the change or touch the vigil marks. `flock -n`: whoever
+# didn't catch it leaves in silence, and the next cycle (5 minutes) catches it.
 exec 9>"$LOCK"
 flock -n 9 || exit 0
 
-# ── 3. O app caiu logo após uma atualização? (#2757) ───────────────────────
+# ── 3. Did the app crash right after an update? (#2757) ───────────────────────
 #
-# O `update.sh` devolve os serviços em qualquer saída e o bloco lá embaixo
-# devolve a IMAGEM quando o run termina com erro — mas os dois dependem de
-# alguém ver a falha acontecer. Quando o app cai DEPOIS disso, quem mais
-# precisa de saída é o dono com o painel em 502: o botão de voltar mora
-# dentro do app que parou.
+# `update.sh` returns services at any output and the block below
+# returns the IMAGE when the run ends with an error — but both
+# depend on someone seeing the failure happen. When the app crashes
+# AFTER that, the person who most needs to leave is the owner with
+# the panel in 502: the back button lives inside the app that stopped.
 #
-# Esta seção é a resposta, e ela roda ANTES do heartbeat de propósito: com o
-# app fora do ar o POST não tem resposta, e o `|| exit 0` logo abaixo encerraria
-# o agente — o cenário inteiro desta vigília. A marca que a autoriza nasce no
-# `update.sh` (passo 1.6), e quem a desarma é a própria vigília: app
-# respondendo, janela vencida ou volta já disparada.
+# This section is the answer, and it runs BEFORE the heartbeat on purpose: with the
+# app down, POST has no response, and `|| exit 0` below would close
+# the agent — the entire scene of this vigil. The mark that authorizes
+# it is born in `update.sh` (step 1.6), and what disarms it is the
+# vigil itself: app responding, window expired or return already triggered.
 DE_VOLTA="$(vigia_ler)" || DE_VOLTA=""
 if [ -n "$DE_VOLTA" ]; then
   if app_esta_no_ar; then
-    # Respondeu: a contagem recomeça. A marca segue de pé — é a janela de
-    # validade (duas horas) que encerra a vigília, não um healthcheck bom.
+    # He replied: the count starts again. The mark still stands — it is the
+    # validity window (two hours) that ends the vigil, not a good healthcheck.
     vigia_zerar
   else
     FALHAS="$(vigia_falhou)" || FALHAS=0
     log_err "the app didn't respond in $FALHAS of $VIGIA_FALHAS_SEGUIDAS health checks in a row right after the update — if it stays like this, I'll roll back to $DE_VOLTA on my own"
     if [ "${FALHAS:-0}" -ge "$VIGIA_FALHAS_SEGUIDAS" ]; then
-      # A marca sai ANTES de rodar: UMA tentativa por vigília, sempre. Se a
-      # volta falhar, o motivo fica no log para alguém ler — repetir sozinha
-      # a cada 5 minutos viraria laço de atualização num app que não sobe
-      # nem na versão anterior.
+      # The mark comes out BEFORE running: ONE attempt per wake, always.
+      # If the return fails, the reason remains in the log for someone
+      # to read — repeating it alone every 5 minutes would become an
+      # update loop in an app that doesn't even go up to the previous version.
       vigia_encerrar
-      # A versão que NÃO respondeu, lida ANTES da volta: depois do
-      # `update.sh --to`, o código em disco já é o da versão anterior, e o
-      # aviso do painel diria que a volta foi para ela mesma.
+      # The version that did NOT respond was read BEFORE the return: after
+      # `update.sh --to`, the code on disk is already that of the previous
+      # version, and the warning on the panel would say that the return was for itself.
       VERSAO_QUE_FALHOU="$CURRENT"
       log_err "rolling back on my own to $DE_VOLTA: the app was down for $FALHAS health checks in a row right after the update"
       set +e
@@ -388,14 +388,14 @@ if [ -n "$DE_VOLTA" ]; then
       RC_VOLTA=$?
       set -e
       log_err "rollback to $DE_VOLTA ended with code $RC_VOLTA — the full output is in .update.log"
-      # A volta sozinha é a única troca de versão que ninguém pediu pela tela:
-      # sem este aviso, quem abre o painel vê a versão mudar sem explicação (o
-      # registro ficava só no `.update-agent.log` da VPS). O canal é o mesmo
-      # que o agente já usa — ver `avisar_volta_no_painel`.
+      # The return alone is the only version change that no one asked for on the
+      # screen: without this warning, whoever opens the panel sees the version change
+      # without explanation (the record was only in `.update-agent.log` on the VPS). The
+      # channel is the same as the one the agent already uses — see `avisar_volta_no_painel`.
       avisar_volta_no_painel "$DE_VOLTA" "$VERSAO_QUE_FALHOU" "$FALHAS" "$RC_VOLTA"
-      # O fim desta passada: seguir para um pedido de atualização (ou sondar
-      # de novo) com o app no meio da troca só mistura as duas histórias. O
-      # próximo ciclo volta a contar com tudo.
+      # The end of this past: proceeding to an update request (or
+      # polling again) with the app in the middle of the exchange only
+      # mixes the two stories. The next cycle features everything again.
       exit 0
     fi
   fi
@@ -403,11 +403,11 @@ fi
 
 BODY="{\"kind\":\"heartbeat\",\"supports_forced_update\":true,\"current_version\":\"${CURRENT}\",\"current_sha\":\"${CURRENT_SHA}\",\"off_release\":${OFF_RELEASE},\"latest_version\":\"${LATEST_TAG}\",\"compare_failed\":${COMPARE_FAILED},\"has_known_release\":${HAS_KNOWN_RELEASE},\"changelog\":\"$(esc "$CHANGELOG")\",\"runtime_confirmation\":$RUNTIME_CONFIRMATION}" || true
 
-# Só no log do host, de propósito. Mandar isto no heartbeat seria inútil: o
-# schema da rota é `z.object` sem `.strict()`, então o Zod DESCARTA chave
-# desconhecida em silêncio — o campo viajaria e não chegaria a lugar nenhum,
-# que é a definição de controle decorativo. Quando o app aprender o campo, aí
-# ele entra no BODY junto.
+# Only in the host log, on purpose. Sending this in the heartbeat
+# would be useless: the route schema is `z.object` without
+# `.strict()`, so Zod DISCARDS unknown key silently — the field
+# would travel and get nowhere, which is the definition of decorative
+# control. When the app learns the field, then it enters BODY together.
 if [ -n "$PIN_FALTANDO" ]; then
   log_err "the version of $PIN_FALTANDO is loose (following a channel, not a fixed version) — run 'bash hostgator-setup-kit/update.sh' once more to pin it"
 fi
@@ -417,8 +417,8 @@ RESP="$(post "$BODY")"
 RUN_ID="$(json_field "$RESP" run_id)" || true
 [ -n "$RUN_ID" ] || exit 0
 
-# Revalida também pedidos antigos. Força nunca usa o fallback legado sem
-# observação: o helper pode ter sumido depois de o app aceitar o pedido.
+# It also revalidates old orders. Force never uses legacy fallback
+# without observation: the helper may be gone after the app accepts the request.
 FORCA_PEDIDA=""
 json_bool_true "$RESP" force_requested && FORCA_PEDIDA=1
 if { [ "$RUNTIME_CONFIRMATION" != null ] || [ -n "$FORCA_PEDIDA" ]; } &&
@@ -427,31 +427,31 @@ if { [ "$RUNTIME_CONFIRMATION" != null ] || [ -n "$FORCA_PEDIDA" ]; } &&
   exit 0
 fi
 
-# ── 4. Alguém pediu. Uma atualização por vez. ───────────────────────────────
-# (o cadeado já está na mão desde a seção 2 — a vigência também dispara
-# atualização, e as duas não podem correr ao mesmo tempo.)
+# ── 4. Someone asked. One update at a time. ───────────────────────────────
+# (The padlock is already in hand from the 2 section — the validity
+# also triggers an update, and the two cannot run at the same time.)
 report() { post "{\"kind\":\"run_progress\",\"run_id\":\"${RUN_ID}\",\"step\":\"$1\"}" >/dev/null; }
 
-# Guarda a imagem em execução ANTES de puxar a nova: é por onde a gente volta
-# se o app novo não subir. `docker compose images -q` pode sair != 0 sempre
-# que o daemon soluça, o app não estiver de pé, ou houver problema de
-# permissão — coisas normais numa VPS rodando isso a cada 5 minutos, pra
-# sempre; sem o "|| true" isso já derrubava o agente ANTES de sequer chamar o
-# update.sh (achado só rodando de propósito com o comando falhando).
+# Save the running image BEFORE pulling the new one: this is where we go
+# back if the new app doesn't upload. `docker compose images -q` can exit
+# != 0 whenever the daemon hiccups, the app is not up, or there is a
+# permission problem — normal things on a VPS running this every 5 minutes, so
+# always; without "|| true" this would already take the agent down BEFORE even calling the
+# update.sh (found only running on purpose with the command failing).
 PREV_IMAGE="$(dc images -q app 2>/dev/null | head -1)" || true
-# O worker e o scheduler passaram a ser imagens publicadas e pinadas na mesma
-# versão do app (antes eram `build:`-only e nenhum update os alcançava). Isso
-# tem um custo aqui: um rollback que voltasse SÓ o app deixaria o parque com
-# app na versão antiga e worker/scheduler na nova — mistura de versões que a
-# doutrina de packaging existe para impedir. Então os três voltam juntos.
+# The worker and scheduler became images published and pinned in the same version
+# of the app (before they were `build:`-only and no update reached them). This
+# has a cost here: a rollback that returned ONLY the app would leave the park with
+# an app in the old version and worker/scheduler in the new one — a mix of
+# versions that the packaging doctrine exists to prevent. Then the three return together.
 #
-# SÓ numa instalação que já passou pelo update.sh novo — isto é, cujo .env já
-# tem WORKER_IMAGE/SCHEDULER_IMAGE. Numa instalação LEGADA o `images -q` devolve
-# o ID da imagem antiga, e gravá-lo no .env seria pior que não voltar nada: o
-# scheduler legado era `alpine:3.20` com o crontab montado por um `command:`
-# inline que este compose não tem mais. Pinar aquele ID deixaria o contêiner
-# rodando o CMD do alpine puro — ele sai na hora, e `restart: unless-stopped` o
-# recoloca em crashloop. Os 16 crons parariam, em silêncio, gravado no .env.
+# ONLY on an installation that has already gone through the new update.sh — that is,
+# whose .env already has WORKER_IMAGE/SCHEDULER_IMAGE. In a LEGACY installation, `images
+# -q` returns the ID of the old image, and writing it to the .env would be worse than
+# not returning anything: the legacy scheduler was `alpine:3.20` with the crontab
+# mounted by an inline `command:` that this compose no longer has. Pinning that ID would
+# leave the container running pure alpine CMD — it exits immediately, and `restart:
+# unless-stopped` puts it back in crashloop. The 16 crons would stop, silently, written to the .env.
 if grep -qE '^WORKER_IMAGE=' .env 2>/dev/null; then
   PREV_WORKER_IMAGE="$(dc images -q worker 2>/dev/null | head -1)" || true
 fi
@@ -461,33 +461,33 @@ fi
 PREV_WORKER_IMAGE="${PREV_WORKER_IMAGE:-}"
 PREV_SCHEDULER_IMAGE="${PREV_SCHEDULER_IMAGE:-}"
 if [ -z "$PREV_IMAGE" ]; then
-  # Registrado, não ignorado: sem imagem anterior conhecida, se o update.sh
-  # falhar mais adiante NÃO HÁ como voltar — o status vai sair "failed", nunca
-  # "failed_rolled_back", e é importante um humano conseguir saber o porquê
-  # (docker fora do ar? primeira execução, sem stack de pé ainda? etc.)
-  # olhando o log em vez de adivinhar.
+  # Logged, not ignored: no known previous image, if update.sh
+  # fails later there is NO way back — the status will read
+  # "failed", never "failed_rolled_back", and it's important for a
+  # human to be able to know why (docker down? first run, no stack
+  # standing yet? etc.) by looking at the log rather than guessing.
   log_err "PREV_IMAGE empty (docker compose images -q app returned nothing) — rollback won't be possible if the update fails"
 fi
 
-# update.sh roda num processo bash SEPARADO (via `bash arquivo`, não `source`).
-# report() chama post(), que por sua vez lê $API/$SECRET/$ERRLOG, e o próprio
-# corpo de report() referencia $RUN_ID — nada disso atravessa pro processo
-# filho sem export explícito: sem isto, o report() "funciona" (não quebra a
-# atualização) mas todo run_progress falha calado (achado rodando de verdade:
-# 1ª tentativa deu "post: comando não encontrado"; corrigido isso, a 2ª deu
-# 422 "Invalid UUID" — RUN_ID chegava vazio no filho). `declare -f` também
-# precisa incluir post, não só report.
+# update.sh runs in a SEPARATE bash process (via `bash arquivo`, not
+# `source`). report() calls post(), which in turn reads
+# $API/$SECRET/$ERRLOG, and the body of report() itself references $RUN_ID —
+# none of this goes through to the child process without explicit export:
+# without this, report() "funciona" (does not break the update) but every
+# run_progress fails silently (found actually running: 1st attempt gave "post:
+# comando não encontrado"; corrected this, the 2nd gave 422 "Invalid UUID" — RUN_ID
+# arrived empty in the son). `declare -f` also needs to include post, not just report.
 export API SECRET ERRLOG RUN_ID
-# O alvo vem do RUN, e não da última release: a tela pode ter pedido um
-# VOLTAR (#2757) — e aí instalar a última publicada seria reinstalar
-# exatamente a versão que acabou de quebrar. Rota anterior a #2757 não manda
-# `to_version`; run sem ele cai no de sempre, que é a última release
-# publicada (e, sem tag anunciada, o update.sh resolve o alvo sozinho e
-# recusa em português o que não for atualização de verdade — o motivo chega
-# à tela pelo log_tail, em vez de o run sumir sem explicação).
+# The target comes from RUN, and not from the last release: the screen may have
+# asked for a BACK (#2757) — and then installing the last one published would be
+# reinstalling exactly the version that just broke. Route before #2757 does not
+# send `to_version`; run without it falls into the usual one, which is the last
+# published release (and, without an announced tag, update.sh resolves the target
+# alone and refuses in Portuguese anything that is not a real update — the reason
+# arrives on the screen through log_tail, instead of the run disappearing without explanation).
 ALVO="$(json_field "$RESP" to_version)" || ALVO=""
 [ -n "$ALVO" ] || ALVO="$LATEST_TAG"
-# O alvo vem da rota autenticada, mas o host mantém o vocabulário restrito.
+# The target comes from the authenticated route, but the host keeps the vocabulary restricted.
 if [ -n "$ALVO" ] && ! [[ "$ALVO" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   log_err "update request refused: target isn't a published version tag"
   post "{\"kind\":\"run_result\",\"run_id\":\"${RUN_ID}\",\"status\":\"failed\",\"log_tail\":\"The request's target isn't a valid published version. No update was run.\"}" >/dev/null || true
@@ -495,22 +495,22 @@ if [ -n "$ALVO" ] && ! [[ "$ALVO" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 UPDATE_ARGS=()
 [ -n "$ALVO" ] && UPDATE_ARGS=(--to "$ALVO")
-# A MESMA guarda do update.sh contra "versão ANTERIOR à já instalada"
-# (o bloco que recusa sem --force), decidida AQUI, onde o git está: alvo
-# contido no que roda aqui é voltar no tempo. Sem esta linha o pedido de volta
-# morreria na recusa do próprio update.sh — o run fecharia "failed" mandando
-# quem clicou rodar, no terminal, o comando que este agente tinha em mãos.
+# The SAME guard of update.sh against "versão ANTERIOR à já instalada" (the block
+# that refuses without --force), decided HERE, where git is: the target contained in
+# what runs here is to go back in time. Without this line, the return request would
+# die when update.sh himself refused — the run would close "failed", sending the
+# person who clicked to run, in the terminal, the command that this agent had in hand.
 VOLTA_NO_TEMPO=""
 if [ -n "$ALVO" ] && [ "$ALVO" != "$CURRENT_TAG" ]; then
   is_already_in_head "$ALVO" && CONTIDA=0 || CONTIDA=$?
   [ "$CONTIDA" = 0 ] && VOLTA_NO_TEMPO=1
 fi
-# Volta pedida pelo app só para a versão de onde esta instalação veio. O alvo
-# chega pela rota, e quem consegue escrever no canal host-app não pode, com
-# isso, mandar o host reinstalar uma versão antiga qualquer (com o baseline e as
-# funções dela). A última ida para frente gravou a origem (update.sh); sem ela,
-# ou com alvo diferente, o run fecha recusado e o caminho pelo terminal segue
-# inteiro para quem tem acesso ao servidor.
+# Return requested by the app only to the version from which this installation
+# came. The target arrives via the route, and whoever can write to the host-app
+# channel cannot, therefore, order the host to reinstall any old version (with
+# the baseline and its functions). The last forward move recorded the origin
+# (update.sh); without it, or with a different target, the run closes and the
+# path through the terminal remains intact for anyone who has access to the server.
 if [ -n "$VOLTA_NO_TEMPO" ]; then
   ORIGEM_ARQ="${PROJECT_DIR}/${ORIGEM_DA_ATUALIZACAO_ARQUIVO:-.update-de-onde-vim}"
   ORIGEM=""
@@ -525,10 +525,10 @@ if [ -n "$VOLTA_NO_TEMPO" ]; then
 fi
 if [ -n "$VOLTA_NO_TEMPO" ] || [ -n "$FORCA_PEDIDA" ]; then UPDATE_ARGS+=(--force); fi
 
-# Cada execução do agente começa sem medição nenhuma do banco: o arquivo da
-# rodada é desta rodada, e resíduo da execução anterior não pode virar história
-# desta (a tela conta o que aconteceu AGORA). Quem grava é o reaplicar_baseline,
-# no _common.sh.
+# Each execution of the agent starts without any measurement from the
+# database: the round file is from this round, and residue from the
+# previous execution cannot become the story of this one (the screen tells
+# what happened NOW). The person recording is reaplicar_baseline, at _common.sh.
 export RODADA_DO_BANCO_ARQUIVO="${TMPDIR:-/tmp}/deskcomm-rodada-do-banco.$$"
 rm -f "$RODADA_DO_BANCO_ARQUIVO" 2>/dev/null || true
 set +e
@@ -539,22 +539,22 @@ DESKCOMM_AGENT_REPORT_CMD="$(declare -f post report log_err); report" \
 RC=$?
 set -e
 
-# ── 5. O app voltou? Se não, volta a imagem anterior. ───────────────────────
+# ── 5. Has the app returned? If not, return to the previous image. ───────────────────────
 STATUS="success"
 if [ $RC -eq "$REFUSED_RC" ]; then
-  # O update.sh recusou ANTES de tocar em qualquer coisa (alvo anterior ao
-  # instalado, ou impossível ter certeza). Não há nada a desfazer: reiniciar o
-  # container e reescrever o .env aqui seria inventar um estrago — e reportar
-  # "voltei para a versão anterior" seria a mentira que esta feature passou uma
-  # onda inteira consertando. O motivo em português já está no log.
+  # update.sh refused BEFORE touching anything (earlier target than
+  # installed, or impossible to be sure). There's nothing to undo: restarting
+  # the container and rewriting the .env here would be inventing a mess — and
+  # reporting "voltei para a versão anterior" would be the lie that this feature
+  # spent an entire wave fixing. The reason in Portuguese is already in the log.
   STATUS="failed"
 elif [ $RC -ne 0 ]; then
   STATUS="failed"
   if [ -n "$PREV_IMAGE" ]; then
-    # Os serviços que temos como voltar. Worker e scheduler entram só se o
-    # `images -q` deles respondeu: numa instalação que ainda não tinha as
-    # imagens novas, voltar o app sozinho continua sendo o comportamento certo,
-    # e é melhor que não voltar nada.
+    # The services we have can return. Worker and scheduler only
+    # enter if their `images -q` responded: in an installation that
+    # did not yet have new images, returning the app alone is still
+    # the right behavior, and it is better than not returning anything.
     ROLLBACK_ARGS=(app)
     [ -n "$PREV_WORKER_IMAGE" ] && ROLLBACK_ARGS+=(worker)
     [ -n "$PREV_SCHEDULER_IMAGE" ] && ROLLBACK_ARGS+=(scheduler)
@@ -564,11 +564,11 @@ elif [ $RC -ne 0 ]; then
        SCHEDULER_IMAGE="${PREV_SCHEDULER_IMAGE:-}" SCHEDULER_PULL_POLICY=missing \
          dc up -d "${ROLLBACK_ARGS[@]}" >>"$LOG" 2>&1; then
       STATUS="failed_rolled_back"
-      # Persiste a volta: o update.sh já gravou as imagens NOVAS (quebradas) no
-      # .env antes do pull. Sem reescrever aqui, o próximo `up -d` — o do
-      # cliente, semanas depois — traria o app quebrado de volta e desfaria o
-      # rollback em silêncio. Os IDs guardados são LOCAIS (não tags do
-      # registro), então a política de pull precisa ir junto.
+      # The return persists: update.sh already saved the NEW (broken)
+      # images in the .env before the pull. Without rewriting here, the
+      # next `up -d` — the client's, weeks later — would bring the broken
+      # app back and silently undo the rollback. The saved IDs are LOCAL
+      # (not registry tags), so the pull policy needs to go along with it.
       set_env_var .env APP_IMAGE "$PREV_IMAGE"
       set_env_var .env APP_PULL_POLICY missing
       if [ -n "$PREV_WORKER_IMAGE" ]; then
@@ -585,17 +585,17 @@ fi
 
 TAIL="$(esc "$(tail -40 "$LOG" || true)")" || true
 
-# O que a rodada do banco contou de si mesma — três campos PLANOS, com os nomes
-# que a rota lê (`disputa_de_banco`, `retentativas_do_banco`, `passada_do_banco`).
-# Vazio = não medido: os três chegam ausentes e a tela se cala, em vez de afirmar
-# zero. O corpo é montado em pedaços porque campo ausente não vira `null` nem
-# vírgula solta no fim.
+# What the database round counted from itself — three FLAT fields, with the
+# names the route reads (`disputa_de_banco`, `retentativas_do_banco`,
+# `passada_do_banco`). Empty = not measured: the three arrive absent and the
+# screen goes silent, instead of stating zero. The body is assembled in pieces
+# because the missing field does not become `null` or a loose comma at the end.
 RODADA_DO_BANCO="$(ler_rodada_do_banco 2>/dev/null || true)"
 BODY="{\"kind\":\"run_result\",\"run_id\":\"${RUN_ID}\",\"status\":\"${STATUS}\",\"log_tail\":\"${TAIL}\""
 [ -z "$RODADA_DO_BANCO" ] || BODY="${BODY},${RODADA_DO_BANCO}"
 BODY="${BODY}}"
 
-# O app acabou de reiniciar: insiste por ~2 min antes de desistir.
+# The app just restarted: it persists for ~2 min before giving up.
 for _ in $(seq 1 12); do
   OUT="$(post "$BODY")"
   [ -n "$OUT" ] && break

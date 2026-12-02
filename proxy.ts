@@ -16,29 +16,29 @@ const COOKIE_NAME = "sb-deskcomm-auth";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function proxy(request: NextRequest) {
-  // Saída de emergência do CSS personalizado. ANTES do `NextResponse.next`:
+
   request.headers.set(
     CABECALHO_SEM_CSS,
     request.nextUrl.searchParams.has(PARAMETRO_SEM_CSS) ? "1" : "0",
   );
-  // O caminho atual, para os Server Components (o `next` do desafio de MFA em
-  // `exigirProvaDeMfa`). Mesma regra: antes do `next`, e sempre gravado.
+
+
   request.headers.set("x-pathname", request.nextUrl.pathname);
-  // O id da requisição (#3971): o que veio do navegador, se for um UUID, ou um
-  // novo. Mesma regra:
-  const recebido = request.headers.get("x-request-id");
-  const requestId = recebido && UUID.test(recebido) ? recebido : crypto.randomUUID();
+
+
+  const received = request.headers.get("x-request-id");
+  const requestId = received && UUID.test(received) ? received : crypto.randomUUID();
   request.headers.set("x-request-id", requestId);
   const response = NextResponse.next({ request: { headers: request.headers } });
 
   const { pathname, search } = request.nextUrl;
-  // Sob `/api/`, o `X-Request-Id` da RESPOSTA é de `ok()`/`fail()`: é o id que a
-  // rota grava no log e no audit.
+
+
   if (!pathname.startsWith("/api/")) {
     response.headers.set("x-request-id", requestId);
   }
-  // Recupera retornos de OAuth social já emitidos antes da landing pública existir.
-  // Apenas a navegação é tratada:
+
+
   if (
     request.method === "GET" &&
     pathname === "/app/connections" &&
@@ -51,8 +51,8 @@ export async function proxy(request: NextRequest) {
     return landing;
   }
 
-  // EPIC-11: the admin surface is reached by PATH (`/admin/*`) — the self-host kit
-  // points `NEXT_PUBLIC_ADMIN_URL` at the same host as the app and maps no `admin.` …
+
+
   const host = request.headers.get("host") ?? "";
   const isAdminSurface = host.startsWith("admin.") || pathname.startsWith("/admin");
 
@@ -61,8 +61,8 @@ export async function proxy(request: NextRequest) {
   }
 
   const supabase = createServerClient(
-    // #1082: base na URL pública, endereço interno só no transporte (ver
-    // `lib/supabase/fetch-do-servidor.ts`).
+
+
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
@@ -93,14 +93,14 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  // Validate JWT server-side (NEVER use getSession on backend per CLAUDE.md).
+
   const {
     data: { user },
   } = await validarIdentidade(() => supabase.auth.getUser(), request.cookies.getAll());
 
   if (!user) {
-    // API routes must respond with JSON envelope (contract: {error:{code,message}})
-    // — never redirect HTML to JSON consumers. UI routes redirect to /login as before.
+
+
     if (pathname.startsWith("/api/")) {
       return new NextResponse(
         JSON.stringify({
@@ -123,8 +123,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // EPIC-11 S-11.07: validate impersonate cookie on /app/* paths. Middleware
-  // runs in Edge — no DB access, only HMAC + expiry.
+
+
   if (pathname.startsWith("/app")) {
     const impCookie = request.cookies.get(IMPERSONATE_COOKIE_NAME_EDGE)?.value;
     if (impCookie) {
@@ -141,8 +141,8 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // /admin/* additionally requires platform_admin (early gate — authoritative
-  // check is server-side in `requirePlatformAdmin`).
+
+
   if (isAdminSurface && pathname.startsWith("/admin") && pathname !== "/admin/forbidden") {
     const { data: isAdmin, error } = await supabase.rpc("fn_is_platform_admin");
     if (error || !isAdmin) {
@@ -155,7 +155,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Run on all paths except static assets / Next internals.
+
     "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js)$).*)",
   ],
 };

@@ -7,12 +7,11 @@ import { createClient } from "@supabase/supabase-js";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA = path.join(process.cwd(), "evidence/ia-360-w3");
+const EVIDENCE = path.join(process.cwd(), "evidence/ia-360-w3");
 
-/** O texto que a pessoa escreve ao decidir — é ele que precisa atravessar. */
-const DECISAO_DA_PESSOA =
+const DECISAO_OF_PERSON =
   "Aprovei 15% de desconto para as 200 unidades, com entrega em 5 dias uteis.";
-const NOTA_DO_ATENDENTE = "Cliente confirmou o CNPJ por telefone.";
+const NOTA_OF_ATTENDANT = "Cliente confirmou o CNPJ por telefone.";
 
 interface Creds {
   password: string;
@@ -29,33 +28,31 @@ interface Creds {
   };
 }
 
-function carregarEnv(): Record<string, string> {
-  // `process.env` vence o `.env.local`, e a ausência do arquivo não é erro —
-  // ver scripts/lib/env-de-teste.ts.
+function loadEnv(): Record<string, string> {
   return carregarEnvLocal();
 }
 
-const env = carregarEnv();
+const env = loadEnv();
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
 let creds: Creds;
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-async function captura(page: Page, nome: string): Promise<void> {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
+async function capture(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`), fullPage: true });
 }
 
-function blocoDeAberturaDoTurno(orgId: string, contactId: string): string {
+function blockOfOpeningOfShift(orgId: string, contactId: string): string {
   const script = [
     `import pg from 'pg';`,
     `import { latestCheckpoint, ritualBlocks } from './lib/agent-engine/agent/inbound-turn';`,
@@ -65,26 +62,26 @@ function blocoDeAberturaDoTurno(orgId: string, contactId: string): string {
     `process.stdout.write(blocos.join('\\n'));`,
     `await pool.end();`,
   ].join("\n");
-  const arquivo = path.join(process.cwd(), ".e2e-abertura-turno.mts");
-  fs.writeFileSync(arquivo, script);
+  const file = path.join(process.cwd(), ".e2e-abertura-turno.mts");
+  fs.writeFileSync(file, script);
   try {
     return execFileSync(
       "pnpm",
       [
         "exec",
         "tsx",
-        arquivo,
+        file,
         orgId,
         contactId,
       ],
       { encoding: "utf8", cwd: process.cwd() },
     );
   } finally {
-    fs.unlinkSync(arquivo);
+    fs.unlinkSync(file);
   }
 }
 
-test.describe("IA 360 W3 — o agente para, a pessoa continua, o agente retoma sabendo", () => {
+test.describe("IA 360 W3 — the agent stops, the person continues, the agent resumes knowing", () => {
   test.describe.configure({ timeout: 180_000 });
 
   test.beforeAll(() => {
@@ -102,46 +99,45 @@ test.describe("IA 360 W3 — o agente para, a pessoa continua, o agente retoma s
     }
   });
 
-  test("ciclo completo: chamado → decisão da pessoa → devolução → o agente volta citando", async ({
+  test("complete cycle: call → person's decision → return → the agent returns quoting", async ({
     page,
   }) => {
     const e = creds.escalacao;
     await login(page, creds.users.agent!.email, creds.password);
 
     await page.goto("/app/ai/cases");
-    const chamado = page.getByText(e.case_title, { exact: false }).first();
-    await expect(chamado, "o chamado aberto pelo agente tem de aparecer na tela").toBeVisible({
+    const called = page.getByText(e.case_title, { exact: false }).first();
+    await expect(called, "o chamado aberto pelo agente tem de aparecer na tela").toBeVisible({
       timeout: 30_000,
     });
-    await captura(page, "01-chamado-na-fila");
+    await capture(page, "01-chamado-na-fila");
 
-    await chamado.click();
+    await called.click();
     await page.getByRole("radio", { name: /Concluí/ }).click();
-    const campo = page.locator("textarea").first();
-    await expect(campo).toBeVisible({ timeout: 15_000 });
-    await campo.fill(DECISAO_DA_PESSOA);
+    const field = page.locator("textarea").first();
+    await expect(field).toBeVisible({ timeout: 15_000 });
+    await field.fill(DECISAO_OF_PERSON);
     await page.getByRole("button", { name: /^Enviar$/ }).click();
 
     await expect
       .poll(
         async () => {
-          const { data } = await admin
+          const { data: date } = await admin
             .from("agent_cases")
             .select("status")
             .eq("id", e.case_id)
             .maybeSingle();
-          return (data as { status: string } | null)?.status ?? null;
+          return (date as { status: string } | null)?.status ?? null;
         },
         { timeout: 30_000, message: "a decisão da pessoa tem de fechar o chamado" },
       )
       .toBe("resolved");
-    await captura(page, "02-decisao-registrada");
+    await capture(page, "02-decisao-registrada");
 
-    // Uma nota interna, o outro rastro que a volta precisa levar junto.
     await admin.from("conversation_notes").insert({
       organization_id: creds.org_id,
       conversation_id: e.conversation_id,
-      body: NOTA_DO_ATENDENTE,
+      body: NOTA_OF_ATTENDANT,
       created_by_user_id: e.attendant_user_id,
       created_by_name: "E2E Agent",
     });
@@ -151,14 +147,14 @@ test.describe("IA 360 W3 — o agente para, a pessoa continua, o agente retoma s
       page.getByTestId("badge-atendimento-humano"),
       "conversa com o robô calado não pode ter a mesma cara de uma conversa normal",
     ).toBeVisible({ timeout: 30_000 });
-    const botaoDevolver = page.getByTestId("devolver-ao-automatico");
+    const buttonReturn = page.getByTestId("devolver-ao-automatico");
     await expect(
-      botaoDevolver,
+      buttonReturn,
       "a rota de devolver existia desde a IA-06 e nenhuma tela a chamava",
     ).toBeVisible();
-    await captura(page, "03-automatico-pausado-com-porta-de-volta");
+    await capture(page, "03-automatico-pausado-com-porta-de-volta");
 
-    await botaoDevolver.click();
+    await buttonReturn.click();
 
     await expect
       .poll(
@@ -168,7 +164,7 @@ test.describe("IA 360 W3 — o agente para, a pessoa continua, o agente retoma s
             .select("bot_silenced_until, assignee_kind, assigned_to_user_id")
             .eq("id", e.conversation_id)
             .maybeSingle();
-          const { data: contato } = await admin
+          const { data: contact } = await admin
             .from("contacts")
             .select("force_human")
             .eq("id", e.contact_id)
@@ -177,7 +173,7 @@ test.describe("IA 360 W3 — o agente para, a pessoa continua, o agente retoma s
             silenciada: (conv as { bot_silenced_until: string | null } | null)?.bot_silenced_until,
             dono: (conv as { assigned_to_user_id: string | null } | null)?.assigned_to_user_id,
             kind: (conv as { assignee_kind: string | null } | null)?.assignee_kind,
-            forcado: (contato as { force_human: boolean } | null)?.force_human,
+            forcado: (contact as { force_human: boolean } | null)?.force_human,
           };
         },
         {
@@ -189,36 +185,35 @@ test.describe("IA 360 W3 — o agente para, a pessoa continua, o agente retoma s
       .toEqual({ silenciada: null, dono: null, kind: "ai", forcado: false });
 
     await expect(page.getByTestId("badge-atendimento-humano")).toHaveCount(0, { timeout: 20_000 });
-    await captura(page, "04-devolvido-ao-automatico");
+    await capture(page, "04-devolvido-ao-automatico");
 
     if (e.lead_id) {
-      const { data: atividades } = await admin
+      const { data: activities } = await admin
         .from("crm_lead_activities")
         .select("type")
         .eq("organization_id", creds.org_id)
         .eq("lead_id", e.lead_id);
-      const tipos = ((atividades ?? []) as Array<{ type: string }>).map((a) => a.type).sort();
+      const types = ((activities ?? []) as Array<{ type: string }>).map((a) => a.type).sort();
 
-      expect(tipos, "a passagem tem duas pontas e as duas são vida do negócio").toEqual([
+      expect(types, "a passagem tem duas pontas e as duas são vida do negócio").toEqual([
         "handoff_resolved",
         "handoff_triggered",
       ]);
     }
 
-    const abertura = blocoDeAberturaDoTurno(creds.org_id, e.contact_id);
-    fs.mkdirSync(EVIDENCIA, { recursive: true });
-    fs.writeFileSync(path.join(EVIDENCIA, "05-abertura-do-turno.txt"), abertura);
+    const opening = blockOfOpeningOfShift(creds.org_id, e.contact_id);
+    fs.mkdirSync(EVIDENCE, { recursive: true });
+    fs.writeFileSync(path.join(EVIDENCE, "05-abertura-do-turno.txt"), opening);
 
     expect(
-      abertura,
+      opening,
       "se a decisão da pessoa não está na abertura do turno, o agente volta cego — isso é roteamento, não continuidade",
-    ).toContain(DECISAO_DA_PESSOA);
-    expect(abertura, "a nota interna também é rastro do que a pessoa fez").toContain(
-      NOTA_DO_ATENDENTE,
+    ).toContain(DECISAO_OF_PERSON);
+    expect(opening, "a nota interna também é rastro do que a pessoa fez").toContain(
+      NOTA_OF_ATTENDANT,
     );
-    // E o que o agente já sabia ANTES não pode ter sido apagado para caber o novo.
     expect(
-      abertura,
+      opening,
       "acrescentar o que a pessoa fez não pode apagar o histórico da conversa",
     ).toContain("Cliente quer 200 unidades");
   });

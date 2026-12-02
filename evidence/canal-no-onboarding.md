@@ -1,30 +1,30 @@
-# O passo do telefone pergunta COMO se conecta
+# Phone step asks HOW to connect
 
-**Tipo:** reproduzível — o script está em `tests/e2e/wizard-do-funcionario.spec.ts`
-(caso "o passo do telefone pergunta COMO se conecta antes de assumir o código") e em
+**Type:** reproducible — script is `tests/e2e/wizard-do-funcionario.spec.ts`
+(in case "the phone step asks HOW to connect before assuming the code") and in
 `tests/unit/onboarding-escolhe-como-conecta.test.tsx`.
 
-**Contra:** `bc079649` (main, release v1.4.0) + a branch `feat/canal-no-onboarding`.
-**Ambiente:** Supabase local pg17 com o `baseline.sql` aplicado, `next build` + `next start`
-(produção), worktree com `node_modules` real. **Sem WAHA, sem chave de IA, sem `META_*`** —
-que é o estado de quem acabou de instalar numa VPS.
+**Cons:** `bc079649` (main, release v1.4.0) + the branch `feat/canal-no-onboarding`.
+**Environment:** Supabase location pg17 with `baseline.sql` applied, `next build` + `next start`
+(production), worktree with `node_modules` real. **No WAHA, no AI key, no `META_*`** —
+which is the status of someone who has just installed on a VPS.
 
-## O que estas quatro telas provam
+## What these four screens prove
 
-| Arquivo | O que prova |
+| Archive | What proves |
 |---|---|
-| `canal-no-onboarding-1-a-pergunta.png` | O passo abre **perguntando**, com as três formas que o produto suporta. Antes abria já assumindo o código no celular. As duas saídas ("Pular por enquanto", "Conectei em outro lugar") existem já neste estado. |
-| `canal-no-onboarding-2-conta-oficial.png` | O ramo da conta oficial monta o formulário real de Conexões (não uma cópia), **precedido do aviso** de que este servidor ainda não recebe por esse caminho — e o aviso aponta a saída que funciona hoje. |
-| `canal-no-onboarding-3-provedor-parceiro.png` | O ramo do parceiro monta o cliente dele. A marca do parceiro **não é digitada em lugar nenhum** da tela do wizard: vem do servidor. |
-| `canal-no-onboarding-4-codigo-no-celular.png` | O ramo do código, num ambiente **sem WhatsApp de pé** — o estado real de uma instalação fresca. A tela diz o que houve, mostra o detalhe técnico, e oferece "Tentar de novo" mais as duas saídas. Nenhum beco. |
+| `canal-no-onboarding-1-a-pergunta.png` | The step opens **asking**, with the three shapes that the product supports. Before, it opened by entering the code on the cell phone. The two outputs ("Skip for now", "I connected elsewhere") already exist in this state. |
+| `canal-no-onboarding-2-conta-oficial.png` | The official account branch sets up the real Connections form (not a copy), **preceded by the warning** that this server still does not receive via this route — and the warning points to the way out that works today. |
+| `canal-no-onboarding-3-provedor-parceiro.png` | The partner's branch sets up his client. The partner's brand **is not entered anywhere** on the wizard screen: it comes from the server. |
+| `canal-no-onboarding-4-codigo-no-celular.png` | The code branch, in an environment **without WhatsApp standing** — the actual state of a fresh installation. The screen tells you what happened, shows the technical detail, and offers "Try again" plus the two exits. No alleys. |
 
-## A prova que não é visual — e é a que tem dente
+## Proof that it is not visual — and it is the one that has teeth
 
-O defeito não era a ausência da pergunta: era o canal **nascer sem que ninguém escolhesse**.
-`_client.tsx` disparava `POST /api/v1/onboarding/whatsapp/session` no primeiro efeito, e a
-linha em `channel_sessions` nasce com o provedor default do transporte por código.
+The defect was not the absence of the question: it was the channel **being born without anyone choosing**.
+`_client.tsx` would trigger `POST /api/v1/onboarding/whatsapp/session` on the first effect, and the
+line in `channel_sessions` is born with the default transport provider by code.
 
-Medido contando linhas no banco durante a jornada, numa organização recém-criada:
+Measured by counting lines in the bank during the journey, in a newly created organization:
 
 ```
 CANAIS CRIADOS SEM ESCOLHER: 0
@@ -32,19 +32,19 @@ CANAIS APOS NAVEGAR PELOS TRES RAMOS: 0
 CANAIS APOS ESCOLHER O CODIGO: 1
 ```
 
-A linha do meio é a que importa: passear pelos dois ramos de credencial — inclusive abrir o formulário
-oficial e o do parceiro — **não deixa canal pendurado**.
+The middle line is what matters: walking through the two credential branches — including opening the form
+official and partner — **does not leave the channel hanging**.
 
 ## Sabotagem
 
-Teste verde não prova que ele vigia. Devolvendo o `POST` para a montagem da tela (o defeito
-original), `tests/unit/onboarding-escolhe-como-conecta.test.tsx` reprova **4 dos 9 casos** —
-incluindo "escolher conta oficial leva ao canal oficial, e NÃO cria sessão de código".
+Green test does not prove that he watches. Returning the `POST` to the screen assembly (the defect
+original), `tests/unit/onboarding-escolhe-como-conecta.test.tsx` fails **4 out of 9 cases** —
+including "choose official account leads to official channel, and does NOT create code session".
 
-## O que este trabalho NÃO fez
+## What this work DID NOT do
 
-Não existe, nem aqui nem na tela de Conexões, um aviso de **"o webhook ainda não foi ligado
-do outro lado"**. Quem conecta pela conta oficial e não completa a assinatura no painel da
-Meta segue enviando e nunca recebendo, em silêncio. É um buraco real e **anterior** a esta
-mudança, que vale para os dois caminhos — construí-lo só no wizard deixaria o produto
-incoerente. Fica registrado como trabalho por fazer.
+There is no warning, neither here nor on the Connections screen, saying "the webhook has not yet been connected
+on the other side"**. Anyone who connects via the official account and does not complete the subscription on the
+Meta keeps sending and never receiving, in silence. It's a real hole and **previous** to this
+change, which applies to both paths — building it only in the wizard would leave the product
+inconsistent. It is recorded as work to be done.

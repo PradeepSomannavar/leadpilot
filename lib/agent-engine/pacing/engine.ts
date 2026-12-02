@@ -1,18 +1,12 @@
-/**
- * Motor de pacing anti-ban (F2-11) — decisão PURA: dado (relógio, knobs, estado
- * de envios do número, limite diário do CRM, rng) devolve {allow, waitMs} ou …
- */
+
 import type { PacingKnobs, WarmupStep } from './defaults';
 
 export interface PacingState {
-  /** Último envio deste número (qualquer dia) — base do throttle. */
+
   lastSentAt: Date | null;
-  /**
-   * DISPAROS deste número desde a meia-noite LOCAL do tenant (1ª mensagem,
-   * follow-up, campanha). Resposta a quem escreveu não entra (`pacing_ledger.resposta`).
-   */
+
   sentToday: number;
-  /** Ativação do número (channel_knobs.number_activated_at); null = idade 0 (conservador). */
+
   numberActivatedAt: Date | null;
 }
 
@@ -20,24 +14,15 @@ export interface PacingInput {
   now: Date;
   knobs: PacingKnobs;
   state: PacingState;
-  /**
-   * channel_sessions.daily_message_limit (fonte única do cap diário absoluto) —
-   * mesmo banco agora:
-   */
+
   crmDailyLimit: number | null;
-  /** O canal tem risco de BANIMENTO por volume/padrão? (capability do provider). */
+
   banRisk?: boolean;
-  /**
-   * Esta decisão é para a RESPOSTA do agente (o cliente escreveu e espera
-   * resposta) ou para o DISPARO (envio em massa / retomada de conversa parada)?
-   */
+
   resposta?: boolean;
-  /**
-   * Esta decisão é para a PROSPECÇÃO fria (primeira abordagem a quem nunca
-   * falou com a empresa)?
-   */
+
   prospeccao?: boolean;
-  /** [0,1) — injetável nos testes; default Math.random. */
+
   rng?: () => number;
 }
 
@@ -52,23 +37,23 @@ const DAY_MS = 86_400_000;
 export function decidePacing(input: PacingInput): PacingDecision {
   const { now, knobs, state, crmDailyLimit } = input;
   const rng = input.rng ?? Math.random;
-  const banRisk = input.banRisk ?? true; // default preserva o comportamento atual
-  const resposta = input.resposta ?? false; // default = disparo (janela restritiva)
-  const prospeccao = input.prospeccao ?? false; // default = sem dias próprios
+  const banRisk = input.banRisk ?? true;
+  const response = input.resposta ?? false;
+  const prospecting = input.prospeccao ?? false;
   const wall = wallClock(now, knobs.timezone);
-  // Resposta lê `resposta*`, disparo lê `window*`. Coluna vazia já chega aqui
-  // preenchida com a de disparo (`loadChannelKnobs`, 0495).
-  const janela = janelaDoPacing(knobs, prospeccao ? false : resposta);
-  const diasProspeccao = prospeccao ? knobs.prospeccaoDias : null;
 
-  if (!insideWindow(wall, knobs, janela, diasProspeccao)) {
+
+  const window = pacingWindow(knobs, prospecting ? false : response);
+  const prospectingDays = prospecting ? knobs.prospeccaoDias : null;
+
+  if (!insideWindow(wall, knobs, window, prospectingDays)) {
     const nextAllowedAt = addMs(
-      nextWindowOpen(now, knobs, janela, diasProspeccao),
+      nextWindowOpen(now, knobs, window, prospectingDays),
       jitterOf(rng, knobs),
     );
-    const nome = prospeccao ? 'prospecção' : resposta ? 'resposta' : 'envio';
-    const dias = prospeccao
-      ? `, dias ${diasParaTexto(knobs.prospeccaoDias)}`
+    const name = prospecting ? 'prospecção' : response ? 'resposta' : 'envio';
+    const days = prospecting
+      ? `, dias ${daysToText(knobs.prospeccaoDias)}`
       : knobs.allowSunday
         ? ''
         : ', no Sunday';
@@ -77,17 +62,17 @@ export function decidePacing(input: PacingInput): PacingDecision {
       code: 'outside_window',
       nextAllowedAt,
       reason:
-        `outside the ${nome} window (${janela.start}h-${janela.end}h${dias}, ${knobs.timezone}); schedule for ${formatInTz(nextAllowedAt, knobs.timezone)} (window opening + jitter)`,
+        `outside the ${name} window (${window.start}h-${window.end}h${days}, ${knobs.timezone}); schedule for ${formatInTz(nextAllowedAt, knobs.timezone)} (window opening + jitter)`,
     };
   }
 
-  // Daqui para baixo tudo é ANTI-BAN (warm-up, cap diário, throttle+jitter): só
-  // arma onde há risco de banimento.
+
+
   if (!banRisk) return { allow: true, waitMs: 0 };
 
-  // RESPOSTA não passa pelo teto do dia. O teto (warm-up e limite do CRM) mede
-  // quantas pessoas o número ABORDA — 1ª mensagem e follow-up —, e é isso que …
-  if (!prospeccao && resposta) return { allow: true, waitMs: throttleWaitMs(now, state, knobs, rng) };
+
+
+  if (!prospecting && response) return { allow: true, waitMs: throttleWaitMs(now, state, knobs, rng) };
 
   // Clamp em >= 0: number_activated_at no futuro (typo do admin / clock skew
   // daemon↔DB) cai no degrau MAIS conservador — warm-up falha FECHADO, nunca …
@@ -97,7 +82,7 @@ export function decidePacing(input: PacingInput): PacingDecision {
   const wCap = warmupCapFor(ageDays, knobs.warmupDailyCaps);
   const effectiveCap = Math.min(wCap ?? Infinity, crmDailyLimit ?? Infinity);
   if (state.sentToday >= effectiveCap) {
-    const nextAllowedAt = addMs(nextDayOpen(now, knobs, diasProspeccao), jitterOf(rng, knobs));
+    const nextAllowedAt = addMs(nextDayOpen(now, knobs, prospectingDays), jitterOf(rng, knobs));
     const isWarmup = wCap !== null && wCap < (crmDailyLimit ?? Infinity);
     return {
       allow: false,
@@ -112,7 +97,7 @@ export function decidePacing(input: PacingInput): PacingDecision {
   return { allow: true, waitMs: throttleWaitMs(now, state, knobs, rng) };
 }
 
-/** Espera restante do espaçamento (throttle + jitter) desde o último envio do número. */
+
 function throttleWaitMs(
   now: Date,
   state: PacingState,
@@ -124,10 +109,7 @@ function throttleWaitMs(
   return Math.max(0, requiredGapMs - (now.getTime() - state.lastSentAt.getTime()));
 }
 
-/**
- * Degrau vigente para a idade (degraus ordenados por minAgeDays crescente).
- * Falha FECHADO:
- */
+
 export function warmupCapFor(ageDays: number, steps: WarmupStep[]): number | null {
   let cap: number | null = steps[0]?.cap ?? null;
   for (const step of steps) {
@@ -144,8 +126,8 @@ function addMs(d: Date, ms: number): Date {
   return new Date(d.getTime() + ms);
 }
 
-// ---------------------------------------------------------------------------
-// Relógio de parede na tz do tenant — Intl puro, sem dependência nova.
+
+
 
 interface Wall {
   y: number;
@@ -174,17 +156,14 @@ function wallClock(instant: Date, timezone: string): Wall {
     y: Number(get('year')),
     mo: Number(get('month')),
     d: Number(get('day')),
-    h: Number(get('hour')) % 24, // algumas ICU rendem '24' à meia-noite
+    h: Number(get('hour')) % 24,
     mi: Number(get('minute')),
     s: Number(get('second')),
     weekday: get('weekday'),
   };
 }
 
-/**
- * Instante UTC cuja hora de parede na tz é (y, mo, d, h):00 — técnica clássica
- * de duas passadas pelo offset (correta inclusive sob DST).
- */
+
 function instantFromWall(y: number, mo: number, d: number, h: number, timezone: string): Date {
   const targetAsUtc = Date.UTC(y, mo - 1, d, h);
   let guess = targetAsUtc;
@@ -196,48 +175,45 @@ function instantFromWall(y: number, mo: number, d: number, h: number, timezone: 
   return new Date(guess);
 }
 
-/** Meia-noite LOCAL do tenant contendo `instant` — o corte do "hoje" dos caps diários. */
+
 export function dayStartInTz(instant: Date, timezone: string): Date {
   const w = wallClock(instant, timezone);
   return instantFromWall(w.y, w.mo, w.d, 0, timezone);
 }
 
-/**
- * A janela horária está aberta agora? Exportada para quem precisa da pergunta
- * ANTES de ter uma mensagem para enviar — hoje o turno inbound, que adia o job …
- */
+
 export function janelaDeEnvioAberta(
   now: Date,
   knobs: PacingKnobs,
-  resposta = false,
+  response = false,
 ): boolean {
-  return insideWindow(wallClock(now, knobs.timezone), knobs, janelaDoPacing(knobs, resposta));
+  return insideWindow(wallClock(now, knobs.timezone), knobs, pacingWindow(knobs, response));
 }
 
-/** Próxima abertura da janela + jitter — o instante para o qual se adia. */
+
 export function proximaAberturaDaJanela(
   now: Date,
   knobs: PacingKnobs,
-  resposta = false,
+  response = false,
   rng: () => number = Math.random,
 ): Date {
   return addMs(
-    nextWindowOpen(now, knobs, janelaDoPacing(knobs, resposta)),
+    nextWindowOpen(now, knobs, pacingWindow(knobs, response)),
     jitterOf(rng, knobs),
   );
 }
 
-/** Qual janela de [start, end) vale para esta decisão: a da RESPOSTA ou a do DISPARO. */
-function janelaDoPacing(
+
+function pacingWindow(
   knobs: PacingKnobs,
-  resposta: boolean,
+  response: boolean,
 ): { start: number; end: number } {
-  if (!resposta) return { start: knobs.windowStartHour, end: knobs.windowEndHour };
+  if (!response) return { start: knobs.windowStartHour, end: knobs.windowEndHour };
   return { start: knobs.respostaStartHour, end: knobs.respostaEndHour };
 }
 
-/** Dia da semana na convenção JS (`getDay`): 0=domingo … 6=sábado. */
-const DIA_POR_NOME: Record<string, number> = {
+
+const DAY_BY_NAME: Record<string, number> = {
   Sun: 0,
   Mon: 1,
   Tue: 2,
@@ -247,77 +223,71 @@ const DIA_POR_NOME: Record<string, number> = {
   Sat: 6,
 };
 
-const NOME_CURTO_DO_DIA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'] as const;
+const SHORT_DAY_NAME = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'] as const;
 
-/** Lista de dias para a `reason` do veto — display apenas, nunca regra. */
-function diasParaTexto(dias: number[]): string {
-  return dias.map((d) => NOME_CURTO_DO_DIA[d] ?? String(d)).join(',');
+
+function daysToText(days: number[]): string {
+  return days.map((d) => SHORT_DAY_NAME[d] ?? String(d)).join(',');
 }
 
-/**
- * Normaliza o filtro de dias da prospecção. Vazio ou ausente = regra antiga
- * (`allowSunday`):
- */
-function diasValidos(dias?: number[] | null): number[] | null {
-  return dias && dias.length > 0 ? dias : null;
+
+function validDays(days?: number[] | null): number[] | null {
+  return days && days.length > 0 ? days : null;
 }
 
 function insideWindow(
   wall: Wall,
   knobs: PacingKnobs,
-  janela: { start: number; end: number },
-  diasProspeccao?: number[] | null,
+  window: { start: number; end: number },
+  prospectingDays?: number[] | null,
 ): boolean {
-  const dias = diasValidos(diasProspeccao);
-  if (dias) {
-    // Dias próprios (0642): o domingo compartilhado não entra — é o que permite
-    // responder domingo sem prospectar domingo.
-    if (!dias.includes(DIA_POR_NOME[wall.weekday] ?? -1)) return false;
-    return wall.h >= janela.start && wall.h < janela.end;
+  const days = validDays(prospectingDays);
+  if (days) {
+
+
+    if (!days.includes(DAY_BY_NAME[wall.weekday] ?? -1)) return false;
+    return wall.h >= window.start && wall.h < window.end;
   }
   if (!knobs.allowSunday && wall.weekday === 'Sun') return false;
-  return wall.h >= janela.start && wall.h < janela.end;
+  return wall.h >= window.start && wall.h < window.end;
 }
 
-/** Próxima abertura de janela ESTRITAMENTE depois de `now` (pula domingo se evitado). */
+
 function nextWindowOpen(
   now: Date,
   knobs: PacingKnobs,
-  janela: { start: number; end: number } = { start: knobs.windowStartHour, end: knobs.windowEndHour },
-  diasProspeccao?: number[] | null,
+  window: { start: number; end: number } = { start: knobs.windowStartHour, end: knobs.windowEndHour },
+  prospectingDays?: number[] | null,
 ): Date {
-  const dias = diasValidos(diasProspeccao);
+  const days = validDays(prospectingDays);
   const w = wallClock(now, knobs.timezone);
   for (let add = 0; ; add += 1) {
-    // Date.UTC normaliza overflow de dia/mês em instantFromWall.
-    const candidate = instantFromWall(w.y, w.mo, w.d + add, janela.start, knobs.timezone);
+
+    const candidate = instantFromWall(w.y, w.mo, w.d + add, window.start, knobs.timezone);
     if (candidate.getTime() <= now.getTime()) continue;
     const weekday = wallClock(candidate, knobs.timezone).weekday;
-    if (dias) {
-      if (!dias.includes(DIA_POR_NOME[weekday] ?? -1)) continue;
+    if (days) {
+      if (!days.includes(DAY_BY_NAME[weekday] ?? -1)) continue;
     } else if (!knobs.allowSunday && weekday === 'Sun') continue;
     return candidate;
   }
 }
 
-/** Abertura do PRÓXIMO dia permitido (cap diário reseta na meia-noite local). */
-function nextDayOpen(now: Date, knobs: PacingKnobs, diasProspeccao?: number[] | null): Date {
-  const dias = diasValidos(diasProspeccao);
+
+function nextDayOpen(now: Date, knobs: PacingKnobs, prospectingDays?: number[] | null): Date {
+  const days = validDays(prospectingDays);
   const w = wallClock(now, knobs.timezone);
   for (let add = 1; ; add += 1) {
     const candidate = instantFromWall(w.y, w.mo, w.d + add, knobs.windowStartHour, knobs.timezone);
     const weekday = wallClock(candidate, knobs.timezone).weekday;
-    if (dias) {
-      if (!dias.includes(DIA_POR_NOME[weekday] ?? -1)) continue;
+    if (days) {
+      if (!days.includes(DAY_BY_NAME[weekday] ?? -1)) continue;
     } else if (!knobs.allowSunday && weekday === 'Sun') continue;
     return candidate;
   }
 }
 
-/**
- * A PROSPECÇÃO pode abordar agora? Dias próprios (`prospeccaoDias`) + horas de
- * disparo (`window*`) — o domingo compartilhado (`allowSunday`) não entra. …
- */
+
 export function janelaDeProspeccaoAberta(now: Date, knobs: PacingKnobs): boolean {
   return insideWindow(
     wallClock(now, knobs.timezone),
@@ -327,7 +297,7 @@ export function janelaDeProspeccaoAberta(now: Date, knobs: PacingKnobs): boolean
   );
 }
 
-/** Próxima abertura da prospecção + jitter — o instante para o qual se adia. */
+
 export function proximaAberturaDaProspeccao(
   now: Date,
   knobs: PacingKnobs,
@@ -344,9 +314,9 @@ export function proximaAberturaDaProspeccao(
   );
 }
 
-/** Render local legível para a mensagem de veto (pt-br vê hora do SEU fuso). */
+
 function formatInTz(instant: Date, timezone: string): string {
-  // sv-SE rende 'YYYY-MM-DD HH:mm:ss' — ISO-like, sem dependência.
+
   return `${new Intl.DateTimeFormat('sv-SE', {
     timeZone: timezone,
     dateStyle: 'short',

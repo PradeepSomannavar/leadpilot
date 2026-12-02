@@ -12,10 +12,10 @@ import { StageColumn } from "@/components/kanban/StageColumn";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 
-/** Os espaços que o `Intl` emite são NBSP (U+00A0) ou narrow NBSP (U+202F). */
-const semNbsp = (s: string) => s.replace(/[  ]/g, " ");
 
-const etapa = {
+const withoutNbsp = (s: string) => s.replace(/[  ]/g, " ");
+
+const stageLocal = {
   id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   pipeline_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   name: "In negotiation",
@@ -27,8 +27,8 @@ function lead(over: Partial<Lead>): Lead {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     organization_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    pipeline_id: etapa.pipeline_id,
-    stage_id: etapa.id,
+    pipeline_id: stageLocal.pipeline_id,
+    stage_id: stageLocal.id,
     title: "Deal",
     description: null,
     contact_id: null,
@@ -46,152 +46,152 @@ function lead(over: Partial<Lead>): Lead {
   } as unknown as Lead;
 }
 
-function montar(leads: Lead[], stage: Stage = etapa) {
+function build(leads: Lead[], stage: Stage = stageLocal) {
   return render(
     <DragDropContext onDragEnd={() => {}}>
-      <StageColumn stage={stage} leads={leads} pipelineId={etapa.pipeline_id} />
+      <StageColumn stage={stage} leads={leads} pipelineId={stageLocal.pipeline_id} />
     </DragDropContext>,
   );
 }
 
-describe("total da coluna do funil", () => {
-  it("escreve o total na moeda dos leads da coluna", () => {
-    montar([lead({ id: "l1", currency: "MXN", value_cents: 24990 })]);
+describe("funnel column total", () => {
+  it("write the total in the currency of the column leads", () => {
+    build([lead({ id: "l1", currency: "MXN", value_cents: 24990 })]);
 
-    const total = screen.getByText((texto) => semNbsp(texto).includes("249.90"));
-    expect(semNbsp(total.textContent ?? "")).toBe("$249.90");
-    // O controle que separa "respeita a moeda" de "mudou de formatador":
-    // em peso não pode sobrar nada de real na tela.
+    const total = screen.getByText((text) => withoutNbsp(text).includes("249.90"));
+    expect(withoutNbsp(total.textContent ?? "")).toBe("$249.90");
+
+
     expect(document.body.textContent).not.toContain("R$");
   });
 
-  it("em real continua saindo em real", () => {
-    montar([lead({ id: "l2", currency: "BRL", value_cents: 24990 })]);
+  it("in real it continues to come out in real", () => {
+    build([lead({ id: "l2", currency: "BRL", value_cents: 24990 })]);
 
-    const total = screen.getByText((texto) => semNbsp(texto).includes("249,90"));
-    expect(semNbsp(total.textContent ?? "")).toBe("R$ 249,90");
+    const total = screen.getByText((text) => withoutNbsp(text).includes("249,90"));
+    expect(withoutNbsp(total.textContent ?? "")).toBe("R$ 249,90");
   });
 
-  it("⭐ em guarani soma certo: dois pedidos de ₲125.000 dão ₲250.000, não Gs. 25.000.000", () => {
-    montar([
+  it("⭐ in Guarani sums right: two orders of ₲125,000 give ₲250,000, not Gs. 25,000,000", () => {
+    build([
       lead({ id: "p1", currency: "PYG", value_cents: 12_500_000 }),
       lead({ id: "p2", currency: "PYG", value_cents: 12_500_000 }),
     ]);
 
-    const total = screen.getByText((texto) => semNbsp(texto).includes("Gs."));
-    expect(semNbsp(total.textContent ?? "")).toBe("Gs. 250.000");
+    const total = screen.getByText((text) => withoutNbsp(text).includes("Gs."));
+    expect(withoutNbsp(total.textContent ?? "")).toBe("Gs. 250.000");
   });
 
-  it("⭐ em guarani o ponderado da etapa calibrada usa a mesma régua do total", () => {
-    // A linha "ponderado" (#1535) também soma `value_cents` (×100). Com
-    // `formatCents` ela sairia "Gs. 12.500.000" ao lado de um total certo.
-    montar(
+  it("⭐ in Guarani the weighting of the calibrated step uses the same ruler as the total", () => {
+
+
+    build(
       [
         lead({ id: "g1", currency: "PYG", value_cents: 12_500_000 }),
         lead({ id: "g2", currency: "PYG", value_cents: 12_500_000 }),
       ],
-      { ...etapa, win_probability: 50 } as Stage,
+      { ...stageLocal, win_probability: 50 } as Stage,
     );
 
-    const ponderado = screen.getByText((texto) => semNbsp(texto).includes("ponderado"));
-    expect(semNbsp(ponderado.textContent ?? "")).toBe("· ponderado Gs. 125.000");
-    expect(semNbsp(ponderado.parentElement?.textContent ?? "")).toBe(
+    const ponderado = screen.getByText((text) => withoutNbsp(text).includes("ponderado"));
+    expect(withoutNbsp(ponderado.textContent ?? "")).toBe("· ponderado Gs. 125.000");
+    expect(withoutNbsp(ponderado.parentElement?.textContent ?? "")).toBe(
       "Gs. 250.000· ponderado Gs. 125.000",
     );
   });
 
-  it("lead sem valor não entra no total nem traz a moeda dele", () => {
-    montar([
+  it("lead with no value does not enter the total or include its currency", () => {
+    build([
       lead({ id: "l3", currency: "BRL", value_cents: null }),
       lead({ id: "l4", currency: "USD", value_cents: 10000 }),
     ]);
 
-    const total = screen.getByText((texto) => semNbsp(texto).includes("100.00"));
-    expect(semNbsp(total.textContent ?? "")).toBe("$100.00");
-    // Sem valor não é "R$ 0,00": a moeda do lead vazio não aparece na faixa.
+    const total = screen.getByText((text) => withoutNbsp(text).includes("100.00"));
+    expect(withoutNbsp(total.textContent ?? "")).toBe("$100.00");
+
     expect(document.body.textContent).not.toContain("R$");
     expect(document.body.textContent).not.toContain(" + ");
   });
 
-  it("⭐ duas moedas: dois totais lado a lado, nunca somados", () => {
-    // O caso da #1531. Antes: "R$ 10.000,00" — dez mil de moeda nenhuma.
-    montar([
+  it("⭐ two coins: two totals side by side, never added together", () => {
+
+    build([
       lead({ id: "d1", currency: "BRL", value_cents: 500_000 }),
       lead({ id: "d2", currency: "EUR", value_cents: 500_000 }),
     ]);
 
-    const total = screen.getByText((texto) => semNbsp(texto).includes("5.000,00"));
-    // `pt-PT` não agrupa 4 dígitos (o `money.test` já prende "1497,00 €").
-    expect(semNbsp(total.textContent ?? "")).toBe("R$ 5.000,00 + 5000,00 €");
-    expect(semNbsp(document.body.textContent ?? "")).not.toMatch(/10[. ]000/);
+    const total = screen.getByText((text) => withoutNbsp(text).includes("5.000,00"));
+
+    expect(withoutNbsp(total.textContent ?? "")).toBe("R$ 5.000,00 + 5000,00 €");
+    expect(withoutNbsp(document.body.textContent ?? "")).not.toMatch(/10[. ]000/);
   });
 
-  it("a moeda com mais negócios vem primeiro, mesmo que não seja a do primeiro card", () => {
-    montar([
+  it("the coin with the most deals comes first, even if it is not the one on the first card", () => {
+    build([
       lead({ id: "o1", currency: "BRL", value_cents: 100_000 }),
       lead({ id: "o2", currency: "EUR", value_cents: 300_000 }),
       lead({ id: "o3", currency: "EUR", value_cents: 200_000 }),
     ]);
 
-    const total = screen.getByText((texto) => semNbsp(texto).includes("1.000,00"));
-    expect(semNbsp(total.textContent ?? "")).toBe("5000,00 € + R$ 1.000,00");
+    const total = screen.getByText((text) => withoutNbsp(text).includes("1.000,00"));
+    expect(withoutNbsp(total.textContent ?? "")).toBe("5000,00 € + R$ 1.000,00");
   });
 
-  it("conta negócios, não soma valores: a moeda com mais negócios vem primeiro mesmo valendo menos", () => {
-    montar([
+  it("counts trades, does not add values: the currency with the most trades comes first even though it is worth less", () => {
+    build([
       lead({ id: "c1", currency: "EUR", value_cents: 900_000 }),
       lead({ id: "c2", currency: "BRL", value_cents: 10_000 }),
       lead({ id: "c3", currency: "BRL", value_cents: 10_000 }),
       lead({ id: "c4", currency: "BRL", value_cents: 10_000 }),
     ]);
 
-    const total = screen.getByText((texto) => semNbsp(texto).includes("300,00"));
-    expect(semNbsp(total.textContent ?? "")).toBe("R$ 300,00 + 9000,00 €");
+    const total = screen.getByText((text) => withoutNbsp(text).includes("300,00"));
+    expect(withoutNbsp(total.textContent ?? "")).toBe("R$ 300,00 + 9000,00 €");
   });
 
-  it("empate no número de negócios cai em ordem alfabética do código", () => {
-    // A primeira no alfabeto é a de MENOR valor: desempatar pela soma daria
-    // o dólar primeiro.
-    montar([
+  it("tie in number of trades falls in code alphabetical order", () => {
+
+
+    build([
       lead({ id: "e1", currency: "USD", value_cents: 20_000 }),
       lead({ id: "e2", currency: "BRL", value_cents: 10_000 }),
     ]);
 
-    const total = screen.getByText((texto) => semNbsp(texto).includes("100,00"));
-    expect(semNbsp(total.textContent ?? "")).toBe("R$ 100,00 + $200.00");
+    const total = screen.getByText((text) => withoutNbsp(text).includes("100,00"));
+    expect(withoutNbsp(total.textContent ?? "")).toBe("R$ 100,00 + $200.00");
   });
 
-  it("⭐ peso e dólar escrevem '$': cada total leva o código da moeda", () => {
-    // "$1,500.00 + $100.00" não diz qual é o peso e qual é o dólar.
-    montar([
+  it("⭐ peso and dollar write '$': each total takes the currency code", () => {
+
+    build([
       lead({ id: "m1", currency: "MXN", value_cents: 150_000 }),
       lead({ id: "m2", currency: "USD", value_cents: 10_000 }),
     ]);
 
-    const total = screen.getByText((texto) => semNbsp(texto).includes("1,500.00"));
-    expect(semNbsp(total.textContent ?? "")).toBe("$1,500.00 MXN + $100.00 USD");
+    const total = screen.getByText((text) => withoutNbsp(text).includes("1,500.00"));
+    expect(withoutNbsp(total.textContent ?? "")).toBe("$1,500.00 MXN + $100.00 USD");
   });
 
-  it("⭐ o ponderado com duas moedas separa igual, na mesma ordem do total", () => {
-    montar(
+  it("⭐ the weighted with two currencies separates equally, in the same order as the total", () => {
+    build(
       [
         lead({ id: "w1", currency: "EUR", value_cents: 10_000 }),
         lead({ id: "w2", currency: "EUR", value_cents: 10_000 }),
         lead({ id: "w3", currency: "EUR", value_cents: 10_000 }),
         lead({ id: "w4", currency: "BRL", value_cents: 900_000 }),
       ],
-      { ...etapa, win_probability: 50 } as Stage,
+      { ...stageLocal, win_probability: 50 } as Stage,
     );
 
-    const ponderado = screen.getByText((texto) => semNbsp(texto).includes("ponderado"));
-    expect(semNbsp(ponderado.textContent ?? "")).toBe("· ponderado 150,00 € + R$ 4.500,00");
-    expect(semNbsp(ponderado.parentElement?.textContent ?? "")).toBe(
+    const ponderado = screen.getByText((text) => withoutNbsp(text).includes("ponderado"));
+    expect(withoutNbsp(ponderado.textContent ?? "")).toBe("· ponderado 150,00 € + R$ 4.500,00");
+    expect(withoutNbsp(ponderado.parentElement?.textContent ?? "")).toBe(
       "300,00 € + R$ 9.000,00· ponderado 150,00 € + R$ 4.500,00",
     );
   });
 
-  it("coluna sem nenhum valor não mostra a faixa de total", () => {
-    montar([
+  it("column without any value does not show the total range", () => {
+    build([
       lead({ id: "v1", currency: "BRL", value_cents: null }),
       lead({ id: "v2", currency: "EUR", value_cents: null }),
     ]);

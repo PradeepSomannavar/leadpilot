@@ -15,9 +15,9 @@ import {
   textoDaContagem,
 } from "@/lib/mcp/tools/selecao-por-pacote";
 
-const TODOS: ReadonlyArray<ToolBundle> = PACOTES.map((p) => p.id);
+const ALL: ReadonlyArray<ToolBundle> = PACOTES.map((p) => p.id);
 
-/** Catálogo de fixture — estados que o catálogo real ainda não produz. */
+
 const FIXTURE: ReadonlyArray<CapacidadeSelecionavel> = [
   { name: "ler_a", risco: "seguro", pacotes: ["atender"] },
   { name: "ler_b", risco: "seguro", pacotes: ["atender", "vender"] },
@@ -27,8 +27,8 @@ const FIXTURE: ReadonlyArray<CapacidadeSelecionavel> = [
   { name: "so_critica", risco: "critico", pacotes: ["escalar"] },
 ];
 
-describe("o que um pacote liga", () => {
-  it("as automáticas do pacote deixam a crítica de fora", () => {
+describe("what does a package bind", () => {
+  it("the automatic package leaves out criticism", () => {
     expect(capacidadesAutomaticasDoPacote(FIXTURE, "atender")).toEqual([
       "ler_a",
       "ler_b",
@@ -36,153 +36,153 @@ describe("o que um pacote liga", () => {
     ]);
   });
 
-  it("a crítica é listada à parte, para a tela pedir marcação individual", () => {
+  it("the review is listed separately, so the screen asks for individual marking", () => {
     expect(capacidadesCriticasDoPacote(FIXTURE, "atender")).toEqual(["enviar"]);
   });
 
-  it("ligar o pacote NÃO liga a capacidade crítica", () => {
-    const depois = ligarPacote([], FIXTURE, "atender");
-    expect(depois).toContain("ler_a");
-    expect(depois).toContain("escrever_a");
-    expect(depois).not.toContain("enviar");
+  it("turning on the package DOES NOT turn on the critical capacity", () => {
+    const after = ligarPacote([], FIXTURE, "atender");
+    expect(after).toContain("ler_a");
+    expect(after).toContain("escrever_a");
+    expect(after).not.toContain("enviar");
   });
 
-  it("ligar preserva o que já estava marcado, inclusive de outro pacote", () => {
-    const depois = ligarPacote(["vender_a", "enviar"], FIXTURE, "atender");
-    expect(depois).toContain("vender_a");
-    expect(depois).toContain("enviar");
-    expect(depois).toContain("ler_a");
+  it("calling preserves what was already marked, including from another package", () => {
+    const after = ligarPacote(["vender_a", "enviar"], FIXTURE, "atender");
+    expect(after).toContain("vender_a");
+    expect(after).toContain("enviar");
+    expect(after).toContain("ler_a");
   });
 
-  it("a lista sai na ordem do catálogo, não na ordem dos cliques", () => {
+  it("the list appears in catalog order, not in click order", () => {
     const a = ligarPacote([], FIXTURE, "vender");
     const b = ligarPacote([], FIXTURE, "atender");
-    const ordemCatalogo = FIXTURE.map((c) => c.name);
-    for (const lista of [a, b]) {
-      const indices = lista.map((n) => ordemCatalogo.indexOf(n));
-      expect(indices).toEqual([...indices].sort((x, y) => x - y));
+    const orderCatalog = FIXTURE.map((c) => c.name);
+    for (const list of [a, b]) {
+      const indexes = list.map((n) => orderCatalog.indexOf(n));
+      expect(indexes).toEqual([...indexes].sort((x, y) => x - y));
     }
   });
 
-  it("não duplica quando o pacote é ligado duas vezes", () => {
-    const uma = ligarPacote([], FIXTURE, "atender");
-    const duas = ligarPacote(uma, FIXTURE, "atender");
-    expect(duas).toEqual(uma);
+  it("does not duplicate when the package is turned on twice", () => {
+    const one = ligarPacote([], FIXTURE, "atender");
+    const two = ligarPacote(one, FIXTURE, "atender");
+    expect(two).toEqual(one);
   });
 });
 
-describe("o estado que o pacote mostra na tela", () => {
-  it("desligado quando nada dele está marcado", () => {
+describe("the state that the package shows on the screen", () => {
+  it("off when none of it is marked", () => {
     expect(estadoDoPacote([], FIXTURE, "atender")).toBe("desligado");
   });
 
-  it("parcial quando falta alguma automática", () => {
+  it("partial when some automatic is missing", () => {
     expect(estadoDoPacote(["ler_a"], FIXTURE, "atender")).toBe("parcial");
   });
 
-  it("ligado quando todas as automáticas estão marcadas — a crítica não conta", () => {
-    const marcadas = ligarPacote([], FIXTURE, "atender");
-    expect(estadoDoPacote(marcadas, FIXTURE, "atender")).toBe("ligado");
+  it("on when all automatics are checked — criticism does not count", () => {
+    const marked = ligarPacote([], FIXTURE, "atender");
+    expect(estadoDoPacote(marked, FIXTURE, "atender")).toBe("ligado");
   });
 
-  it("pacote só com capacidade crítica nunca aparece ligado", () => {
-    // Senão a tela anunciaria como ativa uma jornada que não deu nada ao agente.
+  it("package only with critical capacity never appears connected", () => {
+
     expect(estadoDoPacote(["so_critica"], FIXTURE, "escalar")).toBe("desligado");
   });
 });
 
-describe("o que sobra ao desligar um pacote", () => {
-  it("desligar leva junto a crítica daquele pacote", () => {
-    const marcadas = [...ligarPacote([], FIXTURE, "atender"), "enviar"];
-    const depois = desligarPacote(marcadas, FIXTURE, "atender", TODOS);
-    expect(depois).not.toContain("enviar");
-    expect(depois).not.toContain("ler_a");
+describe("what is left when disconnecting a package", () => {
+  it("turning off takes the criticism of that package along with it", () => {
+    const marked = [...ligarPacote([], FIXTURE, "atender"), "enviar"];
+    const after = desligarPacote(marked, FIXTURE, "atender", ALL);
+    expect(after).not.toContain("enviar");
+    expect(after).not.toContain("ler_a");
   });
 
-  it("preserva o que também pertence a outro pacote que continua ligado", () => {
-    // "ler_b" é de atender E de vender. Desligar atender com vender ligado não
-    // pode esvaziar vender pela metade.
-    const marcadas = ligarPacote(ligarPacote([], FIXTURE, "atender"), FIXTURE, "vender");
-    expect(estadoDoPacote(marcadas, FIXTURE, "vender")).toBe("ligado");
+  it("preserves what also belongs to another package that remains connected", () => {
 
-    const depois = desligarPacote(marcadas, FIXTURE, "atender", TODOS);
-    expect(depois).toContain("ler_b");
-    expect(depois).toContain("vender_a");
-    expect(depois).not.toContain("ler_a");
-    expect(estadoDoPacote(depois, FIXTURE, "vender")).toBe("ligado");
+
+    const marked = ligarPacote(ligarPacote([], FIXTURE, "atender"), FIXTURE, "vender");
+    expect(estadoDoPacote(marked, FIXTURE, "vender")).toBe("ligado");
+
+    const after = desligarPacote(marked, FIXTURE, "atender", ALL);
+    expect(after).toContain("ler_b");
+    expect(after).toContain("vender_a");
+    expect(after).not.toContain("ler_a");
+    expect(estadoDoPacote(after, FIXTURE, "vender")).toBe("ligado");
   });
 
-  it("não preserva por causa de pacote vizinho apenas PARCIAL", () => {
-    // vender parcial (só ler_b) não é decisão do humano de manter vender.
-    const marcadas = [...ligarPacote([], FIXTURE, "atender")];
-    const depois = desligarPacote(marcadas, FIXTURE, "atender", TODOS);
-    expect(depois).not.toContain("ler_b");
+  it("does not preserve because of neighboring package only PARTIAL", () => {
+
+    const marked = [...ligarPacote([], FIXTURE, "atender")];
+    const after = desligarPacote(marked, FIXTURE, "atender", ALL);
+    expect(after).not.toContain("ler_b");
   });
 });
 
-describe("o teto de capacidades", () => {
-  it("conta as vagas que sobram", () => {
+describe("the capacity ceiling", () => {
+  it("Count the remaining vacancies", () => {
     expect(vagasRestantes(["a", "b"])).toBe(TETO_TOOLS_POR_AGENTE - 2);
   });
 
-  it("acusa quando passa do teto", () => {
-    const cheio = Array.from({ length: TETO_TOOLS_POR_AGENTE }, (_, i) => `t${i}`);
-    expect(excedeuTeto(cheio)).toBe(false);
-    expect(excedeuTeto([...cheio, "estourou"])).toBe(true);
+  it("complains when it passes the ceiling", () => {
+    const full = Array.from({ length: TETO_TOOLS_POR_AGENTE }, (_, i) => `t${i}`);
+    expect(excedeuTeto(full)).toBe(false);
+    expect(excedeuTeto([...full, "estourou"])).toBe(true);
   });
 });
 
-describe("o catálogo real — a fixture prova a função, isto prova o produto", () => {
-  it("tem capacidade suficiente para o teste não passar vazio", () => {
+describe("the actual catalog — the fixture proves the function, it proves the product", () => {
+  it("has enough capacity for the test not to pass empty", () => {
     expect(TOOL_CATALOG.length).toBeGreaterThan(0);
     expect(TOOL_CATALOG.some((t) => t.risco === "critico")).toBe(true);
   });
 
-  it("nenhum pacote real liga uma capacidade crítica", () => {
-    const criticas = new Set(
+  it("no real package turns on a critical capability", () => {
+    const critical = new Set(
       TOOL_CATALOG.filter((t) => t.risco === "critico").map((t) => t.name),
     );
-    for (const pacote of TODOS) {
-      const ligadas = ligarPacote([], TOOL_CATALOG, pacote);
-      const vazadas = ligadas.filter((n) => criticas.has(n));
-      expect(vazadas, `pacote "${pacote}" ligou capacidade crítica`).toEqual([]);
+    for (const packageValue of ALL) {
+      const connected = ligarPacote([], TOOL_CATALOG, packageValue);
+      const vazadas = connected.filter((n) => critical.has(n));
+      expect(vazadas, `pacote "${packageValue}" ligou capacidade crítica`).toEqual([]);
     }
   });
 
-  it("ligar 'Atender e responder' não dá direito de enviar WhatsApp ao cliente", () => {
-    const alvo = "crm_send_whatsapp_message";
-    const entrada = TOOL_CATALOG.find((t) => t.name === alvo);
-    expect(entrada, `${alvo} sumiu do catálogo — o caso perdeu o objeto`).toBeDefined();
-    expect(entrada!.risco).toBe("critico");
-    expect(entrada!.pacotes).toContain("atender");
+  it("Calling 'Answer and reply' does not give the right to send WhatsApp to the customer", () => {
+    const target = "crm_send_whatsapp_message";
+    const entry = TOOL_CATALOG.find((t) => t.name === target);
+    expect(entry, `${target} sumiu do catálogo — o caso perdeu o objeto`).toBeDefined();
+    expect(entry!.risco).toBe("critico");
+    expect(entry!.pacotes).toContain("atender");
 
-    expect(ligarPacote([], TOOL_CATALOG, "atender")).not.toContain(alvo);
+    expect(ligarPacote([], TOOL_CATALOG, "atender")).not.toContain(target);
   });
 
-  it("nenhum pacote real estoura o teto sozinho", () => {
-    // Se um pacote sozinho não couber, o caminho padrão da tela fica impossível
-    // — o humano liga o card e leva um erro que não sabe resolver.
-    for (const pacote of TODOS) {
-      const ligadas = ligarPacote([], TOOL_CATALOG, pacote);
+  it("no real package breaks the ceiling alone", () => {
+
+
+    for (const packageValue of ALL) {
+      const connected = ligarPacote([], TOOL_CATALOG, packageValue);
       expect(
-        ligadas.length,
-        `pacote "${pacote}" liga ${ligadas.length} capacidades e o teto é ${TETO_TOOLS_POR_AGENTE}`,
+        connected.length,
+        `pacote "${packageValue}" liga ${connected.length} capacidades e o teto é ${TETO_TOOLS_POR_AGENTE}`,
       ).toBeLessThanOrEqual(TETO_TOOLS_POR_AGENTE);
     }
   });
 });
 
-describe("texto da contagem — o caminho que saiu do alcance do E2E", () => {
-  it("pacote sem capacidade nenhuma diz isso, em vez de fingir um switch útil", () => {
+describe("count text — the path that left E2E range", () => {
+  it("package with no capabilities at all says this, instead of pretending to be a useful switch", () => {
     expect(textoDaContagem(0, 0)).toBe("No capability available yet for this journey.");
   });
 
-  it("com capacidades, conta quantas estão ligadas", () => {
+  it("with capabilities, counts how many are connected", () => {
     expect(textoDaContagem(6, 0)).toBe("0 of 6 capabilities enabled");
     expect(textoDaContagem(6, 3)).toBe("3 of 6 capabilities enabled");
   });
 
-  it("com uma só, substantivo E particípio ficam no singular", () => {
+  it("with just one, noun and participle are in the singular", () => {
     expect(textoDaContagem(1, 1)).toBe("1 of 1 capability enabled");
     expect(textoDaContagem(1, 0)).toBe("0 of 1 capability enabled");
   });

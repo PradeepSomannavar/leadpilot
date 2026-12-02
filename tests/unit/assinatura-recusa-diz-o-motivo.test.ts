@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Precisa existir ANTES de qualquer import: `lib/env.ts` lê o processo no
-// carregamento do módulo, e é ele que entrega a chave de cifragem ao AES.
+
+
 vi.hoisted(() => {
   process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY=";
 });
@@ -18,11 +18,11 @@ import { logger } from "@/lib/logger";
 
 import { FakeSupabase } from "./helpers/fake-ai-credentials";
 
-const estado = vi.hoisted(() => ({ modulo: true }));
+const state = vi.hoisted(() => ({ modulo: true }));
 
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
-  moduloLigado: vi.fn(async () => estado.modulo),
+  moduloLigado: vi.fn(async () => state.modulo),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/ai/provider-validators", () => ({ validateProviderKey: vi.fn() }));
@@ -42,8 +42,8 @@ const tokens: TokensDoCodex = {
   expires_at: null,
 };
 
-/** A linha cifrada da empresa, como `guardarLoginCodex` a deixa. */
-function linhaCifrada(extra: Record<string, unknown> = {}) {
+
+function rowEncrypted(extra: Record<string, unknown> = {}) {
   const c = encryptKey(JSON.stringify(tokens));
   return {
     id: CRED,
@@ -65,43 +65,43 @@ function admin() {
   return new FakeSupabase();
 }
 
-/** Renovação que lança o erro que o provedor lançaria. */
-function queFalha(erro: unknown) {
+
+function thatFailure(error: unknown) {
   return async (): Promise<TokensDoCodex> => {
-    throw erro;
+    throw error;
   };
 }
 
 beforeEach(() => {
-  estado.modulo = true;
+  state.modulo = true;
   vi.mocked(logger.warn).mockClear();
   vi.mocked(logger.error).mockClear();
 });
 
-describe("o motivo da recusa chega com nome, não como 'falha'", () => {
-  it("⭐ refresh_token_revoked volta em `motivoDetalhe` E fica gravado em validation_error", async () => {
+describe("the reason for refusal comes with a name, not as 'failure'", () => {
+  it("⭐ refresh_token_revoked returns in `motivoDetalhe` and is recorded in validation_error", async () => {
     const fake = admin();
-    fake.linha = linhaCifrada();
+    fake.linha = rowEncrypted();
 
     const r = await renovarComTravaDeBanco({
       admin: fake as never,
       orgId: ORG,
       credentialId: CRED,
       userId: null,
-      renovar: queFalha(new ErroDeToken("refresh_token_revoked", 400)),
+      renovar: thatFailure(new ErroDeToken("refresh_token_revoked", 400)),
     });
 
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivo).toBe("falha");
-    // O defeito: sem isto, a recusa de 26 h de produção era indistinguível de
-    // "a OpenAI não respondeu".
+
+
     expect(r.motivoDetalhe).toBe("refresh_token_revoked");
     expect(String(fake.linha!.validation_error)).toContain("refresh_token_revoked");
   });
 
-  it("invalid_grant, timeout e fetch failed ganham rótulos DIFERENTES entre si", async () => {
-    const casos: Array<{ erro: unknown; esperado: string }> = [
+  it("invalid_grant, timeout and fetch failed get DIFFERENT labels from each other", async () => {
+    const cases: Array<{ erro: unknown; esperado: string }> = [
       { erro: new Error("invalid_grant"), esperado: "invalid_grant" },
       {
         erro: Object.assign(new Error("The operation was aborted due to timeout"), {
@@ -113,23 +113,23 @@ describe("o motivo da recusa chega com nome, não como 'falha'", () => {
       { erro: new Error("Provided authentication token is expired"), esperado: "token_expired" },
     ];
 
-    for (const caso of casos) {
+    for (const caseValue of cases) {
       const fake = admin();
-      fake.linha = linhaCifrada();
+      fake.linha = rowEncrypted();
       const r = await renovarComTravaDeBanco({
         admin: fake as never,
         orgId: ORG,
         credentialId: CRED,
         userId: null,
-        renovar: queFalha(caso.erro),
+        renovar: thatFailure(caseValue.erro),
       });
-      expect(r.ok, `caso ${caso.esperado}`).toBe(false);
+      expect(r.ok, `caso ${caseValue.esperado}`).toBe(false);
       if (r.ok) continue;
-      expect(r.motivoDetalhe, `caso ${caso.esperado}`).toBe(caso.esperado);
+      expect(r.motivoDetalhe, `caso ${caseValue.esperado}`).toBe(caseValue.esperado);
     }
   });
 
-  it("e a tradução é pura: o mesmo erro classificado sem banco nenhum", () => {
+  it("and the translation is pure: the same error classified without any bank", () => {
     expect(detalheDaRecusaDeRenovacao(new ErroDeToken("refresh_token_revoked", 400))).toBe(
       "refresh_token_revoked",
     );
@@ -139,18 +139,18 @@ describe("o motivo da recusa chega com nome, não como 'falha'", () => {
   });
 });
 
-describe("nem o log nem o campo carregam token", () => {
-  it("⭐ o log da recusa leva organização e rótulo — nunca access/refresh/Bearer", async () => {
+describe("neither the log nor the field carries a token", () => {
+  it("⭐ the refusal log has organization and label — never access/refresh/Bearer", async () => {
     const fake = admin();
-    fake.linha = linhaCifrada();
+    fake.linha = rowEncrypted();
 
     await renovarComTravaDeBanco({
       admin: fake as never,
       orgId: ORG,
       credentialId: CRED,
       userId: USER,
-      // A mensagem do provedor pode ecoar o token recusado; o log não pode.
-      renovar: queFalha(
+
+      renovar: thatFailure(
         new ErroDeToken(
           "refresh_token_revoked",
           400,
@@ -159,26 +159,26 @@ describe("nem o log nem o campo carregam token", () => {
       ),
     });
 
-    const registros = JSON.stringify(vi.mocked(logger.warn).mock.calls);
-    expect(registros).toContain("refresh_token_revoked");
-    expect(registros).toContain(ORG);
-    expect(registros).not.toContain("rt-9876543210");
-    expect(registros).not.toContain("at-1234567890");
-    expect(registros).not.toContain("Bearer");
+    const records = JSON.stringify(vi.mocked(logger.warn).mock.calls);
+    expect(records).toContain("refresh_token_revoked");
+    expect(records).toContain(ORG);
+    expect(records).not.toContain("rt-9876543210");
+    expect(records).not.toContain("at-1234567890");
+    expect(records).not.toContain("Bearer");
 
-    // O campo que a tela mostra também é só o rótulo.
-    const gravado = String(fake.linha!.validation_error);
-    expect(gravado).toContain("refresh_token_revoked");
-    expect(gravado).not.toContain("rt-9876543210");
-    expect(gravado).not.toContain("at-1234567890");
+
+    const recorded = String(fake.linha!.validation_error);
+    expect(recorded).toContain("refresh_token_revoked");
+    expect(recorded).not.toContain("rt-9876543210");
+    expect(recorded).not.toContain("at-1234567890");
   });
 });
 
-describe("o caminho AUTOMÁTICO registra o mesmo motivo (é ele que rodou 500 vezes)", () => {
-  it("⭐ lerLoginCodexRenovandoSeProxima loga o motivo da recusa", async () => {
+describe("the AUTOMATIC path records the same reason (it is the one that ran 500 times)", () => {
+  it("⭐ readLoginCodexRenovandoSeProxima logs the reason for refusal", async () => {
     const fake = admin();
-    fake.linha = linhaCifrada({
-      // Token a 1 h de vencer: dentro da janela de 8 dias, logo a renovação é tentada.
+    fake.linha = rowEncrypted({
+
       ...(() => {
         const c = encryptKey(
           JSON.stringify({ ...tokens, expires_at: Date.now() + 60 * 60 * 1000 }),
@@ -191,26 +191,26 @@ describe("o caminho AUTOMÁTICO registra o mesmo motivo (é ele que rodou 500 ve
       })(),
     });
 
-    // `renovarPorRefreshToken` fala com a OpenAI; o dublê devolve a recusa.
+
     const fetchOriginal = globalThis.fetch;
     globalThis.fetch = vi.fn(async () => {
       throw new TypeError("fetch failed");
     }) as never;
     try {
-      const devolvidos = await lerLoginCodexRenovandoSeProxima({
+      const returned = await lerLoginCodexRenovandoSeProxima({
         admin: fake as never,
         orgId: ORG,
       });
-      // A falha não derruba a leitura: o token atual ainda pode valer.
-      expect(devolvidos?.access_token).toBe("at-1234567890");
+
+      expect(returned?.access_token).toBe("at-1234567890");
     } finally {
       globalThis.fetch = fetchOriginal;
     }
 
-    const motivos = vi
+    const reasons = vi
       .mocked(logger.warn)
-      .mock.calls.map(([, contexto]) => JSON.stringify(contexto ?? {}));
-    expect(motivos.some((m) => m.includes("fetch_failed"))).toBe(true);
-    expect(motivos.some((m) => m.includes(ORG))).toBe(true);
+      .mock.calls.map(([, context]) => JSON.stringify(context ?? {}));
+    expect(reasons.some((m) => m.includes("fetch_failed"))).toBe(true);
+    expect(reasons.some((m) => m.includes(ORG))).toBe(true);
   });
 });

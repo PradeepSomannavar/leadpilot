@@ -1,21 +1,18 @@
-/** LER UM MATERIAL DO ACERVO — o texto que a pessoa guardou aqui dentro. */
+
 
 import { ErroDeExtracao, extrairTextoDoArquivo } from "@/lib/ai/rag/ingest/documento";
 import { canonizarTipoDeFonte, type TipoDeFonteId } from "@/lib/ai/rag/tipos-de-fonte";
 import type { createClient } from "@/lib/supabase/server";
 
 /** O cliente com sessão (RLS) — o mesmo tipo que a rota e a página já usam. */
-type ClienteComSessao = Awaited<ReturnType<typeof createClient>>;
+type ClientWithSession = Awaited<ReturnType<typeof createClient>>;
 
-/**
- * Teto de leitura: uma tela não folheia mil itens nem mil trechos, e o corpo da
- * resposta não precisa carregá-los (mesma régua da rota de trechos).
- */
+
 export const TETO = 200;
 
-/** De onde saiu o conteúdo legível que a tela vai mostrar. */
+
 export type OrigemDoConteudo =
-  /** Pares de pergunta e resposta cadastrados (`ai_faq_items`). */
+
   | "faq"
   /** Texto do arquivo guardado (ou do texto colado, que vira arquivo). */
   | "arquivo"
@@ -24,24 +21,18 @@ export type OrigemDoConteudo =
 
 export interface ConteudoLegivel {
   nome: string;
-  /** Tipo canônico do material (`lib/ai/rag/tipos-de-fonte`). */
+
   tipo: TipoDeFonteId;
   origem: OrigemDoConteudo;
-  /** Pares de pergunta/resposta — presente só quando a origem é `faq`. */
+
   itens: { question: string; answer: string }[] | null;
-  /** Texto legível — presente em `arquivo` e em `indice`. */
+
   conteudo: string | null;
-  /**
-   * Quantos itens/trechos o material TEM (1 quando é o texto inteiro do arquivo).
-   * É o total do material, e não o que coube na tela:
-   */
+
   total: number;
-  /** Há mais do que a tela mostrou (o material não foi perdido — só não coube). */
+
   truncado: boolean;
-  /**
-   * Por que não há o que ler, ou o que impediu de ler o arquivo. Só é nulo
-   * quando o conteúdo saiu inteiro.
-   */
+
   motivo: string | null;
 }
 
@@ -52,8 +43,8 @@ export type LeituraDoMaterial =
   /** O banco falhou: é 500, e não "não existe". */
   | { ok: false; falha: "leitura" };
 
-/** Sem nada guardado e sem nada indexado, a tela precisa dizer POR QUE está vazia. */
-const SEM_CONTEUDO =
+
+const WITHOUT_CONTENT =
   "This material hasn't been prepared yet — there's no stored text for it and nothing has been indexed yet.";
 
 export interface FonteDoMaterial {
@@ -70,10 +61,7 @@ export interface ParDeFaq {
   answer: string;
 }
 
-/**
- * O que o núcleo precisa saber do acervo. Cada método é uma pergunta SEMÂNTICA
- * (não SQL):
- */
+
 export interface LeitorDoAcervo {
   fonte(p: {
     orgId: string;
@@ -82,45 +70,39 @@ export interface LeitorDoAcervo {
     { ok: true; fonte: FonteDoMaterial } | { ok: false; falha: "nao_encontrado" | "leitura" }
   >;
   paresDeFaq(p: { orgId: string; sourceId: string }): Promise<{ itens: ParDeFaq[]; total: number }>;
-  trechos(p: { orgId: string; sourceId: string }, versaoAtiva: string | null): Promise<string[]>;
+  trechos(p: { orgId: string; sourceId: string }, activeVersion: string | null): Promise<string[]>;
 }
 
-/**
- * O mínimo de um banco SQL que o adaptador do turno usa. Sem genérico de
- * propósito:
- */
+
 export interface ConsultaSql {
   query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
 }
 
-/** Executa e tipa o resultado: o SQL e o tipo moram no MESMO lugar. */
-async function consultar<T>(db: ConsultaSql, sql: string, params: unknown[]): Promise<T[]> {
+
+async function query<T>(db: ConsultaSql, sql: string, params: unknown[]): Promise<T[]> {
   const { rows } = await db.query(sql, params);
   return rows as T[];
 }
 
-/**
- * O núcleo: a ORDEM (FAQ → blob → chunks), os tetos e o motivo de cada falha.
- * Não sabe se quem chamou é a tela ou o turno.
- */
+
 export async function lerMaterial(
-  leitor: LeitorDoAcervo,
+  reader: LeitorDoAcervo,
   p: { orgId: string; sourceId: string },
-  opcoes?: { extrair?: typeof extrairTextoDoArquivo },
+  options?: { extrair?: typeof extrairTextoDoArquivo },
 ): Promise<LeituraDoMaterial> {
-  const leitura = await leitor.fonte(p);
-  if (!leitura.ok) return leitura;
+  const read = await reader.fonte(p);
+  if (!read.ok) return read;
 
-  const fonte = leitura.fonte;
-  const nome = fonte.name;
-  const tipo = canonizarTipoDeFonte(fonte.source_type ?? "") ?? "faq";
-  const versaoAtiva = fonte.active_kb_version_id;
+  const source = read.fonte;
+  const name = source.name;
+  const type = canonizarTipoDeFonte(source.source_type ?? "") ?? "faq";
+  const activeVersion = source.active_kb_version_id;
   const blobPath =
-    typeof fonte.source_metadata?.blob_path === "string" ? fonte.source_metadata.blob_path : null;
+    typeof source.source_metadata?.blob_path === "string" ? source.source_metadata.blob_path : null;
   const ext =
-    typeof fonte.source_metadata?.ext === "string" ? fonte.source_metadata.ext : undefined;
+    typeof source.source_metadata?.ext === "string" ? source.source_metadata.ext : undefined;
 
-  const fechar = (parcial: {
+  const close = (partial: {
     origem: OrigemDoConteudo;
     itens?: ConteudoLegivel["itens"];
     conteudo?: string | null;
@@ -130,42 +112,42 @@ export async function lerMaterial(
   }): LeituraDoMaterial => ({
     ok: true,
     material: {
-      nome,
-      tipo,
-      origem: parcial.origem,
-      itens: parcial.itens ?? null,
-      conteudo: parcial.conteudo ?? null,
-      total: parcial.total,
-      truncado: parcial.truncado ?? false,
-      motivo: parcial.motivo ?? null,
+      nome: name,
+      tipo: type,
+      origem: partial.origem,
+      itens: partial.itens ?? null,
+      conteudo: partial.conteudo ?? null,
+      total: partial.total,
+      truncado: partial.truncado ?? false,
+      motivo: partial.motivo ?? null,
     },
   });
 
-  // 1. FAQ: o que a pessoa escreveu, na ordem em que escreveu.
-  if (tipo === "faq") {
-    const { itens, total } = await leitor.paresDeFaq(p);
-    if (itens.length > 0) {
-      return fechar({
+
+  if (type === "faq") {
+    const { itens: items, total } = await reader.paresDeFaq(p);
+    if (items.length > 0) {
+      return close({
         origem: "faq",
-        itens,
+        itens: items,
         total,
-        truncado: total > itens.length,
+        truncado: total > items.length,
       });
     }
     // FAQ sem par nenhum não é erro de leitura: pode ter sido indexado por outro
     // caminho. Cair no índice mostra o que existe, em vez de uma tela vazia.
   }
 
-  // 2. O arquivo guardado é a fonte da verdade do conteúdo que a pessoa enviou.
-  let motivoDaFalha: string | null = null;
+
+  let failureReason: string | null = null;
   if (blobPath) {
     try {
-      const extrair = opcoes?.extrair ?? extrairTextoDoArquivo;
-      const { texto } = await extrair(blobPath, ext);
-      return fechar({ origem: "arquivo", conteudo: texto, total: 1 });
+      const extract = options?.extrair ?? extrairTextoDoArquivo;
+      const { texto: text } = await extract(blobPath, ext);
+      return close({ origem: "arquivo", conteudo: text, total: 1 });
     } catch (err) {
-      // Arquivo apagado do Storage, PDF só de imagens, bytes que não são texto:
-      motivoDaFalha =
+
+      failureReason =
         err instanceof ErroDeExtracao
           ? err.message
           : "Couldn't read this material's stored file.";
@@ -176,30 +158,30 @@ export async function lerMaterial(
     }
   }
 
-  // 3. O que sobrou: o material automático (conversas, catálogo) e o arquivo que
-  //    não pôde ser lido agora. É o que o agente já sabe deste material.
-  const trechos = await leitor.trechos(p, versaoAtiva);
-  if (trechos.length > 0) {
-    // O total é o do material (`chunks_count`), como em `trechos/route.ts`.
-    const total = fonte.chunks_count ?? trechos.length;
-    return fechar({
+
+
+  const excerpts = await reader.trechos(p, activeVersion);
+  if (excerpts.length > 0) {
+
+    const total = source.chunks_count ?? excerpts.length;
+    return close({
       origem: "indice",
-      conteudo: trechos.join("\n\n"),
+      conteudo: excerpts.join("\n\n"),
       total,
-      truncado: total > trechos.length,
-      motivo: motivoDaFalha,
+      truncado: total > excerpts.length,
+      motivo: failureReason,
     });
   }
 
-  return fechar({
-    origem: blobPath || tipo !== "faq" ? "indice" : "faq",
+  return close({
+    origem: blobPath || type !== "faq" ? "indice" : "faq",
     total: 0,
-    motivo: motivoDaFalha ?? SEM_CONTEUDO,
+    motivo: failureReason ?? WITHOUT_CONTENT,
   });
 }
 
-/** Adaptador da TELA: cliente com sessão (RLS) — o comportamento de sempre. */
-export function leitorDeSessao(supabase: ClienteComSessao): LeitorDoAcervo {
+
+export function leitorDeSessao(supabase: ClientWithSession): LeitorDoAcervo {
   return {
     async fonte(p) {
       const { data, error } = await supabase
@@ -229,18 +211,18 @@ export function leitorDeSessao(supabase: ClienteComSessao): LeitorDoAcervo {
         console.error("[conhecimento-conteudo] leitura dos pares falhou:", error.message);
         return { itens: [], total: 0 };
       }
-      const itens = (data ?? []) as unknown as ParDeFaq[];
-      return { itens, total: count ?? itens.length };
+      const items = (data ?? []) as unknown as ParDeFaq[];
+      return { itens: items, total: count ?? items.length };
     },
-    async trechos(p, versaoAtiva) {
-      if (!versaoAtiva) return [];
+    async trechos(p, activeVersion) {
+      if (!activeVersion) return [];
 
       const { data, error } = await supabase
         .from("ai_chunks")
         .select("content")
         .eq("organization_id", p.orgId)
         .eq("knowledge_source_id", p.sourceId)
-        .eq("kb_version_id", versaoAtiva)
+        .eq("kb_version_id", activeVersion)
         .order("position", { ascending: true })
         .limit(TETO);
 
@@ -261,7 +243,7 @@ export function leitorDePool(db: ConsultaSql): LeitorDoAcervo {
   return {
     async fonte(p) {
       try {
-        const rows = await consultar<FonteDoMaterial>(
+        const rows = await query<FonteDoMaterial>(
           db,
           `select id, name, source_type, source_metadata, active_kb_version_id, chunks_count
              from ai_knowledge_sources
@@ -269,9 +251,9 @@ export function leitorDePool(db: ConsultaSql): LeitorDoAcervo {
             limit 1`,
           [p.sourceId, p.orgId],
         );
-        const fonte = rows[0];
-        if (!fonte) return { ok: false, falha: "nao_encontrado" };
-        return { ok: true, fonte };
+        const source = rows[0];
+        if (!source) return { ok: false, falha: "nao_encontrado" };
+        return { ok: true, fonte: source };
       } catch (err) {
         console.error(
           "[conhecimento-conteudo] leitura do material falhou:",
@@ -282,7 +264,7 @@ export function leitorDePool(db: ConsultaSql): LeitorDoAcervo {
     },
     async paresDeFaq(p) {
       try {
-        const rows = await consultar<ParDeFaq>(
+        const rows = await query<ParDeFaq>(
           db,
           `select question, answer
              from ai_faq_items
@@ -291,14 +273,14 @@ export function leitorDePool(db: ConsultaSql): LeitorDoAcervo {
             limit $3`,
           [p.orgId, p.sourceId, TETO],
         );
-        const contagem = await consultar<{ total: number | string }>(
+        const count = await query<{ total: number | string }>(
           db,
           `select count(*)::int as total
              from ai_faq_items
             where organization_id = $1 and knowledge_source_id::text = $2`,
           [p.orgId, p.sourceId],
         );
-        const total = Number(contagem[0]?.total ?? rows.length);
+        const total = Number(count[0]?.total ?? rows.length);
         return { itens: rows, total };
       } catch (err) {
         console.error(
@@ -308,17 +290,17 @@ export function leitorDePool(db: ConsultaSql): LeitorDoAcervo {
         return { itens: [], total: 0 };
       }
     },
-    async trechos(p, versaoAtiva) {
-      if (!versaoAtiva) return [];
+    async trechos(p, activeVersion) {
+      if (!activeVersion) return [];
       try {
-        const rows = await consultar<{ content: string }>(
+        const rows = await query<{ content: string }>(
           db,
           `select content
              from ai_chunks
             where organization_id = $1 and knowledge_source_id::text = $2 and kb_version_id = $3
             order by position, id
             limit $4`,
-          [p.orgId, p.sourceId, versaoAtiva, TETO],
+          [p.orgId, p.sourceId, activeVersion, TETO],
         );
         return rows.map((t) => t.content);
       } catch (err) {
@@ -332,9 +314,9 @@ export function leitorDePool(db: ConsultaSql): LeitorDoAcervo {
   };
 }
 
-/** A tela: cliente de sessão (RLS). Assinatura preservada para rota e página. */
+
 export async function lerConteudoDoMaterial(
-  supabase: ClienteComSessao,
+  supabase: ClientWithSession,
   p: { orgId: string; sourceId: string },
 ): Promise<LeituraDoMaterial> {
   return lerMaterial(leitorDeSessao(supabase), p);

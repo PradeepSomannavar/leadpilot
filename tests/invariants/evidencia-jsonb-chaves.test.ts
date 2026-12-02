@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-interface ParDeChaves {
+interface PairOfKeys {
   tabela: string;
   coluna: string;
   constraint: string;
-  /** As chaves que o CÓDIGO efetivamente lê ou escreve, com onde. */
+
   lidasPeloCodigo: string[];
   origem: string;
 }
 
-const PARES: ParDeChaves[] = [
+const PAIRS: PairOfKeys[] = [
   {
     tabela: "crm_lead_scores",
     coluna: "ai_probability_evidence",
@@ -23,42 +23,42 @@ const PARES: ParDeChaves[] = [
     tabela: "crm_lead_activities",
     coluna: "evidence",
     constraint: "crm_lead_activities_ai_needs_evidence",
-    // lib/leads/activity-emitter.ts confere exatamente estas três.
+    // lib/leads/activity-emitter.ts checks exactly these three.
     lidasPeloCodigo: ["run_ids", "trace_ids", "llm_call_ids"],
     origem: "ActivityEvidence (lib/leads/activity-emitter.ts)",
   },
 ];
 
-/** As chaves que o CHECK cita — lidas do banco, não da memória de quem escreveu. */
-function chavesDoCheck(constraint: string): string[] {
+
+function keysOfCheck(constraint: string): string[] {
   const def = sql(
     `select pg_get_constraintdef(oid) from pg_constraint where conname = '${constraint}'`,
   ).trim();
-  const porSeta = [...def.matchAll(/->\s*'([a-z_]+)'/g)].map((m) => m[1]!);
-  const porJsonpath = [...def.matchAll(/\$\.([a-z_]+)/g)].map((m) => m[1]!);
-  return [...new Set([...porSeta, ...porJsonpath])].sort();
+  const bySeta = [...def.matchAll(/->\s*'([a-z_]+)'/g)].map((m) => m[1]!);
+  const byJsonpath = [...def.matchAll(/\$\.([a-z_]+)/g)].map((m) => m[1]!);
+  return [...new Set([...bySeta, ...byJsonpath])].sort();
 }
 
-describe("evidência jsonb: a chave da constraint × a chave do código", () => {
-  it("a tabela de pares não pode vir vazia", () => {
-    expect(PARES.length).toBeGreaterThan(0);
+describe("jsonb evidence: the constraint key × the code key", () => {
+  it("the pairs table cannot be empty", () => {
+    expect(PAIRS.length).toBeGreaterThan(0);
   });
 
-  for (const par of PARES) {
-    it(`${par.tabela}.${par.coluna}: o CHECK e ${par.origem} falam das mesmas chaves`, () => {
-      const noBanco = chavesDoCheck(par.constraint);
+  for (const pair of PAIRS) {
+    it(`${pair.tabela}.${pair.coluna}: CHECK and ${pair.origem} speak of the same keys`, () => {
+      const inDatabase = keysOfCheck(pair.constraint);
       expect(
-        noBanco.length,
-        `${par.constraint} não cita chave nenhuma — o CHECK mudou de forma?`,
+        inDatabase.length,
+        `${pair.constraint} não cita chave nenhuma — o CHECK mudou de forma?`,
       ).toBeGreaterThan(0);
 
-      const orfas = par.lidasPeloCodigo.filter((k) => !noBanco.includes(k));
+      const orfas = pair.lidasPeloCodigo.filter((k) => !inDatabase.includes(k));
       expect(
         orfas,
-        `o código lê ${orfas.join(", ")} em ${par.coluna}, e o CHECK ${par.constraint} ` +
+        `o código lê ${orfas.join(", ")} em ${pair.coluna}, e o CHECK ${pair.constraint} ` +
           `não guarda essa(s) chave(s) — o banco aceitaria uma linha que a tela não sabe ler.\n` +
-          `  CHECK guarda: ${noBanco.join(", ")}\n` +
-          `  código usa:   ${par.lidasPeloCodigo.join(", ")}`,
+          `  CHECK guarda: ${inDatabase.join(", ")}\n` +
+          `  código usa:   ${pair.lidasPeloCodigo.join(", ")}`,
       ).toEqual([]);
     });
   }

@@ -4,90 +4,90 @@ import { configuracaoAoSalvar } from "@/lib/extensions/configuracao-da-tela";
 import type { ExtensionConfiguration } from "@/lib/extensions/manifest";
 
 describe("configuracaoAoSalvar", () => {
-  it("preserva o tema gravado quando a tela não editou o campo de paleta", () => {
-    const gravada: ExtensionConfiguration = {
+  it("preserves the recorded theme when the screen has not edited the palette field", () => {
+    const recorded: ExtensionConfiguration = {
       density: "comfortable",
       show_description: true,
       theme: "sage",
     };
 
-    const corpo = configuracaoAoSalvar(
-      gravada,
+    const body = configuracaoAoSalvar(
+      recorded,
       { density: "compact", show_description: false },
       null,
     );
 
-    // A tela não edita `theme` aqui: um pacote que não declara tema não é motivo
-    // para apagar, em silêncio, a escolha que a organização fez pela API.
-    expect(corpo).toEqual({ density: "compact", show_description: false, theme: "sage" });
+
+
+    expect(body).toEqual({ density: "compact", show_description: false, theme: "sage" });
   });
 
-  it("preserva chave gravada que a tela não edita", () => {
-    const gravada = {
+  it("preserves recorded key that the screen does not edit", () => {
+    const recorded = {
       density: "comfortable",
       show_description: true,
       algo_do_futuro: "preservado",
     } as unknown as ExtensionConfiguration;
 
-    const corpo = configuracaoAoSalvar(
-      gravada,
+    const body = configuracaoAoSalvar(
+      recorded,
       { density: "compact", show_description: true },
       null,
     );
 
-    expect(corpo).toEqual({
+    expect(body).toEqual({
       density: "compact",
       show_description: true,
       algo_do_futuro: "preservado",
     });
   });
 
-  it("grava a paleta escolhida e mantém o resto do formulário", () => {
-    const corpo = configuracaoAoSalvar(
+  it("saves the chosen palette and keeps the rest of the form", () => {
+    const body = configuracaoAoSalvar(
       { density: "comfortable", show_description: true },
       { density: "comfortable", show_description: false, theme: { escolha: "plum" } },
       "plum",
     );
 
-    expect(corpo).toEqual({ density: "comfortable", show_description: false, theme: "plum" });
+    expect(body).toEqual({ density: "comfortable", show_description: false, theme: "plum" });
   });
 
-  it("tira a chave `theme` quando a pessoa escolhe 'Nenhuma'", () => {
-    const corpo = configuracaoAoSalvar(
+  it("takes away the `theme` key when the person chooses 'None'", () => {
+    const body = configuracaoAoSalvar(
       { density: "comfortable", show_description: true, theme: "sage" },
       { density: "comfortable", show_description: true, theme: { escolha: null } },
       "sage",
     );
 
-    // O banco não guarda `null` em `configuration.theme`: desligar é a chave SUMIR.
-    expect("theme" in corpo).toBe(false);
-    expect(corpo).toEqual({ density: "comfortable", show_description: true });
+
+    expect("theme" in body).toBe(false);
+    expect(body).toEqual({ density: "comfortable", show_description: true });
   });
 
-  it("não grava paleta que o manifesto não declara", () => {
-    const corpo = configuracaoAoSalvar(
+  it("does not record a palette that the manifest does not declare", () => {
+    const body = configuracaoAoSalvar(
       { density: "comfortable", show_description: true },
       { density: "comfortable", show_description: true, theme: { escolha: "clay" } },
       null,
     );
 
-    // Sem `contributions.theme` no manifesto o gancho não aplica nada: gravar a
-    // paleta seria prometer uma tela pintada que nunca acontece.
-    expect("theme" in corpo).toBe(false);
+
+
+    expect("theme" in body).toBe(false);
   });
 
-  it("não muta a configuração recebida", () => {
-    const gravada: ExtensionConfiguration = {
+  it("does not change the received configuration", () => {
+    const recorded: ExtensionConfiguration = {
       density: "comfortable",
       show_description: true,
       theme: "sage",
     };
     configuracaoAoSalvar(
-      gravada,
+      recorded,
       { density: "compact", show_description: false, theme: { escolha: null } },
       "sage",
     );
 
-    expect(gravada).toEqual({ density: "comfortable", show_description: true, theme: "sage" });
+    expect(recorded).toEqual({ density: "comfortable", show_description: true, theme: "sage" });
   });
 });

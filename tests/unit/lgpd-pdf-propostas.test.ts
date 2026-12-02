@@ -27,38 +27,38 @@ function payload(proposals: ProposalRow[] | undefined): ExportPayload {
   } as unknown as ExportPayload;
 }
 
-async function texto(data: ExportPayload): Promise<string> {
+async function text(data: ExportPayload): Promise<string> {
   const bytes = await renderLgpdPdf(data);
   const fonts = join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + sep;
   const task = getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: fonts });
   const doc = await task.promise;
   try {
-    const partes: string[] = [];
+    const parts: string[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const c = await (await doc.getPage(n)).getTextContent();
-      partes.push(c.items.map((i) => ("str" in i ? i.str : "")).join(" "));
+      parts.push(c.items.map((i) => ("str" in i ? i.str : "")).join(" "));
     }
-    return partes.join("\n").replace(/\s+/g, " ");
+    return parts.join("\n").replace(/\s+/g, " ");
   } finally {
     await task.destroy();
   }
 }
 
-const PROPOSTA: ProposalRow = {
+const PROPOSAL: ProposalRow = {
   id: "p1", numero: 42, ano: 2030, titulo: "Reforma da cozinha", status: "enviada", total_cents: 1250000,
   moeda: "BRL", valid_until: null, sent_at: "2030-01-03T10:00:00Z", decided_at: null,
   destinatario_nome: "Joana", resumo_comercial: null, tem_pdf: true, created_at: "2030-01-02T10:00:00Z",
 };
 
-it("o PDF entregue lista a proposta que a pessoa recebeu, e diz que houve documento", async () => {
-  const t = await texto(payload([PROPOSTA]));
+it("the PDF delivered lists the proposal that the person received, and says that there was a document", async () => {
+  const t = await text(payload([PROPOSAL]));
   for (const v of ["Commercial proposals", "Nº 42/2030", "Reforma da cozinha", "documento em PDF enviado"]) {
     expect(t).toContain(v);
   }
 });
 
-it("sem proposta (ou payload legado sem a chave), a seção não aparece e nada quebra", async () => {
+it("without proposal (or legacy payload without the key), the section does not appear and nothing breaks", async () => {
   for (const p of [[], undefined]) {
-    expect(await texto(payload(p))).not.toContain("Commercial proposals");
+    expect(await text(payload(p))).not.toContain("Commercial proposals");
   }
 });

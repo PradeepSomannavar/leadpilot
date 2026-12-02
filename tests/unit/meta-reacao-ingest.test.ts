@@ -14,7 +14,7 @@ vi.mock("@/lib/channels/pos-entrada", () => ({
 
 vi.mock("@/lib/logger", () => ({
   logger: {
-    warn: (mensagem: string, detalhes?: unknown) => rastros.avisos.push([mensagem, detalhes]),
+    warn: (message: string, details?: unknown) => rastros.avisos.push([message, details]),
     error: () => {},
     info: () => {},
     debug: () => {},
@@ -24,9 +24,9 @@ vi.mock("@/lib/logger", () => ({
 import { ingestMetaReaction } from "@/lib/channels/meta/ingest";
 import type { ReactionEvent } from "@/lib/channels/meta/webhook";
 
-const ALVO_ID = "pre-alvo";
+const TARGET_ID = "pre-alvo";
 
-interface Linha {
+interface Row {
   id: string;
   organization_id: string;
   conversation_id: string | null;
@@ -37,19 +37,19 @@ interface Linha {
   [k: string]: unknown;
 }
 
-function porCaminho(linha: Record<string, unknown>, caminho: string): unknown {
-  let atual: unknown = linha;
-  for (const pedaco of caminho.split("->")) {
-    if (typeof atual !== "object" || atual === null) return undefined;
-    atual = (atual as Record<string, unknown>)[pedaco.replace(/^>/, "")];
+function byPath(row: Record<string, unknown>, path: string): unknown {
+  let current: unknown = row;
+  for (const piece of path.split("->")) {
+    if (typeof current !== "object" || current === null) return undefined;
+    current = (current as Record<string, unknown>)[piece.replace(/^>/, "")];
   }
-  return atual;
+  return current;
 }
 
-const ALVO: Partial<Linha> = { id: ALVO_ID, external_id: "wamid.ALVO" };
+const TARGET: Partial<Row> = { id: TARGET_ID, external_id: "wamid.ALVO" };
 
-function adminFalso(linhas: Array<Partial<Linha>>): SupabaseClient {
-  const messages: Linha[] = linhas.map((m, i) => ({
+function adminFalse(rows: Array<Partial<Row>>): SupabaseClient {
+  const messages: Row[] = rows.map((m, i) => ({
     id: `pre-${i + 1}`,
     organization_id: "org-1",
     conversation_id: "conversa-1",
@@ -58,41 +58,41 @@ function adminFalso(linhas: Array<Partial<Linha>>): SupabaseClient {
     ...m,
   }));
 
-  const cadeiaDeFiltros = () => {
-    const filtros: Array<[string, unknown]> = [];
-    const casam = () =>
+  const chainOfFilters = () => {
+    const filters: Array<[string, unknown]> = [];
+    const match = () =>
       messages.filter((m) =>
-        filtros.every(([c, v]) => {
-          const valor = porCaminho(m as Record<string, unknown>, c);
-          return Array.isArray(v) ? v.includes(valor) : (valor ?? null) === v;
+        filters.every(([c, v]) => {
+          const value = byPath(m as Record<string, unknown>, c);
+          return Array.isArray(v) ? v.includes(value) : (value ?? null) === v;
         }),
       );
     const q = {
-      casam,
-      filtros,
-      eq: (coluna: string, valor: unknown) => {
-        filtros.push([coluna, valor]);
+      casam: match,
+      filtros: filters,
+      eq: (column: string, value: unknown) => {
+        filters.push([column, value]);
         return q;
       },
-      is: (coluna: string, valor: unknown) => {
-        filtros.push([coluna, valor]);
+      is: (column: string, value: unknown) => {
+        filters.push([column, value]);
         return q;
       },
-      in: (coluna: string, valores: unknown[]) => {
-        filtros.push([coluna, valores]);
+      in: (column: string, values: unknown[]) => {
+        filters.push([column, values]);
         return q;
       },
       like: () => q,
       limit: () => q,
-      maybeSingle: async () => ({ data: casam()[0] ?? null, error: null }),
+      maybeSingle: async () => ({ data: match()[0] ?? null, error: null }),
     };
     return q;
   };
 
-  const consulta = () => cadeiaDeFiltros();
+  const query = () => chainOfFilters();
 
-  const from = (tabela: string) => {
-    if (tabela === "channel_sessions") {
+  const from = (table: string) => {
+    if (table === "channel_sessions") {
       const chain: Record<string, unknown> = {
         select: () => chain,
         eq: () => chain,
@@ -101,48 +101,48 @@ function adminFalso(linhas: Array<Partial<Linha>>): SupabaseClient {
       };
       return chain;
     }
-    if (tabela === "messages") {
+    if (table === "messages") {
       return {
-        select: () => consulta(),
-        insert: (linha: Record<string, unknown>) => ({
+        select: () => query(),
+        insert: (row: Record<string, unknown>) => ({
           select: () => ({
             async maybeSingle() {
-              const externo = linha.external_id as string | null;
+              const externo = row.external_id as string | null;
               const colide =
                 externo !== null &&
-                messages.some((m) => m.organization_id === linha.organization_id && m.external_id === externo);
+                messages.some((m) => m.organization_id === row.organization_id && m.external_id === externo);
               if (colide) {
                 return {
                   data: null,
                   error: { code: "23505", message: 'duplicate key value violates "messages_org_external_id_unique"' },
                 };
               }
-              rastros.inserts.push(linha);
-              const nova = { id: "reacao-1", ...linha } as Linha;
-              messages.push(nova);
-              return { data: { id: nova.id }, error: null };
+              rastros.inserts.push(row);
+              const newValue = { id: "reacao-1", ...row } as Row;
+              messages.push(newValue);
+              return { data: { id: newValue.id }, error: null };
             },
           }),
         }),
         delete: () => {
-          const cadeia = cadeiaDeFiltros();
-          const encadeavel = {
-            eq(coluna: string, valor: unknown) {
-              cadeia.eq(coluna, valor);
-              return encadeavel;
+          const chainLocal = chainOfFilters();
+          const chainable = {
+            eq(column: string, value: unknown) {
+              chainLocal.eq(column, value);
+              return chainable;
             },
             then(ok: (v: unknown) => unknown) {
-              rastros.deletes.push([...cadeia.filtros]);
-              const alvos = cadeia.casam();
-              for (const linha of alvos) messages.splice(messages.indexOf(linha), 1);
+              rastros.deletes.push([...chainLocal.filtros]);
+              const alvos = chainLocal.casam();
+              for (const row of alvos) messages.splice(messages.indexOf(row), 1);
               return Promise.resolve(ok({ data: alvos.map((l) => ({ id: l.id })), error: null }));
             },
           };
-          return encadeavel;
+          return chainable;
         },
       };
     }
-    throw new Error(`tabela inesperada: ${tabela}`);
+    throw new Error(`tabela inesperada: ${table}`);
   };
 
   return {
@@ -154,7 +154,7 @@ function adminFalso(linhas: Array<Partial<Linha>>): SupabaseClient {
   } as unknown as SupabaseClient;
 }
 
-const EVENTO: ReactionEvent = {
+const EVENT: ReactionEvent = {
   kind: "reaction",
   wabaId: "waba-1",
   phoneNumberId: "phone-1",
@@ -172,9 +172,9 @@ beforeEach(() => {
   rastros.avisos.length = 0;
 });
 
-describe("a reação do canal oficial vira linha ligada ao alvo (#2797)", () => {
-  it("grava type='reaction' com o ponteiro, o emoji e o autor em metadata", async () => {
-    const outcome = await ingestMetaReaction(adminFalso([ALVO]), EVENTO, { organizationId: "org-1" });
+describe("the official channel's reaction becomes a line linked to the target (#2797)", () => {
+  it("writes type='reaction' with the pointer, emoji and author in metadata", async () => {
+    const outcome = await ingestMetaReaction(adminFalse([TARGET]), EVENT, { organizationId: "org-1" });
 
     expect(outcome).toMatchObject({ status: "ingested" });
     expect(rastros.inserts).toHaveLength(1);
@@ -185,67 +185,67 @@ describe("a reação do canal oficial vira linha ligada ao alvo (#2797)", () => 
       type: "reaction",
       direction: "inbound",
       external_id: "wamid.REACAO",
-      reply_to_message_id: ALVO_ID,
+      reply_to_message_id: TARGET_ID,
       metadata: {
         reaction: { emoji: "👍", target_external_id: "wamid.ALVO", author: "5511999999999" },
       },
     });
   });
 
-  it("NÃO carimba a conversa: sem fn_mark_conversation_message e sem pós-entrada", async () => {
-    await ingestMetaReaction(adminFalso([ALVO]), EVENTO, { organizationId: "org-1" });
+  it("DOES NOT stamp the conversation: no fn_mark_conversation_message and no post-entry", async () => {
+    await ingestMetaReaction(adminFalse([TARGET]), EVENT, { organizationId: "org-1" });
 
     expect(rastros.rpcs.filter((r) => r.name === "fn_mark_conversation_message")).toEqual([]);
   });
 
-  it("alvo fora do CRM: descartada, sem linha nenhuma e com o motivo no desfecho", async () => {
-    const outcome = await ingestMetaReaction(adminFalso([]), EVENTO, { organizationId: "org-1" });
+  it("target outside CRM: discarded, without any line and with the reason in the outcome", async () => {
+    const outcome = await ingestMetaReaction(adminFalse([]), EVENT, { organizationId: "org-1" });
 
     expect(outcome).toMatchObject({ status: "ignored", reason: "reacao_sem_alvo" });
     expect(rastros.inserts).toEqual([]);
     expect(rastros.avisos.length, "o descarte não deixou rastro no log").toBeGreaterThan(0);
   });
 
-  it("emoji vazio (reação removida): apaga a anterior do MESMO autor e não insere", async () => {
-    // O banco tem DUAS linhas: o alvo (que dá o ponteiro) e a reação antiga
-    // que a remoção vai apagar — só ela tem `type: "reaction"`.
-    const admin = adminFalso([
-      ALVO,
+  it("empty emoji (reaction removed): deletes the previous one from the SAME author and does not insert", async () => {
+
+
+    const admin = adminFalse([
+      TARGET,
       {
         id: "reacao-antiga",
         type: "reaction",
         external_id: "wamid.REACAO_ANTIGA",
-        reply_to_message_id: ALVO_ID,
+        reply_to_message_id: TARGET_ID,
         metadata: { reaction: { emoji: "👍", target_external_id: "wamid.ALVO", author: "5511999999999" } },
       },
     ]);
 
-    const outcome = await ingestMetaReaction(admin, { ...EVENTO, emoji: null, externalId: "wamid.REMOCAO" }, {
+    const outcome = await ingestMetaReaction(admin, { ...EVENT, emoji: null, externalId: "wamid.REMOCAO" }, {
       organizationId: "org-1",
     });
 
     expect(outcome).toMatchObject({ status: "ingested" });
     expect(rastros.inserts, "a remoção virou linha nova").toEqual([]);
     expect(rastros.deletes, "a reação anterior não foi apagada").toHaveLength(1);
-    // O apagão é restrito: organização, tipo reação, MESMO alvo e MESMO autor.
+
     expect(rastros.deletes[0]).toEqual(
       expect.arrayContaining([
         ["organization_id", "org-1"],
         ["type", "reaction"],
-        ["reply_to_message_id", ALVO_ID],
+        ["reply_to_message_id", TARGET_ID],
         ["metadata->reaction->>author", "5511999999999"],
       ]),
     );
   });
 
-  it("reentrega da Meta: a mesma reação não vira duas linhas", async () => {
-    const admin = adminFalso([ALVO]);
+  it("re-delivery of the Goal: the same reaction does not become two lines", async () => {
+    const admin = adminFalse([TARGET]);
 
-    const primeira = await ingestMetaReaction(admin, EVENTO, { organizationId: "org-1" });
-    const segunda = await ingestMetaReaction(admin, EVENTO, { organizationId: "org-1" });
+    const first = await ingestMetaReaction(admin, EVENT, { organizationId: "org-1" });
+    const second = await ingestMetaReaction(admin, EVENT, { organizationId: "org-1" });
 
-    expect(primeira).toMatchObject({ status: "ingested" });
-    expect(segunda).toMatchObject({ status: "duplicate" });
+    expect(first).toMatchObject({ status: "ingested" });
+    expect(second).toMatchObject({ status: "duplicate" });
     expect(rastros.inserts).toHaveLength(1);
   });
 });

@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
-const banco = vi.hoisted(() => ({
+const database = vi.hoisted(() => ({
   org: {} as Record<string, unknown>,
   mensagens: [] as Array<Record<string, unknown>>,
   agentes: [] as Array<Record<string, unknown>>,
@@ -15,22 +15,22 @@ vi.mock("@/lib/email/roteador", () => ({
 }));
 
 vi.mock("@/lib/supabase/admin", () => {
-  const linhas = (tabela: string): Array<Record<string, unknown>> =>
-    tabela === "organizations"
-      ? [banco.org]
-      : tabela === "messages"
-        ? banco.mensagens
-        : tabela === "ai_agents"
-          ? banco.agentes
-          : tabela === "conversations"
-            ? banco.conversas
+  const rowsLocal = (table: string): Array<Record<string, unknown>> =>
+    table === "organizations"
+      ? [database.org]
+      : table === "messages"
+        ? database.mensagens
+        : table === "ai_agents"
+          ? database.agentes
+          : table === "conversations"
+            ? database.conversas
             : [];
-  const de = (tabela: string) => {
-    const rows = linhas(tabela);
-    const estado = { offset: 0, size: undefined as number | undefined, head: false };
+  const ofValue = (table: string) => {
+    const rows = rowsLocal(table);
+    const state = { offset: 0, size: undefined as number | undefined, head: false };
     const q: Record<string, unknown> = {
-      select: (_cols: string, opts?: { head?: boolean }) => {
-        estado.head = Boolean(opts?.head);
+      select: (cols: string, opts?: { head?: boolean }) => {
+        state.head = Boolean(opts?.head);
         return q;
       },
       eq: () => q,
@@ -38,21 +38,21 @@ vi.mock("@/lib/supabase/admin", () => {
       or: () => q,
       order: () => q,
       limit: (n: number) => {
-        estado.size = n;
+        state.size = n;
         return q;
       },
       range: (a: number, b: number) => {
-        estado.offset = a;
-        estado.size = b - a + 1;
+        state.offset = a;
+        state.size = b - a + 1;
         return q;
       },
       maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
       single: async () => ({ data: rows[0] ?? null, error: null }),
       then: (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => {
-        const fatia =
-          estado.size === undefined ? rows : rows.slice(estado.offset, estado.offset + estado.size);
+        const slice =
+          state.size === undefined ? rows : rows.slice(state.offset, state.offset + state.size);
         return Promise.resolve({
-          data: estado.head ? [] : fatia,
+          data: state.head ? [] : slice,
           error: null,
           count: rows.length,
         }).then(ok, ko);
@@ -61,7 +61,7 @@ vi.mock("@/lib/supabase/admin", () => {
     return q;
   };
   return {
-    createAdminClient: () => ({ from: de, rpc: async () => ({ data: null, error: null }) }),
+    createAdminClient: () => ({ from: ofValue, rpc: async () => ({ data: null, error: null }) }),
   };
 });
 
@@ -71,10 +71,10 @@ import { sendExportEmail } from "@/lib/lgpd/email-delivery";
 import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collector";
 import { LgpdExportPdf } from "@/lib/lgpd/pdf-renderer";
 
-/** 120 mensagens: passa de `RECENT_MESSAGES_LIMIT` (100) e é menos que a página. */
-const TOTAL_MENSAGENS = 120;
 
-const SETTINGS_PREENCHIDO = {
+const TOTAL_MESSAGES = 120;
+
+const SETTINGS_FILLED = {
   art15: {
     finalidades: "Atendimento ao cliente, gestão de pedidos e faturação.",
     destinatarios: "Prestadores de serviços de alojamento e de envio de e-mail, dentro da UE.",
@@ -83,7 +83,7 @@ const SETTINGS_PREENCHIDO = {
 };
 
 function org(country: string | null, settings?: unknown) {
-  banco.org = {
+  database.org = {
     legal_name: "Clínica Bem Viver, Lda.",
     display_name: "Bem Viver",
     dpo_email: "dpo@bv.test",
@@ -94,7 +94,7 @@ function org(country: string | null, settings?: unknown) {
 }
 
 beforeEach(() => {
-  banco.mensagens = Array.from({ length: TOTAL_MENSAGENS }, (_, i) => ({
+  database.mensagens = Array.from({ length: TOTAL_MESSAGES }, (_, i) => ({
     id: `m${i}`,
     conversation_id: "cv1",
     direction: i % 2 === 0 ? "inbound" : "outbound",
@@ -106,15 +106,15 @@ beforeEach(() => {
     sent_at: null,
     created_at: `2026-09-${String((i % 28) + 1).padStart(2, "0")}T10:00:00.000Z`,
   }));
-  banco.conversas = [];
-  banco.agentes = [
-    // O caso COMUM: criado pela tela (`is_active: false`) e publicado.
-    agente({ id: "a1", name: "Agente de Atendimento", operation_mode: "automatic" }),
-    agente({ id: "a2", name: "Agente Assistente", operation_mode: "assisted" }),
-    agente({ id: "a3", name: "Agente Arquivado", archived_at: "2026-02-01T00:00:00.000Z" }),
-    agente({ id: "a4", name: "Agente Pausado", paused_at: "2026-02-01T00:00:00.000Z" }),
-    // `is_active: true` sem versão publicada: não está no ar, não responde.
-    agente({ id: "a5", name: "Agente Rascunho", is_active: true, published_version_id: null }),
+  database.conversas = [];
+  database.agentes = [
+
+    agent({ id: "a1", name: "Agente de Atendimento", operation_mode: "automatic" }),
+    agent({ id: "a2", name: "Agente Assistente", operation_mode: "assisted" }),
+    agent({ id: "a3", name: "Agente Arquivado", archived_at: "2026-02-01T00:00:00.000Z" }),
+    agent({ id: "a4", name: "Agente Pausado", paused_at: "2026-02-01T00:00:00.000Z" }),
+
+    agent({ id: "a5", name: "Agente Rascunho", is_active: true, published_version_id: null }),
   ];
 });
 
@@ -122,7 +122,7 @@ afterEach(() => {
   delete PERFIS_DO_PAIS.XI;
 });
 
-function agente(campos: Record<string, unknown>): Record<string, unknown> {
+function agent(fields: Record<string, unknown>): Record<string, unknown> {
   return {
     kind: "mcp_agent",
     is_active: false,
@@ -131,12 +131,12 @@ function agente(campos: Record<string, unknown>): Record<string, unknown> {
     published_version_id: "v1",
     archived_at: null,
     created_at: "2026-01-01T00:00:00.000Z",
-    ...campos,
+    ...fields,
   };
 }
 
-/** O texto da alínea h) no PDF, sem o resto do documento. */
-function alineaH(payload: ExportPayload): string {
+
+function bulletH(payload: ExportPayload): string {
   expect(payload.art15, "o bloco do art. 15.º sumiu do data.json").toBeDefined();
   return payload.art15!.decisoes_automatizadas;
 }
@@ -151,93 +151,93 @@ async function coleta(country: string | null, settings?: unknown): Promise<Expor
   });
 }
 
-function textos(no: ReactNode): string[] {
-  if (no === null || no === undefined || typeof no === "boolean") return [];
-  if (typeof no === "string") return [no];
-  if (typeof no === "number") return [String(no)];
-  if (Array.isArray(no)) return no.flatMap(textos);
-  const el = no as ReactElement<{ children?: ReactNode }>;
-  if (el.props && "children" in el.props) return textos(el.props.children);
+function texts(inValue: ReactNode): string[] {
+  if (inValue === null || inValue === undefined || typeof inValue === "boolean") return [];
+  if (typeof inValue === "string") return [inValue];
+  if (typeof inValue === "number") return [String(inValue)];
+  if (Array.isArray(inValue)) return inValue.flatMap(texts);
+  const el = inValue as ReactElement<{ children?: ReactNode }>;
+  if (el.props && "children" in el.props) return texts(el.props.children);
   return [];
 }
 
-/** O PDF achado, com espaços colapsados — a mesma técnica de `lgpd-pdf-controlador`. */
+
 function pdf(payload: ExportPayload): string {
-  return textos(LgpdExportPdf({ data: payload })).join(" ").replace(/\s+/g, " ");
+  return texts(LgpdExportPdf({ data: payload })).join(" ").replace(/\s+/g, " ");
 }
 
-describe("art. 15.º, n.º 1 — alínea a alínea no PDF", () => {
-  it("Portugal: entrega a), c), d), e), f) e h) com a autoridade do perfil", async () => {
-    const payload = await coleta("PT", SETTINGS_PREENCHIDO);
+describe("art. 15th, no. 1 — paragraph by paragraph in PDF", () => {
+  it("Portugal: delivery a), c), d), e), f) and h) with the profile authority", async () => {
+    const payload = await coleta("PT", SETTINGS_FILLED);
     expect(payload.art15, "o bloco do art. 15.º sumiu do data.json").toBeDefined();
-    const tudo = pdf(payload);
+    const everything = pdf(payload);
 
-    // a), c), d) — preenchidas pelo responsável, vindo de settings.art15.
-    expect(tudo).toContain("a) Finalidades:");
-    expect(tudo).toContain("Atendimento ao cliente, gestão de pedidos e faturação.");
-    expect(tudo).toContain("c) Recipients:");
-    expect(tudo).toContain("Prestadores de serviços de alojamento e de envio de e-mail, dentro da UE.");
-    expect(tudo).toContain("d) Retention:");
-    expect(tudo).toContain("5 anos depois do último contacto.");
 
-    // e) — o texto fixo da lei (retificação, apagamento, oposição).
-    expect(tudo).toContain("e) Direitos");
-    expect(tudo).toContain("The right to ask the controller to rectify or erase your personal data and to restrict the processing concerning you, as well as the right to object to that processing (Articles 16, 17, 18 and 21 of the GDPR).");
-    expect(tudo).toContain("The right to ask the controller to rectify or erase your personal data and to restrict the processing concerning you, as well as the right to object to that processing (Articles 16, 17, 18 and 21 of the GDPR).");
+    expect(everything).toContain("a) Finalidades:");
+    expect(everything).toContain("Atendimento ao cliente, gestão de pedidos e faturação.");
+    expect(everything).toContain("c) Recipients:");
+    expect(everything).toContain("Prestadores de serviços de alojamento e de envio de e-mail, dentro da UE.");
+    expect(everything).toContain("d) Retention:");
+    expect(everything).toContain("5 anos depois do último contacto.");
 
-    // f) — do `autoridadeDeSupervisao` do PERFIL do país.
-    expect(tudo).toContain("f) Complaint to a supervisory authority");
-    expect(tudo).toContain("National Data Protection Commission (CNPD)");
-    expect(tudo).toContain("https://www.cnpd.pt");
 
-    // h) — dos agentes de IA NO AR; arquivado, pausado e rascunho ficam fora.
-    expect(tudo).toContain("h) Automated decisions");
-    expect(tudo).toContain("Agente de Atendimento");
-    expect(tudo).not.toContain("Agente Arquivado");
-    expect(tudo).not.toContain("Agente Pausado");
-    expect(tudo).not.toContain("Agente Rascunho");
+    expect(everything).toContain("e) Direitos");
+    expect(everything).toContain("The right to ask the controller to rectify or erase your personal data and to restrict the processing concerning you, as well as the right to object to that processing (Articles 16, 17, 18 and 21 of the GDPR).");
+    expect(everything).toContain("The right to ask the controller to rectify or erase your personal data and to restrict the processing concerning you, as well as the right to object to that processing (Articles 16, 17, 18 and 21 of the GDPR).");
 
-    // n.º 3 — as palavras do n.º 3 (não as do art. 20.º), sem "completa".
-    expect(tudo).toContain("data.json");
-    expect(tudo).toContain("Art. 15(3)");
-    expect(tudo).toContain("being processed, in a commonly used electronic format");
-    expect(tudo).toContain("secoes_no_limite");
-    expect(tudo).not.toMatch(/complete copy|structured format/i);
+
+    expect(everything).toContain("f) Complaint to a supervisory authority");
+    expect(everything).toContain("National Data Protection Commission (CNPD)");
+    expect(everything).toContain("https://www.cnpd.pt");
+
+
+    expect(everything).toContain("h) Automated decisions");
+    expect(everything).toContain("Agente de Atendimento");
+    expect(everything).not.toContain("Agente Arquivado");
+    expect(everything).not.toContain("Agente Pausado");
+    expect(everything).not.toContain("Agente Rascunho");
+
+
+    expect(everything).toContain("data.json");
+    expect(everything).toContain("Art. 15(3)");
+    expect(everything).toContain("being processed, in a commonly used electronic format");
+    expect(everything).toContain("secoes_no_limite");
+    expect(everything).not.toMatch(/complete copy|structured format/i);
   });
 
-  it("Portugal: sem o responsável preencher, cada alínea diz que não foi informada", async () => {
+  it("Portugal: without the person responsible filling it out, each item says that it was not informed", async () => {
     const payload = await coleta("PT");
-    const tudo = pdf(payload);
-    // O PDF em inglês mantém os três avisos, sem preencher os dados pelo controlador.
+    const everything = pdf(payload);
+
     expect(
-      tudo.match(/not provided by the controller/g),
+      everything.match(/not provided by the controller/g),
       "as 3 alíneas vazias",
     ).toHaveLength(3);
-    // O vazio não pode virar mentira: nenhuma finalidade inventada.
-    expect(tudo).not.toContain("Atendimento ao cliente");
+
+    expect(everything).not.toContain("Atendimento ao cliente");
   });
 
-  it("Brasil: sem a seção do art. 15.º no PDF; o data.json leva todas as mensagens (doc 110, 2A)", async () => {
-    const payload = await coleta(null, SETTINGS_PREENCHIDO);
+  it("Brazil: without the art. 15th in PDF; data.json takes all messages (doc 110, 2A)", async () => {
+    const payload = await coleta(null, SETTINGS_FILLED);
     expect(payload.art15).toBeUndefined();
-    const tudo = pdf(payload);
-    expect(tudo).not.toContain("h) Automated decisions");
-    expect(tudo).not.toContain("Art. 15(3)");
-    expect(tudo).not.toContain("CNPD");
-    expect(tudo, "o PDF brasileiro não cita a ressalva").not.toContain("secoes_no_limite");
+    const everything = pdf(payload);
+    expect(everything).not.toContain("h) Automated decisions");
+    expect(everything).not.toContain("Art. 15(3)");
+    expect(everything).not.toContain("CNPD");
+    expect(everything, "o PDF brasileiro não cita a ressalva").not.toContain("secoes_no_limite");
     expect(Object.keys(payload)).not.toContain("art15");
     expect(payload.messages_recent).toHaveLength(100);
-    expect(payload.messages_completas, "o Brasil ficou no recorte de 100").toHaveLength(TOTAL_MENSAGENS);
+    expect(payload.messages_completas, "o Brasil ficou no recorte de 100").toHaveLength(TOTAL_MESSAGES);
   });
 
-  it("país sem citação revisada não herda a lista do RGPD nem a CNPD de Portugal", async () => {
+  it("country without revised citation does not inherit the GDPR list nor Portugal's CNPD", async () => {
     PERFIS_DO_PAIS.XI = {
       ...perfilDoPais("PT"),
       codigo: "XI",
       nome: "Xistão",
       lei: null,
     } as PerfilDoPais;
-    org("XI", SETTINGS_PREENCHIDO);
+    org("XI", SETTINGS_FILLED);
     const payload = await collectExportData({
       organizationId: "org-1",
       requestId: "r1",
@@ -249,66 +249,66 @@ describe("art. 15.º, n.º 1 — alínea a alínea no PDF", () => {
   });
 });
 
-describe("art. 15.º, n.º 1, al. h) — só o que o sistema sabe", () => {
-  it("agente publicado com is_active:false em modo automático: diz que responde sozinho", async () => {
-    banco.agentes = [agente({ id: "a1", name: "Agente de Atendimento" })];
-    const h = alineaH(await coleta("PT"));
+describe("art. 15th, no. 1, al. h) — only what the system knows", () => {
+  it("agent published with is_active:false in automatic mode: says it responds alone", async () => {
+    database.agentes = [agent({ id: "a1", name: "Agente de Atendimento" })];
+    const h = bulletH(await coleta("PT"));
     expect(h).toContain("1 AI assistant(s) automatically reply to your messages: Agente de Atendimento.");
     expect(h).not.toContain("suggest replies");
-    // A frase que o automático desmente, e a afirmação que o sistema não sabe.
+
     expect(h).not.toContain("não decide por si só");
     expect(h).not.toMatch(/^Yes\./);
     expect(h).toContain("22), it's the controller who informs you.");
   });
 
-  it("só modo assistido: a IA sugere e uma pessoa decide", async () => {
-    banco.agentes = [agente({ id: "a2", name: "Agente Assistente", operation_mode: "assisted" })];
-    const h = alineaH(await coleta("PT"));
+  it("assisted mode only: AI suggests and a person decides", async () => {
+    database.agentes = [agent({ id: "a2", name: "Agente Assistente", operation_mode: "assisted" })];
+    const h = bulletH(await coleta("PT"));
     expect(h).toContain("1 AI assistant(s) suggest replies that a person reviews and decides to send: Agente Assistente.");
     expect(h).not.toContain("automatically reply");
   });
 
-  it("os dois modos ao mesmo tempo: cada agente na frase do seu modo", async () => {
-    const h = alineaH(await coleta("PT"));
+  it("both modes at the same time: each agent in the sentence in their own way", async () => {
+    const h = bulletH(await coleta("PT"));
     expect(h).toContain("1 AI assistant(s) automatically reply to your messages: Agente de Atendimento.");
     expect(h).toContain("1 AI assistant(s) suggest replies that a person reviews and decides to send: Agente Assistente.");
   });
 
-  it("nenhum agente no ar (pausado, arquivado, rascunho com is_active:true): não há assistente a responder", async () => {
-    banco.agentes = banco.agentes.filter((a) => ["a3", "a4", "a5"].includes(a.id as string));
-    const h = alineaH(await coleta("PT"));
+  it("no agent live (paused, archived, draft with is_active:true): no assistant responding", async () => {
+    database.agentes = database.agentes.filter((a) => ["a3", "a4", "a5"].includes(a.id as string));
+    const h = bulletH(await coleta("PT"));
     expect(h).toBe("There's no AI assistant replying to your messages in this organization.");
-    // Nada de afirmar ausência de definição de perfis ou de decisão: o sistema não sabe.
+
     expect(h).not.toMatch(/perfil|decisão/i);
   });
 });
 
-describe("art. 15.º, n.º 3 — a cópia", () => {
-  it("o data.json declara as seções que bateram no teto de linhas", async () => {
-    banco.conversas = Array.from({ length: 500 }, (_, i) => ({ id: `cv${i}`, is_group: false }));
-    const cheio = await coleta("PT");
-    expect(cheio.secoes_no_limite).toEqual(["conversations"]);
+describe("art. 15th, no. 3 — the copy", () => {
+  it("data.json declares the sections that hit the line ceiling", async () => {
+    database.conversas = Array.from({ length: 500 }, (_, i) => ({ id: `cv${i}`, is_group: false }));
+    const full = await coleta("PT");
+    expect(full.secoes_no_limite).toEqual(["conversations"]);
 
-    banco.conversas = [{ id: "cv1", is_group: false }];
+    database.conversas = [{ id: "cv1", is_group: false }];
     const folgado = await coleta("PT");
     expect(folgado.secoes_no_limite, "nenhuma seção no teto é lista vazia, não ausência").toEqual([]);
 
-    // Brasil: o mesmo aviso desde o doc 110 (2A).
-    banco.conversas = Array.from({ length: 500 }, (_, i) => ({ id: `cv${i}`, is_group: false }));
+
+    database.conversas = Array.from({ length: 500 }, (_, i) => ({ id: `cv${i}`, is_group: false }));
     expect((await coleta(null)).secoes_no_limite).toEqual(["conversations"]);
   });
 
-  it("o data.json leva TODAS as mensagens, contra as 100 do recorte do PDF", async () => {
+  it("data.json takes ALL messages, compared to the 100 in the PDF clipping", async () => {
     const payload = await coleta("PT");
     expect(payload.messages_recent).toHaveLength(100);
     expect(payload.messages_completas, "a cópia completa ficou no recorte").toHaveLength(
-      TOTAL_MENSAGENS,
+      TOTAL_MESSAGES,
     );
-    expect(payload.messages_count_total).toBe(TOTAL_MENSAGENS);
+    expect(payload.messages_count_total).toBe(TOTAL_MESSAGES);
     expect(payload.messages_completas!.map((m) => m.id)).toContain("m119");
   });
 
-  it("o e-mail ao titular entrega a ligação do data.json (fora do Brasil)", async () => {
+  it("the email to the holder delivers the data.json link (outside Brazil)", async () => {
     await sendExportEmail({
       to: "titular@x.test",
       requestId: "3f2a9c10-0000-4000-8000-000000000001",
@@ -319,17 +319,17 @@ describe("art. 15.º, n.º 3 — a cópia", () => {
       perfil: perfilDoPais("PT"),
       fuso: "Europe/Lisbon",
     });
-    const enviado = (sendEmail as unknown as Mock).mock.calls[0]![0] as {
+    const sent = (sendEmail as unknown as Mock).mock.calls[0]![0] as {
       text: string;
       html: string;
     };
-    for (const corpo of [enviado.text, enviado.html]) {
-      expect(corpo).toContain("data.json");
-      expect(corpo).toContain("https://storage.test/data.json?token=abc");
+    for (const body of [sent.text, sent.html]) {
+      expect(body).toContain("data.json");
+      expect(body).toContain("https://storage.test/data.json?token=abc");
     }
-    expect(enviado.text).toContain("The copy of your personal data (data.json) is at:");
-    for (const corpo of [enviado.text, enviado.html]) {
-      expect(corpo).not.toMatch(/complete copy|structured format/i);
+    expect(sent.text).toContain("The copy of your personal data (data.json) is at:");
+    for (const body of [sent.text, sent.html]) {
+      expect(body).not.toMatch(/complete copy|structured format/i);
     }
   });
 });

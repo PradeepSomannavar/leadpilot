@@ -1,42 +1,34 @@
-/** O `global.fetch` dos clients de SERVIDOR (#1082 / PR #1786). */
 
-/** Tira a barra que o `.env` pode trazer: `https://x/` + `storage/…` viraria `//`. */
-function semBarraFinal(url: string): string {
+function withoutBarFinal(url: string): string {
   return url.trim().replace(/\/+$/, "");
 }
 
-/**
- * Cria o fetch que desvia as requisições do SDK para o endereço interno do
- * servidor.
- */
-export function fetchDoServidor(urlInterna: string, urlPublica: string): typeof globalThis.fetch {
-  const interna = semBarraFinal(urlInterna);
-  const publica = semBarraFinal(urlPublica);
+export function fetchDoServidor(urlInternal: string, urlPublishes: string): typeof globalThis.fetch {
+  const internal = withoutBarFinal(urlInternal);
+  const publishes = withoutBarFinal(urlPublishes);
 
-  if (!interna || interna === publica) {
+  if (!internal || internal === publishes) {
     return (input, init) => globalThis.fetch(input, init);
   }
 
-  const desviar = (alvo: string): string => {
-    if (alvo === publica) return interna;
-    if (alvo.startsWith(`${publica}/`)) return interna + alvo.slice(publica.length);
-    return alvo;
+  const redirect = (target: string): string => {
+    if (target === publishes) return internal;
+    if (target.startsWith(`${publishes}/`)) return internal + target.slice(publishes.length);
+    return target;
   };
 
   return (input, init) => {
     if (typeof input === "string") {
-      return globalThis.fetch(desviar(input), init);
+      return globalThis.fetch(redirect(input), init);
     }
 
     if (input instanceof URL) {
-      const destino = desviar(input.href);
-      return globalThis.fetch(destino === input.href ? input : new URL(destino), init);
+      const destination = redirect(input.href);
+      return globalThis.fetch(destination === input.href ? input : new URL(destination), init);
     }
 
-    // O SDK do Supabase sempre passa string; o Request está aqui para o
-    // `global.fetch` ser honesto, não para um caso de uso do produto.
-    const destino = desviar(input.url);
-    if (destino === input.url) return globalThis.fetch(input, init);
-    return globalThis.fetch(new Request(destino, input as unknown as RequestInit), init);
+    const destinationLocal = redirect(input.url);
+    if (destinationLocal === input.url) return globalThis.fetch(input, init);
+    return globalThis.fetch(new Request(destinationLocal, input as unknown as RequestInit), init);
   };
 }

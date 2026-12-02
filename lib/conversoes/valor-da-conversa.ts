@@ -1,7 +1,3 @@
-/**
- * O valor da venda lido da CONVERSA — para a compra vinda de anúncio da Meta
- * não parar em `sem_valor` só porque ninguém preencheu o valor do negócio.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -11,11 +7,9 @@ import { getSkillsPool } from "@/lib/ai/skills/db";
 import { env } from "@/lib/env";
 import { montarTranscricao } from "@/lib/propostas/preencher-com-conversa";
 
-/** O suficiente para cobrir negociação e fechamento sem pagar por meses de histórico. */
-const LIMITE_DE_MENSAGENS = 80;
+const LIMIT_OF_MESSAGES = 80;
 
-/** Teto de sanidade: acima disto é quase certamente número de pedido, CPF ou telefone. */
-const VALOR_MAXIMO = 10_000_000;
+const VALUE_MAXIMUM = 10_000_000;
 
 export type LeituraDoValor =
   | {
@@ -23,12 +17,11 @@ export type LeituraDoValor =
       valorCentavos: number;
       moeda: string;
       produto: string | null;
-      /** O trecho da conversa de onde o valor saiu — vai para o Histórico, não para a Meta. */
       trecho: string;
     }
   | { ok: false; motivo: string };
 
-const respostaShape = z.object({
+const responseShape = z.object({
   houve_valor: z
     .boolean()
     .describe("true only if the conversation EXPLICITLY states the final amount the customer bought or paid."),
@@ -44,56 +37,49 @@ const respostaShape = z.object({
     .describe("The sentence from the conversation where the final amount appears, copied EXACTLY as it is."),
 });
 
-const SISTEMA =
+const SYSTEM =
   "You read a WhatsApp sales conversation and report the closed sale's amount, calling the informar_venda tool. Rules: (1) only report an amount the conversation explicitly STATES — never add, multiply, calculate installments or infer; (2) if there was a discount or negotiation, the amount is the LAST one agreed; (3) if several options were offered and it's not clear which the customer bought, houve_valor=false; (4) the excerpt must be copied literally from the conversation and contain the amount's number; (5) when in doubt, houve_valor=false — a wrong amount is worse than none.";
 
-/** Compara textos ignorando caixa e espaços repetidos — o modelo às vezes normaliza espaço. */
-function normaliza(texto: string): string {
-  return texto.replace(/\s+/g, " ").trim().toLowerCase();
+function normalize(text: string): string {
+  return text.replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-/** Os valores em dinheiro que um trecho pode estar dizendo. */
-function valoresDoTrecho(trecho: string): number[] {
-  const valores: number[] = [];
-  for (const numero of trecho.match(/\d[\d.,]*\d|\d/g) ?? []) {
-    const ultimo = Math.max(numero.lastIndexOf(","), numero.lastIndexOf("."));
-    if (ultimo < 0) {
-      valores.push(Number(numero));
+function valuesOfExcerpt(excerpt: string): number[] {
+  const values: number[] = [];
+  for (const numberLocal of excerpt.match(/\d[\d.,]*\d|\d/g) ?? []) {
+    const last = Math.max(numberLocal.lastIndexOf(","), numberLocal.lastIndexOf("."));
+    if (last < 0) {
+      values.push(Number(numberLocal));
       continue;
     }
-    const inteiro = numero.slice(0, ultimo).replace(/[.,]/g, "");
-    const fracao = numero.slice(ultimo + 1);
-    valores.push(Number(`${inteiro}.${fracao}`));
-    if (fracao.length === 3) valores.push(Number(`${inteiro}${fracao}`));
+    const whole = numberLocal.slice(0, last).replace(/[.,]/g, "");
+    const fraction = numberLocal.slice(last + 1);
+    values.push(Number(`${whole}.${fraction}`));
+    if (fraction.length === 3) values.push(Number(`${whole}${fraction}`));
   }
-  return valores.filter(Number.isFinite);
+  return values.filter(Number.isFinite);
 }
 
-/**
- * A guarda de alucinação, exportada para o teste vigiar sem modelo: o trecho
- * existe na conversa e diz, como quantia, exatamente o valor devolvido.
- */
-export function trechoSustentaOValor(trecho: string, transcricao: string, valor: number): boolean {
-  const t = normaliza(trecho);
-  if (t.length < 3 || !normaliza(transcricao).includes(t)) return false;
-  return valoresDoTrecho(trecho).some((v) => Math.abs(v - valor) < 0.005);
+export function trechoSustentaOValor(excerptLocal: string, transcription: string, value: number): boolean {
+  const t = normalize(excerptLocal);
+  if (t.length < 3 || !normalize(transcription).includes(t)) return false;
+  return valuesOfExcerpt(excerptLocal).some((v) => Math.abs(v - value) < 0.005);
 }
 
 export interface DependenciasDaLeitura {
-  /** Substitui a chamada de modelo no teste. Default: o seam `runModelCall`. */
-  chamarModelo?: (transcricao: string, organizationId: string) => Promise<unknown>;
+  chamarModelo?: (transcriptionLocal: string, organizationId: string) => Promise<unknown>;
 }
 
-async function chamarModeloPadrao(transcricao: string, organizationId: string): Promise<unknown> {
+async function callTemplateDefault(transcriptionLocal2: string, organizationId: string): Promise<unknown> {
   const messages: ModelMessage[] = [{ role: "user", content: `Conversation with the customer:
-${transcricao}` }];
+${transcriptionLocal2}` }];
   const { result } = await runModelCall(getSkillsPool(), llmEdgeConfigFromEnv(env), {
     tenantId: organizationId,
     purpose: "conversion_value_from_conversation",
-    system: SISTEMA,
+    system: SYSTEM,
     messages,
     tools: {
-      informar_venda: tool({ inputSchema: respostaShape, execute: async (args) => args }),
+      informar_venda: tool({ inputSchema: responseShape, execute: async (args) => args }),
     },
   });
   return result.toolCalls?.find((c) => c.toolName === "informar_venda")?.input ?? null;
@@ -107,7 +93,7 @@ export async function lerValorDaConversa(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string | null,
-  moedaPadrao: string,
+  currencyDefault: string,
   deps: DependenciasDaLeitura = {},
 ): Promise<LeituraDoValor> {
   if (!contactId) return { ok: false, motivo: "Lead without a contact: there's no conversation to read the amount from." };
@@ -120,51 +106,48 @@ export async function lerValorDaConversa(
       .eq("contact_id", contactId)
       .in("direction", ["inbound", "outbound"])
       .order("created_at", { ascending: false })
-      .limit(LIMITE_DE_MENSAGENS);
+      .limit(LIMIT_OF_MESSAGES);
     if (error) return { ok: false, motivo: "Couldn't read the conversation to find the amount." };
 
-    const linhas = ((data ?? []) as Array<{
+    const rows = ((data ?? []) as Array<{
       direction: string;
       body: string | null;
       media_derived_text: string | null;
     }>)
       .slice()
       .reverse()
-      // Áudio transcrito conta: "fechado, 497 no pix" muitas vezes chega falado.
       .map((m) => ({ direction: m.direction, body: m.body ?? m.media_derived_text }));
-    const transcricao = montarTranscricao(linhas);
-    if (!transcricao) return { ok: false, motivo: "The conversation has no text to read the amount from." };
+    const transcriptionLocal3 = montarTranscricao(rows);
+    if (!transcriptionLocal3) return { ok: false, motivo: "The conversation has no text to read the amount from." };
 
-    const bruto = await (deps.chamarModelo ?? chamarModeloPadrao)(transcricao, organizationId);
-    const parsed = respostaShape.safeParse(bruto);
+    const raw = await (deps.chamarModelo ?? callTemplateDefault)(transcriptionLocal3, organizationId);
+    const parsed = responseShape.safeParse(raw);
     if (!parsed.success || !parsed.data.houve_valor) {
       return { ok: false, motivo: "The AI didn't find the sale amount stated in the conversation." };
     }
 
-    const { valor, trecho } = parsed.data;
-    if (valor === null || !Number.isFinite(valor) || valor <= 0 || valor > VALOR_MAXIMO) {
+    const { valor: valueLocal, trecho: excerptLocal2 } = parsed.data;
+    if (valueLocal === null || !Number.isFinite(valueLocal) || valueLocal <= 0 || valueLocal > VALUE_MAXIMUM) {
       return { ok: false, motivo: "The AI didn't find a valid sale amount in the conversation." };
     }
-    if (!trecho || !trechoSustentaOValor(trecho, transcricao, valor)) {
+    if (!excerptLocal2 || !trechoSustentaOValor(excerptLocal2, transcriptionLocal3, valueLocal)) {
       return {
         ok: false,
         motivo: "The amount the AI read doesn't appear written in the conversation; nothing was sent so as not to risk a wrong amount.",
       };
     }
 
-    const moeda = (parsed.data.moeda ?? "").trim().toUpperCase();
-    const produto = (parsed.data.produto ?? "").trim().slice(0, 100);
+    const currency = (parsed.data.moeda ?? "").trim().toUpperCase();
+    const product = (parsed.data.produto ?? "").trim().slice(0, 100);
     return {
       ok: true,
-      valorCentavos: Math.round(valor * 100),
-      moeda: /^[A-Z]{3}$/.test(moeda) ? moeda : moedaPadrao,
-      produto: produto || null,
-      trecho: trecho.replace(/\s+/g, " ").trim().slice(0, 160),
+      valorCentavos: Math.round(valueLocal * 100),
+      moeda: /^[A-Z]{3}$/.test(currency) ? currency : currencyDefault,
+      produto: product || null,
+      trecho: excerptLocal2.replace(/\s+/g, " ").trim().slice(0, 160),
     };
   } catch (err) {
-    // Orçamento esgotado, provedor fora, IA não configurada: tudo vira o motivo
-    // da pendência. Só a mensagem do erro — nunca a conversa.
-    const detalhe = err instanceof Error ? err.message : String(err);
-    return { ok: false, motivo: `The AI couldn't read the amount: ${detalhe.slice(0, 160)}` };
+    const detail = err instanceof Error ? err.message : String(err);
+    return { ok: false, motivo: `The AI couldn't read the amount: ${detail.slice(0, 160)}` };
   }
 }

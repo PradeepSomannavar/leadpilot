@@ -12,20 +12,10 @@ const flexibleTimestamp = z
 
 export const moveLeadSchema = z.object({
   stage_id: z.string().uuid(),
-  /** A POSIÇÃO É OPCIONAL (#4151). */
   position_in_stage: z.number().finite().optional(),
   expected_updated_at: flexibleTimestamp,
-  /**
-   * O motivo da perda, quando a etapa de destino é de perda (issue #917). É o
-   * caminho do ARRASTO:
-   */
   lost_reason: z.string().max(500).optional(),
-  /**
-   * O motivo do ganho, quando a etapa de destino fecha o negócio como ganho
-   * (issue #1536). Espelho do `lost_reason`:
-   */
   won_reason: z.string().max(500).optional(),
-  /** Os campos que o diálogo de "campos obrigatórios" coletou (issue #1536). */
   custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 export type MoveLeadInput = z.infer<typeof moveLeadSchema>;
@@ -54,19 +44,10 @@ export const CANONICAL_LOST_REASONS = [
   "cancelled_by_customer",
   "payment_failed",
   "other",
-  /**
-   * Motivo do SISTEMA, não da lista do operador: é com ele que a troca de funil
-   * encerra a origem (`lib/leads/motivo-da-perda.ts`, `MOTIVO_DA_TRANSFERENCIA`) …
-   */
   "moved_to_another_pipeline",
-  /**
-   * Motivo do SISTEMA para quem respondeu PARAR (#2049, migration 0513): a
-   * ingestão fecha sozinha todo negócio aberto do contato com ele.
-   */
   "opted_out_of_messages",
 ] as const;
 
-/** O rótulo legível de cada motivo canônico (em pt-BR; a tela passa por `t()`). */
 export const ROTULO_DO_MOTIVO_CANONICO: Record<(typeof CANONICAL_LOST_REASONS)[number], string> = {
   requested_by_customer: "Customer requested cancellation",
   price: "Price",
@@ -80,31 +61,17 @@ export const ROTULO_DO_MOTIVO_CANONICO: Record<(typeof CANONICAL_LOST_REASONS)[n
   opted_out_of_messages: "Asked not to receive messages",
 };
 
-/** O rótulo pt-BR do motivo: o do canônico, ou o próprio texto do motivo do funil. */
-export function rotuloDoMotivoDePerda(motivo: string): string {
-  return (ROTULO_DO_MOTIVO_CANONICO as Record<string, string | undefined>)[motivo] ?? motivo;
+export function rotuloDoMotivoDePerda(reason: string): string {
+  return (ROTULO_DO_MOTIVO_CANONICO as Record<string, string | undefined>)[reason] ?? reason;
 }
 export type CanonicalLostReason = (typeof CANONICAL_LOST_REASONS)[number];
 
-/**
- * As categorias com que o relatório "Perdas" e o filtro do quadro agrupam
- * (issue #1537).
- */
 export const CATEGORIAS_DE_PERDA = ["Client", "Concorrência", "Mérito", "Nós", "Ausência"] as const;
 export type CategoriaDePerda = (typeof CATEGORIAS_DE_PERDA)[number];
 
-/**
- * O teto de uma categoria (`settings.lost_reason_categories`, #4437) e o de
- * quantas o funil declara.
- */
 export const MAX_CARACTERES_DA_CATEGORIA_DE_PERDA = 40;
-/** Acima disso a tela de categorias não é lista, é rolagem — o mesmo espírito do teto de motivos. */
 export const MAX_CATEGORIAS_DE_PERDA = 30;
 
-/**
- * A categoria PADRÃO de cada motivo canônico (issue #1537): o motivo já nasce
- * agrupado sem que ninguém cadastre nada, e o funil pode SOBRESCREVER gravando …
- */
 export const CATEGORIA_PADRAO_DO_MOTIVO: Partial<Record<CanonicalLostReason, CategoriaDePerda>> = {
   requested_by_customer: "Client",
   opted_out_of_messages: "Client",
@@ -116,9 +83,8 @@ export const CATEGORIA_PADRAO_DO_MOTIVO: Partial<Record<CanonicalLostReason, Cat
   no_response: "Ausência",
 };
 
-/** A categoria de um valor gravado em `lost_reason`, se o produto tem uma. */
-export function categoriaPadraoDoMotivo(valor: string): CategoriaDePerda | undefined {
-  return CATEGORIA_PADRAO_DO_MOTIVO[valor.trim() as CanonicalLostReason];
+export function categoriaPadraoDoMotivo(value: string): CategoriaDePerda | undefined {
+  return CATEGORIA_PADRAO_DO_MOTIVO[value.trim() as CanonicalLostReason];
 }
 
 /**
@@ -141,22 +107,11 @@ export const createLeadSchema = z.object({
   description: z.string().max(2000).nullable().optional(),
   contact_id: z.string().uuid().nullable().optional(),
   value_cents: z.coerce.number().int().nonnegative().nullable().optional(),
-  /** O VALOR RECORRENTE, ao lado do valor único (fatia 1 da #3602). */
   recurring_value_cents: z.coerce.number().int().nonnegative().nullable().optional(),
-  /**
-   * A periodicidade. `literal("monthly")` e não `z.string()`: a v1 conhece UMA,
-   * e aceitar texto livre deixaria "yearly" gravado sem nenhuma régua que o …
-   */
   recurring_period: z.literal("monthly").nullable().optional(),
-  /**
-   * A duração em meses; ausente/nula = sem prazo. Zero não é "sem prazo" — é
-   * contrato que não dura nada, e quem divide pelo prazo dividiria por ele.
-   */
   recurring_months: z.coerce.number().int().min(1).max(600).nullable().optional(),
-  /** Sem `default`, e isso É o conserto. */
   currency: z.string().length(3).optional(),
   owner_user_id: z.string().uuid().nullable().optional(),
-  /** Dono agente já na criação (0070) — mesma regra do update: os dois é 422. */
   owner_agent_id: z.string().uuid().nullable().optional(),
   expected_close_date: z
     .string()
@@ -165,10 +120,6 @@ export const createLeadSchema = z.object({
     .optional(),
   tags: z.array(z.string()).default([]),
   source: z.string().min(1).default("manual"),
-  /**
-   * Os campos personalizados JÁ PREENCHIDOS no formulário de criação (issue
-   * #3038).
-   */
   custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 export type CreateLeadInput = z.infer<typeof createLeadSchema>;
@@ -182,24 +133,11 @@ export const updateLeadSchema = z.object({
   description: z.string().max(2000).nullable().optional(),
   contact_id: z.string().uuid().nullable().optional(),
   value_cents: z.coerce.number().int().nonnegative().nullable().optional(),
-  /** O VALOR RECORRENTE, ao lado do valor único (fatia 1 da #3602). */
   recurring_value_cents: z.coerce.number().int().nonnegative().nullable().optional(),
-  /**
-   * A periodicidade. `literal("monthly")` e não `z.string()`: a v1 conhece UMA,
-   * e aceitar texto livre deixaria "yearly" gravado sem nenhuma régua que o …
-   */
   recurring_period: z.literal("monthly").nullable().optional(),
-  /**
-   * A duração em meses; ausente/nula = sem prazo. Zero não é "sem prazo" — é
-   * contrato que não dura nada, e quem divide pelo prazo dividiria por ele.
-   */
   recurring_months: z.coerce.number().int().min(1).max(600).nullable().optional(),
   currency: z.string().length(3).optional(),
   owner_user_id: z.string().uuid().nullable().optional(),
-  /**
-   * Dono agente (0070). Exclusivo com owner_user_id — mandar os dois não-nulos
-   * é 422. `owner_kind` NÃO entra aqui:
-   */
   owner_agent_id: z.string().uuid().nullable().optional(),
   expected_close_date: z
     .string()
@@ -215,11 +153,8 @@ export const bulkLeadActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("move"),
     lead_ids: z.array(z.string().uuid()).min(1).max(50),
-    // Sem `position_in_stage`: quem posiciona o lote é o banco
-    // (`fn_mover_leads_em_lote`, migration 0209), porque N cards precisam de N …
     params: z.object({
       stage_id: z.string().uuid(),
-      /** O motivo da perda, quando a etapa de destino é de perda (issue #917): */
       lost_reason: z.string().max(500).optional(),
     }),
   }),

@@ -14,20 +14,18 @@ vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: mocks.warn, error: mocks.error, debug: vi.fn() },
 }));
-// O preparo NUNCA pega o bloqueio da organização: se importar isto, o caso D vê.
 vi.mock("@/lib/prospecting/store", () => ({ withProspectingLock: mocks.withLock }));
 
 import { prepararCandidatos, TETO_PREVIAS_POR_RODADA } from "./preparo";
 
 const ORG = "99999999-9999-4999-8999-999999999999";
-const AGENTE = "55555555-5555-4555-8555-555555555555";
+const AGENT = "55555555-5555-4555-8555-555555555555";
 const C1 = "11111111-1111-4111-8111-111111111111";
 const C2 = "11111111-1111-4111-8111-111111111112";
-/** A busca nova grava as duas chaves (o formulário e o `searchSchema` as preenchem). */
-const BUSCA_NOVA = { niche: "clínica", avaliar_site: true, gerar_previa: true };
-const SEGREDO = "TEXTO-SECRETO-DA-PREVIA";
+const SEARCH_NEW = { niche: "clínica", avaliar_site: true, gerar_previa: true };
+const SECRET = "TEXTO-SECRETO-DA-PREVIA";
 const CONFIG = {
-  agent_id: AGENTE,
+  agent_id: AGENT,
   channel_session_id: "66666666-6666-4666-8666-666666666666",
   pipeline_id: "77777777-7777-4777-8777-777777777777",
   stage_id: "88888888-8888-4888-8888-888888888888",
@@ -38,7 +36,7 @@ const CONFIG = {
   interval_minutes: 15,
   legal_basis_ref: "legítimo interesse, registro 1",
 };
-const SITE_DEFINITIVO = {
+const DEFINITIVE_SITE = {
   ver: 1,
   classe: "site-ok",
   problemas: [],
@@ -68,24 +66,23 @@ function cand(id: string, over: Record<string, unknown> = {}, data: Record<strin
       reviews: 10,
       emails: [],
       socials: [],
-      site: SITE_DEFINITIVO,
+      site: DEFINITIVE_SITE,
       ...data,
     },
     ...over,
   };
 }
 
-type Cenario = {
+type Scenario = {
   trava?: boolean;
   campanhas?: Array<{ id: string; config: unknown; search?: unknown }>;
   candidatos?: Record<string, ReturnType<typeof cand>[]>;
   falhaNaCampanhas?: Error;
   falhaNoUnlock?: Error;
-  /** O agente padrão da organização (campanha sem agente usa a config dele). */
   padrao?: unknown;
 };
 
-function montar(c: Cenario = {}) {
+function mount(c: Scenario = {}) {
   const sqls: Array<{ sql: string; params: unknown[] }> = [];
   const client = {
     query: vi.fn(async (sql: string, params: unknown[] = []) => {
@@ -99,8 +96,8 @@ function montar(c: Cenario = {}) {
       if (sql.includes("from prospecting_campaigns")) {
         if (c.falhaNaCampanhas) throw c.falhaNaCampanhas;
         return {
-          rows: (c.campanhas ?? [{ id: C1, config: CONFIG, search: BUSCA_NOVA }]).map(
-            (x) => ({ search: BUSCA_NOVA, ...x }),
+          rows: (c.campanhas ?? [{ id: C1, config: CONFIG, search: SEARCH_NEW }]).map(
+            (x) => ({ search: SEARCH_NEW, ...x }),
           ),
         };
       }
@@ -118,48 +115,47 @@ function montar(c: Cenario = {}) {
 
 const gravacoes = (sqls: Array<{ sql: string; params: unknown[] }>) =>
   sqls.filter((s) => s.sql.startsWith("update prospecting_candidates"));
-const idsGerados = () => mocks.gerar.mock.calls.map((c) => (c[2] as { id: string }).id);
-const rodar = (pool: unknown, deadline = Date.now() + 60_000) =>
+const generatedIds = () => mocks.gerar.mock.calls.map((c) => (c[2] as { id: string }).id);
+const run = (pool: unknown, deadline = Date.now() + 60_000) =>
   prepararCandidatos(pool as never, {} as never, ORG, "req-1", deadline);
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.enriquecer.mockResolvedValue({ enriquecidos: 0, classes: {} });
-  mocks.gerar.mockImplementation(async (_pool: unknown, _org: string, linha: { id: string }) => ({
+  mocks.gerar.mockImplementation(async (_pool: unknown, _org: string, row: { id: string }) => ({
     ok: true,
-    texto: SEGREDO,
+    texto: SECRET,
     previa: {
-      texto: SEGREDO,
-      baseada_em: `site-ok@${SITE_DEFINITIVO.verificado_em}`,
+      texto: SECRET,
+      baseada_em: `site-ok@${DEFINITIVE_SITE.verificado_em}`,
       gerada_em: "2026-10-16T10:00:00.000Z",
-      agente_id: AGENTE,
+      agente_id: AGENT,
     },
     estrategia: {},
     score: { valor: 50, motivo: "x" },
-    _id: linha.id,
+    _id: row.id,
   }));
 });
 
-describe("B) quem recebe prévia", () => {
-  it("só candidato com veredito definitivo, sem prévia, marcado, na fila, de campanha COM agente", async () => {
-    const previaValida = {
+describe("B) Preview eligibility", () => {
+  it("Requires definitive verdict, no preview, selected queued candidate and campaign WITH agent", async () => {
+    const previewValid = {
       texto: "já tem",
-      baseada_em: `site-ok@${SITE_DEFINITIVO.verificado_em}`,
+      baseada_em: `site-ok@${DEFINITIVE_SITE.verificado_em}`,
       gerada_em: "2026-10-15T00:00:00.000Z",
-      agente_id: AGENTE,
+      agente_id: AGENT,
     };
-    const { pool, sqls } = montar({
+    const { pool, sqls } = mount({
       campanhas: [
-        { id: C1, config: CONFIG, search: BUSCA_NOVA },
-        // Rascunho ainda sem agente: só verifica o site.
+        { id: C1, config: CONFIG, search: SEARCH_NEW },
         { id: C2, config: { instruction: "Oferecer uma avaliação comercial." } },
       ],
       candidatos: {
         [C1]: [
           cand("elegivel"),
-          cand("provisorio", {}, { site: { ...SITE_DEFINITIVO, provisorio: true, tentativas: 1 } }),
+          cand("provisorio", {}, { site: { ...DEFINITIVE_SITE, provisorio: true, tentativas: 1 } }),
           cand("desmarcado", { selected: false }),
-          cand("ja-tem-previa", {}, { previa: previaValida }),
+          cand("ja-tem-previa", {}, { previa: previewValid }),
           cand("ja-abordado", { status: "sent" }),
           cand("sem-veredito", {}, { site: null }),
           cand("sem-site-na-web", {}, { website: null, site: null }),
@@ -167,20 +163,19 @@ describe("B) quem recebe prévia", () => {
         [C2]: [cand("campanha-sem-agente")],
       },
     });
-    const r = await rodar(pool);
-    expect(idsGerados().sort()).toEqual(["elegivel", "sem-site-na-web"]);
+    const r = await run(pool);
+    expect(generatedIds().sort()).toEqual(["elegivel", "sem-site-na-web"]);
     expect(r).toMatchObject({ previas: 2, pulou: false });
     expect(gravacoes(sqls)).toHaveLength(2);
-    // A campanha sem agente AINDA verifica o site (a rede é de todas), mas não lê candidato para prévia.
-    const campanhasVerificadas = mocks.enriquecer.mock.calls.map((c) => c[4]);
-    expect(campanhasVerificadas).toEqual([C1, C2]);
+    const campaignsCheckedItems = mocks.enriquecer.mock.calls.map((c) => c[4]);
+    expect(campaignsCheckedItems).toEqual([C1, C2]);
     expect(
       sqls.some((s) => s.sql.includes("from prospecting_candidates") && s.params[1] === C2),
     ).toBe(false);
   });
 
-  it("campanha SEM agente usa o agente PADRÃO da organização (a prévia sai junto com a avaliação)", async () => {
-    const { pool, sqls } = montar({
+  it("A campaign WITHOUT an agent uses the organization DEFAULT for evaluation and preview", async () => {
+    const { pool, sqls } = mount({
       padrao: CONFIG,
       campanhas: [
         { id: C2, config: { instruction: "busca nova, sem agente" } },
@@ -188,90 +183,86 @@ describe("B) quem recebe prévia", () => {
       ],
       candidatos: { [C2]: [cand("a")], [C1]: [cand("b")] },
     });
-    await rodar(pool);
-    expect(idsGerados().sort()).toEqual(["a", "b"]);
-    // A geração recebe o AGENTE do padrão, com instrução NEUTRA — nunca o roteiro da campanha
-    // antiga (segmento dela) nem a config parcial da campanha nova.
-    for (const chamada of mocks.gerar.mock.calls) {
-      const cfg = (chamada[2] as { config: Record<string, unknown> }).config;
+    await run(pool);
+    expect(generatedIds().sort()).toEqual(["a", "b"]);
+    for (const call of mocks.gerar.mock.calls) {
+      const cfg = (call[2] as { config: Record<string, unknown> }).config;
       expect(cfg.agent_id).toBe(CONFIG.agent_id);
     }
-    // O padrão é lido UMA vez por rodada, não por campanha.
     expect(sqls.filter((s) => s.sql.includes("join ai_agents"))).toHaveLength(1);
-    // O filtro de organização está na consulta do padrão.
     expect(sqls.find((s) => s.sql.includes("join ai_agents"))!.sql).toContain("pc.organization_id = $1");
   });
 
-  it("interruptor 'Gerar a prévia' desligado: sem IA, mas AINDA verifica o site", async () => {
-    const { pool } = montar({
+  it("Disabling preview generation skips AI but STILL checks the site", async () => {
+    const { pool } = mount({
       padrao: CONFIG,
       campanhas: [{ id: C1, config: CONFIG, search: { niche: "clínica", avaliar_site: true, gerar_previa: false } }],
       candidatos: { [C1]: [cand("a")] },
     });
-    await rodar(pool);
+    await run(pool);
     expect(mocks.gerar).not.toHaveBeenCalled();
     expect(mocks.enriquecer).toHaveBeenCalledTimes(1);
   });
 
-  it("interruptor 'Avaliar o site' desligado: nenhuma rede e, sem avaliação, nenhuma prévia", async () => {
-    const { pool } = montar({
+  it("Disabling site evaluation performs no network access or preview generation", async () => {
+    const { pool } = mount({
       padrao: CONFIG,
       campanhas: [{ id: C1, config: CONFIG, search: { niche: "clínica", avaliar_site: false, gerar_previa: true } }],
       candidatos: { [C1]: [cand("a")] },
     });
-    await rodar(pool);
+    await run(pool);
     expect(mocks.enriquecer).not.toHaveBeenCalled();
     expect(mocks.gerar).not.toHaveBeenCalled();
   });
 
-  it("campanha antiga (sem as chaves): verifica o site, mas NÃO gera prévia (doc 163, B)", async () => {
-    const { pool } = montar({
+  it("Legacy campaigns without keys check sites but do NOT generate previews (doc 163, B)", async () => {
+    const { pool } = mount({
       padrao: CONFIG,
       campanhas: [{ id: C1, config: CONFIG, search: { niche: "clínica" } }],
       candidatos: { [C1]: [cand("a")] },
     });
-    await rodar(pool);
+    await run(pool);
     expect(mocks.enriquecer).toHaveBeenCalledTimes(1);
     expect(mocks.gerar).not.toHaveBeenCalled();
   });
 
-  it("busca nova (as duas chaves gravadas) gera a prévia", async () => {
-    const { pool } = montar({
-      campanhas: [{ id: C1, config: CONFIG, search: BUSCA_NOVA }],
+  it("A new search with both saved keys generates previews", async () => {
+    const { pool } = mount({
+      campanhas: [{ id: C1, config: CONFIG, search: SEARCH_NEW }],
       candidatos: { [C1]: [cand("a")] },
     });
-    await rodar(pool);
+    await run(pool);
     expect(mocks.enriquecer).toHaveBeenCalledTimes(1);
-    expect(idsGerados()).toEqual(["a"]);
+    expect(generatedIds()).toEqual(["a"]);
   });
 
-  it("sem agente na campanha e sem padrão: nada é gerado", async () => {
-    const { pool } = montar({
+  it("Without campaign or default agents, generates nothing", async () => {
+    const { pool } = mount({
       campanhas: [{ id: C2, config: { instruction: "busca nova, sem agente" } }],
       candidatos: { [C2]: [cand("a")] },
     });
-    const r = await rodar(pool);
-    expect(idsGerados()).toEqual([]);
+    const r = await run(pool);
+    expect(generatedIds()).toEqual([]);
     expect(r.previas).toBe(0);
   });
 
-  it("lê as campanhas da MAIS NOVA para a mais antiga (a busca nova não espera atrás das velhas)", async () => {
-    const { pool, sqls } = montar({ candidatos: { [C1]: [] } });
-    await rodar(pool);
+  it("Reads NEWEST campaigns first so new searches do not wait behind old campaigns", async () => {
+    const { pool, sqls } = mount({ candidatos: { [C1]: [] } });
+    await run(pool);
     const sql = sqls.find((s) => s.sql.includes("from prospecting_campaigns") && !s.sql.includes("join ai_agents"))!.sql;
     expect(sql).toContain("order by created_at desc");
   });
 
-  it("campanha ARQUIVADA (#4359) fica fora do preparo automático: nada invisível gasta auditoria nem prévia", async () => {
-    const { pool, sqls } = montar({ candidatos: { [C1]: [] } });
-    await rodar(pool);
+  it("ARCHIVED campaigns (#4359) are excluded from automatic preparation and invisible audit/preview costs", async () => {
+    const { pool, sqls } = mount({ candidatos: { [C1]: [] } });
+    await run(pool);
     const sql = sqls.find((s) => s.sql.includes("from prospecting_campaigns") && !s.sql.includes("join ai_agents"))!.sql;
     expect(sql).toContain("arquivada_em");
   });
 
-  it("a seleção de candidatos filtra no SQL o que o TS também recusa (não trava a fila)", async () => {
-    const { pool, sqls } = montar({ candidatos: { [C1]: [] } });
-    await rodar(pool);
+  it("SQL candidate selection matches TypeScript rejection rules to avoid blocking the queue", async () => {
+    const { pool, sqls } = mount({ candidatos: { [C1]: [] } });
+    await run(pool);
     const sql = sqls.find((s) => s.sql.startsWith("select") && s.sql.includes("from prospecting_candidates"))!
       .sql;
     expect(sql).toContain("organization_id=$1");
@@ -282,250 +273,246 @@ describe("B) quem recebe prévia", () => {
     expect(sql).toMatch(/limit \$3/);
   });
 
-  it("o SQL não recusa classe que o TS aceita: `nao-medido` definitivo ganha prévia (#3742)", async () => {
-    // Se o SQL excluísse uma classe que `previaPorGerar` aceita, a tela mostraria
-    // "Gerando prévia…" para sempre e a recarga de 10 s nunca pararia.
-    const { pool, sqls } = montar({ candidatos: { [C1]: [] } });
-    await rodar(pool);
+  it("SQL accepts every TypeScript-eligible class: definitive nao-medido gets a preview (#3742)", async () => {
+    const { pool, sqls } = mount({ candidatos: { [C1]: [] } });
+    await run(pool);
     const sql = sqls.find((s) => s.sql.startsWith("select") && s.sql.includes("from prospecting_candidates"))!
       .sql;
     expect(sql).not.toContain("classe");
   });
 
-  it("grava a prévia pelo merge de uma chave, com organização e campanha", async () => {
-    const { pool, sqls } = montar({ candidatos: { [C1]: [cand("a")] } });
-    await rodar(pool);
+  it("Saves previews through a single-key merge with organization and campaign", async () => {
+    const { pool, sqls } = mount({ candidatos: { [C1]: [cand("a")] } });
+    await run(pool);
     const [g] = gravacoes(sqls);
     expect(g!.params.slice(0, 3)).toEqual([ORG, C1, "a"]);
     expect(g!.sql).toContain("jsonb_build_object('previa'");
   });
 
-  it("devolve as contagens de sites e de prévias", async () => {
+  it("Returns site and preview counts", async () => {
     mocks.enriquecer.mockResolvedValue({ enriquecidos: 4, classes: { "site-ok": 4 } });
-    const { pool } = montar({ candidatos: { [C1]: [cand("a"), cand("b")] } });
-    expect(await rodar(pool)).toEqual({ whatsapp: 0, sites: 4, previas: 2, pulou: false });
+    const { pool } = mount({ candidatos: { [C1]: [cand("a"), cand("b")] } });
+    expect(await run(pool)).toEqual({ whatsapp: 0, sites: 4, previas: 2, pulou: false });
   });
 });
 
-describe("C) teto e prazo", () => {
-  it("com 20 elegíveis gera no máximo TETO_PREVIAS_POR_RODADA (8) por rodada", async () => {
+describe("C) Limits and deadlines", () => {
+  it("With 20 eligible candidates, generates at most TETO_PREVIAS_POR_RODADA (8) per round", async () => {
     expect(TETO_PREVIAS_POR_RODADA).toBe(8);
     const vinte = Array.from({ length: 20 }, (_, i) => cand(`c${i}`));
-    const { pool, sqls } = montar({ candidatos: { [C1]: vinte } });
-    const r = await rodar(pool);
+    const { pool, sqls } = mount({ candidatos: { [C1]: vinte } });
+    const r = await run(pool);
     expect(mocks.gerar).toHaveBeenCalledTimes(8);
     expect(r.previas).toBe(8);
     expect(gravacoes(sqls)).toHaveLength(8);
   });
 
-  it("o teto é da organização na rodada, não de cada campanha", async () => {
-    const cinco = (p: string) => Array.from({ length: 5 }, (_, i) => cand(`${p}${i}`));
-    const { pool } = montar({
+  it("The round limit belongs to the organization, not each campaign", async () => {
+    const five = (p: string) => Array.from({ length: 5 }, (_, i) => cand(`${p}${i}`));
+    const { pool } = mount({
       campanhas: [
         { id: C1, config: CONFIG },
         { id: C2, config: CONFIG },
       ],
-      candidatos: { [C1]: cinco("a"), [C2]: cinco("b") },
+      candidatos: { [C1]: five("a"), [C2]: five("b") },
     });
-    await rodar(pool);
+    await run(pool);
     expect(mocks.gerar).toHaveBeenCalledTimes(8);
   });
 
-  it("no máximo 3 em paralelo", async () => {
+  it("At most 3 in parallel", async () => {
     let voando = 0;
-    let pico = 0;
+    let peak = 0;
     mocks.gerar.mockImplementation(async () => {
       voando++;
-      pico = Math.max(pico, voando);
+      peak = Math.max(peak, voando);
       await new Promise((r) => setTimeout(r, 15));
       voando--;
       return {
         ok: true,
         texto: "x",
-        previa: { texto: "x", baseada_em: "k", gerada_em: "t", agente_id: AGENTE },
+        previa: { texto: "x", baseada_em: "k", gerada_em: "t", agente_id: AGENT },
         estrategia: {},
         score: { valor: 1, motivo: "m" },
       };
     });
-    const { pool } = montar({
+    const { pool } = mount({
       candidatos: { [C1]: Array.from({ length: 8 }, (_, i) => cand(`p${i}`)) },
     });
-    await rodar(pool);
-    expect(pico).toBe(3);
+    await run(pool);
+    expect(peak).toBe(3);
     expect(mocks.gerar).toHaveBeenCalledTimes(8);
   });
 
-  it("prazo vencido: não verifica nem gera", async () => {
-    const { pool } = montar({ candidatos: { [C1]: [cand("a")] } });
-    const r = await rodar(pool, Date.now() - 1);
+  it("Expired deadline performs no checks or generation", async () => {
+    const { pool } = mount({ candidatos: { [C1]: [cand("a")] } });
+    const r = await run(pool, Date.now() - 1);
     expect(mocks.gerar).not.toHaveBeenCalled();
     expect(r.previas).toBe(0);
   });
 
-  it("o prazo estoura no meio: para depois do lote em curso (3), não gera os 8", async () => {
+  it("Deadline expiring mid-round stops after the current batch of 3, not all 8", async () => {
     mocks.gerar.mockImplementation(async () => {
       await new Promise((r) => setTimeout(r, 120));
       return {
         ok: true,
         texto: "x",
-        previa: { texto: "x", baseada_em: "k", gerada_em: "t", agente_id: AGENTE },
+        previa: { texto: "x", baseada_em: "k", gerada_em: "t", agente_id: AGENT },
         estrategia: {},
         score: { valor: 1, motivo: "m" },
       };
     });
-    const { pool } = montar({
+    const { pool } = mount({
       candidatos: { [C1]: Array.from({ length: 10 }, (_, i) => cand(`q${i}`)) },
     });
-    await rodar(pool, Date.now() + 60);
+    await run(pool, Date.now() + 60);
     expect(mocks.gerar).toHaveBeenCalledTimes(3);
   });
 
-  it("a verificação do site respeita o teto de 30 por rodada somando as campanhas", async () => {
+  it("Site checks respect the 30-per-round cap across campaigns", async () => {
     mocks.enriquecer.mockResolvedValueOnce({ enriquecidos: 25, classes: {} });
     mocks.enriquecer.mockResolvedValueOnce({ enriquecidos: 5, classes: {} });
-    const { pool } = montar({
+    const { pool } = mount({
       campanhas: [
         { id: C1, config: CONFIG },
         { id: C2, config: CONFIG },
         { id: "11111111-1111-4111-8111-111111111113", config: CONFIG },
       ],
     });
-    await rodar(pool);
-    // 2ª campanha só recebe o que sobrou (5); a 3ª nem é chamada (30 batidos).
+    await run(pool);
     expect(mocks.enriquecer).toHaveBeenCalledTimes(2);
     expect(mocks.enriquecer.mock.calls[0]![5]).toBe(30);
     expect(mocks.enriquecer.mock.calls[1]![5]).toBe(5);
   });
 });
 
-describe("D) bloqueio próprio, nunca o da organização", () => {
-  it("não conseguiu o bloqueio: pulou, sem consulta de trabalho e sem chamar o modelo", async () => {
-    const { pool, client } = montar({ trava: false, candidatos: { [C1]: [cand("a")] } });
-    const r = await rodar(pool);
+describe("D) Dedicated lock, never the organization lock", () => {
+  it("Unavailable lock skips without work queries or model calls", async () => {
+    const { pool, client } = mount({ trava: false, candidatos: { [C1]: [cand("a")] } });
+    const r = await run(pool);
     expect(r).toEqual({ whatsapp: 0, sites: 0, previas: 0, pulou: true });
     expect(client.query).toHaveBeenCalledTimes(1);
     expect(String(client.query.mock.calls[0]![0])).toContain("pg_try_advisory_lock");
     expect(mocks.gerar).not.toHaveBeenCalled();
     expect(mocks.enriquecer).not.toHaveBeenCalled();
     expect(pool.query).not.toHaveBeenCalled();
-    // Sem bloqueio não há o que soltar; a conexão volta ao pool.
     expect(client.release).toHaveBeenCalledTimes(1);
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("a chave é DIFERENTE da do withProspectingLock (`prospecting:<org>`)", async () => {
-    const { pool, client } = montar();
-    await rodar(pool);
-    const tentativa = client.query.mock.calls.find((c) => String(c[0]).includes("pg_try_advisory_lock"))!;
-    expect(tentativa[1]).toEqual([`prospecting:${ORG}:preparo`]);
-    expect(tentativa[1]).not.toEqual([`prospecting:${ORG}`]);
+  it("The key DIFFERS from withProspectingLock's prospecting organization key", async () => {
+    const { pool, client } = mount();
+    await run(pool);
+    const attempt = client.query.mock.calls.find((c) => String(c[0]).includes("pg_try_advisory_lock"))!;
+    expect(attempt[1]).toEqual([`prospecting:${ORG}:preparo`]);
+    expect(attempt[1]).not.toEqual([`prospecting:${ORG}`]);
   });
 
-  it("nunca chama withProspectingLock", async () => {
-    const { pool } = montar({ candidatos: { [C1]: [cand("a")] } });
-    await rodar(pool);
+  it("Never calls withProspectingLock", async () => {
+    const { pool } = mount({ candidatos: { [C1]: [cand("a")] } });
+    await run(pool);
     expect(mocks.withLock).not.toHaveBeenCalled();
   });
 
-  it("solta o bloqueio (mesma chave) e devolve a conexão no caminho feliz", async () => {
-    const { pool, client } = montar();
-    await rodar(pool);
-    const solta = client.query.mock.calls.find((c) => String(c[0]).includes("pg_advisory_unlock"));
-    expect(solta?.[1]).toEqual([`prospecting:${ORG}:preparo`]);
+  it("Releases the same lock and connection on success", async () => {
+    const { pool, client } = mount();
+    await run(pool);
+    const loose = client.query.mock.calls.find((c) => String(c[0]).includes("pg_advisory_unlock"));
+    expect(loose?.[1]).toEqual([`prospecting:${ORG}:preparo`]);
     expect(client.release).toHaveBeenCalledTimes(1);
     expect(client.release).toHaveBeenCalledWith(undefined);
   });
 
-  it("solta o bloqueio mesmo se o trabalho lançar — e a rodada não derruba o chamador", async () => {
+  it("Releases the lock even when work throws without crashing the caller", async () => {
     mocks.enriquecer.mockRejectedValue(new Error("rede caiu"));
-    const { pool, client } = montar({ candidatos: { [C1]: [cand("a")] } });
-    const r = await rodar(pool);
+    const { pool, client } = mount({ candidatos: { [C1]: [cand("a")] } });
+    const r = await run(pool);
     expect(r.pulou).toBe(false);
-    const solta = client.query.mock.calls.find((c) => String(c[0]).includes("pg_advisory_unlock"));
-    expect(solta).toBeTruthy();
+    const loose = client.query.mock.calls.find((c) => String(c[0]).includes("pg_advisory_unlock"));
+    expect(loose).toBeTruthy();
     expect(client.release).toHaveBeenCalledTimes(1);
     expect(mocks.error).toHaveBeenCalled();
   });
 
-  it("falha de consulta no meio do trabalho também solta o bloqueio", async () => {
-    const { pool, client } = montar({ falhaNaCampanhas: new Error("banco fora") });
-    await expect(rodar(pool)).resolves.toMatchObject({ pulou: false, previas: 0 });
+  it("A mid-work query failure also releases the lock", async () => {
+    const { pool, client } = mount({ falhaNaCampanhas: new Error("banco fora") });
+    await expect(run(pool)).resolves.toMatchObject({ pulou: false, previas: 0 });
     expect(
       client.query.mock.calls.some((c) => String(c[0]).includes("pg_advisory_unlock")),
     ).toBe(true);
     expect(client.release).toHaveBeenCalledTimes(1);
   });
 
-  it("se o unlock falhar, a conexão é descartada (release com erro), não reemprestada", async () => {
-    const { pool, client } = montar({ falhaNoUnlock: new Error("unlock falhou") });
-    await rodar(pool);
+  it("Failed unlock discards the connection through error release instead of reusing it", async () => {
+    const { pool, client } = mount({ falhaNoUnlock: new Error("unlock falhou") });
+    await run(pool);
     expect(client.release).toHaveBeenCalledTimes(1);
     expect(client.release.mock.calls[0]![0]).toBeInstanceOf(Error);
   });
 });
 
-describe("E) falha da IA em um candidato", () => {
-  it("não impede os outros, não repete o mesmo na rodada e o log não leva o texto", async () => {
-    mocks.gerar.mockImplementation(async (_p: unknown, _o: string, linha: { id: string }) => {
-      if (linha.id === "ruim-throw") throw new Error("gateway 500");
-      if (linha.id === "ruim-vazio") return { ok: false, motivo: "ia_falhou", detalhe: "vazio" };
+describe("E) AI failure for one candidate", () => {
+  it("Does not block others or repeat the candidate within the round; logs omit text", async () => {
+    mocks.gerar.mockImplementation(async (_p: unknown, _o: string, rowLocal: { id: string }) => {
+      if (rowLocal.id === "ruim-throw") throw new Error("gateway 500");
+      if (rowLocal.id === "ruim-vazio") return { ok: false, motivo: "ia_falhou", detalhe: "vazio" };
       return {
         ok: true,
-        texto: SEGREDO,
-        previa: { texto: SEGREDO, baseada_em: "k", gerada_em: "t", agente_id: AGENTE },
+        texto: SECRET,
+        previa: { texto: SECRET, baseada_em: "k", gerada_em: "t", agente_id: AGENT },
         estrategia: {},
         score: { valor: 1, motivo: "m" },
       };
     });
-    const { pool, sqls } = montar({
+    const { pool, sqls } = mount({
       candidatos: {
         [C1]: [cand("ok-1"), cand("ruim-throw"), cand("ruim-vazio"), cand("ok-2")],
       },
     });
-    const r = await rodar(pool);
+    const r = await run(pool);
     expect(r.previas).toBe(2);
     expect(gravacoes(sqls).map((g) => g.params[2]).sort()).toEqual(["ok-1", "ok-2"]);
-    const ids = idsGerados();
+    const ids = generatedIds();
     expect(new Set(ids).size).toBe(ids.length);
     expect(mocks.warn).toHaveBeenCalled();
-    expect(JSON.stringify(mocks.warn.mock.calls)).not.toContain(SEGREDO);
-    expect(JSON.stringify(mocks.error.mock.calls)).not.toContain(SEGREDO);
+    expect(JSON.stringify(mocks.warn.mock.calls)).not.toContain(SECRET);
+    expect(JSON.stringify(mocks.error.mock.calls)).not.toContain(SECRET);
   });
 
-  it("três falhas na rodada interrompem a geração (evita laço de custo a cada minuto)", async () => {
+  it("Three round failures stop generation to avoid a per-minute cost loop", async () => {
     mocks.gerar.mockRejectedValue(new Error("gateway fora"));
-    const { pool } = montar({
+    const { pool } = mount({
       candidatos: { [C1]: Array.from({ length: 8 }, (_, i) => cand(`f${i}`)) },
     });
-    const r = await rodar(pool);
+    const r = await run(pool);
     expect(mocks.gerar).toHaveBeenCalledTimes(3);
     expect(r.previas).toBe(0);
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("falha ao gravar uma prévia não derruba as outras", async () => {
-    const { pool, client } = montar({ candidatos: { [C1]: [cand("a"), cand("b")] } });
+  it("Failed preview writes do not abort other previews", async () => {
+    const { pool, client } = mount({ candidatos: { [C1]: [cand("a"), cand("b")] } });
     const original = client.query.getMockImplementation()!;
     client.query.mockImplementation(async (sql: string, params?: unknown[]) => {
       if (sql.startsWith("update prospecting_candidates") && params?.[2] === "a")
         throw new Error("gravação falhou");
       return original(sql, params);
     });
-    const r = await rodar(pool);
+    const r = await run(pool);
     expect(r.previas).toBe(1);
   });
 });
 
-describe("F) auditoria prospecting.previews_generated", () => {
-  it("uma vez por rodada, quando houve efeito, sem o texto", async () => {
-    const { pool } = montar({
+describe("F) prospecting.previews_generated audit", () => {
+  it("Audits once per effective round without text", async () => {
+    const { pool } = mount({
       campanhas: [
         { id: C1, config: CONFIG },
         { id: C2, config: CONFIG },
       ],
       candidatos: { [C1]: [cand("a"), cand("b")], [C2]: [cand("c")] },
     });
-    await rodar(pool);
+    await run(pool);
     expect(mocks.audit).toHaveBeenCalledTimes(1);
     const arg = mocks.audit.mock.calls[0]![0] as {
       action: string;
@@ -539,57 +526,57 @@ describe("F) auditoria prospecting.previews_generated", () => {
       campaign_ids: [C1, C2],
       por_campanha: { [C1]: 2, [C2]: 1 },
     });
-    expect(JSON.stringify(arg)).not.toContain(SEGREDO);
+    expect(JSON.stringify(arg)).not.toContain(SECRET);
   });
 
-  it("rodada sem prévia gerada não audita", async () => {
-    const { pool } = montar({ candidatos: { [C1]: [] } });
-    await rodar(pool);
+  it("A round generating no previews does not audit", async () => {
+    const { pool } = mount({ candidatos: { [C1]: [] } });
+    await run(pool);
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("rodada que pulou (outro tick preparando) não audita", async () => {
-    const { pool } = montar({ trava: false });
-    await rodar(pool);
+  it("A skipped round because another tick is preparing does not audit", async () => {
+    const { pool } = mount({ trava: false });
+    await run(pool);
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 });
 
-describe("Passo 0 — o WhatsApp vem antes do site e da prévia (whatsapp.ts)", () => {
-  const rodarCom = (pool: unknown, consultaWhatsapp: unknown, ligado = true) =>
+describe("Step 0 — WhatsApp precedes site and preview (whatsapp.ts)", () => {
+  const runWith = (pool: unknown, queryWhatsapp: unknown, enabled = true) =>
     prepararCandidatos(pool as never, {} as never, ORG, "req-1", Date.now() + 60_000, {
-      conferirWhatsapp: async () => ligado,
-      consultaWhatsapp: consultaWhatsapp as never,
+      conferirWhatsapp: async () => enabled,
+      consultaWhatsapp: queryWhatsapp as never,
       dormir: async () => {},
     });
 
-  it("módulo conferir_whatsapp desligado (o padrão): nenhuma consulta sai, e o preparo segue igual", async () => {
-    const { pool, sqls } = montar({ candidatos: { [C1]: [cand("w1", { phone: "+5511987650001" })] } });
-    const consulta = vi.fn(async () => async () => true);
-    const r = await rodarCom(pool, consulta, false);
-    expect(consulta).not.toHaveBeenCalled();
+  it("Disabled conferir_whatsapp module performs no queries and preserves preparation", async () => {
+    const { pool, sqls } = mount({ candidatos: { [C1]: [cand("w1", { phone: "+5511987650001" })] } });
+    const queryLocal = vi.fn(async () => async () => true);
+    const r = await runWith(pool, queryLocal, false);
+    expect(queryLocal).not.toHaveBeenCalled();
     expect(r.whatsapp).toBe(0);
     expect(sqls.some((s) => s.sql.includes("'whatsapp'"))).toBe(false);
     expect(r.previas).toBe(1);
   });
 
-  it("confere pela conexão DA CAMPANHA, grava o veredito e só depois verifica sites", async () => {
-    const { pool, sqls } = montar({
+  it("Checks through the CAMPAIGN connection, saves verdicts, then checks sites", async () => {
+    const { pool, sqls } = mount({
       candidatos: { [C1]: [cand("w1", { phone: "+5511987650001" }), cand("w2", { phone: "+551130000002" })] },
     });
-    const ordem: string[] = [];
-    const consulta = vi.fn(async (_db: unknown, _org: string, canal: string | null) => {
-      ordem.push(`consulta:${canal}`);
+    const order: string[] = [];
+    const queryLocal2 = vi.fn(async (_db: unknown, _org: string, channel: string | null) => {
+      order.push(`consulta:${channel}`);
       return async (tel: string) => tel.startsWith("+55119");
     });
     mocks.enriquecer.mockImplementation(async () => {
-      ordem.push("sites");
+      order.push("sites");
       return { enriquecidos: 0, classes: {} };
     });
-    const r = await rodarCom(pool, consulta);
+    const r = await runWith(pool, queryLocal2);
     expect(r.whatsapp).toBe(2);
-    expect(ordem[0]).toBe(`consulta:${CONFIG.channel_session_id}`);
-    expect(ordem.indexOf("sites")).toBeGreaterThan(0);
+    expect(order[0]).toBe(`consulta:${CONFIG.channel_session_id}`);
+    expect(order.indexOf("sites")).toBeGreaterThan(0);
     const wa = sqls.filter((s) => s.sql.startsWith("update prospecting_candidates") && s.sql.includes("'whatsapp'"));
     expect(wa.map((s) => [s.params[1], s.params[3]])).toEqual([
       ["w1", true],
@@ -597,9 +584,9 @@ describe("Passo 0 — o WhatsApp vem antes do site e da prévia (whatsapp.ts)", 
     ]);
   });
 
-  it("sem conexão capaz de conferir (consulta nula), nada é conferido e o preparo segue igual", async () => {
-    const { pool, sqls } = montar({ candidatos: { [C1]: [cand("w1", { phone: "+5511987650001" })] } });
-    const r = await rodarCom(pool, async () => null);
+  it("Without a capable connection, performs no checks and preserves preparation", async () => {
+    const { pool, sqls } = mount({ candidatos: { [C1]: [cand("w1", { phone: "+5511987650001" })] } });
+    const r = await runWith(pool, async () => null);
     expect(r.whatsapp).toBe(0);
     expect(sqls.some((s) => s.sql.includes("'whatsapp'"))).toBe(false);
     expect(r.previas).toBe(1);

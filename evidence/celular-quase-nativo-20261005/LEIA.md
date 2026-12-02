@@ -1,105 +1,105 @@
-# Celular quase nativo — evidência de 05/10/2026
+# Almost native cell phone — evidence from 10/05/2026
 
-Prova pela tela (DoD 12) da entrega que implementou os princípios de
+Proof on screen (DoD 12) of delivery that implemented the principles of
 [`docs/design-system/screen-flow/07-responsive-strategy.md`](../../docs/design-system/screen-flow/07-responsive-strategy.md)
-e a linguagem de movimento de
+and the movement language of
 [`docs/design-system/07-motion-language.md`](../../docs/design-system/07-motion-language.md).
 
-Capturas dirigidas por browser (Chromium, `hasTouch`, `isMobile`), com login de
-conta real **e a verificação em duas etapas concluída**, no build de produção
-(`next build` + `next start`). A cerca que impede a regressão é
+Browser-directed captures (Chromium, `hasTouch`, `isMobile`), with user login
+real account **and 2-step verification completed**, in production build
+(`next build` + `next start`). The fence that prevents regression is
 [`tests/e2e/celular-cabe-na-tela.spec.ts`](../../tests/e2e/celular-cabe-na-tela.spec.ts).
 
-## ⚠️ Duas correções de método, antes dos números
+## ⚠️ Two method corrections, before numbers
 
-**A primeira rodada mediu tela VAZIA, e por um tempo eu reportei aquilo.** A
-conta de teste tem verificação em duas etapas. Parando em `/login/mfa`, a sessão
-fica meio autenticada: a casca desenha (barra de cima, barra de abas, título) e
-toda busca de dado volta 403. As telas pareciam carregadas e estavam ocas — o
-painel "sem controles curtos" não tinha controle nenhum, e a contagem saía
-subestimada em toda tela que depende de lista. Os números abaixo são de uma
-sessão completa; o console fecha em **zero erros**.
+**The first round measured EMPTY screen, and for a while I reported that.**
+Test account has two-step verification. Stopping at `/login/mfa`, the session
+is somewhat authenticated: the shell draws (top bar, tab bar, title) and
+every data search returns 403. The screens seemed loaded and were empty — the
+panel "without short controls" had no control at all, and the count came out
+underestimated on every list-dependent screen. The numbers below are from a
+full session; the console closes with **zero errors**.
 
-**A régua passou de CAIXA para ALCANCE.** `getBoundingClientRect()` mede a caixa
-do elemento, e onde a área de toque foi expandida por pseudo-elemento
-(`.ds-alvo-44`) a caixa continua pequena enquanto o dedo alcança 44px. O teste
-honesto é `document.elementFromPoint` a 21px do centro, nas quatro direções: ele
-responde pela árvore real, pseudo-elemento incluso. Uma primeira versão aceitava
-o ponto caindo no elemento PAI e produziu dois falsos passes — tocar a fila de
-abas não aciona a aba. Só o próprio elemento ou um descendente contam.
+**The ruler changed from BOX to RANGE.** `getBoundingClientRect()` measures the box
+of the element, and where the touch area has been expanded by pseudo-element
+(`.ds-alvo-44`) the box remains small while the finger reaches 44px. The test
+honest is `document.elementFromPoint` at 21px from the center, in four directions: it
+responds for the real tree, pseudo-element included. A first version accepted
+the point falling on the PAI element and produced two false passes — touching the queue
+tabs does not activate the tab. Only the element itself or a descendant counts.
 
-## Estouro horizontal
+## Horizontal burst
 
-**Zero** em todas as combinações medidas — 4 superfícies × 2 larguras, mais 10
-telas internas em 360px (contatos, conexões, equipe, configurações, agentes,
-atividades, respostas rápidas, tarefas, auditoria, comandas).
+**Zero** in all measured combinations — 4 surfaces × 2 widths, plus 10
+internal screens in 360px (contacts, connections, team, settings, agents,
+activities, quick responses, tasks, audit, commands).
 
-Medido com `document.body.scrollWidth - document.documentElement.clientWidth` —
-**nunca** `documentElement.scrollWidth`, que o `overflow-x: clip` de `html`/`body`
-grampeia no `clientWidth` e faz a conta dar zero com um filho de 3000px. Neste
-produto um estouro não produz barra de rolagem: o conteúdo some pela direita.
+Measured with `document.body.scrollWidth - document.documentElement.clientWidth` —
+**never** `documentElement.scrollWidth`, than the `overflow-x: clip` of `html`/`body`
+staple it to `clientWidth` and make the count zero with a child of 3000px. In this
+product an overflow does not produce a scroll bar: the content disappears to the right.
 
-> **⚠️ Correção de 2026-10-23: o "zero" acima foi medido com uma régua cega.**
-> O `<main>` da casca (`app/app/_components/AppShell.tsx`) tem `overflow-auto`.
-> O que passa da largura rola DENTRO dele, e o `body` fica da largura da janela.
-> Então `body.scrollWidth - clientWidth` dá zero mesmo quando a tela estoura, e
-> as combinações deste parágrafo não provam que nada estourava dentro do
-> conteúdo. A régua da cerca passou a ser
+> **⚠️ Correction 2026-10-23: The "zero" above was measured with a blunt ruler.**
+> The `<main>` of the shell (`app/app/_components/AppShell.tsx`) has `overflow-auto`.
+> Whatever goes beyond the width rolls INSIDE it, and `body` stays across the width of the window.
+> So `body.scrollWidth - clientWidth` gives zero even when the screen bursts, and
+> the combinations in this paragraph do not prove that nothing exploded inside the
+> content. The fence ruler became
 > `Math.max(body.scrollWidth - clientWidth, main.scrollWidth - main.clientWidth)`
-> (`tests/e2e/celular-cabe-na-tela.spec.ts`, ADR-0006 F4). O achado que a
-> leitura do código prevê, e que o CI confirma ou desmente, é a Previsão de
-> `/app/metrics`: uma tabela crua de cinco colunas que passa da tela de 390px.
-> O número que vale é o do run do CI com a régua nova, não o deste parágrafo.
+> (`tests/e2e/celular-cabe-na-tela.spec.ts`, ADR-0006 F4). The finding that the
+> reading the code predicts, and which the IC confirms or denies, is the Prediction of
+> `/app/metrics`: A raw five-column table that spans the 390px screen.
+> The number that counts is the one from the IC run with the new ruler, not the one in this paragraph.
 
-## Alvos de toque — 44px (Apple HIG, princípio 4 da estratégia)
+## Touch Targets — 44px (Apple HIG, Strategy Principle 4)
 
-As quatro superfícies de celular, em 360px, sessão completa:
+The four cell phone surfaces, in 360px, full session:
 
-| superfície | antes             | depois |
+| surface | before | after |
 | ---------- | ----------------- | ------ |
-| Inbox      | 12                | 2      |
-| Funis      | 4                 | 2      |
-| Agenda     | 43                | 31     |
-| Painel     | — (não carregava) | **0**  |
+| Inbox | 12 | 2 |
+| Funnels | 4 | 2 |
+| Agenda | 43 | 31 |
+| Panel | — (not carrying) | **0** |
 
-E as dez telas internas, antes e depois dos quatro primitivos:
+And the ten internal screens, before and after the four primitives:
 
-| tela              | antes | depois |
+| screen | before | after |
 | ----------------- | ----- | ------ |
-| Conexões          | 7     | **1**  |
-| Equipe            | 2     | **0**  |
+| Connections | 7 | **1** |
+| Team | 2 | **0** |
 | Atividades        | 3     | **0**  |
 | Auditoria         | 4     | **0**  |
 | Contatos          | 2     | **0**  |
 | Agentes           | 5     | 3      |
 | Tarefas           | 5     | 0      |
-| Respostas rápidas | 0     | **0**  |
+| Quick responses | 0 | **0** |
 | Comandas          | 0     | **0**  |
 
-O que sobra é deliberado e está escrito no código:
+What remains is deliberate and is written in the code:
 
-- **Agenda (31)** — as células de meia hora da grade (`230×24`). A densidade é
-  decisão registrada em `components/agenda/GradeDaAgenda.tsx`: "sete colunas em
-  360px dão ~44px cada, e a célula de meia hora vira um alvo de ~44x24".
-- **Funis (2)** — links de TEXTO dentro de lista (`246×21`, `151×14`). A régua de
-  44px é para controle, não para texto.
-- **Inbox (2)** — `Fila` (`35×44`) e o caret de próxima aba (`16×44`). Os dois já
-  têm os 44px de ALTURA; falta largura, e em controle adjacente numa fila o erro
-  recuperável é acertar o vizinho.
+- **Schedule (31)** — the half-hour cells of the grid (`230×24`). The density is
+decision recorded in `components/agenda/GradeDaAgenda.tsx`: "seven columns in
+360px gives ~44px each, and the half hour cell becomes a ~44x24" target.
+- **Funnels (2)** — TEXT links within the list (`246×21`, `151×14`). The ruler of
+44px is for control, not text.
+- **Inbox (2)** — `Fila` (`35×44`) and the next tab caret (`16×44`). The two already
+are 44px HEIGHT; lack of width, and in adjacent control in a queue the error
+recoverable is to hit your neighbor.
 
 ## As telas
 
-### 360px — o piso da faixa `mobile` declarada na estratégia (360–767)
+### 360px — the floor of the `mobile` range declared in the strategy (360–767)
 
-![Inbox em 360px: busca e chips com 44px, fila de abas rolável com indicador, e a barra de abas no rodapé com "Inbox" aceso](evidence/celular-quase-nativo-20261005/360-inbox.png)
+![Inbox in 360px: search and chips with 44px, scrollable tab row with indicator, and the tab bar in the footer with "Inbox" lit](evidence/celular-quase-nativo-20261005/360-inbox.png)
 
-![Funis em 360px: a barra de abas do rodapé com "Funis" aceso e ícone preenchido, conteúdo terminando acima dela](evidence/celular-quase-nativo-20261005/360-funis.png)
+![Funnels in 360px: the footer tab bar with "Funnels" lit and filled icon, content ending above it](evidence/celular-quase-nativo-20261005/360-funis.png)
 
-![Agenda em 360px: cartão do Google empilhado, data em duas linhas sem corte, avatares separados, abas do histórico em uma linha, e o aviso no rodapé em vez de cobrir a barra de cima](evidence/celular-quase-nativo-20261005/360-agenda.png)
+![Agenda in 360px: Google card stacked, date in two uncut lines, separate avatars, history tabs in one line, and the notice in the footer instead of covering the top bar](evidence/celular-quase-nativo-20261005/360-agenda.png)
 
-![Painel em 360px: o estado de erro com ícone, explicação e "Tentar de novo", no lugar da frase vermelha solta](evidence/celular-quase-nativo-20261005/360-painel.png)
+![Panel in 360px: the error state with icon, explanation and "Try again", instead of the loose red phrase](evidence/celular-quase-nativo-20261005/360-painel.png)
 
-### 390px — iPhone 12/13/14, a largura que as outras ~20 specs do repo usam
+### 390px — iPhone 12/13/14, the width that the other ~20 specs in the repo use
 
 ![Inbox em 390px](evidence/celular-quase-nativo-20261005/390-inbox.png)
 
@@ -107,45 +107,45 @@ O que sobra é deliberado e está escrito no código:
 
 ![Agenda em 390px](evidence/celular-quase-nativo-20261005/390-agenda.png)
 
-![Painel em 390px](evidence/celular-quase-nativo-20261005/390-painel.png)
+![Panel at 390px](evidence/celular-quase-nativo-20261005/390-painel.png)
 
-## O contrato do rodapé, medido na tela
+## The footer contract, measured on the screen
 
-A barra de abas é peça fixa e declara o que ocupa
-(`lib/ui/rodape-ocupado.tsx`). Medido no browser, em 390px:
+The tab bar is a fixed part and declares what it occupies
+(`lib/ui/rodape-ocupado.tsx`). Measured in the browser, at 390px:
 
 ```
 altura 54px · folga até o fundo 0px · 5 vagas
 --rodape-ocupado: 54px · padding-bottom do <main>: 54px
 ```
 
-Os dois últimos números batendo são o laço fechado: a peça declarou, a casca
-descontou. Sem isso, o fim de toda lista ficaria por baixo das abas — o defeito
-da issue #1305 numa peça nova.
+The last two beating numbers are the closed loop: the piece stated, the shell
+discounted. Without this, the end of every list would be under the flaps — the defect
+from issue #1305 on a new piece.
 
-No desktop a barra continua no DOM (quem a esconde é `md:hidden`) e a reserva
-volta a **zero**, porque ela declara `altura: 0` e deixa a medição decidir —
-`getBoundingClientRect()` devolve zero para elemento escondido. Com um piso de
-56px ali, o `<main>` do laptop perderia 56px por uma barra que não aparece, e o
-Inbox e o quadro do funil encolheriam junto.
+On the desktop, the bar remains in the DOM (the person hiding it is `md:hidden`) and the reservation
+returns to **zero**, because it declares `altura: 0` and lets the measurement decide —
+`getBoundingClientRect()` returns zero for hidden element. With a floor of
+56px there, the laptop's `<main>` would lose 56px due to a bar that doesn't appear, and the
+Inbox and pipeline frame would shrink together.
 
-## Dois achados que a medição por alcance entregou
+## Two findings that range measurement delivered
 
-**O alvo expandido por pseudo-elemento não basta se o vizinho o cobre.** Os cinco
-avatares do filtro de pessoas da agenda mediam 32px e se sobrepunham. Expandir a
-área de toque não resolveu: medido por `elementFromPoint`, o ponto a 21px à
-direita do centro caía no botão do VIZINHO. O passo entre centros era 38px, e
-alvos de 44px nessa distância se invadem. Com `gap-3` o passo fecha em 44 e cada
-avatar responde pelo próprio espaço.
+**The target expanded by pseudo-element is not enough if the neighbor covers it.** The five
+Agenda people filter avatars measured 32px and overlapped. Expand to
+touch area did not resolve: measured by `elementFromPoint`, the point at 21px to
+right of center fell on the NEIGHBOR button. The pitch between centers was 38px, and
+44px targets at this distance invade. With `gap-3` the step closes at 44 and each
+avatar responds for its own space.
 
-**Alvo de toque pode estragar leitura.** Subir as abas do histórico da agenda
-para 44px as fez quebrar em três linhas rasgadas dentro do `flex-wrap` do pai —
-o dedo melhorou e o olho piorou. A correção foi trocar a quebra por rolagem
-horizontal, o mesmo desenho que `components/ui/tabs.tsx` já usava.
+**Tap target may ruin reading.** Move up calendar history tabs
+to 44px made them break into three torn lines inside the parent's `flex-wrap` —
+the finger got better and the eye got worse. The fix was to change the break to scroll
+horizontal, the same design that `components/ui/tabs.tsx` already used.
 
-## O que esta evidência NÃO prova
+## What this evidence does NOT prove
 
-Movimento. As animações dos sobrepostos (gaveta, modal, menu, seletor, dica) são
-transições, e captura estática não as mostra. O que a captura mostra é o estado
-estável depois delas, que é o que a spec mede, de propósito: medir no meio de uma
-transição dá falso vermelho hoje e falso verde amanhã.
+Movement. The animations of the overlays (drawer, modal, menu, selector, tip) are
+transitions, and static capture doesn't show them. What the capture shows is the state
+stable after them, which is what the spec measures, on purpose: measuring in the middle of a
+transition gives false red today and false green tomorrow.

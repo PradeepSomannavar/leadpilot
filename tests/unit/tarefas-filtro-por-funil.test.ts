@@ -14,9 +14,9 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const ANA = "11111111-1111-4111-8111-111111111111";
-const FUNIL = "77777777-7777-4777-8777-777777777777";
+const PIPELINE = "77777777-7777-4777-8777-777777777777";
 
-function sessao(papel: Role = "agent") {
+function session(role: Role = "agent") {
   const user: AuthUser = {
     id: ANA,
     email: "ana@example.com",
@@ -24,80 +24,80 @@ function sessao(papel: Role = "agent") {
     avatar_url: null,
     is_platform_admin: false,
     idioma: "en" as const,
-    organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
+    organizations: [{ organization_id: ORG, organization_name: "Org", role: role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
-    ROLE_RANK[papel] >= ROLE_RANK[min]
-      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: papel } }
+    ROLE_RANK[role] >= ROLE_RANK[min]
+      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: role } }
       : { ok: false, response: fail("forbidden_role", `Requer role >= ${min}.`, 403, {}) },
   );
 }
 
-/** Dublê do PostgREST que ANOTA o `select` pedido e os filtros aplicados. */
-function fazerSupabase() {
-  const filtros: Array<[string, string, unknown]> = [];
+
+function doSupabase() {
+  const filters: Array<[string, string, unknown]> = [];
   const selects: string[] = [];
   const elo: Record<string, unknown> = {};
   for (const metodo of ["order", "limit", "in", "gte", "lte"]) elo[metodo] = () => elo;
-  elo.select = (colunas: string) => (selects.push(colunas), elo);
-  elo.eq = (coluna: string, valor: unknown) => (filtros.push(["eq", coluna, valor]), elo);
-  elo.is = (coluna: string, valor: unknown) => (filtros.push(["is", coluna, valor]), elo);
-  elo.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(res);
+  elo.select = (columns: string) => (selects.push(columns), elo);
+  elo.eq = (column: string, value: unknown) => (filters.push(["eq", column, value]), elo);
+  elo.is = (column: string, value: unknown) => (filters.push(["is", column, value]), elo);
+  elo.then = (response: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(response);
   vi.mocked(createClient).mockResolvedValue({ from: () => elo } as never);
-  return { filtros, selects };
+  return { filtros: filters, selects };
 }
 
-async function listar(qs: string) {
+async function list(qs: string) {
   const { GET } = await import("@/app/api/v1/tasks/route");
   return GET(new NextRequest(`http://localhost/api/v1/tasks${qs}`));
 }
 
 describe("GET /api/v1/tasks?pipeline_id=", () => {
-  it("⭐ filtra pelo funil do NEGÓCIO da tarefa, e o join no negócio vira obrigatório", async () => {
-    sessao();
-    const { filtros, selects } = fazerSupabase();
-    const res = await listar(`?aberto=true&pipeline_id=${FUNIL}`);
-    expect(res.status).toBe(200);
-    expect(filtros).toContainEqual(["eq", "lead.pipeline_id", FUNIL]);
+  it("⭐ filters by the BUSINESS funnel of the task, and joining the business becomes mandatory", async () => {
+    session();
+    const { filtros: filters, selects } = doSupabase();
+    const response = await list(`?aberto=true&pipeline_id=${PIPELINE}`);
+    expect(response.status).toBe(200);
+    expect(filters).toContainEqual(["eq", "lead.pipeline_id", PIPELINE]);
     expect(selects[0]).toContain("lead:crm_leads!inner(");
   });
 
-  it("sem o parâmetro, a consulta é a de antes: join comum (tarefa solta continua na lista) e sem filtro de funil", async () => {
-    sessao();
-    const { filtros, selects } = fazerSupabase();
-    await listar("?aberto=true");
+  it("without the parameter, the query is as before: common join (loose task remains in the list) and without funnel filter", async () => {
+    session();
+    const { filtros: filters, selects } = doSupabase();
+    await list("?aberto=true");
     expect(selects[0]).toContain("lead:crm_leads(");
     expect(selects[0]).not.toContain("!inner");
-    expect(filtros.filter(([, coluna]) => coluna === "lead.pipeline_id")).toEqual([]);
-    // e a organização continua no filtro, como sempre
-    expect(filtros).toContainEqual(["eq", "organization_id", ORG]);
+    expect(filters.filter(([, column]) => column === "lead.pipeline_id")).toEqual([]);
+
+    expect(filters).toContainEqual(["eq", "organization_id", ORG]);
   });
 
-  it("combina com o responsável: os dois filtros entram na mesma consulta", async () => {
-    sessao();
-    const { filtros } = fazerSupabase();
-    await listar(`?assigned_to=me&pipeline_id=${FUNIL}`);
-    expect(filtros).toContainEqual(["eq", "assigned_to", ANA]);
-    expect(filtros).toContainEqual(["eq", "lead.pipeline_id", FUNIL]);
+  it("matches the person responsible: both filters enter the same query", async () => {
+    session();
+    const { filtros: filters } = doSupabase();
+    await list(`?assigned_to=me&pipeline_id=${PIPELINE}`);
+    expect(filters).toContainEqual(["eq", "assigned_to", ANA]);
+    expect(filters).toContainEqual(["eq", "lead.pipeline_id", PIPELINE]);
   });
 
-  it("valor que não é id é recusado (422), não vira 'todos os funis' em silêncio", async () => {
-    sessao();
-    fazerSupabase();
-    const res = await listar("?pipeline_id=vendas");
-    expect(res.status).toBe(422);
+  it("value that is not id is rejected (422), does not turn 'all funnels' silent", async () => {
+    session();
+    doSupabase();
+    const response = await list("?pipeline_id=vendas");
+    expect(response.status).toBe(422);
   });
 });
 
-describe("o filtro da tela → o parâmetro da rota", () => {
-  it("a tela manda o funil escolhido para a rota (o fio que some sem barulho)", () => {
-    const tela = readFileSync("app/app/tasks/_components/TarefasClient.tsx", "utf8");
-    expect(tela).toMatch(/pipeline_id: funil === "todos" \? undefined : funil/);
-    expect(tela).toMatch(/aria-label=\{t\("Funil"\)\}/);
+describe("the screen filter → the route parameter", () => {
+  it("the screen sends the chosen funnel to the route (the wire that disappears without noise)", () => {
+    const screen = readFileSync("app/app/tasks/_components/TarefasClient.tsx", "utf8");
+    expect(screen).toMatch(/pipeline_id: funil === "todos" \? undefined : funil/);
+    expect(screen).toMatch(/aria-label=\{t\("Funil"\)\}/);
     const hook = readFileSync("hooks/tasks/useTasks.ts", "utf8");
     expect(hook).toMatch(/params\.set\("pipeline_id", filtros\.pipeline_id\)/);
-    const pagina = readFileSync("app/app/tasks/page.tsx", "utf8");
-    expect(pagina).toMatch(/\.eq\("is_archived", false\)/);
-    expect(pagina).toMatch(/\.eq\("organization_id", activeOrg\.orgId\)/);
+    const page = readFileSync("app/app/tasks/page.tsx", "utf8");
+    expect(page).toMatch(/\.eq\("is_archived", false\)/);
+    expect(page).toMatch(/\.eq\("organization_id", activeOrg\.orgId\)/);
   });
 });

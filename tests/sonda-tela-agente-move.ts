@@ -14,13 +14,13 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 const ORG = "6e567068-fd1c-4f94-ae1f-40e0334be190";
 const PIPE = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69";
 
-/** Em que COLUNA do board o card está — a pergunta que a tela responde. */
-async function colunaDoCard(page: import("@playwright/test").Page, leadId: string): Promise<string> {
+
+async function columnCard(page: import("@playwright/test").Page, leadId: string): Promise<string> {
   return page.evaluate((id) => {
     const card = document.querySelector(`[data-rfd-draggable-id="${id}"]`);
     if (!card) return "(card não está na tela)";
-    const coluna = card.closest("[data-rfd-droppable-id]")?.parentElement;
-    const titulo = coluna?.querySelector("h3, h2, [class*='font-medium']");
+    const column = card.closest("[data-rfd-droppable-id]")?.parentElement;
+    const titulo = column?.querySelector("h3, h2, [class*='font-medium']");
     return titulo?.textContent?.trim() ?? "(coluna sem título)";
   }, leadId);
 }
@@ -28,15 +28,15 @@ async function colunaDoCard(page: import("@playwright/test").Page, leadId: strin
 async function main(): Promise<void> {
   const { data: st } = await admin
     .from("crm_stages").select("id, name, slug, agent_stage_hint").eq("pipeline_id", PIPE).order("position");
-  const estagios = (st ?? []) as Array<{ id: string; name: string; slug: string; agent_stage_hint: string | null }>;
-  const primeiro = estagios[0]!;
-  const destino = estagios.find((e) => e.agent_stage_hint === "negotiating")!;
+  const stages = (st ?? []) as Array<{ id: string; name: string; slug: string; agent_stage_hint: string | null }>;
+  const first = stages[0]!;
+  const destination = stages.find((e) => e.agent_stage_hint === "negotiating")!;
 
   const contactId = randomUUID();
   await admin.from("contacts").insert({ id: contactId, organization_id: ORG, name: "sonda tela 25" });
   const leadId = randomUUID();
   await admin.from("crm_leads").insert({
-    id: leadId, organization_id: ORG, pipeline_id: PIPE, stage_id: primeiro.id,
+    id: leadId, organization_id: ORG, pipeline_id: PIPE, stage_id: first.id,
     contact_id: contactId, title: "O agente vai mover este", position_in_stage: 1,
   });
 
@@ -47,26 +47,26 @@ async function main(): Promise<void> {
   await page.locator(`[${CARD_ATTR}="${leadId}"]`).waitFor({ timeout: 15000 });
   await page.waitForTimeout(2500);
 
-  console.info(`ANTES · o card está em: ${await colunaDoCard(page, leadId)}`);
-  console.info(`   (o tenant chama de "${primeiro.name}"; o agente vai pedir "negotiating", que aqui é "${destino.name}")`);
+  console.info(`ANTES · o card está em: ${await columnCard(page, leadId)}`);
+  console.info(`   (o tenant chama de "${first.name}"; o agente vai pedir "negotiating", que aqui é "${destination.name}")`);
   await page.screenshot({ path: "evidence/wave8-agente-move-antes.png" });
 
-  // ── O AGENTE AVANÇA O FUNIL DELE. Ninguém toca na tela. ──────────────────
+
   const r = await sincronizaEstagioDoAgente(admin, {
     organizationId: ORG, contactId, passo: "negotiating",
   });
   console.info(`\nAGENTE · moveu=${r.moveu} · motivo=${r.motivo} · destino=${r.stageName ?? "-"}`);
 
-  // A rede roda a cada 45s; o retorno à aba a exercita antes.
+
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  let onde = "";
+  let where = "";
   for (let i = 0; i < 8; i++) {
     await page.waitForTimeout(8000);
-    onde = await colunaDoCard(page, leadId);
-    if (onde.includes(destino.name)) { console.info(`   chegou à tela em ~${(i + 1) * 8}s`); break; }
+    where = await columnCard(page, leadId);
+    if (where.includes(destination.name)) { console.info(`   chegou à tela em ~${(i + 1) * 8}s`); break; }
   }
-  console.info(`\nDEPOIS · o card está em: ${onde}`);
-  console.info(`   o card ANDOU sem reload? ${onde.includes(destino.name) ? "SIM" : "NÃO ← ficou parado"}`);
+  console.info(`\nDEPOIS · o card está em: ${where}`);
+  console.info(`   o card ANDOU sem reload? ${where.includes(destination.name) ? "SIM" : "NÃO ← ficou parado"}`);
   await page.screenshot({ path: "evidence/wave8-agente-move-depois.png" });
 
   await admin.from("crm_leads").delete().eq("id", leadId);

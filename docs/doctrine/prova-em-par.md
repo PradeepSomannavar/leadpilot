@@ -1,37 +1,37 @@
-# Doutrina da Prova em Par — o caso de aceite que atravessa o agente
+# Pair Proof Doctrine — the case of acceptance that goes through the agent
 
-> Emenda ao item 12 do Definition of Done (`CLAUDE.md`), o "provado pela tela como um leigo
-> faria". **Não substitui esse item: é a emenda dele**, para o caso em que o caminho de usuário
-> passa por um agente de IA. Complementa [`sistema-vivo.md`](./sistema-vivo.md) — também não é
-> aspiração, é critério de aceite. Origem: validação da v1.12.0 em produção, 2026-09-02 (#489).
+> Amendment to item 12 of the Definition of Done (`CLAUDE.md`), the "proven by the screen as a layman
+> would." **Does not replace this item: it is its amendment**, for the case in which the user path
+> passes as an AI agent. Complements [`sistema-vivo.md`](./sistema-vivo.md) — it is also not
+> aspiration, is acceptance criteria. Source: validation of v1.12.0 in production, 2026-09-02 (#489).
 
-## A regra
+## The rule
 
-**Todo caso de aceite que atravessa o agente vem em par com a medição direta da ferramenta, com
-o MESMO texto cru.** Não é "além de": é "junto de". **O par é a unidade** — um lado sozinho não diz
-o que foi medido.
+**Every acceptance case that goes through the agent comes in conjunction with the direct measurement of the tool, with
+the SAME raw text.** It's not "beyond": it's "alongside". **The pair is the unit** — one side alone does not say
+what was measured.
 
-| lado do par | o que mede | quem mede |
+| side of the pair | what it measures | who measures |
 |---|---|---|
-| pelo agente (tela) | o atendimento inteiro, ponta a ponta | a pessoa, no navegador, num ambiente fresco |
-| pela ferramenta (direto) | a camada de baixo, com o texto que a pessoa escreveu | a função pura, chamada fora do agente |
+| by agent (screen) | the entire service, end to end | the person, in the browser, in a cool environment |
+| by tool (direct) | the bottom layer, with the text the person wrote | the pure function, called outside the agent |
 
-O resultado só conta como prova quando **os dois concordam**. Quando discordam, o que está sendo
-medido é o **modelo**, e o defeito continua onde estava.
+The result only counts as proof when **both parties agree**. When they disagree, what is being
+measured is the **model**, and the defect remains where it was.
 
-## Por que existe: o caso que produziu a regra
+## Why it exists: the case that produced the rule
 
-O catálogo novo tinha um defeito conhecido e registrado (#476): número que o cliente diz e não é
-atributo do produto eliminava o catálogo inteiro. `"quero 2 iphone 15"` devolvia zero, porque o
+The new catalog had a known and registered defect (#476): number that the customer says is not
+product attribute eliminated the entire catalog. `"quero 2 iphone 15"` returned zero, because the
 `2` filtrava a busca.
 
-Esse caso foi posto na bateria de aceite **esperando reprovar** — era ele que separava o que a
-v1.12.0 entregava do que ainda estava em PR. Ele **passou**: o agente respondeu perguntando se era
-o 128 ou o 256, atendimento correto do começo ao fim.
+This case was put on the acceptance list **expecting to be rejected** — it was what separated what the
+v1.12.0 delivered what was still in PR. He **passed**: the agent responded asking if it was
+the 128 or the 256, correct service from beginning to end.
 
-E a conclusão óbvia estaria errada. A ferramenta, medida direto com o mesmo texto, devolvia
-**zero**. O que aconteceu no meio foi o modelo **reformular a consulta sozinho**, tirando o `2`
-antes de chamar a busca:
+And the obvious conclusion would be wrong. The tool, measured directly with the same text, returned
+**zero**. What happened in the middle was the model **reformulating the query on its own**, removing the `2`
+before calling the search:
 
 ```
 "quero 2 iphone 15"
@@ -39,44 +39,44 @@ antes de chamar a busca:
    pela ferramenta -> []                          VERMELHO
 ```
 
-O verde não era falso. Ele media outra coisa: **a capacidade do modelo de compensar a
-ferramenta**. E compensação não é garantia — a mesma frase com outro fraseado, outro modelo ou
-outra temperatura pode não ser compensada, e aí o defeito aparece num cliente.
+The green wasn't fake. It measured something else: **the model's ability to compensate for
+tool**. And compensation is no guarantee — the same sentence with another phrasing, another model or
+another temperature may not be compensated, and then the defect appears on a customer.
 
 O agravante: a `description` da tool (`lib/mcp/tools/comercio.ts`) **manda** o modelo passar o
-texto cru ("Passe o que a pessoa escreveu, do jeito que ela escreveu"). A instrução existe, é
-explícita, e o modelo reformulou assim mesmo. Então não dá para contar com a compensação **nem**
-com a instrução. O que sobra é a ferramenta ser robusta ao texto cru — que é o conserto, não o
+raw text ("Say what the person wrote, the way they wrote it"). The instruction exists, it is
+explicit, and the model reformulated anyway. So you can't count on compensation **or**
+with the instruction. What remains is for the tool to be robust to raw text — which is the fix, not the
 contorno.
 
-## Como se percebe que se caiu nela
+## How do you know if you've fallen into it?
 
-**O verde do agente e o vermelho da ferramenta discordam.** Com só um dos dois, não há como saber
-qual você mediu. É por isso que o par tem de ser colhido junto: **a discordância é o instrumento**,
-e ela só existe se os dois lados forem medidos.
+**The green of the agent and the red of the tool disagree.** With just one of the two, there is no way to know
+which one did you measure. This is why the pair must be collected together: **disagreement is the instrument**,
+and it only exists if both sides are measured.
 
-Os dois lados do par de exemplo foram medidos em 2026-09-02, na validação da v1.12.0: o caso
-`"quero 2 iphone 15"` na bateria de aceite (esperando reprovar, e passando) e a mesma frase na
+Both sides of the example pair were measured on 2026-09-02, in v1.12.0 validation: the case
+`"quero 2 iphone 15"` in the acceptance battery (expecting to fail, and passing) and the same sentence in the
 busca, chamada direto, devolvendo zero.
 
-## O limite honesto, para a regra não virar absoluta
+## The honest limit, so the rule doesn't become absolute
 
-A prova pela tela continua sendo **a única** que pega o que ferramenta certa não garante: prompt que
-não chama a tool, agente que escala em vez de atender, resposta que sai sem o preço. Na mesma noite
-a tela achou dois defeitos que nenhuma medição de função pura acharia — uma base de conhecimento mal
-fatiada e um limiar de sentimento escalando cedo demais.
+The on-screen test continues to be **the only one** that captures what a certain tool does not guarantee: a prompt that
+does not call the tool, an agent that escalates instead of answering, a response that comes out without the price. On the same night
+the screen found two defects that no pure function measurement would find—a poorly understood knowledge base.
+sliced and a threshold of feeling climbing too soon.
 
-**O par não substitui a tela.** Ele impede que o verde da tela seja lido como prova da camada de
+**The pair does not replace the screen.** It prevents the green on the screen from being read as proof of the
 baixo.
 
-## O minuto que a próxima pessoa vai viver
+## The minute the next person will live
 
-Isto está aqui a pedido de quem passou por ele, e é a parte mais útil.
+This is here at the request of those who came across it, and it's the most useful part.
 
-Quem montou a bateria tinha escrito, com todas as letras, que aquele caso estava **esperando
-reprovar**. Quando ele passou, houve um minuto de "então o defeito não existia". A única razão de
-não ter sido lido assim é que a ferramenta **já tinha sido medida antes**, direto, e o zero estava
+Whoever assembled the battery had written, in all letters, that this case was **waiting
+disapprove**. When it passed, there was a minute of "so the defect didn't exist". The only reason
+not being read like this is that the tool **had already been measured before**, directly, and the zero was
 anotado.
 
-Sem aquela medição prévia, um defeito real teria sido dado como resolvido por um verde que media
-outra coisa — e ninguém teria motivo para desconfiar, porque o atendimento foi impecável.
+Without that prior measurement, a real defect would have been considered resolved by a green measuring
+something else — and no one would have any reason to suspect, because the service was impeccable.

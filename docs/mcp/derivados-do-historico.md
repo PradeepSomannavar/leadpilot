@@ -1,9 +1,9 @@
-# Texto derivado no histórico MCP
+# Derived text in history MCP
 
-Destino: núcleo, contrato da ferramenta existente `crm_get_conversation_history`.
+Destino: core, existing tool contract `crm_get_conversation_history`.
 
-Além de `mcp:read` e do papel mínimo da ferramenta, o token deve receber explicitamente `messages:derived:read` em Configurações → Tokens de API. O escopo permite que a integração leia transcrições e texto extraído de mídia, que podem conter dados pessoais. Tokens anteriores permanecem sem esse escopo. Revogação e expiração continuam na autenticação nativa por chamada; a atualização não altera tokens existentes.
+In addition to `mcp:read` and the tool's minimum role, the token must be explicitly assigned `messages:derived:read` in Settings → API Tokens. The scope allows the integration to read transcripts and text extracted from media, which may contain personal data. Previous tokens remain without this scope. Revocation and expiration continue in native in-call authentication; the update does not change existing tokens.
 
-Com esse escopo, cada mensagem recebe `media_derived_status` e `media_derived_text`. Texto só é retornado para status `ready`. Mídia marcada expirada não retorna conteúdo derivado. Sem escopo, as chaves adicionais não são emitidas. A permissão não amplia o conjunto de conversas, não assina novos links, não retranscreve nem altera retenção. O campo `body` pode continuar nulo para áudio: o consumidor deve ler os campos derivados.
+With this scope, each message receives `media_derived_status` and `media_derived_text`. Text is only returned for status `ready`. Media marked expired does not return derived content. Without scope, additional keys are not issued. Permission does not expand the conversation set, subscribe to new links, re-transcribe, or change retention. The `body` field may remain null for audio: the consumer must read the derived fields.
 
-Entrada: token autenticado e histórico existente. Saída: DTO do histórico, consumido por integrações MCP. Observabilidade e controle de falha: auditoria e erros nativos da chamada; status `pending`/`failed` não são sucesso vazio nem tentam gerar novo texto. Não há rota/tela/tabela nova, daemon ou loop de retry. Native runtime sem tokenScopes não recebe esse opt-in implicitamente.
+Entrada: authenticated token and existing history. Output: History DTO, consumed by MCP integrations. Observability and failure control: auditing and call-native errors; status `pending`/`failed` are not empty success nor do they attempt to generate new text. There is no new route/screen/table, daemon or retry loop. Native runtime without tokenScopes does not receive this opt-in implicitly.

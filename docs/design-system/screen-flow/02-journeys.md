@@ -1,196 +1,196 @@
 ---
-title: 5 Jornadas Críticas
+title: 5 Critical Journeys
 parent: README.md
 fonte: docs/prd/01..06
 version: 0.1
 date: 2026-04-28
 ---
 
-# 02 — Jornadas Críticas
+# 02 — Critical Journeys
 
-> 5 fluxos onde cada minuto importa. Cada passo mapeia tela visitada, ação, estado da UI, componentes envolvidos. Cita PRDs ao referenciar capacidade.
+> 5 streams where every minute matters. Each step maps visited screen, action, UI state, involved components. Quote PRDs when referencing capability.
 
 ---
 
-## Jornada 1 — Operador BPO atende cliente final via WhatsApp + IA
+## Journey 1 — BPO operator serves end customers via WhatsApp + IA
 
 **Persona.** P1 (Operador BPO).
-**Gatilho.** Toast + bell badge: nova mensagem em uma conversation cross-tenant.
-**Frequência.** ~50–100 vezes/dia por operador.
-**Sucesso.** Cliente respondido em <5min, conversation marcada `resolved`, NPS ≥ 8.
+**Trigger.** Toast + bell badge: new message in a cross-tenant conversation.
+**Frequency.** ~50–100 times/day per operator.
+**Success.** Customer responded in <5min, conversation marked `resolved`, NPS ≥ 8.
 
-| # | Tela | Ação | Estado UI | Componentes | Realtime |
+| # | Screen | Action | UI Status | Components | Realtime |
 |---|---|---|---|---|---|
-| 1 | `/login` | digita email + senha | default | `<LoginForm>` | — |
-| 2 | `/login/mfa` | insere TOTP 6 dígitos | default | `<TOTPInput>` | — |
-| 3 | `/admin/inbox` (super-admin BPO) | landing automático | default + lista carregada | `<ConversationList cross-tenant>` | sim |
-| 4 | `/admin/inbox` | toast "Nova msg de Maria — Loja Acme" | toast aparece bottom-right; bell badge `3` | `<ToastViewport>`, `<NotificationBell>` | sim (broadcast) |
-| 5 | `/admin/inbox/[conversationId]` | clica no toast OU na conversa lista | thread carregando (skeleton 300ms) | `<ChatThread skeleton>`, `<CRMSidePanel skeleton>` | sim |
-| 6 | idem | thread + side panel hidratam | default | `<ChatThread>`, `<CRMSidePanel>` com `<ContactSection>`, `<DealSection>`, `<TimelineSection>` | sim |
-| 7 | idem | lê últimas 3 respostas do bot (badge "IA") | thread renderizada | `<MessageBubble role=ai>` | — |
-| 8 | idem | vê `sentiment_score=0.4` no header | warning amber visível | `<SentimentBadge>` (Sub-PRD 05 §3.6) | — |
-| 9 | idem | clica "Eu cuido" | botão vira spinner; depois `Você está atendendo` | `<ClaimButton>` (Sub-PRD 04 §3.8) | sim (broadcast claim) |
-| 10 | idem | composer focado; digita resposta | `status=composing` | `<ComposerBar>`, auto-resize textarea | — |
-| 11 | idem | Cmd+V cola imagem do clipboard | preview thumbnail no composer | `<MediaPreview>` | — |
-| 12 | idem | clica "Enviar" (ou Cmd+Enter) | bubble aparece em <50ms com `status=sending` (cinza claro) | `useSendMessage` (Sub-PRD 04 §3.7) | — |
-| 13 | idem | acks WAHA chegam | bubble: `sending → sent → delivered → read` (check duplo azul) | `<MessageStatus>` (Sub-PRD 03 §3.4) | sim |
-| 14 | idem | cliente responde ("OK obrigado!") | bubble inbound aparece + auto-scroll (se no fim) | `<ChatThread>` | sim |
-| 15 | idem | clica "Resolver" | confirm modal "Resolver agora?" | `<ResolveDialog>` | — |
-| 16 | idem | confirma | conversation some da fila default; toast "Resolvida" | activity `conversation_status_changed` (Sub-PRD 04 §3.4) | sim |
-| 17 | (background) | sistema dispara mensagem NPS automática (Sub-PRD master §8.1) | invisível | worker `event_log:conversation.resolved` | — |
+| 1 | `/login` | enter email + password | default | `<LoginForm>` | — |
+| 2 | `/login/mfa` | enter TOTP 6 digits | default | `<TOTPInput>` | — |
+| 3 | `/admin/inbox` (BPO super-admin) | automatic landing | default + loaded list | `<ConversationList cross-tenant>` | yes |
+| 4 | `/admin/inbox` | toast "New message from Maria — Loja Acme" | toast appears bottom-right; bell badge `3` | `<ToastViewport>`, `<NotificationBell>` | yes (broadcast) |
+| 5 | `/admin/inbox/[conversationId]` | click on toast OR on conversation list | thread loading (skeleton 300ms) | `<ChatThread skeleton>`, `<CRMSidePanel skeleton>` | yes |
+| 6 | ditto | thread + side panel moisturize | default | `<ChatThread>`, `<CRMSidePanel>` with `<ContactSection>`, `<DealSection>`, `<TimelineSection>` | yes |
+| 7 | ditto | reads last 3 bot responses ("IA" badge) | thread rendered | `<MessageBubble role=ai>` | — |
+| 8 | ditto | sees `sentiment_score=0.4` in the header | warning amber visible | `<SentimentBadge>` (Sub-PRD 05 §3.6) | — |
+| 9 | ditto | click "I care" | button becomes spinner; then `Você está atendendo` | `<ClaimButton>` (Sub-PRD 04 §3.8) | yes (broadcast claim) |
+| 10 | ditto | focused composer; type answer | `status=composing` | `<ComposerBar>`, auto-resize textarea | — |
+| 11 | ditto | Cmd+V pastes image from clipboard | preview thumbnail in composer | `<MediaPreview>` | — |
+| 12 | ditto | click "Send" (or Cmd+Enter) | bubble appears in <50ms with `status=sending` (light gray) | `useSendMessage` (Sub-PRD 04 §3.7) | — |
+| 13 | ditto | acks WAHA arrive | bubble: `sending → sent → delivered → read` (blue double check) | `<MessageStatus>` (Sub-PRD 03 §3.4) | yes |
+| 14 | ditto | customer responds ("OK thanks!") | bubble inbound appears + auto-scroll (if at the end) | `<ChatThread>` | yes |
+| 15 | ditto | click "Solve" | confirm modal "Resolve now?" | `<ResolveDialog>` | — |
+| 16 | ditto | confirm | conversation disappears from the default queue; toast "Resolved" | activity `conversation_status_changed` (Sub-PRD 04 §3.4) | yes |
+| 17 | (background) | system triggers automatic NPS message (Sub-PRD master §8.1) | invisible | worker `event_log:conversation.resolved` | — |
 
-**Pontos de fricção potenciais.**
-- Toast some antes do operador clicar → notification persistente até dismiss explícito
-- Skeleton de 300ms parece travado em rede ruim → progressbar topo se >800ms
-- Claim concorrente: 409 do colega → toast amigável "João já está atendendo" + refetch lista
-- Auto-scroll roubando contexto quando operador rola pra cima → desativar se scroll > 200px do fim
+**Potential friction points.**
+- Toast disappears before operator clicks → notification persistent until explicit dismiss
+- 300ms skeleton seems stuck on bad network → progressbar top if >800ms
+- Competitor Claim: 409 from colleague → friendly toast "João is already answering" + refetch list
+- Auto-scroll stealing context when operator scrolls up → disable if scroll > 200px from the end
 
-**Métricas de sucesso.**
+**Success metrics.**
 - TTI inbox < 1s p95
-- Tempo entre clique no toast e composer focado < 500ms
-- Claim → 1ª resposta < 2min (medido)
-- Taxa de quick reply usada > 40%
+- Time between clicking on toast and focused composer < 500ms
+- Claim → 1st response < 2min (measured)
+- Quick reply rate used > 40%
 
 ---
 
-## Jornada 2 — Super-admin BPO faz triagem cross-tenant
+## Jornada 2 — BPO super-admin does cross-tenant screening
 
 **Persona.** P2.
-**Gatilho.** Início do turno OU alerta "Tenant X com 12 conversas pendentes >10min".
-**Frequência.** 3–5 vezes/dia.
-**Sucesso.** Identificar gargalo e redistribuir em <5min.
+**Trigger.** Start of shift OR alert "Tenant X with 12 pending conversations >10min".
+**Frequency.** 3–5 times/day.
+**Success.** Identify bottleneck and redistribute in <5min.
 
-| # | Tela | Ação | Estado UI | Componentes | Realtime |
+| # | Screen | Action | UI Status | Components | Realtime |
 |---|---|---|---|---|---|
-| 1 | `/login` + `/login/mfa` | login | default | idem J1 | — |
-| 2 | `/admin/dashboard` | landing alternativo (escolha em `/admin`) | KPIs carregando + alerts banner | `<KPICards>`, `<AlertsBanner>` | sim |
-| 3 | idem | banner vermelho: "Acme Loja • 12 pendentes >10min" | alerta clicável | `<AlertItem severity=critical>` | sim |
-| 4 | `/admin/tenants/[acme-id]/health` | clica alerta | health page com WAHA + IA + Nuvemshop status | `<HealthGrid>` | sim |
-| 5 | idem | identifica: "Atendente João offline há 2h" | seção atendentes destacada | `<TeamPresence>` | sim |
-| 6 | `/admin/tenants/[acme-id]/team` | clica "Ver time" | lista atendentes com status presence | `<TeamList>` | sim |
-| 7 | idem | clica em outra atendente "Ana — online" | drawer com botão "Reassign 12 conversas pendentes pra Ana" | `<ReassignBatchDrawer>` | — |
-| 8 | idem | confirma | toast progresso "Reassinando 12/12" + lock otimista | `<ProgressToast>` | sim (cada reassign emite event) |
-| 9 | `/admin/dashboard` | volta | banner de Acme some; KPI "pendentes >10min" cai pra 0 | idem | sim |
+| 1 | `/login` + `/login/mfa` | login | default | ditto J1 | — |
+| 2 | `/admin/dashboard` | alternative landing (choose `/admin`) | KPIs loading + alerts banner | `<KPICards>`, `<AlertsBanner>` | yes |
+| 3 | ditto | red banner: "Acme Loja • 12 pending >10min" | clickable alert | `<AlertItem severity=critical>` | yes |
+| 4 | `/admin/tenants/[acme-id]/health` | click alert | health page with WAHA + IA + Nuvemshop status | `<HealthGrid>` | yes |
+| 5 | ditto | identifies: "Attendant João offline 2 hours ago" | highlighted attendants section | `<TeamPresence>` | yes |
+| 6 | `/admin/tenants/[acme-id]/team` | click "View team" | list attendants with presence status | `<TeamList>` | yes |
+| 7 | ditto | clicks on another attendant "Ana — online" | drawer with button "Reassign 12 pending conversations to Ana" | `<ReassignBatchDrawer>` | — |
+| 8 | ditto | confirm | toast progress "Resubscribing 12/12" + optimistic lock | `<ProgressToast>` | yes (each reassign emits event) |
+| 9 | `/admin/dashboard` | back | Acme banner disappears; KPI "pending >10min" drops to 0 | ditto | yes |
 
-**Pontos de fricção potenciais.**
-- Reassign em massa estourar 50 cards → fallback "ver lista pra reassign individual"
-- Audit log enorme → query indexada por `tenant_id + action + created_at`
-- Operador BPO clica em alerta que já foi resolvido → estado "Resolvido por Beatriz há 2min"
+**Potential friction points.**
+- Mass reassign max 50 cards → fallback "see list for individual reassign"
+- Audit huge log → query indexed by `tenant_id + action + created_at`
+- BPO operator clicks on alert that has already been resolved → status "Resolved by Beatriz 2 minutes ago"
 
-**Métricas.**
-- Tempo do alerta até reassign concluído < 2min
-- Banner some em <2s após resolução
-- Audit log filtrado < 2s p95
+**Metrics.**
+- Alert time until reassign completed < 2min
+- Banner disappears in <2s after resolution
+- Audit log filtered < 2s p95
 
 ---
 
-## Jornada 3 — Atendente recebe handoff de IA
+## Journey 3 — Attendant receives AI handoff
 
-**Persona.** P1 ou P4.
-**Gatilho.** IA detecta `sentiment_score=0.15` (< threshold 0.3) → `event_log:handoff_triggered` (Sub-PRD 05 §3.7).
-**Frequência.** 5–15 vezes/dia.
-**Sucesso.** Atendente assume conversa em <30s sem perder contexto.
+**Persona.** P1 or P4.
+**Trigger.** AI detects `sentiment_score=0.15` (< threshold 0.3) → `event_log:handoff_triggered` (Sub-PRD 05 §3.7).
+**Frequency.** 5–15 times/day.
+**Success.** Attendant takes over conversation in <30s without losing context.
 
-| # | Tela | Ação | Estado UI | Componentes | Realtime |
+| # | Screen | Action | UI Status | Components | Realtime |
 |---|---|---|---|---|---|
-| 1 | `/app/inbox` | trabalhando em outra conversa | default | idem | sim |
-| 2 | idem | push browser + toast amber "Bot escalou • Maria Santos • Sentiment baixo" | toast persistente + bell+1 | `<HandoffToast>` (acionável) | sim (broadcast `handoff_triggered`) |
-| 3 | `/app/inbox/[conversationId]` | clica toast | thread carregando | skeleton | sim |
-| 4 | idem | thread renderiza com banner amber sticky topo: "Bot escalou — motivo: sentiment_score=0.15 • há 12s" | `<HandoffBanner trigger="low_sentiment">` | `<HandoffBanner>`, `<SentimentTimeline>` | — |
-| 5 | idem | rola até início do handoff (autoscroll-to-handoff) | divisor visual "↑ histórico do bot / ↓ você assume" | `<HandoffDivider>` | — |
-| 6 | idem | lê últimos 20 turns + sentiment timeline lateral | sentiment chart visível | `<SentimentChart>` | — |
-| 7 | idem | clica "Eu cuido" (claim implícito) OU já está claimed automaticamente em handoff | botão vira `Você está atendendo` | `<ClaimButton>` | sim |
-| 8 | idem | digita resposta empática | composer | `<ComposerBar>` | — |
-| 9 | idem | envia | bubble outbound `status=sending → sent` | idem J1 | — |
-| 10 | (decisão) | depois de 3 trocas, situação acalma | atendente clica menu "Mais → Passar pra IA" | `<ReactivateBotMenuItem>` | — |
-| 11 | idem | confirm dialog "Reativar bot?" | dialog | `<ReactivateBotDialog>` | — |
-| 12 | idem | confirma | banner verde "Bot reativado" 3s; activity `ai_reactivated_by_agent` | `<Toast>` | sim |
-| 13 | idem | (alternativa) clica "Resolver" direto | resolve sem reativar bot | idem J1 step 15 | sim |
+| 1 | `/app/inbox` | working on another conversation | default | ditto | yes |
+| 2 | ditto | push browser + toast amber "Bot climbed • Maria Santos • Sentiment low" | persistent toast + bell+1 | `<HandoffToast>` (actionable) | yes (broadcast `handoff_triggered`) |
+| 3 | `/app/inbox/[conversationId]` | click toast | thread loading | skeleton | yes |
+| 4 | ditto | thread renders with amber sticky banner top: "Bot climbed — reason: sentiment_score=0.15 • 12s ago" | `<HandoffBanner trigger="low_sentiment">` | `<HandoffBanner>`, `<SentimentTimeline>` | — |
+| 5 | ditto | scrolls until handoff starts (autoscroll-to-handoff) | visual divider "↑ bot history / ↓ you assume" | `<HandoffDivider>` | — |
+| 6 | ditto | reads last 20 turns + sentiment lateral timeline | sentiment chart visible | `<SentimentChart>` | — |
+| 7 | ditto | clicks "I care" (implicit claim) OR is already claimed automatically in handoff | button becomes `Você está atendendo` | `<ClaimButton>` | yes |
+| 8 | ditto | type empathetic response | composer | `<ComposerBar>` | — |
+| 9 | ditto | send | bubble outbound `status=sending → sent` | ditto J1 | — |
+| 10 | (decision) | after 3 changes, the situation calms down | attendant clicks "More → Pass to IA" menu | `<ReactivateBotMenuItem>` | — |
+| 11 | ditto | confirm dialog "Reactivate bot?" | dialogue | `<ReactivateBotDialog>` | — |
+| 12 | ditto | confirm | green banner "Bot reactivated" 3s; activity `ai_reactivated_by_agent` | `<Toast>` | yes |
+| 13 | ditto | (alternative) click "Solve" directly | resolves without reactivating bot | ditto J1 step 15 | yes |
 
-**Pontos de fricção.**
-- Banner amber bloqueia scroll → sticky mas dismissable após leitura
-- Atendente reativa bot por engano → undo de 5s no toast
-- Múltiplos handoffs simultâneos → fila ordenada por `sentiment_score asc` no toast stack
+**Friction points.**
+- Banner amber blocks scroll → sticky but dismissable after reading
+- Attendant reactivates bot by mistake → 5s undo in toast
+- Multiple simultaneous handoffs → queue sorted by `sentiment_score asc` in toast stack
 
-**Métricas.**
-- Tempo entre handoff_triggered e claim humano < 30s p95
-- Taxa de reativação de bot < 20% (caso normal: humano resolve)
+**Metrics.**
+- Time between handoff_triggered and human claim < 30s p95
+- Bot reactivation rate < 20% (normal case: human resolves)
 
 ---
 
-## Jornada 4 — Tenant admin onboarding (1º login)
+## Journey 4 — Tenant admin onboarding (1st login)
 
 **Persona.** P3 (admin).
-**Gatilho.** Email de convite recebido após criação manual do tenant (Sub-PRD 01 §3.7).
-**Frequência.** 1× por tenant.
-**Sucesso.** Tenant operacional (WhatsApp WORKING + Nuvemshop conectado + IA configurada + 1 atendente convidado) em <30min.
+**Trigger.** Invitation email received after manual tenant creation (Sub-PRD 01 §3.7).
+**Frequency.** 1× per tenant.
+**Success.** Operational Tenant (WhatsApp WORKING + Nuvemshop connected + AI configured + 1 guest attendant) in <30min.
 
-| # | Tela | Ação | Estado UI | Componentes |
+| # | Screen | Action | UI Status | Components |
 |---|---|---|---|---|
-| 1 | email | clica link assinado (TTL 24h) | — | — |
-| 2 | `/login/recovery?token=...` ou `/onboarding/welcome?token=...` | aceita termos + define senha | form com força-de-senha indicator | `<SetPasswordForm>`, `<TermsCheckbox>` |
-| 3 | `/onboarding/mfa-setup` | escaneia QR TOTP no Authy/1Password | QR + input 6 dígitos | `<TOTPSetup>`, `<QRCanvas>` |
-| 4 | idem | confirma TOTP + recebe **10 códigos de recuperação** (mostrados ONCE) | recovery codes + botão "Baixar PDF / Copiar" | `<RecoveryCodesPanel>` (Sub-PRD 01 §7) |
-| 5 | `/onboarding/welcome` | overview do wizard — 5 steps | progress stepper | `<OnboardingStepper steps=5 current=1>` |
-| 6 | `/onboarding/connect-whatsapp` | clica "Conectar número" | sessão criada `STARTING` | `<ChannelSessionCard>` (Sub-PRD 03 §3.1) |
-| 7 | idem | QR aparece (refresh 30s) | countdown + QR Image | `<QRCodePanel autoRefresh=30s>` |
-| 8 | idem | escaneia no celular | webhook `session.status=WORKING` chega | banner "Conectado! +5511999..." |
-| 9 | `/onboarding/connect-nuvemshop` | clica "Conectar loja" | redirect Nuvemshop OAuth | `<NuvemshopConnectButton>` (Sub-PRD 06 §3.3) |
-| 10 | (Nuvemshop) | autoriza scopes | redirect callback | — |
-| 11 | `/onboarding/connect-nuvemshop?status=success` | callback | banner "Conectado • sync iniciado" + barra progresso | `<SyncProgressBar>` |
-| 12 | `/onboarding/configure-ai` | escolhe template prompt ("Atendimento e-commerce padrão") | seleção radio + preview | `<PromptTemplateSelector>` (Sub-PRD 05 §3.1) |
-| 13 | idem | upload PDF "Política de troca" | drop zone | `<KnowledgeUploader>` |
-| 14 | idem | salva | banner "Bot pronto • 1 fonte ingerida" | — |
-| 15 | `/onboarding/invite-team` | digita 2 emails de atendentes + role | tabela de pendentes | `<InviteForm>`, `<InviteList>` |
-| 16 | idem | envia convites | toast "2 convites enviados" | — |
-| 17 | `/onboarding/done` | resumo + CTA "Ir pra Inbox" | confetti opcional + checklist | `<OnboardingDone>` |
-| 18 | `/app/inbox` | landing pós-onboarding | inbox vazio com empty state friendly | `<EmptyState type=first_inbox>` |
+| 1 | email | click signed link (TTL 24h) | — | — |
+| 2 | `/login/recovery?token=...` or `/onboarding/welcome?token=...` | accept terms + define password | form with password strength indicator | `<SetPasswordForm>`, `<TermsCheckbox>` |
+| 3 | `/onboarding/mfa-setup` | scan QR TOTP on Authy/1Password | QR + 6-digit input | `<TOTPSetup>`, `<QRCanvas>` |
+| 4 | ditto | confirms TOTP + receives **10 recovery codes** (shown ONCE) | recovery codes + "Download PDF / Copy" button | `<RecoveryCodesPanel>` (Sub-PRD 01 §7) |
+| 5 | `/onboarding/welcome` | wizard overview — 5 steps | progress stepper | `<OnboardingStepper steps=5 current=1>` |
+| 6 | `/onboarding/connect-whatsapp` | click "Connect number" | session created `STARTING` | `<ChannelSessionCard>` (Sub-PRD 03 §3.1) |
+| 7 | ditto | QR appears (refresh 30s) | countdown + QR Image | `<QRCodePanel autoRefresh=30s>` |
+| 8 | ditto | scan on cell phone | webhook `session.status=WORKING` arrives | banner "Connected! +5511999..." |
+| 9 | `/onboarding/connect-nuvemshop` | click "Connect store" | redirect Nuvemshop OAuth | `<NuvemshopConnectButton>` (Sub-PRD 06 §3.3) |
+| 10 | (Nuvemshop) | authorize scopes | redirect callback | — |
+| 11 | `/onboarding/connect-nuvemshop?status=success` | callback | banner "Connected • sync started" + progress bar | `<SyncProgressBar>` |
+| 12 | `/onboarding/configure-ai` | choose template prompt ("Standard e-commerce service") | radio selection + preview | `<PromptTemplateSelector>` (Sub-PRD 05 §3.1) |
+| 13 | ditto | upload PDF "Exchange Policy" | drop zone | `<KnowledgeUploader>` |
+| 14 | ditto | save | "Bot ready • 1 source ingested" banner | — |
+| 15 | `/onboarding/invite-team` | enter 2 attendant emails + scroll | pendant table | `<InviteForm>`, `<InviteList>` |
+| 16 | ditto | sends invitations | toast "2 invitations sent" | — |
+| 17 | `/onboarding/done` | summary + CTA "Go to Inbox" | optional confetti + checklist | `<OnboardingDone>` |
+| 18 | `/app/inbox` | post-onboarding landing | empty inbox with empty state friendly | `<EmptyState type=first_inbox>` |
 
-**Pontos de fricção.**
-- Usuário sai no meio → estado salvo em `tenant.onboarding_state` jsonb; volta no step
-- QR expira durante step 6 → auto-refresh sem reload
-- Nuvemshop OAuth falha → erro acionável + botão "Tentar novamente"
-- Recovery codes não baixados → só permite avançar após "Confirmo que salvei" check
+**Friction points.**
+- User exits in the middle → state saved in `tenant.onboarding_state` jsonb; go back to the step
+- QR expires during step 6 → auto-refresh without reload
+- Nuvemshop OAuth failure → actionable error + "Retry" button
+- Recovery codes not downloaded → only allows you to proceed after "I confirm that I saved" check
 
-**Métricas.**
-- Onboarding completo < 30min p95
-- Drop-off rate por step monitorado
-- WhatsApp conectado em <2min após scan
+**Metrics.**
+- Onboarding complete < 30min p95
+- Drop-off rate per monitored step
+- WhatsApp connected in <2min after scan
 
 ---
 
 ## Jornada 5 — LGPD `customer/data_request` via webhook Nuvemshop
 
-**Persona.** P3 (admin) executa; P5 (cliente final) é o titular.
-**Gatilho.** Cliente final solicita export no portal Nuvemshop → webhook `customer/data_request` chega (Sub-PRD 06 §3.9).
-**Frequência.** 1–5 por mês por tenant.
-**Sucesso.** Export entregue ao titular em ≤D+7 com 100% dos dados pessoais.
+**Persona.** P3 (admin) executes; P5 (end customer) is the owner.
+**Trigger.** End customer requests export on portal Nuvemshop → webhook `customer/data_request` arrives (Sub-PRD 06 §3.9).
+**Frequency.** 1–5 per month per tenant.
+**Success.** Export delivered to the holder in ≤D+7 with 100% of personal data.
 
-| # | Tela | Ação | Estado UI | Componentes |
+| # | Screen | Action | UI Status | Components |
 |---|---|---|---|---|
-| 1 | (background) | webhook chega; HMAC válido; log raw | invisível | handler `/api/v1/webhooks/nuvemshop/customer-data-request` |
-| 2 | (background) | sistema cria `lgpd_request` em `received` — nada é montado nem enviado ao titular antes do passo 9 | invisível | handler (o worker só roda com a aprovação) |
-| 3 | `/app/inbox` (admin) | toast persistente roxo "Pedido LGPD recebido — D+7" | toast clicável | `<LGPDToast>` |
-| 4 | `/app/lgpd/requests` | clica toast OU acessa via menu | tabela com status `received` | `<LGPDRequestList>` |
-| 5 | `/app/lgpd/requests/[id]` | clica row | detalhe: dados do titular + preview do que será exportado | `<LGPDRequestDetail>` |
-| 6 | idem | seção "O que será incluído": checklist (`contacts`, `conversations`, `messages`, `activities`, `orders`) | preview accordion | `<ExportPreview>` |
-| 7 | idem | seção "SLA": "Recebido D+0 • alarme em D+5 • prazo D+7" | timeline horizontal | `<SLATimeline>` |
-| 8 | idem | clica "Aprovar export" | confirm dialog com o nome do titular e o e-mail de destino ("Titular: Maria Silva · Envio para: maria@…") | `ApproveButton` |
-| 9 | idem | confirma | row vira `processing`; spinner | worker async gera JSON + PDF |
-| 10 | idem | quando worker termina (≤30min): row vira `completed`; campo "Link assinado válido por 7 dias" | success banner | `<ExportReadyPanel>` |
-| 11 | (background) | email automático ao titular com link assinado (TTL 7d) | invisível | — |
-| 12 | (audit) | `audit_log:lgpd.export_generated` registra `who, which_contact, items_count, delivered_at` | invisível | Sub-PRD 01 §3.5 |
-| 13 | idem | admin clica "Reenviar email ao titular" se cliente não recebeu | toast | `<ResendButton>` |
+| 1 | (background) | webhook arrives; Valid HMAC; log raw | invisible | handler `/api/v1/webhooks/nuvemshop/customer-data-request` |
+| 2 | (background) | system creates `lgpd_request` in `received` — nothing is assembled or sent to the owner before step 9 | invisible | handler (the worker only runs with approval) |
+| 3 | `/app/inbox` (admin) | purple persistent toast "Request LGPD received — D+7" | clickable toast | `<LGPDToast>` |
+| 4 | `/app/lgpd/requests` | clicks the toast OR opens through the menu | table with status `received` | `<LGPDRequestList>` |
+| 5 | `/app/lgpd/requests/[id]` | click row | detail: holder data + preview of what will be exported | `<LGPDRequestDetail>` |
+| 6 | ditto | "What will be included" section: checklist (`contacts`, `conversations`, `messages`, `activities`, `orders`) | preview accordion | `<ExportPreview>` |
+| 7 | ditto | "SLA" section: "Received D+0 • alarm on D+5 • deadline D+7" | horizontal timeline | `<SLATimeline>` |
+| 8 | ditto | click "Approve export" | confirm dialog with the holder's name and destination email ("Holder: Maria Silva · Sending to: maria@…") | `ApproveButton` |
+| 9 | same | confirms | row becomes `processing`; spinner | async worker generates JSON + PDF |
+| 10 | ditto | when worker finishes (≤30min): row becomes `completed`; "Signed link valid for 7 days" field | success banner | `<ExportReadyPanel>` |
+| 11 | (background) | automatic email to the holder with signed link (TTL 7d) | invisible | — |
+| 12 | (audit) | `audit_log:lgpd.export_generated` registers `who, which_contact, items_count, delivered_at` | invisible | Sub-PRD 01 §3.5 |
+| 13 | ditto | admin clicks "Resend email to owner" if customer has not received it | toast | `<ResendButton>` |
 
-**Regra (doc 134, opção A).** O pedido que chega pela Nuvemshop **espera a aprovação**: o dado pessoal só sai da empresa depois que um admin confere, na confirmação, o nome do titular e o e-mail de destino. O webhook só cria o pedido; quem dispara a exportação é a aprovação (`app/api/v1/lgpd/requests/[id]/approve/route.ts`), e o worker ignora evento sem essa marca. O prazo D+7 continua cobrado pelo `cron/lgpd-sla-watcher` enquanto o pedido espera.
+**Rule (doc 134, option A).** The request that arrives via Nuvemshop **awaits approval**: the personal data only leaves the company after an admin checks, in the confirmation, the name of the holder and the destination email. The webhook only creates the order; approval (`app/api/v1/lgpd/requests/[id]/approve/route.ts`) triggers the export, and the worker ignores events without this mark. The T+7 deadline continues to be charged by `cron/lgpd-sla-watcher` while the order waits.
 
-**Pontos de fricção.**
-- Admin não vê toast (estava offline) → email + bell badge persistente até clicar
-- Worker falha → row vira `failed` + alarme operacional pro super-admin (Sub-PRD 06 §7 N5)
-- D+5 sem ação → notificação escalada pro super-admin
-- Tentativa de approve em request `expired` (>D+7 sem ação) → 422 + escalation
+**Friction points.**
+- Admin doesn't see toast (was offline) → email + bell badge persistent until clicked
+- Worker failure → row becomes `failed` + operational alarm for super-admin (Sub-PRD 06 §7 N5)
+- D+5 no action → notification escalated to super-admin
+- Attempt to approve request `expired` (>D+7 without action) → 422 + escalation
 
-**Métricas.**
+**Metrics.**
 - SLA D+7 cumprido ≥99%
-- Tempo médio admin → approve < 24h
-- Taxa de re-envio < 5%
+- Average time admin → approve < 24h
+- Re-shipping fee < 5%

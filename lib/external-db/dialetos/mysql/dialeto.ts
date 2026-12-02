@@ -5,18 +5,18 @@ import { obterPoolMysql } from "./conexao";
 import { descreverTabelaMysql, listarTabelasMysql } from "./introspeccao";
 import { executarReceitaMysql, lerTabelaMysql } from "./leitura";
 
-export function criarDialetoMysql(conexao: ConexaoExterna, regra: RegraDeFontes): Dialeto {
-  const pool = obterPoolMysql(conexao);
-  const banco = conexao.database;
+export function criarDialetoMysql(connection: ConexaoExterna, rule: RegraDeFontes): Dialeto {
+  const pool = obterPoolMysql(connection);
+  const databaseLocal = connection.database;
   return criarDialetoDeLeitura(
     {
-      listarTabelas: () => listarTabelasMysql(pool, banco),
-      descreverTabela: (schema, tabela) => descreverTabelaMysql(pool, banco, schema, tabela),
-      lerTabela: (pedido, permitidas, opcoes) => lerTabelaMysql(pool, banco, pedido, permitidas, opcoes),
-      schemaDasReceitas: () => banco,
-      executarReceita: (consulta, opcoes) =>
-        executarReceitaMysql(pool, banco, consulta, conexao.maxResponseBytes, opcoes),
+      listarTabelas: () => listarTabelasMysql(pool, databaseLocal),
+      descreverTabela: (schema, table) => descreverTabelaMysql(pool, databaseLocal, schema, table),
+      lerTabela: (request, allowed, options) => lerTabelaMysql(pool, databaseLocal, request, allowed, options),
+      schemaDasReceitas: () => databaseLocal,
+      executarReceita: (query, optionsLocal) =>
+        executarReceitaMysql(pool, databaseLocal, query, connection.maxResponseBytes, optionsLocal),
     },
-    regra,
+    rule,
   );
 }

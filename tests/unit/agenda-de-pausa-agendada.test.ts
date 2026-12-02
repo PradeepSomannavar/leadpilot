@@ -22,34 +22,34 @@ import { instanteDe } from "@/lib/agenda/fuso";
 import { aplicarAgendas, GET } from "@/app/api/v1/cron/channel-pause-scheduler/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const AUTOR = "99999999-9999-4999-8999-999999999999";
-const AGENDA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const CANAL_A = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const CANAL_B = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const AGENDA_2 = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const AUTHOR = "99999999-9999-4999-8999-999999999999";
+const CALENDAR = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CHANNEL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const CHANNEL_B = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const CALENDAR_2 = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
-type Linha = Record<string, unknown>;
-type Filtro = { metodo: string; args: unknown[] };
+type Row = Record<string, unknown>;
+type Filter = { metodo: string; args: unknown[] };
 
-/** O que o banco fake devolve, e o que as chamadas capturaram. */
-interface Programa {
-  agendas?: Linha[];
-  canais?: Linha[];
+
+interface Program {
+  agendas?: Row[];
+  canais?: Row[];
   orgsParadas?: string[];
 }
 
-const captura: { rpc: Array<Record<string, unknown>>; updates: Array<{ patch: Linha; filtros: Filtro[] }> } = {
+const capture: { rpc: Array<Record<string, unknown>>; updates: Array<{ patch: Row; filtros: Filter[] }> } = {
   rpc: [],
   updates: [],
 };
 
-function valorDo(filtros: Filtro[], metodo: string, coluna: string): unknown {
-  return filtros.find((f) => f.metodo === metodo && f.args[0] === coluna)?.args[1];
+function valueOf(filters: Filter[], metodo: string, column: string): unknown {
+  return filters.find((f) => f.metodo === metodo && f.args[0] === column)?.args[1];
 }
 
-function fazerDb(p: Programa) {
-  function construir(tabela: string) {
-    const ctx: { filtros: Filtro[]; patch: Linha | null } = { filtros: [], patch: null };
+function ofDb(p: Program) {
+  function construir(table: string) {
+    const ctx: { filtros: Filter[]; patch: Row | null } = { filtros: [], patch: null };
     const b: Record<string, unknown> = {};
     for (const m of ["select", "eq", "is", "in", "lte", "neq", "limit", "order"]) {
       b[m] = (...args: unknown[]) => {
@@ -57,67 +57,67 @@ function fazerDb(p: Programa) {
         return b;
       };
     }
-    b.update = (patch: Linha) => {
+    b.update = (patch: Row) => {
       ctx.patch = patch;
       return b;
     };
-    b.then = (ok?: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
-      resolver().then(ok, erro);
+    b.then = (ok?: (v: unknown) => unknown, error?: (e: unknown) => unknown) =>
+      resolves().then(ok, error);
 
-    async function resolver(): Promise<{ data: unknown; error: null }> {
+    async function resolves(): Promise<{ data: unknown; error: null }> {
       if (ctx.patch) {
-        captura.updates.push({ patch: ctx.patch, filtros: [...ctx.filtros] });
-        const id = String(valorDo(ctx.filtros, "eq", "id") ?? "");
-        const statusEsperado = valorDo(ctx.filtros, "eq", "status");
-        const agenda = (p.agendas ?? []).find((a) => a.id === id);
-        // Claim atômico: só escreve quem ainda enxerga o status esperado.
-        if (agenda && agenda.status === statusEsperado) {
-          Object.assign(agenda, ctx.patch);
+        capture.updates.push({ patch: ctx.patch, filtros: [...ctx.filtros] });
+        const id = String(valueOf(ctx.filtros, "eq", "id") ?? "");
+        const statusExpected = valueOf(ctx.filtros, "eq", "status");
+        const calendar = (p.agendas ?? []).find((a) => a.id === id);
+
+        if (calendar && calendar.status === statusExpected) {
+          Object.assign(calendar, ctx.patch);
           return { data: [{ id }], error: null };
         }
         return { data: [], error: null };
       }
-      if (tabela === "organizations") {
+      if (table === "organizations") {
         return { data: (p.orgsParadas ?? []).map((id) => ({ id })), error: null };
       }
-      if (tabela === "channel_schedules") {
+      if (table === "channel_schedules") {
         return { data: (p.agendas ?? []).filter((a) => a.organization_id === ORG), error: null };
       }
-      if (tabela === "channel_sessions") {
-        let linhas = p.canais ?? [];
+      if (table === "channel_sessions") {
+        let rows = p.canais ?? [];
         for (const f of ctx.filtros) {
-          if (f.metodo === "eq") linhas = linhas.filter((l) => String(l[String(f.args[0])]) === String(f.args[1]));
+          if (f.metodo === "eq") rows = rows.filter((l) => String(l[String(f.args[0])]) === String(f.args[1]));
         }
-        return { data: linhas, error: null };
+        return { data: rows, error: null };
       }
-      throw new Error(`tabela não prevista no banco fake: ${tabela}`);
+      throw new Error(`tabela não prevista no banco fake: ${table}`);
     }
 
     return b;
   }
 
   return {
-    from: (tabela: string) => construir(tabela),
-    rpc: (nome: string, args: Record<string, unknown>) => {
-      captura.rpc.push({ nome, ...args });
+    from: (table: string) => construir(table),
+    rpc: (name: string, args: Record<string, unknown>) => {
+      capture.rpc.push({ nome: name, ...args });
       return Promise.resolve({ data: 1, error: null });
     },
   };
 }
 
-const agenda = (over: Partial<Linha> = {}): Linha => ({
-  id: AGENDA,
+const calendar = (over: Partial<Row> = {}): Row => ({
+  id: CALENDAR,
   organization_id: ORG,
   channel_session_id: null,
   starts_at: "2026-10-10T03:00:00.000Z",
   ends_at: "2026-10-10T05:00:00.000Z",
   status: "scheduled",
   paused_channel_ids: [],
-  created_by: AUTOR,
+  created_by: AUTHOR,
   ...over,
 });
 
-const canal = (id: string, metadata: unknown = null): Linha => ({
+const channel = (id: string, metadata: unknown = null): Row => ({
   id,
   organization_id: ORG,
   archived_at: null,
@@ -125,254 +125,254 @@ const canal = (id: string, metadata: unknown = null): Linha => ({
 });
 
 beforeEach(() => {
-  captura.rpc = [];
-  captura.updates = [];
+  capture.rpc = [];
+  capture.updates = [];
   vi.clearAllMocks();
 });
 
-describe("regra pura da agenda de pausa (relógio injetado)", () => {
-  const janela = { starts_at: "2026-10-10T03:00:00Z", ends_at: "2026-10-10T05:00:00Z", status: "scheduled" as const };
+describe("pure pause schedule rule (injected clock)", () => {
+  const window = { starts_at: "2026-10-10T03:00:00Z", ends_at: "2026-10-10T05:00:00Z", status: "scheduled" as const };
 
-  it("antes do início é aguardando; dentro da janela, pausar", () => {
-    expect(acaoDaAgenda(janela, new Date("2026-10-10T02:59:00Z"))).toBe("aguardando");
-    expect(acaoDaAgenda(janela, new Date("2026-10-10T03:00:00Z"))).toBe("pausar");
-    expect(acaoDaAgenda(janela, new Date("2026-10-10T04:59:00Z"))).toBe("pausar");
+  it("before the start is waiting; inside the window, pause", () => {
+    expect(acaoDaAgenda(window, new Date("2026-10-10T02:59:00Z"))).toBe("aguardando");
+    expect(acaoDaAgenda(window, new Date("2026-10-10T03:00:00Z"))).toBe("pausar");
+    expect(acaoDaAgenda(window, new Date("2026-10-10T04:59:00Z"))).toBe("pausar");
   });
 
-  it("janela agendada que já passou inteira é expirada — não pausa depois do fim", () => {
-    expect(acaoDaAgenda(janela, new Date("2026-10-10T05:00:00Z"))).toBe("expirada");
-    expect(acaoDaAgenda(janela, new Date("2026-10-10T09:00:00Z"))).toBe("expirada");
+  it("scheduled window that has already passed in its entirety is expired — does not pause after the end", () => {
+    expect(acaoDaAgenda(window, new Date("2026-10-10T05:00:00Z"))).toBe("expirada");
+    expect(acaoDaAgenda(window, new Date("2026-10-10T09:00:00Z"))).toBe("expirada");
   });
 
-  it("em execução só retoma no fim; cancelada e encerrada não fazem nada", () => {
-    const rodando = { ...janela, status: "running" as const };
-    expect(acaoDaAgenda(rodando, new Date("2026-10-10T04:00:00Z"))).toBe("nada");
-    expect(acaoDaAgenda(rodando, new Date("2026-10-10T05:00:00Z"))).toBe("retomar");
-    expect(acaoDaAgenda({ ...janela, status: "cancelled" }, new Date("2026-10-10T04:00:00Z"))).toBe("nada");
-    expect(acaoDaAgenda({ ...janela, status: "done" }, new Date("2026-10-10T06:00:00Z"))).toBe("nada");
+  it("in execution it only resumes at the end; canceled and closed do nothing", () => {
+    const running = { ...window, status: "running" as const };
+    expect(acaoDaAgenda(running, new Date("2026-10-10T04:00:00Z"))).toBe("nada");
+    expect(acaoDaAgenda(running, new Date("2026-10-10T05:00:00Z"))).toBe("retomar");
+    expect(acaoDaAgenda({ ...window, status: "cancelled" }, new Date("2026-10-10T04:00:00Z"))).toBe("nada");
+    expect(acaoDaAgenda({ ...window, status: "done" }, new Date("2026-10-10T06:00:00Z"))).toBe("nada");
   });
 
-  it("elegibilidade: pausa só quem está ligado; retomada só quem a ESTA agenda pausou", () => {
+  it("eligibility: pause only those who are connected; resume only those who THIS agenda paused", () => {
     expect(canalElegivelParaPausa(null)).toBe(true);
     expect(canalElegivelParaPausa({ disabled: true, disabled_by: "manual" })).toBe(false);
-    expect(canalElegivelParaRetomada({ disabled: true, disabled_by: "schedule", disabled_schedule_id: AGENDA }, AGENDA)).toBe(true);
-    // Pausado manualmente durante a janela — permanece pausado (critério 3).
-    expect(canalElegivelParaRetomada({ disabled: true, disabled_by: "manual" }, AGENDA)).toBe(false);
-    // Pausado por OUTRA agenda (janela sobreposta de outro período).
+    expect(canalElegivelParaRetomada({ disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR }, CALENDAR)).toBe(true);
+
+    expect(canalElegivelParaRetomada({ disabled: true, disabled_by: "manual" }, CALENDAR)).toBe(false);
+
     expect(
       canalElegivelParaRetomada(
         { disabled: true, disabled_by: "schedule", disabled_schedule_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
-        AGENDA,
+        CALENDAR,
       ),
     ).toBe(false);
-    // Desligado sem origem (chave de banco anterior à 0545): ninguém retoma às cegas.
-    expect(canalElegivelParaRetomada({ disabled: true }, AGENDA)).toBe(false);
+
+    expect(canalElegivelParaRetomada({ disabled: true }, CALENDAR)).toBe(false);
   });
 });
 
-describe("channel-pause-scheduler — o cron aplica a janela", () => {
-  it("na hora de início pausa os canais da agenda e grava a origem programada", async () => {
-    const agendas = [agenda()];
-    const db = fazerDb({
-      agendas,
+describe("channel-pause-scheduler — cron applies the window", () => {
+  it("at the start time pauses the channels in the schedule and records the programmed source", async () => {
+    const schedules = [calendar()];
+    const db = ofDb({
+      agendas: schedules,
       canais: [
-        canal(CANAL_A),
-        // Já pausado à mão ANTES da janela: a agenda não toma posse dele.
-        canal(CANAL_B, { disabled: true, disabled_by: "manual" }),
+        channel(CHANNEL),
+
+        channel(CHANNEL_B, { disabled: true, disabled_by: "manual" }),
       ],
     });
 
-    const resumo = await aplicarAgendas(db as never, new Date("2026-10-10T03:00:00Z"));
+    const summary = await aplicarAgendas(db as never, new Date("2026-10-10T03:00:00Z"));
 
-    expect(resumo.pausadas).toBe(1);
-    expect(captura.rpc).toHaveLength(1);
-    expect(captura.rpc[0]).toMatchObject({
+    expect(summary.pausadas).toBe(1);
+    expect(capture.rpc).toHaveLength(1);
+    expect(capture.rpc[0]).toMatchObject({
       nome: "fn_definir_pausa_de_canal",
       p_org: ORG,
-      p_canal: CANAL_A,
+      p_canal: CHANNEL,
       p_desativado: true,
       p_origem: "schedule",
-      p_agenda: AGENDA,
+      p_agenda: CALENDAR,
     });
-    expect(agendas[0]).toMatchObject({ status: "running", paused_channel_ids: [CANAL_A] });
+    expect(schedules[0]).toMatchObject({ status: "running", paused_channel_ids: [CHANNEL] });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "channel.disabled",
         organizationId: ORG,
-        resourceId: CANAL_A,
-        metadata: expect.objectContaining({ disabled: true, agenda_id: AGENDA }),
+        resourceId: CHANNEL,
+        metadata: expect.objectContaining({ disabled: true, agenda_id: CALENDAR }),
       }),
     );
   });
 
-  it("no fim retoma SÓ o que a agenda pausou — a pausa manual da janela permanece", async () => {
-    const agendas = [agenda({ status: "running", paused_channel_ids: [CANAL_A] })];
-    const db = fazerDb({
-      agendas,
+  it("at the end it resumes ONLY what the calendar paused — the window's manual pause remains", async () => {
+    const schedules = [calendar({ status: "running", paused_channel_ids: [CHANNEL] })];
+    const db = ofDb({
+      agendas: schedules,
       canais: [
-        // Pausado pela própria agenda, e...
-        canal(CANAL_A, { disabled: true, disabled_by: "schedule", disabled_schedule_id: AGENDA }),
-        // ...quem o operador pausou DURANTE a janela fica pausado.
-        canal(CANAL_B, { disabled: true, disabled_by: "manual" }),
+
+        channel(CHANNEL, { disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR }),
+
+        channel(CHANNEL_B, { disabled: true, disabled_by: "manual" }),
       ],
     });
 
-    const resumo = await aplicarAgendas(db as never, new Date("2026-10-10T05:00:00Z"));
+    const summary = await aplicarAgendas(db as never, new Date("2026-10-10T05:00:00Z"));
 
-    expect(resumo.retomadas).toBe(1);
-    expect(captura.rpc).toHaveLength(1);
-    expect(captura.rpc[0]).toMatchObject({
-      p_canal: CANAL_A,
+    expect(summary.retomadas).toBe(1);
+    expect(capture.rpc).toHaveLength(1);
+    expect(capture.rpc[0]).toMatchObject({
+      p_canal: CHANNEL,
       p_desativado: false,
       p_origem: "schedule",
-      p_agenda: AGENDA,
+      p_agenda: CALENDAR,
     });
-    expect(agendas[0]).toMatchObject({ status: "done", paused_channel_ids: [] });
+    expect(schedules[0]).toMatchObject({ status: "done", paused_channel_ids: [] });
     expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "channel.enabled", resourceId: CANAL_A }),
+      expect.objectContaining({ action: "channel.enabled", resourceId: CHANNEL }),
     );
-    expect(captura.rpc.map((r) => r.p_canal)).not.toContain(CANAL_B);
+    expect(capture.rpc.map((r) => r.p_canal)).not.toContain(CHANNEL_B);
   });
 
-  it("janela perdida: não pausa depois do fim e encerra a agenda", async () => {
-    const agendas = [agenda()];
-    const db = fazerDb({ agendas, canais: [canal(CANAL_A)] });
+  it("missed window: does not pause after the end and closes the agenda", async () => {
+    const schedules = [calendar()];
+    const db = ofDb({ agendas: schedules, canais: [channel(CHANNEL)] });
 
-    const resumo = await aplicarAgendas(db as never, new Date("2026-10-10T06:00:00Z"));
+    const summary = await aplicarAgendas(db as never, new Date("2026-10-10T06:00:00Z"));
 
-    expect(resumo.expiradas).toBe(1);
-    expect(captura.rpc).toHaveLength(0);
-    expect(agendas[0]).toMatchObject({ status: "done" });
+    expect(summary.expiradas).toBe(1);
+    expect(capture.rpc).toHaveLength(0);
+    expect(schedules[0]).toMatchObject({ status: "done" });
   });
 
-  it("organização parada não é tocada", async () => {
-    const agendas = [agenda()];
-    const db = fazerDb({ agendas, canais: [canal(CANAL_A)], orgsParadas: [ORG] });
+  it("organization stopped is not touched", async () => {
+    const schedules = [calendar()];
+    const db = ofDb({ agendas: schedules, canais: [channel(CHANNEL)], orgsParadas: [ORG] });
 
     await aplicarAgendas(db as never, new Date("2026-10-10T03:00:00Z"));
 
-    expect(captura.rpc).toHaveLength(0);
-    expect(captura.updates).toHaveLength(0);
-    expect(agendas[0]).toMatchObject({ status: "scheduled" });
+    expect(capture.rpc).toHaveLength(0);
+    expect(capture.updates).toHaveLength(0);
+    expect(schedules[0]).toMatchObject({ status: "scheduled" });
   });
 
-  it("pausar e retomar pela janela abre e fecha o aviso da Central (#2389), como a pausa manual", async () => {
-    const agendas = [agenda()];
-    const db = fazerDb({ agendas, canais: [canal(CANAL_A)] });
-    const inicio = new Date("2026-10-10T03:00:00Z");
+  it("pause and resume through the window opens and closes the Central warning (#2389), like manual pause", async () => {
+    const schedules = [calendar()];
+    const db = ofDb({ agendas: schedules, canais: [channel(CHANNEL)] });
+    const start = new Date("2026-10-10T03:00:00Z");
 
-    await aplicarAgendas(db as never, inicio);
+    await aplicarAgendas(db as never, start);
 
     expect(sincronizarAvisoDePausa).toHaveBeenCalledTimes(1);
     expect(sincronizarAvisoDePausa).toHaveBeenCalledWith(
       db,
-      { id: CANAL_A, organization_id: ORG },
-      expect.objectContaining({ agora: inicio, autor: "the scheduled maintenance window" }),
+      { id: CHANNEL, organization_id: ORG },
+      expect.objectContaining({ agora: start, autor: "the scheduled maintenance window" }),
     );
 
     vi.mocked(sincronizarAvisoDePausa).mockClear();
-    const dbFim = fazerDb({
-      agendas: [agenda({ status: "running", paused_channel_ids: [CANAL_A] })],
-      canais: [canal(CANAL_A, { disabled: true, disabled_by: "schedule", disabled_schedule_id: AGENDA })],
+    const dbEnd = ofDb({
+      agendas: [calendar({ status: "running", paused_channel_ids: [CHANNEL] })],
+      canais: [channel(CHANNEL, { disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR })],
     });
-    await aplicarAgendas(dbFim as never, new Date("2026-10-10T05:00:00Z"));
+    await aplicarAgendas(dbEnd as never, new Date("2026-10-10T05:00:00Z"));
 
     expect(sincronizarAvisoDePausa).toHaveBeenCalledTimes(1);
     expect(sincronizarAvisoDePausa).toHaveBeenCalledWith(
-      dbFim,
-      { id: CANAL_A, organization_id: ORG },
+      dbEnd,
+      { id: CHANNEL, organization_id: ORG },
       expect.objectContaining({ agora: new Date("2026-10-10T05:00:00Z") }),
     );
   });
 
-  it("janelas sobrepostas: o fim da primeira não religa o canal — a posse passa à que segue aberta", async () => {
-    // A: 03h–05h pausou o canal. B: 04h–06h abriu com ele já pausado (não tomou posse).
-    const agendas = [
-      agenda({ status: "running", paused_channel_ids: [CANAL_A] }),
-      agenda({
-        id: AGENDA_2,
+  it("overlapping windows: the end of the first does not reconnect the channel — ownership passes to the one that remains open", async () => {
+
+    const schedules = [
+      calendar({ status: "running", paused_channel_ids: [CHANNEL] }),
+      calendar({
+        id: CALENDAR_2,
         status: "running",
         starts_at: "2026-10-10T04:00:00.000Z",
         ends_at: "2026-10-10T06:00:00.000Z",
       }),
     ];
-    const db = fazerDb({
-      agendas,
-      canais: [canal(CANAL_A, { disabled: true, disabled_by: "schedule", disabled_schedule_id: AGENDA })],
+    const db = ofDb({
+      agendas: schedules,
+      canais: [channel(CHANNEL, { disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR })],
     });
 
-    const resumo = await aplicarAgendas(db as never, new Date("2026-10-10T05:00:00Z"));
+    const summary = await aplicarAgendas(db as never, new Date("2026-10-10T05:00:00Z"));
 
-    // Segue pausado, agora em nome de B — é o fim de B que retoma.
-    expect(captura.rpc).toEqual([
-      expect.objectContaining({ p_canal: CANAL_A, p_desativado: true, p_origem: "schedule", p_agenda: AGENDA_2 }),
+
+    expect(capture.rpc).toEqual([
+      expect.objectContaining({ p_canal: CHANNEL, p_desativado: true, p_origem: "schedule", p_agenda: CALENDAR_2 }),
     ]);
-    expect(resumo).toMatchObject({ retomadas: 0, transferidas: 1, encerradas: 1 });
-    expect(agendas[0]).toMatchObject({ status: "done" });
-    // Nada mudou no canal: nem aviso da Central, nem linha de retomada na trilha.
+    expect(summary).toMatchObject({ retomadas: 0, transferidas: 1, encerradas: 1 });
+    expect(schedules[0]).toMatchObject({ status: "done" });
+
     expect(sincronizarAvisoDePausa).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
 
-    // E no fim de B o canal volta.
-    captura.rpc = [];
-    const dbFimB = fazerDb({
-      agendas: [agendas[1]!],
-      canais: [canal(CANAL_A, { disabled: true, disabled_by: "schedule", disabled_schedule_id: AGENDA_2 })],
+
+    capture.rpc = [];
+    const dbEndB = ofDb({
+      agendas: [schedules[1]!],
+      canais: [channel(CHANNEL, { disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR_2 })],
     });
-    const fimB = await aplicarAgendas(dbFimB as never, new Date("2026-10-10T06:00:00Z"));
-    expect(fimB.retomadas).toBe(1);
-    expect(captura.rpc).toEqual([expect.objectContaining({ p_canal: CANAL_A, p_desativado: false })]);
+    const endB = await aplicarAgendas(dbEndB as never, new Date("2026-10-10T06:00:00Z"));
+    expect(endB.retomadas).toBe(1);
+    expect(capture.rpc).toEqual([expect.objectContaining({ p_canal: CHANNEL, p_desativado: false })]);
   });
 
-  it("janela de OUTRO canal aberta não segura a retomada deste", async () => {
-    const agendas = [
-      agenda({ status: "running", paused_channel_ids: [CANAL_A] }),
-      agenda({ id: AGENDA_2, status: "running", channel_session_id: CANAL_B, ends_at: "2026-10-10T06:00:00.000Z" }),
+  it("Open OTHER channel window does not hold the resumption of this", async () => {
+    const schedules = [
+      calendar({ status: "running", paused_channel_ids: [CHANNEL] }),
+      calendar({ id: CALENDAR_2, status: "running", channel_session_id: CHANNEL_B, ends_at: "2026-10-10T06:00:00.000Z" }),
     ];
-    const db = fazerDb({
-      agendas,
-      canais: [canal(CANAL_A, { disabled: true, disabled_by: "schedule", disabled_schedule_id: AGENDA })],
+    const db = ofDb({
+      agendas: schedules,
+      canais: [channel(CHANNEL, { disabled: true, disabled_by: "schedule", disabled_schedule_id: CALENDAR })],
     });
 
-    const resumo = await aplicarAgendas(db as never, new Date("2026-10-10T05:00:00Z"));
+    const summary = await aplicarAgendas(db as never, new Date("2026-10-10T05:00:00Z"));
 
-    expect(resumo).toMatchObject({ retomadas: 1, transferidas: 0 });
-    expect(captura.rpc).toEqual([expect.objectContaining({ p_canal: CANAL_A, p_desativado: false })]);
+    expect(summary).toMatchObject({ retomadas: 1, transferidas: 0 });
+    expect(capture.rpc).toEqual([expect.objectContaining({ p_canal: CHANNEL, p_desativado: false })]);
   });
 
-  it("sem segredo nenhum o cron não roda (fail-closed)", async () => {
-    const db = fazerDb({ agendas: [] });
+  it("without any secret, cron does not run (fail-closed)", async () => {
+    const db = ofDb({ agendas: [] });
     vi.mocked(createAdminClient).mockReturnValue(db as never);
 
     const r = await GET(new NextRequest("http://localhost/x"));
     expect(r.status).toBe(403);
-    expect(captura.rpc).toHaveLength(0);
+    expect(capture.rpc).toHaveLength(0);
   });
 });
 
-describe("fuso da organização na janela (critério 7)", () => {
-  // Janela de 23:30 (03/nov) a 02:30 (04/nov) em São Paulo, atravessando a
-  // virada do horário de verão de 2018-11-04 (00:00 → 01:00: a hora não existe).
-  const FUSO = "America/Sao_Paulo";
-  const inicio = instanteDe({ ano: 2018, mes: 11, dia: 3, hora: 23, minuto: 30 }, FUSO);
-  const fim = instanteDe({ ano: 2018, mes: 11, dia: 4, hora: 2, minuto: 30 }, FUSO);
+describe("organization spindle in the window (criterion 7)", () => {
 
-  it("o instante final é o daquele fuso e não o de ler a hora como UTC", () => {
-    // DESIGUALDADE explícita contra o relógio "ingênuo": se a conversão usasse
-    // UTC fixo, os dois iguais provavam nada.
-    expect(fim.getTime()).not.toBe(Date.UTC(2018, 10, 4, 2, 30));
-    expect(inicio.getTime()).not.toBe(Date.UTC(2018, 10, 3, 23, 30));
-    // 3h de relógio de parede viram 2h reais: uma hora foi pulada no meio.
-    expect(fim.getTime() - inicio.getTime()).toBe(2 * 3_600_000);
+
+  const TIMEZONE = "America/Sao_Paulo";
+  const start = instanteDe({ ano: 2018, mes: 11, dia: 3, hora: 23, minuto: 30 }, TIMEZONE);
+  const end = instanteDe({ ano: 2018, mes: 11, dia: 4, hora: 2, minuto: 30 }, TIMEZONE);
+
+  it("the final instant is that of that time zone and not that of reading the time as UTC", () => {
+
+
+    expect(end.getTime()).not.toBe(Date.UTC(2018, 10, 4, 2, 30));
+    expect(start.getTime()).not.toBe(Date.UTC(2018, 10, 3, 23, 30));
+
+    expect(end.getTime() - start.getTime()).toBe(2 * 3_600_000);
   });
 
-  it("a regra retoma exatamente no instante de fim da janela, não antes", () => {
-    const janela = {
-      starts_at: inicio.toISOString(),
-      ends_at: fim.toISOString(),
+  it("the rule resumes exactly at the end of the window, not before", () => {
+    const window = {
+      starts_at: start.toISOString(),
+      ends_at: end.toISOString(),
       status: "running" as const,
     };
-    expect(acaoDaAgenda(janela, new Date(fim.getTime() - 60_000))).toBe("nada");
-    expect(acaoDaAgenda(janela, fim)).toBe("retomar");
+    expect(acaoDaAgenda(window, new Date(end.getTime() - 60_000))).toBe("nada");
+    expect(acaoDaAgenda(window, end)).toBe("retomar");
   });
 });

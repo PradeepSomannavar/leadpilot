@@ -5,20 +5,20 @@ import { describe, expect, it } from "vitest";
 import { ConversationListItem } from "@/components/inbox/ConversationListItem";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-const agora = new Date();
-/** Espera medida — é ela que a Fila usa para ordenar e para numerar (#990). */
-const espera = subDays(agora, 9).toISOString();
-/** A última mensagem do cliente, MAIS NOVA que a espera — a régua antiga. */
-const ultimaDoCliente = subDays(agora, 1).toISOString();
-/** Última mensagem de qualquer lado — o que a linha mostrava. */
-const atividade = subDays(agora, 12).toISOString();
-/** Criação da conversa — o fallback, e o relógio mais antigo dos três. */
-const criacao = subDays(agora, 300).toISOString();
+const now = new Date();
 
-const horaDaEspera = format(new Date(espera), "dd/MM");
-const horaDaUltimaDoCliente = format(new Date(ultimaDoCliente), "dd/MM");
-const horaDaAtividade = format(new Date(atividade), "dd/MM");
-const horaDaCriacao = format(new Date(criacao), "dd/MM");
+const wait = subDays(now, 9).toISOString();
+
+const lastCustomer = subDays(now, 1).toISOString();
+
+const activity = subDays(now, 12).toISOString();
+
+const creation = subDays(now, 300).toISOString();
+
+const hourOfWait = format(new Date(wait), "dd/MM");
+const hourOfLastCustomer = format(new Date(lastCustomer), "dd/MM");
+const hourOfActivity = format(new Date(activity), "dd/MM");
+const hourOfCreation = format(new Date(creation), "dd/MM");
 
 const base = {
   id: "c1",
@@ -27,16 +27,16 @@ const base = {
   channel_session_id: "s1",
   channel: "whatsapp",
   status: "open",
-  last_message_at: atividade,
-  last_inbound_at: ultimaDoCliente,
-  awaiting_since: espera,
+  last_message_at: activity,
+  last_inbound_at: lastCustomer,
+  awaiting_since: wait,
   last_message_preview: "olá",
   unread_count_for_assignee: 0,
-  created_at: criacao,
+  created_at: creation,
   contacts: { id: "ct1", display_name: "Client", name: null, phone_number: "+595999", tags: [], is_blocked: false, is_anonymized: false },
 } as unknown as ConversationWithContact;
 
-/** `queuePosition` dado = a linha está na Fila (é o mesmo sinal que o badge usa). */
+
 const pintar = (conv: ConversationWithContact, queuePosition?: number) =>
   render(
     <ConversationListItem
@@ -48,45 +48,45 @@ const pintar = (conv: ConversationWithContact, queuePosition?: number) =>
     />,
   );
 
-const cantoDaFila = () => screen.getByTitle("How long the client has been waiting for a reply");
+const cantoOfQueue = () => screen.getByTitle("How long the client has been waiting for a reply");
 
-describe("na Fila, o relógio da linha é o relógio da ordem", () => {
-  it("⭐ a hora do canto é a da ESPERA — a mensagem mais antiga sem resposta", () => {
+describe("in Queue, the line clock is the order clock", () => {
+  it("⭐ the time to sing is to WAIT — the oldest unanswered message", () => {
     pintar(base, 3);
-    expect(cantoDaFila()).toHaveTextContent(horaDaEspera);
+    expect(cantoOfQueue()).toHaveTextContent(hourOfWait);
   });
 
-  it("⭐ não é a ÚLTIMA mensagem do cliente, nem a da atividade, nem a criação", () => {
-    // É a troca que a #990 descreve, na linha: quem insiste faz a própria espera
-    // "recomeçar" e a pílula volta para "há 1 min" enquanto a posição afunda.
+  it("⭐ is not the LAST message from the client, nor the activity, nor the creation", () => {
+
+
     pintar(base, 3);
-    expect(screen.queryByText(horaDaUltimaDoCliente)).not.toBeInTheDocument();
-    expect(screen.queryByText(horaDaAtividade)).not.toBeInTheDocument();
-    expect(screen.queryByText(horaDaCriacao)).not.toBeInTheDocument();
+    expect(screen.queryByText(hourOfLastCustomer)).not.toBeInTheDocument();
+    expect(screen.queryByText(hourOfActivity)).not.toBeInTheDocument();
+    expect(screen.queryByText(hourOfCreation)).not.toBeInTheDocument();
   });
 
-  it("⭐ sem mensagem do cliente, cai no MESMO fallback da pílula de espera", () => {
+  it("⭐ no message from the client, falls into the SAME fallback as the waiting pill", () => {
     pintar(
       { ...base, awaiting_since: null, last_inbound_at: null } as unknown as ConversationWithContact,
       1,
     );
-    expect(cantoDaFila()).toHaveTextContent(horaDaCriacao);
+    expect(cantoOfQueue()).toHaveTextContent(hourOfCreation);
   });
 
-  it("o rótulo diz o que o número é — o mesmo canto significa outra coisa na Fila", () => {
+  it("the label tells you what the number is — the same corner means something else in the Queue", () => {
     pintar(base, 3);
-    expect(cantoDaFila()).toBeInTheDocument();
+    expect(cantoOfQueue()).toBeInTheDocument();
   });
 });
 
-describe("fora da Fila, nada muda", () => {
-  it("CONTROLE: sem posição na fila, a hora segue sendo a da atividade recente", () => {
+describe("Outside the Queue, nothing changes", () => {
+  it("CONTROL: without position in the queue, the time remains that of the recent activity", () => {
     pintar(base);
-    expect(screen.getByText(horaDaAtividade)).toBeInTheDocument();
-    expect(screen.queryByText(horaDaEspera)).not.toBeInTheDocument();
+    expect(screen.getByText(hourOfActivity)).toBeInTheDocument();
+    expect(screen.queryByText(hourOfWait)).not.toBeInTheDocument();
   });
 
-  it("o rótulo só aparece onde a leitura muda", () => {
+  it("the label only appears where the reading changes", () => {
     pintar(base);
     expect(screen.queryByTitle("Client's last message")).not.toBeInTheDocument();
   });

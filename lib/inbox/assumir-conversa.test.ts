@@ -9,38 +9,38 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/inbox/atividade-de-comando", () => ({
   registrarTrocaDeComando: vi.fn(async () => undefined),
 }));
-const entrada = {
+const entry = {
   organizationId: "org-a",
   conversationId: "conversa-a",
   actor: { type: "user" as const, id: "atendente-a", role: "agent" },
   requestId: "requisicao",
 };
-const conversa = {
+const conversation = {
   id: "conversa-a",
   organization_id: "org-a",
   contact_id: "contato-a",
   assigned_to_user_id: "atendente-a",
 };
 
-function banco(resultados: Array<{ data: unknown; error: { message: string } | null }>) {
-  const rpc = vi.fn(async (nome: string, _params: unknown) =>
-    nome === "fn_conversation_assign" ? resultados.shift()! : { data: null, error: null },
+function database(results: Array<{ data: unknown; error: { message: string } | null }>) {
+  const rpc = vi.fn(async (name: string, _params: unknown) =>
+    name === "fn_conversation_assign" ? results.shift()! : { data: null, error: null },
   );
   return { cliente: { rpc } as unknown as SupabaseClient, rpc };
 }
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("assumir compartilha os efeitos canônicos", () => {
-  it("abertura vencedora e claim posterior sem linhas deixam os efeitos uma única vez", async () => {
-    const { cliente, rpc } = banco([
-      { data: [conversa], error: null },
+describe("claiming shares the canonical effects", () => {
+  it("successful opening and later zero-row claim produce effects only once", async () => {
+    const { cliente: customer, rpc } = database([
+      { data: [conversation], error: null },
       { data: [], error: null },
     ]);
-    expect((await assumirConversaComEfeitos(cliente, entrada)).conversation).toEqual(conversa);
-    expect((await assumirConversaComEfeitos(cliente, entrada)).conversation).toBeNull();
-    // #4019: o negócio aberto é decidido DENTRO da fn_conversation_assign. No
-    // `claim` ela só preenche negócio sem responsável; o pedido é o de sempre.
+    expect((await assumirConversaComEfeitos(customer, entry)).conversation).toEqual(conversation);
+    expect((await assumirConversaComEfeitos(customer, entry)).conversation).toBeNull();
+
+
     expect(rpc).toHaveBeenCalledWith("fn_conversation_assign", {
       p_organization_id: "org-a",
       p_conversation_id: "conversa-a",
@@ -58,14 +58,14 @@ describe("assumir compartilha os efeitos canônicos", () => {
     );
     expect(registrarTrocaDeComando).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        supabase: cliente,
+        supabase: customer,
         organizationId: "org-a",
         conversationId: "conversa-a",
         contactId: "contato-a",
-        actor: entrada.actor,
+        actor: entry.actor,
       }),
     );
-    expect(rpc.mock.calls.filter(([nome]) => nome === "emit_event")).toHaveLength(1);
+    expect(rpc.mock.calls.filter(([name]) => name === "emit_event")).toHaveLength(1);
     expect(rpc).toHaveBeenCalledWith(
       "emit_event",
       expect.objectContaining({ p_organization_id: "org-a", p_entity_id: "conversa-a" }),
@@ -75,20 +75,20 @@ describe("assumir compartilha os efeitos canônicos", () => {
   it.each([
     { data: [], error: null },
     { data: null, error: { message: "recusado" } },
-  ])("recusa/zero linhas não emite efeitos ($error)", async (resultado) => {
-    const { cliente, rpc } = banco([resultado]);
-    expect(await assumirConversaComEfeitos(cliente, entrada)).toEqual({
+  ])("rejection/zero rows produces no effects ($error)", async (result) => {
+    const { cliente: customer, rpc } = database([result]);
+    expect(await assumirConversaComEfeitos(customer, entry)).toEqual({
       conversation: null,
-      error: resultado.error,
+      error: result.error,
     });
     expect(audit).not.toHaveBeenCalled();
     expect(registrarTrocaDeComando).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledOnce();
   });
 
-  it("takeover consciente conserva expected e CAS da rota canônica", async () => {
-    const { cliente, rpc } = banco([{ data: [conversa], error: null }]);
-    await assumirConversaComEfeitos(cliente, { ...entrada, expectedAssignee: "dono-anterior" });
+  it("deliberate takeover preserves expected and the canonical route CAS", async () => {
+    const { cliente: customer, rpc } = database([{ data: [conversation], error: null }]);
+    await assumirConversaComEfeitos(customer, { ...entry, expectedAssignee: "dono-anterior" });
     expect(rpc).toHaveBeenCalledWith(
       "fn_conversation_assign",
       expect.objectContaining({

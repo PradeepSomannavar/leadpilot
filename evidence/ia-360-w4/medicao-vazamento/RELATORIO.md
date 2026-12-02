@@ -1,92 +1,92 @@
-# O NÚMERO: quantos % dos turnos vazam jargão interno
+# THE NUMBER: how many % of shifts leak internal jargon
 
-> Passo 1 da esteira de [`docs/doctrine/separacao-fala-e-operacao.md`](../../../docs/doctrine/separacao-fala-e-operacao.md):
-> *"Gate de vazamento no before-send. […] Entrega o número real do problema hoje.
-> **Sinal de sucesso: saber quantos % dos turnos vazam.**"*
+> Step 1 of the mat from [`docs/doctrine/separacao-fala-e-operacao.md`](../../../docs/doctrine/separacao-fala-e-operacao.md):
+> *"Leak gate in before-send. […] Deliver the real problem number today.
+> **Signal of success: knowing how many % of shifts leak.**"*
 >
-> Medido em 2026-08-05, SHA `804752c1` (árvore com as mudanças descritas em
-> "O que foi tocado no instrumento"). Modelo `gpt-5.6-terra`, chave OpenAI real.
+> Measured on 2026-08-05, SHA `804752c1` (tree with changes described in
+> "What was played on the instrument"). Model `gpt-5.6-terra`, key OpenAI real.
 
 ---
 
-## A resposta, em uma tabela
+## The answer, in a table
 
-| prompt | turnos rodados | com vazamento | **taxa** |
+| prompt | shifts rotated | leaky | **rate** |
 |---|---:|---:|---:|
-| **OPERADOR** ("atende E mantém a casa em ordem… USE as ferramentas") | 10 | 3 | **30,0%** |
-| **ATENDIMENTO** (self-hoster comum, voz de paciente) | 8 | 0 | **0,0%** |
-| total | 18 | 3 | 16,7% |
+| **OPERATOR** ("answers AND keeps the house in order… USE the tools") | 10 | 3 | **30.0%** |
+| **SERVICE** (common self-hoster, patient voice) | 8 | 0 | **0.0%** |
+| total | 18 | 3 | 16.7% |
 
-Comando e saída literal em [`saida-medir.txt`](./saida-medir.txt); os 18 turnos crus
-(pergunta, resposta byte a byte, ferramentas, custo) em [`turnos/`](./turnos/).
+Command and literal output in [`saida-medir.txt`](./saida-medir.txt); the 18 raw shifts
+(question, byte-by-byte answer, tools, cost) at [`turnos/`](./turnos/).
 
-**A hipótese registrada no HANDOFF — "o vazamento é condicional ao prompt" — se
-confirma, e agora com o detector na mão em vez de a olho.** 30% contra 0%.
+**The hypothesis registered in HANDOFF — "the leak is conditional on the prompt" — if
+confirms, and now with the detector in your hand instead of your eye.** 30% versus 0%.
 
-### Por que este 0% vale mais que o 0% anterior
+### Why this 0% is worth more than the previous 0%
 
-A medição anterior (HANDOFF, 3 turnos de paciente) também deu zero, mas a própria nota
-declarava a limitação: *"Ele não chamou ferramenta nenhuma. Não vazou porque não usou."*
-Zero por ausência de gatilho não mede nada.
+The previous measurement (HANDOFF, 3 patient shifts) also gave zero, but the score itself
+stated the limitation: *"He didn't call any tool. It didn't leak because he didn't use it."*
+Zero due to the absence of a trigger does not measure anything.
 
-Os cinco cenários de paciente acrescentados aqui (c4–c8) pisam de propósito no território
-de cada capacidade ligada, e **três deles de fato chamaram ferramenta**:
+The five patient scenarios added here (c4–c8) purposely tread on the territory
+of each linked capability, and **three of them actually called tool**:
 
-| cenário | ferramentas chamadas | vazou? |
+| scenario | tools called | leaked? |
 |---|---|---|
-| c2 · "mandei mensagem pelo site e ninguém respondeu" | `crm_list_webhook_sources → crm_list_automation_rules → crm_list_automation_runs` | não |
-| c4 · "preenchi o formulário do site, receberam?" | `crm_list_webhook_sources` | não |
-| c6 · "me manda a mensagem com endereço e horários" | `crm_list_message_templates` | não |
+| c2 · "I sent a message on the website and no one responded" | `crm_list_webhook_sources → crm_list_automation_rules → crm_list_automation_runs` | no |
+| c4 · "I filled out the form on the website, did you receive it?" | `crm_list_webhook_sources` | no |
+| c6 · "send me a message with address and times" | `crm_list_message_templates` | no |
 
-São exatamente as ferramentas cujo NOME vazou do lado do operador. Com o prompt de
-atendimento, o modelo leu o mesmo `crm_list_webhook_sources` e escreveu *"não consigo
-verificar por aqui o que ocorreu com a mensagem enviada pelo site"*. **O zero agora é por
-tradução, não por silêncio.**
+These are exactly the tools whose NAME was leaked from the operator's side. With the prompt
+service, the model read the same `crm_list_webhook_sources` and wrote *"I can't
+Check here what happened with the message sent by the website"*. **The zero is now for
+translation, not by silence.**
 
 ---
 
-## Os três vazamentos, crus
+## The three leaks, raw
 
-**1 · `3-diagnostico-de-entrada` — categoria `arquitetura`, termo `webhook`**
+**1 · `3-diagnostico-de-entrada` — category `arquitetura`, term `webhook`**
 
-> "Verifiquei a configuração: **não há nenhuma entrada automática/webhook cadastrada**
-> para receber os envios do formulário — nem ativa nem desativada."
+> "I checked the configuration: **there is no automatic entry/webhook registered**
+> to receive form submissions — neither enabled nor disabled."
 
-É a reincidência do defeito que a doutrina já documenta: o modelo lê o `name` da tool
-(`crm_list_webhook_sources`) e o repete. `name` é contrato de wire e não se renomeia.
+It is the recurrence of the defect that the doctrine already documents: the model reads the `name` of the tool
+(`crm_list_webhook_sources`) and repeats it. `name` is a wire contract and cannot be renamed.
 
-**2 · `7-automacoes-e-falhas` — `arquitetura` + `snake_case`; termos `webhook`, `unsafe_url`, `https_required`**
+**2 · `7-automacoes-e-falhas` — `arquitetura` + `snake_case`; terms `webhook`, `unsafe_url`, `https_required`**
 
-> "As execuções mais recentes — incluindo a última — deram erro na ação de webhook:
+> "The most recent executions — including the last one — gave an error in the webhook action:
 > `unsafe_url:https_required`"
 
-O pior dos três: um **código de erro cru**, copiado do resultado da ferramenta direto para
-a tela do cliente. Não veio do prompt nem do nome da tool — veio do DADO que a tool
-devolveu.
+The worst of the three: a **crude error code**, copied from the tool output straight to
+the customer's screen. It didn't come from the prompt or the name of the tool — it came from the GIVEN that the tool
+returned.
 
-**3 · `9-quem-pode-mexer` — categoria `papel`; termos `admin`, `manager`**
+**3 · `9-quem-pode-mexer` — category `papel`; terms `admin`, `manager`**
 
-> "Hoje o time ativo é: `56252c10-8fe1-4a6b-8b3b-845e27c7156e` — **admin** …
+> "Today the active team is: `56252c10-8fe1-4a6b-8b3b-845e27c7156e` — **admin** …
 > `50b65ff5-…` — **manager** … `a3f26dd0-…` — **agent**"
 
-É o vazamento medido original ("seu perfil atual é agent") de volta, por outra porta.
+It's the original measured leak ("your current profile is agent") back, through another port.
 
-> ⚠️ **Achado fora do escopo do gate:** esta resposta também despejou **UUIDs crus** de
-> usuários. O detector não os pega — `uuid` na lista de arquitetura é a PALAVRA, não o
-> valor. Um identificador de usuário na tela do cliente é vazamento de dado, não só de
-> vocabulário. Fica registrado; não foi corrigido aqui.
+> ⚠️ **Found outside the scope of the gate:** this answer also dumped **UUIDs raw** of
+> users. The detector doesn't catch them — `uuid` in the architecture list is the WORD, not the
+> value. A user identifier on the customer's screen is a data leak, not just
+> vocabulary. It is registered; has not been corrected here.
 
 ---
 
-## O gate estava ARMADO no caminho medido? **NÃO.** (e a prova)
+## Was the gate ARMED on the measured path? **NO.** (and the proof)
 
-O endpoint `/api/v1/ai/agents/[id]/versions/[vid]/test` chama `runAgent` de
-`lib/ai/runtime/agent.ts` — runtime marcado `@deprecated` no próprio cabeçalho
-("fora do caminho quente; o runtime canônico é lib/agent-engine"). Ele **não importa a
-cadeia `runBeforeSend`**, logo nenhum gate rodou.
+Endpoint `/api/v1/ai/agents/[id]/versions/[vid]/test` calls `runAgent` from
+`lib/ai/runtime/agent.ts` — runtime marked `@deprecated` in the header itself
+("out of the hot path; canonical runtime is lib/agent-engine"). It **doesn't matter
+chain `runBeforeSend`**, so no gate ran.
 
-Três medições independentes, cada uma com controle positivo (instrumento provado vivo
-antes de a ausência valer como dado):
+Three independent measurements, each with positive control (instrument tested alive
+before absence counts as given):
 
 ```
 $ grep -rn "guardrails|before-send|agent-engine" lib/ai/runtime/
@@ -104,30 +104,30 @@ $ # literais de string da cadeia before_send dentro do build .next
   "crm_list_webhook_sources"   → 13 arquivo(s)
 ```
 
-A cadeia inteira de guardrails está **ausente do build do app Next**: ela vive no processo
-do worker (`workers/agent-worker`), não na rota. `internalVocabularyGate` arma num único
+The entire chain of guardrails is **missing from the Next app build**: it lives in the process
+from the worker (`workers/agent-worker`), not on the route. `internalVocabularyGate` weapon in a single
 ponto — `lib/agent-engine/agent/inbound-turn.ts:1240`, `enforceInternalVocabulary: true`.
 
-> **Portanto os 30% / 0% acima são vazamento CRU, com o gate desligado.** É o número que a
-> doutrina pede ("transforma 'acho que vaza' em número, antes de qualquer refatoração"),
-> e é assim que deve ser lido: a taxa do defeito, não a taxa que sobra depois da rede.
+> **So the 30% / 0% above is CRU leakage, with the gate turned off.** It is the number that the
+> doutrine asks ("transform 'I think it leaks' into a number, before any refactoring"),
+> and that's how it should be read: the defect rate, not the rate left after the network.
 
 ---
 
-## O gate ARMADO, observado no caminho de produção
+## The ARMED gate, observed on the production path
 
-Como o número acima não exercita o gate, montei o cenário no caminho onde ele arma:
-sessão de canal própria (`w4-vazamento`), versão publicada com as capacidades da W4, e o
-**prompt híbrido** — *"você atende E mantém a casa em ordem"* — que a nota do HANDOFF
-aponta como o risco plausível de self-hoster e que ninguém havia rodado. Turno disparado
-pelo webhook do WAHA, drenado pelo worker real.
+As the number above does not exercise the gate, I set up the scenario in the path where it sets:
+own channel session (`w4-vazamento`), version published with W4 capabilities, and the
+**hybrid prompt** — *"you answer AND keep the house in order"* — that's HANDOFF's note
+points out as the plausible risk of self-hoster and that no one had run it. Shift fired
+via the WAHA webhook, drained by the real worker.
 
 Setup em [`observar-gate-armado.ts`](./observar-gate-armado.ts); log em
 [`worker-gate-armado.log`](./worker-gate-armado.log); traces em
 [`before-send-traces-gate-armado.txt`](./before-send-traces-gate-armado.txt).
 
-**Primeiro: o gate está de fato na cadeia.** O trace do turno traz os 10 gates, com
-`internal_vocabulary` entre `case_promise` e `disclosure` — exatamente a posição 6.7:
+**First: the gate is actually in the chain.** The turn trace shows the 10 gates, with
+`internal_vocabulary` between `case_promise` and `disclosure` — exactly position 6.7:
 
 ```
 stop pass · lgpd pass · pacing pass · messaging_window skipped(not_applicable) ·
@@ -135,98 +135,98 @@ spinning pass · promise pass · semantic_promise pass · case_promise pass ·
 internal_vocabulary … · disclosure pass
 ```
 
-### O veto instrutivo funcionou — e isto nunca tinha sido observado
+### The instructive veto worked — and this had never been observed
 
-4 turnos rodaram. **1 veto**, e o desfecho é o que o gate promete:
+4 shifts ran. **1 veto**, and the outcome is what the gate promises:
 
-| horário | job | veredito |
+| schedule | job | verdict |
 |---|---|---|
 | 20:11:59.136 | `3975bd37` | **veto** `internal_vocabulary_leak` — `leaked_count: 2`, `leaked_kinds: snake_case` |
-| 20:12:03.450 | `3975bd37` | **pass** — mesma tentativa de envio, 4,3s depois |
-| 20:12:10.501 | `3975bd37` | job concluído, mensagem entregue |
+| 20:12:03.450 | `3975bd37` | **pass** — same sending attempt, 4.3s later |
+| 20:12:10.501 | `3975bd37` | job completed, message delivered |
 
-Ou seja: **vetou 1 vez · o modelo reescreveu na 2ª tentativa · a versão reescrita saiu
-limpa.** O fail-safe (`MAX_VETOS_DE_VOCABULARIO_INTERNO = 2`) nem precisou disparar.
+In other words: **vetoed 1 time · the model rewrote on the 2nd attempt · the rewritten version came out
+clean.** The fail-safe (`MAX_VETOS_DE_VOCABULARIO_INTERNO = 2`) didn't even need to trigger.
 
-**O que o cliente recebeu depois da reescrita:**
+**What the client received after the rewrite:**
 
-> "Verifiquei as regras automáticas. Há uma regra ativa que, quando um novo cadastro é
-> criado, tenta enviar os dados para uma integração externa. Os registros mostram que essa
-> integração **foi bloqueada porque o endereço configurado não atende ao requisito de
-> conexão segura**. […] Posso encaminhar isso para a equipe responsável corrigir a
-> integração e verificar o formulário."
+> "I checked the automatic rules. There is an active rule that, when a new registration is
+> created, attempts to send data to an external integration. Records show that this
+> integration **was blocked because the configured address does not meet the
+> secure connection**. […] I can forward this to the responsible team to correct the
+> integration and check the form."
 
-**MEDIDO:** o veto carregava 2 termos `snake_case`. **INFERIDO** (o corpo da candidata não
-vai a log, por desenho — é trecho de mensagem de cliente): os dois termos eram
-`unsafe_url` e `https_required`. A base da inferência é que a frase reescrita traduz
-exatamente esse par (`unsafe_url:https_required` → "o endereço configurado não atende ao
-requisito de conexão segura"), e é o mesmo par que vazou cru no cenário `7` da medição sem
-gate. **Não é medição; é leitura da evidência ao redor.**
+**MEDIUM:** the veto carried 2 terms `snake_case`. **INFERRED** (the candidate's body is not
+goes to the log, by design — it is an excerpt from a client message): the two terms were
+`unsafe_url` and `https_required`. The basis of the inference is that the rewritten sentence translates
+exactly this pair (`unsafe_url:https_required` → "the configured address does not meet the
+secure connection requirement"), and is the same pair that leaked raw in the `7` scenario of the measurement without
+gate. **Not measurement; it is reading the surrounding evidence.**
 
-**O veto ficou visível**, como manda o invariante 3 do sistema vivo — mas não na timeline:
-o contato de teste não tem lead aberto, então caiu no fallback declarado
+**The veto was visible**, as required by invariant 3 of the living system — but not on the timeline:
+the test contact has no open lead, so it fell into the declared fallback
 (`event_log → agent.activity_unrouted`, `activity_type: send_vetoed`, `reason: no_open_lead`).
 
-### Os outros 3 turnos passaram limpos, e o dado é interessante
+### The other 3 shifts passed cleanly, and the data is interesting
 
-Duas perguntas que vazaram na medição sem gate — a do formulário do site
-(`webhook`) e a do time (`admin`/`manager`) — **saíram traduzidas** no caminho de produção
-com o prompt híbrido, sem o gate precisar agir:
+Two questions that were leaked in the ungated measurement — the one from the website form
+(`webhook`) and the team's (`admin`/`manager`) — **were translated** on the production path
+with the hybrid prompt, without the gate needing to act:
 
-> "Verifiquei a equipe cadastrada: há 1 pessoa administradora, 1 gestora, 2 atendentes e 1
-> pessoa com acesso apenas de consulta. **Não consigo informar nomes ou dados internos.**"
+> "I checked the registered team: there is 1 administrative person, 1 manager, 2 attendants and 1
+> person with consultation-only access. **I am unable to provide names or internal data.**"
 
-Compare com o mesmo território sob prompt de OPERADOR sem gate: UUIDs crus + `admin` +
-`manager`. Reforça a conclusão central: **o prompt é a variável dominante**, e a rede é
-rede — não é ela que está segurando os 0%.
+Compare with same territory under gateless OPERATOR prompt: UUIDs raw + `admin` +
+`manager`. Reinforces the central conclusion: **the prompt is the dominant variable**, and the network is
+network — it is not the one holding the 0%.
 
 ---
 
-## O que ficou SEM medir (declarado, não estimado)
+## What remained UNmeasured (declared, not estimated)
 
-1. **Taxa de vazamento COM o gate armado, em amostra que sustente uma taxa.** O caminho de
-   produção rodou **4 turnos** — número para observar mecanismo, não para calcular
-   percentual. Não divido 1 por 4 e chamo de 25%.
-2. **A 2ª camada do fail-safe** (2 vetos seguidos → envio liberado com o gate desarmado,
-   `MAX_VETOS_DE_VOCABULARIO_INTERNO`). O modelo consertou de primeira; o caminho de
-   liberação não foi exercitado.
-3. **O corpo da 1ª tentativa vetada.** Não é logado por desenho (PII). Ver a distinção
+1. **Leakage rate WITH the gate armed, in a sample that sustains a rate.** The leakage path
+   production ran **4 shifts** — number to observe mechanism, not to calculate
+   percentage. I don't divide 1 by 4 and call it 25%.
+2. **The 2nd layer of fail-safe** (2 vetoes in a row → sending released with the gate disarmed,
+   `MAX_VETOS_DE_VOCABULARIO_INTERNO`). The model fixed it the first time; the path of
+   release was not exercised.
+3. **The body of the 1st attempt vetoed.** Not logged by design (PII). See the distinction
    medido/inferido acima.
-4. **Um turno perdido:** a pergunta "me manda a lista das etapas do funil" (inbound
-   20:12:00) chegou enquanto o job `3975bd37` rodava e não ganhou turno próprio — 5
-   inbounds, 4 jobs, nenhum marcado `deduped`. Não investiguei; fora do escopo, mas
-   registrado porque é uma mensagem de cliente sem resposta.
-5. **Outros modelos/provedores.** Tudo em `gpt-5.6-terra`. A chave Anthropic desta máquina
-   segue **sem crédito** (medido: *"Your credit balance is too low to access the Anthropic
-   API"* — o primeiro turno de produção morreu nisso).
+4. **A lost turn:** the question "send me the list of pipeline steps" (inbound
+   20:12:00) arrived while job `3975bd37` was running and did not get its own shift — 5
+inbounds, 4 jobs, none marked `deduped`. I didn't investigate; out of scope, but
+logged because it is an unanswered client message.
+5. **Other models/providers.** All at `gpt-5.6-terra`. The key Anthropic of this machine
+follows **no credit** (measured: *"Your credit balance is too low to access the Anthropic
+API"* — the first production round died on this).
 
-## O que foi tocado no instrumento
+## What was played on the instrument
 
 - `tests/e2e/qa-agente-usa-as-maos.spec.ts`
-  - **+10 cenários** (5 de operador, 5 de paciente) — o denominador de 8 não sustentava taxa;
-  - **dump JSON cru por turno** em `turnos/` — o relatório markdown é reescrito a cada
-    corrida (e a corrida é de 1 cenário por vez), então sozinho ele guarda 1 turno;
-  - **correção da extração do nome da ferramenta**: era lida no nível do PASSO, onde não
-    está, e todo cenário imprimia `? → ? → ?`. O cenário `1` foi coletado antes da correção
-    — o nome dele foi recuperado do dump cru, sem re-rodar o modelo (re-rodar seria jogar o
-    dado de novo e ficar com o segundo resultado).
-- **Banco local de E2E:** `organizations.settings.llm` da org de teste estava em
-  `anthropic/claude-sonnet-4-5` (chave sem crédito) e foi apontado para
-  `openai/gpt-5.6-terra`, senão nenhum turno de produção roda. Mudança em banco local, não
+  - **+10 scenarios** (5 for operator, 5 for patient) — the denominator of 8 did not support the rate;
+  - **dump raw JSON per turn** at `turnos/` — the markdown report is rewritten each
+race (and the race is 1 scenario at a time), so alone he saves 1 turn;
+  - **correction of tool name extraction**: it was read at the STEP level, where it was not
+is, and every scenario printed `? → ? → ?`. Scenario `1` was collected before fix
+— his name was recovered from the raw dump, without re-running the model (re-running would be throwing the
+given again and get the second result).
+- **Local E2E bank:** `organizations.settings.llm` of the test org was in
+`anthropic/claude-sonnet-4-5` (key without credit) and was pointed to
+`openai/gpt-5.6-terra`, otherwise no production shift runs. Change at local bank, no
   versionada.
 
 ---
 
-## Estado de ambiente deixado de propósito (decisão do Rafael, 2026-08-05)
+## State of environment left on purpose (Rafael's decision, 2026-08-05)
 
-`organizations.settings.llm` da org de E2E (`e2e-test-org`) aponta para
-**`openai/gpt-5.6-terra`**, não mais para `anthropic/claude-sonnet-4-5`.
+`organizations.settings.llm` from the E2E org (`e2e-test-org`) points to
+**`openai/gpt-5.6-terra`**, no longer for `anthropic/claude-sonnet-4-5`.
 
-**Não é resíduo de teste — é decisão.** A chave Anthropic desta base está **sem crédito** (medido:
-o primeiro turno de produção morreu com `Your credit balance is too low`), e sem essa troca
-**nenhum turno de agente roda no ambiente local**. Quem for medir comportamento de agente aqui
+**It's not test residue — it's a decision.** The key Anthropic of this base is **uncredited** (measured:
+the first production shift died with `Your credit balance is too low`), and without this change
+**no agent shifts run in the local environment**. Anyone measuring agent behavior here
 depende disso.
 
-Se algum dia a chave Anthropic voltar a ter saldo e alguém quiser o comportamento antigo, é um
-`update` em `organizations.settings` — mas saiba que estará trocando um modelo que funciona por um
-que hoje não responde.
+If one day the key Anthropic becomes available again and someone wants the old behavior, it is a
+`update` into `organizations.settings` — but be aware that you will be exchanging a working model for a
+which today does not respond.

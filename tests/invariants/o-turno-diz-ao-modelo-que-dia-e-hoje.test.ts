@@ -28,14 +28,14 @@ const CONV = "dddddddd-0000-4000-8000-0000000000b4";
 const MSG = "dddddddd-0000-4000-8000-0000000000b5";
 const CRM_EVENT = "dddddddd-0000-4000-8000-0000000000b6";
 
-/** Sexta, 14:30 em São Paulo — e 13:30 em Manaus, que é o fuso desta org. */
+
 const INSTANTE = new Date("2026-09-04T17:30:00Z");
 
-/** O que o bloco tem de dizer. Se sair a hora de São Paulo, a fonte está errada. */
-const ESPERADO_MANAUS = "sexta-feira, 04/09/2026, 13:30 (America/Manaus)";
-const BLOCO_DO_PACING = "sexta-feira, 04/09/2026, 14:30 (America/Sao_Paulo)";
 
-interface EnvioCapturado {
+const EXPECTED_MANAUS = "sexta-feira, 04/09/2026, 13:30 (America/Manaus)";
+const BLOCK_OF_PACING = "sexta-feira, 04/09/2026, 14:30 (America/Sao_Paulo)";
+
+interface SendCapturado {
   body: string;
 }
 
@@ -47,9 +47,9 @@ type Modules = {
 };
 let m: Modules;
 
-let enviados: EnvioCapturado[] = [];
-/** Todo prompt que chegou ao modelo neste turno, já serializado. */
-let promptsVistos: string[] = [];
+let sent: SendCapturado[] = [];
+
+let promptsSeen: string[] = [];
 
 const CHECKPOINT = JSON.stringify({
   commitments: [],
@@ -58,18 +58,18 @@ const CHECKPOINT = JSON.stringify({
   rolling_summary: "turno de teste",
 });
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-/** Modelo fake que GRAVA o prompt recebido, manda uma mensagem e encerra. */
-function modeloQueGravaOPrompt() {
-  let mandou = false;
+
+function templateThatWritesPrompt() {
+  let sentLocal = false;
   return async (options: { prompt: unknown }) => {
-    promptsVistos.push(JSON.stringify(options.prompt));
-    if (!mandou) {
-      mandou = true;
+    promptsSeen.push(JSON.stringify(options.prompt));
+    if (!sentLocal) {
+      sentLocal = true;
       return {
         content: [
           {
@@ -80,20 +80,20 @@ function modeloQueGravaOPrompt() {
           },
         ],
         finishReason: { unified: "tool-calls" as const, raw: undefined },
-        usage: USO,
+        usage: USE,
         warnings: [],
       };
     }
     return {
       content: [{ type: "text" as const, text: CHECKPOINT }],
       finishReason: { unified: "stop" as const, raw: undefined },
-      usage: USO,
+      usage: USE,
       warnings: [],
     };
   };
 }
 
-function montaHandler(doGenerate: unknown, instante: Date) {
+function buildsHandler(ofGenerate: unknown, instant: Date) {
   return m.createInboundTurnHandler({
     crmCfg: { supabase: {} as never },
     llmCfg: { anthropicApiKey: "fake" } as never,
@@ -113,28 +113,28 @@ function montaHandler(doGenerate: unknown, instante: Date) {
       },
     },
     log: m.createLogger(),
-    registry: m.createFakeRegistry(doGenerate as never),
+    registry: m.createFakeRegistry(ofGenerate as never),
     channel: () =>
       ({
         channel: "captura",
-        send: async (i: EnvioCapturado) => {
-          enviados.push(i);
+        send: async (i: SendCapturado) => {
+          sent.push(i);
           return {
             kind: "sent" as const,
-            idempotencyKey: `k${enviados.length}`,
-            messageId: `m${enviados.length}`,
+            idempotencyKey: `k${sent.length}`,
+            messageId: `m${sent.length}`,
           };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
         capabilities: () => ({ freeform: true, media: true, audio: true }),
         costPerMessage: () => ({ currency: "BRL", cents: 0 }),
       }) as never,
-    clock: () => instante,
+    clock: () => instant,
     sleep: async () => {},
   });
 }
 
-async function rodaTurno(handler: ReturnType<typeof montaHandler>): Promise<Error | null> {
+async function wheelShift(handler: ReturnType<typeof buildsHandler>): Promise<Error | null> {
   await pool.query("update job_queue set status = 'done' where status = 'pending'");
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "inbound_turn",
@@ -169,7 +169,7 @@ beforeAll(async () => {
     createFakeRegistry: (await import("@/lib/agent-engine/edge/llm/providers")).createFakeRegistry,
   };
 
-  // O fuso da org é MANAUS — é o que separa esta coluna do knob de pacing.
+
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name, timezone)
      values ($1,'relogio-do-turno','Relogio do Turno','Relogio do Turno','America/Manaus')
@@ -210,35 +210,35 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  enviados = [];
-  promptsVistos = [];
+  sent = [];
+  promptsSeen = [];
 });
 
-describe("o prompt do turno carrega a data de hoje", () => {
-  it("a abertura leva dia da semana, data e hora — no fuso da ORGANIZAÇÃO", async () => {
-    const erro = await rodaTurno(montaHandler(modeloQueGravaOPrompt(), INSTANTE));
+describe("shift prompt loads today's date", () => {
+  it("the opening takes day of the week, date and time — in the ORGANIZATION’s time zone", async () => {
+    const error = await wheelShift(buildsHandler(templateThatWritesPrompt(), INSTANTE));
 
-    expect(erro).toBeNull();
-    expect(enviados).toHaveLength(1);
-    // O turno chama o modelo duas vezes (resposta + checkpoint); o bloco tem de
-    // estar na PRIMEIRA, que é a que decide o que fazer com o pedido do lead.
-    expect(promptsVistos.length).toBeGreaterThan(0);
-    expect(promptsVistos[0]).toContain("## Agora");
-    expect(promptsVistos[0]).toContain(ESPERADO_MANAUS);
+    expect(error).toBeNull();
+    expect(sent).toHaveLength(1);
+
+
+    expect(promptsSeen.length).toBeGreaterThan(0);
+    expect(promptsSeen[0]).toContain("## Agora");
+    expect(promptsSeen[0]).toContain(EXPECTED_MANAUS);
   });
 
-  it("NÃO usa o fuso do pacing — a org é de Manaus e o canal não tem knob", async () => {
-    // Com a fonte trocada por `channel_knobs.timezone`, o bloco diria a hora de
-    // São Paulo (o default do pacing) e este caso é o único que reprova.
-    await rodaTurno(montaHandler(modeloQueGravaOPrompt(), INSTANTE));
+  it("DO NOT use the pacing spindle — the org is from Manaus and the channel does not have a knob", async () => {
 
-    expect(promptsVistos[0]).not.toContain(BLOCO_DO_PACING);
-    expect(promptsVistos[0]).not.toContain("America/Sao_Paulo");
+
+    await wheelShift(buildsHandler(templateThatWritesPrompt(), INSTANTE));
+
+    expect(promptsSeen[0]).not.toContain(BLOCK_OF_PACING);
+    expect(promptsSeen[0]).not.toContain("America/Sao_Paulo");
   });
 
-  it("o instante absoluto vai junto — é o formato que as ferramentas de agenda exigem", async () => {
-    await rodaTurno(montaHandler(modeloQueGravaOPrompt(), INSTANTE));
+  it("the absolute instant goes together — this is the format that calendar tools require", async () => {
+    await wheelShift(buildsHandler(templateThatWritesPrompt(), INSTANTE));
 
-    expect(promptsVistos[0]).toContain("instante_absoluto: 2026-09-04T17:30:00.000Z");
+    expect(promptsSeen[0]).toContain("instante_absoluto: 2026-09-04T17:30:00.000Z");
   });
 });

@@ -12,7 +12,7 @@ if (!container && !psqlLocal) {
 
 const ARGS_PSQL = ["-v", "ON_ERROR_STOP=1", "-tA", "-f", "-"] as const;
 
-/** Roda um script SQL em UMA sessão psql; devolve o stdout (tuples-only). */
+
 export function sql(script: string): string {
   const bin = psqlLocal ?? "docker";
   const args = psqlLocal

@@ -1,5 +1,4 @@
 "use client";
-/** O INTERRUPTOR DA CHAMADA DE VOZ — e o aviso que vem ANTES dele. */
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -8,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 
-type Estado = {
+type State = {
   ligada: boolean;
   instalacaoOferece: boolean;
   motivo: "ligada" | "instalacao_nao_oferece" | "organizacao_nao_ligou";
@@ -18,51 +17,48 @@ type Estado = {
 
 export function PainelDeChamadaDeVoz() {
   const t = useT();
-  const tagDeIdioma = useTagDeIdioma();
-  const [estado, setEstado] = React.useState<Estado | null>(null);
-  const [ilegivel, setIlegivel] = React.useState(false);
-  const [carregando, setCarregando] = React.useState(true);
-  const [aceitou, setAceitou] = React.useState(false);
-  const [salvando, setSalvando] = React.useState(false);
+  const tagOfLanguage = useTagDeIdioma();
+  const [state, setState] = React.useState<State | null>(null);
+  const [unreadable, setUnreadable] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
+  const [accepted, setAccepted] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
 
-  const carregar = React.useCallback(async () => {
+  const load = React.useCallback(async () => {
     try {
       const res = await fetch("/api/v1/voice/opt-in", { cache: "no-store" });
       if (res.status === 401 || res.status === 403) {
-        // Quem não pode ver, não vê — e isso não é falha, é a resposta certa.
-        setEstado(null);
-        setIlegivel(false);
+        setState(null);
+        setUnreadable(false);
         return;
       }
       if (!res.ok) {
-        // ⚠️ FALHAR ABERTO NA INFORMAÇÃO. Sumir com o painel diria, em silêncio,
-        // que esta organização não tem a feature — e "não sei" tem exatamente a …
-        setEstado(null);
-        setIlegivel(true);
+        setState(null);
+        setUnreadable(true);
         return;
       }
-      const json = (await res.json()) as { data: Estado };
-      setEstado(json.data);
-      setIlegivel(false);
+      const json = (await res.json()) as { data: State };
+      setState(json.data);
+      setUnreadable(false);
     } catch {
-      setEstado(null);
-      setIlegivel(true);
+      setState(null);
+      setUnreadable(true);
     } finally {
-      setCarregando(false);
+      setLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
-    void carregar();
-  }, [carregar]);
+    void load();
+  }, [load]);
 
-  async function mudar(ligar: boolean) {
-    setSalvando(true);
+  async function change(enable: boolean) {
+    setSaving(true);
     try {
       const res = await fetch("/api/v1/voice/opt-in", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: ligar, riscoAceito: ligar ? aceitou : undefined }),
+        body: JSON.stringify({ enabled: enable, riscoAceito: enable ? accepted : undefined }),
       });
       const json = (await res.json().catch(() => null)) as
         | { error?: { message?: string }; data?: { aparelhoDesconectado?: boolean } }
@@ -71,25 +67,23 @@ export function PainelDeChamadaDeVoz() {
         toast.error(json?.error?.message ?? t("Couldn't save."));
         return;
       }
-      // A frase diz o que ACONTECEU, não o que foi gravado — e por isso vem do
-      // que a rota RESPONDEU.
       toast.success(
-        ligar
+        enable
           ? t("Voice calling turned on.")
           : json?.data?.aparelhoDesconectado
             ? t("Voice calling turned off and device disconnected.")
             : t("Voice calling turned off."),
       );
-      setAceitou(false);
-      await carregar();
+      setAccepted(false);
+      await load();
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
   }
 
-  if (carregando) return null;
+  if (loading) return null;
 
-  if (ilegivel) {
+  if (unreadable) {
     return (
       <Card className="space-y-2 p-6">
         <h2 className="text-sm font-semibold">{t("WhatsApp voice calling")}</h2>
@@ -102,7 +96,7 @@ export function PainelDeChamadaDeVoz() {
     );
   }
 
-  if (!estado) return null;
+  if (!state) return null;
 
   return (
     // `data-testid` para o e2e conseguir ISOLAR este painel e medir o texto
@@ -111,13 +105,12 @@ export function PainelDeChamadaDeVoz() {
       <div className="space-y-1">
         <h2 className="text-sm font-semibold">{t("WhatsApp voice calling")}</h2>
         <p className="text-sm text-muted-foreground">
-          {estado.ligada
+          {state.ligada
             ? t("On. Your team can make and receive calls through the connected number.")
             : t("Off. No one can make or receive calls here.")}
         </p>
       </div>
 
-      {/* O RISCO, ANTES DO CONTROLE. Sem jargão: quem lê é dono de negócio. */}
       <div className="rounded-md border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-100">
         <p className="font-medium">{t("Read before turning on")}</p>
         <p className="mt-1">
@@ -137,32 +130,30 @@ export function PainelDeChamadaDeVoz() {
         </p>
       </div>
 
-      {estado.motivo === "instalacao_nao_oferece" ? (
-        // Frase diferente de propósito: aqui nenhum clique nesta tela resolve, e
-        // oferecer o botão faria a pessoa tentar, falhar e não saber por quê.
+      {state.motivo === "instalacao_nao_oferece" ? (
         <p className="text-sm text-muted-foreground">
           {t(
             "This server doesn't have voice calling installed. Whoever manages the installation needs to enable it first — then this option becomes available here.",
           )}
         </p>
-      ) : !estado.podeEditar ? (
+      ) : !state.podeEditar ? (
         <p className="text-sm text-muted-foreground">
           {t("Only an administrator of this company can change this.")}
         </p>
-      ) : estado.ligada ? (
+      ) : state.ligada ? (
         <div className="space-y-2">
-          {estado.riscoAceitoEm ? (
+          {state.riscoAceitoEm ? (
             <p className="text-xs text-muted-foreground">
-              {t("Risk accepted on")} {new Date(estado.riscoAceitoEm).toLocaleString(tagDeIdioma)}
+              {t("Risk accepted on")} {new Date(state.riscoAceitoEm).toLocaleString(tagOfLanguage)}
             </p>
           ) : null}
           <Button
             variant="outline"
             size="sm"
-            disabled={salvando}
-            onClick={() => void mudar(false)}
+            disabled={saving}
+            onClick={() => void change(false)}
           >
-            {salvando ? t("Turning off…") : t("Turn off and disconnect the device")}
+            {saving ? t("Turning off…") : t("Turn off and disconnect the device")}
           </Button>
         </div>
       ) : (
@@ -171,9 +162,9 @@ export function PainelDeChamadaDeVoz() {
             <input
               type="checkbox"
               className="mt-1"
-              checked={aceitou}
-              disabled={salvando}
-              onChange={(e) => setAceitou(e.target.checked)}
+              checked={accepted}
+              disabled={saving}
+              onChange={(e) => setAccepted(e.target.checked)}
             />
             <span>
               {t(
@@ -183,12 +174,10 @@ export function PainelDeChamadaDeVoz() {
           </label>
           <Button
             size="sm"
-            // Cinza por FALTA DE ACEITE, que é uma condição visível na tela e
-            // explicada logo acima — nunca por falta de fiação.
-            disabled={salvando || !aceitou}
-            onClick={() => void mudar(true)}
+            disabled={saving || !accepted}
+            onClick={() => void change(true)}
           >
-            {salvando ? t("Turning on…") : t("Turn on voice calling")}
+            {saving ? t("Turning on…") : t("Turn on voice calling")}
           </Button>
         </div>
       )}

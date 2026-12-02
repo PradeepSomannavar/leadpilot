@@ -6,30 +6,29 @@ import { apiClient } from "@/lib/api/client";
 
 import type { HorariosLivresFiltro, HorariosLivresResposta } from "./useHorariosLivres";
 
-/** Os horários livres de CADA profissional, para o quadro (#4186). */
 export function useHorariosLivresPorPessoa(
-  tipoId: string | null,
-  pessoaIds: string[],
-  recorte: { de: string; ate: string },
+  typeId: string | null,
+  personIds: string[],
+  slice: { de: string; ate: string },
 ): Record<
   string,
   { slots: HorariosLivresResposta["slots"] | null; falhou: boolean; publicou: boolean }
 > {
-  const resultados = useQueries({
-    queries: pessoaIds.map((pessoaId) => {
-      const filtro: HorariosLivresFiltro | null = tipoId
-        ? { event_type_id: tipoId, owner_user_id: pessoaId, de: recorte.de, ate: recorte.ate }
+  const results = useQueries({
+    queries: personIds.map((personId) => {
+      const filter: HorariosLivresFiltro | null = typeId
+        ? { event_type_id: typeId, owner_user_id: personId, de: slice.de, ate: slice.ate }
         : null;
       return {
-        queryKey: ["agenda", "horarios-livres", filtro],
-        enabled: filtro !== null,
+        queryKey: ["agenda", "horarios-livres", filter],
+        enabled: filter !== null,
         retry: false,
         queryFn: async () => {
           const qs = new URLSearchParams({
-            event_type_id: filtro!.event_type_id,
-            owner_user_id: pessoaId,
-            de: filtro!.de,
-            ate: filtro!.ate,
+            event_type_id: filter!.event_type_id,
+            owner_user_id: personId,
+            de: filter!.de,
+            ate: filter!.ate,
           });
           const r = await apiClient.get<{ data: HorariosLivresResposta }>(
             `/api/v1/agenda/horarios-livres?${qs.toString()}`,
@@ -43,17 +42,17 @@ export function useHorariosLivresPorPessoa(
     }),
   });
 
-  const porPessoa: Record<
+  const byPerson: Record<
     string,
     { slots: HorariosLivresResposta["slots"] | null; falhou: boolean; publicou: boolean }
   > = {};
-  pessoaIds.forEach((id, i) => {
-    const r = resultados[i];
-    porPessoa[id] = {
+  personIds.forEach((id, i) => {
+    const r = results[i];
+    byPerson[id] = {
       slots: r?.data?.slots ?? null,
       falhou: r?.isError ?? false,
       publicou: r?.data?.publicou_horarios ?? true,
     };
   });
-  return porPessoa;
+  return byPerson;
 }

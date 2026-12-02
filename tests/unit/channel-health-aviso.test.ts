@@ -10,21 +10,21 @@ import {
   sincronizarSaudeDaConexao,
 } from "@/lib/channels/health";
 
-const viva = { reachable: true, status: "WORKING", detail: null };
+const live = { reachable: true, status: "WORKING", detail: null };
 
-describe("quando avisar", () => {
-  it("WORKING não avisa nada — é o estado normal", () => {
-    expect(avisoDaConexao(viva, "Sales")).toBeNull();
+describe("when to notify", () => {
+  it("WORKING does not warn anything — it is the normal state", () => {
+    expect(avisoDaConexao(live, "Sales")).toBeNull();
   });
 
-  it("STARTING não avisa — senão o sistema grita a cada reinício", () => {
-    // É o estado normal de todo boot. Avisar aqui é o caminho mais curto para o
-    // operador aprender a ignorar a cor do aviso.
+  it("STARTING does not warn - otherwise the system screams at every restart", () => {
+
+
     expect(avisoDaConexao({ reachable: true, status: "STARTING", detail: null }, "V")).toBeNull();
   });
 
-  it("SCAN_QR_CODE pede o QR, e diz QUAL conexão caiu", () => {
-    // Com dois números ligados, "WhatsApp desconectado" obriga a adivinhar.
+  it("SCAN_QR_CODE asks for the QR, and says WHICH connection is down", () => {
+
     const a = avisoDaConexao({ reachable: true, status: "SCAN_QR_CODE", detail: null }, "Sales");
     expect(a?.kind).toBe("qr_rescan");
     expect(a?.severity).toBe("critical");
@@ -32,7 +32,7 @@ describe("quando avisar", () => {
     expect(a?.title).toMatch(/QR/);
   });
 
-  it("FAILED e STOPPED são críticos — nada entra nem sai", () => {
+  it("FAILED and STOPPED are critical — nothing goes in or out", () => {
     for (const s of ["FAILED", "STOPPED"]) {
       const a = avisoDaConexao({ reachable: true, status: s, detail: null }, "Sales");
       expect(a?.severity, s).toBe("critical");
@@ -41,13 +41,13 @@ describe("quando avisar", () => {
     }
   });
 
-  it("STOPPED entra na lista — parada e quebrada se sentem igual", () => {
+  it("STOPPED joins the list — stopped and broken feel the same", () => {
     expect([...STATUS_QUE_AVISAM]).toContain("STOPPED");
   });
 
-  it("não deu para perguntar NÃO vira 'caiu' — a ação é outra", () => {
-    // Afirmar queda por uma oscilação de rede ensinaria a ignorar o aviso; e a
-    // ação aqui é olhar o serviço, não escanear um QR.
+  it("I couldn't ask NO it becomes 'fell' - the action is different", () => {
+
+
     const a = avisoDaConexao({ reachable: false, status: null, detail: "ECONNREFUSED" }, "Sales");
     expect(a?.severity).toBe("warn");
     expect(a?.title).not.toMatch(/QR/);
@@ -55,7 +55,7 @@ describe("quando avisar", () => {
     expect(a?.episodio).toBe("UNREACHABLE");
   });
 
-  it("credencial RECUSADA é crítica, e diz que o QR não resolve", () => {
+  it("REFUSED credential is critical, and says that the QR does not resolve", () => {
     const a = avisoDaConexao(
       { reachable: false, status: null, detail: DETALHE_CREDENCIAL_RECUSADA },
       "Sales",
@@ -64,14 +64,14 @@ describe("quando avisar", () => {
     expect(a?.episodio).toBe("CREDENCIAL_RECUSADA");
     expect(a?.title).toContain("Sales");
     expect(a?.body).toMatch(/Scanning the QR won't fix it:/i);
-    const oscilacao = avisoDaConexao(
+    const oscillation = avisoDaConexao(
       { reachable: false, status: null, detail: "ECONNREFUSED" },
       "Sales",
     );
-    expect(a?.episodio).not.toBe(oscilacao?.episodio);
+    expect(a?.episodio).not.toBe(oscillation?.episodio);
   });
 
-  it("estado desconhecido não vira aviso — o vocabulário é do transporte", () => {
+  it("unknown status does not become a warning — the vocabulary is from transport", () => {
     expect(avisoDaConexao({ reachable: true, status: "ALGO_NOVO", detail: null }, "V")).toBeNull();
   });
 });
@@ -84,22 +84,22 @@ interface Op {
 }
 const ops: Op[] = [];
 let escalado: string | null = null;
-let abertos: string[] = [];
+let open: string[] = [];
 
-function chain(tabela: string, op: string, payload?: unknown): Record<string, unknown> {
-  const filtros: [string, unknown][] = [];
-  ops.push({ tabela, op, payload, filtros });
+function chain(table: string, op: string, payload?: unknown): Record<string, unknown> {
+  const filters: [string, unknown][] = [];
+  ops.push({ tabela: table, op, payload, filtros: filters });
   const proxy: Record<string, unknown> = new Proxy(
     {},
     {
-      get(_t, prop) {
+      get(tLocal, prop) {
         if (prop === "maybeSingle")
           return async () => ({ data: { escalated_status: escalado }, error: null });
         if (prop === "then")
           return (ok: (v: unknown) => unknown) =>
-            ok({ data: abertos.map((id) => ({ id })), error: null });
+            ok({ data: open.map((id) => ({ id })), error: null });
         return (...args: unknown[]) => {
-          if (prop === "eq") filtros.push([String(args[0]), args[1]]);
+          if (prop === "eq") filters.push([String(args[0]), args[1]]);
           return proxy;
         };
       },
@@ -117,80 +117,80 @@ const admin = {
   }),
 } as never;
 
-const sessao = { id: "sess-1", organization_id: "org-1", status: "FAILED" };
-const caiu = { reachable: true, status: "FAILED", detail: null };
+const session = { id: "sess-1", organization_id: "org-1", status: "FAILED" };
+const fell = { reachable: true, status: "FAILED", detail: null };
 
 beforeEach(() => {
   ops.length = 0;
   escalado = null;
-  abertos = [];
+  open = [];
 });
 
-describe("avisar uma vez, e fechar quando volta", () => {
-  it("abre o aviso quando cai", async () => {
-    expect(await sincronizarSaudeDaConexao(admin, sessao, caiu, "Sales")).toBe("avisado");
+describe("warn once, and close when you return", () => {
+  it("open the warning when it falls", async () => {
+    expect(await sincronizarSaudeDaConexao(admin, session, fell, "Sales")).toBe("avisado");
     const ins = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "insert");
     expect(ins?.payload).toMatchObject({ kind: "channel_number_alert", severity: "critical" });
   });
 
-  it("marca o aviso com a SESSÃO — sem isso não dá para fechar o certo depois", async () => {
-    await sincronizarSaudeDaConexao(admin, sessao, caiu, "Sales");
+  it("mark the notice with the SESSION — without it, you won’t be able to close the deal later", async () => {
+    await sincronizarSaudeDaConexao(admin, session, fell, "Sales");
     const ins = ops.find((o) => o.op === "insert");
     expect(ins?.payload).toMatchObject({ ref_kind: "channel_session", ref_id: "sess-1" });
   });
 
-  it("NÃO repete no mesmo episódio — 12 avisos por hora tornam a Central inútil", async () => {
+  it("DO NOT repeat in the same episode — 12 warnings per hour make the Center useless", async () => {
     escalado = "FAILED";
-    expect(await sincronizarSaudeDaConexao(admin, sessao, caiu, "Sales")).toBe("ja_avisado");
+    expect(await sincronizarSaudeDaConexao(admin, session, fell, "Sales")).toBe("ja_avisado");
     expect(ops.some((o) => o.op === "insert")).toBe(false);
   });
 
-  it("mas avisa de novo se o episódio MUDA — mudou o que fazer", async () => {
-    // Caiu por QR e agora está FAILED: a ação deixou de ser "escanear".
+  it("but let me know again if the episode CHANGES — what to do has changed", async () => {
+
     escalado = "SCAN_QR_CODE";
-    expect(await sincronizarSaudeDaConexao(admin, sessao, caiu, "Sales")).toBe("avisado");
+    expect(await sincronizarSaudeDaConexao(admin, session, fell, "Sales")).toBe("avisado");
   });
 
-  it("fecha o aviso quando a conexão volta", async () => {
+  it("closes the warning when the connection returns", async () => {
     escalado = "FAILED";
-    expect(await sincronizarSaudeDaConexao(admin, sessao, viva, "Sales")).toBe("resolvido");
+    expect(await sincronizarSaudeDaConexao(admin, session, live, "Sales")).toBe("resolvido");
     const up = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "update");
     expect(up?.payload).toMatchObject({ status: "resolved" });
   });
 
-  it("fecha SÓ o desta conexão — a outra pode seguir caída", async () => {
-    // O erro fácil: filtrar por organização. Com dois números ligados, a volta
-    // de um apagaria o alerta do outro, que continua fora do ar.
+  it("close ONLY this connection — the other may remain down", async () => {
+
+
     escalado = "FAILED";
-    await sincronizarSaudeDaConexao(admin, sessao, viva, "Sales");
+    await sincronizarSaudeDaConexao(admin, session, live, "Sales");
     const up = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "update");
     expect(Object.fromEntries(up!.filtros)).toMatchObject({ ref_id: "sess-1", status: "open" });
   });
 
-  it("volta ao normal sem episódio aberto não faz nada", async () => {
-    expect(await sincronizarSaudeDaConexao(admin, sessao, viva, "Sales")).toBe("sem_mudanca");
+  it("returns to normal without an open episode does nothing", async () => {
+    expect(await sincronizarSaudeDaConexao(admin, session, live, "Sales")).toBe("sem_mudanca");
     expect(ops.some((o) => o.op === "insert" || o.op === "update")).toBe(false);
   });
 
-  it("grava o episódio por UPSERT — a linha de saúde pode não existir ainda", async () => {
-    // Com `update`, uma sessão sem linha de saúde não gravaria nada e o dedup
-    // pararia de funcionar em silêncio: avisaria de novo a cada rodada.
-    await sincronizarSaudeDaConexao(admin, sessao, caiu, "Sales");
+  it("record the episode via UPSERT — the health line may not exist yet", async () => {
+
+
+    await sincronizarSaudeDaConexao(admin, session, fell, "Sales");
     const g = ops.find((o) => o.tabela === "channel_session_health" && o.op === "upsert");
     expect(g, "não gravou o episódio por upsert").toBeTruthy();
     expect(g?.payload).toMatchObject({ escalated_status: "FAILED" });
   });
 
-  it("e limpa o episódio ao resolver — senão nunca mais avisaria", async () => {
+  it("and clears the episode when resolved — otherwise I would never report it again", async () => {
     escalado = "FAILED";
-    await sincronizarSaudeDaConexao(admin, sessao, viva, "Sales");
+    await sincronizarSaudeDaConexao(admin, session, live, "Sales");
     const g = ops.find((o) => o.tabela === "channel_session_health" && o.op === "upsert");
     expect(g?.payload).toMatchObject({ escalated_status: null });
   });
 });
 
-describe("os elos que somem sem barulho", () => {
-  it("o webhook de status AVISA de verdade — não é o texto, é o efeito", async () => {
+describe("the links that disappear without noise", () => {
+  it("the status webhook REALLY NOTICES — it's not the text, it's the effect", async () => {
     const { dispatchWahaEvent } = await import("@/lib/waha/ingest");
     ops.length = 0;
     escalado = null;
@@ -202,67 +202,67 @@ describe("os elos que somem sem barulho", () => {
       "req-1",
     );
 
-    const aviso = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "insert");
-    expect(aviso, "a queda chegou pelo webhook e ninguém foi avisado").toBeTruthy();
-    expect(aviso?.payload).toMatchObject({ kind: "channel_number_alert", ref_id: "sess-1" });
+    const notice = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "insert");
+    expect(notice, "a queda chegou pelo webhook e ninguém foi avisado").toBeTruthy();
+    expect(notice?.payload).toMatchObject({ kind: "channel_number_alert", ref_id: "sess-1" });
   });
 
-  it("o vigia PERGUNTA — é o único que enxerga o transporte morto", () => {
-    // Só o webhook não basta: quando o transporte morre, ele para de mandar
-    // evento, e "nenhum evento" fica idêntico a "tudo bem".
+  it("the lookout QUESTIONS — he is the only one who sees the dead transport", () => {
+
+
     const cron = readFileSync("app/api/v1/cron/channel-health/route.ts", "utf8");
     expect(cron).toMatch(
       /await adapter\.checkHealth\(\{[\s\S]{0,120}?\bsessionRef\b[\s\S]{0,40}?\}\)/,
     );
-    // E COM a organização: desde a issue #236 o seam de canal exige o escopo de
-    // tenant, e o vigia é quem tem a linha na mão (`s.organization_id`).
+
+
     expect(cron).toMatch(/checkHealth\(\{[\s\S]{0,120}?organizationId: s\.organization_id/);
     expect(cron).toMatch(/await sincronizarSaudeDaConexao\(/);
   });
 
-  it("o vigia está AGENDADO — rota sem cron nunca roda", () => {
-    // O crontab mora no entrypoint da imagem do scheduler desde que ele deixou
-    // de rodar `apk add` a cada start (docs/doctrine/packaging.md, invariante 1).
+  it("the watchman is SCHEDULED — route without cron never runs", () => {
+
+
     const compose = readFileSync("docker/scheduler/entrypoint.sh", "utf8");
-    // Com o fim ancorado: `channel-healthXX` CONTÉM `channel-health`, e a
-    // primeira versão deste caso passou verde com a rota apontando para o nada.
+
+
     expect(compose, "o cron não foi agendado no scheduler").toMatch(
       /cron\/channel-health\s/,
     );
   });
 
-  it("a tela não monta o select de canais à mão", () => {
+  it("the screen does not display the channel selection by hand", () => {
     const layout = readFileSync("app/app/layout.tsx", "utf8");
     expect(layout, "tela montando o select de canais à mão").not.toMatch(
       /from\(\s*["'`]channel_sessions/,
     );
   });
 
-  it("o vigia não pergunta QUEM é o canal — passa pelo seam", () => {
-    // Nomear o provider aqui seria o `if (provider === ...)` que a doutrina
-    // proíbe, e que o `lint:channels` reprova.
+  it("the watchman doesn’t ask WHO the channel is — he passes through the sea", () => {
+
+
     const cron = readFileSync("app/api/v1/cron/channel-health/route.ts", "utf8");
     expect(cron).not.toMatch(/"waha"|'waha'|meta_cloud|zernio/);
   });
 });
 
-describe("a conexão removida fecha o próprio episódio (#1023)", () => {
-  it("⭐ aviso aberto → resolvido, e o episódio da linha de saúde volta a null", async () => {
-    abertos = ["i1"];
+describe("the removed connection closes the episode itself (#1023)", () => {
+  it("⭐ open notice → resolved, and the health line episode returns to null", async () => {
+    open = ["i1"];
     escalado = "PUSH:FAILED";
 
-    expect(await resolverSaudeDaConexaoRemovida(admin, sessao)).toBe("resolvido");
+    expect(await resolverSaudeDaConexaoRemovida(admin, session)).toBe("resolvido");
 
     const item = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "update");
     expect(item?.payload).toMatchObject({ status: "resolved" });
-    // Sem zerar o episódio, uma reconexão no mesmo status nunca mais avisaria.
-    const saude = ops.find((o) => o.tabela === "channel_session_health" && o.op === "update");
-    expect(saude?.payload).toMatchObject({ escalated_status: null });
+
+    const health = ops.find((o) => o.tabela === "channel_session_health" && o.op === "update");
+    expect(health?.payload).toMatchObject({ escalated_status: null });
   });
 
-  it("fecha SÓ o desta conexão — a outra pode seguir caída", async () => {
-    abertos = ["i1"];
-    await resolverSaudeDaConexaoRemovida(admin, sessao);
+  it("close ONLY this connection — the other may remain down", async () => {
+    open = ["i1"];
+    await resolverSaudeDaConexaoRemovida(admin, session);
     const item = ops.find((o) => o.tabela === "agent_inbox_items" && o.op === "update");
     expect(Object.fromEntries(item!.filtros)).toMatchObject({
       ref_id: "sess-1",
@@ -272,19 +272,19 @@ describe("a conexão removida fecha o próprio episódio (#1023)", () => {
     });
   });
 
-  it("⭐ sem aviso aberto e sem episódio → NENHUMA escrita", async () => {
-    abertos = [];
+  it("⭐ no open notice and no episode → NO writing", async () => {
+    open = [];
     escalado = null;
 
-    expect(await resolverSaudeDaConexaoRemovida(admin, sessao)).toBe("sem_mudanca");
+    expect(await resolverSaudeDaConexaoRemovida(admin, session)).toBe("sem_mudanca");
     expect(ops.some((o) => o.op !== "select")).toBe(false);
   });
 
-  it("NÃO cria linha de saúde — no delete ela já caiu junto com a sessão", async () => {
-    abertos = ["i1"];
+  it("DOES NOT create a health line — when deleted, it was already dropped along with the session", async () => {
+    open = ["i1"];
     escalado = "FAILED";
 
-    await resolverSaudeDaConexaoRemovida(admin, sessao);
+    await resolverSaudeDaConexaoRemovida(admin, session);
     expect(ops.some((o) => o.tabela === "channel_session_health" && o.op === "upsert")).toBe(false);
     expect(ops.some((o) => o.tabela === "channel_session_health" && o.op === "update")).toBe(true);
   });

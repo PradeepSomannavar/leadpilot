@@ -25,38 +25,38 @@ function sql(script: string): string {
 }
 
 const ORG = "aaaaaaaa-0300-4000-8000-000000000001";
-const DONO = "aaaaaaaa-0300-4000-8000-000000000002";
-const CONEXAO = "aaaaaaaa-0300-4000-8000-000000000003";
-const CALENDARIO = "aaaaaaaa-0300-4000-8000-000000000004";
+const OWNER = "aaaaaaaa-0300-4000-8000-000000000002";
+const CONNECTION = "aaaaaaaa-0300-4000-8000-000000000003";
+const CALENDAR = "aaaaaaaa-0300-4000-8000-000000000004";
 
-/** O `or` da fila, na tradução que o PostgREST faz dele. */
-const O_DA_FILA =
+
+const ODAQUEUE =
   "(needs_google_push or (google_event_id is not null and google_conflict is null) or google_conflict->'resolution' is not null)";
 
-const PREDICADO_ANTIGO = `
+const PREDICATE_OLD = `
   from public.calendar_appointments a
  where a.organization_id = '${ORG}'
    and ((a.service_occurrence_id is null and not a.service_block) or a.service_publication_mode <> 'none')
    and not exists (select 1 from public.contacts c
                     where c.organization_id = a.organization_id and c.id = a.contact_id and c.is_anonymized)
-   and ${O_DA_FILA}
+   and ${ODAQUEUE}
    and a.google_next_attempt_at <= now()
    and a.owner_user_id is not null`;
 
-interface Caso {
+interface Case {
   id: string;
   rotulo: string;
   status: "pending" | "confirmed" | "cancelled" | "completed" | "no_show";
-  /** Deslocamento em dias em relação a `now()` do banco: negativo = encerrado. */
+
   dias: number;
-  /** Já publicado no Google (`google_event_id` preenchido). */
+
   publicado: boolean;
-  /** Já convergiu (nada pendente de envio). */
+
   convergiu: boolean;
   naFila: boolean;
 }
 
-const CASOS: Caso[] = [
+const CASES: Case[] = [
   { id: "cccccccc-0300-4000-8000-000000000001", rotulo: "completed encerrado", status: "completed", dias: -3, publicado: true, convergiu: true, naFila: false },
   { id: "cccccccc-0300-4000-8000-000000000002", rotulo: "completed encerrado", status: "completed", dias: -5, publicado: true, convergiu: true, naFila: false },
   { id: "cccccccc-0300-4000-8000-000000000003", rotulo: "completed encerrado", status: "completed", dias: -7, publicado: true, convergiu: true, naFila: false },
@@ -74,49 +74,49 @@ const CASOS: Caso[] = [
   { id: "cccccccc-0300-4000-8000-000000000015", rotulo: "falta registrada no futuro", status: "no_show", dias: 3, publicado: true, convergiu: true, naFila: false },
 ];
 
-const ESPERADOS = CASOS.filter((c) => c.naFila).map((c) => c.id);
-const FORA = CASOS.filter((c) => !c.naFila).map((c) => c.id);
+const EXPECTED = CASES.filter((c) => c.naFila).map((c) => c.id);
+const OUT = CASES.filter((c) => !c.naFila).map((c) => c.id);
 
 beforeAll(() => {
   sql(`
-    insert into auth.users (id, email) values ('${DONO}', 'dono-0300@deskcomm.test')
+    insert into auth.users (id, email) values ('${OWNER}', 'dono-0300@deskcomm.test')
       on conflict (id) do nothing;
     insert into public.organizations (id, slug, display_name, legal_name)
       values ('${ORG}', 'org-0300', 'Org 0300', 'Org 0300')
       on conflict (id) do nothing;
     insert into public.user_organizations (user_id, organization_id, role, accepted_at)
-      values ('${DONO}', '${ORG}', 'admin', now())
+      values ('${OWNER}', '${ORG}', 'admin', now())
       on conflict do nothing;
     insert into public.calendar_connections
       (id, organization_id, user_id, provider, account_email, status)
-      values ('${CONEXAO}', '${ORG}', '${DONO}', 'google_calendar', 'dono-0300@deskcomm.test', 'healthy')
+      values ('${CONNECTION}', '${ORG}', '${OWNER}', 'google_calendar', 'dono-0300@deskcomm.test', 'healthy')
       on conflict (id) do nothing;
     insert into public.calendar_connection_calendars
       (id, organization_id, connection_id, external_calendar_id, name, is_destination, counts_for_conflicts, access_role, time_zone)
-      values ('${CALENDARIO}', '${ORG}', '${CONEXAO}', 'destino-0300', 'Destino', true, true, 'owner', 'America/Sao_Paulo')
+      values ('${CALENDAR}', '${ORG}', '${CONNECTION}', 'destino-0300', 'Destino', true, true, 'owner', 'America/Sao_Paulo')
       on conflict (id) do nothing;
     delete from public.calendar_appointments where organization_id = '${ORG}';
   `);
 
-  for (const c of CASOS) {
-    const inicio = `now() + ${c.dias} * interval '1 day'`;
-    const evento = c.publicado ? `'evt-${c.id.slice(-3)}'` : "null";
-    // `google_synced_at` preenchido = a linha já foi aceita pelo executor; quem
-    // decide "nada pendente" é o par de revisões logo abaixo.
-    const carimbo = c.convergiu ? "now()" : "null";
-    // `cancelled` sem `cancelled_at` viola `calendar_appointments_cancelamento_coerente`.
-    const canceladoEm = c.status === "cancelled" ? "now()" : "null";
+  for (const c of CASES) {
+    const start = `now() + ${c.dias} * interval '1 day'`;
+    const event = c.publicado ? `'evt-${c.id.slice(-3)}'` : "null";
+
+
+    const timestamp = c.convergiu ? "now()" : "null";
+
+    const canceladoIn = c.status === "cancelled" ? "now()" : "null";
     sql(`
       insert into public.calendar_appointments
         (id, organization_id, owner_user_id, title, starts_at, ends_at, time_zone, status,
          cancelled_at, google_connection_id, google_calendar_id, google_event_id, google_synced_at,
          google_next_attempt_at)
-      values ('${c.id}', '${ORG}', '${DONO}', '${c.rotulo}',
-              ${inicio}, ${inicio} + interval '1 hour', 'America/Sao_Paulo', '${c.status}',
-              ${canceladoEm},
-              ${c.publicado ? `'${CONEXAO}'` : "null"},
+      values ('${c.id}', '${ORG}', '${OWNER}', '${c.rotulo}',
+              ${start}, ${start} + interval '1 hour', 'America/Sao_Paulo', '${c.status}',
+              ${canceladoIn},
+              ${c.publicado ? `'${CONNECTION}'` : "null"},
               ${c.publicado ? `'destino-0300'` : "null"},
-              ${evento}, ${carimbo}, now() - interval '1 minute');
+              ${event}, ${timestamp}, now() - interval '1 minute');
     `);
     if (c.convergiu) {
       sql(`
@@ -129,46 +129,46 @@ beforeAll(() => {
   }
 });
 
-/** Quantos candidatos a fila tinha por ciclo ANTES do recorte (predicado antigo). */
-function contagemAntiga(): number {
-  return Number(sql(`select count(*) ${PREDICADO_ANTIGO};`));
+
+function countOld(): number {
+  return Number(sql(`select count(*) ${PREDICATE_OLD};`));
 }
 
-/** A fila como o banco a entrega para quem lê a view direto (SQL). */
-function idsDaViewPelaFila(): string[] {
-  const saida = sql(`
+
+function idsOfViewByQueue(): string[] {
+  const output = sql(`
     select a.id from public.calendar_service_google_push_queue a
-     where ${O_DA_FILA}
+     where ${ODAQUEUE}
        and a.google_next_attempt_at <= now()
        and a.owner_user_id is not null
        and a.organization_id = '${ORG}'
      order by a.google_next_attempt_at, a.id;
   `);
-  return saida ? saida.split("\n") : [];
+  return output ? output.split("\n") : [];
 }
 
-function clienteDaFila(): SupabaseClient {
-  const ident = (nome: string) => {
-    if (!/^[a-z_]+$/.test(nome)) throw new Error(`identificador inesperado: ${nome}`);
-    return `"${nome}"`;
+function customerOfQueue(): SupabaseClient {
+  const ident = (name: string) => {
+    if (!/^[a-z_]+$/.test(name)) throw new Error(`identificador inesperado: ${name}`);
+    return `"${name}"`;
   };
-  const literal = (valor: string) => {
-    if (!/^[A-Za-z0-9_:+\-\.\[\]]+$/.test(valor)) throw new Error(`valor inesperado: ${valor}`);
-    return `'${valor}'`;
+  const literal = (value: string) => {
+    if (!/^[A-Za-z0-9_:+\-\.\[\]]+$/.test(value)) throw new Error(`valor inesperado: ${value}`);
+    return `'${value}'`;
   };
   return {
-    from: (tabela: string) => {
-      let colunas = "*";
-      let ordem = "";
-      let limite: number | undefined;
-      const filtros: string[] = [];
+    from: (table: string) => {
+      let columns = "*";
+      let order = "";
+      let limit: number | undefined;
+      const filters: string[] = [];
       const q = {
         select: (s: string) => {
-          colunas = s
+          columns = s
             .split(",")
             .map((c) => {
-              const [alias, origem] = c.split(":");
-              return origem ? `${ident(origem)} as ${ident(alias!)}` : ident(alias!);
+              const [alias, origin] = c.split(":");
+              return origin ? `${ident(origin)} as ${ident(alias!)}` : ident(alias!);
             })
             .join(",");
           return q;
@@ -177,50 +177,50 @@ function clienteDaFila(): SupabaseClient {
           expect(s, "a definição da fila mudou em candidates.ts — este teste mede a fila antiga").toBe(
             "needs_google_push.eq.true,and(google_event_id.not.is.null,google_conflict.is.null),google_conflict->resolution.not.is.null",
           );
-          filtros.push(O_DA_FILA);
+          filters.push(ODAQUEUE);
           return q;
         },
-        in: (coluna: string, valores: readonly string[]) => {
-          filtros.push(`${ident(coluna)} in (${valores.map(literal).join(",")})`);
+        in: (column: string, values: readonly string[]) => {
+          filters.push(`${ident(column)} in (${values.map(literal).join(",")})`);
           return q;
         },
-        gt: (coluna: string, valor: string) => {
-          filtros.push(`${ident(coluna)} > ${literal(valor)}::timestamptz`);
+        gt: (column: string, value: string) => {
+          filters.push(`${ident(column)} > ${literal(value)}::timestamptz`);
           return q;
         },
-        lte: (coluna: string, valor: string) => {
-          filtros.push(`${ident(coluna)} <= ${literal(valor)}::timestamptz`);
+        lte: (column: string, value: string) => {
+          filters.push(`${ident(column)} <= ${literal(value)}::timestamptz`);
           return q;
         },
-        not: (coluna: string, operador: string, valor: null) => {
-          expect([operador, valor]).toEqual(["is", null]);
-          filtros.push(`${ident(coluna)} is not null`);
+        not: (column: string, operador: string, value: null) => {
+          expect([operador, value]).toEqual(["is", null]);
+          filters.push(`${ident(column)} is not null`);
           return q;
         },
-        order: (coluna: string) => {
-          ordem = ` order by ${ident(coluna)}`;
+        order: (column: string) => {
+          order = ` order by ${ident(column)}`;
           return q;
         },
         limit: (n: number) => {
-          limite = n;
+          limit = n;
           return q;
         },
-        then: (resolve: (valor: unknown) => void) => {
+        then: (resolves: (value: unknown) => void) => {
           try {
-            const saida = sql(
-              `select ${colunas} from ${ident(tabela)}${filtros.length ? ` where ${filtros.join(" and ")}` : ""}${ordem}${limite === undefined ? "" : ` limit ${limite}`};`,
+            const output = sql(
+              `select ${columns} from ${ident(table)}${filters.length ? ` where ${filters.join(" and ")}` : ""}${order}${limit === undefined ? "" : ` limit ${limit}`};`,
             );
-            resolve({
-              data: saida
-                ? saida.split("\n").map((linha) => {
-                    const [id, organization_id, user_id] = linha.split("|");
+            resolves({
+              data: output
+                ? output.split("\n").map((row) => {
+                    const [id, organization_id, user_id] = row.split("|");
                     return { id, organization_id, user_id };
                   })
                 : [],
               error: null,
             });
           } catch (error) {
-            resolve({ data: null, error });
+            resolves({ data: null, error });
           }
         },
       };
@@ -229,45 +229,45 @@ function clienteDaFila(): SupabaseClient {
   } as unknown as SupabaseClient;
 }
 
-async function idsDaFilaDoSistema(): Promise<string[]> {
-  const { data, error } = await googlePushCandidates(clienteDaFila());
+async function idsOfQueueOfSistema(): Promise<string[]> {
+  const { data: date, error } = await googlePushCandidates(customerOfQueue());
   expect(error, `a fila devolveu erro: ${String(error)}`).toBeNull();
-  return (data ?? [])
-    .map((linha) => (linha as { id: string }).id)
-    .filter((id) => FORA.includes(id) || ESPERADOS.includes(id))
+  return (date ?? [])
+    .map((row) => (row as { id: string }).id)
+    .filter((id) => OUT.includes(id) || EXPECTED.includes(id))
     .sort();
 }
 
-describe("a fila do push drena: o que já terminou sai, o que falta fazer fica (#4448)", () => {
-  it("o controle do instrumento: o predicado ANTIGO enxerga os mortos", () => {
-    expect(contagemAntiga(), "o predicado antigo não mediu nada — a fixture não exercita o defeito").toBe(14);
+describe("the push queue drains: what has already been completed leaves, what remains to be done remains (#4448)", () => {
+  it("the control of the instrument: the ANCIENT predicate sees the dead", () => {
+    expect(countOld(), "o predicado antigo não mediu nada — a fixture não exercita o defeito").toBe(14);
   });
 
-  it("compromisso encerrado NÃO volta no ciclo seguinte", async () => {
-    const ids = await idsDaFilaDoSistema();
-    for (const id of FORA) {
-      const caso = CASOS.find((c) => c.id === id)!;
-      expect(ids, `${caso.rotulo} continua na fila — é o laço de 5 em 5 minutos`).not.toContain(id);
+  it("Ended commitment DOES NOT return in the next cycle", async () => {
+    const ids = await idsOfQueueOfSistema();
+    for (const id of OUT) {
+      const caseItem = CASES.find((c) => c.id === id)!;
+      expect(ids, `${caseItem.rotulo} continua na fila — é o laço de 5 em 5 minutos`).not.toContain(id);
     }
   });
 
-  it("compromisso futuro continua entrando — inclusive o cancelado que ainda precisa apagar", async () => {
-    const ids = await idsDaFilaDoSistema();
-    expect(ids.sort()).toEqual([...ESPERADOS].sort());
+  it("future commitment continues to come in — including the canceled one that still needs to be deleted", async () => {
+    const ids = await idsOfQueueOfSistema();
+    expect(ids.sort()).toEqual([...EXPECTED].sort());
   });
 
-  it("a contagem por ciclo cai de 14 para 3, e não a zero", async () => {
-    const ids = await idsDaFilaDoSistema();
-    expect(contagemAntiga()).toBe(14);
+  it("the count per cycle drops from 14 to 3, not zero", async () => {
+    const ids = await idsOfQueueOfSistema();
+    expect(countOld()).toBe(14);
     expect(ids.length, "a fila esvaziou demais: o controle futuro saiu junto").toBe(3);
   });
 
-  it("view e função de candidatos concordam: o mesmo conjunto, pelo SQL e pelo PostgREST", async () => {
-    const pelaView = idsDaViewPelaFila().sort();
-    const peloTS = (await idsDaFilaDoSistema()).sort();
+  it("view and function candidates agree: the same set, by SQL and by PostgREST", async () => {
+    const byView = idsOfViewByQueue().sort();
+    const byTS = (await idsOfQueueOfSistema()).sort();
     expect(
-      peloTS,
+      byTS,
       "a função de candidatos e a view devolveram conjuntos diferentes — um dos lados ficou sem o recorte",
-    ).toEqual(pelaView);
+    ).toEqual(byView);
   });
 });

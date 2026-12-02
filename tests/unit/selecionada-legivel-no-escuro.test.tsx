@@ -9,26 +9,26 @@ import { conversaDeExemplo } from "@/components/inbox/__fixtures__/conversa";
 
 const CSS = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
 
-function bloco(seletor: string): string {
-  const i = CSS.search(new RegExp(`^${seletor.replace(/[[\]"=]/g, "\\$&")}\\s*\\{`, "m"));
-  if (i < 0) throw new Error(`bloco ${seletor} não achado`);
+function block(selector: string): string {
+  const i = CSS.search(new RegExp(`^${selector.replace(/[[\]"=]/g, "\\$&")}\\s*\\{`, "m"));
+  if (i < 0) throw new Error(`bloco ${selector} não achado`);
   return CSS.slice(i, CSS.indexOf("\n}", i));
 }
 
-function token(tema: "light" | "dark", nome: string): string {
-  const blocos = tema === "dark" ? [bloco('[data-theme="dark"]'), bloco(":root")] : [bloco(":root")];
-  for (const b of blocos) {
-    const m = b.match(new RegExp(`^\\s*${nome}:\\s*([^;]+);`, "m"));
+function token(theme: "light" | "dark", name: string): string {
+  const blocks = theme === "dark" ? [block('[data-theme="dark"]'), block(":root")] : [block(":root")];
+  for (const b of blocks) {
+    const m = b.match(new RegExp(`^\\s*${name}:\\s*([^;]+);`, "m"));
     if (!m?.[1]) continue;
     const v = m[1].trim();
     const ref = v.match(/^var\((--[a-z0-9-]+)\)$/);
-    return ref?.[1] ? token(tema, ref[1]) : v;
+    return ref?.[1] ? token(theme, ref[1]) : v;
   }
-  throw new Error(`token ${nome} não achado no tema ${tema}`);
+  throw new Error(`token ${name} não achado no tema ${theme}`);
 }
 
 type Rgba = [number, number, number, number];
-function cor(v: string): Rgba {
+function color(v: string): Rgba {
   const hex = v.match(/^#([0-9a-f]{6})$/i);
   if (hex?.[1]) return [0, 2, 4].map((i) => parseInt(hex[1]!.slice(i, i + 2), 16)).concat(1) as Rgba;
   const rgba = v.match(/^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)$/);
@@ -36,14 +36,14 @@ function cor(v: string): Rgba {
   throw new Error(`cor não suportada: ${v}`);
 }
 
-/** `camada` pintada `vezes` sobre `base` (alpha composto, como o navegador faz). */
-function sobre(camada: Rgba, base: Rgba, vezes = 1): Rgba {
+
+function about(layer: Rgba, base: Rgba, times = 1): Rgba {
   let r = base;
-  for (let n = 0; n < vezes; n++) r = [0, 1, 2].map((i) => camada[i]! * camada[3] + r[i]! * (1 - camada[3])).concat(1) as Rgba;
+  for (let n = 0; n < times; n++) r = [0, 1, 2].map((i) => layer[i]! * layer[3] + r[i]! * (1 - layer[3])).concat(1) as Rgba;
   return r;
 }
 
-function contraste(a: Rgba, b: Rgba): number {
+function contrast(a: Rgba, b: Rgba): number {
   const lum = (c: Rgba) => {
     const [r, g, bl] = c.slice(0, 3).map((v) => {
       const s = v / 255;
@@ -55,25 +55,25 @@ function contraste(a: Rgba, b: Rgba): number {
   return (x! + 0.05) / (y! + 0.05);
 }
 
-/** Classe `bg-accent-soft` solta — `hover:bg-accent-soft` não pinta em repouso. */
-const PINTA_ACCENT_SOFT = /(?:^|\s)bg-accent-soft(?=\s|$)/;
 
-describe("a conversa selecionada é legível no tema escuro", () => {
-  it("o fundo da selecionada é o token que muda com o tema, não um degrau fixo da rampa", () => {
+const PAINT_ACCENT_SOFT = /(?:^|\s)bg-accent-soft(?=\s|$)/;
+
+describe("selected conversation is readable in dark theme", () => {
+  it("the background of the selected one is the token that changes with the theme, not a fixed step on the ramp", () => {
     render(<ConversationListItem {...conversaDeExemplo.props} conversation={conversaDeExemplo.conversation} isSelected />);
-    const linha = screen.getByRole("button", { current: true });
-    expect(linha.className).toContain("bg-accent-soft");
-    expect(linha.className).not.toMatch(/\bbg-accent-(50|100|200|300|400|500|600|700|800|900|950)\b/);
+    const row = screen.getByRole("button", { current: true });
+    expect(row.className).toContain("bg-accent-soft");
+    expect(row.className).not.toMatch(/\bbg-accent-(50|100|200|300|400|500|600|700|800|900|950)\b/);
   });
 
-  it("a não selecionada não ganha o fundo", () => {
+  it("the one not selected does not win the fund", () => {
     render(<ConversationListItem {...conversaDeExemplo.props} conversation={conversaDeExemplo.conversation} isSelected={false} />);
-    const linha = screen.getByRole("button");
-    expect(linha.getAttribute("aria-current")).toBeNull();
-    expect(linha.className).not.toContain("bg-accent-soft");
+    const row = screen.getByRole("button");
+    expect(row.getAttribute("aria-current")).toBeNull();
+    expect(row.className).not.toContain("bg-accent-soft");
   });
 
-  it("aberta E marcada no lote: o accent-soft é pintado uma vez só (no escuro ele é translúcido e somava)", () => {
+  it("opened AND marked on the lot: the accent-soft is painted only once (in the dark it is translucent and added)", () => {
     render(
       <ConversationListItem
         {...conversaDeExemplo.props}
@@ -85,12 +85,12 @@ describe("a conversa selecionada é legível no tema escuro", () => {
     );
     const pintam: Element[] = [];
     for (let el: Element | null = screen.getByText("bom dia"); el; el = el.parentElement) {
-      if (PINTA_ACCENT_SOFT.test(el.getAttribute("class") ?? "")) pintam.push(el);
+      if (PAINT_ACCENT_SOFT.test(el.getAttribute("class") ?? "")) pintam.push(el);
     }
     expect(pintam).toHaveLength(1);
   });
 
-  it("aberta E marcada: hover e foco não pintam o botão (senão a linha fica em dois tons) e o foco vira anel", () => {
+  it("open AND checked: hover and focus do not paint the button (otherwise the line becomes two tones) and the focus becomes a ring", () => {
     render(
       <ConversationListItem
         {...conversaDeExemplo.props}
@@ -105,13 +105,13 @@ describe("a conversa selecionada é legível no tema escuro", () => {
     expect(classes.filter((c) => /^(hover|focus-visible):bg-(?!transparent$)/.test(c))).toEqual([]);
   });
 
-  it.each(["dark", "light"] as const)("na aberta, a prévia tem contraste ≥ 4,5 sobre o accent-soft (%s)", (tema) => {
+  it.each(["dark", "light"] as const)("in the open, the preview has contrast ≥ 4.5 over the accent-soft (%s)", (theme) => {
     render(<ConversationListItem {...conversaDeExemplo.props} conversation={conversaDeExemplo.conversation} isSelected />);
-    const classe = screen.getByText("bom dia").closest("p")?.getAttribute("class") ?? "";
-    const m = classe.match(/(?:^|\s)text-(text(?:-muted|-subtle)?)(?=\s|$)/);
-    expect(m?.[1], `classe de cor da prévia: ${classe}`).toBeTruthy();
-    const fundo = sobre(cor(token(tema, "--color-accent-soft")), cor(token(tema, "--color-bg")));
-    const valor = contraste(cor(token(tema, `--color-${m![1]}`)), fundo);
-    expect(valor, `prévia ${m![1]} no ${tema}: ${valor.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
+    const classValue = screen.getByText("bom dia").closest("p")?.getAttribute("class") ?? "";
+    const m = classValue.match(/(?:^|\s)text-(text(?:-muted|-subtle)?)(?=\s|$)/);
+    expect(m?.[1], `classe de cor da prévia: ${classValue}`).toBeTruthy();
+    const background = about(color(token(theme, "--color-accent-soft")), color(token(theme, "--color-bg")));
+    const value = contrast(color(token(theme, `--color-${m![1]}`)), background);
+    expect(value, `prévia ${m![1]} no ${theme}: ${value.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
   });
 });

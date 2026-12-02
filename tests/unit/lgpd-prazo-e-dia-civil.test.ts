@@ -17,30 +17,30 @@ import {
 import { computeRiskLevel, computeSlaBucket } from "@/lib/lgpd/balde-de-sla";
 import { contagemDoPrazo, distanciaDoPrazo } from "@/lib/lgpd/contagem-do-prazo";
 
-const RAIZ = process.cwd();
-const DIA_MS = 86_400_000;
+const ROOT = process.cwd();
+const DAY_MS = 86_400_000;
 
 function d(iso: string): Date {
   return new Date(`${iso}T00:00:00.000Z`);
 }
 
-/** Dia civil do instante, no eixo em que `computeDueAt` conta. */
-function civil(instante: Date): string {
-  return instante.toISOString().slice(0, 10);
+
+function civil(instant: Date): string {
+  return instant.toISOString().slice(0, 10);
 }
 
-/** O mesmo instante, no eixo em que o LEITOR brasileiro vive (UTC−3, sem DST em 2026). */
-function emSaoPaulo(instante: Date): string {
+
+function inArePaulo(instant: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(instante);
+  }).format(instant);
 }
 
-/** Igual, com a hora — para as bordas que caem dentro de um dia. */
-function emSaoPauloComHora(instante: Date): string {
+
+function inArePauloWithHour(instant: Date): string {
   return new Intl.DateTimeFormat("sv-SE", {
     timeZone: "America/Sao_Paulo",
     year: "numeric",
@@ -48,100 +48,100 @@ function emSaoPauloComHora(instante: Date): string {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(instante);
+  }).format(instant);
 }
 
-/** O dia guardado cujo início é `YYYY-MM-DDT00:00:00Z` — como o motor grava. */
-function guardado(iso: string): Date {
+
+function stored(iso: string): Date {
   return new Date(`${iso}T00:00:00.000Z`);
 }
 
-describe("a coluna due_at é um dia civil", () => {
-  it("computeDueAt devolve a meia-noite UTC do dia útil contado", () => {
-    // Segunda 2026-09-14 + 15 dias úteis.
+describe("the due_at column is a calendar day", () => {
+  it("computeDueAt returns midnight UTC of the counted business day", () => {
+
     expect(civil(computeDueAt(d("2026-09-14"), 15))).toBe("2026-10-05");
     expect(computeDueAt(d("2026-09-14"), 15).getUTCHours()).toBe(0);
   });
 
-  it("diaDoPrazo devolve o dia que a coluna guarda, sem depender de fuso", () => {
-    const prazo = computeDueAt(d("2026-09-14"), 15);
-    expect(diaDoPrazo(prazo)).toBe("2026-10-05");
-    expect(diaDoPrazo(prazo.toISOString())).toBe("2026-10-05");
+  it("diaOfDeadline returns the day that the column stores, without depending on the time zone", () => {
+    const deadline = computeDueAt(d("2026-09-14"), 15);
+    expect(diaDoPrazo(deadline)).toBe("2026-10-05");
+    expect(diaDoPrazo(deadline.toISOString())).toBe("2026-10-05");
   });
 
-  it("o MESMO prazo é o dia anterior para quem lê a oeste de UTC — o defeito", () => {
-    const prazo = computeDueAt(d("2026-09-14"), 15);
-    // A INSTANTE, redesenhado no fuso do leitor brasileiro, é o dia anterior.
-    expect(emSaoPaulo(prazo)).toBe("2026-10-04");
-    // O DIA CIVIL, lido pelo helper, é o dia que o motor contou.
-    expect(diaDoPrazo(prazo)).toBe("2026-10-05");
+  it("the SAME deadline is the previous day for anyone reading west of UTC — the defect", () => {
+    const deadline = computeDueAt(d("2026-09-14"), 15);
+
+    expect(inArePaulo(deadline)).toBe("2026-10-04");
+
+    expect(diaDoPrazo(deadline)).toBe("2026-10-05");
   });
 });
 
-describe("o dia do prazo não é atraso", () => {
-  const prazo = computeDueAt(d("2026-09-14"), 15); // 2026-10-05T00:00:00Z
+describe("the deadline is not a delay", () => {
+  const deadline = computeDueAt(d("2026-09-14"), 15);
 
-  it("não está atrasado em nenhum instante do dia do prazo", () => {
-    // Do primeiro instante do dia civil até o último, em MEIA-NOITE UTC.
-    for (const hora of [0, 3, 6, 9, 12, 15, 18, 21, 23]) {
-      const instante = new Date(prazo.getTime() + hora * 3_600_000);
-      expect(diasDeAtraso(prazo, instante)).toBe(0);
-      expect(diasAtePrazo(prazo, instante)).toBe(0);
+  it("is not late at any point on the deadline day", () => {
+
+    for (const hour of [0, 3, 6, 9, 12, 15, 18, 21, 23]) {
+      const instant = new Date(deadline.getTime() + hour * 3_600_000);
+      expect(diasDeAtraso(deadline, instant)).toBe(0);
+      expect(diasAtePrazo(deadline, instant)).toBe(0);
     }
   });
 
-  it("em São Paulo continua zero às 09h e às 21h do dia do prazo", () => {
-    // 09:00 de 05/10 em São Paulo = 12:00Z. A conta antiga em milissegundos
-    // arredondava 0.5 para 1 e dizia "1 dia(s) em atraso" — medido.
-    const noveDaManha = new Date("2026-10-05T12:00:00.000Z");
-    expect(emSaoPaulo(noveDaManha)).toBe("2026-10-05");
-    expect(diasDeAtraso(prazo, noveDaManha)).toBe(0);
-    // 21:00 de 04/10 em São Paulo = 00:00Z do dia do prazo. O prazo NUNCA
-    // termina antes de o dia acabar; a etiqueta "atrasado" aparecia aqui.
-    const noiteDeOntem = new Date("2026-10-05T00:00:00.000Z");
-    expect(emSaoPaulo(noiteDeOntem)).toBe("2026-10-04");
-    expect(diasDeAtraso(prazo, noiteDeOntem)).toBe(0);
+  it("in São Paulo it remains zero at 9am and 9pm on the day of the deadline", () => {
+
+
+    const noveOfMorning = new Date("2026-10-05T12:00:00.000Z");
+    expect(inArePaulo(noveOfMorning)).toBe("2026-10-05");
+    expect(diasDeAtraso(deadline, noveOfMorning)).toBe(0);
+
+
+    const nightOfYesterday = new Date("2026-10-05T00:00:00.000Z");
+    expect(inArePaulo(nightOfYesterday)).toBe("2026-10-04");
+    expect(diasDeAtraso(deadline, nightOfYesterday)).toBe(0);
   });
 
-  it("conta a partir do dia SEGUINTE ao prazo", () => {
-    expect(diasDeAtraso(prazo, new Date("2026-10-06T00:00:00.000Z"))).toBe(1);
-    expect(diasDeAtraso(prazo, new Date("2026-10-06T00:00:00.000Z"))).not.toBe(
-      Math.round((new Date("2026-10-06T12:00:00.000Z").getTime() - prazo.getTime()) / DIA_MS) + 1,
+  it("account from the day AFTER the deadline", () => {
+    expect(diasDeAtraso(deadline, new Date("2026-10-06T00:00:00.000Z"))).toBe(1);
+    expect(diasDeAtraso(deadline, new Date("2026-10-06T00:00:00.000Z"))).not.toBe(
+      Math.round((new Date("2026-10-06T12:00:00.000Z").getTime() - deadline.getTime()) / DAY_MS) + 1,
     );
-    expect(diasDeAtraso(prazo, new Date("2026-10-07T23:00:00.000Z"))).toBe(2);
-    expect(diasDeAtraso(prazo, new Date("2026-09-20T12:00:00.000Z"))).toBe(-15);
+    expect(diasDeAtraso(deadline, new Date("2026-10-07T23:00:00.000Z"))).toBe(2);
+    expect(diasDeAtraso(deadline, new Date("2026-09-20T12:00:00.000Z"))).toBe(-15);
   });
 
-  it("o eixo é o mesmo em ambos os sentidos: soma de dias civis, não de milissegundos", () => {
-    // Uma semana atravessando a virada do mês, para pegar overflow de mês.
-    const prazoNoMes = computeDueAt(d("2026-09-28"), 5); // 2026-10-05
-    expect(diaDoPrazo(prazoNoMes)).toBe("2026-10-05");
-    expect(diasDeAtraso(prazoNoMes, new Date("2026-10-13T00:00:00.000Z"))).toBe(8);
-    expect(diasAtePrazo(prazoNoMes, new Date("2026-10-13T00:00:00.000Z"))).toBe(-8);
+  it("the axis is the same in both directions: sum of calendar days, not milliseconds", () => {
+
+    const deadlineInMonth = computeDueAt(d("2026-09-28"), 5);
+    expect(diaDoPrazo(deadlineInMonth)).toBe("2026-10-05");
+    expect(diasDeAtraso(deadlineInMonth, new Date("2026-10-13T00:00:00.000Z"))).toBe(8);
+    expect(diasAtePrazo(deadlineInMonth, new Date("2026-10-13T00:00:00.000Z"))).toBe(-8);
   });
 });
 
-describe("prazoEmBr escreve o dia, e não o instante", () => {
-  const prazo = computeDueAt(d("2026-09-14"), 15); // 2026-10-05T00:00:00Z
+describe("deadlineEmBr writes the day, not the instant", () => {
+  const deadline = computeDueAt(d("2026-09-14"), 15); // 2026-10-05T00:00:00Z
 
-  it("formata DD/MM/AAAA a partir do dia civil", () => {
-    expect(prazoEmBr(prazo)).toBe("05/10/2026");
+  it("formats DD/MM/YYYY from the calendar day", () => {
+    expect(prazoEmBr(deadline)).toBe("05/10/2026");
   });
 
-  it("o mesmo prazo, formatado com fuso, seria o dia anterior — o defeito medido", () => {
-    const comFuso = prazo.toLocaleString("pt-BR", {
+  it("the same deadline, formatted with time zone, would be the previous day — the defect measured", () => {
+    const withTimezone = deadline.toLocaleString("pt-BR", {
       timeZone: "America/Sao_Paulo",
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
     });
-    expect(comFuso).toContain("04/10/2026");
-    expect(prazoEmBr(prazo)).not.toContain("04/10/2026");
+    expect(withTimezone).toContain("04/10/2026");
+    expect(prazoEmBr(deadline)).not.toContain("04/10/2026");
   });
 });
 
-describe("valor ilegível nunca vira atraso nem deadline inventado", () => {
-  it("null/undefined viram zero e rótulo ausente", () => {
+describe("illegible value never becomes a delay or an invented deadline", () => {
+  it("null/undefined become zero and missing label", () => {
     for (const invalido of [null, undefined, "", "não-é-data"]) {
       expect(diasDeAtraso(invalido, new Date())).toBe(0);
       expect(diasAtePrazo(invalido, new Date())).toBe(0);
@@ -150,483 +150,483 @@ describe("valor ilegível nunca vira atraso nem deadline inventado", () => {
     }
   });
 
-  it("uma data de calendário impossível não vira janeiro do ano seguinte", () => {
-    // `Date.UTC(2026, 12, 45)` normaliza para janeiro de 2027 — um prazo
-    // inventado a partir de lixo. Precisa devolver `null`, não uma data.
+  it("an impossible calendar date does not become January of the following year", () => {
+
+
     expect(diaDoPrazo("2026-13-45T00:00:00.000Z")).toBeNull();
   });
 });
 
-describe("o balde de SLA da linha não acende antes do prazo", () => {
-  const recebido = "2026-09-14T12:00:00.000Z";
-  const prazo = computeDueAt(d("2026-09-14"), 15).toISOString(); // 2026-10-05T00:00:00Z
-  /** Balde como a versão em MILISSEGUNDOS decidia, para a comparação ser explícita. */
-  const baldeAntigo = (agora: Date): string => {
-    const ms = new Date(prazo).getTime() - agora.getTime();
+describe("line SLA bucket does not light up before deadline", () => {
+  const received = "2026-09-14T12:00:00.000Z";
+  const deadline = computeDueAt(d("2026-09-14"), 15).toISOString();
+
+  const bucketOld = (now: Date): string => {
+    const ms = new Date(deadline).getTime() - now.getTime();
     if (ms < 0) return "overdue";
-    if (ms < 2 * DIA_MS) return "critical";
+    if (ms < 2 * DAY_MS) return "critical";
     return "ok";
   };
 
-  it("não diz 'Vencido' nas 26 horas em que o prazo ainda está por vir", () => {
-    // 04/10 21:30 em São Paulo = 05/10 00:30Z: a meia-noite UTC do dia do prazo
-    // JÁ PASSOU, e é isso que fazia a linha dizer "Vencido" com 26h30 pela frente.
-    const noiteVinteHoras = new Date("2026-10-05T00:30:00.000Z");
-    expect(emSaoPaulo(noiteVinteHoras)).toBe("2026-10-04");
-    expect(baldeAntigo(noiteVinteHoras)).toBe("overdue"); // o defeito
-    expect(computeSlaBucket(prazo, recebido, noiteVinteHoras)).not.toBe("overdue");
+  it("does not say 'Expired' in the 26 hours when the deadline is yet to come", () => {
+
+
+    const nightVinteHours = new Date("2026-10-05T00:30:00.000Z");
+    expect(inArePaulo(nightVinteHours)).toBe("2026-10-04");
+    expect(bucketOld(nightVinteHours)).toBe("overdue");
+    expect(computeSlaBucket(deadline, received, nightVinteHours)).not.toBe("overdue");
   });
 
-  it("no dia do prazo é 'Crítico', e 'Vencido' só no dia seguinte", () => {
-    const manhaDoPrazo = new Date("2026-10-05T12:00:00.000Z"); // 09:00 em São Paulo
-    expect(computeSlaBucket(prazo, recebido, manhaDoPrazo)).toBe("critical");
+  it("on the day of the deadline it is 'Critical', and 'Overdue' only on the following day", () => {
+    const morningDeadline = new Date("2026-10-05T12:00:00.000Z");
+    expect(computeSlaBucket(deadline, received, morningDeadline)).toBe("critical");
 
-    const noiteDoPrazo = new Date("2026-10-05T23:30:00.000Z"); // 20:30 em São Paulo
-    expect(baldeAntigo(noiteDoPrazo)).toBe("overdue"); // o defeito
-    expect(computeSlaBucket(prazo, recebido, noiteDoPrazo)).toBe("critical");
+    const nightDeadline = new Date("2026-10-05T23:30:00.000Z");
+    expect(bucketOld(nightDeadline)).toBe("overdue");
+    expect(computeSlaBucket(deadline, received, nightDeadline)).toBe("critical");
 
-    const diaSeguinte = new Date("2026-10-06T12:00:00.000Z"); // 09:00 de 06/10
-    expect(computeSlaBucket(prazo, recebido, diaSeguinte)).toBe("overdue");
+    const dayNext = new Date("2026-10-06T12:00:00.000Z");
+    expect(computeSlaBucket(deadline, received, dayNext)).toBe("overdue");
   });
 
-  it("prazo ausente é 'ok' — quem não tem prazo não está vencendo nada", () => {
-    expect(computeSlaBucket(null, recebido, new Date("2026-12-01T00:00:00.000Z"))).toBe("ok");
+  it("Missing deadline is 'ok' — anyone who doesn't have a deadline isn't winning anything", () => {
+    expect(computeSlaBucket(null, received, new Date("2026-12-01T00:00:00.000Z"))).toBe("ok");
   });
 });
 
-describe("o selo do painel e o balde da organização viram no mesmo instante", () => {
-  const recebido = "2026-09-14T12:00:00.000Z";
-  const prazo = computeDueAt(d("2026-09-14"), 15).toISOString(); // 2026-10-05T00:00:00Z
+describe("the panel's seal and the organization's bucket flipped at the same instant", () => {
+  const received = "2026-09-14T12:00:00.000Z";
+  const deadline = computeDueAt(d("2026-09-14"), 15).toISOString();
 
-  /** Selo como a rota de ADMIN comparava, para o defeito ficar explícito. */
-  const seloAntigo = (agora: Date): string => {
-    const ms = new Date(prazo).getTime() - agora.getTime();
+
+  const badgeOld = (now: Date): string => {
+    const ms = new Date(deadline).getTime() - now.getTime();
     if (ms < 0) return "expired";
-    if (ms < DIA_MS) return "at_risk";
+    if (ms < DAY_MS) return "at_risk";
     return "ok";
   };
 
-  it("não marca 'Vencido' na véspera: às 22h de 04/10 o prazo é amanhã", () => {
-    // 04/10 22:00 em São Paulo = 05/10 01:00Z.
-    const noiteDaVespera = new Date("2026-10-05T01:00:00.000Z");
-    expect(emSaoPaulo(noiteDaVespera)).toBe("2026-10-04");
-    expect(seloAntigo(noiteDaVespera)).toBe("expired"); // o defeito
-    expect(computeRiskLevel(prazo, recebido, noiteDaVespera)).not.toBe("expired");
-    // E o balde da organização já acertava neste ponto — discordava só o selo.
-    expect(computeSlaBucket(prazo, recebido, noiteDaVespera)).toBe("critical");
+  it("does not mark 'Expired' the day before: at 10pm on 10/04 the deadline is tomorrow", () => {
+
+    const nightOfVespera = new Date("2026-10-05T01:00:00.000Z");
+    expect(inArePaulo(nightOfVespera)).toBe("2026-10-04");
+    expect(badgeOld(nightOfVespera)).toBe("expired");
+    expect(computeRiskLevel(deadline, received, nightOfVespera)).not.toBe("expired");
+
+    expect(computeSlaBucket(deadline, received, nightOfVespera)).toBe("critical");
   });
 
-  it("no dia do prazo é 'Crítico', e 'Vencido' no dia seguinte", () => {
-    const manhaDoPrazo = new Date("2026-10-05T12:00:00.000Z"); // 09:00 em São Paulo
-    expect(seloAntigo(manhaDoPrazo)).toBe("expired"); // o defeito
-    expect(computeRiskLevel(prazo, recebido, manhaDoPrazo)).toBe("at_risk");
+  it("on the day of the deadline it is 'Critical', and 'Overdue' the next day", () => {
+    const morningDeadline = new Date("2026-10-05T12:00:00.000Z");
+    expect(badgeOld(morningDeadline)).toBe("expired");
+    expect(computeRiskLevel(deadline, received, morningDeadline)).toBe("at_risk");
 
-    const diaSeguinte = new Date("2026-10-06T12:00:00.000Z"); // 09:00 de 06/10
-    expect(computeRiskLevel(prazo, recebido, diaSeguinte)).toBe("expired");
+    const dayNext = new Date("2026-10-06T12:00:00.000Z");
+    expect(computeRiskLevel(deadline, received, dayNext)).toBe("expired");
   });
 
-  it("prazo ausente ou ilegível é 'ok' — lixo não fica vermelho no painel de quem administra", () => {
-    const tarde = new Date("2026-10-05T12:00:00.000Z");
-    expect(computeRiskLevel(null, recebido, tarde)).toBe("ok");
-    expect(computeRiskLevel("não-é-data", recebido, tarde)).toBe("ok");
+  it("missing or illegible deadline is 'ok' — garbage does not appear red on the administrator's panel", () => {
+    const afternoon = new Date("2026-10-05T12:00:00.000Z");
+    expect(computeRiskLevel(null, received, afternoon)).toBe("ok");
+    expect(computeRiskLevel("não-é-data", received, afternoon)).toBe("ok");
   });
 
-  it("os dois selos nunca discordam sobre 'vencido', em 97 horas de relógio", () => {
+  it("the two labels never disagree on 'overdue', in 97 clock hours", () => {
     for (let h = -48; h <= 48; h += 1) {
-      const agora = new Date(new Date(prazo).getTime() + h * 3_600_000);
-      const overdueOrg = computeSlaBucket(prazo, recebido, agora) === "overdue";
-      const expiredPainel = computeRiskLevel(prazo, recebido, agora) === "expired";
+      const now = new Date(new Date(deadline).getTime() + h * 3_600_000);
+      const overdueOrg = computeSlaBucket(deadline, received, now) === "overdue";
+      const expiredPanel = computeRiskLevel(deadline, received, now) === "expired";
       expect(
         overdueOrg,
-        `divergem em ${h}h: org=overdue ${overdueOrg}, painel=expired ${expiredPainel}`,
-      ).toBe(expiredPainel);
+        `divergem em ${h}h: org=overdue ${overdueOrg}, painel=expired ${expiredPanel}`,
+      ).toBe(expiredPanel);
     }
   });
 });
 
-describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UTC", () => {
-  const prazo = computeDueAt(d("2026-09-14"), 15).toISOString(); // 2026-10-05T00:00:00Z
-  const t = (texto: string) => texto;
+describe("the 'Dues in' column counts until the END of the day, not until midnight UTC", () => {
+  const deadline = computeDueAt(d("2026-09-14"), 15).toISOString();
+  const t = (text: string) => text;
 
-  /** Contagem como o componente comparava, para o defeito ficar explícito. */
-  const contagemAntiga = (agora: Date): string => {
-    const horas = Math.trunc((new Date(prazo).getTime() - agora.getTime()) / 3_600_000);
-    if (horas < 0) return `${Math.abs(horas)}h em atraso`;
-    if (horas < 24) return `${horas}h restantes`;
-    return `${Math.floor(horas / 24)}d restantes`;
+
+  const countOld = (now: Date): string => {
+    const hours = Math.trunc((new Date(deadline).getTime() - now.getTime()) / 3_600_000);
+    if (hours < 0) return `${Math.abs(hours)}h em atraso`;
+    if (hours < 24) return `${hours}h restantes`;
+    return `${Math.floor(hours / 24)}d restantes`;
   };
 
-  it("às 9h do dia do prazo: vence hoje, e não '12h em atraso'", () => {
-    const manha = new Date("2026-10-05T12:00:00.000Z"); // 09:00 em São Paulo
-    expect(emSaoPaulo(manha)).toBe("2026-10-05");
-    expect(contagemAntiga(manha)).toBe("12h em atraso"); // o defeito
-    expect(contagemDoPrazo(prazo, "received", t, manha)).toBe("12h remaining");
+  it("at 9am on the day of the deadline: due today, not '12 hours late'", () => {
+    const morning = new Date("2026-10-05T12:00:00.000Z");
+    expect(inArePaulo(morning)).toBe("2026-10-05");
+    expect(countOld(morning)).toBe("12h em atraso");
+    expect(contagemDoPrazo(deadline, "received", t, morning)).toBe("12h remaining");
   });
 
-  it("às 21h da véspera ainda resta um dia inteiro", () => {
-    const noite = new Date("2026-10-05T00:00:00.000Z"); // 04/10 21:00 em São Paulo
-    expect(emSaoPaulo(noite)).toBe("2026-10-04");
-    expect(contagemAntiga(noite)).toBe("0h restantes"); // o defeito
-    expect(contagemDoPrazo(prazo, "received", t, noite)).toBe("1d remaining");
+  it("at 9pm the night before there is still a whole day left", () => {
+    const night = new Date("2026-10-05T00:00:00.000Z");
+    expect(inArePaulo(night)).toBe("2026-10-04");
+    expect(countOld(night)).toBe("0h restantes");
+    expect(contagemDoPrazo(deadline, "received", t, night)).toBe("1d remaining");
   });
 
-  it("'em atraso' começa na primeira hora cheia depois de o DIA acabar", () => {
-    // 05/10 20:00 em São Paulo = 05/10 23:00Z: ainda dentro do dia guardado.
-    const vinteHoras = new Date("2026-10-05T23:00:00.000Z");
-    expect(emSaoPaulo(vinteHoras)).toBe("2026-10-05");
-    expect(contagemAntiga(vinteHoras)).toBe("23h em atraso"); // o defeito
-    expect(contagemDoPrazo(prazo, "received", t, vinteHoras)).toBe("1h remaining");
+  it("'overdue' begins in the first full hour after the DAY ends", () => {
 
-    // 05/10 22:00 em São Paulo: uma hora e meia depois do fim do dia.
-    const umaHoraDepois = new Date("2026-10-06T01:30:00.000Z");
-    expect(emSaoPaulo(umaHoraDepois)).toBe("2026-10-05");
-    expect(contagemAntiga(umaHoraDepois)).toBe("25h em atraso"); // o defeito
-    expect(contagemDoPrazo(prazo, "received", t, umaHoraDepois)).toBe("1h overdue");
+    const vinteHours = new Date("2026-10-05T23:00:00.000Z");
+    expect(inArePaulo(vinteHours)).toBe("2026-10-05");
+    expect(countOld(vinteHours)).toBe("23h em atraso");
+    expect(contagemDoPrazo(deadline, "received", t, vinteHours)).toBe("1h remaining");
+
+
+    const oneHourAfter = new Date("2026-10-06T01:30:00.000Z");
+    expect(inArePaulo(oneHourAfter)).toBe("2026-10-05");
+    expect(countOld(oneHourAfter)).toBe("25h em atraso");
+    expect(contagemDoPrazo(deadline, "received", t, oneHourAfter)).toBe("1h overdue");
   });
 
-  it("a última hora do dia do prazo não contradiz o selo (21:00 a 21:59 de São Paulo)", () => {
-    for (const minuto of [0, 1, 15, 30, 45, 59]) {
-      const instante = new Date(Date.UTC(2026, 9, 6, 0, minuto, 30));
-      expect(emSaoPaulo(instante)).toBe("2026-10-05");
-      // O selo diz vencido nesta hora inteira...
-      expect(computeRiskLevel(prazo, prazo, instante)).toBe("expired");
-      // ...e a linha diz a mesma coisa, na menor unidade que ela tem.
-      expect(contagemDoPrazo(prazo, "received", t, instante)).toBe("1h overdue");
-      expect(computeSlaBucket(prazo, prazo, instante)).toBe("overdue");
+  it("the last hour of the deadline day does not contradict the seal (21:00 to 21:59 São Paulo)", () => {
+    for (const minute of [0, 1, 15, 30, 45, 59]) {
+      const instant = new Date(Date.UTC(2026, 9, 6, 0, minute, 30));
+      expect(inArePaulo(instant)).toBe("2026-10-05");
+
+      expect(computeRiskLevel(deadline, deadline, instant)).toBe("expired");
+
+      expect(contagemDoPrazo(deadline, "received", t, instant)).toBe("1h overdue");
+      expect(computeSlaBucket(deadline, deadline, instant)).toBe("overdue");
     }
   });
 
-  it("a linha e o selo nunca discordam sobre 'em atraso', hora a hora em 97 horas", () => {
-    // A prova de que a hora apontada na revisão foi fechada: se alguém voltar a
-    // governar a frase pela contagem truncada, esta varredura acha o minuto.
+  it("the line and the seal never disagree on 'overdue', hour by hour in 97 hours", () => {
+
+
     for (let h = -48; h <= 48; h += 1) {
-      for (const minuto of [0, 30]) {
-        const instante = new Date(new Date(prazo).getTime() + h * 3_600_000 + minuto * 60_000);
-        const linhaDizAtraso = contagemDoPrazo(prazo, "received", t, instante).includes("overdue");
-        const seloDizVencido = computeRiskLevel(prazo, prazo, instante) === "expired";
+      for (const minute of [0, 30]) {
+        const instant = new Date(new Date(deadline).getTime() + h * 3_600_000 + minute * 60_000);
+        const rowSaysDelay = contagemDoPrazo(deadline, "received", t, instant).includes("overdue");
+        const badgeSaysWon = computeRiskLevel(deadline, deadline, instant) === "expired";
         expect(
-          linhaDizAtraso,
-          `divergem em ${instante.toISOString()}: linha=${linhaDizAtraso}, selo=${seloDizVencido}`,
-        ).toBe(seloDizVencido);
+          rowSaysDelay,
+          `divergem em ${instant.toISOString()}: linha=${rowSaysDelay}, selo=${badgeSaysWon}`,
+        ).toBe(badgeSaysWon);
       }
     }
   });
 
-  it("o pedido terminado e o prazo ilegível não têm nada a dizer", () => {
-    const agora = new Date("2026-10-05T12:00:00.000Z");
+  it("the finished order and the illegible deadline have nothing to say", () => {
+    const now = new Date("2026-10-05T12:00:00.000Z");
     for (const status of ["completed", "failed"] as const) {
-      expect(contagemDoPrazo(prazo, status, t, agora)).toBe("—");
+      expect(contagemDoPrazo(deadline, status, t, now)).toBe("—");
     }
-    expect(contagemDoPrazo(null, "received", t, agora)).toBe("—");
-    expect(contagemDoPrazo("não-é-data", "received", t, agora)).toBe("—");
+    expect(contagemDoPrazo(null, "received", t, now)).toBe("—");
+    expect(contagemDoPrazo("não-é-data", "received", t, now)).toBe("—");
   });
 
-  it("o vocabulário não ganhou nenhuma palavra nova", () => {
-    // As quatro formas de antes continuam as quatro de agora. Uma frase nova
-    // entraria no dicionário e na conta de quem revisa tradução; esta não entra.
-    const formas = new Set<string>();
+  it("the vocabulary did not gain any new words", () => {
+
+
+    const forms = new Set<string>();
     for (let h = -96; h <= 96; h += 1) {
-      const instante = new Date(new Date(prazo).getTime() + h * 3_600_000);
-      formas.add(contagemDoPrazo(prazo, "received", t, instante));
+      const instant = new Date(new Date(deadline).getTime() + h * 3_600_000);
+      forms.add(contagemDoPrazo(deadline, "received", t, instant));
     }
-    const semNumero = (s: string) => s.replace(/^\d+[hd] /, "").trim();
-    expect([...new Set([...formas].map(semNumero))].sort()).toEqual(["overdue", "remaining"]);
+    const withoutNumber = (s: string) => s.replace(/^\d+[hd] /, "").trim();
+    expect([...new Set([...forms].map(withoutNumber))].sort()).toEqual(["overdue", "remaining"]);
   });
 
-  it("o tradutor injetado é usado, com a frase como literal", () => {
-    const chamada: string[] = [];
-    const coletor = (texto: string) => {
-      chamada.push(texto);
-      return `[${texto}]`;
+  it("the injected translator is used, with the sentence as literal", () => {
+    const call: string[] = [];
+    const coletor = (text: string) => {
+      call.push(text);
+      return `[${text}]`;
     };
-    const virada = new Date("2026-10-06T01:30:00.000Z");
-    expect(contagemDoPrazo(prazo, "received", coletor, virada)).toBe("1h [overdue]");
-    expect(chamada).toEqual(["overdue"]);
+    const turn = new Date("2026-10-06T01:30:00.000Z");
+    expect(contagemDoPrazo(deadline, "received", coletor, turn)).toBe("1h [overdue]");
+    expect(call).toEqual(["overdue"]);
   });
 });
 
-describe("o rótulo da lista da organização mede até o FIM do dia do prazo", () => {
-  const recebido = "2026-09-14T12:00:00.000Z";
-  const prazo = computeDueAt(d("2026-09-14"), 15).toISOString(); // 2026-10-05T00:00:00Z
-  const t = (texto: string) => texto;
+describe("the organization list label measures to the END of the deadline day", () => {
+  const received = "2026-09-14T12:00:00.000Z";
+  const deadline = computeDueAt(d("2026-09-14"), 15).toISOString();
+  const t = (text: string) => text;
 
-  const rotuloAntigo = (agora: Date): string => {
-    const diffMs = new Date(prazo).getTime() - agora.getTime();
+  const labelOld = (now: Date): string => {
+    const diffMs = new Date(deadline).getTime() - now.getTime();
     if (diffMs < 0) {
-      const overD = Math.floor(Math.abs(diffMs) / DIA_MS);
+      const overD = Math.floor(Math.abs(diffMs) / DAY_MS);
       return overD > 0 ? `${overD}d atrasado` : "overdue today";
     }
-    const diffD = Math.floor(diffMs / DIA_MS);
+    const diffD = Math.floor(diffMs / DAY_MS);
     if (diffD < 1) return `em ${Math.floor(diffMs / 3_600_000)}h`;
     return `em ${diffD}d`;
   };
 
-  it("não diz 'atrasado hoje' antes de o dia do prazo acabar", () => {
-    // 04/10 22:00 em São Paulo = 05/10 01:00Z: o rótulo antigo anunciava atraso
-    // com o prazo ainda por vencer.
-    const vesperaNoite = new Date("2026-10-05T01:00:00.000Z");
-    expect(emSaoPaulo(vesperaNoite)).toBe("2026-10-04");
-    expect(rotuloAntigo(vesperaNoite)).toBe("overdue today"); // o defeito
-    expect(diasDeAtraso(prazo, vesperaNoite)).toBe(0);
-    expect(distanciaDoPrazo(prazo, t, vesperaNoite).label).toBe("in 23h");
+  it("doesn't say 'late today' before the deadline day is up", () => {
+
+
+    const vesperaNight = new Date("2026-10-05T01:00:00.000Z");
+    expect(inArePaulo(vesperaNight)).toBe("2026-10-04");
+    expect(labelOld(vesperaNight)).toBe("overdue today");
+    expect(diasDeAtraso(deadline, vesperaNight)).toBe(0);
+    expect(distanciaDoPrazo(deadline, t, vesperaNight).label).toBe("in 23h");
   });
 
-  it("mede 23 horas de defeito, uma por vez", () => {
-    // A varredura que dá o número: quantas horas o rótulo antigo dizia
-    // "atrasado hoje" com `diasDeAtraso` ainda em zero.
-    let horasDeDefeito = 0;
+  it("measures 23 defect hours, one at a time", () => {
+
+
+    let hoursOfDefect = 0;
     for (let h = -72; h <= 72; h += 1) {
-      const agora = new Date(new Date(prazo).getTime() + h * 3_600_000);
-      if (rotuloAntigo(agora) === "overdue today" && diasDeAtraso(prazo, agora) === 0) {
-        horasDeDefeito++;
+      const now = new Date(new Date(deadline).getTime() + h * 3_600_000);
+      if (labelOld(now) === "overdue today" && diasDeAtraso(deadline, now) === 0) {
+        hoursOfDefect++;
       }
     }
-    expect(horasDeDefeito).toBe(23);
+    expect(hoursOfDefect).toBe(23);
   });
 
-  it("a virada do atraso é a mesma do selo, inclusive no instante exato do fim", () => {
-    const fim = fimDoPrazo(prazo)!; // 2026-10-06T00:00:00Z, 05/10 21:00 em São Paulo
-    expect(emSaoPaulo(fim)).toBe("2026-10-05");
-    expect(distanciaDoPrazo(prazo, t, fim).label).toBe("overdue today");
-    expect(diasDeAtraso(prazo, fim)).toBe(1);
-    expect(computeRiskLevel(prazo, recebido, fim)).toBe("expired");
-    expect(computeSlaBucket(prazo, recebido, fim)).toBe("overdue");
-    // um minuto antes ainda não:
-    expect(distanciaDoPrazo(prazo, t, new Date(fim.getTime() - 60_000)).label).toBe("in 0h");
+  it("the turn of the delay is the same as that of the seal, even at the exact moment of the end", () => {
+    const end = fimDoPrazo(deadline)!;
+    expect(inArePaulo(end)).toBe("2026-10-05");
+    expect(distanciaDoPrazo(deadline, t, end).label).toBe("overdue today");
+    expect(diasDeAtraso(deadline, end)).toBe(1);
+    expect(computeRiskLevel(deadline, received, end)).toBe("expired");
+    expect(computeSlaBucket(deadline, received, end)).toBe("overdue");
+
+    expect(distanciaDoPrazo(deadline, t, new Date(end.getTime() - 60_000)).label).toBe("in 0h");
   });
 
-  it("os rótulos continuam os quatro de antes, e o 'em Nd' conta até o fim", () => {
-    const formas = new Set<string>();
+  it("the labels remain the four from before, and the 'em Nd' counts until the end", () => {
+    const forms = new Set<string>();
     for (let h = -240; h <= 240; h += 1) {
-      const agora = new Date(new Date(prazo).getTime() + h * 3_600_000);
-      formas.add(distanciaDoPrazo(prazo, t, agora).label.replace(/\d+/, "N"));
+      const now = new Date(new Date(deadline).getTime() + h * 3_600_000);
+      forms.add(distanciaDoPrazo(deadline, t, now).label.replace(/\d+/, "N"));
     }
-    expect([...formas].sort()).toEqual(["Nd overdue", "overdue today", "in Nd", "in Nh"].sort());
+    expect([...forms].sort()).toEqual(["Nd overdue", "overdue today", "in Nd", "in Nh"].sort());
 
-    // "em 2d" às 09h de 03/10 (o antigo dizia "em 1d")
-    const doisDiasAntes = new Date("2026-10-03T12:00:00.000Z");
-    expect(rotuloAntigo(doisDiasAntes)).toBe("em 1d"); // o defeito
-    expect(distanciaDoPrazo(prazo, t, doisDiasAntes).label).toBe("in 2d");
+
+    const twoDaysBefore = new Date("2026-10-03T12:00:00.000Z");
+    expect(labelOld(twoDaysBefore)).toBe("em 1d");
+    expect(distanciaDoPrazo(deadline, t, twoDaysBefore).label).toBe("in 2d");
   });
 
-  it("o urgente passou a ser 48h até o fim, e não 48h até o início", () => {
-    const doisDiasAntes = new Date("2026-10-03T12:00:00.000Z"); // 09:00 de 03/10
-    expect(distanciaDoPrazo(prazo, t, doisDiasAntes).urgent).toBe(false);
-    const vespera = new Date("2026-10-04T12:00:00.000Z"); // 09:00 de 04/10
-    expect(distanciaDoPrazo(prazo, t, vespera).urgent).toBe(true);
-    const atrasado = new Date("2026-10-20T12:00:00.000Z");
-    expect(distanciaDoPrazo(prazo, t, atrasado).urgent).toBe(true);
+  it("the urgent became 48h until the end, not 48h until the start", () => {
+    const twoDaysBefore = new Date("2026-10-03T12:00:00.000Z");
+    expect(distanciaDoPrazo(deadline, t, twoDaysBefore).urgent).toBe(false);
+    const vespera = new Date("2026-10-04T12:00:00.000Z");
+    expect(distanciaDoPrazo(deadline, t, vespera).urgent).toBe(true);
+    const late = new Date("2026-10-20T12:00:00.000Z");
+    expect(distanciaDoPrazo(deadline, t, late).urgent).toBe(true);
   });
 
-  it("prazo ausente ou ilegível não vira atraso nem some", () => {
-    const agora = new Date("2026-10-20T12:00:00.000Z");
-    expect(distanciaDoPrazo(null, t, agora)).toEqual({ label: "—", urgent: false });
-    expect(distanciaDoPrazo("não-é-data", t, agora)).toEqual({
+  it("missing or illegible deadline does not become late or disappear", () => {
+    const now = new Date("2026-10-20T12:00:00.000Z");
+    expect(distanciaDoPrazo(null, t, now)).toEqual({ label: "—", urgent: false });
+    expect(distanciaDoPrazo("não-é-data", t, now)).toEqual({
       label: "não-é-data",
       urgent: false,
     });
   });
 });
 
-// A BARRA DO PRAZO NAS TELAS DE DETALHE
-// ---------------------------------------------------------------------------
 
-describe("a barra do prazo das telas de detalhe lê o fim do dia, não a meia-noite UTC", () => {
-  const recebido = "2026-09-14T12:00:00.000Z";
-  const prazo = computeDueAt(d("2026-09-14"), 15).toISOString(); // 2026-10-05T00:00:00Z
 
-  /** `progresso` como as DUAS cópias calculavam: até a meia-noite UTC do dia. */
-  const progressoAntigo = (agora: Date): number => {
-    const elapsed = agora.getTime() - new Date(recebido).getTime();
-    const total = new Date(prazo).getTime() - new Date(recebido).getTime();
+
+describe("detail screens deadline bar reads end of day, not midnight UTC", () => {
+  const received = "2026-09-14T12:00:00.000Z";
+  const deadline = computeDueAt(d("2026-09-14"), 15).toISOString(); // 2026-10-05T00:00:00Z
+
+
+  const progressOld = (now: Date): number => {
+    const elapsed = now.getTime() - new Date(received).getTime();
+    const total = new Date(deadline).getTime() - new Date(received).getTime();
     return Math.min(1, Math.max(0, total > 0 ? elapsed / total : 0));
   };
-  // a conta que as DUAS telas chamam — não uma cópia dela
-  const progressoNovo = (agora: Date): number => progressoDoPrazo(recebido, prazo, agora);
 
-  it("fimDoPrazo é a meia-noite UTC do dia seguinte ao guardado", () => {
-    expect(fimDoPrazo(prazo)?.toISOString()).toBe("2026-10-06T00:00:00.000Z");
-    // em São Paulo isso é o FIM do dia 05 — 21:00 —, e é o eixo do motor:
-    expect(emSaoPaulo(fimDoPrazo(prazo)!)).toBe("2026-10-05");
-    // e o dia guardado é o 05, não o 06:
-    expect(diaDoPrazo(prazo)).toBe("2026-10-05");
-    // ausente ou ilegível não vira data inventada:
+  const progressNew = (now: Date): number => progressoDoPrazo(received, deadline, now);
+
+  it("endOfDeadline is midnight UTC on the day following the save", () => {
+    expect(fimDoPrazo(deadline)?.toISOString()).toBe("2026-10-06T00:00:00.000Z");
+
+    expect(inArePaulo(fimDoPrazo(deadline)!)).toBe("2026-10-05");
+
+    expect(diaDoPrazo(deadline)).toBe("2026-10-05");
+
     expect(fimDoPrazo(null)).toBeNull();
     expect(fimDoPrazo(undefined)).toBeNull();
     expect(fimDoPrazo("não-é-data")).toBeNull();
     expect(fimDoPrazo("2026-13-45T00:00:00.000Z")).toBeNull();
   });
 
-  it("a barra não fecha 100% na VÉSPERA do prazo", () => {
-    // 04/10 21:00 em São Paulo = 05/10 00:00Z: a meia-noite UTC do dia do prazo.
+  it("the bar does not close 100% on the EVE of the deadline", () => {
+
     const vespera = new Date("2026-10-05T00:00:00.000Z");
-    expect(emSaoPaulo(vespera)).toBe("2026-10-04");
-    expect(progressoAntigo(vespera)).toBe(1); // o defeito: barra cheia na véspera
-    expect(progressoNovo(vespera)).toBeLessThan(1);
-    expect(progressoNovo(vespera)).toBeGreaterThan(0.9);
+    expect(inArePaulo(vespera)).toBe("2026-10-04");
+    expect(progressOld(vespera)).toBe(1);
+    expect(progressNew(vespera)).toBeLessThan(1);
+    expect(progressNew(vespera)).toBeGreaterThan(0.9);
   });
 
-  it("a barra fecha no fim do dia do prazo", () => {
-    const fimDoDia = new Date("2026-10-06T00:00:00.000Z"); // 05/10 21:00 em São Paulo
-    expect(emSaoPaulo(fimDoDia)).toBe("2026-10-05");
-    expect(progressoNovo(fimDoDia)).toBe(1);
-    // e um minuto antes ainda não fechou
-    expect(progressoNovo(new Date(fimDoDia.getTime() - 60_000))).toBeLessThan(1);
+  it("the bar closes at the end of the deadline day", () => {
+    const endDoDay = new Date("2026-10-06T00:00:00.000Z");
+    expect(inArePaulo(endDoDay)).toBe("2026-10-05");
+    expect(progressNew(endDoDay)).toBe(1);
+
+    expect(progressNew(new Date(endDoDay.getTime() - 60_000))).toBeLessThan(1);
   });
 
-  it("a contagem em dias é a MESMA que o resto do módulo usa", () => {
-    const manhaDoPrazo = new Date("2026-10-05T12:00:00.000Z"); // 09:00 do dia do prazo
-    const cópiaAdminAntiga = Math.floor(
-      (new Date(prazo).getTime() - manhaDoPrazo.getTime()) / DIA_MS,
+  it("the count in days is the SAME as the rest of the module uses", () => {
+    const morningDeadline = new Date("2026-10-05T12:00:00.000Z");
+    const cPiaAdminOld = Math.floor(
+      (new Date(deadline).getTime() - morningDeadline.getTime()) / DAY_MS,
     );
-    expect(cópiaAdminAntiga).toBe(-1); // o defeito: "1d em atraso" com o prazo vencendo HOJE
-    expect(diasAtePrazo(prazo, manhaDoPrazo)).toBe(0); // "vence hoje"
-    expect(computeRiskLevel(prazo, recebido, manhaDoPrazo)).toBe("at_risk");
-    expect(computeSlaBucket(prazo, recebido, manhaDoPrazo)).toBe("critical");
+    expect(cPiaAdminOld).toBe(-1);
+    expect(diasAtePrazo(deadline, morningDeadline)).toBe(0);
+    expect(computeRiskLevel(deadline, received, morningDeadline)).toBe("at_risk");
+    expect(computeSlaBucket(deadline, received, morningDeadline)).toBe("critical");
   });
 
-  it("na véspera à noite o módulo diz 'vence hoje' — é o eixo UTC, e é de propósito", () => {
-    const vesperaNoite = new Date("2026-10-05T01:00:00.000Z");
-    expect(emSaoPaulo(vesperaNoite)).toBe("2026-10-04");
-    const cópiaAdminAntiga = Math.floor(
-      (new Date(prazo).getTime() - vesperaNoite.getTime()) / DIA_MS,
+  it("the night before the module says 'win today' — it's the UTC axis, and it's on purpose", () => {
+    const vesperaNight = new Date("2026-10-05T01:00:00.000Z");
+    expect(inArePaulo(vesperaNight)).toBe("2026-10-04");
+    const cPiaAdminOld = Math.floor(
+      (new Date(deadline).getTime() - vesperaNight.getTime()) / DAY_MS,
     );
-    expect(cópiaAdminAntiga).toBe(-1); // o defeito: "1d em atraso" na véspera
-    expect(diasAtePrazo(prazo, vesperaNoite)).toBe(0);
+    expect(cPiaAdminOld).toBe(-1);
+    expect(diasAtePrazo(deadline, vesperaNight)).toBe(0);
   });
 
-  it("as DUAS cópias usam a mesma régua — a divergência de 92 horas não volta", () => {
-    for (const arquivo of [
+  it("BOTH copies use the same ruler — the 92-hour divergence does not return", () => {
+    for (const file of [
       "app/app/lgpd/requests/[id]/SlaTimeline.tsx",
       "app/admin/(protected)/lgpd/requests/[id]/_client.tsx",
     ]) {
-      const fonte = codigoSemComentario(arquivo);
-      expect(fonte, `${arquivo} deixou de usar diasAtePrazo`).toContain("diasAtePrazo(");
-      expect(fonte, `${arquivo} deixou de usar progressoDoPrazo`).toContain("progressoDoPrazo(");
+      const source = codeWithoutComment(file);
+      expect(source, `${file} deixou de usar diasAtePrazo`).toContain("diasAtePrazo(");
+      expect(source, `${file} deixou de usar progressoDoPrazo`).toContain("progressoDoPrazo(");
       expect(
-        /differenceInDays\(\s*due/.test(fonte) || /msUntilDue/.test(fonte),
-        `${arquivo} voltou a medir o prazo a partir de due_at em vez do helper`,
+        /differenceInDays\(\s*due/.test(source) || /msUntilDue/.test(source),
+        `${file} voltou a medir o prazo a partir de due_at em vez do helper`,
       ).toBe(false);
     }
   });
 
-  it("o último marco dá o prazo por passado junto com o selo — e não desde as 21h da véspera", () => {
-    // `milestoneStatus` comparava `isBefore(dueAt, now)`: `dueAt` é o INÍCIO do dia
-    // guardado, então o predicado antigo já era verdadeiro às 21h da VÉSPERA.
-    const antes = new Date("2026-10-05T12:00:00.000Z"); // 09:00 do dia do prazo
-    const depois = new Date("2026-10-06T01:00:00.000Z"); // 22:00 do dia do prazo
-    const vespera = new Date("2026-10-05T01:00:00.000Z"); // 22:00 da VÉSPERA
-    // na véspera, o predicado antigo já dava o prazo por passado; o novo, não
-    expect(new Date(prazo).getTime() < vespera.getTime()).toBe(true);
-    expect(diasDeAtraso(prazo, vespera)).toBe(0);
-    expect(diasDeAtraso(prazo, antes)).toBe(0);
-    expect(diasDeAtraso(prazo, depois)).toBe(1);
-    expect(new Date(prazo).getTime() < depois.getTime()).toBe(true); // o predicado antigo
+  it("the last milestone gives the deadline as passed along with the seal — and not since 9pm the day before", () => {
+
+
+    const before = new Date("2026-10-05T12:00:00.000Z");
+    const after = new Date("2026-10-06T01:00:00.000Z");
+    const vespera = new Date("2026-10-05T01:00:00.000Z");
+
+    expect(new Date(deadline).getTime() < vespera.getTime()).toBe(true);
+    expect(diasDeAtraso(deadline, vespera)).toBe(0);
+    expect(diasDeAtraso(deadline, before)).toBe(0);
+    expect(diasDeAtraso(deadline, after)).toBe(1);
+    expect(new Date(deadline).getTime() < after.getTime()).toBe(true);
   });
 });
 
-describe("a janela de 5 dias do painel conta até o FIM do dia do prazo", () => {
-  const agora = new Date("2026-10-03T12:00:00.000Z"); // 03/10 09:00 em São Paulo
+describe("the panel's 5-day window counts until the END of the deadline day", () => {
+  const now = new Date("2026-10-03T12:00:00.000Z");
 
-  it("corteDaJanela anda um dia para trás, e é exatamente a diferença do fim do dia", () => {
-    // A propriedade, e não o número: o corte de N dias é o corte ingênuo
-    // (`agora + N dias`) menos a distância entre o início e o fim do dia guardado.
-    const ingênuo = new Date(agora.getTime() + 5 * DIA_MS);
-    const corte = corteDaJanela(agora, 5);
-    const distanciaDoDia =
-      fimDoPrazo(guardado("2026-10-05"))!.getTime() - guardado("2026-10-05").getTime();
-    expect(ingênuo.getTime() - corte.getTime()).toBe(distanciaDoDia);
-    expect(distanciaDoDia).toBe(DIA_MS);
+  it("corteDaJanela goes back a day, and it's exactly the difference at the end of the day", () => {
+
+
+    const ingNuo = new Date(now.getTime() + 5 * DAY_MS);
+    const cut = corteDaJanela(now, 5);
+    const distanciaDoDay =
+      fimDoPrazo(stored("2026-10-05"))!.getTime() - stored("2026-10-05").getTime();
+    expect(ingNuo.getTime() - cut.getTime()).toBe(distanciaDoDay);
+    expect(distanciaDoDay).toBe(DAY_MS);
   });
 
-  it("quem expira em 5 dias e meio NÃO entra na janela de 5 dias", () => {
-    // O caso que a consulta antiga (`due_at < agora + 5 dias`) deixava passar:
-    // dia guardado 08/10, que expira em 08/10 21:00 = 132 h depois das 09:00 de 03/10.
-    const diaDoPrazo = guardado("2026-10-08");
-    const expiraEmHoras = (fimDoPrazo(diaDoPrazo)!.getTime() - agora.getTime()) / 3_600_000;
-    expect(expiraEmHoras).toBeGreaterThan(120);
-    // a consulta ingênua incluía:
-    expect(diaDoPrazo.getTime() < agora.getTime() + 5 * DIA_MS).toBe(true);
-    // a nova, não:
-    expect(diaDoPrazo.getTime() <= corteDaJanela(agora, 5).getTime()).toBe(false);
+  it("those who expire in 5 and a half days DO NOT enter the 5 day window", () => {
+
+
+    const dayDeadline = stored("2026-10-08");
+    const expiresInHours = (fimDoPrazo(dayDeadline)!.getTime() - now.getTime()) / 3_600_000;
+    expect(expiresInHours).toBeGreaterThan(120);
+
+    expect(dayDeadline.getTime() < now.getTime() + 5 * DAY_MS).toBe(true);
+
+    expect(dayDeadline.getTime() <= corteDaJanela(now, 5).getTime()).toBe(false);
   });
 
-  it("quem expira em 4 dias e meio ENTRA — a janela não encolheu", () => {
-    // dia guardado 07/10, que expira em 07/10 21:00 = 108 h depois de 03/10 09:00.
-    const diaDoPrazo = guardado("2026-10-07");
-    const expiraEmHoras = (fimDoPrazo(diaDoPrazo)!.getTime() - agora.getTime()) / 3_600_000;
-    expect(expiraEmHoras).toBeLessThanOrEqual(120);
-    expect(diaDoPrazo.getTime() <= corteDaJanela(agora, 5).getTime()).toBe(true);
+  it("whoever expires in 4 and a half days ENTER — the window has not shrunk", () => {
+
+    const dayDeadline = stored("2026-10-07");
+    const expiresInHours = (fimDoPrazo(dayDeadline)!.getTime() - now.getTime()) / 3_600_000;
+    expect(expiresInHours).toBeLessThanOrEqual(120);
+    expect(dayDeadline.getTime() <= corteDaJanela(now, 5).getTime()).toBe(true);
   });
 
-  it("a janela de 0 dias conta só quem já expirou (o corte é agora menos o dia guardado)", () => {
-    expect(corteDaJanela(agora, 0).getTime()).toBe(agora.getTime() - DIA_MS);
+  it("the 0 day window only counts those who have already expired (the cutoff is now minus the day saved)", () => {
+    expect(corteDaJanela(now, 0).getTime()).toBe(now.getTime() - DAY_MS);
   });
 });
 
-describe("o alerta 'vencida' do painel vira junto com o selo", () => {
-  const recebido = "2026-09-14T12:00:00.000Z";
-  const prazo = computeDueAt(new Date(recebido), 15); // 2026-10-05T00:00:00Z
-  const prazoIso = prazo.toISOString();
-  const t = (texto: string) => texto;
+describe("the 'expired' alert on the panel turns along with the seal", () => {
+  const received = "2026-09-14T12:00:00.000Z";
+  const deadline = computeDueAt(new Date(received), 15);
+  const deadlineIso = deadline.toISOString();
+  const t = (text: string) => text;
 
-  /** `isOverdue` como a rota comparava: o instante contra o início do dia. */
-  const vencidaAntiga = (agora: Date) => prazo.getTime() < agora.getTime();
-  const vencidaNova = (agora: Date) => diasDeAtraso(prazoIso, agora) > 0;
 
-  it("não diz 'vencida' na véspera do prazo", () => {
-    const vespera = new Date("2026-10-05T01:00:00.000Z"); // 04/10 22:00 em São Paulo
-    expect(emSaoPaulo(vespera)).toBe("2026-10-04");
-    expect(vencidaAntiga(vespera)).toBe(true); // o defeito
-    expect(vencidaNova(vespera)).toBe(false);
+  const expiredOld = (now: Date) => deadline.getTime() < now.getTime();
+  const expiredNew = (now: Date) => diasDeAtraso(deadlineIso, now) > 0;
+
+  it("does not say 'due' the day before the deadline", () => {
+    const vespera = new Date("2026-10-05T01:00:00.000Z");
+    expect(inArePaulo(vespera)).toBe("2026-10-04");
+    expect(expiredOld(vespera)).toBe(true);
+    expect(expiredNew(vespera)).toBe(false);
   });
 
-  it("a divergência é o dia inteiro do prazo, minuto a minuto", () => {
-    let primeiro: Date | null = null;
-    let ultimo: Date | null = null;
-    const de = new Date(prazo.getTime() - 3 * DIA_MS).getTime();
-    const ate = new Date(prazo.getTime() + 3 * DIA_MS).getTime();
-    for (let ms = de; ms <= ate; ms += 60_000) {
-      const instante = new Date(ms);
-      if (vencidaAntiga(instante) && !vencidaNova(instante)) {
-        if (!primeiro) primeiro = instante;
-        ultimo = instante;
+  it("the divergence is the entire day of the deadline, minute by minute", () => {
+    let first: Date | null = null;
+    let last: Date | null = null;
+    const ofValue = new Date(deadline.getTime() - 3 * DAY_MS).getTime();
+    const until = new Date(deadline.getTime() + 3 * DAY_MS).getTime();
+    for (let ms = ofValue; ms <= until; ms += 60_000) {
+      const instant = new Date(ms);
+      if (expiredOld(instant) && !expiredNew(instant)) {
+        if (!first) first = instant;
+        last = instant;
       }
     }
-    expect(emSaoPauloComHora(primeiro!)).toBe("2026-10-04 21:01");
-    expect(emSaoPauloComHora(ultimo!)).toBe("2026-10-05 20:59");
+    expect(inArePauloWithHour(first!)).toBe("2026-10-04 21:01");
+    expect(inArePauloWithHour(last!)).toBe("2026-10-05 20:59");
   });
 
-  it("as três superfícies viram no mesmo instante", () => {
-    const fim = fimDoPrazo(prazo)!;
-    expect(vencidaNova(fim)).toBe(true);
-    expect(diasDeAtraso(prazoIso, fim)).toBe(1);
-    expect(computeRiskLevel(prazoIso, recebido, fim)).toBe("expired");
-    expect(computeSlaBucket(prazoIso, recebido, fim)).toBe("overdue");
-    expect(distanciaDoPrazo(prazoIso, t, fim).label).toBe("overdue today");
+  it("the three surfaces turn at the same instant", () => {
+    const end = fimDoPrazo(deadline)!;
+    expect(expiredNew(end)).toBe(true);
+    expect(diasDeAtraso(deadlineIso, end)).toBe(1);
+    expect(computeRiskLevel(deadlineIso, received, end)).toBe("expired");
+    expect(computeSlaBucket(deadlineIso, received, end)).toBe("overdue");
+    expect(distanciaDoPrazo(deadlineIso, t, end).label).toBe("overdue today");
   });
 
-  it("a rota filtra `due_at` só pelo corte da janela, e não lê o instante dele", () => {
-    const fonte = codigoSemComentario("app/api/v1/admin/dashboard/kpis/route.ts");
-    const filtros = fonte.match(/\.(?:lt|lte|gt|gte|eq)\(\s*"due_at"[^)]*\)/g) ?? [];
-    expect(filtros).toEqual(['.lte("due_at", corteDeRisco)', '.lte("due_at", corteDeRisco)']);
-    expect(fonte).toMatch(/const corteDeRisco = corteDaJanela\(/);
-    expect(fonte).not.toMatch(/(?:Date\.parse|new Date)\(\s*row\.due_at/);
+  it("the route filters `due_at` only by the window cut, and does not read its instant", () => {
+    const source = codeWithoutComment("app/api/v1/admin/dashboard/kpis/route.ts");
+    const filters = source.match(/\.(?:lt|lte|gt|gte|eq)\(\s*"due_at"[^)]*\)/g) ?? [];
+    expect(filters).toEqual(['.lte("due_at", corteDeRisco)', '.lte("due_at", corteDeRisco)']);
+    expect(source).toMatch(/const corteDeRisco = corteDaJanela\(/);
+    expect(source).not.toMatch(/(?:Date\.parse|new Date)\(\s*row\.due_at/);
   });
 
-  it("o texto do alerta carrega o DIA guardado, e não o fuso do processo", () => {
-    expect(prazoEmBr(prazoIso)).toBe("05/10/2026");
-    const dependenteDoFuso = new Intl.DateTimeFormat("pt-BR", {
+  it("the alert text carries the saved DIA, not the process zone", () => {
+    expect(prazoEmBr(deadlineIso)).toBe("05/10/2026");
+    const dependentTimezone = new Intl.DateTimeFormat("pt-BR", {
       timeZone: "America/Sao_Paulo",
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
-    }).format(prazo);
-    expect(dependenteDoFuso).toBe("04/10/2026"); // o defeito, medido
+    }).format(deadline);
+    expect(dependentTimezone).toBe("04/10/2026");
   });
 });
 
-/** Raízes onde `due_at` pode aparecer; o resto do produto não tem SLA de LGPD. */
+
 const AREAS = [
   "lib/lgpd",
   "lib/mcp/tools",
@@ -638,31 +638,31 @@ const AREAS = [
   "app/api/v1/cron",
   "app/api/v1/webhooks",
   "components/admin",
-  // `scripts/` (as seeds do e2e) fica DE PROPÓSITO de fora: o #2100 mediu que
-  // o `due_at` delas é um instante real e não a meia-noite UTC do dia —
-  // comportamento aceito para semente que nenhuma instalação roda.
+
+
+
 ];
 
-function arquivosDaArea(raiz: string): string[] {
+function filesOfArea(root: string): string[] {
   const out: string[] = [];
   const visitar = (dir: string): void => {
-    let entradas: Dirent[];
+    let entries: Dirent[];
     try {
-      entradas = readdirSync(dir, { withFileTypes: true });
+      entries = readdirSync(dir, { withFileTypes: true });
     } catch {
       return;
     }
-    for (const entrada of entradas) {
-      const caminho = join(dir, entrada.name);
-      if (entrada.isDirectory()) {
-        visitar(caminho);
-      } else if (/\.tsx?$/.test(entrada.name)) {
-        out.push(relative(raiz, caminho).replaceAll(sep, "/"));
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        visitar(path);
+      } else if (/\.tsx?$/.test(entry.name)) {
+        out.push(relative(root, path).replaceAll(sep, "/"));
       }
     }
   };
   for (const area of AREAS) {
-    const dir = join(raiz, area);
+    const dir = join(root, area);
     try {
       if (!statSync(dir).isDirectory()) continue;
     } catch {
@@ -673,25 +673,25 @@ function arquivosDaArea(raiz: string): string[] {
   return out;
 }
 
-function leDueAt(arquivo: string): string[] {
-  return readFileSync(join(RAIZ, arquivo), "utf8")
+function readsDueAt(file: string): string[] {
+  return readFileSync(join(ROOT, file), "utf8")
     .split(/\r?\n/)
-    .map((linha, i) => ({ linha: i + 1, texto: linha }))
-    // Palavra inteira: `task_reminder_due_at` (9038) é o prazo da TAREFA que
-    // motivou um lembrete, não o prazo legal do titular, e o casamento por
-    // substring o puxava para cá. Nenhum outro identificador cola letra em
-    // `due_at` nas AREAS — a varredura continua achando os mesmos consumidores.
+    .map((row, i) => ({ linha: i + 1, texto: row }))
+
+
+
+
     .filter((l) => /\bdue_at\b/.test(l.texto))
     .map((l) => `${l.linha}: ${l.texto.trim()}`);
 }
 
-function codigoSemComentario(arquivo: string): string {
-  return readFileSync(join(RAIZ, arquivo), "utf8")
+function codeWithoutComment(file: string): string {
+  return readFileSync(join(ROOT, file), "utf8")
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .replace(/(^|[^:])\/\/[^\n]*/g, "$1 ");
 }
 
-const LEEM_PELO_HELPER: readonly string[] = [
+const READ_BY_HELPER: readonly string[] = [
   "lib/lgpd/sla.ts",
   "lib/lgpd/sla-alarm.ts",
   "lib/lgpd/balde-de-sla.ts",
@@ -708,7 +708,7 @@ const LEEM_PELO_HELPER: readonly string[] = [
   "app/api/v1/admin/dashboard/kpis/route.ts",
 ];
 
-const REPASSA_O_VALOR: readonly string[] = [
+const FORWARDS_VALUE: readonly string[] = [
   "lib/lgpd/types.ts",
   "lib/database.types.ts",
   "lib/mcp/tools/privacidade.ts",
@@ -723,9 +723,9 @@ const REPASSA_O_VALOR: readonly string[] = [
   "app/api/v1/cron/lgpd-sla-watcher/route.ts",
 ];
 
-const DIVIDA_CONGELADA: ReadonlyArray<{ arquivo: string; motivo: string }> = [];
+const DEBT_FROZEN: ReadonlyArray<{ arquivo: string; motivo: string }> = [];
 
-const MODULOS_QUE_LEEM_O_DIA = [
+const MODULES_THAT_READ_DAY = [
   "@/lib/lgpd/sla",
   "@/lib/lgpd/balde-de-sla",
   "@/lib/lgpd/contagem-do-prazo",
@@ -734,78 +734,78 @@ const MODULOS_QUE_LEEM_O_DIA = [
   "./contagem-do-prazo",
 ];
 
-function importaLeitorDeDia(fonte: string): boolean {
-  return MODULOS_QUE_LEEM_O_DIA.some((modulo) =>
-    new RegExp(`from\\s+"${modulo.replace(/[./]/g, "\\$&")}"`).test(fonte),
+function mattersReaderOfDay(source: string): boolean {
+  return MODULES_THAT_READ_DAY.some((module) =>
+    new RegExp(`from\\s+"${module.replace(/[./]/g, "\\$&")}"`).test(source),
   );
 }
 
-describe("nenhum consumidor de due_at nasce fora da lista", () => {
-  const conhecidos = new Set([
-    ...LEEM_PELO_HELPER,
-    ...REPASSA_O_VALOR,
-    ...DIVIDA_CONGELADA.map((d) => d.arquivo),
+describe("no consumer of due_at is born outside the list", () => {
+  const known = new Set([
+    ...READ_BY_HELPER,
+    ...FORWARDS_VALUE,
+    ...DEBT_FROZEN.map((d) => d.arquivo),
   ]);
 
-  const descobertos = arquivosDaArea(RAIZ)
+  const uncovered = filesOfArea(ROOT)
     .filter((f) => !f.endsWith(".test.ts") && !f.endsWith(".test.tsx"))
-    .filter((f) => leDueAt(f).length > 0)
-    .filter((f) => !conhecidos.has(f));
+    .filter((f) => readsDueAt(f).length > 0)
+    .filter((f) => !known.has(f));
 
-  it("a varredura acha os consumidores que a lista declara (a lista não é decorativa)", () => {
-    // Se a lista mencionasse um arquivo que não existe, ela pararia de valer
-    // como lista — e é a forma mais barata de um gate de varredura envelhecer.
-    for (const arquivo of DIVIDA_CONGELADA) {
-      expect(arquivo.motivo.trim().length).toBeGreaterThan(0);
-      expect(readFileSync(join(RAIZ, arquivo.arquivo), "utf8")).toContain("due_at");
+  it("the scan finds the consumers that the list declares (the list is not decorative)", () => {
+
+
+    for (const file of DEBT_FROZEN) {
+      expect(file.motivo.trim().length).toBeGreaterThan(0);
+      expect(readFileSync(join(ROOT, file.arquivo), "utf8")).toContain("due_at");
     }
-    for (const arquivo of [...LEEM_PELO_HELPER, ...REPASSA_O_VALOR]) {
-      expect(readFileSync(join(RAIZ, arquivo), "utf8")).toContain("due_at");
+    for (const file of [...READ_BY_HELPER, ...FORWARDS_VALUE]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).toContain("due_at");
     }
   });
 
-  it("toda raiz de AREAS existe — a varredura não pode olhar para uma pasta que não existe", () => {
-    const raizInexistente = AREAS.filter((area) => {
+  it("every AREAS root exists — the scan cannot look at a folder that does not exist", () => {
+    const rootNonexistent = AREAS.filter((area) => {
       try {
-        return !statSync(join(RAIZ, area)).isDirectory();
+        return !statSync(join(ROOT, area)).isDirectory();
       } catch {
         return true;
       }
     });
-    expect(raizInexistente).toEqual([]);
+    expect(rootNonexistent).toEqual([]);
   });
 
-  it("um arquivo está em UMA lista só — as três são partição, não camadas", () => {
-    const donos = new Map<string, string[]>();
-    const registrar = (arquivo: string, lista: string) => {
-      donos.set(arquivo, [...(donos.get(arquivo) ?? []), lista]);
+  it("a file is in ONE list — all three are partitions, not layers", () => {
+    const owners = new Map<string, string[]>();
+    const record = (file: string, list: string) => {
+      owners.set(file, [...(owners.get(file) ?? []), list]);
     };
-    for (const a of LEEM_PELO_HELPER) registrar(a, "LEEM_PELO_HELPER");
-    for (const a of REPASSA_O_VALOR) registrar(a, "REPASSA_O_VALOR");
-    for (const { arquivo } of DIVIDA_CONGELADA) registrar(arquivo, "DIVIDA_CONGELADA");
-    const duplicados = [...donos.entries()]
-      .filter(([, listas]) => listas.length > 1)
-      .map(([arquivo, listas]) => `${arquivo} → ${listas.join(" + ")}`);
-    expect(duplicados).toEqual([]);
+    for (const a of READ_BY_HELPER) record(a, "LEEM_PELO_HELPER");
+    for (const a of FORWARDS_VALUE) record(a, "REPASSA_O_VALOR");
+    for (const { arquivo: file } of DEBT_FROZEN) record(file, "DIVIDA_CONGELADA");
+    const duplicates = [...owners.entries()]
+      .filter(([, lists]) => lists.length > 1)
+      .map(([file, lists]) => `${file} → ${lists.join(" + ")}`);
+    expect(duplicates).toEqual([]);
   });
 
-  it("todo arquivo que lê due_at está na lista, com motivo escrito quando é dívida", () => {
-    expect(descobertos.map((f) => `${f} → ${leDueAt(f).join(" | ")}`)).toEqual([]);
+  it("every file that reads due_at is in the list, with reason written when it is due", () => {
+    expect(uncovered.map((f) => `${f} → ${readsDueAt(f).join(" | ")}`)).toEqual([]);
   });
 
-  it("quem entra em LEEM_PELO_HELPER IMPORTa um leitor de dia de verdade (dente do gate)", () => {
-    for (const arquivo of LEEM_PELO_HELPER) {
-      if (arquivo === "lib/lgpd/sla.ts") continue;
-      const fonte = readFileSync(join(RAIZ, arquivo), "utf8");
+  it("whoever enters LEEM_PELO_HELPER IMPORTS a real day reader (gate tooth)", () => {
+    for (const file of READ_BY_HELPER) {
+      if (file === "lib/lgpd/sla.ts") continue;
+      const source = readFileSync(join(ROOT, file), "utf8");
       expect(
-        importaLeitorDeDia(fonte),
-        `${arquivo} entrou na lista de quem lê pelo helper e não importa nenhum leitor de dia: ` +
+        mattersReaderOfDay(source),
+        `${file} entrou na lista de quem lê pelo helper e não importa nenhum leitor de dia: ` +
           "ou ele lê o dia civil por outro caminho (declare por que), ou a lista mentiu.",
       ).toBe(true);
     }
   });
 
-  it("nenhum consumidor corrigido volta a formatar ou comparar due_at em ms (sabotagem)", () => {
+  it("no fixed consumer returns to format or compare due_at in ms (sabotage)", () => {
     const armadilhas: Array<[string, RegExp, string]> = [
       [
         "lib/lgpd/sla-alarm.ts",
@@ -868,9 +868,9 @@ describe("nenhum consumidor de due_at nasce fora da lista", () => {
         "a data do alerta voltou a ser formatada no fuso do PROCESSO: um servidor em UTC e uma máquina em São Paulo imprimem dias diferentes para o mesmo `due_at`. Use `prazoEmBr`.",
       ],
     ];
-    for (const [arquivo, padrao, porque] of armadilhas) {
-      const fonte = codigoSemComentario(arquivo);
-      expect(padrao.test(fonte), `${arquivo}: ${porque}`).toBe(false);
+    for (const [file, pattern, why] of armadilhas) {
+      const source = codeWithoutComment(file);
+      expect(pattern.test(source), `${file}: ${why}`).toBe(false);
     }
   });
 });

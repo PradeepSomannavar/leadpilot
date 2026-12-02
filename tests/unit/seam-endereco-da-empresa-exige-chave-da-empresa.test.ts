@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-// A decifragem não é o assunto: uma linha de credencial devolvida pelo banco
-// vira esta chave. O que está sob teste é o que o seam faz com a ORIGEM dela.
+
+
 vi.mock("@/lib/crypto/aes_gcm", () => ({
   byteaToBuffer: () => Buffer.from(""),
   decryptKey: () => "chave-da-empresa",
@@ -17,24 +17,24 @@ import {
 } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const ENDERECO_DA_EMPRESA = "https://gateway.da-empresa.exemplo/v1";
+const ADDRESS_OF_COMPANY = "https://gateway.da-empresa.exemplo/v1";
 
-interface Consulta {
+interface Query {
   sql: string;
   params: unknown[];
 }
 
-function poolFalso(opts: {
+function poolFalse(opts: {
   baseUrl: string | null;
   credentialId?: string | null;
-  /** A organização tem credencial ativa e validada do provedor do ponto? */
+
   empresaTemCredencial: boolean;
-  /** O INSERT do aviso na Central falha (banco recusou, tabela ausente…). */
+
   avisoFalha?: boolean;
 }) {
-  const consultas: Consulta[] = [];
+  const queries: Query[] = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
-    consultas.push({ sql, params });
+    queries.push({ sql, params });
     if (sql.includes("settings->'llm'")) {
       return {
         rows: [
@@ -79,14 +79,14 @@ function poolFalso(opts: {
     }
     return { rows: [] };
   });
-  return { pool: { query } as never, consultas };
+  return { pool: { query } as never, consultas: queries };
 }
 
-/** Registry que registra os TRÊS argumentos da fábrica — a base_url é o terceiro. */
+
 function registrySpiao() {
-  const chamadas: Array<{ provider: string; apiKey: string; modelId: string; baseUrl: string | undefined }> = [];
-  const fabrica = (provider: string) => (apiKey: string, modelId: string, baseUrl?: string) => {
-    chamadas.push({ provider, apiKey, modelId, baseUrl });
+  const calls: Array<{ provider: string; apiKey: string; modelId: string; baseUrl: string | undefined }> = [];
+  const factory = (provider: string) => (apiKey: string, modelId: string, baseUrl?: string) => {
+    calls.push({ provider, apiKey, modelId, baseUrl });
     return {
       specificationVersion: "v3",
       provider,
@@ -103,141 +103,141 @@ function registrySpiao() {
     } as never;
   };
   return {
-    chamadas,
-    registry: { anthropic: fabrica("anthropic"), openai: fabrica("openai"), openrouter: fabrica("openrouter") },
+    chamadas: calls,
+    registry: { anthropic: factory("anthropic"), openai: factory("openai"), openrouter: factory("openrouter") },
   };
 }
 
-/** A instalação TEM a chave da OpenRouter no `.env` em todos os casos. */
+
 const cfg = {
   anthropicApiKey: "chave-anthropic-da-instalacao",
   openrouterApiKey: "chave-openrouter-da-instalacao",
   cacheTtl: "1h" as const,
 };
 
-const DEPOIS_DO_PRAZO = new Date("2026-11-01T00:00:00.000Z");
-const ANTES_DO_PRAZO = new Date("2026-09-20T00:00:00.000Z");
+const AFTER_DEADLINE = new Date("2026-11-01T00:00:00.000Z");
+const BEFORE_DEADLINE = new Date("2026-09-20T00:00:00.000Z");
 
-async function chamar(opts: Parameters<typeof poolFalso>[0] & { agora?: Date }) {
-  const { pool, consultas } = poolFalso(opts);
-  const { registry, chamadas } = registrySpiao();
-  const execucao = runModelCall(
+async function call(opts: Parameters<typeof poolFalse>[0] & { agora?: Date }) {
+  const { pool, consultas: queries } = poolFalse(opts);
+  const { registry, chamadas: calls } = registrySpiao();
+  const execution = runModelCall(
     pool,
     cfg,
     { tenantId: ORG, purpose: "stage_classifier", messages: [{ role: "user", content: "oi" }] },
-    { registry, agora: opts.agora ?? DEPOIS_DO_PRAZO },
+    { registry, agora: opts.agora ?? AFTER_DEADLINE },
   );
-  return { execucao, consultas, chamadas };
+  return { execucao: execution, consultas: queries, chamadas: calls };
 }
 
-const avisosNaCentral = (consultas: Consulta[]) =>
-  consultas.filter((c) => c.sql.includes("insert into agent_inbox_items"));
-const falhasGravadas = (consultas: Consulta[]) =>
-  consultas.filter((c) => c.sql.includes("insert into llm_calls") && c.sql.includes("'erro'"));
+const noticesInCentral = (queries: Query[]) =>
+  queries.filter((c) => c.sql.includes("insert into agent_inbox_items"));
+const failuresGravadas = (queries: Query[]) =>
+  queries.filter((c) => c.sql.includes("insert into llm_calls") && c.sql.includes("'erro'"));
 
-describe("endereço da empresa + chave da INSTALAÇÃO: a chave não sai", () => {
-  it("recusa antes da fábrica, com erro tipado", async () => {
-    const { execucao, chamadas } = await chamar({ baseUrl: ENDERECO_DA_EMPRESA, empresaTemCredencial: false });
+describe("company address + INSTALLATION key: the key does not come out", () => {
+  it("refusal before factory, with typed error", async () => {
+    const { execucao: execution, chamadas: calls } = await call({ baseUrl: ADDRESS_OF_COMPANY, empresaTemCredencial: false });
 
-    await expect(execucao).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
-    // O ponto de verdade: a fábrica NUNCA recebeu a chave da instalação, com
-    // ou sem o endereço.
-    expect(chamadas).toHaveLength(0);
+    await expect(execution).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
+
+
+    expect(calls).toHaveLength(0);
   });
 
-  it("abre aviso na Central com a instrução, e o corpo não vaza a URL inteira", async () => {
-    const { execucao, consultas } = await chamar({
+  it("opens notice in Central with the instruction, and the body does not leak the entire URL", async () => {
+    const { execucao: execution, consultas: queries } = await call({
       baseUrl: "https://usuario:segredo@gateway.da-empresa.exemplo/v1?token=abc123",
       empresaTemCredencial: false,
     });
-    await execucao.catch(() => undefined);
+    await execution.catch(() => undefined);
 
-    const avisos = avisosNaCentral(consultas);
-    expect(avisos).toHaveLength(1);
-    const [org, titulo, corpo] = avisos[0]!.params as [string, string, string];
+    const notices = noticesInCentral(queries);
+    expect(notices).toHaveLength(1);
+    const [org, titulo, body] = notices[0]!.params as [string, string, string];
     expect(org).toBe(ORG);
     expect(titulo).toBe(TITULO_ENDERECO_SEM_CHAVE_DA_EMPRESA);
-    expect(avisos[0]!.sql).toContain("'critical'");
-    // A dedup: uma rajada de conversas não pode virar uma rajada de avisos.
-    expect(avisos[0]!.sql).toContain("not exists");
-    expect(corpo).toContain("add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider.");
-    expect(corpo).toContain("add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider.");
-    expect(corpo).toContain("gateway.da-empresa.exemplo");
-    // Quem lê a Central é a equipe inteira: usuário, senha e token da URL não
-    // podem ir parar ali.
-    expect(corpo).not.toContain("segredo");
-    expect(corpo).not.toContain("abc123");
+    expect(notices[0]!.sql).toContain("'critical'");
+
+    expect(notices[0]!.sql).toContain("not exists");
+    expect(body).toContain("add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider.");
+    expect(body).toContain("add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider.");
+    expect(body).toContain("gateway.da-empresa.exemplo");
+
+
+    expect(body).not.toContain("segredo");
+    expect(body).not.toContain("abc123");
   });
 
-  it("grava a recusa em llm_calls com código próprio, para a tela de Execuções explicar", async () => {
-    const { execucao, consultas } = await chamar({ baseUrl: ENDERECO_DA_EMPRESA, empresaTemCredencial: false });
-    await execucao.catch(() => undefined);
+  it("records the refusal in llm_calls with its own code, for the Executions screen to explain", async () => {
+    const { execucao: execution, consultas: queries } = await call({ baseUrl: ADDRESS_OF_COMPANY, empresaTemCredencial: false });
+    await execution.catch(() => undefined);
 
-    const falhas = falhasGravadas(consultas);
-    expect(falhas).toHaveLength(1);
-    expect(falhas[0]!.params).toContain("endereco_exige_chave_da_empresa");
+    const failures = failuresGravadas(queries);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]!.params).toContain("endereco_exige_chave_da_empresa");
     expect(normalizarErro(new LlmEnderecoExigeChaveDaEmpresaError()).error_code).toBe(
       "endereco_exige_chave_da_empresa",
     );
   });
 
-  it("a credencial ESCOLHIDA no ponto, se revogada, também cai na chave da instalação — e é recusada", async () => {
-    // O degrau menos óbvio da escada: `credential_id` preenchido, mas a linha
-    // não está mais ativa/validada. O resolvedor não lança — cai no `.env`.
-    const { execucao, chamadas } = await chamar({
-      baseUrl: ENDERECO_DA_EMPRESA,
+  it("the CHOSEN credential at the point, if revoked, also falls under the installation key — and is refused", async () => {
+
+
+    const { execucao: execution, chamadas: calls } = await call({
+      baseUrl: ADDRESS_OF_COMPANY,
       credentialId: "22222222-2222-4222-8222-222222222222",
       empresaTemCredencial: false,
     });
 
-    await expect(execucao).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
-    expect(chamadas).toHaveLength(0);
+    await expect(execution).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
+    expect(calls).toHaveLength(0);
   });
 
-  it("aviso que não abre NÃO destrava a chamada", async () => {
-    const { execucao, chamadas } = await chamar({
-      baseUrl: ENDERECO_DA_EMPRESA,
+  it("warning that does not open DOES NOT unlock the call", async () => {
+    const { execucao: execution, chamadas: calls } = await call({
+      baseUrl: ADDRESS_OF_COMPANY,
       empresaTemCredencial: false,
       avisoFalha: true,
     });
 
-    await expect(execucao).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
-    expect(chamadas).toHaveLength(0);
+    await expect(execution).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
+    expect(calls).toHaveLength(0);
   });
 
-  it("não é veto `terminal`: a fila tenta de novo, e quem corrigir a tempo tem a conversa respondida", () => {
-    // `terminal` faz a fila CANCELAR o job sem retry — só é seguro com a escolta
-    // de handoff que o orçamento tem e esta recusa não tem.
+  it("it is not a veto `terminal`: the queue tries again, and whoever corrects it in time has the conversation answered", () => {
+
+
     expect((new LlmEnderecoExigeChaveDaEmpresaError() as { terminal?: unknown }).terminal).toBeUndefined();
   });
 });
 
-describe("os controles — o que continua funcionando", () => {
-  it("mesmo endereço com a credencial DA EMPRESA: chama normalmente, com o endereço", async () => {
-    const { execucao, chamadas, consultas } = await chamar({
-      baseUrl: ENDERECO_DA_EMPRESA,
+describe("the controls — what keeps working", () => {
+  it("same address with the COMPANY credential: calls normally, with the address", async () => {
+    const { execucao: execution, chamadas: calls, consultas: queries } = await call({
+      baseUrl: ADDRESS_OF_COMPANY,
       empresaTemCredencial: true,
     });
 
-    await expect(execucao).resolves.toBeDefined();
-    expect(chamadas).toEqual([
+    await expect(execution).resolves.toBeDefined();
+    expect(calls).toEqual([
       {
         provider: "openrouter",
         apiKey: "chave-da-empresa",
         modelId: "acme/classificador-1",
-        baseUrl: ENDERECO_DA_EMPRESA,
+        baseUrl: ADDRESS_OF_COMPANY,
       },
     ]);
-    expect(avisosNaCentral(consultas)).toHaveLength(0);
+    expect(noticesInCentral(queries)).toHaveLength(0);
   });
 
-  it("sem endereço próprio, a chave da instalação segue valendo no endpoint padrão", async () => {
-    // A regra é sobre o ENDEREÇO. Uma trava que recusasse toda chave da
-    // instalação derrubaria toda instalação de uma empresa só — o caso comum.
-    const { execucao, chamadas, consultas } = await chamar({ baseUrl: null, empresaTemCredencial: false });
+  it("without your own address, the installation key remains valid on the default endpoint", async () => {
 
-    await expect(execucao).resolves.toBeDefined();
-    expect(chamadas).toEqual([
+
+    const { execucao: execution, chamadas: calls, consultas: queries } = await call({ baseUrl: null, empresaTemCredencial: false });
+
+    await expect(execution).resolves.toBeDefined();
+    expect(calls).toEqual([
       {
         provider: "openrouter",
         apiKey: "chave-openrouter-da-instalacao",
@@ -245,88 +245,88 @@ describe("os controles — o que continua funcionando", () => {
         baseUrl: undefined,
       },
     ]);
-    expect(avisosNaCentral(consultas)).toHaveLength(0);
+    expect(noticesInCentral(queries)).toHaveLength(0);
   });
 });
 
-describe("o degrau do prazo", () => {
-  it("ANTES da data: a chamada SEGUE — ninguém precisa agir para atualizar", async () => {
-    const { execucao, chamadas } = await chamar({
-      baseUrl: ENDERECO_DA_EMPRESA,
+describe("the term step", () => {
+  it("BEFORE the date: the call FOLLOWS — no one needs to act to update", async () => {
+    const { execucao: execution, chamadas: calls } = await call({
+      baseUrl: ADDRESS_OF_COMPANY,
       empresaTemCredencial: false,
-      agora: ANTES_DO_PRAZO,
+      agora: BEFORE_DEADLINE,
     });
 
-    await expect(execucao).resolves.toBeDefined();
-    // E ela sai mesmo — com a chave da instalação, que é o residual declarado
-    // desta janela: o dono escolheu avisar antes de quebrar.
-    expect(chamadas).toHaveLength(1);
-    expect(chamadas[0]!.baseUrl).toBe(ENDERECO_DA_EMPRESA);
+    await expect(execution).resolves.toBeDefined();
+
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.baseUrl).toBe(ADDRESS_OF_COMPANY);
   });
 
-  it("ANTES da data: o aviso na Central traz a DATA ABSOLUTA, não 'em 30 dias'", async () => {
-    const { execucao, consultas } = await chamar({
-      baseUrl: ENDERECO_DA_EMPRESA,
+  it("BEFORE the date: the notice in the Center has the ABSOLUTE DATE, not 'in 30 days'", async () => {
+    const { execucao: execution, consultas: queries } = await call({
+      baseUrl: ADDRESS_OF_COMPANY,
       empresaTemCredencial: false,
-      agora: ANTES_DO_PRAZO,
+      agora: BEFORE_DEADLINE,
     });
-    await execucao;
+    await execution;
 
-    const avisos = avisosNaCentral(consultas);
-    expect(avisos).toHaveLength(1);
-    const [, titulo, corpo] = avisos[0]!.params as [string, string, string];
-    // Título PRÓPRIO: dizer "recusou" seria falso enquanto a chamada segue.
+    const notices = noticesInCentral(queries);
+    expect(notices).toHaveLength(1);
+    const [, titulo, body] = notices[0]!.params as [string, string, string];
+
     expect(titulo).toBe(TITULO_ENDERECO_SEM_CHAVE_PRAZO);
     expect(titulo).toContain(prazoLegivel());
-    expect(corpo).toContain(prazoLegivel());
-    expect(corpo).toContain("The call WENT THROUGH this time, but that has a deadline:");
-    // Quem lê o alerta três semanas depois precisa saber o DIA.
-    expect(corpo, "contagem relativa envelhece na tela").not.toMatch(/em \d+ dias/);
+    expect(body).toContain(prazoLegivel());
+    expect(body).toContain("The call WENT THROUGH this time, but that has a deadline:");
+
+    expect(body, "contagem relativa envelhece na tela").not.toMatch(/em \d+ dias/);
   });
 
-  it("ANTES da data: NÃO grava falha em llm_calls — a chamada não falhou", async () => {
-    const { execucao, consultas } = await chamar({
-      baseUrl: ENDERECO_DA_EMPRESA,
+  it("BEFORE date: DO NOT write failure to llm_calls — call did not fail", async () => {
+    const { execucao: execution, consultas: queries } = await call({
+      baseUrl: ADDRESS_OF_COMPANY,
       empresaTemCredencial: false,
-      agora: ANTES_DO_PRAZO,
+      agora: BEFORE_DEADLINE,
     });
-    await execucao;
+    await execution;
 
-    expect(falhasGravadas(consultas)).toHaveLength(0);
+    expect(failuresGravadas(queries)).toHaveLength(0);
   });
 
-  it("DEPOIS da data: recusa, sem ninguém ter reaberto o assunto", async () => {
-    const { execucao, chamadas } = await chamar({
-      baseUrl: ENDERECO_DA_EMPRESA,
+  it("AFTER the date: refusal, without anyone having reopened the matter", async () => {
+    const { execucao: execution, chamadas: calls } = await call({
+      baseUrl: ADDRESS_OF_COMPANY,
       empresaTemCredencial: false,
-      agora: DEPOIS_DO_PRAZO,
+      agora: AFTER_DEADLINE,
     });
 
-    await expect(execucao).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
-    expect(chamadas).toHaveLength(0);
+    await expect(execution).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
+    expect(calls).toHaveLength(0);
   });
 
-  it("no INSTANTE exato do prazo já recusa — a borda é do lado seguro", async () => {
-    const { execucao } = await chamar({
-      baseUrl: ENDERECO_DA_EMPRESA,
+  it("at the exact INSTANT of the deadline it already refuses — the edge is on the safe side", async () => {
+    const { execucao: execution } = await call({
+      baseUrl: ADDRESS_OF_COMPANY,
       empresaTemCredencial: false,
       agora: new Date(RECUSA_A_PARTIR_DE),
     });
 
-    await expect(execucao).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
+    await expect(execution).rejects.toBeInstanceOf(LlmEnderecoExigeChaveDaEmpresaError);
   });
 
-  it("empresa COM chave própria não é tocada pelo prazo, nos dois lados da data", async () => {
-    for (const agora of [ANTES_DO_PRAZO, DEPOIS_DO_PRAZO]) {
-      const { execucao, chamadas, consultas } = await chamar({
-        baseUrl: ENDERECO_DA_EMPRESA,
+  it("company WITH its own key is not touched by the deadline, on both sides of the date", async () => {
+    for (const now of [BEFORE_DEADLINE, AFTER_DEADLINE]) {
+      const { execucao: execution, chamadas: calls, consultas: queries } = await call({
+        baseUrl: ADDRESS_OF_COMPANY,
         empresaTemCredencial: true,
         credentialId: "cred-1",
-        agora,
+        agora: now,
       });
-      await expect(execucao).resolves.toBeDefined();
-      expect(chamadas).toHaveLength(1);
-      expect(avisosNaCentral(consultas)).toHaveLength(0);
+      await expect(execution).resolves.toBeDefined();
+      expect(calls).toHaveLength(1);
+      expect(noticesInCentral(queries)).toHaveLength(0);
     }
   });
 });

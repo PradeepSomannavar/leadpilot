@@ -58,15 +58,15 @@ class FakeQuery implements PromiseLike<QResult> {
     return this;
   }
 
-  update(data: Record<string, unknown>): this {
+  update(date: Record<string, unknown>): this {
     this.mode = "update";
-    this.updateData = data;
+    this.updateData = date;
     return this;
   }
 
-  insert(data: Record<string, unknown>): this {
+  insert(date: Record<string, unknown>): this {
     this.mode = "insert";
-    this.insertData = data;
+    this.insertData = date;
     return this;
   }
 
@@ -164,16 +164,16 @@ class FakeQuery implements PromiseLike<QResult> {
   }
 
   async maybeSingle(): Promise<RowResult> {
-    const { data, error } = await this.execute();
+    const { data: date, error } = await this.execute();
     if (error) return { data: null, error };
-    const rows = (data as Array<Record<string, unknown>>) ?? [];
+    const rows = (date as Array<Record<string, unknown>>) ?? [];
     return { data: rows[0] ?? null, error: null };
   }
 
   async single(): Promise<RowResult> {
-    const { data, error } = await this.execute();
+    const { data: date, error } = await this.execute();
     if (error) return { data: null, error };
-    const rows = (data as Array<Record<string, unknown>>) ?? [];
+    const rows = (date as Array<Record<string, unknown>>) ?? [];
     if (rows.length !== 1) return { data: null, error: { message: `expected 1 row, got ${rows.length}` } };
     return { data: rows[0]!, error: null };
   }
@@ -193,7 +193,7 @@ function fakeAdminClient(): SupabaseClient {
     from: (table: string) => new FakeQuery(table),
     rpc: (name: string, params: Record<string, unknown>): Promise<QResult> => {
       return (async () => {
-        // migration 0039: a rota decifra o secret da fonte via RPC.
+
         if (name === "fn_decrypt_oauth") {
           try {
             const ct = String((params as { ciphertext: string }).ciphertext);
@@ -253,8 +253,8 @@ function formReq(token: string, rawBody: string) {
   });
 }
 
-// Namespace próprio (dddddddd-) — reusa GOV_ORG/GOV_PIPELINE/GOV_STAGE (já
-// seedados por seedGov()).
+
+
 const WHIN_SOURCE_JSON = "dddddddd-5555-4000-8000-000000000001";
 const WHIN_SOURCE_FORM = "dddddddd-5555-4000-8000-000000000002";
 const WHIN_SOURCE_INACTIVE = "dddddddd-5555-4000-8000-000000000003";
@@ -262,8 +262,8 @@ const WHIN_SOURCE_SECRET = "dddddddd-5555-4000-8000-000000000004";
 const WHIN_SOURCE_RESPONDI = "dddddddd-5555-4000-8000-000000000005";
 const WHIN_SOURCE_RDSTATION = "dddddddd-5555-4000-8000-000000000006";
 const WHIN_SOURCE_ELEMENTOR = "dddddddd-5555-4000-8000-000000000007";
-// Fixture própria (namespace ffffffff, mesmo padrão de webhooks-rls.test.ts) —
-// org B só pra provar que o fallback por e-mail não cruza tenant.
+
+
 const WHIN_ORG_B = "ffffffff-0000-4000-8000-000000000101";
 const WHIN_PIPELINE_B = "ffffffff-5555-4000-8000-000000000101";
 const WHIN_STAGE_B = "ffffffff-5555-4000-8000-000000000102";
@@ -283,7 +283,7 @@ const TOKEN_RESPONDI = "wh-in-respondi-token-1234";
 const TOKEN_RDSTATION = "wh-in-rdstation-token-1234";
 const TOKEN_ELEMENTOR = "wh-in-elementor-token-1234";
 
-/** Fixture sanitizada — mesma FORMA do payload real do Respondi (webhook_events_log, 2026-08-25). */
+
 const RESPONDI_FIXTURE = JSON.parse(
   readFileSync("tests/fixtures/webhooks/respondi-imobiliario.json", "utf8"),
 ) as Record<string, unknown>;
@@ -364,7 +364,7 @@ beforeAll(() => {
 });
 
 describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
-  it("caso 1 — JSON feliz: cria contato + lead, loga evento, atualiza last_received_at", async () => {
+  it("case 1 — Happy JSON: creates contact + lead, logs event, updates last_received_at", async () => {
     const body = { nome: "Ana", telefone: "11998765432", utm_source: "ig", empresa: "ACME" };
     const res = await POST(jsonReq(TOKEN_JSON, body), reqCtx(TOKEN_JSON));
     expect(res.status).toBe(200);
@@ -400,7 +400,7 @@ describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
     expect(sourceRows[0]!.last_received_at).not.toBeNull();
   });
 
-  it("caso 2 — form-post: 303 + Location = redirect_to, lead criado", async () => {
+  it("case 2 — form-post: 303 + Location = redirect_to, lead created", async () => {
     const res = await POST(formReq(TOKEN_FORM, "nome=Bia&telefone=11912345678"), reqCtx(TOKEN_FORM));
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe(REDIRECT_TO);
@@ -411,7 +411,7 @@ describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
     expect(leadRows.length).toBe(1);
   });
 
-  it("caso 3 — token inexistente e fonte inativa devolvem 404 idêntico", async () => {
+  it("case 3 — non-existent token and inactive source return identical 404", async () => {
     const resUnknown = await POST(jsonReq(TOKEN_UNKNOWN, { nome: "X" }), reqCtx(TOKEN_UNKNOWN));
     expect(resUnknown.status).toBe(404);
     const bodyUnknown = (await resUnknown.json()) as { error: { code: string } };
@@ -424,16 +424,16 @@ describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
     expect(bodyUnknown.error.code).toBe("not_found");
   });
 
-  it("caso 4 — fonte com secret: sem assinatura 401 + nenhum lead; com assinatura correta 200", async () => {
+  it("case 4 — source with secret: no 401 signature + no lead; with correct signature 200", async () => {
     const rawBody = JSON.stringify({ nome: "Carla", telefone: "11955554444" });
 
-    const reqNoSig = new NextRequest(`http://localhost/api/v1/webhooks/in/${TOKEN_SECRET}`, {
+    const reqInSig = new NextRequest(`http://localhost/api/v1/webhooks/in/${TOKEN_SECRET}`, {
       method: "POST",
       body: rawBody,
       headers: { "content-type": "application/json" },
     });
-    const resNoSig = await POST(reqNoSig, reqCtx(TOKEN_SECRET));
-    expect(resNoSig.status).toBe(401);
+    const resInSig = await POST(reqInSig, reqCtx(TOKEN_SECRET));
+    expect(resInSig.status).toBe(401);
     expect(rows(`select * from public.crm_leads where title = 'Carla'`).length).toBe(0);
 
     const validSig = createHmac("sha256", SECRET).update(rawBody).digest("hex");
@@ -447,7 +447,7 @@ describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
     expect(rows(`select * from public.crm_leads where title = 'Carla'`).length).toBe(1);
   });
 
-  it("caso 5 — payload sem nome/telefone/email: 400 invalid_request, sem lead", async () => {
+  it("case 5 — payload without name/phone/email: 400 invalid_request, no lead", async () => {
     const before = rows(`select count(*) as n from public.crm_leads where organization_id = '${GOV_ORG}'`)[0]!.n;
     const res = await POST(jsonReq(TOKEN_JSON, { utm_source: "ig", empresa: "ACME" }), reqCtx(TOKEN_JSON));
     expect(res.status).toBe(400);
@@ -457,20 +457,20 @@ describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
     expect(after).toBe(before);
   });
 
-  it("caso 6 — isolamento: organization_id do lead vem da FONTE, nunca do body", async () => {
+  it("case 6 — isolation: organization_id of the lead comes from the SOURCE, never from the body", async () => {
     const spoof = { nome: "Isolamento", telefone: "11999998888", organization_id: "11111111-1111-4111-8111-111111111111" };
     const res = await POST(jsonReq(TOKEN_JSON, spoof), reqCtx(TOKEN_JSON));
     expect(res.status).toBe(200);
     const leadRows = rows(`select * from public.crm_leads where title = 'Isolamento'`);
     expect(leadRows.length).toBe(1);
     expect(leadRows[0]!.organization_id).toBe(GOV_ORG);
-    // O valor "organization_id" do body vira custom_fields (não é aplicado).
+
     expect((leadRows[0]!.custom_fields as Record<string, unknown>).organization_id).toBe(
       "11111111-1111-4111-8111-111111111111",
     );
   });
 
-  it("bônus — telefone que falha normalizePhoneBR vai pra source_metadata.raw_phone (observabilidade)", async () => {
+  it("bonus — phone that fails normalizePhoneBR goes to source_metadata.raw_phone (observability)", async () => {
     const res = await POST(jsonReq(TOKEN_JSON, { nome: "Carlos", telefone: "abc-invalid" }), reqCtx(TOKEN_JSON));
     expect(res.status).toBe(200);
     const leadRows = rows(`select * from public.crm_leads where title = 'Carlos'`);
@@ -479,7 +479,7 @@ describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
     expect(leadRows[0]!.contact_id).toBeNull();
   });
 
-  it("caso 7 — telefone já tem contato ativo: reusa o contato existente, não duplica", async () => {
+  it("case 7 — phone already has an active contact: reuse the existing contact, do not duplicate it", async () => {
     const preexistingId = "dddddddd-6666-4000-8000-000000000001";
     const phone = "+5511977776666";
     sql(`
@@ -503,15 +503,15 @@ describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
     );
     expect(contactCount).toBe(1);
 
-    // ponytail: uma corrida de verdade (dois POSTs concorrentes batendo no
-    // 23505 do insert) não é reproduzível neste harness — não há duas
-    // conexões/transações concorrentes disponíveis via docker-exec-psql
-    // síncrono. Este caso cobre a mesma lógica de re-seleção
-    // (selectActiveByPhone) que o branch do catch usa; o branch do catch em
-    // si (insertErr.code === "23505") fica sem cobertura direta de teste.
+
+
+
+
+
+
   });
 
-  it("caso 8 — só nome e e-mail: cria o contato (sem telefone) e liga o card a ele (#3719)", async () => {
+  it("case 8 — just name and email: create the contact (without phone number) and link the card to it (#3719)", async () => {
     const email = "isca.sem.telefone@example.com";
     const res = await POST(jsonReq(TOKEN_JSON, { nome: "Isca Sem Telefone", email }), reqCtx(TOKEN_JSON));
     expect(res.status).toBe(200);
@@ -520,51 +520,51 @@ describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
     const lead = rows(`select * from public.crm_leads where id = '${leadId}'`)[0]!;
     expect(lead.contact_id, "o card nasceu sem contato").not.toBeNull();
 
-    const contato = rows(`select * from public.contacts where id = '${lead.contact_id}'`)[0]!;
-    expect(contato.organization_id).toBe(GOV_ORG);
-    expect(contato.name).toBe("Isca Sem Telefone");
-    expect(contato.email_normalized).toBe(email);
-    expect(contato.phone_number).toBeNull();
-    expect(contato.source).toBe("webhook");
+    const contactLocal = rows(`select * from public.contacts where id = '${lead.contact_id}'`)[0]!;
+    expect(contactLocal.organization_id).toBe(GOV_ORG);
+    expect(contactLocal.name).toBe("Isca Sem Telefone");
+    expect(contactLocal.email_normalized).toBe(email);
+    expect(contactLocal.phone_number).toBeNull();
+    expect(contactLocal.source).toBe("webhook");
   });
 
-  it("caso 9 — telefone que chega DEPOIS com o mesmo e-mail: completa o contato e emite contact.phone_added (#3719)", async () => {
+  it("case 9 — phone that arrives LATER with the same email: completes the contact and issues contact.phone_added (#3719)", async () => {
     const email = "completa.telefone@example.com";
-    const telefone = "+5511977770042";
-    const preexistente = "dddddddd-8888-4000-8000-000000000001";
+    const phoneLocal = "+5511977770042";
+    const preexisting = "dddddddd-8888-4000-8000-000000000001";
     sql(`
       insert into public.contacts (id, organization_id, name, email, source)
-      values ('${preexistente}', '${GOV_ORG}', 'Completa Telefone', '${email}', 'manual')
+      values ('${preexisting}', '${GOV_ORG}', 'Completa Telefone', '${email}', 'manual')
       on conflict do nothing;
     `);
 
     const res = await POST(
-      jsonReq(TOKEN_JSON, { nome: "Completa Telefone", email, telefone }),
+      jsonReq(TOKEN_JSON, { nome: "Completa Telefone", email, telefone: phoneLocal }),
       reqCtx(TOKEN_JSON),
     );
     expect(res.status).toBe(200);
     const leadId = ((await res.json()) as { data: { lead_id: string } }).data.lead_id;
 
     const lead = rows(`select * from public.crm_leads where id = '${leadId}'`)[0]!;
-    expect(lead.contact_id, "criou um segundo contato em vez de completar o existente").toBe(preexistente);
+    expect(lead.contact_id, "criou um segundo contato em vez de completar o existente").toBe(preexisting);
 
-    const contato = rows(`select * from public.contacts where id = '${preexistente}'`)[0]!;
-    expect(contato.phone_number, "o telefone do envio foi descartado").toBe(telefone);
+    const contactLocal = rows(`select * from public.contacts where id = '${preexisting}'`)[0]!;
+    expect(contactLocal.phone_number, "o telefone do envio foi descartado").toBe(phoneLocal);
 
-    // A transição que as regras com o gatilho esperam — emitida DEPOIS da
-    // gravação, com o número já no contato.
-    const eventos = rows(
-      `select * from public.event_log where event_type = 'contact.phone_added' and entity_id = '${preexistente}'`,
+
+
+    const events = rows(
+      `select * from public.event_log where event_type = 'contact.phone_added' and entity_id = '${preexisting}'`,
     );
-    expect(eventos.length, "a transição não foi anunciada").toBe(1);
-    expect((eventos[0]!.payload as Record<string, unknown>).phone_number).toBe(telefone);
+    expect(events.length, "a transição não foi anunciada").toBe(1);
+    expect((events[0]!.payload as Record<string, unknown>).phone_number).toBe(phoneLocal);
   });
 
-  it.skip("rate limit 429 após estourar a janela — coberto por unit test do fallback in-memory", () => {});
+  it.skip("rate limit 429 after window burst — covered by in-memory fallback unit test", () => {});
 });
 
 describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achado 2026-08-25)", () => {
-  it("caso 1 — envio real do Respondi cria contato + lead com campos mapeados, título empresa+nome, consentimento gravado", async () => {
+  it("case 1 — actual sending of Respondi creates contact + lead with mapped fields, company title+name, recorded consent", async () => {
     const payload = respondiPayload("resp-int-happy-0001", "55 15988880001", "maria.exemplo+0001@example.com");
     const res = await POST(jsonReq(TOKEN_RESPONDI, payload), reqCtx(TOKEN_RESPONDI));
     expect(res.status).toBe(200);
@@ -575,7 +575,7 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     const leadRows = rows(`select * from public.crm_leads where id = '${leadId}'`);
     expect(leadRows.length).toBe(1);
     const lead = leadRows[0]!;
-    // Título: empresa + contato — NUNCA um rótulo genérico fixo.
+
     expect(lead.title).toBe("Exemplo Incorporadora — Maria Exemplo");
     expect(lead.external_id).toBe("respondi:resp-int-happy-0001");
     const cf = lead.custom_fields as Record<string, unknown>;
@@ -596,7 +596,7 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     expect(consent.marketing.source).toBe("webhook:respondi");
   });
 
-  it("caso 2 — o MESMO envio (mesmo respondent_id) reenviado não duplica o lead (idempotência via respondent_id)", async () => {
+  it("case 2 — the SAME submission (same respondent_id) resent does not duplicate the lead (idempotence via respondent_id)", async () => {
     const payload = respondiPayload("resp-int-idempotent-0002", "55 15988880002", "maria.exemplo+0002@example.com");
     const res1 = await POST(jsonReq(TOKEN_RESPONDI, payload), reqCtx(TOKEN_RESPONDI));
     expect(res1.status).toBe(200);
@@ -614,7 +614,7 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     expect(count).toBe(1);
   });
 
-  it("caso 3 — consentimento recusado: lead é criado, a recusa fica CARIMBADA no contato (declined_at) e vira atividade na timeline", async () => {
+  it("case 3 — consent refused: lead is created, the refusal is STAMPED on the contact (declined_at) and becomes an activity on the timeline", async () => {
     const payload = respondiPayload("resp-int-declined-0003", "55 15988880003", "maria.exemplo+0003@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       const rawAnswers = respondent.raw_answers as Array<Record<string, unknown>>;
@@ -636,7 +636,7 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     const consent = contact.consent as {
       marketing: { granted_at: string | null; declined_at?: string | null; source?: string | null };
     };
-    // Recusa NUNCA vira concessão por omissão: `granted_at` continua null…
+
     expect(consent.marketing.granted_at).toBeNull();
     expect(consent.marketing.declined_at).toBeTruthy();
     expect(consent.marketing.source).toBe("webhook:respondi");
@@ -648,22 +648,22 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     expect(activityRows[0]!.actor_kind).toBe("system");
   });
 
-  it("caso 3b — quem JÁ era contato e agora recusa também fica carimbado (o ramo que o INSERT não alcança)", async () => {
-    const telefone = "55 15988880031";
+  it("case 3b — whoever was ALREADY a contact and now refuses is also stamped (the branch that INSERT does not reach)", async () => {
+    const phoneLocal = "55 15988880031";
     const email = "maria.exemplo+0031@example.com";
 
-    const concede = respondiPayload("resp-int-decl-0031-a", telefone, email);
-    const r1 = await POST(jsonReq(TOKEN_RESPONDI, concede), reqCtx(TOKEN_RESPONDI));
+    const grants = respondiPayload("resp-int-decl-0031-a", phoneLocal, email);
+    const r1 = await POST(jsonReq(TOKEN_RESPONDI, grants), reqCtx(TOKEN_RESPONDI));
     expect(r1.status).toBe(200);
     const lead1 = ((await r1.json()) as { data: { lead_id: string } }).data.lead_id;
     const contactId = rows(`select contact_id from public.crm_leads where id = '${lead1}'`)[0]!
       .contact_id as string;
-    const antes = rows(`select consent from public.contacts where id = '${contactId}'`)[0]!
+    const beforeLocal = rows(`select consent from public.contacts where id = '${contactId}'`)[0]!
       .consent as { marketing: { granted_at: string | null; declined_at?: string | null } };
-    expect(antes.marketing.granted_at).not.toBeNull();
-    expect(antes.marketing.declined_at ?? null).toBeNull();
+    expect(beforeLocal.marketing.granted_at).not.toBeNull();
+    expect(beforeLocal.marketing.declined_at ?? null).toBeNull();
 
-    const recusa = respondiPayload("resp-int-decl-0031-b", telefone, email, (p) => {
+    const refusal = respondiPayload("resp-int-decl-0031-b", phoneLocal, email, (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       const rawAnswers = respondent.raw_answers as Array<Record<string, unknown>>;
       const legaltext = rawAnswers.find(
@@ -672,21 +672,21 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
       legaltext.answer = "no";
       (respondent.answers as Record<string, unknown>)["Autorização de contato"] = "Não aceito";
     });
-    const r2 = await POST(jsonReq(TOKEN_RESPONDI, recusa), reqCtx(TOKEN_RESPONDI));
+    const r2 = await POST(jsonReq(TOKEN_RESPONDI, refusal), reqCtx(TOKEN_RESPONDI));
     expect(r2.status).toBe(200);
 
-    // MESMO contato (reuso por telefone), agora com a recusa carimbada.
+
     const lead2 = ((await r2.json()) as { data: { lead_id: string } }).data.lead_id;
     expect(rows(`select contact_id from public.crm_leads where id = '${lead2}'`)[0]!.contact_id).toBe(
       contactId,
     );
-    const depois = rows(`select consent from public.contacts where id = '${contactId}'`)[0]!
+    const afterLocal = rows(`select consent from public.contacts where id = '${contactId}'`)[0]!
       .consent as { marketing: { granted_at: string | null; declined_at?: string | null } };
-    expect(depois.marketing.declined_at).toBeTruthy();
-    expect(depois.marketing.granted_at).toBeNull();
+    expect(afterLocal.marketing.declined_at).toBeTruthy();
+    expect(afterLocal.marketing.granted_at).toBeNull();
   });
 
-  it("caso 3c — formulário SEM a pergunta de autorização: nada é carimbado (ninguém perguntou ≠ disse não)", async () => {
+  it("case 3c — form WITHOUT the authorization question: nothing is stamped (no one asked ≠ said no)", async () => {
     const payload = respondiPayload("resp-int-sem-legaltext-0032", "55 15988880032", "maria.exemplo+0032@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       respondent.raw_answers = (respondent.raw_answers as Array<Record<string, unknown>>).filter(
@@ -708,13 +708,13 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
       marketing: { granted_at: string | null; declined_at?: string | null };
     };
     expect(consent.marketing.granted_at).toBeNull();
-    // O ponto do caso: SEM carimbo de recusa.
+
     expect(consent.marketing.declined_at ?? null).toBeNull();
   });
 
-  it("caso 4 — compatibilidade: o botão interno 'Enviar lead de teste' (payload genérico) continua funcionando sem passar pelo caminho Respondi", async () => {
-    // Mesmo payload literal que SourceDetail.tsx manda — bate numa fonte
-    // comum (não-Respondi), prova que o normalizador novo não interfere.
+  it("case 4 — compatibility: the internal 'Send test lead' button (generic payload) continues to work without going through the Reply path", async () => {
+
+
     const res = await POST(
       jsonReq(TOKEN_JSON, { nome: "Lead de Teste", telefone: "11999990000", utm_source: "teste" }),
       reqCtx(TOKEN_JSON),
@@ -725,7 +725,7 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     expect(lead.title).toBe("Lead de Teste");
   });
 
-  it("caso 5 — campo (empresa) ausente no envio: título cai pro nome, sem quebrar", async () => {
+  it("case 5 — field (company) missing when sending: title falls to name, without breaking", async () => {
     const payload = respondiPayload("resp-int-sem-empresa-0005", "55 15988880005", "maria.exemplo+0005@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       delete (respondent.answers as Record<string, unknown>)["Qual é o nome da sua empresa?"];
@@ -738,7 +738,7 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     expect((lead.custom_fields as Record<string, unknown>).company_name).toBeUndefined();
   });
 
-  it("caso 6 — MESMO e-mail, telefone DIFERENTE: conflito 23505 por e-mail não órfã o lead (achado do fix anterior)", async () => {
+  it("case 6 — SAME email, DIFFERENT phone: conflict 23505 due to email not orphaning the lead (found from the previous fix)", async () => {
     const preexistingId = "dddddddd-7777-4000-8000-000000000001";
     const sharedEmail = "colisao.email@example.com";
     sql(`
@@ -753,11 +753,11 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     const leadId = ((await res.json()) as { data: { lead_id: string } }).data.lead_id;
 
     const lead = rows(`select * from public.crm_leads where id = '${leadId}'`)[0]!;
-    // O CORAÇÃO do fix: contact_id NÃO pode ficar null.
+
     expect(lead.contact_id).not.toBeNull();
     expect(lead.contact_id).toBe(preexistingId);
 
-    // Nenhum contato NOVO foi criado — reusou o existente por e-mail.
+
     const emailCount = Number(
       rows(
         `select count(*) as n from public.contacts where organization_id = '${GOV_ORG}' and email_normalized = '${sharedEmail}'`,
@@ -766,7 +766,7 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     expect(emailCount).toBe(1);
   });
 
-  it("caso 7 — MESMO telefone: continua reusando o contato existente por telefone (regressão do fallback por e-mail)", async () => {
+  it("case 7 — SAME phone: continues reusing the existing phone contact (email fallback regression)", async () => {
     const preexistingId = "dddddddd-7777-4000-8000-000000000002";
     const sharedPhone = "+5515900000002";
     sql(`
@@ -791,18 +791,18 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     expect(phoneCount).toBe(1);
   });
 
-  it("caso 8 — organizações DIFERENTES: mesmo e-mail e mesmo telefone em duas orgs nunca se cruzam", async () => {
+  it("case 8 — DIFFERENT organizations: same email and same phone number in two organizations never cross paths", async () => {
     const sharedEmail = "cross.org@example.com";
     const sharedPhoneDigits = "15900000008";
 
-    const payloadOrgA = respondiPayload(
+    const payloadOrg = respondiPayload(
       "resp-int-org-a-0008",
       `55 ${sharedPhoneDigits}`,
       sharedEmail,
     );
-    const resA = await POST(jsonReq(TOKEN_RESPONDI, payloadOrgA), reqCtx(TOKEN_RESPONDI));
-    expect(resA.status).toBe(200);
-    const leadIdA = ((await resA.json()) as { data: { lead_id: string } }).data.lead_id;
+    const resLocal = await POST(jsonReq(TOKEN_RESPONDI, payloadOrg), reqCtx(TOKEN_RESPONDI));
+    expect(resLocal.status).toBe(200);
+    const leadIdLocal = ((await resLocal.json()) as { data: { lead_id: string } }).data.lead_id;
 
     const payloadOrgB = respondiPayload(
       "resp-int-org-b-0008",
@@ -813,36 +813,36 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     expect(resB.status).toBe(200);
     const leadIdB = ((await resB.json()) as { data: { lead_id: string } }).data.lead_id;
 
-    const leadA = rows(`select * from public.crm_leads where id = '${leadIdA}'`)[0]!;
+    const leadLocal = rows(`select * from public.crm_leads where id = '${leadIdLocal}'`)[0]!;
     const leadB = rows(`select * from public.crm_leads where id = '${leadIdB}'`)[0]!;
-    expect(leadA.organization_id).toBe(GOV_ORG);
+    expect(leadLocal.organization_id).toBe(GOV_ORG);
     expect(leadB.organization_id).toBe(WHIN_ORG_B);
-    // Contatos DIFERENTES — nenhum vazamento cross-tenant via e-mail/telefone.
-    expect(leadA.contact_id).not.toBe(leadB.contact_id);
 
-    const contactA = rows(`select * from public.contacts where id = '${leadA.contact_id}'`)[0]!;
+    expect(leadLocal.contact_id).not.toBe(leadB.contact_id);
+
+    const contactLocal1 = rows(`select * from public.contacts where id = '${leadLocal.contact_id}'`)[0]!;
     const contactB = rows(`select * from public.contacts where id = '${leadB.contact_id}'`)[0]!;
-    expect(contactA.organization_id).toBe(GOV_ORG);
+    expect(contactLocal1.organization_id).toBe(GOV_ORG);
     expect(contactB.organization_id).toBe(WHIN_ORG_B);
-    expect(contactA.email).toBe(sharedEmail);
+    expect(contactLocal1.email).toBe(sharedEmail);
     expect(contactB.email).toBe(sharedEmail);
   });
 
-  it("9. o reencontro POR E-MAIL respeita a organização — o ramo que o caso 8 não alcança", async () => {
-    const emailCompartilhado = "ramo.email@example.com";
+  it("9. the reunion BY EMAIL respects the organization — the branch that case 8 does not reach", async () => {
+    const emailShared = "ramo.email@example.com";
 
-    // Org A: cria o contato com um telefone próprio.
-    const resA = await POST(
-      jsonReq(TOKEN_RESPONDI, respondiPayload("resp-int-email-a", "55 15900000009", emailCompartilhado)),
+
+    const resLocal = await POST(
+      jsonReq(TOKEN_RESPONDI, respondiPayload("resp-int-email-a", "55 15900000009", emailShared)),
       reqCtx(TOKEN_RESPONDI),
     );
-    expect(resA.status).toBe(200);
-    const leadA = rows(
-      `select * from public.crm_leads where id = '${((await resA.json()) as { data: { lead_id: string } }).data.lead_id}'`,
+    expect(resLocal.status).toBe(200);
+    const leadLocal = rows(
+      `select * from public.crm_leads where id = '${((await resLocal.json()) as { data: { lead_id: string } }).data.lead_id}'`,
     )[0]!;
 
     const resB = await POST(
-      jsonReq(TOKEN_RESPONDI_B, respondiPayload("resp-int-email-b", "55 15900000010", emailCompartilhado)),
+      jsonReq(TOKEN_RESPONDI_B, respondiPayload("resp-int-email-b", "55 15900000010", emailShared)),
       reqCtx(TOKEN_RESPONDI_B),
     );
     expect(resB.status).toBe(200);
@@ -850,15 +850,15 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
       `select * from public.crm_leads where id = '${((await resB.json()) as { data: { lead_id: string } }).data.lead_id}'`,
     )[0]!;
 
-    expect(leadA.organization_id).toBe(GOV_ORG);
+    expect(leadLocal.organization_id).toBe(GOV_ORG);
     expect(leadB.organization_id).toBe(WHIN_ORG_B);
-    expect(leadA.contact_id).not.toBe(leadB.contact_id);
+    expect(leadLocal.contact_id).not.toBe(leadB.contact_id);
 
-    const contatoB = rows(`select * from public.contacts where id = '${leadB.contact_id}'`)[0]!;
-    expect(contatoB.organization_id, "o contato da org B nasceu na org errada").toBe(WHIN_ORG_B);
+    const contactBLocal = rows(`select * from public.contacts where id = '${leadB.contact_id}'`)[0]!;
+    expect(contactBLocal.organization_id, "o contato da org B nasceu na org errada").toBe(WHIN_ORG_B);
 
     const resB2 = await POST(
-      jsonReq(TOKEN_RESPONDI_B, respondiPayload("resp-int-email-b2", "55 15900000011", emailCompartilhado)),
+      jsonReq(TOKEN_RESPONDI_B, respondiPayload("resp-int-email-b2", "55 15900000011", emailShared)),
       reqCtx(TOKEN_RESPONDI_B),
     );
     expect(resB2.status).toBe(200);
@@ -869,15 +869,15 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
       leadB.contact_id,
     );
 
-    const contatosComEsseEmail = rows(
-      `select organization_id from public.contacts where email_normalized = '${emailCompartilhado}' and is_merged_into is null order by organization_id`,
+    const contactsWithThisEmail = rows(
+      `select organization_id from public.contacts where email_normalized = '${emailShared}' and is_merged_into is null order by organization_id`,
     );
-    expect(contatosComEsseEmail, "deveria haver exatamente um contato por organização").toHaveLength(2);
+    expect(contactsWithThisEmail, "deveria haver exatamente um contato por organização").toHaveLength(2);
   });
 });
 
-describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-25)", () => {
-  it("caso 9 — 'Ainda não posso investir' NÃO desqualifica: vira classe D (sinal forte, lead continua no CRM)", async () => {
+describe("POST /api/v1/webhooks/in/[token] — initial classification (2026-08-25)", () => {
+  it("case 9 — 'I still can't invest' DOES NOT disqualify: becomes class D (strong signal, lead remains in the CRM)", async () => {
     const payload = respondiPayload("resp-int-classe-d-0009", "55 15988880009", "maria.exemplo+0009@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       (respondent.answers as Record<string, unknown>)[
@@ -893,14 +893,14 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
     expect(cf.classificacao_inicial_status).toBe("classificado");
     expect(cf.classificacao_inicial_classe).toBe("D");
 
-    // Não é mais desqualificação — não deve existir atividade lead_disqualified.
+
     const activityRows = rows(
       `select id from public.crm_lead_activities where lead_id = '${leadId}' and type = 'lead_disqualified'`,
     );
     expect(activityRows).toHaveLength(0);
   });
 
-  it("caso 9b — REGRESSÃO: faixa de orçamento baixa mas SEM a frase exata não força D — score decide (fixture: score 55 → classe B)", async () => {
+  it("case 9b — REGRESSION: low budget range but WITHOUT the exact phrase does not force D — score decides (fixture: score 55 → class B)", async () => {
     const payload = respondiPayload("resp-int-nao-forca-d-0009b", "55 15988880019", "maria.exemplo+0019@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       const answers = respondent.answers as Record<string, unknown>;
@@ -920,7 +920,7 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
     expect(cf.classificacao_inicial_percentual).toBe("55");
   });
 
-  it("caso 10 — consentimento recusado desqualifica a classificação (motivo sem_consentimento), além de gerar consent_declined", async () => {
+  it("case 10 — consent refused disqualifies the classification (reason no_consent), in addition to generating consent_declined", async () => {
     const payload = respondiPayload("resp-int-desq-consent-0010", "55 15988880010", "maria.exemplo+0010@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       const rawAnswers = respondent.raw_answers as Array<Record<string, unknown>>;
@@ -945,7 +945,7 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
     expect(disqualified.length).toBe(1);
   });
 
-  it("caso 10b — formulário SEM a pergunta de autorização: NÃO desqualifica (ninguém perguntou ≠ disse não)", async () => {
+  it("case 10b — form WITHOUT the authorization question: DOES NOT disqualify (no one asked ≠ said no)", async () => {
     const payload = respondiPayload("resp-int-sem-pergunta-0010b", "55 15988880018", "maria.exemplo+0018@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       respondent.raw_answers = (respondent.raw_answers as Array<Record<string, unknown>>).filter(
@@ -965,28 +965,28 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
     expect(cf.classificacao_inicial_status).not.toBe("desqualificado");
     expect(cf.classificacao_inicial_motivo ?? null).not.toBe("sem_consentimento");
 
-    // E nenhuma atividade de desqualificação — a timeline não pode contar uma
-    // história que não aconteceu.
+
+
     const disqualified = rows(
       `select id from public.crm_lead_activities where lead_id = '${leadId}' and type = 'lead_disqualified'`,
     );
     expect(disqualified.length).toBe(0);
   });
 
-  it("caso 11 — segundo envio com o MESMO telefone mas nome diferente do contato existente: revisão humana, lead ainda criado", async () => {
-    const telefone = "55 15988880011";
-    const primeiro = respondiPayload("resp-int-rev-a-0011", telefone, "maria.exemplo+0011a@example.com");
-    const res1 = await POST(jsonReq(TOKEN_RESPONDI, primeiro), reqCtx(TOKEN_RESPONDI));
+  it("case 11 — second send with the SAME phone number but different name from the existing contact: human review, lead still created", async () => {
+    const phoneLocal = "55 15988880011";
+    const firstLocal = respondiPayload("resp-int-rev-a-0011", phoneLocal, "maria.exemplo+0011a@example.com");
+    const res1 = await POST(jsonReq(TOKEN_RESPONDI, firstLocal), reqCtx(TOKEN_RESPONDI));
     expect(res1.status).toBe(200);
 
-    const segundo = respondiPayload("resp-int-rev-b-0011", telefone, "maria.exemplo+0011b@example.com", (p) => {
+    const secondLocal = respondiPayload("resp-int-rev-b-0011", phoneLocal, "maria.exemplo+0011b@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       (respondent.answers as Record<string, unknown>)["Qual é o seu nome?"] = "Outra Pessoa Completamente Diferente";
       const rawAnswers = respondent.raw_answers as Array<Record<string, unknown>>;
       const nameAnswer = rawAnswers.find((r) => (r.question as Record<string, unknown>).question_type === "name")!;
       nameAnswer.answer = "Outra Pessoa Completamente Diferente";
     });
-    const res2 = await POST(jsonReq(TOKEN_RESPONDI, segundo), reqCtx(TOKEN_RESPONDI));
+    const res2 = await POST(jsonReq(TOKEN_RESPONDI, secondLocal), reqCtx(TOKEN_RESPONDI));
     expect(res2.status).toBe(200);
     const leadId2 = ((await res2.json()) as { data: { lead_id: string } }).data.lead_id;
 
@@ -1001,7 +1001,7 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
     expect(reviewRows.length).toBe(1);
   });
 
-  it("caso 12 — sem respondi_score no envio: lead válido classifica como nao_avaliado, nunca uma classe adivinhada", async () => {
+  it("case 12 — no responder_score when sending: valid lead classifies as not_evaluated, never a guessed class", async () => {
     const payload = respondiPayload("resp-int-naoavaliado-0012", "55 15988880012", "maria.exemplo+0012@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       delete respondent.score;
@@ -1018,15 +1018,15 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
     expect(cf.classificacao_inicial_classe).toBe("nao_avaliado");
     expect(cf.classificacao_inicial_percentual).toBeUndefined();
 
-    // "nao_avaliado" não é evento — não deveria ter gerado lead_disqualified
-    // nem lead_needs_review.
+
+
     const activityRows = rows(
       `select type from public.crm_lead_activities where lead_id = '${leadId}' and type in ('lead_disqualified', 'lead_needs_review')`,
     );
     expect(activityRows).toHaveLength(0);
   });
 
-  it("caso 13 — envio padrão da fixture (score 55): classifica como B, e a classe fica visível no lead", async () => {
+  it("case 13 — default fixture submission (score 55): classifies as B, and the class is visible in the lead", async () => {
     const payload = respondiPayload("resp-int-classe-b-0013", "55 15988880013", "maria.exemplo+0013@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       (respondent.answers as Record<string, unknown>)["Quanto sua empresa investe atualmente em marketing por mês?"] =
@@ -1043,7 +1043,7 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
     expect(cf.classificacao_inicial_percentual).toBe("55");
   });
 
-  it("caso 14 — nome com sinal de spam: revisão humana (spam_suspeito), não bloqueia a criação do lead", async () => {
+  it("case 14 — name with spam sign: human review (suspect_spam), does not block lead creation", async () => {
     const payload = respondiPayload("resp-int-spam-0014", "55 15988880014", "maria.exemplo+0014@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       (respondent.answers as Record<string, unknown>)["Qual é o seu nome?"] = "aaaaaaaa";
@@ -1066,7 +1066,7 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
     expect(reviewRows.length).toBe(1);
   });
 
-  it("caso 15 — investimento atual maior que o viável declarado: revisão humana (incoerencia_investimento), lead segue elegível pro 1º contato", async () => {
+  it("case 15 — current investment greater than the declared viable one: human review (incoherence_investment), lead remains eligible for the 1st contact", async () => {
     const payload = respondiPayload("resp-int-incoerencia-0015", "55 15988880015", "maria.exemplo+0015@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       const answers = respondent.answers as Record<string, unknown>;
@@ -1099,7 +1099,7 @@ function rdStationEnvelope(opts: {
   leadId?: string;
 }) {
   const eventUuid = opts.eventUuid === undefined ? "22222222-2222-4222-8222-000000000001" : opts.eventUuid;
-  const celular = opts.celular === undefined ? "+55 (11) 98888-7777" : opts.celular;
+  const phoneLocal1 = opts.celular === undefined ? "+55 (11) 98888-7777" : opts.celular;
   const content: Record<string, unknown> = {
     event_type: "CONVERSION",
     identificador: "jardim-bela-aurora",
@@ -1107,7 +1107,7 @@ function rdStationEnvelope(opts: {
     conversion_url: "https://viver.example.com.br/jardim-bela-aurora",
     email_lead: opts.email === undefined ? "maria.rd@example.com" : opts.email,
     Nome: opts.name === undefined ? "Maria RD" : opts.name,
-    Celular: celular,
+    Celular: phoneLocal1,
     phone_lead: null,
   };
   if (eventUuid) {
@@ -1140,7 +1140,7 @@ function rdStationEnvelope(opts: {
 }
 
 describe("POST /api/v1/webhooks/in/[token] — RD Station (envelope leads[])", () => {
-  it("rd 1 — envelope real: cria contato + lead, nome/telefone/email dos caminhos do RD, external_id = rdstation:evt:*, metadados rd_*", async () => {
+  it("rd 1 — real envelope: create contact + lead, name/phone/email from RD paths, external_id = rdstation:evt:*, rd_* metadata", async () => {
     const res = await POST(
       jsonReq(TOKEN_RDSTATION, rdStationEnvelope({ eventUuid: "aaaa0001-0000-4000-8000-000000000001", mobilePhone: "+55 (32) 9922-8971" })),
       reqCtx(TOKEN_RDSTATION),
@@ -1159,12 +1159,12 @@ describe("POST /api/v1/webhooks/in/[token] — RD Station (envelope leads[])", (
     expect(cf.rd_event_uuid).toBe("aaaa0001-0000-4000-8000-000000000001");
 
     const contact = rows(`select * from public.contacts where id = '${lead.contact_id}'`)[0]!;
-    // canonicalPhoneBR injeta o 9º dígito no celular BR.
+
     expect(contact.phone_number).toBe("+5532999228971");
     expect(contact.email).toBe("maria.rd@example.com");
   });
 
-  it("rd 2 — MESMO event_uuid reenviado NÃO duplica: 200 com o lead existente", async () => {
+  it("rd 2 — EVEN event_uuid resent DOES NOT duplicate: 200 with existing lead", async () => {
     const payload = rdStationEnvelope({ eventUuid: "aaaa0002-0000-4000-8000-000000000002", leadId: "5035999002" });
     const first = await POST(jsonReq(TOKEN_RDSTATION, payload), reqCtx(TOKEN_RDSTATION));
     const firstId = ((await first.json()) as { data: { lead_id: string } }).data.lead_id;
@@ -1180,7 +1180,7 @@ describe("POST /api/v1/webhooks/in/[token] — RD Station (envelope leads[])", (
     expect(count.n).toBe(1);
   });
 
-  it("rd 3 — sem event_uuid: usa rdstation:lead:<id> como chave de idempotência", async () => {
+  it("rd 3 — without event_uuid: uses rdstation:lead:<id> as idempotence key", async () => {
     const payload = rdStationEnvelope({ eventUuid: null, leadId: "5035999003" });
     const res = await POST(jsonReq(TOKEN_RDSTATION, payload), reqCtx(TOKEN_RDSTATION));
     expect(res.status).toBe(200);
@@ -1189,7 +1189,7 @@ describe("POST /api/v1/webhooks/in/[token] — RD Station (envelope leads[])", (
     expect(lead.external_id).toBe("rdstation:lead:5035999003");
   });
 
-  it("rd 4 — nome + email e SEM telefone em lugar nenhum: cria o contato só com e-mail e liga o card (#3719)", async () => {
+  it("rd 4 — name + email and NO phone anywhere: create the contact with just email and connect the card (#3719)", async () => {
     const payload = rdStationEnvelope({
       eventUuid: "aaaa0004-0000-4000-8000-000000000004",
       leadId: "5035999004",
@@ -1202,11 +1202,11 @@ describe("POST /api/v1/webhooks/in/[token] — RD Station (envelope leads[])", (
     const lead = rows(`select * from public.crm_leads where id = '${leadId}'`)[0]!;
     expect(lead.title).toBe("Maria RD");
     expect(lead.contact_id, "o card nasceu sem contato").not.toBeNull();
-    const contato = rows(`select * from public.contacts where id = '${lead.contact_id}'`)[0]!;
-    expect(contato.email_normalized).toBe("maria.rd@example.com");
+    const contactLocal = rows(`select * from public.contacts where id = '${lead.contact_id}'`)[0]!;
+    expect(contactLocal.email_normalized).toBe("maria.rd@example.com");
   });
 
-  it("rd 5 — sem identidade nenhuma (nome/email/telefone ausentes): 400 invalid_request, sem lead", async () => {
+  it("rd 5 — no identity at all (name/email/phone number missing): 400 invalid_request, no lead", async () => {
     const payload = rdStationEnvelope({
       eventUuid: "aaaa0005-0000-4000-8000-000000000005",
       leadId: "5035999005",
@@ -1223,9 +1223,9 @@ describe("POST /api/v1/webhooks/in/[token] — RD Station (envelope leads[])", (
     expect(n.n).toBe(0);
   });
 
-  it("rd 6 — isolamento: MESMO event_uuid em org A e org B cria DOIS leads distintos", async () => {
+  it("rd 6 — isolation: SAME event_uuid in org A and org B creates TWO distinct leads", async () => {
     const uuid = "aaaa0006-0000-4000-8000-000000000006";
-    const resA = await POST(
+    const resLocal = await POST(
       jsonReq(TOKEN_RDSTATION, rdStationEnvelope({ eventUuid: uuid, leadId: "5035999006", email: "orga.rd@example.com" })),
       reqCtx(TOKEN_RDSTATION),
     );
@@ -1233,18 +1233,18 @@ describe("POST /api/v1/webhooks/in/[token] — RD Station (envelope leads[])", (
       jsonReq(TOKEN_RDSTATION_B, rdStationEnvelope({ eventUuid: uuid, leadId: "5035999006", email: "orgb.rd@example.com" })),
       reqCtx(TOKEN_RDSTATION_B),
     );
-    expect(resA.status).toBe(200);
+    expect(resLocal.status).toBe(200);
     expect(resB.status).toBe(200);
-    const idA = ((await resA.json()) as { data: { lead_id: string } }).data.lead_id;
+    const id = ((await resLocal.json()) as { data: { lead_id: string } }).data.lead_id;
     const idB = ((await resB.json()) as { data: { lead_id: string } }).data.lead_id;
-    expect(idA).not.toBe(idB);
-    const orgA = rows(`select organization_id from public.crm_leads where id = '${idA}'`)[0]!;
+    expect(id).not.toBe(idB);
+    const orgLocal = rows(`select organization_id from public.crm_leads where id = '${id}'`)[0]!;
     const orgB = rows(`select organization_id from public.crm_leads where id = '${idB}'`)[0]!;
-    expect(orgA.organization_id).toBe(GOV_ORG);
+    expect(orgLocal.organization_id).toBe(GOV_ORG);
     expect(orgB.organization_id).toBe(WHIN_ORG_B);
   });
 
-  it("rd 7 — payload FLAT no mesmo endpoint continua caindo no mapeador genérico (sem regressão)", async () => {
+  it("rd 7 — FLAT payload on the same endpoint keeps falling into the generic mapper (no regression)", async () => {
     const res = await POST(
       jsonReq(TOKEN_RDSTATION, { nome: "Flat No RD Source", telefone: "11955550007" }),
       reqCtx(TOKEN_RDSTATION),
@@ -1253,11 +1253,11 @@ describe("POST /api/v1/webhooks/in/[token] — RD Station (envelope leads[])", (
     const leadId = ((await res.json()) as { data: { lead_id: string } }).data.lead_id;
     const lead = rows(`select external_id, title from public.crm_leads where id = '${leadId}'`)[0]!;
     expect(lead.title).toBe("Flat No RD Source");
-    expect(lead.external_id).toBeNull(); // genérico sem external_id de topo
+    expect(lead.external_id).toBeNull();
   });
 
-  it("o lead nasce na moeda da ORGANIZAÇÃO, e não num real em duro", async () => {
-    const [org, pipeline, stage, fonte] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  it("the lead is born in the ORGANIZATION’s currency, and not in hard reais", async () => {
+    const [org, pipeline, stage, source] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     const token = `wh-in-euro-${org.slice(0, 8)}`;
     sql(`
       insert into public.organizations (id, slug, legal_name, display_name, currency)
@@ -1268,12 +1268,12 @@ describe("POST /api/v1/webhooks/in/[token] — RD Station (envelope leads[])", (
         values ('${stage}', '${org}', '${pipeline}', 'Novo', 'novo', 1000);
       insert into public.webhook_sources
         (id, organization_id, name, path_token, default_pipeline_id, default_stage_id)
-        values ('${fonte}', '${org}', 'Landing PT', '${token}', '${pipeline}', '${stage}');
+        values ('${source}', '${org}', 'Landing PT', '${token}', '${pipeline}', '${stage}');
     `);
     const res = await POST(jsonReq(token, { nome: "Rita", telefone: "+351912345678" }), reqCtx(token));
     expect(res.status).toBe(200);
-    const { data } = (await res.json()) as { data: { lead_id: string } };
-    const lead = rows(`select currency, organization_id from public.crm_leads where id = '${data.lead_id}'`)[0]!;
+    const { data: date } = (await res.json()) as { data: { lead_id: string } };
+    const lead = rows(`select currency, organization_id from public.crm_leads where id = '${date.lead_id}'`)[0]!;
     expect(lead.organization_id).toBe(org);
     expect(lead.currency).toBe("EUR");
   });
@@ -1305,7 +1305,7 @@ function elementorForm(over: Record<string, string> = {}): string {
 }
 
 describe("POST /api/v1/webhooks/in/[token] — Elementor Pro (fields[id][value])", () => {
-  it("elementor 1 — envio real: cria contato + lead na org da FONTE, identidade e campos extras dos colchetes", async () => {
+  it("Elementor 1 — actual sending: creates contact + lead in the SOURCE org, identity and extra fields in the brackets", async () => {
     const res = await POST(formReq(TOKEN_ELEMENTOR, elementorForm()), reqCtx(TOKEN_ELEMENTOR));
     expect(res.status).toBe(200);
     const leadId = ((await res.json()) as { data: { lead_id: string } }).data.lead_id;
@@ -1317,7 +1317,7 @@ describe("POST /api/v1/webhooks/in/[token] — Elementor Pro (fields[id][value])
     const cf = lead.custom_fields as Record<string, unknown>;
     expect(cf.servico).toBe("projeto_customizado");
     expect(cf.elementor_form_id).toBe("57e8a20");
-    // As chaves cruas dos colchetes não vazam para o lead.
+
     expect(Object.keys(cf).some((k) => k.startsWith("fields["))).toBe(false);
 
     const contact = rows(`select * from public.contacts where id = '${lead.contact_id}'`)[0]!;
@@ -1325,7 +1325,7 @@ describe("POST /api/v1/webhooks/in/[token] — Elementor Pro (fields[id][value])
     expect(contact.email).toBe("maria.elementor@example.com");
   });
 
-  it("elementor 2 — form-urlencoded plano com campos internos do JetFormBuilder: genérico, sem __refer/__form_id no lead", async () => {
+  it("Elementor 2 — flat form-urlencoded with internal JetFormBuilder fields: generic, no __refer/__form_id in lead", async () => {
     const body = new URLSearchParams({
       nome: "Joana Jet",
       telefone: "11955550072",

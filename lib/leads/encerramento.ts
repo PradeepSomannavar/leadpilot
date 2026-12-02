@@ -1,4 +1,4 @@
-/** ENCERRAR A DEMANDA — o outro lado do invariante 4 da doutrina. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
@@ -20,31 +20,25 @@ import {
   recusaDeMotivoDaPerdaPeloBanco,
 } from "@/lib/leads/motivo-da-perda";
 
-/** Como a demanda terminou. Não há terceira: encerrar é ganhar ou perder. */
+
 export type DesfechoDaDemanda = "won" | "lost";
 
 export interface EncerraDemandaInput {
   leadId: string;
   desfecho: DesfechoDaDemanda;
-  /**
-   * OBRIGATÓRIO em `lost` (P-03): perder sem motivo não ensina nada a ninguém.
-   * Em `won` é o MOTIVO DE GANHO (issue #1536):
-   */
+
   motivo?: string | null;
-  /**
-   * A razão da linha na timeline, quando o desfecho padrão ("Ganho" /
-   * "Perdido — <motivo>") diria algo FALSO a quem lê.
-   */
+
   razaoNaTimeline?: string;
-  /** Acrescentado ao `payload` da linha (ex.: para onde o negócio foi). */
+
   payloadNaTimeline?: Record<string, unknown>;
-  /** Para quem fecha SEM intenção humana (o aviso de pago do provedor): */
+
   travaOtimista?: boolean;
 }
 
 export interface DemandaEncerrada {
   lead: Record<string, unknown>;
-  /** `true` = já estava no desfecho pedido; nada foi alterado (idempotente). */
+
   jaEstava: boolean;
 }
 
@@ -61,7 +55,7 @@ function actorAuditPayload(actor: Actor): {
   };
 }
 
-function conflitoDeEstado(ctx: HandlerCtx): ApiError {
+function conflictOfState(ctx: HandlerCtx): ApiError {
   return new ApiError(
     409,
     "state_conflict",
@@ -71,7 +65,7 @@ function conflitoDeEstado(ctx: HandlerCtx): ApiError {
   );
 }
 
-/** Fecha o negócio movendo-o para o estágio terminal do funil. */
+
 export async function encerraDemanda(
   supabase: SupabaseClient,
   ctx: HandlerCtx,
@@ -111,16 +105,16 @@ export async function encerraDemanda(
     return { lead: lead as Record<string, unknown>, jaEstava: true };
   }
   if (input.travaOtimista && (lead as { status: string }).status !== "open") {
-    throw conflitoDeEstado(ctx);
+    throw conflictOfState(ctx);
   }
 
-  const colunaTerminal = input.desfecho === "won" ? "is_won" : "is_lost";
+  const columnTerminal = input.desfecho === "won" ? "is_won" : "is_lost";
   const { data: stage, error: stErr } = await supabase
     .from("crm_stages")
     .select("id, name")
     .eq("organization_id", ctx.organization_id)
     .eq("pipeline_id", (lead as { pipeline_id: string }).pipeline_id)
-    .eq(colunaTerminal, true)
+    .eq(columnTerminal, true)
     .eq("is_archived", false)
     .order("position", { ascending: true })
     .limit(1)
@@ -145,9 +139,9 @@ export async function encerraDemanda(
   }
 
   const terminalStageId = (stage as { id: string }).id;
-  // O card que CHEGA à etapa de ganho/perda entra no TOPO (#3461), a mesma
-  // regra da criação e do move sem posição: lê-se o PRIMEIRO da etapa.
-  const { data: primeiraPosicao, error: primeiraPosicaoErr } = await supabase
+
+
+  const { data: firstPosition, error: firstPositionErr } = await supabase
     .from("crm_leads")
     .select("position_in_stage")
     .eq("organization_id", ctx.organization_id)
@@ -156,17 +150,17 @@ export async function encerraDemanda(
     .limit(1)
     .maybeSingle();
 
-  if (primeiraPosicaoErr) {
-    throw new ApiError(500, "internal_error", undefined, ctx.requestId, primeiraPosicaoErr.message);
+  if (firstPositionErr) {
+    throw new ApiError(500, "internal_error", undefined, ctx.requestId, firstPositionErr.message);
   }
 
-  // Esta função é o fecho compartilhado: botão "Marcar como ganho/perdido",
-  // `/win`, `/lose`, a origem do clone, `crm_close_demand` (MCP) e a ação …
+
+
   const settings = await settingsDoFunil(
     supabase,
     (lead as { pipeline_id: string }).pipeline_id,
   );
-  const vereditoDeCampos = validaCamposExigidos({
+  const verdictOfFields = validaCamposExigidos({
     lead: lead as Record<string, unknown>,
     settingsDoFunil: settings,
     camposComAnexo: await camposComAnexo(
@@ -178,40 +172,40 @@ export async function encerraDemanda(
     destino: { stageId: stage.id, desfecho: input.desfecho },
     motivoDeGanho: input.desfecho === "won" ? input.motivo ?? null : null,
   });
-  if (vereditoDeCampos.faltando.length > 0) {
-    const recusa = recusaDeCamposObrigatorios(
-      vereditoDeCampos.faltando,
+  if (verdictOfFields.faltando.length > 0) {
+    const rejection = recusaDeCamposObrigatorios(
+      verdictOfFields.faltando,
       ctx.idioma,
     );
     throw new ApiError(
       422,
-      recusa.codigo,
-      { faltando: vereditoDeCampos.faltando },
+      rejection.codigo,
+      { faltando: verdictOfFields.faltando },
       ctx.requestId,
-      recusa.mensagem,
+      rejection.mensagem,
     );
   }
-  // Sem lista cadastrada o motivo de ganho é texto livre; com lista, só o que
-  // está nela passa — quem aplica é o servidor, porque para o GANHO não há …
+
+
   if (input.desfecho === "won") {
-    const recusaGanho = recusaDeMotivoDoGanho({
+    const rejectionWon = recusaDeMotivoDoGanho({
       motivo: input.motivo,
       settingsDoFunil: settings,
       idioma: ctx.idioma,
     });
-    if (recusaGanho) {
+    if (rejectionWon) {
       throw new ApiError(
         422,
-        recusaGanho.codigo,
+        rejectionWon.codigo,
         undefined,
         ctx.requestId,
-        recusaGanho.mensagem,
+        rejectionWon.mensagem,
       );
     }
   }
 
   const nextPosition = posicaoDeEntradaNaEtapa(
-    primeiraPosicao?.position_in_stage == null ? null : Number(primeiraPosicao.position_in_stage),
+    firstPosition?.position_in_stage == null ? null : Number(firstPosition.position_in_stage),
   );
   const patch: Record<string, unknown> = {
     stage_id: terminalStageId,
@@ -219,32 +213,32 @@ export async function encerraDemanda(
     updated_at: new Date().toISOString(),
   };
   if (input.desfecho === "lost") patch.lost_reason = input.motivo;
-  // O ganho espelha a perda na MESMA escrita: `won_reason` só entra quando há
-  // motivo (a coluna é nullable e sem CHECK — a obrigatoriedade é do funil …
+
+
   if (input.desfecho === "won" && input.motivo?.trim()) {
     patch.won_reason = input.motivo.trim();
   }
 
-  const escrita = supabase
+  const writing = supabase
     .from("crm_leads")
     .update(patch)
     .eq("id", input.leadId)
     .eq("organization_id", ctx.organization_id);
-  const { data: alcancadas, error: updErr } = input.travaOtimista
-    ? await escrita.eq("status", "open").eq("stage_id", (lead as { stage_id: string }).stage_id).select("id")
-    : await escrita;
+  const { data: reached, error: updErr } = input.travaOtimista
+    ? await writing.eq("status", "open").eq("stage_id", (lead as { stage_id: string }).stage_id).select("id")
+    : await writing;
 
   if (updErr) {
-    // Rede de segurança (#917) — mesma dos outros três caminhos (arrasto, lote,
-    // agente):
-    const recusa = recusaDeMotivoDaPerdaPeloBanco(updErr, ctx.idioma);
-    if (recusa) {
-      throw new ApiError(422, recusa.codigo, undefined, ctx.requestId, recusa.mensagem);
+
+
+    const rejection = recusaDeMotivoDaPerdaPeloBanco(updErr, ctx.idioma);
+    if (rejection) {
+      throw new ApiError(422, rejection.codigo, undefined, ctx.requestId, rejection.mensagem);
     }
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, updErr.message);
   }
-  if (input.travaOtimista && (alcancadas ?? []).length === 0) {
-    throw conflitoDeEstado(ctx);
+  if (input.travaOtimista && (reached ?? []).length === 0) {
+    throw conflictOfState(ctx);
   }
 
   const { data: fresh } = await supabase
@@ -255,14 +249,12 @@ export async function encerraDemanda(
     .maybeSingle();
   const finalLead = (fresh ?? lead) as Record<string, unknown>;
 
-  // `fn_crm_lead_close_on_stage` atualiza o status e o trigger de eventos grava
-  // lead.won/lead.lost no event_log.
   const a = actorAuditPayload(ctx.actor);
   const eventType = input.desfecho === "won" ? "lead.won" : "lead.lost";
 
-  // A LINHA NA TIMELINE — o que faltava. `reason` nomeia o desfecho e, na perda,
-  // carrega o motivo, que é justamente o que muda a decisão de quem lê depois …
-  const atividade = await emitLeadActivity(supabase, {
+
+
+  const activity = await emitLeadActivity(supabase, {
     organizationId: ctx.organization_id,
     leadId: input.leadId,
     contactId: (finalLead as { contact_id?: string | null }).contact_id ?? null,
@@ -270,8 +262,8 @@ export async function encerraDemanda(
     sourceModule: "crm",
     sourceId: input.leadId,
     actor: ctx.actor,
-    // O rótulo do tipo já diz "Demanda encerrada" na tela; o reason acrescenta o
-    // DESFECHO e, na perda, o motivo — repetir o rótulo aqui deixaria a linha …
+
+
     reason:
       input.razaoNaTimeline ??
       (input.desfecho === "won" ? "Won" : razaoDaPerdaNaTimeline(input.motivo ?? "")),
@@ -282,15 +274,15 @@ export async function encerraDemanda(
       to_stage_id: (stage as { id: string }).id,
     },
   });
-  if (!atividade.ok) {
-    // Falha BAIXO: o negócio já fechou e prender o desfecho à timeline deixaria a
-    // operação refém do registro. Mas a perda é CONTADA — nunca engolida.
+  if (!activity.ok) {
+
+
     await registraFalhaDeAtividade(supabase, {
       organizationId: ctx.organization_id,
       leadId: input.leadId,
       tipo: "demand_closed",
       origem: "lib/leads/encerramento.encerraDemanda",
-      erro: atividade.error,
+      erro: activity.error,
       requestId: ctx.requestId,
     });
   }

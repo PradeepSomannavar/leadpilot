@@ -37,10 +37,10 @@ vi.mock("@/lib/audit", () => ({
 
 const ORG = "c05e7a00-0000-4000-8000-000000000001";
 const ORG_ALHEIA = "c05e7a00-0000-4000-8000-000000000002";
-const CONTATO = "c05e7a00-0000-4000-8000-0000000000c1";
+const CONTACT = "c05e7a00-0000-4000-8000-0000000000c1";
 
-const CONTATO_LINHA = {
-  id: CONTATO,
+const CONTACT_ROW = {
+  id: CONTACT,
   organization_id: ORG,
   name: "Joana Prado",
   display_name: "Joana",
@@ -68,48 +68,48 @@ const CONTATO_LINHA = {
   ai_opt_out: false,
 } satisfies Contact;
 
-/** Onde a contagem enxerga: ficha existente e agenda desta organização. */
-const estado = vi.hoisted(() => ({
+
+const state = vi.hoisted(() => ({
   contatoVisivel: true,
   agenda: [] as Array<Record<string, string>>,
 }));
 
-function supabaseFalso() {
-  const cadeiaDeContagem = () => {
-    const filtros: Array<[string, unknown]> = [];
-    const cadeia: Record<string, unknown> = {};
-    cadeia.select = () => cadeia;
-    cadeia.eq = (coluna: string, valor: unknown) => {
-      filtros.push([coluna, valor]);
-      return cadeia;
+function supabaseFalse() {
+  const chainOfCount = () => {
+    const filters: Array<[string, unknown]> = [];
+    const chain: Record<string, unknown> = {};
+    chain.select = () => chain;
+    chain.eq = (column: string, value: unknown) => {
+      filters.push([column, value]);
+      return chain;
     };
-    cadeia.then = (resolver: (v: unknown) => unknown) => {
-      const contagem = estado.agenda.filter((linha) =>
-        filtros.every(([coluna, valor]) => linha[coluna] === valor),
+    chain.then = (resolve: (v: unknown) => unknown) => {
+      const count = state.agenda.filter((row) =>
+        filters.every(([column, value]) => row[column] === value),
       ).length;
-      return Promise.resolve({ count: contagem, error: null }).then(resolver);
+      return Promise.resolve({ count: count, error: null }).then(resolve);
     };
-    return cadeia;
+    return chain;
   };
-  const cadeiaDeContato = () => {
-    const cadeia: Record<string, unknown> = {};
-    cadeia.select = () => cadeia;
-    cadeia.eq = () => cadeia;
-    cadeia.maybeSingle = async () => ({
-      data: estado.contatoVisivel ? { id: CONTATO, organization_id: ORG } : null,
+  const chainOfContact = () => {
+    const chain: Record<string, unknown> = {};
+    chain.select = () => chain;
+    chain.eq = () => chain;
+    chain.maybeSingle = async () => ({
+      data: state.contatoVisivel ? { id: CONTACT, organization_id: ORG } : null,
       error: null,
     });
-    return cadeia;
+    return chain;
   };
   return {
-    from: (tabela: string) =>
-      tabela === "contacts" ? cadeiaDeContato() : cadeiaDeContagem(),
+    from: (table: string) =>
+      table === "contacts" ? chainOfContact() : chainOfCount(),
   };
 }
 
 beforeEach(() => {
-  estado.contatoVisivel = true;
-  estado.agenda = [];
+  state.contatoVisivel = true;
+  state.agenda = [];
   getMock.mockReset();
   deleteMock.mockReset();
   deleteMock.mockResolvedValue(undefined);
@@ -126,23 +126,23 @@ beforeEach(() => {
     },
     org: { orgId: ORG, name: "Clínica", role: "agent" },
   } as never);
-  vi.mocked(createClient).mockResolvedValue(supabaseFalso() as never);
+  vi.mocked(createClient).mockResolvedValue(supabaseFalse() as never);
 });
 
-async function consultarRota() {
+async function queryRoute() {
   const { GET } = await import("@/app/api/v1/contacts/[id]/vinculos/route");
-  const res = await GET(
-    new NextRequest(`https://crm.exemplo/api/v1/contacts/${CONTATO}/vinculos`),
-    { params: Promise.resolve({ id: CONTATO }) },
+  const response = await GET(
+    new NextRequest(`https://crm.exemplo/api/v1/contacts/${CONTACT}/vinculos`),
+    { params: Promise.resolve({ id: CONTACT }) },
   );
-  return { status: res.status, body: (await res.json()) as Record<string, never> };
+  return { status: response.status, body: (await response.json()) as Record<string, never> };
 }
 
-describe("GET /api/v1/contacts/[id]/vinculos — a pré-checagem", () => {
-  it("conta o compromisso da própria organização e nomeia o vínculo", async () => {
-    estado.agenda = [{ contact_id: CONTATO, organization_id: ORG }];
+describe("GET /api/v1/contacts/[id]/vinculos — the pre-check", () => {
+  it("counts the commitment of the organization itself and names the link", async () => {
+    state.agenda = [{ contact_id: CONTACT, organization_id: ORG }];
 
-    const { status, body } = await consultarRota();
+    const { status, body } = await queryRoute();
 
     expect(status).toBe(200);
     expect((body as unknown as { data: unknown }).data).toEqual({
@@ -151,10 +151,10 @@ describe("GET /api/v1/contacts/[id]/vinculos — a pré-checagem", () => {
     });
   });
 
-  it("o compromisso de outra organização não aparece", async () => {
-    estado.agenda = [{ contact_id: CONTATO, organization_id: ORG_ALHEIA }];
+  it("commitment from another organization does not appear", async () => {
+    state.agenda = [{ contact_id: CONTACT, organization_id: ORG_ALHEIA }];
 
-    const { status, body } = await consultarRota();
+    const { status, body } = await queryRoute();
 
     expect(status).toBe(200);
     expect((body as unknown as { data: unknown }).data).toEqual({
@@ -163,26 +163,26 @@ describe("GET /api/v1/contacts/[id]/vinculos — a pré-checagem", () => {
     });
   });
 
-  it("ficha que a organização não enxerga responde 404, sem contar nada", async () => {
-    estado.contatoVisivel = false;
-    estado.agenda = [{ contact_id: CONTATO, organization_id: ORG }];
+  it("form that the organization does not see responds 404, without saying anything", async () => {
+    state.contatoVisivel = false;
+    state.agenda = [{ contact_id: CONTACT, organization_id: ORG }];
 
-    const { status } = await consultarRota();
+    const { status } = await queryRoute();
 
     expect(status).toBe(404);
   });
 });
 
-function comQuery(ui: ReactNode) {
+function withQuery(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
 }
 
-function montarTabela() {
+function buildTable() {
   return render(
-    comQuery(
+    withQuery(
       <ContactsTable
-        contacts={[CONTATO_LINHA]}
+        contacts={[CONTACT_ROW]}
         orderBy="last_activity_at"
         orderDir="desc"
         onSort={() => {}}
@@ -191,16 +191,16 @@ function montarTabela() {
   );
 }
 
-async function abrirExclusao() {
-  montarTabela();
+async function openExclusao() {
+  buildTable();
   fireEvent.click(screen.getByTitle("Delete contact"));
 }
 
-describe("diálogo 'Excluir contato?' — o aviso antes do clique", () => {
-  it("com compromisso: nomeia o vínculo e leva para a Agenda", async () => {
+describe("'Delete contact?' dialog — the warning before clicking", () => {
+  it("with commitment: name the link and take it to the Agenda", async () => {
     getMock.mockResolvedValue({ data: { por_tabela: { calendar_appointments: 1 } } });
 
-    await abrirExclusao();
+    await openExclusao();
 
     expect(
       await screen.findByText(
@@ -211,23 +211,23 @@ describe("diálogo 'Excluir contato?' — o aviso antes do clique", () => {
       "href",
       "/app/agenda",
     );
-    expect(getMock).toHaveBeenCalledWith(`/api/v1/contacts/${CONTATO}/vinculos`);
+    expect(getMock).toHaveBeenCalledWith(`/api/v1/contacts/${CONTACT}/vinculos`);
   });
 
-  it("sem vínculo: nenhum aviso, e a exclusão passa", async () => {
+  it("no link: no warning, and the deletion passes", async () => {
     getMock.mockResolvedValue({ data: { por_tabela: {} } });
 
-    await abrirExclusao();
+    await openExclusao();
 
     expect(await screen.findByText("Delete contact?")).toBeInTheDocument();
     expect(screen.queryByText(/This contact has/i)).toBeNull();
     expect(screen.getByText(/and the associated conversation, if any/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    // `mutateAsync` entra na fila do react-query: a chamada da rota vem no
-    // mesmo tick seguinte, não dentro do `fireEvent`.
+
+
     await waitFor(() =>
-      expect(deleteMock).toHaveBeenCalledWith(`/api/v1/contacts/${CONTATO}`),
+      expect(deleteMock).toHaveBeenCalledWith(`/api/v1/contacts/${CONTACT}`),
     );
   });
 });

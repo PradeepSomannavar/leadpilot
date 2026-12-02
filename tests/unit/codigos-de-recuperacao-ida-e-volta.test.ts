@@ -6,78 +6,78 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createClient } from "@/lib/supabase/server";
 
-type Linha = { id: string; user_id: string; code_hash: Buffer; used_at: string | null };
+type Row = { id: string; user_id: string; code_hash: Buffer; used_at: string | null };
 
-const banco = vi.hoisted(() => ({ linhas: [] as Linha[], proximoId: 1 }));
+const database = vi.hoisted(() => ({ linhas: [] as Row[], proximoId: 1 }));
 
-/** Entrada de `bytea` do Postgres: `\x` + hex, senão formato escape. */
-function byteaIn(valor: unknown): Buffer {
-  // Um objeto no JSON vira o texto do próprio JSON na coluna (medido na VPS).
-  const texto = typeof valor === "string" ? valor : JSON.stringify(valor);
-  if (texto.startsWith("\\x")) {
-    const hex = texto.slice(2);
+
+function byteaIn(value: unknown): Buffer {
+
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  if (text.startsWith("\\x")) {
+    const hex = text.slice(2);
     if (!/^([0-9a-fA-F]{2})*$/.test(hex)) throw new Error("22P02 invalid hexadecimal");
     return Buffer.from(hex, "hex");
   }
-  const partes: Buffer[] = [];
-  for (let i = 0; i < texto.length; ) {
-    if (texto[i] !== "\\") {
-      const cp = texto.codePointAt(i)!;
+  const parts: Buffer[] = [];
+  for (let i = 0; i < text.length; ) {
+    if (text[i] !== "\\") {
+      const cp = text.codePointAt(i)!;
       const ch = String.fromCodePoint(cp);
-      partes.push(Buffer.from(ch, "utf8"));
+      parts.push(Buffer.from(ch, "utf8"));
       i += ch.length;
-    } else if (texto[i + 1] === "\\") {
-      partes.push(Buffer.from([0x5c]));
+    } else if (text[i + 1] === "\\") {
+      parts.push(Buffer.from([0x5c]));
       i += 2;
-    } else if (/^[0-3][0-7]{2}$/.test(texto.slice(i + 1, i + 4))) {
-      partes.push(Buffer.from([parseInt(texto.slice(i + 1, i + 4), 8)]));
+    } else if (/^[0-3][0-7]{2}$/.test(text.slice(i + 1, i + 4))) {
+      parts.push(Buffer.from([parseInt(text.slice(i + 1, i + 4), 8)]));
       i += 4;
     } else {
       throw new Error("22P02 invalid input syntax for type bytea");
     }
   }
-  return Buffer.concat(partes);
+  return Buffer.concat(parts);
 }
 
-/** PostgREST mínimo para `user_recovery_codes`: insert, select filtrado, update, delete. */
-async function postgrest(entrada: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const url = new URL(String(entrada));
+
+async function postgrest(entry: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = new URL(String(entry));
   const metodo = (init?.method ?? "GET").toUpperCase();
-  // Outras tabelas (ex.: a limpeza de dispositivos confiáveis) não mexem nos códigos.
+
   if (!url.pathname.endsWith("/user_recovery_codes")) return new Response(null, { status: 204 });
-  const filtros = [...url.searchParams.entries()].filter(([k]) => !["select", "limit"].includes(k));
-  const casa = (l: Linha) =>
-    filtros.every(([col, f]) => {
-      if (f === "is.null") return l[col as keyof Linha] === null;
+  const filters = [...url.searchParams.entries()].filter(([k]) => !["select", "limit"].includes(k));
+  const home = (l: Row) =>
+    filters.every(([col, f]) => {
+      if (f === "is.null") return l[col as keyof Row] === null;
       const v = f.replace(/^eq\./, "");
       if (col === "code_hash") return byteaIn(v).equals(l.code_hash);
-      return String(l[col as keyof Linha]) === v;
+      return String(l[col as keyof Row]) === v;
     });
   try {
     if (metodo === "POST") {
-      const corpo = JSON.parse(String(init?.body)) as Array<{ user_id: string; code_hash: unknown }>;
-      for (const r of [corpo].flat()) {
-        banco.linhas.push({ id: `rc-${banco.proximoId++}`, user_id: r.user_id, code_hash: byteaIn(r.code_hash), used_at: null });
+      const body = JSON.parse(String(init?.body)) as Array<{ user_id: string; code_hash: unknown }>;
+      for (const r of [body].flat()) {
+        database.linhas.push({ id: `rc-${database.proximoId++}`, user_id: r.user_id, code_hash: byteaIn(r.code_hash), used_at: null });
       }
       return new Response(null, { status: 201 });
     }
     if (metodo === "DELETE") {
-      banco.linhas = banco.linhas.filter((l) => !casa(l));
+      database.linhas = database.linhas.filter((l) => !home(l));
       return new Response(null, { status: 204 });
     }
     if (metodo === "PATCH") {
-      const mudanca = JSON.parse(String(init?.body)) as { used_at: string };
-      for (const l of banco.linhas.filter(casa)) l.used_at = mudanca.used_at;
+      const change = JSON.parse(String(init?.body)) as { used_at: string };
+      for (const l of database.linhas.filter(home)) l.used_at = change.used_at;
       return new Response(null, { status: 204 });
     }
-    const achadas = banco.linhas.filter(casa).map((l) => ({ id: l.id, used_at: l.used_at }));
+    const achadas = database.linhas.filter(home).map((l) => ({ id: l.id, used_at: l.used_at }));
     return new Response(JSON.stringify(achadas), { status: 200, headers: { "content-type": "application/json" } });
   } catch (err) {
     return new Response(JSON.stringify({ code: "22P02", message: (err as Error).message }), { status: 400 });
   }
 }
 
-const cliente = createSupabaseJs("http://banco.teste", "chave-de-servico", {
+const customer = createSupabaseJs("http://banco.teste", "chave-de-servico", {
   auth: { persistSession: false, autoRefreshToken: false },
   global: { fetch: postgrest as typeof fetch },
 });
@@ -89,7 +89,7 @@ vi.mock("@/lib/auth/server", () => ({ sessionAal: async () => "aal2" }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (t: string) => cliente.from(t),
+    from: (t: string) => customer.from(t),
     auth: {
       admin: {
         listUsers: async () => ({ data: { users: [{ id: "eu", email: "eu@exemplo.com" }] }, error: null }),
@@ -102,10 +102,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 import { regenerateRecoveryCodes } from "@/app/actions/settings/regenerateRecoveryCodes";
 import { useRecoveryCode as consumirCodigo } from "@/app/actions/auth/useRecoveryCode";
 
-const usar = (code: string) => consumirCodigo({ email: "eu@exemplo.com", code });
-const entrou = () => vi.mocked(redirect).mock.calls.some(([u]) => String(u).startsWith("/login?recovery_used=1"));
+const use = (code: string) => consumirCodigo({ email: "eu@exemplo.com", code });
+const entered = () => vi.mocked(redirect).mock.calls.some(([u]) => String(u).startsWith("/login?recovery_used=1"));
 
-async function emitir(): Promise<string[]> {
+async function issue(): Promise<string[]> {
   const r = await regenerateRecoveryCodes();
   if (!r.ok) throw new Error(`regenerar recusou: ${r.error}`);
   return r.recovery_codes;
@@ -113,7 +113,7 @@ async function emitir(): Promise<string[]> {
 
 beforeEach(() => {
   vi.stubEnv("INTERNAL_SECRET", "segredo-da-instalacao");
-  banco.linhas = [];
+  database.linhas = [];
   vi.mocked(redirect).mockClear();
   vi.mocked(createClient).mockResolvedValue({
     auth: {
@@ -123,31 +123,31 @@ beforeEach(() => {
   } as never);
 });
 
-describe("código de recuperação: gerar e usar", () => {
+describe("recovery code: generate and use", () => {
   it.each([
     ["como foi mostrado", (c: string) => c],
     ["em minúsculas", (c: string) => c.toLowerCase()],
     ["com hífen no meio", (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`],
     ["com espaços", (c: string) => ` ${c.slice(0, 4)} ${c.slice(4)} `],
-  ])("o código digitado %s entra uma vez, e a segunda vez é recusada", async (_nome, digitar) => {
-    const codigos = await emitir();
-    expect(banco.linhas).toHaveLength(10);
+  ])("the code entered %s enters once, and the second time is rejected", async (name, type) => {
+    const codes = await issue();
+    expect(database.linhas).toHaveLength(10);
 
-    expect(await usar(digitar(codigos[3]!))).toBeUndefined();
-    expect(entrou()).toBe(true);
-    expect(banco.linhas.filter((l) => l.used_at !== null)).toHaveLength(1);
+    expect(await use(type(codes[3]!))).toBeUndefined();
+    expect(entered()).toBe(true);
+    expect(database.linhas.filter((l) => l.used_at !== null)).toHaveLength(1);
 
     vi.mocked(redirect).mockClear();
-    expect(await usar(digitar(codigos[3]!))).toEqual({ ok: false, error: "invalid_or_used" });
-    expect(entrou()).toBe(false);
+    expect(await use(type(codes[3]!))).toEqual({ ok: false, error: "invalid_or_used" });
+    expect(entered()).toBe(false);
   });
 
-  it("um código que não foi emitido é recusado", async () => {
-    const codigos = await emitir();
-    const inventado = codigos[0] === "ABCDEFGH" ? "HGFEDCBA" : "ABCDEFGH";
-    expect(await usar(inventado)).toEqual({ ok: false, error: "invalid_or_used" });
-    expect(entrou()).toBe(false);
-    expect(banco.linhas.every((l) => l.used_at === null)).toBe(true);
+  it("a code that has not been issued is refused", async () => {
+    const codes = await issue();
+    const invented = codes[0] === "ABCDEFGH" ? "HGFEDCBA" : "ABCDEFGH";
+    expect(await use(invented)).toEqual({ ok: false, error: "invalid_or_used" });
+    expect(entered()).toBe(false);
+    expect(database.linhas.every((l) => l.used_at === null)).toBe(true);
   });
 
   it.each([
@@ -155,17 +155,17 @@ describe("código de recuperação: gerar e usar", () => {
     ["o sha256 cru do código", (c: string) => createHash("sha256").update(c).digest()],
     ["o sha256 com o prefixo, sem o segredo", (c: string) => createHash("sha256").update(`recovery-code:v2:${c}`).digest()],
     ["o HMAC com outro segredo", (c: string) => createHmac("sha256", "outro-segredo").update(`recovery-code:v2:${c}`).digest()],
-  ])("código gravado na forma antiga — %s — continua recusado", async (_nome, formaAntiga) => {
-    const codigo = "KQ7MXP3T";
-    banco.linhas.push({ id: "antiga", user_id: "eu", code_hash: formaAntiga(codigo), used_at: null });
-    expect(await usar(codigo)).toEqual({ ok: false, error: "invalid_or_used" });
-    expect(entrou()).toBe(false);
-    expect(banco.linhas[0]!.used_at).toBeNull();
+  ])("code written in the old way — %s — continues to be refused", async (name, shapeOld) => {
+    const codeLocal = "KQ7MXP3T";
+    database.linhas.push({ id: "antiga", user_id: "eu", code_hash: shapeOld(codeLocal), used_at: null });
+    expect(await use(codeLocal)).toEqual({ ok: false, error: "invalid_or_used" });
+    expect(entered()).toBe(false);
+    expect(database.linhas[0]!.used_at).toBeNull();
   });
 
-  it("sem o segredo da instalação, regenerar recusa sem gravar nada", async () => {
+  it("without the installation secret, regenerate refuses without recording anything", async () => {
     vi.stubEnv("INTERNAL_SECRET", "");
     await expect(regenerateRecoveryCodes()).rejects.toThrow(/INTERNAL_SECRET/);
-    expect(banco.linhas).toHaveLength(0);
+    expect(database.linhas).toHaveLength(0);
   });
 });

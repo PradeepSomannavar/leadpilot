@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FunisClient, type FunilDaLista } from "@/app/app/kanban/_client";
 
-/** As mutações do arquivo, para escolher se a rota aceita ou recusa. */
+
 const mocks = vi.hoisted(() => ({
   criar: vi.fn(),
   editar: vi.fn(),
@@ -30,7 +30,7 @@ vi.mock("@/hooks/pipelines/usePipelines", () => ({
 }));
 vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportarLeads: () => null }));
 
-const ARQUIVADO: FunilDaLista = {
+const ARCHIVED: FunilDaLista = {
   id: "funil-velho",
   name: "Comercial 2025",
   slug: "comercial-2025",
@@ -39,10 +39,10 @@ const ARQUIVADO: FunilDaLista = {
   is_default: false,
 };
 
-/** A recusa que a rota escreve — a frase que explica POR QUE não dá. */
-const RECUSA = "Este funil tem 3 negócios: excluir levaria as etapas junto.";
 
-function comQuery(ui: ReactNode) {
+const REFUSAL = "Este funil tem 3 negócios: excluir levaria as etapas junto.";
+
+function withQuery(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
 }
@@ -51,102 +51,102 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("a confirmação da exclusão da gaveta", () => {
-  it("é um `alertdialog` que prende o foco, e não um aviso solto na página", async () => {
+describe("confirming the deletion of the drawer", () => {
+  it("it's a `alertdialog` that holds focus, not a warning loose on the page", async () => {
     const user = userEvent.setup();
     render(
-      comQuery(<FunisClient funis={[]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />),
+      withQuery(<FunisClient funis={[]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />),
     );
 
     await user.click(screen.getByTestId("arquivados-abrir"));
-    await user.click(screen.getByTestId(`excluir-arquivado-${ARQUIVADO.id}`));
+    await user.click(screen.getByTestId(`excluir-arquivado-${ARCHIVED.id}`));
 
-    // O papel que o leitor de tela lê como pergunta modal. Com o `Card` de
-    // antes, esta linha não achava nada: a pergunta não tinha papel nenhum.
-    const dialogo = screen.getByRole("alertdialog");
-    expect(dialogo).toHaveTextContent("This can't be undone:");
 
-    // O foco entra no diálogo...
-    expect(dialogo.contains(document.activeElement)).toBe(true);
-    // ...e NÃO sai: oito Tabs seguidos continuam dentro dele. Sem a prisão de
-    // foco (o `Card`), o terceiro Tab já estava no resto da tela.
+
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("This can't be undone:");
+
+
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+
     for (let i = 0; i < 8; i += 1) {
       await user.tab();
-      expect(dialogo.contains(document.activeElement)).toBe(true);
+      expect(dialog.contains(document.activeElement)).toBe(true);
     }
 
-    // E nada foi excluído por abrir a pergunta.
+
     expect(mocks.arquivar).not.toHaveBeenCalled();
     expect(mocks.editar).not.toHaveBeenCalled();
   });
 
-  it("só exclui depois do clique em «Excluir de vez», e recusa sem fechar", async () => {
+  it("only delete after clicking on “Delete forever”, and refuse without closing", async () => {
     const user = userEvent.setup();
-    mocks.arquivar.mockImplementation((_vars: unknown, opcoes: { onError: (e: unknown) => void }) =>
-      opcoes.onError(new Error(RECUSA)),
+    mocks.arquivar.mockImplementation((vars: unknown, options: { onError: (e: unknown) => void }) =>
+      options.onError(new Error(REFUSAL)),
     );
 
     render(
-      comQuery(<FunisClient funis={[]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />),
+      withQuery(<FunisClient funis={[]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />),
     );
 
     await user.click(screen.getByTestId("arquivados-abrir"));
-    await user.click(screen.getByTestId(`excluir-arquivado-${ARQUIVADO.id}`));
-    await user.click(screen.getByTestId(`excluir-confirmar-${ARQUIVADO.id}`));
+    await user.click(screen.getByTestId(`excluir-arquivado-${ARCHIVED.id}`));
+    await user.click(screen.getByTestId(`excluir-confirmar-${ARCHIVED.id}`));
 
     expect(mocks.arquivar).toHaveBeenCalledTimes(1);
-    // A recusa da rota aparece INTEIRA, dentro da pergunta — que segue aberta
-    // para quem quiser tentar de outro jeito.
-    expect(await screen.findByTestId(`excluir-erro-${ARQUIVADO.id}`)).toHaveTextContent(RECUSA);
+
+
+    expect(await screen.findByTestId(`excluir-erro-${ARCHIVED.id}`)).toHaveTextContent(REFUSAL);
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 });
 
-describe("o botão da gaveta", () => {
-  it("diz QUAL lista ele controla, com `aria-controls` apontando para o `ul`", async () => {
+describe("the drawer button", () => {
+  it("says WHICH list it controls, with `aria-controls` pointing to `ul`", async () => {
     const user = userEvent.setup();
     render(
-      comQuery(<FunisClient funis={[]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />),
+      withQuery(<FunisClient funis={[]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />),
     );
 
-    const botao = screen.getByTestId("arquivados-abrir");
-    await user.click(botao);
+    const button = screen.getByTestId("arquivados-abrir");
+    await user.click(button);
 
-    const id = botao.getAttribute("aria-controls");
+    const id = button.getAttribute("aria-controls");
     expect(id).toBeTruthy();
 
-    const lista = document.getElementById(id as string);
-    expect(lista?.tagName).toBe("UL");
-    // É A lista: a linha do funil arquivado mora dentro dela.
-    expect(lista).toContainElement(screen.getByTestId(`arquivado-${ARQUIVADO.id}`));
-    // E o `aria-expanded` continua contando o estado, agora com o alvo junto.
-    expect(botao).toHaveAttribute("aria-expanded", "true");
+    const list = document.getElementById(id as string);
+    expect(list?.tagName).toBe("UL");
+
+    expect(list).toContainElement(screen.getByTestId(`arquivado-${ARCHIVED.id}`));
+
+    expect(button).toHaveAttribute("aria-expanded", "true");
   });
 });
 
-describe("o erro da linha", () => {
-  it("não usa o mesmo testid dos dois lados da tela quando o funil está nos dois", async () => {
+describe("the line error", () => {
+  it("does not use the same testid on both sides of the screen when the funnel is on both", async () => {
     const user = userEvent.setup();
-    mocks.editar.mockImplementation((_vars: unknown, opcoes: { onError: (e: unknown) => void }) =>
-      opcoes.onError(new Error(RECUSA)),
+    mocks.editar.mockImplementation((vars: unknown, options: { onError: (e: unknown) => void }) =>
+      options.onError(new Error(REFUSAL)),
     );
 
     render(
-      comQuery(
-        <FunisClient funis={[ARQUIVADO]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />,
+      withQuery(
+        <FunisClient funis={[ARCHIVED]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />,
       ),
     );
 
     await user.click(screen.getByTestId("arquivados-abrir"));
-    // Falha a ação da gaveta: o estado de erro da tela é um só, então as duas
-    // linhas com esse id desenham o erro.
-    await user.click(screen.getByTestId(`desarquivar-${ARQUIVADO.id}`));
 
-    // O lado vivo continua sendo `erro-<id>` — e resolve para UM elemento só.
-    expect(await screen.findByTestId(`erro-${ARQUIVADO.id}`)).toHaveTextContent(RECUSA);
-    // O lado da gaveta tem nome próprio.
-    const daGaveta = screen.getByTestId(`erro-arquivado-${ARQUIVADO.id}`);
-    expect(daGaveta).toHaveTextContent(RECUSA);
-    expect(daGaveta).not.toBe(screen.getByTestId(`erro-${ARQUIVADO.id}`));
+
+    await user.click(screen.getByTestId(`desarquivar-${ARCHIVED.id}`));
+
+
+    expect(await screen.findByTestId(`erro-${ARCHIVED.id}`)).toHaveTextContent(REFUSAL);
+
+    const ofGaveta = screen.getByTestId(`erro-arquivado-${ARCHIVED.id}`);
+    expect(ofGaveta).toHaveTextContent(REFUSAL);
+    expect(ofGaveta).not.toBe(screen.getByTestId(`erro-${ARCHIVED.id}`));
   });
 });

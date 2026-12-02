@@ -7,7 +7,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MediaUnavailable } from "./MediaUnavailable";
 import { mediaSrc } from "./media-utils";
 
-/** Figurinha: inline, sem bolha — como no WhatsApp. */
 export function StickerMedia({ messageId }: { messageId: string }) {
   const t = useT();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");

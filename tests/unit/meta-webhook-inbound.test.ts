@@ -12,8 +12,8 @@ const inbound = (i: number) =>
     (e): e is InboundMessageEvent => e.kind === "inbound_message",
   );
 
-describe("inbound real — texto", () => {
-  it("extrai a mensagem, o remetente e o número NOSSO que recebeu", () => {
+describe("real inbound — text", () => {
+  it("extracts the message, the sender and the OUR number you received", () => {
     const [e] = inbound(0);
     expect(e).toMatchObject({
       kind: "inbound_message",
@@ -25,46 +25,46 @@ describe("inbound real — texto", () => {
     });
   });
 
-  it("o `wamid` vira a chave de idempotência", () => {
+  it("`wamid` becomes the idempotence key", () => {
     const [e] = inbound(0);
     expect(e!.externalId).toMatch(/^wamid\./);
   });
 
-  it("o timestamp vem em SEGUNDOS — tratá-lo como ms daria 1970", () => {
+  it("the timestamp comes in SECONDS — treating it as ms would give it 1970", () => {
     const [e] = inbound(0);
     expect(e!.sentAt.getUTCFullYear()).toBe(2026);
   });
 
-  it("texto não tem mídia", () => {
+  it("text has no media", () => {
     expect(inbound(0)[0]!.media).toBeNull();
   });
 });
 
-describe("inbound real — nota de voz", () => {
-  it("reconhece áudio e marca `voice`", () => {
+describe("real inbound — voice note", () => {
+  it("recognizes audio and marks `voice`", () => {
     const [e] = inbound(1);
     expect(e!.type).toBe("audio");
     expect(e!.media).toMatchObject({ voice: true, mime: "audio/ogg; codecs=opus" });
   });
 
-  it("a Meta manda URL PRONTA, não só o media_id", () => {
-    // Eu tinha antecipado que viria só o id, exigindo outra chamada à Graph API.
-    // Vem os dois — e a URL tem `ext=` de expiração, então baixe na hora.
+  it("Meta sends READY URL, not just the media_id", () => {
+
+
     const [e] = inbound(1);
     expect(e!.media!.id).toBeTruthy();
     expect(e!.media!.url).toContain("lookaside.fbsbx.com");
   });
 
-  it("nota de voz não tem `text`", () => {
+  it("voice note does not have `text`", () => {
     expect(inbound(1)[0]!.text).toBeNull();
   });
 });
 
-describe("o que separa inbound de status de entrega", () => {
-  it("`messages[]` é do CONTATO; `statuses[]` é das NOSSAS", () => {
-    // Os dois chegam no mesmo `field: "messages"`. Tratá-los no mesmo `if` faria um
-    // mascarar o outro quando viessem juntos no mesmo payload.
-    const misto = parseMetaWebhook({
+describe("what separates inbound from delivery status", () => {
+  it("`messages[]` is from CONTACT; `statuses[]` is OUR", () => {
+
+
+    const mixed = parseMetaWebhook({
       object: "whatsapp_business_account",
       entry: [
         {
@@ -86,12 +86,12 @@ describe("o que separa inbound de status de entrega", () => {
         },
       ],
     });
-    expect(misto.map((e) => e.kind)).toEqual(["inbound_message", "message_status"]);
+    expect(mixed.map((e) => e.kind)).toEqual(["inbound_message", "message_status"]);
   });
 });
 
-describe("payload capenga não vira linha meia-boca", () => {
-  it("mensagem sem id é descartada", () => {
+describe("lame payload does not become a half-assed line", () => {
+  it("message without id is discarded", () => {
     const r = parseMetaWebhook({
       object: "whatsapp_business_account",
       entry: [
@@ -104,7 +104,7 @@ describe("payload capenga não vira linha meia-boca", () => {
     expect(r).toEqual([]);
   });
 
-  it("mensagem sem remetente é descartada", () => {
+  it("message without sender is discarded", () => {
     const r = parseMetaWebhook({
       object: "whatsapp_business_account",
       entry: [
@@ -117,9 +117,9 @@ describe("payload capenga não vira linha meia-boca", () => {
     expect(r).toEqual([]);
   });
 
-  it("tipo que não conhecemos ainda atravessa, sem mídia inventada", () => {
-    // Sticker/location/contact chegam com formas próprias. Descartar seria perder
-    // mensagem do cliente; inventar mídia seria pior.
+  it("type we don't know still crosses, without invented media", () => {
+
+
     const [e] = parseMetaWebhook({
       object: "whatsapp_business_account",
       entry: [
@@ -141,7 +141,7 @@ describe("payload capenga não vira linha meia-boca", () => {
   });
 });
 
-describe("inbound — clique em botão", () => {
+describe("inbound — click button", () => {
   const envelope = (message: Record<string, unknown>) =>
     ({
       object: "whatsapp_business_account",
@@ -163,29 +163,29 @@ describe("inbound — clique em botão", () => {
       ],
     }) as unknown as Parameters<typeof parseMetaWebhook>[0];
 
-  const unico = (message: Record<string, unknown>) => {
-    const eventos = parseMetaWebhook(envelope(message)).filter(
+  const unique = (message: Record<string, unknown>) => {
+    const events = parseMetaWebhook(envelope(message)).filter(
       (e): e is InboundMessageEvent => e.kind === "inbound_message",
     );
-    expect(eventos).toHaveLength(1);
-    return eventos[0]!;
+    expect(events).toHaveLength(1);
+    return events[0]!;
   };
 
-  it("botão de modelo entra como texto, com o rótulo tocado", () => {
-    const e = unico({ type: "button", button: { payload: "Algumas", text: "Algumas" } });
+  it("template button enters as text, with the label tapped", () => {
+    const e = unique({ type: "button", button: { payload: "Algumas", text: "Algumas" } });
     expect(e.type).toBe("text");
     expect(e.text).toBe("Algumas");
     expect(e.media).toBeNull();
   });
 
-  it("sem `text`, o `payload` do botão é o rótulo", () => {
-    expect(unico({ type: "button", button: { payload: "NAO_SEI" } }).text).toBe("NAO_SEI");
+  it("without `text`, the button's `payload` is the label", () => {
+    expect(unique({ type: "button", button: { payload: "NAO_SEI" } }).text).toBe("NAO_SEI");
   });
 
-  it("resposta interativa (botão e lista) entra como texto com o título", () => {
-    const botao = unico({ type: "interactive", interactive: { type: "button_reply", button_reply: { id: "b1", title: "Quero ver" } } });
-    expect([botao.type, botao.text]).toEqual(["text", "Quero ver"]);
-    const lista = unico({ type: "interactive", interactive: { type: "list_reply", list_reply: { id: "l1", title: "Calendar" } } });
-    expect([lista.type, lista.text]).toEqual(["text", "Calendar"]);
+  it("interactive response (button and list) enters as text with the title", () => {
+    const button = unique({ type: "interactive", interactive: { type: "button_reply", button_reply: { id: "b1", title: "Quero ver" } } });
+    expect([button.type, button.text]).toEqual(["text", "Quero ver"]);
+    const list = unique({ type: "interactive", interactive: { type: "list_reply", list_reply: { id: "l1", title: "Calendar" } } });
+    expect([list.type, list.text]).toEqual(["text", "Calendar"]);
   });
 });

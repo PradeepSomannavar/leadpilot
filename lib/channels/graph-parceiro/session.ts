@@ -1,7 +1,3 @@
-/**
- * Persistência da sessão do canal Datafy — do lado de dentro do seam
- * (recorte do #1130, @vgamkt).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
@@ -18,15 +14,14 @@ export interface GraphPartnerSession {
   status: string | null;
   webhookPathToken: string | null;
   hasToken: boolean;
-  /** Cifrado; quem precisa saber se é um segredo de assinatura decifra no servidor. */
   webhookSecretEncrypted: string | null;
   archivedAt: string | null;
 }
 
-const COLUNAS =
+const COLUMNS =
   "id, datafy_phone_number_id, datafy_waba_id, phone_number, display_name, status, webhook_path_token, datafy_token_encrypted, webhook_secret_encrypted, archived_at";
 
-function toSessao(row: Record<string, unknown> | null): GraphPartnerSession | null {
+function toSession(row: Record<string, unknown> | null): GraphPartnerSession | null {
   if (!row) return null;
   return {
     id: row.id as string,
@@ -42,27 +37,22 @@ function toSessao(row: Record<string, unknown> | null): GraphPartnerSession | nu
   };
 }
 
-/**
- * A sessão deste canal na organização — a ATIVA primeiro. Reconectar por cima de
- * uma arquivada precisa trazer a linha de volta, não criar outra ao lado dela.
- */
 export async function findGraphPartnerSession(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<GraphPartnerSession | null> {
   const { data, error } = await admin
     .from("channel_sessions")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", organizationId)
     .eq("provider", CHANNEL_PROVIDER_DATAFY)
     .order("archived_at", { ascending: true, nullsFirst: true })
     .order("created_at", { ascending: false })
     .limit(1);
   if (error) throw new Error(`graph_partner_session_lookup_failed: ${error.message}`);
-  return toSessao((data as Record<string, unknown>[] | null)?.[0] ?? null);
+  return toSession((data as Record<string, unknown>[] | null)?.[0] ?? null);
 }
 
-/** Grava (ou ressuscita) a sessão com o token recém-validado. */
 export async function saveGraphPartnerSession(
   admin: SupabaseClient,
   input: {
@@ -78,7 +68,7 @@ export async function saveGraphPartnerSession(
     requestId: string;
   },
 ): Promise<{ error: string | null; channelSessionId: string | null }> {
-  const linha = {
+  const rowLocal = {
     organization_id: input.organizationId,
     provider: CHANNEL_PROVIDER_DATAFY,
     datafy_phone_number_id: input.phoneNumberId,
@@ -90,8 +80,6 @@ export async function saveGraphPartnerSession(
   };
 
   if (input.existente) {
-    // Reconectar é RESSUSCITAR: o mesmo update devolve credencial, número e a
-    // linha à vida, e a auditoria da volta sai de `reactivateChannelSession`.
     const r = await reactivateChannelSession(
       admin,
       {
@@ -99,7 +87,7 @@ export async function saveGraphPartnerSession(
         channelSessionId: input.existente.id,
         archivedAt: input.existente.archivedAt,
       },
-      linha,
+      rowLocal,
       {
         userId: input.userId,
         requestId: input.requestId,
@@ -112,7 +100,7 @@ export async function saveGraphPartnerSession(
   const { data, error } = await admin
     .from("channel_sessions")
     .insert({
-      ...linha,
+      ...rowLocal,
       webhook_secret_encrypted: input.segredoProvisorioCifrado,
       metadata: metadataInicialDoCanal(),
     })
@@ -124,7 +112,6 @@ export async function saveGraphPartnerSession(
   };
 }
 
-/** Grava o segredo de assinatura do painel na sessão ATIVA desta organização. */
 export async function saveGraphPartnerSigningSecret(
   admin: SupabaseClient,
   input: { organizationId: string; channelSessionId: string; secretEncrypted: string },
@@ -139,10 +126,6 @@ export async function saveGraphPartnerSigningSecret(
   return { error: error?.message ?? null };
 }
 
-/**
- * O número e a conta que ESTA sessão atende — para a entrada conferir que o
- * evento é dela. A sessão veio do token do webhook;
- */
 export async function graphPartnerRefsDaSessao(
   admin: SupabaseClient,
   organizationId: string,

@@ -15,20 +15,18 @@ const S = `${Date.now()}`.slice(-6);
 
 let c: Creds;
 let origemId = "";
-let destinoId = "";
-let etapaOrigem = "";
-let etapaDestino = "";
+let destinationId = "";
+let stageOrigem = "";
+let stageDestination = "";
 let leadId = "";
 
-test.describe("Lote 12 — #936 a troca de funil", () => {
+test.describe("Lot 12 — #936 changing the funnel", () => {
   test.describe.configure({ timeout: 420_000 });
 
   test.beforeAll(async () => {
     test.setTimeout(420_000);
     c = creds();
-    // O DESTINO declara os MESMOS campos personalizados que a origem — sem
-    // isso o valor fica na linha e some da tela, e o teste mediria outra coisa.
-    const campos = [
+    const fields = [
       { key: "orcamento", label: "Budget", type: "text" },
       { key: "bairro", label: "Neighborhood", type: "text" },
     ];
@@ -36,22 +34,21 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
       organization_id: c.org_id,
       name: `Troca Origem ${S}`,
       slug: `troca-origem-${S}`,
-      settings: { fields: campos, lost_reasons: [] },
+      settings: { fields: fields, lost_reasons: [] },
     });
-    destinoId = await insere("crm_pipelines", {
+    destinationId = await insere("crm_pipelines", {
       organization_id: c.org_id,
       name: `Troca Destino ${S}`,
       slug: `troca-destino-${S}`,
-      settings: { fields: campos, lost_reasons: [] },
+      settings: { fields: fields, lost_reasons: [] },
     });
-    etapaOrigem = await insere("crm_stages", {
+    stageOrigem = await insere("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: origemId,
       name: "Open",
       slug: `aberto-o-${S}`,
       position: 1000,
     });
-    // A origem PRECISA de etapa de perda — é ali que o negócio é encerrado.
     await insere("crm_stages", {
       organization_id: c.org_id,
       pipeline_id: origemId,
@@ -60,16 +57,16 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
       position: 2000,
       is_lost: true,
     });
-    etapaDestino = await insere("crm_stages", {
+    stageDestination = await insere("crm_stages", {
       organization_id: c.org_id,
-      pipeline_id: destinoId,
+      pipeline_id: destinationId,
       name: "Income",
       slug: `entrada-d-${S}`,
       position: 1000,
     });
     await insere("crm_stages", {
       organization_id: c.org_id,
-      pipeline_id: destinoId,
+      pipeline_id: destinationId,
       name: "Lost",
       slug: `perdido-d-${S}`,
       position: 2000,
@@ -78,7 +75,7 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
     leadId = await insere("crm_leads", {
       organization_id: c.org_id,
       pipeline_id: origemId,
-      stage_id: etapaOrigem,
+      stage_id: stageOrigem,
       title: `Negócio ${S}`,
       position_in_stage: 1000,
       source: "manual",
@@ -88,7 +85,7 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
 
   test.afterAll(async () => {
     test.setTimeout(420_000);
-    for (const p of [origemId, destinoId]) {
+    for (const p of [origemId, destinationId]) {
       if (!p) continue;
       await admin.from("crm_lead_activities").delete().eq("pipeline_id", p);
       await admin.from("crm_leads").delete().eq("pipeline_id", p);
@@ -97,72 +94,65 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
     }
   });
 
-  test("o negócio chega ao outro funil com os campos personalizados, e as DUAS linhas do tempo contam", async ({
+  test("the deal reaches the other funnel with the custom fields, and BOTH timelines count", async ({
     page,
   }) => {
     await login(page, c.users.manager!.email, c.password);
 
-    // Estado de partida, pela tela.
     await page.goto(`/app/pipelines/${origemId}`);
     await expect(page.getByRole("group", { name: `Negócio: Negócio ${S}` })).toBeVisible({
       timeout: 60_000,
     });
     await captura(page, "936-01-origem-antes");
 
-    // A chamada sai do navegador logado — mesmo cookie que o botão usará.
-    const resposta = await page.request.post(`/api/v1/leads/${leadId}/clone`, {
-      data: { pipeline_id: destinoId },
+    const response = await page.request.post(`/api/v1/leads/${leadId}/clone`, {
+      data: { pipeline_id: destinationId },
     });
-    const corpo = await resposta.text();
-    registra(`#936 · POST /leads/${leadId}/clone = ${resposta.status()} · ${corpo.slice(0, 500)}`);
-    expect(resposta.status(), "a troca de funil devolve 201").toBe(201);
-    const clone = JSON.parse(corpo).data.lead as { id: string; custom_fields: Record<string, string> };
+    const body = await response.text();
+    registra(`#936 · POST /leads/${leadId}/clone = ${response.status()} · ${body.slice(0, 500)}`);
+    expect(response.status(), "a troca de funil devolve 201").toBe(201);
+    const clone = JSON.parse(body).data.lead as { id: string; custom_fields: Record<string, string> };
 
-    // ── O DESTINO, pela tela ──────────────────────────────────────────────
-    await page.goto(`/app/pipelines/${destinoId}`);
-    const cardNovo = page.getByRole("group", { name: `Negócio: Negócio ${S}` });
-    await expect(cardNovo).toBeVisible({ timeout: 60_000 });
+    await page.goto(`/app/pipelines/${destinationId}`);
+    const cardNew = page.getByRole("group", { name: `Negócio: Negócio ${S}` });
+    await expect(cardNew).toBeVisible({ timeout: 60_000 });
     await captura(page, "936-02-destino-com-o-card");
 
     registra(`#936 · custom_fields do clone = ${JSON.stringify(clone.custom_fields)}`);
     expect(clone.custom_fields).toEqual({ orcamento: "R$ 42.000", bairro: "Savassi" });
 
-    // ── A LINHA DO TEMPO do clone ─────────────────────────────────────────
-    await cardNovo.click();
-    const dossie = page.getByRole("dialog");
-    await expect(dossie).toBeVisible({ timeout: 30_000 });
-    await expect(dossie, "o clone precisa dizer de onde veio").toContainText("Veio", {
+    await cardNew.click();
+    const dossier = page.getByRole("dialog");
+    await expect(dossier).toBeVisible({ timeout: 30_000 });
+    await expect(dossier, "o clone precisa dizer de onde veio").toContainText("Veio", {
       timeout: 30_000,
     });
-    await expect(dossie).toContainText(`Troca Origem ${S}`);
-    const textoClone = await dossie.innerText();
-    registra(`#936 · dossiê do CLONE = ${JSON.stringify(textoClone.slice(0, 900))}`);
+    await expect(dossier).toContainText(`Troca Origem ${S}`);
+    const textClone = await dossier.innerText();
+    registra(`#936 · dossiê do CLONE = ${JSON.stringify(textClone.slice(0, 900))}`);
 
-    // Os campos personalizados aparecem na tela do DESTINO — e eles moram em
-    // <input>, cujo valor `innerText` não enxerga. A régua é `inputValue()`.
-    const campos = await dossie.locator("input").evaluateAll((els) =>
+    const fields = await dossier.locator("input").evaluateAll((els) =>
       els.map((e) => ({
         nome: (e as HTMLInputElement).name || (e as HTMLInputElement).id,
         valor: (e as HTMLInputElement).value,
       })),
     );
-    registra(`#936 · campos do dossiê do CLONE = ${JSON.stringify(campos)}`);
-    const valores = campos.map((c) => c.valor);
-    expect(valores, "o orçamento copiado tem de aparecer na tela do destino").toContain("R$ 42.000");
-    expect(valores, "e o bairro também").toContain("Savassi");
+    registra(`#936 · campos do dossiê do CLONE = ${JSON.stringify(fields)}`);
+    const values = fields.map((c) => c.valor);
+    expect(values, "o orçamento copiado tem de aparecer na tela do destino").toContain("R$ 42.000");
+    expect(values, "e o bairro também").toContain("Savassi");
     await captura(page, "936-03-linha-do-tempo-do-clone");
     await page.keyboard.press("Escape");
 
-    // ── A LINHA DO TEMPO da ORIGEM ────────────────────────────────────────
     await page.goto(`/app/pipelines/${origemId}?status=all`);
     await page.waitForLoadState("networkidle").catch(() => {});
-    const { data: atividades } = await admin
+    const { data: activities } = await admin
       .from("crm_lead_activities")
       .select("type, reason")
       .eq("lead_id", leadId)
       .order("created_at", { ascending: false });
-    registra(`#936 · atividades da ORIGEM = ${JSON.stringify(atividades)}`);
-    expect(JSON.stringify(atividades)).toContain(`Troca Destino ${S}`);
+    registra(`#936 · atividades da ORIGEM = ${JSON.stringify(activities)}`);
+    expect(JSON.stringify(activities)).toContain(`Troca Destino ${S}`);
 
     const { data: origem } = await admin
       .from("crm_leads")
@@ -171,61 +161,58 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
       .single();
     registra(`#936 · lead de ORIGEM depois = ${JSON.stringify(origem)}`);
     expect((origem as { status: string }).status).toBe("lost");
-    expect(JSON.stringify(origem)).toContain(destinoId);
+    expect(JSON.stringify(origem)).toContain(destinationId);
 
-    // Abrir o card da origem pela tela, para ver a linha do tempo com os olhos.
-    const cardVelho = page.getByRole("group", { name: `Negócio: Negócio ${S}` }).first();
-    if (await cardVelho.count()) {
-      await cardVelho.click();
-      // Mesma corrida do clone: espera a linha do tempo da origem contar para
-      // onde o negócio foi, e só então lê o texto para o registro.
-      const dossieOrigem = page.getByRole("dialog");
-      await expect(dossieOrigem).toContainText(`Troca Destino ${S}`, { timeout: 30_000 });
-      const textoOrigem = await dossieOrigem.innerText();
-      registra(`#936 · dossiê da ORIGEM = ${JSON.stringify(textoOrigem.slice(0, 900))}`);
+    const cardOld = page.getByRole("group", { name: `Negócio: Negócio ${S}` }).first();
+    if (await cardOld.count()) {
+      await cardOld.click();
+      const dossierOrigem = page.getByRole("dialog");
+      await expect(dossierOrigem).toContainText(`Troca Destino ${S}`, { timeout: 30_000 });
+      const textOrigem = await dossierOrigem.innerText();
+      registra(`#936 · dossiê da ORIGEM = ${JSON.stringify(textOrigem.slice(0, 900))}`);
     }
     await captura(page, "936-04-linha-do-tempo-da-origem");
   });
 
-  test("arrastar um card para a etapa de OUTRO funil é recusado, e a recusa aponta o caminho", async ({
+  test("dragging a card to the step of ANOTHER funnel is declined, and the refusal points the way", async ({
     page,
   }) => {
     await login(page, c.users.manager!.email, c.password);
-    const outro = await insere("crm_leads", {
+    const other = await insere("crm_leads", {
       organization_id: c.org_id,
       pipeline_id: origemId,
-      stage_id: etapaOrigem,
+      stage_id: stageOrigem,
       title: `Fronteira ${S}`,
       position_in_stage: 5000,
       source: "manual",
     });
-    const { data: lido } = await admin
+    const { data: read } = await admin
       .from("crm_leads")
       .select("updated_at")
-      .eq("id", outro)
+      .eq("id", other)
       .single();
-    const r = await page.request.post(`/api/v1/leads/${outro}/move`, {
+    const r = await page.request.post(`/api/v1/leads/${other}/move`, {
       data: {
-        stage_id: etapaDestino,
+        stage_id: stageDestination,
         position_in_stage: 1000,
-        expected_updated_at: (lido as { updated_at: string }).updated_at,
+        expected_updated_at: (read as { updated_at: string }).updated_at,
       },
     });
-    const corpo = await r.text();
-    registra(`#936 fronteira · POST /move para etapa de OUTRO funil = ${r.status()} · ${corpo}`);
+    const body = await r.text();
+    registra(`#936 fronteira · POST /move para etapa de OUTRO funil = ${r.status()} · ${body}`);
     expect(r.status()).toBe(422);
-    expect(corpo).toMatch(/pipeline_immutable_use_clone|stage_pipeline_mismatch/);
-    await admin.from("crm_leads").delete().eq("id", outro);
+    expect(body).toMatch(/pipeline_immutable_use_clone|stage_pipeline_mismatch/);
+    await admin.from("crm_leads").delete().eq("id", other);
   });
 
-  test("pelo BOTÃO: o atendente leva o negócio pelo menu do card, e ele sai deste funil", async ({
+  test("by BUTTON: the attendant takes the business through the card menu, and it leaves this funnel", async ({
     page,
   }) => {
     const titulo = `Pelo botão ${S}`;
-    const pelaTela = await insere("crm_leads", {
+    const byScreen = await insere("crm_leads", {
       organization_id: c.org_id,
       pipeline_id: origemId,
-      stage_id: etapaOrigem,
+      stage_id: stageOrigem,
       title: titulo,
       position_in_stage: 3000,
       source: "manual",
@@ -238,28 +225,25 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
 
     await card.getByRole("button", { name: "Deal actions" }).click();
     await page.getByRole("menuitem", { name: "Move to another pipeline" }).click();
-    const janela = page.getByRole("dialog", { name: "Move to another pipeline" });
-    await expect(janela).toBeVisible();
+    const window = page.getByRole("dialog", { name: "Move to another pipeline" });
+    await expect(window).toBeVisible();
 
-    // A lista é a da organização SEM o funil atual — o atendente não é
-    // oferecido a levar o negócio para onde ele já está.
-    await janela.getByRole("combobox", { name: "Destination pipeline" }).click();
+    await window.getByRole("combobox", { name: "Destination pipeline" }).click();
     await expect(page.getByRole("option", { name: `Troca Origem ${S}` })).toHaveCount(0);
     await page.getByRole("option", { name: `Troca Destino ${S}` }).click();
     await captura(page, "1578-01-destino-escolhido");
-    await janela.getByRole("button", { name: "Confirm" }).click();
-    await expect(janela).toBeHidden({ timeout: 30_000 });
+    await window.getByRole("button", { name: "Confirm" }).click();
+    await expect(window).toBeHidden({ timeout: 30_000 });
 
-    // Efeito no BANCO: a origem fechou como perdida e o clone nasceu no destino.
     await expect
       .poll(
         async () => {
-          const { data } = await admin
+          const { data: date } = await admin
             .from("crm_leads")
             .select("status")
-            .eq("id", pelaTela)
+            .eq("id", byScreen)
             .single();
-          return (data as { status: string } | null)?.status;
+          return (date as { status: string } | null)?.status;
         },
         { timeout: 30_000 },
       )
@@ -267,14 +251,13 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
     const { data: clones } = await admin
       .from("crm_leads")
       .select("id, stage_id")
-      .eq("pipeline_id", destinoId)
+      .eq("pipeline_id", destinationId)
       .eq("title", titulo);
     registra(`#1578 · clone pelo botão = ${JSON.stringify(clones)}`);
     expect(clones, "exatamente UM negócio novo no destino").toHaveLength(1);
-    expect((clones as { stage_id: string }[])[0]!.stage_id).toBe(etapaDestino);
+    expect((clones as { stage_id: string }[])[0]!.stage_id).toBe(stageDestination);
 
-    // Efeito na TELA do destino: o card está lá.
-    await page.goto(`/app/pipelines/${destinoId}`);
+    await page.goto(`/app/pipelines/${destinationId}`);
     await expect(page.getByRole("group", { name: `Negócio: ${titulo}` })).toBeVisible({
       timeout: 60_000,
     });

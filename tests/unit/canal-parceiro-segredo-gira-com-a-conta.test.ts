@@ -17,7 +17,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/webhooks/secrets", () => ({
-  encryptWebhookSecret: vi.fn(async (_db: unknown, v: string) => `cifrado:${v}`),
+  encryptWebhookSecret: vi.fn(async (db: unknown, v: string) => `cifrado:${v}`),
 }));
 vi.mock("@/lib/webhooks/url-publica", () => ({ basePublicaDaInstalacao: () => "https://crm.test" }));
 vi.mock("@/lib/channels/conexao-um-clique", () => ({ umCliqueDisponivel: async () => false }));
@@ -33,64 +33,64 @@ vi.mock("@/lib/channels/connect", () => ({
   findPartnerSession: vi.fn(async () => h.existente),
   savePartnerSession: vi.fn(async () => ({ error: null, id: "sessao-1" })),
   segredoAtualDoWebhook: h.segredoAtual,
-  // provedor sem permissão de webhook: a resposta devolve o segredo para colar
+
   registrarWebhookDoNumero: vi.fn(async () => null),
 }));
 
 import { POST } from "@/app/api/v1/channels/partner/route";
 
-const CONTA = "a".repeat(24);
-const OUTRA = "b".repeat(24);
-const SEGREDO_ANTIGO = "segredo-que-ja-esta-colado-no-provedor";
+const ACCOUNT = "a".repeat(24);
+const OTHER = "b".repeat(24);
+const SECRET_OLD = "segredo-que-ja-esta-colado-no-provedor";
 
-function sessaoPropria(sobre: Record<string, unknown> = {}): Record<string, unknown> {
+function sessionOwn(about: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: "sessao-1",
-    accountId: CONTA,
+    accountId: ACCOUNT,
     displayName: "Store",
     webhookPathToken: "tok-atual",
     archivedAt: null,
     pelaInstalacao: false,
     webhookId: null,
-    ...sobre,
+    ...about,
   };
 }
 
-async function conectar(conta: string): Promise<string> {
+async function connect(account: string): Promise<string> {
   const r = await POST(
     new NextRequest("https://crm.test/api/v1/channels/partner", {
       method: "POST",
-      body: JSON.stringify({ account_id: conta, api_key: "chave-propria-123" }),
+      body: JSON.stringify({ account_id: account, api_key: "chave-propria-123" }),
     }),
   );
   expect(r.status).toBe(200);
-  const corpo = (await r.json()) as { data: { webhook_secret: string | null } };
-  expect(corpo.data.webhook_secret).toBeTruthy();
-  return corpo.data.webhook_secret as string;
+  const body = (await r.json()) as { data: { webhook_secret: string | null } };
+  expect(body.data.webhook_secret).toBeTruthy();
+  return body.data.webhook_secret as string;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.segredoAtual.mockResolvedValue(SEGREDO_ANTIGO);
+  h.segredoAtual.mockResolvedValue(SECRET_OLD);
 });
 
-describe("segredo do webhook na reconexão pela chave própria", () => {
-  it("o MESMO número ativo reaproveita o segredo: a assinatura que já entrega continua valendo", async () => {
-    h.existente = sessaoPropria();
-    expect(await conectar(CONTA)).toBe(SEGREDO_ANTIGO);
+describe("webhook secret when reconnecting via own key", () => {
+  it("the SAME active number reuses the secret: the subscription already delivered is still valid", async () => {
+    h.existente = sessionOwn();
+    expect(await connect(ACCOUNT)).toBe(SECRET_OLD);
   });
 
-  it("conta trocada gera segredo NOVO: quem tinha o antigo deixa de assinar eventos válidos", async () => {
-    h.existente = sessaoPropria();
-    const segredo = await conectar(OUTRA);
-    expect(segredo).not.toBe(SEGREDO_ANTIGO);
+  it("changed account generates NEW secret: those who had the old one no longer subscribe to valid events", async () => {
+    h.existente = sessionOwn();
+    const secret = await connect(OTHER);
+    expect(secret).not.toBe(SECRET_OLD);
     expect(h.segredoAtual).not.toHaveBeenCalled();
   });
 
-  it("conexão excluída e conectada de novo gera segredo NOVO, como a tela promete", async () => {
-    h.existente = sessaoPropria({ archivedAt: "2026-11-01T00:00:00.000Z" });
-    const segredo = await conectar(CONTA);
-    expect(segredo).not.toBe(SEGREDO_ANTIGO);
+  it("connection deleted and connected again generates NEW secret, as the screen promises", async () => {
+    h.existente = sessionOwn({ archivedAt: "2026-11-01T00:00:00.000Z" });
+    const secret = await connect(ACCOUNT);
+    expect(secret).not.toBe(SECRET_OLD);
     expect(h.segredoAtual).not.toHaveBeenCalled();
   });
 });

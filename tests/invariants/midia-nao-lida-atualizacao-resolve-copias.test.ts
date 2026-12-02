@@ -17,17 +17,17 @@ const pool = new pg.Pool({
 
 const ORG = "ed0c0000-0000-4000-8000-00000000000c";
 
-const ROTULO_0527 =
+const LABEL_0527 =
   "-- ---- dedupe de midia_nao_lida atômico: índice único parcial (migration 0527) ----";
 
-function blocoDa0527(): string {
+function blockOf0527(): string {
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-  const inicio = baseline.indexOf(ROTULO_0527);
-  if (inicio === -1) throw new Error("rótulo da 0527 não encontrado no baseline");
-  if (baseline.indexOf(ROTULO_0527, inicio + 1) !== -1)
+  const start = baseline.indexOf(LABEL_0527);
+  if (start === -1) throw new Error("rótulo da 0527 não encontrado no baseline");
+  if (baseline.indexOf(LABEL_0527, start + 1) !== -1)
     throw new Error("rótulo da 0527 repetido no baseline");
-  const fim = baseline.indexOf("\n-- ---- ", inicio + ROTULO_0527.length);
-  return baseline.slice(inicio, fim === -1 ? undefined : fim);
+  const end = baseline.indexOf("\n-- ---- ", start + LABEL_0527.length);
+  return baseline.slice(start, end === -1 ? undefined : end);
 }
 
 beforeAll(async () => {
@@ -43,9 +43,9 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("a 0527 re-aplicada sobre avisos repetidos", () => {
-  it("fica o mais antigo aberto, os outros são resolvidos, e o índice nasce", async () => {
-    // Tudo numa transação desfeita no fim: o índice volta mesmo se o caso falhar.
+describe("0527 re-applied on repeated warnings", () => {
+  it("The oldest one remains open, the others are resolved, and the index is born", async () => {
+
     const c = await pool.connect();
     try {
       await c.query("begin");
@@ -59,19 +59,19 @@ describe("a 0527 re-aplicada sobre avisos repetidos", () => {
          returning id`,
         [ORG],
       );
-      const maisAntigo = ids[0]!.id;
+      const moreOld = ids[0]!.id;
 
-      await c.query(blocoDa0527());
+      await c.query(blockOf0527());
 
       const { rows } = await c.query<{ id: string; status: string; resolved_at: Date | null }>(
         `select id, status, resolved_at from agent_inbox_items
           where organization_id = $1 and kind = 'midia_nao_lida' order by created_at`,
         [ORG],
       );
-      expect(rows.filter((r) => r.status === "open").map((r) => r.id)).toEqual([maisAntigo]);
-      const resolvidos = rows.filter((r) => r.status === "resolved");
-      expect(resolvidos, "as cópias foram apagadas em vez de resolvidas").toHaveLength(2);
-      expect(resolvidos.every((r) => r.resolved_at !== null)).toBe(true);
+      expect(rows.filter((r) => r.status === "open").map((r) => r.id)).toEqual([moreOld]);
+      const resolved = rows.filter((r) => r.status === "resolved");
+      expect(resolved, "as cópias foram apagadas em vez de resolvidas").toHaveLength(2);
+      expect(resolved.every((r) => r.resolved_at !== null)).toBe(true);
 
       const { rows: idx } = await c.query(
         `select 1 from pg_indexes where schemaname = 'public'

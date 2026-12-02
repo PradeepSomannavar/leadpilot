@@ -28,13 +28,13 @@ function support(accessMode: SupportContext["access_mode"]): SupportContext {
 }
 
 describe("podeAdministrarEmpresa", () => {
-  it("permite super-admin de plataforma fora da sessão de suporte", () => {
+  it("allows platform super-admin outside a support session", () => {
     expect(
       podeAdministrarEmpresa({ is_platform_admin: true, platform_admin_scope: "full", support: null }, org("viewer")),
     ).toBe(true);
   });
 
-  it("admin de plataforma sem scope full não atalha: vale o papel na org (#1987)", () => {
+  it("a platform admin without full scope has no shortcut: uses org role (#1987)", () => {
     for (const scope of ["support_readonly", null] as const) {
       for (const role of ["viewer", "agent", "ai_operator", "manager"] as Role[]) {
         expect(
@@ -55,7 +55,7 @@ describe("podeAdministrarEmpresa", () => {
     }
   });
 
-  it("nega quem não é admin de plataforma nem admin da org", () => {
+  it("denies anyone who is neither platform admin nor org admin", () => {
     for (const role of ["viewer", "agent", "ai_operator", "manager"] as Role[]) {
       expect(
         podeAdministrarEmpresa({ is_platform_admin: false, support: null }, org(role)),
@@ -64,18 +64,18 @@ describe("podeAdministrarEmpresa", () => {
     }
   });
 
-  it("permite admin do tenant mesmo não sendo admin de plataforma", () => {
+  it("allows tenant admin even without platform admin status", () => {
     expect(
       podeAdministrarEmpresa({ is_platform_admin: false, support: null }, org("admin")),
     ).toBe(true);
   });
 
-  it("sessão de suporte não usa o atalho de plataforma: vote pelo papel efetivo", () => {
-    // Acompanhamento com acesso total: `resolveActiveOrg` deriva role = admin.
+  it("support sessions cannot use the platform shortcut: use effective role", () => {
+
     expect(
       podeAdministrarEmpresa({ is_platform_admin: true, platform_admin_scope: "full", support: support("full") }, org("admin")),
     ).toBe(true);
-    // Mesma sessão, mas papel resolvido abaixo de admin → nega (não atalha).
+
     expect(
       podeAdministrarEmpresa(
         { is_platform_admin: true, platform_admin_scope: "full", support: support("full") },
@@ -84,9 +84,9 @@ describe("podeAdministrarEmpresa", () => {
     ).toBe(false);
   });
 
-  it("nega sessão de suporte com acesso somente leitura", () => {
-    // A guarda `supportWriteError` barra `support_readonly` antes do efeito;
-    // aqui a regra cai no papel derivado (viewer) e nega também.
+  it("denies read-only support sessions", () => {
+
+
     expect(
       podeAdministrarEmpresa(
         { is_platform_admin: true, platform_admin_scope: "full", support: support("support_readonly") },
@@ -96,35 +96,35 @@ describe("podeAdministrarEmpresa", () => {
   });
 });
 
-describe("regra única (codemod das server actions)", () => {
-  const GRAFIAS = [
+describe("single rule (server-action codemod)", () => {
+  const SPELLINGS = [
     /!\w+\.is_platform_admin\s*&&\s*ROLE_RANK/,
     /!\s*\(\w+\.is_platform_admin\s*&&\s*!\w+\.support\)/,
     /!==\s*"admin"\s*&&\s*!\w+\.is_platform_admin/,
     /!\w+\.is_platform_admin\s*&&\s*!/,
-    // Grafias da main depois do #1987 (scope "full" via escreveComoPlatformAdmin).
+
     /escreveComoPlatformAdmin\(\w+\)[\s\S]{0,80}?ROLE_RANK/,
     /ROLE_RANK[^;]{0,80}?escreveComoPlatformAdmin\(/,
     /!==\s*"admin"\s*&&\s*!\s*escreveComoPlatformAdmin\(/,
   ];
 
-  it("as grafias escritas à mão (antes e depois do #1987) não aparecem mais em app/actions", () => {
-    const raiz = join(process.cwd(), "app", "actions");
-    const arquivos: string[] = [];
-    const pilha = [raiz];
-    while (pilha.length > 0) {
-      const atual = pilha.pop()!;
-      for (const entrada of readdirSync(atual, { withFileTypes: true })) {
-        const caminho = join(atual, entrada.name);
-        if (entrada.isDirectory()) pilha.push(caminho);
-        else if (entrada.name.endsWith(".ts")) arquivos.push(caminho);
+  it("handwritten forms before and after #1987 no longer appear in app/actions", () => {
+    const root = join(process.cwd(), "app", "actions");
+    const files: string[] = [];
+    const stack = [root];
+    while (stack.length > 0) {
+      const current = stack.pop()!;
+      for (const input of readdirSync(current, { withFileTypes: true })) {
+        const path = join(current, input.name);
+        if (input.isDirectory()) stack.push(path);
+        else if (input.name.endsWith(".ts")) files.push(path);
       }
     }
-    const infratores = arquivos
-      .map((caminho) => ({ caminho, corpo: readFileSync(caminho, "utf8") }))
-      .filter(({ corpo }) => GRAFIAS.some((r) => r.test(corpo)));
+    const offenders = files
+      .map((path) => ({ caminho: path, corpo: readFileSync(path, "utf8") }))
+      .filter(({ corpo: body }) => SPELLINGS.some((r) => r.test(body)));
     expect(
-      infratores.map(({ caminho, corpo }) => `${caminho}: ${corpo.match(/.{0,60}(?:is_platform_admin|escreveComoPlatformAdmin).{0,60}/)?.[0] ?? ""}`),
+      offenders.map(({ caminho: path, corpo: body }) => `${path}: ${body.match(/.{0,60}(?:is_platform_admin|escreveComoPlatformAdmin).{0,60}/)?.[0] ?? ""}`),
     ).toEqual([]);
   });
 });

@@ -1,4 +1,3 @@
-/** A REMARCAÇÃO E O CANCELAMENTO QUE CHEGAM PELO GOOGLE AGENDA viram evento. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { payloadDoAviso } from "@/lib/agenda/aviso-do-compromisso";
@@ -7,7 +6,6 @@ import { gatilhoDaTransicao, type SituacaoAnterior } from "@/lib/agenda/laco";
 import { ENTIDADE_DO_AGENDAMENTO } from "@/lib/agenda/tipos";
 import { logger } from "@/lib/logger";
 
-/** O recorte do compromisso que decide a notícia. */
 export interface EstadoDoCompromisso {
   id: string;
   contact_id: string | null;
@@ -18,19 +16,14 @@ export interface EstadoDoCompromisso {
   location_kind?: string | null;
 }
 
-/**
- * A mudança aplicada vinda do Google, como transição da agenda — ou `null`
- * quando nada que importe a quem escuta mudou.
- */
 export function transicaoVindaDoGoogle(
-  antes: EstadoDoCompromisso,
-  depois: EstadoDoCompromisso,
+  before: EstadoDoCompromisso,
+  after: EstadoDoCompromisso,
 ): "rescheduled" | "cancelled" | null {
-  // `apply_remote` só aceita compromisso vivo; o resto é defesa.
-  if (antes.status !== "pending" && antes.status !== "confirmed") return null;
-  if (depois.status === "cancelled") return "cancelled";
-  const mesmoInstante = (a: string, b: string) => Date.parse(a) === Date.parse(b);
-  if (!mesmoInstante(antes.starts_at, depois.starts_at) || !mesmoInstante(antes.ends_at, depois.ends_at)) {
+  if (before.status !== "pending" && before.status !== "confirmed") return null;
+  if (after.status === "cancelled") return "cancelled";
+  const sameInstant = (a: string, b: string) => Date.parse(a) === Date.parse(b);
+  if (!sameInstant(before.starts_at, after.starts_at) || !sameInstant(before.ends_at, after.ends_at)) {
     return "rescheduled";
   }
   return null;
@@ -39,28 +32,27 @@ export function transicaoVindaDoGoogle(
 export async function emitirMudancaVindaDoGoogle(
   db: SupabaseClient,
   organizationId: string,
-  antes: EstadoDoCompromisso,
-  depois: EstadoDoCompromisso,
+  before: EstadoDoCompromisso,
+  after: EstadoDoCompromisso,
 ): Promise<void> {
-  const transicao = transicaoVindaDoGoogle(antes, depois);
-  if (!transicao) return;
-  if (transicao === "cancelled") {
-    await aposVagaLiberada({ organizationId, appointmentId: depois.id, agora: new Date() });
+  const transition = transicaoVindaDoGoogle(before, after);
+  if (!transition) return;
+  if (transition === "cancelled") {
+    await aposVagaLiberada({ organizationId, appointmentId: after.id, agora: new Date() });
   }
-  const gatilho = gatilhoDaTransicao(antes.status as SituacaoAnterior, transicao);
-  if (!gatilho) return;
+  const trigger = gatilhoDaTransicao(before.status as SituacaoAnterior, transition);
+  if (!trigger) return;
 
   try {
-    // O tipo e os negócios ligados, lidos do banco como faz a rota da agenda:
-    const { data: linha } = await db
+    const { data: row } = await db
       .from("calendar_appointments")
       .select("event_type_id, title")
       .eq("organization_id", organizationId)
-      .eq("id", depois.id)
+      .eq("id", after.id)
       .maybeSingle();
-    const eventTypeId = (linha as { event_type_id?: string | null } | null)?.event_type_id ?? null;
-    const titulo = (linha as { title?: string | null } | null)?.title ?? "";
-    const { data: tipo } = eventTypeId
+    const eventTypeId = (row as { event_type_id?: string | null } | null)?.event_type_id ?? null;
+    const title = (row as { title?: string | null } | null)?.title ?? "";
+    const { data: type } = eventTypeId
       ? await db
           .from("calendar_event_types")
           .select("slug, name")
@@ -73,27 +65,27 @@ export async function emitirMudancaVindaDoGoogle(
       .select("lead_id")
       .eq("organization_id", organizationId)
       .eq("target_kind", "appointment")
-      .eq("target_id", depois.id);
+      .eq("target_id", after.id);
 
     const { error } = await db.rpc("emit_event", {
       p_organization_id: organizationId,
-      p_event_type: gatilho,
+      p_event_type: trigger,
       p_entity_kind: ENTIDADE_DO_AGENDAMENTO,
-      p_entity_id: depois.id,
+      p_entity_id: after.id,
       p_payload: payloadDoAviso({
-        appointmentId: depois.id,
-        contactId: depois.contact_id,
-        transicao,
-        fuso: depois.time_zone,
-        nomeDoTipo: (tipo as { name?: string } | null)?.name ?? titulo,
+        appointmentId: after.id,
+        contactId: after.contact_id,
+        transicao: transition,
+        fuso: after.time_zone,
+        nomeDoTipo: (type as { name?: string } | null)?.name ?? title,
         compromisso: {
-          starts_at: depois.starts_at,
-          ends_at: depois.ends_at,
-          status: depois.status,
-          location_kind: depois.location_kind ?? null,
+          starts_at: after.starts_at,
+          ends_at: after.ends_at,
+          status: after.status,
+          location_kind: after.location_kind ?? null,
           event_type_id: eventTypeId,
         },
-        tipo: (tipo as { slug?: string; name?: string } | null) ?? null,
+        tipo: (type as { slug?: string; name?: string } | null) ?? null,
         leadIds: ((links ?? []) as Array<{ lead_id: string }>).map((l) => l.lead_id),
         autor: "google",
       }),
@@ -103,8 +95,8 @@ export async function emitirMudancaVindaDoGoogle(
   } catch (err) {
     logger.error("[agenda-google] mudança vinda do Google não virou evento", {
       organization_id: organizationId,
-      appointment_id: depois.id,
-      gatilho,
+      appointment_id: after.id,
+      gatilho: trigger,
       error: err instanceof Error ? err.message : String(err),
     });
   }

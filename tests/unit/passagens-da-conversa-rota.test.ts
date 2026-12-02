@@ -16,27 +16,27 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 const ORG = "org-1";
-const CONVERSA = "11111111-1111-4111-8111-111111111111";
+const CONVERSATION = "11111111-1111-4111-8111-111111111111";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface Espiao {
+interface Spy {
   tabelas: string[];
   limites: number[];
   colunas: string[];
 }
 
-function bancoFalso(
-  porTabela: Record<string, Linha[]>,
-  opcoes: { erroEm?: string; espiao?: Espiao } = {},
+function databaseFalse(
+  byTable: Record<string, Row[]>,
+  options: { erroEm?: string; espiao?: Spy } = {},
 ) {
-  const from = (tabela: string) => {
-    opcoes.espiao?.tabelas.push(tabela);
-    let rows = [...(porTabela[tabela] ?? [])];
-    let limite = Infinity;
+  const from = (table: string) => {
+    options.espiao?.tabelas.push(table);
+    let rows = [...(byTable[table] ?? [])];
+    let limit = Infinity;
     const chain = {
       select: (cols?: string) => {
-        if (cols) opcoes.espiao?.colunas.push(cols);
+        if (cols) options.espiao?.colunas.push(cols);
         return chain;
       },
       eq: (col: string, val: unknown) => ((rows = rows.filter((l) => l[col] === val)), chain),
@@ -47,31 +47,31 @@ function bancoFalso(
         return chain;
       },
       limit: (n: number) => {
-        limite = n;
-        opcoes.espiao?.limites.push(n);
+        limit = n;
+        options.espiao?.limites.push(n);
         return chain;
       },
       maybeSingle: () =>
         Promise.resolve({
-          data: opcoes.erroEm === tabela ? null : (rows[0] ?? null),
-          error: opcoes.erroEm === tabela ? { message: "boom" } : null,
+          data: options.erroEm === table ? null : (rows[0] ?? null),
+          error: options.erroEm === table ? { message: "boom" } : null,
         }),
-      then: (res: (v: unknown) => unknown) =>
+      then: (response: (v: unknown) => unknown) =>
         Promise.resolve({
-          data: opcoes.erroEm === tabela ? null : rows.slice(0, limite),
-          error: opcoes.erroEm === tabela ? { message: "boom" } : null,
-        }).then(res),
+          data: options.erroEm === table ? null : rows.slice(0, limit),
+          error: options.erroEm === table ? { message: "boom" } : null,
+        }).then(response),
     };
     return chain;
   };
   return { from } as never;
 }
 
-function passagem(over: Linha = {}): Linha {
+function handoff(over: Row = {}): Row {
   return {
     id: "p1",
     organization_id: ORG,
-    conversation_id: CONVERSA,
+    conversation_id: CONVERSATION,
     origem: "pedido_explicito",
     motivo_codigo: "requested_human",
     title: "desconto",
@@ -89,14 +89,14 @@ function passagem(over: Linha = {}): Linha {
   };
 }
 
-async function chamaRota() {
+async function callsRoute() {
   const { GET } = await import("@/app/api/v1/conversations/[id]/passagens/route");
-  const res = await GET(new NextRequest(`http://x/api/v1/conversations/${CONVERSA}/passagens`), {
-    params: Promise.resolve({ id: CONVERSA }),
+  const response = await GET(new NextRequest(`http://x/api/v1/conversations/${CONVERSATION}/passagens`), {
+    params: Promise.resolve({ id: CONVERSATION }),
   });
   return {
-    status: res.status,
-    body: (await res.json()) as { data?: Linha[]; error?: { code: string; message: string } },
+    status: response.status,
+    body: (await response.json()) as { data?: Row[]; error?: { code: string; message: string } },
   };
 }
 
@@ -112,58 +112,58 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/conversations/[id]/passagens", () => {
-  it("devolve as passagens daquela conversa, em ordem cronológica", async () => {
+  it("returns the passages from that conversation, in chronological order", async () => {
     vi.mocked(createClient).mockResolvedValue(
-      bancoFalso({
-        conversations: [{ id: CONVERSA, organization_id: ORG }],
+      databaseFalse({
+        conversations: [{ id: CONVERSATION, organization_id: ORG }],
         passagens_de_atendimento: [
-          passagem({ id: "p2", criado_em: "2026-09-18T11:00:00.000Z" }),
-          passagem({ id: "p1", criado_em: "2026-09-18T10:00:00.000Z" }),
+          handoff({ id: "p2", criado_em: "2026-09-18T11:00:00.000Z" }),
+          handoff({ id: "p1", criado_em: "2026-09-18T10:00:00.000Z" }),
         ],
       }),
     );
 
-    const { status, body } = await chamaRota();
+    const { status, body } = await callsRoute();
 
     expect(status).toBe(200);
     expect(body.data?.map((l) => l.id)).toEqual(["p1", "p2"]);
   });
 
-  it("a leitura dos DADOS usa o client da sessão — o admin não toca a tabela", async () => {
-    const espiao: Espiao = { tabelas: [], limites: [], colunas: [] };
+  it("DATA reading uses the session client — the admin does not touch the table", async () => {
+    const spy: Spy = { tabelas: [], limites: [], colunas: [] };
     vi.mocked(createClient).mockResolvedValue(
-      bancoFalso(
+      databaseFalse(
         {
-          conversations: [{ id: CONVERSA, organization_id: ORG }],
-          passagens_de_atendimento: [passagem()],
+          conversations: [{ id: CONVERSATION, organization_id: ORG }],
+          passagens_de_atendimento: [handoff()],
         },
-        { espiao },
+        { espiao: spy },
       ),
     );
 
-    await chamaRota();
+    await callsRoute();
 
-    expect(espiao.tabelas).toContain("passagens_de_atendimento");
+    expect(spy.tabelas).toContain("passagens_de_atendimento");
     expect(vi.mocked(createAdminClient)).not.toHaveBeenCalled();
   });
 
-  it("conversa de outra organização devolve 404, e não uma lista vazia", async () => {
-    // Lista vazia com 200 diria "esta conversa não teve passagem nenhuma" sobre
-    // uma conversa que não é desta organização — vazando a existência dela.
+  it("conversation from another organization returns 404, not an empty list", async () => {
+
+
     vi.mocked(createClient).mockResolvedValue(
-      bancoFalso({
-        conversations: [{ id: CONVERSA, organization_id: "org-2" }],
-        passagens_de_atendimento: [passagem()],
+      databaseFalse({
+        conversations: [{ id: CONVERSATION, organization_id: "org-2" }],
+        passagens_de_atendimento: [handoff()],
       }),
     );
 
-    const { status, body } = await chamaRota();
+    const { status, body } = await callsRoute();
 
     expect(status).toBe(404);
     expect(body.error?.code).toBe("not_found");
   });
 
-  it("papel abaixo de `agent` nem chega ao banco", async () => {
+  it("paper below `agent` does not even reach the bank", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response(JSON.stringify({ error: { code: "forbidden", message: "não" } }), {
@@ -171,82 +171,82 @@ describe("GET /api/v1/conversations/[id]/passagens", () => {
         headers: { "content-type": "application/json" },
       }),
     } as never);
-    const chamouOBanco = vi.fn();
+    const calledDatabase = vi.fn();
     vi.mocked(createClient).mockImplementation((() => {
-      chamouOBanco();
-      return Promise.resolve(bancoFalso({}));
+      calledDatabase();
+      return Promise.resolve(databaseFalse({}));
     }) as never);
 
-    const { status } = await chamaRota();
+    const { status } = await callsRoute();
 
     expect(status).toBe(403);
-    expect(chamouOBanco).not.toHaveBeenCalled();
+    expect(calledDatabase).not.toHaveBeenCalled();
   });
 
-  it("há teto de linhas — uma conversa patológica não devolve a tabela inteira", async () => {
-    const espiao: Espiao = { tabelas: [], limites: [], colunas: [] };
+  it("there is a ceiling of rows — a pathological conversation does not return the entire table", async () => {
+    const spy: Spy = { tabelas: [], limites: [], colunas: [] };
     vi.mocked(createClient).mockResolvedValue(
-      bancoFalso(
+      databaseFalse(
         {
-          conversations: [{ id: CONVERSA, organization_id: ORG }],
-          passagens_de_atendimento: [passagem()],
+          conversations: [{ id: CONVERSATION, organization_id: ORG }],
+          passagens_de_atendimento: [handoff()],
         },
-        { espiao },
+        { espiao: spy },
       ),
     );
 
-    await chamaRota();
+    await callsRoute();
 
-    expect(espiao.limites.length).toBeGreaterThan(0);
-    expect(Math.max(...espiao.limites)).toBeLessThanOrEqual(50);
+    expect(spy.limites.length).toBeGreaterThan(0);
+    expect(Math.max(...spy.limites)).toBeLessThanOrEqual(50);
   });
 
-  it("o nome de quem assumiu é resolvido, e vem junto da linha", async () => {
+  it("the name of whoever took over is resolved, and comes next to the line", async () => {
     vi.mocked(nomesDosAtendentes).mockResolvedValue(new Map([["u-joana", "Joana"]]));
     vi.mocked(createClient).mockResolvedValue(
-      bancoFalso({
-        conversations: [{ id: CONVERSA, organization_id: ORG }],
+      databaseFalse({
+        conversations: [{ id: CONVERSATION, organization_id: ORG }],
         passagens_de_atendimento: [
-          passagem({ reconhecido_em: "2026-09-18T11:00:00.000Z", reconhecido_por: "u-joana" }),
+          handoff({ reconhecido_em: "2026-09-18T11:00:00.000Z", reconhecido_por: "u-joana" }),
         ],
       }),
     );
 
-    const { status, body } = await chamaRota();
+    const { status, body } = await callsRoute();
 
     expect(status).toBe(200);
     expect(body.data?.[0]?.reconhecido_por_nome).toBe("Joana");
   });
 
-  it("sem nome resolvido a linha ainda diz que HÁ dono — o nome é cortesia", async () => {
+  it("without a resolved name, the line still says that THERE IS an owner — the name is courtesy", async () => {
     vi.mocked(nomesDosAtendentes).mockResolvedValue(new Map());
     vi.mocked(createClient).mockResolvedValue(
-      bancoFalso({
-        conversations: [{ id: CONVERSA, organization_id: ORG }],
+      databaseFalse({
+        conversations: [{ id: CONVERSATION, organization_id: ORG }],
         passagens_de_atendimento: [
-          passagem({ reconhecido_em: "2026-09-18T11:00:00.000Z", reconhecido_por: "u-joana" }),
+          handoff({ reconhecido_em: "2026-09-18T11:00:00.000Z", reconhecido_por: "u-joana" }),
         ],
       }),
     );
 
-    const { body } = await chamaRota();
+    const { body } = await callsRoute();
 
     expect(body.data?.[0]?.reconhecido_por).toBe("u-joana");
     expect(body.data?.[0]?.reconhecido_por_nome).toBeNull();
   });
 
-  it("erro do banco vira 500 sem devolver a mensagem crua", async () => {
+  it("bank error becomes 500 without returning the raw message", async () => {
     vi.mocked(createClient).mockResolvedValue(
-      bancoFalso(
+      databaseFalse(
         {
-          conversations: [{ id: CONVERSA, organization_id: ORG }],
-          passagens_de_atendimento: [passagem()],
+          conversations: [{ id: CONVERSATION, organization_id: ORG }],
+          passagens_de_atendimento: [handoff()],
         },
         { erroEm: "passagens_de_atendimento" },
       ),
     );
 
-    const { status, body } = await chamaRota();
+    const { status, body } = await callsRoute();
 
     expect(status).toBe(500);
     expect(JSON.stringify(body)).not.toContain("boom");

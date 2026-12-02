@@ -1,8 +1,5 @@
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
-/**
- * Conversa programática p/ automação: acha a conversa aberta do contato na
- * sessão, REABRE a fechada, ou cria uma nova.
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
@@ -16,91 +13,85 @@ import { abrirNegocioDaConversaNova } from "@/lib/leads/entrada-automatica-no-fu
 import { logger } from "@/lib/logger";
 
 
-/** O que o CHAMADOR sabe sobre o destino e esta porta não pode adivinhar. */
+
 export interface PreferenciaDeSessao {
-  /**
-   * O destino é um TELEFONE — o número que a pessoa deixou ou o `phone_number`
-   * do contato. Só quem resolveu o telefone sabe disso;
-   */
+
   preferirTelefone?: boolean;
 }
 
-/** Sessão viva da org: WORKING primeiro; senão qualquer uma não arquivada. */
+
 export interface EscolhaDeSessao {
-  /** A sessão escolhida, ou `null` quando nenhuma pode enviar. */
+
   id: string | null;
-  /**
-   * Havia canal de MENSAGEM na organização e todos estavam DESLIGADOS pelo
-   * operador. `id` e `todosDesligados` são perguntas diferentes:
-   */
+
   todosDesligados: boolean;
 }
 
 export async function escolherSessaoParaEnvio(
   supabase: SupabaseClient,
   organizationId: string,
-  preferencia: PreferenciaDeSessao = {},
+  preference: PreferenciaDeSessao = {},
 ): Promise<EscolhaDeSessao> {
-  /** Alguma linha da escada foi pulada por estar desligada? */
-  let viuDesligado = false;
 
-  const listar = (
+  let sawOff = false;
+
+  const list = (
     providers: readonly ProviderDeMensagem[],
-    soWorking: boolean,
-    ignorarArquivadas: boolean,
+    onlyWorking: boolean,
+    ignoreArchived: boolean,
   ) => {
     let q = supabase
       .from("channel_sessions")
-      // `metadata` vem porque é nele que mora o `disabled`, e o `limit(1)`
-      // saiu: o desligado pode ser justamente o PRIMEIRO da ordem, e cortar a
-      // lista no banco antes de olhar o metadata é o defeito que esta issue
-      // fecha. A escolha continua sendo a mais antiga — só que entre as que
-      // podem enviar.
+
+
+
+
+
       .select("id, metadata")
       .eq("organization_id", organizationId);
-    // Voz não manda texto: escolher a linha de chamada aqui faria a automação
-    // "enviar" por um canal sem transporte de mensagem (spec 18).
+
+
     q = q.in("provider", [...providers]);
-    if (soWorking) q = q.eq("status", "WORKING");
-    if (ignorarArquivadas) q = q.is(ARCHIVED_AT, null);
+    if (onlyWorking) q = q.eq("status", "WORKING");
+    if (ignoreArchived) q = q.is(ARCHIVED_AT, null);
     return q.order("created_at", { ascending: true });
   };
-  const tentar = async (
+  const attemptOperation = async (
     providers: readonly ProviderDeMensagem[],
-    soWorking: boolean,
+    onlyWorking: boolean,
   ) => {
     const { data } = await queryTolerantToMissingArchived(
-      () => listar(providers, soWorking, true),
-      () => listar(providers, soWorking, false),
+      () => list(providers, onlyWorking, true),
+      () => list(providers, onlyWorking, false),
     );
-    const linhas = (data as Array<{ id: string; metadata?: unknown }> | null) ?? [];
-    const habilitada = linhas.find((linha) => !canalDesativado(linha.metadata));
-    if (!habilitada && linhas.length > 0) viuDesligado = true;
-    return habilitada?.id ?? null;
+    const rows = (data as Array<{ id: string; metadata?: unknown }> | null) ?? [];
+    const enabled = rows.find((row) => !canalDesativado(row.metadata));
+    if (!enabled && rows.length > 0) sawOff = true;
+    return enabled?.id ?? null;
   };
 
-  // Sem a preferência a lista tem UMA entrada e os degraus são os mesmos de
-  // antes desta issue: WORKING, senão qualquer uma não arquivada.
-  const filtros: ReadonlyArray<readonly ProviderDeMensagem[]> = preferencia.preferirTelefone
+
+
+  const filters: ReadonlyArray<readonly ProviderDeMensagem[]> = preference.preferirTelefone
     ? [PROVIDERS_DE_TELEFONE, PROVIDERS_DE_MENSAGEM]
     : [PROVIDERS_DE_MENSAGEM];
 
-  for (const providers of filtros) {
-    for (const soWorking of [true, false]) {
-      const id = await tentar(providers, soWorking);
+  for (const providers of filters) {
+    for (const onlyWorking of [true, false]) {
+      const id = await attemptOperation(providers, onlyWorking);
       if (id) return { id, todosDesligados: false };
     }
   }
-  return { id: null, todosDesligados: viuDesligado };
+  return { id: null, todosDesligados: sawOff };
 }
 
-/** A sessão por onde a automação envia — o id, ou `null` quando nenhuma pode. */
+
 export async function sessaoProntaParaEnvio(
   supabase: SupabaseClient,
   organizationId: string,
-  preferencia: PreferenciaDeSessao = {},
+  preference: PreferenciaDeSessao = {},
 ): Promise<string | null> {
-  return (await escolherSessaoParaEnvio(supabase, organizationId, preferencia)).id;
+  return (await escolherSessaoParaEnvio(supabase, organizationId, preference)).id;
 }
 
 export async function ensureConversation(
@@ -112,15 +103,15 @@ export async function ensureConversation(
   const boundary = await beginServiceAtOrigin(admin, organizationId, contactId, channelSessionId);
   const conversationId = boundary.conversation_id;
 
-  /** A CONVERSA QUE NASCE AQUI ENTRA NO FUNIL — SE A ORGANIZAÇÃO LIGOU (#3603). */
+
   try {
     await abrirNegocioDaConversaNova(admin, { organizationId, contactId, conversationId });
-  } catch (erro) {
+  } catch (error) {
     logger.error("[start-conversation] entrada no funil não pôde ser aplicada", {
       organizationId,
       contactId,
       conversationId,
-      motivo: erro instanceof Error ? erro.message.slice(0, 120) : String(erro).slice(0, 120),
+      motivo: error instanceof Error ? error.message.slice(0, 120) : String(error).slice(0, 120),
     });
   }
 

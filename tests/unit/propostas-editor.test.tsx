@@ -61,8 +61,8 @@ beforeEach(() => {
   mocks.resolveActiveOrg.mockResolvedValue({ orgId: "org-a", role: "agent" });
 });
 
-describe("editor de propostas", () => {
-  it("carrega e mostra a proposta com seus itens", async () => {
+describe("proposal editor", () => {
+  it("upload and show the proposal with its items", async () => {
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
     await waitFor(() => {
       expect(screen.getByDisplayValue("Consultoria")).toBeInTheDocument();
@@ -71,19 +71,19 @@ describe("editor de propostas", () => {
     expect(screen.getByDisplayValue("10")).toBeInTheDocument();
   });
 
-  it("recalcula o total ao editar quantidade", async () => {
+  it("recalculates the total when editing quantity", async () => {
     const user = userEvent.setup();
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
-    const quantidadeInputs = await screen.findAllByDisplayValue("10");
-    await user.clear(quantidadeInputs[0]!);
-    await user.type(quantidadeInputs[0]!, "20");
+    const quantityInputs = await screen.findAllByDisplayValue("10");
+    await user.clear(quantityInputs[0]!);
+    await user.type(quantityInputs[0]!, "20");
     await waitFor(() => {
       const totalText = screen.getByText(/Total/).parentElement;
       expect(totalText?.textContent || "").toContain("1.000,00");
     });
   });
 
-  it("recalcula o total ao editar preço unitário", async () => {
+  it("recalculates total when editing unit price", async () => {
     const user = userEvent.setup();
     mockProposalGet({
       ...mockProposalData,
@@ -99,25 +99,25 @@ describe("editor de propostas", () => {
     });
   });
 
-  it("trava o preço de item de catálogo na tela (o servidor resolve do catálogo)", async () => {
+  it("locks catalog item price on screen (server resolves from catalog)", async () => {
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
     const priceInputs = await screen.findAllByDisplayValue("50");
     expect(priceInputs[0]).toBeDisabled();
   });
 
-  it("recalcula o total ao editar desconto", async () => {
+  it("recalculates the total when editing discount", async () => {
     const user = userEvent.setup();
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
-    const descontoInputs = await screen.findAllByDisplayValue("0");
-    await user.clear(descontoInputs[0]!);
-    await user.type(descontoInputs[0]!, "10");
+    const discountInputs = await screen.findAllByDisplayValue("0");
+    await user.clear(discountInputs[0]!);
+    await user.type(discountInputs[0]!, "10");
     await waitFor(() => {
       const totalText = screen.getByText(/Total/).parentElement;
       expect(totalText?.textContent || "").toContain("490,00");
     });
   });
 
-  it("desabilita campos para viewer", async () => {
+  it("disable fields for viewer", async () => {
     mocks.resolveActiveOrg.mockResolvedValue({ orgId: "org-a", role: "viewer" });
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
     await waitFor(() => {
@@ -127,7 +127,7 @@ describe("editor de propostas", () => {
     expect(screen.queryByText("+ Manual item")).not.toBeInTheDocument();
   });
 
-  it("desabilita campos para suporte read-only", async () => {
+  it("disables fields for read-only support", async () => {
     mocks.requireAuth.mockResolvedValue({
       id: "user",
       is_platform_admin: true,
@@ -140,7 +140,7 @@ describe("editor de propostas", () => {
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
-  it("desabilita campos quando status não é rascunho", async () => {
+  it("disable fields when status is not draft", async () => {
     mockProposalGet({ ...mockProposalData, status: "enviada" });
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
     await waitFor(() => {
@@ -149,20 +149,20 @@ describe("editor de propostas", () => {
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
-  it("permite salvar quando status é rascunho e tem permissão", async () => {
+  it("allows saving when status is draft and has permission", async () => {
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
     });
-    const salvarBtn = screen.getByRole("button", { name: "Save" });
-    expect(salvarBtn).not.toBeDisabled();
+    const saveBtn = screen.getByRole("button", { name: "Save" });
+    expect(saveBtn).not.toBeDisabled();
   });
 
-  it("envia PATCH com revision e itens ao salvar", async () => {
+  it("sends PATCH with revision and items when saving", async () => {
     const user = userEvent.setup();
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
-    const salvarBtn = await screen.findByRole("button", { name: "Save" });
-    await user.click(salvarBtn);
+    const saveBtn = await screen.findByRole("button", { name: "Save" });
+    await user.click(saveBtn);
     await waitFor(() => {
       expect(mocks.patch).toHaveBeenCalledWith(
         "/api/v1/proposals/proposta-a",
@@ -180,20 +180,20 @@ describe("editor de propostas", () => {
     });
   });
 
-  it("atualiza revision e total após salvar com sucesso", async () => {
+  it("Update revision and total after successful save", async () => {
     const user = userEvent.setup();
     mocks.patch.mockResolvedValue({
       data: { id: "proposta-a", revision: 2, total_cents: 50000 },
     });
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
-    const salvarBtn = await screen.findByRole("button", { name: "Save" });
-    await user.click(salvarBtn);
+    const saveBtn = await screen.findByRole("button", { name: "Save" });
+    await user.click(saveBtn);
     await waitFor(() => {
       expect(mocks.patch).toHaveBeenCalled();
     });
   });
 
-  it("mostra mensagem de erro quando proposta mudou (409)", async () => {
+  it("shows error message when proposal changed (409)", async () => {
     const userSetup = userEvent.setup();
     mocks.patch.mockRejectedValue(
       new Error(
@@ -206,14 +206,14 @@ describe("editor de propostas", () => {
       ),
     );
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
-    const salvarBtn = await screen.findByRole("button", { name: "Save" });
-    await userSetup.click(salvarBtn);
+    const saveBtn = await screen.findByRole("button", { name: "Save" });
+    await userSetup.click(saveBtn);
     await waitFor(() => {
       expect(screen.getByText(/The proposal changed since you opened it\./)).toBeInTheDocument();
     });
   });
 
-  it("adiciona item manual com posição incremental", async () => {
+  it("add manual item with incremental position", async () => {
     const user = userEvent.setup();
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
     await waitFor(() => {
@@ -222,19 +222,19 @@ describe("editor de propostas", () => {
     const addBtn = screen.getByRole("button", { name: /\+ Manual item/ });
     await user.click(addBtn);
     await waitFor(() => {
-      const descricaoInputs = screen.getAllByPlaceholderText("Description");
-      expect(descricaoInputs.length).toBeGreaterThan(1);
+      const descriptionInputs = screen.getAllByPlaceholderText("Description");
+      expect(descriptionInputs.length).toBeGreaterThan(1);
     });
   });
 
-  it("redireciona quando não há organização ativa", async () => {
+  it("redirects when there is no active organization", async () => {
     mocks.resolveActiveOrg.mockResolvedValue(null);
     await expect(ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) })).rejects.toThrow(
       "redirect:/app",
     );
   });
 
-  it("desabilita botão salvar enquanto está salvando", async () => {
+  it("disable save button while saving", async () => {
     const user = userEvent.setup();
     let resolvePatch: () => void;
     const patchPromise = new Promise<{ data: { id: string; revision: number; total_cents: number } }>((resolve) => {
@@ -242,14 +242,14 @@ describe("editor de propostas", () => {
     });
     mocks.patch.mockReturnValue(patchPromise);
     render(await ProposalPage({ params: Promise.resolve({ id: "proposta-a" }) }));
-    const salvarBtn = await screen.findByRole("button", { name: "Save" });
-    await user.click(salvarBtn);
+    const saveBtn = await screen.findByRole("button", { name: "Save" });
+    await user.click(saveBtn);
     await waitFor(() => {
-      expect(salvarBtn).toBeDisabled();
+      expect(saveBtn).toBeDisabled();
     });
     resolvePatch!();
     await waitFor(() => {
-      expect(salvarBtn).not.toBeDisabled();
+      expect(saveBtn).not.toBeDisabled();
     });
   });
 });

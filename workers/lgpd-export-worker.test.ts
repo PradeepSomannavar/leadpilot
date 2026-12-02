@@ -43,27 +43,27 @@ vi.mock("@/lib/lgpd/copia-do-titular", () => ({
 import { processLgpdExport } from "@/workers/lgpd-export-worker";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const PEDIDO = "22222222-2222-4222-8222-222222222222";
+const ORDER = "22222222-2222-4222-8222-222222222222";
 
-type Pedido = Record<string, unknown>;
+type Order = Record<string, unknown>;
 
-function criarBancoFalso(iniciais: Pedido[]) {
-  const pedidos = new Map<string, Pedido>(iniciais.map((p) => [p.id as string, { ...p }]));
-  const efeitos = { uploads: [] as string[], rpcs: [] as string[] };
+function createDatabaseFalse(initials: Order[]) {
+  const orders = new Map<string, Order>(initials.map((p) => [p.id as string, { ...p }]));
+  const effects = { uploads: [] as string[], rpcs: [] as string[] };
 
-  const avaliarTermo = (p: Pedido, termo: string): boolean => {
-    const [col = "", op = "", ...resto] = termo.split(".");
-    const valor = resto.join(".");
-    if (op === "is" && valor === "null") return p[col] === null || p[col] === undefined;
-    if (op === "lt") return p[col] != null && String(p[col]) < valor;
-    throw new Error(`filtro nao suportado no banco falso: ${termo}`);
+  const evaluateTerm = (p: Order, term: string): boolean => {
+    const [col = "", op = "", ...rest] = term.split(".");
+    const value = rest.join(".");
+    if (op === "is" && value === "null") return p[col] === null || p[col] === undefined;
+    if (op === "lt") return p[col] != null && String(p[col]) < value;
+    throw new Error(`filtro nao suportado no banco falso: ${term}`);
   };
 
-  type Pred = (p: Pedido) => boolean;
+  type Pred = (p: Order) => boolean;
 
-  class Cadeia {
+  class Chain {
     ops: Pred[] = [];
-    patch: Pedido | null = null;
+    patch: Order | null = null;
 
     eq(col: string, val: unknown) {
       this.ops.push((p) => p[col] === val);
@@ -75,16 +75,16 @@ function criarBancoFalso(iniciais: Pedido[]) {
     }
     or(expr: string) {
       const termos = expr.split(",");
-      this.ops.push((p) => termos.some((t) => avaliarTermo(p, t.trim())));
+      this.ops.push((p) => termos.some((t) => evaluateTerm(p, t.trim())));
       return this;
     }
-    select(_colunas: string) {
+    select(columns: string) {
       return this;
     }
-    private executar(): { data: Pedido[]; error: null } {
-      const casadas = [...pedidos.values()].filter((p) => this.ops.every((f) => f(p)));
-      if (this.patch) for (const p of casadas) Object.assign(p, this.patch);
-      return { data: casadas, error: null };
+    private executar(): { data: Order[]; error: null } {
+      const matched = [...orders.values()].filter((p) => this.ops.every((f) => f(p)));
+      if (this.patch) for (const p of matched) Object.assign(p, this.patch);
+      return { data: matched, error: null };
     }
     maybeSingle() {
       const { data } = this.executar();
@@ -96,25 +96,25 @@ function criarBancoFalso(iniciais: Pedido[]) {
   }
 
   const admin = {
-    from(tabela: string) {
-      if (tabela !== "lgpd_requests") throw new Error(`tabela inesperada: ${tabela}`);
+    from(table: string) {
+      if (table !== "lgpd_requests") throw new Error(`tabela inesperada: ${table}`);
       return {
-        update: (patch: Pedido) => {
-          const c = new Cadeia();
+        update: (patch: Order) => {
+          const c = new Chain();
           c.patch = patch;
           return c;
         },
-        select: (_colunas: string) => new Cadeia(),
+        select: (columns: string) => new Chain(),
       };
     },
-    rpc: async (nome: string) => {
-      efeitos.rpcs.push(nome);
+    rpc: async (name: string) => {
+      effects.rpcs.push(name);
       return { data: null, error: null };
     },
     storage: {
       from: (bucket: string) => ({
         upload: async (path: string) => {
-          efeitos.uploads.push(path);
+          effects.uploads.push(path);
           return { data: { path }, error: null };
         },
         createSignedUrl: async (path: string) => ({
@@ -127,14 +127,14 @@ function criarBancoFalso(iniciais: Pedido[]) {
 
   return {
     admin,
-    efeitos,
-    pedido: () => ({ ...(pedidos.get(PEDIDO) as Pedido) }),
+    efeitos: effects,
+    pedido: () => ({ ...(orders.get(ORDER) as Order) }),
   };
 }
 
-function pedidoNove(extra: Partial<Pedido> = {}): Pedido {
+function orderNove(extra: Partial<Order> = {}): Order {
   return {
-    id: PEDIDO,
+    id: ORDER,
     organization_id: ORG,
     request_type: "data_request",
     status: "received",
@@ -150,16 +150,16 @@ function pedidoNove(extra: Partial<Pedido> = {}): Pedido {
 
 const ADMIN = "33333333-3333-4333-8333-333333333333";
 
-/** Evento da APROVAÇÃO (o payload que `approve/route.ts` grava) — o único que exporta. */
-function evento(id: string): EventRow {
+
+function event(id: string): EventRow {
   return {
     id,
     organization_id: ORG,
     event_type: "lgpd.data_request_received",
     entity_kind: "lgpd_request",
-    entity_id: PEDIDO,
+    entity_id: ORDER,
     payload: {
-      request_id: PEDIDO,
+      request_id: ORDER,
       manually_approved: true,
       approved_by: ADMIN,
       approved_reason: "conferido com o titular",
@@ -170,20 +170,20 @@ function evento(id: string): EventRow {
   };
 }
 
-/** Evento SEM aprovação — o que o webhook da Nuvemshop emitia até o doc 134. */
-function eventoSemAprovacao(id: string): EventRow {
+
+function eventWithoutApproval(id: string): EventRow {
   return {
-    ...evento(id),
-    payload: { request_id: PEDIDO, organization_id: ORG, delivery: { method: "email", address: "titular@exemplo.invalid" } },
+    ...event(id),
+    payload: { request_id: ORDER, organization_id: ORG, delivery: { method: "email", address: "titular@exemplo.invalid" } },
     metadata: { store_id: "123" },
   };
 }
 
-const dadosDeExport = () => ({ contact: { email: null }, fuso: "America/Sao_Paulo" });
+const dataOfExport = () => ({ contact: { email: null }, fuso: "America/Sao_Paulo" });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  d.collectExportData.mockImplementation(async () => dadosDeExport());
+  d.collectExportData.mockImplementation(async () => dataOfExport());
   d.renderLgpdPdf.mockImplementation(async () => Buffer.from("%PDF-falso"));
   d.signPdfPades.mockImplementation(async () => ({
     signed: Buffer.from("%PDF-assinado"),
@@ -202,111 +202,111 @@ beforeEach(() => {
   })());
 });
 
-describe("a exportação do titular é reivindicada por pedido (issue #2751)", () => {
-  it("⭐ dois eventos do mesmo pedido (dois cliques, ou retry + clique) geram UMA exportação", async () => {
-    const banco = criarBancoFalso([pedidoNove()]);
-    d.adminAtual.valor = banco.admin;
+describe("holder export is claimed per order (issue #2751)", () => {
+  it("⭐ two events from the same order (two clicks, or retry + click) generate ONE export", async () => {
+    const database = createDatabaseFalse([orderNove()]);
+    d.adminAtual.valor = database.admin;
 
-    // A primeira execução (evento do webhook) para DENTRO da coleta — a janela
-    // exata em que o segundo evento (da aprovação) chega em outro dreno.
-    let soltar: () => void = () => {};
+
+
+    let release: () => void = () => {};
     d.collectExportData.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
-          soltar = () => resolve(dadosDeExport());
+          release = () => resolve(dataOfExport());
         }),
     );
 
-    const primeira = processLgpdExport(evento("e1"));
+    const first = processLgpdExport(event("e1"));
     await vi.waitFor(() => expect(d.collectExportData).toHaveBeenCalledTimes(1));
 
-    const segunda = await processLgpdExport(evento("e2"));
-    expect(segunda.status).toBe("skipped");
-    expect(segunda.detail).toBe("already_in_flight");
+    const second = await processLgpdExport(event("e2"));
+    expect(second.status).toBe("skipped");
+    expect(second.detail).toBe("already_in_flight");
 
-    soltar();
-    const resultado = await primeira;
-    expect(resultado.status).toBe("ok");
+    release();
+    const result = await first;
+    expect(result.status).toBe("ok");
 
     expect(d.renderLgpdPdf, "o segundo emissor voltou a montar o PDF").toHaveBeenCalledTimes(1);
     expect(d.sendExportEmail, "o segundo emissor voltou a mandar o e-mail").toHaveBeenCalledTimes(1);
-    expect(banco.efeitos.uploads.filter((p) => p.endsWith("/report.pdf"))).toHaveLength(1);
-    expect(banco.efeitos.uploads.filter((p) => p.endsWith("/data.json"))).toHaveLength(1);
-    expect(banco.pedido().attempts, "attempts contou as duas execuções").toBe(1);
-    expect(banco.pedido().status).toBe("completed");
+    expect(database.efeitos.uploads.filter((p) => p.endsWith("/report.pdf"))).toHaveLength(1);
+    expect(database.efeitos.uploads.filter((p) => p.endsWith("/data.json"))).toHaveLength(1);
+    expect(database.pedido().attempts, "attempts contou as duas execuções").toBe(1);
+    expect(database.pedido().status).toBe("completed");
   });
 
-  it("reivindicação VENCIDA é retomada (processo derrubado no meio)", async () => {
-    const banco = criarBancoFalso([
-      pedidoNove({
+  it("WON claim is resumed (process dropped in the middle)", async () => {
+    const database = createDatabaseFalse([
+      orderNove({
         status: "processing",
         attempts: 1,
         export_claimed_at: new Date(Date.now() - 11 * 60 * 1000).toISOString(),
       }),
     ]);
-    d.adminAtual.valor = banco.admin;
+    d.adminAtual.valor = database.admin;
 
-    const resultado = await processLgpdExport(evento("e3"));
-    expect(resultado.status).toBe("ok");
-    expect(banco.pedido().attempts).toBe(2);
-    expect(banco.pedido().status).toBe("completed");
+    const result = await processLgpdExport(event("e3"));
+    expect(result.status).toBe("ok");
+    expect(database.pedido().attempts).toBe(2);
+    expect(database.pedido().status).toBe("completed");
   });
 
-  it("reivindicação FRESCA não é retomada, mesmo sem ninguém rodando agora", async () => {
-    const banco = criarBancoFalso([
-      pedidoNove({ status: "processing", attempts: 1, export_claimed_at: new Date().toISOString() }),
+  it("FRESCA claim is not resumed even without anyone running now", async () => {
+    const database = createDatabaseFalse([
+      orderNove({ status: "processing", attempts: 1, export_claimed_at: new Date().toISOString() }),
     ]);
-    d.adminAtual.valor = banco.admin;
+    d.adminAtual.valor = database.admin;
 
-    const resultado = await processLgpdExport(evento("e4"));
-    expect(resultado.status).toBe("skipped");
-    expect(resultado.detail).toBe("already_in_flight");
+    const result = await processLgpdExport(event("e4"));
+    expect(result.status).toBe("skipped");
+    expect(result.detail).toBe("already_in_flight");
     expect(d.renderLgpdPdf).not.toHaveBeenCalled();
   });
 
-  it("falha LIMPA a reivindicação e o retry não espera a janela de órfã", async () => {
-    const banco = criarBancoFalso([pedidoNove()]);
-    d.adminAtual.valor = banco.admin;
+  it("failure CLEARS the claim and retry does not wait for the orphan window", async () => {
+    const database = createDatabaseFalse([orderNove()]);
+    d.adminAtual.valor = database.admin;
 
     d.collectExportData.mockRejectedValueOnce(new Error("coleta falhou"));
-    const falha = await processLgpdExport(evento("e5"));
-    expect(falha.status).toBe("error");
-    expect(banco.pedido().status).toBe("received");
-    expect(banco.pedido().export_claimed_at).toBeNull();
+    const failure = await processLgpdExport(event("e5"));
+    expect(failure.status).toBe("error");
+    expect(database.pedido().status).toBe("received");
+    expect(database.pedido().export_claimed_at).toBeNull();
 
-    // O retry imediato (mesmo antes dos 10 min) reivindica de novo.
-    const retry = await processLgpdExport(evento("e6"));
+
+    const retry = await processLgpdExport(event("e6"));
     expect(retry.status).toBe("ok");
-    expect(banco.pedido().attempts).toBe(2);
+    expect(database.pedido().attempts).toBe(2);
   });
 
-  it("falha de e-mail TAMBÉM limpa a reivindicação (o retry do Resend não espera)", async () => {
-    const banco = criarBancoFalso([pedidoNove()]);
-    d.adminAtual.valor = banco.admin;
+  it("email failure ALSO clears the claim (Resend retry does not wait)", async () => {
+    const database = createDatabaseFalse([orderNove()]);
+    d.adminAtual.valor = database.admin;
 
     d.sendExportEmail.mockRejectedValueOnce(new Error("resend fora do ar"));
-    const falha = await processLgpdExport(evento("e8"));
-    expect(falha.status).toBe("error");
-    expect(banco.pedido().status).toBe("received");
-    expect(banco.pedido().export_claimed_at).toBeNull();
+    const failure = await processLgpdExport(event("e8"));
+    expect(failure.status).toBe("error");
+    expect(database.pedido().status).toBe("received");
+    expect(database.pedido().export_claimed_at).toBeNull();
 
-    const retry = await processLgpdExport(evento("e9"));
+    const retry = await processLgpdExport(event("e9"));
     expect(retry.status).toBe("ok");
-    expect(banco.pedido().attempts).toBe(2);
+    expect(database.pedido().attempts).toBe(2);
   });
 
-  it("erro do banco na reivindicação devolve error, e o evento não é consumido", async () => {
-    const banco = criarBancoFalso([pedidoNove()]);
-    // O UPDATE da reivindicação falha sem gravar (statement timeout): a linha
-    // não muda e o PostgREST devolve `error`.
-    const fromOriginal = banco.admin.from.bind(banco.admin);
+  it("bank error in the claim returns error, and the event is not consumed", async () => {
+    const database = createDatabaseFalse([orderNove()]);
+
+
+    const fromOriginal = database.admin.from.bind(database.admin);
     d.adminAtual.valor = {
-      ...banco.admin,
-      from: (tabela: string) => {
-        const t = fromOriginal(tabela);
+      ...database.admin,
+      from: (table: string) => {
+        const t = fromOriginal(table);
         return {
           ...t,
-          update: (patch: Pedido) =>
+          update: (patch: Order) =>
             Object.assign(t.update(patch), {
               select: async () => ({
                 data: null,
@@ -317,61 +317,61 @@ describe("a exportação do titular é reivindicada por pedido (issue #2751)", (
       },
     };
 
-    const resultado = await processLgpdExport(evento("e10"));
-    expect(resultado.status, "o dreno consumiria o evento e o pedido ficaria sem export").toBe("error");
-    expect(resultado.detail).toBe("claim_failed: 57014");
+    const result = await processLgpdExport(event("e10"));
+    expect(result.status, "o dreno consumiria o evento e o pedido ficaria sem export").toBe("error");
+    expect(result.detail).toBe("claim_failed: 57014");
     expect(d.renderLgpdPdf).not.toHaveBeenCalled();
-    expect(banco.efeitos.uploads).toHaveLength(0);
+    expect(database.efeitos.uploads).toHaveLength(0);
     expect(d.sendExportEmail).not.toHaveBeenCalled();
   });
 
-  it("pedido concluído não reexporta", async () => {
-    const banco = criarBancoFalso([pedidoNove({ status: "completed", attempts: 1 })]);
-    d.adminAtual.valor = banco.admin;
+  it("completed order does not re-export", async () => {
+    const database = createDatabaseFalse([orderNove({ status: "completed", attempts: 1 })]);
+    d.adminAtual.valor = database.admin;
 
-    const resultado = await processLgpdExport(evento("e7"));
-    expect(resultado.status).toBe("skipped");
-    expect(resultado.detail).toBe("already_completed");
+    const result = await processLgpdExport(event("e7"));
+    expect(result.status).toBe("skipped");
+    expect(result.detail).toBe("already_completed");
     expect(d.renderLgpdPdf).not.toHaveBeenCalled();
     expect(d.sendExportEmail).not.toHaveBeenCalled();
   });
 });
 
-describe("o pedido da Nuvemshop espera a aprovação (doc 134, opção A)", () => {
-  it("⭐ antes da aprovação nada é montado nem enviado; depois do clique, é enviado", async () => {
-    const banco = criarBancoFalso([pedidoNove()]);
-    d.adminAtual.valor = banco.admin;
+describe("Nuvemshop's request awaits approval (doc 134, option A)", () => {
+  it("⭐ nothing is assembled or sent before approval; after clicking, it is sent", async () => {
+    const database = createDatabaseFalse([orderNove()]);
+    d.adminAtual.valor = database.admin;
 
-    // O evento sem a marca da aprovação (o do webhook, ainda na fila de quem
-    // atualiza) é consumido sem efeito: o pedido continua esperando o clique.
-    const antes = await processLgpdExport(eventoSemAprovacao("n1"));
-    expect(antes.status).toBe("skipped");
-    expect(antes.detail).toBe("awaiting_approval");
+
+
+    const before = await processLgpdExport(eventWithoutApproval("n1"));
+    expect(before.status).toBe("skipped");
+    expect(before.detail).toBe("awaiting_approval");
     expect(d.collectExportData, "montou o arquivo antes da aprovação").not.toHaveBeenCalled();
     expect(d.renderLgpdPdf).not.toHaveBeenCalled();
     expect(d.sendExportEmail, "enviou ao titular antes da aprovação").not.toHaveBeenCalled();
-    expect(banco.efeitos.uploads).toHaveLength(0);
-    expect(banco.pedido().status, "o pedido deixou de esperar o clique").toBe("received");
-    expect(banco.pedido().attempts).toBe(0);
-    expect(banco.pedido().export_claimed_at).toBeNull();
+    expect(database.efeitos.uploads).toHaveLength(0);
+    expect(database.pedido().status, "o pedido deixou de esperar o clique").toBe("received");
+    expect(database.pedido().attempts).toBe(0);
+    expect(database.pedido().export_claimed_at).toBeNull();
 
-    // O admin aprova: a rota emite o evento com a marca, e o envio acontece.
-    const depois = await processLgpdExport(evento("n2"));
-    expect(depois.status).toBe("ok");
+
+    const after = await processLgpdExport(event("n2"));
+    expect(after.status).toBe("ok");
     expect(d.sendExportEmail).toHaveBeenCalledTimes(1);
     expect(d.sendExportEmail.mock.calls[0]?.[0]).toMatchObject({ to: "titular@exemplo.invalid" });
-    expect(banco.pedido().status).toBe("completed");
+    expect(database.pedido().status).toBe("completed");
   });
 
-  it("a marca precisa do autor: manually_approved sem approved_by não exporta", async () => {
-    const banco = criarBancoFalso([pedidoNove()]);
-    d.adminAtual.valor = banco.admin;
+  it("tag needs author: manually_approved without approved_by does not export", async () => {
+    const database = createDatabaseFalse([orderNove()]);
+    d.adminAtual.valor = database.admin;
 
-    const semAutor = evento("n3");
-    semAutor.payload = { request_id: PEDIDO, manually_approved: true };
-    const resultado = await processLgpdExport(semAutor);
-    expect(resultado.detail).toBe("awaiting_approval");
+    const withoutAuthor = event("n3");
+    withoutAuthor.payload = { request_id: ORDER, manually_approved: true };
+    const result = await processLgpdExport(withoutAuthor);
+    expect(result.detail).toBe("awaiting_approval");
     expect(d.sendExportEmail).not.toHaveBeenCalled();
-    expect(banco.pedido().status).toBe("received");
+    expect(database.pedido().status).toBe("received");
   });
 });

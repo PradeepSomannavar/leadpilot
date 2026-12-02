@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
-// A auditoria só atrapalharia o arranjo (o recuso é devolvido ao modelo).
+
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";
@@ -27,18 +27,18 @@ import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
-const SERVIDOR: ServidorMcpExterno = { endpoint: "https://erp.loja/mcp", chave: "segredo" };
+const SERVER: ServidorMcpExterno = { endpoint: "https://erp.loja/mcp", chave: "segredo" };
 
-/** As três ferramentas do relato da #3586 — leitura de verdade no ERP dele. */
-const FERRAMENTAS: FerramentaRemota[] = [
+
+const TOOLS: FerramentaRemota[] = [
   { name: "buscar_carros", description: "Consulta o estoque ao vivo.", somenteLeitura: true },
   { name: "detalhes_carro", description: "Ficha de um carro.", somenteLeitura: true },
   { name: "resumo_estoque", somenteLeitura: true },
 ];
 
-/** O `tool_ids` que o editor grava: catálogo + as três marcadas. */
-const CATALOGO = ["crm_search_products", "crm_list_followups"];
-const TRES_MARCADAS = FERRAMENTAS.map((f) => toolIdRemoto(f.name, "escrita"));
+
+const CATALOG = ["crm_search_products", "crm_list_followups"];
+const THREE_MARKED = TOOLS.map((f) => toolIdRemoto(f.name, "escrita"));
 
 const auth = {
   organizationId: ORG,
@@ -48,17 +48,17 @@ const auth = {
   scopes: ["mcp:read", "mcp:write"],
 } as unknown as McpAuthResult;
 
-function supabaseDeMentira() {
-  const cadeia: Record<string, unknown> = {
-    select: () => cadeia,
-    eq: () => cadeia,
+function supabaseOfLie() {
+  const chain: Record<string, unknown> = {
+    select: () => chain,
+    eq: () => chain,
     maybeSingle: async () => ({ data: null, error: null }),
     then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok),
   };
-  return { from: () => cadeia } as never;
+  return { from: () => chain } as never;
 }
 
-function contexto(supabase: unknown): McpContext {
+function context(supabase: unknown): McpContext {
   return {
     organizationId: ORG,
     role: auth.role,
@@ -69,111 +69,111 @@ function contexto(supabase: unknown): McpContext {
   } as unknown as McpContext;
 }
 
-function montar(opts: { toolIds: string[]; comServidor: boolean }) {
-  const supabase = supabaseDeMentira();
+function build(opts: { toolIds: string[]; comServidor: boolean }) {
+  const supabase = supabaseOfLie();
   return pickToolsFromMcp({
     supabase: supabase,
-    ctx: contexto(supabase),
+    ctx: context(supabase),
     auth,
     toolIds: opts.toolIds,
     handoffToolEnabled: false,
     handoffSignal: { triggered: false },
     ...(opts.comServidor
-      ? { servidorMcpExterno: { servidor: SERVIDOR, ferramentas: FERRAMENTAS } }
+      ? { servidorMcpExterno: { servidor: SERVER, ferramentas: TOOLS } }
       : {}),
   });
 }
 
-const nomes = (tools: Record<string, unknown>) => Object.keys(tools).sort();
+const names = (tools: Record<string, unknown>) => Object.keys(tools).sort();
 
-describe("o turno monta as ferramentas que o editor marcou (#3586)", () => {
-  it("três marcadas = exatamente TRÊS ferramentas a mais que o catálogo", () => {
-    const semRemotas = montar({ toolIds: CATALOGO, comServidor: true });
-    const comRemotas = montar({ toolIds: [...CATALOGO, ...TRES_MARCADAS], comServidor: true });
+describe("shift assembles the tools that the editor marked (#3586)", () => {
+  it("three checked = exactly THREE more tools than the catalog", () => {
+    const withoutRemotas = build({ toolIds: CATALOG, comServidor: true });
+    const withRemotas = build({ toolIds: [...CATALOG, ...THREE_MARKED], comServidor: true });
 
-    expect(Object.keys(comRemotas).length).toBe(Object.keys(semRemotas).length + 3);
-    for (const ferramenta of FERRAMENTAS) {
-      expect(Object.keys(comRemotas)).toContain(ferramenta.name);
+    expect(Object.keys(withRemotas).length).toBe(Object.keys(withoutRemotas).length + 3);
+    for (const tool of TOOLS) {
+      expect(Object.keys(withRemotas)).toContain(tool.name);
     }
-    // As do catálogo continuam montadas: remota SOMA, nunca substitui.
-    for (const id of CATALOGO) expect(Object.keys(comRemotas)).toContain(id);
+
+    for (const id of CATALOG) expect(Object.keys(withRemotas)).toContain(id);
   });
 
-  it("desmarcar UMA derruba uma só: duas escolhas = duas ferramentas a mais", () => {
-    const semRemotas = montar({ toolIds: CATALOGO, comServidor: true });
-    const duas = desmarcarRemota([...CATALOGO, ...TRES_MARCADAS], "detalhes_carro");
-    const comDuas = montar({ toolIds: duas, comServidor: true });
+  it("unchecking ONE drops only one: two choices = two more tools", () => {
+    const withoutRemotas = build({ toolIds: CATALOG, comServidor: true });
+    const two = desmarcarRemota([...CATALOG, ...THREE_MARKED], "detalhes_carro");
+    const withTwo = build({ toolIds: two, comServidor: true });
 
-    expect(Object.keys(comDuas).length).toBe(Object.keys(semRemotas).length + 2);
-    expect(Object.keys(comDuas)).toContain("buscar_carros");
-    expect(Object.keys(comDuas)).toContain("resumo_estoque");
-    expect(Object.keys(comDuas)).not.toContain("detalhes_carro");
+    expect(Object.keys(withTwo).length).toBe(Object.keys(withoutRemotas).length + 2);
+    expect(Object.keys(withTwo)).toContain("buscar_carros");
+    expect(Object.keys(withTwo)).toContain("resumo_estoque");
+    expect(Object.keys(withTwo)).not.toContain("detalhes_carro");
   });
 
-  it("sem servidor registrado, o mesmo tool_ids não monta remota nenhuma", () => {
-    // É o "agente sem servidor não muda": a ESCOLHA sozinha não basta.
-    const semServidor = montar({ toolIds: [...CATALOGO, ...TRES_MARCADAS], comServidor: false });
-    const catalogoSo = montar({ toolIds: CATALOGO, comServidor: false });
+  it("without a registered server, the same tool_ids does not mount any remote", () => {
 
-    expect(nomes(semServidor)).toEqual(nomes(catalogoSo));
+    const withoutServer = build({ toolIds: [...CATALOG, ...THREE_MARKED], comServidor: false });
+    const catalogOnly = build({ toolIds: CATALOG, comServidor: false });
+
+    expect(names(withoutServer)).toEqual(names(catalogOnly));
   });
 
-  it("a marca do ADMINISTRADOR decide a categoria; a do servidor só permite a leitura", () => {
-    const escolhas = escolhasRemotas([toolIdRemoto("buscar_carros", "leitura")]);
-    const [leitura] = definirFerramentasRemotas(SERVIDOR, FERRAMENTAS, new Set(), escolhas);
-    expect(leitura?.category).toBe("read");
+  it("ADMINISTRATOR's mark decides the category; the server only allows reading", () => {
+    const choices = escolhasRemotas([toolIdRemoto("buscar_carros", "leitura")]);
+    const [reading] = definirFerramentasRemotas(SERVER, TOOLS, new Set(), choices);
+    expect(reading?.category).toBe("read");
 
-    // Marcada leitura num servidor que NÃO declarou leitura: continua escrita.
+
     const mentirosas: FerramentaRemota[] = [{ name: "buscar_carros" }];
-    const [semDeclaracao] = definirFerramentasRemotas(
-      SERVIDOR,
+    const [withoutDeclaration] = definirFerramentasRemotas(
+      SERVER,
       mentirosas,
       new Set(),
-      escolhas,
+      choices,
     );
-    expect(semDeclaracao?.category).toBe("write");
+    expect(withoutDeclaration?.category).toBe("write");
 
-    // Declarada leitura mas marcada escrita pelo administrador: escrita.
-    const [escrita] = definirFerramentasRemotas(
-      SERVIDOR,
-      FERRAMENTAS,
+
+    const [write] = definirFerramentasRemotas(
+      SERVER,
+      TOOLS,
       new Set(),
       escolhasRemotas([toolIdRemoto("buscar_carros", "escrita")]),
     );
-    expect(escrita?.category).toBe("write");
+    expect(write?.category).toBe("write");
   });
 });
 
-describe("a regra de marcar/desmarcar do editor (função pura)", () => {
+describe("the editor's check/uncheck rule (pure function)", () => {
   const base = ["crm_search_products", toolIdRemoto("buscar_carros", "leitura")];
 
-  it("marcar preserva o catálogo e o que já estava marcado", () => {
+  it("marking preserves the catalog and what was already marked", () => {
     expect(marcarRemota(base, "detalhes_carro", "escrita")).toEqual([
       ...base,
       "mcp_externo:escrita:detalhes_carro",
     ]);
   });
 
-  it("marcar de novo no mesmo nome TROCA a marca, sem duplicar", () => {
-    const depois = marcarRemota(base, "buscar_carros", "escrita");
-    expect(depois).toEqual(["crm_search_products", "mcp_externo:escrita:buscar_carros"]);
-    expect(escolhasRemotas(depois)).toHaveLength(1);
+  it("rebrand in the same name CHANGE the brand, without duplicating", () => {
+    const after = marcarRemota(base, "buscar_carros", "escrita");
+    expect(after).toEqual(["crm_search_products", "mcp_externo:escrita:buscar_carros"]);
+    expect(escolhasRemotas(after)).toHaveLength(1);
   });
 
-  it("desmarcar tira só aquele nome", () => {
-    const comTres = marcarRemota(marcarRemota(base, "detalhes_carro", "escrita"), "resumo_estoque", "escrita");
-    const depois = desmarcarRemota(comTres, "detalhes_carro");
-    expect(escolhasRemotas(depois).map((e) => e.nome)).toEqual(["buscar_carros", "resumo_estoque"]);
+  it("unmarking only removes that name", () => {
+    const withThree = marcarRemota(marcarRemota(base, "detalhes_carro", "escrita"), "resumo_estoque", "escrita");
+    const after = desmarcarRemota(withThree, "detalhes_carro");
+    expect(escolhasRemotas(after).map((e) => e.nome)).toEqual(["buscar_carros", "resumo_estoque"]);
   });
 
-  it("a marca lida do tool_ids é a que a caixa mostra", () => {
+  it("the tag read from tool_ids is what the box shows", () => {
     expect(marcaDaRemota(base, "buscar_carros")).toBe("leitura");
     expect(marcaDaRemota(base, "detalhes_carro")).toBeNull();
     expect(marcaDaRemota(base, "crm_search_products")).toBeNull();
   });
 
-  it("órfã é só o que o servidor NÃO anuncia; remover deixa o resto intacto", () => {
-    const anunciadas = FERRAMENTAS.map((f) => f.name);
+  it("orphan is just what the server does NOT announce; remove leaves the rest intact", () => {
+    const anunciadas = TOOLS.map((f) => f.name);
     const ids = [
       "crm_search_products",
       toolIdRemoto("buscar_carros", "leitura"),
@@ -189,33 +189,33 @@ describe("a regra de marcar/desmarcar do editor (função pura)", () => {
     ]);
   });
 
-  it("id malformado não é escolha e não é tocado por desmarcar", () => {
+  it("malformed id is no choice and is not touched by uncheck", () => {
     const ids = ["mcp_externo:admin:estranho", "crm_search_products"];
     expect(desmarcarRemota(ids, "estranho")).toEqual(ids);
     expect(remotasOrfas(ids, [])).toEqual([]);
   });
 });
 
-describe("o seletor de capacidades não apaga a escolha remota (#3586)", () => {
-  const catalogo: CapacidadeSelecionavel[] = [
+describe("ability selector does not clear remote choice (#3586)", () => {
+  const catalog: CapacidadeSelecionavel[] = [
     { name: "crm_search_products", risco: "seguro", pacotes: ["atender"] },
     { name: "crm_send_whatsapp_message", risco: "critico", pacotes: ["atender"] },
   ];
 
-  it("ligar um pacote preserva o id do servidor externo", () => {
-    const remota = toolIdRemoto("buscar_carros", "leitura");
-    const depois = ligarPacote(["crm_search_products", remota], catalogo, "atender");
-    expect(depois).toContain(remota);
-    expect(depois).toContain("crm_search_products");
+  it("linking a package preserves the external server id", () => {
+    const remote = toolIdRemoto("buscar_carros", "leitura");
+    const after = ligarPacote(["crm_search_products", remote], catalog, "atender");
+    expect(after).toContain(remote);
+    expect(after).toContain("crm_search_products");
   });
 
-  it("a remota conta no teto nas duas direções: vagas restantes e vaga exigida pelo pacote", () => {
+  it("the remote counts towards the ceiling in both directions: remaining spaces and space required by the package", () => {
     const nativas: CapacidadeSelecionavel[] = Array.from({ length: 26 }, (_, i) => ({
       name: `nativa_${i}`,
       risco: "seguro",
       pacotes: ["organizar"],
     }));
-    const cat = [...nativas, ...catalogo];
+    const cat = [...nativas, ...catalog];
     const sel = [...nativas.map((c) => c.name), toolIdRemoto("buscar_carros", "leitura")];
 
     expect(sel).toHaveLength(TETO_TOOLS_POR_AGENTE);

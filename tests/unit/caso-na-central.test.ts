@@ -9,50 +9,50 @@ import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CASO = "22222222-2222-4222-8222-222222222222";
-const TITULO_DO_CASO = "Cliente pergunta a transportadora do pedido";
+const CASE = "22222222-2222-4222-8222-222222222222";
+const TITULO_DO_CASE = "Cliente pergunta a transportadora do pedido";
 
-let inseridos: Record<string, unknown>[] = [];
-let atualizados: Record<string, unknown>[] = [];
-/** Filtros `eq` por tabela, na ordem: `[tabela, coluna, valor]`. */
-let filtros: [string, string, unknown][] = [];
+let inserted: Record<string, unknown>[] = [];
+let updated: Record<string, unknown>[] = [];
 
-function banco(t: {
+let filters: [string, string, unknown][] = [];
+
+function database(t: {
   status?: string | null;
   erroNoCaso?: boolean;
   jaAberto?: boolean;
   abertosParaFechar?: number;
 }) {
-  inseridos = [];
-  atualizados = [];
-  filtros = [];
+  inserted = [];
+  updated = [];
+  filters = [];
   return {
-    from(tabela: string) {
+    from(table: string) {
       const q: Record<string, unknown> = {
         select: () => q,
-        eq: (coluna: string, valor: unknown) => {
-          filtros.push([tabela, coluna, valor]);
+        eq: (column: string, value: unknown) => {
+          filters.push([table, column, value]);
           return q;
         },
         in: () => q,
         limit: () => q,
         maybeSingle: async () => {
-          if (tabela === "agent_cases") {
+          if (table === "agent_cases") {
             return t.erroNoCaso
               ? { data: null, error: { message: "PostgREST fora" } }
-              : { data: t.status ? { status: t.status, title: TITULO_DO_CASO } : null, error: null };
+              : { data: t.status ? { status: t.status, title: TITULO_DO_CASE } : null, error: null };
           }
-          return { data: tabela === "organizations" ? { locale: "es" } : null, error: null };
+          return { data: table === "organizations" ? { locale: "es" } : null, error: null };
         },
         insert: async (v: Record<string, unknown>) => {
-          inseridos.push(v);
+          inserted.push(v);
           return { error: null };
         },
         update: (v: Record<string, unknown>) => {
-          atualizados.push(v);
+          updated.push(v);
           const u: Record<string, unknown> = {
-            eq: (coluna: string, valor: unknown) => {
-              filtros.push([tabela, coluna, valor]);
+            eq: (column: string, value: unknown) => {
+              filters.push([table, column, value]);
               return u;
             },
             in: () => u,
@@ -70,13 +70,13 @@ function banco(t: {
   };
 }
 
-const evento = (event_type: string): EventRow => ({
+const event = (event_type: string): EventRow => ({
   id: "evt",
   organization_id: ORG,
   event_type,
   entity_kind: "agent_case",
-  entity_id: CASO,
-  payload: { case_id: CASO },
+  entity_id: CASE,
+  payload: { case_id: CASE },
   metadata: {},
   consumed_by: [],
   attempts: 0,
@@ -85,76 +85,76 @@ const evento = (event_type: string): EventRow => ({
 
 beforeEach(() => vi.mocked(createAdminClient).mockReset());
 
-describe("caso aberto → aviso na Central", () => {
-  it("escuta abertura e fechamento, e está registrado no dreno", () => {
+describe("open case → notice at the Center", () => {
+  it("listens for opening and closing, and is registered in the drain", () => {
     expect(casoNaCentralHandler.events).toEqual(["ai.case_opened", "ai.case_closed"]);
     ensureHandlersRegistered();
     expect(getRegisteredHandlers().map((h) => h.key)).toContain("escalacao.caso-na-central");
   });
 
-  it("caso esperando pessoa: aviso genérico no idioma da organização, apontando para o caso", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ status: "awaiting_human" }) as never);
-    const r = await casoNaCentralHandler.handle(evento("ai.case_opened"));
+  it("case waiting for person: generic warning in the organization's language, pointing to the case", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ status: "awaiting_human" }) as never);
+    const r = await casoNaCentralHandler.handle(event("ai.case_opened"));
     expect(r.status).toBe("ok");
-    expect(inseridos).toHaveLength(1);
-    expect(inseridos[0]).toMatchObject({
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({
       organization_id: ORG,
       kind: "other",
       severity: "warn",
       title: "The AI asked the team for help",
       body: "Open the case to reply. The AI keeps assisting the client in the meantime.",
       ref_kind: "agent_case",
-      ref_id: CASO,
+      ref_id: CASE,
     });
-    // Genérico: o título do caso (escrito pela IA sobre o cliente) não vaza
-    // para a Central, que fica fora da cascata de anonimização.
-    expect(JSON.stringify(inseridos[0])).not.toContain(TITULO_DO_CASO);
-    // O caso é lido na organização do EVENTO — o cliente é service role.
-    expect(filtros).toContainEqual(["agent_cases", "organization_id", ORG]);
+
+
+    expect(JSON.stringify(inserted[0])).not.toContain(TITULO_DO_CASE);
+
+    expect(filters).toContainEqual(["agent_cases", "organization_id", ORG]);
   });
 
-  it("caso esperando o CLIENTE não pede nada da equipe: nada entra", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ status: "awaiting_lead" }) as never);
-    expect((await casoNaCentralHandler.handle(evento("ai.case_opened"))).detail).toBe("caso_nao_espera_pessoa");
-    expect(inseridos).toHaveLength(0);
+  it("if waiting for the CUSTOMER to ask nothing from the team: nothing comes in", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ status: "awaiting_lead" }) as never);
+    expect((await casoNaCentralHandler.handle(event("ai.case_opened"))).detail).toBe("caso_nao_espera_pessoa");
+    expect(inserted).toHaveLength(0);
   });
 
-  it("caso que fechou antes do dreno (inclusive passado adiante): nada entra", async () => {
+  it("case that closed before the drain (even passed on): nothing enters", async () => {
     for (const status of ["resolved", "escalated", "cancelled"]) {
-      vi.mocked(createAdminClient).mockReturnValue(banco({ status }) as never);
-      expect((await casoNaCentralHandler.handle(evento("ai.case_opened"))).detail, status).toBe(
+      vi.mocked(createAdminClient).mockReturnValue(database({ status }) as never);
+      expect((await casoNaCentralHandler.handle(event("ai.case_opened"))).detail, status).toBe(
         "caso_nao_espera_pessoa",
       );
-      expect(inseridos, status).toHaveLength(0);
+      expect(inserted, status).toHaveLength(0);
     }
   });
 
-  it("reprocessar o evento não empilha um segundo aviso", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ status: "awaiting_human", jaAberto: true }) as never);
-    expect((await casoNaCentralHandler.handle(evento("ai.case_opened"))).detail).toBe("aviso_ja_aberto");
-    expect(inseridos).toHaveLength(0);
+  it("reprocessing the event does not stack a second warning", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ status: "awaiting_human", jaAberto: true }) as never);
+    expect((await casoNaCentralHandler.handle(event("ai.case_opened"))).detail).toBe("aviso_ja_aberto");
+    expect(inserted).toHaveLength(0);
   });
 
-  it("leitura do caso que falha tenta de novo mais tarde, sem abrir nada", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ erroNoCaso: true }) as never);
-    const r = await casoNaCentralHandler.handle(evento("ai.case_opened"));
+  it("reading the case that fails, try again later, without opening anything", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ erroNoCaso: true }) as never);
+    const r = await casoNaCentralHandler.handle(event("ai.case_opened"));
     expect(r.status).toBe("retry");
     expect(r.retry_at).toBeDefined();
-    expect(inseridos).toHaveLength(0);
+    expect(inserted).toHaveLength(0);
   });
 
-  it("caso fechado: o aviso sai do sino, só na organização do evento", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ abertosParaFechar: 1 }) as never);
-    const r = await casoNaCentralHandler.handle(evento("ai.case_closed"));
+  it("closed case: the warning comes from the bell, only when organizing the event", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ abertosParaFechar: 1 }) as never);
+    const r = await casoNaCentralHandler.handle(event("ai.case_closed"));
     expect(r.detail).toBe("aviso_resolvido");
-    expect(atualizados[0]).toMatchObject({ status: "resolved" });
-    expect(filtros).toContainEqual(["agent_inbox_items", "organization_id", ORG]);
-    expect(filtros).toContainEqual(["agent_inbox_items", "ref_id", CASO]);
+    expect(updated[0]).toMatchObject({ status: "resolved" });
+    expect(filters).toContainEqual(["agent_inbox_items", "organization_id", ORG]);
+    expect(filters).toContainEqual(["agent_inbox_items", "ref_id", CASE]);
   });
 
-  it("caso fechado sem aviso aberto (alguém já resolveu no sino): nada a fazer", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ abertosParaFechar: 0 }) as never);
-    const r = await casoNaCentralHandler.handle(evento("ai.case_closed"));
+  it("case closed without open notice (someone already resolved it on the bell): nothing to do", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ abertosParaFechar: 0 }) as never);
+    const r = await casoNaCentralHandler.handle(event("ai.case_closed"));
     expect(r).toMatchObject({ status: "skipped", detail: "sem_aviso_aberto" });
   });
 });

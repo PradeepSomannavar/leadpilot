@@ -1,4 +1,4 @@
-/** OUVIDORIA — A LEITURA DA MANIFESTAÇÃO (#3611, fatia 1). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -27,9 +27,9 @@ export interface DepsDaLeitura {
   organizationId: string;
 }
 
-const COLUNAS = "id, protocolo, canal, texto, contact_id, status, created_at, updated_at";
+const COLUMNS = "id, protocolo, canal, texto, contact_id, status, created_at, updated_at";
 
-function objeto(v: unknown): Record<string, unknown> | null {
+function object(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
@@ -38,15 +38,15 @@ export async function lerManifestacao(
   deps: DepsDaLeitura,
   id: unknown,
 ): Promise<ResultadoDaLeitura> {
-  const lido = z.uuid().safeParse(id);
-  // Id que não é id não pode existir: a resposta é a mesma de "não é sua".
-  if (!lido.success) return { ok: false, erro: "nao_encontrada" };
+  const read = z.uuid().safeParse(id);
+
+  if (!read.success) return { ok: false, erro: "nao_encontrada" };
 
   const { data, error } = await deps.supabase
     .from("ouvidoria_manifestacoes")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", deps.organizationId)
-    .eq("id", lido.data)
+    .eq("id", read.data)
     .maybeSingle();
 
   if (error) {
@@ -57,20 +57,20 @@ export async function lerManifestacao(
     return { ok: false, erro: "erro_ao_ler" };
   }
 
-  const linha = objeto(data);
-  if (!linha) return { ok: false, erro: "nao_encontrada" };
+  const row = object(data);
+  if (!row) return { ok: false, erro: "nao_encontrada" };
 
   return {
     ok: true,
     manifestacao: {
-      id: String(linha.id),
-      protocolo: String(linha.protocolo),
-      canal: linha.canal as CanalDaOuvidoria,
-      texto: String(linha.texto),
-      contactId: linha.contact_id === null || linha.contact_id === undefined ? null : String(linha.contact_id),
-      status: linha.status as StatusDaOuvidoria,
-      createdAt: String(linha.created_at),
-      updatedAt: String(linha.updated_at),
+      id: String(row.id),
+      protocolo: String(row.protocolo),
+      canal: row.canal as CanalDaOuvidoria,
+      texto: String(row.texto),
+      contactId: row.contact_id === null || row.contact_id === undefined ? null : String(row.contact_id),
+      status: row.status as StatusDaOuvidoria,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
     },
   };
 }

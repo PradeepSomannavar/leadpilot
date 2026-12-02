@@ -90,7 +90,7 @@ When finishing an epic:
    in [`docs/audits/2026-08-14-afirmacoes-de-estado.md`](docs/audits/2026-08-14-afirmacoes-de-estado.md).
 
 6. CI must pass before merge. Required: `verify`, `invariants` (RLS isolation),
-   `build-and-size`, `e2e` and `imagens-ok`.
+`build-and-size`, `e2e` and `imagens-ok`.
 
    `imagens-ok` (in `.github/workflows/publish-image.yml`) builds the three images that the
    self-hoster installs, runs on PRs and **blocks** since 2026-08-13.

@@ -3,8 +3,8 @@ import { resolve } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// `lib/waha/ingest.ts` alcança `lib/env.ts` (que valida na importação) via
-// `pos-entrada`/`ai-response-worker`. Mesma isca dos irmãos.
+
+
 const envMock: Record<string, string> = {
   ANTHROPIC_API_KEY: "sk-ant-teste",
   AI_GATEWAY_API_KEY: "",
@@ -28,12 +28,12 @@ import { PRAZO_DO_SILENCIO_MS } from "@/lib/escalacao/atendimento-manual";
 const ORG = "org-1";
 const SESSION = { id: "sess-1", organization_id: ORG, is_warmup_complete: true, warmup_started_at: null };
 
-interface Captura {
+interface Capture {
   conversationUpdates: Array<Record<string, unknown>>;
   rpcs: string[];
 }
 
-function makeAdmin(cap: Captura, jaRegistrada: boolean) {
+function makeAdmin(cap: Capture, alreadyRegistered: boolean) {
   const table = (name: string) => {
     let selectCols = "";
     let mode: "select" | "insert" | "update" = "select";
@@ -56,15 +56,15 @@ function makeAdmin(cap: Captura, jaRegistrada: boolean) {
       in: () => chain,
       limit: () => chain,
       is: () => chain,
-      // A re-checagem pós-insert (corrida com o envio) filtra por `neq`. O
-      // `maybeSingle` deste dublê responde pelo cenário, não pelos filtros.
+
+
       neq: () => chain,
       gte: () => chain,
       order: () => chain,
       maybeSingle: () => {
         if (name === "messages" && mode === "select") {
-          // dedup por external_id: null = mensagem genuína do celular
-          return Promise.resolve({ data: jaRegistrada ? { id: "eco" } : null, error: null });
+
+          return Promise.resolve({ data: alreadyRegistered ? { id: "eco" } : null, error: null });
         }
         if (name === "messages" && mode === "insert") {
           return Promise.resolve({ data: { id: "msg-nova" }, error: null });
@@ -103,39 +103,39 @@ const envelopeFromMe = {
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("R8 · resposta manual pelo celular pausa a IA", () => {
-  it("mensagem fromMe GENUÍNA → grava bot_silenced_until com PRAZO + rastro, sem tocar autorização", async () => {
-    const cap: Captura = { conversationUpdates: [], rpcs: [] };
-    const antes = Date.now();
+describe("R8 · manual response via cell phone pauses the AI", () => {
+  it("message fromMe GENUINE → writes bot_silenced_until with DEADLINE + trail, without touching authorization", async () => {
+    const cap: Capture = { conversationUpdates: [], rpcs: [] };
+    const before = Date.now();
     await dispatchWahaEvent(makeAdmin(cap, false), SESSION, envelopeFromMe, "req-1");
 
-    const pausa = cap.conversationUpdates.find((u) => u.last_handoff_reason !== undefined);
-    expect(pausa).toBeDefined();
-    // NÃO é 'infinity': o silêncio vence sozinho (decisão do dono do produto).
-    expect(pausa!.bot_silenced_until).not.toBe("infinity");
-    const ate = new Date(String(pausa!.bot_silenced_until)).getTime();
-    expect(ate).toBeGreaterThanOrEqual(antes + PRAZO_DO_SILENCIO_MS);
-    expect(ate).toBeLessThanOrEqual(Date.now() + PRAZO_DO_SILENCIO_MS);
-    expect(pausa).toHaveProperty("last_handoff_at");
-    expect(String(pausa!.last_handoff_reason)).toMatch(/manual/i);
-    // NÃO toca a elegibilidade do lead.
+    const pause = cap.conversationUpdates.find((u) => u.last_handoff_reason !== undefined);
+    expect(pause).toBeDefined();
+
+    expect(pause!.bot_silenced_until).not.toBe("infinity");
+    const until = new Date(String(pause!.bot_silenced_until)).getTime();
+    expect(until).toBeGreaterThanOrEqual(before + PRAZO_DO_SILENCIO_MS);
+    expect(until).toBeLessThanOrEqual(Date.now() + PRAZO_DO_SILENCIO_MS);
+    expect(pause).toHaveProperty("last_handoff_at");
+    expect(String(pause!.last_handoff_reason)).toMatch(/manual/i);
+
     for (const u of cap.conversationUpdates) {
       expect(u).not.toHaveProperty("ai_authorized_at");
     }
   });
 
-  it("eco do próprio envio do CRM (já registrado) → NÃO pausa nada", async () => {
-    const cap: Captura = { conversationUpdates: [], rpcs: [] };
+  it("echo of the CRM sending itself (already registered) → DOES NOT pause anything", async () => {
+    const cap: Capture = { conversationUpdates: [], rpcs: [] };
     await dispatchWahaEvent(makeAdmin(cap, true), SESSION, envelopeFromMe, "req-2");
     expect(cap.conversationUpdates.find((u) => u.last_handoff_reason !== undefined)).toBeUndefined();
   });
 
-  it("zernio: o caminho de saída manual também chama pausarIaPorAtendimentoManual", () => {
-    const fonte = readFileSync(
+  it("zernio: manual output path also calls pauseIaPorAtendimentoManual", () => {
+    const source = readFileSync(
       resolve(__dirname, "../../lib/channels/zernio/ingest.ts"),
       "utf-8",
     );
-    expect(fonte).toContain("pausarIaPorAtendimentoManual");
-    expect(fonte).toMatch(/direction === "outbound"[\s\S]{0,200}pausarIaPorAtendimentoManual/);
+    expect(source).toContain("pausarIaPorAtendimentoManual");
+    expect(source).toMatch(/direction === "outbound"[\s\S]{0,200}pausarIaPorAtendimentoManual/);
   });
 });

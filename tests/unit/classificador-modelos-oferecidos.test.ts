@@ -2,64 +2,64 @@ import { describe, expect, it, vi } from "vitest";
 
 import { listClassifierModels } from "@/lib/ai/classifier-models";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-/** Dublê encadeável do PostgREST: devolve `creds` para a 1ª tabela, `models` para a 2ª. */
+
 function db(opts: {
-  creds?: { data?: Linha[]; error?: unknown };
-  models?: { data?: Linha[]; error?: unknown };
-  onIn?: (valores: unknown) => void;
+  creds?: { data?: Row[]; error?: unknown };
+  models?: { data?: Row[]; error?: unknown };
+  onIn?: (values: unknown) => void;
 }) {
   return {
-    from(tabela: string) {
-      const alvo = tabela === "ai_provider_credentials" ? opts.creds : opts.models;
-      const resultado = { data: alvo?.data ?? [], error: alvo?.error ?? null };
+    from(table: string) {
+      const target = table === "ai_provider_credentials" ? opts.creds : opts.models;
+      const result = { data: target?.data ?? [], error: target?.error ?? null };
       const builder: Record<string, unknown> = {};
       for (const m of ["select", "eq", "not", "is", "order"]) {
         builder[m] = () => builder;
       }
-      builder["in"] = (_col: string, valores: unknown) => {
-        opts.onIn?.(valores);
+      builder["in"] = (col: string, values: unknown) => {
+        opts.onIn?.(values);
         return builder;
       };
-      // Encadeamento termina num thenable — é assim que o client resolve.
-      builder["then"] = (r: (v: unknown) => unknown) => Promise.resolve(resultado).then(r);
+
+      builder["then"] = (r: (v: unknown) => unknown) => Promise.resolve(result).then(r);
       return builder;
     },
   } as never;
 }
 
-const SEM_PLATAFORMA = { anthropic: false, openai: false };
+const WITHOUT_PLATFORM = { anthropic: false, openai: false };
 
 describe("listClassifierModels", () => {
-  it("oferece apenas provedores com credencial da organização ativa e validada", async () => {
-    let pedidos: unknown = null;
+  it("only offers providers with active and validated organization credentials", async () => {
+    let orders: unknown = null;
     const out = await listClassifierModels(
       db({
         creds: { data: [{ provider: "openai" }] },
         models: { data: [{ provider: "openai", model_id: "gpt-5-mini", display_name: "GPT-5 mini" }] },
-        onIn: (v) => (pedidos = v),
+        onIn: (v) => (orders = v),
       }),
       "org1",
-      SEM_PLATAFORMA,
+      WITHOUT_PLATFORM,
     );
-    expect(pedidos).toEqual(["openai"]);
+    expect(orders).toEqual(["openai"]);
     expect(out).toEqual([
       { provider: "openai", model_id: "gpt-5-mini", display_name: "GPT-5 mini", origem: "org" },
     ]);
   });
 
-  it("a chave da instalação também conta — quem hospeda configurou o .env, não a tela", async () => {
-    let pedidos: unknown = null;
+  it("the installation key also counts — the host configured the .env, not the screen", async () => {
+    let orders: unknown = null;
     await listClassifierModels(
-      db({ creds: { data: [] }, models: { data: [] }, onIn: (v) => (pedidos = v) }),
+      db({ creds: { data: [] }, models: { data: [] }, onIn: (v) => (orders = v) }),
       "org1",
       { anthropic: true, openai: false },
     );
-    expect(pedidos).toEqual(["anthropic"]);
+    expect(orders).toEqual(["anthropic"]);
   });
 
-  it("credencial da organização vence a chave da instalação na marcação de origem", async () => {
+  it("organization credential beats installation key in origin marking", async () => {
     const out = await listClassifierModels(
       db({
         creds: { data: [{ provider: "anthropic" }] },
@@ -71,50 +71,50 @@ describe("listClassifierModels", () => {
     expect(out[0]?.origem).toBe("org");
   });
 
-  it("a chave do Jev (que não conversa) não abre o catálogo dele como classificador", async () => {
-    let pedidos: unknown = null;
+  it("Jev's key (who doesn't talk) doesn't open his catalog as a classifier", async () => {
+    let orders: unknown = null;
     const out = await listClassifierModels(
       db({
         creds: { data: [{ provider: "typesafe" }, { provider: "openai" }] },
         models: { data: [{ provider: "openai", model_id: "gpt-5-mini", display_name: "GPT-5 mini" }] },
-        onIn: (v) => (pedidos = v),
+        onIn: (v) => (orders = v),
       }),
       "org1",
-      SEM_PLATAFORMA,
+      WITHOUT_PLATFORM,
     );
-    expect(pedidos).toEqual(["openai"]);
+    expect(orders).toEqual(["openai"]);
     expect(out.map((m) => m.provider)).toEqual(["openai"]);
   });
 
-  it("sem credencial nenhuma devolve lista vazia — e NÃO consulta o catálogo", async () => {
-    const consultouCatalogo = vi.fn();
+  it("without any credentials, returns an empty list — and DOES NOT consult the catalog", async () => {
+    const consultedCatalog = vi.fn();
     const out = await listClassifierModels(
-      db({ creds: { data: [] }, models: { data: [] }, onIn: consultouCatalogo }),
+      db({ creds: { data: [] }, models: { data: [] }, onIn: consultedCatalog }),
       "org1",
-      SEM_PLATAFORMA,
+      WITHOUT_PLATFORM,
     );
     expect(out).toEqual([]);
-    expect(consultouCatalogo).not.toHaveBeenCalled();
+    expect(consultedCatalog).not.toHaveBeenCalled();
   });
 
-  it("falha da consulta SOBE — lista vazia seria lida como 'não dá para escolher modelo'", async () => {
+  it("SOBE query failure — empty list would be read as 'cannot choose model'", async () => {
     await expect(
       listClassifierModels(
         db({ creds: { error: { message: "boom" } } }),
         "org1",
-        SEM_PLATAFORMA,
+        WITHOUT_PLATFORM,
       ),
     ).rejects.toThrow(/classifier_models_credentials_failed/);
   });
 
-  it("modelo sem display_name cai no id — nunca vira opção em branco", async () => {
+  it("model without display_name falls into id — never becomes a blank option", async () => {
     const out = await listClassifierModels(
       db({
         creds: { data: [{ provider: "openai" }] },
         models: { data: [{ provider: "openai", model_id: "gpt-5-mini", display_name: null }] },
       }),
       "org1",
-      SEM_PLATAFORMA,
+      WITHOUT_PLATFORM,
     );
     expect(out[0]?.display_name).toBe("gpt-5-mini");
   });

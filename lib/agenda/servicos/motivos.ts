@@ -1,4 +1,3 @@
-/** Vocabulário do operador, compartilhado pelo painel e pelas recusas da rota. */
 export const MOTIVOS_DO_SERVICO: Readonly<Record<string, string>> = {
   service_not_found: "Service not found.",
   service_inactive: "This service isn't active for new bookings.",
@@ -13,7 +12,6 @@ export const MOTIVOS_DO_SERVICO: Readonly<Record<string, string>> = {
   professional_unavailable: "No enabled professional is available at this time.",
   resource_unavailable: "A required resource is unavailable at this time.",
   service_stale: "The settings changed. Check the times again.",
-  /** Lugar (mesa, camarote, quadra): o serviço tem lugares e a reserva precisa dizer qual. */
   space_required: "Choose the place for this booking.",
   space_not_eligible: "This place isn't offered by this service.",
   space_unavailable: "This place is blocked in this period.",

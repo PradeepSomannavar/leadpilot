@@ -1,120 +1,120 @@
-# W3 — Passar para um humano (pacote `escalar`)
+# W3 — Pass to a human (package `escalar`)
 
 **Worktree:** `/Users/rafaelmelgaco/DeskcommCRM-ia360-w3-escalar` (branch `feat/ia-360-w3-escalar`, base `d25cd1c`)
-**Pacote alvo:** `escalar` — hoje com **1 capacidade só** (abrir handoff). Falta a volta inteira.
+**Target package:** `escalar` — today with **only 1 capacity** (open handoff). The entire lap is missing.
 
 ---
 
-## CONTEXTO
+## CONTEXT
 
-Leia **antes de tudo**, nesta ordem:
+Read **first of all**, in this order:
 
-1. `docs/handoffs/BRIEFING-ia-360.md` — o contrato inteiro. Não é opcional.
-2. `docs/doctrine/sistema-vivo.md` — **o invariante 2 é o seu.**
-3. `HANDOFF-ia-360.md` — a linha de base medida.
+1. `docs/handoffs/BRIEFING-ia-360.md` — the entire contract. It is not optional.
+2. `docs/doctrine/sistema-vivo.md` — **invariant 2 is yours.**
+3. `HANDOFF-ia-360.md` — the measured baseline.
 
-### Por que esta wave existe
+### Why does this wave exist
 
-O invariante 2 da doutrina exige continuidade **nas duas direções**:
+Invariant 2 of the doctrine requires continuity **in both directions**:
 
-> **IA → humano:** quando a IA para, o humano recebe contexto pronto para continuar — um resumo do
-> que aconteceu e por quê, não a conversa crua.
-> **Humano → IA:** quando o humano para (responde, atribui, agenda), fica um input estruturado que
-> a IA lê para retomar com contexto.
+> **AI → human:** when the AI stops, the human receives context ready to continue — a summary of the
+> what happened and why, not the raw conversation.
+> **Human → AI:** when the human stops (responds, assigns, schedules), there is a structured input that
+> AI reads to resume with context.
 
-A direção IA→humano **já é viva**: `buildHandoffSummary()` em
-`lib/agent-engine/agent/human-handoff.ts` monta resumo contextual e entrega no inbox.
+The AI→human direction **is already alive**: `buildHandoffSummary()` in
+`lib/agent-engine/agent/human-handoff.ts` puts together a contextual summary and delivers it to your inbox.
 
-A volta é que está capenga. O agente tem **uma** capacidade — `crm_request_human_handoff`, abrir o
-chamado. Depois disso ele fica cego: não sabe listar casos, não lê o que o humano decidiu, não sabe
-se o caso foi resolvido, não consegue retomar. E do outro lado, o agente também não enxerga **quem
-está disponível** para receber a conversa — existe `attendant_availability`, com carga e
-capacidade, e o agente não alcança.
+It's the way back that's messed up. The agent has **one** ability — `crm_request_human_handoff`, open the
+called. After that he becomes blind: he doesn't know how to list cases, he doesn't read what the human decided, he doesn't know
+If the case was resolved, you cannot resume it. And on the other side, the agent also doesn't see who
+is available** to receive the conversation — there is `attendant_availability`, with load and
+capacity, and the agent does not reach it.
 
-Resultado prático: o agente joga o problema por cima do muro e some. Isso não é continuidade.
+Practical result: the agent throws the problem over the wall and disappears. This is not continuity.
 
-## FUNÇÃO
+## FUNCTION
 
-Você fecha o ciclo IA ↔ humano. Não é "mais tools de handoff" — é fazer o agente participar do
-atendimento humano em vez de terminar nele.
+You close the AI ↔ human cycle. It's not "more handoff tools" — it's getting the agent to participate in the
+human service instead of ending up in it.
 
-## DIRECIONAMENTO
+## DIRECTION
 
-### O que já existe e você REUSA (Decisão 4: a tool é fachada fina)
+### What already exists and you REUSE (Decision 4: the tool is a thin façade)
 
-- `app/api/v1/ai/cases/`, `.../[id]/`, `.../[id]/reply/` — casos humanos
-- `app/api/v1/ai/inbox/`, `.../[id]/` — a caixa do humano
-- `app/api/v1/attendants/availability/`, `.../[user_id]/` — disponibilidade e capacidade
-- `app/api/v1/metrics/attendants/` — carga e desempenho
-- `app/api/v1/team/assignable/` — quem pode receber
+- `app/api/v1/ai/cases/`, `.../[id]/`, `.../[id]/reply/` — human cases
+- `app/api/v1/ai/inbox/`, `.../[id]/` — the human box
+- `app/api/v1/attendants/availability/`, `.../[user_id]/` — availability and capacity
+- `app/api/v1/metrics/attendants/` — load and performance
+- `app/api/v1/team/assignable/` — who can receive
 - `app/api/v1/conversations/[id]/`: `claim`, `release`, `transfer`, `close`, `snooze`,
-  `reactivate-bot`, `notes`, `notes/[noteId]`
+`reactivate-bot`, `notes`, `notes/[noteId]`
 - `lib/agent-engine/agent/human-handoff.ts` (`buildHandoffSummary`), `human-cases.ts`
-- `lib/routing/` — a distribuição
+- `lib/routing/` — the distribution
 
-Tabelas: `agent_cases`, `agent_case_events`, `agent_inbox_items`, `conversation_notes`,
+Tables: `agent_cases`, `agent_case_events`, `agent_inbox_items`, `conversation_notes`,
 `attendant_availability`, `conversation_assignment_events`.
 
-**Nunca duplique o SQL.** Regra dentro do `route.ts` → extraia para `lib/<dominio>/operations.ts` e
-o route passa a chamar. O teste existente da rota é a rede de segurança.
+**Never duplicate SQL.** Rule inside `route.ts` → extract to `lib/<dominio>/operations.ts` and
+the route starts calling. The existing test of the route is the safety net.
 
-### Capacidades a entregar
+### Capabilities to be delivered
 
-Declare em `lib/mcp/tools/catalogo/escalacao.ts` (arquivo **novo**, seu) e os handlers em
-`lib/mcp/tools/escalacao.ts`. Registre no agregador com **uma linha de import e uma de spread**.
+Declare in `lib/mcp/tools/catalogo/escalacao.ts` (your **new** file) and the handlers in
+`lib/mcp/tools/escalacao.ts`. Register in the aggregator with **an import line and a spread line**.
 
-Cobertura esperada:
+Expected coverage:
 
-- **Ver quem está disponível agora** — atendentes online, capacidade livre, carga atual. Sem isso o
-  agente escala para uma fila cega.
-- **Listar os chamados abertos** e o estado de cada um.
-- **Ler um chamado** — inclusive o resumo de continuidade e o que o humano decidiu.
-- **Registrar o que aconteceu num chamado** (evento/nota interna), para o humano seguinte não
-  começar do zero.
-- **Encerrar um chamado** com o desfecho registrado.
-- **Devolver o atendimento para o agente** — a volta humano→IA, com o input estruturado que o
-  agente lê para retomar. Hoje existe `conversations/[id]/reactivate-bot`; exponha isso como
-  capacidade e garanta que o agente **recebe o contexto do que o humano fez**, não só o controle.
+- **See who's available now** — agents online, free capacity, current load. Without this the
+  agent climbs into a blind queue.
+- **List open tickets** and the status of each one.
+- **Read a ticket** — including the continuity summary and what the human decided.
+- **Record what happened in a call** (event/internal note), for the next human not
+  start from scratch.
+- **Close a call** with the outcome recorded.
+- **Return the service to the agent** — the human→AI return, with the structured input that the agent
+  agent reads to resume. Today there is `conversations/[id]/reactivate-bot`; expose it as
+  capability and ensure that the agent **receives the context of what the human did**, not just the control.
 
-Rótulos em português de gente. Atenção: **"handoff" está na lista de jargão proibido** do gate
-(`tests/unit/catalogo-tools-leigo-friendly.test.ts`). Para o dono da clínica isso se chama
-**passar para uma pessoa**, **chamado**, **atendente**.
+Labels in Portuguese for people. Attention: **"handoff" is on the gate's list of prohibited jargon**
+(`tests/unit/catalogo-tools-leigo-friendly.test.ts`). For the clinic owner, this is called
+**pass to a person**, **called**, **attendant**.
 
-### O gate do sistema vivo (por capacidade)
+### The live system gate (by capacity)
 
-As 7 respostas do checklist (briefing §5), com foco no que é seu:
+The 7 checklist answers (briefing §5), focusing on what is yours:
 
-- **Continuidade nas duas direções é o critério de aceite desta wave**, não um item de lista.
-  Quando o humano devolve a conversa, o agente tem que retomar **sabendo o que foi feito**. Se ele
-  volta cego, você entregou roteamento, não continuidade — e a wave não está pronta.
-- **Emite atividade visível.** Passagem de atendimento é evento de vida do lead. Use
-  `lib/leads/activity-emitter.ts` com a constante compartilhada de
-  `lib/leads/activity-vocabulary.ts` — **nunca string literal**.
-- **Aparece na tela.** O que o agente registrar num chamado tem que ser legível no inbox/nos casos.
+- **Continuity in both directions is the acceptance criterion for this wave**, not a list item.
+  When the human returns the conversation, the agent has to resume **knowing what was done**. If he
+  comes back blind, you delivered routing, not continuity — and the wave is not ready.
+- **Imits visible activity.** Handover is a lead life event. Use
+  `lib/leads/activity-emitter.ts` with the shared constant of
+  `lib/leads/activity-vocabulary.ts` — **never string literal**.
+- **Appears on the screen.** What the agent records in a call must be legible in the inbox/cases.
 
-## OBJETIVO
+## OBJECTIVE
 
-Que o cliente nunca perceba a costura: a IA para, uma pessoa continua de onde parou, e quando a
-pessoa devolve, a IA retoma sabendo o que foi combinado.
+May the customer never notice the seam: the AI stops, a person continues where he left off, and when the
+person returns, the AI returns knowing what was agreed.
 
-## RESULTADO ESPERADO
+## EXPECTED RESULT
 
-- `pnpm typecheck` limpo, `pnpm lint` sem erros novos, `pnpm test:unit` verde.
-- `pnpm test:db` verde — você toca emissão de atividade e atribuição; `test:unit` **não** inclui
+- `pnpm typecheck` clean, `pnpm lint` with no new errors, `pnpm test:unit` green.
+- `pnpm test:db` green — you touch activity issue and assignment; `test:unit` **not** includes
   `tests/invariants/**`.
-- **E2E em tela com Playwright**, o ciclo inteiro numa corrida: agente atende → escala para pessoa
-  disponível → humano responde e registra → devolve ao agente → **o agente retoma citando o que o
-  humano fez**. Evidência visual salva. Esse último passo é o que prova a wave; sem ele, não está
+- **E2E on screen with Playwright**, the entire cycle in one race: agent responds → escalates to person
+available → human responds and records → returns to agent → **the agent resumes citing what the
+human did**. Visual evidence saved. This last step is what proves the wave; without it, it is not
   pronta.
-- Mudança de schema (se houver): migration versionada + apêndice idempotente no `baseline.sql` +
-  linha no `MANIFEST.md`. Os três, sempre juntos.
-- `HANDOFF-ia-360.md` alimentado a cada marco, com SHA.
+- Schema change (if any): versioned migration + idempotent appendix in `baseline.sql` +
+line at `MANIFEST.md`. The three of them, always together.
+- `HANDOFF-ia-360.md` fed at each milestone, with SHA.
 
-**Sabote antes de confiar.** Quebre a propriedade de propósito, confirme que reprova, desfaça.
+**Sabotage before trusting.** Break property on purpose, confirm disapprove, undo.
 
 ## LIMITES
 
-- Não toque em `lib/mcp/tools/catalogo/` além do **seu** arquivo + as 2 linhas no agregador.
-- Não renomeie `name` de tool existente (contrato de wire).
-- Não mexa em RBAC nem no engine de envio.
-- Bug encontrado é para consertar na causa raiz.
+- Don't touch `lib/mcp/tools/catalogo/` other than **your** file + the 2 lines in the aggregator.
+- Do not rename `name` from existing tool (wire contract).
+- Do not touch RBAC or the sending engine.
+- Bug found to be fixed at the root cause.

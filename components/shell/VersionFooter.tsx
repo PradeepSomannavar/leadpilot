@@ -6,16 +6,11 @@ import { useT } from "@/hooks/i18n/useT";
 import { useSystemVersion } from "@/hooks/system/useSystemVersion";
 import { cn } from "@/lib/utils";
 
-/**
- * Controle essencial da instalação: não é removível pela interface do vínculo.
- * Versão instalada no rodapé da sidebar.
- */
 export function VersionFooter({
   collapsed,
   onNavigate,
 }: {
   collapsed: boolean;
-  /** Fecha a gaveta do mobile — é o único Link do drawer que não a recebia. */
   onNavigate?: () => void;
 }) {
   const t = useT();
@@ -23,35 +18,33 @@ export function VersionFooter({
   if (!data) return null;
 
   const label = data.current_version.replace(/^v/i, "");
-  const personalizada = data.identity?.customized === true;
-  const titulo = label
-    ? `${t("Version")} ${label}${personalizada ? ` · ${t("Custom")}` : ""}`
+  const customizedLocal = data.identity?.customized === true;
+  const titleLocal = label
+    ? `${t("Version")} ${label}${customizedLocal ? ` · ${t("Custom")}` : ""}`
     : t("Version not confirmed yet");
-  // Só acende quando existe versão nova de verdade. `off_release` sozinho não
-  // conta:
-  const alerta = data.is_owner && data.update_available;
+  const alert = data.is_owner && data.update_available;
 
-  const instalada = (
+  const installed = (
     <p
       className={cn("px-3 py-1 text-[11px] text-muted-foreground", collapsed && "px-0 text-center")}
-      title={titulo}
+      title={titleLocal}
     >
-      {collapsed && label ? label.split(".").slice(0, 2).join(".") : titulo}
+      {collapsed && label ? label.split(".").slice(0, 2).join(".") : titleLocal}
       {data.identity && data.identity.status !== "confirmed" && (
         <span className="block text-[10px]">{t("Execution not confirmed")}</span>
       )}
     </p>
   );
-  if (!alerta) return instalada;
+  if (!alert) return installed;
 
-  const novo = data.latest_version?.replace(/^v/i, "") ?? "";
+  const newLocal = data.latest_version?.replace(/^v/i, "") ?? "";
   return (
     <div>
-      {instalada}
+      {installed}
       <Link
         href="/app/settings/atualizacao"
         onClick={onNavigate}
-        title={`${t("New version")} ${novo} ${t("available")}`}
+        title={`${t("New version")} ${newLocal} ${t("available")}`}
         className={cn(
           "flex items-center gap-2 rounded-md px-3 py-2 text-xs text-foreground hover:bg-accent/50",
           collapsed && "justify-center px-2",
@@ -64,7 +57,7 @@ export function VersionFooter({
         {!collapsed && (
           <span className="truncate">
             {t("New version")}
-            {novo ? ` · ${novo}` : ""}
+            {newLocal ? ` · ${newLocal}` : ""}
           </span>
         )}
         {collapsed && <ArrowCircleUp size={16} aria-hidden />}

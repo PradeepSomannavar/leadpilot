@@ -1,10 +1,10 @@
-/** Cliente HTTP isolado da BrasilAPI (CNPJ e CEP). */
+
 import { z } from "zod";
 
 const DEFAULT_BASE = "https://brasilapi.com.br/api";
 const DEFAULT_TIMEOUT_MS = 8_000;
 
-/** O `User-Agent` PADRÃO DO NODE É RECUSADO PELA BRASILAPI — por isso este é explícito. */
+
 const USER_AGENT = "self-hosted-crm/1.0";
 
 const cnaeSchema = z
@@ -56,12 +56,12 @@ export interface BrasilApiClientOpts {
   fetchFn?: typeof fetch;
 }
 
-/** Contrato do cliente — o que o handler de lookup injeta no teste. */
+
 export interface BrasilApiClient {
   lookupCnpj(normalizedCnpj: string): Promise<BrasilApiResult>;
 }
 
-/** O CEP do contato pessoa física (#3494). */
+
 export const brasilApiCepSchema = z
   .object({
     cep: z.string().nullable().optional(),
@@ -84,7 +84,7 @@ export type BrasilApiCepResult =
       status?: number;
     };
 
-/** Contrato do CEP, separado do de CNPJ. */
+
 export interface BrasilApiCepClient {
   lookupCep(normalizedCep: string): Promise<BrasilApiCepResult>;
 }
@@ -98,8 +98,8 @@ export function createBrasilApiClient(
 
   return {
     async lookupCnpj(normalizedCnpj: string): Promise<BrasilApiResult> {
-      // 12 posições de dígito ou LETRA + 2 dígitos verificadores: o CNPJ
-      // alfanumérico da Receita (#3495).
+
+
       if (!/^[0-9A-Z]{14}$/.test(normalizedCnpj)) {
         return {
           ok: false,
@@ -163,13 +163,10 @@ export function createBrasilApiClient(
       }
     },
 
-    /**
-     * CEP → endereço (issue #3494). Mesmo `baseUrl`, mesmo `User-Agent`
-     * explícito, mesmo `AbortController` e mesmas famílias de erro do CNPJ …
-     */
+
     async lookupCep(normalizedCep: string): Promise<BrasilApiCepResult> {
-      const digitos = normalizedCep.replace(/\D/g, "");
-      if (digitos.length !== 8) {
+      const digits = normalizedCep.replace(/\D/g, "");
+      if (digits.length !== 8) {
         return {
           ok: false,
           code: "invalid_cep",
@@ -180,7 +177,7 @@ export function createBrasilApiClient(
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
-        const res = await fetchFn(`${baseUrl}/cep/v1/${digitos}`, {
+        const res = await fetchFn(`${baseUrl}/cep/v1/${digits}`, {
           method: "GET",
           headers: { Accept: "application/json", "User-Agent": USER_AGENT },
           signal: ctrl.signal,
@@ -210,8 +207,8 @@ export function createBrasilApiClient(
             message: "Incomplete or invalid response from BrasilAPI.",
           };
         }
-        // CEP de município inteiro (o "CEP geral" de cidade pequena) vem só com
-        // cidade/UF — isso é resposta VÁLIDA. Vazio de tudo é que não serve.
+
+
         if (!parsed.data.city && !parsed.data.state) {
           return {
             ok: false,
@@ -236,7 +233,7 @@ export function createBrasilApiClient(
   };
 }
 
-/** Mapeia payload BrasilAPI → colunas de `companies` (sem id/org). */
+
 export function mapBrasilApiToCompanyFields(data: BrasilApiCnpj): Record<string, unknown> {
   const capital =
     data.capital_social === null || data.capital_social === undefined

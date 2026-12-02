@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 
-function renderPainel() {
+function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
     <QueryClientProvider client={client}>
@@ -24,12 +24,12 @@ const conversation = {
   organization_id: "org-1",
   contact_id: CONTACT,
   tags: [],
-  // `contacts`, PLURAL — é como o painel deriva o contactId (linha 134). Com
-  // `contact` o efeito nunca dispara e as seções ficam no esqueleto para sempre.
+
+
   contacts: { id: CONTACT, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
 } as unknown as React.ComponentProps<typeof CRMSidePanel>["conversation"];
 
-const RESPOSTA = {
+const ANSWER = {
   leads: [
     {
       id: "l-1",
@@ -94,128 +94,128 @@ beforeEach(() => {
   patch.mockResolvedValue({ data: { id: "d-1" } });
 });
 
-describe("painel do inbox — demandas abertas", () => {
-  it("distingue a demanda SEM próximo passo da que tem", async () => {
-    get.mockResolvedValue({ data: RESPOSTA });
-    renderPainel();
+describe("inbox panel — open demands", () => {
+  it("distinguishes the demand WITHOUT a next step from that which has", async () => {
+    get.mockResolvedValue({ data: ANSWER });
+    renderPanel();
 
     await waitFor(() => expect(screen.getByTestId("inbox-demandas")).toBeTruthy());
 
-    // Guarda de vacuidade: as duas precisam estar na tela, senão "distingue"
-    // passaria por só uma existir.
-    const sem = await screen.findAllByTestId("demanda-sem-proximo-passo");
-    const com = screen.getAllByTestId("demanda-com-proximo-passo");
-    expect(sem.length).toBe(1);
-    expect(com.length).toBe(1);
+
+
+    const without = await screen.findAllByTestId("demanda-sem-proximo-passo");
+    const withValue = screen.getAllByTestId("demanda-com-proximo-passo");
+    expect(without.length).toBe(1);
+    expect(withValue.length).toBe(1);
   });
 
-  it("a ausência do próximo passo é dita por ESCRITO, não só por cor", async () => {
-    get.mockResolvedValue({ data: RESPOSTA });
-    renderPainel();
+  it("the absence of the next step is said in WRITING, not just by color", async () => {
+    get.mockResolvedValue({ data: ANSWER });
+    renderPanel();
 
-    const sem = await screen.findByTestId("demanda-sem-proximo-passo");
-    expect(sem.textContent).toMatch(/No next step set/i);
-    // E a que TEM mostra qual é — listar sem dizer o que foi combinado obrigaria
-    // o atendente a abrir outra tela para descobrir.
-    const com = await screen.findByTestId("demanda-com-proximo-passo");
-    expect(com.textContent).toMatch(/ligar amanhã de manhã/i);
+    const without = await screen.findByTestId("demanda-sem-proximo-passo");
+    expect(without.textContent).toMatch(/No next step set/i);
+
+
+    const withValue = await screen.findByTestId("demanda-com-proximo-passo");
+    expect(withValue.textContent).toMatch(/ligar amanhã de manhã/i);
   });
 
-  it("leitura que FALHA não vira 'nenhuma demanda aberta'", async () => {
+  it("reading that FAILS does not become 'no open demand'", async () => {
     get.mockRejectedValue(new Error("500"));
-    renderPainel();
+    renderPanel();
 
-    const secao = await screen.findByTestId("inbox-demandas");
-    await waitFor(() => expect(secao.textContent).toMatch(/Couldn't read this data\./i));
-    // A afirmação sobre o negócio não pode ser feita em cima de um erro de
-    // leitura — é o defeito que a rota `crm-summary` inteira veio curar.
-    expect(secao.textContent).not.toMatch(/No open cases/i);
+    const section = await screen.findByTestId("inbox-demandas");
+    await waitFor(() => expect(section.textContent).toMatch(/Couldn't read this data\./i));
+
+
+    expect(section.textContent).not.toMatch(/No open cases/i);
   });
 
-  it("contato SEM demanda aberta diz isso — e não some da tela", async () => {
-    get.mockResolvedValue({ data: { ...RESPOSTA, demandas: [] } });
-    renderPainel();
+  it("contact WITHOUT open demand says this — and doesn’t disappear from the screen", async () => {
+    get.mockResolvedValue({ data: { ...ANSWER, demandas: [] } });
+    renderPanel();
 
-    const secao = await screen.findByTestId("inbox-demandas");
-    await waitFor(() => expect(secao.textContent).toMatch(/No open cases/i));
-    // Some da tela seria pior que dizer: o atendente não distinguiria "não tem"
-    // de "esta versão não mostra".
+    const section = await screen.findByTestId("inbox-demandas");
+    await waitFor(() => expect(section.textContent).toMatch(/No open cases/i));
+
+
     expect(screen.queryByTestId("demanda-sem-proximo-passo")).toBeNull();
   });
 
-  it("a demanda SEM próximo passo oferece a saída; a que TEM, não", async () => {
-    get.mockResolvedValue({ data: RESPOSTA });
-    renderPainel();
-    const sem = await screen.findByTestId("demanda-sem-proximo-passo");
-    const com = screen.getByTestId("demanda-com-proximo-passo");
-    expect(sem.querySelector('[data-testid="marcar-proximo-passo"]')).toBeTruthy();
-    expect(com.querySelector('[data-testid="marcar-proximo-passo"]')).toBeNull();
+  it("demand WITHOUT next step offers the way out; the one that HAS, no", async () => {
+    get.mockResolvedValue({ data: ANSWER });
+    renderPanel();
+    const without = await screen.findByTestId("demanda-sem-proximo-passo");
+    const withValue = screen.getByTestId("demanda-com-proximo-passo");
+    expect(without.querySelector('[data-testid="marcar-proximo-passo"]')).toBeTruthy();
+    expect(withValue.querySelector('[data-testid="marcar-proximo-passo"]')).toBeNull();
   });
 
-  it("marcar o próximo passo GRAVA e relê do servidor", async () => {
-    get.mockResolvedValue({ data: RESPOSTA });
-    renderPainel();
-    const sem = await screen.findByTestId("demanda-sem-proximo-passo");
+  it("mark the next step RECORD and replay from the server", async () => {
+    get.mockResolvedValue({ data: ANSWER });
+    renderPanel();
+    const without = await screen.findByTestId("demanda-sem-proximo-passo");
 
-    await userEvent.click(sem.querySelector('[data-testid="marcar-proximo-passo"]')!);
-    const campo = await screen.findByTestId("campo-proximo-passo");
-    await userEvent.type(campo, "Enviar a segunda via do boleto");
-    const chamadasAntes = get.mock.calls.length;
+    await userEvent.click(without.querySelector('[data-testid="marcar-proximo-passo"]')!);
+    const field = await screen.findByTestId("campo-proximo-passo");
+    await userEvent.type(field, "Enviar a segunda via do boleto");
+    const callsBefore = get.mock.calls.length;
     await userEvent.click(screen.getByTestId("salvar-proximo-passo"));
 
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
-    const [rota, corpo] = patch.mock.calls[0] as [string, Record<string, unknown>];
-    expect(rota).toBe("/api/v1/demandas/d-1");
-    expect(corpo.proximo_passo).toBe("Enviar a segunda via do boleto");
-    // RELÊ do servidor em vez de apagar da lista no cliente: escrita que só
-    // some da tela é o defeito que este painel inteiro existe para não repetir.
-    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(chamadasAntes));
+    const [route, body] = patch.mock.calls[0] as [string, Record<string, unknown>];
+    expect(route).toBe("/api/v1/demandas/d-1");
+    expect(body.proximo_passo).toBe("Enviar a segunda via do boleto");
+
+
+    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(callsBefore));
   });
 
-  it("falha ao salvar NÃO fecha o campo — o texto não pode evaporar", async () => {
-    get.mockResolvedValue({ data: RESPOSTA });
+  it("Failed to save DOES NOT close the field — text cannot evaporate", async () => {
+    get.mockResolvedValue({ data: ANSWER });
     patch.mockRejectedValueOnce(new Error("500"));
-    renderPainel();
-    const sem = await screen.findByTestId("demanda-sem-proximo-passo");
-    await userEvent.click(sem.querySelector('[data-testid="marcar-proximo-passo"]')!);
+    renderPanel();
+    const without = await screen.findByTestId("demanda-sem-proximo-passo");
+    await userEvent.click(without.querySelector('[data-testid="marcar-proximo-passo"]')!);
     await userEvent.type(await screen.findByTestId("campo-proximo-passo"), "Ligar amanhã");
     await userEvent.click(screen.getByTestId("salvar-proximo-passo"));
 
     await waitFor(() => expect(patch).toHaveBeenCalled());
-    // Fechar devolveria a tela ao estado de sucesso com nada gravado.
-    const campo = (await screen.findByTestId("campo-proximo-passo")) as HTMLInputElement;
-    expect(campo.value).toBe("Ligar amanhã");
+
+    const field = (await screen.findByTestId("campo-proximo-passo")) as HTMLInputElement;
+    expect(field.value).toBe("Ligar amanhã");
   });
 
-  it("a demanda vem ANTES do negócio — a unidade é ela (cap. 5)", async () => {
-    get.mockResolvedValue({ data: RESPOSTA });
-    renderPainel();
+  it("demand comes BEFORE the business — it is the unit (ch. 5)", async () => {
+    get.mockResolvedValue({ data: ANSWER });
+    renderPanel();
 
-    const secao = await screen.findByTestId("inbox-demandas");
+    const section = await screen.findByTestId("inbox-demandas");
     const leads = screen.getByText("Recent deals");
-    // `compareDocumentPosition` mede a ordem no documento, não a aparência —
-    // medida por ferramenta, nunca a olho.
-    const posicao = secao.compareDocumentPosition(leads);
-    expect(posicao & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+
+    const position = section.compareDocumentPosition(leads);
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
+
+
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { support: null } }) }));
 
 
-describe("desfecho — rascunho atravessa somente lacuna transitória do mesmo contexto", () => {
-  const resposta = (revision: number) => ({ ...RESPOSTA, demandas: [{ ...RESPOSTA.demandas[0], revision }] });
-  it("null→mesma conversa conserva escolha e revisão observada; conflito não renova CAS", async () => {
-    get.mockResolvedValue({ data: resposta(1) });
-    const view = renderPainel();
+describe("outcome — draft only crosses a transitory gap in the same context", () => {
+  const answer = (revision: number) => ({ ...ANSWER, demandas: [{ ...ANSWER.demandas[0], revision }] });
+  it("null→same conversation preserves choice and observed review; conflict does not renew CAS", async () => {
+    get.mockResolvedValue({ data: answer(1) });
+    const view = renderPanel();
     await userEvent.click(await screen.findByRole("button", { name: "Close case" }));
     await userEvent.selectOptions(screen.getByLabelText("Case outcome"), "perdida");
     view.mudarConversa(null);
     expect(screen.queryByLabelText("Case outcome")).toBeNull();
-    get.mockResolvedValue({ data: resposta(2) });
+    get.mockResolvedValue({ data: answer(2) });
     view.mudarConversa({ ...conversation!, service_revision: 2 });
     expect((await screen.findByLabelText("Case outcome") as HTMLSelectElement).value).toBe("perdida");
     patch.mockRejectedValueOnce(new Error("409 service_stale"));
@@ -229,9 +229,9 @@ describe("desfecho — rascunho atravessa somente lacuna transitória do mesmo c
     await userEvent.click(screen.getByRole("button", { name: "Confirm outcome" }));
     await waitFor(() => expect(patch).toHaveBeenLastCalledWith("/api/v1/demandas/d-1", { action: "encerrar", desfecho: "resolvida", expected_revision: 2 }));
   });
-  it.each(["conversa", "contato"])("troca real de %s descarta rascunho, sem exibir nem reutilizar", async (kind) => {
-    get.mockResolvedValue({ data: resposta(1) });
-    const view = renderPainel();
+  it.each(["conversa", "contato"])("real exchange of %s discards draft, without displaying or reusing", async (kind) => {
+    get.mockResolvedValue({ data: answer(1) });
+    const view = renderPanel();
     await userEvent.click(await screen.findByRole("button", { name: "Close case" }));
     await userEvent.selectOptions(screen.getByLabelText("Case outcome"), "perdida");
     view.mudarConversa(null);
@@ -245,9 +245,9 @@ describe("desfecho — rascunho atravessa somente lacuna transitória do mesmo c
   });
 });
 
-it("mostra enriquecimento do contato e esconde ao trocar para outra conversa", async () => {
-  get.mockResolvedValue({ data: { ...RESPOSTA, enrichment: { name: "Empresa enriquecida", category: "Clínica", address: "Rua Exemplo", website: "https://example.com", maps_url: "javascript:alert(1)", rating: 4.9, reviews: 123, emails: ["comercial@example.com"], socials: ["https://instagram.com/exemplo", "javascript:alert(1)"], collected_at: "2026-09-16T12:00:00Z" } } });
-  const view = renderPainel();
+it("shows contact enrichment and hides it when switching to another conversation", async () => {
+  get.mockResolvedValue({ data: { ...ANSWER, enrichment: { name: "Empresa enriquecida", category: "Clínica", address: "Rua Exemplo", website: "https://example.com", maps_url: "javascript:alert(1)", rating: 4.9, reviews: 123, emails: ["comercial@example.com"], socials: ["https://instagram.com/exemplo", "javascript:alert(1)"], collected_at: "2026-09-16T12:00:00Z" } } });
+  const view = renderPanel();
   expect(await screen.findByText("Empresa enriquecida")).toBeTruthy();
   expect(screen.getByRole("link", { name: "example.com" }).getAttribute("href")).toBe("https://example.com/");
   expect(screen.queryByRole("link", { name: "View on Google Maps" })).toBeNull();

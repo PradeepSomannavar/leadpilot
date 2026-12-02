@@ -27,17 +27,17 @@ const SESSION = "0be7a70d-0000-4000-8000-000000000003";
 const CONV = "0be7a70d-0000-4000-8000-000000000004";
 const AGENT = "0be7a70d-0000-4000-8000-000000000005";
 const VERSION = "0be7a70d-0000-4000-8000-000000000006";
-/** O turno que prometeu algo. */
-const J1 = "0be7a70d-0000-4000-8000-00000000000a";
-/** O turno seguinte, que não teve nada a declarar — o que a leitura errada pegava. */
-const J2 = "0be7a70d-0000-4000-8000-00000000000b";
 
-const COM_PROMESSA = {
+const J_1 = "0be7a70d-0000-4000-8000-00000000000a";
+
+const J_2 = "0be7a70d-0000-4000-8000-00000000000b";
+
+const WITH_PROMISE = {
   intencoes: [{ o_que: "quer confirmar horário", evidencia: "dá terça?" }],
   promessas: [{ o_que: "confirmo o horário e te aviso", prazo: null }],
   nada_a_declarar: false,
 };
-const SEM_NADA = { intencoes: [], promessas: [], nada_a_declarar: true };
+const WITHOUTNADA = { intencoes: [], promessas: [], nada_a_declarar: true };
 
 function fakeLogger(): Logger {
   return { info: () => {}, warn: () => {}, error: () => {} };
@@ -66,7 +66,7 @@ function fakeDeps(): InboundTurnDeps {
   };
 }
 
-function jobDoOperador(originJobId: string): JobRow {
+function jobOfOperador(originJobId: string): JobRow {
   return {
     id: "0be7a70d-0000-4000-8000-0000000000cc",
     organization_id: ORG,
@@ -129,8 +129,8 @@ beforeEach(async () => {
   await pool.query(`delete from lead_checkpoints where organization_id = $1`, [ORG]);
   await pool.query(`delete from job_queue where organization_id = $1`, [ORG]);
 
-  // DOIS turnos do MESMO contato, na ordem em que aconteceriam.
-  for (const id of [J1, J2]) {
+
+  for (const id of [J_1, J_2]) {
     await pool.query(
       `insert into job_queue (id, organization_id, contact_id, kind, payload)
        values ($1, $2, $3, 'inbound_turn', '{}')`,
@@ -140,12 +140,12 @@ beforeEach(async () => {
   await pool.query(
     `insert into lead_checkpoints (organization_id, contact_id, job_id, rolling_summary, declaracao)
      values ($1, $2, $3, 'prometeu confirmar', $4::jsonb)`,
-    [ORG, CONTACT, J1, JSON.stringify(COM_PROMESSA)],
+    [ORG, CONTACT, J_1, JSON.stringify(WITH_PROMISE)],
   );
   await pool.query(
     `insert into lead_checkpoints (organization_id, contact_id, job_id, rolling_summary, declaracao)
      values ($1, $2, $3, 'nada novo', $4::jsonb)`,
-    [ORG, CONTACT, J2, JSON.stringify(SEM_NADA)],
+    [ORG, CONTACT, J_2, JSON.stringify(WITHOUTNADA)],
   );
 });
 
@@ -154,35 +154,35 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("a leitura do Operador é pela chave do turno", () => {
-  it("A CHAVE MUDA A RESPOSTA — mesmo lead, dois turnos, duas declarações", async () => {
-    // Este é o caso que uma implementação que ignora a chave não consegue passar:
-    // ela devolveria o checkpoint de J2 nas duas chamadas.
-    const doJ1 = await lerDeclaracaoDoTurno(pool, ORG, CONTACT, J1);
-    const doJ2 = await lerDeclaracaoDoTurno(pool, ORG, CONTACT, J2);
+describe("the Operator's reading is by the shift key", () => {
+  it("THE KEY CHANGES THE ANSWER — same lead, two turns, two statements", async () => {
 
-    expect(doJ1.declaracao?.promessas).toHaveLength(1);
-    expect(doJ1.declaracao?.nada_a_declarar).toBe(false);
-    expect(doJ2.declaracao?.nada_a_declarar).toBe(true);
-    expect(doJ2.declaracao?.promessas).toHaveLength(0);
+
+    const ofJ1 = await lerDeclaracaoDoTurno(pool, ORG, CONTACT, J_1);
+    const ofJ2 = await lerDeclaracaoDoTurno(pool, ORG, CONTACT, J_2);
+
+    expect(ofJ1.declaracao?.promessas).toHaveLength(1);
+    expect(ofJ1.declaracao?.nada_a_declarar).toBe(false);
+    expect(ofJ2.declaracao?.nada_a_declarar).toBe(true);
+    expect(ofJ2.declaracao?.promessas).toHaveLength(0);
   });
 
-  it("turno que não fechou não tem checkpoint — e isso leva a RODAR, não a pular", async () => {
-    const orfao = "0be7a70d-0000-4000-8000-0000000000ff";
+  it("turn that has not closed has no checkpoint — and this leads to RUNNING, not jumping", async () => {
+    const orphan = "0be7a70d-0000-4000-8000-0000000000ff";
     await pool.query(
       `insert into job_queue (id, organization_id, contact_id, kind, payload)
        values ($1, $2, $3, 'inbound_turn', '{}')`,
-      [orfao, ORG, CONTACT],
+      [orphan, ORG, CONTACT],
     );
-    const r = await lerDeclaracaoDoTurno(pool, ORG, CONTACT, orfao);
+    const r = await lerDeclaracaoDoTurno(pool, ORG, CONTACT, orphan);
     expect(r.houveCheckpoint).toBe(false);
-    // `null` aqui significa "ninguém avaliou este turno", e é a condição em que o
-    // papel mais importa — a direção segura é rodar.
+
+
     expect(r.declaracao).toBeNull();
   });
 
-  it("O CALL SITE usa a chave — o handler real age sobre o turno que o originou", async () => {
-    await createOperatorTurnHandler(fakeDeps())(jobDoOperador(J1), pool, { workerId: "t" });
+  it("CALL SITE uses the key — the actual handler acts on the turn that originated it", async () => {
+    await createOperatorTurnHandler(fakeDeps())(jobOfOperador(J_1), pool, { workerId: "t" });
 
     const { rows } = await pool.query<{ n: string }>(
       `select count(*)::text as n from agent_inbox_items
@@ -195,10 +195,10 @@ describe("a leitura do Operador é pela chave do turno", () => {
     ).toBe("1");
   });
 
-  it("GUARDA DE VACUIDADE — apontado para J2, o mesmo handler NÃO abre aviso", async () => {
-    // Sem este caso, o anterior passaria mesmo que o handler abrisse aviso sempre.
-    // J2 declarou "nada a declarar", então o curto-circuito decide não agir.
-    await createOperatorTurnHandler(fakeDeps())(jobDoOperador(J2), pool, { workerId: "t" });
+  it("VACUITY GUARD — pointed at J2, the same handler DOES NOT open a warning", async () => {
+
+
+    await createOperatorTurnHandler(fakeDeps())(jobOfOperador(J_2), pool, { workerId: "t" });
 
     const { rows } = await pool.query<{ n: string }>(
       `select count(*)::text as n from agent_inbox_items

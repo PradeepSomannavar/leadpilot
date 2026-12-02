@@ -1,4 +1,4 @@
-/** Capacidades de ESCALAÇÃO — o ciclo completo entre o agente e uma pessoa. */
+
 import { declararTools } from "./tipos";
 
 export const TOOLS_ESCALACAO = declararTools([

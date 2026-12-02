@@ -1,176 +1,176 @@
-# Spec 27 — A skill pela etiqueta, completa: a etiqueta chega antes da resposta
+# Spec 27 — The skill by tag, complete: the tag arrives before the answer
 
-Status: **ENTREGUE SEM A FATIA 2** (decisão do mantenedor no #3468: a seleção por negócio
-fica para proposta futura; a skill segue lendo a conversa e o contato). Continuação do PR #3230 (`feat(skills): a skill também
-entra pela etiqueta da conversa ou do contato`, mergeado em 23/10/2026, na
-1.89.0). O #3230 entregou o gatilho; esta spec fecha os buracos que impedem o
-gatilho de disparar na prática.
+Status: **DELIVERED WITHOUT SLICE 2** (maintainer's decision at #3468: selection by business
+remains for future proposal; the skill continues reading the conversation and contact). Continuation of PR #3230 (`feat(skills): a skill também
+entra pela etiqueta da conversa ou do contato`, merged on 10/23/2026, in
+1.89.0). #3230 handed over the trigger; This spec closes the holes that prevent
+trigger in practice.
 
-As referências ao código citam o símbolo; quando trazem linha, ela foi conferida
-na main `40db34708` (24/10/2026). Os números de operação foram medidos numa
-instalação 1.89.0 em produção, numa organização só, em 26/10/2026 entre 08h50 e
-09h12 (Brasília), com consulta só de leitura e sempre filtrada por
+References to the code cite the symbol; when they bring line, it has been checked
+in main `40db34708` (24/10/2026). The operating numbers were measured on a
+installation 1.89.0 in production, in a single organization, on 10/26/2026 between 08:50 am and
+09:12 am (Brasília), with read-only query and always filtered by
 `organization_id`.
 
-## O problema, em uma frase
+## The problem, in one sentence
 
-A skill entra pela etiqueta, mas **ninguém põe a etiqueta na hora certa**: a
-prospecção não grava o ramo no contato, o agente marca tarde (e às vezes no
-lugar que a skill não lê), e o operador não tem como testar uma skill que só
-entra por etiqueta.
+The skill enters through the tag, but **no one puts the tag at the right time**: the
+prospecting does not record the branch in the contact, the agent makes the appointment late (and sometimes in the
+place that the skill does not read), and the operator has no way to test a skill that only
+enters by tag.
 
-## O que foi medido
+## What was measured
 
-| # | Medição | Resultado |
+| # | Measurement | Result |
 |---|---|---|
-| M1 | Conversas de prospecção com a etiqueta do ramo (conversa ou contato), antes de qualquer correção manual | **6 de 198** |
-| M2 | Gravações de etiqueta feitas pelo agente de prospecção em 30 dias (`api_audit_log`, `mcp.tool_called`, `crm_manage_tags`) | 44 no total; **3** com o ramo |
-| M3 | Das 44 gravações, quantas foram no **negócio** (`target_kind: lead`) | **13** — invisíveis para a skill (o matcher lê só conversa e contato) |
-| M4 | Turnos reais do agente de prospecção em 26/10 às 8h (quase todos lembretes do follow-up, sem mensagem nova do cliente) | 17 turnos; skill de ramo entrou em **6**, todas por palavra de mensagem antiga, nenhuma por etiqueta |
-| M5 | `skill_activations.trigger` na organização | `hard` 208, `probe` 13 — não há como saber quantas entraram pela etiqueta |
-| M6 | Botão **Testar** com skill que entra só por etiqueta | não entra: `etiquetasParaOMatcher` devolve `[]` quando há `preview` |
+| M1 | Prospecting conversations with industry etiquette (conversation or contact), before any manual correction | **6 of 198** |
+| M2 | Tag recordings made by prospecting agent within 30 days (`api_audit_log`, `mcp.tool_called`, `crm_manage_tags`) | 44 in total; **3** with the branch |
+| M3 | Of the 44 recordings, how many were in the **business** (`target_kind: lead`) | **13** — invisible to the skill (the matcher only reads conversation and contact) |
+| M4 | Actual prospecting agent shifts on 10/26 at 8am (almost all follow-up reminders, no new message from client) | 17 shifts; branch skill entered **6**, all by old message word, none by tag |
+| M5 | `skill_activations.trigger` in the organization | `hard` 208, `probe` 13 — there is no way of knowing how many entered through the tag |
+| M6 | **Test** button with skill that only enters via tag | does not enter: `etiquetasParaOMatcher` returns `[]` when there is `preview` |
 
-Onde está cada causa no código:
+Where is each cause in the code:
 
-- **Prospecção não etiqueta.** `criarPegadaDoCandidato` (`lib/prospecting/store.ts`)
-  cria contato (`createContactHandler`, sem `tags`), negócio
-  (`createLeadHandler`) e conversa (`beginServiceAtOrigin`, que já grava
-  `active_ai_agent_id` e `metadata.prospecting_campaign_id`). O ramo da campanha
-  existe (`prospecting_campaigns.search.niche`) e não vai para lugar nenhum.
-  `campaignConfigSchema` (`lib/prospecting/schema.ts`) é `.strict()` e não tem
-  campo de etiqueta.
-- **Etiqueta marcada no turno vale só no turno seguinte** (limite 3 declarado no
-  #3230): `etiquetasParaOMatcher` lê as etiquetas antes do `matchSkills`, no
-  início do turno (`inbound-turn.ts`, `skillMatch`). Na prospecção o primeiro
-  turno é a primeira resposta, a mais importante.
-- **Lembrete não tem mensagem nova**: o sinal do matcher é
-  `recentInboundSignal` (as últimas inbound, antigas); a skill só entra por
-  etiqueta ou por palavra de mensagem antiga (M4).
-- **Etiqueta no negócio não ativa** (limite 1 do #3230): a consulta de
-  `etiquetasParaOMatcher` junta `conversations.tags || contacts.tags`. O agente
-  grava no negócio quando escolhe `target_kind: lead` (M3), e o nó
-  `edit_lead_tag` dos fluxos de follow-up grava sempre no negócio.
-- **Prévia não lê etiqueta** (limite 2 do #3230): `if (preview) return [];`.
-- **Telemetria não separa** (limite 5 do #3230): o match por etiqueta grava
-  `trigger='hard'`, o mesmo da palavra-chave; a CHECK
-  `skill_activations_trigger_check` aceita só `hard` e `probe`.
+- **Prospecting does not label.** `criarPegadaDoCandidato` (`lib/prospecting/store.ts`)
+  create contact (`createContactHandler`, without `tags`), business
+  (`createLeadHandler`) and conversation (`beginServiceAtOrigin`, which already records
+  `active_ai_agent_id` and `metadata.prospecting_campaign_id`). The campaign branch
+  exists (`prospecting_campaigns.search.niche`) and is not going anywhere.
+  `campaignConfigSchema` (`lib/prospecting/schema.ts`) is `.strict()` and has no
+  label field.
+- **Tag marked in the shift is only valid in the following shift** (limit 3 declared in the
+  #3230): `etiquetasParaOMatcher` reads the labels before `matchSkills`, in
+  start of shift (`inbound-turn.ts`, `skillMatch`). In prospecting the first
+  turn is the first answer, the most important.
+- **Reminder has no new message**: the matcher signal is
+  `recentInboundSignal` (the latest inbound, old ones); the skill only enters through
+  label or by old message word (M4).
+- **Business tag not active** (limit 1 of #3230): the query
+  `etiquetasParaOMatcher` joins `conversations.tags || contacts.tags`. The agent
+  writes to the business when it chooses `target_kind: lead` (M3), and the node
+  `edit_lead_tag` of follow-up flows always records in the business.
+- **Preview does not read label** (limit 2 of #3230): `if (preview) return [];`.
+- **Telemetry does not separate** (limit 5 of #3230): tag matching records
+  `trigger='hard'`, the same as the keyword; to CHECK
+  `skill_activations_trigger_check` only accepts `hard` and `probe`.
 
-## O que muda
+## What changes
 
-### 1. A campanha de prospecção grava etiquetas no contato, antes do envio
+### 1. The prospecting campaign writes labels to the contact before sending
 
-- `campaignConfigSchema` ganha `contact_tags`: lista **opcional** de até 5
-  etiquetas, normalizadas por `normalizarTags` (`lib/contacts/tag-normalizada.ts`,
-  minúscula, 40 caracteres). Ausente = comportamento de hoje, byte a byte (a
-  comparação de `activateCampaign` entre a config salva e a enviada continua
-  valendo para campanha antiga).
-- Na tela da campanha (`app/app/prospecting/_client.tsx`, passo da
-  configuração, nos dois modos: por conversa e manual), campo **"Etiquetas do
-  contato"**, pré-preenchido com o nicho da busca normalizado (`search.niche`)
-  quando ele cabe (até 5 partes, cada uma com até 40 caracteres), e editável.
-  Nicho que não cabe deixa o campo vazio em vez de gravar etiqueta cortada. O
-  texto de ajuda diz para que serve: "as skills com estas etiquetas entram
-  desde a primeira resposta".
-- Em `criarPegadaDoCandidato`, logo depois de o `contactId` existir (contato
-  novo **ou** reaproveitado por `contatoDaCampanha`) e **antes** do envio, chama
-  `fn_contato_adicionar_etiquetas(p_org, p_contato, p_etiquetas)` — a mesma
-  junção atômica que a ação `add_tag` usa (`lib/automation/actions/add-tag.ts`,
-  migration 0682). Se `adicionadas` vier não vazio, emite `contact.tag_added`
-  como a ação `add_tag` emite. Falha da junção não derruba a abordagem: registra
-  aviso e segue (a skill ainda entra por palavra).
-- Vale para os dois modos de entrada (`funnel_entry` `on_start` e `on_send`):
-  os dois passam por `criarPegadaDoCandidato`.
-- **Campanha já iniciada:** nova ação `adjust_tags` na rota
-  `/api/v1/prospecting`, com a mesma régua de `adjust_pace` (só campanha
-  pausada, audita `previous` e `next`). Vale para os contatos criados dali em
-  diante; quem já foi abordado não é reescrito.
+- `campaignConfigSchema` wins `contact_tags`: **optional** list of up to 5
+  tags, normalized by `normalizarTags` (`lib/contacts/tag-normalizada.ts`,
+  lower case, 40 characters). Absent = today's behavior, byte for byte (a
+  comparison of `activateCampaign` between the saved and sent config continues
+  valid for old campaign).
+- On the campaign screen (`app/app/prospecting/_client.tsx`, step
+  configuration, in both modes: by conversation and manual), field **"Document Tags
+  contact"**, pre-filled with the standard search niche (`search.niche`)
+  when it fits (up to 5 parts, each with up to 40 characters), and editable.
+  Niche that doesn't fit leaves the field empty instead of recording a cut label. O
+  help text says what it's for: "skills with these tags go into
+  from the first response."
+- In `criarPegadaDoCandidato`, right after `contactId` exists (contact
+  new **or** reused by `contatoDaCampanha`) and **before** sending, call
+`fn_contato_adicionar_etiquetas(p_org, p_contato, p_etiquetas)` — the same
+  atomic join that the `add_tag` action uses (`lib/automation/actions/add-tag.ts`,
+  migration 0682). If `adicionadas` is non-empty, output `contact.tag_added`
+  as the action `add_tag` issues. Junction failure does not bring down the approach: logs
+  notice and follow (the skill still enters per word).
+- Applies to both input modes (`funnel_entry` `on_start` and `on_send`):
+  both go by `criarPegadaDoCandidato`.
+- **Campaign already started:** new action `adjust_tags` on the route
+  `/api/v1/prospecting`, with the same ruler as `adjust_pace` (only campaign
+  paused, audits `previous` and `next`). Valid for contacts created from then on
+  onwards; whoever has already been addressed is not rewritten.
 
-Isto resolve, na prospecção, o limite 3 (a etiqueta já existe no primeiro
-turno) e os lembretes (a etiqueta está no contato quando o lembrete roda).
+This solves, in prospecting, limit 3 (the tag already exists in the first
+shift) and reminders (the label is on the contact when the reminder runs).
 
-### 2. A skill lê também a etiqueta do negócio (NÃO entregue)
+### 2. The skill also reads the business label (NOT delivered)
 
-Fora do #3468: a mesma pessoa com negócios em dois nichos ativaria as skills dos dois na
-mesma conversa, e uma compra antiga poderia ativar skill. Vale como proposta, à espera de
-regra explícita de seleção.
+Outside of #3468: the same person with businesses in two niches would activate the skills of both in
+same conversation, and an old purchase could activate skill. Valid as a proposal, waiting for
+explicit selection rule.
 
-- `etiquetasParaOMatcher` passa a juntar as etiquetas dos negócios do contato do
-  turno: os abertos (`crm_leads.status = 'open'`); sem negócio aberto, o mais
-  recente. O contato é o da conversa do turno (`conversations.contact_id`, a
-  mesma junção que a consulta já faz), sempre com `organization_id` nas três
-  tabelas; nada vem do corpo de requisição.
-- Continua falhando aberto: erro na leitura vira aviso e lista vazia.
+- `etiquetasParaOMatcher` starts to add the tags of the contact's business
+  turno: the open ones (`crm_leads.status = 'open'`); without an open business, the most
+  recent. The contact is that of the shift conversation (`conversations.contact_id`, the
+  same join that the query already makes), always with `organization_id` in the three
+  tables; nothing comes from the request body.
+- Continues opening failure: reading error becomes a warning and an empty list.
 
-Isto fecha o limite 1 e torna úteis as 13 gravações de M3 e o nó
-`edit_lead_tag` dos fluxos.
+This closes limit 1 and makes the 13 writes of M3 and the node
+`edit_lead_tag` of the streams.
 
-### 3. O botão Testar aceita etiquetas simuladas
+### 3. The Test button accepts mock labels
 
-- `testRunSchema` (`lib/ai/agents/validation.ts`) ganha `sample_tags`: lista
-  opcional, mesma normalização e teto de 20.
-- `TurnPreview` ganha `tags?: string[]`; `etiquetasParaOMatcher` devolve
-  `preview.tags ?? []` em vez de `[]`.
-- No painel de teste (`app/app/ai/agents/[id]/_components/TestPanel.tsx`), campo
-  "Etiquetas da conversa (simulação)".
+- `testRunSchema` (`lib/ai/agents/validation.ts`) wins `sample_tags`: list
+  optional, same normalization and ceiling of 20.
+- `TurnPreview` wins `tags?: string[]`; `etiquetasParaOMatcher` returns
+  `preview.tags ?? []` instead of `[]`.
+- In the test panel (`app/app/ai/agents/[id]/_components/TestPanel.tsx`), field
+  "Conversation Etiquettes (Simulation)".
 
-Isto fecha o limite 2: o operador prova pela tela que a skill entra pela
-etiqueta.
+This closes limit 2: the operator proves from the screen that the skill enters through
+label.
 
-### 4. A telemetria diz por onde a skill entrou
+### 4. Telemetry tells where the skill entered
 
-- `matchSkills` passa a devolver o motivo de cada match (`palavra` ou
-  `etiqueta`); quando os dois casam, vale `etiqueta`.
-- `skill_activations.trigger` aceita `tag`. Migration nova
-  `20261106103005_9230_skill_activations_trigger_tag.sql`, troca a CHECK para
-  `('hard','probe','tag')`, idempotente, com `-- manifest:` no cabeçalho e
-  apêndice no `supabase/baseline.sql`.
-- O traço do turno (`traco-do-turno.ts`) já agrega `trigger` por skill, então o `tag` chega ao dado do traço. **Mostrar "entrou pela etiqueta" numa tela fica fora desta spec**: hoje nenhuma tela exibe o campo `gatilho` do traço (medido por busca em `app/` e `lib/`).
+- `matchSkills` returns the reason for each match (`palavra` or
+  `etiqueta`); when the two get married, it is worth `etiqueta`.
+- `skill_activations.trigger` accepts `tag`. new migration
+  `20261106103005_9230_skill_activations_trigger_tag.sql`, change CHECK to
+  `('hard','probe','tag')`, idempotent, with `-- manifest:` in the header and
+appendix in `supabase/baseline.sql`.
+- The turn trait (`traco-do-turno.ts`) already adds `trigger` per skill, so `tag` reaches the trait data. **Showing "entered via tag" on a screen is outside this spec**: today no screen displays the `gatilho` field of the trace (measured by searching `app/` and `lib/`).
 
-## Fora desta spec (de propósito)
+## Outside this spec (on purpose)
 
-- Texto de prompt, de skill e de lembrete de cada organização: é configuração,
-  não produto.
-- Roteador que reclassifica conversa de prospecção, lista de modelos da
-  assinatura apagada na renovação do login, instrução da campanha repetida em
-  todo turno: medidos na mesma sessão, não são do mecanismo de skill por
-  etiqueta; vão em specs próprias.
-- Reavaliar o matcher no meio do turno quando o agente põe uma etiqueta: com o
-  item 1, a prospecção não precisa disso; nas conversas que o cliente começa a
-  palavra-chave continua sendo a porta.
+- Prompt, skill and reminder text for each organization: it is configuration,
+not product.
+- Router that reclassifies prospecting conversation, list of templates
+signature deleted upon login renewal, campaign instruction repeated in
+every turn: measured in the same session, are not from the skill engine by
+label; They go in their own specs.
+- Reevaluate the matcher mid-shift when the agent puts a tag: with the
+item 1, prospecting does not need this; in conversations that the customer begins to
+keyword remains the door.
 
-## Fatias (um PR, um commit por fatia)
+## Slices (one PR, one commit per slice)
 
 1. `feat(prospeccao): a campanha grava as etiquetas do contato antes de abordar`
-   — schema, `criarPegadaDoCandidato`, `adjust_tags`, tela, testes.
-2. (fora do #3468) `feat(skills): a etiqueta do negócio também ativa a skill`.
-3. `feat(skills): o Testar aceita etiquetas simuladas` — schema da prévia,
-   `TurnPreview`, painel.
+— schema, `criarPegadaDoCandidato`, `adjust_tags`, screen, tests.
+2. (outside #3468) `feat(skills): a etiqueta do negócio também ativa a skill`.
+3. `feat(skills): o Testar aceita etiquetas simuladas` — preview schema,
+`TurnPreview`, panel.
 4. `feat(skills): a ativação registra que entrou pela etiqueta` — migration
-   (tripla), `matchSkills` e gravação.
+(triple), `matchSkills` and recording.
 
-## Como provar
+## How to prove it
 
-- **Unit, com sabotagem** (cada uma fica vermelha sem a linha do conserto):
-  - `criarPegadaDoCandidato` com `contact_tags: ['estetica']` chama a junção com
-    o contato novo e com o reaproveitado; sem `contact_tags`, não chama.
-  - `campaignConfigSchema` sem `contact_tags` = mesma saída de hoje.
-  - `adjust_tags` recusa campanha em execução e audita `previous`/`next`.
-  - `etiquetasParaOMatcher` não lê conversa de outra organização (dois tenants).
-  - Prévia com `sample_tags: ['estetica']` casa a skill de `any_tags: ['estetica']`.
-  - Match por etiqueta grava `trigger='tag'`.
-- **Invariantes:** a migration passa nas duas majors do Postgres do CI.
-- **Pela tela, como leigo** (banco fresco do `baseline.sql`): criar campanha,
-  ver o campo pré-preenchido com o nicho, iniciar, conferir a etiqueta na ficha
-  do contato antes da primeira mensagem; no Testar do agente, simular a
-  etiqueta e ver a skill ativa no resultado do teste.
-- **Na instalação de origem da medição**, depois do deploy: repetir M1 com os
-  contatos novos (meta: todo contato de campanha com `contact_tags` nasce com a
+- **Unit, with sabotage** (each one turns red without the repair line):
+  - `criarPegadaDoCandidato` with `contact_tags: ['estetica']` calls the join with
+new and reused contact; without `contact_tags`, it doesn't call.
+  - `campaignConfigSchema` without `contact_tags` = same output as today.
+  - `adjust_tags` refuses running campaign and audits `previous`/`next`.
+  - `etiquetasParaOMatcher` does not read conversations from another organization (two tenants).
+  - Preview with `sample_tags: ['estetica']` matches the skill of `any_tags: ['estetica']`.
+  - Match by tag writes `trigger='tag'`.
+- **Invariants:** the migration passes the two majors of Postgres of the CI.
+- **On the screen, as a layman** (fresh bench from `baseline.sql`): create campaign,
+see the pre-filled field with the niche, start, check the label on the form
+of contact before the first message; in Agent Test, simulate the
+tag and see the active skill in the test result.
+- **In the original measurement installation**, after deployment: repeat M1 with the
+new contacts (meta: every campaign contact with `contact_tags` is created with the
   etiqueta) e M5 (aparecer `tag`).
 
 ## Destino
 
-**Núcleo.** Sem `contact_tags` e sem skill com `any_tags`, nada muda; a
-consulta de etiquetas só roda quando alguma skill carregada tem `any_tags`
-(como já é no #3230).
+**Core.** Without `contact_tags` and without skill with `any_tags`, nothing changes; the
+tag query only runs when a loaded skill has `any_tags`
+(as it is already at #3230).
 
 — Paulo Lima Jr

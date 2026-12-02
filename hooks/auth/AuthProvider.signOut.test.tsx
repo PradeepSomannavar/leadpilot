@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const ordem: string[] = [];
+const order: string[] = [];
 const mocks = vi.hoisted(() => ({
   encerrar: vi.fn(),
   signOut: vi.fn(),
@@ -18,9 +18,9 @@ vi.mock("@/app/actions/auth/signOut", () => ({ signOut: mocks.signOut }));
 
 import { AuthProvider, useAuth } from "./AuthProvider";
 
-let sair: () => Promise<void> = async () => {};
+let exit: () => Promise<void> = async () => {};
 
-function montar() {
+function build() {
   const { result } = renderHook(() => useAuth(), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <AuthProvider user={{ id: "u1", idioma: "pt-BR", support: null } as never} activeOrg={null}>
@@ -28,59 +28,59 @@ function montar() {
       </AuthProvider>
     ),
   });
-  sair = () => result.current.signOut();
+  exit = () => result.current.signOut();
 }
 
 beforeEach(() => {
-  ordem.length = 0;
+  order.length = 0;
   vi.clearAllMocks();
   mocks.encerrar.mockImplementation(async () => {
-    ordem.push("encerrar");
+    order.push("encerrar");
   });
   mocks.signOut.mockImplementation(async () => {
-    ordem.push("signOut");
+    order.push("signOut");
   });
 });
 
 describe("AuthProvider.signOut", () => {
-  it("encerra o push do aparelho antes de chamar a action de saída", async () => {
-    montar();
+  it("ends device push before invoking the sign-out action", async () => {
+    build();
     await act(async () => {
-      await sair();
+      await exit();
     });
-    expect(ordem).toEqual(["encerrar", "signOut"]);
+    expect(order).toEqual(["encerrar", "signOut"]);
   });
 
-  it("a action só é chamada depois que o encerramento termina", async () => {
-    let terminar: () => void = () => {};
+  it("only invokes the action after shutdown completes", async () => {
+    let finish: () => void = () => {};
     mocks.encerrar.mockImplementation(
       () =>
         new Promise<void>((r) => {
-          terminar = () => {
-            ordem.push("encerrar");
+          finish = () => {
+            order.push("encerrar");
             r();
           };
         }),
     );
-    montar();
-    let saida: Promise<void> = Promise.resolve();
+    build();
+    let output: Promise<void> = Promise.resolve();
     await act(async () => {
-      saida = sair();
+      output = exit();
       await Promise.resolve();
     });
     expect(mocks.signOut).not.toHaveBeenCalled();
     await act(async () => {
-      terminar();
-      await saida;
+      finish();
+      await output;
     });
-    expect(ordem).toEqual(["encerrar", "signOut"]);
+    expect(order).toEqual(["encerrar", "signOut"]);
   });
 
-  it("encerramento que não conseguiu nada (devolve sem lançar) não impede a saída", async () => {
+  it("a shutdown that achieved nothing (returns without throwing) does not prevent sign-out", async () => {
     mocks.encerrar.mockResolvedValue(undefined);
-    montar();
+    build();
     await act(async () => {
-      await sair();
+      await exit();
     });
     expect(mocks.signOut).toHaveBeenCalledTimes(1);
   });

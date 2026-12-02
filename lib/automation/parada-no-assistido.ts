@@ -1,7 +1,4 @@
-/**
- * Doc 301 = B: no modo ASSISTIDO, quando quem mexe é a IA, a automação não fala
- * com o cliente sozinha.
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
@@ -10,7 +7,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 
-/** As ações que falam com o cliente — a lista do doc 301, mais `call_webhook`: */
+
 export const ACOES_QUE_FALAM_COM_O_CLIENTE: readonly string[] = [
   "send_whatsapp_message",
   "send_email",
@@ -19,145 +16,130 @@ export const ACOES_QUE_FALAM_COM_O_CLIENTE: readonly string[] = [
   "call_webhook",
 ];
 
-/** O código gravado no recibo da ação parada (`ActionResultDetail.error`). */
+
 export const MOTIVO_PARADA_NO_ASSISTIDO = "parada_no_assistido";
 
-/** `ref_kind` do aviso: aponta para o run que guarda o que ficou parado. */
+
 export const REF_DO_AVISO_DE_PARADA = "automation_rule_run";
 
-/**
- * O ator leva a marca? A IA no assistido, ou a regra que rodou por causa dela
- * (marca HERDADA, `marcaHerdadaDoEvento`) — sem a herança, a regra A que só …
- */
-function atorNoAssistido(actor: Actor): boolean {
+
+function actorInAssisted(actor: Actor): boolean {
   return (actor.type === "ai_agent" || actor.type === "webhook_source") && actor.operation_mode === "assisted";
 }
 
-/** O pedaço de `metadata` que o emissor acrescenta quando o ator está no assistido. */
+
 export function marcaDoAssistido(actor: Actor): { actor_operation_mode?: "assisted" } {
-  return atorNoAssistido(actor) ? { actor_operation_mode: "assisted" } : {};
+  return actorInAssisted(actor) ? { actor_operation_mode: "assisted" } : {};
 }
 
-/**
- * O cabeçalho que leva a marca até o GATILHO do banco. `lead.won`, `lead.lost`,
- * `lead.reopened` e `lead.assigned` só nascem de `fn_emit_event_on_lead_change` …
- */
+
 export const CABECALHO_DO_ASSISTIDO = "x-actor-operation-mode";
 
-/** Põe o cabeçalho na escrita de `crm_leads` quando o ator está no assistido. */
-export function escritaComMarca<B extends { setHeader(nome: string, valor: string): B }>(builder: B, actor: Actor): B {
-  return atorNoAssistido(actor) ? builder.setHeader(CABECALHO_DO_ASSISTIDO, "assisted") : builder;
+
+export function escritaComMarca<B extends { setHeader(name: string, value: string): B }>(builder: B, actor: Actor): B {
+  return actorInAssisted(actor) ? builder.setHeader(CABECALHO_DO_ASSISTIDO, "assisted") : builder;
 }
 
 export function eventoDaIaNoAssistido(row: Pick<EventRow, "metadata"> | null | undefined): boolean {
   return (row?.metadata as Record<string, unknown> | null | undefined)?.actor_operation_mode === "assisted";
 }
 
-/** O que a ação de uma regra herda do evento que a disparou, para pôr no ator dela. */
+
 export function marcaHerdadaDoEvento(row: Pick<EventRow, "metadata"> | null | undefined): { operation_mode?: "assisted" } {
   return eventoDaIaNoAssistido(row) ? { operation_mode: "assisted" } : {};
 }
 
-/**
- * A ação fica parada? As da lista, e a `ai_decide` quando ALGUMA opção
- * dela é uma delas:
- */
+
 export function acaoFicaParada(
   row: Pick<EventRow, "metadata">,
-  acao: { type: string; config?: Record<string, unknown> | null },
+  action: { type: string; config?: Record<string, unknown> | null },
 ): boolean {
   if (!eventoDaIaNoAssistido(row)) return false;
-  if (ACOES_QUE_FALAM_COM_O_CLIENTE.includes(acao.type)) return true;
-  if (acao.type !== "ai_decide") return false;
-  const opcoes = acao.config?.opcoes;
+  if (ACOES_QUE_FALAM_COM_O_CLIENTE.includes(action.type)) return true;
+  if (action.type !== "ai_decide") return false;
+  const options = action.config?.opcoes;
   return (
-    Array.isArray(opcoes) &&
-    opcoes.some((o) => {
-      const tipo = (o as { acao?: { type?: unknown } } | null)?.acao?.type;
-      return typeof tipo === "string" && ACOES_QUE_FALAM_COM_O_CLIENTE.includes(tipo);
+    Array.isArray(options) &&
+    options.some((o) => {
+      const type = (o as { acao?: { type?: unknown } } | null)?.acao?.type;
+      return typeof type === "string" && ACOES_QUE_FALAM_COM_O_CLIENTE.includes(type);
     })
   );
 }
 
-const NOME_DA_ACAO: Record<string, string> = {
+const ACTION_NAME: Record<string, string> = {
   send_whatsapp_message: "WhatsApp",
   send_email: "email",
   send_ai_message: "AI message",
   start_message_flow: "sequence",
-  // O mesmo rótulo do editor de automações, já traduzido no dicionário.
+
   call_webhook: "Notify another system (webhook)",
   ai_decide: "AI decision",
 };
 
-/**
- * A Central mostra título e corpo como foram gravados (nunca passam por `t()`
- * na tela), então o aviso nasce no idioma da ORGANIZAÇÃO — o mesmo padrão do …
- */
-async function idiomaDaOrganizacao(admin: SupabaseClient, organizationId: string): Promise<Idioma> {
+
+async function organizationLanguage(admin: SupabaseClient, organizationId: string): Promise<Idioma> {
   const { data } = await admin.from("organizations").select("locale").eq("id", organizationId).maybeSingle();
   return normalizarIdioma((data as { locale?: string | null } | null)?.locale);
 }
 
-/** Abre o aviso na Central. Fire-and-forget como os outros avisos do motor: */
+
 export async function avisarAcoesParadas(
   admin: SupabaseClient,
-  entrada: { organizationId: string; ruleName: string; runId: string; tipos: readonly string[] },
+  entry: { organizationId: string; ruleName: string; runId: string; tipos: readonly string[] },
 ): Promise<void> {
-  const idioma = await idiomaDaOrganizacao(admin, entrada.organizationId);
-  const nomes = [...new Set(entrada.tipos.map((t) => (NOME_DA_ACAO[t] ? traduzir(NOME_DA_ACAO[t], idioma) : t)))].join(", ");
+  const language = await organizationLanguage(admin, entry.organizationId);
+  const names = [...new Set(entry.tipos.map((t) => (ACTION_NAME[t] ? traduzir(ACTION_NAME[t], language) : t)))].join(", ");
   const { error } = await admin.from("agent_inbox_items").insert({
-    organization_id: entrada.organizationId,
+    organization_id: entry.organizationId,
     kind: "other",
     severity: "warn",
-    title: traduzir("Automation waiting for approval to talk to the customer", idioma),
+    title: traduzir("Automation waiting for approval to talk to the customer", language),
     body: traduzir(
       'An AI action in assisted mode triggered the automation "{regra}", and what talks to the customer was held ({acoes}). The rest of the automation already ran. Send it if you want the message to go out; mark it as resolved to dismiss.',
-      idioma,
+      language,
     )
-      // {acoes} antes: o nome da regra é do cliente e pode conter o marcador.
-      .replace("{acoes}", () => nomes)
-      .replace("{regra}", () => entrada.ruleName),
+
+      .replace("{acoes}", () => names)
+      .replace("{regra}", () => entry.ruleName),
     ref_kind: REF_DO_AVISO_DE_PARADA,
-    ref_id: entrada.runId,
+    ref_id: entry.runId,
   });
   if (error) {
     logger.error("[automation] aviso de ação parada no assistido não entrou na Central", {
-      organization_id: entrada.organizationId,
+      organization_id: entry.organizationId,
       error: error.message,
     });
   }
 }
 
-/**
- * O aviso da SEQUÊNCIA parada: o gatilho de follow-up por etapa ou por negócio
- * novo não inscreveu porque a IA mexeu no modo assistido.
- */
+
 export async function avisarSequenciaParada(
   admin: SupabaseClient,
-  entrada: { organizationId: string; leadId: string; quantas: number },
+  entry: { organizationId: string; leadId: string; quantas: number },
 ): Promise<void> {
-  const idioma = await idiomaDaOrganizacao(admin, entrada.organizationId);
+  const language = await organizationLanguage(admin, entry.organizationId);
   const { error } = await admin.from("agent_inbox_items").insert({
-    organization_id: entrada.organizationId,
+    organization_id: entry.organizationId,
     kind: "other",
     severity: "warn",
-    title: traduzir("Sequence waiting for approval to talk to the customer", idioma),
-    body: (entrada.quantas === 1
+    title: traduzir("Sequence waiting for approval to talk to the customer", language),
+    body: (entry.quantas === 1
       ? traduzir(
           "An AI action in assisted mode moved the deal to a point that enrolls the contact in a follow-up sequence, and the enrollment was held. If you want the sequence to start, enroll the contact from their panel in the conversation; mark it as resolved to dismiss.",
-          idioma,
+          language,
         )
       : traduzir(
           "An AI action in assisted mode moved the deal to a point that enrolls the contact in {quantas} follow-up sequences, and the enrollment was held. If you want the sequences to start, enroll the contact from their panel in the conversation; mark it as resolved to dismiss.",
-          idioma,
+          language,
         )
-    ).replace("{quantas}", String(entrada.quantas)),
+    ).replace("{quantas}", String(entry.quantas)),
     ref_kind: "lead",
-    ref_id: entrada.leadId,
+    ref_id: entry.leadId,
   });
   if (error) {
     logger.error("[followup] aviso de sequência parada no assistido não entrou na Central", {
-      organization_id: entrada.organizationId,
+      organization_id: entry.organizationId,
       error: error.message,
     });
   }

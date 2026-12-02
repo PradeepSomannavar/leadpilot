@@ -1,4 +1,4 @@
-/** AVALIAÇÃO OFFLINE DO FECHAMENTO NUM MODELO MAIS BARATO (Frente G). */
+
 import { readFileSync, writeFileSync } from "node:fs";
 
 import { generateText } from "ai";
@@ -28,52 +28,52 @@ const env = z
   })
   .parse(process.env);
 
-let gastoUsd = 0;
-const precos = new Map<string, Preco>();
+let spentUsd = 0;
+const prices = new Map<string, Preco>();
 
-// A falha do fornecedor vira `falhou` na medida; o motivo vai para o terminal.
-const chamar: Chamar = async (modelo, system, mensagens) => {
+
+const call: Chamar = async (modelLocal, system, messagesLocal) => {
   try {
-    const r = await generateText({ model: modeloDireto(env.PROVEDOR, modelo), system, messages: mensagens, maxOutputTokens: TETO_DE_SAIDA_DA_AVALIACAO });
-    const preco = precos.get(modelo);
-    if (preco !== undefined) gastoUsd += custoDosTokens(tokensDoUso(r.usage), preco);
+    const r = await generateText({ model: modeloDireto(env.PROVEDOR, modelLocal), system, messages: messagesLocal, maxOutputTokens: TETO_DE_SAIDA_DA_AVALIACAO });
+    const price = prices.get(modelLocal);
+    if (price !== undefined) spentUsd += custoDosTokens(tokensDoUso(r.usage), price);
     return { text: r.text };
   } catch (err) {
-    console.error(`chamada a ${modelo} falhou: ${err instanceof Error ? err.message : String(err)}`);
+    console.error(`chamada a ${modelLocal} falhou: ${err instanceof Error ? err.message : String(err)}`);
     throw err;
   }
 };
 
 async function main(): Promise<void> {
   const corpus = corpusSchema.parse(JSON.parse(readFileSync(env.CORPUS, "utf8")));
-  // Depois do corpus: modelo sem preço publicado não pode gastar sem conta.
-  const catalogo: unknown = JSON.parse(readFileSync(env.PRECOS, "utf8"));
-  for (const m of [env.MODELO_AGENTE, env.MODELO_ECONOMICO]) precos.set(m, precoDaOpenRouter(catalogo, idNaOpenRouter(env.PROVEDOR, m)));
-  // Chave ausente ou provedor desconhecido param AQUI: dentro de `chamar` virariam
-  // `falhou` em todas as conversas, um resultado que lê como medição.
+
+  const catalog: unknown = JSON.parse(readFileSync(env.PRECOS, "utf8"));
+  for (const m of [env.MODELO_AGENTE, env.MODELO_ECONOMICO]) prices.set(m, precoDaOpenRouter(catalog, idNaOpenRouter(env.PROVEDOR, m)));
+
+
   modeloDireto(env.PROVEDOR, env.MODELO_AGENTE);
-  const conversas: AvaliacaoDaConversa[] = [];
-  let interrompido: string | null = null;
+  const conversations: AvaliacaoDaConversa[] = [];
+  let interrupted: string | null = null;
   for (const c of corpus) {
-    if (gastoUsd >= env.TETO_USD) {
-      interrompido = `teto de US$ ${env.TETO_USD} atingido (gasto US$ ${gastoUsd.toFixed(4)})`;
-      console.error(interrompido);
+    if (spentUsd >= env.TETO_USD) {
+      interrupted = `teto de US$ ${env.TETO_USD} atingido (gasto US$ ${spentUsd.toFixed(4)})`;
+      console.error(interrupted);
       process.exitCode = 3;
       break;
     }
-    conversas.push(await avaliarConversa(c, chamar, { agente: env.MODELO_AGENTE, economico: env.MODELO_ECONOMICO }));
-    console.info(`${conversas.length}/${corpus.length} ${c.id} · US$ ${gastoUsd.toFixed(4)}`);
+    conversations.push(await avaliarConversa(c, call, { agente: env.MODELO_AGENTE, economico: env.MODELO_ECONOMICO }));
+    console.info(`${conversations.length}/${corpus.length} ${c.id} · US$ ${spentUsd.toFixed(4)}`);
   }
-  const resumo = resumir(conversas);
+  const summary = resumir(conversations);
   writeFileSync(
     env.SAIDA,
     JSON.stringify(
-      { gerado_em: new Date().toISOString(), provedor: env.PROVEDOR, agente: env.MODELO_AGENTE, economico: env.MODELO_ECONOMICO, gasto_usd: gastoUsd, interrompido, resumo, conversas },
+      { gerado_em: new Date().toISOString(), provedor: env.PROVEDOR, agente: env.MODELO_AGENTE, economico: env.MODELO_ECONOMICO, gasto_usd: spentUsd, interrompido: interrupted, resumo: summary, conversas: conversations },
       null,
       2,
     ),
   );
-  console.info(JSON.stringify(resumo, null, 2));
+  console.info(JSON.stringify(summary, null, 2));
 }
 
 main().catch((err: unknown) => {

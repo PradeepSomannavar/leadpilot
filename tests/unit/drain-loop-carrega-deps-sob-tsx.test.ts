@@ -4,17 +4,17 @@ import { describe, expect, it } from "vitest";
 
 const TSX = "node_modules/tsx/dist/cli.mjs";
 
-/** Os três que `carregarDeps()` importa, na ordem em que ela os pede. */
-const MODULOS = [
+
+const MODULES = [
   "@/lib/event-log/drain-loop",
   "@/lib/agent-engine/edge/crm/drain",
   "@/lib/event-log/register-handlers",
 ] as const;
 
-const MODULO_TARDIO = "@/lib/lgpd/pdf-renderer";
+const MODULE_TARDIO = "@/lib/lgpd/pdf-renderer";
 
-function importaSobTsx(modulo: string): { ok: boolean; saida: string } {
-  const script = `import(${JSON.stringify(modulo)}).then(()=>process.exit(0)).catch(e=>{console.error(String(e&&e.message||e));process.exit(1)})`;
+function mattersUnderTsx(mod: string): { ok: boolean; saida: string } {
+  const script = `import(${JSON.stringify(mod)}).then(()=>process.exit(0)).catch(e=>{console.error(String(e&&e.message||e));process.exit(1)})`;
   try {
     execFileSync("node", [TSX, "--eval", script], {
       encoding: "utf8",
@@ -29,20 +29,20 @@ function importaSobTsx(modulo: string): { ok: boolean; saida: string } {
   }
 }
 
-describe("o laço rápido do event_log carrega as dependências sob tsx", () => {
-  it("CONTROLE: o tsx está no disco — sem isto, os casos abaixo passariam por não medir nada", () => {
+describe("event_log fast loop loads dependencies under tsx", () => {
+  it("CONTROL: tsx is on disk — without this, the cases below would not measure anything", () => {
     expect(existsSync(TSX)).toBe(true);
   });
 
-  for (const modulo of MODULOS) {
-    it(`${modulo} resolve sob tsx`, () => {
-      const r = importaSobTsx(modulo);
+  for (const mod of MODULES) {
+    it(`${mod} resolves under tsx`, () => {
+      const r = mattersUnderTsx(mod);
       expect(r.ok, `não resolveu sob tsx:\n${r.saida}`).toBe(true);
     });
   }
 
-  it(`${MODULO_TARDIO} resolve sob tsx (o import tardio do worker de LGPD)`, () => {
-    const r = importaSobTsx(MODULO_TARDIO);
+  it(`${MODULE_TARDIO} resolve sob tsx (o import tardio do worker de LGPD)`, () => {
+    const r = mattersUnderTsx(MODULE_TARDIO);
     expect(r.ok, `não resolveu sob tsx:\n${r.saida}`).toBe(true);
   });
 });

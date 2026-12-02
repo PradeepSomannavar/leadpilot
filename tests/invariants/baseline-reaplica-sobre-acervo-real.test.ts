@@ -8,12 +8,12 @@ import { GOV_ORG, lastLine, seedGov, sql } from "./gov-helpers";
 
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
-const AGENTE = "eeeeeeee-1111-4000-8000-000000000001";
-const FONTE_1 = "eeeeeeee-2222-4000-8000-000000000001";
-const FONTE_2 = "eeeeeeee-2222-4000-8000-000000000002";
+const AGENT = "eeeeeeee-1111-4000-8000-000000000001";
+const SOURCE_1 = "eeeeeeee-2222-4000-8000-000000000001";
+const SOURCE_2 = "eeeeeeee-2222-4000-8000-000000000002";
 
-/** Os três índices únicos do modelo por agente, na forma exata do corpo do dump. */
-const INDICES_DO_MODELO_ANTIGO = [
+
+const INDICES_OF_TEMPLATE_OLD = [
   {
     nome: "ai_kbv_version_unique",
     ddl: `alter table only public.ai_knowledge_versions
@@ -31,63 +31,63 @@ const INDICES_DO_MODELO_ANTIGO = [
   },
 ];
 
-function contagemDoAcervo(): string {
+function countOfAcervo(): string {
   return lastLine(
-    sql(`select (select count(*) from public.ai_knowledge_sources where agent_id = '${AGENTE}')
-             || '|' || (select count(*) from public.ai_knowledge_versions where agent_id = '${AGENTE}');`),
+    sql(`select (select count(*) from public.ai_knowledge_sources where agent_id = '${AGENT}')
+             || '|' || (select count(*) from public.ai_knowledge_versions where agent_id = '${AGENT}');`),
   );
 }
 
 beforeAll(() => {
   seedGov();
-  // A forma de produção: UM agente, DOIS materiais do mesmo tipo, e cada material
-  // com a própria história (versão 1 aposentada, versão 2 ativa).
+
+
   sql(`
     insert into public.ai_agents (id, organization_id, name, system_prompt, kind, is_default)
-      values ('${AGENTE}', '${GOV_ORG}', 'Acervo reaplicado', 'p', 'mcp_agent', false)
+      values ('${AGENT}', '${GOV_ORG}', 'Acervo reaplicado', 'p', 'mcp_agent', false)
       on conflict do nothing;
 
     insert into public.ai_knowledge_sources
       (id, organization_id, agent_id, source_type, name, status, is_active)
-      values ('${FONTE_1}', '${GOV_ORG}', '${AGENTE}', 'documento', 'Catálogo de produtos', 'ready', true),
-             ('${FONTE_2}', '${GOV_ORG}', '${AGENTE}', 'documento', 'Política de trocas', 'ready', true)
+      values ('${SOURCE_1}', '${GOV_ORG}', '${AGENT}', 'documento', 'Catálogo de produtos', 'ready', true),
+             ('${SOURCE_2}', '${GOV_ORG}', '${AGENT}', 'documento', 'Política de trocas', 'ready', true)
       on conflict do nothing;
 
     insert into public.ai_knowledge_versions
       (organization_id, agent_id, knowledge_source_id, version_number, status, is_active)
-      values ('${GOV_ORG}', '${AGENTE}', '${FONTE_1}', 1, 'ready', false),
-             ('${GOV_ORG}', '${AGENTE}', '${FONTE_1}', 2, 'ready', true),
-             ('${GOV_ORG}', '${AGENTE}', '${FONTE_2}', 1, 'ready', false),
-             ('${GOV_ORG}', '${AGENTE}', '${FONTE_2}', 2, 'ready', true);
+      values ('${GOV_ORG}', '${AGENT}', '${SOURCE_1}', 1, 'ready', false),
+             ('${GOV_ORG}', '${AGENT}', '${SOURCE_1}', 2, 'ready', true),
+             ('${GOV_ORG}', '${AGENT}', '${SOURCE_2}', 1, 'ready', false),
+             ('${GOV_ORG}', '${AGENT}', '${SOURCE_2}', 2, 'ready', true);
   `);
 }, 60_000);
 
-function construirModeloAntigo(): string {
-  const tentativas = INDICES_DO_MODELO_ANTIGO.map(
-    ({ nome, ddl }) => `
+function construirTemplateOld(): string {
+  const attempts = INDICES_OF_TEMPLATE_OLD.map(
+    ({ nome: name, ddl }) => `
       begin
         ${ddl}
-        insert into pg_temp.desfecho values ('${nome}', 'construiu');
+        insert into pg_temp.desfecho values ('${name}', 'construiu');
       exception when others then
-        insert into pg_temp.desfecho values ('${nome}', sqlerrm);
+        insert into pg_temp.desfecho values ('${name}', sqlerrm);
       end;`,
   ).join("\n");
-  const saida = sql(`begin;
+  const output = sql(`begin;
     create temporary table desfecho (nome text, resultado text) on commit drop;
-    do $$ begin ${tentativas} end $$;
+    do $$ begin ${attempts} end $$;
     select string_agg(nome || '=' || resultado, ' | ' order by nome) from pg_temp.desfecho;
     rollback;`);
-  return lastLine(saida.replace(/\nROLLBACK$/, ""));
+  return lastLine(output.replace(/\nROLLBACK$/, ""));
 }
 
-describe("baseline re-aplicado sobre acervo do modelo por material", () => {
+describe("baseline re-applied to model collection by material", () => {
   it(
-    "a fixture é mesmo o que os índices do modelo antigo recusam",
+    "the fixture is exactly what the old model indexes refuse",
     () => {
-      const desfechos = construirModeloAntigo();
-      for (const { nome } of INDICES_DO_MODELO_ANTIGO) {
-        expect(desfechos, `${nome} construiu sobre a fixture — ela não reproduz o acervo de produção`).toContain(
-          `${nome}=could not create unique index "${nome}"`,
+      const outcomes = construirTemplateOld();
+      for (const { nome: name } of INDICES_OF_TEMPLATE_OLD) {
+        expect(outcomes, `${name} construiu sobre a fixture — ela não reproduz o acervo de produção`).toContain(
+          `${name}=could not create unique index "${name}"`,
         );
       }
     },
@@ -95,10 +95,10 @@ describe("baseline re-aplicado sobre acervo do modelo por material", () => {
   );
 
   it(
-    "re-aplicar o baseline inteiro, como o update.sh faz, não produz erro nenhum",
+    "re-applying the entire baseline, as update.sh does, does not produce any errors",
     () => {
-      const antes = contagemDoAcervo();
-      expect(antes, "fixture incompleta").toBe("2|4");
+      const before = countOfAcervo();
+      expect(before, "fixture incompleta").toBe("2|4");
 
       const r = spawnSync(
         "docker",
@@ -122,13 +122,13 @@ describe("baseline re-aplicado sobre acervo do modelo por material", () => {
       expect(r.error, "não consegui rodar o psql no contêiner").toBeUndefined();
       expect(r.status, `o psql não chegou ao fim do arquivo:\n${r.stderr.slice(-2000)}`).toBe(0);
 
-      const erros = r.stderr.split("\n").filter((l) => /\b(ERROR|FATAL)\b/.test(l));
-      expect(erros, "re-aplicar sobre dado real errou — é o que o update.sh mostraria ao dono").toEqual([]);
+      const errors = r.stderr.split("\n").filter((l) => /\b(ERROR|FATAL)\b/.test(l));
+      expect(errors, "re-aplicar sobre dado real errou — é o que o update.sh mostraria ao dono").toEqual([]);
 
-      // Sair limpo não pode ser por ter apagado o que atrapalhava.
-      expect(contagemDoAcervo(), "re-aplicar o baseline mexeu no acervo").toBe(antes);
-      const nomes = INDICES_DO_MODELO_ANTIGO.map((i) => `'${i.nome}'`).join(",");
-      expect(lastLine(sql(`select count(*) from pg_class where relname in (${nomes});`))).toBe("0");
+
+      expect(countOfAcervo(), "re-aplicar o baseline mexeu no acervo").toBe(before);
+      const names = INDICES_OF_TEMPLATE_OLD.map((i) => `'${i.nome}'`).join(",");
+      expect(lastLine(sql(`select count(*) from pg_class where relname in (${names});`))).toBe("0");
       expect(
         lastLine(
           sql(`select string_agg(indexname, ',' order by indexname) from pg_indexes

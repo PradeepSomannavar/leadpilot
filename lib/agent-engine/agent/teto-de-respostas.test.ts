@@ -19,13 +19,13 @@ import { BEFORE_SEND_GATES, runBeforeSend } from "@/lib/agent-engine/guardrails/
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
-const CONVERSA_A = "00000000-0000-4000-8000-0000000000a1";
-const CONVERSA_B = "00000000-0000-4000-8000-0000000000b2";
+const CONVERSATION = "00000000-0000-4000-8000-0000000000a1";
+const CONVERSATION_B = "00000000-0000-4000-8000-0000000000b2";
 const LEAD = "00000000-0000-4000-8000-000000000002";
 const JOB = "00000000-0000-4000-8000-000000000003";
-const CANAL = "00000000-0000-4000-8000-000000000004";
+const CHANNEL = "00000000-0000-4000-8000-000000000004";
 
-/** A linha de `messages` que o envio grava — só os campos que a conta lê. */
+
 interface LinhaDeMensagem {
   organizationId: string;
   conversationId: string;
@@ -35,7 +35,7 @@ interface LinhaDeMensagem {
   sentAt: Date;
 }
 
-function respostaDaIa(conversationId: string, sentAt: Date): LinhaDeMensagem {
+function replyFromAi(conversationId: string, sentAt: Date): LinhaDeMensagem {
   return {
     organizationId: ORG,
     conversationId,
@@ -46,42 +46,42 @@ function respostaDaIa(conversationId: string, sentAt: Date): LinhaDeMensagem {
   };
 }
 
-function bancada(opcoes: {
+function harness(options: {
   linhas: LinhaDeMensagem[];
   falharContagem?: boolean;
-  /** O `min(sent_at)` volta como o PostgREST/jsonb entrega: string ISO. */
+
   maisAntigaComoTexto?: boolean;
 }) {
-  const consultas: { sql: string; params: unknown[] }[] = [];
-  const linhas = opcoes.linhas;
+  const queries: { sql: string; params: unknown[] }[] = [];
+  const rowsLocal = options.linhas;
 
   const client = {
     query: vi.fn(async (sql: string, params?: unknown[]) => {
-      consultas.push({ sql, params: params ?? [] });
+      queries.push({ sql, params: params ?? [] });
       if (sql.includes("count(*)::int as na_janela")) {
-        if (opcoes.falharContagem === true) throw new Error('relation "messages" does not exist');
-        const [organizationId, conversationId, desde] = params as [string, string, Date];
-        const dentro = linhas.filter(
+        if (options.falharContagem === true) throw new Error('relation "messages" does not exist');
+        const [organizationId, conversationId, since] = params as [string, string, Date];
+        const inside = rowsLocal.filter(
           (l) =>
             l.organizationId === organizationId &&
             l.conversationId === conversationId &&
             l.direction === "outbound" &&
             l.sentVia === "ai" &&
             l.status !== "failed" &&
-            l.sentAt.getTime() >= new Date(desde).getTime(),
+            l.sentAt.getTime() >= new Date(since).getTime(),
         );
-        const maisAntiga =
-          dentro.length === 0
+        const moreOldest =
+          inside.length === 0
             ? null
-            : new Date(Math.min(...dentro.map((l) => l.sentAt.getTime())));
+            : new Date(Math.min(...inside.map((l) => l.sentAt.getTime())));
         return {
           rows: [
             {
-              na_janela: dentro.length,
+              na_janela: inside.length,
               mais_antiga:
-                maisAntiga !== null && opcoes.maisAntigaComoTexto === true
-                  ? maisAntiga.toISOString()
-                  : maisAntiga,
+                moreOldest !== null && options.maisAntigaComoTexto === true
+                  ? moreOldest.toISOString()
+                  : moreOldest,
             },
           ],
         };
@@ -96,15 +96,15 @@ function bancada(opcoes: {
     query: vi.fn(async () => ({ rows: [{ id: "trace-1" }] })),
   } as unknown as pg.Pool;
 
-  return { pool, client, consultas, linhas };
+  return { pool, client, consultas: queries, linhas: rowsLocal };
 }
 
-function loggerFalso(): Logger {
+function loggerFake(): Logger {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as unknown as Logger;
 }
 
-function tentaEnviar(
-  b: ReturnType<typeof bancada>,
+function triesSend(
+  b: ReturnType<typeof harness>,
   input: {
     conversationId?: string;
     now: Date;
@@ -114,11 +114,11 @@ function tentaEnviar(
 ): ReturnType<typeof runBeforeSend> {
   return runBeforeSend({
     pool: b.pool,
-    log: loggerFalso(),
+    log: loggerFake(),
     tenantId: ORG,
     leadId: LEAD,
     jobId: JOB,
-    channelSessionId: CANAL,
+    channelSessionId: CHANNEL,
     body: "Claro! Qual o melhor horário para você?",
     optedOutThisTurn: false,
     crmDailyLimit: null,
@@ -130,7 +130,7 @@ function tentaEnviar(
       ? {}
       : {
           tetoDeRespostas: {
-            conversationId: input.conversationId ?? CONVERSA_A,
+            conversationId: input.conversationId ?? CONVERSATION,
             ...knobsDoTetoDeRespostas(input.knobs),
           },
         }),
@@ -138,53 +138,53 @@ function tentaEnviar(
   });
 }
 
-const COMECO = new Date("2026-11-10T13:00:00Z"); // 10h BRT, terça
+const START = new Date("2026-11-10T13:00:00Z");
 
-describe("N+2 respostas seguidas na janela param na N-ésima", () => {
-  it("sai N, veta as 2 seguintes, com código legível e registro durável", async () => {
-    const b = bancada({ linhas: [] });
-    const desfechos: string[] = [];
+describe("N+2 consecutive replies in the window stop at N", () => {
+  it("sends N and vetoes the next 2 with readable code and durable record", async () => {
+    const b = harness({ linhas: [] });
+    const outcomes: string[] = [];
 
     for (let i = 0; i < TETO_DE_RESPOSTAS_PADRAO + 2; i += 1) {
-      const now = new Date(COMECO.getTime() + i * 30_000); // uma a cada 30 s
-      const r = await tentaEnviar(b, { now });
-      desfechos.push(r.status === "sent" ? "sent" : r.code);
-      // O envio que saiu vira linha em `messages` — é a testemunha da próxima conta.
-      if (r.status === "sent") b.linhas.push(respostaDaIa(CONVERSA_A, now));
+      const now = new Date(START.getTime() + i * 30_000);
+      const r = await triesSend(b, { now });
+      outcomes.push(r.status === "sent" ? "sent" : r.code);
+
+      if (r.status === "sent") b.linhas.push(replyFromAi(CONVERSATION, now));
     }
 
-    expect(desfechos).toEqual([
+    expect(outcomes).toEqual([
       ...Array.from({ length: TETO_DE_RESPOSTAS_PADRAO }, () => "sent"),
       CODIGO_DO_TETO_DE_RESPOSTAS,
       CODIGO_DO_TETO_DE_RESPOSTAS,
     ]);
   });
 
-  it("o veto é REGISTRADO: linha de veto no trace e insert em before_send_traces", async () => {
-    const b = bancada({
+  it("veto is RECORDED: veto trace row and insert in before_send_traces", async () => {
+    const b = harness({
       linhas: Array.from({ length: TETO_DE_RESPOSTAS_PADRAO }, (_, i) =>
-        respostaDaIa(CONVERSA_A, new Date(COMECO.getTime() - (i + 1) * 60_000)),
+        replyFromAi(CONVERSATION, new Date(START.getTime() - (i + 1) * 60_000)),
       ),
     });
 
-    const r = await tentaEnviar(b, { now: COMECO });
+    const r = await triesSend(b, { now: START });
 
     expect(r.status).toBe("vetoed");
     if (r.status !== "vetoed") throw new Error("inalcançável");
     expect(r.gate).toBe("teto_de_respostas");
     expect(r.code).toBe(CODIGO_DO_TETO_DE_RESPOSTAS);
-    // Motivo legível: número, janela e o que fazer (não reescrever).
+
     expect(r.message).toContain(`${TETO_DE_RESPOSTAS_PADRAO} resposta(s)`);
     expect(r.message).toContain("60 min");
     expect(r.message).toMatch(/Encerre o turno/);
-    // O trace é o que vira auditoria no banco.
+
     expect(r.trace).toContainEqual({
       gate: "teto_de_respostas",
       verdict: "veto",
       code: CODIGO_DO_TETO_DE_RESPOSTAS,
       detail: { na_janela: TETO_DE_RESPOSTAS_PADRAO, teto: TETO_DE_RESPOSTAS_PADRAO, janela_minutos: 60 },
     });
-    // Escrita autônoma no pool: sobrevive ao rollback do veto.
+
     const inserts = (b.pool.query as unknown as ReturnType<typeof vi.fn>).mock.calls.filter((c) =>
       /insert into before_send_traces/.test(String(c[0])),
     );
@@ -192,114 +192,114 @@ describe("N+2 respostas seguidas na janela param na N-ésima", () => {
     expect(String(inserts[0]?.[1])).toContain(CODIGO_DO_TETO_DE_RESPOSTAS);
   });
 
-  it("logo abaixo do teto nada muda — a N-ésima ainda sai", async () => {
-    const b = bancada({
+  it("immediately below the cap nothing changes; reply N still sends", async () => {
+    const b = harness({
       linhas: Array.from({ length: TETO_DE_RESPOSTAS_PADRAO - 1 }, (_, i) =>
-        respostaDaIa(CONVERSA_A, new Date(COMECO.getTime() - (i + 1) * 60_000)),
+        replyFromAi(CONVERSATION, new Date(START.getTime() - (i + 1) * 60_000)),
       ),
     });
-    const r = await tentaEnviar(b, { now: COMECO });
+    const r = await triesSend(b, { now: START });
     expect(r.status).toBe("sent");
   });
 });
 
-describe("a conta é POR CONVERSA — não por contato nem por número", () => {
-  it("conversa diferente não herda a contagem", async () => {
-    // A conversa A está no teto; a B, do MESMO contato e do mesmo número, não.
-    const b = bancada({
+describe("count is PER CONVERSATION, not per contact or number", () => {
+  it("different conversations do not inherit counts", async () => {
+
+    const b = harness({
       linhas: Array.from({ length: TETO_DE_RESPOSTAS_PADRAO + 5 }, (_, i) =>
-        respostaDaIa(CONVERSA_A, new Date(COMECO.getTime() - (i + 1) * 30_000)),
+        replyFromAi(CONVERSATION, new Date(START.getTime() - (i + 1) * 30_000)),
       ),
     });
 
-    const naA = await tentaEnviar(b, { now: COMECO, conversationId: CONVERSA_A });
-    const naB = await tentaEnviar(b, { now: COMECO, conversationId: CONVERSA_B });
+    const inValue = await triesSend(b, { now: START, conversationId: CONVERSATION });
+    const inB = await triesSend(b, { now: START, conversationId: CONVERSATION_B });
 
-    expect(naA.status).toBe("vetoed");
-    expect(naB.status).toBe("sent");
+    expect(inValue.status).toBe("vetoed");
+    expect(inB.status).toBe("sent");
   });
 
-  it("a consulta filtra conversa, autoria da IA e envio que falhou", async () => {
-    // A régua tem de estar no SQL, não só no teste: filtro errado (por contato,
-    // contando inbound, contando disparo) passaria nos casos acima.
-    const b = bancada({ linhas: [] });
-    await tentaEnviar(b, { now: COMECO });
+  it("query filters conversation, AI authorship and failed sends", async () => {
 
-    const contagem = b.consultas.find((c) => c.sql.includes("count(*)::int as na_janela"));
-    expect(contagem, "a cadeia não consultou a contagem").toBeDefined();
-    const sql = contagem?.sql ?? "";
+
+    const b = harness({ linhas: [] });
+    await triesSend(b, { now: START });
+
+    const count = b.consultas.find((c) => c.sql.includes("count(*)::int as na_janela"));
+    expect(count, "a cadeia não consultou a contagem").toBeDefined();
+    const sql = count?.sql ?? "";
     expect(sql).toMatch(/conversation_id = \$2/);
     expect(sql).toMatch(/direction = 'outbound'/);
     expect(sql).toMatch(/sent_via = 'ai'/);
     expect(sql).toMatch(/status <> 'failed'/);
     expect(sql).toMatch(/sent_at >= \$3/);
-    // $3 é a borda da janela: 60 min antes de `now`.
-    expect(new Date(contagem?.params[2] as Date).toISOString()).toBe(
-      new Date(COMECO.getTime() - JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO * 60_000).toISOString(),
+
+    expect(new Date(count?.params[2] as Date).toISOString()).toBe(
+      new Date(START.getTime() - JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO * 60_000).toISOString(),
     );
   });
 });
 
-describe("a janela desliza: vencida, a conversa volta a poder responder", () => {
-  it("mensagens fora da janela não contam", async () => {
-    // N respostas, mas de DUAS horas atrás — fora dos 60 min.
-    const b = bancada({
+describe("sliding window: once expired, the conversation can reply again", () => {
+  it("messages outside the window do not count", async () => {
+
+    const b = harness({
       linhas: Array.from({ length: TETO_DE_RESPOSTAS_PADRAO }, (_, i) =>
-        respostaDaIa(CONVERSA_A, new Date(COMECO.getTime() - 120 * 60_000 - i * 1000)),
+        replyFromAi(CONVERSATION, new Date(START.getTime() - 120 * 60_000 - i * 1000)),
       ),
     });
-    expect((await tentaEnviar(b, { now: COMECO })).status).toBe("sent");
+    expect((await triesSend(b, { now: START })).status).toBe("sent");
   });
 
-  it("passada a janela, a conversa saturada volta a passar", async () => {
-    const b = bancada({
+  it("after window expiry, saturated conversations pass again", async () => {
+    const b = harness({
       linhas: Array.from({ length: TETO_DE_RESPOSTAS_PADRAO }, (_, i) =>
-        respostaDaIa(CONVERSA_A, new Date(COMECO.getTime() - (i + 1) * 60_000)),
+        replyFromAi(CONVERSATION, new Date(START.getTime() - (i + 1) * 60_000)),
       ),
     });
-    const agora = await tentaEnviar(b, { now: COMECO });
-    const depois = await tentaEnviar(b, {
-      now: new Date(COMECO.getTime() + 61 * 60_000),
+    const nowLocal = await triesSend(b, { now: START });
+    const after = await triesSend(b, {
+      now: new Date(START.getTime() + 61 * 60_000),
     });
-    expect(agora.status).toBe("vetoed");
-    expect(depois.status).toBe("sent");
+    expect(nowLocal.status).toBe("vetoed");
+    expect(after.status).toBe("sent");
   });
 
-  it("o veto diz QUANDO a conta volta a caber", async () => {
-    const b = bancada({
+  it("veto states WHEN the count will fit again", async () => {
+    const b = harness({
       linhas: [
-        respostaDaIa(CONVERSA_A, new Date(COMECO.getTime() - 50 * 60_000)),
-        respostaDaIa(CONVERSA_A, new Date(COMECO.getTime() - 10 * 60_000)),
+        replyFromAi(CONVERSATION, new Date(START.getTime() - 50 * 60_000)),
+        replyFromAi(CONVERSATION, new Date(START.getTime() - 10 * 60_000)),
       ],
     });
-    const r = await tentaEnviar(b, { now: COMECO, knobs: { porConversa: 2, janelaMinutos: 60 } });
+    const r = await triesSend(b, { now: START, knobs: { porConversa: 2, janelaMinutos: 60 } });
     expect(r.status).toBe("vetoed");
     if (r.status !== "vetoed") throw new Error("inalcançável");
-    // A mais antiga da janela sai dela 60 min depois de ter saído.
+
     expect(r.nextAllowedAt?.toISOString()).toBe(
-      new Date(COMECO.getTime() - 50 * 60_000 + 60 * 60_000).toISOString(),
+      new Date(START.getTime() - 50 * 60_000 + 60 * 60_000).toISOString(),
     );
   });
 
-  it("a mesma conta quando o `min(sent_at)` chega como string ISO do PostgREST", async () => {
-    const b = bancada({
+  it("same count when `min(sent_at)` arrives as a PostgREST ISO string", async () => {
+    const b = harness({
       linhas: [
-        respostaDaIa(CONVERSA_A, new Date(COMECO.getTime() - 50 * 60_000)),
-        respostaDaIa(CONVERSA_A, new Date(COMECO.getTime() - 10 * 60_000)),
+        replyFromAi(CONVERSATION, new Date(START.getTime() - 50 * 60_000)),
+        replyFromAi(CONVERSATION, new Date(START.getTime() - 10 * 60_000)),
       ],
       maisAntigaComoTexto: true,
     });
-    const r = await tentaEnviar(b, { now: COMECO, knobs: { porConversa: 2, janelaMinutos: 60 } });
+    const r = await triesSend(b, { now: START, knobs: { porConversa: 2, janelaMinutos: 60 } });
     expect(r.status).toBe("vetoed");
     if (r.status !== "vetoed") throw new Error("inalcançável");
     expect(r.nextAllowedAt?.toISOString()).toBe(
-      new Date(COMECO.getTime() - 50 * 60_000 + 60 * 60_000).toISOString(),
+      new Date(START.getTime() - 50 * 60_000 + 60 * 60_000).toISOString(),
     );
   });
 });
 
-describe("o gate nunca lança — leitura quebrada não derruba o turno", () => {
-  it("a contagem engole o erro e devolve null", async () => {
+describe("gate never throws; broken reads do not crash the turn", () => {
+  it("counting absorbs errors and returns null", async () => {
     const db = {
       query: vi.fn(async () => {
         throw new Error('relation "messages" does not exist');
@@ -308,16 +308,16 @@ describe("o gate nunca lança — leitura quebrada não derruba o turno", () => 
     await expect(
       contarRespostasAutomaticas(db as unknown as Pick<pg.Pool, "query">, {
         organizationId: ORG,
-        conversationId: CONVERSA_A,
-        now: COMECO,
+        conversationId: CONVERSATION,
+        now: START,
         janelaMinutos: 60,
       }),
     ).resolves.toBeNull();
   });
 
-  it("na cadeia real: banco quebrado → envia, e o trace diz que não conferiu", async () => {
-    const b = bancada({ linhas: [], falharContagem: true });
-    const r = await tentaEnviar(b, { now: COMECO });
+  it("real chain: broken database → sends, with trace reporting no check", async () => {
+    const b = harness({ linhas: [], falharContagem: true });
+    const r = await triesSend(b, { now: START });
 
     expect(r.status).toBe("sent");
     expect(r.trace).toContainEqual({
@@ -327,43 +327,43 @@ describe("o gate nunca lança — leitura quebrada não derruba o turno", () => 
     });
   });
 
-  it("carregarRespostasDaConversa devolve `naJanela: null` em vez de explodir", async () => {
-    const log = loggerFalso();
-    const estado = await carregarRespostasDaConversa(
+  it("carregarRespostasDaConversa returns `naJanela: null` instead of crashing", async () => {
+    const log = loggerFake();
+    const state = await carregarRespostasDaConversa(
       {
         query: async () => {
           throw new Error("timeout");
         },
       } as unknown as Pick<pg.Pool, "query">,
-      { organizationId: ORG, armado: { conversationId: CONVERSA_A, ...knobsDoTetoDeRespostas(null) }, now: COMECO, log },
+      { organizationId: ORG, armado: { conversationId: CONVERSATION, ...knobsDoTetoDeRespostas(null) }, now: START, log },
     );
-    expect(estado.naJanela).toBeNull();
+    expect(state.naJanela).toBeNull();
     expect(log.warn).toHaveBeenCalled();
   });
 });
 
-describe("armado só onde o defeito nasce", () => {
-  it("sem o campo (follow-up, template, resposta aprovada) o gate é no-op", async () => {
-    const b = bancada({
+describe("armed only where the defect originates", () => {
+  it("without the field (follow-up, template, approved reply), gate is a no-op", async () => {
+    const b = harness({
       linhas: Array.from({ length: 99 }, (_, i) =>
-        respostaDaIa(CONVERSA_A, new Date(COMECO.getTime() - (i + 1) * 1000)),
+        replyFromAi(CONVERSATION, new Date(START.getTime() - (i + 1) * 1000)),
       ),
     });
-    const r = await tentaEnviar(b, { now: COMECO, armado: false });
+    const r = await triesSend(b, { now: START, armado: false });
     expect(r.status).toBe("sent");
     expect(r.trace).toContainEqual({ gate: "teto_de_respostas", verdict: "pass" });
-    // E não pagou a leitura: sem o campo, nenhuma consulta de contagem.
+
     expect(b.consultas.some((c) => c.sql.includes("count(*)::int as na_janela"))).toBe(false);
   });
 
-  it("está na cadeia global, entre a janela e o spinning", () => {
-    const nomes = BEFORE_SEND_GATES.map((g) => g.name);
-    expect(nomes).toContain(tetoDeRespostasGate.name);
-    expect(nomes.indexOf("teto_de_respostas")).toBe(nomes.indexOf("messaging_window") + 1);
-    expect(nomes.indexOf("teto_de_respostas")).toBeLessThan(nomes.indexOf("spinning"));
+  it("global chain places it between window and spinning", () => {
+    const names = BEFORE_SEND_GATES.map((g) => g.name);
+    expect(names).toContain(tetoDeRespostasGate.name);
+    expect(names.indexOf("teto_de_respostas")).toBe(names.indexOf("messaging_window") + 1);
+    expect(names.indexOf("teto_de_respostas")).toBeLessThan(names.indexOf("spinning"));
   });
 
-  it("knobs inválidos caem no default conservador", () => {
+  it("invalid knobs use the conservative default", () => {
     expect(knobsDoTetoDeRespostas(null)).toEqual({
       porConversa: TETO_DE_RESPOSTAS_PADRAO,
       janelaMinutos: JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO,
@@ -379,69 +379,69 @@ describe("armado só onde o defeito nasce", () => {
   });
 });
 
-const FONTE_INBOUND = fs.readFileSync(
+const SOURCE_INBOUND = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
   "utf8",
 );
-const FONTE_FOLLOWUP = fs.readFileSync(
+const SOURCE_FOLLOWUP = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/followup-turn.ts"),
   "utf8",
 );
 
-describe("fiação do teto no turno", () => {
-  it("o send_message do turno de resposta ARMA o teto, com a conversa e os knobs", () => {
-    const trecho = FONTE_INBOUND.slice(
-      FONTE_INBOUND.indexOf("const beforeSendArgs = {"),
-      FONTE_INBOUND.indexOf("let chain = await runBeforeSend(beforeSendArgs)"),
+describe("turn cap wiring", () => {
+  it("reply-turn send_message ARMS the cap with conversation and knobs", () => {
+    const excerpt = SOURCE_INBOUND.slice(
+      SOURCE_INBOUND.indexOf("const beforeSendArgs = {"),
+      SOURCE_INBOUND.indexOf("let chain = await runBeforeSend(beforeSendArgs)"),
     );
-    expect(trecho.length, "não achei o bloco de args do envio").toBeGreaterThan(100);
-    expect(trecho).toMatch(/tetoDeRespostas:\s*{/);
-    expect(trecho).toMatch(/conversationId:\s*input\.conversationId/);
-    expect(trecho).toMatch(/knobsDoTetoDeRespostas\(deps\.knobs\.tetoDeRespostas\)/);
-    // Só onde houve mensagem recebida, e nunca na prévia (o Testar não entrega nada).
-    expect(trecho).toMatch(/eResposta && !preview/);
+    expect(excerpt.length, "não achei o bloco de args do envio").toBeGreaterThan(100);
+    expect(excerpt).toMatch(/tetoDeRespostas:\s*{/);
+    expect(excerpt).toMatch(/conversationId:\s*input\.conversationId/);
+    expect(excerpt).toMatch(/knobsDoTetoDeRespostas\(deps\.knobs\.tetoDeRespostas\)/);
+
+    expect(excerpt).toMatch(/eResposta && !preview/);
   });
 
-  it("o veto do teto no send_message AVISA a equipe na Central, fora da prévia", () => {
-    const i = FONTE_INBOUND.indexOf("chain.code === CODIGO_DO_TETO_DE_RESPOSTAS && !preview");
+  it("send_message cap veto NOTIFIES the team in Central outside preview", () => {
+    const i = SOURCE_INBOUND.indexOf("chain.code === CODIGO_DO_TETO_DE_RESPOSTAS && !preview");
     expect(i, "o turno não reage ao veto do teto").toBeGreaterThan(0);
-    const trecho = FONTE_INBOUND.slice(i, i + 400);
-    expect(trecho).toMatch(/await avisarEquipeDoTetoDeRespostas\(pool,/);
-    expect(trecho).toMatch(/conversationId:\s*input\.conversationId/);
+    const excerptLocal = SOURCE_INBOUND.slice(i, i + 400);
+    expect(excerptLocal).toMatch(/await avisarEquipeDoTetoDeRespostas\(pool,/);
+    expect(excerptLocal).toMatch(/conversationId:\s*input\.conversationId/);
   });
 
-  it("o follow-up determinístico NÃO arma — ali não houve mensagem recebida", () => {
-    expect(FONTE_FOLLOWUP).not.toMatch(/tetoDeRespostas/);
+  it("deterministic follow-up does NOT arm it; no inbound message there", () => {
+    expect(SOURCE_FOLLOWUP).not.toMatch(/tetoDeRespostas/);
   });
 });
 
-function centralFalsa(opcoes: { quebrada?: boolean } = {}) {
-  const abertos: { org: string; kind: string; refKind: string; refId: string; title: string }[] = [];
-  const consultas: { sql: string; params: unknown[] }[] = [];
+function centralFake(optionsLocal: { quebrada?: boolean } = {}) {
+  const open: { org: string; kind: string; refKind: string; refId: string; title: string }[] = [];
+  const queriesLocal: { sql: string; params: unknown[] }[] = [];
   const db = {
     query: vi.fn(async (sql: string, params: unknown[]) => {
-      consultas.push({ sql, params });
-      if (opcoes.quebrada === true) throw new Error("connection terminated");
-      const [org, kind, , title, , refKind, refId, porRef, porTitulo] = params as [
+      queriesLocal.push({ sql, params });
+      if (optionsLocal.quebrada === true) throw new Error("connection terminated");
+      const [org, kind, , title, , refKind, refId, byRef, byTitle] = params as [
         string, string, string, string, string, string, string, boolean, boolean,
       ];
-      const existe = abertos.some(
+      const exists = open.some(
         (a) =>
           a.org === org &&
           a.kind === kind &&
-          (!porRef || (a.refKind === refKind && a.refId === refId)) &&
-          (!porTitulo || a.title === title),
+          (!byRef || (a.refKind === refKind && a.refId === refId)) &&
+          (!byTitle || a.title === title),
       );
-      if (existe) return { rows: [] };
-      abertos.push({ org, kind, refKind, refId, title });
-      return { rows: [{ id: `aviso-${abertos.length}` }] };
+      if (exists) return { rows: [] };
+      open.push({ org, kind, refKind, refId, title });
+      return { rows: [{ id: `aviso-${open.length}` }] };
     }),
   } as unknown as Pick<pg.Pool, "query">;
-  return { db, abertos, consultas };
+  return { db, abertos: open, consultas: queriesLocal };
 }
 
-describe("ao bater o teto, a equipe é avisada uma vez por conversa", () => {
-  const avisar = (db: Pick<pg.Pool, "query">, conversationId: string, log?: Logger) =>
+describe("hitting the cap notifies the team once per conversation", () => {
+  const notify = (db: Pick<pg.Pool, "query">, conversationId: string, log?: Logger) =>
     avisarEquipeDoTetoDeRespostas(db, {
       organizationId: ORG,
       conversationId,
@@ -449,39 +449,39 @@ describe("ao bater o teto, a equipe é avisada uma vez por conversa", () => {
       ...(log ? { log } : {}),
     });
 
-  it("grava 'other' com ref na conversa, título fixo e dedupe por kind+ref+título", async () => {
-    const c = centralFalsa();
-    await avisar(c.db, CONVERSA_A);
+  it("records 'other' with conversation ref, fixed title and kind+ref+title dedupe", async () => {
+    const c = centralFake();
+    await notify(c.db, CONVERSATION);
     expect(c.abertos).toEqual([
       {
         org: ORG,
         kind: "other",
         refKind: "conversation",
-        refId: CONVERSA_A,
+        refId: CONVERSATION,
         title: TITULO_DO_AVISO_DO_TETO_DE_RESPOSTAS,
       },
     ]);
     expect(c.consultas).toHaveLength(1);
     const { sql, params } = c.consultas[0]!;
     expect(sql).toMatch(/where not exists/);
-    // $8 (casa a ref) e $9 (casa o título) ligados = `kind_ref_e_titulo`.
+
     expect(params.slice(7)).toEqual([true, true]);
     expect(params[4]).toContain(`${TETO_DE_RESPOSTAS_PADRAO} respostas`);
   });
 
-  it("2º veto na mesma conversa não duplica; outra conversa abre o dela", async () => {
-    const c = centralFalsa();
-    await avisar(c.db, CONVERSA_A);
-    await avisar(c.db, CONVERSA_A);
+  it("second veto in the same conversation does not duplicate; another conversation opens its own", async () => {
+    const c = centralFake();
+    await notify(c.db, CONVERSATION);
+    await notify(c.db, CONVERSATION);
     expect(c.abertos).toHaveLength(1);
-    await avisar(c.db, CONVERSA_B);
-    expect(c.abertos.map((a) => a.refId)).toEqual([CONVERSA_A, CONVERSA_B]);
+    await notify(c.db, CONVERSATION_B);
+    expect(c.abertos.map((a) => a.refId)).toEqual([CONVERSATION, CONVERSATION_B]);
   });
 
-  it("banco quebrado não lança — registra e segue", async () => {
-    const c = centralFalsa({ quebrada: true });
-    const log = loggerFalso();
-    await expect(avisar(c.db, CONVERSA_A, log)).resolves.toBeUndefined();
+  it("broken database does not throw; logs and continues", async () => {
+    const c = centralFake({ quebrada: true });
+    const log = loggerFake();
+    await expect(notify(c.db, CONVERSATION, log)).resolves.toBeUndefined();
     expect(log.warn).toHaveBeenCalled();
   });
 });

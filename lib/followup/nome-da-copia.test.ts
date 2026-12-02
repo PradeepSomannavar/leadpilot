@@ -13,15 +13,15 @@ describe("nomeDaCopia", () => {
     );
   });
 
-  it("pula o número já ocupado", () => {
+  it("skips occupied numbers", () => {
     expect(nomeDaCopia("A", ["A (cópia)", "A (cópia 2)", "A (cópia 4)"])).toBe("A (copy 3)");
   });
 
-  it("nunca passa de 80 caracteres, mesmo com original no teto", () => {
-    const longo = "x".repeat(MAX_FOLLOWUP_FLOW_NAME);
-    const nome = nomeDaCopia(longo, []);
-    expect(nome.length).toBeLessThanOrEqual(MAX_FOLLOWUP_FLOW_NAME);
-    expect(nome.endsWith(" (copy)")).toBe(true);
+  it("never exceeds 80 characters even with capped originals", () => {
+    const long = "x".repeat(MAX_FOLLOWUP_FLOW_NAME);
+    const name = nomeDaCopia(long, []);
+    expect(name.length).toBeLessThanOrEqual(MAX_FOLLOWUP_FLOW_NAME);
+    expect(name.endsWith(" (copy)")).toBe(true);
   });
 
   it("a legacy copy name stays in the same lineage", () => {
@@ -33,32 +33,32 @@ describe("nomeDaCopia", () => {
     ).toBe("Carrinho abandonado (copy 2)");
   });
 
-  it("teto configurável: a mesma régua serve o agente, cujo nome vai até 120", () => {
-    const longo = "x".repeat(120);
-    const nome = nomeDaCopia(longo, [], { teto: 120 });
-    expect(nome.length).toBe(120);
-    expect(nome.endsWith(" (copy)")).toBe(true);
-    const segunda = nomeDaCopia(nome, [nome], { teto: 120 });
-    expect(segunda.length).toBe(120);
-    expect(segunda.endsWith(" (copy 2)")).toBe(true);
+  it("configurable cap also supports 120-character agent names", () => {
+    const longLocal = "x".repeat(120);
+    const nameLocal = nomeDaCopia(longLocal, [], { teto: 120 });
+    expect(nameLocal.length).toBe(120);
+    expect(nameLocal.endsWith(" (copy)")).toBe(true);
+    const second = nomeDaCopia(nameLocal, [nameLocal], { teto: 120 });
+    expect(second.length).toBe(120);
+    expect(second.endsWith(" (copy 2)")).toBe(true);
   });
 
-  it("o corte no teto não parte um emoji ao meio", () => {
-    // 111 + o emoji (2 unidades UTF-16) + " (cópia)" (8) = 121 > 120: o corte cai
-    // no meio do emoji. Meia letra é JSON que o Postgres recusa no INSERT.
-    const nome = nomeDaCopia("a".repeat(111) + "😀", [], { teto: 120 });
-    expect(nome).toBe("a".repeat(111) + "😀 (copy)");
+  it("truncation never splits emoji", () => {
+
+
+    const nameLocal2 = nomeDaCopia("a".repeat(111) + "😀", [], { teto: 120 });
+    expect(nameLocal2).toBe("a".repeat(111) + "😀 (copy)");
   });
 
   it("an empty original flow gets the default copy name", () => {
     expect(nomeDaCopia("   ", [])).toBe("Flow (copy)");
   });
 
-  it("cópia numerada de nome longo também cabe na coluna", () => {
-    const longo = "y".repeat(MAX_FOLLOWUP_FLOW_NAME);
-    const primeira = nomeDaCopia(longo, []);
-    const segunda = nomeDaCopia(longo, [primeira]);
-    expect(segunda.length).toBeLessThanOrEqual(MAX_FOLLOWUP_FLOW_NAME);
-    expect(segunda).not.toBe(primeira);
+  it("numbered copies of long names still fit columns", () => {
+    const longLocal2 = "y".repeat(MAX_FOLLOWUP_FLOW_NAME);
+    const first = nomeDaCopia(longLocal2, []);
+    const secondLocal = nomeDaCopia(longLocal2, [first]);
+    expect(secondLocal.length).toBeLessThanOrEqual(MAX_FOLLOWUP_FLOW_NAME);
+    expect(secondLocal).not.toBe(first);
   });
 });

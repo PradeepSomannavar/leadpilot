@@ -1,13 +1,13 @@
-# O teto de orçamento que vincula
+# The budget ceiling that binds
 
-> Plano de implementação. **Nada aqui foi implementado nem commitado.**
+> Implementation plan. **Nothing here has been implemented or committed.**
 
-## RÉGUA DA MEDIÇÃO (leia antes de qualquer número)
+## MEASUREMENT RULER (read before any number)
 
 Worktree `/Users/rafaelmelgaco/DeskcommCRM-marca`, branch `fix/auth-getuser-erro-mudo`
-(**não `main`**), working tree limpo, **HEAD `760b3d17`** — não `fe323354` como diz o
-briefing, nem `bcf5875c` como diziam os desenhos. A árvore avançou 2 commits durante a
-fase de desenho. Medi o delta:
+(**not `main`**), working tree clean, **HEAD `760b3d17`** — not `fe323354` as the
+briefing, nor `bcf5875c` as the drawings said. The tree advanced 2 commits during the
+design phase. Measure the delta:
 
 ```console
 $ git diff --name-only fe323354..HEAD
@@ -20,95 +20,95 @@ $ git diff --name-only fe323354..HEAD -- app/api/v1/ai/budget lib/ai/budget \
 (vazio)
 ```
 
-**Nenhum arquivo de orçamento mudou.** Todo `arquivo:linha` deste plano foi lido em
-`760b3d17` e vale igualmente nos SHAs citados pelos mapeamentos.
+**No budget files have changed.** All `arquivo:linha` of this plan has been read in
+`760b3d17` and is equally valid in the SHAs mentioned by the mappings.
 
-**NADA foi executado**: zero query, zero teste, zero typecheck. Docker não sobe nesta
-máquina (disco da VM corrompido — instrução do briefing é não consertar). Toda afirmação
-sobre runtime é inferência a partir do código lido, e está marcada como tal. O que só se
-prova com banco/CI está isolado na seção 7.
+**NOTHING was executed**: zero query, zero test, zero typecheck. Docker don't get on this one
+machine (VM disk corrupted — briefing instruction is not to fix it). Every statement
+about runtime is inference from the code read, and is marked as such. What only if
+test with bench/CI is isolated in section 7.
 
 ---
 
-## 1. A DECISÃO CENTRAL, EM UMA FRASE
+## 1. THE CENTRAL DECISION, IN ONE SENTENCE
 
-**O teto passa a morar só em `ai_budgets` e o `assertBudget` passa a lê-lo — mas atrás de
-uma coluna nova `enforcement_mode` cujo default é `'off'`, e a migration não reescreve
-uma única linha de `monthly_limit_cents`.**
+**The ceiling starts to live only in `ai_budgets` and `assertBudget` starts to read it — but behind
+a new column `enforcement_mode` whose default is `'off'`, and the migration does not rewrite
+a single line of `monthly_limit_cents`.**
 
-### Por que isso não estrangula ninguém — e por que a pergunta difícil do briefing dissolve
+### Why this doesn't strangle anyone — and why the hard briefing question dissolves
 
-O briefing pergunta: *"e quem já preencheu um teto na tela deliberadamente?"* — porque o
-`DEFAULT 5000` (`supabase/baseline.sql:1053`) torna "escolhi R$ 50" indistinguível de
-"nunca abri a tela", e os dois backfills do apêndice (`:8653-8662` e `:10304-10318`)
-criam linha para **toda** organização em todo `install.sh` e todo `update.sh`.
+The briefing asks: *"and who has ever deliberately filled in a ceiling on the screen?"* — because the
+`DEFAULT 5000` (`supabase/baseline.sql:1053`) makes "I chose R$50" indistinguishable from
+"never opened the screen", and the two appendix backfills (`:8653-8662` and `:10304-10318`)
+create line for **every** organization in every `install.sh` and every `update.sh`.
 
-Os três desenhos tentaram *adivinhar* a intenção a partir do dado que existe — coluna
-`limit_set_at`, coluna nullable, mapear `5000 → NULL`. Todos gastam uma reescrita de dados
-para inferir um fato que ninguém gravou. **A pergunta não precisa ser respondida.**
+The three drawings tried to *guess* the intention from the data that exists — column
+`limit_set_at`, nullable column, map `5000 → NULL`. All spend a data rewrite
+to infer a fact that no one recorded. **The question does not need to be answered.**
 
-O valor herdado continua exatamente onde está, intocado, e simplesmente **não vale nada
-até alguém mudar o modo**. `enforcement_mode` não é um proxy de intenção: é a intenção,
-declarada por um admin, num controle que só existe para isso, com auditoria e carência.
-Não há dado antigo que possa satisfazer a condição, porque a coluna nasce `'off'` por
-`ALTER` — sem `UPDATE`, sem heurística, sem backfill.
+The inherited value remains exactly where it is, untouched, and is simply worthless
+until someone changes the mode**. `enforcement_mode` is not an intent proxy: it is the intent,
+declared by an admin, in a control that only exists for that, with audit and grace period.
+There is no old data that can satisfy the condition, because the column is born `'off'` by
+`ALTER` — no `UPDATE`, no heuristics, no backfill.
 
-**Consequência que eu quero explícita, porque é a manchete que os desenhos anteriores
-erraram:** não é verdade que "zero organizações passam a poder bloquear". Um bloco nomeado
-da migration arma `'bloquear'` para as orgs que **já são bloqueadas hoje** por
-`organizations.settings.llm.monthly_budget_cents` — direção B→A, preservação de
-comportamento, nunca criação. A afirmação exata e conferível é: **nenhuma organização ganha
-uma capacidade de bloqueio que ela já não tivesse**, e o único bloco que escreve
-`'bloquear'` é rotulado, escopado e vigiado por um teste de artefato com controle negativo
+**Consequence that I want explicit, because it is the headline that the previous drawings
+erraram:** it is not true that "zero organizations can now block". A named block
+migration weapons `'bloquear'` for orgs that **are already blocked today** by
+`organizations.settings.llm.monthly_budget_cents` — B→A direction, preservation of
+behavior, never creation. The exact and verifiable statement is: **no organization wins
+a blocking capacity that it did not already have**, and the only block that writes
+`'bloquear'` is labeled, scoped, and surveilled by a negative-controlled artifact test
 (`tests/unit/migracao-nao-arma-ninguem.test.ts`).
 
-### As seis condições conjuntivas do bloqueio
+### The six conjunctive conditions of blocking
 
-| # | Condição | Como nasce | Algum dado de hoje satisfaz? |
+| # | Condition | How it is born | Does any data from today satisfy you? |
 |---|---|---|---|
-| 1 | `enforcement_mode = 'bloquear'` | só `PATCH /api/v1/ai/budget`, admin, auditado, escada obrigatória | **Não** — a coluna não existe; nasce `'off'` por `ALTER ... DEFAULT` |
-| 2 | `enforcement_effective_at <= now()` | gravado `now()+72h` ao armar | **Não** — nasce `null`, e `null <= now()` é `null`, nunca verdadeiro |
-| 3 | `monthly_limit_cents >= 100` (US$ 1,00) | valor da tela | Sim (o `DEFAULT 5000` satisfaz) — irrelevante sozinho |
-| 4 | chave `AI_BUDGET_ENFORCEMENT` não afrouxa | default `on` | Sim — e a chave **só sabe afrouxar** |
-| 5 | `purpose` fora da lista de isentos | depende da chamada | Sim, para turnos normais |
-| 6 | já houve `budget_warning` **neste mês** | só o próprio gate, na passada anterior | **Não** no primeiro cruzamento |
+| 1 | `enforcement_mode = 'bloquear'` | only `PATCH /api/v1/ai/budget`, admin, audited, ladder required | **No** — the column does not exist; `'off'` is born by `ALTER ... DEFAULT` |
+| 2 | `enforcement_effective_at <= now()` | recorded `now()+72h` when arming | **No** — `null` is born, and `null <= now()` is `null`, never true |
+| 3 | `monthly_limit_cents >= 100` ($1.00) | screen value | Yes (`DEFAULT 5000` satisfies) — irrelevant alone |
+| 4 | key `AI_BUDGET_ENFORCEMENT` does not loosen | default `on` | Yes — and the key **only knows how to loosen** |
+| 5 | `purpose` off the exempt list | depends on the call | Yes, for normal shifts |
+| 6 | there has already been `budget_warning` **this month** | just the gate itself, in the previous pass | **No** at the first intersection |
 
-As condições **1 e 2 são inalcançáveis por qualquer caminho de dados existente**, e a 6
-torna impossível o cenário "calou sem nunca ter avisado" mesmo no salto 79% → 101% entre
+Conditions **1 and 2 are unreachable by any existing data path**, and condition 6
+makes the "silent without ever warning" scenario impossible even in the 79% → 101% jump between
 duas chamadas.
 
-### Direção: por que B→A e não A→B
+### Direction: why B→A and not A→B
 
-`organizations.settings.llm.monthly_budget_cents` é um escalar num jsonb livre, lido por um
-Zod com `.catch()` em **dois** níveis (`lib/agent-engine/edge/llm/credentials.ts:102` e
-`:105-111`): valor com forma errada vira `null`, e `null` é ilimitado
-(`run-model-call.ts:117-119`). O campo que hoje protege **falha aberto por construção**, é
-jsonb lock-in (anti-pattern 6), e mora num objeto que já tem **cinco** donos fazendo
+`organizations.settings.llm.monthly_budget_cents` is a scalar in a free jsonb, read by a
+Zod with `.catch()` on **two** levels (`lib/agent-engine/edge/llm/credentials.ts:102` and
+`:105-111`): wrongly shaped value becomes `null`, and `null` is unlimited
+(`run-model-call.ts:117-119`). The field that today protects **fails open due to construction**, is
+jsonb lock-in (anti-pattern 6), and lives in an object that already has **five** owners doing
 read-modify-write (`app/actions/settings/updateTenant.ts`, `app/api/v1/settings/routing/route.ts`,
 `app/api/v1/metrics/atrito/route.ts`, `app/actions/auth/politicaDeMfa.ts`,
-`scripts/bootstrap-owner.ts`) — o padrão cuja perda a migration 0157 mediu e curou com
-`fn_definir_marca_da_organizacao`. Escrever o teto lá seria criar o sexto, ou pagar por
-mais uma `security definer` de escrita cross-tenant.
+`scripts/bootstrap-owner.ts`) — the pattern whose loss migration 0157 measured and cured with
+`fn_definir_marca_da_organizacao`. Writing the ceiling there would be creating the sixth, or paying for
+yet another `security definer` of cross-tenant writing.
 
-`ai_budgets` não tem nenhum desses defeitos: tem tela, tem par RLS SELECT/WRITE com
+`ai_budgets` does not have any of these defects: it has a screen, it has an RLS SELECT/WRITE pair with
 `fn_role_at_least(organization_id,'admin')` desde a 0150 (`baseline.sql:11408-11424`), e
-tem os campos-irmãos que um `number|null` não teria onde guardar.
+it has sister fields that an `number|null` would have no place to store.
 
-**Custo em caminho quente: negativo.** `resolveOrgLlmConfig` já faz
+**Cost on hot path: negative.** `resolveOrgLlmConfig` already done
 `select settings->'llm' from organizations where id = $1` (`credentials.ts:135-138`); vira
-um `left join` na PK de uma tabela de uma linha por org — mesmo round-trip. E como o modo é
-`'off'` para 100% das orgs no dia 1, o gate retorna **antes** da query de gasto: menos
-trabalho que hoje.
+a `left join` in the PK of a one-row table per org — same round-trip. And how is the way
+`'off'` for 100% of orgs on day 1, the gate returns **before** the spend query: less
+work than today.
 
 ---
 
-## 2. ARQUIVO POR ARQUIVO
+## 2. FILE BY FILE
 
-### 2.1 `lib/agent-engine/edge/llm/orcamento.ts` — **NOVO**, o coração
+### 2.1 `lib/agent-engine/edge/llm/orcamento.ts` — **NEW**, the heart
 
-Duas exportações, ambas **testáveis sem banco**:
+Two exports, both **testable without bank**:
 
-**(a) `decidirOrcamento(entrada): Veredito` — função PURA, zero I/O.**
+**(a) `decidirOrcamento(entrada): Veredito` — PURE function, zero I/O.**
 
 ```ts
 export const PISO_DE_TETO_CENTS = 100;               // US$ 1,00/mês
@@ -134,57 +134,57 @@ export type Veredito =
   | { acao: 'bloquear'; porque: 'teto_atingido' };
 ```
 
-`porque` é **enum, não string livre** — é o que o log e o teste comparam.
+`porque` is **enum, not free string** — that's what the log and test compare.
 
-Sete recusas embutidas, cada uma matando um caminho de estrangulamento medido:
+Seven built-in refusals, each killing a measured choke path:
 
-1. `modo === 'off'` → `seguir`. É o retorno mais cedo, **antes de qualquer query**.
-2. `chave === 'off'` → `seguir`; `chave === 'avisar'` rebaixa `bloquear` para `avisar`.
-3. `PURPOSES_ISENTOS.includes(purpose)` → `seguir`. Bloquear `connection_test` tira o único
-   diagnóstico de quem está no escuro; bloquear guardrail transformaria estouro de orçamento
-   em possível **desligamento de proteção** (**NÃO MEDIDO** se algum chamador trata a
-   exceção do guardrail como "sem veto" — a isenção mata a pergunta em vez de deixá-la
-   aberta). O custo deles **continua somando** no teto: excluí-los da soma faria o número
+1. `modo === 'off'` → `seguir`. It is the earliest return, **before any query**.
+2. `chave === 'off'` → `seguir`; `chave === 'avisar'` demotes `bloquear` to `avisar`.
+3. `PURPOSES_ISENTOS.includes(purpose)` → `seguir`. Blocking `connection_test` takes away the only
+diagnosis of those who are in the dark; blocking the guardrail would result in a budget overrun
+possible **protective shutdown** (**NOT MEASURED** if any caller handles the
+guardrail exception as "no veto" — the exemption kills the question rather than leaving it
+open). Their cost **keeps adding up** to the ceiling: excluding them from the sum would make the number
    mentir.
-4. `tetoCents <= 0` → `seguir`, **sempre**. Hoje `0` significa "sem limite" na tela
-   (`components/ai/BudgetCard.tsx:192`) e "bloqueia tudo" no enforcement (o teste é
-   `spent < 0`, sempre falso — `run-model-call.ts:127`; é exatamente assim que
-   `scripts/smoke-llm.ts:168-182` prova o bloqueio). A inversão perfeita — quem recusou o
-   orçamento de propósito levando o corte mais duro — morre por construção, com caso de
-   teste nomeado.
-5. `tetoCents < PISO_DE_TETO_CENTS` → `seguir`, e o chamador abre aviso dizendo que o teto é
-   baixo demais para ser honrado. Um teto sub-dólar/mês não é orçamento de um agente de
-   WhatsApp; é erro de unidade.
-6. `efetivoEm === null || agora < efetivoEm` → no máximo `avisar_e_seguir`. É a carência.
-7. `!avisadoNesteMes` → `avisar_e_seguir`, mesmo com gasto acima do teto. **Ninguém é
-   bloqueado sem ter sido avisado.** Custo: no máximo uma chamada além do teto.
+4. `tetoCents <= 0` → `seguir`, **always**. Today `0` means "no limit" on the screen
+(`components/ai/BudgetCard.tsx:192`) and "blocks everything" in enforcement (the test is
+`spent < 0`, always false — `run-model-call.ts:127`; this is exactly how
+`scripts/smoke-llm.ts:168-182` proves blocking). The perfect inversion - whoever refused the
+budget on purpose taking the hardest cut — dies by construction, with a case of
+named test.
+5. `tetoCents < PISO_DE_TETO_CENTS` → `seguir`, and the caller opens notice saying that the ceiling is
+too low to be honored. A sub-dollar/month ceiling is not a broker's budget.
+WhatsApp; It's a unit error.
+6. `efetivoEm === null || agora < efetivoEm` → at most `avisar_e_seguir`. It's the lack.
+7. `!avisadoNesteMes` → `avisar_e_seguir`, even with expenses above the ceiling. **No one is
+blocked without being notified.** Cost: maximum of one call in addition to the ceiling.
 
-Só depois: `gastoCents >= tetoCents` → `bloquear`. Entre `teto*limiar/100` e `teto` →
-`avisar_e_seguir` com `porque: 'limiar'`.
+Only then: `gastoCents >= tetoCents` → `bloquear`. Between `teto*limiar/100` and `teto` →
+`avisar_e_seguir` with `porque: 'limiar'`.
 
 **(b) `normalizarChaveDeOrcamento(v: string | undefined): 'on' | 'avisar' | 'off'` — pura.**
 
 `off|false|0|no|nao|não|disabled` (case-insensitive, trim) → `'off'`; `avisar|warn` →
-`'avisar'`; **qualquer outra coisa, inclusive vazio e lixo → `'on'`**.
+`'avisar'`; **anything else, including emptiness and trash → `'on'`**.
 
-Isto existe porque `lib/env.ts:204-224` faz `safeParse` e **lança** quando o schema recusa
-(`:222`). Um `z.enum` para o kill switch transformaria a alavanca de emergência em um
-derrubador do app inteiro no dia em que o operador escrevesse `false` — o idioma dos
-vizinho `AGENT_DISPATCH_CONSUMER` (`:104`). (O outro exemplo citado aqui era
-`EVENT_LOG_WORKER_ENABLED`, removido em 2026-08-25 por nunca ter tido leitor.) O
-precedente correto no mesmo arquivo é `APP_ACCENT_HEX: z.string().optional().default("")`
-(`:201`): string crua no env, normalização no código. E aceitar as grafias falsas comuns
-como `off` é dar ao operador de VPS às 2h da manhã o que ele quis dizer.
+This exists because `lib/env.ts:204-224` does `safeParse` and **throws** when the schema refuses
+(`:222`). A `z.enum` for the kill switch would turn the emergency lever into a
+down the entire app on the day the operator wrote `false` — the language of
+neighbor `AGENT_DISPATCH_CONSUMER` (`:104`). (The other example cited here was
+`EVENT_LOG_WORKER_ENABLED`, removed on 2026-08-25 for never having had a reader.)
+correct precedent in the same file is `APP_ACCENT_HEX: z.string().optional().default("")`
+(`:201`): raw string in env, normalization in code. And accept the common false spellings
+like `off` is giving the VPS operator at 2am what he meant.
 
-**(c) `SQL_ORCAMENTO: string` — o statement único, exportado como constante.**
+**(c) `SQL_ORCAMENTO: string` — the single statement, exported as a constant.**
 
-Ser constante exportada é o que permite ao invariante executar **o SQL de verdade** contra
-um Postgres real, em vez de reimplementá-lo — reimplementar mediria a minha cópia, e a
-cópia continuaria certa com o original sabotado (mesma técnica de
-`tests/invariants/orcamento-apos-backfill.test.ts`, que extrai o bloco do baseline por
-rótulo).
+Being an exported constant is what allows the invariant to execute **real SQL** against
+a real Postgres, rather than reimplementing it — reimplementing would measure my copy, and the
+copy would still be correct with the sabotaged original (same technique of
+`tests/invariants/orcamento-apos-backfill.test.ts`, which extracts the block from the baseline by
+label).
 
-O statement, em uma ida ao banco:
+The statement, on a trip to the bank:
 
 ```sql
 with orc as (
@@ -242,14 +242,14 @@ select (select teto from orc)        as teto,
        (select ja from avisado_antes) as avisado_antes;
 ```
 
-Sem linha em `ai_budgets` (acontece: **nenhum trigger de `organizations` semeia a tabela** —
-os produtores são o gatilho de `llm_calls`, os dois backfills e o PATCH), `orc` é vazia,
-`modo` volta `null`, e o normalizador do TypeScript resolve para `'off'`. **Nulo é sempre a
-resposta mais frouxa.**
+No row in `ai_budgets` (happens: **no trigger from `organizations` seeds the table** —
+the producers are the `llm_calls` trigger, the two backfills and the PATCH), `orc` is empty,
+`modo` returns `null`, and the TypeScript normalizer resolves to `'off'`. **Null is always the
+looser response.**
 
 ### 2.2 `lib/agent-engine/edge/llm/credentials.ts`
 
-A query de `:135-138` vira:
+`:135-138`'s query becomes:
 
 ```sql
 select o.settings->'llm'            as llm,
@@ -262,60 +262,60 @@ select o.settings->'llm'            as llm,
  where o.id = $1
 ```
 
-`left join`, não `join`. `OrgLlmConfig.monthlyBudgetCents` (`:91`, `:199`) **sai**; entra
-`orcamento: { modo, tetoCents, efetivoEm, limiarPct }` e `orcamentoIndisponivel: boolean`.
-O campo `monthly_budget_cents` sai do `llmSettingsSchema` (`:102`) e do `.catch()` de objeto
-(`:110`); os demais `.catch()` **ficam** (são a defesa certa para jsonb livre).
+`left join`, not `join`. `OrgLlmConfig.monthlyBudgetCents` (`:91`, `:199`) **exit**; enter
+`orcamento: { modo, tetoCents, efetivoEm, limiarPct }` and `orcamentoIndisponivel: boolean`.
+The `monthly_budget_cents` field comes from the `llmSettingsSchema` (`:102`) and the `.catch()` object
+(`:110`); the rest `.catch()` **stay** (they are the right defense for free jsonb).
 
-**O RESOLVEDOR NUNCA LANÇA POR SCHEMA DESATUALIZADO.** A query joinada roda dentro de
-`try/catch`; em **qualquer** erro (o caso concreto é `42703` — coluna inexistente), ele cai
-para a query legada (`select settings->'llm' ...`), devolve `modo: 'off'` e
-`orcamentoIndisponivel: true`. Uma query no caminho feliz; duas só no caminho quebrado.
+**THE RESOLVER NEVER LAUNCHES DUE TO AN OUTDATED SCHEMA.** The joined query runs within
+`try/catch`; in **any** error (the specific case is `42703` — non-existent column), it drops
+for the legacy query (`select settings->'llm' ...`), returns `modo: 'off'` and
+`orcamentoIndisponivel: true`. A query on the happy path; two only on the broken path.
 
-Isto não é paranoia: `hostgator-setup-kit/update.sh:137-138` aplica o baseline com
-`|| true` (**sem `ON_ERROR_STOP`**) e o `dc up -d` acontece depois, em `:225`. Um apêndice
-parcialmente aplicado deixa a imagem nova consultando uma coluna que não existe, e um throw
-ali derruba **toda** chamada de LLM de **toda** org — pior que o estrangulamento que este
-trabalho existe para evitar. É a mesma lei que o CLAUDE.md já escreve para a marca
-("Resolvedor NUNCA lança"), aplicada onde ela também vale. E falha **aberto na ação, aberto
-na informação**: `run-model-call` loga um `warn` nomeando a causa, nunca a frase
+This is not paranoia: `hostgator-setup-kit/update.sh:137-138` applies the baseline with
+`|| true` (**without `ON_ERROR_STOP`**) and `dc up -d` happens later, at `:225`. An appendix
+partially applied leaves the new image consulting a column that does not exist, and a throw
+there it takes down **every** LLM call from **every** org — worse than the strangulation this
+work exists to avoid. It's the same law that CLAUDE.md already writes for the brand
+("Resolver NEVER launches"), applied where it also applies. And fails **open in action, open
+in the information**: `run-model-call` logs a `warn` naming the cause, never the phrase
 tranquilizadora.
 
 ### 2.3 `lib/agent-engine/edge/llm/run-model-call.ts`
 
-`assertBudget` (`:116-142`) vira `aplicarOrcamento(db, orgId, config.orcamento, purpose, chave)`:
+`assertBudget` (`:116-142`) becomes `aplicarOrcamento(db, orgId, config.orcamento, purpose, chave)`:
 
-- `modo === 'off'` ou `chave === 'off'` → **retorna antes de qualquer query**. Para 100% das
-  orgs no dia 1, o caminho de orçamento faz estritamente menos trabalho que hoje.
-- Senão, executa `SQL_ORCAMENTO` **uma vez**, monta `EntradaDeOrcamento`, chama
-  `decidirOrcamento`, executa o veredito.
-- `'avisar_e_seguir'` → o próprio statement já inseriu o `budget_warning`; loga
+- `modo === 'off'` or `chave === 'off'` → **returns before any query**. For 100% of
+orgs on day 1, the budget path does strictly less work than today.
+- Otherwise, run `SQL_ORCAMENTO` **once**, mount `EntradaDeOrcamento`, call
+`decidirOrcamento`, execute the verdict.
+- `'avisar_e_seguir'` → the statement itself has already inserted `budget_warning`; log
   `deps.log?.warn` e segue.
-- `'bloquear'` → insere `budget_exceeded` **com `ref_kind = 'ai_budget'` e `ref_id = orgId`**
-  (hoje o insert de `:130-140` não grava ref nenhum, e é por isso que nenhum auto-resolvedor
-  o alcança), registra a recusa em `llm_calls` via `registrarFalha`, loga, e lança.
+- `'bloquear'` → inserts `budget_exceeded` **with `ref_kind = 'ai_budget'` and `ref_id = orgId`**
+(today the insertion of `:130-140` does not record any ref, which is why no auto-resolver
+reaches it), logs the refusal to `llm_calls` via `registrarFalha`, logs in, and launches.
 
-Três consertos que vêm junto porque são o mesmo defeito:
+Three fixes that come together because they are the same defect:
 
-**(a) A recusa passa a virar linha em `llm_calls`.** Hoje o `throw` de `:141` cai **fora**
-do `try` que chama `registrarFalha` (`:216-268`). A tela `/app/ai/runs` — criada exatamente
-porque *"llm_calls só registrava sucesso — a tabela ficava vazia exatamente no caso que
-precisava de explicação"* (`app/app/ai/runs/page.tsx:14-17`, e o comentário verbatim em
-`run-model-call.ts:237-244`) — nunca mostra o único caso em que o agente para de propósito.
-É o irmão que não foi replantado quando a 0128 consertou a classe.
+**(a) The refusal becomes a line in `llm_calls`.** Today the `throw` of `:141` falls **out**
+from `try` who calls `registrarFalha` (`:216-268`). The `/app/ai/runs` screen — created exactly
+because *"llm_calls only recorded success — the table was empty exactly in the case that
+needed explanation"* (`app/app/ai/runs/page.tsx:14-17`, and the verbatim comment in
+`run-model-call.ts:237-244`) — never shows the only case where the agent stops on purpose.
+It's the brother that wasn't replanted when 0128 fixed the class.
 
-**(b) O corpo do aviso para de mandar o usuário a lugar nenhum.** Hoje ele diz, literalmente,
+**(b) The body of the warning stops sending the user nowhere.** Today it literally says,
 *"o teto configurado em organizations.settings.llm.monthly_budget_cents; aumente o teto ou
-aguarde a virada do mês"* (`:134`), renderizado **cru** para um leigo na Central
-(`app/app/ai/inbox/_components/AgentInboxList.tsx:96`) — um caminho de coluna jsonb como
-instrução, mandando aumentar um teto na única tela que edita **outro** campo. Novo corpo:
-os números (gasto, teto, %), o que parou, o que **não** parou (a conversa foi para a fila
-humana — ver 2.9), e o nome da tela.
+wait for the turn of the month"* (`:134`), rendered **raw** for a layman in Central
+(`app/app/ai/inbox/_components/AgentInboxList.tsx:96`) — a jsonb column path like
+instruction, ordering a ceiling to be increased on the only screen that edits **another** field. New body:
+the numbers (spending, ceiling, %), what stopped, what **didn't** stop (the conversation went to the queue
+human — see 2.9), and the name of the screen.
 
-**(c) O título também.** O juiz mediu que `AgentInboxList.tsx:91` renderiza `item.title` em
-negrito — é onde o olho cai. O título atual é *"Orçamento mensal de LLM esgotado — agente
-pausado para esta org"* (`:133`): "LLM" e "org" são jargão. Vira *"O limite de gasto com IA
-foi atingido"*.
+**(c) The title too.** The judge measured that `AgentInboxList.tsx:91` renders `item.title` in
+bold — that's where the eye falls. The current title is *"LLM Monthly Budget Exhausted — Agent
+paused for this org"* (`:133`): "LLM" and "org" are jargon. Turn *"The AI spending limit
+was hit"*.
 
 `LlmBudgetExceededError` (`:40-45`) ganha `readonly terminal = true`.
 
@@ -325,132 +325,132 @@ foi atingido"*.
 AI_BUDGET_ENFORCEMENT: z.string().optional().default("on"),
 ```
 
-**String crua, jamais `z.enum`** — ver 2.1(b). A normalização é
-`normalizarChaveDeOrcamento`. `on` **não liga nada**: com `enforcement_mode = 'off'` em toda
-org, `on` significa apenas *"respeite o que cada organização escolheu"*. A chave só sabe
-afrouxar (`avisar` rebaixa qualquer `bloquear`; `off` cala tudo), e é essa monotonicidade
-que a torna um kill switch de verdade — o operador põe `off`, reinicia, e a IA volta, sem
-`psql`, sem saber SQL. `.env` antigo sem a variável cai no default (doutrina de packaging:
-variável nova tem default que não quebra `.env` antigo). DoD 9.
+**Raw string, never `z.enum`** — see 2.1(b). Normalization is
+`normalizarChaveDeOrcamento`. `on` **doesn't care at all**: with `enforcement_mode = 'off'` everywhere
+org, `on` just means *"respect what each organization chose"*. The key only knows
+loosening (`avisar` demotes any `bloquear`; `off` shuts everything up), and it is this monotonicity
+which makes it a real kill switch — the operator puts `off`, restarts, and the AI comes back, without
+`psql`, without knowing SQL. `.env` old one without the variable falls into default (packaging doctrine:
+new variable has a default that does not break the old `.env`). DoD 9.
 
 ### 2.5 `app/api/v1/ai/budget/route.ts`
 
-Seis mudanças. Todas neste arquivo, que a mudança já obriga a tocar.
+Six changes. All of them in this file, which the change already forces you to play.
 
-1. **`enforcement_mode` no Zod**, com a escada validada **no servidor**:
+1. **`enforcement_mode` on Zod**, with the ladder validated **on the server**:
    `off→avisar` livre; `avisar→bloquear` grava `enforcement_effective_at = now()+72h`, ou
-   `now()` se vier `confirmar_imediato: true`; **`off→bloquear` é 422** — a fase de aviso não
-   é pulável por chamada direta de API. Afrouxar (`→off`, `bloquear→avisar`) é sempre livre.
+`now()` if `confirmar_imediato: true` comes; **`off→bloquear` is 422** — the warning phase is not
+is skippable by direct API call. Loosening (`→off`, `bloquear→avisar`) is always free.
 2. **Armar `bloquear` exige `monthly_limit_cents >= 100`** — resolvido sobre o estado
-   PÓS-escrita (`tetoDepois = patch ?? atual`), 422 nomeando o piso. É o "armado sem valor
-   útil" tentando renascer pela porta da frente; o CHECK do banco é o backstop, não a régua.
-3. **`alarm_threshold_pct` aperta de `min(1).max(100)` (`:23`) para `min(50).max(99)`**,
+POST-writing (`tetoDepois = patch ?? atual`), 422 naming the floor. It's the "worthless armed
+useful" trying to be reborn through the front door; the bank's CHECK is the backstop, not the ruler.
+3. **`alarm_threshold_pct` presses from `min(1).max(100)` (`:23`) to `min(50).max(99)`**,
    casando o CHECK `ai_budgets_alarm_threshold_pct_check` (`baseline.sql:1063`, medido:
-   `>= 50 AND <= 99`). Hoje 30 ou 100 passam no Zod, batem no 23514, caem no `updErr`
-   genérico e o usuário recebe `"Erro ao atualizar orçamento."` 500 (`:95-97`) sem saber qual
-   campo ofendeu — e o rollback otimista de `hooks/ai/useAiBudget.ts:65-70` desfaz a mudança
-   na tela, então parece que o app engoliu o clique. **Não relaxo o CHECK**: a régua mais
-   estrita é a certa; a errada é a visível.
-4. **AUDITORIA.** Hoje `grep -c "lib/audit" app/api/v1/ai/budget/route.ts` = **0**, e os 217
-   códigos de `lib/audit/actions.ts` não têm nenhum de orçamento. É violação direta da
-   doutrina (*"toda mutação POST/PATCH/DELETE bem-sucedida → 1 entrada em `api_audit_log`"*)
-   e do DoD 5, num endpoint que mexe em dinheiro, que o PRD já lista como auditado
-   (`docs/prd/05-prd-ai-rag-handoff.md:176`). Três ações, fire-and-forget, com before/after.
-   **Efeito colateral que fecha a porta para sempre:** a partir daqui *"este teto foi
-   escolhido por um humano?"* é uma query em `api_audit_log`, e nenhuma sessão futura precisa
+`>= 50 AND <= 99`). Today 30 or 100 pass through Zod, hit 23514, fall into `updErr`
+generic and the user receives `"Erro ao atualizar orçamento."` 500 (`:95-97`) without knowing which
+field offended — and `hooks/ai/useAiBudget.ts:65-70`'s optimistic rollback undoes the change
+on the screen, so it looks like the app swallowed the click. **I don't relax CHECK**: the most
+strict is right; the wrong one is the visible one.
+4. **AUDIT.** Today `grep -c "lib/audit" app/api/v1/ai/budget/route.ts` = **0**, and the 217
+`lib/audit/actions.ts` codes have no budget. It is a direct violation of
+doctrine (*"every successful POST/PATCH/DELETE mutation → 1 entry in `api_audit_log`"*)
+and DoD 5, on an endpoint that handles money, which the PRD already lists as audited
+(`docs/prd/05-prd-ai-rag-handoff.md:176`). Three actions, fire-and-forget, with before/after.
+**Side effect that closes the door forever:** from here onwards *"this ceiling was
+chosen by a human?"* is a query in `api_audit_log`, and no future session needs
    inventar um `limit_set_at`.
-5. **LAÇO DE RETORNO no afrouxamento.** Quando o PATCH afrouxa (desarma, ou sobe o teto acima
-   do gasto), fecha os itens abertos:
+5. **LOOP BACK on loosening.** When the PATCH loosens (disarms, or raises the ceiling above
+of expenditure), closes open items:
    `update agent_inbox_items set status='resolved' where organization_id=$1 and kind in ('budget_exceeded','budget_warning') and status='open'`.
-   Medido que a transição de fechamento é só `status:'resolved'` — é o que
+Since the closing transition is just `status:'resolved'` — that's what
    `app/api/v1/ai/inbox/[id]/route.ts:48-50` e `lib/agent-engine/health/circuit.ts:331-335`
-   fazem. Assim a retratação tem **dois** produtores: o gate (na chamada seguinte) e o PATCH
-   (imediato). Sem cron.
+they do. So the retraction has **two** producers: the gate (in the next call) and the PATCH
+(immediate). No cron.
 6. Os dois `console.warn` (`:91`, `:103`) viram logger estruturado — anti-pattern nº 14.
 
 ### 2.6 `lib/audit/actions.ts`
 
-Três códigos no bloco `ai.*`: `ai.budget_limit_changed`,
-`ai.budget_enforcement_armed`, `ai.budget_enforcement_disarmed`. Separados de propósito —
-"quem armou a proteção" vira um filtro único e permanente.
+Three codes in the `ai.*` block: `ai.budget_limit_changed`,
+`ai.budget_enforcement_armed`, `ai.budget_enforcement_disarmed`. Separated on purpose —
+"who set up the protection" becomes a unique and permanent filter.
 
 ### 2.7 `lib/ai/budget/check.ts`
 
-- `getBudgetStatus` para de ler `current_month_consumed_cents` e passa a chamar
-  `fn_gasto_de_ia_do_mes` por RPC. **O número exibido passa a ser o número que decide.** Sem
-  isso a pessoa arma a proteção contra uma mentira: o contador materializado deriva — o
+- `getBudgetStatus` stops reading `current_month_consumed_cents` and starts calling
+`fn_gasto_de_ia_do_mes` by RPC. **The number displayed becomes the number that decides.** Without
+This is how a person protects himself against a lie: the materialized counter derives — the
   gatilho `fn_update_budget_consumption` (`baseline.sql:747-761`) soma `NEW.cost_cents`
-  **sem olhar a data** e nunca zera, porque `runBudgetReset` nunca foi agendado; o único
-  recomputo em produção é o apêndice da 0140 (`:10304-10318`), que só roda no
-  `install.sh`/`update.sh`. Numa instalação que não atualiza há três meses, o card compara
-  três meses de gasto contra um teto **mensal**.
-- Degradação declarada: se a RPC falhar (schema antigo), cai para a coluna materializada e
-  loga. É pior número, mas é o de hoje — nunca um erro na tela.
+**without looking at the date** and it never resets, because `runBudgetReset` was never scheduled; the only one
+recomputation in production is the appendix of 0140 (`:10304-10318`), which only runs on
+`install.sh`/`update.sh`. On an installation that hasn't updated in three months, the card compares
+three months of spending against a **monthly** ceiling.
+- Declared degradation: if RPC fails (old schema), drops to materialized column and
+log. It's a worse number, but it's today's — never an error on the screen.
 - `BudgetStatus` ganha `enforcement_mode`, `enforcement_effective_at` e `enforcement_env`
-  (o valor efetivo da chave, para a tela poder dizer que o teto não vale nesta instalação).
-  `is_throttled` e `is_disabled` **saem do tipo**.
-- `isBudgetExhausted` (`:52`) é **APAGADA** — zero chamadores (o único outro hit do grep é
-  uma string dentro de regex em `scripts/qa-wave-11.ts:524`).
-- `DEFAULTS.monthly_limit_cents: 0` **fica**: org sem linha continua caindo em "sem teto".
+(the effective value of the key, so the screen can say that the ceiling is not valid in this installation).
+`is_throttled` and `is_disabled` **exit type**.
+- `isBudgetExhausted` (`:52`) is **DELETED** — zero callers (the only other grep hit is
+a string inside regex in `scripts/qa-wave-11.ts:524`).
+- `DEFAULTS.monthly_limit_cents: 0` **stays**: org without a line keeps falling into "homeless".
 
 ### 2.8 `components/ai/BudgetCard.tsx` e `hooks/ai/useAiBudget.ts`
 
-A peça que hoje mente **por default**, para 100% das instalações.
+The part that today lies **by default**, for 100% of installations.
 
-**(a) O diálogo ganha a intenção como ENTRADA de primeira classe** — não inferida do formato
-do payload. Três opções em radio, na ordem da escada:
+**(a) Dialogue gains intent as first-class INPUT** — not inferred from format
+of the payload. Three radio options, in ladder order:
 
-> ( ) **Só acompanhar** — a IA nunca para por gasto.
-> ( ) **Me avisar** ao passar de `[80]`% de `[US$ 50,00]` — a IA **continua** respondendo.
-> ( ) **Parar a IA** ao chegar em `[US$ 50,00]` — só disponível depois de "Me avisar".
+> ( ) **Just follow along** — the AI never stops at expense.
+> ( ) **Notify me** when going from `[80]`% to `[US$ 50,00]` — the AI **continues** responding.
+> ( ) **Stop AI** when reaching `[US$ 50,00]` — only available after "Let me know".
 
-Isto conserta, de graça, o defeito que medi na especificação da onda 7: a regra "escrever
-`limit_set_at` quando `monthly_limit_cents` vem no payload" é acionada por um `onSubmit` que
-manda os **três** campos incondicionalmente (`:153-158`) — quem abrisse o diálogo só para
-mudar o alerta de 80% para 90% carimbaria "teto deliberado" e receberia o estrangulamento
-por um clique que não fala de teto nenhum. E conserta o defeito que o juiz apontou no
-desenho vencedor: não existe botão "Ligar a proteção" que leve a um modo que não protege —
-cada opção diz o que faz.
+This fixes, for free, the defect I measured in the wave 7 specification: the "write
+`limit_set_at` when `monthly_limit_cents` comes in the payload" is triggered by a `onSubmit` that
+send the **three** fields unconditionally (`:153-158`) — whoever opened the dialogue just to
+changing the alert from 80% to 90% would stamp "deliberate ceiling" and receive throttling
+for a click that doesn't speak of any ceiling. And fix the defect that the judge pointed out in the
+winning design: there is no "Turn on protection" button that leads to a mode that does not protect —
+each option says what it does.
 
-**(b) O sentinela `0` SAI.** A instrução *"0 desativa o orçamento (sem limite, sem alertas)"*
-(`:192`) some; "não quero limite" agora é a primeira opção do radio. Uma representação, um
+**(b) Sentinel `0` EXITS.** Instruction *"0 disables budget (no limit, no alerts)"*
+(`:192`) disappear; "I don't want a limit" is now the first option on the radio. A representation, a
 significado.
 
-**(c) A frase de `:113-119` vira uma por estado, e todas verdadeiras:**
-`off` → "Isto é só acompanhamento. A IA não vai parar sozinha por gasto.";
-`avisar` → "Avisamos ao passar de {N}%. A IA **não** para.";
-`bloquear` pendente → "A proteção começa a valer em {data}. Até lá, só avisamos.";
-`bloquear` ativo → "A IA para de responder ao chegar em {teto}. **Quando isso acontecer, as
-conversas em andamento vão para a fila de atendimento humano.**" — a segunda frase é o custo
-real, dito no momento da decisão, e é o que o desenho vencedor não dizia.
+**(c) The sentence from `:113-119` becomes one per state, and all of them are true:**
+`off` → "This is just monitoring. The AI will not stop on its own because of expense.";
+`avisar` → "We warn you when you exceed {N}%. The AI **doesn't** stop.";
+`bloquear` pending → "Protection starts to take effect on {date}. Until then, we'll just let you know.";
+`bloquear` active → "The AI stops responding when it reaches {ceiling}. **When this happens, the
+ongoing conversations go to the human service queue.**" — the second sentence is the cost
+real, said at the time of the decision, and that is what the winning drawing did not say.
 
-**(d) Kill switch != `on`** → faixa dizendo que a proteção está desligada **nesta instalação**
-e que o valor abaixo não vale. Senão é controle decorativo com outro nome.
+**(d) Kill switch != `on`** → banner saying protection is off **in this installation**
+and that the value below is not valid. Otherwise it is decorative control by another name.
 
 **(e) Os badges `Pausado`/`Desabilitado` (`:74-77`) SAEM.** Leem `is_throttled`/`is_disabled`,
-que têm leitor vivo e **nenhum escritor vivo** — hoje mentem numa direção só, e é a pior: o
-card fica em **silêncio** enquanto o gate recusa. O estado passa a vir de um
-`budget_exceeded` aberto, que é o único produtor real.
+who have a living reader and **no living writer** — today they lie in only one direction, and it is the worst: the
+card is **silent** while the gate refuses. The state comes from a
+`budget_exceeded` open, which is the only real producer.
 
-**(f) `action_at_100pct` sai do diálogo (`:209-220`) e a frase que ramifica nele (`:117`)
-morre junto.** Sob um gate que recomputa por mês, "Pausar (reversível mensalmente)" e
-"Desabilitar (requer reativar manualmente)" não têm significado observável distinto — o
-bloqueio já se desfaz sozinho na virada. Dar-lhe efeito exigiria persistir estado em
-`is_disabled`, que é justamente a mina que 2.10 desarma. **A coluna fica** (dois leitores de
-admin); o controle sai; e a remoção vai na nota de release, declarada — não some calada.
+**(f) `action_at_100pct` leaves the dialogue (`:209-220`) and the sentence that branches into it (`:117`)
+dies together.** Under a gate that recomputes per month, "Pause (reversible monthly)" and
+"Disable (requires manual re-enable)" has no distinct observable meaning — the
+The blockage already breaks down on its own at the turn of the year. Giving it effect would require a persistent state of
+`is_disabled`, which is precisely the mine that 2.10 disarms. **The column remains** (two readers
+admin); control goes out; and the removal is stated in the release note — it doesn’t disappear silently.
 
-**(g) `alarm_threshold_pct` FICA, e pela primeira vez tem consumidor vivo**: a CTE `avisa` de
+**(g) `alarm_threshold_pct` STAYS, and for the first time there is a live consumer**: the CTE `avisa` of
 `SQL_ORCAMENTO`. Input vai a `min=50 max=99`.
 
-**(h) Unidade.** `lib/agent-engine/edge/llm/pricing.ts:43-49` calcula em dólares e devolve
-`usd * 100` — `llm_calls.cost_cents` é **centavo de dólar**; a tela formata o mesmo número
-com `Intl.NumberFormat('pt-BR', {currency:'BRL'})` (`:32-39`). O "R$ 50,00" que o dono lê é
-US$ 50,00. **Não converto** (exigiria fonte de câmbio: dependência externa nova, novo modo de
-falha, número que deriva sozinho). O rótulo e o formatador passam a dizer **US$**, com uma
-linha no diálogo explicando que o provedor cobra em dólar. Isto tem que estar no **mesmo**
-release em que o teto ganha dentes: armar bloqueio contra um número lido ~5x errado é
-estrangulamento por outra porta. É mudança de rótulo visível → **grep em `tests/` antes**; eu
-já rodei e está livre:
+**(h) Unit.** `lib/agent-engine/edge/llm/pricing.ts:43-49` calculates in dollars and returns
+`usd * 100` — `llm_calls.cost_cents` is **cent of a dollar**; the screen formats the same number
+with `Intl.NumberFormat('pt-BR', {currency:'BRL'})` (`:32-39`). The "R$ 50.00" that the owner reads is
+US$50.00. **I don't convert** (it would require a source of exchange: new external dependency, new way of
+failure, number that derives alone). The label and formatter now say **US$**, with a
+line in the dialogue explaining that the provider charges in dollars. This has to be in the **same**
+release in which the ceiling grows teeth: setting a block against a number read ~5 times wrong is
+strangulation through another door. Is label change visible → **grep on `tests/` before**; I
+I've already run it and it's free:
 
 ```console
 $ grep -rn "Limite mensal\|Orçamento mensal de IA\|monthly_limit_cents\|Editar limite\|desativa o orçamento" tests/
@@ -458,175 +458,175 @@ $ grep -rn "Limite mensal\|Orçamento mensal de IA\|monthly_limit_cents\|Editar 
 ```
 
 **(i)** `hooks/ai/useAiBudget.ts`: `BudgetPatch` ganha `enforcement_mode` e
-`confirmar_imediato`; o optimistic update de `:47-66` cobre os campos novos.
+`confirmar_imediato`; `:47-66` optimistic update covers the new fields.
 
-### 2.9 `lib/agent-engine/agent/inbound-turn.ts` — **o lead não fica no vácuo**
+### 2.9 `lib/agent-engine/agent/inbound-turn.ts` — **the lead is not left in a vacuum**
 
-Este é o enxerto que nenhum dos três desenhos tinha inteiro, e é o defeito mais grave que a
-lente do cliente apontou: quando o bloqueio dispara, a mensagem do lead no WhatsApp morre —
-o desenho vencedor tornava o job terminal e suprimia o alerta, sem nada que re-enfileirasse;
-o segundo o adiava para o mês seguinte (até 30 dias de silêncio) usando um `deferJob` que
-**não existe** (o primitivo é `rescheduleJob`, `lib/agent-engine/queue/queue.ts:284-301`).
+This is the graft that none of the three designs had in one piece, and it is the most serious defect that the
+customer lens pointed: when the block triggers, the lead's message at WhatsApp dies —
+the winning design made the job terminal and suppressed the alert, with nothing to requeue;
+the second postponed it to the following month (up to 30 days of silence) using an `deferJob` that
+**does not exist** (the primitive is `rescheduleJob`, `lib/agent-engine/queue/queue.ts:284-301`).
 
-A resposta certa já existe no repositório e é feita exatamente para isto:
-`performHumanHandoff` (`lib/agent-engine/agent/human-handoff.ts:153-157`), cujo cabeçalho diz
-que escalação humana é *"EXIGÊNCIA fiscalizada da Meta, não fallback"* (`:2-4`). Ela força
+The right answer already exists in the repository and is made exactly for this:
+`performHumanHandoff` (`lib/agent-engine/agent/human-handoff.ts:153-157`), whose header says
+that human escalation is *"supervised REQUIREMENT of Meta, not fallback"* (`:2-4`). She forces
 `contacts.force_human`, transiciona a conversa `ai_handling → pending` (fila humana), cancela
-os follow-ups pendentes do lead e abre um `agent_inbox_items` kind `handoff` por contato —
-tudo em banco, **sem gastar um único token**.
+the lead's pending follow-ups and opens a `agent_inbox_items` kind `handoff` per contact —
+all in bank, **without spending a single token**.
 
-`inbound-turn.ts` **já importa `performHumanHandoff`** (`:64`) e já tem exatamente a tríade
-que ela pede — `{ tenantId, leadId, conversationId: input.conversationId }` (`:996-998`).
-Então: envolver as duas chamadas de `runModelCall` (`:2127`, `:2183`) num `catch` de
-`LlmBudgetExceededError` que chama `performHumanHandoff` com `reason: 'orcamento_de_ia'` e um
-`conversationSummary` **estático** (nunca gerado por LLM — o orçamento acabou), e **relança**.
+`inbound-turn.ts` **already imports `performHumanHandoff`** (`:64`) and already has exactly the triad
+which she asks — `{ tenantId, leadId, conversationId: input.conversationId }` (`:996-998`).
+So: wrap the two calls of `runModelCall` (`:2127`, `:2183`) in a `catch` of
+`LlmBudgetExceededError` that calls `performHumanHandoff` with `reason: 'orcamento_de_ia'` and a
+`conversationSummary` **static** (never generated by LLM — budget ran out), and **relaunches**.
 
-O lead recebe um humano, não silêncio. `operator-turn.ts` **não** ganha handoff: ali o
-"lead" é o próprio operador, e a mensagem de erro na tela dele é a resposta certa.
+The lead gets a human, not silence. `operator-turn.ts` **doesn't** win handoff: there the
+"lead" is the operator himself, and the error message on his screen is the right answer.
 
 ### 2.10 `workers/agent-worker/main.ts`
 
-No `catch` de `:278-283`, `LlmBudgetExceededError` deixa de ir para `failJob` e passa a
+At `catch` of `:278-283`, `LlmBudgetExceededError` stops going to `failJob` and starts
 `cancelJob` (`queue.ts:262-276`).
 
-Medido por que isso importa: o erro **não é capturado em lugar nenhum do produto** (grep em
-`lib workers app` casa só a definição, o throw e `scripts/smoke-llm.ts`), então hoje ele
-subiria até `failJob` (`:220-253`), que reagenda até `max_attempts` (**5**,
-`baseline.sql:5558`) e então insere um `job_dead` **crítico por job, sem dedup** — o
-comentário de `lib/agent-engine/db/repository.ts:101` diz que `job_dead` QUER uma linha por
-evento. Um bloqueio produziria N conversas × 5 tentativas e N alertas críticos rotulados
-*"Uma tarefa do assistente falhou"* (`lib/ai/agent-inbox-copy.ts:22`), afogando o único
-`budget_exceeded` — esse sim deduplicado. O precedente de que isso dói está escrito no
-próprio `queue.ts:238-242` (*"Caso real desta VPS: 16 alertas críticos idênticos"*).
+Measured by why this matters: the error is **not captured anywhere in the product** (grep in
+`lib workers app` only matches the definition, the throw and `scripts/smoke-llm.ts`), so today it
+would go up to `failJob` (`:220-253`), which reschedules up to `max_attempts` (**5**,
+`baseline.sql:5558`) and then inserts a `job_dead` **critical per job, without dedup** — the
+`lib/agent-engine/db/repository.ts:101`'s comment says that `job_dead` WANTS one line per
+event. A block would produce N conversations × 5 attempts and N labeled critical alerts
+*"A wizard task failed"* (`lib/ai/agent-inbox-copy.ts:22`), drowning the only
+`budget_exceeded` — this one is deduplicated. The precedent that it hurts is written in the
+own `queue.ts:238-242` (*"Real case of this VPS: 16 identical critical alerts"*).
 
-`cancelJob` é a peça exata: seu docstring diz que existe para **veto PERMANENTE de negócio**,
-*"não é incidente de sistema, então nem retry nem 'dead' + alerta crítico (seria ruído de
-inbox para um opt-out)"* (`:256-259`). O trabalho não fica órfão porque a conversa já foi
-para a fila humana em 2.9 — o job termina porque **outra pessoa assumiu**, não porque foi
+`cancelJob` is the exact piece: your docstring says it exists for **PERMANENT business veto**,
+*"it is not a system incident, so neither retry nor 'dead' + critical alert (it would be noise from
+inbox for an opt-out)"* (`:256-259`). The work is not orphaned because the conversation has already been
+for the human queue in 2.9 — the job ends because **someone else took over**, not because it was
 descartado.
 
-### 2.11 `workers/ai-response-worker.ts` — o guard legado é repontado
+### 2.11 `workers/ai-response-worker.ts` — legacy guard is repointed
 
-O guard de `:408-413` (`skip("budget_throttled")`) lê `is_throttled`/`is_disabled` e passa a
-aplicar a regra canônica (`enforcement_mode='bloquear'` + carência vencida + gasto ≥ teto).
+`:408-413`'s guard (`skip("budget_throttled")`) reads `is_throttled`/`is_disabled` and passes
+apply the canonical rule (`enforcement_mode='bloquear'` + overdue grace period + expenditure ≥ ceiling).
 
-**CORREÇÃO MEDIDA AO DESENHO DA ONDA 7:** `docs/design/onda-7-alarme-de-orcamento.md:100`
-afirma que `processMessageReceived` é importado *"apenas por testes"* e conclui *"nenhum
-chamador de produção"*. A cadeia é contínua e viva:
+**CORRECTION MEASURED TO THE DRAWING OF WAVE 7:** `docs/design/onda-7-alarme-de-orcamento.md:100`
+asserts that `processMessageReceived` is imported *"by testing only"* and concludes *"none
+production caller"*. The chain is continuous and alive:
 `docker/scheduler/entrypoint.sh:46` → `app/api/v1/cron/event-log-drain/route.ts:44`
 (`ensureHandlersRegistered()`) → `lib/event-log/register-handlers.ts:8,26` →
 `workers/ai-response-worker.handler.ts:11,19` → `workers/ai-response-worker.ts:59,289,408`.
-Isso **não** derruba a conclusão dele (não dar escritor às flags) — derruba a **razão**, e
-desfecho conservador com razão falsa é o que blinda a decisão de ser revista quando alguém a
+This **doesn't** overturn his conclusion (not giving the writer the flags) — it overturns **reason**, and
+conservative outcome with a false reason is what shields the decision from being reviewed when someone
 reusar noutro contexto.
 
-O recorte alcançável é estreito (org com agente ativo, **sem** `published_version_id`, **com**
-`active_kb_version_id` — o caminho legado de RAG-bot, isto é, a org mais nova, a de primeira
-impressão), e **NÃO MEDIDO** quantas orgs estão nele. Repontar fecha o buraco onde esse
-caminho gasta sem teto nenhum e desarma a mina de vez, porque a flag deixa de ter leitor.
+The achievable range is narrow (org with active agent, **without** `published_version_id`, **with**
+`active_kb_version_id` — the legacy path of RAG-bot, i.e. the newest org, the top org
+print), and **NOT MEASURE** how many orgs are in it. Repointing closes the hole where this
+path spends without any ceiling and disarms the mine once and for all, because the flag no longer has a reader.
 
-**Consequência declarada:** uma org com `is_disabled = true` posto à mão (nenhum escritor vivo
-jamais rodou; **hipótese**: conjunto vazio) deixa de ser barrada. A migration abre um item
-`info` para essas orgs dizendo que a flag parou de agir e como obter o mesmo efeito
-(`enforcement_mode='bloquear'`). Mudança real, declarada, não escondida.
+**Stated consequence:** an org with `is_disabled = true` put in hand (no living writer
+never ran; **hypothesis**: empty set) is no longer blocked. The migration opens an item
+`info` for these orgs saying that the flag has stopped acting and how to get the same effect
+(`enforcement_mode='bloquear'`). Real change, declared, not hidden.
 
-### 2.12 Código morto: **APAGADOS**
+### 2.12 Dead code: **DELETED**
 
-`workers/ai-budget-checker.cron.ts` (único escritor de `is_throttled/is_disabled = true`),
-`workers/ai-budget-reset.cron.ts` (único escritor de `false`), `lib/ai/dispatcher/budget.ts`
+`workers/ai-budget-checker.cron.ts` (sole writer of `is_throttled/is_disabled = true`),
+`workers/ai-budget-reset.cron.ts` (sole writer of `false`), `lib/ai/dispatcher/budget.ts`
 (`@deprecated`).
 
-Reconferido em `760b3d17`: `grep -n budget docker/scheduler/entrypoint.sh` sai **vazio**, e
-não há diretório de budget entre os 16 crons de `app/api/v1/cron/`. Nenhum tem chamador.
+Rechecked in `760b3d17`: `grep -n budget docker/scheduler/entrypoint.sh` comes out **empty**, and
+there is no budget directory among `app/api/v1/cron/`'s 16 crons. None have a caller.
 
-Deixá-los vivos mantém armada a mina que este desenho desarma: um PR futuro que só
-acrescentasse o agendamento pareceria inofensivo e ligaria negação de serviço à distância.
-E `runBudgetReset` zera o contador **incondicionalmente** (`:70`): rodando pela primeira vez
-no meio de um mês — o caso de **toda** instalação, já que `current_period_start` está
-congelado no mês em que a linha nasceu — descartaria o gasto corrente. Trocar erro-para-mais
-por erro-para-menos não é conserto.
+Leaving them alive keeps the mine armed that this drawing disarms: a future PR that only
+adding the schedule would seem harmless and would turn on denial of service from a distance.
+And `runBudgetReset` resets the counter **unconditionally** (`:70`): running for the first time
+in the middle of a month — the case for **every** installation, since `current_period_start` is
+frozen in the month in which the line was created — would rule out current spending. Swap error-for-more
+for error-for-less is not repair.
 
-⚠️ **`lib/ai/dispatcher/index.ts` importa `checkTenantBudget` em `:31` e o chama em `:280`.**
-Remover a referência **no mesmo commit**, senão `verify` fica vermelho. (Foi o defeito
-apontado no segundo desenho; está resolvido aqui por nomeação explícita.) A rota
-`app/api/v1/cron/agent-dispatcher/route.ts:43` já é no-op permanente.
+⚠️ **`lib/ai/dispatcher/index.ts` imports `checkTenantBudget` into `:31` and calls it `:280`.**
+Remove the reference **in the same commit**, otherwise `verify` turns red. (It was the defect
+pointed out in the second drawing; is resolved here by explicit naming.) The route
+`app/api/v1/cron/agent-dispatcher/route.ts:43` is already permanent no-op.
 
 ### 2.13 `lib/agent-engine/db/repository.ts` e `lib/ai/agent-inbox-copy.ts`
 
-`budget_warning` no union `InboxKind` (`repository.ts:25-56`) e em `KIND_LABEL`, **na mesma
-mudança** que o CHECK do banco. `KIND_LABEL` é `satisfies Record<InboxKind, string>`, então
-kind sem rótulo é erro de build; e `tests/invariants/vocabulario-banco-x-typescript.test.ts`
-cobra a igualdade contra Postgres real. O comentário do próprio `repository.ts:44-47` avisa
-que a lista já ficou três valores atrás do banco sem nada falhar.
+`budget_warning` in the union `InboxKind` (`repository.ts:25-56`) and in `KIND_LABEL`, **in the same
+change** than the bank CHECK. `KIND_LABEL` is `satisfies Record<InboxKind, string>`, so
+kind without label is a build error; and `tests/invariants/vocabulario-banco-x-typescript.test.ts`
+charges equality against real Postgres. `repository.ts:44-47`'s own comment warns
+that the list was already three values behind the bank without anything missing.
 
-Rótulo: `budget_warning: 'O gasto de IA passou do aviso que você definiu'` — diz o que
-**aconteceu**, não que algo parou (contraste deliberado com
-`budget_exceeded: 'O orçamento de IA foi atingido'`). Severity `warn`, não `critical`.
+Label: `budget_warning: 'O gasto de IA passou do aviso que você definiu'` — says what
+**happened**, not that something stopped (deliberate contrast with
+`budget_exceeded: 'O orçamento de IA foi atingido'`). Severity `warn`, not `critical`.
 
-### 2.14 Painéis de plataforma
+### 2.14 Platform Panels
 
-`app/api/v1/admin/tenants/[id]/health/route.ts`: **apagar o comentário de `:184`** —
-``// `monthly_budget_cents` → `monthly_limit_cents`: mesmo dado, nome real.`` É falso desde
-que `assertBudget` existe (fontes, defaults e efeitos opostos) e é o **único texto do
-repositório que afirma que este problema não existe**. O gate não lê comentário; nada o
-reprovaria. Depois desta mudança `monthly_budget_cents` deixa de ser um conceito: o
-comentário sai, não é corrigido. `:185`/`:236` passam a considerar `enforcement_mode`.
+`app/api/v1/admin/tenants/[id]/health/route.ts`: **delete comment from `:184`** —
+``// `monthly_budget_cents` → `monthly_limit_cents`: mesmo dado, nome real.`` It is false since
+that `assertBudget` exists (opposing sources, defaults and effects) and is the **only text of the
+repository that states this problem does not exist**. The gate does not read comments; nothing the
+would disapprove. After this change `monthly_budget_cents` stops being a concept: the
+comment leaves, is not corrected. `:185`/`:236` are now considered `enforcement_mode`.
 
 `app/api/v1/admin/dashboard/kpis/route.ts`: o alerta de `:207-225` pula `modo === 'off'`
-(alertar o operador sobre um teto que não é aplicado é ruído), e a ordenação por `updated_at`
-(`:154-157`) deixa de ser usada como sinal de atividade de orçamento — `updated_at` é
-reescrito pelo gatilho de consumo a cada `llm_calls` e por todo backfill, então é o carimbo
-da última chamada de IA. **E o KPI mentiroso é consertado**: `admin.rpc("fn_admin_ai_budget_warning_count")`
-(`:93-96`) chama uma função que **não existe** (grep global: 1 hit, a própria chamada); o
-`error` é descartado, `data` vem `null`, `typeof null === "object"` cai no fallback
-(`:98-102`) que conta `ai_budgets` com `.gte("current_month_consumed_cents", 0)` — filtro
-sempre verdadeiro, porque a coluna é `numeric NOT NULL DEFAULT 0` (`baseline.sql:1056`). O
-cartão renderiza **o total de organizações** sob o subtítulo "tenants com uso ≥80%"
-(`components/admin/dashboard/KPICards.tsx:81-87`). Vira uma contagem real, in-line, sem RPC.
+(alerting the operator about a ceiling that is not applied is noise), and sorting by `updated_at`
+(`:154-157`) is no longer used as a signal for budget activity — `updated_at` is
+rewritten by the consumption trigger every `llm_calls` and every backfill, so it's the stamp
+of the last AI call. **And the lying KPI is fixed**: `admin.rpc("fn_admin_ai_budget_warning_count")`
+(`:93-96`) calls a function that **does not exist** (grep global: 1 hit, the call itself); the
+`error` is discarded, `data` comes `null`, `typeof null === "object"` falls into fallback
+(`:98-102`) that counts `ai_budgets` with `.gte("current_month_consumed_cents", 0)` — filter
+always true, because the column is `numeric NOT NULL DEFAULT 0` (`baseline.sql:1056`). THE
+card renders **total organizations** under the subheading "tenants with usage ≥80%"
+(`components/admin/dashboard/KPICards.tsx:81-87`). It becomes a real count, in-line, without RPC.
 
 ### 2.15 `scripts/smoke-llm.ts`
 
-Para de gravar `'0'` em `settings.llm.monthly_budget_cents` (`:166-169` — campo que deixa de
-existir no resolvedor) e passa a armar `ai_budgets` (`enforcement_mode='bloquear'`,
-`enforcement_effective_at=now()`, `monthly_limit_cents=100`) para provar o bloqueio. **E
-restaura o estado no fim** — hoje o script não reverte, então um smoke rodado por engano
-deixa a org permanentemente bloqueada. É a mesma família de defeito que esta feature conserta.
+Stop writing `'0'` to `settings.llm.monthly_budget_cents` (`:166-169` — field that stops
+exists in the resolver) and starts to set `ai_budgets` (`enforcement_mode='bloquear'`,
+`enforcement_effective_at=now()`, `monthly_limit_cents=100`) to prove blocking. **And
+restores the state at the end** — today the script does not revert, so a smoke run by mistake
+leaves the org permanently locked. It's the same defect family that this feature fixes.
 
 ### 2.16 `lib/database.types.ts`
 
-Regenerar (duas colunas novas em `ai_budgets`). Sem isso o `typecheck` do check obrigatório
+Regenerate (two new columns in `ai_budgets`). Without this, the `typecheck` of the mandatory check
 `verify` reprova.
 
 ---
 
 ## 3. MIGRATION
 
-### 3.1 Número: **0159**
+### 3.1 Number: **0159**
 
-Medido neste HEAD: `ls supabase/migrations/` tem `20260814140000_0158_logo_no_storage.sql`
-como máximo.
+Measured at this HEAD: `ls supabase/migrations/` contains `20260814140000_0158_logo_no_storage.sql`
+as maximum.
 
-⚠️ **Reconferir na abertura do PR.** Já existe colisão em voo: o número `0155` está usado
-duas vezes entre as pontas (o nosso `0155_marca_da_instalacao_no_banco` e um
-`20260814010000_0155_a_mensagem_que_responde_outra.sql` em `refs/remotes/jmpo/main`). Há
-contribuição externa numerando em paralelo. E **não meça por `git log --all --name-only`** —
-merge commit não lista arquivos sem `--diff-merges`, e essa forma erra por 3; a medição
-válida é `git ls-tree` nas pontas.
+⚠️ **Refer to the opening of the PR.** There is already a collision in flight: the number `0155` is used
+twice between the ends (our `0155_marca_da_instalacao_no_banco` and a
+`20260814010000_0155_a_mensagem_que_responde_outra.sql` in `refs/remotes/jmpo/main`). There is
+external contribution numbering in parallel. And **don't measure by `git log --all --name-only`** —
+merge commit does not list files without `--diff-merges`, and this way misses by 3; the measurement
+valid is `git ls-tree` at the ends.
 
 Arquivo: `supabase/migrations/20260814210000_0159_o_teto_que_vincula.sql`.
 
-### 3.2 O SQL, na ordem obrigatória
+### 3.2 SQL, in mandatory order
 
-A ordem é o desenho. **Dados antes de constraint** (doutrina item 8), e — a lição do defeito
-fatal do terceiro desenho — **DDL que habilita um dado antes do dado**.
+The order is the design. **Data before constraint** (doctrine item 8), and — the lesson of the defect
+fatal of the third design — **DDL that enables a data before the data**.
 
-**Este plano não reescreve `monthly_limit_cents` para nenhuma org.** Não há `drop not null`,
-não há `set ... = null`, não há mapeamento de `5000`/`0`. Isso elimina, por construção,
-toda a família de falha que matou aquele desenho (o `UPDATE ... = null` rodando enquanto a
-coluna ainda era `NOT NULL`, abortando o `do $$` inteiro, engolido pelo `update.sh` sem
-`ON_ERROR_STOP`, deixando a coluna `enforcement_mode` inexistente e o app novo em `42703`).
-A única escrita em `monthly_limit_cents` é o resgate B→A, e ela grava um valor **não-nulo**
-numa coluna `NOT NULL`.
+**This plan does not rewrite `monthly_limit_cents` for any org.** There is no `drop not null`,
+there is no `set ... = null`, there is no mapping of `5000`/`0`. This eliminates, by construction,
+the entire family of failures that killed that drawing (the `UPDATE ... = null` running while the
+column was still `NOT NULL`, aborting the entire `do $$`, swallowed by `update.sh` without
+`ON_ERROR_STOP`, leaving the `enforcement_mode` column nonexistent and the new app at `42703`).
+The only write to `monthly_limit_cents` is the B→A rescue, and it writes a **non-null** value
+in a column `NOT NULL`.
 
 ```sql
 -- ---- o teto de IA que vincula (migration 0159) ----
@@ -737,7 +737,7 @@ select b.organization_id, 'budget_warning', 'info',
    );
 ```
 
-### 3.3 A função de gasto — **uma régua só**
+### 3.3 The expense function — **just one ruler**
 
 ```sql
 create or replace function public.fn_gasto_de_ia_do_mes(p_org uuid)
@@ -756,472 +756,472 @@ revoke execute on function public.fn_gasto_de_ia_do_mes(uuid) from authenticated
 grant  execute on function public.fn_gasto_de_ia_do_mes(uuid) to service_role;
 ```
 
-**`security invoker`, não `definer`**: ela recebe a org por argumento e não filtra por
-membro — uma definer alcançável por `authenticated` seria leitura cross-tenant. Quem a chama
-já tem o `orgId` de fonte confiável (o `pg.Pool` do engine, dono; e o admin client via
-PostgREST como `service_role`).
+**`security invoker`, not `definer`**: it receives the org by argument and does not filter by
+member — a define reachable by `authenticated` would be cross-tenant read. Who calls her
+already has the `orgId` from a trusted source (the `pg.Pool` of the engine, owner; and the admin client via
+PostgREST as `service_role`).
 
-**Consequência não-óbvia, e é por isso que os três revokes são obrigatórios:** o bloco
-`VARREDURA anon` do baseline (linha `11986`) percorre **só `p.prosecdef`** — ele **não cura
-função invoker**. Ela depende inteiramente dos revokes próprios. São duas origens distintas
-de `EXECUTE` (item 9 do CLAUDE.md): o grant do Postgres a `PUBLIC` na criação, e o grant
-direto a `anon` do `ALTER DEFAULT PRIVILEGES ... GRANT ALL ON FUNCTIONS TO anon` do corpo do
-dump. `revoke from public` não remove o segundo; `revoke from anon` não remove o primeiro.
+**Non-obvious consequence, which is why the three revokes are mandatory:** the block
+`VARREDURA anon` of the baseline (line `11986`) goes through **only `p.prosecdef`** — it **does not heal
+invoker function**. It depends entirely on the revokes themselves. There are two distinct origins
+from `EXECUTE` (item 9 of CLAUDE.md): the grant from Postgres to `PUBLIC` at creation, and the grant
+direct to `anon` of `ALTER DEFAULT PRIVILEGES ... GRANT ALL ON FUNCTIONS TO anon` of the body of
+dump. `revoke from public` does not remove the second one; `revoke from anon` does not remove the first one.
 
-**Ela é a ÚNICA definição de gasto do produto.** O gate a chama dentro de `SQL_ORCAMENTO`;
-`getBudgetStatus` a chama por RPC; os painéis de admin a chamam. Não há query inline de
-`sum(cost_cents)` em lugar nenhum — vigiado por
-`tests/unit/orcamento-uma-regua-de-gasto.test.ts`. (Isto corrige uma contradição do desenho
-vencedor, que prometia "a MESMA query" e então propunha um invariante calibrando **duas**
-queries uma contra a outra: anti-pattern 2 com teste em cima, justo no número em que a
-proteção se apoia.)
+**It is the ONLY definition of product expense.** The gate calls it within `SQL_ORCAMENTO`;
+`getBudgetStatus` calls it by RPC; the admin panels call it. There is no inline query
+`sum(cost_cents)` nowhere — watched by
+`tests/unit/orcamento-uma-regua-de-gasto.test.ts`. (This corrects a contradiction in the drawing
+winner, which promised "the SAME query" and then proposed an invariant calibrating **two**
+queries against each other: anti-pattern 2 with test at the top, just at the number where the
+protection is supported.)
 
-### 3.4 Apêndice do `supabase/baseline.sql` — **três pontos, e a ordem é load-bearing**
+### 3.4 `supabase/baseline.sql` Appendix — **three points, and the order is load-bearing**
 
-O arquivo tem **12.281 linhas** (medido) e o último rótulo é
-`-- ---- logo da marca: BUCKET e COLUNA (migration 0158) ----` na linha **12205**.
+The file is **12,281 lines** (measured) and the last label is
+`-- ---- logo da marca: BUCKET e COLUNA (migration 0158) ----` on line **12205**.
 
-1. **`fn_gasto_de_ia_do_mes` entra ANTES da linha 11986**
-   (`-- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----`),
-   no molde do bloco da 0157 (`:11639-11766`), terminando com `notify pgrst, 'reload schema';`.
-   `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` proíbe **qualquer** `create function`
-   ancorado em início de linha depois daquele bloco, e o regex **não distingue** definer de
-   invoker. Foi essa dança em dois blocos que a 0158 já teve de fazer.
-2. **O kind `budget_warning` entra DENTRO da lista existente**, na reconstrução única de
-   `agent_inbox_items_kind_check` (`baseline.sql:9104-9108`) — a constraint é definida uma vez
-   só, e `tests/unit/kind-check-migration-x-baseline.test.ts` exige igualdade valor-a-valor
-   com a última migration que a reconstrói.
-3. **Todo o resto (3.2, itens 1–6) vai no FIM do arquivo**, depois da linha 12205, sob o
-   rótulo `-- ---- o teto de IA que vincula (migration 0159) ----`, idempotente e
-   auto-curativo — o `update.sh` re-aplica **sem** `ON_ERROR_STOP`.
+1. **`fn_gasto_de_ia_do_mes` enters BEFORE line 11986**
+(`-- ---- VARREDURA anon: função nova nasce exposta em quem ATUALIZA (migration 0116) ----`),
+in the block mold of 0157 (`:11639-11766`), ending with `notify pgrst, 'reload schema';`.
+`tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` prohibits **any** `create function`
+anchored to start of line after that block, and the regex **does not distinguish** define from
+invoker. It was this dance in two blocks that 0158 already had to do.
+2. **The kind `budget_warning` goes INSIDE the existing list**, in the unique reconstruction of
+`agent_inbox_items_kind_check` (`baseline.sql:9104-9108`) — the constraint is defined once
+only, and `tests/unit/kind-check-migration-x-baseline.test.ts` requires value-for-value equality
+with the last migration that rebuilds it.
+3. **Everything else (3.2, items 1–6) goes at the END of the file**, after line 12205, under the
+label `-- ---- o teto de IA que vincula (migration 0159) ----`, idempotent and
+   self-healing — `update.sh` reapplies it **without** `ON_ERROR_STOP`.
 
-**Por que a idempotência é natural aqui (e por que isso é uma vantagem, não sorte):** o
-resgate (2) é guardado pela remoção da chave em (3) — na segunda passada não há chave, então
+**Why idempotence is natural here (and why this is an advantage, not luck):** o
+ransom (2) is saved by removing the key in (3) — on the second pass there is no key, so
 casa 0 linhas. O DDL usa `if not exists`. As constraints usam `drop if exists` + `add`. O
-saneamento (4) é `where is_throttled`. O item `info` (6) tem `not exists`. **Nenhum bloco
-precisa de guarda de catálogo**, porque nenhum bloco reescreve um valor que o usuário possa
-ter escolhido depois. É o benefício direto de não tocar `monthly_limit_cents` fora do
-resgate — os outros desenhos precisaram inventar guardas (`pg_attribute.attnotnull`,
-`information_schema.columns`) justamente porque reescreviam o teto.
+sanitation (4) is `where is_throttled`. Item `info` (6) has `not exists`. **No blocks
+needs catalog guard**, because no block rewrites a value that the user can
+have chosen later. It is the direct benefit of not touching `monthly_limit_cents` outside the
+rescue — the other drawings had to invent guards (`pg_attribute.attnotnull`,
+`information_schema.columns`) precisely because they rewrote the ceiling.
 
-Conferido que a ordem coopera: os dois backfills que criam linha para toda org
-(`:8653-8662` da 0095 e `:10304-10318` da 0140) rodam **antes** do nosso bloco e não tocam
-`enforcement_mode` — a linha que eles criam ganha `'off'` pelo DEFAULT.
+Checked that the order cooperates: the two backfills that create a line for the entire org
+(`:8653-8662` from 0095 and `:10304-10318` from 0140) run **before** our block and do not play
+`enforcement_mode` — the line they create gets `'off'` for DEFAULT.
 
-### 3.5 Linha do `MANIFEST.md`
+### 3.5 `MANIFEST.md` Line
 
-Na tabela **Applied**, no padrão denso das 0157/0158, carregando:
+In the **Applied** table, in the dense pattern of 0157/0158, loading:
 
-- **O quê:** duas colunas em `ai_budgets`, o resgate B→A, o saneamento de `is_throttled`, e
-  `fn_gasto_de_ia_do_mes` como definição única de gasto.
-- **O porquê:** a tela prometia "a IA pausa ao chegar no limite" para 100% das organizações
-  (`DEFAULT 5000 > 0`) e nenhuma estava protegida; o campo que protegia não tinha escritor
-  de produto.
-- **O não-óbvio, três itens que a próxima triagem vai querer sem reler o SQL:**
-  (a) a migration **não arma ninguém** — `enforcement_mode` nasce `'off'` por `ALTER` e o único
-  bloco que escreve `'bloquear'` é o resgate rotulado, direção B→A;
-  (b) **nenhuma linha reescreve `monthly_limit_cents`** fora do resgate — é o que torna o
-  apêndice idempotente sem guarda de catálogo, e quem "simplificar" isso reintroduz a perda
-  de configuração a cada `update.sh`;
-  (c) `0` significava "sem limite" na tela e "bloqueia tudo" no enforcement; o `>= 100` do
-  resgate existe por isso.
-- Que os dois CHECKs novos são **cross-coluna / de domínio, não de vocabulário** ⇒ ficam
-  **fora** de `PARES` em `tests/invariants/vocabulario-banco-x-typescript.test.ts` (mesma
-  classificação que os MANIFESTs da 0157 e 0158 registram para os CHECKs de regex deles).
+- **What:** two columns in `ai_budgets`, the rescue B→A, the sanitation of `is_throttled`, and
+  `fn_gasto_de_ia_do_mes` as a single expense definition.
+- **Why:** the screen promised "AI pauses when it reaches the limit" for 100% of organizations
+  (`DEFAULT 5000 > 0`) and none were protected; the field he protected had no writer
+  of product.
+- **The non-obvious, three items that the next triage will want without re-reading the SQL:**
+  (a) migration **does not arm anyone** — `enforcement_mode` is born `'off'` by `ALTER` and the only
+  block that writes `'bloquear'` is the labeled rescue, direction B→A;
+  (b) **no lines rewrite `monthly_limit_cents`** outside of the rescue — that's what makes the
+  idempotent appendix without catalog guard, and whoever "simplifies" this reintroduces the loss
+  configuration every `update.sh`;
+  (c) `0` meant "no limit" on the screen and "blocks everything" in enforcement; the `>= 100` of
+  rescue exists for that reason.
+- That the two new CHECKs are **cross-column / domain, not vocabulary** ⇒ stay
+  **out** from `PARES` into `tests/invariants/vocabulario-banco-x-typescript.test.ts` (same
+  classification that the MANIFESTs of 0157 and 0158 register for their regex CHECKs).
 
 ---
 
-## 4. OS TESTES QUE PROVAM
+## 4. THE TESTS THAT PROVE
 
-Regra desta seção: **teste que não reprova sob sabotagem não entra.** Para cada um, a
-sabotagem e a contagem de reprovações **prevista antes** de sabotar (previsão errada é sinal
-de que o teste mede outra coisa).
+Rule of this section: **test that does not fail under sabotage does not enter.** For each one, the
+sabotage and the count of failures **predicted before** sabotaging (wrong prediction is a sign
+that the test measures something else).
 
-### 4.1 `tests/unit/orcamento-decisao.test.ts` — o primeiro artefato do PR
+### 4.1 `tests/unit/orcamento-decisao.test.ts` — the first PR artifact
 
-**Guarda:** as sete recusas de `decidirOrcamento`, uma variável por caso.
+**Save:** the seven refusals of `decidirOrcamento`, one variable per case.
 
-| Caso | Espera |
+| Case | Wait |
 |---|---|
-| `modo:'off'`, gasto 10× o teto | `seguir` |
-| `modo:'avisar'`, gasto 10× o teto | `avisar_e_seguir`, nunca `bloquear` |
-| `teto: 0` | `seguir` — a inversão que hoje bloquearia TUDO com gasto zero |
-| `teto: 99` (abaixo do piso) | `seguir` |
-| `efetivoEm` no futuro | no máximo `avisar_e_seguir` |
-| `purpose` em `PURPOSES_ISENTOS` (3 casos) | `seguir` |
-| `chave:'off'` / `chave:'avisar'` | `seguir` / rebaixa |
-| `avisadoNesteMes:false`, gasto > teto | `avisar_e_seguir` |
-| **controle negativo:** as sete satisfeitas | `bloquear` |
+| `modo:'off'`, spent 10× the ceiling | `seguir` |
+| `modo:'avisar'`, spent 10× the ceiling | `avisar_e_seguir`, never `bloquear` |
+| `teto: 0` | `seguir` — the inversion that today would block EVERYTHING with zero expenditure |
+| `teto: 99` (below the floor) | `seguir` |
+| `efetivoEm` in the future | at most `avisar_e_seguir` |
+| `purpose` in `PURPOSES_ISENTOS` (3 cases) | `seguir` |
+| `chave:'off'` / `chave:'avisar'` | `seguir` / demotes |
+| `avisadoNesteMes:false`, spent > ceiling | `avisar_e_seguir` |
+| **negative control:** the seven satisfied | `bloquear` |
 
-**Sabotagem:** remover o early-return de `modo === 'off'`. **Previsão: 1 reprovação** (o
-primeiro caso) — as demais têm outra condição ainda barrando. Se reprovar 0, o teste não
-guarda o que digo; se reprovar mais de 1, meu modelo das condições está errado e é isso que
-precisa ser entendido antes de seguir.
+**Sabotage:** remove early-return from `modo === 'off'`. **Forecast: 1 failure** (the
+first case) — the others still have another condition blocking them. If you fail 0, the test does not
+keep what I say; If you fail more than 1, my model of the conditions is wrong and that's what
+needs to be understood before proceeding.
 
-**Sabotagem 2 (a que importa):** trocar `teto <= 0 → seguir` por `teto < 0 → seguir`.
-**Previsão: 1 reprovação** (`teto: 0`). É o caso que reproduz o defeito real do produto.
+**Sabotage 2 (the one that matters):** exchange `teto <= 0 → seguir` for `teto < 0 → seguir`.
+**Prediction: 1 failure** (`teto: 0`). This is the case that reproduces the actual defect of the product.
 
-Hoje `grep -rn assertBudget tests/` devolve **zero**: o enforcement vivo nunca teve um teste,
-e os dois arquivos que citam `monthly_budget_cents`
+Today `grep -rn assertBudget tests/` returns **zero**: live enforcement never had a test,
+and the two files that quote `monthly_budget_cents`
 (`tests/unit/llm-calls-registra-falha.test.ts:37`,
-`tests/unit/seam-respeita-o-binding.test.ts:51`) só o fixam em `null` para ele **não**
-atrapalhar. Uma mudança de semântica hoje atravessa `verify`, `invariants`,
-`build-and-size` e `e2e` verdes.
+`tests/unit/seam-respeita-o-binding.test.ts:51`) they only fix him at `null` for him **no**
+get in the way. A change in semantics today goes through `verify`, `invariants`,
+`build-and-size` and `e2e` green.
 
 ### 4.2 `tests/unit/orcamento-chave-de-emergencia.test.ts`
 
-**Guarda:** `normalizarChaveDeOrcamento`. `off|false|0|no|nao|não|OFF|" off "` → `'off'`;
-`avisar|warn` → `'avisar'`; `on|""|undefined|"xpto"` → `'on'`. E — o caso que existe por
-causa de `lib/env.ts:222` — **um teste do próprio schema**: `AI_BUDGET_ENFORCEMENT="lixo"`
-não faz `lib/env.ts` lançar.
+**Guard:** `normalizarChaveDeOrcamento`. `off|false|0|no|nao|não|OFF|" off "` → `'off'`;
+`avisar|warn` → `'avisar'`; `on|""|undefined|"xpto"` → `'on'`. And — the case that exists for
+because of `lib/env.ts:222` — **a test of the schema itself**: `AI_BUDGET_ENFORCEMENT="lixo"`
+does not make `lib/env.ts` launch.
 
-**Sabotagem:** trocar o campo por `z.enum(['on','avisar','off'])`. **Previsão: 1 reprovação**
-(o caso do schema). É exatamente o furo que o juiz achou no desenho vencedor: a alavanca de
-emergência derrubando o app inteiro.
+**Sabotage:** change the field to `z.enum(['on','avisar','off'])`. **Prediction: 1 failure**
+(the case of schema). It's exactly the hole that the judge found in the winning design: the control lever.
+emergency bringing down the entire app.
 
-### 4.3 `tests/unit/migracao-nao-arma-ninguem.test.ts` — teste de ARTEFATO
+### 4.3 `tests/unit/migracao-nao-arma-ninguem.test.ts` — ARTIFACT test
 
-Molde de `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`: mede a propriedade **onde ela
-mora, no texto**.
+`tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts` template: measures the property **where it
+lives, in the text**.
 
-**Guarda:** varre a 0159 e o bloco rotulado do baseline e reprova
-(a) qualquer `enforcement_mode` recebendo valor ≠ `'off'` **fora** do bloco `-- (2) ... RESGATE`,
-(b) qualquer `update ... ai_budgets ... set ... monthly_limit_cents` fora daquele mesmo bloco,
-(c) qualquer `alter column monthly_limit_cents` (o plano não faz nenhum, e um futuro
-`drop not null` reintroduz a família de falha do terceiro desenho).
+**Guard:** scans 0159 and the labeled block from the baseline and fails
+(a) any `enforcement_mode` receiving value ≠ `'off'` **outside** block `-- (2) ... RESGATE`,
+(b) any `update ... ai_budgets ... set ... monthly_limit_cents` outside that same block,
+(c) any `alter column monthly_limit_cents` (the plan makes none, and a future
+`drop not null` reintroduces the fault family from the third drawing).
 
-**Guardas de vacuidade** (senão o teste passa por não medir nada): os dois arquivos existem,
-não estão vazios, o marcador do resgate foi encontrado exatamente uma vez em cada, e os
-textos da migration e do apêndice são equivalentes.
+**Vacuity guards** (otherwise the test fails to measure anything): both files exist,
+are not empty, the rescue marker was found exactly once each, and the
+migration and appendix texts are equivalent.
 
-**Controle negativo obrigatório:** injetar
-`update public.ai_budgets set enforcement_mode = 'bloquear';` numa **cópia em memória** do
-texto e afirmar que o detector a sinaliza. Sem isso, o teste ficaria verde com um detector
+**Mandatory negative control:** inject
+`update public.ai_budgets set enforcement_mode = 'bloquear';` in a **memory copy** of the
+text and assert that the detector signals it. Without this, the test would turn green with a detector
 quebrado.
 
-**Sabotagem:** remover o escopo por marcador (excluir o resgate globalmente em vez de por
-bloco). **Previsão: 1 reprovação** — o controle negativo. O caso "arquivo real está limpo"
-continuaria verde, que é precisamente por que o controle negativo existe.
+**Sabotage:** remove scope by marker (delete rescue globally instead of by
+block). **Prediction: 1 failure** — the negative control. The "real file is clean" case
+would remain green, which is precisely why the negative control exists.
 
-**É este teste que transforma "ninguém é estrangulado" de promessa em propriedade conferível
-por quem nunca leu o SQL.**
+**It is this test that transforms "no one is strangled" from a promise into a conferrable property
+by those who have never read SQL.**
 
-### 4.4 `tests/unit/orcamento-uma-regua-de-gasto.test.ts` — teste de ARTEFATO
+### 4.4 `tests/unit/orcamento-uma-regua-de-gasto.test.ts` — ARTIFACT test
 
-**Guarda:** `lib/agent-engine/edge/llm/orcamento.ts` e `lib/ai/budget/check.ts` **não contêm**
-`sum(cost_cents)`, e ambos referenciam `fn_gasto_de_ia_do_mes`. Vacuidade: os arquivos foram
-lidos e são não-vazios.
+**Guard:** `lib/agent-engine/edge/llm/orcamento.ts` and `lib/ai/budget/check.ts` **do not contain**
+`sum(cost_cents)`, and both reference `fn_gasto_de_ia_do_mes`. Emptiness: the files were
+read and are non-empty.
 
 **Sabotagem:** reintroduzir a query inline de `run-model-call.ts:120-125` dentro de
-`SQL_ORCAMENTO`. **Previsão: 1 reprovação.** É a catraca contra o anti-pattern 2 voltar por
-"otimização".
+`SQL_ORCAMENTO`. **Forecast: 1 failure.** It's the ratchet against the anti-pattern 2 return by
+"optimization".
 
 ### 4.5 `tests/unit/api-orcamento-de-ia.test.ts`
 
-A rota que escreve o teto **não tem nenhum teste hoje**: `ls app/api/v1/ai/budget/` devolve
-só `route.ts`, e `grep -rln "api/v1/ai/budget" tests/ scripts/` casa apenas
-`scripts/qa-wave-11.ts`, que nenhum job de CI invoca.
+The route that writes the ceiling **has no test today**: `ls app/api/v1/ai/budget/` returns
+only `route.ts`, and `grep -rln "api/v1/ai/budget" tests/ scripts/` only houses
+`scripts/qa-wave-11.ts`, which no CI job invokes.
 
-**Guarda:** `viewer`/`agent`/`manager` → 403 no PATCH; `off→bloquear` → **422** (não 500, não
-sucesso); `avisar→bloquear` grava `effective_at ≈ now()+72h`; com `confirmar_imediato` grava
-`≈ now()`; armar com teto 50 → 422 nomeando o piso; `alarm_threshold_pct: 30` → 422 do Zod
-(**não** 500 do CHECK); afrouxar fecha os `budget_exceeded`/`budget_warning` abertos; cada
-mutação emite a linha de auditoria.
+**Guard:** `viewer`/`agent`/`manager` → 403 in PATCH; `off→bloquear` → **422** (not 500, not
+success); `avisar→bloquear` writes `effective_at ≈ now()+72h`; with `confirmar_imediato` records
+`≈ now()`; enable with a ceiling of 50 → 422 naming the minimum; `alarm_threshold_pct: 30` → Zod 422
+(**no** 500 from CHECK); loosening closes the open `budget_exceeded`/`budget_warning`; each
+mutation emits the audit line.
 
-**Sabotagem:** remover a checagem da escada (`off→bloquear`). **Previsão: 1 reprovação.**
-**Sabotagem 2:** devolver o Zod para `min(1).max(100)`. **Previsão: 1 reprovação** (o caso
+**Sabotage:** remove the ladder check (`off→bloquear`). **Forecast: 1 failure.**
+**Sabotage 2:** return Zod to `min(1).max(100)`. **Forecast: 1 failure** (the case
 30 passaria a 500).
 
 ### 4.6 `tests/unit/handoff-por-orcamento.test.ts`
 
-**Guarda:** `inbound-turn` chama `performHumanHandoff` com a tríade correta ao capturar
-`LlmBudgetExceededError` e **relança**; `workers/agent-worker/main.ts` roteia essa classe para
-`cancelJob`, **não** para `failJob`; e o `conversationSummary` do handoff é uma constante
-(nenhuma chamada de LLM no caminho de erro de orçamento).
+**Guard:** `inbound-turn` calls `performHumanHandoff` with the correct triad when capturing
+`LlmBudgetExceededError` and **relaunch**; `workers/agent-worker/main.ts` routes this class to
+`cancelJob`, **no** for `failJob`; and the `conversationSummary` of the handoff is a constant
+(no LLM calls on budget error path).
 
-**Sabotagem:** trocar `cancelJob` de volta por `failJob`. **Previsão: 1 reprovação.**
-**Sabotagem 2:** engolir o erro em vez de relançar. **Previsão: 1 reprovação** (o caso do
-relançamento) — e é a que importa, porque engolir trocaria uma falha visível por uma
+**Sabotage:** exchange `cancelJob` back for `failJob`. **Forecast: 1 failure.**
+**Sabotage 2:** swallowing the error instead of relaunching. **Forecast: 1 failure** (in the case of
+relaunch) — and that's what matters, because swallowing it would exchange a visible flaw for a
 silenciosa.
 
 ### 4.7 `tests/invariants/orcamento-nasce-desarmado.test.ts` — **`pnpm test:db`, Postgres real**
 
-Técnica obrigatória: **extrair os blocos DO `baseline.sql` por rótulo e executá-los como
-texto** (molde de `tests/invariants/orcamento-apos-backfill.test.ts`). Reimplementar mediria
-a minha cópia, e a cópia continuaria certa com o baseline sabotado.
+Mandatory technique: **extract the DO `baseline.sql` blocks by label and execute them as
+text** (template `tests/invariants/orcamento-apos-backfill.test.ts`). Reimplementing would measure
+my copy, and the copy would still be correct with the sabotaged baseline.
 
-| # | Propriedade | Sabotagem que a deixa vermelha |
+| # | Property | Sabotage that makes it red |
 |---|---|---|
-| a | Depois de `install`, toda org tem `enforcement_mode='off'` | `default 'bloquear'` |
-| b | **O dia do `update.sh`:** semeia org + linha em `ai_budgets` com 5000 **ANTES** de executar o bloco; depois do bloco, `count(*) where enforcement_mode <> 'off'` = 0 | `default 'bloquear'`, ou um `update ... set enforcement_mode='avisar'` solto |
-| c | Executar o bloco **duas vezes** não muda nenhuma linha (idempotência) | remover a remoção da chave jsonb em (3) — o resgate voltaria a casar |
-| d | Org com `settings.llm.monthly_budget_cents = 700` → `monthly_limit_cents=700`, `modo='bloquear'`, `effective_at` não-nulo, chave removida | remover o bloco de resgate |
-| e | Org com jsonb `0` → **não** resgatada, `modo='off'`, chave removida | trocar `>= 100` por `>= 0` |
-| f | Org com jsonb `"700"` (string) → não resgatada, e o bloco **não levanta 22P02** | trocar `jsonb_typeof = 'number'` por `is not null` |
-| g | Org com jsonb válido e **sem** linha em `ai_budgets` → ganha linha e é resgatada | remover o `insert ... on conflict do nothing` |
-| h | `fn_gasto_de_ia_do_mes` não é executável por `anon` nem `authenticated`; é por `service_role` | remover qualquer um dos revokes |
-| i | Executar `SQL_ORCAMENTO` com item aberto e gasto abaixo do limiar **fecha** o item | remover a CTE `retrata` |
-| j | Executar `SQL_ORCAMENTO` com gasto entre limiar e teto abre **um** `budget_warning`; segunda execução não duplica | remover o `not exists` da CTE `avisa` |
-| k | Com gasto acima do teto e **nenhum** `budget_warning` no mês, o retorno traz `avisado_antes = false` | trocar `created_at >= date_trunc('month', now())` por `status = 'open'` — e aí fechar o aviso à mão viraria bypass permanente |
-| l | O CHECK rejeita `enforcement_mode='xpto'` e rejeita `'bloquear'` com teto 50 | remover qualquer um dos dois CHECKs |
+| to | After `install`, every org has `enforcement_mode='off'` | `default 'bloquear'` |
+| b | **The day of `update.sh`:** seeds org + row at `ai_budgets` with 5000 **BEFORE** executing the block; after the block, `count(*) where enforcement_mode <> 'off'` = 0 | `default 'bloquear'`, or a loose `update ... set enforcement_mode='avisar'` |
+| c | Executing the block **twice** does not change any lines (idempotency) | remove jsonb key removal in (3) — ransom would remarry |
+| d | Org with `settings.llm.monthly_budget_cents = 700` → `monthly_limit_cents=700`, `modo='bloquear'`, `effective_at` non-null, key removed | remove rescue block |
+| and | Org with jsonb `0` → **not** redeemed, `modo='off'`, key removed | exchange `>= 100` for `>= 0` |
+| f | Org with jsonb `"700"` (string) → not rescued, and the block **does not raise 22P02** | exchange `jsonb_typeof = 'number'` for `is not null` |
+| g | Org with valid jsonb and **no** line in `ai_budgets` → gains line and is rescued | remove `insert ... on conflict do nothing` |
+| h | `fn_gasto_de_ia_do_mes` is not executable by `anon` nor `authenticated`; is by `service_role` | remove any of the revokes |
+| i | Executing `SQL_ORCAMENTO` with item open and spent below the threshold **closes** the item | remove CTE `retrata` |
+| j | Running `SQL_ORCAMENTO` with expenditure between threshold and ceiling opens **one** `budget_warning`; second run does not duplicate | remove `not exists` from CTE `avisa` |
+| k | With expenses above the ceiling and **none** `budget_warning` in the month, the return brings `avisado_antes = false` | changing `created_at >= date_trunc('month', now())` to `status = 'open'` — and then closing the warning by hand would become a permanent bypass |
+| l | CHECK rejects `enforcement_mode='xpto'` and rejects `'bloquear'` with a ceiling of 50 | remove either of the two CHECKs |
 
-**O caso (b) é a correção direta do defeito fatal do terceiro desenho.** O invariante dele
-não semeava linha antes de rodar o bloco, então o caminho `install` (tabela vazia) ficava
-verde enquanto o caminho do cliente instalado quebrava. Aqui a semeadura é a **primeira**
-instrução do caso.
+**Case (b) is the direct correction of the fatal defect of the third design.** His invariant
+did not seed a line before running the block, so the path `install` (empty table) was left
+green while the installed client path broke. Here sowing is the **first**
+case instruction.
 
-**Previsão global:** cada sabotagem da tabela reprova **exatamente 1** caso, exceto
-`default 'bloquear'`, que reprova **2** (a e b). Se reprovar menos, os casos não são
-independentes; se reprovar mais, há acoplamento que precisa ser entendido antes do merge.
+**Global prediction:** each sabotage in the table fails **exactly 1** case, except
+`default 'bloquear'`, which fails **2** (a and b). If you fail less, the cases are not
+independent; if it fails more, there is coupling that needs to be understood before the merge.
 
-### 4.8 Testes existentes que mudam de estado (saber antes, não descobrir pelo CI)
+### 4.8 Existing tests that change state (know beforehand, don't find out from CI)
 
-- `tests/invariants/vocabulario-banco-x-typescript.test.ts` — passa a cobrar `budget_warning`
-  nos dois lados. É por isso que `repository.ts` e `agent-inbox-copy.ts` mudam **no mesmo
-  commit** que o CHECK.
-- `tests/unit/kind-check-migration-x-baseline.test.ts` — exige que a lista de kinds da
-  migration e a do baseline sejam iguais valor a valor.
-- `tests/unit/branding.test.ts:296` — a dívida D1 (template `ai-budget-alarm` na allowlist de
-  marca) **NÃO muda**: este plano não constrói e-mail nem cron de alarme, então a condição de
-  saída escrita em `docs/architecture/marca-propria.architecture.json:205` ("sai quando o
-  alarme ganhar cron de verdade") continua não cumprida. Declaro para que ninguém a "encolha"
-  por engano — allowlist só encolhe quando a condição se cumpre.
-- `tests/unit/cron-routes-scheduled.test.ts` e `tests/shell/scheduler-entrypoint.test.sh` —
-  **intocados**: este plano não cria rota de cron nenhuma.
+- `tests/invariants/vocabulario-banco-x-typescript.test.ts` — starts charging `budget_warning`
+  on both sides. This is why `repository.ts` and `agent-inbox-copy.ts` change **in the same
+  commit** than CHECK.
+- `tests/unit/kind-check-migration-x-baseline.test.ts` — requires that the species list of
+  migration and baseline are equal value for value.
+- `tests/unit/branding.test.ts:296` — the D1 debt (template `ai-budget-alarm` in the allowlist of
+  mark) **DOES NOT change**: this plan does not build email or alarm cron, so the condition
+  output written in `docs/architecture/marca-propria.architecture.json:205` ("exits when the
+  alarm win real cron") remains unfulfilled. I declare so that no one "shrinks" it
+  by mistake — allowlist only shrinks when the condition is met.
+- `tests/unit/cron-routes-scheduled.test.ts` and `tests/shell/scheduler-entrypoint.test.sh` —
+  **untouched**: This plan does not create any cron routes.
 
 ---
 
 ## 5. LIVING SYSTEM CHECKLIST
 
-Regra: resposta que não **nomeia o artefato concreto** não conta.
+Regra: response that does not **name the concrete artifact** does not count.
 
-> **AS-BUILT (2026-08-15, fechamento da entrega).** As respostas abaixo eram do DESENHO. Cinco
-> delas mudaram na construção, e a lista das mudanças vem primeiro para que ninguém leia o
-> texto antigo achando que é o disco:
+> **AS-BUILT (2026-08-15, close of delivery).** The answers below were from DESIGN. Five
+> they changed during construction, and the list of changes comes first so that no one reads the
+> old text thinking it's the disk:
 >
-> 1. **(2) Saída — a escolta subiu.** O desenho a punha em volta das duas chamadas diretas de
->    `runModelCall`. Errado: o turno faz outras chamadas de modelo ANTES delas, por auxiliares
->    (`classifyStage` — que roda em TODO turno — e `maybeCompact`/flush), nenhuma com try/catch.
->    Com o teto estourado, o erro subia do classificador, `performHumanHandoff` NUNCA rodava, e
->    o worker cancelava o job com o lead no vácuo. A escolta agora envolve o TURNO INTEIRO, em
->    `runAgentTurn` (`lib/agent-engine/agent/inbound-turn.ts`), que é o único ponto por onde os
->    três kinds de turno passam. Guarda: `tests/unit/handoff-por-orcamento.test.ts` conta os
->    call sites de `executarTurnoDoAgente` (não exportada) e verifica que os auxiliares vivem
->    DENTRO dela — a versão anterior contava `runModelCall(` no texto e tinha ponto cego
->    exatamente no defeito.
-> 2. **(2) Saída — o caminho legado ganhou a mesma resposta.**
->    `workers/ai-response-worker.ts` chama `triggerHandoff` com a MESMA razão
->    (`HANDOFF_REASON_ORCAMENTO`, agora em `orcamento.ts` para os dois emissores a lerem). E o
->    veto SAIU de `buildContext`: ele barrava G1 ("quero falar com um atendente"), G4 legal e
->    G4 stage, porque `processMessageReceived` retorna no primeiro skip. Um lead que PEDIA um
->    humano recebia silêncio.
-> 3. **(7) Configuração — o piso guarda `avisar` também.** `avisar` com teto 0 era salvável e
->    produzia um `budget_warning` PERMANENTE e falso (a CTE `avisa` virava `gasto >= 0`, e a
->    `retrata` exigia `gasto < 0`). Recusado no servidor (`route.ts`), espelhado na tela e
->    guardado no próprio `SQL_ORCAMENTO` (`and teto >= PISO`).
-> 4. **(9) Laço — a coluna da carência é zerada ao desarmar.** Sem isso a carência ficava
->    pré-gasta e a próxima armada valeria no ato.
-> 5. **(4/5) Tela — três textos eram falsos e viraram guarda.** O rótulo do período
->    contradizia o número ao lado dele; a razão do degrau bloqueado prometia uma janela de
->    tempo que o servidor não exige; e o corpo do `budget_exceeded` mandava usar um botão
->    chamado "Retomar atendimento automático" — que **não existe**: o rótulo real, medido em
->    `components/inbox/ConversationHeader.tsx`, é **"Devolver ao automático"**. Guardas:
->    `tests/unit/budget-card-promessas.test.tsx` e o bloco de contrato de rótulo em
->    `tests/unit/handoff-por-orcamento.test.ts` (que LÊ o rótulo do componente, nunca uma
->    cópia).
+> 1. **(2) Exit — the escort went up.** The drawing placed it around the two direct calls of
+>  `runModelCall`. Wrong: shift makes other template calls BEFORE them, by helpers
+>  (`classifyStage` — which runs EVERY turn — and `maybeCompact`/flush), none with try/catch.
+>  With the ceiling blown, the error came up from the classifier, `performHumanHandoff` NEVER ran, and
+>  the worker canceled the job with the lead in a vacuum. Escort now involves the ENTIRE SHIFT, in
+>  `runAgentTurn` (`lib/agent-engine/agent/inbound-turn.ts`), which is the only point where
+>  three kinds of shift pass. Guard: `tests/unit/handoff-por-orcamento.test.ts` counts the
+>  call sites from `executarTurnoDoAgente` (not exported) and checks that the helpers live
+>  INSIDE it — the previous version had `runModelCall(` in the text and had a blind spot
+>  exactly in the defect.
+> 2. **(2) Output — legacy path gained the same response.**
+>  `workers/ai-response-worker.ts` calls `triggerHandoff` for the SAME reason
+>  (`HANDOFF_REASON_ORCAMENTO`, now at `orcamento.ts` for both transmitters to read). And the
+>  veto LEFT `buildContext`: he blocked G1 ("I want to speak to an attendant"), G4 was cool and
+>  G4 stage, because `processMessageReceived` returns on the first skip. A lead that ASKED for a
+>  human received silence.
+> 3. **(7) Configuration — the floor holds `avisar` as well.** `avisar` with ceiling 0 was savable and
+>  produced a PERMANENT and false `budget_warning` (the CTE `avisa` became `gasto >= 0`, and the
+>  `retrata` required `gasto < 0`). Rejected on the server (`route.ts`), mirrored on the screen and
+>  saved in `SQL_ORCAMENTO` (`and teto >= PISO`).
+> 4. **(9) Loop — the grace period column is reset when disarming.** Without this, the grace period would be
+>  pre-spent and the next armada would be valid immediately.
+> 5. **(4/5) Screen — three texts were fake and became guard.** The period label
+>  contradicted the number next to it; the reason for the blocked step promised a window of
+>  time that the server does not require; and `budget_exceeded`'s body ordered the use of a button
+>  called "Auto Resume" — which **doesn't exist**: the actual label, measured in
+>  `components/inbox/ConversationHeader.tsx`, it is **"Return to automatic"**. Guards:
+>  `tests/unit/budget-card-promessas.test.tsx` and the label contract block in
+>  `tests/unit/handoff-por-orcamento.test.ts` (which READS the component label, never a
+>  copy).
 >
-> **O mapa vivo (invariante 10) é `docs/architecture/teto-de-orcamento.architecture.json`:** 26
-> nós, 43 arestas, e o card "O laço de retorno" responde o invariante 7 nos quatro modos de
-> erro (bloquear quem não devia · não bloquear quem devia · não saber medir · instalação com o
+> **The live map (invariant 10) is `docs/architecture/teto-de-orcamento.architecture.json`:** 26
+> nodes, 43 edges, and the card "The feedback loop" responds to invariant 7 in the four modes of
+> error (blocking those who shouldn't · not blocking those who should · not knowing how to measure · installation with the
 > kill switch afrouxado).
 
-1. **Entrada.** O radio de três estados em `components/ai/BudgetCard.tsx` (`EditBudgetDialog`)
+1. **Input.** The tri-state radio at `components/ai/BudgetCard.tsx` (`EditBudgetDialog`)
    → `PATCH /api/v1/ai/budget` → `ai_budgets.enforcement_mode`. Consumidor real:
-   `lib/agent-engine/edge/llm/credentials.ts` (`left join`), lido por `aplicarOrcamento` em
-   `run-model-call.ts` a cada chamada de LLM.
+   `lib/agent-engine/edge/llm/credentials.ts` (`left join`), read by `aplicarOrcamento` in
+`run-model-call.ts` every LLM call.
 
-2. **Saída.** Três artefatos: `agent_inbox_items` kind `budget_warning` (novo) e
-   `budget_exceeded` (com `ref_kind='ai_budget'`, novo), renderizados em
-   `app/app/ai/inbox/_components/AgentInboxList.tsx`; uma linha de falha em `llm_calls`,
-   renderizada em `/app/ai/runs` (`app/app/ai/runs/page.tsx`); e a conversa em
+2. **Output.** Three artifacts: `agent_inbox_items` kind `budget_warning` (new) and
+`budget_exceeded` (with `ref_kind='ai_budget'`, new), rendered in
+`app/app/ai/inbox/_components/AgentInboxList.tsx`; a fault line at `llm_calls`,
+rendered at `/app/ai/runs` (`app/app/ai/runs/page.tsx`); and the conversation in
    `status='pending'` na fila humana, via `performHumanHandoff`.
 
-3. **Registro visível.** `api_audit_log` com `ai.budget_limit_changed`,
-   `ai.budget_enforcement_armed`, `ai.budget_enforcement_disarmed` (hoje: **zero** códigos de
-   orçamento em 217). Mais `deps.log?.warn` em `run-model-call.ts` no veredito
-   `avisar_e_seguir` e `bloquear` — hoje `assertBudget` **nem recebe** `deps.log`, ao contrário
-   do caminho irmão de `:249-266`, 120 linhas abaixo no mesmo arquivo.
+3. **Record visible.** `api_audit_log` with `ai.budget_limit_changed`,
+`ai.budget_enforcement_armed`, `ai.budget_enforcement_disarmed` (today: **zero** codes
+budget in 217). More `deps.log?.warn` in `run-model-call.ts` in the verdict
+`avisar_e_seguir` and `bloquear` — today `assertBudget` **doesn't even receive** `deps.log`, on the contrary
+from the sister path of `:249-266`, 120 lines down in the same file.
 
-4. **Porta na navegação.** Nenhuma tela nova. O card vive em `/app/ai/usage`
-   (`app/app/ai/usage/page.tsx`), já registrada em `lib/navigation/registry.ts`; os avisos
-   caem em `/app/ai/inbox`, registrada em `registry.ts:304-311`. DoD 14 satisfeito sem
+4. **Port in navigation.** No new screen. The card lives at `/app/ai/usage`
+   (`app/app/ai/usage/page.tsx`), already registered in `lib/navigation/registry.ts`; the warnings
+   fall at `/app/ai/inbox`, registered at `registry.ts:304-311`. DoD 14 satisfied without
    allowlist.
 
-5. **Anti-morte.** A verificação roda **no caminho que gasta**: se a org gastou, o código
-   rodou. Não há cron para apodrecer — e é exatamente por não ter essa propriedade que
-   `workers/ai-budget-checker.cron.ts` morreu sem ninguém notar (sem rota, sem linha no
-   `docker/scheduler/entrypoint.sh`, medido vazio). Segunda camada:
-   `tests/unit/orcamento-uma-regua-de-gasto.test.ts` reprova se alguém recriar uma segunda
-   definição de gasto.
+5. **Anti-death.** The check runs **on the path that spends**: if the org spent, the code
+   rotated. There is no cron to rot — and it is precisely because it does not have this property that
+   `workers/ai-budget-checker.cron.ts` died without anyone noticing (no route, no line in the
+   `docker/scheduler/entrypoint.sh`, measured empty). Second layer:
+   `tests/unit/orcamento-uma-regua-de-gasto.test.ts` fails if someone recreates a second one
+   expense definition.
 
-6. **Configuração com superfície.** `enforcement_mode`, `monthly_limit_cents` e
-   `alarm_threshold_pct` são editáveis na tela e **os três têm consumidor vivo** depois desta
-   mudança (o limiar ganha a CTE `avisa` — hoje não tem nenhum). `action_at_100pct` **sai da
-   tela** porque não tem: controle sem efeito é o defeito que este plano existe para não
-   repetir. A chave `AI_BUDGET_ENFORCEMENT` aparece na faixa do card quando afrouxa.
+6. **Configuration with surface.** `enforcement_mode`, `monthly_limit_cents` and
+   `alarm_threshold_pct` are editable on the screen and **all three have a live consumer** after this
+   change (the threshold gains the CTE `avisa` — today there is none). `action_at_100pct` **get out of
+   screen** because it doesn't have one: control without effect is the defect that this plan exists so as not to
+   repeat. The `AI_BUDGET_ENFORCEMENT` key appears on the card strip when loosened.
 
-7. **Laço de retorno — o que muda no sistema quando ela erra.**
-   - Errou para o lado **duro** (bloqueou quem não devia): o gate se retrata sozinho na
-     chamada seguinte (CTE `retrata`), o PATCH fecha os itens ao afrouxar, e
-     `AI_BUDGET_ENFORCEMENT=off` + restart devolve a IA sem tocar em banco.
-   - Errou para o lado **frouxo** (não bloqueou): aparece como gasto na tela de Uso, com o
-     mesmo número que decide, e é recuperável.
-   - **A ponta que hoje está quebrada e este plano solda:** nada fecha o `budget_exceeded`. O
-     único auto-resolvedor do produto é `lib/agent-engine/health/circuit.ts:331-335`, escopado
-     por `ref_kind = HEALTH_HOLD_REF_KIND` + `ref_id`, e o insert atual
-     (`run-model-call.ts:130-140`) **não grava `ref_kind` nenhum**. Virou o mês, a IA voltou, e
-     o alerta crítico continuava aceso — estado falso, que é pior que ausente, porque quem lê
-     age sobre ele.
-
----
-
-## 6. O QUE FICA DE FORA, DECLARADO
-
-1. **A moeda não é convertida.** `cost_cents` é centavo de **dólar** (`pricing.ts:43-49`); a
-   tela passa a dizer **US$**. Converter exigiria fonte de câmbio — dependência externa nova
-   num produto self-host, e um número que deriva sozinho. É decisão do dono do produto; o
-   mínimo honesto (o rótulo dizer a unidade real) entra neste commit porque armar um teto
-   contra um número lido 5x errado é estrangulamento por outra porta.
-2. **Gasto multimodal: a visão e a transcrição pelo modelo da organização SOMAM no teto e são
-   barradas por ele; a transcrição pelo serviço fica fora dos dois.** (Atualizado depois deste design: o texto original dizia que o worker de mídia não
-   gravava `llm_calls`, e uma versão seguinte, que a visão somava mas não era barrada.) O
-   worker grava uma linha por chamada que saiu, nos pontos `visao_de_imagem` e
-   `transcricao_de_audio`. A visão (foto e cada quadro de vídeo) leva custo pela tabela de
-   preços e entra em `fn_gasto_de_ia_do_mes`. Ela chama o provedor fora do `runModelCall`, mas
-   antes do `generateText` passa pelo MESMO `aplicarOrcamento` do seam — não uma cópia: com o
-   teto armado e estourado, a foto não sai, a recusa vira linha `orcamento_esgotado` em
-   `llm_calls`, o item `budget_exceeded` abre na Central e a mensagem recebe o marcador de mídia
-   não lida. A transcrição depende do degrau da escada (`lib/messaging/media/escada-de-transcricao.ts`)
-   que a fez, gravado em `llm_calls.origem_da_escolha`. O degrau 3 (`modelo_da_organizacao`)
-   é o modelo de conversa chamado por `generateText`, cobrado por TOKEN: grava tokens e
-   `costCents`, soma no gasto e passa pelo MESMO gate da visão — e, sem preço na tabela,
-   acende o aviso de medição incompleta como qualquer LLM. Os degraus 1 e 2 (o serviço
-   `/v1/audio/transcriptions`) não passam pelo gate nem somam, por três razões escritas no
-   worker: o custo deles é `null` (o serviço tem preço próprio, que o sistema não conhece, e a
-   chamada não lê tokens de volta), então nunca entraria na soma que o teto compara; o degrau 1
-   pode ser o serviço da própria instalação, que não é gasto da organização; e é com a conversa
-   já na fila humana — o efeito do bloqueio — que o áudio transcrito mais serve a quem atende.
-   Pelo mesmo motivo, são só eles que `getBudgetStatus` tira do aviso de preço desconhecido.
-   Para conferir na fonte: `grep -n "aplicarOrcamento\|barradoPeloTeto" workers/media-derive-worker.ts`.
-   A soma nova chega como **degrau de aviso** antes de bloquear, porque a condição 7 protege.
-3. **Modelo sem preço não consome teto.** `pricing.ts:14-19,34-37` casa por prefixo contra
-   três chaves Claude e devolve `null` fora delas (o docstring diz isso com todas as letras).
-   Id de OpenRouter vem prefixado por vendor (`anthropic/claude-…`, formato documentado em
-   `lib/ai/cost.ts:68-73`) e **não** casa `startsWith('claude-')`. **HIPÓTESE**, não medida em
-   banco: numa instalação OpenRouter — que o instalador oferece como primeira opção — o
-   contador fica em zero e um teto armado nunca dispara. Falha **aberta**, direção certa, mas
-   é a diferença entre "o teto vale" e "o teto vale para quem usa Claude com id nu". O conserto
-   tem caminho pronto: `ai_models` já precifica os 8 modelos dos 4 provedores e o motor não o
-   consulta. **É pré-requisito honesto do valor da feature, não detalhe** — item próprio, e o
-   card deve dizê-lo quando o provedor não for Anthropic nativo.
-4. **`action_at_100pct` sai da tela e a coluna fica.** Remoção visível de um controle que
-   nunca fez nada, declarada na nota de release.
-5. **Não há teto de plataforma.** Nenhuma superfície de admin escreve nenhum dos campos, e o
-   `platform_max_per_tenant` do PRD (`docs/prd/05-prd-ai-rag-handoff.md:156`) nunca foi ao
-   schema. Num self-host com revendedor, quem paga a conta do provedor não tem freio sobre o
-   tenant. Item próprio — e mais barato agora, porque existe um `enforcement_mode` onde
-   pendurar.
-6. **Sem e-mail e sem cron de alarme.** O aviso vive na Central. A dívida D1 de marca
-   permanece com a condição de saída intacta.
-7. **`is_disabled` posto à mão deixa de agir** (2.11), com item `info` avisando. Hipótese:
-   conjunto vazio; nenhum escritor vivo jamais rodou.
-
-### O que este plano SACRIFICA, e por quê aceito
-
-**Ninguém sai protegido no dia do upgrade — inclusive quem digitou um teto de propósito.**
-É o maior sacrifício e é deliberado. A pessoa que digitou US$ 200 acreditando na frase *"a
-IA pausa ao chegar no limite"* continua sem proteção até abrir a tela e escolher. **Recuso
-armá-la automaticamente** porque não consigo distingui-la de quem herdou o `DEFAULT 5000`, e
-o custo do erro é assimétrico em ordens de grandeza: errar frouxo custa dinheiro de provedor,
-é visível na tela de Uso e é recuperável; errar duro mata o WhatsApp de um negócio numa VPS
-onde não há para quem ligar, e a descoberta vem pelo cliente dele. Mitigações reais: o card,
-no estado `off`, diz em letras grandes que a proteção nunca foi ligada, com o controle a um
-clique; o valor que ela digitou é **preservado**, então a frase "você definiu US$ 200" é
-honesta; e a auditoria passa a existir, de modo que a pergunta nunca mais precise ser
-adivinhada.
-
-**Toda condição ambígua deste plano resolve para "não bloqueia"** — e cada uma tem um caso de
-teste com esse nome, para que a próxima pessoa que "simplificar" o gate veja vermelho.
+7. **Feedback loop — what changes in the system when she makes a mistake.**
+   - Erred on the **hard** side (blocked someone who shouldn't have): the gate portrays itself alone in
+     next call (CTE `retrata`), PATCH closes items when loosening, and
+     `AI_BUDGET_ENFORCEMENT=off` + restart returns the AI without touching the bank.
+   - Error to the **loose** side (not blocked): appears as spent on the Usage screen, with the
+     same number that decides, and is recoverable.
+   - **The tip that is broken today and this plane welds:** nothing closes the `budget_exceeded`. O
+     The product's only self-resolver is `lib/agent-engine/health/circuit.ts:331-335`, scoped
+     by `ref_kind = HEALTH_HOLD_REF_KIND` + `ref_id`, and the current insert
+     (`run-model-call.ts:130-140`) **does not record `ref_kind` any**. The month turned, the AI returned, and
+     the critical alert remained lit — a false state, which is worse than absent, because whoever reads
+     acts on it.
 
 ---
 
-## 7. O QUE SE PROVA LOCALMENTE × O QUE SÓ SE PROVA COM BANCO/CI
+## 6. WHAT IS LEFT OUT, DECLARED
 
-**Localmente, sem Docker** (`pnpm typecheck`, `pnpm lint`, `pnpm test:unit`):
+1. **The currency is not converted.** `cost_cents` is a cent of a **dollar** (`pricing.ts:43-49`); to
+   screen starts to say **US$**. Converting would require exchange source — new external dependence
+   in a self-host product, and a number that derives itself. It is the product owner’s decision; the
+   honest minimum (the label says the actual unit) goes into this commit because it sets a ceiling
+   against a number read 5 times wrong it is throttling by another port.
+2. **Multimodal spending: the vision and transcription by the SOMAM organization model on the roof and are
+   blocked by him; transcription by the service falls outside of both.** (Updated after this design: the original text said that the media worker does not
+   recorded `llm_calls`, and a following version, which added vision but was not blocked.)
+   worker writes one line per outgoing call, at points `visao_de_imagem` and
+   `transcricao_de_audio`. The view (photo and each video frame) is charged according to the cost table
+   prices and enter `fn_gasto_de_ia_do_mes`. It calls the provider outside `runModelCall`, but
+   before the `generateText` goes through the SAME `aplicarOrcamento` of the seam — not a copy: with the
+   roof reinforced and blown off, the photo doesn't come out, the refusal turns into a line `orcamento_esgotado` in
+   `llm_calls`, the item `budget_exceeded` opens in the Center and the message receives the media marker
+   unread. Transcription depends on the step of the ladder (`lib/messaging/media/escada-de-transcricao.ts`)
+who made it, recorded at `llm_calls.origem_da_escolha`. Step 3 (`modelo_da_organizacao`)
+   is the conversation model called by `generateText`, charged by TOKEN: writes tokens and
+   `costCents`, adds up to the expense and passes through the SAME gate as the vision — and, with no price on the table,
+   The measurement incomplete warning lights up like any LLM. Steps 1 and 2 (the service
+   `/v1/audio/transcriptions`) do not pass through the gate nor add up, for three reasons written in the
+   worker: their cost is `null` (the service has its own price, which the system does not know, and the
+   call does not read tokens back), so it would never enter the sum that the ceiling compares; step 1
+   it may be the service of the installation itself, which is not spent by the organization; and it's with the conversation
+   in the human queue — the effect of the blockade — the transcribed audio is more useful to those who serve.
+   For the same reason, it's only them that `getBudgetStatus` takes away from the unknown price warning.
+   To check the source: `grep -n "aplicarOrcamento\|barradoPeloTeto" workers/media-derive-worker.ts`.
+   The new sum arrives as a **warning step** before blocking, because condition 7 protects.
+3. **Model without price does not consume ceiling.** `pricing.ts:14-19,34-37` house per prefix against
+   three Claude keys and returns `null` out of them (the docstring says this in all letters).
+   Id OpenRouter is prefixed by vendor (`anthropic/claude-…`, format documented in
+   `lib/ai/cost.ts:68-73`) and **doesn't** match `startsWith('claude-')`. **HYPOTHESIS**, not measured in
+   banco: in an OpenRouter installation — which the installer offers as the first option — the
+   counter stays at zero and an armed roof never fires. **Open** failure, right direction, but
+   it's the difference between "the ceiling is valid" and "the ceiling is valid for those who use Claude with a naked id". The fix
+   the path is ready: `ai_models` already prices the 8 models from the 4 providers and the engine does not
+   consultation. **It is an honest prerequisite for the value of the feature, not detail** — item itself, and the
+   card should say it when the provider is not Anthropic native.
+4. **`action_at_100pct` leaves the screen and the column remains.** Visible removal of a control that
+   never did anything, stated in the release note.
+5. **There is no platform ceiling.** No admin surface writes any of the fields, and the
+   `platform_max_per_tenant` from the PRD (`docs/prd/05-prd-ai-rag-handoff.md:156`) never went to the
+   schema. In a self-host with a reseller, whoever pays the provider's bill has no brakes on the
+   tenant. Own item — and cheaper now, because there's a `enforcement_mode` where
+   hang.
+6. **No email and no alarm cron.** The warning lives in the Central. Branded D1 Debt
+   remains with the exit condition intact.
+7. **`is_disabled` placed on hand stops acting** (2.11), with item `info` warning. Hypothesis:
+   empty set; no living writer has ever run.
 
-- 4.1, 4.2, 4.3, 4.4, 4.5, 4.6 — as seis suítes unitárias, incluindo os dois testes de
-  artefato que medem o SQL **como texto**. É deliberado que a propriedade central ("a
-  migration não arma ninguém") seja verificável sem banco: ela é uma propriedade do arquivo.
-- `pnpm lint:channels` e `pnpm test:shell` — lembrete de que **`verify` tem cinco passos** e
-  `pnpm lint` sozinho não os inclui. `test:shell` é o único gate que exercita o kit; este
-  plano não muda `Dockerfile`, compose nem `install.sh`, mas a variável nova em
-  `.env.example`/`.env.hostgator.example` passa por ali.
+### What this plan SACRIFICES, and why I accept it
 
-**Só com Postgres real** (`pnpm test:db`, job `invariants` do CI):
+**No one is protected on the day of the upgrade — including those who entered a ceiling on purpose.**
+It is the greatest sacrifice and it is deliberate. The person who entered US$200 believing the phrase *"a
+AI pauses when it reaches the limit"* continues without protection until you open the screen and choose. **I refuse
+automatically arm her** because I can't distinguish her from whoever inherited the `DEFAULT 5000`, and
+the cost of error is asymmetrical in orders of magnitude: making mistakes costs the provider money,
+is visible on the Usage screen and is recoverable; making a hard mistake kills the WhatsApp of a business on a VPS
+where there is no one to call, and the discovery comes from his client. Actual mitigations: the card,
+in the `off` state, it says in large letters that the protection was never turned on, with control at a
+click; the amount she entered is **preserved**, so the phrase "you set $200" is
+honest; and the audit comes into existence, so that the question never needs to be asked again.
+guessed.
 
-- 4.7 inteiro — as 12 propriedades, inclusive **(b), o dia do `update.sh`**, e **(h)**, os
-  privilégios da função.
-- A aplicação do `baseline.sql` num `pgvector/pgvector:pg17` em modo **install**
-  (`ON_ERROR_STOP=1`) e **update** (re-aplicar, sem a flag) — os dois têm de passar.
+**Every ambiguous condition in this plan resolves to "does not block"** — and each one has a case of
+test with that name, so the next person who "simplifies" the gate sees red.
 
-**Só com o CI completo:**
+---
 
-- `build-and-size` (`pnpm build`), `e2e` (45 das 46 specs), `imagens-ok`.
-- ⚠️ Reconferir a lista de checks obrigatórios na fonte antes de citar qualquer número —
+## 7. WHAT IS PROVED LOCALLY × WHAT IS ONLY PROVED WITH BANK/CI
+
+**Locally, without Docker** (`pnpm typecheck`, `pnpm lint`, `pnpm test:unit`):
+
+- 4.1, 4.2, 4.3, 4.4, 4.5, 4.6 — the six unitary suites, including the two test suites
+artifact that measure SQL **as text**. It is deliberate that the central property ("the
+migration doesn't arm anyone") is verifiable without a database: it is a property of the file.
+- `pnpm lint:channels` and `pnpm test:shell` — reminder that **`verify` has five steps** and
+`pnpm lint` alone does not include them. `test:shell` is the only gate that exercises the kit; this
+plan does not change `Dockerfile`, compose nor `install.sh`, but the new variable in
+`.env.example`/`.env.hostgator.example` passes by.
+
+**Only with real Postgres** (`pnpm test:db`, CI job `invariants`):
+
+- 4.7 integer — the 12 properties, including **(b), the day of `update.sh`**, and **(h)**, the
+role privileges.
+- The `baseline.sql` application on `pgvector/pgvector:pg17` in **install** mode
+(`ON_ERROR_STOP=1`) and **update** (re-apply, without the flag) — both must pass.
+
+**Only with complete CI:**
+
+- `build-and-size` (`pnpm build`), `e2e` (45 of 46 specs), `imagens-ok`.
+- ⚠️ Recheck the list of mandatory checks in the source before citing any number —
   `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`.
-  Essa lista já apodreceu três vezes no `CLAUDE.md`.
+This list has already rotted three times on `CLAUDE.md`.
 
-**LACUNA DE VERIFICAÇÃO DECLARADA, não resolvida:** o Docker desta máquina não sobe, então
-**nenhum SQL deste plano foi executado** e nenhum invariante foi rodado. `pnpm gov:verify`
-**não** cobre `test:db` nem `test:e2e` (`docs/harness-audit.md`) — verde ali não é prova para
-uma mudança de schema. Quem implementar **precisa** rodar `pnpm test:db` localmente antes de
-abrir o PR; é o único caminho que exercita o `baseline.sql` que o self-hoster realmente
+**DECLARED CHECK GAP, unresolved:** this machine's Docker does not go up, so
+**no SQL of this plan was executed** and no invariants were run. `pnpm gov:verify`
+**doesn't** cover `test:db` nor `test:e2e` (`docs/harness-audit.md`) — green there is not proof for
+a schema change. Whoever implements **needs** to run `pnpm test:db` locally before
+open the PR; is the only path that exercises the `baseline.sql` that the self-hoster actually
 aplica.
 
-**O que continua NÃO MEDIDO, e o que cada número decidiria:**
+**What remains UNMEASURED, and what each number would decide:**
 
-1. Quantas organizações têm `organizations.settings.llm.monthly_budget_cents` não-nulo — é o
-   tamanho exato da população do resgate B→A. O único escritor no repositório é
-   `scripts/smoke-llm.ts:168`, um smoke de dev, o que **sugere** zero; sugerir não é medir, e
-   o campo é jsonb livre, editável por qualquer acesso privilegiado ao banco.
+1. How many organizations have non-zero `organizations.settings.llm.monthly_budget_cents` — that's the
+exact population size of rescue B→A. The only writer in the repository is
+`scripts/smoke-llm.ts:168`, a dev smoke, which **suggests** zero; suggesting is not measuring, and
+the field is free jsonb, editable by any privileged access to the database.
    `select count(*) from organizations where jsonb_typeof(settings->'llm'->'monthly_budget_cents') = 'number'`
-   responde em um segundo. Rode-o contra o banco da instalação em VPS — o produto é self-host,
-   e é lá que ele opera.
-2. Quantas têm `monthly_limit_cents <> 5000` — dimensiona quantas pessoas vão ler "você
-   definiu X, mas nunca foi aplicado".
-3. Quantas orgs estão no recorte que alcança o guard de `ai-response-worker.ts:408-413`
-   (agente ativo, **sem** `published_version_id`, **com** `active_kb_version_id`) — dimensiona
-   o efeito de repontá-lo.
-4. Se algum chamador dos guardrails (`guardrails/jailbreak/classifier.ts:107`,
-   `guardrails/promise/semantic.ts:106`) trata a exceção como "sem veto". A isenção de
-   `purpose` mata a pergunta antes que ela importe, mas ela continua sem resposta.
+responds in a second. Run it against the VPS installation bench — the product is self-host,
+and that's where he operates.
+2. How many are there `monthly_limit_cents <> 5000` — measures how many people will read "you
+defined X, but was never applied."
+3. How many orgs are in the cutout that reaches `ai-response-worker.ts:408-413`'s guard
+(active agent, **without** `published_version_id`, **with** `active_kb_version_id`) — scales
+the effect of repointing it.
+4. If any caller from the guardrails (`guardrails/jailbreak/classifier.ts:107`,
+`guardrails/promise/semantic.ts:106`) treats the exception as "no veto". The exemption from
+`purpose` kills the question before it matters, but it remains unanswered.
 
-Nenhum desses números muda a **direção** do plano — a barreira do `default 'off'` vale seja
-qual for a distribuição. Eles mudam a **expectativa do dia do deploy**, e o (1) em particular
-deve ser medido antes do merge: se a população do resgate for não-vazia, aquele bloco deixa de
-ser precaução teórica e vira o pedaço mais delicado do commit.
+None of these numbers change the **direction** of the plan — the `default 'off'` barrier is worth whatever
+whatever the distribution. They change the **deploy day expectation**, and (1) in particular
+must be measured before the merge: if the rescue population is non-empty, that block stops
+be a theoretical precaution and become the most delicate part of the commit.
 
 ---
 
-## Apêndice: correções medidas aos desenhos anteriores
+## Appendix: measured corrections to previous drawings
 
-- **`docs/design/onda-7-alarme-de-orcamento.md:100`** afirma que `processMessageReceived` só é
-  importado por testes e conclui "nenhum chamador de produção". **Falso** — a cadeia via
-  `event-log-drain` é contínua (2.11). O desfecho de c.1 sobrevive; a razão não.
-- **c.3 (`limit_set_at`)** é substituída. Além de ser um proxy inferido da forma do payload, a
-  regra proposta não funciona como escrita: `EditBudgetDialog.onSubmit` manda os **três**
-  campos incondicionalmente (`BudgetCard.tsx:153-158`), então mudar só o percentual de alerta
-  carimbaria "teto deliberado". `enforcement_mode` é a intenção **declarada**, não inferida.
-- **c.8.2** ("badge sem produtor vivo", declarado fora do escopo) é **central**, não periférico:
-  é o estado que o dono consulta exatamente quando o agente parou, e hoje ele fica em silêncio
+- **`docs/design/onda-7-alarme-de-orcamento.md:100`** states that `processMessageReceived` is only
+imported by tests and concludes "no production callers". **False** — the chain via
+`event-log-drain` is continuous (2.11). The outcome of c.1 survives; the reason is not.
+- **c.3 (`limit_set_at`)** is replaced. In addition to being a proxy inferred from the payload shape, the
+proposed rule does not work as written: `EditBudgetDialog.onSubmit` sends the **three**
+fields unconditionally (`BudgetCard.tsx:153-158`), then change only the alert percentage
+stamped “deliberate ceiling”. `enforcement_mode` is **stated** intent, not inferred.
+- **c.8.2** ("badge without living producer", declared out of scope) is **central**, not peripheral:
+is the state that the owner consults exactly when the agent stopped, and today he remains silent
   enquanto o gate recusa.

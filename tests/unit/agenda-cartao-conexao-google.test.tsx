@@ -7,8 +7,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(cleanup);
 
-describe("cartão da conexão do Google", () => {
-  it("com conta conectada: mostra a conta E oferece desconectar", () => {
+describe("google connection card", () => {
+  it("with account connected: shows the account AND offers to disconnect", () => {
     render(<CartaoDaConexaoGoogle configurado falta={[]} contaConectada="ana@clinica.com.br" />);
     expect(screen.getByTestId("google-conectado")).toBeTruthy();
     expect(screen.getByText("ana@clinica.com.br")).toBeTruthy();
@@ -19,28 +19,28 @@ describe("cartão da conexão do Google", () => {
     ).toBeTruthy();
   });
 
-  it("...e o botão de CONECTAR some — senão a segunda conexão é um clique", () => {
+  it("...and the CONNECT button disappears — otherwise the second connection is a click", () => {
     render(<CartaoDaConexaoGoogle configurado falta={[]} contaConectada="ana@clinica.com.br" />);
     expect(screen.queryByTestId("conectar-google")).toBeNull();
   });
 
-  it("sem conta: oferece conectar e NÃO oferece desconectar", () => {
-    // O outro lado do par. Sem ele, um `contaConectada` cravado como verdadeiro
-    // passaria nos dois casos acima e ninguém veria.
+  it("no account: offers to connect and does NOT offer to disconnect", () => {
+
+
     render(<CartaoDaConexaoGoogle configurado falta={[]} contaConectada={null} />);
     expect(screen.getByTestId("conectar-google")).toBeTruthy();
     expect(screen.queryByTestId("desconectar-google")).toBeNull();
     expect(screen.queryByTestId("google-conectado")).toBeNull();
   });
 
-  it("...e esse botão aponta para a rota de ida — o fio que nenhum teste segurava", () => {
+  it("...and that button points to the outbound route — the thread that no test held", () => {
     render(<CartaoDaConexaoGoogle configurado falta={[]} contaConectada={null} />);
     expect(screen.getByTestId("conectar-google").getAttribute("href")).toBe(
       "/api/v1/agenda/google/connect",
     );
   });
 
-  it("sem credenciais: diz o ENDEREÇO DE RETORNO a registrar, e dá para copiar", () => {
+  it("without credentials: says the RETURN ADDRESS to register, and you can copy", () => {
     render(
       <CartaoDaConexaoGoogle
         configurado={false}
@@ -48,21 +48,21 @@ describe("cartão da conexão do Google", () => {
         enderecoDeRetorno="https://crm.exemplo/api/v1/agenda/google/callback"
       />,
     );
-    const alvo = screen.getByTestId("endereco-de-retorno");
+    const target = screen.getByTestId("endereco-de-retorno");
     expect(
-      alvo.textContent,
+      target.textContent,
       "a tela precisa dizer o endereço COMPLETO, com o caminho do callback — " +
         "só a origem é o palpite que o Google recusa",
     ).toBe("https://crm.exemplo/api/v1/agenda/google/callback");
     expect(
-      alvo.className,
+      target.className,
       "sem `select-all` a pessoa copia com o mouse e leva espaço junto",
     ).toContain("select-all");
   });
 
-  it("...e não mostra endereço nenhum quando a instalação JÁ está configurada", () => {
-    // O par: um bloco que aparece sempre viraria ruído na tela de quem já
-    // resolveu, e ruído compete com o que importa (invariante 5 do Sistema Vivo).
+  it("...and does not show any address when the installation is ALREADY configured", () => {
+
+
     render(
       <CartaoDaConexaoGoogle
         configurado
@@ -74,7 +74,7 @@ describe("cartão da conexão do Google", () => {
     expect(screen.queryByTestId("endereco-de-retorno")).toBeNull();
   });
 
-  it("sem as credenciais da instalação: nenhum dos dois, e diz o que falta", () => {
+  it("without installation credentials: neither, and says what is missing", () => {
     render(
       <CartaoDaConexaoGoogle
         configurado={false}
@@ -82,8 +82,8 @@ describe("cartão da conexão do Google", () => {
         contaConectada="ana@clinica.com.br"
       />,
     );
-    // A ordem dos ramos importa: quem não configurou a instalação não pode ver
-    // "desconectar" só porque há linha no banco.
+
+
     expect(screen.getByTestId("google-nao-configurado")).toBeTruthy();
     expect(screen.getByTestId("o-que-falta").textContent).toContain("GOOGLE_CALENDAR_CLIENT_ID");
     expect(screen.queryByTestId("desconectar-google")).toBeNull();

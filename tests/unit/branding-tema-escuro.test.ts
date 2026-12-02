@@ -17,142 +17,142 @@ import {
   type CamadaDeMarca,
 } from "@/lib/branding/resolve";
 
-/** Verde muito escuro — a semente CLARA da tabela da issue. */
-const SEMENTE_CLARA = "#1c261d";
-/** Âmbar — a semente ESCURA da tabela da issue. */
-const SEMENTE_ESCURA = "#d9ac62";
 
-/** O tom que o escuro tem HOJE quando só existe a semente verde. */
-const ESCURO_DE_HOJE = "#8a948b";
+const SEMENTE_LIGHT = "#1c261d";
 
-/** O accent do tema escuro derivado da segunda semente, pela mesma régua. */
-const ESCURO_DA_SEGUNDA = derivarMarca(SEMENTE_ESCURA, REGUA_DO_PRODUTO).escuro.accent;
+const SEMENTE_DARK = "#d9ac62";
 
-type Caso = {
+
+const DARK_OF_TODAY = "#8a948b";
+
+
+const DARK_OF_SECOND = derivarMarca(SEMENTE_DARK, REGUA_DO_PRODUTO).escuro.accent;
+
+type Case = {
   readonly rotulo: string;
   readonly escopo: EscopoDaMarca;
-  readonly camada: (linha: {
+  readonly camada: (row: {
     accent_hex: string | null;
     accent_dark_hex: string | null;
   }) => CamadaDeMarca;
 };
 
-const CASOS: readonly Caso[] = [
+const CASES: readonly Case[] = [
   {
     rotulo: "escopo da instalação",
     escopo: ESCOPO_DA_INSTALACAO,
-    camada: (linha) => camadaDaInstalacao(linha),
+    camada: (row) => camadaDaInstalacao(row),
   },
   {
     rotulo: "escopo da organização",
     escopo: ESCOPO_DA_ORGANIZACAO,
-    camada: (linha) => camadaDaOrganizacao(linha),
+    camada: (row) => camadaDaOrganizacao(row),
   },
 ];
 
-/** Separa o CSS nos DOIS blocos que `cssDaMarca` emite, na ordem: claro, escuro. */
-function blocos(css: string | null): { claro: string; escuro: string } {
+
+function blocks(css: string | null): { claro: string; escuro: string } {
   expect(css, "o CSS da marca foi recusado pela allowlist").not.toBeNull();
-  const corte = (css as string).indexOf("\n}\n");
-  expect(corte, "esperava exatamente dois blocos (claro e escuro)").toBeGreaterThan(0);
-  return { claro: (css as string).slice(0, corte), escuro: (css as string).slice(corte) };
+  const cut = (css as string).indexOf("\n}\n");
+  expect(cut, "esperava exatamente dois blocos (claro e escuro)").toBeGreaterThan(0);
+  return { claro: (css as string).slice(0, cut), escuro: (css as string).slice(cut) };
 }
 
-/** Os nomes de custom property declarados num bloco, em ordem. */
-function tokens(bloco: string): string[] {
-  return [...bloco.matchAll(/^\s{2}(--[\w-]+):/gm)].map((m) => m[1] ?? "");
+
+function tokens(block: string): string[] {
+  return [...block.matchAll(/^\s{2}(--[\w-]+):/gm)].map((m) => m[1] ?? "");
 }
 
-function corDe(camada: CamadaDeMarca) {
-  return resolverMarca([camada], REGUA_DO_PRODUTO).cor;
+function colorOf(layer: CamadaDeMarca) {
+  return resolverMarca([layer], REGUA_DO_PRODUTO).cor;
 }
 
-describe("cor da marca no tema escuro (#2482)", () => {
-  for (const caso of CASOS) {
-    describe(caso.rotulo, () => {
-      it("sem a segunda cor, o CSS continua sendo o de hoje — os dois casos da tabela", () => {
-        const css = cssDaMarca(corDe(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: null })), caso.escopo).css;
-        const { claro, escuro } = blocos(css);
+describe("brand color in dark theme (#2482)", () => {
+  for (const caseValue of CASES) {
+    describe(caseValue.rotulo, () => {
+      it("without the second color, the CSS remains as it is today — both cases in the table", () => {
+        const css = cssDaMarca(colorOf(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: null })), caseValue.escopo).css;
+        const { claro: light, escuro: dark } = blocks(css);
 
-        // Tabela da issue, coluna "verde muito escuro": claro = a própria
-        // semente; escuro = o verde acinzentado, que é o DEFEITO medido.
-        expect(claro).toContain("--color-accent: #1c261d;");
-        expect(escuro).toContain(`--color-accent: ${ESCURO_DE_HOJE};`);
-        // `--color-brand` continua sendo a semente principal nos DOIS blocos.
-        expect(claro).toContain("--color-brand: #1c261d;");
-        expect(escuro).toContain("--color-brand: #1c261d;");
+
+
+        expect(light).toContain("--color-accent: #1c261d;");
+        expect(dark).toContain(`--color-accent: ${DARK_OF_TODAY};`);
+
+        expect(light).toContain("--color-brand: #1c261d;");
+        expect(dark).toContain("--color-brand: #1c261d;");
       });
 
-      it("com as duas, o claro usa a primeira e o escuro deriva da segunda", () => {
-        const css = cssDaMarca(corDe(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: SEMENTE_ESCURA })), caso.escopo).css;
-        const { claro, escuro } = blocos(css);
+      it("with both, the light uses the first and the dark derives from the second", () => {
+        const css = cssDaMarca(colorOf(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: SEMENTE_DARK })), caseValue.escopo).css;
+        const { claro: light, escuro: dark } = blocks(css);
 
-        // Critério 2: claro `#1c261d` (o verde), escuro o tom da âmbar que
-        // passa no piso — nunca mais o `#8a948b` de fora da paleta.
-        expect(claro).toContain("--color-accent: #1c261d;");
-        expect(escuro).toContain(`--color-accent: ${ESCURO_DA_SEGUNDA};`);
-        expect(escuro).not.toContain(ESCURO_DE_HOJE);
-        // A segunda semente é do escuro: o claro não pode ter sido contaminado.
-        expect(claro).not.toContain(SEMENTE_ESCURA);
-        // E `--color-brand` segue sendo a semente PRINCIPAL (e-mail e logo).
-        expect(escuro).toContain("--color-brand: #1c261d;");
+
+
+        expect(light).toContain("--color-accent: #1c261d;");
+        expect(dark).toContain(`--color-accent: ${DARK_OF_SECOND};`);
+        expect(dark).not.toContain(DARK_OF_TODAY);
+
+        expect(light).not.toContain(SEMENTE_DARK);
+
+        expect(dark).toContain("--color-brand: #1c261d;");
       });
 
-      it("os dois blocos seguem declarando o MESMO conjunto de tokens", () => {
-        const css = cssDaMarca(corDe(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: SEMENTE_ESCURA })), caso.escopo).css;
-        const { claro, escuro } = blocos(css);
-        expect(tokens(escuro)).toEqual(tokens(claro));
-        expect(tokens(claro).length).toBeGreaterThan(0);
+      it("both blocks continue declaring the SAME set of tokens", () => {
+        const css = cssDaMarca(colorOf(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: SEMENTE_DARK })), caseValue.escopo).css;
+        const { claro: light, escuro: dark } = blocks(css);
+        expect(tokens(dark)).toEqual(tokens(light));
+        expect(tokens(light).length).toBeGreaterThan(0);
       });
 
-      it("a segunda cor pinta igual à primeira quando as duas são a mesma", () => {
-        // Controle: se o par só funcionasse para valores diferentes, o teste
-        // acima provaria um caso e não a regra.
-        const css = cssDaMarca(corDe(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: SEMENTE_CLARA })), caso.escopo).css;
-        const { escuro } = blocos(css);
-        expect(escuro).toContain("--color-accent: #8a948b;");
+      it("the second color paints the same as the first when the two are the same", () => {
+
+
+        const css = cssDaMarca(colorOf(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: SEMENTE_LIGHT })), caseValue.escopo).css;
+        const { escuro: dark } = blocks(css);
+        expect(dark).toContain("--color-accent: #8a948b;");
       });
     });
   }
 
-  it("a segunda semente não muda a marca resolvida sem escuro nenhum", () => {
-    const semSegunda = corDe(casoSemSegunda());
-    expect(semSegunda?.corEscura ?? null).toBeNull();
+  it("the second seed does not change the brand resolved without any darkness", () => {
+    const withoutSecond = colorOf(caseWithoutSecond());
+    expect(withoutSecond?.corEscura ?? null).toBeNull();
   });
 });
 
-describe("o que o sistema ajustou, com as duas cores (#2482)", () => {
-  const sigla = (camada: CamadaDeMarca) =>
-    resolverMarca([camada], REGUA_DO_PRODUTO).motivos.map((m) => `${m.codigo}|${m.tema}|${m.alvo}`);
-  const textos = (camada: CamadaDeMarca) =>
-    avisosDaMarca(resolverMarca([camada], REGUA_DO_PRODUTO).motivos, { claro: 0, escuro: 0 })
+describe("what the system adjusted, with both colors (#2482)", () => {
+  const sigla = (layer: CamadaDeMarca) =>
+    resolverMarca([layer], REGUA_DO_PRODUTO).motivos.map((m) => `${m.codigo}|${m.tema}|${m.alvo}`);
+  const texts = (layer: CamadaDeMarca) =>
+    avisosDaMarca(resolverMarca([layer], REGUA_DO_PRODUTO).motivos, { claro: 0, escuro: 0 })
       .map((a) => a.texto)
       .join("\n");
 
-  for (const caso of CASOS) {
-    describe(caso.rotulo, () => {
-      it("verde + âmbar: só o escuro da âmbar fala, e nenhum alerta de erro ou sucesso sobra", () => {
-        const camada = caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: SEMENTE_ESCURA });
-        expect(sigla(camada)).toEqual(["accent_deslocado|escuro|--color-accent"]);
-        expect(textos(camada)).not.toMatch(/erro|sucesso/);
+  for (const caseValue of CASES) {
+    describe(caseValue.rotulo, () => {
+      it("green + amber: only the dark of the amber speaks, and no error or success alerts are left", () => {
+        const layer = caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: SEMENTE_DARK });
+        expect(sigla(layer)).toEqual(["accent_deslocado|escuro|--color-accent"]);
+        expect(texts(layer)).not.toMatch(/erro|sucesso/);
       });
 
-      it("roxo + cinza: o aviso de cor neutra é do MODO ESCURO, nunca da cor principal", () => {
-        const camada = caso.camada({ accent_hex: "#7a5cd6", accent_dark_hex: "#333333" });
-        expect(sigla(camada)).toEqual([
+      it("purple + gray: neutral color warning is from DARK MODE, never main color", () => {
+        const layer = caseValue.camada({ accent_hex: "#7a5cd6", accent_dark_hex: "#333333" });
+        expect(sigla(layer)).toEqual([
           "accent_deslocado|claro|--color-accent",
           "cor_escura_acromatica|escuro|--color-accent",
         ]);
-        const texto = textos(camada);
-        expect(texto).toContain("The dark mode color is a neutral tone (gray, black or white), and a color like that doesn't highlight anything on screen.");
-        expect(texto).not.toContain("reservada ao logo");
-        expect(texto).not.toMatch(/atenção|erro|sucesso/);
+        const text = texts(layer);
+        expect(text).toContain("The dark mode color is a neutral tone (gray, black or white), and a color like that doesn't highlight anything on screen.");
+        expect(text).not.toContain("reservada ao logo");
+        expect(text).not.toMatch(/atenção|erro|sucesso/);
       });
 
-      it("controle: sem a segunda cor, os motivos são os da principal sozinha", () => {
-        // Se o filtro alcançasse o caso de uma cor só, o verde perderia os
-        // avisos do escuro que ele de fato pinta.
-        expect(sigla(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: null }))).toEqual([
+      it("control: without the second color, the motifs are those of the main color alone", () => {
+
+
+        expect(sigla(caseValue.camada({ accent_hex: SEMENTE_LIGHT, accent_dark_hex: null }))).toEqual([
           "accent_deslocado|escuro|--color-accent",
           "redundancia_nao_cromatica_necessaria|escuro|success",
         ]);
@@ -161,7 +161,7 @@ describe("o que o sistema ajustou, com as duas cores (#2482)", () => {
   }
 });
 
-/** Camada legada (só `accent_hex`) — o formato de TODA linha gravada até hoje. */
-function casoSemSegunda(): CamadaDeMarca {
-  return camadaDaInstalacao({ accent_hex: SEMENTE_CLARA });
+
+function caseWithoutSecond(): CamadaDeMarca {
+  return camadaDaInstalacao({ accent_hex: SEMENTE_LIGHT });
 }

@@ -13,32 +13,32 @@ export const AI_TEST_PHONE_NUMBERS_KEY = "ai_test_phone_numbers" as const;
 export const AI_ACCESS_MODES = ["open", "allowlist", "pre_go_live"] as const;
 export type AiAccessMode = (typeof AI_ACCESS_MODES)[number];
 
-const numeroDeTesteSchema = z.string().transform((valor, ctx) => {
-  const discavel = parseDialablePhone(valor);
-  if (discavel === null || !/^\+[1-9][0-9 ()-]*$/.test(valor.trim())) {
+const testNumberSchema = z.string().transform((value, ctx) => {
+  const dialable = parseDialablePhone(value);
+  if (dialable === null || !/^\+[1-9][0-9 ()-]*$/.test(value.trim())) {
     ctx.addIssue({
       code: "custom",
       message: "Use a phone number with the country code, e.g. +14155550100.",
     });
     return z.NEVER;
   }
-  return canonicalPhoneBR(discavel);
+  return canonicalPhoneBR(dialable);
 });
 
-/** Contrato da tela: ela substitui a configuração inteira numa gravação. */
+
 export const aiAccessUpdateSchema = z
   .object({
     mode: z.enum(["open", "pre_go_live"]),
-    test_phone_numbers: z.array(numeroDeTesteSchema),
+    test_phone_numbers: z.array(testNumberSchema),
   })
-  .transform((valor) => ({
-    ...valor,
-    test_phone_numbers: [...new Set(valor.test_phone_numbers)],
+  .transform((value) => ({
+    ...value,
+    test_phone_numbers: [...new Set(value.test_phone_numbers)],
   }));
 
 export type AiAccessUpdate = z.output<typeof aiAccessUpdateSchema>;
 
-function comoObjeto(metadata: unknown): Record<string, unknown> {
+function asObject(metadata: unknown): Record<string, unknown> {
   return metadata !== null && typeof metadata === "object" && !Array.isArray(metadata)
     ? (metadata as Record<string, unknown>)
     : {};
@@ -46,9 +46,9 @@ function comoObjeto(metadata: unknown): Record<string, unknown> {
 
 /** Lê o estado sem transformar allowlist legado em "aberto" por engano. */
 export function lerModoDeAcessoDaIa(metadata: unknown): AiAccessMode {
-  const valor = comoObjeto(metadata);
-  if (valor.ai_gate !== "allowlist") return "open";
-  return valor.ai_gate_mode === AI_GATE_PRE_GO_LIVE ? "pre_go_live" : "allowlist";
+  const value = asObject(metadata);
+  if (value.ai_gate !== "allowlist") return "open";
+  return value.ai_gate_mode === AI_GATE_PRE_GO_LIVE ? "pre_go_live" : "allowlist";
 }
 
 /**
@@ -56,22 +56,22 @@ export function lerModoDeAcessoDaIa(metadata: unknown): AiAccessMode {
  * fechado: item inválido é ignorado, nunca vira um match permissivo.
  */
 export function lerNumerosDeTeste(metadata: unknown): string[] {
-  const raw = comoObjeto(metadata)[AI_TEST_PHONE_NUMBERS_KEY];
+  const raw = asObject(metadata)[AI_TEST_PHONE_NUMBERS_KEY];
   if (!Array.isArray(raw)) return [];
 
-  const numeros: string[] = [];
+  const numbers: string[] = [];
   for (const item of raw) {
-    const lido = numeroDeTesteSchema.safeParse(item);
-    if (lido.success) numeros.push(lido.data);
+    const readValue = testNumberSchema.safeParse(item);
+    if (readValue.success) numbers.push(readValue.data);
   }
-  return [...new Set(numeros)];
+  return [...new Set(numbers)];
 }
 
 export function preGoLiveAtivo(metadata: unknown): boolean {
   return lerModoDeAcessoDaIa(metadata) === "pre_go_live";
 }
 
-/** Todo canal criado pelo produto nasce fechado até uma abertura explícita. */
+
 export function metadataInicialDoCanal(): Record<string, unknown> {
   return {
     ai_gate: "allowlist",
@@ -80,18 +80,15 @@ export function metadataInicialDoCanal(): Record<string, unknown> {
   };
 }
 
-/**
- * Compara todas as grafias válidas da identidade. No Brasil, isso cobre o
- * nono dígito sem obrigar o operador a cadastrar o mesmo telefone duas vezes.
- */
+
 export function numeroPodeTestar(
-  telefoneDoContato: string | null | undefined,
-  numerosDeTeste: readonly string[],
+  contactPhone: string | null | undefined,
+  testNumbers: readonly string[],
 ): boolean {
-  if (!telefoneDoContato) return false;
-  const variantesDoContato = new Set(phoneLookupVariants(telefoneDoContato));
-  if (variantesDoContato.size === 0) return false;
-  return numerosDeTeste.some((numero) =>
-    phoneLookupVariants(numero).some((variante) => variantesDoContato.has(variante)),
+  if (!contactPhone) return false;
+  const contactVariants = new Set(phoneLookupVariants(contactPhone));
+  if (contactVariants.size === 0) return false;
+  return testNumbers.some((number) =>
+    phoneLookupVariants(number).some((variant) => contactVariants.has(variant)),
   );
 }

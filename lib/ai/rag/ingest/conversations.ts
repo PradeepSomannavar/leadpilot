@@ -20,10 +20,7 @@ const VALIDATOR_MIN_MSGS = 10;
 export interface IngestConversationsArgs {
   organizationId: string;
   agentId: string;
-  /**
-   * A janela do lote: a conversa entra se o momento em que ficou ELEGÍVEL
-   * (marcada em `usable_for_rag` e resolvida) está depois disto.
-   */
+
   sinceTs: Date;
   /** Max conversations processed per call. Default 50. */
   cap?: number;
@@ -36,14 +33,14 @@ export interface IngestConversationsResult {
   embeddingSkipped: boolean;
 }
 
-/** A fonte de conversas da ORGANIZAÇÃO, criada no primeiro lote. */
+
 async function ensureConversationsSource(
   organizationId: string,
   agentId: string,
 ): Promise<string | null> {
   const admin = createAdminClient();
 
-  const { data: existentes } = await admin
+  const { data: existingItems } = await admin
     .from("ai_knowledge_sources")
     .select("id")
     .eq("organization_id", organizationId)
@@ -52,14 +49,14 @@ async function ensureConversationsSource(
     .order("created_at", { ascending: true })
     .limit(1);
 
-  const primeira = (existentes ?? [])[0] as { id: string } | undefined;
-  if (primeira) return primeira.id;
+  const first = (existingItems ?? [])[0] as { id: string } | undefined;
+  if (first) return first.id;
 
   const { data: inserted, error } = await admin
     .from("ai_knowledge_sources")
     .insert({
       organization_id: organizationId,
-      // Histórico: de qual assistente partiu o primeiro lote. Não é dono.
+
       agent_id: agentId,
       source_type: "conversas",
       name: "Previous conversations",
@@ -104,7 +101,7 @@ function buildTranscript(messages: MsgRow[]): string {
   return lines.join("\n");
 }
 
-/** Tira do lote as conversas de contatos pessoais (spec 21, etapa 9). */
+
 async function semConversasDePessoal(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
@@ -118,9 +115,9 @@ async function semConversasDePessoal(
     .eq("organization_id", organizationId)
     .eq("is_personal", true)
     .in("id", ids);
-  const pessoais = new Set(((data ?? []) as Array<{ id: string }>).map((c) => c.id));
-  if (pessoais.size === 0) return convs;
-  return convs.filter((c) => !pessoais.has(c.contact_id));
+  const personal = new Set(((data ?? []) as Array<{ id: string }>).map((c) => c.id));
+  if (personal.size === 0) return convs;
+  return convs.filter((c) => !personal.has(c.contact_id));
 }
 
 export async function ingestConversationsBatch(
@@ -130,10 +127,10 @@ export async function ingestConversationsBatch(
   const cap = args.cap ?? 50;
   const admin = createAdminClient();
 
-  // A chave é resolvida UMA vez por lote, e POR ORGANIZAÇÃO: a versão anterior
-  // perguntava ao `process.env`, então uma organização que tivesse cadastrado a …
-  const chave = await resolverChaveDeEmbedding(organizationId, "embedding_indexar");
-  if (!chave) {
+
+
+  const key = await resolverChaveDeEmbedding(organizationId, "embedding_indexar");
+  if (!key) {
     console.warn(
       "[kb-conversations] organização sem chave de embedding; lote adiado",
       organizationId,
@@ -182,7 +179,7 @@ export async function ingestConversationsBatch(
       knowledgeSourceId: sourceId,
       agentId,
       sourceType: "conversas",
-      embeddingModel: modeloDeEmbedding(chave.provedor),
+      embeddingModel: modeloDeEmbedding(key.provedor),
     });
     versionId = v.versionId;
   } catch (err) {
@@ -198,9 +195,9 @@ export async function ingestConversationsBatch(
   let skipped = 0;
   let totalChunkInserts = 0;
 
-  // O perfil do PAÍS da organização (issue #1033): o mesmo conjunto de padrões
-  // anonimiza e vigia.
-  const padroes = padroesDaIngestao(await perfilDaOrganizacao(admin, organizationId));
+
+
+  const defaults = padroesDaIngestao(await perfilDaOrganizacao(admin, organizationId));
 
   for (const conv of conversations) {
     // Defense in depth: re-check org id.
@@ -241,7 +238,7 @@ export async function ingestConversationsBatch(
     }
 
     // b. Anonymize.
-    const { anonymized, hits } = anonymize(transcript, padroes);
+    const { anonymized, hits } = anonymize(transcript, defaults);
 
     // c. False-negative guard: long conversation with zero PII signal is
     //    suspicious -> route to manual review, do NOT ingest.
@@ -269,7 +266,7 @@ export async function ingestConversationsBatch(
     // e. Final leak guard.
     let leaked = false;
     for (const chunk of chunks) {
-      const residual = detectResidualPii(chunk, padroes);
+      const residual = detectResidualPii(chunk, defaults);
       if (residual) {
         console.error(
           `[kb-conversations] PII LEAK detected (${residual}) -- skipping conversation`,
@@ -299,7 +296,7 @@ export async function ingestConversationsBatch(
 
       let embedding: number[];
       try {
-        const embedded = await embedText(content, { organizationId, chave });
+        const embedded = await embedText(content, { organizationId, chave: key });
         embedding = embedded.embedding;
       } catch (err) {
         console.error(
@@ -330,8 +327,8 @@ export async function ingestConversationsBatch(
           },
         },
         {
-          // A constraint que EXISTE é `ai_chunks_position_unique`
-          // (knowledge_source_id, kb_version_id, position).
+
+
           onConflict: "knowledge_source_id,kb_version_id,position",
           ignoreDuplicates: true,
         },
@@ -355,8 +352,8 @@ export async function ingestConversationsBatch(
       continue;
     }
 
-    // `ingested` é IRREVERSÍVEL: o filtro do lote é `rag_review_status is null`,
-    // então marcar sem ter gravado nada tira a conversa da fila para sempre.
+
+
     if (convChunkInserts === 0) {
       skipped++;
       continue;

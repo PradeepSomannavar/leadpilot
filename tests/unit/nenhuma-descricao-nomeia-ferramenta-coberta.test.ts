@@ -11,7 +11,7 @@ import { shapeToZodObject } from "@/lib/ai/runtime/tools";
 import { allTools } from "@/lib/mcp/tools";
 import { COBERTA_PELA_NATIVA } from "@/lib/mcp/tools/ferramentas-do-harness";
 
-const FERRAMENTAS: ReadonlyArray<{
+const TOOLS: ReadonlyArray<{
   nome: string;
   description: string;
   schema: FlexibleSchema<unknown>;
@@ -21,8 +21,8 @@ const FERRAMENTAS: ReadonlyArray<{
     description: t.description,
     schema: shapeToZodObject(t.inputSchema as Record<string, z.ZodTypeAny>),
   })),
-  ...Object.entries(AGENT_TOOL_DEFS).map(([nome, d]) => ({
-    nome,
+  ...Object.entries(AGENT_TOOL_DEFS).map(([name, d]) => ({
+    nome: name,
     description: d.description,
     schema: d.inputSchema,
   })),
@@ -33,25 +33,25 @@ const FERRAMENTAS: ReadonlyArray<{
   },
 ];
 
-describe("nenhuma ferramenta cita pelo nome uma que sai do turno", () => {
-  it("guarda de vacuidade: a varredura alcança o catálogo e as nativas", () => {
+describe("no tool mentions one that leaves the shift by name", () => {
+  it("void guard: scan reaches catalog and natives", () => {
     expect(allTools.length).toBeGreaterThan(50);
-    expect(FERRAMENTAS.map((f) => f.nome)).toContain("crm_book_appointment");
-    expect(FERRAMENTAS.map((f) => f.nome)).toContain("crm_list_at_risk_leads");
-    expect(FERRAMENTAS.map((f) => f.nome)).toContain("send_message");
+    expect(TOOLS.map((f) => f.nome)).toContain("crm_book_appointment");
+    expect(TOOLS.map((f) => f.nome)).toContain("crm_list_at_risk_leads");
+    expect(TOOLS.map((f) => f.nome)).toContain("send_message");
   });
 
-  it("⭐ descrição e .describe não nomeiam ferramenta coberta pela nativa", async () => {
-    const citacoes: string[] = [];
-    for (const f of FERRAMENTAS) {
-      const texto = JSON.stringify({
+  it("⭐ description and .describe do not name tool covered by native", async () => {
+    const quotes: string[] = [];
+    for (const f of TOOLS) {
+      const text = JSON.stringify({
         description: f.description,
         schema: await esquemaParaOProvedor(f.schema, { semPadrao: false }),
       });
       for (const coberta of Object.keys(COBERTA_PELA_NATIVA)) {
-        if (coberta !== f.nome && texto.includes(coberta)) citacoes.push(`${f.nome} → ${coberta}`);
+        if (coberta !== f.nome && text.includes(coberta)) quotes.push(`${f.nome} → ${coberta}`);
       }
     }
-    expect(citacoes, "troque o nome pelo conceito (ex.: 'a ferramenta de agendar retorno')").toEqual([]);
+    expect(quotes, "troque o nome pelo conceito (ex.: 'a ferramenta de agendar retorno')").toEqual([]);
   });
 });

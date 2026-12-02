@@ -14,7 +14,7 @@ import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 import { abreCardAdicionalNoFunil } from "./abre-card-adicional";
 import type { OrigemParaClonar } from "./clonar-para-funil";
 
-const criar = vi.mocked(createLeadHandler);
+const create = vi.mocked(createLeadHandler);
 
 const handlerCtx: HandlerCtx = {
   organization_id: "org-1",
@@ -22,7 +22,7 @@ const handlerCtx: HandlerCtx = {
   requestId: "job-1",
 };
 
-const etapa = (id: string, position: number, extra: Record<string, unknown> = {}) => ({
+const stage = (id: string, position: number, extra: Record<string, unknown> = {}) => ({
   id,
   pipeline_id: "pipe-destino",
   position,
@@ -32,15 +32,15 @@ const etapa = (id: string, position: number, extra: Record<string, unknown> = {}
   ...extra,
 });
 
-function admin(etapas: unknown[], error: { message: string } | null = null) {
-  const cadeia: Record<string, unknown> = {};
-  cadeia.select = () => cadeia;
-  cadeia.eq = () => cadeia;
-  cadeia.order = async () => ({ data: etapas, error });
-  return { from: () => cadeia } as never;
+function admin(stages: unknown[], error: { message: string } | null = null) {
+  const chain: Record<string, unknown> = {};
+  chain.select = () => chain;
+  chain.eq = () => chain;
+  chain.order = async () => ({ data: stages, error });
+  return { from: () => chain } as never;
 }
 
-const origem = {
+const source = {
   id: "lead-con",
   pipeline_id: "pipe-origem",
   status: "open",
@@ -59,20 +59,20 @@ const origem = {
 } as unknown as OrigemParaClonar;
 
 describe("abreCardAdicionalNoFunil", () => {
-  beforeEach(() => criar.mockClear());
+  beforeEach(() => create.mockClear());
 
-  it("cria o card no funil de destino, na etapa pedida, levando só a identidade", async () => {
+  it("creates card in destination pipeline and requested stage, carrying only identity", async () => {
     const r = await abreCardAdicionalNoFunil(
-      admin([etapa("e1", 1000), etapa("e2", 2000)]),
+      admin([stage("e1", 1000), stage("e2", 2000)]),
       "org-1",
       handlerCtx,
-      origem,
+      source,
       "pipe-destino",
       "e2",
     );
 
     expect(r.ok).toBe(true);
-    const payload = criar.mock.calls[0]![2] as unknown as Record<string, unknown>;
+    const payload = create.mock.calls[0]![2] as unknown as Record<string, unknown>;
     expect(payload).toMatchObject({
       pipeline_id: "pipe-destino",
       stage_id: "e2",
@@ -81,68 +81,68 @@ describe("abreCardAdicionalNoFunil", () => {
       source: "whatsapp",
       source_metadata: { aberto_ao_lado_de: { lead_id: "lead-con", pipeline_id: "pipe-origem" } },
     });
-    // O que pertence ao OUTRO produto não atravessa: etiquetas, campos, valor, dono.
+
     expect(payload.tags).toEqual([]);
-    for (const campo of ["custom_fields", "value_cents", "owner_user_id", "owner_agent_id", "description"]) {
-      expect(payload).not.toHaveProperty(campo);
+    for (const field of ["custom_fields", "value_cents", "owner_user_id", "owner_agent_id", "description"]) {
+      expect(payload).not.toHaveProperty(field);
     }
-    // O rastro do canal de origem também não é copiado para o card do outro produto.
+
     expect(payload.source_metadata).not.toHaveProperty("utm_source");
   });
 
-  it("sem etapa declarada → a primeira etapa aberta do funil", async () => {
+  it("no declared stage → first open stage in pipeline", async () => {
     await abreCardAdicionalNoFunil(
-      admin([etapa("ganho", 100, { is_won: true }), etapa("e2", 2000), etapa("e1", 1000)]),
+      admin([stage("ganho", 100, { is_won: true }), stage("e2", 2000), stage("e1", 1000)]),
       "org-1",
       handlerCtx,
-      origem,
+      source,
       "pipe-destino",
       null,
     );
 
-    expect((criar.mock.calls[0]![2] as unknown as Record<string, unknown>).stage_id).toBe("e1");
+    expect((create.mock.calls[0]![2] as unknown as Record<string, unknown>).stage_id).toBe("e1");
   });
 
-  it("etapa de outro funil → recusa com o código, sem criar nada", async () => {
+  it("stage from another pipeline → rejection code without creation", async () => {
     const r = await abreCardAdicionalNoFunil(
-      admin([etapa("e1", 1000)]),
+      admin([stage("e1", 1000)]),
       "org-1",
       handlerCtx,
-      origem,
+      source,
       "pipe-destino",
       "etapa-de-outro-funil",
     );
 
     expect(r).toEqual({ ok: false, error: "stage_pipeline_mismatch" });
-    expect(criar).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
-  it("etapa de fechamento como destino → recusa", async () => {
+  it("closing stage as destination → rejection", async () => {
     const r = await abreCardAdicionalNoFunil(
-      admin([etapa("perdido", 9000, { is_lost: true })]),
+      admin([stage("perdido", 9000, { is_lost: true })]),
       "org-1",
       handlerCtx,
-      origem,
+      source,
       "pipe-destino",
       "perdido",
     );
 
     expect(r).toEqual({ ok: false, error: "stage_destino_terminal" });
-    expect(criar).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
-  it("falha ao ler as etapas → devolve o erro, não lança", async () => {
-    const r = await abreCardAdicionalNoFunil(admin([], { message: "banco fora" }), "org-1", handlerCtx, origem, "pipe-destino", null);
+  it("stage read failure → returns error without throwing", async () => {
+    const r = await abreCardAdicionalNoFunil(admin([], { message: "banco fora" }), "org-1", handlerCtx, source, "pipe-destino", null);
 
     expect(r).toEqual({ ok: false, error: "banco fora" });
-    expect(criar).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
-  it("a régua de campos obrigatórios (422 do createLeadHandler) sobe intacta para o chamador", async () => {
-    criar.mockRejectedValueOnce(Object.assign(new Error("faltam campos"), { code: "required_fields_missing" }));
+  it("required-fields rules (createLeadHandler 422) reach caller unchanged", async () => {
+    create.mockRejectedValueOnce(Object.assign(new Error("faltam campos"), { code: "required_fields_missing" }));
 
     await expect(
-      abreCardAdicionalNoFunil(admin([etapa("e1", 1000)]), "org-1", handlerCtx, origem, "pipe-destino", null),
+      abreCardAdicionalNoFunil(admin([stage("e1", 1000)]), "org-1", handlerCtx, source, "pipe-destino", null),
     ).rejects.toMatchObject({ code: "required_fields_missing" });
   });
 });

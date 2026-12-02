@@ -28,25 +28,25 @@ vi.mock("@/hooks/channels/usePacingKnobs", () => ({
 
 vi.mock("@/components/connections/AntiBanSheet", () => ({ AntiBanSheet: () => null }));
 
-const listagem: {
+const listing: {
   data: ChannelSession[] | undefined;
   isLoading: boolean;
   isError: boolean;
   schemaOutdated: boolean;
 } = { data: [], isLoading: false, isError: false, schemaOutdated: false };
 
-// Só a listagem é dublada: `channelLabel` do módulo real é o que nomeia os
-// cartões, e é por ele que os casos abaixo encontram cada canal na tela.
+
+
 vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
   const real = await original<typeof CanaisModule>();
-  return { ...real, useChannelSessions: () => listagem };
+  return { ...real, useChannelSessions: () => listing };
 });
 
 import { ConnectionsClient } from "@/components/connections/ConnectionsClient";
 
-const ETIQUETA = "Official API";
+const LABEL = "Official API";
 
-function canal(over: Partial<ChannelSession> = {}): ChannelSession {
+function channel(over: Partial<ChannelSession> = {}): ChannelSession {
   return {
     id: "canal-1",
     provider: CHANNEL_PROVIDER_WAHA,
@@ -64,15 +64,15 @@ function canal(over: Partial<ChannelSession> = {}): ChannelSession {
   };
 }
 
-/** O canal oficial: sem sessão no transporte, revogado por credencial. */
-const oficial = canal({
+
+const official = channel({
   id: "oficial-1",
   provider: CHANNEL_PROVIDER_META,
   waha_session_name: null,
   display_name: "Atendimento oficial",
 });
 
-const porQr = canal({ id: "qr-1", display_name: "Sales" });
+const byQr = channel({ id: "qr-1", display_name: "Sales" });
 
 function wrap(ui: React.ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -82,10 +82,10 @@ function wrap(ui: React.ReactNode) {
 beforeEach(() => {
   getMock.mockReset();
   postMock.mockReset();
-  listagem.data = [oficial];
-  listagem.isLoading = false;
-  listagem.isError = false;
-  listagem.schemaOutdated = false;
+  listing.data = [official];
+  listing.isLoading = false;
+  listing.isError = false;
+  listing.schemaOutdated = false;
 });
 
 afterEach(() => {
@@ -93,72 +93,72 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("o canal oficial na lista de números", () => {
-  it("traz a etiqueta de API oficial ao lado do nome", () => {
+describe("the official channel in the list of numbers", () => {
+  it("brings the official API tag next to the name", () => {
     render(wrap(<ConnectionsClient wahaConfigured />));
 
     expect(screen.getByText("Atendimento oficial")).toBeInTheDocument();
-    expect(screen.getByText(ETIQUETA)).toBeInTheDocument();
+    expect(screen.getByText(LABEL)).toBeInTheDocument();
   });
 
-  it("a etiqueta não substitui o estado da conexão — os dois badges convivem", () => {
+  it("the label does not replace the connection status — the two badges coexist", () => {
     render(wrap(<ConnectionsClient wahaConfigured />));
 
-    expect(screen.getByText(ETIQUETA)).toBeInTheDocument();
+    expect(screen.getByText(LABEL)).toBeInTheDocument();
     expect(screen.getByText("Connected")).toBeInTheDocument();
   });
 
-  it("o canal de QR não recebe a etiqueta", () => {
-    listagem.data = [porQr];
+  it("the QR channel does not receive the tag", () => {
+    listing.data = [byQr];
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
     expect(screen.getByText("Sales")).toBeInTheDocument();
-    expect(screen.queryByText(ETIQUETA)).not.toBeInTheDocument();
+    expect(screen.queryByText(LABEL)).not.toBeInTheDocument();
   });
 
-  it("o canal de provedor parceiro também não: oficial é um só", () => {
-    listagem.data = [canal({ id: "parceiro-1", provider: CHANNEL_PROVIDER_ZERNIO, display_name: "Parceiro" })];
+  it("neither does the partner provider channel: there is only one official channel", () => {
+    listing.data = [channel({ id: "parceiro-1", provider: CHANNEL_PROVIDER_ZERNIO, display_name: "Parceiro" })];
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
     expect(screen.getByText("Parceiro")).toBeInTheDocument();
-    expect(screen.queryByText(ETIQUETA)).not.toBeInTheDocument();
+    expect(screen.queryByText(LABEL)).not.toBeInTheDocument();
   });
 
-  it("número por QR recém-criado, ainda sem nome de sessão, não vira oficial", () => {
-    // É o caso que separa esta etiqueta do botão Reconectar: sem sessão no
-    // transporte não é sinônimo de canal oficial.
-    listagem.data = [
-      canal({ id: "qr-novo", display_name: null, phone_number: null, waha_session_name: null, status: "STARTING" }),
+  it("newly created QR number, without session name yet, does not become official", () => {
+
+
+    listing.data = [
+      channel({ id: "qr-novo", display_name: null, phone_number: null, waha_session_name: null, status: "STARTING" }),
     ];
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
     expect(screen.getByText("Unnamed number")).toBeInTheDocument();
-    expect(screen.queryByText(ETIQUETA)).not.toBeInTheDocument();
+    expect(screen.queryByText(LABEL)).not.toBeInTheDocument();
   });
 });
 
-describe("a lista não esconde canal nenhum", () => {
-  it("mostra o oficial e o número por QR na mesma lista, com uma etiqueta só", () => {
-    listagem.data = [oficial, porQr];
+describe("the list does not hide any channels", () => {
+  it("shows the official and the QR number in the same list, with a single label", () => {
+    listing.data = [official, byQr];
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
     expect(screen.getByText("Atendimento oficial")).toBeInTheDocument();
     expect(screen.getByText("Sales")).toBeInTheDocument();
-    expect(screen.getAllByText(ETIQUETA)).toHaveLength(1);
+    expect(screen.getAllByText(LABEL)).toHaveLength(1);
   });
 
-  it("o canal oficial continua na lista mesmo sem o serviço de WhatsApp configurado", () => {
-    // A aba é a única porta para ver e excluir o canal oficial quando o
-    // transporte nem está no ar — filtrá-lo aqui o deixaria inalcançável.
-    listagem.data = [oficial, porQr];
+  it("the official channel remains on the list even without the WhatsApp service configured", () => {
+
+
+    listing.data = [official, byQr];
 
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
 
     expect(screen.getByText("Atendimento oficial")).toBeInTheDocument();
-    expect(screen.getByText(ETIQUETA)).toBeInTheDocument();
+    expect(screen.getByText(LABEL)).toBeInTheDocument();
   });
 });

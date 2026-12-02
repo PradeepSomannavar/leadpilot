@@ -1,30 +1,26 @@
 import type { Pessoa } from "@/components/agenda/tipos";
 
-/** QUEM a agenda mostra no painel — e a única condição em que ele pode dizer "Você". */
-export function resolverResponsavelDoPainel(entrada: {
+export function resolverResponsavelDoPainel(entry: {
   pessoas: Pessoa[];
   donoId: string | null;
   usuarioId: string;
-  /** O PROFISSIONAL ISOLADO no filtro da agenda (issue #4186) — `null` = "todos". */
   isoladaId?: string | null;
 }): Pessoa {
-  const { pessoas, donoId, usuarioId, isoladaId } = entrada;
+  const { pessoas: people, donoId: ownerId, usuarioId: userId, isoladaId: isolatedId } = entry;
 
-  const pessoa =
-    (isoladaId ? pessoas.find((p) => p.id === isoladaId) : undefined) ??
-    pessoas.find((p) => p.id === donoId) ??
-    pessoas.find((p) => p.id === usuarioId) ??
-    // Nunca "Você": sem lista da equipe, o nome de outra pessoa é desconhecido.
-    { id: donoId ?? "", nome: "No name", trilha: 1 };
+  const person =
+    (isolatedId ? people.find((p) => p.id === isolatedId) : undefined) ??
+    people.find((p) => p.id === ownerId) ??
+    people.find((p) => p.id === userId) ??
+    { id: ownerId ?? "", nome: "No name", trilha: 1 };
 
-  return { ...pessoa, nome: pessoa.id === usuarioId ? "You" : pessoa.nome };
+  return { ...person, nome: person.id === userId ? "You" : person.nome };
 }
 
-/** A agenda resolvida é a de quem está logado? */
-export function oResponsavelEhQuemEstaLogado(entrada: {
+export function oResponsavelEhQuemEstaLogado(entry: {
   pessoas: Pessoa[];
   donoId: string | null;
   usuarioId: string;
 }): boolean {
-  return resolverResponsavelDoPainel(entrada).id === entrada.usuarioId;
+  return resolverResponsavelDoPainel(entry).id === entry.usuarioId;
 }

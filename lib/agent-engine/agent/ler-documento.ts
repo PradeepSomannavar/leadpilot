@@ -1,7 +1,4 @@
-/**
- * `ler_documento` — a ferramenta que abre UM material da base de conhecimento
- * pelo id, no turno do agente (#4133, item 2).
- */
+
 import type { Queryable } from "../queue/queue";
 import type { extrairTextoDoArquivo } from "@/lib/ai/rag/ingest/documento";
 import {
@@ -10,10 +7,7 @@ import {
   type OrigemDoConteudo,
 } from "@/lib/ai/knowledge/conteudo-do-material";
 
-/**
- * Teto da leitura POR CHAMADA (~6,8k tokens pela régua de 3,5 chars/token).
- * Uma política de 40 páginas não cabe num turno de atendimento;
- */
+
 export const TETO_DE_CARACTERES_DO_DOCUMENTO = 24_000;
 
 export interface DocumentoLido {
@@ -21,13 +15,13 @@ export interface DocumentoLido {
   source_id: string;
   nome: string;
   origem: OrigemDoConteudo;
-  /** Texto legível entregue ao modelo (FAQ renderizado como P:/R:). */
+
   conteudo: string;
-  /** Quantos itens/trechos o material tem — não quantos couberam. */
+
   total: number;
-  /** A leitura NÃO cobriu o material inteiro (há mais do que o entregue). */
+
   truncado: boolean;
-  /** Por que está incompleto, ou o que impediu de ler o arquivo. `null` = inteiro. */
+
   motivo: string | null;
 }
 
@@ -41,12 +35,13 @@ export type ErroDaLeituraDeDocumento = {
 
 export type ResultadoDaLeituraDeDocumento = DocumentoLido | ErroDaLeituraDeDocumento;
 
-/** Pares de FAQ como texto: é o mesmo conteúdo da tela, em forma que o modelo lê. */
+
 export function renderizarParesDeFaq(
-  itens: readonly { question: string; answer: string }[],
+  items: readonly { question: string; answer: string }[],
 ): string {
-  return itens.map((par) => `P: ${par.question}\nR: ${par.answer}`).join("\n\n");
+  return items.map((pair) => `P: ${pair.question}\nR: ${pair.answer}`).join("\n\n");
 }
+
 
 /**
  * Lê UM material do acervo da organização do turno. Escopado por
@@ -56,10 +51,11 @@ export async function lerDocumentoDoMaterial(
   db: Queryable,
   args: { organizationId: string; sourceId: string },
   deps?: {
+
     /** Injeção para teste: a extração do blob real fala com o Storage. */
     extrair?: typeof extrairTextoDoArquivo;
-    /** Aviso de falha de infraestrutura (o chamador decide onde logar). */
-    aviso?: (mensagem: string, dados?: Record<string, unknown>) => void;
+
+    aviso?: (messageLocal: string, data?: Record<string, unknown>) => void;
   },
 ): Promise<ResultadoDaLeituraDeDocumento> {
   const sourceId = typeof args.sourceId === "string" ? args.sourceId.trim() : "";
@@ -74,14 +70,14 @@ export async function lerDocumentoDoMaterial(
     };
   }
 
-  const leitura = await lerMaterial(
+  const read = await lerMaterial(
     leitorDePool(db),
     { orgId: args.organizationId, sourceId },
     deps?.extrair !== undefined ? { extrair: deps.extrair } : undefined,
   );
 
-  if (!leitura.ok) {
-    if (leitura.falha === "nao_encontrado") {
+  if (!read.ok) {
+    if (read.falha === "nao_encontrado") {
       return {
         ok: false,
         error: {
@@ -102,13 +98,13 @@ export async function lerDocumentoDoMaterial(
     };
   }
 
-  const material = leitura.material;
-  const bruto =
+  const material = read.material;
+  const raw =
     material.origem === "faq" && material.itens !== null
       ? renderizarParesDeFaq(material.itens)
       : (material.conteudo ?? "");
 
-  if (bruto.trim() === "") {
+  if (raw.trim() === "") {
     return {
       ok: false,
       error: {
@@ -119,16 +115,16 @@ export async function lerDocumentoDoMaterial(
     };
   }
 
-  let conteudo = bruto;
-  let truncado = material.truncado;
-  let motivo = material.motivo;
-  if (bruto.length > TETO_DE_CARACTERES_DO_DOCUMENTO) {
-    conteudo = bruto.slice(0, TETO_DE_CARACTERES_DO_DOCUMENTO);
-    truncado = true;
-    motivo =
-      `the material has ${bruto.length} characters and the reading delivered the first ${TETO_DE_CARACTERES_DO_DOCUMENTO}; the rest wasn't read — don't claim what would only be there.`;
-  } else if (truncado && motivo === null) {
-    motivo =
+  let content = raw;
+  let truncated = material.truncado;
+  let reason = material.motivo;
+  if (raw.length > TETO_DE_CARACTERES_DO_DOCUMENTO) {
+    content = raw.slice(0, TETO_DE_CARACTERES_DO_DOCUMENTO);
+    truncated = true;
+    reason =
+      `the material has ${raw.length} characters and the reading delivered the first ${TETO_DE_CARACTERES_DO_DOCUMENTO}; the rest wasn't read — don't claim what would only be there.`;
+  } else if (truncated && reason === null) {
+    reason =
       `the material has ${material.total} items and the reading delivered the first ${material.itens?.length ?? material.total}; the rest wasn't read.`;
   }
 
@@ -137,9 +133,9 @@ export async function lerDocumentoDoMaterial(
     source_id: sourceId,
     nome: material.nome,
     origem: material.origem,
-    conteudo,
+    conteudo: content,
     total: material.total,
-    truncado,
-    motivo,
+    truncado: truncated,
+    motivo: reason,
   };
 }

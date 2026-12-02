@@ -1,10 +1,10 @@
 import { normalizaTelefone, parseCsv } from "@/lib/contacts/csv";
 import { precoParaCentavos } from "@/lib/schemas/produtos";
 
-/** A PLANILHA DE LEADS — da lista que a empresa já tem para dentro do funil. */
 
-/** Como cada coluna pode vir escrita. A primeira forma é a que a gente sugere. */
-const COLUNAS: Record<string, readonly string[]> = {
+
+
+const COLUMNS: Record<string, readonly string[]> = {
   titulo: [
     "nome", "titulo", "título", "lead", "negocio", "negócio", "oportunidade", "empresa", "assunto",
     "nombre", "oportunidad", "asunto",
@@ -24,8 +24,8 @@ const COLUNAS: Record<string, readonly string[]> = {
   etiquetas: ["tags", "etiquetas", "marcadores"],
 };
 
-function normalizarCabecalho(texto: string): string {
-  return texto
+function normalizeHeader(text: string): string {
+  return text
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
@@ -33,21 +33,21 @@ function normalizarCabecalho(texto: string): string {
     .trim();
 }
 
-function campoDaColuna(cabecalho: string): string | null {
-  const alvo = normalizarCabecalho(cabecalho);
-  for (const [campo, formas] of Object.entries(COLUNAS)) {
-    if (formas.some((f) => normalizarCabecalho(f) === alvo)) return campo;
+function fieldOfColumn(header: string): string | null {
+  const target = normalizeHeader(header);
+  for (const [field, shapes] of Object.entries(COLUMNS)) {
+    if (shapes.some((f) => normalizeHeader(f) === target)) return field;
   }
   return null;
 }
 
 export interface LinhaDeLead {
-  /** A linha como a pessoa a vê na planilha: 1 é o cabeçalho. */
+
   linha: number;
   title: string;
   description: string | null;
   value_cents: number | null;
-  /** Já em E.164, ou nulo quando a célula não era um telefone. */
+
   telefone: string | null;
   nome_do_contato: string | null;
   email: string | null;
@@ -63,107 +63,107 @@ export interface ErroDaLinha {
 export interface ResultadoDaLeitura {
   leads: LinhaDeLead[];
   erros: ErroDaLinha[];
-  /** Colunas que a planilha trouxe e este importador não conhece. */
+
   colunasIgnoradas: string[];
 }
 
-/** A origem gravada em `crm_leads.source` — vocabulário, não string solta. */
+
 export const ORIGEM_DA_PLANILHA = "importacao_planilha";
 
 export function lerPlanilhaDeLeads(
-  conteudo: string,
+  content: string,
   t?: (text: string) => string,
 ): ResultadoDaLeitura | { erro: string } {
   const _t = t || ((x) => x);
-  const linhas = parseCsv(conteudo).filter((l) => l.some((c) => c.trim() !== ""));
-  if (linhas.length === 0) return { erro: _t("The spreadsheet is empty.") };
+  const rows = parseCsv(content).filter((l) => l.some((c) => c.trim() !== ""));
+  if (rows.length === 0) return { erro: _t("The spreadsheet is empty.") };
 
-  const cabecalho = linhas[0]!;
-  const mapa = new Map<number, string>();
-  const colunasIgnoradas: string[] = [];
-  cabecalho.forEach((titulo, i) => {
-    const campo = campoDaColuna(titulo);
-    if (campo && ![...mapa.values()].includes(campo)) mapa.set(i, campo);
-    else if (titulo.trim() !== "") colunasIgnoradas.push(titulo.trim());
+  const header = rows[0]!;
+  const map = new Map<number, string>();
+  const columnsIgnored: string[] = [];
+  header.forEach((title, i) => {
+    const field = fieldOfColumn(title);
+    if (field && ![...map.values()].includes(field)) map.set(i, field);
+    else if (title.trim() !== "") columnsIgnored.push(title.trim());
   });
 
-  const campos = new Set(mapa.values());
-  // Sem nada que NOMEIE o negócio não há card — e dizer isso antes de
-  // processar 300 linhas evita um relatório com 300 erros iguais.
-  if (!campos.has("titulo") && !campos.has("contato")) {
+  const fields = new Set(map.values());
+
+
+  if (!fields.has("titulo") && !fields.has("contato")) {
     return {
       erro:
         _t("The spreadsheet needs a column with the deal's or contact's name. Found: ") +
-        (cabecalho.filter((c) => c.trim()).join(", ") || _t("no column")) +
+        (header.filter((c) => c.trim()).join(", ") || _t("no column")) +
         ".",
     };
   }
 
   const leads: LinhaDeLead[] = [];
-  const erros: ErroDaLinha[] = [];
+  const errors: ErroDaLinha[] = [];
 
-  for (let i = 1; i < linhas.length; i += 1) {
-    const bruto = linhas[i]!;
-    const numeroNaPlanilha = i + 1;
-    const valor = (campo: string): string => {
-      for (const [idx, c] of mapa) if (c === campo) return (bruto[idx] ?? "").trim();
+  for (let i = 1; i < rows.length; i += 1) {
+    const raw = rows[i]!;
+    const numberInSpreadsheet = i + 1;
+    const value = (field: string): string => {
+      for (const [idx, c] of map) if (c === field) return (raw[idx] ?? "").trim();
       return "";
     };
 
-    const nomeDoContato = valor("contato").replace(/\s+/g, " ");
-    // Sem coluna de título, o nome do contato NOMEIA o card. O original punha
-    // "Lead importado" nesse caso, e uma planilha de 300 nomes virava 300 cards …
-    const title = (valor("titulo").replace(/\s+/g, " ") || nomeDoContato).slice(0, 200);
+    const nameOfContact = value("contato").replace(/\s+/g, " ");
+
+
+    const title = (value("titulo").replace(/\s+/g, " ") || nameOfContact).slice(0, 200);
     if (title.length < 2) {
-      erros.push({ linha: numeroNaPlanilha, motivo: _t("no deal name and no contact name") });
+      errors.push({ linha: numberInSpreadsheet, motivo: _t("no deal name and no contact name") });
       continue;
     }
 
-    const valorTexto = valor("valor");
-    const value_cents = valorTexto === "" ? null : precoParaCentavos(valorTexto);
-    if (valorTexto !== "" && value_cents === null) {
-      // O valor cru entra na mensagem: quem vai corrigir precisa achar a célula.
-      erros.push({
-        linha: numeroNaPlanilha,
+    const valueText = value("valor");
+    const value_cents = valueText === "" ? null : precoParaCentavos(valueText);
+    if (valueText !== "" && value_cents === null) {
+
+      errors.push({
+        linha: numberInSpreadsheet,
         motivo:
-          _t("unrecognized value (") + `"${valorTexto}"` + ")" + _t(" — write it like this: 1,200.00"),
+          _t("unrecognized value (") + `"${valueText}"` + ")" + _t(" — write it like this: 1,200.00"),
       });
       continue;
     }
 
-    const telefoneTexto = valor("telefone");
-    const telefone = telefoneTexto === "" ? null : normalizaTelefone(telefoneTexto);
-    if (telefoneTexto !== "" && telefone === null) {
-      // Telefone ilegível NÃO derruba a linha: o negócio entra sem contato, e a
-      // pessoa corrige um card em vez de reimportar a planilha inteira.
-      erros.push({
-        linha: numeroNaPlanilha,
+    const phoneText = value("telefone");
+    const phone = phoneText === "" ? null : normalizaTelefone(phoneText);
+    if (phoneText !== "" && phone === null) {
+
+
+      errors.push({
+        linha: numberInSpreadsheet,
         motivo:
           _t("unrecognized phone number (") +
-          `"${telefoneTexto}"` +
+          `"${phoneText}"` +
           ")" +
           _t(" — the deal was created without a contact"),
       });
     }
 
-    const emailTexto = valor("email");
+    const emailText = value("email");
 
     leads.push({
-      linha: numeroNaPlanilha,
+      linha: numberInSpreadsheet,
       title,
-      description: valor("descricao") || null,
+      description: value("descricao") || null,
       value_cents,
-      telefone,
-      nome_do_contato: nomeDoContato || null,
-      email: emailTexto.includes("@") ? emailTexto : null,
-      tags: valor("etiquetas")
+      telefone: phone,
+      nome_do_contato: nameOfContact || null,
+      email: emailText.includes("@") ? emailText : null,
+      tags: value("etiquetas")
         .split(/[,;|]/)
         .map((t) => t.trim())
         .filter(Boolean)
         .slice(0, 20),
-      source: valor("origem") || ORIGEM_DA_PLANILHA,
+      source: value("origem") || ORIGEM_DA_PLANILHA,
     });
   }
 
-  return { leads, erros, colunasIgnoradas };
+  return { leads, erros: errors, colunasIgnoradas: columnsIgnored };
 }

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# sessao.sh — o lembrete de início de sessão para quem CONTRIBUI.
+# sessao.sh — the session-start reminder for CONTRIBUTORS.
 #
-# Ligado como hook de SessionStart (Claude Code: .claude/settings.json; Codex:
-# .codex/hooks.json, depois de a pessoa aprovar em /hooks). Imprime UMA vez, e só
-# quando o clone é de contribuidor: para o mantenedor, silêncio total — ele tem o
-# próprio ritual. O texto vai para o contexto do assistente, não para a pessoa.
-# Sai sempre com 0: um hook que falha derruba a sessão de quem só queria ler.
+# Registered as a SessionStart hook (Claude Code: .claude/settings.json; Codex:
+# .codex/hooks.json, after approval in /hooks). Prints ONCE, only in a
+# contributor's clone: completely silent for the maintainer, who has a separate
+# workflow. The text enters the assistant's context, not the user's display. Always exits
+# with 0: a failing hook would terminate the session of someone who only wanted to read.
 set -uo pipefail
 
 aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

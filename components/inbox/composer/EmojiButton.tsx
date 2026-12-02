@@ -8,7 +8,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Smiley } from "@/lib/ui/icons";
 
-// Lazy: o picker (+dados) só carrega quando o usuário abre — zero peso no bundle do inbox.
 const Picker = lazy(() => import("@emoji-mart/react"));
 
 interface Props {
@@ -20,8 +19,6 @@ export function EmojiButton({ disabled, onPick }: Props) {
   const t = useT();
   const [open, setOpen] = useState(false);
   return (
-    // Provider LOCAL, como em MessageBubble.tsx: o painel do inbox não tem
-    // TooltipProvider ancestral e o Radix lança sem ele — o throw derruba a …
     <TooltipProvider delayDuration={200}>
       <Popover open={open} onOpenChange={setOpen}>
         <Tooltip>
@@ -31,8 +28,6 @@ export function EmojiButton({ disabled, onPick }: Props) {
                 type="button"
                 size="icon"
                 variant="ghost"
-                // Some no toque: o teclado do sistema já tem emoji, e o seletor de
-                // 352px disputa largura num celular de 390.
                 className="shrink-0 pointer-coarse:hidden"
                 aria-label={t("Emoji")}
                 disabled={disabled}

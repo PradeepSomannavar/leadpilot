@@ -16,183 +16,183 @@ import {
 } from "./fontes";
 import type { TabelaExterna } from "./types";
 
-const T = (schema: string, nome: string, cols: string[], pk: string[] = ["id"]): TabelaExterna => ({
+const T = (schema: string, name: string, cols: string[], pk: string[] = ["id"]): TabelaExterna => ({
   schema,
-  nome,
+  nome: name,
   tipo: "tabela",
   colunas: cols.map((c, i) => ({ nome: c, tipo: "text", nulavel: true, posicao: i + 1 })),
   chavePrimaria: pk,
   estimativaLinhas: 10,
 });
 
-const CATALOGO: TabelaExterna[] = [
+const CATALOG: TabelaExterna[] = [
   T("public", "clientes", ["id", "nome", "cpf"]),
   T("public", "pedidos", ["id", "status"]),
   T("public", "wp_users", ["id", "user_pass"]),
   T("outro", "pedidos", ["id", "x"]),
 ];
 
-const f = (schema: string, tabela: string, colunas: string[] | null = null, descricao = ""): Fonte => ({
+const f = (schema: string, table: string, columns: string[] | null = null, description = ""): Fonte => ({
   schema,
-  tabela,
-  colunas,
-  descricao,
+  tabela: table,
+  colunas: columns,
+  descricao: description,
 });
 
-const lista = (...fontes: Fonte[]): RegraDeFontes => ({ modo: "list", fontes });
-const TUDO: RegraDeFontes = { modo: "all", fontes: [] };
+const list = (...sources: Fonte[]): RegraDeFontes => ({ modo: "list", fontes: sources });
+const EVERYTHING: RegraDeFontes = { modo: "all", fontes: [] };
 
 describe("fontesSchema", () => {
-  it("aceita uma lista válida e apara os espaços", () => {
+  it("accepts valid lists and trims whitespace", () => {
     const r = fontesSchema.parse([{ schema: " public ", tabela: "clientes", colunas: ["id"], descricao: " Quem compra " }]);
     expect(r[0]).toEqual({ schema: "public", tabela: "clientes", colunas: ["id"], descricao: "Quem compra" });
   });
 
-  it("rejeita a mesma tabela duas vezes", () => {
+  it("rejects duplicate tables", () => {
     expect(() => fontesSchema.parse([f("public", "clientes"), f("public", "clientes")])).toThrow();
   });
 
-  it("aceita o mesmo nome em schemas diferentes", () => {
+  it("accepts identical names across schemas", () => {
     expect(() => fontesSchema.parse([f("public", "pedidos"), f("outro", "pedidos")])).not.toThrow();
   });
 
-  it("rejeita lista de colunas vazia (null é que significa 'todas')", () => {
+  it("rejects empty column lists; null means all", () => {
     expect(() => fontesSchema.parse([f("public", "clientes", [])])).toThrow();
   });
 
-  it("rejeita descrição acima de 300 caracteres, campo extra e mais de 200 fontes", () => {
+  it("rejects descriptions over 300 characters, extra fields and over 200 sources", () => {
     expect(() => fontesSchema.parse([f("public", "a", null, "x".repeat(301))])).toThrow();
     expect(() => fontesSchema.parse([{ ...f("public", "a"), extra: 1 }])).toThrow();
-    const demais = Array.from({ length: MAX_FONTES + 1 }, (_, i) => f("public", `t${i}`));
-    expect(() => fontesSchema.parse(demais)).toThrow();
+    const remaining = Array.from({ length: MAX_FONTES + 1 }, (_, i) => f("public", `t${i}`));
+    expect(() => fontesSchema.parse(remaining)).toThrow();
   });
 });
 
-describe("lerFontesDoBanco — falha FECHADA", () => {
-  it("lixo no jsonb vira { ok: false }, nunca lista vazia que 'abre' nada", () => {
+describe("lerFontesDoBanco — fails CLOSED", () => {
+  it("garbage JSONB returns ok:false, never an empty list opening access", () => {
     expect(lerFontesDoBanco("não é array")).toEqual({ ok: false });
     expect(lerFontesDoBanco([{ schema: "public" }])).toEqual({ ok: false });
     expect(lerFontesDoBanco(null)).toEqual({ ok: false });
   });
 
-  it("lista válida passa", () => {
+  it("valid lists pass", () => {
     expect(lerFontesDoBanco([f("public", "clientes")])).toEqual({ ok: true, fontes: [f("public", "clientes")] });
   });
 });
 
 describe("aplicarAoCatalogo", () => {
-  it("modo all devolve o catálogo como está (regressão zero para conexões antigas)", () => {
-    expect(aplicarAoCatalogo(TUDO, CATALOGO)).toEqual(CATALOGO);
+  it("all mode returns unchanged catalog for backward compatibility", () => {
+    expect(aplicarAoCatalogo(EVERYTHING, CATALOG)).toEqual(CATALOG);
   });
 
-  it("modo list devolve só as liberadas, NA ORDEM da lista", () => {
-    const r = aplicarAoCatalogo(lista(f("public", "pedidos"), f("public", "clientes")), CATALOGO);
+  it("list mode returns allowed sources in LIST ORDER", () => {
+    const r = aplicarAoCatalogo(list(f("public", "pedidos"), f("public", "clientes")), CATALOG);
     expect(r.map((t) => `${t.schema}.${t.nome}`)).toEqual(["public.pedidos", "public.clientes"]);
   });
 
-  it("wp_users fica de fora quando não está na lista", () => {
-    const r = aplicarAoCatalogo(lista(f("public", "clientes")), CATALOGO);
+  it("excludes unlisted wp_users", () => {
+    const r = aplicarAoCatalogo(list(f("public", "clientes")), CATALOG);
     expect(r.some((t) => t.nome === "wp_users")).toBe(false);
   });
 
-  it("mesma tabela em dois schemas: só a liberada aparece", () => {
-    const r = aplicarAoCatalogo(lista(f("outro", "pedidos")), CATALOGO);
+  it("same table across two schemas: only allowed one appears", () => {
+    const r = aplicarAoCatalogo(list(f("outro", "pedidos")), CATALOG);
     expect(r.map((t) => `${t.schema}.${t.nome}`)).toEqual(["outro.pedidos"]);
   });
 
-  it("colunas restritas escondem as outras — e a chave primária que ficou escondida", () => {
-    const r = aplicarAoCatalogo(lista(f("public", "clientes", ["nome"])), CATALOGO);
+  it("column restrictions also hide restricted primary keys", () => {
+    const r = aplicarAoCatalogo(list(f("public", "clientes", ["nome"])), CATALOG);
     expect(r[0]?.colunas.map((c) => c.nome)).toEqual(["nome"]);
     expect(r[0]?.chavePrimaria).toEqual([]);
   });
 
-  it("a descrição do administrador acompanha a tabela; descrição vazia não vira campo", () => {
-    const r = aplicarAoCatalogo(lista(f("public", "clientes", null, "Quem compra de nós"), f("public", "pedidos")), CATALOGO);
+  it("administrator descriptions accompany tables; empty descriptions add no field", () => {
+    const r = aplicarAoCatalogo(list(f("public", "clientes", null, "Quem compra de nós"), f("public", "pedidos")), CATALOG);
     expect(r[0]?.descricao).toBe("Quem compra de nós");
     expect(r[1]).not.toHaveProperty("descricao");
   });
 
-  it("fonte que sumiu do banco de origem é ignorada, sem erro", () => {
-    const r = aplicarAoCatalogo(lista(f("public", "fantasma"), f("public", "clientes")), CATALOGO);
+  it("missing source tables are ignored without errors", () => {
+    const r = aplicarAoCatalogo(list(f("public", "fantasma"), f("public", "clientes")), CATALOG);
     expect(r.map((t) => t.nome)).toEqual(["clientes"]);
   });
 
-  it("lista vazia em modo list não mostra nada", () => {
-    expect(aplicarAoCatalogo(lista(), CATALOGO)).toEqual([]);
+  it("empty list mode shows nothing", () => {
+    expect(aplicarAoCatalogo(list(), CATALOG)).toEqual([]);
   });
 });
 
-describe("tabelaLiberada e colunasLiberadas", () => {
-  it("all libera qualquer tabela; list só a marcada (nome EXATO)", () => {
-    expect(tabelaLiberada(TUDO, "public", "qualquer")).toBe(true);
-    expect(tabelaLiberada(lista(f("public", "clientes")), "public", "clientes")).toBe(true);
-    expect(tabelaLiberada(lista(f("public", "clientes")), "public", "Clients")).toBe(false);
-    expect(tabelaLiberada(lista(f("public", "clientes")), "outro", "clientes")).toBe(false);
+describe("tabelaLiberada and colunasLiberadas", () => {
+  it("all permits every table; list permits exact selected names", () => {
+    expect(tabelaLiberada(EVERYTHING, "public", "qualquer")).toBe(true);
+    expect(tabelaLiberada(list(f("public", "clientes")), "public", "clientes")).toBe(true);
+    expect(tabelaLiberada(list(f("public", "clientes")), "public", "Clients")).toBe(false);
+    expect(tabelaLiberada(list(f("public", "clientes")), "outro", "clientes")).toBe(false);
   });
 
-  it("colunasLiberadas: tabela inexistente é null; all devolve todas; restrita devolve a interseção", () => {
-    expect(colunasLiberadas(TUDO, null)).toBeNull();
-    expect(colunasLiberadas(TUDO, CATALOGO[0]!)).toEqual(new Set(["id", "nome", "cpf"]));
-    expect(colunasLiberadas(lista(f("public", "clientes", ["nome", "inexistente"])), CATALOGO[0]!)).toEqual(new Set(["nome"]));
-    expect(colunasLiberadas(lista(f("public", "clientes")), CATALOGO[0]!)).toEqual(new Set(["id", "nome", "cpf"]));
+  it("colunasLiberadas: missing returns null; all returns everything; restrictions intersect", () => {
+    expect(colunasLiberadas(EVERYTHING, null)).toBeNull();
+    expect(colunasLiberadas(EVERYTHING, CATALOG[0]!)).toEqual(new Set(["id", "nome", "cpf"]));
+    expect(colunasLiberadas(list(f("public", "clientes", ["nome", "inexistente"])), CATALOG[0]!)).toEqual(new Set(["nome"]));
+    expect(colunasLiberadas(list(f("public", "clientes")), CATALOG[0]!)).toEqual(new Set(["id", "nome", "cpf"]));
   });
 
-  it("tabela fora da lista tem conjunto null mesmo existindo no catálogo", () => {
-    expect(colunasLiberadas(lista(f("public", "clientes")), CATALOGO[2]!)).toBeNull();
+  it("unlisted tables return null columns even when cataloged", () => {
+    expect(colunasLiberadas(list(f("public", "clientes")), CATALOG[2]!)).toBeNull();
   });
 });
 
-describe("teto de bytes (espelha o CHECK do banco)", () => {
-  const fonteCheia = (i: number, colunas: string[]): Fonte => ({
+describe("byte cap mirrors database CHECK", () => {
+  const sourceFull = (i: number, columnsLocal: string[]): Fonte => ({
     schema: "s",
     tabela: `t${i}`,
-    colunas,
+    colunas: columnsLocal,
     descricao: "",
   });
 
-  it("tamanhoComoJsonb mede como o jsonb: espaço depois de cada ':' e ','", () => {
+  it("tamanhoComoJsonb includes spaces after colons and commas", () => {
     expect(tamanhoComoJsonb([{ schema: "a", tabela: "b", colunas: null, descricao: "" }])).toBe(66);
     expect(Buffer.byteLength(JSON.stringify([{ schema: "a", tabela: "b", colunas: null, descricao: "" }]), "utf8")).toBe(59);
   });
 
-  it("acento conta como 2 bytes", () => {
+  it("accented characters count as 2 bytes", () => {
     expect(tamanhoComoJsonb(["é"])).toBe(6); // `[` + `"é"` (1 + 2 + 1) + `]`
   });
 
-  it("aceita lista logo abaixo de 256 KiB", () => {
-    const abaixo = Array.from({ length: 9 }, (_, i) => fonteCheia(i, Array(200).fill("a".repeat(128))));
-    expect(tamanhoComoJsonb(abaixo)).toBeLessThanOrEqual(MAX_BYTES_DAS_FONTES);
-    expect(() => fontesSchema.parse(abaixo)).not.toThrow();
+  it("accepts lists just below 256 KiB", () => {
+    const below = Array.from({ length: 9 }, (_, i) => sourceFull(i, Array(200).fill("a".repeat(128))));
+    expect(tamanhoComoJsonb(below)).toBeLessThanOrEqual(MAX_BYTES_DAS_FONTES);
+    expect(() => fontesSchema.parse(below)).not.toThrow();
   });
 
-  it("recusa lista logo acima de 256 KiB com mensagem em português", () => {
-    const acima = Array.from({ length: 10 }, (_, i) => fonteCheia(i, Array(200).fill("a".repeat(128))));
-    expect(tamanhoComoJsonb(acima)).toBeGreaterThan(MAX_BYTES_DAS_FONTES);
-    const lido = fontesSchema.safeParse(acima);
-    expect(lido.success).toBe(false);
-    if (!lido.success) {
-      expect(lido.error.issues.map((i) => i.message).join(" ")).toContain("256 KiB");
+  it("rejects lists just above 256 KiB with Portuguese message", () => {
+    const above = Array.from({ length: 10 }, (_, i) => sourceFull(i, Array(200).fill("a".repeat(128))));
+    expect(tamanhoComoJsonb(above)).toBeGreaterThan(MAX_BYTES_DAS_FONTES);
+    const read = fontesSchema.safeParse(above);
+    expect(read.success).toBe(false);
+    if (!read.success) {
+      expect(read.error.issues.map((i) => i.message).join(" ")).toContain("256 KiB");
     }
   });
 
-  it("mede como o jsonb, não como o JSON.stringify", () => {
-    const lista = Array.from({ length: 200 }, (_, i) => fonteCheia(i, Array(200).fill("aaa")));
-    const ingenua = Buffer.byteLength(JSON.stringify(lista), "utf8");
-    expect(ingenua).toBeLessThanOrEqual(MAX_BYTES_DAS_FONTES);
-    expect(tamanhoComoJsonb(lista)).toBeGreaterThan(MAX_BYTES_DAS_FONTES);
-    expect(fontesSchema.safeParse(lista).success).toBe(false);
+  it("measures JSONB, not JSON.stringify", () => {
+    const listLocal = Array.from({ length: 200 }, (_, i) => sourceFull(i, Array(200).fill("aaa")));
+    const naive = Buffer.byteLength(JSON.stringify(listLocal), "utf8");
+    expect(naive).toBeLessThanOrEqual(MAX_BYTES_DAS_FONTES);
+    expect(tamanhoComoJsonb(listLocal)).toBeGreaterThan(MAX_BYTES_DAS_FONTES);
+    expect(fontesSchema.safeParse(listLocal).success).toBe(false);
   });
 
-  it("conta bytes, não caracteres: caracteres passam, bytes estouram", () => {
-    const lista = Array.from({ length: 100 }, (_, i) => fonteCheia(i, Array(22).fill("é".repeat(64))));
-    expect(JSON.stringify(lista).length).toBeLessThanOrEqual(240000);
-    expect(tamanhoComoJsonb(lista)).toBeGreaterThanOrEqual(280000);
-    expect(fontesSchema.safeParse(lista).success).toBe(false);
+  it("counts bytes rather than characters", () => {
+    const listLocal2 = Array.from({ length: 100 }, (_, i) => sourceFull(i, Array(22).fill("é".repeat(64))));
+    expect(JSON.stringify(listLocal2).length).toBeLessThanOrEqual(240000);
+    expect(tamanhoComoJsonb(listLocal2)).toBeGreaterThanOrEqual(280000);
+    expect(fontesSchema.safeParse(listLocal2).success).toBe(false);
   });
 
-  it("MAX_BYTES_DAS_FONTES é o número do CHECK da migration 0618", () => {
+  it("MAX_BYTES_DAS_FONTES matches migration 0618 CHECK", () => {
     const sql = readFileSync("supabase/migrations/20261009071741_0618_banco_externo_fontes_liberadas.sql", "utf8");
-    const casou = /octet_length\(sources::text\)\s*<=\s*(\d+)/.exec(sql);
-    expect(casou?.[1]).toBe(String(MAX_BYTES_DAS_FONTES));
+    const matched = /octet_length\(sources::text\)\s*<=\s*(\d+)/.exec(sql);
+    expect(matched?.[1]).toBe(String(MAX_BYTES_DAS_FONTES));
   });
 });

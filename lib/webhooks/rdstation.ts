@@ -1,4 +1,3 @@
-/** Normalizador dedicado do RD Station — irmão de `lib/webhooks/respondi.ts`. */
 import type { MappedLead } from "@/lib/webhooks/inbound";
 import { ehChaveDeAnuncio, normalizePhoneBR } from "@/lib/webhooks/inbound";
 
@@ -6,16 +5,11 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-/** String não-vazia (trim) ou null. */
 function str(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
-/**
- * `leads[0]` resolvido. Aceita `leads` como array OU, defensivamente, como
- * string JSON que parseia para um array (form-urlencoded, ou provedor que …
- */
-function primeiroLead(payload: unknown): Record<string, unknown> | null {
+function firstLead(payload: unknown): Record<string, unknown> | null {
   if (!isRecord(payload)) return null;
   let leads: unknown = payload.leads;
   if (typeof leads === "string") {
@@ -33,19 +27,18 @@ function primeiroLead(payload: unknown): Record<string, unknown> | null {
 }
 
 /** O `content` de `first_conversion` / `last_conversion`, ou `{}`. */
-function conversaoContent(
+function conversionContent(
   lead: Record<string, unknown>,
-  qual: "first_conversion" | "last_conversion",
+  which: "first_conversion" | "last_conversion",
 ): Record<string, unknown> {
-  const c = lead[qual];
+  const c = lead[which];
   if (!isRecord(c)) return {};
   return isRecord(c.content) ? c.content : {};
 }
 
-/** `__cdp__original_event.event_uuid` — o identificador por CONVERSÃO (last primeiro). */
 function cdpEventUuid(lead: Record<string, unknown>): string | null {
-  for (const qual of ["last_conversion", "first_conversion"] as const) {
-    const cdp = conversaoContent(lead, qual).__cdp__original_event;
+  for (const whichLocal of ["last_conversion", "first_conversion"] as const) {
+    const cdp = conversionContent(lead, whichLocal).__cdp__original_event;
     if (isRecord(cdp)) {
       const u = str(cdp.event_uuid);
       if (u) return u;
@@ -58,30 +51,25 @@ export interface RdStationPayloadShape {
   leads: unknown;
 }
 
-/** True só quando o payload tem a forma inconfundível do RD Station: */
 export function isRdStationPayload(payload: unknown): payload is RdStationPayloadShape {
-  const lead = primeiroLead(payload);
+  const lead = firstLead(payload);
   if (!lead) return false;
-  const temConversao =
+  const hasConversion =
     isRecord(lead.first_conversion) || isRecord(lead.last_conversion);
-  const temIdentidadeRd =
+  const hasIdentityRd =
     typeof lead.id === "string" &&
     ("name" in lead || "email" in lead || "mobile_phone" in lead || "personal_phone" in lead);
-  return temConversao || temIdentidadeRd;
+  return hasConversion || hasIdentityRd;
 }
 
 export interface RdStationMapped extends MappedLead {
   externalId: string | null;
 }
 
-/**
- * Extrai identidade + metadados seguros do envelope RD. Puro, sem I/O.
- * Reusa `normalizePhoneBR` — o telefone chega mascarado ("+55 (32) 9922-8971").
- */
 export function mapRdStationPayload(payload: unknown): RdStationMapped {
-  const lead = primeiroLead(payload) ?? {};
-  const first = conversaoContent(lead, "first_conversion");
-  const last = conversaoContent(lead, "last_conversion");
+  const lead = firstLead(payload) ?? {};
+  const first = conversionContent(lead, "first_conversion");
+  const last = conversionContent(lead, "last_conversion");
 
   const name = str(lead.name) ?? str(last.Nome) ?? str(first.Nome);
   const email =
@@ -97,7 +85,6 @@ export function mapRdStationPayload(payload: unknown): RdStationMapped {
   const setCf = (k: string, v: string | null): void => {
     if (v !== null) custom_fields[k] = v;
   };
-  // Só metadados úteis e seguros — nada de traffic_source/user_agent/blobs.
   setCf("rd_lead_id", str(lead.id));
   setCf("rd_lead_uuid", str(lead.uuid));
   setCf("rd_lead_stage", str(lead.lead_stage));
@@ -126,25 +113,21 @@ export function mapRdStationPayload(payload: unknown): RdStationMapped {
     phone: normalizePhoneBR(phoneRaw),
     email,
     custom_fields,
-    source_metadata: chavesDeAnuncio(lead, first, last),
+    source_metadata: keysOfAd(lead, first, last),
     externalId,
   };
 }
 
-/**
- * As chaves de anúncio do envelope do RD (issue #3149) — o clique com que a
- * pessoa chegou, e não o que ela respondeu.
- */
-function chavesDeAnuncio(
-  ...origens: Array<Record<string, unknown>>
+function keysOfAd(
+  ...sources: Array<Record<string, unknown>>
 ): Record<string, string> {
   const metadata: Record<string, string> = {};
-  for (const origem of origens) {
-    for (const [chave, bruto] of Object.entries(origem)) {
-      if (!ehChaveDeAnuncio(chave)) continue;
-      const valor =
-        str(bruto) ?? (typeof bruto === "number" ? String(bruto) : null);
-      if (valor !== null) metadata[chave.trim().toLowerCase()] = valor;
+  for (const source of sources) {
+    for (const [key, raw] of Object.entries(source)) {
+      if (!ehChaveDeAnuncio(key)) continue;
+      const value =
+        str(raw) ?? (typeof raw === "number" ? String(raw) : null);
+      if (value !== null) metadata[key.trim().toLowerCase()] = value;
     }
   }
   return metadata;

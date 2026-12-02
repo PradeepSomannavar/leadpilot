@@ -3,20 +3,20 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-const AGENTE = "55555555-5555-4555-8555-555555555555";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const ETAPA = "44444444-4444-4444-8444-444444444444";
-const FUNIL = "33333333-3333-4333-8333-333333333333";
-const CAMPANHA_A = "11111111-1111-4111-8111-111111111111";
-const CAMPANHA_B = "11111111-1111-4111-8111-222222222222";
+const AGENT = "55555555-5555-4555-8555-555555555555";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const STAGE = "44444444-4444-4444-8444-444444444444";
+const PIPELINE = "33333333-3333-4333-8333-333333333333";
+const CAMPAIGN = "11111111-1111-4111-8111-111111111111";
+const CAMPAIGN_B = "11111111-1111-4111-8111-222222222222";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/app/app/prospecting/_create-agent", () => ({
   ProspectingAgentBuilder: (props: {
     campaign: { id: string };
-    onCreated: (id: string, agente: unknown, setup: unknown) => Promise<void>;
+    onCreated: (id: string, agent: unknown, setup: unknown) => Promise<void>;
   }) => (
     <button
       type="button"
@@ -42,7 +42,7 @@ vi.mock("@/app/app/prospecting/_create-agent", () => ({
 
 import { ProspectingClient } from "@/app/app/prospecting/_client";
 
-const campanha = (id: string, name: string, niche: string) => ({
+const campaign = (id: string, name: string, niche: string) => ({
   id,
   name,
   status: "draft",
@@ -56,14 +56,14 @@ const campanha = (id: string, name: string, niche: string) => ({
   next_send_at: null,
 });
 
-function abrir(...campanhas: ReturnType<typeof campanha>[]) {
+function open(...campaigns: ReturnType<typeof campaign>[]) {
   api.get.mockResolvedValue({
     data: {
       configured: true,
       organization_locale: "pt-BR",
-      campaigns: campanhas,
-      // A etapa 2 só aparece com empresas na lista.
-      candidates: campanhas.map((c) => ({
+      campaigns: campaigns,
+
+      candidates: campaigns.map((c) => ({
         id: `cand-${c.id}`,
         campaign_id: c.id,
         progress: "new",
@@ -83,9 +83,9 @@ function abrir(...campanhas: ReturnType<typeof campanha>[]) {
           socials: [],
         },
       })),
-      agents: [{ id: AGENTE, name: "Agent" }],
-      channels: [{ id: CANAL, display_name: "Comercial", phone_number: null, status: "WORKING" }],
-      stages: [{ id: ETAPA, name: "Novos", pipeline_id: FUNIL, pipeline_name: "Comercial" }],
+      agents: [{ id: AGENT, name: "Agent" }],
+      channels: [{ id: CHANNEL, display_name: "Comercial", phone_number: null, status: "WORKING" }],
+      stages: [{ id: STAGE, name: "Novos", pipeline_id: PIPELINE, pipeline_name: "Comercial" }],
     },
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -96,68 +96,68 @@ function abrir(...campanhas: ReturnType<typeof campanha>[]) {
   );
 }
 
-/** Do modo padrão até o formulário: abre a campanha e recebe o agente pela conversa. */
-async function formularioPorConversa(nome: string) {
-  fireEvent.click(await screen.findByRole("button", { name: new RegExp(nome) }));
+
+async function formByConversation(nameLocal: string) {
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(nameLocal) }));
   fireEvent.click(await screen.findByRole("button", { name: "Entregar agente" }));
   await screen.findByRole("region", { name: "Agent selected" });
 }
 
-const campo = () => screen.getByLabelText("Contact tags");
-const iniciar = () => screen.getByRole("button", { name: "Start AI outreach" });
-const aviso = () => screen.queryByRole("alert");
+const field = () => screen.getByLabelText("Contact tags");
+const start = () => screen.getByRole("button", { name: "Start AI outreach" });
+const notice = () => screen.queryByRole("alert");
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
-describe("em 'Configurar por conversa' o operador vê o que vai ser gravado", () => {
-  it("o campo aparece preenchido com o nicho que cabe, e o Iniciar segue ligado", async () => {
-    abrir(campanha(CAMPANHA_A, "Clínicas A", "estetica, odonto"));
-    await formularioPorConversa("Clínicas A");
-    expect(campo()).toHaveValue("estetica, odonto");
-    expect(iniciar()).toBeEnabled();
+describe("in 'Configure by conversation' the operator sees what will be recorded", () => {
+  it("the field appears filled with the niche that fits, and Start remains on", async () => {
+    open(campaign(CAMPAIGN, "Clínicas A", "estetica, odonto"));
+    await formByConversation("Clínicas A");
+    expect(field()).toHaveValue("estetica, odonto");
+    expect(start()).toBeEnabled();
   });
 
-  it("etiqueta a mais segura o Iniciar COM o aviso visível, e apagar destrava", async () => {
-    abrir(campanha(CAMPANHA_A, "Clínicas A", "estetica"));
-    await formularioPorConversa("Clínicas A");
-    fireEvent.change(campo(), { target: { value: "a, b, c, d, e, f" } });
-    expect(iniciar()).toBeDisabled();
-    expect(aviso()).toHaveTextContent("There's a maximum of 5 tags.");
-    fireEvent.change(campo(), { target: { value: "a, b, c, d, e" } });
-    expect(iniciar()).toBeEnabled();
-    expect(aviso()).toBeNull();
+  it("safest label o Start WITH the warning visible, and deleting unlocks", async () => {
+    open(campaign(CAMPAIGN, "Clínicas A", "estetica"));
+    await formByConversation("Clínicas A");
+    fireEvent.change(field(), { target: { value: "a, b, c, d, e, f" } });
+    expect(start()).toBeDisabled();
+    expect(notice()).toHaveTextContent("There's a maximum of 5 tags.");
+    fireEvent.change(field(), { target: { value: "a, b, c, d, e" } });
+    expect(start()).toBeEnabled();
+    expect(notice()).toBeNull();
   });
 });
 
-describe("o nicho que não cabe nunca trava nem encurta", () => {
+describe("the niche that doesn't fit never locks or shortens", () => {
   it.each([
     ["mais de 40 caracteres", "clinicas de estetica e harmonizacao facial em sorocaba"],
     ["seis partes", "estetica, odonto, dermato, harmonizacao, botox, pilates"],
-  ])("%s: campo vazio, sem aviso e Iniciar ligado", async (_caso, nicho) => {
-    abrir(campanha(CAMPANHA_A, "Clínicas A", nicho));
-    await formularioPorConversa("Clínicas A");
-    expect(campo()).toHaveValue("");
-    expect(aviso()).toBeNull();
-    expect(iniciar()).toBeEnabled();
+  ])("%s: empty field, no warning and Start on", async (caseValue, nicho) => {
+    open(campaign(CAMPAIGN, "Clínicas A", nicho));
+    await formByConversation("Clínicas A");
+    expect(field()).toHaveValue("");
+    expect(notice()).toBeNull();
+    expect(start()).toBeEnabled();
   });
 });
 
-describe("o texto digitado é da campanha, não da tela", () => {
-  it("digitar demais em A, ir para B e voltar: o texto e o aviso de A continuam lá", async () => {
-    abrir(campanha(CAMPANHA_A, "Clínicas A", "estetica"), campanha(CAMPANHA_B, "Clínicas B", "odonto"));
-    await formularioPorConversa("Clínicas A");
-    const longa = "x".repeat(41);
-    fireEvent.change(campo(), { target: { value: longa } });
-    expect(aviso()).toHaveTextContent("Each tag has up to 40 characters.");
+describe("the text entered is from the campaign, not from the screen", () => {
+  it("Type too much in A, go to B and back: the text and warning from A are still there", async () => {
+    open(campaign(CAMPAIGN, "Clínicas A", "estetica"), campaign(CAMPAIGN_B, "Clínicas B", "odonto"));
+    await formByConversation("Clínicas A");
+    const long = "x".repeat(41);
+    fireEvent.change(field(), { target: { value: long } });
+    expect(notice()).toHaveTextContent("Each tag has up to 40 characters.");
 
-    await formularioPorConversa("Clínicas B");
-    fireEvent.change(campo(), { target: { value: "odonto, vip" } });
-    expect(aviso()).toBeNull();
+    await formByConversation("Clínicas B");
+    fireEvent.change(field(), { target: { value: "odonto, vip" } });
+    expect(notice()).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Clínicas A/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Each tag has up to 40 characters.");
-    expect(campo()).toHaveValue(longa);
-    expect(iniciar()).toBeDisabled();
+    expect(field()).toHaveValue(long);
+    expect(start()).toBeDisabled();
   });
 });

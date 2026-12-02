@@ -28,17 +28,17 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 const ORG = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
 
-const CARREGADO = "2026-09-15T12:00:00.000Z";
-/** O `updated_at` logo depois do UPDATE da edição. */
-const DEPOIS_DA_EDICAO = "2026-09-15T12:00:01.000Z";
-/** O `updated_at` depois que o gatilho de `last_activity_at` escreve no lead de novo. */
-const DEPOIS_DA_ATIVIDADE = "2026-09-15T12:00:01.500Z";
+const LOADED = "2026-09-15T12:00:00.000Z";
 
-/** Banco falso com a cascata real: gravar a atividade troca o `updated_at`. */
-function bancoFalso() {
-  const banco = { updatedAt: CARREGADO, title: "Antes" };
+const AFTER_OF_EDIT = "2026-09-15T12:00:01.000Z";
+
+const AFTER_OF_ACTIVITY = "2026-09-15T12:00:01.500Z";
+
+
+function databaseFalse() {
+  const database = { updatedAt: LOADED, title: "Antes" };
   vi.mocked(emitLeadActivity).mockImplementation(async () => {
-    banco.updatedAt = DEPOIS_DA_ATIVIDADE;
+    database.updatedAt = AFTER_OF_ACTIVITY;
     return { ok: true } as never;
   });
 
@@ -46,31 +46,31 @@ function bancoFalso() {
     id: LEAD,
     organization_id: ORG,
     contact_id: null,
-    title: banco.title,
+    title: database.title,
     tags: [],
     custom_fields: {},
-    updated_at: banco.updatedAt,
+    updated_at: database.updatedAt,
   });
 
-  const from = (tabela: string) => {
-    if (tabela !== "crm_leads") throw new Error(`tabela inesperada: ${tabela}`);
+  const from = (table: string) => {
+    if (table !== "crm_leads") throw new Error(`tabela inesperada: ${table}`);
     return {
       select: () => {
-        const leitura: Record<string, unknown> = {};
-        leitura.eq = () => leitura;
-        leitura.maybeSingle = async () => ({ data: lead(), error: null });
-        return leitura;
+        const reading: Record<string, unknown> = {};
+        reading.eq = () => reading;
+        reading.maybeSingle = async () => ({ data: lead(), error: null });
+        return reading;
       },
-      update: (valores: { title?: string }) => {
-        const escrita: Record<string, unknown> = {};
-        escrita.eq = () => escrita;
-        escrita.select = () => escrita;
-        escrita.maybeSingle = async () => {
-          if (valores.title !== undefined) banco.title = valores.title;
-          banco.updatedAt = DEPOIS_DA_EDICAO;
+      update: (values: { title?: string }) => {
+        const write: Record<string, unknown> = {};
+        write.eq = () => write;
+        write.select = () => write;
+        write.maybeSingle = async () => {
+          if (values.title !== undefined) database.title = values.title;
+          database.updatedAt = AFTER_OF_EDIT;
           return { data: lead(), error: null };
         };
-        return escrita;
+        return write;
       },
     };
   };
@@ -93,14 +93,14 @@ beforeEach(() => {
 });
 
 describe("updateLeadHandler", () => {
-  it("devolve o updated_at FINAL, depois da atividade que a própria edição grava", async () => {
-    const devolvido = (await updateLeadHandler(bancoFalso() as never, ctx, LEAD, {
+  it("returns the updated_at FINAL, after the activity that the edition itself records", async () => {
+    const returned = (await updateLeadHandler(databaseFalse() as never, ctx, LEAD, {
       title: "Depois",
     })) as { title: string; updated_at: string };
 
-    // Premissa do cenário: a edição mudou um campo, então a atividade foi gravada.
+
     expect(vi.mocked(emitLeadActivity)).toHaveBeenCalledTimes(1);
-    expect(devolvido.title).toBe("Depois");
-    expect(devolvido.updated_at).toBe(DEPOIS_DA_ATIVIDADE);
+    expect(returned.title).toBe("Depois");
+    expect(returned.updated_at).toBe(AFTER_OF_ACTIVITY);
   });
 });

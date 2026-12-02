@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Liga o relógio de quem não tem agendador: imprime os comandos
-# (não grava secrets sozinho).
-# Uso: ./scripts/ligar-relogio-hobby.sh https://SEU-DOMINIO
+# Turns on the clock of those who don't have a
+# scheduler: prints the commands (doesn't record secrets alone).
+# Usage: ./scripts/ligar-relogio-hobby.sh https://SEU-DOMINIO
 set -eu
 APP_URL="${1:-}"
 REPO="${2:-$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)}"

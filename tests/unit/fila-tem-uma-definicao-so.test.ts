@@ -4,37 +4,37 @@ import { join } from "node:path";
 
 import { CONVERSATION_QUEUE_STATUSES } from "@/lib/schemas";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 
-function fonte(caminho: string): string {
-  return readFileSync(join(RAIZ, caminho), "utf8");
+function source(path: string): string {
+  return readFileSync(join(ROOT, path), "utf8");
 }
 
-/** Todo sítio que decide, no código de produção, quem está na fila. */
-const SITIOS_DA_FILA = [
+
+const SITIOS_OF_QUEUE = [
   "lib/routing/queue.ts",
   "app/api/v1/conversations/counts/route.ts",
   "components/inbox/InboxLayout.tsx",
   "lib/mcp/tools/conversations.ts",
 ] as const;
 
-describe("a fila tem uma definição só", () => {
-  it("a constante é o vocabulário de espera — nem terminal, nem com dono", () => {
+describe("the queue has only one definition", () => {
+  it("the constant is the waiting vocabulary — neither terminal nor owner", () => {
     expect([...CONVERSATION_QUEUE_STATUSES]).toEqual(["open", "pending"]);
-    // `claimed` tem dono e `ai_handling` é o automático cuidando: nenhum dos dois
-    // é alguém esperando uma pessoa.
-    for (const fora of ["claimed", "ai_handling", "closed", "archived", "resolved"]) {
-      expect(CONVERSATION_QUEUE_STATUSES as readonly string[]).not.toContain(fora);
+
+
+    for (const outLocal of ["claimed", "ai_handling", "closed", "archived", "resolved"]) {
+      expect(CONVERSATION_QUEUE_STATUSES as readonly string[]).not.toContain(outLocal);
     }
   });
 
-  it.each(SITIOS_DA_FILA)("%s consome comandosDaFila", (caminho) => {
-    expect(fonte(caminho)).toContain("comandosDaFila");
+  it.each(SITIOS_OF_QUEUE)("%s consumes commandsFromFila", (path) => {
+    expect(source(path)).toContain("comandosDaFila");
   });
 
-  it.each(SITIOS_DA_FILA)("%s não decide a fila por literal solto", (caminho) => {
-    const src = fonte(caminho);
-    const semComentarios = src
+  it.each(SITIOS_OF_QUEUE)("%s does not decide the queue by loose literal", (path) => {
+    const src = source(path);
+    const withoutComments = src
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/^\s*\/\/.*$/gm, "");
     const suspeitos = [
@@ -43,69 +43,69 @@ describe("a fila tem uma definição só", () => {
       /\.in\(\s*["']status["']\s*,\s*\[\s*["']open["']\s*,\s*["']pending["']\s*\]/,
     ];
     for (const re of suspeitos) {
-      expect(semComentarios, `${caminho}: predicado de fila fora da constante`).not.toMatch(re);
+      expect(withoutComments, `${path}: predicado de fila fora da constante`).not.toMatch(re);
     }
   });
 
-  it("o trigger de RODÍZIO concorda com a constante — outra pergunta, declarada", () => {
-    const baseline = fonte("supabase/baseline.sql");
+  it("the ROTATION trigger agrees with the constant — another question, stated", () => {
+    const baseline = source("supabase/baseline.sql");
     const ancora = baseline.lastIndexOf("create trigger trg_conversation_routing_requested");
     expect(ancora, "trg_conversation_routing_requested não tem `create trigger` no baseline").toBeGreaterThan(-1);
-    const gatilho = baseline.slice(ancora);
-    const when = gatilho.slice(0, gatilho.indexOf("execute function"));
+    const trigger = baseline.slice(ancora);
+    const when = trigger.slice(0, trigger.indexOf("execute function"));
 
     const doTrigger = [...when.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
     expect(doTrigger).toEqual([...CONVERSATION_QUEUE_STATUSES].sort());
   });
 });
 
-describe("quem manda não se decide por `ai_handling`", () => {
+describe("whoever is in charge does not decide for `ai_handling`", () => {
   const ALLOWLIST: readonly string[] = [];
 
-  const PADROES: Array<[nome: string, re: RegExp]> = [
+  const PATTERNS: Array<[nome: string, re: RegExp]> = [
     ["comparação direta", /status\s*===\s*["']ai_handling["']/],
     ["filtro no banco", /\.eq\(\s*["']status["']\s*,\s*["']ai_handling["']/],
     ["filtro em objeto", /status:\s*["']ai_handling["']/],
   ];
 
-  function arquivosDeProducao(): string[] {
+  function filesOfProduction(): string[] {
     const out: string[] = [];
-    const anda = (dir: string) => {
-      for (const e of readdirSync(join(RAIZ, dir), { withFileTypes: true })) {
+    const runs = (dir: string) => {
+      for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
         const rel = `${dir}/${e.name}`;
         if (e.isDirectory()) {
-          if (e.name !== "node_modules") anda(rel);
+          if (e.name !== "node_modules") runs(rel);
         } else if (/\.tsx?$/.test(e.name) && !e.name.includes(".test.")) {
           out.push(rel);
         }
       }
     };
-    for (const raiz of ["app", "components", "lib", "hooks", "workers"]) anda(raiz);
+    for (const root of ["app", "components", "lib", "hooks", "workers"]) runs(root);
     return out;
   }
 
-  it("nenhum arquivo de produção decide o comando por `ai_handling`", () => {
+  it("no production file decides command by `ai_handling`", () => {
     const culpados: string[] = [];
-    for (const caminho of arquivosDeProducao()) {
-      if (ALLOWLIST.includes(caminho)) continue;
-      // Comentários fora: eles EXPLICAM o defeito, e uma cerca que os lê acusa
-      // justamente o texto que documenta o conserto.
-      const src = fonte(caminho)
+    for (const path of filesOfProduction()) {
+      if (ALLOWLIST.includes(path)) continue;
+
+
+      const src = source(path)
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/\/\/.*$/gm, "");
-      for (const [nome, re] of PADROES) {
-        if (re.test(src)) culpados.push(`${caminho} (${nome})`);
+      for (const [name, re] of PATTERNS) {
+        if (re.test(src)) culpados.push(`${path} (${name})`);
       }
     }
     expect(culpados, "quem manda voltou a ser decidido por status").toEqual([]);
   });
 
-  it("o controle: a cerca ENXERGA o padrão que ela proíbe", () => {
-    // Uma varredura que nasce com zero achados pode estar certa ou pode estar
-    // cega, e as duas se leem igual. Este caso prova que ela morde.
-    const falso = `const x = { status: "ai_handling" };`;
-    expect(PADROES.some(([, re]) => re.test(falso))).toBe(true);
-    expect(PADROES.some(([, re]) => re.test(`if (c.status === "ai_handling") {}`))).toBe(true);
-    expect(arquivosDeProducao().length).toBeGreaterThan(200);
+  it("control: the fence SEES the pattern it prohibits", () => {
+
+
+    const falseValue = `const x = { status: "ai_handling" };`;
+    expect(PATTERNS.some(([, re]) => re.test(falseValue))).toBe(true);
+    expect(PATTERNS.some(([, re]) => re.test(`if (c.status === "ai_handling") {}`))).toBe(true);
+    expect(filesOfProduction().length).toBeGreaterThan(200);
   });
 });

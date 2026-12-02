@@ -18,7 +18,7 @@ vi.mock("@/components/kanban/LeadDossier", () => ({
     return <div data-testid="dossie-aberto">{`${p.lead.id}@${p.stageName}`}</div>;
   },
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: () => ({ data: [] }) }));
 vi.mock("@/hooks/leads/useAtRiskLeads", () => ({ useAtRiskLeads: () => ({ data: null }) }));
 vi.mock("@/hooks/leads/useReactivations", () => ({ useReactivations: () => ({ data: [] }) }));
@@ -35,8 +35,8 @@ import { KanbanBoard } from "@/components/kanban/KanbanBoard";
 
 const PIPELINE = "p-1";
 
-/** Dois negócios, em etapas diferentes — o `leadInicial` tem de escolher UM. */
-const quadro = {
+
+const board = {
   pipeline: { id: PIPELINE, name: "Source", settings: null },
   stages: [
     { id: "s-1", name: "New", position: 0, is_won: false, is_lost: false, is_archived: false },
@@ -48,42 +48,42 @@ const quadro = {
   ],
 } as unknown as BoardData;
 
-function montar(leadInicial: string | null) {
+function build(leadInitial: string | null) {
   capturado.dossies = [];
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <KanbanBoard
         pipelineId={PIPELINE}
-        pipeline={quadro.pipeline}
-        stages={quadro.stages}
-        leads={quadro.leads}
-        leadInicial={leadInicial}
+        pipeline={board.pipeline}
+        stages={board.stages}
+        leads={board.leads}
+        leadInicial={leadInitial}
       />
     </QueryClientProvider>,
   );
 }
 
-describe("quadro do funil — `?lead=` abre o negócio certo (#3004)", () => {
-  it("abre o dossiê do negócio apontado, na etapa em que ele está", () => {
-    montar("l-1");
-    // O SEGUNDO negócio (não o primeiro da lista) e a etapa dele.
+describe("funnel chart — `?lead=` opens the right deal (#3004)", () => {
+  it("opens the dossier of the mentioned business, at the stage in which it is", () => {
+    build("l-1");
+
     expect(screen.getByTestId("dossie-aberto")).toHaveTextContent("l-1@Contact");
     expect(capturado.dossies).toEqual([
       { leadId: "l-1", stageName: "Contact", pipelineId: PIPELINE },
     ]);
   });
 
-  it("sem `?lead=` o quadro abre sem dossiê nenhum", () => {
-    montar(null);
+  it("without `?lead=` the table opens without any dossier", () => {
+    build(null);
     expect(screen.queryByTestId("dossie-aberto")).toBeNull();
     expect(capturado.dossies).toEqual([]);
   });
 
-  it("um `?lead=` de outro funil não abre dossiê errado nem inventa card", () => {
-    // Card que não está na lista: nada abre — nunca "o primeiro da fila", que
-    // seria abrir o negócio de outra pessoa por causa de um id desconhecido.
-    montar("l-de-outro-funil");
+  it("a `?lead=` from another funnel does not open the wrong dossier or invent a card", () => {
+
+
+    build("l-de-outro-funil");
     expect(screen.queryByTestId("dossie-aberto")).toBeNull();
   });
 });

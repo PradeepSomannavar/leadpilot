@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Compartilhado pelos dois preparos do E2E. Nunca roda apt fora do timeout
-# que pertence ao chamador, nem altera a fonte de um executor próprio.
+# Shared by both E2E preparations. Never run apt outside of the timeout
+# that belongs to the caller, nor change the source of an own executor.
 
 trocar_espelho_apt_e2e() {
   if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
@@ -74,21 +74,21 @@ PY
 
 recuperar_apt_e2e() {
   local codigo="$1" log="$2" tentativa="$3"
-  # A troca de transporte não corrige integridade, pacote inexistente ou dpkg.
+  # Transport exchange does not fix integrity, missing package or dpkg.
   if grep -Eqi 'NO_PUBKEY|EXPKEYSIG|BADSIG|not signed|signatures couldn.t be verified|Hash Sum mismatch|Unable to locate package|has no installation candidate|dpkg: error|Sub-process.*dpkg.*error|held broken packages|unmet dependencies' "$log"; then
     echo '::error title=Falha fatal no preparo APT::assinatura, hash, pacote ou dpkg recusou a instalação; sem repetir nem trocar a fonte.'
     return 1
   fi
-  # Runner que não resolve nome não é espelho lento nem CDN: é a rede dele.
-  # Medido em 11/11/2026 (runs 43014074395, 43023280678, 43027136525): desde
-  # ~11:36Z o apt devolvia `Temporary failure resolving` para os três hosts
-  # (azure.archive, archive e security.ubuntu.com) e fechava com `W: Some index
-  # files failed to download` — frase que o ramo abaixo lê como download do
-  # browser (`Failed to download`, sem diferenciar caixa). A parte reprovava na
-  # tentativa 1 de 3, em 6 das 8 partes do mesmo run. Não troca espelho: os
-  # três hosts falham juntos, o destino da troca inclusive. Espera antes de
-  # repetir, porque DNS não volta no mesmo segundo. Vem DEPOIS do fatal acima:
-  # hash ou assinatura recusados continuam vermelhos mesmo com DNS no log.
+  # Runner that doesn't resolve name is not a slow mirror or a CDN: it's his
+  # network. Measured in 11/11/2026 (runs 43014074395, 43023280678, 43027136525):
+  # since ~11:36Z apt returned `Temporary failure resolving` for the three hosts
+  # (azure.archive, archive and security.ubuntu.com) and closed with `W: Some index
+  # files failed to download` — a phrase that the branch below reads as browser
+  # download (`Failed to download`, without differentiating box). The party failed the
+  # attempt 1 of 3, in 6 of 8 parts of the same run. Does not exchange mirror: the three
+  # hosts fail together, including the destination of the exchange. Wait before repeating,
+  # because DNS does not come back in the same second. It comes AFTER the fatal one above:
+  # refused hash or signature remain red even with DNS in the log.
   if grep -Eq 'Temporary failure resolving|Could not resolve' "$log"; then
     if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
       echo '::error title=Recuperação APT recusada::não mata processos nem altera fontes fora do runner descartável do GitHub.'
@@ -101,8 +101,8 @@ recuperar_apt_e2e() {
     sleep "$((tentativa * 20))"
     return 0
   fi
-  # Um timeout depois de começar o download do browser é do CDN, não do APT
-  # que já terminou. Não troca fonte nem mata processo para esse caso.
+  # A timeout after starting the browser download is from the CDN, not from APT
+  # which has already finished. Do not change source or kill process in this case.
   if grep -Eqi 'Downloading.*(Chrome|Chromium|FFMPEG|ffmpeg|Headless Shell).*https?://|Failed to download' "$log" ||
      ! grep -Eq '^(Get|Hit|Ign|Err):[0-9]+ |^E: (Failed to fetch|Unable to fetch)' "$log"; then
     echo '::error title=Preparo falhou fora do transporte APT::não há falha APT medida nesta tentativa; sem repetir nem trocar a fonte.'
@@ -117,7 +117,7 @@ recuperar_apt_e2e() {
     echo '::error title=Recuperação APT recusada::não mata processos nem altera fontes fora do runner descartável do GitHub.'
     return 1
   fi
-  # O último erro será reportado pelo próprio laço; não deixa trabalho novo após ele.
+  # The last error will be reported by the loop itself; does not leave new work after him.
   if [ "$tentativa" -eq 3 ]; then return 0; fi
   sudo pkill -KILL -x apt-get || :
   sudo dpkg --configure -a

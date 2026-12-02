@@ -1,38 +1,38 @@
 #!/usr/bin/env bash
 #
-# `next build` com o ambiente do E2E (Supabase LOCAL).
+# `next build` with the E2E (Supabase LOCAL) environment.
 #
-# ═══ POR QUE NÃO `node --env-file=.env.e2e next build` ═══
+# ═══ WHY NOT `node --env-file=.env.e2e next build` ═══
 #
-# Medido: o build morre com
-#   ERR_WORKER_INVALID_EXEC_ARGV: --env-file= is not allowed in NODE_OPTIONS
-# O `next build` cria Workers, e o Node recusa propagar `--env-file` para eles.
-# Exportar no shell resolve porque aí são variáveis de ambiente de verdade, que
-# os Workers herdam — e que têm precedência sobre os arquivos `.env*` que o Next
-# carrega sozinho (é o que impede o `.env.local`, apontado para produção, de
-# vencer).
+# Measured: build fails with
+#   ERR_WORKER_INVALID_EXEC_ARGV: --env-file= is not allowed in
+# NODE_OPTIONS. `next build` creates Workers, and Node refuses
+# to propagate `--env-file` to them. Exporting from the shell
+# works because real environment variables are inherited by
+# Workers and take precedence over `.env*` files loaded by
+# Next (preventing production-pointing `.env.local` from winning).
 #
-# ═══ POR QUE O BUILD PRECISA DISTO E NÃO SÓ O START ═══
+# ═══ WHY BUILD NEEDS THIS AND NOT JUST START ═══
 #
-# As três `NEXT_PUBLIC_*` são embutidas no BUNDLE aqui. Buildar com o
-# `.env.local` e depois trocar o env só no `next start` deixaria a URL de
-# produção dentro do JavaScript que roda no browser: o servidor falaria com o
-# banco local e o cliente com a nuvem, no mesmo teste.
+# The three `NEXT_PUBLIC_*` are built into the BUNDLE here. Building with
+# `.env.local` and then changing the env only in `next start` would leave the
+# production URL within JavaScript that runs in the browser: the server
+# would talk to the local database and the client to the cloud, in the same test.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-# ═══ O INSTRUMENTO, ANTES DO TRABALHO ═══
+# ═══ THE INSTRUMENT, BEFORE THE WORK ═══
 #
-# Mesma classe de `scripts/test-db.sh` (issue #1351): o binário que faz o
-# trabalho pode não estar instalado, e o script só descobre isso no instante da
-# chamada — DEPOIS de já ter anunciado `==> Buildando contra ...` —, com o erro
-# genérico do `pnpm` no lugar de uma frase que diga qual binário falta.
+# Same class as `scripts/test-db.sh` (issue #1351): the binary that does the
+# work may not be installed, and the script only discovers this at the time of
+# the call — AFTER having already announced `==> Buildando contra ...` —, with
+# the generic `pnpm` error in place of a sentence that says which binary is missing.
 #
-# A guarda olha o ARQUIVO, não o PATH: medido, `pnpm exec` resolve
-# `node_modules/.bin` sozinho (sai 0 mesmo com `node_modules/.bin` fora do
-# PATH), então um `command -v next` recusaria uma chamada que funcionaria.
-# Não instala nada nem mexe no PATH: RECUSA, nomeando o binário ausente.
+# The guard looks at the FILE, not the PATH: measured, `pnpm exec` resolves
+# `node_modules/.bin` alone (it leaves 0 even with `node_modules/.bin` outside
+# the PATH), so a `command -v next` would refuse a call that would work. It
+# doesn't install anything or change the PATH: REFUSE, naming the missing binary.
 if [ ! -x node_modules/.bin/next ]; then
   echo "ERRO: \`next\` não está instalado (falta node_modules/.bin/next) — o build do E2E não rodaria." >&2
   echo "      Rode \`pnpm install\` e chame este script de novo." >&2
@@ -45,7 +45,7 @@ if [ ! -f .env.e2e ]; then
   exit 1
 fi
 
-# `set -a` exporta tudo que for atribuído até o `set +a`.
+# `set -a` exports everything assigned up to `set +a`.
 set -a
 # shellcheck disable=SC1091
 . ./.env.e2e
@@ -54,13 +54,13 @@ set +a
 echo "==> Buildando contra ${NEXT_PUBLIC_SUPABASE_URL}"
 pnpm exec next build
 
-# A PROVA, e não a suposição: se a URL de produção sobreviveu em qualquer
-# artefato do bundle, o `.env.local` venceu e o teste falaria com a nuvem pela
-# metade cliente. Falhar aqui é barato; descobrir depois de escrever no banco
-# real, não.
+# PROOF, not guesswork: if the production URL survived in
+# any bundle artifact, `.env.local` won and the test
+# would talk to the cloud in half the client. Failing here
+# is cheap; find out after writing to the real database, no.
 #
-# O host vem do PRÓPRIO .env.local, então a guarda continua valendo se alguém
-# apontar aquele arquivo para outro projeto.
+# The host comes from .env.local ITSELF, so the guard
+# still applies if someone points that file to another project.
 if [ -f .env.local ]; then
   HOST_PROD="$(grep -E '^NEXT_PUBLIC_SUPABASE_URL=' .env.local | cut -d= -f2- | sed -E 's#https?://##; s#/.*##' || true)"
   if [ -n "$HOST_PROD" ] && [ "$HOST_PROD" != "127.0.0.1:54321" ]; then
@@ -73,8 +73,8 @@ if [ -f .env.local ]; then
   fi
 fi
 
-# Controle POSITIVO do mesmo grep: se a URL local também não aparecesse, o
-# "não achei produção" acima não valeria nada — seria um grep que não acha nada.
+# POSITIVE control of the same grep: if the local URL did not also appear, the "não
+# achei produção" above would be worthless — it would be a grep that finds nothing.
 HOST_LOCAL="$(printf '%s' "$NEXT_PUBLIC_SUPABASE_URL" | sed -E 's#https?://##; s#/.*##')"
 if grep -rqF "$HOST_LOCAL" .next/static 2>/dev/null; then
   echo "==> OK (controle): o host local ($HOST_LOCAL) ESTÁ no bundle — o grep está vivo."

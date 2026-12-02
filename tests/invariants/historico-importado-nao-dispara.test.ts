@@ -14,19 +14,19 @@ afterAll(async () => pool.end());
 
 const IMPORTADA = { historico_importado: "true" };
 
-async function novoContato(nome = "History") {
+async function newContact(name = "History") {
   const contact = randomUUID();
   await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,$3)", [
     contact,
     GOV_ORG,
-    nome,
+    name,
   ]);
   return contact;
 }
 
-/** Conversa com uma fala real e ENCERRADA — o estado em que o passado reabriria. */
-async function conversaEncerrada() {
-  const contact = await novoContato();
+
+async function conversationClosed() {
+  const contact = await newContact();
   const conversation = randomUUID();
   await pool.query(
     "insert into conversations(id,organization_id,contact_id,channel_session_id,status) values($1,$2,$3,$4,'open')",
@@ -42,7 +42,7 @@ async function conversaEncerrada() {
   return { contact, conversation };
 }
 
-async function gravar(args: {
+async function store(args: {
   conversation: string;
   contact: string;
   direction?: "inbound" | "outbound";
@@ -70,7 +70,7 @@ async function gravar(args: {
   return id;
 }
 
-async function estado(conversation: string) {
+async function state(conversation: string) {
   const { rows } = await pool.query(
     "select status, reply_context_revision, assigned_to_user_id from conversations where id=$1 and organization_id=$2",
     [conversation, GOV_ORG],
@@ -82,7 +82,7 @@ async function estado(conversation: string) {
   };
 }
 
-async function eventosDaOrg(): Promise<number> {
+async function eventsOfOrg(): Promise<number> {
   const { rows } = await pool.query(
     "select count(*)::int as n from event_log where organization_id=$1",
     [GOV_ORG],
@@ -90,7 +90,7 @@ async function eventosDaOrg(): Promise<number> {
   return rows[0].n as number;
 }
 
-async function eventosDa(entityId: string): Promise<string[]> {
+async function eventsOf(entityId: string): Promise<string[]> {
   const { rows } = await pool.query(
     "select event_type from event_log where organization_id=$1 and entity_id=$2 order by event_type",
     [GOV_ORG, entityId],
@@ -98,7 +98,7 @@ async function eventosDa(entityId: string): Promise<string[]> {
   return rows.map((r) => r.event_type as string);
 }
 
-async function demandasDo(contact: string): Promise<number> {
+async function requestsOf(contact: string): Promise<number> {
   const { rows } = await pool.query(
     "select count(*)::int as n from demandas where organization_id=$1 and contact_id=$2",
     [GOV_ORG, contact],
@@ -106,34 +106,34 @@ async function demandasDo(contact: string): Promise<number> {
   return rows[0].n as number;
 }
 
-describe("a mensagem do histórico importado não dispara gatilho", () => {
-  it("entrada importada: 0 eventos, 0 demandas, revisão igual, conversa fechada continua fechada", async () => {
-    const { contact, conversation } = await conversaEncerrada();
-    const antes = await estado(conversation);
-    expect(antes.status, "pré-condição: a conversa começa fechada").toBe("closed");
-    const eventosAntes = await eventosDaOrg();
-    const demandasAntes = await demandasDo(contact);
+describe("the imported history message does not trigger", () => {
+  it("imported entry: 0 events, 0 demands, same review, closed conversation remains closed", async () => {
+    const { contact, conversation } = await conversationClosed();
+    const before = await state(conversation);
+    expect(before.status, "pré-condição: a conversa começa fechada").toBe("closed");
+    const eventsBefore = await eventsOfOrg();
+    const requestsBefore = await requestsOf(contact);
 
-    const msg = await gravar({ conversation, contact, metadata: IMPORTADA });
+    const msg = await store({ conversation, contact, metadata: IMPORTADA });
 
-    const depois = await estado(conversation);
+    const after = await state(conversation);
     expect(
-      await eventosDa(msg),
+      await eventsOf(msg),
       "a mensagem importada emitiu evento — a IA responderia o passado",
     ).toEqual([]);
-    expect(await eventosDaOrg(), "nasceu linha em event_log por causa da mensagem importada").toBe(
-      eventosAntes,
+    expect(await eventsOfOrg(), "nasceu linha em event_log por causa da mensagem importada").toBe(
+      eventsBefore,
     );
-    expect(await demandasDo(contact), "a mensagem importada abriu demanda").toBe(demandasAntes);
-    expect(depois.reply_context_revision, "a mensagem importada mexeu na revisão de contexto").toBe(
-      antes.reply_context_revision,
+    expect(await requestsOf(contact), "a mensagem importada abriu demanda").toBe(requestsBefore);
+    expect(after.reply_context_revision, "a mensagem importada mexeu na revisão de contexto").toBe(
+      before.reply_context_revision,
     );
-    expect(depois.status, "a mensagem importada REABRIU a conversa fechada").toBe("closed");
+    expect(after.status, "a mensagem importada REABRIU a conversa fechada").toBe("closed");
   });
 
-  it("a linha importada continua gravada, sem `service_revision`", async () => {
-    const { contact, conversation } = await conversaEncerrada();
-    const msg = await gravar({ conversation, contact, metadata: IMPORTADA });
+  it("the imported line continues to be recorded, without `service_revision`", async () => {
+    const { contact, conversation } = await conversationClosed();
+    const msg = await store({ conversation, contact, metadata: IMPORTADA });
     const { rows } = await pool.query(
       "select direction, service_revision, metadata->>'historico_importado' as h from messages where id=$1",
       [msg],
@@ -142,36 +142,36 @@ describe("a mensagem do histórico importado não dispara gatilho", () => {
     expect(rows[0]).toMatchObject({ direction: "inbound", service_revision: null, h: "true" });
   });
 
-  it("saída importada também não emite evento", async () => {
-    const { contact, conversation } = await conversaEncerrada();
-    const msg = await gravar({ conversation, contact, direction: "outbound", metadata: IMPORTADA });
-    expect(await eventosDa(msg), "a saída importada emitiu `message.*`").toEqual([]);
+  it("imported output also does not emit event", async () => {
+    const { contact, conversation } = await conversationClosed();
+    const msg = await store({ conversation, contact, direction: "outbound", metadata: IMPORTADA });
+    expect(await eventsOf(msg), "a saída importada emitiu `message.*`").toEqual([]);
   });
 
-  it("controle: a MESMA mensagem sem a chave emite 1 `message.received` e reabre", async () => {
-    const { contact, conversation } = await conversaEncerrada();
-    const msg = await gravar({ conversation, contact });
+  it("control: the SAME message without the key issues 1 `message.received` and reopens", async () => {
+    const { contact, conversation } = await conversationClosed();
+    const msg = await store({ conversation, contact });
     expect(
-      await eventosDa(msg),
+      await eventsOf(msg),
       "o corte passou do ponto: a mensagem normal não emitiu evento",
     ).toEqual(["message.received"]);
     expect(
-      (await estado(conversation)).status,
+      (await state(conversation)).status,
       "o corte passou do ponto: a mensagem normal não reabriu",
     ).toBe("open");
   });
 
-  it("controle: `historico_importado` diferente de 'true' não corta", async () => {
-    const { contact, conversation } = await conversaEncerrada();
-    const msg = await gravar({ conversation, contact, metadata: { historico_importado: "false" } });
-    expect(await eventosDa(msg)).toEqual(["message.received"]);
+  it("control: `historico_importado` other than 'true' does not cut", async () => {
+    const { contact, conversation } = await conversationClosed();
+    const msg = await store({ conversation, contact, metadata: { historico_importado: "false" } });
+    expect(await eventsOf(msg)).toEqual(["message.received"]);
   });
 });
 
-/** A última mensagem que o canal diz ter na conversa (`conversa.ultimaEm`). */
-const ULTIMA_DO_CANAL = "2026-08-14T13:05:00.000Z";
 
-async function ultimaDa(conversation: string) {
+const LAST_OF_CHANNEL = "2026-08-14T13:05:00.000Z";
+
+async function lastOf(conversation: string) {
   const { rows } = await pool.query(
     "select last_message_at from conversations where id=$1 and organization_id=$2",
     [conversation, GOV_ORG],
@@ -181,96 +181,96 @@ async function ultimaDa(conversation: string) {
 }
 
 describe("fn_upsert_wa_conversation_importada", () => {
-  it("conversa NOVA nasce com `last_message_at` do canal, para a inbox ordená-la pela data", async () => {
-    const contact = await novoContato();
+  it("NEW conversation starts with `last_message_at` of the channel, so the inbox can sort it by date", async () => {
+    const contact = await newContact();
     const { rows } = await pool.query(
       "select public.fn_upsert_wa_conversation_importada($1,$2,$3,$4) as id",
-      [GOV_ORG, contact, GOV_SESSION, ULTIMA_DO_CANAL],
+      [GOV_ORG, contact, GOV_SESSION, LAST_OF_CHANNEL],
     );
-    expect(await ultimaDa(rows[0].id as string)).toEqual({ last_message_at: ULTIMA_DO_CANAL });
+    expect(await lastOf(rows[0].id as string)).toEqual({ last_message_at: LAST_OF_CHANNEL });
   });
 
-  it("conversa EXISTENTE não muda: nem `last_message_at` nem `updated_at`", async () => {
-    const contact = await novoContato();
-    const existente = randomUUID();
+  it("EXISTING conversation does not change: neither `last_message_at` nor `updated_at`", async () => {
+    const contact = await newContact();
+    const existing = randomUUID();
     await pool.query(
       `insert into conversations(id,organization_id,contact_id,channel_session_id,status,last_message_at,updated_at)
        values($1,$2,$3,$4,'open','2026-10-01T10:00:00Z','2026-10-01T10:00:00Z')`,
-      [existente, GOV_ORG, contact, GOV_SESSION],
+      [existing, GOV_ORG, contact, GOV_SESSION],
     );
-    const antes = await pool.query("select last_message_at, updated_at from conversations where id=$1", [existente]);
+    const before = await pool.query("select last_message_at, updated_at from conversations where id=$1", [existing]);
 
     const { rows } = await pool.query(
       "select public.fn_upsert_wa_conversation_importada($1,$2,$3,$4) as id",
-      [GOV_ORG, contact, GOV_SESSION, ULTIMA_DO_CANAL],
+      [GOV_ORG, contact, GOV_SESSION, LAST_OF_CHANNEL],
     );
 
-    expect(rows[0].id).toBe(existente);
-    const depois = await pool.query("select last_message_at, updated_at from conversations where id=$1", [existente]);
-    expect(depois.rows[0]).toEqual(antes.rows[0]);
+    expect(rows[0].id).toBe(existing);
+    const after = await pool.query("select last_message_at, updated_at from conversations where id=$1", [existing]);
+    expect(after.rows[0]).toEqual(before.rows[0]);
   });
 
-  it("sem data do canal (`null`): conversa nova nasce sem `last_message_at`, como antes", async () => {
-    const contact = await novoContato();
+  it("no channel date (`null`): new conversation is born without `last_message_at`, as before", async () => {
+    const contact = await newContact();
     const { rows } = await pool.query(
       "select public.fn_upsert_wa_conversation_importada($1,$2,$3,$4) as id",
       [GOV_ORG, contact, GOV_SESSION, null],
     );
-    expect(await ultimaDa(rows[0].id as string)).toEqual({ last_message_at: null });
+    expect(await lastOf(rows[0].id as string)).toEqual({ last_message_at: null });
   });
 
-  it("contato sem conversa: cria `closed`, sem dono, sem `conversation.routing_requested`", async () => {
-    const contact = await novoContato();
-    const eventosAntes = await eventosDaOrg();
+  it("contact without conversation: creates `closed`, without owner, without `conversation.routing_requested`", async () => {
+    const contact = await newContact();
+    const eventsBefore = await eventsOfOrg();
 
     const { rows } = await pool.query(
       "select public.fn_upsert_wa_conversation_importada($1,$2,$3,$4) as id",
-      [GOV_ORG, contact, GOV_SESSION, ULTIMA_DO_CANAL],
+      [GOV_ORG, contact, GOV_SESSION, LAST_OF_CHANNEL],
     );
     const conv = rows[0].id as string;
 
     expect(conv).toBeTruthy();
-    const e = await estado(conv);
+    const e = await state(conv);
     expect(e.status).toBe("closed");
     expect(e.assigned_to_user_id).toBeNull();
-    expect(await eventosDa(conv), "a conversa importada entrou na fila do roteamento").toEqual([]);
-    expect(await eventosDaOrg(), "a criação da conversa importada gravou evento").toBe(
-      eventosAntes,
+    expect(await eventsOf(conv), "a conversa importada entrou na fila do roteamento").toEqual([]);
+    expect(await eventsOfOrg(), "a criação da conversa importada gravou evento").toBe(
+      eventsBefore,
     );
   });
 
-  it("contato com conversa `open`: devolve a mesma, status inalterado", async () => {
-    const contact = await novoContato();
-    const aberta = randomUUID();
+  it("contact with conversation `open`: returns the same, status unchanged", async () => {
+    const contact = await newContact();
+    const open = randomUUID();
     await pool.query(
       "insert into conversations(id,organization_id,contact_id,channel_session_id,status) values($1,$2,$3,$4,'open')",
-      [aberta, GOV_ORG, contact, GOV_SESSION],
+      [open, GOV_ORG, contact, GOV_SESSION],
     );
-    const antes = await estado(aberta);
+    const before = await state(open);
 
     const { rows } = await pool.query(
       "select public.fn_upsert_wa_conversation_importada($1,$2,$3,$4) as id",
-      [GOV_ORG, contact, GOV_SESSION, ULTIMA_DO_CANAL],
+      [GOV_ORG, contact, GOV_SESSION, LAST_OF_CHANNEL],
     );
 
-    expect(rows[0].id).toBe(aberta);
-    const depois = await estado(aberta);
-    expect(depois.status).toBe("open");
-    expect(depois.reply_context_revision).toBe(antes.reply_context_revision);
+    expect(rows[0].id).toBe(open);
+    const after = await state(open);
+    expect(after.status).toBe("open");
+    expect(after.reply_context_revision).toBe(before.reply_context_revision);
   });
 
-  it("chamada repetida é idempotente: mesma conversa, continua `closed`", async () => {
-    const contact = await novoContato();
+  it("repeated call is idempotent: same conversation, continues `closed`", async () => {
+    const contact = await newContact();
     const q = "select public.fn_upsert_wa_conversation_importada($1,$2,$3,$4) as id";
-    const a = (await pool.query(q, [GOV_ORG, contact, GOV_SESSION, ULTIMA_DO_CANAL])).rows[0].id as string;
+    const a = (await pool.query(q, [GOV_ORG, contact, GOV_SESSION, LAST_OF_CHANNEL])).rows[0].id as string;
     const b = (await pool.query(q, [GOV_ORG, contact, GOV_SESSION, new Date().toISOString()])).rows[0].id as string;
     expect(b).toBe(a);
-    expect((await estado(a)).status).toBe("closed");
-    // A segunda chamada achou a conversa: a data dela não muda.
-    expect(await ultimaDa(a)).toEqual({ last_message_at: new Date(ULTIMA_DO_CANAL).toISOString() });
+    expect((await state(a)).status).toBe("closed");
+
+    expect(await lastOf(a)).toEqual({ last_message_at: new Date(LAST_OF_CHANNEL).toISOString() });
   });
 
-  it("permissão igual à da irmã: só service_role executa", async () => {
+  it("same permission as sister: only service_role executes", async () => {
     const { rows } = await pool.query(
       `select r.rolname,
               has_function_privilege(r.rolname, 'public.fn_upsert_wa_conversation_importada(uuid,uuid,uuid,timestamptz)', 'execute') as nova,
@@ -282,28 +282,28 @@ describe("fn_upsert_wa_conversation_importada", () => {
   });
 });
 
-describe("Foco 1 — o upsert do contato dispara algo?", () => {
-  it("contato novo por fn_upsert_wa_contact: 0 linhas em event_log, 0 em crm_leads", async () => {
-    const eventosAntes = await eventosDaOrg();
-    const fone = `+55119${String(Date.now()).slice(-8)}`;
+describe("Focus 1 — does the contact upsert trigger something?", () => {
+  it("new contact by fn_upsert_wa_contact: 0 lines in event_log, 0 in crm_leads", async () => {
+    const eventsBefore = await eventsOfOrg();
+    const phone = `+55119${String(Date.now()).slice(-8)}`;
 
     const { rows } = await pool.query(
       "select public.fn_upsert_wa_contact($1,'phone',$2,null,null,'Fulano') as id",
-      [GOV_ORG, fone],
+      [GOV_ORG, phone],
     );
     const contact = rows[0].id as string;
     expect(contact).toBeTruthy();
 
-    const eventosDepois = await eventosDaOrg();
+    const eventsAfter = await eventsOfOrg();
     const leads = await pool.query(
       "select count(*)::int as n from crm_leads where organization_id=$1 and contact_id=$2",
       [GOV_ORG, contact],
     );
-    // Medição registrada na saída, para o relatório da tarefa.
+
     console.info(
-      `[foco-1] event_log novos=${eventosDepois - eventosAntes} crm_leads do contato=${leads.rows[0].n} eventos do contato=${JSON.stringify(await eventosDa(contact))}`,
+      `[foco-1] event_log novos=${eventsAfter - eventsBefore} crm_leads do contato=${leads.rows[0].n} eventos do contato=${JSON.stringify(await eventsOf(contact))}`,
     );
-    expect(eventosDepois - eventosAntes, "o upsert do contato gravou evento").toBe(0);
+    expect(eventsAfter - eventsBefore, "o upsert do contato gravou evento").toBe(0);
     expect(leads.rows[0].n, "o upsert do contato criou negócio").toBe(0);
   });
 });

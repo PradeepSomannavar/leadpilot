@@ -6,70 +6,70 @@ import type * as EntradaAceita from "@/lib/channels/entrada-aceita";
 import type * as Credenciais from "@/lib/channels/zernio/credentials";
 import type * as Saude from "@/lib/channels/health";
 
-const SEGREDO = "segredo-da-sessao-longo-o-bastante";
-const CONTA_DA_SESSAO = "acc_sintetica_desta_sessao";
-const OUTRA_CONTA = "acc_sintetica_de_outro_numero";
-const NUMERO_DA_SESSAO = "+5511900000001";
+const SECRET = "segredo-da-sessao-longo-o-bastante";
+const ACCOUNT_OF_SESSION = "acc_sintetica_desta_sessao";
+const OTHER_ACCOUNT = "acc_sintetica_de_outro_numero";
+const NUMBER_OF_SESSION = "+5511900000001";
 
 const ops: { tabela: string; op: string; payload?: unknown }[] = [];
 
-function cadeia(tabela: string, op: string, payload?: unknown): Record<string, unknown> {
+function chain(table: string, op: string, payload?: unknown): Record<string, unknown> {
   const proxy: Record<string, unknown> = new Proxy(
     {},
     {
-      get(_t, prop) {
+      get(t, prop) {
         if (prop === "maybeSingle" || prop === "single") {
-          if (tabela === "channel_sessions" && op === "select") {
+          if (table === "channel_sessions" && op === "select") {
             return async () => ({
               data: {
                 id: "sessao-1",
                 organization_id: "org-1",
                 provider: "zernio",
                 display_name: "Número da loja",
-                phone_number: NUMERO_DA_SESSAO,
+                phone_number: NUMBER_OF_SESSION,
                 webhook_secret_encrypted: "\\xab",
                 archived_at: null,
-                zernio_account_id: CONTA_DA_SESSAO,
+                zernio_account_id: ACCOUNT_OF_SESSION,
               },
               error: null,
             });
           }
           if (op === "select") return async () => ({ data: null, error: null });
-          return async () => ({ data: { id: `${tabela}-novo` }, error: null });
+          return async () => ({ data: { id: `${table}-novo` }, error: null });
         }
         if (prop === "then") return (ok: (v: unknown) => unknown) => ok({ data: [], error: null });
         return () => proxy;
       },
     },
   );
-  ops.push({ tabela, op, payload });
+  ops.push({ tabela: table, op, payload });
   return proxy;
 }
 
 const admin = {
-  rpc: async (nome: string, args: unknown) => {
-    ops.push({ tabela: "rpc", op: nome, payload: args });
+  rpc: async (name: string, args: unknown) => {
+    ops.push({ tabela: "rpc", op: name, payload: args });
     return {
-      data: nome.includes("contact") ? "contato-novo" : nome.includes("conversation") ? "conversa-nova" : null,
+      data: name.includes("contact") ? "contato-novo" : name.includes("conversation") ? "conversa-nova" : null,
       error: null,
     };
   },
-  from: (tabela: string) => ({
-    select: () => cadeia(tabela, "select"),
-    insert: (p: unknown) => cadeia(tabela, "insert", p),
-    update: (p: unknown) => cadeia(tabela, "update", p),
-    upsert: (p: unknown) => cadeia(tabela, "upsert", p),
-    delete: () => cadeia(tabela, "delete"),
+  from: (table: string) => ({
+    select: () => chain(table, "select"),
+    insert: (p: unknown) => chain(table, "insert", p),
+    update: (p: unknown) => chain(table, "update", p),
+    upsert: (p: unknown) => chain(table, "upsert", p),
+    delete: () => chain(table, "delete"),
   }),
 };
 
-const saude = vi.hoisted(() => ({ chamadas: [] as unknown[] }));
+const health = vi.hoisted(() => ({ chamadas: [] as unknown[] }));
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => admin }));
-vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: async () => SEGREDO }));
+vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: async () => SECRET }));
 vi.mock("@/lib/channels/arquivo-de-webhook", () => ({
   abrirArquivoDoWebhook: async () => "arq",
-  fecharArquivoDoWebhook: async (_a: unknown, _i: unknown, d: unknown) => {
+  fecharArquivoDoWebhook: async (_a: unknown, i: unknown, d: unknown) => {
     ops.push({ tabela: "webhook_events_log", op: "fechar", payload: d });
   },
 }));
@@ -79,16 +79,16 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
 }));
 vi.mock("@/lib/channels/health", async (orig) => ({
   ...(await orig<typeof Saude>()),
-  sincronizarSaudeDaConexao: vi.fn(async (_a: unknown, sessao: unknown) => {
-    saude.chamadas.push(sessao);
+  sincronizarSaudeDaConexao: vi.fn(async (_a: unknown, session: unknown) => {
+    health.chamadas.push(session);
     return "aberto";
   }),
 }));
-const depois = vi.hoisted(() => ({ tarefas: [] as Array<() => Promise<unknown>> }));
+const after = vi.hoisted(() => ({ tarefas: [] as Array<() => Promise<unknown>> }));
 vi.mock("next/server", async (orig) => ({
   ...(await orig<typeof NextServer>()),
-  after: (tarefa: () => Promise<unknown>) => {
-    depois.tarefas.push(tarefa);
+  after: (task: () => Promise<unknown>) => {
+    after.tarefas.push(task);
   },
 }));
 vi.mock("@/lib/channels/entrada-aceita", async (orig) => ({
@@ -98,17 +98,17 @@ vi.mock("@/lib/channels/entrada-aceita", async (orig) => ({
 
 import { POST } from "@/app/api/v1/webhooks/channel/[token]/route";
 
-function pedido(corpo: unknown) {
-  const cru = JSON.stringify(corpo);
-  const assinatura = createHmac("sha256", SEGREDO).update(cru, "utf8").digest("hex");
+function order(body: unknown) {
+  const raw = JSON.stringify(body);
+  const signature = createHmac("sha256", SECRET).update(raw, "utf8").digest("hex");
   return new Request("http://x/api/v1/webhooks/channel/token-de-teste", {
     method: "POST",
-    body: cru,
-    headers: { "x-zernio-signature": assinatura, "content-type": "application/json" },
+    body: raw,
+    headers: { "x-zernio-signature": signature, "content-type": "application/json" },
   });
 }
 
-const mensagem = (extra: Record<string, unknown>) => ({
+const message = (extra: Record<string, unknown>) => ({
   id: "evt_1",
   event: "message.received",
   ...extra,
@@ -125,22 +125,22 @@ const mensagem = (extra: Record<string, unknown>) => ({
   },
 });
 
-const eventoDeNumero = (number: Record<string, unknown>) => ({
+const eventOfNumber = (number: Record<string, unknown>) => ({
   id: "evt_n",
   event: "whatsapp.number.suspended",
   number: { id: "num_1", ...number, reason: "payment_failed" },
 });
 
-async function entregar(corpo: unknown) {
-  const res = await POST(pedido(corpo) as never, { params: Promise.resolve({ token: "token-de-teste" }) } as never);
-  for (const tarefa of depois.tarefas.splice(0)) await tarefa();
-  const fechado = ops.find((o) => o.tabela === "webhook_events_log")?.payload as { erro?: string | null; status?: string };
+async function deliver(body: unknown) {
+  const res = await POST(order(body) as never, { params: Promise.resolve({ token: "token-de-teste" }) } as never);
+  for (const task of after.tarefas.splice(0)) await task();
+  const closed = ops.find((o) => o.tabela === "webhook_events_log")?.payload as { erro?: string | null; status?: string };
   return {
     status: res.status,
-    fechado,
+    fechado: closed,
     ingeriu: ops.some((o) => o.tabela === "rpc" || (o.tabela === "messages" && o.op !== "select")),
     mexeuNoCanal:
-      saude.chamadas.length > 0 ||
+      health.chamadas.length > 0 ||
       ops.some((o) => o.tabela === "agent_inbox_items" && o.op === "insert") ||
       ops.some((o) => o.tabela === "channel_sessions" && o.op === "update"),
   };
@@ -148,53 +148,53 @@ async function entregar(corpo: unknown) {
 
 beforeEach(() => {
   ops.length = 0;
-  saude.chamadas.length = 0;
+  health.chamadas.length = 0;
 });
 
-describe("mensagem: só entra com a conta desta sessão", () => {
-  it("controle: mensagem com a conta da sessão É ingerida", async () => {
-    const r = await entregar(mensagem({ account: { id: CONTA_DA_SESSAO } }));
+describe("message: only log in with the account for this session", () => {
+  it("control: message with session account Is ingested", async () => {
+    const r = await deliver(message({ account: { id: ACCOUNT_OF_SESSION } }));
     expect(r.status).toBe(200);
     expect(r.ingeriu).toBe(true);
   });
 
-  it("mensagem com a conta de OUTRO número não é ingerida", async () => {
-    const r = await entregar(mensagem({ account: { id: OUTRA_CONTA } }));
+  it("message with ANOTHER number's account is not ingested", async () => {
+    const r = await deliver(message({ account: { id: OTHER_ACCOUNT } }));
     expect(r.status).toBe(200);
     expect(r.ingeriu).toBe(false);
     expect(r.fechado?.erro).toBe("evento_de_outra_conta");
   });
 
-  it("mensagem SEM conta não é ingerida — e fica registrada no arquivo", async () => {
-    const r = await entregar(mensagem({}));
+  it("message WITHOUT an account is not ingested — and is recorded in the file", async () => {
+    const r = await deliver(message({}));
     expect(r.status).toBe(200);
     expect(r.ingeriu).toBe(false);
     expect(r.fechado?.erro).toBe("evento_de_outra_conta");
   });
 });
 
-describe("evento de número: só muda o canal quando o número é o desta sessão", () => {
-  it("o PRÓPRIO número muda o canal como sempre", async () => {
-    const r = await entregar(eventoDeNumero({ phoneNumber: NUMERO_DA_SESSAO }));
+describe("number event: only changes the channel when the number is that of this session", () => {
+  it("OWN number changes the channel as always", async () => {
+    const r = await deliver(eventOfNumber({ phoneNumber: NUMBER_OF_SESSION }));
     expect(r.status).toBe(200);
-    expect(saude.chamadas).toHaveLength(1);
-    expect(saude.chamadas[0]).toMatchObject({ id: "sessao-1", status: "FAILED" });
+    expect(health.chamadas).toHaveLength(1);
+    expect(health.chamadas[0]).toMatchObject({ id: "sessao-1", status: "FAILED" });
   });
 
-  it("o próprio número em outra grafia (sem `+`) também é o próprio", async () => {
-    const r = await entregar(eventoDeNumero({ phoneNumber: "5511900000001" }));
+  it("the number itself in another spelling (without `+`) is also the number itself", async () => {
+    const r = await deliver(eventOfNumber({ phoneNumber: "5511900000001" }));
     expect(r.mexeuNoCanal).toBe(true);
   });
 
-  it("OUTRO número não muda o canal nem abre aviso", async () => {
-    const r = await entregar(eventoDeNumero({ phoneNumber: "+5521977776666" }));
+  it("ANOTHER number does not change the channel or display a warning", async () => {
+    const r = await deliver(eventOfNumber({ phoneNumber: "+5521977776666" }));
     expect(r.status).toBe(200);
     expect(r.mexeuNoCanal).toBe(false);
     expect(r.fechado?.erro).toBe("evento_de_outro_numero");
   });
 
-  it("sem número para comparar: registra, sem mudar status nem abrir aviso", async () => {
-    const r = await entregar(eventoDeNumero({}));
+  it("without number to compare: registers, without changing status or opening notice", async () => {
+    const r = await deliver(eventOfNumber({}));
     expect(r.status).toBe(200);
     expect(r.mexeuNoCanal).toBe(false);
     expect(r.fechado).toMatchObject({ status: "processed", erro: "numero_sem_comparacao" });

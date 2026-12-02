@@ -41,12 +41,12 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
+
+
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { support: null } }) }));
 
-function renderPainel() {
+function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -55,45 +55,45 @@ function renderPainel() {
   );
 }
 
-function resposta(leads: unknown[]) {
+function answer(leads: unknown[]) {
   return { data: { leads, orders: [], activities: [], demandas: [], fatos: [], historico: [] } };
 }
 
 beforeEach(() => get.mockReset());
 
-describe("painel do inbox — tags do negócio", () => {
-  it("com um negócio só, mostra as tags do negócio junto de funil e etapa", async () => {
-    get.mockResolvedValue(resposta([leadRow("l-1", ["cliente-vip", "tenis-corrida-01"])]));
-    renderPainel();
+describe("inbox panel — business tags", () => {
+  it("with just one business, shows the business tags along with the funnel and stage", async () => {
+    get.mockResolvedValue(answer([leadRow("l-1", ["cliente-vip", "tenis-corrida-01"])]));
+    renderPanel();
 
-    const linha = await screen.findByTestId("inbox-lead-unico");
-    const tags = within(linha).getByTestId("inbox-lead-tags");
+    const row = await screen.findByTestId("inbox-lead-unico");
+    const tags = within(row).getByTestId("inbox-lead-tags");
     expect(tags.textContent).toContain("tenis-corrida-01");
     expect(tags.textContent).toContain("cliente-vip");
   });
 
-  it("com vários negócios, cada um mostra as SUAS tags", async () => {
-    get.mockResolvedValue(resposta([leadRow("l-1", ["tenis-corrida-01"]), leadRow("l-2", ["ventilador-mesa-02"])]));
-    renderPainel();
+  it("with multiple businesses, each one shows ITS tags", async () => {
+    get.mockResolvedValue(answer([leadRow("l-1", ["tenis-corrida-01"]), leadRow("l-2", ["ventilador-mesa-02"])]));
+    renderPanel();
 
-    const um = await screen.findByTestId("inbox-lead-l-1");
-    const dois = screen.getByTestId("inbox-lead-l-2");
-    expect(within(um).getByTestId("inbox-lead-tags").textContent).toContain("tenis-corrida-01");
-    expect(um.textContent).not.toContain("ventilador-mesa-02");
-    expect(within(dois).getByTestId("inbox-lead-tags").textContent).toContain("ventilador-mesa-02");
+    const one = await screen.findByTestId("inbox-lead-l-1");
+    const two = screen.getByTestId("inbox-lead-l-2");
+    expect(within(one).getByTestId("inbox-lead-tags").textContent).toContain("tenis-corrida-01");
+    expect(one.textContent).not.toContain("ventilador-mesa-02");
+    expect(within(two).getByTestId("inbox-lead-tags").textContent).toContain("ventilador-mesa-02");
   });
 
-  it("negócio sem tags (ou tags nulas) não desenha a linha vazia", async () => {
-    get.mockResolvedValue(resposta([leadRow("l-1", null)]));
-    renderPainel();
+  it("business without tags (or null tags) does not draw the empty line", async () => {
+    get.mockResolvedValue(answer([leadRow("l-1", null)]));
+    renderPanel();
 
     await screen.findByTestId("inbox-lead-unico");
     expect(screen.queryByTestId("inbox-lead-tags")).toBeNull();
   });
 
-  it("a rota do painel traz a coluna tags do negócio", () => {
-    const rota = readFileSync("app/api/v1/contacts/[id]/crm-summary/route.ts", "utf8");
-    const cols = rota.match(/const LEAD_COLS =\s*\n?\s*"([^"]+)"/)?.[1] ?? "";
+  it("the panel route carries the business tags column", () => {
+    const route = readFileSync("app/api/v1/contacts/[id]/crm-summary/route.ts", "utf8");
+    const cols = route.match(/const LEAD_COLS =\s*\n?\s*"([^"]+)"/)?.[1] ?? "";
     expect(cols.split(",").map((c) => c.trim())).toContain("tags");
   });
 });

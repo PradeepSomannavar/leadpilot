@@ -1,10 +1,10 @@
-/** Capacidades de AGENDA — consultar horário e marcar compromisso. */
+
 import { declararTools } from "./tipos";
 
 export const TOOLS_AGENDAMENTO = declararTools([
   {
-    // A PRIMEIRA da lista porque é o primeiro passo do fluxo — e porque a
-    // ausência dela era o defeito.
+
+
     name: "crm_list_event_types",
     category: "read",
     rotulo: "View what the company offers",
@@ -41,8 +41,8 @@ export const TOOLS_AGENDAMENTO = declararTools([
     explicacao:
       "Checks the time the customer asked for and, if it's free, reserves it right in the same conversation — instead of only looking it up and depending on a second decision to book.",
     oQueToca: "Team calendar",
-    // `atencao`, igual a `crm_book_appointment`: o que ela faz a mais é a
-    // consulta, e o efeito que persiste é o mesmo marcar — que se desfaz.
+
+
     risco: "atencao",
     pacotes: ["vender"],
   },
@@ -53,7 +53,7 @@ export const TOOLS_AGENDAMENTO = declararTools([
     explicacao:
       "Reserves an agent's time slot to see the client. The person now counts on that time slot, so it isn't just an internal record.",
     oQueToca: "Team calendar",
-    // `atencao` e não `critico`: marcar errado se desfaz — remarca ou desmarca.
+
     risco: "atencao",
     pacotes: ["vender"],
   },
@@ -74,7 +74,7 @@ export const TOOLS_AGENDAMENTO = declararTools([
     explicacao:
       "Confirms a time slot that was waiting on the person's response, so the team knows they're really coming.",
     oQueToca: "Team calendar",
-    // `atencao` e não `critico`: confirmar errado se desfaz — remarca ou desmarca.
+
     risco: "atencao",
     pacotes: ["vender"],
   },
@@ -85,8 +85,8 @@ export const TOOLS_AGENDAMENTO = declararTools([
     explicacao:
       "Records what happened at a time slot that's already passed: whether the person was seen, or didn't show up.",
     oQueToca: "Team calendar",
-    // `atencao`: registrar falta devolve o horário para outra pessoa, mas o
-    // sistema recusa fazer isso antes da hora — a guarda mora no handler.
+
+
     risco: "atencao",
     pacotes: ["vender"],
   },
@@ -97,8 +97,8 @@ export const TOOLS_AGENDAMENTO = declararTools([
     explicacao:
       "Cancels a scheduled appointment and frees up that time slot for someone else to take, which can't be undone.",
     oQueToca: "Team calendar",
-    // ⚠️ `critico` INVERTE a intuição, e a régua do repo decide sozinha: crítico é
-    // "efeito que não dá para desfazer". Marcar errado se desfaz;
+
+
     risco: "critico",
     pacotes: ["vender"],
   },

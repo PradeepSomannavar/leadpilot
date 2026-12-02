@@ -1,10 +1,10 @@
-# Bancada experimental de extensões
+# Experimental extension bench
 
-Instrumentos locais do PROG-019. Dados sintéticos, PostgreSQL exclusivo e executores separados do CRM. Um resultado aprovado aqui cobre o mecanismo medido; não aprova integração ao produto, instalação em VPS, Supabase/baseline, PostgreSQL 15 ou Linux amd64.
+PROG-019 local instruments. Synthetic data, unique PostgreSQL, and separate CRM executors. An approved result here covers the measured mechanism; does not approve product integration, installation on VPS, Supabase/baseline, PostgreSQL 15 or Linux amd64.
 
-## Preparação e comandos
+## Preparation and commands
 
-Execute na worktree que contém estes arquivos, com dependências do lockfile instaladas, Node ≥22 e Python 3. O lifecycle usa `fcntl.flock` do Python para exclusão entre processos. PostgreSQL nativo precisa disponibilizar `initdb`, `pg_ctl` e `pg_controldata`; o default é `/opt/homebrew/opt/postgresql@16/bin`. Para outro local, defina `EXTENSIONS_BENCH_PG_BIN` explicitamente. Isso não inicia Docker nem procura bancos existentes.
+Run in the worktree containing these files, with lockfile dependencies installed, Node ≥22, and Python 3. The lifecycle uses Python's `fcntl.flock` for inter-process deletion. Native PostgreSQL needs to provide `initdb`, `pg_ctl` and `pg_controldata`; the default is `/opt/homebrew/opt/postgresql@16/bin`. For another location, set `EXTENSIONS_BENCH_PG_BIN` explicitly. This does not start Docker or search for existing banks.
 
 ```bash
 node experiments/extensoes/db-harness.mjs start
@@ -12,20 +12,20 @@ node experiments/extensoes/db-harness.mjs status
 node experiments/extensoes/db-harness.mjs stop
 ```
 
-`start` cria a bancada em `.superpowers/evidence/extensoes-bancada/`, escolhe uma porta livre em `127.0.0.1` e registra sua identidade. A reserva da porta é fechada antes de PostgreSQL iniciar; se outro processo ocupá-la nesse intervalo, o início falha. Nunca escolhe um servidor existente como substituto. `stop` preserva todos os dados e só opera após comprovar a propriedade offline e, se o servidor estiver ativo, sua identidade numa conexão real. `status` informa também a fase persistida, que pode estar incompleta após interrupção.
+`start` creates the workbench at `.superpowers/evidence/extensoes-bancada/`, chooses a free port at `127.0.0.1` and registers its identity. The port reservation is closed before PostgreSQL starts; if another process occupies it in that interval, the start fails. Never choose an existing server as a replacement. `stop` preserves all data and only operates after proving offline ownership and, if the server is active, your identity in a real connection. `status` also informs the persisted phase, which may be incomplete after interruption.
 
-O banco chama-se `extensions_bench`, o dono sintético `extensions_bench_owner`. O endereço efetivo sai de `database.json`; não há senha. O cluster admite somente loopback, sem socket Unix. O gerenciador não lê `.env`, pgpass ou credenciais do CRM. Não use estes comandos sobre a pasta de outra sessão e não edite os marcadores manualmente.
+The bank is called `extensions_bench`, the synthetic owner `extensions_bench_owner`. The effective address comes from `database.json`; there is no password. The cluster only supports loopback, without Unix sockets. The manager does not read `.env`, pgpass or CRM credentials. Do not use these commands on another session's folder and do not edit the bookmarks manually.
 
-Para preparar apenas o executor Wasmtime na área já marcada por `start`:
+To prepare only the Wasmtime executor in the area already marked by `start`:
 
 ```bash
 python3 -m venv --copies .superpowers/evidence/extensoes-bancada/venv
 .superpowers/evidence/extensoes-bancada/venv/bin/python -m pip install -r experiments/extensoes/requirements.txt
 ```
 
-Isso baixa a dependência fixada em `requirements.txt`. `--copies` é necessário porque a guarda recusa links no caminho do interpretador. O runner do runtime valida o proprietário antes de executar esse ambiente ou escrever evidências.
+This downloads the dependency pinned to `requirements.txt`. `--copies` is necessary because the guard refuses links in the interpreter path. The runtime runner validates the owner before running this environment or writing evidence.
 
-## Console e prova pelo navegador
+## Console and test via browser
 
 ```bash
 node experiments/extensoes/console.mjs
@@ -33,35 +33,35 @@ node experiments/extensoes/console.mjs
 pnpm exec playwright test -c experiments/extensoes/playwright.config.mjs
 ```
 
-A porta é fixa para recusar consoles concorrentes, sem encerrar o processo que já a ocupa. O console aceita somente as três provas enumeradas. Um supervisor Python mantém a exclusão entre console e CLI durante a vida real do trabalho, inclusive se o console morrer. Os resultados e traces ficam na área exclusiva da bancada; falha e ambiente incompleto não viram sucesso. Encerre o console com Ctrl+C. Isso não para o PostgreSQL, cujo encerramento é feito pelo comando `stop` acima.
+The port is fixed to refuse competing consoles, without terminating the process that already occupies it. The console only accepts the three listed tests. A Python supervisor maintains the exclusion between console and CLI during the real life of the job, including if the console dies. The results and traces are in the exclusive area of the bench; failure and incomplete environment did not see success. Quit the console with Ctrl+C. This does not stop PostgreSQL, which is terminated by the `stop` command above.
 
-Cada início usa um UUID de solicitação e recibo persistido antes da autorização do trabalho. Se a resposta se perder, a tela informa que a confirmação está pendente e consulta o mesmo recibo; reenviar o mesmo ID não executa novamente. A recarga recupera resultados já gravados. Ela não reconstrói um relatório perdido por interrupção do executor.
+Each start uses a persisted request and receipt UUID before authorizing the job. If the answer is lost, the screen informs you that confirmation is pending and consults the same receipt; resending the same ID does not execute again. Reloading recovers already saved results. It does not reconstruct a report lost due to the executor's interruption.
 
-O caminho de CLI é `node experiments/extensoes/runner.mjs runtime` (ou `events`/`state`). Ele compartilha a guarda do console. Timeout ou SIGTERM do supervisor encerra o grupo de processos próprio e confirma seu término antes de liberar a reserva. SIGKILL do supervisor ou saída anormal do runner conserva a reserva e recusa nova execução. Nesse caso, inspecione os processos e a reserva da área própria antes de qualquer recuperação manual; não apague o arquivo de lock para forçar uma execução, nem mate PIDs lidos de arquivo sem confirmar sua identidade. A bancada não faz essa recuperação incerta automaticamente.
+The CLI path is `node experiments/extensoes/runner.mjs runtime` (or `events`/`state`). He shares custody of the console. Supervisor Timeout or SIGTERM terminates its own process group and confirms its completion before releasing the reservation. SIGKILL of the supervisor or abnormal exit of the runner preserves the reservation and refuses new execution. In this case, inspect the processes and reserve the area before any manual recovery; do not delete the lock file to force an execution, nor kill PIDs file reads without confirming their identity. The bench does not make this uncertain recovery automatically.
 
-A prova de navegador valida a identidade da worktree antes de enviar mutações. O cenário de ambiente ausente move temporariamente o venv exclusivo e o restaura em `finally`; não execute outra prova Wasmtime simultaneamente por CLI durante essa jornada. A execução bem-sucedida seguinte verifica a recuperação. A suíte da bancada usa sua configuração própria e fica fora do Vitest do produto.
+Browser proof validates the identity of the worktree before submitting mutations. The missing environment scenario temporarily moves the exclusive venv and restores it to `finally`; do not run another Wasmtime test simultaneously via CLI during this journey. The next successful run verifies recovery. The bench suite uses its own configuration and is outside the Vitest of the product.
 
-O perfil Docker usa comandos e journals próprios, descritos no [relatório 07](../../docs/research/extensoes/07-perfil-comparacao-executor.md). Não é acionado pelos três botões nem pela guarda do supervisor acima. Execute-o separadamente, sem concorrência com outras medições. O diagnóstico do ensaio Wasmtime distingue disponibilidade do Docker de execução do perfil: `container_comparison.status=not_run` significa que aquele relatório não executou contêineres, mesmo quando `daemon_status=ready`.
+The Docker profile uses its own commands and journals, described in [report 07](../../docs/research/extensoes/07-perfil-comparacao-executor.md). It is not triggered by the three buttons or the supervisor's guard above. Run it separately, without competition with other measurements. Wasmtime assay diagnostics distinguishes profile execution Docker availability: `container_comparison.status=not_run` means that report did not run containers, even when `daemon_status=ready`.
 
-## Recuperação e propriedade
+## Recovery and property
 
-`owner.json` identifica a worktree. `cluster.json` registra criação, caminho, identidade do diretório (dispositivo/inode), porta, identificador PostgreSQL e hashes das configurações. É escrito por troca atômica com `fsync`; a intenção de criar/iniciar fica durável antes da operação. `database.json` só publica o contexto depois da criação do banco e da instalação da atestação.
+`owner.json` identifies the worktree. `cluster.json` records creation, path, directory identity (device/inode), port, PostgreSQL identifier and configuration hashes. It is written by atomic swap with `fsync`; the intention to create/start becomes durable before the operation. `database.json` only publishes the context after creating the database and installing the attestation.
 
-Fases: `created` → `initialized` → `start_requested` → `server_started` → `database_created` → `ready`; encerramento usa `stop_requested` → `stopped`. O estado do processo é medido novamente, sem confiar apenas no nome da fase. O lock de lifecycle é liberado pelo SO quando o supervisor morre; um segundo comando simultâneo falha com `Lifecycle ocupado`, sem disputar os arquivos.
+Fases: `created` → `initialized` → `start_requested` → `server_started` → `database_created` → `ready`; closure uses `stop_requested` → `stopped`. The process state is measured again, without relying solely on the phase name. The lifecycle lock is released by the OS when the supervisor dies; a second concurrent command fails with `Lifecycle ocupado`, without contending for the files.
 
-Depois de uma interrupção, repita `status` e então `start` para completar ou `stop` para encerrar. Ambos funcionam quando o servidor iniciou ou o banco foi criado, mas `database.json` ainda não existe. Após `initdb` completo, um registro `created` pode ser retomado somente no mesmo diretório originalmente criado, antes de qualquer início; o identificador é lido offline e persistido. Se `initdb` deixou arquivos parciais sem controle utilizável, o comando preserva os arquivos e recusa iniciar. Essa situação exige inspeção manual da área própria; o gerenciador não apaga automaticamente um cluster parcial.
+After an interruption, repeat `status` and then `start` to complete or `stop` to end. Both work when the server has started or the bank has been created, but `database.json` does not exist yet. After `initdb` is complete, a `created` record can only be resumed in the same directory originally created, before any start; the identifier is read offline and persisted. If `initdb` left partial files without usable control, the command preserves the files and refuses to start. This situation requires manual inspection of the area itself; the manager does not automatically delete a partial cluster.
 
-Um `postgres/` não vazio sem registro de criação é recusado, mesmo com `owner.json` e `PG_VERSION`. Diretório substituído, links, tablespace externo, configuração modificada e identidade offline divergente também são recusados antes de iniciar. Configurações que carreguem arquivos, executem bibliotecas/comandos externos ou redirecionem dados/autenticação não são admitidas.
+A non-empty `postgres/` without creation record is rejected, even with `owner.json` and `PG_VERSION`. Replaced directory, links, external tablespace, modified configuration, and divergent offline identity are also rejected before starting. Configurations that load files, execute external libraries/commands, or redirect data/authentication are not supported.
 
-A única migração de metadados legados é explícita e exige que a bancada antiga esteja viva, possua `database.json` e tenha identificador previamente conhecido:
+The only migration of legacy metadata is explicit and requires that the old workbench is alive, has `database.json` and has a previously known identifier:
 
 ```bash
 node experiments/extensoes/db-harness.mjs upgrade IDENTIFICADOR_PREVIAMENTE_REGISTRADO
 ```
 
-O comando compara o argumento com o registro anterior, com `pg_controldata` offline e com a conexão real, além do diretório/configurações. Só então grava o novo marcador e instala a atestação; não reinicia o serviço. Não serve para adotar cluster desconhecido ou para recuperar uma instalação legada sem registro confiável.
+The command compares the argument with the previous record, with `pg_controldata` offline, and with the actual connection, in addition to the/settings directory. Only then do you record the new marker and install the attestation; does not restart the service. It is not suitable for adopting an unknown cluster or recovering a legacy installation without trusted registration.
 
-## Contrato de conexão das provas
+## Evidence connection contract
 
 ```js
 import { connectBenchDatabase, readContext } from './common.mjs';
@@ -74,21 +74,21 @@ try {
 }
 ```
 
-Cada conexão física, inclusive workers, deve vir dessa fábrica. Não crie `pg.Client` ou `pg.Pool` diretamente nas provas. `assertBenchDatabase` continua disponível como diagnóstico; não substitui a fábrica nas conexões que executam SQL.
+Every physical connection, including workers, must come from this factory. Do not create `pg.Client` or `pg.Pool` directly in the tests. `assertBenchDatabase` continues to be available as a diagnostic; does not replace the factory in connections that execute SQL.
 
-A fábrica fixa host, porta, banco, papel, encoding, SSL, opções de startup e demais campos relevantes do driver. O callback de senha lança em qualquer desafio de autenticação: nem `PGPASSWORD` nem pgpass podem ser enviados a uma porta reutilizada. Valores vazios isoladamente não protegeriam contra o fallback do driver. A conexão é devolvida somente depois de conferir banco, `session_user`, `current_user`, diretório e identificador no mesmo socket. O consumidor pode configurar `search_path` e timeouts após recebê-la e precisa encerrá-la.
+The factory sets host, port, bank, role, encoding, SSL, startup options and other relevant driver fields. The password callback throws at any authentication challenge: neither `PGPASSWORD` nor pgpass can be sent to a reused port. Empty values alone would not protect against driver fallback. The connection is returned only after checking bank, `session_user`, `current_user`, directory and identifier on the same socket. The consumer can configure `search_path` and timeouts after receiving it and needs to close it.
 
-`{ user: 'bench_state_tenant_a' }` e `{ user: 'bench_state_tenant_b' }` conectam como papéis reais, preservando RLS e `session_user`; não usam `SET ROLE`. Nessa base sintética, `bench_identity.attest()` é uma função `SECURITY DEFINER` com `search_path=pg_catalog`, sem parâmetros nem acesso a dados do ensaio. Ela só retorna diretório/identificador para os três logins admitidos. Uso/execução dessa função são públicos para permitir papéis criados depois do bootstrap, mas criação no schema e execução direta de `pg_control_system()` são revogadas. Nenhum privilégio de tabela ou bypass de RLS é concedido.
+`{ user: 'bench_state_tenant_a' }` and `{ user: 'bench_state_tenant_b' }` connect as real roles, preserving RLS and `session_user`; do not use `SET ROLE`. In this synthetic basis, `bench_identity.attest()` is a function `SECURITY DEFINER` with `search_path=pg_catalog`, without parameters or access to assay data. It only returns directory/identifier for the three admitted logins. Use/execution of this function is public to allow roles created after bootstrap, but creation in schema and direct execution of `pg_control_system()` are revoked. No table privileges or RLS bypass are granted.
 
-A atestação protege contra destino acidental incorreto e reutilização de porta entre conexões. Não é autenticação criptográfica de um servidor hostil capaz de forjar o protocolo/respostas, nem isolamento contra alguém com o mesmo usuário do sistema operacional e acesso de escrita aos arquivos.
+Attestation protects against accidental misdestination and port reuse between connections. It is not cryptographic authentication from a hostile server capable of forging the protocol/responses, nor is it isolation against someone with the same operating system user and write access to the files.
 
-## Provas focadas da base
+## Focused evidence from the base
 
 ```bash
 node --test experiments/extensoes/common.test.mjs experiments/extensoes/db-harness.test.mjs
 pnpm exec eslint experiments/extensoes/common.mjs experiments/extensoes/common.test.mjs experiments/extensoes/db-harness.mjs experiments/extensoes/db-harness.test.mjs
 ```
 
-As provas de protocolo usam somente sentinelas sintéticas: o controle inseguro precisa transmitir a sentinela e a fábrica segura precisa recusar sem pacote de senha. As provas de lifecycle criam clusters próprios sob `extensoes-bancada/lifecycle-tests/`, interrompem seus supervisores com SIGKILL após initdb/início/criação do banco e verificam recusa, retomada e encerramento. Não param o cluster principal da bancada. Só apagam os recursos de teste depois de confirmar seu encerramento; falha no cleanup preserva os arquivos para inspeção.
+Protocol proofs use only synthetic sentinels: the insecure control needs to transmit the sentinel and the secure factory needs to refuse without password packet. Lifecycle tests create their own clusters under `extensoes-bancada/lifecycle-tests/`, stop their supervisors with SIGKILL after initdb/start/bank creation and check refusal, resumption and termination. They do not stop the main bench cluster. Test resources are only deleted after confirming their closure; Cleanup failure preserves files for inspection.
 
-Esses testes exigem o PostgreSQL nativo indicado acima e Python com `fcntl` (macOS/Linux). Não simulam perda de energia, falha de disco, interrupção no meio de todos os writes internos de `initdb`, nem substituem as provas do produto.
+These tests require the native PostgreSQL noted above and Python with `fcntl` (macOS/Linux). They do not simulate power loss, disk failure, interruption in the middle of all `initdb` internal writes, nor do they replace product tests.

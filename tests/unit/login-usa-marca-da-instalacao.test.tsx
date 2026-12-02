@@ -9,11 +9,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: mocks.marcaDaSaida }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.createClient }));
 vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ idiomaDoVisitante: vi.fn(async () => "pt-BR") }));
-vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: (texto: string) => texto }));
+vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: (text: string) => text }));
 vi.mock("@/components/auth/LoginForm", () => ({ LoginForm: () => null }));
 vi.mock("@/components/auth/EntrarComGoogle", () => ({ EntrarComGoogle: () => null }));
 
-describe("marca da instalação na tela de login", () => {
+describe("installation mark on login screen", () => {
   beforeEach(() => {
     vi.resetModules();
     mocks.marcaDaSaida.mockReset();
@@ -22,7 +22,7 @@ describe("marca da instalação na tela de login", () => {
     });
   });
 
-  it("mostra o nome configurado na instalação, não o valor antigo do ambiente", async () => {
+  it("shows the name configured at installation, not the old environment value", async () => {
     mocks.marcaDaSaida.mockResolvedValue({ nome: "Marca definida no painel" });
     const { default: LoginPage } = await import("@/app/(public)/login/page");
 

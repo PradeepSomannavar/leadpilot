@@ -7,28 +7,28 @@ import type { ActionCtx } from "@/lib/automation/types";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ORG = "88800000-0000-4000-8000-000000000001";
-const GERENTE = "88800000-0000-4000-8000-000000000002";
+const MANAGER = "88800000-0000-4000-8000-000000000002";
 const LEAD = "88800000-0000-4000-8000-000000000003";
 
-/** O que o `maybeSingle` da consulta de membro devolveu. */
-type RespostaDaConsulta = { data: unknown; error: { message: string } | null };
 
-/** O que a ação tentou gravar — a escrita observada é o outro lado da promessa. */
-type Escrita = { tabela: string; valores: Record<string, unknown> };
+type AnswerOfQuery = { data: unknown; error: { message: string } | null };
 
-function banco(resposta: RespostaDaConsulta, escritas: Escrita[]): SupabaseClient {
-  const tabela = (nome: string) => {
-    const cadeia: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "neq", "in", "is", "order", "limit"]) cadeia[m] = () => cadeia;
-    cadeia.maybeSingle = async () => resposta;
-    cadeia.update = (valores: Record<string, unknown>) => {
-      escritas.push({ tabela: nome, valores });
-      return cadeia;
+
+type Write = { tabela: string; valores: Record<string, unknown> };
+
+function database(answer: AnswerOfQuery, writes: Write[]): SupabaseClient {
+  const table = (name: string) => {
+    const chain: Record<string, unknown> = {};
+    for (const m of ["select", "eq", "neq", "in", "is", "order", "limit"]) chain[m] = () => chain;
+    chain.maybeSingle = async () => answer;
+    chain.update = (values: Record<string, unknown>) => {
+      writes.push({ tabela: name, valores: values });
+      return chain;
     };
-    cadeia.then = (resolve: (v: { error: null }) => unknown) => resolve({ error: null });
-    return cadeia;
+    chain.then = (resolve: (v: { error: null }) => unknown) => resolve({ error: null });
+    return chain;
   };
-  return { from: tabela } as unknown as SupabaseClient;
+  return { from: table } as unknown as SupabaseClient;
 }
 
 function ctx(admin: SupabaseClient): ActionCtx {
@@ -53,64 +53,64 @@ function ctx(admin: SupabaseClient): ActionCtx {
   };
 }
 
-const MEMBRO_ATIVO = { user_id: GERENTE, role: "manager" };
+const MEMBER_ACTIVE = { user_id: MANAGER, role: "manager" };
 
-describe("assign_owner — consulta de membro que falha não vira user_not_in_org", () => {
-  it("membro ativo: atribui o lead e o histórico diz o usuário", async () => {
-    const escritas: Escrita[] = [];
-    const resultado = await getAction("assign_owner")!.execute(ctx(banco({ data: MEMBRO_ATIVO, error: null }, escritas)), {
-      user_id: GERENTE,
+describe("assign_owner — failed member query does not become user_not_in_org", () => {
+  it("active member: assigns the lead and history tells the user", async () => {
+    const writes: Write[] = [];
+    const result = await getAction("assign_owner")!.execute(ctx(database({ data: MEMBER_ACTIVE, error: null }, writes)), {
+      user_id: MANAGER,
     });
 
-    expect(resultado).toEqual({ type: "assign_owner", status: "success", detail: { user_id: GERENTE } });
-    expect(escritas.map((e) => e.tabela)).toEqual(["crm_leads"]);
-    expect(escritas[0]!.valores.owner_user_id).toBe(GERENTE);
-    expect(escritas[0]!.valores.owner_kind).toBe("user");
-    expect(escritas[0]!.valores.owner_agent_id).toBeNull();
+    expect(result).toEqual({ type: "assign_owner", status: "success", detail: { user_id: MANAGER } });
+    expect(writes.map((e) => e.tabela)).toEqual(["crm_leads"]);
+    expect(writes[0]!.valores.owner_user_id).toBe(MANAGER);
+    expect(writes[0]!.valores.owner_kind).toBe("user");
+    expect(writes[0]!.valores.owner_agent_id).toBeNull();
   });
 
-  it("membro ausente (data: null, error: null): user_not_in_org, e o lead não é tocado", async () => {
-    const escritas: Escrita[] = [];
-    const resultado = await getAction("assign_owner")!.execute(ctx(banco({ data: null, error: null }, escritas)), {
-      user_id: GERENTE,
+  it("missing member (data: null, error: null): user_not_in_org, and the lead is not touched", async () => {
+    const writes: Write[] = [];
+    const result = await getAction("assign_owner")!.execute(ctx(database({ data: null, error: null }, writes)), {
+      user_id: MANAGER,
     });
 
-    expect(resultado.status).toBe("failed");
-    expect(resultado.error).toBe("user_not_in_org");
-    expect(escritas).toEqual([]);
+    expect(result.status).toBe("failed");
+    expect(result.error).toBe("user_not_in_org");
+    expect(writes).toEqual([]);
   });
 
-  it("consulta com erro (rede/banco fora): falha transitória com a mensagem do erro", async () => {
-    const escritas: Escrita[] = [];
-    const erro = { message: "TypeError: fetch failed" };
-    const admin = banco({ data: null, error: erro }, escritas);
+  it("query with error (network/bank outside): transient failure with error message", async () => {
+    const writes: Write[] = [];
+    const error = { message: "TypeError: fetch failed" };
+    const admin = database({ data: null, error: error }, writes);
 
-    // Guarda de vacuidade: o dublê devolve MESMO o erro que o caso precisa —
-    // sem isso, o caso passaria por não ter erro nenhum para ignorar.
-    expect((await admin.from("user_organizations").select("user_id, role").maybeSingle()).error).toEqual(erro);
 
-    const resultado = await getAction("assign_owner")!.execute(ctx(admin), { user_id: GERENTE });
 
-    expect(resultado.status).toBe("failed");
-    expect(resultado.error, "quem falhou foi a infraestrutura, não a configuração do operador").not.toBe(
+    expect((await admin.from("user_organizations").select("user_id, role").maybeSingle()).error).toEqual(error);
+
+    const result = await getAction("assign_owner")!.execute(ctx(admin), { user_id: MANAGER });
+
+    expect(result.status).toBe("failed");
+    expect(result.error, "quem falhou foi a infraestrutura, não a configuração do operador").not.toBe(
       "user_not_in_org",
     );
-    expect(resultado.error).toBe("membro_indeterminado");
-    expect(resultado.detail).toEqual({ reason: "membro_indeterminado", erro: "TypeError: fetch failed" });
-    expect(escritas).toEqual([]);
+    expect(result.error).toBe("membro_indeterminado");
+    expect(result.detail).toEqual({ reason: "membro_indeterminado", erro: "TypeError: fetch failed" });
+    expect(writes).toEqual([]);
   });
 
-  it("garante que o trio owner_user_id, owner_kind='user' e owner_agent_id=null seja sempre gravado", async () => {
-    const escritas: Escrita[] = [];
-    const resultado = await getAction("assign_owner")!.execute(
-      ctx(banco({ data: MEMBRO_ATIVO, error: null }, escritas)),
-      { user_id: GERENTE },
+  it("ensures that the trio owner_user_id, owner_kind='user' and owner_agent_id=null is always recorded", async () => {
+    const writes: Write[] = [];
+    const result = await getAction("assign_owner")!.execute(
+      ctx(database({ data: MEMBER_ACTIVE, error: null }, writes)),
+      { user_id: MANAGER },
     );
 
-    expect(resultado.status).toBe("success");
-    expect(escritas).toHaveLength(1);
-    expect(escritas[0]!.valores).toMatchObject({
-      owner_user_id: GERENTE,
+    expect(result.status).toBe("success");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.valores).toMatchObject({
+      owner_user_id: MANAGER,
       owner_agent_id: null,
       owner_kind: "user",
     });

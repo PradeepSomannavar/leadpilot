@@ -1,28 +1,28 @@
-/** O texto do aviso de etapa (`crm_stages.avisar_na_central`, migration 0440). */
+
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMAS, type Idioma } from "@/lib/i18n/idiomas";
 
-/** A chave do dicionário do começo do título. */
-const INICIO_DO_TITULO = "Deal entered";
 
-export function tituloDoAvisoDeEtapa(etapa: string, idioma: Idioma): string {
-  return `${traduzir(INICIO_DO_TITULO, idioma)} «${etapa}»`;
+const START_OF_TITLE = "Deal entered";
+
+export function tituloDoAvisoDeEtapa(stage: string, language: Idioma): string {
+  return `${traduzir(START_OF_TITLE, language)} «${stage}»`;
 }
 
-export function corpoDoAvisoDeEtapa(idioma: Idioma): string {
+export function corpoDoAvisoDeEtapa(language: Idioma): string {
   return traduzir(
     "Open the deal to take the next step. This alert was requested in the stage settings.",
-    idioma,
+    language,
   );
 }
 
-/** É o aviso de etapa? Pelo KIND, pela REFERÊNCIA e pelo COMEÇO do título. */
-export function ehAvisoDeEtapa(aviso: {
+
+export function ehAvisoDeEtapa(notice: {
   kind: string;
   ref_kind: string | null;
   title?: string | null;
 }): boolean {
-  if (aviso.kind !== "other" || aviso.ref_kind !== "lead") return false;
-  const titulo = aviso.title ?? "";
-  return IDIOMAS.some((idioma) => titulo.startsWith(`${traduzir(INICIO_DO_TITULO, idioma)} «`));
+  if (notice.kind !== "other" || notice.ref_kind !== "lead") return false;
+  const title = notice.title ?? "";
+  return IDIOMAS.some((language) => title.startsWith(`${traduzir(START_OF_TITLE, language)} «`));
 }

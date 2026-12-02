@@ -9,326 +9,326 @@ import {
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
 const USER = "55555555-5555-4555-8555-555555555555";
-const COMANDA = "66666666-6666-4666-8666-666666666666";
+const ORDER = "66666666-6666-4666-8666-666666666666";
 
-/** O que o handler passa: vocabulário e nome do funil, nunca o título do negócio. */
-const DESCRICAO = "Pedido · Vendas";
 
-type Registro = Record<string, unknown>;
+const DESCRIPTION = "Pedido · Vendas";
 
-/** Resposta com forma de promise: `await` resolve como no supabase-js. */
-function resposta(data: unknown, error: { message: string } | null = null) {
+type RecordRow = Record<string, unknown>;
+
+
+function reply(data: unknown, error: { message: string } | null = null) {
   return {
-    then(ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) {
-      return Promise.resolve({ data, error }).then(ok, erro);
+    then(ok: (v: unknown) => unknown, errorLocal?: (e: unknown) => unknown) {
+      return Promise.resolve({ data, error }).then(ok, errorLocal);
     },
   };
 }
 
-function bancoFalso(opcoes: {
-  vinculos?: Registro[];
-  /** A comanda que já tem item (padrão) ou ficou VAZIA — item 3 da #2475. */
-  itens?: Registro[];
-  /** O que `sales` devolve quando a consulta É de leitura (a comanda já existe). */
-  comandaExistente?: Registro | null;
-  /** Código de erro do insert do vínculo — `23505` é a corrida (item 2 da #2475). */
+function databaseFake(options: {
+  vinculos?: RecordRow[];
+
+  itens?: RecordRow[];
+
+  comandaExistente?: RecordRow | null;
+
   falhaVinculo?: { message: string; code: string } | null;
-  vinculoSoAposConflito?: Registro[];
-  /** Erro do `update` que cancela a comanda vazia de quem perdeu a corrida. */
+  vinculoSoAposConflito?: RecordRow[];
+
   falhaCancelamento?: { message: string } | null;
   falhaRpc?: boolean;
   numero?: number;
-  /** Regras de comissão em vigor; sem elas o item entra com 0%. */
-  regras?: Registro[];
-} = {}) {
-  const escritas: { tabela: string; dados: Registro }[] = [];
-  const rpcs: { fn: string; args: Registro }[] = [];
-  const selecoes: { tabela: string; filtros: Registro }[] = [];
-  const atualizacoes: { tabela: string; dados: Registro; filtros: Registro }[] = [];
 
-  const cadeia = (tabela: string) => {
-    const estado: { filtros: Registro; inserido: Registro | null; atualizado: boolean } = {
+  regras?: RecordRow[];
+} = {}) {
+  const writes: { tabela: string; dados: RecordRow }[] = [];
+  const rpcs: { fn: string; args: RecordRow }[] = [];
+  const selections: { tabela: string; filtros: RecordRow }[] = [];
+  const updates: { tabela: string; dados: RecordRow; filtros: RecordRow }[] = [];
+
+  const chain = (table: string) => {
+    const state: { filtros: RecordRow; inserido: RecordRow | null; atualizado: boolean } = {
       filtros: {},
       inserido: null,
       atualizado: false,
     };
-    const resolver = () => {
-      if (estado.atualizado) return resposta(null, opcoes.falhaCancelamento ?? null);
-      if (estado.inserido) {
-        if (tabela === "crm_lead_links" && opcoes.falhaVinculo) {
-          return resposta(null, opcoes.falhaVinculo);
+    const resolveLocal = () => {
+      if (state.atualizado) return reply(null, options.falhaCancelamento ?? null);
+      if (state.inserido) {
+        if (table === "crm_lead_links" && options.falhaVinculo) {
+          return reply(null, options.falhaVinculo);
         }
-        if (tabela === "sales") {
-          return resposta({ id: COMANDA, number: opcoes.numero ?? 7, status: "open" });
+        if (table === "sales") {
+          return reply({ id: ORDER, number: options.numero ?? 7, status: "open" });
         }
-        return resposta({ id: `${tabela}-novo` });
+        return reply({ id: `${table}-novo` });
       }
-      if (tabela === "crm_lead_links") {
-        if (opcoes.vinculoSoAposConflito) {
-          // Primeira leitura (antes da corrida): ainda não existe nada.
-          const jaLeu = selecoes.filter((s) => s.tabela === "crm_lead_links").length > 1;
-          return resposta(jaLeu ? (opcoes.vinculoSoAposConflito[0] ?? null) : null);
+      if (table === "crm_lead_links") {
+        if (options.vinculoSoAposConflito) {
+
+          const alreadyRead = selections.filter((s) => s.tabela === "crm_lead_links").length > 1;
+          return reply(alreadyRead ? (options.vinculoSoAposConflito[0] ?? null) : null);
         }
-        return resposta(opcoes.vinculos?.[0] ?? null);
+        return reply(options.vinculos?.[0] ?? null);
       }
-      // Leitura do item: `itens: []` é a comanda vazia que o retry tem que completar.
-      if (tabela === "sale_items") return resposta(opcoes.itens?.[0] ?? null);
-      if (tabela === "sales") {
-        return resposta(opcoes.comandaExistente ?? { id: COMANDA, number: opcoes.numero ?? 7 });
+
+      if (table === "sale_items") return reply(options.itens?.[0] ?? null);
+      if (table === "sales") {
+        return reply(options.comandaExistente ?? { id: ORDER, number: options.numero ?? 7 });
       }
-      if (tabela === "organizations") return resposta({ currency: "BRL" });
-      if (tabela === "commission_rules") return resposta(opcoes.regras ?? []);
-      throw new Error(`consulta inesperada no teste: ${tabela}`);
+      if (table === "organizations") return reply({ currency: "BRL" });
+      if (table === "commission_rules") return reply(options.regras ?? []);
+      throw new Error(`consulta inesperada no teste: ${table}`);
     };
     const c: Record<string, unknown> = {};
     Object.assign(c, {
       select: () => {
-        // Mesmo objeto que `eq` vai preencher: a leitura grava a referência.
-        selecoes.push({ tabela, filtros: estado.filtros });
+
+        selections.push({ tabela: table, filtros: state.filtros });
         return c;
       },
-      eq: (coluna: string, valor: unknown) => {
-        estado.filtros[coluna] = valor;
+      eq: (column: string, value: unknown) => {
+        state.filtros[column] = value;
         return c;
       },
       limit: () => c,
-      update: (dados: Registro) => {
-        estado.atualizado = true;
-        atualizacoes.push({ tabela, dados, filtros: estado.filtros });
+      update: (dataLocal: RecordRow) => {
+        state.atualizado = true;
+        updates.push({ tabela: table, dados: dataLocal, filtros: state.filtros });
         return c;
       },
-      insert: (dados: Registro) => {
-        estado.inserido = dados;
-        escritas.push({ tabela, dados });
+      insert: (dataLocal2: RecordRow) => {
+        state.inserido = dataLocal2;
+        writes.push({ tabela: table, dados: dataLocal2 });
         return c;
       },
-      maybeSingle: async () => resolver(),
-      single: async () => resolver(),
-      then: (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
-        Promise.resolve(resolver()).then(ok, erro),
+      maybeSingle: async () => resolveLocal(),
+      single: async () => resolveLocal(),
+      then: (ok: (v: unknown) => unknown, errorLocal2?: (e: unknown) => unknown) =>
+        Promise.resolve(resolveLocal()).then(ok, errorLocal2),
     });
     return c;
   };
 
   const supabase = {
-    from: (tabela: string) => cadeia(tabela),
-    rpc: (fn: string, args: Registro) => {
+    from: (tableLocal: string) => chain(tableLocal),
+    rpc: (fn: string, args: RecordRow) => {
       rpcs.push({ fn, args });
-      if (opcoes.falhaRpc) return resposta(null, { message: "sequência indisponível" });
-      return resposta((opcoes.numero ?? 7) as number);
+      if (options.falhaRpc) return reply(null, { message: "sequência indisponível" });
+      return reply((options.numero ?? 7) as number);
     },
   };
 
-  return { supabase: supabase as never, escritas, rpcs, selecoes, atualizacoes };
+  return { supabase: supabase as never, escritas: writes, rpcs, selecoes: selections, atualizacoes: updates };
 }
 
-const entrada = (sobrescrita: Partial<Parameters<typeof comandaDoGanho>[1]> = {}) => ({
+const input = (overwrite: Partial<Parameters<typeof comandaDoGanho>[1]> = {}) => ({
   organizationId: ORG,
   leadId: LEAD,
-  contactId: CONTATO,
+  contactId: CONTACT,
   valorCents: 150_000,
-  descricao: DESCRICAO,
+  descricao: DESCRIPTION,
   userId: USER,
-  ...sobrescrita,
+  ...overwrite,
 });
 
 describe("comandaDoGanho", () => {
-  it("o item do ganho leva o percentual da regra do atendente, e 0 sem regra", async () => {
-    const com = bancoFalso({
+  it("won items use attendant commission percentage or zero", async () => {
+    const withValue = databaseFake({
       regras: [{ attendant_user_id: USER, event_type_id: null, percent: 12.5 }],
     });
-    await comandaDoGanho(com.supabase, entrada());
-    expect(com.escritas.find((e) => e.tabela === "sale_items")?.dados).toMatchObject({
+    await comandaDoGanho(withValue.supabase, input());
+    expect(withValue.escritas.find((e) => e.tabela === "sale_items")?.dados).toMatchObject({
       commission_percent: 12.5,
     });
 
-    const sem = bancoFalso();
-    await comandaDoGanho(sem.supabase, entrada());
-    expect(sem.escritas.find((e) => e.tabela === "sale_items")?.dados).toMatchObject({
+    const without = databaseFake();
+    await comandaDoGanho(without.supabase, input());
+    expect(without.escritas.find((e) => e.tabela === "sale_items")?.dados).toMatchObject({
       commission_percent: 0,
     });
   });
 
-  it("ganho com valor e contato: abre a comanda com o valor e o contato do negócio e grava o vínculo", async () => {
-    const falso = bancoFalso();
+  it("valued deals open linked orders using deal amount and contact", async () => {
+    const fake = databaseFake();
 
-    const desfecho = await comandaDoGanho(falso.supabase, entrada());
+    const outcome = await comandaDoGanho(fake.supabase, input());
 
-    expect(desfecho).toEqual({
+    expect(outcome).toEqual({
       estado: "criado",
-      comandaId: COMANDA,
+      comandaId: ORDER,
       numero: 7,
       valorCents: 150_000,
     });
 
-    const comanda = falso.escritas.find((e) => e.tabela === "sales");
-    expect(comanda?.dados).toMatchObject({
+    const order = fake.escritas.find((e) => e.tabela === "sales");
+    expect(order?.dados).toMatchObject({
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       number: 7,
       currency: "BRL",
       attendant_user_id: USER,
       created_by_user_id: USER,
     });
 
-    // O VALOR viaja como item da comanda: comanda aberta sem item some com o
-    // R$ do negócio e o operador vê zero na tela que existe para cobrar.
-    const item = falso.escritas.find((e) => e.tabela === "sale_items");
+
+
+    const item = fake.escritas.find((e) => e.tabela === "sale_items");
     expect(item?.dados).toMatchObject({
       organization_id: ORG,
-      sale_id: COMANDA,
-      description: DESCRICAO,
+      sale_id: ORDER,
+      description: DESCRIPTION,
       quantity: 1,
       unit_price_cents: 150_000,
       total_cents: 150_000,
       attendant_user_id: USER,
     });
 
-    const vinculo = falso.escritas.find((e) => e.tabela === "crm_lead_links");
-    expect(vinculo?.dados).toMatchObject({
+    const link = fake.escritas.find((e) => e.tabela === "crm_lead_links");
+    expect(link?.dados).toMatchObject({
       organization_id: ORG,
       lead_id: LEAD,
       target_kind: ALVO_DE_VINCULO_DA_COMANDA,
-      target_id: COMANDA,
+      target_id: ORDER,
       link_kind: VINCULO_DE_COMANDA_NO_GANHO,
       created_by_user_id: USER,
       metadata: { origem: "ganho_no_kanban", value_cents: 150_000, number: 7 },
     });
-    // O vínculo já aponta para o lead; uma cópia do título ficaria fora da
-    // cascata de redact da LGPD.
-    expect((vinculo?.dados as { metadata: Registro }).metadata).not.toHaveProperty("titulo");
+
+
+    expect((link?.dados as { metadata: RecordRow }).metadata).not.toHaveProperty("titulo");
   });
 
-  it("fechar de novo não duplica: com o vínculo já gravado devolve a comanda que existe e não escreve nada", async () => {
-    const falso = bancoFalso({
-      vinculos: [{ id: "link", target_id: COMANDA }],
-      // A comanda tem item: é o caso do "já está tudo lá" — nada a completar.
+  it("repeated closing returns existing linked order without writes", async () => {
+    const fakeLocal = databaseFake({
+      vinculos: [{ id: "link", target_id: ORDER }],
+
       itens: [{ id: "item-que-ja-existe" }],
     });
 
-    const desfecho = await comandaDoGanho(falso.supabase, entrada());
+    const outcomeLocal = await comandaDoGanho(fakeLocal.supabase, input());
 
-    expect(desfecho).toEqual({ estado: "ja_existia", comandaId: COMANDA });
-    expect(falso.escritas).toHaveLength(0);
-    expect(falso.rpcs).toHaveLength(0);
+    expect(outcomeLocal).toEqual({ estado: "ja_existia", comandaId: ORDER });
+    expect(fakeLocal.escritas).toHaveLength(0);
+    expect(fakeLocal.rpcs).toHaveLength(0);
 
     // A trava lê o marcador certo: sem `target_kind`/`link_kind` na consulta, a
     // idempotência dependia de qualquer vínculo qualquer do lead.
-    const leitura = falso.selecoes.find((s) => s.tabela === "crm_lead_links");
-    expect(leitura?.filtros).toMatchObject({
+    const read = fakeLocal.selecoes.find((s) => s.tabela === "crm_lead_links");
+    expect(read?.filtros).toMatchObject({
       lead_id: LEAD,
       target_kind: ALVO_DE_VINCULO_DA_COMANDA,
       link_kind: VINCULO_DE_COMANDA_NO_GANHO,
     });
   });
 
-  it("negócio sem valor não lança nada: sem dinheiro não há conta a receber a criar", async () => {
-    for (const valorCents of [null, undefined, 0, -100]) {
-      const falso = bancoFalso();
-      const desfecho = await comandaDoGanho(falso.supabase, entrada({ valorCents: valorCents as number }));
-      expect(desfecho).toEqual({ estado: "ignorado", motivo: "sem_valor_valido" });
-      expect(falso.escritas).toHaveLength(0);
+  it("valueless deals create no receivable", async () => {
+    for (const valueCents of [null, undefined, 0, -100]) {
+      const fakeLocal2 = databaseFake();
+      const outcomeLocal2 = await comandaDoGanho(fakeLocal2.supabase, input({ valorCents: valueCents as number }));
+      expect(outcomeLocal2).toEqual({ estado: "ignorado", motivo: "sem_valor_valido" });
+      expect(fakeLocal2.escritas).toHaveLength(0);
     }
   });
 
-  it("falha na numeração devolve `falhou` e não escreve nada — a rota do move nunca é derrubada", async () => {
-    const falso = bancoFalso({ falhaRpc: true });
+  it("numbering failure returns falhou without crashing move routes", async () => {
+    const fakeLocal3 = databaseFake({ falhaRpc: true });
 
-    const desfecho = await comandaDoGanho(falso.supabase, entrada());
+    const outcomeLocal3 = await comandaDoGanho(fakeLocal3.supabase, input());
 
-    expect(desfecho).toEqual({ estado: "falhou", erro: expect.stringContaining("sequência indisponível") });
-    expect(falso.escritas).toHaveLength(0);
+    expect(outcomeLocal3).toEqual({ estado: "falhou", erro: expect.stringContaining("sequência indisponível") });
+    expect(fakeLocal3.escritas).toHaveLength(0);
   });
 
   // ─── #2475, item 3 ─────────────────────────────────────────────────────────
-  it("vínculo gravado mas comanda VAZIA: a repetição completa o item em vez de devolver ok com zero", async () => {
-    const falso = bancoFalso({
-      vinculos: [{ id: "link", target_id: COMANDA }],
-      itens: [], // comanda sem item = a falha de antes
-      comandaExistente: { id: COMANDA, number: 12, status: "open" },
+  it("linked EMPTY orders receive their missing item on retry", async () => {
+    const fakeLocal4 = databaseFake({
+      vinculos: [{ id: "link", target_id: ORDER }],
+      itens: [],
+      comandaExistente: { id: ORDER, number: 12, status: "open" },
     });
 
-    const desfecho = await comandaDoGanho(falso.supabase, entrada());
+    const outcomeLocal4 = await comandaDoGanho(fakeLocal4.supabase, input());
 
-    expect(desfecho).toEqual({
+    expect(outcomeLocal4).toEqual({
       estado: "criado",
-      comandaId: COMANDA,
+      comandaId: ORDER,
       numero: 12,
       valorCents: 150_000,
     });
-    const item = falso.escritas.find((e) => e.tabela === "sale_items");
+    const item = fakeLocal4.escritas.find((e) => e.tabela === "sale_items");
     expect(item?.dados).toMatchObject({
-      sale_id: COMANDA,
-      description: DESCRICAO,
+      sale_id: ORDER,
+      description: DESCRIPTION,
       unit_price_cents: 150_000,
       total_cents: 150_000,
     });
-    // E o ponto da issue: a comanda VAZIA não vira a segunda comanda. A
-    // numeração nem é consultada — nada novo nasce, só o item que faltava.
-    expect(falso.escritas.find((e) => e.tabela === "sales")).toBeUndefined();
-    expect(falso.rpcs).toHaveLength(0);
+
+
+    expect(fakeLocal4.escritas.find((e) => e.tabela === "sales")).toBeUndefined();
+    expect(fakeLocal4.rpcs).toHaveLength(0);
   });
 
-  it("comanda vazia que o operador já FINALIZOU: a repetição não põe item nela", async () => {
-    const falso = bancoFalso({
-      vinculos: [{ id: "link", target_id: COMANDA }],
+  it("retries never add items to operator-FINALIZED empty orders", async () => {
+    const fakeLocal5 = databaseFake({
+      vinculos: [{ id: "link", target_id: ORDER }],
       itens: [],
-      comandaExistente: { id: COMANDA, number: 12, status: "finalized" },
+      comandaExistente: { id: ORDER, number: 12, status: "finalized" },
     });
 
-    const desfecho = await comandaDoGanho(falso.supabase, entrada());
+    const outcomeLocal5 = await comandaDoGanho(fakeLocal5.supabase, input());
 
-    expect(desfecho).toEqual({ estado: "ja_existia", comandaId: COMANDA });
-    expect(falso.escritas).toHaveLength(0);
-    expect(falso.rpcs).toHaveLength(0);
+    expect(outcomeLocal5).toEqual({ estado: "ja_existia", comandaId: ORDER });
+    expect(fakeLocal5.escritas).toHaveLength(0);
+    expect(fakeLocal5.rpcs).toHaveLength(0);
   });
 
-  it("comanda que JÁ tem item: a repetição não mexe em nada (o caso normal do 'já existia')", async () => {
-    const falso = bancoFalso({
-      vinculos: [{ id: "link", target_id: COMANDA }],
+  it("orders already containing items remain unchanged on retry", async () => {
+    const fakeLocal6 = databaseFake({
+      vinculos: [{ id: "link", target_id: ORDER }],
       itens: [{ id: "item-01" }],
     });
 
-    const desfecho = await comandaDoGanho(falso.supabase, entrada());
+    const outcomeLocal6 = await comandaDoGanho(fakeLocal6.supabase, input());
 
-    expect(desfecho).toEqual({ estado: "ja_existia", comandaId: COMANDA });
-    expect(falso.escritas).toHaveLength(0);
-    expect(falso.rpcs).toHaveLength(0);
-    // Nem a comanda é relida: sem item a faltar, não há o que perguntar.
-    expect(falso.selecoes.find((s) => s.tabela === "sales")).toBeUndefined();
+    expect(outcomeLocal6).toEqual({ estado: "ja_existia", comandaId: ORDER });
+    expect(fakeLocal6.escritas).toHaveLength(0);
+    expect(fakeLocal6.rpcs).toHaveLength(0);
+
+    expect(fakeLocal6.selecoes.find((s) => s.tabela === "sales")).toBeUndefined();
   });
 
   // ─── #2475, item 2 ─────────────────────────────────────────────────────────
-  it("corrida perdida (23505 do índice novo) devolve a comanda da vencedora, sem girar no retry", async () => {
-    const falso = bancoFalso({
+  it("lost unique-index races (23505) return winner's order without retry loops", async () => {
+    const fakeLocal7 = databaseFake({
       falhaVinculo: { message: "duplicate key value violates unique constraint", code: "23505" },
-      // A leitura inicial acha nada (a outra ainda não gravou); a que vem DEPOIS
-      // do 23505 acha a vencedora.
+
+
       vinculoSoAposConflito: [{ id: "link-da-outra", target_id: "77777777-7777-4777-8777-777777777777" }],
     });
 
-    const desfecho = await comandaDoGanho(falso.supabase, entrada());
+    const outcomeLocal7 = await comandaDoGanho(fakeLocal7.supabase, input());
 
-    expect(desfecho).toEqual({
+    expect(outcomeLocal7).toEqual({
       estado: "ja_existia",
       comandaId: "77777777-7777-4777-8777-777777777777",
     });
-    // Sem item: a perdedora não chega a pôr dinheiro em jogo.
-    expect(falso.escritas.find((e) => e.tabela === "sale_items")).toBeUndefined();
+
+    expect(fakeLocal7.escritas.find((e) => e.tabela === "sale_items")).toBeUndefined();
   });
 
-  it("corrida perdida: a comanda vazia que a perdedora abriu é CANCELADA, não fica aberta e órfã", async () => {
-    const falso = bancoFalso({
+  it("losing race CANCELS its empty order instead of leaving an orphan", async () => {
+    const fakeLocal8 = databaseFake({
       falhaVinculo: { message: "duplicate key value violates unique constraint", code: "23505" },
       vinculoSoAposConflito: [{ id: "link-da-outra", target_id: "77777777-7777-4777-8777-777777777777" }],
     });
 
-    await comandaDoGanho(falso.supabase, entrada());
+    await comandaDoGanho(fakeLocal8.supabase, input());
 
-    // `sales` cancela, nunca apaga — e só a comanda desta instância, ainda aberta.
-    expect(falso.atualizacoes).toEqual([
+
+    expect(fakeLocal8.atualizacoes).toEqual([
       {
         tabela: "sales",
         dados: {
@@ -336,30 +336,30 @@ describe("comandaDoGanho", () => {
           cancelled_at: expect.any(String),
           cancel_reason: MOTIVO_DO_CANCELAMENTO_NA_CORRIDA,
         },
-        filtros: { organization_id: ORG, id: COMANDA, status: "open" },
+        filtros: { organization_id: ORG, id: ORDER, status: "open" },
       },
     ]);
   });
 
-  it("corrida perdida e o cancelamento falha: devolve `falhou` com o motivo, não esconde a comanda órfã", async () => {
-    const falso = bancoFalso({
+  it("failed orphan cancellation returns falhou with reason", async () => {
+    const fakeLocal9 = databaseFake({
       falhaVinculo: { message: "duplicate key value violates unique constraint", code: "23505" },
       vinculoSoAposConflito: [{ id: "link-da-outra", target_id: "77777777-7777-4777-8777-777777777777" }],
       falhaCancelamento: { message: "conexão caiu" },
     });
 
-    const desfecho = await comandaDoGanho(falso.supabase, entrada());
+    const outcomeLocal8 = await comandaDoGanho(fakeLocal9.supabase, input());
 
-    expect(desfecho).toEqual({ estado: "falhou", erro: expect.stringContaining("conexão caiu") });
-    expect(falso.escritas.find((e) => e.tabela === "sale_items")).toBeUndefined();
+    expect(outcomeLocal8).toEqual({ estado: "falhou", erro: expect.stringContaining("conexão caiu") });
+    expect(fakeLocal9.escritas.find((e) => e.tabela === "sale_items")).toBeUndefined();
   });
 
-  it("a trava vem ANTES do dinheiro: o vínculo é gravado antes do item", async () => {
-    const falso = bancoFalso();
+  it("link reservation precedes monetary item creation", async () => {
+    const fakeLocal10 = databaseFake();
 
-    await comandaDoGanho(falso.supabase, entrada());
+    await comandaDoGanho(fakeLocal10.supabase, input());
 
-    const ordem = falso.escritas.map((e) => e.tabela);
-    expect(ordem).toEqual(["sales", "crm_lead_links", "sale_items"]);
+    const orderLocal = fakeLocal10.escritas.map((e) => e.tabela);
+    expect(orderLocal).toEqual(["sales", "crm_lead_links", "sale_items"]);
   });
 });

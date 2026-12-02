@@ -9,8 +9,8 @@ import {
   nomeOriginalDoDocumento,
 } from "@/components/inbox/media/media-utils";
 
-describe("mediaFileLabel com nome original", () => {
-  it("prefere o nome do payload à extensão", () => {
+describe("mediaFileLabel with original name", () => {
+  it("prefers payload name to extension", () => {
     expect(
       mediaFileLabel(
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -23,7 +23,7 @@ describe("mediaFileLabel com nome original", () => {
     );
   });
 
-  it("sem nome, devolve a extensão crua (o helper é puro; quem compõe é o cartão)", () => {
+  it("unnamed, returns the raw extension (the helper is pure; the card is the one who composes it)", () => {
     expect(mediaFileLabel("application/pdf", "org/conv/m1.pdf")).toBe("PDF");
     expect(
       mediaFileLabel(
@@ -44,22 +44,22 @@ describe("extensaoDoDocumento", () => {
     ["application/vnd.openxmlformats-officedocument.presentationml.presentation", "PPTX"],
     ["application/pdf", "PDF"],
     ["APPLICATION/VND.OPENXMLFORMATS-OFFICEDOCUMENT.SPREADSHEETML.SHEET; charset=utf-8", "XLSX"],
-  ])("antes do Storage, %s é reconhecido como %s", (mime, extensao) => {
-    expect(extensaoDoDocumento(mime, null)).toBe(extensao);
-    expect(extensaoDoDocumento(mime, "org/conv/m.bin")).toBe(extensao);
+  ])("before Storage, %s is recognized as %s", (mime, extension) => {
+    expect(extensaoDoDocumento(mime, null)).toBe(extension);
+    expect(extensaoDoDocumento(mime, "org/conv/m.bin")).toBe(extension);
   });
 
-  it("MIME desconhecido não vira extensão inventada", () => {
+  it("Unknown MIME does not become invented extension", () => {
     expect(extensaoDoDocumento("application/x-formato-desconhecido", null)).toBeNull();
     expect(mediaFileLabel("application/x-formato-desconhecido", null)).toBe("File");
   });
 
-  it("path persistido continua sendo a fonte antes do MIME", () => {
+  it("persisted path remains the source before MIME", () => {
     expect(extensaoDoDocumento("application/octet-stream", "org/conv/m.xlsx")).toBe("XLSX");
     expect(extensaoDoDocumento("application/pdf", "org/conv/m.xls")).toBe("XLS");
   });
 
-  it("diz a extensão das três do relato, do path e do mime", () => {
+  it("tells the extension of the three of the report, the path and the mime", () => {
     expect(extensaoDoDocumento("application/vnd.ms-excel", "org/conv/m.xls")).toBe("XLS");
     expect(
       extensaoDoDocumento(
@@ -70,21 +70,21 @@ describe("extensaoDoDocumento", () => {
     expect(extensaoDoDocumento("application/pdf", "org/conv/m.pdf")).toBe("PDF");
   });
 
-  it("sem extensão reconhecível, não inventa uma", () => {
+  it("without recognizable extension, does not invent a", () => {
     expect(extensaoDoDocumento(null, null)).toBeNull();
     expect(extensaoDoDocumento("application/octet-stream", "org/conv/m.bin")).toBeNull();
   });
 });
 
 describe("nomeOriginalDoDocumento", () => {
-  it("lê metadata.media_filename quando é nome de verdade", () => {
+  it("reads metadata.media_filename when it is the real name", () => {
     expect(nomeOriginalDoDocumento({ media_filename: "Relatorio.xlsx" })).toBe(
       "Relatorio.xlsx",
     );
     expect(nomeOriginalDoDocumento({ media_filename: "  a.xls  " })).toBe("a.xls");
   });
 
-  it("descarta ausente, vazio e tipo errado", () => {
+  it("discard missing, empty and wrong type", () => {
     expect(nomeOriginalDoDocumento(null)).toBeNull();
     expect(nomeOriginalDoDocumento(undefined)).toBeNull();
     expect(nomeOriginalDoDocumento({})).toBeNull();
@@ -95,16 +95,16 @@ describe("nomeOriginalDoDocumento", () => {
 });
 
 describe("DocumentCard", () => {
-  it("XLSX sem nome nem path mostra o fallback legível antes do worker", () => {
+  it("XLSX without name or path shows readable fallback before worker", () => {
     render(<DocumentCard messageId="mime-only" mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       sizeBytes={2048} storagePath={null} isOutbound={false} />);
     expect(screen.getByText("Document XLSX")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Document XLSX \(2,0 KB\)$/ })).toHaveAttribute("href", "/api/v1/messages/mime-only/media");
   });
 
-  const NOME_LONGO = "Relatorio_Vendas_Outubro_Consolidado_Por_Regiao_Versao_Final.xlsx";
+  const NAME_LONG = "Relatorio_Vendas_Outubro_Consolidado_Por_Regiao_Versao_Final.xlsx";
 
-  it("com nome no payload, mostra o NOME (não só a extensão)", () => {
+  it("with name in the payload, shows the NAME (not just the extension)", () => {
     render(
       <DocumentCard
         messageId="m1"
@@ -117,7 +117,7 @@ describe("DocumentCard", () => {
     );
     expect(screen.getByText("Relatorio_Vendas_Outubro.xlsx")).toBeInTheDocument();
     expect(screen.queryByText("XLSX")).toBeNull();
-    // O nome inteiro segue acessível no link, mesmo com o texto truncado.
+
     expect(
       screen.getByRole("link", {
         name: /Download Relatorio_Vendas_Outubro\.xlsx \(12,0 MB\)/i,
@@ -125,7 +125,7 @@ describe("DocumentCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("SEM nome, diz `Documento XLSX` — a extensão como extensão, nunca como nome", () => {
+  it("NO name, says `Documento XLSX` — the extension as an extension, never as a name", () => {
     const { rerender } = render(
       <DocumentCard
         messageId="m2"
@@ -163,7 +163,7 @@ describe("DocumentCard", () => {
     expect(screen.getByText("Document XLS")).toBeInTheDocument();
   });
 
-  it("sem extensão nenhuma, o fallback é `Documento` e não uma extensão inventada", () => {
+  it("without any extension, the fallback is `Documento` and not a made-up extension", () => {
     render(
       <DocumentCard
         messageId="m5"
@@ -176,7 +176,7 @@ describe("DocumentCard", () => {
     expect(screen.getByText("Document")).toBeInTheDocument();
   });
 
-  it("nome longo fica truncado com o nome inteiro em title", () => {
+  it("long name is truncated with the entire name in title", () => {
     const { container } = render(
       <DocumentCard
         messageId="m3"
@@ -184,22 +184,22 @@ describe("DocumentCard", () => {
         sizeBytes={2048}
         storagePath="org/conv/m3.xlsx"
         isOutbound={false}
-        fileName={NOME_LONGO}
+        fileName={NAME_LONG}
       />,
     );
-    const rotulo = container.querySelector(".truncate") as HTMLElement;
-    expect(rotulo).not.toBeNull();
-    expect(rotulo).toHaveTextContent(NOME_LONGO);
-    expect(rotulo).toHaveAttribute("title", NOME_LONGO);
-    // O nome inteiro chega aos dois links (abrir e baixar) por aria-label.
+    const label = container.querySelector(".truncate") as HTMLElement;
+    expect(label).not.toBeNull();
+    expect(label).toHaveTextContent(NAME_LONG);
+    expect(label).toHaveAttribute("title", NAME_LONG);
+
     expect(
-      screen.getAllByRole("link", { name: (nome) => nome.includes(NOME_LONGO) }),
+      screen.getAllByRole("link", { name: (name) => name.includes(NAME_LONG) }),
     ).toHaveLength(2);
   });
 });
 
-describe("DocumentCard — download com nome original", () => {
-  it("tem um link de download separado que pede o arquivo pelo nome", () => {
+describe("DocumentCard — download with original name", () => {
+  it("has a separate download link that asks for the file by name", () => {
     render(
       <DocumentCard
         messageId="m9"
@@ -211,11 +211,11 @@ describe("DocumentCard — download com nome original", () => {
       />,
     );
     expect(mediaDownloadSrc("m9")).toBe("/api/v1/messages/m9/media?baixar=1");
-    const baixar = screen.getByRole("link", { name: /Download Orcamento Assinado\.pdf/i });
-    expect(baixar).toHaveAttribute("href", "/api/v1/messages/m9/media?baixar=1");
+    const download = screen.getByRole("link", { name: /Download Orcamento Assinado\.pdf/i });
+    expect(download).toHaveAttribute("href", "/api/v1/messages/m9/media?baixar=1");
   });
 
-  it("o link do arquivo continua abrindo a mídia (preview não vira download)", () => {
+  it("the file link continues to open the media (preview does not become download)", () => {
     render(
       <DocumentCard
         messageId="m10"
@@ -226,7 +226,7 @@ describe("DocumentCard — download com nome original", () => {
         fileName="Orcamento.pdf"
       />,
     );
-    const abrir = screen.getByRole("link", { name: /^Orcamento\.pdf \(2,0 KB\)$/i });
-    expect(abrir).toHaveAttribute("href", "/api/v1/messages/m10/media");
+    const open = screen.getByRole("link", { name: /^Orcamento\.pdf \(2,0 KB\)$/i });
+    expect(open).toHaveAttribute("href", "/api/v1/messages/m10/media");
   });
 });

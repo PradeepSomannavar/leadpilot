@@ -1,6 +1,6 @@
-# O adapter oficial fala com a Meta — Fase 3b
+# The official adapter talks to Meta — Phase 3b
 
-Saída literal em [adapter-meta-real.txt](evidence/canais/fase4/adapter-meta-real.txt):
+Literal output in [adapter-meta-real.txt](evidence/canais/fase4/adapter-meta-real.txt):
 
 ```
 isConfigured: true
@@ -8,40 +8,40 @@ destinatario resolvido: 5531998966398
 ENVIADO: {"externalId":"wamid.HBgMNTUzMTk4OTY2Mzk4FQIAERgSNkQwQjNDNjVCMkVGODhBMzFCAA=="}
 ```
 
-Caminho completo pelo seam: `getAdapter("meta_cloud")` → `resolveRecipient` (E.164 em
-dígitos, sem `+`) → `send` → Graph API → `wamid`.
+Full path through the seam: `getAdapter("meta_cloud")` → `resolveRecipient` (E.164 in
+digits, without `+`) → `send` → Graph API → `wamid`.
 
-## O que este envio provou sem querer
+## What this submission unintentionally proved
 
-Texto **livre** foi aceito. A Cloud API recusa texto livre fora da janela de 24 horas
-com `131047` (re-engagement). Se passou, **a janela está aberta** — e ela só abre
-quando o contato escreve.
+**Free text** was accepted. Cloud API refuses free text outside of the 24-hour window
+with `131047` (re-engagement). If it passed, **the window is open** — and it only opens
+when the contact writes.
 
-Ou seja: o dono do repo respondeu a um dos templates enviados nas tasks anteriores, a
-janela abriu, e o texto livre passou a ser permitido. É exatamente o que
+In other words: the repo owner replied to one of the templates sent in previous tasks, the
+window opened, and free text was now allowed. It's exactly what
 `isWindowOpen(now, last_inbound_at)` calcula (`lib/agent-engine/guardrails/messaging-window.ts`).
 
-A regra implementada como função pura foi observada acontecendo na plataforma real —
-prova melhor do que qualquer mock, e ninguém a projetou assim.
+The rule implemented as a pure function was observed happening on the real platform —
+it proves better than any mock, and no one designed it like that.
 
-## As três armadilhas que o adapter resolve (medidas, não deduzidas)
+## The three traps that the adapter solves (measured, not deduced)
 
-1. **Não existe "sessão".** O `phone_number_id` entra na URL, não no corpo. No corpo,
-   a Meta devolve 400 sem explicar. Há teste assertando que o corpo **não** tem
+1. **There is no "session".** The `phone_number_id` goes in the URL, not in the body. In the body,
+Meta returns 400 without explaining. There is a test stating that the body **doesn't** have
    `session`.
-2. **Destinatário é E.164 em dígitos.** Nada de `@c.us`; um `+` sobrevivente vira
+2. **Recipient is E.164 in digits.** No `@c.us`; a `+` survivor becomes
    `(#131009) Parameter value is not valid`.
-3. **Áudio só vira nota de voz com `voice: true`.** Sem a flag, um `.ogg/opus` chega
-   como anexo de música. E a Meta **não converte** — o canal não-oficial converte por
-   nós, este não.
+3. **Audio only becomes a voice note with `voice: true`.** Without the flag, a `.ogg/opus` arrives
+as music attachment. And Meta **doesn't convert** — the unofficial channel converts
+us, not this one.
 
-## Sabotagens (12 casos)
+## Sabotage (12 cases)
 
 | Sabotagem | Vermelho |
 |---|---|
-| áudio sem `voice: true` | o caso da nota de voz |
-| não normalizar o telefone | o caso do E.164 |
-| deixar grupo passar | o caso de grupo |
-| lançar em vez de noop sem credencial | o caso do noop |
+| audio without `voice: true` | the case of the voice note |
+| not normalize the phone | the case of E.164 |
+| let group pass | the group case |
+| launch instead of noop without credential | the case of noop |
 
-Cada uma restaurada, 12 verdes de volta.
+Each restored, 12 greens back.

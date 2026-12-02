@@ -4,13 +4,13 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(__dirname, "..", "..");
-const DIR_CRON = join(RAIZ, "app", "api", "v1", "cron");
+const ROOT = join(__dirname, "..", "..");
+const DIR_CRON = join(ROOT, "app", "api", "v1", "cron");
 
-/** O nome que cada rota usa para declarar; a cerca acha a constante pelo nome. */
-const NOME_DA_DECLARACAO = "PASSOS_DEPOIS_DO_PORTAO";
 
-const ROTAS_CONHECIDAS = [
+const NAME_OF_DECLARATION = "PASSOS_DEPOIS_DO_PORTAO";
+
+const ROUTES_CONHECIDAS = [
   "agenda-google-push",
   "agenda-google-sync",
   "campaign-worker",
@@ -22,112 +22,112 @@ const ROTAS_CONHECIDAS = [
   "routing-worker",
 ];
 
-const AJUDA =
+const HELP =
   "Um passo abaixo do portão roda SÓ quando o recurso tem trabalho: em instalação ociosa a rota " +
   "sai antes dele. Declare o passo em PASSOS_DEPOIS_DO_PORTAO (na própria rota) depois de decidir se " +
   "ele pode mesmo ser pulado — ou mova-o para ANTES do portão, onde ele roda sempre.";
 
-interface Passo {
+interface Step {
   rotulo: string;
   linha: number;
 }
 
-interface Leitura {
-  /** Caminho relativo à raiz, como aparece na mensagem de erro. */
+interface Reading {
+
   arquivo: string;
   linhaDoPortao: number;
-  /** `null` = a rota tem o portão e não declara nada. */
+
   declarados: string[] | null;
-  passos: Passo[];
+  passos: Step[];
 }
 
-function rotasDeCron(): string[] {
+function routesOfCron(): string[] {
   return readdirSync(DIR_CRON, { withFileTypes: true })
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
     .sort();
 }
 
-function caminhoDaRota(rota: string): string {
-  return join("app", "api", "v1", "cron", rota, "route.ts");
+function pathOfRoute(route: string): string {
+  return join("app", "api", "v1", "cron", route, "route.ts");
 }
 
-const colapsar = (texto: string): string => texto.replace(/\s+/g, " ").trim();
+const colapsar = (text: string): string => text.replace(/\s+/g, " ").trim();
 
-/** Nome que o `const`/`let` liga, com o padrão de desestruturação como ele é. */
-function textoDoVinculo(nome: ts.BindingName, arq: ts.SourceFile): string {
-  if (ts.isIdentifier(nome)) return nome.text;
-  if (ts.isObjectBindingPattern(nome)) {
-    const partes = nome.elements.map((e) =>
-      e.propertyName ? e.propertyName.getText(arq) : textoDoVinculo(e.name, arq),
+
+function textDoBond(name: ts.BindingName, arq: ts.SourceFile): string {
+  if (ts.isIdentifier(name)) return name.text;
+  if (ts.isObjectBindingPattern(name)) {
+    const parts = name.elements.map((e) =>
+      e.propertyName ? e.propertyName.getText(arq) : textDoBond(e.name, arq),
     );
-    return `{${partes.join(", ")}}`;
+    return `{${parts.join(", ")}}`;
   }
-  const partes = nome.elements
+  const parts = name.elements
     .filter((e): e is ts.BindingElement => !ts.isOmittedExpression(e))
-    .map((e) => textoDoVinculo(e.name, arq));
-  return `[${partes.join(", ")}]`;
+    .map((e) => textDoBond(e.name, arq));
+  return `[${parts.join(", ")}]`;
 }
 
-function textoDoAlvo(expr: ts.Expression | ts.VariableDeclarationList, arq: ts.SourceFile): string {
+function textDoTarget(expr: ts.Expression | ts.VariableDeclarationList, arq: ts.SourceFile): string {
   if (ts.isIdentifier(expr)) return expr.text;
-  if (ts.isPropertyAccessExpression(expr)) return `${textoDoAlvo(expr.expression, arq)}.${expr.name.text}`;
-  if (ts.isAwaitExpression(expr)) return `await ${textoDoAlvo(expr.expression, arq)}`;
-  if (ts.isCallExpression(expr)) return `${textoDoAlvo(expr.expression, arq)}(...)`;
+  if (ts.isPropertyAccessExpression(expr)) return `${textDoTarget(expr.expression, arq)}.${expr.name.text}`;
+  if (ts.isAwaitExpression(expr)) return `await ${textDoTarget(expr.expression, arq)}`;
+  if (ts.isCallExpression(expr)) return `${textDoTarget(expr.expression, arq)}(...)`;
   if (ts.isVariableDeclarationList(expr))
-    return expr.declarations.map((d) => textoDoVinculo(d.name, arq)).join(", ");
+    return expr.declarations.map((d) => textDoBond(d.name, arq)).join(", ");
   return colapsar(expr.getText(arq));
 }
 
-function rotuloDoPasso(no: ts.Statement, arq: ts.SourceFile): string {
-  if (ts.isVariableStatement(no)) {
-    const prefixo = (no.declarationList.flags & ts.NodeFlags.Const) !== 0 ? "const" : "let";
-    const nomes = no.declarationList.declarations.map((d) => textoDoVinculo(d.name, arq)).join(", ");
-    return `${prefixo} ${nomes}`;
+function labelStep(inValue: ts.Statement, arq: ts.SourceFile): string {
+  if (ts.isVariableStatement(inValue)) {
+    const prefix = (inValue.declarationList.flags & ts.NodeFlags.Const) !== 0 ? "const" : "let";
+    const names = inValue.declarationList.declarations.map((d) => textDoBond(d.name, arq)).join(", ");
+    return `${prefix} ${names}`;
   }
-  if (ts.isIfStatement(no)) return `if (${colapsar(no.expression.getText(arq))})`;
-  if (ts.isForOfStatement(no))
-    return `for (${textoDoAlvo(no.initializer, arq)} of ${textoDoAlvo(no.expression, arq)})`;
-  if (ts.isForStatement(no)) return "for";
-  if (ts.isTryStatement(no)) return "try";
-  if (ts.isReturnStatement(no)) return "return";
-  if (ts.isFunctionDeclaration(no)) return `function ${no.name ? no.name.text : "anônima"}`;
-  if (ts.isExpressionStatement(no)) return `expr ${textoDoAlvo(no.expression, arq)}`;
-  return `(${ts.SyntaxKind[no.kind]})`;
+  if (ts.isIfStatement(inValue)) return `if (${colapsar(inValue.expression.getText(arq))})`;
+  if (ts.isForOfStatement(inValue))
+    return `for (${textDoTarget(inValue.initializer, arq)} of ${textDoTarget(inValue.expression, arq)})`;
+  if (ts.isForStatement(inValue)) return "for";
+  if (ts.isTryStatement(inValue)) return "try";
+  if (ts.isReturnStatement(inValue)) return "return";
+  if (ts.isFunctionDeclaration(inValue)) return `function ${inValue.name ? inValue.name.text : "anônima"}`;
+  if (ts.isExpressionStatement(inValue)) return `expr ${textDoTarget(inValue.expression, arq)}`;
+  return `(${ts.SyntaxKind[inValue.kind]})`;
 }
 
-const ehChamadaDoPortao = (expr: ts.Expression): boolean =>
+const isCallPortao = (expr: ts.Expression): boolean =>
   ts.isAwaitExpression(expr) &&
   ts.isCallExpression(expr.expression) &&
   ts.isIdentifier(expr.expression.expression) &&
   expr.expression.expression.text === "recursoOcioso";
 
-function linhaDe(no: ts.Node, arq: ts.SourceFile): number {
-  return arq.getLineAndCharacterOfPosition(no.getStart(arq)).line + 1;
+function rowOf(inValue: ts.Node, arq: ts.SourceFile): number {
+  return arq.getLineAndCharacterOfPosition(inValue.getStart(arq)).line + 1;
 }
 
-/** Array literal por dentro de `as const`/`satisfies`/parênteses — a rota usa `as const`. */
-function comoArrayLiteral(expr: ts.Expression): ts.ArrayLiteralExpression | null {
+
+function howArrayLiteral(expr: ts.Expression): ts.ArrayLiteralExpression | null {
   if (ts.isArrayLiteralExpression(expr)) return expr;
   if (ts.isAsExpression(expr) || ts.isSatisfiesExpression(expr) || ts.isParenthesizedExpression(expr)) {
-    return comoArrayLiteral(expr.expression);
+    return howArrayLiteral(expr.expression);
   }
   return null;
 }
 
-/** A declaração da rota, lida do módulo (nível superior), não de dentro de função. */
-function declaracaoDaRota(arq: ts.SourceFile): string[] | null {
-  for (const no of arq.statements) {
-    if (!ts.isVariableStatement(no)) continue;
-    for (const d of no.declarationList.declarations) {
-      if (!ts.isIdentifier(d.name) || d.name.text !== NOME_DA_DECLARACAO) continue;
-      const inicio = d.initializer ? comoArrayLiteral(d.initializer) : null;
-      if (!inicio) {
-        throw new Error(`${NOME_DA_DECLARACAO} precisa ser um array de strings literais.`);
+
+function declarationOfRoute(arq: ts.SourceFile): string[] | null {
+  for (const inValue of arq.statements) {
+    if (!ts.isVariableStatement(inValue)) continue;
+    for (const d of inValue.declarationList.declarations) {
+      if (!ts.isIdentifier(d.name) || d.name.text !== NAME_OF_DECLARATION) continue;
+      const start = d.initializer ? howArrayLiteral(d.initializer) : null;
+      if (!start) {
+        throw new Error(`${NAME_OF_DECLARATION} precisa ser um array de strings literais.`);
       }
-      return inicio.elements.map((e) => {
+      return start.elements.map((e) => {
         if (!ts.isStringLiteral(e)) {
-          throw new Error(`Cada passo de ${NOME_DA_DECLARACAO} precisa ser uma string literal.`);
+          throw new Error(`Cada passo de ${NAME_OF_DECLARATION} precisa ser uma string literal.`);
         }
         return e.text;
       });
@@ -136,97 +136,97 @@ function declaracaoDaRota(arq: ts.SourceFile): string[] | null {
   return null;
 }
 
-export function lerPortao(fonte: string, arquivo: string): Leitura | null {
-  const arq = ts.createSourceFile(arquivo, fonte, ts.ScriptTarget.Latest, true);
+export function lerPortao(source: string, file: string): Reading | null {
+  const arq = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
 
   let portao: ts.IfStatement | undefined;
-  const procurar = (no: ts.Node): void => {
+  const search = (inValue: ts.Node): void => {
     if (portao) return;
-    if (ts.isIfStatement(no) && ehChamadaDoPortao(no.expression)) portao = no;
-    ts.forEachChild(no, procurar);
+    if (ts.isIfStatement(inValue) && isCallPortao(inValue.expression)) portao = inValue;
+    ts.forEachChild(inValue, search);
   };
-  procurar(arq);
+  search(arq);
   if (!portao) return null;
 
-  let funcao: ts.Node | undefined = portao.parent;
-  while (funcao && !ts.isFunctionDeclaration(funcao)) funcao = funcao.parent;
-  if (!funcao || !funcao.body) {
-    throw new Error(`${arquivo}: o portão não está dentro de um corpo de função — a cerca não sabe ler esta rota.`);
+  let functionValue: ts.Node | undefined = portao.parent;
+  while (functionValue && !ts.isFunctionDeclaration(functionValue)) functionValue = functionValue.parent;
+  if (!functionValue || !functionValue.body) {
+    throw new Error(`${file}: o portão não está dentro de um corpo de função — a cerca não sabe ler esta rota.`);
   }
 
-  const corpo = funcao.body.statements;
-  const depois = corpo.slice(corpo.indexOf(portao) + 1);
+  const body = functionValue.body.statements;
+  const after = body.slice(body.indexOf(portao) + 1);
 
   return {
-    arquivo,
-    linhaDoPortao: linhaDe(portao, arq),
-    declarados: declaracaoDaRota(arq),
-    passos: depois.map((no) => ({ rotulo: rotuloDoPasso(no, arq), linha: linhaDe(no, arq) })),
+    arquivo: file,
+    linhaDoPortao: rowOf(portao, arq),
+    declarados: declarationOfRoute(arq),
+    passos: after.map((inValue) => ({ rotulo: labelStep(inValue, arq), linha: rowOf(inValue, arq) })),
   };
 }
 
-export function divergencias({ arquivo, linhaDoPortao, declarados, passos }: Leitura): string[] {
-  if (declarados === null) {
+export function divergencias({ arquivo: file, linhaDoPortao: rowPortao, declarados: declared, passos: steps }: Reading): string[] {
+  if (declared === null) {
     return [
-      `${arquivo}:${linhaDoPortao}: a rota sai pelo portão do piso ocioso e não declara ` +
-        `${NOME_DA_DECLARACAO} — os passos abaixo dele (${passos.map((p) => p.rotulo).join(", ")}) ` +
+      `${file}:${rowPortao}: a rota sai pelo portão do piso ocioso e não declara ` +
+        `${NAME_OF_DECLARATION} — os passos abaixo dele (${steps.map((p) => p.rotulo).join(", ")}) ` +
         `não têm dono e somem em instalação ociosa.`,
     ];
   }
-  // Declaração vazia numa rota com portão é sempre erro: toda rota sai com ao
-  // menos o `return` da resposta.
-  const mensagens: string[] = [];
-  const total = Math.max(declarados.length, passos.length);
+
+
+  const messages: string[] = [];
+  const total = Math.max(declared.length, steps.length);
   for (let i = 0; i < total; i++) {
-    const passo = passos[i];
-    const declarado = declarados[i];
-    if (passo && declarado === undefined) {
-      mensagens.push(
-        `${arquivo}:${passo.linha}: passo "${passo.rotulo}" abaixo do portão (linha ${linhaDoPortao}) ` +
-          `NÃO está em ${NOME_DA_DECLARACAO}[${i}] — em instalação ociosa a rota sai antes dele.`,
+    const step = steps[i];
+    const declaredLocal = declared[i];
+    if (step && declaredLocal === undefined) {
+      messages.push(
+        `${file}:${step.linha}: passo "${step.rotulo}" abaixo do portão (linha ${rowPortao}) ` +
+          `NÃO está em ${NAME_OF_DECLARATION}[${i}] — em instalação ociosa a rota sai antes dele.`,
       );
-    } else if (passo && declarado !== undefined && passo.rotulo !== declarado) {
-      mensagens.push(
-        `${arquivo}:${passo.linha}: o passo ${i + 1} abaixo do portão é "${passo.rotulo}", ` +
-          `mas ${NOME_DA_DECLARACAO}[${i}] diz ${JSON.stringify(declarado)} — a declaração envelheceu.`,
+    } else if (step && declaredLocal !== undefined && step.rotulo !== declaredLocal) {
+      messages.push(
+        `${file}:${step.linha}: o passo ${i + 1} abaixo do portão é "${step.rotulo}", ` +
+          `mas ${NAME_OF_DECLARATION}[${i}] diz ${JSON.stringify(declaredLocal)} — a declaração envelheceu.`,
       );
-    } else if (!passo && declarado !== undefined) {
-      mensagens.push(
-        `${arquivo}: ${NOME_DA_DECLARACAO}[${i}] declara ${JSON.stringify(declarado)}, e o arquivo ` +
-          `só tem ${passos.length} passo(s) abaixo do portão — a declaração envelheceu.`,
+    } else if (!step && declaredLocal !== undefined) {
+      messages.push(
+        `${file}: ${NAME_OF_DECLARATION}[${i}] declara ${JSON.stringify(declaredLocal)}, e o arquivo ` +
+          `só tem ${steps.length} passo(s) abaixo do portão — a declaração envelheceu.`,
       );
     }
   }
-  return mensagens;
+  return messages;
 }
 
-function lerDaRota(rota: string): Leitura | null {
-  const arquivo = caminhoDaRota(rota);
-  return lerPortao(readFileSync(join(RAIZ, arquivo), "utf8"), arquivo);
+function readOfRoute(route: string): Reading | null {
+  const file = pathOfRoute(route);
+  return lerPortao(readFileSync(join(ROOT, file), "utf8"), file);
 }
 
-describe("portão do piso ocioso × passo abaixo dele (#3773)", () => {
-  it("o instrumento enxerga as rotas e as declarações (controle positivo)", () => {
-    const rotas = rotasDeCron();
-    expect(rotas.length).toBeGreaterThan(20);
-    const comPortao = rotas.filter((rota) => lerDaRota(rota) !== null);
-    expect(comPortao).toEqual(expect.arrayContaining(ROTAS_CONHECIDAS));
-    for (const rota of comPortao) {
-      const leitura = lerDaRota(rota);
-      expect(leitura?.declarados, `${caminhoDaRota(rota)} não declara ${NOME_DA_DECLARACAO}`).not.toBeNull();
-      expect((leitura?.declarados ?? []).length, `${caminhoDaRota(rota)} declara uma lista vazia`).toBeGreaterThan(0);
+describe("idle floor gate × step below it (#3773)", () => {
+  it("the instrument sees the routes and declarations (positive control)", () => {
+    const routes = routesOfCron();
+    expect(routes.length).toBeGreaterThan(20);
+    const withPortao = routes.filter((route) => readOfRoute(route) !== null);
+    expect(withPortao).toEqual(expect.arrayContaining(ROUTES_CONHECIDAS));
+    for (const route of withPortao) {
+      const reading = readOfRoute(route);
+      expect(reading?.declarados, `${pathOfRoute(route)} não declara ${NAME_OF_DECLARATION}`).not.toBeNull();
+      expect((reading?.declarados ?? []).length, `${pathOfRoute(route)} declara uma lista vazia`).toBeGreaterThan(0);
     }
   });
 
-  it.each(rotasDeCron())("%s: todo passo abaixo do portão está declarado", (rota) => {
-    const leitura = lerDaRota(rota);
-    // Rota sem o portão não tem o que declarar: a cerca não opina sobre ela.
-    if (leitura === null) return;
-    expect(divergencias(leitura), AJUDA).toEqual([]);
+  it.each(routesOfCron())("%s: every step below the gate is declared", (route) => {
+    const reading = readOfRoute(route);
+
+    if (reading === null) return;
+    expect(divergencias(reading), HELP).toEqual([]);
   });
 
-  describe("o instrumento acusa (controle negativo, em rota sintética)", () => {
-    const ROTA = `
+  describe("the instrument accuses (negative control, in synthetic route)", () => {
+    const ROUTE = `
       import { ok } from "@/lib/api/wrappers";
       import { recursoOcioso } from "@/lib/cron/piso-ocioso";
 
@@ -242,42 +242,42 @@ describe("portão do piso ocioso × passo abaixo dele (#3773)", () => {
       }
     `;
 
-    it("não acusa nada quando a declaração bate com o arquivo", () => {
-      const leitura = lerPortao(ROTA, "rota-sintetica.ts");
-      expect(leitura).not.toBeNull();
-      expect(divergencias(leitura!)).toEqual([]);
+    it("does not indicate anything when the declaration matches the file", () => {
+      const reading = lerPortao(ROUTE, "rota-sintetica.ts");
+      expect(reading).not.toBeNull();
+      expect(divergencias(reading!)).toEqual([]);
     });
 
-    it("acusa o passo novo que ninguém declarou, apontando arquivo e linha", () => {
-      const comPassoNovo = ROTA.replace("        return ok(data);", "        await auditar(data);\n        return ok(data);");
-      const leitura = lerPortao(comPassoNovo, "rota-sintetica.ts");
-      const mensagens = divergencias(leitura!);
-      // Duas: o passo novo ocupa o índice que era do `return`, e o `return`
-      // desloca para um índice que ninguém declarou. As duas apontam linha.
-      expect(mensagens.length).toBeGreaterThan(0);
-      expect(mensagens[0]).toMatch(/^rota-sintetica\.ts:\d+: o passo 4 abaixo do portão é "expr await auditar\(\.\.\.\)"/);
-      expect(mensagens.join("\n")).toContain("NÃO está em PASSOS_DEPOIS_DO_PORTAO[4]");
+    it("accuses the new step that no one declared, pointing to file and line", () => {
+      const withStepNew = ROUTE.replace("        return ok(data);", "        await auditar(data);\n        return ok(data);");
+      const reading = lerPortao(withStepNew, "rota-sintetica.ts");
+      const messages = divergencias(reading!);
+
+
+      expect(messages.length).toBeGreaterThan(0);
+      expect(messages[0]).toMatch(/^rota-sintetica\.ts:\d+: o passo 4 abaixo do portão é "expr await auditar\(\.\.\.\)"/);
+      expect(messages.join("\n")).toContain("NÃO está em PASSOS_DEPOIS_DO_PORTAO[4]");
     });
 
-    it("acusa a declaração fora de ordem — o passo trocado de lugar também some", () => {
-      const trocada = ROTA.replace(
+    it("accuses the statement out of order — the changed step also disappears", () => {
+      const exchanged = ROUTE.replace(
         '["const db", "const {data, error}", "if (error)", "return"]',
         '["const {data, error}", "const db", "if (error)", "return"]',
       );
-      const mensagens = divergencias(lerPortao(trocada, "rota-sintetica.ts")!);
-      expect(mensagens.length).toBeGreaterThan(0);
-      expect(mensagens[0]).toMatch(/^rota-sintetica\.ts:\d+: o passo 1 abaixo do portão é "const db"/);
+      const messages = divergencias(lerPortao(exchanged, "rota-sintetica.ts")!);
+      expect(messages.length).toBeGreaterThan(0);
+      expect(messages[0]).toMatch(/^rota-sintetica\.ts:\d+: o passo 1 abaixo do portão é "const db"/);
     });
 
-    it("acusa a rota que tem o portão e não declara nada", () => {
-      const semDeclaracao = ROTA.replace(/const PASSOS_DEPOIS_DO_PORTAO = \[[\s\S]*?\]\;\n\s*void PASSOS_DEPOIS_DO_PORTAO;\n/, "");
-      const mensagens = divergencias(lerPortao(semDeclaracao, "rota-sintetica.ts")!);
-      expect(mensagens).toHaveLength(1);
-      expect(mensagens[0]).toContain(`não declara ${NOME_DA_DECLARACAO}`);
+    it("accuses the route that has the gate and declares nothing", () => {
+      const withoutDeclaration = ROUTE.replace(/const PASSOS_DEPOIS_DO_PORTAO = \[[\s\S]*?\]\;\n\s*void PASSOS_DEPOIS_DO_PORTAO;\n/, "");
+      const messages = divergencias(lerPortao(withoutDeclaration, "rota-sintetica.ts")!);
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toContain(`não declara ${NAME_OF_DECLARATION}`);
     });
 
-    it("só o nível superior é declarado — passo DENTRO de bloco existente não entra (limite conhecido)", () => {
-      const comPassoDentroDoLaco = `
+    it("only the top level is declared — step INSIDE existing block does not enter (known limit)", () => {
+      const withStepInsideDoLoop = `
         import { recursoOcioso } from "@/lib/cron/piso-ocioso";
         const PASSOS_DEPOIS_DO_PORTAO = ["for (l of linhas)", "return"];
         async function handle() {
@@ -288,9 +288,9 @@ describe("portão do piso ocioso × passo abaixo dele (#3773)", () => {
           return ok({});
         }
       `;
-      const leitura = lerPortao(comPassoDentroDoLaco, "rota-sintetica.ts")!;
-      expect(leitura.passos.map((p) => p.rotulo)).toEqual(["for (l of linhas)", "return"]);
-      expect(divergencias(leitura)).toEqual([]);
+      const reading = lerPortao(withStepInsideDoLoop, "rota-sintetica.ts")!;
+      expect(reading.passos.map((p) => p.rotulo)).toEqual(["for (l of linhas)", "return"]);
+      expect(divergencias(reading)).toEqual([]);
     });
   });
 });

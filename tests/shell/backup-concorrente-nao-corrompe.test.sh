@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# Dois `backup.sh` no MESMO segundo, na MESMA pasta: um publica o dump que acabou
-# de validar e o outro, que ainda tem o mesmo `.parcial` aberto para escrita,
-# escreve por cima dele — o arquivo publicado deixa de passar no `gzip -t`
+# Two `backup.sh` in the SAME second, in the SAME folder: one publishes the dump
+# that he just validated and the other, which still has the same `.parcial` open
+# for writing, writes over it — the published file no longer passes through `gzip -t`
 # (#4222).
 #
 #   bash tests/shell/backup-concorrente-nao-corrompe.test.sh
 #
-# O defeito: o timestamp vem do host com precisão de segundo
-# (`date +%Y%m%d-%H%M%S`) e o nome do arquivo em construção sai dele. O cron
-# diário e o backup de segurança do `update.sh` são DOIS caminhos para este
-# script; no mesmo segundo os dois abrem `.db-<ts>.sql.gz.parcial`, e o `mv` de
-# um conserva o inode que o outro já abriu para escrita.
+# The defect: the timestamp comes from the host with precision to the second
+# (`date +%Y%m%d-%H%M%S`) and the name of the file under construction comes
+# from it. `update.sh` daily cron and security backup are TWO paths for this
+# script; in the same second both open `.db-<ts>.sql.gz.parcial`, and the
+# `mv` of one preserves the inode that the other has already opened for writing.
 #
-# O dublê de `gzip` segura o processo B parado DEPOIS de o shell abrir o destino
-# (o redirecionamento acontece antes de o gzip existir) e ANTES de escrever —
-# a intercalação medida na issue. O conserto é um `flock` sobre arquivo de lock
-# NO diretório de destino, com o lock cobrindo validação + `mv`.
+# `gzip`'s double holds process B stopped AFTER the shell opens the
+# target (redirection happens before gzip exists) and BEFORE writing —
+# the interleaving measured in the issue. The fix is a `flock` on lock
+# file IN the target directory, with the lock covering validation + `mv`.
 #
-# Nada aqui toca docker, gzip do dump real nem a pasta de backups de produção:
-# tudo acontece num projeto descartável dentro de `mktemp -d`.
+# Nothing here touches docker, gzip of the real dump nor the production
+# backups folder: everything happens in a throwaway project inside `mktemp -d`.
 set -uo pipefail
 unset COMPOSE_PROJECT_NAME
 
@@ -28,7 +28,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 FAILS=0
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 nao_tem() { ! grep -q "$2" "$1"; }
@@ -39,20 +39,20 @@ REAL_GZIP="$(command -v gzip)"
 REAL_TAR="$(command -v tar)"
 REAL_AWK="$(command -v awk)"
 
-# ── Dublês ───────────────────────────────────────────────────────────────────
+# ── test doubles ───────────────────────────────── ──────────────────────────────────
 export PROVA_DIR="$WORK"
 export PROVA_WAHA="$WORK/waha"
 mkdir -p "$WORK/bin" "$WORK/waha"
 printf 'sessão sintética\n' > "$WORK/waha/sessao.txt"
 
-# Timestamp fixo: é o "mesmo segundo" do defeito, sem depender do relógio.
+# Fixed timestamp: it is the "mesmo segundo" of the defect, without depending on the clock.
 cat > "$WORK/bin/date" <<STUB
 #!/usr/bin/env bash
 [ "\${1:-}" = '+%Y%m%d-%H%M%S' ] && { printf '%s\n' "\${PROVA_TIMESTAMP:?}"; exit 0; }
 exec "$REAL_DATE" "\$@"
 STUB
 
-# Segura B na janela entre "o shell abriu o destino" e "o gzip escreveu".
+# Hold B in the window between "o shell abriu o destino" and "o gzip escreveu".
 cat > "$WORK/bin/gzip" <<STUB
 #!/usr/bin/env bash
 if [ "\$#" -eq 0 ] && [ "\${PROVA_EXECUCAO:-}" = B ]; then
@@ -82,7 +82,7 @@ STUB
 chmod +x "$WORK/bin/date" "$WORK/bin/gzip" "$WORK/bin/docker"
 export PATH="$WORK/bin:$PATH"
 
-# ── Fixture: uma instalação descartável por caso ─────────────────────────────
+# ── Fixture: one disposable fixture per case ─────────────────────────────
 projeto() {  # projeto <nome> → imprime o caminho
   local p="$WORK/$1"
   mkdir -p "$p"
@@ -99,7 +99,7 @@ backup() {  # backup <projeto> <log> [VAR=valor...]
   ( cd "$p" && env "$@" bash "$KIT_DIR/backup.sh" ) > "$log" 2>&1
 }
 
-espera_marcador() {  # espera_marcador <pid> <arquivo>
+espera_marcador() {  # espera_marcador <pid> <file>
   local i=0
   while [ ! -f "$2" ]; do
     kill -0 "$1" 2>/dev/null || return 1
@@ -110,7 +110,7 @@ espera_marcador() {  # espera_marcador <pid> <arquivo>
   return 0
 }
 
-# ── 1. O defeito da issue: B abre o `.parcial`, A começa no mesmo segundo ────
+# ── 1. The issue defect: B opens `.parcial`, A starts at the same second ────
 echo "dois backups no MESMO segundo (B abre o .parcial e para; A começa depois):"
 P="$(projeto concorrente)"
 TS="20261107-030000"
@@ -136,9 +136,9 @@ else
 fi
 check "não sobrou arquivo .parcial na pasta" test -z "$(parciais "$P")"
 
-# O controle do conserto: o lock é liberado quando o processo MORRE (die, disco
-# cheio, kill). Um lock preso por um backup que morreu pararia o cron em
-# silêncio — o oposto do que a trava existe para fazer.
+# The repair control: the lock is released when the process DIES
+# (die, disk full, kill). A lock held by a dead backup would
+# stop cron silently — the opposite of what the lock is there to do.
 echo "lock liberado depois de erro (pg_dump morre no meio):"
 P2="$(projeto erro)"
 backup "$P2" "$WORK/erro.log" PROVA_FALHA=1 PROVA_TIMESTAMP=20261107-030100; rc_e=$?
@@ -149,8 +149,8 @@ check "o backup seguinte roda e sai 0 (a trava não ficou presa)" test "$rc_d" -
 check "o seguinte não foi barrado pela trava" nao_tem "$WORK/depois.log" 'another backup is running in this folder'
 check "e publica um dump válido" "$REAL_GZIP" -t "$P2/backups/db-20261107-030101.sql.gz"
 
-# Dois backups em SEQUÊNCIA continuam funcionando: a trava não é um "uma vez
-# por pasta", é por execução.
+# Two SEQUENCE backups continue to work: the lock is
+# not a "uma vez por pasta", it is due to execution.
 echo "dois backups em sequência, na mesma pasta:"
 P3="$(projeto sequencial)"
 for ts in 20261107-030200 20261107-030201; do
@@ -161,8 +161,8 @@ done
 n="$(ls -1 "$P3"/backups/db-*.sql.gz 2>/dev/null | wc -l)"
 check "os dois dumps ficaram na pasta" test "$n" -eq 2
 
-# O caminho do `update.sh`: ele exige um backup DESTE momento antes de mexer no
-# banco, então espera a trava em vez de sair dizendo "alguém já está fazendo".
+# `update.sh`'s path: he demands a backup of THIS moment before moving the
+# database, so he waits for the lock instead of saying "alguém já está fazendo".
 echo "com BACKUP_ESPERA_LOCK, o backup espera a trava e publica o dele:"
 P4="$(projeto espera)"
 rm -f "$WORK/libera-b" "$WORK/b-abriu-o-parcial"

@@ -1,32 +1,32 @@
-# CSS personalizado: quando a folha tranca a tela
+# Custom CSS: when sheet locks screen
 
-O CSS personalizado da instalação (Marca da instalação › CSS personalizado) tem
-DUAS chaves em `public.platform_config`: `APP_CUSTOM_CSS`, que vale no login e em
-todas as telas nos dois temas, e `APP_CUSTOM_CSS_DARK`, que só vale com o tema
-escuro ativo (o app a aplica prefixada com `:root:root[data-theme="dark"]`).
-O validador recusa o que carrega recurso, sai da tag `<style>` ou mexe em layout,
-mas uma folha **válida** ainda pode deixar texto invisível (`color: transparent`,
-`font-size: 0`) ou cobrir a tela com `box-shadow` — inclusive o login e a tela
-que desfaz o estrago. Quem pode gravar é só o dono da instalação, com acesso
-completo; o risco é ele se trancar fora, não um terceiro.
+The installation's custom CSS (Installation Tag › Custom CSS) has
+TWO keys in `public.platform_config`: `APP_CUSTOM_CSS`, which is valid for login and
+all screens in both themes, and `APP_CUSTOM_CSS_DARK`, which only applies to the theme
+dark mode is active (the app applies it with the `:root:root[data-theme="dark"]` prefix).
+The validator rejects what loads the resource, leaves the `<style>` tag or changes the layout,
+but a **valid** sheet may still leave invisible text (`color: transparent`,
+`font-size: 0`) or cover the screen with `box-shadow` — including the login and the screen
+that undoes the damage. Only the owner of the installation can record, with access
+full; the risk is that he locks himself out, not a third party.
 
-## Saída pela tela: `?sem_css=1`
+## Screen output: `?sem_css=1`
 
-Qualquer página aberta com `?sem_css=1` no endereço vem **sem** a folha, só para
-quem pediu (o `proxy.ts` traduz o parâmetro num cabeçalho que o `app/layout.tsx`
-lê; ver `lib/branding/sem-css-personalizado.ts`).
+Any page opened with `?sem_css=1` in the address comes **without** the sheet, just to
+who asked (`proxy.ts` translates the parameter into a header that `app/layout.tsx`
+reads; see `lib/branding/sem-css-personalizado.ts`).
 
-1. Abra `https://SEU-DOMINIO/login?sem_css=1` e entre.
-2. Digite na barra `https://SEU-DOMINIO/admin/marca?sem_css=1` (a navegação por
-   link dentro do app não recarrega o layout; o endereço digitado, sim).
-3. Apague o conteúdo dos campos **CSS dos dois temas** e **CSS do tema escuro** e
-   clique em **Salvar CSS**.
+1. Open `https://SEU-DOMINIO/login?sem_css=1` and enter.
+2. Type in the `https://SEU-DOMINIO/admin/marca?sem_css=1` bar (navigation by
+link within the app does not reload the layout; the address entered, yes).
+3. Delete the contents of the fields **CSS for both themes** and **CSS for the dark theme** and
+click **Save CSS**.
 
-## Saída pelo servidor
+## Output via server
 
-Sem acesso à tela. Rode **na VPS, de dentro da pasta da instalação**, com o
-`psql` do contêiner, pelo mesmo caminho do kit (a VPS instalada por ele não tem
-cliente de Postgres no host). O porquê de cada linha está em
+No screen access. Run **on the VPS, from within the installation folder**, with
+`psql` of the container, using the same path as the kit (the VPS installed by it does not have
+Postgres client on host). Why each line is in
 [`rodar-sql-na-vps.md`](./rodar-sql-na-vps.md):
 
 ```bash
@@ -36,16 +36,16 @@ psql_vps() { bash -c 'source hostgator-setup-kit/_common.sh && load_env .env && 
 psql_vps -c "delete from public.platform_config where chave in ('APP_CUSTOM_CSS', 'APP_CUSTOM_CSS_DARK');"
 ```
 
-Apagar só a chave do claro mantém a do escuro valendo quando o tema escuro está
-ativo — se a tela estiver ilegível nos dois temas, apague as duas.
+Deleting only the light key keeps the dark key in effect when the dark theme is on.
+active — if the screen is unreadable in both themes, turn them both off.
 
-O app guarda a folha em memória por até 30 segundos; depois disso ela some de
-todas as telas, sem reiniciar nada. A remoção é auditada só quando feita pela
-tela (`platform_branding.updated`).
+The app stores the sheet in memory for up to 30 seconds; After that she disappears
+all screens, without restarting anything. Removal is only audited when done by
+screen (`platform_branding.updated`).
 
 ## Se o CSS sumiu sozinho
 
-Folha que deixou de passar na validação (por exemplo, depois de uma atualização
-que apertou o validador) não é aplicada: a tela Marca mostra o motivo, e o log do
-app registra `custom_css_invalid`. Se o log mostra `custom_css_unavailable`, o
-validador não carregou nesta imagem; as telas seguem sem o CSS personalizado.
+Sheet that no longer passes validation (for example, after an update
+who pressed the validator) is not applied: the Brand screen shows the reason, and the
+app records `custom_css_invalid`. If the log shows `custom_css_unavailable`, the
+validator did not load this image; the screens continue without custom CSS.

@@ -1,8 +1,8 @@
 import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state";
 
-/** As regras do mapeamento passo-do-agente → etapa-do-tenant, sem tocar no banco. */
 
-/** O que a tela sabe de cada etapa. Arquivadas não chegam aqui — quem monta a lista filtra. */
+
+
 export interface EtapaDoMapa {
   id: string;
   name: string;
@@ -11,12 +11,12 @@ export interface EtapaDoMapa {
   agent_stage_hint: string | null;
 }
 
-/** Passo → id da etapa escolhida (`null` = de propósito sem etapa). */
+
 export type EntradaDeMapeamento = Record<string, string | null | undefined>;
 
 export type ResultadoValidacao = { ok: true } | { ok: false; erros: string[] };
 
-/** Como cada passo do agente se chama para quem não conhece o produto por dentro. */
+
 export const ROTULO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
   new: "New lead",
   contacted: "First contact",
@@ -27,7 +27,7 @@ export const ROTULO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
   lost: "Lost",
 };
 
-/** O mesmo passo, explicado para quem nunca configurou um CRM. */
+
 export const EXPLICACAO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
   new: "just reached out and no one has responded yet",
   contacted: "already responded to",
@@ -38,99 +38,99 @@ export const EXPLICACAO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
   lost: "didn't close",
 };
 
-function ehPasso(valor: string): valor is LeadStage {
-  return (LEAD_STAGES as readonly string[]).includes(valor);
+function isStep(value: string): value is LeadStage {
+  return (LEAD_STAGES as readonly string[]).includes(value);
 }
 
-/** A explicação do passo. Hint fora do vocabulário não inventa frase. */
-export function explicacaoDoPasso(passo: string): string | null {
-  return ehPasso(passo) ? EXPLICACAO_DO_PASSO[passo] : null;
+
+export function explicacaoDoPasso(step: string): string | null {
+  return isStep(step) ? EXPLICACAO_DO_PASSO[step] : null;
 }
 
-/** Rótulo de tela. Hint fora do vocabulário (banco antigo) sai cru, mas nunca em branco. */
-export function rotuloDoPasso(passo: string): string {
-  return ehPasso(passo) ? ROTULO_DO_PASSO[passo] : passo;
+
+export function rotuloDoPasso(step: string): string {
+  return isStep(step) ? ROTULO_DO_PASSO[step] : step;
 }
 
-/** Passos que a entrada declara ter mexido — chave ausente ≠ chave com `null`. */
-function passosMencionados(entrada: EntradaDeMapeamento): Set<string> {
+
+function stepsMentioned(entry: EntradaDeMapeamento): Set<string> {
   return new Set(
-    Object.entries(entrada)
+    Object.entries(entry)
       .filter(([, stageId]) => stageId !== undefined)
-      .map(([passo]) => passo),
+      .map(([step]) => step),
   );
 }
 
-/** Recusa o que o banco recusaria — antes de tocar o banco, e em português. */
-export function validarMapeamento(
-  entrada: EntradaDeMapeamento,
-  etapas: EtapaDoMapa[],
-): ResultadoValidacao {
-  const erros: string[] = [];
-  const etapaJaUsadaPor = new Map<string, LeadStage>();
-  const mencionados = passosMencionados(entrada);
 
-  for (const [passo, stageId] of Object.entries(entrada)) {
-    const errosAntes = erros.length;
-    // Chave ausente e chave com `undefined` são a mesma coisa: passo não mexido.
+export function validarMapeamento(
+  entry: EntradaDeMapeamento,
+  stages: EtapaDoMapa[],
+): ResultadoValidacao {
+  const errors: string[] = [];
+  const stageAlreadyUsedBy = new Map<string, LeadStage>();
+  const mentioned = stepsMentioned(entry);
+
+  for (const [step, stageId] of Object.entries(entry)) {
+    const errorsBefore = errors.length;
+
     if (stageId === undefined) continue;
 
-    if (!ehPasso(passo)) {
-      erros.push(`«${passo}» isn't a step in the assistant's conversation.`);
+    if (!isStep(step)) {
+      errors.push(`«${step}» isn't a step in the assistant's conversation.`);
       continue;
     }
-    const rotulo = ROTULO_DO_PASSO[passo];
+    const label = ROTULO_DO_PASSO[step];
 
-    // `null` é escolha do tenant, não omissão — nada a validar.
+
     if (stageId === null) continue;
 
-    const etapa = etapas.find((e) => e.id === stageId);
-    if (!etapa) {
-      erros.push(
-        `The stage chosen for «${rotulo}» isn't part of this pipeline. Reload the page and choose again.`,
+    const stage = stages.find((e) => e.id === stageId);
+    if (!stage) {
+      errors.push(
+        `The stage chosen for «${label}» isn't part of this pipeline. Reload the page and choose again.`,
       );
       continue;
     }
 
-    // O índice único `uniq_crm_stages_pipeline_hint`: uma etapa, um passo.
-    const donoAnterior = etapaJaUsadaPor.get(etapa.id);
-    if (donoAnterior) {
-      erros.push(
-        `The stage «${etapa.name}» already represents «${ROTULO_DO_PASSO[donoAnterior]}» and can't represent «${rotulo}» too. Each stage counts for one step only.`,
+
+    const ownerPrevious = stageAlreadyUsedBy.get(stage.id);
+    if (ownerPrevious) {
+      errors.push(
+        `The stage «${stage.name}» already represents «${ROTULO_DO_PASSO[ownerPrevious]}» and can't represent «${label}» too. Each stage counts for one step only.`,
       );
       continue;
     }
-    etapaJaUsadaPor.set(etapa.id, passo);
+    stageAlreadyUsedBy.set(stage.id, step);
 
-    // Coerência com is_won/is_lost, nos DOIS sentidos (CHECK da 0084).
-    if (passo === "won" && !etapa.is_won) {
-      erros.push(
-        `The stage «${etapa.name}» isn't this pipeline's closing (won) stage, so it can't represent «${rotulo}».`,
+
+    if (step === "won" && !stage.is_won) {
+      errors.push(
+        `The stage «${stage.name}» isn't this pipeline's closing (won) stage, so it can't represent «${label}».`,
       );
-    } else if (passo === "lost" && !etapa.is_lost) {
-      erros.push(
-        `The stage «${etapa.name}» isn't this pipeline's loss stage, so it can't represent «${rotulo}».`,
+    } else if (step === "lost" && !stage.is_lost) {
+      errors.push(
+        `The stage «${stage.name}» isn't this pipeline's loss stage, so it can't represent «${label}».`,
       );
-    } else if (etapa.is_won && passo !== "won") {
-      erros.push(
-        `The stage «${etapa.name}» is this pipeline's won stage, so it can only represent «${ROTULO_DO_PASSO.won}».`,
+    } else if (stage.is_won && step !== "won") {
+      errors.push(
+        `The stage «${stage.name}» is this pipeline's won stage, so it can only represent «${ROTULO_DO_PASSO.won}».`,
       );
-    } else if (etapa.is_lost && passo !== "lost") {
-      erros.push(
-        `The stage «${etapa.name}» is this pipeline's loss stage, so it can only represent «${ROTULO_DO_PASSO.lost}».`,
+    } else if (stage.is_lost && step !== "lost") {
+      errors.push(
+        `The stage «${stage.name}» is this pipeline's loss stage, so it can only represent «${ROTULO_DO_PASSO.lost}».`,
       );
     }
 
-    // ⚠️ ETAPA OCUPADA POR UM PASSO QUE A ENTRADA NÃO MENCIONA.
-    const hintAtual = etapa.agent_stage_hint;
-    if (erros.length === errosAntes && hintAtual && hintAtual !== passo && !mencionados.has(hintAtual)) {
-      erros.push(
-        `The stage «${etapa.name}» already represents «${rotuloDoPasso(hintAtual)}». Free it up before using it for «${rotulo}».`,
+
+    const hintCurrent = stage.agent_stage_hint;
+    if (errors.length === errorsBefore && hintCurrent && hintCurrent !== step && !mentioned.has(hintCurrent)) {
+      errors.push(
+        `The stage «${stage.name}» already represents «${rotuloDoPasso(hintCurrent)}». Free it up before using it for «${label}».`,
       );
     }
   }
 
-  return erros.length === 0 ? { ok: true } : { ok: false, erros };
+  return errors.length === 0 ? { ok: true } : { ok: false, erros: errors };
 }
 
 export interface UpdateDeEtapa {
@@ -138,45 +138,45 @@ export interface UpdateDeEtapa {
   hint: LeadStage | null;
 }
 
-/** O mapa desejado traduzido nos UPDATEs mínimos. */
+
 export function diffParaUpdates(
-  atual: EtapaDoMapa[],
-  desejado: EntradaDeMapeamento,
+  current: EtapaDoMapa[],
+  desired: EntradaDeMapeamento,
 ): UpdateDeEtapa[] {
-  const passosEmJogo = passosMencionados(desejado);
+  const stepsInPlay = stepsMentioned(desired);
 
-  const limpar: UpdateDeEtapa[] = [];
-  const ocupar: UpdateDeEtapa[] = [];
+  const clear: UpdateDeEtapa[] = [];
+  const occupy: UpdateDeEtapa[] = [];
 
-  for (const etapa of atual) {
-    const alvoDaEtapa = Object.entries(desejado).find(
-      ([, stageId]) => stageId === etapa.id,
+  for (const stage of current) {
+    const targetOfStage = Object.entries(desired).find(
+      ([, stageId]) => stageId === stage.id,
     )?.[0];
 
-    // `!== undefined` e não veracidade: `find` devolve ausência como undefined,
-    // e o contrato deste arquivo é "chame depois de validar" — não é papel do …
-    if (alvoDaEtapa !== undefined) {
-      if (etapa.agent_stage_hint !== alvoDaEtapa && ehPasso(alvoDaEtapa)) {
-        // A etapa alvo LARGA o passo que declarava — e esse unset precisa sair
-        // na primeira leva também.
-        if (etapa.agent_stage_hint) limpar.push({ stageId: etapa.id, hint: null });
-        ocupar.push({ stageId: etapa.id, hint: alvoDaEtapa });
+
+
+    if (targetOfStage !== undefined) {
+      if (stage.agent_stage_hint !== targetOfStage && isStep(targetOfStage)) {
+
+
+        if (stage.agent_stage_hint) clear.push({ stageId: stage.id, hint: null });
+        occupy.push({ stageId: stage.id, hint: targetOfStage });
       }
       continue;
     }
 
-    // A etapa perdeu o passo que declarava — mas só se esse passo estava em jogo.
-    if (etapa.agent_stage_hint && passosEmJogo.has(etapa.agent_stage_hint)) {
-      limpar.push({ stageId: etapa.id, hint: null });
+
+    if (stage.agent_stage_hint && stepsInPlay.has(stage.agent_stage_hint)) {
+      clear.push({ stageId: stage.id, hint: null });
     }
   }
 
-  return [...limpar, ...ocupar];
+  return [...clear, ...occupy];
 }
 
-// COBERTURA — a lacuna precisa ser VISÍVEL onde ela custa (spec 17 passo 4)
 
-/** Os passos que MOVEM o card, e por isso precisam de destino. */
+
+
 export const PASSOS_QUE_PRECISAM_DE_ETAPA = [
   "new",
   "contacted",
@@ -186,31 +186,31 @@ export const PASSOS_QUE_PRECISAM_DE_ETAPA = [
 ] as const;
 
 export interface CoberturaDoFunil {
-  /** Quantos passos têm uma etapa apontada. */
+
   traduzidos: number;
-  /** Quantos passos MOVEM o card e por isso precisam de destino. */
+
   total: number;
-  /** Nenhum passo traduzido: o agente cuida do funil e não sabe para onde ir. */
+
   mudo: boolean;
-  /** Os passos sem destino, em português, para a tela poder nomeá-los. */
+
   faltando: string[];
 }
 
-/** Quanto deste funil o agente sabe percorrer. */
-export function coberturaDoFunil(etapas: readonly EtapaDoMapa[]): CoberturaDoFunil {
-  const apontados = new Set(
-    etapas
+
+export function coberturaDoFunil(stages: readonly EtapaDoMapa[]): CoberturaDoFunil {
+  const referenced = new Set(
+    stages
       .filter((e) => e.agent_stage_hint !== null && e.agent_stage_hint !== "")
       .map((e) => e.agent_stage_hint as string),
   );
-  const faltando = PASSOS_QUE_PRECISAM_DE_ETAPA.filter((p) => !apontados.has(p));
-  const traduzidos = PASSOS_QUE_PRECISAM_DE_ETAPA.length - faltando.length;
+  const missing = PASSOS_QUE_PRECISAM_DE_ETAPA.filter((p) => !referenced.has(p));
+  const translated = PASSOS_QUE_PRECISAM_DE_ETAPA.length - missing.length;
   return {
-    traduzidos,
+    traduzidos: translated,
     total: PASSOS_QUE_PRECISAM_DE_ETAPA.length,
-    // MUDO é diferente de incompleto: um funil com 3 de 5 passos o agente
-    // percorre em parte; com 0 ele não consegue mover nada, nunca.
-    mudo: traduzidos === 0,
-    faltando: faltando.map((p) => rotuloDoPasso(p)),
+
+
+    mudo: translated === 0,
+    faltando: missing.map((p) => rotuloDoPasso(p)),
   };
 }

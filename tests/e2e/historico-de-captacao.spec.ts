@@ -13,12 +13,12 @@ interface Creds {
 }
 
 function loadCreds(): Creds {
-  const precisaSemear = (): boolean => {
+  const needsSeed = (): boolean => {
     if (!fs.existsSync(CREDS_PATH)) return true;
     const c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
     return !c.users?.manager || !c.users?.viewer;
   };
-  if (precisaSemear()) {
+  if (needsSeed()) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
   return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
@@ -28,7 +28,7 @@ const creds = loadCreds();
 const ts = Date.now();
 const SOURCE_NAME = `E2E Captação ${ts}`;
 const LEAD_NAME = `Beatriz Captada ${ts}`;
-const IP_DE_TESTE = "203.0.113.42";
+const IP_OF_TESTE = "203.0.113.42";
 
 async function login(page: Page, email: string): Promise<void> {
   await page.goto(`${APP_URL}/login`);
@@ -38,11 +38,11 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-test.describe("histórico de leads captados", () => {
+test.describe("history of captured leads", () => {
   test.setTimeout(180_000);
   test.use({ actionTimeout: 15_000 });
 
-  test("captação entra, aparece na tela com dados/hora/origem/IP, e a recusada também", async ({
+  test("capture enters, appears on the screen with data/time/origin/IP, and the refusal also", async ({
     page,
     request,
   }) => {
@@ -52,7 +52,6 @@ test.describe("histórico de leads captados", () => {
       await login(page, creds.users.manager!.email);
       await page.goto(`${APP_URL}/app/webhooks`);
 
-      // ── Uma fonte de captação, criada pela tela ──────────────────────────
       await page.getByRole("button", { name: /Nova fonte|Criar primeira fonte/ }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
       await page.locator("#src-name").fill(SOURCE_NAME);
@@ -61,24 +60,22 @@ test.describe("histórico de leads captados", () => {
         await dialog.getByRole("combobox").nth(i).click();
         await page.getByRole("option").first().click();
       }
-      const [criacao] = await Promise.all([
+      const [creation] = await Promise.all([
         page.waitForResponse(
           (r) => r.url().includes("/api/v1/webhook-sources") && r.request().method() === "POST",
         ),
         page.getByRole("button", { name: "Create source" }).click(),
       ]);
-      expect(criacao.ok()).toBeTruthy();
-      const corpo = (await criacao.json()) as { data: { id: string; path_token: string } };
-      sourceId = corpo.data.id;
-      const urlDaFonte = `${APP_URL}/api/v1/webhooks/in/${corpo.data.path_token}`;
+      expect(creation.ok()).toBeTruthy();
+      const body = (await creation.json()) as { data: { id: string; path_token: string } };
+      sourceId = body.data.id;
+      const urlOfSource = `${APP_URL}/api/v1/webhooks/in/${body.data.path_token}`;
 
-      // Fecha o painel que abre sozinho depois de criar.
       await page.keyboard.press("Escape");
 
-      // ── Um formulário preenchido de verdade ─────────────────────────────
-      const envio = await request.post(urlDaFonte, {
+      const send = await request.post(urlOfSource, {
         headers: {
-          "X-Forwarded-For": `${IP_DE_TESTE}, 10.0.0.1`,
+          "X-Forwarded-For": `${IP_OF_TESTE}, 10.0.0.1`,
           Origin: "https://minha-landing.example",
           "User-Agent": "Mozilla/5.0 (E2E)",
         },
@@ -90,57 +87,47 @@ test.describe("histórico de leads captados", () => {
           utm_source: "instagram",
         },
       });
-      expect(envio.status()).toBe(200);
+      expect(send.status()).toBe(200);
 
-      // ── E um formulário que NÃO dá para aproveitar ───────────────────────
-      // Campos que o mapeamento não reconhece: até esta entrega isto sumia.
-      const recusado = await request.post(urlDaFonte, {
-        headers: { "X-Forwarded-For": IP_DE_TESTE },
+      const refused = await request.post(urlOfSource, {
+        headers: { "X-Forwarded-For": IP_OF_TESTE },
         data: { campo_estranho: "valor qualquer", outro: "coisa" },
       });
-      expect(recusado.status()).toBe(400);
+      expect(refused.status()).toBe(400);
 
-      // ── A TELA ───────────────────────────────────────────────────────────
       await page.goto(`${APP_URL}/app/webhooks`);
       await page.getByRole("tab", { name: "Leads received" }).click();
 
-      const linhaDoLead = page.getByRole("row", { name: new RegExp(LEAD_NAME) });
-      await expect(linhaDoLead).toBeVisible({ timeout: 20_000 });
+      const rowOfLead = page.getByRole("row", { name: new RegExp(LEAD_NAME) });
+      await expect(rowOfLead).toBeVisible({ timeout: 20_000 });
 
-      await expect(linhaDoLead).toContainText(SOURCE_NAME);
-      await expect(linhaDoLead).toContainText("Became a lead");
+      await expect(rowOfLead).toContainText(SOURCE_NAME);
+      await expect(rowOfLead).toContainText("Became a lead");
 
-      // ── O painel: dados, hora, origem, IP ───────────────────────────────
-      await linhaDoLead.getByRole("button", { name: new RegExp(LEAD_NAME) }).click();
-      const painel = page.getByRole("dialog");
-      await expect(painel).toBeVisible();
+      await rowOfLead.getByRole("button", { name: new RegExp(LEAD_NAME) }).click();
+      const panel = page.getByRole("dialog");
+      await expect(panel).toBeVisible();
 
-      // 2. Com que dados — inclusive o campo do formulário que não é canônico.
-      await expect(painel.getByText("Clínica odontológica")).toBeVisible();
-      await expect(painel.getByText("11955554444")).toBeVisible();
+      await expect(panel.getByText("Clínica odontológica")).toBeVisible();
+      await expect(panel.getByText("11955554444")).toBeVisible();
 
-      // 3. De onde — IP, página e UTM.
-      await expect(painel.getByText(IP_DE_TESTE)).toBeVisible();
-      await expect(painel.getByText("https://minha-landing.example")).toBeVisible();
-      await expect(painel.getByText("instagram")).toBeVisible();
+      await expect(panel.getByText(IP_OF_TESTE)).toBeVisible();
+      await expect(panel.getByText("https://minha-landing.example")).toBeVisible();
+      await expect(panel.getByText("instagram")).toBeVisible();
 
-      // O laço de retorno: daqui se chega ao lead.
-      await expect(painel.getByRole("link", { name: /Ver o lead no funil/ })).toBeVisible();
+      await expect(panel.getByRole("link", { name: /Ver o lead no funil/ })).toBeVisible();
 
       await page.keyboard.press("Escape");
 
-      // ── A RECUSADA aparece, e diz por quê ───────────────────────────────
       await page.getByRole("row", { name: /Não entrou/ }).first().click();
-      const painelRecusa = page.getByRole("dialog");
-      await expect(painelRecusa).toBeVisible();
+      const panelRefusal = page.getByRole("dialog");
+      await expect(panelRefusal).toBeVisible();
       await expect(
-        painelRecusa.getByText(/não trazia nome, telefone nem e-mail/i),
+        panelRefusal.getByText(/não trazia nome, telefone nem e-mail/i),
       ).toBeVisible();
-      // Os campos crus estão lá — é o que quem depura precisa ver.
-      await expect(painelRecusa.getByText("campo_estranho")).toBeVisible();
+      await expect(panelRefusal.getByText("campo_estranho")).toBeVisible();
       await page.keyboard.press("Escape");
 
-      // ── O filtro funciona (e é o que torna a tela usável com volume) ─────
       await page.getByRole("combobox", { name: "Filter by result" }).click();
       await page.getByRole("option", { name: "Didn't enter" }).click();
       await expect(page.getByRole("row", { name: new RegExp(LEAD_NAME) })).toHaveCount(0);
@@ -154,9 +141,7 @@ test.describe("histórico de leads captados", () => {
     }
   });
 
-  test("o VIEWER não alcança o histórico — o formulário tem PII", async ({ page }) => {
-    // A rota exige manager, e a RLS também. É o par que o arquivo forense
-    // (`webhook_events_log`) não tem: lá a policy é org-flat.
+  test("VIEWER does not reach history — form has PII", async ({ page }) => {
     await login(page, creds.users.viewer!.email);
     await page.goto(`${APP_URL}/app/webhooks`);
     await page.waitForURL(/\/app\/(inbox|403)/);

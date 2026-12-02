@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const espiao = vi.hoisted(() => ({
+const spy = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   del: vi.fn(),
@@ -10,11 +10,11 @@ const espiao = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api/client", () => ({
-  apiClient: { get: espiao.get, post: espiao.post, delete: espiao.del },
+  apiClient: { get: spy.get, post: spy.post, delete: spy.del },
 }));
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
-  useRealtimeChannel: (opcoes: { enabled?: boolean; onChange?: (p: unknown) => void }) => {
-    espiao.realtime(opcoes);
+  useRealtimeChannel: (options: { enabled?: boolean; onChange?: (p: unknown) => void }) => {
+    spy.realtime(options);
     return { status: "SUBSCRIBED" };
   },
 }));
@@ -33,9 +33,9 @@ import { useVoiceCallSession } from "@/hooks/voice/useVoiceCallSession";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const EU = "22222222-2222-4222-8222-222222222222";
-const CONTATO = "55555555-5555-4555-8555-555555555555";
+const CONTACT = "55555555-5555-4555-8555-555555555555";
 
-function montar() {
+function build() {
   const user = {
     id: EU,
     email: "quem@exemplo.com",
@@ -56,35 +56,35 @@ function montar() {
   });
 }
 
-/** O `onChange` da assinatura ligada mais recente — é o que o Realtime chama. */
-function entregarPeloRealtime(linha: Record<string, unknown>) {
-  const ligadas = espiao.realtime.mock.calls
+
+function deliverByRealtime(row: Record<string, unknown>) {
+  const connected = spy.realtime.mock.calls
     .map((c) => c[0] as { enabled?: boolean; onChange?: (p: unknown) => void })
     .filter((o) => o.enabled && o.onChange);
-  ligadas.at(-1)!.onChange!({ new: linha });
+  connected.at(-1)!.onChange!({ new: row });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  espiao.get.mockResolvedValue({ data: [] });
+  spy.get.mockResolvedValue({ data: [] });
 });
 
-describe("Chamar: a resposta chega depois da linha do Realtime", () => {
-  it("a resposta sem dono não tira o painel de quem discou", async () => {
+describe("Call: the response arrives after the Realtime line", () => {
+  it("the answer without an owner does not remove the panel from the person who dialed", async () => {
     let responder!: (v: unknown) => void;
-    espiao.post.mockImplementationOnce(() => new Promise((r) => (responder = r)));
-    const { result, unmount } = montar();
-    await waitFor(() => expect(espiao.get).toHaveBeenCalled());
+    spy.post.mockImplementationOnce(() => new Promise((r) => (responder = r)));
+    const { result, unmount } = build();
+    await waitFor(() => expect(spy.get).toHaveBeenCalled());
 
-    let chamando!: Promise<void>;
+    let calling!: Promise<void>;
     act(() => {
-      chamando = result.current.startCall(CONTATO);
+      calling = result.current.startCall(CONTACT);
     });
 
     act(() =>
-      entregarPeloRealtime({
+      deliverByRealtime({
         id: "c1",
-        contact_id: CONTATO,
+        contact_id: CONTACT,
         direction: "outbound",
         peer_phone: "553198966398",
         status: "ringing",
@@ -99,7 +99,7 @@ describe("Chamar: a resposta chega depois da linha do Realtime", () => {
 
     await act(async () => {
       responder({ data: { id: "c1", status: "starting", callId: "up-1" } });
-      await chamando;
+      await calling;
     });
 
     expect(result.current.minha, "o painel de quem discou sumiu com a resposta").toBe(true);

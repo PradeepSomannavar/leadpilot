@@ -22,22 +22,17 @@ export interface AuditoriaDoSiteDados {
   problemas: string[];
   checklist: { tem: string[]; falta: string[]; inconclusivo?: boolean };
   provisorio?: boolean;
-  /** Quando o veredito foi medido (ISO). Ausente em dado antigo: a data não aparece. */
   verificado_em?: string;
 }
-/**
- * Auditoria do site — só leitura. Mesma seção no painel do inbox
- * (`LeadEnrichment`) e no cockpit da prospecção.
- */
 export function AuditoriaDoSite({
   site,
-  nota,
-  numAvaliacoes,
-  temInstagram,
-  ofertas,
-  nicho,
+  nota: note,
+  numAvaliacoes: countEvaluations,
+  temInstagram: hasInstagram,
+  ofertas: offers,
+  nicho: niche,
   status,
-  sobrescritaVocabulario,
+  sobrescritaVocabulario: overrideVocabulary,
 }: {
   site: AuditoriaDoSiteDados;
   nota: number | null;
@@ -46,25 +41,24 @@ export function AuditoriaDoSite({
   ofertas: OfertaDaCampanha[];
   nicho: string;
   status: string;
-  /** Sobrescrita de vocabulário da org. Ausente = mapa base. */
   sobrescritaVocabulario?: Record<string, string> | null;
 }) {
   const t = useT();
   const locale = useLocaleDeData();
-  const verificadoEm = site.verificado_em ? new Date(site.verificado_em) : null;
-  const tem: ItemDoRaioX[] = (site.checklist?.tem ?? []).filter((i): i is ItemDoRaioX => i in ROTULOS_DO_CHECKLIST);
-  const falta: ItemDoRaioX[] = (site.checklist?.falta ?? []).filter((i): i is ItemDoRaioX => i in ROTULOS_DO_CHECKLIST);
-  const estrategia = montarEstrategia(
+  const verifiedIn = site.verificado_em ? new Date(site.verificado_em) : null;
+  const has: ItemDoRaioX[] = (site.checklist?.tem ?? []).filter((i): i is ItemDoRaioX => i in ROTULOS_DO_CHECKLIST);
+  const missing: ItemDoRaioX[] = (site.checklist?.falta ?? []).filter((i): i is ItemDoRaioX => i in ROTULOS_DO_CHECKLIST);
+  const strategy = montarEstrategia(
     {
       classe: site.classe,
       problemas: site.problemas,
-      checklist: { tem, falta },
-      nota,
-      numAvaliacoes,
-      temInstagram,
-      ofertas,
-      nicho,
-      sobrescritaVocabulario: sobrescritaVocabulario ?? null,
+      checklist: { tem: has, falta: missing },
+      nota: note,
+      numAvaliacoes: countEvaluations,
+      temInstagram: hasInstagram,
+      ofertas: offers,
+      nicho: niche,
+      sobrescritaVocabulario: overrideVocabulary ?? null,
       provisorio: site.provisorio ?? false,
       status,
       followUpsEnviados: 0,
@@ -83,16 +77,16 @@ export function AuditoriaDoSite({
               ? ` — ${t("not measured, don't mention in outreach")}`
               : ""}
         </p>
-        {verificadoEm && !Number.isNaN(verificadoEm.getTime()) && (
+        {verifiedIn && !Number.isNaN(verifiedIn.getTime()) && (
           <p className="text-xs text-muted-foreground">
-            {t("Checked on")} {format(verificadoEm, "P", { locale })}
+            {t("Checked on")} {format(verifiedIn, "P", { locale })}
           </p>
         )}
       </div>
       {site.problemas.length > 0 && (
         <ul className="list-disc space-y-1 pl-4 text-xs">
-          {site.problemas.map((problema) => (
-            <li key={problema}>{descreverProblema(problema, t)}</li>
+          {site.problemas.map((problem) => (
+            <li key={problem}>{descreverProblema(problem, t)}</li>
           ))}
         </ul>
       )}
@@ -103,12 +97,12 @@ export function AuditoriaDoSite({
           )}
         </p>
       )}
-      {(tem.length > 0 || falta.length > 0) && (
+      {(has.length > 0 || missing.length > 0) && (
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div>
             <h5 className="text-muted-foreground">{t("What the website already has")}</h5>
             <ul className="mt-1 space-y-0.5">
-              {tem.map((item) => (
+              {has.map((item) => (
                 <li key={item}>+ {rotuloDoItem(item, t)}</li>
               ))}
             </ul>
@@ -116,7 +110,7 @@ export function AuditoriaDoSite({
           <div>
             <h5 className="text-muted-foreground">{t("What the website is missing")}</h5>
             <ul className="mt-1 space-y-0.5">
-              {falta.map((item) => (
+              {missing.map((item) => (
                 <li key={item}>− {rotuloDoItem(item, t)}</li>
               ))}
             </ul>
@@ -125,21 +119,21 @@ export function AuditoriaDoSite({
       )}
       <div className="text-xs leading-relaxed">
         <h4 className="font-medium">{t("Outreach strategy")}</h4>
-        <p className="mt-1">{estrategia.cenario}</p>
-        <p className="mt-1 text-muted-foreground">{estrategia.angulo}</p>
-        {estrategia.complementar && <p className="mt-1">{estrategia.complementar}</p>}
-        {estrategia.ganchos.length > 0 && (
+        <p className="mt-1">{strategy.cenario}</p>
+        <p className="mt-1 text-muted-foreground">{strategy.angulo}</p>
+        {strategy.complementar && <p className="mt-1">{strategy.complementar}</p>}
+        {strategy.ganchos.length > 0 && (
           <ul className="mt-1 list-disc space-y-1 pl-4">
-            {estrategia.ganchos.map((gancho, i) => (
-              <li key={i}>{gancho}</li>
+            {strategy.ganchos.map((hook, i) => (
+              <li key={i}>{hook}</li>
             ))}
           </ul>
         )}
-        {estrategia.objecoes.length > 0 && (
+        {strategy.objecoes.length > 0 && (
           <div className="mt-2">
             <h5 className="text-muted-foreground">{t("Objections and answers")}</h5>
             <ul className="mt-1 space-y-2">
-              {estrategia.objecoes.map((o) => (
+              {strategy.objecoes.map((o) => (
                 <li key={o.objecao}>
                   <span className="font-medium">“{o.objecao}”</span>
                   <br />
@@ -149,10 +143,10 @@ export function AuditoriaDoSite({
             </ul>
           </div>
         )}
-        {estrategia.proximoPasso && (
+        {strategy.proximoPasso && (
           <p className="mt-2">
             <span className="font-medium">{t("Next step")}: </span>
-            {estrategia.proximoPasso}
+            {strategy.proximoPasso}
           </p>
         )}
       </div>

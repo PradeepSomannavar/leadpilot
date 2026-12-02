@@ -2,24 +2,24 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { ORG, AUTOMATICO } = vi.hoisted(() => ({
+const { ORG, AUTOMATICO: AUTOMATIC } = vi.hoisted(() => ({
   ORG: "00000000-0000-4000-8000-0000000000aa",
   AUTOMATICO: "/api/v1/ai/automatico-ativo",
 }));
 
-const chamadas = vi.hoisted(
+const calls = vi.hoisted(
   () =>
     [] as {
       url: string;
-      resolver: (resposta: unknown) => void;
-      recusar: (erro: unknown) => void;
+      resolver: (answer: unknown) => void;
+      recusar: (error: unknown) => void;
     }[],
 );
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (url: string) =>
-      new Promise((resolver, recusar) => {
-        chamadas.push({ url, resolver, recusar });
+      new Promise((resolve, refuse) => {
+        calls.push({ url, resolver: resolve, recusar: refuse });
       }),
   },
 }));
@@ -75,29 +75,29 @@ vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ JanelaFechadaAviso: ()
 
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 
-/** As buscas da LISTA — o que este teste conta. */
-function listas() {
-  return chamadas.filter((c) => c.url.startsWith("/api/v1/conversations?"));
+
+function lists() {
+  return calls.filter((c) => c.url.startsWith("/api/v1/conversations?"));
 }
 
-function unicaLista() {
-  const buscas = listas();
-  expect(buscas).toHaveLength(1);
-  const [primeira] = buscas;
-  if (!primeira) throw new Error("nenhum GET da lista");
-  return primeira;
+function singleList() {
+  const searches = lists();
+  expect(searches).toHaveLength(1);
+  const [first] = searches;
+  if (!first) throw new Error("nenhum GET da lista");
+  return first;
 }
 
-function busca(url: string) {
-  const chamada = chamadas.find((c) => c.url === url);
-  if (!chamada) {
-    throw new Error(`nenhum GET para ${url} — pedidos: ${chamadas.map((c) => c.url).join(", ")}`);
+function search(url: string) {
+  const call = calls.find((c) => c.url === url);
+  if (!call) {
+    throw new Error(`nenhum GET para ${url} — pedidos: ${calls.map((c) => c.url).join(", ")}`);
   }
-  return chamada;
+  return call;
 }
 
-/** O `comando` que a URL pediu — `null` quando não há filtro de comando. */
-function comando(url: string) {
+
+function command(url: string) {
   return new URLSearchParams(url.split("?")[1] ?? "").get("comando");
 }
 
@@ -105,20 +105,20 @@ function esqueletos(): number {
   return document.querySelectorAll("[data-esqueleto]").length;
 }
 
-async function entregar(url: string, resposta: unknown) {
+async function deliver(url: string, answer: unknown) {
   await act(async () => {
-    busca(url).resolver(resposta);
+    search(url).resolver(answer);
   });
 }
 
-/** Deixa o próximo ciclo do react-query rodar — é onde o 2º GET apareceria. */
+
 async function assentar() {
   await act(async () => {
     await new Promise((r) => setTimeout(r, 60));
   });
 }
 
-function montar() {
+function build() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -128,60 +128,60 @@ function montar() {
 }
 
 beforeEach(() => {
-  chamadas.length = 0;
+  calls.length = 0;
   window.history.replaceState(null, "", "/app/inbox");
 });
 afterEach(() => cleanup());
 
-describe("a lista do inbox consulta UMA vez quando o filtro efetivo muda (#2365)", () => {
-  it("⭐ org SEM automático: a Fila espera o fato da org e busca uma vez só", async () => {
-    montar();
+describe("the inbox list consults ONCE when the effective filter changes (#2365)", () => {
+  it("⭐ automatic SEM org: the Queue waits for the org fact and searches only once", async () => {
+    build();
 
-    // A pergunta org-wide sai primeiro — e é ELA que decide o filtro da Fila.
-    await waitFor(() => expect(chamadas.some((c) => c.url === AUTOMATICO)).toBe(true));
-    // ANTES do conserto, aqui já havia UM GET da lista (chave `aguardando`) — o
-    // que a resposta do automático descartava. É este o dado jogado no lixo.
-    expect(listas(), "a Fila consultou antes de saber se a org tem automático").toHaveLength(0);
-    // E a espera não mente sobre o estado: esqueleto, nunca "caixa vazia".
+
+    await waitFor(() => expect(calls.some((c) => c.url === AUTOMATIC)).toBe(true));
+
+
+    expect(lists(), "a Fila consultou antes de saber se a org tem automático").toHaveLength(0);
+
     expect(esqueletos()).toBeGreaterThan(0);
     expect(screen.queryByText(/Sem conversas por aqui/)).not.toBeInTheDocument();
 
-    await entregar(AUTOMATICO, { data: { ativo: false } });
+    await deliver(AUTOMATIC, { data: { ativo: false } });
 
-    // UMA requisição, com o filtro DEFINITIVO da Fila de uma org sem automático.
-    await waitFor(() => expect(listas()).toHaveLength(1));
-    // `ninguem` entrou na #4012: o banco passou a dizer que a conversa sem dono
-    // não tem robô por trás, e ela espera gente em qualquer organização.
-    expect(comando(unicaLista().url)).toBe("aguardando,ninguem,automatico");
 
-    // E nenhuma segunda chave depois: nada de GET em série.
+    await waitFor(() => expect(lists()).toHaveLength(1));
+
+
+    expect(command(singleList().url)).toBe("aguardando,ninguem,automatico");
+
+
     await assentar();
-    expect(listas(), "segundo GET em série depois da resposta do automático").toHaveLength(1);
+    expect(lists(), "segundo GET em série depois da resposta do automático").toHaveLength(1);
   });
 
-  it("aba que NÃO depende do fato (Todas) segue consultando na hora — o gate é da Fila", async () => {
+  it("tab that DOES NOT depend on the fact (All) continue consulting at the time — the gate belongs to Fila", async () => {
     window.history.replaceState(null, "", "/app/inbox?filter=all");
-    montar();
+    build();
 
-    await waitFor(() => expect(listas()).toHaveLength(1));
-    expect(comando(unicaLista().url)).toBeNull();
+    await waitFor(() => expect(lists()).toHaveLength(1));
+    expect(command(singleList().url)).toBeNull();
 
-    // O fato org-wide foi pedido — o cabeçalho e a lista o leem para o rótulo —
-    // mas não segura a lista de uma aba que não o usa.
+
+
     await assentar();
-    expect(listas()).toHaveLength(1);
+    expect(lists()).toHaveLength(1);
   });
 
-  it("org COM automático: a Fila pede `aguardando` e `ninguem` — uma busca, filtro igual", async () => {
-    montar();
-    await waitFor(() => expect(chamadas.some((c) => c.url === AUTOMATICO)).toBe(true));
+  it("org Automatic COM: Queue requests `aguardando` and `ninguem` — one search, equal filter", async () => {
+    build();
+    await waitFor(() => expect(calls.some((c) => c.url === AUTOMATIC)).toBe(true));
 
-    await entregar(AUTOMATICO, { data: { ativo: true } });
+    await deliver(AUTOMATIC, { data: { ativo: true } });
 
-    await waitFor(() => expect(listas()).toHaveLength(1));
-    expect(comando(unicaLista().url)).toBe("aguardando,ninguem");
+    await waitFor(() => expect(lists()).toHaveLength(1));
+    expect(command(singleList().url)).toBe("aguardando,ninguem");
 
     await assentar();
-    expect(listas()).toHaveLength(1);
+    expect(lists()).toHaveLength(1);
   });
 });

@@ -1,13 +1,13 @@
-# Receita "Conteúdo do WordPress" pela tela — instalação de teste (21/10/2026)
+# Recipe "Content from WordPress" on screen — test installation (10/21/2026)
 
-**Tipo:** HISTÓRICA (captura pela tela com Playwright, recortada na área da funcionalidade).
+**Type:** HISTORY (screenshot with Playwright, cropped in the functionality area).
 
-**Contra qual código:** imagem construída a partir do head `6b609f66a` desta branch (a R2 com a `main` da época mesclada), rodando numa VPS com o `baseline.sql` desse commit. Banco do outro lado: um WordPress de teste (MySQL 8) com ACF e JetEngine, dados fictícios — imóveis do ACF (tipo `imovel`), imóveis do JetEngine no modo padrão (tipo `imovel_jet`) e veículos do ACF (tipo `veiculo`), cada um com taxonomias de verdade (bairro/cidade hierárquicos, tipo, finalidade, marca, combustível).
+**Against which code:** image built from the head `6b609f66a` of this branch (the R2 with the `main` of the merged season), running on a VPS with the `baseline.sql` of this commit. Bank on the other side: a test WordPress (MySQL 8) with ACF and JetEngine, fictitious data — ACF properties (type `imovel`), JetEngine properties in standard mode (type `imovel_jet`) and ACF vehicles (type `veiculo`), each with real taxonomies (hierarchical neighborhood/city, type, purpose, brand, fuel).
 
-| Arquivo | O que prova |
+| Archive | What proves |
 |---|---|
-| `01-previa-imoveis-acf.png` | Modelo "Imóveis" aplicado com um clique; a prévia traz 5 imóveis do ACF com bairro, cidade, tipo e finalidade vindos das CATEGORIAS do WordPress. |
-| `02-previa-imoveis-jetengine.png` | A mesma receita lê o JetEngine (modo padrão): só o tipo de post e os nomes das categorias trocados na tela. Os imóveis marcados como vendidos ficam de fora. |
-| `03-previa-veiculos-montada-a-mao.png` | Outro nicho, montado à mão (Em branco): 4 veículos — exatamente os publicados e disponíveis no banco; o rascunho e o vendido não aparecem. |
+| `01-previa-imoveis-acf.png` | "Real Estate" model applied with one click; the preview features 5 ACF properties with neighborhood, city, type and purpose from the WordPress CATEGORIES. |
+| `02-previa-imoveis-jetengine.png` | The same recipe reads JetEngine (standard mode): just the post type and category names changed on the screen. Properties marked as sold are left out. |
+| `03-previa-veiculos-montada-a-mao.png` | Another niche, assembled by hand (Blank): 4 vehicles — exactly those published and available at the bank; the draft and the sold do not appear. |
 
-**Não medido pela tela:** o agente consultando a receita numa conversa (a ferramenta usa a mesma montagem da prévia, coberta pelo teste contra MySQL 8 de `tests/mysql/receita-wordpress-conteudo.test.ts`).
+**Not measured by the screen:** the agent consulting the recipe in a conversation (the tool uses the same assembly as the preview, covered by the test against MySQL 8 by `tests/mysql/receita-wordpress-conteudo.test.ts`).

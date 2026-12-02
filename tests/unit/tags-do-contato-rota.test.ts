@@ -10,11 +10,11 @@ const logError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/logger", () => ({ logger: { error: logError, info: vi.fn(), warn: vi.fn(), debug: vi.fn() } }));
 
 const ORG = "org-1";
-type Linha = Record<string, unknown>;
-function bancoFalso(linhas: Linha[], erro: { message: string } | null = null) {
+type Row = Record<string, unknown>;
+function databaseFalse(rowsLocal: Row[], error: { message: string } | null = null) {
   const from = () => {
-    let rows = [...linhas];
-    let limite = Infinity;
+    let rows = [...rowsLocal];
+    let limit = Infinity;
     const chain = {
       select: () => chain,
       eq: (col: string, val: unknown) => ((rows = rows.filter((l) => l[col] === val)), chain),
@@ -28,21 +28,21 @@ function bancoFalso(linhas: Linha[], erro: { message: string } | null = null) {
         );
         return chain;
       },
-      limit: (n: number) => ((limite = n), chain),
-      then: (res: (v: unknown) => unknown) =>
-        Promise.resolve({ data: erro ? null : rows.slice(0, limite), error: erro }).then(res),
+      limit: (n: number) => ((limit = n), chain),
+      then: (response: (v: unknown) => unknown) =>
+        Promise.resolve({ data: error ? null : rows.slice(0, limit), error: error }).then(response),
     };
     return chain;
   };
   return { from } as never;
 }
 
-async function chamaRota() {
+async function callsRoute() {
   const { GET } = await import("@/app/api/v1/contact-tags/route");
-  const res = await GET(new NextRequest("http://x/api/v1/contact-tags"));
+  const response = await GET(new NextRequest("http://x/api/v1/contact-tags"));
   return {
-    status: res.status,
-    body: (await res.json()) as { data?: string[]; error?: { message: string } },
+    status: response.status,
+    body: (await response.json()) as { data?: string[]; error?: { message: string } },
   };
 }
 
@@ -52,67 +52,67 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/contact-tags", () => {
-  it("devolve as tags em uso nos contatos da organização, sem repetir e em ordem", async () => {
-    vi.mocked(createClient).mockResolvedValue(bancoFalso([
+  it("returns the tags in use in the organization's contacts, without repeating and in order", async () => {
+    vi.mocked(createClient).mockResolvedValue(databaseFalse([
       { organization_id: ORG, tags: ["vip", "google"] },
       { organization_id: ORG, tags: ["google"] },
       { organization_id: ORG, tags: [] },
       { organization_id: "org-2", tags: ["segredo-de-outra-org"] },
     ]));
 
-    const { status, body } = await chamaRota();
+    const { status, body } = await callsRoute();
 
     expect(status).toBe(200);
     expect(body.data).toEqual(["google", "vip"]);
   });
 
-  it("as mais usadas vêm primeiro, não as primeiras do alfabeto", async () => {
-    vi.mocked(createClient).mockResolvedValue(bancoFalso([
+  it("the most used come first, not the first in the alphabet", async () => {
+    vi.mocked(createClient).mockResolvedValue(databaseFalse([
       { organization_id: ORG, tags: ["abelha"] },
       { organization_id: ORG, tags: ["zebra"] },
       { organization_id: ORG, tags: ["zebra"] },
       { organization_id: ORG, tags: ["zebra"] },
     ]));
 
-    const { status, body } = await chamaRota();
+    const { status, body } = await callsRoute();
 
     expect(status).toBe(200);
     expect(body.data).toEqual(["zebra", "abelha"]);
   });
 
-  it("normaliza como o editor grava: 'VIP', 'vip ' e 'vip' são UMA tag", async () => {
-    vi.mocked(createClient).mockResolvedValue(bancoFalso([
+  it("normalizes how the editor writes: 'VIP', 'vip' and 'vip' are ONE tag", async () => {
+    vi.mocked(createClient).mockResolvedValue(databaseFalse([
       { organization_id: ORG, tags: ["VIP"] },
       { organization_id: ORG, tags: ["vip "] },
       { organization_id: ORG, tags: ["vip"] },
     ]));
 
-    const { status, body } = await chamaRota();
+    const { status, body } = await callsRoute();
 
     expect(status).toBe(200);
     expect(body.data).toEqual(["vip"]);
   });
 
-  it("lê os contatos mais recentes e para no teto: a tag antiga não entra", async () => {
-    const antigo = { organization_id: ORG, tags: ["antiga"], updated_at: "2020-01-01T00:00:00.000Z" };
+  it("reads the most recent contacts and stops at the ceiling: the old tag does not fit", async () => {
+    const old = { organization_id: ORG, tags: ["antiga"], updated_at: "2020-01-01T00:00:00.000Z" };
     const recentes = Array.from({ length: 1000 }, () => ({
       organization_id: ORG, tags: ["recente"], updated_at: "2026-09-15T12:00:00.000Z",
     }));
-    vi.mocked(createClient).mockResolvedValue(bancoFalso([antigo, ...recentes]));
+    vi.mocked(createClient).mockResolvedValue(databaseFalse([old, ...recentes]));
 
-    const { status, body } = await chamaRota();
+    const { status, body } = await callsRoute();
 
     expect(status).toBe(200);
     expect(body.data).toEqual(["recente"]);
   });
 
-  it("devolve no máximo 200 tags, as primeiras em ordem", async () => {
-    const muitas = Array.from({ length: 250 }, (_, i) => `tag-${String(i).padStart(3, "0")}`);
-    vi.mocked(createClient).mockResolvedValue(bancoFalso([
-      { organization_id: ORG, tags: muitas, updated_at: "2026-09-15T12:00:00.000Z" },
+  it("returns a maximum of 200 tags, first in order", async () => {
+    const many = Array.from({ length: 250 }, (_, i) => `tag-${String(i).padStart(3, "0")}`);
+    vi.mocked(createClient).mockResolvedValue(databaseFalse([
+      { organization_id: ORG, tags: many, updated_at: "2026-09-15T12:00:00.000Z" },
     ]));
 
-    const { status, body } = await chamaRota();
+    const { status, body } = await callsRoute();
 
     expect(status).toBe(200);
     expect(body.data).toHaveLength(200);
@@ -120,18 +120,18 @@ describe("GET /api/v1/contact-tags", () => {
     expect(body.data).not.toContain("tag-200");
   });
 
-  it("falha na leitura vira erro, não lista vazia", async () => {
-    vi.mocked(createClient).mockResolvedValue(bancoFalso([], { message: "boom" }));
+  it("failure to read becomes an error, not an empty list", async () => {
+    vi.mocked(createClient).mockResolvedValue(databaseFalse([], { message: "boom" }));
 
-    const { status } = await chamaRota();
+    const { status } = await callsRoute();
 
     expect(status).toBe(500);
   });
 
-  it("o cliente recebe a frase do produto e o log recebe a causa", async () => {
-    vi.mocked(createClient).mockResolvedValue(bancoFalso([], { message: "permission denied for table contacts" }));
+  it("the customer receives the product phrase and the log receives the cause", async () => {
+    vi.mocked(createClient).mockResolvedValue(databaseFalse([], { message: "permission denied for table contacts" }));
 
-    const { body } = await chamaRota();
+    const { body } = await callsRoute();
 
     expect(body.error?.message).toBe("We couldn't load the tags.");
     expect(JSON.stringify(body)).not.toContain("permission denied");

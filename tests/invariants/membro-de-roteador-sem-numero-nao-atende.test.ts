@@ -14,14 +14,14 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
-/** Especialista com UM rascunho sem número, numa empresa que já tem um agente no ar no canal. */
-async function especialistaSemNumero(org: string) {
-  const modelo = (
+
+async function specialistWithoutNumber(org: string) {
+  const template = (
     await pool.query(
       "select model_id from ai_models where provider='anthropic' and deprecated_at is null order by model_id limit 1",
     )
   ).rows[0]?.model_id as string | undefined;
-  expect(modelo, "catálogo `ai_models` sem modelo anthropic vivo no baseline").toBeTruthy();
+  expect(template, "catálogo `ai_models` sem modelo anthropic vivo no baseline").toBeTruthy();
 
   const agent = randomUUID();
   const version = randomUUID();
@@ -33,59 +33,59 @@ async function especialistaSemNumero(org: string) {
     `insert into ai_agent_versions
        (id,organization_id,agent_id,version_number,system_prompt,provider,model,channel_session_id,status)
      values ($1,$2,$3,1,'Especialista.','anthropic',$4,null,'draft')`,
-    [version, org, agent, modelo],
+    [version, org, agent, template],
   );
   return { agent, version };
 }
 
-async function membro(org: string, router: string, agent: string) {
+async function member(org: string, router: string, agent: string) {
   await pool.query(
     "insert into ai_router_members(organization_id,router_id,agent_id,intent_name,intent_description) values($1,$2,$3,$4,'Intenção')",
     [org, router, agent, `intencao-${randomUUID()}`],
   );
 }
 
-it("publicado com o roteador inativo, o especialista não é escolhido pelo número — quem atende segue sendo o agente do canal", async () => {
+it("published with the router inactive, the specialist is not chosen by number — whoever answers remains the channel agent", async () => {
   const f = await replyFixture(pool);
   await pool.query("update channel_sessions set status='WORKING' where id=$1", [f.channel]);
-  const esp = await especialistaSemNumero(f.org);
+  const esp = await specialistWithoutNumber(f.org);
   const router = randomUUID();
   await pool.query(
     "insert into ai_routers(id,organization_id,name,channel_session_id,is_active) values($1,$2,$3,$4,false)",
     [router, f.org, `Roteador ${router}`, f.channel],
   );
-  await membro(f.org, router, esp.agent);
+  await member(f.org, router, esp.agent);
 
-  const publicada = (
+  const published = (
     await pool.query("select * from fn_publish_ai_agent_version($1,$2,$3,true)", [
       f.org,
       esp.agent,
       esp.version,
     ])
   ).rows[0];
-  // Controle positivo: sem a publicação, o caso abaixo seria verde por vacuidade.
-  expect(publicada.version_id).toBe(esp.version);
 
-  const doNumero = await loadPublishedAgentConfig(pool, f.org, f.channel);
-  expect(doNumero?.agentId).toBe(f.agent);
+  expect(published.version_id).toBe(esp.version);
+
+  const ofNumber = await loadPublishedAgentConfig(pool, f.org, f.channel);
+  expect(ofNumber?.agentId).toBe(f.agent);
   expect(await loadActiveRouter(pool, f.org, f.channel)).toBeNull();
 
-  // Sem o agente do canal, a seleção por número devolve NADA — nunca o especialista.
+
   await pool.query("update ai_agents set archived_at=now() where id=$1", [f.agent]);
   expect(await loadPublishedAgentConfig(pool, f.org, f.channel)).toBeNull();
 });
 
-it("membro da empresa A apontando para roteador da empresa B sobre um canal de A NÃO publica", async () => {
+it("member of company A pointing to company B's router on a channel A does not publish", async () => {
   const a = await replyFixture(pool);
   const b = await replyFixture(pool);
   await pool.query("update channel_sessions set status='WORKING' where id=$1", [a.channel]);
-  const esp = await especialistaSemNumero(a.org);
-  const routerDeB = randomUUID();
+  const esp = await specialistWithoutNumber(a.org);
+  const routerOfB = randomUUID();
   await pool.query(
     "insert into ai_routers(id,organization_id,name,channel_session_id,is_active) values($1,$2,$3,$4,false)",
-    [routerDeB, b.org, `Roteador ${routerDeB}`, a.channel],
+    [routerOfB, b.org, `Roteador ${routerOfB}`, a.channel],
   );
-  await membro(a.org, routerDeB, esp.agent);
+  await member(a.org, routerOfB, esp.agent);
 
   await expect(
     pool.query("select * from fn_publish_ai_agent_version($1,$2,$3,true)", [
@@ -94,26 +94,26 @@ it("membro da empresa A apontando para roteador da empresa B sobre um canal de A
       esp.version,
     ]),
   ).rejects.toThrow("channel_session_not_found");
-  const depois = (
+  const after = (
     await pool.query(
       "select a.published_version_id, v.status from ai_agents a join ai_agent_versions v on v.id=$2 where a.id=$1",
       [esp.agent, esp.version],
     )
   ).rows[0];
-  expect(depois).toMatchObject({ published_version_id: null, status: "draft" });
+  expect(after).toMatchObject({ published_version_id: null, status: "draft" });
 });
 
-it("membro da empresa A apontando para roteador da empresa B com canal WORKING de B NÃO publica", async () => {
+it("member of company A pointing to company B's router with B's WORKING channel DOES NOT publish", async () => {
   const a = await replyFixture(pool);
   const b = await replyFixture(pool);
   await pool.query("update channel_sessions set status='WORKING' where id=$1", [b.channel]);
-  const esp = await especialistaSemNumero(a.org);
-  const routerDeB = randomUUID();
+  const esp = await specialistWithoutNumber(a.org);
+  const routerOfB = randomUUID();
   await pool.query(
     "insert into ai_routers(id,organization_id,name,channel_session_id,is_active) values($1,$2,$3,$4,false)",
-    [routerDeB, b.org, `Roteador ${routerDeB}`, b.channel],
+    [routerOfB, b.org, `Roteador ${routerOfB}`, b.channel],
   );
-  await membro(a.org, routerDeB, esp.agent);
+  await member(a.org, routerOfB, esp.agent);
 
   await expect(
     pool.query("select * from fn_publish_ai_agent_version($1,$2,$3,true)", [

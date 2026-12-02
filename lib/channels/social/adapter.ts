@@ -16,8 +16,6 @@ export const socialAdapter: ChannelAdapter = {
   // Recipient routing is exclusively the stored providerConversationId, never a phone.
   resolveRecipient: (input) => (input.isGroup ? null : "provider-thread"),
   templates: undefined,
-  // A ponte de conversão do espalhamento acima é de WhatsApp
-  // (`/v1/whatsapp/conversions`).
   reportConversion: undefined,
   async checkHealth(input) {
     const db = createAdminClient();

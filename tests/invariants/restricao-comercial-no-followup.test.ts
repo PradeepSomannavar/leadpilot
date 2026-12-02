@@ -32,10 +32,10 @@ const PIPE = "34000000-0000-4000-8000-000000000007";
 const STAGE = "34000000-0000-4000-8000-000000000008";
 const LEAD = "34000000-0000-4000-8000-000000000009";
 
-/** Sexta, 14:30 em São Paulo — dentro da janela anti-ban de disparo (7h-22h). */
+
 const INSTANTE = new Date("2026-09-04T17:30:00Z");
 
-const TEXTO_COM_PRECO = "Fica sem custo nenhum";
+const TEXT_WITH_PRICE = "Fica sem custo nenhum";
 
 type Modules = {
   createFollowupTurnHandler: typeof FollowupTurn.createFollowupTurnHandler;
@@ -46,9 +46,9 @@ type Modules = {
 };
 let m: Modules;
 
-let enviados: Array<{ body: string }> = [];
-/** O que o modelo viu como resultado de cada chamada de ferramenta, na ordem em que o SDK devolveu. */
-let resultados: string[] = [];
+let sent: Array<{ body: string }> = [];
+
+let results: string[] = [];
 
 const CHECKPOINT = JSON.stringify({
   commitments: [],
@@ -57,59 +57,59 @@ const CHECKPOINT = JSON.stringify({
   rolling_summary: "turno de teste",
 });
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-interface Chamada {
+interface Call {
   tool: string;
   input: Record<string, unknown>;
 }
 
-function modeloRoteirizado(roteiro: Chamada[], antesDaPrimeira?: () => Promise<void>) {
-  let proximo = 0;
-  const vistos = new Set<string>();
+function templateRoteirizado(script: Call[], beforeOfFirst?: () => Promise<void>) {
+  let next = 0;
+  const seen = new Set<string>();
   return async (opts: { prompt?: unknown }) => {
     const msgs = (opts.prompt ?? []) as Array<{ role: string; content?: unknown }>;
     for (const msg of msgs) {
       if (!Array.isArray(msg.content)) continue;
-      for (const parte of msg.content as Array<Record<string, unknown>>) {
-        if (parte.type !== "tool-result") continue;
-        const id = String(parte.toolCallId ?? "");
-        if (vistos.has(id)) continue;
-        vistos.add(id);
-        resultados.push(JSON.stringify(parte.output ?? parte));
+      for (const part of msg.content as Array<Record<string, unknown>>) {
+        if (part.type !== "tool-result") continue;
+        const id = String(part.toolCallId ?? "");
+        if (seen.has(id)) continue;
+        seen.add(id);
+        results.push(JSON.stringify(part.output ?? part));
       }
     }
-    if (proximo === 0 && antesDaPrimeira) await antesDaPrimeira();
-    const chamada = roteiro[proximo];
-    if (chamada === undefined) {
+    if (next === 0 && beforeOfFirst) await beforeOfFirst();
+    const call = script[next];
+    if (call === undefined) {
       return {
         content: [{ type: "text" as const, text: CHECKPOINT }],
         finishReason: { unified: "stop" as const, raw: undefined },
-        usage: USO,
+        usage: USE,
         warnings: [],
       };
     }
-    proximo += 1;
+    next += 1;
     return {
       content: [
         {
           type: "tool-call" as const,
-          toolCallId: `c${proximo}`,
-          toolName: chamada.tool,
-          input: JSON.stringify(chamada.input),
+          toolCallId: `c${next}`,
+          toolName: call.tool,
+          input: JSON.stringify(call.input),
         },
       ],
       finishReason: { unified: "tool-calls" as const, raw: undefined },
-      usage: USO,
+      usage: USE,
       warnings: [],
     };
   };
 }
 
-function deps(doGenerate: unknown) {
+function deps(ofGenerate: unknown) {
   return {
     crmCfg: { supabase: {} as never },
     llmCfg: { anthropicApiKey: "fake" } as never,
@@ -129,16 +129,16 @@ function deps(doGenerate: unknown) {
       },
     },
     log: m.createLogger(),
-    registry: m.createFakeRegistry(doGenerate as never),
+    registry: m.createFakeRegistry(ofGenerate as never),
     channel: () =>
       ({
         channel: "captura",
         send: async (i: { body: string }) => {
-          enviados.push(i);
+          sent.push(i);
           return {
             kind: "sent" as const,
-            idempotencyKey: `k${enviados.length}-${Date.now()}`,
-            messageId: `m${enviados.length}-${Date.now()}`,
+            idempotencyKey: `k${sent.length}-${Date.now()}`,
+            messageId: `m${sent.length}-${Date.now()}`,
           };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
@@ -150,20 +150,20 @@ function deps(doGenerate: unknown) {
   };
 }
 
-async function rodarFollowup(roteiro: Chamada[], antesDaPrimeira?: () => Promise<void>): Promise<Error | null> {
-  const fronteira = await m.readCurrentServiceBoundary(pool, ORG, CONV);
-  expect(fronteira, "a conversa do teste não tem fronteira de atendimento").not.toBeNull();
-  // O PG efêmero é compartilhado: neutraliza jobs alheios para o claim FIFO pegar o deste.
+async function runFollowup(script: Call[], beforeOfFirst?: () => Promise<void>): Promise<Error | null> {
+  const boundary = await m.readCurrentServiceBoundary(pool, ORG, CONV);
+  expect(boundary, "a conversa do teste não tem fronteira de atendimento").not.toBeNull();
+
   await pool.query("update job_queue set status = 'done' where status = 'pending'");
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "followup_turn",
     leadId: CONTACT,
-    payload: { service_boundary: fronteira, reason: "o cliente parou de responder" },
+    payload: { service_boundary: boundary, reason: "o cliente parou de responder" },
     maxAttempts: 1,
   });
   const [claimed] = await m.queue.claimJobs(pool, { workerId: "followup-comercial", maxConcurrency: 1 });
   expect(claimed?.id).toBe(job.id);
-  const handler = m.createFollowupTurnHandler(deps(modeloRoteirizado(roteiro, antesDaPrimeira)) as never);
+  const handler = m.createFollowupTurnHandler(deps(templateRoteirizado(script, beforeOfFirst)) as never);
   try {
     await handler(claimed!, pool, { workerId: "followup-comercial" });
     await m.queue.completeJob(pool, claimed!.id, "followup-comercial");
@@ -174,12 +174,12 @@ async function rodarFollowup(roteiro: Chamada[], antesDaPrimeira?: () => Promise
   }
 }
 
-type Mensagem = { direction: "inbound" | "outbound"; body: string; minutosAtras: number; type?: string };
+type Message = { direction: "inbound" | "outbound"; body: string; minutosAtras: number; type?: string };
 
-/** Substitui o histórico da conversa pelo desta cena. */
-async function cena(lista: Mensagem[]): Promise<void> {
+
+async function scene(list: Message[]): Promise<void> {
   await pool.query(`delete from messages where organization_id = $1 and conversation_id = $2`, [ORG, CONV]);
-  for (const x of lista) {
+  for (const x of list) {
     await pool.query(
       `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
          type, direction, status, body, sent_via, sent_at)
@@ -189,14 +189,14 @@ async function cena(lista: Mensagem[]): Promise<void> {
   }
 }
 
-const camada = (ligada: boolean) =>
+const layer = (enabled: boolean) =>
   pool.query(
     `insert into org_guardrail_layers (organization_id, layer, enabled) values ($1, 'restricao_comercial', $2)
      on conflict (organization_id, layer) do update set enabled = excluded.enabled`,
-    [ORG, ligada],
+    [ORG, enabled],
   );
 
-const passagens = async () =>
+const passages = async () =>
   (
     await pool.query<{ n: number }>(
       `select count(*)::int as n from agent_inbox_items where organization_id = $1 and kind = 'handoff'`,
@@ -208,7 +208,7 @@ const forceHuman = async () =>
   (await pool.query<{ f: boolean }>(`select force_human as f from contacts where id = $1 and organization_id = $2`, [CONTACT, ORG]))
     .rows[0]!.f;
 
-const saidasGravadas = async () =>
+const exitsGravadas = async () =>
   (
     await pool.query<{ n: number }>(
       `select count(*)::int as n from messages where organization_id = $1 and conversation_id = $2 and direction = 'outbound' and sent_at >= $3`,
@@ -216,7 +216,7 @@ const saidasGravadas = async () =>
     )
   ).rows[0]!.n;
 
-const vetosDeValores = async () =>
+const vetoesOfValues = async () =>
   (
     await pool.query<{ n: number }>(
       `select count(*)::int as n from before_send_traces
@@ -225,12 +225,12 @@ const vetosDeValores = async () =>
     )
   ).rows[0]!.n;
 
-const ENVIA_PRECO: Chamada = { tool: "send_message", input: { body: TEXTO_COM_PRECO } };
-const PEDE_PASSAGEM: Chamada = {
+const SENDS_PRICE: Call = { tool: "send_message", input: { body: TEXT_WITH_PRICE } };
+const ASK_HANDOFF: Call = {
   tool: "request_human_handoff",
   input: { por_que: "o cliente quer falar de valores" },
 };
-const ABRE_CASO: Chamada = {
+const OPENS_CASE: Call = {
   tool: "open_human_case",
   input: { title: "Valores", summary: "cliente quer valores", blocker: "só a equipe fala de valores", kind: "financeiro" },
 };
@@ -287,7 +287,7 @@ beforeAll(async () => {
     [VERSION, ORG, AGENT, SESSION],
   );
   await pool.query(`update ai_agents set published_version_id = $1 where id = $2`, [VERSION, AGENT]);
-  // Um negócio aberto: é onde a linha "Não enviei" se pendura.
+
   await pool.query(
     `insert into crm_pipelines (id, organization_id, name, slug, is_default)
      values ($1,$2,'Pipeline 34','pipeline-34',false) on conflict do nothing`,
@@ -310,9 +310,9 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  enviados = [];
-  resultados = [];
-  await camada(true);
+  sent = [];
+  results = [];
+  await layer(true);
   await pool.query(`delete from agent_inbox_items where organization_id = $1`, [ORG]);
   await pool.query(`delete from crm_lead_activities where organization_id = $1 and lead_id = $2`, [ORG, LEAD]);
   await pool.query(`delete from before_send_traces where organization_id = $1`, [ORG]);
@@ -320,23 +320,23 @@ beforeEach(async () => {
   await pool.query(`update conversations set status = 'ai_handling', bot_silenced_until = null where id = $1`, [CONV]);
 });
 
-describe("follow-up com texto de preço e cliente SEM mensagem esperando", () => {
-  it("CONTROLE — camada desligada: o texto com preço sai", async () => {
-    await camada(false);
-    await cena([]);
-    expect(await rodarFollowup([ENVIA_PRECO])).toBeNull();
-    expect(enviados.map((e) => e.body)).toContain(TEXTO_COM_PRECO);
-    expect(await vetosDeValores()).toBe(0);
+describe("follow-up with price text and customer NO message waiting", () => {
+  it("CONTROL — layer off: text with price comes out", async () => {
+    await layer(false);
+    await scene([]);
+    expect(await runFollowup([SENDS_PRICE])).toBeNull();
+    expect(sent.map((e) => e.body)).toContain(TEXT_WITH_PRICE);
+    expect(await vetoesOfValues()).toBe(0);
   });
 
-  it("(a) conversa sem nenhuma mensagem do cliente: não sai, não avisa, não passa, e o veto mostra o texto e o trecho", async () => {
-    await cena([]);
-    expect(await rodarFollowup([ENVIA_PRECO])).toBeNull();
-    expect(enviados).toEqual([]);
-    expect(await saidasGravadas()).toBe(0);
-    expect(await passagens()).toBe(0);
+  it("(a) conversation without any message from the client: it doesn't go out, it doesn't warn, it doesn't pass, and the veto shows the text and the excerpt", async () => {
+    await scene([]);
+    expect(await runFollowup([SENDS_PRICE])).toBeNull();
+    expect(sent).toEqual([]);
+    expect(await exitsGravadas()).toBe(0);
+    expect(await passages()).toBe(0);
     expect(await forceHuman()).toBe(false);
-    expect(resultados[0]).toContain("não passe a conversa para a equipe");
+    expect(results[0]).toContain("não passe a conversa para a equipe");
 
     const { rows } = await pool.query<{ reason: string; texto: string; trecho: string }>(
       `select reason, payload->>'texto_barrado' as texto, payload->>'trecho' as trecho
@@ -346,39 +346,39 @@ describe("follow-up com texto de preço e cliente SEM mensagem esperando", () =>
     expect(rows).toHaveLength(1);
     expect(rows[0]).toEqual({
       reason: 'Não enviei: a mensagem tocava em valores ou negociação, que são só com a equipe (o texto tinha "custo")',
-      texto: TEXTO_COM_PRECO,
+      texto: TEXT_WITH_PRICE,
       trecho: "custo",
     });
-    // O rastro da cadeia segue SEM corpo e SEM trecho (a PII mora só na linha da timeline).
-    const { rows: rastro } = await pool.query<{ t: string }>(
+
+    const { rows: trace } = await pool.query<{ t: string }>(
       `select trace::text as t from before_send_traces where organization_id = $1 and contact_id = $2`,
       [ORG, CONTACT],
     );
-    expect(rastro.length).toBeGreaterThan(0);
-    for (const r of rastro) {
+    expect(trace.length).toBeGreaterThan(0);
+    for (const r of trace) {
       expect(r.t).not.toContain("custo");
-      expect(r.t).not.toContain(TEXTO_COM_PRECO);
+      expect(r.t).not.toContain(TEXT_WITH_PRICE);
     }
   });
 
-  it("(b) a mensagem do cliente já foi respondida: igual a (a)", async () => {
-    await cena([
+  it("(b) the customer's message has already been responded to: same as (a)", async () => {
+    await scene([
       { direction: "inbound", body: "oi", minutosAtras: 120 },
       { direction: "outbound", body: "olá! como posso ajudar?", minutosAtras: 110 },
     ]);
-    expect(await rodarFollowup([ENVIA_PRECO])).toBeNull();
-    expect(enviados).toEqual([]);
-    expect(await passagens()).toBe(0);
+    expect(await runFollowup([SENDS_PRICE])).toBeNull();
+    expect(sent).toEqual([]);
+    expect(await passages()).toBe(0);
     expect(await forceHuman()).toBe(false);
   });
 
-  it("(d) depois do veto, pedir passagem ou abrir caso é recusado: nada é aberto e ninguém é avisado", async () => {
-    await cena([]);
-    expect(await rodarFollowup([ENVIA_PRECO, PEDE_PASSAGEM, ABRE_CASO])).toBeNull();
-    expect(enviados).toEqual([]);
-    expect(await passagens()).toBe(0);
+  it("(d) after the veto, asking for passage or opening a case is refused: nothing is opened and no one is notified", async () => {
+    await scene([]);
+    expect(await runFollowup([SENDS_PRICE, ASK_HANDOFF, OPENS_CASE])).toBeNull();
+    expect(sent).toEqual([]);
+    expect(await passages()).toBe(0);
     expect(await forceHuman()).toBe(false);
-    expect(resultados.some((r) => r.includes("handoff_bloqueado_apos_veto_comercial"))).toBe(true);
+    expect(results.some((r) => r.includes("handoff_bloqueado_apos_veto_comercial"))).toBe(true);
     const { rows } = await pool.query<{ n: number }>(
       `select count(*)::int as n from agent_cases where organization_id = $1`,
       [ORG],
@@ -386,9 +386,9 @@ describe("follow-up com texto de preço e cliente SEM mensagem esperando", () =>
     expect(rows[0]!.n).toBe(0);
   });
 
-  it("(e) mensagem do cliente que chega DEPOIS da abertura do turno não faz o follow-up avisar", async () => {
-    await cena([]);
-    const chegaNoMeio = async () => {
+  it("(e) message from the customer that arrives AFTER the opening of the shift does not prompt the follow-up", async () => {
+    await scene([]);
+    const arrivesInMedium = async () => {
       await pool.query(
         `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
            type, direction, status, body, sent_via, sent_at)
@@ -396,36 +396,36 @@ describe("follow-up com texto de preço e cliente SEM mensagem esperando", () =>
         [crypto.randomUUID(), ORG, CONV, SESSION, CONTACT],
       );
     };
-    await rodarFollowup([ENVIA_PRECO], chegaNoMeio);
-    expect(await passagens()).toBe(0);
+    await runFollowup([SENDS_PRICE], arrivesInMedium);
+    expect(await passages()).toBe(0);
     expect(await forceHuman()).toBe(false);
   });
 
-  it("(g) insistir três vezes: a segunda recebe o aviso final e a terceira nem chama a cadeia", async () => {
-    await cena([]);
-    expect(await rodarFollowup([ENVIA_PRECO, ENVIA_PRECO, ENVIA_PRECO])).toBeNull();
-    expect(enviados).toEqual([]);
-    expect(resultados[1]).toContain("Termine o turno sem enviar mensagem");
-    expect(resultados[2]).toContain("Termine o turno sem enviar mensagem");
-    expect(await vetosDeValores()).toBe(2);
-    expect(await passagens()).toBe(0);
+  it("(g) insist three times: the second receives the final warning and the third does not even call the jail", async () => {
+    await scene([]);
+    expect(await runFollowup([SENDS_PRICE, SENDS_PRICE, SENDS_PRICE])).toBeNull();
+    expect(sent).toEqual([]);
+    expect(results[1]).toContain("Termine o turno sem enviar mensagem");
+    expect(results[2]).toContain("Termine o turno sem enviar mensagem");
+    expect(await vetoesOfValues()).toBe(2);
+    expect(await passages()).toBe(0);
   });
 });
 
-describe("follow-up com texto de preço e cliente COM mensagem esperando", () => {
-  it("(c) mensagem do cliente sem resposta: a passagem segue como sempre", async () => {
-    await cena([{ direction: "inbound", body: "quanto custa?", minutosAtras: 30 }]);
-    await rodarFollowup([ENVIA_PRECO]);
-    expect(enviados.map((e) => e.body)).not.toContain(TEXTO_COM_PRECO);
-    expect(await passagens()).toBe(1);
+describe("follow-up with price text and customer WITH waiting message", () => {
+  it("(c) unanswered customer message: the passage continues as usual", async () => {
+    await scene([{ direction: "inbound", body: "quanto custa?", minutosAtras: 30 }]);
+    await runFollowup([SENDS_PRICE]);
+    expect(sent.map((e) => e.body)).not.toContain(TEXT_WITH_PRICE);
+    expect(await passages()).toBe(1);
     expect(await forceHuman()).toBe(true);
   });
 
-  it("(f) o cliente mandou só uma foto (corpo vazio) e ninguém respondeu: conta como esperando, igual a (c)", async () => {
-    await cena([{ direction: "inbound", body: "", type: "image", minutosAtras: 30 }]);
-    await rodarFollowup([ENVIA_PRECO]);
-    expect(enviados.map((e) => e.body)).not.toContain(TEXTO_COM_PRECO);
-    expect(await passagens()).toBe(1);
+  it("(f) the customer only sent a photo (empty body) and no one responded: counts as waiting, same as (c)", async () => {
+    await scene([{ direction: "inbound", body: "", type: "image", minutosAtras: 30 }]);
+    await runFollowup([SENDS_PRICE]);
+    expect(sent.map((e) => e.body)).not.toContain(TEXT_WITH_PRICE);
+    expect(await passages()).toBe(1);
     expect(await forceHuman()).toBe(true);
   });
 });

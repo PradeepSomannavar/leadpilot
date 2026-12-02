@@ -1,248 +1,248 @@
-# Waves 1 e 2 — DevVivo · 2026-07-24
+# Waves 1 and 2 — DevVivo · 2026-07-24
 
-> Wave 1 (CORE 1 — a IA é dona do negócio) abaixo; **Wave 2 (o slot) no fim do arquivo.**
+> Wave 1 (CORE 1 — AI owns the business) below; **Wave 2 (the slot) at the end of the file.**
 
-# Wave 1 — CORE 1: a IA é dona do negócio · 2026-07-24 · implementação concluída
+# Wave 1 — CORE 1: AI owns the business · 2026-07-24 · implementation completed
 
-> Bloco do **@DevVivo** para o `HANDOFF-crm-vivo.md` (quem escreve o handoff oficial é o
-> orquestrador — §10). Prova visual oficial dos cenários 1-4: **@QAVivo**.
+> Block from **@DevVivo** to `HANDOFF-crm-vivo.md` (who writes the official handoff is the
+> orchestrator — §10). Official visual proof of scenarios 1-4: **@QAVivo**.
 
-## O que entrou
+## What came in
 
-**Schema (os 3 artefatos, obrigatórios juntos)**
-- `supabase/migrations/20260725000000_0070_crm_lead_owner_kind.sql` — `crm_leads.owner_kind ('user'|'ai')` + `owner_agent_id uuid references ai_agents(id) on delete set null`, no padrão da 0032: backfill **antes** da constraint, CHECK `crm_leads_owner_kind_coherence` em forma de implicação (drop+add, re-aplicável), índice parcial `idx_crm_leads_owner_agent`.
-- `supabase/baseline.sql` — apêndice idempotente `-- ---- crm_leads owner_kind/owner_agent_id (migration 0070) ----`.
-- `supabase/migrations/MANIFEST.md` — linha da 0070. Numeração conferida com `git ls-tree` em **todas** as branches (0068/0069 tomados por `feat/harness-*`).
-- `fn_emit_event_on_lead_change()` re-assentada (`create or replace`, corpo da 0043 + ramo do agente): `lead.assigned` passa a disparar quando `owner_agent_id` muda, com `from_agent_id`/`to_agent_id`/`owner_kind`.
+**Schema (the 3 artifacts, required together)**
+- `supabase/migrations/20260725000000_0070_crm_lead_owner_kind.sql` — `crm_leads.owner_kind ('user'|'ai')` + `owner_agent_id uuid references ai_agents(id) on delete set null`, in the 0032 pattern: backfill **before** the constraint, CHECK `crm_leads_owner_kind_coherence` in the form of an implication (drop+add, re-applicable), partial index `idx_crm_leads_owner_agent`.
+- `supabase/baseline.sql` — idempotent appendage `-- ---- crm_leads owner_kind/owner_agent_id (migration 0070) ----`.
+- `supabase/migrations/MANIFEST.md` — line of 0070. Numbering checked with `git ls-tree` in **all** branches (0068/0069 taken by `feat/harness-*`).
+- `fn_emit_event_on_lead_change()` re-seated (`create or replace`, 0043 body + agent branch): `lead.assigned` starts firing when `owner_agent_id` changes, with `from_agent_id`/`to_agent_id`/`owner_kind`.
 
-**Código**
-- `lib/types/leads.ts` — `OwnerKind` + `owner_kind`/`owner_agent_id` no `Lead`.
-- `lib/database.types.ts` — colunas em Row/Insert/Update + FK `crm_leads_owner_agent_id_fkey → ai_agents`.
-- `lib/schemas/leads.ts` — `owner_agent_id` no `updateLeadSchema`. **`owner_kind` não é aceito do cliente.**
-- `app/api/v1/leads/_handler.ts` — `updateLeadHandler` deriva `owner_kind`, zera o outro dono (exclusividade), 422 se vierem os dois, e valida que o agente é **da mesma org** (a FK garante existência, não tenancy).
-- `app/api/v1/ai/agents/assignable/route.ts` *(nova)* — agentes atribuíveis, role `agent`+, RLS-scoped. Devolve `is_active` e a **versão publicada resolvida na leitura**.
-- `hooks/kanban/useAssignableAgents.ts` *(nova)*.
-- `lib/kanban/owner.ts` + `owner.test.ts` *(novas)* — `resolveLeadOwner()`, função pura e única de "quem é o dono".
-- `components/kanban/OwnerBadge.tsx` + teste — agente = círculo vazado com anel, iniciais em mono, **mesmo 24px e mesmo peso** do humano; rótulo/tooltip `Nome · vN`.
-- `KanbanCard` / `StageColumn` / `KanbanBoard` — passam o dono resolvido.
-- `KanbanCardActions` — transferir humano↔agente; submenu só para quem pode escrever (`usePermission("pipeline.move_card")`).
-- `lib/kanban/filters.ts` + `FilterBar` — `LeadFilters.ownerUserId` → `owner`, aceitando `agent:<uuid>`; agentes na **mesma** lista dos humanos; "Sem responsável" agora exige ausência dos **dois** donos.
+**Code**
+- `lib/types/leads.ts` — `OwnerKind` + `owner_kind`/`owner_agent_id` at `Lead`.
+- `lib/database.types.ts` — columns in Row/Insert/Update + FK `crm_leads_owner_agent_id_fkey → ai_agents`.
+- `lib/schemas/leads.ts` — `owner_agent_id` at `updateLeadSchema`. **`owner_kind` is not accepted from the client.**
+- `app/api/v1/leads/_handler.ts` — `updateLeadHandler` derives `owner_kind`, resets the other owner (exclusivity), 422 if both come, and validates that the agent is **from the same org** (FK guarantees existence, not tenancy).
+- `app/api/v1/ai/agents/assignable/route.ts` *(new)* — assignable agents, role `agent`+, RLS-scoped. Returns `is_active` and the **read-resolved published version**.
+- `hooks/kanban/useAssignableAgents.ts` *(new)*.
+- `lib/kanban/owner.ts` + `owner.test.ts` *(new)* — `resolveLeadOwner()`, pure and unique function of "who owns it".
+- `components/kanban/OwnerBadge.tsx` + test — agent = hollow circle with ring, initials in mono, **same 24px and same weight** as the human; label/tooltip `Nome · vN`.
+- `KanbanCard` / `StageColumn` / `KanbanBoard` — pass the resolved owner.
+- `KanbanCardActions` — transfer human↔agent; submenu only for those who can write (`usePermission("pipeline.move_card")`).
+- `lib/kanban/filters.ts` + `FilterBar` — `LeadFilters.ownerUserId` → `owner`, accepting `agent:<uuid>`; agents on the **same** list as humans; "No guardian" now requires absence of **both** owners.
 
-## Checklist sistema-vivo (as 7 respostas)
+## Living System Checklist (the 7 answers)
 
-1. **Quem me alimenta:** `PATCH /api/v1/leads/[id]` (cookie de sessão; org do JWT, nunca do body) e, nas próximas waves, o próprio agente ao assumir o negócio. O nome/versão do dono vem de `ai_agents`/`ai_agent_versions` por join na leitura.
-2. **Quem eu alimento:** `event_log` (`lead.assigned` com `to_agent_id`), o board (`GET /api/v1/pipelines/[id]/board`), o filtro de responsável e o índice parcial que serve às métricas por agente. Wave 3 pendura a timeline nesse mesmo evento.
-3. **Log que emito:** `event_log` via trigger + `api_audit_log` via `audit({action:"lead.updated"})` com `fields`.
-4. **Onde apareço na tela:** no card (avatar + nome + tooltip `Nome · vN`), no seletor "Responsável" e no menu de transferência. Provado em screenshot.
-5. **Anti-morte:** o dono agente é o que permite a Wave 5 cobrar próxima ação de um negócio que nenhum humano está olhando — hoje, um lead de bot fica sem dono e ninguém é cobrado. Nesta wave o mecanismo ainda é o do humano (o lead nunca fica sem `owner_kind` coerente; a constraint impede estado ambíguo).
-6. **Continuidade IA↔humano:** transferir agente→humano e humano→agente pelo mesmo menu, com o evento `lead.assigned` carregando **de quem para quem** — o próximo dono sabe que houve troca. O resumo contextual (o que o agente já sabia) entra na Wave 3, quando a timeline existir.
-7. **Mapa vivo:** *não aplicável nesta base* — `docs/architecture/` nesta branch tem só `agent-turn.workflow.json`/`.html`; o mapa do sistema (`deskcomm-system.architecture.json`) **não existe em `origin/main`**, é arquivo ainda não commitado da branch `feat/operacao-visivel`. Não há o que re-renderizar aqui. Quando os dois se encontrarem, as peças a acrescentar estão listadas abaixo.
+1. **Who feeds me:** `PATCH /api/v1/leads/[id]` (session cookie; JWT org, never body) and, in the next waves, the agent himself when taking over the business. The owner name/version comes from `ai_agents`/`ai_agent_versions` by join on read.
+2. **Who do I feed:** `event_log` (`lead.assigned` with `to_agent_id`), the board (`GET /api/v1/pipelines/[id]/board`), the responsible filter and the partial index that serves the metrics per agent. Wave 3 hangs the timeline on that same event.
+3. **Log that I emit:** `event_log` via trigger + `api_audit_log` via `audit({action:"lead.updated"})` with `fields`.
+4. **Where I appear on the screen:** on the card (avatar + name + tooltip `Nome · vN`), in the "Responsible" selector and in the transfer menu. Proven in screenshot.
+5. **Anti-death:** the agent owner is what allows Wave 5 to charge the next action of a business that no human is looking at — today, a bot lead is left without an owner and no one is charged. In this wave the mechanism is still that of the human (the lead is never without a coherent `owner_kind`; the constraint prevents an ambiguous state).
+6. **Continuity AI↔human:** transfer agent→human and human→agent through the same menu, with the event `lead.assigned` loading **from who to who** — the next owner knows that there was an exchange. The contextual summary (what the agent already knew) enters in Wave 3, when the timeline exists.
+7. **Live map:** *not applicable in this base* — `docs/architecture/` in this branch there is only `agent-turn.workflow.json`/`.html`; the system map (`deskcomm-system.architecture.json`) **does not exist in `origin/main`**, it is a file not yet committed to the `feat/operacao-visivel` branch. There is nothing to re-render here. When the two meet, the pieces to add are listed below.
 
-## Verificação visual (prova do @DevVivo; a oficial é do @QAVivo)
+## Visual verification (proof from @DevVivo; the official one is from @QAVivo)
 
-Instância própria do Playwright (o browser MCP estava com o QA), dev server da entrega na **3020**, login real como `e2e-manager`, tudo pela UI.
+Own instance of Playwright (browser MCP was with QA), dev server for delivery on **3020**, real login as `e2e-manager`, all through the UI.
 
-| # | Cenário | Resultado | Evidência |
+| # | Scenario | Result | Evidence |
 |---|---|---|---|
-| A | Atribuir lead a agente pelo menu do card | Card passa de "Sem responsável" para `LA · Lia — AgendaPlus` | `wave-1-devvivo-dono-agente.png`, `wave-1-devvivo-card-agente.png` |
-| B | Agente é par do humano | avatar **24×24px** (igual ao humano), `font-family: IBM Plex Mono`, `background: rgba(0,0,0,0)` (vazado), `border 1px` + ring; sem emoji, sem badge "AI" | medido por `getComputedStyle`, não a olho |
-| C | Tooltip nome · versão | `Lia — AgendaPlus · v24` (versão **publicada hoje**, resolvida por join) | log da prova |
-| D | Transferência de volta | Volta a "Sem responsável" e persiste | `wave-1-devvivo-revertido.png` |
-| E | Board inteiro | Humanos (`EM`, `EA` preenchidos) e agentes (`LA`, `BE` vazados) lado a lado | `wave-1-devvivo-dono-agente.png` |
+| A | Assign lead to agent via card menu | Card goes from "No responsible" to `LA · Lia — AgendaPlus` | `wave-1-devvivo-dono-agente.png`, `wave-1-devvivo-card-agente.png` |
+| B | Agent is human’s equal | avatar **24×24px** (same as human), `font-family: IBM Plex Mono`, `background: rgba(0,0,0,0)` (hollow), `border 1px` + ring; no emoji, no "AI" badge | measured by `getComputedStyle`, not by eye |
+| C | Tooltip name · version | `Lia — AgendaPlus · v24` (version **published today**, resolved by join) | test log |
+| D | Transfer back | Returns to "No responsible" and persists | `wave-1-devvivo-revertido.png` |
+| E | Entire board | Humans (`EM`, `EA` filled) and agents (`LA`, `BE` hollow) side by side | `wave-1-devvivo-dono-agente.png` |
 
-Screenshots em `/private/tmp/claude-501/-Users-rafaelmelgaco-DeskcommCRM/9579c957-fb23-4342-9df1-c208137c2c03/scratchpad/` (não escrevi em `evidence/`, que é do QA — copiar para lá se quiser referenciar no handoff oficial).
+Screenshots at `/private/tmp/claude-501/-Users-rafaelmelgaco-DeskcommCRM/9579c957-fb23-4342-9df1-c208137c2c03/scratchpad/` (I didn't write it at `evidence/`, which is from QA — copy there if you want to reference it in the official handoff).
 
-Qualidade: `pnpm typecheck` **0**, `pnpm lint` **0 errors** (151 warnings pré-existentes do repo), `npm run test:unit` **807/807** (113 arquivos), incluindo 16 testes novos/atualizados de `OwnerBadge` e `resolveLeadOwner`. Exit codes lidos **sem** `| tail`.
+Qualidade: `pnpm typecheck` **0**, `pnpm lint` **0 errors** (151 pre-existing warnings from the repo), `npm run test:unit` **807/807** (113 files), including 16 new/updated tests from `OwnerBadge` and `resolveLeadOwner`. Exit codes read **without** `| tail`.
 
-## Bugs encontrados
+## Bugs found
 
-| Sintoma | Causa raiz | Correção | Re-testado |
+| Symptom | Root cause | Correction | Re-tested |
 |---|---|---|---|
-| Card com dono agente aparecia como `?` + rótulo genérico "Agente" (lead do Caio Ribeiro) | A rota `assignable` filtrava `is_active=true`. Ela serve a **dois** propósitos que eu tratei como um: lista de *destinos* (picker) e dicionário de *resolução de nome* (exibição) | **1ª tentativa (minha, substituída):** relaxar o filtro da rota `assignable` e devolver `is_active`. **Correção final (decisão do orquestrador):** ver abaixo | Sim — mas a 1ª correção foi revertida |
+| Card with agent owner appeared as `?` + generic label "Agent" (lead from Caio Ribeiro) | The route `assignable` filtered `is_active=true`. It serves **two** purposes that I treated as one: *destination* list (picker) and *name resolution* dictionary (display) | **1st attempt (mine, replaced):** relax the filter for route `assignable` and return `is_active`. **Final correction (orchestrator's decision):** see below | Yes — but the 1st fix has been rolled back |
 
-### Correção definitiva — o dado de exibição viaja com o lead
+### Definite fix — display data travels with the lead
 
-**Registro antes de mexer.** O orquestrador achou o mesmo sintoma de forma independente e vetou a
-minha correção com razão: relaxar o filtro do `assignable` conserta o sintoma **no lugar errado** —
-a rota é um *picker*, e os filtros dela estão certos. Minha versão ainda deixava o agente
-**arquivado** anônimo (eu tinha registrado isso como débito aceito; ele não aceitou, e está certo:
-"peça que perde a identidade do dono é peça que morre sem ninguém ver").
+**Record before messing.** The orchestrator found the same symptom independently and vetoed the
+my correction with reason: relaxing the `assignable` filter fixes the symptom **in the wrong place** —
+the route is a *picker*, and her filters are right. My version still left the agent
+**archived** anonymous (I had registered this as an accepted debt; he didn't accept it, and that's right:
+"a piece that loses its owner's identity is a piece that dies without anyone seeing it").
 
-Decisão implementada:
-- `GET /api/v1/pipelines/[id]/board` passa a devolver, para cada lead com dono agente, o **nome e a
-  versão publicada** — join server-side em `ai_agents`/`ai_agent_versions` **sem** filtro de
-  `is_active`/`archived_at`, com `organization_id` filtrado explicitamente (da org do pipeline
-  validado por RLS, nunca do body).
-- `GET /api/v1/ai/agents/assignable` **volta ao estado de picker**: `is_active = true` e
-  `archived_at is null`. O campo `is_active` sai do payload e os filtros locais na UI saem junto.
-- `resolveLeadOwner` deixa de depender de um mapa de agentes: lê o dono direto do lead. A cadeia
-  `KanbanBoard → StageColumn` perde a prop `agentsById`.
-- Fixture de regressão preservada: o lead de agente **inativo** do seed fica como está (não mexi no
-  seed) e o teste `lead de agente inativo continua exibindo nome` fixa o comportamento.
+Decision implemented:
+- `GET /api/v1/pipelines/[id]/board` starts returning, for each lead with an agent owner, the **name and
+  published version** — join server-side at `ai_agents`/`ai_agent_versions` **without** filter
+  `is_active`/`archived_at`, with `organization_id` explicitly filtered (from the pipeline org
+  validated by RLS, never from the body).
+- `GET /api/v1/ai/agents/assignable` **returns to picker state**: `is_active = true` and
+  `archived_at is null`. The `is_active` field leaves the payload and the local filters in the UI leave it with it.
+- `resolveLeadOwner` stops depending on a map of agents: reads the direct owner of the lead. The chain
+  `KanbanBoard → StageColumn` loses prop `agentsById`.
+- Preserved regression fix: the seed's **inactive** agent lead remains as it is (I didn't change the
+  seed) and the `lead de agente inativo continua exibindo nome` test fixes the behavior.
 
-### Gaps de propagação — três escritores de dono fora da regra (achado do orquestrador)
+### Propagation gaps — three owner writers outside the rule (orchestrator finding)
 
-**Registro antes de mexer.** O PATCH estava certo, mas ele não era o único a escrever dono:
+**Register before moving.** PATCH was right, but he wasn't the only one writing owner:
 
-| # | Escritor | Defeito | Efeito |
+| # | Writer | Defect | Effect |
 |---|---|---|---|
-| 1 | `createLeadHandler` (`_handler.ts`) | INSERT grava `owner_user_id` e não grava `owner_kind`/`owner_agent_id` | Lead nasce **com dono e sem `owner_kind`** — o CHECK aceita (3º ramo), então é **drift silencioso**: filtro e métricas por `owner_kind` não enxergam o lead |
-| 2 | `bulk` `case "assign"` | patch só com `owner_user_id` + `assigned_at` | (a) atribuir humano em massa a lead de dono agente → **23514 derruba o lote inteiro**; (b) sem dono anterior → mesmo drift do gap 1, em lote |
-| 3 | MCP (`lib/mcp/tools/leads.ts`) | `crm_create_lead` herda o gap 1 | **A IA corrompendo o próprio registro de posse** — é a superfície pela qual o agente mexe no CRM |
+| 1 | `createLeadHandler` (`_handler.ts`) | INSERT writes `owner_user_id` and does not write `owner_kind`/`owner_agent_id` | Lead is born **with owner and without `owner_kind`** — CHECK accepts (3rd branch), so it is **silent drift**: filter and metrics by `owner_kind` do not see the lead |
+| 2 | `bulk` `case "assign"` | patch only with `owner_user_id` + `assigned_at` | (a) assign human en masse to agent owner lead → **23514 drops entire batch**; (b) no previous owner → same drift as gap 1, in batch |
+| 3 | MCP (`lib/mcp/tools/leads.ts`) | `crm_create_lead` inherits gap 1 | **AI corrupting the ownership record itself** — it is the surface through which the agent touches the CRM |
 
-Correção: **um helper puro compartilhado**, `resolveOwnerPatch()` em `lib/leads/owner-patch.ts`, que
-devolve sempre o trio coerente `{owner_user_id, owner_agent_id, owner_kind}` ou recusa "dois donos".
-Create, patch, bulk e MCP passam por ele. Guarda na função compartilhada, não em cada chamador — é o
-único que cobre o escritor que ainda não foi escrito.
+Fix: **a pure shared helper**, `resolveOwnerPatch()` in `lib/leads/owner-patch.ts`, which
+always returns the coherent trio `{owner_user_id, owner_agent_id, owner_kind}` or refuses "two owners".
+Create, patch, bulk and MCP go through it. Store in the shared function, not in each caller — that's the
+the only one that covers the writer who has not yet been written.
 
-Verificado na leitura: `crm_update_lead` (MCP) **não** monta patch próprio, chama o
-`updateLeadHandler` — então herda a regra de graça. O gap real do MCP era só o create.
+Verified in reading: `crm_update_lead` (MCP) **does not** mount its own patch, calls the
+`updateLeadHandler` — then inherits the free rule. The real gap in MCP was just create.
 
-**Prova dos gaps corrigidos**
+**Proof of corrected gaps**
 
-| Caminho | Como provei | Resultado |
+| Path | How I tasted | Result |
 |---|---|---|
-| create com dono humano | `POST /api/v1/leads` com a sessão do usuário logado (a UI **não** expõe responsável no "Novo Lead" — não há tela para isto) | 201, `owner_kind='user'` (antes: `null` = drift) |
-| create com dono agente | idem | 201, `owner_kind='ai'`, humano zerado |
-| create com os dois donos | idem | **422** com mensagem explicável (não 500 do banco) |
-| create sem dono | idem | 201, trio todo `null` |
-| **bulk assign sobre lead de dono AGENTE** | **pela UI**: criei um lead próprio, atribuí ao agente pelo menu, selecionei e usei "Atribuir a… → Eu" | Card foi de `LA · Lia — AgendaPlus` para `EM · E2E Manager`, **zero erro na tela** (antes: 23514 derrubava o lote) |
-| estado no banco após o bulk | `psql` no lead da prova | `owner_kind='user'`, humano preenchido, **agente zerado**, `assigned_at` setado |
-| constraint + helper contra Postgres real | `pnpm test:db` (container efêmero, baseline aplicado) | `tests/invariants/lead-owner-kind.test.ts` — 6 casos, incluindo os 3 estados que o banco **recusa** |
+| create with human owner | `POST /api/v1/leads` with the user's session logged in (the UI **doesn't** display the person responsible in the "New Lead" — there is no screen for this) | 201, `owner_kind='user'` (before: `null` = drift) |
+| create with agent owner | ditto | 201, `owner_kind='ai'`, human reset |
+| create with both owners | ditto | **422** with explainable message (not 500 from the bank) |
+| create without owner | ditto | 201, trio all `null` |
+| **bulk assign on AGENT owner lead** | **through the UI**: I created my own lead, assigned it to the agent through the menu, selected and used "Assign to… → Me" | Card went from `LA · Lia — AgendaPlus` to `EM · E2E Manager`, **zero error on screen** (before: 23514 dropped the batch) |
+| status on the bench after the bulk | `psql` in the test lead | `owner_kind='user'`, human filled in, **agent reset**, `assigned_at` set |
+| constraint + helper against Postgres real | `pnpm test:db` (ephemeral container, baseline applied) | `tests/invariants/lead-owner-kind.test.ts` — 6 cases, including the 3 states that the bank **refuses** |
 
-Os leads de prova foram apagados ao final (board de volta a 11 leads); nenhuma fixture do QA foi tocada.
+The test leads were erased at the end (board back to 11 leads); no QA fixtures were touched.
 
-`pnpm test:db` também revalidou o **apêndice do baseline**: `install` (banco novo, `ON_ERROR_STOP=1`)
-e `update` (re-aplicação) verdes — o gate do item 7 da doutrina de migrations.
+`pnpm test:db` also revalidated the **baseline appendix**: `install` (new bank, `ON_ERROR_STOP=1`)
+and green `update` (re-application) — the gate of item 7 of the migrations doctrine.
 
-## O que ficou para trás (e por quê)
+## What was left behind (and why)
 
-- **Mapa vivo não atualizado porque não existe nesta branch** (só `agent-turn.workflow.json`). Quando o `deskcomm-system.architecture.json` chegar aqui, precisam entrar com grau ≥2: `resolveLeadOwner` (board → resolve → card), a rota `ai/agents/assignable` (UI → rota → `ai_agents`/`ai_agent_versions`) e a aresta `crm_leads → ai_agents` via `owner_agent_id`.
-- **E2E de regressão (`kanban-owner-filter`, `rbac-roles`, `risk-radar`) não rodados por mim** — exigem `next build` + `next start` em porta própria e o QA está com o ambiente. Risco concentrado no `kanban-owner-filter` (renomeei `LeadFilters.ownerUserId → owner`; o **param de URL `?owner=` não mudou**).
-- **`createLeadSchema` não ganhou `owner_agent_id`** — criar um lead já nascendo de um agente não está no contrato da wave; hoje se cria e depois se atribui.
-- **Tooltip é `title` nativo**, não o `Tooltip` do design system. Motivo: não há `TooltipProvider` global e montar um por card no board é custo sem retorno agora. **Upgrade:** trocar por Radix quando o dossiê (Wave 6) já trouxer o provider.
-- **Agente ARQUIVADO que ainda seja dono** cai no rótulo genérico. Mesma degradação que já existe para dono humano fora da lista de membros.
-- **Seed com dono agente** é do @QAVivo (`scripts/seed-*`) — já vi cards com agente no board, então parece coberto.
+- **Live map not updated because it does not exist in this branch** (only `agent-turn.workflow.json`). When `deskcomm-system.architecture.json` arrives here, they need to enter degree ≥2: `resolveLeadOwner` (board → resolve → card), the route `ai/agents/assignable` (UI → route → `ai_agents`/`ai_agent_versions`) and the edge `crm_leads → ai_agents` via `owner_agent_id`.
+- **E2E regression (`kanban-owner-filter`, `rbac-roles`, `risk-radar`) not run by me** — require `next build` + `next start` on own port and QA is with the environment. Risk concentrated on `kanban-owner-filter` (I renamed `LeadFilters.ownerUserId → owner`; the **URL param `?owner=` did not change**).
+- **`createLeadSchema` didn't win `owner_agent_id`** — creating a lead already born from an agent is not in the wave contract; today it is created and then attributed.
+- **Tooltip is `title` native**, not the design system's `Tooltip`. Reason: there is no global `TooltipProvider` and setting up one per card on the board is a cost without return now. **Upgrade:** exchange for Radix when the dossier (Wave 6) already includes the provider.
+- **ARCHIVED agent who still owns** falls under the generic label. Same degradation that already exists for human owners outside the member list.
+- **Seed with agent owner** is from @QAVivo (`scripts/seed-*`) — I've seen cards with agent on the board, so it seems covered.
 
-## Débito / risco introduzido
+## Debit/risk introduced
 
-- **RLS não conhece o dono agente.** `fn_can_view_lead(organization_id, owner_user_id)` trata lead de dono agente como "não atribuído" no modo `own_and_unassigned`. Ninguém perde acesso (é mais permissivo, não menos), mas quando existir política "só meus leads", lead de agente vai vazar para todo mundo desse modo. **Dói** quando a Wave 8 ligar o funil do agente ao Kanban com times grandes.
-- **`lead.assigned` cresceu de payload.** Nenhum consumidor lê hoje (grepado), então é seguro — mas quem for consumir precisa tratar `to_user_id` e `to_agent_id`, nunca só o primeiro.
-- **`is_active` no payload da rota assignable** é informação de configuração exposta a `agent`. É um booleano sem PII; se incomodar, dá para devolver só para manager+ e resolver nome por outro caminho.
+- **RLS does not know the agent owner.** `fn_can_view_lead(organization_id, owner_user_id)` treats agent owner lead as "unassigned" in `own_and_unassigned` mode. Nobody loses access (it's more permissive, not less), but when there is a "only my leads" policy, agent leads will be leaked to everyone this way. **It hurts** when Wave 8 connects the agent pipeline to Kanban with large teams.
+- **`lead.assigned` has grown in payload.** No consumer reads today (grepped), so it's safe — but whoever consumes it needs to treat `to_user_id` and `to_agent_id`, never just the first.
+- **`is_active` in the assignable route payload** is configuration information exposed to `agent`. It is a boolean without PII; If it bothers you, you can just return it to manager+ and resolve the name another way.
 
-## Decisões tomadas no caminho
+## Decisions made along the way
 
-- **`owner_kind` é derivado no servidor**, nunca aceito do body. Alternativa descartada: aceitar os três campos e confiar na constraint — funciona, mas transforma erro de cliente em 500 do banco em vez de 422 explicável.
-- **Estendi o trigger `lead.assigned` para o agente** (além do contrato). Alternativa descartada: deixar para a Wave 3 — mas aí a coluna nasceria ilha e atribuir a um agente seria mutação silenciosa, exatamente a doença que esta entrega cura.
-- **Rota nova em vez de reusar `GET /api/v1/ai/agents`** (manager+). Alternativa descartada: baixar o RBAC daquela rota — ela expõe `system_prompt`, `guardrails` e `config`; um vendedor não precisa disso para saber de quem é o card.
-- **Filtro por agente reusa o param `?owner=`** com prefixo `agent:`. Alternativa descartada: um segundo seletor "Agente" na FilterBar — dois controles para a mesma pergunta ("de quem é isto?") é o começo do card inflado que a §5 proíbe.
+- **`owner_kind` is derived on the server**, never accepted from the body. Discarded alternative: accepting the three fields and trusting the constraint — works, but turns the customer error into a 500 from the bank instead of an explainable 422.
+- **I extended the trigger `lead.assigned` to the agent** (beyond the contract). Discarded alternative: leaving it for Wave 3 — but then the column would be born island and attributing it to an agent would be a silent mutation, exactly the disease that it cures.
+- **New route instead of reusing `GET /api/v1/ai/agents`** (manager+). Discarded alternative: lowering the RBAC for that route — it exposes `system_prompt`, `guardrails` and `config`; a seller doesn't need this to know who the card belongs to.
+- **Filter by agent reuses param `?owner=`** with prefix `agent:`. Discarded alternative: a second "Agent" selector on FilterBar — two controls for the same question ("whose is this?") is the beginning of the inflated card that §5 prohibits.
 
 ---
 
-# Wave 2 — o slot: card em 3 faixas, altura constante · 2026-07-24 · implementação concluída
+# Wave 2 — the slot: card in 3 lanes, constant height · 2026-07-24 · implementation completed
 
-## O que entrou
+## What came in
 
-- **`lib/kanban/card-state.ts`** *(novo)* — `CardInput` (o card **não** recebe `Lead`),
-  `resolveCardState()` com a precedência estrita **aguardando > esfriando > normal**, e
-  `buildCardInput()`, o único lugar onde a linha do banco encosta no card. Testes em
-  `card-state.test.ts` (13 casos, incluindo "nunca acumula" e a precedência do cenário 24).
-- **`lib/leads/risk-radar.ts`** — `resolveStageWindow()` exportada: a janela de esfriamento
-  passa a sair de `crm_stages.expected_duration_hours`, com fallback nas constantes atuais e
-  a mesma razão crítico/frio (3×). `classifyRisk` aceita `window` — **um classificador só**.
-- **`components/kanban/KanbanCard.tsx`** — reconstruído: 3 faixas de altura reservada, título
-  em bloco fixo de 2 linhas, valor com linha própria e `—` quando null, faixa do agente
-  presente mesmo vazia, rodapé com dono + tempo no estágio. Tags saem do card (ficam no
-  hover); **uma** tag canônica vira ponto de 6px ao lado do título.
-- **`components/kanban/OwnerBadge.tsx`** — disco do humano agora é **sólido** (`bg-accent` +
-  `text-accent-foreground`): a um metro, humano é mancha escura e agente é anel claro, sem
-  depender da borda. "Sem responsável" ganhou a mesma geometria (disco tracejado + rótulo),
-  para o rodapé não mudar de altura conforme o lead tem dono.
-- **`StageColumn` / `KanbanBoard`** — montam o `CardInput`; o board passa `coolingIds`
-  (do radar) e `canonicalTags` (de `settings`).
+- **`lib/kanban/card-state.ts`** *(new)* — `CardInput` (card **doesn't** receive `Lead`),
+  `resolveCardState()` with the strict precedence **waiting > cooling > normal**, and
+  `buildCardInput()`, the only place where the bank line touches the card. Tests in
+  `card-state.test.ts` (13 cases, including "never accumulates" and the precedence of scenario 24).
+- **`lib/leads/risk-radar.ts`** — `resolveStageWindow()` exported: the cooling window
+  starts from `crm_stages.expected_duration_hours`, with fallback to the current constants and
+  the same critical/cold ratio (3×). `classifyRisk` accepts `window` — **just one classifier**.
+- **`components/kanban/KanbanCard.tsx`** — rebuilt: 3 reserved height bands, title
+  in a fixed block of 2 lines, value with its own line and `—` when null, agent range
+present even empty, footer with owner + time in the internship. Tags leave the card (they stay on the
+  hover); **a** canonical tag becomes a 6px point next to the title.
+- **`components/kanban/OwnerBadge.tsx`** — human's disk is now **solid** (`bg-accent` +
+  `text-accent-foreground`): at one meter, human is a dark spot and agent is a light ring, without
+  depend on the edge. "Without guardian" got the same geometry (dashed disk + label),
+  so the footer doesn't change height depending on the lead's owner.
+- **`StageColumn` / `KanbanBoard`** — assemble `CardInput`; the board passes `coolingIds`
+  (from radar) and `canonicalTags` (from `settings`).
 
-## Checklist sistema-vivo (as 7 respostas)
+## Living System Checklist (the 7 answers)
 
-1. **Quem me alimenta:** o board (`/api/v1/pipelines/[id]/board`) para lead/dono/estágio, e
-   **o radar** (`/api/v1/leads/at-risk`) para "esfriando" — a mesma fonte do `/app/radar`.
-2. **Quem eu alimento:** o card e, nas waves 4/5/7, os ramos de cima da precedência. A borda
-   de estado é o que faz o humano olhar para um card e não para outro.
-3. **Log que emito:** nenhum — é camada de apresentação. Quem registra é o handler por trás
-   de cada ação (waves 3 e 4).
-4. **Onde apareço na tela:** o card inteiro. Provado por medição, não a olho.
-5. **Anti-morte:** o estado *esfriando* nasce ligado — um lead parado além da janela do
-   estágio passa a se anunciar no board, não só no radar. Antes, morrer em silêncio era o
-   comportamento padrão do Kanban.
-6. **Continuidade IA↔humano:** o slot é o lugar reservado para a IA falar com o humano
-   (proposta, alerta, score). Nesta wave ele nasce vazio de propósito — as waves 4/5 o
-   preenchem sem mexer no layout.
-7. **Mapa vivo:** não existe nesta base (ver Wave 1); as peças a acrescentar são
-   `resolveCardState` e `resolveStageWindow`.
+1. **Who feeds me:** the board (`/api/v1/pipelines/[id]/board`) for lead/owner/internship, and
+   **the radar** (`/api/v1/leads/at-risk`) stops "cooling down" — the same source as `/app/radar`.
+2. **Who do I feed:** the card and, in waves 4/5/7, the branches above precedence. The edge
+   status is what makes the human look at one card and not another.
+3. **Log that I emit:** none — it is a presentation layer. The person who registers is the handler behind
+   of each action (waves 3 and 4).
+4. **Where I appear on the screen:** the entire card. Proven by measurement, not by eye.
+5. **Anti-death:** the *cooling* state is born on — a lead stopped beyond the window
+   internship starts to advertise itself on the board, not just on the radar. Before, dying in silence was the
+   Kanban default behavior.
+6. **Continuity AI↔human:** the slot is the place reserved for the AI to talk to the human
+   (proposal, alert, score). In this wave he is born empty on purpose — waves 4/5 o
+   fill in without changing the layout.
+7. **Live map:** does not exist in this database (see Wave 1); the parts to add are
+   `resolveCardState` and `resolveStageWindow`.
 
-## Verificação visual — medida por ferramenta
+## Visual check — measured by tool
 
-| # | Critério | Antes | Depois |
+| # | Criterion | Before | After |
 |---|---|---|---|
-| Gate | `Set(alturas).size === 1` | 116–154px (**38px** de variação) | **[144]** — `size = 1`, variação **0px** |
-| axe | violações no board | `nested-interactive` + outras | **`[]` — zero violações**, `nested-interactive: 0` |
-| Título 120 caracteres | quebrava o layout | crescia o card | 2 linhas fixas, 144px como os demais |
-| Valor nulo | some | linha some, card encolhe | linha reservada com `—` |
-| 8 tags | 3 tags + "+5" no card | empurrava o rodapé | fora do card, no hover |
-| Tag canônica | — | — | ponto de 6px ao lado do título |
+| Gate | `Set(alturas).size === 1` | 116–154px (**38px** variation) | **[144]** — `size = 1`, variation **0px** |
+| ax | board violations | `nested-interactive` + others | **`[]` — zero violations**, `nested-interactive: 0` |
+| Title 120 characters | broke the layout | the card grew | 2 fixed lines, 144px like the others |
+| Null value | disappear | line disappears, card shrinks | reserved line with `—` |
+| 8 tags | 3 tags + "+5" on the card | pushed the baseboard | outside the card, on hover |
+| Canonical tag | — | — | 6px dot next to title |
 
-Screenshot: `evidence/wave-2-devvivo-board.png` (11 cards, 4 colunas).
+Screenshot: `evidence/wave-2-devvivo-board.png` (11 cards, 4 columns).
 
-**Como o `nested-interactive` morreu:** o handle de arraste do dnd marca o card como
-`role="button"`, e o menu de ações é outro botão dentro dele. Troquei o papel do container
-para `role="group"` com `aria-label` — o `tabIndex` e os handlers de teclado continuam vindo
-do spread do dnd, então arrastar por teclado segue funcionando. **Sem `aria-hidden`, sem
-suprimir regra.**
+**How `nested-interactive` died:** dnd's drag handle marks the card as
+`role="button"`, and the actions menu is another button inside it. I changed the paper on the container
+to `role="group"` with `aria-label` — the `tabIndex` and keyboard handlers keep coming
+of the dnd spread, so dragging by keyboard continues to work. **Without `aria-hidden`, without
+delete rule.**
 
-**Contraste:** `text-warning` puro dá 3,7:1 em 12px (reprovado). O slot esfriando usa
-`text-warning-fg` — a variante de texto que o `/app/radar` já usava; a cor cheia ficou só na
-borda de estado, que é gráfica. O ponto da tag ganhou `role="img"` (um `span` nu não aceita
-`aria-label` — era o `aria-prohibited-attr`).
+**Contrast:** Pure `text-warning` gives 3.7:1 at 12px (deprecated). Cooling slot uses
+`text-warning-fg` — the text variant that `/app/radar` already used; the full color was left alone
+state border, which is graphical. Tag point won `role="img"` (a naked `span` does not accept
+`aria-label` — it was `aria-prohibited-attr`).
 
-## Bugs encontrados
+## Bugs found
 
-| Sintoma | Causa raiz | Correção | Re-testado |
+| Symptom | Root cause | Correction | Re-tested |
 |---|---|---|---|
-| Board inteiro caiu em "Algo deu errado" ao abrir | Criei `hooks/kanban/useAtRiskLeads.ts` supondo que a rota devolvia array; ela devolve `{items, counts, total}` — `for...of` sobre objeto explodiu no `useMemo`. **E o hook já existia** (`hooks/leads/useAtRiskLeads.ts`, usado pelo `/app/radar`) | Apaguei o meu e passei a consumir o que já existia | Sim, board volta com 11 cards |
-| `aria-prohibited-attr` (3 nós) | `aria-label` em `span` sem role | `role="img"` no ponto da tag | axe zerado |
-| `color-contrast` (4 nós) | `text-warning` em 12px = 3,7:1 | `text-warning-fg` | axe zerado |
+| Entire Board fell into "Something went wrong" when opening | I created `hooks/kanban/useAtRiskLeads.ts` assuming that the route returned an array; it returns `{items, counts, total}` — `for...of` about object exploded at `useMemo`. **And the hook already existed** (`hooks/leads/useAtRiskLeads.ts`, used by `/app/radar`) | I deleted mine and started consuming what already existed | Yes, board returns with 11 cards |
+| `aria-prohibited-attr` (3 nodes) | `aria-label` in `span` without role | `role="img"` at the tag point | ax reset |
+| `color-contrast` (4 nodes) | `text-warning` at 12px = 3.7:1 | `text-warning-fg` | ax reset |
 
-## O que ficou para trás (e por quê)
+## What was left behind (and why)
 
-- **O slot nasce vazio quando não há sinal de IA.** Considerei preenchê-lo com o tempo no
-  estágio, mas ⑤ já mostra isso no rodapé e duplicar violaria a Lei B. A altura fica
-  reservada, que é o que o gate desta wave exige.
-- **"Tempo no estágio" é medido pela última atividade**, não pela entrada no estágio —
-  `crm_leads` não tem `stage_entered_at`. Vira exato quando a Wave 3 registrar a mudança de
-  estágio como atividade.
-- **`resolveStageWindow` ainda não está ligada ao endpoint `/api/v1/leads/at-risk`** (ele usa
-  a janela global). Está exportada e integrada ao `classifyRisk`; plugar no endpoint é a
-  reconciliação da Wave 7.
-- **Densidade "Compacta" não existe no board** — o controle vive no `/app/design`
-  (playground de tokens). Não inventei um toggle novo; se o cenário 6 exige o board em modo
-  compacto, é feature nova e precisa de decisão.
-- **Movimento (pulso, crossfade) não entrou** — é da Wave 3, quando houver evento chegando.
+- **The slot is born empty when there is no AI signal.** I considered filling it over time in the
+stage, but ⑤ already shows this in the footer and duplicating it would violate Law B. The height is
+reserved, which is what the gate of this wave requires.
+- **"Time in stage" is measured by last activity**, not stage entry —
+`crm_leads` does not have `stage_entered_at`. It turns exactly when Wave 3 registers the change in
+internship as an activity.
+- **`resolveStageWindow` is not yet linked to the `/api/v1/leads/at-risk`** endpoint (it uses
+the global window). It is exported and integrated into `classifyRisk`; plugging into the endpoint is the
+Wave 7 reconciliation.
+- **"Compact" Density does not exist on the board** — the control lives on `/app/design`
+(token playground). I didn't invent a new toggle; if scenario 6 requires the board in
+compact, it is a new feature and needs decision.
+- **Movement (pulse, crossfade) did not enter** — it is from Wave 3, when there is an event coming up.
 
-## Débito / risco introduzido
+## Debit/risk introduced
 
-- **Uma chamada a mais no board** (`/api/v1/leads/at-risk`, cache 60s, compartilhada com o
-  radar via mesma queryKey). Se o board ficar pesado num tenant grande, o caminho é o
-  endpoint aceitar `pipeline_id` em vez de filtrar no cliente.
-- **`role="group"` no card** depende de o dnd continuar entregando `tabIndex` pelo spread. Se
-  uma atualização do `@hello-pangea/dnd` mudar isso, o card perde foco por teclado — o teste
-  de acessibilidade da wave pega, desde que continue rodando.
+- **One more call on the board** (`/api/v1/leads/at-risk`, 60s cache, shared with the
+radar via the same queryKey). If the board becomes heavy on a large tenant, the path is
+endpoint accept `pipeline_id` instead of filtering on the client.
+- **`role="group"` on the card** depends on dnd continuing to deliver `tabIndex` for the spread. Se
+an `@hello-pangea/dnd` update will change this, the card will lose keyboard focus — the test
+of wave accessibility, as long as it continues to run.
 
-## Decisões tomadas no caminho
+## Decisions made along the way
 
-- **O board não reclassifica esfriamento**: consome o radar. Alternativa descartada: chamar
-  `classifyRisk` no cliente — teria dado um segundo classificador (rejeição automática de
-  review pelo §3.3) e ignoraria o `in_flight`, marcando como abandonado quem já tem
+- **Board does not reclassify cooldown**: consumes radar. Discarded alternative: call
+`classifyRisk` on the client — would have given a second classifier (automatic rejection of
+review by §3.3) and would ignore `in_flight`, marking as abandoned anyone who already has
   follow-up agendado.
-- **`em_voo` não vira alerta no card.** Se a IA prometeu voltar, não há decisão pendente para
-  o humano; alertar ali seria ruído com cara de urgência.
-- **`CardInput` em vez de `Lead`**: o card responde quatro perguntas, e receber a linha
-  inteira do banco é o convite para a quinta.
+- **`em_voo` does not become an alert on the card.** If the AI promised to return, there is no pending decision to
+the human; to alert there would be noise with the appearance of urgency.
+- **`CardInput` instead of `Lead`**: the card answers four questions, and receives the line
+entire bank is the invitation to the farm.

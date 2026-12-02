@@ -9,10 +9,10 @@ import {
   ultimoSegmentoDoCaminho,
 } from "@/lib/messaging/media/nome-para-envio";
 
-const URL_DO_EXEMPLO = "https://armazenamento.exemplo/whatsapp-media/9f2c1a7b3d.pdf";
+const URL_OF_EXAMPLE = "https://armazenamento.exemplo/whatsapp-media/9f2c1a7b3d.pdf";
 
-describe("nomeDoDocumentoParaEnvio — de onde sai o nome", () => {
-  it("o campo novo `media_filename` vence os outros dois candidatos", () => {
+describe("nomeDoDocumentoParaEnvio — of where leaves the name", () => {
+  it("the field novo `media_filename` vence the outros dois candidatos", () => {
     expect(
       nomeDoDocumentoParaEnvio({
         nomeExplicito: "Contrato assinado.pdf",
@@ -23,24 +23,24 @@ describe("nomeDoDocumentoParaEnvio — de onde sai o nome", () => {
     ).toBe("Contrato assinado.pdf");
   });
 
-  it("CASO DA ISSUE: só `metadata.media_filename` já chega com o nome original", () => {
-    // Este é o corpo exato da #4524. Antes do conserto ele saía como `file`.
+  it("case of the ISSUE: só `metadata.media_filename` já chega with the name original", () => {
+
     expect(
       nomeDoDocumentoParaEnvio({
         metadata: { media_filename: "Diagnostico-Clinica-Exemplo.pdf" },
-        url: URL_DO_EXEMPLO,
+        url: URL_OF_EXAMPLE,
         mime: "application/pdf",
       }),
     ).toBe("Diagnostico-Clinica-Exemplo.pdf");
   });
 
-  it("sem nome nenhum, o último segmento da URL com extensão serve", () => {
-    expect(nomeDoDocumentoParaEnvio({ url: URL_DO_EXEMPLO, mime: "application/pdf" })).toBe(
+  it("without name none, the último segmento of the URL with extensãthe serve", () => {
+    expect(nomeDoDocumentoParaEnvio({ url: URL_OF_EXAMPLE, mime: "application/pdf" })).toBe(
       "9f2c1a7b3d.pdf",
     );
   });
 
-  it("URL com nome de verdade e espaço escapado: decodifica em vez de mostrar `%20`", () => {
+  it("URL with name of verdade and espaçthe escapado: decodifica in vez of mostrar `%20`", () => {
     expect(
       nomeDoDocumentoParaEnvio({
         url: "https://armazenamento.exemplo/Laudo%20Final%20v2.pdf",
@@ -49,7 +49,7 @@ describe("nomeDoDocumentoParaEnvio — de onde sai o nome", () => {
     ).toBe("Laudo Final v2.pdf");
   });
 
-  it("último segmento SEM extensão não vira nome: cai na reserva do MIME", () => {
+  it("último segmento without extensãthe nãthe vira name: cai in the reserva of the MIME", () => {
     expect(
       nomeDoDocumentoParaEnvio({
         url: "https://armazenamento.exemplo/9f2c1a7b3d",
@@ -58,13 +58,13 @@ describe("nomeDoDocumentoParaEnvio — de onde sai o nome", () => {
     ).toBe("documento.pdf");
   });
 
-  it("sem MIME conhecido a reserva ainda é legível — nunca o literal `file`", () => {
-    const nome = nomeDoDocumentoParaEnvio({ url: "https://armazenamento.exemplo/x" });
-    expect(nome).toBe("documento");
-    expect(nome.toLowerCase()).not.toBe("file");
+  it("without MIME conhecido the reserva still é legível — NEVER the literal `file`", () => {
+    const name = nomeDoDocumentoParaEnvio({ url: "https://armazenamento.exemplo/x" });
+    expect(name).toBe("documento");
+    expect(name.toLowerCase()).not.toBe("file");
   });
 
-  it("URL terminando em `file` (o defeito) não devolve `file`", () => {
+  it("URL terminando in `file` (the defeito) nãthe returns `file`", () => {
     expect(
       nomeDoDocumentoParaEnvio({
         url: "https://armazenamento.exemplo/file",
@@ -73,25 +73,25 @@ describe("nomeDoDocumentoParaEnvio — de onde sai o nome", () => {
     ).toBe("documento.pdf");
   });
 
-  it("`media_filename` literal `file` explícito também não passa — é o sintoma voltando", () => {
+  it("`media_filename` literal `file` explícito também nãthe passes — é the sintoma voltando", () => {
     expect(nomeDoDocumentoParaEnvio({ nomeExplicito: "file", mime: "application/pdf" })).toBe(
       "documento.pdf",
     );
   });
 });
 
-describe("nomeDoDocumentoParaEnvio — bordas que não podem virar 500", () => {
-  it("nome vazio cai para o próximo candidato, não para o erro", () => {
+describe("nomeDoDocumentoParaEnvio — bordas that nãthe podem virar 500", () => {
+  it("name vazio cai for the próximo candidato, nãthe for the error", () => {
     expect(
       nomeDoDocumentoParaEnvio({
         nomeExplicito: "",
         metadata: { media_filename: "  " },
-        url: URL_DO_EXEMPLO,
+        url: URL_OF_EXAMPLE,
       }),
     ).toBe("9f2c1a7b3d.pdf");
   });
 
-  it("nome VAZIO em todos os candidatos termina na reserva legível", () => {
+  it("name VAZIO in all the candidatos termina in the reserva legível", () => {
     expect(
       nomeDoDocumentoParaEnvio({
         nomeExplicito: "   ",
@@ -102,7 +102,7 @@ describe("nomeDoDocumentoParaEnvio — bordas que não podem virar 500", () => {
     ).toBe("imagem.png");
   });
 
-  it("nome só de barras é recusado e não vira nome de arquivo", () => {
+  it("name só of barras é recusado and nãthe vira name of arquivo", () => {
     expect(nomeDeArquivoSeguro("///")).toBeNull();
     expect(nomeDeArquivoSeguro("\\\\\\")).toBeNull();
     expect(nomeDoDocumentoParaEnvio({ nomeExplicito: "///", mime: "application/pdf" })).toBe(
@@ -110,21 +110,21 @@ describe("nomeDoDocumentoParaEnvio — bordas que não podem virar 500", () => {
     );
   });
 
-  it("nome gigante é cortado no teto PRESERVANDO a extensão", () => {
-    const gigante = `${"a".repeat(600)}.pdf`;
-    const nome = nomeDoDocumentoParaEnvio({ nomeExplicito: gigante });
-    expect(Array.from(nome).length).toBeLessThanOrEqual(NOME_DE_ARQUIVO_MAX);
-    expect(nome.endsWith(".pdf")).toBe(true);
-    expect(nome.startsWith("aaa")).toBe(true);
+  it("name gigante é cortado in the teto PRESERVANDO the extensãthe", () => {
+    const huge = `${"a".repeat(600)}.pdf`;
+    const name = nomeDoDocumentoParaEnvio({ nomeExplicito: huge });
+    expect(Array.from(name).length).toBeLessThanOrEqual(NOME_DE_ARQUIVO_MAX);
+    expect(name.endsWith(".pdf")).toBe(true);
+    expect(name.startsWith("aaa")).toBe(true);
   });
 
-  it("nome gigante e sem extensão é cortado no teto, sem sobra", () => {
-    const nome = nomeDoDocumentoParaEnvio({ nomeExplicito: "b".repeat(600) });
-    expect(Array.from(nome).length).toBe(NOME_DE_ARQUIVO_MAX);
-    expect(nome).toBe("b".repeat(NOME_DE_ARQUIVO_MAX));
+  it("name gigante and without extensãthe é cortado in the teto, without sobra", () => {
+    const name = nomeDoDocumentoParaEnvio({ nomeExplicito: "b".repeat(600) });
+    expect(Array.from(name).length).toBe(NOME_DE_ARQUIVO_MAX);
+    expect(name).toBe("b".repeat(NOME_DE_ARQUIVO_MAX));
   });
 
-  it("nome que não é string (metadata de fora) é ignorado", () => {
+  it("name that nãthe é string (metadata of fora) é ignored", () => {
     expect(nomeDeArquivoSeguro(42)).toBeNull();
     expect(nomeDeArquivoSeguro(null)).toBeNull();
     expect(nomeDeArquivoSeguro({ nome: "x.pdf" })).toBeNull();
@@ -133,7 +133,7 @@ describe("nomeDoDocumentoParaEnvio — bordas que não podem virar 500", () => {
     );
   });
 
-  it("metadata que não é objeto (array, string) não derruba o envio", () => {
+  it("metadata that nãthe é objeto (array, string) nãthe derruba the envio", () => {
     expect(nomeDoDocumentoParaEnvio({ metadata: ["x"], mime: "application/pdf" })).toBe(
       "documento.pdf",
     );
@@ -143,58 +143,58 @@ describe("nomeDoDocumentoParaEnvio — bordas que não podem virar 500", () => {
   });
 });
 
-describe("nomeDoDocumentoParaEnvio — acento, espaço e extensão", () => {
-  it("acento e espaço atravessam intactos", () => {
+describe("nomeDoDocumentoParaEnvio — acento, espaçthe and extensãthe", () => {
+  it("acento and espaçthe atravessam intactos", () => {
     expect(nomeDoDocumentoParaEnvio({ nomeExplicito: "Orçamento Ação 2026.pdf" })).toBe(
       "Orçamento Ação 2026.pdf",
     );
   });
 
-  it("extensão preservada quando o nome tem ponto no meio", () => {
+  it("extensãthe preservada when the name tem ponto in the meio", () => {
     expect(nomeDoDocumentoParaEnvio({ nomeExplicito: "Laudo v1.2 revisado.pdf" })).toBe(
       "Laudo v1.2 revisado.pdf",
     );
   });
 
-  it("nome sem extensão é aceito como veio — o teto é o que decide, não a forma", () => {
+  it("name without extensãthe é aceito how veio — the teto é what decide, nãthe the forma", () => {
     expect(nomeDoDocumentoParaEnvio({ nomeExplicito: "relatorio-final" })).toBe("relatorio-final");
   });
 
-  it("caractere que sistema de arquivos recusa sai do nome", () => {
+  it("caractere that sistema of arquivos rejection leaves of the name", () => {
     expect(nomeDoDocumentoParaEnvio({ nomeExplicito: 'a<b>c:d"e|f?g*h.pdf' })).toBe("abcdefgh.pdf");
   });
 
-  it("caractere invisível/controle sai do nome", () => {
+  it("caractere invisível/controle leaves of the name", () => {
     expect(nomeDoDocumentoParaEnvio({ nomeExplicito: "no\u0007me\u200f.pdf" })).toBe("nome.pdf");
   });
 });
 
-describe("nomeDoDocumentoParaEnvio — travessia de caminho", () => {
-  it("`../../etc/passwd.pdf` não atravessa: sobra o último segmento", () => {
-    const nome = nomeDoDocumentoParaEnvio({ nomeExplicito: "../../etc/passwd.pdf" });
-    expect(nome).toBe("passwd.pdf");
-    expect(nome).not.toContain("..");
-    expect(nome).not.toContain("/");
+describe("nomeDoDocumentoParaEnvio — travessia of caminho", () => {
+  it("`../../etc/passwd.pdf` nãthe atravessa: sobra the último segmento", () => {
+    const name = nomeDoDocumentoParaEnvio({ nomeExplicito: "../../etc/passwd.pdf" });
+    expect(name).toBe("passwd.pdf");
+    expect(name).not.toContain("..");
+    expect(name).not.toContain("/");
   });
 
-  it("travessia com barra invertida (Windows) também não passa", () => {
-    const nome = nomeDoDocumentoParaEnvio({ nomeExplicito: "..\\..\\Windows\\nota.pdf" });
-    expect(nome).toBe("nota.pdf");
-    expect(nome).not.toContain("\\");
+  it("travessia with barra invertida (Windows) também nãthe passes", () => {
+    const name = nomeDoDocumentoParaEnvio({ nomeExplicito: "..\\..\\Windows\\nota.pdf" });
+    expect(name).toBe("nota.pdf");
+    expect(name).not.toContain("\\");
   });
 
-  it("caminho absoluto: o diretório fica para trás", () => {
+  it("caminho absoluto: the diretório stays for trás", () => {
     expect(nomeDoDocumentoParaEnvio({ nomeExplicito: "/etc/shadow.pdf" })).toBe("shadow.pdf");
     expect(nomeDoDocumentoParaEnvio({ nomeExplicito: "C:\\temp\\laudo.pdf" })).toBe("laudo.pdf");
   });
 
-  it("travessia escapada em URL (%2F) é decodificada e neutralizada", () => {
-    const nome = nomeDoDocumentoParaEnvio({ nomeExplicito: "..%2F..%2Fetc%2Fpasswd.pdf" });
-    expect(nome).toBe("passwd.pdf");
-    expect(nome).not.toContain("..");
+  it("travessia escapada in URL (%2F) é decodificada and neutralizada", () => {
+    const name = nomeDoDocumentoParaEnvio({ nomeExplicito: "..%2F..%2Fetc%2Fpasswd.pdf" });
+    expect(name).toBe("passwd.pdf");
+    expect(name).not.toContain("..");
   });
 
-  it("`..` que sobrou sem barra não fica no nome", () => {
+  it("`..` that sobrou without barra nãthe stays in the name", () => {
     expect(nomeDeArquivoSeguro("..")).toBeNull();
     expect(nomeDeArquivoSeguro("..pdf")).toBe("pdf");
     expect(nomeDoDocumentoParaEnvio({ nomeExplicito: "..", mime: "application/pdf" })).toBe(
@@ -202,21 +202,21 @@ describe("nomeDoDocumentoParaEnvio — travessia de caminho", () => {
     );
   });
 
-  it("a URL de origem não contribui com diretório para o nome", () => {
+  it("the URL of origem nãthe contribui with diretório for the name", () => {
     expect(
       nomeDoDocumentoParaEnvio({ url: "https://armazenamento.exemplo/a/b/../../c/x.pdf" }),
     ).toBe("x.pdf");
   });
 });
 
-describe("peças soltas", () => {
-  it("ultimoSegmentoDoCaminho ignora query e fragmento", () => {
+describe("peçthe soltas", () => {
+  it("ultimoSegmentoDoCaminho ignora query and fragmento", () => {
     expect(ultimoSegmentoDoCaminho("https://x.exemplo/a/b.pdf?token=1#p2")).toBe("b.pdf");
     expect(ultimoSegmentoDoCaminho("https://x.exemplo/a/")).toBe("a");
     expect(ultimoSegmentoDoCaminho("/")).toBeNull();
   });
 
-  it("temExtensao não confunde ponto solto nem extensão gigante", () => {
+  it("temExtensao nãthe confunde ponto solto nem extensãthe gigante", () => {
     expect(temExtensao("a.pdf")).toBe(true);
     expect(temExtensao("a.PDF")).toBe(true);
     expect(temExtensao("a.")).toBe(false);
@@ -224,7 +224,7 @@ describe("peças soltas", () => {
     expect(temExtensao("a.arquivomuitolongo")).toBe(false);
   });
 
-  it("nomeDeReserva segue a família do MIME e tira o charset", () => {
+  it("nomeDeReserva continues the família of the MIME and tira the charset", () => {
     expect(nomeDeReserva("application/pdf")).toBe("documento.pdf");
     expect(nomeDeReserva("text/plain; charset=utf-8")).toBe("documento.txt");
     expect(nomeDeReserva("image/jpeg")).toBe("imagem.jpg");

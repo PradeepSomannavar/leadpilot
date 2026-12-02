@@ -1,21 +1,21 @@
-# PostgREST em 503 PGRST002 com o banco saudável — replay do gateway do Supabase
+# PostgREST on 503 PGRST002 with healthy bank — Supabase gateway replay
 
-Incidente de 2026-09-11 (VPS de produção, projeto Supabase `kkffykiqbjamvopnrhaa`).
+Incident 2026-09-11 (production VPS, project Supabase `kkffykiqbjamvopnrhaa`).
 Conserto estrutural: migration `0237_guarda_contra_replay_do_gateway`.
 
 ## Sintoma
 
-- Toda tela em "Algo deu errado"; o log do app repete em todas as rotas e crons:
+- All screen in "Something went wrong"; the app log repeats in all routes and crons:
   `PGRST002 Could not query the database for the schema cache. Retrying.`
-- `psql` pelo pooler responde em milissegundos. O banco não é o problema.
-- `curl "$SUPABASE_URL/rest/v1/<qualquer tabela>"` → 503 com o mesmo `PGRST002`.
+- `psql` by pooler responds in milliseconds. The bank is not the problem.
+- `curl "$SUPABASE_URL/rest/v1/<qualquer tabela>"` → 503 with the same `PGRST002`.
 
-## Antes de rodar — a pasta e o `psql`
+## Before running — the folder and `psql`
 
-Tudo abaixo roda **na VPS, por SSH**, de dentro da pasta da instalação, e o
-`psql` é o do contêiner: a VPS instalada pelo kit não traz cliente de Postgres
-no host. Rode este bloco uma vez na sessão e os comandos seguintes funcionam
-copiando e colando. O porquê de cada linha está em
+Everything below runs **on the VPS, via SSH**, from within the installation folder, and the
+`psql` is the one in the container: the VPS installed by the kit does not bring a client from Postgres
+on the host. Run this block once in the session and the following commands work
+copying and pasting. Why each line is in
 [`rodar-sql-na-vps.md`](./rodar-sql-na-vps.md).
 
 ```bash
@@ -25,9 +25,9 @@ psql_vps() { bash -c 'source hostgator-setup-kit/_common.sh && load_env .env && 
 psql_vps -c 'select 1'   # tem de responder 1
 ```
 
-## Diagnóstico (cada linha é comando, não afirmação)
+## Diagnosis (each line is a command, not a statement)
 
-Rollbacks por segundo — a assinatura do replay é "milhares por segundo com o app ocioso":
+Rollbacks per second — replay signature is "thousands per second with app idle":
 
 ```bash
 psql_vps -Atc "select xact_rollback, xact_commit from pg_stat_database where datname=current_database()"
@@ -35,72 +35,72 @@ sleep 10
 psql_vps -Atc "select xact_rollback from pg_stat_database where datname=current_database()"
 ```
 
-Quem está abortando (medido: só `fn_followup_patch` e `fn_google_appointment`, ambas terminando em `40001`):
+Who is having an abortion (measured: only `fn_followup_patch` and `fn_google_appointment`, both ending in `40001`):
 
 ```bash
 psql_vps -Atc "select state, left(query,120) from pg_stat_activity where usename='authenticator' and state<>'idle'"
 ```
 
-Prova de que a VPS NÃO é a origem (57 pacotes na porta 443 em 14 s contra 31.839 rollbacks):
+Proof that the VPS is NOT the source (57 packets on port 443 in 14 seconds against 31,839 rollbacks):
 
 ```bash
 timeout 12 tcpdump -ni any -w /tmp/cap.pcap "port 443"; tcpdump -nr /tmp/cap.pcap "tcp dst port 443" | wc -l
 ```
 
-Quem é a origem — o `sb-request-id` é UUIDv7 e os 48 bits iniciais são o instante em que o gateway aceitou a requisição.
-Para vê-lo sem parar nada, exponha-o em `application_name` por dentro da função reexecutada por alguns segundos
+Who is the origin — `sb-request-id` is UUIDv7 and the initial 48 bits are the instant at which the gateway accepted the request.
+To see it without stopping anything, expose it to `application_name` inside the reexecuted function for a few seconds
 (`perform set_config('application_name', left(current_setting('request.headers',true)::jsonb->>'sb-request-id',63), true)`),
-amostre `pg_stat_activity` e RESTAURE o corpo original (`pg_get_functiondef` antes, `diff` depois). Decodifique:
+sample `pg_stat_activity` and RESTORE the original body (`pg_get_functiondef` before, `diff` after). Decode:
 
 ```bash
 python3 -c 'import datetime;h="01a08690-28dd";print(datetime.datetime.fromtimestamp(int(h.replace("-",""),16)/1000,datetime.UTC))'
 ```
 
-Se o instante é de horas ou dias atrás e o mesmo `cf-ray` se repete em todas as amostras, é o gateway reexecutando —
-o cliente que originou já não existe.
+If the instant is hours or days ago and the same `cf-ray` is repeated in all samples, it is the gateway re-executing —
+the client that originated it no longer exists.
 
-## Mecanismo
+## Mechanism
 
-1. `raise exception ... using errcode='40001'` (conflito benigno de revisão) → o PostgREST mapeia a classe 40 para HTTP **500**.
-2. O gateway do Supabase (Envoy/worker à frente do PostgREST) reexecuta 5xx sem limite, com o mesmo `sb-request-id`.
-3. Oito requisições em loop ocupam o pool inteiro; o carregamento do schema cache não obtém conexão e falha.
-4. Em `AppState.hs`, falha no carregamento ⇒ cache `Nothing` ⇒ **toda** requisição responde 503 `PGRST002`.
+1. `raise exception ... using errcode='40001'` (benign revision conflict) → PostgREST maps class 40 to HTTP **500**.
+2. The Supabase gateway (Envoy/worker in front of PostgREST) reruns 5xx without limit, with the same `sb-request-id`.
+3. Eight looped requests occupy the entire pool; loading schema cache does not get connection and fails.
+4. At `AppState.hs`, loading failed ⇒ cache `Nothing` ⇒ **every** request responds 503 `PGRST002`.
 
 ## Conserto
 
-O hook `pgrst.db_pre_request = public.fn_pgrst_recusar_replay_do_gateway` responde `PT409` (HTTP 409) a requisição
-cujo `sb-request-id` tem mais de 5 minutos. 4xx não é reexecutado. Conferir que está registrado:
+The hook `pgrst.db_pre_request = public.fn_pgrst_recusar_replay_do_gateway` responds `PT409` (HTTP 409) to the request
+whose `sb-request-id` is more than 5 minutes long. 4xx is not re-executed. Check that you are registered:
 
 ```bash
 psql_vps -Atc "select rolconfig from pg_roles where rolname='authenticator'"   # contém pgrst.db_pre_request=...
 psql_vps -Atc "select sum(calls) from pg_stat_statements s join pg_roles r on r.oid=s.userid where r.rolname='authenticator' and query ilike '%fn_pgrst_recusar_replay_do_gateway%'"  # cresce a cada requisição
 ```
 
-**Instalar o hook NO MEIO da tempestade não basta:** o `NOTIFY pgrst, 'reload config'` também precisa de uma conexão do
-pool, e o PostgREST não tenta de novo quando falha. O destravamento de emergência é chamar a guarda por dentro das
-funções que estão sendo reexecutadas (uma linha `perform public.fn_pgrst_recusar_replay_do_gateway();` logo após o
-`begin`), esperar os rollbacks zerarem, mandar o `NOTIFY` de novo e RESTAURAR os corpos originais com `diff` vazio.
+**Installing the hook IN THE MIDDLE of the storm is not enough:** `NOTIFY pgrst, 'reload config'` also needs a connection from
+pool, and PostgREST doesn't try again when it fails. Emergency unlocking is to call the guard from inside the
+functions that are being reexecuted (a `perform public.fn_pgrst_recusar_replay_do_gateway();` line right after the
+`begin`), wait for the rollbacks to reset, send `NOTIFY` again and RESTORE the original bodies with empty `diff`.
 
-## Outro ramo: falta de memória/IO (NÃO é replay do gateway)
+## Other branch: out of memory/IO (NOT gateway replay)
 
-O sintoma é o mesmo 503 `PGRST002`, o mecanismo é outro — e trocar o diagnóstico aqui faz perder horas. Antes de
-suspeitar do replay, confirme que **o hook está registrado e o pool está vazio**; se estiver, este é o outro ramo.
+The symptom is the same 503 `PGRST002`, the mechanism is different — and changing the diagnosis here wastes hours. Before
+suspect replay, confirm that **the hook is registered and the pool is empty**; if it is, this is the other branch.
 
-Medido numa instalação em Supabase **free, compute Nano (0,5 GB)** em 29/10: 100% das chamadas `/rest/v1` em 522 por
-~6 h, sem ninguém usando, e só voltou com *Restart project* manual.
+Measured on Supabase installation **free, compute Nano (0.5 GB)** on 10/29: 100% of `/rest/v1` calls on 522 per
+~6 h, with no one using it, and only came back with *Restart project* manual.
 
-**Como o cache se perde sem ninguém pedir nada.** A Nano entra em swap (o painel mostrou ~480–600 MB e commitment de
-1,49 GB na véspera) e consome o *Disk IO Budget* (saldo 58%; esgotado = 5 MB/s). Com o disco lento, tudo passa do
-`statement_timeout=8s` do papel `authenticator` — inclusive a **introspecção do schema cache** do PostgREST
-(`WITH -- Recursively get the base types of domains …`), que com o banco saudável leva ~722 ms neste schema
-(213 tabelas, 584 funções, 684 policies, 759 índices, 222 triggers). Sem cache, toda requisição vira `PGRST002`, o
-PostgREST tenta de novo, a introspecção estoura de novo — e fica nesse laço por horas.
+**As the cache is lost without anyone asking for anything.** The Nano goes into swap (the panel showed ~480–600 MB and commitment of
+1.49 GB the day before) and consumes the *Disk IO Budget* (58% balance; exhausted = 5 MB/s). With the slow disk, everything goes wrong.
+`statement_timeout=8s` from paper `authenticator` — including PostgREST schema cache introspection
+(`WITH -- Recursively get the base types of domains …`), which with the healthy bank takes ~722 ms in this scheme
+(213 tables, 584 functions, 684 policies, 759 indexes, 222 triggers). Without caching, every request becomes `PGRST002`, which
+PostgREST tries again, introspection pops again — and stays in this loop for hours.
 
-**Diagnóstico (cada passo é um comando ou um caminho exato no painel, não uma afirmação):**
+**Diagnostics (each step is a command or an exact path on the panel, not an assertion):**
 
-1. **A introspecção estourou o teto?** É o sinal mais direto deste ramo, e ele **não** se lê pelo `psql`:
-   `postgres_logs` é uma fonte do *Logs Explorer* do painel, não uma tabela do banco (pelo `psql` dá
-   `relation "postgres_logs" does not exist`). No painel: **Logs → Logs Explorer**, e rode:
+1. **Has introspection broken through the roof?** It's the most direct signal in this branch, and it **doesn't** read by `psql`:
+`postgres_logs` is a source from the panel's *Logs Explorer*, not a database table (at `psql` gives
+`relation "postgres_logs" does not exist`). In the panel: **Logs → Logs Explorer**, and run:
 
    ```sql
    select timestamp, event_message from postgres_logs
@@ -109,26 +109,26 @@ PostgREST tenta de novo, a introspecção estoura de novo — e fica nesse laço
    order by timestamp desc limit 20
    ```
 
-   **Zero linhas não descarta este ramo.** Esta sonda não foi medida contra um projeto no laço: no `postgres_logs`,
-   o texto da consulta pode vir em outro campo (o `metadata`), e não na linha
-   `canceling statement due to statement timeout`. Se der zero, rode de novo casando só
-   `regexp_contains(event_message, 'statement timeout')` e abra o `metadata` das linhas na janela da queda para ver
-   qual consulta foi cancelada.
+**Zero lines does not discard this branch.** This probe was not measured against a project in the loop: at `postgres_logs`,
+the query text can come in another field (the `metadata`), and not in the line
+`canceling statement due to statement timeout`. If it gives zero, run it again, matching only
+`regexp_contains(event_message, 'statement timeout')` and open the `metadata` of the lines in the drop window to see
+which appointment was cancelled.
 
-2. **O hook do replay está mesmo registrado?** Se está, este NÃO é o ramo do replay:
+2. **Is the replay hook actually registered?** If so, this is NOT the replay branch:
 
    ```bash
    psql_vps -Atc "select rolconfig from pg_roles where rolname='authenticator'"
    ```
 
-3. **O disco está no limite?** No painel: **Project Settings → Infrastructure → Disk IO Budget**.
+3. **Is the disk at capacity?** In the panel: **Project Settings → Infrastructure → Disk IO Budget**.
 
-**Conserto:** *Restart project* no painel do Supabase (é o único caminho que devolve o cache sem esperar a janela de
-IO). Se o projeto voltar a cair parado, o compute é o gargalo: ver `supabase-compute-insuficiente-free.md` para o que
-medir antes de subir da Nano.
+**Fix:** *Restart project* in the Supabase panel (it is the only way that returns the cache without waiting for the launch window
+IO). If the project comes to a standstill again, compute is the bottleneck: see `supabase-compute-insuficiente-free.md` for what
+measure before getting on the Nano.
 
-## Follow-up (não feito aqui)
+## Follow-up (not done here)
 
-Conflito benigno não deveria sair como 5xx. Trocar `40001` por um código `PTxxx` (409) nas 25 funções / 71 pontos de
-`raise` e nos ~20 pontos do cliente que leem `code === "40001"` é a melhoria de classe; o hook é a rede que segura
-enquanto isso não acontece — e depois também, porque qualquer 5xx (bug novo, timeout) volta a ser reexecutável.
+Benign conflict shouldn't come out as 5xx. Change `40001` to a code `PTxxx` (409) in the 25 functions / 71 points of
+`raise` and the ~20 client points that read `code === "40001"` is class improvement; the hook is the network that holds
+while this doesn't happen — and afterwards too, because any 5xx (new bug, timeout) becomes re-executable again.

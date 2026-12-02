@@ -41,31 +41,28 @@ async function login(page: Page, email: string, password: string): Promise<void>
   await page.waitForURL(/\/app\//, { timeout: 60_000 });
 }
 
-test.describe("G5-03 — fila com posição + atribuição", () => {
-  // Dev server compila /app/* a frio na 1ª visita (pode passar de 30s).
+test.describe("G5-03 — queue with position + assignment", () => {
   test.describe.configure({ timeout: 120_000 });
 
   test.beforeAll(async () => {
-    // Restaura o estado de fila (idempotente) antes do fluxo.
     execFileSync("npx", ["tsx", "scripts/seed-e2e-queue.ts"], { stdio: "inherit" });
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
     if (!creds.queue) throw new Error("queue seed block ausente em .e2e-creds.json");
 
-    const { error: erroSilencio } = await admin
+    const { error: errorSilence } = await admin
       .from("conversations")
       .update({ bot_silenced_until: "infinity" })
       .eq("id", creds.queue.conversation_id);
-    if (erroSilencio) throw new Error(`não consegui escalar a conversa: ${erroSilencio.message}`);
+    if (errorSilence) throw new Error(`não consegui escalar a conversa: ${errorSilence.message}`);
   });
 
-  test("conversa aparece na Fila com posição → worker atribui → move para Minhas", async ({
+  test("conversation appears in the Queue with position → worker assigns → moves to My", async ({
     page,
   }) => {
     const q = creds.queue!;
     await login(page, creds.users.agent!.email, creds.password);
     await page.goto("/app/inbox?filter=unassigned");
 
-    // (1) Na Fila: a conversa aparece com posição (Nº) + "Aguardando há X".
     const queueItem = page.getByRole("button").filter({ hasText: q.contact_name });
     await expect(queueItem).toBeVisible({ timeout: 15_000 });
     await expect(queueItem.getByText(/^\d+º$/)).toBeVisible();
@@ -75,7 +72,6 @@ test.describe("G5-03 — fila com posição + atribuição", () => {
       fullPage: true,
     });
 
-    // (2) Worker atribui (fn_conversation_assign reason='routing') ao próprio agent.
     const { error } = await admin.rpc("fn_conversation_assign", {
       p_organization_id: creds.org_id,
       p_conversation_id: q.conversation_id,
@@ -86,14 +82,12 @@ test.describe("G5-03 — fila com posição + atribuição", () => {
     });
     if (error) throw new Error(`fn_conversation_assign: ${error.message}`);
 
-    // (3) Some da Fila.
     await page.reload();
     await page.goto("/app/inbox?filter=unassigned");
     await expect(
       page.getByRole("button").filter({ hasText: q.contact_name }),
     ).toHaveCount(0, { timeout: 15_000 });
 
-    // (4) Aparece em "Minhas" do dono.
     await page.getByRole("tab", { name: /Minhas/ }).click();
     await expect(
       page.getByRole("button").filter({ hasText: q.contact_name }),

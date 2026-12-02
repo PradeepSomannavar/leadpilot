@@ -1,4 +1,4 @@
-/** O CARTÃO "POR QUE A IA PASSOU PARA VOCÊ" — a decisão, fora do JSX. */
+
 import {
   FRASE_DO_MOTIVO,
   FRASE_DO_MOTIVO_DO_AVISO,
@@ -12,7 +12,7 @@ import {
 } from "./passagem";
 import { ROTULO_DE_ANONIMIZADO } from "./texto-do-aviso";
 
-/** A linha como a rota da conversa a devolve. As chaves são as colunas. */
+
 export interface PassagemDaConversa {
   id: string;
   origem: OrigemDaPassagem;
@@ -28,20 +28,20 @@ export interface PassagemDaConversa {
   criado_em: string;
   reconhecido_em: string | null;
   reconhecido_por: string | null;
-  /** Resolvido pelo servidor. `null` é estado DECLARADO (self-host sem service role). */
+
   reconhecido_por_nome?: string | null;
 }
 
-/** Quem abriu a conversa, e com quem ela está. */
+
 export interface QuemOlha {
   usuarioId: string;
-  /** `conversations.assigned_to_user_id` — a VERDADE sobre haver dono. */
+
   donoId: string | null;
-  /** `conversations.assigned_to_user_name` — cortesia, pode ser `null`. */
+
   donoNome: string | null;
 }
 
-/** O gesto que o cartão oferece. União discriminada de propósito: */
+
 export type AcaoDoCartao =
   | { tipo: "assumir_e_responder" }
   | { tipo: "abrir_contato" }
@@ -50,129 +50,123 @@ export type AcaoDoCartao =
 
 export interface CartaoDaPassagem {
   id: string;
-  /** ISO-8601. A tela formata; o módulo não sabe de fuso nem de idioma. */
+
   criadoEm: string;
   estado: "aberta" | "reconhecida" | "devolvida";
-  /** `true` quando a cascata de LGPD já passou por aqui. */
+
   anonimizada: boolean;
-  /** `true` quando a passagem nasceu de suspeita de pedido de descadastro. */
+
   optOut: boolean;
-  /** Recolhido no fio: as passagens anteriores à mais recente. */
+
   recolhido: boolean;
-  /** Em português. A tela passa por `t()`; o código do banco não chega lá. */
+
   titulo: string;
   motivo: string;
-  /**
-   * Quem percebeu a irritação foi o Jev (D11): a tela acrescenta "(percebido
-   * pelo Jev)" ao motivo. Só na tela da equipe — nunca na mensagem ao cliente.
-   */
+
   percebidoPeloJev: boolean;
-  /** `title` — o que a IA entendeu que o cliente quer. */
+
   clienteQuer: string | null;
-  /** `body` — a narrativa. `null` quando é o piso (a seção some). */
+
   resumo: string | null;
-  /** `true` quando a montagem não recebeu contexto nenhum. */
+
   semContexto: boolean;
-  /** `notes` — as palavras LITERAIS do cliente. Citação, nunca conclusão. */
+
   falaDoCliente: string | null;
-  /** `content` — o texto livre de quem passou (modelo, MCP, pessoa do caso). */
+
   textoDeQuemPassou: string | null;
   tentativas: TentativaDaPassagem[];
-  /** `null` = ninguém TENTOU avisar, que é diferente de tentou e não conseguiu. */
+
   aviso: { avisado: boolean; frase: string | null } | null;
-  /** Quem assumiu, quando o servidor resolveu o nome. */
+
   assumidaPor: string | null;
   acao: AcaoDoCartao;
 }
 
-/** Texto em branco vira ausência: uma seção com corpo vazio afirma que o dado é nada. */
-function texto(valor: string | null | undefined): string | null {
-  const limpo = (valor ?? "").trim();
-  return limpo === "" ? null : limpo;
+
+function text(value: string | null | undefined): string | null {
+  const clean = (value ?? "").trim();
+  return clean === "" ? null : clean;
 }
 
-/** As tentativas, item a item, DESCARTANDO o que não casa com o schema. */
-function tentativasLegiveis(cru: unknown): TentativaDaPassagem[] {
-  if (!Array.isArray(cru)) return [];
-  const boas: TentativaDaPassagem[] = [];
-  for (const item of cru) {
+
+function attemptsReadable(raw: unknown): TentativaDaPassagem[] {
+  if (!Array.isArray(raw)) return [];
+  const good: TentativaDaPassagem[] = [];
+  for (const item of raw) {
     const r = tentativaDaPassagemSchema.safeParse(item);
-    if (r.success) boas.push(r.data);
+    if (r.success) good.push(r.data);
   }
-  return boas;
+  return good;
 }
 
-function estadoDe(p: PassagemDaConversa): CartaoDaPassagem["estado"] {
+function stateOf(p: PassagemDaConversa): CartaoDaPassagem["estado"] {
   if (p.reconhecido_em === null) return "aberta";
   return p.reconhecido_por === null ? "devolvida" : "reconhecida";
 }
 
-/**
- * A cascata de LGPD grava o rótulo em `body`, que é a coluna `not null` e a
- * única que ela garante ter reescrito.
- */
-function foiAnonimizada(p: PassagemDaConversa): boolean {
+
+function wasAnonymized(p: PassagemDaConversa): boolean {
   return p.body.trimStart().startsWith(ROTULO_DE_ANONIMIZADO);
 }
 
-function acaoDe(input: {
+function actionOf(input: {
   estado: CartaoDaPassagem["estado"];
   anonimizada: boolean;
   optOut: boolean;
   ultima: boolean;
   quem: QuemOlha;
 }): AcaoDoCartao {
-  const { estado, anonimizada, optOut, ultima, quem } = input;
-  // Episódio fechado, contato esquecido ou cartão recolhido: o cartão informa e
-  // não pede nada. Três convites na mesma conversa são um convite só.
-  if (anonimizada || estado !== "aberta" || !ultima) return { tipo: "nenhuma" };
+  const { estado: state, anonimizada: anonymized, optOut, ultima: last, quem: who } = input;
+
+
+  if (anonymized || state !== "aberta" || !last) return { tipo: "nenhuma" };
   if (optOut) return { tipo: "abrir_contato" };
-  if (quem.donoId === null) return { tipo: "assumir_e_responder" };
-  if (quem.donoId === quem.usuarioId) return { tipo: "nenhuma" };
-  return { tipo: "avisa_quem_atende", donoNome: quem.donoNome };
+  if (who.donoId === null) return { tipo: "assumir_e_responder" };
+  if (who.donoId === who.usuarioId) return { tipo: "nenhuma" };
+  return { tipo: "avisa_quem_atende", donoNome: who.donoNome };
 }
 
-const TITULO_PADRAO = "Why the AI handed this to you";
-const TITULO_OPT_OUT = "The client may have asked to stop receiving messages";
+const TITLE_DEFAULT = "Why the AI handed this to you";
+const TITLE_OPT_OUT = "The client may have asked to stop receiving messages";
 
-/** Monta os cartões de UMA conversa, em ordem cronológica. */
+
 export function montarCartoesDaPassagem(
-  passagens: readonly PassagemDaConversa[],
-  quem: QuemOlha,
+  handoffs: readonly PassagemDaConversa[],
+  whoLocal: QuemOlha,
 ): CartaoDaPassagem[] {
-  const ordenadas = [...passagens].sort(
+  const ordered = [...handoffs].sort(
     (a, b) => new Date(a.criado_em).getTime() - new Date(b.criado_em).getTime(),
   );
 
-  return ordenadas.map((p, i) => {
-    const ultima = i === ordenadas.length - 1;
-    const anonimizada = foiAnonimizada(p);
+  return ordered.map((p, i) => {
+    const lastLocal = i === ordered.length - 1;
+    const anonymizedLocal = wasAnonymized(p);
     const optOut = p.motivo_codigo === "suspected_optout";
-    const estado = estadoDe(p);
-    const corpo = texto(p.body);
-    const semContexto = anonimizada || corpo === null || corpo === PISO_DO_BRIEFING.trim();
+    const stateLocal = stateOf(p);
+    const bodyLocal = text(p.body);
+    const withoutContext = anonymizedLocal || bodyLocal === null || bodyLocal === PISO_DO_BRIEFING.trim();
 
     return {
       id: p.id,
       criadoEm: p.criado_em,
-      estado,
-      anonimizada,
+      estado: stateLocal,
+      anonimizada: anonymizedLocal,
       optOut,
-      recolhido: !ultima,
-      titulo: optOut ? TITULO_OPT_OUT : TITULO_PADRAO,
+      recolhido: !lastLocal,
+      titulo: optOut ? TITLE_OPT_OUT : TITLE_DEFAULT,
       motivo: FRASE_DO_MOTIVO[p.motivo_codigo],
-      // O motivo aparece em destaque, e o resumo embaixo é que dizia quem
-      // percebeu: a atribuição ficava longe da frase que ela qualifica.
+
+
       percebidoPeloJev:
-        !anonimizada && p.motivo_codigo === "low_sentiment" && p.body.includes(MOTIVO_PERCEBIDO_PELO_JEV),
-      clienteQuer: anonimizada ? null : texto(p.title),
-      resumo: semContexto ? null : corpo,
-      semContexto,
-      falaDoCliente: anonimizada ? null : texto(p.notes),
-      textoDeQuemPassou: anonimizada ? null : texto(p.content),
-      tentativas: anonimizada ? [] : tentativasLegiveis(p.tentativas),
+        !anonymizedLocal && p.motivo_codigo === "low_sentiment" && p.body.includes(MOTIVO_PERCEBIDO_PELO_JEV),
+      clienteQuer: anonymizedLocal ? null : text(p.title),
+      resumo: withoutContext ? null : bodyLocal,
+      semContexto: withoutContext,
+      falaDoCliente: anonymizedLocal ? null : text(p.notes),
+      textoDeQuemPassou: anonymizedLocal ? null : text(p.content),
+      tentativas: anonymizedLocal ? [] : attemptsReadable(p.tentativas),
       aviso:
-        anonimizada || p.cliente_avisado === null
+        anonymizedLocal || p.cliente_avisado === null
           ? null
           : {
               avisado: p.cliente_avisado,
@@ -182,8 +176,8 @@ export function montarCartoesDaPassagem(
                   ? null
                   : FRASE_DO_MOTIVO_DO_AVISO[p.aviso_motivo_codigo],
             },
-      assumidaPor: estado === "reconhecida" ? (p.reconhecido_por_nome ?? null) : null,
-      acao: acaoDe({ estado, anonimizada, optOut, ultima, quem }),
+      assumidaPor: stateLocal === "reconhecida" ? (p.reconhecido_por_nome ?? null) : null,
+      acao: actionOf({ estado: stateLocal, anonimizada: anonymizedLocal, optOut, ultima: lastLocal, quem: whoLocal }),
     };
   });
 }

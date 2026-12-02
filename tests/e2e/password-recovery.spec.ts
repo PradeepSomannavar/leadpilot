@@ -24,12 +24,12 @@ test.beforeAll(async () => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  const { data, error } = await admin.auth.admin.createUser({
+  const { data: date, error } = await admin.auth.admin.createUser({
     email,
     password: oldPassword,
     email_confirm: true,
   });
-  if (error || !data.user) throw new Error(`seed createUser: ${error?.message}`);
+  if (error || !date.user) throw new Error(`seed createUser: ${error?.message}`);
 
   const slug = `e2e-recovery-${Date.now()}`;
   const { data: org, error: orgError } = await admin
@@ -39,14 +39,14 @@ test.beforeAll(async () => {
       display_name: "Loja E2E Recovery",
       legal_name: "Loja E2E Recovery",
       status: "active",
-      created_by: data.user.id,
+      created_by: date.user.id,
     })
     .select("id")
     .single();
   if (orgError || !org) throw new Error(`seed org: ${orgError?.message}`);
 
   const { error: memberError } = await admin.from("user_organizations").insert({
-    user_id: data.user.id,
+    user_id: date.user.id,
     organization_id: org.id,
     role: "admin",
     accepted_at: new Date().toISOString(),
@@ -54,13 +54,12 @@ test.beforeAll(async () => {
   if (memberError) throw new Error(`seed membership: ${memberError.message}`);
 });
 
-test("recuperar senha: forgot → e-mail → nova senha → login com a nova", async ({
+test("recover password: forgot → email → new password → login with new", async ({
   page,
   baseURL,
 }) => {
   test.setTimeout(120_000);
 
-  // 2. Login → link "Esqueci minha senha"
   await page.goto("/login");
   await page.getByRole("link", { name: "Forgot my password" }).click();
   await expect(page).toHaveURL(/\/login\/forgot$/);
@@ -68,26 +67,22 @@ test("recuperar senha: forgot → e-mail → nova senha → login com a nova", a
   await page.getByRole("button", { name: "Send reset link" }).click();
   await expect(page.getByText("Check your email")).toBeVisible();
 
-  // 3. Abre o e-mail real e segue o link de recovery
   const html = await waitForEmail(email, "Redefinir senha");
   const link = extractAuthConfirmLink(html, baseURL!);
   await seguirLinkDeAcesso(page, link);
   await expect(page).toHaveURL(/\/login\/reset/);
 
-  // 4. Define a senha nova
   await page.getByLabel("New password", { exact: true }).fill(newPassword);
   await page.getByLabel("Confirm new password").fill(newPassword);
   await page.getByRole("button", { name: "Set new password" }).click();
   await expect(page).toHaveURL(/\/login\?reset=success/);
   await expect(page.getByText("Senha redefinida com sucesso")).toBeVisible();
 
-  // 5a. Senha ANTIGA tem que falhar
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(oldPassword);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page.getByText("Incorrect email or password.")).toBeVisible();
 
-  // 5b. Senha NOVA entra
   await page.getByLabel("Password").fill(newPassword);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/(app|onboarding)\//, { timeout: 30_000 });

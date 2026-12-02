@@ -14,12 +14,12 @@ const pool = new pg.Pool({
   max: 2,
 });
 
-const ORG_A = "0be7a70c-0000-4000-8000-000000000001";
+const ORG = "0be7a70c-0000-4000-8000-000000000001";
 const ORG_B = "0be7a70c-0000-4000-8000-000000000002";
 
 beforeAll(async () => {
   for (const [id, slug] of [
-    [ORG_A, "org-camadas-a"],
+    [ORG, "org-camadas-a"],
     [ORG_B, "org-camadas-b"],
   ] as const) {
     await pool.query(
@@ -28,26 +28,26 @@ beforeAll(async () => {
       [id, slug],
     );
   }
-  // Controle positivo: no banco errado a contagem viria zerada e os casos abaixo
-  // passariam medindo nada.
+
+
   const { rows } = await pool.query<{ n: string }>(
     `select count(*)::text as n from organizations where id in ($1, $2)`,
-    [ORG_A, ORG_B],
+    [ORG, ORG_B],
   );
   if (rows[0]?.n !== "2") throw new Error(`fixture não chegou ao banco da porta ${PORT}`);
 });
 
 beforeEach(async () => {
-  await pool.query(`delete from org_guardrail_layers where organization_id in ($1, $2)`, [ORG_A, ORG_B]);
+  await pool.query(`delete from org_guardrail_layers where organization_id in ($1, $2)`, [ORG, ORG_B]);
 });
 
 afterAll(async () => {
-  await pool.query(`delete from organizations where id in ($1, $2)`, [ORG_A, ORG_B]);
+  await pool.query(`delete from organizations where id in ($1, $2)`, [ORG, ORG_B]);
   await pool.end();
 });
 
-describe("schema das camadas de segurança por organização", () => {
-  it("a tabela existe e a chave é (organização, camada)", async () => {
+describe("schema of security layers by organization", () => {
+  it("the table exists and the key is (organization, layer)", async () => {
     const { rows } = await pool.query<{ cols: string }>(
       `select string_agg(a.attname, ',' order by a.attnum) as cols
          from pg_constraint c
@@ -58,7 +58,7 @@ describe("schema das camadas de segurança por organização", () => {
     expect(rows[0]?.cols).toBe("organization_id,layer");
   });
 
-  it("RLS está LIGADA e as duas policies existem (leitura org-flat + escrita de admin)", async () => {
+  it("RLS is ON and both policies exist (org-flat reading + admin writing)", async () => {
     const { rows } = await pool.query<{ rls: boolean; policies: string }>(
       `select c.relrowsecurity as rls,
               coalesce(string_agg(p.polname, ',' order by p.polname), '') as policies
@@ -78,9 +78,9 @@ describe("schema das camadas de segurança por organização", () => {
     expect(rows[0]?.policies).not.toContain("tenant_isolation_org_guardrail_layers_all");
   });
 
-  it("`layer` NÃO tem CHECK — vocabulário aberto, de propósito", async () => {
-    // A ausência é a asserção. Um CHECK aqui faria o `update.sh` de um clone com
-    // valor legado quebrar, e a doutrina de migrations proíbe.
+  it("`layer` has NO CHECK — open vocabulary, on purpose", async () => {
+
+
     const { rows } = await pool.query<{ n: string }>(
       `select count(*)::text as n from pg_constraint
         where conrelid = 'public.org_guardrail_layers'::regclass and contype = 'c'`,
@@ -88,46 +88,46 @@ describe("schema das camadas de segurança por organização", () => {
     expect(rows[0]?.n).toBe("0");
   });
 
-  it("a mesma camada não pode ter duas verdades na mesma organização", async () => {
+  it("the same layer cannot have two truths in the same organization", async () => {
     await pool.query(
       `insert into org_guardrail_layers (organization_id, layer, enabled) values ($1, 'jailbreak', true)`,
-      [ORG_A],
+      [ORG],
     );
     await expect(
       pool.query(
         `insert into org_guardrail_layers (organization_id, layer, enabled) values ($1, 'jailbreak', false)`,
-        [ORG_A],
+        [ORG],
       ),
     ).rejects.toThrow(/duplicate key|unique/i);
   });
 
-  it("sem linha, a leitura devolve NÃO-ESCOLHIDO — não `false`", async () => {
-    // O caso que garante a compatibilidade: quem já decidiu no `.env` não muda de
-    // comportamento no dia em que a migration é aplicada.
-    expect(await lerCamadasDaOrg(pool, ORG_A)).toEqual({
+  it("without line, reading returns UNCHOSEN — not `false`", async () => {
+
+
+    expect(await lerCamadasDaOrg(pool, ORG)).toEqual({
       promessa_semantica: null,
       jailbreak: null,
       afirmacao_clinica: null,
     });
   });
 
-  it("a escolha atravessa, e `false` escolhido não vira `null`", async () => {
+  it("the choice crosses, and `false` chosen does not become `null`", async () => {
     await pool.query(
       `insert into org_guardrail_layers (organization_id, layer, enabled)
        values ($1, 'promessa_semantica', false), ($1, 'jailbreak', true)`,
-      [ORG_A],
+      [ORG],
     );
-    expect(await lerCamadasDaOrg(pool, ORG_A)).toEqual({
+    expect(await lerCamadasDaOrg(pool, ORG)).toEqual({
       promessa_semantica: false,
       jailbreak: true,
       afirmacao_clinica: null,
     });
   });
 
-  it("a escolha de uma organização não vaza para a outra", async () => {
+  it("the choice of one organization does not leak to the other", async () => {
     await pool.query(
       `insert into org_guardrail_layers (organization_id, layer, enabled) values ($1, 'jailbreak', false)`,
-      [ORG_A],
+      [ORG],
     );
     expect(await lerCamadasDaOrg(pool, ORG_B)).toEqual({
       promessa_semantica: null,
@@ -136,14 +136,14 @@ describe("schema das camadas de segurança por organização", () => {
     });
   });
 
-  it("camada desconhecida na linha é ignorada, não derruba a leitura", async () => {
-    // O preço declarado do vocabulário aberto: um clone que voltou de versão tem
-    // linha que este build não conhece, e ela não pode quebrar o turno.
+  it("unknown layer in the line is ignored, does not drop the reading", async () => {
+
+
     await pool.query(
       `insert into org_guardrail_layers (organization_id, layer, enabled) values ($1, 'camada_do_futuro', true)`,
-      [ORG_A],
+      [ORG],
     );
-    expect(await lerCamadasDaOrg(pool, ORG_A)).toEqual({
+    expect(await lerCamadasDaOrg(pool, ORG)).toEqual({
       promessa_semantica: null,
       jailbreak: null,
       afirmacao_clinica: null,

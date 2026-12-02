@@ -1,5 +1,5 @@
--- O host segura installation FOR UPDATE; admissão segura FOR SHARE da mesma linha.
--- Chamado somente após drenagem ou cancelamento explícito; suspender não basta.
+-- The host holds installation FOR UPDATE; admission holds FOR SHARE on the same row.
+-- Called only after draining or explicit cancellation; suspension is not enough.
 do $$ begin
   perform 1 from bench_state.installation where id=1 for update;
   if exists(select 1 from bench_state.jobs where contract_version<3 and status in ('pending','suspended')) then

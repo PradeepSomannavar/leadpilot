@@ -8,8 +8,8 @@ import {
 } from "@/lib/agent-engine/edge/llm/capabilities";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 
-describe("a chave da OpenRouter chega ao seam", () => {
-  it("llmEdgeConfigFromEnv carrega OPENROUTER_API_KEY", () => {
+describe("the OpenRouter key arrives in the seam", () => {
+  it("llmEdgeConfigFromEnv loads OPENROUTER_API_KEY", () => {
     const cfg = llmEdgeConfigFromEnv({ OPENROUTER_API_KEY: "sk-or-v1-teste" });
     expect(
       cfg.openrouterApiKey,
@@ -17,24 +17,24 @@ describe("a chave da OpenRouter chega ao seam", () => {
     ).toBe("sk-or-v1-teste");
   });
 
-  it("chave vazia não vira string vazia (o mesmo cuidado das outras duas)", () => {
+  it("empty key does not become empty string (same care as the other two)", () => {
     const cfg = llmEdgeConfigFromEnv({ OPENROUTER_API_KEY: "" });
     expect(cfg.openrouterApiKey).toBeUndefined();
   });
 
-  it("o resolvedor tem o ramo de fallback para openrouter", () => {
-    const fonte = readFileSync("lib/agent-engine/edge/llm/credentials.ts", "utf8");
-    expect(fonte).toMatch(/provider === 'openrouter' && cfg\.openrouterApiKey/);
+  it("the resolver has the fallback branch for openrouter", () => {
+    const source = readFileSync("lib/agent-engine/edge/llm/credentials.ts", "utf8");
+    expect(source).toMatch(/provider === 'openrouter' && cfg\.openrouterApiKey/);
   });
 });
 
-describe("capacidade num roteador é do MODELO, não do provedor", () => {
-  it("o instrumento distingue os providers conhecidos (controle positivo)", () => {
+describe("capacity on a router is the MODEL, not the provider", () => {
+  it("the instrument distinguishes known providers (positive control)", () => {
     expect(modelCapabilities("anthropic", "claude-sonnet-4-6").image).toBe(true);
     expect(modelCapabilities("provedor-que-nao-existe", "qualquer").image).toBe(false);
   });
 
-  it("openrouter + modelo de fabricante com visão enxerga imagem", () => {
+  it("openrouter + manufacturer model with vision sees image", () => {
     expect(
       modelCapabilities("openrouter", "openai/gpt-4o").image,
       "o comprovante do cliente virava marcador, e o aviso afirmava que o gpt-4o não enxerga imagens",
@@ -42,70 +42,70 @@ describe("capacidade num roteador é do MODELO, não do provedor", () => {
     expect(modelCapabilities("openrouter", "anthropic/claude-sonnet-4-6").image).toBe(true);
   });
 
-  it("openrouter + fabricante desconhecido continua conservador", () => {
-    // Conservador é o desfecho certo aqui: mandar imagem para um modelo que não
-    // a aceita quebra o turno inteiro. O que muda é o que se DIZ sobre isso.
+  it("openrouter + unknown manufacturer remains conservative", () => {
+
+
     expect(modelCapabilities("openrouter", "fabricante-x/modelo-y").image).toBe(false);
   });
 
-  it("'não sei' é distinguível de 'não consegue'", () => {
-    // Sem esta distinção, o aviso ao operador afirma uma limitação que ninguém
-    // verificou — e ele vai trocar de modelo por causa de uma frase inventada.
+  it("'I don't know' is distinguishable from 'I can't'", () => {
+
+
     expect(capacidadeEhConhecida("openrouter", "openai/gpt-4o")).toBe(true);
     expect(capacidadeEhConhecida("openrouter", "fabricante-x/modelo-y")).toBe(false);
     expect(capacidadeEhConhecida("anthropic", "claude-sonnet-4-6")).toBe(true);
   });
 
-  it("embedding/tts continuam rebaixados mesmo num fabricante capaz", () => {
+  it("embedding/tts remain lowered even in a capable manufacturer", () => {
     expect(modelCapabilities("openrouter", "openai/text-embedding-3-small").image).toBe(false);
   });
 });
 
-describe("o aviso de boot lê a mesma régua que a execução", () => {
-  it("OPENROUTER_API_KEY conta como chave de IA configurada", () => {
-    const fonte = readFileSync("lib/env.ts", "utf8");
-    const condicao = /if \(\s*!env\.AI_GATEWAY_API_KEY\s*&&\s*!env\.ANTHROPIC_API_KEY([^)]*)\)/.exec(fonte);
-    expect(condicao, "não achei o aviso de chave de IA no lib/env.ts — instrumento cego").not.toBeNull();
+describe("the boot prompt reads the same ruler as the run", () => {
+  it("OPENROUTER_API_KEY counts as configured AI key", () => {
+    const source = readFileSync("lib/env.ts", "utf8");
+    const condition = /if \(\s*!env\.AI_GATEWAY_API_KEY\s*&&\s*!env\.ANTHROPIC_API_KEY([^)]*)\)/.exec(source);
+    expect(condition, "não achei o aviso de chave de IA no lib/env.ts — instrumento cego").not.toBeNull();
     expect(
-      condicao?.[1],
+      condition?.[1],
       "o boot avisa que a IA está muda numa instalação só-OpenRouter, em que ela não está",
     ).toContain("OPENROUTER_API_KEY");
   });
 });
 
-describe("o worker de mídia obedece ao painel", () => {
-  it("lê o binding de visao_de_imagem antes de resolver o modelo", () => {
-    const fonte = readFileSync("workers/media-derive-worker.ts", "utf8");
-    expect(fonte).toMatch(/lerBindingDoPonto\(\s*admin,\s*row\.organization_id,\s*"visao_de_imagem"\s*\)/);
-    expect(fonte).toContain("ai_purpose_bindings");
+describe("the media worker obeys the panel", () => {
+  it("reads the image_view binding before resolving the model", () => {
+    const source = readFileSync("workers/media-derive-worker.ts", "utf8");
+    expect(source).toMatch(/lerBindingDoPonto\(\s*admin,\s*row\.organization_id,\s*"visao_de_imagem"\s*\)/);
+    expect(source).toContain("ai_purpose_bindings");
   });
 
-  it("a chave da OpenRouter é passada ao seam da derivação", () => {
-    const fonte = readFileSync("workers/media-derive-worker.ts", "utf8");
-    expect(fonte).toMatch(/openrouterApiKey: process\.env\.OPENROUTER_API_KEY/);
+  it("the OpenRouter key is passed to the derivation seam", () => {
+    const source = readFileSync("workers/media-derive-worker.ts", "utf8");
+    expect(source).toMatch(/openrouterApiKey: process\.env\.OPENROUTER_API_KEY/);
   });
 });
 
-describe("o instalador grava o provedor escolhido no banco", () => {
-  it("o install.sh atualiza settings.llm.provider quando não é anthropic", () => {
-    // `fn_seed_org_llm_defaults` semeia 'anthropic' fixo. Sem esta atualização,
-    // a pergunta "qual IA vai atender" não muda nada para o agent-engine.
-    const fonte = readFileSync("hostgator-setup-kit/install.sh", "utf8");
-    expect(fonte).toMatch(/jsonb_set\(\s*\n?\s*coalesce\(settings, '\{\}'::jsonb\), '\{llm,provider\}'/);
-    expect(fonte).toContain("${AI_PROVIDER}");
+describe("the installer writes the chosen provider to the database", () => {
+  it("install.sh updates settings.llm.provider when not anthropic", () => {
+
+
+    const source = readFileSync("hostgator-setup-kit/install.sh", "utf8");
+    expect(source).toMatch(/jsonb_set\(\s*\n?\s*coalesce\(settings, '\{\}'::jsonb\), '\{llm,provider\}'/);
+    expect(source).toContain("${AI_PROVIDER}");
   });
 
-  it("o bootstrap-owner faz o mesmo (é o caminho do e2e e da doc)", () => {
-    const fonte = readFileSync("scripts/bootstrap-owner.ts", "utf8");
-    expect(fonte).toContain("aplicarProvedorEscolhido");
-    expect(fonte).toMatch(/process\.env\.AI_PROVIDER/);
+  it("bootstrap-owner does the same (it's the e2e and doc path)", () => {
+    const source = readFileSync("scripts/bootstrap-owner.ts", "utf8");
+    expect(source).toContain("aplicarProvedorEscolhido");
+    expect(source).toMatch(/process\.env\.AI_PROVIDER/);
   });
 
-  it("e os dois gravam o MODELO do provedor escolhido, não só o provedor", () => {
+  it("and both record the MODEL of the chosen provider, not just the provider", () => {
     const bootstrap = readFileSync("scripts/bootstrap-owner.ts", "utf8");
     expect(bootstrap).toMatch(/escolherModeloNoCatalogo\(admin, escolhido\)/);
     expect(bootstrap).toMatch(/default_model: modelo/);
-    const instalador = readFileSync("hostgator-setup-kit/install.sh", "utf8");
-    expect(instalador).toMatch(/'\{llm,default_model\}'/);
+    const installer = readFileSync("hostgator-setup-kit/install.sh", "utf8");
+    expect(installer).toMatch(/'\{llm,default_model\}'/);
   });
 });

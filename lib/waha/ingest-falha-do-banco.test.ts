@@ -9,10 +9,10 @@ import {
 } from "@/lib/waha/falha-transitoria";
 import { dispatchWahaEvent, type WahaEnvelope } from "@/lib/waha/ingest";
 
-type Falha = { code: string; message: string } | null;
+type Failure = { code: string; message: string } | null;
 
-function banco(opts: { contato?: Falha; conversa?: Falha; insert?: Falha }) {
-  const consulta = () => {
+function database(opts: { contato?: Failure; conversa?: Failure; insert?: Failure }) {
+  const query = () => {
     const q = {
       eq: () => q,
       in: () => q,
@@ -25,8 +25,8 @@ function banco(opts: { contato?: Falha; conversa?: Falha; insert?: Falha }) {
   };
   return {
     from: () => ({
-      select: () => consulta(),
-      update: () => consulta(),
+      select: () => query(),
+      update: () => query(),
       insert: () => ({
         select: () => ({
           maybeSingle: async () =>
@@ -48,12 +48,12 @@ function banco(opts: { contato?: Falha; conversa?: Falha; insert?: Falha }) {
 
 const SESSION = { id: "sessao-1", organization_id: "org-1" };
 
-const recebida: WahaEnvelope = {
+const received: WahaEnvelope = {
   event: "message.any",
   session: "default",
   payload: { id: "false_5531988887777@c.us_3EB0AAA", from: "5531988887777@c.us", fromMe: false, body: "oi" },
 };
-const doCelular: WahaEnvelope = {
+const ofMobile: WahaEnvelope = {
   event: "message.any",
   session: "default",
   payload: {
@@ -68,70 +68,70 @@ const doCelular: WahaEnvelope = {
 const TIMEOUT = { code: "57014", message: "canceling statement due to statement timeout" };
 const NOT_NULL = { code: "23502", message: "null value in column violates not-null constraint" };
 
-const despacha = (admin: unknown, env: WahaEnvelope) =>
+const dispatches = (admin: unknown, env: WahaEnvelope) =>
   dispatchWahaEvent(admin as never, SESSION as never, env, "req-1");
 
-describe("a régua: transitória ou permanente", () => {
+describe("Transient versus permanent rules", () => {
   it.each([
-    ["57014", true], // statement timeout — o caso medido
-    ["08006", true], // conexão caiu
-    ["53300", true], // conexões esgotadas
-    ["40001", true], // serialização
-    ["PGRST000", true], // PostgREST sem banco
-    ["PGRST002", true], // PostgREST sem cache de schema
-    ["", true], // fetch failed / 5xx do gateway: sem código
-    ["23502", false], // not-null: o mesmo corpo falha sempre
-    ["22P02", false], // tipo inválido
-    ["42501", false], // permissão
-    ["P0001", false], // raise exception de regra
-    ["PGRST116", false], // pedido malformado
-  ])("código %s → transitória=%s", (code, esperado) => {
-    expect(ehFalhaTransitoria({ code, message: "x" })).toBe(esperado);
+    ["57014", true],
+    ["08006", true],
+    ["53300", true],
+    ["40001", true],
+    ["PGRST000", true],
+    ["PGRST002", true],
+    ["", true],
+    ["23502", false],
+    ["22P02", false],
+    ["42501", false],
+    ["P0001", false],
+    ["PGRST116", false],
+  ])("Code %s → transient=%s", (code, expected) => {
+    expect(ehFalhaTransitoria({ code, message: "x" })).toBe(expected);
   });
 
-  it("erro sem campo `code` nenhum é transitório (na dúvida, reentrega)", () => {
+  it("Errors without code are transient; uncertainty requests redelivery", () => {
     expect(ehFalhaTransitoria({ message: "TypeError: fetch failed" })).toBe(true);
   });
 });
 
-describe("a ingestão lança em vez de engolir", () => {
-  it("timeout no INSERT da mensagem recebida → FalhaTransitoriaDeIngestao", async () => {
-    await expect(despacha(banco({ insert: TIMEOUT }), recebida)).rejects.toBeInstanceOf(
+describe("Ingestion throws instead of swallowing", () => {
+  it("Inbound-message INSERT timeout → FalhaTransitoriaDeIngestao", async () => {
+    await expect(dispatches(database({ insert: TIMEOUT }), received)).rejects.toBeInstanceOf(
       FalhaTransitoriaDeIngestao,
     );
   });
 
-  it("timeout no upsert do contato → FalhaTransitoriaDeIngestao", async () => {
-    await expect(despacha(banco({ contato: TIMEOUT }), recebida)).rejects.toBeInstanceOf(
+  it("Contact-upsert timeout → FalhaTransitoriaDeIngestao", async () => {
+    await expect(dispatches(database({ contato: TIMEOUT }), received)).rejects.toBeInstanceOf(
       FalhaTransitoriaDeIngestao,
     );
   });
 
-  it("PostgREST sem banco no upsert da conversa → FalhaTransitoriaDeIngestao", async () => {
+  it("PostgREST without database during conversation upsert → FalhaTransitoriaDeIngestao", async () => {
     await expect(
-      despacha(banco({ conversa: { code: "PGRST000", message: "could not connect" } }), recebida),
+      dispatches(database({ conversa: { code: "PGRST000", message: "could not connect" } }), received),
     ).rejects.toBeInstanceOf(FalhaTransitoriaDeIngestao);
   });
 
-  it("timeout no INSERT da mensagem enviada pelo celular → FalhaTransitoriaDeIngestao", async () => {
-    await expect(despacha(banco({ insert: TIMEOUT }), doCelular)).rejects.toBeInstanceOf(
+  it("Mobile-outbound INSERT timeout → FalhaTransitoriaDeIngestao", async () => {
+    await expect(dispatches(database({ insert: TIMEOUT }), ofMobile)).rejects.toBeInstanceOf(
       FalhaTransitoriaDeIngestao,
     );
   });
 
-  it("erro de dado no INSERT → FalhaPermanenteDeIngestao (a rota não pede reentrega)", async () => {
-    await expect(despacha(banco({ insert: NOT_NULL }), recebida)).rejects.toBeInstanceOf(
+  it("INSERT data errors → FalhaPermanenteDeIngestao without route redelivery", async () => {
+    await expect(dispatches(database({ insert: NOT_NULL }), received)).rejects.toBeInstanceOf(
       FalhaPermanenteDeIngestao,
     );
   });
 
-  it("23505 continua sendo dedup: não lança", async () => {
+  it("23505 remains deduplication without throwing", async () => {
     await expect(
-      despacha(banco({ insert: { code: "23505", message: "duplicate key" } }), recebida),
+      dispatches(database({ insert: { code: "23505", message: "duplicate key" } }), received),
     ).resolves.toBeUndefined();
   });
 
-  it("controle: banco saudável não lança", async () => {
-    await expect(despacha(banco({}), recebida)).resolves.toBeUndefined();
+  it("Control: healthy database does not throw", async () => {
+    await expect(dispatches(database({}), received)).resolves.toBeUndefined();
   });
 });

@@ -12,7 +12,7 @@ import {
 import { textoDaFalhaDaLista } from "@/lib/inbox/falha-da-lista";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 
-// ── Dublês de transporte ────────────────────────────────────────────────────
+
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -21,9 +21,9 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
-function fetchQueEstoura(init: { signal: AbortSignal }): Promise<Response> {
-  return new Promise((_resolver, recusar) => {
-    init.signal.addEventListener("abort", () => recusar(init.signal.reason), { once: true });
+function fetchThatEstoura(init: { signal: AbortSignal }): Promise<Response> {
+  return new Promise((resolve, refuse) => {
+    init.signal.addEventListener("abort", () => refuse(init.signal.reason), { once: true });
   });
 }
 
@@ -37,15 +37,15 @@ afterEach(() => {
   cleanup();
 });
 
-/** Prazo curto: o teste mede a ESCADA, não os 10 s de produção. */
-const PRAZO = { timeoutMs: 10 };
 
-describe("1. duas falhas e a terceira responde — a tela mostra o dado", () => {
-  it("o cliente HTTP insiste e devolve a lista; a lista renderiza a conversa", async () => {
-    let tentativa = 0;
-    fetchMock.mockImplementation((_url: string, init: { signal: AbortSignal }) => {
-      tentativa += 1;
-      if (tentativa <= 2) return fetchQueEstoura(init);
+const DEADLINE = { timeoutMs: 10 };
+
+describe("1. two failures and the third responds — the screen shows the data", () => {
+  it("the HTTP client insists and returns the list; the list renders the conversation", async () => {
+    let attempt = 0;
+    fetchMock.mockImplementation((url: string, init: { signal: AbortSignal }) => {
+      attempt += 1;
+      if (attempt <= 2) return fetchThatEstoura(init);
       return Promise.resolve(
         jsonResponse(200, {
           data: [{ id: "conv-1", status: "open", last_message_at: "2026-11-12T12:00:00Z" }],
@@ -54,17 +54,17 @@ describe("1. duas falhas e a terceira responde — a tela mostra o dado", () => 
       );
     });
 
-    const resposta = await apiClient.get<{ data: { id: string }[] }>(
+    const answer = await apiClient.get<{ data: { id: string }[] }>(
       "/api/v1/conversations?limit=50",
-      PRAZO,
+      DEADLINE,
     );
 
-    expect(tentativa).toBe(3);
-    expect(resposta.data.map((c) => c.id)).toEqual(["conv-1"]);
+    expect(attempt).toBe(3);
+    expect(answer.data.map((c) => c.id)).toEqual(["conv-1"]);
 
-    // A tela recebe exatamente este payload (`items` = `pages[].data`).
-    montarLista({
-      data: { pages: [{ data: resposta.data, meta: { has_more: false } }] },
+
+    buildList({
+      data: { pages: [{ data: answer.data, meta: { has_more: false } }] },
     });
     expect(screen.getByTestId("linha")).toHaveTextContent("conv-1");
     expect(screen.queryByText(/No conversations here yet/i)).not.toBeInTheDocument();
@@ -72,85 +72,85 @@ describe("1. duas falhas e a terceira responde — a tela mostra o dado", () => 
   });
 });
 
-describe("2. três falhas seguidas — falha visível, nunca lista vazia", () => {
-  it("diz que o tempo esgotou, avisa que os dados estão salvos e oferece tentar de novo", async () => {
-    fetchMock.mockImplementation((_url: string, init: { signal: AbortSignal }) =>
-      fetchQueEstoura(init),
+describe("2. three failures in a row — visible failure, never empty list", () => {
+  it("says the time has run out, notifies you that the data is saved and offers to try again", async () => {
+    fetchMock.mockImplementation((url: string, init: { signal: AbortSignal }) =>
+      fetchThatEstoura(init),
     );
 
-    const erro: unknown = await apiClient
-      .get("/api/v1/conversations?limit=50", PRAZO)
+    const error: unknown = await apiClient
+      .get("/api/v1/conversations?limit=50", DEADLINE)
       .catch((e: unknown) => e);
 
-    // A escada gastou as três tentativas e desistiu.
+
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect((erro as { name?: string }).name).toBe("TimeoutError");
+    expect((error as { name?: string }).name).toBe("TimeoutError");
 
-    montarLista({ isError: true, error: erro });
+    buildList({ isError: true, error: error });
 
-    // O motivo, com nome: era "Erro ao carregar conversas" para TODAS as falhas.
+
     expect(screen.getByRole("alert")).toHaveTextContent(
       "The conversations query timed out.",
     );
     expect(screen.getByRole("alert")).toHaveTextContent("The conversations are still saved.");
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 
-    // O desfecho que a issue chama de pior: dizer que a caixa está vazia.
+
     expect(screen.queryByText(/No conversations here yet/i)).not.toBeInTheDocument();
   });
 
-  it("o aviso da falha transitória não é 'Erro inesperado'", () => {
-    const semTraducao = (texto: string) => texto;
+  it("the transient failure warning is not 'Unexpected error'", () => {
+    const withoutTranslation = (text: string) => text;
     const timeout = new DOMException("The request didn't respond within 10000ms.", "TimeoutError");
-    expect(textoDaFalhaDaLista(timeout, semTraducao)).toBe(
+    expect(textoDaFalhaDaLista(timeout, withoutTranslation)).toBe(
       "The conversations query timed out.",
     );
-    expect(textoDaFalhaDaLista(new TypeError("fetch failed"), semTraducao)).toBe(
+    expect(textoDaFalhaDaLista(new TypeError("fetch failed"), withoutTranslation)).toBe(
       "We couldn't reach the server. Check your connection.",
     );
-    // O genérico continua existindo — para o que é de fato desconhecido.
-    expect(textoDaFalhaDaLista(new Error("qualquer coisa"), semTraducao)).toBe(
+
+    expect(textoDaFalhaDaLista(new Error("qualquer coisa"), withoutTranslation)).toBe(
       "Error loading conversations.",
     );
   });
 });
 
-describe("3. erro de contrato — nenhuma retentativa", () => {
-  it("400 é enviado UMA vez só", async () => {
+describe("3. contract error — no retry", () => {
+  it("400 is sent ONLY once", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse(400, { error: { code: "invalid_request", message: "invalid cursor" } }),
     );
 
-    const erro: unknown = await apiClient
-      .get("/api/v1/conversations?cursor=xx", PRAZO)
+    const error: unknown = await apiClient
+      .get("/api/v1/conversations?cursor=xx", DEADLINE)
       .catch((e: unknown) => e);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(erro).toBeInstanceOf(ApiError);
-    expect((erro as ApiError).status).toBe(400);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(400);
   });
 
-  it("a régua fecha 400/401/403/404/422 e abre 429/502/503/504", () => {
+  it("the ruler closes 400/401/403/404/422 and opens 429/502/503/504", () => {
     for (const status of [400, 401, 403, 404, 409, 422]) {
       expect(statusValeRepetir(status)).toBe(false);
     }
     for (const status of [429, 502, 503, 504]) {
       expect(statusValeRepetir(status)).toBe(true);
     }
-    // 500 fica FORA de propósito: não está no relato e repetir um erro interno
-    // é apostar que ele é transitório — decisão que não se toma sem medir.
+
+
     expect(STATUS_QUE_VALE_REPETIR.has(500)).toBe(false);
 
-    // A ESCRITA é mais estreita: só onde o servidor DISSE que nada aconteceu.
-    // 502/504 não dão essa garantia, e repetir escrita ali duplica mensagem.
+
+
     expect(statusValeRepetirEscrita(429)).toBe(true);
     expect(statusValeRepetirEscrita(503)).toBe(true);
     expect(statusValeRepetirEscrita(502)).toBe(false);
     expect(statusValeRepetirEscrita(504)).toBe(false);
   });
 
-  it("a tela de 400 nomeia o pedido recusado, e não um timeout", () => {
-    montarLista({
+  it("the 400 screen names the rejected request, not a timeout", () => {
+    buildList({
       isError: true,
       error: new ApiError(400, "invalid_request", undefined, "r-1", "invalid cursor"),
     });
@@ -161,38 +161,38 @@ describe("3. erro de contrato — nenhuma retentativa", () => {
   });
 });
 
-describe("4. leitura insiste; escrita só quando o servidor diz que nada aconteceu", () => {
-  it("GET com 502 repete — é o estado que o relato pede", async () => {
+describe("4. reading insists; written only when the server says nothing happened", () => {
+  it("GET with 502 repeats — this is the state the report requests", async () => {
     fetchMock.mockImplementation(async () =>
       jsonResponse(502, { error: { code: "bad_gateway", message: "x" } }),
     );
-    await apiClient.get("/api/v1/conversations", PRAZO).catch(() => undefined);
+    await apiClient.get("/api/v1/conversations", DEADLINE).catch(() => undefined);
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it("POST com 503 repete (o servidor DISSE que não processou, como no discador)", async () => {
+  it("POST with 503 repeats (the server SAID it did not process, as in the dialer)", async () => {
     fetchMock
       .mockResolvedValueOnce(
         jsonResponse(503, { error: { code: "wacalls_not_connected", message: "x" } }),
       )
       .mockResolvedValueOnce(jsonResponse(201, { data: { id: "c1" } }));
-    await apiClient.post("/api/v1/voice/calls", { contactId: "x" }, PRAZO);
+    await apiClient.post("/api/v1/voice/calls", { contactId: "x" }, DEADLINE);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("POST com 504 NÃO repete — o destino pode ter processado e só a resposta sumiu", async () => {
+  it("POST with 504 DOES NOT repeat — the destination may have processed and only the response disappeared", async () => {
     fetchMock.mockImplementation(async () =>
       jsonResponse(504, { error: { code: "gateway_timeout", message: "x" } }),
     );
-    await apiClient.post("/api/v1/messages", { texto: "oi" }, PRAZO).catch(() => undefined);
-    // Duplicar mensagem é pior que o timeout: o corpo sai UMA vez.
+    await apiClient.post("/api/v1/messages", { texto: "oi" }, DEADLINE).catch(() => undefined);
+
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("5. lista já carregada sobrevive à falha", () => {
-  it("erro no refetch mantém as linhas na tela", () => {
-    montarLista({
+describe("5. Already loaded list survives crash", () => {
+  it("error in refetch keeps the lines on the screen", () => {
+    buildList({
       isError: true,
       error: new DOMException("tempo esgotado", "TimeoutError"),
       data: {
@@ -206,8 +206,8 @@ describe("5. lista já carregada sobrevive à falha", () => {
   });
 });
 
-describe("classificação de uma ponta a outra", () => {
-  it("tempo esgotado, servidor e sessão são estados distintos", () => {
+describe("classification from end to end", () => {
+  it("timeout, server and session are different states", () => {
     expect(tipoDeFalha(new DOMException("x", "TimeoutError"))).toBe("tempo_esgotado");
     expect(tipoDeFalha(new ApiError(503, "service_unavailable", undefined, "r"))).toBe("servidor");
     expect(tipoDeFalha(new ApiError(502, "bad_gateway", undefined, "r"))).toBe("servidor");
@@ -216,7 +216,7 @@ describe("classificação de uma ponta a outra", () => {
   });
 });
 
-// ── Harness da lista ────────────────────────────────────────────────────────
+
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
@@ -234,7 +234,7 @@ vi.mock("@/hooks/inbox/useMarcarComoExemplo", () => ({
 
 const { ConversationList } = await import("@/components/inbox/ConversationList");
 
-function montarLista(estado: Record<string, unknown>) {
+function buildList(state: Record<string, unknown>) {
   return render(
     <ConversationList
       listQuery={
@@ -246,7 +246,7 @@ function montarLista(estado: Record<string, unknown>) {
           isFetchingNextPage: false,
           fetchNextPage: vi.fn(),
           refetch: vi.fn(),
-          ...estado,
+          ...state,
         } as never
       }
       filters={{} as ConversationsFilters}

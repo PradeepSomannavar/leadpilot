@@ -7,20 +7,20 @@ import * as fs from "node:fs";
 import { CREDS, EVIDENCE, cardLocator, gotoBoard, login, shotCard, shotPage } from "./qa-helpers";
 import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
 
-/** Lead do seed que nasce sem dono — é ele que exercita as transferências. */
+
 const LEAD = "Marina Costa — clareamento";
 
-/** Donos-agente que o seed já cria (Wave 1). Cobrem os DOIS casos de tooltip. */
-const LEAD_AGENTE_COM_VERSAO = "Rogério Paiva — avaliação inicial"; // Lia — AgendaPlus · v24
-const LEAD_AGENTE_SEM_VERSAO = "Caio Ribeiro — dor de dente"; // Bot Padrão E2E, sem versão
+
+const LEAD_AGENT_WITH_VERSION = "Rogério Paiva — avaliação inicial";
+const LEAD_AGENT_WITHOUT_VERSION = "Caio Ribeiro — dor de dente";
 
 const results: { n: number; nome: string; ok: boolean; detalhe: string }[] = [];
-function record(n: number, nome: string, ok: boolean, detalhe: string): void {
-  results.push({ n, nome, ok, detalhe });
-  console.info(`${ok ? "PASS" : "FALHA"}  [cenário ${n}] ${nome} — ${detalhe}`);
+function record(n: number, name: string, ok: boolean, detail: string): void {
+  results.push({ n, nome: name, ok, detalhe: detail });
+  console.info(`${ok ? "PASS" : "FALHA"}  [cenário ${n}] ${name} — ${detail}`);
 }
 
-/** Agente destino: mesma regra do endpoint /assignable (não arquivado + ativo). */
+
 async function pickAgent(): Promise<{ id: string; name: string; version: number | null }> {
   const env = carregarEnvLocal();
   const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -51,7 +51,7 @@ async function pickAgent(): Promise<{ id: string; name: string; version: number 
   return { id: agent.id, name: agent.name, version };
 }
 
-/** Abre o menu ⋮ do card e entra no submenu "Responsável". */
+
 async function openOwnerMenu(page: Page, title: string): Promise<void> {
   const { card } = await cardLocator(page, title);
   await card.hover();
@@ -65,7 +65,7 @@ async function openOwnerMenu(page: Page, title: string): Promise<void> {
   await sub.click();
 }
 
-/** Estado do dono desenhado no card: forma do avatar + rótulo + tooltip. */
+
 async function ownerState(page: Page, title: string) {
   const { card } = await cardLocator(page, title);
   return card.evaluate((el: Element) => {
@@ -78,7 +78,7 @@ async function ownerState(page: Page, title: string) {
       tooltip: badge?.getAttribute("title") ?? null,
       ariaLabel: badge?.getAttribute("aria-label") ?? null,
       iniciais: avatar?.textContent?.trim() ?? null,
-      // agente = círculo vazado (border + ring, fundo transparente)
+
       vazadoComAnel: /border/.test(cls) && /ring/.test(cls),
       preenchido: /bg-accent-soft/.test(cls),
       temEmoji: /\p{Extended_Pictographic}/u.test(txt),
@@ -101,51 +101,51 @@ async function main(): Promise<void> {
   await login(page, "manager");
   await gotoBoard(page);
 
-  // ---- Cenário 1a: os donos-agente que o seed já criou ---------------------
-  // Dois tooltips, dois casos: agente COM versão publicada e agente SEM.
-  const comVersao = await ownerState(page, LEAD_AGENTE_COM_VERSAO);
+
+
+  const withVersion = await ownerState(page, LEAD_AGENT_WITH_VERSION);
   record(
     1,
-    `dono-agente do seed com versão publicada (${LEAD_AGENTE_COM_VERSAO.slice(0, 20)}…)`,
-    comVersao.vazadoComAnel && / · v\d+$/.test(comVersao.tooltip ?? "") && !comVersao.temEmoji && !comVersao.temBadgeAI,
-    `vazadoComAnel=${comVersao.vazadoComAnel} tooltip="${comVersao.tooltip}" emoji=${comVersao.temEmoji} badgeAI=${comVersao.temBadgeAI}`,
+    `dono-agente do seed com versão publicada (${LEAD_AGENT_WITH_VERSION.slice(0, 20)}…)`,
+    withVersion.vazadoComAnel && / · v\d+$/.test(withVersion.tooltip ?? "") && !withVersion.temEmoji && !withVersion.temBadgeAI,
+    `vazadoComAnel=${withVersion.vazadoComAnel} tooltip="${withVersion.tooltip}" emoji=${withVersion.temEmoji} badgeAI=${withVersion.temBadgeAI}`,
   );
-  await shotCard(page, LEAD_AGENTE_COM_VERSAO, "wave-1-cenario-1-agente-com-versao.png");
+  await shotCard(page, LEAD_AGENT_WITH_VERSION, "wave-1-cenario-1-agente-com-versao.png");
 
-  const semVersao = await ownerState(page, LEAD_AGENTE_SEM_VERSAO);
-  const tooltipSemVersao = semVersao.tooltip ?? "";
+  const withoutVersion = await ownerState(page, LEAD_AGENT_WITHOUT_VERSION);
+  const tooltipWithoutVersion = withoutVersion.tooltip ?? "";
   record(
     1.2 as unknown as number,
     "agente SEM versão publicada: tooltip só com o nome, sem ' · v' pendurado nem 'undefined'",
-    semVersao.vazadoComAnel &&
-      !/ · v/.test(tooltipSemVersao) &&
-      !/undefined|null|NaN/i.test(tooltipSemVersao) &&
-      tooltipSemVersao.length > 0,
-    `tooltip="${tooltipSemVersao}" vazadoComAnel=${semVersao.vazadoComAnel}`,
+    withoutVersion.vazadoComAnel &&
+      !/ · v/.test(tooltipWithoutVersion) &&
+      !/undefined|null|NaN/i.test(tooltipWithoutVersion) &&
+      tooltipWithoutVersion.length > 0,
+    `tooltip="${tooltipWithoutVersion}" vazadoComAnel=${withoutVersion.vazadoComAnel}`,
   );
-  await shotCard(page, LEAD_AGENTE_SEM_VERSAO, "wave-1-cenario-1-agente-sem-versao.png");
+  await shotCard(page, LEAD_AGENT_WITHOUT_VERSION, "wave-1-cenario-1-agente-sem-versao.png");
 
-  const dims = await page.evaluate((titulos: string[]) => {
+  const dims = await page.evaluate((titles: string[]) => {
     const out: ({ w: number; h: number; peso: string } | null)[] = [];
     const cards = Array.from(document.querySelectorAll("[data-rfd-draggable-id]"));
-    for (const titulo of titulos) {
-      let achado: { w: number; h: number; peso: string } | null = null;
+    for (const titulo of titles) {
+      let find: { w: number; h: number; peso: string } | null = null;
       for (const card of cards) {
         if (!(card.textContent ?? "").includes(titulo)) continue;
         const av = card.querySelector("[aria-label^='Responsável:'] span[aria-hidden]");
         if (!av) break;
         const r = av.getBoundingClientRect();
-        achado = {
+        find = {
           w: Math.round(r.width),
           h: Math.round(r.height),
           peso: getComputedStyle(av).fontWeight,
         };
         break;
       }
-      out.push(achado);
+      out.push(find);
     }
     return { agente: out[0]!, humano: out[1]! };
-  }, [LEAD_AGENTE_COM_VERSAO, "Clínica Vitalis — implantes"]);
+  }, [LEAD_AGENT_WITH_VERSION, "Clínica Vitalis — implantes"]);
   record(
     1.3 as unknown as number,
     "avatar do agente tem MESMO tamanho e peso do humano (§5)",
@@ -159,79 +159,79 @@ async function main(): Promise<void> {
 
   const ownerFilter = page.getByRole("button", { name: /^Responsável:/ });
   await ownerFilter.click();
-  const menuItens = await page.getByRole("menuitem").allTextContents();
-  const temHumano = menuItens.some((t) => /E2E (Admin|Manager|Agent)/.test(t));
-  const temAgente = menuItens.some((t) => t.includes(agent.name));
+  const menuItems = await page.getByRole("menuitem").allTextContents();
+  const hasHuman = menuItems.some((t) => /E2E (Admin|Manager|Agent)/.test(t));
+  const hasAgent = menuItems.some((t) => t.includes(agent.name));
   record(
     2,
     "filtro lista agentes JUNTO dos humanos",
-    temHumano && temAgente,
-    `humano=${temHumano} agente=${temAgente} · itens: ${menuItens.join(" | ").slice(0, 170)}`,
+    hasHuman && hasAgent,
+    `humano=${hasHuman} agente=${hasAgent} · itens: ${menuItems.join(" | ").slice(0, 170)}`,
   );
 
-  const segregacao = await page.evaluate((nomeAgente: string) => {
-    const itens = Array.from(
+  const segregation = await page.evaluate((nameAgent: string) => {
+    const items = Array.from(
       document.querySelectorAll('[role="menuitem"], [role="separator"]'),
     );
-    let ultimoHumano = -1;
-    let primeiroAgente = -1;
-    itens.forEach((el, i) => {
+    let lastHuman = -1;
+    let firstAgent = -1;
+    items.forEach((el, i) => {
       const t = (el.textContent ?? "").trim();
       if (el.getAttribute("role") !== "menuitem") return;
       if (t === "Me") return;
-      if (/E2E (Admin|Manager|Agent)/.test(t)) ultimoHumano = i;
-      if (primeiroAgente === -1 && t.includes(nomeAgente)) primeiroAgente = i;
+      if (/E2E (Admin|Manager|Agent)/.test(t)) lastHuman = i;
+      if (firstAgent === -1 && t.includes(nameAgent)) firstAgent = i;
     });
-    if (ultimoHumano === -1 || primeiroAgente === -1) {
-      return { medivel: false, separadoresEntre: -1, ordem: itens.map((e) => (e.textContent ?? "").trim().slice(0, 18)) };
+    if (lastHuman === -1 || firstAgent === -1) {
+      return { medivel: false, separadoresEntre: -1, ordem: items.map((e) => (e.textContent ?? "").trim().slice(0, 18)) };
     }
-    const inicio = Math.min(ultimoHumano, primeiroAgente);
-    const fim = Math.max(ultimoHumano, primeiroAgente);
-    const separadoresEntre = itens
-      .slice(inicio + 1, fim)
+    const start = Math.min(lastHuman, firstAgent);
+    const end = Math.max(lastHuman, firstAgent);
+    const separadoresBetween = items
+      .slice(start + 1, end)
       .filter((e) => e.getAttribute("role") === "separator").length;
-    return { medivel: true, separadoresEntre, ordem: [] as string[] };
+    return { medivel: true, separadoresEntre: separadoresBetween, ordem: [] as string[] };
   }, agent.name);
   record(
     2.2 as unknown as number,
     "sem separador segregando agentes dos humanos (a lista é MESMA de verdade)",
-    segregacao.medivel && segregacao.separadoresEntre === 0,
-    segregacao.medivel
-      ? `separadores entre o último humano e o primeiro agente: ${segregacao.separadoresEntre}`
-      : `não deu para medir — ordem do menu: ${segregacao.ordem.join(" | ")}`,
+    segregation.medivel && segregation.separadoresEntre === 0,
+    segregation.medivel
+      ? `separadores entre o último humano e o primeiro agente: ${segregation.separadoresEntre}`
+      : `não deu para medir — ordem do menu: ${segregation.ordem.join(" | ")}`,
   );
   await shotPage(page, "wave-1-cenario-2-filtro-aberto.png", false);
 
   await page.getByRole("menuitem").filter({ hasText: agent.name }).first().click();
   await page.waitForTimeout(1200);
-  const visiveis = await page.locator("[data-rfd-draggable-id]").allTextContents();
-  const temRogerio = visiveis.some((t) => t.includes(LEAD_AGENTE_COM_VERSAO));
-  const temCaio = visiveis.some((t) => t.includes(LEAD_AGENTE_SEM_VERSAO));
-  const temHumanoLead = visiveis.some((t) => t.includes("Grupo Odonto Sul"));
+  const visible = await page.locator("[data-rfd-draggable-id]").allTextContents();
+  const hasRogerio = visible.some((t) => t.includes(LEAD_AGENT_WITH_VERSION));
+  const hasCaio = visible.some((t) => t.includes(LEAD_AGENT_WITHOUT_VERSION));
+  const hasHumanLead = visible.some((t) => t.includes("Grupo Odonto Sul"));
   record(
     2.1 as unknown as number,
     `filtrar por "${agent.name}" devolve SÓ os leads dele`,
-    temRogerio && !temCaio && !temHumanoLead,
-    `Rogério(Lia)=${temRogerio} · Caio(OUTRO agente)=${temCaio} · lead humano=${temHumanoLead}`,
+    hasRogerio && !hasCaio && !hasHumanLead,
+    `Rogério(Lia)=${hasRogerio} · Caio(OUTRO agente)=${hasCaio} · lead humano=${hasHumanLead}`,
   );
   await shotPage(page, "wave-1-cenario-2-filtrado-por-agente.png");
 
-  // volta o filtro para Todos
+
   await page.getByRole("button", { name: /^Responsável:/ }).click();
   await page.getByRole("menuitem", { name: "All" }).click();
   await page.waitForTimeout(800);
 
-  // ---- Cenário 1b: atribuir a um agente pela UI ----------------------------
+
   await openOwnerMenu(page, LEAD);
   const agentItem = page.getByRole("menuitem").filter({ hasText: agent.name }).first();
   if ((await agentItem.count()) === 0) {
     throw new Error(`[cenário 1] agente "${agent.name}" não aparece no submenu Responsável`);
   }
   await agentItem.click();
-  await page.waitForTimeout(1500); // mutação + refetch do board
+  await page.waitForTimeout(1500);
 
   const s1 = await ownerState(page, LEAD);
-  const tooltipEsperado = agent.version != null ? `${agent.name} · v${agent.version}` : agent.name;
+  const tooltipExpected = agent.version != null ? `${agent.name} · v${agent.version}` : agent.name;
   record(
     1.1 as unknown as number,
     "atribuir a agente PELA UI: card vira avatar vazado com anel + tooltip certo",
@@ -239,25 +239,25 @@ async function main(): Promise<void> {
       !s1.semResponsavel &&
       !s1.temEmoji &&
       !s1.temBadgeAI &&
-      s1.tooltip === tooltipEsperado,
+      s1.tooltip === tooltipExpected,
     `vazadoComAnel=${s1.vazadoComAnel} semResponsavel=${s1.semResponsavel} emoji=${s1.temEmoji} badgeAI=${s1.temBadgeAI} tooltip="${s1.tooltip}"`,
   );
   await shotCard(page, LEAD, "wave-1-cenario-1-card-agente.png");
 
-  // ---- Cenário 3: transferir agente→humano e humano→agente ------------------
+
   await openOwnerMenu(page, LEAD);
-  const humano = page.getByRole("menuitem").filter({ hasText: "E2E Manager" }).first();
-  if ((await humano.count()) === 0) throw new Error("[cenário 3] humano não listado no submenu");
-  await humano.click();
+  const human = page.getByRole("menuitem").filter({ hasText: "E2E Manager" }).first();
+  if ((await human.count()) === 0) throw new Error("[cenário 3] humano não listado no submenu");
+  await human.click();
   await page.waitForTimeout(1500);
   await page.reload();
   await page.waitForLoadState("networkidle").catch(() => null);
-  const s3a = await ownerState(page, LEAD);
+  const s3 = await ownerState(page, LEAD);
   record(
     3,
     "transferência agente→humano persiste após reload",
-    s3a.preenchido && !s3a.vazadoComAnel && !s3a.semResponsavel,
-    `preenchido=${s3a.preenchido} vazadoComAnel=${s3a.vazadoComAnel} aria="${s3a.ariaLabel}"`,
+    s3.preenchido && !s3.vazadoComAnel && !s3.semResponsavel,
+    `preenchido=${s3.preenchido} vazadoComAnel=${s3.vazadoComAnel} aria="${s3.ariaLabel}"`,
   );
   await shotCard(page, LEAD, "wave-1-cenario-3-dono-humano.png");
 
@@ -266,29 +266,29 @@ async function main(): Promise<void> {
   await page.waitForTimeout(1500);
   await page.reload();
   await page.waitForLoadState("networkidle").catch(() => null);
-  const s3b = await ownerState(page, LEAD);
+  const s3B = await ownerState(page, LEAD);
   record(
     3.1 as unknown as number,
     "transferência humano→agente persiste após reload",
-    s3b.vazadoComAnel && !s3b.semResponsavel,
-    `vazadoComAnel=${s3b.vazadoComAnel} tooltip="${s3b.tooltip}"`,
+    s3B.vazadoComAnel && !s3B.semResponsavel,
+    `vazadoComAnel=${s3B.vazadoComAnel} tooltip="${s3B.tooltip}"`,
   );
   await shotCard(page, LEAD, "wave-1-cenario-3-dono-agente.png");
 
-  // ---- axe-core + foto do board (teste do metro) ---------------------------
+
   const axe = await new AxeBuilder({ page }).analyze();
-  const graves = axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
+  const serious = axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
   record(
     5 as unknown as number,
     "axe-core sem violação nova",
-    graves.length === 0,
-    graves.length === 0
+    serious.length === 0,
+    serious.length === 0
       ? `${axe.violations.length} violação(ões) leve(s), 0 grave`
-      : graves.map((v) => `${v.impact}:${v.id}(${v.nodes.length})`).join(", "),
+      : serious.map((v) => `${v.impact}:${v.id}(${v.nodes.length})`).join(", "),
   );
   await shotPage(page, "wave-1-board-com-agente.png");
 
-  // ---- Cenário 4: viewer não reatribui -------------------------------------
+
   const viewerCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const viewerPage = await viewerCtx.newPage();
   await login(viewerPage, "viewer");
@@ -296,10 +296,10 @@ async function main(): Promise<void> {
   const { card: viewerCard } = await cardLocator(viewerPage, LEAD);
   await viewerCard.hover();
   const viewerTrigger = viewerCard.getByRole("button", { name: "Deal actions" });
-  let submenuVisivel = false;
+  let submenuVisible = false;
   if ((await viewerTrigger.count()) > 0) {
     await viewerTrigger.click();
-    submenuVisivel = await viewerPage
+    submenuVisible = await viewerPage
       .getByRole("menuitem", { name: "Owner" })
       .isVisible()
       .catch(() => false);
@@ -307,32 +307,32 @@ async function main(): Promise<void> {
   record(
     4,
     "viewer NÃO consegue reatribuir",
-    !submenuVisivel,
-    submenuVisivel
+    !submenuVisible,
+    submenuVisible
       ? "submenu Responsável VISÍVEL para viewer — RBAC furado"
       : `menu ${(await viewerTrigger.count()) > 0 ? "abre, mas sem submenu Responsável" : "nem existe para viewer"}`,
   );
   await shotPage(viewerPage, "wave-1-cenario-4-viewer.png", false);
   await viewerCtx.close();
 
-  // ---- devolve o fixture ao estado do seed, pela própria UI ----------------
+
   await openOwnerMenu(page, LEAD);
   await page.getByRole("menuitem", { name: "No owner" }).click();
   await page.waitForTimeout(1500);
-  const sFinal = await ownerState(page, LEAD);
+  const sEnd = await ownerState(page, LEAD);
   record(
     6 as unknown as number,
     'fixture restaurado para "Sem responsável" pela UI',
-    sFinal.semResponsavel,
-    `semResponsavel=${sFinal.semResponsavel}`,
+    sEnd.semResponsavel,
+    `semResponsavel=${sEnd.semResponsavel}`,
   );
 
   await browser.close();
 
-  const falhas = results.filter((r) => !r.ok);
-  console.info(`\n=== WAVE 1: ${results.length - falhas.length}/${results.length} PASS ===`);
-  if (falhas.length) {
-    for (const f of falhas) console.info(`  FALHA [${f.n}] ${f.nome}: ${f.detalhe}`);
+  const failures = results.filter((r) => !r.ok);
+  console.info(`\n=== WAVE 1: ${results.length - failures.length}/${results.length} PASS ===`);
+  if (failures.length) {
+    for (const f of failures) console.info(`  FALHA [${f.n}] ${f.nome}: ${f.detalhe}`);
     process.exit(1);
   }
 }

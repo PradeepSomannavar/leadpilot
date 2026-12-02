@@ -1,4 +1,4 @@
-/** Seed do cenário que fez o defeito aparecer: UM usuário em DUAS organizações. */
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -6,22 +6,22 @@ import { createClient } from "@supabase/supabase-js";
 
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-duas-organizacoes", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-duas-organizacoes", credentials);
 
-const admin = createClient(credenciais.url, credenciais.serviceRole, {
+const admin = createClient(credentials.url, credentials.serviceRole, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
-/** ⚠️ SLUG PRÓPRIO, e a troca dele é o conserto de um CI vermelho. */
-const ORG_B_SLUG = "e2e-org-b";
-const ORG_B_NOME = "E2E Segunda Organização";
 
-/** Um tipo por org, com nome que não existe na outra. É a asserção da spec. */
-const TIPO_A = { slug: "so-da-org-a", nome: "Atendimento Só Da Org A" };
-const TIPO_B = { slug: "so-da-org-b", nome: "Atendimento Só Da Org B" };
+const ORG_B_SLUG = "e2e-org-b";
+const ORG_B_NAME = "E2E Segunda Organização";
+
+
+const TYPE_A = { slug: "so-da-org-a", nome: "Atendimento Só Da Org A" };
+const TYPE_B = { slug: "so-da-org-b", nome: "Atendimento Só Da Org B" };
 
 interface Creds {
   org_id: string;
@@ -31,18 +31,18 @@ interface Creds {
 }
 
 async function orgB(): Promise<string> {
-  const { data: existente, error } = await admin
+  const { data: existing, error } = await admin
     .from("organizations")
     .select("id")
     .eq("slug", ORG_B_SLUG)
     .maybeSingle();
   if (error) throw new Error(`buscar org B: ${error.message}`);
-  if (existente) {
-    const id = (existente as { id: string }).id;
-    /**
-     * O SEED GARANTE A PRECONDIÇÃO QUE ELE PRÓPRIO EXIGE — mesmo reencontrando a
-     * org de uma corrida anterior.
-     */
+  if (existing) {
+    const id = (existing as { id: string }).id;
+
+
+
+
     const { error: fixErr } = await admin
       .from("organizations")
       .update({ onboarded_at: new Date().toISOString() } as never)
@@ -56,8 +56,8 @@ async function orgB(): Promise<string> {
     .from("organizations")
     .insert({
       slug: ORG_B_SLUG,
-      display_name: ORG_B_NOME,
-      legal_name: ORG_B_NOME,
+      display_name: ORG_B_NAME,
+      legal_name: ORG_B_NAME,
       timezone: "America/Sao_Paulo",
       locale: "pt-BR",
       onboarded_at: new Date().toISOString(),
@@ -68,15 +68,15 @@ async function orgB(): Promise<string> {
   return (data as { id: string }).id;
 }
 
-async function membroDe(userId: string, orgId: string): Promise<void> {
-  const { data: existente, error } = await admin
+async function memberOf(userId: string, orgId: string): Promise<void> {
+  const { data: existingLocal, error } = await admin
     .from("user_organizations")
     .select("user_id")
     .eq("user_id", userId)
     .eq("organization_id", orgId)
     .maybeSingle();
   if (error) throw new Error(`buscar membership: ${error.message}`);
-  if (existente) {
+  if (existingLocal) {
     const { error: updErr } = await admin
       .from("user_organizations")
       .update({ role: "admin", revoked_at: null } as never)
@@ -94,14 +94,14 @@ async function membroDe(userId: string, orgId: string): Promise<void> {
   if (insErr) throw new Error(`inserir membership: ${insErr.message}`);
 }
 
-async function tipoExclusivo(orgId: string, t: { slug: string; nome: string }, donoId: string): Promise<string> {
-  const { data: existente } = await admin
+async function typeExclusive(orgId: string, t: { slug: string; nome: string }, ownerId: string): Promise<string> {
+  const { data: existingLocal2 } = await admin
     .from("calendar_event_types")
     .select("id")
     .eq("organization_id", orgId)
     .eq("slug", t.slug)
     .maybeSingle();
-  if (existente) return (existente as { id: string }).id;
+  if (existingLocal2) return (existingLocal2 as { id: string }).id;
 
   const { data, error } = await admin
     .from("calendar_event_types")
@@ -114,7 +114,7 @@ async function tipoExclusivo(orgId: string, t: { slug: string; nome: string }, d
       minimum_notice_minutes: 60,
       booking_window_days: 60,
       is_active: true,
-      default_owner_user_id: donoId,
+      default_owner_user_id: ownerId,
     } as never)
     .select("id")
     .single();
@@ -129,28 +129,28 @@ async function main(): Promise<void> {
   const creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   if (!creds.org_id) throw new Error(".e2e-creds.json sem org_id");
 
-  // `manager`, e não `admin`, pelo mesmo motivo das outras specs de agenda: o
-  // admin do seed tem TOTP enrolado e a tela de 2FA não é o assunto aqui.
-  const usuario = creds.users?.manager;
-  if (!usuario) throw new Error(".e2e-creds.json sem `users.manager` — rode seed-e2e-credentials.ts");
+
+
+  const user = creds.users?.manager;
+  if (!user) throw new Error(".e2e-creds.json sem `users.manager` — rode seed-e2e-credentials.ts");
 
   const orgBId = await orgB();
   if (orgBId === creds.org_id) throw new Error("org B saiu igual à org A — o cenário não existiria");
-  await membroDe(usuario.id, orgBId);
+  await memberOf(user.id, orgBId);
 
-  const tipoAId = await tipoExclusivo(creds.org_id, TIPO_A, usuario.id);
-  const tipoBId = await tipoExclusivo(orgBId, TIPO_B, usuario.id);
+  const typeAId = await typeExclusive(creds.org_id, TYPE_A, user.id);
+  const typeBId = await typeExclusive(orgBId, TYPE_B, user.id);
 
-  const bloco = {
+  const block = {
     org_a_id: creds.org_id,
     org_b_id: orgBId,
-    org_b_nome: ORG_B_NOME,
-    usuario_email: usuario.email,
-    tipo_a: { ...TIPO_A, id: tipoAId },
-    tipo_b: { ...TIPO_B, id: tipoBId },
+    org_b_nome: ORG_B_NAME,
+    usuario_email: user.email,
+    tipo_a: { ...TYPE_A, id: typeAId },
+    tipo_b: { ...TYPE_B, id: typeBId },
   };
-  fs.writeFileSync(CREDS_PATH, JSON.stringify({ ...creds, duas_orgs: bloco }, null, 2));
-  console.info(`[seed-e2e-duas-organizacoes] ${JSON.stringify(bloco)}`);
+  fs.writeFileSync(CREDS_PATH, JSON.stringify({ ...creds, duas_orgs: block }, null, 2));
+  console.info(`[seed-e2e-duas-organizacoes] ${JSON.stringify(block)}`);
 }
 
 main().catch((err) => {

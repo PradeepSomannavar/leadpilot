@@ -25,31 +25,18 @@ async function ariFetch(path: string, init: RequestInit = {}) {
   return ct.includes("application/json") ? res.json() : null;
 }
 
-// ---------- Chamadas de saída (originate) ----------
 
 export interface OriginateParams {
-  toNumber: string;        // número de destino, ex: "5551999998888"
-  fromNumber?: string;     // caller ID opcional
-  trunkEndpoint: string;   // ex: "PJSIP/meu-trunk" (tech/nome-do-endpoint)
-  callerLabel?: string;    // vira variable no dialplan, útil pra correlacionar com crm_calls
-  /**
-   * ID que o PRÓPRIO chamador escolhe pro canal (ARI aceita `channelId` no
-   * create). Existe pra fechar uma race real:
-   */
+  toNumber: string;
+  fromNumber?: string;
+  trunkEndpoint: string;
+  callerLabel?: string;
   channelId: string;
 }
 
-/**
- * Origina uma chamada de saída e entrega direto pro dialplan (contexto
- * [voice-agent-out] em extensions.conf), NÃO pra Stasis app.
- */
 export async function originateCall(params: OriginateParams) {
-  // PJSIP rejeita "+" no dial string ("Could not create dialog to invalid
-  // URI") — E.164 com "+" é o formato de armazenamento/exibição (crm_calls …
   const dialNumber = params.toNumber.replace(/^\+/, "");
 
-  // Formato PJSIP/<endpoint>/<uri> falha com "Could not create dialog to
-  // invalid URI" pra número cru (testado ao vivo, os dois com e sem "+"). …
   const [tech, endpointName] = params.trunkEndpoint.split("/");
   const endpoint = `${tech}/${dialNumber}@${endpointName}`;
 
@@ -70,7 +57,6 @@ export async function originateCall(params: OriginateParams) {
   });
 }
 
-// ---------- Controle de canal ----------
 
 export async function answerChannel(channelId: string) {
   return ariFetch(`/ari/channels/${channelId}/answer`, { method: "POST" });
@@ -80,22 +66,13 @@ export async function hangupChannel(channelId: string, reason = "normal") {
   return ariFetch(`/ari/channels/${channelId}?reason=${reason}`, { method: "DELETE" });
 }
 
-// ---------- Entrega pro dialplan (AudioSocket, chamadas de ENTRADA) ----------
 
-/**
- * Seta uma variável de canal — usado pra passar o UUID do AudioSocket antes
- * de devolver o canal pro dialplan (`continueDialplan`).
- */
 export async function setChannelVariable(channelId: string, variable: string, value: string) {
   return ariFetch(`/ari/channels/${channelId}/variable?variable=${encodeURIComponent(variable)}&value=${encodeURIComponent(value)}`, {
     method: "POST",
   });
 }
 
-/**
- * Devolve o controle do canal pro dialplan, num contexto/extensão/prioridade
- * específicos — usado pra sair da Stasis app depois que o worker já resolveu …
- */
 export async function continueDialplan(channelId: string, context: string, extension: string, priority = 1) {
   return ariFetch(`/ari/channels/${channelId}/continue`, {
     method: "POST",
@@ -103,9 +80,7 @@ export async function continueDialplan(channelId: string, context: string, exten
   });
 }
 
-// ---------- Eventos (WebSocket) ----------
 
-/** Só os campos que o worker de voz lê — o envelope ARI real tem muito mais. */
 export interface AriChannel {
   id: string;
   dialplan?: { exten?: string };
@@ -115,7 +90,6 @@ export interface AriChannel {
 export interface AriEvent {
   type: string;
   channel?: AriChannel;
-  /** Só em ChannelDestroyed -- motivo do fim da chamada (texto ITU Q.850). */
   cause_txt?: string;
 }
 

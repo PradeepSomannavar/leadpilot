@@ -3,7 +3,6 @@ import { useT } from "@/hooks/i18n/useT";
 import { Badge } from "@/components/ui/badge";
 import type { OwnerKind } from "@/lib/types/leads";
 
-/** Iniciais a partir do nome (primeira + última palavra). */
 export function ownerInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
@@ -11,40 +10,28 @@ export function ownerInitials(name: string): string {
   return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase();
 }
 
-/**
- * Exibe o responsável (owner) de um lead — humano ou agente de IA (0070).
- * Presentacional e sem dnd, testável em isolamento.
- */
 export function OwnerBadge({
   ownerKind,
   ownerName,
   agentVersion,
-  compacto = false,
-  foraDaEquipe = false,
+  compacto: compact = false,
+  foraDaEquipe: outsideOfTeam = false,
 }: {
   ownerKind: OwnerKind;
   ownerName: string | null;
-  /** Versão publicada do agente no momento da exibição (nunca congelada no lead). */
   agentVersion?: number | null;
-  /**
-   * Variante de 16px, para a linha do inbox — onde os selos vizinhos têm 16px e
-   * um disco de 24px empurraria a altura da linha inteira.
-   */
   compacto?: boolean;
-  /** O responsável humano saiu da equipe: o nome fica, e o rótulo avisa. */
   foraDaEquipe?: boolean;
 }) {
   const t = useT();
   if (!ownerKind) {
-    // Mesma geometria dos outros dois estados (disco de 24px + rótulo), para o
-    // rodapé do card não mudar de altura conforme o lead tem dono ou não.
     return (
       <div className="flex items-center gap-1.5" aria-label={t("No owner")}>
         <span
-          className={`${compacto ? "h-4 w-4" : "h-6 w-6"} shrink-0 rounded-full border border-dashed border-border-strong`}
+          className={`${compact ? "h-4 w-4" : "h-6 w-6"} shrink-0 rounded-full border border-dashed border-border-strong`}
           aria-hidden
         />
-        <span className={`truncate text-text-muted ${compacto ? "text-[10px]" : "text-xs"}`}>
+        <span className={`truncate text-text-muted ${compact ? "text-[10px]" : "text-xs"}`}>
           {t("No owner")}
         </span>
       </div>
@@ -54,8 +41,8 @@ export function OwnerBadge({
   const isAgent = ownerKind === "ai";
   const label = ownerName ?? t(isAgent ? "Agent" : "Owner");
   const versionSuffix = isAgent && agentVersion != null ? ` · v${agentVersion}` : "";
-  const saiuSuffix = !isAgent && foraDaEquipe ? ` · ${t("No longer on the team")}` : "";
-  const fullLabel = `${label}${versionSuffix}${saiuSuffix}`;
+  const leftSuffix = !isAgent && outsideOfTeam ? ` · ${t("No longer on the team")}` : "";
+  const fullLabel = `${label}${versionSuffix}${leftSuffix}`;
 
   return (
     <div
@@ -66,20 +53,19 @@ export function OwnerBadge({
       <span
         className={
           isAgent
-            ? // Vazado com anel: o fundo do card atravessa o disco.
-              `flex ${compacto ? "h-4 w-4 text-[8px]" : "h-6 w-6 text-[10px]"} shrink-0 items-center justify-center rounded-full border border-accent bg-surface font-mono font-semibold text-accent ring-1 ring-inset ring-accent/40`
-            : // Preenchido SÓLIDO: a um metro, o humano é uma mancha escura e o
-            // agente é um anel claro.
-              `flex ${compacto ? "h-4 w-4 text-[8px]" : "h-6 w-6 text-[10px]"} shrink-0 items-center justify-center rounded-full bg-accent font-semibold text-accent-foreground`
+            ?
+              `flex ${compact ? "h-4 w-4 text-[8px]" : "h-6 w-6 text-[10px]"} shrink-0 items-center justify-center rounded-full border border-accent bg-surface font-mono font-semibold text-accent ring-1 ring-inset ring-accent/40`
+            :
+              `flex ${compact ? "h-4 w-4 text-[8px]" : "h-6 w-6 text-[10px]"} shrink-0 items-center justify-center rounded-full bg-accent font-semibold text-accent-foreground`
         }
         aria-hidden
       >
         {ownerName ? ownerInitials(ownerName) : "?"}
       </span>
       <span
-        className={`truncate text-text-muted ${compacto ? "max-w-[7rem] text-[10px]" : "max-w-[9rem] text-xs"}`}
+        className={`truncate text-text-muted ${compact ? "max-w-[7rem] text-[10px]" : "max-w-[9rem] text-xs"}`}
       >
-        {`${label}${saiuSuffix}`}
+        {`${label}${leftSuffix}`}
       </span>
     </div>
   );

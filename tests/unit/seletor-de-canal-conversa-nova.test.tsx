@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const getMock = vi.hoisted(() => vi.fn());
-const aoAbrirMock = vi.hoisted(() => vi.fn());
+const toOpenMock = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/api/client", () => ({
@@ -19,15 +19,15 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("sonner", () => ({
   toast: { error: toastError, success: vi.fn(), info: vi.fn() },
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import type { ChannelSession } from "@/hooks/channels/useChannelSessions";
 import { useConversaNovaComEscolhaDeCanal } from "@/components/channels/SeletorDeCanalParaConversa";
 
 const fetchMock = vi.fn();
 
-/** Uma linha de `channel_sessions` já no formato que a rota devolve. */
-function canal(overrides: Partial<ChannelSession> & { id: string }): ChannelSession {
+
+function channel(overrides: Partial<ChannelSession> & { id: string }): ChannelSession {
   return {
     provider: "waha",
     waha_session_name: `sessao-${overrides.id}`,
@@ -45,43 +45,43 @@ function canal(overrides: Partial<ChannelSession> & { id: string }): ChannelSess
   };
 }
 
-/** O mínimo que a tela de contatos faz depois de abrir: navegar para o inbox. */
-function Painel() {
-  const { iniciarConversa, seletor } = useConversaNovaComEscolhaDeCanal({
-    aoAbrir: aoAbrirMock,
+
+function Panel() {
+  const { iniciarConversa: startConversation, seletor: selector } = useConversaNovaComEscolhaDeCanal({
+    aoAbrir: toOpenMock,
   });
   return (
     <div>
       <button
         type="button"
         onClick={() =>
-          void iniciarConversa({ contact_id: "contato-1", phone_number: "+5517999998888" })
+          void startConversation({ contact_id: "contato-1", phone_number: "+5517999998888" })
         }
       >
         iniciar
       </button>
-      {seletor}
+      {selector}
     </div>
   );
 }
 
-function montar() {
+function build() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <Painel />
+      <Panel />
     </QueryClientProvider>,
   );
 }
 
-function corpoDoPost(): Record<string, unknown> {
+function bodyPost(): Record<string, unknown> {
   const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
   return JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
 }
 
 beforeEach(() => {
   getMock.mockReset();
-  aoAbrirMock.mockReset();
+  toOpenMock.mockReset();
   toastError.mockReset();
   fetchMock.mockReset();
   fetchMock.mockResolvedValue({
@@ -95,12 +95,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
-  it("dois canais elegíveis: escolhe ANTES de criar, com nome, número, tipo e estado", async () => {
+describe("Channel selector when starting a new conversation (#2382)", () => {
+  it("two eligible channels: choose BEFORE creating, with name, number, type and status", async () => {
     getMock.mockResolvedValue({
       data: [
-        canal({ id: "canal-pecas", display_name: "Peças", phone_number: "+5517999990001" }),
-        canal({
+        channel({ id: "canal-pecas", display_name: "Peças", phone_number: "+5517999990001" }),
+        channel({
           id: "canal-vendas",
           display_name: "Sales",
           phone_number: "+5517999990002",
@@ -108,35 +108,35 @@ describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
         }),
       ],
     });
-    montar();
+    build();
 
     fireEvent.click(screen.getByRole("button", { name: "iniciar" }));
 
-    const dialogo = await screen.findByRole("dialog");
-    expect(dialogo).toHaveTextContent("Choose the channel to start the conversation");
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Choose the channel to start the conversation");
 
-    // Nome, número e tipo de cada opção — e não só o provider.
-    const pecas = screen.getByRole("radio", { name: /Peças/ });
-    const vendas = screen.getByRole("radio", { name: /Sales/ });
-    expect(pecas).toBeInTheDocument();
-    expect(vendas).toBeInTheDocument();
+
+    const pieces = screen.getByRole("radio", { name: /Peças/ });
+    const sales = screen.getByRole("radio", { name: /Sales/ });
+    expect(pieces).toBeInTheDocument();
+    expect(sales).toBeInTheDocument();
     expect(screen.getByText("WAHA (QR Code)")).toBeInTheDocument();
     expect(screen.getByText("Meta Cloud API")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /999990001/ })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /999990002/ })).toBeInTheDocument();
-    // Estado de cada canal, na própria opção.
+
     expect(screen.getAllByText("Connected")).toHaveLength(2);
 
-    // Nada foi criado ainda: o seletor vem ANTES da conversa.
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(aoAbrirMock).not.toHaveBeenCalled();
 
-    fireEvent.click(vendas);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(toOpenMock).not.toHaveBeenCalled();
+
+    fireEvent.click(sales);
     fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
 
-    await waitFor(() => expect(aoAbrirMock).toHaveBeenCalledWith("conv-9"));
+    await waitFor(() => expect(toOpenMock).toHaveBeenCalledWith("conv-9"));
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(corpoDoPost()).toEqual({
+    expect(bodyPost()).toEqual({
       contact_id: "contato-1",
       phone_number: "+5517999998888",
       channel_session_id: "canal-vendas",
@@ -144,43 +144,43 @@ describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it("um único canal elegível: segue direto, já com aquele canal gravado", async () => {
+  it("a single eligible channel: go straight, with that channel already recorded", async () => {
     getMock.mockResolvedValue({
-      data: [canal({ id: "canal-unico", display_name: "Peças", phone_number: "+5517999990001" })],
+      data: [channel({ id: "canal-unico", display_name: "Peças", phone_number: "+5517999990001" })],
     });
-    montar();
+    build();
 
     fireEvent.click(screen.getByRole("button", { name: "iniciar" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(corpoDoPost()).toEqual({
+    expect(bodyPost()).toEqual({
       contact_id: "contato-1",
       phone_number: "+5517999998888",
       channel_session_id: "canal-unico",
     });
-    await waitFor(() => expect(aoAbrirMock).toHaveBeenCalledWith("conv-9"));
+    await waitFor(() => expect(toOpenMock).toHaveBeenCalledWith("conv-9"));
   });
 
-  it("canal desativado não aparece e o canal fora do ar aparece sem poder ser escolhido", async () => {
+  it("deactivated channel does not appear and the off-air channel appears without being able to be chosen", async () => {
     getMock.mockResolvedValue({
       data: [
-        canal({ id: "canal-a", display_name: "Peças", phone_number: "+5517999990001" }),
-        canal({
+        channel({ id: "canal-a", display_name: "Peças", phone_number: "+5517999990001" }),
+        channel({
           id: "canal-b",
           display_name: "Sales",
           phone_number: "+5517999990002",
           provider: "meta_cloud",
         }),
-        // Desligado pelo operador (#2318): nem entra na lista.
-        canal({
+
+        channel({
           id: "canal-desligado",
           display_name: "Peças antigo",
           phone_number: "+5517999990003",
           metadata: { disabled: true },
         }),
-        // Fora do ar: entra, com o estado, mas não pode ser escolhido.
-        canal({
+
+        channel({
           id: "canal-caido",
           display_name: "Vendas caído",
           phone_number: "+5517999990004",
@@ -188,7 +188,7 @@ describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
         }),
       ],
     });
-    montar();
+    build();
 
     fireEvent.click(screen.getByRole("button", { name: "iniciar" }));
     await screen.findByRole("dialog");
@@ -198,41 +198,41 @@ describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
 
     const caido = screen.getByRole("radio", { name: /Vendas caído/ });
     expect(caido).toBeDisabled();
-    // O estado está na OPÇÃO (o `<label>` em volta), que é o que quem lê vê.
+
     expect(caido.closest("label")).toHaveTextContent("Dropped");
 
-    // O que sobrou é escolhível, e o diálogo não deixa confirmar sem escolha.
+
     expect(screen.getByRole("radio", { name: /Peças/ })).not.toBeDisabled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("canal de rede social (sem telefone) não é opção: segue direto pelo número", async () => {
+  it("social media channel (without telephone) is not an option: go directly to the number", async () => {
     getMock.mockResolvedValue({
       data: [
-        canal({ id: "canal-numero", display_name: "Peças", phone_number: "+5517999990001" }),
-        canal({ id: "canal-social", display_name: "Instagram", provider: "zernio_social" }),
+        channel({ id: "canal-numero", display_name: "Peças", phone_number: "+5517999990001" }),
+        channel({ id: "canal-social", display_name: "Instagram", provider: "zernio_social" }),
       ],
     });
-    montar();
+    build();
 
     fireEvent.click(screen.getByRole("button", { name: "iniciar" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(corpoDoPost()).toEqual({
+    expect(bodyPost()).toEqual({
       contact_id: "contato-1",
       phone_number: "+5517999998888",
       channel_session_id: "canal-numero",
     });
-    await waitFor(() => expect(aoAbrirMock).toHaveBeenCalledWith("conv-9"));
+    await waitFor(() => expect(toOpenMock).toHaveBeenCalledWith("conv-9"));
   });
 
-  it("nenhum canal elegível: o fluxo não trava — segue sem escolha", async () => {
+  it("no eligible channels: stream does not crash — continues without choice", async () => {
     getMock.mockResolvedValue({
-      // Com telefone: o que tira este canal da escolha é o ESTADO, não a
-      // peneira do telefone — senão o caso deixaria de vigiar a régua de status.
+
+
       data: [
-        canal({
+        channel({
           id: "canal-caido",
           display_name: "Sales",
           phone_number: "+5517999990001",
@@ -240,18 +240,18 @@ describe("Seletor de canal ao iniciar conversa nova (#2382)", () => {
         }),
       ],
     });
-    montar();
+    build();
 
     fireEvent.click(screen.getByRole("button", { name: "iniciar" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("dialog")).toBeNull();
-    // Sem escolha, o corpo é o de sempre: o servidor decide o canal.
-    expect(corpoDoPost()).toEqual({
+
+    expect(bodyPost()).toEqual({
       contact_id: "contato-1",
       phone_number: "+5517999998888",
     });
-    await waitFor(() => expect(aoAbrirMock).toHaveBeenCalledWith("conv-9"));
+    await waitFor(() => expect(toOpenMock).toHaveBeenCalledWith("conv-9"));
     expect(toastError).not.toHaveBeenCalled();
   });
 });

@@ -1,405 +1,405 @@
-# Investigação C — O que pode impactar
+# Investigation C — What could impact
 
-> Papel: **adversário do desenho**. Assumo que o épico *Marketplace e Extensões* vale a pena
-> e procuro o que o quebra.
+> Role: **drawing opponent**. I assume the *Marketplace and Extensions* epic is worth it
+> and I look for what breaks it.
 
-| campo | valor |
+| field | value |
 |---|---|
 | worktree | `/Users/rafaelmelgaco/wt/marketplace-ext` |
 | branch | `feat/marketplace-de-extensoes` |
-| SHA base | `8ad4e257257f1f30a2d26de59229b93fa8915b6b` (topo de `origin/main`) |
-| `git status --porcelain` | 1 linha: `?? docs/research/marketplace/` (este documento) |
-| data | 2026-09-17 |
+| SHA base | `8ad4e257257f1f30a2d26de59229b93fa8915b6b` (top of `origin/main`) |
+| `git status --porcelain` | 1 line: `?? docs/research/marketplace/` (this document) |
+| date | 2026-09-17 |
 
-## A régua
+## The ruler
 
-- **MEDIDO** — li o código/rodei o comando. Vem com `arquivo:linha` ou com a saída do comando.
-  A afirmação é sobre o que está no SHA acima e não sobre o que estará amanhã.
-- **HIPOTÉTICO** — deriva de desenho que **ainda não existe**. Não tem evidência porque não há
-  o que medir; é raciocínio sobre o que o épico propõe construir.
+- **MEASURED** — I read the code/ran the command. Comes with `arquivo:linha` or the command output.
+  The statement is about what is in the SHA above and not about what will be there tomorrow.
+- **HYPOTHETICAL** — derives from a design that **does not yet exist**. There is no evidence because there is no
+  what to measure; it is reasoning about what the epic proposes to construct.
 
-Nunca apresento hipótese como medição. Onde nego existência, conto com `wc -l` e digo o comando.
+I never present hypotheses as measurements. Where I deny existence, I count on `wc -l` and say the command.
 
-*(documento em construção — seções abaixo)*
+*(document under construction — sections below)*
 
 ---
 
-## 1. A porta de instalação
+## 1. The installation port
 
-### 1.1 O que as guardas de hoje cobrem — MEDIDO
+### 1.1 What Today's Endpapers Cover — MEASUREMENT
 
-Li `lib/extensions/download.ts` (276 linhas), `lib/extensions/http.ts` (222),
-`lib/extensions/download-rebinding.test.ts` (126) e a migration
+Li `lib/extensions/download.ts` (276 lines), `lib/extensions/http.ts` (222),
+`lib/extensions/download-rebinding.test.ts` (126) and migration
 `supabase/migrations/20260917120000_0271_extensoes_declarativas.sql` (706).
 
-**Guarda de origem (`download.ts`).**
+**Origin guard (`download.ts`).**
 
-| Cobre | Onde |
+| Copper | Where |
 |---|---|
-| Origem tem de ser **exata**: sem usuário/senha, sem path, sem query, sem fragmento, e `url.origin === origin` | `download.ts:34-43` |
-| Fora do laboratório, **só `https:`** | `download.ts:71` |
-| `localhost` e qualquer subdomínio `*.localhost` recusados | `download.ts:72` |
-| Literal IP não-público (privado, loopback, link-local, reservado) recusado — `ipaddr.process().range() !== "unicast"` | `download.ts:73-79, 88-94` |
-| **DNS resolvido uma vez; TODOS os endereços têm de ser públicos, ou o conjunto inteiro cai** | `download.ts:114-124` |
-| O socket recebe **os endereços já classificados** (`pinnedLookup`), e recusa se o hostname pedido mudar — não há segunda janela de resolução (anti-rebinding) | `download.ts:127-148`, provado em `download-rebinding.test.ts:44-95` |
-| `::ffff:127.0.0.1` (IPv4 mapeado) derruba o conjunto inteiro | `download-rebinding.test.ts:97-111` |
-| SNI/Host preservados no hostname original quando não é IP literal | `download.ts:227-229` |
-| **Sem redirect**: só `statusCode === 200` passa | `download.ts:151-156` |
-| **Sem compressão**: pede `identity` e recusa `content-encoding` diferente — não há bomba de descompressão | `download.ts:158-164, 223` |
-| Teto de bytes aplicado **no stream**, não no cabeçalho: 64 KiB e também `entry.byte_length` | `download.ts:166-200`, `manifest.ts:7` |
-| Prazo total de 15 s **incluindo o DNS** | `download.ts:17, 246-249`, provado em `download-rebinding.test.ts:113-125` |
-| A URL é construída pelo servidor: `/packages/<sha256>.json` na origem admitida. **O navegador nunca escolhe URL de pacote** | `download.ts:268` |
-| Exceção de laboratório só abre para `http://127.0.0.1` **quando** casa exatamente com `EXTENSIONS_LOCAL_CATALOG_ORIGIN` **e** `NEXT_PUBLIC_APP_URL` é loopback | `download.ts:59-66`, `service.ts:732-734` |
+| Origin must be **exact**: no user/password, no path, no query, no fragment, and `url.origin === origin` | `download.ts:34-43` |
+| Outside the laboratory, **just `https:`** | `download.ts:71` |
+| `localhost` and any subdomain `*.localhost` declined | `download.ts:72` |
+| Non-public IP literal (private, loopback, link-local, reserved) refused — `ipaddr.process().range() !== "unicast"` | `download.ts:73-79, 88-94` |
+| **DNS resolved once; ALL addresses must be public, or the entire set falls** | `download.ts:114-124` |
+| The socket receives **already classified addresses** (`pinnedLookup`), and refuses if the requested hostname changes — there is no second resolution window (anti-rebinding) | `download.ts:127-148`, proven in `download-rebinding.test.ts:44-95` |
+| `::ffff:127.0.0.1` (IPv4 mapped) drops the entire set | `download-rebinding.test.ts:97-111` |
+| SNI/Host preserved in original hostname when not literal IP | `download.ts:227-229` |
+| **No redirect**: only `statusCode === 200` passes | `download.ts:151-156` |
+| **No compression**: asks for `identity` and refuses `content-encoding` otherwise — there is no decompression pump | `download.ts:158-164, 223` |
+| Byte ceiling applied **in the stream**, not in the header: 64 KiB and also `entry.byte_length` | `download.ts:166-200`, `manifest.ts:7` |
+| Total time of 15 s **including DNS** | `download.ts:17, 246-249`, proven in `download-rebinding.test.ts:113-125` |
+| The URL is constructed by the server: `/packages/<sha256>.json` in the supported origin. **Browser never chooses package URL** | `download.ts:268` |
+| Laboratory exception only opens for `http://127.0.0.1` **when** matches exactly `EXTENSIONS_LOCAL_CATALOG_ORIGIN` **and** `NEXT_PUBLIC_APP_URL` is loopback | `download.ts:59-66`, `service.ts:732-734` |
 
-**Guarda de autoridade (`http.ts`).** `requireExtensionPlatformFor` exige, nesta ordem:
-sessão (`loadAuthUser`), `is_platform_admin && !support` (`http.ts:43`), linha viva em
-`platform_admins` com `scope='full'` (`http.ts:53-79`), e `aal2` quando
-`platform_admins.mfa_required` **ou** quando a pessoa já tem fator (`mfaEmDivida()`, `http.ts:80`).
-Falha de leitura vira **503, não 403** (`http.ts:60-69`) — falha aberta na informação, fechada na ação.
-`operationKey` exige `Idempotency-Key` UUID (`http.ts:95-105`); `readExtensionBody` aplica o teto
-**nos bytes lidos**, não no cabeçalho (`http.ts:136-192`).
+**Authority guard (`http.ts`).** `requireExtensionPlatformFor` demands, in this order:
+session (`loadAuthUser`), `is_platform_admin && !support` (`http.ts:43`), live line in
+`platform_admins` with `scope='full'` (`http.ts:53-79`), and `aal2` when
+`platform_admins.mfa_required` **or** when the person already has a factor (`mfaEmDivida()`, `http.ts:80`).
+Reading failure becomes **503, not 403** (`http.ts:60-69`) — open failure in information, closed in action.
+`operationKey` requires `Idempotency-Key` UUID (`http.ts:95-105`); `readExtensionBody` applies the ceiling
+**in the bytes read**, not in the header (`http.ts:136-192`).
 
-**Guarda de integridade (`manifest.ts`).** `validateArtifact` (`manifest.ts:426-443`) confere, em
-ordem: `byteLength` exato contra a entrada → SHA-256 → parser estrito → `mirrorsCatalog` (o manifesto
-espelha publicador, nome, versão, licença, `host_api`, permissões e **todo o `display`**, incluindo
+**Integrity guard (`manifest.ts`).** `validateArtifact` (`manifest.ts:426-443`) checks, in
+ordem: `byteLength` exact against input → SHA-256 → strict parser → `mirrorsCatalog` (the manifest
+mirrors publisher, name, version, license, `host_api`, permissions and **all `display`** including
 `es`) → `checkCompatibility`.
 
-**Guarda de banco (a migration).** `fn_extensions_assert_actor` confirma, **no banco**, que o ator
-existe em `auth.users` e tem `platform_admins.scope='full'` com `revoked_at is null`
-(migration:127-141). `fn_extensions_finish_install` **reconfere o digest em SQL**
-(`encode(sha256(convert_to(p_document,'UTF8')),'hex')`, migration:342-346), exige
-`document::jsonb = p_manifest`, e exige que o manifesto menos os campos estruturais seja
-**idêntico** à entrada do catálogo menos `sha256`/`byte_length` (migration:355-367).
+**Bank guard (the migration).** `fn_extensions_assert_actor` confirms, **at the bank**, that the actor
+exists in `auth.users` and has `platform_admins.scope='full'` with `revoked_at is null`
+(migration:127-141). `fn_extensions_finish_install` **recheck the SQL digest**
+(`encode(sha256(convert_to(p_document,'UTF8')),'hex')`, migration:342-346), requires
+`document::jsonb = p_manifest`, and requires that the manifest minus structural fields be
+**identical** to catalog entry minus `sha256`/`byte_length` (migration:355-367).
 
-### 1.2 O que elas NÃO cobrem — MEDIDO
+### 1.2 What they DON'T cover — MEASUREMENT
 
-1. **A âncora de confiança é o arquivo que o operador colou.** `entry.sha256` é o que
-   `validateArtifact` compara (`manifest.ts:433`), e `entry.sha256` veio do próprio catálogo
-   admitido. Todo o aparato prova **"o pacote é o que o catálogo disse"**, nunca *"o catálogo é o que
-   o publicador disse"*. Catálogo adulterado a montante → pacote adulterado com **todas as guardas
-   verdes**. A spec diz isso por escrito: "Copiar o hash do próprio servidor não prova autoria"
+1. **The trust anchor is the file that the operator pasted.** `entry.sha256` is what
+   `validateArtifact` compares (`manifest.ts:433`), and `entry.sha256` came from the catalog itself
+   admitted. The whole apparatus proves **"the package is what the catalog said"**, never *"the catalog is what
+   the publisher said"*. Catalog tampered with upstream → package tampered with **all endpapers
+   green**. The spec says this in writing: "Copying the hash from the server itself does not prove authorship"
    (`docs/specs/extensoes-declarativas-v1.md:90`).
-2. **Nenhuma política de TLS além do default do Node.** Não há `ca:`, `checkServerIdentity` nem
-   pinning em `download.ts` (o arquivo inteiro está acima; conte: `grep -c "checkServerIdentity\|ca:" lib/extensions/download.ts`
-   → 0). Qualquer CA da imagem vale para a origem.
-3. **A guarda de SSRF é do lado do cliente.** Origem pública que *ela própria* é um proxy para a rede
-   interna do cliente continua alcançável — nenhum verificador local resolve isso.
-4. **A regex de origem do SQL é MUITO mais frouxa que a do TypeScript.**
-   `p_snapshot->>'origin' !~ '^https?://[^/@?#[:space:]]+$'` (migration:172) **aceita**
-   `http://192.168.1.1:8080` e `http://localhost`. A política estrita
-   (`assertCatalogOrigin`) vive **só** em `lib/extensions/service.ts:647`. O banco não a conhece.
-5. **A auditoria vive no TypeScript, não na RPC.** `grep -c api_audit_log` na migration → **0**.
-   As sete ações (`extension.catalog_admitted`, `.installed`, `.updated`,
-   `.preparation_cancelled`, `.reverted`, `.removed`, `.deactivated_by_removal`) são escritas em
+2. **No TLS policy other than the Node default.** There are no `ca:`, `checkServerIdentity` or
+   pinning at `download.ts` (entire file is above; count: `grep -c "checkServerIdentity\|ca:" lib/extensions/download.ts`
+   → 0). Any CA in the image applies to the origin.
+3. **SSRF guarding is client-side.** Public source that *itself* is a proxy for the network
+   internal client remains achievable — no local checker solves this.
+4. **The SQL source regex is MUCH looser than TypeScript.**
+   `p_snapshot->>'origin' !~ '^https?://[^/@?#[:space:]]+$'` (migration:172) **accept**
+`http://192.168.1.1:8080` and `http://localhost`. The strict policy
+   (`assertCatalogOrigin`) lives **alone** in `lib/extensions/service.ts:647`. The bank doesn't know her.
+5. **Audit lives in TypeScript, not in RPC.** `grep -c api_audit_log` in migration → **0**.
+   The seven actions (`extension.catalog_admitted`, `.installed`, `.updated`,
+   `.preparation_cancelled`, `.reverted`, `.removed`, `.deactivated_by_removal`) are written in
    `service.ts:662, 795, 809, 833, 900, 939, 952`.
 
-### 1.3 Se acrescentarmos um comando shell no kit, o que se perde
+### 1.3 If we add a shell command to the kit, what is lost
 
-**MEDIDO, com uma consequência HIPOTÉTICA.** As RPCs têm
-`grant execute … to service_role` (migration:698-706), e o `.env` do kit guarda
-`SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_DB_URL` (`hostgator-setup-kit/install.sh:760-761, 1245-1246`).
-Um comando shell que falasse com o banco — em vez de falar com o app — perderia, **cada item
-medido acima**:
+**MEASURED, with a HYPOTHETICAL consequence.** The RPCs have
+`grant execute … to service_role` (migration:698-706), and the `.env` of the guard kit
+`SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_DB_URL` (`hostgator-setup-kit/install.sh:760-761, 1245-1246`).
+A shell command that talked to the bank — instead of talking to the app — would lose **each item
+measured above**:
 
-| Garantia | Vive em | Some no shell-direto? |
+| Warranty | Lives in | Add it to the direct-shell? |
 |---|---|---|
-| Política de origem (https, sem localhost, sem IP privado, origem exata) | `service.ts:647` + `download.ts:68-81` | **Sim** — o SQL aceita `http://192.168.1.1` |
-| Vínculo DNS / anti-rebinding / recusa de endereço especial | `download.ts:114-148` | **Sim** — o SQL não baixa nada; quem baixa é o chamador |
-| Recusa de redirect e de compressão | `download.ts:151-164` | **Sim** |
-| Prazo de 15 s e teto de stream | `download.ts:17, 187-198` | **Sim** |
-| MFA (`aal2`) e bloqueio de sessão de suporte | `http.ts:43, 80` | **Sim** — o SQL só vê `platform_admins.scope` |
-| `Idempotency-Key` como chave do recibo | `http.ts:95-105` | Parcial — a RPC exige `p_operation`, mas quem o escolhe é o chamador |
-| Parser estrito (chaves duplicadas, BOM, surrogate solto, profundidade, nós) | `strict-json.ts` | **Sim** — `jsonb` do Postgres **aceita chave duplicada** e fica com a última; `strict-json.ts:137` a recusa |
-| Validação de conteúdo de `display` (título ≤100, texto não-vazio, forma localizada) | `manifest.ts:117-124` | **Sim** — o SQL só checa `jsonb_typeof(display)='object'` (migration:186) |
-| Linha em `api_audit_log` | `service.ts` (7 pontos) | **Sim — zero linhas de auditoria** |
+| Origin Policy (https, no localhost, no private IP, exact origin) | `service.ts:647` + `download.ts:68-81` | **Yes** — SQL accepts `http://192.168.1.1` |
+| DNS binding / anti-rebinding / special address refusal | `download.ts:114-148` | **Yes** — SQL does not download anything; the caller is the one who downloads |
+| Redirect and compression refusal | `download.ts:151-164` | **Yes** |
+| 15 s deadline and stream ceiling | `download.ts:17, 187-198` | **Yes** |
+| MFA (`aal2`) and Support Session Lock | `http.ts:43, 80` | **Yes** — SQL only sees `platform_admins.scope` |
+| `Idempotency-Key` as receipt key | `http.ts:95-105` | Partial — the PRC requires `p_operation`, but the caller chooses it |
+| Strict parser (duplicate keys, BOM, loose surrogate, depth, nodes) | `strict-json.ts` | **Yes** — `jsonb` from Postgres **accepts duplicate key** and keeps the last one; `strict-json.ts:137` the refusal |
+| `display` content validation (title ≤100, non-empty text, localized form) | `manifest.ts:117-124` | **Yes** — SQL only checks `jsonb_typeof(display)='object'` (migration:186) |
+| Line at `api_audit_log` | `service.ts` (7 points) | **Yes — zero audit lines** |
 
-O que o shell-direto **não** conseguiria burlar: `fn_extensions_assert_actor` exige um `p_actor` que
-seja platform admin real no banco (migration:127-141) — mas numa VPS, quem tem a service key lê esse
-uuid com uma linha de SQL. O resultado é uma instalação arbitrária **atribuída a um administrador que
-não a fez**, com recibo em `extension_operations` e **nenhuma** linha de auditoria.
+What the direct-shell **wouldn't** be able to circumvent: `fn_extensions_assert_actor` requires an `p_actor` which
+be real platform admin at the bank (migration:127-141) — but on a VPS, whoever has the service key reads this
+uuid with a line of SQL. The result is an arbitrary installation **assigned to an administrator who
+did not do so**, with receipt in `extension_operations` and **no** audit line.
 
-**O mecanismo que barra:** o comando shell tem de ser um **cliente HTTP fino** das rotas
-`/api/v1/extensions/*`, autenticado como gente (token de sessão/bearer), nunca um cliente do banco.
-Concretamente, três condições — e nenhuma é opcional:
+**The mechanism that stops:** the command shell must be a **thin HTTP client** of the routes
+`/api/v1/extensions/*`, authenticated as people (session token/bearer), never a bank customer.
+Specifically, three conditions — and none of them are optional:
 
-1. **Zero uso de `SUPABASE_SERVICE_ROLE_KEY`/`SUPABASE_DB_URL` no comando.** Um teste de cerca que
-   varra `hostgator-setup-kit/*.sh` e reprove qualquer coisa que combine `fn_extensions_` com `psql`
-   ou com a service key. Custo: ~40 linhas de teste, uma tarde.
-2. **A política de origem passa a existir nos DOIS lados.** Portar `assertCatalogOrigin` para dentro
-   de `fn_extensions_admit_catalog` como CHECK de forma (https obrigatório fora do laboratório,
-   recusa de literal IP privado e de `*.localhost`) — o SQL **não** faz DNS nem HTTP (anti-pattern 9),
-   então ele nunca substitui `downloadArtifact`; ele só fecha a fresta entre a regex frouxa da
-   migration e a política real. Custo: uma migration + apêndice no baseline + MANIFEST, ~1 dia.
-3. **O `grant execute … to service_role` das RPCs de escrita é a superfície.** Enquanto ele existir
-   (e ele precisa existir, é como o app escreve), qualquer processo na VPS com a service key é
-   administrador da instalação. Isso não é novo do marketplace — é o `threat-model.md` do self-host —
-   mas **uma vitrine pública que convida a instalar por shell transforma uma superfície interna numa
-   porta anunciada**. O mecanismo é não anunciar a porta: o comando do kit é um cliente HTTP, e a
-   doutrina de packaging ganha a linha "kit não fala com o banco de extensões".
+1. **Zero use of `SUPABASE_SERVICE_ROLE_KEY`/`SUPABASE_DB_URL` in command.** A fence test that
+   sweep `hostgator-setup-kit/*.sh` and disapprove anything that combines `fn_extensions_` with `psql`
+   or with the service key. Cost: ~40 test lines, one afternoon.
+2. **Origin policy now exists on BOTH sides.** Porting `assertCatalogOrigin` in
+   from `fn_extensions_admit_catalog` as form CHECK (https required outside the lab,
+   refusal of private IP literal and `*.localhost`) — SQL does **not** do DNS or HTTP (anti-pattern 9),
+   so it never replaces `downloadArtifact`; it just closes the gap between the loose regex of
+   migration and real politics. Cost: one migration + appendix to the baseline + MANIFEST, ~1 day.
+3. **The `grant execute … to service_role` of the writing RPCs is the surface.** As long as it exists
+   (and it needs to exist, that's how the app writes), any process on the VPS with the service key is
+   installation administrator. This isn't new to the marketplace — it's the `threat-model.md` of self-host —
+   but **a public showcase that invites installation by shell transforms an internal surface into a
+   announced port**. The mechanism is to not advertise the port: the kit command is an HTTP client, and the
+   packaging doctrine gets the line "kit doesn't talk to the extension bank".
 
 ---
 
-## 2. Publicação aberta
+## 2. Open publishing
 
-O não-negociável 13 (`docs/doctrine/extensoes.md:120-123`) e o DEC-004 §1 dizem: **catálogo oficial é
-revisado**, qualquer criador envia, "validação automática e revisão proporcional ao perfil antecedem a
-publicação", "teste verde não é selo". A pergunta é o que sobra para a revisão humana.
+Non-negotiable 13 (`docs/doctrine/extensoes.md:120-123`) and DEC-004 §1 say: **official catalog is
+revised**, any creator submits, "automatic validation and review proportional to the profile precedes the
+publication", "green test is not a seal". The question is what is left for human review.
 
-### O que o contrato JÁ barra — MEDIDO
+### What the contract ALREADY says — MEASURED
 
-| Ataque | Barrado por | Evidência |
+| Attack | Barred by | Evidence |
 |---|---|---|
-| **Código arbitrário no pacote** | Não existe campo para ele. `profile: z.literal("declarative")`, e **todo** objeto do schema é `.strict()` — uma chave a mais reprova | `manifest.ts:136-191` |
-| **Escalada de permissão** | `permissions` é `z.tuple([z.literal("navigation.tasks")])`; `capability` é `z.literal("tasks.open")`. Não há vocabulário para pedir mais | `manifest.ts:133, 175`; espelhado em SQL (migration:195) |
-| **Dependência maliciosa** | `dependencies` é `z.tuple([])` — array vazio obrigatório | `manifest.ts:134`; SQL: `p_manifest->'dependencies' <> '[]'` (migration:362) |
-| **Acesso a dados** | `data: {mode:"none"}` literal | `manifest.ts:147`; SQL (migration:362) |
-| **Prototype pollution** | `__proto__`/`prototype`/`constructor` recusados no parser **e** na revalidação do snapshot | `strict-json.ts:13,137`; `manifest.ts:88,325` |
-| **Chave JSON duplicada** (assinar um documento e servir outro) | `validateKeysAndWidth` recusa repetição | `strict-json.ts:137` |
-| **DoS de parser** (profundidade, largura, nós) | varredura de custo limitado **antes** do parser recursivo | `strict-json.ts:78-123` |
-| **Surrogate solto / NUL** (quebrar o `jsonb` a jusante) | `isJsonbSafeString` nas duas camadas | `strict-json.ts:58-72`, `manifest.ts:256-270` |
-| **BOM, comentário, vírgula final** | recusados | `strict-json.ts:88-94,148,157` |
-| **XSS no texto do card** | zero `dangerouslySetInnerHTML` em `components/extensions/` (`grep -rn dangerouslySetInnerHTML components/extensions/` → vazio); o corpo é renderizado como texto JSX | `ExtensionGuide.tsx:319-321` |
-| **Identidade duplicada no mesmo catálogo** | `superRefine` no TS e `group by … having count(*) > 1` no SQL | `manifest.ts:232-242`; migration:200-203 |
-| **Licença não-MIT** | `z.literal("MIT")` e `v_entry->>'license' <> 'MIT'` | `manifest.ts:215`; migration:195 |
+| **Arbitrary code in package** | There is no field for him. `profile: z.literal("declarative")`, and **every** schema object is `.strict()` — one more key fails | `manifest.ts:136-191` |
+| **Permission Escalation** | `permissions` is `z.tuple([z.literal("navigation.tasks")])`; `capability` is `z.literal("tasks.open")`. There is no vocabulary to ask for more | `manifest.ts:133, 175`; mirrored in SQL (migration:195) |
+| **Malicious dependency** | `dependencies` is `z.tuple([])` — empty array required | `manifest.ts:134`; SQL: `p_manifest->'dependencies' <> '[]'` (migration:362) |
+| **Data access** | `data: {mode:"none"}` literal | `manifest.ts:147`; SQL (migration:362) |
+| **Prototype pollution** | `__proto__`/`prototype`/`constructor` rejected in the parser **and** in the snapshot revalidation | `strict-json.ts:13,137`; `manifest.ts:88,325` |
+| **Duplicate JSON key** (sign one document and serve another) | `validateKeysAndWidth` refuses repetition | `strict-json.ts:137` |
+| **parser DoS** (depth, width, nodes) | limited-cost scan **before** recursive parser | `strict-json.ts:78-123` |
+| **Loose Surrogate / NUL** (break `jsonb` downstream) | `isJsonbSafeString` in both layers | `strict-json.ts:58-72`, `manifest.ts:256-270` |
+| **GOOD, comment, final comma** | refused | `strict-json.ts:88-94,148,157` |
+| **XSS in card text** | zero `dangerouslySetInnerHTML` in `components/extensions/` (`grep -rn dangerouslySetInnerHTML components/extensions/` → empty); body is rendered as JSX text | `ExtensionGuide.tsx:319-321` |
+| **Duplicate identity in the same catalog** | `superRefine` in TS and `group by … having count(*) > 1` in SQL | `manifest.ts:232-242`; migration:200-203 |
+| **Non-MIT License** | `z.literal("MIT")` and `v_entry->>'license' <> 'MIT'` | `manifest.ts:215`; migration:195 |
 
-### O que o contrato NÃO barra — MEDIDO por ausência
+### What the contract DOES NOT bar — MEASURED by absence
 
-1. **Typosquatting de publicador. Nada impede.** `publisher` é
-   `z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).min(2).max(64)` (`manifest.ts:89-93`) — só forma.
-   Não existe registro de publicador, prova de posse de nome, nem lista de nomes reservados:
-   `grep -rn -i "reserv\|oficial\|deskcomm" lib/extensions/*.ts` (fora de teste) devolve **1 linha**,
-   e ela é um comentário sobre outra coisa (`instalada.ts:81`). `deskcomm`, `deskcomm-oficial` e
-   `deskcornm` estão livres.
-2. **"Parecer oficial" pelo texto. Nada impede.** `display.title` é texto livre de até 100
-   caracteres e `summary` de até 400 (`manifest.ts:16-18, 117-124`). O conjunto de ícones é fechado
-   em três (`manifest.ts:98`), o que tira o logotipo — mas não tira a palavra.
-3. **Conteúdo de texto abusivo renderizado na tela de alguém.** O teto por pacote é
-   **4 cards × 8 blocos × 2.000 caracteres = 64.000 caracteres** de texto livre
-   (`manifest.ts:15-19`), mais títulos e descrições. Não há moderação, filtro, nem varredura de URL.
-   **Atenuante medido:** o texto não é linkificado — `{body.text}` em JSX
-   (`ExtensionGuide.tsx:321`) — então não há link clicável, e phishing exige que a pessoa copie e
-   cole. Ainda assim é texto arbitrário do terceiro dentro do CRM de alguém.
-4. **Colisão de identidade ENTRE catálogos.** A instalação é chaveada por
-   `catalog_id + publisher + name` (migration:387-388). Dois catálogos admitidos podem trazer
-   `acme/tarefas` cada um, e viram **duas instalações independentes**. A tela precisa distinguir
-   origem; o modelo não impede a coexistência.
-5. **Pacote "malicioso" no sentido de dano ao CRM: efetivamente barrado.** Sem código, sem dados,
-   sem permissão além de abrir Tarefas, o pior que um pacote declarativo v1 faz é **enganar pelo
-   texto**. Digo isto como medição, não como conforto: é a razão pela qual o perfil declarativo pode
-   abrir a publicação antes de o resto existir.
+1. **Publisher typosquatting. Nothing stops it.** `publisher` is
+   `z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).min(2).max(64)` (`manifest.ts:89-93`) — just form.
+   There is no publisher registration, proof of name ownership, or list of reserved names:
+   `grep -rn -i "reserv\|oficial\|deskcomm" lib/extensions/*.ts` (out of testing) returns **1 line**,
+   and it is a comment on something else (`instalada.ts:81`). `deskcomm`, `deskcomm-oficial` and
+   `deskcornm` are free.
+2. **"Official opinion" in the text. Nothing prevents it.** `display.title` is free text of up to 100
+   characters and `summary` up to 400 (`manifest.ts:16-18, 117-124`). The icon set is closed
+   in three (`manifest.ts:98`), which removes the logo — but does not remove the word.
+3. **Abusive text content rendered on someone's screen.** The cap per package is
+   **4 cards × 8 blocks × 2,000 characters = 64,000 characters** of free text
+   (`manifest.ts:15-19`), plus titles and descriptions. There is no moderation, filtering, or URL scanning.
+   **Measured attenuation:** text is not linked — `{body.text}` in JSX
+   (`ExtensionGuide.tsx:321`) — so there is no clickable link, and phishing requires the person to copy and
+   paste. It's still arbitrary text from a third party inside someone's CRM.
+4. **Identity collision BETWEEN catalogues.** Installation is keyed by
+   `catalog_id + publisher + name` (migration:387-388). Two admitted catalogs can bring
+   `acme/tarefas` each one, and they saw **two independent installations**. The screen needs to distinguish
+   origin; the model does not prevent coexistence.
+5. **"Malicious" package in the sense of damaging the CRM: effectively blocked.** No code, no data,
+   without permission beyond opening Tasks, the worst thing a v1 declarative package does is **cheat at
+   text**. I say this as a measurement, not as a comfort: it's the reason why the declarative profile can
+   open the publication before the rest exist.
 
-**Mecanismos que barram (1) e (2), em ordem de custo:**
+**Mechanisms that block (1) and (2), in order of cost:**
 
-- **Namespace reservado, verificado por teste.** Uma lista de prefixos (`deskcomm*`, `oficial*`,
-  `official*`) recusada em `slugSchema` e na regex do SQL, e uma varredura de similaridade
-  (distância de Damerau-Levenshtein ≤ 1 contra a lista) no lado da vitrine. Custo: ~meio dia no
-  contrato + migration + apêndice no baseline. **Barra typosquatting de nome exato e de 1 caractere;
-  não barra homoglifos** — e não precisa barrar, porque o slug já é `[a-z0-9-]` (sem Unicode).
-- **Selo visível de procedência na tela, não no pacote.** O manifesto **não pode** carregar
-  "oficial" (ele é do terceiro); a origem do catálogo pode. A tela já guarda `catalog.origin`
-  (`service.ts:494-499`) — falta exibi-la ao lado do nome, sempre, e dizer qual origem é a oficial.
-  Custo: uma tarde de UI + um caso em `ExtensionsManager.test.tsx`.
-- **Posse de publicador na vitrine** (conta, e-mail verificado, um publicador por conta). Isso é
-  infraestrutura da vitrine, não do CRM. Custo: o serviço inteiro — ver §6.
-
----
-
-## 3. Confiança sem TUF
-
-A spec é explícita (`docs/specs/extensoes-declarativas-v1.md:92`): a admissão manual "é uma
-implementação restrita do ponto de admissão, **não TUF**. Não oferece descoberta autenticada
-automática, expiração, rotação delegada de chaves ou conhecimento de revogação offline."
-
-Enumerando, com o cenário em que a falta dói e o que o **público** faz com o risco:
-
-| O que não temos | MEDIDO onde a falta aparece | O cenário concreto em que dói | O que a vitrine pública faz com ele |
-|---|---|---|---|
-| **Descoberta autenticada** | A âncora é o arquivo que o operador colou; `admitExtensionCatalog` recebe bytes de `readExtensionBody` (`catalogs/route.ts:20`) e nada assina esses bytes | Alguém publica no fórum "cole este catálogo" com um digest de pacote trocado. Todas as guardas ficam verdes | **Multiplica.** Hoje o dano é um operador enganado por vez; com vitrine, o vetor vira "copie daqui" em escala, e o CRM não distingue a origem certa da falsificada |
-| **Expiração de metadados** | `extension_catalogs` não tem coluna de validade. `grep -c -i "expires\|valid_until\|ttl" supabase/migrations/20260917120000_0271_extensoes_declarativas.sql` → **1**, e o único acerto é o comentário da linha 2 ("recibo `preparing`, **sem TTL**") — nenhuma coluna | Um catálogo admitido em 2026 segue "atual" em 2029; a tela mostra `admitted_at` mas nada diz que ele está velho | **Piora.** Numa vitrine viva, "o que eu tenho" e "o que existe" divergem continuamente, e nada mede a distância |
-| **Rotação de chaves** | Não há chave. Nenhuma assinatura em `lib/extensions/` — `grep -rn "verify\|signature\|pubkey" lib/extensions/*.ts` (fora de teste) não devolve verificação criptográfica de procedência | Publicador perde a conta; não há como dizer "a partir da revisão N, a chave é outra" | **Vira obrigação.** Sem vitrine, não ter chave é coerente ("você trouxe o arquivo"). Com vitrine, não ter chave é uma promessa quebrada de proveniência |
-| **Revogação offline** | Nada reconsulta o catálogo depois da instalação: `loadExtensionGuide` lê **só** estado local (`service.ts:519-566`), e `downloadArtifact` só é chamado em `installExtension` (`service.ts:732` — único call site não-teste) | Versão 1.2.0 é retirada por ser abusiva. Quem já instalou nunca fica sabendo. **Não há caminho no código para ficar sabendo** | **Transforma em incidente.** É exatamente o cenário do DEC-004 §2, e a política aprovada (A) exige um **aviso acionável** que hoje não existe como peça |
-| **Rollback de catálogo** | *Temos parcialmente.* `v_revision < v_catalog.revision` é recusado, e revisão igual com conteúdo diferente também (migration:206-209) | — | Cobre o "voltar para um estado antigo" **dentro de uma origem**; não cobre trocar a origem inteira |
-
-**O mecanismo que barra o pior deles (revogação):** um **aviso de versão**, não um interruptor.
-Concretamente — e cabendo na política A do DEC-004:
-
-1. Uma coluna de aviso por identidade+versão no catálogo admitido (`entries[].advisory`), preenchida
-   quando o operador admite uma revisão nova. Custo: migration + apêndice + MANIFEST + UI, ~2 dias.
-   **Limite honesto:** só alcança quem admite catálogo novo. Não é revogação; é "da próxima vez que
-   você olhar, você vê".
-2. Uma verificação **puxada pelo host**, opt-in, que compara as instalações locais com a revisão
-   corrente da origem e abre um item na Central. Custo: um cron + uma tela, ~3 dias. **Isto muda a
-   afirmação "o instalado não depende do catálogo"** (não-negociável 8) de invariante para
-   "invariante com uma exceção que o administrador ligou" — e o texto da doutrina precisa mudar
-   junto, senão ela vence o prazo.
-3. **O que NÃO se pode fazer:** desligar remoto por padrão. O DEC-004 §2 recusou B por escrito.
+- **Reserved namespace, verified by testing.** A list of prefixes (`deskcomm*`, `oficial*`,
+  `official*`) rejected in `slugSchema` and SQL regex, and a similarity scan
+  (Damerau-Levenshtein distance ≤ 1 against the list) on the display side. Cost: ~half a day
+  contract + migration + appendix in the baseline. **Exact name and 1 character typosquatting bar;
+  does not slash homoglyphs** — and there is no need to slash, because the slug is already `[a-z0-9-]` (without Unicode).
+- **Visible seal of origin on the screen, not on the package.** The manifest **cannot** load
+  "official" (he is from the third party); the catalog origin can. The screen already stores `catalog.origin`
+  (`service.ts:494-499`) — it remains to always display it next to the name and say which origin is the official one.
+  Custo: an afternoon of UI + a case at `ExtensionsManager.test.tsx`.
+- **Owning a publisher in the storefront** (account, verified email, one publisher per account). This is
+  storefront infrastructure, not CRM. Cost: the entire service — see §6.
 
 ---
 
-## 4. Anunciar o que não existe — **a lista de promessas que a vitrine faria e o produto não cumpre**
+## 3. Trust without TUF
 
-Este é o entregável principal. Confronto o desejo do épico com a tabela "o que existe hoje e o que
-ainda não existe" (`docs/doctrine/extensoes.md:141-149`) e com o código medido acima. O
-não-negociável 11 diz: "Tela, README ou changelog não prometem SDK, execução isolada de código,
-**marketplace público** ou avaliações antes da prova deles" (`extensoes.md:111-114`).
+The spec is explicit (`docs/specs/extensoes-declarativas-v1.md:92`): manual admission "is a
+strict implementation of point of entry, **not TUF**. Does not offer authenticated discovery
+automatic, expiration, delegated key rotation, or offline revocation awareness."
 
-| # | A promessa que a vitrine faria | O que existe de fato | Estado |
+Enumerating, with the scenario in which the lack hurts and what the **public** does with the risk:
+
+| What we don't have | MEASURE where the fault appears | The concrete scenario in which it hurts | What does the public showcase do to him |
 |---|---|---|---|
-| 1 | "Instale na sua VPS com a mesma facilidade que instalar o CRM" | Instalar exige **ser administrador da instalação, com MFA quando aplicável** (`http.ts:41-91`), **colar um arquivo de catálogo** obtido fora da resposta a verificar (spec:90) e conhecer publicador/nome/versão. Não há "um clique da vitrine para a minha VPS", e a spec **recusa por escrito** aceitar URL de pacote vinda do navegador (spec:94) | **NÃO CUMPRE — e a recusa é deliberada** |
-| 2 | "Qualquer pessoa cria e publica" | Não há serviço de publicação. O que existe é `experiments/extensoes/catalog/catalog.py` — CLI com SQLite, **em `experiments/`**, rodando em `127.0.0.1` | **NÃO CUMPRE** |
-| 3 | "Extensões que fazem X" (qualquer X que não seja texto) | Uma extensão v1 renderiza até 4 cards de texto e um botão que abre Tarefas. `capability: z.literal("tasks.open")` (`manifest.ts:175`) é o vocabulário **inteiro** | **NÃO CUMPRE** |
-| 4 | "Extensões guardam seus dados" | `data: {mode:"none"}` literal (`manifest.ts:147`). A ADR-0002 foi **aceita em 17/09/2026 e "ainda não construída"** (`extensoes.md:147`) | **NÃO CUMPRE** |
-| 5 | "Avaliações e notas da comunidade" | Zero código. `grep -rn -i "avalia\|rating\|review" lib/extensions/ app/api/v1/extensions/` → vazio | **NÃO CUMPRE** |
-| 6 | "N downloads" / "X instalações" | Zero código: `grep -rn -i telemetr lib/extensions/ components/extensions/ app/api/v1/extensions/` → **0**; nenhum contador de download existe | **NÃO CUMPRE** (e ver §7) |
-| 7 | "Publique na licença que quiser" | `z.literal("MIT")` no TS (`manifest.ts:215`) **e** `v_entry->>'license' <> 'MIT'` no SQL (migration:195). Apache-2.0 e GPL **não entram** | **NÃO CUMPRE** |
-| 8 | "Catálogo com centenas de extensões" | Teto de **128 entradas por catálogo** (`manifest.ts:12`, migration:189) e **8 catálogos por instalação** (migration:213-214) | **NÃO CUMPRE acima de 128** |
-| 9 | "Em qualquer idioma" | O manifesto aceita **`pt-BR` (obrigatório) e `es` (opcional)**, e só (`manifest.ts:22, 104-107`) | **NÃO CUMPRE** |
-| 10 | "Execução isolada, sandbox, SDK" | `experiments/extensoes/runtime/` tem sondas WASM e de contêiner — é **bancada**, não produto. Nenhum import de `experiments/` em `lib/`, `app/` ou `components/` | **NÃO CUMPRE — e o não-negociável 11 proíbe prometer** |
-| 11 | "Versão por organização" / "histórico de versões" | Uma versão por instalação; **desfazer alcança UMA troca** — `previous_artifact_id` é uma coluna só (migration:387-390). Histórico de mais de um passo está **recusado por escrito** | **NÃO CUMPRE** |
-| 12 | "Se sair uma versão perigosa, a gente avisa" | Nenhum caminho no código reconsulta catálogo depois de instalar (§3) | **NÃO CUMPRE** |
-| 13 | "Funciona nas próximas versões do CRM" | `HOST_API_VERSION = 1` fixo (`manifest.ts:87`); ver §8 para o que acontece quando ele sobe | **NÃO CUMPRE — e o modo de falha é silencioso** |
+| **Authenticated discovery** | The anchor is the file that the operator pasted; `admitExtensionCatalog` receives bytes from `readExtensionBody` (`catalogs/route.ts:20`) and nothing signs those bytes | Someone posts on the forum "paste this catalogue" with a changed package digest. All guards turn green | **Multiply.** Today the damage is one deceived operator at a time; with showcase, the vector becomes "copy from here" at scale, and the CRM does not distinguish the correct origin from the counterfeit |
+| **Metadata expiration** | `extension_catalogs` has no validity column. `grep -c -i "expires\|valid_until\|ttl" supabase/migrations/20260917120000_0271_extensoes_declarativas.sql` → **1**, and the only hit is the comment on line 2 ("receipt `preparing`, **no TTL**") — no column | A catalog admitted in 2026 remains “current” in 2029; the screen shows `admitted_at` but nothing says he is old | **It gets worse.** In a living showcase, "what I have" and "what exists" continually diverge, and nothing measures the distance |
+| **Key rotation** | There is no key. No signature on `lib/extensions/` — `grep -rn "verify\|signature\|pubkey" lib/extensions/*.ts` (out of testing) does not return cryptographic provenance verification | Publisher loses count; there is no way to say "as of revision N, the key is different" | **It becomes an obligation.** Without a showcase, not having a key is coherent ("you brought the file"). With a showcase, not having a key is a broken promise of provenance |
+| **Offline revocation** | Nothing re-consults the catalog after installation: `loadExtensionGuide` reads **only** local state (`service.ts:519-566`), and `downloadArtifact` is only called on `installExtension` (`service.ts:732` — only non-test call site) | Version 1.2.0 is withdrawn for being abusive. Those who have already installed it never find out. **There is no way in the code to find out** | **Turns into an incident.** This is exactly the DEC-004 §2 scenario, and the approved policy (A) requires an **actionable warning** that does not currently exist as a |
+| **Catalogue rollback** | *We partially have.* `v_revision < v_catalog.revision` is rejected, and same review with different content too (migration:206-209) | — | It covers "returning to an old state" **within an origin**; does not cover changing the entire origin |
 
-**A leitura dura:** das treze, **onze** são promessas que a vitrine faria por reflexo
-(é o que toda loja de extensão diz) e que o produto de hoje não sustenta. Duas delas — #1 e #10 —
-não são "ainda não", são **recusas registradas**: prometê-las seria contradizer a spec e o
-não-negociável 11 no mesmo texto.
+**The mechanism that stops the worst of them (revocation):** a **version warning**, not a switch.
+Specifically — and within policy A of DEC-004:
+
+1. A warning column by identity+version in the admitted catalog (`entries[].advisory`), filled in
+   when the operator admits a new revision. Cost: migration + appendix + MANIFEST + UI, ~2 days.
+   **Honest limit:** only reaches those who accept a new catalogue. It is not revocation; is "next time
+   you look, you see."
+2. A **host-pulled**, opt-in check that compares local installs to the review
+   current from the source and opens an item in Central. Cost: one cron + one screen, ~3 days. **This changes the
+   statement "the installed one does not depend on the catalog"** (non-negotiable 8) invariant for
+   "invariant with one exception that the administrator called" — and the text of the doctrine needs to change
+   together, otherwise it will expire.
+3. **What you CANNOT do:** turn off remote by default. DEC-004 §2 refused B in writing.
+
+---
+
+## 4. Advertising what doesn't exist - **the list of promises that the window would make and the product doesn't deliver**
+
+This is the main deliverable. I compare the desire for the epic with the table "what exists today and what
+does not exist yet" (`docs/doctrine/extensoes.md:141-149`) and with the code measured above. O
+non-negotiable 11 says: "Screen, README or changelog do not promise SDK, isolated code execution,
+**public marketplace** or reviews before their test" (`extensoes.md:111-114`).
+
+| # | The promise that the window would make | What actually exists | Status |
+|---|---|---|---|
+| 1 | "Install it on your VPS as easily as installing CRM" | Installing requires **being an installation administrator, with MFA when applicable** (`http.ts:41-91`), **pasting a catalog file** obtained outside the response to check (spec:90) and knowing the publisher/name/version. There is no "one click from the storefront to my VPS", and the spec **refuses in writing** to accept package URL from the browser (spec:94) | **DOES NOT COMPLY — and the refusal is deliberate** |
+| 2 | "Anyone creates and publishes" | There is no publishing service. What exists is `experiments/extensoes/catalog/catalog.py` — CLI with SQLite, **in `experiments/`**, running in `127.0.0.1` | **DOES NOT COMPLY** |
+| 3 | "Extensions that do X" (any X that is not text) | A v1 extension renders up to 4 text cards and a button that opens Tasks. `capability: z.literal("tasks.open")` (`manifest.ts:175`) is the **entire** vocabulary | **DOES NOT COMPLY** |
+| 4 | "Extensions save your data" | `data: {mode:"none"}` literal (`manifest.ts:147`). ADR-0002 was **accepted on 09/17/2026 and "not yet built"** (`extensoes.md:147`) | **DOES NOT COMPLY** |
+| 5 | "Community Reviews and Ratings" | Zero code. `grep -rn -i "avalia\|rating\|review" lib/extensions/ app/api/v1/extensions/` → empty | **DOES NOT COMPLY** |
+| 6 | "N downloads" / "X installations" | Zero code: `grep -rn -i telemetr lib/extensions/ components/extensions/ app/api/v1/extensions/` → **0**; no download counter exists | **DOES NOT COMPLY** (and see §7) |
+| 7 | "Publish in whatever license you want" | `z.literal("MIT")` in TS (`manifest.ts:215`) **and** `v_entry->>'license' <> 'MIT'` in SQL (migration:195). Apache-2.0 and GPL **do not apply** | **DOES NOT COMPLY** |
+| 8 | "Catalog with hundreds of extensions" | Ceiling of **128 entries per catalog** (`manifest.ts:12`, migration:189) and **8 catalogs per installation** (migration:213-214) | **DOES NOT MEET above 128** |
+| 9 | "In any language" | The manifest accepts **`pt-BR` (required) and `es` (optional)**, and only (`manifest.ts:22, 104-107`) | **DOES NOT COMPLY** |
+| 10 | "Isolated execution, sandbox, SDK" | `experiments/extensoes/runtime/` has WASM and container probes — it's **bench**, not product. No import of `experiments/` into `lib/`, `app/` or `components/` | **DOES NOT FULFILL — and non-negotiable 11 prohibits promising** |
+| 11 | "Version by organization" / "version history" | One version per installation; **undo achieves ONE change** — `previous_artifact_id` is a single column (migration:387-390). History of more than one step is **refused in writing** | **DOES NOT COMPLY** |
+| 12 | "If a dangerous version comes out, we'll let you know" | No path in code requeries catalog after install (§3) | **DOES NOT COMPLY** |
+| 13 | "Works in upcoming versions of CRM" | `HOST_API_VERSION = 1` fixed (`manifest.ts:87`); see §8 for what happens when it rises | **DOES NOT COMPLY — and the failure mode is silent** |
+
+**Hard reading:** of the thirteen, **eleven** are promises that the window would make by reflex
+(that's what every extension store says) and that today's product doesn't support. Two of them — #1 and #10 —
+they are not "not yet", they are **registered refusals**: promising them would contradict the spec and the
+non-negotiable 11 in the same text.
 
 ---
 
 ## 5. Vitrine vazia
 
-**MEDIDO. Existe exatamente UM pacote de exemplo no repositório, e ele é gerado por código, não versionado como arquivo.**
+**MEASURED. There is exactly ONE example package in the repository, and it is generated by code, not versioned as a file.**
 
 ```bash
 cd /Users/rafaelmelgaco/wt/marketplace-ext
 grep -rl --include='*.json' '"declarative"' . | grep -v node_modules | wc -l   # → 0
 ```
 
-Zero manifestos `.json` no disco. O único pacote é `command_make_example`
+Zero `.json` manifests on disk. The only package is `command_make_example`
 (`experiments/extensoes/catalog/catalog.py:248-295`): `laboratorio-local/tarefas-praticas` 1.0.0,
-**um** card (`organizar-proximo-passo`), **um** bloco, ação "Abrir tarefas". As fixtures E2E
-(`tests/e2e/fixtures/catalogo-extensoes.ts:356-373, 601-636`) chamam `make-example` e **reescrevem
-publisher/name/version** para montar variantes — inclusive o "pacote alterado" que existe só para
-provar a recusa por digest. Não são extensões; são casos de teste.
+**one** card (`organizar-proximo-passo`), **one** block, "Open tasks" action. E2E fixtures
+(`tests/e2e/fixtures/catalogo-extensoes.ts:356-373, 601-636`) call `make-example` and **rewrite
+publisher/name/version** to assemble variants — including the "changed package" that exists just to
+prove refusal by digestion. They are not extensions; are test cases.
 
-**O que um visitante veria no dia 1, honestamente:** uma vitrine com **um** item chamado
-"Tarefas práticas", cujo conteúdo é uma frase de orientação e um botão que leva a uma tela que o CRM
-já tem no menu. A pergunta que ele faria — *"e o que mais ela faz?"* — não tem resposta, porque
-`tasks.open` é o vocabulário inteiro.
+**What would a visitor see on day 1, honestly:** a display case with **one** item called
+"Practical tasks", the content of which is a guidance phrase and a button that takes you to a screen that the CRM
+already on the menu. The question he would ask — *"and what else does she do?"* — has no answer, because
+`tasks.open` is the entire vocabulary.
 
-**Uma loja com um folheto é pior que nenhuma loja**: ela transforma "ainda não temos" (neutro) em
-"temos, e é isto" (veredito). E o veredito é sobre a plataforma, não sobre o pacote.
+**A store with a leaflet is worse than no store at all**: it turns "we don't have it yet" (neutral) into
+"we have, and that's it" (verdict). And the verdict is on the platform, not the package.
 
-**O mecanismo que barra:** não lançar a vitrine pela vitrine. Duas condições, nesta ordem:
-1. **Um número mínimo de capacidades, não de pacotes.** Enquanto `tasks.open` for a única, todo
-   pacote é o mesmo pacote com outro texto. A régua é: **≥3 capacidades distintas com consumidor
-   real**, cada uma pela porta do não-negociável 2. Custo: por capacidade, contrato + revalidação no
-   servidor + teste de autoridade + tela — estimo 2 a 3 dias cada, e **nenhuma delas está desenhada**.
-2. **≥5 pacotes oficiais que um leigo instalaria por vontade própria**, escritos por nós, cobrindo
-   nichos diferentes do `VISION.md` (e-commerce, clínica, imobiliária). Sem isso, a vitrine é uma
-   página de status disfarçada. Custo: baixo por pacote (é JSON), alto em produto (é decidir o que
-   as extensões *são*).
+**The mechanism that stops:** do not throw the display case through the display case. Two conditions, in this order:
+1. **A minimum number of capabilities, not packages.** As long as `tasks.open` is the only one, every
+package is the same package with different text. The rule is: **≥3 different capacities with consumer
+real**, each one through the non-negotiable door 2. Cost: by capacity, contract + revalidation in
+server + authority test + screen — I estimate 2 to 3 days each, and **none of them are designed**.
+2. **≥5 official packages that a layman would install on their own**, written by us, covering
+different niches from `VISION.md` (e-commerce, clinic, real estate). Without this, the showcase is a
+disguised status page. Cost: low per package (it's JSON), high in product (it's deciding what
+extensions *are*).
 
 ---
 
-## 6. Custo operacional
+## 6. Operating cost
 
-### Quem hospeda — HIPOTÉTICO, porque não existe
+### Who hosts — HYPOTHETICAL, because it doesn’t exist
 
-Não há infraestrutura de vitrine no repositório. O catálogo é um processo local com SQLite
-(`experiments/extensoes/catalog/catalog.py`, spec:98: "processo separado, com banco SQLite próprio";
-"Publicação local e exportação do arquivo de admissão acontecem por CLI"). Não há `app/` público de
-vitrine, não há workflow de deploy dela, não há domínio.
+There is no storefront infrastructure in the repository. The catalog is a local process with SQLite
+(`experiments/extensoes/catalog/catalog.py`, spec:98: "separate process, with its own bank SQLite";
+"Local publishing and export of the admission file happens via CLI"). There is no public `app/`
+showcase, there is no deployment workflow for it, there is no domain.
 
-O que a hospedagem precisa servir, **derivado do que `downloadArtifact` exige** (MEDIDO):
-origem HTTPS **exata** (raiz do domínio: `pathname === "/"`, `download.ts:38`), servindo
-`/packages/<sha256>.json` (`download.ts:268`), **sem redirect** (`download.ts:151`) e **sem
-compressão** (`download.ts:158-164`). Isso elimina de saída: um path sob o site do produto
-(`site.com/marketplace/` não passa), um CDN que redirecione, e a compressão automática que
-praticamente todo CDN liga por padrão. **É um requisito de infraestrutura mais apertado do que
-parece, e ele está no código hoje.**
+What the hosting needs to serve, **derived from what `downloadArtifact` requires** (MEASURED):
+**exact** HTTPS origin (domain root: `pathname === "/"`, `download.ts:38`), serving
+`/packages/<sha256>.json` (`download.ts:268`), **without redirect** (`download.ts:151`) and **without
+compression** (`download.ts:158-164`). This eliminates output: a path under the product website
+(`site.com/marketplace/` doesn't pass), a CDN that redirects, and automatic compression that
+pretty much every CDN turns on by default. **It is a tighter infrastructure requirement than
+it seems, and it's in code today.**
 
-### Quando ela cai — MEDIDO, e a doutrina confere
+### When it falls — MEASURED, and the doctrine confers
 
-O não-negociável 8 diz "catálogo fora do ar impede só novos downloads". **Confirmado no código:**
+Non-negotiable 8 says "downloaded catalog only prevents new downloads". **Confirmed in code:**
 
-- `loadExtensionGuide` (`service.ts:519-566`) — o caminho que renderiza um guia instalado — lê
-  `extension_installations`, `organization_extensions` e `extension_artifacts`. **Nenhuma rede.** O
-  comentário na linha 519 afirma isso, e o corpo o cumpre.
-- `downloadArtifact` tem **um único call site** não-teste: `service.ts:732`, dentro de
+- `loadExtensionGuide` (`service.ts:519-566`) — the path that renders an installed guide — reads
+`extension_installations`, `organization_extensions` and `extension_artifacts`. **No network.**
+  comment on line 519 states this, and the body fulfills it.
+- `downloadArtifact` has **a single non-test call site**: `service.ts:732`, within
   `installExtension`.
-- A gestão lista catálogos a partir da tabela `extension_catalogs` (`service.ts:309-312`), do
-  snapshot gravado — não da origem.
+- Management lists catalogs from table `extension_catalogs` (`service.ts:309-312`), from
+  recorded snapshot — not of the source.
 
-**Portanto: vitrine fora do ar → nenhuma tela do CRM quebra, nenhuma extensão instalada para.**
-Custo de indisponibilidade: quem quer instalar algo novo não consegue. Isso é o desenho, e ele
-aguenta a vitrine cair.
+**Therefore: storefront down → no CRM screen breaks, no extensions installed for.**
+Cost of unavailability: anyone who wants to install something new cannot. This is the drawing, and it
+can handle the window falling down.
 
-### O gargalo humano — HIPOTÉTICO, e é o risco de programa
+### The human bottleneck — HYPOTHETICAL, and is the program risk
 
-O DEC-004 §1 escolheu revisão antes da publicação e registrou a consequência: "Exige capacidade de
-revisão dos mantenedores", e "Não proponho prazo de revisão, suporte ou quantidade de extensões
-aceitas sem medir capacidade". **A memória do projeto já mediu esse gargalo noutro contexto:** a
-triagem de PRs precisou de duas faixas, uma rodada de cético e portões por lote para caber
-(`feedback_triagem_peso_do_processo`). Revisão de extensão é o mesmo trabalho com menos
-ferramenta: não há CI do contribuidor, não há diff, e o que se revisa é **texto de produto** — para o
-qual não existe teste.
+DEC-004 §1 chose review before publication and recorded the consequence: "Requires ability to
+review of maintainers", and "I do not propose review deadline, support or number of extensions
+accepted without measuring capacity". **The project memory has already measured this bottleneck in another context:**
+PRs screening needed two lanes, a round of skeptic and gates per lot to fit
+(`feedback_triagem_peso_do_processo`). Extension review is the same work with less
+ferramenta: there is no contributor CI, there is no diff, and what is reviewed is **product text** — for the
+which there is no test.
 
-O mecanismo que barra: **fila com teto declarado e recusa automática acima dele.** Não um SLA (o
-DEC-004 proíbe prometer prazo), mas um número de vagas abertas por semana, visível na vitrine,
-que fecha sozinho. Custo: baixo em código, alto em disciplina. Sem isso, o modo de falha é o
-conhecido — a fila cresce, a revisão vira carimbo, e "revisado" deixa de significar alguma coisa,
-que é exatamente o que o DEC-004 recusou ao descartar a opção B.
+The mechanism that bars: **queue with declared ceiling and automatic refusal above it.** Not an SLA (the
+DEC-004 prohibits promising a deadline), but a number of vacancies open per week, visible on the window,
+that closes by itself. Cost: low in code, high in discipline. Without this, the failure mode is
+known — the queue grows, the review becomes a stamp, and "revised" stops meaning anything,
+which is exactly what DEC-004 refused to do when ruling out option B.
 
 ---
 
-## 7. LGPD e dados
+## 7. LGPD and data
 
-**Releitura do DEC-004 §3 e do não-negociável 13, terceiro travessão.** A política aprovada (A) é:
-"Começar com downloads e avaliações; depois decidir o relato de uso". E o não-negociável:
-"Qualquer telemetria de uso, venha da VPS ou de outro ponto, **com ou sem identificador**, pede
-decisão própria antes" (`extensoes.md:129-131`).
+**Rereading of DEC-004 §3 and non-negotiable 13, third indent.** The approved policy (A) is:
+"Start with downloads and reviews; then decide usage reporting." And the non-negotiable:
+"Any usage telemetry, whether from the VPS or from another point, **with or without an identifier**, requests
+own decision before" (`extensoes.md:129-131`).
 
-**O que a vitrine pode medir sem pedir decisão nova — MEDIDO contra o texto aprovado:**
+**What the showcase can measure without asking for a new decision — MEASURED against the approved text:**
 
-| Pode | Por quê |
+| Can | Why |
 |---|---|
-| **Entregas de pacote registradas pelo próprio serviço** que serve `/packages/<sha>.json` — incluindo repetições e atualizações | É o "downloads" do DEC-004 §3 opção A, e o PROG-017 §12 define exatamente assim: "Downloads contam entregas de pacote registradas, incluindo repetições e atualizações conforme metodologia publicada" |
-| **Avaliações**, com identidade de comunidade própria, uma por conta e extensão, com contexto de versão e moderação | PROG-017 §12. **Condição dura:** "Essa identidade **não é criada a partir da lista de usuários da VPS**" |
+| **Package deliveries recorded by the service itself** serving `/packages/<sha>.json` — including replays and updates | It is the "downloads" of DEC-004 §3 option A, and PROG-017 §12 defines it exactly like this: "Downloads count recorded package deliveries, including repetitions and updates according to published methodology" |
+| **Reviews**, with their own community identity, one per account and extension, with version context and moderation | PROG-017 §12. **Hard condition:** "This identity **is not created from the VPS user list**" |
 
-**O que NÃO pode, sem decisão própria antes:**
+**What you CANNOT do, without your own decision first:**
 
-1. **Qualquer coisa que a VPS conte de volta.** Instalações ativas, uso, "extensão X está rodando em
-   N lugares". DEC-004 §3: "Saber se uma instalação continua ativa exige que a VPS conte algo de
-   volta". Hoje o código não conta nada: `grep -rn -i telemetr` em `lib/extensions/`,
+1. **Anything the VPS counts back.** Active installs, usage, "X extension is running on
+N places." DEC-004 §3: "Knowing whether an installation is still active requires the VPS to count something
+back". Today the code doesn't count anything: `grep -rn -i telemetr` in `lib/extensions/`,
    `components/extensions/` e `app/api/v1/extensions/` → **0 linhas**.
-2. **Identificador persistente**, mesmo aleatório ou hash. "Identificador persistente é pseudônimo,
-   não anonimato, e não entra por padrão" (`extensoes.md:133`).
-3. **Reaproveitar o consentimento do Sentry.** DEC-004 §3 diz explicitamente que o consentimento
-   atual é para **erros**, e "Nenhum dos dois autoriza automaticamente criar uma identidade
-   persistente de adoção".
+2. **Persistent identifier**, whether random or hashed. "Persistent identifier is pseudonym,
+not anonymity, and is not included by default" (`extensoes.md:133`).
+3. **Reuse Sentry consent.** DEC-004 §3 explicitly says that consent
+current is for **errors**, and "Neither automatically authorizes you to create an identity
+persistent adoption."
 
-**A armadilha concreta que eu vejo — HIPOTÉTICO, mas o mecanismo é barato.** Um contador de download
-no servidor da vitrine **grava IP e User-Agent** por padrão, em qualquer stack (Nginx, Vercel,
-Cloudflare). IP de uma VPS de cliente **é dado pessoal do cliente dele** sob LGPD, e o log dessa
-requisição correlaciona *instalação × extensão × tempo* — que é exatamente o "relato de adoção" que o
-DEC-004 §3 recusou como opção B. **A política aprovada seria violada por um default de
-infraestrutura, sem ninguém decidir nada.**
+**The concrete trap I see — HYPOTHETICAL, but the mechanism is cheap.** A download counter
+on the showcase server **records IP and User-Agent** by default, on any stack (Nginx, Vercel,
+Cloudflare). IP of a customer's VPS **is his customer's personal data** under LGPD, and the log of this
+request correlates *installation × extension × time* — which is exactly the "adoption report" that the
+DEC-004 §3 declined as option B. **The approved policy would be violated by a default of
+infrastructure, without anyone deciding anything.**
 
-**O mecanismo que barra:** o contador é **incremento sem retenção** — a vitrine soma numa linha
-agregada e o log de acesso da origem de pacotes tem retenção zero (ou IP truncado) **por
-configuração declarada antes do primeiro byte servido**, com a metodologia publicada na própria
-página (o não-negociável 13 já exige: "O painel diz que downloads não são usuários ativos, e toda
-métrica publica método e limitações"). Custo: uma decisão de infra na hora de subir, e um parágrafo.
-Depois de subir, é uma migração de dados sob LGPD.
+**The barring mechanism:** the counter is **increment without retention** — the display adds up in one line
+aggregated and packet source access log has zero retention (or truncated IP) **for
+configuration declared before the first byte served**, with the methodology published in the
+page (the non-negotiable 13 already requires: "The panel says downloads are not active users, and every
+metric publishes method and limitations"). Cost: an infra decision when going up, and a paragraph.
+After moving up, it is a data migration under LGPD.
 
 ---
 
-## 8. Compatibilidade no tempo
+## 8. Compatibility over time
 
-**A pergunta:** o que acontece com um pacote instalado quando o CRM é atualizado e o `host_api` sobe?
+**The question:** what happens to an installed package when the CRM is updated and `host_api` goes up?
 
-**O comportamento real, MEDIDO** — `checkCompatibility` (`manifest.ts:368-388`) com
+**Actual behavior, MEASURED** — `checkCompatibility` (`manifest.ts:368-388`) with
 `HOST_API_VERSION = 1` (`manifest.ts:87`):
 
 ```
@@ -407,145 +407,145 @@ if (subject.host_api.min > HOST_API_VERSION || subject.host_api.max < HOST_API_V
   return incompatible("host_api_unsupported");
 ```
 
-É uma **janela fechada**, não um piso. O pacote de exemplo declara `{min:1, max:1}`
-(`catalog.py:256`). Quando `HOST_API_VERSION` virar **2**, esse pacote passa a ter
-`host_api.max (1) < 2` → **incompatível**. Não é um caso de borda: é o comportamento de **todo
-pacote existente** no dia em que a constante sobe, a menos que o publicador tenha adivinhado o futuro
-e escrito `max: 999`.
+It's a **closed window**, not a floor. The example package declares `{min:1, max:1}`
+(`catalog.py:256`). When `HOST_API_VERSION` becomes **2**, this package becomes
+`host_api.max (1) < 2` → **incompatible**. It's not an edge case: it's the behavior of **every
+existing package** on the day the constant rises, unless the publisher has guessed the future
+and written `max: 999`.
 
-E o que acontece então, nos dois lugares:
+And what happens then, in both places:
 
-**(a) No hub do CRM — sai de cena em silêncio.** `loadExtensionGuide` lança
-`extension_incompatible` (`service.ts:558-559`), e `loadCrmExtensions` usa `allSettled`: cada rejeição
-vira **um `logger.warn`** e o guia é **filtrado da lista** (`service.ts:581-597`). A instalação
-continua `enabled=true` no banco. Só quando **todos** falham é que o hub distingue falha de lista
-vazia (`service.ts:594-597` + `app/app/crm/page.tsx:37-47`). Portanto: com duas extensões ativas,
-uma delas incompatível, **a organização perde um card e ninguém é avisado**. O `logger.warn`
-(`service.ts:585-589`) é o único registro, e ele não tem porta na tela.
+**(a) In the CRM hub — leaves the scene silently.** `loadExtensionGuide` launches
+`extension_incompatible` (`service.ts:558-559`), and `loadCrmExtensions` uses `allSettled`: each rejection
+becomes **a `logger.warn`** and the guide is **filtered from the list** (`service.ts:581-597`). The installation
+`enabled=true` continues on the bench. Only when **all** fail does the hub distinguish failure from list
+empty (`service.ts:594-597` + `app/app/crm/page.tsx:37-47`). Therefore: with two active extensions,
+one of them is incompatible, **the organization loses a card and no one is notified**. The `logger.warn`
+(`service.ts:585-589`) is the only record, and it has no screen port.
 
-**(b) Na gestão da instalação — aparece, com o motivo e com saída.** `montarInstalada`
-(`instalada.ts:78-110`) transforma o pacote ilegível/incompatível em **linha incompatível com o
-vínculo preservado**, e `InstalledExtensionCard.tsx:221-233` oferece desativar
+**(b) In installation management — appears, with reason and exit.** `montarInstalada`
+(`instalada.ts:78-110`) transforms the unreadable/incompatible package into **line incompatible with the
+link preserved**, and `InstalledExtensionCard.tsx:221-233` offers to disable
 (`extension-disable-incompatible-<id>`). `montarAnterior` marca o "desfazer" como bloqueado com
-motivo (`instalada.ts:45-74`). Isso está coberto por teste
-(`ExtensionsManager.test.tsx:443, 613, 1562, 1597`). **Esta metade está bem feita.**
+reason (`instalada.ts:45-74`). This is covered by testing
+(`ExtensionsManager.test.tsx:443, 613, 1562, 1597`). **This half is well done.**
 
-**O buraco é a assimetria entre (a) e (b):** quem administra a instalação vê; quem **usa** a
-organização não vê nada, só a ausência. Numa VPS self-host, quem administra a instalação e quem usa
-o CRM **frequentemente não são a mesma pessoa** (é o cenário do revendedor de marca própria).
-E o sintoma do lado de quem usa — "o card sumiu depois da atualização" — é indistinguível de bug.
+**The hole is the asymmetry between (a) and (b):** whoever manages the installation sees it; who **uses** the
+organization sees nothing, only absence. On a self-host VPS, who manages the installation and who uses
+the CRM **often not the same person** (it's the private label reseller scenario).
+And the symptom on the user's side — "the card disappeared after the update" — is indistinguishable from a bug.
 
-**O mecanismo que barra**, em ordem de custo:
+**The mechanism that stops**, in order of cost:
 
-1. **O hub distingue "nenhuma" de "algumas não puderam ser lidas".** `loadCrmExtensions` já tem a
-   informação (as rejeições em `guias`); falta devolvê-la e a tela dizer *"uma orientação não está
-   disponível nesta versão — fale com quem administra a instalação"*. Custo: ~1 dia, e é o menor
-   conserto com o maior retorno. É literalmente o não-negociável 5 ("toda preparação tem saída pela
-   tela") aplicado ao caso que hoje escapa.
-2. **`host_api` passa a ser piso, não janela** (`min <= HOST_API_VERSION`, sem teto), e a
-   incompatibilidade passa a ser declarada por capacidade removida em vez de por número. Custo:
-   mudança de contrato — exige `format_version 2` ou uma regra de transição, e **não** pode ser feita
-   depois de haver pacotes de terceiros no mundo. **É agora ou é caro.**
-3. **HIPOTÉTICO, e é o risco de programa:** um marketplace público transforma um número interno
-   (`HOST_API_VERSION`) numa **promessa contratual com estranhos**. Subir de 1 para 2 deixa de ser
-   uma linha de código e passa a ser um evento de ecossistema. Enquanto há um pacote de exemplo,
-   isso é grátis. Depois da vitrine, nunca mais é.
+1. **The hub distinguishes "none" from "some could not be read".** `loadCrmExtensions` already has the
+information (the rejections in `guias`); All you have to do is return it and the screen says *"an orientation is not
+available in this version — talk to whoever administers the installation"*. Cost: ~1 day, and is the lowest
+repair with the highest return. It is literally the non-negotiable 5 ("all preparation ends in the
+screen") applied to the case that escapes today.
+2. **`host_api` becomes a floor, not a window** (`min <= HOST_API_VERSION`, without a roof), and the
+incompatibility is now declared by capacity removed instead of by number. Cost:
+contract change — requires `format_version 2` or a transition rule, and **cannot** be done
+after there are third-party packages in the world. **It's now or it's expensive.**
+3. **HYPOTHETICAL, and it is the program risk:** a public marketplace transforms an internal number
+(`HOST_API_VERSION`) in a **contractual promise with strangers**. Going up from 1 to 2 is no longer
+one line of code and it becomes an ecosystem event. As long as there is an example package,
+this is free. After the showcase, it never happens again.
 
 ---
 
-## Tabela-síntese de riscos
+## Risk summary table
 
-| # | Risco | Régua | Severidade | O que o barraria | Custo de barrar |
+| # | Risk | Ruler | Severity | What would stop him | Cost of spreading |
 |---|---|---|---|---|---|
-| R1 | Comando shell no kit falando com o banco contorna origem, DNS-pinning, MFA, parser estrito **e a auditoria inteira** (`grep -c api_audit_log` na migration → 0) | MEDIDO (guardas e grants); HIPOTÉTICO (o comando não existe) | **Alta** | Comando = cliente HTTP fino das rotas `/api/v1/extensions/*`; teste de cerca que reprova `fn_extensions_` + service key em `hostgator-setup-kit/*.sh` | ~1 dia (cerca) |
-| R2 | Regex de origem do SQL (`^https?://…`) aceita `http://192.168.1.1`; a política estrita vive só em `service.ts:647` | MEDIDO (migration:172 × `download.ts:68-81`) | **Média** | Portar a forma da política para CHECK na RPC (sem DNS, sem HTTP) | migration + baseline + MANIFEST, ~1 dia |
-| R3 | Typosquatting de publicador: `slug` só valida forma; zero registro, zero nome reservado | MEDIDO por ausência | **Alta** (com vitrine) | Lista de prefixos reservados no contrato **e** no SQL + similaridade ≤1 na vitrine + origem sempre visível na tela | ~1 dia + UI |
-| R4 | Até 64.000 caracteres de texto livre de terceiro renderizados no CRM de alguém, sem moderação | MEDIDO (`manifest.ts:15-19`) | **Média** (atenuada: texto não-linkificado, `ExtensionGuide.tsx:321`) | Revisão humana antes de publicar (já é a política) + canal de denúncia + poder de despublicar | processo, não código |
-| R5 | Sem revogação: nada reconsulta o catálogo depois de instalar (`downloadArtifact` tem 1 call site) | MEDIDO (`service.ts:519, 732`) | **Alta** | Aviso por versão no catálogo admitido; verificação puxada pelo host, opt-in, abrindo item na Central | ~2-3 dias + mudar o texto do não-negociável 8 |
-| R6 | Âncora de confiança = arquivo colado. Catálogo adulterado a montante passa com todas as guardas verdes | MEDIDO (`manifest.ts:433`, spec:90) | **Alta** | O verificador mantido do PROG-017 §11 (TUF). **Nada menor resolve** | fora do escopo deste épico |
-| R7 | Extensão incompatível some do hub da organização **em silêncio** (só `logger.warn`) | MEDIDO (`service.ts:581-597`) | **Alta** — é regressão de primeira impressão | Hub distingue "nenhuma" de "algumas ilegíveis" e diz o quê fazer | ~1 dia |
-| R8 | `host_api` é janela fechada: `{min:1,max:1}` morre quando `HOST_API_VERSION` vira 2 | MEDIDO (`manifest.ts:87, 375`) | **Alta** no tempo | Virar piso sem teto — **antes** de haver pacote de terceiro no mundo | mudança de contrato; barata hoje, cara depois |
-| R9 | Teto de 128 entradas/catálogo e 8 catálogos/instalação | MEDIDO (`manifest.ts:12`, migration:189, 213) | **Média** | Paginação de catálogo ou catálogo por categoria — **mudança de contrato** | migration + contrato |
-| R10 | Só MIT; só `pt-BR`/`es` | MEDIDO (`manifest.ts:215, 22`; migration:195) | **Média** | Ampliar o vocabulário de licença e de idioma no contrato | migration + contrato |
-| R11 | Origem tem de ser raiz de domínio HTTPS, sem redirect e sem compressão — elimina path sob o site e o default de quase todo CDN | MEDIDO (`download.ts:38, 151, 158-164, 268`) | **Média** | Decidir a hospedagem **contra estes requisitos** antes de comprar domínio | grátis agora, retrabalho depois |
-| R12 | Contador de download grava IP/UA por default e reconstrói adoção — o que o DEC-004 §3 recusou | HIPOTÉTICO (infra não existe); MEDIDO que hoje há **0** telemetria | **Alta** (LGPD) | Incremento agregado sem retenção, IP truncado, metodologia publicada, decidido **antes** de servir o primeiro byte | um parágrafo agora; migração de dados depois |
-| R13 | Vitrine com 1 pacote de exemplo e 1 capacidade | MEDIDO (`wc -l`/`grep` acima) | **Alta** (produto) | ≥3 capacidades com consumidor real + ≥5 pacotes oficiais antes de abrir | semanas |
-| R14 | Fila de revisão sem teto vira carimbo; "revisado" perde significado | HIPOTÉTICO (o DEC-004 §1 já registrou a consequência) | **Média** | Vagas por semana, visíveis, que fecham sozinhas. **Nunca um SLA** (o DEC-004 proíbe) | processo |
-| R15 | Vitrine dentro do CRM vaza a marca do produto na instalação de um revendedor | HIPOTÉTICO (a vitrine não existe); MEDIDO que a guarda existe (`tests/unit/branding.test.ts`, 1.094 linhas) | **Média** | Vitrine **fora** do app, ou dentro com nome resolvido por `branding()` e o teste de marca estendido | ~1 dia se decidido cedo |
+| R1 | Shell command in the kit talking to the bank bypasses origin, DNS-pinning, MFA, strict parser **and the entire audit** (`grep -c api_audit_log` in migration → 0) | MEASURE (guards and grants); HYPOTHETICAL (the command does not exist) | **High** | Command = routes thin HTTP client `/api/v1/extensions/*`; fence test that fails `fn_extensions_` + service key on `hostgator-setup-kit/*.sh` | ~1 day (about) |
+| R2 | SQL source regex (`^https?://…`) accepts `http://192.168.1.1`; strict policy lives only in `service.ts:647` | MEASURE (migration:172 × `download.ts:68-81`) | **Average** | Port policy form to CHECK in RPC (no DNS, no HTTP) | migration + baseline + MANIFEST, ~1 day |
+| R3 | Publisher typosquatting: `slug` only validates form; zero registration, zero reserved name | MEASURED by absence | **High** (with window) | List of prefixes reserved in the contract **and** in SQL + similarity ≤1 in the storefront + origin always visible on the screen | ~1 day + UI |
+| R4 | Up to 64,000 characters of third-party free text rendered in someone's CRM, without moderation | MEASUREMENT (`manifest.ts:15-19`) | **Medium** (attenuated: unlinked text, `ExtensionGuide.tsx:321`) | Human review before publishing (this is already the policy) + reporting channel + power to unpublish | process, not code |
+| R5 | No revocation: nothing re-consults the catalog after installing (`downloadArtifact` has 1 call site) | MEASUREMENT (`service.ts:519, 732`) | **High** | Notice per version in the accepted catalogue; host pull verification, opt-in, opening item in Central | ~2-3 days + change the text of the non-negotiable 8 |
+| R6 | Trust anchor = pasted file. Upstream adulterated catalog passes with all green guards | MEASUREMENT (`manifest.ts:433`, spec:90) | **High** | Verifier maintained from PROG-017 §11 (TUF). **Nothing smaller solves** | outside the scope of this epic |
+| R7 | Incompatible extension disappears from organization hub **silent** (just `logger.warn`) | MEASUREMENT (`service.ts:581-597`) | **High** — is first impression regression | Hub distinguishes "none" from "some unreadable" and tells you what to do | ~1 day |
+| R8 | `host_api` is a closed window: `{min:1,max:1}` dies when `HOST_API_VERSION` becomes 2 | MEASUREMENT (`manifest.ts:87, 375`) | **High** in time | Becoming a floor without a roof — **before** there was a third-party package in the world | change of contract; cheap today, expensive later |
+| R9 | Ceiling of 128 entries/catalog and 8 catalogs/installation | MEASURE (`manifest.ts:12`, migration:189, 213) | **Average** | Pagination of catalog or catalog by category — **change of contract** | migration + contract |
+| R10 | MIT only; only `pt-BR`/`es` | MEASURE (`manifest.ts:215, 22`; migration:195) | **Average** | Expand license and language vocabulary in contract | migration + contract |
+| R11 | Origin must be HTTPS domain root, without redirect and without compression — eliminates path under the site and the default of almost every CDN | MEASUREMENT (`download.ts:38, 151, 158-164, 268`) | **Average** | Decide hosting **against these requirements** before purchasing domain | free now, rework later |
+| R12 | Download counter records IP/UA by default and rebuilds adoption — what DEC-004 §3 refused | HYPOTHETICAL (infra does not exist); MEASUREMENT that today there is **0** telemetry | **High** (LGPD) | Aggregate increment without retention, truncated IP, published methodology, decided **before** serving the first byte | a paragraph now; data migration after |
+| R13 | Showcase with 1 example package and 1 capacity | MEASUREMENT (`wc -l`/`grep` above) | **High** (product) | ≥3 capacities with real consumer + ≥5 official packages before opening | weeks |
+| R14 | Homeless review queue becomes a stamp; "revised" loses meaning | HYPOTHETICAL (DEC-004 §1 has already recorded the consequence) | **Average** | Vacancies per week, visible, that close by themselves. **Never an SLA** (DEC-004 prohibits) | process |
+| R15 | Showcase inside the CRM leaks the product brand at a reseller installation | HYPOTHETICAL (the showcase does not exist); MEASURE that the guard exists (`tests/unit/branding.test.ts`, 1,094 lines) | **Average** | Showcase **outside** of the app, or inside with a name resolved by `branding()` and the extended brand test | ~1 day if decided early |
 
 ---
 
-## A lista curta de "não prometa isto ainda"
+## The short list of "don't promise this yet"
 
-A fala que a vitrine **não pode** ter — cada linha contradiz o código medido ou uma recusa escrita:
+The speech that the window **cannot** have — each line contradicts the measured code or a written refusal:
 
-1. ❌ **"Instale com um clique."** A spec recusa URL de pacote vinda do navegador (spec:94). Instalar
-   exige administrador da instalação, MFA quando aplicável, e um catálogo colado à mão.
-2. ❌ **"Tão fácil quanto instalar o CRM."** Instalar o CRM é um `install.sh`. Instalar uma extensão
-   é admitir catálogo + preparar + concluir, com precondição de revisão a cada troca.
-3. ❌ **"Crie sua extensão e publique."** Não há serviço de publicação. O que existe é um CLI em
+1. ❌ **"Install in one click."** Spec refuses package URL from browser (spec:94). Install
+   requires installation administrator, MFA when applicable, and a hand-pasted catalog.
+2. ❌ **"As easy as installing the CRM."** Installing the CRM is a `install.sh`. Install an extension
+   is to admit catalog + prepare + conclude, with a precondition for review at each exchange.
+3. ❌ **"Create your extension and publish."** There is no publishing service. What exists is a CLI in
    `experiments/`.
-4. ❌ **"Extensões com código próprio" / "SDK" / "sandbox".** Não-negociável 11, textualmente.
-5. ❌ **"Sua extensão guarda seus dados."** `data: {mode:"none"}` é literal no contrato e no SQL.
-6. ❌ **"Avaliações da comunidade" / "N downloads".** Zero código dos dois lados.
-7. ❌ **"Publique na sua licença."** Só MIT, no TS **e** no SQL.
-8. ❌ **"Em qualquer idioma."** `pt-BR` obrigatório, `es` opcional, e só.
-9. ❌ **"Centenas de extensões."** 128 por catálogo, 8 catálogos.
-10. ❌ **"Instalou uma vez, funciona sempre."** `host_api` é janela fechada, e o hub hoje **cala**
-    quando ela fecha.
-11. ❌ **"Se uma versão for perigosa, avisamos você."** Nenhum caminho no código reconsulta o
-    catálogo depois de instalar.
-12. ❌ **"Extensões verificadas" / qualquer selo de segurança.** A âncora de confiança é o arquivo
-    que o operador colou. "Copiar o hash do próprio servidor não prova autoria" (spec:90).
-13. ⚠️ **"Marketplace oficial"** — a palavra *oficial* só é honesta se houver namespace reservado e
-    a origem do catálogo aparecer na tela ao lado de cada nome. Hoje não há nem uma coisa nem outra.
+4. ❌ **"Extensions with own code" / "SDK" / "sandbox".** Non-negotiable 11, verbatim.
+5. ❌ **"Your extension stores your data."** `data: {mode:"none"}` is literal in the contract and in SQL.
+6. ❌ **"Community Reviews" / "N Downloads".** Zero code on both sides.
+7. ❌ **"Publish under your license."** Only MIT, in TS **and** in SQL.
+8. ❌ **"In any language."** `pt-BR` mandatory, `es` optional, and that's it.
+9. ❌ **"Hundreds of extensions."** 128 per catalog, 8 catalogs.
+10. ❌ **"Installed it once, it always works."** `host_api` it's a closed window, and the hub is **silent** today
+    when it closes.
+11. ❌ **"If a version is dangerous, we will warn you."** No path in the code requeries the
+    catalog after installing.
+12. ❌ **"Extensions Verified" / any security seal.** The trust anchor is the file
+    that the operator pasted. "Copying the hash from the server itself does not prove authorship" (spec:90).
+13. ⚠️ **"Official Marketplace"** — the word *official* is only honest if there is a reserved namespace and
+    The catalog origin appears on the screen next to each name. Today there is neither one nor the other.
 
-**O que a vitrine PODE dizer hoje, sem mentir:** que o DeskcommCRM tem um **contrato de extensão
-declarativa v1**, aberto e documentado; que o núcleo funciona inteiro com zero extensões; que
-instalar é uma decisão de quem administra a instalação, e ativar é de quem administra a organização;
-e que a distribuição pública **está em construção**. Isso é menos empolgante e é verdade — e o
-não-negociável 11 existe exatamente para preferir a segunda coisa.
+**What the showcase CAN say today, without lying:** that DeskcommCRM has a **extension contract
+declarative v1**, open and documented; that the core works entirely with zero extensions; that
+installing is a decision of whoever manages the installation, and activating is a decision of whoever manages the organization;
+and that public distribution **is under construction**. That's less exciting and it's true — and the
+non-negotiable 11 exists exactly to prefer the second thing.
 
 ---
 
-## O QUE EU NÃO MEDI
+## WHAT I DIDN'T MEASURE
 
-Declarado explicitamente, para ninguém medir contra a régua errada:
+Explicitly stated, so no one measures against the wrong ruler:
 
-1. **Não rodei nenhuma suíte.** Nem `pnpm test:unit`, nem `test:db`, nem `test:e2e`. Nenhuma
-   afirmação minha depende de suíte verde; todas dependem de leitura de código com `arquivo:linha`.
-   Toda contagem que dou veio de `grep`/`wc -l` citados no próprio texto.
-2. **Não li `lib/extensions/service.ts` inteiro** (1.028 linhas). Li os trechos citados: 244-264,
-   302-346, 416-520, 515-600, 641-673, 705-800, 880-1000. Não li os caminhos de
-   `configure`, `revert` e `remove` linha a linha.
-3. **Não li a migration inteira** (706 linhas). Li `fn_extensions_assert_actor`,
-   `fn_extensions_admit_catalog`, `fn_extensions_finish_install`, os grants e as declarações de
-   tabela. **Não li** `fn_extensions_configure`, `fn_extensions_revert_install`,
-   `fn_extensions_remove_installation` nem as policies RLS — então **não afirmo nada sobre
-   isolamento entre organizações**; isso é `tests/invariants/extensoes-declarativas.test.ts`, que
-   não rodei.
-4. **Não verifiquei se os testes que cito realmente passam** no SHA `8ad4e2572`. Cito o que eles
-   *afirmam* pelos nomes e corpos que li — `download-rebinding.test.ts` eu li inteiro; de
-   `ExtensionsManager.test.tsx` (**1.817** linhas, `wc -l`) li só as linhas de título que o `grep`
+1. **I haven't run any suites.** Neither `pnpm test:unit`, nor `test:db`, nor `test:e2e`. None
+my statement depends on the green suite; they all depend on reading code with `arquivo:linha`.
+Every count I give came from `grep`/`wc -l` mentioned in the text itself.
+2. **I didn't read the entire `lib/extensions/service.ts`** (1,028 lines). I read the excerpts cited: 244-264,
+302-346, 416-520, 515-600, 641-673, 705-800, 880-1000. I didn't read the paths of
+`configure`, `revert` and `remove` line by line.
+3. **I didn't read the entire migration** (706 lines). Li `fn_extensions_assert_actor`,
+`fn_extensions_admit_catalog`, `fn_extensions_finish_install`, grants and declarations of
+table. **I haven't read** `fn_extensions_configure`, `fn_extensions_revert_install`,
+`fn_extensions_remove_installation` nor RLS policies — so **I'm not saying anything about
+isolation between organizations**; this is `tests/invariants/extensoes-declarativas.test.ts`, which
+I didn't ride.
+4. **I haven't checked whether the tests I mention actually pass** the SHA `8ad4e2572`. I quote what they
+*they claim* from the names and bodies I read — `download-rebinding.test.ts` I read it in its entirety; of
+`ExtensionsManager.test.tsx` (**1,817** lines, `wc -l`) I only read the title lines that `grep`
    devolveu.
-5. **Não medi desempenho nem custo em dinheiro.** Nenhum número sobre latência de instalação, carga
-   da vitrine, banda ou preço de hospedagem. Onde dou "custo de barrar", é **estimativa de esforço
-   minha**, não medição.
-6. **Não explorei nada.** Nenhuma tentativa de SSRF, nenhuma chamada a RPC, nenhum pacote
-   construído. As classes de problema acima vêm de leitura; a ausência de uma barreira no código
-   **não é prova de que o ataque funciona ponta a ponta**, e eu não a tenho.
-7. **Não li os documentos de decisão inteiros.** Do PROG-017 li §11-§14; do DEC-004 li o arquivo
-   inteiro (69 linhas). **Não li** PROG-016, PROG-018, PROG-019, PROG-020, PROG-021 nem PROG-023 —
-   e o PROG-018 é justamente "provas e sequência de entrega", que pode já responder parte do que
-   levanto em §5 e §6.
-8. **Não li os documentos irmãos desta investigação.** Vi que
-   `01-o-que-impacta.md` e `02-o-que-sera-impactado.md` existem e li só o cabeçalho do primeiro, para
-   não duplicar régua. **Se algum deles contradisser um número meu, remeça — não presuma qual está
-   certo.**
-9. **`experiments/extensoes/runtime/` e `events/` eu só listei o conteúdo.** Que nenhum código de
-    produto os importa **eu medi**: `grep -rn "experiments/" lib/ app/ components/ | wc -l` → **0**.
-    O que **não** medi é o que essas sondas concluíram — não li `runtime/probe.mjs`,
-    `container/engine.mjs` nem `events/worker.mjs`, e o PROG-020 ("resultados da bancada") ficou
-    fora da minha leitura.
-10. **Não medi o estado da branch protection nem do CI** para nada que eu proponha. Toda estimativa
-    de "custo de barrar" ignora o tempo de fazer o gate passar.
+5. **I did not measure performance or cost in money.** No numbers on installation latency, load
+storefront, bandwidth or hosting price. Where I give "barrier cost", it is **effort estimate
+mine**, not measurement.
+6. **Didn't explore anything.** No SSRF attempts, no RPC calls, no packets
+built. The above problem classes come from reading; the absence of a barrier in the code
+**is not proof that the attack works end-to-end**, and I don't have it.
+7. **I did not read the entire decision documents.** From PROG-017 I read §11-§14; of DEC-004 I read the file
+integer (69 lines). **I have not read** PROG-016, PROG-018, PROG-019, PROG-020, PROG-021 or PROG-023 —
+and PROG-018 is precisely "tests and delivery sequence", which may already answer part of what
+I raise in §5 and §6.
+8. **I have not read the sister documents of this investigation.** I saw that
+`01-o-que-impacta.md` and `02-o-que-sera-impactado.md` exist and I only read the header of the first one, to
+Do not duplicate ruler. **If any of them contradict a number of mine, redo it — don't assume which one is
+right.**
+9. **`experiments/extensoes/runtime/` and `events/` I only listed the contents.** That no code
+product imports them **I measured**: `grep -rn "experiments/" lib/ app/ components/ | wc -l` → **0**.
+What I **didn't** measure is what these probes concluded — I didn't read `runtime/probe.mjs`,
+`container/engine.mjs` nor `events/worker.mjs`, and PROG-020 ("bench results") was
+out of my reading.
+10. **I haven't measured the state of branch protection or CI** for anything I propose. All estimate
+"stop cost" ignores the time to get the gate through.

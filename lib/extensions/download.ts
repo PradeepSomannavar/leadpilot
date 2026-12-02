@@ -80,7 +80,7 @@ function validateCatalogOrigin(origin: string, policy: DownloadPolicy) {
   return { url, isLocal };
 }
 
-/** Validação síncrona para a admissão; DNS continua vinculado ao socket no download. */
+
 export function assertCatalogOrigin(origin: string, policy: DownloadPolicy): void {
   validateCatalogOrigin(origin, policy);
 }
@@ -123,7 +123,7 @@ async function resolvePublicAddresses(hostname: string, signal: AbortSignal) {
   return addresses;
 }
 
-/** O socket recebe somente os endereços já classificados; não há segunda resolução DNS. */
+
 function pinnedLookup(expectedHostname: string, addresses: LookupAddress[]): LookupFunction {
   return (hostname, options: LookupOptions, callback) => {
     if (hostname !== expectedHostname) {

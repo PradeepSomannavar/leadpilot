@@ -5,42 +5,42 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "./psql-transporte";
 
 const ORG = randomUUID();
-const USUARIO = randomUUID();
-const AGENTE = randomUUID();
-/** Jobs 0-2 tiveram turno; o 3 só tem um agent_turn que FALHOU. */
-const JOBS = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
-const DESDE = "2026-08-01T00:00:00.000Z";
-const ATE = "2026-08-03T23:59:59.999Z";
+const USER = randomUUID();
+const AGENT = randomUUID();
 
-interface Totais {
+const JOBS = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+const SINCE = "2026-08-01T00:00:00.000Z";
+const UNTIL = "2026-08-03T23:59:59.999Z";
+
+interface Totals {
   chamadas: number;
   turnos: number;
   custo_dos_turnos_cents: number;
 }
 
-function ultimaLinha(saida: string): string {
-  return saida.split("\n").filter(Boolean).at(-1) ?? "";
+function lastRow(output: string): string {
+  return output.split("\n").filter(Boolean).at(-1) ?? "";
 }
 
-function totais(purpose: string | null = null, agente: string | null = null): Totais {
+function totals(purpose: string | null = null, agent: string | null = null): Totals {
   const literal = (v: string | null) => (v ? `'${v}'` : "null");
-  const saida = sql(`
+  const output = sql(`
     set role authenticated;
-    select set_config('request.jwt.claims', '{"sub":"${USUARIO}","role":"authenticated"}', false);
-    select public.fn_uso_de_ia('${ORG}', '${DESDE}', '${ATE}', ${literal(agente)}, ${literal(purpose)})::text;
+    select set_config('request.jwt.claims', '{"sub":"${USER}","role":"authenticated"}', false);
+    select public.fn_uso_de_ia('${ORG}', '${SINCE}', '${UNTIL}', ${literal(agent)}, ${literal(purpose)})::text;
   `);
-  return (JSON.parse(ultimaLinha(saida)) as { totais: Totais }).totais;
+  return (JSON.parse(lastRow(output)) as { totais: Totals }).totais;
 }
 
 beforeAll(() => {
   sql(`
-    insert into auth.users (id, email) values ('${USUARIO}', 'uso-turno-${USUARIO}@invariant.test');
+    insert into auth.users (id, email) values ('${USER}', 'uso-turno-${USER}@invariant.test');
     insert into organizations (id, slug, legal_name, display_name)
       values ('${ORG}', 'uso-turno-${ORG}', 'Uso Turno', 'Uso Turno');
     insert into user_organizations (user_id, organization_id, role, accepted_at)
-      values ('${USUARIO}', '${ORG}', 'manager', now());
+      values ('${USER}', '${ORG}', 'manager', now());
     insert into ai_agents (id, organization_id, name, system_prompt)
-      values ('${AGENTE}', '${ORG}', 'uso-turno-${AGENTE}', 'x');
+      values ('${AGENT}', '${ORG}', 'uso-turno-${AGENT}', 'x');
 
     insert into job_queue (id, organization_id, kind)
     select j.id, '${ORG}', 'watchdog' from unnest(array['${JOBS.join("','")}']::uuid[]) j(id);
@@ -48,7 +48,7 @@ beforeAll(() => {
     -- 2 agent_turn ok por job nos jobs 0-2; só as do job 0 levam o agente.
     insert into llm_calls (organization_id, job_id, agent_id, purpose, provider, model, cost_cents, latency_ms, created_at)
     select '${ORG}', j.id, j.agente, 'agent_turn', 'anthropic', 'claude-x', 10, 1500, '2026-08-03T12:00:00Z'
-      from (values ('${JOBS[0]}'::uuid, '${AGENTE}'::uuid), ('${JOBS[1]}'::uuid, null), ('${JOBS[2]}'::uuid, null)) j(id, agente),
+      from (values ('${JOBS[0]}'::uuid, '${AGENT}'::uuid), ('${JOBS[1]}'::uuid, null), ('${JOBS[2]}'::uuid, null)) j(id, agente),
            generate_series(1, 2);
     -- Como o checkpoint do inbound-turn: mesmo job, sem agent_id.
     insert into llm_calls (organization_id, job_id, purpose, provider, model, cost_cents, latency_ms, created_at)
@@ -62,31 +62,31 @@ beforeAll(() => {
 afterAll(() => {
   sql(`
     delete from organizations where id = '${ORG}';
-    delete from auth.users where id = '${USUARIO}';
+    delete from auth.users where id = '${USER}';
   `);
 });
 
-describe("fn_uso_de_ia: o que é um turno", () => {
-  it("o job que só tem agent_turn com erro não é turno, mas a chamada conta", () => {
-    const t = totais();
+describe("fn_uso_de_ia: what is a turn", () => {
+  it("the job that only has agent_turn with an error is not a turn, but the call counts", () => {
+    const t = totals();
     expect(t.chamadas).toBe(8);
-    // Contar o job 3 daria 4 turnos e 16 de média em vez de 64/3.
+
     expect(t.turnos).toBe(3);
     expect(t.custo_dos_turnos_cents).toBe(6 * 10 + 4);
   });
 
-  it("filtrar por outro tipo de uso não apaga os turnos nem o custo deles", () => {
-    const t = totais("classify");
+  it("Filtering for another type of use does not delete shifts or their cost", () => {
+    const t = totals("classify");
     expect(t.chamadas).toBe(1);
     expect(t.turnos).toBe(3);
     expect(t.custo_dos_turnos_cents).toBe(6 * 10 + 4);
   });
 
-  it("o filtro por agente escolhe os jobs, e o custo do job segue inteiro", () => {
-    const t = totais(null, AGENTE);
+  it("the agent filter chooses the jobs, and the cost of the job remains in full", () => {
+    const t = totals(null, AGENT);
     expect(t.chamadas).toBe(2);
     expect(t.turnos).toBe(1);
-    // O classify do job 0 não tem agent_id: filtrar as chamadas antes daria 20.
+
     expect(t.custo_dos_turnos_cents).toBe(2 * 10 + 4);
   });
 });

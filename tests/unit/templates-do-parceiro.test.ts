@@ -13,40 +13,40 @@ import {
   montarComponents,
 } from "@/lib/channels/template-conteudo";
 
-const FORMULARIO = "components/connections/FormularioDaDefinicao.tsx";
-const CLIENTE = "components/connections/TemplatesParceiroClient.tsx";
-const telaDoModelo = () => `${readFileSync(CLIENTE, "utf8")}\n${readFileSync(FORMULARIO, "utf8")}`;
+const FORM = "components/connections/FormularioDaDefinicao.tsx";
+const CUSTOMER = "components/connections/TemplatesParceiroClient.tsx";
+const screenTemplate = () => `${readFileSync(CUSTOMER, "utf8")}\n${readFileSync(FORM, "utf8")}`;
 
-/** A lógica de upload saiu da rota para `lib/` (#3635): a rota é o handler. */
-const MIDIA = "lib/channels/templates-midia.ts";
 
-describe("de onde vêm as definições", () => {
-  it("canal intermediado busca na rota do parceiro", () => {
+const MEDIA = "lib/channels/templates-midia.ts";
+
+describe("Where do the definitions come from?", () => {
+  it("intermediated channel searches the partner route", () => {
     expect(fonteDeTemplates("zernio")).toBe("parceiro");
   });
 
-  it("canal oficial busca na rota de sempre", () => {
+  it("official channel search on the usual route", () => {
     expect(fonteDeTemplates("meta_cloud")).toBe("oficial");
   });
 
-  it("parceiro Graph-compatível busca na rota própria", () => {
+  it("Graph-compatible partner searches on own route", () => {
     expect(fonteDeTemplates("datafy")).toBe("graph");
   });
 
-  it("número por QR não tem definição a listar", () => {
-    // Ele manda texto livre a qualquer hora: um seletor ali ofereceria uma
-    // solução para um problema que aquele canal não tem.
+  it("number per QR has no definition to list", () => {
+
+
     expect(fonteDeTemplates("waha")).toBeNull();
   });
 
-  it("sem canal resolvido, não busca nada", () => {
+  it("no channel resolved, doesn't search for anything", () => {
     expect(fonteDeTemplates(null)).toBeNull();
     expect(fonteDeTemplates(undefined)).toBeNull();
   });
 
-  it("cada fonte tem sua rota, e são DIFERENTES", () => {
-    // Se as duas apontassem para a mesma, o canal intermediado voltaria a ler a
-    // lista da Meta — que é exatamente o defeito de origem.
+  it("each source has its own route, and they are DIFFERENT", () => {
+
+
     expect(rotaDeTemplates("parceiro")).toBe("/api/v1/channels/partner/templates");
     expect(rotaDeTemplates("oficial")).toBe("/api/v1/channels/templates");
     expect(rotaDeTemplates("graph")).toBe("/api/v1/channels/graph-partner/templates");
@@ -55,65 +55,65 @@ describe("de onde vêm as definições", () => {
   });
 });
 
-describe("os elos que somem sem barulho", () => {
-  it("a tela do inbox NÃO decide pelo nome do provider", () => {
-    const fonte = readFileSync("components/inbox/JanelaFechadaAviso.tsx", "utf8");
-    expect(fonte).toMatch(/fonteDeTemplates/);
-    expect(fonte, "a tela está nomeando provider").not.toMatch(/"zernio"|"meta_cloud"|"waha"/);
+describe("the links that disappear without noise", () => {
+  it("the inbox screen DOES NOT decide on the name of the provider", () => {
+    const source = readFileSync("components/inbox/JanelaFechadaAviso.tsx", "utf8");
+    expect(source).toMatch(/fonteDeTemplates/);
+    expect(source, "a tela está nomeando provider").not.toMatch(/"zernio"|"meta_cloud"|"waha"/);
   });
 
-  it("o cache é POR FONTE — senão a lista de uma conta vaza para a outra", () => {
-    // Trocar de conversa entre canais com a mesma chave serviria o cache do
-    // anterior, e o operador mandaria um modelo que não existe nesta conta.
-    const fonte = readFileSync("components/inbox/JanelaFechadaAviso.tsx", "utf8");
-    expect(fonte).toMatch(/queryKey: \["templates-da-conversa", fonte\]/);
+  it("the cache is BY SOURCE — otherwise the list from one account leaks to the other", () => {
+
+
+    const source = readFileSync("components/inbox/JanelaFechadaAviso.tsx", "utf8");
+    expect(source).toMatch(/queryKey: \["templates-da-conversa", fonte\]/);
   });
 
-  it("a aba existe dentro do canal do parceiro", () => {
-    // Sem porta, a tela não é alcançável — e o CI já reprova tela sem porta.
-    const fonte = readFileSync("components/connections/ConexoesShell.tsx", "utf8");
-    expect(fonte).toMatch(/\n\s*<TemplatesParceiroClient \/>/);
-    expect(fonte).toMatch(/Partner templates/);
+  it("the tab exists within the partner channel", () => {
+
+    const source = readFileSync("components/connections/ConexoesShell.tsx", "utf8");
+    expect(source).toMatch(/\n\s*<TemplatesParceiroClient \/>/);
+    expect(source).toMatch(/Partner templates/);
   });
 
-  it("a aba Graph GERENCIA modelo — o gerenciar={false} saiu (#1734)", () => {
-    const fonte = readFileSync("components/connections/ConexoesShell.tsx", "utf8");
-    expect(fonte).toContain('<TemplatesParceiroClient rota={rotaDeTemplates("graph")} />');
-    expect(fonte, "a aba Graph ainda entrega o cliente com gerenciar desligado").not.toContain(
+  it("the Graph tab MANAGE model — manage={false} is gone (#1734)", () => {
+    const source = readFileSync("components/connections/ConexoesShell.tsx", "utf8");
+    expect(source).toContain('<TemplatesParceiroClient rota={rotaDeTemplates("graph")} />');
+    expect(source, "a aba Graph ainda entrega o cliente com gerenciar desligado").not.toContain(
       "gerenciar={false}",
     );
   });
 
-  it("a rota passa pelo SEAM, e não fala com a plataforma direto", () => {
-    const fonte = readFileSync("app/api/v1/channels/partner/templates/route.ts", "utf8");
-    expect(fonte).toMatch(/adapter\.templates\.list/);
-    expect(fonte).toMatch(/adapter\.templates\.create/);
-    expect(fonte, "o select não usa a constante do seam").toMatch(
+  it("the route passes through SEAM, and does not speak to the platform directly", () => {
+    const source = readFileSync("app/api/v1/channels/partner/templates/route.ts", "utf8");
+    expect(source).toMatch(/adapter\.templates\.list/);
+    expect(source).toMatch(/adapter\.templates\.create/);
+    expect(source, "o select não usa a constante do seam").toMatch(
       /\.select\(`id, \$\{CHANNEL_SESSION_REF_COLUMNS\}`\)/,
     );
   });
 
-  it("o espelho grava DE QUAL conexão veio (migration 0144)", () => {
-    // Sem isso, dois números do mesmo provider dividem a mesma lista — e o
-    // seletor de um oferece o modelo do outro.
-    const fonte = readFileSync("app/api/v1/channels/partner/templates/route.ts", "utf8");
-    expect(fonte).toMatch(/channel_session_id: r\.ctx\.sessionId/);
-    expect(fonte).toMatch(/\.eq\("channel_session_id", r\.ctx\.sessionId\)/);
+  it("the mirror records WHICH connection it came from (migration 0144)", () => {
+
+
+    const source = readFileSync("app/api/v1/channels/partner/templates/route.ts", "utf8");
+    expect(source).toMatch(/channel_session_id: r\.ctx\.sessionId/);
+    expect(source).toMatch(/\.eq\("channel_session_id", r\.ctx\.sessionId\)/);
   });
 
-  it("criar TAMBÉM sincroniza — senão o operador cria a mesma duas vezes", () => {
-    // A definição nasce em revisão e não aparece na lista de envio. Se a tela
-    // não a mostrasse pendente, ele concluiria que não salvou.
-    const fonte = readFileSync("app/api/v1/channels/partner/templates/route.ts", "utf8");
-    const iCriar = fonte.search(/(?:corpo|body)\.acao === "criar"/);
-    const iSync = fonte.indexOf("adapter.templates.list");
-    expect(iCriar).toBeGreaterThan(-1);
-    expect(iSync).toBeGreaterThan(iCriar);
+  it("create ALSO synchronizes — otherwise the operator creates the same thing twice", () => {
+
+
+    const source = readFileSync("app/api/v1/channels/partner/templates/route.ts", "utf8");
+    const iCreate = source.search(/(?:corpo|body)\.acao === "criar"/);
+    const iSync = source.indexOf("adapter.templates.list");
+    expect(iCreate).toBeGreaterThan(-1);
+    expect(iSync).toBeGreaterThan(iCreate);
   });
 });
 
-describe("o conteúdo da definição, e o campo que causava as recusas", () => {
-  it("lê corpo, cabeçalho, rodapé e botões do payload cru", () => {
+describe("the content of the definition, and the field that caused the refusals", () => {
+  it("reads body, header, footer and buttons of raw payload", () => {
     const c = lerConteudo([
       { type: "HEADER", format: "TEXT", text: "Olá" },
       { type: "BODY", text: "Seu pedido {{1}} chega dia {{2}}." },
@@ -126,30 +126,30 @@ describe("o conteúdo da definição, e o campo que causava as recusas", () => {
     expect(c.botoes).toEqual([{ tipo: "URL", texto: "Rastrear" }]);
   });
 
-  it("tolera caixa minúscula — leitura e escrita usam formatos diferentes", () => {
-    // A leitura vem da plataforma em maiúsculas; a escrita do intermediário em
-    // minúsculas. Um lado só faria metade das definições parecer vazia.
+  it("tolerates lower case — reading and writing use different formats", () => {
+
+
     const c = lerConteudo([{ type: "body", text: "oi" }]);
     expect(c.body).toBe("oi");
   });
 
-  it("definição sem rodapé não é erro", () => {
+  it("definition without footer is not an error", () => {
     const c = lerConteudo([{ type: "BODY", text: "oi" }]);
     expect(c.footer).toBeNull();
     expect(c.botoes).toEqual([]);
   });
 
-  it("conta as variáveis pelo MAIOR índice, não pelas ocorrências", () => {
-    // `{{1}}` repetido pede UM valor; `{{1}}` e `{{3}}` pedem TRÊS, porque a
-    // plataforma numera por posição e recusa lista com buracos.
+  it("counts variables by the BIGGEST index, not by occurrences", () => {
+
+
     expect(contarVariaveis("oi {{1}}, tudo bem {{1}}?")).toBe(1);
     expect(contarVariaveis("{{1}} e {{3}}")).toBe(3);
     expect(contarVariaveis("sem variável")).toBe(0);
   });
 
-  it("MONTA o example que a revisão exige — a causa das recusas", () => {
-    // O formulário deixava digitar `{{1}}` e nunca coletava a amostra. Recusa
-    // garantida, por omissão da nossa tela.
+  it("Assemble the example that the review requires — the cause of the refusals", () => {
+
+
     const comps = montarComponents({ body: "Olá {{1}}", exemplos: ["María"] }) as {
       type: string;
       example?: { body_text: string[][] };
@@ -157,71 +157,71 @@ describe("o conteúdo da definição, e o campo que causava as recusas", () => {
     expect(comps[0]?.example?.body_text).toEqual([["María"]]);
   });
 
-  it("o example é ARRAY DE ARRAYS — array simples é recusado", () => {
+  it("the example is ARRAY OF ARRAYS — simple array is rejected", () => {
     const comps = montarComponents({ body: "{{1}} {{2}}", exemplos: ["a", "b"] }) as {
       example?: { body_text: string[][] };
     }[];
     expect(Array.isArray(comps[0]?.example?.body_text?.[0])).toBe(true);
   });
 
-  it("campo em branco vira marcador, não vazio — vazio também é recusado", () => {
+  it("blank field becomes a marker, not empty — empty is also rejected", () => {
     const comps = montarComponents({ body: "Olá {{1}}", exemplos: ["  "] }) as {
       example?: { body_text: string[][] };
     }[];
     expect(comps[0]?.example?.body_text?.[0]?.[0]).toBe("exemplo");
   });
 
-  it("sem variável NÃO manda example — campo vazio à toa também é recusa", () => {
+  it("without a variable DO NOT send an example — an empty field is also a refusal", () => {
     const comps = montarComponents({ body: "Fixed text", exemplos: [] }) as {
       example?: unknown;
     }[];
     expect(comps[0]?.example).toBeUndefined();
   });
 
-  it("a tela OFERECE a categoria — antes tudo saía como UTILITY", () => {
-    // Mandar promoção como utility é reclassificado ou recusado, e a tarifa da
-    // categoria errada é mais cara.
-    const fonte = telaDoModelo();
-    expect(fonte).toMatch(/category: categoria/);
-    expect(fonte).toMatch(/value="MARKETING"/);
-    expect(fonte).toMatch(/value="AUTHENTICATION"/);
+  it("the screen OFFERS the category — before everything came out as UTILITY", () => {
+
+
+    const source = screenTemplate();
+    expect(source).toMatch(/category: categoria/);
+    expect(source).toMatch(/value="MARKETING"/);
+    expect(source).toMatch(/value="AUTHENTICATION"/);
   });
 
-  it("e PEDE os exemplos, em vez de mandar sem eles", () => {
-    const fonte = telaDoModelo();
-    // O `exemplos` chega a `montarComponents` — a forma da chamada mudou quando
-    // cabeçalho e botões entraram, o objeto virou multilinha.
-    expect(fonte).toMatch(/montarComponents\(\{[\s\S]{0,200}?exemplos,/);
-    expect(fonte).toMatch(/nVariaveis > 0 &&/);
+  it("and ASK for examples, instead of sending them without them", () => {
+    const source = screenTemplate();
+
+
+    expect(source).toMatch(/montarComponents\(\{[\s\S]{0,200}?exemplos,/);
+    expect(source).toMatch(/nVariaveis > 0 &&/);
   });
 
-  it("a rota devolve o CONTEÚDO, não só o estado", () => {
-    const fonte = readFileSync("app/api/v1/channels/partner/templates/route.ts", "utf8");
-    expect(fonte).toMatch(/components: \(t\.components as unknown\[\]\) \?\? \[\]/);
+  it("the route returns the CONTENT, not just the state", () => {
+    const source = readFileSync("app/api/v1/channels/partner/templates/route.ts", "utf8");
+    expect(source).toMatch(/components: \(t\.components as unknown\[\]\) \?\? \[\]/);
   });
 });
 
-describe("o formulário completo — idioma, cabeçalho e botões", () => {
-  it("o idioma vem de LISTA, não digitado", () => {
-    // `esp`, `ES`, `es-AR` e `español` são todos recusados, e a recusa volta
-    // como "language not supported" horas depois. Escolher não erra.
-    const fonte = telaDoModelo();
-    expect(fonte).toMatch(/IDIOMAS_DA_DEFINICAO\.map/);
-    expect(fonte, "o idioma ainda é campo livre").not.toMatch(
+describe("the complete form — language, header and buttons", () => {
+  it("the language comes from LIST, not typed", () => {
+
+
+    const source = screenTemplate();
+    expect(source).toMatch(/IDIOMAS_DA_DEFINICAO\.map/);
+    expect(source, "o idioma ainda é campo livre").not.toMatch(
       /placeholder="es"\s*\n\s*aria-label="Idioma"/,
     );
   });
 
-  it("a lista traz os códigos no formato da plataforma", () => {
-    // `es_AR`, não `es-AR` nem `ES`.
+  it("the list brings the codes in the platform format", () => {
+
     for (const i of IDIOMAS_DA_DEFINICAO) {
       expect(i.codigo, i.codigo).toMatch(/^[a-z]{2}(_[A-Z]{2})?$/);
     }
   });
 
-  it("cabeçalho de TEXTO leva exemplo PRÓPRIO", () => {
-    // `header_text` é separado de `body_text`. Usar o do corpo manda a amostra
-    // errada e a revisão recusa.
+  it("TEXT header takes OWN example", () => {
+
+
     const c = montarComponents({
       body: "corpo",
       exemplos: [],
@@ -231,7 +231,7 @@ describe("o formulário completo — idioma, cabeçalho e botões", () => {
     expect(c[0]?.example?.header_text).toHaveLength(1);
   });
 
-  it("cabeçalho de MÍDIA usa header_handle, não texto", () => {
+  it("MEDIA header uses header_handle, not text", () => {
     const c = montarComponents({
       body: "corpo",
       exemplos: [],
@@ -241,7 +241,7 @@ describe("o formulário completo — idioma, cabeçalho e botões", () => {
     expect(c[0]?.example?.header_handle).toEqual(["https://exemplo/foto.jpg"]);
   });
 
-  it("o cabeçalho vem ANTES do corpo — a ordem é a da mensagem", () => {
+  it("the header comes BEFORE the body — the order is that of the message", () => {
     const c = montarComponents({
       body: "corpo",
       exemplos: [],
@@ -250,7 +250,7 @@ describe("o formulário completo — idioma, cabeçalho e botões", () => {
     expect(c.map((x) => x.type)).toEqual(["HEADER", "BODY"]);
   });
 
-  it("os botões saem num ÚNICO componente, como pede o contrato", () => {
+  it("the buttons come out in a SINGLE component, as requested by the contract", () => {
     const c = montarComponents({
       body: "corpo",
       exemplos: [],
@@ -263,9 +263,9 @@ describe("o formulário completo — idioma, cabeçalho e botões", () => {
     expect(bts?.buttons).toHaveLength(2);
   });
 
-  it("URL sem endereço e telefone sem número NÃO são enviados", () => {
-    // Vão ser recusados de qualquer jeito; mandar só faz o operador esperar
-    // horas por um "não" que já se sabia.
+  it("URL without address and phone number without number are NOT sent", () => {
+
+
     const c = montarComponents({
       body: "corpo",
       exemplos: [],
@@ -279,7 +279,7 @@ describe("o formulário completo — idioma, cabeçalho e botões", () => {
     expect(bts?.buttons?.map((b) => b.type)).toEqual(["QUICK_REPLY"]);
   });
 
-  it("botão sem texto não entra, e o teto é respeitado", () => {
+  it("button without text does not enter, and the ceiling is respected", () => {
     const c = montarComponents({
       body: "corpo",
       exemplos: [],
@@ -294,72 +294,72 @@ describe("o formulário completo — idioma, cabeçalho e botões", () => {
     expect(c.find((x) => x.type === "BUTTONS")?.buttons).toHaveLength(LIMITE_BOTOES);
   });
 
-  it("a tela CONTA os limites e BLOQUEIA o envio — não corta o texto em silêncio", () => {
-    const fonte = telaDoModelo();
-    expect(fonte, "o corte silencioso voltou").not.toMatch(/slice\(0, LIMITE_/);
-    expect(fonte).toMatch(/problemasDoModelo\(/);
-    expect(fonte).toMatch(/data-contador/);
-    expect(fonte).toMatch(/const temProblema = problemas\.length > 0;/);
-    expect(fonte).toMatch(/disabled=\{[^}]*\|\| temProblema\}/);
+  it("the screen COUNTS the limits and BLOCKs sending — does not cut the text silently", () => {
+    const source = screenTemplate();
+    expect(source, "o corte silencioso voltou").not.toMatch(/slice\(0, LIMITE_/);
+    expect(source).toMatch(/problemasDoModelo\(/);
+    expect(source).toMatch(/data-contador/);
+    expect(source).toMatch(/const temProblema = problemas\.length > 0;/);
+    expect(source).toMatch(/disabled=\{[^}]*\|\| temProblema\}/);
     expect(LIMITE_CORPO).toBe(1024);
     expect(LIMITE_RODAPE).toBe(60);
   });
 
-  it("texto e mídia no cabeçalho se EXCLUEM — mandar os dois é recusa", () => {
-    const fonte = telaDoModelo();
-    expect(fonte).toMatch(/if \(e\.target\.value\) setMidiaUrl\(""\)/);
-    expect(fonte).toMatch(/setMidiaUrl\(j\.data\.url\);\s*\n\s*setCabecalho\(""\);/);
-    expect(fonte).toMatch(/cabecalho && "pointer-events-none opacity-50"/);
+  it("text and media in the header are EXCLUDED — sending both is refusal", () => {
+    const source = screenTemplate();
+    expect(source).toMatch(/if \(e\.target\.value\) setMidiaUrl\(""\)/);
+    expect(source).toMatch(/setMidiaUrl\(j\.data\.url\);\s*\n\s*setCabecalho\(""\);/);
+    expect(source).toMatch(/cabecalho && "pointer-events-none opacity-50"/);
   });
 });
 
-describe("subir a imagem e ver a prévia", () => {
-  it("o cabeçalho de mídia SOBE o arquivo — não pede URL colada", () => {
-    // Colar exigia que o operador já tivesse a imagem hospedada em algum lugar
-    // público, que é justamente o que ele não tem.
-    const fonte = telaDoModelo();
-    expect(fonte).toMatch(/type="file"/);
-    expect(fonte).toMatch(/accept="image\/jpeg,image\/png"/);
-    expect(fonte).toMatch(/\/api\/v1\/channels\/partner\/templates\/media/);
+describe("Upload the image and see the preview", () => {
+  it("the media header UP the file — does not ask for pasted URL", () => {
+
+
+    const source = screenTemplate();
+    expect(source).toMatch(/type="file"/);
+    expect(source).toMatch(/accept="image\/jpeg,image\/png"/);
+    expect(source).toMatch(/\/api\/v1\/channels\/partner\/templates\/media/);
   });
 
-  it("a rota devolve link ASSINADO — o bucket é privado", () => {
-    // Tornar o bucket público resolveria o cabeçalho e exporia o histórico de
-    // mídia de todos os clientes, que mora no mesmo lugar.
-    const fonte = readFileSync(MIDIA, "utf8");
-    expect(fonte).toMatch(/createSignedUrl\(caminho, VALIDADE_SEGUNDOS\)/);
-    expect(fonte).toMatch(/7 \* 24 \* 60 \* 60/);
+  it("the route returns SIGNED link — the bucket is private", () => {
+
+
+    const source = readFileSync(MEDIA, "utf8");
+    expect(source).toMatch(/createSignedUrl\(caminho, VALIDADE_SEGUNDOS\)/);
+    expect(source).toMatch(/7 \* 24 \* 60 \* 60/);
   });
 
-  it("e recusa formato e tamanho ANTES de subir", () => {
-    // Deixar subir faria a recusa chegar horas depois, falando de um formato
-    // que o operador escolheu porque a tela deixou.
-    const fonte = readFileSync(MIDIA, "utf8");
-    expect(fonte).toMatch(/TIPOS\.has\(mime\)/);
-    expect(fonte).toMatch(/file\.size > TAMANHO_MAX/);
+  it("and refuses shape and size BEFORE uploading", () => {
+
+
+    const source = readFileSync(MEDIA, "utf8");
+    expect(source).toMatch(/TIPOS\.has\(mime\)/);
+    expect(source).toMatch(/file\.size > TAMANHO_MAX/);
   });
 
-  it("a prévia é montada, e AO LADO do formulário", () => {
-    // Embaixo ela sai da tela junto com o botão de enviar, e o operador manda
-    // sem ter olhado.
-    const fonte = telaDoModelo();
-    expect(fonte).toMatch(/\n\s*<PreviaDaDefinicao/);
-    expect(fonte).toMatch(/lg:grid-cols-\[1fr_20rem\]/);
+  it("the preview is mounted, and NEXT to the form", () => {
+
+
+    const source = screenTemplate();
+    expect(source).toMatch(/\n\s*<PreviaDaDefinicao/);
+    expect(source).toMatch(/lg:grid-cols-\[1fr_20rem\]/);
   });
 
-  it("a prévia AVISA da numeração com buraco", () => {
-    // `{{3}}` sem `{{1}}` é recusado — a lista de valores é posicional. Ver
-    // isso antes poupa o ciclo de revisão inteiro.
-    const fonte = readFileSync("components/connections/PreviaDaDefinicao.tsx", "utf8");
-    expect(fonte).toMatch(/faltando/);
-    expect(fonte).toMatch(/Numbering is sequential and the platform rejects it when there's a gap\./);
+  it("preview NOTICE of numbering with hole", () => {
+
+
+    const source = readFileSync("components/connections/PreviaDaDefinicao.tsx", "utf8");
+    expect(source).toMatch(/faltando/);
+    expect(source).toMatch(/Numbering is sequential and the platform rejects it when there's a gap\./);
   });
 
-  it("as variáveis aparecem COMO variáveis, não substituídas", () => {
-    // Substituir pelo exemplo mostraria uma mensagem que nunca vai existir; o
-    // que se confere aqui é ONDE está o buraco.
-    const fonte = readFileSync("components/connections/PreviaDaDefinicao.tsx", "utf8");
-    expect(fonte).toMatch(/\{corpo\}/);
-    expect(fonte, "a prévia está substituindo as variáveis").not.toMatch(/replace\(.*\{\{/);
+  it("variables appear AS variables, not replaced", () => {
+
+
+    const source = readFileSync("components/connections/PreviaDaDefinicao.tsx", "utf8");
+    expect(source).toMatch(/\{corpo\}/);
+    expect(source, "a prévia está substituindo as variáveis").not.toMatch(/replace\(.*\{\{/);
   });
 });

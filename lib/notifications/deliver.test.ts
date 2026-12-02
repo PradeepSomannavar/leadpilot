@@ -19,7 +19,7 @@ describe("entregarAviso", () => {
     vi.clearAllMocks();
   });
 
-  it("manda toast e push quando os dois canais estão ligados", async () => {
+  it("manda toast and push when the dois channels estãthe ligados", async () => {
     entregarAviso({
       category: "lead_assigned",
       kind: "lead_assigned",
@@ -30,7 +30,7 @@ describe("entregarAviso", () => {
     await vi.waitFor(() => expect(emitNotification).toHaveBeenCalledTimes(1));
   });
 
-  it("omite push quando o canal está desligado", async () => {
+  it("omite push when the channel está disabled", async () => {
     gravarCanal("lead_won", "push", false);
     entregarAviso({
       category: "lead_won",
@@ -43,7 +43,7 @@ describe("entregarAviso", () => {
     expect(emitNotification).not.toHaveBeenCalled();
   });
 
-  it("push de mensagem desligado: o lead atribuído continua indo à bandeja (cada tipo é o seu)", async () => {
+  it("push of message disabled: the lead atribuíof the continues indo à bandeja (each tipo é the its)", async () => {
     gravarCanal("message", "push", false);
     entregarAviso({ category: "lead_assigned", kind: "lead_assigned", title: "Lead atribuído", body: "Carlos" });
     expect(toast).toHaveBeenCalledTimes(1);
@@ -51,7 +51,7 @@ describe("entregarAviso", () => {
     expect(emitNotification).toHaveBeenCalledTimes(1);
   });
 
-  it("o push do PRÓPRIO tipo desligado: não vai à bandeja, e o toast fica", async () => {
+  it("the push of the PRÓPRIO tipo disabled: nãthe vai à bandeja, and the toast stays", async () => {
     gravarCanal("lead_assigned", "push", false);
     entregarAviso({ category: "lead_assigned", kind: "lead_assigned", title: "Lead atribuído", body: "Carlos" });
     expect(toast).toHaveBeenCalledTimes(1);
@@ -59,9 +59,9 @@ describe("entregarAviso", () => {
     expect(emitNotification).not.toHaveBeenCalled();
   });
 
-  it("o toast da mensagem leva a ação de abrir a conversa, e ela navega para o destino", () => {
+  it("the toast of the message leva the theçãthe of abrir the conversation, and ela navega for the destino", () => {
     const assign = vi.fn();
-    // `window.location` não é substituível direto no jsdom.
+
     vi.stubGlobal("window", {
       location: { assign, origin: "https://app.teste" },
       localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
@@ -76,16 +76,16 @@ describe("entregarAviso", () => {
       href: "/app/inbox?id=conv-1",
     });
 
-    const [, opcoes] = vi.mocked(toast).mock.calls.at(-1) as unknown as [
+    const [, options] = vi.mocked(toast).mock.calls.at(-1) as unknown as [
       string,
       { action?: { label: string; onClick: () => void } },
     ];
-    expect(opcoes.action?.label).toBe("Open conversation");
-    opcoes.action!.onClick();
+    expect(options.action?.label).toBe("Open conversation");
+    options.action!.onClick();
     expect(assign).toHaveBeenCalledWith("/app/inbox?id=conv-1");
   });
 
-  it("aviso sem destino não ganha ação — botão morto não é conserto", () => {
+  it("aviso without destino nãthe ganha theçãthe — botãthe dead nãthe é conserto", () => {
     entregarAviso({
       category: "lead_assigned",
       kind: "lead_assigned",
@@ -93,11 +93,11 @@ describe("entregarAviso", () => {
       body: "Carlos",
     });
 
-    const [, opcoes] = vi.mocked(toast).mock.calls.at(-1)!;
-    expect(opcoes?.action).toBeUndefined();
+    const [, options] = vi.mocked(toast).mock.calls.at(-1)!;
+    expect(options?.action).toBeUndefined();
   });
 
-  it("o toast fica com o conteúdo; a bandeja segue a opção declarada", async () => {
+  it("the toast stays with the conteúof the; the bandeja continues the opçãthe declarada", async () => {
     entregarAviso({
       category: "message",
       kind: "message_inbound",
@@ -111,7 +111,7 @@ describe("entregarAviso", () => {
     expect(vi.mocked(emitNotification).mock.calls.at(-1)![0]).toMatchObject({ title: "New alert", body: "", icon: undefined });
   });
 
-  it("modo 'nome': a bandeja mostra o título e o corpo sem prévia, nunca o corpo", async () => {
+  it("modo 'name': the bandeja mostra the título and the corpo without prévia, NEVER the corpo", async () => {
     entregarAviso({
       category: "mention",
       kind: "mention",
@@ -123,9 +123,9 @@ describe("entregarAviso", () => {
     expect(vi.mocked(emitNotification).mock.calls.at(-1)![0]).toMatchObject({ title: "You were mentioned", body: "" });
   });
 
-  it("sem opção declarada, pergunta ao servidor e aplica a resposta", async () => {
-    const fetchFalso = vi.fn(async () => new Response(JSON.stringify({ data: { conteudo: "nome" } }), { status: 200 }));
-    vi.stubGlobal("fetch", fetchFalso);
+  it("without opçãthe declarada, pergunta to the server and aplica the resposta", async () => {
+    const fetchFake = vi.fn(async () => new Response(JSON.stringify({ data: { conteudo: "nome" } }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchFake);
     entregarAviso({
       category: "lead_assigned",
       kind: "lead_assigned",
@@ -134,7 +134,7 @@ describe("entregarAviso", () => {
       corpoSemPrevia: "Carlos",
     });
     await vi.waitFor(() => expect(emitNotification).toHaveBeenCalledTimes(1));
-    expect(fetchFalso).toHaveBeenCalledWith("/api/v1/notifications/push", expect.anything());
+    expect(fetchFake).toHaveBeenCalledWith("/api/v1/notifications/push", expect.anything());
     expect(vi.mocked(emitNotification).mock.calls.at(-1)![0]).toMatchObject({ title: "Lead assigned to you", body: "Carlos" });
   });
 
@@ -142,8 +142,8 @@ describe("entregarAviso", () => {
     ["servidor fora", async () => Promise.reject(new Error("rede"))],
     ["resposta sem a opção", async () => new Response(JSON.stringify({ data: {} }), { status: 200 })],
     ["opção desconhecida", async () => new Response(JSON.stringify({ data: { conteudo: "tudo" } }), { status: 200 })],
-  ])("sem opção válida (%s), a bandeja sai neutra", async (_caso, resposta) => {
-    vi.stubGlobal("fetch", vi.fn(resposta));
+  ])("sem opção válida (%s), a bandeja sai neutra", async (_case, response) => {
+    vi.stubGlobal("fetch", vi.fn(response));
     entregarAviso({ category: "call_inbound", kind: "call_inbound", title: "Incoming call", body: "Ana · 11 99999-0000" });
     await vi.waitFor(() => expect(emitNotification).toHaveBeenCalledTimes(1));
     expect(vi.mocked(emitNotification).mock.calls.at(-1)![0]).toMatchObject({ title: "New alert", body: "" });

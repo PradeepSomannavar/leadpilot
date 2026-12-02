@@ -1,4 +1,4 @@
-/** O servidor recusa o gatilho por data apontado para um campo do CONTATO. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -10,10 +10,7 @@ import { campoEhDoContato, camposDoFunil, escopoDoCampo } from "@/lib/leads/camp
 export const MENSAGEM_CAMPO_DE_DATA_DO_CONTATO =
   "This date field belongs to the contact, and the date trigger only reads deal fields. Choose a deal date field.";
 
-/**
- * `{ doContato: true }` quando a regra é do gatilho por data e a chave está
- * declarada no funil como campo do contato. Erro de banco sobe como `{ erro }`.
- */
+
 export async function campoDoGatilhoDeDataEhDoContato(
   supabase: SupabaseClient,
   orgId: string,
@@ -22,7 +19,7 @@ export async function campoDoGatilhoDeDataEhDoContato(
 ): Promise<{ erro: string } | { doContato: boolean }> {
   if (triggerEvent !== GATILHO_DE_DATA_DO_FUNIL) return { doContato: false };
   const config = configDoGatilhoDeData(triggerConfig);
-  // ponytail: funil que não é uuid não casa com negócio nenhum; recusar isso é outra regra.
+
   if (!config || !z.uuid().safeParse(config.pipeline_id).success) return { doContato: false };
 
   const { data, error } = await supabase
@@ -37,21 +34,18 @@ export async function campoDoGatilhoDeDataEhDoContato(
   return { doContato: campoEhDoContato(settings, config.campo) };
 }
 
-/**
- * A mesma regra pela porta de trás: marcar como Contato, nas configurações do
- * funil, um campo que uma regra ATIVA do gatilho por data já lê.
- */
+
 export async function regrasDeDataQuePerdemOCampo(
   supabase: SupabaseClient,
   orgId: string,
   pipelineId: string,
-  antes: Record<string, unknown> | null,
-  depois: Record<string, unknown> | null,
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown> | null,
 ): Promise<{ erro: string } | { nomes: string[] }> {
-  const viramContato = camposDoFunil(depois)
-    .filter((campo) => escopoDoCampo(campo) === "contato" && !campoEhDoContato(antes, campo.key))
-    .map((campo) => campo.key);
-  if (viramContato.length === 0) return { nomes: [] };
+  const becameContact = camposDoFunil(after)
+    .filter((field) => escopoDoCampo(field) === "contato" && !campoEhDoContato(before, field.key))
+    .map((field) => field.key);
+  if (becameContact.length === 0) return { nomes: [] };
 
   const { data, error } = await supabase
     .from("automation_rules")
@@ -61,24 +55,24 @@ export async function regrasDeDataQuePerdemOCampo(
     .eq("trigger_event", GATILHO_DE_DATA_DO_FUNIL);
   if (error) return { erro: error.message };
 
-  const nomes = (data ?? [])
-    .filter((regra) => {
-      const config = configDoGatilhoDeData(regra.trigger_config);
-      return config?.pipeline_id === pipelineId && viramContato.includes(config.campo);
+  const names = (data ?? [])
+    .filter((rule) => {
+      const config = configDoGatilhoDeData(rule.trigger_config);
+      return config?.pipeline_id === pipelineId && becameContact.includes(config.campo);
     })
-    .map((regra) => String(regra.name));
-  return { nomes };
+    .map((rule) => String(rule.name));
+  return { nomes: names };
 }
 
-/** A recusa legível: até três nomes, e o resto contado. */
-export function mensagemDasRegrasQuePerdemOCampo(nomes: string[], idioma: Idioma): string {
-  const t = (texto: string) => traduzir(texto, idioma);
-  const citadas = nomes.slice(0, 3).map((nome) => `"${nome}"`).join(", ");
-  const resto = nomes.length - 3;
-  const regras = resto > 0 ? `${citadas} ${t("and {n} more").replace("{n}", String(resto))}` : citadas;
+
+export function mensagemDasRegrasQuePerdemOCampo(names: string[], language: Idioma): string {
+  const t = (text: string) => traduzir(text, language);
+  const quoted = names.slice(0, 3).map((name) => `"${name}"`).join(", ");
+  const rest = names.length - 3;
+  const rules = rest > 0 ? `${quoted} ${t("and {n} more").replace("{n}", String(rest))}` : quoted;
   return t(
-    nomes.length === 1
+    names.length === 1
       ? "The rule {regras} uses, in the date trigger, a field you marked as Contact, and the trigger only reads deal fields: it would stop firing. Change the rule's field or turn it off first."
       : "The rules {regras} use, in the date trigger, a field you marked as Contact, and the trigger only reads deal fields: they would stop firing. Change the rules' field or turn them off first.",
-  ).replace("{regras}", () => regras);
+  ).replace("{regras}", () => rules);
 }

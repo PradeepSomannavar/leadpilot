@@ -29,15 +29,15 @@ const CONTACT = "eeeeeeee-0000-4000-8000-000000000002";
 const SESSION = "eeeeeeee-0000-4000-8000-000000000003";
 const CONV = "eeeeeeee-0000-4000-8000-000000000004";
 
-// resolved — a rota (Wave 5) já commitou a transição ANTES/COM o enqueue deste
-// job; por isso o status aqui é o PÓS-transição (resolved), não awaiting_human.
+
+
 const CASE_RESOLVED_FLOW = "eeeeeeee-1000-4000-8000-000000000001";
-// awaiting_lead — idem, pós-transição de need_lead_info
+
 const CASE_NEED_INFO_FLOW = "eeeeeeee-1000-4000-8000-000000000002";
-// escalated — mismatch genuíno: um job action=resolved chega mas o caso foi
-// escalado por outra via (corrida real) → status ≠ EXPECTED_STATUS_FOR_ACTION
+
+
 const CASE_STATUS_MISMATCH = "eeeeeeee-1000-4000-8000-000000000003";
-// awaiting_human — recebe uma action fora do escopo de re-entrada (ex.: escalate)
+
 const CASE_INVALID_ACTION = "eeeeeeee-1000-4000-8000-000000000004";
 const CASE_NONEXISTENT = "eeeeeeee-1000-4000-8000-00000000dead";
 
@@ -150,8 +150,8 @@ function fakeLeadContext(): LeadContext {
   };
 }
 
-describe("case_reply_turn — re-entrada do agente pela resposta do humano", () => {
-  it("resolved: resolve a conversa DO CASO e chama runAgentTurn com opening contendo a nota + instrução de repasse", async () => {
+describe("case_reply_turn — agent re-entry by human response", () => {
+  it("resolved: resolves the CASE conversation and calls runAgentTurn with opening containing the note + forward instruction", async () => {
     const log = fakeLogger();
     const handler = createCaseReplyTurnHandler(fakeDeps(log));
     const job = fakeJob(CASE_RESOLVED_FLOW, "resolved", "cliente liberado no sistema X");
@@ -170,7 +170,7 @@ describe("case_reply_turn — re-entrada do agente pela resposta do humano", () 
     expect(opening).toContain("send_message");
   });
 
-  it("need_lead_info: opening contém o pedido de info + instrução de chamar provide_case_update com o case_id", async () => {
+  it("need_lead_info: opening contains the request info + instruction to call provide_case_update with the case_id", async () => {
     const log = fakeLogger();
     const handler = createCaseReplyTurnHandler(fakeDeps(log));
     const job = fakeJob(CASE_NEED_INFO_FLOW, "need_lead_info", "CPF do titular da compra");
@@ -189,7 +189,7 @@ describe("case_reply_turn — re-entrada do agente pela resposta do humano", () 
     expect(opening).toContain(CASE_NEED_INFO_FLOW);
   });
 
-  it("status não bate com o esperado pra ação (ex.: resolved chega mas o caso foi escalado por outra via) → no-op: não chama runAgentTurn, não crasha, e loga", async () => {
+  it("status does not match what is expected for the action (e.g.: resolved arrives but the case was escalated by another route) → no-op: does not call runAgentTurn, does not crash, and logs in", async () => {
     const log = fakeLogger();
     const handler = createCaseReplyTurnHandler(fakeDeps(log));
     const job = fakeJob(CASE_STATUS_MISMATCH, "resolved", "resposta tardia — caso escalado por outra via");
@@ -199,7 +199,7 @@ describe("case_reply_turn — re-entrada do agente pela resposta do humano", () 
     expect(log.entries.some((e) => e.level === "info")).toBe(true);
   });
 
-  it("caso inexistente → no-op: não chama runAgentTurn, não crasha, e loga", async () => {
+  it("non-existent case → no-op: does not call runAgentTurn, does not crash, and logs", async () => {
     const log = fakeLogger();
     const handler = createCaseReplyTurnHandler(fakeDeps(log));
     const job = fakeJob(CASE_NONEXISTENT, "resolved", "nota qualquer");
@@ -209,7 +209,7 @@ describe("case_reply_turn — re-entrada do agente pela resposta do humano", () 
     expect(log.entries.some((e) => e.level === "info")).toBe(true);
   });
 
-  it("action fora do escopo de re-entrada (ex.: escalate) → no-op mesmo com caso aberto válido", async () => {
+  it("action outside the re-entry scope (e.g. escalate) → no-op even with valid open case", async () => {
     const log = fakeLogger();
     const handler = createCaseReplyTurnHandler(fakeDeps(log));
     const job = fakeJob(CASE_INVALID_ACTION, "escalate", "motivo qualquer");

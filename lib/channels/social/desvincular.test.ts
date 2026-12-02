@@ -12,23 +12,23 @@ import { desvincularPerfilSocial } from "./store";
 
 const org = "org-1";
 
-function fakeDb(ativas: Record<string, unknown>[], todas: Record<string, unknown>[], integracao: boolean) {
-  const apagou: string[] = [];
+function fakeDb(activeItems: Record<string, unknown>[], all: Record<string, unknown>[], integration: boolean) {
+  const deleted: string[] = [];
   const db = {
-    from(tabela: string) {
-      const filtros: Record<string, unknown> = {};
-      let apagar = false;
-      let colunas = "";
+    from(table: string) {
+      const filters: Record<string, unknown> = {};
+      let deleteLocal = false;
+      let columns = "";
       const q = {
-        select: (c = "*") => ((colunas = c), q),
-        delete: () => ((apagar = true), q),
+        select: (c = "*") => ((columns = c), q),
+        delete: () => ((deleteLocal = true), q),
         update: () => q,
-        eq: (k: string, v: unknown) => ((filtros[k] = v), q),
-        is: (k: string, v: unknown) => ((filtros[k] = v), q),
+        eq: (k: string, v: unknown) => ((filters[k] = v), q),
+        is: (k: string, v: unknown) => ((filters[k] = v), q),
         maybeSingle: async () => {
-          if (apagar) {
-            if (tabela === "channel_integrations" && integracao) {
-              apagou.push(tabela);
+          if (deleteLocal) {
+            if (table === "channel_integrations" && integration) {
+              deleted.push(table);
               return { data: { organization_id: org }, error: null };
             }
             return { data: null, error: null };
@@ -36,19 +36,17 @@ function fakeDb(ativas: Record<string, unknown>[], todas: Record<string, unknown
           return { data: null, error: null };
         },
         then: (resolve: (r: unknown) => void) => {
-          // socialChannels pede as colunas cheias (só ativas); a varredura de
-          // avisos pede só `id` (ativas + arquivadas).
-          const linhas = tabela === "channel_sessions" ? (colunas === "id" ? todas : ativas) : null;
-          resolve({ data: linhas, error: null });
+          const rows = table === "channel_sessions" ? (columns === "id" ? all : activeItems) : null;
+          resolve({ data: rows, error: null });
         },
       };
       return q;
     },
   };
-  return { db: db as never, apagou };
+  return { db: db as never, apagou: deleted };
 }
 
-const canal = {
+const channel = {
   id: "ch-1",
   zernio_account_id: "a".repeat(24),
   display_name: "Instagram · velha",
@@ -62,35 +60,35 @@ beforeEach(() => {
   h.saude.mockResolvedValue("sem_mudanca");
 });
 
-it("recusa com 409 quando há canal social ativo, sem apagar nada", async () => {
-  const { db, apagou } = fakeDb([canal], [canal], true);
+it("Rejects with 409 for an active social channel without deleting anything", async () => {
+  const { db, apagou: deletedLocal } = fakeDb([channel], [channel], true);
   await expect(desvincularPerfilSocial(db, org)).rejects.toMatchObject({
     status: 409,
   });
   await expect(desvincularPerfilSocial(db, org)).rejects.toThrow(/Arquive ou exclua/);
-  expect(apagou).toEqual([]);
+  expect(deletedLocal).toEqual([]);
   expect(h.saude).not.toHaveBeenCalled();
 });
 
-it("apaga a integração mesmo sem sessão restante", async () => {
-  const { db, apagou } = fakeDb([], [], true);
+it("Deletes integration even without a remaining session", async () => {
+  const { db, apagou: deletedLocal2 } = fakeDb([], [], true);
   await expect(desvincularPerfilSocial(db, org)).resolves.toEqual({
     desvinculado: true,
     avisos_fechados: "sem_mudanca",
   });
-  expect(apagou).toEqual(["channel_integrations"]);
+  expect(deletedLocal2).toEqual(["channel_integrations"]);
   expect(h.saude).not.toHaveBeenCalled();
 });
 
-it("fecha os avisos das sessões arquivadas que restaram", async () => {
+it("Closes notices for remaining archived sessions", async () => {
   h.saude.mockResolvedValue("resolvido");
-  const arquivada = { id: "ch-velha" };
-  const { db, apagou } = fakeDb([], [arquivada], true);
+  const archived = { id: "ch-velha" };
+  const { db, apagou: deletedLocal3 } = fakeDb([], [archived], true);
   await expect(desvincularPerfilSocial(db, org)).resolves.toEqual({
     desvinculado: true,
     avisos_fechados: "resolvido",
   });
-  expect(apagou).toEqual(["channel_integrations"]);
+  expect(deletedLocal3).toEqual(["channel_integrations"]);
   expect(h.saude).toHaveBeenCalledWith(db, {
     id: "ch-velha",
     organization_id: org,
@@ -98,20 +96,20 @@ it("fecha os avisos das sessões arquivadas que restaram", async () => {
   });
 });
 
-it("devolve 404 quando não há perfil vinculado", async () => {
-  const { db, apagou } = fakeDb([], [], false);
+it("Returns 404 without a linked profile", async () => {
+  const { db, apagou: deletedLocal4 } = fakeDb([], [], false);
   await expect(desvincularPerfilSocial(db, org)).rejects.toMatchObject({ status: 404 });
-  expect(apagou).toEqual([]);
+  expect(deletedLocal4).toEqual([]);
 });
 
-it("não desfaz a desvinculação quando o fecho dos avisos falha", async () => {
+it("Notice closure failure does not undo unlinking", async () => {
   h.saude.mockRejectedValue(new Error("ler os avisos abertos: 500"));
-  const { db, apagou } = fakeDb([], [{ id: "ch-velha" }], true);
+  const { db, apagou: deletedLocal5 } = fakeDb([], [{ id: "ch-velha" }], true);
   await expect(desvincularPerfilSocial(db, org)).resolves.toEqual({
     desvinculado: true,
     avisos_fechados: "falhou",
   });
-  expect(apagou).toEqual(["channel_integrations"]);
+  expect(deletedLocal5).toEqual(["channel_integrations"]);
   expect(h.warn).toHaveBeenCalledWith(
     expect.any(String),
     expect.objectContaining({ organization_id: org }),

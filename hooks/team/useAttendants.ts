@@ -13,34 +13,22 @@ export interface AttendantAvailability {
   name: string | null;
   email: string | null;
   is_available: boolean;
-  /** null = atendente ainda sem linha de availability (nunca configurado). */
   capacity: number | null;
   schedule: AvailabilitySchedule;
   updated_at: string | null;
-  /** Conversas abertas atribuídas (G5-04): a mesma carga que o router usa. */
   current_load: number;
-  /**
-   * Carimbo do último sinal de presença do navegador (issue #996). `null` =
-   * nunca abriu nenhuma tela logado.
-   */
   last_heartbeat_at: string | null;
-  /**
-   * Tem sinal de presença válido agora. Derivado no SERVIDOR com o prazo de
-   * `lib/atendimento/presenca.ts` — a tela lê, não recalcula.
-   */
   present: boolean;
-  /** FILAS do atendente (migrations 0801 e 9062). Vazio = sem fila. */
   sector_ids: string[];
 }
 
 export const ATTENDANTS_KEY = ["team", "attendants"] as const;
 const ROUTING_KEY = ["settings", "routing"] as const;
 
-/** Disponibilidade + carga da equipe (org-wide, agent+). */
-export function useAttendants(ligado = true) {
+export function useAttendants(enabled = true) {
   return useQuery({
     queryKey: ATTENDANTS_KEY,
-    enabled: ligado,
+    enabled: enabled,
     queryFn: async () =>
       apiClient.get<{ data: AttendantAvailability[] }>("/api/v1/attendants/availability"),
     staleTime: 15_000,
@@ -53,7 +41,6 @@ export interface AvailabilityUpdate {
   schedule?: AvailabilitySchedule;
 }
 
-/** PATCH disponibilidade de um atendente (próprio OU manager+; a API enforça). */
 export function useUpdateAvailability() {
   const qc = useQueryClient();
   const t = useT();
@@ -71,7 +58,6 @@ export function useUpdateAvailability() {
   });
 }
 
-/** Config de roteamento da org (manager+). */
 export function useRoutingConfig() {
   return useQuery({
     queryKey: ROUTING_KEY,
@@ -80,7 +66,6 @@ export function useRoutingConfig() {
   });
 }
 
-/** PATCH do modo/knobs de roteamento (manager+; a API enforça). */
 export function useUpdateRouting() {
   const qc = useQueryClient();
   const t = useT();

@@ -7,16 +7,16 @@ import type { TeamMember } from "@/hooks/team/useTeamMembers";
 
 const post = vi.fn();
 const toastSuccess = vi.fn();
-const erroMostrado = vi.fn();
+const errorShown = vi.fn();
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: (...a: unknown[]) => post(...a) } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({
-  showApiError: (...a: unknown[]) => erroMostrado(...a),
+  showApiError: (...a: unknown[]) => errorShown(...a),
 }));
 vi.mock("sonner", () => ({ toast: { success: (...a: unknown[]) => toastSuccess(...a) } }));
-// O dicionário tem contexto próprio; aqui o texto degrada para ele mesmo, que é
-// o contrato de `traduzir` quando não há entrada.
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+
+
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import { useReactivateMember } from "@/hooks/team/useReactivateMember";
 import { useRevokeMember } from "@/hooks/team/useRevokeMember";
@@ -25,7 +25,7 @@ const MEMBERS_KEY = ["team", "members"] as const;
 const ANA = "11111111-1111-4111-8111-111111111111";
 const BRUNO = "22222222-2222-4222-8222-222222222222";
 
-function membro(userId: string, revokedAt: string | null): TeamMember {
+function member(userId: string, revokedAt: string | null): TeamMember {
   return {
     user_id: userId,
     role: "agent",
@@ -41,22 +41,22 @@ function membro(userId: string, revokedAt: string | null): TeamMember {
 
 let qc: QueryClient;
 
-/** Uma promessa que EU decido quando (e como) termina. */
-function pendente() {
-  let resolver!: (v: unknown) => void;
-  let rejeitar!: (e: unknown) => void;
-  const promessa = new Promise((res, rej) => {
-    resolver = res;
-    rejeitar = rej;
+
+function pending() {
+  let resolve!: (v: unknown) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise((response, rej) => {
+    resolve = response;
+    reject = rej;
   });
-  post.mockImplementation(() => promessa);
-  // A promessa é rejeitada de propósito em alguns casos; sem este `catch` o
-  // Node acusa rejeição não tratada e derruba a suíte por fora do teste.
-  promessa.catch(() => undefined);
-  return { resolver, rejeitar };
+  post.mockImplementation(() => promise);
+
+
+  promise.catch(() => undefined);
+  return { resolver: resolve, rejeitar: reject };
 }
 
-const linha = (userId: string) =>
+const row = (userId: string) =>
   qc.getQueryData<{ data: TeamMember[] }>(MEMBERS_KEY)?.data.find((m) => m.user_id === userId);
 
 function envolve({ children }: { children: ReactNode }) {
@@ -68,110 +68,110 @@ beforeEach(() => {
   qc = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
   });
-  // Ana ATIVA, Bruno REVOGADO — os dois sentidos partem daqui.
+
   qc.setQueryData(MEMBERS_KEY, {
-    data: [membro(ANA, null), membro(BRUNO, "2026-09-05T09:00:00.000Z")],
+    data: [member(ANA, null), member(BRUNO, "2026-09-05T09:00:00.000Z")],
   });
 });
 
-describe("CONTROLE do instrumento", () => {
-  it("o cache semeado parte do estado que os casos assumem", () => {
-    // Sem isto, um `setQueryData` com chave errada deixaria `linha()` sempre
-    // `undefined` e as asserções de estado passariam sobre nada.
-    expect(linha(ANA)?.revoked_at).toBeNull();
-    expect(linha(BRUNO)?.revoked_at).toBe("2026-09-05T09:00:00.000Z");
+describe("INSTRUMENT CONTROL", () => {
+  it("the seeded cache starts from the state that the cases assume", () => {
+
+
+    expect(row(ANA)?.revoked_at).toBeNull();
+    expect(row(BRUNO)?.revoked_at).toBe("2026-09-05T09:00:00.000Z");
   });
 });
 
 describe("useRevokeMember", () => {
-  it("pinta a linha ANTES de o servidor responder", async () => {
-    const { resolver } = pendente();
+  it("colors the line BEFORE the server responds", async () => {
+    const { resolver: resolve } = pending();
     const { result } = renderHook(() => useRevokeMember(), { wrapper: envolve });
 
     act(() => result.current.mutate(ANA));
 
     await waitFor(() =>
       expect(
-        linha(ANA)?.revoked_at,
+        row(ANA)?.revoked_at,
         "a linha só mudou depois da resposta — quem clicou ficou sem retorno, " +
           "que é o defeito inteiro desta correção",
       ).not.toBeNull(),
     );
-    // E o vizinho não foi arrastado junto.
-    expect(linha(BRUNO)?.revoked_at).toBe("2026-09-05T09:00:00.000Z");
+
+    expect(row(BRUNO)?.revoked_at).toBe("2026-09-05T09:00:00.000Z");
 
     await act(async () => {
-      resolver({ data: { user_id: ANA } });
+      resolve({ data: { user_id: ANA } });
     });
   });
 
-  it("DESFAZ quando o servidor recusa — senão a tela mente", async () => {
-    const { rejeitar } = pendente();
+  it("Undo when the server refuses — otherwise the screen lies", async () => {
+    const { rejeitar: reject } = pending();
     const { result } = renderHook(() => useRevokeMember(), { wrapper: envolve });
 
     act(() => result.current.mutate(ANA));
-    await waitFor(() => expect(linha(ANA)?.revoked_at).not.toBeNull());
+    await waitFor(() => expect(row(ANA)?.revoked_at).not.toBeNull());
 
     await act(async () => {
-      rejeitar(new Error("403"));
+      reject(new Error("403"));
     });
 
     await waitFor(() =>
       expect(
-        linha(ANA)?.revoked_at,
+        row(ANA)?.revoked_at,
         "o servidor recusou e a tela continuou dizendo que o acesso foi revogado",
       ).toBeNull(),
     );
-    expect(erroMostrado).toHaveBeenCalledTimes(1);
+    expect(errorShown).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("useReactivateMember", () => {
-  it("pinta a linha ANTES de o servidor responder", async () => {
-    const { resolver } = pendente();
+  it("colors the line BEFORE the server responds", async () => {
+    const { resolver: resolve } = pending();
     const { result } = renderHook(() => useReactivateMember(), { wrapper: envolve });
 
     act(() => result.current.mutate(BRUNO));
 
-    await waitFor(() => expect(linha(BRUNO)?.revoked_at).toBeNull());
-    expect(linha(ANA)?.revoked_at).toBeNull();
+    await waitFor(() => expect(row(BRUNO)?.revoked_at).toBeNull());
+    expect(row(ANA)?.revoked_at).toBeNull();
 
     await act(async () => {
-      resolver({ data: { user_id: BRUNO } });
+      resolve({ data: { user_id: BRUNO } });
     });
   });
 
-  it("AVISA que deu certo — revogar avisava, devolver não", async () => {
-    // É a ação que se faz com receio de ter errado: sem confirmação, quem clicou
-    // não sabe se valeu.
-    const { resolver } = pendente();
+  it("NOTIFY that it worked — revoke it would warn, return it would not", async () => {
+
+
+    const { resolver: resolve } = pending();
     const { result } = renderHook(() => useReactivateMember(), { wrapper: envolve });
 
     act(() => result.current.mutate(BRUNO));
     await act(async () => {
-      resolver({ data: { user_id: BRUNO } });
+      resolve({ data: { user_id: BRUNO } });
     });
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1));
     expect(toastSuccess).toHaveBeenCalledWith("Access restored.");
   });
 
-  it("recusa do servidor desfaz E não comemora", async () => {
-    const { rejeitar } = pendente();
+  it("server refusal undoes and does not celebrate", async () => {
+    const { rejeitar: reject } = pending();
     const { result } = renderHook(() => useReactivateMember(), { wrapper: envolve });
 
     act(() => result.current.mutate(BRUNO));
-    await waitFor(() => expect(linha(BRUNO)?.revoked_at).toBeNull());
+    await waitFor(() => expect(row(BRUNO)?.revoked_at).toBeNull());
 
     await act(async () => {
-      rejeitar(new Error("403"));
+      reject(new Error("403"));
     });
 
-    await waitFor(() => expect(linha(BRUNO)?.revoked_at).toBe("2026-09-05T09:00:00.000Z"));
+    await waitFor(() => expect(row(BRUNO)?.revoked_at).toBe("2026-09-05T09:00:00.000Z"));
     expect(
       toastSuccess,
       "avisou que o acesso foi devolvido depois de o servidor recusar",
     ).not.toHaveBeenCalled();
-    expect(erroMostrado).toHaveBeenCalledTimes(1);
+    expect(errorShown).toHaveBeenCalledTimes(1);
   });
 });

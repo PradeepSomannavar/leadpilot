@@ -1,7 +1,6 @@
 "use client";
 
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
-/** O card de orçamento de IA — a peça que, até a 0159, mentia POR DEFAULT. */
 import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -27,53 +26,45 @@ interface Props {
   isAdmin: boolean;
 }
 
-type Modo = BudgetStatus["enforcement_mode"];
+type Mode = BudgetStatus["enforcement_mode"];
 
-/**
- * DÓLAR, e não real. `llm_calls.cost_cents` é centavo de USD — é o que o
- * provedor cobra.
- */
 const usd = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD" });
 
 function fmtCents(cents: number): string {
   return usd.format((cents ?? 0) / 100);
 }
 
-function fmtData(iso: string, idioma: string): string {
-  return new Date(iso).toLocaleString(idioma, { dateStyle: "short", timeStyle: "short" });
+function fmtData(iso: string, language: string): string {
+  return new Date(iso).toLocaleString(language, { dateStyle: "short", timeStyle: "short" });
 }
 
-/** O mês CORRENTE, escrito por extenso. */
-function mesCorrente(idioma: string): string {
-  const agora = new Date();
-  const nome = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1)).toLocaleDateString(
-    idioma,
+function monthCurrent(languageLocal: string): string {
+  const nowLocal = new Date();
+  const nameLocal = new Date(Date.UTC(nowLocal.getUTCFullYear(), nowLocal.getUTCMonth(), 1)).toLocaleDateString(
+    languageLocal,
     { month: "long", year: "numeric", timeZone: "UTC" },
   );
-  return nome;
+  return nameLocal;
 }
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
 }
 
-/** A frase de estado. Uma por modo, e todas verdadeiras — essa é a regra. */
-function frameDoEstado(
+function frameOfState(
   status: BudgetStatus,
-  t: (texto: string) => string = (texto) => texto,
-  // Mesmo tratamento do `t`: esta função é auxiliar e não pode chamar hook.
-  // Default no padrão do produto, para nenhum chamador quebrar.
-  tagDoIdioma = "pt-BR",
+  t: (text: string) => string = (textLocal) => textLocal,
+  tagOfLanguage = "pt-BR",
 ): string {
-  const efetivoEm = status.enforcement_effective_at;
+  const effectiveIn = status.enforcement_effective_at;
   if (status.enforcement_mode === "off") {
     return t("This is just for tracking. The AI won't stop on its own due to spend.");
   }
   if (status.enforcement_mode === "avisar") {
     return `${t("We notify when it passes")} ${status.alarm_threshold_pct}% ${t("of the limit. The AI doesn't stop.")}`;
   }
-  if (efetivoEm && new Date(efetivoEm).getTime() > Date.now()) {
-    return `${t("The stop takes effect on")} ${fmtData(efetivoEm, tagDoIdioma)}. ${t("Until then, we'll just notify you.")}`;
+  if (effectiveIn && new Date(effectiveIn).getTime() > Date.now()) {
+    return `${t("The stop takes effect on")} ${fmtData(effectiveIn, tagOfLanguage)}. ${t("Until then, we'll just notify you.")}`;
   }
   return (
     `${t("The AI stops responding when it reaches")} ${fmtCents(status.monthly_limit_cents)}. ` +
@@ -83,11 +74,7 @@ function frameDoEstado(
   );
 }
 
-/**
- * O kill switch da INSTALAÇÃO. Sem esta faixa, quem escolhe "Parar a IA" numa
- * VPS com a chave afrouxada estaria mexendo num controle que o processo ignora …
- */
-function avisoDaChave(status: BudgetStatus, t: (texto: string) => string = (texto) => texto): string | null {
+function noticeOfKey(status: BudgetStatus, t: (textLocal2: string) => string = (textLocal3) => textLocal3): string | null {
   if (status.enforcement_env === "off") {
     return t(
       "Spend protection is off in this installation. Whatever is chosen here won't take effect until someone turns it back on in Optional features › Behavior, in Admin.",
@@ -101,12 +88,11 @@ function avisoDaChave(status: BudgetStatus, t: (texto: string) => string = (text
   return null;
 }
 
-/** A RESSALVA DE MEDIÇÃO — o furo debaixo de tudo, dito onde a pessoa decide. */
-const AVISO_DE_MEDICAO =
+const NOTICE_OF_MEASUREMENT =
   "Part of what the AI spent this month isn't included in this total: the product doesn't know the price of the model in use yet, so the number below is LOWER than the real one and the stop at the limit may not happen. In the meantime, track the spend directly on your AI provider's dashboard.";
 
 export function BudgetCard({ initialData, isAdmin }: Props) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagOfLanguageLocal = useTagDeIdioma();
   const t = useT();
   const q = useAiBudget({ initialData });
   const status = q.data;
@@ -123,7 +109,7 @@ export function BudgetCard({ initialData, isAdmin }: Props) {
   const consumed = status.current_month_consumed_cents;
   const pct = clamp(status.pct, 0, 100);
   const overLimit = status.pct >= 100;
-  const chave = avisoDaChave(status, t);
+  const key = noticeOfKey(status, t);
 
   return (
     <Card className="p-4">
@@ -131,13 +117,11 @@ export function BudgetCard({ initialData, isAdmin }: Props) {
         <div>
           <h2 className="text-base font-semibold tracking-tight">{t("Monthly AI budget")}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {t("Spend of")} {mesCorrente(tagDoIdioma)} ·{" "}
+            {t("Spend of")} {monthCurrent(tagOfLanguageLocal)} ·{" "}
             {t("amounts in dollars (the currency the AI provider charges in)")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* Um badge só de parada, e ele vem do ÚNICO produtor real: um
-              `budget_exceeded` aberto na Central. */}
           {status.blocked_now && <Badge variant="destructive">{t("AI stopped due to spend")}</Badge>}
           {!status.blocked_now && overLimit && limit > 0 && (
             <Badge variant="secondary">{t("Went over the limit")}</Badge>
@@ -146,9 +130,9 @@ export function BudgetCard({ initialData, isAdmin }: Props) {
         </div>
       </div>
 
-      {chave && (
+      {key && (
         <p className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200">
-          {chave}
+          {key}
         </p>
       )}
 
@@ -157,7 +141,7 @@ export function BudgetCard({ initialData, isAdmin }: Props) {
           data-testid="aviso-medicao-incompleta"
           className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200"
         >
-          {t(AVISO_DE_MEDICAO)}
+          {t(NOTICE_OF_MEASUREMENT)}
         </p>
       )}
 
@@ -193,7 +177,7 @@ export function BudgetCard({ initialData, isAdmin }: Props) {
           <span className="text-muted-foreground">
             {limit > 0 ? (
               <>
-                {status.pct.toFixed(0)}% {t("of the limit")} · {frameDoEstado(status, t, tagDoIdioma)}
+                {status.pct.toFixed(0)}% {t("of the limit")} · {frameOfState(status, t, tagOfLanguageLocal)}
               </>
             ) : (
               t("No limit set — the AI won't stop on its own due to spend.")
@@ -205,32 +189,32 @@ export function BudgetCard({ initialData, isAdmin }: Props) {
   );
 }
 
-function OpcaoDeModo({
-  valor,
-  atual,
-  titulo,
-  corpo,
+function OptionOfMode({
+  valor: valueLocal,
+  atual: current,
+  titulo: title,
+  corpo: body,
   onPick,
   disabled,
-  motivoBloqueado,
+  motivoBloqueado: reasonBlocked,
 }: {
-  valor: Modo;
-  atual: Modo;
+  valor: Mode;
+  atual: Mode;
   titulo: string;
   corpo: string;
-  onPick: (v: Modo) => void;
+  onPick: (v: Mode) => void;
   disabled: boolean;
   motivoBloqueado?: string;
 }) {
-  const marcado = atual === valor;
+  const marked = current === valueLocal;
   return (
     <label
-      data-testid={`opcao-orcamento-${valor}`}
-      data-marcada={marcado ? "sim" : "nao"}
+      data-testid={`opcao-orcamento-${valueLocal}`}
+      data-marcada={marked ? "sim" : "nao"}
       className={`flex items-start gap-3 rounded-lg border p-3 transition-colors ${
         disabled
           ? "cursor-not-allowed border-border opacity-60"
-          : marcado
+          : marked
             ? "cursor-pointer border-primary bg-primary/5"
             : "cursor-pointer border-border hover:bg-muted/40"
       }`}
@@ -238,19 +222,19 @@ function OpcaoDeModo({
       <input
         type="radio"
         name="orcamento-modo"
-        value={valor}
-        checked={marcado}
-        onChange={() => onPick(valor)}
+        value={valueLocal}
+        checked={marked}
+        onChange={() => onPick(valueLocal)}
         disabled={disabled}
         className="mt-1 h-4 w-4 shrink-0 accent-primary"
-        aria-label={titulo}
+        aria-label={title}
       />
       <span className="space-y-1">
-        <span className="block text-sm font-medium">{titulo}</span>
-        <span className="block text-xs text-muted-foreground">{corpo}</span>
-        {disabled && motivoBloqueado && (
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="block text-xs text-muted-foreground">{body}</span>
+        {disabled && reasonBlocked && (
           <span className="block text-xs text-amber-700 dark:text-amber-300">
-            {motivoBloqueado}
+            {reasonBlocked}
           </span>
         )}
       </span>
@@ -266,47 +250,40 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
     (status.monthly_limit_cents / 100).toFixed(2),
   );
   const [thresholdPct, setThresholdPct] = useState<number>(status.alarm_threshold_pct);
-  const [modo, setModo] = useState<Modo>(status.enforcement_mode);
-  const [imediato, setImediato] = useState(false);
+  const [mode, setMode] = useState<Mode>(status.enforcement_mode);
+  const [immediate, setImmediate] = useState(false);
 
   useEffect(() => {
     if (open) {
       setLimitUsd((status.monthly_limit_cents / 100).toFixed(2));
       setThresholdPct(status.alarm_threshold_pct);
-      setModo(status.enforcement_mode);
-      setImediato(false);
+      setMode(status.enforcement_mode);
+      setImmediate(false);
     }
   }, [open, status]);
 
-  // Campo vazio é INVÁLIDO, e não zero: `Number("")` é 0, e cair em "sem teto"
-  // por um campo apagado seria desarmar a proteção sem ninguém escolher isso.
-  const digitado = limitUsd.trim();
-  const valorUsd = digitado === "" ? Number.NaN : Number(digitado.replace(",", "."));
-  const centsValidos = Number.isFinite(valorUsd) && valorUsd >= 0;
-  const centsDigitados = centsValidos ? Math.round(valorUsd * 100) : 0;
-  const tetoParaCopy = centsValidos ? centsDigitados : status.monthly_limit_cents;
+  const typed = limitUsd.trim();
+  const valueUsd = typed === "" ? Number.NaN : Number(typed.replace(",", "."));
+  const centsValidItems = Number.isFinite(valueUsd) && valueUsd >= 0;
+  const centsTyped = centsValidItems ? Math.round(valueUsd * 100) : 0;
+  const limitToCopy = centsValidItems ? centsTyped : status.monthly_limit_cents;
 
-  // A ESCADA, na tela. O servidor recusa `off → bloquear` com 422;
-  const pularDegrau = status.enforcement_mode === "off";
-  // O piso NÃO desabilita o radio: quem já está em "Parar a IA" e digita um
-  // valor baixo continua com a opção marcada (um radio marcado e desabilitado …
-  const tetoInsuficiente = modo !== "off" && centsValidos && centsDigitados < PISO_DE_TETO_CENTS;
-  const armando = modo === "bloquear" && status.enforcement_mode !== "bloquear";
-  // Um só lugar decide o limiar que a cópia MOSTRA e que o payload MANDA: dois
-  // cálculos separados é como a frase e o dado passam a discordar.
-  const limiarEfetivo = Number.isFinite(thresholdPct)
+  const skipStep = status.enforcement_mode === "off";
+  const limitInsufficient = mode !== "off" && centsValidItems && centsTyped < PISO_DE_TETO_CENTS;
+  const arming = mode === "bloquear" && status.enforcement_mode !== "bloquear";
+  const thresholdEffective = Number.isFinite(thresholdPct)
     ? clamp(Math.round(thresholdPct), 50, 99)
     : status.alarm_threshold_pct;
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!centsValidos || tetoInsuficiente) return;
+    if (!centsValidItems || limitInsufficient) return;
     update.mutate(
       {
-        enforcement_mode: modo,
-        monthly_limit_cents: centsDigitados,
-        alarm_threshold_pct: limiarEfetivo,
-        ...(armando && imediato ? { confirmar_imediato: true } : {}),
+        enforcement_mode: mode,
+        monthly_limit_cents: centsTyped,
+        alarm_threshold_pct: thresholdEffective,
+        ...(arming && immediate ? { confirmar_imediato: true } : {}),
       },
       { onSuccess: () => setOpen(false) },
     );
@@ -330,28 +307,28 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <OpcaoDeModo
+            <OptionOfMode
               valor="off"
-              atual={modo}
-              onPick={setModo}
+              atual={mode}
+              onPick={setMode}
               disabled={update.isPending}
               titulo={t("Just monitor")}
               corpo={t("The AI never stops due to spend. You see the number on this screen and decide what to do.")}
             />
-            <OpcaoDeModo
+            <OptionOfMode
               valor="avisar"
-              atual={modo}
-              onPick={setModo}
+              atual={mode}
+              onPick={setMode}
               disabled={update.isPending}
-              titulo={`${t("Notify me when it passes")} ${limiarEfetivo}% ${t("of")} ${fmtCents(tetoParaCopy)}`}
+              titulo={`${t("Notify me when it passes")} ${thresholdEffective}% ${t("of")} ${fmtCents(limitToCopy)}`}
               corpo={t("We open a notification in the Notification center. The AI keeps responding normally.")}
             />
-            <OpcaoDeModo
+            <OptionOfMode
               valor="bloquear"
-              atual={modo}
-              onPick={setModo}
-              disabled={update.isPending || pularDegrau}
-              titulo={`${t("Stop the AI when it reaches")} ${fmtCents(tetoParaCopy)}`}
+              atual={mode}
+              onPick={setMode}
+              disabled={update.isPending || skipStep}
+              titulo={`${t("Stop the AI when it reaches")} ${fmtCents(limitToCopy)}`}
               corpo={
                 t(
                   'Ongoing conversations go to the human support queue — no one is left without a response, but someone has to reply. Each one returns to automatic mode via the "Return to automatic" button in its header.',
@@ -363,10 +340,8 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
                     )
                   : "")
               }
-              {...(pularDegrau
+              {...(skipStep
                 ? {
-                    // A regra do servidor é de ESTADO, não de tempo (`modoAntes !==
-                    // 'off'`).
                     motivoBloqueado: t(
                       'Available after saving "Notify me" — and once you arm the stop, it only takes effect 72 hours later.',
                     ),
@@ -384,9 +359,9 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
               step="0.01"
               value={limitUsd}
               onChange={(e) => setLimitUsd(e.target.value)}
-              aria-invalid={tetoInsuficiente || !centsValidos}
+              aria-invalid={limitInsufficient || !centsValidItems}
             />
-            {tetoInsuficiente && (
+            {limitInsufficient && (
               <p className="text-xs text-destructive">
                 {t("To notify or stop at the limit, it needs to be at least")}{" "}
                 {fmtCents(PISO_DE_TETO_CENTS)} {t("per month. Below that it isn't a budget of")}{" "}
@@ -397,7 +372,7 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
             )}
           </div>
 
-          {modo !== "off" && (
+          {mode !== "off" && (
             <div className="space-y-1.5">
               <Label htmlFor="threshold-pct">{t("Notify when it reaches (% of the limit)")}</Label>
               <Input
@@ -412,7 +387,7 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
             </div>
           )}
 
-          {armando && (
+          {arming && (
             <div className="space-y-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
               <p className="text-xs">
                 {t("The stop takes effect")} <strong>72 {t("hours")}</strong> {t("after saving. It's the time for you to see the alert arrive before any conversation stalls.")}
@@ -420,8 +395,8 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
               <label className="flex cursor-pointer items-center gap-2 text-xs">
                 <input
                   type="checkbox"
-                  checked={imediato}
-                  onChange={(e) => setImediato(e.target.checked)}
+                  checked={immediate}
+                  onChange={(e) => setImmediate(e.target.checked)}
                   className="h-4 w-4 accent-primary"
                 />
                 {t("Take effect now, without waiting the 72 hours")}
@@ -438,7 +413,7 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
             >
               {t("Cancel")}
             </Button>
-            <Button type="submit" disabled={update.isPending || !centsValidos || tetoInsuficiente}>
+            <Button type="submit" disabled={update.isPending || !centsValidItems || limitInsufficient}>
               {update.isPending ? t("Saving...") : t("Save")}
             </Button>
           </DialogFooter>

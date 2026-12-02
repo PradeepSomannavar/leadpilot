@@ -17,26 +17,26 @@ vi.mock("@/lib/atendimento/origem", () => ({
   observeServiceOrigin: vi.fn(async () => null),
 }));
 
-/** O estado do banco falso, compartilhado entre o cliente da sessão e o admin. */
-const banco = vi.hoisted(() => ({
+
+const database = vi.hoisted(() => ({
   customFields: {} as Record<string, unknown>,
-  /** Cada corpo que chegou a `crm_leads.update(...)`. */
+
   updates: [] as Record<string, unknown>[],
-  /** Cada chamada a `fn_lead_anotar_campos`. */
+
   anotacoes: [] as { p_org: string; p_lead: string; p_campos: Record<string, unknown> }[],
   falhaNoRpc: null as string | null,
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: vi.fn(() => ({
-    rpc: vi.fn(async (nome: string, args: Record<string, unknown>) => {
-      if (nome !== "fn_lead_anotar_campos") return { data: null, error: null };
+    rpc: vi.fn(async (name: string, args: Record<string, unknown>) => {
+      if (name !== "fn_lead_anotar_campos") return { data: null, error: null };
       const a = args as { p_org: string; p_lead: string; p_campos: Record<string, unknown> };
-      banco.anotacoes.push(a);
-      if (banco.falhaNoRpc) return { data: null, error: { message: banco.falhaNoRpc } };
-      // A função mescla sobre o que EXISTE agora, não sobre o que alguém leu antes.
-      banco.customFields = { ...banco.customFields, ...a.p_campos };
-      return { data: { ...banco.customFields }, error: null };
+      database.anotacoes.push(a);
+      if (database.falhaNoRpc) return { data: null, error: { message: database.falhaNoRpc } };
+
+      database.customFields = { ...database.customFields, ...a.p_campos };
+      return { data: { ...database.customFields }, error: null };
     }),
   })),
 }));
@@ -55,7 +55,7 @@ const ctx: HandlerCtx = {
   idioma: "en",
 };
 
-function clienteDaSessao(barreira?: { esperar: () => Promise<void> }) {
+function customerOfSession(barrier?: { esperar: () => Promise<void> }) {
   const lead = (customFields: Record<string, unknown>) => ({
     id: LEAD,
     organization_id: ORG,
@@ -65,41 +65,41 @@ function clienteDaSessao(barreira?: { esperar: () => Promise<void> }) {
     custom_fields: customFields,
     updated_at: "2026-09-30T12:00:00.000Z",
   });
-  let primeirasLeituras = 0;
+  let firstReadings = 0;
 
   return {
-    from(tabela: string) {
-      if (tabela !== "crm_leads") throw new Error(`tabela inesperada: ${tabela}`);
+    from(table: string) {
+      if (table !== "crm_leads") throw new Error(`tabela inesperada: ${table}`);
       return {
         select: () => {
-          const retrato = structuredClone(banco.customFields);
-          const leitura: Record<string, unknown> = {};
-          leitura.eq = () => leitura;
-          leitura.maybeSingle = async () => {
-            if (barreira && primeirasLeituras < 2) {
-              primeirasLeituras += 1;
-              await barreira.esperar();
-              return { data: lead(retrato), error: null };
+          const snapshot = structuredClone(database.customFields);
+          const reading: Record<string, unknown> = {};
+          reading.eq = () => reading;
+          reading.maybeSingle = async () => {
+            if (barrier && firstReadings < 2) {
+              firstReadings += 1;
+              await barrier.esperar();
+              return { data: lead(snapshot), error: null };
             }
-            return { data: lead(structuredClone(banco.customFields)), error: null };
+            return { data: lead(structuredClone(database.customFields)), error: null };
           };
-          return leitura;
+          return reading;
         },
-        update: (valores: Record<string, unknown>) => {
-          banco.updates.push(valores);
-          // O PostgREST grava o VALOR que recebe: se o corpo trouxer
-          // `custom_fields`, a coluna inteira é substituída — o defeito.
-          if ("custom_fields" in valores) {
-            banco.customFields = valores.custom_fields as Record<string, unknown>;
+        update: (values: Record<string, unknown>) => {
+          database.updates.push(values);
+
+
+          if ("custom_fields" in values) {
+            database.customFields = values.custom_fields as Record<string, unknown>;
           }
-          const escrita: Record<string, unknown> = {};
-          escrita.eq = () => escrita;
-          escrita.select = () => escrita;
-          escrita.maybeSingle = async () => ({
-            data: lead(structuredClone(banco.customFields)),
+          const write: Record<string, unknown> = {};
+          write.eq = () => write;
+          write.select = () => write;
+          write.maybeSingle = async () => ({
+            data: lead(structuredClone(database.customFields)),
             error: null,
           });
-          return escrita;
+          return write;
         },
       };
     },
@@ -107,119 +107,119 @@ function clienteDaSessao(barreira?: { esperar: () => Promise<void> }) {
   };
 }
 
-/** Uma barreira de duas partes: só libera quando as duas leituras chegaram. */
-function barreiraDeDois() {
-  let chegaram = 0;
-  let liberar!: () => void;
-  const aberta = new Promise<void>((r) => (liberar = r));
+
+function barrierOfTwo() {
+  let arrived = 0;
+  let release!: () => void;
+  const open = new Promise<void>((r) => (release = r));
   return {
     esperar: () => {
-      chegaram += 1;
-      if (chegaram === 2) liberar();
-      return aberta;
+      arrived += 1;
+      if (arrived === 2) release();
+      return open;
     },
   };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  banco.customFields = {};
-  banco.updates = [];
-  banco.anotacoes = [];
-  banco.falhaNoRpc = null;
+  database.customFields = {};
+  database.updates = [];
+  database.anotacoes = [];
+  database.falhaNoRpc = null;
 });
 
 describe("updateLeadHandler — custom_fields", () => {
-  it("duas anotações simultâneas com chaves diferentes ficam as DUAS", async () => {
-    const barreira = barreiraDeDois();
-    const sessao = clienteDaSessao(barreira);
+  it("two simultaneous notes with different keys are TWO", async () => {
+    const barrier = barrierOfTwo();
+    const session = customerOfSession(barrier);
 
     await Promise.all([
-      updateLeadHandler(sessao as never, ctx, LEAD, { custom_fields: { orcamento: "5000" } }),
-      updateLeadHandler(sessao as never, ctx, LEAD, { custom_fields: { prazo: "30 days" } }),
+      updateLeadHandler(session as never, ctx, LEAD, { custom_fields: { orcamento: "5000" } }),
+      updateLeadHandler(session as never, ctx, LEAD, { custom_fields: { prazo: "30 days" } }),
     ]);
 
-    expect(banco.customFields).toEqual({ orcamento: "5000", prazo: "30 days" });
+    expect(database.customFields).toEqual({ orcamento: "5000", prazo: "30 days" });
   });
 
-  it("o corpo do update NUNCA carrega custom_fields — quem grava a coluna é o banco", async () => {
-    await updateLeadHandler(clienteDaSessao() as never, ctx, LEAD, {
+  it("the body of the update NEVER loads custom_fields — the bank is the one who writes the column", async () => {
+    await updateLeadHandler(customerOfSession() as never, ctx, LEAD, {
       title: "Novo título",
       custom_fields: { orcamento: "5000" },
     });
 
-    expect(banco.updates).toHaveLength(1);
-    expect(banco.updates[0]).not.toHaveProperty("custom_fields");
-    expect(banco.updates[0]).toHaveProperty("title", "Novo título");
+    expect(database.updates).toHaveLength(1);
+    expect(database.updates[0]).not.toHaveProperty("custom_fields");
+    expect(database.updates[0]).toHaveProperty("title", "Novo título");
   });
 
-  it("a organização e o lead do RPC vêm do contexto e da rota, não do corpo", async () => {
-    await updateLeadHandler(clienteDaSessao() as never, ctx, LEAD, {
+  it("RPC organization and lead comes from context and route, not body", async () => {
+    await updateLeadHandler(customerOfSession() as never, ctx, LEAD, {
       custom_fields: { orcamento: "5000" },
     });
 
-    expect(banco.anotacoes).toEqual([
+    expect(database.anotacoes).toEqual([
       { p_org: ORG, p_lead: LEAD, p_campos: { orcamento: "5000" } },
     ]);
   });
 
-  it("sem custom_fields no pedido, o RPC não é chamado", async () => {
-    await updateLeadHandler(clienteDaSessao() as never, ctx, LEAD, { title: "Só o título" });
+  it("without custom_fields in the request, RPC is not called", async () => {
+    await updateLeadHandler(customerOfSession() as never, ctx, LEAD, { title: "Só o título" });
 
-    expect(banco.anotacoes).toHaveLength(0);
+    expect(database.anotacoes).toHaveLength(0);
   });
 
-  it("a resposta devolve o que EXISTE no banco, incluindo a chave do vizinho", async () => {
-    banco.customFields = { do_vizinho: "sim" };
+  it("the response returns what EXISTS in the database, including the neighbor's key", async () => {
+    database.customFields = { do_vizinho: "sim" };
 
-    const devolvido = (await updateLeadHandler(clienteDaSessao() as never, ctx, LEAD, {
+    const returned = (await updateLeadHandler(customerOfSession() as never, ctx, LEAD, {
       custom_fields: { meu: "campo" },
     })) as { custom_fields: Record<string, unknown> };
 
-    expect(devolvido.custom_fields).toEqual({ do_vizinho: "sim", meu: "campo" });
+    expect(returned.custom_fields).toEqual({ do_vizinho: "sim", meu: "campo" });
   });
 
-  it("falha do RPC vira 500, e não sucesso com o dado perdido", async () => {
-    banco.falhaNoRpc = "boom";
+  it("RPC failure becomes 500, not success with lost data", async () => {
+    database.falhaNoRpc = "boom";
 
     await expect(
-      updateLeadHandler(clienteDaSessao() as never, ctx, LEAD, { custom_fields: { a: "1" } }),
+      updateLeadHandler(customerOfSession() as never, ctx, LEAD, { custom_fields: { a: "1" } }),
     ).rejects.toMatchObject({ status: 500 });
     await expect(
-      updateLeadHandler(clienteDaSessao() as never, ctx, LEAD, { custom_fields: { a: "1" } }),
+      updateLeadHandler(customerOfSession() as never, ctx, LEAD, { custom_fields: { a: "1" } }),
     ).rejects.toBeInstanceOf(ApiError);
   });
 
-  describe("a auditoria segue nomeando o campo, e só quando ele mudou", () => {
-    const camposAuditados = () => {
-      const chamada = vi.mocked(audit).mock.calls.at(-1)?.[0] as
+  describe("the audit continues naming the field, and only when it has changed", () => {
+    const fieldsAuditados = () => {
+      const call = vi.mocked(audit).mock.calls.at(-1)?.[0] as
         | { metadata?: { fields?: string[] } }
         | undefined;
-      return chamada?.metadata?.fields ?? [];
+      return call?.metadata?.fields ?? [];
     };
 
-    it("anotar um campo novo aparece como custom_fields", async () => {
-      await updateLeadHandler(clienteDaSessao() as never, ctx, LEAD, {
+    it("annotating a new field appears as custom_fields", async () => {
+      await updateLeadHandler(customerOfSession() as never, ctx, LEAD, {
         custom_fields: { orcamento: "5000" },
       });
 
-      expect(camposAuditados()).toContain("custom_fields");
+      expect(fieldsAuditados()).toContain("custom_fields");
     });
 
-    it("mandar o mesmo valor que já existe NÃO é uma alteração", async () => {
-      banco.customFields = { orcamento: "5000" };
+    it("sending the same value that already exists is NOT a change", async () => {
+      database.customFields = { orcamento: "5000" };
 
-      await updateLeadHandler(clienteDaSessao() as never, ctx, LEAD, {
+      await updateLeadHandler(customerOfSession() as never, ctx, LEAD, {
         custom_fields: { orcamento: "5000" },
       });
 
-      expect(camposAuditados()).not.toContain("custom_fields");
+      expect(fieldsAuditados()).not.toContain("custom_fields");
     });
 
-    it("um objeto vazio não é uma alteração", async () => {
-      await updateLeadHandler(clienteDaSessao() as never, ctx, LEAD, { custom_fields: {} });
+    it("an empty object is not a change", async () => {
+      await updateLeadHandler(customerOfSession() as never, ctx, LEAD, { custom_fields: {} });
 
-      expect(camposAuditados()).not.toContain("custom_fields");
+      expect(fieldsAuditados()).not.toContain("custom_fields");
     });
   });
 });

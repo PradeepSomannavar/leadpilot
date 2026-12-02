@@ -4,71 +4,71 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 
-const TSX_CLI = join(RAIZ, "node_modules", "tsx", "dist", "cli.mjs");
+const TSX_CLI = join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
 
-function respondeu(saida: string): boolean {
-  return saida.includes("OK") || saida.includes("ERRO:");
+function answered(output: string): boolean {
+  return output.includes("OK") || output.includes("ERRO:");
 }
 
-const MODULOS_PUROS = [
+const MODULES_PURE = [
   "@/lib/leads/timeline-query",
   "@/lib/escalacao/texto-do-aviso",
 ] as const;
 
-/** Importa o módulo num processo filho SEM as variáveis do app. */
-function importaComAmbienteLimpo(modulo: string): { ok: boolean; respondeu: boolean; erro: string } {
-  const script = `import(${JSON.stringify(modulo)}).then(()=>{console.log("OK")},(e)=>{console.log("ERRO:"+String(e && e.message).split("\\n")[0]);});`;
+
+function mattersWithEnvironmentLimpo(module: string): { ok: boolean; respondeu: boolean; erro: string } {
+  const script = `import(${JSON.stringify(module)}).then(()=>{console.log("OK")},(e)=>{console.log("ERRO:"+String(e && e.message).split("\\n")[0]);});`;
   const limpo = {
     PATH: process.env.PATH ?? "",
     HOME: process.env.HOME ?? "",
   } as unknown as NodeJS.ProcessEnv;
   try {
-    const saida = execFileSync(process.execPath, [TSX_CLI, "--eval", script], {
-      cwd: RAIZ,
+    const output = execFileSync(process.execPath, [TSX_CLI, "--eval", script], {
+      cwd: ROOT,
       env: limpo,
       encoding: "utf8",
       timeout: 120_000,
       stdio: ["ignore", "pipe", "pipe"],
     });
-    return { ok: saida.includes("OK"), respondeu: respondeu(saida), erro: saida.trim() };
+    return { ok: output.includes("OK"), respondeu: answered(output), erro: output.trim() };
   } catch (e) {
     const bruto = typeof e === "object" && e !== null && "stdout" in e ? String((e as { stdout?: unknown }).stdout ?? "") : "";
     const msg = e instanceof Error ? e.message : String(e);
-    return { ok: false, respondeu: respondeu(bruto), erro: `${bruto} ${msg}`.trim().slice(0, 400) };
+    return { ok: false, respondeu: answered(bruto), erro: `${bruto} ${msg}`.trim().slice(0, 400) };
   }
 }
 
-describe("módulo de função pura importa sem ambiente", () => {
-  it("o aparato consegue detectar o defeito (controle positivo)", { timeout: 60_000 }, () => {
-    const controle = importaComAmbienteLimpo("@/lib/env");
+describe("pure function module matters without environment", () => {
+  it("the device can detect the defect (positive control)", { timeout: 60_000 }, () => {
+    const control = mattersWithEnvironmentLimpo("@/lib/env");
     expect(
-      controle.respondeu,
+      control.respondeu,
       `o processo filho não chegou a responder — o aparato não rodou, então ` +
-        `nada foi medido. Saída: ${controle.erro}`,
+        `nada foi medido. Saída: ${control.erro}`,
     ).toBe(true);
-    expect(controle.ok, `esperava @/lib/env FALHAR sem env, veio: ${controle.erro}`).toBe(false);
+    expect(control.ok, `esperava @/lib/env FALHAR sem env, veio: ${control.erro}`).toBe(false);
   });
 
-  it.each(MODULOS_PUROS)("%s importa com ambiente vazio", { timeout: 60_000 }, (modulo) => {
-    const r = importaComAmbienteLimpo(modulo);
+  it.each(MODULES_PURE)("%s matters with empty environment", { timeout: 60_000 }, (module) => {
+    const r = mattersWithEnvironmentLimpo(module);
     expect(
       r.ok,
-      `${modulo} não pôde ser importado sem variáveis de ambiente — ` +
+      `${module} não pôde ser importado sem variáveis de ambiente — ` +
         `algum import do TOPO puxa @/lib/env. Mova-o para dentro da função que o usa ` +
         `(import tardio). Saída: ${r.erro}`,
     ).toBe(true);
   });
 });
 
-describe("o vigiado não regride pelo caminho estático", () => {
-  it("timeline-query não tem import de topo que valide env", () => {
-    const src = readFileSync(join(RAIZ, "lib/leads/timeline-query.ts"), "utf8");
-    const topo = src.slice(0, src.indexOf("\nexport "));
+describe("the monitored person does not regress along the static path", () => {
+  it("timeline-query does not have top import that validates env", () => {
+    const src = readFileSync(join(ROOT, "lib/leads/timeline-query.ts"), "utf8");
+    const top = src.slice(0, src.indexOf("\nexport "));
     const proibidos = ["@/lib/supabase/admin", "@/lib/audit", "@/lib/env"];
     const achados = proibidos.filter((m) =>
-      new RegExp(`^import\\s+(?!type\\b)[^;]*from\\s+["']${m}["']`, "m").test(topo),
+      new RegExp(`^import\\s+(?!type\\b)[^;]*from\\s+["']${m}["']`, "m").test(top),
     );
     expect(
       achados,
@@ -78,21 +78,21 @@ describe("o vigiado não regride pelo caminho estático", () => {
   });
 });
 
-describe("a lista de vigiados não mente", () => {
-  it("todo módulo vigiado existe no disco", () => {
-    // Um caminho com typo viraria "0 módulos vigiados" e o `it.each` passaria
-    // sem rodar nada — o verde vazio que a §7.292 proíbe.
-    const faltando = MODULOS_PUROS.filter((m) => {
+describe("the watchlist doesn't lie", () => {
+  it("every watched module exists on disk", () => {
+
+
+    const missing = MODULES_PURE.filter((m) => {
       const rel = m.replace("@/", "") + ".ts";
-      const dir = join(RAIZ, rel.slice(0, rel.lastIndexOf("/")));
-      const arquivo = rel.slice(rel.lastIndexOf("/") + 1);
+      const dir = join(ROOT, rel.slice(0, rel.lastIndexOf("/")));
+      const file = rel.slice(rel.lastIndexOf("/") + 1);
       try {
-        return !readdirSync(dir).includes(arquivo);
+        return !readdirSync(dir).includes(file);
       } catch {
         return true;
       }
     });
-    expect(faltando, `módulo vigiado não existe: ${faltando.join(", ")}`).toEqual([]);
-    expect(MODULOS_PUROS.length).toBeGreaterThan(0);
+    expect(missing, `módulo vigiado não existe: ${missing.join(", ")}`).toEqual([]);
+    expect(MODULES_PURE.length).toBeGreaterThan(0);
   });
 });

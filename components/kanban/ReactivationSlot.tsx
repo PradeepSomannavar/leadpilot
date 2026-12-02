@@ -7,20 +7,17 @@ import { useDecidirReativacao } from "@/hooks/kanban/useReativacao";
 
 interface ReactivationSlotProps {
   leadId: string;
-  /** A identidade da proposta na tela — a trava do servidor compara com ela. */
   proposalId: string;
   pipelineId: string;
-  /** Quando o prazo acaba. O card diz quanto falta, não a data. */
   expiresAt: string;
 }
 
-/** "em 3h", "em 2 dias" — quanto RESTA, que é o que decide se a pessoa age agora. */
-function quantoFalta(
+function amountMissing(
   iso: string,
-  t: (texto: string) => string,
-  agora = Date.now(),
+  t: (text: string) => string,
+  nowLocal = Date.now(),
 ): string {
-  const ms = new Date(iso).getTime() - agora;
+  const ms = new Date(iso).getTime() - nowLocal;
   if (ms <= 0) return t("due soon");
   const h = ms / 3_600_000;
   if (h < 1) return `${Math.max(1, Math.round(ms / 60_000))}min`;
@@ -28,7 +25,6 @@ function quantoFalta(
   return `${Math.round(h / 24)}d`;
 }
 
-/** A faixa ③ quando o negócio esfriou e o sistema propôs retomar. */
 export function ReactivationSlot({
   leadId,
   proposalId,
@@ -36,15 +32,14 @@ export function ReactivationSlot({
   expiresAt,
 }: ReactivationSlotProps) {
   const t = useT();
-  const decidir = useDecidirReativacao(pipelineId);
+  const decideLocal = useDecidirReativacao(pipelineId);
 
   const decide = (e: MouseEvent<HTMLButtonElement>, decision: "accept" | "dismiss") => {
-    // O card inteiro seleciona ao clique; decidir não é selecionar.
     e.stopPropagation();
-    decidir.mutate({ leadId, decision, proposalId });
+    decideLocal.mutate({ leadId, decision, proposalId });
   };
 
-  const resta = quantoFalta(expiresAt, t);
+  const remaining = amountMissing(expiresAt, t);
 
   return (
     <>
@@ -53,14 +48,14 @@ export function ReactivationSlot({
         title={t("This deal stopped responding")}
       >
         {t("Resume contact?")}{" "}
-        <span className="text-text-muted" title={`${t("The suggestion expires in")} ${resta}`}>
-          · {resta}
+        <span className="text-text-muted" title={`${t("The suggestion expires in")} ${remaining}`}>
+          · {remaining}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1">
         <button
           type="button"
-          disabled={decidir.isPending}
+          disabled={decideLocal.isPending}
           onClick={(e) => decide(e, "accept")}
           aria-label={t("Resume contact with this deal")}
           className={cn(
@@ -73,10 +68,8 @@ export function ReactivationSlot({
         </button>
         <button
           type="button"
-          disabled={decidir.isPending}
+          disabled={decideLocal.isPending}
           onClick={(e) => decide(e, "dismiss")}
-          // "Encerrar" e não "Ignorar": ignorar não é decisão, e a recusa AQUI é
-          // decisão registrada — o que distingue negócio encerrado com critério …
           aria-label={t("Close: don't resume this deal")}
           className={cn(
             "rounded-md px-1.5 py-0.5 text-[11px] transition-colors",

@@ -10,13 +10,13 @@ const SETTINGS = {
     { label: "Possível fraude", categoria: "Risk" },
     { label: "Sem perfil", categoria: "Mérito" },
   ],
-  // "Mérito" foi escondida da lista, mas o motivo continua sendo dela.
+
   lost_reason_categories: ["Client", "Risk"],
 };
 
-const contexto = { categoriaDo: (motivo: string) => categoriaDoMotivo(motivo, SETTINGS) };
+const context = { categoriaDo: (reason: string) => categoriaDoMotivo(reason, SETTINGS) };
 
-const perda = (id: string, lost_reason: string | null) =>
+const loss = (id: string, lost_reason: string | null) =>
   ({
     id,
     status: "lost",
@@ -30,52 +30,52 @@ const perda = (id: string, lost_reason: string | null) =>
   }) as unknown as Lead;
 
 const leads = [
-  perda("sem-motivo", null),
-  perda("fornecedor", "É fornecedor"),
-  perda("fraude", "Possível fraude"),
-  perda("perfil", "Sem perfil"),
+  loss("sem-motivo", null),
+  loss("fornecedor", "É fornecedor"),
+  loss("fraude", "Possível fraude"),
+  loss("perfil", "Sem perfil"),
 ];
 
-const filtrar = (lostCategory: string) =>
-  applyFilters(leads, { lostCategory } as Parameters<typeof applyFilters>[1], contexto).map(
+const filter = (lostCategory: string) =>
+  applyFilters(leads, { lostCategory } as Parameters<typeof applyFilters>[1], context).map(
     (l) => l.id,
   );
 
-describe("filtro por categoria de perda (#4437)", () => {
-  it("categoria do funil acha os motivos dela", () => {
-    expect(filtrar("Risk")).toEqual(["fraude"]);
+describe("loss category filter (#4437)", () => {
+  it("pipeline category finds its reasons", () => {
+    expect(filter("Risk")).toEqual(["fraude"]);
   });
 
-  it("categoria ESCONDIDA continua achando quem já é dela", () => {
-    // "Mérito" saiu de `lost_reason_categories`, mas o motivo segue "Mérito":
-    // esconder não pode cegar o recorte de quem já estava no balde.
-    expect(filtrar("Mérito")).toEqual(["perfil"]);
+  it("HIDDEN category still finds existing members", () => {
+
+
+    expect(filter("Mérito")).toEqual(["perfil"]);
   });
 
-  it("«Sem categoria» acha exatamente os motivos sem categoria — e nada mais", () => {
-    // Card sem motivo nenhum NÃO é "sem categoria": ele não tem perda
-    // registrada, e misturar os dois faria o balde mentir no relatório.
-    expect(filtrar(SEM_CATEGORIA)).toEqual(["fornecedor"]);
+  it("«Sem categoria» finds exactly uncategorized reasons and nothing else", () => {
+
+
+    expect(filter(SEM_CATEGORIA)).toEqual(["fornecedor"]);
   });
 
-  it("categoria que ninguém usa devolve vazio, sem cair no balde dos sem categoria", () => {
-    expect(filtrar("Client")).toEqual([]);
-    expect(filtrar("Concorrência")).toEqual([]);
+  it("unused category returns empty without falling into uncategorized bucket", () => {
+    expect(filter("Client")).toEqual([]);
+    expect(filter("Concorrência")).toEqual([]);
   });
 
-  it("motivo só com espaços é «sem motivo», não «sem categoria» — e o balde não o inventa", () => {
+  it("whitespace-only reason is absent, not uncategorized: bucket does not invent it", () => {
     expect(
       applyFilters(
-        [perda("vazio", "   ")],
+        [loss("vazio", "   ")],
         { lostCategory: SEM_CATEGORIA } as Parameters<typeof applyFilters>[1],
-        contexto,
+        context,
       ).map((l) => l.id),
     ).toEqual([]);
   });
 
-  it("sem contexto ninguém casa por categoria de NEGÓCIO — e o balde vazio continua honesto", () => {
-    // Sem a configuração do funil não há categoria nenhuma; o sentinela então
-    // pega todo motivo existente (menos o negócio SEM motivo, que é outro caso).
+  it("without context nobody matches by DEAL category; empty bucket remains honest", () => {
+
+
     expect(
       applyFilters(leads, { lostCategory: "Risk" } as Parameters<typeof applyFilters>[1]).length,
     ).toBe(0);

@@ -13,7 +13,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 const ID = "12345678-1234-4234-8234-123456789012";
 const rpc = vi.fn();
-const chamar = (id = ID) =>
+const call = (id = ID) =>
   POST(new Request("https://example.test", { method: "POST" }), {
     params: Promise.resolve({ id }),
   });
@@ -30,9 +30,9 @@ beforeEach(() => {
   rpc.mockResolvedValue({ data: true, error: null });
 });
 
-describe("retry do LeadSubmitted por clique", () => {
-  it("usa somente o tenant autenticado e audita o pedido", async () => {
-    expect((await chamar()).status).toBe(200);
+describe("LeadSubmitted retry per click", () => {
+  it("uses only the authenticated tenant and audits the request", async () => {
+    expect((await call()).status).toBe(200);
     expect(requireRole).toHaveBeenCalledWith("admin", expect.anything());
     expect(rpc).toHaveBeenCalledWith("fn_solicitar_reenvio_meta_ctwa_click", {
       p_org: "org-da-sessao",
@@ -40,25 +40,25 @@ describe("retry do LeadSubmitted por clique", () => {
     });
     expect(audit).toHaveBeenCalledOnce();
   });
-  it("recusa ID invalido antes de acessar banco", async () => {
-    expect((await chamar("forjado")).status).toBe(400);
+  it("refuses invalid ID before accessing bank", async () => {
+    expect((await call("forjado")).status).toBe(400);
     expect(rpc).not.toHaveBeenCalled();
   });
-  it("nao audita uma tentativa sem efeito", async () => {
+  it("do not audit an unsuccessful attempt", async () => {
     rpc.mockResolvedValue({ data: false, error: null });
-    expect((await chamar()).status).toBe(200);
+    expect((await call()).status).toBe(200);
     expect(audit).not.toHaveBeenCalled();
   });
-  it("suporte somente leitura e papel insuficiente nao alcançam a RPC", async () => {
+  it("Read-only support and insufficient paper do not reach RPC", async () => {
     vi.mocked(requireSupportWrite).mockResolvedValueOnce(
       fail("forbidden_role", "Sem permissão", 403),
     );
-    expect((await chamar()).status).toBe(403);
+    expect((await call()).status).toBe(403);
     vi.mocked(requireRole).mockResolvedValueOnce({
       ok: false,
       response: fail("forbidden_role", "Sem permissão", 403),
     });
-    expect((await chamar()).status).toBe(403);
+    expect((await call()).status).toBe(403);
     expect(rpc).not.toHaveBeenCalled();
   });
 });

@@ -16,29 +16,25 @@ import { type Idioma } from "@/lib/i18n/idiomas";
 import { IDIOMAS_VISIVEIS, idiomaVisivelPorCodigo } from "@/lib/i18n/registro";
 import { Check } from "@/lib/ui/icons";
 
-/** Trocar de idioma no TOPO, em dois cliques, de qualquer tela. */
 
 export function SeletorDeIdioma() {
   const t = useT();
-  const idioma = useIdioma();
-  const emVigor = idiomaVisivelPorCodigo(idioma);
-  const aplicar = useAplicarIdioma();
-  const [salvando, startTransition] = useTransition();
+  const language = useIdioma();
+  const inEffect = idiomaVisivelPorCodigo(language);
+  const apply = useAplicarIdioma();
+  const [saving, startTransition] = useTransition();
 
-  const escolher = (novo: Idioma) => {
-    if (novo === idioma) return;
-    const anterior = idioma;
-    // Pinta primeiro: quem clica quer ver o efeito no clique, não depois do
-    // round-trip. Se o servidor recusar, voltamos ao anterior e dizemos.
-    aplicar(novo);
+  const choose = (newLocal: Idioma) => {
+    if (newLocal === language) return;
+    const previous = language;
+    apply(newLocal);
     startTransition(async () => {
-      const r = await trocarIdioma(novo);
+      const r = await trocarIdioma(newLocal);
       if (!r.ok) {
-        aplicar(anterior);
+        apply(previous);
         toast.error(t("Couldn't change the language. Try again."));
         return;
       }
-      // ⚠️ RECARGA INTEIRA, e não `router.refresh()` — os dois foram MEDIDOS.
       window.location.reload();
     });
   };
@@ -49,29 +45,29 @@ export function SeletorDeIdioma() {
         <Button
           variant="ghost"
           size="icon"
-          disabled={salvando}
-          aria-label={`${t("Language")}: ${emVigor.rotuloCurto} — ${emVigor.nomeNativo}`}
+          disabled={saving}
+          aria-label={`${t("Language")}: ${inEffect.rotuloCurto} — ${inEffect.nomeNativo}`}
           data-testid="seletor-de-idioma"
         >
           <span className="text-xs font-semibold tabular-nums">
-            {emVigor.rotuloCurto}
+            {inEffect.rotuloCurto}
           </span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[180px]">
-        {IDIOMAS_VISIVEIS.map(({ codigo, nomeNativo }) => (
+        {IDIOMAS_VISIVEIS.map(({ codigo: code, nomeNativo: nameNative }) => (
           <DropdownMenuItem
-            key={codigo}
-            onClick={() => escolher(codigo)}
-            data-testid={`idioma-${codigo}`}
-            aria-current={codigo === idioma}
+            key={code}
+            onClick={() => choose(code)}
+            data-testid={`idioma-${code}`}
+            aria-current={code === language}
           >
             <Check
               size={16}
-              className={`mr-2 ${codigo === idioma ? "" : "invisible"}`}
+              className={`mr-2 ${code === language ? "" : "invisible"}`}
               aria-hidden
             />
-            {nomeNativo}
+            {nameNative}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

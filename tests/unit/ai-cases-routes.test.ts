@@ -32,26 +32,26 @@ const USER_ID = "11111111-1111-4111-8111-111111111111";
 const CASE_ID = "33333333-3333-4333-8333-333333333333";
 const CONV_ID = "44444444-4444-4444-8444-444444444444";
 const CONTACT_ID = "55555555-5555-4555-8555-555555555555";
-/** A conversa de outro atendente — existe na org e a RLS não a mostra a quem pede. */
+
 const CONV_ALHEIA = "66666666-6666-4666-8666-666666666666";
 
-function sessaoComVisibilidade(opts: { casos?: string[]; visiveis: string[] }) {
-  const linhasPorTabela = (tabela: string) =>
-    tabela === "conversations"
+function sessionWithVisibility(opts: { casos?: string[]; visiveis: string[] }) {
+  const rowsByTable = (tableLocal: string) =>
+    tableLocal === "conversations"
       ? opts.visiveis.map((id) => ({ id }))
       : (opts.casos ?? opts.visiveis).map((conversation_id) => ({ conversation_id }));
 
-  function cadeia(linhas: unknown[]) {
+  function chainLocal(rowsLocal: unknown[]) {
     const c: Record<string, unknown> = {};
     for (const metodo of ["select", "eq", "in", "order", "limit"]) c[metodo] = () => c;
-    c.then = (aceita: (v: unknown) => unknown) =>
-      Promise.resolve({ data: linhas, error: null }).then(aceita);
+    c.then = (accept: (v: unknown) => unknown) =>
+      Promise.resolve({ data: rowsLocal, error: null }).then(accept);
     return c;
   }
 
-  const cliente = { from: (tabela: string) => cadeia(linhasPorTabela(tabela)) };
-  vi.mocked(createClient).mockResolvedValue(cliente as unknown as Awaited<ReturnType<typeof createClient>>);
-  return cliente;
+  const customer = { from: (tableLocal: string) => chainLocal(rowsByTable(tableLocal)) };
+  vi.mocked(createClient).mockResolvedValue(customer as unknown as Awaited<ReturnType<typeof createClient>>);
+  return customer;
 }
 
 const CASE_BOUNDARY = {
@@ -93,10 +93,10 @@ describe("GET /api/v1/ai/cases", () => {
       eqCalls: [],
       inCalls: [],
     };
-    const linhas = () =>
-      rows.filter((linha) =>
+    const rowsLocal = () =>
+      rows.filter((rowLocal) =>
         calls.inCalls.every(
-          ([col, vals]) => !(col in linha) || (vals as unknown[]).includes(linha[col]),
+          ([col, vals]) => !(col in rowLocal) || (vals as unknown[]).includes(rowLocal[col]),
         ),
       );
     const chain = {
@@ -111,12 +111,12 @@ describe("GET /api/v1/ai/cases", () => {
       },
       order: () => chain,
       then: (onF: (v: unknown) => unknown) =>
-        Promise.resolve({ data: linhas(), error: null }).then(onF),
+        Promise.resolve({ data: rowsLocal(), error: null }).then(onF),
     };
     return { from: () => chain, __calls: calls };
   }
 
-  it("viewer é barrado (403 forbidden_role), sem chegar a consultar o banco", async () => {
+  it("viewer is blocked (403 forbidden_role), without consulting the bank", async () => {
     session("viewer");
     const admin = makeAdminStub([]);
     vi.mocked(createAdminClient).mockReturnValue(
@@ -129,9 +129,9 @@ describe("GET /api/v1/ai/cases", () => {
     expect(body.error.code).toBe("forbidden_role");
   });
 
-  it("status=open filtra por organization_id + status abertos", async () => {
+  it("status=open filters by organization_id + open statuses", async () => {
     session("agent");
-    sessaoComVisibilidade({ visiveis: [CONV_ID] });
+    sessionWithVisibility({ visiveis: [CONV_ID] });
     const rows = [
       {
         id: CASE_ID,
@@ -167,7 +167,7 @@ describe("GET /api/v1/ai/cases", () => {
     ).toBe(true);
   });
 
-  const casoNaConversa = (id: string, conversationId: string, nome: string) => ({
+  const caseInConversation = (id: string, conversationId: string, name: string) => ({
     id,
     title: "Desconto especial",
     summary: "Cliente quer 20%",
@@ -175,16 +175,16 @@ describe("GET /api/v1/ai/cases", () => {
     status: "awaiting_human",
     opened_at: "2026-07-23T10:00:00Z",
     conversation_id: conversationId,
-    conversations: { contacts: { name: nome, phone_number: "+55119" } },
+    conversations: { contacts: { name: name, phone_number: "+55119" } },
   });
 
-  it("o caso cuja conversa a RLS esconde não entra na lista", async () => {
+  it("the case whose conversation RLS hides does not make the list", async () => {
     session("agent");
-    // A org tem DOIS casos; a sessão só enxerga a conversa de um deles.
-    sessaoComVisibilidade({ casos: [CONV_ID, CONV_ALHEIA], visiveis: [CONV_ID] });
+
+    sessionWithVisibility({ casos: [CONV_ID, CONV_ALHEIA], visiveis: [CONV_ID] });
     const admin = makeAdminStub([
-      casoNaConversa(CASE_ID, CONV_ID, "Fulano"),
-      casoNaConversa("77777777-7777-4777-8777-777777777777", CONV_ALHEIA, "Beltrano"),
+      caseInConversation(CASE_ID, CONV_ID, "Fulano"),
+      caseInConversation("77777777-7777-4777-8777-777777777777", CONV_ALHEIA, "Beltrano"),
     ]);
     vi.mocked(createAdminClient).mockReturnValue(
       admin as unknown as ReturnType<typeof createAdminClient>,
@@ -204,10 +204,10 @@ describe("GET /api/v1/ai/cases", () => {
     expect(body.data.cases.map((c) => c.contact_name)).not.toContain("Beltrano");
   });
 
-  it("o conjunto vem do cliente de SESSÃO e é repassado à consulta privilegiada", async () => {
+  it("the set comes from the SESSION client and is passed on to the privileged query", async () => {
     session("agent");
-    sessaoComVisibilidade({ casos: [CONV_ID, CONV_ALHEIA], visiveis: [CONV_ID] });
-    const admin = makeAdminStub([casoNaConversa(CASE_ID, CONV_ID, "Fulano")]);
+    sessionWithVisibility({ casos: [CONV_ID, CONV_ALHEIA], visiveis: [CONV_ID] });
+    const admin = makeAdminStub([caseInConversation(CASE_ID, CONV_ID, "Fulano")]);
     vi.mocked(createAdminClient).mockReturnValue(
       admin as unknown as ReturnType<typeof createAdminClient>,
     );
@@ -225,7 +225,7 @@ describe("GET /api/v1/ai/cases/:id", () => {
     const eqCalls: Array<[string, unknown]> = [];
     function chainFor(table: string) {
       const ins: Array<[string, unknown[]]> = [];
-      const linha = () =>
+      const rowLocal = () =>
         caseRow &&
         ins.every(([col, vals]) => !(col in caseRow) || vals.includes(caseRow[col]))
           ? caseRow
@@ -240,7 +240,7 @@ describe("GET /api/v1/ai/cases/:id", () => {
           ins.push([col, vals]);
           return chain;
         },
-        maybeSingle: () => Promise.resolve({ data: linha(), error: null }),
+        maybeSingle: () => Promise.resolve({ data: rowLocal(), error: null }),
         order: () => Promise.resolve({ data: events, error: null }),
       };
       return chain;
@@ -248,9 +248,9 @@ describe("GET /api/v1/ai/cases/:id", () => {
     return { from: (table: string) => chainFor(table), __eqCalls: eqCalls };
   }
 
-  it("devolve o caso + timeline, org-scoped pelo authz", async () => {
+  it("returns case + timeline, org-scoped by authz", async () => {
     session("agent");
-    sessaoComVisibilidade({ visiveis: [CONV_ID] });
+    sessionWithVisibility({ visiveis: [CONV_ID] });
     const admin = makeDetailStub(
       {
         id: CASE_ID,
@@ -293,15 +293,15 @@ describe("GET /api/v1/ai/cases/:id", () => {
     expect(body.data.contact_name).toBe("Maria");
     expect(body.data.events).toHaveLength(1);
     expect(body.data.events[0]?.kind).toBe("opened");
-    // As DUAS tabelas são filtradas pela org do authz — timeline de outra org
-    // nunca vaza junto do caso.
+
+
     expect(admin.__eqCalls).toContainEqual(["agent_cases.organization_id", ORG_ID]);
     expect(admin.__eqCalls).toContainEqual(["agent_case_events.organization_id", ORG_ID]);
   });
 
-  it("caso de outra org → 404 not_found", async () => {
+  it("case of another org → 404 not_found", async () => {
     session("agent");
-    sessaoComVisibilidade({ visiveis: [CONV_ID] });
+    sessionWithVisibility({ visiveis: [CONV_ID] });
     const admin = makeDetailStub(null, []);
     vi.mocked(createAdminClient).mockReturnValue(
       admin as unknown as ReturnType<typeof createAdminClient>,
@@ -317,10 +317,10 @@ describe("GET /api/v1/ai/cases/:id", () => {
     expect(body.error.code).toBe("not_found");
   });
 
-  it("caso que EXISTE mas cuja conversa a RLS esconde → o MESMO 404, sem dizer que existe", async () => {
+  it("case that EXISTS but whose conversation RLS hides → the SAME 404, without saying that it exists", async () => {
     session("agent");
-    // O caso está na org e a conversa dele não é visível para esta sessão.
-    sessaoComVisibilidade({ casos: [CONV_ALHEIA], visiveis: [] });
+
+    sessionWithVisibility({ casos: [CONV_ALHEIA], visiveis: [] });
     const admin = makeDetailStub(
       {
         id: CASE_ID,
@@ -345,13 +345,13 @@ describe("GET /api/v1/ai/cases/:id", () => {
       params: Promise.resolve({ id: CASE_ID }),
     });
 
-    // 404 e não 403: um 403 confirmaria a existência do caso — e o corpo não
-    // pode trazer nada do contato.
+
+
     expect(res.status).toBe(404);
-    const corpo = await res.text();
-    expect(corpo).toContain("not_found");
-    expect(corpo).not.toContain("Maria");
-    expect(corpo).not.toContain("+5511");
+    const bodyLocal = await res.text();
+    expect(bodyLocal).toContain("not_found");
+    expect(bodyLocal).not.toContain("Maria");
+    expect(bodyLocal).not.toContain("+5511");
   });
 });
 
@@ -420,8 +420,8 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
     const resBody = (await res.json()) as { data: { status: string } };
     expect(resBody.data.status).toBe("awaiting_lead");
 
-    // Transição e enqueue recebem o MESMO client da transação — é o que garante
-    // que os dois efeitos entrem no mesmo commit.
+
+
     expect(vi.mocked(markAwaitingLead)).toHaveBeenCalledWith(
       pool.__client,
       ORG_ID,
@@ -448,7 +448,7 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
     ).toBe(true);
   });
 
-  it("escalate: chama escalateCase + performHumanHandoff com ids resolvidos do caso", async () => {
+  it("escalate: calls escalateCase + performHumanHandoff with resolved case ids", async () => {
     session("agent");
     const pool = makePoolStub(caseRowFixture());
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
@@ -484,11 +484,11 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
     expect(opts?.passagem?.origem).toBe("caso_escalado");
     expect(opts?.passagem?.motivoCodigo).toBe("caso_escalado");
     expect(opts?.passagem?.casoId).toBe(CASE_ID);
-    const corpo = opts?.passagem?.briefing.body ?? "";
-    expect(corpo, "o caso sumiu do briefing").toContain("Desconto especial");
-    expect(corpo, "o bloqueio sumiu do briefing").toContain("Alçada");
+    const bodyLocal = opts?.passagem?.briefing.body ?? "";
+    expect(bodyLocal, "o caso sumiu do briefing").toContain("Desconto especial");
+    expect(bodyLocal, "o bloqueio sumiu do briefing").toContain("Alçada");
     expect(
-      corpo,
+      bodyLocal,
       "o texto que a PESSOA escreveu ao escalar não chegou a quem vai assumir",
     ).toContain("Fora do playbook, precisa de humano");
     const handoffOrder = vi.mocked(performHumanHandoff).mock.invocationCallOrder[0] ?? 0;
@@ -496,7 +496,7 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
     expect(handoffOrder).toBeLessThan(escalateOrder);
   });
 
-  it("escalate de caso antigo registra resposta e aviso, sem handoff no atendimento novo", async () => {
+  it("old case escalation records response and warning, without handoff in new service", async () => {
     session("agent");
     const pool = makePoolStub(
       caseRowFixture({
@@ -506,20 +506,20 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
     const { POST } = await import("@/app/api/v1/ai/cases/[id]/reply/route");
     const { performHumanHandoff } = await import("@/lib/agent-engine/agent/human-handoff");
-    const { resolveCaseFromHuman } = await import("@/lib/agent-engine/agent/human-cases");
+    const { resolveCaseFromHuman: resolvesCaseFromHuman } = await import("@/lib/agent-engine/agent/human-cases");
     const response = await POST(replyReq({ action: "escalate", body: "Resposta humana antiga" }), {
       params: Promise.resolve({ id: CASE_ID }),
     });
     expect(response.status).toBe(200);
     expect((await response.json()).data.delivery).toBe("service_stale");
     expect(performHumanHandoff).not.toHaveBeenCalled();
-    expect(resolveCaseFromHuman).toHaveBeenCalled();
+    expect(resolvesCaseFromHuman).toHaveBeenCalled();
     expect(
       pool.__client.query.mock.calls.some(([sql]) => sql.includes("insert into agent_inbox_items")),
     ).toBe(true);
     expect(txCommands(pool.__client)).toContain("commit");
   });
-  it("aviso de caso stale falha: rollback preserva retry e audit só ocorre após commit", async () => {
+  it("stale failure warning: rollback preserves retry and audit only occurs after commit", async () => {
     session("agent");
     const pool = makePoolStub(
       caseRowFixture({
@@ -549,7 +549,7 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
     expect(txCommands(pool.__client)).toContain("commit");
     expect(audit).toHaveBeenCalledOnce();
   });
-  it("need_lead_info: enqueue falhando dá rollback — o caso NÃO sai de awaiting_human", async () => {
+  it("need_lead_info: enqueue failing rolls back — case does NOT exit awaiting_human", async () => {
     session("agent");
     const pool = makePoolStub(caseRowFixture());
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
@@ -563,20 +563,20 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
       }),
     ).rejects.toThrow("job_queue indisponível");
 
-    // Sem o rollback, a transição ficaria commitada sem job: o lead nunca seria
-    // avisado e a rota passaria a responder 409 para sempre.
+
+
     expect(txCommands(pool.__client)).toEqual(["begin", "rollback"]);
     expect(pool.__client.release).toHaveBeenCalled();
   });
 
-  it("corrida perdida (transição não casou) → 409 e nada é enfileirado", async () => {
+  it("lost race (transition not matched) → 409 and nothing is queued", async () => {
     session("agent");
     const pool = makePoolStub(caseRowFixture());
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
-    const { resolveCaseFromHuman } = await import("@/lib/agent-engine/agent/human-cases");
+    const { resolveCaseFromHuman: resolvesCaseFromHuman } = await import("@/lib/agent-engine/agent/human-cases");
     const { enqueueJob } = await import("@/lib/agent-engine/queue/queue");
-    // Outro atendente respondeu entre a leitura e o update.
-    vi.mocked(resolveCaseFromHuman).mockResolvedValueOnce(false);
+
+    vi.mocked(resolvesCaseFromHuman).mockResolvedValueOnce(false);
 
     const { POST } = await import("@/app/api/v1/ai/cases/[id]/reply/route");
     const res = await POST(replyReq({ action: "resolved", body: "Liberei o acesso" }), {
@@ -590,11 +590,11 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
     expect(txCommands(pool.__client)).toEqual(["begin", "rollback"]);
   });
 
-  it("caso terminal (resolved) → 409 invalid_state, sem transição/enqueue/handoff", async () => {
+  it("terminal case (resolved) → 409 invalid_state, no transition/enqueue/handoff", async () => {
     session("agent");
     const pool = makePoolStub(caseRowFixture({ status: "resolved" }));
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
-    const { resolveCaseFromHuman } = await import("@/lib/agent-engine/agent/human-cases");
+    const { resolveCaseFromHuman: resolvesCaseFromHuman } = await import("@/lib/agent-engine/agent/human-cases");
     const { enqueueJob } = await import("@/lib/agent-engine/queue/queue");
 
     const { POST } = await import("@/app/api/v1/ai/cases/[id]/reply/route");
@@ -605,11 +605,11 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string } };
     expect(body.error.code).toBe("invalid_state");
-    expect(vi.mocked(resolveCaseFromHuman)).not.toHaveBeenCalled();
+    expect(vi.mocked(resolvesCaseFromHuman)).not.toHaveBeenCalled();
     expect(vi.mocked(enqueueJob)).not.toHaveBeenCalled();
   });
 
-  it("caso de outra org → 404 (org resolvida via authz, nunca do body/path)", async () => {
+  it("case of another org → 404 (org resolved via authz, never from body/path)", async () => {
     session("agent");
     const pool = makePoolStub(undefined);
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
@@ -622,12 +622,12 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
     expect(res.status).toBe(404);
     const body = (await res.json()) as { error: { code: string } };
     expect(body.error.code).toBe("not_found");
-    // Prova que a query foi org-scoped pelo org do authz (ORG_ID), não OTHER_ORG_ID.
+
     expect(pool.query).toHaveBeenCalledWith(expect.any(String), [ORG_ID, CASE_ID]);
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/impersonate/support")>()),
   requireSupportWrite: vi.fn(async () => null),

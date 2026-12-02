@@ -6,59 +6,59 @@ import { createAutomationRuleSchema } from "@/lib/schemas/webhooks";
 import { traduzir } from "@/lib/i18n/dicionario";
 import "@/lib/automation/actions/assign-owner";
 
-const RESPONSAVEL = "11111111-1111-4111-8111-111111111111";
-const CARTEIRA = "22222222-2222-4222-8222-222222222222";
+const ASSIGNEE = "11111111-1111-4111-8111-111111111111";
+const PORTFOLIO = "22222222-2222-4222-8222-222222222222";
 const FALLBACK = "33333333-3333-4333-8333-333333333333";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
 
-const DESTINOS = ["responsavel_do_negocio", "dono_da_carteira"] as const;
+const DESTINATIONS = ["responsavel_do_negocio", "dono_da_carteira"] as const;
 
-const DESTINO_COM_FIXO = {
+const DESTINATION_WITH_FIXED = {
   modo: "destino",
-  destinos: [...DESTINOS],
+  destinos: [...DESTINATIONS],
   fallback: { modo: "fixo", user_id: FALLBACK },
 };
 
-interface EstadoDoBanco {
-  /** Quem é membro ativo; quem não está no mapa é recusado (`user_not_in_org`). */
+interface DatabaseState {
+
   membros?: Record<string, { user_id: string; role: string } | null>;
-  /** O que `fn_automation_rodizio_atribuir` devolve. */
+
   rodizio?: { user_id: string; posicao: number } | { motivo: string };
   movidas?: number;
   erroDaConsultaDeMembro?: string;
 }
 
-function membrosPadrao(): Record<string, { user_id: string; role: string }> {
+function defaultMembers(): Record<string, { user_id: string; role: string }> {
   return {
-    [RESPONSAVEL]: { user_id: RESPONSAVEL, role: "agent" },
-    [CARTEIRA]: { user_id: CARTEIRA, role: "agent" },
+    [ASSIGNEE]: { user_id: ASSIGNEE, role: "agent" },
+    [PORTFOLIO]: { user_id: PORTFOLIO, role: "agent" },
     [FALLBACK]: { user_id: FALLBACK, role: "agent" },
   };
 }
 
-function bancoFalso(estado: EstadoDoBanco = {}) {
-  const membros = estado.membros ?? membrosPadrao();
+function databaseFake(state: DatabaseState = {}) {
+  const members = state.membros ?? defaultMembers();
   const rpcs: Array<{ nome: string; args: Record<string, unknown> }> = [];
-  const atualizacoes: Array<{ tabela: string; valores: Record<string, unknown> }> = [];
-  const consultasDeMembro: string[] = [];
+  const updates: Array<{ tabela: string; valores: Record<string, unknown> }> = [];
+  const queriesOfMember: string[] = [];
 
   const admin = {
-    rpc: vi.fn(async (nome: string, args: Record<string, unknown>) => {
-      rpcs.push({ nome, args });
-      if (nome === "fn_definir_carteira_do_cliente") return { data: args.p_dono, error: null };
-      if (nome === "fn_passar_conversas_do_contato") return { data: estado.movidas ?? 0, error: null };
-      if (nome === "fn_automation_rodizio_atribuir") {
-        return { data: estado.rodizio ?? { user_id: FALLBACK, posicao: 1 }, error: null };
+    rpc: vi.fn(async (name: string, args: Record<string, unknown>) => {
+      rpcs.push({ nome: name, args });
+      if (name === "fn_definir_carteira_do_cliente") return { data: args.p_dono, error: null };
+      if (name === "fn_passar_conversas_do_contato") return { data: state.movidas ?? 0, error: null };
+      if (name === "fn_automation_rodizio_atribuir") {
+        return { data: state.rodizio ?? { user_id: FALLBACK, posicao: 1 }, error: null };
       }
       return { data: null, error: null };
     }),
-    from: vi.fn((tabela: string) => {
-      if (tabela === "crm_leads") {
+    from: vi.fn((table: string) => {
+      if (table === "crm_leads") {
         return {
-          update: (valores: Record<string, unknown>) => ({
+          update: (values: Record<string, unknown>) => ({
             eq: () => ({
               eq: async () => {
-                atualizacoes.push({ tabela, valores });
+                updates.push({ tabela: table, valores: values });
                 return { error: null };
               },
             }),
@@ -66,24 +66,24 @@ function bancoFalso(estado: EstadoDoBanco = {}) {
           select: () => ({
             eq: () => ({
               eq: () => ({
-                maybeSingle: async () => ({ data: { contact_id: CONTATO }, error: null }),
+                maybeSingle: async () => ({ data: { contact_id: CONTACT }, error: null }),
               }),
             }),
           }),
         };
       }
-      if (tabela === "user_organizations") {
+      if (table === "user_organizations") {
         return {
           select: () => ({
             eq: () => ({
-              eq: (_coluna: string, valor: string) => {
-                consultasDeMembro.push(valor);
+              eq: (_column: string, value: string) => {
+                queriesOfMember.push(value);
                 return {
                   is: () => ({
                     maybeSingle: async () =>
-                      estado.erroDaConsultaDeMembro
-                        ? { data: null, error: { message: estado.erroDaConsultaDeMembro } }
-                        : { data: membros[valor] ?? null, error: null },
+                      state.erroDaConsultaDeMembro
+                        ? { data: null, error: { message: state.erroDaConsultaDeMembro } }
+                        : { data: members[value] ?? null, error: null },
                   }),
                 };
               },
@@ -91,7 +91,7 @@ function bancoFalso(estado: EstadoDoBanco = {}) {
           }),
         };
       }
-      throw new Error(`a ação não deveria consultar ${tabela}`);
+      throw new Error(`a ação não deveria consultar ${table}`);
     }),
     auth: {
       admin: {
@@ -102,13 +102,13 @@ function bancoFalso(estado: EstadoDoBanco = {}) {
     },
   };
 
-  return { admin, rpcs, atualizacoes, consultasDeMembro };
+  return { admin, rpcs, atualizacoes: updates, consultasDeMembro: queriesOfMember };
 }
 
 function ctx(
-  admin: ReturnType<typeof bancoFalso>["admin"],
-  negocio: { id: string; owner_user_id: string | null; owner_kind?: string | null; contact_id?: string | null },
-  contato: { id: string; carteira_user_id: string | null } | null = { id: CONTATO, carteira_user_id: CARTEIRA },
+  admin: ReturnType<typeof databaseFake>["admin"],
+  deal: { id: string; owner_user_id: string | null; owner_kind?: string | null; contact_id?: string | null },
+  contact: { id: string; carteira_user_id: string | null } | null = { id: CONTACT, carteira_user_id: PORTFOLIO },
 ): ActionCtx {
   return {
     admin: admin as unknown as ActionCtx["admin"],
@@ -121,108 +121,108 @@ function ctx(
       organization_id: "org-1",
       event_type: "lead.stage_changed",
       entity_kind: "crm_lead",
-      entity_id: negocio.id,
+      entity_id: deal.id,
       payload: {},
       metadata: {},
       consumed_by: [],
       attempts: 0,
     },
-    context: contato ? { lead: negocio, contact: contato } : { lead: negocio },
+    context: contact ? { lead: deal, contact: contact } : { lead: deal },
   };
 }
 
-const NEGOCIO_COM_RESPONSAVEL = { id: "lead-1", owner_user_id: RESPONSAVEL, owner_kind: "user" };
-const NEGOCIO_SEM_RESPONSAVEL = { id: "lead-1", owner_user_id: null, owner_kind: null };
+const DEAL_WITH_ASSIGNEE = { id: "lead-1", owner_user_id: ASSIGNEE, owner_kind: "user" };
+const DEAL_WITHOUT_ASSIGNEE = { id: "lead-1", owner_user_id: null, owner_kind: null };
 
-describe("assign_owner — destino dinâmico (#3804)", () => {
-  it("entrega ao RESPONSÁVEL DO NEGÓCIO e diz que foi ele quem decidiu", async () => {
-    const banco = bancoFalso();
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin, NEGOCIO_COM_RESPONSAVEL), DESTINO_COM_FIXO);
+describe("assign_owner — dynamic destination (#3804)", () => {
+  it("assigns the DEAL ASSIGNEE and records that destination as decisive", async () => {
+    const database = databaseFake();
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin, DEAL_WITH_ASSIGNEE), DESTINATION_WITH_FIXED);
 
-    expect(banco.atualizacoes).toHaveLength(1);
-    expect(banco.atualizacoes[0]?.valores.owner_user_id).toBe(RESPONSAVEL);
+    expect(database.atualizacoes).toHaveLength(1);
+    expect(database.atualizacoes[0]?.valores.owner_user_id).toBe(ASSIGNEE);
     expect(r).toMatchObject({
       type: "assign_owner",
       status: "success",
-      detail: { user_id: RESPONSAVEL, destino: "responsavel_do_negocio" },
+      detail: { user_id: ASSIGNEE, destino: "responsavel_do_negocio" },
     });
-    // O fallback não foi tocado: nenhuma RPC, nenhuma passagem sem pedido.
-    expect(banco.rpcs).toEqual([]);
+
+    expect(database.rpcs).toEqual([]);
   });
 
-  it("sem responsável no card, entrega ao DONO DA CARTEIRA DO CONTATO", async () => {
-    const banco = bancoFalso();
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin, NEGOCIO_SEM_RESPONSAVEL), DESTINO_COM_FIXO);
+  it("without a card assignee, assigns the CONTACT PORTFOLIO OWNER", async () => {
+    const database = databaseFake();
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin, DEAL_WITHOUT_ASSIGNEE), DESTINATION_WITH_FIXED);
 
-    expect(banco.atualizacoes[0]?.valores.owner_user_id).toBe(CARTEIRA);
-    expect(r.detail).toMatchObject({ user_id: CARTEIRA, destino: "dono_da_carteira" });
-    // A cadeia registrada: o primeiro elo foi tentado e não havia ninguém.
+    expect(database.atualizacoes[0]?.valores.owner_user_id).toBe(PORTFOLIO);
+    expect(r.detail).toMatchObject({ user_id: PORTFOLIO, destino: "dono_da_carteira" });
+
     expect(r.detail?.descartes).toEqual([{ elo: "responsavel_do_negocio", motivo: "ausente" }]);
   });
 
-  it("responsável que NÃO é membro ativo é recusado pela régua da ação, e a cadeia segue", async () => {
-    const banco = bancoFalso({
+  it("an assignee who is NOT an active member is rejected and the chain continues", async () => {
+    const database = databaseFake({
       membros: {
-        // O dono do card saiu da equipe.
-        [RESPONSAVEL]: null,
-        [CARTEIRA]: { user_id: CARTEIRA, role: "agent" },
+
+        [ASSIGNEE]: null,
+        [PORTFOLIO]: { user_id: PORTFOLIO, role: "agent" },
         [FALLBACK]: { user_id: FALLBACK, role: "agent" },
       },
     });
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin, NEGOCIO_COM_RESPONSAVEL), DESTINO_COM_FIXO);
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin, DEAL_WITH_ASSIGNEE), DESTINATION_WITH_FIXED);
 
-    expect(banco.consultasDeMembro).toEqual([RESPONSAVEL, CARTEIRA]);
-    expect(banco.atualizacoes[0]?.valores.owner_user_id).toBe(CARTEIRA);
-    expect(r.detail).toMatchObject({ user_id: CARTEIRA, destino: "dono_da_carteira" });
+    expect(database.consultasDeMembro).toEqual([ASSIGNEE, PORTFOLIO]);
+    expect(database.atualizacoes[0]?.valores.owner_user_id).toBe(PORTFOLIO);
+    expect(r.detail).toMatchObject({ user_id: PORTFOLIO, destino: "dono_da_carteira" });
     expect(r.detail?.descartes).toEqual([{ elo: "responsavel_do_negocio", motivo: "recusado" }]);
   });
 
-  it("`viewer` não recebe: a mesma régua do modo fixo vale para o destino resolvido", async () => {
-    const banco = bancoFalso({
+  it("a `viewer` cannot receive: fixed-mode validation also applies to resolved destinations", async () => {
+    const database = databaseFake({
       membros: {
-        [RESPONSAVEL]: { user_id: RESPONSAVEL, role: "viewer" },
-        [CARTEIRA]: { user_id: CARTEIRA, role: "agent" },
+        [ASSIGNEE]: { user_id: ASSIGNEE, role: "viewer" },
+        [PORTFOLIO]: { user_id: PORTFOLIO, role: "agent" },
         [FALLBACK]: { user_id: FALLBACK, role: "agent" },
       },
     });
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin, NEGOCIO_COM_RESPONSAVEL), DESTINO_COM_FIXO);
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin, DEAL_WITH_ASSIGNEE), DESTINATION_WITH_FIXED);
 
-    expect(r.detail).toMatchObject({ user_id: CARTEIRA, destino: "dono_da_carteira" });
+    expect(r.detail).toMatchObject({ user_id: PORTFOLIO, destino: "dono_da_carteira" });
   });
 
-  it("sem responsável e sem carteira, o FALLBACK DE PESSOA FIXA recebe", async () => {
-    const banco = bancoFalso();
+  it("without an assignee or portfolio, the FIXED PERSON FALLBACK receives", async () => {
+    const database = databaseFake();
     const r = await getAction("assign_owner")!.execute(
-      ctx(banco.admin, NEGOCIO_SEM_RESPONSAVEL, { id: CONTATO, carteira_user_id: null }),
-      DESTINO_COM_FIXO,
+      ctx(database.admin, DEAL_WITHOUT_ASSIGNEE, { id: CONTACT, carteira_user_id: null }),
+      DESTINATION_WITH_FIXED,
     );
 
-    expect(banco.atualizacoes[0]?.valores.owner_user_id).toBe(FALLBACK);
+    expect(database.atualizacoes[0]?.valores.owner_user_id).toBe(FALLBACK);
     expect(r.detail).toMatchObject({ user_id: FALLBACK, destino: "fallback_fixo" });
   });
 
-  it("com o fallback em RODÍZIO, quem escolhe é a função do rodízio — e a passagem vale para quem ela escolheu", async () => {
-    const banco = bancoFalso({ rodizio: { user_id: FALLBACK, posicao: 2 }, movidas: 3 });
+  it("with ROUND-ROBIN fallback, the rotation function chooses the person for the handoff", async () => {
+    const database = databaseFake({ rodizio: { user_id: FALLBACK, posicao: 2 }, movidas: 3 });
     const r = await getAction("assign_owner")!.execute(
-      ctx(banco.admin, NEGOCIO_SEM_RESPONSAVEL, { id: CONTATO, carteira_user_id: null }),
+      ctx(database.admin, DEAL_WITHOUT_ASSIGNEE, { id: CONTACT, carteira_user_id: null }),
       {
         modo: "destino",
-        destinos: [...DESTINOS],
+        destinos: [...DESTINATIONS],
         fallback: { modo: "rodizio", fila: [{ user_id: FALLBACK, pausado: false }] },
         contato: true,
         conversas: true,
       },
     );
 
-    // O rodízio é a MESMA porta do #2041, com a regra e o evento do contexto.
-    expect(banco.rpcs.map((c) => c.nome)).toEqual([
+
+    expect(database.rpcs.map((c) => c.nome)).toEqual([
       "fn_automation_rodizio_atribuir",
       "fn_definir_carteira_do_cliente",
       "fn_passar_conversas_do_contato",
     ]);
-    expect(banco.rpcs[0]?.args).toEqual({ p_org: "org-1", p_rule: "rule-1", p_lead: "lead-1", p_event: "evt-1" });
-    // O dono do negócio foi gravado pela função do banco, não por um UPDATE daqui.
-    expect(banco.atualizacoes).toEqual([]);
+    expect(database.rpcs[0]?.args).toEqual({ p_org: "org-1", p_rule: "rule-1", p_lead: "lead-1", p_event: "evt-1" });
+
+    expect(database.atualizacoes).toEqual([]);
     expect(r.status).toBe("success");
     expect(r.detail).toMatchObject({
       user_id: FALLBACK,
@@ -233,36 +233,36 @@ describe("assign_owner — destino dinâmico (#3804)", () => {
     });
   });
 
-  it("o rodízio do fallback sem ninguém disponível NÃO vira sucesso: o motivo do banco aparece", async () => {
-    const banco = bancoFalso({ rodizio: { motivo: "ninguem_disponivel" } });
+  it("round-robin fallback with nobody available is NOT success: the database reason is shown", async () => {
+    const database = databaseFake({ rodizio: { motivo: "ninguem_disponivel" } });
     const r = await getAction("assign_owner")!.execute(
-      ctx(banco.admin, NEGOCIO_SEM_RESPONSAVEL, { id: CONTATO, carteira_user_id: null }),
-      { ...DESTINO_COM_FIXO, fallback: { modo: "rodizio", fila: [{ user_id: FALLBACK, pausado: true }] } },
+      ctx(database.admin, DEAL_WITHOUT_ASSIGNEE, { id: CONTACT, carteira_user_id: null }),
+      { ...DESTINATION_WITH_FIXED, fallback: { modo: "rodizio", fila: [{ user_id: FALLBACK, pausado: true }] } },
     );
 
     expect(r.status).toBe("skipped");
     expect(r.detail).toEqual({ reason: "ninguem_disponivel" });
   });
 
-  it("as opções da #3514 usam as MESMAS portas, com a pessoa que a cadeia resolveu", async () => {
-    const banco = bancoFalso({ movidas: 1 });
+  it("options from #3514 use the SAME entry points with the person resolved by the chain", async () => {
+    const database = databaseFake({ movidas: 1 });
     const r = await getAction("assign_owner")!.execute(
-      ctx(banco.admin, NEGOCIO_COM_RESPONSAVEL),
-      { ...DESTINO_COM_FIXO, contato: true, conversas: true },
+      ctx(database.admin, DEAL_WITH_ASSIGNEE),
+      { ...DESTINATION_WITH_FIXED, contato: true, conversas: true },
     );
 
-    expect(banco.rpcs).toEqual([
+    expect(database.rpcs).toEqual([
       {
         nome: "fn_definir_carteira_do_cliente",
-        args: { p_org: "org-1", p_actor: null, p_contact: CONTATO, p_dono: RESPONSAVEL, p_origem: "automacao" },
+        args: { p_org: "org-1", p_actor: null, p_contact: CONTACT, p_dono: ASSIGNEE, p_origem: "automacao" },
       },
       {
         nome: "fn_passar_conversas_do_contato",
-        args: { p_org: "org-1", p_contact: CONTATO, p_dono: RESPONSAVEL },
+        args: { p_org: "org-1", p_contact: CONTACT, p_dono: ASSIGNEE },
       },
     ]);
     expect(r.detail).toMatchObject({
-      user_id: RESPONSAVEL,
+      user_id: ASSIGNEE,
       destino: "responsavel_do_negocio",
       carteira: "ok",
       conversas: { movidas: 1 },
@@ -270,17 +270,17 @@ describe("assign_owner — destino dinâmico (#3804)", () => {
   });
 
 
-  it("a consulta de membro indisponível continua sendo `membro_indeterminado`, não `sem_destino`", async () => {
-    const banco = bancoFalso({ erroDaConsultaDeMembro: "timeout" });
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin, NEGOCIO_COM_RESPONSAVEL), DESTINO_COM_FIXO);
+  it("an unavailable membership query remains `membro_indeterminado`, not `sem_destino`", async () => {
+    const database = databaseFake({ erroDaConsultaDeMembro: "timeout" });
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin, DEAL_WITH_ASSIGNEE), DESTINATION_WITH_FIXED);
 
     expect(r.status).toBe("failed");
     expect(r.error).toBe("membro_indeterminado");
   });
 });
 
-describe("a configuração do destino dinâmico na porta da API", () => {
-  const regra = (config: Record<string, unknown>) => ({
+describe("dynamic destination configuration at the API boundary", () => {
+  const rule = (config: Record<string, unknown>) => ({
     name: "Pós-venda do vendedor",
     trigger_event: "lead.stage_changed",
     conditions: [],
@@ -288,20 +288,20 @@ describe("a configuração do destino dinâmico na porta da API", () => {
     trigger_config: {},
   });
 
-  it("aceita o modo `destino` com os dois destinos e o fallback", () => {
-    const r = createAutomationRuleSchema.safeParse(regra(DESTINO_COM_FIXO));
+  it("accepts `destino` mode with both destinations and the fallback", () => {
+    const r = createAutomationRuleSchema.safeParse(rule(DESTINATION_WITH_FIXED));
     expect(r.success).toBe(true);
   });
 
-  it("recusa a regra sem fallback: a ação não pode ficar sem destino nenhum", () => {
-    const r = createAutomationRuleSchema.safeParse(regra({ modo: "destino", destinos: [...DESTINOS] }));
+  it("rejects a rule without a fallback: the action must have a destination", () => {
+    const r = createAutomationRuleSchema.safeParse(rule({ modo: "destino", destinos: [...DESTINATIONS] }));
     expect(r.success).toBe(false);
   });
 
-  it("recusa destino repetido e lista vazia", () => {
+  it("rejects duplicate destinations and empty lists", () => {
     expect(
       createAutomationRuleSchema.safeParse(
-        regra({
+        rule({
           modo: "destino",
           destinos: ["dono_da_carteira", "dono_da_carteira"],
           fallback: { modo: "fixo", user_id: FALLBACK },
@@ -310,12 +310,12 @@ describe("a configuração do destino dinâmico na porta da API", () => {
     ).toBe(false);
     expect(
       createAutomationRuleSchema.safeParse(
-        regra({ modo: "destino", destinos: [], fallback: { modo: "fixo", user_id: FALLBACK } }),
+        rule({ modo: "destino", destinos: [], fallback: { modo: "fixo", user_id: FALLBACK } }),
       ).success,
     ).toBe(false);
   });
 
-  it("o rodízio do fallback conta no teto de UM rodízio por regra", () => {
+  it("fallback rotation counts toward the ONE rotation per rule limit", () => {
     const r = createAutomationRuleSchema.safeParse({
       name: "Dois rodízios",
       trigger_event: "lead.stage_changed",
@@ -326,8 +326,8 @@ describe("a configuração do destino dinâmico na porta da API", () => {
           type: "assign_owner",
           config: {
             modo: "destino",
-            destinos: [...DESTINOS],
-            fallback: { modo: "rodizio", fila: [{ user_id: CARTEIRA, pausado: false }] },
+            destinos: [...DESTINATIONS],
+            fallback: { modo: "rodizio", fila: [{ user_id: PORTFOLIO, pausado: false }] },
           },
         },
       ],

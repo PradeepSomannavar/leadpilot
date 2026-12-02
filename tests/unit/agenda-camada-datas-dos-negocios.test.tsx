@@ -5,15 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CamadaDatasDosNegocios } from "@/app/app/agenda/_components/CamadaDatasDosNegocios";
 import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
 
-// Polyfills que o Radix Select exige e o jsdom não tem (mesmo padrão de
+// Polyfills that Radix Select requires and jsdom lacks (same pattern as
 // tests/unit/calendario-do-funil-por-campo-de-data.test.tsx).
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
 window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
-const traduzir = Object.assign((texto: string) => texto, { t: (texto: string) => texto });
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => traduzir }));
+const translate = Object.assign((text: string) => text, { t: (text: string) => text });
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => ({
   useTagDeIdioma: () => "pt-BR",
   useLocaleDeData: async () => (await import("date-fns/locale")).ptBR,
@@ -24,7 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const FUNIS: FunilComDatas[] = [
+const PIPELINES: FunilComDatas[] = [
   {
     id: "p-viagens",
     nome: "Viagens",
@@ -35,11 +35,11 @@ const FUNIS: FunilComDatas[] = [
   },
 ];
 
-const JANELA = { de: "2026-03-09", ate: "2026-03-15" };
+const WINDOW = { de: "2026-03-09", ate: "2026-03-15" };
 
-/** O corpo que a rota devolve (`ok()` embrulha em `data`). */
-function respostaCom(
-  itens: Array<{
+
+function answerWith(
+  items: Array<{
     id: string;
     titulo: string;
     dia: string;
@@ -54,7 +54,7 @@ function respostaCom(
     ok: true,
     json: async () => ({
       data: {
-        itens: itens.map((i) => ({
+        itens: items.map((i) => ({
           negocio: {
             id: i.id,
             titulo: i.titulo,
@@ -73,62 +73,62 @@ function respostaCom(
 }
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn(async () => respostaCom([])));
+  vi.stubGlobal("fetch", vi.fn(async () => answerWith([])));
 });
 
-describe("Camada 'Datas dos negócios' na Agenda", () => {
-  it("sem funil com campo de data não desenha NADA — a Agenda fica igual à de antes", () => {
-    const { container } = render(<CamadaDatasDosNegocios funis={[]} janela={JANELA} />);
+describe("'Business Dates' Layer in Calendar", () => {
+  it("without a funnel with a date field, it doesn’t draw ANYTHING — the Agenda remains the same as before", () => {
+    const { container } = render(<CamadaDatasDosNegocios funis={[]} janela={WINDOW} />);
     expect(container.innerHTML).toBe("");
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("nasce DESLIGADA: interruptor apagado, nenhum item e nenhuma busca", () => {
-    const { container } = render(<CamadaDatasDosNegocios funis={FUNIS} janela={JANELA} />);
+  it("born OFF: switch off, no items and no search", () => {
+    const { container } = render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
 
-    const alternar = screen.getByTestId("camada-datas-alternar");
-    expect(alternar.getAttribute("aria-pressed")).toBe("false");
+    const toggle = screen.getByTestId("camada-datas-alternar");
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByTestId("camada-datas-itens")).toBeNull();
     expect(screen.queryByTestId("camada-datas-campo")).toBeNull();
-    // Nada de seletor, nada de item: desligada, a camada é só o interruptor.
+
     expect(container.querySelectorAll('[data-testid^="camada-datas-dia-"]')).toHaveLength(0);
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("ligada sem campo escolhido: pede a escolha em vez de adivinhar o campo", async () => {
-    render(<CamadaDatasDosNegocios funis={FUNIS} janela={JANELA} />);
+  it("on without field chosen: asks for choice instead of guessing the field", async () => {
+    render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
 
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
 
     expect(screen.getByTestId("camada-datas-alternar").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Choose the date field");
-    // Nenhum campo escolhido por heurística de nome: sem escolha, sem busca.
+
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("com campo escolhido: busca na janela certa e põe o negócio no dia, com o rótulo do campo", async () => {
+  it("with chosen field: search in the right window and enter the deal for the day, with the field label", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
-        respostaCom([
+        answerWith([
           { id: "lead-1", titulo: "Família Prado — Gramado", dia: "2026-03-10", rotulos: ["Embarque"] },
         ]),
       ),
     );
 
-    render(<CamadaDatasDosNegocios funis={FUNIS} janela={JANELA} />);
+    render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
 
-    const dia = await screen.findByTestId("camada-datas-dia-2026-03-10");
-    expect(dia.textContent).toContain("Família Prado — Gramado");
-    // O rótulo é o do CAMPO ("Embarque"), nunca "data do negócio".
-    expect(dia.textContent).toContain("Embarque");
-    expect(dia.textContent).not.toContain("data do negócio");
+    const day = await screen.findByTestId("camada-datas-dia-2026-03-10");
+    expect(day.textContent).toContain("Família Prado — Gramado");
 
-    // A busca é do funil escolhido, do campo escolhido, na janela que a grade
-    // desenha — e o dia pedido é o do fuso da organização, sem hora.
+    expect(day.textContent).toContain("Embarque");
+    expect(day.textContent).not.toContain("data do negócio");
+
+
+
     const url = String((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![0]);
     expect(url).toContain("pipeline_id=p-viagens");
     expect(url).toContain("campo=data_inicio");
@@ -136,17 +136,17 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
     expect(url).toContain("ate=2026-03-15");
   });
 
-  it("o item é SÓ LEITURA: um link para o negócio no funil, e nenhum gesto de escrita", async () => {
+  it("the item is READ ONLY: a link to the deal in the funnel, and no writing gesture", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
-        respostaCom([
+        answerWith([
           { id: "lead-1", titulo: "Família Prado — Gramado", dia: "2026-03-10", rotulos: ["Embarque"] },
         ]),
       ),
     );
 
-    render(<CamadaDatasDosNegocios funis={FUNIS} janela={JANELA} />);
+    render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
@@ -157,15 +157,15 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
     expect(item.className).toMatch(/(^|\s)min-h-11(\s|$)/);
     expect(item.className).toMatch(/(^|\s)lg:min-h-0(\s|$)/);
 
-    // Nenhuma porta de escrita dentro da camada: nem formulário, nem botão que
-    // não seja o interruptor.
-    const botoes = screen
+
+
+    const buttons = screen
       .getByTestId("camada-datas-itens")
       .querySelectorAll("button, input, textarea, form");
-    expect(botoes).toHaveLength(0);
+    expect(buttons).toHaveLength(0);
   });
 
-  it("campo renomeado/apagado: a escolha é esquecida e o motivo fica à vista", async () => {
+  it("field renamed/deleted: the choice is forgotten and the reason is visible", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
@@ -174,20 +174,20 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
       }) as unknown as Response),
     );
 
-    render(<CamadaDatasDosNegocios funis={FUNIS} janela={JANELA} />);
+    render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
 
-    // O aviso aparece e a camada volta a pedir a escolha, em vez de mostrar uma
-    // grade vazia — que seria indistinguível de "ninguém embarca no período".
+
+
     expect((await screen.findByTestId("camada-datas-erro")).textContent).toContain(
       "This date field no longer exists in this pipeline.",
     );
     expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Choose the date field");
   });
 
-  it("trocar de funil apaga o aviso do campo que sumiu no funil anterior", async () => {
+  it("Changing the funnel erases the warning about the field that disappeared in the previous funnel", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
@@ -195,9 +195,9 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
         json: async () => ({ error: { code: "campo_nao_e_data", message: "sumiu" } }),
       }) as unknown as Response),
     );
-    const outro: FunilComDatas = { id: "p-outro", nome: "Other", campos: [{ key: "prazo", label: "Deadline" }] };
+    const other: FunilComDatas = { id: "p-outro", nome: "Other", campos: [{ key: "prazo", label: "Deadline" }] };
 
-    render(<CamadaDatasDosNegocios funis={[...FUNIS, outro]} janela={JANELA} />);
+    render(<CamadaDatasDosNegocios funis={[...PIPELINES, other]} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
@@ -210,7 +210,7 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
     expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Choose the date field");
   });
 
-  it("data do período que não existe no calendário: mesma saída — escolha esquecida, motivo à vista", async () => {
+  it("date of the period that does not exist in the calendar: same exit — choice forgotten, reason in sight", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
@@ -219,7 +219,7 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
       }) as unknown as Response),
     );
 
-    render(<CamadaDatasDosNegocios funis={FUNIS} janela={JANELA} />);
+    render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
@@ -230,8 +230,8 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
     expect(screen.getByTestId("camada-datas-aviso").textContent).toContain("Choose the date field");
   });
 
-  it("lista vazia é resposta, não erro: diz que ninguém tem data no período", async () => {
-    render(<CamadaDatasDosNegocios funis={FUNIS} janela={JANELA} />);
+  it("empty list is an answer, not an error: it says that no one has a date in the period", async () => {
+    render(<CamadaDatasDosNegocios funis={PIPELINES} janela={WINDOW} />);
     await userEvent.click(screen.getByTestId("camada-datas-alternar"));
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));

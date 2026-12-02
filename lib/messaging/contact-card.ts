@@ -1,4 +1,4 @@
-/** Cartão de contato compartilhado (vCard) — a parte AGNÓSTICA. */
+
 
 export interface SharedContact {
   contact_id?: string;
@@ -20,7 +20,7 @@ export function parseVcard(body: string | null | undefined): SharedContact | nul
   return { name: name ?? phone, phone_number: phone || telRaw! };
 }
 
-/** Lê o contato que nós mesmos gravamos em metadata ao enviar. */
+
 export function sharedContactFromMetadata(
   metadata: Record<string, unknown> | null | undefined,
 ): SharedContact | null {
@@ -37,13 +37,13 @@ export function sharedContactFromMetadata(
   };
 }
 
-/** Resolve o contato exibível: metadata (outbound) → parse vcard (inbound) → body como nome. */
+
 export function resolveSharedContact(
   message: { type: string; body: string | null; metadata: Record<string, unknown> },
 ): SharedContact | null {
   if (message.type !== "contact") return null;
-  const fromMeta = sharedContactFromMetadata(message.metadata);
-  if (fromMeta) return fromMeta;
+  const fromGoal = sharedContactFromMetadata(message.metadata);
+  if (fromGoal) return fromGoal;
   const fromVcard = parseVcard(message.body);
   if (fromVcard) return fromVcard;
   if (message.body?.trim() && !message.body.includes("BEGIN:VCARD")) {
@@ -61,12 +61,12 @@ export function parseDialablePhone(raw: string): string | null {
   return normalizePhoneForDisplay(trimmed.startsWith("+") ? trimmed : `+${digits}`);
 }
 
-/** Só dígitos: é assim que os transportes endereçam o número. */
+
 export function phoneToWhatsappId(phone: string): string {
   return phone.replace(/\D/g, "");
 }
 
-/** Exibição legível; preserva + quando já E.164. */
+
 export function normalizePhoneForDisplay(raw: string): string {
   const trimmed = raw.trim();
   if (trimmed.startsWith("+")) return trimmed;
@@ -74,7 +74,7 @@ export function normalizePhoneForDisplay(raw: string): string {
   return digits.length >= 8 ? `+${digits}` : trimmed;
 }
 
-/** Monta um vCard mínimo — o formato que os transportes aceitam no envio. */
+
 export function buildVcard(name: string, phone: string, whatsappId?: string): string {
   const waid = whatsappId ?? phoneToWhatsappId(normalizePhoneForDisplay(phone));
   const telDisplay = whatsappId ? `+${waid}` : normalizePhoneForDisplay(phone);

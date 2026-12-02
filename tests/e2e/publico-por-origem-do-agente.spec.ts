@@ -10,23 +10,23 @@ test.use({ locale: "pt-BR" });
 test.describe.configure({ timeout: 240_000 });
 test.describe.configure({ mode: "serial" });
 
-let pagina: Page;
+let page: Page;
 
 test.beforeAll(async ({ browser }: { browser: Browser }) => {
   test.setTimeout(180_000);
-  const contexto = await browser.newContext({ locale: "pt-BR" });
-  contexto.on("page", esperarARevelacaoNasCargas);
-  pagina = await contexto.newPage();
-  creds = await loginComoAdmin(pagina, creds);
+  const context = await browser.newContext({ locale: "pt-BR" });
+  context.on("page", esperarARevelacaoNasCargas);
+  page = await context.newPage();
+  creds = await loginComoAdmin(page, creds);
   execFileSync("npx", ["tsx", "scripts/seed-e2e-capacidades.ts"], { stdio: "inherit" });
   creds = lerCreds();
 });
 
 test.afterAll(async () => {
-  await pagina?.context().close();
+  await page?.context().close();
 });
 
-function agenteDeTeste(): string {
+function agentOfTeste(): string {
   const id = creds.capacidades?.agent_id;
   if (id === undefined || id === "") {
     throw new Error(
@@ -37,73 +37,66 @@ function agenteDeTeste(): string {
   return id;
 }
 
-/** Abre o agente; o público fica na aba "Conversa com o cliente", a que abre por padrão. */
-async function abrirAgente(): Promise<void> {
-  await pagina.goto(`/app/ai/agents/${agenteDeTeste()}`);
-  await expect(pagina.getByText("Agent audience")).toBeVisible({ timeout: 20_000 });
+async function openAgent(): Promise<void> {
+  await page.goto(`/app/ai/agents/${agentOfTeste()}`);
+  await expect(page.getByText("Agent audience")).toBeVisible({ timeout: 20_000 });
 }
 
-const naoAtender = () => pagina.locator("#exclude_sources");
-const atenderSo = () => pagina.locator("#include_sources");
+const notAnswer = () => page.locator("#exclude_sources");
+const answerOnly = () => page.locator("#include_sources");
 
-/** Fotografa só a região das duas listas (medida, não a olho), com folga para os rótulos. */
-async function fotografarListas(caminho: string): Promise<void> {
-  await atenderSo().scrollIntoViewIfNeeded();
-  const a = await atenderSo().boundingBox();
-  const b = await naoAtender().boundingBox();
+async function fotografarLists(path: string): Promise<void> {
+  await answerOnly().scrollIntoViewIfNeeded();
+  const a = await answerOnly().boundingBox();
+  const b = await notAnswer().boundingBox();
   if (a === null || b === null) throw new Error("listas de origem sem caixa medida");
-  // `boundingBox` mede na janela; o `clip` com `fullPage` mede na página inteira.
-  const rolagem = await pagina.evaluate(() => window.scrollY);
+  const scroll = await page.evaluate(() => window.scrollY);
   const x = Math.max(0, Math.min(a.x, b.x) - 24);
-  const y = Math.max(0, Math.min(a.y, b.y) + rolagem - 80);
-  const largura = Math.max(a.x + a.width, b.x + b.width) - x + 24;
-  const altura = Math.max(a.y + a.height, b.y + b.height) + rolagem - y + 60;
-  await pagina.screenshot({ path: caminho, fullPage: true, clip: { x, y, width: largura, height: altura } });
+  const y = Math.max(0, Math.min(a.y, b.y) + scroll - 80);
+  const width = Math.max(a.x + a.width, b.x + b.width) - x + 24;
+  const height = Math.max(a.y + a.height, b.y + b.height) + scroll - y + 60;
+  await page.screenshot({ path: path, fullPage: true, clip: { x, y, width: width, height: height } });
 }
 
-async function salvarRascunho(): Promise<void> {
-  await pagina.getByRole("button", { name: /salvar rascunho/i }).first().click();
-  // Espera o SUCESSO, não o botão desabilitar (ver o vizinho escopo-de-funil).
-  await expect(pagina.getByText(/rascunho v\d+ salvo/i)).toBeVisible({ timeout: 30_000 });
+async function saveDraft(): Promise<void> {
+  await page.getByRole("button", { name: /salvar rascunho/i }).first().click();
+  await expect(page.getByText(/rascunho v\d+ salvo/i)).toBeVisible({ timeout: 30_000 });
 }
 
-test.describe("público do agente por origem", () => {
-  test("as duas listas aparecem, com Prospecção entre as origens", async () => {
-    await abrirAgente();
+test.describe("agent's audience by origin", () => {
+  test("both lists appear, with Prospecting between the origins", async () => {
+    await openAgent();
 
-    await expect(pagina.getByText("Only serve those who came from these sources")).toBeVisible();
-    await expect(pagina.getByText("Don't serve those who came from these sources")).toBeVisible();
+    await expect(page.getByText("Only serve those who came from these sources")).toBeVisible();
+    await expect(page.getByText("Don't serve those who came from these sources")).toBeVisible();
 
-    const prospeccao = naoAtender().getByRole("checkbox", { name: "Prospecting" });
-    await expect(prospeccao).toBeVisible();
-    await expect(prospeccao).toBeEnabled();
-    // Controle: o seed nunca marcou origem — o caso seguinte mede a marcação, não um resto.
-    await expect(prospeccao).not.toBeChecked();
+    const prospecting = notAnswer().getByRole("checkbox", { name: "Prospecting" });
+    await expect(prospecting).toBeVisible();
+    await expect(prospecting).toBeEnabled();
+    await expect(prospecting).not.toBeChecked();
 
-    await fotografarListas("evidence/publico-por-origem/listas-de-origem.png");
+    await fotografarLists("evidence/publico-por-origem/listas-de-origem.png");
   });
 
-  test("marcar Prospecção em Não atender SOBREVIVE ao salvar e recarregar", async () => {
-    await abrirAgente();
+  test("mark Prospecting in Do not answer SURVIVE when saving and reloading", async () => {
+    await openAgent();
 
-    await naoAtender().getByRole("checkbox", { name: "Prospecting" }).check();
-    await salvarRascunho();
+    await notAnswer().getByRole("checkbox", { name: "Prospecting" }).check();
+    await saveDraft();
 
-    // RECARREGAR é o ponto do teste.
-    await abrirAgente();
+    await openAgent();
     await expect(
-      naoAtender().getByRole("checkbox", { name: "Prospecting" }),
+      notAnswer().getByRole("checkbox", { name: "Prospecting" }),
       "a marcação de origem não sobreviveu ao reload",
     ).toBeChecked({ timeout: 20_000 });
     await expect(
-      atenderSo().getByRole("checkbox", { name: "Prospecting" }),
+      answerOnly().getByRole("checkbox", { name: "Prospecting" }),
       "a exclusão vazou para a lista de inclusão",
     ).not.toBeChecked();
 
-    await fotografarListas("evidence/publico-por-origem/prospeccao-sobrevive-ao-reload.png");
+    await fotografarLists("evidence/publico-por-origem/prospeccao-sobrevive-ao-reload.png");
 
-    // Devolve o seed compartilhado ao estado de antes.
-    await naoAtender().getByRole("checkbox", { name: "Prospecting" }).uncheck();
-    await salvarRascunho();
+    await notAnswer().getByRole("checkbox", { name: "Prospecting" }).uncheck();
+    await saveDraft();
   });
 });

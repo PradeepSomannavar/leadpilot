@@ -7,7 +7,7 @@ const auditSpy = vi.fn();
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: (e: unknown) => auditSpy(e) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 
-const resposta = vi.hoisted(() => ({ atual: {} as unknown }));
+const answer = vi.hoisted(() => ({ atual: {} as unknown }));
 vi.mock("@/lib/mcp/tools", () => ({
   allTools: [
     {
@@ -18,8 +18,8 @@ vi.mock("@/lib/mcp/tools", () => ({
       requiresRole: "agent",
       requiresScope: "mcp:write",
       handler: async () => {
-        if (resposta.atual instanceof Error) throw resposta.atual;
-        return resposta.atual;
+        if (answer.atual instanceof Error) throw answer.atual;
+        return answer.atual;
       },
     },
   ],
@@ -27,7 +27,7 @@ vi.mock("@/lib/mcp/tools", () => ({
 
 const { createMcpServer } = await import("@/lib/mcp/server");
 
-async function chamar() {
+async function call() {
   const server = createMcpServer(
     {
       organizationId: "00000000-0000-4000-8000-000000000001",
@@ -38,10 +38,10 @@ async function chamar() {
     },
     "req-1",
   );
-  const [cliente, servidor] = InMemoryTransport.createLinkedPair();
-  await server.connect(servidor);
+  const [customer, serverLocal] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverLocal);
   const client = new Client({ name: "teste", version: "0.0.0" });
-  await client.connect(cliente);
+  await client.connect(customer);
   await client.callTool({
     name: "crm_create_lead",
     arguments: { pipeline_id: "00000000-0000-4000-8000-000000000009" },
@@ -51,13 +51,13 @@ async function chamar() {
 
 beforeEach(() => auditSpy.mockClear());
 
-describe("servidor MCP público — recusa sem efeito não é sucesso (#4343)", () => {
-  it("`{ erro: 'sem_destino', mensagem }` é auditado como success:false, com o código", async () => {
-    resposta.atual = {
+describe("public MCP server - refuse no effect not success (#4343)", () => {
+  it("`{ erro: 'sem_destino', mensagem }` is audited as success:false, with the code", async () => {
+    answer.atual = {
       erro: "sem_destino",
       mensagem: "esta receita não aponta para nenhum funil — nenhum negócio foi criado.",
     };
-    await chamar();
+    await call();
 
     expect(auditSpy).toHaveBeenCalledOnce();
     expect(auditSpy).toHaveBeenCalledWith(
@@ -70,9 +70,9 @@ describe("servidor MCP público — recusa sem efeito não é sucesso (#4343)", 
     );
   });
 
-  it("CONTROLE POSITIVO: negócio criado continua success:true e sem desfecho de recusa", async () => {
-    resposta.atual = { lead: { id: "33333333-3333-4333-8333-333333333333" } };
-    await chamar();
+  it("POSITIVE CONTROL: created business continues success:true and without refusal outcome", async () => {
+    answer.atual = { lead: { id: "33333333-3333-4333-8333-333333333333" } };
+    await call();
 
     expect(auditSpy).toHaveBeenCalledOnce();
     expect(auditSpy).toHaveBeenCalledWith(expect.objectContaining({ success: true }));

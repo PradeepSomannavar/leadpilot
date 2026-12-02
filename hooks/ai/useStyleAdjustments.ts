@@ -10,16 +10,16 @@ export interface AjusteDeEstiloDaTela {
   enabled: boolean;
 }
 
-interface Resposta {
+interface Response {
   data: { ajustes: AjusteDeEstiloDaTela[]; podeEditar: boolean };
 }
 
-const CHAVE = ["ai", "style-adjustments"] as const;
+const KEY = ["ai", "style-adjustments"] as const;
 
 export function useStyleAdjustments() {
   return useQuery({
-    queryKey: CHAVE,
-    queryFn: async () => (await apiClient.get<Resposta>("/api/v1/ai/style-adjustments")).data,
+    queryKey: KEY,
+    queryFn: async () => (await apiClient.get<Response>("/api/v1/ai/style-adjustments")).data,
   });
 }
 
@@ -28,6 +28,6 @@ export function useSetStyleAdjustment() {
   return useMutation({
     mutationFn: (input: { ajuste: AjusteDeEstilo; enabled: boolean }) =>
       apiClient.put("/api/v1/ai/style-adjustments", input),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: CHAVE }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
 }

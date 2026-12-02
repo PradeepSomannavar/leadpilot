@@ -14,46 +14,46 @@ const BASE: PropostaParaProntidao = {
 };
 
 describe("montarEntradaDeProntidao", () => {
-  it("proposta completa fica pronta_para_envio", () => {
-    const prontidao = montarEntradaDeProntidao(BASE, true);
-    expect(prontidao.status).toBe("pronta_para_envio");
+  it("proposta completa stays pronta_para_envio", () => {
+    const readiness = montarEntradaDeProntidao(BASE, true);
+    expect(readiness.status).toBe("pronta_para_envio");
   });
 
-  it("sem contato fica incompleta, mesmo com o resto preenchido", () => {
-    const prontidao = montarEntradaDeProntidao({ ...BASE, contact_id: null }, true);
-    expect(prontidao.status).toBe("incompleta");
-    expect(prontidao.checklist.cliente).toBe(false);
+  it("without contact stays incompleta, same with the resto preenchido", () => {
+    const readiness = montarEntradaDeProntidao({ ...BASE, contact_id: null }, true);
+    expect(readiness.status).toBe("incompleta");
+    expect(readiness.checklist.cliente).toBe(false);
   });
 
-  it("prazo zero NÃO conta como prazo definido (Review Focus)", () => {
-    const prontidao = montarEntradaDeProntidao({ ...BASE, prazo_dias_uteis: 0 }, true);
-    expect(prontidao.checklist.prazo).toBe(false);
+  it("prazo zero NÃthe conta how prazo definido (Review Focus)", () => {
+    const readiness = montarEntradaDeProntidao({ ...BASE, prazo_dias_uteis: 0 }, true);
+    expect(readiness.checklist.prazo).toBe(false);
   });
 
-  it("prazo negativo NÃO conta como prazo definido", () => {
-    const prontidao = montarEntradaDeProntidao({ ...BASE, prazo_dias_uteis: -5 }, true);
-    expect(prontidao.checklist.prazo).toBe(false);
+  it("prazo negativo NÃthe conta how prazo definido", () => {
+    const readiness = montarEntradaDeProntidao({ ...BASE, prazo_dias_uteis: -5 }, true);
+    expect(readiness.checklist.prazo).toBe(false);
   });
 
-  it("briefing_json null não lança e conta como escopo ausente (Review Focus)", () => {
+  it("briefing_json null nãthe lançthe and conta how escopo ausente (Review Focus)", () => {
     expect(() => montarEntradaDeProntidao({ ...BASE, briefing_json: null }, true)).not.toThrow();
-    const prontidao = montarEntradaDeProntidao({ ...BASE, briefing_json: null }, true);
-    expect(prontidao.checklist.escopo).toBe(false);
+    const readiness = montarEntradaDeProntidao({ ...BASE, briefing_json: null }, true);
+    expect(readiness.checklist.escopo).toBe(false);
   });
 
-  it("briefing_json objeto vazio não lança e conta como escopo ausente", () => {
+  it("briefing_json objeto vazio nãthe lançthe and conta how escopo ausente", () => {
     expect(() => montarEntradaDeProntidao({ ...BASE, briefing_json: {} }, true)).not.toThrow();
-    const prontidao = montarEntradaDeProntidao({ ...BASE, briefing_json: {} }, true);
-    expect(prontidao.checklist.escopo).toBe(false);
+    const readiness = montarEntradaDeProntidao({ ...BASE, briefing_json: {} }, true);
+    expect(readiness.checklist.escopo).toBe(false);
   });
 
-  it("pricing_status missing conta como preço não definido", () => {
-    const prontidao = montarEntradaDeProntidao({ ...BASE, pricing_status: "missing" }, true);
-    expect(prontidao.checklist.investimento).toBe(false);
+  it("pricing_status missing conta how preçthe nãthe definido", () => {
+    const readiness = montarEntradaDeProntidao({ ...BASE, pricing_status: "missing" }, true);
+    expect(readiness.checklist.investimento).toBe(false);
   });
 
-  it("sem itens com preço conta como conteúdo incompleto", () => {
-    const prontidao = montarEntradaDeProntidao(BASE, false);
-    expect(prontidao.checklist.conteudo).toBe(false);
+  it("without itens with preçthe conta how conteúof the incompleto", () => {
+    const readiness = montarEntradaDeProntidao(BASE, false);
+    expect(readiness.checklist.conteudo).toBe(false);
   });
 });

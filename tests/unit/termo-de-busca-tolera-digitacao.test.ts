@@ -6,20 +6,20 @@ import {
   normalizarTermoDeBusca,
 } from "@/lib/inbox/termo-de-busca";
 
-describe("o termo de busca tolera como gente digita", () => {
-  it("espaço simples vira curinga", () => {
+describe("the search term tolerates how people type", () => {
+  it("simple space becomes wildcard", () => {
     expect(normalizarTermoDeBusca("Paulo Jr")).toBe("Paulo*Jr");
   });
 
-  it("espaço DUPLO não vira dois curingas nem quebra", () => {
+  it("DOUBLE space does not become two wild cards or break", () => {
     expect(normalizarTermoDeBusca("Paulo  Lima")).toBe("Paulo*Lima");
   });
 
-  it("vírgula e espaço juntos colapsam num curinga só", () => {
+  it("comma and space together collapse into a single wildcard", () => {
     expect(normalizarTermoDeBusca("Paulo, Jr")).toBe("Paulo*Jr");
   });
 
-  it("as três formas produzem O MESMO termo, E ele é o curinga", () => {
+  it("all three forms produce the SAME term, and it is the wildcard", () => {
     const a = normalizarTermoDeBusca("Paulo Jr");
     expect(normalizarTermoDeBusca("Paulo  Jr")).toBe(a);
     expect(normalizarTermoDeBusca("Paulo, Jr")).toBe(a);
@@ -27,81 +27,81 @@ describe("o termo de busca tolera como gente digita", () => {
     expect(a).toContain("*");
   });
 
-  it("CONTROLE: o termo continua FILTRANDO — não vira curinga universal", () => {
-    // Sem este par, "troque tudo por *" passaria em todos os casos acima.
+  it("CONTROL: the term continues FILTERING — does not become a universal wildcard", () => {
+
     const s = normalizarTermoDeBusca("Paulo, Jr");
     expect(s).toContain("Paulo");
     expect(s).toContain("Jr");
     expect(s.replace(/\*/g, "").trim()).not.toBe("");
   });
 
-  it("CONTROLE: uma palavra só não ganha curinga nenhum", () => {
+  it("CONTROL: a single word does not win any wildcard", () => {
     expect(normalizarTermoDeBusca("Paulo")).toBe("Paulo");
   });
 
-  it("bordas são aparadas, não viram curinga", () => {
+  it("edges are trimmed, they do not become wildcards", () => {
     expect(normalizarTermoDeBusca("  Paulo Jr  ")).toBe("Paulo*Jr");
   });
 });
 
-describe("termo que não sobra nada depois de normalizado não vale consulta", () => {
-  it("só pontuação NÃO vale consulta, mesmo passando do piso em caracteres", () => {
+describe("term that has nothing left after normalization is not worth consulting", () => {
+  it("Only punctuation is NOT worth a consultation, even if you exceed the minimum number of characters", () => {
     expect(", ,".length).toBeGreaterThan(PISO_DA_BUSCA);
     expect(normalizarTermoDeBusca(", ,")).toBe("");
     expect(buscaValeConsulta(", ,")).toBe(false);
   });
 
-  it("só espaço não vale consulta", () => {
+  it("space alone is not worth consultation", () => {
     expect(buscaValeConsulta("     ")).toBe(false);
   });
 
-  it("abaixo do piso não vale consulta", () => {
+  it("below the floor is not worth consultation", () => {
     expect(buscaValeConsulta("a")).toBe(false);
   });
 
-  it("CONTROLE: termo de verdade VALE consulta", () => {
-    // Sem este caso, uma implementação que recusasse tudo passaria nos de cima.
+  it("CONTROL: term of truth VALE consultation", () => {
+
     expect(buscaValeConsulta("Paulo Jr")).toBe(true);
     expect(buscaValeConsulta("ab")).toBe(true);
   });
 
-  it("CONTROLE: telefone com pontuação continua valendo", () => {
-    // A busca por telefone é o caminho que esta instalação mediu como o mais
-    // certeiro. Ele não pode ser vítima da normalização.
+  it("CONTROL: phone with score is still valid", () => {
+
+
     expect(buscaValeConsulta("(15) 99259-4261")).toBe(true);
     expect(buscaValeConsulta("+55 15 99259-4261")).toBe(true);
   });
 });
 
-describe("termo de busca não devolve a lista inteira pelo parêntese (#1895)", () => {
-  it("'()' NÃO vale consulta", () => {
+describe("search term does not return the entire list through the parenthesis (#1895)", () => {
+  it("'()' is NOT worth a query", () => {
     expect(buscaValeConsulta("()")).toBe(false);
   });
 
-  it("parêntese aberto não vale consulta", () => {
+  it("open parenthesis is not worth consultation", () => {
     expect(buscaValeConsulta("((")).toBe(false);
     expect(buscaValeConsulta("(a")).toBe(false);
   });
 
-  it("CONTROLE: parêntese com conteúdo real continua valendo", () => {
-    // Sem estes, uma implementação que recusasse qualquer parêntese passaria.
+  it("CONTROL: parenthesis with real content remains valid", () => {
+
     expect(buscaValeConsulta("paulo (jr)")).toBe(true);
     expect(buscaValeConsulta("(15) 99259")).toBe(true);
   });
 });
 
-describe("termo de busca não devolve a lista inteira pelo asterisco (#1935)", () => {
-  it("'**' NÃO vale consulta", () => {
+describe("search term does not return the entire list by asterisk (#1935)", () => {
+  it("'**' is NOT valid for consultation", () => {
     expect(buscaValeConsulta("**")).toBe(false);
   });
 
-  it("asterisco com conteúdo mínimo por baixo não vale", () => {
+  it("asterisk with minimal content underneath is not valid", () => {
     expect(buscaValeConsulta("s*")).toBe(false);
     expect(buscaValeConsulta("*")).toBe(false);
   });
 
-  it("CONTROLE: nome com conteúdo real continua valendo", () => {
-    // Sem estes, uma implementação que recusasse qualquer termo passaria.
+  it("CONTROL: name with real content remains valid", () => {
+
     expect(buscaValeConsulta("sabrina")).toBe(true);
     expect(buscaValeConsulta("paulo jr")).toBe(true);
   });

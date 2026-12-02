@@ -5,13 +5,12 @@ import { contarVariaveis, type BotaoDaDefinicao } from "@/lib/channels/template-
 import { ArrowBendUpLeft, ArrowSquareOut, Checks, Phone } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
-/** Como a mensagem vai chegar ao cliente. */
 export function PreviaDaDefinicao({
-  cabecalho,
-  midiaUrl,
+  cabecalho: header,
+  midiaUrl: mediaUrl,
   corpo,
-  rodape,
-  botoes,
+  rodape: footer,
+  botoes: buttons,
 }: {
   cabecalho: string;
   midiaUrl: string;
@@ -20,11 +19,9 @@ export function PreviaDaDefinicao({
   botoes: BotaoDaDefinicao[];
 }) {
   const t = useT();
-  const vazia = !cabecalho && !midiaUrl && !corpo && !rodape && botoes.length === 0;
-  const buracos = corpo ? contarVariaveis(corpo) : 0;
-  // `{{3}}` sem `{{1}}` é recusado — a numeração é posicional e a lista de
-  // valores não pode ter buraco. Avisar aqui poupa o ciclo de revisão.
-  const faltando = Array.from({ length: buracos }, (_, i) => i + 1).filter(
+  const empty = !header && !mediaUrl && !corpo && !footer && buttons.length === 0;
+  const gaps = corpo ? contarVariaveis(corpo) : 0;
+  const faltando = Array.from({ length: gaps }, (_, i) => i + 1).filter(
     (n) => !new RegExp(`\\{\\{\\s*${n}\\s*\\}\\}`).test(corpo),
   );
 
@@ -33,20 +30,16 @@ export function PreviaDaDefinicao({
       <p className="text-xs font-medium text-muted-foreground">{t("How the client will see it")}</p>
 
       <div className="rounded-lg bg-muted/60 p-3">
-        {vazia ? (
+        {empty ? (
           <p className="text-xs italic text-muted-foreground">
             {t("Fill in the text to see the preview.")}
           </p>
         ) : (
-          // COMO NO WHATSAPP: balão com a hora, e os botões FORA do balão, cada
-          // um no seu bloco com o ícone do tipo — é assim que o cliente vê, e é …
           <div className="max-w-full sm:max-w-[22rem]" data-previa-do-modelo>
             <div className="rounded-lg rounded-tl-none bg-background p-2.5 shadow-sm">
-              {midiaUrl && (
-                // `unoptimized`: a URL é assinada e temporária, e o otimizador do
-                // Next a buscaria de novo depois de ela expirar.
+              {mediaUrl && (
                 <Image
-                  src={midiaUrl}
+                  src={mediaUrl}
                   alt={t("Header")}
                   width={320}
                   height={180}
@@ -54,26 +47,26 @@ export function PreviaDaDefinicao({
                   className="mb-2 h-auto w-full rounded-md"
                 />
               )}
-              {cabecalho && <p className="mb-1 break-words text-sm font-semibold">{cabecalho}</p>}
+              {header && <p className="mb-1 break-words text-sm font-semibold">{header}</p>}
               {corpo && <p className="whitespace-pre-wrap break-words text-sm leading-snug">{corpo}</p>}
-              {rodape && <p className="mt-1 break-words text-[11px] text-muted-foreground">{rodape}</p>}
+              {footer && <p className="mt-1 break-words text-[11px] text-muted-foreground">{footer}</p>}
               <p className="mt-1 flex items-center justify-end gap-0.5 text-[10px] text-muted-foreground">
                 12:00 <Checks size={12} aria-hidden />
               </p>
             </div>
 
-            {botoes.filter((b) => b.texto.trim()).length > 0 && (
+            {buttons.filter((b) => b.texto.trim()).length > 0 && (
               <div className="mt-1 flex flex-col gap-1">
-                {botoes
+                {buttons
                   .filter((b) => b.texto.trim())
                   .map((b, i) => {
-                    const Icone = b.tipo === "url" ? ArrowSquareOut : b.tipo === "phone_number" ? Phone : ArrowBendUpLeft;
+                    const Icon = b.tipo === "url" ? ArrowSquareOut : b.tipo === "phone_number" ? Phone : ArrowBendUpLeft;
                     return (
                       <span
                         key={i}
                         className="flex items-center justify-center gap-1.5 break-words rounded-lg bg-background px-2 py-2 text-center text-sm font-medium text-primary shadow-sm"
                       >
-                        <Icone size={14} aria-hidden />
+                        <Icon size={14} aria-hidden />
                         {b.texto}
                       </span>
                     );

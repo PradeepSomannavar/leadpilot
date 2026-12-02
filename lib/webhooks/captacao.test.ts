@@ -24,23 +24,23 @@ import { MOTIVO_DA_RECUSA_LABEL, motivoDaRecusaDaCriacao, type MotivoDaRecusa } 
 
 const api = (status: number, code: string) => new ApiError(status, code, undefined, "req-1", code);
 
-describe("motivoDaRecusaDaCriacao (#2297, caminho 4)", () => {
-  it("a régua vira `recusa_da_regra` — o rótulo fala de régua, não de funil", () => {
+describe("Creation rejection reason (#2297, path 4)", () => {
+  it("Rule rejection becomes recusa_da_regra with rule-specific, not pipeline-specific labels", () => {
     expect(motivoDaRecusaDaCriacao(api(422, "required_fields_missing"))).toBe("recusa_da_regra");
   });
 
-  it("funil/etapa sumidos continua sendo `erro_ao_criar_lead` — o rótulo original segue certo", () => {
+  it("Missing pipeline/stage remains erro_ao_criar_lead with the original correct label", () => {
     expect(motivoDaRecusaDaCriacao(api(404, "not_found"))).toBe("erro_ao_criar_lead");
     expect(motivoDaRecusaDaCriacao(api(422, "stage_pipeline_mismatch"))).toBe("erro_ao_criar_lead");
   });
 
-  it("qualquer OUTRA recusa cai em `erro_inesperado` — o rótulo deixa de mentir", () => {
+  it("Every OTHER rejection becomes erro_inesperado instead of a misleading label", () => {
     expect(motivoDaRecusaDaCriacao(api(500, "internal_error"))).toBe("erro_inesperado");
     expect(motivoDaRecusaDaCriacao(new Error("rede caiu"))).toBe("erro_inesperado");
     expect(motivoDaRecusaDaCriacao(undefined)).toBe("erro_inesperado");
   });
 
-  it("o vocabulário é exatamente o dos rótulos: motivo sem rótulo (ou rótulo órfão) reprova", () => {
+  it("Reason vocabulary exactly matches labels; unlabeled reasons and orphan labels fail", () => {
     expect(Object.keys(MOTIVO_DA_RECUSA_LABEL).sort()).toEqual(
       [
         "assinatura_indecifravel",
@@ -55,12 +55,12 @@ describe("motivoDaRecusaDaCriacao (#2297, caminho 4)", () => {
         "sem_campo_mapeavel",
       ].sort(),
     );
-    for (const motivo of Object.keys(MOTIVO_DA_RECUSA_LABEL) as MotivoDaRecusa[]) {
-      expect(MOTIVO_DA_RECUSA_LABEL[motivo].trim().length).toBeGreaterThan(10);
+    for (const reason of Object.keys(MOTIVO_DA_RECUSA_LABEL) as MotivoDaRecusa[]) {
+      expect(MOTIVO_DA_RECUSA_LABEL[reason].trim().length).toBeGreaterThan(10);
     }
   });
 
-  it("os rótulos novos dizem a causa, sem repetir a frase do funil/etapa", () => {
+  it("New labels state the cause without repeating pipeline/stage wording", () => {
     expect(MOTIVO_DA_RECUSA_LABEL.recusa_da_regra).toContain("The data arrived, but the required-fields rule rejected the deal:");
     expect(MOTIVO_DA_RECUSA_LABEL.erro_inesperado).toContain("The data arrived, but creating the deal failed for another reason — it's not the source's pipeline or stage.");
     expect(MOTIVO_DA_RECUSA_LABEL.erro_ao_criar_lead).toContain("source's pipeline and stage");

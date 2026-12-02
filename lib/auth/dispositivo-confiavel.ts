@@ -6,13 +6,13 @@ import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 
-/** "CONFIAR NESTE DISPOSITIVO" — 30 dias sem pedir o código de 6 dígitos. */
+
 
 export const COOKIE_DISPOSITIVO_CONFIAVEL = "mfa_dispositivo_confiavel";
 export const DIAS_DE_CONFIANCA = 30;
-const UM_DIA_MS = 86_400_000;
+const ONE_DAY_MS = 86_400_000;
 
-function hashDoToken(token: string): string {
+function tokenHash(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
@@ -20,7 +20,7 @@ function hashDoToken(token: string): string {
  * O `session_id` de um access token que o GoTrue ACABOU de devolver a este
  * servidor (`signInWithPassword`, `exchangeCodeForSession`).
  */
-function sessionIdDoAccessToken(accessToken: string): string | null {
+function accessTokenSessionId(accessToken: string): string | null {
   try {
     const payload = JSON.parse(Buffer.from(accessToken.split(".")[1] ?? "", "base64url").toString("utf8"));
     return typeof payload?.session_id === "string" ? payload.session_id : null;
@@ -44,9 +44,9 @@ export async function confiarNesteDispositivo(
   const { error } = await admin.from("mfa_trusted_devices").insert({
     user_id: userId,
     factor_id: factorId,
-    token_hash: hashDoToken(token),
+    token_hash: tokenHash(token),
     user_agent: userAgent?.slice(0, 300) ?? null,
-    expires_at: new Date(Date.now() + DIAS_DE_CONFIANCA * UM_DIA_MS).toISOString(),
+    expires_at: new Date(Date.now() + DIAS_DE_CONFIANCA * ONE_DAY_MS).toISOString(),
   });
   if (error) throw error;
   (await cookies()).set(COOKIE_DISPOSITIVO_CONFIAVEL, token, {
@@ -69,12 +69,12 @@ export async function reconhecerDispositivoConfiavel(
 ): Promise<boolean> {
   const token = (await cookies()).get(COOKIE_DISPOSITIVO_CONFIAVEL)?.value;
   if (!token) return false;
-  const sessionId = sessionIdDoAccessToken(accessToken);
+  const sessionId = accessTokenSessionId(accessToken);
   if (!sessionId) return false;
   const { data, error } = await createAdminClient()
     .from("mfa_trusted_devices")
     .update({ session_id: sessionId, last_used_at: new Date().toISOString() })
-    .eq("token_hash", hashDoToken(token))
+    .eq("token_hash", tokenHash(token))
     .eq("user_id", userId)
     .eq("factor_id", factorId)
     .gt("expires_at", new Date().toISOString())

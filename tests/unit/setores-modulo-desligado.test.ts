@@ -29,15 +29,15 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("módulo setores desligado: as rotas não existem", () => {
-  const casos: Array<[string, () => Promise<Response>]> = [
+describe("sectors module off: routes do not exist", () => {
+  const cases: Array<[string, () => Promise<Response>]> = [
     ["GET /sectors", () => setores.GET(req("GET"))],
     ["POST /sectors", () => setores.POST(req("POST", { name: "Suporte" }))],
     ["PATCH /sectors/[id]", () => setor.PATCH(req("PATCH", { name: "X" }), { params: Promise.resolve({ id: ID }) })],
     ["DELETE /sectors/[id]", () => setor.DELETE(req("DELETE"), { params: Promise.resolve({ id: ID }) })],
     ["PUT /sector/[user_id]", () => vinculo.PUT(req("PUT", { sector_ids: [ID] }), { params: Promise.resolve({ user_id: ID }) })],
-    // (9062) A fila de uma conversa é superfície do MESMO módulo: desligado, a
-    // rota que grava o destino não existe — nem para ler, nem para escrever.
+
+
     [
       "PUT /conversations/[id]/sector",
       () => filaDaConversa.PUT(req("PUT", { sector_id: ID }), { params: Promise.resolve({ id: ID }) }),
@@ -48,10 +48,10 @@ describe("módulo setores desligado: as rotas não existem", () => {
     ],
   ];
 
-  for (const [nome, chamar] of casos) {
-    it(`${nome} → 404, sem autorizar nem ler o banco`, async () => {
-      const res = await chamar();
-      expect(res.status).toBe(404);
+  for (const [name, call] of cases) {
+    it(`${name} → 404, without authorizing or reading the bank`, async () => {
+      const response = await call();
+      expect(response.status).toBe(404);
       expect(moduloLigado).toHaveBeenCalledWith(expect.anything(), "setores");
       expect(requireRole).not.toHaveBeenCalled();
       expect(createClient).not.toHaveBeenCalled();
@@ -59,18 +59,18 @@ describe("módulo setores desligado: as rotas não existem", () => {
   }
 });
 
-describe("módulo setores desligado: a Equipe não mostra a aba", () => {
-  // A página é componente de servidor com sessão; o contrato que importa é
-  // que a aba, o endereço `?aba=setores` e a coluna dependem da MESMA leitura.
-  const pagina = readFileSync("app/app/team/page.tsx", "utf8");
+describe("sectors module off: Team does not show the tab", () => {
 
-  it("a página lê o módulo e só desenha a aba quando ligado", () => {
-    expect(pagina).toContain('moduloLigado(createAdminClient(), "setores")');
-    expect(pagina).toMatch(/setoresLigado \? \(\s*<TabsTrigger value="sectors">/);
-    expect(pagina).toMatch(/setoresLigado \? \(\s*<TabsContent value="sectors"/);
+
+  const page = readFileSync("app/app/team/page.tsx", "utf8");
+
+  it("the page reads the module and only draws the tab when turned on", () => {
+    expect(page).toContain('moduloLigado(createAdminClient(), "setores")');
+    expect(page).toMatch(/setoresLigado \? \(\s*<TabsTrigger value="sectors">/);
+    expect(page).toMatch(/setoresLigado \? \(\s*<TabsContent value="sectors"/);
   });
 
-  it("a aba Atendimento recebe a mesma chave", () => {
-    expect(pagina).toContain("setoresLigado={setoresLigado}");
+  it("the Service tab receives the same key", () => {
+    expect(page).toContain("setoresLigado={setoresLigado}");
   });
 });

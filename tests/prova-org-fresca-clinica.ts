@@ -11,12 +11,12 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { persistSession: false },
 });
 
-/** O servidor sob prova. `PROVA_APP` permite apontar para um `next start` recém-buildado do HEAD. */
+
 const APP = process.env.PROVA_APP ?? "http://localhost:3000";
 const EVID = "evidence";
-const SENHA = "Clinica!Prova1234";
+const PASSWORD = "Clinica!Prova1234";
 
-/** O que o gatilho semeia, na ordem. É o fato que motiva a feature inteira. */
+
 const SEMEADO = [
   "Carrinho abandonado",
   "Aguardando pagamento",
@@ -28,8 +28,8 @@ const SEMEADO = [
   "Canceled",
 ];
 
-/** O vocabulário de uma clínica, na mesma ordem — é o que o dono vai digitar. */
-const CLINICA = [
+
+const CLINIC = [
   "First contact",
   "Avaliação",
   "Orçamento enviado",
@@ -40,12 +40,12 @@ const CLINICA = [
   "Desistiu",
 ];
 
-/** A etapa que o dono marca como fechamento — NÃO é a que nasceu marcada. */
-const FECHAMENTO = "Tratamento concluído";
-/** Onde o agente coloca o card no passo «Qualificado». */
-const DESTINO_QUALIFICADO = "Avaliação";
 
-interface Etapa {
+const CLOSING = "Tratamento concluído";
+
+const DESTINATION_QUALIFIED = "Avaliação";
+
+interface Stage {
   id: string;
   name: string;
   slug: string;
@@ -56,15 +56,15 @@ interface Etapa {
   agent_stage_hint: string | null;
 }
 
-let passos = 0;
-let falhas = 0;
-function ok(rotulo: string, condicao: boolean, detalhe = ""): void {
-  passos++;
-  if (!condicao) falhas++;
-  console.info(`${condicao ? "  OK  " : " FALHA"} ${rotulo}${detalhe ? ` — ${detalhe}` : ""}`);
+let steps = 0;
+let failures = 0;
+function ok(label: string, condition: boolean, detail = ""): void {
+  steps++;
+  if (!condition) failures++;
+  console.info(`${condition ? "  OK  " : " FALHA"} ${label}${detail ? ` — ${detail}` : ""}`);
 }
 
-async function contagens(): Promise<Record<string, number>> {
+async function counts(): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   for (const t of ["organizations", "crm_pipelines", "crm_stages", "crm_leads", "contacts"]) {
     const { count } = await admin.from(t).select("id", { count: "exact", head: true });
@@ -73,47 +73,47 @@ async function contagens(): Promise<Record<string, number>> {
   return out;
 }
 
-async function etapas(pipelineId: string): Promise<Etapa[]> {
+async function stages(pipelineId: string): Promise<Stage[]> {
   const { data } = await admin
     .from("crm_stages")
     .select("id, name, slug, position, is_won, is_lost, is_archived, agent_stage_hint")
     .eq("pipeline_id", pipelineId)
     .order("position");
-  return (data ?? []) as Etapa[];
+  return (data ?? []) as Stage[];
 }
 
 async function login(page: Page, email: string): Promise<void> {
   await page.goto(`${APP}/login`);
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(SENHA);
+  await page.locator("#password").fill(PASSWORD);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
 }
 
 async function main(): Promise<void> {
-  const antes = await contagens();
-  console.info(`contagens antes: ${JSON.stringify(antes)}\n`);
+  const before = await counts();
+  console.info(`contagens antes: ${JSON.stringify(before)}\n`);
 
   const orgId = randomUUID();
-  const sufixo = orgId.slice(0, 8);
-  const email = `clinica-prova-${sufixo}@deskcomm.test`;
+  const suffix = orgId.slice(0, 8);
+  const email = `clinica-prova-${suffix}@deskcomm.test`;
   let userId: string | null = null;
   const browser = await chromium.launch();
 
   try {
-    // ---- 1. a organização nasce. O GATILHO semeia o funil de e-commerce ----
-    const { error: eOrg } = await admin.from("organizations").insert({
+
+    const { error: andOrg } = await admin.from("organizations").insert({
       id: orgId,
-      slug: `clinica-prova-${sufixo}`,
+      slug: `clinica-prova-${suffix}`,
       display_name: "Clínica Prova (org fresca)",
       legal_name: "Clínica Prova (org fresca)",
       timezone: "America/Sao_Paulo",
       locale: "pt-BR",
-      // A tela de funis não é onboarding; sem isto o app manda o usuário para o
-      // fluxo de primeiros passos, que não é o que está sendo provado aqui.
+
+
       onboarded_at: new Date().toISOString(),
     } as never);
-    if (eOrg) throw new Error(`criar org: ${eOrg.message}`);
+    if (andOrg) throw new Error(`criar org: ${andOrg.message}`);
 
     const { data: pipes } = await admin
       .from("crm_pipelines")
@@ -123,7 +123,7 @@ async function main(): Promise<void> {
     const pipelineId = (pipes as { id: string; name: string }[])[0]!.id;
     ok("e ele se chama «Pedidos»", (pipes as { name: string }[])[0]!.name === "Orders");
 
-    const semeadas = await etapas(pipelineId);
+    const semeadas = await stages(pipelineId);
     ok(
       "as 8 etapas semeadas têm vocabulário de E-COMMERCE",
       JSON.stringify(semeadas.map((e) => e.name)) === JSON.stringify(SEMEADO),
@@ -138,57 +138,57 @@ async function main(): Promise<void> {
       semeadas.every((e) => e.agent_stage_hint === null),
     );
 
-    // ---- 2. o dono da clínica: usuário manager de verdade ----
-    const { data: u, error: eU } = await admin.auth.admin.createUser({
+
+    const { data: u, error: andU } = await admin.auth.admin.createUser({
       email,
-      password: SENHA,
+      password: PASSWORD,
       email_confirm: true,
       user_metadata: { full_name: "Dona da Clínica" },
     });
-    if (eU || !u?.user) throw new Error(`criar usuário: ${eU?.message}`);
+    if (andU || !u?.user) throw new Error(`criar usuário: ${andU?.message}`);
     userId = u.user.id;
-    const { error: eM } = await admin.from("user_organizations").insert({
+    const { error: andM } = await admin.from("user_organizations").insert({
       user_id: userId,
       organization_id: orgId,
       role: "manager",
       accepted_at: new Date().toISOString(),
     } as never);
-    if (eM) throw new Error(`membership: ${eM.message}`);
+    if (andM) throw new Error(`membership: ${andM.message}`);
 
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     await login(page, email);
     await page.goto(`${APP}/app/settings/tenant/pipelines`);
-    const secaoEtapas = page.locator(`[data-testid="etapas-${pipelineId}"]`);
-    await secaoEtapas.waitFor({ state: "visible", timeout: 30_000 });
+    const sectionStages = page.locator(`[data-testid="etapas-${pipelineId}"]`);
+    await sectionStages.waitFor({ state: "visible", timeout: 30_000 });
     await page.screenshot({ path: `${EVID}/org-fresca-1-ecommerce.png`, fullPage: true });
 
     for (let i = 0; i < semeadas.length; i++) {
-      const campo = page.getByTestId(`nome-${semeadas[i]!.id}`);
-      await campo.fill(CLINICA[i]!);
-      await campo.blur();
-      const limite = Date.now() + 15_000;
-      let gravado = false;
-      while (Date.now() < limite && !gravado) {
+      const field = page.getByTestId(`nome-${semeadas[i]!.id}`);
+      await field.fill(CLINIC[i]!);
+      await field.blur();
+      const limit = Date.now() + 15_000;
+      let recorded = false;
+      while (Date.now() < limit && !recorded) {
         const { data } = await admin
           .from("crm_stages")
           .select("name")
           .eq("id", semeadas[i]!.id)
           .maybeSingle();
-        gravado = (data as { name: string } | null)?.name === CLINICA[i]!;
-        if (!gravado) await page.waitForTimeout(300);
+        recorded = (data as { name: string } | null)?.name === CLINIC[i]!;
+        if (!recorded) await page.waitForTimeout(300);
       }
-      if (!gravado) {
-        const erro = page.getByTestId(`etapa-erro-${semeadas[i]!.id}`);
-        const texto = (await erro.isVisible().catch(() => false))
-          ? await erro.innerText()
+      if (!recorded) {
+        const errorLocal = page.getByTestId(`etapa-erro-${semeadas[i]!.id}`);
+        const text = (await errorLocal.isVisible().catch(() => false))
+          ? await errorLocal.innerText()
           : "(a tela não mostrou erro)";
-        console.info(`  ...«${semeadas[i]!.name}» → «${CLINICA[i]!}» não gravou: ${texto}`);
+        console.info(`  ...«${semeadas[i]!.name}» → «${CLINIC[i]!}» não gravou: ${text}`);
       }
     }
-    const renomeadas = await etapas(pipelineId);
+    const renomeadas = await stages(pipelineId);
     ok(
       "as 8 etapas foram renomeadas para o vocabulário da clínica PELA TELA",
-      JSON.stringify(renomeadas.map((e) => e.name)) === JSON.stringify(CLINICA),
+      JSON.stringify(renomeadas.map((e) => e.name)) === JSON.stringify(CLINIC),
       renomeadas.map((e) => e.name).join(" · "),
     );
     ok(
@@ -197,72 +197,72 @@ async function main(): Promise<void> {
         JSON.stringify(semeadas.map((e) => e.slug)),
     );
 
-    // ---- 4. MARCAR o fechamento PELA TELA (a marcação sai de «Pago») ----
-    const novoFechamento = renomeadas.find((e) => e.name === FECHAMENTO)!;
-    const fechamentoDeFabrica = renomeadas.find((e) => e.is_won)!;
+
+    const newClosing = renomeadas.find((e) => e.name === CLOSING)!;
+    const closingOfFactory = renomeadas.find((e) => e.is_won)!;
     ok(
       "antes do clique, o fechamento ainda é a etapa que nasceu marcada",
-      fechamentoDeFabrica.slug === "pago" && novoFechamento.is_won === false,
-      `«${fechamentoDeFabrica.name}» (slug ${fechamentoDeFabrica.slug})`,
+      closingOfFactory.slug === "pago" && newClosing.is_won === false,
+      `«${closingOfFactory.name}» (slug ${closingOfFactory.slug})`,
     );
-    await page.getByTestId(`papel-${novoFechamento.id}`).click();
+    await page.getByTestId(`papel-${newClosing.id}`).click();
     await page.getByRole("option", { name: "This is where the client closes" }).click();
-    const confirmacao = page.getByTestId(`confirmar-papel-${novoFechamento.id}`);
-    if (await confirmacao.isVisible().catch(() => false)) {
-      await page.getByTestId(`confirmar-papel-sim-${novoFechamento.id}`).click();
+    const confirmation = page.getByTestId(`confirmar-papel-${newClosing.id}`);
+    if (await confirmation.isVisible().catch(() => false)) {
+      await page.getByTestId(`confirmar-papel-sim-${newClosing.id}`).click();
     }
     await page.waitForTimeout(1500);
-    const comFechamento = await etapas(pipelineId);
-    const ganho = comFechamento.filter((e) => e.is_won);
+    const withClosing = await stages(pipelineId);
+    const gain = withClosing.filter((e) => e.is_won);
     ok(
-      `o fechamento passou a ser «${FECHAMENTO}», e só ele`,
-      ganho.length === 1 && ganho[0]!.id === novoFechamento.id,
-      ganho.map((e) => e.name).join() || "nenhuma",
+      `o fechamento passou a ser «${CLOSING}», e só ele`,
+      gain.length === 1 && gain[0]!.id === newClosing.id,
+      gain.map((e) => e.name).join() || "nenhuma",
     );
     await page.screenshot({ path: `${EVID}/org-fresca-2-clinica.png`, fullPage: true });
 
-    // ---- 5. um negócio de verdade, parado na primeira etapa ----
+
     const contactId = randomUUID();
     await admin
       .from("contacts")
       .insert({ id: contactId, organization_id: orgId, name: "Paciente da prova" } as never);
     const leadId = randomUUID();
-    const primeira = comFechamento[0]!;
+    const first = withClosing[0]!;
     await admin.from("crm_leads").insert({
       id: leadId,
       organization_id: orgId,
       pipeline_id: pipelineId,
-      stage_id: primeira.id,
+      stage_id: first.id,
       contact_id: contactId,
       title: "Consulta da prova",
       position_in_stage: 1,
     } as never);
 
-    /** A ponte que o turno chama (`inbound-turn.ts`), com o client real. */
-    const ponte = (passo: "qualified" | "won") =>
+
+    const bridge = (step: "qualified" | "won") =>
       mirrorLeadStageToCrm({} as never, { supabase: admin } as never, {
-        // O funil do agente é por CONTATO: `leadId` aqui é o contact_id do CRM.
+
         tenantId: orgId,
         leadId: contactId,
-        toStage: passo,
+        toStage: step,
       });
-    const ondeEstaOCard = async (lista: Etapa[]) => {
+    const whereIsCard = async (list: Stage[]) => {
       const { data } = await admin
         .from("crm_leads")
         .select("stage_id")
         .eq("id", leadId)
         .maybeSingle();
-      return lista.find((e) => e.id === (data as { stage_id: string }).stage_id)!;
+      return list.find((e) => e.id === (data as { stage_id: string }).stage_id)!;
     };
 
-    // ---- 6. CONTROLE: sem mapeamento, o agente NÃO move (e diz por quê) ----
-    const cQual = await ponte("qualified");
-    const cWon = await ponte("won");
-    const cardNoControle = await ondeEstaOCard(comFechamento);
+
+    const cWhich = await bridge("qualified");
+    const cWon = await bridge("won");
+    const cardInControl = await whereIsCard(withClosing);
     ok(
       "CONTROLE «Qualificado»: a ponte recusa por falta de mapeamento",
-      !cQual.ok && cQual.reason === "not_configured",
-      JSON.stringify(cQual),
+      !cWhich.ok && cWhich.reason === "not_configured",
+      JSON.stringify(cWhich),
     );
     ok(
       "CONTROLE «Ganho»: a ponte recusa por falta de mapeamento",
@@ -271,53 +271,53 @@ async function main(): Promise<void> {
     );
     ok(
       "CONTROLE: o card não saiu do lugar",
-      cardNoControle.id === primeira.id,
-      `«${cardNoControle.name}»`,
+      cardInControl.id === first.id,
+      `«${cardInControl.name}»`,
     );
 
-    // ---- 7. MAPEAR os passos PELA TELA, escolhendo pelo NOME visível ----
-    const secaoMap = page.locator(`[data-testid="mapeamento-${pipelineId}"]`);
-    await secaoMap.locator('[data-testid="etapa-qualified"]').waitFor({ state: "visible" });
-    await secaoMap.locator('[data-testid="etapa-qualified"]').click();
-    await page.getByRole("option", { name: DESTINO_QUALIFICADO, exact: true }).click();
-    await secaoMap.locator('[data-testid="etapa-won"]').click();
-    await page.getByRole("option", { name: FECHAMENTO, exact: true }).click();
-    await secaoMap.locator('[data-testid="salvar-mapeamento"]').click();
+
+    const sectionMap = page.locator(`[data-testid="mapeamento-${pipelineId}"]`);
+    await sectionMap.locator('[data-testid="etapa-qualified"]').waitFor({ state: "visible" });
+    await sectionMap.locator('[data-testid="etapa-qualified"]').click();
+    await page.getByRole("option", { name: DESTINATION_QUALIFIED, exact: true }).click();
+    await sectionMap.locator('[data-testid="etapa-won"]').click();
+    await page.getByRole("option", { name: CLOSING, exact: true }).click();
+    await sectionMap.locator('[data-testid="salvar-mapeamento"]').click();
     await page.getByText("Choices saved.").waitFor({ state: "visible", timeout: 20_000 });
     await page.screenshot({ path: `${EVID}/org-fresca-3-mapeado.png`, fullPage: true });
 
-    const mapeadas = await etapas(pipelineId);
-    const porHint = (h: string) => mapeadas.find((e) => e.agent_stage_hint === h);
+    const mapeadas = await stages(pipelineId);
+    const byHint = (h: string) => mapeadas.find((e) => e.agent_stage_hint === h);
     ok(
-      `«Qualificado» ficou gravado em «${DESTINO_QUALIFICADO}»`,
-      porHint("qualified")?.name === DESTINO_QUALIFICADO,
-      porHint("qualified")?.name ?? "nenhuma",
+      `«Qualificado» ficou gravado em «${DESTINATION_QUALIFIED}»`,
+      byHint("qualified")?.name === DESTINATION_QUALIFIED,
+      byHint("qualified")?.name ?? "nenhuma",
     );
     ok(
-      `«Ganho» ficou gravado em «${FECHAMENTO}»`,
-      porHint("won")?.name === FECHAMENTO,
-      porHint("won")?.name ?? "nenhuma",
-    );
-
-    // ---- 8. A MESMA CHAMADA, agora movendo — para o nome que ele digitou ----
-    const rQual = await ponte("qualified");
-    const depoisQual = await ondeEstaOCard(mapeadas);
-    ok(
-      `a ponte move o card para «${DESTINO_QUALIFICADO}» — nome digitado na tela`,
-      rQual.ok && depoisQual.name === DESTINO_QUALIFICADO,
-      `${JSON.stringify(rQual)} · card em «${depoisQual.name}»`,
+      `«Ganho» ficou gravado em «${CLOSING}»`,
+      byHint("won")?.name === CLOSING,
+      byHint("won")?.name ?? "nenhuma",
     );
 
-    const rWon = await ponte("won");
-    const depoisWon = await ondeEstaOCard(mapeadas);
+
+    const rWhich = await bridge("qualified");
+    const afterWhich = await whereIsCard(mapeadas);
     ok(
-      `a ponte move o card para «${FECHAMENTO}» — etapa marcada na tela`,
-      rWon.ok && depoisWon.name === FECHAMENTO,
-      `${JSON.stringify(rWon)} · card em «${depoisWon.name}»`,
+      `a ponte move o card para «${DESTINATION_QUALIFIED}» — nome digitado na tela`,
+      rWhich.ok && afterWhich.name === DESTINATION_QUALIFIED,
+      `${JSON.stringify(rWhich)} · card em «${afterWhich.name}»`,
+    );
+
+    const rWon = await bridge("won");
+    const afterWon = await whereIsCard(mapeadas);
+    ok(
+      `a ponte move o card para «${CLOSING}» — etapa marcada na tela`,
+      rWon.ok && afterWon.name === CLOSING,
+      `${JSON.stringify(rWon)} · card em «${afterWon.name}»`,
     );
     ok(
       "nenhuma dessas etapas existia no funil de e-commerce que veio de fábrica",
-      !SEMEADO.includes(DESTINO_QUALIFICADO) && !SEMEADO.includes(FECHAMENTO),
+      !SEMEADO.includes(DESTINATION_QUALIFIED) && !SEMEADO.includes(CLOSING),
     );
 
     const { data: ativs } = await admin
@@ -325,47 +325,47 @@ async function main(): Promise<void> {
       .select("type, reason, actor_kind, payload")
       .eq("lead_id", leadId)
       .order("created_at");
-    const linhas = (ativs ?? []) as {
+    const rows = (ativs ?? []) as {
       type: string;
       reason: string;
       actor_kind: string;
       payload: { passo_do_agente?: string } | null;
     }[];
-    console.info(`\nTIMELINE do negócio (${linhas.length} linhas):`);
-    for (const a of linhas)
+    console.info(`\nTIMELINE do negócio (${rows.length} linhas):`);
+    for (const a of rows)
       console.info(
         `  · ${a.type} · ator=${a.actor_kind} · ${a.reason} · passo=${a.payload?.passo_do_agente}`,
       );
     ok(
       "as duas mudanças deixaram rastro nomeando as etapas do TENANT e o passo do agente",
-      linhas.length === 2 &&
-        linhas.every((a) => a.type === "stage_changed") &&
-        linhas[0]!.reason.includes(DESTINO_QUALIFICADO) &&
-        linhas[0]!.payload?.passo_do_agente === "qualified" &&
-        linhas[1]!.reason.includes(FECHAMENTO) &&
-        linhas[1]!.payload?.passo_do_agente === "won",
-      linhas.map((a) => `${a.reason} [${a.payload?.passo_do_agente}]`).join(" | "),
+      rows.length === 2 &&
+        rows.every((a) => a.type === "stage_changed") &&
+        rows[0]!.reason.includes(DESTINATION_QUALIFIED) &&
+        rows[0]!.payload?.passo_do_agente === "qualified" &&
+        rows[1]!.reason.includes(CLOSING) &&
+        rows[1]!.payload?.passo_do_agente === "won",
+      rows.map((a) => `${a.reason} [${a.payload?.passo_do_agente}]`).join(" | "),
     );
 
     await page.goto(`${APP}/app/settings/tenant/pipelines`);
-    await secaoEtapas.waitFor({ state: "visible", timeout: 30_000 });
+    await sectionStages.waitFor({ state: "visible", timeout: 30_000 });
     await page.screenshot({ path: `${EVID}/org-fresca-4-final.png`, fullPage: true });
   } finally {
     await browser.close();
-    // ---- 9. a organização de teste some, e as contagens voltam ----
+
     await admin.from("organizations").delete().eq("id", orgId);
     if (userId) await admin.auth.admin.deleteUser(userId);
-    const depois = await contagens();
-    console.info(`\ncontagens depois: ${JSON.stringify(depois)}`);
+    const after = await counts();
+    console.info(`\ncontagens depois: ${JSON.stringify(after)}`);
     ok(
       "a organização de teste foi apagada e TODAS as contagens voltaram ao valor de antes",
-      JSON.stringify(antes) === JSON.stringify(depois),
-      `antes ${JSON.stringify(antes)} · depois ${JSON.stringify(depois)}`,
+      JSON.stringify(before) === JSON.stringify(after),
+      `antes ${JSON.stringify(before)} · depois ${JSON.stringify(after)}`,
     );
   }
 
-  console.info(`\n${falhas === 0 ? "✅" : "❌"} ${passos - falhas}/${passos}`);
-  if (falhas > 0) process.exitCode = 1;
+  console.info(`\n${failures === 0 ? "✅" : "❌"} ${steps - failures}/${steps}`);
+  if (failures > 0) process.exitCode = 1;
 }
 
 void main();

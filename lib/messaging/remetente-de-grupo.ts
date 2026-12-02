@@ -20,8 +20,8 @@ export type RemetenteRotulavel = Pick<RemetenteDeGrupo, "name" | "phone"> | Reme
 
 export function lerRemetenteDeGrupo(metadata: unknown): RemetenteDeGrupo | null {
   if (!metadata || typeof metadata !== "object") return null;
-  const bruto = (metadata as Record<string, unknown>).group_sender;
-  const r = remetenteDeGrupoSchema.safeParse(bruto);
+  const raw = (metadata as Record<string, unknown>).group_sender;
+  const r = remetenteDeGrupoSchema.safeParse(raw);
   return r.success ? r.data : null;
 }
 

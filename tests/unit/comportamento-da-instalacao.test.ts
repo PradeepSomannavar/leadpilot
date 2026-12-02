@@ -21,22 +21,22 @@ import {
 } from "@/lib/instalacao/comportamento";
 import { carregarComportamentoPorPool, pisoDoComportamentoDoMotor } from "@/lib/instalacao/comportamento-sql";
 
-/** A linha como ela sai do banco: snake_case, colunas NOT NULL. */
-const LINHA = {
+
+const ROW = {
   orcamento_de_ia: "off",
   exigir_assinatura_no_webhook: true,
   divulgacao_de_pagamento: "veto",
   promessa_semantica: false,
 };
 
-const PISO: ComportamentoDaInstalacao = {
+const FLOOR: ComportamentoDaInstalacao = {
   orcamento_de_ia: "on",
   exigir_assinatura_no_webhook: false,
   divulgacao_de_pagamento: "inject",
   promessa_semantica: true,
 };
 
-const envDoMotor = () =>
+const envDoEngine = () =>
   loadEnv({
     NODE_ENV: "test",
     SUPABASE_DB_URL: "postgresql://postgres:postgres@localhost/postgres",
@@ -50,8 +50,8 @@ beforeEach(() => {
   esquecerComportamento();
 });
 
-describe("comportamento da instalação", () => {
-  it("sem leitura do banco, cada leitor responde com o piso — o comportamento de ontem", () => {
+describe("installation behavior", () => {
+  it("without bank reading, each reader responds with the floor — yesterday's behavior", () => {
     expect(comportamentoEmVigor()).toBeNull();
     expect(chaveDeOrcamentoDaInstalacao("off")).toBe("off");
     expect(modoDeDivulgacaoDaInstalacao("inject")).toBe("inject");
@@ -59,8 +59,8 @@ describe("comportamento da instalação", () => {
     expect(exigirAssinaturaNoWebhookDaInstalacao(true)).toBe(true);
   });
 
-  it("a linha do banco vence o piso, nas quatro chaves", async () => {
-    await carregarComportamento(async () => LINHA, PISO);
+  it("the bank line beats the floor, in the four keys", async () => {
+    await carregarComportamento(async () => ROW, FLOOR);
 
     expect(comportamentoEmVigor()).toEqual({
       orcamento_de_ia: "off",
@@ -74,69 +74,69 @@ describe("comportamento da instalação", () => {
     expect(exigirAssinaturaNoWebhookDaInstalacao(false)).toBe(true);
   });
 
-  it("linha AUSENTE é resposta, não falha: vale o piso, e ele fica conhecido", async () => {
-    const visto = await carregarComportamento(async () => null, PISO);
+  it("ABSENT line is an answer, it doesn't fail: it's worth the floor, and it becomes known", async () => {
+    const visa = await carregarComportamento(async () => null, FLOOR);
 
-    expect(visto).toEqual(PISO);
-    expect(comportamentoEmVigor()).toEqual(PISO);
+    expect(visa).toEqual(FLOOR);
+    expect(comportamentoEmVigor()).toEqual(FLOOR);
   });
 
-  it("leitura que falha NÃO apaga o último valor conhecido", async () => {
-    await carregarComportamento(async () => LINHA, PISO);
+  it("Failing read does NOT erase the last known value", async () => {
+    await carregarComportamento(async () => ROW, FLOOR);
 
-    const visto = await carregarComportamento(async () => {
+    const visa = await carregarComportamento(async () => {
       throw new Error("banco fora do ar");
-    }, PISO);
+    }, FLOOR);
 
-    expect(visto).toEqual(LINHA);
+    expect(visa).toEqual(ROW);
     expect(chaveDeOrcamentoDaInstalacao("on")).toBe("off");
   });
 
-  it("valor irreconhecível no banco cai no piso — e nunca em 'off'", async () => {
-    await carregarComportamento(async () => ({ ...LINHA, orcamento_de_ia: "banana" }), PISO);
+  it("unrecognizable value in the bank falls to the floor — and never on 'off'", async () => {
+    await carregarComportamento(async () => ({ ...ROW, orcamento_de_ia: "banana" }), FLOOR);
 
     expect(chaveDeOrcamentoDaInstalacao("on")).toBe("on");
   });
 
-  it("o worker lê a linha pelo pool (pg cru) e uma leitura quebrada não derruba nada", async () => {
-    const env = envDoMotor();
-    const pool = { query: async () => ({ rows: [LINHA] }) };
+  it("the worker reads the line from the pool (raw pg) and a broken read doesn't drop anything", async () => {
+    const env = envDoEngine();
+    const pool = { query: async () => ({ rows: [ROW] }) };
 
     await carregarComportamentoPorPool(pool, pisoDoComportamentoDoMotor(env));
     expect(chaveDeOrcamentoDaInstalacao("on")).toBe("off");
 
-    const quebrado = {
+    const broken = {
       query: async () => {
         throw new Error("pool caiu");
       },
     };
     await expect(
-      carregarComportamentoPorPool(quebrado, pisoDoComportamentoDoMotor(env)),
-    ).resolves.toEqual(LINHA);
+      carregarComportamentoPorPool(broken, pisoDoComportamentoDoMotor(env)),
+    ).resolves.toEqual(ROW);
     expect(chaveDeOrcamentoDaInstalacao("on")).toBe("off");
   });
 
-  it("os knobs do TURNO seguem a instalação, não só o .env", () => {
-    const env = envDoMotor();
+  it("the TURNO knobs follow the installation, not just the .env", () => {
+    const env = envDoEngine();
 
-    const antes = turnKnobsFromEnv(env);
-    expect(antes.disclosureMode).toBe("inject");
-    expect(antes.promiseSemantic?.enabled).toBe(true);
+    const before = turnKnobsFromEnv(env);
+    expect(before.disclosureMode).toBe("inject");
+    expect(before.promiseSemantic?.enabled).toBe(true);
 
-    return carregarComportamento(async () => LINHA, pisoDoComportamentoDoMotor(env)).then(() => {
-      const depois = turnKnobsFromEnv(env);
-      expect(depois.disclosureMode).toBe("veto");
-      expect(depois.promiseSemantic?.enabled).toBe(false);
+    return carregarComportamento(async () => ROW, pisoDoComportamentoDoMotor(env)).then(() => {
+      const after = turnKnobsFromEnv(env);
+      expect(after.disclosureMode).toBe("veto");
+      expect(after.promiseSemantic?.enabled).toBe(false);
     });
   });
 
-  it("o portão do webhook do canal exige assinatura quando a INSTALAÇÃO exige", async () => {
-    const semAssinatura = { rawBody: BODY, signatureHeader: null, sessionSecret: null };
-    expect(authenticateWahaWebhook(semAssinatura)).toEqual({ ok: true, signatureVerified: false });
+  it("channel webhook gate requires subscription when INSTALLATION requires", async () => {
+    const withoutSignature = { rawBody: BODY, signatureHeader: null, sessionSecret: null };
+    expect(authenticateWahaWebhook(withoutSignature)).toEqual({ ok: true, signatureVerified: false });
 
-    await carregarComportamento(async () => LINHA, PISO);
+    await carregarComportamento(async () => ROW, FLOOR);
 
-    expect(authenticateWahaWebhook(semAssinatura)).toEqual({
+    expect(authenticateWahaWebhook(withoutSignature)).toEqual({
       ok: false,
       reason: "signature_required",
     });

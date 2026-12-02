@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const USUARIO = "22222222-2222-4222-8222-222222222222";
+const USER = "22222222-2222-4222-8222-222222222222";
 const CLIENT_ID = "399470356836-r0kgrpnv5vutp8fsq263sa4kcafv9b4m.apps.googleusercontent.com";
 const SECRET = "GOCSPX-abcdEFGH1234_ijklMNOP5678-qrs";
 
-/** O que o Postgres devolve de verdade quando a cor não passa no CHECK. */
-const ERRO_DA_COR = {
+
+const ERROR_OF_COLOR = {
   code: "23514",
   message:
     'new row for relation "platform_branding" violates check constraint "platform_branding_accent_hex"',
@@ -13,8 +13,8 @@ const ERRO_DA_COR = {
   hint: null,
 };
 
-/** O que o PostgREST devolve quando o `service_role` perde o grant. */
-const ERRO_DE_PERMISSAO = {
+
+const ERROR_OF_PERMISSION = {
   code: "42501",
   message: 'permission denied for table "platform_google_oauth"',
   details: null,
@@ -34,15 +34,15 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
   escritaDeAdminOuRecusa: async () => ({
     ok: true,
-    ctx: { user: { id: USUARIO }, platformAdmin: { scope: "full" } },
+    ctx: { user: { id: USER }, platformAdmin: { scope: "full" } },
   }),
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => ({
-      upsert: async (valores: Record<string, unknown>) => {
-        h.gravacoes.push(valores);
+      upsert: async (values: Record<string, unknown>) => {
+        h.gravacoes.push(values);
         return { error: h.erro };
       },
       select: () => ({
@@ -58,20 +58,20 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 vi.mock("@/lib/webhooks/secrets", () => ({
-  encryptWebhookSecret: async (_admin: unknown, valor: string) => `cifra(${valor})`,
+  encryptWebhookSecret: async (admin: unknown, value: string) => `cifra(${value})`,
 }));
 vi.mock("@/lib/agenda/google/config", () => ({ invalidarCredencialDoGoogle: () => undefined }));
 vi.mock("@/lib/channels/meta/app", () => ({ invalidarAppDaMeta: () => undefined }));
 vi.mock("@/lib/branding/instalacao", () => ({ invalidarMarcaDaInstalacao: () => undefined }));
 
-/** O que a tela não pode dizer, em nenhum desfecho. */
+
 const VAZAMENTOS = ["error.message", "constraint", "relation", "violates"];
 
-function semVazamento(resultado: { ok: boolean; error?: string }, erro: typeof h.erro) {
-  const serializado = JSON.stringify(resultado);
-  for (const proibido of VAZAMENTOS) expect(serializado.toLowerCase()).not.toContain(proibido);
-  if (erro) {
-    expect(serializado).not.toContain(erro.message);
+function withoutLeak(result: { ok: boolean; error?: string }, error: typeof h.erro) {
+  const serializado = JSON.stringify(result);
+  for (const prohibited of VAZAMENTOS) expect(serializado.toLowerCase()).not.toContain(prohibited);
+  if (error) {
+    expect(serializado).not.toContain(error.message);
     expect(serializado).not.toContain("platform_branding");
     expect(serializado).not.toContain("platform_google_oauth");
   }
@@ -83,8 +83,8 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
-describe("updateBranding — o cru fica no log, a cor tem frase própria", () => {
-  const ENTRADA = {
+describe("updateBranding — the raw remains in the log, the color has its own phrase", () => {
+  const ENTRY = {
     app_name: "Webtecnica",
     logo_url: null,
     accent_hex: "#1a2b3c",
@@ -92,71 +92,71 @@ describe("updateBranding — o cru fica no log, a cor tem frase própria", () =>
     show_powered_by: false,
   };
 
-  it("⭐ recusa da cor: toast com a frase da COR, sem constraint/relation/violates, e com o cru no log", async () => {
-    h.erro = ERRO_DA_COR;
+  it("⭐ color refusal: toast with the COLOR phrase, without constraint/relation/violates, and with raw in the log", async () => {
+    h.erro = ERROR_OF_COLOR;
 
     const { updateBranding } = await import("@/app/actions/settings/updateBranding");
-    const r = await updateBranding(ENTRADA);
+    const r = await updateBranding(ENTRY);
 
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
     expect(r.error).toBe(
       "The brand color must be a six-digit hexadecimal, like #1a2b3c.",
     );
-    semVazamento(r, ERRO_DA_COR);
+    withoutLeak(r, ERROR_OF_COLOR);
 
     const log = vi.mocked(console.error).mock.calls.map((c) => String(c[0])).join("\n");
     expect(log).toContain("platform_branding_accent_hex");
     expect(log).toContain('"code":"23514"');
   });
 
-  it("erro desconhecido cai na genérica — nunca no texto do servidor", async () => {
+  it("unknown error falls into the generic — never in the server text", async () => {
     h.erro = { code: "XX000", message: 'relation "platform_branding" is locked' };
 
     const { updateBranding } = await import("@/app/actions/settings/updateBranding");
-    const r = await updateBranding(ENTRADA);
+    const r = await updateBranding(ENTRY);
 
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
     expect(r.error).toBe("Couldn't save. Try again.");
-    semVazamento(r, h.erro);
+    withoutLeak(r, h.erro);
   });
 
-  it("o caminho de sucesso continua devolvendo `{ ok: true }`", async () => {
+  it("the success path keeps returning `{ ok: true }`", async () => {
     const { updateBranding } = await import("@/app/actions/settings/updateBranding");
-    const r = await updateBranding(ENTRADA);
+    const r = await updateBranding(ENTRY);
 
     expect(r).toEqual({ ok: true });
     expect(h.gravacoes).toHaveLength(1);
   });
 });
 
-describe("updateGoogleOAuth — permissão negada não nomeia a tabela no toast", () => {
-  it("⭐ 42501 vira a frase de permissão, e o cru vai para o log", async () => {
-    h.erro = ERRO_DE_PERMISSAO;
+describe("updateGoogleOAuth — permission denied does not name table in toast", () => {
+  it("⭐ 42501 turns the permission phrase, and the raw goes to the log", async () => {
+    h.erro = ERROR_OF_PERMISSION;
 
-    const { updateGoogleOAuth } = await import("@/app/actions/settings/updateGoogleOAuth");
-    const r = await updateGoogleOAuth({ client_id: CLIENT_ID, client_secret: SECRET });
+    const { updateGoogleOAuth: updateGoogleAuth } = await import("@/app/actions/settings/updateGoogleOAuth");
+    const r = await updateGoogleAuth({ client_id: CLIENT_ID, client_secret: SECRET });
 
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
     expect(r.error).toBe("Your account doesn't have permission to save this setting.");
-    semVazamento(r, ERRO_DE_PERMISSAO);
+    withoutLeak(r, ERROR_OF_PERMISSION);
 
     const log = vi.mocked(console.error).mock.calls.map((c) => String(c[0])).join("\n");
     expect(log).toContain("platform_google_oauth");
   });
 
-  it("o caminho de sucesso continua devolvendo `{ ok: true }`", async () => {
-    const { updateGoogleOAuth } = await import("@/app/actions/settings/updateGoogleOAuth");
-    const r = await updateGoogleOAuth({ client_id: CLIENT_ID, client_secret: SECRET });
+  it("the success path keeps returning `{ ok: true }`", async () => {
+    const { updateGoogleOAuth: updateGoogleAuth } = await import("@/app/actions/settings/updateGoogleOAuth");
+    const r = await updateGoogleAuth({ client_id: CLIENT_ID, client_secret: SECRET });
 
     expect(r).toEqual({ ok: true });
   });
 });
 
-describe("updateMetaApp — a recusa de banco não vaza o nome da tabela", () => {
-  it("⭐ 42501 vira a frase de permissão, e o cru vai para o log", async () => {
+describe("updateMetaApp — bank refusal does not leak table name", () => {
+  it("⭐ 42501 turns the permission phrase, and the raw goes to the log", async () => {
     h.erro = {
       code: "42501",
       message: 'permission denied for table "platform_meta_app"',
@@ -164,12 +164,12 @@ describe("updateMetaApp — a recusa de banco não vaza o nome da tabela", () =>
       hint: null,
     };
 
-    const { updateMetaApp } = await import("@/app/actions/settings/updateMetaApp");
-    const r = await updateMetaApp({ app_secret: "0123456789abcdef0123456789abcdef" });
+    const { updateMetaApp: updateGoalApp } = await import("@/app/actions/settings/updateMetaApp");
+    const r = await updateGoalApp({ app_secret: "0123456789abcdef0123456789abcdef" });
 
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
     expect(r.error).toBe("Your account doesn't have permission to save this setting.");
-    semVazamento(r, h.erro);
+    withoutLeak(r, h.erro);
   });
 });

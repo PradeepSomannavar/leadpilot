@@ -10,33 +10,33 @@ import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import { TETO_TOOLS_POR_AGENTE, estadoDoPacote } from "@/lib/mcp/tools/selecao-por-pacote";
 
 const IDS = capacidadesPadraoDoOnboarding();
-const CATALOGO = catalogoComHandler();
-const porNome = new Map(TOOL_CATALOG.map((c) => [c.name, c]));
+const CATALOG = catalogoComHandler();
+const byName = new Map(TOOL_CATALOG.map((c) => [c.name, c]));
 
-describe("capacidades padrão do onboarding", () => {
-  it("não é vazio — o agente entregue precisa alcançar o CRM", () => {
-    // O defeito de origem: `tool_ids='{}'` faz o turno não montar ferramenta
-    // nenhuma, e o funil nunca anda.
+describe("standard onboarding capabilities", () => {
+  it("is not empty — the delivered agent needs to reach the CRM", () => {
+
+
     expect(IDS.length).toBeGreaterThan(0);
   });
 
-  it("cabe no teto por agente", () => {
+  it("fits ceiling by agent", () => {
     expect(IDS.length).toBeLessThanOrEqual(TETO_TOOLS_POR_AGENTE);
   });
 
-  it("todas existem no catálogo — nenhuma id inventada", () => {
-    const fantasmas = IDS.filter((id) => !porNome.has(id));
+  it("they all exist in the catalog — no invented id", () => {
+    const fantasmas = IDS.filter((id) => !byName.has(id));
     expect(fantasmas, "id que o catálogo não conhece nunca vira ferramenta").toEqual([]);
   });
 
-  it("nenhuma é bloqueada pela ponte do turno", () => {
+  it("none are blocked by the shift bridge", () => {
     const bloqueadas = IDS.filter((id) => BLOCKED_TOOL_IDS.has(id));
     expect(bloqueadas).toEqual([]);
   });
 
-  it("nenhuma é de risco crítico nem operada por pessoa", () => {
+  it("none are of critical risk nor operated by a person", () => {
     const proibidas = IDS.filter((id) => {
-      const c = porNome.get(id);
+      const c = byName.get(id);
       return c?.risco === "critico" || c?.apenasHumano === true;
     });
     expect(
@@ -45,14 +45,14 @@ describe("capacidades padrão do onboarding", () => {
     ).toEqual([]);
   });
 
-  it("liga o pacote INTEIRO — meio pacote é uma lista que ninguém explica", () => {
-    expect(estadoDoPacote(IDS, CATALOGO, PACOTE_PADRAO_DO_ONBOARDING)).toBe("ligado");
+  it("connect the WHOLE package — half a package is a list that no one explains", () => {
+    expect(estadoDoPacote(IDS, CATALOG, PACOTE_PADRAO_DO_ONBOARDING)).toBe("ligado");
   });
 
-  it("acompanha o catálogo em vez de congelar uma cópia", () => {
-    const doPacote = CATALOGO.filter(
+  it("accompanies the catalog instead of freezing a copy", () => {
+    const doPackage = CATALOG.filter(
       (c) => c.pacotes.includes(PACOTE_PADRAO_DO_ONBOARDING) && c.risco !== "critico",
     ).map((c) => c.name);
-    expect([...IDS].sort()).toEqual([...doPacote].sort());
+    expect([...IDS].sort()).toEqual([...doPackage].sort());
   });
 });

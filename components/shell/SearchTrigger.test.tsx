@@ -6,14 +6,13 @@ vi.mock("@/components/shell/CommandPalette", () => ({ CommandPalette: () => null
 
 import { SearchTrigger } from "./SearchTrigger";
 
-describe("lupa da busca no topo", () => {
-  it("o rótulo fica na árvore de acessibilidade abaixo de md", () => {
+describe("Top search icon", () => {
+  it("The label remains in the accessibility tree below md", () => {
     render(<SearchTrigger />);
-    const botao = screen.getByRole("button", { name: /Search\.\.\./ });
-    const rotulo = within(botao).getByText("Search...");
-    const c = (rotulo.getAttribute("class") ?? "").split(/\s+/);
+    const button = screen.getByRole("button", { name: /Search\.\.\./ });
+    const label = within(button).getByText("Search...");
+    const c = (label.getAttribute("class") ?? "").split(/\s+/);
     expect(c).toContain("max-md:sr-only");
-    // `hidden` é `display: none`: tira o texto da árvore e o botão fica sem nome.
     expect(c).not.toContain("hidden");
   });
 });

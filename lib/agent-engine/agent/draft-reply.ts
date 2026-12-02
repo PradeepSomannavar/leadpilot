@@ -1,4 +1,4 @@
-/** Onda 5.1 — rascunho da IA no composer (sob demanda, sem envio). Via LIMPA: */
+
 import type pg from 'pg';
 import type { ModelMessage } from 'ai';
 
@@ -25,7 +25,7 @@ export async function generateDraftReply(
   crmCfg: CrmEdgeConfig,
   input: DraftReplyInput,
 ): Promise<DraftReplyResult> {
-  // #3722: `leadId` é o CONTATO — o público do agente decide se ele entra.
+
   const agent = await loadPublishedAgentConfig(db, input.tenantId, input.channelSessionId, input.leadId);
   if (agent === null) return { ok: false, reason: 'no_agent' };
 
@@ -38,46 +38,46 @@ export async function generateDraftReply(
       conversationId: input.conversationId,
       fuso: await fusoDaOrganizacao(db, input.tenantId),
     },
-    // knobs reais da versão publicada — mesmos usados pelo turno completo
-    // (inbound-turn.ts), sem número mágico:
+
+
     {
       historyLimit: agent.historyMessageWindow,
       maxTokens: agent.historyTokenWindow,
       verImagens: agent.imageVisionEnabled ?? true,
     },
   );
-  // Erro de leitura do CRM (lead_not_found/crm_error/crm_unavailable) é falha
-  // técnica → "error" (vira 500 na rota), NÃO "blocked" (que diria ao vendedor …
+
+
   if (!ctx.ok) return { ok: false, reason: 'error' };
   // Bloqueio/anonimização é decisão de conformidade: não sugerir resposta.
   if (ctx.context.contact.is_blocked || ctx.lgpd.isAnonymized) {
     return { ok: false, reason: 'blocked' };
   }
 
-  // A decisão do vendedor sobre a última proposta do agente ENTRA no prompt.
-  const decisao = ctx.context.last_human_decision;
-  const blocoDecisao = decisao
-    ? decisao.decision === 'dismissed'
+
+  const decisionLocal = ctx.context.last_human_decision;
+  const blockDecision = decisionLocal
+    ? decisionLocal.decision === 'dismissed'
       ? `
 
-[SALESPERSON'S DECISION] They ALREADY DISCARDED this next action: "${decisao.action}". DON'T suggest this action or a rewording of it. If it's the only path left, write a reply that moves the conversation forward another way.`
+[SALESPERSON'S DECISION] They ALREADY DISCARDED this next action: "${decisionLocal.action}". DON'T suggest this action or a rewording of it. If it's the only path left, write a reply that moves the conversation forward another way.`
       : `
 
-[SALESPERSON'S DECISION] They ALREADY APPROVED this next action: "${decisao.action}". The suggestion must SUPPORT this action, not propose another in its place.`
+[SALESPERSON'S DECISION] They ALREADY APPROVED this next action: "${decisionLocal.action}". The suggestion must SUPPORT this action, not propose another in its place.`
     : '';
 
   const system =
     `${agent.systemPrompt}
 
-[DRAFT MODE] Generate ONE ready reply for the human salesperson to send to the customer. Write as the salesperson (DON'T identify yourself as an assistant/AI, DON'T use a bot disclosure). Reply only with the message text, without quotes or comments.${blocoDecisao}`;
+[DRAFT MODE] Generate ONE ready reply for the human salesperson to send to the customer. Write as the salesperson (DON'T identify yourself as an assistant/AI, DON'T use a bot disclosure). Reply only with the message text, without quotes or comments.${blockDecision}`;
 
   const messages: ModelMessage[] = ctx.context.messages.map((m) => ({
     role: m.direction === 'inbound' ? 'user' : 'assistant',
     content: m.body,
   }));
 
-  // Sem histórico não há o que rascunhar — e o AI SDK lança com messages vazio
-  // (viraria 500 cru). Retorna 'empty' (a UI mostra um aviso amigável).
+
+
   if (messages.length === 0) return { ok: false, reason: 'empty' };
 
   const { result } = await runModelCall(db, llmCfg, {

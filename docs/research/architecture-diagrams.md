@@ -1,24 +1,24 @@
 ---
-title: DeskcommCRM — Diagramas de Arquitetura
+title: DeskcommCRM — Architecture Diagrams
 version: 0.1
-status: em revisão
+status: under review
 date: 2026-04-28
 owner: Rafael Melgaço
 referencia_arquitetural: docs/research/reference-synthesis.md
 formato: Mermaid
 ---
 
-# DeskcommCRM — Diagramas de Arquitetura
+# DeskcommCRM — Architecture Diagrams
 
-> **Registro de 2026-04-28.** Os diagramas abaixo foram desenhados quando o alvo de deploy era a Vercel. Hoje o CRM é self-host em VPS, e o deploy que vale está em [`docs/runbooks/deploy.md`](../runbooks/deploy.md). O corpo não foi atualizado: é o desenho daquele dia, não o estado do sistema.
+> **Registration of 2026-04-28.** The diagrams below were drawn when the deployment target was Vercel. Today the CRM is self-hosted on a VPS, and the deploy that counts is at [`docs/runbooks/deploy.md`](../runbooks/deploy.md). The body has not been updated: it is the design of that day, not the state of the system.
 
-Este documento consolida os diagramas canônicos do DeskcommCRM em sintaxe Mermaid. Serve como referência visual única para discussões de arquitetura, onboarding técnico, revisão de PRs estruturais e auditoria LGPD. Os diagramas aderem ao modelo C4 (níveis 1, 2 e 3), complementados por ER, sequência, deployment, fluxo de dados e máquinas de estado. Toda decisão arquitetural representada aqui foi herdada do bundle de referência (`reference-synthesis.md`) ou explicitada nos sub-PRDs `01` a `06`.
+This document consolidates the DeskcommCRM canonical diagrams into Mermaid syntax. Serves as a single visual reference for architectural discussions, technical onboarding, structural PRs review and LGPD audit. The diagrams adhere to the C4 model (levels 1, 2 and 3), complemented by ER, sequence, deployment, data flow and state machines. Every architectural decision represented here was inherited from the reference bundle (`reference-synthesis.md`) or explained in sub-PRDs `01` to `06`.
 
 ---
 
 ## 1. C4 Level 1 — System Context
 
-Visão macro do DeskcommCRM como sistema único, mostrando os atores humanos (operadores BPO, lojistas, clientes finais) e os sistemas externos (Nuvemshop, WhatsApp via WAHA, AI Gateway, ANPD). O foco é responder "quem fala com quem" e "qual é a fronteira do produto". O DeskcommCRM concentra a lógica de negócio; tudo que aparece ao redor é dependência ou usuário.
+Macro view of DeskcommCRM as a single system, showing human actors (BPO operators, retailers, end customers) and external systems (Nuvemshop, WhatsApp via WAHA, AI Gateway, ANPD). The focus is on answering “who speaks to whom” and “what is the product boundary”. DeskcommCRM concentrates the business logic; everything that appears around is dependency or user.
 
 ```mermaid
 graph TD
@@ -52,7 +52,7 @@ graph TD
 
 ## 2. C4 Level 2 — Container Diagram
 
-Decomposição do DeskcommCRM em containers de runtime. O Next.js App é o monolito hospedado na Vercel; Supabase entrega Postgres, Realtime e Storage gerenciados; Upstash provê Redis para rate-limit; WAHA Plus roda em VPS Hostgator próprio (Docker); o MCP server é projeto separado entrando na Fase 2. A linha pontilhada para o MCP marca componentes ainda não construídos no MVP.
+Decomposition of DeskcommCRM into runtime containers. The Next.js App is the monolith hosted on Vercel; Supabase delivers Postgres, managed Realtime and Storage; Upstash provides Redis for rate-limit; WAHA Plus runs on your own VPS Hostgator (Docker); the MCP server is a separate project entering Phase 2. The dotted line for the MCP marks components not yet built into the MVP.
 
 ```mermaid
 graph TB
@@ -108,7 +108,7 @@ graph TB
 
 ## 3. C4 Level 3 — Component (App Backend)
 
-Componentes internos do Next.js App. Camada externa: webhook receivers e API REST canônica. Camada de orquestração: middleware de auth, cron handlers, workers consumindo `event_log`. Camada de acesso: clientes Postgres (RLS-aware via cookie OU admin com filtro manual). Triggers Postgres NUNCA fazem HTTP — apenas escrevem em `event_log`; workers fazem o trabalho assíncrono.
+Internal components of the Next.js App. External layer: webhook receivers and canonical REST API. Orchestration layer: auth middleware, cron handlers, workers consuming `event_log`. Access layer: clients Postgres (RLS-aware via cookie OR admin with manual filter). Triggers Postgres NEVER do HTTP — they just write to `event_log`; workers do the asynchronous work.
 
 ```mermaid
 graph TB
@@ -168,9 +168,9 @@ graph TB
 
 ---
 
-## 4. ER Diagram — Schema completo
+## 4. ER Diagram — Complete schema
 
-Schema central do DeskcommCRM. Em torno de `organizations` orbitam três sub-domínios: (a) chat/canal — `channel_sessions`, `contacts`, `conversations`, `messages`; (b) CRM core — `crm_pipelines` → `crm_stages` → `crm_leads` → `crm_lead_activities` (timeline polimórfica) + `crm_lead_links` (vínculos polimórficos); (c) integração e-commerce e LGPD — `tenant_integrations`, `orders`, `nuvemshop_products`. Tabelas de plataforma (`api_tokens`, `event_log`, `webhook_subscriptions`, `usage_events`) servem o monolito inteiro. Multi-tenancy aplicada via `organization_id` em toda tabela tenant-aware.
+DeskcommCRM central schema. Three sub-domains orbit around `organizations`: (a) chat/channel — `channel_sessions`, `contacts`, `conversations`, `messages`; (b) CRM core — `crm_pipelines` → `crm_stages` → `crm_leads` → `crm_lead_activities` (polymorphic timeline) + `crm_lead_links` (polymorphic links); (c) e-commerce integration and LGPD — `tenant_integrations`, `orders`, `nuvemshop_products`. Platform tables (`api_tokens`, `event_log`, `webhook_subscriptions`, `usage_events`) serve the entire monolith. Multi-tenancy applied via `organization_id` on every tenant-aware table.
 
 ```mermaid
 erDiagram
@@ -429,7 +429,7 @@ erDiagram
 
 ## 5. Sequence Diagram — Inbound WhatsApp message
 
-Trajeto de uma mensagem que chega do cliente final. WAHA dispara webhook assinado; nosso receiver valida HMAC, persiste o payload bruto em `webhook_events_log` (auditoria), executa identity resolution determinística, faz upsert idempotente em `contacts`, `conversations` e `messages`, emite eventos em `event_log` e responde 200 imediatamente. Workers (sentimento e bot) consomem em paralelo, sem bloquear a resposta.
+Path of a message arriving from the end customer. WAHA triggers signed webhook; our receiver validates HMAC, persists the raw payload in `webhook_events_log` (audit), performs deterministic identity resolution, does idempotent upsert in `contacts`, `conversations` and `messages`, emits events in `event_log` and responds 200 immediately. Workers (sentiment and bot) consume in parallel, without blocking the response.
 
 ```mermaid
 sequenceDiagram
@@ -466,7 +466,7 @@ sequenceDiagram
 
 ## 6. Sequence Diagram — AI bot response with handoff
 
-Pós-evento `message.received`, o `ai-response-worker` constrói contexto (últimas 20 mensagens + perfil do contato + último pedido + RAG hits), chama Sonnet 4.6 via AI Gateway, passa por guardrail (políticas, PII, comprimento). Se gatilho de handoff (cliente pediu humano, sentimento baixo, IA admite incerteza, estágio crítico), registra activity e marca `conversation.status='pending'` notificando atendentes via Realtime. Caso contrário, despacha resposta via WAHA com persistência otimista.
+Post-event `message.received`, `ai-response-worker` builds context (last 20 messages + contact profile + last order + RAG hits), calls Sonnet 4.6 via AI Gateway, goes through guardrail (policies, PII, length). If a handoff trigger (customer requested human, low sentiment, AI admits uncertainty, critical stage), registers activity and marks `conversation.status='pending'` notifying agents via Realtime. Otherwise, dispatch response via WAHA with optimistic persistence.
 
 ```mermaid
 sequenceDiagram
@@ -507,7 +507,7 @@ sequenceDiagram
 
 ## 7. Sequence Diagram — Nuvemshop order/paid webhook
 
-A Nuvemshop assina webhooks por loja. O endpoint resolve o tenant via path token (URL canônica `/api/v1/webhooks/nuvemshop/order-paid/:tenantToken`), valida HMAC, deduplica por `unique (provider, external_id)`, resolve ou cria contato a partir do customer da Nuvemshop, localiza o `crm_lead` por `external_id` e move para o estágio "Pago". Resposta 200 imediata; downstream (notificações, cálculo de KPIs) flui via `event_log`.
+Nuvemshop subscribes to webhooks per store. The endpoint resolves the tenant via path token (canonical URL `/api/v1/webhooks/nuvemshop/order-paid/:tenantToken`), validates HMAC, deduplicates by `unique (provider, external_id)`, resolves or creates contact from customer Nuvemshop, locates `crm_lead` by `external_id` and moves to the "Paid" stage. 200 immediate response; downstream (notifications, KPIs calculation) flows via `event_log`.
 
 ```mermaid
 sequenceDiagram
@@ -539,7 +539,7 @@ sequenceDiagram
 
 ## 8. Sequence Diagram — LGPD data_request
 
-Tenant (ou titular via webhook Nuvemshop `customer/data_request`) inicia um pedido de exportação. Endpoint enfileira via `event_log`; `lgpd-export-worker` coleta dados de `contacts`, `crm_leads`, `crm_lead_activities`, `messages`, `orders`; gera JSON estruturado + PDF; sobe pra Storage com URL assinada de TTL curto; notifica titular e tenant; tudo logado em `api_audit_log`. SLA D+7 com alarme em D+5.
+Tenant (or holder via webhook Nuvemshop `customer/data_request`) initiates an export request. Endpoint queues via `event_log`; `lgpd-export-worker` collects data from `contacts`, `crm_leads`, `crm_lead_activities`, `messages`, `orders`; generates structured JSON + PDF; goes up to Storage with a short TTL signed URL; notifies owner and tenant; all logged in `api_audit_log`. SLA D+7 with alarm on D+5.
 
 ```mermaid
 sequenceDiagram
@@ -572,7 +572,7 @@ sequenceDiagram
 
 ## 9. Sequence Diagram — Multi-tenant request flow
 
-Como cada request entra no monolito Next.js e é isolado por tenant. O middleware lê o cookie de sessão Supabase, valida o JWT, resolve o `organization_id` do usuário (ou via super-admin override). A escolha do client Postgres define a postura de segurança: cliente RLS-aware (frontend e endpoints user-facing) ou admin client (webhooks, cron) com filtro manual obrigatório. RLS aplica `fn_user_org_ids()` em toda tabela tenant-aware.
+As each request enters the Next.js monolith and is isolated per tenant. The middleware reads the Supabase session cookie, validates the JWT, resolves the user's `organization_id` (or via super-admin override). The choice of client Postgres defines the security posture: RLS-aware client (frontend and user-facing endpoints) or admin client (webhooks, cron) with mandatory manual filtering. RLS applies `fn_user_org_ids()` to every tenant-aware table.
 
 ```mermaid
 sequenceDiagram
@@ -612,7 +612,7 @@ sequenceDiagram
 
 ## 10. Deployment Diagram
 
-Topologia física de produção. Vercel hospeda o Next.js (Edge + serverless), Supabase entrega os 3 serviços gerenciados, Upstash o Redis, Hostgator VPS roda WAHA atrás de Nginx. AI Gateway é proxy interno da Vercel para Anthropic e OpenAI. Sentry recebe telemetria do Next.js e do host WAHA. Conexões críticas: Realtime via WebSocket persistente, webhooks WAHA via HTTPS, AI calls via HTTPS com observability nativa.
+Physical production topology. Vercel hosts Next.js (Edge + serverless), Supabase delivers the 3 managed services, Upstash the Redis, Hostgator VPS runs WAHA behind Nginx. AI Gateway is Vercel's internal proxy for Anthropic and OpenAI. Sentry receives telemetry from Next.js and host WAHA. Critical connections: Realtime via WebSocket persistent, webhooks WAHA via HTTPS, AI calls via HTTPS with native observability.
 
 ```mermaid
 graph LR
@@ -662,7 +662,7 @@ graph LR
 
 ## 11. Data Flow — RAG ingestion pipeline
 
-Quatro fontes alimentam a base vetorial por tenant: FAQ (markdown manual), política da loja (PDF), catálogo Nuvemshop (sync periódico), conversas resolvidas (corpus de exemplos). Cada fonte passa pelo chunker (tamanho configurável + overlap), embedder OpenAI (text-embedding-3-small por padrão), grava em `ai_chunks` com `vector` e `source_id`. Re-indexação por cron `rag-reindex` ou trigger ao atualizar fonte. Consumo pelo `ai-response-worker` na busca top-k.
+Four sources feed the vector base per tenant: FAQ (manual markdown), store policy (PDF), Nuvemshop catalog (periodic sync), resolved conversations (corpus of examples). Each source goes through the chunker (configurable size + overlap), embedder OpenAI (text-embedding-3-small by default), writes to `ai_chunks` with `vector` and `source_id`. Re-indexing by cron `rag-reindex` or trigger when updating source. Consumption by `ai-response-worker` in the top-k search.
 
 ```mermaid
 graph TD
@@ -699,7 +699,7 @@ graph TD
 
 ## 12. State Machine — Conversation status
 
-Toda conversa transita entre três estados auditáveis. `open` é o estado inicial; transições são registradas como activities. `pending` indica handoff pendente; `resolved` fecha a conversa e dispara NPS automatizado. Reabertura é permitida (cliente volta a falar após `resolved`).
+Every conversation moves between three auditable states. `open` is the initial state; transitions are recorded as activities. `pending` indicates pending handoff; `resolved` closes the conversation and triggers automated NPS. Reopening is allowed (client speaks again after `resolved`).
 
 ```mermaid
 stateDiagram-v2
@@ -721,7 +721,7 @@ stateDiagram-v2
 
 ## 13. State Machine — Lead status
 
-Lead segue ciclo `open → won|lost`, com possibilidade de reabertura. `won` e `lost` derivam do flag `is_won`/`is_lost` do estágio destino, não de coluna independente. `lost` exige `lost_reason`. Reabertura volta para `open` num estágio explicitamente escolhido.
+Lead follows cycle `open → won|lost`, with the possibility of reopening. `won` and `lost` derive from the flag `is_won`/`is_lost` of the target stage, not of the independent column. `lost` requires `lost_reason`. Reopening returns to `open` at an explicitly chosen stage.
 
 ```mermaid
 stateDiagram-v2
@@ -743,7 +743,7 @@ stateDiagram-v2
 
 ## 14. State Machine — Channel session
 
-Estados da sessão WAHA (1 sessão = 1 número). Reflete o ciclo de vida do par WAHA-WhatsApp. `STARTING` → `SCAN_QR_CODE` (UI mostra QR) → `WORKING` (operacional). `FAILED` é absorvente em caso de banimento; `STOPPED` é desligamento controlado. Cron `sync-sessions` reconcilia status com o WAHA periodicamente.
+Session states WAHA (1 session = 1 number). Reflects the life cycle of the WAHA-WhatsApp pair. `STARTING` → `SCAN_QR_CODE` (UI shows QR) → `WORKING` (operational). `FAILED` is absorbent in case of banishment; `STOPPED` is controlled shutdown. Cron `sync-sessions` reconciles status with WAHA periodically.
 
 ```mermaid
 stateDiagram-v2
@@ -767,9 +767,9 @@ stateDiagram-v2
 
 ---
 
-## 15. Diagrama de Multi-tenancy
+## 15. Multi-tenancy Diagram
 
-Como o isolamento é garantido em todas as camadas. Toda tabela tenant-aware tem `organization_id uuid not null`. RLS aplica policy idêntica usando `fn_user_org_ids()` (security definer, retorna orgs do usuário). Super-admin ganha um helper que retorna TRUE para qualquer tenant — usado na "caixa de entrada unificada". Service role bypassa RLS, então webhook handlers e cron precisam filtrar manualmente o `organization_id` resolvido a partir de fonte confiável (cookie, JWT claim, webhook secret ou path token), nunca do body.
+As insulation is guaranteed in all layers. Every tenant-aware table has `organization_id uuid not null`. RLS applies identical policy using `fn_user_org_ids()` (security definer, returns user orgs). Super-admin gets a helper that returns TRUE for any tenant — used in the "unified inbox". Service role bypasses RLS, so webhook handlers and cron need to manually filter `organization_id` resolved from a trusted source (cookie, JWT claim, webhook secret or path token), never from the body.
 
 ```mermaid
 graph TB
@@ -819,11 +819,11 @@ graph TB
 
 ## Notas finais
 
-Este documento é vivo. Toda alteração arquitetural relevante (nova tabela tenant-aware, novo worker, novo provider externo, novo estado em máquina) exige atualização correspondente do diagrama afetado e bump da versão no frontmatter. Mantenha a sintaxe Mermaid testada antes de mergear: o GitHub renderiza nativamente; em VS Code use a extensão Mermaid Preview.
+This document is alive. Every relevant architectural change (new tenant-aware table, new worker, new external provider, new machine state) requires a corresponding update of the affected diagram and version bump in frontmatter. Keep Mermaid syntax tested before merging: GitHub renders natively; in VS Code use the Mermaid Preview extension.
 
-Diagramas omissos por estarem fora do escopo do MVP (mas previstos pra documentar quando entrarem):
+Diagrams omitted because they are outside the scope of the MVP (but planned to be documented when included):
 
 - MCP Server Component Diagram (Fase 2)
-- Sequence de OAuth Nuvemshop (instalação de app)
-- Deployment com VTEX/Shopify (Fase 5)
+- Sequence of OAuth Nuvemshop (app installation)
+- Deployment with VTEX/Shopify (Phase 5)
 - State machine de webhook_deliveries (pending → delivering → success | failed | dead)

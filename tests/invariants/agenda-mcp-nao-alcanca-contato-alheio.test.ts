@@ -21,31 +21,31 @@ const pool = new pg.Pool({
 });
 const db = pgComoSupabase(pool);
 
-const ORG_A = "ca1e0da0-0000-4000-8000-00000000000a";
+const ORG = "ca1e0da0-0000-4000-8000-00000000000a";
 const ORG_B = "ca1e0da0-0000-4000-8000-00000000000b";
-const DONO_A = "ca1e0da0-1111-4000-8000-00000000000a";
+const OWNER = "ca1e0da0-1111-4000-8000-00000000000a";
 
-let contatoDaVitima = "";
-let contatoProprio = "";
-let tipoDeA = "";
+let contactOfVitima = "";
+let contactOwn = "";
+let typeOf = "";
 
-function ctxDoAgenteDeA(): HandlerCtx {
+function ctxOfAgentOf(): HandlerCtx {
   return {
-    organization_id: ORG_A,
+    organization_id: ORG,
     actor: { type: "ai_agent", id: "run-de-a", role: "agent" },
     requestId: "req-agenda-cross-tenant",
   };
 }
 
-/** Uma quarta-feira às 10h, dentro da jornada semeada abaixo. */
-function proximaQuarta(): string {
+
+function nextWednesday(): string {
   const d = new Date("2026-09-02T13:00:00.000Z");
   return d.toISOString();
 }
 
 beforeAll(async () => {
   for (const [id, slug] of [
-    [ORG_A, "agenda-cross-a"],
+    [ORG, "agenda-cross-a"],
     [ORG_B, "agenda-cross-b"],
   ] as const) {
     await pool.query(
@@ -58,19 +58,19 @@ beforeAll(async () => {
   await pool.query(
     `insert into auth.users (id, email) values ($1, 'dono-a@invariant.test')
      on conflict (id) do nothing`,
-    [DONO_A],
+    [OWNER],
   );
   await pool.query(
     `insert into user_organizations (user_id, organization_id, role)
      values ($1, $2, 'admin') on conflict do nothing`,
-    [DONO_A, ORG_A],
+    [OWNER, ORG],
   );
   await pool.query(
     `insert into attendant_availability (organization_id, user_id, schedule)
      values ($1, $2, $3::jsonb) on conflict (organization_id, user_id) do update set schedule = excluded.schedule`,
     [
-      ORG_A,
-      DONO_A,
+      ORG,
+      OWNER,
       JSON.stringify({
         timezone: "America/Sao_Paulo",
         windows: [1, 2, 3, 4, 5].map((dow) => ({ dow, start: "09:00", end: "18:00" })),
@@ -78,89 +78,89 @@ beforeAll(async () => {
     ],
   );
 
-  const tipo = await pool.query<{ id: string }>(
+  const type = await pool.query<{ id: string }>(
     `insert into calendar_event_types
        (organization_id, slug, name, duration_minutes, default_owner_user_id, is_active)
      values ($1, 'cross-consulta', 'Consulta Cross', 30, $2, true) returning id`,
-    [ORG_A, DONO_A],
+    [ORG, OWNER],
   );
-  tipoDeA = tipo.rows[0]!.id;
+  typeOf = type.rows[0]!.id;
 
   const vitima = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, name) values ($1, 'Cliente da B') returning id`,
     [ORG_B],
   );
-  contatoDaVitima = vitima.rows[0]!.id;
+  contactOfVitima = vitima.rows[0]!.id;
 
-  const proprio = await pool.query<{ id: string }>(
+  const own = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, name) values ($1, 'Cliente da A') returning id`,
-    [ORG_A],
+    [ORG],
   );
-  contatoProprio = proprio.rows[0]!.id;
+  contactOwn = own.rows[0]!.id;
 });
 
 afterAll(async () => {
   await pool.end();
 });
 
-describe("o contato da outra organização", () => {
-  it("o cenário está montado — sem isto, os casos abaixo medem o vazio", () => {
-    expect(contatoDaVitima).not.toBe("");
-    expect(contatoProprio).not.toBe("");
-    expect(tipoDeA).not.toBe("");
-    expect(contatoDaVitima).not.toBe(contatoProprio);
+describe("the contact of the other organization", () => {
+  it("the stage is set — without this, the cases below measure the void", () => {
+    expect(contactOfVitima).not.toBe("");
+    expect(contactOwn).not.toBe("");
+    expect(typeOf).not.toBe("");
+    expect(contactOfVitima).not.toBe(contactOwn);
   });
 
-  it("CONTROLE: o contato de A PASSA pela verificação — a recusa é por ORG, não por tudo", async () => {
-    const erro = (await marcarAgendamentoHandler(db, ctxDoAgenteDeA(), {
-      event_type_id: tipoDeA,
-      starts_at: proximaQuarta(),
-      contact_id: contatoProprio,
+  it("CONTROL: A’s contact PASSES verification — the refusal is by ORG, not by everything", async () => {
+    const error = (await marcarAgendamentoHandler(db, ctxOfAgentOf(), {
+      event_type_id: typeOf,
+      starts_at: nextWednesday(),
+      contact_id: contactOwn,
     } as never).then(
       () => null,
       (e: unknown) => e,
     )) as { code?: string } | null;
 
-    // Pode falhar adiante (o adaptador não faz embed) — o que NÃO pode é falhar
-    // dizendo que o contato da própria organização não existe.
-    if (erro) {
+
+
+    if (error) {
       expect(
-        erro.code,
+        error.code,
         "o contato da PRÓPRIA organização foi recusado como inexistente — a " +
           "verificação está filtrando por algo que não é a organização",
       ).not.toBe("not_found");
     }
   });
 
-  it("NÃO marca para o contato de B — e a recusa é `not_found`", async () => {
-    const antes = await pool.query<{ n: string }>(
+  it("DO NOT make an appointment with B’s contact — and the refusal is `not_found`", async () => {
+    const before = await pool.query<{ n: string }>(
       `select count(*) as n from calendar_appointments where contact_id = $1`,
-      [contatoDaVitima],
+      [contactOfVitima],
     );
 
-    const erro = (await marcarAgendamentoHandler(db, ctxDoAgenteDeA(), {
-      event_type_id: tipoDeA,
-      starts_at: proximaQuarta(),
-      contact_id: contatoDaVitima,
+    const error = (await marcarAgendamentoHandler(db, ctxOfAgentOf(), {
+      event_type_id: typeOf,
+      starts_at: nextWednesday(),
+      contact_id: contactOfVitima,
     } as never).then(
       () => null,
       (e: unknown) => e,
     )) as { code?: string } | null;
 
-    expect(erro, "o agente de A marcou consulta para o cliente da B").not.toBeNull();
+    expect(error, "o agente de A marcou consulta para o cliente da B").not.toBeNull();
     expect(
-      erro?.code,
+      error?.code,
       "recusou, mas por outro motivo — e o par com o controle acima é o que prova " +
         "que a recusa é pela ORGANIZAÇÃO do contato",
     ).toBe("not_found");
 
-    const depois = await pool.query<{ n: string }>(
+    const after = await pool.query<{ n: string }>(
       `select count(*) as n from calendar_appointments where contact_id = $1`,
-      [contatoDaVitima],
+      [contactOfVitima],
     );
     expect(
-      depois.rows[0]!.n,
+      after.rows[0]!.n,
       "o handler recusou e a linha nasceu mesmo assim — a recusa veio DEPOIS do INSERT",
-    ).toBe(antes.rows[0]!.n);
+    ).toBe(before.rows[0]!.n);
   });
 });

@@ -1,94 +1,94 @@
-# Prova em tela do encaixe pela porta do painel (#858) — 15/set/2026
+# Screen test of fitting through the panel door (#858) — 15/Sep/2026
 
-A QA do lote 8 marcou o #858 como **FALHOU EM TELA**: o servidor aceitava que uma
-pessoa da equipe marcasse fora da grade, e nenhuma tela chegava lá
-(`evidence/triagem-15set-l8/858-02-painel-oferece-so-hora-cheia.png`). Esta pasta é
-a prova da porta que faltava: "Outro horário" no painel de marcar.
+The QA of batch 8 marked #858 as **SCREEN FAILED**: the server accepted that a
+one of the team scored outside the grid, and no screen reached there
+(`evidence/triagem-15set-l8/858-02-painel-oferece-so-hora-cheia.png`). This folder is
+proof of the missing door: "Other time" on the dial panel.
 
-Branch `triagem/lote-8-encaixe-na-tela`, testada no SHA **`0c71973d4`** (worktree
-limpo fora desta pasta, que ainda não estava versionada).
+Branch `triagem/lote-8-encaixe-na-tela`, tested on SHA **`0c71973d4`** (worktree
+cleaned out of this folder, which was not yet versioned).
 
-**Ambiente, o mais perto possível de uma VPS recém-instalada:**
+**Environment, as close as possible to a newly installed VPS:**
 
-- Supabase local em **Postgres 17**, projeto próprio (`l8-encaixe`, portas 5832x),
-  banco zerado (`supabase db reset`) e montado **só pelo `supabase/baseline.sql`**
-  (`ON_ERROR_STOP=1`), sem as migrations. Realtime e PostgREST reiniciados depois do
-  baseline, como no CI.
-- Chave de cifra semeada em `private.app_secrets`, como o `install.sh` faz.
-- Dona criada por `scripts/bootstrap-owner.ts`; onboarding concluído **pela tela**,
-  pulando o opcional. Jornada publicada pela tela (Equipe › Atendimento: segunda,
-  08:00–18:00, `America/Sao_Paulo`) e tipo "Consulta de 1 hora" (60 min) criado em
-  Configurações › Agenda. Com 60 minutos, a grade de segunda é de hora cheia.
-- `next build` com o `.env.e2e` (exit 0) + `next start` na porta 3031. **Sem Google,
-  sem chave de IA, sem Resend.**
-- Chromium do Playwright com `timezoneId: America/Sao_Paulo`, `locale: pt-BR` e
-  `--lang=pt-BR` (é o idioma da interface do navegador que formata o
-  `<input type="time">`; sem ele o campo aparecia como "10:30 AM"). Os scripts
-  recusavam rodar se o Supabase não fosse `127.0.0.1:58321`.
-- Medidas por ferramenta (`getBoundingClientRect`, `scrollWidth`), nunca a olho.
-  Hoje é terça, 15/set; os dias usados são **segunda 21** (com grade) e **domingo 20**
-  (sem horário publicado).
+- Supabase location at **Postgres 17**, own design (`l8-encaixe`, ports 5832x),
+  seat reset (`supabase db reset`) and assembled **only by `supabase/baseline.sql`**
+  (`ON_ERROR_STOP=1`), without migrations. Realtime and PostgREST restarted after
+  baseline, as in CI.
+- Cipher key seeded to `private.app_secrets`, like `install.sh` does.
+- Owner created by `scripts/bootstrap-owner.ts`; onboarding completed **on screen**,
+  skipping the optional. Journey published on the screen (Team › Service: Monday,
+  08:00–18:00, `America/Sao_Paulo`) and type "1 hour consultation" (60 min) created in
+  Settings › Calendar. With 60 minutes, the Monday schedule is a full hour.
+- `next build` with `.env.e2e` (exit 0) + `next start` on port 3031. **Without Google,
+  no AI key, no Resend.**
+- Chromium from Playwright with `timezoneId: America/Sao_Paulo`, `locale: pt-BR` and
+  `--lang=pt-BR` (it is the browser interface language that formats the
+  `<input type="time">`; without it the field would appear as "10:30 AM"). The scripts
+  they refused to run if Supabase wasn't `127.0.0.1:58321`.
+- Measurements per tool (`getBoundingClientRect`, `scrollWidth`), never by eye.
+  Today is Tuesday, September 15th; the days used are **Monday 21** (with grid) and **Sunday 20**
+  (no published time).
 
-## A jornada, como a dona do negócio faria (1440×900, tema claro)
+## The journey, as the business owner would do (1440×900, clear theme)
 
-- `02-painel-oferece-outro-horario.png` — Novo agendamento › segunda 21: o painel
-  lista só horas cheias (08:00 a 17:00, dez horários) e, abaixo delas, "Outro
-  horário" (dentro do painel e da janela: 827–863px contra o painel em 468–876). O
-  domingo 20 está clicável. Na grade, medido no mesmo passo, o bloco das 10:30 segue
-  desabilitado e o das 10:00 livre: a grade não mudou.
-- `03-outro-horario-1030-confirmando.png` — "Outro horário" › 10:30 › Usar: a mesma
-  confirmação de sempre, "segunda-feira, 21 de setembro às 10:30". O botão Confirmar
-  termina em 875px, dentro do painel (876).
-- `04-marcado-1030.png` — Confirmar: `POST` com `starts_at` `2026-09-21T13:30:00.000Z`
-  → `201`, e "Marcado." No banco: `10:30-11:30`, `confirmed`, `created_by_kind=user`,
-  `source=ui` (lido em `America/Sao_Paulo`).
-- `05-grade-mostra-o-encaixe-1030.png` — "Ver na agenda": o card "Consulta de 1 hora,
-  10:30 às 11:30" começa na mesma altura do bloco das 10:30 (728,5px nos dois; o das
-  10:00 está em 704,5).
-- `06-recusa-por-cima-do-encaixe.png` — outro encaixe, 10:45, por cima do das 10:30:
-  `422 agenda_horario_indisponivel`. O painel continua em "confirmando", não diz
-  "Marcado.", e mostra acima do Confirmar a frase da rota: "Este horário já está
-  ocupado na agenda de quem atende — por outro compromisso ou pelo Google Agenda." O
-  campo continua com 10:45. Recusa em 777–831px e Confirmar em 843–875, os dois
-  dentro do painel. No banco segue um compromisso só no dia.
-- `07-domingo-sem-grade-encaixe-0915.png` — com o painel ainda aberto, domingo 20: sem
-  lista de horários (0), o aviso "Nenhum horário publicado neste dia." e o campo já
-  aberto no topo da coluna, com o 10:45 que ela tinha digitado. Trocado para 09:15 e
-  confirmado: `201`, banco `09:15-10:15`.
-- `08-remarcar-para-outro-horario-1115.png` — Próximos › Remarcar no compromisso das
-  10:30: o painel "Remarcar agendamento" é o mesmo, com "Outro horário" › 11:15.
-- `09-grade-mostra-remarcado-1115.png` — Confirmar: `PATCH` com `starts_at`
-  `2026-09-21T14:15:00.000Z` → `200`; o card "11:15 às 12:15" na grade e o banco com
+- `02-painel-oferece-outro-horario.png` — New schedule › Monday 21: the panel
+  lists only busy hours (08:00 to 17:00, ten times) and, below them, "Other
+  time" (within panel and window: 827–863px versus panel at 468–876). O
+  Sunday 20th is clickable. On the grid, measured in the same step, the 10:30 block follows
+  disabled and the 10:00 free: the grid has not changed.
+- `03-outro-horario-1030-confirmando.png` — "Another time" › 10:30 › Use: the same
+  confirmation as usual, "Monday, September 21 at 10:30". The Confirm button
+  ends at 875px, inside the panel (876).
+- `04-marcado-1030.png` — Confirm: `POST` with `starts_at` `2026-09-21T13:30:00.000Z`
+  → `201`, and "Marked." On the bench: `10:30-11:30`, `confirmed`, `created_by_kind=user`,
+  `source=ui` (read at `America/Sao_Paulo`).
+- `05-grade-mostra-o-encaixe-1030.png` — "See in the calendar": the card "1 hour consultation,
+  10:30 at 11:30" starts at the same height as the 10:30 block (728.5px in both; the one for
+  10:00 is at 704.5).
+- `06-recusa-por-cima-do-encaixe.png` — another insertion, 10:45, on top of the one at 10:30:
+  `422 agenda_horario_indisponivel`. The panel remains at "confirming", it does not say
+  "Marked.", and shows above the Confirm the route phrase: "This timetable is already
+busy in the attendant's diary — due to another appointment or Google Calendar." The
+  field continues with 10:45. Decline at 777–831px and Confirm at 843–875, both
+  inside the panel. At the bank there is only one appointment on the day.
+- `07-domingo-sem-grade-encaixe-0915.png` — with the panel still open, Sunday 20: no
+  schedule list (0), the warning "No schedules published this day." and the field already
+  open at the top of the column, with the 10:45 she had typed. Changed to 09:15 and
+  confirmado: `201`, bank `09:15-10:15`.
+- `08-remarcar-para-outro-horario-1115.png` — Next › Reschedule your appointment
+  10:30: the "Reschedule" panel is the same, with "Other time" › 11:15.
+- `09-grade-mostra-remarcado-1115.png` — Confirm: `PATCH` with `starts_at`
+  `2026-09-21T14:15:00.000Z` → `200`; the card "11:15 at 12:15" on the grid and the bench with
   `11:15-12:15`.
 
-## 400px, tema escuro
+## 400px, dark theme
 
-- `10-400px-escuro-outro-horario.png` — o painel empilhado, campo "Outro horário"
-  aberto com 12:30. `document.scrollWidth` 400 = `clientWidth` 400, diálogo 399 = 399,
-  nenhum elemento fora da tela, `data-theme="dark"`.
-- `11-400px-escuro-confirmando-1230.png` — Usar: a confirmação é levada até a vista
-  (Confirmar em 387–431px numa janela de 860), 400/400 de novo.
+- `10-400px-escuro-outro-horario.png` — the stacked panel, "Other time" field
+  open at 12:30. `document.scrollWidth` 400 = `clientWidth` 400, dialog 399 = 399,
+  no off-screen elements, `data-theme="dark"`.
+- `11-400px-escuro-confirmando-1230.png` — Use: confirmation is carried to the view
+  (Confirm at 387–431px in an 860 window), 400/400 again.
 
-## Quem não pode marcar
+## Who can't score
 
-- `12-somente-leitura-sem-outro-horario.png` — uma pessoa com papel `viewer` ("Somente
-  leitura") no mesmo painel: "Outro horário" 0, campo de hora 0, domingo desabilitado,
-  e os horários da grade continuam lá. **Preparo, não prova:** essa pessoa foi criada
-  pela API admin do Supabase local e vinculada por `INSERT` em `user_organizations`; o
-  convite por e-mail não estava sob teste.
+- `12-somente-leitura-sem-outro-horario.png` — a person with role `viewer` ("Only
+  reading") in the same panel: "Other time" 0, time field 0, Sunday disabled,
+  and the schedules are still there. **Preparation, not proof:** this person was created
+  via local Supabase admin API and linked by `INSERT` on `user_organizations`; the
+  email invitation was not under testing.
 
-## O botão Confirmar fora do alcance — achado pela prova, e consertado
+## Confirm button out of range — found by test, and fixed
 
-Na primeira rodada (SHA `25d09e34d`, com o encaixe e sem o conserto) a recusa saía
-cortada. Medido escolhendo um horário da lista: o botão Confirmar estava **inteiro
-fora do painel** em 1280×800 (começava em 840px, painel terminando em 776) e em
-1366×768 (821 contra 744), e cortado em 1440×900 (857–889 contra 876). O defeito é
-anterior ao encaixe e vale para toda marcação: o painel tem a altura do Sheet, que não
-rola, e o `overflow-hidden` cortava sem barra.
+In the first round (SHA `25d09e34d`, with the fitting and without the repair) the refusal was
+cut. Measured by choosing a time from the list: Confirm button was **full
+outside the panel** at 1280×800 (started at 840px, panel ending at 776) and
+1366×768 (821 versus 744), and cropped to 1440×900 (857–889 versus 876). The defect is
+prior to fitting and applies to all markings: the panel has the height of the Sheet, which does not
+rolls, and `overflow-hidden` cut without a bar.
 
-Depois do conserto (`0c71973d4`), com um encaixe recusado na tela, nas seis larguras:
+After the repair (`0c71973d4`), with a refused fit on the screen, in the six widths:
 
-| janela | Confirmar termina / painel termina | coluna de horários antes → depois da recusa | painel / Sheet (direita) | clique no Confirmar |
+| window | Confirm ends / panel ends | column of times before → after refusal | panel / Sheet (right) | click on Confirm |
 |---|---|---|---|---|
 | 1024×800 | 775 / 776 | 726 → 726 | 1007 / 1024 | aceito |
 | 1280×800 | 775 / 776 | 966 → 966 | 1247 / 1280 | aceito |
@@ -97,22 +97,22 @@ Depois do conserto (`0c71973d4`), com um encaixe recusado na tela, nas seis larg
 | 1920×1080 | 955 / 1056 | 1606 → 1606 | 1887 / 1920 | aceito |
 | 900×800 (empilhado) | 426 / 981 | 158 → 158 | 876 / 900 | aceito |
 
-"Clique aceito" é o `click({ trial: true })` do Playwright, que confere se o ponto
-recebe o clique. `document.scrollWidth` = `clientWidth` nas seis. Numa versão
-intermediária a coluna de horários pulava 9px para a direita quando a recusa
-aparecia; a coluna "antes → depois" é a medida de que não pula mais.
+"Click accepted" is the `click({ trial: true })` of Playwright, which checks whether the point
+gets the click. `document.scrollWidth` = `clientWidth` on six. In one version
+intermediate the times column jumped 9px to the right when the refusal
+appeared; the "before → after" column is the measurement that no longer skips.
 
-## O que estas imagens NÃO provam
+## What these images DO NOT prove
 
-- **Evento do Google Agenda ocupando o encaixe** — sem Google real.
-- **Navegador num fuso diferente do fuso da jornada.** A hora digitada vira instante
-  pelo fuso que o painel mostra (coberto por `tests/unit/agenda-encaixe-no-painel.test.tsx`,
-  com São Paulo e Tóquio perto da meia-noite). Mas o painel e a grade escrevem os
-  horários no fuso do **navegador** — isso é anterior a esta entrega. Com os dois
-  fusos diferentes, a confirmação mostraria outra hora que a digitada; aqui os dois
-  eram `America/Sao_Paulo`.
-- Jornada não publicada e consulta de horários com erro escondendo a opção: só por
-  teste de componente.
-- Papel Atendente (`agent`) e acompanhamento de suporte: a regra da tela é
-  `papel >= agent`, igual ao piso da rota; só o dono (admin) e o `viewer` foram vistos.
-- Arrastar um compromisso para fora da grade: continua sem porta, de propósito.
+- **Event from Google Calendar occupying slot** — no real Google.
+- **Browser in a different zone than the journey zone.** The time entered becomes an instant
+by the spindle that the panel shows (covered by `tests/unit/agenda-encaixe-no-painel.test.tsx`,
+with São Paulo and Tokyo close to midnight). But the panel and the grid write the
+times in the **browser** zone — this is prior to this delivery. With both
+different time zones, the confirmation would show a different time than the one entered; here the two
+they were `America/Sao_Paulo`.
+- Unpublished journey and time query with error hiding the option: just for
+component testing.
+- Attendant Role (`agent`) and support follow-up: the screen rule is
+`papel >= agent`, equal to the route floor; only the owner (admin) and `viewer` were seen.
+- Drag an appointment outside the grid: it remains without a port, on purpose.

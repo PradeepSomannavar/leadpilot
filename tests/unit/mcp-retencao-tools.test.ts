@@ -17,24 +17,24 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn().mockResolvedValue(undefined) }));
 
 const ORG = "aaaaaaaa-1111-4111-8111-111111111111";
 const LEAD = "aaaaaaaa-2222-4222-8222-222222222222";
-const CONTATO = "aaaaaaaa-3333-4333-8333-333333333333";
-const RETORNO = "aaaaaaaa-4444-4444-8444-444444444444";
+const CONTACT = "aaaaaaaa-3333-4333-8333-333333333333";
+const RETURN = "aaaaaaaa-4444-4444-8444-444444444444";
 const STAGE = "aaaaaaaa-5555-4555-8555-555555555555";
-const STAGE_PERDA = "aaaaaaaa-6666-4666-8666-666666666666";
+const STAGE_LOSS = "aaaaaaaa-6666-4666-8666-666666666666";
 
 type Op = "select" | "insert" | "update";
 type Terminal = "maybeSingle" | "single" | "list";
 
-interface Consulta {
+interface Query {
   table: string;
   op: Op;
   terminal: Terminal;
-  /** Colunas do select — distingue duas leituras da mesma tabela. */
+
   cols: string;
   filtros: Record<string, unknown>;
 }
 
-type Resolver = (c: Consulta) => { data?: unknown; error?: unknown };
+type Resolve = (c: Query) => { data?: unknown; error?: unknown };
 
 interface Capturas {
   inserts: Array<{ table: string; values: Record<string, unknown> }>;
@@ -42,13 +42,13 @@ interface Capturas {
   rpcs: Array<{ fn: string; args: Record<string, unknown> }>;
 }
 
-function novasCapturas(): Capturas {
+function newCapturas(): Capturas {
   return { inserts: [], updates: [], rpcs: [] };
 }
 
-function fakeSupabase(resolve: Resolver, cap: Capturas) {
+function fakeSupabase(resolve: Resolve, cap: Capturas) {
   const from = (table: string) => {
-    const c: Consulta = { table, op: "select", terminal: "list", cols: "", filtros: {} };
+    const c: Query = { table, op: "select", terminal: "list", cols: "", filtros: {} };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = {
       select: (cols: string) => {
@@ -77,8 +77,8 @@ function fakeSupabase(resolve: Resolver, cap: Capturas) {
       limit: () => chain,
       maybeSingle: () => Promise.resolve(resolve({ ...c, terminal: "maybeSingle" })),
       single: () => Promise.resolve(resolve({ ...c, terminal: "single" })),
-      then: (res: (v: unknown) => unknown) =>
-        Promise.resolve(resolve({ ...c, terminal: "list" })).then(res),
+      then: (response: (v: unknown) => unknown) =>
+        Promise.resolve(resolve({ ...c, terminal: "list" })).then(response),
     };
     return chain;
   };
@@ -86,13 +86,13 @@ function fakeSupabase(resolve: Resolver, cap: Capturas) {
     from,
     rpc: (fn: string, args: Record<string, unknown>) => {
       cap.rpcs.push({ fn, args });
-      if (fn === 'fn_service_begin') return Promise.resolve({ data: { organization_id: ORG, contact_id: CONTATO, conversation_id: 'conv-1', service_revision: 1, demanda_id: null, demanda_revision: null, status: 'open', demanda_fechada_em: null }, error: null });
+      if (fn === 'fn_service_begin') return Promise.resolve({ data: { organization_id: ORG, contact_id: CONTACT, conversation_id: 'conv-1', service_revision: 1, demanda_id: null, demanda_revision: null, status: 'open', demanda_fechada_em: null }, error: null });
       return Promise.resolve({ data: null, error: null });
     },
   };
 }
 
-function ctxDe(resolve: Resolver, cap: Capturas): McpContext {
+function ctxOf(resolve: Resolve, cap: Capturas): McpContext {
   return {
     organizationId: ORG,
     role: "agent",
@@ -104,16 +104,16 @@ function ctxDe(resolve: Resolver, cap: Capturas): McpContext {
   } as McpContext;
 }
 
-/** Quando o agendamento chega ao fim: negócio existe, contato existe, sem retorno vivo. */
-const caminhoLivre: Resolver = (c) => {
+
+const pathFree: Resolve = (c) => {
   if (c.table === "crm_leads" && c.terminal === "maybeSingle") {
-    return { data: { id: LEAD, contact_id: CONTATO, stage_id: STAGE, status: "open" }, error: null };
+    return { data: { id: LEAD, contact_id: CONTACT, stage_id: STAGE, status: "open" }, error: null };
   }
   if (c.table === "cron_jobs" && c.op === "insert") {
     return {
       data: {
-        id: RETORNO,
-        contact_id: CONTATO,
+        id: RETURN,
+        contact_id: CONTACT,
         next_run_at: "2026-08-06T13:00:00.000Z",
         enabled: true,
         payload: { reason: "reconfirmar", promise: "volto quarta", promised_at: "2026-08-06T13:00:00Z" },
@@ -126,53 +126,53 @@ const caminhoLivre: Resolver = (c) => {
   return { data: c.terminal === "list" ? [] : null, error: null };
 };
 
-/** Um instante sempre dentro da janela padrão (5 min … 180 dias). */
-function daquiADias(dias: number): string {
-  return new Date(Date.now() + dias * 86_400_000).toISOString();
+
+function fromHereDays(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString();
 }
 
 describe("crm_schedule_followup", () => {
-  it("agenda, grava o retorno e EMITE atividade na timeline do negócio", async () => {
-    const cap = novasCapturas();
-    const res = (await crmScheduleFollowup.handler(
+  it("schedule, record feedback and ISSUE activity on the business timeline", async () => {
+    const cap = newCapturas();
+    const response = (await crmScheduleFollowup.handler(
       {
         lead_id: LEAD,
         contact_id: undefined,
-        promised_at: daquiADias(2),
+        promised_at: fromHereDays(2),
         in_hours: undefined,
         reason: "reconfirmar a consulta",
         promise: "confirmo com você na quarta",
         context: undefined,
       },
-      ctxDe(caminhoLivre, cap),
+      ctxOf(pathFree, cap),
     )) as { agendado: boolean; retorno_id: string; lead_id: string | null };
 
-    expect(res.agendado).toBe(true);
-    expect(res.retorno_id).toBe(RETORNO);
-    expect(res.lead_id).toBe(LEAD);
+    expect(response.agendado).toBe(true);
+    expect(response.retorno_id).toBe(RETURN);
+    expect(response.lead_id).toBe(LEAD);
 
     const cron = cap.inserts.find((i) => i.table === "cron_jobs");
     expect(cron?.values.organization_id).toBe(ORG);
-    expect(cron?.values.contact_id).toBe(CONTATO);
+    expect(cron?.values.contact_id).toBe(CONTACT);
     expect(cron?.values.job_kind).toBe("followup_turn");
 
-    // O INVARIANTE 3: sem esta linha o retorno existe no banco e some da vida do
-    // negócio — o card para de esfriar e ninguém sabe dizer por quê.
-    const atividade = cap.inserts.find((i) => i.table === "crm_lead_activities");
-    expect(atividade?.values.type).toBe("followup_scheduled");
-    expect(atividade?.values.lead_id).toBe(LEAD);
-    expect(atividade?.values.organization_id).toBe(ORG);
+
+
+    const activity = cap.inserts.find((i) => i.table === "crm_lead_activities");
+    expect(activity?.values.type).toBe("followup_scheduled");
+    expect(activity?.values.lead_id).toBe(LEAD);
+    expect(activity?.values.organization_id).toBe(ORG);
   });
 
-  it("já existe retorno vivo → ensina e NÃO cria o segundo", async () => {
-    const cap = novasCapturas();
-    const comRetornoVivo: Resolver = (c) => {
+  it("there is already a living return → teaches and does NOT create the second", async () => {
+    const cap = newCapturas();
+    const withReturnAlive: Resolve = (c) => {
       if (c.table === "cron_jobs" && c.op === "select" && c.terminal === "list") {
         return {
           data: [
             {
-              id: RETORNO,
-              contact_id: CONTATO,
+              id: RETURN,
+              contact_id: CONTACT,
               next_run_at: "2026-08-06T13:00:00.000Z",
               enabled: true,
               payload: { reason: "já marcado", promised_at: "2026-08-06T13:00:00Z" },
@@ -183,80 +183,80 @@ describe("crm_schedule_followup", () => {
           error: null,
         };
       }
-      return caminhoLivre(c);
+      return pathFree(c);
     };
 
-    const res = (await crmScheduleFollowup.handler(
+    const response = (await crmScheduleFollowup.handler(
       {
         lead_id: LEAD,
         contact_id: undefined,
-        promised_at: daquiADias(2),
+        promised_at: fromHereDays(2),
         in_hours: undefined,
         reason: "de novo",
         promise: "volto",
         context: undefined,
       },
-      ctxDe(comRetornoVivo, cap),
+      ctxOf(withReturnAlive, cap),
     )) as { agendado: boolean; motivo: string; mensagem: string };
 
-    expect(res.agendado).toBe(false);
-    expect(res.motivo).toBe("ja_existe_retorno");
+    expect(response.agendado).toBe(false);
+    expect(response.motivo).toBe("ja_existe_retorno");
     expect(cap.inserts.filter((i) => i.table === "cron_jobs")).toHaveLength(0);
   });
 
-  it("lead_id que não existe + contact_id válido: agenda pelo cliente, não recusa", async () => {
-    const cap = novasCapturas();
-    const leadFantasma: Resolver = (c) => {
-      // O `crm_leads` do maybeSingle é a resolução do alvo: devolve NADA para o
-      // id-placeholder. O `contacts` confirma que o cliente existe.
+  it("lead_id that does not exist + valid contact_id: schedule by the customer, do not refuse", async () => {
+    const cap = newCapturas();
+    const leadFantasma: Resolve = (c) => {
+
+
       if (c.table === "crm_leads" && c.terminal === "maybeSingle") return { data: null, error: null };
-      if (c.table === "contacts" && c.terminal === "maybeSingle") return { data: { id: CONTATO }, error: null };
-      return caminhoLivre(c);
+      if (c.table === "contacts" && c.terminal === "maybeSingle") return { data: { id: CONTACT }, error: null };
+      return pathFree(c);
     };
 
-    const res = (await crmScheduleFollowup.handler(
+    const response = (await crmScheduleFollowup.handler(
       {
         lead_id: "00000000-0000-0000-0000-000000000000",
-        contact_id: CONTATO,
-        promised_at: daquiADias(3),
+        contact_id: CONTACT,
+        promised_at: fromHereDays(3),
         in_hours: undefined,
         reason: "cliente pediu para decidir com calma",
         promise: "volto em três dias",
         context: undefined,
       },
-      ctxDe(leadFantasma, cap),
+      ctxOf(leadFantasma, cap),
     )) as { agendado: boolean; contact_id?: string; motivo?: string };
 
-    expect(res.agendado).toBe(true);
-    expect(res.contact_id).toBe(CONTATO);
+    expect(response.agendado).toBe(true);
+    expect(response.contact_id).toBe(CONTACT);
     expect(cap.inserts.some((i) => i.table === "cron_jobs")).toBe(true);
   });
 
-  it("lead_id que não existe e SEM contact_id continua sendo recusa", async () => {
-    // A tolerância acima vale só quando sobra informação boa. Sem cliente, não
-    // há para quem voltar a falar, e inventar um alvo seria pior que recusar.
-    const cap = novasCapturas();
-    const res = (await crmScheduleFollowup.handler(
+  it("lead_id that does not exist and WITHOUT contact_id continues to be declined", async () => {
+
+
+    const cap = newCapturas();
+    const response = (await crmScheduleFollowup.handler(
       {
         lead_id: "00000000-0000-0000-0000-000000000000",
         contact_id: undefined,
-        promised_at: daquiADias(3),
+        promised_at: fromHereDays(3),
         in_hours: undefined,
         reason: "x",
         promise: "y",
         context: undefined,
       },
-      ctxDe(() => ({ data: null, error: null }), cap),
+      ctxOf(() => ({ data: null, error: null }), cap),
     )) as { agendado: boolean; motivo: string };
 
-    expect(res.agendado).toBe(false);
-    expect(res.motivo).toBe("negocio_nao_encontrado");
+    expect(response.agendado).toBe(false);
+    expect(response.motivo).toBe("negocio_nao_encontrado");
   });
 
-  it("in_hours é convertido para instante absoluto com o relógio do servidor", async () => {
-    const cap = novasCapturas();
-    const antes = Date.now();
-    const res = (await crmScheduleFollowup.handler(
+  it("in_hours is converted to absolute instant with the server clock", async () => {
+    const cap = newCapturas();
+    const before = Date.now();
+    const response = (await crmScheduleFollowup.handler(
       {
         lead_id: LEAD,
         contact_id: undefined,
@@ -266,21 +266,21 @@ describe("crm_schedule_followup", () => {
         promise: "volto em três dias",
         context: undefined,
       },
-      ctxDe(caminhoLivre, cap),
+      ctxOf(pathFree, cap),
     )) as { agendado: boolean };
 
-    expect(res.agendado).toBe(true);
+    expect(response.agendado).toBe(true);
     const cron = cap.inserts.find((i) => i.table === "cron_jobs");
     const payload = cron?.values.payload as { promised_at: string };
-    const gravado = Date.parse(payload.promised_at);
-    // 72 h à frente, com folga para o tempo de execução do próprio teste.
-    expect(gravado).toBeGreaterThan(antes + 71.9 * 3_600_000);
-    expect(gravado).toBeLessThan(antes + 72.1 * 3_600_000);
+    const recorded = Date.parse(payload.promised_at);
+
+    expect(recorded).toBeGreaterThan(before + 71.9 * 3_600_000);
+    expect(recorded).toBeLessThan(before + 72.1 * 3_600_000);
   });
 
-  it("sem in_hours e sem promised_at, ensina o QUANDO em vez de estourar", async () => {
-    const cap = novasCapturas();
-    const res = (await crmScheduleFollowup.handler(
+  it("without in_hours and without promised_at, it teaches WHEN instead of bursting", async () => {
+    const cap = newCapturas();
+    const response = (await crmScheduleFollowup.handler(
       {
         lead_id: LEAD,
         contact_id: undefined,
@@ -290,62 +290,62 @@ describe("crm_schedule_followup", () => {
         promise: "y",
         context: undefined,
       },
-      ctxDe(caminhoLivre, cap),
+      ctxOf(pathFree, cap),
     )) as { agendado: boolean; motivo: string; mensagem: string };
 
-    expect(res.agendado).toBe(false);
-    expect(res.motivo).toBe("quando_ausente");
-    expect(res.mensagem).toContain("in_hours");
+    expect(response.agendado).toBe(false);
+    expect(response.motivo).toBe("quando_ausente");
+    expect(response.mensagem).toContain("in_hours");
     expect(cap.inserts.filter((i) => i.table === "cron_jobs")).toHaveLength(0);
   });
 
-  it("in_hours vence promised_at quando os dois vêm — o prazo é o dado confiável", async () => {
-    const cap = novasCapturas();
-    const palpiteDoModelo = "2023-10-13T10:00:00Z";
-    const antes = Date.now();
-    const res = (await crmScheduleFollowup.handler(
+  it("in_hours beats promised_at when both come — the deadline is the reliable data", async () => {
+    const cap = newCapturas();
+    const guessTemplate = "2023-10-13T10:00:00Z";
+    const before = Date.now();
+    const response = (await crmScheduleFollowup.handler(
       {
         lead_id: LEAD,
         contact_id: undefined,
-        promised_at: palpiteDoModelo,
+        promised_at: guessTemplate,
         in_hours: 72,
         reason: "x",
         promise: "y",
         context: undefined,
       },
-      ctxDe(caminhoLivre, cap),
+      ctxOf(pathFree, cap),
     )) as { agendado: boolean };
 
-    // Com a precedência antiga isto seria uma data de 2023 e a chamada morreria
-    // em "instante_no_passado" — exatamente o que aconteceu no turno medido.
-    expect(res.agendado).toBe(true);
+
+
+    expect(response.agendado).toBe(true);
     const cron = cap.inserts.find((i) => i.table === "cron_jobs");
-    const gravado = Date.parse((cron?.values.payload as { promised_at: string }).promised_at);
-    expect(gravado).toBeGreaterThan(antes + 71.9 * 3_600_000);
+    const recorded = Date.parse((cron?.values.payload as { promised_at: string }).promised_at);
+    expect(recorded).toBeGreaterThan(before + 71.9 * 3_600_000);
   });
 
-  it("promised_at sozinho continua valendo — quem sabe o instante manda o instante", async () => {
-    const cap = novasCapturas();
-    const alvo = daquiADias(2);
+  it("promised_at alone is still valid — who knows, maybe the moment will send the moment", async () => {
+    const cap = newCapturas();
+    const target = fromHereDays(2);
     await crmScheduleFollowup.handler(
       {
         lead_id: LEAD,
         contact_id: undefined,
-        promised_at: alvo,
+        promised_at: target,
         in_hours: undefined,
         reason: "x",
         promise: "y",
         context: undefined,
       },
-      ctxDe(caminhoLivre, cap),
+      ctxOf(pathFree, cap),
     );
     const cron = cap.inserts.find((i) => i.table === "cron_jobs");
-    expect((cron?.values.payload as { promised_at: string }).promised_at).toBe(alvo);
+    expect((cron?.values.payload as { promised_at: string }).promised_at).toBe(target);
   });
 
-  it("data relativa ('amanhã') vira ensino, não exceção", async () => {
-    const cap = novasCapturas();
-    const res = (await crmScheduleFollowup.handler(
+  it("relative date ('tomorrow') becomes teaching, not exception", async () => {
+    const cap = newCapturas();
+    const response = (await crmScheduleFollowup.handler(
       {
         lead_id: LEAD,
         contact_id: undefined,
@@ -355,17 +355,17 @@ describe("crm_schedule_followup", () => {
         promise: "y",
         context: undefined,
       },
-      ctxDe(caminhoLivre, cap),
+      ctxOf(pathFree, cap),
     )) as { agendado: boolean; motivo: string; mensagem: string };
 
-    expect(res.agendado).toBe(false);
-    expect(res.motivo).toBe("instante_invalido");
-    expect(res.mensagem).toContain("ISO 8601");
+    expect(response.agendado).toBe(false);
+    expect(response.motivo).toBe("instante_invalido");
+    expect(response.mensagem).toContain("ISO 8601");
   });
 
-  it("recusa de data no passado devolve o instante ATUAL, para o modelo poder corrigir", async () => {
-    const cap = novasCapturas();
-    const res = (await crmScheduleFollowup.handler(
+  it("rejecting a date in the past returns the CURRENT instant, so the model can correct", async () => {
+    const cap = newCapturas();
+    const response = (await crmScheduleFollowup.handler(
       {
         lead_id: LEAD,
         contact_id: undefined,
@@ -375,46 +375,46 @@ describe("crm_schedule_followup", () => {
         promise: "y",
         context: undefined,
       },
-      ctxDe(caminhoLivre, cap),
+      ctxOf(pathFree, cap),
     )) as { agendado: boolean; motivo: string; mensagem: string };
 
-    expect(res.agendado).toBe(false);
-    expect(res.motivo).toBe("instante_no_passado");
-    // O ano corrente na mensagem é o que permite ao modelo somar o prazo.
-    expect(res.mensagem).toContain(String(new Date().getUTCFullYear()));
-    expect(res.mensagem.toUpperCase()).toContain("NOW IS");
+    expect(response.agendado).toBe(false);
+    expect(response.motivo).toBe("instante_no_passado");
+
+    expect(response.mensagem).toContain(String(new Date().getUTCFullYear()));
+    expect(response.mensagem.toUpperCase()).toContain("NOW IS");
   });
 
-  it("negócio sem cliente vinculado é recusado — não há para quem voltar a falar", async () => {
-    const cap = novasCapturas();
-    const semContato: Resolver = (c) =>
+  it("business without a linked client is rejected — there is no one to talk to again", async () => {
+    const cap = newCapturas();
+    const withoutContact: Resolve = (c) =>
       c.table === "crm_leads" && c.terminal === "maybeSingle"
         ? { data: { id: LEAD, contact_id: null }, error: null }
-        : caminhoLivre(c);
+        : pathFree(c);
 
-    const res = (await crmScheduleFollowup.handler(
+    const response = (await crmScheduleFollowup.handler(
       {
         lead_id: LEAD,
         contact_id: undefined,
-        promised_at: daquiADias(2),
+        promised_at: fromHereDays(2),
         in_hours: undefined,
         reason: "x",
         promise: "y",
         context: undefined,
       },
-      ctxDe(semContato, cap),
+      ctxOf(withoutContact, cap),
     )) as { agendado: boolean; motivo: string };
 
-    expect(res.agendado).toBe(false);
-    expect(res.motivo).toBe("negocio_sem_contato");
+    expect(response.agendado).toBe(false);
+    expect(response.motivo).toBe("negocio_sem_contato");
     expect(cap.inserts.filter((i) => i.table === "cron_jobs")).toHaveLength(0);
   });
 });
 
 describe("crm_cancel_followup", () => {
-  const retornoAgendado = {
-    id: RETORNO,
-    contact_id: CONTATO,
+  const returnAgendado = {
+    id: RETURN,
+    contact_id: CONTACT,
     next_run_at: "2026-08-06T13:00:00.000Z",
     enabled: true,
     payload: { reason: "reconfirmar" },
@@ -422,13 +422,13 @@ describe("crm_cancel_followup", () => {
     cancel_reason: null,
   };
 
-  it("cancela, marca o motivo no banco e EMITE atividade", async () => {
-    const cap = novasCapturas();
-    const resolver: Resolver = (c) => {
+  it("cancel, mark the reason at the bank and ISSUE activity", async () => {
+    const cap = newCapturas();
+    const resolveLocal: Resolve = (c) => {
       if (c.table === "cron_jobs" && c.op === "select" && c.terminal === "maybeSingle") {
-        return { data: retornoAgendado, error: null };
+        return { data: returnAgendado, error: null };
       }
-      if (c.table === "cron_jobs" && c.op === "update") return { data: [{ id: RETORNO }], error: null };
+      if (c.table === "cron_jobs" && c.op === "update") return { data: [{ id: RETURN }], error: null };
       if (c.table === "crm_leads" && c.terminal === "list") {
         return {
           data: [
@@ -445,59 +445,59 @@ describe("crm_cancel_followup", () => {
         };
       }
       if (c.table === "contacts" && c.terminal === "maybeSingle") {
-        return { data: { id: CONTATO }, error: null };
+        return { data: { id: CONTACT }, error: null };
       }
       return { data: c.terminal === "list" ? [] : null, error: null };
     };
 
-    const res = (await crmCancelFollowup.handler(
-      { followup_id: RETORNO, reason: "o cliente já respondeu" },
-      ctxDe(resolver, cap),
+    const response = (await crmCancelFollowup.handler(
+      { followup_id: RETURN, reason: "o cliente já respondeu" },
+      ctxOf(resolveLocal, cap),
     )) as { cancelado: boolean; lead_id: string | null };
 
-    expect(res.cancelado).toBe(true);
+    expect(response.cancelado).toBe(true);
     const upd = cap.updates.find((u) => u.table === "cron_jobs");
     expect(upd?.values.enabled).toBe(false);
     expect(upd?.values.cancel_reason).toBe("o cliente já respondeu");
     expect(upd?.values.cancelled_at).toBeTruthy();
 
-    // É por esta linha que o AGENTE descobre, ao retomar, que desmarcaram.
-    const atividade = cap.inserts.find((i) => i.table === "crm_lead_activities");
-    expect(atividade?.values.type).toBe("followup_cancelled");
-    expect(atividade?.values.lead_id).toBe(LEAD);
+
+    const activity = cap.inserts.find((i) => i.table === "crm_lead_activities");
+    expect(activity?.values.type).toBe("followup_cancelled");
+    expect(activity?.values.lead_id).toBe(LEAD);
   });
 
-  it("retorno já disparado → cancelado=false e NENHUM update", async () => {
-    const cap = novasCapturas();
-    const jaDisparado: Resolver = (c) =>
+  it("return already triggered → canceled=false and NO update", async () => {
+    const cap = newCapturas();
+    const alreadyDisparado: Resolve = (c) =>
       c.table === "cron_jobs" && c.terminal === "maybeSingle"
-        ? { data: { ...retornoAgendado, enabled: false }, error: null }
+        ? { data: { ...returnAgendado, enabled: false }, error: null }
         : { data: c.terminal === "list" ? [] : null, error: null };
 
-    const res = (await crmCancelFollowup.handler(
-      { followup_id: RETORNO, reason: "tarde demais" },
-      ctxDe(jaDisparado, cap),
+    const response = (await crmCancelFollowup.handler(
+      { followup_id: RETURN, reason: "tarde demais" },
+      ctxOf(alreadyDisparado, cap),
     )) as { cancelado: boolean; motivo: string };
 
-    expect(res.cancelado).toBe(false);
-    expect(res.motivo).toBe("ja_encerrado");
+    expect(response.cancelado).toBe(false);
+    expect(response.motivo).toBe("ja_encerrado");
     expect(cap.updates).toHaveLength(0);
   });
 });
 
 describe("crm_list_followups", () => {
-  it("devolve a situação de cada retorno, inclusive o cancelado com o motivo", async () => {
-    const cap = novasCapturas();
-    const resolver: Resolver = (c) => {
+  it("returns the status of each return, including the canceled one with the reason", async () => {
+    const cap = newCapturas();
+    const resolveLocal: Resolve = (c) => {
       if (c.table === "crm_leads" && c.terminal === "maybeSingle") {
-        return { data: { id: LEAD, contact_id: CONTATO }, error: null };
+        return { data: { id: LEAD, contact_id: CONTACT }, error: null };
       }
       if (c.table === "cron_jobs" && c.terminal === "list") {
         return {
           data: [
             {
-              id: RETORNO,
-              contact_id: CONTATO,
+              id: RETURN,
+              contact_id: CONTACT,
               next_run_at: "2026-08-06T13:00:00.000Z",
               enabled: false,
               payload: { reason: "reconfirmar" },
@@ -511,110 +511,110 @@ describe("crm_list_followups", () => {
       return { data: c.terminal === "list" ? [] : null, error: null };
     };
 
-    const res = (await crmListFollowups.handler(
+    const response = (await crmListFollowups.handler(
       { lead_id: LEAD, contact_id: undefined, limit: 20 },
-      ctxDe(resolver, cap),
+      ctxOf(resolveLocal, cap),
     )) as {
       retornos: Array<{ situacao: string; motivo_do_cancelamento: string | null }>;
     };
 
-    // "cancelado" e "disparado" têm `enabled = false` no banco. Se esta asserção
-    // virar "disparado", o agente passa a achar que a mensagem foi enviada.
-    expect(res.retornos[0]?.situacao).toBe("cancelado");
-    expect(res.retornos[0]?.motivo_do_cancelamento).toBe("desmarcado por uma pessoa da equipe");
+
+
+    expect(response.retornos[0]?.situacao).toBe("cancelado");
+    expect(response.retornos[0]?.motivo_do_cancelamento).toBe("desmarcado por uma pessoa da equipe");
   });
 });
 
 describe("crm_close_demand", () => {
-  const leadAberto = {
+  const leadOpen = {
     id: LEAD,
     organization_id: ORG,
     pipeline_id: "p1",
     stage_id: STAGE,
     status: "open",
-    contact_id: CONTATO,
+    contact_id: CONTACT,
   };
 
-  it("encerra como perdido, exige o motivo e EMITE atividade", async () => {
-    const cap = novasCapturas();
-    const resolver: Resolver = (c) => {
-      if (c.table === "crm_leads" && c.terminal === "maybeSingle") return { data: leadAberto, error: null };
+  it("closes as lost, demands reason and ISSUES activity", async () => {
+    const cap = newCapturas();
+    const resolveLocal: Resolve = (c) => {
+      if (c.table === "crm_leads" && c.terminal === "maybeSingle") return { data: leadOpen, error: null };
       if (c.table === "crm_stages" && c.terminal === "maybeSingle") {
-        return { data: { id: STAGE_PERDA, name: "Lost" }, error: null };
+        return { data: { id: STAGE_LOSS, name: "Lost" }, error: null };
       }
       return { data: c.terminal === "list" ? [] : null, error: null };
     };
 
-    const res = (await crmCloseDemand.handler(
+    const response = (await crmCloseDemand.handler(
       { lead_id: LEAD, outcome: "lost", reason: "sem orçamento" },
-      ctxDe(resolver, cap),
+      ctxOf(resolveLocal, cap),
     )) as { encerrado: boolean };
 
-    expect(res.encerrado).toBe(true);
+    expect(response.encerrado).toBe(true);
     const upd = cap.updates.find((u) => u.table === "crm_leads");
-    expect(upd?.values.stage_id).toBe(STAGE_PERDA);
+    expect(upd?.values.stage_id).toBe(STAGE_LOSS);
     expect(upd?.values.lost_reason).toBe("sem orçamento");
-    // `status` NUNCA vem daqui — quem escreve é o trigger. Duas fontes para a
-    // mesma verdade é como o status e o estágio divergem sem ninguém ver.
+
+
     expect(upd?.values.status).toBeUndefined();
 
-    const atividade = cap.inserts.find((i) => i.table === "crm_lead_activities");
-    expect(atividade?.values.type).toBe("demand_closed");
-    expect(String(atividade?.values.reason)).toContain("sem orçamento");
+    const activity = cap.inserts.find((i) => i.table === "crm_lead_activities");
+    expect(activity?.values.type).toBe("demand_closed");
+    expect(String(activity?.values.reason)).toContain("sem orçamento");
   });
 
-  it("perder sem motivo é recusado como ensino, e nada é escrito", async () => {
-    const cap = novasCapturas();
-    const res = (await crmCloseDemand.handler(
+  it("losing without reason is rejected as teaching, and nothing is written", async () => {
+    const cap = newCapturas();
+    const response = (await crmCloseDemand.handler(
       { lead_id: LEAD, outcome: "lost", reason: undefined },
-      ctxDe(() => ({ data: null, error: null }), cap),
+      ctxOf(() => ({ data: null, error: null }), cap),
     )) as { encerrado: boolean; motivo: string };
 
-    expect(res.encerrado).toBe(false);
-    expect(res.motivo).toBe("validation_failed");
+    expect(response.encerrado).toBe(false);
+    expect(response.motivo).toBe("validation_failed");
     expect(cap.updates).toHaveLength(0);
   });
 
-  it("funil sem estágio terminal vira ensino, não exceção", async () => {
-    const cap = novasCapturas();
-    const semEstagio: Resolver = (c) => {
-      if (c.table === "crm_leads" && c.terminal === "maybeSingle") return { data: leadAberto, error: null };
+  it("funnel without terminal stage becomes teaching, not exception", async () => {
+    const cap = newCapturas();
+    const withoutStage: Resolve = (c) => {
+      if (c.table === "crm_leads" && c.terminal === "maybeSingle") return { data: leadOpen, error: null };
       return { data: null, error: null };
     };
 
-    const res = (await crmCloseDemand.handler(
+    const response = (await crmCloseDemand.handler(
       { lead_id: LEAD, outcome: "won", reason: undefined },
-      ctxDe(semEstagio, cap),
+      ctxOf(withoutStage, cap),
     )) as { encerrado: boolean; motivo: string };
 
-    expect(res.encerrado).toBe(false);
-    expect(res.motivo).toBe("pipeline_no_won_stage");
+    expect(response.encerrado).toBe(false);
+    expect(response.motivo).toBe("pipeline_no_won_stage");
   });
 });
 
 describe("crm_propose_reactivation", () => {
-  it("recusa negócio já encerrado — não há contato a retomar", async () => {
-    const cap = novasCapturas();
-    const encerrado: Resolver = (c) =>
+  it("refuses deal that has already been completed — there is no contact to resume", async () => {
+    const cap = newCapturas();
+    const closed: Resolve = (c) =>
       c.table === "crm_leads" && c.terminal === "maybeSingle"
-        ? { data: { id: LEAD, contact_id: CONTATO, stage_id: STAGE, status: "won" }, error: null }
+        ? { data: { id: LEAD, contact_id: CONTACT, stage_id: STAGE, status: "won" }, error: null }
         : { data: null, error: null };
 
-    const res = (await crmProposeReactivation.handler({ lead_id: LEAD }, ctxDe(encerrado, cap))) as {
+    const response = (await crmProposeReactivation.handler({ lead_id: LEAD }, ctxOf(closed, cap))) as {
       proposta_criada: boolean;
       motivo: string;
     };
 
-    expect(res.proposta_criada).toBe(false);
-    expect(res.motivo).toBe("negocio_encerrado");
+    expect(response.proposta_criada).toBe(false);
+    expect(response.motivo).toBe("negocio_encerrado");
     expect(cap.inserts.filter((i) => i.table === "crm_lead_reactivations")).toHaveLength(0);
   });
 
-  it("cria a proposta e devolve quando ela vence", async () => {
-    const cap = novasCapturas();
-    const resolver: Resolver = (c) => {
+  it("creates the proposal and returns it when it expires", async () => {
+    const cap = newCapturas();
+    const resolveLocal: Resolve = (c) => {
       if (c.table === "crm_leads" && c.terminal === "maybeSingle") {
-        return { data: { id: LEAD, contact_id: CONTATO, stage_id: STAGE, status: "open" }, error: null };
+        return { data: { id: LEAD, contact_id: CONTACT, stage_id: STAGE, status: "open" }, error: null };
       }
       if (c.table === "crm_stages" && c.terminal === "maybeSingle") {
         return { data: { expected_duration_hours: 48 }, error: null };
@@ -625,51 +625,51 @@ describe("crm_propose_reactivation", () => {
       return { data: null, error: null };
     };
 
-    const res = (await crmProposeReactivation.handler({ lead_id: LEAD }, ctxDe(resolver, cap))) as {
+    const response = (await crmProposeReactivation.handler({ lead_id: LEAD }, ctxOf(resolveLocal, cap))) as {
       proposta_criada: boolean;
       vence_em: string;
     };
 
-    expect(res.proposta_criada).toBe(true);
-    const venceEm = new Date(res.vence_em).getTime() - Date.now();
-    expect(venceEm).toBeGreaterThan(47 * 3_600_000);
-    expect(venceEm).toBeLessThan(49 * 3_600_000);
+    expect(response.proposta_criada).toBe(true);
+    const winsIn = new Date(response.vence_em).getTime() - Date.now();
+    expect(winsIn).toBeGreaterThan(47 * 3_600_000);
+    expect(winsIn).toBeLessThan(49 * 3_600_000);
   });
 });
 
-describe("o texto que aparece na linha do tempo", () => {
-  const semRedundancia = (rotulo: string, reason: string) =>
-    !reason.toLowerCase().startsWith(rotulo.toLowerCase());
+describe("the text that appears in the timeline", () => {
+  const withoutRedundancia = (label: string, reason: string) =>
+    !reason.toLowerCase().startsWith(label.toLowerCase());
 
-  it("agendar: o reason conta o PORQUÊ, não repete 'Retorno agendado'", async () => {
-    const cap = novasCapturas();
+  it("schedule: reason tells WHY, does not repeat 'Scheduled return'", async () => {
+    const cap = newCapturas();
     await crmScheduleFollowup.handler(
       {
         lead_id: LEAD,
         contact_id: undefined,
-        promised_at: daquiADias(2),
+        promised_at: fromHereDays(2),
         in_hours: undefined,
         reason: "reconfirmar a proposta",
         promise: "volto quarta",
         context: undefined,
       },
-      ctxDe(caminhoLivre, cap),
+      ctxOf(pathFree, cap),
     );
     const reason = String(
       cap.inserts.find((i) => i.table === "crm_lead_activities")?.values.reason,
     );
-    expect(semRedundancia(ACTIVITY_LABELS.followup_scheduled, reason)).toBe(true);
+    expect(withoutRedundancia(ACTIVITY_LABELS.followup_scheduled, reason)).toBe(true);
     expect(reason).toContain("Reconfirmar a proposta");
   });
 
-  it("cancelar: idem, e o motivo entra com inicial maiúscula", async () => {
-    const cap = novasCapturas();
-    const resolver: Resolver = (c) => {
+  it("cancel: ditto, and the reason is capitalized", async () => {
+    const cap = newCapturas();
+    const resolveLocal: Resolve = (c) => {
       if (c.table === "cron_jobs" && c.op === "select" && c.terminal === "maybeSingle") {
         return {
           data: {
-            id: RETORNO,
-            contact_id: CONTATO,
+            id: RETURN,
+            contact_id: CONTACT,
             next_run_at: "2026-08-06T13:00:00.000Z",
             enabled: true,
             payload: {},
@@ -679,7 +679,7 @@ describe("o texto que aparece na linha do tempo", () => {
           error: null,
         };
       }
-      if (c.table === "cron_jobs" && c.op === "update") return { data: [{ id: RETORNO }], error: null };
+      if (c.table === "cron_jobs" && c.op === "update") return { data: [{ id: RETURN }], error: null };
       if (c.table === "crm_leads" && c.terminal === "list") {
         return {
           data: [
@@ -695,52 +695,52 @@ describe("o texto que aparece na linha do tempo", () => {
           error: null,
         };
       }
-      if (c.table === "contacts" && c.terminal === "maybeSingle") return { data: { id: CONTATO }, error: null };
+      if (c.table === "contacts" && c.terminal === "maybeSingle") return { data: { id: CONTACT }, error: null };
       return { data: c.terminal === "list" ? [] : null, error: null };
     };
     await crmCancelFollowup.handler(
-      { followup_id: RETORNO, reason: "o cliente já respondeu" },
-      ctxDe(resolver, cap),
+      { followup_id: RETURN, reason: "o cliente já respondeu" },
+      ctxOf(resolveLocal, cap),
     );
     const reason = String(
       cap.inserts.find((i) => i.table === "crm_lead_activities")?.values.reason,
     );
-    expect(semRedundancia(ACTIVITY_LABELS.followup_cancelled, reason)).toBe(true);
+    expect(withoutRedundancia(ACTIVITY_LABELS.followup_cancelled, reason)).toBe(true);
     expect(reason).toBe("O cliente já respondeu");
   });
 
-  it("encerrar: o reason acrescenta o desfecho, não repete 'Demanda encerrada'", async () => {
-    const cap = novasCapturas();
-    const resolver: Resolver = (c) => {
+  it("close: reason adds the outcome, does not repeat 'Demand closed'", async () => {
+    const cap = newCapturas();
+    const resolveLocal: Resolve = (c) => {
       if (c.table === "crm_leads" && c.terminal === "maybeSingle") {
         return {
-          data: { id: LEAD, organization_id: ORG, pipeline_id: "p1", stage_id: STAGE, status: "open", contact_id: CONTATO },
+          data: { id: LEAD, organization_id: ORG, pipeline_id: "p1", stage_id: STAGE, status: "open", contact_id: CONTACT },
           error: null,
         };
       }
       if (c.table === "crm_stages" && c.terminal === "maybeSingle") {
-        return { data: { id: STAGE_PERDA, name: "Lost" }, error: null };
+        return { data: { id: STAGE_LOSS, name: "Lost" }, error: null };
       }
       return { data: c.terminal === "list" ? [] : null, error: null };
     };
     await crmCloseDemand.handler(
       { lead_id: LEAD, outcome: "lost", reason: "sem orçamento" },
-      ctxDe(resolver, cap),
+      ctxOf(resolveLocal, cap),
     );
     const reason = String(
       cap.inserts.find((i) => i.table === "crm_lead_activities")?.values.reason,
     );
-    expect(semRedundancia(ACTIVITY_LABELS.demand_closed, reason)).toBe(true);
+    expect(withoutRedundancia(ACTIVITY_LABELS.demand_closed, reason)).toBe(true);
     expect(reason).toBe("Perdido — sem orçamento");
   });
 });
 
 describe("crm_list_at_risk_leads", () => {
-  it("não vaza negócio de outra organização — toda leitura filtra a org do contexto", async () => {
-    const cap = novasCapturas();
-    const filtros: Array<Record<string, unknown>> = [];
-    const espiao: Resolver = (c) => {
-      filtros.push({ table: c.table, ...c.filtros });
+  it("does not leak business from another organization — every reading filters the org from the context", async () => {
+    const cap = newCapturas();
+    const filters: Array<Record<string, unknown>> = [];
+    const spy: Resolve = (c) => {
+      filters.push({ table: c.table, ...c.filtros });
       if(c.table==="organizations") return {data:{settings:{}},error:null};
       if (c.table !== "crm_leads") return { data: [], error: null };
       return {
@@ -748,7 +748,7 @@ describe("crm_list_at_risk_leads", () => {
           {
             id: LEAD,
             title: "Deal",
-            contact_id: CONTATO,
+            contact_id: CONTACT,
             owner_user_id: null,
             owner_kind: "ai_agent",
             owner_agent_id: "agente-1",
@@ -762,11 +762,11 @@ describe("crm_list_at_risk_leads", () => {
       };
     };
 
-    await crmListAtRiskLeads.handler({ limit: 50, min_hours: undefined }, ctxDe(espiao, cap));
+    await crmListAtRiskLeads.handler({ limit: 50, min_hours: undefined }, ctxOf(spy, cap));
 
-    // Service role bypassa RLS: a única defesa é o filtro explícito.
-    const tabelas = filtros.map((f) => f.table);
-    for (const esperada of [
+
+    const tables = filters.map((f) => f.table);
+    for (const expected of [
       "crm_leads",
       "ai_agents",
       "crm_stages",
@@ -777,24 +777,24 @@ describe("crm_list_at_risk_leads", () => {
       "organizations",
       "calendar_appointments",
     ]) {
-      // Guarda de vacuidade por tabela: uma leitura que deixe de acontecer não
-      // pode passar como "leitura sem vazamento".
-      expect(tabelas, `o radar não leu "${esperada}"`).toContain(esperada);
+
+
+      expect(tables, `o radar não leu "${expected}"`).toContain(expected);
     }
-    for (const leitura of filtros) {
-      expect(leitura.table === "organizations" ? leitura.id : leitura.organization_id, `leitura de "${leitura.table}" sem filtro de org`).toBe(ORG);
+    for (const reading of filters) {
+      expect(reading.table === "organizations" ? reading.id : reading.organization_id, `leitura de "${reading.table}" sem filtro de org`).toBe(ORG);
     }
   });
 
-  it("entrega ao modelo as demandas abertas sem próximo passo", async () => {
-    const cap = novasCapturas();
-    const resolver: Resolver = (c) => {
+  it("delivers open demands to the model without a next step", async () => {
+    const cap = newCapturas();
+    const resolveLocal: Resolve = (c) => {
       if (c.table !== "demandas") return { data: [], error: null };
       return {
         data: [
           {
             id: "d-1",
-            contact_id: CONTATO,
+            contact_id: CONTACT,
             aberta_em: "2026-08-01T00:00:00Z",
             origem: "inbound",
             contacts: [{ display_name: "Cliente Um" }],
@@ -806,15 +806,15 @@ describe("crm_list_at_risk_leads", () => {
 
     const r = (await crmListAtRiskLeads.handler(
       { limit: 50, min_hours: undefined },
-      ctxDe(resolver, cap),
+      ctxOf(resolveLocal, cap),
     )) as { sem_proximo_passo: Array<Record<string, unknown>>; total_sem_proximo_passo: number };
 
     expect(r.total_sem_proximo_passo).toBe(1);
-    expect(r.sem_proximo_passo[0]?.contact_id).toBe(CONTATO);
+    expect(r.sem_proximo_passo[0]?.contact_id).toBe(CONTACT);
     expect(r.sem_proximo_passo[0]?.contact_name).toBe("Cliente Um");
   });
 
-  it("a promessa chega ao MODELO — a ponte monta a descrição do handler", () => {
+  it("the promise reaches the MODEL — the bridge assembles the handler description", () => {
     const ctx = {
       organizationId: ORG,
       role: "ai_operator",
@@ -831,7 +831,7 @@ describe("crm_list_at_risk_leads", () => {
       scopes: ["mcp:read", "mcp:write", "actor:ai_agent", "role:ai_operator"],
     } as unknown as McpAuthResult;
 
-    const montadas = pickToolsFromMcp({
+    const mounted = pickToolsFromMcp({
       supabase: ctx.supabase,
       ctx,
       auth,
@@ -840,30 +840,30 @@ describe("crm_list_at_risk_leads", () => {
       handoffSignal: { triggered: false },
     });
 
-    const montada = montadas[crmListAtRiskLeads.name];
-    expect(montada, "a capacidade não foi montada no turno").toBeDefined();
-    expect(montada?.description).toBe(crmListAtRiskLeads.description);
-    // E a promessa específica sobreviveu à travessia — não basta ser "alguma"
-    // descrição.
-    expect(montada?.description).toContain("sem_proximo_passo");
+    const mountedLocal = mounted[crmListAtRiskLeads.name];
+    expect(mountedLocal, "a capacidade não foi montada no turno").toBeDefined();
+    expect(mountedLocal?.description).toBe(crmListAtRiskLeads.description);
+
+
+    expect(mountedLocal?.description).toContain("sem_proximo_passo");
   });
 
-  it("a descrição só promete campo que o payload realmente entrega", async () => {
-    const cap = novasCapturas();
+  it("the description only promises a field that the payload actually delivers", async () => {
+    const cap = newCapturas();
     const r = (await crmListAtRiskLeads.handler(
       { limit: 50, min_hours: undefined },
-      ctxDe(() => ({ data: [], error: null }), cap),
+      ctxOf(() => ({ data: [], error: null }), cap),
     )) as Record<string, unknown>;
 
-    const prometidos = [...crmListAtRiskLeads.description.matchAll(/`([a-z_]+)`/g)].map(
+    const promised = [...crmListAtRiskLeads.description.matchAll(/`([a-z_]+)`/g)].map(
       (m) => m[1] as string,
     );
-    const doPayload = new Set(Object.keys(r));
-    const camposDeTopo = prometidos.filter((p) => !p.startsWith("crm_"));
+    const payloadLocal = new Set(Object.keys(r));
+    const fieldsOfTop = promised.filter((p) => !p.startsWith("crm_"));
 
-    expect(camposDeTopo.length).toBeGreaterThan(0); // guarda de vacuidade
-    for (const campo of camposDeTopo) {
-      expect(doPayload.has(campo), `a descrição promete \`${campo}\`, que o payload não tem`).toBe(
+    expect(fieldsOfTop.length).toBeGreaterThan(0);
+    for (const field of fieldsOfTop) {
+      expect(payloadLocal.has(field), `a descrição promete \`${field}\`, que o payload não tem`).toBe(
         true,
       );
     }

@@ -1,21 +1,14 @@
-/** AVISO DE STATUS DO MODELO no canal OFICIAL DIRETO (fatia 3 do #3635). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-/**
- * O kind deste aviso. Existe separado de `channel_template_review` (o do canal
- * de parceiro) pelo destino e pelo rótulo — ver o cabeçalho.
- */
 export const KIND_DO_AVISO_DO_MODELO = "channel_template_review_direct";
 
 export type SeveridadeDoAviso = "info" | "warn" | "critical";
 
-/** O pedaço do evento `template_status` que o aviso consome. */
 export interface StatusDoModelo {
   templateName: string;
   templateLanguage: string;
-  /** O que a Meta chamou o desfecho: `APPROVED`, `REJECTED`, `PAUSED`… */
   event: string;
   reason: string | null;
 }
@@ -27,16 +20,13 @@ export interface AvisoDoModelo {
   body: string;
 }
 
-interface Desfecho {
-  /** Como o operador lê o desfecho. Verbo no particípio: "aprovado". */
+interface Outcome {
   rotulo: string;
   severity: SeveridadeDoAviso;
-  /** O que muda para quem trabalha. Nunca repete o rótulo. */
   frase: string;
 }
 
-/** Os desfechos que a revisão da Meta produz. */
-const DESFECHOS: Record<string, Desfecho> = {
+const OUTCOMES: Record<string, Outcome> = {
   APPROVED: {
     rotulo: "aprovado",
     severity: "info",
@@ -76,8 +66,7 @@ const DESFECHOS: Record<string, Desfecho> = {
   },
 };
 
-/** Motivo da recusa em português, a partir do que a Meta manda. */
-const MOTIVOS: Record<string, string> = {
+const REASONS: Record<string, string> = {
   ABUSIVE_CONTENT: "The text was considered abusive by Meta.",
   INVALID_FORMAT:
     "The format doesn't follow what Meta accepts — check variables, examples, header and buttons.",
@@ -93,106 +82,93 @@ const MOTIVOS: Record<string, string> = {
 
 const STR = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
 
-/** Motivo legível; `null` quando a Meta não mandou detalhe ou mandou um que não traduzimos. */
 export function motivoLegivel(reason: string | null): string | null {
-  const cru = STR(reason);
-  if (!cru) return null;
-  // `NONE` é como a Meta diz "sem motivo" — repassá-lo seria ruído no lugar onde
-  // o operador procura a explicação.
-  if (cru.toUpperCase() === "NONE") return null;
-  return MOTIVOS[cru.trim().toUpperCase()] ?? null;
+  const raw = STR(reason);
+  if (!raw) return null;
+  if (raw.toUpperCase() === "NONE") return null;
+  return REASONS[raw.trim().toUpperCase()] ?? null;
 }
 
-/** O aviso deste evento — ou `null` quando não há o que avisar. */
 export function avisoDoStatusDoModelo(status: StatusDoModelo): AvisoDoModelo | null {
-  const desfecho = DESFECHOS[status.event?.toUpperCase() ?? ""];
-  if (!desfecho) return null;
+  const outcome = OUTCOMES[status.event?.toUpperCase() ?? ""];
+  if (!outcome) return null;
 
-  const nome = STR(status.templateName);
-  const idioma = STR(status.templateLanguage);
-  if (!nome || !idioma) return null;
+  const name = STR(status.templateName);
+  const language = STR(status.templateLanguage);
+  if (!name || !language) return null;
 
-  const motivo = status.event.toUpperCase() === "REJECTED" ? motivoLegivel(status.reason) : null;
-  const corpo = [
-    desfecho.frase,
-    motivo ?? (status.event.toUpperCase() === "REJECTED" ? "Meta didn't detail the reason." : null),
-    `Template "${nome}", language ${idioma}. Check it in Connections › Templates.`,
+  const reasonLocal = status.event.toUpperCase() === "REJECTED" ? motivoLegivel(status.reason) : null;
+  const bodyLocal = [
+    outcome.frase,
+    reasonLocal ?? (status.event.toUpperCase() === "REJECTED" ? "Meta didn't detail the reason." : null),
+    `Template "${name}", language ${language}. Check it in Connections › Templates.`,
   ]
-    .filter((linha): linha is string => !!linha)
+    .filter((row): row is string => !!row)
     .join(" ");
 
   return {
     kind: KIND_DO_AVISO_DO_MODELO,
-    severity: desfecho.severity,
-    // Título curto com o que identifica o assunto na lista: nome + idioma +
-    // desfecho.
-    title: `Modelo "${nome}" (${idioma}): ${desfecho.rotulo}`,
-    body: corpo,
+    severity: outcome.severity,
+    title: `Modelo "${name}" (${language}): ${outcome.rotulo}`,
+    body: bodyLocal,
   };
 }
 
 export type DesfechoDoAviso = "aviso" | "aviso_repetido" | "sem_aviso" | "aviso_falhou";
 
-/** Como o aviso aparece em `outcomes` da resposta do webhook. */
-export function desfechoDoAviso(desfecho: DesfechoDoAviso): string {
-  return desfecho === "sem_aviso" ? "modelo" : `modelo:${desfecho}`;
+export function desfechoDoAviso(outcomeLocal: DesfechoDoAviso): string {
+  return outcomeLocal === "sem_aviso" ? "modelo" : `modelo:${outcomeLocal}`;
 }
 
 export interface AlvoDoAviso {
   organizationId: string;
-  /** A conexão do canal — o aviso não vaza para outra conexão da mesma empresa. */
   channelSessionId: string;
 }
 
-/** Grava o aviso na Central. NUNCA lança. */
 export async function avisarStatusDoModelo(
   admin: SupabaseClient,
-  alvo: AlvoDoAviso,
+  target: AlvoDoAviso,
   status: StatusDoModelo,
 ): Promise<DesfechoDoAviso> {
-  const aviso = avisoDoStatusDoModelo(status);
-  if (!aviso) return "sem_aviso";
+  const notice = avisoDoStatusDoModelo(status);
+  if (!notice) return "sem_aviso";
 
   try {
-    // `ref_kind`+`ref_id` são o escopo: o dedup do canal de parceiro é por
-    // título, e título igual em duas conexões da mesma empresa é o caso normal …
-    const { data: jaAberto, error: erroDaConsulta } = await admin
+    const { data: alreadyOpen, error: errorOfQuery } = await admin
       .from("agent_inbox_items")
       .select("id")
-      .eq("organization_id", alvo.organizationId)
-      .eq("kind", aviso.kind)
+      .eq("organization_id", target.organizationId)
+      .eq("kind", notice.kind)
       .eq("ref_kind", "channel_session")
-      .eq("ref_id", alvo.channelSessionId)
-      .eq("title", aviso.title)
+      .eq("ref_id", target.channelSessionId)
+      .eq("title", notice.title)
       .eq("status", "open")
       .limit(1)
       .maybeSingle();
 
-    if (erroDaConsulta) {
-      // Consulta que falha não é "já existe": seguir para o insert é escolher
-      // aviso repetido em vez de aviso nenhum — a Central ruidosa se conserta …
+    if (errorOfQuery) {
       logger.error("[aviso-do-modelo] dedup não consultado", {
-        organization_id: alvo.organizationId,
-        channel_session_id: alvo.channelSessionId,
-        erro: erroDaConsulta.message,
+        organization_id: target.organizationId,
+        channel_session_id: target.channelSessionId,
+        erro: errorOfQuery.message,
       });
     }
-    if (jaAberto) return "aviso_repetido";
+    if (alreadyOpen) return "aviso_repetido";
 
     const { error } = await admin.from("agent_inbox_items").insert({
-      organization_id: alvo.organizationId,
-      kind: aviso.kind,
-      severity: aviso.severity,
-      title: aviso.title,
-      body: aviso.body,
+      organization_id: target.organizationId,
+      kind: notice.kind,
+      severity: notice.severity,
+      title: notice.title,
+      body: notice.body,
       ref_kind: "channel_session",
-      ref_id: alvo.channelSessionId,
+      ref_id: target.channelSessionId,
     });
 
     if (error) {
       logger.error("[aviso-do-modelo] aviso não gravado", {
-        organization_id: alvo.organizationId,
-        channel_session_id: alvo.channelSessionId,
+        organization_id: target.organizationId,
+        channel_session_id: target.channelSessionId,
         model: status.templateName,
         event: status.event,
         erro: error.message,
@@ -201,13 +177,13 @@ export async function avisarStatusDoModelo(
     }
 
     return "aviso";
-  } catch (erro) {
+  } catch (errorLocal) {
     logger.error("[aviso-do-modelo] aviso não gravado", {
-      organization_id: alvo.organizationId,
-      channel_session_id: alvo.channelSessionId,
+      organization_id: target.organizationId,
+      channel_session_id: target.channelSessionId,
       model: status.templateName,
       event: status.event,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     });
     return "aviso_falhou";
   }

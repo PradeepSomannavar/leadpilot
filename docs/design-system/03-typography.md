@@ -2,19 +2,19 @@
 
 > **Source of truth:** `app/design/lib/fonts.ts` (`atkinson`, `plexMono`), `app/design/lib/tokens.ts` → `TYPOS.atkinson`
 
-## Por que Atkinson Hyperlegible
+## Why Atkinson Hyperreadable
 
-A fonte de display + body do DeskcommCRM é **Atkinson Hyperlegible**, criada pelo Braille Institute em 2020 com um único objetivo: **maximizar a distinção entre caracteres similares** para usuários com baixa visão.
+DeskcommCRM's display + body font is **Atkinson Hyperlegible**, created by the Braille Institute in 2020 with a single objective: **maximize the distinction between similar characters** for users with low vision.
 
-Razões da escolha:
+Reasons for choice:
 
-- **Acessibilidade-first.** `0` vs `O`, `1` vs `l` vs `I`, `rn` vs `m`, `B` vs `8` — todos disambiguados por design. Crítico em CRM onde número de pedido (`#01430`) e código de cliente (`Bl0OO1`) precisam ser lidos sem ambiguidade.
-- **Humanista, não geométrica.** Curvas levemente abertas, terminais não-mecânicos. Diferencia do par Inter/Geist (geométrico, dominante no SaaS atual).
-- **Baseline alta, x-height generosa.** Confortável em 12–13px, que é onde acontece 80% da UI operacional (timestamps, helpers, dados de tabela).
-- **Anti-genérica.** Quase ninguém em CRM SaaS usa Atkinson. Diverge sem custo de legibilidade — pelo contrário, ganha.
-- **Mesma família display + body.** Reduz cognição na hierarquia: o que muda é peso e tamanho, não tipo. Combina com Aerada (a hierarquia vem do whitespace).
+- **Accessibility-first.** `0` vs `O`, `1` vs `l` vs `I`, `rn` vs `m`, `B` vs `8` — all disambiguated by design. Critical in CRM where order number (`#01430`) and customer code (`Bl0OO1`) need to be read unambiguously.
+- **Humanistic, not geometric.** Slightly open curves, non-mechanical terminals. Differentiated from the Inter/Geist pair (geometric, dominant in current SaaS).
+- **High baseline, generous x-height.** Comfortable at 12–13px, which is where 80% of the operational UI (timestamps, helpers, table data) happens.
+- **Anti-generic.** Almost no one in SaaS CRM uses Atkinson. It diverges without the cost of readability — on the contrary, it wins.
+- **Same display + body family.** Reduces cognition in the hierarchy: what changes is weight and size, not type. Combines with Aerada (the hierarchy comes from whitespace).
 
-A fonte secundária para **dados monoespaçados** é **IBM Plex Mono** — escolhida por ter a mesma sensibilidade humanista (pertence à família Plex, da IBM) sem cair em JetBrains Mono (saturação developer-tools) nem Fira Code (ligatures que confundem em UI).
+The secondary source for **monospaced data** is **IBM Plex Mono** — chosen because it has the same humanistic sensibility (it belongs to IBM's Plex family) without falling into JetBrains Mono (developer-tools saturation) or Fira Code (ligatures that confuse the UI).
 
 ## Stack completo
 
@@ -24,42 +24,42 @@ A fonte secundária para **dados monoespaçados** é **IBM Plex Mono** — escol
 --ds-font-mono:    var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
 ```
 
-`var(--font-atkinson)` é injetado por `next/font/google` via `app/design/lib/fonts.ts`.
+`var(--font-atkinson)` is injected by `next/font/google` via `app/design/lib/fonts.ts`.
 
-**Pesos disponíveis** (Atkinson):
+**Available weights** (Atkinson):
 - 400 — body, default UI
-- 700 — bold, headings, ênfase
+- 700 — bold, headings, emphasis
 
-Itálico disponível em ambos. Não há 500/600 — quando precisar de "semibold", use 700 com tamanho menor, ou aceite que peso 400 é o body.
+Italics available in both. There is no 500/600 — when you need "semibold", use 700 with a smaller size, or accept that 400 weight is the bodysuit.
 
-**Pesos disponíveis** (IBM Plex Mono):
+**Available weights** (IBM Plex Mono):
 - 400 — default mono
-- 500 — emphasis em mono (raro)
+- 500 — mono emphasis (rare)
 
-## Escala tipográfica
+## Typographic scale
 
-Modular ratio: **1.250 (minor third)**, com ajustes manuais em alguns stops para alinhar pixel-grid.
+Modular ratio: **1,250 (minor third)**, with manual adjustments in a few stops to align pixel-grid.
 
 | Token | Tamanho | Line-height | Peso | Tracking | Uso |
 |-------|---------|-------------|------|----------|-----|
-| `display-xl` | 48px | 56px | 700 | -1% | Hero raríssimo (página de boas-vindas) |
-| `display-lg` | 36px | 44px | 700 | -0.5% | Hero de página de feature, marketing-style |
+| `display-xl` | 48px | 56px | 700 | -1% | Very rare hero (welcome page) |
+| `display-lg` | 36px | 44px | 700 | -0.5% | Feature page hero, marketing-style |
 | `display-md` | 28px | 36px | 700 | 0 | Header de view (`Inbox`, `Kanban`) |
-| `display-sm` | 24px | 32px | 700 | 0 | Header de seção em página densa |
-| `h1` | 20px | 28px | 700 | 0 | Títulos de card grande, modal title |
-| `h2` | 18px | 24px | 700 | 0 | Subtítulo, header de coluna |
+| `display-sm` | 24px | 32px | 700 | 0 | Section header on dense page |
+| `h1` | 20px | 28px | 700 | 0 | Large card titles, modal title |
+| `h2` | 18px | 24px | 700 | 0 | Subtitle, column header |
 | `h3` | 16px | 22px | 700 | 0 | Card title, group label em form |
-| `body-lg` | 16px | 24px | 400 | 0 | Body de prosa (descrição, comentário) |
-| `body` | 14px | 20px | 400 | 0 | **Default UI** — labels, copy de botão, item de lista |
-| `body-sm` | 13px | 18px | 400 | 0 | Helper, preview de mensagem em inbox, secondary text |
+| `body-lg` | 16px | 24px | 400 | 0 | Prose body (description, comment) |
+| `body` | 14px | 20px | 400 | 0 | **Default UI** — labels, button copy, list item |
+| `body-sm` | 13px | 18px | 400 | 0 | Helper, message preview in inbox, secondary text |
 | `caption` | 12px | 16px | 400 | 0.5% | Timestamp, badge label, microcopy |
 | `mono-data` | 13px | 18px | 400 | 0 | **IBM Plex Mono** — IDs, valores, datas tabulares |
 
-**Regras de uso:**
+**Rules of use:**
 
-- Não invente tamanhos intermediários. Se 14 e 16 não cabem, repense o layout.
-- `tracking` (letter-spacing) só nos extremos da escala: negativo nos display (compactar), positivo no caption (legibilidade).
-- **Line-height nunca abaixo de 1.4** em prosa (`body-lg`, `body`). UI compacta pode ir até 1.35 (caption).
+- Don't invent intermediate sizes. If 14 and 16 don't fit, rethink the layout.
+- `tracking` (letter-spacing) only at the extremes of the scale: negative in the display (compress), positive in the caption (readability).
+- **Line-height never below 1.4** in prose (`body-lg`, `body`). Compact UI can go up to 1.35 (caption).
 
 ## Numerais
 
@@ -71,34 +71,34 @@ Atkinson Hyperlegible suporta **tabular nums** via `font-feature-settings`. Apli
 }
 ```
 
-**Quando usar tabular-nums (largura igual por dígito):**
-- IDs de pedido (`#12.443`)
-- Preços (`R$ 247,90`)
-- Datas e horários (`14:32`, `28/04`)
-- Contadores em colunas (`Pedidos: 1.247`)
-- Qualquer número em tabela ou lista alinhada
+**When using tabular-nums (equal width per digit):**
+- IDs order (`#12.443`)
+- Prices (`R$ 247,90`)
+- Dates and times (`14:32`, `28/04`)
+- Counters in columns (`Pedidos: 1.247`)
+- Any number in table or aligned list
 
-**Quando manter proporcional (default):**
-- Números em prosa (`Você tem 3 conversas pendentes`)
-- Números pequenos isolados em meio a texto
+**When keeping proportional (default):**
+- Numbers in prose (`Você tem 3 conversas pendentes`)
+- Small numbers isolated among text
 
-Em IBM Plex Mono o tabular já é nativo (toda mono é tabular).
+In IBM Plex Mono, tabular is already native (all mono is tabular).
 
-## Itálico
+## Italics
 
-Itálico tem **uso semântico**, não decorativo:
+Italics have **semantic use**, not decorative:
 
-✅ Sim — citar texto literal (`A cliente disse: "ainda não chegou"`)
-✅ Sim — termo técnico em primeira ocorrência
-✅ Sim — placeholder explicativo (`exemplo: nome do produto`)
+✅ Yes — quote literal text (`A cliente disse: "ainda não chegou"`)
+✅ Yes — technical term on first occurrence
+✅ Yes — explanatory placeholder (`exemplo: nome do produto`)
 
-❌ Não — destacar palavras pra "dar charme"
-❌ Não — em headings (nunca)
-❌ Não — em microcopy de botão
+❌ No — highlight words to “give charm”
+❌ No — in headings (never)
+❌ No — in button microcopy
 
-## Hierarquia em UI real
+## Hierarchy in real UI
 
-Exemplo canônico: **item de inbox**.
+Canonical example: **inbox item**.
 
 ```tsx
 <div className="ds-list-item">
@@ -115,11 +115,11 @@ Exemplo canônico: **item de inbox**.
 ```
 
 Detalhes a observar:
-- O nome da pessoa e o ID do pedido convivem na mesma linha porque hierarquia é dada por `weight` + `text-muted`, não por tamanho diferente.
-- ID `#12.443` está em sans (Atkinson) com `font-variant-numeric: tabular-nums` porque é um número curto inline; quando vira coluna de tabela, vira `mono-data` (Plex Mono).
-- Timestamp em `caption` + `tabular` para alinhar verticalmente entre rows.
+- The person's name and the order ID coexist on the same line because hierarchy is given by `weight` + `text-muted`, not by different size.
+- ID `#12.443` is in sans (Atkinson) with `font-variant-numeric: tabular-nums` because it is a short inline number; when it becomes a table column, it becomes `mono-data` (Plex Mono).
+- Timestamp in `caption` + `tabular` to vertically align between rows.
 
-Outro exemplo: **header de view**.
+Another example: **view header**.
 
 ```tsx
 <header>
@@ -130,14 +130,14 @@ Outro exemplo: **header de view**.
 
 ## Acessibilidade
 
-- **Tamanho mínimo:** 12px (`caption`). Abaixo disso só ícones com `aria-label`.
-- **Line-height mínimo:** 1.4 em prosa, 1.35 em UI compacta.
-- **Tracking:** já calibrado por escala. Não sobrescreva sem motivo (legível ou marketing).
-- **Peso mínimo de leitura:** 400 sempre. Light (300) não existe na escala — Atkinson não tem 300 carregado.
-- **Foco visual:** texto em `text-muted` (`#5d594f` light / `#8e8b7f` dark) só pra UI 14px+; nunca aplicar a prosa longa.
-- **Truncate:** sempre com `text-overflow: ellipsis` + `white-space: nowrap` + `min-width: 0`. Tooltip com texto completo no hover (`<Tooltip>` shadcn).
+- **Minimum size:** 12px (`caption`). Below that, only icons with `aria-label`.
+- **Minimum line-height:** 1.4 in prose, 1.35 in compact UI.
+- **Tracking:** already calibrated by scale. Do not overwrite for no reason (readable or marketing).
+- **Minimum reading weight:** 400 always. Light (300) doesn't exist on the scale — Atkinson doesn't have 300 loaded.
+- **Visual focus:** text in `text-muted` (`#5d594f` light / `#8e8b7f` dark) only for UI 14px+; never apply long prose.
+- **Truncate:** always with `text-overflow: ellipsis` + `white-space: nowrap` + `min-width: 0`. Tooltip with full text on hover (`<Tooltip>` shadcn).
 
-## Como consumir em código
+## How to consume in code
 
 ```tsx
 // Tailwind (mapeado no `@theme inline` de app/globals.css)

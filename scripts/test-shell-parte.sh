@@ -1,23 +1,23 @@
 #!/bin/bash
-# Roda um pedaço do `pnpm test:shell`: SÓ um arquivo dele, ou tudo MENOS esse
-# arquivo. As duas metades somam o script inteiro por construção. É o que o
-# `verify-parte` do ci.yml chama, uma metade por parte (o porquê e a medida
-# estão no cabeçalho do job). Localmente o comando continua `pnpm test:shell`.
+# Run a piece of `pnpm test:shell`: JUST one file of it, or everything BUT
+# this file. The two halves add up to the entire script by construction. That's
+# what ci.yml's `verify-parte` calls it, one half per part (the why and the
+# measure are in the job header). Locally the command continues `pnpm test:shell`.
 #
-# O `package.json` segue sendo a única lista: teste novo entra no `test:shell`
-# e cai no lado `menos` sozinho, sem ninguém editar o CI. Que as metades somam
-# o todo, sem repetir, é cobrado por
-# tests/unit/test-shell-roda-os-validadores-do-kit.test.ts com LISTAR=1, que só
-# imprime o pedaço.
+# `package.json` remains the only list: new test enters
+# `test:shell` and falls on the `menos` side alone, without
+# anyone editing the CI. That the halves add up to the whole,
+# without repeating, is charged by
+# tests/unit/test-shell-roda-os-validadores-do-kit.test.ts with LISTAR=1, which only prints the piece.
 #
-# Uso: bash scripts/test-shell-parte.sh <so|menos> <arquivo>
+# Usage: bash scripts/test-shell-parte.sh <so|less> <file>
 set -euo pipefail
 [ $# -eq 2 ] || { echo "uso: $0 <so|menos> <arquivo>" >&2; exit 2; }
 
-# Falha fechada em três casos: modo desconhecido; arquivo que não está no
-# script (renomeado: o `so` rodaria nada e o `menos` rodaria tudo, em silêncio);
-# e elo que não é `bash <arquivo>` — um `cd x && bash y` cortado ao meio
-# rodaria o `bash y` no diretório errado.
+# Fail closed in three cases: unknown mode; file that is not in the script
+# (renamed: `so` would run nothing and `menos` would run everything, silently);
+# and link that is not `bash <arquivo>` — a `cd x && bash y` cut in half
+# would run `bash y` in the wrong directory.
 pedaco=$(node -e '
 const [modo, arq] = process.argv.slice(1);
 if (modo !== "so" && modo !== "menos") { console.error(`modo inválido: ${modo} (use so ou menos)`); process.exit(2); }
@@ -33,5 +33,5 @@ if [ "${LISTAR:-}" = 1 ]; then
   printf '%s\n' "$pedaco"
   exit 0
 fi
-# `pnpm exec` dá o mesmo PATH (node_modules/.bin) que o `pnpm test:shell` daria.
+# `pnpm exec` gives the same PATH (node_modules/.bin) as `pnpm test:shell` would.
 exec pnpm exec bash -c "$pedaco"

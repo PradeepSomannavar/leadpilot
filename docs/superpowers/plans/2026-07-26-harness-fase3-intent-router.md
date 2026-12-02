@@ -2,26 +2,26 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Um canal de WhatsApp pode ter um *router* que classifica a intenção da mensagem e entrega a conversa ao agente certo entre vários — com aderência por conversa (stickiness), fallback e telemetria de cada decisão.
+**Goal:** A WhatsApp channel can have a *router* that classifies message intent and delivers the conversation to the right agent among several — with stickiness, fallback and telemetry for each decision.
 
-**Architecture:** Duas tabelas editáveis (`ai_routers` 1:1 com `channel_session`, `ai_router_members` N agentes com intenções declaradas) + um resolvedor único `resolveTurnAgent` que substitui a chamada direta a `loadPublishedAgentConfig` no turno. O resolvedor decide nesta ordem: sticky (conversa já tem agente e a mensagem não mudou de assunto) → classificação Haiku com saída JSON → fallback → comportamento atual. Cada decisão vira uma linha em `ai_router_decisions` (sem PII).
+**Architecture:** Two editable tables (`ai_routers` 1:1 with `channel_session`, `ai_router_members` N agents with declared intentions) + a single resolver `resolveTurnAgent` that replaces the direct call to `loadPublishedAgentConfig` in turn. The resolver decides in this order: sticky (conversation already has an agent and the message has not changed subject) → Haiku classification with JSON output → fallback → current behavior. Each decision becomes a line in `ai_router_decisions` (no PII).
 
 **Tech Stack:** Postgres/Supabase (RLS + triggers de audit/updated_at), pg Pool no engine, `runModelCall` (seam de LLM existente), Next.js App Router + React Query + `apiClient`, Zod, Vitest, Playwright.
 
 ## Global Constraints
 
-- **Migration NNNN = 0085** (⚠️ NÃO 0070: a branch atual tem 0067-0069 e a `main` tem 0067+0070-0084 — as linhas divergiram; `ls | tail` local dá resposta errada e colidiria com 5 arquivos da main). Timestamp `20260726000000`. Doutrina: arquivo versionado idempotente + apêndice idempotente no `baseline.sql` + linha no `MANIFEST.md` (declarando NNNN=0085 e a verificação anti-colisão **em todas as refs, incluindo `main`**).
-- **RLS em toda tabela nova** (`tenant_isolation_<t>_all` via o loop padrão) + teste de isolamento cobre as tabelas novas. Triggers `fn_audit_log_row()` e `fn_set_updated_at` anexados às tabelas editáveis (a 0067 esqueceu o de updated_at — não repetir).
-- **ORDEM DOS GUARDS (inegociável)**: o router entra EXATAMENTE onde hoje está `loadPublishedAgentConfig` (`inbound-turn.ts:538`), ou seja, DEPOIS de `isLeadInHandoff` (linha 530). Quem está em `force_human`/`bot_silenced_until` **nunca** é classificado. Os guards de pedido-de-humano (600) e STOP/opt-out (620) continuam onde estão — aceita-se o custo de 1 chamada Haiku num turno que morre depois (decisão registrada; reordenar quebraria 5 dependências cruzadas, entre elas `matchesHandoffKeyword` que consome `agentConfig`).
-- **DECISÃO DE PRODUTO (Rafael, 2026-07-26): sem match e sem fallback ⇒ RESPONDE COM O GENÉRICO** — mantém o comportamento atual (`agentConfig === null` ⇒ o turno segue com playbook de plataforma + `settings.llm` da org). NÃO implementar silêncio; NÃO adicionar early-return. A spec dizia "sem resposta de IA" e está desatualizada em relação ao código; este plano governa.
-- **DECISÃO DE PRODUTO (Rafael, 2026-07-26): stickiness = só troca com mudança clara de assunto** — a conversa guarda o agente escolhido; turnos seguintes o mantêm sem reclassificar, salvo quando a classificação devolver outra intenção com confiança ≥ `min_confidence`. Handoff/fechamento limpa a atribuição.
-- **Classificador**: modelo vem de `ai_routers.config.classifier_model` (default `claude-haiku-4-5`) — config de banco, nunca id hardcoded no código do runtime. `purpose: 'intent_router'` no `runModelCall` (custo entra em `llm_calls` automaticamente). Saída JSON parseada com o padrão tolerante do flywheel (`indexOf('{')`/`lastIndexOf('}')`).
-- **Degradação nunca quebra o turno**: qualquer falha do classificador (erro de modelo, `LlmModelNotEnabledError` quando a org restringe `enabled_models`, JSON inválido, timeout) ⇒ cai no `fallback_agent_id`; sem fallback ⇒ comportamento atual. Try/catch com log, nunca throw.
-- **Sem PII na telemetria**: `ai_router_decisions` NÃO grava o texto do lead (regra dura do repo). Para exibir "o que o cliente disse", a UI puxa de `messages` pelo `conversation_id`.
-- **API**: `ok()`/`fail()` de `@/lib/api/wrappers` — `ok()` já embrulha em `{data}`, nunca `ok({data:...})`. Zod em todo input. `organization_id` SEMPRE de `requireRole`, nunca do body. Audit em toda mutação.
-- **Teste imediato por peça** (protocolo do épico): front = Playwright clicando + avaliação de experiência (leigo entende?), qualquer "não" corrige antes de seguir; back = teste funcional na hora. **Ambiente compartilhado**: inventariar processos vivos antes de provas (`lsof -iTCP:3000/-iTCP:8787` + `ps -o lstart`), worker de prova é o do REPO PRINCIPAL, limpar dado de teste do banco ao fim (a org de dev tem um agente REAL do Rafael no WhatsApp).
-- **Vínculo agente↔canal**: membros de router são carregados por `agent_id` (`loadPublishedAgentConfigById`), então um agente membro NÃO precisa de `channel_session_id` na sua versão publicada — a spec pede isso e é atendido pela variante, sem mudar a query antiga (canais sem router continuam usando `loadPublishedAgentConfig` por sessão, intacta). A única pendência é de UI (aviso na tela do agente, Task 7 Step 4).
-- **Handoff vivo** `HANDOFF-harness-evolution.md` alimentado ao fim de CADA task. Doutrina **sistema vivo**: router entra no mapa `docs/architecture/` com ≥2 arestas. Nunca `cmd | tail`; `graphify query` antes de ler código; copy pt-br; commits `feat(harness-f3): ...`.
+- **Migration NNNN = 0085** (⚠️ NOT 0070: the current branch has 0067-0069 and `main` has 0067+0070-0084 — the lines diverged; `ls | tail` local gives the wrong answer and would collide with 5 files from main). Timestamp `20260726000000`. Doctrine: idempotent versioned file + idempotent appendage in `baseline.sql` + line in `MANIFEST.md` (declaring NNNN=0085 and anti-collision checking **in all refs, including `main`**).
+- **RLS on every new table** (`tenant_isolation_<t>_all` via the standard loop) + isolation test covers new tables. Triggers `fn_audit_log_row()` and `fn_set_updated_at` attached to editable tables (0067 forgot the one for updated_at — don't repeat).
+- **GUARDS' ORDER (non-negotiable)**: the router enters EXACTLY where `loadPublishedAgentConfig` (`inbound-turn.ts:538`) is today, that is, AFTER `isLeadInHandoff` (line 530). Anyone in `force_human`/`bot_silenced_until` is **never** classified. The human-request (600) and STOP/opt-out (620) guards remain where they are — the cost of 1 Haiku call is accepted in a turn that dies later (decision recorded; reordering would break 5 cross-dependencies, including `matchesHandoffKeyword` which consumes `agentConfig`).
+- **PRODUCT DECISION (Rafael, 2026-07-26): no match and no fallback ⇒ RESPONDS WITH THE GENERIC** — maintains the current behavior (`agentConfig === null` ⇒ the shift continues with the platform playbook + `settings.llm` from the org). DO NOT implement silence; DO NOT add early-return. The spec said "no AI response" and is out of date with the code; this plan governs.
+- **PRODUCT DECISION (Rafael, 2026-07-26): stickiness = only changes with a clear change of subject** — the conversation keeps the chosen agent; subsequent turns keep it without reclassifying, except when the classification returns another intent with confidence ≥ `min_confidence`. Handoff/closure clears the assignment.
+- **Classifier**: model comes from `ai_routers.config.classifier_model` (default `claude-haiku-4-5`) — database config, never hardcoded id in the runtime code. `purpose: 'intent_router'` at `runModelCall` (cost enters `llm_calls` automatically). JSON output parsed with the tolerant flywheel pattern (`indexOf('{')`/`lastIndexOf('}')`).
+- **Degradation never breaks shift**: any classifier failure (model error, `LlmModelNotEnabledError` when org restricts `enabled_models`, invalid JSON, timeout) ⇒ falls into `fallback_agent_id`; no fallback ⇒ current behavior. Try/catch with log, never throw.
+- **No PII in telemetry**: `ai_router_decisions` DOES NOT record lead text (hard repo rule). To display "what the customer said", the UI pulls from `messages` through `conversation_id`.
+- **API**: `ok()`/`fail()` of `@/lib/api/wrappers` — `ok()` already wraps in `{data}`, never `ok({data:...})`. Zod on every input. `organization_id` ALWAYS from `requireRole`, never from the bodysuit. Audit every mutation.
+- **Immediate test per piece** (epic protocol): front = Playwright clicking + experience evaluation (layman understands?), any "no" corrects before moving on; back = functional test on the spot. **Shared environment**: inventory live processes before tests (`lsof -iTCP:3000/-iTCP:8787` + `ps -o lstart`), test worker is the MAIN REPO, clean test data from the bank at the end (the dev org has a REAL Rafael agent at WhatsApp).
+- **Agent↔channel** link: router members are loaded by `agent_id` (`loadPublishedAgentConfigById`), so a member agent does NOT need `channel_session_id` in its published version — the spec requests this and is fulfilled by the variant, without changing the old query (channels without a router continue to use `loadPublishedAgentConfig` per session, intact). The only pending issue is the UI (warning on the agent screen, Task 7 Step 4).
+- **Live Handoff** `HANDOFF-harness-evolution.md` fed at the end of EACH task. Doctrine **living system**: router enters the map `docs/architecture/` with ≥2 edges. Never `cmd | tail`; `graphify query` before reading code; copy pt-br; commits `feat(harness-f3): ...`.
 
 ---
 
@@ -29,7 +29,7 @@
 
 **Files:**
 - Create: `supabase/migrations/20260726000000_0085_intent_router.sql`
-- Modify: `supabase/baseline.sql` (apêndice; array do loop RLS)
+- Modify: `supabase/baseline.sql` (appendix; RLS loop array)
 - Modify: `supabase/migrations/MANIFEST.md`
 - Modify: `tests/invariants/rls-isolation.test.ts`
 - Modify: `lib/database.types.ts` (regenerado)
@@ -145,31 +145,31 @@ begin
 end $$;
 ```
 
-- [ ] **Step 2: Apêndice idempotente no `baseline.sql`** — AO FIM do arquivo, o mesmo SQL do Step 1 verbatim, precedido de:
+- [ ] **Step 2: Idempotent appendix in `baseline.sql`** — AT THE END of the file, the same SQL as in Step 1 verbatim, preceded by:
 
 ```sql
 -- ---- intent router: ai_routers/members/decisions + stickiness (migration 0085) ----
 ```
 
-- [ ] **Step 3: Linha no MANIFEST** (`supabase/migrations/MANIFEST.md`):
+- [ ] **Step 3: Line in MANIFEST** (`supabase/migrations/MANIFEST.md`):
 
 ```
 | `20260726000000` | `0085_intent_router` | Épico Harness (F3): `ai_routers` (1 ativo por channel_session, config classifier_model/sticky/min_confidence, fallback_agent_id), `ai_router_members` (agente + intenção declarada + exemplos), `ai_router_decisions` (telemetria append-only sem PII); `conversations` ganha `active_ai_agent_id`/`active_intent`/`active_agent_set_at` (stickiness). Triggers de audit + updated_at nas editáveis. RLS `tenant_isolation_*_all`. NNNN=0085 — verificado em TODAS as refs (locais + origin): branch atual tem 0067-0069, `main` tem 0070-0084; 0085 é o primeiro livre em ambas as linhas. `database.types.ts` regenerado. |
 ```
 
-- [ ] **Step 4: Aplicar e provar idempotência**
+- [ ] **Step 4: Apply and prove idempotence**
 
-Aplicar contra o banco dev (`SUPABASE_DB_URL` do `.env.local`; se a role não tiver DDL, usar `supabase db query --linked` como nas fases anteriores). Depois:
+Apply against the dev bank (`SUPABASE_DB_URL` of `.env.local`; if the role does not have DDL, use `supabase db query --linked` as in the previous phases). After:
 
 Run: `psql "$DBURL" -tAc "select count(*) from ai_routers; select count(*) from ai_router_decisions; select column_name from information_schema.columns where table_name='conversations' and column_name like 'active_%' order by column_name;"`
-Expected: `0`, `0`, e as 3 colunas `active_agent_set_at`/`active_ai_agent_id`/`active_intent`.
-Re-aplicar o MESMO arquivo → sem erro (idempotência).
+Expected: `0`, `0`, and the 3 columns `active_agent_set_at`/`active_ai_agent_id`/`active_intent`.
+Re-apply the SAME file → no error (idempotence).
 
-- [ ] **Step 5: Regenerar `lib/database.types.ts`** — como nas fases anteriores; se a regen trouxer tabelas de outras branches (banco dev é compartilhado), REDUZIR o diff ao que 0085 adiciona (3 tabelas novas + as 3 colunas de `conversations`). O arquivo DEVE conter `ai_router_decisions`; `npm run typecheck` → exit 0.
+- [ ] **Step 5: Regenerate `lib/database.types.ts`** — as in the previous phases; if regen brings tables from other branches (dev bank is shared), REDUCE the diff to what 0085 adds (3 new tables + the 3 columns from `conversations`). The file MUST contain `ai_router_decisions`; `npm run typecheck` → exit 0.
 
-- [ ] **Step 6: Teste de isolamento RLS** — em `tests/invariants/rls-isolation.test.ts`: adicionar `"ai_routers"`, `"ai_router_decisions"` ao array `TABLES` e semear 1 linha por org no `beforeAll` (usar as constantes `ORG_A`/`ORG_B` do arquivo). `ai_routers` precisa de um `channel_session_id` válido — se o seed do teste não tiver um, criar um `channel_sessions` mínimo por org no mesmo bloco, ou semear só `ai_router_decisions` (que não tem FK obrigatória além de org) e anotar no report qual caminho usou e por quê.
+- [ ] **Step 6: RLS isolation test** — in `tests/invariants/rls-isolation.test.ts`: add `"ai_routers"`, `"ai_router_decisions"` to the `TABLES` array and seed 1 row per org in `beforeAll` (use the constants `ORG_A`/`ORG_B` from the file). `ai_routers` needs a valid `channel_session_id` — if the test seed doesn't have one, create a minimum `channel_sessions` per org in the same block, or sow just `ai_router_decisions` (which has no mandatory FK besides org) and note in the report which path you used and why.
 
-Run: `npm run test:db` (docker) → PASS. Se docker indisponível, smoke manual (cross-tenant count=0, own-org ≥1) e reportar.
+Run: `npm run test:db` (docker) → PASS. If docker unavailable, smoke manual (cross-tenant count=0, own-org ≥1) and report.
 
 - [ ] **Step 7: Commit**
 
@@ -180,15 +180,15 @@ git commit -m "feat(harness-f3): schema do intent router (0085) — routers, mem
 
 ---
 
-### Task 2: Carregar router + config do agente por id
+### Task 2: Load router + agent config by id
 
 **Files:**
-- Modify: `lib/agent-engine/agent/agent-config.ts` (nova função ao lado de `loadPublishedAgentConfig`)
+- Modify: `lib/agent-engine/agent/agent-config.ts` (new function next to `loadPublishedAgentConfig`)
 - Create: `lib/agent-engine/agent/router-config.ts`
 - Test: `lib/agent-engine/agent/router-config.test.ts`
 
 **Interfaces:**
-- Consumes: tabelas da Task 1; `PublishedAgentConfig` (interface existente em `agent-config.ts`, com `agentId/versionId/agentName/systemPrompt/provider/model/credentialId/maxSteps/historyMessageWindow/historyTokenWindow/handoffKeywords/handoffToolEnabled/toolIds/activeKbVersionId/ragTopK/ragSimilarityThreshold/versionCreatedBy/agentCreatedBy`).
+- Consumes: tables from Task 1; `PublishedAgentConfig` (existing interface in `agent-config.ts`, with `agentId/versionId/agentName/systemPrompt/provider/model/credentialId/maxSteps/historyMessageWindow/historyTokenWindow/handoffKeywords/handoffToolEnabled/toolIds/activeKbVersionId/ragTopK/ragSimilarityThreshold/versionCreatedBy/agentCreatedBy`).
 - Produces (Tasks 3-5 consomem):
 
 ```ts
@@ -213,7 +213,7 @@ export async function loadActiveRouter(
 ): Promise<LoadedRouter | null>;   // null = canal sem router (fluxo atual)
 ```
 
-- [ ] **Step 1: Testes que falham**
+- [ ] **Step 1: Tests that fail**
 
 ```ts
 // lib/agent-engine/agent/router-config.test.ts
@@ -264,11 +264,11 @@ describe('loadActiveRouter', () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — `npx vitest run lib/agent-engine/agent/router-config.test.ts` → FAIL (módulo não existe).
+- [ ] **Step 2: Run and see failure** — `npx vitest run lib/agent-engine/agent/router-config.test.ts` → FAIL (module does not exist).
 
-- [ ] **Step 3: Implementar `router-config.ts`** — no estilo de `agent-config.ts` (doc-comment de doutrina, zero cache, escopo por org sempre no SQL). Duas queries: router ativo (`where organization_id = $1 and channel_session_id = $2 and is_active`) e membros (`where router_id = $1 and organization_id = $2 order by position asc, intent_name asc`). Leitura DEFENSIVA do `config` jsonb (campo com shape errado cai no default, nunca derruba o turno): `classifier_model` string não-vazia senão `'claude-haiku-4-5'`; `sticky` boolean senão `true`; `min_confidence` número entre 0 e 1 senão `0.6`.
+- [ ] **Step 3: Implement `router-config.ts`** — in the style of `agent-config.ts` (doc-comment doctrine, zero cache, scope per org always in SQL). Two queries: active router (`where organization_id = $1 and channel_session_id = $2 and is_active`) and members (`where router_id = $1 and organization_id = $2 order by position asc, intent_name asc`). DEFENSIVE reading of `config` jsonb (field with wrong shape falls into default, never overturns the shift): `classifier_model` non-empty string otherwise `'claude-haiku-4-5'`; `sticky` boolean else `true`; `min_confidence` number between 0 and 1 otherwise `0.6`.
 
-- [ ] **Step 4: Implementar `loadPublishedAgentConfigById`** em `agent-config.ts` — MESMO SELECT de `loadPublishedAgentConfig` (as 17 colunas + o mapeamento de `config`/rag knobs — extrair o mapeamento numa função interna compartilhada `mapAgentConfigRow(r)` para não duplicar o bloco), trocando o filtro `and v.channel_session_id = $2` por `and a.id = $2`, e sem `order by/limit` (id é único). Comentário pt-br explicando por que a variante existe: membros de router não exigem vínculo com a sessão.
+- [ ] **Step 4: Implement `loadPublishedAgentConfigById`** in `agent-config.ts` — SAME SELECT from `loadPublishedAgentConfig` (the 17 columns + the mapping from `config`/rag knobs — extract the mapping into a shared internal function `mapAgentConfigRow(r)` to not duplicate the block), changing the filter `and v.channel_session_id = $2` to `and a.id = $2`, and without `order by/limit` (id is unique). Comment pt-br explaining why the variant exists: router members do not require a link to the session.
 
 - [ ] **Step 5: Verde + typecheck + commit**
 
@@ -281,14 +281,14 @@ git commit -m "feat(harness-f3): loader do router + config do agente por id"
 
 ---
 
-### Task 3: Classificador de intenção (Haiku, JSON, degradação)
+### Task 3: Intent classifier (Haiku, JSON, degradation)
 
 **Files:**
 - Create: `lib/agent-engine/agent/intent-classifier.ts`
 - Test: `lib/agent-engine/agent/intent-classifier.test.ts`
 
 **Interfaces:**
-- Consumes: `LoadedRouter`/`RouterMember` (Task 2); `runModelCall(db, cfg, input, deps)` de `lib/agent-engine/edge/llm/run-model-call.ts` — `input` aceita `{ tenantId, leadId?, jobId?, purpose?, system?, messages: ModelMessage[], model?, maxSteps? }` e o retorno tem `result.text`.
+- Consumes: `LoadedRouter`/`RouterMember` (Task 2); `runModelCall(db, cfg, input, deps)` from `lib/agent-engine/edge/llm/run-model-call.ts` — `input` accepts `{ tenantId, leadId?, jobId?, purpose?, system?, messages: ModelMessage[], model?, maxSteps? }` and the return value has `result.text`.
 - Produces (Task 4 consome):
 
 ```ts
@@ -303,7 +303,7 @@ export async function classifyIntent(
 ): Promise<IntentVerdict | null>;   // null = classificador FALHOU (chamador cai no fallback)
 ```
 
-- [ ] **Step 1: Testes que falham**
+- [ ] **Step 1: Tests that fail**
 
 ```ts
 // lib/agent-engine/agent/intent-classifier.test.ts
@@ -374,7 +374,7 @@ describe('classifyIntent', () => {
 
 - [ ] **Step 2: Rodar e ver falhar** — `npx vitest run lib/agent-engine/agent/intent-classifier.test.ts` → FAIL.
 
-- [ ] **Step 3: Implementar.** `deps` aceita `runModelCall` injetável (default = o real, para o teste não precisar de rede — mesmo padrão de `searchKnowledge` da Fase 0 com `deps.embed`). Prompt em pt-br pedindo JSON estrito: instrução final `Responda SOMENTE JSON: {"intent": "<nome exato de uma intenção da lista ou none>", "confidence": <0 a 1>}`. Parse com o padrão tolerante (`indexOf('{')` / `lastIndexOf('}')` + `JSON.parse` em try/catch); intenção fora da lista de membros ⇒ `{ intentName: null, confidence: 0 }` (defesa contra alucinação); `confidence` não-numérico ⇒ 0, fora de faixa ⇒ clamp em [0,1]. `classifyIntent` envolve tudo em try/catch: qualquer erro ⇒ `log.warn` + `return null`.
+- [ ] **Step 3: Implement.** `deps` accepts `runModelCall` injectable (default = the real one, so the test does not need a network — same pattern as `searchKnowledge` from Phase 0 with `deps.embed`). Prompt in pt-br asking for strict JSON: final instruction `Responda SOMENTE JSON: {"intent": "<nome exato de uma intenção da lista ou none>", "confidence": <0 a 1>}`. Parse with the tolerant pattern (`indexOf('{')` / `lastIndexOf('}')` + `JSON.parse` in try/catch); intention outside the list of members ⇒ `{ intentName: null, confidence: 0 }` (defense against hallucination); `confidence` non-numeric ⇒ 0, out of range ⇒ clamp at [0,1]. `classifyIntent` wraps everything in try/catch: any error ⇒ `log.warn` + `return null`.
 
 - [ ] **Step 4: Verde + typecheck + commit**
 
@@ -387,7 +387,7 @@ git commit -m "feat(harness-f3): classificador de intenção (haiku, JSON tolera
 
 ---
 
-### Task 4: Resolvedor `resolveTurnAgent` (sticky → classificação → fallback)
+### Task 4: Resolver `resolveTurnAgent` (sticky → classification → fallback)
 
 **Files:**
 - Create: `lib/agent-engine/agent/resolve-turn-agent.ts`
@@ -419,15 +419,15 @@ export async function resolveTurnAgent(
 ): Promise<TurnAgentResolution>;
 ```
 
-**Regra de decisão (implementar exatamente assim):**
+**Decision rule (implement exactly like this):**
 1. `loadActiveRouter` → null ⇒ `{ config: await loadPublishedAgentConfig(...), routerId: null, intentName: null, confidence: null, outcome: 'no_router' }` (fluxo atual intacto).
-2. Router existe. Se `router.sticky && stickyAgentId` e o agente ainda é membro do router: classifica assim mesmo (barato, é o que detecta mudança de assunto). Se a classificação devolver `intentName` **diferente** do `stickyIntent` **e** `confidence >= minConfidence` ⇒ troca (`outcome: 'reclassified'`). Senão ⇒ mantém o sticky (`outcome: 'sticky'`, `confidence` do veredito para telemetria).
-3. Sem sticky: classifica. `intentName` não-nulo e `confidence >= minConfidence` ⇒ agente do membro (`outcome: 'classified'`).
-4. Classificação nula (falha) ⇒ fallback se houver (`outcome: 'classifier_failed'`).
-5. Sem match / confiança baixa ⇒ fallback se houver (`outcome: 'fallback'`), senão `config: null` + `outcome: 'no_match'` (⇒ genérico, decisão do Rafael).
-6. `signal === null` (sem mensagem inbound — ex.: follow-up) ⇒ sticky se houver, senão fallback, senão genérico; nunca classifica.
+2. Router exists. If `router.sticky && stickyAgentId` and the agent is still a member of the router: classify it anyway (cheap, it's what detects a change of subject). If the classification returns `intentName` **different** from `stickyIntent` **and** `confidence >= minConfidence` ⇒ swap (`outcome: 'reclassified'`). Otherwise ⇒ keep the sticky (`outcome: 'sticky'`, `confidence` of the verdict for telemetry).
+3. Without sticky: classify. `intentName` non-null and `confidence >= minConfidence` ⇒ member agent (`outcome: 'classified'`).
+4. Null classification (failure) ⇒ fallback if any (`outcome: 'classifier_failed'`).
+5. No match / low confidence ⇒ fallback if applicable (`outcome: 'fallback'`), otherwise `config: null` + `outcome: 'no_match'` (⇒ generic, Rafael's decision).
+6. `signal === null` (no inbound message — e.g. follow-up) ⇒ sticky if any, otherwise fallback, otherwise generic; never classifies.
 
-- [ ] **Step 1: Testes que falham** — cobrir os 6 caminhos acima com `loadActiveRouter`/`classifyIntent`/`loadPublishedAgentConfigById`/`loadPublishedAgentConfig` injetados via `deps` (adicionar esses 4 como deps opcionais com default real, mesmo padrão da Task 3). Casos mínimos:
+- [ ] **Step 1: Tests that fail** — cover the 6 paths above with `loadActiveRouter`/`classifyIntent`/`loadPublishedAgentConfigById`/`loadPublishedAgentConfig` injected via `deps` (add these 4 as optional deps with real default, same default as Task 3). Minimum cases:
 
 ```ts
 // lib/agent-engine/agent/resolve-turn-agent.test.ts — casos:
@@ -441,11 +441,11 @@ export async function resolveTurnAgent(
 // 8. signal null (follow-up) → nunca chama classifyIntent
 ```
 
-Cada caso asserta `outcome` E qual `agentId` acabou em `config` (não só o outcome).
+Each case asserts `outcome` And which `agentId` ended in `config` (not just the outcome).
 
 - [ ] **Step 2: Rodar e ver falhar** — `npx vitest run lib/agent-engine/agent/resolve-turn-agent.test.ts` → FAIL.
 
-- [ ] **Step 3: Implementar** conforme a regra de decisão acima. Nenhuma exceção escapa: envolver a parte de router em try/catch que, em erro inesperado, cai em `loadPublishedAgentConfig` (fluxo atual) com `outcome: 'classifier_failed'` e log — o router nunca pode derrubar um turno.
+- [ ] **Step 3: Implement** according to the decision rule above. No exception escapes: wrap the router part in try/catch which, on unexpected error, falls into `loadPublishedAgentConfig` (current flow) with `outcome: 'classifier_failed'` and log — the router can never drop a turn.
 
 - [ ] **Step 4: Verde + typecheck + commit**
 
@@ -456,19 +456,19 @@ git commit -m "feat(harness-f3): resolvedor do turno (sticky, classificação, f
 
 ---
 
-### Task 5: Costura no turno + persistência do sticky + telemetria
+### Task 5: Shift sewing + sticky persistence + telemetry
 
 **Files:**
-- Modify: `lib/agent-engine/agent/inbound-turn.ts` (~L538, onde hoje está `loadPublishedAgentConfig`)
+- Modify: `lib/agent-engine/agent/inbound-turn.ts` (~L538, where `loadPublishedAgentConfig` is today)
 - Modify: `lib/agent-engine/agent/human-handoff.ts` (`performHumanHandoff` limpa o sticky)
 
 **Interfaces:**
-- Consumes: `resolveTurnAgent` (Task 4); no arquivo já existem `pool`, `tenantId`, `leadId`, `job`, `input.channelSessionId`, `input.conversationId`, `runLog`, `deps.llmCfg`.
-- Produces: `agentConfig` continua sendo a mesma variável que o resto do turno usa (nada mais muda); `conversations.active_ai_agent_id/active_intent/active_agent_set_at` atualizados; 1 linha em `ai_router_decisions` por turno com router.
+- Consumes: `resolveTurnAgent` (Task 4); there are already `pool`, `tenantId`, `leadId`, `job`, `input.channelSessionId`, `input.conversationId`, `runLog`, `deps.llmCfg` in the file.
+- Produces: `agentConfig` remains the same variable that the rest of the shift uses (nothing else changes); `conversations.active_ai_agent_id/active_intent/active_agent_set_at` updated; 1 line at `ai_router_decisions` per shift with router.
 
-- [ ] **Step 1: Ler o ponto de costura** — `graphify query "onde inbound-turn chama loadPublishedAgentConfig e o que usa agentConfig depois"`, depois ler `inbound-turn.ts` em torno de L520-560. Confirmar que `isLeadInHandoff` (≈L530) roda ANTES — se não rodar, PARAR e reportar NEEDS_CONTEXT (o guard é inegociável).
+- [ ] **Step 1: Read the stitch stitch** — `graphify query "onde inbound-turn chama loadPublishedAgentConfig e o que usa agentConfig depois"`, then read `inbound-turn.ts` around L520-560. Confirm that `isLeadInHandoff` (≈L530) runs BEFORE — if it doesn't, STOP and report NEEDS_CONTEXT (the guard is non-negotiable).
 
-- [ ] **Step 2: Buscar o sticky e o sinal.** ANTES da resolução, carregar o estado da conversa (uma query, barata):
+- [ ] **Step 2: Search for the sticky and the signal.** BEFORE resolution, load the status of the conversation (a cheap query):
 
 ```ts
   // Fase 3: stickiness do router — qual agente já atende esta conversa.
@@ -479,7 +479,7 @@ git commit -m "feat(harness-f3): resolvedor do turno (sticky, classificação, f
   const sticky = convRows[0] ?? { active_ai_agent_id: null, active_intent: null };
 ```
 
-O `signal` (última mensagem inbound) NÃO está disponível em L538 — `getLeadContext` só roda em ~L582. Usar uma leitura direta e barata da última inbound desta conversa:
+`signal` (last inbound message) is NOT available on L538 — `getLeadContext` only runs on ~L582. Use a direct and cheap reading of the last inbound of this conversation:
 
 ```ts
   const { rows: sigRows } = await pool.query<{ body: string | null }>(
@@ -491,7 +491,7 @@ O `signal` (última mensagem inbound) NÃO está disponível em L538 — `getLea
   const routingSignal = sigRows[0]?.body ?? null;
 ```
 
-- [ ] **Step 3: Substituir a chamada.** Trocar a linha `const agentConfig = await loadPublishedAgentConfig(pool, tenantId, input.channelSessionId);` por:
+- [ ] **Step 3: Replace the call.** Replace the line `const agentConfig = await loadPublishedAgentConfig(pool, tenantId, input.channelSessionId);` with:
 
 ```ts
   const routed = await resolveTurnAgent(
@@ -512,9 +512,9 @@ O `signal` (última mensagem inbound) NÃO está disponível em L538 — `getLea
   const agentConfig = routed.config;
 ```
 
-Manter o `runLog.info('config do agente publicada em uso', ...)` existente logo abaixo, acrescentando `router_outcome: routed.outcome` e `intent: routed.intentName` aos campos.
+Keep the existing `runLog.info('config do agente publicada em uso', ...)` below, adding `router_outcome: routed.outcome` and `intent: routed.intentName` to the fields.
 
-- [ ] **Step 4: Persistir sticky + telemetria** (logo após, fire-and-forget — falha só loga, nunca quebra o turno):
+- [ ] **Step 4: Persist sticky + telemetry** (right after, fire-and-forget — failure only logs in, never breaks the turn):
 
 ```ts
   // Fase 3: grava a decisão de roteamento e a aderência da conversa ao agente.
@@ -540,7 +540,7 @@ Manter o `runLog.info('config do agente publicada em uso', ...)` existente logo 
   }
 ```
 
-- [ ] **Step 5: Limpar sticky no handoff.** Em `human-handoff.ts`, dentro de `performHumanHandoff` (que já recebe `{ tenantId, leadId, conversationId }`), acrescentar ao lado dos updates existentes:
+- [ ] **Step 5: Clear sticky on handoff.** In `human-handoff.ts`, within `performHumanHandoff` (which already receives `{ tenantId, leadId, conversationId }`), add next to the existing updates:
 
 ```sql
 update conversations
@@ -548,11 +548,11 @@ set active_ai_agent_id = null, active_intent = null, active_agent_set_at = null
 where organization_id = $1 and id = $2
 ```
 
-Comentário pt-br: quem foi para humano perde a aderência ao agente — se o bot for reativado, o router decide de novo.
+Comment pt-br: whoever went to human loses adherence to the agent — if the bot is reactivated, the router decides again.
 
-- [ ] **Step 6: Suite do engine + typecheck**
+- [ ] **Step 6: Engine suite + typecheck**
 
-Run: `npx vitest run lib/agent-engine` → PASS (nenhum teste existente pode quebrar: canal SEM router deve seguir idêntico — é o caminho `no_router`); `npm run typecheck` → 0.
+Run: `npx vitest run lib/agent-engine` → PASS (no existing test can break: channel WITHOUT router must follow identical — it is the path `no_router`); `npm run typecheck` → 0.
 
 - [ ] **Step 7: Commit + handoff**
 
@@ -569,23 +569,23 @@ git commit -m "feat(harness-f3): router decide o agente do turno + stickiness e 
 - Create: `app/api/v1/ai/routers/route.ts` (GET lista + POST cria)
 - Create: `app/api/v1/ai/routers/[id]/route.ts` (GET detalhe + PATCH + DELETE)
 - Create: `app/api/v1/ai/routers/[id]/members/route.ts` (PUT substitui a lista de membros)
-- Create: `app/api/v1/ai/routers/[id]/test/route.ts` (POST classifica uma mensagem de teste)
+- Create: `app/api/v1/ai/routers/[id]/test/route.ts` (POST classifies a test message)
 - Test: `app/api/v1/ai/routers/route.test.ts`, `app/api/v1/ai/routers/[id]/test/route.test.ts`
 
 **Interfaces:**
-- Consumes: `ok`/`fail` de `@/lib/api/wrappers`; `requireRole` de `@/lib/auth/require-role`; `createAdminClient`; `audit` (mesmo helper das rotas de `ai/memory`/`ai/skills`); `classifyIntent`/`loadActiveRouter` (Tasks 2-3) para a rota de teste; `getSkillsPool()` de `lib/ai/skills/db.ts` (o acessor de `pg.Pool` em route handler criado na Fase 2 — reusar, não criar outro).
+- Consumes: `ok`/`fail` from `@/lib/api/wrappers`; `requireRole` from `@/lib/auth/require-role`; `createAdminClient`; `audit` (same helper as `ai/memory`/`ai/skills` routes); `classifyIntent`/`loadActiveRouter` (Tasks 2-3) for the test route; `getSkillsPool()` from `lib/ai/skills/db.ts` (the `pg.Pool` accessor in route handler created in Phase 2 — reuse, don't create another one).
 - Produces (Task 7 consome):
   - `GET /api/v1/ai/routers` → `ok({ routers: [{ id, name, channel_session_id, is_active, fallback_agent_id, member_count, updated_at }] })` (role `agent`)
   - `POST /api/v1/ai/routers` `{ name, channel_session_id, fallback_agent_id?, config? }` → `ok({ id })` (role `admin`, audit `ai.router_created`)
   - `GET /api/v1/ai/routers/[id]` → `ok({ router: { id, name, channel_session_id, is_active, config, fallback_agent_id }, members: [{ id, agent_id, intent_name, intent_description, examples, position }] })` (role `agent`)
   - `PATCH /api/v1/ai/routers/[id]` `{ name?, is_active?, fallback_agent_id?, config? }` → `ok({ id })` (role `admin`, audit `ai.router_updated`)
   - `DELETE /api/v1/ai/routers/[id]` → `ok({ id })` (role `admin`, audit `ai.router_deleted`)
-  - `PUT /api/v1/ai/routers/[id]/members` `{ members: [{ agent_id, intent_name, intent_description, examples }] }` → `ok({ count })` (role `admin`, audit `ai.router_members_updated`; substitui a lista inteira, `position` = índice do array)
-  - `POST /api/v1/ai/routers/[id]/test` `{ message }` → `ok({ intent_name, confidence, agent_id, agent_name })` (role `manager`; NÃO grava em `ai_router_decisions` — é teste)
+  - `PUT /api/v1/ai/routers/[id]/members` `{ members: [{ agent_id, intent_name, intent_description, examples }] }` → `ok({ count })` (role `admin`, audit `ai.router_members_updated`; replaces entire list, `position` = array index)
+  - `POST /api/v1/ai/routers/[id]/test` `{ message }` → `ok({ intent_name, confidence, agent_id, agent_name })` (roll `manager`; DO NOT write to `ai_router_decisions` — this is a test)
 
-- [ ] **Step 1: Ler os moldes** — `app/api/v1/ai/skills/route.ts` (GET+POST, requireRole, ok/fail) e `app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts` (o "teste" de agente, molde da rota de teste). Adicionar as 5 ações novas ao union `AuditAction` em `lib/audit/actions.ts`.
+- [ ] **Step 1: Read the templates** — `app/api/v1/ai/skills/route.ts` (GET+POST, requireRole, ok/fail) and `app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts` (the agent "test", test route template). Add the 5 new actions to the `AuditAction` union in `lib/audit/actions.ts`.
 
-- [ ] **Step 2: Testes que falham** (padrão de mock de `requireRole` + admin client dos testes de `app/api/v1/ai/skills/`):
+- [ ] **Step 2: Failing tests** (`requireRole` mock pattern + admin client of `app/api/v1/ai/skills/` tests):
 
 ```
 // route.test.ts:
@@ -597,7 +597,7 @@ git commit -m "feat(harness-f3): router decide o agente do turno + stickiness e 
 // 5. POST /test devolve intent_name/confidence/agent_id sem gravar em ai_router_decisions
 ```
 
-- [ ] **Step 3: Implementar as 5 rotas.** Zod em todos os inputs; `organization_id` sempre de `requireRole`; toda query filtra `organization_id` explicitamente (service role bypassa RLS). No POST, capturar violação do unique index (`code === '23505'`) e devolver `fail('router_already_exists', 'Este número já tem um roteador ativo.', 409, { requestId })`. No PUT de members, transação: apagar os membros do router e inserir os novos (ambos filtrando `organization_id`).
+- [ ] **Step 3: Implement the 5 routes.** Zod in all inputs; `organization_id` always from `requireRole`; every query filters `organization_id` explicitly (service role bypassa RLS). In POST, catch unique index violation (`code === '23505'`) and return `fail('router_already_exists', 'Este número já tem um roteador ativo.', 409, { requestId })`. In PUT of members, transaction: delete members from the router and insert new ones (both filtering `organization_id`).
 
 - [ ] **Step 4: Verde + typecheck + lint + commit**
 
@@ -619,18 +619,18 @@ git commit -m "feat(harness-f3): API de routers (CRUD, membros, teste de classif
 - Modify: `components/shell/Sidebar.tsx`, `hooks/auth/AuthProvider.tsx` (`ai.routers.view: manager`, `ai.routers.manage: admin`)
 
 **Interfaces:**
-- Consumes: API da Task 6; padrões de `app/app/ai/skills` (lista) e `app/app/ai/agents/[id]` (editor com `Select` de canal — copiar o bloco de `channel_session_id` do `AgentForm.tsx` e o carregamento de `channelSessions` do `page.tsx` do agente). Query keys `["routers"]` e `["router", id]`.
-- Produces: tela de lista (routers com número/canal, nº de intenções, ativo) + tela de edição (nome, canal, fallback, lista de intenções com agente/descrição/exemplos, e um painel "Testar classificação").
+- Consumes: Task 6 API; patterns of `app/app/ai/skills` (list) and `app/app/ai/agents/[id]` (editor with channel `Select` — copy `channel_session_id` block from `AgentForm.tsx` and `channelSessions` load from agent `page.tsx`). Query keys `["routers"]` and `["router", id]`.
+- Produces: list screen (routers with number/channel, number of intentions, active) + edit screen (name, channel, fallback, list of intentions with agent/description/examples, and a "Test classification" panel).
 
-- [ ] **Step 1: Hooks** (`hooks/ai/useRouters.ts`) — `useRouters(initial?)`, `useRouter(id, initial?)`, `useCreateRouter()`, `useUpdateRouter(id)`, `useDeleteRouter()`, `useSaveMembers(id)`, `useTestRouter(id)`. Padrão exato de `hooks/ai/useSkills.ts` (React Query + `apiClient` + invalidação das query keys).
+- [ ] **Step 1: Hooks** (`hooks/ai/useRouters.ts`) — `useRouters(initial?)`, `useRouter(id, initial?)`, `useCreateRouter()`, `useUpdateRouter(id)`, `useDeleteRouter()`, `useSaveMembers(id)`, `useTestRouter(id)`. Exact pattern of `hooks/ai/useSkills.ts` (React Query + `apiClient` + invalidation of query keys).
 
-- [ ] **Step 2: Página de lista** — server component com guard `manager` + initialData (padrão de `app/app/ai/skills/page.tsx`); client com cards de router (nome, número do canal, "N intenções", badge ativo/inativo) + botão "Novo roteador". Empty state ENSINA: "Um roteador entende o que o cliente quer e entrega a conversa para o agente certo. Crie um para o seu número e escolha quais agentes ele aciona."
+- [ ] **Step 2: List page** — server component with guard `manager` + initialData (default `app/app/ai/skills/page.tsx`); client with router cards (name, channel number, "N intentions", active/inactive badge) + "New router" button. Empty state TEACHES: "A router understands what the customer wants and delivers the conversation to the right agent. Create one for your number and choose which agents it triggers."
 
-- [ ] **Step 3: Página de edição** — nome, `Select` de canal (copiar o padrão do `AgentForm.tsx`), `Select` de agente de fallback (opcional, com opção "Nenhum — responde com o atendimento padrão"), e a lista de intenções: cada linha com `Select` de agente + `Input` de nome da intenção + `Textarea` de descrição ("quando esta intenção deve ser escolhida — escreva como explicaria para um atendente novo") + campo de exemplos (molde: `HandoffKeywordsInput.tsx`). Botões adicionar/remover intenção, salvar. Painel "Testar classificação": `Textarea` + botão → mostra qual intenção casou, a confiança e qual agente atenderia.
+- [ ] **Step 3: Edit page** — name, channel `Select` (copy the default from `AgentForm.tsx`), fallback agent `Select` (optional, with option "None — responds with the default response"), and the list of intentions: each line with `Select` for agent + `Input` for intention name + `Textarea` for description ("when this intention should be chosen — write as you would explain to an attendant new") + examples field (template: `HandoffKeywordsInput.tsx`). Add/remove intent, save buttons. "Test classification" panel: `Textarea` + button → shows which intention matched, the confidence and which agent would respond.
 
-- [ ] **Step 4: Sidebar + permissões** — item "Roteadores" ao lado de "Agentes IA"; permissões declaradas no `AuthProvider` e consumidas via `usePermission` (sem gate inline duplicado — lição da Fase 1 T6). Na tela do agente, adicionar um aviso quando o agente for membro de algum router: "Este agente é acionado pelo roteador «X» — o campo de número abaixo não se aplica." (resolve o conflito de UX mapeado: agente de router não precisa de `channel_session_id`).
+- [ ] **Step 4: Sidebar + permissions** — "Routers" item next to "IA Agents"; permissions declared in `AuthProvider` and consumed via `usePermission` (no duplicate inline gate — lesson from Phase 1 T6). On the agent screen, add a warning when the agent is a member of a router: "This agent is activated by router «X» — the number field below does not apply." (solves the mapped UX conflict: router agent does not need `channel_session_id`).
 
-- [ ] **Step 5: Teste em Playwright (CLICANDO — protocolo).** Dev server (`lsof -tiTCP:3000`; senão `npm run dev` background + esperar `/api/v1/health`). Login `e2e-admin@deskcomm.test` (senha em `.e2e-creds.json`; MFA: secret em `/private/tmp/claude-501/.../scratchpad/admin-mfa-secret.txt`, código via `generateTotp` de `./tests/e2e/utils/totp`, 6 caixas de 1 dígito). Fluxo: criar roteador → adicionar 2 intenções apontando para agentes diferentes → salvar → testar classificação com uma frase de cada intenção e ver o agente certo. Screenshot da tela de roteadores (prova inline; nenhum arquivo de imagem foi entregue nesta fase — a prova versionada da Fase 3 é o registro ponta-a-ponta no ledger). AVALIAR EXPERIÊNCIA: um dono de negócio entende o que é um roteador e como preencher uma intenção? Qualquer "não" → corrigir ANTES de reportar. **CLEANUP**: apagar o roteador de teste (e membros) da org; confirmar `select count(*) from ai_routers where organization_id=...` = 0.
+- [ ] **Step 5: Test on Playwright (CLICKING — protocol).** Dev server (`lsof -tiTCP:3000`; otherwise `npm run dev` background + wait `/api/v1/health`). Login `e2e-admin@deskcomm.test` (password at `.e2e-creds.json`; MFA: secret at `/private/tmp/claude-501/.../scratchpad/admin-mfa-secret.txt`, code via `generateTotp` from `./tests/e2e/utils/totp`, 6 1-digit boxes). Flow: create router → add 2 intentions pointing to different agents → save → test classification with a sentence from each intention and see the right agent. Screenshot of the routers screen (inline proof; no image files were delivered at this stage — the versioned proof of Phase 3 is the end-to-end record in the ledger). EVALUATE EXPERIENCE: does a business owner understand what a router is and how to fulfill an intention? Any "no" → correct BEFORE reporting. **CLEANUP**: delete the test router (and members) from the org; confirm `select count(*) from ai_routers where organization_id=...` = 0.
 
 - [ ] **Step 6: Verde + commit**
 
@@ -649,14 +649,14 @@ git commit -m "feat(harness-f3): tela de roteadores (intenções, fallback, test
 - Modify: `HANDOFF-harness-evolution.md`; `docs/architecture/` (router no mapa vivo, ≥2 arestas)
 
 **Interfaces:**
-- Consumes: tudo das Tasks 1-7; ambiente dev (dev server + worker do REPO PRINCIPAL; sessão WAHA real; 2 agentes publicados; crédito Anthropic).
+- Consumes: everything from Tasks 1-7; dev environment (dev server + worker from MAIN REPO; session WAHA real; 2 agents published; credit Anthropic).
 
 - [ ] **Step 1: Suite completa** — `npm run typecheck` → 0; `npm run lint` → 0; `npx vitest run` → PASS.
 
-- [ ] **Step 2: Coordenação de ambiente** — inventariar processos (`lsof -tiTCP:3000`/`:8787` + `ps -o lstart`); worker de prova = repo principal (worker de worktree roda código velho); registrar `published_version_id`/persona do agente ANTES para restaurar depois.
+- [ ] **Step 2: Environment coordination** — inventory processes (`lsof -tiTCP:3000`/`:8787` + `ps -o lstart`); proof worker = main repo (worktree worker runs old code); register `published_version_id`/agent persona BEFORE to restore later.
 
-- [ ] **Step 3: Preparar o cenário.** Criar (pela TELA) um roteador no canal da sessão real com DUAS intenções apontando para dois agentes distinguíveis — reusar o agente existente do Rafael (v24 Lia AgendaPlus) como uma intenção e criar/duplicar um segundo agente com persona claramente diferente (ex.: "Suporte Técnico — responde curto e técnico, assina «— Suporte»") como a outra. Assinatura/estilo distinto é o que torna a prova legível no WhatsApp.
+- [ ] **Step 3: Prepare the scenario.** Create (via SCREEN) a router on the real session channel with TWO intents pointing to two distinguishable agents — reuse Rafael's existing agent (v24 Lia AgendaPlus) as one intent and create/duplicate a second agent with a clearly different persona (e.g., "Technical Support — responds short and technical, signs «— Support»") as the other. Distinctive signature/style is what makes the proof readable in WhatsApp.
 
-- [ ] **Step 4: Prova real.** (a) Mensagem 1 no WhatsApp real com a intenção A (ex.: "quero saber sobre preços") → responde o agente A. (b) Mensagem 2 na MESMA conversa, ainda no assunto A → responde o mesmo agente (stickiness — `outcome: 'sticky'`). (c) Mensagem 3 com mudança clara de assunto para a intenção B (ex.: "na verdade meu sistema não abre") → responde o agente B (`outcome: 'reclassified'`). (d) Conferir `select outcome, intent_name, confidence, agent_id from ai_router_decisions order by created_at` — a sequência conta a história. (e) Contra-prova: desativar o roteador (`is_active=false`) pela tela, mandar nova mensagem → volta ao comportamento por canal (sem router), provando que o router é aditivo e reversível.
-- [ ] **Step 5: Avaliação de experiência** — as respostas dos dois agentes são distinguíveis? A troca de assunto foi natural (não robótica)? A tela deixa claro o que cada intenção faz? Qualquer "não" → corrigir antes de fechar.
-- [ ] **Step 6: Fechar** — screenshots (tela + conversa); **restaurar** o ambiente (apagar roteador e agente de teste; `published_version_id` do agente do Rafael como estava; conferir `ai_routers` = 0 na org); router no mapa vivo (`docs/architecture/agent-turn.workflow.json`, nó `router` com arestas tela→router e router→turno, `archify validate` limpo); atualizar `HANDOFF-harness-evolution.md`; commit `docs(harness-f3): fase 3 fechada com prova real`.
+- [ ] **Step 4: Real proof.** (a) Message 1 in the real WhatsApp with intention A (e.g.: "I want to know about prices") → responds to agent A. (b) Message 2 in the SAME conversation, still on subject A → responds to the same agent (stickiness — `outcome: 'sticky'`). (c) Message 3 with a clear change of subject to intention B (e.g.: "actually my system doesn't open") → agent B replies (`outcome: 'reclassified'`). (d) Check `select outcome, intent_name, confidence, agent_id from ai_router_decisions order by created_at` — the sequence tells the story. (e) Counter-proof: deactivate the router (`is_active=false`) on the screen, send a new message → return to channel behavior (without router), proving that the router is additive and reversible.
+- [ ] **Step 5: Experience assessment** — are the responses of the two agents distinguishable? Was the subject change natural (not robotic)? Does the screen make it clear what each intent does? Any "no" → correct before closing.
+- [ ] **Step 6: Close** — screenshots (screen + conversation); **restore** the environment (delete router and test agent; `published_version_id` of Rafael's agent as it was; check `ai_routers` = 0 in the org); router on live map (`docs/architecture/agent-turn.workflow.json`, node `router` with edges screen→router and router→turn, clean `archify validate`); update `HANDOFF-harness-evolution.md`; commit `docs(harness-f3): fase 3 fechada com prova real`.

@@ -5,17 +5,17 @@ import { GOV_ORG, GOV_SESSION, lastLine, seedGov, sql } from "./gov-helpers";
 const CT = "aeaf1111-0000-4000-8000-000000000001";
 const CV = "aeaf2222-0000-4000-8000-000000000001";
 
-function contaDemandas(extra = ""): number {
+function accountRequests(extra = ""): number {
   const out = sql(`select count(*) from public.demandas where contact_id = '${CT}' ${extra};`);
   return Number(lastLine(out));
 }
 
-function inbound(corpo: string): void {
+function inbound(body: string): void {
   sql(`insert into public.messages
         (organization_id, conversation_id, channel_session_id, contact_id,
          type, direction, status, sent_via, body, sent_at)
        values ('${GOV_ORG}', '${CV}', '${GOV_SESSION}', '${CT}',
-               'text', 'inbound', 'received', 'ai', '${corpo}', now());`);
+               'text', 'inbound', 'received', 'ai', '${body}', now());`);
 }
 
 beforeAll(() => {
@@ -33,51 +33,51 @@ beforeAll(() => {
   `);
 });
 
-describe("demanda nasce e morre no ponto de entrada", () => {
-  it("comeca sem demanda alguma (senao o teste passaria por inercia)", () => {
-    expect(contaDemandas()).toBe(0);
+describe("demand is born and dies at the point of entry", () => {
+  it("starts without any demand (otherwise the test would pass due to inertia)", () => {
+    expect(accountRequests()).toBe(0);
   });
 
-  it("1. mensagem do cliente ABRE a demanda, com origem e dono declarados", () => {
+  it("1. message from the customer OPENS the demand, with declared origin and owner", () => {
     inbound("oi preciso de ajuda");
-    expect(contaDemandas()).toBe(1);
-    const linha = lastLine(
+    expect(accountRequests()).toBe(1);
+    const row = lastLine(
       sql(`select origem || '|' || dono_kind || '|' || estado
              from public.demandas where contact_id = '${CT}';`),
     );
-    // Dono NUNCA vazio (cap. 5 §5.3): sem ninguem, o dono e a automacao.
-    expect(linha).toBe("inbound|ia|aberta");
+
+    expect(row).toBe("inbound|ia|aberta");
   });
 
-  it("2. a segunda mensagem NAO duplica a demanda", () => {
+  it("2. the second message DOES NOT double the demand", () => {
     inbound("ainda estou aqui");
-    expect(contaDemandas()).toBe(1);
+    expect(accountRequests()).toBe(1);
   });
 
-  it("3. encerrar a conversa preserva a demanda sem inventar desfecho", () => {
+  it("3. ending the conversation preserves the demand without inventing an outcome", () => {
     sql(`update public.conversations set status = 'resolved' where id = '${CV}';`);
-    expect(contaDemandas("and fechada_em is not null")).toBe(0);
-    expect(contaDemandas("and proximo_passo is not null and desfecho is null")).toBe(1);
+    expect(accountRequests("and fechada_em is not null")).toBe(0);
+    expect(accountRequests("and proximo_passo is not null and desfecho is null")).toBe(1);
   });
 
-  it("4. mensagem DEPOIS do fechamento abre uma demanda NOVA", () => {
+  it("4. message AFTER closing opens a NEW demand", () => {
     inbound("voltei com outro problema");
-    expect(contaDemandas()).toBe(2);
-    expect(contaDemandas("and fechada_em is null")).toBe(2);
+    expect(accountRequests()).toBe(2);
+    expect(accountRequests("and fechada_em is null")).toBe(2);
   });
 
-  it("5. mensagem NOSSA nao abre demanda — so o cliente traz demanda", () => {
+  it("5. OUR message does not create demand — only the customer brings demand", () => {
     sql(`update public.demandas set estado = 'resolvida', desfecho = 'resolvida',
            fechada_em = now() where contact_id = '${CT}' and fechada_em is null;`);
-    expect(contaDemandas("and fechada_em is null")).toBe(0);
+    expect(accountRequests("and fechada_em is null")).toBe(0);
 
     sql(`insert into public.messages
           (organization_id, conversation_id, channel_session_id, contact_id,
            type, direction, status, sent_via, body, sent_at)
          values ('${GOV_ORG}', '${CV}', '${GOV_SESSION}', '${CT}',
                  'text', 'outbound', 'sent', 'ai', 'ola', now());`);
-    // Com ZERO demanda aberta, uma mensagem nossa não pode criar uma.
-    expect(contaDemandas()).toBe(2);
-    expect(contaDemandas("and fechada_em is null")).toBe(0);
+
+    expect(accountRequests()).toBe(2);
+    expect(accountRequests("and fechada_em is null")).toBe(0);
   });
 });

@@ -4,20 +4,16 @@ import type { ReactNode } from "react";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-/** O cabeçalho comum das SUBTELAS de Configurações. */
 export function CabecalhoDaSubTela({
-  titulo,
+  titulo: title,
   idioma,
   className,
-  tituloClassName = "text-2xl font-semibold tracking-tight",
+  tituloClassName: titleClassName = "text-2xl font-semibold tracking-tight",
   children,
 }: {
-  /** Título da subtela — já traduzido por quem conhece o idioma da sessão. */
   titulo?: ReactNode;
   idioma: Idioma;
-  /** Classe do `<header>`, para a tela que já tinha um espaçamento próprio. */
   className?: string;
-  /** Classe do `<h1>`, para a tela que já usava outro tamanho de título. */
   tituloClassName?: string;
   children?: ReactNode;
 }) {
@@ -31,7 +27,7 @@ export function CabecalhoDaSubTela({
         <span aria-hidden="true">←</span>
         {traduzir("Back to Settings", idioma)}
       </Link>
-      {titulo != null ? <h1 className={tituloClassName}>{titulo}</h1> : null}
+      {title != null ? <h1 className={titleClassName}>{title}</h1> : null}
       {children}
     </header>
   );

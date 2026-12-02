@@ -9,13 +9,13 @@ vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
   resolveActiveOrg: vi.fn(),
   orgAtivaSemPortao: vi.fn(),
-  // Sessão sem dívida de MFA: estes testes medem RBAC, não o gate de
-  // segundo fator (que tem suíte própria em require-role-mfa.test.ts).
+
+
   mfaEmDivida: vi.fn(async () => false),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-// admin.ts valida env no load; a rota só o chama quando isServiceRoleConfigured()
-// (mockado false) — mock evita a validação de env no import.
+
+
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
@@ -40,7 +40,7 @@ const ROSTER = [
   created_at: "2026-07-18T00:00:00Z",
 }));
 
-/** Capta o filtro aplicado à query pra provar que é org-scoped e SEM self-filter. */
+
 interface QuerySpy {
   eqCalls: Array<[string, unknown]>;
 }
@@ -59,7 +59,7 @@ function makeSupabaseStub(rows: Array<Record<string, unknown>>, spy: QuerySpy) {
       if (table !== "user_organizations") throw new Error(`unexpected table ${table}`);
       return { select: () => selectChain };
     },
-    // requireRole resolve o role efetivo do banco.
+
     rpc: async (fn: string) =>
       fn === "fn_user_role_in_org"
         ? { data: "manager", error: null }
@@ -88,21 +88,21 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("GET /api/v1/team — roster completo para manager (G6-06)", () => {
-  it("manager recebe TODOS os membros que a RLS-scoped query entrega (5), não 1", async () => {
+describe("GET /api/v1/team — full roster for manager (G6-06)", () => {
+  it("manager receives ALL members that the RLS-scoped query delivers (5), not 1", async () => {
     const spy: QuerySpy = { eqCalls: [] };
     managerSession(ROSTER, spy);
     const { GET } = await import("@/app/api/v1/team/route");
-    const res = await GET(new NextRequest("http://localhost/api/v1/team"));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { data: Array<{ user_id: string; role: string }> };
+    const response = await GET(new NextRequest("http://localhost/api/v1/team"));
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { data: Array<{ user_id: string; role: string }> };
     expect(body.data).toHaveLength(5);
     expect(body.data.map((m) => m.role).sort()).toEqual(
       ["admin", "agent", "agent", "manager", "viewer"],
     );
   });
 
-  it("a query é org-scoped e NÃO filtra por user_id (o roster vem só da RLS)", async () => {
+  it("the query is org-scoped and does NOT filter by user_id (the roster comes only from RLS)", async () => {
     const spy: QuerySpy = { eqCalls: [] };
     managerSession(ROSTER, spy);
     const { GET } = await import("@/app/api/v1/team/route");

@@ -1,4 +1,4 @@
-/** Leitura de planilha neutra (CSV e XLSX), usada pelo import B2B e pela prospecção. */
+
 import { strFromU8, unzipSync } from "fflate";
 
 import { decodificarCsv, parseCsvComLinhas } from "@/lib/contacts/csv";
@@ -6,14 +6,14 @@ import { decodificarCsv, parseCsvComLinhas } from "@/lib/contacts/csv";
 export type SheetMatrix = {
   headers: string[];
   rows: string[][];
-  /** Posição original de cada entrada de `rows`, quando lida de um arquivo. */
+
   rowNumbers?: number[];
 };
-type LinhaLida = { cells: string[]; rowNumber: number };
+type RowRead = { cells: string[]; rowNumber: number };
 
 export const IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 export const IMPORT_MAX_DATA_ROWS = 2_000;
-/** Teto do XML DESCOMPACTADO por arquivo do zip. Os 2 MB do upload são do zip; */
+
 const XLSX_MAX_XML_BYTES = 40 * 1024 * 1024;
 const XLSX_MAX_ROW_NUMBER = 1_048_576;
 
@@ -32,26 +32,26 @@ export type OpcoesDeLeitura = { maxLinhas?: number };
 export async function parseImportFile(
   bytes: ArrayBuffer,
   filename: string,
-  opcoes: OpcoesDeLeitura = {},
+  options: OpcoesDeLeitura = {},
 ): Promise<Leitura> {
-  const maxLinhas = opcoes.maxLinhas ?? IMPORT_MAX_DATA_ROWS;
+  const maxRows = options.maxLinhas ?? IMPORT_MAX_DATA_ROWS;
   if (bytes.byteLength > IMPORT_MAX_BYTES) {
     return { ok: false, error: `File larger than ${IMPORT_MAX_BYTES} bytes.` };
   }
-  if (isXlsxFilename(filename)) return parseXlsx(bytes, maxLinhas);
-  if (isCsvFilename(filename)) return parseCsvBytes(bytes, maxLinhas);
+  if (isXlsxFilename(filename)) return parseXlsx(bytes, maxRows);
+  if (isCsvFilename(filename)) return parseCsvBytes(bytes, maxRows);
   return { ok: false, error: "Unsupported format — upload a .csv or .xlsx." };
 }
 
-/** Cabeçalho + linhas, cada linha aparada ou completada até a largura do cabeçalho. */
-function matrizParaPlanilha(matrix: LinhaLida[], maxLinhas: number): Leitura {
+
+function matrixToSpreadsheet(matrix: RowRead[], maxRows: number): Leitura {
   if (matrix.length < 2) {
     return { ok: false, error: "I need a header and at least one data row." };
   }
   const headers = matrix[0]!.cells.map((h) => h.trim());
   const rows = matrix.slice(1);
-  if (rows.length > maxLinhas) {
-    return { ok: false, error: `At most ${maxLinhas} data rows.` };
+  if (rows.length > maxRows) {
+    return { ok: false, error: `At most ${maxRows} data rows.` };
   }
   const width = headers.length;
   const normalized = rows.map(({ cells }) => {
@@ -65,110 +65,110 @@ function matrizParaPlanilha(matrix: LinhaLida[], maxLinhas: number): Leitura {
   };
 }
 
-function parseCsvBytes(bytes: ArrayBuffer, maxLinhas: number): Leitura {
+function parseCsvBytes(bytes: ArrayBuffer, maxRows: number): Leitura {
   const decoded = decodificarCsv(bytes);
   if ("erro" in decoded) return { ok: false, error: decoded.erro };
-  return matrizParaPlanilha(parseCsvComLinhas(decoded.texto), maxLinhas);
+  return matrixToSpreadsheet(parseCsvComLinhas(decoded.texto), maxRows);
 }
 
-const ENTIDADES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
-function decodificarXml(texto: string): string {
-  return texto.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (inteira, e: string) => {
+function decodeXml(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (whole, e: string) => {
     if (e[0] === "#") {
-      const codigo = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return Number.isFinite(codigo) ? String.fromCodePoint(codigo) : inteira;
+      const code = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : whole;
     }
-    return ENTIDADES[e.toLowerCase()] ?? inteira;
+    return ENTITIES[e.toLowerCase()] ?? whole;
   });
 }
 
-/** O texto de um `<si>` ou `<is>`: todos os `<t>`, inclusive os de texto rico (`<r><t>`). */
-function textoDosRuns(xml: string): string {
+
+function textOfRuns(xml: string): string {
   let out = "";
-  for (const m of xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)) out += decodificarXml(m[1] ?? "");
+  for (const m of xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)) out += decodeXml(m[1] ?? "");
   return out;
 }
 
-/** "A" → 0, "Z" → 25, "AA" → 26. */
-function indiceDaColuna(ref: string): number {
+
+function indexOfColumn(ref: string): number {
   let n = 0;
   for (const ch of ref.replace(/\d+$/, "").toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
   return n - 1;
 }
 
-function valorDaCelula(attrs: string, corpo: string, compartilhados: string[]): string {
-  const tipo = /\bt="([^"]+)"/.exec(attrs)?.[1];
-  if (tipo === "inlineStr") return textoDosRuns(corpo);
-  const v = /<v>([\s\S]*?)<\/v>/.exec(corpo)?.[1];
+function valueOfCell(attrs: string, body: string, shared: string[]): string {
+  const type = /\bt="([^"]+)"/.exec(attrs)?.[1];
+  if (type === "inlineStr") return textOfRuns(body);
+  const v = /<v>([\s\S]*?)<\/v>/.exec(body)?.[1];
   if (v === undefined) return "";
-  if (tipo === "s") return compartilhados[Number(v)] ?? "";
-  if (tipo === "b") return v === "1" ? "TRUE" : "FALSE";
-  if (tipo === "str" || tipo === "e" || tipo === "d") return decodificarXml(v);
-  // Número: `String(Number(v))` desfaz o "1.1222333000181E+13" que alguns
+  if (type === "s") return shared[Number(v)] ?? "";
+  if (type === "b") return v === "1" ? "TRUE" : "FALSE";
+  if (type === "str" || type === "e" || type === "d") return decodeXml(v);
+
   // geradores gravam para um CNPJ ou telefone digitado como número.
   const n = Number(v);
   return Number.isFinite(n) ? String(n) : v;
 }
 
-function parseXlsx(bytes: ArrayBuffer, maxLinhas: number): Leitura {
-  let arquivos: Record<string, Uint8Array>;
-  let grandeDemais = false;
+function parseXlsx(bytes: ArrayBuffer, maxRows: number): Leitura {
+  let files: Record<string, Uint8Array>;
+  let largeTooMuch = false;
   try {
-    arquivos = unzipSync(new Uint8Array(bytes), {
+    files = unzipSync(new Uint8Array(bytes), {
       filter: (f) => {
-        const util =
+        const useful =
           f.name === "xl/workbook.xml" ||
           f.name === "xl/_rels/workbook.xml.rels" ||
           f.name === "xl/sharedStrings.xml" ||
           /^xl\/worksheets\/[^/]+\.xml$/.test(f.name);
-        if (util && f.originalSize > XLSX_MAX_XML_BYTES) grandeDemais = true;
-        return util && !grandeDemais;
+        if (useful && f.originalSize > XLSX_MAX_XML_BYTES) largeTooMuch = true;
+        return useful && !largeTooMuch;
       },
     });
   } catch {
     return { ok: false, error: "Couldn't read the XLSX file." };
   }
-  if (grandeDemais) return { ok: false, error: "Spreadsheet too large to import at once." };
+  if (largeTooMuch) return { ok: false, error: "Spreadsheet too large to import at once." };
 
-  const texto = (nome: string) => {
-    const a = arquivos[nome];
+  const text = (nameLocal: string) => {
+    const a = files[nameLocal];
     return a ? strFromU8(a) : null;
   };
-  const workbook = texto("xl/workbook.xml");
+  const workbook = text("xl/workbook.xml");
   if (workbook === null) return { ok: false, error: "Couldn't read the XLSX file." };
 
-  // A PRIMEIRA aba na ordem das abas, que não é necessariamente `sheet1.xml`.
-  const rid = /<sheet\b[^>]*\br:id="([^"]+)"/.exec(workbook)?.[1];
-  const rels = texto("xl/_rels/workbook.xml.rels") ?? "";
-  let alvo: string | undefined;
-  for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
-    if (m[0].includes(`Id="${rid}"`)) alvo = /Target="([^"]+)"/.exec(m[0])?.[1];
-  }
-  const caminho = alvo ? `xl/${alvo.replace(/^\/?xl\//, "").replace(/^\//, "")}` : "xl/worksheets/sheet1.xml";
-  const aba = texto(caminho);
-  if (aba === null) return { ok: false, error: "Empty spreadsheet." };
 
-  const compartilhados = [...(texto("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
-    textoDosRuns(m[1] ?? ""),
+  const rid = /<sheet\b[^>]*\br:id="([^"]+)"/.exec(workbook)?.[1];
+  const rels = text("xl/_rels/workbook.xml.rels") ?? "";
+  let target: string | undefined;
+  for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
+    if (m[0].includes(`Id="${rid}"`)) target = /Target="([^"]+)"/.exec(m[0])?.[1];
+  }
+  const path = target ? `xl/${target.replace(/^\/?xl\//, "").replace(/^\//, "")}` : "xl/worksheets/sheet1.xml";
+  const tab = text(path);
+  if (tab === null) return { ok: false, error: "Empty spreadsheet." };
+
+  const shared = [...(text("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
+    textOfRuns(m[1] ?? ""),
   );
 
-  const matriz: LinhaLida[] = [];
+  const matrixLocal: RowRead[] = [];
   let rowNumber = 0;
-  for (const [, attrs, corpo] of aba.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+  for (const [, attrs, body] of tab.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     // O XLSX pode omitir os registros das linhas em branco. O atributo r é o
-    // índice na aba. Se estiver ausente, segue a sequência das linhas lidas.
-    const declarado = Number(/(?:^|\s)r="(\d+)"/.exec(attrs ?? "")?.[1]);
-    rowNumber = declarado > rowNumber && declarado <= XLSX_MAX_ROW_NUMBER ? declarado : rowNumber + 1;
-    const celulas: string[] = [];
-    for (const c of (corpo ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+
+    const declared = Number(/(?:^|\s)r="(\d+)"/.exec(attrs ?? "")?.[1]);
+    rowNumber = declared > rowNumber && declared <= XLSX_MAX_ROW_NUMBER ? declared : rowNumber + 1;
+    const cellsLocal: string[] = [];
+    for (const c of (body ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const attrs = c[1] ?? "";
       const ref = /\br="([A-Z]+\d*)"/i.exec(attrs)?.[1];
-      const i = ref ? indiceDaColuna(ref) : celulas.length;
-      while (celulas.length < i) celulas.push("");
-      celulas[i] = valorDaCelula(attrs, c[2] ?? "", compartilhados);
+      const i = ref ? indexOfColumn(ref) : cellsLocal.length;
+      while (cellsLocal.length < i) cellsLocal.push("");
+      cellsLocal[i] = valueOfCell(attrs, c[2] ?? "", shared);
     }
-    if (celulas.some((v) => v.trim() !== "")) matriz.push({ cells: celulas, rowNumber });
+    if (cellsLocal.some((v) => v.trim() !== "")) matrixLocal.push({ cells: cellsLocal, rowNumber });
   }
-  return matrizParaPlanilha(matriz, maxLinhas);
+  return matrixToSpreadsheet(matrixLocal, maxRows);
 }

@@ -23,8 +23,8 @@ beforeAll(async () => {
      values ($1, 'org-adaptador', 'Adaptador LTDA', 'Adaptador') on conflict (id) do nothing`,
     [ORG],
   );
-  // O trigger fn_seed_default_pipeline_for_org já criou "Pedidos". Estes são
-  // funis EXTRA, com `position` fora de ordem alfabética de propósito.
+
+
   await pool.query(
     `insert into crm_pipelines (organization_id, name, slug, is_default, position) values
        ($1, 'Zulu',  'zulu',  false, 10),
@@ -40,9 +40,9 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("o adaptador FILTRA", () => {
-  it("`.eq` restringe de verdade — sem isto, todo teste que o usa mede a tabela inteira", async () => {
-    const { data, error } = await db
+describe("the adapter FILTERS", () => {
+  it("`.eq` actually restricts it — without it, every test that uses it measures the entire table", async () => {
+    const { data: date, error } = await db
       .from("crm_pipelines")
       .select("name")
       .eq("organization_id", ORG)
@@ -50,13 +50,13 @@ describe("o adaptador FILTRA", () => {
       .maybeSingle();
 
     expect(error).toBeNull();
-    // Se `.eq("slug",...)` fosse ignorado, viriam 4 linhas e `maybeSingle`
-    // devolveria erro — a asserção abaixo morre nos dois casos.
-    expect((data as { name: string } | null)?.name).toBe("Bravo");
+
+
+    expect((date as { name: string } | null)?.name).toBe("Bravo");
   });
 
-  it("filtro que não casa devolve `data: null` SEM erro — 'não achei' ≠ 'falhou'", async () => {
-    const { data, error } = await db
+  it("filter that doesn't match returns `data: null` WITHOUT error — 'I didn't find it' ≠ 'failed'", async () => {
+    const { data: date, error } = await db
       .from("crm_pipelines")
       .select("name")
       .eq("organization_id", ORG)
@@ -64,40 +64,40 @@ describe("o adaptador FILTRA", () => {
       .maybeSingle();
 
     expect(error).toBeNull();
-    expect(data).toBeNull();
+    expect(date).toBeNull();
   });
 });
 
-describe("o adaptador COMPARA — `lt`/`gt`, não só igualdade", () => {
-  it("`lt` filtra por menor que, e não devolve a tabela inteira", async () => {
-    const { data } = await db
+describe("the adapter COMPARES — `lt`/`gt`, not just equality", () => {
+  it("`lt` filters by less than, and does not return the entire table", async () => {
+    const { data: date } = await db
       .from("crm_pipelines")
       .select("name,position")
       .eq("organization_id", ORG)
       .eq("is_default", false)
       .lt("position", 25)
       .order("position", { ascending: true });
-    const nomes = (data as Array<{ name: string }>).map((x) => x.name).sort();
-    // position 10 e 20 entram; 30 fica de fora.
-    expect(nomes).toEqual(["Bravo", "Zulu"]);
+    const names = (date as Array<{ name: string }>).map((x) => x.name).sort();
+
+    expect(names).toEqual(["Bravo", "Zulu"]);
   });
 
-  it("`gt` é o espelho — e os dois convivem com `eq` na mesma consulta", async () => {
-    const { data } = await db
+  it("`gt` is the mirror — and the two coexist with `eq` in the same consultation", async () => {
+    const { data: date } = await db
       .from("crm_pipelines")
       .select("name")
       .eq("organization_id", ORG)
       .eq("is_default", false)
       .gt("position", 25);
-    expect((data as Array<{ name: string }>).map((x) => x.name)).toEqual(["Alfa"]);
+    expect((date as Array<{ name: string }>).map((x) => x.name)).toEqual(["Alfa"]);
   });
 });
 
 describe("o adaptador ORDENA", () => {
-  it("`.order(asc).limit(1)` traz o de menor valor, não o primeiro que o Postgres devolver", async () => {
-    // Sem ordenação real o Postgres devolveria em ordem de heap — que aqui é a
-    // ordem de inserção, e daria 'Zulu'. O caso só passa com ORDER BY aplicado.
-    const { data } = await db
+  it("`.order(asc).limit(1)` returns the lowest value, not the first one that Postgres returns", async () => {
+
+
+    const { data: date } = await db
       .from("crm_pipelines")
       .select("name,position")
       .eq("organization_id", ORG)
@@ -106,11 +106,11 @@ describe("o adaptador ORDENA", () => {
       .limit(1)
       .maybeSingle();
 
-    expect((data as { name: string } | null)?.name).toBe("Zulu"); // position 10
+    expect((date as { name: string } | null)?.name).toBe("Zulu");
   });
 
-  it("descendente inverte — a opção `ascending` é lida, não decorativa", async () => {
-    const { data } = await db
+  it("descendant inverts — option `ascending` is read, not decorative", async () => {
+    const { data: date } = await db
       .from("crm_pipelines")
       .select("name")
       .eq("organization_id", ORG)
@@ -119,13 +119,13 @@ describe("o adaptador ORDENA", () => {
       .limit(1)
       .maybeSingle();
 
-    expect((data as { name: string } | null)?.name).toBe("Alfa"); // position 30
+    expect((date as { name: string } | null)?.name).toBe("Alfa");
   });
 });
 
 describe("o adaptador distingue os desfechos que o PostgREST distingue", () => {
-  it("`maybeSingle` com MAIS DE UMA linha é ERRO — engolir a duplicata esconderia dado incoerente", async () => {
-    const { data, error } = await db
+  it("`maybeSingle` with MORE THAN ONE line is an ERROR — swallowing the duplicate would hide incoherent data", async () => {
+    const { data: date, error } = await db
       .from("crm_pipelines")
       .select("name")
       .eq("organization_id", ORG)
@@ -133,35 +133,35 @@ describe("o adaptador distingue os desfechos que o PostgREST distingue", () => {
       .maybeSingle();
 
     expect(error, "3 funis não-default: tem de reclamar").not.toBeNull();
-    expect(data).toBeNull();
+    expect(date).toBeNull();
   });
 
-  it("`insert().select().single()` devolve a linha criada", async () => {
-    const { data, error } = await db
+  it("`insert().select().single()` returns the created line", async () => {
+    const { data: date, error } = await db
       .from("crm_pipelines")
       .insert({ organization_id: ORG, name: "Created", slug: "criado-pelo-adaptador", position: 99 })
       .select("id,name")
       .single();
 
     expect(error).toBeNull();
-    expect((data as { id: string; name: string }).name).toBe("Created");
-    expect((data as { id: string }).id).toMatch(/^[0-9a-f-]{36}$/);
+    expect((date as { id: string; name: string }).name).toBe("Created");
+    expect((date as { id: string }).id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it("`insert().select().maybeSingle()` também devolve a linha — a forma que o vencimento usa", async () => {
-    // Terceira ausência que o `naoImplementado` denunciou em vez de engolir.
-    const { data, error } = await db
+  it("`insert().select().maybeSingle()` also returns the line — the form that expiration uses", async () => {
+
+    const { data: date, error } = await db
       .from("crm_pipelines")
       .insert({ organization_id: ORG, name: "Talvez", slug: "talvez-adaptador", position: 98 })
       .select("id,name")
       .maybeSingle();
     expect(error).toBeNull();
-    expect((data as { name: string }).name).toBe("Talvez");
+    expect((date as { name: string }).name).toBe("Talvez");
   });
 
-  it("violação de constraint vira `{error}`, NUNCA exceção — o chamador trata desfecho, não catch", async () => {
-    // `organization_id` inexistente: viola a FK.
-    const { data, error } = await db
+  it("constraint violation becomes `{error}`, NEVER exception — the caller handles outcome, not catch", async () => {
+
+    const { data: date, error } = await db
       .from("crm_pipelines")
       .insert({
         organization_id: "ada57e00-0000-4000-8000-0000000000ff",
@@ -172,105 +172,105 @@ describe("o adaptador distingue os desfechos que o PostgREST distingue", () => {
       .select("id")
       .single();
 
-    expect(data).toBeNull();
+    expect(date).toBeNull();
     expect(error?.message).toMatch(/foreign key|violates/i);
   });
 });
 
-describe("UPDATE — implementado depois, e por pressão do próprio adaptador", () => {
-  it("atualiza só as linhas do filtro", async () => {
+describe("UPDATE — implemented later, and under pressure from the adapter itself", () => {
+  it("updates only the filter lines", async () => {
     const { rows } = await pool.query<{ id: string }>(
       `insert into crm_pipelines (organization_id, name, slug, position)
        values ($1, 'Antes', 'alvo-do-update', 5) returning id`,
       [ORG],
     );
-    const alvo = rows[0]!.id;
-    const { error } = await db.from("crm_pipelines").update({ name: "Depois" }).eq("id", alvo);
+    const target = rows[0]!.id;
+    const { error } = await db.from("crm_pipelines").update({ name: "Depois" }).eq("id", target);
     expect(error).toBeNull();
 
-    const { rows: depois } = await pool.query<{ name: string }>(
+    const { rows: after } = await pool.query<{ name: string }>(
       "select name from crm_pipelines where id = $1",
-      [alvo],
+      [target],
     );
-    expect(depois[0]!.name).toBe("Depois");
+    expect(after[0]!.name).toBe("Depois");
 
-    // E não encostou nos vizinhos — sem o filtro, um UPDATE renomearia a org toda.
-    const { rows: vizinho } = await pool.query<{ n: string }>(
+
+    const { rows: neighbor } = await pool.query<{ n: string }>(
       "select count(*) as n from crm_pipelines where organization_id = $1 and name = 'Depois'",
       [ORG],
     );
-    expect(vizinho[0]!.n).toBe("1");
+    expect(neighbor[0]!.n).toBe("1");
   });
 
-  it("`.select().maybeSingle()` devolve a linha ATUALIZADA, não a anterior", async () => {
+  it("`.select().maybeSingle()` returns the UPDATED line, not the previous one", async () => {
     const { rows } = await pool.query<{ id: string }>(
       `insert into crm_pipelines (organization_id, name, slug, position)
        values ($1, 'Volta Antes', 'alvo-do-returning', 6) returning id`,
       [ORG],
     );
-    const { data, error } = await db
+    const { data: date, error } = await db
       .from("crm_pipelines")
       .update({ name: "Volta Depois" })
       .eq("id", rows[0]!.id)
       .select("id,name")
       .maybeSingle();
     expect(error).toBeNull();
-    expect((data as { name: string }).name).toBe("Volta Depois");
+    expect((date as { name: string }).name).toBe("Volta Depois");
   });
 
-  it("com `.select()`, o await direto devolve AS LINHAS — não null", async () => {
+  it("with `.select()`, direct await returns THE LINES — not null", async () => {
     const { rows } = await pool.query<{ id: string }>(
       `insert into crm_pipelines (organization_id, name, slug, position)
        values ($1, 'Trava', 'trava-otimista', 97) returning id`,
       [ORG],
     );
-    const { data, error } = await db
+    const { data: date, error } = await db
       .from("crm_pipelines")
       .update({ name: "Travado" })
       .eq("id", rows[0]!.id)
-      .eq("name", "Trava") // a trava: só atualiza se o valor ainda for o lido
+      .eq("name", "Trava")
       .select("id");
     expect(error).toBeNull();
-    expect(Array.isArray(data), "com select, o retorno é uma lista").toBe(true);
-    expect((data as unknown[]).length, "uma linha afetada").toBe(1);
+    expect(Array.isArray(date), "com select, o retorno é uma lista").toBe(true);
+    expect((date as unknown[]).length, "uma linha afetada").toBe(1);
 
-    // E quando a trava ATUA (o valor mudou no meio), a lista vem vazia — que é
-    // como o chamador detecta o conflito.
-    const { data: vazio } = await db
+
+
+    const { data: empty } = await db
       .from("crm_pipelines")
       .update({ name: "Other" })
       .eq("id", rows[0]!.id)
-      .eq("name", "Trava") // já não é mais
+      .eq("name", "Trava")
       .select("id");
-    expect((vazio as unknown[]).length, "a trava atuou: zero linhas").toBe(0);
+    expect((empty as unknown[]).length, "a trava atuou: zero linhas").toBe(0);
   });
 
-  it("SEM `.select()`, `data: null` continua certo — é o que o PostgREST devolve", async () => {
-    const { data, error } = await db
+  it("WITHOUT `.select()`, `data: null` is still right — that's what PostgREST returns", async () => {
+    const { data: date, error } = await db
       .from("crm_pipelines")
       .update({ name: "Sem retorno" })
       .eq("organization_id", ORG)
       .eq("slug", "trava-otimista");
     expect(error).toBeNull();
-    expect(data).toBeNull();
+    expect(date).toBeNull();
   });
 
-  it("filtro que não casa devolve `data: null` SEM erro", async () => {
-    const { data, error } = await db
+  it("filter that does not match returns `data: null` WITHOUT error", async () => {
+    const { data: date, error } = await db
       .from("crm_pipelines")
       .update({ name: "No one" })
       .eq("id", "ada57e00-0000-4000-8000-0000000000fe")
       .select("id")
       .maybeSingle();
     expect(error).toBeNull();
-    expect(data).toBeNull();
+    expect(date).toBeNull();
   });
 });
 
-describe("rpc — argumentos NOMEADOS, como o PostgREST", () => {
-  it("chama a função e devolve o valor", async () => {
-    // `emit_event` é o que o handler de contatos usa; sem rpc, ele morria no
-    // meio e o teste do audit media um caminho que nunca chegou ao fim.
+describe("rpc — NAMED arguments, like PostgREST", () => {
+  it("calls the function and returns the value", async () => {
+
+
     const r = await (db.rpc as unknown as (n: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>)(
       "emit_event",
       {
@@ -285,7 +285,7 @@ describe("rpc — argumentos NOMEADOS, como o PostgREST", () => {
     expect(r.error).toBeNull();
   });
 
-  it("função inexistente vira `{error}`, não exceção", async () => {
+  it("non-existent function becomes `{error}`, not exception", async () => {
     const r = await (db.rpc as unknown as (n: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)(
       "fn_que_nao_existe_no_schema",
       {},
@@ -294,33 +294,33 @@ describe("rpc — argumentos NOMEADOS, como o PostgREST", () => {
   });
 });
 
-describe("o adaptador FILTRA POR CONJUNTO — `in`", () => {
-  it("`in` traz só os do conjunto, e não a tabela inteira", async () => {
-    const { data } = await db
+describe("the adapter FILTERS BY SET — `in`", () => {
+  it("`in` only brings those from the set, not the entire table", async () => {
+    const { data: date } = await db
       .from("crm_pipelines")
       .select("name")
       .eq("organization_id", ORG)
       .in("name", ["Alfa", "Zulu"]);
-    expect((data as Array<{ name: string }>).map((x) => x.name).sort()).toEqual(["Alfa", "Zulu"]);
+    expect((date as Array<{ name: string }>).map((x) => x.name).sort()).toEqual(["Alfa", "Zulu"]);
   });
 
-  it("conjunto vazio devolve vazio — e isso É o comportamento, não o adaptador desistindo", async () => {
-    const { data } = await db
+  it("empty set returns empty — and that IS the behavior, not the adapter giving up", async () => {
+    const { data: date } = await db
       .from("crm_pipelines")
       .select("name")
       .eq("organization_id", ORG)
       .in("name", []);
-    expect(data).toEqual([]);
+    expect(date).toEqual([]);
   });
 
-  it("`in` convive com `eq` na mesma consulta, sem uma anular a outra", async () => {
-    const { data } = await db
+  it("`in` coexists with `eq` in the same consultation, without one canceling the other", async () => {
+    const { data: date } = await db
       .from("crm_pipelines")
       .select("name")
       .eq("organization_id", ORG)
       .eq("is_default", false)
       .in("name", ["Alfa", "Zulu", "Bravo"]);
-    expect((data as Array<{ name: string }>).map((x) => x.name).sort()).toEqual([
+    expect((date as Array<{ name: string }>).map((x) => x.name).sort()).toEqual([
       "Alfa",
       "Bravo",
       "Zulu",
@@ -328,8 +328,8 @@ describe("o adaptador FILTRA POR CONJUNTO — `in`", () => {
   });
 });
 
-describe("o que NÃO está implementado estoura", () => {
-  it("método ausente lança em vez de devolver vazio — vazio silencioso é teste verde medindo nada", () => {
+describe("what is NOT implemented explodes", () => {
+  it("missing method throws instead of returning empty — silent empty is green test measuring nothing", () => {
     expect(() => db.from("crm_pipelines").delete()).toThrow(/não está implementado/);
     expect(() => db.from("crm_pipelines").select("id").neq("id", "x")).toThrow(/não está implementado/);
   });

@@ -37,8 +37,8 @@ import { aConversaAgora, perguntarOsPedidosDoCliente } from "@/workers/ai-sentim
 const SENTIMENT_MODEL = DEFAULT_CLASSIFIER_MODEL; // "anthropic/claude-haiku-4-5"
 const CLASSIFY_TIMEOUT_MS = 5_000;
 
-// As descrições NÃO são decoração: viram o JSON Schema da ferramenta que o
-// provider manda ao modelo.
+
+
 const sentimentSchema = z.object({
   sentiment_score: z
     .number()
@@ -68,20 +68,20 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
 
     const admin = createAdminClient();
 
-    // Lido aqui, além de dentro do ponto (`chaveDaOrganizacao`, que com a
-    // tarefa desligada não manda nada), porque o ESTADO do clima muda quem …
+
+
     const { data: org } = await admin
       .from("organizations")
       .select("settings, locale")
       .eq("id", event.organization_id)
       .maybeSingle();
-    const daOrg = org as { settings?: unknown; locale?: string | null } | null;
-    const configDoJev = lerConfigDoJev(daOrg?.settings);
-    const climaDoJev = estadoEfetivoDaTarefa(configDoJev, TAREFA_DO_CLIMA);
-    // Os pedidos do cliente não dependem do clima: rodam com ele pausado.
-    const pedidosRodam = TAREFAS_DOS_PEDIDOS.some((t) => estadoEfetivoDaTarefa(configDoJev, t) !== "desligada");
+    const ofOrg = org as { settings?: unknown; locale?: string | null } | null;
+    const configJev = lerConfigDoJev(ofOrg?.settings);
+    const climateJev = estadoEfetivoDaTarefa(configJev, TAREFA_DO_CLIMA);
 
-    // ── Load message (programmatic org filter) ────────────────────────────
+    const ordersRun = TAREFAS_DOS_PEDIDOS.some((t) => estadoEfetivoDaTarefa(configJev, t) !== "desligada");
+
+
     const { data: message, error: msgErr } = await admin
       .from("messages")
       .select("id, body, direction, conversation_id, organization_id, metadata, created_at")
@@ -93,27 +93,27 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       return { skipped: true, reason: "message_not_found" };
     }
 
-    // ── Guard: inbound only ───────────────────────────────────────────────
+
     if (message.direction !== "inbound") {
       return { skipped: true, reason: "not_inbound" };
     }
 
-    // Os pedidos do cliente também ficam de fora aqui: um pedido por ÁUDIO chega
-    // com o corpo vazio, e a transcrição (que o turno lê) só é gravada depois …
+
+
     const body = (message.body ?? "").trim();
     if (!body) {
       return { skipped: true, reason: "empty_body" };
     }
 
-    // Os efeitos deste worker são o handoff por sentimento (`ai.sentiment_alert`
-    // → `triggerHandoff`) e os pedidos do cliente.
-    const convIdParaGate = conversationId ?? (message.conversation_id as string | null);
+
+
+    const convIdToGate = conversationId ?? (message.conversation_id as string | null);
     let elegib: DecisaoDaConversa | null = null;
-    if (convIdParaGate) {
+    if (convIdToGate) {
       try {
         elegib = await decidirElegibilidadeDaConversaViaSupabase(admin, {
           organizationId: event.organization_id,
-          conversationId: convIdParaGate,
+          conversationId: convIdToGate,
           agora: new Date(),
           ttlMs: ttlDaAutorizacaoMs(process.env),
         });
@@ -125,35 +125,35 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       }
     }
 
-    // A régua de equipe (`settings.crm.team_contact_tags`) significa
-    // "atende, mas não repassa sozinho". Ela NÃO entra no `!permite`
-    const contatoDaEquipe = elegib?.contatoDaEquipe === true;
-    // Os pedidos do cliente também não se aplicam a quem É a equipe:
-    const pedidosParaEsteContato = pedidosRodam && !contatoDaEquipe;
 
-    // Antes, a resposta era "o primeiro da organização que atende", ordenado por
-    // `is_default` e depois `created_at` — e a conversa que disparou o evento não …
-    const { data: conversa } = await admin
+
+    const contactOfTeam = elegib?.contatoDaEquipe === true;
+
+    const ordersToThisContact = ordersRun && !contactOfTeam;
+
+
+
+    const { data: conversation } = await admin
       .from("conversations")
       .select("id, channel_session_id, active_ai_agent_id, contact_id, is_group")
       .eq("id", message.conversation_id)
       .eq("organization_id", event.organization_id)
       .maybeSingle();
 
-    // As versões PUBLICADAS ligadas ao número em que a conversa acontece — é
-    // quem de fato responde ao cliente por aquela sessão.
-    let versoesPublicadasNaSessao: string[] | null = null;
-    if (conversa?.channel_session_id) {
-      const { data: versoes } = await admin
+
+
+    let versionsPublishedInSession: string[] | null = null;
+    if (conversation?.channel_session_id) {
+      const { data: versions } = await admin
         .from("ai_agent_versions")
         .select("id, channel_session_id, status")
         .eq("organization_id", event.organization_id)
-        .eq("channel_session_id", conversa.channel_session_id)
+        .eq("channel_session_id", conversation.channel_session_id)
         .eq("status", "published");
-      versoesPublicadasNaSessao = (versoes ?? []).map((v) => v.id as string);
+      versionsPublishedInSession = (versions ?? []).map((v) => v.id as string);
     }
 
-    const { data: candidatos } = await admin
+    const { data: candidates } = await admin
       .from("ai_agents")
       .select(
         "id, config, kind, is_active, paused_at, published_version_id, archived_at, priority, created_at",
@@ -161,13 +161,13 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       .eq("organization_id", event.organization_id)
       .is("archived_at", null);
 
-    // Sem nenhum agente atendendo (todos pausados/despublicados), não há o que
-    // passar de bot para humano:
-    if (!(candidatos ?? []).some((c) => agenteAtende(c) || precisaRecuperarLegado(c))) {
+
+
+    if (!(candidates ?? []).some((c) => agenteAtende(c) || precisaRecuperarLegado(c))) {
       return { skipped: true, reason: "nenhum_agente_no_ar" };
     }
 
-    // Três leituras e uma decifragem: fica atrás de tudo que pula sem ele.
+
     const resolvido = await resolverModeloDoPonto(
       "sentiment_classify",
       event.organization_id,
@@ -175,112 +175,112 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       { naFaltaUsarOPadraoDaOrganizacao: true },
     );
 
-    // Sem IA de linguagem e sem o Jev, não há quem meça nem o que perguntar.
-    // Para contato da equipe, `pedidosParaEsteContato` já é `false`:
-    if (!resolvido && climaDoJev === "desligada" && !pedidosParaEsteContato) {
+
+
+    if (!resolvido && climateJev === "desligada" && !ordersToThisContact) {
       return { skipped: true, reason: "ai_gateway_key_missing" };
     }
 
-    const { agente: agent, motivo: motivoDoAgente } = resolverAgenteDaConversa(
-      candidatos ?? [],
-      conversa
+    const { agente: agent, motivo: reasonAgent } = resolverAgenteDaConversa(
+      candidates ?? [],
+      conversation
         ? {
-            active_ai_agent_id: conversa.active_ai_agent_id as string | null,
-            versoesPublicadasNaSessao,
+            active_ai_agent_id: conversation.active_ai_agent_id as string | null,
+            versoesPublicadasNaSessao: versionsPublishedInSession,
           }
         : null,
     );
 
-    // Sem agente resolvido, o padrão do PRODUTO — nunca o limiar do vizinho.
+
     const agentConfig = (agent?.config as Record<string, unknown> | null) ?? {};
     const threshold =
       typeof agentConfig["sentiment_threshold"] === "number"
         ? agentConfig["sentiment_threshold"]
         : DEFAULT_SENTIMENT_THRESHOLD;
 
-    const comum = {
+    const common = {
       organization_id: event.organization_id,
-      // `null`, não `""` (issue #160): o worker roda mesmo sem agente ativo — lê
-      // o agente só para o threshold e cai no default —, e string vazia numa …
+
+
       agent_id: agent?.id ?? null,
       conversation_id: conversationId ?? message.conversation_id ?? null,
       message_id: messageId,
       invocation_kind: "sentiment_classify",
     } satisfies Partial<LogInvocationInput>;
 
-    // Este worker roda a cada mensagem recebida e não passa pelo seam do engine
-    // nem pelo guard do caminho legado — os dois lugares onde o teto vinculava. …
-    const orcamento = await podeGastarComIa(event.organization_id, "sentiment_classify");
-    if (!orcamento.pode) {
+
+
+    const budget = await podeGastarComIa(event.organization_id, "sentiment_classify");
+    if (!budget.pode) {
       logger.info("[ai-sentiment-worker] clima não medido: teto de gasto de IA atingido", {
         organization_id: event.organization_id,
         message_id: messageId,
-        gasto_cents: orcamento.gastoCents,
-        teto_cents: orcamento.tetoCents,
+        gasto_cents: budget.gastoCents,
+        teto_cents: budget.tetoCents,
       });
       return { skipped: true, reason: "orcamento_de_ia_estourado" };
     }
 
-    // Numa chamada PRÓPRIA ao Jev, começada aqui e esperada só no fim
-    // (`finally`):
-    const pedidos: Promise<PedidosObservados | null> = pedidosParaEsteContato
+
+
+    const orders: Promise<PedidosObservados | null> = ordersToThisContact
       ? perguntarOsPedidosDoCliente(admin, {
           organizationId: event.organization_id,
           messageId,
-          conversationId: conversa?.id ?? null,
-          sessaoId: (conversa?.channel_session_id as string | null | undefined) ?? null,
-          contactId: conversa?.contact_id ?? null,
-          grupo: conversa?.is_group === true,
+          conversationId: conversation?.id ?? null,
+          sessaoId: (conversation?.channel_session_id as string | null | undefined) ?? null,
+          contactId: conversation?.contact_id ?? null,
+          grupo: conversation?.is_group === true,
           iaPodeResponder: elegib?.permite === true,
-          // O dreno descarta o turno do modo externo antes de tudo (spec 14), e
-          // a regra de hoje não roda.
+
+
           atendimentoExterno:
-            aiDispatchModeSchema.parse((daOrg?.settings as { ai_dispatch_mode?: unknown } | null | undefined)?.ai_dispatch_mode) ===
+            aiDispatchModeSchema.parse((ofOrg?.settings as { ai_dispatch_mode?: unknown } | null | undefined)?.ai_dispatch_mode) ===
             "external",
           agentId: agent?.id ?? null,
-          config: configDoJev,
+          config: configJev,
           mensagem: body,
-          idioma: normalizarIdioma(daOrg?.locale ?? null),
+          idioma: normalizarIdioma(ofOrg?.locale ?? null),
         })
       : Promise.resolve(null);
-    // O clima desta mensagem chamou uma pessoa: o pedido de pessoa que o Jev
-    // perceber nela não vira aviso — a conversa já está indo para a equipe.
-    let climaChamouUmaPessoa = false;
+
+
+    let climateCalledOnePerson = false;
     try {
-      // O Jev ligado só para os pedidos, sem IA de linguagem: o clima não tem
-      // quem o meça.
-      if (!resolvido && climaDoJev === "desligada") {
+
+
+      if (!resolvido && climateJev === "desligada") {
         return { skipped: true, reason: "ai_gateway_key_missing" };
       }
 
-      // Três desfechos, e o estado do clima (`./tarefas`) só pesa no primeiro:
-      // - mediu:
-      const clima: ClimaMedido | null = climaDoJev !== "desligada"
+
+
+      const climate: ClimaMedido | null = climateJev !== "desligada"
         ? await medirClima({ organizationId: event.organization_id, mensagem: body })
         : null;
 
-      if (clima?.ok) {
+      if (climate?.ok) {
         await fecharAvisoDoJev(admin, event.organization_id);
       }
-      /**
-       * A linha da medição do Jev sai DEPOIS da decisão, com a origem do que
-       * aconteceu:
-       */
-      const registrarMedicaoDoJev = (decidiu: boolean): void => {
-        if (!clima?.ok) return;
+
+
+
+
+      const recordMeasurementJev = (decided: boolean): void => {
+        if (!climate?.ok) return;
         logInvocation({
-          ...comum,
+          ...common,
           provider: "typesafe",
-          model: `typesafe/${clima.modelo}`,
-          origem_da_escolha: decidiu ? "jev" : "jev_observacao",
-          prompt_tokens: clima.tokensDeEntrada,
-          completion_tokens: clima.tokensDeSaida,
-          latency_ms: clima.latenciaMs,
-          // Fracionário, sem o `Math.ceil` de `computeCost`: a centavo por
-          // chamada, o Jev custaria ~600x o preço real (D4).
-          cost_cents: costCents(clima.modelo, {
-            inputTokens: clima.tokensDeEntrada,
-            outputTokens: clima.tokensDeSaida,
+          model: `typesafe/${climate.modelo}`,
+          origem_da_escolha: decided ? "jev" : "jev_observacao",
+          prompt_tokens: climate.tokensDeEntrada,
+          completion_tokens: climate.tokensDeSaida,
+          latency_ms: climate.latenciaMs,
+
+
+          cost_cents: costCents(climate.modelo, {
+            inputTokens: climate.tokensDeEntrada,
+            outputTokens: climate.tokensDeSaida,
             cacheReadTokens: 0,
             cacheWriteTokens: 0,
           }),
@@ -288,140 +288,140 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
         });
       };
 
-      const jevFalhouNaRede = clima !== null && !clima.ok && clima.tentouRede ? clima : null;
-      /** `reservaMediu` é o que o corpo do aviso afirma — por isso só se sabe no fim. */
-      const avisarSeExigeAcao = async (reservaMediu: boolean): Promise<void> => {
-        if (!jevFalhouNaRede?.exigeAcao) return;
+      const jevFailedInNetwork = climate !== null && !climate.ok && climate.tentouRede ? climate : null;
+
+      const warnIfRequiresAction = async (reserveMeasured: boolean): Promise<void> => {
+        if (!jevFailedInNetwork?.exigeAcao) return;
         await avisarNaCentral(admin, {
           organizationId: event.organization_id,
-          idioma: normalizarIdioma(daOrg?.locale ?? null),
-          motivo: jevFalhouNaRede.motivo,
-          temReserva: reservaMediu,
+          idioma: normalizarIdioma(ofOrg?.locale ?? null),
+          motivo: jevFailedInNetwork.motivo,
+          temReserva: reserveMeasured,
         });
       };
-      const registrarFalhaDoJev = (): void => {
-        if (jevFalhouNaRede === null) return;
+      const recordFailureJev = (): void => {
+        if (jevFailedInNetwork === null) return;
         logInvocation({
-          ...comum,
+          ...common,
           provider: "typesafe",
           model: `typesafe/${MODELO_DO_JEV}`,
           origem_da_escolha: "jev",
           prompt_tokens: 0,
           completion_tokens: 0,
-          latency_ms: jevFalhouNaRede.latenciaMs,
+          latency_ms: jevFailedInNetwork.latenciaMs,
           cost_cents: 0,
           finish_reason: "error",
-          error_code: codigoDoErroDoJev(jevFalhouNaRede.motivo),
-          error_payload: { motivo: jevFalhouNaRede.motivo },
+          error_code: codigoDoErroDoJev(jevFailedInNetwork.motivo),
+          error_payload: { motivo: jevFailedInNetwork.motivo },
         });
       };
 
-      let decisao: { score: number; engine: MotorDoClima; latenciaMs: number };
-      if (clima?.ok && (climaDoJev === "decidindo" || resolvido === null)) {
-        decisao = { score: clima.score01, engine: "jev", latenciaMs: clima.latenciaMs };
+      let decision: { score: number; engine: MotorDoClima; latenciaMs: number };
+      if (climate?.ok && (climateJev === "decidindo" || resolvido === null)) {
+        decision = { score: climate.score01, engine: "jev", latenciaMs: climate.latenciaMs };
       } else if (resolvido === null) {
-        registrarFalhaDoJev();
-        if (jevFalhouNaRede) {
-          await avisarSeExigeAcao(false);
-          // Sem IA de linguagem, a falha que "passa sozinha" (fora do ar, lento,
-          // ilegível) deixa o clima sem medição do mesmo jeito — e enquanto ela …
+        recordFailureJev();
+        if (jevFailedInNetwork) {
+          await warnIfRequiresAction(false);
+
+
           if (
-            !jevFalhouNaRede.exigeAcao &&
+            !jevFailedInNetwork.exigeAcao &&
             falhasSeguidas({ organizationId: event.organization_id, tarefa: TAREFA_DO_CLIMA.id }) >=
-              FALHAS_SEGUIDAS_PARA_AVISAR_SEM_RESERVA
+              FAILURES_FOLLOWED_TO_WARN_WITHOUT_RESERVE
           ) {
             await avisarNaCentral(admin, {
               organizationId: event.organization_id,
-              idioma: normalizarIdioma(daOrg?.locale ?? null),
-              motivo: jevFalhouNaRede.motivo,
+              idioma: normalizarIdioma(ofOrg?.locale ?? null),
+              motivo: jevFailedInNetwork.motivo,
               temReserva: false,
               quedaSustentada: true,
             });
           }
           return { skipped: true, reason: "jev_falhou_sem_reserva" };
         }
-        // O Jev está ligado aqui (desligado e sem IA de linguagem, o worker já saiu
-        // lá em cima), então o motivo é o dele:
+
+
         return {
           skipped: true,
-          reason: clima?.ok === false ? `jev_${clima.motivo}` : "ai_gateway_key_missing",
+          reason: climate?.ok === false ? `jev_${climate.motivo}` : "ai_gateway_key_missing",
         };
       } else {
-        // O Jev ligado, com chave, e sem resposta: quem mede é a reserva.
-        const reserva = clima !== null && !clima.ok && clima.motivo !== "sem_credencial";
-        const origem = reserva ? ({ origem_da_escolha: "reserva_do_jev" } as const) : {};
-        const inicio = Date.now();
-        let medido: Awaited<ReturnType<typeof classificarComLlm>> | null = null;
-        let erroDaIa: unknown = null;
+
+        const reservation = climate !== null && !climate.ok && climate.motivo !== "sem_credencial";
+        const origin = reservation ? ({ origem_da_escolha: "reserva_do_jev" } as const) : {};
+        const start = Date.now();
+        let measured: Awaited<ReturnType<typeof sortWithLlm>> | null = null;
+        let errorOfIa: unknown = null;
         try {
-          medido = await classificarComLlm(resolvido.model, body);
+          measured = await sortWithLlm(resolvido.model, body);
         } catch (err) {
-          erroDaIa = err;
-          // A FALHA também vira linha em `llm_calls`. A 0128 fez isso para o seam do
-          // agent-engine, e este worker não passa por lá — então, até aqui, escolher …
+          errorOfIa = err;
+
+
           logInvocation({
-            ...comum,
-            ...(clima?.ok ? ({ origem_da_escolha: "jev_cobriu" } as const) : {}),
-            // O provedor EFETIVO do binding — sem ele, o palpite por barra
-            // carimbaria `openrouter` num id de modelo de provedor personalizado …
+            ...common,
+            ...(climate?.ok ? ({ origem_da_escolha: "jev_cobriu" } as const) : {}),
+
+
             provider: resolvido.provider,
             model: resolvido.modelId,
             prompt_tokens: 0,
             completion_tokens: 0,
-            latency_ms: Date.now() - inicio,
+            latency_ms: Date.now() - start,
             cost_cents: 0,
             finish_reason: "error",
             error_payload: { message: err instanceof Error ? err.message : String(err) },
           });
         }
-        if (medido !== null) {
-          const latenciaMs = Date.now() - inicio;
+        if (measured !== null) {
+          const latencyMs = Date.now() - start;
           logInvocation({
-            ...comum,
-            ...origem,
-            // O provedor EFETIVO do binding (issue #3098): o id do modelo pode
-            // trazer barra sem ser da OpenRouter — o provedor personalizado da …
+            ...common,
+            ...origin,
+
+
             provider: resolvido.provider,
             model: resolvido.modelId,
-            prompt_tokens: medido.promptTokens,
-            completion_tokens: medido.completionTokens,
-            latency_ms: latenciaMs,
+            prompt_tokens: measured.promptTokens,
+            completion_tokens: measured.completionTokens,
+            latency_ms: latencyMs,
             cost_cents: await computeCost({
               model: resolvido.modelId,
-              promptTokens: medido.promptTokens,
-              completionTokens: medido.completionTokens,
+              promptTokens: measured.promptTokens,
+              completionTokens: measured.completionTokens,
             }),
             finish_reason: null,
           });
-          decisao = { score: medido.score, engine: "llm", latenciaMs };
-          await avisarSeExigeAcao(true);
-        } else if (clima?.ok) {
-          // Observação com a IA de sempre caída: o Jev já mediu, e a nota dele é a
-          // única que existe.
-          decisao = { score: clima.score01, engine: "jev", latenciaMs: clima.latenciaMs };
+          decision = { score: measured.score, engine: "llm", latenciaMs: latencyMs };
+          await warnIfRequiresAction(true);
+        } else if (climate?.ok) {
+
+
+          decision = { score: climate.score01, engine: "jev", latenciaMs: climate.latenciaMs };
         } else {
-          // Ninguém mediu. O `throw` mantém o desfecho de antes — quem decide o
-          // retorno continua sendo o catch global, que nunca derruba o bot.
-          registrarFalhaDoJev();
-          await avisarSeExigeAcao(false);
-          throw erroDaIa;
+
+
+          recordFailureJev();
+          await warnIfRequiresAction(false);
+          throw errorOfIa;
         }
       }
 
-      registrarMedicaoDoJev(decisao.engine === "jev");
+      recordMeasurementJev(decision.engine === "jev");
 
-      // ── Merge sentiment into messages.metadata ────────────────────────────
+
       const existingMetadata = (message.metadata as Record<string, unknown> | null) ?? {};
       const updatedMetadata = {
         ...existingMetadata,
-        [CHAVES_DO_CLIMA.nota]: decisao.score,
-        sentiment_latency_ms: decisao.latenciaMs,
-        [CHAVES_DO_CLIMA.motor]: decisao.engine,
-        // O limiar COM O QUAL esta nota foi cortada (#2219): é o do agente da
-        // conversa, e não o default.
+        [CHAVES_DO_CLIMA.nota]: decision.score,
+        sentiment_latency_ms: decision.latenciaMs,
+        [CHAVES_DO_CLIMA.motor]: decision.engine,
+
+
         [CHAVES_DO_CLIMA.limiar]: threshold,
-        ...(clima?.ok
-          ? { [CHAVES_DO_CLIMA.notaDoJev]: clima.score01, [CHAVES_DO_CLIMA.modeloDoJev]: clima.modelo }
+        ...(climate?.ok
+          ? { [CHAVES_DO_CLIMA.notaDoJev]: climate.score01, [CHAVES_DO_CLIMA.modeloDoJev]: climate.modelo }
           : {}),
       };
 
@@ -430,10 +430,10 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
         .update({ metadata: updatedMetadata })
         .eq("id", messageId)
         .eq("organization_id", event.organization_id)
-        // Mesma guarda LGPD do media-derive-worker (#1991): `updatedMetadata`
-        // parte da foto lida antes da classificação, e a anonimização que rodar
-        // nesse meio tempo zera `metadata` — regravá-la devolveria o dado
-        // apagado, mais a nota derivada, a uma mensagem já redigida.
+
+
+
+
         .filter("body", "isdistinct", MENSAGEM_REDIGIDA);
 
       if (updateErr) {
@@ -443,9 +443,9 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
         });
       }
 
-      // #3534: o contato da equipe é medido e registrado, mas o alerta não sai
-      // — é ele que dispara o handoff e o silêncio. O limiar não muda;
-      if (decisao.score < threshold && !contatoDaEquipe) {
+
+
+      if (decision.score < threshold && !contactOfTeam) {
         const { error: emitErr } = await admin.rpc(
           "emit_event" as never,
           {
@@ -455,18 +455,18 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
             p_payload: {
               message_id: messageId,
               conversation_id: conversationId ?? message.conversation_id ?? null,
-              [CHAVES_DO_CLIMA.nota]: decisao.score,
-              // Qual motor mediu: a passagem para humano marca "(percebido pelo
-              // Jev)" na linha do tempo da equipe (D11).
-              [CHAVES_DO_CLIMA.motor]: decisao.engine,
+              [CHAVES_DO_CLIMA.nota]: decision.score,
+
+
+              [CHAVES_DO_CLIMA.motor]: decision.engine,
             },
-            // `agent_id` e `motivo` viajam com o alerta porque o limiar é o número
-            // que decidiu emiti-lo:
+
+
             p_metadata: {
               source: "ai-sentiment-worker",
               threshold,
               agent_id: agent?.id ?? null,
-              agente_resolvido_por: motivoDoAgente,
+              agente_resolvido_por: reasonAgent,
             },
             p_organization_id: event.organization_id,
           } as never,
@@ -478,15 +478,15 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
             error: emitErr.message,
           });
         } else {
-          climaChamouUmaPessoa = true;
+          climateCalledOnePerson = true;
         }
       }
 
-      return { skipped: false, sentiment_score: decisao.score };
+      return { skipped: false, sentiment_score: decision.score };
     } finally {
-      const observados = await pedidos;
+      const observados = await orders;
       if (observados) {
-        await avisarAEquipe(admin, observados, { chamouUmaPessoa: climaChamouUmaPessoa }, () =>
+        await avisarAEquipe(admin, observados, { chamouUmaPessoa: climateCalledOnePerson }, () =>
           aConversaAgora(
             admin,
             event.organization_id,
@@ -497,7 +497,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       }
     }
   } catch (err) {
-    // Global catch: NEVER throw — must not break the bot path.
+
     console.warn("[ai-sentiment-worker] sentiment_classify_failed", {
       event_id: event.id,
       error: err instanceof Error ? err.message : String(err),
@@ -506,7 +506,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
   }
 }
 
-async function classificarComLlm(
+async function sortWithLlm(
   model: LanguageModel,
   body: string,
 ): Promise<{ score: number; promptTokens: number; completionTokens: number }> {
@@ -519,8 +519,8 @@ async function classificarComLlm(
       system: SENTIMENT_SYSTEM_PROMPT,
       prompt: body,
       temperature: 0,
-      // 80 era pequeno demais e nunca tinha sido exercitado (o worker morria
-      // antes, na autenticação).
+
+
       maxOutputTokens: 256,
       abortSignal: abortController.signal,
     });
@@ -537,5 +537,5 @@ async function classificarComLlm(
   }
 }
 
-/** Quantas falhas seguidas, sem IA de linguagem, fazem de um tropeço uma queda. */
-const FALHAS_SEGUIDAS_PARA_AVISAR_SEM_RESERVA = 5;
+
+const FAILURES_FOLLOWED_TO_WARN_WITHOUT_RESERVE = 5;

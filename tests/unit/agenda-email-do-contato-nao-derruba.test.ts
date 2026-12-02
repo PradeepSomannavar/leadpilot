@@ -3,24 +3,24 @@ import { describe, expect, it } from "vitest";
 import { emailDoContato } from "@/lib/agenda/google/sync-executor";
 
 const ORG = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
-const CONTATO = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
+const CONTACT = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
 
-describe("emailDoContato não derruba a publicação", () => {
-  it("cliente sem .from (o stub dos invariantes) devolve null", async () => {
-    await expect(emailDoContato({} as never, ORG, CONTATO)).resolves.toBeNull();
+describe("emailDoContato does not drop the publication", () => {
+  it("client without .from (the invariant stub) returns null", async () => {
+    await expect(emailDoContato({} as never, ORG, CONTACT)).resolves.toBeNull();
   });
 
-  it("explode na leitura e mesmo assim devolve null, não lança", async () => {
+  it("explodes when read and still returns null, does not launch", async () => {
     const db = { from: () => { throw new Error("db.from explodiu"); } };
-    await expect(emailDoContato(db as never, ORG, CONTATO)).resolves.toBeNull();
+    await expect(emailDoContato(db as never, ORG, CONTACT)).resolves.toBeNull();
   });
 
-  it("sem contactId nem pergunta o banco", async () => {
+  it("no contactId doesn't even ask the bank", async () => {
     const db = { from: () => { throw new Error("não chame"); } };
     await expect(emailDoContato(db as never, ORG, null)).resolves.toBeNull();
   });
 
-  it("PostgREST com error devolve null em vez de throw", async () => {
+  it("PostgREST with error returns null instead of throw", async () => {
     const db = {
       from: () => ({
         select: () => ({
@@ -32,10 +32,10 @@ describe("emailDoContato não derruba a publicação", () => {
         }),
       }),
     };
-    await expect(emailDoContato(db as never, ORG, CONTATO)).resolves.toBeNull();
+    await expect(emailDoContato(db as never, ORG, CONTACT)).resolves.toBeNull();
   });
 
-  it("ficha com e-mail devolve o par limpo", async () => {
+  it("form with email returns clean pair", async () => {
     const db = {
       from: () => ({
         select: () => ({
@@ -55,7 +55,7 @@ describe("emailDoContato não derruba a publicação", () => {
         }),
       }),
     };
-    await expect(emailDoContato(db as never, ORG, CONTATO)).resolves.toEqual({
+    await expect(emailDoContato(db as never, ORG, CONTACT)).resolves.toEqual({
       email: "lead@clinica.test",
       nome: "Ian",
     });

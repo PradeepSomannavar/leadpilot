@@ -12,23 +12,23 @@ const pool = new pg.Pool({
   max: 3,
 });
 
-const ORG_A = "7e0a0000-0000-4000-8000-00000000000a";
+const ORG = "7e0a0000-0000-4000-8000-00000000000a";
 const ORG_B = "7e0a0000-0000-4000-8000-00000000000b";
-const ORG_X = "7e0a0000-0000-4000-8000-0000000000ee"; // a que será excluída
-const USER_A = "7e0a1111-0000-4000-8000-00000000000a";
-const USER_SO_X = "7e0a1111-0000-4000-8000-0000000000e1"; // só pertence à X
-const USER_X_E_B = "7e0a1111-0000-4000-8000-0000000000e2"; // X e B
+const ORG_X = "7e0a0000-0000-4000-8000-0000000000ee";
+const USER = "7e0a1111-0000-4000-8000-00000000000a";
+const USER_ONLY_X = "7e0a1111-0000-4000-8000-0000000000e1";
+const USER_X_E_B = "7e0a1111-0000-4000-8000-0000000000e2";
 const ADMIN_PLAT = "7e0a1111-0000-4000-8000-0000000000ff";
 const SESS_X = "7e0a2222-0000-4000-8000-0000000000ee";
 
-async function criarUsuario(id: string, tag: string): Promise<void> {
+async function createUser(id: string, tag: string): Promise<void> {
   await pool.query(
     `insert into auth.users (id, email) values ($1, $2) on conflict (id) do nothing`,
     [id, `gestao-tenants-${tag}@invariant.test`],
   );
 }
 
-async function criarOrg(id: string, slug: string): Promise<void> {
+async function createOrg(id: string, slug: string): Promise<void> {
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name)
      values ($1, $2, $3, $3) on conflict (id) do nothing`,
@@ -36,7 +36,7 @@ async function criarOrg(id: string, slug: string): Promise<void> {
   );
 }
 
-async function vincular(user: string, org: string, role = "admin"): Promise<void> {
+async function link(user: string, org: string, role = "admin"): Promise<void> {
   await pool.query(
     `insert into user_organizations (user_id, organization_id, role, accepted_at)
      values ($1, $2, $3, now()) on conflict do nothing`,
@@ -44,8 +44,8 @@ async function vincular(user: string, org: string, role = "admin"): Promise<void
   );
 }
 
-/** Roda `query` como o PostgREST roda: papel `authenticated` + claims do JWT. */
-async function comoUsuario<T extends pg.QueryResultRow>(
+
+async function userLocal<T extends pg.QueryResultRow>(
   userId: string,
   query: string,
   params: unknown[] = [],
@@ -71,51 +71,51 @@ async function status(org: string, s: "active" | "suspended"): Promise<void> {
 
 beforeAll(async () => {
   for (const [id, tag] of [
-    [USER_A, "a"],
-    [USER_SO_X, "so-x"],
+    [USER, "a"],
+    [USER_ONLY_X, "so-x"],
     [USER_X_E_B, "x-e-b"],
     [ADMIN_PLAT, "plataforma"],
   ] as const) {
-    await criarUsuario(id, tag);
+    await createUser(id, tag);
   }
-  await criarOrg(ORG_A, "gestao-tenants-a");
-  await criarOrg(ORG_B, "gestao-tenants-b");
-  await vincular(USER_A, ORG_A);
+  await createOrg(ORG, "gestao-tenants-a");
+  await createOrg(ORG_B, "gestao-tenants-b");
+  await link(USER, ORG);
   await pool.query(
     `insert into contacts (organization_id, display_name) values ($1, 'Contato da A')`,
-    [ORG_A],
+    [ORG],
   );
 });
 
 afterAll(async () => {
-  await pool.query("delete from organizations where id = any($1)", [[ORG_A, ORG_B, ORG_X]]);
+  await pool.query("delete from organizations where id = any($1)", [[ORG, ORG_B, ORG_X]]);
   await pool.query("delete from api_audit_log where resource_id = $1", [ORG_X]);
-  await pool.query("delete from api_audit_log where action like 'lgpd.%' and actor_user_id = $1", [USER_SO_X]);
-  // `platform_admins.granted_by` é RESTRICT, e o fixture concede a si mesmo.
+  await pool.query("delete from api_audit_log where action like 'lgpd.%' and actor_user_id = $1", [USER_ONLY_X]);
+
   await pool.query("delete from platform_admins where user_id = $1", [ADMIN_PLAT]);
   await pool.query("delete from auth.users where id = any($1)", [
-    [USER_A, USER_SO_X, USER_X_E_B, ADMIN_PLAT],
+    [USER, USER_ONLY_X, USER_X_E_B, ADMIN_PLAT],
   ]);
   await pool.end();
 });
 
 describe("fn_excluir_organizacao", () => {
   beforeAll(async () => {
-    await criarOrg(ORG_X, "gestao-tenants-x");
-    await vincular(USER_SO_X, ORG_X);
-    await vincular(USER_X_E_B, ORG_X, "agent");
-    await vincular(USER_X_E_B, ORG_B, "agent");
-    await criarUsuario(ADMIN_PLAT, "plataforma");
+    await createOrg(ORG_X, "gestao-tenants-x");
+    await link(USER_ONLY_X, ORG_X);
+    await link(USER_X_E_B, ORG_X, "agent");
+    await link(USER_X_E_B, ORG_B, "agent");
+    await createUser(ADMIN_PLAT, "plataforma");
     await pool.query(
       `insert into platform_admins (user_id, granted_by, scope, reason)
        values ($1, $1, 'full', 'invariante de gestão de tenants')
        on conflict (user_id) do nothing`,
       [ADMIN_PLAT],
     );
-    await vincular(ADMIN_PLAT, ORG_X, "admin");
+    await link(ADMIN_PLAT, ORG_X, "admin");
 
-    // O tenant com o que um tenant real tem — e com o caso R1: lead cujo dono
-    // é um agente de IA, que fazia o `delete` avulso abortar.
+
+
     await pool.query(
       `insert into channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
        values ($1, $2, 'gestao-tenants-x', '\\x00'::bytea) on conflict (id) do nothing`,
@@ -153,11 +153,11 @@ describe("fn_excluir_organizacao", () => {
       `insert into api_audit_log (organization_id, actor_user_id, action, resource_type, resource_id, created_at)
        values ($1, $2, 'lgpd.redact_executed', 'contact', gen_random_uuid(), now() - interval '3 days'),
               ($1, $2, 'lgpd.export_generated', 'contact', gen_random_uuid(), now() - interval '1 day')`,
-      [ORG_X, USER_SO_X],
+      [ORG_X, USER_ONLY_X],
     );
   });
 
-  it("controle: o cenário tem lead com dono IA e webhook sem FK — sem isso o caso não mede nada", async () => {
+  it("control: the scenario has a lead with an AI owner and a webhook without FK — without this the case measures nothing", async () => {
     const { rows } = await pool.query<{ leads_ia: string; webhooks: string }>(
       `select (select count(*) from crm_leads where organization_id = $1 and owner_kind = 'ai') as leads_ia,
               (select count(*) from webhook_events_log where organization_id = $1) as webhooks`,
@@ -167,9 +167,9 @@ describe("fn_excluir_organizacao", () => {
     expect(Number(rows[0]!.webhooks)).toBe(1);
   });
 
-  it("não é executável por usuário logado (nem pelo admin da plataforma)", async () => {
+  it("is not executable by a logged in user (nor by the platform admin)", async () => {
     await expect(
-      comoUsuario(ADMIN_PLAT, "select public.fn_excluir_organizacao($1, $2, $3, $4)", [
+      userLocal(ADMIN_PLAT, "select public.fn_excluir_organizacao($1, $2, $3, $4)", [
         ORG_X,
         ADMIN_PLAT,
         "gestao-tenants-x",
@@ -178,7 +178,7 @@ describe("fn_excluir_organizacao", () => {
     ).rejects.toThrow(/permission denied/i);
   });
 
-  it("recusa organização ATIVA — exclusão exige suspensão antes", async () => {
+  it("ACTIVE organization refuses — exclusion requires suspension before", async () => {
     await status(ORG_X, "active");
     await expect(
       pool.query("select public.fn_excluir_organizacao($1, $2, $3, $4)", [
@@ -190,7 +190,7 @@ describe("fn_excluir_organizacao", () => {
     ).rejects.toThrow(/organizacao_nao_suspensa/);
   });
 
-  it("recusa confirmação que não é o slug", async () => {
+  it("refuses confirmation that it is not the slug", async () => {
     await status(ORG_X, "suspended");
     await expect(
       pool.query("select public.fn_excluir_organizacao($1, $2, $3, $4)", [
@@ -202,7 +202,7 @@ describe("fn_excluir_organizacao", () => {
     ).rejects.toThrow(/organizacao_confirmacao_divergente/);
   });
 
-  it("apaga tudo, guarda a lápide e aponta só os logins que ficaram sem organização", async () => {
+  it("delete everything, save the tombstone and only point out the logins that were left without organization", async () => {
     await status(ORG_X, "suspended");
     const { rows } = await pool.query<{ r: Record<string, unknown> }>(
       "select public.fn_excluir_organizacao($1, $2, $3, $4, 'req-invariante') as r",
@@ -210,20 +210,20 @@ describe("fn_excluir_organizacao", () => {
     );
     const r = rows[0]!.r as { usuarios_removiveis: string[]; membros: string[] };
 
-    // Só quem pertencia APENAS à X, e não é admin da plataforma.
-    expect(r.usuarios_removiveis).toEqual([USER_SO_X]);
-    expect(new Set(r.membros)).toEqual(new Set([USER_SO_X, USER_X_E_B, ADMIN_PLAT]));
 
-    const sobra = await pool.query<{ org: string; webhooks: string; b: string }>(
+    expect(r.usuarios_removiveis).toEqual([USER_ONLY_X]);
+    expect(new Set(r.membros)).toEqual(new Set([USER_ONLY_X, USER_X_E_B, ADMIN_PLAT]));
+
+    const surplus = await pool.query<{ org: string; webhooks: string; b: string }>(
       `select (select count(*) from organizations where id = $1) as org,
               (select count(*) from webhook_events_log where organization_id = $1) as webhooks,
               (select count(*) from user_organizations where user_id = $2 and organization_id = $3) as b`,
       [ORG_X, USER_X_E_B, ORG_B],
     );
-    expect(sobra.rows[0]!.org).toBe("0");
-    expect(sobra.rows[0]!.webhooks).toBe("0");
-    // A outra organização de quem estava nas duas fica intacta.
-    expect(sobra.rows[0]!.b).toBe("1");
+    expect(surplus.rows[0]!.org).toBe("0");
+    expect(surplus.rows[0]!.webhooks).toBe("0");
+
+    expect(surplus.rows[0]!.b).toBe("1");
 
     const lapide = await pool.query<{
       organization_id: string | null;
@@ -236,11 +236,11 @@ describe("fn_excluir_organizacao", () => {
     expect(lapide.rows).toHaveLength(1);
     expect(lapide.rows[0]!.organization_id).toBeNull();
     expect(lapide.rows[0]!.metadata.slug).toBe("gestao-tenants-x");
-    // A prova de atendimento LGPD, que o cascade apagou, fica na lápide.
+
     expect(lapide.rows[0]!.metadata.lgpd_requests as unknown[]).toHaveLength(1);
   });
 
-  it("a lápide delimita a trilha que perdeu a org: ids dos membros, contagem e intervalo das linhas", async () => {
+  it("the tombstone delimits the trail that lost the org: member ids, row count and range", async () => {
     const { rows } = await pool.query<{ metadata: Record<string, unknown> }>(
       `select metadata from api_audit_log where action = 'organization.deleted' and resource_id = $1`,
       [ORG_X],
@@ -249,24 +249,24 @@ describe("fn_excluir_organizacao", () => {
       membros: string[];
       auditoria: { linhas: number; primeira_em: string; ultima_em: string };
     };
-    expect(new Set(m.membros)).toEqual(new Set([USER_SO_X, USER_X_E_B, ADMIN_PLAT]));
-    // As duas semeadas e o que os gatilhos da própria org gravaram no caminho.
+    expect(new Set(m.membros)).toEqual(new Set([USER_ONLY_X, USER_X_E_B, ADMIN_PLAT]));
+
     expect(m.auditoria.linhas).toBeGreaterThanOrEqual(2);
     expect(new Date(m.auditoria.primeira_em).getTime()).toBeLessThan(new Date(m.auditoria.ultima_em).getTime());
 
-    // As linhas sobreviveram SEM a org (SET NULL) e cabem no que a lápide diz.
-    const trilha = await pool.query<{ n: string }>(
+
+    const trail = await pool.query<{ n: string }>(
       `select count(*) as n from api_audit_log
         where organization_id is null and action like 'lgpd.%'
           and actor_user_id = any($1::uuid[]) and created_at between $2 and $3`,
       [m.membros, m.auditoria.primeira_em, m.auditoria.ultima_em],
     );
-    expect(Number(trilha.rows[0]!.n)).toBe(2);
+    expect(Number(trail.rows[0]!.n)).toBe(2);
   });
 
-  // Retomada (exclusão interrompida depois do commit): a lápide é a única
-  // memória do que ficou ligado lá fora, e a régua dos logins é recalculada.
-  it("a lápide guarda o inventário externo sem segredo, e fn_logins_sem_vinculo refaz a régua dos logins", async () => {
+
+
+  it("the tombstone keeps the external inventory without secret, and fn_logins_sem_vinculo redoes the login ruler", async () => {
     const { rows } = await pool.query<{ metadata: Record<string, unknown> }>(
       `select metadata from api_audit_log where action = 'organization.deleted' and resource_id = $1`,
       [ORG_X],
@@ -280,15 +280,15 @@ describe("fn_excluir_organizacao", () => {
     expect(JSON.stringify(inv)).not.toMatch(/token|secret|encrypted/i);
     expect(inv.nuvemshop_store_id).toBeNull();
 
-    const membros = rows[0]!.metadata.membros as string[];
-    const r = await pool.query<{ u: string[] }>("select public.fn_logins_sem_vinculo($1::uuid[]) as u", [membros]);
-    expect(r.rows[0]!.u).toEqual([USER_SO_X]);
+    const members = rows[0]!.metadata.membros as string[];
+    const r = await pool.query<{ u: string[] }>("select public.fn_logins_sem_vinculo($1::uuid[]) as u", [members]);
+    expect(r.rows[0]!.u).toEqual([USER_ONLY_X]);
     await expect(
-      comoUsuario(USER_A, "select public.fn_logins_sem_vinculo($1::uuid[])", [membros]),
+      userLocal(USER, "select public.fn_logins_sem_vinculo($1::uuid[])", [members]),
     ).rejects.toThrow(/permission denied/i);
   });
 
-  it("organização inexistente é recusada com PT404", async () => {
+  it("non-existent organization is refused with PT404", async () => {
     await expect(
       pool.query("select public.fn_excluir_organizacao($1, $2, $3, $4)", [
         ORG_X,
@@ -301,13 +301,13 @@ describe("fn_excluir_organizacao", () => {
 });
 
 describe("fn_arquivos_da_organizacao", () => {
-  it("é só do servidor", async () => {
+  it("it's just the server", async () => {
     await expect(
-      comoUsuario(USER_A, "select * from public.fn_arquivos_da_organizacao($1)", [ORG_A]),
+      userLocal(USER, "select * from public.fn_arquivos_da_organizacao($1)", [ORG]),
     ).rejects.toThrow(/permission denied/i);
   });
 
-  it("pagina por cursor (bucket, nome): todo arquivo da org uma vez, nenhum de outra, teto de 1000", async () => {
+  it("page per cursor (bucket, name): every file in the org once, none again, ceiling of 1000", async () => {
     await pool.query(
       `insert into storage.buckets (id, name) values ('gt-a', 'gt-a'), ('gt-b', 'gt-b') on conflict (id) do nothing`,
     );
@@ -315,27 +315,27 @@ describe("fn_arquivos_da_organizacao", () => {
       `insert into storage.objects (bucket_id, name)
        select case when g % 2 = 0 then 'gt-a' else 'gt-b' end, $1 || '/p/' || lpad(g::text, 5, '0')
          from generate_series(1, 1005) g`,
-      [ORG_A],
+      [ORG],
     );
     await pool.query(`insert into storage.objects (bucket_id, name) values ('gt-a', $1 || '/alheio')`, [ORG_B]);
     try {
-      const vistos: string[] = [];
+      const seen: string[] = [];
       const cursor: { apos: { bucket_id: string; name: string } | null } = { apos: null };
       for (let voltas = 0; voltas < 20; voltas++) {
         const { rows }: { rows: Array<{ bucket_id: string; name: string }> } = await pool.query(
           "select * from public.fn_arquivos_da_organizacao($1, $2, $3, 300)",
-          [ORG_A, cursor.apos?.bucket_id ?? null, cursor.apos?.name ?? null],
+          [ORG, cursor.apos?.bucket_id ?? null, cursor.apos?.name ?? null],
         );
-        vistos.push(...rows.map((r) => `${r.bucket_id}:${r.name}`));
+        seen.push(...rows.map((r) => `${r.bucket_id}:${r.name}`));
         if (rows.length < 300) break;
         cursor.apos = rows[rows.length - 1]!;
       }
-      expect(vistos).toHaveLength(1005);
-      expect(new Set(vistos).size).toBe(1005);
-      expect(vistos.some((v) => v.includes(ORG_B))).toBe(false);
+      expect(seen).toHaveLength(1005);
+      expect(new Set(seen).size).toBe(1005);
+      expect(seen.some((v) => v.includes(ORG_B))).toBe(false);
 
-      const teto = await pool.query("select * from public.fn_arquivos_da_organizacao($1, null, null, 5000)", [ORG_A]);
-      expect(teto.rowCount).toBe(1000);
+      const limit = await pool.query("select * from public.fn_arquivos_da_organizacao($1, null, null, 5000)", [ORG]);
+      expect(limit.rowCount).toBe(1000);
     } finally {
       await pool.query("delete from storage.objects where bucket_id in ('gt-a', 'gt-b')");
       await pool.query("delete from storage.buckets where id in ('gt-a', 'gt-b')");

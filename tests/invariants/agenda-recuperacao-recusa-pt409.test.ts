@@ -26,8 +26,8 @@ async function fixture() {
   return { conversation, id };
 }
 
-/** Desfecho "faltou" registrado por um humano — o caminho de produção que emite o evento. */
-async function marcarFalta(id: string) {
+
+async function markMissing(id: string) {
   const c = await pool.connect();
   try {
     await c.query("begin");
@@ -45,8 +45,8 @@ async function marcarFalta(id: string) {
   }
 }
 
-/** Um fluxo de recuperação publicado, para a recuperação chegar até `fn_service_event_origin`. */
-async function fluxoDeRecuperacao() {
+
+async function flowOfRecovery() {
   await pool.query(
     "update followup_flow_pointers set status='disabled' where organization_id=$1 and trigger_config->>'kind'='appointment_no_show'",
     [GOV_ORG],
@@ -79,23 +79,23 @@ async function fluxoDeRecuperacao() {
   );
 }
 
-describe("recuperação de falta com a recusa em PT409 (#2805)", () => {
-  it("atendimento encerrado entre o desfecho e a recuperação dá recibo 'stale' e aviso, não erro", async () => {
-    await fluxoDeRecuperacao();
+describe("fault recovery with refusal in PT409 (#2805)", () => {
+  it("service terminated between outcome and recovery gives 'stale' receipt and warning, not error", async () => {
+    await flowOfRecovery();
     const a = await fixture();
-    await marcarFalta(a.id);
+    await markMissing(a.id);
     const { service_revision } = (
       await pool.query("select service_revision from conversations where id=$1", [a.conversation])
     ).rows[0];
     await pool.query("select * from fn_service_status($1,$2,'closed',$3)", [GOV_ORG, a.conversation, service_revision]);
-    const evento = (
+    const event = (
       await pool.query(
         "select id from event_log where organization_id=$1 and entity_id=$2 and event_type='appointment.outcome_confirmed' order by created_at desc limit 1",
         [GOV_ORG, a.id],
       )
     ).rows[0].id;
 
-    const r = (await pool.query("select fn_appointment_recover($1,$2) r", [GOV_ORG, evento])).rows[0].r;
+    const r = (await pool.query("select fn_appointment_recover($1,$2) r", [GOV_ORG, event])).rows[0].r;
 
     expect(r.result).toBe("stale");
     expect(

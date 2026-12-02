@@ -1,4 +1,4 @@
-/** Capacidades de FUNIL — oportunidades de venda e as etapas por onde passam. */
+
 import { declararTools } from "./tipos";
 
 export const TOOLS_FUNIL = declararTools([
@@ -40,7 +40,7 @@ export const TOOLS_FUNIL = declararTools([
       "Shows how much should come in and when: open deals by currency and by month, with the win probability each step has — and with the one-time value (setup) and the new recurrence (monthly fee) in SEPARATE parts, never added together. Separately, what doesn't have a date or a probability set yet.",
     oQueToca: "Sales funnel",
     risco: "seguro",
-    // Leitura GERENCIAL (quanto entra e quando), não passo de venda:
+
     pacotes: ["organizar"],
   },
   {
@@ -81,8 +81,8 @@ export const TOOLS_FUNIL = declararTools([
       "Opens a new attempt for a lost or won deal, in the same sales funnel and with the same contact, without changing the original deal.",
     oQueToca: "Sales funnel",
     risco: "atencao",
-    // "reter", como `crm_propose_reactivation`: é o cliente que voltou depois
-    // de uma perda.
+
+
     pacotes: ["reter"],
   },
   {
@@ -93,7 +93,7 @@ export const TOOLS_FUNIL = declararTools([
       "Pulls out, from a document the agent read (voucher, ticket, policy), the values for the deal card's fields as PROPOSALS — nothing is saved without a person confirming field by field, with the document excerpt in view.",
     oQueToca: "Sales funnel",
     risco: "atencao",
-    // Pós-venda (o funil "Experiência do Cliente" da issue): quem atende depois
+
     // da compra é o agente de retenção, não o de aquisição — em "vender" ela …
     pacotes: ["reter"],
   },

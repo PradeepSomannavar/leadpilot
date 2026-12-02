@@ -266,7 +266,7 @@ async function main() {
     const page = await ctx.newPage();
     await gotoConversation(page, ids.conversationId);
 
-    // Wait for thread messages to load (initially shows "Sem mensagens" until query resolves).
+
     const aBubble = bubbleByText(page, "7 dias úteis");
     try {
       await aBubble.waitFor({ state: "visible", timeout: 15_000 });
@@ -309,18 +309,18 @@ async function main() {
       const title = page.getByText("Citações da resposta IA");
       const titleVisible = await title.isVisible().catch(() => false);
       const bodyText = await page.locator("body").innerText();
-      const hasPolitica = /Política/.test(bodyText);
+      const hasPolicy = /Política/.test(bodyText);
       const has91 = /91%/.test(bodyText);
       const has7days = /7 dias úteis/.test(bodyText);
       const hasFAQ = /FAQ/.test(bodyText);
       const has78 = /78%/.test(bodyText);
       const shot = path.join(ARTIFACTS_DIR, "ac2-panel-citations.png");
       await page.screenshot({ path: shot, fullPage: true });
-      const pass = titleVisible && hasPolitica && has91 && has7days && hasFAQ && has78;
+      const pass = titleVisible && hasPolicy && has91 && has7days && hasFAQ && has78;
       record(
         "AC2 (Panel opens with 2 citation cards)",
         pass,
-        `title=${titleVisible} politica=${hasPolitica} 91%=${has91} 7dias=${has7days} FAQ=${hasFAQ} 78%=${has78} shot=${shot}`,
+        `title=${titleVisible} politica=${hasPolicy} 91%=${has91} 7dias=${has7days} FAQ=${hasFAQ} 78%=${has78} shot=${shot}`,
       );
       // Close panel (Escape)
       await page.keyboard.press("Escape");
@@ -329,7 +329,7 @@ async function main() {
       record("AC2 (Panel opens with 2 citation cards)", false, `error: ${(e as Error).message}`);
     }
 
-    // ---------- AC3: Message B (no citations) → "Resposta sem RAG hits" ----------
+
     try {
       const bBubble = bubbleByText(page, "Resposta sem RAG");
       await bBubble
@@ -338,13 +338,13 @@ async function main() {
         .click();
       await page.waitForTimeout(600);
       const bodyText = await page.locator("body").innerText();
-      const hasNoHits = /Resposta sem RAG hits/.test(bodyText);
+      const hasInHits = /Resposta sem RAG hits/.test(bodyText);
       const shot = path.join(ARTIFACTS_DIR, "ac3-empty-citations.png");
       await page.screenshot({ path: shot, fullPage: true });
       record(
         "AC3 (No-RAG message shows empty-state)",
-        hasNoHits,
-        `empty_state_visible=${hasNoHits} shot=${shot}`,
+        hasInHits,
+        `empty_state_visible=${hasInHits} shot=${shot}`,
       );
       await page.keyboard.press("Escape");
       await page.waitForTimeout(400);

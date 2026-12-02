@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Emergência: remove o MFA (TOTP) de um usuário que perdeu o autenticador.
-# A verificação em duas etapas é OPCIONAL: no próximo login a pessoa entra só
-# com a senha e cadastra um autenticador novo em Configurações › Segurança se quiser.
+# Emergency: Remove MFA (TOTP) from a user who has lost their authenticator.
+# Two-step verification is OPTIONAL: on the next login, the person enters with just
+# the password and registers a new authenticator in Settings › Security if desired.
 #
 #   bash hostgator-setup-kit/reset-mfa.sh dono@empresa.com
 source "$(dirname "$0")/_common.sh"

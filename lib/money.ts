@@ -1,37 +1,30 @@
-/** Conversão de valor digitado (na moeda da ORGANIZAÇÃO) para centavos. */
-export function parseReaisToCents(input: string, moeda: string = MOEDA_PADRAO): number | null {
+export function parseReaisToCents(input: string, currencyLocal: string = MOEDA_PADRAO): number | null {
   const raw = input.trim();
   if (raw.length === 0) return null;
   if (!/^[\d.,\s]+$/.test(raw)) return null;
 
   const s = raw.replace(/\s/g, "");
-  const { decimal: decimalDaMoeda, grupo: grupoDaMoeda } = separadoresDaMoeda(moeda);
+  const { decimal: decimalOfCurrency, grupo: groupOfCurrency } = separatorsOfCurrency(currencyLocal);
   const lastComma = s.lastIndexOf(",");
   const lastDot = s.lastIndexOf(".");
 
-  /** O papel de um sinal SOLITÁRIO vem da moeda: */
-  const papelDoSinal = (sinal: "," | "."): "decimal" | "grupo" | "semRegra" =>
-    sinal === decimalDaMoeda ? "decimal" : sinal === grupoDaMoeda ? "grupo" : "semRegra";
+  const roleOfSignal = (signal: "," | "."): "decimal" | "grupo" | "semRegra" =>
+    signal === decimalOfCurrency ? "decimal" : signal === groupOfCurrency ? "grupo" : "semRegra";
 
   let decimalSep = "";
   if (lastComma >= 0 && lastDot >= 0) {
-    // Os dois presentes: o que vem por último é o decimal (pt-BR ou en).
     decimalSep = lastComma > lastDot ? "," : ".";
   } else if (lastComma >= 0 || lastDot >= 0) {
-    const sinal: "," | "." = lastComma >= 0 ? "," : ".";
-    const pos = lastComma >= 0 ? lastComma : lastDot;
-    const digitosDepois = s.length - pos - 1;
-    // Sinal que aparece MAIS DE UMA VEZ nunca é o decimal (só há um decimal):
-    // `1.234.567` em dólar é milhar, não 1.234,57.
-    const papel = s.indexOf(sinal) !== pos ? "grupo" : papelDoSinal(sinal);
-    if (papel === "grupo") {
-      // O grupo de milhar tem sempre 3 dígitos; fora disso a leitura que
-      // sobra é a decimal (o "1,30" em dólar, que não é grupo em lugar algum).
-      decimalSep = digitosDepois === 3 ? "" : sinal;
-    } else if (papel === "decimal") {
-      decimalSep = sinal;
+    const signalLocal: "," | "." = lastComma >= 0 ? "," : ".";
+    const post = lastComma >= 0 ? lastComma : lastDot;
+    const digitsAfter = s.length - post - 1;
+    const role = s.indexOf(signalLocal) !== post ? "grupo" : roleOfSignal(signalLocal);
+    if (role === "grupo") {
+      decimalSep = digitsAfter === 3 ? "" : signalLocal;
+    } else if (role === "decimal") {
+      decimalSep = signalLocal;
     } else {
-      decimalSep = sinal === "," ? "," : digitosDepois === 3 ? "" : ".";
+      decimalSep = signalLocal === "," ? "," : digitsAfter === 3 ? "" : ".";
     }
   }
 
@@ -40,10 +33,10 @@ export function parseReaisToCents(input: string, moeda: string = MOEDA_PADRAO): 
     normalized = s.replace(/[.,]/g, "");
   } else {
     const cut = decimalSep === "," ? lastComma : lastDot;
-    const inteiro = s.slice(0, cut).replace(/[.,]/g, "");
+    const whole = s.slice(0, cut).replace(/[.,]/g, "");
     const frac = s.slice(cut + 1);
     if (!/^\d*$/.test(frac)) return null;
-    normalized = `${inteiro || "0"}.${frac}`;
+    normalized = `${whole || "0"}.${frac}`;
   }
 
   const n = Number(normalized);
@@ -51,41 +44,27 @@ export function parseReaisToCents(input: string, moeda: string = MOEDA_PADRAO): 
   return Math.round(n * 100);
 }
 
-/** Centavos → "R$ 249,90". Para eco na tela do que foi entendido. */
 export function formatCentsBRL(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-/**
- * Centavos de DÓLAR → "US$ 249,90". Para todo número que sai de
- * `llm_calls.cost_cents` / `ai_invocations.cost_cents`.
- */
 export function formatCentsUSD(cents: number): string {
   return ((cents ?? 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "USD" });
 }
 
-/**
- * Centavos → o preço escrito na convenção da MOEDA. `formatCents(24990, "MXN")`
- * devolve `$249.90`.
- */
-const formatadores = new Map<string, Intl.NumberFormat>();
+const formatters = new Map<string, Intl.NumberFormat>();
 
-/**
- * Moeda cujo código ISO não começa por um país. `EU` maximiza para `en-EU`, e
- * `en-EU` escreve `€249.90` — ponto decimal e símbolo na frente, a convenção da …
- */
-const LOCALE_DA_MOEDA_SEM_PAIS: Readonly<Record<string, string>> = {
+const LOCALE_OF_CURRENCY_WITHOUT_COUNTRY: Readonly<Record<string, string>> = {
   EUR: "pt-PT",
-  // PYG tem país, mas a maximização responde o idioma ERRADO para dinheiro:
   PYG: "es-PY",
 };
 
-function localeDaMoeda(moeda: string): string {
-  let locale = LOCALE_DA_MOEDA_SEM_PAIS[moeda] ?? "en-US";
-  if (!LOCALE_DA_MOEDA_SEM_PAIS[moeda]) {
+function localeOfCurrency(currencyLocal2: string): string {
+  let locale = LOCALE_OF_CURRENCY_WITHOUT_COUNTRY[currencyLocal2] ?? "en-US";
+  if (!LOCALE_OF_CURRENCY_WITHOUT_COUNTRY[currencyLocal2]) {
     try {
-      const provavel = new Intl.Locale(`und-${moeda.slice(0, 2)}`).maximize();
-      const tag = `${provavel.language}-${provavel.region}`;
+      const likely = new Intl.Locale(`und-${currencyLocal2.slice(0, 2)}`).maximize();
+      const tag = `${likely.language}-${likely.region}`;
       if (Intl.NumberFormat.supportedLocalesOf(tag).length > 0) locale = tag;
     } catch {
       // Região que o ICU não conhece: fica o padrão.
@@ -94,168 +73,137 @@ function localeDaMoeda(moeda: string): string {
   return locale;
 }
 
-function formatadorDa(moeda: string): Intl.NumberFormat {
-  const cacheado = formatadores.get(moeda);
-  if (cacheado) return cacheado;
+function formatterOf(currencyLocal3: string): Intl.NumberFormat {
+  const cached = formatters.get(currencyLocal3);
+  if (cached) return cached;
 
-  const novo = new Intl.NumberFormat(localeDaMoeda(moeda), { style: "currency", currency: moeda });
-  formatadores.set(moeda, novo);
-  return novo;
+  const newLocal = new Intl.NumberFormat(localeOfCurrency(currencyLocal3), { style: "currency", currency: currencyLocal3 });
+  formatters.set(currencyLocal3, newLocal);
+  return newLocal;
 }
 
-const formatadoresSemCentavos = new Map<string, Intl.NumberFormat>();
+const formattersWithoutCents = new Map<string, Intl.NumberFormat>();
 
-function formatadorSemCentavosDa(moeda: string): Intl.NumberFormat {
-  const cacheado = formatadoresSemCentavos.get(moeda);
-  if (cacheado) return cacheado;
-  const novo = new Intl.NumberFormat(localeDaMoeda(moeda), {
+function formatterWithoutCentsOf(currencyLocal4: string): Intl.NumberFormat {
+  const cachedLocal = formattersWithoutCents.get(currencyLocal4);
+  if (cachedLocal) return cachedLocal;
+  const newLocal2 = new Intl.NumberFormat(localeOfCurrency(currencyLocal4), {
     style: "currency",
-    currency: moeda,
+    currency: currencyLocal4,
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   });
-  formatadoresSemCentavos.set(moeda, novo);
-  return novo;
+  formattersWithoutCents.set(currencyLocal4, newLocal2);
+  return newLocal2;
 }
 
-/**
- * Quantas casas decimais a moeda tem — a régua de `_cents` de `formatCents`
- * (unidades menores).
- */
-function casasDaMoeda(moeda: string): number {
+function digitsOfCurrency(currencyLocal5: string): number {
   try {
-    return formatadorDa(moeda).resolvedOptions().maximumFractionDigits ?? 2;
+    return formatterOf(currencyLocal5).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {
     return 2;
   }
 }
 
-/**
- * Os dois sinais que a MOEDA usa — o decimal e o de milhar —, tirados do MESMO
- * formatador que escreve o preço (`formatadorDa`), para ler e escrever nunca …
- */
-const separadoresPorMoeda = new Map<string, { decimal: string; grupo: string }>();
+const separatorsByCurrency = new Map<string, { decimal: string; grupo: string }>();
 
-function separadoresDaMoeda(moeda: string): { decimal: string; grupo: string } {
-  const cacheado = separadoresPorMoeda.get(moeda);
-  if (cacheado) return cacheado;
+function separatorsOfCurrency(currencyLocal6: string): { decimal: string; grupo: string } {
+  const cachedLocal2 = separatorsByCurrency.get(currencyLocal6);
+  if (cachedLocal2) return cachedLocal2;
 
-  let par: { decimal: string; grupo: string };
+  let pair: { decimal: string; grupo: string };
   try {
-    const partes = formatadorDa(moeda).formatToParts(12345.6);
-    const grupo = partes.find((p) => p.type === "group")?.value ?? ",";
-    par = {
-      grupo,
-      decimal: partes.find((p) => p.type === "decimal")?.value ?? (grupo === "," ? "." : ","),
+    const parts = formatterOf(currencyLocal6).formatToParts(12345.6);
+    const group = parts.find((p) => p.type === "group")?.value ?? ",";
+    pair = {
+      grupo: group,
+      decimal: parts.find((p) => p.type === "decimal")?.value ?? (group === "," ? "." : ","),
     };
   } catch {
-    // Código malformado (o `Intl` lança): quem decide é o padrão. O `if` corta
-    // a recursão infinita se o próprio padrão for um código que o ICU recusa.
-    par = moeda === MOEDA_PADRAO ? { decimal: ",", grupo: "." } : separadoresDaMoeda(MOEDA_PADRAO);
+    pair = currencyLocal6 === MOEDA_PADRAO ? { decimal: ",", grupo: "." } : separatorsOfCurrency(MOEDA_PADRAO);
   }
-  separadoresPorMoeda.set(moeda, par);
-  return par;
+  separatorsByCurrency.set(currencyLocal6, pair);
+  return pair;
 }
 
-/**
- * ⚠️ `formatCents` é EXPORTADA e roda em client component (a lista de
- * produtos).
- */
-export function formatCents(cents: number, moeda: string): string {
-  const valor = (cents ?? 0) / 100;
+export function formatCents(cents: number, currencyLocal7: string): string {
+  const valueLocal = (cents ?? 0) / 100;
   try {
-    const nf = formatadorDa(moeda);
-    // O tipo do `Intl` deixa o campo opcional; 2 é o que a esmagadora maioria
-    // das moedas usa e é o que o código fazia em duro antes desta função existir.
-    const casas = nf.resolvedOptions().maximumFractionDigits ?? 2;
-    return nf.format((cents ?? 0) / 10 ** casas);
+    const nf = formatterOf(currencyLocal7);
+    const digits = nf.resolvedOptions().maximumFractionDigits ?? 2;
+    return nf.format((cents ?? 0) / 10 ** digits);
   } catch {
-    // Moeda que o `Intl` recusa: mostra o número certo em vez de travar a
-    // tela. Sem `style:
-    return `${moeda || "?"} ${valor.toFixed(2)}`;
+    return `${currencyLocal7 || "?"} ${valueLocal.toFixed(2)}`;
   }
 }
 
-/** O VALOR DE UM NEGÓCIO (`crm_leads.value_cents`), escrito na moeda dele. */
 export function formatValorDoNegocio(
   valueCents: number,
-  moeda: string,
-  opcoes: { semCentavos?: boolean } = {},
+  currencyLocal8: string,
+  options: { semCentavos?: boolean } = {},
 ): string {
-  const valor = (valueCents ?? 0) / 100;
+  const valueLocal2 = (valueCents ?? 0) / 100;
   try {
-    if (opcoes.semCentavos) return formatadorSemCentavosDa(moeda).format(valor);
-    // Da régua do negócio (×100) para a de `formatCents` (unidades menores).
-    return formatCents(Math.round((valueCents ?? 0) / 10 ** (2 - casasDaMoeda(moeda))), moeda);
+    if (options.semCentavos) return formatterWithoutCentsOf(currencyLocal8).format(valueLocal2);
+    return formatCents(Math.round((valueCents ?? 0) / 10 ** (2 - digitsOfCurrency(currencyLocal8))), currencyLocal8);
   } catch {
-    return `${moeda || "?"} ${valor.toFixed(opcoes.semCentavos ? 0 : 2)}`;
+    return `${currencyLocal8 || "?"} ${valueLocal2.toFixed(options.semCentavos ? 0 : 2)}`;
   }
 }
 
-/** SOMA POR MOEDA — cada moeda no seu balde, nunca uma soma entre elas (#1531). */
 export function somaPorMoeda<T>(
-  itens: readonly T[],
+  items: readonly T[],
   cents: (item: T) => number | null | undefined,
-  moeda: (item: T) => string,
+  currencyLocal9: (item: T) => string,
 ): Map<string, number> {
-  const soma = new Map<string, number>();
-  for (const item of itens) {
-    const valor = cents(item);
-    if (valor == null) continue;
-    const m = moeda(item);
-    soma.set(m, (soma.get(m) ?? 0) + valor);
+  const sum = new Map<string, number>();
+  for (const item of items) {
+    const valueLocal3 = cents(item);
+    if (valueLocal3 == null) continue;
+    const m = currencyLocal9(item);
+    sum.set(m, (sum.get(m) ?? 0) + valueLocal3);
   }
-  return soma;
+  return sum;
 }
 
-/** Escreve uma soma por moeda como texto: `"R$ 5.000,00 + 5000,00 €"`. */
 export function formatSomaPorMoeda(
-  soma: ReadonlyMap<string, number>,
-  formatar: (cents: number, moeda: string) => string,
-  opcoes: { primeira?: string } = {},
+  sumLocal: ReadonlyMap<string, number>,
+  formatLocal: (cents: number, currencyLocal10: string) => string,
+  optionsLocal: { primeira?: string } = {},
 ): string {
-  const moedas = [...soma.keys()].sort((a, b) =>
-    a === opcoes.primeira ? -1 : b === opcoes.primeira ? 1 : a.localeCompare(b),
+  const currencies = [...sumLocal.keys()].sort((a, b) =>
+    a === optionsLocal.primeira ? -1 : b === optionsLocal.primeira ? 1 : a.localeCompare(b),
   );
-  // `simboloDaMoeda` lança para código malformado; aí o próprio código é o
-  // símbolo — é o que `formatCents` escreve nesse caso.
-  const simbolo = (moeda: string) => {
+  const symbol = (currencyLocal11: string) => {
     try {
-      return simboloDaMoeda(moeda);
+      return simboloDaMoeda(currencyLocal11);
     } catch {
-      return moeda;
+      return currencyLocal11;
     }
   };
-  const simbolos = moedas.map(simbolo);
-  return moedas
-    .map((moeda) => {
-      const texto = formatar(soma.get(moeda) ?? 0, moeda);
-      const s = simbolo(moeda);
-      const repetido = simbolos.filter((outro) => outro === s).length > 1;
-      return repetido ? `${texto} ${moeda}` : texto;
+  const symbols = currencies.map(symbol);
+  return currencies
+    .map((currencyLocal12) => {
+      const text = formatLocal(sumLocal.get(currencyLocal12) ?? 0, currencyLocal12);
+      const s = symbol(currencyLocal12);
+      const repeated = symbols.filter((other) => other === s).length > 1;
+      return repeated ? `${text} ${currencyLocal12}` : text;
     })
     .join(" + ");
 }
 
-/** As moedas que o produto SERVE — e servir quer dizer três coisas juntas: */
 export const MOEDAS_SERVIDAS = ["AOA", "BRL", "EUR", "MXN", "USD"] as const;
 export type MoedaServida = (typeof MOEDAS_SERVIDAS)[number];
 
-/** O que o `default` da coluna grava quando ninguém escolheu. */
 export const MOEDA_PADRAO: MoedaServida = "BRL";
 
-/** A moeda guardada, se o produto souber servi-la — senão, o padrão. */
-export function moedaServidaOu(bruta: string | null | undefined): MoedaServida {
-  return (MOEDAS_SERVIDAS as readonly string[]).includes(bruta ?? "")
-    ? (bruta as MoedaServida)
+export function moedaServidaOu(rawLocal: string | null | undefined): MoedaServida {
+  return (MOEDAS_SERVIDAS as readonly string[]).includes(rawLocal ?? "")
+    ? (rawLocal as MoedaServida)
     : MOEDA_PADRAO;
 }
 
-/**
- * O símbolo da moeda — "R$", "$" —, tirado do mesmo formatador que escreve o
- * preço, para o rótulo do seletor não precisar de tradução.
- */
-export function simboloDaMoeda(moeda: string): string {
-  const partes = formatadorDa(moeda).formatToParts(0);
-  return partes.find((p) => p.type === "currency")?.value ?? moeda;
+export function simboloDaMoeda(currencyLocal13: string): string {
+  const partsLocal = formatterOf(currencyLocal13).formatToParts(0);
+  return partsLocal.find((p) => p.type === "currency")?.value ?? currencyLocal13;
 }

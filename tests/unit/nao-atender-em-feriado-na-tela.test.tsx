@@ -7,7 +7,7 @@ import {
   type TriggerValue,
 } from "@/app/app/ai/agents/[id]/_components/TriggerEditor";
 
-const COM_HORARIO: TriggerValue = {
+const WITH_SCHEDULE: TriggerValue = {
   events: ["message"],
   filters: {
     ignore_groups: true,
@@ -23,31 +23,31 @@ const COM_HORARIO: TriggerValue = {
   concurrency: "one_per_conversation",
 };
 
-describe("tela do agente: não atender em feriado nacional", () => {
-  it("vem desligada", () => {
-    render(<TriggerEditor value={COM_HORARIO} onChange={vi.fn()} />);
+describe("agent screen: do not answer on national holidays", () => {
+  it("comes off", () => {
+    render(<TriggerEditor value={WITH_SCHEDULE} onChange={vi.fn()} />);
 
     expect(screen.getByLabelText("Don't serve on national holidays")).not.toBeChecked();
   });
 
-  it("ligar grava a chave no horário de funcionamento, sem mexer no resto", () => {
+  it("Turning on saves the key during opening hours, without touching the rest", () => {
     const onChange = vi.fn();
-    render(<TriggerEditor value={COM_HORARIO} onChange={onChange} />);
+    render(<TriggerEditor value={WITH_SCHEDULE} onChange={onChange} />);
 
     fireEvent.click(screen.getByLabelText("Don't serve on national holidays"));
 
     expect(onChange).toHaveBeenCalledTimes(1);
-    const emitido = onChange.mock.calls[0]![0] as TriggerValue;
-    expect(emitido.filters.business_hours).toEqual({
-      ...COM_HORARIO.filters.business_hours,
+    const emitted = onChange.mock.calls[0]![0] as TriggerValue;
+    expect(emitted.filters.business_hours).toEqual({
+      ...WITH_SCHEDULE.filters.business_hours,
       fechado_em_feriado_nacional: true,
     });
   });
 
-  it("sem horário de funcionamento, a opção não aparece", () => {
+  it("without opening hours, the option does not appear", () => {
     render(
       <TriggerEditor
-        value={{ ...COM_HORARIO, filters: { ...COM_HORARIO.filters, business_hours: null } }}
+        value={{ ...WITH_SCHEDULE, filters: { ...WITH_SCHEDULE.filters, business_hours: null } }}
         onChange={vi.fn()}
       />,
     );

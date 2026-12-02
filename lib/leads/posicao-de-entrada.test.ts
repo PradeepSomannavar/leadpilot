@@ -4,7 +4,7 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 
 import { lerPosicaoDeEntrada } from "./posicao-de-entrada";
 
-function admin(resposta: { data: unknown; error: { message: string } | null }) {
+function admin(response: { data: unknown; error: { message: string } | null }) {
   const b = {
     select: () => b,
     eq: () => b,
@@ -13,19 +13,19 @@ function admin(resposta: { data: unknown; error: { message: string } | null }) {
       return b;
     },
     limit: () => b,
-    maybeSingle: async () => resposta,
+    maybeSingle: async () => response,
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { from: () => b } as any;
 }
 
 describe("lerPosicaoDeEntrada (#3461)", () => {
-  it("um passo acima do primeiro da etapa; 1000 na etapa vazia", async () => {
+  it("one step above first card; 1000 in empty stage", async () => {
     expect(await lerPosicaoDeEntrada(admin({ data: { position_in_stage: "2000" }, error: null }), "o", "s")).toBe(1000);
     expect(await lerPosicaoDeEntrada(admin({ data: null, error: null }), "o", "s")).toBe(1000);
   });
 
-  it("leitura com erro devolve null (quem chama move sem posição)", async () => {
+  it("failed read returns null: caller moves without position", async () => {
     expect(await lerPosicaoDeEntrada(admin({ data: null, error: { message: "x" } }), "o", "s")).toBeNull();
   });
 });

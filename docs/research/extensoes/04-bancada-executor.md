@@ -1,32 +1,32 @@
-# Bancada do executor de extensões
+# Extensions executor bench
 
-Medido em 2026-09-14, sobre a bancada isolada de `experiments/extensoes/runtime/`.
-**CONFIRMADO:** os 14 controles do ensaio passaram em Wasmtime 48.0.0, macOS ARM64,
-Python 3.14.6 e Node 22.22.3. Na primeira rodada, a comparação com contêiner ficou
-**bloqueada**: o daemon não respondeu ao `/_ping` em dois segundos nos dois sockets
-locais testados. Após a recuperação autorizada, o perfil separado foi executado;
-resultados e limites estão no [relatório 07](07-perfil-comparacao-executor.md).
-Isso não prova a integração ao CRM nem conclui a escolha de implantação na VPS.
+Measured on 2026-09-14, on the `experiments/extensoes/runtime/` isolated bench.
+**CONFIRMED:** the 14 test controls passed in Wasmtime 48.0.0, macOS ARM64,
+Python 3.14.6 and Node 22.22.3. In the first round, the comparison with containers was
+**blocked**: daemon did not respond to `/_ping` within two seconds on both sockets
+tested locations. After the authorized recovery, the separate profile was run;
+results and limits are in [report 07](07-perfil-comparacao-executor.md).
+This does not prove CRM integration or conclude the choice of VPS deployment.
 
-## Pergunta e fronteira testada
+## Question and tested boundary
 
-O ensaio pergunta se um módulo Wasm core consegue executar uma capacidade sintética,
-sem escolher a organização ou o ator do host, e se falhas de execução ficam contidas.
-O guest recebe somente um ID inteiro de registro. O broker mantém organização,
-ator e concessões num objeto imutável do lado Python e confere o registro antes da
-leitura. Dois registros sintéticos pertencem a organizações diferentes; nenhum
-banco do CRM participa deste ensaio.
+The test asks whether a Wasm core module can perform a synthetic capability,
+without choosing the host organization or actor, and whether execution failures are contained.
+The guest only receives an integer registration ID. The broker maintains organization,
+actor and grants into an immutable object on the Python side and checks the record before
+reading. Two synthetic records belong to different organizations; none
+CRM bank participates in this trial.
 
-Não há configuração WASI, diretório preaberto, socket, variável de ambiente ou
-credencial entregue ao guest. O processo Python confiável lê as fixtures locais e
-a biblioteca Wasmtime. O supervisor Node inicia esse processo com ambiente constante
-contendo apenas `PATH`, `LANG` e `PYTHONIOENCODING`, e Python em modo isolado `-I`.
-O parâmetro `databaseUrl` do contrato comum é ignorado por esta frente.
+There is no WASI configuration, pre-open directory, socket, environment variable or
+credential given to the guest. The reliable Python process reads local fixtures and
+the Wasmtime library. The Node supervisor starts this process with a constant environment
+containing only `PATH`, `LANG` and `PYTHONIOENCODING`, and Python in isolated mode `-I`.
+The parameter `databaseUrl` of the common contract is ignored on this front.
 
-## Reprodução
+## Reproduction
 
-Com o ambiente virtual da bancada já preparado com `wasmtime==48.0.0` e
-executável Python regular (`python -m venv --copies` na criação):
+With the bench's virtual environment already prepared with `wasmtime==48.0.0` and
+regular Python executable (`python -m venv --copies` on creation):
 
 ```bash
 node experiments/extensoes/runtime/verify.mjs
@@ -34,165 +34,165 @@ pnpm exec eslint experiments/extensoes/runtime/*.mjs
 node --test experiments/extensoes/runtime/workspace.test.mjs
 ```
 
-O primeiro comando executa Wasmtime de fato, valida o contrato e grava todas as
+The first command actually runs Wasmtime, validates the contract and writes all
 amostras em `.superpowers/evidence/extensoes-bancada/runtime-report.json`.
-O verificador **não aceita argumento de diretório alternativo**. Raiz e evidências
-precisam corresponder à worktree do próprio módulo e à sua área marcada
-`.superpowers/evidence/extensoes-bancada`. O Python é procurado somente em
-`<evidenceDir>/venv/bin/python`. O teste de propriedade usa áreas sintéticas para
-verificar que venv ausente produz `blocked` apenas dentro de uma área própria;
-contexto externo ou simbólico é recusado antes de executar ou escrever.
+The checker **does not accept alternate directory arguments**. Root and evidence
+must match the module's own worktree and its marked area
+`.superpowers/evidence/extensoes-bancada`. Python is only searched for
+`<evidenceDir>/venv/bin/python`. Property testing uses synthetic areas to
+verify that absent venv produces `blocked` only within its own area;
+external or symbolic context is declined before executing or writing.
 
-A integração usa `runProbe({ repoRoot, evidenceDir, databaseUrl })` exportado em
+The integration uses `runProbe({ repoRoot, evidenceDir, databaseUrl })` exported in
 `experiments/extensoes/runtime/probe.mjs`. Erros inesperados produzem `failed`.
-`passed` cobre os controles executados; o objeto separado
-`measurements.container_comparison.status` informa `not_run`: este comando não roda
+`passed` covers the controls performed; the separate object
+`measurements.container_comparison.status` informs `not_run`: this command does not run
 o perfil Docker. `daemon_status` informa separadamente `ready` ou `blocked`. Os
-relatórios históricos anteriores a essa separação usavam `blocked` nesse campo;
-uma resposta ao ping não comprova execução nem valida os limites do contêiner.
+Historical reports prior to this separation used `blocked` in this field;
+a ping response does not prove execution or validate container limits.
 
-## Correção da fronteira de evidências — revisão F5
+## Evidence boundary correction — revision F5
 
-**CONFIRMADO em 2026-09-14:** treze testes focados passaram, sem repetir os quatorze
-controles Wasmtime já aceitos pela revisão. A raiz confiável deriva da localização
-de `workspace.mjs`; nenhum parâmetro permite trocá-la. O caminho informado deve ser
-exatamente a área canônica, com propriedade conferida por `ensureOwnedWorkspace`.
-Os caminhos existentes são inspecionados antes que essa política crie diretórios
-ou marcador. Os diretórios até o venv, seu executável Python, o script do probe,
-o marcador e o relatório não podem ser links simbólicos. Cada novo subprocesso
-repete o preflight; venv ausente é diferente de venv desviado.
+**CONFIRMED on 2026-09-14:** thirteen focused tests passed, without repeating the fourteen
+Wasmtime controls already accepted by review. Trusted root derives from location
+from `workspace.mjs`; no parameter allows you to change it. The path provided must be
+exactly the canonical area, with property conferred by `ensureOwnedWorkspace`.
+Existing paths are inspected before this policy creates directories
+or marker. The directories up to venv, your Python executable, the probe script,
+bookmark and report cannot be symbolic links. Each new subprocess
+repeats the preflight; absent venv is different from diverted venv.
 
-O relatório é escrito em temporário exclusivo de nome aleatório, aberto com
-`O_EXCL | O_NOFOLLOW`, sincronizado e renomeado. O destino é inspecionado antes da
-escrita e novamente antes da substituição. O teste confirmou troca do inode do
-arquivo próprio, modo `0600`, JSON completo e ausência de temporário restante.
+The report is written in unique temp of random name, opened with
+`O_EXCL | O_NOFOLLOW`, synchronized and renamed. The destination is inspected before
+writing and again before replacement. The test confirmed changing the inode of the
+own file, `0600` mode, full JSON and absence of temporary remaining.
 
-As provas criam duas worktrees **sintéticas** em diretório temporário exclusivo.
-A segunda contém uma sentinela de relatório e um falso Python que deixaria um
+The tests create two **synthetic** worktrees in an exclusive temporary directory.
+The second contains a report sentinel and a fake Python that would leave a
 marcador caso executado. Caminho externo, raiz alheia, marcador alheio e links
-simbólicos foram recusados sem alterar a sentinela nem criar o marcador de execução.
-A API instalada e o CLI também foram exercitados contra esse destino sintético.
-Nenhuma pasta ou evidência real de outra sessão foi usada como alvo.
+tokens were declined without changing the sentinel or creating the execution marker.
+The installed API and CLI were also exercised against this synthetic target.
+No actual folders or evidence from another session were used as targets.
 
-Política de venv: o interpretador dentro da bancada deve ser arquivo regular.
-O venv desta worktree originalmente tinha os links normais do Python; após
-conferir sua propriedade e o destino conhecido dos três links, eles foram
-substituídos por cópias via `venv --copies`, preservando as dependências.
-Um smoke test pelo caminho validado confirmou o pin 48.0.0 e a chamada válida
-retornando 41. Essa escolha evita uma exceção de link que pudesse executar um
-venv externo acidentalmente. Ela não torna o interpretador independente das
-bibliotecas do Python instalado no sistema.
+venv policy: the interpreter inside the workbench must be regular file.
+The venv of this worktree originally had the normal Python links; after
+check their ownership and the known destination of the three links, they were
+replaced by copies via `venv --copies`, preserving dependencies.
+A smoke test using the validated path confirmed the pin 48.0.0 and the call was valid
+returning 41. This choice avoids a link exception that could perform a
+external venv accidentally. It does not make the interpreter independent of
+Python libraries installed on the system.
 
-**Limite:** as verificações recusam caminhos já desviados e os reconferem antes
-das operações, mas não são isolamento contra outro processo local malicioso com
-o mesmo usuário que substitua diretórios entre `lstat` e a operação seguinte.
-Não há `openat`/descritor de diretório ancorado para toda a árvore nem auditoria
-recursiva dos pacotes do venv. A fronteira do guest Wasm permanece a descrita no
-ensaio original; F5 trata de propriedade e desvio acidental de evidências locais.
+**Limit:** checks refuse already diverted paths and recheck them before
+of operations, but are not isolation against another malicious local process with
+the same user who replaces directories between `lstat` and the following operation.
+There is no `openat`/anchored directory descriptor for the entire tree nor auditing
+recursive of venv packages. The Wasm guest border remains as described in the
+original essay; F5 deals with ownership and accidental diversion of local evidence.
 
-## Parâmetros experimentais
+## Experimental parameters
 
-| Recurso | Limite usado | Onde é imposto |
+| Resource | Limit used | Where is tax |
 |---|---:|---|
-| Execução do guest | 100.000 unidades de fuel | Store do Wasmtime |
-| Memória linear | 131.072 bytes, uma memória | Store do Wasmtime |
-| Instâncias/tabelas | Uma instância, uma tabela, 100 elementos | Store do Wasmtime |
-| Saída do guest | 1.024 bytes acumulados por execução | Broker, antes da cópia |
-| Protocolo stdout + stderr do processo | 131.072 bytes | Supervisor Node |
-| Prazo total de processo | 10.000 ms | Supervisor Node |
-| Chamada do host travada | 750 ms após entrada confirmada | Supervisor Node |
-| Concorrência | Dois processos para oito tarefas | Fila local da bancada |
+| Guest execution | 100,000 units of fuel | Wasmtime Store |
+| Linear memory | 131,072 bytes, one memory | Wasmtime Store |
+| Instances/tables | One instance, one table, 100 elements | Wasmtime Store |
+| Guest departure | 1,024 bytes accumulated per run | Broker, before copying |
+| Process stdout + stderr protocol | 131,072 bytes | Supervisor Node |
+| Total process period | 10,000 ms | Supervisor Node |
+| Host call stuck | 750 ms after input confirmed | Supervisor Node |
+| Competition | Two processes for eight tasks | Local bench queue |
 
-Os limites são parâmetros do ensaio, não SLA ou orçamento publicado do produto.
-`Store.set_limits` cobre a memória linear, não o RSS inteiro do processo.
-`consume_fuel` e `set_fuel` habilitam o limite de execução do guest.
-Essas APIs foram conferidas na [documentação oficial do binding Python](https://bytecodealliance.github.io/wasmtime-py/).
+Limits are trial parameters, not SLA or published product budget.
+`Store.set_limits` covers linear memory, not the entire RSS of the process.
+`consume_fuel` and `set_fuel` enable the guest execution limit.
+These APIs were checked in the [official Python binding documentation](https://bytecodealliance.github.io/wasmtime-py/).
 
-## Resultados dos controles
+## Control results
 
-| Controle | Resultado observado |
+| Control | Observed result |
 |---|---|
-| Capacidade autorizada | `read_record(1)` devolveu 41; auditoria sintética preservou organização e ator do host |
-| Outra organização | Registro 2 foi recusado com `capability_denied` |
-| Sem concessão | Leitura do registro da própria organização foi recusada |
-| Filesystem | Import `wasi_snapshot_preview1::path_open` recusado na instanciação |
-| Rede | Import `wasi_snapshot_preview1::sock_accept` recusado na instanciação |
-| Loop infinito | Trap por esgotamento de fuel |
-| Memória inicial excessiva | Instanciação com três páginas recusada |
-| Crescimento excessivo | `memory.grow(2)` retornou -1; memória continuou em uma página |
-| Saída excessiva | 1.025 bytes recusados antes da cópia |
-| Saída cumulativa | Duas emissões de 600 bytes recusadas ao ultrapassar a cota |
-| Saída no limite | 1.024 bytes aceitos |
-| Versão | Binding instalado conferido como 48.0.0 |
-| Host travado | `SIGKILL`, processo ausente e nova execução retornando 41 |
-| Concorrência | Oito tarefas válidas, máximo observado de dois processos ativos |
+| Authorized capacity | `read_record(1)` returned 41; synthetic audit preserved host organization and actor |
+| Other organization | Registration 2 was rejected with `capability_denied` |
+| No concession | Reading of the organization's own registration was refused |
+| Filesystem | Import `wasi_snapshot_preview1::path_open` refused on instantiation |
+| Network | Import `wasi_snapshot_preview1::sock_accept` refused on instantiation |
+| Infinite loop | Trap due to fuel exhaustion |
+| Excessive initial memory | Instantiation with three pages refused |
+| Excessive growth | `memory.grow(2)` returned -1; memory continued on a page |
+| Excessive output | 1,025 bytes rejected before copying |
+| Cumulative output | Two 600-byte broadcasts rejected after exceeding quota |
+| Exit at the limit | 1,024 bytes accepted |
+| Version | Binding installed checked as 48.0.0 |
+| Host stuck | `SIGKILL`, process missing and rerun returning 41 |
+| Competition | Eight valid tasks, observed maximum of two active processes |
 
-Cada um dos onze controles Python termina com uma nova instância válida retornando
-41 no mesmo processo. O controle de host travado usa um processo separado e confirma
-a recuperação com outro processo. A rejeição de saída cumulativa pode preservar o
-prefixo de 600 bytes no buffer interno; ele não é publicado pela bancada.
+Each of the eleven Python controls ends with a new valid instance returning
+41 in the same process. Locked host control uses a separate process and commits
+recovery with another process. Cumulative output rejection can preserve the
+600 byte prefix in internal buffer; it is not published by the bench.
 
-O teste de rede mede resolução de imports, sem tentar egress real. Wasm só dispõe
-das interfaces explicitamente ligadas pelo host; a prova não cobre uma futura
-capacidade HTTP concedida, nem seus controles de destino. A fronteira é descrita
-na [documentação de segurança do Wasmtime](https://docs.wasmtime.dev/security.html).
+The network test measures resolution of imports, without attempting actual egress. Wasm only has
+of interfaces explicitly bound by the host; the test does not cover a future
+granted HTTP capability, nor its target controls. The border is described
+in [Wasmtime security documentation](https://docs.wasmtime.dev/security.html).
 
-## Medições da execução registrada
+## Recorded run measurements
 
-| Medida | Amostra | Resultado |
+| Measure | Sample | Result |
 |---|---:|---|
-| Processo novo: Python, import, compilação WAT, instanciação e chamada | 5 | Média 135,476 ms; mínimo 127,088; máximo 151,700 |
-| Engine + compilação + instanciação + chamada, após imports Python | 5 | Média 2,423 ms; mínimo 2,240; máximo 2,585 |
-| Chamada quente na mesma instância, incluindo broker Python | 50 | Média 0,026497 ms; mínimo 0,023625; máximo 0,082709 |
-| Oito processos novos em fila com concorrência dois | 8 | Total 779,062 ms; média por processo 193,084 ms |
-| Pico RSS do processo da suíte | 1 | 40.239.104 bytes |
-| Pico RSS individual dos processos concorrentes | 8 | 36.372.480 a 36.962.304 bytes |
-| CPU de usuário + sistema do processo da suíte | 1 | 0,152515 s |
-| Encerramento após entrada no host travado | 1 | 754,245 ms; prazo configurado 750 ms |
+| New process: Python, import, WAT compilation, instantiation and call | 5 | Average 135.476 ms; minimum 127,088; maximum 151,700 |
+| Engine + compilation + instantiation + call, after imports Python | 5 | Average 2.423 ms; minimum 2,240; maximum 2,585 |
+| Hot call on the same instance, including Python broker | 50 | Average 0.026497 ms; minimum 0.023625; maximum 0.082709 |
+| Eight new processes in queue with two concurrency | 8 | Total 779.062 ms; average per process 193.084 ms |
+| Suite Process RSS Peak | 1 | 40,239,104 bytes |
+| Individual RSS peak of competing processes | 8 | 36,372,480 to 36,962,304 bytes |
+| User CPU + Suite Process System | 1 | 0.152515 s |
+| Shutdown after host entry stuck | 1 | 754.245ms; configured deadline 750 ms |
 
-Amostras de processo novo, em ms: `135.214459, 129.858084, 127.088250,
-133.518125, 151.700291`. As cinquenta amostras quentes e as oito concorrentes estão
-preservadas no JSON da evidência. São medidas de uma máquina compartilhada:
-processo novo não significa cache de disco frio. Não foram publicados percentis
-nem projeções de capacidade. O pico RSS usa `getrusage`: bytes no macOS, convertido
-de KiB nos sistemas Linux. Picos individuais não representam pico simultâneo total.
+New process samples, in ms: `135.214459, 129.858084, 127.088250,
+133.518125, 151.700291`. The fifty hot samples and the eight competitors are
+preserved in the JSON of the evidence. These are measurements from a shared machine:
+fresh process does not mean cold disk cache. No percentiles were published
+nor capacity projections. Peak RSS uses `getrusage`: bytes on macOS, converted
+of KiB on Linux systems. Individual peaks do not represent total simultaneous peak.
 
-O supervisor começa o prazo específico quando recebe a confirmação de entrada da
-função host que dorme indefinidamente. Ao vencer, envia `SIGKILL`; só resolve depois
-do evento `close` e verifica `ESRCH` ao consultar o PID. Não é apenas uma promessa
-abandonada por timeout. O prazo total continua protegendo a fase anterior à entrada.
-O desvio de aproximadamente 4 ms observado é atraso de agendamento/encerramento,
-não promessa de precisão do temporizador.
+The supervisor begins the specific period when he receives confirmation of entry from the
+host function that sleeps indefinitely. When you win, send `SIGKILL`; only solve it later
+from event `close` and checks `ESRCH` when querying the PID. It's not just a promise
+abandoned due to timeout. The total term continues to protect the phase before entry.
+The deviation of approximately 4 ms observed is scheduling/termination delay,
+No promise of timer accuracy.
 
-## Comparação com contêiner
+## Container comparison
 
-Na rodada histórica deste relatório, `GET /_ping` em `/var/run/docker.sock` e `~/.docker/run/docker.sock` expirou em
-2.006,889 e 2.003,011 ms, respectivamente. Nenhum contêiner foi criado, nenhum daemon
-reiniciado e nenhum serviço compartilhado alterado. Perfil e medições de contêiner
-ficaram `null` no relatório.
+In the historical round of this report, `GET /_ping` in `/var/run/docker.sock` and `~/.docker/run/docker.sock` expired in
+2,006.889 and 2,003.011 ms, respectively. No containers created, no daemons
+restarted and no shared services changed. Container Profile and Measurements
+they were `null` in the report.
 
-O daemon foi recuperado depois, por autorização explícita. O perfil separado usa
-imagem imutável e limites inspecionados; sua rodada real e cinco provas de limites
-passaram, conforme o relatório 07. Este comando Wasmtime continua apenas
-diagnosticando disponibilidade do Docker. Comparação de custo em VPS e broker
-equivalente seguem pendentes; os dois percursos locais não medem a mesma fronteira.
+The daemon was later recovered, by explicit authorization. The separate profile uses
+immutable image and inspected limits; its real round and five limits tests
+passed, according to report 07. This Wasmtime command continues only
+diagnosing availability of Docker. Cost comparison on VPS and broker
+equivalent remain pending; the two local routes do not measure the same border.
 
-## Consequência para a arquitetura
+## Consequence for architecture
 
-**CONFIRMADO:** a combinação testada contém o loop infinito, as tentativas de
-memória/saída excessivas e a chamada host travada. A autoridade mantida no broker
-recusa acesso cruzado no conjunto sintético. O desenho de executor separado e
-supervisionado tem uma prova de mecanismo reproduzível.
+**CONFIRMED:** the tested combination contains the infinite loop, attempts to
+Excessive memory/output and host call stuck. The authority maintained in the broker
+refuses cross access in the synthetic pool. The separate executor design and
+supervised has a reproducible proof of mechanism.
 
-**INFERIDO:** reutilização controlada de módulos/engines pode amortizar a inicialização,
-porque a chamada quente desta fixture é muito menor que o processo novo. A bancada
-não mede o custo de um SDK JavaScript, de JSON real, do broker remoto ou de isolamento
-entre sucessivas execuções reais; ainda não justifica escolher um pool de produção.
+**INFERRED:** controlled reuse of modules/engines can amortize initialization,
+because the hot call of this fixture is much smaller than the new process. The bench
+does not measure the cost of an JavaScript SDK, real JSON, remote broker, or isolation
+between successive royal executions; it still doesn't justify choosing a production pool.
 
-**PENDENTE:** Linux amd64 com quotas de processo, comparação equivalente com contêiner, carga
-prolongada e competição entre organizações; limites de compilação de artefatos grandes;
-Component Model/WIT; validação de pacote real; transporte, autenticação e RBAC do
-broker do CRM; persistência transacional e cancelamento/idempotência de efeitos
-remotos. Matar o processo não desfaz uma requisição já aceita por outro serviço.
-O experimento não escolhe Python como linguagem de entrega nem torna extensões um
-recurso pronto do produto.
+**PENDING:** Linux amd64 with process quotas, container equivalent comparison, load
+prolonged and competition between organizations; large artifact compilation limits;
+Component Model/WIT; real package validation; transport, authentication and RBAC of
+CRM broker; transactional persistence and cancellation/idempotence of effects
+remote. Killing the process does not undo a request already accepted by another service.
+The experiment does not choose Python as the delivery language nor does it make extensions a
+product ready feature.

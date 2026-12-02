@@ -22,66 +22,66 @@ function sql(script: string): string {
   ).trim();
 }
 
-const ultimaLinha = (saida: string) => saida.split("\n").pop() ?? "";
+const lastRow = (output: string) => output.split("\n").pop() ?? "";
 
-function contarComo(usuario: string, consulta: string): number {
-  const saida = sql(`
+function count(user: string, query: string): number {
+  const output = sql(`
     set role authenticated;
-    select set_config('request.jwt.claims', '{"sub":"${usuario}"}', false);
-    ${consulta}
+    select set_config('request.jwt.claims', '{"sub":"${user}"}', false);
+    ${query}
   `);
-  const n = ultimaLinha(saida);
-  if (!/^\d+$/.test(n)) throw new Error(`saída inesperada do psql: ${saida}`);
+  const n = lastRow(output);
+  if (!/^\d+$/.test(n)) throw new Error(`saída inesperada do psql: ${output}`);
   return Number(n);
 }
 
-const ORG_A = "04160416-0000-4000-8000-00000000000a";
+const ORG = "04160416-0000-4000-8000-00000000000a";
 const ORG_B = "04160416-0000-4000-8000-00000000000b";
-const AGENTE_A = "04160416-1111-4000-8000-00000000000a";
-const AGENTE_B = "04160416-1111-4000-8000-00000000000b";
-/** Marca das linhas semeadas pela poda: só elas entram na conta de quem sobrou. */
-const MODELO_DA_PODA = "poda-0416";
+const AGENT = "04160416-1111-4000-8000-00000000000a";
+const AGENT_B = "04160416-1111-4000-8000-00000000000b";
+
+const TEMPLATE_OF_PODA = "poda-0416";
 
 beforeAll(() => {
   sql(`
     insert into auth.users (id, email) values
-      ('${AGENTE_A}', 'jev-0416-a@invariant.test'),
-      ('${AGENTE_B}', 'jev-0416-b@invariant.test')
+      ('${AGENT}', 'jev-0416-a@invariant.test'),
+      ('${AGENT_B}', 'jev-0416-b@invariant.test')
       on conflict do nothing;
     insert into public.organizations (id, slug, legal_name, display_name) values
-      ('${ORG_A}', 'jev-0416-a', 'Jev 0416 A', 'Jev A'),
+      ('${ORG}', 'jev-0416-a', 'Jev 0416 A', 'Jev A'),
       ('${ORG_B}', 'jev-0416-b', 'Jev 0416 B', 'Jev B')
       on conflict (id) do nothing;
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-      ('${AGENTE_A}', '${ORG_A}', 'agent', now()),
-      ('${AGENTE_B}', '${ORG_B}', 'agent', now())
+      ('${AGENT}', '${ORG}', 'agent', now()),
+      ('${AGENT_B}', '${ORG_B}', 'agent', now())
       on conflict do nothing;
     insert into public.jev_observacoes (organization_id, tarefa, estado, rotulo_jev, rotulo_atual)
     select v.org, 'manipulacao', 'observando', 'high', 'low'
-      from (values ('${ORG_A}'::uuid), ('${ORG_B}'::uuid)) as v(org)
+      from (values ('${ORG}'::uuid), ('${ORG_B}'::uuid)) as v(org)
      where not exists (select 1 from public.jev_observacoes o where o.organization_id = v.org);
   `);
 });
 
-describe("jev_observacoes — isolamento entre organizações", () => {
+describe("jev_observacoes — isolation between organizations", () => {
   it.each([
-    ["A", AGENTE_A, ORG_A, ORG_B],
-    ["B", AGENTE_B, ORG_B, ORG_A],
-  ])("o membro de %s lê as da própria organização e ZERO das do vizinho", (_lado, usuario, propria, vizinha) => {
+    ["A", AGENT, ORG, ORG_B],
+    ["B", AGENT_B, ORG_B, ORG],
+  ])("the member of %s reads his own organization's and ZERO his neighbor's", (side, user, own, neighbor) => {
     expect(
-      contarComo(usuario, `select count(*) from public.jev_observacoes where organization_id = '${propria}';`),
+      count(user, `select count(*) from public.jev_observacoes where organization_id = '${own}';`),
     ).toBeGreaterThan(0);
     expect(
-      contarComo(usuario, `select count(*) from public.jev_observacoes where organization_id = '${vizinha}';`),
+      count(user, `select count(*) from public.jev_observacoes where organization_id = '${neighbor}';`),
     ).toBe(0);
-    // Sem filtro, como um cliente do PostgREST pediria a tabela toda.
-    expect(contarComo(usuario, "select count(*) from public.jev_observacoes;")).toBe(
-      contarComo(usuario, `select count(*) from public.jev_observacoes where organization_id = '${propria}';`),
+
+    expect(count(user, "select count(*) from public.jev_observacoes;")).toBe(
+      count(user, `select count(*) from public.jev_observacoes where organization_id = '${own}';`),
     );
   });
 
-  it("a anon key não lê nada", () => {
-    const saida = sql(`
+  it("the anon key doesn't read anything", () => {
+    const output = sql(`
       set role anon;
       do $$
       begin
@@ -92,54 +92,54 @@ describe("jev_observacoes — isolamento entre organizações", () => {
       $$;
       select 'recusado';
     `);
-    expect(ultimaLinha(saida)).toBe("recusado");
+    expect(lastRow(output)).toBe("recusado");
   });
 
-  it("ninguém com sessão ESCREVE: só o servidor grava a observação", () => {
-    // Um membro que forjasse observações mudaria a concordância que decide
-    // deixar o Jev decidir. A prova é por contagem como superusuário depois.
+  it("no one with a session WRITE: only the server records the observation", () => {
+
+
     sql(`
       set role authenticated;
-      select set_config('request.jwt.claims', '{"sub":"${AGENTE_A}"}', false);
+      select set_config('request.jwt.claims', '{"sub":"${AGENT}"}', false);
       do $$
       begin
         insert into public.jev_observacoes (organization_id, tarefa, estado, modelo)
-          values ('${ORG_A}', 'manipulacao', 'decidindo', 'forjada pela sessão');
+          values ('${ORG}', 'manipulacao', 'decidindo', 'forjada pela sessão');
       exception when others then null;
       end
       $$;
       do $$
       begin
-        update public.jev_observacoes set rotulo_atual = 'high' where organization_id = '${ORG_A}';
+        update public.jev_observacoes set rotulo_atual = 'high' where organization_id = '${ORG}';
       exception when others then null;
       end
       $$;
       do $$
       begin
-        delete from public.jev_observacoes where organization_id = '${ORG_A}';
+        delete from public.jev_observacoes where organization_id = '${ORG}';
       exception when others then null;
       end
       $$;
     `);
-    expect(ultimaLinha(sql("select count(*) from public.jev_observacoes where modelo = 'forjada pela sessão';"))).toBe("0");
+    expect(lastRow(sql("select count(*) from public.jev_observacoes where modelo = 'forjada pela sessão';"))).toBe("0");
     expect(
-      ultimaLinha(sql(`select count(*) from public.jev_observacoes where organization_id = '${ORG_A}' and rotulo_atual = 'low';`)),
+      lastRow(sql(`select count(*) from public.jev_observacoes where organization_id = '${ORG}' and rotulo_atual = 'low';`)),
     ).not.toBe("0");
   });
 });
 
-describe("jev_observacoes — o que a coluna aceita", () => {
-  it("o CHECK de `estado` aceita exatamente ESTADOS_QUE_PERGUNTAM (lib/ai/decisao/config.ts)", () => {
+describe("jev_observacoes — what the column accepts", () => {
+  it("the CHECK of `estado` accepts exactly STATES_QUE_QUESTION (lib/ai/decisao/config.ts)", () => {
     const def = sql(
       "select pg_get_constraintdef(oid) from pg_constraint where conname = 'jev_observacoes_estado_check';",
     );
-    const noBanco = [...def.matchAll(/'([^']+)'::text/g)].map((m) => m[1]).sort();
-    expect(noBanco.length, "o CHECK sumiu ou mudou de forma — ENSINE ESTE TESTE").toBeGreaterThan(0);
-    expect(noBanco).toEqual([...ESTADOS_QUE_PERGUNTAM].sort());
+    const inDatabase = [...def.matchAll(/'([^']+)'::text/g)].map((m) => m[1]).sort();
+    expect(inDatabase.length, "o CHECK sumiu ou mudou de forma — ENSINE ESTE TESTE").toBeGreaterThan(0);
+    expect(inDatabase).toEqual([...ESTADOS_QUE_PERGUNTAM].sort());
   });
 
-  it("`concordou` é gerada, e nula sem par — sem par não é discordância", () => {
-    const linha = sql(`
+  it("`concordou` is generated, and null without a pair — without a pair is not a disagreement", () => {
+    const row = sql(`
       with o as (
         insert into public.jev_observacoes (organization_id, tarefa, estado, rotulo_jev, rotulo_atual) values
           ('${ORG_B}', 'x', 'observando', 'high', 'high'),
@@ -149,43 +149,43 @@ describe("jev_observacoes — o que a coluna aceita", () => {
       )
       select string_agg(coalesce(rotulo_atual, '∅') || '=' || coalesce(concordou::text, 'null'), ',' order by rotulo_atual nulls last) from o;
     `);
-    expect(ultimaLinha(linha)).toBe("high=true,low=false,∅=null");
+    expect(lastRow(row)).toBe("high=true,low=false,∅=null");
   });
 });
 
-describe("fn_expurgar_observacoes_do_jev — o prazo, com o piso no corpo", () => {
-  function semear(): void {
+describe("fn_expurgar_observacoes_do_jev — the deadline, with the floor on the body", () => {
+  function seed(): void {
     sql(`
-      delete from public.jev_observacoes where modelo = '${MODELO_DA_PODA}';
+      delete from public.jev_observacoes where modelo = '${TEMPLATE_OF_PODA}';
       insert into public.jev_observacoes (organization_id, tarefa, estado, modelo, created_at) values
-        ('${ORG_A}', 'manipulacao', 'observando', '${MODELO_DA_PODA}', now() - interval '10 days'),
-        ('${ORG_A}', 'manipulacao', 'observando', '${MODELO_DA_PODA}', now() - interval '40 days'),
-        ('${ORG_B}', 'manipulacao', 'observando', '${MODELO_DA_PODA}', now() - interval '120 days');
+        ('${ORG}', 'manipulacao', 'observando', '${TEMPLATE_OF_PODA}', now() - interval '10 days'),
+        ('${ORG}', 'manipulacao', 'observando', '${TEMPLATE_OF_PODA}', now() - interval '40 days'),
+        ('${ORG_B}', 'manipulacao', 'observando', '${TEMPLATE_OF_PODA}', now() - interval '120 days');
     `);
   }
   const restam = () =>
-    Number(ultimaLinha(sql(`select count(*) from public.jev_observacoes where modelo = '${MODELO_DA_PODA}';`)));
+    Number(lastRow(sql(`select count(*) from public.jev_observacoes where modelo = '${TEMPLATE_OF_PODA}';`)));
 
-  it(`sem número, vale o padrão (${RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO} dias): só a de 120 dias sai, de qualquer organização`, () => {
-    semear();
+  it(`without a number, the standard applies (${RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO} days): only the 120-day period comes out, from any organization`, () => {
+    seed();
     sql("select public.fn_expurgar_observacoes_do_jev(null, 1000);");
     expect(restam()).toBe(2);
   });
 
-  it(`abaixo do piso (${RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO} dias) vale o piso: pedir 1 dia não apaga a de 10`, () => {
-    semear();
+  it(`below the floor (${RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO} days) worth the floor: asking for 1 day does not erase 10`, () => {
+    seed();
     sql("select public.fn_expurgar_observacoes_do_jev(1, 1000);");
     expect(restam()).toBe(1);
   });
 
-  it("o limite do lote vale", () => {
-    semear();
-    expect(ultimaLinha(sql("select public.fn_expurgar_observacoes_do_jev(1, 1);"))).toBe("1");
+  it("the lot limit is valid", () => {
+    seed();
+    expect(lastRow(sql("select public.fn_expurgar_observacoes_do_jev(1, 1);"))).toBe("1");
     expect(restam()).toBe(2);
   });
 
-  it("quem tem sessão não executa a poda — só o service_role", () => {
-    const saida = sql(`
+  it("whoever has a session does not perform pruning — only the service_role", () => {
+    const output = sql(`
       set role authenticated;
       do $$
       begin
@@ -196,6 +196,6 @@ describe("fn_expurgar_observacoes_do_jev — o prazo, com o piso no corpo", () =
       $$;
       select 'recusado';
     `);
-    expect(ultimaLinha(saida)).toBe("recusado");
+    expect(lastRow(output)).toBe("recusado");
   });
 });

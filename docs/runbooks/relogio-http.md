@@ -1,25 +1,25 @@
-# Relógio HTTP para instalação sem agendador de minuto
+# HTTP clock for installation without minute scheduler
 
-## Quando este runbook se aplica
+## When this runbook applies
 
-O caminho do produto é o self-host, e lá o agendador já vem junto: o serviço
-`scheduler` do compose bate cada rota na cadência do
+The product path is self-host, and the scheduler comes with it: the service
+Compose's `scheduler` beats each route to the cadence of the
 `docker/scheduler/entrypoint.sh` (follow-up, dreno, dispatcher, agenda…). Esse
-crontab é a **única** fonte de agendamento do produto, e
-`tests/unit/cron-routes-scheduled.test.ts` o mantém colado ao diretório
-`app/api/v1/cron/` nas duas direções: reprova rota de cron sem agendamento e
-agendamento apontando para rota que não existe.
+crontab is the **only** source of product scheduling, and
+`tests/unit/cron-routes-scheduled.test.ts` keeps you glued to the directory
+`app/api/v1/cron/` in both directions: fails cron route without scheduling and
+schedule pointing to a route that does not exist.
 
-Este runbook é para a instalação que **não** tem esse serviço — hospedagem
-gerenciada sem cron de minuto, ou um deploy em que o `scheduler` não está de pé.
-Aí o relógio precisa vir de fora, batendo `POST /api/v1/system/relogio/tick`.
+This runbook is for the installation that **doesn't** have this service — hosting
+managed without minute cron, or a deploy in which `scheduler` is not standing.
+Then the clock needs to come from outside, striking `POST /api/v1/system/relogio/tick`.
 
-### ⚠️ O relógio HTTP não substitui o `scheduler` — ele é um subconjunto
+### ⚠️ The HTTP clock does not replace `scheduler` — it is a subset
 
-O tick executa a lista `TAREFAS_DO_RELOGIO` de `lib/relogio/tarefas.ts`, que é o
-mínimo para follow-up, fila e dreno de eventos não pararem. O resto do crontab
-(agenda, dispatcher do agente, retenção, watchers…) **não roda** neste caminho.
-Para ver hoje, na sua árvore, o que fica de fora:
+The tick executes the list `TAREFAS_DO_RELOGIO` of `lib/relogio/tarefas.ts`, which is the
+minimum for follow-up, queue and event drain not to stop. The rest of the crontab
+(schedule, agent dispatcher, retention, watchers…) **does not run** in this path.
+To see today, in your tree, what is left out:
 
 ```bash
 comm -23 \
@@ -27,51 +27,51 @@ comm -23 \
   <(grep -oE 'id: "[a-z0-9-]+"' lib/relogio/tarefas.ts | sed 's/.*"\(.*\)"/\1/' | sort -u)
 ```
 
-Quem **pode** subir o `scheduler` quer o `scheduler`. Este runbook é o que fazer
-quando não pode.
+Whoever **can** climb the `scheduler` wants the `scheduler`. This runbook is what to do
+when you can't.
 
-## Por que existe
+## Why does it exist
 
-Sem nada batendo de poucos em poucos minutos:
+Without anything crashing every few minutes:
 
 1. o lead responde "SIM" no WhatsApp;
-2. a mensagem entra no banco (inbox OK);
-3. o enrollment fica em `waiting_reply` / `cap_nome` para sempre.
+2. the message enters the bank (inbox OK);
+3. enrollment stays at `waiting_reply` / `cap_nome` forever.
 
 O endpoint `POST /api/v1/system/relogio/tick` drena eventos, aplica respostas
-inbound nos follow-ups e envia textos fixos pendentes. Quem precisa chamar
-esse endpoint a cada poucos minutos é um **cron de fora** — grátis.
+inbound follow-ups and send pending fixed texts. Who needs to call
+this endpoint every few minutes is an **outside cron** — free.
 
-## Pré-requisito: um só endereço para a UI e para o webhook
+## Prerequisite: a single address for the UI and the webhook
 
-O webhook do WAHA tem que bater na **mesma** instalação que serve a UI e
-`webhooks/in`. Se o domínio do webhook apontar para um deploy e a UI para
-outro, o tick anda numa instalação e o "SIM" chega na outra — o follow-up fica
-preso com a mensagem visível na inbox.
+The WAHA webhook has to hit the **same** installation that serves the UI and
+`webhooks/in`. If the webhook domain points to a deploy and the UI points to
+another, the tick goes in one installation and the "YES" arrives in the other — the follow-up is
+stuck with the message visible in the inbox.
 
 Confirme nos logs: `POST /api/v1/webhooks/waha` e `POST /api/v1/webhooks/in`
-têm de chegar no mesmo lugar em que o tick bate.
+they have to arrive at the same place where the tick hits.
 
-## Opção A — GitHub Actions (grátis em repo público)
+## Option A — GitHub Actions (free in public repo)
 
 Arquivo: [`.github/workflows/relogio.yml`](../../.github/workflows/relogio.yml).
 
-**Limitação:** o `schedule:` do Actions **só roda na branch default (`main`)**.
-Se o workflow existir só numa branch de trabalho, o cron **nunca** dispara.
+**Limitation:** Actions `schedule:` **only runs on the default branch (`main`)**.
+If the workflow only exists in one working branch, cron **never** fires.
 
 ### Ligar
 
-1. Mergeie `.github/workflows/relogio.yml` em `main` (ou copie o arquivo).
-2. No GitHub do **seu** fork/instalação → Settings → Secrets and variables:
+1. Merge `.github/workflows/relogio.yml` into `main` (or copy the file).
+2. No GitHub of **your** fork/installation → Settings → Secrets and variables:
 
-| Tipo | Nome | Valor |
+| Type | Name | Value |
 |------|------|--------|
 | Variable | `RELOGIO_LIGADO` | `1` |
-| Secret | `RELOGIO_APP_URL` | `https://SEU-DOMINIO` (sem barra no fim) |
-| Secret | `RELOGIO_SECRET` | o mesmo `INTERNAL_SECRET` do `.env` da sua instalação |
+| Secret | `RELOGIO_APP_URL` | `https://SEU-DOMINIO` (no slash at the end) |
+| Secret | `RELOGIO_SECRET` | the same `INTERNAL_SECRET` as `.env` of your installation |
 
-3. Actions → **relogio** → Run workflow (teste manual).
-4. Espere o schedule `*/5` (o GitHub atrasa; 5–15 min é normal).
+3. Actions → **clock** → Run workflow (manual test).
+4. Wait for schedule `*/5` (GitHub delays; 5–15 min is normal).
 
 ```bash
 # Via CLI (com permissão de secrets no repo)
@@ -80,9 +80,9 @@ gh secret set RELOGIO_APP_URL -R SEU_USER/DeskcommCRM -b "https://SEU-DOMINIO"
 gh secret set RELOGIO_SECRET -R SEU_USER/DeskcommCRM -b "$INTERNAL_SECRET"
 ```
 
-## Opção B — cron-job.org (grátis, a cada 1 minuto)
+## Option B — cron-job.org (free, every 1 minute)
 
-Melhor latência que o Actions. Conta free permite job a cada minuto.
+Better latency than Actions. Free account allows jobs every minute.
 
 1. Crie conta em [https://cron-job.org](https://cron-job.org).
 2. Create cronjob:
@@ -100,20 +100,20 @@ curl -fsS -X POST \
   "https://SEU-DOMINIO/api/v1/system/relogio/tick"
 ```
 
-## Como saber que está funcionando
+## How to know it's working
 
-Nos logs da sua instalação, a cada batida:
+In your installation logs, with each hit:
 
 - `POST /api/v1/system/relogio/tick` → 200
-- quando há "SIM" preso: `[relogio] follow-up avancou por resposta inbound`
+- when there is "YES" stuck: `[relogio] follow-up avancou por resposta inbound`
 
-Na fila de follow-ups, o status sai de **Aguardando resposta**.
+In the follow-up queue, the status changes to **Awaiting response**.
 
-## O que o tick faz (ordem)
+## What the tick does (order)
 
 1. `event-log-drain` — consome `message.received` (reatividade do follow-up)
 2. `followup-flow-worker` — aplica texto inbound + claim de enrollments + envio fixo
 3. `routing-worker`
 4. `recover-stuck-messages`
 
-Definição canônica: `lib/relogio/tarefas.ts` + `lib/relogio/executar.ts`.
+Canonical definition: `lib/relogio/tarefas.ts` + `lib/relogio/executar.ts`.

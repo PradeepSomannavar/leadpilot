@@ -17,7 +17,7 @@ vi.mock("@/components/agenda/DiasBloqueados", () => ({ DiasBloqueados: () => nul
 
 const ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
-const TIPO: TipoRow = {
+const TYPE: TipoRow = {
   id: ID,
   name: "Support",
   slug: "atendimento",
@@ -41,11 +41,11 @@ afterEach(() => {
   cleanup();
 });
 
-describe("edição do tipo — lembretes dinâmicos", () => {
-  it("os cartões de aviso não compartilham a grade com o nome do tipo", async () => {
+describe("type editing — dynamic reminders", () => {
+  it("warning cards do not share grid with type name", async () => {
     render(
       <TiposDeAgendamentoClient
-        tiposIniciais={[TIPO]}
+        tiposIniciais={[TYPE]}
         pessoas={[{ id: "user-1", papel: "admin", nome: "Secretária" }]}
         podeEditar
         usuarioAtualId="user-1"
@@ -61,19 +61,19 @@ describe("edição do tipo — lembretes dinâmicos", () => {
 
     await userEvent.click(screen.getByTestId(`editar-${ID}`));
 
-    const nome = screen.getByTestId(`editar-nome-${ID}`);
-    const minutos = screen.getByTestId(`editar-lembrete-minutos-${ID}`);
-    const lista = minutos.closest("ul");
+    const name = screen.getByTestId(`editar-nome-${ID}`);
+    const minutes = screen.getByTestId(`editar-lembrete-minutos-${ID}`);
+    const list = minutes.closest("ul");
 
-    expect(lista, "a lista de lembretes sumiu").toBeTruthy();
-    expect(lista).toContainElement(minutos);
-    expect(lista).not.toContainElement(nome);
+    expect(list, "a lista de lembretes sumiu").toBeTruthy();
+    expect(list).toContainElement(minutes);
+    expect(list).not.toContainElement(name);
   });
 
-  it("cada aviso já gravado chega com o próprio texto, e dá para somar outro", async () => {
+  it("each warning already recorded comes with its own text, and you can add another", async () => {
     render(
       <TiposDeAgendamentoClient
-        tiposIniciais={[TIPO]}
+        tiposIniciais={[TYPE]}
         pessoas={[{ id: "user-1", papel: "admin", nome: "Secretária" }]}
         podeEditar
         usuarioAtualId="user-1"

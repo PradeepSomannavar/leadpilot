@@ -36,10 +36,6 @@ interface FilterBarProps {
   filters: LeadFilters;
   onChange: (next: LeadFilters) => void;
   leads: Lead[];
-  /**
-   * O `settings` do funil do quadro (issue #1537) — é dele que sai a categoria
-   * de cada motivo, que não é coluna do lead nem está no card.
-   */
   settings?: Record<string, unknown>;
 }
 
@@ -68,10 +64,6 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchInput]);
 
-  /**
-   * Quem OFERECE lê a MESMA regra de quem FILTRA (`applyFilters`) — ver
-   * lib/kanban/marcadores-do-card.ts.
-   */
   const tagOptions = useMemo(() => {
     const set = new Set<string>();
     for (const l of leads) for (const t of marcadoresDoCard(l)) set.add(t);
@@ -80,10 +72,6 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
 
   const filteredAgentId = parseAgentOwnerFilter(filters.owner);
 
-  /**
-   * Responsáveis atribuíveis numa lista única — humanos e agentes ordenados
-   * juntos. O dono de um lead é UM campo;
-   */
   const assignees = useMemo(() => {
     type Row = {
       key: string;
@@ -128,64 +116,48 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
     STATUS_OPTIONS.find((o) => o.value === (filters.status ?? "all"))?.label ?? "All",
   );
 
-  // ⚠️ O RÓTULO DO GATILHO RESUME, E NÃO CORTA O FILTRO (#1274). O nome da
-  // primeira etiqueta e o resto viram contagem:
-  const marcadoresEscolhidos = marcadoresDoFiltro(filters.tag);
+  const markersSelectedItems = marcadoresDoFiltro(filters.tag);
   const tagLabel =
-    marcadoresEscolhidos.length === 0
+    markersSelectedItems.length === 0
       ? t("Tag: all")
-      : marcadoresEscolhidos.length === 1
-        ? `${t("Tag")}: ${marcadoresEscolhidos[0]}`
-        : `${t("Tag")}: ${marcadoresEscolhidos[0]} +${marcadoresEscolhidos.length - 1}`;
-  const alternaEtiqueta = (tag: string) => {
-    const escolhida = marcadoresEscolhidos.includes(tag);
-    const proximas = escolhida
-      ? marcadoresEscolhidos.filter((m) => m !== tag)
-      : [...marcadoresEscolhidos, tag];
+      : markersSelectedItems.length === 1
+        ? `${t("Tag")}: ${markersSelectedItems[0]}`
+        : `${t("Tag")}: ${markersSelectedItems[0]} +${markersSelectedItems.length - 1}`;
+  const togglesTag = (tag: string) => {
+    const chosen = markersSelectedItems.includes(tag);
+    const nextItems = chosen
+      ? markersSelectedItems.filter((m) => m !== tag)
+      : [...markersSelectedItems, tag];
     onChange({
       ...filters,
-      tag: proximas.length === 0 ? undefined : proximas,
-      // O modo só faz sentido com DUAS: `?tag=vip&modo=ou` é um link que não
-      // significa nada, e a chave de cache/url mudaria à toa.
-      tagMode: proximas.length > 1 ? filters.tagMode : undefined,
+      tag: nextItems.length === 0 ? undefined : nextItems,
+      tagMode: nextItems.length > 1 ? filters.tagMode : undefined,
     });
   };
 
-  /**
-   * Motivo e categoria da perda (issue #1537). As opções vêm do que ESTÁ no
-   * quadro, não do cadastro:
-   */
-  const motivosPerdidos = useMemo(() => {
+  const reasonsLostItems = useMemo(() => {
     const set = new Set<string>();
     for (const l of leads) if (l.status === "lost" && l.lost_reason) set.add(l.lost_reason);
     return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [leads]);
-  const categoriasPerdidas = useMemo(() => {
-    /**
-     * AS CATEGORIAS DO FUNIL ENTRAM AQUI (#4437). A conta antiga era só o que
-     * está no quadro, e isso tem dois buracos:
-     */
+  const categoriesLost = useMemo(() => {
     const set = new Set<string>(categoriasDoFunil(settings));
-    let temSemCategoria = false;
-    for (const motivo of motivosPerdidos) {
-      const categoria = categoriaDoMotivo(motivo, settings);
-      if (categoria) set.add(categoria);
-      else temSemCategoria = true;
+    let hasWithoutCategory = false;
+    for (const reason of reasonsLostItems) {
+      const category = categoriaDoMotivo(reason, settings);
+      if (category) set.add(category);
+      else hasWithoutCategory = true;
     }
-    if (temSemCategoria) set.add(SEM_CATEGORIA);
+    if (hasWithoutCategory) set.add(SEM_CATEGORIA);
     return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
-  }, [motivosPerdidos, settings]);
-  /** Só com a aba em Perdidos: fora dela os dois filtros esconderiam tudo. */
-  const mostraPerda = (filters.status ?? "all") === "lost" && motivosPerdidos.length > 0;
-  // Canônico vira o rótulo traduzido; motivo próprio do funil é dado e sai como está.
-  const rotuloDoMotivo = (motivo: string) => {
-    const rotulo = rotuloDoMotivoDePerda(motivo);
-    return rotulo === motivo ? motivo : t(rotulo);
+  }, [reasonsLostItems, settings]);
+  const showsLoss = (filters.status ?? "all") === "lost" && reasonsLostItems.length > 0;
+  const labelOfReason = (reasonLocal: string) => {
+    const labelLocal = rotuloDoMotivoDePerda(reasonLocal);
+    return labelLocal === reasonLocal ? reasonLocal : t(labelLocal);
   };
-  const motivoLabel = filters.lostReason ? rotuloDoMotivo(filters.lostReason) : t("All");
-  // O sentinela é texto do PRODUTO (traduzível); categoria de negócio é dado.
-  // O literal vai escrito no ramo de propósito:
-  const categoriaLabel =
+  const reasonLabel = filters.lostReason ? labelOfReason(filters.lostReason) : t("All");
+  const categoryLabel =
     filters.lostCategory === SEM_CATEGORIA
       ? t("No category")
       : (filters.lostCategory ?? t("All"));
@@ -218,16 +190,6 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
           <DropdownMenuItem onClick={() => onChange({ ...filters, owner: user.id })}>
             {t("Me")}
           </DropdownMenuItem>
-          {/*
-            Humanos e agentes numa lista SÓ, ordenados juntos por nome. Não existe
-            separador entre eles: separador agrupa, e agrupar comunica "as pessoas,
-            e depois também os bots" — segregação por posição, que é a mesma ideia
-            do badge "AI" colorido que o contrato de UI proíbe. Quem distingue é o
-            avatar (disco preenchido = humano, círculo vazado com anel = agente),
-            reusando o OwnerBadge do card para os dois não divergirem.
-            O separador ACIMA (linha do "Eu") fica: ele divide as opções meta
-            (Todos / Sem responsável / Eu) das pessoas, e ali agrupar está certo.
-          */}
           {assignees.length > 0 && (
             <>
               <DropdownMenuSeparator />
@@ -263,12 +225,12 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {mostraPerda ? (
+      {showsLoss ? (
         <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm">
-                {t("Reason")}: {motivoLabel}
+                {t("Reason")}: {reasonLabel}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
@@ -276,22 +238,22 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
                 {t("All")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              {motivosPerdidos.map((motivo) => (
+              {reasonsLostItems.map((reasonLocal2) => (
                 <DropdownMenuItem
-                  key={motivo}
-                  onClick={() => onChange({ ...filters, lostReason: motivo })}
+                  key={reasonLocal2}
+                  onClick={() => onChange({ ...filters, lostReason: reasonLocal2 })}
                 >
-                  {rotuloDoMotivo(motivo)}
+                  {labelOfReason(reasonLocal2)}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {categoriasPerdidas.length > 0 ? (
+          {categoriesLost.length > 0 ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm">
-                  {t("Category")}: {categoriaLabel}
+                  {t("Category")}: {categoryLabel}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
@@ -301,12 +263,12 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
                   {t("All")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                {categoriasPerdidas.map((categoria) => (
+                {categoriesLost.map((categoryLocal) => (
                   <DropdownMenuItem
-                    key={categoria}
-                    onClick={() => onChange({ ...filters, lostCategory: categoria })}
+                    key={categoryLocal}
+                    onClick={() => onChange({ ...filters, lostCategory: categoryLocal })}
                   >
-                    {categoria === SEM_CATEGORIA ? t("No category") : categoria}
+                    {categoryLocal === SEM_CATEGORIA ? t("No category") : categoryLocal}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -318,8 +280,8 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm" disabled={tagOptions.length === 0}>
-            {marcadoresEscolhidos[0] ? (
-              <PontoDaEtiqueta tag={marcadoresEscolhidos[0]} className="mr-2" />
+            {markersSelectedItems[0] ? (
+              <PontoDaEtiqueta tag={markersSelectedItems[0]} className="mr-2" />
             ) : null}
             {tagLabel}
           </Button>
@@ -330,16 +292,13 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
           >
             {t("All")}
           </DropdownMenuItem>
-          {/* O E/OU só aparece com DUAS etiquetas. Com uma só o parâmetro não
-              muda o resultado — e um controle que não muda nada é pior do que
-              nenhum. */}
-          {marcadoresEscolhidos.length > 1 && (
+          {markersSelectedItems.length > 1 && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuRadioGroup
                 value={filters.tagMode === "ou" ? "ou" : "e"}
-                onValueChange={(modo) =>
-                  onChange({ ...filters, tagMode: modo === "ou" ? "ou" : undefined })
+                onValueChange={(mode) =>
+                  onChange({ ...filters, tagMode: mode === "ou" ? "ou" : undefined })
                 }
               >
                 <DropdownMenuRadioItem value="e">{t("All (AND)")}</DropdownMenuRadioItem>
@@ -348,15 +307,11 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
             </>
           )}
           <DropdownMenuSeparator />
-          {/* Checkbox, e não item comum: `DropdownMenuCheckboxItem` marca e NÃO
-              fecha o menu, que é o que permite escolher a segunda etiqueta sem
-              reabrir o menu. O `onSelect` com `preventDefault` trava esse
-              comportamento, porque o item de checkbox fecha por padrão. */}
           {tagOptions.map((tag) => (
             <DropdownMenuCheckboxItem
               key={tag}
-              checked={marcadoresEscolhidos.includes(tag)}
-              onCheckedChange={() => alternaEtiqueta(tag)}
+              checked={markersSelectedItems.includes(tag)}
+              onCheckedChange={() => togglesTag(tag)}
               onSelect={(e) => e.preventDefault()}
             >
               <PontoDaEtiqueta tag={tag} className="mr-2" />
@@ -382,7 +337,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
 
       {(filters.search ||
         filters.owner ||
-        marcadoresEscolhidos.length > 0 ||
+        markersSelectedItems.length > 0 ||
         filters.overdueOnly ||
         filters.lostReason ||
         filters.lostCategory ||

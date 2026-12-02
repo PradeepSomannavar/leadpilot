@@ -33,7 +33,7 @@ const CATEGORIES = [
 const LOCAIS = ["in_person", "phone", "whatsapp", "video_link", "google_meet"] as const;
 
 /** These limits MATCH the database CHECK by design. */
-const typeFields = {
+const camposDoTipo = {
   name: z.string().trim().min(2).max(80),
   category: z.enum(CATEGORIES),
   duration_minutes: z.number().int().min(5).max(1440),
@@ -90,7 +90,7 @@ const typeFields = {
     .optional(),
 };
 
-const createSchema = z.object(typeFields);
+const createSchema = z.object(camposDoTipo);
 // Only creation can start as a draft service. The legacy PATCH does not gain
 // an activation path: service scheduling is validated by the service core.
 const createDraftSchema = createSchema.extend({ service_draft: z.boolean().optional() });

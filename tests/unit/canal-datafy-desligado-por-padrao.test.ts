@@ -26,7 +26,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const SEGREDO = "whsec_segredo_do_painel_123";
+const SECRET = "whsec_segredo_do_painel_123";
 const TS = "1700000000";
 
 function envelope(phoneNumberId: string, wabaId = "WABA"): string {
@@ -53,15 +53,15 @@ function envelope(phoneNumberId: string, wabaId = "WABA"): string {
   });
 }
 
-function assinado(corpo: string, segredo = SEGREDO): Headers {
-  const sig = createHmac("sha256", segredo).update(`${TS}.${corpo}`).digest("hex");
+function assinado(body: string, secret = SECRET): Headers {
+  const sig = createHmac("sha256", secret).update(`${TS}.${body}`).digest("hex");
   return new Headers({ "x-datafy-signature-256": `sha256=${sig}`, "x-datafy-timestamp": TS });
 }
 
-const sessao = { id: "sess-1", organization_id: "org-1", provider: CHANNEL_PROVIDER_DATAFY };
+const session = { id: "sess-1", organization_id: "org-1", provider: CHANNEL_PROVIDER_DATAFY };
 
-describe("o interruptor da instalação", () => {
-  it("vazio, ausente ou qualquer coisa que não seja `true` deixa DESLIGADO", () => {
+describe("the installation switch", () => {
+  it("empty, missing or anything other than `true` leaves it OFF", () => {
     for (const v of [undefined, "", " ", "false", "1", "sim", "yes", "TRUE_"]) {
       expect(canalGraphParceiroLigado(v), String(v)).toBe(false);
     }
@@ -69,42 +69,42 @@ describe("o interruptor da instalação", () => {
     expect(canalGraphParceiroLigado(" TRUE ")).toBe(true);
   });
 
-  it("o `.env.example` entrega o canal desligado", () => {
+  it("the `.env.example` delivers the channel off", () => {
     const exemplo = readFileSync(".env.example", "utf8");
     expect(exemplo).toMatch(/^DATAFY_ENABLED=$/m);
   });
 });
 
-describe("a entrada do canal", () => {
-  it("desligado: não aceita webhook nem com assinatura válida", async () => {
+describe("the channel input", () => {
+  it("off: does not accept webhook even with a valid signature", async () => {
     process.env.DATAFY_ENABLED = "";
-    const corpo = envelope("PN");
+    const body = envelope("PN");
     expect(acceptsInboundWebhook(CHANNEL_PROVIDER_DATAFY)).toBe(false);
-    expect(verifyInboundWebhookSignature(CHANNEL_PROVIDER_DATAFY, corpo, assinado(corpo), SEGREDO)).toBe(false);
-    const r = await handleInboundWebhook({} as never, { session: sessao, rawBody: corpo, headers: assinado(corpo), secret: SEGREDO });
+    expect(verifyInboundWebhookSignature(CHANNEL_PROVIDER_DATAFY, body, assinado(body), SECRET)).toBe(false);
+    const r = await handleInboundWebhook({} as never, { session: session, rawBody: body, headers: assinado(body), secret: SECRET });
     expect(r.ok).toBe(false);
     expect(ingestMetaInbound).not.toHaveBeenCalled();
   });
 
-  it("ligado mas SEM o segredo do painel: recusa tudo (fail-closed)", async () => {
+  it("connected but WITHOUT the panel secret: refuses everything (fail-closed)", async () => {
     process.env.DATAFY_ENABLED = "true";
-    const corpo = envelope("PN");
-    const provisorio = "b".repeat(64);
+    const body = envelope("PN");
+    const provisional = "b".repeat(64);
     const r = await handleInboundWebhook({} as never, {
-      session: sessao,
-      rawBody: corpo,
-      headers: assinado(corpo, provisorio),
-      secret: provisorio,
+      session: session,
+      rawBody: body,
+      headers: assinado(body, provisional),
+      secret: provisional,
     });
     expect(r).toMatchObject({ ok: false, code: "unauthorized" });
     expect(ingestMetaInbound).not.toHaveBeenCalled();
   });
 
-  it("ligado e assinado: ingere na sessão do TOKEN, com a organização dela", async () => {
+  it("connected and signed: join the TOKEN session, with its organization", async () => {
     process.env.DATAFY_ENABLED = "true";
-    const corpo = envelope("PN");
-    expect(verifyInboundWebhookSignature(CHANNEL_PROVIDER_DATAFY, corpo, assinado(corpo), SEGREDO)).toBe(true);
-    const r = await handleInboundWebhook({} as never, { session: sessao, rawBody: corpo, headers: assinado(corpo), secret: SEGREDO });
+    const body = envelope("PN");
+    expect(verifyInboundWebhookSignature(CHANNEL_PROVIDER_DATAFY, body, assinado(body), SECRET)).toBe(true);
+    const r = await handleInboundWebhook({} as never, { session: session, rawBody: body, headers: assinado(body), secret: SECRET });
     expect(r).toMatchObject({ ok: true, body: { outcomes: ["ingested"] } });
     expect(ingestMetaInbound).toHaveBeenCalledWith(
       {},
@@ -113,51 +113,51 @@ describe("a entrada do canal", () => {
     );
   });
 
-  it("evento de OUTRO número ou de outra conta não entra na sessão, mesmo bem assinado", async () => {
+  it("event from ANOTHER number or another account does not enter the session, even if it is well signed", async () => {
     process.env.DATAFY_ENABLED = "true";
-    for (const corpo of [envelope("OUTRO"), envelope("PN", "OUTRA_WABA")]) {
-      const r = await handleInboundWebhook({} as never, { session: sessao, rawBody: corpo, headers: assinado(corpo), secret: SEGREDO });
+    for (const body of [envelope("OUTRO"), envelope("PN", "OUTRA_WABA")]) {
+      const r = await handleInboundWebhook({} as never, { session: session, rawBody: body, headers: assinado(body), secret: SECRET });
       expect(r.ok).toBe(true);
     }
     expect(ingestMetaInbound).not.toHaveBeenCalled();
   });
 });
 
-describe("a revisão do modelo volta pelo webhook", () => {
-  it("atualiza o espelho DESTA conexão E abre o aviso na Central (#3635, fatia 3)", async () => {
+describe("model review returns via webhook", () => {
+  it("updates the mirror of THIS connection AND opens the notice in Central (#3635, slice 3)", async () => {
     process.env.DATAFY_ENABLED = "true";
-    const filtros: [string, unknown][] = [];
+    const filters: [string, unknown][] = [];
     const patches: Record<string, unknown>[] = [];
-    const avisos: Record<string, unknown>[] = [];
+    const notices: Record<string, unknown>[] = [];
     const admin = {
-      from: (tabela: string) => {
+      from: (table: string) => {
         const q: Record<string, unknown> = {};
         Object.assign(q, {
           update: (p: Record<string, unknown>) => {
-            if (tabela === "meta_templates") patches.push(p);
+            if (table === "meta_templates") patches.push(p);
             return q;
           },
           select: () => q,
           insert: (p: Record<string, unknown>) => {
-            if (tabela === "agent_inbox_items") avisos.push(p);
+            if (table === "agent_inbox_items") notices.push(p);
             return q;
           },
-          eq: (coluna: string, valor: unknown) => {
-            if (tabela === "meta_templates") filtros.push([coluna, valor]);
+          eq: (column: string, value: unknown) => {
+            if (table === "meta_templates") filters.push([column, value]);
             return q;
           },
           limit: () => q,
-          // O dedup do aviso não acha nada aberto: primeira entrega.
+
           maybeSingle: async () => ({ data: null, error: null }),
-          // O update do espelho devolve a linha que casou (`.select("id")`): é o
-          // que autoriza o aviso. Zero linhas não abriria aviso nenhum.
+
+
           then: (ok: (r: unknown) => unknown) =>
-            ok({ data: tabela === "meta_templates" ? [{ id: "modelo-1" }] : null, error: null }),
+            ok({ data: table === "meta_templates" ? [{ id: "modelo-1" }] : null, error: null }),
         });
         return q;
       },
     };
-    const corpo = JSON.stringify({
+    const body = JSON.stringify({
       object: "whatsapp_business_account",
       entry: [
         {
@@ -171,12 +171,12 @@ describe("a revisão do modelo volta pelo webhook", () => {
         },
       ],
     });
-    const r = await handleInboundWebhook(admin as never, { session: sessao, rawBody: corpo, headers: assinado(corpo), secret: SEGREDO });
-    // `modelo:aviso` e não `modelo`: o espelho foi atualizado E o aviso abriu.
-    // Achatar os dois apagaria a distinção que a fatia 3 existe para criar.
+    const r = await handleInboundWebhook(admin as never, { session: session, rawBody: body, headers: assinado(body), secret: SECRET });
+
+
     expect(r).toMatchObject({ ok: true, body: { outcomes: ["modelo:aviso"] } });
     expect(patches[0]).toMatchObject({ status: "APPROVED" });
-    expect(filtros).toEqual(
+    expect(filters).toEqual(
       expect.arrayContaining([
         ["organization_id", "org-1"],
         ["channel_session_id", "sess-1"],
@@ -184,7 +184,7 @@ describe("a revisão do modelo volta pelo webhook", () => {
         ["language", "pt_BR"],
       ]),
     );
-    expect(avisos[0]).toMatchObject({
+    expect(notices[0]).toMatchObject({
       organization_id: "org-1",
       kind: "channel_template_review_direct",
       ref_kind: "channel_session",

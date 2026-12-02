@@ -12,27 +12,27 @@ import { afirmarDonoDoServidor } from "./utils/precondicao";
 const { url, serviceRole } = credenciaisSupabaseDeTeste();
 const db = createClient(url, serviceRole, { auth: { autoRefreshToken: false, persistSession: false } });
 
-const EVIDENCIA = path.join(process.cwd(), "evidence", "admin-gestao-de-tenants");
-const SUFIXO = Date.now().toString(36);
-const SLUG = `e2e-gestao-${SUFIXO}`;
-const NOME = `Empresa Gestão ${SUFIXO}`;
-const SENHA = `Senha-e2e-${SUFIXO}!`;
-const EMAIL_ERRADO = `digitado-errado-${SUFIXO}@exemplo.test`;
-const EMAIL_CERTO = `corrigido-${SUFIXO}@exemplo.test`;
-const NOME_DA_PESSOA = `Pessoa Gestão ${SUFIXO}`;
+const EVIDENCE = path.join(process.cwd(), "evidence", "admin-gestao-de-tenants");
+const SUFFIX = Date.now().toString(36);
+const SLUG = `e2e-gestao-${SUFFIX}`;
+const NAME = `Empresa Gestão ${SUFFIX}`;
+const PASSWORD = `Senha-e2e-${SUFFIX}!`;
+const EMAIL_WRONG = `digitado-errado-${SUFFIX}@exemplo.test`;
+const EMAIL_RIGHT = `corrigido-${SUFFIX}@exemplo.test`;
+const NAME_OF_PERSON = `Pessoa Gestão ${SUFFIX}`;
 
 let orgId = "";
-let membroId = "";
+let memberId = "";
 
-async function foto(page: Page, nome: string): Promise<void> {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
+async function photo(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`), fullPage: true });
 }
 
-async function entrarComo(page: Page, email: string): Promise<void> {
+async function signInHow(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(SENHA);
+  await page.locator("#password").fill(PASSWORD);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
 }
 
@@ -42,17 +42,17 @@ test.beforeAll(async () => {
   await afirmarDonoDoServidor(lerCreds().users.dono!.email);
 
   const { data: u, error: ue } = await db.auth.admin.createUser({
-    email: EMAIL_ERRADO,
-    password: SENHA,
+    email: EMAIL_WRONG,
+    password: PASSWORD,
     email_confirm: true,
-    user_metadata: { full_name: NOME_DA_PESSOA },
+    user_metadata: { full_name: NAME_OF_PERSON },
   });
   if (ue || !u.user) throw new Error(`createUser: ${ue?.message}`);
-  membroId = u.user.id;
+  memberId = u.user.id;
 
   const { data: org, error: oe } = await db
     .from("organizations")
-    .insert({ slug: SLUG, legal_name: `${NOME} LTDA`, display_name: NOME, onboarded_at: new Date().toISOString() })
+    .insert({ slug: SLUG, legal_name: `${NAME} LTDA`, display_name: NAME, onboarded_at: new Date().toISOString() })
     .select("id")
     .single();
   if (oe || !org) throw new Error(`organizations: ${oe?.message}`);
@@ -60,18 +60,18 @@ test.beforeAll(async () => {
 
   const { error: me } = await db
     .from("user_organizations")
-    .insert({ user_id: membroId, organization_id: orgId, role: "admin", accepted_at: new Date().toISOString() });
+    .insert({ user_id: memberId, organization_id: orgId, role: "admin", accepted_at: new Date().toISOString() });
   if (me) throw new Error(`user_organizations: ${me.message}`);
 });
 
 test.afterAll(async () => {
-  // A exclusão pela tela já deveria ter levado tudo; isto é só a rede de
-  // segurança para quando um passo anterior falhar.
+
+
   if (orgId) await db.from("organizations").delete().eq("id", orgId);
-  if (membroId) await db.auth.admin.deleteUser(membroId).catch(() => undefined);
+  if (memberId) await db.auth.admin.deleteUser(memberId).catch(() => undefined);
 });
 
-test("corrigir o e-mail, ver o aviso na Central, editar, recusar a exclusão por cobrança e excluir — pela tela", async ({ browser }) => {
+test("correct the email, see the notice in the Center, edit, refuse deletion due to charges and delete — via the screen", async ({ browser }) => {
   test.setTimeout(300_000);
 
   const ctxAdmin = await browser.newContext();
@@ -79,55 +79,55 @@ test("corrigir o e-mail, ver o aviso na Central, editar, recusar a exclusão por
   const admin = await ctxAdmin.newPage();
   await loginComoDono(admin, lerCreds());
 
-  // ── 0. O tenant ativo, visto pelo admin ─────────────────────────────────
+
   await admin.goto(`/admin/tenants/${orgId}`);
-  await expect(admin.getByRole("heading", { level: 1, name: NOME })).toBeVisible();
-  await expect(admin.getByTestId("membro-email")).toHaveText(EMAIL_ERRADO);
-  // Excluir não existe para tenant ativo — só a instrução.
+  await expect(admin.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  await expect(admin.getByTestId("membro-email")).toHaveText(EMAIL_WRONG);
+
   await expect(admin.getByRole("button", { name: "Delete tenant" })).toHaveCount(0);
   await expect(admin.getByText("To delete a tenant, suspend it first.")).toBeVisible();
-  await foto(admin, "01-ativo");
+  await photo(admin, "01-ativo");
 
-  // ── 1. Corrigir o e-mail de acesso ──────────────────────────────────────
+
   await admin.getByRole("button", { name: "Change email" }).click();
-  await admin.locator("#novo-email").fill(EMAIL_CERTO);
+  await admin.locator("#novo-email").fill(EMAIL_RIGHT);
   await admin.getByRole("button", { name: "Save email" }).click();
-  await expect(admin.getByTestId("membro-email")).toHaveText(EMAIL_CERTO);
-  await foto(admin, "02-email-corrigido");
+  await expect(admin.getByTestId("membro-email")).toHaveText(EMAIL_RIGHT);
+  await photo(admin, "02-email-corrigido");
 
-  // O endereço novo entra; o antigo não entra mais.
-  const ctxNovo = await browser.newContext();
-  ctxNovo.on("page", esperarARevelacaoNasCargas);
-  const novo = await ctxNovo.newPage();
-  await entrarComo(novo, EMAIL_CERTO);
-  await novo.waitForURL(/\/app/, { timeout: 45_000 });
-  const ctxAntigo = await browser.newContext();
-  ctxAntigo.on("page", esperarARevelacaoNasCargas);
-  const antigo = await ctxAntigo.newPage();
-  await entrarComo(antigo, EMAIL_ERRADO);
-  await expect(antigo).toHaveURL(/\/login/);
-  await ctxAntigo.close();
 
-  // ── 2. A Central da empresa avisa — com o nome, sem endereço ────────────
-  await novo.goto("/app/ai/inbox");
-  const aviso = novo.getByTestId("inbox-item").filter({ hasText: "foi trocado pelo administrador da plataforma" });
-  await expect(aviso).toHaveCount(1, { timeout: 15_000 });
-  await expect(aviso).toContainText(NOME_DA_PESSOA);
-  expect(await aviso.innerText()).not.toContain("@");
-  await expect(aviso.getByRole("link", { name: "Open the team" })).toHaveAttribute("href", "/app/team");
-  await foto(novo, "03-central-avisa");
+  const ctxNew = await browser.newContext();
+  ctxNew.on("page", esperarARevelacaoNasCargas);
+  const newValue = await ctxNew.newPage();
+  await signInHow(newValue, EMAIL_RIGHT);
+  await newValue.waitForURL(/\/app/, { timeout: 45_000 });
+  const ctxOld = await browser.newContext();
+  ctxOld.on("page", esperarARevelacaoNasCargas);
+  const old = await ctxOld.newPage();
+  await signInHow(old, EMAIL_WRONG);
+  await expect(old).toHaveURL(/\/login/);
+  await ctxOld.close();
 
-  // ── 3. Editar dados cadastrais ──────────────────────────────────────────
-  const nomeNovo = `${NOME} Renomeada`;
+
+  await newValue.goto("/app/ai/inbox");
+  const notice = newValue.getByTestId("inbox-item").filter({ hasText: "foi trocado pelo administrador da plataforma" });
+  await expect(notice).toHaveCount(1, { timeout: 15_000 });
+  await expect(notice).toContainText(NAME_OF_PERSON);
+  expect(await notice.innerText()).not.toContain("@");
+  await expect(notice.getByRole("link", { name: "Open the team" })).toHaveAttribute("href", "/app/team");
+  await photo(newValue, "03-central-avisa");
+
+
+  const nameNew = `${NAME} Renomeada`;
   await admin.getByRole("button", { name: "Edit details" }).click();
-  await admin.locator("#display_name").fill(nomeNovo);
+  await admin.locator("#display_name").fill(nameNew);
   await admin.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(admin.getByRole("heading", { level: 1, name: nomeNovo })).toBeVisible({ timeout: 15_000 });
-  const { data: gravada } = await db.from("organizations").select("display_name").eq("id", orgId).single();
-  expect(gravada?.display_name).toBe(nomeNovo);
-  await foto(admin, "04-dados-editados");
+  await expect(admin.getByRole("heading", { level: 1, name: nameNew })).toBeVisible({ timeout: 15_000 });
+  const { data: recorded } = await db.from("organizations").select("display_name").eq("id", orgId).single();
+  expect(recorded?.display_name).toBe(nameNew);
+  await photo(admin, "04-dados-editados");
 
-  const porCobranca = await db
+  const byBilling = await db
     .from("organizations")
     .update({
       status: "suspended",
@@ -136,25 +136,25 @@ test("corrigir o e-mail, ver o aviso na Central, editar, recusar a exclusão por
       suspended_reason: "Cobrança em aberto — teste e2e",
     })
     .eq("id", orgId);
-  if (porCobranca.error) throw porCobranca.error;
+  if (byBilling.error) throw byBilling.error;
   await admin.reload();
-  // A main esconde "Reativar tenant" na suspensão por cobrança (a saída é o card
-  // Cobrança); o sinal de que a tela recarregou é o tipo da suspensão.
+
+
   await expect(admin.getByTestId("tipo-da-suspensao")).toHaveText("Suspended for non-payment", { timeout: 15_000 });
   await expect(admin.getByRole("button", { name: "Reactivate tenant" })).toHaveCount(0);
   await expect(admin.getByRole("button", { name: "Delete tenant" })).toHaveCount(0);
   await expect(
     admin.getByText("Suspended for non-payment: it can't be deleted while there's a pending charge."),
   ).toBeVisible();
-  const recusa = await admin.request.post(`/api/v1/admin/tenants/${orgId}/delete`, {
+  const refusal = await admin.request.post(`/api/v1/admin/tenants/${orgId}/delete`, {
     data: { confirmacao: SLUG, motivo: "Tentativa de excluir com cobrança pendente" },
   });
-  expect(recusa.status()).toBe(409);
-  expect(((await recusa.json()) as { error: { code: string } }).error.code).toBe("exclusao_com_cobranca_pendente");
+  expect(refusal.status()).toBe(409);
+  expect(((await refusal.json()) as { error: { code: string } }).error.code).toBe("exclusao_com_cobranca_pendente");
   expect((await db.from("organizations").select("id").eq("id", orgId)).data ?? []).toHaveLength(1);
-  await foto(admin, "05-cobranca-nao-exclui");
+  await photo(admin, "05-cobranca-nao-exclui");
 
-  // ── 5. Suspensa ADMINISTRATIVA pela tela, e excluída ────────────────────
+
   const devolta = await db
     .from("organizations")
     .update({ status: "active", suspended_kind: null, suspended_at: null, suspended_reason: null })
@@ -166,29 +166,29 @@ test("corrigir o e-mail, ver o aviso na Central, editar, recusar a exclusão por
   await admin.getByRole("button", { name: "Confirm suspension" }).click();
   await expect(admin.getByRole("dialog")).toHaveCount(0);
   await admin.getByRole("button", { name: "Delete tenant" }).click();
-  const excluir = admin.getByRole("button", { name: "Delete permanently" });
+  const deleteValue = admin.getByRole("button", { name: "Delete permanently" });
   await expect(admin.getByText("Esta ação é irreversível.", { exact: false })).toBeVisible();
   await admin.locator("#delete-reason").fill("Contrato encerrado a pedido do cliente");
   await admin.locator("#delete-confirm").fill("slug-errado");
-  await expect(excluir).toBeDisabled();
+  await expect(deleteValue).toBeDisabled();
   await admin.locator("#delete-confirm").fill(SLUG);
-  await foto(admin, "06-confirmacao-da-exclusao");
-  await expect(excluir).toBeEnabled();
-  await excluir.click();
+  await photo(admin, "06-confirmacao-da-exclusao");
+  await expect(deleteValue).toBeEnabled();
+  await deleteValue.click();
   await admin.waitForURL(/\/admin\/tenants$/, { timeout: 60_000 });
-  await foto(admin, "07-lista-depois");
+  await photo(admin, "07-lista-depois");
 
-  const { data: sobra } = await db.from("organizations").select("id").eq("id", orgId);
-  expect(sobra ?? []).toHaveLength(0);
+  const { data: surplus } = await db.from("organizations").select("id").eq("id", orgId);
+  expect(surplus ?? []).toHaveLength(0);
   const { data: lapide } = await db
     .from("api_audit_log")
     .select("action")
     .eq("resource_id", orgId)
     .eq("action", "organization.deleted");
   expect(lapide ?? []).toHaveLength(1);
-  // O login pertencia só a este tenant: foi removido junto.
-  const { data: login } = await db.auth.admin.getUserById(membroId);
+
+  const { data: login } = await db.auth.admin.getUserById(memberId);
   expect(login?.user ?? null).toBeNull();
 
-  await Promise.all([ctxAdmin.close(), ctxNovo.close()]);
+  await Promise.all([ctxAdmin.close(), ctxNew.close()]);
 });

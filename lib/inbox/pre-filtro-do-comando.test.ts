@@ -12,60 +12,60 @@ import {
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 import { listConversationsQuerySchema } from "@/lib/schemas";
 
-class ConsultaFalsa {
+class QueryFake {
   readonly pedidos: string[] = [];
 
-  is(coluna: string, valor: null): this {
-    this.pedidos.push(`is(${coluna},${valor})`);
+  is(column: string, value: null): this {
+    this.pedidos.push(`is(${column},${value})`);
     return this;
   }
 
-  not(coluna: string, operador: "in", valor: string): this {
-    this.pedidos.push(`not(${coluna},${operador},${valor})`);
+  not(column: string, operator: "in", value: string): this {
+    this.pedidos.push(`not(${column},${operator},${value})`);
     return this;
   }
 
-  in(coluna: string, valores: readonly string[]): this {
-    this.pedidos.push(`in(${coluna},${valores.join("|")})`);
+  in(column: string, values: readonly string[]): this {
+    this.pedidos.push(`in(${column},${values.join("|")})`);
     return this;
   }
 
-  eq(coluna: string, valor: string): this {
-    this.pedidos.push(`eq(${coluna},${valor})`);
+  eq(column: string, value: string): this {
+    this.pedidos.push(`eq(${column},${value})`);
     return this;
   }
 }
 
-/** O `WHERE` que o pré-filtro acrescenta, do jeito que o PostgREST o recebe. */
-const SEM_DONO = "is(assigned_to_user_id,null)";
-const NAO_ENCERRADAS = "not(status,in,(closed,archived,resolved))";
 
-function fonte(caminho: string): string {
-  return readFileSync(join(__dirname, "..", "..", caminho), "utf8");
+const WITHOUT_OWNER = "is(assigned_to_user_id,null)";
+const NOT_CLOSED = "not(status,in,(closed,archived,resolved))";
+
+function source(path: string): string {
+  return readFileSync(join(__dirname, "..", "..", path), "utf8");
 }
 
-const TRES_PONTOS = [
+const ELLIPSIS = [
   {
     arquivo: "app/api/v1/conversations/_handler.ts",
-    // A lista: o pré-filtro entra na MESMA consulta, depois do `.in`, e recebe o
-    // comando pedido — `q.comando` já é lista de valores válidos do schema.
+
+
     pedido: /comPreFiltroDoComando\(\s*query\.in\("comando_da_conversa", q\.comando\),\s*q\.comando,?\s*\)/,
   },
   {
     arquivo: "app/api/v1/conversations/counts/route.ts",
-    // Contagem da Fila: o conjunto organizacional vem de `comandosDaFila` (o mesmo
-    // que o `.in`), e é ele quem decide se o pré-filtro vale.
+
+
     pedido: /comPreFiltroDoComando\(\s*countExact\(\)\.in\("comando_da_conversa", comandosFila\),\s*comandosFila,?\s*\)/,
   },
   {
     arquivo: "app/api/v1/conversations/counts/route.ts",
-    // Contagem do Automático: um comando só, sempre dentro do conjunto.
+
     pedido: /comPreFiltroDoComando\(\s*countExact\(\)\.eq\("comando_da_conversa", "automatico"\),\s*"automatico",?\s*\)/,
   },
 ] as const;
 
-describe("o pré-filtro do comando", () => {
-  it("a lista de status é a MESMA de fn_comando_da_conversa — com `resolved`", () => {
+describe("command prefilter", () => {
+  it("status list MATCHES fn_comando_da_conversa, including `resolved`", () => {
     expect(preFiltroDoComando(["aguardando"])?.statusEncerrados).toEqual([
       "closed",
       "archived",
@@ -80,26 +80,26 @@ describe("o pré-filtro do comando", () => {
     [["aguardando", "ninguem"]],
     [["aguardando", "ninguem", "automatico"]],
   ])(
-    "(a/b) comando %j pede dono nulo e os três status encerrados",
-    (comando) => {
-      const consulta = new ConsultaFalsa();
-      const devolvida = comPreFiltroDoComando(consulta, comando);
+    "(a/b) command %j requests null owner and all three closed statuses",
+    (command) => {
+      const query = new QueryFake();
+      const returned = comPreFiltroDoComando(query, command);
 
-      expect(devolvida).toBe(consulta); // o filtro entra NA MESMA consulta
-      expect(consulta.pedidos).toEqual([SEM_DONO, NAO_ENCERRADAS]);
+      expect(returned).toBe(query);
+      expect(query.pedidos).toEqual([WITHOUT_OWNER, NOT_CLOSED]);
     },
   );
 
-  it("(a/b) os três pontos do código pedem o pré-filtro, com o comando certo", () => {
-    for (const ponto of TRES_PONTOS) {
-      expect(fonte(ponto.arquivo), `${ponto.arquivo}: pré-filtro ausente`).toMatch(ponto.pedido);
+  it("(a/b) all three code locations request prefilter with the correct command", () => {
+    for (const point of ELLIPSIS) {
+      expect(source(point.arquivo), `${point.arquivo}: pré-filtro ausente`).toMatch(point.pedido);
     }
-    // Duas contagens, dois pedidos: se um deles sumir, o `toMatch` acima já cai —
-    // esta linha só garante que são DOIS pedidos no arquivo das contagens.
-    const ocorrencias = fonte("app/api/v1/conversations/counts/route.ts").match(
+
+
+    const occurrences = source("app/api/v1/conversations/counts/route.ts").match(
       /comPreFiltroDoComando\(/g,
     );
-    expect(ocorrencias).toHaveLength(2);
+    expect(occurrences).toHaveLength(2);
   });
 
   it.each([
@@ -108,42 +108,42 @@ describe("o pré-filtro do comando", () => {
     ["fora do conjunto: humano", ["humano"]],
     ["fora do conjunto: encerrada", ["encerrada"]],
     ["mistura: um dentro, um fora", ["aguardando", "humano"]],
-  ])("(c) comando %s NÃO ganha filtro nenhum", (_nome, comando) => {
-    const consulta = new ConsultaFalsa();
-    const devolvida = comPreFiltroDoComando(consulta, comando);
+  ])("(c) command %s receives NO filter", (_name, command) => {
+    const query = new QueryFake();
+    const returned = comPreFiltroDoComando(query, command);
 
-    expect(devolvida).toBe(consulta);
-    expect(consulta.pedidos).toEqual([]);
-    expect(preFiltroDoComando(comando)).toBeNull();
+    expect(returned).toBe(query);
+    expect(query.pedidos).toEqual([]);
+    expect(preFiltroDoComando(command)).toBeNull();
   });
 
-  it("(a) o pré-filtro não substitui a função: ela continua no WHERE", () => {
-    // Um `comando_da_conversa.in.(...)` acompanhado do pré-filtro — a função
-    // segue decidindo, o pré-filtro só reduz o que ela avalia.
-    const consulta = comPreFiltroDoComando(
-      new ConsultaFalsa().in("comando_da_conversa", ["aguardando"]),
+  it("(a) prefilter does not replace the function: it remains in WHERE", () => {
+
+
+    const query = comPreFiltroDoComando(
+      new QueryFake().in("comando_da_conversa", ["aguardando"]),
       ["aguardando"],
     );
 
-    expect(consulta.pedidos).toEqual([
+    expect(query.pedidos).toEqual([
       "in(comando_da_conversa,aguardando)",
-      SEM_DONO,
-      NAO_ENCERRADAS,
+      WITHOUT_OWNER,
+      NOT_CLOSED,
     ]);
   });
 });
 
-async function chamadasDaLista(comando: "aguardando" | "automatico" | "humano") {
-  const chamadas: Array<{ metodo: string; args: unknown[] }> = [];
+async function callsOfList(command: "aguardando" | "automatico" | "humano") {
+  const calls: Array<{ metodo: string; args: unknown[] }> = [];
   const client = {
-    from: (tabela: string) => {
+    from: (table: string) => {
       const proxy: Record<string, unknown> = new Proxy(
         {},
         {
-          get(_alvo, prop) {
+          get(_target, prop) {
             if (prop === "then") return (ok: (v: unknown) => unknown) => ok({ data: [], error: null });
             return (...args: unknown[]) => {
-              if (tabela === "conversations") chamadas.push({ metodo: String(prop), args });
+              if (table === "conversations") calls.push({ metodo: String(prop), args });
               return proxy;
             };
           },
@@ -160,45 +160,45 @@ async function chamadasDaLista(comando: "aguardando" | "automatico" | "humano") 
   await listConversationsHandler(
     client as never,
     ctx as never,
-    listConversationsQuerySchema.parse({ comando }),
+    listConversationsQuerySchema.parse({ comando: command }),
   );
-  return chamadas;
+  return calls;
 }
 
-describe("(a/b) a lista pede o pré-filtro — e só com o comando certo", () => {
+describe("(a/b) list requests prefilter only for the correct command", () => {
   it.each(["aguardando", "automatico"] as const)(
-    "comando=%s acrescenta os dois predicados à consulta da lista",
-    async (comando) => {
-      const chamadas = await chamadasDaLista(comando);
+    "command=%s adds both predicates to the list query",
+    async (command) => {
+      const calls = await callsOfList(command);
 
-      expect(chamadas).toContainEqual({ metodo: "in", args: ["comando_da_conversa", [comando]] });
-      expect(chamadas).toContainEqual({ metodo: "is", args: ["assigned_to_user_id", null] });
-      expect(chamadas).toContainEqual({
+      expect(calls).toContainEqual({ metodo: "in", args: ["comando_da_conversa", [command]] });
+      expect(calls).toContainEqual({ metodo: "is", args: ["assigned_to_user_id", null] });
+      expect(calls).toContainEqual({
         metodo: "not",
         args: ["status", "in", "(closed,archived,resolved)"],
       });
     },
   );
 
-  it("(c) comando=humano pede a consulta de hoje, sem nenhum predicado a mais", async () => {
-    const chamadas = await chamadasDaLista("humano");
+  it("(c) command=humano requests today's query without extra predicates", async () => {
+    const calls = await callsOfList("humano");
 
-    expect(chamadas).toContainEqual({ metodo: "in", args: ["comando_da_conversa", ["humano"]] });
-    expect(chamadas.filter((c) => c.args[0] === "assigned_to_user_id")).toEqual([]);
-    expect(chamadas.filter((c) => c.metodo === "not" && c.args[0] === "status")).toEqual([]);
+    expect(calls).toContainEqual({ metodo: "in", args: ["comando_da_conversa", ["humano"]] });
+    expect(calls.filter((c) => c.args[0] === "assigned_to_user_id")).toEqual([]);
+    expect(calls.filter((c) => c.metodo === "not" && c.args[0] === "status")).toEqual([]);
   });
 });
 
-type LinhaDeConversa = FatosDoComando & { id: string };
+type ConversationRow = FatosDoComando & { id: string };
 
-const AGORA = new Date("2026-11-06T12:00:00.000Z");
+const NOW = new Date("2026-11-06T12:00:00.000Z");
 
-const BASE: LinhaDeConversa[] = [
-  // o histórico fechado: é ele que a função avaliava à toa
+const BASE: ConversationRow[] = [
+
   { id: "fechada-sem-dono", status: "closed", assigned_to_user_id: null },
   { id: "arquivada-sem-dono", status: "archived", assigned_to_user_id: null },
   { id: "resolvida-sem-dono", status: "resolved", assigned_to_user_id: null },
-  // ... e as que TÊM resultado, mais as iscas de cada ramo da função
+
   { id: "fechada-com-dono", status: "closed", assigned_to_user_id: "u-ana" },
   { id: "aberta-com-dono", status: "open", assigned_to_user_id: "u-ana" },
   { id: "aberta-com-trava", status: "open", assigned_to_user_id: null, force_human: true },
@@ -212,57 +212,57 @@ const BASE: LinhaDeConversa[] = [
   { id: "grupo-sem-dono", status: "open", assigned_to_user_id: null, is_group: true },
 ];
 
-/** O pré-filtro no `WHERE`, linha a linha — o que o banco faria antes da função. */
-function passaNoPreFiltro(linha: LinhaDeConversa, comando: readonly string[]): boolean {
-  const pre = preFiltroDoComando(comando);
-  if (!pre) return true; // sem pré-filtro, tudo chega à função
-  if (linha.assigned_to_user_id !== null) return false;
-  return !pre.statusEncerrados.includes(linha.status);
+
+function passesInPreFilter(row: ConversationRow, command: readonly string[]): boolean {
+  const pre = preFiltroDoComando(command);
+  if (!pre) return true;
+  if (row.assigned_to_user_id !== null) return false;
+  return !pre.statusEncerrados.includes(row.status);
 }
 
-function quemManda(linha: LinhaDeConversa): string {
-  return comandoDaConversa(linha, AGORA).comando.quem;
+function controller(row: ConversationRow): string {
+  return comandoDaConversa(row, NOW).comando.quem;
 }
 
-/** O resultado da consulta: o conjunto pedido, com ou sem pré-filtro antes. */
-function comPreFiltro(comando: readonly string[]): string[] {
+
+function withPreFilter(command: readonly string[]): string[] {
   return BASE.filter(
-    (l) => passaNoPreFiltro(l, comando) && comando.includes(quemManda(l)),
+    (l) => passesInPreFilter(l, command) && command.includes(controller(l)),
   ).map((l) => l.id);
 }
 
-function semPreFiltro(comando: readonly string[]): string[] {
-  return BASE.filter((l) => comando.includes(quemManda(l))).map((l) => l.id);
+function withoutPreFilter(command: readonly string[]): string[] {
+  return BASE.filter((l) => command.includes(controller(l))).map((l) => l.id);
 }
 
-describe("(d) pré-filtro + função == só a função", () => {
+describe("(d) prefilter + function == function alone", () => {
   it.each([[["aguardando"]], [["automatico"]], [["aguardando", "automatico"]]])(
-    "(d) o conjunto é o mesmo para %j",
-    (comando) => {
-      // A base tem resultado de verdade: sem isto, dois conjuntos vazios
-      // "concordariam" e a prova não valeria nada.
-      expect(semPreFiltro(comando).length).toBeGreaterThan(0);
-      expect(comPreFiltro(comando)).toEqual(semPreFiltro(comando));
+    "(d) same set for %j",
+    (command) => {
+
+
+      expect(withoutPreFilter(command).length).toBeGreaterThan(0);
+      expect(withPreFilter(command)).toEqual(withoutPreFilter(command));
     },
   );
 
-  it("a Fila continua com a conversa travada, a silenciada e o grupo", () => {
-    expect(semPreFiltro(["aguardando"]).sort()).toEqual([
+  it("Queue retains locked, silenced and group conversations", () => {
+    expect(withoutPreFilter(["aguardando"]).sort()).toEqual([
       "aberta-com-trava",
       "aberta-silenciada",
       "grupo-sem-dono",
     ]);
-    expect(comPreFiltro(["aguardando"]).sort()).toEqual([
+    expect(withPreFilter(["aguardando"]).sort()).toEqual([
       "aberta-com-trava",
       "aberta-silenciada",
       "grupo-sem-dono",
     ]);
   });
 
-  it("o pré-filtro RECUSA exatamente dono-nulo-e-aberto que sobra", () => {
-    const recusadas = BASE.filter((l) => !passaNoPreFiltro(l, ["aguardando"])).map((l) => l.id);
+  it("prefilter REJECTS exactly the remaining null-owner-and-open set", () => {
+    const rejected = BASE.filter((l) => !passesInPreFilter(l, ["aguardando"])).map((l) => l.id);
 
-    expect(recusadas.sort()).toEqual([
+    expect(rejected.sort()).toEqual([
       "aberta-com-dono",
       "arquivada-sem-dono",
       "fechada-com-dono",
@@ -272,18 +272,18 @@ describe("(d) pré-filtro + função == só a função", () => {
   });
 });
 
-describe("(e) as contagens dão os mesmos números", () => {
+describe("(e) counts produce identical numbers", () => {
   it.each([[["aguardando"]], [["automatico"]], [["aguardando", "automatico"]]])(
-    "(e) contagem de %j com e sem pré-filtro",
-    (comando) => {
-      expect(comPreFiltro(comando).length).toBe(semPreFiltro(comando).length);
-      expect(comPreFiltro(comando).length).toBeGreaterThan(0);
+    "(e) count of %j with and without prefilter",
+    (command) => {
+      expect(withPreFilter(command).length).toBe(withoutPreFilter(command).length);
+      expect(withPreFilter(command).length).toBeGreaterThan(0);
     },
   );
 
-  it("Fila 3 e Automático 1 nesta base", () => {
-    expect(comPreFiltro(["aguardando"])).toHaveLength(3);
-    expect(comPreFiltro(["automatico"])).toHaveLength(1);
-    expect(comPreFiltro(["automatico"])).toEqual(["aberta-sem-trava"]);
+  it("Queue 3 and Automatic 1 in this dataset", () => {
+    expect(withPreFilter(["aguardando"])).toHaveLength(3);
+    expect(withPreFilter(["automatico"])).toHaveLength(1);
+    expect(withPreFilter(["automatico"])).toEqual(["aberta-sem-trava"]);
   });
 });

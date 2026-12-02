@@ -2,16 +2,16 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { conversas, abrir } = vi.hoisted(() => ({ conversas: { valor: [] as unknown }, abrir: vi.fn() }));
+const { conversas: conversations, abrir: open } = vi.hoisted(() => ({ conversas: { valor: [] as unknown }, abrir: vi.fn() }));
 
-const membros = [{ user_id: "ana-lima-0001", role: "agent", full_name: "Ana Lima" }];
+const members = [{ user_id: "ana-lima-0001", role: "agent", full_name: "Ana Lima" }];
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "eu-mesmo-0000" } }),
   usePaisDaOrgAtiva: () => null,
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
-  useAssignableMembers: () => ({ data: membros, isLoading: false }),
+  useAssignableMembers: () => ({ data: members, isLoading: false }),
 }));
 vi.mock("@/hooks/inbox/useTransferConversation", () => ({
   useTransferConversation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -23,13 +23,13 @@ vi.mock("@/hooks/inbox/usePreviaDaTransferencia", () => ({
   usePreviaDaTransferencia: () => ({ data: { numero: null, negocio: null }, isSuccess: true }),
 }));
 vi.mock("@/hooks/inbox/useConversasDoContato", () => ({
-  useConversasDoContato: () => ({ data: conversas.valor, isSuccess: true }),
+  useConversasDoContato: () => ({ data: conversations.valor, isSuccess: true }),
 }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
   channelLabel: () => "canal",
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
@@ -38,7 +38,7 @@ window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
 import { ReassignDialog } from "@/components/inbox/ReassignDialog";
 
-function abrirDialogo() {
+function openDialog() {
   const qc = new QueryClient();
   render(
     <QueryClientProvider client={qc}>
@@ -50,14 +50,14 @@ function abrirDialogo() {
           contactId: "contato-1",
           contactPhone: "+5511900000001",
           channelSessionId: "sessao-x",
-          onAbrirConversa: abrir,
+          onAbrirConversa: open,
         }}
       />
     </QueryClientProvider>,
   );
 }
 
-const CONVERSAS = [
+const CONVERSATIONS = [
   {
     id: "conv-atual",
     channel_session_id: "sessao-x",
@@ -77,33 +77,33 @@ const CONVERSAS = [
 ];
 
 beforeEach(() => {
-  conversas.valor = CONVERSAS;
-  abrir.mockClear();
+  conversations.valor = CONVERSATIONS;
+  open.mockClear();
 });
 
-describe("#4312 — a lista das conversas do contato no diálogo de Transferir", () => {
-  it("⭐ lista a outra conversa COM O NÚMERO dela, e não a que está aberta", async () => {
-    abrirDialogo();
+describe("#4312 — the list of the contact's conversations in the Transfer dialog", () => {
+  it("⭐ lists the other conversation WITH its NUMBER, not the one that is open", async () => {
+    openDialog();
 
-    const bloco = await screen.findByTestId("conversas-do-contato");
-    expect(within(bloco).getByText("+5511900000002")).toBeInTheDocument();
-    // A conversa atual já está na tela atrás do diálogo: repetir aqui seria ruído.
-    expect(within(bloco).queryByText("+5511900000001")).toBeNull();
+    const block = await screen.findByTestId("conversas-do-contato");
+    expect(within(block).getByText("+5511900000002")).toBeInTheDocument();
+
+    expect(within(block).queryByText("+5511900000001")).toBeNull();
   });
 
-  it("'Abrir' leva para a conversa do outro número", async () => {
-    abrirDialogo();
+  it("'Open' takes you to the other number's conversation", async () => {
+    openDialog();
 
     const item = await screen.findByTestId("conversa-do-contato-conv-outra");
-    const botao = within(item).getByRole("button", { name: /Open/ });
-    fireEvent.click(botao);
+    const button = within(item).getByRole("button", { name: /Open/ });
+    fireEvent.click(button);
 
-    expect(abrir).toHaveBeenCalledWith("conv-outra");
+    expect(open).toHaveBeenCalledWith("conv-outra");
   });
 
-  it("CONTROLE: sem outra conversa, o diálogo diz isso em vez de mostrar lista vazia", async () => {
-    conversas.valor = [CONVERSAS[0]];
-    abrirDialogo();
+  it("CONTROL: without further conversation, the dialog says this instead of showing empty list", async () => {
+    conversations.valor = [CONVERSATIONS[0]];
+    openDialog();
 
     expect(await screen.findByTestId("conversas-do-contato-vazio")).toHaveTextContent(
       "This contact has no other conversation.",

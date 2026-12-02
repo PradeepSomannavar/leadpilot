@@ -12,14 +12,14 @@ import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
 export function PairingOptions({
   sessionId,
   qr,
-  telefoneExemplo,
+  telefoneExemplo: phoneExample,
 }: {
   sessionId: string;
   qr: ReactNode;
   telefoneExemplo?: string;
 }) {
   const t = useT();
-  const exemploDoPais = useTelefoneExemplo();
+  const exampleOfCountry = useTelefoneExemplo();
   const id = useId();
   const [mode, setMode] = useState<"qr" | "code">("qr");
   const [phone, setPhone] = useState("");
@@ -110,7 +110,7 @@ export function PairingOptions({
             id={id}
             type="tel"
             autoComplete="tel"
-            placeholder={telefoneExemplo ?? exemploDoPais}
+            placeholder={phoneExample ?? exampleOfCountry}
             required
             maxLength={32}
             value={phone}

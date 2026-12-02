@@ -1,225 +1,225 @@
-# Spec 25 — Receitas prontas do banco externo: do WhatsApp ao funil (fase 2)
+# Spec 25 — External bank ready recipes: from WhatsApp to the pipeline (phase 2)
 
-Status: **PROPOSTA**. Base CONFIRMADA na Spec 20, na Spec 23 e no código citado;
-o resto é decisão proposta, não comportamento existente.
+Status: **PROPOSAL**. CONFIRMED base on Spec 20, Spec 23 and the code mentioned;
+the rest is proposed decision, not existing behavior.
 
-As referências ao código citam o símbolo; quando trazem linha, ela foi conferida
-na main `330ead5ca` (16/10/2026) e pode andar com qualquer merge — procure pelo
-símbolo. A convenção de origem `external` para pedidos (`external`, id
-`<plataforma>:<id>`) é a da seção 1.79.0 do `CHANGELOG.md`.
+References to the code cite the symbol; when they bring line, it has been checked
+in main `330ead5ca` (16/10/2026) and you can use any merge — look for
+symbol. The `external` origin convention for orders (`external`, id
+`<plataforma>:<id>`) is that of section 1.79.0 of `CHANGELOG.md`.
 
-Pré-requisito: Spec 23 (dialeto MySQL + fontes liberadas) aceita e mergeada.
-Esta spec é a camada de produto em cima do motor — com duas revisões explícitas
-à Spec 23, marcadas em "Revisões à Spec 23" (aceitas pelo mantenedor em 16/10/2026:
-receitas por família no núcleo, dentro do módulo de banco externo, que nasce desligado), não reabertura
-silenciosa.
+Prerequisite: Spec 23 (MySQL dialect + released sources) accepted and merged.
+This spec is the product layer on top of the engine — with two explicit revisions
+to Spec 23, marked in "Revisions to Spec 23" (accepted by the maintainer on 10/16/2026:
+revenues per family in the nucleus, within the external bank module, which is born disconnected), not reopening
+silent.
 
-## Objetivo
+## Objective
 
-Um usuário leigo — dono de imobiliária no WordPress, lojista no WooCommerce,
-lojista de carros num sistema PHP — conecta o banco, escolhe uma receita pronta,
-e o agente passa a responder no WhatsApp com dados ao vivo ("3 apartamentos de
-2 quartos na Asa Norte até 600 mil", um por mensagem, foto com legenda). Quando
-o cliente mostra interesse, o agente joga a conversa para o funil e o
-atendimento começa. É um CRM: leitura que não vira lead é vitrine.
+A lay user — real estate owner at WordPress, store owner at WooCommerce,
+car retailer in a PHP system — connects the bank, chooses a ready-made recipe,
+and the agent starts responding on WhatsApp with live data ("3 apartments of
+2 rooms in Asa Norte up to 600 thousand", one per message, photo with caption). When
+the customer shows interest, the agent moves the conversation into the pipeline and the
+service begins. It's a CRM: reading that doesn't become a lead is window dressing.
 
-O que muda em relação à Spec 23, em uma frase: a VIEW na origem deixa de ser o
-caminho único e vira o modo avançado; o padrão passa a ser a receita pronta
-(JOIN pré-escrito e revisado) + parâmetros preenchidos na tela e na conversa.
+What changes in relation to Spec 23, in one sentence: the VIEW at the origin is no longer the
+single path and turns advanced mode; the default becomes the ready recipe
+(pre-written and revised JOIN) + parameters filled in on screen and in conversation.
 
-## Não medido (medir antes de implementar)
+## Not measured (measure before implementing)
 
-| # | O que não se sabe | Teste que mede |
+| # | What is not known | Test that measures |
 |---|---|---|
-| C1 | O dialeto real de cada família. ACF e JetEngine mudam entre versões: nomes de `meta_key`, formato de relacionamento (ID solto vs. serializado), tabelas próprias de relação. **NÃO MEDIDO**. | Integração contra cópia real de WP+ACF e WP+JetEngine (versões fixadas): roda cada receita e confere linhas, fotos e taxonomias. Receita que não passou aqui não é liberada. |
-| C2 | Quanto custa uma resposta de receita em tokens (linhas × colunas × fotos). **NÃO MEDIDO** — INFERIDO que 3–4 imóveis com foto estouram o contexto se vierem inteiros. | Mede tokens por resposta em cada receita e fixa o teto de itens e de bytes por item a partir do medido. |
-| C3 | O que o envio aceita por imagem via URL (tipo, tamanho, tempo). **MEDIDO em 10/11/2026** no número conectado por QR Code: jpg, png e webp aceitos, do pequeno a 99,7% do teto (ver "C3 medido" na R4). O canal oficial da Meta segue sem medir. | Envio real pelo adapter com as URLs das receitas (jpg/png/webp, até o teto da D7); registra aceito/recusado e o tempo. |
-| C4 | Quantos itens por turno não irritam (2? 3?). O braço "4" está fora: exigiria mudar o knob de envios. **NÃO MEDIDO**. | Prova em par com gente de verdade: 2 e 3 itens; registra qual volume gerou resposta vs. silêncio. O desenho da prova resolve antes o orçamento de envios (I4 da revisão): a prova mede irritação, não o teto. |
-| C5 | Por quanto tempo o rastro da execução guarda o resultado da receita e com que redação. **NÃO MEDIDO**. | Lê `lib/ai/runtime/serialize.ts:53-66` + retenção configurada; o achado vira regra explícita na D8. |
-| C6 | Se URL de foto pode virar SSRF (foto apontando para IP interno). **NÃO MEDIDO**. | Teste com URL de foto para host interno: o envio deve recusar antes do fetch. |
-| C7 | MariaDB. Segue fora, como na Spec 23 D1. | — |
+| C1 | The real dialect of each family. ACF and JetEngine change between versions: `meta_key` names, relationship format (loose ID vs. serialized), own relationship tables. **NOT MEASURED**. | Integration against real copy of WP+ACF and WP+JetEngine (fixed versions): runs each recipe and checks lines, photos and taxonomies. Revenue that was not approved here will not be released. |
+| C2 | How much does a recipe answer cost in tokens (rows × columns × photos). **NOT MEASURED** — INFERRED that 3–4 properties with photos overwhelm the context if they come in one piece. | Measures tokens per response in each recipe and sets the ceiling of items and bytes per item from that measured. |
+| C3 | What submission accepts per image via URL (type, size, time). **MEASURED on 11/10/2026** on the number connected by QR Code: jpg, png and webp accepted, from small to 99.7% of the ceiling (see "C3 measured" in R4). The official Meta channel remains unmeasured. | Actual sending via adapter with URLs of recipes (jpg/png/webp, up to the ceiling of D7); records accepted/refused and time. |
+| C4 | How many items per turn do not irritate (2? 3?). Arm "4" is out: it would require changing the send knob. **NOT MEASURED**. | Test in pairs with real people: 2 and 3 items; records which volume generated response vs. silence. The test design first resolves the shipping budget (I4 of the review): the test measures irritation, not the ceiling. |
+| C5 | How long does the execution trail keep the result of the recipe and in what wording. **NOT MEASURED**. | Reads `lib/ai/runtime/serialize.ts:53-66` + configured retention; the finding becomes an explicit rule in D8. |
+| C6 | If photo URL can become SSRF (photo pointing to internal IP). **NOT MEASURED**. | Test with photo URL for internal host: send must refuse before fetch. |
+| C7 | MariaDB. It remains outside, as in the Spec 23 D1. | — |
 
-## Decisões
+## Decisions
 
-| # | Tema | Decisão |
+| # | Theme | Decision |
 |---|---|---|
-| D1 | Escopo da fase | Receitas prontas por família (padrão) + VIEW na origem (avançado) + foto por URL validada (proposta; a confirmação fica para o PR da parte que envia a foto) + ida ao funil via `crm_create_lead`. Sem SQL livre em v1. |
-| D2 | Famílias da v1 | `woocommerce` (produtos/pedidos), `wordpress` (o **conteúdo de qualquer tipo de post** — imóveis, veículos, cursos, cardápio; ACF ou JetEngine modo padrão), `tabela-direta` (tabelas planas, coluna = dado; o JetEngine CCT é um **modelo** desta receita, não uma receita à parte). Sistema artesanal com relacionamento próprio: sem receita — cai no avançado (VIEW). |
-| D3 | Onde a receita mora | Template + schema de parâmetros no **código** (versionado, revisado, sai no `update.sh`). A **instância** (receita X + parâmetros preenchidos na tela) é gravada no nosso Postgres, na linha da conexão (`jsonb`, RLS por org — mesma mecânica das `sources` da Spec 23 D3/Fatia 2a). Proposta de coluna nova segue a tripla (migration com `-- manifest:`, apêndice idempotente no `baseline.sql` com `add column if not exists`, colunas novas no FIM de qualquer lista de view, `revoke`/`grant` reemitidos se `_safe` mudar, sem linha no `MANIFEST.md`, `pnpm checar:colisao-de-migration`); tabela própria só pela função provisionadora da ADR-0002 — decisão do mantenedor. Precedente das `sources`: a coluna `receitas` fica **fora** da view `_safe` e das listas `COLUNAS_SEGURAS` (só contagem exposta); o array só é lido pelo servidor com `organization_id` no filtro. |
-| D4 | Execução | Template + parâmetros validados (Zod) → placeholders ligados, nunca concatenação. Validador SELECT-only + tabelas permitidas antes de rodar. As tabelas do JOIN da receita passam pela mesma lista de fontes liberadas da Spec 23 D7, no mesmo ponto único de aplicação (`tabelaLiberada`/`colunasLiberadas`/`aplicarAoCatalogo` em `lib/external-db/fontes.ts`, aplicados em `criarDialetoPostgres`, `lib/external-db/dialeto.ts`): tabela fora da lista → `fonte_nao_liberada`; a receita nunca furta a lista. Execução na armadura do dialeto: transação só-leitura + timeouts (`lib/external-db/conexao.ts:127-147`, CONFIRMADO) e tetos (`max_rows`/`max_filters`/`max_response_bytes` em `lib/external-db/credenciais.ts`, truncagem de célula em `lib/external-db/leitura.ts:23`, teto de bytes da tool — CONFIRMADO). Nada da origem é persistido como entidade: o resultado volta ao turno e o que fica é o rastro da execução sob as regras da D8; auditoria sem valores (padrão de `dados-externos.ts:17-22`, CONFIRMADO). |
-| D5 | ACF vs. JetEngine | Receitas separadas por família; o sistema **sugere** pela heurística (tabelas existentes + amostra de `meta_key`), a palavra final é do admin na tela. A heurística roda só no caminho de preview do admin (só-leitura); em empate (ambos presentes, restos de `meta_key` legados), sugere as duas e o admin escolhe. Nenhuma receita é liberada sem o C1 verde naquela família/versão. |
-| D6 | Fluxo WhatsApp → funil | Até o teto do C4 (proposta inicial: **2** — o teto de envios por turno é 3, `DEFAULT_MAX_SENDS_PER_TURN` em `lib/agent-engine/agent/inbound-turn.ts`, CONFIRMADO, e cada item consome um envio; 4 itens exigem mudar o knob, fora da v1), um item por mensagem `send_message` (foto + legenda; diverge do padrão interno de N fotos numa mensagem em `lib/agent-engine/agent/fotos-do-produto.ts:100-111` — aqui um item = um interesse mapeável; o atrito com o anti-ban entra na prova). Interesse explícito → `crm_create_lead` (`lib/mcp/tools/leads.ts:236-260`, CONFIRMADO: `pipeline_id` + `stage_id` obrigatórios). Contrato PROPOSTO (decisão do mantenedor): `source: "external"`, referência em formato único `<familia>:<id>` (ex.: `acf:4821`) na `description` + nota no lead; funil/etapa de destino = padrão configurado na instância da receita (sem padrão, aviso na Central em vez de lead — item 4 do checklist); interesse repetido no mesmo item atualiza em vez de duplicar (regra de dedup por contato+referência, a desenhar na R5). |
-| D7 | Foto por URL | Guarda canônica de fetch externo: `assertUrlDeMidiaSegura` (`lib/messaging/media/url-de-midia-externa.ts:34`, CONFIRMADO — textual + destino resolvido, com exceção do Storage assinado) + teto de tamanho + timeout do C3; C6 é o gate. Sem igualdade de host (banco `localhost`/contêiner vs. fotos no domínio/CDN — igualdade mataria o caso do leigo); sem a guarda canônica, sem envio. Falha de mídia nunca derruba o texto (manda sem foto e registra). Legenda herda `LIMITE_DA_LEGENDA = 1024` (`lib/agent-engine/agent/fotos-do-produto.ts:23-24`, CONFIRMADO): estouro sai como texto antes da foto. WhatsApp não tem "card": foto com legenda é o formato. Revisada na R4: ver "Revisões à D7 e ao fora de escopo". |
-| D8 | LGPD/rastro | O resultado da receita passa pelo rastro da execução (`ai_agent_runs.tool_calls`, redação por chave + corte — ponto levantado na triagem da #2527). A spec fixa: o que é redigido, o corte por campo e a retenção — explícitos antes da primeira fatia. |
+| D1 | Phase scope | Ready-made recipes per family (standard) + VIEW at the source (advanced) + photo per validated URL (proposal; confirmation goes to the PR of the party sending the photo) + trip to the pipeline via `crm_create_lead`. No free SQL in v1. |
+| D2 | v1 Families | `woocommerce` (products/orders), `wordpress` (the **content of any type of post** — properties, vehicles, courses, menu; ACF or JetEngine standard mode), `tabela-direta` (flat tables, column = data; the JetEngine CCT is a **model** of this recipe, not a separate recipe). Artisanal system with its own relationship: no recipe — falls into advanced (VIEW). |
+| D3 | Where the recipe lives | Template + parameter schema in **code** (versioned, reviewed, shipped in `update.sh`). The **instance** (recipe X + parameters filled in on the screen) is recorded in our Postgres, on the connection row (`jsonb`, RLS per org — same mechanics as the `sources` of Spec 23 D3/Slice 2a). A new column proposal follows the triple (migration with `-- manifest:`, idempotent appendix in `baseline.sql` with `add column if not exists`, new columns at the END of any view list, `revoke`/`grant` reissued if `_safe` changes, no line in `MANIFEST.md`, `pnpm checar:colisao-de-migration`); its own table only through the ADR-0002 provisioning function — maintainer decision. Precedent of the `sources`: the `receitas` column stays **outside** the `_safe` view and the `COLUNAS_SEGURAS` lists (only the count is exposed); the array is read only by the server with `organization_id` in the filter. |
+| D4 | Execution | Template + validated parameters (Zod) → linked placeholders, never concatenation. SELECT-only validator + tables allowed before running. The recipe JOIN tables go through the same list of sources released as Spec 23 D7, at the same single point of application (`tabelaLiberada`/`colunasLiberadas`/`aplicarAoCatalogo` in `lib/external-db/fontes.ts`, applied in `criarDialetoPostgres`, `lib/external-db/dialeto.ts`): table outside the list → `fonte_nao_liberada`; the recipe never steals from the list. Execution in the dialect armature: read-only transaction + timeouts (`lib/external-db/conexao.ts:127-147`, CONFIRMED) and ceilings (`max_rows`/`max_filters`/`max_response_bytes` at `lib/external-db/credenciais.ts`, cell truncation at `lib/external-db/leitura.ts:23`, tool byte ceiling — CONFIRMED). Nothing from the origin is persisted as an entity: the result returns to the turn and what remains is the trace of the execution under the rules of D8; audit with no values (default `dados-externos.ts:17-22`, CONFIRMED). |
+| D5 | ACF vs. JetEngine | Recipes separated by family; the system **suggests** through heuristics (existing tables + `meta_key` sample), the final word belongs to the admin on the screen. The heuristic runs only in the admin preview path (read-only); in a tie (both present, remains of `meta_key` legacies), suggest both and the admin chooses. No recipe is released without the green C1 in that family/version. |
+| D6 | Flow WhatsApp → pipeline | Up to the C4 ceiling (initial proposal: **2** — the sending ceiling per turn is 3, `DEFAULT_MAX_SENDS_PER_TURN` in `lib/agent-engine/agent/inbound-turn.ts`, CONFIRMED, and each item consumes one sending; 4 items require changing the knob, outside of v1), one item per message `send_message` (photo + caption; diverges from the internal pattern of N photos in a message in `lib/agent-engine/agent/fotos-do-produto.ts:100-111` — here one item = a mappable interest; friction with the anti-ban enters the test). Explicit interest → `crm_create_lead` (`lib/mcp/tools/leads.ts:236-260`, CONFIRMED: `pipeline_id` + `stage_id` required). PROPOSED contract (maintainer's decision): `source: "external"`, reference in unique format `<familia>:<id>` (e.g.: `acf:4821`) in `description` + note in the lead; target pipeline/step = default configured in the recipe instance (no default, warning in Central instead of lead — checklist item 4); repeated interest in the same item updates instead of duplicating (contact+reference dedup rule, to be designed in R5). |
+| D7 | Photo by URL | External fetch canonical guard: `assertUrlDeMidiaSegura` (`lib/messaging/media/url-de-midia-externa.ts:34`, CONFIRMED — textual + destination resolved, with the exception of signed Storage) + size ceiling + C3 timeout; C6 is the gate. No host equality (bank `localhost`/container vs. photos on domain/CDN — equality would kill the layman's case); without canonical custody, without sending. Media failure never takes down the text (send without photo and register). Caption inherits `LIMITE_DA_LEGENDA = 1024` (`lib/agent-engine/agent/fotos-do-produto.ts:23-24`, CONFIRMED): overflow comes out as text before the photo. WhatsApp doesn't have a "card": photo with caption is the format. Revised in R4: see "Revisions to D7 and out of scope". |
+| D8 | LGPD/trace | The result of the recipe goes through the execution trail (`ai_agent_runs.tool_calls`, writing by key + cut — point raised in the #2527 screening). The fixed spec: what is redacted, the slice by field, and the retention — explicit before the first slice. |
 
-## Regra de escopo da D8 (escrita na R1)
+## D8 scope rule (written in R1)
 
-O que foi medido antes de escrever o código:
+What was measured before writing the code:
 
-- `lib/ai/runtime/serialize.ts:16-29` (`redactValue`): redige só pelas chaves `authorization`, `api_key`, `token`, `password`, `cpf` e corta string longa em 500 + `...[truncated]`. **Não cobre** `email`, `telefone`, `endereço`, `hash` — e **não cobre** o campo `linhas` de uma consulta de banco externo. Uma linha de produto com preço, SKU, estoque e título passaria inteira para `ai_agent_runs.tool_calls`.
-- `lib/ai/runtime/serialize.ts:53-76` (`serializeSteps`): grava `result: redactValue(result)` de cada tool. Se a tool `crm_consultar_receita` devolver as linhas, elas iriam para o rastro.
-- `lib/retencao/politica.ts`: não há expurgo por tempo de `ai_agent_runs` (a migration 0587 purga sete outras tabelas sem tocar `ai_agent_runs`, conferido no arquivo dela). O que existe é a redação por contato (`fn_lgpd_redigir_tool_calls`, baseline :43935-43960), que deixa o esqueleto (`{step, tool_name, redacted}`) e tira o conteúdo.
+- `lib/ai/runtime/serialize.ts:16-29` (`redactValue`): writes only by the keys `authorization`, `api_key`, `token`, `password`, `cpf` and cuts long string at 500 + `...[truncated]`. **Does not cover** `email`, `telefone`, `endereço`, `hash` — and **does not cover** the `linhas` field of an external bank query. A product line with price, SKU, inventory and title would go in one piece to `ai_agent_runs.tool_calls`.
+- `lib/ai/runtime/serialize.ts:53-76` (`serializeSteps`): records `result: redactValue(result)` of each tool. If the `crm_consultar_receita` tool returned the lines, they would go to the trail.
+- `lib/retencao/politica.ts`: there is no purge for `ai_agent_runs` time (migration 0587 purges seven other tables without touching `ai_agent_runs`, checked in its file). What exists is contact writing (`fn_lgpd_redigir_tool_calls`, baseline:43935-43960), which leaves the skeleton (`{step, tool_name, redacted}`) and removes the content.
 
 A regra, escrita na R1:
 
-> O rastro de `crm_consultar_receita` guarda os argumentos **sem os valores dos parâmetros de busca** (só os nomes) e o resultado **SÓ como contagem de linhas + colunas + `truncado`. Nenhuma linha da origem vai para o rastro.**
+> The trace of `crm_consultar_receita` stores the arguments **without the search parameter values** (just the names) and the result **ONLY as count of rows + columns + `truncado`. No lines from the source go to the trace.**
 
-Como é implementado (não só no texto):
+How it is implemented (not just in the text):
 
-- `lib/ai/runtime/serialize.ts` ganhou o conjunto `RESULTADO_RESUMIDO` com a chave `linhas` (`serialize.ts:16-17`). Qualquer resultado de tool com uma chave nesse conjunto tem o array substituído por `[N itens resumidos pelo rastro]` (`serialize.ts:23-27`), nunca o conteúdo. Isso vale para `crm_consultar_receita` e para qualquer outra tool que devolva `linhas`.
-- A tool `crm_consultar_receita` (`lib/mcp/tools/receitas-externas.ts`) devolve ao modelo as linhas já serializadas e truncadas pelo dialeto, mas no rastro (`serializeSteps`) o campo `linhas` é substituído pelo resumo — então o JSON serializado de `ai_agent_runs.tool_calls` **não contém nenhum valor de linha**.
+- `lib/ai/runtime/serialize.ts` won the set `RESULTADO_RESUMIDO` with the key `linhas` (`serialize.ts:16-17`). Any tool result with a key in this set has the array replaced by `[N itens resumidos pelo rastro]` (`serialize.ts:23-27`), never the contents. This goes for `crm_consultar_receita` and for any other tool that returns `linhas`.
+- The tool `crm_consultar_receita` (`lib/mcp/tools/receitas-externas.ts`) returns the lines already serialized and truncated by the dialect to the model, but in the trace (`serializeSteps`) the field `linhas` is replaced by the summary — so the serialized JSON of `ai_agent_runs.tool_calls` **does not contain any line values**.
 
-Teste: `lib/ai/runtime/serialize.test.ts` usa um valor sentinela único (`__SENTINELA_WOOCOMMERCE_42__`) numa linha e prova que ele **não** aparece no JSON serializado de `serializeSteps`.
+Teste: `lib/ai/runtime/serialize.test.ts` takes a single sentinel value (`__SENTINELA_WOOCOMMERCE_42__`) on a line and proves that it does **not** appear in `serializeSteps`'s serialized JSON.
 
-## Revisões à Spec 23 (aceitas pelo mantenedor em 16/10/2026)
+## Revisions to Spec 23 (accepted by maintainer on 10/16/2026)
 
-Duas, explícitas — no precedente do bloco "Revisão da D6 da Spec 20" da própria
+Two, explicit — in the precedent of the "Spec 20 D6 Revision" block of the same
 Spec 23:
 
-1. **Código por família no núcleo.** A Spec 23 D2/D6 veda "conector WordPress"
-   com `if` por provider e manda receita em docs. Templates JOIN por família em
-   `lib/external-db/receitas/<familia>.ts` são código específico por provider no
-   núcleo — evolução defensável (o JOIN revisado é o produto), mas revisão, não
-   continuidade. Recusa possível: receitas como dados fora do núcleo — sem
-   executor próprio, o que inviabiliza a D4; registrado aqui para a decisão ser
+1. **Code per family in core.** Spec 23 D2/D6 prohibits "connector WordPress"
+with `if` by provider and send recipes in documents. JOIN templates by family in
+`lib/external-db/receitas/<familia>.ts` are specific code per provider in the
+core — defensible evolution (the revised JOIN is the product), but revision, not
+continuity. Possible opt-out: Revenues as out-of-core data — without
+own executor, which makes D4 unfeasible; registered here for the decision to be
    informada.
-2. **Consulta salva chega.** A Spec 23 pôs "consulta salva por fonte" em fora de
-   escopo; a instância gravada (D3) é esse item chegando, restrito a templates
-   revisados (sem SQL livre — esse continua fora).
+2. **Saved query arrives.** Spec 23 put "saved query by source" in out of
+scope; the recorded instance (D3) is this item arriving, restricted to templates
+revised (no free SQL — that one is still out).
 
-## O fluxo do apartamento (caso de aceite)
+## The flow of the apartment (if accepted)
 
-1. Cliente no WhatsApp: "quero apê de 2 quartos na Asa Norte até 600 mil".
-2. Agente executa a instância `wordpress-conteudo` da conexão com esses filtros, ao vivo, só-leitura.
-3. Responde até 2 mensagens, uma por imóvel: foto + legenda (endereço, preço, quartos).
-4. Cliente: "tenho interesse nesse segundo" → `crm_create_lead` (`source: "external"`, `acf:4821` na descrição + nota, funil/etapa padrão da instância) → atendimento segue no funil.
-5. Mesmo roteiro vale para produto (WooCommerce) e carro (tabela direta).
+1. Client at WhatsApp: "I want a 2-bedroom apartment in Asa Norte for up to 600 thousand".
+2. Agent runs the `wordpress-conteudo` instance of the connection to these filters, live, read-only.
+3. Respond to up to 2 messages, one per property: photo + caption (address, price, rooms).
+4. Customer: "I'm interested this second" → `crm_create_lead` (`source: "external"`, `acf:4821` in the description + note, pipeline/default stage of the instance) → service continues in the pipeline.
+5. Same script applies to product (WooCommerce) and car (direct table).
 
-## Superfície (proposta)
+## Surface (proposal)
 
-- `lib/external-db/receitas/<familia>.ts` (novo): template, schema de parâmetros, tabelas permitidas (incluindo as de taxonomia da família: `wp_terms`/`wp_term_taxonomy`/`wp_term_relationships` no WordPress, taxonomias do Woo onde couber — o ponto meta-vs-taxonomia decidido no C1 de cada família; a R2 do WordPress já resolve o ponto: a categoria entra na receita, e o administrador escolhe se o dado vem de campo ou de categoria), campo de foto, teto.
-- Coluna `receitas jsonb` em `external_db_connections` (tripla) + validação Zod central (nunca path solto na UI — anti-pattern 6 do `CLAUDE.md`).
-- Tool do agente `crm_consultar_receita` (descobrir instâncias + executar com params) + entrada no catálogo com `modulo: "banco_externo"` (defeito 1 da triagem da #2527 não se repete).
-- `send_message` ganha `imagem_url` (opcional, sob as regras da D7); `produto_codigo` (catálogo interno, `inbound-turn.ts`, CONFIRMADO) continua como está.
-- Tela em `/app/integracao-dados`: escolher receita, preencher parâmetros, marcar fontes, pré-visualizar (preview com dado real só para `admin` — `requireRole("admin")` — auditado por contagens, nunca valores; preview cruza as fontes ou declara a isenção).
+- `lib/external-db/receitas/<familia>.ts` (new): template, parameter schema, allowed tables (including family taxonomy ones: `wp_terms`/`wp_term_taxonomy`/`wp_term_relationships` in WordPress, Woo taxonomies wherever applicable — the meta-vs-taxonomy point decided in the C1 of each family; the R2 of WordPress already resolves the point: the category is included in the recipe, and the administrator chooses whether the data comes from the field or from category), photo field, ceiling.
+- Column `receitas jsonb` in `external_db_connections` (triple) + central Zod validation (never loose path in the UI — anti-pattern 6 of `CLAUDE.md`).
+- Agent tool `crm_consultar_receita` (discover instances + execute with params) + catalog entry with `modulo: "banco_externo"` (defect 1 of #2527 screening is not repeated).
+- `send_message` wins `imagem_url` (optional, under D7 rules); `produto_codigo` (internal catalog, `inbound-turn.ts`, CONFIRMED) remains as is.
+- Screen at `/app/integracao-dados`: choose recipe, fill in parameters, mark sources, preview (preview with real data only for `admin` — `requireRole("admin")` — audited by counts, never values; preview crosses sources or declares exemption).
 
-## Fora de escopo
+## Out of scope
 
-- Escrita no banco externo; SQL livre digitado pelo admin (futuro, com revisão e allowlist de tabelas).
-- Sync contínuo para entidades do CRM; cópia de mídia em lote para o nosso Storage. A foto de um envio é guardada na conversa desde a R4 (ver "Revisões à D7 e ao fora de escopo").
-- MariaDB; WP-REST/senha de aplicação (família HTTP futura, como na 23).
-- Sistema artesanal com relacionamento próprio (modo avançado cobre).
+- Writing in the external bank; Free SQL typed by admin (future, with review and allowlist of tables).
+- Seamless sync for CRM entities; batch media copy to our Storage. The photo of a submission is saved in the conversation from R4 (see "Revisions to D7 and out of scope").
+- MariaDB; WP-REST/application password (future HTTP family, as in 23).
+- Artisan system with its own relationship (advanced copper mode).
 
-## Testes e prova
+## Tests and proof
 
-- Unidade: validador SELECT-only (sabotagens: `INSERT`, `;--`, tabela fora da lista, parâmetro colado), render de cada template com params inválidos.
-- Integração (MySQL/WP de verdade): C1 por família + C3 + C6.
-- Isolamento: instância de outra org dá não-encontrada (lacuna 1 da triagem da #2527, aplicada aqui desde o dia 1).
-- Prova em par (doutrina `docs/doctrine/prova-em-par.md`): C4 com gente + e2e do fluxo do apartamento (pergunta → 3 fotos → interesse → lead no funil com a referência externa).
+- Unit: SELECT-only validator (sabotages: `INSERT`, `;--`, table outside the list, parameter pasted), render of each template with invalid params.
+- Integration (real MySQL/WP): C1 per family + C3 + C6.
+- Isolation: instance of another org is not found (gap 1 in the #2527 screening, applied here since day 1).
+- Pair test (doctrine `docs/doctrine/prova-em-par.md`): C4 with people + e2e from the apartment flow (question → 3 photos → interest → lead in the pipeline with external reference).
 
-## Ordem de entrega (um PR por fatia)
+## Delivery order (one PR per slice)
 
-| Fatia | O que entrega |
+| Slice | What delivers |
 |---|---|
-| R1 | Receita `woocommerce` + instância + tool (sem foto, sem funil; exige a regra de escopo da D8 escrita) |
-| R2 | Receita `wordpress-conteudo` (o conteúdo de QUALQUER tipo de post; exige C1 verde — medido em 21/10/2026) |
-| R3 | Receita `jetengine-imoveis` (Custom Content Types) + `tabela-direta` |
-| R4 | `imagem_url` no envio (exige C3/C6 verdes) |
-| R5 | Ida ao funil (D6: contrato, padrão de destino, dedup) + e2e do apartamento |
-| R6 | Runbook do leigo (a regra de escopo da D8 já entrou antes da R1) |
+| R1 | Recipe `woocommerce` + instance + tool (no photo, no pipeline; requires written D8 scope rule) |
+| R2 | Recipe `wordpress-conteudo` (the content of ANY post type; requires green C1 — measured on 10/21/2026) |
+| R3 | Recipe `jetengine-imoveis` (Custom Content Types) + `tabela-direta` |
+| R4 | `imagem_url` on shipping (requires C3/C6 green) |
+| R5 | Trip to the pipeline (D6: contract, destination pattern, dedup) + apartment e2e |
+| R6 | Layman's Runbook (D8 scope rule already entered before R1) |
 
-## Living System Checklist — receitas (resumo)
+## Living System Checklist — recipes (summary)
 
-1. Nada é ilha: receita sem instância não aparece para o agente; instância sem fontes marcadas devolve `sem_fontes_liberadas`, nunca silêncio.
-2. Continuidade humano↔IA: a grade mostra o mesmo que o assistente enxerga; o lead carrega a referência externa para o humano continuar de onde o robô parou.
-3. Log universal e visível: execução auditada sem valores; mídia com falha registrada.
-4. Nenhuma demanda sem próximo passo: interesse sem funil configurado vira aviso na Central, não buraco.
-5. Informação com propósito: teto de itens/bytes do C2 — o modelo recebe o que cabe na decisão, não o banco.
-6. Configuração com superfície: parâmetros em português na tela; nada de SQL à vista do leigo.
-7. Todo laço se fecha: foto que não carrega, receita sem resultado e funil indisponível têm resposta e registro — os três.
+1. Nothing is an island: recipe without an instance does not appear to the agent; instance without marked sources returns `sem_fontes_liberadas`, never silence.
+2. Human↔AI continuity: the grid shows what the assistant sees; the lead carries the external reference for the human to continue where the robot left off.
+3. Universal and visible log: audited execution without values; failed media recorded.
+4. No demand without a next step: interest without a configured pipeline becomes a notice in the Central, not a hole.
+5. Information with purpose: C2 item/byte ceiling — the model receives what fits the decision, not the bank.
+6. Configuration with surface: parameters in Portuguese on the screen; no SQL in the eyes of the layman.
+7. Every loop closes: a photo that doesn't load, a recipe without results and an unavailable pipeline have a response and a record — all three.
 
-## R1 entregue: o que mudou
+## R1 delivered: what changed
 
-A fatia R1 (receita `woocommerce` + instância + tool) entrega:
+Slice R1 (recipe `woocommerce` + instance + tool) delivers:
 
-- `lib/external-db/receitas/tipos.ts` — `DefinicaoDeReceita` e `InstanciaDeReceita`
-- `lib/external-db/receitas/woocommerce.ts` — receita `woocommerce-produtos` (JOIN posts+postmeta, parâmetros `termos`/`preco_max`/`so_em_estoque`/`limite`/`ordem`; cada termo aceita plural e busca também no resumo `post_excerpt`; teto = limite × termos, até 20)
-- parâmetro `ordem` da receita `woocommerce-produtos`: `antigos` é o padrão; `recentes` vira `order by ID desc` e o `desc` é fixo no código, nunca vem do agente
-- `lib/external-db/receitas/sql-mysql.ts` — `quotarIdentificadorMysql` e `escaparLikeMysql` em um só arquivo (crases e LIKE), reutilizado por todas as famílias de receitas; R2/R3 importam daqui
-- `lib/external-db/receitas/registro.ts` — mapa `RECEITAS` e `receitaDe(id)`
-- `lib/external-db/receitas/validador.ts` — `validarConsultaDeReceita` (SELECT-only, sem `;`/`--`/`INTO`/`SLEEP(`/etc., tabelas permitidas)
+- `lib/external-db/receitas/tipos.ts` — `DefinicaoDeReceita` and `InstanciaDeReceita`
+- `lib/external-db/receitas/woocommerce.ts` — recipe `woocommerce-produtos` (JOIN posts+postmeta, parameters `termos`/`preco_max`/`so_em_estoque`/`limite`/`ordem`; each term accepts plural and also searches the summary `post_excerpt`; ceiling = limit × terms, up to 20)
+- parameter `ordem` of recipe `woocommerce-produtos`: `antigos` is the default; `recentes` becomes `order by ID desc` and `desc` is fixed in the code, it never comes from the agent
+- `lib/external-db/receitas/sql-mysql.ts` — `quotarIdentificadorMysql` and `escaparLikeMysql` in a single file (backticks and LIKE), reused by all recipe families; R2/R3 matter from here
+- `lib/external-db/receitas/registro.ts` — map `RECEITAS` and `receitaDe(id)`
+- `lib/external-db/receitas/validador.ts` — `validarConsultaDeReceita` (SELECT-only, no `;`/`--`/`INTO`/`SLEEP(`/etc., tables allowed)
 - `lib/external-db/receitas/instancias.ts` — `instanciaDeReceitaSchema`, `lerReceitasDoBanco`, `validarFixosDaReceita`
-- `lib/external-db/dialeto.ts` — `Dialeto.executarReceita` + checagem `tabelaLiberada` no `criarDialetoDeLeitura`
-- `lib/external-db/dialetos/mysql/dialeto.ts` + `leitura.ts` — `executarReceitaMysql` (armadura `consultarMysql`, serialização `0x`, corte por itens e bytes)
-- `supabase/migrations/20261022120000_0706_banco_externo_receitas.sql` — coluna `receitas jsonb`, CHECK de forma, view `_safe` com `receitas_count`
-- `supabase/baseline.sql` — apêndice idempotente da 0706 antes do fim
-- `lib/external-db/receitas/instancias.ts` + rotas `PUT /recipes` e `POST /recipes/preview` (admin, audit só contagens)
-- `lib/audit/actions.ts` — `external_db_recipes.updated` e `external_db_recipes.previewed`
-- `lib/mcp/tools/receitas-externas.ts` — tool `crm_consultar_receita` (listar/executar, organização do `ctx`)
-- `lib/mcp/tools/catalogo/receitas-externas.ts` + `index.ts` — entrada no catálogo com `modulo: "banco_externo"`
-- `lib/mcp/tools/index.ts` — `crmConsultarReceita` em `allTools`
-- `lib/ai/runtime/serialize.ts` — `RESULTADO_RESUMIDO` com `linhas` (regra D8)
-- `app/app/integracao-dados/[id]/_components/ReceitasProntas.tsx` — seção "Receitas prontas" (só MySQL)
-- `app/app/integracao-dados/[id]/page.tsx` — passa `db_type` e renderiza `ReceitasProntas`
-- `lib/i18n/dicionario.ts` — entradas em espanhol dos textos novos
-- `lib/hooks/external-db/useReceitasDaConexao.ts` — hook de leitura/salva/preview
-- `docs/architecture/banco-de-dados-externo.architecture.json` — peças novas com ≥2 arestas
-- `docs/threat-model.md` — entrada da superfície nova (preview + tool)
+- `lib/external-db/dialeto.ts` — `Dialeto.executarReceita` + checking `tabelaLiberada` on `criarDialetoDeLeitura`
+- `lib/external-db/dialetos/mysql/dialeto.ts` + `leitura.ts` — `executarReceitaMysql` (armor `consultarMysql`, serialization `0x`, cut by items and bytes)
+- `supabase/migrations/20261022120000_0706_banco_externo_receitas.sql` — column `receitas jsonb`, shape CHECK, view `_safe` with `receitas_count`
+- `supabase/baseline.sql` — idempotent appendix of 0706 before end
+- `lib/external-db/receitas/instancias.ts` + routes `PUT /recipes` and `POST /recipes/preview` (admin, audit counts only)
+- `lib/audit/actions.ts` — `external_db_recipes.updated` and `external_db_recipes.previewed`
+- `lib/mcp/tools/receitas-externas.ts` — tool `crm_consultar_receita` (list/execute, `ctx` organization)
+- `lib/mcp/tools/catalogo/receitas-externas.ts` + `index.ts` — catalog entry with `modulo: "banco_externo"`
+- `lib/mcp/tools/index.ts` — `crmConsultarReceita` in `allTools`
+- `lib/ai/runtime/serialize.ts` — `RESULTADO_RESUMIDO` with `linhas` (rule D8)
+- `app/app/integracao-dados/[id]/_components/ReceitasProntas.tsx` — "Ready recipes" section (MySQL only)
+- `app/app/integracao-dados/[id]/page.tsx` — passes `db_type` and renders `ReceitasProntas`
+- `lib/i18n/dicionario.ts` — Spanish entries for new texts
+- `lib/hooks/external-db/useReceitasDaConexao.ts` — read/save/preview hook
+- `docs/architecture/banco-de-dados-externo.architecture.json` — new parts with ≥2 edges
+- `docs/threat-model.md` — new surface entry (preview + tool)
 - `.changes/banco-externo-receitas-woocommerce.md` — `impacto: capacidade_nova`, `secao: adicionado`
-- Testes: `validador.test.ts`, `woocommerce.test.ts`, `serialize.test.ts`, `receitas-externas.test.ts`, `dialeto.test.ts` (executarReceita não liberada), `apendice-0706-banco-externo-receitas.test.ts`
-- Spec 25: seção D8 escrita e esta lista
-- e2e: `tests/e2e/banco-externo-receitas.spec.ts` registrada em `SPECS_PARTE_1` do `.github/workflows/e2e.yml` (não rodada aqui — veredito do CI)
+- Tests: `validador.test.ts`, `woocommerce.test.ts`, `serialize.test.ts`, `receitas-externas.test.ts`, `dialeto.test.ts` (executarReceita not released), `apendice-0706-banco-externo-receitas.test.ts`
+- Spec 25: section D8 written and this list
+- e2e: `tests/e2e/banco-externo-receitas.spec.ts` registered in `SPECS_PARTE_1` of `.github/workflows/e2e.yml` (not run here — CI verdict)
 
-Destino: núcleo, dentro do módulo de banco externo, que nasce desligado (revisão 1 da Spec 25, aceita pelo mantenedor).
+Destino: core, inside the external bank module, which is born offline (revision 1 of Spec 25, accepted by the maintainer).
 
-## R2 entregue: o conteúdo do WordPress, de qualquer nicho
+## R2 delivered: WordPress content, from any niche
 
-A fatia R2 entrega a receita **`wordpress-conteudo`** — o conteúdo de um site
-WordPress, de **qualquer tipo de post** — mais o modelo "Imóveis" e a tela que
-monta a configuração.
+The R2 slice delivers the recipe **`wordpress-conteudo`** — the content of a website
+WordPress, from **any type of post** — plus the "Properties" model and the screen that
+assemble the configuration.
 
-### A decisão do dono (21/10/2026): a receita deixa de ser de UM nicho
+### The owner's decision (21/10/2026): the recipe is no longer from ONE niche
 
-**O que foi medido.** Num WordPress real — **ACF 6.8.10** (gratuito) +
-**JetEngine 3.5.8**, MySQL **8.0.45** —, o cadastro típico de uma imobiliária
-(16 imóveis) guarda **bairro e cidade só como CATEGORIA**: a taxonomia
-hierárquica `localizacao` (Cidade › Bairro), mais `tipo_imovel` e
-`finalidade`. O preço, o aluguel, os quartos e a situação são campos
+**What was measured.** In a real WordPress — **ACF 6.8.10** (free) +
+**JetEngine 3.5.8**, MySQL **8.0.45** —, the typical registration of a real estate agency
+(16 properties) keep **neighborhood and city only as CATEGORY**: taxonomy
+hierarchical `localizacao` (City › Neighborhood), plus `tipo_imovel` and
+`finalidade`. The price, rent, rooms and situation are fields
 (`meta_key`).
 
-**O que a receita anterior devolvia: ZERO imóveis.** Quatro causas, todas
-medidas:
+**What the previous recipe returned: ZERO properties.** Four causes, all
+measurements:
 
 | # | Causa | Efeito |
 |---|---|---|
-| 1 | o bairro era junção **obrigatória** e só vinha de `meta_key` | nenhum imóvel tinha o campo → a lista vinha vazia |
-| 2 | o preço era junção **obrigatória** | imóvel só de aluguel (sem preço de venda) sumia |
-| 3 | a situação **não era filtrada** | imóvel vendido era oferecido ao cliente |
-| 4 | tipo e finalidade **não eram lidos** | a busca por "casa" ou "para venda" não filtrava |
+| 1 | the neighborhood was a **mandatory** junction and only came from `meta_key` | no property had the field → the list was empty |
+| 2 | the price was **obligatory** joining | rental-only property (no sale price) disappeared |
+| 3 | the situation **was not filtered** | property sold was offered to the customer |
+| 4 | type and purpose **were not read** | the search for "house" or "for sale" did not filter |
 
-**A decisão.** A receita vira **"Conteúdo do WordPress (qualquer tipo de
-post)"**, e o administrador é quem diz o tipo de post, quais campos o site
-guarda e de onde vem cada um. Três razões, todas escritas:
+**The decision.** The recipe becomes **"WordPress content (any type of
+post)"**, and the administrator is the one who says the type of post, which fields the site
+guard and where each one comes from. Three reasons, all written down:
 
-1. **Um site de veículos, de cursos ou de cardápio guarda os dados do mesmo
-   jeito** (tipo de post + `wp_postmeta` + categorias) e não conseguia usar a
-   receita: os campos de imobiliária estavam fixos no código.
-2. **Uma receita de um nicho só tende a ser EXTENSÃO, não núcleo**
-   (`docs/doctrine/extensoes.md`). O núcleo continua útil com zero extensões.
-3. **O "Imóveis" continua existindo — como MODELO**: uma configuração que
-   pré-preenche a tela (um clique), sem código de nicho na receita.
+1. **A vehicle, course or menu website stores its data
+way** (post type + `wp_postmeta` + categories) and I couldn't use the
+   receita: the real estate fields were fixed in the code.
+2. **A recipe from a niche only tends to be an EXTENSION, not a core**
+(`docs/doctrine/extensoes.md`). The core remains useful with zero extensions.
+3. **The "Properties" continues to exist — as a MODEL**: a configuration that
+pre-populates the screen (one click), no niche code in the recipe.
 
-**O que a R2 preserva** (medido em 21/10/2026: 10 buscas certas em cada
-cadastro realista, pelo motor e pela tela — Pré-visualizar): o LEFT JOIN por
-campo (nenhum campo é obrigatório — o imóvel só de aluguel não tem preço de
-venda), o `precoNumero`, a regra de nível filho/raiz, a finalidade por
-**igualdade**, o "esconder", o `group_concat` (um imóvel com dois termos na
-mesma taxonomia sai UMA vez), as tabelas de termo liberadas só quando há
-categoria mapeada, e o campo apagado = chave removida.
+**What R2 preserves** (measured on 10/21/2026: 10 correct searches in each
+realistic registration, by engine and screen — Preview): LEFT JOIN by
+field (no field is required — the rental-only property is not priced
+sale), the `precoNumero`, the child/root level rule, the purpose per
+**equality**, "hide", `group_concat` (a property with two terms in the
+same taxonomy comes out ONCE), term tables released only when there is
+category mapped, and the field deleted = key removed.
 
-### O contrato novo da receita `wordpress-conteudo`
+### The new revenue contract `wordpress-conteudo`
 
-**Fixos (o admin, na tela)** — `.strict()`, tudo validado por regex:
+**Fixed (the admin, on the screen)** — `.strict()`, all validated by regex:
 
 ```
 prefixo: string (default "wp_")
@@ -241,321 +241,321 @@ categorias: Array<{
 esconder?: { meta_key: (regex), valores: string[] (1..10) }
 ```
 
-Regras do Zod, com mensagem legível em português:
+Zod rules, with readable message in Portuguese:
 
-- a **chave** é única entre campos e categorias, e diferente de `id`,
-  `titulo` e `link` — a saída já usa esses nomes;
-- a **chave nasce do rótulo** (sem acento, minúscula, `_`): quem opera não
-  digita a chave. Ela continua editável no "avançado" da tela, e um rótulo
-  repetido não vira o mesmo dado duas vezes (`preco`, `preco_2`);
-- filtro **`contém` só em `tipo: "texto"`**; **`mínimo`/`máximo` só em
-  `numero`/`preco`** — um número não casa por pedaço de texto, e um texto não
-  tem "mínimo";
-- a **categoria** casa por `contém` (o pedaço do texto) ou por **`igual`**
-  (o nome OU o slug, por igualdade — é o comportamento atual da finalidade);
-- `esconder`: o `not exists` sobre o campo, com os valores a esconder.
+- the **key** is unique across fields and categories, and unlike `id`,
+`titulo` and `link` — the output already uses these names;
+- a **key is born from the label** (without accent, lower case, `_`): whoever operates it does not
+enter the key. It remains editable in the "advanced" screen, and a label
+repeated does not become the same data twice (`preco`, `preco_2`);
+- filter **`contém` only in `tipo: "texto"`**; **`mínimo`/`máximo` only in
+`numero`/`preco`** — a number does not match per piece of text, and a text does not
+has "minimum";
+- a **category** matches `contém` (the piece of text) or **`igual`**
+(the name OR the slug, for equality — is the current behavior of the purpose);
+- `esconder`: the `not exists` on the field, with the values to hide.
 
-**Busca (o agente)** — `.strict()`: `{ filtros?: Record<string, string|number>, limite?: 1..5 }`.
+**Search (the agent)** — `.strict()`: `{ filtros?: Record<string, string|number>, limite?: 1..5 }`.
 O teto continua 5.
 
-O **conjunto de chaves depende da instância**, e essa é a parte nova:
+The **set of keys is instance dependent**, and this is the new part:
 
-- um filtro que a instância **não tem** é **ERRO legível**
-  (`ErroDeFiltroDesconhecido`), nunca silêncio: devolver a lista inteira
-  como se o filtro tivesse sido aplicado entrega ao cliente o que ele pediu
-  para **não** ver;
-- um filtro que a instância tem mas **não filtra** (o dado está mapeado sem
-  filtro) também é erro — pelo mesmo motivo;
-- o valor tem de ser do **tipo que o filtro pede**: número para `mínimo` e
-  `máximo`, texto para `contém` e `igual`.
+- a filter that the instance **does not have** is **readable ERROR**
+(`ErroDeFiltroDesconhecido`), never silence: return the entire list
+as if the filter had been applied, delivers to the customer what he ordered
+to **not** see;
+- a filter that the instance has but **does not filter** (the data is mapped without
+filter) is also an error — for the same reason;
+- the value must be of the **type that the filter requests**: number for `mínimo` and
+`máximo`, text for `contém` and `igual`.
 
-**Saída**: `id, titulo, <cada campo pela chave>, <cada categoria pela chave>,
-link`. Sem foto (a `imagem_url` é a R4, como na R1).
+**Output**: `id, titulo, <cada campo pela chave>, <cada categoria pela chave>,
+link`. No image (`imagem_url` is R4, as in R1).
 
-**Os filtros que a instância aceita** entram na listagem da tool
-`crm_consultar_receita`, derivados dos fixos: "filtros disponíveis: ano (Ano,
-mínimo); marca (Marca, contém)". Sem essa linha, o agente chuta o nome do
-filtro — e erra.
+**The filters that the instance accepts** are included in the tool's list
+`crm_consultar_receita`, derived from the fixed: "available filters: year (Year,
+minimum); mark (Marca, contains)". Without this line, the agent guesses the name of the
+filter — and get it wrong.
 
-### O modelo "Imóveis" (só dados)
+### The "Property" model (data only)
 
-`lib/external-db/receitas/modelos-wordpress.ts` — o MODELO é **configuração**,
-não código: ele pré-preenche a tela e nada mais. O "Em branco" é o outro
-modelo (sem tipo de post sugerido: o site de cada pessoa o chama do jeito que
-chama).
+`lib/external-db/receitas/modelos-wordpress.ts` — MODEL is **configuration**,
+not code: it pre-populates the screen and nothing else. "Blank" is the other
+template (no suggested post type: each person's site calls it what they
+flame).
 
-- **campos**: `codigo` (Código, texto, nenhum), `preco` (Preço de venda, preço,
-  máximo), `aluguel` (Aluguel, preço, máximo), `condominio` (Condomínio, preço,
-  nenhum), `quartos` (Quartos, número, mínimo), `suites` (Suítes, número,
-  mínimo), `banheiros` (Banheiros, número, nenhum), `vagas` (Vagas, número,
-  mínimo), `area` (Área, número, mínimo);
-- **categorias**: `bairro` (Bairro, `localizacao`, filho, contém), `cidade`
-  (Cidade, `localizacao`, raiz, contém), `tipo` (Tipo, `tipo_imovel`, qualquer,
-  contém), `finalidade` (Finalidade, `finalidade`, qualquer, igual);
-- **esconder**: `status_imovel` → vendido, alugado.
+- **fields**: `codigo` (Code, text, none), `preco` (Selling price, price,
+maximum), `aluguel` (Rent, price, maximum), `condominio` (Condominium, price,
+none), `quartos` (Rooms, number, minimum), `suites` (Suites, number,
+minimum), `banheiros` (Bathrooms, number, none), `vagas` (Vacancies, number,
+minimum), `area` (Area, number, minimum);
+- **categories**: `bairro` (Neighborhood, `localizacao`, child, contains), `cidade`
+(City, `localizacao`, root, contains), `tipo` (Type, `tipo_imovel`, any,
+  contains), `finalidade` (Purpose, `finalidade`, any, equal);
+- **hide**: `status_imovel` → sold, rented.
 
-Os `meta_key` e as taxonomias são **sugestão**: o site de cada pessoa nomeia as
-coisas do jeito dela, e o administrador ajusta na tela.
+The `meta_key` and taxonomies are **suggestion**: each person's website names the
+things her way, and the administrator adjusts it on the screen.
 
-### A tela
+### The screen
 
 `app/app/integracao-dados/[id]/_components/ReceitasProntas.tsx`:
 
-- **"Adicionar receita" ESCOLHE a receita** (rótulo + descrição curta). O
-  defeito era "adicionar" pegar a primeira da lista e criar sempre o
-  WooCommerce. Editar uma instância salva **não** troca a receita — e a
-  receita pode ter **várias** instâncias na mesma conexão (imóveis e veículos
-  no mesmo site), então a lista não esconde mais as receitas já cadastradas;
-- para a `wordpress-conteudo`: "Tipo de post", "Começar de um modelo"
-  (Imóveis e Em branco — trocar só com confirmação se já houver algo
-  digitado), a lista editável de **campos** (rótulo, campo no site, tipo,
-  filtro; adicionar e remover) e a de **categorias** (rótulo, categoria no
-  site, nível, filtro), e "Esconder itens" (campo + valores);
-- a chave nasce do rótulo e é editável no "avançado";
-- o 422 mostra o rótulo legível do caminho que falhou — agora com o **índice
-  da linha** ("campos.1.chave"), para a tela saber qual dado corrigir.
+- **"Add recipe" CHOOSE the recipe** (label + short description). O
+  The defect was "add" taking the first one from the list and always creating the
+  WooCommerce. Editing a saved instance does **not** change the recipe — and
+  revenue can have **several** instances in the same connection (real estate and vehicles
+  on the same website), so the list no longer hides recipes already registered;
+- to `wordpress-conteudo`: "Post type", "Start from a template"
+  (Properties and Blank — only exchange with confirmation if there is already something
+  typed), the editable list of **fields** (label, site field, type,
+  filter; add and remove) and **categories** (label, category in
+  site, level, filter), and "Hide items" (field + values);
+- the key comes from the label and is editable in "advanced";
+- o 422 shows the human-readable label of the failed path — now with the **index
+  of the line** ("campos.1.key"), so the screen knows which data to correct.
 
-### O que a R2 entrega (arquivos)
+### What R2 delivers (files)
 
-- `lib/external-db/receitas/wordpress-conteudo.ts` — a receita: o SQL, o Zod
-  dos fixos e da busca, a validação dos filtros contra a instância e a
-  descrição dos filtros;
-- `lib/external-db/receitas/modelos-wordpress.ts` — o modelo "Imóveis" e o
-  "Em branco" (só dados);
+- `lib/external-db/receitas/wordpress-conteudo.ts` — the recipe: SQL, Zod
+  of fixed and search, validation of filters against the instance and
+  description of filters;
+- `lib/external-db/receitas/modelos-wordpress.ts` — the "Property" model and the
+  "Blank" (data only);
 - `lib/external-db/receitas/erros.ts` — `ErroDeFiltroDesconhecido`;
-- `lib/external-db/receitas/taxonomia.ts` — deixa de conhecer o conjunto fixo
-  de categorias (a categoria passa a ser uma LISTA, com a chave e a taxonomia
-  de cada uma);
-- `lib/external-db/receitas/tipos.ts` — a família `wordpress` e o
+- `lib/external-db/receitas/taxonomia.ts` — no longer knows the fixed set
+  of categories (the category becomes a LIST, with the key and taxonomy
+  of each);
+- `lib/external-db/receitas/tipos.ts` — the `wordpress` family and the
   `descreverFiltros`;
-- `lib/external-db/receitas/registro.ts` — a receita entra no registro;
-- `lib/external-db/receitas/instancias.ts` — o motivo do Zod no 422 passa a
-  trazer o índice da linha;
-- `lib/mcp/tools/receitas-externas.ts` — a listagem mostra os filtros de cada
-  instância, e um filtro inválido volta como erro legível;
-- `app/app/integracao-dados/[id]/_components/ReceitasProntas.tsx` — a tela;
-- `lib/i18n/dicionario.ts` — os textos novos em espanhol;
-- Testes: `wordpress-conteudo.unit.test.ts` (o SQL de imóveis **E** de
-  veículos, o Zod, os filtros, os erros), `instancias.unit.test.ts` (o caminho
-  com índice), `receitas-externas-listagem.test.ts` (os filtros na listagem),
-  `ReceitasProntas.wordpress.test.tsx` (a tela nova) e
-  `tests/mysql/receita-wordpress-conteudo.test.ts` (MySQL 8 de verdade: a
-  imobiliária e a loja de veículos, nos DOIS formatos — ACF com o par
-  `_campo` e JetEngine no modo padrão com outro `post_type`);
+- `lib/external-db/receitas/registro.ts` — the recipe enters the register;
+- `lib/external-db/receitas/instancias.ts` — Zod's motif in 422 becomes
+  bring the line index;
+- `lib/mcp/tools/receitas-externas.ts` — the list shows the filters for each
+  instance, and an invalid filter comes back as a readable error;
+- `app/app/integracao-dados/[id]/_components/ReceitasProntas.tsx` — the screen;
+- `lib/i18n/dicionario.ts` — new texts in Spanish;
+- Tests: `wordpress-conteudo.unit.test.ts` (real estate SQL **E** of
+  vehicles, the Zod, the filters, the errors), `instancias.unit.test.ts` (the path
+  with index), `receitas-externas-listagem.test.ts` (the filters in the listing),
+  `ReceitasProntas.wordpress.test.tsx` (the new screen) and
+  `tests/mysql/receita-wordpress-conteudo.test.ts` (real MySQL 8: a
+real estate agency and vehicle store, in BOTH formats — ACF with the pair
+  `_campo` and JetEngine in standard mode with another `post_type`);
 - `.changes/banco-externo-receitas-wordpress-conteudo.md`.
 
-Destino: núcleo, dentro do módulo de banco externo, que nasce desligado.
+Destino: core, inside the external bank module, which is born switched off.
 
-### A medição de 21/10/2026 (a que sustenta o contrato)
+### The measurement of 10/21/2026 (the one that supports the contract)
 
-> **C1 (ACF) medido em 21/10/2026** contra WordPress 6.x + **ACF 6.8.10 (gratuito)** + MySQL **8.0.45**,
-> tipo de post `imovel` e campos criados pela API do próprio ACF (`acf_import_post_type`,
-> `acf_import_field_group`) e valores gravados com `update_field()` — o mesmo caminho da tela.
-> Gravação real: cada campo vira o par `wp_postmeta` (`preco` = `650000`, `_preco` = `field_preco`), campo
-> `number` guarda o número puro, `select` guarda a chave (`venda`). A receita do código foi executada pelo
-> caminho de produção (`montar` → `validarConsultaDeReceita` → `executarReceitaMysql`) com um usuário MySQL
-> com `SELECT` só em `wp_posts` e `wp_postmeta`, TLS `require`. 8 casos, todos com o resultado esperado:
-> sem filtro (5 publicados; o rascunho não aparece), bairro `centro` (acha `Centro` e `centro`),
-> `quartos_min` 3, `preco_max` 500000, cidade `votorantim`, bairro com `_` e `%` literais, bairro `_`
-> sozinho (não vira curinga: 1 linha), `limite` 2. O ACF Pro não é necessário: a receita só lê campos
-> simples.
+> **C1 (ACF) measured on 10/21/2026** against WordPress 6.x + **ACF 6.8.10 (free)** + MySQL **8.0.45**,
+> post type `imovel` and fields created by ACF's own API (`acf_import_post_type`,
+> `acf_import_field_group`) and values recorded with `update_field()` — the same screen path.
+> Real recording: each field becomes the pair `wp_postmeta` (`preco` = `650000`, `_preco` = `field_preco`), field
+> `number` keeps the pure number, `select` keeps the key (`venda`). The code recipe was executed by
+> production path (`montar` → `validarConsultaDeReceita` → `executarReceitaMysql`) with a MySQL user
+> with `SELECT` only on `wp_posts` and `wp_postmeta`, TLS `require`. 8 cases, all with the expected result:
+> no filter (5 published; the draft does not appear), neighborhood `centro` (finds `Centro` and `centro`),
+> `quartos_min` 3, `preco_max` 500000, city `votorantim`, neighborhood with literal `_` and `%`, neighborhood `_`
+> alone (does not become a wildcard: 1 line), `limite` 2. ACF Pro is not necessary: the recipe only reads fields
+> simple.
 
-> **JetEngine no modo padrão (tipo de post, CPT) medido no mesmo dia**, JetEngine 3.5.8: tipo de post
-> `imovel_jet` e 6 campos criados pela tela do JetEngine; um imóvel salvo pela tela de edição do WordPress
-> grava cada campo como linha simples em `wp_postmeta` (`preco` = `520000`, `imagem` = `17`, o id do anexo),
-> igual ao ACF menos o par `_campo`. A mesma receita, com `post_type` = `imovel_jet`, acertou os mesmos 8
-> casos (4 publicados, rascunho escondido). Por isso o rótulo é "Conteúdo do WordPress (qualquer tipo de
-> post)": o id `wordpress-conteudo` cobre os dois. A receita `jetengine-imoveis` (R3) passa a ser só para
-> Custom Content Types (CCT). Não medido: a opção "Custom Meta Storage (Beta)" do JetEngine, que guarda os
-> campos numa tabela própria. Para a R4: no JetEngine a foto costuma ficar num campo de mídia próprio (id
-> do anexo), não na imagem destacada — o campo da foto precisa ser escolhido pelo admin.
+> **JetEngine in standard mode (post type, CPT) measured on the same day**, JetEngine 3.5.8: post type
+> `imovel_jet` and 6 fields created by the JetEngine screen; a property saved by the WordPress edit screen
+> writes each field as a single line to `wp_postmeta` (`preco` = `520000`, `imagem` = `17`, the attachment id),
+> equal to ACF minus the pair `_campo`. The same recipe, with `post_type` = `imovel_jet`, got the same 8 correct
+> cases (4 published, hidden draft). That's why the label is "Content of WordPress (any type of
+> post)": the id `wordpress-conteudo` covers both. Recipe `jetengine-imoveis` (R3) is now only for
+> Custom Content Types (CCT). Unmetered: JetEngine's "Custom Meta Storage (Beta)" option, which stores
+> fields in their own table. For R4: at JetEngine the photo usually stays in its own media field (id
+> in the attachment), not in the featured image — the photo field must be chosen by the admin.
 
-> **A C1 da CATEGORIA (21/10/2026)** foi medida no mesmo ambiente: as três tabelas de termo do WordPress
-> (`wp_terms`, `wp_term_taxonomy`, `wp_term_relationships`) com a taxonomia `localizacao` hierárquica
-> (Sorocaba › Centro; Votorantim › Centro). Com o bairro e a cidade lidos de CATEGORY, a receita acha o
-> imóvel pelo bairro (`exists` sobre `term_relationships`), pelo nível (bairro = termo que tem termo
-> acima; cidade = termo que não tem), e pela finalidade (nome **ou** slug do termo — a medição de 21/10
-> casou por pedaço de texto; a entrega casa por **igualdade**, e a diferença está na limitação abaixo). O
-> imóvel com DOIS termos na mesma taxonomia sai **uma** vez, com os dois nomes na mesma célula (`group_concat`).
+> **CATEGORY C1 (21/10/2026)** was measured in the same environment: the three term tables of WordPress
+> (`wp_terms`, `wp_term_taxonomy`, `wp_term_relationships`) with the hierarchical `localizacao` taxonomy
+> (Sorocaba › Center; Votorantim › Center). With the neighborhood and city read from CATEGORY, the recipe finds the
+> property by neighborhood (`exists` on `term_relationships`), by level (neighborhood = term that has a term
+> above; city = term that does not have), and by purpose (name **or** slug of the term — the measurement of 10/21
+> matched by piece of text; delivery home for **equality**, and the difference is in the limitation below). O
+> property with TWO terms in the same taxonomy comes out **once** once, with both names in the same cell (`group_concat`).
 
-**Limitações declaradas (medidas, não estimadas):**
+**Stated limitations (measured, not estimated):**
 
-- o filtro de um dado **não mapeado** não se aplica: a busca devolve o que tem,
-  e o mapeamento incompleto é decisão do administrador (o Zod recusa a
-  duplicidade de fonte, não a ausência);
-- `link` vem de `wp_posts.guid`, que o WordPress **não** atualiza quando o site
-  muda de domínio: o link do conteúdo continua apontando para o domínio antigo;
-- `meta_key` repetido no mesmo post (base migrada) **repete o conteúdo** na
-  lista: a receita faz uma junção por campo e não deduplica o post;
-- a finalidade por categoria casa por **igualdade** do nome ou do slug: o termo
-  tem de se chamar exatamente "Venda"/"Aluguel" (ou ter o slug "venda"/"aluguel").
-  Um termo "Venda e Aluguel" **não** é "venda" nem "aluguel" — e nem "Locação".
-  É de propósito: casar por pedaço de texto fazia o termo "Venda e Aluguel"
-  entrar nas duas buscas, e o cliente recebia imóvel de finalidade errada.
+- the filter for **unmapped** data does not apply: the search returns what it has,
+  and incomplete mapping is the administrator's decision (Zod refuses to
+  source duplicity, not absence);
+- `link` comes from `wp_posts.guid`, which WordPress **doesn't** update when the site
+  changes domain: the content link continues to point to the old domain;
+- `meta_key` repeated in the same post (migrated base) **repeats the content** in
+  lista: the recipe makes a join per field and does not deduplicate the post;
+- the purpose by category matches **equality** of the name or slug: the term
+  it must be called exactly "Sale"/"Rent" (or have the slug "sale"/"rent").
+  A term "Sale and Rent" is **neither** "sale" nor "rent" — nor is it "Lease."
+It's on purpose: marrying a piece of text used the term "Sale and Rent"
+  entering both searches, and the client received property for the wrong purpose.
 
-O que a R2 **não** traz (e continua nas fatias seguintes): foto/`imagem_url`
-(R4), JetEngine CCT e tabela direta (R3), ida ao funil e sugestão automática
-de campos (R5), runbook do leigo (R6).
+What R2 **doesn't** bring (and continues in the following sections): photo/`imagem_url`
+(R4), JetEngine CCT and direct table (R3), trip to the pipeline and automatic suggestion
+of fields (R5), layman's runbook (R6).
 
-## R3 entregue: tabela direta (qualquer tabela plana) + modelo JetEngine CCT
+## R3 delivered: direct table (any flat table) + model JetEngine CCT
 
-A receita `tabela-direta` lê uma tabela plana do banco externo: uma linha =
-um item, uma coluna = um dado. O administrador diz a tabela, a coluna do id,
-a coluna do título, e mapeia cada dado (rótulo → coluna, tipo texto/número/
-preço, filtro nenhum/contém/mínimo/máximo/igual). É o MESMO editor de
-"Campos" da R2 (`CampoMapeado`, mesmas chaves reservadas, `chaveDoRotulo`/
-`chaveUnica`, teto de itens 5), sem JOIN, sem taxonomia, sem categoria, sem
-foto (é a R4). Opcional: "só mostrar quando <coluna> = <valor>" (ex.: `
+Recipe `tabela-direta` reads a flat table from the external bank: one row =
+one item, one column = one piece of data. The administrator says the table, the id column,
+the title column, and maps each piece of data (label → column, type text/number/
+price, filter none/contains/minimum/maximum/equal). It's the SAME editor
+"Fields" from R2 (`CampoMapeado`, same reserved keys, `chaveDoRotulo`/
+`chaveUnica`, item ceiling 5), no JOIN, no taxonomy, no category, no
+photo (it's the R4). Optional: "only show when <coluna> = <valor>" (e.g.: `
 cct_status = publish`) e "esconder quando <coluna> in <valores>" (ex.: `
 situacao = vendido`).
 
-O JetEngine CCT virou **modelo** desta receita ("JetEngine — tipo de conteúdo
-próprio (CCT)"): preenche a tabela `<prefixo>jet_cct_<slug>`, o id `_ID`, a
-coluna do título `titulo`, "só publicados" `cct_status = publish` e os campos
-de imóveis. Não existe mais a receita `jetengine-imoveis` separada com campos
-fixos: o CCT é um modelo da tabela-direta, e o modelo "Em branco" também
-existe.
+The JetEngine CCT became a **model** for this recipe ("JetEngine — type of content
+(CCT)"): fills in the table `<prefixo>jet_cct_<slug>`, the id `_ID`, the
+title column `titulo`, "only published" `cct_status = publish` and the fields
+of real estate. There is no longer a recipe `jetengine-imoveis` separated with fields
+fixos: the CCT is a direct-table model, and the "Blank" model is also
+exists.
 
-### O que mudou
-- `lib/external-db/receitas/tipos.ts` — família `tabela-direta` adicionada a `FamiliaReceita`.
-- `lib/external-db/receitas/tabela-direta.ts` — `RECEITA_TABELA_DIRETA` (id `tabela-direta`, família `tabela-direta`): Zod dos fixos e da busca, `tabelas()` = só a tabela informada, `colunas()` = as colunas mapeadas (trava das fontes/colunas liberadas — D4), `montar()` com `?` sempre, identificadores com `quotarIdentificadorMysql`, apelido de saída quotado, preço com `precoNumero`, filtro desconhecido = erro (mesmo padrão de `validarFiltrosDaBusca` da R2).
-- `lib/external-db/receitas/modelos-tabela-direta.ts` — modelo JetEngine CCT (imóveis) e "Em branco".
-- `lib/external-db/receitas/registro.ts` — a receita `tabela-direta` registrada no mapa de receitas.
-- `app/app/integracao-dados/[id]/_components/ReceitasProntas.tsx` — "Adicionar receita" oferece as três receitas; editor da tabela direta com os mesmos componentes/estilo de Campos da R2 + tabela, coluna do id, coluna do título, "só mostrar quando" e "esconder quando"; modelo aplica com 1 clique e pergunta antes de apagar o que já foi digitado.
-- `lib/i18n/dicionario.ts` — novas frases com tradução `es` (sem repetir chave).
-- `lib/mcp/tools/receitas-externas.ts` e catálogo — a receita nova aparece com os filtros que a instância declarou (`descreverFiltrosDaInstanciaTabelaDireta`). D8 continua: o rastro só guarda contagem.
-- `lib/external-db/receitas/tabela-direta.unit.test.ts` — unit (SQL, `?` = valores, quoting, filtro desconhecido, validador com e sem a tabela liberada, coluna não liberada recusada).
-- `app/app/integracao-dados/[id]/_components/ReceitasProntas.tabela-direta.test.tsx` — tela (escolher receita, modelo CCT, editar, PUT).
-- `tests/mysql/receita-tabela-direta.test.ts` — MySQL 8 de verdade: tabela CCT real (`_ID`, `cct_status`, `titulo`, `preco`, `quartos`, `bairro`, `cidade`, `area`, ...) e outra tabela de nicho diferente (`carros`); prova filtros, "só publicados", "esconder" e que bairro/cidade/quartos saem na linha.
+### What changed
+- `lib/external-db/receitas/tipos.ts` — family `tabela-direta` added to `FamiliaReceita`.
+- `lib/external-db/receitas/tabela-direta.ts` — `RECEITA_TABELA_DIRETA` (id `tabela-direta`, family `tabela-direta`): Zod of fixed and search, `tabelas()` = only the table informed, `colunas()` = the mapped columns (lock of sources/columns released — D4), `montar()` with `?` always, identifiers with `quotarIdentificadorMysql`, output nickname quoted, price with `precoNumero`, unknown filter = error (same pattern as `validarFiltrosDaBusca` from R2).
+- `lib/external-db/receitas/modelos-tabela-direta.ts` — model JetEngine CCT (real estate) and "Blank".
+- `lib/external-db/receitas/registro.ts` — the revenue `tabela-direta` recorded in the revenue map.
+- `app/app/integracao-dados/[id]/_components/ReceitasProntas.tsx` — "Add recipe" offers all three recipes; direct table editor with the same components/fields style as R2 + table, id column, title column, "only show when" and "hide when"; model applies with 1 click and asks before deleting what has already been typed.
+- `lib/i18n/dicionario.ts` — new sentences with translation `es` (without repeating key).
+- `lib/mcp/tools/receitas-externas.ts` and catalog — the new recipe appears with the filters that the instance declared (`descreverFiltrosDaInstanciaTabelaDireta`). D8 continues: the trail only keeps count.
+- `lib/external-db/receitas/tabela-direta.unit.test.ts` — unit (SQL, `?` = values, quoting, unknown filter, validator with and without freed table, unfreed column refused).
+- `app/app/integracao-dados/[id]/_components/ReceitasProntas.tabela-direta.test.tsx` — screen (choose recipe, CCT model, edit, PUT).
+- `tests/mysql/receita-tabela-direta.test.ts` — real MySQL 8: real CCT table (`_ID`, `cct_status`, `titulo`, `preco`, `quartos`, `bairro`, `cidade`, `area`, ...) and another different niche table (`carros`); try filters, "only published", "hide" and which neighborhood/city/rooms come out on the line.
 
-### O que NÃO entra nesta fatia
-- Foto/`imagem_url`: é a R4.
-- Ida ao funil e sugestão automática de campos: é a R5.
-- Runbook do leigo: é a R6.
+### What is NOT included in this slice
+- Photo/`imagem_url`: it's R4.
+- Go to the pipeline and automatically suggest fields: it's R5.
+- Layman's runbook: it's the R6.
 
-Destino: núcleo, dentro do módulo de banco externo, que nasce desligado.
+Destino: core, inside the external bank module, which is born switched off.
 
-## R4 entregue: `imagem_url` no envio do agente
+## R4 delivered: `imagem_url` on agent submission
 
-O `send_message` ganha `imagem_url` (URL https de uma imagem jpg, png ou webp
-que uma ferramenta de dados devolveu no mesmo turno). O CRM
-baixa a imagem com a própria rede, confere, guarda no Storage da conversa e
-manda ao canal só o `storagePath`, como a foto do catálogo. O gateway de
-mensageria nunca recebe a URL da fonte. Sai pela mesma cadeia `before_send`
-do texto (pacing, LGPD, opt-out, teto de envios do turno).
+`send_message` wins `imagem_url` (https URL of a jpg, png or webp image
+that a data tool returned in the same turn). The CRM
+download the image from the network itself, check it, save it in the conversation's Storage and
+send the channel just `storagePath`, like the photo in the catalogue. The gateway
+messenger never receives the source URL. Exits through the same chain `before_send`
+of the text (pacing, LGPD, opt-out, shift sending ceiling).
 
-### Revisões à D7 e ao fora de escopo (aceitas na triagem em 22/10/2026)
+### Revisions to D7 and out of scope (accepted in screening on 10/22/2026)
 
-Três, explícitas, lidas na triagem do PR #3276 e confirmadas na de 06/11/2026.
-Não há decisão do dono sobre elas; o que este texto atribuía a ele não tinha rastro.
+Three, explicit, read in the PR screening #3276 and confirmed in the one on 11/06/2026.
+There is no decision by the owner about them; what this text attributed to him had no trace.
 
-1. **Cópia da foto para o Storage.** O fora de escopo excluía "cópia de mídia para o
-   nosso Storage". A R4 guarda a foto de um envio na conversa e manda ao canal só o
-   `storagePath`, para a URL da fonte não chegar ao gateway. Sincronizar ou copiar
-   mídia em lote segue fora de escopo.
-2. **A guarda do fetch.** A D7 cita `assertUrlDeMidiaSegura`, e a R4 não a chama: usa
-   as duas peças por baixo dela, `assertSafeOutboundUrl` e `ipEhEspecial`. Aquela
-   função valida o destino e não devolve o IP, e o download precisa conectar ao IP que
-   validou. A exceção do Storage assinado não se aplica aqui.
-3. **"Falha de mídia nunca derruba o texto" vale até a guarda.** Falha no download, na
-   conferência ou na guarda deixa a mensagem só com texto. Com a foto guardada, o corpo
-   vira legenda (`enviarComFotos`) e não há recuo para texto: se o canal recusar, o
-   desfecho é `failed`, o retorno traz `envio_falhou` e o texto não sai naquele envio.
-   A foto do catálogo se comporta igual. É esse caminho que o C3 mede.
+1. **Copy of photo to Storage.** Out of scope excluded "copy of media to Storage.
+   our Storage". R4 stores a photo of a submission in the conversation and sends only the
+   `storagePath`, so the source URL does not reach the gateway. Sync or copy
+   batch media remains out of scope.
+2. **The fetch guard.** D7 mentions `assertUrlDeMidiaSegura`, and R4 doesn't call it: it uses
+   the two pieces underneath it, `assertSafeOutboundUrl` and `ipEhEspecial`. That one
+   function validates the destination and does not return the IP, and the download needs to connect to the IP that
+   validated. The Signed Storage exception does not apply here.
+3. **"Media failure never drops the text" is worth the guard.** Failed to download,
+   conference or guard leaves the message with text only. With the photo saved, the body
+   becomes a subtitle (`enviarComFotos`) and there is no indentation for text: if the channel refuses, the
+   outcome is `failed`, the return brings `envio_falhou` and the text does not appear in that sending.
+   The photo in the catalog behaves the same. It is this path that C3 measures.
 
-### O que mudou
-- `lib/agent-engine/agent/baixar-imagem-segura.ts` (novo) — `baixarImagemSegura`:
-  forma e extensão (`formatoDeImagemPorUrl`), guarda textual de saída
-  (`assertSafeOutboundUrl`), DNS resolvido UMA vez e recusa se qualquer endereço
-  for especial (`ipEhEspecial`), conexão SOMENTE ao IP validado pela opção
-  `lookup` do `node:https` (hostname da URL segue sendo o do SNI e do Host),
-  nunca segue redirect (qualquer 3xx é `redirect_recusado`), só status 200,
-  teto de 5 MB lido em pedaços (para ao passar, `imagem_grande_demais`),
-  timeout total de 8 s, content-type igual ao MIME da extensão e bytes mágicos
-  conferidos (`conteudo_nao_e_imagem`). `guardarImagemNaConversa` grava em
-  `whatsapp-media/<tenant>/<conversa>/externa-<hash>.<ext>` (nome pelo conteúdo;
-  409 é sucesso) e recusa caminho fora da conversa (`isMediaPathOwnedBy`).
-- `lib/agent-engine/agent/imagem-por-url.ts` — `formatoDeImagemPorUrl` (também
-  usado pela prévia), `descreverSemQuery` (o log leva host + caminho, nunca a
-  query) e `criarProcedenciaDeImagens` (ver "Procedência da URL").
-- `lib/agent-engine/agent/inbound-turn.ts` — schema de `send_message` com
-  `imagem_url`; `produto_codigo` + `imagem_url` juntos devolvem
-  `imagem_e_produto_juntos` e liberam a reserva do `dupTrava`; download e guarda
-  rodam antes da cadeia e fora da prévia; falha em qualquer um dos dois deixa a
-  mensagem só com texto e o retorno traz `foto_recusada`; o resultado traz `foto_enviada`.
-  O `tenantId` que vai ao caminho é o do turno.
-- `lib/agent-engine/agent/preview.ts` — na prévia NADA é buscado, baixado nem
-  guardado; só o formato e a procedência são conferidos (sem rede) e o retorno traz
-  `foto_enviada: false` e `foto_prevista`.
-- `lib/agent-engine/agent/fotos-do-produto.ts` — sem mudança (volta ao original).
-- Testes: `lib/agent-engine/agent/baixar-imagem-segura.test.ts`,
+### What changed
+- `lib/agent-engine/agent/baixar-imagem-segura.ts` (new) — `baixarImagemSegura`:
+  form and extension (`formatoDeImagemPorUrl`), output textual guard
+  (`assertSafeOutboundUrl`), DNS resolved ONCE and refuses if any address
+  is special (`ipEhEspecial`), connection ONLY to the IP validated by the option
+  `lookup` from `node:https` (hostname of the URL remains that of the SNI and the Host),
+  never follows redirect (any 3xx is `redirect_recusado`), only status 200,
+  5 MB ceiling read in chunks (stops when passing, `imagem_grande_demais`),
+  total timeout of 8 s, content-type equal to the extension's MIME and magic bytes
+  checked (`conteudo_nao_e_imagem`). `guardarImagemNaConversa` writes to
+  `whatsapp-media/<tenant>/<conversa>/externa-<hash>.<ext>` (name by content;
+  409 is success) and refuses to exit the conversation (`isMediaPathOwnedBy`).
+- `lib/agent-engine/agent/imagem-por-url.ts` — `formatoDeImagemPorUrl` (also
+  used by the preview), `descreverSemQuery` (the log takes host + path, never the
+  query) and `criarProcedenciaDeImagens` (see "URL provenance").
+- `lib/agent-engine/agent/inbound-turn.ts` — `send_message` schema with
+  `imagem_url`; `produto_codigo` + `imagem_url` together they give back
+  `imagem_e_produto_juntos` and release `dupTrava`'s reservation; download and save
+  run before the chain and outside the preview; Failure in either of the two leaves the
+  message with text only and the return brings `foto_recusada`; the result brings `foto_enviada`.
+  The `tenantId` that goes on the path is the one on the shift.
+- `lib/agent-engine/agent/preview.ts` — in the preview NOTHING is fetched, downloaded or
+  stored; only the format and origin are checked (without network) and the return brings
+  `foto_enviada: false` and `foto_prevista`.
+- `lib/agent-engine/agent/fotos-do-produto.ts` — no change (returns to original).
+- Tests: `lib/agent-engine/agent/baixar-imagem-segura.test.ts`,
   `lib/agent-engine/agent/imagem-por-url.test.ts`,
-  `lib/agent-engine/agent/preview-imagem-por-url.test.ts`,
+`lib/agent-engine/agent/preview-imagem-por-url.test.ts`,
   `tests/unit/send-message-manda-imagem-por-url.test.ts`.
 
-### O que NÃO entra nesta fatia
-- As receitas prontas de WordPress e WooCommerce ainda não devolvem URL de foto.
-  Resolver anexo → URL é fatia à parte. Uma coluna de foto mapeada na receita de
-  tabela direta, ou lida por `crm_query_external_data`, já alcança `imagem_url`.
-- Célula com vários endereços (galeria separada por vírgula ou `|`) não autoriza
-  nenhum deles: a foto é recusada. Separar a lista é da mesma fatia.
-- Foto do catálogo (`produto_codigo`) continua como estava.
-- Modo assistido: o rascunho guarda só o texto, então a foto não vai junto. A do
-  catálogo também não; `foto_prevista` diz o que o envio real faria.
-- Rastro: `ai_agent_runs.tool_calls` guarda `imagem_url` inteira, com a query.
-  `descreverSemQuery` cobre só o log, e essa tabela não tem expurgo por tempo.
-- Nenhuma migration, tela ou variável de ambiente nova.
+### What is NOT included in this slice
+- The ready-made recipes for WordPress and WooCommerce still do not return photo URLs.
+  Resolve attachment → URL is slice apart. A photo column mapped to the recipe
+  direct table, or read by `crm_query_external_data`, already reaches `imagem_url`.
+- Cell with multiple addresses (comma separated gallery or `|`) does not authorize
+  none of them: the photo is rejected. Separating the list is the same slice.
+- Photo from the catalog (`produto_codigo`) remains as it was.
+- Assisted mode: the draft only saves the text, so the photo does not go with it. The
+  neither does the catalogue; `foto_prevista` says what the actual send would do.
+- Trace: `ai_agent_runs.tool_calls` stores `imagem_url` in its entirety, with the query.
+  `descreverSemQuery` only covers the log, and this table does not have time purge.
+- No new migrations, screens or environment variables.
 
-### C3 medido em 10/11/2026
-Seis envios reais, um por formato e tamanho, num número de teste nosso conectado por
-QR Code (WAHA 2026.7.2), para o próprio número. O código é o do head `b572115882` do
-PR #3276, chamado direto, sem o modelo e sem o handler de mensagens:
-`baixarImagemSegura` → `guardarImagemNaConversa` → URL assinada de 600 s (a mesma do
-handler) → `wahaAdapter.send` com `wahaSendPlanFor('image')`. As imagens são neutras
-(gradiente com ruído), servidas por https público (túnel da Cloudflare) a partir da
-máquina de testes, com o content-type de cada formato.
+### C3 measured on 11/10/2026
+Six real shipments, one per shape and size, in a test number of ours connected by
+QR Code (WAHA 2026.7.2), for the number itself. The code is from head `b572115882` of
+PR #3276, called directly, without the model and without the message handler:
+`baixarImagemSegura` → `guardarImagemNaConversa` → 600s signed URL (same as
+handler) → `wahaAdapter.send` with `wahaSendPlanFor('image')`. Images are neutral
+(gradient with noise), served by public https (Cloudflare tunnel) from the
+testing machine, with the content-type of each format.
 
-| Caso | Bytes | Download pelo CRM | Guarda no Storage | Canal (o gateway baixa e o WhatsApp aceita) | Total | Desfecho |
+| Case | Bytes | Download via CRM | Save in Storage | Channel (gateway downloads and WhatsApp accepts) | Total | Outcome |
 |---|---|---|---|---|---|---|
 | jpg pequena (800×600) | 115.039 | 105 ms | 20 ms | 1.701 ms | 1.832 ms | aceita |
 | png pequena (800×600) | 875.052 | 226 ms | 38 ms | 1.489 ms | 1.758 ms | aceita |
 | webp pequena (800×600) | 99.084 | 88 ms | 23 ms | 1.066 ms | 1.183 ms | aceita |
-| jpg grande (3132×2349) | 5.227.303 | 1.241 ms | 62 ms | 3.569 ms | 4.883 ms | aceita |
-| png grande (1613×1210) | 5.189.292 | 1.625 ms | 46 ms | 2.338 ms | 4.014 ms | aceita |
-| webp grande (3216×2412) | 5.186.192 | 1.278 ms | 51 ms | 2.850 ms | 4.184 ms | aceita |
+| large jpg (3132×2349) | 5,227,303 | 1,241 ms | 62ms | 3,569 ms | 4,883 ms | accepted |
+| large png (1613×1210) | 5,189,292 | 1,625 ms | 46ms | 2,338 ms | 4,014 ms | accepted |
+| large webp (3216×2412) | 5,186,192 | 1,278 ms | 51 ms | 2,850 ms | 4,184 ms | accepted |
 
-- **Nenhuma recusa.** A maior foto tem 99,7% do teto de 5 MB (5.242.880 bytes).
-- **"Aceita"** quer dizer: o gateway devolveu o id da mensagem, e o WhatsApp confirmou o
-  recebimento no servidor (ack `SERVER`) já na primeira consulta, 3 s depois do envio.
-  Os seis ficaram registrados como `imageMessage` com o tipo original (`image/jpeg`,
-  `image/png`, `image/webp`): o webp sai como foto, não como figurinha.
-- O gateway baixou cada URL assinada uma vez, inteira (log do servidor de teste).
-- O pior total foi 4,9 s, abaixo do timeout de download (8 s), que vale só para a ida
-  à fonte. O tempo do canal depende da rede entre o gateway e o Storage; aqui eles
-  estavam em máquinas diferentes, ligadas pela internet.
+- **No declines.** The largest photo is 99.7% of the 5 MB ceiling (5,242,880 bytes).
+- **"Accepted"** means: the gateway returned the message id, and WhatsApp confirmed the
+reception on the server (ack `SERVER`) in the first query, 3 s after sending.
+The six were registered as `imageMessage` with the original type (`image/jpeg`,
+`image/png`, `image/webp`): the webp comes out as a photo, not as a sticker.
+- The gateway downloaded each signed URL once, in its entirety (test server log).
+- The worst total was 4.9 s, below the download timeout (8 s), which only applies to the one-way trip
+to the source. The channel time depends on the network between the gateway and Storage; here they
+they were on different machines, connected via the internet.
 
-### NÃO MEDIDO
-- C3 no canal oficial da Meta: a medição acima cobre só o número conectado por QR Code.
-- Entrega no aparelho de outra pessoa (ack `DEVICE`): o destinatário foi o próprio
-  número, que não gera esse recibo.
-- C4: volume de itens por turno com fotos (continua na prova com gente).
-- Que o `lookup` fixado funciona com outros CDNs (TLS e SNI): medido contra
-  `www.gstatic.com` e, na medição do C3, contra a Cloudflare (`trycloudflare.com`),
-  em download real, sem pool (`agent: false`).
-- Se o gateway bloqueia algo que o CRM já baixou: não sabemos, porque o gateway
-  não recebe mais a URL.
+### NOT MEASURED
+- C3 on the official Meta channel: the measurement above only covers the number connected by QR Code.
+- Delivery to someone else's device (ack `DEVICE`): the recipient was the person themselves
+number, which does not generate this receipt.
+- C4: volume of items per shift with photos (continues in the test with people).
+- That the fixed `lookup` works with other CDNs (TLS and SNI): measured against
+`www.gstatic.com` and, when measuring C3, against Cloudflare (`trycloudflare.com`),
+in real download, without pool (`agent: false`).
+- If the gateway blocks something that the CRM has already downloaded: we don't know, because the gateway
+no longer receives the URL.
 
-### Procedência da URL
-O `send_message` só busca uma `imagem_url` que seja, igual, o valor inteiro de um
-campo do resultado de `crm_consultar_receita` ou `crm_query_external_data` no mesmo
-turno. Endereço no meio de um texto não conta. Fora disso nada é baixado: a mensagem
-sai só com o texto e o retorno traz `foto_recusada: url_fora_dos_resultados`. A prévia
-confere a mesma regra e avisa (`imagem_recusada`). Resultado de outra ferramenta não
-conta, porque pode repetir o que o contato escreveu, e endereço que já estava nos
-argumentos da chamada também não. `crm_search_products` fica de fora porque devolve
-só a contagem de `fotos`; a foto do catálogo sai por `produto_codigo`.
-Sem padrão novo para ninguém: o campo nasce com a guarda, e nenhuma instalação
-usava `imagem_url` antes dela.
+### URL origin
+`send_message` only searches for a `imagem_url` that is equal to the integer value of a
+result field of `crm_consultar_receita` or `crm_query_external_data` in the same
+shift. Address in the middle of a text does not count. Other than that, nothing is downloaded: the message
+It comes out with just the text and the return brings `foto_recusada: url_fora_dos_resultados`. The preview
+check the same rule and notify (`imagem_recusada`). Result from another tool
+account, because it can repeat what the contact wrote, and address that was already in the
+neither do call arguments. `crm_search_products` is left out because he returns
+just the count of `fotos`; the photo in the catalog is `produto_codigo`.
+No new standard for anyone: the field is born with the guard, and no installation
+used `imagem_url` before her.
 
-A guarda confere de onde o endereço veio; destino e conteúdo seguem conferidos pelo
-download. O que uma tabela externa guarda é dado da organização, e ela responde por ele.
+The guard checks where the address came from; destination and content are checked by the
+download. What an external table stores is the organization's data, and it responds for it.

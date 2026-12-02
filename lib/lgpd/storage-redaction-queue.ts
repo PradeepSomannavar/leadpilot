@@ -54,7 +54,7 @@ export async function drainStorageRedactionQueue(
     stats.attempted++;
     const nextAttempts = row.attempts + 1;
 
-    // Todo enfileiramento passa por aqui: a régua fica num ponto só.
+
     if (!isMediaPathInOrganization(row.object_path, row.organization_id)) {
       await admin
         .from("storage_redaction_queue")

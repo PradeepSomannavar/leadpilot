@@ -11,7 +11,7 @@ vi.mock("@/hooks/ai/useCases", async () => {
   return { ...actual, useCases: (...args: unknown[]) => useCasesMock(...args) };
 });
 
-// CaseDetail é testado à parte; aqui só a lista importa.
+
 vi.mock("@/app/app/ai/cases/_components/CaseDetail", () => ({
   CaseDetail: () => null,
 }));
@@ -22,11 +22,11 @@ function wrap(ui: React.ReactNode) {
   return <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>;
 }
 
-function filaVazia() {
+function queueEmpty() {
   useCasesMock.mockReturnValue({ isLoading: false, data: { open_count: 0, cases: [] } });
 }
 
-function filaComCaso() {
+function queueWithCase() {
   useCasesMock.mockReturnValue({
     isLoading: false,
     data: {
@@ -49,83 +49,83 @@ function filaComCaso() {
   });
 }
 
-const DESLIGADO: AvisoDeVazioDeCasos = {
+const DISABLED: AvisoDeVazioDeCasos = {
   motivo: "chave_desligada",
   href: "/app/ai/agents/ag-1#cases_enabled",
   alvo: "agente",
   podeEditar: true,
 };
 
-describe("Casos — a tela vazia explica por que está vazia", () => {
-  it("chave desligada: nomeia a opção, diz o motivo e leva ao cartão do agente", () => {
-    filaVazia();
-    render(wrap(<CaseList aviso={DESLIGADO} />));
+describe("Cases — Empty screen explains why it is empty", () => {
+  it("key off: names the option, says the reason and leads to the agent card", () => {
+    queueEmpty();
+    render(wrap(<CaseList aviso={DISABLED} />));
 
-    const bloco = screen.getByTestId("casos-sem-chave");
-    expect(bloco).toHaveTextContent(/No agent in this organization is allowed to open cases/i);
-    // O NOME do recurso, como está no cartão do agente — é o que a pessoa
-    // precisa procurar quando abrir o formulário.
-    expect(bloco).toHaveTextContent(/Let the agent ask someone for a task and keep talking/);
-    expect(bloco).toHaveTextContent(/Ask for help without leaving the conversation/);
-    // O MOTIVO, dito por extenso.
-    expect(bloco).toHaveTextContent(/This screen is empty because the option “Let the agent ask someone for a task and keep talking”, in the agent’s “Ask for help without leaving the conversation” card, is turned off — it comes off by default\./);
+    const block = screen.getByTestId("casos-sem-chave");
+    expect(block).toHaveTextContent(/No agent in this organization is allowed to open cases/i);
 
-    // O LINK, para o cartão onde se liga (o `id` do Switch em AgentForm).
-    const link = within(bloco).getByRole("link", { name: "Open the agent" });
+
+    expect(block).toHaveTextContent(/Let the agent ask someone for a task and keep talking/);
+    expect(block).toHaveTextContent(/Ask for help without leaving the conversation/);
+
+    expect(block).toHaveTextContent(/This screen is empty because the option “Let the agent ask someone for a task and keep talking”, in the agent’s “Ask for help without leaving the conversation” card, is turned off — it comes off by default\./);
+
+
+    const link = within(block).getByRole("link", { name: "Open the agent" });
     expect(link).toHaveAttribute("href", "/app/ai/agents/ag-1#cases_enabled");
 
-    // E o vazio genérico NÃO aparece ao lado: uma tela, uma explicação.
+
     expect(screen.queryByText("No open cases")).not.toBeInTheDocument();
   });
 
-  it("chave ligada e nenhum caso: estado vazio normal, sem mandar ligar o que já está ligado", () => {
-    filaVazia();
+  it("key on and no case: normal empty state, without turning on what is already on", () => {
+    queueEmpty();
     render(wrap(<CaseList aviso={null} />));
 
     expect(screen.getByText("No open cases")).toBeInTheDocument();
     expect(screen.queryByTestId("casos-sem-chave")).not.toBeInTheDocument();
-    // O texto normal cita o interruptor (diz quem abre caso); o que não pode é
-    // acusar a chave de desligada ou mandar a pessoa ligá-la.
+
+
     expect(screen.queryByText(/está desligada/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("com caso na fila: a lista aparece e nenhum aviso de configuração", () => {
-    filaComCaso();
-    // Mesmo que a leitura diga "desligada", fila com caso não vira aviso: o
-    // vazio é o que se explica, não o preenchido.
-    render(wrap(<CaseList aviso={DESLIGADO} />));
+  it("with case in queue: list appears and no configuration warning", () => {
+    queueWithCase();
+
+
+    render(wrap(<CaseList aviso={DISABLED} />));
 
     expect(screen.getByTestId("case-item")).toHaveTextContent("Cliente pede desconto acima do permitido");
     expect(screen.queryByTestId("casos-sem-chave")).not.toBeInTheDocument();
   });
 
-  it("sem permissão de editar: sem botão que leve a 403, e diz quem pode ligar", () => {
-    filaVazia();
+  it("no permission to edit: no button that leads to 403, and says who can call", () => {
+    queueEmpty();
     render(
       wrap(
         <CaseList aviso={{ motivo: "chave_desligada", href: null, alvo: "agente", podeEditar: false }} />,
       ),
     );
 
-    const bloco = screen.getByTestId("casos-sem-chave");
-    expect(bloco).toHaveTextContent(/No agent in this organization is allowed to open cases/i);
-    expect(within(bloco).queryByRole("link")).not.toBeInTheDocument();
-    expect(bloco).toHaveTextContent(/Only an organization administrator can turn this option on/);
+    const block = screen.getByTestId("casos-sem-chave");
+    expect(block).toHaveTextContent(/No agent in this organization is allowed to open cases/i);
+    expect(within(block).queryByRole("link")).not.toBeInTheDocument();
+    expect(block).toHaveTextContent(/Only an organization administrator can turn this option on/);
   });
 
-  it("gestor (vê o agente, não edita): link existe, rótulo não promete edição", () => {
-    filaVazia();
+  it("manager (sees the agent, does not edit): link exists, label does not promise editing", () => {
+    queueEmpty();
     render(
-      wrap(<CaseList aviso={{ ...DESLIGADO, alvo: "agente", podeEditar: false }} />),
+      wrap(<CaseList aviso={{ ...DISABLED, alvo: "agente", podeEditar: false }} />),
     );
 
     const link = screen.getByRole("link", { name: "View the agent" });
     expect(link).toHaveAttribute("href", "/app/ai/agents/ag-1#cases_enabled");
   });
 
-  it("vários agentes: o link leva à lista, porque escolher um seria inventar qual deve poder", () => {
-    filaVazia();
+  it("several agents: the link takes you to the list, because choosing one would mean inventing which one should be able to", () => {
+    queueEmpty();
     render(
       wrap(<CaseList aviso={{ motivo: "chave_desligada", href: "/app/ai/agents", alvo: "lista", podeEditar: true }} />),
     );
@@ -133,19 +133,19 @@ describe("Casos — a tela vazia explica por que está vazia", () => {
     expect(screen.getByRole("link", { name: "View the agents" })).toHaveAttribute("href", "/app/ai/agents");
   });
 
-  it("chave ligada só no rascunho: o vazio pede a publicação, não a chave", () => {
-    filaVazia();
-    render(wrap(<CaseList aviso={{ ...DESLIGADO, motivo: "falta_publicar" }} />));
+  it("key turned on only in the draft: the void asks for publication, not the key", () => {
+    queueEmpty();
+    render(wrap(<CaseList aviso={{ ...DISABLED, motivo: "falta_publicar" }} />));
 
-    const bloco = screen.getByTestId("casos-sem-chave");
-    expect(bloco).toHaveTextContent(/The option to open cases is on, but the agent has not been published/i);
-    expect(bloco).toHaveTextContent(/Open the agent and publish the version so the AI can start asking for help here\./i);
-    expect(bloco).not.toHaveTextContent(/está desligada/i);
+    const block = screen.getByTestId("casos-sem-chave");
+    expect(block).toHaveTextContent(/The option to open cases is on, but the agent has not been published/i);
+    expect(block).toHaveTextContent(/Open the agent and publish the version so the AI can start asking for help here\./i);
+    expect(block).not.toHaveTextContent(/está desligada/i);
   });
 
-  it("organização sem agente nenhum: diz que falta configurar o agente", () => {
-    filaVazia();
-    render(wrap(<CaseList aviso={{ ...DESLIGADO, motivo: "sem_agente", alvo: "lista", href: "/app/ai/agents" }} />));
+  it("organization without any agent: says that the agent needs to be configured", () => {
+    queueEmpty();
+    render(wrap(<CaseList aviso={{ ...DISABLED, motivo: "sem_agente", alvo: "lista", href: "/app/ai/agents" }} />));
 
     expect(screen.getByTestId("casos-sem-chave")).toHaveTextContent(/No agent configured yet/i);
   });

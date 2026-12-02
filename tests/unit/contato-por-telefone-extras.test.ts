@@ -11,67 +11,67 @@ import {
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "aaaaaaaa-0000-4000-8000-000000000002";
 
-const SEM_NONO = "+553284793302";
-const COM_NONO = "+5532984793302";
-const NUMERO_DO_PRINCIPAL = "+5531991112222";
+const WITHOUT_NONO = "+553284793302";
+const WITH_NONO = "+5532984793302";
+const NUMBER_DO_MAIN = "+5531991112222";
 
-interface Linha {
-  [coluna: string]: unknown;
+interface Row {
+  [column: string]: unknown;
 }
-interface Banco {
-  contacts: Linha[];
-  contact_phones: Linha[];
+interface Database {
+  contacts: Row[];
+  contact_phones: Row[];
 }
-interface Filtro {
+interface Filter {
   tabela: string;
   op: "eq" | "in" | "is" | "not";
   coluna: string;
   valor: unknown;
 }
 
-function fakeAdmin(banco: Banco, filtros: Filtro[] = []) {
+function fakeAdmin(database: Database, filters: Filter[] = []) {
   return {
-    from(tabela: string) {
-      const linhas = banco[tabela as keyof Banco] ?? [];
-      let resultado: Linha[] = linhas;
-      let limite: number | null = null;
-      // Como o PostgREST: devolve só as colunas pedidas no `select`.
-      let colunasPedidas: string[] | null = null;
-      const projeta = (rs: Linha[]): Linha[] =>
-        colunasPedidas
-          ? rs.map((r) => Object.fromEntries(colunasPedidas!.map((k) => [k, r[k]])))
+    from(table: string) {
+      const rows = database[table as keyof Database] ?? [];
+      let result: Row[] = rows;
+      let limit: number | null = null;
+
+      let columnsRequests: string[] | null = null;
+      const projeta = (rs: Row[]): Row[] =>
+        columnsRequests
+          ? rs.map((r) => Object.fromEntries(columnsRequests!.map((k) => [k, r[k]])))
           : rs;
       const b = {
-        select(colunas?: string) {
-          if (colunas) colunasPedidas = colunas.split(",").map((s) => s.trim());
+        select(columns?: string) {
+          if (columns) columnsRequests = columns.split(",").map((s) => s.trim());
           return b;
         },
-        eq(coluna: string, valor: unknown) {
-          filtros.push({ tabela, op: "eq", coluna, valor });
-          resultado = resultado.filter((r) => r[coluna] === valor);
+        eq(column: string, value: unknown) {
+          filters.push({ tabela: table, op: "eq", coluna: column, valor: value });
+          result = result.filter((r) => r[column] === value);
           return b;
         },
-        in(coluna: string, valores: unknown[]) {
-          filtros.push({ tabela, op: "in", coluna, valor: valores });
-          resultado = resultado.filter((r) => valores.includes(r[coluna]));
+        in(column: string, values: unknown[]) {
+          filters.push({ tabela: table, op: "in", coluna: column, valor: values });
+          result = result.filter((r) => values.includes(r[column]));
           return b;
         },
-        is(coluna: string, valor: null) {
-          filtros.push({ tabela, op: "is", coluna, valor });
-          resultado = resultado.filter((r) => (r[coluna] ?? null) === valor);
+        is(column: string, value: null) {
+          filters.push({ tabela: table, op: "is", coluna: column, valor: value });
+          result = result.filter((r) => (r[column] ?? null) === value);
           return b;
         },
         limit(n: number) {
-          limite = n;
+          limit = n;
           return b;
         },
         maybeSingle() {
-          const primeira = projeta(limite !== null ? resultado.slice(0, limite) : resultado)[0] ?? null;
-          return Promise.resolve({ data: primeira, error: null });
+          const first = projeta(limit !== null ? result.slice(0, limit) : result)[0] ?? null;
+          return Promise.resolve({ data: first, error: null });
         },
         then(onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) {
-          const corte = projeta(limite !== null ? resultado.slice(0, limite) : resultado);
-          return Promise.resolve({ data: corte, error: null }).then(onF, onR);
+          const cut = projeta(limit !== null ? result.slice(0, limit) : result);
+          return Promise.resolve({ data: cut, error: null }).then(onF, onR);
         },
       };
       return b;
@@ -80,14 +80,14 @@ function fakeAdmin(banco: Banco, filtros: Filtro[] = []) {
   } as any;
 }
 
-/** Ficha viva com principal e, opcionalmente, um extra apontando para ela. */
-function bancoComUmExtra(extra: { numero: string; org?: string; dona?: string } | null): Banco {
-  const banco: Banco = {
+
+function databaseWithOneExtra(extra: { numero: string; org?: string; dona?: string } | null): Database {
+  const database: Database = {
     contacts: [
       {
         id: "dona",
         organization_id: ORG,
-        phone_number: NUMERO_DO_PRINCIPAL,
+        phone_number: NUMBER_DO_MAIN,
         name: "Clínica Aurora",
         is_blocked: false,
         is_personal: false,
@@ -97,149 +97,149 @@ function bancoComUmExtra(extra: { numero: string; org?: string; dona?: string } 
     contact_phones: [],
   };
   if (extra) {
-    banco.contact_phones.push({
+    database.contact_phones.push({
       organization_id: extra.org ?? ORG,
       contact_id: extra.dona ?? "dona",
       phone_number: extra.numero,
     });
   }
-  return banco;
+  return database;
 }
 
-describe("sem extra: o resultado é o de hoje", () => {
-  it("principal achado pela grafia sem o nono continua igual e sem a marca de extra", async () => {
-    const banco = bancoComUmExtra(null);
-    banco.contacts[0]!.phone_number = COM_NONO;
+describe("no extra: the result is today", () => {
+  it("main finding due to the spelling without the ninth remains the same and without the extra mark", async () => {
+    const database = databaseWithOneExtra(null);
+    database.contacts[0]!.phone_number = WITH_NONO;
 
-    const achado = await encontrarContatoPorTelefone(fakeAdmin(banco), ORG, SEM_NONO);
+    const find = await encontrarContatoPorTelefone(fakeAdmin(database), ORG, WITHOUT_NONO);
 
-    expect(achado).toEqual({ id: "dona", phone_number: COM_NONO });
-    expect(achado).not.toHaveProperty("achado_pelo_extra");
+    expect(find).toEqual({ id: "dona", phone_number: WITH_NONO });
+    expect(find).not.toHaveProperty("achado_pelo_extra");
   });
 
-  it("número que não existe em lugar nenhum continua null", async () => {
-    const achado = await encontrarContatoPorTelefone(fakeAdmin(bancoComUmExtra(null)), ORG, "+14155550123");
-    expect(achado).toBeNull();
+  it("number that doesn't exist anywhere remains null", async () => {
+    const find = await encontrarContatoPorTelefone(fakeAdmin(databaseWithOneExtra(null)), ORG, "+14155550123");
+    expect(find).toBeNull();
   });
 });
 
-describe("sem principal, o extra acha a ficha DONA", () => {
-  it("devolve a dona e o número que chegou, marcado como achado pelo extra", async () => {
-    const banco = bancoComUmExtra({ numero: COM_NONO });
+describe("without main, the extra finds the DONA chip", () => {
+  it("returns the owner and the number that arrived, marked as found by the extra", async () => {
+    const database = databaseWithOneExtra({ numero: WITH_NONO });
 
-    const achado = await encontrarContatoPorTelefone(fakeAdmin(banco), ORG, SEM_NONO);
+    const find = await encontrarContatoPorTelefone(fakeAdmin(database), ORG, WITHOUT_NONO);
 
-    expect(achado).toEqual({ id: "dona", phone_number: COM_NONO, achado_pelo_extra: true });
+    expect(find).toEqual({ id: "dona", phone_number: WITH_NONO, achado_pelo_extra: true });
   });
 
-  it("o principal ganha do extra: se os dois existirem, quem vale é a ficha do principal", async () => {
-    // Estado que a regra "um número, uma ficha" tenta evitar. Se existir, o
-    // principal é a resposta de sempre — o extra só entra quando não há principal.
-    const banco: Banco = {
+  it("the main one wins over the extra one: if both exist, the main one is the one that counts", async () => {
+
+
+    const database: Database = {
       contacts: [
-        { id: "principal", organization_id: ORG, phone_number: COM_NONO, is_merged_into: null },
-        { id: "outra", organization_id: ORG, phone_number: NUMERO_DO_PRINCIPAL, is_merged_into: null },
+        { id: "principal", organization_id: ORG, phone_number: WITH_NONO, is_merged_into: null },
+        { id: "outra", organization_id: ORG, phone_number: NUMBER_DO_MAIN, is_merged_into: null },
       ],
-      contact_phones: [{ organization_id: ORG, contact_id: "outra", phone_number: COM_NONO }],
+      contact_phones: [{ organization_id: ORG, contact_id: "outra", phone_number: WITH_NONO }],
     };
 
-    const achado = await encontrarContatoPorTelefone(fakeAdmin(banco), ORG, COM_NONO);
+    const find = await encontrarContatoPorTelefone(fakeAdmin(database), ORG, WITH_NONO);
 
-    expect(achado?.id).toBe("principal");
-    expect(achado).not.toHaveProperty("achado_pelo_extra");
+    expect(find?.id).toBe("principal");
+    expect(find).not.toHaveProperty("achado_pelo_extra");
   });
 
-  it("a versão com nome e com bloqueio também acham pela dona, com as colunas dela", async () => {
-    const banco = bancoComUmExtra({ numero: COM_NONO });
-    banco.contacts[0]!.is_blocked = true;
+  it("the version with name and lock can also be found by the owner, with her columns", async () => {
+    const database = databaseWithOneExtra({ numero: WITH_NONO });
+    database.contacts[0]!.is_blocked = true;
 
-    const comNome = await encontrarContatoPorTelefoneComNome(fakeAdmin(banco), ORG, SEM_NONO);
-    const comBloqueio = await encontrarContatoPorTelefoneComBloqueio(fakeAdmin(banco), ORG, SEM_NONO);
+    const withName = await encontrarContatoPorTelefoneComNome(fakeAdmin(database), ORG, WITHOUT_NONO);
+    const withLock = await encontrarContatoPorTelefoneComBloqueio(fakeAdmin(database), ORG, WITHOUT_NONO);
 
-    expect(comNome).toMatchObject({ id: "dona", name: "Clínica Aurora", achado_pelo_extra: true });
-    expect(comBloqueio).toMatchObject({ id: "dona", is_blocked: true, is_personal: false });
-  });
-});
-
-describe("extra de ficha fundida não conta", () => {
-  it("a dona está na lápide de fusão: nenhuma ficha é achada", async () => {
-    const banco = bancoComUmExtra({ numero: COM_NONO });
-    banco.contacts[0]!.is_merged_into = "vencedora";
-
-    const achado = await encontrarContatoPorTelefone(fakeAdmin(banco), ORG, SEM_NONO);
-
-    expect(achado).toBeNull();
+    expect(withName).toMatchObject({ id: "dona", name: "Clínica Aurora", achado_pelo_extra: true });
+    expect(withLock).toMatchObject({ id: "dona", is_blocked: true, is_personal: false });
   });
 });
 
-describe("a consulta aos extras é da organização", () => {
-  it("o extra de OUTRA organização não acha a ficha, e a consulta leva organization_id", async () => {
-    const banco = bancoComUmExtra({ numero: COM_NONO, org: ORG_B });
-    const filtros: Filtro[] = [];
+describe("extra fused token does not count", () => {
+  it("the owner is on the fusion tombstone: no token is found", async () => {
+    const database = databaseWithOneExtra({ numero: WITH_NONO });
+    database.contacts[0]!.is_merged_into = "vencedora";
 
-    const achado = await encontrarContatoPorTelefone(fakeAdmin(banco, filtros), ORG, SEM_NONO);
+    const find = await encontrarContatoPorTelefone(fakeAdmin(database), ORG, WITHOUT_NONO);
 
-    expect(achado).toBeNull();
-    const consultaAosExtras = filtros.filter((f) => f.tabela === "contact_phones");
-    expect(consultaAosExtras.length).toBeGreaterThan(0);
-    expect(consultaAosExtras).toContainEqual(
+    expect(find).toBeNull();
+  });
+});
+
+describe("consultation of extras is the responsibility of the organization", () => {
+  it("the add-on from ANOTHER organization does not find the record, and the query takes organization_id", async () => {
+    const database = databaseWithOneExtra({ numero: WITH_NONO, org: ORG_B });
+    const filters: Filter[] = [];
+
+    const find = await encontrarContatoPorTelefone(fakeAdmin(database, filters), ORG, WITHOUT_NONO);
+
+    expect(find).toBeNull();
+    const queryToExtras = filters.filter((f) => f.tabela === "contact_phones");
+    expect(queryToExtras.length).toBeGreaterThan(0);
+    expect(queryToExtras).toContainEqual(
       expect.objectContaining({ op: "eq", coluna: "organization_id", valor: ORG }),
     );
   });
 
-  it("a leitura da dona também filtra por organização", async () => {
-    const banco = bancoComUmExtra({ numero: COM_NONO });
-    const filtros: Filtro[] = [];
+  it("The owner's reading also filters by organization", async () => {
+    const database = databaseWithOneExtra({ numero: WITH_NONO });
+    const filters: Filter[] = [];
 
-    await encontrarContatoPorTelefone(fakeAdmin(banco, filtros), ORG, SEM_NONO);
+    await encontrarContatoPorTelefone(fakeAdmin(database, filters), ORG, WITHOUT_NONO);
 
-    const leituraDaDona = filtros.filter((f) => f.tabela === "contacts" && f.coluna === "id");
-    expect(leituraDaDona.length).toBeGreaterThan(0);
-    expect(filtros).toContainEqual(
+    const readingOfOwner = filters.filter((f) => f.tabela === "contacts" && f.coluna === "id");
+    expect(readingOfOwner.length).toBeGreaterThan(0);
+    expect(filters).toContainEqual(
       expect.objectContaining({ tabela: "contacts", op: "eq", coluna: "organization_id", valor: ORG }),
     );
   });
 });
 
-describe("gêmeos e pilhas de números", () => {
-  it("idsDoContatoEGemeos inclui a ficha que tem o número como extra", async () => {
-    // A mensagem vem da ficha "msg", com o número SEM o nono. A dona tem a
-    // forma canônica como extra: é gêmea da mensagem e entra no conjunto.
-    const banco: Banco = {
+describe("twins and stacks of numbers", () => {
+  it("idsDoContatoEGemeos includes the form that has the number as an extra", async () => {
+
+
+    const database: Database = {
       contacts: [
-        { id: "msg", organization_id: ORG, phone_number: SEM_NONO, is_merged_into: null },
-        { id: "dona", organization_id: ORG, phone_number: NUMERO_DO_PRINCIPAL, is_merged_into: null },
+        { id: "msg", organization_id: ORG, phone_number: WITHOUT_NONO, is_merged_into: null },
+        { id: "dona", organization_id: ORG, phone_number: NUMBER_DO_MAIN, is_merged_into: null },
       ],
-      contact_phones: [{ organization_id: ORG, contact_id: "dona", phone_number: COM_NONO }],
+      contact_phones: [{ organization_id: ORG, contact_id: "dona", phone_number: WITH_NONO }],
     };
 
-    const ids = await idsDoContatoEGemeos(fakeAdmin(banco), ORG, "msg");
+    const ids = await idsDoContatoEGemeos(fakeAdmin(database), ORG, "msg");
 
     expect(ids).toEqual(expect.arrayContaining(["msg", "dona"]));
   });
 
-  it("contatosDonosDosExtras devolve número canônico -> dona, e só fichas vivas", async () => {
-    const banco: Banco = {
+  it("contactsDonosDosExtras returns canonical number -> owner, and only live tokens", async () => {
+    const database: Database = {
       contacts: [
-        { id: "viva", organization_id: ORG, phone_number: NUMERO_DO_PRINCIPAL, is_merged_into: null },
+        { id: "viva", organization_id: ORG, phone_number: NUMBER_DO_MAIN, is_merged_into: null },
         { id: "fundida", organization_id: ORG, phone_number: null, is_merged_into: "viva" },
       ],
       contact_phones: [
-        { organization_id: ORG, contact_id: "viva", phone_number: COM_NONO },
+        { organization_id: ORG, contact_id: "viva", phone_number: WITH_NONO },
         { organization_id: ORG, contact_id: "fundida", phone_number: "+5511988887777" },
       ],
     };
 
-    const mapa = await contatosDonosDosExtras(fakeAdmin(banco), ORG, [SEM_NONO, "+5511988887777"]);
+    const map = await contatosDonosDosExtras(fakeAdmin(database), ORG, [WITHOUT_NONO, "+5511988887777"]);
 
-    expect([...mapa.entries()]).toEqual([[COM_NONO, "viva"]]);
+    expect([...map.entries()]).toEqual([[WITH_NONO, "viva"]]);
   });
 
-  it("contatosDonosDosExtras com lista vazia não consulta nada", async () => {
-    const filtros: Filtro[] = [];
-    const mapa = await contatosDonosDosExtras(fakeAdmin(bancoComUmExtra(null), filtros), ORG, []);
-    expect(mapa.size).toBe(0);
-    expect(filtros).toHaveLength(0);
+  it("contatosDonosDosExtras with an empty list does not consult anything", async () => {
+    const filters: Filter[] = [];
+    const map = await contatosDonosDosExtras(fakeAdmin(databaseWithOneExtra(null), filters), ORG, []);
+    expect(map.size).toBe(0);
+    expect(filters).toHaveLength(0);
   });
 });
 

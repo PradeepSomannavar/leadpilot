@@ -1,4 +1,4 @@
-/** O AVISO DEPOIS DE APAGAR — o art. 12.º, n.º 3 do RGPD (só fora do Brasil). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { marcaDaSaida } from "@/lib/branding/saida";
@@ -10,42 +10,42 @@ import { prazoDeUmMes, sendAvisoArt12 } from "@/lib/lgpd/avisos-do-artigo-12";
 export interface PedidoDeAviso {
   organizationId: string;
   requestId: string;
-  /** O endereço do titular, lido pelo chamador ANTES da cascata zerar o contato. */
+
   emailTitular: string | null;
-  /** Recebimento do pedido — de onde o prazo de um mês é contado. */
+
   recebidoEm: Date;
 }
 
 export interface ResultadoDoAviso {
   enviado: boolean;
-  /** `null` quando enviado; a razão legível quando não. */
+
   motivo: string | null;
   mensagemId: string | null;
 }
 
 export async function avisarTitularAposApagamento(
   admin: SupabaseClient,
-  pedido: PedidoDeAviso,
+  request: PedidoDeAviso,
 ): Promise<ResultadoDoAviso> {
-  const email = (pedido.emailTitular ?? "").trim();
+  const email = (request.emailTitular ?? "").trim();
   if (email === "") {
     return { enviado: false, motivo: "titular_sem_email", mensagemId: null };
   }
 
   try {
-    const [perfil, marca] = await Promise.all([
-      perfilDaOrganizacao(admin, pedido.organizationId),
-      marcaDaSaida(pedido.organizationId, { semMemo: true }),
+    const [profile, brand] = await Promise.all([
+      perfilDaOrganizacao(admin, request.organizationId),
+      marcaDaSaida(request.organizationId, { semMemo: true }),
     ]);
 
     const { messageId } = await sendAvisoArt12(
       {
         desfecho: "apagamento",
-        requestId: pedido.requestId,
-        marca,
-        perfil,
-        prazoDeUmMes: prazoDeUmMes(pedido.recebidoEm),
-        recebidoEm: pedido.recebidoEm,
+        requestId: request.requestId,
+        marca: brand,
+        perfil: profile,
+        prazoDeUmMes: prazoDeUmMes(request.recebidoEm),
+        recebidoEm: request.recebidoEm,
         fuso: undefined,
       },
       email,
@@ -53,16 +53,16 @@ export async function avisarTitularAposApagamento(
 
     return { enviado: true, motivo: null, mensagemId: messageId };
   } catch (err) {
-    // O MOTIVO distingue o que quem opera pode consertar: instalação sem
-    // transporte configurado não é a mesma falha de rede que um envio que …
-    const motivo = err instanceof EmailNotConfigured ? "email_nao_configurado" : "falha_no_envio";
-    // Só o HASH da mensagem: o endereço do titular não entra em log nenhum.
+
+
+    const reason = err instanceof EmailNotConfigured ? "email_nao_configurado" : "falha_no_envio";
+
     logger.warn("[lgpd] aviso do art. 12.º após o apagamento não saiu", {
-      organization_id: pedido.organizationId,
-      request_short: pedido.requestId.slice(0, 8),
-      motivo,
+      organization_id: request.organizationId,
+      request_short: request.requestId.slice(0, 8),
+      motivo: reason,
       erro: err instanceof Error ? err.message : String(err),
     });
-    return { enviado: false, motivo, mensagemId: null };
+    return { enviado: false, motivo: reason, mensagemId: null };
   }
 }

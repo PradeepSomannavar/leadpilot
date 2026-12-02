@@ -7,14 +7,14 @@ vi.mock("@/lib/plataformas-de-anuncio/google/config", () => ({
 vi.mock("@/lib/plataformas-de-anuncio/google/token", () => ({ renovarToken: mocks.renovar }));
 
 const {
-  classificarRecusa,
-  criarAcaoDeConversao,
-  listarAcoesDeConversao,
-  lerCampanhas,
-  listarRecursosDeMensagem,
+  classificarRecusa: sortRefusal,
+  criarAcaoDeConversao: createActionOfConversion,
+  listarAcoesDeConversao: listActionsOfConversion,
+  lerCampanhas: readCampaigns,
+  listarRecursosDeMensagem: listResourcesOfMessage,
 } = await import("@/lib/plataformas-de-anuncio/google/api-google-ads");
 
-const conexao = { refreshToken: "r", customerId: "1234567890", loginCustomerId: "9998887776" };
+const connection = { refreshToken: "r", customerId: "1234567890", loginCustomerId: "9998887776" };
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -27,10 +27,10 @@ beforeEach(() => {
   mocks.renovar.mockResolvedValue({ ok: true, token: { access_token: "AT" } });
 });
 
-describe("recusas do Google em linguagem de quem opera", () => {
-  it("escopo insuficiente pede reconexão", () => {
+describe("Google's refusals in the language of those who operate", () => {
+  it("insufficient scope prompts reconnection", () => {
     expect(
-      classificarRecusa(403, {
+      sortRefusal(403, {
         error: {
           status: "PERMISSION_DENIED",
           message: "Request had insufficient authentication scopes.",
@@ -38,9 +38,9 @@ describe("recusas do Google em linguagem de quem opera", () => {
       }).falha,
     ).toBe("reconectar");
   });
-  it("developer token não aprovado é dito como tal", () => {
+  it("unapproved developer token is said as such", () => {
     expect(
-      classificarRecusa(403, {
+      sortRefusal(403, {
         error: {
           details: [
             { errors: [{ errorCode: { authorizationError: "DEVELOPER_TOKEN_NOT_APPROVED" } }] },
@@ -49,26 +49,26 @@ describe("recusas do Google em linguagem de quem opera", () => {
       }).falha,
     ).toBe("sem_developer_token");
   });
-  it("5xx e 429 são transitórios; permissão negada aponta para conta e MCC", () => {
-    expect(classificarRecusa(503, null).falha).toBe("transitorio");
-    expect(classificarRecusa(429, null).falha).toBe("transitorio");
-    expect(classificarRecusa(403, { error: { message: "USER_PERMISSION_DENIED" } }).falha).toBe(
+  it("5xx and 429 are transient; permission denied points to account and MCC", () => {
+    expect(sortRefusal(503, null).falha).toBe("transitorio");
+    expect(sortRefusal(429, null).falha).toBe("transitorio");
+    expect(sortRefusal(403, { error: { message: "USER_PERMISSION_DENIED" } }).falha).toBe(
       "sem_permissao",
     );
   });
 });
 
-describe("ações de conversão", () => {
-  it("sem developer token nem chama o Google", async () => {
+describe("conversion actions", () => {
+  it("no developer token doesn't even call Google", async () => {
     mocks.config.mockReturnValue(null);
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    expect(await listarAcoesDeConversao(conexao)).toMatchObject({
+    expect(await listActionsOfConversion(connection)).toMatchObject({
       ok: false,
       falha: "sem_developer_token",
     });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
-  it("cria ação de importação de cliques com sufixo, categoria e headers de conta gerente", async () => {
+  it("creates click import action with suffix, category and manager account headers", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(
@@ -79,7 +79,7 @@ describe("ações de conversão", () => {
           { status: 200 },
         ),
       );
-    const r = await criarAcaoDeConversao(conexao, {
+    const r = await createActionOfConversion(connection, {
       nome: "Qualified lead",
       categoria: "QUALIFIED_LEAD",
       incluirEmConversoes: false,
@@ -92,8 +92,8 @@ describe("ações de conversão", () => {
     expect(headers["developer-token"]).toBe("dev");
     expect(headers["login-customer-id"]).toBe("9998887776");
     expect(headers.authorization).toBe("Bearer AT");
-    const corpo = JSON.parse(String((init as RequestInit).body));
-    expect(corpo.operations[0].create).toMatchObject({
+    const body = JSON.parse(String((init as RequestInit).body));
+    expect(body.operations[0].create).toMatchObject({
       name: "Qualified lead #ab12c",
       type: "UPLOAD_CLICKS",
       category: "QUALIFIED_LEAD",
@@ -101,7 +101,7 @@ describe("ações de conversão", () => {
       status: "ENABLED",
     });
   });
-  it("lista só o que o Google devolveu em forma válida", async () => {
+  it("only lists what Google returned in valid form", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -122,7 +122,7 @@ describe("ações de conversão", () => {
         { status: 200 },
       ),
     );
-    expect(await listarAcoesDeConversao(conexao)).toEqual({
+    expect(await listActionsOfConversion(connection)).toEqual({
       ok: true,
       dados: [
         {
@@ -138,8 +138,8 @@ describe("ações de conversão", () => {
   });
 });
 
-describe("campanhas e recursos de mensagem", () => {
-  it("converte custo de micros para reais e recusa período malformado sem chamar o Google", async () => {
+describe("campaigns and messaging features", () => {
+  it("converts cost from micros to reais and rejects malformed period without calling Google", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -158,7 +158,7 @@ describe("campanhas e recursos de mensagem", () => {
         { status: 200 },
       ),
     );
-    expect(await lerCampanhas(conexao, { de: "2026-09-01", ate: "2026-09-27" })).toEqual({
+    expect(await readCampaigns(connection, { de: "2026-09-01", ate: "2026-09-27" })).toEqual({
       ok: true,
       dados: [
         {
@@ -174,11 +174,11 @@ describe("campanhas e recursos de mensagem", () => {
     });
     fetchSpy.mockClear();
     expect(
-      await lerCampanhas(conexao, { de: "2026-09-01' OR 1=1", ate: "2026-09-27" }),
+      await readCampaigns(connection, { de: "2026-09-01' OR 1=1", ate: "2026-09-27" }),
     ).toMatchObject({ ok: false });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
-  it("recursos de mensagem sem mensagem inicial são descartados", async () => {
+  it("message resources without initial message are discarded", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -199,7 +199,7 @@ describe("campanhas e recursos de mensagem", () => {
         { status: 200 },
       ),
     );
-    expect(await listarRecursosDeMensagem(conexao)).toEqual({
+    expect(await listResourcesOfMessage(connection)).toEqual({
       ok: true,
       dados: [
         {

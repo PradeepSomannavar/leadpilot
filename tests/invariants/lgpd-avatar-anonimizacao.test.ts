@@ -13,13 +13,13 @@ const pool = new pg.Pool({
 });
 
 const ORG = "afa00000-0000-4000-8000-000000000001";
-const ORG_VIZINHA = "afa00000-0000-4000-8000-0000000000ff";
+const ORGNEIGHBOR = "afa00000-0000-4000-8000-0000000000ff";
 const REQ = "afa00000-0000-4000-8000-000000000002";
 
-/** Caminho no mesmo formato que o cron grava: `{org}/avatars/{contato}.jpg`. */
-const caminhoAvatar = (contatoId: string) => `${ORG}/avatars/${contatoId}.jpg`;
 
-async function criarContatoComFoto(id: string, telefone: string, org = ORG): Promise<string> {
+const pathAvatar = (contactId: string) => `${ORG}/avatars/${contactId}.jpg`;
+
+async function createContactWithPhoto(id: string, phone: string, org = ORG): Promise<string> {
   await pool.query(
     `insert into contacts (id, organization_id, display_name, phone_number, avatar_storage_path, avatar_updated_at)
      values ($1, $2, 'Contato Com Foto', $3, $4, now())
@@ -28,42 +28,42 @@ async function criarContatoComFoto(id: string, telefone: string, org = ORG): Pro
        phone_number        = excluded.phone_number,
        is_anonymized       = false,
        anonymized_at       = null`,
-    [id, org, telefone, `${org}/avatars/${id}.jpg`],
+    [id, org, phone, `${org}/avatars/${id}.jpg`],
   );
   return `${org}/avatars/${id}.jpg`;
 }
 
-/** A sequência que `cascadeRedactContact` executa, na ordem em que a executa. */
-async function anonimizarComoOApp(contatoId: string): Promise<void> {
+
+async function anonymizeApp(contactId: string): Promise<void> {
   const { rows } = await pool.query<{ avatar_storage_path: string | null }>(
     `select avatar_storage_path from contacts where id = $1 and organization_id = $2`,
-    [contatoId, ORG],
+    [contactId, ORG],
   );
-  const caminho = rows[0]?.avatar_storage_path ?? null;
+  const path = rows[0]?.avatar_storage_path ?? null;
 
-  if (caminho) {
-    // `on conflict do nothing` espelha o 23505 que o app captura: a fila é
-    // idempotente por (bucket, object_path).
+  if (path) {
+
+
     await pool.query(
       `insert into storage_redaction_queue (organization_id, request_id, bucket, object_path)
        values ($1, $2, 'whatsapp-media', $3)
        on conflict (bucket, object_path) do nothing`,
-      [ORG, REQ, caminho],
+      [ORG, REQ, path],
     );
     await pool.query(
       `update contacts set avatar_storage_path = null, avatar_updated_at = now()
        where id = $1 and organization_id = $2`,
-      [contatoId, ORG],
+      [contactId, ORG],
     );
   }
 
-  await pool.query(`select fn_lgpd_cascade_redact_contact($1, $2, $3)`, [ORG, contatoId, REQ]);
+  await pool.query(`select fn_lgpd_cascade_redact_contact($1, $2, $3)`, [ORG, contactId, REQ]);
 }
 
 beforeAll(async () => {
   for (const [id, slug] of [
     [ORG, "avatar-lgpd-proof"],
-    [ORG_VIZINHA, "avatar-lgpd-vizinha"],
+    [ORGNEIGHBOR, "avatar-lgpd-vizinha"],
   ]) {
     await pool.query(
       `insert into organizations (id, slug, legal_name, display_name)
@@ -81,22 +81,22 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await pool.query(`delete from storage_redaction_queue where organization_id = any($1::uuid[])`, [
-    [ORG, ORG_VIZINHA],
+    [ORG, ORGNEIGHBOR],
   ]);
   await pool.query(`delete from contacts where organization_id = any($1::uuid[])`, [
-    [ORG, ORG_VIZINHA],
+    [ORG, ORGNEIGHBOR],
   ]);
   await pool.query(`delete from lgpd_requests where organization_id = $1`, [ORG]);
-  await pool.query(`delete from organizations where id = any($1::uuid[])`, [[ORG, ORG_VIZINHA]]);
+  await pool.query(`delete from organizations where id = any($1::uuid[])`, [[ORG, ORGNEIGHBOR]]);
   await pool.end();
 });
 
-describe("foto de perfil sob anonimização LGPD", () => {
-  it("a RPC de cascata solta o caminho do avatar e põe o arquivo na fila", async () => {
-    // Soltar o ponteiro sem enfileirar é o cenário do arquivo órfão: o contato
-    // vira anônimo e o rosto fica no bucket sem ninguém saber o caminho (9243).
+describe("profile photo under LGPD anonymization", () => {
+  it("cascade RPC drops the avatar path and queues the file", async () => {
+
+
     const id = "afa00000-0000-4000-8000-00000000000a";
-    const caminho = await criarContatoComFoto(id, "+5511900000001");
+    const path = await createContactWithPhoto(id, "+5511900000001");
 
     await pool.query(`select fn_lgpd_cascade_redact_contact($1, $2, $3)`, [ORG, id, REQ]);
 
@@ -106,18 +106,18 @@ describe("foto de perfil sob anonimização LGPD", () => {
     );
     expect(rows[0]?.is_anonymized).toBe(true);
     expect(rows[0]?.avatar_storage_path).toBeNull();
-    const fila = await pool.query<{ status: string }>(
+    const queue = await pool.query<{ status: string }>(
       `select status from storage_redaction_queue where bucket = 'whatsapp-media' and object_path = $1`,
-      [caminho],
+      [path],
     );
-    expect(fila.rows[0]?.status).toBe("pending");
+    expect(queue.rows[0]?.status).toBe("pending");
   });
 
-  it("depois de anonimizado o contato sai do escopo do cron — o rosto não é rebaixado", async () => {
+  it("After anonymization, the contact leaves the cron scope — the face is not demoted", async () => {
     const id = "afa00000-0000-4000-8000-00000000000b";
-    await criarContatoComFoto(id, "+5511900000002");
+    await createContactWithPhoto(id, "+5511900000002");
 
-    await anonimizarComoOApp(id);
+    await anonymizeApp(id);
 
     const { rows } = await pool.query<{ wa_identity: string | null; is_anonymized: boolean }>(
       `select wa_identity, is_anonymized from contacts where id = $1`,
@@ -126,7 +126,7 @@ describe("foto de perfil sob anonimização LGPD", () => {
     expect(rows[0]?.is_anonymized).toBe(true);
     expect(rows[0]?.wa_identity).toBeNull();
 
-    // A query do cron, literalmente.
+
     const { rows: varridos } = await pool.query(
       `select id from contacts
         where wa_identity is not null
@@ -138,64 +138,64 @@ describe("foto de perfil sob anonimização LGPD", () => {
     expect(varridos).toHaveLength(0);
   });
 
-  it("a fila recusa o mesmo objeto duas vezes — a idempotência é do banco, não do app", async () => {
-    const objeto = `${ORG}/avatars/duplicata-proposital.jpg`;
+  it("the queue rejects the same object twice — the idempotence belongs to the bank, not the app", async () => {
+    const object = `${ORG}/avatars/duplicata-proposital.jpg`;
     await pool.query(
       `insert into storage_redaction_queue (organization_id, request_id, bucket, object_path)
        values ($1, $2, 'whatsapp-media', $3)`,
-      [ORG, REQ, objeto],
+      [ORG, REQ, object],
     );
 
-    // Sem `on conflict`: queremos ver a constraint agir, não o app contorná-la.
+
     await expect(
       pool.query(
         `insert into storage_redaction_queue (organization_id, request_id, bucket, object_path)
          values ($1, $2, 'whatsapp-media', $3)`,
-        [ORG, REQ, objeto],
+        [ORG, REQ, object],
       ),
     ).rejects.toMatchObject({ code: "23505" });
   });
 
-  it("anonimizar duas vezes deixa UMA linha na fila, não duas", async () => {
+  it("anonymizing twice leaves ONE line in the queue, not two", async () => {
     const id = "afa00000-0000-4000-8000-00000000000c";
-    const caminho = await criarContatoComFoto(id, "+5511900000003");
+    const path = await createContactWithPhoto(id, "+5511900000003");
 
-    await anonimizarComoOApp(id);
-    // Segunda passada: a RPC devolve already_anonymized e não faz nada; o
-    // enfileiramento do app roda de novo e não pode duplicar.
-    await anonimizarComoOApp(id);
+    await anonymizeApp(id);
+
+
+    await anonymizeApp(id);
 
     const { rows } = await pool.query<{ n: string }>(
       `select count(*)::text as n from storage_redaction_queue
         where bucket = 'whatsapp-media' and object_path = $1`,
-      [caminho],
+      [path],
     );
     expect(rows[0]?.n).toBe("1");
   });
 
-  it("anonimizar contato de uma organização não enfileira o avatar de outra", async () => {
-    const alvo = "afa00000-0000-4000-8000-00000000000d";
-    const vizinho = "afa00000-0000-4000-8000-00000000000e";
-    await criarContatoComFoto(alvo, "+5511900000004");
-    await criarContatoComFoto(vizinho, "+5511900000005", ORG_VIZINHA);
+  it("anonymizing contact from one organization does not queue the avatar from another", async () => {
+    const target = "afa00000-0000-4000-8000-00000000000d";
+    const neighbor = "afa00000-0000-4000-8000-00000000000e";
+    await createContactWithPhoto(target, "+5511900000004");
+    await createContactWithPhoto(neighbor, "+5511900000005", ORGNEIGHBOR);
 
-    await anonimizarComoOApp(alvo);
+    await anonymizeApp(target);
 
     const { rows } = await pool.query<{ avatar_storage_path: string | null; is_anonymized: boolean }>(
       `select avatar_storage_path, is_anonymized from contacts where id = $1`,
-      [vizinho],
+      [neighbor],
     );
     expect(rows[0]?.is_anonymized).toBe(false);
-    expect(rows[0]?.avatar_storage_path).toBe(`${ORG_VIZINHA}/avatars/${vizinho}.jpg`);
+    expect(rows[0]?.avatar_storage_path).toBe(`${ORGNEIGHBOR}/avatars/${neighbor}.jpg`);
 
-    const { rows: fila } = await pool.query(
+    const { rows: queue } = await pool.query(
       `select id from storage_redaction_queue where organization_id = $1`,
-      [ORG_VIZINHA],
+      [ORGNEIGHBOR],
     );
-    expect(fila).toHaveLength(0);
+    expect(queue).toHaveLength(0);
   });
 
-  it("o índice do cron é o PARCIAL — um composto por organização não serve à varredura global", async () => {
+  it("the cron index is PARTIAL — one composed per organization is not useful for global scanning", async () => {
     const { rows } = await pool.query<{ indexdef: string }>(
       `select indexdef from pg_indexes
         where schemaname = 'public' and indexname = 'idx_contacts_avatar_refresh'`,

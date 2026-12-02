@@ -11,30 +11,30 @@ const INDICES: Record<string, string> = {
 };
 
 const ORG = "00000000-0000-4000-8000-000000000001";
-const CONTATO = "00000000-0000-4000-8000-000000000002";
+const CONTACT = "00000000-0000-4000-8000-000000000002";
 const JOB = "00000000-0000-4000-8000-000000000003";
 
-function plano(consulta: string): string {
-  return sql(`begin;\nset local enable_seqscan = off;\nexplain (costs off) ${consulta};\nrollback;`);
+function plan(query: string): string {
+  return sql(`begin;\nset local enable_seqscan = off;\nexplain (costs off) ${query};\nrollback;`);
 }
 
-describe("migration 0585: índices do caminho quente", () => {
-  it("os cinco índices existem, cada um na sua tabela", () => {
-    const nomes = Object.keys(INDICES)
+describe("migration 0585: hot path indexes", () => {
+  it("the five indexes exist, each in its own table", () => {
+    const names = Object.keys(INDICES)
       .map((n) => `'${n}'`)
       .join(",");
-    const achados = lastLine(
+    const found = lastLine(
       sql(`select coalesce(string_agg(indexname || ':' || tablename, ',' order by indexname), '')
-             from pg_indexes where schemaname = 'public' and indexname in (${nomes});`),
+             from pg_indexes where schemaname = 'public' and indexname in (${names});`),
     );
-    const esperado = Object.entries(INDICES)
+    const expected = Object.entries(INDICES)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([n, t]) => `${n}:${t}`)
       .join(",");
-    expect(achados).toBe(esperado);
+    expect(found).toBe(expected);
   });
 
-  it("o índice de event_log não tem updated_at (o trigger de touch tiraria o HOT update)", () => {
+  it("the event_log index does not have updated_at (the touch trigger would remove the HOT update)", () => {
     const def = lastLine(
       sql(`select indexdef from pg_indexes
             where schemaname = 'public' and indexname = 'event_log_processing_por_tipo_idx';`),
@@ -44,18 +44,18 @@ describe("migration 0585: índices do caminho quente", () => {
     expect(def).not.toContain("updated_at");
   });
 
-  const casos = [
+  const cases = [
     {
       nome: "1º outbound: envios accepted do contato",
       indice: "idx_send_ledger_contato_entregue",
       consulta: `select count(*) from public.send_ledger
-                  where organization_id = '${ORG}' and contact_id = '${CONTATO}' and status = 'accepted'`,
+                  where organization_id = '${ORG}' and contact_id = '${CONTACT}' and status = 'accepted'`,
     },
     {
       nome: "turno já respondido: envios accepted/queued do contato",
       indice: "idx_send_ledger_contato_entregue",
       consulta: `select 1 from public.send_ledger s
-                  where s.organization_id = '${ORG}' and s.contact_id = '${CONTATO}'
+                  where s.organization_id = '${ORG}' and s.contact_id = '${CONTACT}'
                     and s.status in ('accepted', 'queued')`,
     },
     {
@@ -89,9 +89,9 @@ describe("migration 0585: índices do caminho quente", () => {
     },
   ];
 
-  for (const c of casos) {
+  for (const c of cases) {
     it(`${c.nome} usa ${c.indice}`, () => {
-      expect(plano(c.consulta)).toContain(c.indice);
+      expect(plan(c.consulta)).toContain(c.indice);
     });
   }
 });

@@ -17,19 +17,19 @@ const organizationId = "22222222-2222-4222-8222-222222222222";
 const conversationId = "44444444-4444-4444-8444-444444444444";
 const userId = "11111111-1111-4111-8111-111111111111";
 const rpc = vi.fn();
-/** O `settings` da organização, lido pela rota antes de assumir. */
+
 let settings: unknown = null;
-const from = vi.fn((tabela: string) => {
-  expect(tabela).toBe("organizations");
-  const cadeia = {
-    select: () => cadeia,
-    eq: (coluna: string, valor: string) => {
-      expect([coluna, valor]).toEqual(["id", organizationId]);
-      return cadeia;
+const from = vi.fn((table: string) => {
+  expect(table).toBe("organizations");
+  const chain = {
+    select: () => chain,
+    eq: (column: string, value: string) => {
+      expect([column, value]).toEqual(["id", organizationId]);
+      return chain;
     },
     maybeSingle: async () => ({ data: { settings }, error: null }),
   };
-  return cadeia;
+  return chain;
 });
 
 function req() {
@@ -47,7 +47,7 @@ beforeEach(() => {
     via: "session",
     organizationId,
     actor: { type: "user", id: userId },
-    // Exercitamos a rota real com somente o banco dublado.
+
     supabase: { rpc, from } as never,
     idioma: "en",
   });
@@ -63,8 +63,8 @@ beforeEach(() => {
   settings = { routing: { mode: "manual", conversation_stays_with_attendant: true } };
 });
 
-describe("POST /messages após resposta humana, com o ajuste LIGADO", () => {
-  it("assume somente se a conversa ainda estiver livre", async () => {
+describe("POST /messages after human response, with the setting ON", () => {
+  it("assumes only if the conversation is still free", async () => {
     const { POST } = await import("@/app/api/v1/messages/route");
     const response = await POST(req());
     expect(response.status).toBe(201);
@@ -89,7 +89,7 @@ describe("POST /messages após resposta humana, com o ajuste LIGADO", () => {
     );
   });
 
-  it("respeita quem assumiu primeiro e não informa falha falsa do envio", async () => {
+  it("respects whoever came first and does not report false shipping failure", async () => {
     rpc.mockResolvedValue({ data: [], error: null });
     const { POST } = await import("@/app/api/v1/messages/route");
     const response = await POST(req());
@@ -97,7 +97,7 @@ describe("POST /messages após resposta humana, com o ajuste LIGADO", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("não assume após falha do canal", async () => {
+  it("does not take over after channel failure", async () => {
     vi.mocked(sendMessageHandler).mockResolvedValue({
       id: "message-1",
       conversation_id: conversationId,
@@ -110,23 +110,23 @@ describe("POST /messages após resposta humana, com o ajuste LIGADO", () => {
   });
 });
 
-describe("POST /messages após resposta humana, com o ajuste DESLIGADO", () => {
+describe("POST /messages after human response, with the setting OFF", () => {
   it.each([
     ["sem settings", null],
     ["sem a chave", { routing: { mode: "round_robin" } }],
     ["com false", { routing: { conversation_stays_with_attendant: false } }],
     ["com texto \"true\"", { routing: { conversation_stays_with_attendant: "true" } }],
-  ])("não assume a conversa (%s)", async (_nome, valor) => {
-    settings = valor;
-    // A rota engole erro do claim (falha dele não pode virar falha do envio).
-    // Sem esta espia, um erro ANTES da leitura do ajuste passaria por "desligado".
-    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+  ])("does not take over the conversation (%s)", async (name, value) => {
+    settings = value;
+
+
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { POST } = await import("@/app/api/v1/messages/route");
     const response = await POST(req());
     expect(response.status).toBe(201);
     expect(from).toHaveBeenCalledWith("organizations");
-    expect(erro).not.toHaveBeenCalled();
-    erro.mockRestore();
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
     expect(rpc).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
     expect(registrarTrocaDeComando).not.toHaveBeenCalled();

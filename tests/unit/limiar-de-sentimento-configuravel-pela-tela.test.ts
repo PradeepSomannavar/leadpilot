@@ -14,7 +14,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// Isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/impersonate/support")>()),
   requireSupportWrite: vi.fn(async () => null),
@@ -23,12 +23,12 @@ vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
 const ORG = "33333333-3333-4333-8333-333333333333";
 const AGENT = "77777777-7777-4777-8777-777777777777";
 
-/** A linha de `ai_agents` — MUTÁVEL, para a releitura ver o que o PATCH gravou. */
-let linha: Record<string, unknown>;
-/** O patch que chegou ao `update`, para conferir o jsonb que saiu da rota. */
-let gravado: Record<string, unknown> | null;
 
-function agente(config: Record<string, unknown>) {
+let row: Record<string, unknown>;
+
+let recorded: Record<string, unknown> | null;
+
+function agent(config: Record<string, unknown>) {
   return {
     id: AGENT,
     organization_id: ORG,
@@ -50,100 +50,100 @@ function agente(config: Record<string, unknown>) {
   };
 }
 
-function banco() {
+function database() {
   const enc = (patch?: Record<string, unknown>) => ({
     select: () => enc(patch),
     update: (p: Record<string, unknown>) => enc(p),
     eq: () => enc(patch),
     is: () => enc(patch),
-    maybeSingle: async () => ({ data: { ...linha }, error: null }),
+    maybeSingle: async () => ({ data: { ...row }, error: null }),
     single: async () => {
       if (patch) {
-        Object.assign(linha, patch);
-        gravado = patch;
+        Object.assign(row, patch);
+        recorded = patch;
       }
-      return { data: { ...linha }, error: null };
+      return { data: { ...row }, error: null };
     },
   });
   return { from: () => enc() };
 }
 
-async function chamar(method: "GET" | "PATCH", corpo?: unknown) {
+async function call(method: "GET" | "PATCH", body?: unknown) {
   const req = new NextRequest(`http://localhost/api/v1/ai/agents/${AGENT}`, {
     method,
-    ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     headers: { "content-type": "application/json" },
   });
-  const rota = await import("@/app/api/v1/ai/agents/[id]/route");
-  return rota[method](req, { params: Promise.resolve({ id: AGENT }) } as never);
+  const route = await import("@/app/api/v1/ai/agents/[id]/route");
+  return route[method](req, { params: Promise.resolve({ id: AGENT }) } as never);
 }
 
-async function patch(corpo: Record<string, unknown>, configInicial: Record<string, unknown>) {
-  linha = agente(configInicial);
-  gravado = null;
+async function patch(body: Record<string, unknown>, configInitial: Record<string, unknown>) {
+  row = agent(configInitial);
+  recorded = null;
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: "11111111-1111-4111-8111-111111111111" },
     org: { orgId: ORG, name: "Org", role: "admin" as const },
   } as never);
-  vi.mocked(createAdminClient).mockReturnValue(banco() as never);
-  vi.mocked(createClient).mockResolvedValue(banco() as never);
-  return chamar("PATCH", corpo);
+  vi.mocked(createAdminClient).mockReturnValue(database() as never);
+  vi.mocked(createClient).mockResolvedValue(database() as never);
+  return call("PATCH", body);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  gravado = null;
+  recorded = null;
 });
 
-describe("PATCH /api/v1/ai/agents/:id — sentiment_threshold é aceito e persistido", () => {
-  it("responde 200 e o valor aparece na releitura pela rota", async () => {
-    const res = await patch(
+describe("PATCH /api/v1/ai/agents/:id — sentiment_threshold is accepted and persisted", () => {
+  it("responds 200 and the value appears when rereading the route", async () => {
+    const response = await patch(
       { config: { sentiment_threshold: 0.1 } },
       { aceita_comandos_celular: true, temperature: 0.9 },
     );
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
 
-    const releitura = await chamar("GET");
+    const releitura = await call("GET");
     expect(releitura.status).toBe(200);
-    // `ok()` devolve o envelope `{ data: … }` — a releitura é o que a rota
-    // lê do banco DEPOIS do PATCH, não o payload do request.
-    const corpo = (await releitura.json()) as { data: { config: Record<string, unknown> } };
+
+
+    const body = (await releitura.json()) as { data: { config: Record<string, unknown> } };
     expect(
-      corpo.data.config["sentiment_threshold"],
+      body.data.config["sentiment_threshold"],
       "o PATCH respondeu 200 e o valor não está na releitura — a chave foi descartada como desconhecida",
     ).toBe(0.1);
-    // Guarda de regressão da junção: gravar o limiar não pode regravar o resto.
-    expect(corpo.data.config).toMatchObject({
+
+    expect(body.data.config).toMatchObject({
       aceita_comandos_celular: true,
       temperature: 0.9,
     });
-    expect(gravado?.["config"]).toMatchObject({ sentiment_threshold: 0.1 });
+    expect(recorded?.["config"]).toMatchObject({ sentiment_threshold: 0.1 });
   });
 
-  it("fora da faixa 0–1 o PATCH responde 422, não um 200 que ignora", async () => {
-    // O campo tem leitor; aceitar 1.4 em silêncio seria um controle que mente
-    // de outro jeito — o worker usaria o valor sem nenhuma régua.
-    const res = await patch({ config: { sentiment_threshold: 1.4 } }, {});
-    expect(res.status).toBe(422);
-    expect(gravado).toBeNull();
+  it("outside the range 0–1 the PATCH responds 422, not a 200 that ignores", async () => {
+
+
+    const response = await patch({ config: { sentiment_threshold: 1.4 } }, {});
+    expect(response.status).toBe(422);
+    expect(recorded).toBeNull();
   });
 
-  it("o schema do PATCH não descarta a chave como desconhecida", () => {
-    // O elo que estava rompido: `agentConfigPatchSchema` nem sabia da chave.
+  it("the PATCH scheme does not discard the key as unknown", () => {
+
     const config = agentPatchSchema.parse({ config: { sentiment_threshold: 0.1 } }).config;
     expect(config).toEqual({ sentiment_threshold: 0.1 });
   });
 
-  it("o default declarado é o mesmo que o worker usa quando a chave falta", () => {
-    // Duas fontes de 0.3 seria um terceiro defeito esperando: a tela mostraria
-    // um número e o worker usaria outro.
+  it("the declared default is the same as the one the worker uses when the key is missing", () => {
+
+
     expect(AGENT_CONFIG_DEFAULTS.sentiment_threshold).toBe(DEFAULT_SENTIMENT_THRESHOLD);
   });
 
-  it("o valor gravado é exatamente a chave que o worker lê", () => {
-    // Une as duas pontas: o que a rota grava tem de ser o que
-    // `workers/ai-sentiment-worker.ts` consulta antes de decidir a passagem.
+  it("the recorded value is exactly the key that the worker reads", () => {
+
+
     const worker = readFileSync(
       path.join(__dirname, "..", "..", "workers", "ai-sentiment-worker.ts"),
       "utf8",
@@ -152,10 +152,10 @@ describe("PATCH /api/v1/ai/agents/:id — sentiment_threshold é aceito e persis
   });
 });
 
-describe("a tela do agente é a porta que uma pessoa usa", () => {
-  const RAIZ = path.join(__dirname, "..", "..");
-  const COMPONENTE = path.join(
-    RAIZ,
+describe("the agent screen is the port a person uses", () => {
+  const ROOT = path.join(__dirname, "..", "..");
+  const COMPONENT = path.join(
+    ROOT,
     "app",
     "app",
     "ai",
@@ -165,16 +165,16 @@ describe("a tela do agente é a porta que uma pessoa usa", () => {
     "LimiarDeSentimento.tsx",
   );
 
-  it("o cartão existe, grava a chave pela rota e a tela do agente o renderiza", () => {
-    const fonte = readFileSync(COMPONENTE, "utf8");
-    expect(fonte).toContain("sentiment_threshold");
-    expect(fonte).toContain("/api/v1/ai/agents/");
+  it("the card exists, writes the key along the route and the agent screen renders it", () => {
+    const source = readFileSync(COMPONENT, "utf8");
+    expect(source).toContain("sentiment_threshold");
+    expect(source).toContain("/api/v1/ai/agents/");
 
-    const formulario = readFileSync(
-      path.join(RAIZ, "app", "app", "ai", "agents", "[id]", "_components", "AgentForm.tsx"),
+    const form = readFileSync(
+      path.join(ROOT, "app", "app", "ai", "agents", "[id]", "_components", "AgentForm.tsx"),
       "utf8",
     );
-    expect(formulario).toContain("LimiarDeSentimento");
+    expect(form).toContain("LimiarDeSentimento");
   });
 
 });

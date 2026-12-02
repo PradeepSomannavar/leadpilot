@@ -1,56 +1,56 @@
-# A moldura do logo no tema escuro — prova em tela do PR #659
+# The logo frame in the dark theme — PR screenshot #659
 
-As imagens e medições desta pasta são o lastro da afirmação feita no PR **#832** (lote 3 da
-triagem de 14/set): a moldura clara atrás do logo enviado **resolve o logo que some no tema escuro,
-e não mexe em nada de quem não enviou logo** — a condição literal com que o dono do produto aprovou
-a mudança (*"desde que não quebre o visual que já existe e está consolidado há meses"*).
+The images and measurements in this folder are the basis for the statement made in PR **#832** (lot 3 of
+screening of 14/Sep): the light frame behind the sent logo **resolves the logo that disappears in the dark theme,
+and doesn't change anything from those who didn't send it right away** — the literal condition with which the product owner approved
+the change (*"as long as it doesn't break the look that already exists and has been consolidated for months"*).
 
-Medido por ferramenta (`getComputedStyle`, `getBoundingClientRect`), num build de produção, com o
-mesmo script (`medir-fachada.mjs`) aplicado a **dois** builds: o estado **anterior** ao #659 e o
-atual. Nada aqui foi medido a olho.
+Measured by tool (`getComputedStyle`, `getBoundingClientRect`), in a production build, with the
+same script (`medir-fachada.mjs`) applied to **two** builds: the state **prior** to #659 and the
+current. Nothing here was measured by eye.
 
-## O que cada arquivo prova
+## What each file proves
 
-### Com logo enviado — a moldura existe só no tema escuro
+### With logo sent — the frame only exists in the dark theme
 
-- `fachada-com-logo-dark.png` + `fachada-com-logo.json` — no escuro, o contêiner do logo tem
-  fundo `rgb(255, 255, 255)`, padding `[8, 12, 8, 12]` e sombra: a moldura está pintada e contém o
+- `fachada-com-logo-dark.png` + `fachada-com-logo.json` — in the dark, the logo container has
+background `rgb(255, 255, 255)`, padding `[8, 12, 8, 12]` and shadow: the frame is painted and contains the
   logo.
-- `fachada-com-logo-light.png` — no claro, o mesmo contêiner tem fundo transparente e padding zero:
-  a moldura é só do tema escuro.
-- `ANTES-fachada-com-logo-dark.png`, `ANTES-fachada-com-logo-light.png` e `ANTES-fachada-com-logo.json` — o estado anterior ao #659. No escuro,
-  o logo azul-marinho fica **quase invisível** sobre o fundo quase-preto: é o defeito que o PR
+- `fachada-com-logo-light.png` — of course, the same container has a transparent background and zero padding:
+the frame is only for the dark theme.
+- `ANTES-fachada-com-logo-dark.png`, `ANTES-fachada-com-logo-light.png`, and `ANTES-fachada-com-logo.json` — the state before #659. In the dark,
+the navy blue logo is **almost invisible** on the almost black background: it is the defect that the PR
   resolve.
 
-### Sem logo enviado — nada se move, nos dois temas
+### No logo sent — nothing moves, on both themes
 
-- `fachada-sem-logo-dark.png`, `fachada-sem-logo-light.png` e `fachada-sem-logo.json` — a marca própria do produto
-  aparece **sem** moldura: nenhum ancestral da cadeia tem fundo claro.
-- `ANTES-fachada-sem-logo-dark.png`, `ANTES-fachada-sem-logo-light.png` e `ANTES-fachada-sem-logo.json` — o mesmo, antes do #659.
+- `fachada-sem-logo-dark.png`, `fachada-sem-logo-light.png` and `fachada-sem-logo.json` — the product's own brand
+appears **without** frame: none of the chain's ancestors have a light background.
+- `ANTES-fachada-sem-logo-dark.png`, `ANTES-fachada-sem-logo-light.png` and `ANTES-fachada-sem-logo.json` — the same, before #659.
 
-A comparação entre `fachada-sem-logo.json` e `ANTES-fachada-sem-logo.json` é a prova da condição do
-dono: a posição e o tamanho da marca e do cartão de acesso são **idênticos até a fração de pixel**,
-nos dois temas.
+The comparison between `fachada-sem-logo.json` and `ANTES-fachada-sem-logo.json` is proof of the condition of the
+dono: the position and size of the tag and access card are **identical down to the pixel fraction**,
+on both themes.
 
-**O preço, medido e não escondido:** para quem **tem** logo enviado, o cartão de acesso desce 8 px
-no tema escuro — o padding vertical da moldura num bloco centrado. É a troca que o autor declarou no
-próprio PR.
+**The price, measured and not hidden:** for those who **have** the logo sent, the access card drops 8 px
+in dark theme — the vertical padding of the frame in a centered block. It is the exchange that the author declared in the
+own PR.
 
-## O que estas imagens NÃO provam
+## What these images DO NOT prove
 
-- **A barra lateral** — que é a superfície principal do #659 — **não foi medida em tela**. Esta pasta
-  cobre só a tela de entrada (a fachada). A medição foi feita com o daemon do Docker indisponível,
-  e a fachada é a única superfície que resolve a marca sem banco; a barra lateral exige sessão.
-- A prévia da tela de marca, a camada da **organização** (tudo foi pela camada da instalação), a
-  barra recolhida, e navegadores além do Chromium.
-- Contraste real de pixel: está provado que a moldura foi pintada e contém o logo, não que um logo
-  específico ficou legível.
+- **The sidebar** — which is the main surface of the #659 — **was not measured on screen**. This folder
+it only covers the entrance screen (the facade). The measurement was made with the Docker daemon unavailable,
+and the facade is the only surface that resolves the brand without a bench; sidebar requires session.
+- The preview of the brand screen, the **organization** layer (everything was through the installation layer), the
+collapsed bar, and browsers other than Chromium.
+- Real pixel contrast: it is proven that the frame was painted and contains the logo, not that a logo
+specific was readable.
 
-## Como refazer
+## How to redo
 
-A prova que fica, e que roda no CI, é a spec `tests/e2e/logo-moldura-no-tema-escuro.spec.ts`,
-registrada em `SPECS_PARTE_3` do `.github/workflows/e2e.yml`. Ela cobre as três superfícies.
+The proof that remains, and that runs on the CI, is the spec `tests/e2e/logo-moldura-no-tema-escuro.spec.ts`,
+registered to `SPECS_PARTE_3` of `.github/workflows/e2e.yml`. It covers all three surfaces.
 
-`medir-fachada.mjs` é o script que produziu os JSON desta pasta contra um `next start` já buildado,
-**sem banco** — ele existe porque o Docker estava travado no dia. Não é gate e não substitui a spec;
-fica aqui como proveniência das medições acima.
+`medir-fachada.mjs` is the script that produced the JSON from this folder against an `next start` already built,
+**no bank** — it exists because Docker was stuck that day. It is not a gate and does not replace the spec;
+It is here as the provenance of the measurements above.

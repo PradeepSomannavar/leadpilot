@@ -36,10 +36,8 @@ export function InboxKeyboardShortcuts({
   enabled = true,
 }: Props) {
   const t = useT();
-  const [confirmFecharOpen, setConfirmFecharOpen] = useState(false);
-  // Com a confirmação aberta, os atalhos param: o `window.confirm()` travava a
-  // página e ninguém trocava de conversa por trás dele.
-  const ativo = enabled && !confirmFecharOpen;
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  const active = enabled && !confirmCloseOpen;
   function step(delta: number) {
     if (visibleIds.length === 0) return;
     const idx = selectedId ? visibleIds.indexOf(selectedId) : -1;
@@ -51,25 +49,25 @@ export function InboxKeyboardShortcuts({
     if (id) onSelect(id);
   }
 
-  useHotkeys("j", () => step(1), { enabled: ativo, preventDefault: true }, [
+  useHotkeys("j", () => step(1), { enabled: active, preventDefault: true }, [
     visibleIds,
     selectedId,
   ]);
-  useHotkeys("k", () => step(-1), { enabled: ativo, preventDefault: true }, [
+  useHotkeys("k", () => step(-1), { enabled: active, preventDefault: true }, [
     visibleIds,
     selectedId,
   ]);
-  useHotkeys("r", () => onFocusReply(), { enabled: ativo, preventDefault: true });
-  useHotkeys("a", () => onClaim(), { enabled: ativo, preventDefault: true });
+  useHotkeys("r", () => onFocusReply(), { enabled: active, preventDefault: true });
+  useHotkeys("a", () => onClaim(), { enabled: active, preventDefault: true });
   useHotkeys(
     "e",
-    () => setConfirmFecharOpen(true),
-    { enabled: ativo, preventDefault: true },
+    () => setConfirmCloseOpen(true),
+    { enabled: active, preventDefault: true },
   );
-  useHotkeys("shift+/", () => onToggleHelp(), { enabled: ativo, preventDefault: true });
+  useHotkeys("shift+/", () => onToggleHelp(), { enabled: active, preventDefault: true });
 
   return (
-    <AlertDialog open={confirmFecharOpen} onOpenChange={setConfirmFecharOpen}>
+    <AlertDialog open={confirmCloseOpen} onOpenChange={setConfirmCloseOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("Close conversation?")}</AlertDialogTitle>

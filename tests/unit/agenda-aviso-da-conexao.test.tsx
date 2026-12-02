@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { replace, urlDaTela, toastFalso } = vi.hoisted(() => ({
+const { replace, urlDaTela: urlOfScreen, toastFalso: toastFalse } = vi.hoisted(() => ({
   replace: vi.fn(),
   urlDaTela: { query: "" },
   toastFalso: Object.assign(vi.fn(), { success: vi.fn() }),
@@ -12,70 +12,70 @@ const { replace, urlDaTela, toastFalso } = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, push: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(urlDaTela.query),
+  useSearchParams: () => new URLSearchParams(urlOfScreen.query),
 }));
-// O componente importa `sonner` por `import()` dentro do efeito; o dublê
-// precisa ser função E ter `.success`, porque os dois formatos são usados.
-vi.mock("sonner", () => ({ toast: toastFalso }));
+
+
+vi.mock("sonner", () => ({ toast: toastFalse }));
 
 import {
   AvisoDaConexaoGoogle,
   CODIGOS_CONHECIDOS,
 } from "@/app/app/agenda/_components/AvisoDaConexaoGoogle";
 
-/** Mock de módulo acumula chamada entre casos; limpar ANTES de configurar. */
+
 beforeEach(() => {
   vi.clearAllMocks();
-  urlDaTela.query = "";
+  urlOfScreen.query = "";
 });
 afterEach(cleanup);
 
-function abrirAgendaCom(query: string) {
-  urlDaTela.query = query;
+function openCalendarWith(query: string) {
+  urlOfScreen.query = query;
   return render(<AvisoDaConexaoGoogle />);
 }
 
-type Faixa = { texto: string; acao: string; ofereceReconectar: boolean };
+type Range = { texto: string; acao: string; ofereceReconectar: boolean };
 
-/** Renderiza um desfecho, lê a faixa (se houver) e desmonta. */
-function faixaDe(query: string): Faixa | null {
-  const { unmount } = abrirAgendaCom(query);
-  const elemento = screen.queryByTestId("aviso-conexao-google");
-  const lido: Faixa | null = elemento
+
+function rangeOf(query: string): Range | null {
+  const { unmount } = openCalendarWith(query);
+  const element = screen.queryByTestId("aviso-conexao-google");
+  const read: Range | null = element
     ? {
-        texto: elemento.textContent ?? "",
-        acao: elemento.getAttribute("data-acao") ?? "",
+        texto: element.textContent ?? "",
+        acao: element.getAttribute("data-acao") ?? "",
         ofereceReconectar: screen.queryByTestId("reconectar") !== null,
       }
     : null;
   unmount();
-  return lido;
+  return read;
 }
 
-function avisouPorToast(): boolean {
-  return toastFalso.mock.calls.length + toastFalso.success.mock.calls.length > 0;
+function warnedByToast(): boolean {
+  return toastFalse.mock.calls.length + toastFalse.success.mock.calls.length > 0;
 }
 
-describe("aviso da conexão do Google — a sonda enxerga", () => {
-  it("um código conhecido desenha faixa com texto de verdade", () => {
-    abrirAgendaCom("erro=permissao_incompleta");
-    const faixa = screen.getByTestId("aviso-conexao-google");
+describe("Google connection warning — probe sees", () => {
+  it("a known code draws banner with real text", () => {
+    openCalendarWith("erro=permissao_incompleta");
+    const range = screen.getByTestId("aviso-conexao-google");
     expect(
-      faixa.textContent ?? "",
+      range.textContent ?? "",
       "a faixa existe mas sai vazia: a pessoa vê um retângulo colorido sem " +
         "frase e continua sem saber por que a agenda não conectou",
     ).toMatch(/permiss/i);
-    expect((faixa.textContent ?? "").length).toBeGreaterThan(60);
+    expect((range.textContent ?? "").length).toBeGreaterThan(60);
     expect(
       screen.getByRole("alert"),
       "sem role=alert quem usa leitor de tela não é avisado do que falhou",
     ).toBeTruthy();
   });
 
-  it("sem parâmetro nenhum: nada na tela, e a URL não é reescrita", () => {
-    // O PAR do caso acima. Uma faixa cravada como sempre-visível passaria lá e
-    // reprovaria aqui — e a Agenda de todo dia abriria com um alarme falso.
-    abrirAgendaCom("");
+  it("without any parameters: nothing on the screen, and the URL is not rewritten", () => {
+
+
+    openCalendarWith("");
     expect(screen.queryByTestId("aviso-conexao-google")).toBeNull();
     expect(
       replace,
@@ -85,26 +85,26 @@ describe("aviso da conexão do Google — a sonda enxerga", () => {
   });
 });
 
-describe("aviso da conexão do Google — todo desfecho fala", () => {
-  it("nenhum código conhecido passa em silêncio", async () => {
-    // Não é `it.each` de propósito: o interesse é o CONJUNTO. Se um dia
-    // `DESFECHOS` ganhar chave sem frase, é aqui que aparece.
+describe("Google connection warning — every outcome speaks", () => {
+  it("no known code passes silently", async () => {
+
+
     expect(
       CODIGOS_CONHECIDOS.length,
       "a lista de códigos veio vazia — a varredura perdeu o export e todo " +
         "caso abaixo passaria sem exercitar nada",
     ).toBeGreaterThan(5);
 
-    for (const codigo of CODIGOS_CONHECIDOS) {
+    for (const code of CODIGOS_CONHECIDOS) {
       vi.clearAllMocks();
-      const { unmount } = abrirAgendaCom(`erro=${codigo}`);
-      const temFaixa = screen.queryByTestId("aviso-conexao-google") !== null;
-      if (!temFaixa) {
+      const { unmount } = openCalendarWith(`erro=${code}`);
+      const hasRange = screen.queryByTestId("aviso-conexao-google") !== null;
+      if (!hasRange) {
         await waitFor(
           () =>
             expect(
-              avisouPorToast(),
-              `o desfecho «${codigo}» volta para a Agenda sem faixa e sem aviso ` +
+              warnedByToast(),
+              `o desfecho «${code}» volta para a Agenda sem faixa e sem aviso ` +
                 `passageiro: a pessoa vê a tela de sempre e conclui que o clique ` +
                 `em conectar não fez nada`,
             ).toBe(true),
@@ -115,9 +115,9 @@ describe("aviso da conexão do Google — todo desfecho fala", () => {
     }
   });
 
-  it("toda faixa que FICA na tela diz o próximo passo", () => {
-    const faixas = CODIGOS_CONHECIDOS.map((codigo) => [codigo, faixaDe(`erro=${codigo}`)] as const)
-      .filter((par): par is readonly [string, Faixa] => par[1] !== null);
+  it("every track that STAYS on the screen tells you the next step", () => {
+    const faixas = CODIGOS_CONHECIDOS.map((code) => [code, rangeOf(`erro=${code}`)] as const)
+      .filter((pair): pair is readonly [string, Range] => pair[1] !== null);
 
     expect(
       faixas.length,
@@ -126,10 +126,10 @@ describe("aviso da conexão do Google — todo desfecho fala", () => {
         "não mediram nada",
     ).toBeGreaterThan(0);
 
-    for (const [codigo, faixa] of faixas) {
+    for (const [code, range] of faixas) {
       expect(
-        faixa.acao,
-        `«${codigo}» ocupa o topo da Agenda sem dizer o que fazer: quem lê ` +
+        range.acao,
+        `«${code}» ocupa o topo da Agenda sem dizer o que fazer: quem lê ` +
           `fecha o aviso, não conecta a agenda, e o compromisso marcado aqui ` +
           `nunca chega ao Google`,
       ).not.toBe("nenhuma");
@@ -137,8 +137,8 @@ describe("aviso da conexão do Google — todo desfecho fala", () => {
   });
 });
 
-describe("aviso da conexão do Google — a frase é para quem não programa", () => {
-  const VOCABULARIO_QUE_CULPA = [
+describe("Google connection warning — the phrase is for those who don't program", () => {
+  const VOCABULARY_THAT_CULPA = [
     /\bvocê (errou|falhou|esqueceu|não deveria)/i,
     /\bculpa\b/i,
     /\binválid[oa]/i,
@@ -146,31 +146,31 @@ describe("aviso da conexão do Google — a frase é para quem não programa", (
     /\bnão autorizad/i,
   ];
 
-  it("nenhuma faixa despeja identificador de máquina na tela", () => {
-    const faixas = CODIGOS_CONHECIDOS.map((codigo) => [codigo, faixaDe(`erro=${codigo}`)] as const)
-      .filter((par): par is readonly [string, Faixa] => par[1] !== null);
+  it("no track dumps machine identifier on screen", () => {
+    const faixas = CODIGOS_CONHECIDOS.map((code) => [code, rangeOf(`erro=${code}`)] as const)
+      .filter((pair): pair is readonly [string, Range] => pair[1] !== null);
     expect(faixas.length, "varredura vazia: nada foi inspecionado").toBeGreaterThan(0);
 
-    for (const [codigo, faixa] of faixas) {
+    for (const [code, range] of faixas) {
       expect(
-        faixa.texto,
-        `«${codigo}» mostra nome de variável ou o código cru para o dono da ` +
+        range.texto,
+        `«${code}» mostra nome de variável ou o código cru para o dono da ` +
           `clínica: ele não tem como agir sobre isso e a frase vira prova de ` +
           `que o sistema quebrou, não de que alguém cuida dele`,
       ).not.toMatch(/[A-Za-z0-9]_[A-Za-z0-9]/);
     }
   });
 
-  it("nenhuma faixa culpa quem está usando", () => {
-    const faixas = CODIGOS_CONHECIDOS.map((codigo) => [codigo, faixaDe(`erro=${codigo}`)] as const)
-      .filter((par): par is readonly [string, Faixa] => par[1] !== null);
+  it("no track blame whoever is using it", () => {
+    const faixas = CODIGOS_CONHECIDOS.map((code) => [code, rangeOf(`erro=${code}`)] as const)
+      .filter((pair): pair is readonly [string, Range] => pair[1] !== null);
     expect(faixas.length, "varredura vazia: nada foi inspecionado").toBeGreaterThan(0);
 
-    for (const [codigo, faixa] of faixas) {
-      for (const acusacao of VOCABULARIO_QUE_CULPA) {
+    for (const [code, range] of faixas) {
+      for (const acusacao of VOCABULARY_THAT_CULPA) {
         expect(
-          faixa.texto,
-          `«${codigo}» acusa quem apenas clicou num botão; quem instalou o ` +
+          range.texto,
+          `«${code}» acusa quem apenas clicou num botão; quem instalou o ` +
             `sistema é que precisa agir, e a pessoa passa a evitar o recurso`,
         ).not.toMatch(acusacao);
       }
@@ -178,69 +178,69 @@ describe("aviso da conexão do Google — a frase é para quem não programa", (
   });
 });
 
-describe("aviso da conexão do Google — cada desfecho no seu formato", () => {
-  it("sucesso sai em aviso passageiro, não em faixa que precisa ser fechada", async () => {
-    abrirAgendaCom("ok=agenda_conectada");
+describe("Google connection warning — each outcome in its own format", () => {
+  it("success comes out at a temporary warning, not in a lane that needs to be closed", async () => {
+    openCalendarWith("ok=agenda_conectada");
     expect(
       screen.queryByTestId("aviso-conexao-google"),
       "quem conectou com sucesso não tem nada a fazer; uma faixa fixa faria a " +
         "pessoa procurar um problema que não existe",
     ).toBeNull();
-    await waitFor(() => expect(toastFalso.success).toHaveBeenCalled(), { timeout: 5_000 });
-    expect(String(toastFalso.success.mock.calls[0]?.[0])).toMatch(/connected/i);
+    await waitFor(() => expect(toastFalse.success).toHaveBeenCalled(), { timeout: 5_000 });
+    expect(String(toastFalse.success.mock.calls[0]?.[0])).toMatch(/connected/i);
   });
 
-  it("um `ok` que a tela não conhece continua sendo sucesso, nunca erro", async () => {
-    abrirAgendaCom("ok=1");
+  it("a `ok` that the screen doesn't recognize is still a success, never an error", async () => {
+    openCalendarWith("ok=1");
     expect(
       screen.queryByTestId("aviso-conexao-google"),
       "um `ok` desconhecido caindo na faixa de falha diria 'não consegui " +
         "conectar' para quem acabou de conectar",
     ).toBeNull();
-    await waitFor(() => expect(avisouPorToast()).toBe(true), { timeout: 5_000 });
-    const primeiroTitulo = String(
-      toastFalso.success.mock.calls[0]?.[0] ?? toastFalso.mock.calls[0]?.[0],
+    await waitFor(() => expect(warnedByToast()).toBe(true), { timeout: 5_000 });
+    const firstTitulo = String(
+      toastFalse.success.mock.calls[0]?.[0] ?? toastFalse.mock.calls[0]?.[0],
     );
-    expect(primeiroTitulo).toMatch(/connected/i);
+    expect(firstTitulo).toMatch(/connected/i);
   });
 
-  it("cancelar na tela do Google não é tratado como falha", async () => {
-    abrirAgendaCom("erro=conexao_cancelada");
+  it("canceling on the Google screen is not treated as a failure", async () => {
+    openCalendarWith("erro=conexao_cancelada");
     expect(screen.queryByTestId("aviso-conexao-google")).toBeNull();
-    await waitFor(() => expect(toastFalso).toHaveBeenCalled(), { timeout: 5_000 });
+    await waitFor(() => expect(toastFalse).toHaveBeenCalled(), { timeout: 5_000 });
     expect(
-      toastFalso.success,
+      toastFalse.success,
       "dizer 'algo deu errado' a quem só mudou de ideia ensina a pessoa a " +
         "desconfiar dos avisos que, nas outras vezes, são verdadeiros",
     ).not.toHaveBeenCalled();
-    expect(String(toastFalso.mock.calls[0]?.[0])).toMatch(/You canceled the connection\./i);
+    expect(String(toastFalse.mock.calls[0]?.[0])).toMatch(/You canceled the connection\./i);
   });
 
-  it("problema da INSTALAÇÃO não oferece um botão que não resolveria nada", () => {
-    abrirAgendaCom("erro=google_nao_configurado");
-    const faixa = screen.getByTestId("aviso-conexao-google");
-    expect(faixa.getAttribute("data-acao")).toBe("falar_com_quem_instalou");
+  it("INSTALLATION problem does not offer a button that would not solve anything", () => {
+    openCalendarWith("erro=google_nao_configurado");
+    const range = screen.getByTestId("aviso-conexao-google");
+    expect(range.getAttribute("data-acao")).toBe("falar_com_quem_instalou");
     expect(
       screen.queryByTestId("reconectar"),
       "oferecer 'conectar de novo' onde falta credencial da instalação põe a " +
         "pessoa num laço: cada clique volta ao mesmo aviso",
     ).toBeNull();
     expect(
-      faixa.textContent ?? "",
+      range.textContent ?? "",
       "sem dizer que não foi ela, a pessoa tenta consertar o que não está ao " +
         "alcance dela",
     ).toMatch(/it's nothing you did/i);
   });
 
-  it("problema transitório oferece reconectar — o outro lado do par", () => {
-    abrirAgendaCom("erro=retorno_nao_verificavel");
-    const faixa = screen.getByTestId("aviso-conexao-google");
-    expect(faixa.getAttribute("data-acao")).toBe("reconectar");
+  it("transient problem offers reconnect — the other side of the pair", () => {
+    openCalendarWith("erro=retorno_nao_verificavel");
+    const range = screen.getByTestId("aviso-conexao-google");
+    expect(range.getAttribute("data-acao")).toBe("reconectar");
     expect(screen.getByTestId("reconectar").textContent).toMatch(/Connect again/i);
   });
 
-  it("faltar permissão diz o que fazer na tela do Google, não só que faltou", () => {
-    abrirAgendaCom("erro=permissao_incompleta");
+  it("missing permission tells you what to do on the Google screen, not just that it was missing", () => {
+    openCalendarWith("erro=permissao_incompleta");
     expect(
       screen.getByTestId("aviso-conexao-google").textContent ?? "",
       "sem dizer para manter as caixas marcadas, a segunda tentativa repete a " +
@@ -249,28 +249,28 @@ describe("aviso da conexão do Google — cada desfecho no seu formato", () => {
   });
 });
 
-describe("aviso da conexão do Google — código que a tela não conhece", () => {
-  const DESCONHECIDO = "segredo_indisponivel";
+describe("Google connection warning — code the screen doesn't know", () => {
+  const UNKNOWN = "segredo_indisponivel";
 
-  it("não desenha caixa vazia nem mostra o código cru", () => {
-    abrirAgendaCom(`erro=${DESCONHECIDO}`);
-    const faixa = screen.getByTestId("aviso-conexao-google");
-    const texto = faixa.textContent ?? "";
+  it("does not draw empty box or show raw code", () => {
+    openCalendarWith(`erro=${UNKNOWN}`);
+    const range = screen.getByTestId("aviso-conexao-google");
+    const text = range.textContent ?? "";
     expect(
-      texto.length,
+      text.length,
       "faixa sem frase é pior que faixa nenhuma: a pessoa vê que algo falhou e " +
         "não recebe uma palavra sobre o quê",
     ).toBeGreaterThan(60);
     expect(
-      texto,
+      text,
       "mostrar o código da query é exatamente o defeito que este componente " +
         "existe para consertar",
-    ).not.toContain(DESCONHECIDO);
-    expect(faixa.getAttribute("data-acao")).not.toBe("nenhuma");
+    ).not.toContain(UNKNOWN);
+    expect(range.getAttribute("data-acao")).not.toBe("nenhuma");
   });
 
-  it("diz que o resto da agenda continua funcionando", () => {
-    abrirAgendaCom(`erro=${DESCONHECIDO}`);
+  it("says the rest of the agenda continues to work", () => {
+    openCalendarWith(`erro=${UNKNOWN}`);
     expect(
       screen.getByTestId("aviso-conexao-google").textContent ?? "",
       "sem essa frase, um aviso vermelho no topo faz a pessoa parar de usar a " +
@@ -279,9 +279,9 @@ describe("aviso da conexão do Google — código que a tela não conhece", () =
   });
 });
 
-describe("aviso da conexão do Google — a URL não repete o aviso", () => {
-  it("o parâmetro é limpo depois de tratado", async () => {
-    abrirAgendaCom("erro=retorno_incompleto");
+describe("Google connection warning - URL does not repeat warning", () => {
+  it("the parameter is cleared after handling", async () => {
+    openCalendarWith("erro=retorno_incompleto");
     await waitFor(() =>
       expect(
         replace,
@@ -291,11 +291,11 @@ describe("aviso da conexão do Google — a URL não repete o aviso", () => {
     );
   });
 
-  it("...e a faixa NÃO some quando a URL é limpa", () => {
-    const { rerender } = abrirAgendaCom("erro=retorno_incompleto");
+  it("...and the banner DOES NOT disappear when the URL is cleared", () => {
+    const { rerender } = openCalendarWith("erro=retorno_incompleto");
     expect(screen.getByTestId("aviso-conexao-google")).toBeTruthy();
 
-    urlDaTela.query = "";
+    urlOfScreen.query = "";
     rerender(<AvisoDaConexaoGoogle />);
 
     expect(
@@ -306,8 +306,8 @@ describe("aviso da conexão do Google — a URL não repete o aviso", () => {
     ).not.toBeNull();
   });
 
-  it("fechar o aviso tira a faixa da tela", () => {
-    abrirAgendaCom("erro=nao_consegui_guardar");
+  it("closing the warning takes the banner off the screen", () => {
+    openCalendarWith("erro=nao_consegui_guardar");
     fireEvent.click(screen.getByTestId("fechar-aviso-google"));
     expect(
       screen.queryByTestId("aviso-conexao-google"),
@@ -317,42 +317,42 @@ describe("aviso da conexão do Google — a URL não repete o aviso", () => {
   });
 });
 
-describe("aviso da conexão do Google — o contrato com quem ESCREVE o código", () => {
-  const ROTAS = [
+describe("Google connection notice — the contract with whoever WRITES the code", () => {
+  const ROUTES = [
     "app/api/v1/agenda/google/callback/route.ts",
     "app/api/v1/agenda/google/connect/route.ts",
   ];
-  const DIVIDA_CONGELADA = new Set(["sem_token_de_renovacao", "segredo_indisponivel"]);
+  const DEBT_FROZEN = new Set(["sem_token_de_renovacao", "segredo_indisponivel"]);
 
-  function codigosEscritosPelasRotas(): string[] {
+  function codesWrittenByRoutes(): string[] {
     const achados = new Set<string>();
-    for (const rota of ROTAS) {
-      const fonte = readFileSync(resolve(process.cwd(), rota), "utf-8");
-      for (const [, codigo] of fonte.matchAll(/voltar\("erro=([a-z_]+)"(?:,\s*[A-Za-z_$]+)?\)/g)) achados.add(codigo!);
-      for (const [, codigo] of fonte.matchAll(/voltarComErro\("([a-z_]+)"(?:,\s*[A-Za-z_$]+)?\)/g)) achados.add(codigo!);
+    for (const route of ROUTES) {
+      const source = readFileSync(resolve(process.cwd(), route), "utf-8");
+      for (const [, code] of source.matchAll(/voltar\("erro=([a-z_]+)"(?:,\s*[A-Za-z_$]+)?\)/g)) achados.add(code!);
+      for (const [, code] of source.matchAll(/voltarComErro\("([a-z_]+)"(?:,\s*[A-Za-z_$]+)?\)/g)) achados.add(code!);
     }
     return [...achados];
   }
 
-  it("a varredura das rotas enxerga os códigos escritos lá", () => {
-    const escritos = codigosEscritosPelasRotas();
-    expect(escritos).toContain("permissao_incompleta");
-    expect(escritos).toContain("google_nao_configurado");
+  it("route scanning sees the codes written there", () => {
+    const written = codesWrittenByRoutes();
+    expect(written).toContain("permissao_incompleta");
+    expect(written).toContain("google_nao_configurado");
     expect(
-      escritos.length,
+      written.length,
       "a varredura perdeu o rastro dos redirects; o gate seguinte deixaria " +
         "passar qualquer código novo sem frase",
     ).toBeGreaterThan(8);
   });
 
-  it("todo código escrito pelas rotas tem frase nesta tela", () => {
-    const semFrase = codigosEscritosPelasRotas().filter(
-      (codigo) => !CODIGOS_CONHECIDOS.includes(codigo) && !DIVIDA_CONGELADA.has(codigo),
+  it("all code written by routes has a sentence on this screen", () => {
+    const withoutPhrase = codesWrittenByRoutes().filter(
+      (code) => !CODIGOS_CONHECIDOS.includes(code) && !DEBT_FROZEN.has(code),
     );
     expect(
-      semFrase,
+      withoutPhrase,
       `estas rotas mandam a pessoa de volta com um código que a tela não sabe ` +
-        `traduzir (${semFrase.join(", ")}): ela recebe o texto genérico "tentar ` +
+        `traduzir (${withoutPhrase.join(", ")}): ela recebe o texto genérico "tentar ` +
         `de novo costuma resolver", que em falha de instalação é um laço — cada ` +
         `tentativa termina no mesmo aviso`,
     ).toEqual([]);

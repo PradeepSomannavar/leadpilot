@@ -1,7 +1,4 @@
-/**
- * Classificador + planejador de tempo do sistema de fluxos de follow-up (onda 5,
- * Task 5.1) — os dois `purpose` de `followup_turn` dirigido por fluxo que NÃO …
- */
+
 import type pg from 'pg';
 
 import type { Logger } from '../obs/logger';
@@ -28,19 +25,16 @@ function buildClassifyMessage(candidate: string, classes: string[], hint?: strin
   ].join('\n');
 }
 
-/** Extrai `class` do JSON do modelo (tolerante a prosa/cerca em volta). */
+
 export function parseFollowupClassification(text: string, classes: string[]): string | null {
-  const bruto = extrairObjetoJsonDoTexto(text);
-  if (bruto === null || typeof bruto !== 'object') return null;
-  const obj = bruto as Record<string, unknown>;
+  const raw = extrairObjetoJsonDoTexto(text);
+  if (raw === null || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
   const value = typeof obj.class === 'string' ? obj.class : null;
   return value !== null && classes.includes(value) ? value : null;
 }
 
-/**
- * Classifica a última resposta do lead em uma de `classes`. `candidateText` é a
- * resposta do lead ao envio do fluxo, já resolvida pelo chamador …
- */
+
 export async function classifyFollowupReply(
   db: pg.Pool,
   cfg: LlmEdgeConfig,
@@ -73,8 +67,7 @@ export async function classifyFollowupReply(
 const PLAN_INSTRUCTION =
   "You're an auxiliary follow-up planner (you DON'T reply to the lead). Below are the adaptive WAITS of a follow-up flow, in the order they'll happen. Choose how long to wait in EACH one, thinking about the whole sequence — the pace between waits matters as much as each one on its own. Respect each wait's range (minimum/maximum). Reply ONLY with JSON, without explanation: {\"esperas\": [{\"node_id\": \"<wait id>\", \"aguardar_ms\": <integer in milliseconds>, \"motivo\": \"<short sentence in English explaining the choice for a human to read>\"}]}.";
 
-/** Espera adaptativa como o planejador a enxerga (espelha `EsperaAdaptativa` de
- *  lib/followup/timing-plan.ts — agent-engine não importa followup/*). */
+
 export interface EsperaParaPlanejar {
   node_id: string;
   label: string;
@@ -83,7 +76,7 @@ export interface EsperaParaPlanejar {
   guidance?: string;
 }
 
-/** Proposta crua para UMA espera, antes do clamp — quem grampeia é a ponte. */
+
 export interface PropostaDeEsperaBruta {
   node_id: string;
   aguardar_ms: number;
@@ -93,18 +86,18 @@ export interface PropostaDeEsperaBruta {
 function buildPlanMessage(
   context: LeadContext,
   now: Date,
-  esperas: EsperaParaPlanejar[],
-  fuso: string,
+  waits: EsperaParaPlanejar[],
+  timeZone: string,
 ): string {
   return [
     PLAN_INSTRUCTION,
     '',
-    // Este bloco era `'## Agora'` seguido de `now.toISOString()` cru — o único
-    // relógio que o motor tinha, e meio relógio:
-    renderAgora(now, fuso),
+
+
+    renderAgora(now, timeZone),
     '',
     '## Flow waits, in order',
-    ...esperas.map((e, i) =>
+    ...waits.map((e, i) =>
       [
         `${i + 1}. node_id: ${e.node_id} — "${e.label}"`,
         `   intervalo permitido: de ${e.min_ms}ms a ${e.max_ms}ms`,
@@ -117,39 +110,36 @@ function buildPlanMessage(
   ].join('\n');
 }
 
-/** Extrai as propostas do JSON do modelo (tolerante a prosa/cerca em volta). */
-export function parsePlanoDeEsperas(text: string, nodeIdsDoFluxo: string[]): PropostaDeEsperaBruta[] {
-  const bruto = extrairObjetoJsonDoTexto(text);
-  if (bruto === null || typeof bruto !== 'object') return [];
-  const obj = bruto as Record<string, unknown>;
+
+export function parsePlanoDeEsperas(text: string, nodeIdsOfFlow: string[]): PropostaDeEsperaBruta[] {
+  const rawLocal = extrairObjetoJsonDoTexto(text);
+  if (rawLocal === null || typeof rawLocal !== 'object') return [];
+  const obj = rawLocal as Record<string, unknown>;
   if (!Array.isArray(obj.esperas)) return [];
 
-  const conhecidos = new Set(nodeIdsDoFluxo);
-  const vistos = new Set<string>();
-  const propostas: PropostaDeEsperaBruta[] = [];
+  const known = new Set(nodeIdsOfFlow);
+  const seen = new Set<string>();
+  const proposals: PropostaDeEsperaBruta[] = [];
   for (const item of obj.esperas) {
     if (typeof item !== 'object' || item === null) continue;
-    const linha = item as Record<string, unknown>;
-    const nodeId = typeof linha.node_id === 'string' ? linha.node_id : null;
-    if (nodeId === null || !conhecidos.has(nodeId) || vistos.has(nodeId)) continue;
-    const ms = typeof linha.aguardar_ms === 'number' ? linha.aguardar_ms : Number(linha.aguardar_ms);
+    const row = item as Record<string, unknown>;
+    const nodeId = typeof row.node_id === 'string' ? row.node_id : null;
+    if (nodeId === null || !known.has(nodeId) || seen.has(nodeId)) continue;
+    const ms = typeof row.aguardar_ms === 'number' ? row.aguardar_ms : Number(row.aguardar_ms);
     if (!Number.isFinite(ms)) continue;
-    vistos.add(nodeId);
-    propostas.push({
+    seen.add(nodeId);
+    proposals.push({
       node_id: nodeId,
       aguardar_ms: ms,
-      motivo: typeof linha.motivo === 'string' && linha.motivo.trim() !== ''
-        ? linha.motivo.trim()
+      motivo: typeof row.motivo === 'string' && row.motivo.trim() !== ''
+        ? row.motivo.trim()
         : 'the model didn\'t explain the choice',
     });
   }
-  return propostas;
+  return proposals;
 }
 
-/**
- * Propõe o plano de tempo do fluxo INTEIRO — todas as esperas adaptativas de uma
- * vez, no acionamento do follow-up.
- */
+
 export async function planFollowupTiming(
   db: pg.Pool,
   cfg: LlmEdgeConfig,
@@ -181,11 +171,11 @@ export async function planFollowupTiming(
     },
     { registry: deps.registry, log: deps.log },
   );
-  const propostas = parsePlanoDeEsperas(call.result.text, args.esperas.map((e) => e.node_id));
-  if (propostas.length === 0) {
+  const proposalsLocal = parsePlanoDeEsperas(call.result.text, args.esperas.map((e) => e.node_id));
+  if (proposalsLocal.length === 0) {
     throw new Error(
       'follow-up timing planner: model output with no recognizable wait — turn retried by the queue',
     );
   }
-  return { propostas, modelo: call.model };
+  return { propostas: proposalsLocal, modelo: call.model };
 }

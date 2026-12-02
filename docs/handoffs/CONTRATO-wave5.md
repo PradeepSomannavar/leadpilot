@@ -1,39 +1,39 @@
-# Wave 5 — as condições, reescritas para colar
+# Wave 5 — the conditions, rewritten for paste
 
-> @Arquiteto → @Assistente e Testes · carimbo **HEAD 083aeb3**, `supabase/migrations/…0074…sql` já no disco.
-> Incorpora o veredito da regência (faixa **persistida** + CHECK de coerência) e as quatro que faltavam.
+> @Architect → @Assistant and Tests · stamp **HEAD 083aeb3**, `supabase/migrations/…0074…sql` already on disk.
+> Incorporates the regency verdict (track **persisted** + coherence CHECK) and the four missing ones.
 
 ---
 
-## C1 — O score é FÓRMULA DETERMINÍSTICA, nunca chamada de modelo
-`lib/leads/probability.ts`, pura, sem I/O, `now` injetado. Sinais e pesos **fixos em código** como
-decisão de produto congelada: qualificação 35 · saldo compromissos×objeções 30 · avanço no funil 20 ·
+## C1 — The score is a DETERMINISTIC FORMULA, never called a model
+`lib/leads/probability.ts`, pure, no I/O, `now` injected. Signals and weights **fixed in code** as
+frozen product decision: qualification 35 · balance commitments×objections 30 · advancement in the pipeline 20 ·
 vitalidade 15.
 
-**Por quê é condição e não preferência:** com fórmula o `reason` é **derivado do cálculo** — "número sem
-porquê" vira impossível por construção, e construção vale mais que constraint. Com modelo, a Lei D é
-cumprida **na aparência**: frase gerada não é derivação, e o número não se audita até a origem.
-*Sem esta condição, um scorer por LLM satisfaz todas as outras e mata a wave.*
+**Why is it a condition and not a preference:** with a formula the `reason` is **derived from the calculation** — "number without
+why" becomes impossible by construction, and construction is worth more than constraint. With a model, Law D is
+fulfilled **in appearance**: generated phrase is not a derivation, and the number cannot be audited to the origin.
+*Without this condition, an LLM scorer satisfies all others and kills the wave.*
 
-## C2 — A recência CONSOME `classifyRisk` / `resolveStageWindow` — janela nova é rejeição automática
-O sinal de vitalidade lê o bucket de `classifyRisk` (`lib/leads/risk-radar.ts`) e a janela vem de
-`resolveStageWindow`. **Proibido** qualquer limiar de tempo próprio dentro da fórmula.
+## C2 — Recency CONSOME `classifyRisk` / `resolveStageWindow` — new window is automatic rejection
+The vitality signal reads the bucket from `classifyRisk` (`lib/leads/risk-radar.ts`) and the window comes from
+`resolveStageWindow`. **Forbidden** any specific time threshold within the formula.
 
-**Por quê:** §3.3 já declara que um segundo classificador de esfriamento é rejeição automática. Dentro de
-um cálculo é o **pior lugar possível** para escondê-lo — ninguém vai procurar lá, e board e `/app/radar`
-passariam a discordar sobre o mesmo lead. É a doença que a entrega existe para curar, cometida dentro
-da cura.
+**Why:** §3.3 already states that a second cooling classifier is automatic rejection. Inside
+a calculation is the **worst possible** place to hide it — no one will look there, and board and `/app/radar`
+would start to disagree about the same lead. It is the disease that surrender exists to cure, committed within
+of healing.
 
-## C3 — Sem sinal suficiente ⇒ `null`, **nunca zero**; e vitalidade NÃO conta para o mínimo
-Exige **≥2 sinais com conteúdo**, e o sinal de vitalidade **não** entra nessa contagem —
-*vitalidade modula, não afirma*.
+## C3 — No sufficient signal ⇒ `null`, **never zero**; and vitality DOES NOT count towards the minimum
+Requires **≥2 signals with content**, and the vitality signal is **not** included in this count —
+*vitality modulates, does not affirm*.
 
-**Por quê:** zero é uma afirmação ("não vai fechar"); `null` é a ausência de afirmação. Um lead criado à
-mão há cinco minutos tem estágio e recência e **nada** a dizer sobre fechar. Sem a cláusula, o cenário 17
-falha **por dentro**, com aparência de sucesso.
+**Why:** zero is a statement ("will not close"); `null` is the absence of affirmation. A lead created
+hand five minutes ago has internship and recency and **nothing** to say about closing. Without the clause, scenario 17
+fails **inside**, with the appearance of success.
 
-## C4 — As três constraints na FORMA MEDIDA (não na intenção)
-A tríplice de migration diz **onde** escrever; isto diz **o quê**. Medido em Postgres 17 descartável:
+## C4 — The three constraints in the MEASURED FORM (not in the intention)
+The migration triplet tells you **where** to write; this says **what**. Measured in Postgres17 disposable:
 
 ```sql
 -- 1. número sem porquê não entra
@@ -52,31 +52,31 @@ check (ai_probability is null
        or coalesce(jsonb_typeof(ai_probability_evidence->'checkpoint_ids') = 'array'
                    and jsonb_array_length(ai_probability_evidence->'checkpoint_ids') > 0, false))
 ```
-> **Os dois detalhes não são zelo, são medição.** Sem o `coalesce`, chave ausente faz `jsonb_typeof`
-> devolver NULL, a expressão inteira vira NULL e **CHECK com NULL PASSA** — a trava aceitaria tudo.
-> Sem o guarda de tipo, valor escalar levanta **22023** (`cannot get array length of a scalar`), que é
-> SQLSTATE diferente de 23514: vira **500** onde deveria ser 422.
+> **The two details are not zeal, they are measurement.** Without the `coalesce`, the missing key makes `jsonb_typeof`
+> return NULL, the entire expression becomes NULL and **CHECK with NULL PASSES** — the lock would accept everything.
+> Without the type guard, scalar value raises **22023** (`cannot get array length of a scalar`), which is
+> SQLSTATE different from 23514: becomes **500** where it should be 422.
 
-## C5 — Validade e proveniência
-- **Score velho aparece apagado**, não sumido e não como corrente. Velho é `ai_probability_at <
-  last_activity_at` — a definição dá a regra, não há TTL a arbitrar.
-- **`formula_v` dentro do `evidence`.** Sem ele, score velho de outra fórmula comparado com novo é maçã
-  com pera, e a descoberta vem seis meses depois, quando os números param de bater e não há como saber
-  qual fórmula produziu qual.
+## C5 — Validity and provenance
+- **Old score appears erased**, not disappeared and not current. Old is `ai_probability_at <
+  last_activity_at` — the definition gives the rule, there is no TTL to arbitrate.
+- **`formula_v` inside `evidence`.** Without it, the old score from another formula compared to the new one is apple
+with pears, and the discovery comes six months later, when the numbers stop adding up and there is no way of knowing
+which formula produced which.
 
 ---
 
-## C6 — A FAIXA É PERSISTIDA (veredito da regência — eu estava errado)
-Histerese é função **dependente de caminho**: a faixa não é derivável do último score. **Concedido.**
+## C6 — THE TRACK IS PERSISTED (conductor's verdict — I was wrong)
+Hysteresis is a **path-dependent** function: the range is not derivable from the last score. **Granted.**
 
-E a variante sem memória falha **pior** do que piscar — ela **engole travessia real**: com prev=69 e
-now=71 não dispara (correto), mas deixa `prev` acima do corte; quando o score sobe de verdade para 76,
-a regra "prev < corte" é falsa e **nada dispara**. Trocaria piscar por silêncio, que pela nossa própria
-regra de assimetria é a falha cara.
+And the memoryless variant fails **worse** than blinking — it **swallows real traversal**: with prev=69 and
+now=71 does not fire (correct), but leaves `prev` above the cutoff; when the score actually increases to 76,
+the "prev < cut" rule is false and **nothing fires**. I would exchange blinking for silence, which for our own
+Asymmetry rule is the expensive failure.
 
-**Mas o risco da duplicação vira CHECK DE COERÊNCIA** — divergência tem de ser **impossível de gravar**,
-não improvável. Com cortes 40/70 e banda 5, as transições são: `frio→morno` ≥45 · `morno→frio` ≤35 ·
-`morno→quente` ≥75 · `quente→morno` ≤65. Logo, **enquanto** numa faixa:
+**But the risk of duplication becomes a COHERENCE CHECK** — divergence must be **impossible to record**,
+not unlikely. With 40/70 cuts and band 5, the transitions are: `frio→morno` ≥45 · `morno→frio` ≤35 ·
+`morno→quente` ≥75 · `quente→morno` ≤65. Therefore, **while** in a track:
 
 ```sql
 check (
@@ -87,36 +87,36 @@ check (
      or (ai_probability_band = 'quente' and ai_probability >= 65)))
 )
 ```
-**Duas correções à proposta da regência:**
-1. **`morno` precisa de limite.** Sem ele, `morno` com score 92 é gravável — faixa velha enquanto o
-   score disparou, que é exatamente a divergência que o CHECK existe para impedir. Faltava um dos três.
-2. **Faixa sem score é impossível** (`ai_probability is not null`): faixa é a memória de uma travessia;
-   sem número não houve travessia.
+**Two corrections to the regency proposal:**
+1. **`morno` needs limit.** Without it, `morno` with score 92 is recordable — old track while the
+score skyrocketed, which is exactly the divergence that CHECK exists to prevent. One of the three was missing.
+2. **A track without a score is impossible** (`ai_probability is not null`): a track is the memory of a crossing;
+without a number there was no crossing.
 - E `ai_probability_band_since` acompanha: `(band is null) = (band_since is null)`.
 
-**A regra de transição continua no TypeScript** — a coluna é só a memória dela. Cortes e banda numa
-**const única** exportada, consumida pelo emissor **e** pela UI. Rótulos em
-`satisfies Record<Faixa, string>` — nunca `Record<string, string>`, que aceita qualquer chave e não
-exige nenhuma.
+**The transition rule continues at TypeScript** — the column is just its memory. Cuts and band in one
+**single const** exported, consumed by the sender **and** by the UI. Labels on
+`satisfies Record<Faixa, string>` — never `Record<string, string>`, which accepts any key and does not
+requires none.
 
-## C7 — Histerese: banda morta, e o teste com DOIS osciladores
-Cortes 40/70, banda 5 (sobe em 75, desce em 65).
-- **Oscilação pequena** em volta do corte (73/75/73) ⇒ emite **UMA** vez.
-- **Oscilação por vitalidade** ⇒ emite **AS DUAS**: `classifyRisk` indo e voltando move 15 × 0,7 = 10,5
-  pontos e **atravessa** a banda, e "esfriou"/"voltou" são mudanças reais de estado.
+## C7 — Hysteresis: dead band, and the test with TWO oscillators
+Cuts 40/70, band 5 (up at 75, down at 65).
+- **Small oscillation** around cut (73/75/73) ⇒ emits **ONE** time.
+- **Vitality Oscillation** ⇒ emits **BOTH**: `classifyRisk` back and forth moves 15 × 0.7 = 10.5
+points and **crosses** the band, and "cooled"/"returned" are real state changes.
 
-*Só com o caso sintético o teste prova que a histerese cala — nunca que ela deixa passar o que deve passar.*
+*Only with the synthetic case does the test prove that hysteresis is silent — it never allows what should pass to pass.*
 
-## C8 — Evidência citável, e o `CardInput` precisa crescer
-Cada fator carrega **texto legível** e, **onde existe momento de conversa**, âncora
-`{conversation_id, message_id}`. Qualificação e avanço no funil **vão sem âncora**:
-**âncora inventada é pior que âncora ausente** — é a Lei D cumprida na aparência.
+## C8 — Citable evidence, and `CardInput` needs to grow
+Each factor carries **readable text** and, **where there is a conversational moment**, anchor
+`{conversation_id, message_id}`. Qualification and advancement in the pipeline **goes without an anchor**:
+**invented anchor is worse than absent anchor** — it is Law D fulfilled in appearance.
 
-**Correção minha, já declarada:** `probability` no `CardInput` (`lib/kanban/card-state.ts` @083aeb3) é
-**número nu**. O campo tem de crescer para levar `reason` e os fatores, senão o hover não tem o que
-mostrar. Eu havia escrito "a assinatura não muda" — **era falso**, e é mudança pequena e necessária.
+**My correction, already stated:** `probability` at `CardInput` (`lib/kanban/card-state.ts` @083aeb3) is
+**bare number**. The field has to grow to take `reason` and the factors, otherwise the hover has nothing to do with it.
+show. I had written "the signature does not change" — **it was false**, and it is a small and necessary change.
 
-## C9 — Recálculo NÃO emite atividade; travessia de faixa, sim
-Score de 71 para 73 não muda o que alguém faria a seguir ⇒ telemetria. Emissão só na travessia, com
-`reason` dizendo o que mudou. E o teto de ruído conta apenas `actor_kind in ('ai','system','rule')` —
-clique humano é a única linha da timeline que contém **decisão**, não relato.
+## C9 — Recalculation does NOT issue activity; lane crossing, yes
+Score from 71 to 73 doesn't change what someone would do next ⇒ telemetry. Emission only at the crossing, with
+`reason` saying what has changed. And the noise ceiling only counts `actor_kind in ('ai','system','rule')` —
+human click is the only line in the timeline that contains **decision**, not report.

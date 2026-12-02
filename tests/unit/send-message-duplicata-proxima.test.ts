@@ -5,193 +5,193 @@ import { describe, expect, it } from "vitest";
 
 import { criarTravaDeDuplicata } from "@/lib/agent-engine/agent/near-dup";
 
-const FONTE = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
-const corpoDoSend = (() => {
-  const i = FONTE.indexOf("send_message: tool({");
-  const j = FONTE.indexOf("update_lead_state: tool({", i);
+const SOURCE = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
+const bodySend = (() => {
+  const i = SOURCE.indexOf("send_message: tool({");
+  const j = SOURCE.indexOf("update_lead_state: tool({", i);
   expect(i).toBeGreaterThan(-1);
   expect(j).toBeGreaterThan(i);
-  return FONTE.slice(i, j);
+  return SOURCE.slice(i, j);
 })();
 
-describe("send_message nunca reenvia repetição do mesmo turno", () => {
-  it("o execute recusa duplicata próxima com erro de ENSINO (ok:false, nunca entregue)", () => {
-    expect(corpoDoSend).toMatch(
+describe("send_message never resends repeat of the same turn", () => {
+  it("o execute refuses next duplicate with TEACHING error (ok:false, never delivered)", () => {
+    expect(bodySend).toMatch(
       /const corpoRepetido = dupTrava\.checar\(body\);\s*if \(corpoRepetido !== null\) \{\s*runLog\.info\('duplicate_suppressed/,
     );
-    expect(corpoDoSend).toContain("code: 'duplicate_suppressed'");
-    expect(corpoDoSend).toMatch(/code: 'duplicate_suppressed',\s*message:/);
+    expect(bodySend).toContain("code: 'duplicate_suppressed'");
+    expect(bodySend).toMatch(/code: 'duplicate_suppressed',\s*message:/);
   });
 
-  it("a recusa vem antes do teto de envios — duplicata não gasta a cota do turno", () => {
-    const dup = corpoDoSend.indexOf("'duplicate_suppressed'");
-    const teto = corpoDoSend.indexOf("'max_sends_per_turn'");
+  it("the refusal comes before the sending ceiling — duplicates do not use up the shift quota", () => {
+    const dup = bodySend.indexOf("'duplicate_suppressed'");
+    const ceiling = bodySend.indexOf("'max_sends_per_turn'");
     expect(dup).toBeGreaterThan(-1);
-    expect(teto).toBeGreaterThan(-1);
-    expect(dup).toBeLessThan(teto);
+    expect(ceiling).toBeGreaterThan(-1);
+    expect(dup).toBeLessThan(ceiling);
   });
 
-  it("corpo vazio é checado primeiro — ordem vazio → duplicata → cota", () => {
-    const vazio = corpoDoSend.indexOf("'corpo_vazio'");
-    const dup = corpoDoSend.indexOf("'duplicate_suppressed'");
-    expect(vazio).toBeGreaterThan(-1);
-    expect(dup).toBeGreaterThan(vazio);
+  it("empty body is checked first — order empty → duplicate → dimension", () => {
+    const empty = bodySend.indexOf("'corpo_vazio'");
+    const dup = bodySend.indexOf("'duplicate_suppressed'");
+    expect(empty).toBeGreaterThan(-1);
+    expect(dup).toBeGreaterThan(empty);
   });
 });
 
-describe("a memória de duplicata só cresce com envio REAL e é semeada por histórico", () => {
-  it("candidato aceito (sent/already_sent/queued) PROMOVE de em-voo para a memória", () => {
-    // O `promover` está DEPOIS de `outcomes.push(outcome)` e sob os kinds que
-    // saíram — transição exatamente uma vez (em-voo → aceitos), nunca dupla.
-    expect(FONTE).toMatch(
+describe("duplicate memory only grows with REAL sending and is seeded by history", () => {
+  it("accepted candidate (sent/already_sent/queued) PROMOTES from in-flight to memory", () => {
+
+
+    expect(SOURCE).toMatch(
       /if \(outcome\.kind === 'sent' \|\| outcome\.kind === 'already_sent' \|\| outcome\.kind === 'queued'\) \{\s*dupTrava\.promover\(body\);/,
     );
   });
 
-  it("o turno semeia a memória com o que já saiu desde a última inbound (cobre follow-up)", () => {
-    // Janela "desde a última inbound": vazia num turno fresco (não suprime
-    // resposta legítima), cheia num follow-up que re-responde conversa calada.
-    expect(FONTE).toContain("corposEnviadosDesdeUltimaInbound(");
-    expect(FONTE).toMatch(/dupTrava\.semear\(jaDito\)/);
+  it("the turn sows the memory with what has already come out since the last inbound (covers follow-up)", () => {
+
+
+    expect(SOURCE).toContain("corposEnviadosDesdeUltimaInbound(");
+    expect(SOURCE).toMatch(/dupTrava\.semear\(jaDito\)/);
   });
 });
 
-// ─── #2996 item 1: preview não pode entrar no seeding ───────────────────────
-describe("preview safety: o seeding não chama liveJob() em preview", () => {
-  const blocoDeSeeding = (() => {
-    const i = FONTE.indexOf("MEMÓRIA DE DUPLICATA CRUZADA");
+
+describe("preview safety: seeding does not call liveJob() in preview", () => {
+  const blockOfSeeding = (() => {
+    const i = SOURCE.indexOf("MEMÓRIA DE DUPLICATA CRUZADA");
     expect(i).toBeGreaterThan(-1);
-    return FONTE.slice(i, i + 1600);
+    return SOURCE.slice(i, i + 1600);
   })();
 
-  it("o guard do seeding carrega `!preview &&` (mesma forma da guarda irmã)", () => {
-    expect(blocoDeSeeding).toContain("if (!preview && turnoVaiFalarComOLead(liveJob()))");
-    // Sem o `!preview &&`, `liveJob()` lança `preview_operational_job_forbidden`
-    // no `runAgentPreview` — é exatamente o crash reportado na revisão.
-    expect(blocoDeSeeding).not.toMatch(/if \(turnoVaiFalarComOLead\(liveJob\(\)\)\)/);
+  it("the seeding guard carries `!preview &&` (same form as the sister guard)", () => {
+    expect(blockOfSeeding).toContain("if (!preview && turnoVaiFalarComOLead(liveJob()))");
+
+
+    expect(blockOfSeeding).not.toMatch(/if \(turnoVaiFalarComOLead\(liveJob\(\)\)\)/);
   });
 });
 
-// ─── #2996 item 6: reserva em voo / promoção / liberação ────────────────────
-describe("reserva em voo fecha a corrida de tool calls paralelas", () => {
-  it("`checar` → `reservar` síncronos no caminho de passagem e antes da cadeia", () => {
-    const gi = corpoDoSend.indexOf("dupTrava.checar(body)");
-    const ri = corpoDoSend.indexOf("dupTrava.reservar(body)");
+
+describe("flight reservation closes the race of parallel tool calls", () => {
+  it("`checar` → `reservar` synchronous on the pass path and before the chain", () => {
+    const gi = bodySend.indexOf("dupTrava.checar(body)");
+    const ri = bodySend.indexOf("dupTrava.reservar(body)");
     expect(gi).toBeGreaterThan(-1);
     expect(ri).toBeGreaterThan(gi);
-    const fimRamSupressao = corpoDoSend.indexOf("if (claimsCurrentInboundIsEmpty", gi);
-    expect(fimRamSupressao).toBeGreaterThan(gi);
-    expect(fimRamSupressao).toBeLessThan(ri);
-    expect(corpoDoSend.slice(fimRamSupressao, ri)).not.toMatch(/\bawait\b/);
-    expect(ri).toBeLessThan(corpoDoSend.indexOf("runBeforeSend(", gi));
-    expect(ri).toBeLessThan(corpoDoSend.indexOf("respostaFicouObsoleta", gi));
+    const endRamSuppression = bodySend.indexOf("if (claimsCurrentInboundIsEmpty", gi);
+    expect(endRamSuppression).toBeGreaterThan(gi);
+    expect(endRamSuppression).toBeLessThan(ri);
+    expect(bodySend.slice(endRamSuppression, ri)).not.toMatch(/\bawait\b/);
+    expect(ri).toBeLessThan(bodySend.indexOf("runBeforeSend(", gi));
+    expect(ri).toBeLessThan(bodySend.indexOf("respostaFicouObsoleta", gi));
   });
 
-  it("toda tentativa não-aceita libera a reserva (returns explícitos + finally)", () => {
-    // resposta_obsoleta e falha de preparo de foto: liberação explícita antes
-    // do return (estão FORA do try/catch da cadeia).
-    const obs = corpoDoSend.indexOf("turnoDescartado = true;");
+  it("every non-accepted attempt releases the reservation (explicit returns + finally)", () => {
+
+
+    const obs = bodySend.indexOf("turnoDescartado = true;");
     expect(obs).toBeGreaterThan(-1);
-    expect(corpoDoSend.slice(obs, obs + 220)).toContain("dupTrava.liberar(body)");
-    const prep = corpoDoSend.indexOf("if (!preparadas.ok) {");
+    expect(bodySend.slice(obs, obs + 220)).toContain("dupTrava.liberar(body)");
+    const prep = bodySend.indexOf("if (!preparadas.ok) {");
     expect(prep).toBeGreaterThan(-1);
-    expect(corpoDoSend.slice(prep, prep + 240)).toContain("dupTrava.liberar(body);");
-    // Vetos, outcomes não-aceitos, exception e timeout saem pelo finally da
-    // cadeia: nenhuma reserva sobrevive à tentativa.
-    expect(corpoDoSend).toMatch(
+    expect(bodySend.slice(prep, prep + 240)).toContain("dupTrava.liberar(body);");
+
+
+    expect(bodySend).toMatch(
       /code: 'internal_error'[\s\S]*\} finally \{[\s\S]*dupTrava\.liberar\(body\);/,
     );
   });
 
-  it("a candidata checada nunca se auto-suprime (reservar DEPOIS do checar)", () => {
-    const gi = corpoDoSend.indexOf("dupTrava.checar(body)");
-    const ri = corpoDoSend.indexOf("dupTrava.reservar(body)");
+  it("the checked candidate never suppresses herself (reserve AFTER checking)", () => {
+    const gi = bodySend.indexOf("dupTrava.checar(body)");
+    const ri = bodySend.indexOf("dupTrava.reservar(body)");
     expect(ri).toBeGreaterThan(gi);
-    // O corpo só entra em `emVoo` depois da própria checagem — `checar` consulta
-    // aceitos ∪ emVoo, então a ordem é a garantia contra auto-supressão.
-    expect(corpoDoSend.slice(gi, ri)).not.toContain("dupTrava.reservar");
+
+
+    expect(bodySend.slice(gi, ri)).not.toContain("dupTrava.reservar");
   });
 });
 
-// ─── #2996 item 6 (revisão): exceção pré-cadeia não deixa reserva órfã ──────
-describe("janela pré-cadeia sob try/catch: libera a reserva e re-lança o erro intacto", () => {
-  const janela = (() => {
-    const ri = corpoDoSend.indexOf("dupTrava.reservar(body)");
-    const fim = corpoDoSend.indexOf("// Cadeia de guardrails", ri);
+
+describe("pre-chain window under try/catch: frees buffer and re-throws error intact", () => {
+  const window = (() => {
+    const ri = bodySend.indexOf("dupTrava.reservar(body)");
+    const end = bodySend.indexOf("// Cadeia de guardrails", ri);
     expect(ri).toBeGreaterThan(-1);
-    expect(fim).toBeGreaterThan(ri);
-    const ti = corpoDoSend.lastIndexOf("try {", ri);
+    expect(end).toBeGreaterThan(ri);
+    const ti = bodySend.lastIndexOf("try {", ri);
     expect(ti).toBeGreaterThan(-1);
-    return { fonte: corpoDoSend.slice(ti, fim), fim };
+    return { fonte: bodySend.slice(ti, end), fim: end };
   })();
 
-  it("as duas consultas pré-cadeia ficam DEPOIS da reserva e ANTES do catch que libera", () => {
-    const { fonte } = janela;
-    const iReserva = fonte.indexOf("dupTrava.reservar(body);");
-    const iObs = fonte.indexOf("await respostaFicouObsoleta(");
-    const iFotos = fonte.indexOf("await prepararFotosDoProduto(");
-    const iCatch = fonte.indexOf("} catch (err) {");
-    expect(iReserva).toBeGreaterThan(-1);
-    expect(iObs).toBeGreaterThan(iReserva);
+  it("the two pre-chain queries are AFTER the reservation and BEFORE the catch that releases", () => {
+    const { fonte: source } = window;
+    const iReserve = source.indexOf("dupTrava.reservar(body);");
+    const iObs = source.indexOf("await respostaFicouObsoleta(");
+    const iFotos = source.indexOf("await prepararFotosDoProduto(");
+    const iCatch = source.indexOf("} catch (err) {");
+    expect(iReserve).toBeGreaterThan(-1);
+    expect(iObs).toBeGreaterThan(iReserve);
     expect(iFotos).toBeGreaterThan(iObs);
     expect(iCatch).toBeGreaterThan(iFotos);
-    expect(fonte).toMatch(/\} catch \(err\) \{[\s\S]*?dupTrava\.liberar\(body\);\s*throw err;/);
-    expect(fonte).not.toContain("internal_error");
-    // Sem este catch, a janela não teria fecho nenhum: o `finally` que libera
-    // pertence à cadeia e roda DEPOIS — uma exceção aqui escaparia por cima dele.
-    expect(fonte).not.toMatch(/finally/);
+    expect(source).toMatch(/\} catch \(err\) \{[\s\S]*?dupTrava\.liberar\(body\);\s*throw err;/);
+    expect(source).not.toContain("internal_error");
+
+
+    expect(source).not.toMatch(/finally/);
   });
 
-  it("a tradução de falha e o finally que libera seguem intocados DENTRO da cadeia", () => {
-    const cadeia = corpoDoSend.slice(janela.fim);
-    expect(cadeia).toMatch(
+  it("the failed translation and the finally that releases remain untouched WITHIN the chain", () => {
+    const chain = bodySend.slice(window.fim);
+    expect(chain).toMatch(
       /code: 'internal_error'[\s\S]*\} finally \{[\s\S]*dupTrava\.liberar\(body\);/,
     );
-    expect(cadeia).toContain("dupTrava.promover(body);");
+    expect(chain).toContain("dupTrava.promover(body);");
   });
 
-  it("liberada a reserva órfã, a tentativa equivalente NÃO é suprimida (trava real)", () => {
+  it("Once the orphan reserve is released, the equivalent attempt is NOT suppressed (real crash)", () => {
     const t = criarTravaDeDuplicata();
-    const corpo = "Olá! Sua entrega sai amanhã de manhã, tudo certo?";
-    t.reservar(corpo);
-    expect(t.checar(corpo)).not.toBeNull(); // sem liberar: suprimida (o vazamento)
-    t.liberar(corpo); // o que o catch pré-cadeia garante em exceção
-    expect(t.checar(corpo)).toBeNull(); // com liberar: elegível de novo
+    const body = "Olá! Sua entrega sai amanhã de manhã, tudo certo?";
+    t.reservar(body);
+    expect(t.checar(body)).not.toBeNull();
+    t.liberar(body);
+    expect(t.checar(body)).toBeNull();
   });
 });
 
-// ─── #2996 item 7: rastro visível para o operador ───────────────────────────
-describe("supressão vira atividade na timeline do negócio (sem PII)", () => {
-  it("emite `send_vetoed` pelo vocabulário existente, dentro do ramo de supressão", () => {
-    const gi = corpoDoSend.indexOf("dupTrava.checar(body)");
-    const emit = corpoDoSend.indexOf("await emitAgentActivityForContact({", gi);
-    const fimRam = corpoDoSend.indexOf("if (claimsCurrentInboundIsEmpty", gi);
+
+describe("suppression becomes activity in the business timeline (without PII)", () => {
+  it("emits `send_vetoed` for the existing vocabulary, within the suppression branch", () => {
+    const gi = bodySend.indexOf("dupTrava.checar(body)");
+    const emit = bodySend.indexOf("await emitAgentActivityForContact({", gi);
+    const endRam = bodySend.indexOf("if (claimsCurrentInboundIsEmpty", gi);
     expect(gi).toBeGreaterThan(-1);
     expect(emit).toBeGreaterThan(gi);
-    expect(fimRam).toBeGreaterThan(emit);
-    const bloco = corpoDoSend.slice(gi, fimRam);
-    expect(bloco).toContain("type: 'send_vetoed'");
-    expect(bloco).toContain("sourceModule: 'near-dup'");
-    expect(bloco).toContain("reason: vetoReason('near_dup', 'duplicate_suppressed')");
-    // O erro de ensino continua devolvido ao modelo no mesmo ramo (com `message:`
-    // — distingue o `code:` do return do `code:` do payload, que vem antes).
-    expect(bloco).toMatch(/code: 'duplicate_suppressed',\s*message:/);
-    // Nunca lança: a timeline não derruba a recusa que ela descreve.
-    expect(bloco).toMatch(/try \{\s*const roteou = await emitAgentActivityForContact\(\{/);
-    expect(bloco).toContain("if (!roteou.routed)");
-    expect(bloco).toContain("runLog.warn('atividade da supressão near-dup não gravada'");
+    expect(endRam).toBeGreaterThan(emit);
+    const block = bodySend.slice(gi, endRam);
+    expect(block).toContain("type: 'send_vetoed'");
+    expect(block).toContain("sourceModule: 'near-dup'");
+    expect(block).toContain("reason: vetoReason('near_dup', 'duplicate_suppressed')");
+
+
+    expect(block).toMatch(/code: 'duplicate_suppressed',\s*message:/);
+
+    expect(block).toMatch(/try \{\s*const roteou = await emitAgentActivityForContact\(\{/);
+    expect(block).toContain("if (!roteou.routed)");
+    expect(block).toContain("runLog.warn('atividade da supressão near-dup não gravada'");
   });
 
-  it("o payload carrega só ids e tamanhos — nunca o texto das mensagens (PII)", () => {
-    const emit = corpoDoSend.indexOf("await emitAgentActivityForContact({");
-    const payloadStart = corpoDoSend.indexOf("payload: {", emit);
-    const payloadEnd = corpoDoSend.indexOf("}", corpoDoSend.indexOf("candidato_len", payloadStart));
+  it("the payload only carries ids and sizes — never the message text (PII)", () => {
+    const emit = bodySend.indexOf("await emitAgentActivityForContact({");
+    const payloadStart = bodySend.indexOf("payload: {", emit);
+    const payloadEnd = bodySend.indexOf("}", bodySend.indexOf("candidato_len", payloadStart));
     expect(payloadStart).toBeGreaterThan(-1);
-    const payload = corpoDoSend.slice(payloadStart, payloadEnd);
+    const payload = bodySend.slice(payloadStart, payloadEnd);
     expect(payload).toContain("prior_len");
     expect(payload).toContain("candidato_len");
     expect(payload).toContain("conversation_id");
-    // Valores são `.length`/ids — nunca o corpo cru (nem o memorizado).
+
     expect(payload).not.toMatch(/:\s*(body|corpoRepetido)\s*[,}]/);
   });
 });

@@ -17,22 +17,22 @@ import {
 } from "./negocio-do-roteiro";
 
 const ORG = "org-A";
-const CONTATO = "ct";
+const CONTACT = "ct";
 
-// ─── grafo: um roteiro de uma pergunta, com o destino pedido ─────────────────
 
-function no(node: Partial<FlowNode> & Pick<FlowNode, "id" | "type" | "config">): FlowNode {
+
+function inValue(node: Partial<FlowNode> & Pick<FlowNode, "id" | "type" | "config">): FlowNode {
   return { label: node.id, position: { x: 0, y: 0 }, ...node } as FlowNode;
 }
 
-function aresta(source: string, target: string): FlowEdge {
+function edge(source: string, target: string): FlowEdge {
   return { id: `${source}-${target}`, source, target, priority: 0, condition: { type: "always" } };
 }
 
-type ConfigDaPergunta = Extract<FlowNode, { type: "collect" }>["config"];
+type QuestionConfig = Extract<FlowNode, { type: "collect" }>["config"];
 
-function pergunta(key: string, config: Partial<ConfigDaPergunta> = {}): FlowNode {
-  const cfg: ConfigDaPergunta = {
+function question(key: string, config: Partial<QuestionConfig> = {}): FlowNode {
+  const cfg: QuestionConfig = {
     key,
     label: key,
     type: "text",
@@ -40,63 +40,63 @@ function pergunta(key: string, config: Partial<ConfigDaPergunta> = {}): FlowNode
     permite_correcao: true,
     ...config,
   };
-  return no({ id: `c-${key}`, type: "collect", config: cfg });
+  return inValue({ id: `c-${key}`, type: "collect", config: cfg });
 }
 
-function grafoDe(key: string, destino: "contato" | "negocio" = "negocio"): FlowGraph {
+function graphOf(key: string, destination: "contato" | "negocio" = "negocio"): FlowGraph {
   return {
-    nodes: [no({ id: "t", type: "trigger", config: {} }), pergunta(key, { destino }), no({ id: "e", type: "end", config: { outcome: "converted" } })],
-    edges: [aresta("t", `c-${key}`), aresta(`c-${key}`, "e")],
+    nodes: [inValue({ id: "t", type: "trigger", config: {} }), question(key, { destino: destination }), inValue({ id: "e", type: "end", config: { outcome: "converted" } })],
+    edges: [edge("t", `c-${key}`), edge(`c-${key}`, "e")],
   } as FlowGraph;
 }
 
-// ─── dublê de banco: `crm_leads` + trilha do roteiro ────────────────────────
 
-interface CartaoFalso {
+
+interface FakeCard {
   id: string;
   titulo: string;
   custom_fields: Record<string, unknown>;
   aberto: boolean;
-  /** Ordem de criação — o desempate determinístico dos candidatos. */
+
   criadoEm: number;
-  /** É o que a versão ANTERIOR usava para escolher: o último editado. */
+
   atualizadoEm: number;
 }
 
-interface EventoFalso {
+interface FakeEvent {
   enrollmentId: string;
   tipo: string;
   payload: Record<string, unknown>;
   chave: string | null;
 }
 
-function criarBanco(opts: {
+function createDatabase(opts: {
   graph: FlowGraph;
-  cartoes: CartaoFalso[];
+  cartoes: FakeCard[];
   camposDoContato?: Record<string, unknown>;
   enrollmentId?: string;
 }) {
-  const cartoes = new Map(opts.cartoes.map((c) => [c.id, { ...c, custom_fields: { ...c.custom_fields } }]));
-  const eventos: EventoFalso[] = [];
+  const cards = new Map(opts.cartoes.map((c) => [c.id, { ...c, custom_fields: { ...c.custom_fields } }]));
+  const events: FakeEvent[] = [];
   const sqls: string[] = [];
   const params: unknown[][] = [];
-  let relogio = 100;
-  let enrollmentAtual = opts.enrollmentId ?? "enr-1";
+  let clock = 100;
+  let enrollmentCurrent = opts.enrollmentId ?? "enr-1";
 
-  const abertos = () =>
-    [...cartoes.values()].filter((c) => c.aberto).sort((a, b) => a.criadoEm - b.criadoEm || a.id.localeCompare(b.id));
+  const open = () =>
+    [...cards.values()].filter((c) => c.aberto).sort((a, b) => a.criadoEm - b.criadoEm || a.id.localeCompare(b.id));
 
-  const fixadoDe = (enr: string): string | null => {
-    const ev = eventos.find((e) => e.enrollmentId === enr && e.tipo === "roteiro_negocio");
+  const pinnedOf = (enr: string): string | null => {
+    const ev = events.find((e) => e.enrollmentId === enr && e.tipo === "roteiro_negocio");
     const lead = ev?.payload.lead_id;
     return typeof lead === "string" ? lead : null;
   };
 
-  const aplicarGravacao = (leadId: string, campo: string, valor: string): number => {
-    const cartao = cartoes.get(leadId);
-    if (!cartao || !cartao.aberto) return 0;
-    cartao.custom_fields[campo] = valor;
-    cartao.atualizadoEm = ++relogio;
+  const applyRecording = (leadId: string, field: string, value: string): number => {
+    const card = cards.get(leadId);
+    if (!card || !card.aberto) return 0;
+    card.custom_fields[field] = value;
+    card.atualizadoEm = ++clock;
     return 1;
   };
 
@@ -105,51 +105,51 @@ function criarBanco(opts: {
     params.push(values);
 
     if (/insert into followup_enrollment_events/.test(sql)) {
-      const chave = values[5] as string | null;
+      const keyLocal = values[5] as string | null;
       const enrollment = values[1] as string;
-      if (chave !== null && eventos.some((e) => e.enrollmentId === enrollment && e.chave === chave)) {
+      if (keyLocal !== null && events.some((e) => e.enrollmentId === enrollment && e.chave === keyLocal)) {
         return { rows: [], rowCount: 0 };
       }
-      eventos.push({
+      events.push({
         enrollmentId: enrollment,
         tipo: values[3] as string,
         payload: JSON.parse(values[4] as string) as Record<string, unknown>,
-        chave,
+        chave: keyLocal,
       });
       return { rows: [], rowCount: 1 };
     }
 
-    // O vínculo fixado desta execução.
+
     if (/event_type = 'roteiro_negocio'/.test(sql)) {
-      const lead = fixadoDe(values[1] as string);
+      const lead = pinnedOf(values[1] as string);
       return { rows: lead === null ? [] : [{ lead_id: lead }], rowCount: lead === null ? 0 : 1 };
     }
 
-    // Candidatos: os cards ABERTOS, em ordem de criação.
+
     if (/select id, title/.test(sql)) {
-      return { rows: abertos().map((c) => ({ id: c.id, title: c.titulo })), rowCount: abertos().length };
+      return { rows: open().map((c) => ({ id: c.id, title: c.titulo })), rowCount: open().length };
     }
 
-    // A LEITURA da versão anterior: o card aberto de `updated_at` mais recente.
+
     if (/from crm_leads/.test(sql) && /order by updated_at desc/.test(sql)) {
-      const maisRecente = [...cartoes.values()].filter((c) => c.aberto).sort((a, b) => b.atualizadoEm - a.atualizadoEm)[0];
-      return { rows: maisRecente ? [{ id: maisRecente.id, custom_fields: maisRecente.custom_fields }] : [], rowCount: maisRecente ? 1 : 0 };
+      const moreRecent = [...cards.values()].filter((c) => c.aberto).sort((a, b) => b.atualizadoEm - a.atualizadoEm)[0];
+      return { rows: moreRecent ? [{ id: moreRecent.id, custom_fields: moreRecent.custom_fields }] : [], rowCount: moreRecent ? 1 : 0 };
     }
 
-    // A LEITURA nova: o card EXPLÍCITO do vínculo, pelo id.
+
     if (/select custom_fields[\s\S]*from crm_leads/.test(sql)) {
-      const cartao = cartoes.get(values[1] as string);
-      return { rows: cartao && cartao.aberto ? [{ custom_fields: cartao.custom_fields }] : [], rowCount: cartao && cartao.aberto ? 1 : 0 };
+      const cardLocal = cards.get(values[1] as string);
+      return { rows: cardLocal && cardLocal.aberto ? [{ custom_fields: cardLocal.custom_fields }] : [], rowCount: cardLocal && cardLocal.aberto ? 1 : 0 };
     }
 
     if (/e\.status = 'coletando'/.test(sql)) {
       return {
         rows: [
           {
-            id: enrollmentAtual,
+            id: enrollmentCurrent,
             pointer_id: "ptr-A",
             version_id: "ver-A",
-            contact_id: CONTATO,
+            contact_id: CONTACT,
             current_node_id: "t",
             status: "coletando",
             nome: "Qualificação",
@@ -166,15 +166,15 @@ function criarBanco(opts: {
     if (/from followup_enrollment_events/.test(sql)) return { rows: [], rowCount: 0 };
 
     if (/update crm_leads/.test(sql)) {
-      const campo = values[2] as string;
-      const valor = values[3] as string;
-      // A escrita da versão anterior: subconsulta por `updated_at`.
+      const fieldLocal = values[2] as string;
+      const valueLocal = values[3] as string;
+
       if (/order by updated_at desc/.test(sql)) {
-        const maisRecente = [...cartoes.values()].filter((c) => c.aberto).sort((a, b) => b.atualizadoEm - a.atualizadoEm)[0];
-        if (!maisRecente) return { rows: [], rowCount: 0 };
-        return { rows: [], rowCount: aplicarGravacao(maisRecente.id, campo, valor) };
+        const moreRecentLocal = [...cards.values()].filter((c) => c.aberto).sort((a, b) => b.atualizadoEm - a.atualizadoEm)[0];
+        if (!moreRecentLocal) return { rows: [], rowCount: 0 };
+        return { rows: [], rowCount: applyRecording(moreRecentLocal.id, fieldLocal, valueLocal) };
       }
-      return { rows: [], rowCount: aplicarGravacao(values[4] as string, campo, valor) };
+      return { rows: [], rowCount: applyRecording(values[4] as string, fieldLocal, valueLocal) };
     }
     if (/update contacts/.test(sql)) return { rows: [], rowCount: 1 };
     if (/update followup_enrollments/.test(sql)) return { rows: [], rowCount: 1 };
@@ -185,288 +185,288 @@ function criarBanco(opts: {
     pool: { query } as unknown as pg.Pool,
     sqls,
     params,
-    eventos,
-    cartao: (id: string) => cartoes.get(id)!,
-    abrirCartao: (cartao: Omit<CartaoFalso, "aberto" | "custom_fields" | "criadoEm" | "atualizadoEm">) => {
-      cartoes.set(cartao.id, {
-        ...cartao,
+    eventos: events,
+    cartao: (id: string) => cards.get(id)!,
+    abrirCartao: (cardLocal2: Omit<FakeCard, "aberto" | "custom_fields" | "criadoEm" | "atualizadoEm">) => {
+      cards.set(cardLocal2.id, {
+        ...cardLocal2,
         aberto: true,
         custom_fields: {},
-        criadoEm: relogio++,
-        atualizadoEm: relogio++,
+        criadoEm: clock++,
+        atualizadoEm: clock++,
       });
     },
     fecharCartao: (id: string) => {
-      const c = cartoes.get(id);
+      const c = cards.get(id);
       if (c) c.aberto = false;
     },
-    /** Qual execução o `carregarEstadoDeAtendimento` enxerga neste passo. */
+
     usarEnrollment: (id: string) => {
-      enrollmentAtual = id;
+      enrollmentCurrent = id;
     },
-    /** O "alguém editou o card" do defeito: outro card fica o mais recente. */
+
     editar: (id: string) => {
-      const c = cartoes.get(id);
-      if (c) c.atualizadoEm = ++relogio;
+      const c = cards.get(id);
+      if (c) c.atualizadoEm = ++clock;
     },
-    fixadoDe,
+    fixadoDe: pinnedOf,
   };
 }
 
-const cartaoDe = (id: string, titulo: string, campos: Record<string, unknown> = {}): CartaoFalso => ({
+const cardOf = (id: string, titleLocal: string, fields: Record<string, unknown> = {}): FakeCard => ({
   id,
-  titulo,
-  custom_fields: campos,
+  titulo: titleLocal,
+  custom_fields: fields,
   aberto: true,
   criadoEm: 1,
   atualizadoEm: 1,
 });
 
-const carregar = (pool: pg.Pool) =>
-  carregarEstadoDeAtendimento(pool, { organizationId: ORG, contactId: CONTATO });
+const load = (pool: pg.Pool) =>
+  carregarEstadoDeAtendimento(pool, { organizationId: ORG, contactId: CONTACT });
 
-/** Responde a pergunta do roteiro pelo caminho do VALIDADOR (uma resposta por mensagem). */
-const responder = (pool: pg.Pool, estado: EstadoDeAtendimento, valor: string, messageId = "m1") =>
+
+const reply = (pool: pg.Pool, state: EstadoDeAtendimento, valueLocal2: string, messageId = "m1") =>
   processarInboundDoFluxo(pool, {
     organizationId: ORG,
-    estado,
-    texto: valor,
+    estado: state,
+    texto: valueLocal2,
     messageId,
-    validacoes: [{ campo: "destino_viagem", valor }],
+    validacoes: [{ campo: "destino_viagem", valor: valueLocal2 }],
   });
 
-describe("(a) vínculo estável: editar outro card no meio da execução não redireciona a resposta", () => {
-  it("a resposta vai para o card do INÍCIO, mesmo com outro card editado depois", async () => {
-    const banco = criarBanco({
-      graph: grafoDe("destino_viagem"),
-      cartoes: [cartaoDe("lead-A", "Viagem Chile")],
+describe("(a) stable link: editing another card never redirects answers", () => {
+  it("answers go to INITIAL card despite later edits elsewhere", async () => {
+    const database = createDatabase({
+      graph: graphOf("destino_viagem"),
+      cartoes: [cardOf("lead-A", "Viagem Chile")],
     });
 
-    // Início da execução: UM card aberto ⇒ ele é o vínculo, e fica registrado.
-    const inicio = await carregar(banco.pool);
-    expect(inicio).not.toBeNull();
-    expect(banco.fixadoDe("enr-1")).toBe("lead-A");
-    expect(inicio!.negocio).toEqual({ tipo: "fixado", leadId: "lead-A", titulo: "Viagem Chile" });
 
-    // O meio da execução: alguém edita OUTRO card do mesmo contato (o clássico
-    // "último card editado" do defeito). Este card passa a ser o mais recente.
-    banco.abrirCartao({ id: "lead-B", titulo: "Viagem Bahia" });
-    banco.editar("lead-B");
-    banco.editar("lead-B");
+    const start = await load(database.pool);
+    expect(start).not.toBeNull();
+    expect(database.fixadoDe("enr-1")).toBe("lead-A");
+    expect(start!.negocio).toEqual({ tipo: "fixado", leadId: "lead-A", titulo: "Viagem Chile" });
 
-    // Turno seguinte: o estado é recarregado e a resposta é gravada.
-    const turno = await carregar(banco.pool);
-    expect(turno!.negocio).toEqual({ tipo: "fixado", leadId: "lead-A", titulo: "Viagem Chile" });
-    const r = await responder(banco.pool, turno!, "Cancun");
+
+
+    database.abrirCartao({ id: "lead-B", titulo: "Viagem Bahia" });
+    database.editar("lead-B");
+    database.editar("lead-B");
+
+
+    const turn = await load(database.pool);
+    expect(turn!.negocio).toEqual({ tipo: "fixado", leadId: "lead-A", titulo: "Viagem Chile" });
+    const r = await reply(database.pool, turn!, "Cancun");
 
     expect(r.concluiu).toBe(true);
-    expect(banco.cartao("lead-A").custom_fields).toEqual({ destino_viagem: "Cancun" });
-    expect(banco.cartao("lead-B").custom_fields).toEqual({});
-    // O vínculo é fixado UMA vez: nem a recarga nem a gravação o reescrevem.
-    expect(banco.eventos.filter((e) => e.tipo === "roteiro_negocio")).toHaveLength(1);
+    expect(database.cartao("lead-A").custom_fields).toEqual({ destino_viagem: "Cancun" });
+    expect(database.cartao("lead-B").custom_fields).toEqual({});
+
+    expect(database.eventos.filter((e) => e.tipo === "roteiro_negocio")).toHaveLength(1);
   });
 
-  it("a LEITURA também não redireciona: o valor \"já respondido\" vem do card do vínculo", async () => {
-    const banco = criarBanco({
-      graph: grafoDe("destino_viagem"),
-      cartoes: [cartaoDe("lead-A", "Viagem Chile", { destino_viagem: "Cancun" })],
+  it("reads also use linked card for already-answered values", async () => {
+    const databaseLocal = createDatabase({
+      graph: graphOf("destino_viagem"),
+      cartoes: [cardOf("lead-A", "Viagem Chile", { destino_viagem: "Cancun" })],
     });
-    await carregar(banco.pool);
-    banco.abrirCartao({ id: "lead-B", titulo: "Viagem Bahia" });
-    banco.editar("lead-B");
+    await load(databaseLocal.pool);
+    databaseLocal.abrirCartao({ id: "lead-B", titulo: "Viagem Bahia" });
+    databaseLocal.editar("lead-B");
 
-    const turno = await carregar(banco.pool);
-    expect(turno!.valores).toEqual({ destino_viagem: "Cancun" });
-    expect(turno!.situacao.pendentes).toEqual([]);
+    const turnLocal = await load(databaseLocal.pool);
+    expect(turnLocal!.valores).toEqual({ destino_viagem: "Cancun" });
+    expect(turnLocal!.situacao.pendentes).toEqual([]);
   });
 });
 
-describe("(b) dois cards abertos: escolha obrigatória, sem default silencioso", () => {
-  it("nada é fixado, nada é gravado em card nenhum, e o estado diz que falta escolha", async () => {
-    const banco = criarBanco({
-      graph: grafoDe("destino_viagem"),
-      cartoes: [cartaoDe("lead-A", "Viagem Chile"), cartaoDe("lead-B", "Viagem Bahia")],
+describe("(b) two open cards require selection without silent defaults", () => {
+  it("fixes/writes nothing and reports missing selection", async () => {
+    const databaseLocal2 = createDatabase({
+      graph: graphOf("destino_viagem"),
+      cartoes: [cardOf("lead-A", "Viagem Chile"), cardOf("lead-B", "Viagem Bahia")],
     });
 
-    const estado = await carregar(banco.pool);
-    expect(estado!.negocio).toEqual({
+    const stateLocal = await load(databaseLocal2.pool);
+    expect(stateLocal!.negocio).toEqual({
       tipo: "ambiguo",
       candidatos: [
         { id: "lead-A", titulo: "Viagem Chile" },
         { id: "lead-B", titulo: "Viagem Bahia" },
       ],
     });
-    expect(banco.fixadoDe("enr-1")).toBeNull();
+    expect(databaseLocal2.fixadoDe("enr-1")).toBeNull();
 
-    const r = await responder(banco.pool, estado!, "Cancun");
+    const r = await reply(databaseLocal2.pool, stateLocal!, "Cancun");
     expect(r.concluiu).toBe(false);
-    expect(banco.cartao("lead-A").custom_fields).toEqual({});
-    expect(banco.cartao("lead-B").custom_fields).toEqual({});
-    expect(banco.fixadoDe("enr-1")).toBeNull();
+    expect(databaseLocal2.cartao("lead-A").custom_fields).toEqual({});
+    expect(databaseLocal2.cartao("lead-B").custom_fields).toEqual({});
+    expect(databaseLocal2.fixadoDe("enr-1")).toBeNull();
   });
 
-  it("o bloco do turno diz à IA que a escolha é de uma pessoa — não do cliente", async () => {
-    const banco = criarBanco({
-      graph: grafoDe("destino_viagem"),
-      cartoes: [cartaoDe("lead-A", "Viagem Chile"), cartaoDe("lead-B", "Viagem Bahia")],
+  it("turn block requires staff selection, not customer selection", async () => {
+    const databaseLocal3 = createDatabase({
+      graph: graphOf("destino_viagem"),
+      cartoes: [cardOf("lead-A", "Viagem Chile"), cardOf("lead-B", "Viagem Bahia")],
     });
-    const estado = await carregar(banco.pool);
-    const bloco = renderBlocoDeAtendimento(estado!);
-    expect(bloco).toContain("This contact has 2 open deals (Viagem Chile, Viagem Bahia) and this run isn't linked to one yet:");
-    expect(bloco).toContain("Viagem Chile");
-    expect(bloco).toContain("Viagem Bahia");
-    expect(bloco).toContain("don't ask or record the deal answers — a person from the team chooses the deal on the contact's profile.");
+    const stateLocal2 = await load(databaseLocal3.pool);
+    const block = renderBlocoDeAtendimento(stateLocal2!);
+    expect(block).toContain("This contact has 2 open deals (Viagem Chile, Viagem Bahia) and this run isn't linked to one yet:");
+    expect(block).toContain("Viagem Chile");
+    expect(block).toContain("Viagem Bahia");
+    expect(block).toContain("don't ask or record the deal answers — a person from the team chooses the deal on the contact's profile.");
   });
 
-  it("a tela recebe a escolha PENDENTE com os candidatos (sem escolha, sem lista)", () => {
-    const candidatos: CandidatoAoNegocio[] = [
+  it("UI receives PENDING choice with candidates only when needed", () => {
+    const candidates: CandidatoAoNegocio[] = [
       { id: "lead-A", titulo: "Viagem Chile" },
       { id: "lead-B", titulo: "Viagem Bahia" },
     ];
-    expect(resumoDoNegocio(candidatos, null)).toEqual({
+    expect(resumoDoNegocio(candidates, null)).toEqual({
       vinculo: null,
-      candidatos,
+      candidatos: candidates,
       escolha_pendente: true,
     });
-    expect(resumoDoNegocio(candidatos, "lead-B")).toEqual({
+    expect(resumoDoNegocio(candidates, "lead-B")).toEqual({
       vinculo: { id: "lead-B", titulo: "Viagem Bahia" },
-      candidatos,
+      candidatos: candidates,
       escolha_pendente: false,
     });
   });
 });
 
-describe("(c) um card só: ele é o candidato e não se pergunta", () => {
-  it("fica fixado, a tela não pede escolha e a resposta é gravada nele", async () => {
-    const banco = criarBanco({
-      graph: grafoDe("destino_viagem"),
-      cartoes: [cartaoDe("lead-A", "Viagem Chile")],
+describe("(c) one card selects itself without asking", () => {
+  it("pins card, skips UI selection and writes answer there", async () => {
+    const databaseLocal4 = createDatabase({
+      graph: graphOf("destino_viagem"),
+      cartoes: [cardOf("lead-A", "Viagem Chile")],
     });
-    const estado = await carregar(banco.pool);
-    expect(estado!.negocio).toEqual({ tipo: "fixado", leadId: "lead-A", titulo: "Viagem Chile" });
+    const stateLocal3 = await load(databaseLocal4.pool);
+    expect(stateLocal3!.negocio).toEqual({ tipo: "fixado", leadId: "lead-A", titulo: "Viagem Chile" });
 
-    const resumo = resumoDoNegocio([{ id: "lead-A", titulo: "Viagem Chile" }], "lead-A");
-    expect(resumo.escolha_pendente).toBe(false);
-    expect(renderBlocoDeAtendimento(estado!)).not.toContain("negócios abertos");
+    const summary = resumoDoNegocio([{ id: "lead-A", titulo: "Viagem Chile" }], "lead-A");
+    expect(summary.escolha_pendente).toBe(false);
+    expect(renderBlocoDeAtendimento(stateLocal3!)).not.toContain("negócios abertos");
 
-    await responder(banco.pool, estado!, "Cancun");
-    expect(banco.cartao("lead-A").custom_fields).toEqual({ destino_viagem: "Cancun" });
+    await reply(databaseLocal4.pool, stateLocal3!, "Cancun");
+    expect(databaseLocal4.cartao("lead-A").custom_fields).toEqual({ destino_viagem: "Cancun" });
   });
 });
 
-describe("(d) fim da execução: a próxima não herda o vínculo", () => {
-  it("execução nova resolve de novo e fixa o card dela, não o da anterior", async () => {
-    const banco = criarBanco({
-      graph: grafoDe("destino_viagem"),
-      cartoes: [cartaoDe("lead-A", "Viagem Chile")],
+describe("(d) execution end prevents next execution inheriting link", () => {
+  it("new executions resolve and pin their OWN card", async () => {
+    const databaseLocal5 = createDatabase({
+      graph: graphOf("destino_viagem"),
+      cartoes: [cardOf("lead-A", "Viagem Chile")],
     });
-    await carregar(banco.pool);
-    expect(banco.fixadoDe("enr-1")).toBe("lead-A");
+    await load(databaseLocal5.pool);
+    expect(databaseLocal5.fixadoDe("enr-1")).toBe("lead-A");
 
-    // A execução 1 terminou; o negócio dela foi ganho e outro abriu.
-    banco.fecharCartao("lead-A");
-    banco.abrirCartao({ id: "lead-C", titulo: "Viagem Peru" });
 
-    banco.usarEnrollment("enr-2");
-    const segunda = await carregar(banco.pool);
-    expect(segunda!.negocio).toEqual({ tipo: "fixado", leadId: "lead-C", titulo: "Viagem Peru" });
-    expect(banco.fixadoDe("enr-2")).toBe("lead-C");
-    // O vínculo da primeira continua sendo dela — e só dela.
-    expect(banco.fixadoDe("enr-1")).toBe("lead-A");
+    databaseLocal5.fecharCartao("lead-A");
+    databaseLocal5.abrirCartao({ id: "lead-C", titulo: "Viagem Peru" });
 
-    // Com DOIS cards abertos na terceira, ela não herda nada de ninguém.
-    banco.abrirCartao({ id: "lead-D", titulo: "Viagem Atacama" });
-    banco.usarEnrollment("enr-3");
-    const terceira = await carregar(banco.pool);
-    expect(terceira!.negocio!.tipo).toBe("ambiguo");
-    expect(banco.fixadoDe("enr-3")).toBeNull();
+    databaseLocal5.usarEnrollment("enr-2");
+    const second = await load(databaseLocal5.pool);
+    expect(second!.negocio).toEqual({ tipo: "fixado", leadId: "lead-C", titulo: "Viagem Peru" });
+    expect(databaseLocal5.fixadoDe("enr-2")).toBe("lead-C");
+
+    expect(databaseLocal5.fixadoDe("enr-1")).toBe("lead-A");
+
+
+    databaseLocal5.abrirCartao({ id: "lead-D", titulo: "Viagem Atacama" });
+    databaseLocal5.usarEnrollment("enr-3");
+    const third = await load(databaseLocal5.pool);
+    expect(third!.negocio!.tipo).toBe("ambiguo");
+    expect(databaseLocal5.fixadoDe("enr-3")).toBeNull();
   });
 
-  it("ler o vínculo de um enrollment que nunca fixou não devolve o de outro", async () => {
-    const banco = criarBanco({
-      graph: grafoDe("destino_viagem"),
-      cartoes: [cartaoDe("lead-A", "Viagem Chile")],
+  it("never-pinned enrollments never return another's link", async () => {
+    const databaseLocal6 = createDatabase({
+      graph: graphOf("destino_viagem"),
+      cartoes: [cardOf("lead-A", "Viagem Chile")],
     });
-    await fixarNegocioDoRoteiro(banco.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-A" });
-    expect(await lerNegocioFixado(banco.pool, { organizationId: ORG, enrollmentId: "enr-1" })).toBe("lead-A");
-    expect(await lerNegocioFixado(banco.pool, { organizationId: ORG, enrollmentId: "enr-2" })).toBeNull();
+    await fixarNegocioDoRoteiro(databaseLocal6.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-A" });
+    expect(await lerNegocioFixado(databaseLocal6.pool, { organizationId: ORG, enrollmentId: "enr-1" })).toBe("lead-A");
+    expect(await lerNegocioFixado(databaseLocal6.pool, { organizationId: ORG, enrollmentId: "enr-2" })).toBeNull();
   });
 });
 
-describe("(e) concorrência: execuções não se contaminam e o primeiro vínculo vence", () => {
-  it("duas execuções do mesmo contato gravam cada uma no SEU card", async () => {
-    const banco = criarBanco({
-      graph: grafoDe("destino_viagem"),
-      cartoes: [cartaoDe("lead-A", "Viagem Chile")],
+describe("(e) concurrent executions stay isolated; first link wins", () => {
+  it("two executions write to their OWN cards", async () => {
+    const databaseLocal7 = createDatabase({
+      graph: graphOf("destino_viagem"),
+      cartoes: [cardOf("lead-A", "Viagem Chile")],
     });
-    await fixarNegocioDoRoteiro(banco.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-A" });
-    banco.abrirCartao({ id: "lead-B", titulo: "Viagem Bahia" });
-    await fixarNegocioDoRoteiro(banco.pool, { organizationId: ORG, enrollmentId: "enr-2", leadId: "lead-B" });
+    await fixarNegocioDoRoteiro(databaseLocal7.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-A" });
+    databaseLocal7.abrirCartao({ id: "lead-B", titulo: "Viagem Bahia" });
+    await fixarNegocioDoRoteiro(databaseLocal7.pool, { organizationId: ORG, enrollmentId: "enr-2", leadId: "lead-B" });
 
-    banco.usarEnrollment("enr-1");
-    const estado1 = (await carregar(banco.pool))!;
-    banco.usarEnrollment("enr-2");
-    const estado2 = (await carregar(banco.pool))!;
-    expect(estado1.negocio).toEqual({ tipo: "fixado", leadId: "lead-A", titulo: "Viagem Chile" });
-    expect(estado2.negocio).toEqual({ tipo: "fixado", leadId: "lead-B", titulo: "Viagem Bahia" });
+    databaseLocal7.usarEnrollment("enr-1");
+    const state1 = (await load(databaseLocal7.pool))!;
+    databaseLocal7.usarEnrollment("enr-2");
+    const state2 = (await load(databaseLocal7.pool))!;
+    expect(state1.negocio).toEqual({ tipo: "fixado", leadId: "lead-A", titulo: "Viagem Chile" });
+    expect(state2.negocio).toEqual({ tipo: "fixado", leadId: "lead-B", titulo: "Viagem Bahia" });
 
-    await responder(banco.pool, estado1, "Cancun");
-    await responder(banco.pool, estado2, "Salvador", "m2");
+    await reply(databaseLocal7.pool, state1, "Cancun");
+    await reply(databaseLocal7.pool, state2, "Salvador", "m2");
 
-    expect(banco.cartao("lead-A").custom_fields).toEqual({ destino_viagem: "Cancun" });
-    expect(banco.cartao("lead-B").custom_fields).toEqual({ destino_viagem: "Salvador" });
+    expect(databaseLocal7.cartao("lead-A").custom_fields).toEqual({ destino_viagem: "Cancun" });
+    expect(databaseLocal7.cartao("lead-B").custom_fields).toEqual({ destino_viagem: "Salvador" });
   });
 
-  it("duas tentativas simultâneas de fixar o MESMO enrollment: a primeira vence e não há troca", async () => {
-    const banco = criarBanco({
-      graph: grafoDe("destino_viagem"),
-      cartoes: [cartaoDe("lead-A", "Viagem Chile"), cartaoDe("lead-B", "Viagem Bahia")],
+  it("concurrent binding of SAME enrollment keeps first selection", async () => {
+    const databaseLocal8 = createDatabase({
+      graph: graphOf("destino_viagem"),
+      cartoes: [cardOf("lead-A", "Viagem Chile"), cardOf("lead-B", "Viagem Bahia")],
     });
-    const [um, dois] = await Promise.all([
-      fixarNegocioDoRoteiro(banco.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-A" }),
-      fixarNegocioDoRoteiro(banco.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-B" }),
+    const [one, two] = await Promise.all([
+      fixarNegocioDoRoteiro(databaseLocal8.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-A" }),
+      fixarNegocioDoRoteiro(databaseLocal8.pool, { organizationId: ORG, enrollmentId: "enr-1", leadId: "lead-B" }),
     ]);
-    expect(um).toBe("lead-A");
-    expect(dois).toBe("lead-A");
-    expect(banco.fixadoDe("enr-1")).toBe("lead-A");
-    expect(banco.eventos.filter((e) => e.tipo === "roteiro_negocio")).toHaveLength(1);
+    expect(one).toBe("lead-A");
+    expect(two).toBe("lead-A");
+    expect(databaseLocal8.fixadoDe("enr-1")).toBe("lead-A");
+    expect(databaseLocal8.eventos.filter((e) => e.tipo === "roteiro_negocio")).toHaveLength(1);
   });
 });
 
-describe("(f) autoria preservada", () => {
-  it("a gravação no card não mexe em autoria e não inventa atividade", async () => {
-    const banco = criarBanco({
-      graph: grafoDe("destino_viagem"),
-      cartoes: [cartaoDe("lead-A", "Viagem Chile")],
+describe("(f) preserved authorship", () => {
+  it("card writes preserve authorship without inventing activities", async () => {
+    const databaseLocal9 = createDatabase({
+      graph: graphOf("destino_viagem"),
+      cartoes: [cardOf("lead-A", "Viagem Chile")],
     });
-    const estado = await carregar(banco.pool);
-    await responder(banco.pool, estado!, "Cancun");
+    const stateLocal4 = await load(databaseLocal9.pool);
+    await reply(databaseLocal9.pool, stateLocal4!, "Cancun");
 
-    const escrita = banco.sqls.find((s) => /update crm_leads/.test(s))!;
-    expect(escrita).not.toMatch(/created_by|owner_user_id|owner_agent_id/);
-    expect(banco.sqls.some((s) => /insert into crm_lead_activities/i.test(s))).toBe(false);
-    // A trilha do roteiro guarda o id do card, nunca um "autor" novo.
-    const eventoDoVinculo = banco.eventos.find((e) => e.tipo === "roteiro_negocio")!;
-    expect(Object.keys(eventoDoVinculo.payload)).toEqual(["lead_id"]);
+    const write = databaseLocal9.sqls.find((s) => /update crm_leads/.test(s))!;
+    expect(write).not.toMatch(/created_by|owner_user_id|owner_agent_id/);
+    expect(databaseLocal9.sqls.some((s) => /insert into crm_lead_activities/i.test(s))).toBe(false);
+
+    const eventOfLink = databaseLocal9.eventos.find((e) => e.tipo === "roteiro_negocio")!;
+    expect(Object.keys(eventOfLink.payload)).toEqual(["lead_id"]);
   });
 });
 
-describe("(zero cards) o passo diz o que fazer quando não há negócio aberto", () => {
-  it("não fixa, não grava e o bloco explica que a pergunta não tem destino", async () => {
-    const banco = criarBanco({ graph: grafoDe("destino_viagem"), cartoes: [] });
-    const estado = await carregar(banco.pool);
-    expect(estado!.negocio).toEqual({ tipo: "nenhum" });
-    const bloco = renderBlocoDeAtendimento(estado!);
-    expect(bloco).toContain("This contact has no open deal:");
+describe("zero cards: explains action when no open deal exists", () => {
+  it("no pin/write; block explains missing question destination", async () => {
+    const databaseLocal10 = createDatabase({ graph: graphOf("destino_viagem"), cartoes: [] });
+    const stateLocal5 = await load(databaseLocal10.pool);
+    expect(stateLocal5!.negocio).toEqual({ tipo: "nenhum" });
+    const blockLocal = renderBlocoDeAtendimento(stateLocal5!);
+    expect(blockLocal).toContain("This contact has no open deal:");
 
-    await responder(banco.pool, estado!, "Cancun");
-    expect(banco.sqls.some((s) => /update crm_leads/.test(s))).toBe(false);
-    expect(banco.sqls.some((s) => /update contacts/.test(s))).toBe(false);
+    await reply(databaseLocal10.pool, stateLocal5!, "Cancun");
+    expect(databaseLocal10.sqls.some((s) => /update crm_leads/.test(s))).toBe(false);
+    expect(databaseLocal10.sqls.some((s) => /update contacts/.test(s))).toBe(false);
   });
 });
 
-describe("resolverVinculoDoNegocio: a régua pura", () => {
-  it("0 ⇒ nenhum, 1 ⇒ fixado, 2+ ⇒ ambíguo (nunca o mais recente)", () => {
+describe("resolverVinculoDoNegocio — pure rule", () => {
+  it("zero means none, one pinned, two-plus ambiguous, never most recent", () => {
     expect(resolverVinculoDoNegocio([])).toEqual({ tipo: "nenhum" });
     expect(resolverVinculoDoNegocio([{ id: "a", titulo: "A" }])).toEqual({ tipo: "fixado", leadId: "a", titulo: "A" });
     expect(

@@ -1,4 +1,4 @@
-/** LGPD SLA business-day calculator. */
+/** LGPD SLA business-day calculator for the stored due_at deadline. */
 
 import { HOLIDAYS_BR_ISO } from "./holidays-br";
 
@@ -30,123 +30,107 @@ function addOneDay(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1));
 }
 
-// LENDO O DIA QUE A COLUNA GUARDA
 
-/** `Date` → `"YYYY-MM-DD"` no MESMO eixo em que `computeDueAt` conta. */
-function diaCivilDe(instante: Date): string {
-  return toISODateStr(instante);
+
+function civilDayOf(instant: Date): string {
+  return toISODateStr(instant);
 }
 
-/** `"YYYY-MM-DD"` → milissegundos UTC; `null` quando a data não é uma data. */
-function utcDeDiaCivil(dia: string): number | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dia);
+
+function utcFromCivilDay(day: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!m) return null;
-  const ano = Number(m[1]);
-  const mes = Number(m[2]);
-  const diaNum = Number(m[3]);
-  // `Date.UTC` normaliza overflow em vez de recusar: "2026-13-45" voltaria como
-  // janeiro de 2027, e um prazo lido torto viraria um prazo inventado.
-  const ms = Date.UTC(ano, mes - 1, diaNum);
-  const guardado = new Date(ms);
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const dayCount = Number(m[3]);
+
+
+  const ms = Date.UTC(year, month - 1, dayCount);
+  const stored = new Date(ms);
   if (
-    guardado.getUTCFullYear() !== ano ||
-    guardado.getUTCMonth() !== mes - 1 ||
-    guardado.getUTCDate() !== diaNum
+    stored.getUTCFullYear() !== year ||
+    stored.getUTCMonth() !== month - 1 ||
+    stored.getUTCDate() !== dayCount
   ) {
     return null;
   }
   return Number.isFinite(ms) ? ms : null;
 }
 
-/**
- * O DIA CIVIL que `due_at` representa — `"YYYY-MM-DD"`, ou `null` quando o
- * valor não é uma data.
- */
+
 export function diaDoPrazo(dueAt: string | Date | null | undefined): string | null {
   if (dueAt === null || dueAt === undefined) return null;
-  const instante = typeof dueAt === "string" ? Date.parse(dueAt) : dueAt.getTime();
-  if (!Number.isFinite(instante)) return null;
-  return diaCivilDe(new Date(instante));
+  const instant = typeof dueAt === "string" ? Date.parse(dueAt) : dueAt.getTime();
+  if (!Number.isFinite(instant)) return null;
+  return civilDayOf(new Date(instant));
 }
 
-/**
- * Dias INTEIROS de atraso, contados em DIAS CIVIS. `0` enquanto o dia do prazo
- * não passou — um prazo vence ao FIM do dia, então o dia do prazo não está …
- */
-export function diasDeAtraso(dueAt: string | Date | null | undefined, agora: Date): number {
-  const prazo = diaDoPrazo(dueAt);
-  if (prazo === null) return 0;
-  const alvo = utcDeDiaCivil(prazo);
-  const hoje = utcDeDiaCivil(diaCivilDe(agora));
-  if (alvo === null || hoje === null) return 0;
-  const dias = Math.round((hoje - alvo) / 86_400_000);
-  // `-0` sai quando os dois dias são o mesmo, e `Object.is(-0, 0)` é falso: um
-  // consumidor que compara com `toBe(0)` veria vermelho sem motivo nenhum.
-  return dias === 0 ? 0 : dias;
+
+export function diasDeAtraso(dueAt: string | Date | null | undefined, now: Date): number {
+  const deadline = diaDoPrazo(dueAt);
+  if (deadline === null) return 0;
+  const target = utcFromCivilDay(deadline);
+  const today = utcFromCivilDay(civilDayOf(now));
+  if (target === null || today === null) return 0;
+  const days = Math.round((today - target) / 86_400_000);
+
+
+  return days === 0 ? 0 : days;
 }
 
-/** Dias INTEIROS até o prazo: `0` = vence hoje, `1` = amanhã, negativo = passou. */
-export function diasAtePrazo(dueAt: string | Date | null | undefined, agora: Date): number {
-  const dias = diasDeAtraso(dueAt, agora);
-  return dias === 0 ? 0 : -dias; // sem isto sai `-0` no dia do prazo
+
+export function diasAtePrazo(dueAt: string | Date | null | undefined, now: Date): number {
+  const days = diasDeAtraso(dueAt, now);
+  return days === 0 ? 0 : -days;
 }
 
-const HORA_MS = 3_600_000;
-const DIA_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
 
-/**
- * O INSTANTE em que o dia guardado acaba — a meia-noite UTC do dia seguinte.
- * `null` quando o valor não é uma data.
- */
+
 export function fimDoPrazo(dueAt: string | Date | null | undefined): Date | null {
-  const prazo = diaDoPrazo(dueAt);
-  if (prazo === null) return null;
-  const inicio = utcDeDiaCivil(prazo);
-  if (inicio === null) return null;
-  return new Date(inicio + DIA_MS);
+  const deadline = diaDoPrazo(dueAt);
+  if (deadline === null) return null;
+  const start = utcFromCivilDay(deadline);
+  if (start === null) return null;
+  return new Date(start + DAY_MS);
 }
 
-/** O corte de "o prazo EXPIRA em até `dias` dias", como instante. */
-export function corteDaJanela(agora: Date, dias: number): Date {
-  return new Date(agora.getTime() + (dias - 1) * DIA_MS);
+
+export function corteDaJanela(now: Date, days: number): Date {
+  return new Date(now.getTime() + (days - 1) * DAY_MS);
 }
 
-/**
- * A fração (0..1) da janela entre o recebimento e o FIM do dia do prazo que já
- * passou — a barra das duas telas de detalhe.
- */
+
 export function progressoDoPrazo(
   receivedAt: string | Date,
   dueAt: string | Date | null | undefined,
-  agora: Date,
+  now: Date,
 ): number {
-  const fim = fimDoPrazo(dueAt);
-  const inicio = new Date(receivedAt).getTime();
-  if (fim === null || !Number.isFinite(inicio)) return 0;
-  const total = fim.getTime() - inicio;
+  const end = fimDoPrazo(dueAt);
+  const start = new Date(receivedAt).getTime();
+  if (end === null || !Number.isFinite(start)) return 0;
+  const total = end.getTime() - start;
   if (total <= 0) return 0;
-  return Math.min(1, Math.max(0, (agora.getTime() - inicio) / total));
+  return Math.min(1, Math.max(0, (now.getTime() - start) / total));
 }
 
-/**
- * HORAS até o FIM do dia que `due_at` representa — `0` no último minuto do dia,
- * negativo depois dele. `null` quando o valor não é uma data.
- */
+
 export function horasAteOFimDoPrazo(
   dueAt: string | Date | null | undefined,
-  agora: Date,
+  now: Date,
 ): number | null {
-  const fim = fimDoPrazo(dueAt);
-  if (fim === null) return null;
-  return (fim.getTime() - agora.getTime()) / HORA_MS;
+  const end = fimDoPrazo(dueAt);
+  if (end === null) return null;
+  return (end.getTime() - now.getTime()) / HOUR_MS;
 }
 
-/** O prazo no formato de quem lê — `"DD/MM/AAAA"`. */
+
 export function prazoEmBr(dueAt: string | Date | null | undefined): string | null {
-  const dia = diaDoPrazo(dueAt);
-  if (dia === null) return null;
-  const [ano, mes, diaDoMes] = dia.split("-");
-  return `${diaDoMes}/${mes}/${ano}`;
+  const day = diaDoPrazo(dueAt);
+  if (day === null) return null;
+  const [year, month, dayOfMonth] = day.split("-");
+  return `${dayOfMonth}/${month}/${year}`;
 }
 
 /** Compute the due date for an LGPD SLA. */

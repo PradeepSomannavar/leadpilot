@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const estado = vi.hoisted(() => {
-  // Tem de existir ANTES de qualquer import: `lib/env.ts` lê o processo no
-  // carregamento do módulo, e é ele que entrega a chave de cifragem ao AES.
+const state = vi.hoisted(() => {
+
+
   process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY=";
   return {
     usuario: null as Record<string, unknown> | null,
@@ -26,44 +26,44 @@ const estado = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/auth/server", () => ({
-  loadAuthUser: vi.fn(async () => estado.usuario),
-  resolveActiveOrg: vi.fn(async () => estado.org),
+  loadAuthUser: vi.fn(async () => state.usuario),
+  resolveActiveOrg: vi.fn(async () => state.org),
   mfaEmDivida: vi.fn(async () => false),
   mfaEmDividaEstrita: vi.fn(async () => false),
-  sessionAal: vi.fn(async () => estado.aal),
+  sessionAal: vi.fn(async () => state.aal),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 vi.mock("@/lib/audit", () => ({
-  audit: vi.fn(async (evento: Record<string, unknown>) => {
-    estado.audits.push(evento);
+  audit: vi.fn(async (event: Record<string, unknown>) => {
+    state.audits.push(event);
   }),
 }));
 
-/** Cadeia thenable + encadeável: serve o SELECT (`eq().maybeSingle()`) e o UPDATE (`await .eq()`). */
-function cadeia() {
+
+function chain() {
   const c = {
-    select: (colunas?: string) => {
-      if (colunas) estado.selects.push(colunas);
+    select: (columns?: string) => {
+      if (columns) state.selects.push(columns);
       return c;
     },
     update: (payload: Record<string, unknown>) => {
-      estado.updates.push(payload);
+      state.updates.push(payload);
       return c;
     },
-    eq: (coluna: string, valor: unknown) => {
-      estado.eqs.push([coluna, valor]);
+    eq: (column: string, value: unknown) => {
+      state.eqs.push([column, value]);
       return c;
     },
-    maybeSingle: async () => ({ data: estado.linha, error: null }),
+    maybeSingle: async () => ({ data: state.linha, error: null }),
     then: (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) =>
       Promise.resolve({ error: null }).then(ok, ko),
   };
   return c;
 }
 
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: () => cadeia() }) }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: () => chain() }) }));
 vi.mock("@/lib/supabase/server", async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
   return {
@@ -74,8 +74,8 @@ vi.mock("@/lib/supabase/server", async (importOriginal) => {
           eq: () => ({
             is: () => ({
               maybeSingle: async () => ({
-                data: estado.plataforma,
-                error: estado.plataformaErro,
+                data: state.plataforma,
+                error: state.plataformaErro,
               }),
             }),
           }),
@@ -89,10 +89,10 @@ import { definirServidorMcpExterno } from "@/app/actions/settings/definirServido
 import { decryptKey, byteaToBuffer } from "@/lib/crypto/aes_gcm";
 
 const ORG = "0be7a70c-0000-4000-8000-000000000001";
-const CHAVE = "segredo-do-erp-abcd";
+const KEY = "segredo-do-erp-abcd";
 
-function adminDaInstalacao() {
-  estado.usuario = {
+function adminOfInstallation() {
+  state.usuario = {
     id: "11111111-1111-4111-8111-111111111111",
     is_platform_admin: true,
     support: null,
@@ -101,110 +101,110 @@ function adminDaInstalacao() {
 }
 
 beforeEach(() => {
-  estado.usuario = { id: "11111111-1111-4111-8111-111111111111", is_platform_admin: true, support: null, idioma: "pt" };
-  estado.org = { orgId: ORG, name: "Org Ativa" };
-  estado.aal = "aal2";
-  estado.plataforma = { scope: "full", mfa_required: false };
-  estado.plataformaErro = null;
-  estado.linha = { settings: { conversions: { meta_page_id: "111" } } };
-  estado.updates = [];
-  estado.eqs = [];
-  estado.selects = [];
-  estado.audits = [];
+  state.usuario = { id: "11111111-1111-4111-8111-111111111111", is_platform_admin: true, support: null, idioma: "pt" };
+  state.org = { orgId: ORG, name: "Org Ativa" };
+  state.aal = "aal2";
+  state.plataforma = { scope: "full", mfa_required: false };
+  state.plataformaErro = null;
+  state.linha = { settings: { conversions: { meta_page_id: "111" } } };
+  state.updates = [];
+  state.eqs = [];
+  state.selects = [];
+  state.audits = [];
 });
 
-// ─── Item 1: quem cadastra ───────────────────────────────────────────────────
 
-describe("quem cadastra é o dono da instalação, e o gate vem antes da forma (item 1)", () => {
-  it("sem sessão: unauthenticated", async () => {
-    estado.usuario = null;
-    expect(await definirServidorMcpExterno({ endpoint: "https://erp.loja/mcp", chave: CHAVE })).toEqual({
+
+describe("The person who registers is the owner of the installation, and the gate comes before the form (item 1)", () => {
+  it("no session: unauthenticated", async () => {
+    state.usuario = null;
+    expect(await definirServidorMcpExterno({ endpoint: "https://erp.loja/mcp", chave: KEY })).toEqual({
       ok: false,
       error: "unauthenticated",
     });
   });
 
-  it("quem não é platform admin recebe RECUSA DE PERMISSÃO mesmo com a forma inválida", async () => {
-    estado.usuario = { id: "u", is_platform_admin: false, support: null, idioma: "pt" };
-    // Entrada malformada de propósito: se o `safeParse` roda antes, isto vira
-    // `validation_failed` e o operador aprende a regra errada.
-    const resultado = await definirServidorMcpExterno({ endpoint: 123 } as never);
-    expect(resultado).toEqual({ ok: false, error: "forbidden_role" });
-    expect(estado.updates).toEqual([]);
+  it("anyone who is not a platform admin receives REFUSE OF PERMISSION even with the invalid form", async () => {
+    state.usuario = { id: "u", is_platform_admin: false, support: null, idioma: "pt" };
+
+
+    const result = await definirServidorMcpExterno({ endpoint: 123 } as never);
+    expect(result).toEqual({ ok: false, error: "forbidden_role" });
+    expect(state.updates).toEqual([]);
   });
 
-  it("sessão de suporte é recusada pela MESMA regra das extensões", async () => {
-    estado.usuario = { id: "u", is_platform_admin: true, support: { ativo: true }, idioma: "pt" };
-    expect(await definirServidorMcpExterno({ endpoint: "https://erp.loja/mcp", chave: CHAVE })).toEqual({
+  it("support session is refused by the SAME rule as extensions", async () => {
+    state.usuario = { id: "u", is_platform_admin: true, support: { ativo: true }, idioma: "pt" };
+    expect(await definirServidorMcpExterno({ endpoint: "https://erp.loja/mcp", chave: KEY })).toEqual({
       ok: false,
       error: "forbidden_role",
     });
   });
 
-  it("escopo que não é `full` é recusado", async () => {
-    estado.plataforma = { scope: "leitura", mfa_required: false };
-    expect(await definirServidorMcpExterno({ endpoint: "https://erp.loja/mcp", chave: CHAVE })).toEqual({
+  it("scope that is not `full` is refused", async () => {
+    state.plataforma = { scope: "leitura", mfa_required: false };
+    expect(await definirServidorMcpExterno({ endpoint: "https://erp.loja/mcp", chave: KEY })).toEqual({
       ok: false,
       error: "forbidden_role",
     });
   });
 
-  it("a plataforma cobra `aal2` quando a política dela pede", async () => {
-    estado.plataforma = { scope: "full", mfa_required: true };
-    estado.aal = "aal1";
-    expect(await definirServidorMcpExterno({ endpoint: "https://erp.loja/mcp", chave: CHAVE })).toEqual({
+  it("the platform charges `aal2` when its policy requires it", async () => {
+    state.plataforma = { scope: "full", mfa_required: true };
+    state.aal = "aal1";
+    expect(await definirServidorMcpExterno({ endpoint: "https://erp.loja/mcp", chave: KEY })).toEqual({
       ok: false,
       error: "mfa_required",
     });
   });
 
-  it("a recusa de permissão vem ANTES da organização ativa", async () => {
-    estado.usuario = { id: "u", is_platform_admin: false, support: null, idioma: "pt" };
-    estado.org = null;
-    expect(await definirServidorMcpExterno({ endpoint: "https://erp.loja/mcp", chave: CHAVE })).toEqual({
+  it("permission denial comes BEFORE active organization", async () => {
+    state.usuario = { id: "u", is_platform_admin: false, support: null, idioma: "pt" };
+    state.org = null;
+    expect(await definirServidorMcpExterno({ endpoint: "https://erp.loja/mcp", chave: KEY })).toEqual({
       ok: false,
       error: "forbidden_role",
     });
   });
 
-  it("o dono da instalação com a forma certa grava", async () => {
-    adminDaInstalacao();
-    const resultado = await definirServidorMcpExterno({
+  it("the owner of the installation with the right form records", async () => {
+    adminOfInstallation();
+    const result = await definirServidorMcpExterno({
       endpoint: "https://erp.loja/mcp",
-      chave: CHAVE,
+      chave: KEY,
     });
-    expect(resultado).toEqual({ ok: true, chaveUltimos4: "abcd" });
-    expect(estado.updates).toHaveLength(1);
+    expect(result).toEqual({ ok: true, chaveUltimos4: "abcd" });
+    expect(state.updates).toHaveLength(1);
   });
 });
 
-// ─── Item 2: por organização ─────────────────────────────────────────────────
 
-describe("o registro é da ORGANIZAÇÃO da sessão, nunca do corpo do pedido (item 2)", () => {
-  it("grava na linha da organização ativa mesmo com `organization_id` no body", async () => {
+
+describe("the record belongs to the ORGANIZATION of the session, never the body of the request (item 2)", () => {
+  it("writes to the active organization line even with `organization_id` in the body", async () => {
     await definirServidorMcpExterno({
       endpoint: "https://erp.loja/mcp",
-      chave: CHAVE,
+      chave: KEY,
       organization_id: "0be7a70c-0000-4000-8000-000000000099",
     } as never);
 
-    // SELECT e UPDATE têm o MESMO filtro de linha — os dois pela organização
-    // ativa, e nenhum pelo id que veio no corpo.
-    const gravacoes = estado.eqs.filter(([coluna]) => coluna === "id");
-    expect(gravacoes.length).toBeGreaterThanOrEqual(2);
-    expect(gravacoes.every(([, valor]) => valor === ORG)).toBe(true);
-    expect(JSON.stringify(estado.updates[0])).not.toContain("000000000099");
-    // A leitura também é da mesma linha: um registro nunca é lido por outro id.
-    expect(estado.selects[0]).toContain("settings");
+
+
+    const recordings = state.eqs.filter(([column]) => column === "id");
+    expect(recordings.length).toBeGreaterThanOrEqual(2);
+    expect(recordings.every(([, value]) => value === ORG)).toBe(true);
+    expect(JSON.stringify(state.updates[0])).not.toContain("000000000099");
+
+    expect(state.selects[0]).toContain("settings");
   });
 });
 
-// ─── Item 3: chave cifrada ───────────────────────────────────────────────────
 
-describe("a chave sai do jsonb e vai cifrada (item 3)", () => {
-  it("as quatro colunas recebem a chave; o `settings.mcp_externo` fica SEM chave", async () => {
-    await definirServidorMcpExterno({ endpoint: "https://erp.loja/mcp", chave: CHAVE });
-    const payload = estado.updates[0]!;
+
+describe("the key comes out of jsonb and is encrypted (item 3)", () => {
+  it("the four columns receive the key; the `settings.mcp_externo` is left WITHOUT a key", async () => {
+    await definirServidorMcpExterno({ endpoint: "https://erp.loja/mcp", chave: KEY });
+    const payload = state.updates[0]!;
 
     const settings = payload.settings as { mcp_externo?: Record<string, unknown>; conversions?: unknown };
     expect(settings.mcp_externo).toEqual({ endpoint: "https://erp.loja/mcp" });
@@ -215,22 +215,22 @@ describe("a chave sai do jsonb e vai cifrada (item 3)", () => {
     expect(payload.mcp_externo_chave_tag).toMatch(/^\\x[0-9a-f]+$/i);
     expect(payload.mcp_externo_chave_last4).toBe("abcd");
 
-    // A prova de que NADA em claro foi gravado no que a RLS entrega a todo mundo.
-    expect(JSON.stringify(payload.settings)).not.toContain(CHAVE);
 
-    // E o ciphertext ABRE com a chave de instalação — cifrar sem conseguir abrir
-    // seria um apagão de credencial disfarçado de segurança.
-    const aberta = decryptKey({
+    expect(JSON.stringify(payload.settings)).not.toContain(KEY);
+
+
+
+    const open = decryptKey({
       ciphertext: byteaToBuffer(payload.mcp_externo_chave_encrypted as string),
       iv: byteaToBuffer(payload.mcp_externo_chave_iv as string),
       tag: byteaToBuffer(payload.mcp_externo_chave_tag as string),
     });
-    expect(aberta).toBe(CHAVE);
+    expect(open).toBe(KEY);
   });
 
-  it("apagar zera as colunas e o bolso, preservando os outros bolsos", async () => {
+  it("erasing resets the columns and the pocket, preserving the other pockets", async () => {
     await definirServidorMcpExterno({ endpoint: "", chave: "" });
-    const payload = estado.updates[0]!;
+    const payload = state.updates[0]!;
     expect((payload.settings as Record<string, unknown>).mcp_externo).toBeUndefined();
     expect((payload.settings as Record<string, unknown>).conversions).toEqual({ meta_page_id: "111" });
     expect(payload.mcp_externo_chave_encrypted).toBeNull();
@@ -238,107 +238,107 @@ describe("a chave sai do jsonb e vai cifrada (item 3)", () => {
   });
 });
 
-// ─── Item 4: anti-SSRF no cadastro ───────────────────────────────────────────
 
-describe("o endereço passa pelo guard anti-SSRF já no cadastro (item 4)", () => {
+
+describe("the address passes through the anti-SSRF guard already in the registration (item 4)", () => {
   it.each([
     ["metadados da nuvem", "http://169.254.169.254/mcp"],
     ["rede interna", "http://192.168.1.10/mcp"],
     ["localhost", "http://localhost:3000/mcp"],
     ["ipv6 literal", "http://[::1]/mcp"],
-  ])("%s: recusa e nada é gravado", async (_rotulo, endpoint) => {
-    const resultado = await definirServidorMcpExterno({ endpoint, chave: CHAVE });
-    expect(resultado).toEqual({ ok: false, error: "endpoint_inseguro" });
-    expect(estado.updates).toEqual([]);
-    expect(estado.audits).toEqual([]);
+  ])("%s: refuses and nothing is recorded", async (label, endpoint) => {
+    const result = await definirServidorMcpExterno({ endpoint, chave: KEY });
+    expect(result).toEqual({ ok: false, error: "endpoint_inseguro" });
+    expect(state.updates).toEqual([]);
+    expect(state.audits).toEqual([]);
   });
 
-  it("um host público continua sendo aceito (a recusa não é geral demais)", async () => {
-    const resultado = await definirServidorMcpExterno({
+  it("a public host is still accepted (the refusal is not too general)", async () => {
+    const result = await definirServidorMcpExterno({
       endpoint: "https://erp.loja/mcp",
-      chave: CHAVE,
+      chave: KEY,
     });
-    expect(resultado.ok).toBe(true);
+    expect(result.ok).toBe(true);
   });
 });
 
-// ─── Item 5: sem segredo no endereço ────────────────────────────────────────
 
-describe("o endereço não carrega segredo para a trilha (item 5)", () => {
-  it("querystring é recusada no cadastro — `?token=` não vira dado eterno", async () => {
-    const resultado = await definirServidorMcpExterno({
+
+describe("the address does not carry a secret for the trail (item 5)", () => {
+  it("querystring is refused upon registration — `?token=` does not become eternal data", async () => {
+    const result = await definirServidorMcpExterno({
       endpoint: "https://erp.loja/mcp?token=super-secreto",
-      chave: CHAVE,
+      chave: KEY,
     });
-    expect(resultado).toEqual({ ok: false, error: "endpoint_inseguro" });
-    expect(estado.updates).toEqual([]);
+    expect(result).toEqual({ ok: false, error: "endpoint_inseguro" });
+    expect(state.updates).toEqual([]);
   });
 
-  it("fragmento é recusado no cadastro", async () => {
-    const resultado = await definirServidorMcpExterno({
+  it("fragment is refused in registration", async () => {
+    const result = await definirServidorMcpExterno({
       endpoint: "https://erp.loja/mcp#segredo",
-      chave: CHAVE,
+      chave: KEY,
     });
-    expect(resultado).toEqual({ ok: false, error: "endpoint_inseguro" });
+    expect(result).toEqual({ ok: false, error: "endpoint_inseguro" });
   });
 
-  it("usuário:senha embutido continua sendo recusado", async () => {
-    const resultado = await definirServidorMcpExterno({
+  it("built-in user:password keeps being refused", async () => {
+    const result = await definirServidorMcpExterno({
       endpoint: "https://***@erp.loja/mcp",
-      chave: CHAVE,
+      chave: KEY,
     });
-    expect(resultado).toEqual({ ok: false, error: "endpoint_inseguro" });
+    expect(result).toEqual({ ok: false, error: "endpoint_inseguro" });
   });
 
-  it("o audit leva SÓ o host, mesmo com caminho no endereço", async () => {
+  it("audit takes ONLY the host, even with a path in the address", async () => {
     await definirServidorMcpExterno({
       endpoint: "https://erp.loja:8443/mcp/v1/pedidos",
-      chave: CHAVE,
+      chave: KEY,
     });
-    const trilha = JSON.stringify(estado.audits);
-    expect(estado.audits[0]!.metadata).toMatchObject({ endpoint: "erp.loja:8443", registrado: true });
-    expect(trilha).not.toContain("/mcp/v1/pedidos");
-    expect(trilha).not.toContain("https://");
-    // E a CHAVE não entra na trilha nem junto do host.
-    expect(trilha).not.toContain(CHAVE);
+    const trail = JSON.stringify(state.audits);
+    expect(state.audits[0]!.metadata).toMatchObject({ endpoint: "erp.loja:8443", registrado: true });
+    expect(trail).not.toContain("/mcp/v1/pedidos");
+    expect(trail).not.toContain("https://");
+
+    expect(trail).not.toContain(KEY);
   });
 });
 
-// ─── #4445: a liberação de ESCRITA, por conexão ─────────────────────────────
 
-describe("a escrita remota é liberada por LISTA, e curinga não é aceito (#4445)", () => {
-  it("grava a lista da conexão compartilhada no jsonb, preservando os outros bolsos", async () => {
-    const resultado = await definirServidorMcpExterno({
+
+describe("remote writing is allowed by LISTA, and wildcards are not accepted (#4445)", () => {
+  it("writes the shared connection list to jsonb, preserving the other pockets", async () => {
+    const result = await definirServidorMcpExterno({
       endpoint: "https://erp.loja/mcp",
-      chave: CHAVE,
+      chave: KEY,
       escritasLiberadasConexao: "criar_agendamento\nremarcar_reserva",
     });
-    expect(resultado).toEqual({ ok: true, chaveUltimos4: "abcd" });
+    expect(result).toEqual({ ok: true, chaveUltimos4: "abcd" });
 
-    const settings = estado.updates[0]!.settings as Record<string, unknown>;
+    const settings = state.updates[0]!.settings as Record<string, unknown>;
     expect(settings.conversions).toEqual({ meta_page_id: "111" });
     expect(settings.mcp_externo_escrita).toEqual({
       conexoes: { compartilhado: ["criar_agendamento", "remarcar_reserva"] },
     });
   });
 
-  it("CURINGA é recusado com código próprio e NADA é gravado", async () => {
-    // Sabotagem 1 pelo outro lado: se a action aceitasse `*`, a lista explícita
-    // morreria na porta de entrada da configuração.
-    for (const curinga of ["*", "all", "todos", "erp_*"]) {
-      estado.updates = [];
-      const resultado = await definirServidorMcpExterno({
+  it("CURINGA is rejected with its own code and NOTHING is recorded", async () => {
+
+
+    for (const wildcard of ["*", "all", "todos", "erp_*"]) {
+      state.updates = [];
+      const result = await definirServidorMcpExterno({
         endpoint: "https://erp.loja/mcp",
-        chave: CHAVE,
-        escritasLiberadasConexao: curinga,
+        chave: KEY,
+        escritasLiberadasConexao: wildcard,
       });
-      expect(resultado, `"${curinga}" foi aceito`).toEqual({ ok: false, error: "curinga_nao_aceito" });
-      expect(estado.updates, `"${curinga}" gravou alguma coisa`).toEqual([]);
+      expect(result, `"${wildcard}" foi aceito`).toEqual({ ok: false, error: "curinga_nao_aceito" });
+      expect(state.updates, `"${wildcard}" gravou alguma coisa`).toEqual([]);
     }
   });
 
-  it("revogar é apagar a lista: campo em branco tira o bolso do jsonb", async () => {
-    estado.linha = {
+  it("revoke is to delete the list: blank field removes the jsonb pocket", async () => {
+    state.linha = {
       settings: {
         conversions: { meta_page_id: "111" },
         mcp_externo: { endpoint: "https://erp.loja/mcp" },
@@ -347,21 +347,21 @@ describe("a escrita remota é liberada por LISTA, e curinga não é aceito (#444
     };
     await definirServidorMcpExterno({
       endpoint: "https://erp.loja/mcp",
-      chave: CHAVE,
+      chave: KEY,
       escritasLiberadasConexao: "",
     });
-    const settings = estado.updates[0]!.settings as Record<string, unknown>;
+    const settings = state.updates[0]!.settings as Record<string, unknown>;
     expect(settings.mcp_externo_escrita).toBeUndefined();
     expect(settings.mcp_externo).toEqual({ endpoint: "https://erp.loja/mcp" });
   });
 
-  it("a trilha registra os NOMES liberados, nunca argumento nem chave", async () => {
+  it("the track records the freed NAMES, never argument nor key", async () => {
     await definirServidorMcpExterno({
       endpoint: "https://erp.loja/mcp",
-      chave: CHAVE,
+      chave: KEY,
       escritasLiberadasConexao: "criar_agendamento",
     });
-    expect(estado.audits[0]!.metadata).toMatchObject({ escritas_liberadas_conexao: ["criar_agendamento"] });
-    expect(JSON.stringify(estado.audits)).not.toContain(CHAVE);
+    expect(state.audits[0]!.metadata).toMatchObject({ escritas_liberadas_conexao: ["criar_agendamento"] });
+    expect(JSON.stringify(state.audits)).not.toContain(KEY);
   });
 });

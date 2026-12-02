@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createBrasilApiClient } from "@/lib/brasil-api/client";
 
-function resposta(corpo: unknown, status = 200): Response {
-  return new Response(JSON.stringify(corpo), {
+function response(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json" },
   });
@@ -19,26 +19,26 @@ const CEP_OK = {
 };
 
 describe("createBrasilApiClient().lookupCep", () => {
-  it("consulta /cep/v1 com o User-Agent explícito e devolve o endereço", async () => {
-    const fetchFn = vi.fn(async () => resposta(CEP_OK));
+  it("queries /cep/v1 with an explicit User-Agent and returns the address", async () => {
+    const fetchFn = vi.fn(async () => response(CEP_OK));
     const client = createBrasilApiClient({ fetchFn: fetchFn as unknown as typeof fetch });
 
-    const resultado = await client.lookupCep("01310100");
+    const result = await client.lookupCep("01310100");
 
-    expect(resultado.ok).toBe(true);
-    if (resultado.ok) {
-      expect(resultado.data.city).toBe("São Paulo");
-      expect(resultado.data.neighborhood).toBe("Bela Vista");
-      expect(resultado.data.street).toBe("Avenida Paulista");
-      expect(resultado.data.state).toBe("SP");
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.city).toBe("São Paulo");
+      expect(result.data.neighborhood).toBe("Bela Vista");
+      expect(result.data.street).toBe("Avenida Paulista");
+      expect(result.data.state).toBe("SP");
     }
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://brasilapi.com.br/api/cep/v1/01310100");
     expect((init.headers as Record<string, string>)["User-Agent"]).toBe("self-hosted-crm/1.0");
   });
 
-  it("aceita o CEP com máscara — os dígitos são o que vai na URL", async () => {
-    const fetchFn = vi.fn(async () => resposta(CEP_OK));
+  it("accepts masked CEP: only digits enter the URL", async () => {
+    const fetchFn = vi.fn(async () => response(CEP_OK));
     const client = createBrasilApiClient({ fetchFn: fetchFn as unknown as typeof fetch });
 
     await client.lookupCep("01310-100");
@@ -47,18 +47,18 @@ describe("createBrasilApiClient().lookupCep", () => {
     expect(url).toBe("https://brasilapi.com.br/api/cep/v1/01310100");
   });
 
-  it("7 dígitos não saem para a rede: invalid_cep", async () => {
-    const fetchFn = vi.fn(async () => resposta(CEP_OK));
+  it("seven digits never reach the network: invalid_cep", async () => {
+    const fetchFn = vi.fn(async () => response(CEP_OK));
     const client = createBrasilApiClient({ fetchFn: fetchFn as unknown as typeof fetch });
 
-    const resultado = await client.lookupCep("0131010");
+    const result = await client.lookupCep("0131010");
 
-    expect(resultado).toMatchObject({ ok: false, code: "invalid_cep" });
+    expect(result).toMatchObject({ ok: false, code: "invalid_cep" });
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it("404 vira not_found, sem derrubar quem chamou", async () => {
-    const fetchFn = vi.fn(async () => resposta({ message: "CEP não encontrado" }, 404));
+  it("404 becomes not_found without crashing the caller", async () => {
+    const fetchFn = vi.fn(async () => response({ message: "CEP não encontrado" }, 404));
     const client = createBrasilApiClient({ fetchFn: fetchFn as unknown as typeof fetch });
 
     await expect(client.lookupCep("99999999")).resolves.toMatchObject({
@@ -68,8 +68,8 @@ describe("createBrasilApiClient().lookupCep", () => {
     });
   });
 
-  it("erro do serviço vira upstream_error com o status", async () => {
-    const fetchFn = vi.fn(async () => resposta({ message: "boom" }, 500));
+  it("service errors become upstream_error with status", async () => {
+    const fetchFn = vi.fn(async () => response({ message: "boom" }, 500));
     const client = createBrasilApiClient({ fetchFn: fetchFn as unknown as typeof fetch });
 
     await expect(client.lookupCep("01310100")).resolves.toMatchObject({
@@ -79,7 +79,7 @@ describe("createBrasilApiClient().lookupCep", () => {
     });
   });
 
-  it("rede fora vira upstream_error, não exceção", async () => {
+  it("network outage becomes upstream_error, not an exception", async () => {
     const fetchFn = vi.fn(async () => {
       throw new TypeError("fetch failed");
     });
@@ -91,11 +91,11 @@ describe("createBrasilApiClient().lookupCep", () => {
     });
   });
 
-  it("timeout vira timeout, não exceção", async () => {
+  it("timeout returns timeout, not an exception", async () => {
     const fetchFn = vi.fn(async () => {
-      const erro = new Error("aborted");
-      erro.name = "AbortError";
-      throw erro;
+      const error = new Error("aborted");
+      error.name = "AbortError";
+      throw error;
     });
     const client = createBrasilApiClient({ fetchFn: fetchFn as unknown as typeof fetch });
 
@@ -105,19 +105,19 @@ describe("createBrasilApiClient().lookupCep", () => {
     });
   });
 
-  it("resposta sem cidade nem UF é incompleta; só cidade (CEP geral) é válida", async () => {
-    const vazio = createBrasilApiClient({
-      fetchFn: (async () => resposta({ cep: "01310-100" })) as unknown as typeof fetch,
+  it("neither city nor state is incomplete; city-only general CEP is valid", async () => {
+    const empty = createBrasilApiClient({
+      fetchFn: (async () => response({ cep: "01310-100" })) as unknown as typeof fetch,
     });
-    await expect(vazio.lookupCep("01310100")).resolves.toMatchObject({
+    await expect(empty.lookupCep("01310100")).resolves.toMatchObject({
       ok: false,
       code: "incomplete",
     });
 
-    const cepGeral = createBrasilApiClient({
+    const cepGeneral = createBrasilApiClient({
       fetchFn: (async () =>
-        resposta({ cep: "69000-000", city: "Manaus", state: "AM" })) as unknown as typeof fetch,
+        response({ cep: "69000-000", city: "Manaus", state: "AM" })) as unknown as typeof fetch,
     });
-    await expect(cepGeral.lookupCep("69000000")).resolves.toMatchObject({ ok: true });
+    await expect(cepGeneral.lookupCep("69000000")).resolves.toMatchObject({ ok: true });
   });
 });

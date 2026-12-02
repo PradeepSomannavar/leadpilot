@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 
-const chamadas: Array<Record<string, unknown>> = [];
+const calls: Array<Record<string, unknown>> = [];
 
 vi.mock("../../lib/agent-engine/edge/llm/run-model-call", () => ({
-  runModelCall: vi.fn(async (_pool: unknown, _cfg: unknown, input: Record<string, unknown>) => {
-    chamadas.push(input);
-    const ehJuiz = input.purpose === "flywheel_judge";
+  runModelCall: vi.fn(async (poolLocal: unknown, cfg: unknown, input: Record<string, unknown>) => {
+    calls.push(input);
+    const isJudge = input.purpose === "flywheel_judge";
     return {
-      // O que o provedor de VERDADE devolveu — nem sempre é o que se pediu, e é
-      // justamente por isso que o veredito tem de gravar ESTES, não uma constante.
+
+
       provider: "openrouter",
       model: "anthropic/claude-haiku-4.5",
       result: {
-        text: ehJuiz
+        text: isJudge
           ? '{"verdict":"no","missing_facts":["o lead tem CNPJ"]}'
           : '{"content":"Nunca apague fato de outro assunto ao consolidar.","scope":"agent"}',
       },
@@ -20,17 +20,17 @@ vi.mock("../../lib/agent-engine/edge/llm/run-model-call", () => ({
   }),
 }));
 
-const TURNO = {
+const SHIFT = {
   job_id: "0000000a-0000-4000-8000-000000000001",
   organization_id: "org-1",
   contact_id: "contato-1",
 };
 
-/** Responde por PADRÃO do SQL, não por ordem — ordem quebra a cada refactor. */
-function poolFalso() {
+
+function poolFalse() {
   const inserts: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
-    if (sql.includes("from job_queue")) return { rows: [TURNO], rowCount: 1 };
+    if (sql.includes("from job_queue")) return { rows: [SHIFT], rowCount: 1 };
     if (sql.includes("from messages")) {
       return { rows: [{ direction: "inbound", body: "meu CNPJ é 00.000.000/0001-00" }], rowCount: 1 };
     }
@@ -51,32 +51,32 @@ function poolFalso() {
 
 const LOG = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as never;
 
-describe("flywheel vivo", () => {
-  it("não pede modelo nenhum: deixa a instalação resolver, nos DOIS pontos", async () => {
-    chamadas.length = 0;
-    const { pool } = poolFalso();
+describe("live flywheel", () => {
+  it("does not ask for any model: let the installation resolve it, at BOTH points", async () => {
+    calls.length = 0;
+    const { pool } = poolFalse();
     const { runFlywheelOnce } = await import("../../lib/agent-engine/flywheel/live");
 
     await runFlywheelOnce(pool, {} as never, { limit: 1, log: LOG });
 
-    expect(chamadas.map((c) => c.purpose)).toEqual(["flywheel_judge", "flywheel_distiller"]);
-    for (const c of chamadas) {
+    expect(calls.map((c) => c.purpose)).toEqual(["flywheel_judge", "flywheel_distiller"]);
+    for (const c of calls) {
       expect(c.model, `o ponto ${String(c.purpose)} fixou modelo`).toBeUndefined();
     }
   });
 
-  it("grava no veredito o provedor e o modelo que a chamada realmente usou", async () => {
-    chamadas.length = 0;
-    const { pool, inserts } = poolFalso();
+  it("writes to the verdict the provider and model that the call actually used", async () => {
+    calls.length = 0;
+    const { pool, inserts } = poolFalse();
     const { runFlywheelOnce } = await import("../../lib/agent-engine/flywheel/live");
 
     await runFlywheelOnce(pool, {} as never, { limit: 1, log: LOG });
 
-    const veredito = inserts.find((i) => i.sql.includes("flywheel_judge_verdicts"));
-    expect(veredito, "nenhum veredito foi gravado").toBeDefined();
-    // `judge_family` e `model` são o 7º e o 8º parâmetros do INSERT. O 'anthropic'
-    // que estava fixo ali mentia sobre a instalação inteira que não usa Anthropic.
-    expect(veredito?.params[6]).toBe("openrouter");
-    expect(veredito?.params[7]).toBe("anthropic/claude-haiku-4.5");
+    const verdict = inserts.find((i) => i.sql.includes("flywheel_judge_verdicts"));
+    expect(verdict, "nenhum veredito foi gravado").toBeDefined();
+
+
+    expect(verdict?.params[6]).toBe("openrouter");
+    expect(verdict?.params[7]).toBe("anthropic/claude-haiku-4.5");
   });
 });

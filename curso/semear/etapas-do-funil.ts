@@ -1,18 +1,16 @@
-/** Semente do módulo "Etapas do funil" (CRM › Ver tudo em CRM › Etapas do funil). */
 import { type Contexto, exigir, semErro } from "../semear-demonstracao";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 
-const id = (bloco: string, n: number) => `d111${bloco}-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const id = (block: string, n: number) => `d111${block}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 export const FUNIL_PILATES = id("0000", 1);
-const etapaId = (n: number) => id("0100", n);
-const negocioId = (n: number) => id("0200", n);
-const contatoId = (n: number) => id("0300", n);
+const stageId = (n: number) => id("0100", n);
+const dealId = (n: number) => id("0200", n);
+const contactId = (n: number) => id("0300", n);
 
-const HORA = 3_600_000;
-const haHoras = (h: number) => new Date(Date.now() - h * HORA).toISOString();
+const TIME = 3_600_000;
+const hoursAgo = (h: number) => new Date(Date.now() - h * TIME).toISOString();
 
-/** As colunas do funil, na ordem do quadro. `passo` é o vínculo com o agente de IA. */
-const ETAPAS = [
+const STAGES = [
   { n: 1, nome: "New", slug: "novo", passo: "new" },
   { n: 2, nome: "Waitlist", slug: "lista-de-espera" },
   { n: 3, nome: "Aula experimental marcada", slug: "aula-experimental-marcada", passo: "negotiating" },
@@ -27,7 +25,7 @@ const ETAPAS = [
   { n: 6, nome: "Não seguiu", slug: "nao-seguiu", passo: "lost", perda: true },
 ] as const;
 
-const CONTATOS = [
+const CONTACTS = [
   { n: 1, name: "Marina Duarte", phone_number: "+5511987651101", email: "marina.duarte@exemplo.com.br" },
   { n: 2, name: "Gustavo Prado", phone_number: "+5511987651102" },
   { n: 3, name: "Larissa Moura", phone_number: "+5511987651103" },
@@ -36,9 +34,8 @@ const CONTATOS = [
   { n: 6, name: "Bruno Lacerda", phone_number: "+5511987651106" },
 ];
 
-type Dono = "ana" | "helena" | null;
-/** Os negócios em aberto: os que aparecem no quadro e nas contas "nesta etapa agora". */
-const ABERTOS: Array<{ n: number; titulo: string; nome: string; etapa: number; reais: number; horas: number; dono: Dono }> = [
+type Owner = "ana" | "helena" | null;
+const OPEN: Array<{ n: number; titulo: string; nome: string; etapa: number; reais: number; horas: number; dono: Owner }> = [
   { n: 1, titulo: "Pacote de 10 aulas", nome: "Marina Duarte", etapa: 1, reais: 640, horas: 5, dono: "ana" },
   { n: 2, titulo: "Aula experimental", nome: "Gustavo Prado", etapa: 1, reais: 0, horas: 30, dono: null },
   { n: 3, titulo: "Pilates para gestante", nome: "Larissa Moura", etapa: 2, reais: 320, horas: 3 * 24, dono: "ana" },
@@ -47,11 +44,7 @@ const ABERTOS: Array<{ n: number; titulo: string; nome: string; etapa: number; r
   { n: 6, titulo: "Plano mensal", nome: "Bruno Lacerda", etapa: 4, reais: 320, horas: 10, dono: "ana" },
 ];
 
-/**
- * O HISTÓRICO: negócios já encerrados e o caminho de cada um pelas etapas.
- * É dele que a tela tira "N encerrados passaram por esta etapa;
- */
-const ENCERRADOS: Array<{ n: number; nome: string; caminho: number[]; motivo?: string; diasAtras: number }> = [
+const CLOSED: Array<{ n: number; nome: string; caminho: number[]; motivo?: string; diasAtras: number }> = [
   { n: 21, nome: "Sílvia Rangel", caminho: [1, 3, 4, 5], diasAtras: 95 },
   { n: 22, nome: "Daniel Moreira", caminho: [1, 3, 4, 5], diasAtras: 88 },
   { n: 23, nome: "Paula Teixeira", caminho: [1, 3, 4, 5], diasAtras: 74 },
@@ -67,31 +60,27 @@ const ENCERRADOS: Array<{ n: number; nome: string; caminho: number[]; motivo?: s
   { n: 33, nome: "Natália Cunha", caminho: [3, 4, 6], motivo: "no_response", diasAtras: 12 },
 ];
 
-/** A base chama antes de QUALQUER aula: o funil que sobra aparece no Kanban e nos seletores de funil dos outros módulos. */
 export async function limpar(c: Contexto) {
   const { db, org } = c;
-  // o que é desta semente (e um "Pilates" que sobrou de Funis)
-  const funis = exigir(
+  const pipelines = exigir(
     await db.from("crm_pipelines").select("id").eq("organization_id", org).or(`id.eq.${FUNIL_PILATES},name.eq.Pilates,slug.eq.pilates`),
     "funis a limpar",
   ) as Array<{ id: string }>;
-  for (const f of funis) {
-    // negócios primeiro: crm_leads → crm_stages é ON DELETE RESTRICT (o histórico aponta para a etapa)
+  for (const f of pipelines) {
     semErro(await db.from("crm_leads").delete().eq("organization_id", org).eq("pipeline_id", f.id), "negócios do funil Pilates");
     semErro(await db.from("crm_stages").delete().eq("organization_id", org).eq("pipeline_id", f.id), "etapas do funil Pilates");
     semErro(await db.from("crm_pipelines").delete().eq("organization_id", org).eq("id", f.id), "funil Pilates");
   }
   semErro(
-    await db.from("contacts").delete().eq("organization_id", org).in("id", CONTATOS.map((x) => contatoId(x.n))),
+    await db.from("contacts").delete().eq("organization_id", org).in("id", CONTACTS.map((x) => contactId(x.n))),
     "contatos do funil Pilates",
   );
 }
 
 export async function semear(c: Contexto) {
-  const { db, org, pessoa } = c;
+  const { db, org, pessoa: person } = c;
   await limpar(c);
 
-  // ---------- o funil ----------
   semErro(
     await db.from("crm_pipelines").insert({
       id: FUNIL_PILATES,
@@ -101,7 +90,6 @@ export async function semear(c: Contexto) {
       is_default: false,
       is_archived: false,
       is_client_pipeline: false,
-      // depois do "Pacientes" (1000) em todas as listas de funis
       position: 2000,
       vocabulary: { lead: demo("Aluno"), deal: demo("Plan"), won: demo("Matriculado"), lost: demo("Desistiu") },
       settings: { fields: [], lost_reasons: [] },
@@ -109,11 +97,10 @@ export async function semear(c: Contexto) {
     "funil Pilates",
   );
 
-  // ---------- as etapas ----------
-  for (const e of ETAPAS) {
+  for (const e of STAGES) {
     semErro(
       await db.from("crm_stages").insert({
-        id: etapaId(e.n),
+        id: stageId(e.n),
         organization_id: org,
         pipeline_id: FUNIL_PILATES,
         name: demo(e.nome),
@@ -131,79 +118,76 @@ export async function semear(c: Contexto) {
     );
   }
 
-  // ---------- contatos e negócios em aberto ----------
   semErro(
-    await db.from("contacts").insert(CONTATOS.map(({ n, ...x }) => ({ id: contatoId(n), organization_id: org, ...x }))),
+    await db.from("contacts").insert(CONTACTS.map(({ n, ...x }) => ({ id: contactId(n), organization_id: org, ...x }))),
     "contatos do funil Pilates",
   );
-  for (const [i, x] of ABERTOS.entries()) {
-    const entrou = haHoras(x.horas);
-    const dono = x.dono ? pessoa[x.dono] : null;
+  for (const [i, x] of OPEN.entries()) {
+    const entered = hoursAgo(x.horas);
+    const owner = x.dono ? person[x.dono] : null;
     semErro(
       await db.from("crm_leads").insert({
-        id: negocioId(x.n),
+        id: dealId(x.n),
         organization_id: org,
         pipeline_id: FUNIL_PILATES,
-        stage_id: etapaId(x.etapa),
+        stage_id: stageId(x.etapa),
         title: `${demo(x.titulo)} — ${x.nome}`,
-        contact_id: contatoId(x.n),
+        contact_id: contactId(x.n),
         value_cents: x.reais ? x.reais * 100 : null,
         currency: "BRL",
         status: "open",
-        owner_user_id: dono,
-        owner_kind: dono ? "user" : null,
-        assigned_at: dono ? entrou : null,
+        owner_user_id: owner,
+        owner_kind: owner ? "user" : null,
+        assigned_at: owner ? entered : null,
         tags: [],
         position_in_stage: 1000 + i * 1000,
-        stage_changed_at: entrou,
-        last_activity_at: entrou,
-        created_at: haHoras(x.horas + 24),
+        stage_changed_at: entered,
+        last_activity_at: entered,
+        created_at: hoursAgo(x.horas + 24),
       }),
       `negócio ${x.titulo}`,
     );
   }
 
-  // ---------- o histórico: negócios encerrados e cada troca de etapa ----------
-  for (const [i, x] of ENCERRADOS.entries()) {
-    const ganho = !x.motivo;
-    const ultima = x.caminho[x.caminho.length - 1]!;
-    // cada troca de etapa a 2 dias da anterior; a última é o encerramento
-    const quando = (passo: number) => haHoras((x.diasAtras + 2 * (x.caminho.length - 1 - passo)) * 24);
-    const fechou = quando(x.caminho.length - 1);
+  for (const [i, x] of CLOSED.entries()) {
+    const won = !x.motivo;
+    const last = x.caminho[x.caminho.length - 1]!;
+    const when = (step: number) => hoursAgo((x.diasAtras + 2 * (x.caminho.length - 1 - step)) * 24);
+    const closed = when(x.caminho.length - 1);
     semErro(
       await db.from("crm_leads").insert({
-        id: negocioId(x.n),
+        id: dealId(x.n),
         organization_id: org,
         pipeline_id: FUNIL_PILATES,
-        stage_id: etapaId(ultima),
+        stage_id: stageId(last),
         title: `${demo("Plano mensal")} — ${x.nome}`,
         contact_id: null,
         value_cents: 32000,
         currency: "BRL",
-        status: ganho ? "won" : "lost",
-        closed_at: fechou,
+        status: won ? "won" : "lost",
+        closed_at: closed,
         lost_reason: x.motivo ?? null,
-        owner_user_id: pessoa.ana,
+        owner_user_id: person.ana,
         owner_kind: "user",
-        assigned_at: quando(0),
+        assigned_at: when(0),
         tags: [],
         position_in_stage: 1000 + i * 1000,
-        stage_changed_at: fechou,
-        last_activity_at: fechou,
-        created_at: quando(0),
+        stage_changed_at: closed,
+        last_activity_at: closed,
+        created_at: when(0),
       }),
       `negócio encerrado ${x.nome}`,
     );
-    const trocas = x.caminho.slice(1).map((para, k) => ({
+    const changes = x.caminho.slice(1).map((to, k) => ({
       organization_id: org,
-      lead_id: negocioId(x.n),
+      lead_id: dealId(x.n),
       source_module: "crm",
       type: "stage_changed",
-      payload: { from_stage_id: etapaId(x.caminho[k]!), to_stage_id: etapaId(para), pipeline_id: FUNIL_PILATES },
-      performed_at: quando(k + 1),
-      performed_by_user_id: pessoa.ana,
+      payload: { from_stage_id: stageId(x.caminho[k]!), to_stage_id: stageId(to), pipeline_id: FUNIL_PILATES },
+      performed_at: when(k + 1),
+      performed_by_user_id: person.ana,
       actor_kind: "user",
     }));
-    semErro(await db.from("crm_lead_activities").insert(trocas), `histórico de ${x.nome}`);
+    semErro(await db.from("crm_lead_activities").insert(changes), `histórico de ${x.nome}`);
   }
 }

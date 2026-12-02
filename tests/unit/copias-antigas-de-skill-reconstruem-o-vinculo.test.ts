@@ -5,172 +5,172 @@ import { describe, expect, it } from "vitest";
 
 import { temVersaoNovaNoCatalogo } from "@/lib/ai/skills/versao-nova-catalogo";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 const MIGRATION =
   "supabase/migrations/20261011210004_0644_copias_antigas_de_skill_reconstroem_o_vinculo_com_o_catalogo.sql";
 
-/** As duas pontas da janela do defeito, com a razão de cada uma. */
-const INICIO_DA_JANELA = "2026-09-23T03:50:24Z"; // merge do #1484: o editor que gravava o nulo nasce aqui
-const FIM_DA_JANELA = "2026-09-30T00:04:41Z"; // merge do #1960: depois o PUT herda sozinho
 
-function ler(relativo: string): string {
-  return readFileSync(path.join(RAIZ, relativo), "utf8");
+const START_OF_WINDOW = "2026-09-23T03:50:24Z";
+const END_OF_WINDOW = "2026-09-30T00:04:41Z";
+
+function read(relativo: string): string {
+  return readFileSync(path.join(ROOT, relativo), "utf8");
 }
 
-/** O bloco de backfill: `do $$ … end $$;` único que desliga e religa a trava. */
-function blocoDoBackfill(texto: string): { bloco: string; ocorrencias: number } {
-  const ocorrencias = texto.match(/v_alteradas integer/g)?.length ?? 0;
-  const achou = texto.match(/do \$\$\ndeclare\n  v_alteradas integer;[\s\S]*?end \$\$;/);
-  return { bloco: achou?.[0] ?? "", ocorrencias };
+
+function blockDoBackfill(text: string): { bloco: string; ocorrencias: number } {
+  const incidents = text.match(/v_alteradas integer/g)?.length ?? 0;
+  const found = text.match(/do \$\$\ndeclare\n  v_alteradas integer;[\s\S]*?end \$\$;/);
+  return { bloco: found?.[0] ?? "", ocorrencias: incidents };
 }
 
-describe("a 0644 nos dois caminhos de aplicação", () => {
-  it("o baseline repete o bloco da migration letra a letra", () => {
-    const daMigration = blocoDoBackfill(ler(MIGRATION));
-    const doBaseline = blocoDoBackfill(ler("supabase/baseline.sql"));
-    expect(daMigration.bloco, "migration sem o bloco de backfill").not.toBe("");
-    expect(daMigration.ocorrencias).toBe(1);
-    expect(doBaseline.ocorrencias, "apêndice duplicado no baseline").toBe(1);
-    expect(doBaseline.bloco).toBe(daMigration.bloco);
+describe("to 0644 in both application paths", () => {
+  it("the baseline repeats the migration block letter by letter", () => {
+    const ofMigration = blockDoBackfill(read(MIGRATION));
+    const baseline = blockDoBackfill(read("supabase/baseline.sql"));
+    expect(ofMigration.bloco, "migration sem o bloco de backfill").not.toBe("");
+    expect(ofMigration.ocorrencias).toBe(1);
+    expect(baseline.ocorrencias, "apêndice duplicado no baseline").toBe(1);
+    expect(baseline.bloco).toBe(ofMigration.bloco);
   });
 
-  it("traz na letra as três guardas de confiança e a janela medida", () => {
-    const { bloco } = blocoDoBackfill(ler(MIGRATION));
-    // 1. só nulos: vínculo já gravado jamais é reescrito.
-    expect(bloco).toContain("v.forked_from_version_id is null");
-    // 2. só linhagem de cópia, e só com origem que É versão de plataforma.
-    expect(bloco).toContain("v.organization_id is not null");
-    expect(bloco).toContain("and origem.organization_id is null");
-    // 3. só a janela medida (as duas pontas, literais).
-    expect(bloco).toContain(`v.created_at >= '${INICIO_DA_JANELA}'::timestamptz`);
-    expect(bloco).toContain(`v.created_at <  '${FIM_DA_JANELA}'::timestamptz`);
-    // A anterior MAIS RECENTE carrega o vínculo (reinstalação muda a origem).
-    expect(bloco).toContain("order by anterior.created_at desc, anterior.id desc");
-    // A imutabilidade (regra dura 9) só cede dentro do próprio bloco.
-    expect(bloco).toContain("disable trigger trg_skill_versions_immutable");
-    expect(bloco).toContain("enable trigger trg_skill_versions_immutable");
+  it("brings in the lyrics the three trustworthy guards and the measured window", () => {
+    const { bloco: block } = blockDoBackfill(read(MIGRATION));
+
+    expect(block).toContain("v.forked_from_version_id is null");
+
+    expect(block).toContain("v.organization_id is not null");
+    expect(block).toContain("and origem.organization_id is null");
+
+    expect(block).toContain(`v.created_at >= '${START_OF_WINDOW}'::timestamptz`);
+    expect(block).toContain(`v.created_at <  '${END_OF_WINDOW}'::timestamptz`);
+
+    expect(block).toContain("order by anterior.created_at desc, anterior.id desc");
+
+    expect(block).toContain("disable trigger trg_skill_versions_immutable");
+    expect(block).toContain("enable trigger trg_skill_versions_immutable");
   });
 });
 
-/** Uma linha do histórico de versões — o mesmo vocabulário do backfill. */
-interface Versao {
+
+interface Version {
   id: string;
-  org: string | null; // null = versão de PLATAFORMA (catálogo)
+  org: string | null;
   nome: string;
-  criadaEm: string; // ISO em UTC de largura fixa: comparação lexicográfica = cronológica
+  criadaEm: string;
   forked: string | null;
 }
 
-function reconstruir(historico: Versao[]): Map<string, string | null> {
-  const plataformas = new Set(historico.filter((v) => v.org === null).map((v) => v.id));
-  const depois = new Map(historico.map((v) => [v.id, v.forked]));
-  for (const v of historico) {
-    if (v.org === null) continue; // só cópia de organização
-    if (v.forked !== null) continue; // só nulos
-    if (v.criadaEm < INICIO_DA_JANELA || v.criadaEm >= FIM_DA_JANELA) continue; // só a janela
-    const anterior = historico
+function rebuild(history: Version[]): Map<string, string | null> {
+  const platforms = new Set(history.filter((v) => v.org === null).map((v) => v.id));
+  const after = new Map(history.map((v) => [v.id, v.forked]));
+  for (const v of history) {
+    if (v.org === null) continue;
+    if (v.forked !== null) continue;
+    if (v.criadaEm < START_OF_WINDOW || v.criadaEm >= END_OF_WINDOW) continue;
+    const previous = history
       .filter(
         (w) =>
           w.org === v.org &&
           w.nome === v.nome &&
           w.forked !== null &&
           (w.criadaEm < v.criadaEm || (w.criadaEm === v.criadaEm && w.id < v.id)) &&
-          plataformas.has(w.forked!), // a origem aponta versão de PLATAFORMA
+          platforms.has(w.forked!),
       )
       .sort((a, b) => (a.criadaEm === b.criadaEm ? (a.id < b.id ? 1 : -1) : a.criadaEm < b.criadaEm ? 1 : -1))[0];
-    if (anterior?.forked) depois.set(v.id, anterior.forked);
+    if (previous?.forked) after.set(v.id, previous.forked);
   }
-  return depois;
+  return after;
 }
 
-/** O que o GET /api/v1/ai/skills deriva da versão apontada (route.ts). */
-function fonte(forked: string | null | undefined): "catalog" | "manual" {
+
+function source(forked: string | null | undefined): "catalog" | "manual" {
   return forked ? "catalog" : "manual";
 }
 
-// A versão atual do catálogo para o nome: o alvo do aviso.
-const VERSAO_ATUAL_DO_CATALOGO = "plat-p2";
 
-describe("cópia editada antes do #1960 — o caso da issue #1974", () => {
-  // Org instalou do catálogo (v1 com vínculo, como o install SEMPRE gravou) e
-  // editou antes do #1960: v2 nasceu nula e o ponteiro passou a apontar para ela.
-  const copia: Versao[] = [
+const VERSION_CURRENT_CATALOG = "plat-p2";
+
+describe("copy edited before #1960 — the case of issue #1974", () => {
+
+
+  const copy: Version[] = [
     { id: "v1", org: "org-aaa", nome: "playbook-x", criadaEm: "2026-08-05T10:00:00Z", forked: "plat-p1" },
     { id: "v2", org: "org-aaa", nome: "playbook-x", criadaEm: "2026-09-25T10:00:00Z", forked: null },
   ];
-  const plataforma: Versao[] = [
+  const platform: Version[] = [
     { id: "plat-p1", org: null, nome: "playbook-x", criadaEm: "2026-08-01T10:00:00Z", forked: null },
     { id: "plat-p2", org: null, nome: "playbook-x", criadaEm: "2026-09-20T10:00:00Z", forked: null },
   ];
-  const historico = [...plataforma, ...copia];
+  const history = [...platform, ...copy];
 
-  it("sem o backfill a cópia vira 'manual' e nunca avisa (é o defeito medido)", () => {
-    const atual = copia.at(-1)!;
-    expect(fonte(atual.forked)).toBe("manual");
-    expect(temVersaoNovaNoCatalogo(atual.forked, VERSAO_ATUAL_DO_CATALOGO)).toBe(false);
+  it("Without backfill the copy becomes 'manual' and never warns (it's the measured defect)", () => {
+    const current = copy.at(-1)!;
+    expect(source(current.forked)).toBe("manual");
+    expect(temVersaoNovaNoCatalogo(current.forked, VERSION_CURRENT_CATALOG)).toBe(false);
   });
 
-  it("com o backfill ela ganha o vínculo certo e passa a avisar versão nova", () => {
-    const depois = reconstruir(historico);
-    // A origem é a versão de plataforma da INSTALAÇÃO (plat-p1), não a atual.
-    expect(depois.get("v2")).toBe("plat-p1");
-    expect(fonte(depois.get("v2"))).toBe("catalog");
-    expect(temVersaoNovaNoCatalogo(depois.get("v2"), VERSAO_ATUAL_DO_CATALOGO)).toBe(true);
-    // A v1 já tinha vínculo e não é reescrita.
-    expect(depois.get("v1")).toBe("plat-p1");
+  it("with the backfill it gets the right link and starts notifying new version", () => {
+    const after = rebuild(history);
+
+    expect(after.get("v2")).toBe("plat-p1");
+    expect(source(after.get("v2"))).toBe("catalog");
+    expect(temVersaoNovaNoCatalogo(after.get("v2"), VERSION_CURRENT_CATALOG)).toBe(true);
+
+    expect(after.get("v1")).toBe("plat-p1");
   });
 });
 
-describe("cópia MANUAL — nunca veio do catálogo", () => {
-  const manual: Versao[] = [
+describe("MANUAL copy — never came from the catalog", () => {
+  const manual: Version[] = [
     { id: "m1", org: "org-bbb", nome: "criada-no-zip", criadaEm: "2026-09-24T10:00:00Z", forked: null },
   ];
 
-  it("continua sem vínculo e continua sem aviso", () => {
-    const depois = reconstruir(manual);
-    expect(depois.get("m1")).toBeNull();
-    expect(fonte(depois.get("m1"))).toBe("manual");
-    expect(temVersaoNovaNoCatalogo(depois.get("m1"), VERSAO_ATUAL_DO_CATALOGO)).toBe(false);
+  it("continues without link and continues without warning", () => {
+    const after = rebuild(manual);
+    expect(after.get("m1")).toBeNull();
+    expect(source(after.get("m1"))).toBe("manual");
+    expect(temVersaoNovaNoCatalogo(after.get("m1"), VERSION_CURRENT_CATALOG)).toBe(false);
   });
 });
 
-describe("a janela é o que separa edição perdida de importação deliberada", () => {
-  it(".zip reimportado ANTES do editor (#1484) fica nulo", () => {
-    // Antes de 23/09 o editor não existia: versão de org com vínculo nulo só
-    // podia vir do import .zip, que o produto trata como manual.
-    const historico: Versao[] = [
+describe("the window is what separates missed editing from deliberate import", () => {
+  it(".zip reimported BEFORE editor (#1484) becomes null", () => {
+
+
+    const history: Version[] = [
       { id: "plat-p1", org: null, nome: "playbook-x", criadaEm: "2026-08-01T10:00:00Z", forked: null },
       { id: "z1", org: "org-eee", nome: "playbook-x", criadaEm: "2026-08-05T10:00:00Z", forked: "plat-p1" },
       { id: "z2", org: "org-eee", nome: "playbook-x", criadaEm: "2026-09-01T10:00:00Z", forked: null },
     ];
-    const depois = reconstruir(historico);
-    expect(depois.get("z2")).toBeNull();
-    expect(fonte(depois.get("z2"))).toBe("manual");
+    const after = rebuild(history);
+    expect(after.get("z2")).toBeNull();
+    expect(source(after.get("z2"))).toBe("manual");
   });
 
-  it(".zip reimportado DEPOIS do #1960 não é ligado ao catálogo", () => {
-    // A org instalou do catálogo e, depois do fix do #1960, importou um .zip
-    // com o mesmo nome: o produto trata como manual, e o backfill também.
-    const historico: Versao[] = [
+  it(".zip reimported AFTER #1960 is not linked to the catalog", () => {
+
+
+    const history: Version[] = [
       { id: "plat-p1", org: null, nome: "playbook-x", criadaEm: "2026-08-01T10:00:00Z", forked: null },
       { id: "x1", org: "org-ccc", nome: "playbook-x", criadaEm: "2026-08-06T10:00:00Z", forked: "plat-p1" },
       { id: "x2", org: "org-ccc", nome: "playbook-x", criadaEm: "2026-10-05T10:00:00Z", forked: null },
     ];
-    const depois = reconstruir(historico);
-    expect(depois.get("x2")).toBeNull();
-    expect(fonte(depois.get("x2"))).toBe("manual");
+    const after = rebuild(history);
+    expect(after.get("x2")).toBeNull();
+    expect(source(after.get("x2"))).toBe("manual");
   });
 
-  it("reinstalação no catálogo muda a origem das edições que vêm depois", () => {
-    const historico: Versao[] = [
+  it("reinstallation in the catalog changes the origin of editions that come after", () => {
+    const history: Version[] = [
       { id: "plat-p1", org: null, nome: "playbook-x", criadaEm: "2026-08-01T10:00:00Z", forked: null },
       { id: "plat-p2", org: null, nome: "playbook-x", criadaEm: "2026-09-20T10:00:00Z", forked: null },
       { id: "d1", org: "org-ddd", nome: "playbook-x", criadaEm: "2026-08-07T10:00:00Z", forked: "plat-p1" },
       { id: "d2", org: "org-ddd", nome: "playbook-x", criadaEm: "2026-09-25T10:00:00Z", forked: "plat-p2" },
       { id: "d3", org: "org-ddd", nome: "playbook-x", criadaEm: "2026-09-28T10:00:00Z", forked: null },
     ];
-    const depois = reconstruir(historico);
-    expect(depois.get("d2")).toBe("plat-p2");
-    expect(depois.get("d3")).toBe("plat-p2");
+    const after = rebuild(history);
+    expect(after.get("d2")).toBe("plat-p2");
+    expect(after.get("d3")).toBe("plat-p2");
   });
 });

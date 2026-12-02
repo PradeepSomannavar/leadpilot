@@ -12,11 +12,11 @@ import { createClient } from "@/lib/supabase/server";
 import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-// O `x-pathname` que o `proxy.ts` grava; o guarda monta dele o `next` do desafio.
-const cabecalho = vi.hoisted(() => ({ caminho: "/admin" }));
+
+const header = vi.hoisted(() => ({ caminho: "/admin" }));
 vi.mock("next/headers", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/headers")>()),
-  headers: async () => new Headers({ "x-pathname": cabecalho.caminho }),
+  headers: async () => new Headers({ "x-pathname": header.caminho }),
 }));
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/impersonate/support")>()),
@@ -24,15 +24,15 @@ vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
 }));
 
 const U = "11111111-1111-4111-8111-111111111111";
-const INCIDENTE = "33333333-3333-4333-8333-333333333333";
-const linha = { user_id: U, scope: "full", mfa_required: false, revoked_at: null };
+const INCIDENT = "33333333-3333-4333-8333-333333333333";
+const row = { user_id: U, scope: "full", mfa_required: false, revoked_at: null };
 
-function sessao(o: { fator: boolean; nivel: "aal1" | "aal2"; admin: unknown }) {
-  const consulta: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "is"]) consulta[m] = () => consulta;
-  consulta.maybeSingle = async () => ({ data: o.admin, error: null });
+function session(o: { fator: boolean; nivel: "aal1" | "aal2"; admin: unknown }) {
+  const query: Record<string, unknown> = {};
+  for (const m of ["select", "eq", "is"]) query[m] = () => query;
+  query.maybeSingle = async () => ({ data: o.admin, error: null });
   vi.mocked(createClient).mockResolvedValue({
-    from: () => consulta,
+    from: () => query,
     auth: {
       getUser: async () => ({
         data: { user: { id: U, factors: o.fator ? [{ factor_type: "totp", status: "verified" }] : [] } },
@@ -49,107 +49,107 @@ function sessao(o: { fator: boolean; nivel: "aal1" | "aal2"; admin: unknown }) {
   } as unknown as Awaited<ReturnType<typeof createClient>>);
 }
 
-async function leitura() {
+async function reading() {
   const { GET } = await import("@/app/api/v1/admin/users/route");
   return GET(new NextRequest("https://crm.exemplo/api/v1/admin/users"));
 }
 
-async function escrita() {
+async function write() {
   const { POST } = await import("@/app/api/v1/admin/incidents/[id]/resolve/route");
   return POST(
-    new NextRequest(`https://crm.exemplo/api/v1/admin/incidents/${INCIDENTE}/resolve`, {
+    new NextRequest(`https://crm.exemplo/api/v1/admin/incidents/${INCIDENT}/resolve`, {
       method: "POST",
       body: JSON.stringify({ resolution_note: "resolvido no teste" }),
     }),
-    { params: Promise.resolve({ id: INCIDENTE }) },
+    { params: Promise.resolve({ id: INCIDENT }) },
   );
 }
 
-async function codigo(r: Response): Promise<[number, unknown]> {
+async function code(r: Response): Promise<[number, unknown]> {
   return [r.status, ((await r.json()) as { error?: { code?: string } }).error?.code];
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  cabecalho.caminho = "/admin";
+  header.caminho = "/admin";
 });
 
-describe("fator verificado + sessão aal1, política da plataforma desligada", () => {
-  beforeEach(() => sessao({ fator: true, nivel: "aal1", admin: linha }));
+describe("factor checked + aal1 session, platform policy turned off", () => {
+  beforeEach(() => session({ fator: true, nivel: "aal1", admin: row }));
 
-  it("leitura (GET) → 403 mfa_required", async () => {
-    expect(await codigo(await leitura())).toEqual([403, "mfa_required"]);
+  it("read (GET) → 403 mfa_required", async () => {
+    expect(await code(await reading())).toEqual([403, "mfa_required"]);
   });
 
-  it("escrita (POST) → 403 mfa_required", async () => {
-    expect(await codigo(await escrita())).toEqual([403, "mfa_required"]);
+  it("writing (POST) → 403 mfa_required", async () => {
+    expect(await code(await write())).toEqual([403, "mfa_required"]);
   });
 
-  it("na TELA o mesmo erro é o redirect do Next ao desafio, de volta à página", async () => {
-    cabecalho.caminho = "/admin/incidents/33333333-3333-4333-8333-333333333333";
+  it("on the SCREEN the same error is the Next redirect to the challenge, back to the page", async () => {
+    header.caminho = "/admin/incidents/33333333-3333-4333-8333-333333333333";
     const { requirePlatformAdmin } = await import("@/lib/auth/requirePlatformAdmin");
-    const erro: unknown = await requirePlatformAdmin().then(() => null, (e: unknown) => e);
-    expect(isRedirectError(erro)).toBe(true);
-    if (isRedirectError(erro)) expect(getURLFromRedirectError(erro)).toBe(
-        `/login/mfa?next=${encodeURIComponent(cabecalho.caminho)}`,
+    const error: unknown = await requirePlatformAdmin().then(() => null, (e: unknown) => e);
+    expect(isRedirectError(error)).toBe(true);
+    if (isRedirectError(error)) expect(getURLFromRedirectError(error)).toBe(
+        `/login/mfa?next=${encodeURIComponent(header.caminho)}`,
       );
   });
 });
 
-describe("os outros lados", () => {
-  it("política da plataforma ligada e sessão aal1: leitura e escrita → mfa_required", async () => {
-    sessao({ fator: false, nivel: "aal1", admin: { ...linha, mfa_required: true } });
-    expect(await codigo(await leitura())).toEqual([403, "mfa_required"]);
-    expect(await codigo(await escrita())).toEqual([403, "mfa_required"]);
+describe("the other sides", () => {
+  it("linked platform policy and aal1 session: read and write → mfa_required", async () => {
+    session({ fator: false, nivel: "aal1", admin: { ...row, mfa_required: true } });
+    expect(await code(await reading())).toEqual([403, "mfa_required"]);
+    expect(await code(await write())).toEqual([403, "mfa_required"]);
   });
 
-  it("controle: quem não é platform admin segue com forbidden, nos dois", async () => {
-    sessao({ fator: true, nivel: "aal1", admin: null });
-    expect(await codigo(await leitura())).toEqual([403, "forbidden"]);
-    expect(await codigo(await escrita())).toEqual([403, "forbidden"]);
+  it("control: anyone who is not a platform admin continues with forbidden, in both", async () => {
+    session({ fator: true, nivel: "aal1", admin: null });
+    expect(await code(await reading())).toEqual([403, "forbidden"]);
+    expect(await code(await write())).toEqual([403, "forbidden"]);
   });
 
-  it("controle: fator provado nesta sessão → o guarda deixa passar", async () => {
-    sessao({ fator: true, nivel: "aal2", admin: linha });
+  it("control: factor proven in this session → the guard lets it pass", async () => {
+    session({ fator: true, nivel: "aal2", admin: row });
     const { requirePlatformAdmin } = await import("@/lib/auth/requirePlatformAdmin");
     await expect(requirePlatformAdmin()).resolves.toMatchObject({ platformAdmin: { scope: "full" } });
   });
 });
 
-describe("cerca: o catch do guarda não engole a recusa nomeada", () => {
-  const GUARDAS = new Set(["requirePlatformAdmin", "requirePlatformAdminEscrita"]);
+describe("fence: the guard's catch does not swallow the named refusal", () => {
+  const GUARDS = new Set(["requirePlatformAdmin", "requirePlatformAdminEscrita"]);
   const TRADUTORES = new Set(["falhaDaEscritaDePlatformAdmin", "EscritaDePlatformAdminNegada"]);
 
-  function contem(no: ts.Node, nomes: Set<string>, soChamada: boolean): boolean {
-    let achou = false;
-    const visita = (n: ts.Node): void => {
-      if (achou) return;
-      if (soChamada && ts.isCallExpression(n) && ts.isIdentifier(n.expression) && nomes.has(n.expression.text)) achou = true;
-      if (!soChamada && ts.isIdentifier(n) && nomes.has(n.text)) achou = true;
-      ts.forEachChild(n, visita);
+  function contem(inValue: ts.Node, names: Set<string>, onlyCall: boolean): boolean {
+    let found = false;
+    const visit = (n: ts.Node): void => {
+      if (found) return;
+      if (onlyCall && ts.isCallExpression(n) && ts.isIdentifier(n.expression) && names.has(n.expression.text)) found = true;
+      if (!onlyCall && ts.isIdentifier(n) && names.has(n.text)) found = true;
+      ts.forEachChild(n, visit);
     };
-    visita(no);
-    return achou;
+    visit(inValue);
+    return found;
   }
 
-  const rotas = arquivosDeCodigo(["app/api"]).filter((f) => f.endsWith("/route.ts"));
-  const guardados: { arquivo: string; traduz: boolean }[] = [];
-  for (const arquivo of rotas) {
-    const sf = ts.createSourceFile(arquivo, readFileSync(arquivo, "utf-8"), ts.ScriptTarget.Latest, true);
-    const visita = (n: ts.Node): void => {
-      if (ts.isTryStatement(n) && n.catchClause && contem(n.tryBlock, GUARDAS, true)) {
-        guardados.push({ arquivo: caminhoRelativo(arquivo), traduz: contem(n.catchClause, TRADUTORES, false) });
+  const routes = arquivosDeCodigo(["app/api"]).filter((f) => f.endsWith("/route.ts"));
+  const stored: { arquivo: string; traduz: boolean }[] = [];
+  for (const file of routes) {
+    const sf = ts.createSourceFile(file, readFileSync(file, "utf-8"), ts.ScriptTarget.Latest, true);
+    const visit = (n: ts.Node): void => {
+      if (ts.isTryStatement(n) && n.catchClause && contem(n.tryBlock, GUARDS, true)) {
+        stored.push({ arquivo: caminhoRelativo(file), traduz: contem(n.catchClause, TRADUTORES, false) });
       }
-      ts.forEachChild(n, visita);
+      ts.forEachChild(n, visit);
     };
-    visita(sf);
+    visit(sf);
   }
 
-  it("controle positivo: a varredura acha as rotas de admin", () => {
-    expect(guardados.length).toBeGreaterThanOrEqual(30);
+  it("positive control: scan finds admin routes", () => {
+    expect(stored.length).toBeGreaterThanOrEqual(30);
   });
 
-  it("nenhum catch devolve forbidden por conta própria", () => {
-    expect(guardados.filter((g) => !g.traduz).map((g) => g.arquivo)).toEqual([]);
+  it("no catch returns forbidden on its own", () => {
+    expect(stored.filter((g) => !g.traduz).map((g) => g.arquivo)).toEqual([]);
   });
 });

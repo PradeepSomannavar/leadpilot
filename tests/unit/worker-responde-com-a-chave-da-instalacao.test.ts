@@ -7,19 +7,19 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   binding: null as Record<string, unknown> | null,
   credencial: null as Record<string, unknown> | null,
   settings: null as unknown,
-  /** Linha do catálogo `ai_models` para o id BARE que o teste usa. */
+
   catalogo: null as Record<string, unknown> | null,
   leiturasDeOrganizacao: 0,
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      if (tabela === "organizations") estado.leiturasDeOrganizacao += 1;
+    from: (table: string) => {
+      if (table === "organizations") state.leiturasDeOrganizacao += 1;
       const chain = {
         select: () => chain,
         eq: () => chain,
@@ -28,13 +28,13 @@ vi.mock("@/lib/supabase/admin", () => ({
         limit: () => chain,
         maybeSingle: async () => ({
           data:
-            tabela === "ai_purpose_bindings"
-              ? estado.binding
-              : tabela === "organizations"
-                ? { settings: estado.settings }
-                : tabela === "ai_models"
-                  ? estado.catalogo
-                  : estado.credencial,
+            table === "ai_purpose_bindings"
+              ? state.binding
+              : table === "organizations"
+                ? { settings: state.settings }
+                : table === "ai_models"
+                  ? state.catalogo
+                  : state.credencial,
         }),
       };
       return chain;
@@ -47,66 +47,66 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
   byteaToBuffer: (v: unknown) => v,
 }));
 
-const { resolverModeloDoPonto } = await import("@/lib/ai/gateway-binding");
+const { resolverModeloDoPonto: resolveTemplatePoint } = await import("@/lib/ai/gateway-binding");
 
 const ORG = "33333333-3333-4333-8333-333333333333";
-const MODELO_PADRAO_DA_OPENAI = "gpt-5.6-terra";
+const TEMPLATE_PATTERN_OF_OPENAI = "gpt-5.6-terra";
 
 beforeEach(() => {
   for (const k of Object.keys(envMock)) delete envMock[k];
-  estado.binding = null;
-  estado.credencial = null;
-  estado.settings = { llm: { provider: "openai" } };
-  estado.catalogo = { provider: "openai" };
-  estado.leiturasDeOrganizacao = 0;
+  state.binding = null;
+  state.credencial = null;
+  state.settings = { llm: { provider: "openai" } };
+  state.catalogo = { provider: "openai" };
+  state.leiturasDeOrganizacao = 0;
 });
 
-describe("o worker responde com a chave da instalação", () => {
-  it("só com OPENAI_API_KEY, o id do catálogo resolve o ponto", async () => {
+describe("the worker responds with the installation key", () => {
+  it("only with OPENAI_API_KEY, the catalog id solves the point", async () => {
     envMock.OPENAI_API_KEY = "sk-openai";
 
-    const resolvido = await resolverModeloDoPonto("bot_respond", ORG, MODELO_PADRAO_DA_OPENAI);
+    const resolvido = await resolveTemplatePoint("bot_respond", ORG, TEMPLATE_PATTERN_OF_OPENAI);
 
     expect(resolvido).not.toBeNull();
-    expect(resolvido?.modelId).toBe(MODELO_PADRAO_DA_OPENAI);
+    expect(resolvido?.modelId).toBe(TEMPLATE_PATTERN_OF_OPENAI);
     expect(resolvido?.origem).toBe("padrao");
   });
 
-  it("o id que chega ao provedor é o do catálogo, sem a rota", async () => {
+  it("the id that reaches the provider is the one from the catalog, without the route", async () => {
     envMock.OPENAI_API_KEY = "sk-openai";
 
-    const resolvido = await resolverModeloDoPonto("bot_respond", ORG, MODELO_PADRAO_DA_OPENAI);
+    const resolvido = await resolveTemplatePoint("bot_respond", ORG, TEMPLATE_PATTERN_OF_OPENAI);
     const instanciado = resolvido?.model as { modelId?: string } | undefined;
 
     expect(typeof resolvido?.model).toBe("object");
-    expect(instanciado?.modelId).toBe(MODELO_PADRAO_DA_OPENAI);
+    expect(instanciado?.modelId).toBe(TEMPLATE_PATTERN_OF_OPENAI);
   });
 
-  it("binding sem credencial utilizável também cai na chave da instalação", async () => {
+  it("binding without usable credentials also falls under the installation key", async () => {
     envMock.OPENAI_API_KEY = "sk-openai";
-    estado.binding = {
+    state.binding = {
       provider: "openai",
       credential_id: null,
-      model_id: MODELO_PADRAO_DA_OPENAI,
+      model_id: TEMPLATE_PATTERN_OF_OPENAI,
       base_url: null,
     };
 
-    const resolvido = await resolverModeloDoPonto("bot_respond", ORG, MODELO_PADRAO_DA_OPENAI);
+    const resolvido = await resolveTemplatePoint("bot_respond", ORG, TEMPLATE_PATTERN_OF_OPENAI);
 
     expect(resolvido).not.toBeNull();
     expect(resolvido?.origem).toBe("padrao");
   });
 
-  it("sem chave nenhuma no ambiente o desfecho continua o mesmo", async () => {
-    const resolvido = await resolverModeloDoPonto("bot_respond", ORG, MODELO_PADRAO_DA_OPENAI);
+  it("without any key in the environment the outcome remains the same", async () => {
+    const resolvido = await resolveTemplatePoint("bot_respond", ORG, TEMPLATE_PATTERN_OF_OPENAI);
 
     expect(resolvido).toBeNull();
   });
 
-  it("id de outro provedor não vira chamada com a chave da OpenAI", async () => {
+  it("id from another provider does not become a call with the OpenAI key", async () => {
     envMock.OPENAI_API_KEY = "sk-openai";
 
-    const resolvido = await resolverModeloDoPonto(
+    const resolvido = await resolveTemplatePoint(
       "bot_respond",
       ORG,
       "anthropic/claude-haiku-4-5",
@@ -115,93 +115,93 @@ describe("o worker responde com a chave da instalação", () => {
     expect(resolvido).toBeNull();
   });
 
-  it("id canônico prefixado segue resolvendo — não-regressão do degrau antigo", async () => {
+  it("prefixed canonical id continues resolving — old rung non-regression", async () => {
     envMock.OPENAI_API_KEY = "sk-openai";
 
-    const resolvido = await resolverModeloDoPonto("bot_respond", ORG, "openai/gpt-5.6-terra");
+    const resolvido = await resolveTemplatePoint("bot_respond", ORG, "openai/gpt-5.6-terra");
 
     expect(resolvido).not.toBeNull();
     expect(resolvido?.modelId).toBe("openai/gpt-5.6-terra");
   });
 
-  it("id prefixado não paga a leitura do provedor da organização", async () => {
-    estado.settings = { llm: { provider: "anthropic" } };
+  it("prefixed id does not pay for reading from the organization's provider", async () => {
+    state.settings = { llm: { provider: "anthropic" } };
     envMock.ANTHROPIC_API_KEY = "sk-ant";
 
-    const resolvido = await resolverModeloDoPonto(
+    const resolvido = await resolveTemplatePoint(
       "sentiment_classify",
       ORG,
       "anthropic/claude-haiku-4-5",
     );
 
     expect(resolvido).not.toBeNull();
-    expect(estado.leiturasDeOrganizacao).toBe(1);
+    expect(state.leiturasDeOrganizacao).toBe(1);
   });
 
-  it("caminho 1 — a chave da CONTA responde, sem chave nenhuma no ambiente", async () => {
-    // Sem `OPENAI_API_KEY` de propósito: quem paga é a credencial que a
-    // organização cadastrou e validou em IA › Credenciais.
-    estado.settings = { llm: { provider: "openai" } };
-    estado.credencial = { api_key_encrypted: "x", api_key_iv: "y", api_key_tag: "z" };
+  it("path 1 — the ACCOUNT key responds, with no key in the environment", async () => {
 
-    const resolvido = await resolverModeloDoPonto("bot_respond", ORG, MODELO_PADRAO_DA_OPENAI);
+
+    state.settings = { llm: { provider: "openai" } };
+    state.credencial = { api_key_encrypted: "x", api_key_iv: "y", api_key_tag: "z" };
+
+    const resolvido = await resolveTemplatePoint("bot_respond", ORG, TEMPLATE_PATTERN_OF_OPENAI);
 
     expect(resolvido).not.toBeNull();
     expect(resolvido?.origem).toBe("credencial_da_organizacao");
   });
 
-  it("caminho 2 — sem chave na conta, quem responde é a chave da PLATAFORMA", async () => {
+  it("path 2 — no key in the account, the person who responds is the PLATFORM key", async () => {
     envMock.OPENAI_API_KEY = "sk-openai";
-    estado.settings = { llm: { provider: "openai" } };
+    state.settings = { llm: { provider: "openai" } };
 
-    const resolvido = await resolverModeloDoPonto("bot_respond", ORG, MODELO_PADRAO_DA_OPENAI);
+    const resolvido = await resolveTemplatePoint("bot_respond", ORG, TEMPLATE_PATTERN_OF_OPENAI);
 
     expect(resolvido).not.toBeNull();
     expect(resolvido?.origem).toBe("padrao");
   });
 
-  it("conta no provedor SEM chave no ambiente: o degrau é o do MODELO no catálogo", async () => {
+  it("account with the provider WITHOUT a key in the environment: the step is that of the MODEL in the catalog", async () => {
     envMock.OPENAI_API_KEY = "sk-openai";
-    estado.settings = { llm: { provider: "anthropic" } };
-    estado.catalogo = { provider: "openai" };
+    state.settings = { llm: { provider: "anthropic" } };
+    state.catalogo = { provider: "openai" };
 
-    const resolvido = await resolverModeloDoPonto("bot_respond", ORG, MODELO_PADRAO_DA_OPENAI);
+    const resolvido = await resolveTemplatePoint("bot_respond", ORG, TEMPLATE_PATTERN_OF_OPENAI);
 
     expect(resolvido).not.toBeNull();
     expect(resolvido?.origem).toBe("padrao");
   });
 
-  it("o catálogo não vira passe livre: id de outro provedor continua sem resposta", async () => {
+  it("the catalog does not become a free pass: another provider's ID remains unanswered", async () => {
     envMock.OPENAI_API_KEY = "sk-openai";
-    estado.settings = { llm: { provider: "anthropic" } };
-    estado.catalogo = { provider: "anthropic" };
+    state.settings = { llm: { provider: "anthropic" } };
+    state.catalogo = { provider: "anthropic" };
 
-    const resolvido = await resolverModeloDoPonto("bot_respond", ORG, "claude-haiku-4-5");
+    const resolvido = await resolveTemplatePoint("bot_respond", ORG, "claude-haiku-4-5");
 
     expect(resolvido).toBeNull();
   });
 });
 
-describe("o default de classificação numa VPS já instalada (#2377)", () => {
+describe("the rating default on an already installed VPS (#2377)", () => {
   const HAIKU = "anthropic/claude-haiku-4-5";
 
-  it("org em openai SEM par próprio executável e só a chave Anthropic: classifica com o piso, não para", async () => {
-    estado.settings = { llm: { provider: "openai" } };
+  it("org in openai WITHOUT own executable pair and only the Anthropic key: classifies with the floor, not for", async () => {
+    state.settings = { llm: { provider: "openai" } };
     envMock.ANTHROPIC_API_KEY = "sk-ant";
 
-    const r = await resolverModeloDoPonto("sentiment_classify", ORG, HAIKU, { naFaltaUsarOPadraoDaOrganizacao: true });
+    const r = await resolveTemplatePoint("sentiment_classify", ORG, HAIKU, { naFaltaUsarOPadraoDaOrganizacao: true });
 
     expect(r?.modelId).toBe(HAIKU);
     expect(r?.origem).toBe("padrao");
   });
 
-  it("org em openai COM par próprio executável: classifica com o par dela, não com o Claude", async () => {
-    estado.settings = { llm: { provider: "openai", default_model: MODELO_PADRAO_DA_OPENAI } };
+  it("org in openai WITH own executable pair: sorts with its pair, not with Claude", async () => {
+    state.settings = { llm: { provider: "openai", default_model: TEMPLATE_PATTERN_OF_OPENAI } };
     envMock.ANTHROPIC_API_KEY = "sk-ant";
     envMock.OPENAI_API_KEY = "sk-openai";
 
-    const r = await resolverModeloDoPonto("sentiment_classify", ORG, HAIKU, { naFaltaUsarOPadraoDaOrganizacao: true });
+    const r = await resolveTemplatePoint("sentiment_classify", ORG, HAIKU, { naFaltaUsarOPadraoDaOrganizacao: true });
 
-    expect(r?.modelId).toBe(`openai/${MODELO_PADRAO_DA_OPENAI}`);
+    expect(r?.modelId).toBe(`openai/${TEMPLATE_PATTERN_OF_OPENAI}`);
   });
 });

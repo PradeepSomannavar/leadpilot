@@ -10,7 +10,7 @@ import { TAMANHO_MAXIMO_DO_LOGO } from "@/lib/branding/logo";
 import { lerPng, montarPng, ruidoQuantizado } from "../helpers/png-sintetico";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA = path.join(process.cwd(), "evidence", "marca-logo");
+const EVIDENCE = path.join(process.cwd(), "evidence", "marca-logo");
 
 interface E2ECreds {
   password: string;
@@ -21,12 +21,12 @@ interface E2ECreds {
 }
 
 function loadCreds(): E2ECreds {
-  const precisaSemear = (): boolean => {
+  const needsSeed = (): boolean => {
     if (!fs.existsSync(CREDS_PATH)) return true;
     const c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as E2ECreds;
     return !c.users?.dono || !c.admin_totp?.secret || !c.dono_totp?.secret || !c.org_id;
   };
-  if (precisaSemear()) {
+  if (needsSeed()) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
   execFileSync("npx", ["tsx", "scripts/seed-e2e-system-update.ts"], { stdio: "inherit" });
@@ -44,68 +44,65 @@ function crc32(buf: Buffer): number {
   return ~c >>> 0;
 }
 
-function chunk(tipo: string, dados: Buffer): Buffer {
-  const tamanho = Buffer.alloc(4);
-  tamanho.writeUInt32BE(dados.length);
-  const corpo = Buffer.concat([Buffer.from(tipo, "latin1"), dados]);
+function chunk(type: string, dateLocal: Buffer): Buffer {
+  const size = Buffer.alloc(4);
+  size.writeUInt32BE(dateLocal.length);
+  const body = Buffer.concat([Buffer.from(type, "latin1"), dateLocal]);
   const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(corpo));
-  return Buffer.concat([tamanho, corpo, crc]);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([size, body, crc]);
 }
 
-/** Um PNG sólido de `lado`×`lado`, RGB, sem transparência. */
-function pngSolido(lado: number, cor: [number, number, number]): Buffer {
+function pngSolido(side: number, color: [number, number, number]): Buffer {
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(lado, 0);
-  ihdr.writeUInt32BE(lado, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 2; // color type: truecolor
-  const linhas: Buffer[] = [];
-  for (let y = 0; y < lado; y++) {
-    const linha = Buffer.alloc(1 + lado * 3);
-    for (let x = 0; x < lado; x++) {
-      linha[1 + x * 3] = cor[0];
-      linha[2 + x * 3] = cor[1];
-      linha[3 + x * 3] = cor[2];
+  ihdr.writeUInt32BE(side, 0);
+  ihdr.writeUInt32BE(side, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const rows: Buffer[] = [];
+  for (let y = 0; y < side; y++) {
+    const row = Buffer.alloc(1 + side * 3);
+    for (let x = 0; x < side; x++) {
+      row[1 + x * 3] = color[0];
+      row[2 + x * 3] = color[1];
+      row[3 + x * 3] = color[2];
     }
-    linhas.push(linha);
+    rows.push(row);
   }
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", ihdr),
-    chunk("IDAT", zlib.deflateSync(Buffer.concat(linhas))),
+    chunk("IDAT", zlib.deflateSync(Buffer.concat(rows))),
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }
 
-const PNG_DA_PLATAFORMA = pngSolido(48, [0x1d, 0x4e, 0xd8]);
-const PNG_DA_ORGANIZACAO = pngSolido(48, [0xd8, 0x4e, 0x1d]);
-/** Um SVG legítimo com script — o arquivo que o produto tem de recusar. */
+const PNG_OF_PLATFORM = pngSolido(48, [0x1d, 0x4e, 0xd8]);
+const PNG_OF_ORGANIZATION = pngSolido(48, [0xd8, 0x4e, 0x1d]);
 const SVG_DISFARCADO = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><script>fetch("/x")</script><rect width="48" height="48"/></svg>',
   "utf8",
 );
 
-const CAIXA_DO_DESIGNER = { x: 416, y: 369, largura: 704, altura: 286 };
-const FURO_DO_DESIGNER = { x: 100, y: 60, lado: 24 };
+const BOX_OF_DESIGNER = { x: 416, y: 369, largura: 704, altura: 286 };
+const FURO_OF_DESIGNER = { x: 100, y: 60, lado: 24 };
 
-function pngDoDesigner(): Buffer {
-  const [largura, altura] = [1536, 1024];
-  const rgba = ruidoQuantizado(largura, altura, 0x1671);
-  const c = CAIXA_DO_DESIGNER;
-  const f = FURO_DO_DESIGNER;
-  for (let y = 0; y < altura; y++) {
-    for (let x = 0; x < largura; x++) {
+function pngOfDesigner(): Buffer {
+  const [width, height] = [1536, 1024];
+  const rgba = ruidoQuantizado(width, height, 0x1671);
+  const c = BOX_OF_DESIGNER;
+  const f = FURO_OF_DESIGNER;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
       const [rx, ry] = [x - c.x, y - c.y];
-      const noLogo = rx >= 0 && rx < c.largura && ry >= 0 && ry < c.altura;
-      const noFuro = rx >= f.x && rx < f.x + f.lado && ry >= f.y && ry < f.y + f.lado;
-      rgba[(y * largura + x) * 4 + 3] = noLogo && !noFuro ? 255 : 0;
+      const inLogo = rx >= 0 && rx < c.largura && ry >= 0 && ry < c.altura;
+      const inFuro = rx >= f.x && rx < f.x + f.lado && ry >= f.y && ry < f.y + f.lado;
+      rgba[(y * width + x) * 4 + 3] = inLogo && !inFuro ? 255 : 0;
     }
   }
-  return Buffer.from(montarPng(largura, altura, rgba));
+  return Buffer.from(montarPng(width, height, rgba));
 }
 
-// ── Helpers de tela ─────────────────────────────────────────────────────────
 
 async function loginComTotp(page: Page, email: string, secret: string): Promise<void> {
   await page.goto("/login");
@@ -114,26 +111,26 @@ async function loginComTotp(page: Page, email: string, secret: string): Promise<
   await page.getByRole("button", { name: "Log in", exact: true }).click({ timeout: 15_000 });
   await page.waitForURL(/\/login\/mfa/);
 
-  const digito1 = page.locator('input[aria-label="Dígito 1"]');
-  const recusa = page.locator("form").getByRole("alert");
+  const digit1 = page.locator('input[aria-label="Dígito 1"]');
+  const refusal = page.locator("form").getByRole("alert");
 
-  for (let tentativa = 0; tentativa < 2; tentativa++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     if (msUntilNextTotpWindow() < 3_000) await page.waitForTimeout(msUntilNextTotpWindow() + 200);
-    await digito1.click({ timeout: 15_000 });
+    await digit1.click({ timeout: 15_000 });
     await page.keyboard.type(generateTotp(secret), { delay: 40 });
 
-    const desfecho = await Promise.race([
+    const outcome = await Promise.race([
       page.waitForURL(/\/app\//, { timeout: 60_000 }).then(
         () => "entrou" as const,
         () => "sem-desfecho" as const,
       ),
-      recusa.waitFor({ state: "visible", timeout: 60_000 }).then(
+      refusal.waitFor({ state: "visible", timeout: 60_000 }).then(
         () => "recusado" as const,
         () => "sem-desfecho" as const,
       ),
     ]);
-    if (desfecho === "entrou") return;
-    if (desfecho === "sem-desfecho") {
+    if (outcome === "entrou") return;
+    if (outcome === "sem-desfecho") {
       throw new Error(
         `o desafio de MFA de ${email} não terminou em 60s: a URL não virou /app/… ` +
           `e o formulário não recusou. url=${page.url()}`,
@@ -146,7 +143,7 @@ async function loginComTotp(page: Page, email: string, secret: string): Promise<
 
 type Escopo = "instalacao" | "organizacao";
 
-async function subir(page: Page, escopo: Escopo, arquivo: {
+async function subir(page: Page, escopo: Escopo, file: {
   nome: string;
   mime: string;
   bytes: Buffer;
@@ -156,43 +153,38 @@ async function subir(page: Page, escopo: Escopo, arquivo: {
     `o campo de logo da camada "${escopo}" não hidratou — pôr o arquivo agora não dispara nada`,
   ).toBeVisible({ timeout: 15_000 });
   await page.locator(`#logo-${escopo}`).setInputFiles({
-    name: arquivo.nome,
-    mimeType: arquivo.mime,
-    buffer: arquivo.bytes,
+    name: file.nome,
+    mimeType: file.mime,
+    buffer: file.bytes,
   });
 }
 
-async function removerLogoSeHouver(page: Page, tela: string, escopo: Escopo): Promise<void> {
-  await page.goto(tela);
-  const remover = page
+async function removesLogoIfThere(page: Page, screen: string, escopo: Escopo): Promise<void> {
+  await page.goto(screen);
+  const removes = page
     .locator(`[data-campo-de-logo='${escopo}']`)
     .getByRole("button", { name: /^remover$/i });
-  if ((await remover.count()) === 0) return;
-  await remover.click();
+  if ((await removes.count()) === 0) return;
+  await removes.click();
   await expect(page.getByText(/logo removido/i)).toBeVisible({ timeout: 15_000 });
 }
 
-/** O que um `<img>` do produto mostra, medido por ferramenta. */
-interface LogoNaTela {
+interface LogoInScreen {
   readonly src: string;
-  /** A altura pintada. Descritiva — quem prova download é `larguraNatural`. */
   readonly altura: number;
-  /** A largura do BITMAP decodificado: 0 = o navegador não tem imagem. */
   readonly larguraNatural: number;
 }
 
-async function medirImagem(img: Locator): Promise<LogoNaTela> {
+async function measureImage(img: Locator): Promise<LogoInScreen> {
   await expect(img).toBeVisible();
   await img.evaluate(
     (el) =>
-      new Promise<void>((resolve) => {
-        const imagem = el as HTMLImageElement;
-        if (imagem.complete) return resolve();
-        imagem.addEventListener("load", () => resolve(), { once: true });
-        imagem.addEventListener("error", () => resolve(), { once: true });
-        // Teto próprio: sem ele um download pendurado consumiria o timeout do
-        // teste inteiro, e a reprovação sairia como "timed out" sem dizer o quê.
-        setTimeout(() => resolve(), 10_000);
+      new Promise<void>((resolves) => {
+        const image = el as HTMLImageElement;
+        if (image.complete) return resolves();
+        image.addEventListener("load", () => resolves(), { once: true });
+        image.addEventListener("error", () => resolves(), { once: true });
+        setTimeout(() => resolves(), 10_000);
       }),
   );
   return img.evaluate((el) => ({
@@ -202,7 +194,7 @@ async function medirImagem(img: Locator): Promise<LogoNaTela> {
   }));
 }
 
-async function logoDaBarra(page: Page): Promise<LogoNaTela | null> {
+async function logoDaBarra(page: Page): Promise<LogoInScreen | null> {
   await expect(
     page,
     `saiu de /app — ${page.url()}. A barra não sumiu: a PÁGINA é outra ` +
@@ -221,199 +213,189 @@ async function logoDaBarra(page: Page): Promise<LogoNaTela | null> {
   } catch {
     return null;
   }
-  return medirImagem(img);
+  return measureImage(img);
 }
 
-/** O que prova que o logo BAIXOU, e não só que o `src` está escrito. */
-function baixou(logo: LogoNaTela, onde: string): void {
+function downloaded(logo: LogoInScreen, where: string): void {
   expect(
     logo.larguraNatural,
-    `${onde}: o <img> tem src mas o bitmap veio vazio — o navegador não baixou do bucket público`,
+    `${where}: o <img> tem src mas o bitmap veio vazio — o navegador não baixou do bucket público`,
   ).toBeGreaterThan(0);
 }
 
-async function aindaNaTelaDeMarca(page: Page, rota: RegExp, escopo: Escopo): Promise<void> {
+async function aindaNaTelaDeMarca(page: Page, route: RegExp, escopo: Escopo): Promise<void> {
   await expect(
     page,
-    `a página não é mais ${rota} — url=${page.url()}. O toast de sucesso não desmente ` +
+    `a página não é mais ${route} — url=${page.url()}. O toast de sucesso não desmente ` +
       `isto: ele mora no layout raiz e sobrevive à troca de rota.`,
-  ).toHaveURL(rota, { timeout: 15_000 });
+  ).toHaveURL(route, { timeout: 15_000 });
   await expect(
     page.locator(`[data-campo-de-logo='${escopo}']`),
-    `a rota é ${rota} mas o campo de logo da camada "${escopo}" não está montado`,
+    `a rota é ${route} mas o campo de logo da camada "${escopo}" não está montado`,
   ).toBeAttached({ timeout: 15_000 });
 }
 
-interface Camada {
-  /** A tela que edita ESTA camada. */
+interface Layer {
   readonly tela: string;
-  /** A rota daquela tela, para a âncora provar que a medição seguinte é ali. */
   readonly rota: RegExp;
-  /** O papel que alcança a tela: o `dono` é platform admin, o `admin` é do tenant. */
   readonly papel: "dono" | "admin";
   readonly arquivo: { nome: string; mime: string; bytes: Buffer };
 }
 
-const CAMADAS: Record<Escopo, Camada> = {
+const CAMADAS: Record<Escopo, Layer> = {
   instalacao: {
     tela: "/admin/marca",
     rota: /\/admin\/marca(\/|$)/,
     papel: "dono",
-    arquivo: { nome: "logo-da-plataforma.png", mime: "image/png", bytes: PNG_DA_PLATAFORMA },
+    arquivo: { nome: "logo-da-plataforma.png", mime: "image/png", bytes: PNG_OF_PLATFORM },
   },
   organizacao: {
     tela: "/app/settings/marca",
     rota: /\/app\/settings\/marca(\/|$)/,
     papel: "admin",
-    arquivo: { nome: "logo-da-empresa.png", mime: "image/png", bytes: PNG_DA_ORGANIZACAO },
+    arquivo: { nome: "logo-da-empresa.png", mime: "image/png", bytes: PNG_OF_ORGANIZATION },
   },
 };
 
-/** A credencial do papel que alcança a camada — e o erro diz QUAL credencial falta. */
-function credencialDaCamada(escopo: Escopo): { email: string; secret: string } {
-  const { papel } = CAMADAS[escopo];
-  const email = papel === "dono" ? creds.users.dono?.email : creds.users.admin?.email;
-  const secret = (papel === "dono" ? creds.dono_totp : creds.admin_totp)?.secret;
+function credentialOfLayer(escopo: Escopo): { email: string; secret: string } {
+  const { papel: role } = CAMADAS[escopo];
+  const email = role === "dono" ? creds.users.dono?.email : creds.users.admin?.email;
+  const secret = (role === "dono" ? creds.dono_totp : creds.admin_totp)?.secret;
   expect(
     email,
-    `sem \`${papel}\` em \`users\` do .e2e-creds.json — rode seed-e2e-credentials.ts`,
+    `sem \`${role}\` em \`users\` do .e2e-creds.json — rode seed-e2e-credentials.ts`,
   ).toBeTruthy();
   expect(
     secret,
-    `sem \`${papel}_totp\` no .e2e-creds.json — rode seed-e2e-credentials.ts`,
+    `sem \`${role}_totp\` no .e2e-creds.json — rode seed-e2e-credentials.ts`,
   ).toBeTruthy();
   return { email: email!, secret: secret! };
 }
 
-async function entrarNaCamada(page: Page, escopo: Escopo): Promise<void> {
-  const { email, secret } = credencialDaCamada(escopo);
+async function signInInLayer(page: Page, escopo: Escopo): Promise<void> {
+  const { email, secret } = credentialOfLayer(escopo);
   await loginComTotp(page, email, secret);
 }
 
 async function subirLogoDaCamada(page: Page, escopo: Escopo): Promise<void> {
-  const camada = CAMADAS[escopo];
-  await page.goto(camada.tela);
+  const layer = CAMADAS[escopo];
+  await page.goto(layer.tela);
   await expect(
     page.locator(`[data-campo-de-logo='${escopo}'][data-hidratado]`),
-    `o campo de logo da camada "${escopo}" não apareceu em ${camada.tela}`,
+    `o campo de logo da camada "${escopo}" não apareceu em ${layer.tela}`,
   ).toBeVisible({ timeout: 15_000 });
-  await subir(page, escopo, camada.arquivo);
+  await subir(page, escopo, layer.arquivo);
   await expect(page.getByText(/logo atualizado/i)).toBeVisible({ timeout: 15_000 });
-  // A âncora da issue #274 fecha a subida: o toast mora no layout raiz e sobrevive
-  // à troca de rota, então ele sozinho não prova em que tela a medição acontece.
-  await aindaNaTelaDeMarca(page, camada.rota, escopo);
+  await aindaNaTelaDeMarca(page, layer.rota, escopo);
 }
 
 async function barraMostraLogoDe(
   page: Page,
-  caminhoNoBucket: string,
-  onde: string,
-): Promise<LogoNaTela> {
+  pathInBucket: string,
+  where: string,
+): Promise<LogoInScreen> {
   await expect(
     page.locator("aside").first().locator("img").first(),
-    `${onde}: a barra lateral não passou a mostrar o logo da camada — esperava um src ` +
-      `com "brand-logos/${caminhoNoBucket}" e há outro (ou nenhum)`,
-  ).toHaveAttribute("src", new RegExp(`brand-logos/${caminhoNoBucket}`), { timeout: 15_000 });
+    `${where}: a barra lateral não passou a mostrar o logo da camada — esperava um src ` +
+      `com "brand-logos/${pathInBucket}" e há outro (ou nenhum)`,
+  ).toHaveAttribute("src", new RegExp(`brand-logos/${pathInBucket}`), { timeout: 15_000 });
   const logo = await logoDaBarra(page);
-  expect(logo, `${onde}: a barra tem o src certo no HTML mas nenhum <img> medível`).not.toBeNull();
-  baixou(logo!, onde);
+  expect(logo, `${where}: a barra tem o src certo no HTML mas nenhum <img> medível`).not.toBeNull();
+  downloaded(logo!, where);
   return logo!;
 }
 
-async function logoDoLogin(browser: Browser): Promise<LogoNaTela | null> {
-  // Contexto NOVO e sem sessão: é o estado de quem acabou de receber o endereço.
-  const contexto = await browser.newContext();
-  contexto.on("page", esperarARevelacaoNasCargas);
+async function logoOfLogin(browser: Browser): Promise<LogoInScreen | null> {
+  const context = await browser.newContext();
+  context.on("page", esperarARevelacaoNasCargas);
   try {
-    const pagina = await contexto.newPage();
-    await pagina.goto("/login");
-    const img = pagina.getByTestId("logo-da-fachada");
+    const pageLocal = await context.newPage();
+    await pageLocal.goto("/login");
+    const img = pageLocal.getByTestId("logo-da-fachada");
     try {
       await expect(img).toBeAttached({ timeout: 5_000 });
     } catch {
       return null;
     }
-    return await medirImagem(img);
+    return await measureImage(img);
   } finally {
-    await contexto.close();
+    await context.close();
   }
 }
 
-const PREFIXO_PUBLICO = "/storage/v1/object/public/brand-logos/";
+const PREFIX_PUBLIC = "/storage/v1/object/public/brand-logos/";
 
-function evidencia(nome: string): string {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  return path.join(EVIDENCIA, nome);
+function evidence(name: string): string {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  return path.join(EVIDENCE, name);
 }
 
-/** Mede só a apresentação; trocar src no navegador não grava arquivos no banco. */
-async function provarTamanhosNaFachada(browser: Browser): Promise<void> {
-  for (const tema of ["light", "dark"] as const) {
-    for (const larguraDaTela of [360, 1280]) {
-      const contexto = await browser.newContext({
-        viewport: { width: larguraDaTela, height: 900 },
-        colorScheme: tema,
+async function proveTamanhosInFachada(browser: Browser): Promise<void> {
+  for (const theme of ["light", "dark"] as const) {
+    for (const widthOfScreen of [360, 1280]) {
+      const context = await browser.newContext({
+        viewport: { width: widthOfScreen, height: 900 },
+        colorScheme: theme,
       });
-      contexto.on("page", esperarARevelacaoNasCargas);
+      context.on("page", esperarARevelacaoNasCargas);
       try {
-        await contexto.addInitScript(
-          (valor) => localStorage.setItem("deskcomm-theme", valor),
-          tema,
+        await context.addInitScript(
+          (value) => localStorage.setItem("deskcomm-theme", value),
+          theme,
         );
-        const pagina = await contexto.newPage();
-        await pagina.goto("/login");
-        const img = pagina.getByTestId("logo-da-fachada");
+        const pageLocal = await context.newPage();
+        await pageLocal.goto("/login");
+        const img = pageLocal.getByTestId("logo-da-fachada");
         await expect(img).toBeVisible();
-        for (const [largura, altura] of [
+        for (const [width, height] of [
           [368, 182],
           [256, 256],
           [640, 80],
           [64, 512],
           [32, 16],
         ]) {
-          const medida = await img.evaluate(
-            async (elemento, tamanho) => {
+          const measurement = await img.evaluate(
+            async (elementLocal, size) => {
               const canvas = document.createElement("canvas");
-              canvas.width = tamanho.largura;
-              canvas.height = tamanho.altura;
+              canvas.width = size.largura;
+              canvas.height = size.altura;
               const pincel = canvas.getContext("2d")!;
               pincel.fillStyle = "#276ba4";
               pincel.fillRect(0, 0, canvas.width, canvas.height);
-              const imagem = elemento as HTMLImageElement;
-              imagem.src = canvas.toDataURL("image/png");
-              await imagem.decode();
-              const caixa = imagem.getBoundingClientRect();
-              return { largura: caixa.width, altura: caixa.height };
+              const image = elementLocal as HTMLImageElement;
+              image.src = canvas.toDataURL("image/png");
+              await image.decode();
+              const box = image.getBoundingClientRect();
+              return { largura: box.width, altura: box.height };
             },
-            { largura: largura!, altura: altura! },
+            { largura: width!, altura: height! },
           );
-          const escala = Math.min(1, 192 / largura!, 80 / altura!);
+          const scale = Math.min(1, 192 / width!, 80 / height!);
           expect(
-            medida.largura,
-            `${tema}/${larguraDaTela}: largura de ${largura}×${altura}`,
-          ).toBeCloseTo(largura! * escala, 1);
+            measurement.largura,
+            `${theme}/${widthOfScreen}: largura de ${width}×${height}`,
+          ).toBeCloseTo(width! * scale, 1);
           expect(
-            medida.altura,
-            `${tema}/${larguraDaTela}: altura de ${largura}×${altura}`,
-          ).toBeCloseTo(altura! * escala, 1);
+            measurement.altura,
+            `${theme}/${widthOfScreen}: altura de ${width}×${height}`,
+          ).toBeCloseTo(height! * scale, 1);
           expect(
-            await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+            await pageLocal.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
           ).toBe(true);
         }
-        await pagina.screenshot({ path: evidencia(`tamanho-logo-${tema}-${larguraDaTela}.png`) });
+        await pageLocal.screenshot({ path: evidence(`tamanho-logo-${theme}-${widthOfScreen}.png`) });
       } finally {
-        await contexto.close();
+        await context.close();
       }
     }
   }
 }
 
-// ── A spec ──────────────────────────────────────────────────────────────────
 
-test.describe("o logo subido pela tela chega à tela", () => {
+test.describe("the logo moved up the screen reaches the screen", () => {
   test.setTimeout(180_000);
 
-  test("o CSS personalizado salvo na tela aparece no login e pode ser removido", async ({
+  test("custom CSS saved on screen appears at login and can be removed", async ({
     page,
     browser,
   }) => {
@@ -428,25 +410,25 @@ test.describe("o logo subido pela tela chega à tela", () => {
     await page.getByRole("button", { name: "Save CSS", exact: true }).click();
     await expect(page.getByText("Custom CSS saved.")).toBeVisible({ timeout: 15_000 });
 
-    const visitante = await browser.newContext();
-    visitante.on("page", esperarARevelacaoNasCargas);
+    const visitor = await browser.newContext();
+    visitor.on("page", esperarARevelacaoNasCargas);
     try {
-      const paginaLogin = await visitante.newPage();
-      await paginaLogin.goto("/login");
+      const pageLogin = await visitor.newPage();
+      await pageLogin.goto("/login");
       await expect
         .poll(() =>
-          paginaLogin.locator("#marca-css-personalizado").evaluate((element) => element.textContent ?? ""),
+          pageLogin.locator("#marca-css-personalizado").evaluate((element) => element.textContent ?? ""),
         )
         .toContain(":root:root .text-muted-foreground");
       await expect
         .poll(() =>
-          paginaLogin.locator(".text-muted-foreground").first().evaluate((element) =>
+          pageLogin.locator(".text-muted-foreground").first().evaluate((element) =>
             getComputedStyle(element).color,
           ),
         )
         .toBe("rgb(1, 2, 3)");
     } finally {
-      await visitante.close();
+      await visitor.close();
       await page.goto("/admin/marca");
       await page.locator("#custom_css").fill("");
       await page.getByRole("button", { name: "Save CSS", exact: true }).click();
@@ -454,47 +436,45 @@ test.describe("o logo subido pela tela chega à tela", () => {
     }
   });
 
-  test("o nome trocado em /admin/marca chega ao login e à aba de quem não entrou", async ({
+  test("the name changed in /admin/marca reaches the login and the tab for those who did not enter", async ({
     page,
     browser,
   }) => {
     const secret = creds.dono_totp?.secret;
     expect(secret, "sem `dono_totp` no .e2e-creds.json — rode seed-e2e-credentials.ts").toBeTruthy();
-    const nome = `Marca E2E ${Date.now().toString(36)}`;
+    const name = `Marca E2E ${Date.now().toString(36)}`;
     const hidratado = page.locator("[data-campo-de-logo='instalacao'][data-hidratado]");
 
     await loginComTotp(page, creds.users.dono!.email, secret!);
     await page.goto("/admin/marca");
     await expect(hidratado, "o formulário de marca não hidratou").toBeVisible({ timeout: 15_000 });
-    const anterior = await page.locator("#app_name").inputValue();
+    const previous = await page.locator("#app_name").inputValue();
 
     try {
-      await page.locator("#app_name").fill(nome);
+      await page.locator("#app_name").fill(name);
       await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(page.getByText("Brand saved.")).toBeVisible({ timeout: 15_000 });
 
-      const visitante = await browser.newContext();
-      visitante.on("page", esperarARevelacaoNasCargas);
+      const visitor = await browser.newContext();
+      visitor.on("page", esperarARevelacaoNasCargas);
       try {
-        const login = await visitante.newPage();
+        const login = await visitor.newPage();
         await login.goto("/login");
-        await expect(login).toHaveTitle(`Entrar · ${nome}`);
-        await expect(login.getByText(nome, { exact: true }).first()).toBeVisible();
+        await expect(login).toHaveTitle(`Entrar · ${name}`);
+        await expect(login.getByText(name, { exact: true }).first()).toBeVisible();
       } finally {
-        await visitante.close();
+        await visitor.close();
       }
     } finally {
-      // O nome volta pela TELA, nunca por SQL: quem invalida o memo da marca é
-      // o código do produto (`invalidarMarcaDaInstalacao`).
       await page.goto("/admin/marca");
       await expect(hidratado).toBeVisible({ timeout: 15_000 });
-      await page.locator("#app_name").fill(anterior);
+      await page.locator("#app_name").fill(previous);
       await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(page.getByText("Brand saved.")).toBeVisible({ timeout: 15_000 });
     }
   });
 
-  test("(1) o dono do servidor sobe o logo e ele aparece na barra lateral", async ({ page }) => {
+  test("(1) the server owner uploads the logo and it appears in the sidebar", async ({ page }) => {
     const secret = creds.dono_totp?.secret;
     expect(secret, "sem `dono_totp` no .e2e-creds.json — rode seed-e2e-credentials.ts").toBeTruthy();
     await loginComTotp(page, creds.users.dono!.email, secret!);
@@ -504,7 +484,7 @@ test.describe("o logo subido pela tela chega à tela", () => {
     await subir(page, "instalacao", {
       nome: "logo-da-plataforma.png",
       mime: "image/png",
-      bytes: PNG_DA_PLATAFORMA,
+      bytes: PNG_OF_PLATFORM,
     });
     await expect(page.getByText(/logo atualizado/i)).toBeVisible({ timeout: 15_000 });
 
@@ -515,235 +495,227 @@ test.describe("o logo subido pela tela chega à tela", () => {
     await expect(page.locator("[data-previa-do-logo='escuro'] img")).toBeVisible({
       timeout: 15_000,
     });
-    await page.screenshot({ path: evidencia("1-admin-marca-previa.png"), fullPage: true });
+    await page.screenshot({ path: evidence("1-admin-marca-previa.png"), fullPage: true });
 
     await page.goto("/app/inbox");
-    const barra = await logoDaBarra(page);
-    expect(barra, "nenhuma <img> na barra lateral depois do upload").not.toBeNull();
-    expect(barra!.src).toContain(`${PREFIXO_PUBLICO}platform/`);
-    baixou(barra!, "barra lateral do dono");
-    await page.screenshot({ path: evidencia("2-sidebar-do-dono.png") });
+    const bar = await logoDaBarra(page);
+    expect(bar, "nenhuma <img> na barra lateral depois do upload").not.toBeNull();
+    expect(bar!.src).toContain(`${PREFIX_PUBLIC}platform/`);
+    downloaded(bar!, "barra lateral do dono");
+    await page.screenshot({ path: evidence("2-sidebar-do-dono.png") });
 
-    // ── A NOTA DO TETO DE TROCAS (issue #306) ────────────────────────────────
-    // Este caso NÃO limpa o que subiu, e nenhum outro limpa: a limpeza é a do
-    // `afterAll` no fim do arquivo.
+
+
+
     //
-    // O motivo é MEDIDO, não estilo: o produto cobra 10 trocas de logo por usuário
-    // a cada 5 min (`app/api/v1/marca/logo/route.ts` — o teto do POST e o do
-    // DELETE são o mesmo, então REMOVER conta tanto quanto subir). Com subida +
-    // limpeza por caso, a conta do `dono` (casos 1, 2, 3, 5 e 6) fechava a PRIMEIRA
-    // tentativa em DEZ operações — o teto inteiro. A retentativa do caso (6) é a
-    // 11ª, e é ela que voltou 429 ("Muitas trocas de logo seguidas"): o toast de
-    // erro tomou o lugar do de sucesso, e o caso morreu esperando 15s por um toast
-    // que o produto tinha razão em não dar. MEDIDO no trace do run 35095930532,
-    // caso (6): `POST /api/v1/marca/logo → 429`.
+
+
+
+
+
+
+
+
+
     //
-    // Sem a limpeza por caso as contas ficam em 7 (`dono`) e 5 (`admin`) — 8 e 6 no
-    // pior caso, com o `afterAll` ainda tendo o que limpar. Isso deixa margem para
-    // uma retentativa, e o teto CONTINUA valendo: quem somar operações aqui precisa
-    // caber nele.
+
+
+
+
     //
-    // Nada depende da sobra: cada caso monta a própria precondição, e o `afterAll`
-    // limpa as duas camadas para as specs seguintes do mesmo banco.
+
+
   });
 
-  test("(2) quem NÃO entrou vê o logo do dono na tela de acesso — a P0", async ({
+  test("(2) whoever did NOT enter sees the owner's logo on the access screen — P0", async ({
     page,
     browser,
   }) => {
-    await entrarNaCamada(page, "instalacao");
+    await signInInLayer(page, "instalacao");
     await subirLogoDaCamada(page, "instalacao");
 
-    await provarTamanhosNaFachada(browser);
+    await proveTamanhosInFachada(browser);
 
-    const fachada = await logoDoLogin(browser);
+    const fachada = await logoOfLogin(browser);
     expect(fachada, "a tela de acesso não renderizou logo nenhum").not.toBeNull();
-    expect(fachada!.src).toContain(`${PREFIXO_PUBLICO}platform/`);
-    // A P0 é ver o logo, não ter o endereço dele escrito: é aqui que um bucket
-    // privado apareceria, e é a única tela onde ninguém está logado para ver.
-    baixou(fachada!, "tela de acesso");
+    expect(fachada!.src).toContain(`${PREFIX_PUBLIC}platform/`);
+    downloaded(fachada!, "tela de acesso");
 
-    const contexto = await browser.newContext();
-    contexto.on("page", esperarARevelacaoNasCargas);
-    const pagina = await contexto.newPage();
-    await pagina.goto("/login");
-    await pagina.screenshot({ path: evidencia("3-login-deslogado.png"), fullPage: true });
-    await contexto.close();
+    const context = await browser.newContext();
+    context.on("page", esperarARevelacaoNasCargas);
+    const pageLocal = await context.newPage();
+    await pageLocal.goto("/login");
+    await pageLocal.screenshot({ path: evidence("3-login-deslogado.png"), fullPage: true });
+    await context.close();
 
-    // Sem `limparCamada` aqui: o teto de trocas por usuário do produto — ver a
-    // NOTA DO TETO no caso (1).
+
+
   });
 
-  test("(3) o logo da EMPRESA troca a barra dela e NÃO vaza para a tela de acesso", async ({
+  test("(3) the COMPANY logo changes its bar and DOES NOT leak onto the access screen", async ({
     page,
     browser,
   }) => {
-    const ctxInstalacao = await browser.newContext();
-    ctxInstalacao.on("page", esperarARevelacaoNasCargas);
-    const paginaInstalacao = await ctxInstalacao.newPage();
+    const ctxInstallation = await browser.newContext();
+    ctxInstallation.on("page", esperarARevelacaoNasCargas);
+    const pageInstallation = await ctxInstallation.newPage();
     try {
-      await entrarNaCamada(paginaInstalacao, "instalacao");
-      await subirLogoDaCamada(paginaInstalacao, "instalacao");
+      await signInInLayer(pageInstallation, "instalacao");
+      await subirLogoDaCamada(pageInstallation, "instalacao");
 
-      await entrarNaCamada(page, "organizacao");
+      await signInInLayer(page, "organizacao");
       await subirLogoDaCamada(page, "organizacao");
 
       await page.goto("/app/inbox");
-      const barra = await barraMostraLogoDe(page, `${creds.org_id}/`, "barra lateral da empresa");
-      expect(barra.src, "a barra lateral mostrou outro logo, não o da empresa").toContain(
-        `${PREFIXO_PUBLICO}${creds.org_id}/`,
+      const bar = await barraMostraLogoDe(page, `${creds.org_id}/`, "barra lateral da empresa");
+      expect(bar.src, "a barra lateral mostrou outro logo, não o da empresa").toContain(
+        `${PREFIX_PUBLIC}${creds.org_id}/`,
       );
-      await page.screenshot({ path: evidencia("4-sidebar-da-empresa.png") });
+      await page.screenshot({ path: evidence("4-sidebar-da-empresa.png") });
 
-      const noLogin = await logoDoLogin(browser);
-      expect(noLogin, "a tela de acesso ficou sem logo depois do upload da empresa").not.toBeNull();
-      expect(noLogin!.src).toContain(`${PREFIXO_PUBLICO}platform/`);
-      expect(noLogin!.src).not.toContain(`${PREFIXO_PUBLICO}${creds.org_id}/`);
+      const inLogin = await logoOfLogin(browser);
+      expect(inLogin, "a tela de acesso ficou sem logo depois do upload da empresa").not.toBeNull();
+      expect(inLogin!.src).toContain(`${PREFIX_PUBLIC}platform/`);
+      expect(inLogin!.src).not.toContain(`${PREFIX_PUBLIC}${creds.org_id}/`);
 
-      // Sem `limparCamada` aqui: o teto de trocas por usuário do produto — ver a
-      // NOTA DO TETO no caso (1).
+
+
     } finally {
-      await ctxInstalacao.close();
+      await ctxInstallation.close();
     }
   });
 
-  test("(4) SVG renomeado para .png é recusado pelos BYTES, com a razão dita", async ({ page }) => {
-    await entrarNaCamada(page, "organizacao");
+  test("(4) SVG renamed to .png is rejected by BYTES, with reason stated", async ({ page }) => {
+    await signInInLayer(page, "organizacao");
     await subirLogoDaCamada(page, "organizacao");
 
     await page.goto("/app/inbox");
-    const antes = await barraMostraLogoDe(page, `${creds.org_id}/`, "precondição do caso (4)");
-    expect(antes.src, "a barra lateral mostrou outro logo, não o da empresa").toContain(
-      `${PREFIXO_PUBLICO}${creds.org_id}/`,
+    const before = await barraMostraLogoDe(page, `${creds.org_id}/`, "precondição do caso (4)");
+    expect(before.src, "a barra lateral mostrou outro logo, não o da empresa").toContain(
+      `${PREFIX_PUBLIC}${creds.org_id}/`,
     );
 
     await page.goto("/app/settings/marca");
     await subir(page, "organizacao", {
-      // Nome E `Content-Type` mentem — os dois campos que o atacante escolhe.
       nome: "logo.png",
       mime: "image/png",
       bytes: SVG_DISFARCADO,
     });
-    const recusa = page
+    const refusal = page
       .locator("[data-sonner-toast]")
       .filter({ hasText: /SVG não é aceito como logo/i });
-    await expect(recusa).toBeVisible({ timeout: 15_000 });
-    await page.screenshot({ path: evidencia("5-svg-recusado.png"), fullPage: true });
+    await expect(refusal).toBeVisible({ timeout: 15_000 });
+    await page.screenshot({ path: evidence("5-svg-recusado.png"), fullPage: true });
 
     await page.goto("/app/inbox");
-    const depois = await logoDaBarra(page);
+    const after = await logoDaBarra(page);
     expect(
-      depois,
+      after,
       `a barra ficou sem logo depois de uma recusa (a recusa não escreve nada — ` +
         `se isto reprovar, o logo sumiu por outro caminho)`,
     ).not.toBeNull();
-    expect(depois!.src, "a recusa trocou o logo por outro").toBe(antes.src);
+    expect(after!.src, "a recusa trocou o logo por outro").toBe(before.src);
 
-    // Sem `limparCamada` aqui: o teto de trocas por usuário do produto — ver a
-    // NOTA DO TETO no caso (1).
+
+
   });
 
-  test("(5) remover devolve o logo da camada de baixo", async ({ page, browser }) => {
-    const ctxInstalacao = await browser.newContext();
-    ctxInstalacao.on("page", esperarARevelacaoNasCargas);
-    const paginaInstalacao = await ctxInstalacao.newPage();
+  test("(5) remove returns the logo on the bottom layer", async ({ page, browser }) => {
+    const ctxInstallation = await browser.newContext();
+    ctxInstallation.on("page", esperarARevelacaoNasCargas);
+    const pageInstallation = await ctxInstallation.newPage();
     try {
-      await entrarNaCamada(paginaInstalacao, "instalacao");
-      await subirLogoDaCamada(paginaInstalacao, "instalacao");
+      await signInInLayer(pageInstallation, "instalacao");
+      await subirLogoDaCamada(pageInstallation, "instalacao");
 
-      await entrarNaCamada(page, "organizacao");
+      await signInInLayer(page, "organizacao");
       await subirLogoDaCamada(page, "organizacao");
 
       await page.goto("/app/inbox");
       await barraMostraLogoDe(page, `${creds.org_id}/`, "precondição do caso (5)");
 
       await page.goto("/app/settings/marca");
-      const remover = page.locator("[data-campo-de-logo='organizacao']").getByRole("button", {
+      const removes = page.locator("[data-campo-de-logo='organizacao']").getByRole("button", {
         name: /^remover$/i,
       });
       await expect(
-        remover,
+        removes,
         "precondição: a empresa precisa entrar neste caso COM logo próprio — " +
           "quem o subiu foi este caso, três passos acima",
       ).toBeVisible();
-      await remover.click();
+      await removes.click();
       await expect(page.getByText(/logo removido/i)).toBeVisible({ timeout: 15_000 });
 
       await page.goto("/app/inbox");
-      const barra = await barraMostraLogoDe(
+      const bar = await barraMostraLogoDe(
         page,
         "platform/",
         "barra lateral depois de remover o logo da empresa",
       );
-      expect(barra.src, "a barra lateral não voltou para o logo da instalação").toContain(
-        `${PREFIXO_PUBLICO}platform/`,
+      expect(bar.src, "a barra lateral não voltou para o logo da instalação").toContain(
+        `${PREFIX_PUBLIC}platform/`,
       );
-      await page.screenshot({ path: evidencia("6-volta-ao-da-instalacao.png") });
+      await page.screenshot({ path: evidence("6-volta-ao-da-instalacao.png") });
 
-      // Sem `limparCamada` aqui: o teto de trocas por usuário do produto — ver a
-      // NOTA DO TETO no caso (1). (A camada de CIMA este caso removeu como AÇÃO
-      // dele, não como limpeza — é o que ele mede.)
+
+
+
     } finally {
-      await ctxInstalacao.close();
+      await ctxInstallation.close();
     }
   });
 
-  test("(6) o dono remove o logo da instalação e a fachada volta ao que era", async ({
+  test("(6) the owner removes the facility's logo and the facade returns to what it was", async ({
     page,
     browser,
   }) => {
-    await entrarNaCamada(page, "instalacao");
-    await removerLogoSeHouver(page, "/admin/marca", "instalacao");
-    const fachadaAntes = await logoDoLogin(browser);
+    await signInInLayer(page, "instalacao");
+    await removesLogoIfThere(page, "/admin/marca", "instalacao");
+    const fachadaBefore = await logoOfLogin(browser);
     await subirLogoDaCamada(page, "instalacao");
 
-    const comLogo = await logoDoLogin(browser);
-    expect(comLogo, "a fachada não mostrou o logo depois de o dono subi-lo").not.toBeNull();
-    expect(comLogo!.src).toContain(`${PREFIXO_PUBLICO}platform/`);
-    baixou(comLogo!, "tela de acesso depois de o dono subir o logo");
+    const withLogo = await logoOfLogin(browser);
+    expect(withLogo, "a fachada não mostrou o logo depois de o dono subi-lo").not.toBeNull();
+    expect(withLogo!.src).toContain(`${PREFIX_PUBLIC}platform/`);
+    downloaded(withLogo!, "tela de acesso depois de o dono subir o logo");
 
-    // A remoção é a AÇÃO deste caso, não a restauração — quem garante a
-    // restauração num estouro no meio é o `afterAll` abaixo.
     await page.goto("/admin/marca");
-    const remover = page.locator("[data-campo-de-logo='instalacao']").getByRole("button", {
+    const removes = page.locator("[data-campo-de-logo='instalacao']").getByRole("button", {
       name: /^remover$/i,
     });
     await expect(
-      remover,
+      removes,
       "precondição: a instalação precisa entrar neste caso COM logo próprio — " +
         "quem o subiu foi este caso, dois passos acima",
     ).toBeVisible();
-    await remover.click();
+    await removes.click();
     await expect(page.getByText(/logo removido/i)).toBeVisible({ timeout: 15_000 });
 
-    const noLogin = await logoDoLogin(browser);
-    if (fachadaAntes === null) {
-      // `null` (nenhuma imagem): o que NÃO pode sobrar é o arquivo desta spec.
+    const inLogin = await logoOfLogin(browser);
+    if (fachadaBefore === null) {
       expect(
-        noLogin === null || !noLogin.src.includes(PREFIXO_PUBLICO),
+        inLogin === null || !inLogin.src.includes(PREFIX_PUBLIC),
         "a fachada ficou com o logo do bucket depois de o dono removê-lo",
       ).toBe(true);
     } else {
-      // Havia algo antes (o `APP_LOGO_URL` do `.env`, se houver): a fachada tem de
-      // voltar EXATAMENTE àquele endereço.
       expect(
-        noLogin?.src,
-        `a fachada não voltou ao estado de partida — antes era ${fachadaAntes.src}`,
-      ).toBe(fachadaAntes.src);
+        inLogin?.src,
+        `a fachada não voltou ao estado de partida — antes era ${fachadaBefore.src}`,
+      ).toBe(fachadaBefore.src);
     }
   });
 
-  test("(7) logo acima do teto é recortado e reduzido no navegador, e o que chega cabe", async ({
+  test("(7) just above the ceiling is cut and reduced in the browser, and what arrives fits", async ({
     page,
   }) => {
-    const original = pngDoDesigner();
+    const original = pngOfDesigner();
     expect(original.length, "a precondição: o arquivo passa do teto ANTES do ajuste").toBeGreaterThan(
       TAMANHO_MAXIMO_DO_LOGO,
     );
 
-    await entrarNaCamada(page, "organizacao");
+    await signInInLayer(page, "organizacao");
     await page.goto(CAMADAS.organizacao.tela);
-    const resposta = page.waitForResponse(
+    const response = page.waitForResponse(
       (r) => r.url().includes("/api/v1/marca/logo") && r.request().method() === "POST",
       { timeout: 30_000 },
     );
@@ -752,14 +724,14 @@ test.describe("o logo subido pela tela chega à tela", () => {
       mime: "image/png",
       bytes: original,
     });
-    const post = await resposta;
+    const post = await response;
     expect(post.status(), "o servidor recusou o que o navegador ajustou").toBe(200);
     await expect(page.getByText(/logo atualizado/i)).toBeVisible({ timeout: 15_000 });
 
-    const { data } = (await post.json()) as { data: { logo_url: string } };
-    const gravado = await page.request.get(data.logo_url);
-    expect(gravado.ok(), `o arquivo gravado não baixou: ${data.logo_url}`).toBe(true);
-    const bytes = await gravado.body();
+    const { data: date } = (await post.json()) as { data: { logo_url: string } };
+    const recorded = await page.request.get(date.logo_url);
+    expect(recorded.ok(), `o arquivo gravado não baixou: ${date.logo_url}`).toBe(true);
+    const bytes = await recorded.body();
     expect(bytes.length, "o que chegou ao bucket passa do teto").toBeLessThanOrEqual(
       TAMANHO_MAXIMO_DO_LOGO,
     );
@@ -767,59 +739,58 @@ test.describe("o logo subido pela tela chega à tela", () => {
     const png = lerPng(bytes);
     expect([704, 640, 512], `largura gravada ${png.largura}`).toContain(png.largura);
     expect(
-      Math.abs(png.largura / png.altura - CAIXA_DO_DESIGNER.largura / CAIXA_DO_DESIGNER.altura),
+      Math.abs(png.largura / png.altura - BOX_OF_DESIGNER.largura / BOX_OF_DESIGNER.altura),
       `${png.largura}×${png.altura} não tem a proporção da caixa útil — o recorte não aconteceu`,
     ).toBeLessThan(0.02);
 
-    // PNG continua PNG COM transparência: o furo dentro do logo não virou fundo.
-    const escala = png.largura / CAIXA_DO_DESIGNER.largura;
-    const cx = Math.round((FURO_DO_DESIGNER.x + FURO_DO_DESIGNER.lado / 2) * escala);
-    const cy = Math.round((FURO_DO_DESIGNER.y + FURO_DO_DESIGNER.lado / 2) * escala);
+    const scale = png.largura / BOX_OF_DESIGNER.largura;
+    const cx = Math.round((FURO_OF_DESIGNER.x + FURO_OF_DESIGNER.lado / 2) * scale);
+    const cy = Math.round((FURO_OF_DESIGNER.y + FURO_OF_DESIGNER.lado / 2) * scale);
     expect(png.rgba[(cy * png.largura + cx) * 4 + 3], "o furo do logo perdeu a transparência").toBe(0);
 
-    // Sem `limparCamada` aqui: o teto de trocas por usuário do produto — ver a
-    // NOTA DO TETO no caso (1).
+
+
   });
 
-  test("o ícone enviado pela tela identifica também o aplicativo instalado", async ({ page }) => {
-    await entrarNaCamada(page, "instalacao");
+  test("the icon sent by the screen also identifies the installed application", async ({ page }) => {
+    await signInInLayer(page, "instalacao");
     await page.goto("/admin/marca");
     await expect(page.locator("[data-campo-de-logo='instalacao'][data-hidratado]")).toBeVisible({
       timeout: 15_000,
     });
-    const campo = page.locator("[data-campo-do-icone-da-aba]");
+    const field = page.locator("[data-campo-do-icone-da-aba]");
     await expect(
-      campo.getByText("App and browser icon", { exact: true }),
+      field.getByText("App and browser icon", { exact: true }),
     ).toBeVisible();
     try {
-      await campo
+      await field
         .locator("input[type=file]")
         .setInputFiles({
           name: "icone-do-app.png",
           mimeType: "image/png",
-          buffer: PNG_DA_PLATAFORMA,
+          buffer: PNG_OF_PLATFORM,
         });
       await expect(page.getByText("Tab icon updated.", { exact: true })).toBeVisible({
         timeout: 15_000,
       });
-      await expect(campo.locator("[data-previa-do-icone='arquivo'] img")).toBeVisible();
+      await expect(field.locator("[data-previa-do-icone='arquivo'] img")).toBeVisible();
       const manifest = await (await page.request.get("/manifest.webmanifest")).json();
-      for (const [indice, lado] of [192, 512].entries()) {
-        expect(manifest.icons[indice].src).toContain("?v=platform%2F");
-        const resposta = await page.request.get(manifest.icons[indice].src);
-        expect(resposta.status()).toBe(200);
-        const png = await resposta.body();
-        expect(png.readUInt32BE(16)).toBe(lado);
-        expect(png.readUInt32BE(20)).toBe(lado);
-        const imagem = lerPng(png);
-        const centro = 4 * (Math.floor(lado / 2) * lado + Math.floor(lado / 2));
-        expect([...imagem.rgba.subarray(centro, centro + 3)]).toEqual([0x1d, 0x4e, 0xd8]);
+      for (const [index, side] of [192, 512].entries()) {
+        expect(manifest.icons[index].src).toContain("?v=platform%2F");
+        const response = await page.request.get(manifest.icons[index].src);
+        expect(response.status()).toBe(200);
+        const png = await response.body();
+        expect(png.readUInt32BE(16)).toBe(side);
+        expect(png.readUInt32BE(20)).toBe(side);
+        const image = lerPng(png);
+        const centro = 4 * (Math.floor(side / 2) * side + Math.floor(side / 2));
+        expect([...image.rgba.subarray(centro, centro + 3)]).toEqual([0x1d, 0x4e, 0xd8]);
       }
-      await page.screenshot({ path: path.join(EVIDENCIA, "icone-app-pela-tela.png") });
+      await page.screenshot({ path: path.join(EVIDENCE, "icone-app-pela-tela.png") });
     } finally {
-      const remover = campo.getByRole("button", { name: "Remove icon", exact: true });
-      if (await remover.count()) {
-        await remover.click();
+      const removes = field.getByRole("button", { name: "Remove icon", exact: true });
+      if (await removes.count()) {
+        await removes.click();
         await expect(page.getByText("Tab icon removed.", { exact: true })).toBeVisible({
           timeout: 15_000,
         });
@@ -831,22 +802,22 @@ test.describe("o logo subido pela tela chega à tela", () => {
 
   test.afterAll(async ({ browser }) => {
     test.setTimeout(120_000);
-    const contexto = await browser.newContext();
-    contexto.on("page", esperarARevelacaoNasCargas);
+    const context = await browser.newContext();
+    context.on("page", esperarARevelacaoNasCargas);
     try {
-      const pagina = await contexto.newPage();
-      await loginComTotp(pagina, creds.users.dono!.email, creds.dono_totp!.secret);
-      await pagina.goto("/admin/marca");
-      const cssPersonalizado = pagina.locator("#custom_css");
-      if ((await cssPersonalizado.inputValue()) !== "") {
-        await cssPersonalizado.fill("");
-        await pagina.getByRole("button", { name: "Save CSS", exact: true }).click();
-        await expect(pagina.getByText("Custom CSS saved.")).toBeVisible({ timeout: 15_000 });
+      const pageLocal = await context.newPage();
+      await loginComTotp(pageLocal, creds.users.dono!.email, creds.dono_totp!.secret);
+      await pageLocal.goto("/admin/marca");
+      const cssCustom = pageLocal.locator("#custom_css");
+      if ((await cssCustom.inputValue()) !== "") {
+        await cssCustom.fill("");
+        await pageLocal.getByRole("button", { name: "Save CSS", exact: true }).click();
+        await expect(pageLocal.getByText("Custom CSS saved.")).toBeVisible({ timeout: 15_000 });
       }
-      await removerLogoSeHouver(pagina, "/app/settings/marca", "organizacao");
-      await removerLogoSeHouver(pagina, "/admin/marca", "instalacao");
+      await removesLogoIfThere(pageLocal, "/app/settings/marca", "organizacao");
+      await removesLogoIfThere(pageLocal, "/admin/marca", "instalacao");
     } finally {
-      await contexto.close();
+      await context.close();
     }
   });
 });

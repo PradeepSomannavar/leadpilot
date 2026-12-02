@@ -3,53 +3,53 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const CAMINHO_SPEC = path.join(RAIZ, "tests/e2e/marca-logo.spec.ts");
+const ROOT = process.cwd();
+const PATH_SPEC = path.join(ROOT, "tests/e2e/marca-logo.spec.ts");
 
-const SPEC = readFileSync(CAMINHO_SPEC, "utf8");
+const SPEC = readFileSync(PATH_SPEC, "utf8");
 
-interface Caso {
+interface Case {
   readonly n: number;
   readonly titulo: string;
   readonly corpo: string;
 }
 
-function casos(fonte: string): Caso[] {
-  const aberturas = [...fonte.matchAll(/^ {2}test[.(]/gm)].map((m) => m.index!);
-  const encontrados: Caso[] = [];
-  for (let i = 0; i < aberturas.length; i++) {
-    const inicio = aberturas[i]!;
-    const fim = aberturas[i + 1] ?? fonte.length;
-    const bloco = fonte.slice(inicio, fim);
-    const cabecalho = /^ {2}test\("\((\d)\)/.exec(bloco);
-    if (!cabecalho) continue;
-    encontrados.push({
-      n: Number(cabecalho[1]),
-      titulo: bloco.split("\n")[0]!.trim(),
-      corpo: bloco,
+function cases(source: string): Case[] {
+  const openings = [...source.matchAll(/^ {2}test[.(]/gm)].map((m) => m.index!);
+  const found: Case[] = [];
+  for (let i = 0; i < openings.length; i++) {
+    const start = openings[i]!;
+    const end = openings[i + 1] ?? source.length;
+    const block = source.slice(start, end);
+    const header = /^ {2}test\("\((\d)\)/.exec(block);
+    if (!header) continue;
+    found.push({
+      n: Number(header[1]),
+      titulo: block.split("\n")[0]!.trim(),
+      corpo: block,
     });
   }
-  return encontrados;
+  return found;
 }
 
-/** A subida de uma camada, inline ou pelo helper da precondição. */
+
 const SUBIDA = /subirLogoDaCamada\(|await subir\(/;
-/** A leitura do logo da barra lateral. */
-const MEDICAO_DA_BARRA = /barraMostraLogoDe\(|logoDaBarra\(/;
 
-describe("marca-logo.spec.ts: cada caso monta a própria precondição", () => {
-  const blocos = casos(SPEC);
+const MEASUREMENT_BAR = /barraMostraLogoDe\(|logoDaBarra\(/;
 
-  it("a leitura da fonte acha os sete casos, e na ordem", () => {
+describe("brand-logo.spec.ts: each case sets its own precondition", () => {
+  const blocks = cases(SPEC);
+
+  it("reading the source finds the seven cases, and in order", () => {
     expect(
-      blocos.map((c) => c.n),
+      blocks.map((c) => c.n),
       "a régua deste arquivo é a FONTE da spec: se ela mudou de forma a ponto de os " +
         "casos não serem mais reconhecidos, esta guarda está cega — e uma guarda cega " +
         "passa em tudo",
     ).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it("não voltou para `mode: \"serial\"`", () => {
+  it("did not return to `mode: \"serial\"`", () => {
     expect(
       SPEC,
       "a spec voltou ao modo serial: ele pula os casos seguintes depois de um estouro, " +
@@ -57,31 +57,31 @@ describe("marca-logo.spec.ts: cada caso monta a própria precondição", () => {
     ).not.toMatch(/test\.describe\.configure\(\s*\{\s*mode:\s*"serial"/);
   });
 
-  it("todo caso sobe ao menos uma camada — nenhum espera o estado que outro deixou", () => {
-    for (const caso of blocos) {
+  it("every case goes up at least one layer — none waits for the state that another left behind", () => {
+    for (const caseValue of blocks) {
       expect(
-        SUBIDA.test(caso.corpo),
-        `${caso.titulo}: este caso não sobe camada nenhuma — ele depende do estado que ` +
+        SUBIDA.test(caseValue.corpo),
+        `${caseValue.titulo}: este caso não sobe camada nenhuma — ele depende do estado que ` +
           `outro caso deixou, que é o defeito da issue #306`,
       ).toBe(true);
     }
   });
 
-  it("a barra medida é a barra que o caso montou (a subida vem antes da medição)", () => {
-    for (const caso of blocos) {
-      const medicao = caso.corpo.search(MEDICAO_DA_BARRA);
-      if (medicao === -1) continue; // caso que não mede a barra: nada a exigir aqui
-      const subida = caso.corpo.search(SUBIDA);
+  it("the measured bar is the bar that the case mounted (the rise comes before the measurement)", () => {
+    for (const caseValue of blocks) {
+      const measurement = caseValue.corpo.search(MEASUREMENT_BAR);
+      if (measurement === -1) continue;
+      const subida = caseValue.corpo.search(SUBIDA);
       expect(
         subida,
-        `${caso.titulo}: mede o logo da barra sem ter subido nada antes — a barra que ele ` +
+        `${caseValue.titulo}: mede o logo da barra sem ter subido nada antes — a barra que ele ` +
           `mediu é a que outro caso pintou`,
       ).toBeGreaterThanOrEqual(0);
       expect(
         subida,
-        `${caso.titulo}: mede a barra ANTES de subir o próprio logo — a precondição dele ` +
+        `${caseValue.titulo}: mede a barra ANTES de subir o próprio logo — a precondição dele ` +
           `volta a ser o que estava lá`,
-      ).toBeLessThan(medicao);
+      ).toBeLessThan(measurement);
     }
   });
 });

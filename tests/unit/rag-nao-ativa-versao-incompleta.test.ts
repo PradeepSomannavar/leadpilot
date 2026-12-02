@@ -12,17 +12,17 @@ import {
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/embed", () => ({
   embedTexts: vi.fn(),
-  SemChaveDeEmbeddingError: class SemChaveDeEmbeddingError extends Error {},
+  SemChaveDeEmbeddingError: class WithoutKeyOfEmbeddingError extends Error {},
 }));
 vi.mock("@/lib/ai/embeddings/chave", () => ({
   resolverChaveDeEmbedding: vi.fn(),
   modeloDeEmbedding: () => "openai/text-embedding-3-small",
 }));
 vi.mock("@/lib/ai/rag/debounce", () => ({ acquireDebounce: vi.fn() }));
-// O documento puxa os extratores (pdf); o caminho exercitado aqui é o de FAQ.
+
 vi.mock("@/lib/ai/rag/ingest/documento", () => ({
   extrairTextoDoArquivo: vi.fn(),
-  ErroDeExtracao: class ErroDeExtracao extends Error {},
+  ErroDeExtracao: class ErrorExtraction extends Error {},
 }));
 vi.mock("@/lib/ai/rag/version", () => ({
   createKnowledgeVersion: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock("@/lib/ai/rag/version", () => ({
   activateVersion: vi.fn(),
 }));
 
-const FONTE = {
+const SOURCE = {
   id: "ks-1",
   organization_id: "org-1",
   agent_id: null,
@@ -42,82 +42,82 @@ const FONTE = {
   source_metadata: null,
 };
 
-const CHAVE = { origem: "org" };
+const KEY = { origem: "org" };
 
-const DOIS = [
+const TWO = [
   { question: "Qual o prazo?", answer: "Cinco dias úteis." },
   { question: "Tem frete grátis?", answer: "Acima de cem reais." },
 ];
 
-/** FAQ de N itens, uma pergunta por trecho, para cruzar a fronteira do lote. */
-const muitos = (n: number) =>
+
+const many = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
     question: `Pergunta ${i}?`,
     answer: `Resposta ${i}.`,
   }));
 
-const vetorDe = (texto: string) => [
-  [...texto].reduce((soma, c, i) => soma + c.charCodeAt(0) * (i + 1), 0),
-  texto.length,
+const vectorOf = (text: string) => [
+  [...text].reduce((sum, c, i) => sum + c.charCodeAt(0) * (i + 1), 0),
+  text.length,
   0.5,
 ];
 
-interface LinhaGravada {
+interface RowRecorded {
   position: number;
   content: string;
   embedding: unknown;
 }
 
-/** As linhas que o upsert ACEITOU, para conferir o par trecho × vetor. */
-let gravadas: LinhaGravada[] = [];
 
-/** A FAQ que o banco dublado devolve nesta execução. */
-let faq: Array<{ question: string; answer: string }> = DOIS;
-/** Mensagem de erro do upsert para cada posição; `null` = grava. */
-let falhaDeUpsert: (posicao: number) => string | null = () => null;
-/** Posições em que o embedding rejeita. */
-let falhaDeEmbed: Set<number> = new Set();
+let gravadas: RowRecorded[] = [];
+
+
+let faq: Array<{ question: string; answer: string }> = TWO;
+
+let failureOfUpsert: (position: number) => string | null = () => null;
+
+let failureOfEmbed: Set<number> = new Set();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  faq = DOIS;
+  faq = TWO;
   gravadas = [];
-  falhaDeUpsert = () => null;
-  falhaDeEmbed = new Set();
+  failureOfUpsert = () => null;
+  failureOfEmbed = new Set();
 
   vi.mocked(createAdminClient).mockReturnValue({
-    from: (tabela: string) => {
-      if (tabela === "ai_faq_items") {
-        const cadeia = {
-          select: () => cadeia,
-          eq: () => cadeia,
+    from: (table: string) => {
+      if (table === "ai_faq_items") {
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
           order: () => Promise.resolve({ data: faq, error: null }),
         };
-        return cadeia;
+        return chain;
       }
-      if (tabela === "ai_chunks") {
+      if (table === "ai_chunks") {
         return {
-          // O lote chega como ARRAY, e é atômico: basta uma linha recusada
-          // para nenhuma entrar.
-          upsert: (linhas: LinhaGravada[]) => {
-            const recusada = linhas
-              .map((l) => falhaDeUpsert(l.position))
+
+
+          upsert: (rows: RowRecorded[]) => {
+            const recusada = rows
+              .map((l) => failureOfUpsert(l.position))
               .find((m) => m !== null);
-            if (!recusada) gravadas.push(...linhas);
+            if (!recusada) gravadas.push(...rows);
             return Promise.resolve(recusada ? { error: { message: recusada } } : { error: null });
           },
         };
       }
-      throw new Error(`tabela não dublada no teste: ${tabela}`);
+      throw new Error(`tabela não dublada no teste: ${table}`);
     },
   } as never);
 
-  vi.mocked(embedTexts).mockImplementation(async (textos: string[]) => {
-    for (const texto of textos) {
-      const posicao = faq.findIndex((item) => texto.includes(item.question));
-      if (falhaDeEmbed.has(posicao)) throw new Error("quota estourou");
+  vi.mocked(embedTexts).mockImplementation(async (texts: string[]) => {
+    for (const text of texts) {
+      const position = faq.findIndex((item) => text.includes(item.question));
+      if (failureOfEmbed.has(position)) throw new Error("quota estourou");
     }
-    return { embeddings: textos.map((t) => vetorDe(t)) } as never;
+    return { embeddings: texts.map((t) => vectorOf(t)) } as never;
   });
 
   vi.mocked(createKnowledgeVersion).mockResolvedValue({
@@ -129,11 +129,11 @@ beforeEach(() => {
   vi.mocked(activateVersion).mockResolvedValue(undefined as never);
 });
 
-describe("indexarFonte — falha parcial não ativa versão", () => {
-  it("grava os 2 trechos: ok + markVersionReady + activateVersion", async () => {
-    const resultado = await indexarFonte(FONTE as never, CHAVE as never);
+describe("indexFonte — partial failure does not activate version", () => {
+  it("writes the 2 excerpts: ok + markVersionReady + activateVersion", async () => {
+    const result = await indexarFonte(SOURCE as never, KEY as never);
 
-    expect(resultado).toEqual({ tipo: "ok", versionId: "v-2", chunks: 2, contentHash: expect.any(String) });
+    expect(result).toEqual({ tipo: "ok", versionId: "v-2", chunks: 2, contentHash: expect.any(String) });
     expect(markVersionReady).toHaveBeenCalledWith("v-2", "org-1", 2);
     expect(activateVersion).toHaveBeenCalledWith({
       organizationId: "org-1",
@@ -143,36 +143,36 @@ describe("indexarFonte — falha parcial não ativa versão", () => {
     expect(markVersionFailed).not.toHaveBeenCalled();
   });
 
-  it("1 trecho do lote não grava: o lote é atômico, nada entra e a versão não ativa", async () => {
-    falhaDeUpsert = (posicao) => (posicao === 1 ? "deadlock detected" : null);
+  it("1 section of the batch does not record: the batch is atomic, nothing enters and the version is not active", async () => {
+    failureOfUpsert = (position) => (position === 1 ? "deadlock detected" : null);
 
-    const resultado = await indexarFonte(FONTE as never, CHAVE as never);
+    const result = await indexarFonte(SOURCE as never, KEY as never);
 
-    expect(resultado).toEqual({ tipo: "erro", detalhe: "nenhum_trecho_gravado" });
+    expect(result).toEqual({ tipo: "erro", detalhe: "nenhum_trecho_gravado" });
     expect(markVersionFailed).toHaveBeenCalledWith("v-2", "org-1", "no excerpt saved");
     expect(markVersionReady).not.toHaveBeenCalled();
     expect(activateVersion).not.toHaveBeenCalled();
   });
 
-  it("2 de 2 trechos não gravam: erro com detalhe nenhum_trecho_gravado", async () => {
-    falhaDeUpsert = () => "permission denied";
+  it("2 of 2 excerpts do not record: error with detail no_excerpt_recorded", async () => {
+    failureOfUpsert = () => "permission denied";
 
-    const resultado = await indexarFonte(FONTE as never, CHAVE as never);
+    const result = await indexarFonte(SOURCE as never, KEY as never);
 
-    expect(resultado).toEqual({ tipo: "erro", detalhe: "nenhum_trecho_gravado" });
+    expect(result).toEqual({ tipo: "erro", detalhe: "nenhum_trecho_gravado" });
     expect(markVersionFailed).toHaveBeenCalledWith("v-2", "org-1", "no excerpt saved");
     expect(markVersionReady).not.toHaveBeenCalled();
     expect(activateVersion).not.toHaveBeenCalled();
   });
 
-  it("embedding falha no 1º trecho: erro, versão falha e SEM ready/activate", async () => {
-    falhaDeEmbed = new Set([0]);
+  it("embedding fails in the 1st part: error, failed version and NO ready/activate", async () => {
+    failureOfEmbed = new Set([0]);
 
-    const resultado = await indexarFonte(FONTE as never, CHAVE as never);
+    const result = await indexarFonte(SOURCE as never, KEY as never);
 
-    // A faixa do LOTE, não um trecho: em lote o provedor não diz qual texto
-    // recusou, e este texto chega ao cliente no cartão da fonte.
-    expect(resultado).toEqual({
+
+
+    expect(result).toEqual({
       tipo: "erro",
       detalhe: "embedding failed in batch 0-1: quota estourou",
     });
@@ -181,49 +181,49 @@ describe("indexarFonte — falha parcial não ativa versão", () => {
     expect(activateVersion).not.toHaveBeenCalled();
   });
 
-  // ─── a fronteira do lote ────────────────────────────────────────────────────
 
-  it("⭐ 150 trechos saem em 2 chamadas de embedding, de 100 e 50", async () => {
-    faq = muitos(150);
 
-    const resultado = await indexarFonte(FONTE as never, CHAVE as never);
+  it("⭐ 150 sections are output in 2 embedding calls, 100 and 50", async () => {
+    faq = many(150);
 
-    expect(resultado).toEqual({
+    const result = await indexarFonte(SOURCE as never, KEY as never);
+
+    expect(result).toEqual({
       tipo: "ok",
       versionId: "v-2",
       chunks: 150,
       contentHash: expect.any(String),
     });
-    const tamanhos = vi.mocked(embedTexts).mock.calls.map(([textos]) => textos.length);
+    const tamanhos = vi.mocked(embedTexts).mock.calls.map(([texts]) => texts.length);
     expect(tamanhos).toEqual([100, 50]);
   });
 
-  it("⭐ cada linha leva o vetor DO SEU trecho, inclusive no 2º lote", async () => {
-    faq = muitos(150);
+  it("⭐ each line takes the vector OF YOUR section, including the 2nd batch", async () => {
+    faq = many(150);
 
-    await indexarFonte(FONTE as never, CHAVE as never);
+    await indexarFonte(SOURCE as never, KEY as never);
 
     expect(gravadas).toHaveLength(150);
-    for (const linha of gravadas) {
-      expect(linha.embedding, `trecho na posição ${linha.position}`).toEqual(
-        vetorDe(linha.content),
+    for (const row of gravadas) {
+      expect(row.embedding, `trecho na posição ${row.position}`).toEqual(
+        vectorOf(row.content),
       );
     }
     expect(gravadas.map((l) => l.position)).toEqual(Array.from({ length: 150 }, (_, i) => i));
   });
 
-  it("⭐ falha no 2º lote: o 1º já gravou, e a versão ainda não ativa", async () => {
-    faq = muitos(150);
-    falhaDeUpsert = (posicao) => (posicao === 120 ? "deadlock detected" : null);
+  it("⭐ failure in the 2nd batch: the 1st has already been recorded, and the version is not yet active", async () => {
+    faq = many(150);
+    failureOfUpsert = (position) => (position === 120 ? "deadlock detected" : null);
 
-    const resultado = await indexarFonte(FONTE as never, CHAVE as never);
+    const result = await indexarFonte(SOURCE as never, KEY as never);
 
-    // 100 gravados e 50 perdidos: a contagem é por FAIXA, não por posição, para
-    // a mensagem não virar uma lista de cinquenta números iguais.
-    expect(resultado).toEqual({ tipo: "erro", detalhe: "trechos_nao_gravados:50" });
-    const chamada = vi.mocked(markVersionFailed).mock.calls[0]!;
-    expect(chamada[2]).toContain("posições 100-149");
-    expect(chamada[2]).toContain("deadlock detected");
+
+
+    expect(result).toEqual({ tipo: "erro", detalhe: "trechos_nao_gravados:50" });
+    const call = vi.mocked(markVersionFailed).mock.calls[0]!;
+    expect(call[2]).toContain("posições 100-149");
+    expect(call[2]).toContain("deadlock detected");
     expect(markVersionReady).not.toHaveBeenCalled();
     expect(activateVersion).not.toHaveBeenCalled();
   });

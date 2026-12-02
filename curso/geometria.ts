@@ -1,13 +1,12 @@
-/** Recorta o alvo à foto; sem interseção, falha em vez de gravar altura negativa. */
 export function caixaNaFoto(
   b: { x: number; y: number; width: number; height: number },
-  largura: number,
-  altura: number,
+  width: number,
+  height: number,
 ) {
   const x = Math.max(0, b.x), y = Math.max(0, b.y);
-  const direita = Math.min(largura, b.x + b.width), baixo = Math.min(altura, b.y + b.height);
-  if (![x, y, direita, baixo].every(Number.isFinite) || direita <= x || baixo <= y) {
+  const right = Math.min(width, b.x + b.width), lower = Math.min(height, b.y + b.height);
+  if (![x, y, right, lower].every(Number.isFinite) || right <= x || lower <= y) {
     throw new Error("alvo fora da foto — ajuste a rolagem ou os destaques do passo");
   }
-  return { x, y, w: direita - x, h: baixo - y };
+  return { x, y, w: right - x, h: lower - y };
 }

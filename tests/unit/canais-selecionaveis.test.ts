@@ -7,59 +7,59 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import type { DbErrorLike } from "@/lib/channels/archived";
 
-type Resposta = { data: Record<string, unknown>[] | null; error: DbErrorLike | null };
+type Answer = { data: Record<string, unknown>[] | null; error: DbErrorLike | null };
 
 interface Builder {
-  select(colunas: string): Builder;
-  eq(coluna: string, valor: string): Builder;
-  is(coluna: string, valor: null): Builder;
-  in(coluna: string, valores: readonly string[]): Builder;
-  order(coluna: string, opts: { ascending: boolean }): Builder;
-  then(resolve: (v: Resposta) => unknown): Promise<unknown>;
+  select(columns: string): Builder;
+  eq(column: string, value: string): Builder;
+  is(column: string, value: null): Builder;
+  in(column: string, values: readonly string[]): Builder;
+  order(column: string, opts: { ascending: boolean }): Builder;
+  then(resolves: (v: Answer) => unknown): Promise<unknown>;
 }
 
-function fakeDb(respostas: Resposta[]) {
-  const chamadas: string[][] = [];
-  let indice = 0;
+function fakeDb(responses: Answer[]) {
+  const calls: string[][] = [];
+  let index = 0;
 
   const build = (): Builder => {
-    const trilha: string[] = [];
-    chamadas.push(trilha);
+    const trail: string[] = [];
+    calls.push(trail);
     const b: Builder = {
-      select(colunas) {
-        trilha.push(`select(${colunas})`);
+      select(columns) {
+        trail.push(`select(${columns})`);
         return b;
       },
-      eq(coluna, valor) {
-        trilha.push(`eq(${coluna}=${valor})`);
+      eq(column, value) {
+        trail.push(`eq(${column}=${value})`);
         return b;
       },
-      is(coluna, valor) {
-        trilha.push(`is(${coluna}=${String(valor)})`);
+      is(column, value) {
+        trail.push(`is(${column}=${String(value)})`);
         return b;
       },
-      in(coluna, valores) {
-        trilha.push(`in(${coluna}=[${[...valores].join("|")}])`);
+      in(column, values) {
+        trail.push(`in(${column}=[${[...values].join("|")}])`);
         return b;
       },
-      order(coluna, opts) {
-        trilha.push(`order(${coluna},${opts.ascending ? "asc" : "desc"})`);
+      order(column, opts) {
+        trail.push(`order(${column},${opts.ascending ? "asc" : "desc"})`);
         return b;
       },
-      then(resolve) {
-        const r = respostas[Math.min(indice, respostas.length - 1)];
-        indice += 1;
-        return Promise.resolve(r as Resposta).then(resolve);
+      then(resolves) {
+        const r = responses[Math.min(index, responses.length - 1)];
+        index += 1;
+        return Promise.resolve(r as Answer).then(resolves);
       },
     };
     return b;
   };
 
-  const db = { from: (tabela: string) => { void tabela; return build(); } };
-  return { db: db as unknown as SupabaseClient, chamadas };
+  const db = { from: (table: string) => { void table; return build(); } };
+  return { db: db as unknown as SupabaseClient, chamadas: calls };
 }
 
-const LINHA = {
+const ROW = {
   id: "canal-1",
   display_name: "Sales",
   status: "WORKING",
@@ -68,55 +68,55 @@ const LINHA = {
 };
 
 describe("listSelectableChannels", () => {
-  it("pede só canal NÃO arquivado, e sempre da organização", async () => {
-    const { db, chamadas } = fakeDb([{ data: [LINHA], error: null }]);
+  it("only asks for a NON-archived channel, and always from the organization", async () => {
+    const { db, chamadas: calls } = fakeDb([{ data: [ROW], error: null }]);
 
     await listSelectableChannels(db, "org-1");
 
-    const trilha = chamadas[0]?.join(" ") ?? "";
-    expect(trilha).toContain("eq(organization_id=org-1)");
-    expect(trilha).toContain("is(archived_at=null)");
+    const trail = calls[0]?.join(" ") ?? "";
+    expect(trail).toContain("eq(organization_id=org-1)");
+    expect(trail).toContain("is(archived_at=null)");
   });
 
-  it("banco sem a migration 0106: repete sem o filtro em vez de devolver lista vazia", async () => {
-    const { db, chamadas } = fakeDb([
+  it("database without migration 0106: repeats without the filter instead of returning an empty list", async () => {
+    const { db, chamadas: calls } = fakeDb([
       { data: null, error: { code: "42703", message: "column channel_sessions.archived_at does not exist" } },
-      { data: [LINHA], error: null },
+      { data: [ROW], error: null },
     ]);
 
-    const canais = await listSelectableChannels(db, "org-1");
+    const channels = await listSelectableChannels(db, "org-1");
 
-    expect(canais).toHaveLength(1);
-    expect(chamadas).toHaveLength(2);
-    expect(chamadas[1]?.join(" ")).not.toContain("is(archived_at");
+    expect(channels).toHaveLength(1);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.join(" ")).not.toContain("is(archived_at");
   });
 
-  it("erro de verdade SOBE — seletor vazio é indistinguível de 'org sem número'", async () => {
+  it("SOBE truth error — empty selector is indistinguishable from 'org without number'", async () => {
     const { db } = fakeDb([{ data: null, error: { code: "42501", message: "permission denied" } }]);
 
     await expect(listSelectableChannels(db, "org-1")).rejects.toThrow(/permission denied/);
   });
 
-  it("canal sem apelido nem sessão (o oficial) não vira opção em branco", async () => {
+  it("channel without nickname or session (the official one) does not become a blank option", async () => {
     const { db } = fakeDb([
       {
-        data: [{ ...LINHA, display_name: null, waha_session_name: null }],
+        data: [{ ...ROW, display_name: null, waha_session_name: null }],
         error: null,
       },
       { data: [], error: null },
     ]);
 
-    const canais = await listSelectableChannels(db, "org-1");
+    const channels = await listSelectableChannels(db, "org-1");
 
-    expect(canais[0]?.display_name).toBe("5511999999999");
+    expect(channels[0]?.display_name).toBe("5511999999999");
   });
 
-  it("canal sem apelido NÃO é batizado com o identificador do transporte", async () => {
+  it("channel without nickname is NOT named with the transport identifier", async () => {
     const { db } = fakeDb([
       {
         data: [
           {
-            ...LINHA,
+            ...ROW,
             display_name: null,
             phone_number: null,
             waha_session_name: "org_2dd5e6ea_aaa",
@@ -127,26 +127,26 @@ describe("listSelectableChannels", () => {
       { data: [], error: null },
     ]);
 
-    const canais = await listSelectableChannels(db, "org-1");
+    const channels = await listSelectableChannels(db, "org-1");
 
-    expect(canais[0]?.display_name).not.toContain("org_");
-    expect(canais[0]?.display_name).toBe("Unnamed number");
+    expect(channels[0]?.display_name).not.toContain("org_");
+    expect(channels[0]?.display_name).toBe("Unnamed number");
   });
 
-  it("a linha de chamada de voz não é oferecida como canal de mensagem", async () => {
-    const { db, chamadas } = fakeDb([{ data: [LINHA], error: null }, { data: [], error: null }]);
+  it("voice calling line is not offered as a message channel", async () => {
+    const { db, chamadas: calls } = fakeDb([{ data: [ROW], error: null }, { data: [], error: null }]);
     await listSelectableChannels(db, "org-1");
 
-    const consulta = chamadas[0]?.join(" ") ?? "";
-    expect(consulta).toContain("in(provider=");
-    expect(consulta).toContain("waha");
-    expect(consulta).not.toContain("wacalls");
+    const query = calls[0]?.join(" ") ?? "";
+    expect(query).toContain("in(provider=");
+    expect(query).toContain("waha");
+    expect(query).not.toContain("wacalls");
   });
 
-  it("o apelido continua vencendo tudo", async () => {
+  it("the nickname continues to win everything", async () => {
     const { db } = fakeDb([
       {
-        data: [{ ...LINHA, display_name: "Sales", waha_session_name: "org_x" }],
+        data: [{ ...ROW, display_name: "Sales", waha_session_name: "org_x" }],
         error: null,
       },
       { data: [], error: null },
@@ -155,21 +155,21 @@ describe("listSelectableChannels", () => {
   });
 });
 
-/** Telas: onde um seletor de canal pode nascer. A API tem regras próprias. */
-const RAIZES_DE_TELA = ["app/app", "app/actions", "app/onboarding", "components", "hooks"];
 
-/** Sem try/catch: raiz que sumiu tem que explodir, não virar varredura vazia. */
-function arquivosFonte(dir: string): string[] {
+const RAIZES_OF_SCREEN = ["app/app", "app/actions", "app/onboarding", "components", "hooks"];
+
+
+function filesSource(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const caminho = join(dir, e.name);
-    if (e.isDirectory()) return arquivosFonte(caminho);
-    return /\.tsx?$/.test(e.name) ? [caminho] : [];
+    const path = join(dir, e.name);
+    if (e.isDirectory()) return filesSource(path);
+    return /\.tsx?$/.test(e.name) ? [path] : [];
   });
 }
 
-describe("deriva: nenhuma tela monta a consulta de canais à mão", () => {
-  it("todo seletor de canal passa por listSelectableChannels", () => {
-    const infratores = RAIZES_DE_TELA.flatMap(arquivosFonte).filter((f) =>
+describe("drift: no screen mounts channel query by hand", () => {
+  it("every channel selector goes through listSelectableChannels", () => {
+    const infratores = RAIZES_OF_SCREEN.flatMap(filesSource).filter((f) =>
       /\.from\(\s*["'`]channel_sessions["'`]\s*\)/.test(readFileSync(f, "utf8")),
     );
 

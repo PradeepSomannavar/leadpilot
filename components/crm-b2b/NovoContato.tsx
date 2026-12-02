@@ -20,16 +20,12 @@ export interface ContatoInicial {
   email: string;
 }
 
-/**
- * Contato novo já ligado à pessoa (issue #3198), com telefone E e-mail no
- * mesmo cadastro.
- */
 export function NovoContato({
-  inicial,
+  inicial: initial,
   personId,
-  nome,
-  onFechar,
-  onCriado,
+  nome: nameLocal,
+  onFechar: onClose,
+  onCriado: onCreated,
 }: {
   inicial: ContatoInicial | null;
   personId: string;
@@ -38,62 +34,60 @@ export function NovoContato({
   onCriado: () => void;
 }) {
   const t = useT();
-  const [telefone, setTelefone] = useState(inicial?.telefone ?? "");
-  const [email, setEmail] = useState(inicial?.email ?? "");
-  const [salvando, setSalvando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  const [phone, setPhone] = useState(initial?.telefone ?? "");
+  const [email, setEmail] = useState(initial?.email ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  async function criar() {
-    const fone = telefone.trim() ? telefoneOuEmail(telefone) : null;
+  async function create() {
+    const phoneLocal = phone.trim() ? telefoneOuEmail(phone) : null;
     const mail = email.trim() ? telefoneOuEmail(email) : null;
-    if (telefone.trim() && !(fone && "phone_number" in fone)) {
-      setErro(t("Invalid phone: use area code and number."));
+    if (phone.trim() && !(phoneLocal && "phone_number" in phoneLocal)) {
+      setError(t("Invalid phone: use area code and number."));
       return;
     }
     if (email.trim() && !(mail && "email" in mail)) {
-      setErro(t("Invalid email."));
+      setError(t("Invalid email."));
       return;
     }
-    if (!fone && !mail) {
-      setErro(t("Enter a phone with area code or an email."));
+    if (!phoneLocal && !mail) {
+      setError(t("Enter a phone with area code or an email."));
       return;
     }
 
-    setSalvando(true);
-    setErro(null);
+    setSaving(true);
+    setError(null);
     const res = await fetch("/api/v1/contacts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: nome, ...fone, ...mail, source: "manual" }),
+      body: JSON.stringify({ name: nameLocal, ...phoneLocal, ...mail, source: "manual" }),
     });
-    let falha = await mensagemDeErro(res, t("Couldn't save."));
-    if (!falha) {
+    let failure = await mensagemDeErro(res, t("Couldn't save."));
+    if (!failure) {
       const json = await res.json().catch(() => null);
-      const novoId = json?.data?.contact?.id as string | undefined;
-      if (!novoId) {
-        falha = t("Couldn't save.");
+      const newId = json?.data?.contact?.id as string | undefined;
+      if (!newId) {
+        failure = t("Couldn't save.");
       } else {
-        // Criado e ainda solto: liga à pessoa. Se esta parte falhar, o contato
-        // fica cadastrado sem pessoa — como o lead que chega pelo WhatsApp.
-        const liga = await fetch(`/api/v1/contacts/${novoId}/person`, {
+        const enables = await fetch(`/api/v1/contacts/${newId}/person`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ person_id: personId }),
         });
-        falha = await mensagemDeErro(liga, t("Couldn't save."));
-        onCriado();
+        failure = await mensagemDeErro(enables, t("Couldn't save."));
+        onCreated();
       }
     }
-    setSalvando(false);
-    if (falha) {
-      setErro(falha);
+    setSaving(false);
+    if (failure) {
+      setError(failure);
       return;
     }
-    onFechar();
+    onClose();
   }
 
   return (
-    <Dialog open={Boolean(inicial)} onOpenChange={(a) => (a ? null : onFechar())}>
+    <Dialog open={Boolean(initial)} onOpenChange={(a) => (a ? null : onClose())}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("New contact")}</DialogTitle>
@@ -103,10 +97,10 @@ export function NovoContato({
             <Label htmlFor="novo-contato-telefone">{t("Phone")}</Label>
             <Input
               id="novo-contato-telefone"
-              value={telefone}
+              value={phone}
               inputMode="tel"
               placeholder="(16) 99999-0001"
-              onChange={(e) => setTelefone(e.target.value)}
+              onChange={(e) => setPhone(e.target.value)}
             />
           </div>
           <div className="grid gap-1.5">
@@ -118,18 +112,18 @@ export function NovoContato({
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
-          {erro ? (
+          {error ? (
             <p className="text-sm text-destructive" role="alert">
-              {erro}
+              {error}
             </p>
           ) : null}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onFechar}>
+          <Button variant="outline" onClick={onClose}>
             {t("Cancel")}
           </Button>
-          <Button disabled={salvando} onClick={() => void criar()}>
-            {salvando ? t("Saving…") : t("Create contact")}
+          <Button disabled={saving} onClick={() => void create()}>
+            {saving ? t("Saving…") : t("Create contact")}
           </Button>
         </DialogFooter>
       </DialogContent>

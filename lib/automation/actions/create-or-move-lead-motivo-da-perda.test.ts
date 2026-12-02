@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 const originRpc = vi.hoisted(() => vi.fn(async (_fn: string, _args: unknown) => ({ data: null, error: null })));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: originRpc }) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// Os mesmos mocks de `create-or-move-lead.test.ts`: o dublê de banco importa
-// `createClient`/`requireRole` de verdade para poder ser `vi.mocked(...)`.
+
+
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
@@ -14,11 +14,11 @@ import { resultadoParaRecibo } from "@/lib/automation/resultado-para-recibo";
 import type { ActionCtx } from "@/lib/automation/types";
 import { ORG_ID, PIPE, etapa, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
 
-const ETAPA_ORIGEM = etapa({ id: "novo", name: "New lead", position: 1000 });
-const ETAPA_PERDA = etapa({ id: "perdido", name: "Lost", position: 3000, is_lost: true });
-const ETAPA_MEIO = etapa({ id: "triagem", name: "Triagem", position: 2000 });
+const ORIGIN_STAGE = etapa({ id: "novo", name: "New lead", position: 1000 });
+const LOST_STAGE = etapa({ id: "perdido", name: "Lost", position: 3000, is_lost: true });
+const MIDDLE_STAGE = etapa({ id: "triagem", name: "Triagem", position: 2000 });
 
-function ctxComLead(admin: ActionCtx["admin"]): ActionCtx {
+function ctxWithLead(admin: ActionCtx["admin"]): ActionCtx {
   return {
     admin,
     organizationId: ORG_ID,
@@ -30,7 +30,7 @@ function ctxComLead(admin: ActionCtx["admin"]): ActionCtx {
   };
 }
 
-function ctxComContato(admin: ActionCtx["admin"]): ActionCtx {
+function ctxWithContact(admin: ActionCtx["admin"]): ActionCtx {
   return {
     admin,
     organizationId: ORG_ID,
@@ -42,50 +42,50 @@ function ctxComContato(admin: ActionCtx["admin"]): ActionCtx {
   };
 }
 
-function dbComNegocioAberto() {
+function dbWithDealOpen() {
   return makeDb({
     contacts: [{ id: "contato-1", organization_id: ORG_ID }],
     pipelines: [funilRow({ id: PIPE, name: "Funil comercial" })],
-    stages: [ETAPA_ORIGEM, ETAPA_MEIO, ETAPA_PERDA],
+    stages: [ORIGIN_STAGE, MIDDLE_STAGE, LOST_STAGE],
     leads: [
       negocio("lead-1", "novo", { status: "open", contact_id: "contato-1", updated_at: "2026-11-09T10:00:00.000Z" }),
     ],
   });
 }
 
-describe("(a) create_or_move_lead move para a etapa de perda COM o motivo escolhido (#4297)", () => {
-  it("negócio veio no evento: grava o lost_reason da config", async () => {
-    const db = dbComNegocioAberto();
+describe("(a) create_or_move_lead moves to a lost stage WITH the chosen reason (#4297)", () => {
+  it("deal from the event: writes the configured lost_reason", async () => {
+    const db = dbWithDealOpen();
     const action = getAction("create_or_move_lead");
     expect(action).toBeDefined();
 
-    const resultado = await action!.execute(ctxComLead(db.client as unknown as ActionCtx["admin"]), {
+    const result = await action!.execute(ctxWithLead(db.client as unknown as ActionCtx["admin"]), {
       pipeline_id: PIPE,
       stage_id: "perdido",
       lost_reason: "price",
     });
 
-    expect(resultado).toEqual({ type: "create_or_move_lead", status: "success", detail: { moved: "lead-1" } });
-    const linha = db.tabelas.crm_leads.find((l) => l.id === "lead-1");
-    expect(linha?.stage_id).toBe("perdido");
-    expect(linha?.lost_reason).toBe("price");
+    expect(result).toEqual({ type: "create_or_move_lead", status: "success", detail: { moved: "lead-1" } });
+    const row = db.tabelas.crm_leads.find((l) => l.id === "lead-1");
+    expect(row?.stage_id).toBe("perdido");
+    expect(row?.lost_reason).toBe("price");
   });
 
-  it("gatilho de CONTATO (o outro caminho do handler): grava o mesmo motivo", async () => {
-    const db = dbComNegocioAberto();
+  it("CONTACT trigger through the other handler path: writes the same reason", async () => {
+    const db = dbWithDealOpen();
     const action = getAction("create_or_move_lead");
 
-    const resultado = await action!.execute(ctxComContato(db.client as unknown as ActionCtx["admin"]), {
+    const result = await action!.execute(ctxWithContact(db.client as unknown as ActionCtx["admin"]), {
       pipeline_id: PIPE,
       stage_id: "perdido",
       lost_reason: "no_response",
     });
 
-    expect(resultado).toEqual({ type: "create_or_move_lead", status: "success", detail: { moved: "lead-1" } });
+    expect(result).toEqual({ type: "create_or_move_lead", status: "success", detail: { moved: "lead-1" } });
     expect(db.tabelas.crm_leads.find((l) => l.id === "lead-1")?.lost_reason).toBe("no_response");
   });
 
-  it("motivo CADASTRADO no funil (não canônico) também passa: a lista é a do funil", async () => {
+  it("a noncanonical reason REGISTERED in the pipeline is also accepted", async () => {
     const db = makeDb({
       contacts: [{ id: "contato-1", organization_id: ORG_ID }],
       pipelines: [
@@ -95,71 +95,71 @@ describe("(a) create_or_move_lead move para a etapa de perda COM o motivo escolh
           settings: { lost_reasons: [{ label: "Sem orçamento aprovado" }] },
         }),
       ],
-      stages: [ETAPA_ORIGEM, ETAPA_PERDA],
+      stages: [ORIGIN_STAGE, LOST_STAGE],
       leads: [negocio("lead-1", "novo", { status: "open", updated_at: "2026-11-09T10:00:00.000Z" })],
     });
     const action = getAction("create_or_move_lead");
 
-    const resultado = await action!.execute(ctxComLead(db.client as unknown as ActionCtx["admin"]), {
+    const result = await action!.execute(ctxWithLead(db.client as unknown as ActionCtx["admin"]), {
       pipeline_id: PIPE,
       stage_id: "perdido",
       lost_reason: "Sem orçamento aprovado",
     });
 
-    expect(resultado.status).toBe("success");
+    expect(result.status).toBe("success");
     expect(db.tabelas.crm_leads.find((l) => l.id === "lead-1")?.lost_reason).toBe("Sem orçamento aprovado");
   });
 });
 
-describe("(b) regra ANTIGA (sem motivo) não move e o recibo mostra o código real (#4297)", () => {
-  it("falha com lost_reason_required e o card continua na etapa de origem", async () => {
-    const db = dbComNegocioAberto();
+describe("(b) an OLD rule without a reason does not move and the receipt shows the real code (#4297)", () => {
+  it("fails with lost_reason_required and leaves the card in its source stage", async () => {
+    const db = dbWithDealOpen();
     const action = getAction("create_or_move_lead");
 
-    // A config exatamente como está gravada nas regras anteriores a este campo.
-    const resultado = await action!.execute(ctxComLead(db.client as unknown as ActionCtx["admin"]), {
+
+    const result = await action!.execute(ctxWithLead(db.client as unknown as ActionCtx["admin"]), {
       pipeline_id: PIPE,
       stage_id: "perdido",
     });
 
-    expect(resultado.status).toBe("failed");
-    expect(resultado.error).toBe("lost_reason_required");
-    // O recibo é o que a aba Atividade lê: o código SOBREVIVE (antes virava
-    // `internal_error`, e o operador não sabia o que consertar).
-    expect(resultadoParaRecibo(resultado).error).toBe("lost_reason_required");
-    // E a prova de que o #917 continua valendo para a automação.
-    const linha = db.tabelas.crm_leads.find((l) => l.id === "lead-1");
-    expect(linha?.stage_id).toBe("novo");
-    expect(linha?.lost_reason ?? null).toBeNull();
+    expect(result.status).toBe("failed");
+    expect(result.error).toBe("lost_reason_required");
+
+
+    expect(resultadoParaRecibo(result).error).toBe("lost_reason_required");
+
+    const row = db.tabelas.crm_leads.find((l) => l.id === "lead-1");
+    expect(row?.stage_id).toBe("novo");
+    expect(row?.lost_reason ?? null).toBeNull();
   });
 
-  it("nenhum motivo é inventado: a escrita de etapa nem chega ao banco", async () => {
-    const db = dbComNegocioAberto();
+  it("no reason is invented: the stage write never reaches the database", async () => {
+    const db = dbWithDealOpen();
     const action = getAction("create_or_move_lead");
 
-    await action!.execute(ctxComLead(db.client as unknown as ActionCtx["admin"]), {
+    await action!.execute(ctxWithLead(db.client as unknown as ActionCtx["admin"]), {
       pipeline_id: PIPE,
       stage_id: "perdido",
     });
 
-    const escritasNoLead = db.escritas.filter((e) => e.table === "crm_leads" && e.tipo === "update");
-    expect(escritasNoLead).toEqual([]);
+    const writesInLead = db.escritas.filter((e) => e.table === "crm_leads" && e.tipo === "update");
+    expect(writesInLead).toEqual([]);
   });
 });
 
-describe("(e) etapa que NÃO é de perda continua sem pedir motivo (#4297)", () => {
-  it("move para etapa comum sem lost_reason na config, e nada é gravado em lost_reason", async () => {
-    const db = dbComNegocioAberto();
+describe("(e) a stage that is NOT a lost stage still requires no reason (#4297)", () => {
+  it("moves to an ordinary stage without lost_reason in config and does not write lost_reason", async () => {
+    const db = dbWithDealOpen();
     const action = getAction("create_or_move_lead");
 
-    const resultado = await action!.execute(ctxComLead(db.client as unknown as ActionCtx["admin"]), {
+    const result = await action!.execute(ctxWithLead(db.client as unknown as ActionCtx["admin"]), {
       pipeline_id: PIPE,
       stage_id: "triagem",
     });
 
-    expect(resultado).toEqual({ type: "create_or_move_lead", status: "success", detail: { moved: "lead-1" } });
-    const linha = db.tabelas.crm_leads.find((l) => l.id === "lead-1");
-    expect(linha?.stage_id).toBe("triagem");
-    expect(linha?.lost_reason ?? null).toBeNull();
+    expect(result).toEqual({ type: "create_or_move_lead", status: "success", detail: { moved: "lead-1" } });
+    const row = db.tabelas.crm_leads.find((l) => l.id === "lead-1");
+    expect(row?.stage_id).toBe("triagem");
+    expect(row?.lost_reason ?? null).toBeNull();
   });
 });

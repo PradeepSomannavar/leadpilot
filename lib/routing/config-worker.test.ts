@@ -7,35 +7,31 @@ import { routingConfigSchema } from "@/lib/schemas/routing";
 const NOW = new Date("2026-07-18T15:00:00Z");
 const cand = (userId: string): RoutingCandidate => ({ userId, currentLoad: 0, lastAssignedAt: null });
 
-/** Simula o worker resolvendo o modo a partir do que o painel gravou. */
 function workerDecisionForMode(mode: string, eligibles: RoutingCandidate[]) {
   const config = routingConfigSchema.parse({ mode });
   return decideRouting({ mode: config.mode, alreadyAssigned: false, eligibles, config, attempts: 0, now: NOW });
 }
 
-describe("config do painel → comportamento do worker (G5-04 acceptance 4)", () => {
-  it("mode='manual' (default do painel) ⇒ worker NÃO atribui", () => {
+describe("Dashboard configuration controls worker behavior (G5-04 acceptance 4)", () => {
+  it("Dashboard-default manual mode prevents worker assignment", () => {
     const action = workerDecisionForMode("manual", [cand("agent-a")]);
     expect(action).toEqual({ kind: "skip", reason: "manual_mode" });
   });
 
-  it("manager troca para 'round_robin' ⇒ worker passa a atribuir", () => {
+  it("Switching to round_robin enables worker assignment", () => {
     const action = workerDecisionForMode("round_robin", [cand("agent-a")]);
     expect(action).toEqual({ kind: "assign", userId: "agent-a" });
   });
 
-  it("capacidade do painel manda: atendente cheio fica inelegível ⇒ worker não atribui a ele", () => {
-    // capacity=2 e carga=1 ⇒ com folga (elegível).
+  it("Dashboard capacity excludes full attendants from assignment", () => {
     expect(isAttendantEligible({ isAvailable: true, capacity: 2, currentLoad: 1 }, NOW)).toBe(true);
-    // manager REDUZ capacity para 1 ⇒ mesma carga=1 agora enche ⇒ inelegível.
     expect(isAttendantEligible({ isAvailable: true, capacity: 1, currentLoad: 1 }, NOW)).toBe(false);
 
-    // Sem elegível, o worker reenfileira (backoff da config) em vez de atribuir.
     const action = workerDecisionForMode("round_robin", []);
     expect(action.kind).toBe("requeue");
   });
 
-  it("knobs do painel (backoff) alimentam o requeue do worker — não são hardcode", () => {
+  it("Dashboard backoff knobs feed worker requeue instead of hardcoded values", () => {
     const config = routingConfigSchema.parse({ mode: "round_robin", backoff_seconds: 120 });
     const action = decideRouting({ mode: "round_robin", alreadyAssigned: false, eligibles: [], config, attempts: 0, now: NOW });
     expect(action.kind).toBe("requeue");

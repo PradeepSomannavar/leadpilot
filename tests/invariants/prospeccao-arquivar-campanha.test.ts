@@ -8,10 +8,10 @@ const pool = new pg.Pool({
   max: 4,
 });
 
-const ORG_A = "0a130000-0000-4000-8000-000000000001";
+const ORG = "0a130000-0000-4000-8000-000000000001";
 const ORG_B = "0a130000-0000-4000-8000-000000000002";
-const RASCUNHO = "0a130000-1111-4000-8000-000000000001";
-const RODANDO = "0a130000-1111-4000-8000-000000000002";
+const DRAFT = "0a130000-1111-4000-8000-000000000001";
+const RUNNING = "0a130000-1111-4000-8000-000000000002";
 
 const CONFIG = {
   agent_id: "0a130000-2222-4000-8000-000000000001",
@@ -27,7 +27,7 @@ const CONFIG = {
 };
 
 const db = pool as unknown as pg.Pool;
-async function linha(id: string): Promise<{ status: string; config: Record<string, unknown> | null }> {
+async function row(id: string): Promise<{ status: string; config: Record<string, unknown> | null }> {
   const { rows } = await pool.query("select status, config from prospecting_campaigns where id = $1", [id]);
   return rows[0];
 }
@@ -36,36 +36,36 @@ beforeAll(async () => {
   await pool.query(
     `insert into organizations(id,slug,legal_name,display_name) values
        ($1,'arquivar-a','A','A'), ($2,'arquivar-b','B','B')`,
-    [ORG_A, ORG_B],
+    [ORG, ORG_B],
   );
-  const insere = (id: string, status: string, config: unknown) =>
+  const inserts = (id: string, status: string, config: unknown) =>
     pool.query(
       `insert into prospecting_campaigns(id,organization_id,request_id,name,search,status,config,channel_session_id)
        values ($1,$2,gen_random_uuid(),'arquivar','{}',$3,$4::jsonb,($4::jsonb->>'channel_session_id')::uuid)`,
-      [id, ORG_A, status, config === null ? null : JSON.stringify(config)],
+      [id, ORG, status, config === null ? null : JSON.stringify(config)],
     );
-  await insere(RASCUNHO, "draft", null);
-  await insere(RODANDO, "running", CONFIG);
+  await inserts(DRAFT, "draft", null);
+  await inserts(RUNNING, "running", CONFIG);
 });
 afterAll(() => pool.end());
 
-describe("arquivar e desarquivar num banco de verdade", () => {
-  it("rascunho sem configuração volta a null, não a {}", async () => {
-    await arquivarCampanha(db, ORG_A, RASCUNHO);
-    expect(Object.keys((await linha(RASCUNHO)).config ?? {})).toEqual(["arquivada_em"]);
-    await desarquivarCampanha(db, ORG_A, RASCUNHO);
-    expect((await linha(RASCUNHO)).config).toBeNull();
+describe("archive and unarchive in a real bank", () => {
+  it("unconfigured draft returns null, not {}", async () => {
+    await arquivarCampanha(db, ORG, DRAFT);
+    expect(Object.keys((await row(DRAFT)).config ?? {})).toEqual(["arquivada_em"]);
+    await desarquivarCampanha(db, ORG, DRAFT);
+    expect((await row(DRAFT)).config).toBeNull();
   });
 
-  it("campanha rodando fica pausada e volta com a configuração inteira", async () => {
-    await arquivarCampanha(db, ORG_A, RODANDO);
-    expect((await linha(RODANDO)).status).toBe("paused");
-    await desarquivarCampanha(db, ORG_A, RODANDO);
-    expect(await linha(RODANDO)).toEqual({ status: "paused", config: CONFIG });
+  it("campaign running is paused and returns with the entire configuration", async () => {
+    await arquivarCampanha(db, ORG, RUNNING);
+    expect((await row(RUNNING)).status).toBe("paused");
+    await desarquivarCampanha(db, ORG, RUNNING);
+    expect(await row(RUNNING)).toEqual({ status: "paused", config: CONFIG });
   });
 
-  it("outra organização não arquiva a campanha, mesmo sabendo o id", async () => {
-    await expect(arquivarCampanha(db, ORG_B, RASCUNHO)).rejects.toMatchObject({ status: 404 });
-    expect((await linha(RASCUNHO)).config).toBeNull();
+  it("another organization does not archive the campaign, even though it knows the ID", async () => {
+    await expect(arquivarCampanha(db, ORG_B, DRAFT)).rejects.toMatchObject({ status: 404 });
+    expect((await row(DRAFT)).config).toBeNull();
   });
 });

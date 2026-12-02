@@ -16,39 +16,39 @@ const pool = new pg.Pool({
 });
 const log = createLogger();
 
-const ORG_A = "ed0a0000-0000-4000-8000-00000000000a";
+const ORG = "ed0a0000-0000-4000-8000-00000000000a";
 const ORG_B = "ed0b0000-0000-4000-8000-00000000000b";
-/** Não existe em `contacts`: é o que faz o enfileiramento do turno falhar na FK. */
-const CONTATO_FANTASMA = "ed0f0000-0000-4000-8000-0000000000ff";
 
-const MIL = 1000;
+const CONTACTFANTASMA = "ed0f0000-0000-4000-8000-0000000000ff";
+
+const THOUSAND = 1000;
 
 let seq = 0;
-function proximoId(): string {
+function nextId(): string {
   seq += 1;
   return `ed000000-0000-4000-8000-${String(seq).padStart(12, "0")}`;
 }
 
-interface Cenario {
+interface Scenario {
   org: string;
   session: string;
   conv: string;
 }
 
-/** Organização com canal, conversa e agente publicado — o turno PASSARIA do portão. */
-async function montarOrganizacao(org: string, slug: string): Promise<Cenario> {
-  const contato = proximoId();
-  const session = proximoId();
-  const conv = proximoId();
-  const agent = proximoId();
-  const version = proximoId();
+
+async function buildOrganization(org: string, slug: string): Promise<Scenario> {
+  const contact = nextId();
+  const session = nextId();
+  const conv = nextId();
+  const agent = nextId();
+  const version = nextId();
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2, $3, $4)`,
     [org, slug, slug, slug],
   );
   await pool.query(
     `insert into contacts (id, organization_id, name, phone_number) values ($1, $2, 'Cliente', $3)`,
-    [contato, org, `+55119${String(seq).padStart(8, "0")}`],
+    [contact, org, `+55119${String(seq).padStart(8, "0")}`],
   );
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
@@ -58,7 +58,7 @@ async function montarOrganizacao(org: string, slug: string): Promise<Cenario> {
   await pool.query(
     `insert into conversations (id, organization_id, contact_id, channel_session_id, status, is_group)
      values ($1, $2, $3, $4, 'open', false)`,
-    [conv, org, contato, session],
+    [conv, org, contact, session],
   );
   await pool.query(
     `insert into ai_agents (id, organization_id, name, system_prompt, kind)
@@ -75,7 +75,7 @@ async function montarOrganizacao(org: string, slug: string): Promise<Cenario> {
   return { org, session, conv };
 }
 
-async function despachosMoribundos(c: Cenario, quantos: number): Promise<void> {
+async function despachosMoribundos(c: Scenario, howMany: number): Promise<void> {
   await pool.query(
     `insert into event_log (organization_id, event_type, entity_kind, entity_id, payload, status, attempts)
      select $1::uuid, 'ai_agent.dispatch_requested', 'message', gen_random_uuid(),
@@ -83,78 +83,78 @@ async function despachosMoribundos(c: Cenario, quantos: number): Promise<void> {
                                'channel_session_id', $4::text, 'inbound_message_id', gen_random_uuid()::text),
             'pending', 4
        from generate_series(1, $5::int)`,
-    [c.org, c.conv, CONTATO_FANTASMA, c.session, quantos],
+    [c.org, c.conv, CONTACTFANTASMA, c.session, howMany],
   );
 }
 
-async function contar(sql: string, params: unknown[]): Promise<number> {
+async function count(sql: string, params: unknown[]): Promise<number> {
   const { rows } = await pool.query<{ n: number }>(sql, params);
   return rows[0]!.n;
 }
 
-const avisosAbertos = (org: string) =>
-  contar(
+const noticesAbertos = (org: string) =>
+  count(
     `select count(*)::int as n from agent_inbox_items
       where organization_id = $1 and kind = 'event_dead' and status = 'open'`,
     [org],
   );
-const avisosTotais = (org: string) =>
-  contar(
+const noticesTotals = (org: string) =>
+  count(
     `select count(*)::int as n from agent_inbox_items where organization_id = $1 and kind = 'event_dead'`,
     [org],
   );
 const mortos = (org: string) =>
-  contar(
+  count(
     `select count(*)::int as n from event_log
       where organization_id = $1 and event_type = 'ai_agent.dispatch_requested' and status = 'dead'`,
     [org],
   );
 
-const KNOBS = { batchSize: MIL, intervalMs: 0, idleIntervalMs: 0, debounceMs: 0, reapTimeoutMs: 300_000 };
+const KNOBS = { batchSize: THOUSAND, intervalMs: 0, idleIntervalMs: 0, debounceMs: 0, reapTimeoutMs: 300_000 };
 
-let a: Cenario;
-let b: Cenario;
+let a: Scenario;
+let b: Scenario;
 
 beforeAll(async () => {
-  a = await montarOrganizacao(ORG_A, "morto-a");
-  b = await montarOrganizacao(ORG_B, "morto-b");
+  a = await buildOrganization(ORG, "morto-a");
+  b = await buildOrganization(ORG_B, "morto-b");
 });
 
 afterAll(async () => {
   await pool.end();
 });
 
-describe("despacho da IA que morre — a Central recebe UM aviso por organização", () => {
-  it(`${MIL} despachos mortos no mesmo tick abrem UM aviso`, async () => {
-    await despachosMoribundos(a, MIL);
+describe("dispatch of AI that dies — Central receives ONE notice per organization", () => {
+  it(`${THOUSAND} dead dispatches on the same tick open ONE warning`, async () => {
+    await despachosMoribundos(a, THOUSAND);
 
     await drainTick(pool, KNOBS, log);
 
-    expect(await mortos(ORG_A), "o controle: os mil despachos precisam ter morrido de fato").toBe(MIL);
-    expect(await avisosAbertos(ORG_A), "a Central foi inundada — ou ficou muda").toBe(1);
+    expect(await mortos(ORG), "o controle: os mil despachos precisam ter morrido de fato").toBe(THOUSAND);
+    expect(await noticesAbertos(ORG), "a Central foi inundada — ou ficou muda").toBe(1);
   }, 300_000);
 
-  it("o aviso aberto de uma organização não cala a VIZINHA", async () => {
-    expect(await avisosAbertos(ORG_A)).toBe(1);
+  it("an organization's open notice does not silence its NEIGHBOR", async () => {
+    expect(await noticesAbertos(ORG)).toBe(1);
     await despachosMoribundos(b, 1);
 
     await drainTick(pool, KNOBS, log);
 
     expect(await mortos(ORG_B)).toBe(1);
-    expect(await avisosAbertos(ORG_B), "o dedupe vazou entre organizações").toBe(1);
+    expect(await noticesAbertos(ORG_B), "o dedupe vazou entre organizações").toBe(1);
   }, 60_000);
 
-  it("resolvido o aviso, a próxima morte abre OUTRO", async () => {
+  it("resolved the warning, the next death opens ANOTHER", async () => {
     await pool.query(
       `update agent_inbox_items set status = 'resolved' where organization_id = $1 and kind = 'event_dead'`,
-      [ORG_A],
+      [ORG],
     );
     await despachosMoribundos(a, 1);
 
     await drainTick(pool, KNOBS, log);
 
-    expect(await mortos(ORG_A)).toBe(MIL + 1);
-    expect(await avisosTotais(ORG_A), "resolver o aviso deixou a organização cega para a próxima pane").toBe(2);
-    expect(await avisosAbertos(ORG_A)).toBe(1);
+    expect(await mortos(ORG)).toBe(THOUSAND + 1);
+    expect(await noticesTotals(ORG), "resolver o aviso deixou a organização cega para a próxima pane").toBe(2);
+    expect(await noticesAbertos(ORG)).toBe(1);
   }, 60_000);
 });

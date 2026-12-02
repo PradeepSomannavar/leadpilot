@@ -11,7 +11,7 @@ const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
 
-test("agência cria cliente, entra, volta e perde delegação quando desabilitada", async ({
+test("agency creates client, enters, returns and loses delegation when disabled", async ({
   page,
   browser,
 }, testInfo) => {
@@ -24,10 +24,9 @@ test("agência cria cliente, entra, volta e perde delegação quando desabilitad
   const operator = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
   operator.on("page", esperarARevelacaoNasCargas);
   const clientIds: string[] = [];
-  // Doc 321 (1A): o módulo nasce desligado. Guarda o estado de antes para devolvê-lo.
-  const antes = await db.from("platform_config").select("valor").eq("chave", "MODULO_AGENCIAS").maybeSingle();
-  if (antes.error) throw antes.error;
-  const moduloAntes = (antes.data?.valor as string | null) ?? null;
+  const before = await db.from("platform_config").select("valor").eq("chave", "MODULO_AGENCIAS").maybeSingle();
+  if (before.error) throw before.error;
+  const modulebefore = (before.data?.valor as string | null) ?? null;
   try {
     await afirmarDonoDoServidor(lerCreds().users.dono!.email);
     const user = await db.auth.admin.createUser({ email, password, email_confirm: true });
@@ -56,21 +55,19 @@ test("agência cria cliente, entra, volta e perde delegação quando desabilitad
       });
     if (member.error) throw member.error;
     await loginComoDono(page, lerCreds());
-    // Desligado: o painel da empresa não oferece agência e a rota não existe.
     await db.from("platform_config").delete().eq("chave", "MODULO_AGENCIAS");
     await page.goto(`/admin/tenants/${agency}`);
-    // O card é renderizado no servidor: depois do `goto`, ausente é ausente.
     await expect(
       page.getByRole("heading", { name: "Client organization management", exact: true }),
     ).toHaveCount(0);
     expect((await page.request.get("/api/v1/agencia/clientes")).status()).toBe(404);
-    const ligar = await db
+    const enable = await db
       .from("platform_config")
       .upsert(
         { chave: "MODULO_AGENCIAS", valor: "ligado", eh_segredo: false, semeado_do_env: false },
         { onConflict: "chave" },
       );
-    if (ligar.error) throw ligar.error;
+    if (enable.error) throw enable.error;
     await page.goto(`/admin/tenants/${agency}`);
     await page.getByLabel("Allow this agency to manage client organizations").check();
     await page.getByLabel("Client organization limit").fill("1");
@@ -148,26 +145,23 @@ test("agência cria cliente, entra, volta e perde delegação quando desabilitad
       })
       .toBe(true);
   } finally {
-    if (moduloAntes === null) await db.from("platform_config").delete().eq("chave", "MODULO_AGENCIAS");
+    if (modulebefore === null) await db.from("platform_config").delete().eq("chave", "MODULO_AGENCIAS");
     else
       await db
         .from("platform_config")
         .upsert(
-          { chave: "MODULO_AGENCIAS", valor: moduloAntes, eh_segredo: false, semeado_do_env: false },
+          { chave: "MODULO_AGENCIAS", valor: modulebefore, eh_segredo: false, semeado_do_env: false },
           { onConflict: "chave" },
         );
     await operator.close();
     await page.goto("about:blank");
     if (agency) {
-      // Recupera também cliente criado antes de uma asserção falhar.
       const links = await db
         .from("agencia_clientes")
         .select("organization_id")
         .eq("agencia_id", agency);
       for (const row of links.data ?? [])
         if (!clientIds.includes(row.organization_id)) clientIds.push(row.organization_id);
-      // O recibo é imutável para service_role. A limpeza do teste usa a conexão
-      // PostgreSQL da bancada, sempre limitada aos UUIDs desta fixture.
       const cleanup = new pg.Client({ connectionString: credentials.dbUrl });
       await cleanup.connect();
       try {
@@ -177,9 +171,9 @@ test("agência cria cliente, entra, volta e perde delegação quando desabilitad
         await cleanup.query("delete from agencia_clientes where agencia_id=$1", [agency]);
         await cleanup.query("delete from organizations where id=any($1::uuid[])", [[agency, ...clientIds]]);
         await cleanup.query("commit");
-      } catch (error) {
+      } catch (errorr) {
         await cleanup.query("rollback");
-        throw error;
+        throw errorr;
       } finally { await cleanup.end(); }
     }
     if (actor) {

@@ -41,7 +41,7 @@ vi.mock("@hello-pangea/dnd", () => ({
   },
 }));
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useUser: () => ({ id: "u-eu" }) }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
@@ -50,9 +50,9 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 
 import { TarefasClient } from "@/app/app/tasks/_components/TarefasClient";
 
-const LIMITE_DO_QUADRO = 200;
+const LIMIT_BOARD = 200;
 
-function tarefa(over: Partial<Tarefa> & Pick<Tarefa, "id">): Tarefa {
+function task(over: Partial<Tarefa> & Pick<Tarefa, "id">): Tarefa {
   return {
     organization_id: "org-1",
     title: `Tarefa ${over.id}`,
@@ -71,46 +71,46 @@ function tarefa(over: Partial<Tarefa> & Pick<Tarefa, "id">): Tarefa {
   } as Tarefa;
 }
 
-const json = (corpo: unknown) =>
-  new Response(JSON.stringify(corpo), {
+const json = (body: unknown) =>
+  new Response(JSON.stringify(body), {
     status: 200,
     headers: { "Content-Type": "application/json" },
   });
 
-/** O que a rota devolve para a LISTA (sem `limite`) e para o QUADRO (com ele). */
-let daLista: Tarefa[] = [];
-let doQuadro: Tarefa[] = [];
-/** Quando ligado, o PATCH fica pendente até `liberarOPatch()` — é assim que se
- *  mede o cartão mudando de coluna ANTES de o servidor responder. */
-let postergarOPatch = false;
-let liberarOPatch: (() => void) | null = null;
-/** Simula a OUTRA ABA escrevendo por cima enquanto o nosso PATCH está no ar. */
-let outraAbaEscreveu: SituacaoDaTarefa | null = null;
 
-const idDaUrl = (url: string) => String(url).split("/").at(-1) ?? "";
+let ofList: Tarefa[] = [];
+let doBoard: Tarefa[] = [];
 
-const fetchEspiao = vi.fn(async (url: string, init?: RequestInit) => {
+
+let postergarPatch = false;
+let releasePatch: (() => void) | null = null;
+
+let otherTabWrote: SituacaoDaTarefa | null = null;
+
+const idOfUrl = (url: string) => String(url).split("/").at(-1) ?? "";
+
+const fetchSpy = vi.fn(async (url: string, init?: RequestInit) => {
   if (init?.method === "PATCH") {
-    const corpo = JSON.parse(String(init.body)) as { status?: SituacaoDaTarefa };
-    const aplica = () => {
-      // O que fica GRAVADO é a última escrita: se a outra aba escreveu no meio,
-      // o servidor devolve o valor dela, não o nosso.
-      const efetiva = outraAbaEscreveu ?? corpo.status;
+    const body = JSON.parse(String(init.body)) as { status?: SituacaoDaTarefa };
+    const applies = () => {
+
+
+      const efetiva = otherTabWrote ?? body.status;
       if (efetiva) {
-        doQuadro = doQuadro.map((t) => (t.id === idDaUrl(url) ? { ...t, status: efetiva } : t));
-        daLista = daLista.map((t) => (t.id === idDaUrl(url) ? { ...t, status: efetiva } : t));
+        doBoard = doBoard.map((t) => (t.id === idOfUrl(url) ? { ...t, status: efetiva } : t));
+        ofList = ofList.map((t) => (t.id === idOfUrl(url) ? { ...t, status: efetiva } : t));
       }
-      return json({ data: { task: { ...tarefa({ id: idDaUrl(url) }), ...corpo } } });
+      return json({ data: { task: { ...task({ id: idOfUrl(url) }), ...body } } });
     };
-    if (postergarOPatch) {
-      return new Promise<Response>((res) => {
-        liberarOPatch = () => res(aplica());
+    if (postergarPatch) {
+      return new Promise<Response>((response) => {
+        releasePatch = () => response(applies());
       });
     }
-    return aplica();
+    return applies();
   }
   const u = String(url);
-  return json({ data: { tasks: u.includes(`limite=${LIMITE_DO_QUADRO}`) ? doQuadro : daLista } });
+  return json({ data: { tasks: u.includes(`limite=${LIMIT_BOARD}`) ? doBoard : ofList } });
 });
 
 beforeAll(() => {
@@ -125,47 +125,47 @@ beforeEach(() => {
   dnd.onDragEnd = null;
   dnd.semArrasto.clear();
   dnd.colunasSemSoltar.clear();
-  fetchEspiao.mockClear();
-  vi.stubGlobal("fetch", fetchEspiao);
-  postergarOPatch = false;
-  liberarOPatch = null;
-  outraAbaEscreveu = null;
-  daLista = [
-    tarefa({ id: "t-1" }),
-    tarefa({ id: "t-2", status: "in_progress" }),
-    tarefa({ id: "t-3", status: "done" }),
-    tarefa({ id: "t-4", status: "cancelled" }),
+  fetchSpy.mockClear();
+  vi.stubGlobal("fetch", fetchSpy);
+  postergarPatch = false;
+  releasePatch = null;
+  otherTabWrote = null;
+  ofList = [
+    task({ id: "t-1" }),
+    task({ id: "t-2", status: "in_progress" }),
+    task({ id: "t-3", status: "done" }),
+    task({ id: "t-4", status: "cancelled" }),
   ];
-  doQuadro = [...daLista];
+  doBoard = [...ofList];
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
-function renderTela(podeEditar = true) {
+function renderScreen(canEdit = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <TarefasClient podeEditar={podeEditar} />
+      <TarefasClient podeEditar={canEdit} />
     </QueryClientProvider>,
   );
 }
 
-async function abrirQuadro(podeEditar = true) {
-  renderTela(podeEditar);
-  await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
+async function openBoard(canEdit = true) {
+  renderScreen(canEdit);
+  await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
   await userEvent.click(screen.getByRole("button", { name: "Board" }));
-  const quadro = await screen.findByTestId("tarefas-quadro");
+  const board = await screen.findByTestId("tarefas-quadro");
   await waitFor(() => expect(dnd.onDragEnd).not.toBeNull());
-  return quadro;
+  return board;
 }
 
-async function arrastar(origem: SituacaoDaTarefa, destino: string, id = "t-1") {
+async function drag(origin: SituacaoDaTarefa, destination: string, id = "t-1") {
   await waitFor(() => expect(dnd.onDragEnd).not.toBeNull());
   await act(async () => {
     dnd.onDragEnd?.({
       draggableId: id,
-      source: { droppableId: origem, index: 0 },
-      destination: { droppableId: destino, index: 0 },
+      source: { droppableId: origin, index: 0 },
+      destination: { droppableId: destination, index: 0 },
       reason: "DROP",
       type: "DEFAULT",
       mode: "FLUID",
@@ -173,50 +173,50 @@ async function arrastar(origem: SituacaoDaTarefa, destino: string, id = "t-1") {
   });
 }
 
-const urls = () => fetchEspiao.mock.calls.map(([url]) => String(url));
+const urls = () => fetchSpy.mock.calls.map(([url]) => String(url));
 const patches = () =>
-  fetchEspiao.mock.calls.filter(([, init]) => init?.method === "PATCH") as Array<
+  fetchSpy.mock.calls.filter(([, init]) => init?.method === "PATCH") as Array<
     [string, RequestInit]
   >;
 
-describe("Tarefas — visão em quadro", () => {
-  it("⭐ a tela oferece a terceira visão, ao lado de Lista e Calendário", async () => {
-    renderTela();
-    await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
+describe("Tasks — board view", () => {
+  it("⭐ the screen offers the third view, next to List and Calendar", async () => {
+    renderScreen();
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
 
     expect(screen.getByRole("button", { name: "List" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Calendar" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Board" })).toBeTruthy();
   });
 
-  it("o quadro mostra uma coluna por situação, com cada tarefa na sua", async () => {
-    const quadro = await abrirQuadro();
+  it("the table shows one column per situation, with each task in its", async () => {
+    const board = await openBoard();
 
-    expect(within(quadro).getByTestId("tarefas-coluna-pending")).toBeTruthy();
-    expect(within(quadro).getByTestId("tarefas-coluna-in_progress")).toBeTruthy();
-    expect(within(quadro).getByTestId("tarefas-coluna-done")).toBeTruthy();
-    expect(within(quadro).getByTestId("tarefas-coluna-cancelled")).toBeTruthy();
+    expect(within(board).getByTestId("tarefas-coluna-pending")).toBeTruthy();
+    expect(within(board).getByTestId("tarefas-coluna-in_progress")).toBeTruthy();
+    expect(within(board).getByTestId("tarefas-coluna-done")).toBeTruthy();
+    expect(within(board).getByTestId("tarefas-coluna-cancelled")).toBeTruthy();
 
     expect(
-      within(within(quadro).getByTestId("tarefas-coluna-pending")).getByTestId(
+      within(within(board).getByTestId("tarefas-coluna-pending")).getByTestId(
         "tarefa-no-quadro-t-1",
       ),
     ).toBeTruthy();
     expect(
-      within(within(quadro).getByTestId("tarefas-coluna-in_progress")).getByTestId(
+      within(within(board).getByTestId("tarefas-coluna-in_progress")).getByTestId(
         "tarefa-no-quadro-t-2",
       ),
     ).toBeTruthy();
     expect(
-      within(within(quadro).getByTestId("tarefas-coluna-done")).getByTestId("tarefa-no-quadro-t-3"),
+      within(within(board).getByTestId("tarefas-coluna-done")).getByTestId("tarefa-no-quadro-t-3"),
     ).toBeTruthy();
   });
 
-  it("⭐ arrastar o cartão grava a situação nova — e SÓ ela", async () => {
-    doQuadro = [tarefa({ id: "t-1", status: "pending", title: "Call back" })];
-    await abrirQuadro();
+  it("⭐ dragging the card records the new situation — and ONLY it", async () => {
+    doBoard = [task({ id: "t-1", status: "pending", title: "Call back" })];
+    await openBoard();
 
-    await arrastar("pending", "in_progress");
+    await drag("pending", "in_progress");
 
     await waitFor(() => expect(patches()).toHaveLength(1));
     const [url, init] = patches()[0]!;
@@ -224,39 +224,39 @@ describe("Tarefas — visão em quadro", () => {
     expect(JSON.parse(String(init.body))).toEqual({ status: "in_progress" });
   });
 
-  it("a tarefa que muda de coluna não some enquanto o servidor responde", async () => {
-    doQuadro = [tarefa({ id: "t-1", status: "pending" })];
-    postergarOPatch = true;
-    await abrirQuadro();
+  it("the task that changes columns does not disappear while the server responds", async () => {
+    doBoard = [task({ id: "t-1", status: "pending" })];
+    postergarPatch = true;
+    await openBoard();
 
-    await arrastar("pending", "done");
+    await drag("pending", "done");
 
-    // O PATCH ainda está no ar e o cartão JÁ está na coluna de destino — sem
-    // isso o gesto pareceria não ter funcionado até o refetch chegar.
+
+
     expect(
       within(screen.getByTestId("tarefas-coluna-done")).getByTestId("tarefa-no-quadro-t-1"),
     ).toBeTruthy();
 
     await act(async () => {
-      liberarOPatch?.();
+      releasePatch?.();
     });
     await waitFor(() => expect(patches()).toHaveLength(1));
   });
 
-  it("⭐ duas abas na mesma tarefa: a última escrita vence, e a tela mostra a do servidor", async () => {
-    doQuadro = [tarefa({ id: "t-1", status: "pending" })];
-    postergarOPatch = true;
-    // A outra aba move a MESMA tarefa enquanto o nosso PATCH está no ar.
-    outraAbaEscreveu = "cancelled";
-    await abrirQuadro();
+  it("⭐ two tabs on the same task: the last one written wins, and the screen shows the one on the server", async () => {
+    doBoard = [task({ id: "t-1", status: "pending" })];
+    postergarPatch = true;
 
-    await arrastar("pending", "done");
+    otherTabWrote = "cancelled";
+    await openBoard();
+
+    await drag("pending", "done");
     await act(async () => {
-      liberarOPatch?.();
+      releasePatch?.();
     });
 
-    // Nada foi zerado (o corpo do PATCH leva só `status` — provado acima), e a
-    // tela NÃO insiste na nossa coluna: quem manda é o que o servidor devolveu.
+
+
     await waitFor(() =>
       expect(
         within(screen.getByTestId("tarefas-coluna-cancelled")).getByTestId("tarefa-no-quadro-t-1"),
@@ -267,38 +267,38 @@ describe("Tarefas — visão em quadro", () => {
     ).toBeNull();
   });
 
-  it("⭐ tarefa com situação desconhecida não desaparece: cai na coluna própria", async () => {
-    doQuadro = [
-      tarefa({ id: "t-1" }),
-      { ...tarefa({ id: "t-9" }), status: "em_revisao" as SituacaoDaTarefa },
+  it("⭐ task with unknown status does not disappear: it falls into the appropriate column", async () => {
+    doBoard = [
+      task({ id: "t-1" }),
+      { ...task({ id: "t-9" }), status: "em_revisao" as SituacaoDaTarefa },
     ];
-    const quadro = await abrirQuadro();
+    const board = await openBoard();
 
-    const semSituacao = within(quadro).getByTestId("tarefas-coluna-sem_situacao");
-    expect(within(semSituacao).getByTestId("tarefa-no-quadro-t-9")).toBeTruthy();
-    // E a coluna só existe porque há cartão nela: quadro com cinco colunas
-    // fixas mentiria sobre o vocabulário do produto.
-    expect(within(quadro).getByTestId("tarefas-coluna-pending")).toBeTruthy();
+    const withoutStatus = within(board).getByTestId("tarefas-coluna-sem_situacao");
+    expect(within(withoutStatus).getByTestId("tarefa-no-quadro-t-9")).toBeTruthy();
+
+
+    expect(within(board).getByTestId("tarefas-coluna-pending")).toBeTruthy();
   });
 
-  it("⭐ o quadro pede carga LIMITADA — não a base inteira", async () => {
-    renderTela();
-    await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
-    const antes = urls().length;
+  it("⭐ the frame requires LIMITED charging — not the entire base", async () => {
+    renderScreen();
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+    const before = urls().length;
 
     await userEvent.click(screen.getByRole("button", { name: "Board" }));
     await screen.findByTestId("tarefas-quadro");
 
-    const depois = urls().slice(antes);
-    expect(depois).toHaveLength(1);
-    expect(depois[0]).toContain(`limite=${LIMITE_DO_QUADRO}`);
-    expect(depois[0]).not.toContain("aberto=");
-    expect(depois[0]).not.toContain("status=");
+    const after = urls().slice(before);
+    expect(after).toHaveLength(1);
+    expect(after[0]).toContain(`limite=${LIMIT_BOARD}`);
+    expect(after[0]).not.toContain("aberto=");
+    expect(after[0]).not.toContain("status=");
   });
 
-  it("quando a resposta bate no limite, a tela avisa que está cortada", async () => {
-    doQuadro = Array.from({ length: LIMITE_DO_QUADRO }, (_, i) => tarefa({ id: `t-${i}` }));
-    await abrirQuadro();
+  it("when the response reaches the limit, the screen warns that it is cut off", async () => {
+    doBoard = Array.from({ length: LIMIT_BOARD }, (_, i) => task({ id: `t-${i}` }));
+    await openBoard();
 
     expect(
       screen.getByText(
@@ -307,8 +307,8 @@ describe("Tarefas — visão em quadro", () => {
     ).toBeTruthy();
   });
 
-  it("com poucas tarefas não há aviso de corte", async () => {
-    await abrirQuadro();
+  it("with few tasks there is no cut-off notice", async () => {
+    await openBoard();
 
     expect(
       screen.queryByText(
@@ -317,27 +317,27 @@ describe("Tarefas — visão em quadro", () => {
     ).toBeNull();
   });
 
-  it("⭐ quem só lê não arrasta — o cartão nasce sem o gesto", async () => {
-    await abrirQuadro(false);
+  it("⭐ those who only read don't drag — the card is born without the gesture", async () => {
+    await openBoard(false);
 
     expect(dnd.semArrasto.get("t-1")).toBe(true);
     expect(dnd.colunasSemSoltar.get("pending")).toBe(true);
 
-    // E mesmo que um gesto escapasse, a tela não escreve por conta própria.
-    await arrastar("pending", "done");
+
+    await drag("pending", "done");
     expect(patches()).toHaveLength(0);
   });
 
-  it("quem pode editar arrasta", async () => {
-    await abrirQuadro(true);
+  it("who can edit drag", async () => {
+    await openBoard(true);
 
     expect(dnd.semArrasto.get("t-1")).toBe(false);
     expect(dnd.colunasSemSoltar.get("pending")).toBe(false);
   });
 
-  it("no quadro o filtro de situação não aparece: as colunas SÃO as situações", async () => {
-    renderTela();
-    await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
+  it("the situation filter does not appear on the board: the columns ARE the situations", async () => {
+    renderScreen();
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
     expect(screen.getByRole("combobox", { name: "Status" })).toBeTruthy();
 
     await userEvent.click(screen.getByRole("button", { name: "Board" }));
@@ -345,15 +345,15 @@ describe("Tarefas — visão em quadro", () => {
   });
 });
 
-describe("Tarefas — Lista e Calendário continuam como estavam", () => {
-  it("⭐ a tela abre na Lista, e voltar do Quadro devolve a Lista", async () => {
-    renderTela();
-    await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
+describe("Tasks — List and Calendar remain as they were", () => {
+  it("⭐ the screen opens to the List, and returning from the Board returns the List", async () => {
+    renderScreen();
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
 
-    const lista = await screen.findByTestId("tarefas-lista");
-    expect(lista.className).not.toContain("md:hidden");
-    // O controle positivo: a lista usa uma carga só, sem o limite do quadro.
-    expect(urls().every((u) => !u.includes(`limite=${LIMITE_DO_QUADRO}`))).toBe(true);
+    const list = await screen.findByTestId("tarefas-lista");
+    expect(list.className).not.toContain("md:hidden");
+
+    expect(urls().every((u) => !u.includes(`limite=${LIMIT_BOARD}`))).toBe(true);
 
     await userEvent.click(screen.getByRole("button", { name: "Board" }));
     await screen.findByTestId("tarefas-quadro");
@@ -365,34 +365,34 @@ describe("Tarefas — Lista e Calendário continuam como estavam", () => {
     expect(screen.queryByTestId("tarefas-quadro")).toBeNull();
   });
 
-  it("o calendário continua abrindo pelo seu botão", async () => {
-    renderTela();
-    await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
+  it("the calendar keeps opening by your button", async () => {
+    renderScreen();
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
 
     await userEvent.click(screen.getByRole("button", { name: "Calendar" }));
-    const calendario = await screen.findByTestId("tarefas-calendario");
-    expect(calendario.className).toContain("md:block");
+    const calendar = await screen.findByTestId("tarefas-calendario");
+    expect(calendar.className).toContain("md:block");
     expect(screen.getByTestId("tarefas-lista").className).toContain("md:hidden");
   });
 });
-describe("Tarefas — o quadro segue o servidor depois de mover", () => {
-  it("a tarefa que VOLTA para a situação de origem não fica presa na coluna antiga", async () => {
-    doQuadro = [tarefa({ id: "t-1", status: "pending" }), tarefa({ id: "t-2", status: "pending" })];
-    await abrirQuadro();
+describe("Tasks — board follows server after moving", () => {
+  it("the task that RETURN to the original situation is not stuck in the old column", async () => {
+    doBoard = [task({ id: "t-1", status: "pending" }), task({ id: "t-2", status: "pending" })];
+    await openBoard();
 
-    await arrastar("pending", "done", "t-1");
+    await drag("pending", "done", "t-1");
     await waitFor(() =>
       expect(within(screen.getByTestId("tarefas-coluna-done")).getByTestId("tarefa-no-quadro-t-1")).toBeTruthy(),
     );
 
-    // Pelo formulário (ou outra aba), a t-1 volta a "pending" no servidor.
-    doQuadro = doQuadro.map((t) => (t.id === "t-1" ? { ...t, status: "pending" } : t));
-    // Qualquer escrita refaz a busca: arrasta a t-2.
-    await arrastar("pending", "in_progress", "t-2");
+
+    doBoard = doBoard.map((t) => (t.id === "t-1" ? { ...t, status: "pending" } : t));
+
+    await drag("pending", "in_progress", "t-2");
     await waitFor(() =>
       expect(within(screen.getByTestId("tarefas-coluna-in_progress")).getByTestId("tarefa-no-quadro-t-2")).toBeTruthy(),
     );
-    await waitFor(() => expect(fetchEspiao.mock.calls.filter(([u, i]) => !i && String(u).includes("limite=200")).length).toBeGreaterThanOrEqual(3));
+    await waitFor(() => expect(fetchSpy.mock.calls.filter(([u, i]) => !i && String(u).includes("limite=200")).length).toBeGreaterThanOrEqual(3));
 
     expect(within(screen.getByTestId("tarefas-coluna-pending")).queryByTestId("tarefa-no-quadro-t-1")).not.toBeNull();
   });

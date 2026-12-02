@@ -7,70 +7,69 @@ import {
   validaCamposExigidos,
 } from "./campos-exigidos";
 
-const ETAPA_PROPOSTA = "55555555-5555-4555-8555-555555555555";
-const ETAPA_OUTRA = "66666666-6666-4666-8666-666666666666";
+const STAGE_PROPOSAL = "55555555-5555-4555-8555-555555555555";
+const STAGE_OTHER = "66666666-6666-4666-8666-666666666666";
 
-function settingsDeCampo(regra: Record<string, unknown>): unknown {
+function settingsOfField(rule: Record<string, unknown>): unknown {
   return {
     fields: [
-      { key: "concorrente", label: "Concorrente", type: "text", ...regra },
+      { key: "concorrente", label: "Concorrente", type: "text", ...rule },
     ],
   };
 }
 
-describe("validaCamposExigidos — o que o funil exige", () => {
-  it("funil SEM obrigatorio_em não exige nada em nenhum destino (critério 3)", () => {
+describe("validaCamposExigidos — pipeline requirements", () => {
+  it("pipeline WITHOUT obrigatorio_em requires nothing at any destination (criterion 3)", () => {
     const lead = { custom_fields: {} };
-    // O campo nem tem `obrigatorio_em` — e tem `required: true`, o asterisco
-    // antigo, que NÃO barra movimento (significado antigo preservado).
+
+
     const settings = {
       fields: [
         { key: "concorrente", label: "Concorrente", type: "text", required: true },
       ],
     };
 
-    for (const destino of [
-      { stageId: ETAPA_PROPOSTA },
-      { stageId: ETAPA_PROPOSTA, desfecho: "won" as const },
-      { stageId: ETAPA_PROPOSTA, desfecho: "lost" as const },
+    for (const destination of [
+      { stageId: STAGE_PROPOSAL },
+      { stageId: STAGE_PROPOSAL, desfecho: "won" as const },
+      { stageId: STAGE_PROPOSAL, desfecho: "lost" as const },
     ]) {
-      expect(validaCamposExigidos({ lead, settingsDoFunil: settings, destino }).faltando).toEqual(
+      expect(validaCamposExigidos({ lead, settingsDoFunil: settings, destino: destination }).faltando).toEqual(
         [],
       );
     }
   });
 
-  it("exige na etapa declarada, e devolve chave, rótulo e tipo para a tela", () => {
-    const settings = settingsDeCampo({ obrigatorio_em: { etapas: [ETAPA_PROPOSTA] } });
+  it("requires field at declared stage and returns key, label and type for screen", () => {
+    const settings = settingsOfField({ obrigatorio_em: { etapas: [STAGE_PROPOSAL] } });
 
-    const falta = validaCamposExigidos({
+    const missing = validaCamposExigidos({
       lead: { custom_fields: {} },
       settingsDoFunil: settings,
-      destino: { stageId: ETAPA_PROPOSTA },
+      destino: { stageId: STAGE_PROPOSAL },
     });
-    expect(falta.faltando).toEqual([
+    expect(missing.faltando).toEqual([
       { chave: "concorrente", rotulo: "Concorrente", tipo: "text" },
     ]);
 
-    // Controle: outra etapa não cobra o mesmo campo.
-    const outra = validaCamposExigidos({
+
+    const other = validaCamposExigidos({
       lead: { custom_fields: {} },
       settingsDoFunil: settings,
-      destino: { stageId: ETAPA_OUTRA },
+      destino: { stageId: STAGE_OTHER },
     });
-    expect(outra.faltando).toEqual([]);
+    expect(other.faltando).toEqual([]);
   });
 
-  it("o valor preenchido passa — e vem do lead OU da escrita (overlay do diálogo)", () => {
-    const settings = settingsDeCampo({ obrigatorio_em: { etapas: [ETAPA_PROPOSTA] } });
-    const destino = { stageId: ETAPA_PROPOSTA };
+  it("filled value passes from lead OR write overlay (dialog)", () => {
+    const settings = settingsOfField({ obrigatorio_em: { etapas: [STAGE_PROPOSAL] } });
+    const destination = { stageId: STAGE_PROPOSAL };
 
-    // Preenchido no lead.
     expect(
       validaCamposExigidos({
         lead: { custom_fields: { concorrente: "ACME" } },
         settingsDoFunil: settings,
-        destino,
+        destino: destination,
       }).faltando,
     ).toEqual([]);
 
@@ -78,49 +77,49 @@ describe("validaCamposExigidos — o que o funil exige", () => {
       validaCamposExigidos({
         lead: { custom_fields: {} },
         settingsDoFunil: settings,
-        destino,
+        destino: destination,
         customFieldsPropostos: { concorrente: "ACME" },
       }).faltando,
     ).toEqual([]);
   });
 
-  it("ao_perder só barra o fecho como perdido — movimento comum passa", () => {
-    const settings = settingsDeCampo({ obrigatorio_em: { ao_perder: true } });
+  it("ao_perder only blocks closing as lost: ordinary movement passes", () => {
+    const settings = settingsOfField({ obrigatorio_em: { ao_perder: true } });
     const lead = { custom_fields: {} };
 
-    // Movimento sem fecho: não pergunta.
+
     expect(
-      validaCamposExigidos({ lead, settingsDoFunil: settings, destino: { stageId: ETAPA_OUTRA } })
+      validaCamposExigidos({ lead, settingsDoFunil: settings, destino: { stageId: STAGE_OTHER } })
         .faltando,
     ).toEqual([]);
 
-    // Fechou como perdido: pergunta.
+
     expect(
       validaCamposExigidos({
         lead,
         settingsDoFunil: settings,
-        destino: { stageId: ETAPA_OUTRA, desfecho: "lost" },
+        destino: { stageId: STAGE_OTHER, desfecho: "lost" },
       }).faltando,
     ).toEqual([{ chave: "concorrente", rotulo: "Concorrente", tipo: "text" }]);
 
-    // Fechou como ganho: o gatilho da perda não vale.
+
     expect(
       validaCamposExigidos({
         lead,
         settingsDoFunil: settings,
-        destino: { stageId: ETAPA_OUTRA, desfecho: "won" },
+        destino: { stageId: STAGE_OTHER, desfecho: "won" },
       }).faltando,
     ).toEqual([]);
   });
 
-  it("ao_ganhar barre o fecho como ganho, e um valor presente encerra a cobrança", () => {
-    const settings = settingsDeCampo({ obrigatorio_em: { ao_ganhar: true } });
+  it("ao_ganhar blocks closing as won; present value satisfies requirement", () => {
+    const settings = settingsOfField({ obrigatorio_em: { ao_ganhar: true } });
 
     expect(
       validaCamposExigidos({
         lead: { custom_fields: {} },
         settingsDoFunil: settings,
-        destino: { stageId: ETAPA_OUTRA, desfecho: "won" },
+        destino: { stageId: STAGE_OTHER, desfecho: "won" },
       }).faltando,
     ).toHaveLength(1);
 
@@ -128,12 +127,12 @@ describe("validaCamposExigidos — o que o funil exige", () => {
       validaCamposExigidos({
         lead: { custom_fields: { concorrente: "ACME" } },
         settingsDoFunil: settings,
-        destino: { stageId: ETAPA_OUTRA, desfecho: "won" },
+        destino: { stageId: STAGE_OTHER, desfecho: "won" },
       }).faltando,
     ).toEqual([]);
   });
 
-  it("false e 0 são RESPOSTA; string em branco e array vazio são ausência", () => {
+  it("false and 0 are ANSWERS; blank string and empty array are absent", () => {
     const settings = {
       fields: [
         { key: "aceita", label: "Aceita proposta", type: "boolean", obrigatorio_em: { ao_ganhar: true } },
@@ -142,74 +141,74 @@ describe("validaCamposExigidos — o que o funil exige", () => {
         { key: "obs", label: "Note", type: "textarea", obrigatorio_em: { ao_ganhar: true } },
       ],
     };
-    const destino = { stageId: ETAPA_OUTRA, desfecho: "won" as const };
+    const destination = { stageId: STAGE_OTHER, desfecho: "won" as const };
 
-    // `false` e `0` passam: sem isto, um booleano exigido seria impossível de
-    // satisfazer e o zero de "parcelas" viraria "preencha" para sempre.
+
+
     expect(
       validaCamposExigidos({
         lead: { custom_fields: { aceita: false, parcelas: 0, anexos: ["a"], obs: "ok" } },
         settingsDoFunil: settings,
-        destino,
+        destino: destination,
       }).faltando,
     ).toEqual([]);
 
-    // Branco, array vazio e ausente continuam sendo ausência.
-    const falta = validaCamposExigidos({
+
+    const missing = validaCamposExigidos({
       lead: { custom_fields: { aceita: false, parcelas: 0, anexos: [], obs: "   " } },
       settingsDoFunil: settings,
-      destino,
+      destino: destination,
     }).faltando;
-    expect(falta.map((c) => c.chave)).toEqual(["anexos", "obs"]);
+    expect(missing.map((c) => c.chave)).toEqual(["anexos", "obs"]);
   });
 
-  it("o motivo de ganho exigido e ausente entra como faltando `won_reason` — caso do MESMO contrato", () => {
+  it("required missing win reason appears as missing `won_reason` under SAME contract", () => {
     const lead = { custom_fields: {} };
-    const destino = { stageId: ETAPA_OUTRA, desfecho: "won" as const };
+    const destination = { stageId: STAGE_OTHER, desfecho: "won" as const };
 
-    // Opt-in desligado (padrão): nada muda.
+
     expect(
-      validaCamposExigidos({ lead, settingsDoFunil: {}, destino }).faltando,
+      validaCamposExigidos({ lead, settingsDoFunil: {}, destino: destination }).faltando,
     ).toEqual([]);
 
-    // Opt-in ligado e sem motivo: faltando com a chave que a tela já sabe ler.
-    const falta = validaCamposExigidos({
+
+    const missing = validaCamposExigidos({
       lead,
       settingsDoFunil: { won_reason_required: true },
-      destino,
+      destino: destination,
     }).faltando;
-    expect(falta).toEqual([{ chave: "won_reason", rotulo: "Win reason" }]);
+    expect(missing).toEqual([{ chave: "won_reason", rotulo: "Win reason" }]);
 
-    // O motivo veio na escrita (rota `/win`): passa.
+
     expect(
       validaCamposExigidos({
         lead,
         settingsDoFunil: { won_reason_required: true },
-        destino,
+        destino: destination,
         motivoDeGanho: "Renovação anual",
       }).faltando,
     ).toEqual([]);
 
-    // E o motivo que o lead JÁ tem também vale — reenvio idempotente.
+
     expect(
       validaCamposExigidos({
         lead: { custom_fields: {}, won_reason: "Renovação anual" },
         settingsDoFunil: { won_reason_required: true },
-        destino,
+        destino: destination,
       }).faltando,
     ).toEqual([]);
 
-    // O opt-in só fala do GANHO: fecho como perdido não herda a exigência.
+
     expect(
       validaCamposExigidos({
         lead,
         settingsDoFunil: { won_reason_required: true },
-        destino: { stageId: ETAPA_OUTRA, desfecho: "lost" },
+        destino: { stageId: STAGE_OTHER, desfecho: "lost" },
       }).faltando,
     ).toEqual([]);
   });
 
-  it("campo OCULTO pela condição não é cobrado — esconder não vira bloqueio (#2728)", () => {
+  it("conditionally HIDDEN field is not required: hiding does not block (#2728)", () => {
     const settings = {
       fields: [
         { key: "tipo_servico", label: "Tipo de serviço", type: "select" },
@@ -217,32 +216,32 @@ describe("validaCamposExigidos — o que o funil exige", () => {
           key: "outro_servico",
           label: "Outro serviço (qual?)",
           type: "text",
-          obrigatorio_em: { etapas: [ETAPA_PROPOSTA] },
+          obrigatorio_em: { etapas: [STAGE_PROPOSAL] },
           mostrar_quando: { campo: "tipo_servico", contem: "Other" },
         },
       ],
     };
-    const destino = { stageId: ETAPA_PROPOSTA };
+    const destination = { stageId: STAGE_PROPOSAL };
 
     expect(
       validaCamposExigidos({
         lead: { custom_fields: { tipo_servico: "Limpeza" } },
         settingsDoFunil: settings,
-        destino,
+        destino: destination,
       }).faltando,
     ).toEqual([]);
 
-    // Condição DENTRO e campo vazio: cobra, como sempre.
+
     expect(
       validaCamposExigidos({
         lead: { custom_fields: { tipo_servico: "Other" } },
         settingsDoFunil: settings,
-        destino,
+        destino: destination,
       }).faltando.map((c) => c.chave),
     ).toEqual(["outro_servico"]);
   });
 
-  it("condição que aponta para campo APAGADO é ilegível: o campo aparece e é cobrado (#2728)", () => {
+  it("condition referencing DELETED field is unreadable: field visible and required (#2728)", () => {
     const settings = {
       fields: [
         {
@@ -255,32 +254,32 @@ describe("validaCamposExigidos — o que o funil exige", () => {
       ],
     };
 
-    // Sem quem mande, esconder seria esconder para sempre — e um exigido
-    // escondido para sempre é uma exigência que ninguém vê nem cumpre.
+
+
     expect(
       validaCamposExigidos({
         lead: { custom_fields: {} },
         settingsDoFunil: settings,
-        destino: { stageId: ETAPA_PROPOSTA, desfecho: "won" },
+        destino: { stageId: STAGE_PROPOSAL, desfecho: "won" },
       }).faltando.map((c) => c.chave),
     ).toEqual(["outro_servico"]);
   });
 
-  it("laço A↔B é condição ilegível: os dois aparecem e os dois são cobrados (#2728)", () => {
+  it("A↔B cycle is unreadable: both fields visible and required (#2728)", () => {
     const settings = {
       fields: [
         {
           key: "a",
           label: "A",
           type: "text",
-          obrigatorio_em: { etapas: [ETAPA_PROPOSTA] },
+          obrigatorio_em: { etapas: [STAGE_PROPOSAL] },
           mostrar_quando: { campo: "b", igual: "sim" },
         },
         {
           key: "b",
           label: "B",
           type: "text",
-          obrigatorio_em: { etapas: [ETAPA_PROPOSTA] },
+          obrigatorio_em: { etapas: [STAGE_PROPOSAL] },
           mostrar_quando: { campo: "a", igual: "sim" },
         },
       ],
@@ -290,28 +289,28 @@ describe("validaCamposExigidos — o que o funil exige", () => {
       validaCamposExigidos({
         lead: { custom_fields: {} },
         settingsDoFunil: settings,
-        destino: { stageId: ETAPA_PROPOSTA },
+        destino: { stageId: STAGE_PROPOSAL },
       }).faltando.map((c) => c.chave),
     ).toEqual(["a", "b"]);
   });
 });
 
-describe("recusaDeCamposObrigatorios — a frase da recusa", () => {
-  it("nomeia os rótulos, na ordem dos campos, e carrega o código novo", () => {
-    const recusa = recusaDeCamposObrigatorios(
+describe("recusaDeCamposObrigatorios — rejection message", () => {
+  it("names labels in field order and includes new code", () => {
+    const rejection = recusaDeCamposObrigatorios(
       [
         { chave: "concorrente", rotulo: "Concorrente" },
         { chave: "data_prevista", rotulo: "Data prevista" },
       ],
       "en",
     );
-    expect(recusa.codigo).toBe("required_fields_missing");
-    expect(recusa.mensagem).toContain("Concorrente, Data prevista");
+    expect(rejection.codigo).toBe("required_fields_missing");
+    expect(rejection.mensagem).toContain("Concorrente, Data prevista");
   });
 });
 
-describe("recusaDeMotivoDoGanho — a lista do funil", () => {
-  it("sem lista cadastrada o motivo é texto livre (não há o que recusar)", () => {
+describe("recusaDeMotivoDoGanho — pipeline list", () => {
+  it("without registered list, reason is free text: nothing to reject", () => {
     expect(
       recusaDeMotivoDoGanho({ motivo: "Qualquer coisa", settingsDoFunil: {}, idioma: "en" }),
     ).toBeNull();
@@ -320,25 +319,25 @@ describe("recusaDeMotivoDoGanho — a lista do funil", () => {
     ).toBeNull();
   });
 
-  it("com lista, o que está nela passa e o que não está vira won_reason_invalid", () => {
+  it("with list, listed reasons pass and others produce won_reason_invalid", () => {
     const settings = { won_reasons: ["Expansão de contrato", "Renovação"] };
 
     expect(
       recusaDeMotivoDoGanho({ motivo: "Renovação", settingsDoFunil: settings, idioma: "en" }),
     ).toBeNull();
 
-    const recusa = recusaDeMotivoDoGanho({
+    const rejection = recusaDeMotivoDoGanho({
       motivo: "Mentira comercial",
       settingsDoFunil: settings,
       idioma: "en",
     });
-    expect(recusa).toMatchObject({ codigo: "won_reason_invalid" });
-    expect(recusa?.mensagem).toContain("This win reason isn't on the pipeline's list.");
+    expect(rejection).toMatchObject({ codigo: "won_reason_invalid" });
+    expect(rejection?.mensagem).toContain("This win reason isn't on the pipeline's list.");
   });
 });
 
-describe("settingsDoFunil — fail-open documentado", () => {
-  it("lê o settings quando o funil responde", async () => {
+describe("settingsDoFunil — documented fail-open", () => {
+  it("reads settings when pipeline responds", async () => {
     const supabase = {
       from: () => ({
         select: () => ({
@@ -354,26 +353,26 @@ describe("settingsDoFunil — fail-open documentado", () => {
     });
   });
 
-  it("erro de consulta, exceção ou pipeline ausente devolvem null — nada exigido", async () => {
-    const comErro = {
+  it("query error, exception or missing pipeline returns null: nothing required", async () => {
+    const withError = {
       from: () => ({
         select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: "boom" } }) }) }),
       }),
     } as never;
-    await expect(settingsDoFunil(comErro, "33333333-3333-4333-8333-333333333333")).resolves.toBeNull();
+    await expect(settingsDoFunil(withError, "33333333-3333-4333-8333-333333333333")).resolves.toBeNull();
 
-    // Exceção (dublê que não serve a tabela, rede caída): capturada, não propaga.
-    const queExige = { from: () => { throw new Error("tabela inesperada"); } } as never;
-    await expect(settingsDoFunil(queExige, "33333333-3333-4333-8333-333333333333")).resolves.toBeNull();
 
-    // Sem pipeline não há o que perguntar.
+    const thatRequires = { from: () => { throw new Error("tabela inesperada"); } } as never;
+    await expect(settingsDoFunil(thatRequires, "33333333-3333-4333-8333-333333333333")).resolves.toBeNull();
+
+
     await expect(settingsDoFunil({} as never, null)).resolves.toBeNull();
     void vi;
   });
 });
 
-describe("campo de escopo contato não entra na régua do negócio (issue #2791)", () => {
-  it("um campo do contato com obrigatorio_em NÃO barra o movimento do negócio", () => {
+describe("contact-scoped field is outside deal requirements (issue #2791)", () => {
+  it("contact field with obrigatorio_em does NOT block deal movement", () => {
     const settings = {
       fields: [
         {
@@ -381,7 +380,7 @@ describe("campo de escopo contato não entra na régua do negócio (issue #2791)
           label: "Cor favorita",
           type: "text",
           escopo: "contato",
-          obrigatorio_em: { etapas: [ETAPA_PROPOSTA] },
+          obrigatorio_em: { etapas: [STAGE_PROPOSAL] },
         },
       ],
     };
@@ -389,12 +388,12 @@ describe("campo de escopo contato não entra na régua do negócio (issue #2791)
       validaCamposExigidos({
         lead: { custom_fields: {} },
         settingsDoFunil: settings,
-        destino: { stageId: ETAPA_PROPOSTA },
+        destino: { stageId: STAGE_PROPOSAL },
       }).faltando,
     ).toEqual([]);
   });
 
-  it("o MESMO campo marcado como do negócio volta a barrar — o controle", () => {
+  it("SAME field scoped as deal blocks again: control", () => {
     const settings = {
       fields: [
         {
@@ -402,7 +401,7 @@ describe("campo de escopo contato não entra na régua do negócio (issue #2791)
           label: "Concorrente",
           type: "text",
           escopo: "negocio",
-          obrigatorio_em: { etapas: [ETAPA_PROPOSTA] },
+          obrigatorio_em: { etapas: [STAGE_PROPOSAL] },
         },
       ],
     };
@@ -410,7 +409,7 @@ describe("campo de escopo contato não entra na régua do negócio (issue #2791)
       validaCamposExigidos({
         lead: { custom_fields: {} },
         settingsDoFunil: settings,
-        destino: { stageId: ETAPA_PROPOSTA },
+        destino: { stageId: STAGE_PROPOSAL },
       }).faltando.map((c) => c.chave),
     ).toEqual(["concorrente"]);
   });

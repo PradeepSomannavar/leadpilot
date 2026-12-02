@@ -12,7 +12,7 @@ import { MODELOS_DE_ACESSO, assuntoDoModelo, montarTemplateDeAcesso } from "./ac
 import { buildBudgetAlarmEmail } from "./ai-budget-alarm";
 import { buildInviteEmail } from "./invite";
 
-const MARCA: MarcaDeSaida = {
+const BRAND: MarcaDeSaida = {
   nome: "Acme",
   logoUrl: null,
   accent: "#506d48",
@@ -20,16 +20,16 @@ const MARCA: MarcaDeSaida = {
   origens: { nome: "instalacao", cor: "instalacao" },
 };
 
-const CONVITE = {
+const INVITATION = {
   inviterName: "Ana",
   orgName: "Equipe Sintética",
   role: "agent" as const,
   acceptUrl: "https://crm.exemplo.test/team/accept-invite/tok",
   expiresAt: new Date("2026-11-01T12:00:00.000Z"),
-  marca: MARCA,
+  marca: BRAND,
 };
 
-const ALARME = {
+const ALARM = {
   pct: 80,
   consumedCents: 800,
   limitCents: 1000,
@@ -37,18 +37,17 @@ const ALARME = {
   dashboardUrl: "https://crm.exemplo.test/app/ai",
 };
 
-function idiomaDe(tag: string): Idioma {
+function languageOf(tag: string): Idioma {
   return idiomaDoEmail({ destinatario: tag });
 }
 
-// ─── (a) tabela por locale, nos três moldes ────────────────────────────────
 
-describe("(a) acesso: assunto e corpo no mesmo idioma", () => {
-  it("espanhol — assunto, título, corpo, botão e rodapé, todos em espanhol", () => {
-    const idioma = idiomaDe("es-MX");
-    const html = montarTemplateDeAcesso("confirmation", MARCA, idioma);
+describe("(a) Access: subject and body use the same language", () => {
+  it("Spanish subject, title, body, button and footer", () => {
+    const language = languageOf("es-MX");
+    const html = montarTemplateDeAcesso("confirmation", BRAND, language);
 
-    expect(assuntoDoModelo("confirmation", MARCA, idioma)).toBe("Confirm your email · Acme");
+    expect(assuntoDoModelo("confirmation", BRAND, language)).toBe("Confirm your email · Acme");
     expect(html).toContain('<html lang="es">');
     expect(html).toContain("Confirma tu correo");
     expect(html).toContain(
@@ -58,18 +57,16 @@ describe("(a) acesso: assunto e corpo no mesmo idioma", () => {
     expect(html).toContain("Si no creaste esta cuenta, ignora este correo.");
     expect(html).toContain("O copia y pega este enlace en el navegador:");
 
-    // O defeito do #4302 era este: o assunto mudava e o corpo ficava em PT (ou
-    // o contrário). Nenhuma frase portuguesa pode sobrar neste e-mail.
     expect(html).not.toContain("Confirm your email");
     expect(html).not.toContain("Sua conta no Acme");
     expect(html).not.toContain("Se você não criou esta conta");
   });
 
-  it("espanhol — redefinição de senha também inteira em espanhol", () => {
-    const idioma = idiomaDe("es-AR");
-    const html = montarTemplateDeAcesso("recovery", MARCA, idioma);
+  it("Spanish password reset is also fully Spanish", () => {
+    const languageLocal = languageOf("es-AR");
+    const html = montarTemplateDeAcesso("recovery", BRAND, languageLocal);
 
-    expect(assuntoDoModelo("recovery", MARCA, idioma)).toBe("Reset your password · Acme");
+    expect(assuntoDoModelo("recovery", BRAND, languageLocal)).toBe("Reset your password · Acme");
     expect(html).toContain("Restablecer tu contraseña");
     expect(html).toContain(
       "Recibimos una solicitud para restablecer la contraseña de tu cuenta en Acme. Haz clic en el botón de abajo para elegir una nueva.",
@@ -83,32 +80,30 @@ describe("(a) acesso: assunto e corpo no mesmo idioma", () => {
     expect(html).not.toContain("Recebemos um pedido");
   });
 
-  it("pt-BR não muda um byte: é o texto que já saía", () => {
-    const idioma = idiomaDe("pt-BR");
-    const confirmacao = montarTemplateDeAcesso("confirmation", MARCA, idioma);
-    const recuperacao = montarTemplateDeAcesso("recovery", MARCA, idioma);
+  it("pt-BR remains byte-for-byte identical to previous output", () => {
+    const languageLocal2 = languageOf("pt-BR");
+    const confirmation = montarTemplateDeAcesso("confirmation", BRAND, languageLocal2);
+    const recovery = montarTemplateDeAcesso("recovery", BRAND, languageLocal2);
 
-    expect(assuntoDoModelo("confirmation", MARCA, idioma)).toBe("Confirm your email · Acme");
-    expect(assuntoDoModelo("recovery", MARCA, idioma)).toBe("Reset your password · Acme");
-    expect(confirmacao).toContain('<html lang="pt-BR">');
-    expect(confirmacao).toContain("Sua conta no Acme está quase pronta.");
-    expect(confirmacao).toContain("Confirm email");
-    expect(recuperacao).toContain("Recebemos um pedido para redefinir a senha da sua conta no Acme.");
-    expect(recuperacao).toContain("Set new password");
-    // `sem idioma` continua sendo o português: nenhum chamador antigo quebrou.
-    expect(montarTemplateDeAcesso("confirmation", MARCA)).toBe(confirmacao);
+    expect(assuntoDoModelo("confirmation", BRAND, languageLocal2)).toBe("Confirm your email · Acme");
+    expect(assuntoDoModelo("recovery", BRAND, languageLocal2)).toBe("Reset your password · Acme");
+    expect(confirmation).toContain('<html lang="pt-BR">');
+    expect(confirmation).toContain("Sua conta no Acme está quase pronta.");
+    expect(confirmation).toContain("Confirm email");
+    expect(recovery).toContain("Recebemos um pedido para redefinir a senha da sua conta no Acme.");
+    expect(recovery).toContain("Set new password");
+    expect(montarTemplateDeAcesso("confirmation", BRAND)).toBe(confirmation);
   });
 });
 
-describe("(a) convite de time: assunto e corpo no mesmo idioma", () => {
-  it("espanhol — assunto, título, papel, botão e validade em espanhol", () => {
-    const idioma = idiomaDe("es");
-    const { subject, html, text } = buildInviteEmail({ ...CONVITE, idioma });
+describe("(a) Team invitation: subject and body use the same language", () => {
+  it("Spanish subject, title, role, button and validity", () => {
+    const languageLocal3 = languageOf("es");
+    const { subject, html, text } = buildInviteEmail({ ...INVITATION, idioma: languageLocal3 });
 
     expect(subject).toBe("Ana te invitó a Equipe Sintética en Acme");
     expect(html).toContain('<html lang="es">');
     expect(html).toContain("Te invitaron a Equipe Sintética");
-    // O papel vem do rótulo traduzido, não do código (`agent`).
     expect(html).toContain("<strong>Asesor</strong>");
     expect(html).toContain("Ana te invitó como");
     expect(html).toContain("Aceptar invitación");
@@ -125,9 +120,9 @@ describe("(a) convite de time: assunto e corpo no mesmo idioma", () => {
     expect(subject).not.toContain("convidou");
   });
 
-  it("pt-BR não muda um byte: é o texto que já saía", () => {
-    const idioma = idiomaDe("pt-BR");
-    const { subject, html, text } = buildInviteEmail({ ...CONVITE, idioma });
+  it("pt-BR remains byte-for-byte identical to previous output", () => {
+    const languageLocal4 = languageOf("pt-BR");
+    const { subject, html, text } = buildInviteEmail({ ...INVITATION, idioma: languageLocal4 });
 
     expect(subject).toBe("Ana invited you to Equipe Sintética on Acme");
     expect(html).toContain('<html lang="pt-BR">');
@@ -137,15 +132,14 @@ describe("(a) convite de time: assunto e corpo no mesmo idioma", () => {
     expect(text.split("\n")[0]).toBe(
       "You've been invited to Equipe Sintética as Atendente on Acme.",
     );
-    // Sem `idioma`, o convite continua idêntico ao de antes.
-    expect(buildInviteEmail(CONVITE)).toEqual({ subject, html, text });
+    expect(buildInviteEmail(INVITATION)).toEqual({ subject, html, text });
   });
 });
 
-describe("(a) alerta de orçamento de IA: assunto e corpo no mesmo idioma", () => {
-  it("espanhol — assunto, título, consumo, política e botão em espanhol", () => {
-    const idioma = idiomaDe("es-419");
-    const { subject, html, text } = buildBudgetAlarmEmail({ ...ALARME, idioma });
+describe("(a) AI budget alert: subject and body use the same language", () => {
+  it("Spanish subject, title, usage, policy and button", () => {
+    const languageLocal5 = languageOf("es-419");
+    const { subject, html, text } = buildBudgetAlarmEmail({ ...ALARM, idioma: languageLocal5 });
 
     expect(subject.startsWith("Alerta IA: el presupuesto alcanzó 80.00%")).toBe(true);
     expect(subject).not.toContain("budget");
@@ -169,9 +163,9 @@ describe("(a) alerta de orçamento de IA: assunto e corpo no mesmo idioma", () =
     expect(html).not.toContain("View usage dashboard");
   });
 
-  it("pt-BR não muda um byte: é o texto que já saía", () => {
-    const idioma = idiomaDe("pt-BR");
-    const { subject, html, text } = buildBudgetAlarmEmail({ ...ALARME, idioma });
+  it("pt-BR remains byte-for-byte identical to previous output", () => {
+    const languageLocal6 = languageOf("pt-BR");
+    const { subject, html, text } = buildBudgetAlarmEmail({ ...ALARM, idioma: languageLocal6 });
 
     expect(subject.startsWith("AI alert: budget reached 80.00%")).toBe(true);
     expect(subject).not.toContain("presupuesto");
@@ -179,47 +173,40 @@ describe("(a) alerta de orçamento de IA: assunto e corpo no mesmo idioma", () =
     expect(html).toContain("Monthly AI budget reached 80.00%");
     expect(html).toContain("View usage dashboard");
     expect(text).toContain("Monthly AI budget reached 80.00%.");
-    expect(buildBudgetAlarmEmail(ALARME)).toEqual({ subject, html, text });
+    expect(buildBudgetAlarmEmail(ALARM)).toEqual({ subject, html, text });
   });
 });
 
-// ─── (d) nenhuma prosa fixa fora do dicionário ─────────────────────────────
 
-/** Letra que só aparece em português/espanhol escrito com acento. */
-const ACENTO = /[áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ]/;
+const ACCENT = /[áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ]/;
 
-const PALAVRA_PT =
+const WORD_PT =
   /\b(você|seu|sua|não|para|que|este|esta|expira|convidou|convidado|senha|orçamento|confirme|clique|ignore|copie|cole|atingiu|consumo|mês|organização|dashboard|alerta|no)\b/i;
 
-/** Um literal de texto que parece prosa escrita para quem lê. */
-function ehProsa(texto: string): boolean {
-  const limpo = texto.trim();
-  // Marcação, CSS e URL não têm espaço; prosa tem.
-  return limpo.length > 3 && /\s/.test(limpo) && (ACENTO.test(limpo) || PALAVRA_PT.test(limpo));
+function isProse(textLocal: string): boolean {
+  const clean = textLocal.trim();
+  return clean.length > 3 && /\s/.test(clean) && (ACCENT.test(clean) || WORD_PT.test(clean));
 }
 
-/** O texto do literal, quando o nó é um literal de string ou pedaço de molde. */
-function textoDoNo(no: ts.Node): string | null {
-  if (ts.isStringLiteral(no)) return no.text;
-  if (ts.isNoSubstitutionTemplateLiteral(no)) return no.text;
-  // Pedaços de molde (`...${x}...`) também carregam prosa: foi assim que o
-  // convite e o alarme escondiam o texto em português de uma varredura ingênua.
-  if (ts.isTemplateHead(no) || ts.isTemplateMiddle(no) || ts.isTemplateTail(no)) return no.text;
+function textOfIn(inLocal: ts.Node): string | null {
+  if (ts.isStringLiteral(inLocal)) return inLocal.text;
+  if (ts.isNoSubstitutionTemplateLiteral(inLocal)) return inLocal.text;
+  if (ts.isTemplateHead(inLocal) || ts.isTemplateMiddle(inLocal) || ts.isTemplateTail(inLocal)) return inLocal.text;
   return null;
 }
 
-function dentroDeTraducao(no: ts.Node): boolean {
-  let atual: ts.Node | undefined = no.parent;
-  while (atual) {
-    if (ts.isCallExpression(atual)) {
-      const chamado = atual.expression;
-      if (ts.isIdentifier(chamado) && (chamado.text === "t" || chamado.text === "traduzir")) return true;
-      if (!ts.isPropertyAccessExpression(chamado)) return false;
-      atual = atual.parent;
+function insideOfTranslation(inLocal2: ts.Node): boolean {
+  let current: ts.Node | undefined = inLocal2.parent;
+  while (current) {
+    if (ts.isCallExpression(current)) {
+      const called = current.expression;
+      if (ts.isIdentifier(called) && (called.text === "t" || called.text === "traduzir")) return true;
+      if (!ts.isPropertyAccessExpression(called)) return false;
+      current = current.parent;
       continue;
     }
-    if (ts.isPropertyAccessExpression(atual) || ts.isParenthesizedExpression(atual)) {
-      atual = atual.parent;
+    if (ts.isPropertyAccessExpression(current) || ts.isParenthesizedExpression(current)) {
+      current = current.parent;
       continue;
     }
     return false;
@@ -227,33 +214,33 @@ function dentroDeTraducao(no: ts.Node): boolean {
   return false;
 }
 
-const MOLDES = ["acesso-gotrue.ts", "invite.ts", "ai-budget-alarm.tsx"] as const;
+const TEMPLATES = ["acesso-gotrue.ts", "invite.ts", "ai-budget-alarm.tsx"] as const;
 
-describe("(d) nenhum molde guarda texto fixo fora do dicionário", () => {
-  it.each(MOLDES)("%s: toda prosa em português passa por t()/traduzir()", (arquivo) => {
-    const fonte = readFileSync(join(__dirname, arquivo), "utf8");
+describe("(d) No template stores fixed text outside the dictionary", () => {
+  it.each(TEMPLATES)("%s: all Portuguese prose passes through t()/traduzir()", (file) => {
+    const source = readFileSync(join(__dirname, file), "utf8");
     const ast = ts.createSourceFile(
-      arquivo,
-      fonte,
+      file,
+      source,
       ts.ScriptTarget.Latest,
       true,
-      arquivo.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+      file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
     );
 
-    const soltos: string[] = [];
-    const visitar = (no: ts.Node): void => {
-      const texto = textoDoNo(no);
-      if (texto !== null && ehProsa(texto) && !dentroDeTraducao(no)) soltos.push(texto);
-      ts.forEachChild(no, visitar);
+    const loose: string[] = [];
+    const visit = (inLocal3: ts.Node): void => {
+      const textLocal2 = textOfIn(inLocal3);
+      if (textLocal2 !== null && isProse(textLocal2) && !insideOfTranslation(inLocal3)) loose.push(textLocal2);
+      ts.forEachChild(inLocal3, visit);
     };
-    visitar(ast);
+    visit(ast);
 
-    expect(soltos, `prosa em português fora de t()/traduzir() em ${arquivo}`).toEqual([]);
+    expect(loose, `prosa em português fora de t()/traduzir() em ${file}`).toEqual([]);
   });
 
 
 
-  it("os três moldes cobrem os dois modelos de acesso do GoTrue", () => {
+  it("All three templates cover both GoTrue access models", () => {
     expect([...MODELOS_DE_ACESSO].sort()).toEqual(["confirmation", "recovery"]);
   });
 });

@@ -18,55 +18,55 @@ const rpcDoAdmin = vi.hoisted(() => vi.fn(async () => ({ error: null })));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: vi.fn(() => ({ rpc: rpcDoAdmin })),
 }));
-const molde = vi.hoisted(() => ({
+const mold = vi.hoisted(() => ({
   recorrenciaDoNegocio: vi.fn(async () => ({ estado: "criado" })),
   desativaRecorrenciaDoNegocio: vi.fn(async () => ({ estado: "desativado" })),
 }));
-vi.mock("@/lib/financeiro/recorrencia-do-negocio", () => molde);
+vi.mock("@/lib/financeiro/recorrencia-do-negocio", () => mold);
 
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
-const FUNIL = "44444444-4444-4444-8444-444444444444";
-const ETAPA_A = "55555555-5555-4555-8555-555555555555";
-const ETAPA_B = "66666666-6666-4666-8666-666666666666";
+const PIPELINE = "44444444-4444-4444-8444-444444444444";
+const STAGE = "55555555-5555-4555-8555-555555555555";
+const STAGE_B = "66666666-6666-4666-8666-666666666666";
 const USER = "11111111-1111-4111-8111-111111111111";
-const CRIADO_EM = "2026-03-05T23:30:00.000Z";
+const CREATED_IN = "2026-03-05T23:30:00.000Z";
 
-function bancoFalso(opcoes: {
+function databaseFalse(options: {
   etapa: { is_won?: boolean; is_lost?: boolean };
   recurringValueCents?: number | null;
-  /** O negócio JÁ está nesta etapa — mover para ela é reordenação. */
+
   jaNaEtapa?: string;
 }) {
-  let etapaAtual = opcoes.jaNaEtapa ?? ETAPA_A;
+  let stageCurrent = options.jaNaEtapa ?? STAGE;
   const lead = () => ({
     id: LEAD,
     organization_id: ORG,
-    pipeline_id: FUNIL,
-    stage_id: etapaAtual,
+    pipeline_id: PIPELINE,
+    stage_id: stageCurrent,
     contact_id: null,
     status: "open",
     lost_reason: null,
     updated_at: "2026-09-15T12:00:00.000Z",
     custom_fields: {},
     won_reason: null,
-    created_at: CRIADO_EM,
-    recurring_value_cents: opcoes.recurringValueCents ?? null,
+    created_at: CREATED_IN,
+    recurring_value_cents: options.recurringValueCents ?? null,
     recurring_months: 12,
   });
 
-  const from = (tabela: string) => {
-    if (tabela === "crm_pipelines") {
+  const from = (table: string) => {
+    if (table === "crm_pipelines") {
       const chain: Record<string, unknown> = {};
       chain.select = () => chain;
       chain.eq = () => chain;
       chain.maybeSingle = async () => ({ data: { settings: null }, error: null });
       return chain;
     }
-    if (tabela === "crm_stages") {
+    if (table === "crm_stages") {
       const chain: Record<string, unknown> = {};
       chain.select = () => chain;
       chain.eq = () => chain;
@@ -74,18 +74,18 @@ function bancoFalso(opcoes: {
       chain.limit = () => chain;
       chain.maybeSingle = async () => ({
         data: {
-          id: ETAPA_B,
+          id: STAGE_B,
           organization_id: ORG,
-          pipeline_id: FUNIL,
+          pipeline_id: PIPELINE,
           name: "Stage",
-          is_won: opcoes.etapa.is_won ?? false,
-          is_lost: opcoes.etapa.is_lost ?? false,
+          is_won: options.etapa.is_won ?? false,
+          is_lost: options.etapa.is_lost ?? false,
         },
         error: null,
       });
       return chain;
     }
-    if (tabela === "crm_lead_activities") {
+    if (table === "crm_lead_activities") {
       const chain: Record<string, unknown> = {};
       chain.select = () => chain;
       chain.eq = () => chain;
@@ -93,36 +93,36 @@ function bancoFalso(opcoes: {
       chain.limit = async () => ({ data: [], error: null });
       return chain;
     }
-    if (tabela === "crm_leads") {
+    if (table === "crm_leads") {
       return {
         select: () => {
-          const leitura: Record<string, unknown> = {};
-          leitura.eq = () => leitura;
-          leitura.order = () => leitura;
-          leitura.limit = () => leitura;
-          leitura.maybeSingle = async () => ({ data: lead(), error: null });
-          return leitura;
+          const reading: Record<string, unknown> = {};
+          reading.eq = () => reading;
+          reading.order = () => reading;
+          reading.limit = () => reading;
+          reading.maybeSingle = async () => ({ data: lead(), error: null });
+          return reading;
         },
         update: () => {
-          const escrita: Record<string, unknown> = {};
-          escrita.eq = () => escrita;
-          escrita.select = () => escrita;
-          escrita.maybeSingle = async () => {
-            etapaAtual = ETAPA_B;
+          const write: Record<string, unknown> = {};
+          write.eq = () => write;
+          write.select = () => write;
+          write.maybeSingle = async () => {
+            stageCurrent = STAGE_B;
             return {
               data: {
                 ...lead(),
-                stage_id: ETAPA_B,
-                status: opcoes.etapa.is_won ? "won" : opcoes.etapa.is_lost ? "lost" : "open",
+                stage_id: STAGE_B,
+                status: options.etapa.is_won ? "won" : options.etapa.is_lost ? "lost" : "open",
               },
               error: null,
             };
           };
-          return escrita;
+          return write;
         },
       };
     }
-    throw new Error(`tabela inesperada: ${tabela}`);
+    throw new Error(`tabela inesperada: ${table}`);
   };
 
   return { from };
@@ -139,73 +139,73 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("moveLeadHandler — o financeiro do fecho", () => {
-  it("ganho com recorrência: chama o molde UMA vez, com negócio, valor e created_at", async () => {
-    await moveLeadHandler(bancoFalso({ etapa: { is_won: true }, recurringValueCents: 50_000 }) as never, ctx, LEAD, {
-      to_stage_id: ETAPA_B,
+describe("moveLeadHandler — the closing finance", () => {
+  it("gain with recurrence: calls the template ONCE, with business, value and created_at", async () => {
+    await moveLeadHandler(databaseFalse({ etapa: { is_won: true }, recurringValueCents: 50_000 }) as never, ctx, LEAD, {
+      to_stage_id: STAGE_B,
     });
 
-    expect(molde.recorrenciaDoNegocio).toHaveBeenCalledTimes(1);
-    expect(molde.recorrenciaDoNegocio).toHaveBeenCalledWith(
+    expect(mold.recorrenciaDoNegocio).toHaveBeenCalledTimes(1);
+    expect(mold.recorrenciaDoNegocio).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
         organizationId: ORG,
         leadId: LEAD,
-        pipelineId: FUNIL,
+        pipelineId: PIPELINE,
         valorCents: 50_000,
-        criadoEm: CRIADO_EM,
+        criadoEm: CREATED_IN,
         meses: 12,
         userId: USER,
       }),
     );
-    expect(molde.desativaRecorrenciaDoNegocio).not.toHaveBeenCalled();
+    expect(mold.desativaRecorrenciaDoNegocio).not.toHaveBeenCalled();
   });
 
-  it("ganho SEM recorrência declarada não toca no financeiro", async () => {
-    await moveLeadHandler(bancoFalso({ etapa: { is_won: true }, recurringValueCents: null }) as never, ctx, LEAD, {
-      to_stage_id: ETAPA_B,
+  it("gain WITHOUT declared recurrence does not touch the financial", async () => {
+    await moveLeadHandler(databaseFalse({ etapa: { is_won: true }, recurringValueCents: null }) as never, ctx, LEAD, {
+      to_stage_id: STAGE_B,
     });
 
-    expect(molde.recorrenciaDoNegocio).not.toHaveBeenCalled();
-    expect(molde.desativaRecorrenciaDoNegocio).not.toHaveBeenCalled();
+    expect(mold.recorrenciaDoNegocio).not.toHaveBeenCalled();
+    expect(mold.desativaRecorrenciaDoNegocio).not.toHaveBeenCalled();
   });
 
-  it("perdido desativa a recorrência DAQUELE negócio", async () => {
-    await moveLeadHandler(bancoFalso({ etapa: { is_lost: true } }) as never, ctx, LEAD, {
-      to_stage_id: ETAPA_B,
+  it("lost disables the recurrence of THAT deal", async () => {
+    await moveLeadHandler(databaseFalse({ etapa: { is_lost: true } }) as never, ctx, LEAD, {
+      to_stage_id: STAGE_B,
       lost_reason: "without a reply",
     });
 
-    expect(molde.desativaRecorrenciaDoNegocio).toHaveBeenCalledTimes(1);
-    expect(molde.desativaRecorrenciaDoNegocio).toHaveBeenCalledWith(expect.anything(), {
+    expect(mold.desativaRecorrenciaDoNegocio).toHaveBeenCalledTimes(1);
+    expect(mold.desativaRecorrenciaDoNegocio).toHaveBeenCalledWith(expect.anything(), {
       organizationId: ORG,
       leadId: LEAD,
     });
-    expect(molde.recorrenciaDoNegocio).not.toHaveBeenCalled();
+    expect(mold.recorrenciaDoNegocio).not.toHaveBeenCalled();
   });
 
-  it("reordenar dentro da etapa ganha NÃO cria molde de novo", async () => {
+  it("reordering within the won step DOES NOT create mold again", async () => {
     await moveLeadHandler(
-      bancoFalso({ etapa: { is_won: true }, recurringValueCents: 50_000, jaNaEtapa: ETAPA_B }) as never,
+      databaseFalse({ etapa: { is_won: true }, recurringValueCents: 50_000, jaNaEtapa: STAGE_B }) as never,
       ctx,
       LEAD,
-      { to_stage_id: ETAPA_B, position_in_stage: 2000 },
+      { to_stage_id: STAGE_B, position_in_stage: 2000 },
     );
 
-    expect(molde.recorrenciaDoNegocio).not.toHaveBeenCalled();
-    expect(molde.desativaRecorrenciaDoNegocio).not.toHaveBeenCalled();
+    expect(mold.recorrenciaDoNegocio).not.toHaveBeenCalled();
+    expect(mold.desativaRecorrenciaDoNegocio).not.toHaveBeenCalled();
   });
 
-  it("falha do financeiro NÃO derruba o movimento do negócio", async () => {
-    molde.recorrenciaDoNegocio.mockRejectedValueOnce(new Error("banco fora"));
+  it("Financial failure DOES NOT bring down the business movement", async () => {
+    mold.recorrenciaDoNegocio.mockRejectedValueOnce(new Error("banco fora"));
 
-    const devolvido = (await moveLeadHandler(
-      bancoFalso({ etapa: { is_won: true }, recurringValueCents: 50_000 }) as never,
+    const returned = (await moveLeadHandler(
+      databaseFalse({ etapa: { is_won: true }, recurringValueCents: 50_000 }) as never,
       ctx,
       LEAD,
-      { to_stage_id: ETAPA_B },
+      { to_stage_id: STAGE_B },
     )) as { stage_id: string };
 
-    expect(devolvido.stage_id).toBe(ETAPA_B);
+    expect(returned.stage_id).toBe(STAGE_B);
   });
 });

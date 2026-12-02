@@ -1,4 +1,4 @@
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
@@ -35,40 +35,40 @@ afterAll(async () => {
 });
 
 const WORKER = "classificar-ciclo";
-const CARENCIA_MS = 24 * 60 * 60 * 1000;
-const ENVIO = "Oi! Posso te mandar o link do plano?";
+const GRACE_MS = 24 * 60 * 60 * 1000;
+const SEND = "Oi! Posso te mandar o link do plano?";
 const log: Logger = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
-// ---- os grafos como o construtor grava (ver o arquivo irmão) ----
+
 
 const P = { x: 0, y: 0 };
-const CLASSIFICAR = {
+const SORT = {
   id: "c1",
   type: "ai_classify" as const,
   label: "Classify reply",
   position: P,
-  config: { classes: ["quer", "não quer"], grace_timeout_ms: CARENCIA_MS, target: "last_reply" as const },
+  config: { classes: ["quer", "não quer"], grace_timeout_ms: GRACE_MS, target: "last_reply" as const },
 };
-const INICIO_E_ENVIO: FlowGraph["nodes"] = [
+const START_E_SEND: FlowGraph["nodes"] = [
   { id: "t1", type: "trigger", label: "Start", position: P, config: {} },
-  { id: "a1", type: "action", label: "Oferta", position: P, config: { mode: "text", body: ENVIO } },
-  CLASSIFICAR,
+  { id: "a1", type: "action", label: "Oferta", position: P, config: { mode: "text", body: SEND } },
+  SORT,
 ];
-const ARESTAS_DO_ENVIO: FlowGraph["edges"] = [
+const EDGES_OF_SEND: FlowGraph["edges"] = [
   { id: "t1-a1", source: "t1", target: "a1", priority: 0, condition: { type: "always" } },
   { id: "a1-c1", source: "a1", target: "c1", priority: 0, condition: { type: "always" } },
 ];
 
-const GRAFO: FlowGraph = {
+const GRAPH: FlowGraph = {
   nodes: [
-    ...INICIO_E_ENVIO,
+    ...START_E_SEND,
     { id: "e_quer", type: "end", label: "Quer", position: P, config: { outcome: "converted" } },
     { id: "e_nao", type: "end", label: "Não quer", position: P, config: { outcome: "exhausted" } },
     { id: "e_sem", type: "end", label: "No response", position: P, config: { outcome: "exhausted" } },
     { id: "e_outros", type: "end", label: "Outros", position: P, config: { outcome: "exhausted" } },
   ],
   edges: [
-    ...ARESTAS_DO_ENVIO,
+    ...EDGES_OF_SEND,
     { id: "c1-quer", source: "c1", target: "e_quer", priority: 0, condition: { type: "class_match", value: "quer" } },
     { id: "c1-nao", source: "c1", target: "e_nao", priority: 0, condition: { type: "class_match", value: "não quer" } },
     { id: "c1-sem", source: "c1", target: "e_sem", priority: 0, condition: { type: "class_match", value: "no_reply" } },
@@ -76,9 +76,9 @@ const GRAFO: FlowGraph = {
   ],
 };
 
-const GRAFO_DESFECHO: FlowGraph = {
+const GRAPH_OUTCOME: FlowGraph = {
   nodes: [
-    ...INICIO_E_ENVIO,
+    ...START_E_SEND,
     {
       id: "k1",
       type: "condition",
@@ -92,7 +92,7 @@ const GRAFO_DESFECHO: FlowGraph = {
     { id: "e_outros", type: "end", label: "Outros", position: P, config: { outcome: "exhausted" } },
   ],
   edges: [
-    ...ARESTAS_DO_ENVIO,
+    ...EDGES_OF_SEND,
     { id: "c1-quer", source: "c1", target: "e_quer", priority: 0, condition: { type: "class_match", value: "quer" } },
     { id: "c1-nao", source: "c1", target: "k1", priority: 0, condition: { type: "class_match", value: "não quer" } },
     { id: "c1-sem", source: "c1", target: "k1", priority: 0, condition: { type: "class_match", value: "no_reply" } },
@@ -102,14 +102,14 @@ const GRAFO_DESFECHO: FlowGraph = {
   ],
 };
 
-// ---- o modelo dublê: registra o que recebeu e responde a classe da vez ----
 
-let promptsAoModelo: string[] = [];
-let classeDoDuble = "quer";
+
+let promptsToTemplate: string[] = [];
+let classOfDouble = "quer";
 const registry = createFakeRegistry((async (options: { prompt: unknown }) => {
-  promptsAoModelo.push(JSON.stringify(options.prompt));
+  promptsToTemplate.push(JSON.stringify(options.prompt));
   return {
-    content: [{ type: "text" as const, text: JSON.stringify({ class: classeDoDuble }) }],
+    content: [{ type: "text" as const, text: JSON.stringify({ class: classOfDouble }) }],
     finishReason: { unified: "stop" as const, raw: undefined },
     usage: {
       inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
@@ -145,9 +145,9 @@ const turnDeps: FollowupTurnDeps = {
 };
 const handler = createFollowupTurnHandler(turnDeps);
 
-// ---- a fila, o motor e a reatividade como produção ----
 
-async function enfileirarComoProducao(job: FollowupJobRequest): Promise<void> {
+
+async function enfileirarProduction(job: FollowupJobRequest): Promise<void> {
   await pool.query(
     `insert into job_queue (organization_id, contact_id, kind, payload) values ($1, $2, 'followup_turn', $3)`,
     [job.organization_id, job.contact_id, job.payload],
@@ -157,7 +157,7 @@ async function enfileirarComoProducao(job: FollowupJobRequest): Promise<void> {
 const tickDeps: TickDeps = {
   db: createPgAdminClient(pool),
   clock: relogioAncoradoNoBanco(),
-  enqueueJob: enfileirarComoProducao,
+  enqueueJob: enfileirarProduction,
 };
 
 async function tick(): Promise<void> {
@@ -165,7 +165,7 @@ async function tick(): Promise<void> {
   expect(r.failed, "o tick falhou num enrollment — ver last_error").toBe(0);
 }
 
-/** Espelho de `createSupabaseReactivityClient` em pg (mesmas colunas, `updated_at` inclusive). */
+
 const reatividade: ReactivityAdminClient = {
   async loadConversationContactId(orgId, conversationId) {
     const { rows } = await pool.query(`select contact_id from conversations where id = $1 and organization_id = $2`, [
@@ -218,7 +218,7 @@ const reatividade: ReactivityAdminClient = {
   },
 };
 
-async function vencerAgora(enrollmentId: string): Promise<void> {
+async function winNow(enrollmentId: string): Promise<void> {
   await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
     enrollmentId,
   ]);
@@ -232,7 +232,7 @@ async function enrollment(id: string): Promise<{ current_node_id: string; status
   return rows[0];
 }
 
-async function eventos(
+async function events(
   id: string,
 ): Promise<{ id: string; node_id: string; event_type: string; payload: Record<string, unknown>; created_at: string }[]> {
   const { rows } = await pool.query(
@@ -243,7 +243,7 @@ async function eventos(
   return rows;
 }
 
-async function jobsPendentes(enrollmentId: string): Promise<{ id: string; payload: Record<string, unknown> }[]> {
+async function jobsPending(enrollmentId: string): Promise<{ id: string; payload: Record<string, unknown> }[]> {
   const { rows } = await pool.query(
     `select id, payload from job_queue
       where kind = 'followup_turn' and status = 'pending' and payload->>'followup_enrollment_id' = $1
@@ -253,7 +253,7 @@ async function jobsPendentes(enrollmentId: string): Promise<{ id: string; payloa
   return rows;
 }
 
-async function jobsDeClassificar(enrollmentId: string): Promise<{ status: string; attempts: number }[]> {
+async function jobsOfSort(enrollmentId: string): Promise<{ status: string; attempts: number }[]> {
   const { rows } = await pool.query(
     `select status, attempts from job_queue
       where kind = 'followup_turn' and payload->>'purpose' = 'classify' and payload->>'followup_enrollment_id' = $1
@@ -269,10 +269,10 @@ async function reivindicar(jobId: string) {
   return job!;
 }
 
-/** Roda pelo HANDLER REAL todo `followup_turn` pendente deste enrollment. */
-async function rodarJobsDoFluxo(enrollmentId: string): Promise<number> {
-  const pendentes = await jobsPendentes(enrollmentId);
-  for (const p of pendentes) {
+
+async function runJobsOfFlow(enrollmentId: string): Promise<number> {
+  const pending = await jobsPending(enrollmentId);
+  for (const p of pending) {
     const job = await reivindicar(p.id);
     try {
       await handler(job, pool, { workerId: WORKER });
@@ -282,10 +282,10 @@ async function rodarJobsDoFluxo(enrollmentId: string): Promise<number> {
       throw err;
     }
   }
-  return pendentes.length;
+  return pending.length;
 }
 
-interface Cenario {
+interface Scenario {
   org: string;
   contato: string;
   conversa: string;
@@ -293,7 +293,7 @@ interface Cenario {
   enrollmentId: string;
 }
 
-async function mensagem(c: Cenario, direcao: "inbound" | "outbound", texto: string, haSegundos: number): Promise<void> {
+async function message(c: Scenario, direction: "inbound" | "outbound", text: string, agoSeconds: number): Promise<void> {
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, body, sent_via, sent_at)
@@ -304,20 +304,20 @@ async function mensagem(c: Cenario, direcao: "inbound" | "outbound", texto: stri
       c.conversa,
       c.sessao,
       c.contato,
-      direcao,
-      direcao === "inbound" ? "delivered" : "sent",
-      texto,
-      direcao === "inbound" ? "external_device" : "ai",
-      haSegundos,
+      direction,
+      direction === "inbound" ? "delivered" : "sent",
+      text,
+      direction === "inbound" ? "external_device" : "ai",
+      agoSeconds,
     ],
   );
 }
 
-const umPouco = () => new Promise((r) => setTimeout(r, 1100));
+const oneLittle = () => new Promise((r) => setTimeout(r, 1100));
 
-/** O lead responde: grava a inbound e entrega à reatividade a linha REAL de `event_log` que o gatilho de `messages` emitiu. */
-async function leadResponde(c: Cenario, texto: string): Promise<void> {
-  await mensagem(c, "inbound", texto, 0);
+
+async function leadResponde(c: Scenario, text: string): Promise<void> {
+  await message(c, "inbound", text, 0);
   const { rows } = await pool.query(
     `select id, organization_id, event_type, entity_kind, entity_id, payload, metadata, consumed_by, attempts, created_at
        from event_log where organization_id = $1 and event_type = 'message.received' order by created_at desc limit 1`,
@@ -328,7 +328,7 @@ async function leadResponde(c: Cenario, texto: string): Promise<void> {
   expect(await applyReactivityEvent(reatividade, () => new Date(), row)).toEqual({ matched: true, reacted: 1 });
 }
 
-async function cenario(grafo: FlowGraph, entrar: boolean): Promise<Cenario> {
+async function scenario(graph: FlowGraph, signIn: boolean): Promise<Scenario> {
   const org = randomUUID();
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2, 'Classificar Ciclo', 'Classificar Ciclo')`,
@@ -338,27 +338,27 @@ async function cenario(grafo: FlowGraph, entrar: boolean): Promise<Cenario> {
     `insert into contacts (organization_id, name, phone_number) values ($1, 'Lead', '+5511900001747') returning id`,
     [org],
   );
-  const contato = ct[0]!.id;
-  const origem = await criarOrigemDeFollowup(pool, org, contato);
+  const contact = ct[0]!.id;
+  const origin = await createOrigemDeFollowup(pool, org, contact);
   const { rows: cv } = await pool.query<{ channel_session_id: string }>(
     `select channel_session_id from conversations where id = $1`,
-    [origem.conversation_id],
+    [origin.conversation_id],
   );
   await pool.query(`update conversations set service_started_at = now() - interval '1 hour' where id = $1`, [
-    origem.conversation_id,
+    origin.conversation_id,
   ]);
-  const parcial = { org, contato, conversa: origem.conversation_id, sessao: cv[0]!.channel_session_id };
-  await mensagem({ ...parcial, enrollmentId: "" }, "inbound", "oi, queria saber do plano", 50 * 60);
-  const boundary = await criarOrigemDeFollowup(pool, org, contato);
+  const partial = { org, contato: contact, conversa: origin.conversation_id, sessao: cv[0]!.channel_session_id };
+  await message({ ...partial, enrollmentId: "" }, "inbound", "oi, queria saber do plano", 50 * 60);
+  const boundary = await createOrigemDeFollowup(pool, org, contact);
 
-  const { rows: ver } = await pool.query<{ id: string }>(
+  const { rows: see } = await pool.query<{ id: string }>(
     `insert into followup_flow_versions (organization_id, graph) values ($1, $2) returning id`,
-    [org, JSON.stringify(grafo)],
+    [org, JSON.stringify(graph)],
   );
   const { rows: ptr } = await pool.query<{ id: string }>(
     `insert into followup_flow_pointers (organization_id, name, status, active_version_id)
      values ($1, 'Oferta com classificação', 'active', $2) returning id`,
-    [org, ver[0]!.id],
+    [org, see[0]!.id],
   );
   const { rows: en } = await pool.query<{ id: string }>(
     `insert into followup_enrollments
@@ -366,19 +366,19 @@ async function cenario(grafo: FlowGraph, entrar: boolean): Promise<Cenario> {
         steps_taken, conversation_id, service_boundary)
      values ($1, $2, $3, $4, 't1', 'active', now() - interval '1 second', 0, $5, $6::jsonb)
      returning id`,
-    [org, ptr[0]!.id, ver[0]!.id, contato, boundary.conversation_id, JSON.stringify(boundary)],
+    [org, ptr[0]!.id, see[0]!.id, contact, boundary.conversation_id, JSON.stringify(boundary)],
   );
-  const c: Cenario = { ...parcial, enrollmentId: en[0]!.id };
+  const c: Scenario = { ...partial, enrollmentId: en[0]!.id };
 
-  await tick(); // trigger → a1
+  await tick();
   expect((await enrollment(c.enrollmentId)).current_node_id).toBe("a1");
-  await vencerAgora(c.enrollmentId);
-  await tick(); // a1 enfileira o envio
+  await winNow(c.enrollmentId);
+  await tick();
 
-  const [envio] = await jobsPendentes(c.enrollmentId);
-  expect(envio?.payload).toMatchObject({ node_id: "a1", purpose: "send_message", fixed_body: ENVIO });
-  const job = await reivindicar(envio!.id);
-  await mensagem(c, "outbound", ENVIO, 60);
+  const [send] = await jobsPending(c.enrollmentId);
+  expect(send?.payload).toMatchObject({ node_id: "a1", purpose: "send_message", fixed_body: SEND });
+  const job = await reivindicar(send!.id);
+  await message(c, "outbound", SEND, 60);
   await completeTurnForEnrollment(
     createPgAdminClient(pool),
     org,
@@ -392,20 +392,20 @@ async function cenario(grafo: FlowGraph, entrar: boolean): Promise<Cenario> {
   await completeJob(pool, job.id, WORKER);
   expect((await enrollment(c.enrollmentId)).current_node_id).toBe("c1");
 
-  if (entrar) {
-    await vencerAgora(c.enrollmentId);
-    await tick(); // 1ª entrada no classificar
+  if (signIn) {
+    await winNow(c.enrollmentId);
+    await tick();
     expect(await enrollment(c.enrollmentId)).toMatchObject({ current_node_id: "c1", status: "waiting_reply" });
   }
   return c;
 }
 
-/** Até o lead chegar num nó `end`: vence a espera do nó e deixa o motor andar. */
-async function andarAteOFim(enrollmentId: string): Promise<string> {
+
+async function walkUntilEnd(enrollmentId: string): Promise<string> {
   for (let i = 0; i < 4; i++) {
     const e = await enrollment(enrollmentId);
     if (e.current_node_id.startsWith("e_")) return e.current_node_id;
-    await vencerAgora(enrollmentId);
+    await winNow(enrollmentId);
     await tick();
   }
   return (await enrollment(enrollmentId)).current_node_id;
@@ -414,126 +414,126 @@ async function andarAteOFim(enrollmentId: string): Promise<string> {
 beforeEach(async () => {
   await isolarFixtureDeFollowup(pool);
   await pool.query(`delete from job_queue where kind = 'followup_turn'`);
-  promptsAoModelo = [];
-  classeDoDuble = "quer";
+  promptsToTemplate = [];
+  classOfDouble = "quer";
 });
 
-describe("os grafos do teste são o que o construtor publica", () => {
+describe("the test graphs are what the constructor publishes", () => {
   it.each([
-    ["classificar", GRAFO],
-    ["desfecho", GRAFO_DESFECHO],
-  ])("%s: passa no schema e no validador de publish de produção", (_nome, grafo) => {
-    flowGraphSchema.parse(grafo);
-    expect(validateFlowForPublish(grafo)).toEqual({ ok: true });
+    ["classificar", GRAPH],
+    ["desfecho", GRAPH_OUTCOME],
+  ])("%s: passes schema and production publish validator", (name, graph) => {
+    flowGraphSchema.parse(graph);
+    expect(validateFlowForPublish(graph)).toEqual({ ok: true });
   });
 });
 
-describe("classificar a resposta: o ciclo inteiro", () => {
-  it("D: o job sem resposta termina (1 tentativa), deixa o rastro da espera no dossiê e não mexe no enrollment", async () => {
-    const c = await cenario(GRAFO, true);
-    const antes = await enrollment(c.enrollmentId);
+describe("sort the answer: the entire cycle", () => {
+  it("D: the job without response ends (1 attempt), leaves a trace of waiting in the dossier and does not change the enrollment", async () => {
+    const c = await scenario(GRAPH, true);
+    const before = await enrollment(c.enrollmentId);
 
-    expect(await rodarJobsDoFluxo(c.enrollmentId)).toBe(1);
+    expect(await runJobsOfFlow(c.enrollmentId)).toBe(1);
     for (let i = 0; i < 3; i++) await tick();
 
-    const depois = await enrollment(c.enrollmentId);
-    expect(await jobsDeClassificar(c.enrollmentId)).toEqual([{ status: "done", attempts: 1 }]);
-    expect(depois).toMatchObject({ current_node_id: "c1", status: "waiting_reply", last_error: null });
-    expect(new Date(depois.next_eval_at!).getTime()).toBe(new Date(antes.next_eval_at!).getTime());
-    expect(await jobsPendentes(c.enrollmentId)).toHaveLength(0);
+    const after = await enrollment(c.enrollmentId);
+    expect(await jobsOfSort(c.enrollmentId)).toEqual([{ status: "done", attempts: 1 }]);
+    expect(after).toMatchObject({ current_node_id: "c1", status: "waiting_reply", last_error: null });
+    expect(new Date(after.next_eval_at!).getTime()).toBe(new Date(before.next_eval_at!).getTime());
+    expect(await jobsPending(c.enrollmentId)).toHaveLength(0);
 
-    // O rastro: UMA linha, no classificar, com o prazo que o nó está de fato usando.
-    const espera = (await eventos(c.enrollmentId)).filter((e) => e.event_type === "classify_waiting");
-    expect(espera).toHaveLength(1);
-    expect(espera[0]!.node_id).toBe("c1");
-    expect(new Date(String(espera[0]!.payload.until)).getTime()).toBe(new Date(depois.next_eval_at!).getTime());
-    // E o dossiê o diz em português, pela mesma função que a tela chama.
-    const lido = descreveEvento(espera[0]!, {}, "pt-BR");
-    expect(lido.titulo).toBe("Waiting for the client's reply");
-    expect(lido.detalhe).toMatch(/^se ele não responder até .+, o fluxo segue sem a resposta$/);
-    expect(promptsAoModelo).toHaveLength(0);
+
+    const wait = (await events(c.enrollmentId)).filter((e) => e.event_type === "classify_waiting");
+    expect(wait).toHaveLength(1);
+    expect(wait[0]!.node_id).toBe("c1");
+    expect(new Date(String(wait[0]!.payload.until)).getTime()).toBe(new Date(after.next_eval_at!).getTime());
+
+    const read = descreveEvento(wait[0]!, {}, "pt-BR");
+    expect(read.titulo).toBe("Waiting for the client's reply");
+    expect(read.detalhe).toMatch(/^se ele não responder até .+, o fluxo segue sem a resposta$/);
+    expect(promptsToTemplate).toHaveLength(0);
   });
 
-  it("A: a resposta chega DEPOIS do job vazio — a reatividade acorda o nó, o tick (sem forçar relógio) enfileira o 2º job, e ele classifica", async () => {
-    const c = await cenario(GRAFO, true);
-    expect(await rodarJobsDoFluxo(c.enrollmentId)).toBe(1);
+  it("A: the response arrives AFTER the empty job — the reactivity wakes up the node, the tick (without forcing clock) queues the 2nd job, and it sorts", async () => {
+    const c = await scenario(GRAPH, true);
+    expect(await runJobsOfFlow(c.enrollmentId)).toBe(1);
 
-    await umPouco();
+    await oneLittle();
     await leadResponde(c, "quero sim, me manda o link");
     await tick();
 
-    expect(await rodarJobsDoFluxo(c.enrollmentId)).toBe(1);
+    expect(await runJobsOfFlow(c.enrollmentId)).toBe(1);
     expect((await enrollment(c.enrollmentId)).current_node_id).toBe("e_quer");
-    expect(promptsAoModelo).toHaveLength(1);
-    expect(promptsAoModelo[0]).toContain("quero sim, me manda o link");
-    const classificado = (await eventos(c.enrollmentId)).filter((e) => e.event_type === "ai_classified");
-    expect(classificado.map((e) => [e.node_id, e.payload])).toEqual([["c1", { class: "quer" }]]);
+    expect(promptsToTemplate).toHaveLength(1);
+    expect(promptsToTemplate[0]).toContain("quero sim, me manda o link");
+    const classified = (await events(c.enrollmentId)).filter((e) => e.event_type === "ai_classified");
+    expect(classified.map((e) => [e.node_id, e.payload])).toEqual([["c1", { class: "quer" }]]);
   });
 
-  it("C: o lead responde e o AGENTE responde antes do job de classificar — a resposta do lead AO ENVIO DO FLUXO é classificada", async () => {
-    const c = await cenario(GRAFO, true);
-    expect(await rodarJobsDoFluxo(c.enrollmentId)).toBe(1);
+  it("C: the lead responds and the AGENT responds before the classification job — the lead's response TO FLOW SENDING is classified", async () => {
+    const c = await scenario(GRAPH, true);
+    expect(await runJobsOfFlow(c.enrollmentId)).toBe(1);
 
-    await umPouco();
+    await oneLittle();
     await leadResponde(c, "quero sim, me manda o link");
-    // O agente de atendimento responde na hora; o job de classificar só sai no tick seguinte.
-    await mensagem(c, "outbound", "Que ótimo! Já te mando o link.", 0);
+
+    await message(c, "outbound", "Que ótimo! Já te mando o link.", 0);
     await tick();
 
-    expect(await rodarJobsDoFluxo(c.enrollmentId)).toBe(1);
+    expect(await runJobsOfFlow(c.enrollmentId)).toBe(1);
     expect((await enrollment(c.enrollmentId)).current_node_id).toBe("e_quer");
-    expect(promptsAoModelo).toHaveLength(1);
-    expect(promptsAoModelo[0]).toContain("quero sim, me manda o link");
-    expect(promptsAoModelo[0]).not.toContain("Que ótimo");
+    expect(promptsToTemplate).toHaveLength(1);
+    expect(promptsToTemplate[0]).toContain("quero sim, me manda o link");
+    expect(promptsToTemplate[0]).not.toContain("Que ótimo");
   });
 
-  it("E: a resposta chega entre o envio e a 1ª entrada no classificar — o 1º job já classifica", async () => {
-    const c = await cenario(GRAFO, false);
+  it("E: the response arrives between submission and the 1st entry in the classify — the 1st job already classifies", async () => {
+    const c = await scenario(GRAPH, false);
 
-    await umPouco();
+    await oneLittle();
     await leadResponde(c, "quero sim");
-    await tick(); // 1ª entrada, acordada pela resposta — sem forçar relógio
+    await tick();
 
-    expect(await rodarJobsDoFluxo(c.enrollmentId)).toBe(1);
+    expect(await runJobsOfFlow(c.enrollmentId)).toBe(1);
     expect((await enrollment(c.enrollmentId)).current_node_id).toBe("e_quer");
-    expect(promptsAoModelo).toHaveLength(1);
-    expect(promptsAoModelo[0]).toContain("quero sim");
+    expect(promptsToTemplate).toHaveLength(1);
+    expect(promptsToTemplate[0]).toContain("quero sim");
   });
 
-  it("B: sem resposta até a carência vencer — o tick sai por 'sem resposta' sem modelo e sem job novo, e GRAVA o desfecho", async () => {
-    const c = await cenario(GRAFO, true);
-    expect(await rodarJobsDoFluxo(c.enrollmentId)).toBe(1);
+  it("B: no response until the grace period expires — the tick is 'no response' with no model and no new job, and SAVES the outcome", async () => {
+    const c = await scenario(GRAPH, true);
+    expect(await runJobsOfFlow(c.enrollmentId)).toBe(1);
 
-    await vencerAgora(c.enrollmentId);
+    await winNow(c.enrollmentId);
     await tick();
 
     expect((await enrollment(c.enrollmentId)).current_node_id).toBe("e_sem");
-    const saida = (await eventos(c.enrollmentId)).filter((e) => e.node_id === "c1" && e.event_type === "node_advanced");
-    expect(saida.map((e) => e.payload)).toEqual([{ next_node_id: "e_sem", class: "no_reply" }]);
-    expect(descreveEvento(saida[0]!, {}, "pt-BR").titulo).toBe("The client didn't reply within the time limit");
-    expect(await jobsPendentes(c.enrollmentId)).toHaveLength(0);
-    expect(promptsAoModelo).toHaveLength(0);
+    const output = (await events(c.enrollmentId)).filter((e) => e.node_id === "c1" && e.event_type === "node_advanced");
+    expect(output.map((e) => e.payload)).toEqual([{ next_node_id: "e_sem", class: "no_reply" }]);
+    expect(descreveEvento(output[0]!, {}, "pt-BR").titulo).toBe("The client didn't reply within the time limit");
+    expect(await jobsPending(c.enrollmentId)).toHaveLength(0);
+    expect(promptsToTemplate).toHaveLength(0);
   });
 });
 
-describe("'Desfecho do passo anterior' depois de sair do classificar (#527)", () => {
-  it("sem resposta até a carência: a condição 'desfecho não foi \"não quer\"' lê no_reply e manda o lead para 'Tenta de novo'", async () => {
-    const c = await cenario(GRAFO_DESFECHO, true);
-    expect(await rodarJobsDoFluxo(c.enrollmentId)).toBe(1);
+describe("'Outcome of previous step' after leaving the class (#527)", () => {
+  it("no response until grace period: the condition 'outcome was not \"don't want\"' reads no_reply and sends the lead to 'Try again'", async () => {
+    const c = await scenario(GRAPH_OUTCOME, true);
+    expect(await runJobsOfFlow(c.enrollmentId)).toBe(1);
 
-    expect(await andarAteOFim(c.enrollmentId)).toBe("e_sim");
-    const evs = (await eventos(c.enrollmentId)).map((e) => [e.node_id, e.event_type, e.payload]);
+    expect(await walkUntilEnd(c.enrollmentId)).toBe("e_sim");
+    const evs = (await events(c.enrollmentId)).map((e) => [e.node_id, e.event_type, e.payload]);
     expect(evs).toContainEqual(["c1", "node_advanced", { next_node_id: "k1", class: "no_reply" }]);
     expect(evs).toContainEqual(["k1", "node_advanced", { next_node_id: "e_sim" }]);
   });
 
-  it("controle: o lead responde e o modelo classifica 'não quer' — a MESMA condição manda para 'Desiste'", async () => {
-    classeDoDuble = "não quer";
-    const c = await cenario(GRAFO_DESFECHO, true);
-    await mensagem(c, "inbound", "não quero, obrigado", 0);
-    expect(await rodarJobsDoFluxo(c.enrollmentId)).toBe(1);
+  it("control: the lead responds and the model classifies 'don't want' — the SAME condition sends it to 'Quit'", async () => {
+    classOfDouble = "não quer";
+    const c = await scenario(GRAPH_OUTCOME, true);
+    await message(c, "inbound", "não quero, obrigado", 0);
+    expect(await runJobsOfFlow(c.enrollmentId)).toBe(1);
 
-    expect(await andarAteOFim(c.enrollmentId)).toBe("e_nao");
-    expect(promptsAoModelo).toHaveLength(1);
+    expect(await walkUntilEnd(c.enrollmentId)).toBe("e_nao");
+    expect(promptsToTemplate).toHaveLength(1);
   });
 });

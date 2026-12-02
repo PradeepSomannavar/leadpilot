@@ -11,7 +11,7 @@ import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels";
 
 const ORG = "a4572000-0000-4000-8000-000000000001";
-const CONTATO = "a4572000-0000-4000-8000-000000000002";
+const CONTACT = "a4572000-0000-4000-8000-000000000002";
 
 function gate(): GateContext {
   return { now: new Date("2026-11-13T15:00:00Z"), body: "", optedOut: false,
@@ -22,37 +22,37 @@ function gate(): GateContext {
     lgpd: null, casesEnabled: false, hasOpenCase: false, openedCaseThisTurn: false };
 }
 
-function previa(kind: TurnPreview["kind"]): TurnPreview {
-  return { kind, organizationId: ORG, runId: CONTATO, agent: {}, context: scenarioContext([]),
-    contactId: kind === "assisted" ? CONTATO : null, channelId: null, result: newPreviewResult() } as TurnPreview;
+function preview(kind: TurnPreview["kind"]): TurnPreview {
+  return { kind, organizationId: ORG, runId: CONTACT, agent: {}, context: scenarioContext([]),
+    contactId: kind === "assisted" ? CONTACT : null, channelId: null, result: newPreviewResult() } as TurnPreview;
 }
 
-const OPCOES = { toolCallId: "controle", messages: [], context: undefined };
+const OPTIONS = { toolCallId: "controle", messages: [], context: undefined };
 
-describe("Testar no modo leitura_direta", () => {
-  it.each(["sandbox", "assisted"] as const)("%s: ler_documento executa a leitura original", async (kind) => {
-    const documento = { ok: true, source_id: "doc-1", titulo: "Payment methods", texto: "Pix e cartão em até 3x." };
-    const ler = vi.fn(async (_args: unknown) => documento);
-    const p = previa(kind);
-    const tools = applyPreviewPolicy({ ler_documento: { execute: ler } } as unknown as ToolSet, p, gate(), () => []);
+describe("Test in direct_read mode", () => {
+  it.each(["sandbox", "assisted"] as const)("%s: read_document performs the original reading", async (kind) => {
+    const document = { ok: true, source_id: "doc-1", titulo: "Payment methods", texto: "Pix e cartão em até 3x." };
+    const read = vi.fn(async (args: unknown) => document);
+    const p = preview(kind);
+    const tools = applyPreviewPolicy({ ler_documento: { execute: read } } as unknown as ToolSet, p, gate(), () => []);
 
-    const out = await tools.ler_documento!.execute!({ source_id: "doc-1" }, OPCOES);
+    const out = await tools.ler_documento!.execute!({ source_id: "doc-1" }, OPTIONS);
 
-    expect(ler).toHaveBeenCalledTimes(1);
-    expect(ler.mock.calls[0]![0]).toEqual({ source_id: "doc-1" });
-    expect(out).toEqual(documento);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls[0]![0]).toEqual({ source_id: "doc-1" });
+    expect(out).toEqual(document);
     expect(p.result.impediments).toEqual([]);
     expect(p.result.proposals).toEqual([]);
   });
 
-  it("controle: uma escrita continua virando proposta, sem executar", async () => {
-    const gravar = vi.fn(async () => ({ ok: true }));
-    const p = previa("sandbox");
-    const tools = applyPreviewPolicy({ save_lead_note: { execute: gravar } } as unknown as ToolSet, p, gate(), () => []);
+  it("control: a piece of writing continues to become a proposal, without executing", async () => {
+    const write = vi.fn(async () => ({ ok: true }));
+    const p = preview("sandbox");
+    const tools = applyPreviewPolicy({ save_lead_note: { execute: write } } as unknown as ToolSet, p, gate(), () => []);
 
-    const out = await tools.save_lead_note!.execute!({ note: "x" }, OPCOES);
+    const out = await tools.save_lead_note!.execute!({ note: "x" }, OPTIONS);
 
-    expect(gravar).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
     expect(out).toMatchObject({ ok: true, status: "proposal_only" });
     expect(p.result.proposals).toEqual([{ tool: "save_lead_note", arguments: { note: "x" } }]);
   });

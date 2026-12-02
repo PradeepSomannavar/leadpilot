@@ -12,53 +12,53 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 const ORG = CREDS.org_id as string;
 const RUN = randomUUID().slice(0, 8);
 
-async function rodada(quantos: number, leadId: string, semFiltro = false): Promise<string> {
+async function round(howMany: number, leadId: string, withoutFilter = false): Promise<string> {
   const cli: SupabaseClient = createClient(
     env.NEXT_PUBLIC_SUPABASE_URL!,
     env.SUPABASE_SERVICE_ROLE_KEY!,
     { auth: { autoRefreshToken: false, persistSession: false } },
   );
-  let recebidos = 0;
-  const canais = [];
-  for (let i = 0; i < quantos; i++) {
-    const c = cli.channel(`escada-${RUN}-${quantos}-${i}`).on(
+  let received = 0;
+  const channels = [];
+  for (let i = 0; i < howMany; i++) {
+    const c = cli.channel(`escada-${RUN}-${howMany}-${i}`).on(
       "postgres_changes",
       { event: "INSERT", schema: "public", table: "crm_lead_activities", filter: `lead_id=eq.${leadId}` },
       () => {
-        if (i === 0) recebidos++;
+        if (i === 0) received++;
       },
     );
-    canais.push(new Promise<string>((r) => c.subscribe((s) => r(s))));
+    channels.push(new Promise<string>((r) => c.subscribe((s) => r(s))));
   }
-  if (semFiltro) {
+  if (withoutFilter) {
     const c = cli
-      .channel(`escada-${RUN}-${quantos}-livre`)
+      .channel(`escada-${RUN}-${howMany}-livre`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "crm_lead_activities" }, () => {});
-    canais.push(new Promise<string>((r) => c.subscribe((s) => r(s))));
+    channels.push(new Promise<string>((r) => c.subscribe((s) => r(s))));
   }
-  const estados = await Promise.all(canais);
+  const states = await Promise.all(channels);
   await new Promise((r) => setTimeout(r, 3000));
 
-  const marca = `${RUN} escada ${quantos}`;
+  const brand = `${RUN} escada ${howMany}`;
   const { error } = await admin.from("crm_lead_activities").insert({
     organization_id: ORG,
     lead_id: leadId,
     source_module: "qa",
     type: "note",
     actor_kind: "system",
-    reason: marca,
+    reason: brand,
     evidence: {},
     performed_at: new Date().toISOString(),
   } as never);
-  if (error) throw new Error(`gatilho da rodada ${quantos}: ${error.code} ${error.message}`);
+  if (error) throw new Error(`gatilho da rodada ${howMany}: ${error.code} ${error.message}`);
 
   await new Promise((r) => setTimeout(r, 8000));
-  await admin.from("crm_lead_activities").delete().eq("reason", marca);
+  await admin.from("crm_lead_activities").delete().eq("reason", brand);
   await cli.removeAllChannels();
 
-  const todosOk = estados.every((e) => e === "SUBSCRIBED");
-  return `${quantos} canal(is) filtrado(s) → o PRIMEIRO recebeu ${recebidos} ` +
-    `(assinaturas: ${todosOk ? "todas SUBSCRIBED" : estados.join(",")})`;
+  const allOk = states.every((e) => e === "SUBSCRIBED");
+  return `${howMany} canal(is) filtrado(s) → o PRIMEIRO recebeu ${received} ` +
+    `(assinaturas: ${allOk ? "todas SUBSCRIBED" : states.join(",")})`;
 }
 
 async function main(): Promise<void> {
@@ -74,14 +74,14 @@ async function main(): Promise<void> {
   if (!lead) throw new Error("sem lead");
   console.info(`[alvo] lead ${lead.id.slice(0, 8)} — o MESMO nas três rodadas`);
 
-  const linhas: string[] = [];
-  for (const [n, livre] of [[1, false], [2, false], [3, false], [1, true], [2, true]] as const) {
-    const linha = `${livre ? "COM um canal sem filtro junto: " : ""}${await rodada(n, lead.id, livre)}`;
-    console.info(`  ${linha}`);
-    linhas.push(linha);
+  const rows: string[] = [];
+  for (const [n, free] of [[1, false], [2, false], [3, false], [1, true], [2, true]] as const) {
+    const row = `${free ? "COM um canal sem filtro junto: " : ""}${await round(n, lead.id, free)}`;
+    console.info(`  ${row}`);
+    rows.push(row);
   }
 
-  console.info(`\n=== escada de assinaturas, mesmo lead, mesmo gatilho ===\n  ${linhas.join("\n  ")}`);
+  console.info(`\n=== escada de assinaturas, mesmo lead, mesmo gatilho ===\n  ${rows.join("\n  ")}`);
   process.exit(0);
 }
 

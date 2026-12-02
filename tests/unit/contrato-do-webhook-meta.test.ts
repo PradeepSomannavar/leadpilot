@@ -2,14 +2,14 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
-const SESSAO = { id: "sess-1", organizationId: "org-1", wabaId: "2434045433735175" };
+const SESSION = { id: "sess-1", organizationId: "org-1", wabaId: "2434045433735175" };
 const APP_SECRET = "app-secret-de-teste";
 const ingeridos: unknown[] = [];
-/** A recusa do contrato arquiva o corpo cru; o sucesso não arquiva (nada mudou ali). */
-const arquivados: Record<string, unknown>[] = [];
+
+const archived: Record<string, unknown>[] = [];
 
 vi.mock("@/lib/channels/meta/session", () => ({
-  metaSessionByWebhookToken: async () => SESSAO,
+  metaSessionByWebhookToken: async () => SESSION,
 }));
 
 vi.mock("@/lib/channels/meta/ingest", () => ({
@@ -21,22 +21,22 @@ vi.mock("@/lib/channels/meta/ingest", () => ({
 }));
 
 vi.mock("@/lib/supabase/admin", () => {
-  // Cadeia do PostgREST: filtros devolvem a si mesmos e a promessa resolve no fim.
-  const cadeia = (resultado: unknown) => {
-    const p = Promise.resolve(resultado) as unknown as Record<string, unknown>;
+
+  const chain = (result: unknown) => {
+    const p = Promise.resolve(result) as unknown as Record<string, unknown>;
     p.eq = () => p;
     p.neq = () => p;
     p.select = () => p;
-    p.maybeSingle = async () => resultado;
+    p.maybeSingle = async () => result;
     return p;
   };
   return {
     createAdminClient: () => ({
-      from: (tabela: string) => ({
-        update: () => cadeia({ data: null, error: null }),
-        insert: (linha: Record<string, unknown>) => {
-          if (tabela === "webhook_events_log") arquivados.push(linha);
-          return cadeia({ data: { id: String(linha.id) }, error: null });
+      from: (table: string) => ({
+        update: () => chain({ data: null, error: null }),
+        insert: (row: Record<string, unknown>) => {
+          if (table === "webhook_events_log") archived.push(row);
+          return chain({ data: { id: String(row.id) }, error: null });
         },
       }),
     }),
@@ -47,53 +47,53 @@ import { lerEnvelopeMeta } from "@/lib/channels/meta/envelope";
 import { parseMetaWebhook } from "@/lib/channels/meta/webhook";
 import { POST } from "@/app/api/v1/webhooks/meta/[token]/route";
 
-/** Payloads REAIS capturados da WABA de teste — os mesmos de `meta-webhook-inbound.test.ts`. */
+
 const REAIS = JSON.parse(readFileSync("tests/fixtures/meta/inbound-webhooks.json", "utf8")) as unknown[];
 
-const pedido = (corpo: unknown) => {
-  const cru = typeof corpo === "string" ? corpo : JSON.stringify(corpo);
+const order = (body: unknown) => {
+  const raw = typeof body === "string" ? body : JSON.stringify(body);
   return {
-    text: async () => cru,
+    text: async () => raw,
     headers: new Headers({
-      "x-hub-signature-256": `sha256=${createHmac("sha256", APP_SECRET).update(cru, "utf8").digest("hex")}`,
+      "x-hub-signature-256": `sha256=${createHmac("sha256", APP_SECRET).update(raw, "utf8").digest("hex")}`,
     }),
   } as never;
 };
 const ctx = { params: Promise.resolve({ token: "token-de-teste" }) } as never;
 
 describe("os payloads reais atravessam inteiros", () => {
-  it.each(REAIS.map((p, i) => [i, p] as const))("payload real #%i passa e nada some", (_i, cru) => {
-    const r = lerEnvelopeMeta(JSON.stringify(cru));
+  it.each(REAIS.map((p, i) => [i, p] as const))("real payload #%i passes and nothing disappears", (iLocal, raw) => {
+    const r = lerEnvelopeMeta(JSON.stringify(raw));
     expect(r.ok).toBe(true);
-    expect(r.ok && r.envelope).toEqual(cru);
+    expect(r.ok && r.envelope).toEqual(raw);
   });
 
-  it("o parser produz EXATAMENTE os mesmos eventos com e sem o schema no meio", () => {
-    // Prova de não-regressão: se o schema tivesse comido um campo, a lista de
-    // eventos mudaria — e é ela que vira mensagem no inbox.
-    for (const cru of REAIS) {
-      const validado = lerEnvelopeMeta(JSON.stringify(cru));
-      expect(validado.ok).toBe(true);
-      expect(validado.ok && parseMetaWebhook(validado.envelope)).toEqual(
-        parseMetaWebhook(cru as Parameters<typeof parseMetaWebhook>[0]),
+  it("the parser produces EXACTLY the same events with and without the schema in between", () => {
+
+
+    for (const raw of REAIS) {
+      const validated = lerEnvelopeMeta(JSON.stringify(raw));
+      expect(validated.ok).toBe(true);
+      expect(validated.ok && parseMetaWebhook(validated.envelope)).toEqual(
+        parseMetaWebhook(raw as Parameters<typeof parseMetaWebhook>[0]),
       );
     }
   });
 
-  it("campo desconhecido no envelope, na entry e na change passa intacto", () => {
-    const comNovidade = {
+  it("unknown field in the envelope, in the entry and change passes intact", () => {
+    const withNovelty = {
       object: "whatsapp_business_account",
       campoDoFuturo: 1,
       entry: [{ id: "waba-1", time: 123, changes: [{ field: "messages", value: {}, extra: true }] }],
     };
-    const r = lerEnvelopeMeta(JSON.stringify(comNovidade));
+    const r = lerEnvelopeMeta(JSON.stringify(withNovelty));
     expect(r.ok).toBe(true);
-    expect(r.ok && r.envelope).toEqual(comNovidade);
+    expect(r.ok && r.envelope).toEqual(withNovelty);
   });
 
-  it("o miolo de `value` NÃO é apertado — quem o lê já trata qualquer forma", () => {
-    // `parseMetaWebhook` lê tudo por `str()`/`Array.isArray`. Exigir tipo aqui
-    // trocaria "campo ignorado" por "webhook inteiro recusado".
+  it("the core of `value` is NOT tight — whoever reads it already treats it anyway", () => {
+
+
     const r = lerEnvelopeMeta(
       JSON.stringify({
         object: "whatsapp_business_account",
@@ -108,88 +108,88 @@ describe("os payloads reais atravessam inteiros", () => {
     expect(r.ok).toBe(true);
   });
 
-  it("envelope de outro produto (`object: page`) passa no contrato e o parser é quem ignora", () => {
-    // A separação importa: recusar aqui viraria 400 para um evento legítimo que
-    // simplesmente não é nosso.
+  it("envelope of another product (`object: page`) passes in the contract and the parser is the one who ignores it", () => {
+
+
     const r = lerEnvelopeMeta(JSON.stringify({ object: "page", entry: [{ id: "x" }] }));
     expect(r.ok).toBe(true);
     expect(r.ok && parseMetaWebhook(r.envelope)).toEqual([]);
   });
 });
 
-describe("o payload fora do contrato é recusado, e o campo é nomeado", () => {
-  const recusa = (corpo: unknown): string[] => {
-    const r = lerEnvelopeMeta(JSON.stringify(corpo));
+describe("the payload outside the contract is rejected, and the field is named", () => {
+  const refusal = (body: unknown): string[] => {
+    const r = lerEnvelopeMeta(JSON.stringify(body));
     if (r.ok) throw new Error("o schema ACEITOU um payload que devia recusar");
     expect(r.motivo).toBe("contrato_violado");
     return [...r.campos].sort();
   };
 
-  it("`entry` que não é lista — o campo que virava 500", () => {
-    expect(recusa({ object: "whatsapp_business_account", entry: 3 })).toEqual(["entry"]);
+  it("`entry` which is not a list — the field that became 500", () => {
+    expect(refusal({ object: "whatsapp_business_account", entry: 3 })).toEqual(["entry"]);
   });
 
-  it("sem o contrato, esse mesmo valor LANÇAVA no parser", () => {
+  it("without the contract, this same value would be LAUNCHED in the parser", () => {
     expect(() =>
       parseMetaWebhook({ object: "whatsapp_business_account", entry: 3 } as never),
     ).toThrow(TypeError);
   });
 
-  it("`changes` que não é lista, e `value` que não é objeto", () => {
-    expect(recusa({ object: "whatsapp_business_account", entry: [{ id: "w", changes: 1 }] })).toEqual([
+  it("`changes` which is not a list, and `value` which is not an object", () => {
+    expect(refusal({ object: "whatsapp_business_account", entry: [{ id: "w", changes: 1 }] })).toEqual([
       "entry.0.changes",
     ]);
     expect(
-      recusa({ object: "whatsapp_business_account", entry: [{ id: "w", changes: [{ value: "texto" }] }] }),
+      refusal({ object: "whatsapp_business_account", entry: [{ id: "w", changes: [{ value: "texto" }] }] }),
     ).toEqual(["entry.0.changes.0.value"]);
   });
 
-  it("json quebrado é motivo PRÓPRIO", () => {
+  it("broken json is its own reason", () => {
     expect(lerEnvelopeMeta("{nao é json")).toMatchObject({ ok: false, motivo: "json_invalido" });
   });
 });
 
-describe("a rota — o desfecho que a Meta enxerga", () => {
-  it("payload real bem assinado: 200 e a mensagem é ingerida", async () => {
+describe("the route — the outcome that the Goal sees", () => {
+  it("well-signed real payload: 200 and the message is ingested", async () => {
     vi.stubEnv("META_APP_SECRET", APP_SECRET);
     ingeridos.length = 0;
 
-    const res = await POST(pedido(REAIS[0]), ctx);
+    const response = await POST(order(REAIS[0]), ctx);
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(ingeridos).toHaveLength(1);
     vi.unstubAllEnvs();
   });
 
-  it("`entry` torto bem assinado: 200 dizendo que recusou, e NADA é ingerido", async () => {
+  it("`entry` crookedly signed: 200 saying he refused, and NOTHING is ingested", async () => {
     vi.stubEnv("META_APP_SECRET", APP_SECRET);
     ingeridos.length = 0;
-    arquivados.length = 0;
+    archived.length = 0;
 
-    const res = await POST(pedido({ object: "whatsapp_business_account", entry: 3 }), ctx);
+    const response = await POST(order({ object: "whatsapp_business_account", entry: 3 }), ctx);
 
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
       accepted: false,
       reason: "payload_fora_do_contrato",
       campos: ["entry"],
       arquivo: "error",
     });
     expect(ingeridos).toHaveLength(0);
-    expect(arquivados).toHaveLength(1);
-    expect(arquivados[0]).toMatchObject({ status: "error" });
+    expect(archived).toHaveLength(1);
+    expect(archived[0]).toMatchObject({ status: "error" });
     vi.unstubAllEnvs();
   });
 
-  it("a assinatura continua vindo ANTES do contrato — corpo torto sem HMAC é 401", async () => {
+  it("the signature keeps coming BEFORE the contract — crooked body without HMAC is 401", async () => {
     vi.stubEnv("META_APP_SECRET", APP_SECRET);
 
-    const res = await POST(
+    const response = await POST(
       { text: async () => '{"entry":3}', headers: new Headers() } as never,
       ctx,
     );
 
-    expect(res.status).toBe(401);
+    expect(response.status).toBe(401);
     vi.unstubAllEnvs();
   });
 });

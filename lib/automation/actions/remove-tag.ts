@@ -1,38 +1,35 @@
-/**
- * Ação `remove_tag` — a irmã da `add_tag` no sentido contrário: TIRA etiquetas
- * do card ou do contato.
- */
+
 import { registerAction } from "@/lib/automation/actions";
 import { normalizarTags } from "@/lib/contacts/tag-normalizada";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 
-type Destino = "card" | "contato";
+type Destination = "card" | "contato";
 
-type Alvo = {
+type Target = {
   table: "crm_leads" | "contacts";
   id: string;
   rpc: "fn_lead_remover_etiquetas" | "fn_contato_remover_etiquetas";
-  /** A foto do CONTEXTO, quando o alvo é ela mesma — as próximas regras do mesmo evento a enxergam. */
+
   foto?: { tags?: string[] };
 };
 
-type RetornoDaRemocao = { tags?: unknown; removidas?: unknown };
+type RemovalResult = { tags?: unknown; removidas?: unknown };
 
-function lista(valor: unknown): string[] {
-  return Array.isArray(valor) ? valor.map(String) : [];
+function list(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(String) : [];
 }
 
 async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail> {
   const tags = Array.isArray(config.tags) ? config.tags.map(String).filter((t) => t.trim() !== "") : [];
   if (!tags.length) return { type: "remove_tag", status: "skipped", detail: { reason: "no_tags" } };
 
-  const destino: Destino = config.destino === "contato" ? "contato" : "card";
+  const destination: Destination = config.destino === "contato" ? "contato" : "card";
 
   const lead = ctx.context.lead as { id: string; contact_id?: string; tags?: string[] } | undefined;
   const contact = ctx.context.contact as { id: string; tags?: string[] } | undefined;
 
-  let target: Alvo;
-  if (destino === "contato") {
+  let target: Target;
+  if (destination === "contato") {
     const contactId = lead?.contact_id ?? contact?.id;
     if (!contactId) return { type: "remove_tag", status: "skipped", detail: { reason: "no_contact" } };
     target = {
@@ -49,28 +46,28 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     return { type: "remove_tag", status: "skipped", detail: { reason: "no_target" } };
   }
 
-  const parametros =
+  const parameters =
     target.table === "contacts"
       ? { p_org: ctx.organizationId, p_contato: target.id, p_etiquetas: [...tags, ...normalizarTags(tags)] }
       : { p_org: ctx.organizationId, p_lead: target.id, p_etiquetas: tags };
 
-  const { data, error } = await ctx.admin.rpc(target.rpc, parametros);
+  const { data, error } = await ctx.admin.rpc(target.rpc, parameters);
   if (error) return { type: "remove_tag", status: "failed", error: error.message };
 
-  // Nulo = linha inexistente OU de outra organização: nada foi tocado.
+
   if (data === null || data === undefined) {
-    if (destino === "contato") return { type: "remove_tag", status: "skipped", detail: { reason: "no_contact" } };
+    if (destination === "contato") return { type: "remove_tag", status: "skipped", detail: { reason: "no_contact" } };
     return { type: "remove_tag", status: "skipped", detail: { reason: "no_target" } };
   }
 
-  const retorno = data as RetornoDaRemocao;
-  if (target.foto) target.foto.tags = lista(retorno.tags);
-  const removed = lista(retorno.removidas);
-  const rastro = { removed, alvo: target.table, alvo_id: target.id };
+  const result = data as RemovalResult;
+  if (target.foto) target.foto.tags = list(result.tags);
+  const removed = list(result.removidas);
+  const trace = { removed, alvo: target.table, alvo_id: target.id };
   return {
     type: "remove_tag",
     status: "success",
-    detail: removed.length ? rastro : { ...rastro, reason: "nada_a_tirar" },
+    detail: removed.length ? trace : { ...trace, reason: "nada_a_tirar" },
   };
 }
 

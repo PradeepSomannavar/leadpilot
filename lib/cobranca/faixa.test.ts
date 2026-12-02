@@ -2,18 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import { diasDeTesteRestantes, faixaDaCobranca, fraseDaFaixa } from "./faixa";
 
-const AGORA = new Date("2026-10-01T12:00:00Z");
-const em = (horas: number) => new Date(AGORA.getTime() + horas * 3_600_000).toISOString();
+const NOW = new Date("2026-10-01T12:00:00Z");
+const inLocal = (hours: number) => new Date(NOW.getTime() + hours * 3_600_000).toISOString();
 
-describe("diasDeTesteRestantes", () => {
+describe("Remaining trial days", () => {
   it.each([
     ["sem assinatura (isenta)", null],
-    ["fora do teste", { estado: "ativa", trial_ate: em(48) }],
+    ["fora do teste", { estado: "ativa", trial_ate: inLocal(48) }],
     ["teste sem data", { estado: "trial", trial_ate: null }],
-    ["teste já acabado", { estado: "trial", trial_ate: em(-1) }],
-    ["mais de 7 dias", { estado: "trial", trial_ate: em(7 * 24 + 1) }],
-  ])("%s → sem faixa", (_caso, assinatura) => {
-    expect(diasDeTesteRestantes(assinatura, AGORA)).toBeNull();
+    ["teste já acabado", { estado: "trial", trial_ate: inLocal(-1) }],
+    ["mais de 7 dias", { estado: "trial", trial_ate: inLocal(7 * 24 + 1) }],
+  ])("%s → no banner", (_case, subscription) => {
+    expect(diasDeTesteRestantes(subscription, NOW)).toBeNull();
   });
 
   it.each([
@@ -22,50 +22,50 @@ describe("diasDeTesteRestantes", () => {
     [25, 2],
     [5 * 24, 5],
     [7 * 24, 7],
-  ])("%i horas restantes → %i dia(s)", (horas, dias) => {
-    expect(diasDeTesteRestantes({ estado: "trial", trial_ate: em(horas) }, AGORA)).toBe(dias);
+  ])("%i remaining hours → %i day(s)", (hoursLocal, days) => {
+    expect(diasDeTesteRestantes({ estado: "trial", trial_ate: inLocal(hoursLocal) }, NOW)).toBe(days);
   });
 });
 
-describe("fraseDaFaixa", () => {
-  it("1 dia não vira '1 dias' nem 'dia(s)': é 'nas próximas 24 horas' (ceil: pode ser daqui a 2 horas)", () => {
+describe("Banner wording", () => {
+  it("1 day uses next-24-hours wording, not plural or day(s); ceil may mean only 2 hours away", () => {
     expect(fraseDaFaixa(1)).toBe("Your free trial ends in the next 24 hours.");
     expect(fraseDaFaixa(5).replace("{n}", "5")).toBe("Your free trial ends in 5 days.");
   });
 });
 
-describe("faixaDaCobranca (PR 3a)", () => {
-  const linha = (p: Record<string, unknown>) => ({
+describe("Billing banner (PR 3a)", () => {
+  const row = (p: Record<string, unknown>) => ({
     estado: "ativa", trial_ate: null, vencida_desde: null, cancela_no_fim: false, proximo_vencimento: null, link_de_pagamento: null,
     provedor: "stripe", ...p,
   });
 
-  it("⭐ em atraso: a faixa leva ao link de pagamento", () => {
-    expect(faixaDaCobranca(linha({ estado: "em_atraso", vencida_desde: em(-48), link_de_pagamento: "https://invoice.stripe.com/i/x" }), AGORA)).toEqual({
-      tipo: "atraso", desde: em(-48), link: "https://invoice.stripe.com/i/x",
+  it("⭐ Overdue: the banner leads to the payment link", () => {
+    expect(faixaDaCobranca(row({ estado: "em_atraso", vencida_desde: inLocal(-48), link_de_pagamento: "https://invoice.stripe.com/i/x" }), NOW)).toEqual({
+      tipo: "atraso", desde: inLocal(-48), link: "https://invoice.stripe.com/i/x",
     });
   });
 
-  it("cancelamento agendado: até quando vale", () => {
-    expect(faixaDaCobranca(linha({ cancela_no_fim: true, proximo_vencimento: em(240) }), AGORA)).toEqual({ tipo: "cancelamento", ate: em(240) });
+  it("Scheduled cancellation: states validity end", () => {
+    expect(faixaDaCobranca(row({ cancela_no_fim: true, proximo_vencimento: inLocal(240) }), NOW)).toEqual({ tipo: "cancelamento", ate: inLocal(240) });
   });
 
-  it("cancelada e sem período pago: assinar de novo", () => {
-    expect(faixaDaCobranca(linha({ estado: "cancelada", proximo_vencimento: em(-1) }), AGORA)).toEqual({ tipo: "cancelada" });
+  it("Canceled without a paid period: subscribe again", () => {
+    expect(faixaDaCobranca(row({ estado: "cancelada", proximo_vencimento: inLocal(-1) }), NOW)).toEqual({ tipo: "cancelada" });
   });
 
-  it("⭐ teste grátis que acabou SEM assinatura: a faixa diz isso (a empresa nunca pagou nada) e leva a assinar", () => {
-    expect(faixaDaCobranca(linha({ estado: "em_atraso", vencida_desde: em(-24), provedor: null }), AGORA)).toEqual({ tipo: "teste_acabou", desde: em(-24) });
+  it("⭐ An expired free trial WITHOUT a subscription is identified honestly and leads to subscribing", () => {
+    expect(faixaDaCobranca(row({ estado: "em_atraso", vencida_desde: inLocal(-24), provedor: null }), NOW)).toEqual({ tipo: "teste_acabou", desde: inLocal(-24) });
   });
 
-  it("⭐ quem não administra vê só o atraso, sem link, para avisar quem administra", () => {
-    expect(faixaDaCobranca(linha({ estado: "em_atraso", vencida_desde: em(-48), link_de_pagamento: "https://x" }), AGORA, false)).toEqual({ tipo: "avise_o_admin" });
-    expect(faixaDaCobranca(linha({ estado: "trial", trial_ate: em(48) }), AGORA, false)).toBeNull();
+  it("⭐ Nonadministrators see only overdue state without a link, to notify an administrator", () => {
+    expect(faixaDaCobranca(row({ estado: "em_atraso", vencida_desde: inLocal(-48), link_de_pagamento: "https://x" }), NOW, false)).toEqual({ tipo: "avise_o_admin" });
+    expect(faixaDaCobranca(row({ estado: "trial", trial_ate: inLocal(48) }), NOW, false)).toBeNull();
   });
 
-  it("teste acabando segue a regra do PR 2; em dia, isenta ou teste longe: sem faixa", () => {
-    expect(faixaDaCobranca(linha({ estado: "trial", trial_ate: em(48) }), AGORA)).toEqual({ tipo: "teste", dias: 2 });
-    expect(faixaDaCobranca(linha({}), AGORA)).toBeNull();
-    expect(faixaDaCobranca(null, AGORA)).toBeNull();
+  it("Ending trials follow PR 2; current, exempt or distant trials show no banner", () => {
+    expect(faixaDaCobranca(row({ estado: "trial", trial_ate: inLocal(48) }), NOW)).toEqual({ tipo: "teste", dias: 2 });
+    expect(faixaDaCobranca(row({}), NOW)).toBeNull();
+    expect(faixaDaCobranca(null, NOW)).toBeNull();
   });
 });

@@ -1,34 +1,34 @@
-# CAL-W0-MOTOR — a sabotagem, colada
+# CAL-W0-MOTOR — sabotage, glued
 
-> Medido em 2026-08-26 13:43 -0300 no worktree
+> Measured on 2026-08-26 13:43 -0300 in worktree
 > `/Users/rafaelmelgaco/wt/cal-api`, branch `cal/w1-api`,
-> SHA `8fc8591e`, árvore limpa antes de começar
-> (`git status --porcelain` vazio). Cada bloco abaixo é a saída literal do
-> `vitest`, não um resumo dela.
+> SHA `8fc8591e`, tree cleared before starting
+> (`git status --porcelain` empty). Each block below is the literal output of the
+> `vitest`, not a summary of it.
 >
-> **Esta é a SEGUNDA rodada.** A primeira mediu o SHA `a3b22591`; depois disso
-> os arquivos mudaram (um tipo renomeado, um trecho de código morto removido).
-> Sabotagem medida sobre um arquivo que mudou depois não prova o arquivo de
-> agora — os números bateram, mas quem confere merece a rodada certa, não a
-> promessa de que a diferença era cosmética.
+> **This is the SECOND round.** The first measured SHA `a3b22591`; after that
+> files changed (a type renamed, a piece of dead code removed).
+> Sabotage measured on a file that has changed later does not prove the file's
+> now — the numbers matched, but whoever checks deserves the right round, not the
+> promise that the difference was cosmetic.
 
-Teste que não vermelhece não é rede de segurança, é decoração. Cada
-mecanismo do motor foi quebrado de propósito, um de cada vez, e a
-**contagem foi prevista antes de rodar** — prever obriga a entender o que
-o teste vigia; conferir depois só confirma o que aconteceu.
+A test that doesn't redden is not a safety net, it's decoration. Each
+engine mechanism was broken on purpose, one at a time, and the
+**count was predicted before running** — predicting forces you to understand what
+the test watches; checking later only confirms what happened.
 
-## Base — antes de qualquer sabotagem
+## Base — before any sabotage
 ```console
 $ npx vitest run tests/unit/agenda-fuso.test.ts tests/unit/agenda-horarios-livres.test.ts
 Tests  31 passed (31)
 ```
 
-## Sabotagem 1 — o buffer não infla o compromisso ocupado
+## Sabotage 1 — buffer does not inflate busy appointment
 
-A que o despacho pediu nominalmente. Sem a inflação, o vizinho que encosta no
+Which the order requested by name. Without inflation, the neighbor who touches the
 compromisso volta a ser oferecido.
 
-**Previsto: 1 falha.**
+**Predicted: 1 failure.**
 
 ```console
 Tests  1 failed | 30 passed (31)
@@ -41,10 +41,10 @@ Tests  1 failed | 30 passed (31)
 
 ## Sabotagem 2 — `windows` vazio volta a significar 24/7
 
-A régua do roteamento aplicada à agenda — o erro mais provável de quem vier
-"unificar as duas leituras" da mesma coluna. Oferece consulta às 3 da manhã.
+The routing rule applied to the agenda — the most likely error for anyone who comes
+"unify the two readings" of the same column. Offers consultation at 3 am.
 
-**Previsto: 1 falha.**
+**Predicted: 1 failure.**
 
 ```console
 Tests  1 failed | 30 passed (31)
@@ -55,9 +55,9 @@ Tests  1 failed | 30 passed (31)
   - ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
 ```
 
-## Sabotagem 3 — fuso ingênuo: meia-noite UTC no lugar da conversão
+## Sabotage 3 — naive time zone: midnight UTC instead of conversion
 
-Tratar hora de parede como se fosse UTC — o defeito clássico de agenda.
+Treating wall time as if it were UTC — the classic calendar flaw.
 
 **Previsto: ~14 falhas.**
 
@@ -112,9 +112,9 @@ Tests  15 failed | 16 passed (31)
   - ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/15]⎯
 ```
 
-## Sabotagem 4 — exceções de data ignoradas
+## Sabotage 4 — date exceptions ignored
 
-O dia bloqueado volta a atender e o sábado aberto some.
+The blocked day returns to service and the open Saturday disappears.
 
 **Previsto: 3 falhas.**
 
@@ -133,14 +133,14 @@ Tests  3 failed | 28 passed (31)
   - ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
 ```
 
-## Sabotagem 5 — o corte do aviso mínimo
+## Sabotage 5 — cutting minimum warning
 
-⚠️ **Eu rotulei errado a minha própria sabotagem.** Previ uma falha, caíram
-duas — e as duas estão certas: aquela linha carrega DUAS regras, o aviso mínimo
-e o piso do "horário que já passou". Apagá-la derruba as duas. A previsão
-errada é o dado: quem prevê pelo rótulo, e não pela linha, subestima o alcance.
+⚠️ **I mislabeled my own sabotage.** I predicted a failure, they fell
+two — and they are both right: that line carries TWO rules, the minimum warning
+and the “time that has already passed” floor. Turning it off knocks them both down. The forecast
+The data is wrong: anyone who predicts based on the label, and not the line, underestimates the reach.
 
-**Previsto: 1 falha — e o medido corrige a previsão.**
+**Predicted: 1 failure — and the measurement corrects the prediction.**
 
 ```console
 Tests  2 failed | 29 passed (31)
@@ -154,11 +154,11 @@ Tests  2 failed | 29 passed (31)
   - ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
 ```
 
-## Sabotagem 6 — o corte da janela de agendamento
+## Sabotage 6 — cutting the scheduling window
 
-Marcar para daqui a um ano volta a ser possível.
+Scheduling for a year from now will be possible again.
 
-**Previsto: 1 falha.**
+**Predicted: 1 failure.**
 
 ```console
 Tests  1 failed | 30 passed (31)
@@ -169,7 +169,7 @@ Tests  1 failed | 30 passed (31)
   - ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
 ```
 
-## Restaurado — a árvore volta ao commit, e o verde com ela
+## Restored — the tree returns to the commit, and the green with it
 ```console
 $ git status --porcelain lib/agenda/    # (vazio)
 Tests  31 passed (31)
@@ -177,12 +177,12 @@ Tests  31 passed (31)
 
 ---
 
-# Segunda leva — a subtração da DECISÃO 11
+# Second wave — the subtraction of DECISION 11
 
-Medido em 2026-08-26 ~14:35 -0300, SHA `d01cc63b`, mesmo worktree. A suíte do
-motor tem 26 casos aqui (eram 19; a DECISÃO 11 trouxe 8 e converteu 1).
+Measured on 2026-08-26 ~14:35 -0300, SHA `d01cc63b`, same worktree. The suite
+engine has 26 cases here (there were 19; DECISION 11 brought 8 and converted 1).
 
-## S7 — a subtração não subtrai
+## S7 — subtraction does not subtract
 
 **Previsto: 6 falhas. Medido: 6.**
 
@@ -196,47 +196,47 @@ Tests  6 failed | 20 passed (26)
   × dois bloqueios no mesmo dia subtraem os dois, em qualquer ordem de cadastro
 ```
 
-## S8 — a guarda de não-sobreposição removida
+## S8 — non-overlap guard removed
 
-**Eu previ que era REDUNDANTE. A medição me contradisse.**
+**I predicted it was REDUNDANT. The measurement contradicted me.**
 
-Meu raciocínio: com o corte fora da faixa, os dois `if` seguintes já produziriam
-a faixa intacta, então a guarda não faria diferença. Errado — e o caso que me
-escapou é o segundo corte:
+My reasoning: with the cut outside the range, the next two `if` would already produce
+the sash intact, so the guard would make no difference. Wrong — and the case that
+escaped is the second cut:
 
-> jornada 09:00–18:00, cortes `(15:00,16:00)` e depois `(10:00,11:00)`.
-> Depois do primeiro, sobram `[09:00–15:00]` e `[16:00–18:00]`. O segundo corte
-> está inteiramente ANTES da faixa `16:00–18:00` — e sem a guarda o ramo
-> `corte.fim < faixa.fim` empurra `{11:00, 18:00}`, **reabrindo as 15h–16h que o
-> primeiro corte tinha removido**.
+> day 09:00–18:00, cuts `(15:00,16:00)` and then `(10:00,11:00)`.
+> After the first, `[09:00–15:00]` and `[16:00–18:00]` are left. The second cut
+> is entirely BEFORE the track `16:00–18:00` — and without the guard the branch
+> `corte.fim < faixa.fim` pushes `{11:00, 18:00}`, **reopening at 3:00–4:00 p.m.
+> first cut had removed**.
 
 ```console
 Tests  1 failed | 25 passed (26)
   × dois bloqueios no mesmo dia subtraem os dois, em qualquer ordem de cadastro
 ```
 
-Quem pegou foi um teste que eu tinha escrito por completude, não por suspeita.
+What stuck was a test that I had written for completeness, not out of suspicion.
 
-## S9 — o sinal da adjacência (`<=` vira `<` na guarda)
+## S9 — the adjacency sign (`<=` becomes `<` in the guard)
 
-**Previsto pelo QAVivo como "um sinal trocado ali come um slot inteiro".
-Medido: não come. 26/26 verdes.**
+**Predicted by QAVivo as "a signal exchanged there eats an entire slot".
+Medido: doesn't eat. 26/26 green.**
 
 ```console
 Tests  26 passed (26)
 ```
 
-Não é que o teste dele seja decorativo — ver S10. É que **a adjacência está
-correta por construção**, não por escolha de sinal na guarda: quando o corte
-encosta na faixa, os dois ramos do corpo (`corte.inicio > faixa.inicio` e
-`corte.fim < faixa.fim`, ambos estritos) reconstroem a faixa idêntica. A guarda
-chega antes e devolve a mesma coisa. As duas rotas concordam, então trocar o
-sinal de uma não é observável — é o ramo redundante que engana a sabotagem.
+It's not that his test is decorative — see S10. It's just that **the adjacency is
+correct by construction**, not by choice of sign in the guard: when the cut
+leans against the strip, the two branches of the body (`corte.inicio > faixa.inicio` and
+`corte.fim < faixa.fim`, both strict) reconstruct the identical track. The guard
+arrives earlier and returns the same thing. The two routes agree, so swap the
+A signal is not observable — it is the redundant branch that deceives sabotage.
 
-## S10 — a guarda DESCARTA a faixa em vez de preservá-la
+## S10 — the guard DISPOSES the track instead of preserving it
 
-A sabotagem que os testes de adjacência **de fato** vigiam, e o modo de falha
-realista de quem reescrever a função (esquecer o `resto.push(faixa)` antes do
+The sabotage that adjacency tests **actually** watch for, and the failure mode
+realistic of those who rewrite the function (forget the `resto.push(faixa)` before the
 `continue`).
 
 **Medido: 3 falhas.**
@@ -248,9 +248,9 @@ Tests  3 failed | 23 passed (26)
   × dois bloqueios no mesmo dia subtraem os dois, em qualquer ordem de cadastro
 ```
 
-## O que esta leva ensina, e não é sobre agenda
+## What this lead teaches, and it's not about the agenda
 
-Três previsões, três desfechos diferentes: uma bateu (S7), uma me contradisse
-(S8 — eu ia declarar redundante o que era essencial), e uma contradisse quem a
-propôs (S9). **Nenhuma das três seria descoberta sem rodar.** Prever é o que
-torna a medição informativa; nunca é o que a substitui.
+Three predictions, three different outcomes: one hit (S7), one contradicted me
+(S8 — I was going to declare what was essential redundant), and one contradicted whoever
+proposed (S9). **None of the three would be discovered without running.** Predicting is what
+makes measurement informative; it is never what replaces it.

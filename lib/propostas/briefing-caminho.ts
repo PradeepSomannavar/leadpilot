@@ -1,14 +1,11 @@
 // lib/propostas/briefing-caminho.ts
-/**
- * Grava `valor` no caminho pontuado (`scope.content.client_provided_list`)
- * sem mutar o objeto de entrada.
- */
-export function definirCaminho(obj: Record<string, unknown>, caminho: string, valor: string): Record<string, unknown> {
-  const [primeira, ...resto] = caminho.split(".");
-  if (resto.length === 0) {
-    return { ...obj, [primeira!]: valor };
+
+export function definirCaminho(obj: Record<string, unknown>, path: string, value: string): Record<string, unknown> {
+  const [first, ...rest] = path.split(".");
+  if (rest.length === 0) {
+    return { ...obj, [first!]: value };
   }
-  const atual = obj[primeira!];
-  const sub = atual && typeof atual === "object" && !Array.isArray(atual) ? (atual as Record<string, unknown>) : {};
-  return { ...obj, [primeira!]: definirCaminho(sub, resto.join("."), valor) };
+  const current = obj[first!];
+  const sub = current && typeof current === "object" && !Array.isArray(current) ? (current as Record<string, unknown>) : {};
+  return { ...obj, [first!]: definirCaminho(sub, rest.join("."), value) };
 }

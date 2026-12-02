@@ -10,47 +10,47 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const LEAD = "22222222-2222-4222-8222-222222222222";
-const FONTE_A = "33333333-3333-4333-8333-333333333333";
-const FONTE_B = "44444444-4444-4444-8444-444444444444";
-const REGRA_A = "77777777-7777-4777-8777-7777777777a1";
-const REGRA_B = "77777777-7777-4777-8777-7777777777b1";
-const REGRA_GERAL = "77777777-7777-4777-8777-7777777777c1";
+const SOURCE_A = "33333333-3333-4333-8333-333333333333";
+const SOURCE_B = "44444444-4444-4444-8444-444444444444";
+const RULE_A = "77777777-7777-4777-8777-7777777777a1";
+const RULE_B = "77777777-7777-4777-8777-7777777777b1";
+const RULE_GENERAL = "77777777-7777-4777-8777-7777777777c1";
 
-const regrasQueRodaram: string[] = [];
+const rulesThatRan: string[] = [];
 registerAction({
   type: "call_webhook",
   async execute(ctx) {
-    regrasQueRodaram.push(ctx.ruleId);
+    rulesThatRan.push(ctx.ruleId);
     return { type: "call_webhook", status: "success" };
   },
 });
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function bancoFalso(tabelas: Record<string, Linha[]>): SupabaseClient {
-  function consulta(tabela: string) {
-    const filtros: Array<[string, unknown]> = [];
-    const linhas = () =>
-      (tabelas[tabela] ?? []).filter((l) => filtros.every(([c, v]) => l[c] === v));
+function databaseFake(tables: Record<string, Row[]>): SupabaseClient {
+  function query(table: string) {
+    const filters: Array<[string, unknown]> = [];
+    const rows = () =>
+      (tables[table] ?? []).filter((l) => filters.every(([c, v]) => l[c] === v));
     const q = {
       select: () => q,
       insert: () => q,
       update: () => q,
       order: () => q,
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return q;
       },
-      maybeSingle: async () => ({ data: linhas()[0] ?? { id: "run-1" }, error: null }),
-      then: (ok: (r: { data: Linha[]; error: null }) => unknown) =>
-        Promise.resolve({ data: linhas(), error: null }).then(ok),
+      maybeSingle: async () => ({ data: rows()[0] ?? { id: "run-1" }, error: null }),
+      then: (ok: (r: { data: Row[]; error: null }) => unknown) =>
+        Promise.resolve({ data: rows(), error: null }).then(ok),
     };
     return q;
   }
-  return { from: consulta } as unknown as SupabaseClient;
+  return { from: query } as unknown as SupabaseClient;
 }
 
-function regra(id: string, triggerConfig: Record<string, unknown>): Linha {
+function rule(id: string, triggerConfig: Record<string, unknown>): Row {
   return {
     id,
     organization_id: ORG,
@@ -63,20 +63,20 @@ function regra(id: string, triggerConfig: Record<string, unknown>): Linha {
   };
 }
 
-function mundo(sourceMetadata: Record<string, unknown>): SupabaseClient {
-  return bancoFalso({
+function world(sourceMetadata: Record<string, unknown>): SupabaseClient {
+  return databaseFake({
     crm_leads: [
       { id: LEAD, organization_id: ORG, contact_id: null, source_metadata: sourceMetadata },
     ],
     automation_rules: [
-      regra(REGRA_A, { webhook_source_id: FONTE_A }),
-      regra(REGRA_B, { webhook_source_id: FONTE_B }),
-      regra(REGRA_GERAL, {}),
+      rule(RULE_A, { webhook_source_id: SOURCE_A }),
+      rule(RULE_B, { webhook_source_id: SOURCE_B }),
+      rule(RULE_GENERAL, {}),
     ],
   });
 }
 
-function negocioNovo(): EventRow {
+function newDeal(): EventRow {
   return {
     id: "evt-1",
     organization_id: ORG,
@@ -90,17 +90,17 @@ function negocioNovo(): EventRow {
   };
 }
 
-describe("regra de novo negócio limitada a uma fonte de formulário", () => {
-  it("negócio da fonte A roda a regra da fonte A e a regra geral, nunca a da fonte B", async () => {
-    regrasQueRodaram.length = 0;
-    const r = await runAutomationForEvent(mundo({ webhook_source_id: FONTE_A }), negocioNovo());
+describe("new-deal rule restricted to one form source", () => {
+  it("source A deals run source A and general rules, never source B's rule", async () => {
+    rulesThatRan.length = 0;
+    const r = await runAutomationForEvent(world({ webhook_source_id: SOURCE_A }), newDeal());
     expect(r.status).toBe("ok");
-    expect([...regrasQueRodaram].sort()).toEqual([REGRA_A, REGRA_GERAL].sort());
+    expect([...rulesThatRan].sort()).toEqual([RULE_A, RULE_GENERAL].sort());
   });
 
-  it("negócio criado à mão (sem fonte) roda só a regra geral", async () => {
-    regrasQueRodaram.length = 0;
-    await runAutomationForEvent(mundo({}), negocioNovo());
-    expect(regrasQueRodaram).toEqual([REGRA_GERAL]);
+  it("manually created deals without a source run only the general rule", async () => {
+    rulesThatRan.length = 0;
+    await runAutomationForEvent(world({}), newDeal());
+    expect(rulesThatRan).toEqual([RULE_GENERAL]);
   });
 });

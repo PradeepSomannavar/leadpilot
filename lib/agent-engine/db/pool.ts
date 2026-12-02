@@ -1,7 +1,4 @@
-/**
- * Pool do Postgres do harness (SQL cru tipado, sem ORM — stack.md §1/§3).
- * A URL vem do env (SUPABASE_DB_URL), nunca hardcoded.
- */
+
 import pg from 'pg';
 
 import { createLogger } from '../obs/logger';
@@ -13,12 +10,12 @@ export function createPool(
   databaseUrl: string,
   onError?: (err: Error) => void,
 ): pg.Pool {
-  // Knob opcional DB_POOL_MAX (env.ts Zod): teto de conexões por pool. Sem ele, o
-  // pg decide (default 10) — o caso de produção.
+
+
   const raw = process.env.DB_POOL_MAX;
   const parsed = raw === undefined ? Number.NaN : Number.parseInt(raw, 10);
   const max = Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-  // Socket MUDO (restart do Postgres/pooler sem FIN chegar) não emite 'error':
+
   const pool = new pg.Pool({
     connectionString: databaseUrl,
     max,

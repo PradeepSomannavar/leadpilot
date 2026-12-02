@@ -2,7 +2,7 @@ import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 import { ERRO_SEM_CANAL, ehSemCanalDeAtendimento } from "@/lib/atendimento/erro-de-canal";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
-/** Inscrição de um contato num fluxo publicado. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -13,7 +13,7 @@ import {
 } from "@/lib/followup/agent-followup-gate";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 
-/** A frase da recusa por falta de canal — a mesma que a tela mostra (#3923). */
+
 export const MENSAGEM_SEM_NUMERO_CONECTADO =
   "Connect a WhatsApp number before starting the follow-up.";
 
@@ -53,8 +53,8 @@ export async function enrollFollowupFlow(
     .maybeSingle();
   if (pointerErr) return { ok: false, code: "internal_error", message: pointerErr.message, status: 500 };
   if (!pointer) return { ok: false, code: "not_found", message: "Flow not found.", status: 404 };
-  // Roteiro de atendimento não se inscreve pelo relógio: ele começa no turno do
-  // agente (palavra-gatilho ou roteador).
+
+
   if (pointer.surface === "atendimento") {
     return {
       ok: false,
@@ -120,15 +120,15 @@ export async function enrollFollowupFlow(
     );
   }
 
-  // #3923 — SEM CANAL CONECTADO, ISSO NÃO É UM BUG: É UM ESTADO.
+
   let boundary: ServiceBoundary;
   try {
     boundary = input.resolveServiceBoundary
       ? await input.resolveServiceBoundary()
       : await beginServiceAtOrigin(supabase, organizationId, contactId);
     if (input.resolveServiceBoundary) await assertServiceBoundarySupabase(supabase, boundary);
-  } catch (erro) {
-    if (!ehSemCanalDeAtendimento(erro)) throw erro;
+  } catch (errorLocal) {
+    if (!ehSemCanalDeAtendimento(errorLocal)) throw errorLocal;
     return {
       ok: false,
       code: ERRO_SEM_CANAL,
@@ -172,8 +172,8 @@ export async function enrollFollowupFlow(
     };
   }
 
-  // #3694: o cron do follow-up pula o tick quando não há inscrição vencida, e o
-  // retrato do piso ocioso vale 30 s.
+
+
   invalidarRetrato();
 
   if (input.actorUserId) {

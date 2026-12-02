@@ -37,7 +37,6 @@ export function formatFromAddress(config: SmtpConfig, override?: string): string
   if (!config.fromEmail) return null;
   return remetenteComNome(config.fromEmail, override ?? config.fromName);
 }
-/** A URL já é validada por lib/env; em desenvolvimento mantemos o padrão local. */
 function smtpClientName(): string | undefined {
   const hostname = new URL(env.NEXT_PUBLIC_APP_URL).hostname;
   const address = hostname.replace(/^\[|\]$/g, "");
@@ -52,8 +51,6 @@ function getTransport(config: SmtpConfig) {
   if (transporter && transporterKey === key) return transporter;
   transporterKey = key;
   transporter = nodemailer.createTransport({
-    // Docker usa hostname curto; o padrão do Nodemailer vira [127.0.0.1],
-    // que alguns provedores aceitam e filtram depois. Identifique a instalação.
     name,
     host: config.host,
     port: config.port,
@@ -95,7 +92,6 @@ export async function sendEmail(args: SendArgs): Promise<SendResult> {
   }
 }
 
-/** Testa conexão e autenticação SMTP sem enviar e-mail. */
 export async function checkSmtpConfiguration(): Promise<SmtpCheck> {
   const config = await getSmtpConfig();
   if (!isSmtpConfigured(config)) return { ok: false, reason: "not_configured" };

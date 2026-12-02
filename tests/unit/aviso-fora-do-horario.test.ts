@@ -15,24 +15,24 @@ import {
 } from '@/lib/agent-engine/agent/janela-de-atendimento';
 import { versionPatchSchema } from '@/lib/ai/agents/validation';
 
-/** Segunda a sexta, 8h–18h em São Paulo (BRT = UTC-3). */
-const JANELA: JanelaDeAtendimento = {
+
+const WINDOW: JanelaDeAtendimento = {
   timezone: 'America/Sao_Paulo',
   start: '08:00',
   end: '18:00',
   weekdays: [1, 2, 3, 4, 5],
 };
 
-const TEXTO = 'Recebemos sua mensagem e respondemos no próximo horário de atendimento.';
+const TEXT = 'Recebemos sua mensagem e respondemos no próximo horário de atendimento.';
 
-/** Quarta 07/10/2026 22:00 BRT — fora da janela. */
-const QUARTA_NOITE = new Date('2026-10-08T01:00:00Z');
-/** Quarta 07/10/2026 10:00 BRT — dentro da janela. */
-const QUARTA_DE_MANHA = new Date('2026-10-07T13:00:00Z');
-/** Quinta 08/10/2026 22:00 BRT — fora da janela, PERÍODO NOVO. */
-const QUINTA_NOITE = new Date('2026-10-09T01:00:00Z');
 
-function contato(parcial: Partial<ContatoDoAviso> = {}): ContatoDoAviso {
+const WEDNESDAY_NIGHT = new Date('2026-10-08T01:00:00Z');
+
+const WEDNESDAY_OF_MORNING = new Date('2026-10-07T13:00:00Z');
+
+const THURSDAY_NIGHT = new Date('2026-10-09T01:00:00Z');
+
+function contact(parcial: Partial<ContatoDoAviso> = {}): ContatoDoAviso {
   return {
     isBlocked: false,
     forceHuman: false,
@@ -42,15 +42,15 @@ function contato(parcial: Partial<ContatoDoAviso> = {}): ContatoDoAviso {
   };
 }
 
-function entrada(agora: Date, parcial: Partial<EntradaDoAviso> = {}): EntradaDoAviso {
+function entry(now: Date, parcial: Partial<EntradaDoAviso> = {}): EntradaDoAviso {
   return {
     organizationId: 'org-1',
     conversationId: 'conv-1',
     contactId: 'lead-1',
     channelSessionId: 'cs-1',
-    texto: TEXTO,
-    janela: JANELA,
-    agora,
+    texto: TEXT,
+    janela: WINDOW,
+    agora: now,
     ...parcial,
   };
 }
@@ -63,168 +63,168 @@ function portasFalsas(
   } = {},
 ) {
   const avisados = new Set<string>();
-  const enviadas: Array<{ chave: string; body: string }> = [];
-  const registrosDePacing: number[] = [];
+  const sent: Array<{ chave: string; body: string }> = [];
+  const recordsOfPacing: number[] = [];
 
   const deps: PortasDoAviso = {
     leContato: async () =>
-      parcial.contato === undefined ? contato() : parcial.contato,
+      parcial.contato === undefined ? contact() : parcial.contato,
     ehNumeroInterno: async () => parcial.ehNumeroInterno ?? false,
-    jaAvisado: async (_org, _contactId, chave) => avisados.has(chave),
+    jaAvisado: async (org, contact_Id, key) => avisados.has(key),
     pacing: {
       decide: async () =>
         parcial.pacingLiberado === false
           ? { liberado: false, motivo: 'daily_cap' }
           : { liberado: true },
       registraEnvio: async () => {
-        registrosDePacing.push(registrosDePacing.length + 1);
+        recordsOfPacing.push(recordsOfPacing.length + 1);
       },
     },
     envia: async (e) => {
       avisados.add(e.chave);
-      enviadas.push({ chave: e.chave, body: e.body });
+      sent.push({ chave: e.chave, body: e.body });
     },
   };
 
-  return { deps, enviadas, registrosDePacing };
+  return { deps, enviadas: sent, registrosDePacing: recordsOfPacing };
 }
 
-describe('fora do horário de atendimento: o aviso (#1926)', () => {
-  it('fora da janela, primeiro contato ⇒ avia NA HORA e conta no pacing', async () => {
-    const { deps, enviadas, registrosDePacing } = portasFalsas();
+describe('outside opening hours: the notice (#1926)', () => {
+  it('outside the window, first contact ⇒ fly ON TIME and count in pacing', async () => {
+    const { deps, enviadas: sent, registrosDePacing: recordsOfPacing } = portasFalsas();
 
-    const decisao = await enviaAvisoForaDoHorario(deps, entrada(QUARTA_NOITE));
+    const decisao = await enviaAvisoForaDoHorario(deps, entry(WEDNESDAY_NIGHT));
 
-    expect(decisao).toEqual({ enviar: true, texto: TEXTO });
-    expect(enviadas).toHaveLength(1);
-    expect(enviadas[0]?.body).toBe(TEXTO);
-    // A chave carrega o início do período fechado (quarta 18:00 BRT).
-    expect(enviadas[0]?.chave).toBe(
+    expect(decisao).toEqual({ enviar: true, texto: TEXT });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).toBe(TEXT);
+
+    expect(sent[0]?.chave).toBe(
       chaveDoAviso('lead-1', new Date('2026-10-07T21:00:00Z')),
     );
-    // Gastou uma mensagem do número: entra no ledger como qualquer resposta.
-    expect(registrosDePacing).toHaveLength(1);
+
+    expect(recordsOfPacing).toHaveLength(1);
   });
 
-  it('dentro da janela ⇒ NÃO avisa (a IA responde no turno)', async () => {
-    const { deps, enviadas } = portasFalsas();
+  it('inside the window ⇒ DOES NOT warn (the AI responds in turn)', async () => {
+    const { deps, enviadas: sent } = portasFalsas();
 
-    const decisao = await enviaAvisoForaDoHorario(deps, entrada(QUARTA_DE_MANHA));
+    const decisao = await enviaAvisoForaDoHorario(deps, entry(WEDNESDAY_OF_MORNING));
 
     expect(decisao).toEqual({ enviar: false, motivo: 'dentro_da_janela' });
-    expect(enviadas).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
-  it('segundo contato no MESMO período fechado ⇒ não repete', async () => {
-    const { deps, enviadas } = portasFalsas();
+  it('second contact in the SAME closed period ⇒ does not repeat', async () => {
+    const { deps, enviadas: sent } = portasFalsas();
 
-    const primeiro = await enviaAvisoForaDoHorario(deps, entrada(QUARTA_NOITE));
-    const segundo = await enviaAvisoForaDoHorario(deps, entrada(QUARTA_NOITE));
-    // Três minutos depois, ainda no mesmo período, outro contato tenta de novo.
-    const terceiro = await enviaAvisoForaDoHorario(
+    const first = await enviaAvisoForaDoHorario(deps, entry(WEDNESDAY_NIGHT));
+    const second = await enviaAvisoForaDoHorario(deps, entry(WEDNESDAY_NIGHT));
+
+    const third = await enviaAvisoForaDoHorario(
       deps,
-      entrada(new Date('2026-10-08T01:03:00Z')),
+      entry(new Date('2026-10-08T01:03:00Z')),
     );
 
-    expect(primeiro.enviar).toBe(true);
-    expect(segundo).toEqual({ enviar: false, motivo: 'ja_avisado_no_periodo' });
-    expect(terceiro).toEqual({ enviar: false, motivo: 'ja_avisado_no_periodo' });
-    expect(enviadas).toHaveLength(1);
+    expect(first.enviar).toBe(true);
+    expect(second).toEqual({ enviar: false, motivo: 'ja_avisado_no_periodo' });
+    expect(third).toEqual({ enviar: false, motivo: 'ja_avisado_no_periodo' });
+    expect(sent).toHaveLength(1);
   });
 
-  it('período NOVO (a janela abriu e fechou de novo) ⇒ avia outra vez', async () => {
-    const { deps, enviadas } = portasFalsas();
+  it('NEW period (the window opened and closed again) ⇒ fly again', async () => {
+    const { deps, enviadas: sent } = portasFalsas();
 
-    await enviaAvisoForaDoHorario(deps, entrada(QUARTA_NOITE));
-    const noDiaSeguinte = await enviaAvisoForaDoHorario(deps, entrada(QUINTA_NOITE));
+    await enviaAvisoForaDoHorario(deps, entry(WEDNESDAY_NIGHT));
+    const inDayNext = await enviaAvisoForaDoHorario(deps, entry(THURSDAY_NIGHT));
 
-    expect(noDiaSeguinte.enviar).toBe(true);
-    expect(enviadas).toHaveLength(2);
-    expect(enviadas[0]?.chave).not.toBe(enviadas[1]?.chave);
+    expect(inDayNext.enviar).toBe(true);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]?.chave).not.toBe(sent[1]?.chave);
   });
 
-  it('opt-out (contacts.is_blocked) ⇒ NÃO recebe, nem no período novo', async () => {
-    const { deps, enviadas } = portasFalsas({ contato: contato({ isBlocked: true }) });
+  it('opt-out (contacts.is_blocked) ⇒ DO NOT receive, not even in the new period', async () => {
+    const { deps, enviadas: sent } = portasFalsas({ contato: contact({ isBlocked: true }) });
 
-    const noPeriodoUm = await enviaAvisoForaDoHorario(deps, entrada(QUARTA_NOITE));
-    const noPeriodoDois = await enviaAvisoForaDoHorario(deps, entrada(QUINTA_NOITE));
+    const inPeriodOne = await enviaAvisoForaDoHorario(deps, entry(WEDNESDAY_NIGHT));
+    const inPeriodTwo = await enviaAvisoForaDoHorario(deps, entry(THURSDAY_NIGHT));
 
-    expect(noPeriodoUm).toEqual({ enviar: false, motivo: 'opt_out' });
-    expect(noPeriodoDois).toEqual({ enviar: false, motivo: 'opt_out' });
-    expect(enviadas).toHaveLength(0);
+    expect(inPeriodOne).toEqual({ enviar: false, motivo: 'opt_out' });
+    expect(inPeriodTwo).toEqual({ enviar: false, motivo: 'opt_out' });
+    expect(sent).toHaveLength(0);
   });
 
-  it('força-humano também é opt-out (mesma régua da cadeia de envio)', async () => {
-    const { deps, enviadas } = portasFalsas({ contato: contato({ forceHuman: true }) });
+  it('human-force is also opt-out (same rule as the sending chain)', async () => {
+    const { deps, enviadas: sent } = portasFalsas({ contato: contact({ forceHuman: true }) });
 
-    const decisao = await enviaAvisoForaDoHorario(deps, entrada(QUARTA_NOITE));
+    const decisao = await enviaAvisoForaDoHorario(deps, entry(WEDNESDAY_NIGHT));
 
     expect(decisao).toEqual({ enviar: false, motivo: 'opt_out' });
-    expect(enviadas).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
-  it('titular anonimizado (LGPD) ⇒ NÃO recebe', async () => {
-    const { deps, enviadas } = portasFalsas({ contato: contato({ isAnonymized: true }) });
+  it('anonymized holder (LGPD) ⇒ DOES NOT receive', async () => {
+    const { deps, enviadas: sent } = portasFalsas({ contato: contact({ isAnonymized: true }) });
 
-    const decisao = await enviaAvisoForaDoHorario(deps, entrada(QUARTA_NOITE));
+    const decisao = await enviaAvisoForaDoHorario(deps, entry(WEDNESDAY_NIGHT));
 
     expect(decisao).toEqual({ enviar: false, motivo: 'titular_anonimizado' });
-    expect(enviadas).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
-  it('número interno (conexão da própria organização) ⇒ NÃO recebe', async () => {
-    const { deps, enviadas } = portasFalsas({ ehNumeroInterno: true });
+  it('internal number (organization\'s own connection) ⇒ DOES NOT receive', async () => {
+    const { deps, enviadas: sent } = portasFalsas({ ehNumeroInterno: true });
 
-    const decisao = await enviaAvisoForaDoHorario(deps, entrada(QUARTA_NOITE));
+    const decisao = await enviaAvisoForaDoHorario(deps, entry(WEDNESDAY_NIGHT));
 
     expect(decisao).toEqual({ enviar: false, motivo: 'numero_interno' });
-    expect(enviadas).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
-  it('teto de envio batido (pacing vetou) ⇒ não envia e não conta como enviado', async () => {
-    const { deps, enviadas, registrosDePacing } = portasFalsas({ pacingLiberado: false });
+  it('sending ceiling reached (pacing vetoed) ⇒ does not send and does not count as sent', async () => {
+    const { deps, enviadas: sent, registrosDePacing: recordsOfPacing } = portasFalsas({ pacingLiberado: false });
 
-    const decisao = await enviaAvisoForaDoHorario(deps, entrada(QUARTA_NOITE));
+    const decisao = await enviaAvisoForaDoHorario(deps, entry(WEDNESDAY_NIGHT));
 
     expect(decisao).toEqual({ enviar: false, motivo: 'pacing:daily_cap' });
-    expect(enviadas).toHaveLength(0);
-    expect(registrosDePacing).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+    expect(recordsOfPacing).toHaveLength(0);
   });
 
-  it('texto não configurado ⇒ não envia frase inventada', async () => {
-    const { deps, enviadas } = portasFalsas();
+  it('unconfigured text ⇒ does not send invented phrase', async () => {
+    const { deps, enviadas: sent } = portasFalsas();
 
-    const semTexto = await enviaAvisoForaDoHorario(
+    const withoutText = await enviaAvisoForaDoHorario(
       deps,
-      entrada(QUARTA_NOITE, { texto: null }),
+      entry(WEDNESDAY_NIGHT, { texto: null }),
     );
-    const vazio = await enviaAvisoForaDoHorario(
+    const empty = await enviaAvisoForaDoHorario(
       deps,
-      entrada(QUARTA_NOITE, { texto: '   ' }),
+      entry(WEDNESDAY_NIGHT, { texto: '   ' }),
     );
 
-    expect(semTexto).toEqual({ enviar: false, motivo: 'sem_configuracao' });
-    expect(vazio).toEqual({ enviar: false, motivo: 'sem_configuracao' });
-    expect(enviadas).toHaveLength(0);
+    expect(withoutText).toEqual({ enviar: false, motivo: 'sem_configuracao' });
+    expect(empty).toEqual({ enviar: false, motivo: 'sem_configuracao' });
+    expect(sent).toHaveLength(0);
   });
 
-  it('sem janela de atendimento ⇒ não existe "fora dela"', async () => {
-    const { deps, enviadas } = portasFalsas();
+  it('no service window ⇒ there is no “outside it”', async () => {
+    const { deps, enviadas: sent } = portasFalsas();
 
     const decisao = await enviaAvisoForaDoHorario(
       deps,
-      entrada(QUARTA_NOITE, { janela: null }),
+      entry(WEDNESDAY_NIGHT, { janela: null }),
     );
 
     expect(decisao).toEqual({ enviar: false, motivo: 'sem_janela' });
-    expect(enviadas).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
-  it('sem contato lido ⇒ não envia para endereço desconhecido', () => {
+  it('no contact read ⇒ does not send to unknown address', () => {
     const decisao = decideAvisoForaDoHorario({
-      janela: JANELA,
-      agora: QUARTA_NOITE,
-      texto: TEXTO,
+      janela: WINDOW,
+      agora: WEDNESDAY_NIGHT,
+      texto: TEXT,
       contato: null,
       ehNumeroInterno: false,
       jaAvisado: false,
@@ -234,63 +234,63 @@ describe('fora do horário de atendimento: o aviso (#1926)', () => {
   });
 });
 
-describe('período fechado — a régua de "uma vez por período"', () => {
-  it('começa no ÚLTIMO fechamento da janela (quarta 18:00 BRT)', () => {
-    expect(inicioDoPeriodoFechado(JANELA, QUARTA_NOITE)).toEqual(
+describe('closed period — the "once per period" rule', () => {
+  it('starts at the LAST window closing (Wednesday 18:00 BRT)', () => {
+    expect(inicioDoPeriodoFechado(WINDOW, WEDNESDAY_NIGHT)).toEqual(
       new Date('2026-10-07T21:00:00Z'),
     );
   });
 
-  it('antes da abertura de hoje, o período é o de ONTEM', () => {
-    // Quarta 07:00 BRT — a janela de hoje ainda não abriu.
-    expect(inicioDoPeriodoFechado(JANELA, new Date('2026-10-07T10:00:00Z'))).toEqual(
+  it('before today\'s opening, the period is YESTERDAY\'s', () => {
+
+    expect(inicioDoPeriodoFechado(WINDOW, new Date('2026-10-07T10:00:00Z'))).toEqual(
       new Date('2026-10-06T21:00:00Z'),
     );
   });
 
-  it('no fim de semana o período começa na sexta, quando a janela fechou', () => {
-    // Domingo 11/10 10:00 BRT: sábado não tem janela.
-    expect(inicioDoPeriodoFechado(JANELA, new Date('2026-10-11T13:00:00Z'))).toEqual(
+  it('on the weekend the period starts on Friday, when the window closed', () => {
+
+    expect(inicioDoPeriodoFechado(WINDOW, new Date('2026-10-11T13:00:00Z'))).toEqual(
       new Date('2026-10-09T21:00:00Z'),
     );
   });
 
-  it('dois instantes do MESMO período, com segundos diferentes, dão a MESMA chave', async () => {
-    const primeiro = new Date('2026-10-08T01:03:17.412Z');
-    const segundo = new Date('2026-10-08T01:40:42.900Z');
+  it('two moments from the SAME period, with different seconds, give the SAME key', async () => {
+    const first = new Date('2026-10-08T01:03:17.412Z');
+    const second = new Date('2026-10-08T01:40:42.900Z');
 
-    expect(inicioDoPeriodoFechado(JANELA, primeiro)).toEqual(new Date('2026-10-07T21:00:00Z'));
-    expect(inicioDoPeriodoFechado(JANELA, segundo)).toEqual(new Date('2026-10-07T21:00:00Z'));
+    expect(inicioDoPeriodoFechado(WINDOW, first)).toEqual(new Date('2026-10-07T21:00:00Z'));
+    expect(inicioDoPeriodoFechado(WINDOW, second)).toEqual(new Date('2026-10-07T21:00:00Z'));
 
-    const { deps, enviadas } = portasFalsas();
-    await enviaAvisoForaDoHorario(deps, entrada(primeiro));
-    const repetida = await enviaAvisoForaDoHorario(deps, entrada(segundo));
+    const { deps, enviadas: sent } = portasFalsas();
+    await enviaAvisoForaDoHorario(deps, entry(first));
+    const repeated = await enviaAvisoForaDoHorario(deps, entry(second));
 
-    expect(repetida).toEqual({ enviar: false, motivo: 'ja_avisado_no_periodo' });
-    expect(enviadas).toHaveLength(1);
+    expect(repeated).toEqual({ enviar: false, motivo: 'ja_avisado_no_periodo' });
+    expect(sent).toHaveLength(1);
   });
 
-  it('cada período gera chave própria', () => {
-    const um = chaveDoAviso('lead-1', new Date('2026-10-07T21:00:00Z'));
-    const dois = chaveDoAviso('lead-1', new Date('2026-10-08T21:00:00Z'));
-    const outroContato = chaveDoAviso('lead-2', new Date('2026-10-07T21:00:00Z'));
+  it('each period generates its own key', () => {
+    const one = chaveDoAviso('lead-1', new Date('2026-10-07T21:00:00Z'));
+    const two = chaveDoAviso('lead-1', new Date('2026-10-08T21:00:00Z'));
+    const otherContact = chaveDoAviso('lead-2', new Date('2026-10-07T21:00:00Z'));
 
-    expect(um).not.toBe(dois);
-    expect(um).not.toBe(outroContato);
-    expect(um).toContain('lead-1');
+    expect(one).not.toBe(two);
+    expect(one).not.toBe(otherContact);
+    expect(one).toContain('lead-1');
   });
 });
 
-describe('texto configurável pela organização', () => {
-  it('lê filters.business_hours.notice', () => {
+describe('text configurable by the organization', () => {
+  it('reads filters.business_hours.notice', () => {
     expect(
       lerTextoDoAvisoForaDoHorario({
-        filters: { business_hours: { notice: `  ${TEXTO}  ` } },
+        filters: { business_hours: { notice: `  ${TEXT}  ` } },
       }),
-    ).toBe(TEXTO);
+    ).toBe(TEXT);
   });
 
-  it('a API que salva a versão PRESERVA o texto (o Zod não o descarta)', () => {
+  it('the API that saves the version PRESERVES the text (Zod does not discard it)', () => {
     const parsed = versionPatchSchema.safeParse({
       trigger_config: {
         filters: {
@@ -299,17 +299,17 @@ describe('texto configurável pela organização', () => {
             start: '08:00',
             end: '18:00',
             weekdays: [1, 2, 3, 4, 5],
-            notice: TEXTO,
+            notice: TEXT,
           },
         },
       },
     });
 
     expect(parsed.success).toBe(true);
-    expect(lerTextoDoAvisoForaDoHorario(parsed.data?.trigger_config)).toBe(TEXTO);
+    expect(lerTextoDoAvisoForaDoHorario(parsed.data?.trigger_config)).toBe(TEXT);
   });
 
-  it('vazio, ausente ou com shape torto ⇒ null (não avisa, não inventa)', () => {
+  it('empty, absent or with a crooked shape ⇒ null (does not warn, does not invent)', () => {
     expect(lerTextoDoAvisoForaDoHorario(null)).toBeNull();
     expect(lerTextoDoAvisoForaDoHorario({})).toBeNull();
     expect(lerTextoDoAvisoForaDoHorario({ filters: { business_hours: null } })).toBeNull();

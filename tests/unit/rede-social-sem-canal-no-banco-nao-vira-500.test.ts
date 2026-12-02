@@ -5,77 +5,77 @@ import path from "node:path";
 import { CANAIS_DE_CONVERSA, ehCanalDeConversa } from "@/lib/channels/canais-de-conversa";
 import { SOCIAL_NETWORKS } from "@/lib/channels/social/catalog";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "../..");
 
-function semComentarios(fonte: string): string {
-  return fonte
+function withoutComments(source: string): string {
+  return source
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .split("\n")
-    .filter((linha) => !linha.trim().startsWith("//"))
+    .filter((row) => !row.trim().startsWith("//"))
     .join("\n");
 }
 
-describe("o vocabulário do canal é derivado, não copiado", () => {
-  it("toda rede com `inbox: true` está em CANAIS_DE_CONVERSA", () => {
-    for (const rede of SOCIAL_NETWORKS.filter((r) => r.inbox)) {
+describe("channel vocabulary is derived, not copied", () => {
+  it("every network with `inbox: true` is in CHAT_CHANNELS", () => {
+    for (const network of SOCIAL_NETWORKS.filter((r) => r.inbox)) {
       expect(
-        (CANAIS_DE_CONVERSA as readonly string[]).includes(rede.id),
-        `${rede.id} tem inbox no catálogo e não é canal de conversa`,
+        (CANAIS_DE_CONVERSA as readonly string[]).includes(network.id),
+        `${network.id} tem inbox no catálogo e não é canal de conversa`,
       ).toBe(true);
     }
   });
 
-  const HOMONIMO_DO_BOT_NATIVO = new Set(["telegram"]);
+  const HOMONYM_BOT_NATIVE = new Set(["telegram"]);
 
-  it("nenhuma rede SEM inbox entrou na lista", () => {
-    for (const rede of SOCIAL_NETWORKS.filter((r) => !r.inbox && !HOMONIMO_DO_BOT_NATIVO.has(r.id))) {
+  it("no SEM inbox network made the list", () => {
+    for (const network of SOCIAL_NETWORKS.filter((r) => !r.inbox && !HOMONYM_BOT_NATIVE.has(r.id))) {
       expect(
-        (CANAIS_DE_CONVERSA as readonly string[]).includes(rede.id),
-        `${rede.id} não tem inbox e mesmo assim é canal de conversa`,
+        (CANAIS_DE_CONVERSA as readonly string[]).includes(network.id),
+        `${network.id} não tem inbox e mesmo assim é canal de conversa`,
       ).toBe(false);
     }
   });
 
-  it("`whatsapp` está lá — é o membro que não vem do catálogo social", () => {
+  it("`whatsapp` is there — it's the member that doesn't come from the social catalog", () => {
     expect(CANAIS_DE_CONVERSA).toContain("whatsapp");
   });
 
-  it("a lista é DERIVADA do catálogo, não escrita à mão", () => {
-    // Uma lista literal aqui seria a TERCEIRA a manter em sincronia, que é o
-    // defeito que este módulo existe para matar — uma camada acima.
-    const fonte = fs.readFileSync(path.join(RAIZ, "lib/channels/canais-de-conversa.ts"), "utf8");
-    expect(semComentarios(fonte)).toMatch(/SOCIAL_NETWORKS\.filter\(/);
+  it("the list is DERIVED from the catalogue, not handwritten", () => {
+
+
+    const source = fs.readFileSync(path.join(ROOT, "lib/channels/canais-de-conversa.ts"), "utf8");
+    expect(withoutComments(source)).toMatch(/SOCIAL_NETWORKS\.filter\(/);
     expect(
-      /"instagram"|"facebook"/.test(semComentarios(fonte)),
+      /"instagram"|"facebook"/.test(withoutComments(source)),
       "a lista voltou a transcrever os nomes das redes em vez de derivá-los",
     ).toBe(false);
   });
 });
 
-describe("a ingestão recusa rede que o banco não conhece", () => {
-  const ingest = fs.readFileSync(path.join(RAIZ, "lib/channels/zernio/ingest.ts"), "utf8");
+describe("ingestion refuses network that the bank does not know", () => {
+  const ingest = fs.readFileSync(path.join(ROOT, "lib/channels/zernio/ingest.ts"), "utf8");
 
-  it("os DOIS pontos que gravam o canal passam pela guarda", () => {
-    const gravacoes = ingest.match(/\.update\(\{ channel: input\.socialMessage\.platform \}\)/g) ?? [];
-    const guardas = ingest.match(/!ehCanalDeConversa\(input\.socialMessage\.platform\)/g) ?? [];
-    expect(gravacoes.length).toBeGreaterThan(0);
-    expect(guardas.length).toBe(gravacoes.length);
+  it("the TWO points that record the channel pass through the guard", () => {
+    const recordings = ingest.match(/\.update\(\{ channel: input\.socialMessage\.platform \}\)/g) ?? [];
+    const guards = ingest.match(/!ehCanalDeConversa\(input\.socialMessage\.platform\)/g) ?? [];
+    expect(recordings.length).toBeGreaterThan(0);
+    expect(guards.length).toBe(recordings.length);
   });
 
-  it("a recusa DEIXA RASTRO, com o nome da rede e o que falta", () => {
-    // Recusar em silêncio trocaria o 500 eterno por uma conversa que nunca
-    // aparece e ninguém sabe por quê — o mesmo desfecho, sem o sintoma.
+  it("the refusal LEAVES A TRACE, with the name of the network and what is missing", () => {
+
+
     expect(ingest).toMatch(/logger\.error\("zernio: rede sem canal correspondente no banco/);
     expect(ingest).toMatch(/platform: input\.socialMessage\.platform/);
     expect(ingest).toMatch(/falta o valor no CHECK de conversations\.channel/);
   });
 });
 
-describe("a função de guarda", () => {
-  it("aceita o que o banco aceita e recusa o resto", () => {
+describe("the guard function", () => {
+  it("accept what the bank accepts and refuse the rest", () => {
     expect(ehCanalDeConversa("whatsapp")).toBe(true);
     expect(ehCanalDeConversa("instagram")).toBe(true);
-    // Uma rede que existe no catálogo mas NÃO tem inbox.
+
     expect(ehCanalDeConversa("linkedin")).toBe(false);
     expect(ehCanalDeConversa("rede-que-nao-existe")).toBe(false);
     expect(ehCanalDeConversa(null)).toBe(false);

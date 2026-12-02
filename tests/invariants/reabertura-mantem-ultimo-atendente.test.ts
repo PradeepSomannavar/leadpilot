@@ -11,7 +11,7 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(async () => pool.end());
 
-async function ajuste(valor: "true" | "false" | '"true"' | null) {
+async function adjustment(value: "true" | "false" | '"true"' | null) {
   await pool.query(
     `update organizations
         set settings = case
@@ -21,7 +21,7 @@ async function ajuste(valor: "true" | "false" | '"true"' | null) {
                    || jsonb_build_object('conversation_stays_with_attendant', $2::jsonb))
         end
       where id = $1`,
-    [GOV_ORG, valor],
+    [GOV_ORG, value],
   );
 }
 
@@ -82,12 +82,12 @@ async function reopened(conversation: string) {
   ).rows[0];
 }
 
-describe("nova mensagem após encerrar atendimento, com o ajuste LIGADO", () => {
-  beforeAll(() => ajuste("true"));
-  afterAll(() => ajuste(null));
+describe("new message after ending service, with the setting ON", () => {
+  beforeAll(() => adjustment("true"));
+  afterAll(() => adjustment(null));
 
   it.each(["closed", "resolved", "archived"] as const)(
-    "mantém o último atendente em Meu após %s sem reativar a automação",
+    "keeps the last attendant in My after %s without reactivating the automation",
     async (terminal) => {
       const { contact, conversation, closed } = await closeWithOwner(GOV_AGENT_A, terminal);
       const message = await receive(contact, conversation);
@@ -110,7 +110,7 @@ describe("nova mensagem após encerrar atendimento, com o ajuste LIGADO", () => 
     },
   );
 
-  it("continua na fila quando o atendimento encerrado não tinha responsável", async () => {
+  it("remains in the queue when the service ended and there was no person in charge", async () => {
     const { contact, conversation } = await closeWithOwner(null);
     await receive(contact, conversation);
     expect(await reopened(conversation)).toMatchObject({
@@ -122,7 +122,7 @@ describe("nova mensagem após encerrar atendimento, com o ajuste LIGADO", () => 
     });
   });
 
-  it("não conserva um responsável que perdeu o acesso à organização", async () => {
+  it("does not retain a person responsible who has lost access to the organization", async () => {
     const former = randomUUID();
     await pool.query("insert into auth.users(id,email) values($1,$2)", [
       former,
@@ -148,15 +148,15 @@ describe("nova mensagem após encerrar atendimento, com o ajuste LIGADO", () => 
   });
 });
 
-describe("nova mensagem após encerrar atendimento, com o ajuste DESLIGADO", () => {
+describe("new message after ending service, with the setting OFF", () => {
   it.each([
     ["ausente", null],
     ["false", "false"],
     ["texto \"true\" (não é booleano)", '"true"'],
-  ] as const)("volta para a fila com o ajuste %s", async (_nome, valor) => {
-    await ajuste(valor);
+  ] as const)("returns to the queue with the %s setting", async (name, value) => {
+    await adjustment(value);
     const { contact, conversation, closed } = await closeWithOwner(GOV_AGENT_A);
-    const antes = (
+    const before = (
       await pool.query("select bot_silenced_until::text b from conversations where id=$1", [
         conversation,
       ])
@@ -170,7 +170,7 @@ describe("nova mensagem após encerrar atendimento, com o ajuste DESLIGADO", () 
       dono_kind: "ia",
       dono_user_id: null,
     });
-    expect(current.bot_silenced_until).toBe(antes);
+    expect(current.bot_silenced_until).toBe(before);
     expect(Number(current.service_revision)).toBe(Number(closed.service_revision) + 1);
   });
 });

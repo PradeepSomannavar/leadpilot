@@ -14,11 +14,11 @@ const manager = randomUUID();
 const bruna = randomUUID();
 const caio = randomUUID();
 const duda = randomUUID();
-const revogada = randomUUID();
-const outraOrg = randomUUID();
-const deFora = randomUUID();
+const revoked = randomUUID();
+const otherOrg = randomUUID();
+const ofOut = randomUUID();
 
-async function comUsuario<T>(run: (db: pg.PoolClient) => Promise<T>): Promise<T> {
+async function withUser<T>(run: (db: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
   try {
     await client.query("begin");
@@ -29,25 +29,25 @@ async function comUsuario<T>(run: (db: pg.PoolClient) => Promise<T>): Promise<T>
     const r = await run(client);
     await client.query("commit");
     return r;
-  } catch (erro) {
+  } catch (error) {
     await client.query("rollback");
-    throw erro;
+    throw error;
   } finally {
     client.release();
   }
 }
 
-async function compromisso(): Promise<string> {
+async function appointment(): Promise<string> {
   const id = randomUUID();
-  const inicio = new Date(Date.now() + 3 * 3_600_000);
+  const start = new Date(Date.now() + 3 * 3_600_000);
   await pool.query(
     "insert into calendar_appointments(id,organization_id,owner_user_id,title,starts_at,ends_at,status,time_zone,team_guest_user_ids) values($1,$2,$3,'Com a equipe',$4,$5,'confirmed','America/Sao_Paulo',$6::uuid[])",
-    [id, org, manager, inicio, new Date(inicio.getTime() + 3_600_000), [bruna, caio]],
+    [id, org, manager, start, new Date(start.getTime() + 3_600_000), [bruna, caio]],
   );
   return id;
 }
 
-async function linha(id: string) {
+async function row(id: string) {
   const r = await pool.query(
     "select team_guest_user_ids, revision, google_local_revision from calendar_appointments where id=$1",
     [id],
@@ -59,9 +59,9 @@ async function linha(id: string) {
   };
 }
 
-function altera(id: string, revisao: number, patch: Record<string, unknown>) {
-  return comUsuario((db) =>
-    db.query("select fn_appointment_change($1,$2,$3,$4)", [org, id, revisao, patch]),
+function changes(id: string, review: number, patch: Record<string, unknown>) {
+  return withUser((db) =>
+    db.query("select fn_appointment_change($1,$2,$3,$4)", [org, id, review, patch]),
   );
 }
 
@@ -72,72 +72,72 @@ beforeAll(async () => {
   );
   await pool.query(
     "insert into organizations(id,slug,legal_name,display_name) values($1::uuid,$1::text,'Outra','Outra')",
-    [outraOrg],
+    [otherOrg],
   );
-  for (const usuario of [manager, bruna, caio, duda, revogada, deFora]) {
+  for (const user of [manager, bruna, caio, duda, revoked, ofOut]) {
     await pool.query("insert into auth.users(id,email) values($1,$2)", [
-      usuario,
-      `${usuario}@invariant.test`,
+      user,
+      `${user}@invariant.test`,
     ]);
   }
   await pool.query(
     "insert into user_organizations(organization_id,user_id,role,accepted_at) values($1,$2,'manager',now())",
     [org, manager],
   );
-  for (const membro of [bruna, caio, duda]) {
+  for (const member of [bruna, caio, duda]) {
     await pool.query(
       "insert into user_organizations(organization_id,user_id,role,accepted_at) values($1,$2,'agent',now())",
-      [org, membro],
+      [org, member],
     );
   }
   await pool.query(
     "insert into user_organizations(organization_id,user_id,role,accepted_at,revoked_at) values($1,$2,'agent',now(),now())",
-    [org, revogada],
+    [org, revoked],
   );
   await pool.query(
     "insert into user_organizations(organization_id,user_id,role,accepted_at) values($1,$2,'agent',now())",
-    [outraOrg, deFora],
+    [otherOrg, ofOut],
   );
 });
 afterAll(() => pool.end());
 
-describe("a equipe do compromisso é editável pela RPC de transição (#4006)", () => {
-  it("troca a lista, grava, e o carimbo do Google anda sem mexer na revisão do CAS", async () => {
-    const id = await compromisso();
-    const antes = await linha(id);
+describe("appointment team is editable by transition RPC (#4006)", () => {
+  it("change the list, save it, and the Google stamp goes without changing the CAS review", async () => {
+    const id = await appointment();
+    const before = await row(id);
 
-    await altera(id, 1, { team_guest_user_ids: [bruna, duda] });
+    await changes(id, 1, { team_guest_user_ids: [bruna, duda] });
 
-    const depois = await linha(id);
-    expect(depois.team_guest_user_ids).toEqual([bruna, duda]);
-    expect(Number(depois.revision)).toBe(1);
-    expect(Number(depois.google_local_revision)).toBe(Number(antes.google_local_revision) + 1);
+    const after = await row(id);
+    expect(after.team_guest_user_ids).toEqual([bruna, duda]);
+    expect(Number(after.revision)).toBe(1);
+    expect(Number(after.google_local_revision)).toBe(Number(before.google_local_revision) + 1);
   });
 
-  it("`[]` desconvida todo mundo e também vai ao Google", async () => {
-    const id = await compromisso();
-    const antes = await linha(id);
+  it("`[]` uninvites everyone and also goes to Google", async () => {
+    const id = await appointment();
+    const before = await row(id);
 
-    await altera(id, 1, { team_guest_user_ids: [] });
+    await changes(id, 1, { team_guest_user_ids: [] });
 
-    const depois = await linha(id);
-    expect(depois.team_guest_user_ids).toEqual([]);
-    expect(Number(depois.google_local_revision)).toBe(Number(antes.google_local_revision) + 1);
+    const after = await row(id);
+    expect(after.team_guest_user_ids).toEqual([]);
+    expect(Number(after.google_local_revision)).toBe(Number(before.google_local_revision) + 1);
   });
 
-  it("patch SEM a chave preserva a lista: ausente não é vazio", async () => {
-    const id = await compromisso();
-    const antes = await linha(id);
+  it("patch WITHOUT key preserves list: absent is not empty", async () => {
+    const id = await appointment();
+    const before = await row(id);
 
-    await altera(id, 1, { notes: "só a observação" });
+    await changes(id, 1, { notes: "só a observação" });
 
-    const depois = await linha(id);
-    expect(depois.team_guest_user_ids).toEqual([bruna, caio]);
-    expect(depois.google_local_revision).toBe(antes.google_local_revision);
+    const after = await row(id);
+    expect(after.team_guest_user_ids).toEqual([bruna, caio]);
+    expect(after.google_local_revision).toBe(before.google_local_revision);
   });
 
-  it("a mudança vinda do Google não alcança a lista", async () => {
-    const id = await compromisso();
+  it("the change coming from Google does not reach the list", async () => {
+    const id = await appointment();
 
     await expect(
       pool.query("select fn_appointment_change_core($1,$2,1,$3,true,'{}'::jsonb)", [
@@ -147,17 +147,17 @@ describe("a equipe do compromisso é editável pela RPC de transição (#4006)",
       ]),
     ).rejects.toThrow(/google_patch_forbidden/);
 
-    expect((await linha(id)).team_guest_user_ids).toEqual([bruna, caio]);
+    expect((await row(id)).team_guest_user_ids).toEqual([bruna, caio]);
   });
 
-  it("revisão velha é PT409 e a lista não muda", async () => {
-    const id = await compromisso();
+  it("old revision is PT409 and the list does not change", async () => {
+    const id = await appointment();
 
-    await expect(altera(id, 99, { team_guest_user_ids: [duda] })).rejects.toMatchObject({
+    await expect(changes(id, 99, { team_guest_user_ids: [duda] })).rejects.toMatchObject({
       code: "PT409",
     });
 
-    expect((await linha(id)).team_guest_user_ids).toEqual([bruna, caio]);
+    expect((await row(id)).team_guest_user_ids).toEqual([bruna, caio]);
   });
 
   it.each([
@@ -167,17 +167,17 @@ describe("a equipe do compromisso é editável pela RPC de transição (#4006)",
     ["um nulo na lista", () => [bruna, null]],
     ["um id que não é uuid", () => ["bruna"]],
     ["mais de 20 ids", () => Array.from({ length: 21 }, () => bruna)],
-    ["quem saiu da organização", () => [bruna, revogada]],
-    ["quem é de outra organização", () => [bruna, deFora]],
+    ["quem saiu da organização", () => [bruna, revoked]],
+    ["quem é de outra organização", () => [bruna, ofOut]],
     ["quem nunca foi da organização", () => [randomUUID()]],
-  ])("a lista recusa %s com erro nomeado, e nada muda", async (_nome, valor) => {
-    const id = await compromisso();
+  ])("list refuses %s with named error, and nothing changes", async (name, value) => {
+    const id = await appointment();
 
-    await expect(altera(id, 1, { team_guest_user_ids: valor() })).rejects.toMatchObject({
+    await expect(changes(id, 1, { team_guest_user_ids: value() })).rejects.toMatchObject({
       code: "22023",
       message: expect.stringContaining("appointment_team_guests_invalid"),
     });
 
-    expect((await linha(id)).team_guest_user_ids).toEqual([bruna, caio]);
+    expect((await row(id)).team_guest_user_ids).toEqual([bruna, caio]);
   });
 });

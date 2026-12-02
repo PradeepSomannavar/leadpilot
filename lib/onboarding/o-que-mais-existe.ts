@@ -1,8 +1,8 @@
-/** O que mais existe no sistema, além do que a pessoa acabou de montar. */
+
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 
-/** Na ordem em que fazem sentido para quem acabou de montar o funcionário. */
-const CURADORIA: {
+
+const CURATION: {
   href: string;
   comoChamar: string;
   porQue: string;
@@ -32,8 +32,8 @@ const CURADORIA: {
     href: "/app/ai/followups",
     comoChamar: "Reconnect with people who disappeared",
     porQue: "So no client disappears into silence — it reaches back out on its own, at the right time.",
-    // A peça mais técnica do produto, e a que mais assusta quem lê o nome. Os
-    // passos abaixo são o comportamento real:
+
+
     comoFunciona: [
       "The client stops responding in the middle of the conversation",
       "After the time you set, it sends a message bringing up the topic again",
@@ -63,11 +63,11 @@ const CURADORIA: {
     ],
   },
   {
-    // A PORTA DE DESCOBERTA do aviso no WhatsApp (B1 da revisão de UX).
+
     href: "/app/ai/cases/avisos",
     comoChamar: "Get notified on your WhatsApp",
     porQue: "You don't keep the system open all day — but you do keep WhatsApp open.",
-    // Comportamento real do motor (`lib/escalacao/aviso-ao-suporte.ts`):
+
     comoFunciona: [
       "You choose a team number to receive alerts",
       "When it gets stuck and opens a help request, a message arrives at that number, right away",
@@ -80,8 +80,8 @@ const CURADORIA: {
     href: "/app/ai/proposals",
     comoChamar: "Its ideas",
     porQue: "Over time it suggests its own improvements — and you decide whether they go live.",
-    // `apply-proposal.ts`: nada auto-aplica. O clique de aplicar é o gate humano,
-    // e o que ele faz é criar uma versão NOVA do agente — a publicada não muda …
+
+
     comoFunciona: [
       "It tracks its own conversations and notices what could go better",
       "Writes the suggestion here, in Portuguese, and waits",
@@ -92,25 +92,22 @@ const CURADORIA: {
 
 export interface PecaDoSistema {
   href: string;
-  /** Como a peça é apresentada a quem acabou de montar o funcionário. */
+
   comoChamar: string;
-  /** O nome que ela tem no menu — para a pessoa reencontrá-la depois. */
+
   label: string;
-  /** A frase do registro — a mesma do menu e da busca. */
+
   descricao: string;
-  /** Por que ela importa para quem acabou de montar o funcionário. */
+
   porQue: string;
-  /**
-   * Como a peça funciona, em passos — o "tutorial" que o wizard deve a quem
-   * acabou de instalar o sistema.
-   */
+
   comoFunciona: string[];
 }
 
 export function oQueMaisExiste(): PecaDoSistema[] {
-  const porHref = new Map(NAV_DESTINATIONS.map((d) => [d.href as string, d]));
-  return CURADORIA.flatMap((c) => {
-    const d = porHref.get(c.href);
+  const byHref = new Map(NAV_DESTINATIONS.map((d) => [d.href as string, d]));
+  return CURATION.flatMap((c) => {
+    const d = byHref.get(c.href);
     // Destino que saiu do registro não vira card órfão apontando para o vazio.
     if (!d) return [];
     return [

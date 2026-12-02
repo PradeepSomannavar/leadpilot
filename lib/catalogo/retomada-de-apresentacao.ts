@@ -58,34 +58,31 @@ export type CatalogPresentationResumeResult =
   | { handled: true; disposition: "completed" | "interrupted" | "settled" }
   | {
       handled: true;
-      /**
-       * Um gate de envio barrou a sequência fixa sem dar hora para tentar de
-       * novo (ex.:
-       */
+
       disposition: "vetoed";
       code: string;
-      /** O motivo instrutivo do gate (ou da retomada), para o modelo seguir. */
+
       message: string;
       sent: number;
       nextSeq: number;
     };
 
-/** A mídia do produto foi trocada ou apagada e a cópia da conversa também não existe. */
+
 export const CODIGO_MIDIA_DA_APRESENTACAO_INDISPONIVEL = "catalog_presentation_media_unavailable";
 
-/** O que a ferramenta devolve ao modelo quando a apresentação é vetada. */
+
 export function respostaAoVetoDaApresentacao(
-  enviadas: number,
+  sent: number,
   veto: { code: string; message: string },
 ): { ok: false; code: "catalog_presentation_vetoed"; message: string } {
-  const motivo = `Motivo (${veto.code}): ${veto.message}`;
+  const reason = `Motivo (${veto.code}): ${veto.message}`;
   return {
     ok: false,
     code: "catalog_presentation_vetoed",
     message:
-      enviadas === 0
-        ? `The presentation wasn't sent. ${motivo} Follow that reason and reply to the customer using send_message, in your own words.`
-        : `The presentation stopped after ${enviadas} message(s) the customer already received. ${motivo} Follow that reason and complete the reply using send_message, in your own words, without repeating what was already sent.`,
+      sent === 0
+        ? `The presentation wasn't sent. ${reason} Follow that reason and reply to the customer using send_message, in your own words.`
+        : `The presentation stopped after ${sent} message(s) the customer already received. ${reason} Follow that reason and complete the reply using send_message, in your own words, without repeating what was already sent.`,
   };
 }
 
@@ -115,7 +112,7 @@ function materializedMediaByStep(
   return result;
 }
 
-async function apresentacaoLigadaPg(pool: Pool, organizationId: string): Promise<boolean> {
+async function presentationEnabledPg(pool: Pool, organizationId: string): Promise<boolean> {
   const { rows } = await pool.query<{ settings: unknown }>(
     "select settings from organizations where id = $1",
     [organizationId],
@@ -129,10 +126,7 @@ function failureCode(result: CatalogPresentationExecutionResult): string {
   return "catalog_presentation_unknown_failure";
 }
 
-/**
- * Retoma um plano ja congelado no job. Este caminho nao resolve agente nem chama
- * modelo: a unica fonte da ordem e do conteudo e o snapshot persistido.
- */
+
 export async function resumePersistedCatalogPresentation(
   pool: Pool,
   job: JobRow,
@@ -151,13 +145,13 @@ export async function resumePersistedCatalogPresentation(
   const claim = claimOfJob(job);
   if (!claim) throw new CatalogPresentationResumeError("catalog_presentation_claim_missing");
   await requireCurrentAutonomousTurn(pool, job);
-  // Recoloca no escopo interno somente a identidade original protegida.
+
   let operation = await operacaoDepoisDaPausa(
     pool,
     snapshot.agent_operation,
     snapshot.agent_operation_fingerprint,
   );
-  if (operation !== snapshot.agent_operation && !(await apresentacaoLigadaPg(pool, job.organization_id))) {
+  if (operation !== snapshot.agent_operation && !(await presentationEnabledPg(pool, job.organization_id))) {
     operation = snapshot.agent_operation;
   }
   setExecutionAgentOperation(operation);
@@ -201,7 +195,7 @@ export async function resumePersistedCatalogPresentation(
       deps.respostaObsoletaTetoMs,
     );
   };
-  // Sob o lease: quem perdeu o job não limpa o snapshot de quem o tem agora.
+
   const clearSnapshot = async (): Promise<void> => {
     const cleared = await pool.query(
       `update job_queue
@@ -254,8 +248,8 @@ export async function resumePersistedCatalogPresentation(
   let materialized = await materializeWith();
   let sentBefore = 0;
   if (!materialized.ok && materialized.error.code === "source_unavailable") {
-    // A origem sumiu (mídia trocada ou apagada com a apresentação adiada) e a
-    // cópia da conversa também.
+
+
     const prepared = prepareCatalogPresentationPayloads(snapshot.plan);
     const alreadySent = new Set<string>();
     if (prepared.ok) {
@@ -269,8 +263,8 @@ export async function resumePersistedCatalogPresentation(
     if (alreadySent.size > 0) materialized = await materializeWith(alreadySent);
   }
   if (!materialized.ok && materialized.error.code === "source_unavailable") {
-    // Repetir não traz a mídia de volta: sem encerrar, cada tentativa falhava
-    // igual até o job morrer com o cliente sem resposta. Encerra como o veto.
+
+
     const nextSeq = snapshot.sends_already_counted + 1 + sentBefore;
     await clearSnapshot();
     await insertInboxItem(
@@ -331,7 +325,7 @@ export async function resumePersistedCatalogPresentation(
     pausedBeforeSend: pauseBeforeNextItem,
     beforeSend: {
       agentOperation: operation,
-      // O veto vira atividade na timeline em nome do agente, não como 'system'.
+
       agentId: operation.agentId,
       pool,
       log: deps.log,
@@ -441,8 +435,8 @@ export async function resumePersistedCatalogPresentation(
       }
       return { handled: true, disposition: "settled" };
     }
-    // Repetir a mesma sequência não muda o veredito do gate, então 5
-    // tentativas só calavam o cliente até o job morrer.
+
+
     await clearSnapshot();
     deps.log.warn("apresentacao do catalogo vetada; o modelo responde no lugar", {
       job_id: job.id,

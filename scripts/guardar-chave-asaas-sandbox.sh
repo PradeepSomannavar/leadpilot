@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Guarda a chave de API do SANDBOX do Asaas fora do repositório, sem que ela
-# passe pelo chat, pela linha de comando ou pelo histórico do shell. Quem roda é
-# o DONO, depois de COPIAR a chave no painel do sandbox. Nunca imprime a chave.
-# Com a entrada num terminal (o dono), lê da área de transferência, fala e a
-# limpa; com a entrada num pipe (o teste), lê do pipe, em silêncio.
-# Molde: scripts/guardar-chave-stripe-teste.sh.
+# Stores the Asaas SANDBOX API key outside the repository, without it
+# passing through chat, the command line or the shell history. The OWNER is
+# the one who runs it, after COPYING the key in the sandbox panel. Never
+# print the key. When entering a terminal (the owner), it reads from the
+# clipboard, speaks and clears it; with the input in a pipe (the test), it
+# reads from the pipe, silently. Template: scripts/guardar-chave-stripe-teste.sh.
 set -eu
 umask 077
 DIR="${HOME}/.config/deskcomm"
@@ -20,7 +20,7 @@ case "${CHAVE}" in
     echo "RECUSADO: chave de produção do Asaas. Nada foi guardado."
     exit 3 ;;
   *)
-    # A chave antiga, sem marca de ambiente, PODE ser de produção: não fica na área de transferência.
+    # The old key, without an environment mark, MAY be production: it does not stay in the clipboard.
     case "${CHAVE}" in '$aact_'*) limpar ;; esac
     falar "Não achei uma chave do sandbox do Asaas copiada."
     echo 'RECUSADO: não recebi uma chave do sandbox ($aact_hmlg_). Chave antiga, sem a marca do ambiente, também é recusada: gere uma nova no sandbox.'

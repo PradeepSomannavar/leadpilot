@@ -6,28 +6,28 @@ import type { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import type { audit } from "@/lib/audit";
 import type { Message } from "@/lib/types/messaging";
 
-type Linha = Message & { updated_at: string };
-interface Chamada { table: string; op: "select" | "update"; payload?: Record<string, unknown>; eqs: Array<[string, unknown]> }
+type Row = Message & { updated_at: string };
+interface Call { table: string; op: "select" | "update"; payload?: Record<string, unknown>; eqs: Array<[string, unknown]> }
 
 const state = vi.hoisted(() => ({
   semSessao: false,
   role: "agent" as string,
-  linha: null as unknown as Linha,
+  linha: null as unknown as Row,
   conversa: { id: "", last_inbound_at: null as string | null, channel_sessions: { provider: "waha" } as { provider: string } | null },
   travaPega: true,
-  chamadas: [] as Chamada[],
+  chamadas: [] as Call[],
   handler: vi.fn<typeof sendMessageHandler>(),
   audit: vi.fn<typeof audit>(async () => undefined),
   rate: vi.fn<typeof checkRateLimit>(async () => ({ allowed: true, limit: 20, count: 1, window_sec: 60 })),
 }));
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-// O portão de papel é o de verdade em miniatura: abaixo do mínimo pedido, 403.
-const ORDEM_DOS_PAPEIS = ["viewer", "agent", "manager", "admin"];
+
+const ORDER_OF_ROLES = ["viewer", "agent", "manager", "admin"];
 vi.mock("@/lib/auth/require-role", () => ({
-  requireRole: async (minimo: string) => state.semSessao
+  requireRole: async (minimum: string) => state.semSessao
     ? { ok: false, response: NextResponse.json({ error: { code: "unauthenticated", message: "x" } }, { status: 401 }) }
-    : ORDEM_DOS_PAPEIS.indexOf(state.role) < ORDEM_DOS_PAPEIS.indexOf(minimo)
+    : ORDER_OF_ROLES.indexOf(state.role) < ORDER_OF_ROLES.indexOf(minimum)
       ? { ok: false, response: NextResponse.json({ error: { code: "forbidden", message: "x" } }, { status: 403 }) }
       : { ok: true, user: { id: "eu", idioma: "pt-BR" }, org: { orgId: "org-1", role: state.role } },
 }));
@@ -37,17 +37,17 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: state.han
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     from: (table: string) => {
-      const chamada: Chamada = { table, op: "select", eqs: [] };
-      state.chamadas.push(chamada);
+      const call: Call = { table, op: "select", eqs: [] };
+      state.chamadas.push(call);
       const q = {
         select: () => q,
-        update: (payload: Record<string, unknown>) => { chamada.op = "update"; chamada.payload = payload; return q; },
-        eq: (col: string, val: unknown) => { chamada.eqs.push([col, val]); return q; },
+        update: (payload: Record<string, unknown>) => { call.op = "update"; call.payload = payload; return q; },
+        eq: (col: string, val: unknown) => { call.eqs.push([col, val]); return q; },
         maybeSingle: async () => {
           if (table === "conversations") return { data: state.conversa, error: null };
-          if (chamada.op === "select") return { data: state.linha, error: null };
-          const primeiraTrava = state.chamadas.filter((c) => c.table === "messages" && c.op === "update")[0] === chamada;
-          return { data: primeiraTrava && state.travaPega ? { id: state.linha.id, updated_at: "2026-10-21T12:00:01.000001+00:00" } : null, error: null };
+          if (call.op === "select") return { data: state.linha, error: null };
+          const firstLock = state.chamadas.filter((c) => c.table === "messages" && c.op === "update")[0] === call;
+          return { data: firstLock && state.travaPega ? { id: state.linha.id, updated_at: "2026-10-21T12:00:01.000001+00:00" } : null, error: null };
         },
         then: (resolve: (v: { data: null; error: null }) => void) => resolve({ data: null, error: null }),
       };
@@ -89,18 +89,18 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/messages/{id}/retry", () => {
-  it("autoriza antes de validar: id inválido sem sessão dá 401, não 422", async () => {
+  it("authorize before validating: invalid id without session gives 401, not 422", async () => {
     state.semSessao = true;
-    const res = await POST(req(), ctx("nao-e-uuid"));
-    expect(res.status).toBe(401);
+    const response = await POST(req(), ctx("nao-e-uuid"));
+    expect(response.status).toBe(401);
   });
 
-  it("valida o id depois da autorização", async () => {
-    const res = await POST(req(), ctx("nao-e-uuid"));
-    expect(res.status).toBe(422);
+  it("validates the id after authorization", async () => {
+    const response = await POST(req(), ctx("nao-e-uuid"));
+    expect(response.status).toBe(422);
   });
 
-  it("agent não reenvia mensagem alheia (403), manager reenvia", async () => {
+  it("agent does not resend someone else's message (403), manager resends", async () => {
     state.linha = { ...state.linha, sent_by_user_id: "colega" };
     expect((await POST(req(), ctx())).status).toBe(403);
     expect(state.handler).not.toHaveBeenCalled();
@@ -108,63 +108,63 @@ describe("POST /api/v1/messages/{id}/retry", () => {
     expect((await POST(req(), ctx())).status).toBe(200);
   });
 
-  it("viewer não reenvia nem a própria mensagem: o portão é agent", async () => {
+  it("viewer does not even resend the message itself: the gate is an agent", async () => {
     state.role = "viewer";
     expect((await POST(req(), ctx())).status).toBe(403);
     expect(state.handler).not.toHaveBeenCalled();
     expect(updates()).toHaveLength(0);
   });
 
-  it("mensagem que não é desta organização: 404, sem envio", async () => {
-    state.linha = null as unknown as Linha;
+  it("message not from this organization: 404, not sent", async () => {
+    state.linha = null as unknown as Row;
     expect((await POST(req(), ctx())).status).toBe(404);
     expect(state.handler).not.toHaveBeenCalled();
   });
 
-  it("caso ambíguo sem confirmação: 409 confirmacao_necessaria, sem tocar na linha", async () => {
+  it("ambiguous case without confirmation: 409 confirmacao_necessaria, without touching the line", async () => {
     state.linha = { ...state.linha, error_code: "send_timeout" };
-    const res = await POST(req({}), ctx());
-    expect(res.status).toBe(409);
-    expect((await res.json()).error.code).toBe("confirmacao_necessaria");
+    const response = await POST(req({}), ctx());
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("confirmacao_necessaria");
     expect(updates()).toHaveLength(0);
     expect((await POST(req({ confirmado: true }), ctx())).status).toBe(200);
   });
 
-  it("pulada pela agenda: 403 reenvio_indisponivel, sem envio e sem tocar na linha", async () => {
+  it("skipped by the agenda: 403 reenvio_unavailable, without sending and without touching the line", async () => {
     state.linha = { ...state.linha, error_code: "compromisso_na_agenda" };
-    const res = await POST(req({ confirmado: true }), ctx());
-    expect(res.status).toBe(403);
-    expect((await res.json()).error.code).toBe("reenvio_indisponivel");
+    const response = await POST(req({ confirmado: true }), ctx());
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("reenvio_indisponivel");
     expect(state.handler).not.toHaveBeenCalled();
     expect(updates()).toHaveLength(0);
   });
 
-  it("janela de 24h fechada no canal oficial: 422", async () => {
+  it("24-hour window closed on the official channel: 422", async () => {
     state.conversa = { ...state.conversa, last_inbound_at: "2026-01-01T00:00:00.000Z", channel_sessions: { provider: "meta_cloud" } };
-    const res = await POST(req(), ctx());
-    expect(res.status).toBe(422);
-    expect((await res.json()).error.code).toBe("janela_fechada");
+    const response = await POST(req(), ctx());
+    expect(response.status).toBe(422);
+    expect((await response.json()).error.code).toBe("janela_fechada");
     expect(state.handler).not.toHaveBeenCalled();
   });
 
-  it("trava pelo updated_at lido; 0 linhas dá 409 reenvio_em_curso e nada é enviado", async () => {
+  it("hangs by updated_at read; 0 lines gives 409 reenvio_em_curso and nothing is sent", async () => {
     state.travaPega = false;
-    const res = await POST(req(), ctx());
-    expect(res.status).toBe(409);
-    expect((await res.json()).error.code).toBe("reenvio_em_curso");
+    const response = await POST(req(), ctx());
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("reenvio_em_curso");
     expect(state.handler).not.toHaveBeenCalled();
-    const [trava] = updates();
-    expect(trava!.eqs).toEqual(expect.arrayContaining([
+    const [lock] = updates();
+    expect(lock!.eqs).toEqual(expect.arrayContaining([
       ["id", id], ["organization_id", "org-1"], ["status", "failed"], ["updated_at", "2026-10-21T10:00:00.123456+00:00"],
     ]));
-    expect(trava!.payload).toMatchObject({ status: "queued", error_code: null, error_message: null, external_id: null, metadata: { outra: 1 } });
-    expect(trava!.payload!.metadata).not.toHaveProperty("queued_reason");
-    expect(trava!.payload, "a trava mudou a hora antes de saber se a mensagem sai").not.toHaveProperty("sent_at");
+    expect(lock!.payload).toMatchObject({ status: "queued", error_code: null, error_message: null, external_id: null, metadata: { outra: 1 } });
+    expect(lock!.payload!.metadata).not.toHaveProperty("queued_reason");
+    expect(lock!.payload, "a trava mudou a hora antes de saber se a mensagem sai").not.toHaveProperty("sent_at");
   });
 
-  it("chama o handler com internalMessageId e o input montado da linha", async () => {
-    const res = await POST(req(), ctx());
-    expect(res.status).toBe(200);
+  it("calls the handler with internalMessageId and the input assembled from the line", async () => {
+    const response = await POST(req(), ctx());
+    expect(response.status).toBe(200);
     expect(state.handler).toHaveBeenCalledTimes(1);
     const [, hctx, input] = state.handler.mock.calls[0]!;
     expect(hctx).toMatchObject({ organization_id: "org-1", actor: { type: "user", id: "eu" }, internalMessageId: id });
@@ -174,27 +174,27 @@ describe("POST /api/v1/messages/{id}/retry", () => {
     });
   });
 
-  it("ApiError do handler devolve o estado lido, pela trava, e repassa o erro", async () => {
+  it("ApiError of the handler returns the state read, by the lock, and passes the error", async () => {
     state.linha = { ...state.linha, external_id: "id-do-canal-velho" };
     state.handler.mockRejectedValueOnce(new ApiError(403, "forbidden", undefined, "r", "Contact blocked support."));
-    const res = await POST(req(), ctx());
-    expect(res.status).toBe(403);
-    const [, volta] = updates();
-    expect(volta!.payload).toEqual({
+    const response = await POST(req(), ctx());
+    expect(response.status).toBe(403);
+    const [, returns] = updates();
+    expect(returns!.payload).toEqual({
       status: "failed", external_id: "id-do-canal-velho", error_code: "channel_disabled", error_message: "Canal desativado",
       metadata: { queued_reason: "velho", outra: 1 },
     });
-    expect(volta!.eqs).toEqual(expect.arrayContaining([["status", "queued"], ["updated_at", "2026-10-21T12:00:01.000001+00:00"]]));
+    expect(returns!.eqs).toEqual(expect.arrayContaining([["status", "queued"], ["updated_at", "2026-10-21T12:00:01.000001+00:00"]]));
     expect(state.audit).not.toHaveBeenCalled();
   });
 
-  it("erro que não é ApiError também devolve o estado lido, e é relançado", async () => {
+  it("error that is not ApiError also returns the read status, and is rethrown", async () => {
     state.handler.mockRejectedValueOnce(new Error("rede do banco caiu"));
     await expect(POST(req(), ctx())).rejects.toThrow("rede do banco caiu");
-    const [, volta] = updates();
-    expect(volta, "a linha ficou queued sem motivo nem marca de falha").toBeDefined();
-    expect(volta!.payload).toMatchObject({ status: "failed", error_code: "channel_disabled" });
-    expect(volta!.eqs).toEqual(expect.arrayContaining([["status", "queued"], ["updated_at", "2026-10-21T12:00:01.000001+00:00"]]));
+    const [, returns] = updates();
+    expect(returns, "a linha ficou queued sem motivo nem marca de falha").toBeDefined();
+    expect(returns!.payload).toMatchObject({ status: "failed", error_code: "channel_disabled" });
+    expect(returns!.eqs).toEqual(expect.arrayContaining([["status", "queued"], ["updated_at", "2026-10-21T12:00:01.000001+00:00"]]));
     expect(state.audit).not.toHaveBeenCalled();
   });
 
@@ -208,34 +208,34 @@ describe("POST /api/v1/messages/{id}/retry", () => {
     }));
   });
 
-  it("envio aceito vai para o fim do fio: a hora muda só depois que o canal aceitou", async () => {
+  it("Accepted submission goes to the end of the thread: the time changes only after the channel has accepted", async () => {
     state.handler.mockImplementation(async () => ({ ...state.linha, status: "sent" }));
-    const res = await POST(req(), ctx());
-    const corpo = await res.json();
+    const response = await POST(req(), ctx());
+    const bodyLocal = await response.json();
     const [, move] = updates();
     expect(move!.payload).toEqual({ sent_at: expect.any(String) });
     expect(move!.eqs).toEqual(expect.arrayContaining([["id", id], ["organization_id", "org-1"]]));
-    expect(corpo.data.sent_at).toBe(move!.payload!.sent_at);
-    expect(corpo.data.sent_at).not.toBe("2026-10-21T10:00:00.000Z");
+    expect(bodyLocal.data.sent_at).toBe(move!.payload!.sent_at);
+    expect(bodyLocal.data.sent_at).not.toBe("2026-10-21T10:00:00.000Z");
   });
 
-  it("o que ficou na fila de novo mantém a hora e o lugar", async () => {
-    const res = await POST(req(), ctx());
-    expect((await res.json()).data.sent_at).toBe("2026-10-21T10:00:00.000Z");
+  it("what was left in the queue again keeps the time and place", async () => {
+    const response = await POST(req(), ctx());
+    expect((await response.json()).data.sent_at).toBe("2026-10-21T10:00:00.000Z");
     expect(updates(), "só a trava; nenhuma escrita de hora").toHaveLength(1);
   });
 
-  it("filtra organization_id na leitura da mensagem, na da conversa e na trava", async () => {
+  it("filters organization_id when reading the message, the conversation and the lock", async () => {
     await POST(req(), ctx());
-    const doBanco = state.chamadas.filter((c) => c.table === "messages" || c.table === "conversations");
-    expect(doBanco.length).toBeGreaterThanOrEqual(3);
-    for (const c of doBanco) expect(c.eqs).toContainEqual(["organization_id", "org-1"]);
+    const database = state.chamadas.filter((c) => c.table === "messages" || c.table === "conversations");
+    expect(database.length).toBeGreaterThanOrEqual(3);
+    for (const c of database) expect(c.eqs).toContainEqual(["organization_id", "org-1"]);
   });
 
-  it("teto por pessoa: 429 com Retry-After", async () => {
+  it("ceiling per person: 429 with Retry-After", async () => {
     state.rate.mockResolvedValueOnce({ allowed: false, limit: 20, count: 21, window_sec: 60 });
-    const res = await POST(req(), ctx());
-    expect(res.status).toBe(429);
-    expect(res.headers.get("Retry-After")).toBe("60");
+    const response = await POST(req(), ctx());
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("60");
   });
 });

@@ -1,15 +1,15 @@
-/** A VOLTA: o que a pessoa fez, num formato que o agente consegue ler. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { textoLegivelDeMencao } from "@/lib/notifications/mentions";
 
-/** O que a pessoa decidiu num chamado, na linguagem de quem vai ler. */
+
 export interface DecisaoHumana {
   chamadoId: string;
   chamadoTitulo: string;
-  /** `resolved` | `need_lead_info` | `escalate` — a ação registrada pela pessoa. */
+
   acao: string;
-  /** O texto que a pessoa escreveu ao decidir. */
+
   texto: string;
   quando: string;
 }
@@ -29,24 +29,21 @@ export interface ChamadoResumido {
 }
 
 export interface ContinuidadeHumana {
-  /** false = nenhuma pessoa mexeu nesta conversa; não há o que retomar. */
+
   houveAtendimentoHumano: boolean;
   decisoes: DecisaoHumana[];
   notas: NotaInterna[];
   chamados: ChamadoResumido[];
-  /**
-   * O que ficou PENDENTE com o cliente — só existe quando a pessoa pediu algo a
-   * ele (`need_lead_info`). Vira a próxima ação do agente ao retomar;
-   */
+
   pendenciaComOCliente: string | null;
-  /** O texto que o agente lê. Vazio quando não houve atendimento humano. */
+
   resumo: string;
 }
 
-/** Teto por superfície: o resumo entra num prompt, e prompt tem orçamento. */
-const LIMITE_POR_SUPERFICIE = 10;
 
-const ACAO_LEGIVEL: Record<string, string> = {
+const LIMIT_BY_SURFACE = 10;
+
+const ACTION_READABLE: Record<string, string> = {
   resolved: "resolveu",
   need_lead_info: "asked the customer for information",
   escalate: "escalated to another person",
@@ -82,7 +79,7 @@ interface NoteRow {
   created_at: string;
 }
 
-/** Lê o rastro humano de UMA conversa. */
+
 export async function lerContinuidadeHumana(
   supabase: SupabaseClient,
   organizationId: string,
@@ -94,11 +91,11 @@ export async function lerContinuidadeHumana(
     .eq("organization_id", organizationId)
     .eq("conversation_id", conversationId)
     .order("opened_at", { ascending: false })
-    .limit(LIMITE_POR_SUPERFICIE);
+    .limit(LIMIT_BY_SURFACE);
   const cases = (casesData ?? []) as CaseRow[];
-  const tituloPorChamado = new Map(cases.map((c) => [c.id, c.title] as const));
+  const titleByTicket = new Map(cases.map((c) => [c.id, c.title] as const));
 
-  let eventos: CaseEventRow[] = [];
+  let events: CaseEventRow[] = [];
   if (cases.length > 0) {
     const { data: eventsData } = await supabase
       .from("agent_case_events")
@@ -110,7 +107,7 @@ export async function lerContinuidadeHumana(
       )
       .eq("kind", "human_replied")
       .order("created_at", { ascending: true });
-    eventos = ((eventsData ?? []) as CaseEventRow[]).slice(-LIMITE_POR_SUPERFICIE);
+    events = ((eventsData ?? []) as CaseEventRow[]).slice(-LIMIT_BY_SURFACE);
   }
 
   const { data: notesData } = await supabase
@@ -119,20 +116,20 @@ export async function lerContinuidadeHumana(
     .eq("organization_id", organizationId)
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: false })
-    .limit(LIMITE_POR_SUPERFICIE);
-  const notas = ((notesData ?? []) as NoteRow[])
+    .limit(LIMIT_BY_SURFACE);
+  const notes = ((notesData ?? []) as NoteRow[])
     .map((n) => ({ autor: n.created_by_name, texto: textoLegivelDeMencao(n.body), quando: n.created_at }))
     .reverse();
 
-  const decisoes: DecisaoHumana[] = eventos.map((e) => ({
+  const decisions: DecisaoHumana[] = events.map((e) => ({
     chamadoId: e.case_id,
-    chamadoTitulo: tituloPorChamado.get(e.case_id) ?? "chamado",
+    chamadoTitulo: titleByTicket.get(e.case_id) ?? "chamado",
     acao: e.human_action ?? "respondeu",
     texto: (e.body ?? "").trim(),
     quando: e.created_at,
   }));
 
-  const chamados: ChamadoResumido[] = cases.map((c) => ({
+  const tickets: ChamadoResumido[] = cases.map((c) => ({
     id: c.id,
     titulo: c.title,
     estado: c.status,
@@ -140,57 +137,54 @@ export async function lerContinuidadeHumana(
     fechadoEm: c.closed_at,
   }));
 
-  // A pendência é a ÚLTIMA vez que alguém pediu algo ao cliente — pedidos
-  // anteriores já foram superados pelo mais recente.
-  const ultimoPedido = [...decisoes].reverse().find((d) => d.acao === "need_lead_info");
-  const pendenciaComOCliente =
-    ultimoPedido && ultimoPedido.texto !== "" ? ultimoPedido.texto : null;
 
-  const houveAtendimentoHumano = decisoes.length > 0 || notas.length > 0;
+
+  const lastRequest = [...decisions].reverse().find((d) => d.acao === "need_lead_info");
+  const pendingItemWithOCustomer =
+    lastRequest && lastRequest.texto !== "" ? lastRequest.texto : null;
+
+  const hadCustomerServiceHuman = decisions.length > 0 || notes.length > 0;
 
   return {
-    houveAtendimentoHumano,
-    decisoes,
-    notas,
-    chamados,
-    pendenciaComOCliente,
-    resumo: houveAtendimentoHumano
-      ? montarResumo({ decisoes, notas, pendenciaComOCliente })
+    houveAtendimentoHumano: hadCustomerServiceHuman,
+    decisoes: decisions,
+    notas: notes,
+    chamados: tickets,
+    pendenciaComOCliente: pendingItemWithOCustomer,
+    resumo: hadCustomerServiceHuman
+      ? montarResumo({ decisoes: decisions, notas: notes, pendenciaComOCliente: pendingItemWithOCustomer })
       : "",
   };
 }
 
-/**
- * O texto que entra no prompt. Separado da leitura porque é o que os testes
- * conseguem prender:
- */
+
 export function montarResumo(input: {
   decisoes: DecisaoHumana[];
   notas: NotaInterna[];
   pendenciaComOCliente: string | null;
 }): string {
-  const linhas: string[] = [
+  const rows: string[] = [
     "A person from the team took over this conversation and handed it back to you.",
     "What they did, which the customer already considers agreed:",
   ];
 
   for (const d of input.decisoes) {
-    const acao = ACAO_LEGIVEL[d.acao] ?? d.acao;
-    const texto = d.texto === "" ? "no text recorded" : d.texto;
-    linhas.push(`- No chamado "${d.chamadoTitulo}", ${acao}: ${texto}`);
+    const action = ACTION_READABLE[d.acao] ?? d.acao;
+    const text = d.texto === "" ? "no text recorded" : d.texto;
+    rows.push(`- No chamado "${d.chamadoTitulo}", ${action}: ${text}`);
   }
 
   for (const n of input.notas) {
-    const autor = n.autor ?? "a equipe";
-    linhas.push(`- ${autor} anotou internamente: ${n.texto}`);
+    const author = n.autor ?? "a equipe";
+    rows.push(`- ${author} anotou internamente: ${n.texto}`);
   }
 
   if (input.pendenciaComOCliente !== null) {
-    linhas.push(`Left pending with the customer: ${input.pendenciaComOCliente}`);
+    rows.push(`Left pending with the customer: ${input.pendenciaComOCliente}`);
   }
 
-  linhas.push(
+  rows.push(
     "Resume from here: don't ask again for what was already agreed or contradict the person's decision.",
   );
-  return linhas.join("\n");
+  return rows.join("\n");
 }

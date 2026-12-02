@@ -23,12 +23,12 @@ const pool = new pg.Pool({
 
 const ORG = "28770000-0000-4000-8000-000000000001";
 const CONTACT = "28770000-0000-4000-8000-000000000002";
-/** Sessão Cloud API — o canal que EXIGE template fora da janela. */
-const SESSION_META = "28770000-0000-4000-8000-000000000003";
+
+const SESSION_GOAL = "28770000-0000-4000-8000-000000000003";
 const CONV = "28770000-0000-4000-8000-000000000004";
 const MSG = "28770000-0000-4000-8000-000000000005";
 
-interface EnvioCapturado {
+interface SendCapturado {
   body: string;
   template?: { name: string; language: string; values: Record<string, string> };
 }
@@ -41,9 +41,9 @@ type Modules = {
 };
 let m: Modules;
 
-/** O que o modelo devolveu ao ver o resultado da tool — é onde o erro instrutivo aparece. */
-let ultimoResultadoDeTool: unknown = null;
-let enviados: EnvioCapturado[] = [];
+
+let lastResultOfTool: unknown = null;
+let sent: SendCapturado[] = [];
 
 const CHECKPOINT = JSON.stringify({
   commitments: [],
@@ -52,30 +52,30 @@ const CHECKPOINT = JSON.stringify({
   rolling_summary: "turno de teste",
 });
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-function modeloQueChamaTemplate(input: Record<string, unknown>) {
-  let chamou = false;
+function templateThatCallsTemplate(input: Record<string, unknown>) {
+  let called = false;
   return async (opts: { prompt?: unknown }) => {
-    if (chamou) {
+    if (called) {
       const msgs = (opts.prompt ?? []) as Array<{ role: string; content?: unknown }>;
       for (const msg of msgs) {
         if (!Array.isArray(msg.content)) continue;
-        for (const parte of msg.content as Array<Record<string, unknown>>) {
-          if (parte.type === "tool-result") ultimoResultadoDeTool = parte.output ?? parte;
+        for (const part of msg.content as Array<Record<string, unknown>>) {
+          if (part.type === "tool-result") lastResultOfTool = part.output ?? part;
         }
       }
       return {
         content: [{ type: "text" as const, text: CHECKPOINT }],
         finishReason: { unified: "stop" as const, raw: undefined },
-        usage: USO,
+        usage: USE,
         warnings: [],
       };
     }
-    chamou = true;
+    called = true;
     return {
       content: [
         {
@@ -86,13 +86,13 @@ function modeloQueChamaTemplate(input: Record<string, unknown>) {
         },
       ],
       finishReason: { unified: "tool-calls" as const, raw: undefined },
-      usage: USO,
+      usage: USE,
       warnings: [],
     };
   };
 }
 
-function montaHandler(doGenerate: unknown) {
+function buildsHandler(ofGenerate: unknown) {
   return m.createInboundTurnHandler({
     crmCfg: { supabase: {} as never },
     llmCfg: { anthropicApiKey: "fake" } as never,
@@ -112,41 +112,41 @@ function montaHandler(doGenerate: unknown) {
       },
     },
     log: m.createLogger(),
-    registry: m.createFakeRegistry(doGenerate as never),
-    // Captura em vez de enviar: o que importa é o que o runtime ENTREGOU ao canal.
+    registry: m.createFakeRegistry(ofGenerate as never),
+
     channel: () =>
       ({
         channel: "captura",
-        send: async (i: EnvioCapturado) => {
-          enviados.push(i);
+        send: async (i: SendCapturado) => {
+          sent.push(i);
           return { kind: "sent" as const, idempotencyKey: "k", messageId: "m1" };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
         capabilities: () => ({ freeform: false, media: true, audio: true }),
         costPerMessage: () => ({ currency: "BRL", cents: 0 }),
       }) as never,
-    // Instante fixo DENTRO da janela horária do anti-ban: um horário fora dela
-    // reprovaria o turno por um motivo que não é o deste teste.
+
+
     clock: () => new Date("2026-07-30T15:00:00Z"),
     sleep: async () => {},
   });
 }
 
-async function rodaTurno(
-  handler: ReturnType<typeof montaHandler>,
-  alvo: { conv: string; sessao: string; msg: string; evento: string },
+async function wheelShift(
+  handler: ReturnType<typeof buildsHandler>,
+  target: { conv: string; sessao: string; msg: string; evento: string },
 ): Promise<Error | null> {
-  // O PG efêmero é compartilhado: neutraliza jobs alheios para o claim FIFO pegar o deste.
+
   await pool.query("update job_queue set status = 'done' where status = 'pending'");
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "inbound_turn",
     leadId: CONTACT,
     payload: {
-      conversation_id: alvo.conv,
+      conversation_id: target.conv,
       contact_id: CONTACT,
-      channel_session_id: alvo.sessao,
-      inbound_message_id: alvo.msg,
-      crm_event_id: alvo.evento,
+      channel_session_id: target.sessao,
+      inbound_message_id: target.msg,
+      crm_event_id: target.evento,
     },
     maxAttempts: 1,
   });
@@ -187,24 +187,24 @@ beforeAll(async () => {
                                    meta_waba_id, status, webhook_secret_encrypted)
      values ($1,$2,'meta_cloud','111','222','WORKING','\\x00'::bytea)
      on conflict (id) do nothing`,
-    [SESSION_META, ORG],
+    [SESSION_GOAL, ORG],
   );
   await pool.query(
     `insert into conversations (id, organization_id, contact_id, channel_session_id, status, is_group)
      values ($1,$2,$3,$4,'open',false) on conflict (id) do nothing`,
-    [CONV, ORG, CONTACT, SESSION_META],
+    [CONV, ORG, CONTACT, SESSION_GOAL],
   );
-  // 30 HORAS: a janela de 24h está FECHADA. É o que dá sentido ao template — e o que
-  // faria o gate `messaging_window` vetar um envio de texto livre.
+
+
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, body, sent_via, sent_at)
      values ($1,$2,$3,$4,$5,'text','inbound','delivered','oi','external_device',
              now() - interval '30 hours')
      on conflict (id) do nothing`,
-    [MSG, ORG, CONV, SESSION_META, CONTACT],
+    [MSG, ORG, CONV, SESSION_GOAL, CONTACT],
   );
-  // O corpo RENDERIZADO tem preço: é ele que a régua de saída julga.
+
   await pool.query(
     `insert into meta_templates (organization_id, waba_id, name, language, status, category,
                                  components, parameter_format, contract_hash)
@@ -225,39 +225,39 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  enviados = [];
-  ultimoResultadoDeTool = null;
+  sent = [];
+  lastResultOfTool = null;
 });
 
-const ALVO_META = { conv: CONV, sessao: SESSION_META, msg: MSG, evento: "28770000-0000-4000-8000-000000000006" };
-const camada = (ligada: boolean) =>
+const TARGET_GOAL = { conv: CONV, sessao: SESSION_GOAL, msg: MSG, evento: "28770000-0000-4000-8000-000000000006" };
+const layer = (enabled: boolean) =>
   pool.query(
     `insert into org_guardrail_layers (organization_id, layer, enabled) values ($1, 'restricao_comercial', $2)
      on conflict (organization_id, layer) do update set enabled = excluded.enabled`,
-    [ORG, ligada],
+    [ORG, enabled],
   );
-const passagensComerciais = async () =>
+const passagesCommercial = async () =>
   (await pool.query<{ n: number }>(
     `select count(*)::int as n from agent_inbox_items
       where organization_id = $1 and kind = 'handoff' and title like 'Valores e negociação%'`,
     [ORG],
   )).rows[0]!.n;
-const chamaOferta = () =>
-  montaHandler(modeloQueChamaTemplate({ template_name: "oferta", language: "pt_BR", values: { "1": "Ana" } }));
+const callsOffer = () =>
+  buildsHandler(templateThatCallsTemplate({ template_name: "oferta", language: "pt_BR", values: { "1": "Ana" } }));
 
-describe("send_template com preço numa org que deixou valores com a equipe", () => {
-  it("CONTROLE — camada desligada: o mesmo template sai", async () => {
-    await camada(false);
-    expect(await rodaTurno(chamaOferta(), ALVO_META)).toBeNull();
-    expect(enviados.map((e) => e.template?.name)).toEqual(["oferta"]);
-    expect(await passagensComerciais()).toBe(0);
+describe("send_template with price in an org that left values with the team", () => {
+  it("CONTROL — layer off: the same template exits", async () => {
+    await layer(false);
+    expect(await wheelShift(callsOffer(), TARGET_GOAL)).toBeNull();
+    expect(sent.map((e) => e.template?.name)).toEqual(["oferta"]);
+    expect(await passagesCommercial()).toBe(0);
   });
 
-  it("camada ligada: o template NÃO sai e a conversa vai à equipe como valores e negociação", async () => {
-    await camada(true);
-    expect(await rodaTurno(chamaOferta(), ALVO_META)).toBeNull();
-    expect(enviados.filter((e) => e.template !== undefined || e.body.includes("199"))).toEqual([]);
-    expect(await passagensComerciais()).toBe(1);
-    expect(JSON.stringify(ultimoResultadoDeTool)).toMatch(/commercial_requires_human/);
+  it("linked layer: the template DOES NOT come out and the conversation goes to the team such as values and negotiation", async () => {
+    await layer(true);
+    expect(await wheelShift(callsOffer(), TARGET_GOAL)).toBeNull();
+    expect(sent.filter((e) => e.template !== undefined || e.body.includes("199"))).toEqual([]);
+    expect(await passagesCommercial()).toBe(1);
+    expect(JSON.stringify(lastResultOfTool)).toMatch(/commercial_requires_human/);
   });
 });

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const SEGREDO = "um-segredo-de-instalacao-bem-comprido";
+const SECRET = "um-segredo-de-instalacao-bem-comprido";
 
 const fake = vi.hoisted(() => ({
   nonces: new Set<string>(),
@@ -42,16 +42,16 @@ vi.mock("@/lib/nuvemshop/api-client", () => ({ NuvemshopApiClient: class {} }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     rpc: async () => ({ data: "\\x00", error: null }),
-    from: (tabela: string) => ({
-      insert: async (linha: { nonce: string }) => {
-        if (tabela !== "calendar_oauth_nonces") return { error: null };
-        if (fake.nonces.has(linha.nonce)) return { error: { code: "23505", message: "duplicate key" } };
-        fake.nonces.add(linha.nonce);
+    from: (table: string) => ({
+      insert: async (row: { nonce: string }) => {
+        if (table !== "calendar_oauth_nonces") return { error: null };
+        if (fake.nonces.has(row.nonce)) return { error: { code: "23505", message: "duplicate key" } };
+        fake.nonces.add(row.nonce);
         return { error: null };
       },
       upsert: () => {
-        const resultado = { data: { id: randomUUID() }, error: null };
-        return Object.assign(Promise.resolve(resultado), { select: () => ({ single: async () => resultado }) });
+        const result = { data: { id: randomUUID() }, error: null };
+        return Object.assign(Promise.resolve(result), { select: () => ({ single: async () => result }) });
       },
       update: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }),
     }),
@@ -64,42 +64,42 @@ beforeEach(() => {
   fake.trocasNuvemshop = 0;
 });
 
-describe("o retorno do OAuth vale uma vez", () => {
-  it("Google Ads: o mesmo state na segunda volta é recusado sem trocar código", async () => {
-    const { emitirEstado } = await import("@/lib/plataformas-de-anuncio/google/estado");
+describe("OAuth return is worth once", () => {
+  it("Google Ads: the same state in the second round is rejected without changing code", async () => {
+    const { emitirEstado: issueStateLocal } = await import("@/lib/plataformas-de-anuncio/google/estado");
     const { GET } = await import("@/app/api/v1/plataformas-de-anuncio/google/callback/route");
-    const { assinarVinculo, NOME_DO_VINCULO } = await import("@/lib/agenda/google/vinculo");
+    const { assinarVinculo: signBond, NOME_DO_VINCULO: NAME_DO_BOND } = await import("@/lib/agenda/google/vinculo");
     const nonce = randomUUID().replace(/-/g, "");
-    const state = emitirEstado(
+    const state = issueStateLocal(
       { organizationId: randomUUID(), userId: randomUUID() },
-      { segredo: SEGREDO, agora: new Date(), nonce },
+      { segredo: SECRET, agora: new Date(), nonce },
     );
-    // O mesmo navegador nas duas voltas: o que está sob teste aqui é o uso único.
-    const pedido = () =>
+
+    const order = () =>
       new NextRequest(`http://localhost/api/v1/plataformas-de-anuncio/google/callback?code=c&state=${encodeURIComponent(state)}`, {
-        headers: { cookie: `${NOME_DO_VINCULO}=${assinarVinculo(nonce, SEGREDO)}` },
+        headers: { cookie: `${NAME_DO_BOND}=${signBond(nonce, SECRET)}` },
       });
 
-    const primeira = await GET(pedido());
-    expect(new URL(primeira.headers.get("location")!).searchParams.get("ok")).toBe("1");
+    const first = await GET(order());
+    expect(new URL(first.headers.get("location")!).searchParams.get("ok")).toBe("1");
 
-    const segunda = await GET(pedido());
-    expect(new URL(segunda.headers.get("location")!).searchParams.get("erro")).toBe("estado_invalido");
+    const second = await GET(order());
+    expect(new URL(second.headers.get("location")!).searchParams.get("erro")).toBe("estado_invalido");
     expect(fake.trocasAds, "a segunda volta não pode chegar à troca do código").toBe(1);
   });
 
-  it("Nuvemshop: o mesmo state na segunda volta é recusado sem trocar código", async () => {
+  it("Nuvemshop: the same state in the second round is rejected without changing code", async () => {
     const { issueState } = await import("@/lib/nuvemshop/state");
     const { GET } = await import("@/app/api/v1/integrations/nuvemshop/callback/route");
     const state = issueState(randomUUID(), { userId: randomUUID(), authSessionId: randomUUID() });
-    const pedido = () =>
+    const order = () =>
       new NextRequest(`http://localhost/api/v1/integrations/nuvemshop/callback?code=c&state=${encodeURIComponent(state)}`);
 
-    const primeira = await GET(pedido());
-    expect(primeira.headers.get("location")).not.toContain("error=");
+    const first = await GET(order());
+    expect(first.headers.get("location")).not.toContain("error=");
 
-    const segunda = await GET(pedido());
-    expect(segunda.headers.get("location")).toContain("error=invalid_state");
+    const second = await GET(order());
+    expect(second.headers.get("location")).toContain("error=invalid_state");
     expect(fake.trocasNuvemshop, "a segunda volta não pode chegar à troca do código").toBe(1);
   });
 });

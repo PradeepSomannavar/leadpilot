@@ -41,9 +41,9 @@ vi.mock("@/lib/supabase/server", () => ({
         eq: () => query,
         is: () => query,
         maybeSingle: async () => ({ data: mocks.canal, error: null }),
-        insert: (linha: Record<string, unknown>) => {
-          mocks.inseridas.push(linha);
-          mocks.canal = { id: "canal", wacalls_session_id: String(linha.wacalls_session_id) };
+        insert: (row: Record<string, unknown>) => {
+          mocks.inseridas.push(row);
+          mocks.canal = { id: "canal", wacalls_session_id: String(row.wacalls_session_id) };
           return query;
         },
         update: (patch: Record<string, unknown>) => {
@@ -51,8 +51,8 @@ vi.mock("@/lib/supabase/server", () => ({
           return query;
         },
         single: async () => ({ data: mocks.canal, error: null }),
-        // `await supabase.from(...).update(...).eq(...).eq(...)` — o fim da
-        // cadeia é awaitado direto.
+        // `await supabase.from(...).update(...).eq(...).eq(...)` — the end of the
+
         then: (ok: (r: unknown) => unknown) => ok({ data: null, error: mocks.erroNaEscrita }),
       };
       return query;
@@ -72,33 +72,33 @@ beforeEach(() => {
   mocks.erroNaEscrita = null;
 });
 
-const NOME = `org_${ORG}`;
-function noWacalls(id: string, over: Partial<{ name: string; jid: string; paired: boolean; state: string }> = {}) {
-  return { id, name: NOME, jid: "", state: "qr", paired: false, ...over };
+const NAME = `org_${ORG}`;
+function inWacalls(id: string, over: Partial<{ name: string; jid: string; paired: boolean; state: string }> = {}) {
+  return { id, name: NAME, jid: "", state: "qr", paired: false, ...over };
 }
 afterEach(() => vi.unstubAllGlobals());
 
-function pedido(body: unknown) {
+function order(body: unknown) {
   return new Request("http://crm.invalid/api/v1/voice/sessions/pair", {
     method: "POST",
     body: typeof body === "string" ? body : JSON.stringify(body),
     headers: { "Content-Type": "application/json" },
   });
 }
-async function parear(body: unknown) {
+async function pair(body: unknown) {
   const { POST } = await import("@/app/api/v1/voice/sessions/pair/route");
-  return (POST as (request: Request) => Promise<Response>)(pedido(body));
+  return (POST as (request: Request) => Promise<Response>)(order(body));
 }
-async function corpo(res: Response): Promise<Record<string, unknown>> {
-  return (await res.json()) as Record<string, unknown>;
+async function bodyLocal(response: Response): Promise<Record<string, unknown>> {
+  return (await response.json()) as Record<string, unknown>;
 }
 
-describe("o pareamento cria a sessão uma vez e nunca re-pareia", () => {
-  it("primeiro pareamento: um POST, uma sessão, nenhum /pair", async () => {
-    const res = await parear({});
-    expect(res.status).toBe(200);
-    expect((await corpo(res)).data).toEqual({ channelSessionId: "canal", wacallsSessionId: "sessao-voz" });
-    expect(mocks.createSession).toHaveBeenCalledExactlyOnceWith(NOME);
+describe("pairing creates the session once and never re-pairs", () => {
+  it("first pairing: one POST, one session, none /pair", async () => {
+    const response = await pair({});
+    expect(response.status).toBe(200);
+    expect((await bodyLocal(response)).data).toEqual({ channelSessionId: "canal", wacallsSessionId: "sessao-voz" });
+    expect(mocks.createSession).toHaveBeenCalledExactlyOnceWith(NAME);
     expect(mocks.deleteSession).not.toHaveBeenCalled();
     expect(mocks.inseridas).toHaveLength(1);
     expect(mocks.inseridas[0]).toMatchObject({
@@ -115,18 +115,18 @@ describe("o pareamento cria a sessão uma vez e nunca re-pareia", () => {
     );
   });
 
-  it("sessão anterior que nunca pareou é apagada ANTES de criar a nova — nunca re-pareada", async () => {
+  it("previous session that never paired is deleted BEFORE creating the new one — never re-paired", async () => {
     mocks.canal = { id: "canal", wacalls_session_id: "velha", wacalls_paired_at: null };
-    // Nome legado (8 caracteres): a sessão velha é reconhecida pelo id do banco.
-    mocks.listSessions.mockResolvedValue([noWacalls("velha", { name: "org_11111111" })]);
-    const res = await parear({});
-    expect(res.status).toBe(200);
+
+    mocks.listSessions.mockResolvedValue([inWacalls("velha", { name: "org_11111111" })]);
+    const response = await pair({});
+    expect(response.status).toBe(200);
     expect(mocks.deleteSession).toHaveBeenCalledExactlyOnceWith("velha");
     expect(mocks.createSession).toHaveBeenCalledTimes(1);
-    const ordemApagar = mocks.deleteSession.mock.invocationCallOrder[0]!;
-    const ordemCriar = mocks.createSession.mock.invocationCallOrder[0]!;
-    expect(ordemApagar).toBeLessThan(ordemCriar);
-    // A linha existente é reapontada para a sessão nova, não duplicada.
+    const orderClear = mocks.deleteSession.mock.invocationCallOrder[0]!;
+    const orderCreate = mocks.createSession.mock.invocationCallOrder[0]!;
+    expect(orderClear).toBeLessThan(orderCreate);
+
     expect(mocks.inseridas).toEqual([]);
     expect(mocks.atualizadas).toEqual([{ wacalls_session_id: "sessao-voz", status: "STARTING" }]);
     expect(mocks.audit).toHaveBeenCalledWith(
@@ -134,76 +134,76 @@ describe("o pareamento cria a sessão uma vez e nunca re-pareia", () => {
     );
   });
 
-  it("sessão que o WaCalls já descartou ao subir (404) não impede o pareamento", async () => {
-    // `Manager.Restore` apaga toda sessão sem JID no boot: depois de um restart
-    // o id do banco aponta para o nada, e isso é o caso NORMAL, não erro.
+  it("session that WaCalls already discarded when going up (404) does not prevent pairing", async () => {
+
+
     mocks.canal = { id: "canal", wacalls_session_id: "velha", wacalls_paired_at: null };
-    // Listada e já apagada entre a leitura e o DELETE: o 404 é o desfecho normal.
-    mocks.listSessions.mockResolvedValue([noWacalls("velha")]);
+
+    mocks.listSessions.mockResolvedValue([inWacalls("velha")]);
     mocks.deleteSession.mockRejectedValueOnce(new Error("wacalls_404: no session velha"));
-    const res = await parear({});
-    expect(res.status).toBe(200);
+    const response = await pair({});
+    expect(response.status).toBe(200);
     expect(mocks.createSession).toHaveBeenCalledTimes(1);
     expect(mocks.atualizadas).toEqual([{ wacalls_session_id: "sessao-voz", status: "STARTING" }]);
   });
 
-  it("outro erro ao apagar a anterior interrompe — não cria uma segunda por cima", async () => {
+  it("another error when deleting the previous one stops it — does not create a second one on top", async () => {
     mocks.canal = { id: "canal", wacalls_session_id: "velha", wacalls_paired_at: null };
-    mocks.listSessions.mockResolvedValue([noWacalls("velha")]);
+    mocks.listSessions.mockResolvedValue([inWacalls("velha")]);
     mocks.deleteSession.mockRejectedValueOnce(new Error("wacalls_500: boom"));
-    const res = await parear({});
-    expect(res.status).toBe(502);
+    const response = await pair({});
+    expect(response.status).toBe(502);
     expect(mocks.createSession).not.toHaveBeenCalled();
     expect(mocks.atualizadas).toEqual([]);
   });
 
-  it("número já pareado não é re-pareado por aqui: 409, e nada vai ao upstream", async () => {
+  it("number already paired is not re-paired here: 409, and nothing goes upstream", async () => {
     mocks.canal = {
       id: "canal",
       wacalls_session_id: "viva",
       wacalls_paired_at: "2026-09-15T11:09:20.000Z",
     };
-    const res = await parear({});
-    expect(res.status).toBe(409);
-    expect((await corpo(res)).error).toMatchObject({ code: "voice_already_paired" });
+    const response = await pair({});
+    expect(response.status).toBe(409);
+    expect((await bodyLocal(response)).error).toMatchObject({ code: "voice_already_paired" });
     expect(mocks.createSession).not.toHaveBeenCalled();
     expect(mocks.deleteSession).not.toHaveBeenCalled();
   });
 
-  it("parear continua exigindo que a organização tenha ligado a voz", async () => {
+  it("pairing continues to require the organization to have turned on the voice", async () => {
     mocks.guarda.mockResolvedValue(new Response(null, { status: 422 }));
-    expect((await parear({})).status).toBe(422);
+    expect((await pair({})).status).toBe(422);
     expect(mocks.createSession).not.toHaveBeenCalled();
   });
 
-  it("aba antiga que ainda manda prepare_only cai no fluxo normal", async () => {
-    const res = await parear({ prepare_only: true });
-    expect(res.status).toBe(200);
+  it("old tab that still sends prepare_only falls into the normal flow", async () => {
+    const response = await pair({ prepare_only: true });
+    expect(response.status).toBe(200);
     expect(mocks.createSession).toHaveBeenCalledTimes(1);
-    expect((await corpo(res)).data).toMatchObject({ wacallsSessionId: "sessao-voz" });
+    expect((await bodyLocal(response)).data).toMatchObject({ wacallsSessionId: "sessao-voz" });
     expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "voice.session_pair_started" }));
   });
 
-  it("linha do canal sem sessão no WaCalls é reapontada, não duplicada", async () => {
+  it("channel line without session in WaCalls is repointed, not duplicated", async () => {
     mocks.canal = { id: "canal", wacalls_session_id: null, wacalls_paired_at: null };
-    expect((await parear({})).status).toBe(200);
+    expect((await pair({})).status).toBe(200);
     expect(mocks.deleteSession).not.toHaveBeenCalled();
     expect(mocks.inseridas).toEqual([]);
     expect(mocks.atualizadas).toEqual([{ wacalls_session_id: "sessao-voz", status: "STARTING" }]);
   });
 });
 
-describe("o banco pode estar atrasado — o WaCalls é perguntado antes de apagar", () => {
-  it("banco diz 'não pareada', WaCalls diz 'pareada': nada é apagado, o banco é corrigido, 409", async () => {
+describe("bank may be late — WaCalls is asked before deleting", () => {
+  it("bank says 'unpaired', WaCalls says 'paired': nothing is deleted, bank is corrected, 409", async () => {
     mocks.canal = { id: "canal", wacalls_session_id: "viva", wacalls_paired_at: null };
     mocks.listSessions.mockResolvedValue([
-      noWacalls("viva", { jid: "551148633324:12@s.whatsapp.net", state: "open", paired: true }),
+      inWacalls("viva", { jid: "551148633324:12@s.whatsapp.net", state: "open", paired: true }),
     ]);
 
-    const res = await parear({});
+    const response = await pair({});
 
-    expect(res.status).toBe(409);
-    expect((await corpo(res)).error).toMatchObject({ code: "voice_already_paired" });
+    expect(response.status).toBe(409);
+    expect((await bodyLocal(response)).error).toMatchObject({ code: "voice_already_paired" });
     expect(mocks.deleteSession, "apagou — e deslogou — um aparelho vinculado").not.toHaveBeenCalled();
     expect(mocks.createSession).not.toHaveBeenCalled();
     expect(mocks.atualizadas).toEqual([
@@ -216,101 +216,101 @@ describe("o banco pode estar atrasado — o WaCalls é perguntado antes de apaga
     ]);
   });
 
-  it("sessão pareada com o nome desta organização que o banco não conhece é adotada, não apagada", async () => {
+  it("session paired with the name of this organization that the bank does not know is adopted, not deleted", async () => {
     mocks.canal = null;
-    mocks.listSessions.mockResolvedValue([noWacalls("orfa", { jid: "5511:3@s.whatsapp.net", paired: true })]);
-    const res = await parear({});
-    expect(res.status).toBe(409);
+    mocks.listSessions.mockResolvedValue([inWacalls("orfa", { jid: "5511:3@s.whatsapp.net", paired: true })]);
+    const response = await pair({});
+    expect(response.status).toBe(409);
     expect(mocks.deleteSession).not.toHaveBeenCalled();
     expect(mocks.inseridas).toEqual([
       expect.objectContaining({ organization_id: ORG, provider: "wacalls", wacalls_session_id: "orfa" }),
     ]);
   });
 
-  it("órfã NÃO pareada com o nome desta organização é apagada antes de criar — o relay não repassa QR dela", async () => {
+  it("orphan NOT paired with the name of this organization is deleted before creating — the relay does not forward its QR", async () => {
     mocks.listSessions.mockResolvedValue([
-      noWacalls("orfa"),
-      // Nome de OUTRA organização, mesmo prefixo de 8 caracteres: intocável.
-      noWacalls("alheia", { name: "org_11111111-9999-4999-8999-999999999999" }),
+      inWacalls("orfa"),
+
+      inWacalls("alheia", { name: "org_11111111-9999-4999-8999-999999999999" }),
     ]);
-    expect((await parear({})).status).toBe(200);
+    expect((await pair({})).status).toBe(200);
     expect(mocks.deleteSession).toHaveBeenCalledExactlyOnceWith("orfa");
     expect(mocks.createSession).toHaveBeenCalledTimes(1);
   });
 
-  it("sem conseguir ler o WaCalls, nada é apagado nem criado", async () => {
+  it("without being able to read WaCalls, nothing is deleted or created", async () => {
     mocks.canal = { id: "canal", wacalls_session_id: "velha", wacalls_paired_at: null };
     mocks.listSessions.mockRejectedValue(new Error("wacalls_500: boom"));
-    expect((await parear({})).status).toBe(502);
+    expect((await pair({})).status).toBe(502);
     expect(mocks.deleteSession).not.toHaveBeenCalled();
     expect(mocks.createSession).not.toHaveBeenCalled();
   });
 
-  it("registro no banco que falha desfaz a sessão recém-criada", async () => {
+  it("failed database registration undoes the newly created session", async () => {
     mocks.canal = { id: "canal", wacalls_session_id: null, wacalls_paired_at: null };
     mocks.erroNaEscrita = { message: "conexão caiu" };
-    expect((await parear({})).status).toBe(502);
+    expect((await pair({})).status).toBe(502);
     expect(mocks.createSession).toHaveBeenCalledTimes(1);
     expect(mocks.deleteSession, "sessão ficou órfã no WaCalls, em laço de QR").toHaveBeenCalledExactlyOnceWith(
       "sessao-voz",
     );
   });
 
-  it("corpo malformado é 400 sem criar sessão", async () => {
-    expect((await parear("{")).status).toBe(400);
+  it("malformed body is 400 without creating a session", async () => {
+    expect((await pair("{")).status).toBe(400);
     expect(mocks.createSession).not.toHaveBeenCalled();
   });
 });
 
-it("o QR chega pelo relay autenticado e só para a organização dona", async () => {
+it("the QR arrives via the authenticated relay and only for the owner organization", async () => {
   mocks.canal = { id: "canal", wacalls_session_id: "sessao-voz" };
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (_url: string, init: RequestInit) => {
+    vi.fn(async (url: string, init: RequestInit) => {
       if (new Headers(init.headers).get("Authorization") !== "Bearer credencial-sintetica") {
         return new Response(null, { status: 401 });
       }
-      const linhas = [
+      const rows = [
         { type: "auth-state", sessionId: "outra-organizacao", paired: true },
         { type: "auth-state", sessionId: "sessao-voz", qr: "qr-sintetico" },
       ]
         .map((e) => `data: ${JSON.stringify(e)}\n\n`)
         .join("");
-      return new Response(linhas, { headers: { "Content-Type": "text/event-stream" } });
+      return new Response(rows, { headers: { "Content-Type": "text/event-stream" } });
     }),
   );
   const { GET } = await import("@/app/api/v1/voice/events/route");
-  const resposta = await GET();
-  expect(resposta.status).toBe(200);
-  const texto = await resposta.text();
-  expect(texto).toContain('"type":"qr"');
-  expect(texto).not.toContain('"type":"paired"');
-  expect(texto).not.toContain("credencial-sintetica");
+  const answer = await GET();
+  expect(answer.status).toBe(200);
+  const text = await answer.text();
+  expect(text).toContain('"type":"qr"');
+  expect(text).not.toContain('"type":"paired"');
+  expect(text).not.toContain("credencial-sintetica");
 });
 
-it("fecha a conexão com o serviço quando o navegador sai do pareamento", async () => {
+it("closes the connection to the service when the browser leaves pairing", async () => {
   mocks.canal = { id: "canal", wacalls_session_id: "sessao-voz" };
-  const fechar = vi.fn();
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream({ cancel: fechar }))));
+  const close = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream({ cancel: close }))));
   const { GET } = await import("@/app/api/v1/voice/events/route");
-  const resposta = await GET();
-  const reader = resposta.body!.getReader();
-  await reader.read(); // comentário inicial que libera o onopen
+  const answer = await GET();
+  const reader = answer.body!.getReader();
+  await reader.read();
   await reader.cancel();
-  await vi.waitFor(() => expect(fechar).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
 });
 
-it("sem sessão no banco, o relay reconhece a sessão pelo nome que o broker anuncia — e só ela", async () => {
+it("without a session at the bank, the relay recognizes the session by the name that the broker announces — and only that", async () => {
   mocks.canal = null;
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => {
-      const linhas = [
+      const rows = [
         {
           type: "session-list",
           sessions: [
-            // Mesmo prefixo de 8 caracteres, outra organização: o nome inteiro
-            // é o que separa os dois tenants.
+
+
             { id: "sessao-alheia", name: "org_11111111-9999-4999-8999-999999999999", state: "qr", paired: false },
             { id: "sessao-nova", name: "org_11111111-1111-4111-8111-111111111111", state: "qr", paired: false },
           ],
@@ -320,45 +320,45 @@ it("sem sessão no banco, o relay reconhece a sessão pelo nome que o broker anu
       ]
         .map((e) => `data: ${JSON.stringify(e)}\n\n`)
         .join("");
-      return new Response(linhas, { headers: { "Content-Type": "text/event-stream" } });
+      return new Response(rows, { headers: { "Content-Type": "text/event-stream" } });
     }),
   );
   const { GET } = await import("@/app/api/v1/voice/events/route");
-  const resposta = await GET();
-  expect(resposta.status).toBe(200);
-  const texto = await resposta.text();
-  // Um QR só: o nosso. O da outra organização tem de morrer no filtro.
-  expect(texto.match(/"type":"qr"/g)).toHaveLength(1);
+  const answer = await GET();
+  expect(answer.status).toBe(200);
+  const text = await answer.text();
+
+  expect(text.match(/"type":"qr"/g)).toHaveLength(1);
 });
 
-it("nome igual não basta quando o banco já conhece o id: as duas fontes SOMAM", async () => {
+it("the same name is not enough when the bank already knows the id: the two sources SUM", async () => {
   mocks.canal = { id: "canal", wacalls_session_id: "sessao-do-banco" };
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => {
-      const linhas = [
+      const rows = [
         { type: "session-list", sessions: [{ id: "sessao-nova", name: "org_11111111-1111-4111-8111-111111111111" }] },
         { type: "auth-state", sessionId: "sessao-do-banco", qr: "qr-1", paired: false },
         { type: "auth-state", sessionId: "sessao-nova", qr: "qr-2", paired: false },
       ]
         .map((e) => `data: ${JSON.stringify(e)}\n\n`)
         .join("");
-      return new Response(linhas, { headers: { "Content-Type": "text/event-stream" } });
+      return new Response(rows, { headers: { "Content-Type": "text/event-stream" } });
     }),
   );
   const { GET } = await import("@/app/api/v1/voice/events/route");
-  const texto = await (await GET()).text();
-  expect(texto.match(/"type":"qr"/g)).toHaveLength(2);
+  const text = await (await GET()).text();
+  expect(text.match(/"type":"qr"/g)).toHaveLength(2);
 });
 
-it("QR vencido encerra a espera — mas só o da sessão cujo QR está na tela", async () => {
+it("Expired QR ends the wait — but only for the session whose QR is on the screen", async () => {
   mocks.canal = { id: "canal", wacalls_session_id: "sessao-velha" };
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => {
-      const linhas = [
-        // A sessão velha sendo apagada pelo re-pareamento emite logged_out ANTES
-        // do QR novo: encerrar aqui esconderia o QR que vem logo atrás.
+      const rows = [
+
+
         { type: "auth-state", sessionId: "sessao-velha", state: "logged_out", paired: false },
         { type: "session-list", sessions: [{ id: "sessao-nova", name: "org_11111111-1111-4111-8111-111111111111" }] },
         { type: "auth-state", sessionId: "sessao-nova", state: "qr", qr: "qr-novo", paired: false },
@@ -367,11 +367,11 @@ it("QR vencido encerra a espera — mas só o da sessão cujo QR está na tela",
       ]
         .map((e) => `data: ${JSON.stringify(e)}\n\n`)
         .join("");
-      return new Response(linhas, { headers: { "Content-Type": "text/event-stream" } });
+      return new Response(rows, { headers: { "Content-Type": "text/event-stream" } });
     }),
   );
   const { GET } = await import("@/app/api/v1/voice/events/route");
-  const texto = await (await GET()).text();
-  const tipos = [...texto.matchAll(/"type":"(\w+)"/g)].map((m) => m[1]);
-  expect(tipos).toEqual(["qr", "expired"]);
+  const text = await (await GET()).text();
+  const types = [...text.matchAll(/"type":"(\w+)"/g)].map((m) => m[1]);
+  expect(types).toEqual(["qr", "expired"]);
 });

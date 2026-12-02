@@ -101,26 +101,26 @@ const ESCRITORES: Record<string, { agenda: "agora" | "futuro" | "nenhum"; nota: 
   },
 };
 
-function modulosQueMencionam(): string[] {
+function modulesThatMencionam(): string[] {
   return readdirSync(DIR)
     .filter((f) => f.endsWith(".ts") && !f.includes(".test."))
     .filter((f) => readFileSync(join(DIR, f), "utf8").includes("next_eval_at"))
     .sort();
 }
 
-describe("agendamento de follow-up — todo escritor de next_eval_at está declarado", () => {
-  it("nenhum módulo escreve next_eval_at sem se declarar (módulo novo derruba este teste)", () => {
-    const naoDeclarados = modulosQueMencionam().filter((f) => !(f in ESCRITORES));
+describe("follow-up schedule — every next_eval_at writer is declared", () => {
+  it("no module writes next_eval_at without declaring itself (new module defeats this test)", () => {
+    const notDeclared = modulesThatMencionam().filter((f) => !(f in ESCRITORES));
     expect(
-      naoDeclarados,
+      notDeclared,
       "Módulo novo mexendo em next_eval_at. Declare-o em ESCRITORES dizendo se agenda para AGORA " +
         "(e então use o relógio do BANCO — default now() no insert ou fn_agora() no update, migration 0147) " +
         "ou para o FUTURO (e então o relógio do processo serve). Ver o cabeçalho deste arquivo.",
     ).toEqual([]);
   });
 
-  it("a declaração não envelhece: módulo que saiu da pasta não fica listado", () => {
-    const presentes = new Set(modulosQueMencionam());
+  it("the declaration does not age: module that left the folder is not listed", () => {
+    const presentes = new Set(modulesThatMencionam());
     const fantasmas = Object.keys(ESCRITORES).filter((f) => !presentes.has(f));
     expect(
       fantasmas,
@@ -129,11 +129,11 @@ describe("agendamento de follow-up — todo escritor de next_eval_at está decla
     ).toEqual([]);
   });
 
-  it("a dívida conhecida está NOMEADA, não escondida — quem agenda 'agora' e ainda não usa o banco", () => {
-    const pendentes = Object.entries(ESCRITORES)
+  it("the known debt is NAMED, not hidden - those who schedule it 'now' and still don't use the bank", () => {
+    const pending = Object.entries(ESCRITORES)
       .filter(([, v]) => v.agenda === "agora" && v.nota.includes("PENDENTE"))
       .map(([f]) => f)
       .sort();
-    expect(pendentes).toEqual(["node-handlers.ts", "turn-bridge.ts"]);
+    expect(pending).toEqual(["node-handlers.ts", "turn-bridge.ts"]);
   });
 });

@@ -1,82 +1,82 @@
-# Handoff — "agente pausado continua assumindo conversa"
+# Handoff — "paused agent continues to take over conversation"
 
-> Doc VIVO. Mantido até a tarefa terminar. Toda sessão que retomar isto lê daqui primeiro.
+> Doc LIVE. Kept until the task is finished. Every session that resumes this reads from here first.
 
-## Relato do dono (2026-08-28)
+## Owner's report (2026-08-28)
 
-Na VPS (`ssh hg-vps`, `deskcommcrm-app-1` @ `1.9.1`):
+On VPS (`ssh hg-vps`, `deskcommcrm-app-1` @ `1.9.1`):
 
-- O agente **publicado** é o **Suporte Deskcomm**.
-- Quem **pega as conversas para atender** é o **Atendente Clínica Vitalis**, que está **PAUSADO**.
-- Antes, quem estava ativo era o Vitalis. Hipótese do dono: ele "impregnou" — o agente que
-  um dia esteve publicado continua assumindo mesmo depois de desativado.
-- Suspeita de que o defeito seja **geral**, alcançando o roteador de intenção e a
-  **prioridade** entre agentes.
+- The **published** agent is **Support Deskcomm**.
+- Who **picks up the conversations to answer** is the **Vitalis Clinical Attendant**, who is **PAUSED**.
+- Before, it was Vitalis who was active. Owner's hypothesis: he "impregnated" — the agent who
+  One day it was published, it continues to take over even after it has been deactivated.
+- Suspicion that the defect is **general**, reaching the intent router and the
+  **priority** between agents.
 
-**Resultado esperado:** agente publicado assume a conversa; agente pausado NÃO assume;
-o que a UI diz é o que acontece na execução.
+**Expected result:** published agent takes over the conversation; paused agent DOES NOT take over;
+what the UI says is what happens at execution.
 
-## Estado
+## Status
 
-| Etapa | Status |
+| Step | Status |
 |---|---|
-| Mapear caminhos de seleção de agente | feito |
-| Medir estado real do banco da VPS | feito |
-| Causa raiz identificada | **SIM — não é o seletor** |
-| Teste que reprova o defeito | feito (vermelho observado) |
-| Correção | feita — 6 sítios |
-| Prova em tela (Playwright) | feita p/ o agente pausado; spec do domingo escrita |
+| Map agent selection paths | done |
+| Measure real status of the VPS bank | done |
+| Root cause identified | **YES — not the selector** |
+| Test that fails the defect | done (red observed) |
+| Correction | done — 6 sites |
+| Screen test (Playwright) | made for the paused agent; Sunday spec written |
 
-## O que já se sabe do código (SHA 481c24c4, working tree limpo)
+## What is already known about the code (SHA 481c24c4, clean working tree)
 
 - `lib/agent-engine/agent/agent-config.ts`
   - `loadPublishedAgentConfig(db, org, channelSessionId)` — join `ai_agents` ⋈
-    `ai_agent_versions ON v.id = a.published_version_id`, com
+    `ai_agent_versions ON v.id = a.published_version_id`, with
     `archived_at is null`, `v.status='published'`, `v.channel_session_id = $2`,
     `order by a.priority desc, a.created_at asc limit 1`.
-  - `loadPublishedAgentConfigById(db, org, agentId)` — mesma coisa **sem** o filtro de
-    `channel_session_id` (usada pelos membros do Intent Router).
-- `app/api/v1/ai/agents/[id]/pause/route.ts` — pausar limpa `published_version_id` e
-  marca a versão como `superseded`. Ou seja, no papel, pausar deveria bastar.
-- Memória `project_inbox_quem_manda`: existe atribuição de conversa
-  (`assignee_kind='ai_agent'`) e o motor já teve o defeito de não lê-la.
+  - `loadPublishedAgentConfigById(db, org, agentId)` — same thing **without** the filter
+    `channel_session_id` (used by Intent Router members).
+- `app/api/v1/ai/agents/[id]/pause/route.ts` — pause clears `published_version_id` and
+  marks the version as `superseded`. In other words, on paper, pausing should be enough.
+- Memory `project_inbox_quem_manda`: conversation assignment exists
+  (`assignee_kind='ai_agent'`) and the engine already had the defect of not reading it.
 
-## Hipóteses abertas
+## Open hypotheses
 
-1. **Atribuição grudada** — a conversa foi atribuída ao Vitalis quando ele era publicado;
-   algum caminho do motor honra `conversations.assignee_id` sem reconferir se aquele
-   agente ainda está publicado.
-2. **Outro seletor** — o dispatcher do CRM (`lib/ai/dispatcher/`) ou o worker
-   (`workers/ai-response-worker.ts`) selecionam por critério diferente do loader acima.
-3. **Router com membro morto** — `ai_router_members` aponta para agente despublicado e
-   `loadPublishedAgentConfigById` (ou o fallback do router) não reprova.
-4. **Job antigo na fila** — o turno carrega `agent_id`/`version_id` congelado no payload
-   do job em vez de resolver no início do turno.
+1. **Attribution stuck** — the conversation was attributed to Vitalis when it was published;
+   some engine path honors `conversations.assignee_id` without rechecking whether that
+   agent is still published.
+2. **Another selector** — the CRM dispatcher (`lib/ai/dispatcher/`) or the worker
+   (`workers/ai-response-worker.ts`) select by different criteria than the loader above.
+3. **Router with dead member** — `ai_router_members` points to unpublished agent and
+   `loadPublishedAgentConfigById` (or the router fallback) does not fail.
+4. **Old job in queue** — shift loads `agent_id`/`version_id` frozen in payload
+   of the job instead of resolving at the beginning of the shift.
 
-## Impedimentos registrados
+## Recorded impediments
 
-(nada ainda)
+(nothing yet)
 
 
 ---
 
-## MEDIÇÃO NA VPS (2026-08-28, banco `aws-1-us-west-2.pooler.supabase.com`)
+## MEASUREMENT ON VPS (2026-08-28, bank `aws-1-us-west-2.pooler.supabase.com`)
 
-Org medida: `988371bf-b118-4090-b4f3-dc07ae9366c9` (Deskcomm Administracao Ltda).
-Sessão de canal VIVA: `66491066-1b9f-4e8e-ad9e-91052db0e66b` ("Lia", `WORKING`).
+Measured org: `988371bf-b118-4090-b4f3-dc07ae9366c9` (Deskcomm Administracao Ltda).
+VIVA channel session: `66491066-1b9f-4e8e-ad9e-91052db0e66b` ("Lia", `WORKING`).
 
-### 1. O seletor de agente está CERTO. Medido, não inferido.
+### 1. The agent selector is RIGHT. Measured, not inferred.
 
-`ai_agents` na org:
+`ai_agents` in org:
 
-| agente | priority | `published_version_id` | arquivado |
+| agent | priority | `published_version_id` | archived |
 |---|---|---|---|
-| Suporte DeskcommCRM (`13858061`) | 1000 | **preenchido** (`99ad9c50`, v5) | não |
-| Vitoria - Atendente Clinica Vitalis (`726a3eb6`) | 999 | **NULL** | não |
+| Support DeskcommCRM (`13858061`) | 1000 | **filled** (`99ad9c50`, v5) | no |
+| Vitoria - Vitalis Clinic Attendant (`726a3eb6`) | 999 | **NULL** | no |
 
-O pause fez o que promete: `published_version_id = null` + versão `superseded`.
+The pause did what it promises: `published_version_id = null` + version `superseded`.
 
-Log do worker no turno de hoje (job `bce692bd-1261-450f-a09a-bba834651d6b`):
+Worker log for today's shift (job `bce692bd-1261-450f-a09a-bba834651d6b`):
 
 ```
 "config do agente publicada em uso" agent_id=13858061-... agent_version_id=99ad9c50-...
@@ -85,19 +85,19 @@ Log do worker no turno de hoje (job `bce692bd-1261-450f-a09a-bba834651d6b`):
                          inputTokens=22270
 ```
 
-**O agente escolhido foi o publicado.** `loadPublishedAgentConfig` e
+**The agent chosen was the one published.** `loadPublishedAgentConfig` and
 `loadPublishedAgentConfigById` ambos filtram `published_version_id` + `v.status='published'`
-+ `archived_at is null` — um agente pausado não é carregável por nenhum dos dois.
++ `archived_at is null` — a paused agent is not loadable by either.
 
-### 2. O sintoma é REAL, e a causa é outra: as camadas por-ORG do prompt
+### 2. The symptom is REAL, and the cause is something else: the per-ORG layers of the prompt
 
-Mesma conversa, mesmo turno, resposta que saiu no WhatsApp às 18:32:52:
+Same conversation, same shift, response that appeared on WhatsApp at 18:32:52:
 
-> "Oi, Rafael! **Sou a assistente virtual da Vitalis.** Como posso te ajudar hoje?"
+> "Hi, Rafael! **I'm Vitalis' virtual assistant.** How can I help you today?"
 
-Numa conversa **nova** (primeira inbound "i" às 18:32:05) — logo, não é histórico.
+In a **new** conversation (first inbound "i" at 18:32:05) — therefore, it is not historical.
 
-`lib/agent-engine/agent/inbound-turn.ts:1317-1340` monta o system prompt de TRÊS camadas:
+`lib/agent-engine/agent/inbound-turn.ts:1317-1340` assembles the THREE-layer system prompt:
 
 ```ts
 const playbook = await loadPlaybook(pool, tenantId,
@@ -108,73 +108,73 @@ const systemWithMemory = composeSystemPrompt({
   playbookPrompt: playbook.prompt, orgMemoryBlock: renderOrgMemory(orgMemory), skillIndex });
 ```
 
-Trocar o agente publicado troca **uma** das três. As outras duas seguem intactas — e na
-VPS as duas são da Clínica Vitalis:
+Changing the published agent changes **one** of the three. The other two remain intact — and in
+VPS, both are from Clínica Vitalis:
 
-- `org_memory_pointers.version_id = 50c3ce89` → conteúdo em vigor abre com
-  *"A Vitalis é uma clínica odontológica especializada em Divinópolis/MG"* e
-  *"Quem escreve é chamado de PACIENTE, nunca de cliente ou lead"*.
-  O bloco é renderizado com o rótulo **"valem para TODO atendimento"**
+- `org_memory_pointers.version_id = 50c3ce89` → current content opens with
+*"Vitalis is a specialized dental clinic in Divinópolis/MG"* and
+*"Whoever writes is called a PATIENT, never a customer or lead"*.
+The block is rendered with the label **"valid for ALL services"**
   (`org-memory.ts:43`).
-- `skill_versions.body` (`e4660130`) → *"Currículo: e-mail contato@clinicavitalis.com.br,
-  aos cuidados da Aline"*, *"Este contato NÃO entra no funil comercial"*.
+- `skill_versions.body` (`e4660130`) → *"Resume: email contato@clinicavitalis.com.br,
+in care of Aline"*, *"This contact does NOT enter the commercial pipeline"*.
 
-Varredura do banco por `ilike '%vitalis%'` achou resíduo em 25 pares tabela/coluna,
+Database scan by `ilike '%vitalis%'` found residue in 25 table/column pairs,
 entre eles `skill_versions.body`, `org_memory_versions.content`, `crm_pipelines.name`,
 `lead_checkpoints.rolling_summary` (13 linhas).
 
-**É a "impregnação" que o dono descreveu — só que o portador não é o seletor de agente,
-são as camadas de contexto que o seletor nem toca.**
+**It's the "impregnation" that the owner described — only the bearer is not the agent selector,
+These are the layers of context that the selector doesn't even touch.**
 
-### 3. Dois defeitos adjacentes, medidos no mesmo banco
+### 3. Two adjacent defects, measured on the same bench
 
-- **`conversations.active_ai_agent_id` aponta para agente despublicado — e isso é
+- **`conversations.active_ai_agent_id` points to unpublished agent — and that is
   INERTE.** 3 conversas seguem com `active_ai_agent_id = 726a3eb6` (Vitalis,
-  despublicado em 26/08 17:56), e nada limpa o ponteiro no pause.
+unpublished on 08/26 17:56), and nothing clears the pause pointer.
 
-  **Não é defeito, e a primeira versão deste documento errou ao chamá-lo assim.**
-  O sticky só vira desfecho passando por `loadMatchedOrFallback`
-  (`resolve-turn-agent.ts:155-171`), que chama `loadPublishedAgentConfigById` —
-  cujo inner join com a versão publicada não casa para agente pausado. O resultado
-  é `log.warn` + queda para o fallback, coberto por
-  `resolve-turn-agent.test.ts:241-256`. E o ponteiro **se auto-cura**: a escrita de
-  `inbound-turn.ts:1262-1268` grava o agente que RESOLVEU o turno, não o sticky
-  lido. O agente pausado é *consultado*, nunca *executado*.
+**It is not a defect, and the first version of this document was wrong to call it that.**
+The sticky only becomes an outcome passing through `loadMatchedOrFallback`
+(`resolve-turn-agent.ts:155-171`), which calls `loadPublishedAgentConfigById` —
+whose inner join with the published version does not match a paused agent. The result
+is `log.warn` + drop to fallback, covered by
+`resolve-turn-agent.test.ts:241-256`. And the pointer **self-heals**: the writing of
+`inbound-turn.ts:1262-1268` records the agent who RESOLVED the shift, not sticky
+read. The paused agent is *queried*, never *executed*.
 
-  Fica registrado porque a tela pode vir a exibir esse campo, e aí o valor obsoleto
-  vira mentira visível. Hoje nenhuma tela o lê.
-- **Router ATIVO com ZERO membros e sem fallback na sessão viva.**
+It is registered because the screen may display this field, and then the obsolete value
+becomes a visible lie. Today no screen reads it.
+- **ACTIVE router with ZERO members and no fallback on live session.**
   `ai_routers 60bebc5a` ("Roteador - CLinica X"), `is_active=t`, 0 membros,
-  `fallback_agent_id` NULL. Toda decisão sai `no_match` (15/15 em
-  `ai_router_decisions`). Hoje é inócuo — a regra 5 de `resolve-turn-agent.ts` faz
-  cair no agente publicado da sessão — mas gasta **uma chamada de classificador por
-  turno** (`purpose=intent_router`, medido no log) para não classificar nada.
+`fallback_agent_id` NULL. Every decision comes out `no_match` (15/15 in
+`ai_router_decisions`). Today is harmless — rule 5 of `resolve-turn-agent.ts` does
+falls into the session's published agent — but spends **one classifier call per
+shift** (`purpose=intent_router`, measured in the log) to classify nothing.
 
 ---
 
-## A CAUSA RAIZ (medida no código, SHA 481c24c4)
+## THE ROOT CAUSE (measured in code, SHA 481c24c4)
 
-O dono estava certo sobre o efeito e a intuição ("impregnou"). O portador não é o
-resolvedor do turno — é **`ai_agents.is_active`, uma coluna que a pausa não desliga e
-que dois workers ainda usam como critério de "quem atende"**.
+The owner was right about the effect and the intuition ("it impregnated"). The bearer is not the
+turn resolver — is **`ai_agents.is_active`, a column that the pause does not turn off and
+that two workers still use as a criterion for "who answers"**.
 
-### A cadeia, sítio por sítio
+### The chain, site by site
 
-1. **Pausar um `mcp_agent` não desliga `is_active`.**
+1. **Pausing a `mcp_agent` does not turn off `is_active`.**
    `app/app/ai/agents/_actions.ts:77`
    ```ts
    // Legacy rag_bot: também flip is_active para refletir no badge.
    if (existing.kind !== "mcp_agent") updates.is_active = false;
    ```
-   E a rota REST `app/api/v1/ai/agents/[id]/pause/route.ts` **nunca** escreve
-   `is_active`, para nenhum `kind`.
+And the REST route `app/api/v1/ai/agents/[id]/pause/route.ts` **never** writes
+   `is_active`, for none `kind`.
 
-2. **O badge ignora `is_active` para `mcp_agent` — e está certo.**
-   `AgentStatusBadge.tsx:27` devolve `published` por `published_version_id`. A tela
-   diz a verdade sobre o engine. O problema é que `is_active` continua ligado embaixo,
-   sem nada na tela apontando para ele.
+2. **The badge ignores `is_active` for `mcp_agent` — and that's fine.**
+   `AgentStatusBadge.tsx:27` returns `published` for `published_version_id`. The screen
+   tell the truth about the engine. The problem is that `is_active` is still connected at the bottom,
+   with nothing on the screen pointing at it.
 
-3. **O worker legado escolhe agente por `is_active`.**
+3. **Legacy worker chooses agent by `is_active`.**
    `workers/ai-response-worker.ts:642-654`
    ```ts
    .from("ai_agents").select("id, ..., is_active, is_default")
@@ -183,183 +183,183 @@ que dois workers ainda usam como critério de "quem atende"**.
      .order("is_default", { ascending: false })
      .order("created_at", { ascending: true }).limit(1)
    ```
-   Sem `archived_at`, sem `published_version_id`, sem `kind`. O mesmo padrão em
+No `archived_at`, no `published_version_id`, no `kind`. The same pattern in
    `workers/ai-sentiment-worker.ts:120-128`.
 
-4. **A trava que segura o worker legado é ORG-WIDE.**
-   `workers/ai-response-worker.ts:677`: ele só desiste (`skip("engine_owns_reply")`) se
-   existir **algum** agente com `published_version_id` na organização inteira.
+4. **The lock that holds the legacy worker is ORG-WIDE.**
+   `workers/ai-response-worker.ts:677`: he only gives up (`skip("engine_owns_reply")`) if
+   there are **any** agents with `published_version_id` in the entire organization.
 
-### O que isso produz
+### What does this produce
 
-> **Pausar o único agente publicado da organização faz um agente que a tela chama de
-> "Rascunho" voltar a responder no WhatsApp** — pelo caminho legado, com o
-> `system_prompt` da tabela `ai_agents` (o do cadastro, não o da versão), sem as
-> ferramentas, sem os funis e sem os guardrails da versão publicada.
+> **Pausing the organization's only published agent makes an agent that the screen calls
+> "Draft" reply again at WhatsApp** — via the legacy path, with the
+> `system_prompt` from table `ai_agents` (the one of the registration, not the version), without the
+> tools, without the funnels and without the guardrails of the published version.
 
-Na VPS isso está armado agora: a org tem `is_active=true` em **dois** agentes —
-`13858061` (Suporte DeskcommCRM, publicado) e `fceb2e33` ("Atendente IA", `rag_bot`,
-`is_default=true`, **não publicado, tela diz "Rascunho"**). Pausar o Suporte
-DeskcommCRM entrega o atendimento ao "Atendente IA".
+At VPS this is now armed: the org has `is_active=true` in **two** agents —
+`13858061` (Support DeskcommCRM, published) and `fceb2e33` ("IA Attendant", `rag_bot`,
+`is_default=true`, **unpublished, screen says "Draft"**). Pause Support
+DeskcommCRM delivers the service to the "IA Attendant".
 
-Prova de que o worker legado está vivo em produção — log de hoje:
+Proof that the legacy worker is alive in production — today's log:
 ```
 [ai-response-worker] skip reason=engine_owns_reply conversation_id=ed439beb-...
 ```
-Ele roda em todo inbound. A única coisa que o segura é a existência de um publicado.
+It runs throughout inbound. The only thing holding it back is the existence of a published one.
 
-### E a tela também mente sobre isso
+### And the screen lies about that too
 
-`app/api/v1/ai/automatico-ativo/route.ts:42` responde "automático ativo" contando
-`is_active=true` — a régua que **nenhum** dos dois motores usa. Depois de pausar o
-publicado, ela continua dizendo que a IA está atendendo.
+`app/api/v1/ai/automatico-ativo/route.ts:42` responds "automatic active" counting
+`is_active=true` — the ruler that **neither** of the two engines use. After pausing the
+published, she goes on to say that AI is delivering.
 
-### O sintoma que o dono viu (persona da Vitalis) tem causa PRÓPRIA
+### The symptom that the owner saw (Vitalis persona) has its own cause
 
-Ver a seção de medição acima: memória da org + skills são **por organização**, o
-prompt do agente é **por agente**, e trocar o publicado troca só a terceira camada.
-Os dois defeitos são independentes e os dois precisam de conserto.
+See measurement section above: org memory + skills are **per org**, the
+agent prompt is **per agent**, and changing the published only changes the third layer.
+The two defects are independent and both need repair.
 
 
 ---
 
-## O QUE FOI CORRIGIDO (branch `fix/agente-pausado-nao-atende`)
+## WHAT HAS BEEN FIXED (branch `fix/agente-pausado-nao-atende`)
 
-### A régua única: `lib/ai/agents/no-ar.ts` (arquivo novo)
+### The single ruler: `lib/ai/agents/no-ar.ts` (new file)
 
-`estadoDoAgente()` devolve `arquivado | no_ar | no_ar_legado | parado`, e dois
-predicados saem dela: `agenteAtende()` (responde por ALGUM motor) e
-`elegivelParaWorkerLegado()` (o worker antigo pode responder por ele).
+`estadoDoAgente()` returns `arquivado | no_ar | no_ar_legado | parado`, and two
+predicates come out of it: `agenteAtende()` (responds to SOME engine) and
+`elegivelParaWorkerLegado()` (the old worker can respond for it).
 
-Falha FECHADA na ação: exige `kind === "rag_bot"` explícito para o ramo legado, de
-modo que um `.select()` que esqueça a coluna não faça o worker responder por um
-agente sobre o qual não se sabe nada.
+Action CLOSED failure: requires explicit `kind === "rag_bot"` for the legacy branch, so
+so that a `.select()` that forgets the column does not make the worker respond for a
+agent about whom nothing is known.
 
-### Os seis sítios
+### The six sites
 
-| arquivo | era | virou |
+| file | was | turned |
 |---|---|---|
-| `workers/ai-response-worker.ts` | `.eq("is_active", true).limit(1)` | lista + `.find(elegivelParaWorkerLegado)` |
-| `workers/ai-sentiment-worker.ts` | idem | lista + `.find(agenteAtende)` |
-| `app/api/v1/ai/automatico-ativo/route.ts` | `count` por `is_active` | `.some(agenteAtende)` |
+| `workers/ai-response-worker.ts` | `.eq("is_active", true).limit(1)` | list + `.find(elegivelParaWorkerLegado)` |
+| `workers/ai-sentiment-worker.ts` | ditto | list + `.find(agenteAtende)` |
+| `app/api/v1/ai/automatico-ativo/route.ts` | `count` by `is_active` | `.some(agenteAtende)` |
 | `app/api/v1/ai/agents/assignable/route.ts` | `.eq("is_active", true)` | `.filter(agenteAtende)` |
-| `app/app/.../AgentStatusBadge.tsx` | régua própria duplicada | delega a `estadoDoAgente` |
-| `lib/agent-engine/edge/crm/drain.ts` | portão contava LINHA de membro | conta membro/fallback **publicado** |
+| `app/app/.../AgentStatusBadge.tsx` | own duplicate ruler | delegates to `estadoDoAgente` |
+| `lib/agent-engine/edge/crm/drain.ts` | gate counted member LINE | member account/fallback **published** |
 
-O `.limit(1)` saiu do worker de propósito: cortar antes de filtrar faria um
-`mcp_agent` pausado — que é `is_default` na instalação que o onboarding cria —
-esconder o `rag_bot` legítimo logo abaixo dele.
+`.limit(1)` left the worker on purpose: cutting before filtering would cause a
+`mcp_agent` paused — which is `is_default` in the installation that onboarding creates —
+hide the legitimate `rag_bot` just below it.
 
-### Testes
+### Tests
 
-- `tests/unit/agente-pausado-nao-atende.test.ts` (novo, 4 casos) — mede o EFEITO:
-  a requisição sai para `api.anthropic.com` ou não. Vermelho observado antes do
-  conserto: *"o worker chamou o provider por um agente PAUSADO (destinos:
+- `tests/unit/agente-pausado-nao-atende.test.ts` (new, 4 cases) — measures EFFECT:
+  the request goes out to `api.anthropic.com` or not. Red observed before
+  conserto: *"the worker called the provider through a PAUSED agent (destinations:
   api.anthropic.com)"*.
-- `tests/invariants/portao-de-capacidade-mede-quem-executa.test.ts` (novo, 7 casos,
-  Postgres real) — o portão do drain nas duas direções.
-- `AgentStatusBadge.test.ts` — reescrito; duas justificativas que ele carregava
-  foram medidas como FALSAS e estão corrigidas no próprio arquivo.
+- `tests/invariants/portao-de-capacidade-mede-quem-executa.test.ts` (new, 7 cases,
+  Postgres real) — the drain gate in both directions.
+- `AgentStatusBadge.test.ts` — rewritten; two justifications he carried
+  were measured as FALSE and are corrected in the file itself.
 
-### Sabotagem (prova de que a guarda vigia)
+### Sabotage (proof that the guard is watching)
 
-| sabotagem | previsão | medido |
+| sabotage | forecast | measured |
 |---|---|---|
-| tirar `.find(elegivelParaWorkerLegado)` | 1 falha (só o PAUSADO) | 1 falha ✓ |
-| tirar `.is("archived_at", null)` | 0 falhas (régua JS cobre) | 0 falhas ✓ |
+| remove `.find(elegivelParaWorkerLegado)` | 1 failure (PAUSED only) | 1 failure ✓ |
+| remove `.is("archived_at", null)` | 0 failures (JS ruler covers) | 0 failures ✓ |
 
-A segunda revela que o filtro SQL de `archived_at` é **redundante** — está escrito
-no código, para que ninguém o confunda com a guarda.
+The second reveals that `archived_at`'s SQL filter is **redundant** — it says
+in the code, so that no one confuses it with the guard.
 
-## Impedimentos encontrados
+## Impediments found
 
-1. **Suíte quebrou em 19 casos após o conserto** — 4 dublês de teste devolviam
-   `maybeSingle()` para `ai_agents` e a consulta virou lista. Resolvido ajustando
-   os dublês (incluindo `kind: "rag_bot"`, que eles não declaravam e o banco tem
-   como `NOT NULL DEFAULT`). Não houve enfraquecimento: as asserções são as mesmas.
-2. **`lib/ai/dispatcher/rate-limit.test.ts` falha em 5 casos localmente** — vermelho
-   conhecido e alheio (Redis do `.env.local` fora do ar), documentado no `CLAUDE.md`.
-3. **Crase dentro de template literal** — comentário SQL com `` `x` `` fechava a
-   template string do TS. Comentários dentro de SQL embutido vão sem crase.
-4. **Processo de teste órfão** — um `nohup ... &` dentro de comando já em background
-   devolveu "exit 0" do shell enquanto o vitest seguia vivo, e dois runs
-   concorreram com o build. Rodar a suíte pelo background do harness, sem `&`.
+1. **Suite broke in 19 cases after repair** — 4 test stuntmen returned
+   `maybeSingle()` to `ai_agents` and the query became a list. Solved by adjusting
+   the doubles (including `kind: "rag_bot"`, which they did not declare and the bank has
+   like `NOT NULL DEFAULT`). There was no weakening: the assertions are the same.
+2. **`lib/ai/dispatcher/rate-limit.test.ts` fails in 5 cases locally** — red
+   known and unknown (Redis from `.env.local` off the air), documented on `CLAUDE.md`.
+3. **Backtick inside literal template** — SQL comment with `` `x` `` closed the
+   TS template string. Comments within embedded SQL go without backticks.
+4. **Orphaned test process** — a `nohup ... &` within a command already in the background
+   returned "exit 0" from the shell while vitest was still alive, and two runs
+   competed with the build. Run the suite through the harness background, without `&`.
 
 
 ---
 
-## O QUE FOI INVESTIGADO E **NÃO** É DEFEITO
+## WHAT HAS BEEN INVESTIGATED AND IS **NOT** DEFECTIVE
 
-Seis hipóteses plausíveis caíram sob verificação. Ficam escritas para que a próxima
-sessão não gaste tempo nelas de novo:
+Six plausible hypotheses fell under verification. They are written so that the next
+session don't spend time on them again:
 
-1. **O resolvedor do turno seleciona agente pausado** — não. `loadPublishedAgentConfig`
-   e `loadPublishedAgentConfigById` fazem inner join em `published_version_id` e
-   exigem `v.status='published'` + `archived_at is null`. Um agente pausado não é
-   carregável por nenhum dos dois. Confirmado no log de produção
+1. **Shift resolver selects paused agent** — no. `loadPublishedAgentConfig`
+   and `loadPublishedAgentConfigById` inner join `published_version_id` and
+   require `v.status='published'` + `archived_at is null`. A paused agent is not
+   chargeable by neither. Confirmed in production log
    (`origem_da_escolha: "agente_publicado"`).
-2. **O sticky da conversa prende a conversa no agente pausado** — não, ver acima.
-3. **O job congela `agent_id` no payload** — não. O payload de `inbound_turn` leva só
-   ponteiros de CRM (`drain.ts:274-280`); o agente é resolvido no início de cada turno.
-4. **`lib/ai/dispatcher/index.ts` seleciona sem conferir publicação** — o código é esse
-   mesmo, mas o caminho está **morto**: `dispatchAgents` não tem um único chamador de
-   produção, e `app/api/v1/cron/agent-dispatcher/route.ts` nem importa o módulo
-   (devolve `{ skipped: true, deprecated: true }`). Idem `lib/ai/runtime/agent.ts:274`.
-5. **`duplicate.ts` grava `is_active: true` na cópia** — grava, mas a cópia nunca é a
-   escolhida (`order by is_default desc, created_at asc`), e ela é `mcp_agent`, que a
-   régua nova recusa para o caminho legado.
-6. **`archiveAgentAction` contraria seu próprio comentário** — não contraria: o
-   comentário declara o escopo ("para o LEGADO") e a implementação o segue.
+2. **The conversation sticky holds the conversation on the paused agent** — no, see above.
+3. **Job freezes `agent_id` on payload** — no. The `inbound_turn` payload only takes
+   CRM pointers (`drain.ts:274-280`); the agent is resolved at the start of each turn.
+4. **`lib/ai/dispatcher/index.ts` selects without checking publication** — this is the code
+   same, but the path is **dead**: `dispatchAgents` doesn't have a single caller
+   production, and `app/api/v1/cron/agent-dispatcher/route.ts` doesn't even matter the module
+   (returns `{ skipped: true, deprecated: true }`). Ditto `lib/ai/runtime/agent.ts:274`.
+5. **`duplicate.ts` writes `is_active: true` to the copy** — writes, but the copy is never the
+   chosen (`order by is_default desc, created_at asc`), and she is `mcp_agent`, which
+   new rule refusal for legacy path.
+6. **`archiveAgentAction` contradicts his own comment** — does not contradict: the
+   comment declares the scope ("for LEGACY") and the implementation follows it.
 
-## O QUE **NÃO** ESTÁ CONSERTADO (e é do dono decidir)
+## WHAT IS **NOT** FIXED (and it's up to the owner to decide)
 
-**A persona da Clínica Vitalis na resposta do Suporte Deskcomm não é bug de código.**
-A memória da organização (`/app/ai/memory`) e as skills (`/app/ai/skills`) são
-deliberadamente **por organização** — a própria tela diz "Regras e aprendizados que
-TODOS os agentes de IA desta organização seguem em qualquer conversa". A org
-`988371bf` foi reaproveitada de uma demo de clínica odontológica, e esses dois
-acervos continuam falando pela Vitalis, com 9.730 caracteres ativos.
+**The Vitalis Clinic persona in the Support response Deskcomm is not a code bug.**
+Organization memory (`/app/ai/memory`) and skills (`/app/ai/skills`) are
+deliberately **by organization** — the screen itself says "Rules and learnings that
+ALL AI agents in this organization follow in any conversation.” The organization
+`988371bf` was repurposed from a dental clinic demo, and these two
+collections continue to speak for Vitalis, with 9,730 active characters.
 
-Trocar o agente publicado troca **uma** das três camadas do prompt. As outras duas
-são dado do usuário, e apagá-las é decisão dele — não minha.
+Changing the published agent changes **one** of the three layers of the prompt. The other two
+They are user data, and deleting them is their decision — not mine.
 
-O que a engenharia deve a isto: a tela do AGENTE não menciona que existem duas
-camadas acima do prompt dele. Quem publica um agente vê só o próprio texto. Essa é
-uma lacuna de produto real, e está fora deste conserto.
+What does engineering owe to this: the AGENT screen does not mention that there are two
+layers above his prompt. Whoever publishes an agent only sees the text itself. This is
+a real product gap, and it's beyond this fix.
 
 ---
 
-## PROVA EM TELA (Playwright, app local em modo produção)
+## SCREEN PROOF (Playwright, local app in production mode)
 
-Ambiente: `pnpm build` + `pnpm start` na 3000, Supabase local (`54321/54322`), login
-real por senha + TOTP como `e2e-admin@deskcomm.test`.
+Ambiente: `pnpm build` + `pnpm start` on 3000, Supabase local (`54321/54322`), login
+real by password + TOTP like `e2e-admin@deskcomm.test`.
 
-Cenário montado para reproduzir o mundo real da VPS:
+Scenario set up to reproduce the real world of the VPS:
 
-| agente | `kind` | `is_active` | publicado |
+| agent | `kind` | `is_active` | published |
 |---|---|---|---|
-| Atendente Publicado | mcp_agent | **false** (como "Novo agente" grava) | sim |
-| Atendente Pausado | mcp_agent | **true** (a pausa não desliga) | não |
-| Bot Padrão E2E | rag_bot | true | não |
+| Attendant Published | mcp_agent | **false** (as "New Agent" writes) | yes |
+| Attendant Paused | mcp_agent | **true** (pause does not turn off) | no |
+| E2E Standard Bot | rag_bot | true | no |
 
-### Com um agente publicado
+### With a published agent
 
-- **Tela `/app/ai/agents`:** `Atendente Pausado → Rascunho`,
-  `Atendente Publicado → Publicado`, `Bot Padrão E2E → Publicado`.
-  (`Bot Padrão E2E` dizia "Rascunho" antes — e atendia.)
+- **Screen `/app/ai/agents`:** `Atendente Pausado → Rascunho`,
+`Atendente Publicado → Publicado`, `Bot Padrão E2E → Publicado`.
+(`Bot Padrão E2E` said "Draft" first — and answered.)
 - **`GET /ai/agents/assignable`** → `["Atendente Publicado (v1)", "Bot Padrão E2E (v-)"]`.
-  Antes: escondia o "Atendente Publicado" (`is_active=false`) e oferecia o
+  Before: it hid "Atendente Publicado" (`is_active=false`) and offered the
   "Atendente Pausado" (`is_active=true`). Errava nos dois sentidos.
-- **Inbox, cabeçalho da conversa:** `Aberta · AU · Automático`.
+- **Inbox, conversation header:** `Aberta · AU · Automático`.
 
-### Depois de pausar TODOS (pelo caminho que a tela usa)
+### After pausing ALL (by the path the screen uses)
 
-- **Tela:** os três em `Rascunho`.
+- **Screen:** all three at `Rascunho`.
 - **`assignable`** → `[]`.
 - **`automatico-ativo`** → `{ ativo: false }`.
-- **Inbox, cabeçalho da mesma conversa:** `Aberta · Sem responsável`.
+- **Inbox, header of the same conversation:** `Aberta · Sem responsável`.
 
-### A divergência isolada, sobre os MESMOS dados
+### Isolated divergence, on the SAME data
 
 ```
      estado     | regua_ANTIGA (is_active) | regua_NOVA
@@ -368,61 +368,61 @@ Cenário montado para reproduzir o mundo real da VPS:
  TODOS pausados | t   ← a mentira          | f
 ```
 
-A régua antiga dizia "há automático atendendo" com todos os agentes pausados,
-porque o pausado mantém `is_active=true`. É o selo "Automático" na Inbox de uma
-organização onde ninguém responde.
+The old rule said "there is automatic answering" with all agents paused,
+because paused keeps `is_active=true`. It's the "Automatic" seal in the Inbox of a
+organization where no one responds.
 
 ## Gates
 
 | gate | resultado |
 |---|---|
-| `npx tsc --noEmit` | limpo |
-| `pnpm lint` | 0 erros (299 warnings pré-existentes) |
-| `pnpm test:unit` | **574 de 575 arquivos verdes** — 6403 casos passando |
+| `npx tsc --noEmit` | clean |
+| `pnpm lint` | 0 errors (299 pre-existing warnings) |
+| `pnpm test:unit` | **574 of 575 green files** — 6403 cases passing |
 | `pnpm build` | `BUILD_EXIT=0` |
-| `pnpm release:conferir` | fragmento aceito (`1.9.1 + patch = 1.9.2`) |
-| `pnpm lint:channels` | ok (60 arquivos de dívida conhecida, nenhum novo) |
-| **`pnpm test:db`** | **137 de 137 arquivos, 1050 casos verdes** |
+| `pnpm release:conferir` | fragment accepted (`1.9.1 + patch = 1.9.2`) |
+| `pnpm lint:channels` | ok (60 known debt files, none new) |
+| **`pnpm test:db`** | **137 of 137 files, 1050 green cases** |
 
-### O invariante novo nasceu vermelho — e o motivo era o fixture, não o portão
+### The new invariant was born red — and the reason was the fixture, not the gate
 
-Primeira rodada: `6 failed`, todos com `duplicate key ... "ai_agents_name_unique"`.
-A constraint é **por organização**, e os sete cenários dividem a mesma org — o
-literal `'Agente Portão'` matava o segundo insert em 23505, e seis casos ficavam
-vermelhos **sem nunca chegar a exercitar o portão**. Um vermelho que lê como
-defeito e é erro de fixture.
+First round: `6 failed`, all with `duplicate key ... "ai_agents_name_unique"`.
+The constraint is **per organization**, and the seven scenarios share the same org — the
+literal `'Agente Portão'` killed the second insert in 23505, and six cases were left
+red **without ever getting to exercise the gate**. A red that reads like
+defect and it is a fixture error.
 
-Conserto: nome próprio por agente. Controle anexado ao commit —
-`git diff | grep -E "^[+-].*(expect|it\()"` devolve **vazio**: nenhuma asserção e
-nenhum título de caso mudaram. (O commit precisou de
-`DESKCOMM_GOV_INVARIANTS_EDIT=1`: a catraca de `tests/invariants/**` bloqueia
-edição de invariante, e está certa em bloquear — a exceção está justificada na
-mensagem do commit.)
+Conserto: first name per agent. Control attached to commit —
+`git diff | grep -E "^[+-].*(expect|it\()"` returns **empty**: no assertion and
+no case titles have changed. (The commit needed
+`DESKCOMM_GOV_INVARIANTS_EDIT=1`: `tests/invariants/**` turnstile blocks
+invariant editing, and you are right to block — the exception is justified in the
+commit message.)
 
-### Sabotagem do portão (com previsão declarada ANTES de rodar)
+### Gate sabotage (with prediction declared BEFORE running)
 
-Revertido o predicado do drain para o antigo (existência de linha de membro):
+Reverted the drain predicate to the old one (existence of member line):
 
-| previsão | medido |
+| forecast | measured |
 |---|---|
-| 2 falhas: `MEMBRO está pausado` e `FALLBACK está pausado` | **exatamente essas duas** |
+| 2 failures: `MEMBRO está pausado` and `FALLBACK está pausado` | **exactly these two** |
 
-Os outros 5 casos e os 136 arquivos restantes seguiram verdes — a guarda morde
-onde deve e só onde deve. `drain.ts` restaurado (diff vazio contra o commit).
+The other 5 cases and the remaining 136 files remained green — the guard bites
+where it should and only where it should. `drain.ts` restored (empty diff against commit).
 
-A única suíte vermelha é `lib/ai/dispatcher/rate-limit.test.ts` (5 casos) — o
-vermelho conhecido e **alheio** que o `CLAUDE.md` documenta: o `.env.local` tem
-`UPSTASH_REDIS_REST_URL` apontando para um Redis local que não está de pé.
-Conferido que não toquei em `lib/ai/dispatcher/` neste trabalho.
+The only red suite is `lib/ai/dispatcher/rate-limit.test.ts` (5 cases) — the
+known and **alien** red that `CLAUDE.md` documents: `.env.local` has
+`UPSTASH_REDIS_REST_URL` pointing to a Redis location that is not standing.
+Checked that I didn't touch `lib/ai/dispatcher/` in this work.
 
-Controle do rodapé contra o grep, como manda o `CLAUDE.md`:
-`rodapé: 5 failed | grep contou: 5` — batem.
+Footer control against grep, as `CLAUDE.md` says:
+`rodapé: 5 failed | grep contou: 5` — they knock.
 
-## INCIDENTE — outra sessão apagou este trabalho do git (recuperado)
+## INCIDENT — another session deleted this git work (recovered)
 
-Durante a sessão, o commit `8238b8e7` ("docs(release): o fragmento do conserto de
-namespace no update.sh (#403)"), feito por **outra sessão no mesmo worktree**,
-entrou nesta branch e **deletou do índice**:
+During the session, commit `8238b8e7` ("docs(release): the fix fragment
+namespace in update.sh (#403)"), made by **another session in the same worktree**,
+entered this branch and **deleted it from the index**:
 
 ```
 docs/handoff/agente-pausado-assume-conversa.md   | 210 ---
@@ -431,15 +431,15 @@ tests/unit/agente-pausado-nao-atende.test.ts     | 301 ---
 workers/ai-response-worker.ts                    |  30 +-
 ```
 
-**Nada foi perdido** — os arquivos continuaram no working tree como untracked, e
-foram recommitados em `e1533012` com `git commit --only` de lista explícita.
+**Nothing was lost** — the files remained in the working tree as untracked, and
+were recommitted at `e1533012` with explicit list `git commit --only`.
 
 O sintoma que denunciou: `git diff --name-only origin/main...HEAD` devolveu
-arquivos que não eram meus (`.gitattributes`, `hostgator-setup-kit/install.sh`) e
-**não** devolveu os meus. Quem retomar isto: confira `git log --oneline -3` e
-`git worktree list` antes de confiar em qualquer diff, e nunca use `git add -A`
+files that weren't mine (`.gitattributes`, `hostgator-setup-kit/install.sh`) and
+**didn't** return mine. Whoever resumes this: check out `git log --oneline -3` and
+`git worktree list` before trusting any diff, and never use `git add -A`
 neste worktree — `.gitattributes` e `hostgator-setup-kit/install.sh` seguem
-modificados por outra sessão e não devem entrar em commit deste trabalho.
+modified by another session and should not be committed to this work.
 
 ---
 
@@ -449,58 +449,58 @@ modificados por outra sessão e não devem entrar em commit deste trabalho.
 
 **#408** — `fix/pausar-agente-cala-em-todos-os-caminhos` → `main`.
 
-A branch de trabalho original (`fix/agente-pausado-nao-atende`) **não** foi usada
-para o PR: ela carregava o commit `8238b8e7` de outra sessão, cujos arquivos
+The original working branch (`fix/agente-pausado-nao-atende`) was **not** used
+to the PR: it loaded commit `8238b8e7` from another session, whose files
 (`.gitattributes`, `hostgator-setup-kit/install.sh`,
-`.changes/o-fork-checa-...`) já têm PR próprio — o **#405**. Abrir o PR daquela
-branch misturaria dois assuntos e duplicaria o #405. O PR saiu de um worktree
-novo criado a partir de `origin/main`, com os 17 arquivos deste trabalho e nada
-mais.
+`.changes/o-fork-checa-...`) already have their own PR — **#405**. Open the PR of that
+branch would mix two subjects and duplicate the #405. The PR came from a worktree
+new created from `origin/main`, with the 17 files of this work and nothing
+more.
 
-### O caminho até a VPS (não é o merge)
+### The path to the VPS (not the merge)
 
-A VPS **não** segue a `main`. Ela roda `hostgator-setup-kit/update.sh`, que puxa
-imagem **por número de versão**:
+VPS **doesn't** follow `main`. It runs `hostgator-setup-kit/update.sh`, which pulls
+image **by version number**:
 
 ```
 git tag -l 'v*' --sort=-v:refname | head -1      # o alvo do update.sh
 APP_IMAGE=ghcr.io/melgarafael/deskcommcrm:1.9.1  # o que está lá hoje
 ```
 
-Então merge do #408 **não basta**. A sequência é:
+So merge from #408 is **not enough**. The sequence is:
 
-1. merge do #408 na `main`;
-2. disparar o workflow `release` (`workflow_dispatch`) → ele lê `.changes/`,
-   calcula **v1.9.2** e abre um PR de release;
-3. merge do PR de release → o CI cria a tag `v1.9.2` → `publish-image.yml`
-   publica as três imagens;
+1. merge from #408 into `main`;
+2. trigger workflow `release` (`workflow_dispatch`) → it reads `.changes/`,
+calculates **v1.9.2** and opens a release PR;
+3. merge from release PR → CI creates tag `v1.9.2` → `publish-image.yml`
+publishes the three images;
 4. na VPS: `bash hostgator-setup-kit/update.sh`.
 
-A tag nasce no CI de propósito (`docs/doctrine/versionamento.md`): tag criada na
-máquina de alguém é o ponto onde o número deixa de ser revisável, e **a tag é o
-seletor do que cada VPS baixa**.
+The tag is created in the CI on purpose (`docs/doctrine/versionamento.md`): tag created in
+someone's machine is the point where the number stops being reviewable, and **the tag is the
+selector of what each VPS downloads**.
 
-### Estado da VPS antes do deploy (medido)
+### VPS status before deployment (measured)
 
-| item | valor |
+| item | value |
 |---|---|
-| árvore dona do projeto Docker | `/root/DeskcommCRM` (via label `working_dir`) |
-| versão | tag exata `v1.9.1`, commit `9507920c` |
-| domínio | responde **307** (redireciona ao login — o esperado) |
-| contêineres | `app`, `worker`, `scheduler` todos `healthy` |
-| proxy | **Caddy**, não Traefik — o `-f docker-compose.traefik.yml` NÃO se aplica aqui |
-| `.update.lock` | resíduo de 27/08 do `agent.sh`; é `flock`, e o `update.sh` não o usa |
+| tree that owns the project Docker | `/root/DeskcommCRM` (via label `working_dir`) |
+| version | exact tag `v1.9.1`, commit `9507920c` |
+| domain | responds **307** (redirects to login — expected) |
+| containers | `app`, `worker`, `scheduler` all `healthy` |
+| proxy | **Caddy**, not Traefik — `-f docker-compose.traefik.yml` does NOT apply here |
+| `.update.lock` | residue of 08/27 of `agent.sh`; is `flock`, and `update.sh` doesn't use it |
 
-O `update.sh` faz backup automático antes e re-aplica `supabase/baseline.sql`
-(idempotente). Este PR **não muda schema**, então a re-aplicação é no-op.
+`update.sh` automatically backs up before and re-applies `supabase/baseline.sql`
+(idempotent). This PR **does not change schema**, so re-application is no-op.
 
 ---
 
-## A sonda que quase virou um achado falso (2026-08-30, depois do deploy)
+## The probe that almost became a false find (2026-08-30, after deployment)
 
-Depois de a v1.10.2 subir, rodei uma sonda na VPS para conferir se o código novo
-estava **dentro** das imagens em execução. Ela procurava o arquivo-fonte dentro
-do contêiner. Resultado:
+After v1.10.2 went up, I ran a probe on the VPS to check if the new code
+was **inside** the running images. She was looking for the source file inside
+of the container. Result:
 
 ```
 worker  agent_id no insert de llm_calls: /app/lib/agent-engine/edge/llm/run-model-call.ts
@@ -508,13 +508,13 @@ worker  avisarJanelaFechada:             /app/lib/agent-engine/pacing/aviso-de-j
 app     valorDeOverride:                 ← VAZIO
 ```
 
-Duas linhas com achado e uma vazia lê como defeito no app. **Não era.** O
-`worker` roda `tsx` sobre os fontes, então os `.ts` estão lá; o `app` é build
-standalone do Next, onde o fonte virou chunk compilado e nenhum `.ts` solto
-existe. A sonda mediu a **forma do artefato**, não o código — e o sucesso
-parcial dela nos outros dois alvos foi justamente o que a fez parecer calibrada.
+Two lines with finding and one empty read as a defect in the app. **It wasn't.**
+`worker` runs `tsx` over the sources, so the `.ts` are there; `app` is build
+standalone from Next, where the source became a compiled chunk and no `.ts` was released
+exists. The probe measured the **form of the artifact**, not the code — and success
+Her bias on the other two targets was precisely what made her seem calibrated.
 
-A régua que vale nos dois, porque não depende da forma:
+The rule that applies to both, because it does not depend on the shape:
 
 ```bash
 # 1) de que commit saiu a imagem que está rodando?
@@ -524,63 +524,63 @@ ssh hg-vps 'docker inspect $(docker ps --filter "label=com.docker.compose.servic
 git merge-base --is-ancestor <sha-do-conserto> <revision> && echo CONTEM
 ```
 
-Medido: `rev=d0b6200c` nas duas imagens, que é a tag `v1.10.2`, e
-`git grep valorDeOverride d0b6200c` devolve 1 ocorrência em
+Measured: `rev=d0b6200c` in both images, which is tag `v1.10.2`, and
+`git grep valorDeOverride d0b6200c` returns 1 occurrence in
 `lib/ai/pacing-knobs.ts` e 3 em `components/connections/AntiBanSheet.tsx`.
-**O conserto está nas imagens em execução.**
+**The repair is in the running images.**
 
-Armadilha irmã na mesma hora: rodei `git grep valorDeOverride HEAD` e deu vazio.
-`HEAD` aqui é `fix/agente-pausado-nao-atende` (o PR #408, antigo) — régua errada,
-não ausência. O conserto do domingo nasceu em `fix/agente-mudo-deixa-rastro`.
+Sister trap at the same time: I ran `git grep valorDeOverride HEAD` and it came up empty.
+`HEAD` this is `fix/agente-pausado-nao-atende` (the PR #408, old) — wrong ruler,
+not absence. Sunday's fix was born in `fix/agente-mudo-deixa-rastro`.
 
-## Prova em tela do conserto do domingo
+## Screen test of Sunday's repair
 
-O conserto do Switch subiu para a VPS **sem** prova de tela — o unitário
-`tests/unit/anti-ban-nao-congela-o-padrao.test.ts` cobre a regra pura e tem uma
-cerca que lê o `AntiBanSheet.tsx`, mas cerca de texto não prova que o valor que
-sai da TELA chega ao BANCO como `null`. Entre a função e a linha há formulário,
-mutation, rota e Zod.
+Switch repair uploaded to VPS **without** screen test - single
+`tests/unit/anti-ban-nao-congela-o-padrao.test.ts` covers the pure rule and has a
+fence that reads the `AntiBanSheet.tsx`, but about text does not prove that the value that
+leaves the SCREEN and arrives at the BANK as `null`. Between the function and the line there is form,
+mutation, route and Zod.
 
-Spec escrita: `tests/e2e/protecao-de-envio-nao-congela-o-padrao.spec.ts`, com as
-duas direções — salvar sem tocar no Switch tem de virar `null`; desligar o
-domingo de verdade tem de virar `false`. Sem a segunda, um "conserto" que
-devolvesse `null` sempre passaria, e o Switch viraria decorativo.
+Spec written: `tests/e2e/protecao-de-envio-nao-congela-o-padrao.spec.ts`, with the
+two directions — saving without touching the Switch must turn `null`; turn off the
+Real Sunday has to become `false`. Without the second, a "fix" that
+If you returned `null` it would always pass, and the Switch would become decorative.
 
-**Não foi feita na instalação do dono**, de propósito: a tela exige login, e
-entrar na produção dele com a identidade dele não é prova que se peça a um
-agente. O ambiente é o build local em modo produção sobre Supabase local, com o
-MESMO código de `v1.10.2`.
+**It was not done during the owner's installation**, on purpose: the screen requires login, and
+Entering his production with his identity is not proof that you ask a
+agent. The environment is the local build in production mode on Supabase local, with the
+SAME code as `v1.10.2`.
 
 ---
 
-## INCIDENTE 2026-08-30 noite — "o agente parou de responder de novo"
+## INCIDENT 2026-08-30 night — "the agent stopped responding again"
 
-O dono escreveu: *"depois que vc mexeu ele parou de responder e nem com a proteção
-configurado correto ta respondendo de jeito nenhum mais, voce estragou o que estava
-funcionando"*. Três coisas nessa frase, e as três têm resposta medida.
+The owner wrote: *"after you touched it, it stopped responding and not even with the protection
+correctly configured, it's not responding at all, you ruined what was
+working"*. Three things in that sentence, and all three have a measured response.
 
-### A linha do tempo (a medição que decide)
+### The timeline (the measurement that decides)
 
-| Evento | Horário (SP) |
+| Event | Time (SP) |
 |---|---|
-| Robô responde pela última vez | 30/08 **14:10:42** |
-| Mensagem do dono **sem resposta** | 30/08 **14:14:10** |
+| Robot responds for the last time | 08/30 **14:10:42** |
+| Message from owner **no response** | 08/30 **14:14:10** |
 | **Deploy da v1.10.2** (`docker inspect .State.StartedAt`) | 30/08 **17:27** |
 
-O silêncio começou **3h13min antes** do deploy. **A mudança não é a causa** —
-e eu havia publicado o contrário, com mecanismo plausível e tudo, antes de olhar
-o relógio. Lição em `feedback_causa_que_me_culpa_passa_sem_exame`.
+The silence began **3h13min before** the deployment. **Change is not the cause** —
+and I had published the opposite, plausible mechanism and all, before looking
+the clock. Lesson in `feedback_causa_que_me_culpa_passa_sem_exame`.
 
-### A causa real
+### The real cause
 
-Às 14:08 e 14:10 o dono escreveu em caixa alta, testando. O classificador leu
-como cliente irritado e disparou `triggerHandoff('low_sentiment')`, gravando
+At 14:08 and 14:10 the owner wrote in capital letters, testing. The classifier read
+as an angry customer and fired `triggerHandoff('low_sentiment')`, recording
 `conversations.bot_silenced_until = 'infinity'` + `last_handoff_at`. Comportamento
-**correto** — cliente irritado, chama gente. O defeito é o que vem depois.
+**correct** — angry customer, call people. The defect is what comes after.
 
-### Defeito 1 — ~~a escalação é um beco sem saída~~ **RETRATADO em 2026-08-30 23:0x**
+### Defect 1 — ~~the lineup is a dead end~~ ** RETRACTED on 2026-08-30 23:0x**
 
-**Todo** caminho que limpa `bot_silenced_until` é filtrado por
+**Every** path that clears `bot_silenced_until` is filtered by
 `last_handoff_at is null`:
 
 - `fn_conversation_assign` (release): `when p_to_user_id is null then (case when
@@ -588,96 +588,96 @@ como cliente irritado e disparou `triggerHandoff('low_sentiment')`, gravando
 - `POST /conversations/[id]/close` → `.is("last_handoff_at", null)`
 - `PATCH /conversations/_handler` (status terminal) → idem
 
-Consequência: **depois de uma escalação da IA, nenhuma ação de tela devolve o robô.**
-Pausa manual (`pause-ai`) tem volta, porque ela não grava `last_handoff_at`; a
-escalação da IA, não. É o invariante 7 do Sistema Vivo (laço de retorno) quebrado.
+Consequence: **after an AI escalation, no screen action returns the robot.**
+Manual pause (`pause-ai`) is reversed, because it does not record `last_handoff_at`; the
+AI escalation, no. It is the broken invariant 7 of the Living System (return loop).
 
-Desbloqueio manual usado no incidente (não é conserto, é curativo):
+Manual unlocking used in the incident (it's not a repair, it's a band-aid):
 
 ```sql
 update conversations set bot_silenced_until = null, updated_at = now()
  where id = '<conversa>' and organization_id = '<org>';
 ```
 
-### Defeito 2 — o worker legado respondia por cima da escalação (CORRIGIDO)
+### Defect 2 — legacy worker responded over escalation (FIXED)
 
-`workers/ai-response-worker.ts` comparava `new Date(c.bot_silenced_until).getTime()
-> Date.now()`. Para `'infinity'` isso é `NaN`, e toda comparação com `NaN` é falsa:
-a guarda **nunca disparava**. A tela usava a regra certa
-(`silencioVigente` em `lib/inbox/comando-da-conversa.ts`, que trata `'infinity'` e
-falha fechado) — duas regras para a mesma pergunta, discordando.
+`workers/ai-response-worker.ts` compared `new Date(c.bot_silenced_until).getTime()
+> Date.now()`. For `'infinity'`, this is `NaN`, and every comparison with `NaN` is false:
+the guard **never fired**. The screen used the right rule
+(`silencioVigente` into `lib/inbox/comando-da-conversa.ts`, which addresses `'infinity'` and
+failed closed) — two rules for the same question, disagreeing.
 
-Conserto: o worker passa a **chamar** `silencioVigente`. Cerca em
-`tests/unit/silencio-infinito-cala-o-worker-legado.test.ts`; sabotagem com previsão
-declarada antes de rodar (2/2/1) bateu nas três.
+Conserto: the worker starts **calling** `silencioVigente`. Fence in
+`tests/unit/silencio-infinito-cala-o-worker-legado.test.ts`; sabotage with foresight
+declared before running (2/2/1) hit all three.
 
-**Armadilha reencontrada:** a primeira versão da cerca reprovou o próprio conserto —
-o regex achou a expressão antiga **dentro do comentário** que a documenta. A cerca
-agora tira comentários antes de medir, com um controle que prova que ela ainda
-enxerga código.
+**Trap found again:** the first version of the fence failed to repair itself —
+the regex found the old expression **inside the comment** that documents it. The fence
+now takes comments before measuring, with a control that proves that it still
+see code.
 
-### Não era
+### It wasn't
 
-- **Proteção de envio / domingo.** Knob correto: `allow_sunday` NULL (herda `true`),
-  janela até 23h, e o incidente às 21:54.
-- **Fila.** Últimas 2h: 52 jobs, todos `done` na 1ª tentativa. Os 66
-  `agent_inbox_items(kind='job_dead')` são de 30/07 a 25/08 — ruído velho.
+- **Send/Sunday Protection.** Correct Knob: `allow_sunday` NULL (inherits `true`),
+window until 11 p.m., and the incident at 9:54 p.m.
+- **Queue.** Last 2h: 52 jobs, all `done` on the 1st attempt. The 66
+`agent_inbox_items(kind='job_dead')` are from 07/30 to 08/25 — old noise.
 
-### Achado colateral: quem atende não é quem o dono pensa
+### Collateral finding: whoever answers the phone is not who the owner thinks
 
-| Agente | Estado | `priority` |
+| Agent | Status | `priority` |
 |---|---|---|
 | Vitoria — Atendente Clinica Vitalis | **publicada** (`is_active=f`) | **999** |
 | Atendente IA | publicada | 0 |
-| Suporte Deskcomm | **sem `published_version_id`** | — |
+| Suporte Deskcomm | **without `published_version_id`** | — |
 
-Pausar não tira do ar: quem decide é a publicação. E o agente que o dono quer no ar
-nunca teve versão publicada. Ações são dele (arquivar a Vitoria, publicar o Suporte).
+Pausing does not take it down: the publication decides. And the agent that the owner wants on the air
+There was never a published version. Actions are his (archive Vitoria, publish Support).
 
 ---
 
-## RETRATAÇÃO — "a escalação é um beco sem saída" era FALSO
+## RETRACTION — "the lineup is a dead end" was FALSE
 
-O "Defeito 1" acima está **errado** e fica registrado com a correção ao lado, em vez
-de apagado: o erro é mais instrutivo que o achado.
+"Defect 1" above is **wrong** and is recorded with the correction next to it, instead
+of erased: the error is more instructive than the finding.
 
-**A porta existe, e está na tela.** `lib/escalacao/retomada.ts ::
+**The door exists, and is on the screen.** `lib/escalacao/retomada.ts ::
 devolverAtendimentoAoAgente` limpa `bot_silenced_until`, `last_handoff_at`,
-`last_handoff_reason` e `contacts.force_human` — **sem** o filtro
-`last_handoff_at is null` que gateia `release`/`close`. Ela é servida por
-`app/api/v1/conversations/[id]/reactivate-bot/route.ts` (papel `agent`), exposta por
-MCP (`lib/mcp/tools/escalacao.ts`) e tem botão próprio:
+`last_handoff_reason` and `contacts.force_human` — **without** the filter
+`last_handoff_at is null` what a gatekeeper `release`/`close`. It is served by
+`app/api/v1/conversations/[id]/reactivate-bot/route.ts` (role `agent`), exposed through
+MCP (`lib/mcp/tools/escalacao.ts`) and has its own button:
 
 ```
 components/inbox/ConversationHeader.tsx:102   const podeDevolver = travaVigente;
 components/inbox/ConversationHeader.tsx:251   {retomar.isPending ? "Devolvendo..." : t("Devolver ao automático")}
 ```
 
-`podeDevolver = travaVigente`, e `travaVigente` é **true** exatamente no estado do
-incidente (medido rodando `comandoDaConversa` com os fatos reais). Ou seja: o botão
-esteve na tela durante as 8 horas de silêncio.
+`podeDevolver = travaVigente`, and `travaVigente` is **true** exactly in the state of
+incident (measured by running `comandoDaConversa` with the real facts). In other words: the button
+was on screen during the 8 hours of silence.
 
-### Como eu concluí "não existe"
+### As I concluded "does not exist"
 
 ```bash
 grep -rn "bot_silenced_until" lib/ app/ workers/ --include='*.ts' \
   | grep -viE "database.types|\.test\.|types/messaging" | head -12   # ← 48 linhas no total
 ```
 
-`head -12` sobre 48. `lib/escalacao/retomada.ts` estava fora do corte. Uma saída
-truncada é visualmente idêntica a uma completa, e some justo a cauda — que é onde
-mora o que não se previu. Afirmação de **ausência** exige cobertura total; eu tinha
-exibição parcial. Lição em
+`head -12` over 48. `lib/escalacao/retomada.ts` was out of the cut. A way out
+Truncated is visually identical to a complete one, and the tail disappears — which is where
+what was not foreseen. Claim of **absence** requires full coverage; I had
+partial display. Lesson in
 `feedback_ausencia_afirmada_a_partir_de_lista_truncada`.
 
-**Regra para quem retomar:** antes de escrever "não existe X", conte
-(`| wc -l`) e busque pelo **nome** do que X faria (`devolver`, `retomar`,
-`reactivate`), não só pela coluna que X tocaria.
+**Rule for those who resume:** before writing "there is no X", count
+(`| wc -l`) and search for the **name** of what X would do (`devolver`, `retomar`,
+`reactivate`), not just because of the column that X would play.
 
-### O que sobra de verdadeiro
+### What remains of truth
 
-- 36 conversas silenciadas por escalação, a mais antiga de 18/07 — **não presas**,
-  mas não retomadas por ninguém. É fila não trabalhada, não defeito estrutural.
-- O conserto do `'infinity'` no worker legado segue válido e independente: ele não
-  depende de nada disto, e o argumento que eu usei para retê-lo (que ele agravaria
-  um beco sem saída) **cai junto com o beco**.
+- 36 conversations silenced by escalation, the oldest from 7/18 — **not arrested**,
+but not taken up by anyone. It is an unworked queue, not a structural defect.
+- The `'infinity'` fix in the legacy worker remains valid and independent: it does not
+depends on none of this, and the argument I used to retain it (that it would aggravate
+a dead end) **falls along with the alley**.

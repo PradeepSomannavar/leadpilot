@@ -17,7 +17,7 @@ const { GET, PATCH } = await import("@/app/api/v1/settings/task-plans/route");
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
 const USER = "99999999-0000-4000-8000-000000000009";
 
-const PLANO = {
+const PLAN = {
   id: "proposta-enviada",
   nome: "Sent proposal",
   descricao: null,
@@ -26,22 +26,22 @@ const PLANO = {
   ],
 };
 
-const escritas: Array<{
+const writes: Array<{
   tabela: string;
   payload: Record<string, unknown>;
   filtro: [string, unknown];
 }> = [];
 
-function adminCom(settings: unknown) {
+function adminWith(settings: unknown) {
   return {
-    from(tabela: string) {
+    from(table: string) {
       return {
         select: () => ({
           eq: () => ({ maybeSingle: async () => ({ data: { settings }, error: null }) }),
         }),
         update: (payload: Record<string, unknown>) => ({
-          eq: async (coluna: string, valor: unknown) => {
-            escritas.push({ tabela, payload, filtro: [coluna, valor] });
+          eq: async (column: string, value: unknown) => {
+            writes.push({ tabela: table, payload, filtro: [column, value] });
             return { error: null };
           },
         }),
@@ -50,15 +50,15 @@ function adminCom(settings: unknown) {
   };
 }
 
-function requisicao(corpo: unknown): NextRequest {
+function request(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/settings/task-plans", {
     method: "PATCH",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
 beforeEach(() => {
-  escritas.length = 0;
+  writes.length = 0;
   vi.mocked(requireRole).mockReset();
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
@@ -68,134 +68,134 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReset();
 });
 
-describe("a tela Tarefas › Planos aparece no menu", () => {
-  it("está no registro e nas projeções do hub do CRM e do ⌘K", () => {
+describe("the Tasks › Plans screen appears in the menu", () => {
+  it("is in the CRM and ⌘K hub record and projections", () => {
     const HREF = "/app/tasks/planos";
 
-    const noBuscador = searchable(false, "manager");
+    const inBuscador = searchable(false, "manager");
     expect(
-      noBuscador.map((d) => d.href),
+      inBuscador.map((d) => d.href),
       "sem a entrada em lib/navigation/catalogo.ts o registry deriva nada",
     ).toContain(HREF);
 
-    const secoes = hubSections("crm", false, "manager");
-    const destino = secoes.flatMap((s) => s.items).find((d) => d.href === HREF);
-    expect(destino, "destino ausente do hub do CRM").toBeDefined();
-    expect(destino!.section).toBe("The day-to-day of selling");
-    // É cadastro, não uso diário: cabe no hub, não ganha um pixel de sidebar.
-    expect(destino!.sidebar).toBeUndefined();
+    const sections = hubSections("crm", false, "manager");
+    const destination = sections.flatMap((s) => s.items).find((d) => d.href === HREF);
+    expect(destination, "destino ausente do hub do CRM").toBeDefined();
+    expect(destination!.section).toBe("The day-to-day of selling");
+
+    expect(destination!.sidebar).toBeUndefined();
   });
 });
 
 describe("GET /api/v1/settings/task-plans", () => {
-  it("devolve os planos que o motor lê", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(adminCom({ task_plans: [PLANO] }) as never);
+  it("returns the plans that the engine reads", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(adminWith({ task_plans: [PLAN] }) as never);
 
-    const res = await GET();
-    const corpo = (await res.json()) as { data: { planos: Array<{ id: string }> } };
+    const response = await GET();
+    const body = (await response.json()) as { data: { planos: Array<{ id: string }> } };
 
-    expect(res.status).toBe(200);
-    expect(corpo.data.planos.map((p) => p.id)).toEqual(["proposta-enviada"]);
+    expect(response.status).toBe(200);
+    expect(body.data.planos.map((p) => p.id)).toEqual(["proposta-enviada"]);
   });
 });
 
 describe("PATCH /api/v1/settings/task-plans", () => {
-  it("grava pelo MESMO planoSchema do motor e preserva as demais chaves de settings", async () => {
+  it("records through the SAME schema plan as the engine and preserves the other settings keys", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      adminCom({ campanhas: { intervalo_segundos: 60 }, task_plans: [] }) as never,
+      adminWith({ campanhas: { intervalo_segundos: 60 }, task_plans: [] }) as never,
     );
 
-    const res = await PATCH(requisicao({ planos: [PLANO] }));
-    const corpo = (await res.json()) as { data: { planos: Array<{ id: string }> } };
+    const response = await PATCH(request({ planos: [PLAN] }));
+    const body = (await response.json()) as { data: { planos: Array<{ id: string }> } };
 
-    expect(res.status).toBe(200);
-    expect(corpo.data.planos.map((p) => p.id)).toEqual(["proposta-enviada"]);
-    expect(escritas).toHaveLength(1);
-    expect(escritas[0]!.payload).toEqual({
+    expect(response.status).toBe(200);
+    expect(body.data.planos.map((p) => p.id)).toEqual(["proposta-enviada"]);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.payload).toEqual({
       settings: {
         campanhas: { intervalo_segundos: 60 },
-        task_plans: [PLANO],
+        task_plans: [PLAN],
       },
     });
   });
 
-  it("recusa com 422 um plano que o motor não aplicaria — e NÃO escreve nada", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(adminCom({ task_plans: [] }) as never);
+  it("refuses with 422 a plan that the engine would not apply — and DOES NOT write anything", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(adminWith({ task_plans: [] }) as never);
 
-    const torto = { ...PLANO, passos: [{ titulo: "No deadline" }] };
-    const res = await PATCH(requisicao({ planos: [torto] }));
-    const corpo = (await res.json()) as { error: { code: string } };
+    const torto = { ...PLAN, passos: [{ titulo: "No deadline" }] };
+    const response = await PATCH(request({ planos: [torto] }));
+    const body = (await response.json()) as { error: { code: string } };
 
-    expect(res.status).toBe(422);
-    expect(corpo.error.code).toBe("validation_failed");
-    expect(escritas, "a recusa tem de vir ANTES da escrita").toHaveLength(0);
+    expect(response.status).toBe(422);
+    expect(body.error.code).toBe("validation_failed");
+    expect(writes, "a recusa tem de vir ANTES da escrita").toHaveLength(0);
   });
 
-  it("só grava com manager+ e só na organização da sessão", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(adminCom({ task_plans: [] }) as never);
+  it("only records with manager+ and only when organizing the session", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(adminWith({ task_plans: [] }) as never);
 
-    const res = await PATCH(requisicao({ planos: [PLANO] }));
+    const response = await PATCH(request({ planos: [PLAN] }));
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
-    expect(escritas.map((e) => [e.tabela, e.filtro])).toEqual([["organizations", ["id", ORG]]]);
+    expect(writes.map((e) => [e.tabela, e.filtro])).toEqual([["organizations", ["id", ORG]]]);
   });
 
-  it("papel abaixo de manager é recusado ANTES de qualquer escrita", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(adminCom({ task_plans: [] }) as never);
+  it("paper below manager is rejected BEFORE any writing", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(adminWith({ task_plans: [] }) as never);
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response(null, { status: 403 }),
     } as never);
 
-    const res = await PATCH(requisicao({ planos: [PLANO] }));
+    const response = await PATCH(request({ planos: [PLAN] }));
 
-    expect(res.status).toBe(403);
-    expect(escritas).toHaveLength(0);
+    expect(response.status).toBe(403);
+    expect(writes).toHaveLength(0);
   });
 
-  it("recusa corpo que não é lista de planos", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(adminCom({ task_plans: [] }) as never);
+  it("refuses a body that is not a list of plans", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(adminWith({ task_plans: [] }) as never);
 
-    const res = await PATCH(requisicao({ planos: "lixo" }));
-    expect(res.status).toBe(422);
-    expect(escritas).toHaveLength(0);
+    const response = await PATCH(request({ planos: "lixo" }));
+    expect(response.status).toBe(422);
+    expect(writes).toHaveLength(0);
   });
 });
 
-describe("a recusa do PATCH diz QUAL campo passou do teto", () => {
-  const t = (texto: string) => texto;
+describe("PATCH refusal says WHICH field has passed the ceiling", () => {
+  const t = (text: string) => text;
 
-  it("descrição no teto grava; um caractere a mais é recusado e a frase nomeia o campo", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(adminCom({ task_plans: [] }) as never);
+  it("description on the ceiling engraves; one more character is rejected and the phrase names the field", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(adminWith({ task_plans: [] }) as never);
 
-    const noTeto = await PATCH(
-      requisicao({ planos: [{ ...PLANO, descricao: "$%&".repeat(100) }] }),
+    const inCeiling = await PATCH(
+      request({ planos: [{ ...PLAN, descricao: "$%&".repeat(100) }] }),
     );
-    expect(noTeto.status, "300 caracteres com $%& cabem").toBe(200);
+    expect(inCeiling.status, "300 caracteres com $%& cabem").toBe(200);
 
-    const longa = { ...PLANO, descricao: "a".repeat(LIMITES_DO_PLANO.descricao + 1) };
-    const res = await PATCH(requisicao({ planos: [PLANO, longa] }));
-    const corpo = (await res.json()) as { error: { details: Record<string, unknown> } };
+    const long = { ...PLAN, descricao: "a".repeat(LIMITES_DO_PLANO.descricao + 1) };
+    const response = await PATCH(request({ planos: [PLAN, long] }));
+    const body = (await response.json()) as { error: { details: Record<string, unknown> } };
 
-    expect(res.status).toBe(422);
-    expect(Object.keys(corpo.error.details)).toEqual(["1.descricao"]);
-    expect(explicarRecusaDoPlano(corpo.error.details, t)).toBe(
+    expect(response.status).toBe(422);
+    expect(Object.keys(body.error.details)).toEqual(["1.descricao"]);
+    expect(explicarRecusaDoPlano(body.error.details, t)).toBe(
       "The plan description can have up to 300 characters.",
     );
   });
 
-  it("título e prazo do passo dizem QUAL passo", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(adminCom({ task_plans: [] }) as never);
-    const passo = PLANO.passos[0]!;
+  it("step title and deadline tell WHICH step", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(adminWith({ task_plans: [] }) as never);
+    const step = PLAN.passos[0]!;
     const torto = {
-      ...PLANO,
-      passos: [passo, { ...passo, titulo: "x".repeat(LIMITES_DO_PLANO.tituloDoPasso + 1) }],
+      ...PLAN,
+      passos: [step, { ...step, titulo: "x".repeat(LIMITES_DO_PLANO.tituloDoPasso + 1) }],
     };
 
-    const res = await PATCH(requisicao({ planos: [torto] }));
-    const corpo = (await res.json()) as { error: { details: Record<string, unknown> } };
-    expect(explicarRecusaDoPlano(corpo.error.details, t)).toBe(
+    const response = await PATCH(request({ planos: [torto] }));
+    const body = (await response.json()) as { error: { details: Record<string, unknown> } };
+    expect(explicarRecusaDoPlano(body.error.details, t)).toBe(
       "The title of step 2 can have up to 200 characters.",
     );
 

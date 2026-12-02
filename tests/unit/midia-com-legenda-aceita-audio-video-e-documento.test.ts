@@ -5,26 +5,26 @@ import { classificarMidiaComLegenda } from "@/lib/messaging/media/midia-com-lege
 import { wahaSendPlanFor } from "@/lib/waha/media-send";
 
 const sendMessageHandler = vi.fn();
-const espacarEnvio = vi.fn();
+const spaceSend = vi.fn();
 const serviceForAutomation = vi.fn();
-const assertAgendaEffectSupabase = vi.fn();
-const reportarEnvio = vi.fn();
+const assertCalendarEffectSupabase = vi.fn();
+const reportSend = vi.fn();
 
 vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => sendMessageHandler(...args),
 }));
 vi.mock("@/lib/automation/throttle", () => ({
-  espacarEnvio: (...args: unknown[]) => espacarEnvio(...args),
+  espacarEnvio: (...args: unknown[]) => spaceSend(...args),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
 vi.mock("@/lib/atendimento/origem-automacao", () => ({
   serviceForAutomation: (...args: unknown[]) => serviceForAutomation(...args),
 }));
 vi.mock("@/lib/agenda/efeito", () => ({
-  assertAgendaEffectSupabase: (...args: unknown[]) => assertAgendaEffectSupabase(...args),
+  assertAgendaEffectSupabase: (...args: unknown[]) => assertCalendarEffectSupabase(...args),
 }));
 vi.mock("@/lib/automation/desfecho-do-envio", () => ({
-  reportarEnvio: (...args: unknown[]) => reportarEnvio(...args),
+  reportarEnvio: (...args: unknown[]) => reportSend(...args),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 
@@ -32,43 +32,43 @@ import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/send-whatsapp";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
-const HORA = 3_600_000;
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
+const HOUR = 3_600_000;
 
-const FRONTEIRA = {
+const BOUNDARY = {
   organization_id: ORG,
-  contact_id: CONTATO,
-  conversation_id: CONVERSA,
+  contact_id: CONTACT,
+  conversation_id: CONVERSATION,
   service_revision: 1,
   demanda_id: null,
   demanda_revision: null,
 };
 
-/** Dublê do cliente admin: as duas leituras da régua da janela (conversa e sessão). */
-function bancoFalso(input: { provider: string | null; ultimoInbound: string | null }) {
-  const from = (tabela: string) => {
-    const encadeavel: Record<string, unknown> = {};
+
+function databaseFalse(input: { provider: string | null; ultimoInbound: string | null }) {
+  const from = (table: string) => {
+    const chainable: Record<string, unknown> = {};
     for (const metodo of ["select", "eq", "is", "in", "order", "limit", "update"]) {
-      encadeavel[metodo] = () => encadeavel;
+      chainable[metodo] = () => chainable;
     }
-    encadeavel.maybeSingle = async () => {
-      if (tabela === "conversations") {
-        return { data: { last_inbound_at: input.ultimoInbound, channel_session_id: CANAL }, error: null };
+    chainable.maybeSingle = async () => {
+      if (table === "conversations") {
+        return { data: { last_inbound_at: input.ultimoInbound, channel_session_id: CHANNEL }, error: null };
       }
-      if (tabela === "channel_sessions") return { data: { provider: input.provider }, error: null };
+      if (table === "channel_sessions") return { data: { provider: input.provider }, error: null };
       return { data: null, error: null };
     };
-    encadeavel.single = encadeavel.maybeSingle;
-    return encadeavel;
+    chainable.single = chainable.maybeSingle;
+    return chainable;
   };
   return { from } as unknown as ActionCtx["admin"];
 }
 
-function executar(config: Record<string, unknown>, admin: ActionCtx["admin"]): Promise<ActionResultDetail> {
-  const acao = getAction("send_whatsapp_message");
-  if (!acao) throw new Error("send_whatsapp_message não está registrada");
+function run(config: Record<string, unknown>, admin: ActionCtx["admin"]): Promise<ActionResultDetail> {
+  const action = getAction("send_whatsapp_message");
+  if (!action) throw new Error("send_whatsapp_message não está registrada");
   const ctx: ActionCtx = {
     admin,
     organizationId: ORG,
@@ -76,33 +76,33 @@ function executar(config: Record<string, unknown>, admin: ActionCtx["admin"]): P
     ruleName: "Boas-vindas em áudio",
     event: { id: "evento-1" } as ActionCtx["event"],
     requestId: "req-1",
-    context: { contact: { id: CONTATO, phone_number: "+551****8888" } },
+    context: { contact: { id: CONTACT, phone_number: "+551****8888" } },
   };
-  return acao.execute(ctx, config);
+  return action.execute(ctx, config);
 }
 
-/** O `input` que chegou ao handler de envio, na última chamada. */
-function envio(): Record<string, unknown> {
-  const chamada = sendMessageHandler.mock.calls.at(-1);
-  if (!chamada) throw new Error("o handler de envio não foi chamado");
-  return chamada[2] as Record<string, unknown>;
+
+function send(): Record<string, unknown> {
+  const call = sendMessageHandler.mock.calls.at(-1);
+  if (!call) throw new Error("o handler de envio não foi chamado");
+  return call[2] as Record<string, unknown>;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   sendMessageHandler.mockResolvedValue({ id: "mensagem-1", status: "sent" });
-  espacarEnvio.mockResolvedValue(undefined);
-  serviceForAutomation.mockResolvedValue(FRONTEIRA);
-  assertAgendaEffectSupabase.mockResolvedValue(undefined);
-  reportarEnvio.mockImplementation(async (_ctx, type: string) => ({
+  spaceSend.mockResolvedValue(undefined);
+  serviceForAutomation.mockResolvedValue(BOUNDARY);
+  assertCalendarEffectSupabase.mockResolvedValue(undefined);
+  reportSend.mockImplementation(async (ctxLocal, type: string) => ({
     type,
     status: "success" as const,
     detail: { message_id: "mensagem-1" },
   }));
 });
 
-describe("classificarMidiaComLegenda — os tipos novos (#2972)", () => {
-  it("áudio: classificado como `audio`, com o MIME que a régua derivou", () => {
+describe("classifyMediaWithCaption — the new types (#2972)", () => {
+  it("audio: classified as `audio`, with the MIME that the ruler derived", () => {
     for (const [url, mime] of [
       ["https://cdn.exemplo/recado.ogg", "audio/ogg"],
       ["https://cdn.exemplo/recado.opus", "audio/ogg"],
@@ -113,7 +113,7 @@ describe("classificarMidiaComLegenda — os tipos novos (#2972)", () => {
     }
   });
 
-  it("vídeo: classificado como `video`", () => {
+  it("video: rated `video`", () => {
     for (const [url, mime] of [
       ["https://cdn.exemplo/produto.mp4", "video/mp4"],
       ["https://cdn.exemplo/produto.3gp", "video/3gpp"],
@@ -123,7 +123,7 @@ describe("classificarMidiaComLegenda — os tipos novos (#2972)", () => {
     }
   });
 
-  it("documento qualquer: planilha, docx, pptx, zip e csv saem como `document`", () => {
+  it("any document: spreadsheet, docx, pptx, zip and csv come out as `document`", () => {
     for (const url of [
       "https://cdn.exemplo/custos.xlsx",
       "https://cdn.exemplo/contrato.docx",
@@ -135,9 +135,9 @@ describe("classificarMidiaComLegenda — os tipos novos (#2972)", () => {
     }
   });
 
-  it("o MIME declarado continua vencendo a extensão nos tipos novos", () => {
-    // Um `.ogg` servido como vídeo tem de sair como vídeo: quem declarou o tipo
-    // sabe mais que o nome do arquivo — a mesma precedência do #2734.
+  it("the declared MIME continues to beat the extension in new types", () => {
+
+
     expect(classificarMidiaComLegenda("https://cdn.exemplo/x.ogg", "video/mp4")).toEqual({
       ok: true,
       type: "video",
@@ -145,7 +145,7 @@ describe("classificarMidiaComLegenda — os tipos novos (#2972)", () => {
     });
   });
 
-  it("CONTROLE: imagem e PDF seguem idênticos ao que o #2856 publicou", () => {
+  it("CONTROL: image and PDF remain identical to what #2856 published", () => {
     expect(classificarMidiaComLegenda("https://cdn.exemplo/a.png")).toEqual({
       ok: true,
       type: "image",
@@ -158,14 +158,14 @@ describe("classificarMidiaComLegenda — os tipos novos (#2972)", () => {
     });
   });
 
-  it("CONTROLE: o que não é um arquivo identificável continua RECUSADO", () => {
+  it("CONTROL: what is not an identifiable file remains REFUSED", () => {
     for (const url of [
       "https://cdn.exemplo/arquivo-sem-extensao",
       "https://cdn.exemplo/relatorio.qzx",
       "nao-e-url",
       "https://cdn.exemplo/",
-      // `.webm` é a MESMA extensão para áudio e vídeo: sem MIME declarado, mandar
-      // um como o outro seria o envio errado que ninguém vê.
+
+
       "https://cdn.exemplo/gravacao.webm",
     ]) {
       const r = classificarMidiaComLegenda(url);
@@ -175,8 +175,8 @@ describe("classificarMidiaComLegenda — os tipos novos (#2972)", () => {
   });
 });
 
-describe("wahaSendPlanFor — o endpoint que cada tipo usa", () => {
-  it("áudio sai por `sendVoice` com `convert: true` (mensagem de voz, não arquivo)", () => {
+describe("wahaSendPlanFor — the endpoint each type uses", () => {
+  it("audio comes out through `sendVoice` with `convert: true` (voice message, not file)", () => {
     expect(
       wahaSendPlanFor("audio", { url: "https://cdn.exemplo/recado.ogg", mime: "audio/ogg" }),
     ).toEqual({
@@ -185,7 +185,7 @@ describe("wahaSendPlanFor — o endpoint que cada tipo usa", () => {
     });
   });
 
-  it("vídeo sai por `sendVideo`, com o texto de legenda quando há", () => {
+  it("video comes out through `sendVideo`, with the subtitle text when there is", () => {
     expect(
       wahaSendPlanFor("video", { url: "https://cdn.exemplo/produto.mp4", mime: "video/mp4", caption: "Olha o produto." }),
     ).toMatchObject({
@@ -194,7 +194,7 @@ describe("wahaSendPlanFor — o endpoint que cada tipo usa", () => {
     });
   });
 
-  it("documento sai por `sendFile`, com o texto de legenda quando há", () => {
+  it("document comes out through `sendFile`, with the caption text when there is", () => {
     expect(
       wahaSendPlanFor("document", { url: "https://cdn.exemplo/custos.xlsx", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", caption: "Segue a planilha." }),
     ).toMatchObject({
@@ -203,103 +203,103 @@ describe("wahaSendPlanFor — o endpoint que cada tipo usa", () => {
     });
   });
 
-  it("áudio NÃO leva legenda: no WhatsApp a nota de voz não tem `caption`", () => {
-    // O texto do passo não vira legenda aqui — e o desfecho é DECLARADO no PR,
-    // não silencioso: o que sai é a nota de voz, sem um texto solto no lugar.
-    const plano = wahaSendPlanFor("audio", {
+  it("audio does NOT have subtitles: on WhatsApp the voice note does not have `caption`", () => {
+
+
+    const plan = wahaSendPlanFor("audio", {
       url: "https://cdn.exemplo/recado.ogg",
       mime: "audio/ogg",
       caption: "Escuta o recado.",
     });
-    expect(plano.payload).not.toHaveProperty("caption");
+    expect(plan.payload).not.toHaveProperty("caption");
   });
 });
 
-describe("send_whatsapp_message — os tipos novos saem pela MESMA cadeia do #2856", () => {
-  it("áudio do operador: chega ao handler como `audio`, com URL, MIME e o texto de legenda", async () => {
-    const r = await executar(
-      { channel_session_id: CANAL, template: "Escuta o recado, {{primeiro_nome}}.", media_url: "https://cdn.exemplo/recado.ogg" },
-      bancoFalso({ provider: "waha", ultimoInbound: null }),
+describe("send_whatsapp_message — new types go out through the SAME chain as #2856", () => {
+  it("operator audio: arrives at the handler as `audio`, with URL, MIME and subtitle text", async () => {
+    const r = await run(
+      { channel_session_id: CHANNEL, template: "Escuta o recado, {{primeiro_nome}}.", media_url: "https://cdn.exemplo/recado.ogg" },
+      databaseFalse({ provider: "waha", ultimoInbound: null }),
     );
 
     expect(r.status).toBe("success");
     expect(sendMessageHandler).toHaveBeenCalledTimes(1);
-    expect(envio()).toMatchObject({
-      conversation_id: CONVERSA,
+    expect(send()).toMatchObject({
+      conversation_id: CONVERSATION,
       type: "audio",
       media_url: "https://cdn.exemplo/recado.ogg",
       media_mime: "audio/ogg",
     });
-    // A legenda é o texto da regra renderizado, não a marcação crua.
-    expect(String(envio().body)).not.toContain("{{");
-    expect(String(envio().body).length).toBeGreaterThan(0);
+
+    expect(String(send().body)).not.toContain("{{");
+    expect(String(send().body).length).toBeGreaterThan(0);
   });
 
-  it("vídeo curto: chega ao handler como `video`", async () => {
-    const r = await executar(
-      { channel_session_id: CANAL, template: "Olha o produto.", media_url: "https://cdn.exemplo/produto.mp4" },
-      bancoFalso({ provider: "waha", ultimoInbound: null }),
+  it("short video: arrives at the handler as `video`", async () => {
+    const r = await run(
+      { channel_session_id: CHANNEL, template: "Olha o produto.", media_url: "https://cdn.exemplo/produto.mp4" },
+      databaseFalse({ provider: "waha", ultimoInbound: null }),
     );
 
     expect(r.status).toBe("success");
-    expect(envio()).toMatchObject({ type: "video", media_url: "https://cdn.exemplo/produto.mp4", media_mime: "video/mp4" });
+    expect(send()).toMatchObject({ type: "video", media_url: "https://cdn.exemplo/produto.mp4", media_mime: "video/mp4" });
   });
 
-  it("documento genérico: chega ao handler como `document`", async () => {
-    const r = await executar(
-      { channel_session_id: CANAL, template: "Segue a planilha.", media_url: "https://cdn.exemplo/custos.xlsx" },
-      bancoFalso({ provider: "waha", ultimoInbound: null }),
+  it("generic document: arrives at the handler as `document`", async () => {
+    const r = await run(
+      { channel_session_id: CHANNEL, template: "Segue a planilha.", media_url: "https://cdn.exemplo/custos.xlsx" },
+      databaseFalse({ provider: "waha", ultimoInbound: null }),
     );
 
     expect(r.status).toBe("success");
-    expect(envio()).toMatchObject({ type: "document", media_url: "https://cdn.exemplo/custos.xlsx" });
+    expect(send()).toMatchObject({ type: "document", media_url: "https://cdn.exemplo/custos.xlsx" });
   });
 
-  it("CONTROLE: o canal oficial com a janela FECHADA recusa os tipos novos — e o texto não sai sozinho", async () => {
-    const trintaHorasAtras = new Date(Date.now() - 30 * HORA).toISOString();
-    for (const media_url of [
+  it("CONTROL: the official channel with the window CLOSED refuses new types — and the text does not come out on its own", async () => {
+    const trintaHoursBehind = new Date(Date.now() - 30 * HOUR).toISOString();
+    for (const average_url of [
       "https://cdn.exemplo/recado.ogg",
       "https://cdn.exemplo/produto.mp4",
       "https://cdn.exemplo/custos.xlsx",
     ]) {
       vi.clearAllMocks();
-      const r = await executar(
-        { channel_session_id: CANAL, template: "Olha isso.", media_url },
-        bancoFalso({ provider: "meta_cloud", ultimoInbound: trintaHorasAtras }),
+      const r = await run(
+        { channel_session_id: CHANNEL, template: "Olha isso.", media_url: average_url },
+        databaseFalse({ provider: "meta_cloud", ultimoInbound: trintaHoursBehind }),
       );
 
-      expect(r.status, media_url).toBe("failed");
-      expect(String(r.error), media_url).toMatch(/24-hour window is closed/i);
-      expect(sendMessageHandler, media_url).not.toHaveBeenCalled();
-      expect(espacarEnvio, media_url).not.toHaveBeenCalled();
+      expect(r.status, average_url).toBe("failed");
+      expect(String(r.error), average_url).toMatch(/24-hour window is closed/i);
+      expect(sendMessageHandler, average_url).not.toHaveBeenCalled();
+      expect(spaceSend, average_url).not.toHaveBeenCalled();
     }
   });
 
-  it("CONTROLE: imagem e PDF continuam saindo igual, com a legenda", async () => {
-    const imagem = await executar(
-      { channel_session_id: CANAL, template: "Olha o catálogo.", media_url: "https://cdn.exemplo/oferta.png" },
-      bancoFalso({ provider: "waha", ultimoInbound: null }),
+  it("CONTROL: image and PDF continue to appear the same, with the caption", async () => {
+    const image = await run(
+      { channel_session_id: CHANNEL, template: "Olha o catálogo.", media_url: "https://cdn.exemplo/oferta.png" },
+      databaseFalse({ provider: "waha", ultimoInbound: null }),
     );
-    expect(imagem.status).toBe("success");
-    expect(envio()).toMatchObject({ type: "image", media_mime: "image/png" });
-    expect(String(envio().body).length).toBeGreaterThan(0);
+    expect(image.status).toBe("success");
+    expect(send()).toMatchObject({ type: "image", media_mime: "image/png" });
+    expect(String(send().body).length).toBeGreaterThan(0);
 
     vi.clearAllMocks();
     sendMessageHandler.mockResolvedValue({ id: "mensagem-1", status: "sent" });
-    espacarEnvio.mockResolvedValue(undefined);
-    serviceForAutomation.mockResolvedValue(FRONTEIRA);
-    assertAgendaEffectSupabase.mockResolvedValue(undefined);
-    reportarEnvio.mockImplementation(async (_ctx, type: string) => ({
+    spaceSend.mockResolvedValue(undefined);
+    serviceForAutomation.mockResolvedValue(BOUNDARY);
+    assertCalendarEffectSupabase.mockResolvedValue(undefined);
+    reportSend.mockImplementation(async (ctxLocal, type: string) => ({
       type,
       status: "success" as const,
       detail: { message_id: "mensagem-1" },
     }));
 
-    const pdf = await executar(
-      { channel_session_id: CANAL, template: "Segue a proposta.", media_url: "https://cdn.exemplo/proposta.pdf" },
-      bancoFalso({ provider: "waha", ultimoInbound: null }),
+    const pdf = await run(
+      { channel_session_id: CHANNEL, template: "Segue a proposta.", media_url: "https://cdn.exemplo/proposta.pdf" },
+      databaseFalse({ provider: "waha", ultimoInbound: null }),
     );
     expect(pdf.status).toBe("success");
-    expect(envio()).toMatchObject({ type: "document", media_mime: "application/pdf" });
+    expect(send()).toMatchObject({ type: "document", media_mime: "application/pdf" });
   });
 });

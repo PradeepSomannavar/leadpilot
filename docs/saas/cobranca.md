@@ -1,256 +1,256 @@
-# Cobrar os seus clientes
+# Charge your customers
 
-Com a **Stripe** ou o **Asaas** conectados, o próprio DeskcommCRM cobra cada empresa-cliente,
-avisa quem atrasou, suspende quem não paga e libera quem pagou. A cobrança vem **desligada**
-em toda instalação: quem não revende nunca a vê.
+With **Stripe** or **Asaas** connected, DeskcommCRM itself charges each client company,
+warns those who are late, suspends those who do not pay and releases those who have paid. The charge is **off**
+in every installation: those who don't resell it never see it.
 
-Com outro provedor (Pix direto, link avulso), a cobrança é manual: veja o
-[caminho manual](#caminho-manual) no fim.
+With another provider (Pix direct, separate link), billing is manual: see the
+[manual path](#caminho-manual) at the end.
 
-O desenho e as decisões estão na spec
+The design and decisions are in the spec
 [`../superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`](../superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md)
-e na [ADR-0004](../adr/0004-cobranca-do-revendedor.md).
+and in [ADR-0004](../adr/0004-cobranca-do-revendedor.md).
 
-## Stripe ou Asaas
+## Stripe or Asaas
 
-| | Stripe (conta Brasil) | Asaas |
+| | Stripe (Brazil account) | Asaas |
 |---|---|---|
-| Desde a versão | 1.78.0 | 1.79.0 |
-| Como o cliente paga | Cartão recorrente, cobrado sozinho todo mês. É o único meio testado no sistema. Não tem Pix | **Pix, boleto ou cartão**, escolhido na fatura a cada cobrança. Não é débito automático: o cliente paga cada fatura |
-| O que o cliente informa | Os dados do cartão, na página da Stripe | O **CPF ou CNPJ** de quem paga, antes de assinar. Vai direto para o Asaas e não fica guardado no sistema |
-| Trocar cartão e ver faturas | Botão **Gerenciar pagamento** (portal da Stripe) | Não há portal: o cliente abre a fatura de cada mês |
-| Nota fiscal | O DeskcommCRM não emite | O DeskcommCRM não emite; a emissão, se você quiser, é no painel do Asaas |
-| Preço mínimo do plano | R$ 5,00 | R$ 5,00 |
+| Since version | 1.78.0 | 1.79.0 |
+| How the customer pays | Recurring card, charged alone every month. It is the only means tested in the system. There is no Pix | **Pix, bank slip or card**, chosen on the invoice for each charge. It is not automatic debit: the customer pays each invoice |
+| What the customer reports | Card details, on the Stripe page | The **CPF or CNPJ** of the person paying, before signing. It goes directly to Asaas and is not saved in the system |
+| Exchange card and view invoices | **Manage payment** button (Stripe portal) | There is no portal: the customer opens each month's invoice |
+| Invoice | DeskcommCRM does not emit | DeskcommCRM does not emit; the broadcast, if you want, is on the Asaas panel |
+| Minimum plan price | R$ 5.00 | R$ 5.00 |
 
-Vende para pequena empresa brasileira que paga no Pix ou no boleto? **Asaas.** Cliente que
-prefere cartão no automático? **Stripe.** Uma instalação trabalha com um provedor por vez.
-Trocar de provedor só é possível enquanto nenhuma empresa paga de verdade pelo provedor atual:
-depois disso a tela recusa, para não deixar essas assinaturas sem leitura.
+Do you sell to small Brazilian companies that pay Pix or by bank slip? **Asaas.** Customer who
+Do you prefer automatic card? **Stripe.** An installation works with one provider at a time.
+Changing providers is only possible while no company actually pays for the current provider:
+After that, the screen refuses, so as not to leave these signatures unread.
 
-## Antes de começar
+## Before you start
 
-- O sistema num endereço **https público**. Os dois provedores só avisam pagamento num
-  endereço assim; com o domínio errado, a tela da Conexão avisa e não deixa conectar. O
-  endereço vem da instalação (`NEXT_PUBLIC_APP_URL` no `.env`), não do navegador.
-- O **envio de e-mail** configurado (painel › E-mail). Sem ele, os avisos de atraso aparecem
-  só dentro do sistema.
-- A chave de cifra do servidor (`AI_CRED_AES_KEY`), que o instalador já gera. Sem ela a
-  Conexão recusa, porque a chave do provedor é guardada cifrada.
+- The system at a **public https** address. Both providers only notify payment in a
+  address like this; with the wrong domain, the Connection screen warns and does not allow you to connect. O
+  address comes from the installation (`NEXT_PUBLIC_APP_URL` on `.env`), not from the browser.
+- The **email sending** configured (panel › Email). Without it, delay warnings appear
+  only within the system.
+- The server cipher key (`AI_CRED_AES_KEY`), which the installer already generates. Without her the
+  Connection is refused, because the provider's key is stored encrypted.
 
-## Ligar e conectar
+## Call and connect
 
-1. **Ligar.** Painel › **Recursos opcionais** › **Cobrança dos seus clientes**. O item
-   **Cobrança** aparece no menu do painel. As empresas que já existem ficam **isentas**:
-   você escolhe quem passa a pagar.
-2. **Conectar.** **Cobrança** › aba **Conexão** › campo **Provedor**. Comece **sempre pela
-   chave de teste**.
+1. **Call.** Dashboard › **Optional features** › **Bill your customers**. The item
+   **Billing** appears in the panel menu. Companies that already exist are **exempt**:
+   you choose who pays.
+2. **Connect.** **Billing** › **Connection** tab › **Provider** field. **Always start with
+   test key**.
 
 ### Stripe
 
-1. Na Stripe, em **Desenvolvedores › Chaves de API**, copie a chave de teste (`sk_test_` ou
+1. In Stripe, under **Developers › API Keys**, copy the test key (`sk_test_` or
    `rk_test_`).
-2. Cole em **Chave secreta** e clique em **Testar e conectar**.
-3. Aparecem o selo **MODO DE TESTE** e "Os avisos de pagamento chegam em …". O sistema
-   cadastra o aviso de pagamento (o webhook) na Stripe sozinho.
+2. Paste in **Secret Key** and click **Test and Connect**.
+3. The **TEST MODE** seal appears and "Payment reminders arrive in …". The system
+   register the payment advice (the webhook) at Stripe alone.
 
-Uma chave restrita (`rk_`) precisa de escrita em **produtos**, clientes, assinaturas, checkout,
-portal e avisos (webhooks), e de leitura de faturas. O "Testar e conectar" lê clientes e cadastra
-o portal e o aviso de pagamento, mas não toca em produtos: uma chave sem **produtos** conecta, e o
-erro só aparece quando o primeiro cliente clica em **Assinar**, porque é no checkout que o sistema
-cria o produto do plano na Stripe.
+A restricted key (`rk_`) needs writing to **products**, customers, subscriptions, checkout,
+portal and notices (webhooks), and reading invoices. "Test and connect" reads customers and registers
+the portal and the payment notice, but does not touch products: a key without **products** connects, and the
+error only appears when the first customer clicks on **Subscribe**, because it is at checkout that the system
+creates the plan product at Stripe.
 
 ### Asaas
 
-1. Comece pela conta de **sandbox** do Asaas (a conta de testes, em que nenhum pagamento é real). Em **Integrações › Chaves de API**, copie a
-   chave: a de sandbox começa com `$aact_hmlg_` e a de produção com `$aact_prod_`. É pelo
-   começo da chave que o sistema sabe se é teste.
-2. Cole em **Chave de API do Asaas** e clique em **Testar e conectar**.
-3. Aparecem o selo **MODO DE TESTE**, "Chave conectada" com só os 4 últimos caracteres e
-   "Os avisos de pagamento chegam em …". Normalmente o sistema cadastra o aviso no Asaas
-   sozinho, pela API.
-4. Se aparecer o quadro **"Falta um passo: cadastre o aviso de pagamento no Asaas"**, siga-o:
-   no Asaas, **Integrações › Webhooks** › **Adicionar** (ou edite o aviso que já tiver o mesmo
-   endereço e troque só o token), preencha os campos como o quadro mostra, cole a **URL do
-   aviso** e o **Token de autenticação**, marque os eventos listados e clique em **Pronto, já
-   cadastrei**. O token aparece **uma vez só**: se sair da tela sem copiá-lo, conecte de novo.
+1. Start with Asaas's **sandbox** account (the test account, where no payments are real). Under **Integrations › API Keys**, copy the
+   chave: the sandbox one starts with `$aact_hmlg_` and the production one with `$aact_prod_`. It's fur
+   start of the key so the system knows if it is a test.
+2. Paste in **Asaas** API Key and click **Test and Connect**.
+3. The **TEST MODE** seal appears, "Key connected" with only the last 4 characters and
+   "Payment notices arrive on …". Normally the system registers the notice at Asaas
+   alone, via the API.
+4. If the box **"One step left: register the payment notice at Asaas"** appears, follow it:
+   at Asaas, **Integrations › Webhooks** › **Add** (or edit the notice that already has the same
+   address and just change the token), fill in the fields as shown in the table, paste the **URL of the
+   warning** and **Authentication Token**, check the events listed and click **Ready, now
+   I registered**. The token appears **only once**: if you leave the screen without copying it, connect again.
 
-Quem avisa o pagador é a régua do sistema, e ele pede ao Asaas que não mande os avisos dele.
-Mesmo assim, quem paga pode receber também o aviso padrão do Asaas: na conta de testes, a
-configuração de avisos do cliente continuou ligada (8 de 8 avisos com algum canal, em
-`evidence/cobranca-asaas/smoke-asaas.txt`), e se o aviso chega mesmo não foi medido. Se
-incomodar, desligue os avisos desse cliente no painel do Asaas.
+The person who notifies the payer is the ruler of the system, and he asks Asaas not to send his notices.
+Even so, whoever pays can also receive the standard warning from Asaas: in the test account, the
+client warning configuration remained on (8 out of 8 warnings with some channel, in
+`evidence/cobranca-asaas/smoke-asaas.txt`), and whether the warning actually arrives has not been measured. Se
+bother you, turn off warnings for that client on the Asaas dashboard.
 
-## Planos
+## Plans
 
-Aba **Planos**:
+**Plans** tab:
 
-| Campo | O que saber |
+| Field | What to know |
 |---|---|
-| Nome do plano | Até 60 caracteres |
-| Preço (R$) | A partir de R$ 5,00 |
-| Intervalo de cobrança | Mensal ou Anual |
-| Dias de teste grátis | De 0 a 90; o padrão é 14. **0 = entrada paga:** a empresa que nasce nesse plano fica suspensa até o provedor confirmar o primeiro pagamento |
-| Máximo de pessoas | Vazio = sem limite |
-| Máximo de números conectados | Vazio = sem limite |
-| Teto de uso de IA por mês (US$) | Só para a empresa que usa a chave de IA da instalação. Com a chave da própria empresa (BYOK), não se aplica |
+| Plan name | Up to 60 characters |
+| Price (R$) | From R$5.00 |
+| Billing interval | Monthly or Annual |
+| Free trial days | From 0 to 90; the default is 14. **0 = entry paid:** the company created under this plan is suspended until the provider confirms the first payment |
+| Maximum people | Empty = no limit |
+| Maximum connected numbers | Empty = no limit |
+| AI usage ceiling per month (US$) | Only for the company using the installation's AI key. With the company's own key (BYOK), it does not apply |
 
-- **Salvar plano** grava. Depois, no plano que quem se cadastra sozinho deve ganhar, clique em
-  **Usar no cadastro** (o plano padrão).
-- Com a cobrança ligada, **toda empresa nova nasce com plano**: o que a pessoa escolhe na tela de
-  cadastro (a lista mostra os planos visíveis às empresas e já vem marcada no padrão) ou, sem
-  escolha (entrada pelo Google, integração), o padrão.
-- **Sem plano padrão, mas com planos visíveis às empresas:** o "Entrar com Google" some da tela
-  de cadastro, o cadastro sem plano é recusado e a integração (`/api/v1/tenants/provision`)
-  recebe `409 plano_obrigatorio`. A aba Planos avisa quando você está nessa situação. Quem
-  entra pela primeira vez com o Google pela tela de login escolhe o plano na tela seguinte.
-- **Sem plano nenhum** (nenhum padrão e nenhum visível às empresas): tudo como antes da cobrança
-  por plano — quem se cadastra sozinho fica **isento** (usa de graça e sem limite) e o Google
+- **Save plan** saves. Then, in the plan that those who sign up alone should win, click
+**Use when registering** (the standard plan).
+- With charging on, **every new company is born with a plan**: what the person chooses on the payment screen
+registration (the list shows the plans visible to companies and is already marked in the standard) or, without
+choose (input by Google, integration), the default.
+- **No standard plan, but with plans visible to companies:** "Login with Google" disappears from the screen
+registration process, registration without a plan is refused and integration (`/api/v1/tenants/provision`)
+receives `409 plano_obrigatorio`. The Plans tab notifies you when you are in this situation. Who
+Enter for the first time with Google through the login screen and choose the plan on the next screen.
+- **No plan at all** (no standard and none visible to companies): everything as before billing
+per plan — anyone who signs up alone is **exempt** (uses for free and without limit) and Google
   aparece.
-- O preço e o intervalo de um plano **travam** quando alguém o assina. Para mudar, arquive e crie
-  outro.
-- Plano negociado com um só cliente: **Esconder das empresas**. Ele ganha o selo "Só você
-  atribui", e a empresa não o vê nem o escolhe.
+- A plan's price and range **lock** when someone signs up for it. To change, archive and create
+other.
+- Plan negotiated with a single client: **Hide from companies**. He earns the "Only you" seal
+assigns", and the company neither sees nor chooses it.
 
-## Testar e publicar
+## Test and publish
 
-1. Crie uma empresa de teste com outro e-mail seu e, em **Plano de cobrança**, escolha um plano.
-2. Abra o convite numa janela anônima, vá em **Configurações › Plano e cobrança** e assine:
-   - **Stripe:** clique em **Assinar** e pague com o cartão de teste `4242 4242 4242 4242`,
-     qualquer validade futura e qualquer CVC.
-   - **Asaas:** preencha **CPF ou CNPJ de quem paga** (sem documento válido o botão fica
-     desligado), clique em **Assinar** e depois em **Abrir a fatura**. Confirme o pagamento de
-     teste pelo sandbox, volte e clique em **Já paguei**: Pix confirma em minutos, boleto em
-     até 1 dia útil.
-3. Em **Cobrança › Visão geral**, a lista "Primeira cobrança: o que falta" mostra o que ainda
-   falta.
-4. Deu certo? Volte à **Conexão** e troque pela chave de produção (`sk_live_`/`rk_live_` ou
-   `$aact_prod_`). Até lá, clientes reais **não conseguem pagar**, e uma faixa avisa disso. Se
-   alguma empresa assinou em teste, a tela avisa que ela volta para o teste grátis; confirme em
-   **Publicar mesmo assim**.
+1. Create a test company with another email address of yours and, under **Billing plan**, choose a plan.
+2. Open the invitation in an incognito window, go to **Settings › Plan and billing** and sign:
+   - **Stripe:** click **Subscribe** and pay with test card `4242 4242 4242 4242`,
+any future validity and any CVC.
+   - **Asaas:** fill in **CPF or CNPJ of the person paying** (without a valid document the button remains
+off), click **Sign** and then **Open invoice**. Confirm payment of
+test through the sandbox, go back and click on **Already paid**: Pix confirm in minutes, invoice in
+up to 1 business day.
+3. In **Billing › Overview**, the "First billing: what's missing" list shows what's left
+   is missing.
+4. Did it work? Go back to **Connection** and change it to the production key (`sk_live_`/`rk_live_` or
+`$aact_prod_`). Until then, real customers **can't pay**, and a banner warns of this. Se
+some company has signed up for a trial, the screen notifies you that it is back to the free trial; confirm in
+**Publish anyway**.
 
-A compra de teste pela tela foi provada contra a Stripe de verdade, em modo de teste. Com o
-Asaas, ela foi provada contra a conta de testes do Asaas por programa e, pela tela, contra um
-simulador do Asaas; a compra **pela tela** contra a conta de testes de verdade ainda não foi
-feita. (Para quem audita: o teste de tela da Stripe passou em 08/10/2026, commit `f2a65a7ae`; o
-do Asaas é `scripts/smoke-asaas.ts` e `tests/e2e/cobranca-asaas.spec.ts`.)
+The screen test purchase was proven against the real Stripe, in test mode. With the
+Asaas, it was proven against Asaas's test account by program and, by screen, against a
+Asaas simulator; the purchase **through the screen** against the real test account has not yet been
+done. (For those auditing: Stripe screen test passed on 10/08/2026, commit `f2a65a7ae`;
+of Asaas is `scripts/smoke-asaas.ts` and `tests/e2e/cobranca-asaas.spec.ts`.)
 
-## A régua
+## The ruler
 
-Aba **Régua** › **Dias de tolerância** (de 5 a 30, padrão 7) › **Salvar régua**.
+**Ruler** tab › **Tolerance days** (from 5 to 30, default 7) › **Save ruler**.
 
-| Quando | O que acontece |
+| When | What happens |
 |---|---|
-| Dia 0 | Aviso de pagamento não identificado, com o link para pagar |
-| Dia da tolerância menos 2 | Aviso final, com a data da suspensão |
-| Dia da tolerância, e pelo menos 48 h depois do aviso final | A empresa é suspensa |
-| Pagou | Volta a funcionar sozinha, na hora, sem disparar o que ficou parado |
+| Day 0 | Unidentified payment notice, with link to pay |
+| Tolerance day minus 2 | Final notice, with the date of suspension |
+| Day of tolerance, and at least 48 hours after the final warning | The company is suspended |
+| Paid | It starts working again on its own, immediately, without triggering what was stopped |
 
-Também sai um aviso 3 dias antes do fim do teste grátis, e a empresa suspensa que continua
-devendo recebe um lembrete por semana. Teste grátis vencido sem pagamento entra na régua como
-atraso. Os avisos vão por e-mail, com a **marca da empresa-cliente**, para cada administrador
-dela, aparecem na Central e numa faixa no topo do sistema. Quem não administra a empresa vê só
-um aviso para chamar quem administra.
+A warning is also issued 3 days before the end of the free trial, and the suspended company continues
+You should receive a reminder per week. Free trial expired without payment enters the rule as
+delay. Notices will be sent by email, with the **brand of the client company**, to each administrator
+of it, appear in the Central and in a banner at the top of the system. Those who don't manage the company just see
+a notice to call whoever administers it.
 
-Suspender **cala** a IA e os envios da empresa. As mensagens que chegam continuam guardadas, e
-ao reativar nada sai em rajada.
+Suspend **shut** AI and company submissions. Incoming messages remain saved, and
+When reactivating nothing comes out in a burst.
 
-## Trocar de plano
+## Switch plans
 
-A troca vale para a empresa (Configurações › Plano e cobrança › **Trocar de plano**) e para
-você (Tenants › empresa › card Cobrança › **Trocar plano**). As regras:
+The change is valid for the company (Settings › Plan and billing › **Switch plan**) and for
+you (Tenants › company › Billing card › **Change plan**). The rules:
 
-- **No teste grátis**, a troca vale na hora.
-- **Depois do teste, a empresa sobe de plano:** ela paga na hora a diferença proporcional aos
-  dias que faltam no período. O plano novo e os limites dele valem quando o provedor confirma
-  esse pagamento (Pix e cartão: minutos; boleto: até 1 dia útil), e a data da renovação não muda.
-  A cobrança da diferença vale até o fim do período em que foi feita: não paga até lá, ela é
-  cancelada no provedor; paga depois disso, o plano novo só vale a partir da próxima renovação
-  paga. Diferença abaixo de R$ 5,00 (perto do fim do período) não é cobrada: a troca fica
-  agendada para a renovação.
-- **Com uma diferença esperando pagamento**, escolher outro plano cancela essa cobrança no
-  provedor. Se ela já foi paga, a troca é recusada por alguns minutos, enquanto o plano pago é
-  aplicado.
-- **Descer de plano** fica **agendado** e vira na próxima cobrança paga, sem crédito do que
-  sobrou. A próxima fatura já sai com o preço novo.
-- **Você (o dono) trocando o plano depois do teste**, para cima ou para baixo, também fica
-  agendado: plano negociado não paga diferença.
-- **Em atraso**, ou com o teste vencido sem assinatura, a troca é recusada: regularize antes.
-- **No Asaas**, com a mensalidade do período ainda em aberto, a troca é recusada até o pagamento
-  ser confirmado.
-- **Só entre planos com o mesmo intervalo.** Mensal para anual (ou o contrário) é recusado:
-  cancele e assine o plano novo.
-- **Com um link de pagamento ainda em aberto** no teste grátis, o sistema expira o link antigo no
-  provedor e a troca vale; se não conseguir expirá-lo, recusa até o link ser pago ou vencer.
-- **Uso acima do plano novo** (pessoas ou números a mais) é recusado, com a lista do que remover.
-- A empresa só escolhe planos oferecidos a ela; o plano negociado, só você atribui.
+- **In the free trial**, the exchange is valid immediately.
+- **After the test, the company upgrades the plan:** it immediately pays the difference proportional to the
+  days remaining in the period. The new plan and its limits are valid when the provider confirms
+  this payment (Pix and card: minutes; bank slip: up to 1 business day), and the renewal date does not change.
+  The charge for the difference is valid until the end of the period in which it was made: it is not paid until then, it is
+  canceled at the provider; pay after that, the new plan is only valid from the next renewal
+  pay. Differences below R$5.00 (near the end of the period) are not charged: the exchange is
+  scheduled for renewal.
+- **With a difference awaiting payment**, choosing another plan cancels this charge in the
+  provider. If it has already been paid, the exchange is refused for a few minutes, while the paid plan is
+  applied.
+- **Dropping the plan** is **scheduled** and becomes the next charge paid, with no credit than
+  left. The next invoice will come out with the new price.
+- **You (the owner) changing the plan after the test**, up or down, is also
+  agendado: negotiated plan does not pay difference.
+- **Overdue**, or with the test expired without a signature, the exchange is refused: regularize it first.
+- **At Asaas**, with the monthly payment for the period still open, the exchange is refused until payment
+  be confirmed.
+- **Only between plans with the same interval.** Monthly to annual (or the opposite) is declined:
+  cancel and subscribe to the new plan.
+- **With a payment link still open** in the free trial, the system expires the old link in
+  provider and the exchange is valid; If you can't expire it, decline until the link is paid or expires.
+- **Use above the new plan** (extra people or numbers) is refused, with the list of what to remove.
+- The company only chooses plans offered to it; the negotiated plan, only you assign it.
 
-## Mandar o link de pagamento para a empresa
+## Send the payment link to the company
 
-Quando a empresa não vai entrar no sistema para assinar (o cliente pediu "me manda o Pix"), gere
-o link por ela: **Tenants** › empresa › card **Cobrança** › **Gerar link de pagamento**, e mande
-pelo WhatsApp com **Copiar link de pagamento**. O botão aparece em toda assinatura que ainda não
-está **Em dia**: no teste grátis, em atraso ou cancelada. Empresa isenta não tem o botão
-(atribua um plano antes).
+When the company is not going to enter the system to sign (the client asked "send me Pix"), it generates
+the link for it: **Tenants** › company › card **Billing** › **Generate payment link**, and send it
+by WhatsApp with **Copy payment link**. The button appears on every subscription that has not yet
+is **Up to date**: free trial, late or cancelled. Exempt company does not have the button
+(assign a plan first).
 
-- **No Asaas**, a primeira vez pede o **CPF ou CNPJ de quem paga**, já preenchido com o CNPJ do
-  cadastro quando ele confere. O documento vai direto ao Asaas e não fica guardado no sistema.
-- **O cliente no provedor nasce com o e-mail do administrador mais antigo da empresa**, nunca o
-  seu nem o de outro dono da instalação, mesmo que você ainda apareça como administrador dela
-  (empresas criadas antes de 12/09). Na primeira vez, empresa sem outro administrador com e-mail
-  é recusada. São dois casos:
-  - **a empresa que você acabou de criar para outra pessoa:** até o convite ser aceito, o único
-    administrador dela é você, de forma provisória. Gere o link depois do aceite;
-  - **a empresa em que o único administrador é você mesmo:** a recusa não passa sozinha.
-    Convide um administrador da empresa em Equipe e gere o link depois que ele aceitar.
+- **At Asaas**, the first time you ask for the **CPF or CNPJ of the person paying**, already filled in with the CNPJ of the
+registration when it checks out. The document goes directly to Asaas and is not saved in the system.
+- **The provider's client is born with the email address of the company's oldest administrator**, never the
+yours or that of another owner of the installation, even if you still appear as the administrator of the installation
+(companies created before 12/09). The first time, company without another administrator with email
+is refused. There are two cases:
+  - **the company you just created for someone else:** until the invitation is accepted, the only
+You are its administrator, provisionally. Generate the link after acceptance;
+  - **the company where the only administrator is yourself:** refusal does not go away alone.
+Invite a company admin in Team and generate the link after they accept.
 
-  Depois que o cliente existe no provedor, o e-mail não é mais pedido e a recusa não acontece.
-- **Clicar de novo devolve o mesmo link** enquanto ele vale. Com a fatura já aberta no
-  provedor, o botão devolve o link dela, sem criar outra assinatura. No Asaas, depois do aviso
-  do provedor, a empresa vê o mesmo link em Configurações › Plano e cobrança › **Pagar agora**.
-  Na Stripe ela não vê o link: o **Assinar** dela abre a mesma sessão enquanto ela vale.
-- **Na Stripe, o link vale 24 horas.** Passou disso, gere de novo.
-- **Trocar o plano no teste grátis** expira o link aberto: gere outro depois da troca.
-- **O link gerado com a chave de teste morre ao publicar.** Gere de novo depois de trocar pela
-  chave de produção.
-- **Quem paga pela Stripe volta para a tela de login** do sistema, e não para uma página de
-  "pagamento recebido". O pagamento não depende dessa volta: a confirmação vem do aviso do
-  provedor. Avise o cliente para fechar a aba depois de pagar.
+Once the client exists at the provider, the email is no longer requested and refusal does not happen.
+- **Clicking again returns the same link** for as long as it is valid. With the invoice already opened in
+provider, the button returns her link, without creating another subscription. At Asaas, after the warning
+provider, the company sees the same link in Settings › Plan & Billing › **Pay Now**.
+At Stripe she doesn't see the link: her **Subscribe** opens the same session while it's valid.
+- **At Stripe, the link is valid for 24 hours.** That's it, generate it again.
+- **Changing the plan during the free trial** expires the open link: generate another one after the change.
+- **The link generated with the test key dies when published.** Generate again after exchanging the
+production key.
+- **Whoever pays for Stripe returns to the system's login screen**, and not to a login page.
+"payment received". Payment does not depend on this return: confirmation comes from the notice of the
+provider. Tell the customer to close the tab after paying.
 
-## Dar prazo, isentar e acompanhar
+## Give deadline, exempt and monitor
 
-Em **Tenants** › empresa › card **Cobrança**:
+In **Tenants** › company › card **Billing**:
 
-- **Dar prazo até** [data] › **Dar prazo**: até 60 dias.
-- **Tornar isenta**: a empresa não paga e não tem limites.
+- **Give deadline by** [date] › **Give deadline**: up to 60 days.
+- **Make exempt**: the company does not pay and has no limits.
 
-Os dois reativam na hora uma empresa suspensa por falta de pagamento.
+The two instantly reactivate a company suspended for lack of payment.
 
-Em **Cobrança › Visão geral**, "Situação da cobrança" mostra o último aviso do provedor e a
-última leitura, e "Problemas para resolver" aponta casos como chave que parou de funcionar ou
-cliente com duas assinaturas ativas. O agendador relê cada assinatura a cada 6 horas; leitura
-com mais de 7 horas mostra "Confira se o agendador está rodando". A aba **Clientes** tem uma
-linha por empresa que paga, com **Copiar link de pagamento**.
+Under **Billing › Overview**, "Billing status" shows the last notice from the provider and the
+last reading, and "Problems to solve" points out cases such as a key that stopped working or
+customer with two active subscriptions. The scheduler rereads each signature every 6 hours; reading
+with more than 7 hours it shows "Check if the scheduler is running". The **Customers** tab has a
+line per company that pays, with **Copy payment link**.
 
-**Desligar** a cobrança faz os limites dos planos deixarem de valer e libera as empresas
-suspensas por falta de pagamento (a tela mostra quantas). Nada é cancelado no provedor.
+**Turning off** charging makes plan limits no longer valid and frees up companies
+suspended for non-payment (the screen shows how many). Nothing is canceled at the provider.
 
-## Nota fiscal
+## Invoice
 
-O DeskcommCRM **não emite nota fiscal**, com nenhum dos dois provedores. Emitir é obrigação
-sua, como prestador do serviço. O Asaas oferece emissão de nota de serviço na conta dele;
-confira com o seu contador antes de ligar.
+DeskcommCRM **does not issue invoices**, with either provider. Issuing is an obligation
+yours, as the service provider. Asaas offers to issue a service note on their account;
+Check with your accountant before calling.
 
 ## Caminho manual
 
-Para quem usa outro provedor ou não ligou a cobrança automática:
+For those who use another provider or have not turned on automatic billing:
 
-1. No provedor, crie para cada cliente uma assinatura ou um link de pagamento.
-2. Controle numa planilha: empresa, plano, valor, vencimento, forma de pagamento, situação,
-   último pagamento, aviso enviado.
-3. Combine a régua no contrato ([`contrato-e-lgpd.md`](contrato-e-lgpd.md)) e avise pelo
-   WhatsApp, no mesmo horário todo mês.
-4. Não pagou no prazo: painel › Tenants › empresa › **Suspender tenant**, com o motivo (mínimo
+1. In the provider, create a subscription or payment link for each customer.
+2. Control in a spreadsheet: company, plan, value, due date, payment method, status,
+last payment, notice sent.
+3. Combine the rule in the contract ([`contrato-e-lgpd.md`](contrato-e-lgpd.md)) and notify us by
+WhatsApp, at the same time every month.
+4. Did not pay on time: panel › Tenants › company › **Suspend tenant**, with the reason (minimum
    de 10 caracteres). Pagou: **Reativar tenant**.
 
-A régua automática não mexe na suspensão que você faz à mão: ela não avisa nem reativa essa
-empresa.
+The automatic ruler does not change the suspension that you create by hand: it does not warn or reactivate this
+enterprise.

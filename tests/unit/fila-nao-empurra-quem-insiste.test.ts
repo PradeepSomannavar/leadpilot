@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 import { esperaDaConversa } from "@/lib/inbox/comando-da-conversa";
 
-interface Conversa {
+interface Conversation {
   awaiting_since: string | null;
   last_inbound_at: string | null;
   last_outbound_at: string | null;
@@ -11,15 +11,15 @@ interface Conversa {
   service_closed_at: string | null;
 }
 
-const MENOS_INFINITO = Number.NEGATIVE_INFINITY;
-const t = (iso: string | null): number => (iso === null ? MENOS_INFINITO : Date.parse(iso));
+const LESS_INFINITE = Number.NEGATIVE_INFINITY;
+const t = (iso: string | null): number => (iso === null ? LESS_INFINITE : Date.parse(iso));
 const iso = (ms: number): string | null =>
-  ms === MENOS_INFINITO ? null : new Date(ms).toISOString();
+  ms === LESS_INFINITE ? null : new Date(ms).toISOString();
 
-/** O instante do cenário: `T("10:00")` → 2026-09-16T10:00:00.000Z */
+
 const T = (hhmm: string): string => `2026-09-16T${hhmm}:00.000Z`;
 
-function conversaVazia(): Conversa {
+function conversationEmpty(): Conversation {
   return {
     awaiting_since: null,
     last_inbound_at: null,
@@ -29,34 +29,34 @@ function conversaVazia(): Conversa {
   };
 }
 
-function receber(conv: Conversa, direcao: "inbound" | "outbound", at: string): Conversa {
+function receive(conv: Conversation, direction: "inbound" | "outbound", at: string): Conversation {
   const c = { ...conv };
   const p = t(at);
-  const esperaAnterior = c.awaiting_since;
-  const inicioDoAtendimento = t(c.service_closed_at);
+  const waitPrevious = c.awaiting_since;
+  const startDoService = t(c.service_closed_at);
 
-  if (direcao === "inbound") {
+  if (direction === "inbound") {
     if (p <= t(c.last_outbound_at)) {
-      // 1. Mensagem ATRASADA (escrita antes da última resposta): já respondida,
-      //    não é espera — mantém o que havia.
-      c.awaiting_since = esperaAnterior ?? iso(Math.max(t(c.last_inbound_at), p));
+
+
+      c.awaiting_since = waitPrevious ?? iso(Math.max(t(c.last_inbound_at), p));
     } else if (
-      t(esperaAnterior) > t(c.last_outbound_at) &&
-      t(esperaAnterior) > inicioDoAtendimento
+      t(waitPrevious) > t(c.last_outbound_at) &&
+      t(waitPrevious) > startDoService
     ) {
-      // 2. A espera guardada é de uma mensagem sem resposta deste atendimento:
-      //    o cliente insistiu — fica o começo da espera, o mais ANTIGO dos dois.
-      c.awaiting_since = iso(Math.min(t(esperaAnterior), p));
+
+
+      c.awaiting_since = iso(Math.min(t(waitPrevious), p));
     } else {
-      // 3. Não havia espera (tudo respondido), ou ela é de um atendimento já
-      //    encerrado: a espera de agora começa nesta mensagem.
+
+
       c.awaiting_since = at;
     }
     c.last_inbound_at = iso(Math.max(t(c.last_inbound_at), p));
   } else {
     c.awaiting_since =
-      esperaAnterior !== null && p < t(esperaAnterior)
-        ? esperaAnterior
+      waitPrevious !== null && p < t(waitPrevious)
+        ? waitPrevious
         : c.last_inbound_at;
     c.last_outbound_at = iso(Math.max(t(c.last_outbound_at), p));
   }
@@ -64,129 +64,129 @@ function receber(conv: Conversa, direcao: "inbound" | "outbound", at: string): C
   return c;
 }
 
-describe("a régua da espera é o começo dela, não o fim (migration 0267)", () => {
-  it("⭐ 10h00 · 10h05 · o cliente insiste às 10h10 — a espera dele continua sendo 10h00", () => {
-    let a = conversaVazia();
-    let b = conversaVazia();
+describe("the waiting rule is the beginning of it, not the end (migration 0267)", () => {
+  it("⭐ 10:00 · 10:05 · the customer insists on 10:10 — his wait is still 10:00", () => {
+    let a = conversationEmpty();
+    let b = conversationEmpty();
 
-    a = receber(a, "inbound", T("10:00"));
-    b = receber(b, "inbound", T("10:05"));
-    a = receber(a, "inbound", T("10:10"));
+    a = receive(a, "inbound", T("10:00"));
+    b = receive(b, "inbound", T("10:05"));
+    a = receive(a, "inbound", T("10:10"));
 
-    // O que a Fila usava: a ÚLTIMA mensagem do cliente. É esta linha que fazia
-    // A afundar — e é a razão de o defeito não ter sintoma nenhum.
+
+
     expect(a.last_inbound_at).toBe(T("10:10"));
     expect(b.last_inbound_at).toBe(T("10:05"));
 
-    // A régua nova: quem espera desde antes vem primeiro.
+
     expect(a.awaiting_since).toBe(T("10:00"));
     expect(b.awaiting_since).toBe(T("10:05"));
     expect(t(a.awaiting_since)).toBeLessThan(t(b.awaiting_since));
   });
 
-  it("a resposta do atendente encerra a espera — a bola volta para o cliente", () => {
-    let a = conversaVazia();
-    a = receber(a, "inbound", T("10:00"));
-    a = receber(a, "inbound", T("10:10"));
+  it("the attendant's response ends the wait — the ball goes back to the customer", () => {
+    let a = conversationEmpty();
+    a = receive(a, "inbound", T("10:00"));
+    a = receive(a, "inbound", T("10:10"));
     expect(a.awaiting_since).toBe(T("10:00"));
 
-    a = receber(a, "outbound", T("10:12"));
+    a = receive(a, "outbound", T("10:12"));
     expect(a.awaiting_since).toBe(T("10:10"));
 
-    // E o cliente volta a escrever: a espera recomeça AGORA — é o único momento
-    // em que reiniciar está certo.
-    a = receber(a, "inbound", T("10:20"));
+
+
+    a = receive(a, "inbound", T("10:20"));
     expect(a.awaiting_since).toBe(T("10:20"));
   });
 
-  it("saída fora de ordem não responde a espera guardada", () => {
-    let a = conversaVazia();
-    a = receber(a, "inbound", T("10:00"));
-    a = receber(a, "outbound", T("09:50"));
+  it("out-of-order output does not respond to saved wait", () => {
+    let a = conversationEmpty();
+    a = receive(a, "inbound", T("10:00"));
+    a = receive(a, "outbound", T("09:50"));
     expect(a.awaiting_since).toBe(T("10:00"));
   });
 
-  it("mensagem atrasada do cliente não reabre espera já respondida", () => {
-    let a = conversaVazia();
-    a = receber(a, "inbound", T("10:00"));
-    a = receber(a, "outbound", T("10:12"));
+  it("delayed message from customer does not reopen waiting already answered", () => {
+    let a = conversationEmpty();
+    a = receive(a, "inbound", T("10:00"));
+    a = receive(a, "outbound", T("10:12"));
     expect(a.awaiting_since).toBe(T("10:00"));
 
-    // Chega atrasada (escrita 10h05, entregue depois): já está respondida pela
-    // saída das 10h12 — não é espera nova, e é por isso que a coluna não anda.
-    a = receber(a, "inbound", T("10:05"));
-    a = receber(a, "inbound", T("10:06"));
+
+
+    a = receive(a, "inbound", T("10:05"));
+    a = receive(a, "inbound", T("10:06"));
     expect(a.awaiting_since).toBe(T("10:00"));
 
-    // A primeira mensagem escrita DEPOIS da resposta é que abre espera nova.
-    a = receber(a, "inbound", T("10:15"));
+
+    a = receive(a, "inbound", T("10:15"));
     expect(a.awaiting_since).toBe(T("10:15"));
   });
 });
 
-interface OrdemPedida {
+interface OrderRequested {
   coluna: string;
   opcoes: { ascending?: boolean; nullsFirst?: boolean } | undefined;
 }
 
-function fakeSupabase(linhas: Array<Record<string, unknown>>) {
-  const ordensPedidas: OrdemPedida[] = [];
+function fakeSupabase(rowsLocal: Array<Record<string, unknown>>) {
+  const ordersRequests: OrderRequested[] = [];
 
-  const aplicar = (rows: Array<Record<string, unknown>>): Array<Record<string, unknown>> => {
+  const apply = (rows: Array<Record<string, unknown>>): Array<Record<string, unknown>> => {
     const ordenadas = [...rows];
-    for (const ordem of [...ordensPedidas].reverse()) {
-      const { coluna, opcoes } = ordem;
-      const sinal = opcoes?.ascending ? 1 : -1;
-      const nullsFirst = opcoes?.nullsFirst ?? false;
+    for (const order of [...ordersRequests].reverse()) {
+      const { coluna: column, opcoes: options } = order;
+      const sign = options?.ascending ? 1 : -1;
+      const nullsFirst = options?.nullsFirst ?? false;
       ordenadas.sort((x, y) => {
-        const a = x[coluna];
-        const b = y[coluna];
+        const a = x[column];
+        const b = y[column];
         if (a === b) return 0;
         if (a === null || a === undefined) return nullsFirst ? -1 : 1;
         if (b === null || b === undefined) return nullsFirst ? 1 : -1;
-        return a < b ? -sinal : sinal;
+        return a < b ? -sign : sign;
       });
     }
     return ordenadas;
   };
 
   const client = {
-    from: (tabela: string) => {
-      let resultado: Array<Record<string, unknown>> =
-        tabela === "conversations" ? [...linhas] : [];
-      let teto = Number.POSITIVE_INFINITY;
+    from: (table: string) => {
+      let result: Array<Record<string, unknown>> =
+        table === "conversations" ? [...rowsLocal] : [];
+      let ceiling = Number.POSITIVE_INFINITY;
 
-      const cadeia: Record<string, unknown> = new Proxy(
+      const chain: Record<string, unknown> = new Proxy(
         {},
         {
-          get(_alvo, prop) {
+          get(target, prop) {
             if (prop === "then") {
               return (ok: (v: unknown) => unknown) =>
-                ok({ data: aplicar(resultado).slice(0, teto), error: null });
+                ok({ data: apply(result).slice(0, ceiling), error: null });
             }
             return (...args: unknown[]) => {
               if (prop === "eq") {
-                const [coluna, valor] = args as [string, unknown];
-                resultado = resultado.filter((r) => r[coluna] === valor);
+                const [column, value] = args as [string, unknown];
+                result = result.filter((r) => r[column] === value);
               } else if (prop === "in") {
-                const [coluna, valores] = args as [string, unknown[]];
-                resultado = resultado.filter((r) => valores.includes(r[coluna]));
+                const [column, values] = args as [string, unknown[]];
+                result = result.filter((r) => values.includes(r[column]));
               } else if (prop === "order") {
-                const [coluna, opcoes] = args as [string, OrdemPedida["opcoes"] | undefined];
-                ordensPedidas.push({ coluna, opcoes });
+                const [column, options] = args as [string, OrderRequested["opcoes"] | undefined];
+                ordersRequests.push({ coluna: column, opcoes: options });
               } else if (prop === "limit") {
-                teto = args[0] as number;
+                ceiling = args[0] as number;
               }
-              return cadeia;
+              return chain;
             };
           },
         },
       );
-      return cadeia;
+      return chain;
     },
   };
 
-  return { client: client as never, ordensPedidas };
+  return { client: client as never, ordensPedidas: ordersRequests };
 }
 
 const ctx = {
@@ -195,8 +195,8 @@ const ctx = {
   actor: { type: "user" as const, id: "user-1" },
 } as never;
 
-/** A conversa como a 0267 a deixa depois do cenário: `awaiting_since` no começo. */
-function linha(id: string, awaitingSince: string, lastInboundAt: string) {
+
+function row(id: string, awaitingSince: string, lastInboundAt: string) {
   return {
     id,
     organization_id: "org-1",
@@ -209,13 +209,13 @@ function linha(id: string, awaitingSince: string, lastInboundAt: string) {
   };
 }
 
-describe("a aba Fila devolve o cliente que insiste na frente", () => {
-  it("⭐ A (espera desde 10h00) vem antes de B (espera desde 10h05)", async () => {
-    // A entrou por último no banco de propósito: a ordem não pode vir da
-    // inserção, tem de vir da espera.
-    const { client, ordensPedidas } = fakeSupabase([
-      linha("conv-b", T("10:05"), T("10:05")),
-      linha("conv-a", T("10:00"), T("10:10")),
+describe("the Queue tab returns the customer who insists on the front", () => {
+  it("⭐ A (waiting since 10:00 am) comes before B (waiting since 10:05 am)", async () => {
+
+
+    const { client, ordensPedidas: ordersRequests } = fakeSupabase([
+      row("conv-b", T("10:05"), T("10:05")),
+      row("conv-a", T("10:00"), T("10:10")),
     ]);
 
     const r = await listConversationsHandler(
@@ -226,18 +226,18 @@ describe("a aba Fila devolve o cliente que insiste na frente", () => {
 
     expect(r.conversations.map((c) => c.id)).toEqual(["conv-a", "conv-b"]);
 
-    // A ordem que a rota PEDIU — é ela que o dublê aplicou acima. Sem esta
-    // asserção, o caso passaria a medir o dublê em vez da rota.
-    expect(ordensPedidas.map((o) => o.coluna)).toEqual(["awaiting_since", "id"]);
-    const primeiraOrdem = ordensPedidas[0];
-    if (primeiraOrdem === undefined) throw new Error("a rota não pediu ordem nenhuma");
-    expect(primeiraOrdem.opcoes).toEqual({ ascending: true, nullsFirst: false });
+
+
+    expect(ordersRequests.map((o) => o.coluna)).toEqual(["awaiting_since", "id"]);
+    const firstOrder = ordersRequests[0];
+    if (firstOrder === undefined) throw new Error("a rota não pediu ordem nenhuma");
+    expect(firstOrder.opcoes).toEqual({ ascending: true, nullsFirst: false });
   });
 
-  it("a pílula e a hora do canto leem o MESMO instante que ordena a lista", async () => {
+  it("the pill and the singing time read at the SAME moment that the list is ordered", async () => {
     const { client } = fakeSupabase([
-      linha("conv-b", T("10:05"), T("10:05")),
-      linha("conv-a", T("10:00"), T("10:10")),
+      row("conv-b", T("10:05"), T("10:05")),
+      row("conv-a", T("10:00"), T("10:10")),
     ]);
 
     const r = await listConversationsHandler(
@@ -246,18 +246,18 @@ describe("a aba Fila devolve o cliente que insiste na frente", () => {
       { limit: 50, comando: ["aguardando"] } as never,
     );
 
-    const primeira = r.conversations[0];
-    if (primeira === undefined) throw new Error("a Fila veio vazia");
-    expect(primeira.id).toBe("conv-a");
-    // `last_inbound_at` diria 10h10 — a linha mostraria "há 1 min" embaixo da
-    // posição 1º de quem espera desde 10h00.
-    expect(esperaDaConversa(primeira)).toBe(T("10:00"));
+    const first = r.conversations[0];
+    if (first === undefined) throw new Error("a Fila veio vazia");
+    expect(first.id).toBe("conv-a");
+
+
+    expect(esperaDaConversa(first)).toBe(T("10:00"));
   });
 
-  it("quem nunca recebeu mensagem do cliente vai para o fim, não para o topo", async () => {
+  it("those who have never received a message from the customer go to the bottom, not the top", async () => {
     const { client } = fakeSupabase([
-      { ...linha("conv-sem-mensagem", T("10:00"), T("10:00")), awaiting_since: null },
-      linha("conv-b", T("10:05"), T("10:05")),
+      { ...row("conv-sem-mensagem", T("10:00"), T("10:00")), awaiting_since: null },
+      row("conv-b", T("10:05"), T("10:05")),
     ]);
 
     const r = await listConversationsHandler(
@@ -269,15 +269,15 @@ describe("a aba Fila devolve o cliente que insiste na frente", () => {
     expect(r.conversations.map((c) => c.id)).toEqual(["conv-b", "conv-sem-mensagem"]);
   });
 
-  it("a aba de atividade recente continua por última mensagem", async () => {
-    const { client, ordensPedidas } = fakeSupabase([
-      linha("conv-b", T("10:05"), T("10:05")),
-      linha("conv-a", T("10:00"), T("10:10")),
+  it("the recent activity tab continues by last message", async () => {
+    const { client, ordensPedidas: ordersRequests } = fakeSupabase([
+      row("conv-b", T("10:05"), T("10:05")),
+      row("conv-a", T("10:00"), T("10:10")),
     ]);
 
     const r = await listConversationsHandler(client, ctx, { limit: 50 } as never);
 
-    expect(ordensPedidas.map((o) => o.coluna)).toEqual([
+    expect(ordersRequests.map((o) => o.coluna)).toEqual([
       "last_message_at",
       "id",
     ]);

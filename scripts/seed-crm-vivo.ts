@@ -1,7 +1,7 @@
-/**
- * Seed de demonstração do CRM Vivo (Wave 0) — board determinístico em estados
- * variados. Sem isto, toda verificação visual passa num board vazio e não prova nada.
- */
+
+
+
+
 
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
@@ -30,7 +30,7 @@ interface Creds {
   crm_vivo?: unknown;
 }
 
-/** Estágios da clínica. `expected_duration_hours` é o prazo que o CORE 5 vigia. */
+
 const STAGES = [
   { slug: "primeiro_contato", name: "Primeiro contato", position: 1000, hours: 24 },
   { slug: "avaliacao", name: "Avaliação", position: 2000, hours: 48 },
@@ -44,10 +44,10 @@ const LONG_TITLE =
   "Clínica Vitalis — pacote completo de implantes dentários com enxerto ósseo, " +
   "protocolo superior e acompanhamento de 24 meses";
 
-/**
- * O board de demonstração. Cada linha existe para provar um caso da régua visual
- * (§5 do briefing) — nenhuma é decorativa.
- */
+
+
+
+
 const LEADS = [
   {
     key: "dono_humano",
@@ -73,8 +73,8 @@ const LEADS = [
     key: "valor_nulo",
     title: "Rogério Paiva — avaliação inicial",
     stage: "avaliacao",
-    // Wave 1 (0070): dono AGENTE. Resolvido por nome, nunca por uuid fixo —
-    // um clone tem outros ids. Se o agente não existir, cai para sem dono.
+
+
     agentOwner: "Lia — AgendaPlus",
     owner: null,
     valueCents: null,
@@ -118,7 +118,7 @@ const LEADS = [
     owner: "manager" as const,
     valueCents: 4_500_000,
     tags: ["protocolo"],
-    staleHours: 150, // estágio "proposta" espera 72h → estourado por 2x
+    staleHours: 150,
     why: "estourou expected_duration_hours do estágio — estado Esfriando (CORE 5)",
   },
   {
@@ -159,12 +159,12 @@ const LEADS = [
     owner: "manager" as const,
     valueCents: 780_000,
     tags: ["protese"],
-    staleHours: 60, // estágio "avaliacao" espera 48h → levemente estourado
+    staleHours: 60,
     why: "estouro leve do prazo — a fronteira do Esfriando, não o caso extremo",
   },
   {
-    // O caso que faltava e é o mais importante do CORE 5: o agente É O DONO e o
-    // lead ESFRIOU MESMO ASSIM.
+
+
     key: "agente_esfriando",
     title: "Sônia Vasconcelos — implante unitário",
     stage: "proposta", // janela de 72h
@@ -172,12 +172,12 @@ const LEADS = [
     owner: null,
     valueCents: 690_000,
     tags: ["implante"],
-    staleHours: 200, // ~8 dias: estoura a janela de 72h com folga
+    staleHours: 200,
     why: "dono agente E esfriando — o humano decide se assume; o Radar tem de nomear o agente",
   },
   {
-    // O ESPÉCIME. Este contato existe de verdade no banco e o agente já
-    // conversou 33 turnos com ele (lead_checkpoints) e decidiu 87 vezes se …
+
+
     key: "ponte_real",
     title: "Carlos — Clínica Vida Odonto · manutenção de protocolo",
     stage: "negociacao",
@@ -209,7 +209,7 @@ async function ensurePipeline(orgId: string): Promise<string> {
     stage: "Etapa",
     stage_plural: "Etapas",
   };
-  // canonical_tags: a UMA tag que sobrevive no card como ponto de 6px (§5).
+
   const settings = {
     fields: [],
     canonical_tags: ["implante"],
@@ -288,7 +288,7 @@ async function ensureStages(
   return ids;
 }
 
-/** Agentes resolvidos por NOME, nunca por uuid fixo: um clone tem outros ids. */
+
 async function resolveAgents(orgId: string, names: string[]): Promise<Map<string, string>> {
   const found = new Map<string, string>();
   if (names.length === 0) return found;
@@ -307,10 +307,10 @@ async function resolveAgents(orgId: string, names: string[]): Promise<Map<string
   return found;
 }
 
-/**
- * Contatos resolvidos por NOME — mesma razão dos agentes: um clone tem outros
- * ids.
- */
+
+
+
+
 async function resolveContacts(orgId: string, names: string[]): Promise<Map<string, string>> {
   const found = new Map<string, string>();
   if (names.length === 0) return found;
@@ -343,7 +343,7 @@ async function upsertLead(
 
   const agentName = "agentOwner" in spec ? spec.agentOwner : undefined;
   const ownerAgentId = agentName ? (agentIds.get(agentName) ?? null) : null;
-  // A constraint crm_leads_owner_kind_coherence exige exatamente UM dono.
+
   const ownerUserId = ownerAgentId ? null : spec.owner ? ownerIds[spec.owner]! : null;
   const ownerKind = ownerAgentId ? "ai" : ownerUserId ? "user" : null;
 
@@ -400,62 +400,62 @@ async function upsertLead(
 }
 
 
-/** Garante que o board da demo TENHA o que a Wave 4 mostra. */
-async function garantirProximaAcao(
+
+async function ensureNextAction(
   orgId: string,
   contactIds: Map<string, string>,
 ): Promise<void> {
-  const PROPOSTAS: Record<string, string> = {
+  const PROPOSALS: Record<string, string> = {
     "Carlos — Clínica Vida Odonto":
       "Confirmar a data da manutenção do protocolo e enviar o orçamento revisado",
     "P A N A R O": "Retomar contato — sem resposta desde a última proposta",
   };
 
-  let postos = 0;
-  const naoResolvidos: string[] = [];
-  for (const [nome, acao] of Object.entries(PROPOSTAS)) {
-    const contactId = contactIds.get(nome) ?? (await resolverPorExibicao(orgId, nome));
+  let posts = 0;
+  const notResolved: string[] = [];
+  for (const [nameLocal, action] of Object.entries(PROPOSALS)) {
+    const contactId = contactIds.get(nameLocal) ?? (await resolveByDisplay(orgId, nameLocal));
     if (!contactId) {
-      // GRITA. A versão anterior fazia `continue` calado, e o @QAVivo achou:
-      naoResolvidos.push(nome);
+
+      notResolved.push(nameLocal);
       continue;
     }
 
-    const { data: atual } = await admin
+    const { data: current } = await admin
       .from("lead_state")
       .select("id,next_action")
       .eq("organization_id", orgId)
       .eq("contact_id", contactId)
       .maybeSingle();
 
-    const jaTem = typeof atual?.next_action === "string" && atual.next_action.trim() !== "";
-    if (jaTem) continue;
+    const alreadyHas = typeof current?.next_action === "string" && current.next_action.trim() !== "";
+    if (alreadyHas) continue;
 
-    const { error } = atual
-      ? await admin.from("lead_state").update({ next_action: acao }).eq("id", atual.id)
+    const { error } = current
+      ? await admin.from("lead_state").update({ next_action: action }).eq("id", current.id)
       : await admin
           .from("lead_state")
-          .insert({ organization_id: orgId, contact_id: contactId, next_action: acao });
-    if (error) throw new Error(`próxima ação de ${nome}: ${error.message}`);
-    postos += 1;
+          .insert({ organization_id: orgId, contact_id: contactId, next_action: action });
+    if (error) throw new Error(`próxima ação de ${nameLocal}: ${error.message}`);
+    posts += 1;
   }
-  if (postos > 0) console.log(`   próxima ação semeada em ${postos} contato(s) que estavam sem`);
-  if (naoResolvidos.length > 0) {
+  if (posts > 0) console.log(`   próxima ação semeada em ${posts} contato(s) que estavam sem`);
+  if (notResolved.length > 0) {
     console.warn(
-      `   ⚠ próxima ação NÃO garantida para: ${naoResolvidos.join(", ")} — ` +
+      `   ⚠ próxima ação NÃO garantida para: ${notResolved.join(", ")} — ` +
         `contato inexistente na org. O board pode mostrar a proposta destes por dado VIVO do ` +
         `agente, que o seed não protege: se sair, a demo encolhe sem ninguém saber.`,
     );
   }
 }
 
-/** Segunda tentativa de resolver o alvo: por `display_name`. */
-async function resolverPorExibicao(orgId: string, nome: string): Promise<string | null> {
+
+async function resolveByDisplay(orgId: string, nameLocal2: string): Promise<string | null> {
   const { data } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", orgId)
-    .ilike("display_name", `%${nome}%`)
+    .ilike("display_name", `%${nameLocal2}%`)
     .limit(1)
     .maybeSingle();
   return data?.id ?? null;
@@ -503,7 +503,7 @@ async function main(): Promise<void> {
     position += 1000;
   }
 
-  await garantirProximaAcao(orgId, contactIds);
+  await ensureNextAction(orgId, contactIds);
 
   creds.crm_vivo = {
     pipeline_id: pipelineId,

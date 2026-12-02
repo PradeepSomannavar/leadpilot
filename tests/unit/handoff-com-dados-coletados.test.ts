@@ -8,12 +8,12 @@ vi.mock("@/lib/agent-engine/cron/scheduler", () => ({ cancelPendingCronsForLead:
 
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
 
-const consultas: Array<{ sql: string; params: unknown[] }> = [];
+const queries: Array<{ sql: string; params: unknown[] }> = [];
 
-/** Pool dublê: grava as consultas e devolve vazio — o suficiente para o caminho. */
+
 const db = {
   query: vi.fn(async (sql: string, params: unknown[] = []) => {
-    consultas.push({ sql, params });
+    queries.push({ sql, params });
     return { rows: [], rowCount: 0 };
   }),
 };
@@ -21,11 +21,11 @@ const db = {
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), child: () => log };
 
 beforeEach(() => {
-  consultas.length = 0;
+  queries.length = 0;
   db.query.mockClear();
 });
 
-async function passar(optsExtra: Record<string, unknown>): Promise<void> {
+async function pass(optsExtra: Record<string, unknown>): Promise<void> {
   await performHumanHandoff(
     db as never,
     { tenantId: "org1", leadId: "cont1", conversationId: "conv1" },
@@ -38,8 +38,8 @@ async function passar(optsExtra: Record<string, unknown>): Promise<void> {
   );
 }
 
-/** As colunas do INSERT, na mesma ordem de `COLUNAS_DA_PASSAGEM`. */
-const COLUNAS = [
+
+const COLUMNS = [
   "organization_id",
   "contact_id",
   "conversation_id",
@@ -56,39 +56,39 @@ const COLUNAS = [
   "aviso_motivo_codigo",
 ];
 
-function linhaDaPassagem(): Record<string, unknown> {
-  const insert = consultas.find((c) => /insert into passagens_de_atendimento/.test(c.sql));
+function rowOfHandoff(): Record<string, unknown> {
+  const insert = queries.find((c) => /insert into passagens_de_atendimento/.test(c.sql));
   expect(insert, "a passagem não foi gravada").toBeTruthy();
-  return Object.fromEntries(COLUNAS.map((c, i) => [c, insert!.params[i]]));
+  return Object.fromEntries(COLUMNS.map((c, i) => [c, insert!.params[i]]));
 }
 
-function gravouPassagem(): boolean {
-  return consultas.some((c) => /insert into passagens_de_atendimento/.test(c.sql));
+function recordedHandoff(): boolean {
+  return queries.some((c) => /insert into passagens_de_atendimento/.test(c.sql));
 }
 
-describe("handoff com dados coletados (sem ferramenta do modelo)", () => {
-  it("grava UMA passagem: motivo verificacao_manual, origem runtime_nativo, campos no body", async () => {
-    await passar({ camposColetados: { nome: "Maria", exame: "Hemograma" } });
-    const linha = linhaDaPassagem();
-    expect(linha.origem).toBe("runtime_nativo");
-    expect(linha.motivo_codigo).toBe("verificacao_manual");
-    expect(String(linha.body)).toContain("• nome: Maria");
-    expect(String(linha.body)).toContain("• exame: Hemograma");
-    expect(String(linha.title)).toBe("Collected data: nome, exame");
+describe("handoff with collected data (without model tool)", () => {
+  it("records ONE pass: manual_verification reason, native_runtime origin, fields in the body", async () => {
+    await pass({ camposColetados: { nome: "Maria", exame: "Hemograma" } });
+    const row = rowOfHandoff();
+    expect(row.origem).toBe("runtime_nativo");
+    expect(row.motivo_codigo).toBe("verificacao_manual");
+    expect(String(row.body)).toContain("• nome: Maria");
+    expect(String(row.body)).toContain("• exame: Hemograma");
+    expect(String(row.title)).toBe("Collected data: nome, exame");
   });
 
-  it("sem campos coletados: NENHUMA passagem — o caminho legado byte a byte", async () => {
-    await passar({});
-    expect(gravouPassagem()).toBe(false);
+  it("no fields collected: NO traversal — the legacy byte-by-byte path", async () => {
+    await pass({});
+    expect(recordedHandoff()).toBe(false);
   });
 
-  it("campos todos em branco também não abrem passagem (coleta sem resultado)", async () => {
-    await passar({ camposColetados: { nome: "   " } });
-    expect(gravouPassagem()).toBe(false);
+  it("all blank fields also do not open passage (collection without result)", async () => {
+    await pass({ camposColetados: { nome: "   " } });
+    expect(recordedHandoff()).toBe(false);
   });
 
-  it("com passagem declarada (caminho da ferramenta do modelo), os campos NÃO abrem uma segunda linha", async () => {
-    await passar({
+  it("with declared traversal (template toolpath), fields do NOT open a second line", async () => {
+    await pass({
       camposColetados: { nome: "Maria" },
       passagem: {
         origem: "ferramenta_do_modelo",
@@ -96,26 +96,26 @@ describe("handoff com dados coletados (sem ferramenta do modelo)", () => {
         briefing: { body: "b", title: null, notes: null, content: null, tentativas: [] },
       },
     });
-    const inserts = consultas.filter((c) => /insert into passagens_de_atendimento/.test(c.sql));
+    const inserts = queries.filter((c) => /insert into passagens_de_atendimento/.test(c.sql));
     expect(inserts.length).toBe(1);
-    // Índice 6 = motivo_codigo, na ordem de COLUNAS_DA_PASSAGEM.
+
     expect(inserts[0]!.params[6]).toBe("requested_human");
   });
 
-  it("o aviso da Central continua CURTO — os campos não vão ao corpo entregue a qualquer agent", async () => {
-    await passar({ camposColetados: { nome: "Maria" } });
-    const inbox = consultas.find((c) => /insert into agent_inbox_items/.test(c.sql));
+  it("the warning from the Center remains SHORT — the fields do not go to the body handed over to any agent", async () => {
+    await pass({ camposColetados: { nome: "Maria" } });
+    const inbox = queries.find((c) => /insert into agent_inbox_items/.test(c.sql));
     expect(inbox, "o aviso da Central não saiu").toBeTruthy();
     expect(String(inbox!.params[2])).not.toContain("Maria");
-    // O corpo legado é `Motivo: <reason>.` — o motivo cru, em qualquer idioma.
+
     expect(String(inbox!.params[2])).toContain("report_readiness");
   });
 
-  it("a ordem dos efeitos se mantém: passagem antes do aviso da Central", async () => {
-    await passar({ camposColetados: { nome: "Maria" } });
-    const idxPassagem = consultas.findIndex((c) => /insert into passagens_de_atendimento/.test(c.sql));
-    const idxAviso = consultas.findIndex((c) => /insert into agent_inbox_items/.test(c.sql));
-    expect(idxPassagem).toBeGreaterThanOrEqual(0);
-    expect(idxAviso).toBeGreaterThan(idxPassagem);
+  it("the order of effects remains: passage before the Central's warning", async () => {
+    await pass({ camposColetados: { nome: "Maria" } });
+    const idxHandoff = queries.findIndex((c) => /insert into passagens_de_atendimento/.test(c.sql));
+    const idxNotice = queries.findIndex((c) => /insert into agent_inbox_items/.test(c.sql));
+    expect(idxHandoff).toBeGreaterThanOrEqual(0);
+    expect(idxNotice).toBeGreaterThan(idxHandoff);
   });
 });

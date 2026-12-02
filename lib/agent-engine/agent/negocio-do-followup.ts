@@ -1,10 +1,10 @@
-/** O NEGÓCIO DO CONTATO NO TURNO DE IA DE UM FLUXO DE FOLLOW-UP. */
+
 import type pg from 'pg';
 
 import { camposDoFunil, camposPorEscopo } from '@/lib/leads/campos-do-funil';
 import type { CustomFieldDef } from '@/lib/schemas/settings';
 
-/** Teto da descrição no prompt — o card pode ser um diário de obra inteiro. */
+
 export const TETO_DA_DESCRICAO = 2000;
 
 export interface NegocioDoFollowup {
@@ -15,77 +15,71 @@ export interface NegocioDoFollowup {
   pipeline_settings: Record<string, unknown> | null;
 }
 
-function textoLimpo(v: unknown): string | null {
+function textClean(v: unknown): string | null {
   if (typeof v !== 'string') return null;
   const t = v.trim();
   return t === '' ? null : t;
 }
 
-function rotuloDaOpcao(campo: CustomFieldDef, valor: unknown): string {
-  const opcao = campo.options?.find((o) => o.value === valor);
-  return opcao ? opcao.label : String(valor);
+function labelFromOption(field: CustomFieldDef, valueLocal: unknown): string {
+  const option = field.options?.find((o) => o.value === valueLocal);
+  return option ? option.label : String(valueLocal);
 }
 
-/** O valor do campo como uma pessoa o leria na tela; `null` = vazio, não entra. */
-export function valorLegivel(campo: CustomFieldDef, valor: unknown): string | null {
-  if (valor === null || valor === undefined) return null;
-  if (campo.type === 'file') return null;
-  if (campo.type === 'boolean') return valor === true ? 'Yes' : valor === false ? 'No' : null;
-  if (Array.isArray(valor)) {
-    const itens = valor.filter((v) => v !== null && v !== undefined && String(v).trim() !== '');
-    return itens.length === 0 ? null : itens.map((v) => rotuloDaOpcao(campo, v)).join(', ');
+
+export function valorLegivel(fieldLocal: CustomFieldDef, valueLocal2: unknown): string | null {
+  if (valueLocal2 === null || valueLocal2 === undefined) return null;
+  if (fieldLocal.type === 'file') return null;
+  if (fieldLocal.type === 'boolean') return valueLocal2 === true ? 'Yes' : valueLocal2 === false ? 'No' : null;
+  if (Array.isArray(valueLocal2)) {
+    const items = valueLocal2.filter((v) => v !== null && v !== undefined && String(v).trim() !== '');
+    return items.length === 0 ? null : items.map((v) => labelFromOption(fieldLocal, v)).join(', ');
   }
-  if (typeof valor === 'object') return null;
-  if (campo.type === 'select' || campo.type === 'searchable_select') {
-    return textoLimpo(String(valor)) === null ? null : rotuloDaOpcao(campo, valor);
+  if (typeof valueLocal2 === 'object') return null;
+  if (fieldLocal.type === 'select' || fieldLocal.type === 'searchable_select') {
+    return textClean(String(valueLocal2)) === null ? null : labelFromOption(fieldLocal, valueLocal2);
   }
-  return textoLimpo(String(valor));
+  return textClean(String(valueLocal2));
 }
 
-/**
- * O bloco que entra no prompt. PURA. String vazia quando o negócio não tem
- * nada que valha a leitura — o chamador então não acrescenta nada.
- */
-export function blocoDoNegocio(negocio: NegocioDoFollowup | null): string {
-  if (!negocio) return '';
-  const linhas: string[] = [];
-  const titulo = textoLimpo(negocio.title);
-  const etapa = textoLimpo(negocio.stage_name);
-  if (titulo) linhas.push(`Title: ${titulo}`);
-  if (etapa) linhas.push(`Etapa atual: ${etapa}`);
 
-  const custom = negocio.custom_fields ?? {};
-  const campos = camposPorEscopo(camposDoFunil(negocio.pipeline_settings), 'negocio');
-  for (const campo of campos) {
-    const v = valorLegivel(campo, custom[campo.key]);
-    if (v !== null) linhas.push(`${campo.label}: ${v}`);
+export function blocoDoNegocio(deal: NegocioDoFollowup | null): string {
+  if (!deal) return '';
+  const rowsLocal: string[] = [];
+  const titleLocal = textClean(deal.title);
+  const stage = textClean(deal.stage_name);
+  if (titleLocal) rowsLocal.push(`Title: ${titleLocal}`);
+  if (stage) rowsLocal.push(`Etapa atual: ${stage}`);
+
+  const custom = deal.custom_fields ?? {};
+  const fieldsLocal = camposPorEscopo(camposDoFunil(deal.pipeline_settings), 'negocio');
+  for (const fieldLocal2 of fieldsLocal) {
+    const v = valorLegivel(fieldLocal2, custom[fieldLocal2.key]);
+    if (v !== null) rowsLocal.push(`${fieldLocal2.label}: ${v}`);
   }
 
-  const descricaoInteira = textoLimpo(negocio.description);
-  if (descricaoInteira) {
-    const descricao =
-      descricaoInteira.length > TETO_DA_DESCRICAO
-        ? `${descricaoInteira.slice(0, TETO_DA_DESCRICAO)}… (description cut off)`
-        : descricaoInteira;
-    linhas.push('Description (team notes):', descricao);
+  const descriptionEntire = textClean(deal.description);
+  if (descriptionEntire) {
+    const descriptionLocal =
+      descriptionEntire.length > TETO_DA_DESCRICAO
+        ? `${descriptionEntire.slice(0, TETO_DA_DESCRICAO)}… (description cut off)`
+        : descriptionEntire;
+    rowsLocal.push('Description (team notes):', descriptionLocal);
   }
 
-  // Só título não é contexto — todo card tem um. Sem etapa, campo ou
-  // descrição, o bloco não acrescenta nada que o nome do contato já não diga.
-  if (linhas.length === 0 || (linhas.length === 1 && titulo)) return '';
+
+
+  if (rowsLocal.length === 0 || (rowsLocal.length === 1 && titleLocal)) return '';
 
   return [
     '## This contact\'s deal (CRM card)',
     'What the team recorded on the card. It\'s INTERNAL context: use it to personalize the message,',
     'without copying the notes or exposing details the customer shouldn\'t read. Don\'t make up what isn\'t here.',
-    ...linhas,
+    ...rowsLocal,
   ].join('\n');
 }
 
-/**
- * Lê o negócio e devolve o bloco. Erro de leitura → string vazia e um aviso no
- * log: o turno nunca cai por causa deste acréscimo.
- */
+
 export async function carregarBlocoDoNegocio(
   pool: Pick<pg.Pool, 'query'>,
   tenantId: string,

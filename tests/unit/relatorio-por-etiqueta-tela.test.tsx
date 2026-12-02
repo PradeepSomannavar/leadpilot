@@ -26,7 +26,7 @@ const VIP = {
   espera_media_segundos: 720,
   fatia: 75,
 };
-const DUVIDA = {
+const DOUBT = {
   etiqueta: "duvida",
   conversas: 4,
   abertas: 4,
@@ -35,26 +35,26 @@ const DUVIDA = {
   fatia: 25,
 };
 
-function responder(relatorio: object) {
+function responder(report: object) {
   vi.mocked(apiClient.get).mockImplementation(async (url: string) => {
-    if (url.startsWith("/api/v1/reports/tags")) return { data: relatorio };
+    if (url.startsWith("/api/v1/reports/tags")) return { data: report };
     if (url.startsWith("/api/v1/reports/activities")) return { data: { data: { total: 0 } } };
     return { data: [] };
   });
 }
 
-function montar(abaInicial = "etiquetas") {
+function build(tabInitial = "etiquetas") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <Relatorios abaInicial={abaInicial} />
+      <Relatorios abaInicial={tabInitial} />
     </QueryClientProvider>,
   );
 }
 
-const COM_DADOS = {
+const WITH_DATA = {
   janela: { de: "2026-09-01", ate: "2026-09-07", tz: "America/Sao_Paulo" },
-  linhas: [VIP, DUVIDA],
+  linhas: [VIP, DOUBT],
   total_etiquetagens: 16,
   sem_dados: false,
   motivo: null,
@@ -65,104 +65,104 @@ beforeEach(() => {
   vi.mocked(apiClient.get).mockReset();
 });
 
-describe("relatório por etiqueta na tela", () => {
-  it("abre na aba, pede a rota com janela e fuso, e desenha cada linha com o link da etiqueta", async () => {
-    responder(COM_DADOS);
-    montar();
+describe("report by label on screen", () => {
+  it("opens the tab, asks for the route with window and time zone, and draws each line with the label link", async () => {
+    responder(WITH_DATA);
+    build();
 
-    // As DUAS abas existem no menu da tela — a nova não é um link solto.
+
     expect(screen.getByRole("tab", { name: "Activities" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "By tag" })).toBeTruthy();
 
     await screen.findByTestId("tabela-por-etiqueta");
 
-    // O pedido: mesma rota do #1888, com de/ate/tz declarados.
-    const pedidos = vi
+
+    const orders = vi
       .mocked(apiClient.get)
       .mock.calls.map((c) => String(c[0]))
       .filter((u) => u.startsWith("/api/v1/reports/tags"));
-    expect(pedidos).toHaveLength(1);
-    expect(pedidos[0]).toMatch(
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatch(
       /^\/api\/v1\/reports\/tags\?de=\d{4}-\d{2}-\d{2}&ate=\d{4}-\d{2}-\d{2}&tz=.+$/,
     );
 
-    // Volume primeiro: a ordem é a da rota, não a do alfabeto.
-    const linhas = screen.getAllByTestId("linha-de-etiqueta");
-    expect(linhas).toHaveLength(2);
-    expect(linhas[0]).toHaveTextContent("vip");
-    expect(linhas[1]).toHaveTextContent("duvida");
+
+    const rows = screen.getAllByTestId("linha-de-etiqueta");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("vip");
+    expect(rows[1]).toHaveTextContent("duvida");
 
     const links = screen.getAllByTestId("link-de-etiqueta");
     expect(links[0]).toHaveAttribute("href", "/app/inbox?filter=all&tag=vip");
     expect(links[1]).toHaveAttribute("href", "/app/inbox?filter=all&tag=duvida");
 
-    // Espera legível, e `null` (não medido) é travessão — nunca zero.
-    expect(linhas[0]).toHaveTextContent("12 min");
-    expect(linhas[1]).toHaveTextContent("—");
+
+    expect(rows[0]).toHaveTextContent("12 min");
+    expect(rows[1]).toHaveTextContent("—");
   });
 
-  it("período sem conversa etiquetada mostra o motivo da rota, e não uma tabela de zeros", async () => {
+  it("period without tagged conversation shows the reason for the route, not a table of zeros", async () => {
     responder({
-      ...COM_DADOS,
+      ...WITH_DATA,
       linhas: [],
       total_etiquetagens: 0,
       sem_dados: true,
       motivo: "nenhuma_conversa_com_etiqueta_no_periodo",
     });
-    montar();
+    build();
 
     expect(await screen.findByText("No tagged conversations in this period")).toBeTruthy();
     expect(screen.queryByTestId("tabela-por-etiqueta")).toBeNull();
   });
 
-  it("etiqueta em uso sem conversa no período é o outro motivo, e a tela diz os dois", async () => {
+  it("etiquette in use without period conversation is the other reason, and the screen says both", async () => {
     responder({
-      ...COM_DADOS,
+      ...WITH_DATA,
       linhas: [],
       total_etiquetagens: 0,
       sem_dados: true,
       motivo: "nenhuma_etiqueta_em_uso",
     });
-    montar();
+    build();
 
     expect(await screen.findByText("No tags in use")).toBeTruthy();
   });
 
-  it("corte da rota avisa que os NÚMEROS contam só as conversas mais recentes", async () => {
-    responder({ ...COM_DADOS, truncado: true });
-    montar();
+  it("route cut warns that the NUMBERS only count the most recent conversations", async () => {
+    responder({ ...WITH_DATA, truncado: true });
+    build();
 
-    // A tabela é agregada: não há "lista" que mostre só os recentes. O que o
-    // corte faz é deixar de fora da CONTA as conversas mais antigas do período.
+
+
     expect(await screen.findByTestId("aviso-de-corte")).toHaveTextContent(
       "The period exceeded the read limit: the numbers count only the most recent conversations.",
     );
   });
 
-  it("no celular a linha vira cartão: cada número leva o nome da coluna, e o link da etiqueta tem 44px", async () => {
-    responder(COM_DADOS);
-    montar();
-    const tabela = await screen.findByTestId("tabela-por-etiqueta");
+  it("on cell phones, the line becomes a card: each number has the name of the column, and the label link is 44px", async () => {
+    responder(WITH_DATA);
+    build();
+    const table = await screen.findByTestId("tabela-por-etiqueta");
 
-    const cabecalhos = Array.from(tabela.querySelectorAll("thead th")).map((th) => th.textContent);
-    const [linha] = screen.getAllByTestId("linha-de-etiqueta");
-    const rotulos = Array.from(linha!.querySelectorAll("td"))
+    const headers = Array.from(table.querySelectorAll("thead th")).map((th) => th.textContent);
+    const [row] = screen.getAllByTestId("linha-de-etiqueta");
+    const labels = Array.from(row!.querySelectorAll("td"))
       .map((td) => td.getAttribute("data-rotulo"))
       .filter((r) => r !== null);
-    expect(rotulos).toEqual(["Conversations", "Open", "Resolved", "Average wait"]);
-    expect(rotulos).toEqual(cabecalhos.slice(1, 5));
+    expect(labels).toEqual(["Conversations", "Open", "Resolved", "Average wait"]);
+    expect(labels).toEqual(headers.slice(1, 5));
 
     const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
-    expect(classes(tabela.querySelector("thead")!)).toContain("max-md:hidden");
-    expect(classes(linha!)).toContain("max-md:grid");
-    // O link de texto vira alvo de dedo só no celular.
+    expect(classes(table.querySelector("thead")!)).toContain("max-md:hidden");
+    expect(classes(row!)).toContain("max-md:grid");
+
     const link = screen.getAllByTestId("link-de-etiqueta")[0]!;
     expect(classes(link)).toEqual(expect.arrayContaining(["max-md:inline-flex", "max-md:min-h-11"]));
   });
 
-  it("erro da rota não vaza número nenhum: a tela diz que falhou", async () => {
+  it("route error does not leak any number: the screen says it failed", async () => {
     vi.mocked(apiClient.get).mockRejectedValue(new Error("boom"));
-    montar();
+    build();
 
     expect(await screen.findByText("Error loading the report.")).toBeTruthy();
     expect(screen.queryByTestId("tabela-por-etiqueta")).toBeNull();

@@ -5,17 +5,17 @@ import { describe, expect, it } from "vitest";
 
 import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
 
-const FONTE = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
-const corpoDoSend = (() => {
-  const i = FONTE.indexOf("send_message: tool({");
-  const j = FONTE.indexOf("update_lead_state: tool({", i);
+const SOURCE = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
+const bodySend = (() => {
+  const i = SOURCE.indexOf("send_message: tool({");
+  const j = SOURCE.indexOf("update_lead_state: tool({", i);
   expect(i).toBeGreaterThan(-1);
   expect(j).toBeGreaterThan(i);
-  return FONTE.slice(i, j);
+  return SOURCE.slice(i, j);
 })();
 
-describe("send_message leva a foto do produto", () => {
-  it("o modelo enxerga o campo produto_codigo, opcional", () => {
+describe("send_message takes the product photo", () => {
+  it("the model sees the product_code field, optional", () => {
     const schema = AGENT_TOOL_DEFS.send_message.inputSchema;
     expect(schema.safeParse({ body: "oi" }).success).toBe(true);
     expect(schema.safeParse({ body: "oi", produto_codigo: "IP15" }).data).toEqual({
@@ -24,16 +24,16 @@ describe("send_message leva a foto do produto", () => {
     });
   });
 
-  it("as fotos são preparadas ANTES da cadeia (fora do lock) e o código errado volta sem enviar", () => {
-    const prepara = corpoDoSend.indexOf("prepararFotosDoProduto(");
-    const cadeia = corpoDoSend.indexOf("runBeforeSend(beforeSendArgs)");
-    expect(prepara).toBeGreaterThan(-1);
-    expect(cadeia).toBeGreaterThan(-1);
-    expect(prepara).toBeLessThan(cadeia);
+  it("the photos are prepared BEFORE the chain (outside the lock) and the wrong code comes back without sending", () => {
+    const prepare = bodySend.indexOf("prepararFotosDoProduto(");
+    const chain = bodySend.indexOf("runBeforeSend(beforeSendArgs)");
+    expect(prepare).toBeGreaterThan(-1);
+    expect(chain).toBeGreaterThan(-1);
+    expect(prepare).toBeLessThan(chain);
   });
 
-  it("a foto sai de DENTRO do `send` do guardrail, com o corpo que a cadeia aprovou", () => {
-    const send = corpoDoSend.slice(corpoDoSend.indexOf("send: (finalBody: string) =>"));
+  it("the photo comes from INSIDE the `send` of the guardrail, with the body that the jail approved", () => {
+    const send = bodySend.slice(bodySend.indexOf("send: (finalBody: string) =>"));
     expect(send).toMatch(/enviarComFotos\(\s*finalBody,/);
     expect(send).toContain("anexoDoMaterial !== null ? [anexoDoMaterial] : fotosDoProduto");
   });

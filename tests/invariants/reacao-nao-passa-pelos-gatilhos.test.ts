@@ -14,11 +14,11 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(async () => pool.end());
 
-/** Conversa com um alvo real e ENCERRADA — o estado em que a reação reabria. */
-async function conversaEncerrada() {
+
+async function conversationClosed() {
   const contact = randomUUID();
   const conversation = randomUUID();
-  const alvo = randomUUID();
+  const target = randomUUID();
   await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,'Reação')", [
     contact,
     GOV_ORG,
@@ -27,19 +27,19 @@ async function conversaEncerrada() {
     "insert into conversations(id,organization_id,contact_id,channel_session_id,status) values($1,$2,$3,$4,'open')",
     [conversation, GOV_ORG, contact, GOV_SESSION],
   );
-  // O alvo é uma mensagem de VERDADE (o cliente falou) — é o que a reação aponta.
+
   await pool.query(
     `insert into messages
        (id,organization_id,conversation_id,channel_session_id,contact_id,type,direction,status,sent_via,body,sent_at)
      values($1,$2,$3,$4,$5,'text','inbound','received','ai','Fechado, obrigado!',clock_timestamp())`,
-    [alvo, GOV_ORG, conversation, GOV_SESSION, contact],
+    [target, GOV_ORG, conversation, GOV_SESSION, contact],
   );
   await pool.query("select * from fn_service_status($1,$2,'closed',null)", [GOV_ORG, conversation]);
-  return { contact, conversation, alvo };
+  return { contact, conversation, alvo: target };
 }
 
-/** Insere a linha da reação como `gravarReacaoDeMensagem` a grava. */
-async function reagir(args: {
+
+async function react(args: {
   conversation: string;
   contact: string;
   alvo: string;
@@ -67,8 +67,8 @@ async function reagir(args: {
   return id;
 }
 
-/** Uma fala de verdade do cliente — o caminho que NÃO pode ter sido desarmado. */
-async function clienteEscreve(conversation: string, contact: string) {
+
+async function customerWrites(conversation: string, contact: string) {
   const id = randomUUID();
   await pool.query(
     `insert into messages
@@ -79,7 +79,7 @@ async function clienteEscreve(conversation: string, contact: string) {
   return id;
 }
 
-async function estado(conversation: string) {
+async function state(conversation: string) {
   const { rows } = await pool.query(
     "select status, reply_context_revision, service_revision from conversations where id=$1 and organization_id=$2",
     [conversation, GOV_ORG],
@@ -87,8 +87,8 @@ async function estado(conversation: string) {
   return rows[0] as { status: string; reply_context_revision: number; service_revision: number };
 }
 
-/** O `event_log` que aponta para a mensagem (fn_log_event usa `message_id`). */
-async function eventosDa(messageId: string): Promise<string[]> {
+
+async function eventsOf(messageId: string): Promise<string[]> {
   const { rows } = await pool.query(
     "select event_type from event_log where organization_id=$1 and entity_id=$2 order by event_type",
     [GOV_ORG, messageId],
@@ -96,96 +96,96 @@ async function eventosDa(messageId: string): Promise<string[]> {
   return rows.map((r) => r.event_type as string);
 }
 
-describe("a reação não é mensagem recebida", () => {
-  it("não reabre a conversa encerrada", async () => {
-    const { contact, conversation, alvo } = await conversaEncerrada();
-    expect((await estado(conversation)).status, "pré-condição: a conversa começa fechada").toBe(
+describe("the reaction is not message received", () => {
+  it("do not reopen the closed conversation", async () => {
+    const { contact, conversation, alvo: target } = await conversationClosed();
+    expect((await state(conversation)).status, "pré-condição: a conversa começa fechada").toBe(
       "closed",
     );
 
-    await reagir({ conversation, contact, alvo });
+    await react({ conversation, contact, alvo: target });
 
-    const depois = await estado(conversation);
+    const after = await state(conversation);
     expect(
-      depois.status,
+      after.status,
       "o 👍 reabriu a conversa — é o defeito da issue #2797: a reação passou por fn_service_inbound",
     ).toBe("closed");
   });
 
-  it("não emite `message.received` (nem nenhum outro evento)", async () => {
-    const { contact, conversation, alvo } = await conversaEncerrada();
-    const reacao = await reagir({ conversation, contact, alvo });
+  it("does not emit `message.received` (nor any other event)", async () => {
+    const { contact, conversation, alvo: target } = await conversationClosed();
+    const reaction = await react({ conversation, contact, alvo: target });
 
     expect(
-      await eventosDa(reacao),
+      await eventsOf(reaction),
       "a reação emitiu evento — chega à push, ao webhook de saída, à campanha e ao follow-up, que não filtram o tipo",
     ).toEqual([]);
   });
 
-  it("não mexe na revisão de contexto", async () => {
-    const { contact, conversation, alvo } = await conversaEncerrada();
-    const antes = (await estado(conversation)).reply_context_revision;
+  it("do not change the context review", async () => {
+    const { contact, conversation, alvo: target } = await conversationClosed();
+    const before = (await state(conversation)).reply_context_revision;
 
-    await reagir({ conversation, contact, alvo });
+    await react({ conversation, contact, alvo: target });
 
     expect(
-      (await estado(conversation)).reply_context_revision,
+      (await state(conversation)).reply_context_revision,
       "o 👍 invalidou o rascunho de resposta da tela à toa",
-    ).toBe(antes);
+    ).toBe(before);
   });
 
-  it("a linha da reação CONTINUA gravada — e sem `service_revision`", async () => {
-    const { contact, conversation, alvo } = await conversaEncerrada();
-    const reacao = await reagir({ conversation, contact, alvo });
+  it("the reaction line CONTINUES recorded — and without `service_revision`", async () => {
+    const { contact, conversation, alvo: target } = await conversationClosed();
+    const reaction = await react({ conversation, contact, alvo: target });
 
     const { rows } = await pool.query(
       "select type, direction, body, reply_to_message_id, service_revision, metadata->'reaction'->>'emoji' as emoji from messages where id=$1",
-      [reacao],
+      [reaction],
     );
     expect(rows, "a reação não foi gravada — o corte não pode recusar a escrita").toHaveLength(1);
     expect(rows[0]).toMatchObject({
       type: "reaction",
       direction: "inbound",
       body: null,
-      reply_to_message_id: alvo,
+      reply_to_message_id: target,
       service_revision: null,
       emoji: "👍",
     });
   });
 
-  it("controle: a fala de verdade do cliente AINDA reabre e AINDA emite `message.received`", async () => {
-    const { contact, conversation } = await conversaEncerrada();
+  it("control: the client's real speech STILL reopens and STILL emits `message.received`", async () => {
+    const { contact, conversation } = await conversationClosed();
 
-    const fala = await clienteEscreve(conversation, contact);
+    const speech = await customerWrites(conversation, contact);
 
-    expect((await estado(conversation)).status, "o corte passou do ponto: a mensagem real não reabriu").toBe(
+    expect((await state(conversation)).status, "o corte passou do ponto: a mensagem real não reabriu").toBe(
       "open",
     );
-    expect(await eventosDa(fala), "o corte passou do ponto: a mensagem real não emitiu evento").toContain(
+    expect(await eventsOf(speech), "o corte passou do ponto: a mensagem real não emitiu evento").toContain(
       "message.received",
     );
   });
 
-  it("controle: a reação do OPERADOR também não inventa evento", async () => {
-    const { contact, conversation, alvo } = await conversaEncerrada();
-    const reacao = await reagir({ conversation, contact, alvo, direction: "outbound" });
+  it("control: the OPERATOR's reaction also does not invent an event", async () => {
+    const { contact, conversation, alvo: target } = await conversationClosed();
+    const reaction = await react({ conversation, contact, alvo: target, direction: "outbound" });
 
     expect(
-      await eventosDa(reacao),
+      await eventsOf(reaction),
       "a reação de saída emitiu `message.outbound` — reação não é mensagem de saída tampouco",
     ).toEqual([]);
   });
 
-  it("o follow-up lê a última FALA do cliente, não o 👍 que veio depois", async () => {
-    const { contact, conversation } = await conversaEncerrada();
-    const sim = randomUUID();
+  it("the follow-up reads the customer's last SAY, not the 👍 that came after", async () => {
+    const { contact, conversation } = await conversationClosed();
+    const yes = randomUUID();
     await pool.query(
       `insert into messages
          (id,organization_id,conversation_id,channel_session_id,contact_id,type,direction,status,sent_via,body,sent_at)
        values($1,$2,$3,$4,$5,'text','inbound','received','ai','SIM',clock_timestamp())`,
-      [sim, GOV_ORG, conversation, GOV_SESSION, contact],
+      [yes, GOV_ORG, conversation, GOV_SESSION, contact],
     );
-    await reagir({ conversation, contact, alvo: sim });
+    await react({ conversation, contact, alvo: yes });
 
     expect(
       await createPgAdminClient(pool).loadLastInboundBody(GOV_ORG, contact, conversation),

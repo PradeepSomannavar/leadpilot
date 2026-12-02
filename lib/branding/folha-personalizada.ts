@@ -1,29 +1,29 @@
 import { logger } from "@/lib/logger";
 
-/** A folha de CSS personalizado que o layout raiz aplica, ou `null`. */
-export async function folhaPersonalizadaDaInstalacao(desligada: boolean): Promise<string | null> {
-  if (desligada) return null;
+
+export async function folhaPersonalizadaDaInstalacao(disabled: boolean): Promise<string | null> {
+  if (disabled) return null;
   try {
-    const { validacaoDoCssDaInstalacao, validacaoDoCssEscuroDaInstalacao } =
+    const { validacaoDoCssDaInstalacao: validationOfCssOfInstallation, validacaoDoCssEscuroDaInstalacao: validationOfCssDarkOfInstallation } =
       await import("./css-personalizado");
-    const [claro, escuro] = await Promise.all([
-      validacaoDoCssDaInstalacao(),
-      validacaoDoCssEscuroDaInstalacao(),
+    const [light, dark] = await Promise.all([
+      validationOfCssOfInstallation(),
+      validationOfCssDarkOfInstallation(),
     ]);
-    const invalida = [claro, escuro].find((validacao) => validacao.erro);
-    if (invalida) {
+    const invalid = [light, dark].find((validation) => validation.erro);
+    if (invalid) {
       logger.warn("marca da instalação: CSS personalizado recusado; folha não aplicada", {
         codigo: "custom_css_invalid",
-        escopo: invalida === claro ? "claro" : "escuro",
+        escopo: invalid === light ? "claro" : "escuro",
       });
       return null;
     }
-    const partes = [claro.css, escuro.css].filter((css): css is string => Boolean(css));
-    return partes.length > 0 ? partes.join("\n") : null;
-  } catch (erro) {
+    const parts = [light.css, dark.css].filter((css): css is string => Boolean(css));
+    return parts.length > 0 ? parts.join("\n") : null;
+  } catch (error) {
     logger.warn("marca da instalação: CSS personalizado indisponível; folha não aplicada", {
       codigo: "custom_css_unavailable",
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: error instanceof Error ? error.message : String(error),
     });
     return null;
   }

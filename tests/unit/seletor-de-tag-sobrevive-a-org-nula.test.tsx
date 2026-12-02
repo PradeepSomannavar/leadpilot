@@ -16,7 +16,7 @@ vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
   const real = await original<typeof CanaisModule>();
   return { ...real, useChannelSessions: () => ({ data: [] }) };
 });
-/** Sem orgId (`enabled: !!orgId`) o hook devolve `data: undefined`. */
+
 vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useConversationTagVocabulary: (orgId: string | null) => ({
     data: orgId ? tagsRef.current : undefined,
@@ -31,13 +31,13 @@ vi.mock("@/hooks/inbox/useConversationCounts", () => ({
   useConversationCounts: () => ({ data: { unassigned: 1 } }),
 }));
 
-const GATILHO = "Filter by tag";
-/** O gatilho deixou de ser um `Select` (#1274): é botão com `aria-label`. */
-const gatilho = () => screen.queryByLabelText(GATILHO);
+const TRIGGER = "Filter by tag";
+
+const trigger = () => screen.queryByLabelText(TRIGGER);
 const base: InboxFiltersValue = { tab: "unassigned", search: "", onlyUnread: false };
 
 beforeEach(() => {
-  // Radix em jsdom: captura de ponteiro e rolagem até o item não existem aqui.
+
   Element.prototype.hasPointerCapture = vi.fn(() => false);
   Element.prototype.setPointerCapture = vi.fn();
   Element.prototype.releasePointerCapture = vi.fn();
@@ -52,31 +52,31 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("seletor de etiqueta x vocabulário voltando a undefined (dublês que respeitam orgId)", () => {
-  it("com org resolvida, o seletor está na tela", () => {
+describe("tag selector x vocabulary returning to undefined (doubles that respect orgId)", () => {
+  it("with org resolved, selector is on screen", () => {
     render(<InboxFilters value={base} onChange={() => {}} />);
-    expect(gatilho()).not.toBeNull();
+    expect(trigger()).not.toBeNull();
   });
 
-  it("vocabulário indefinido (org nula no dublê): o seletor permanece", () => {
+  it("undefined vocabulary (null org in double): selector remains", () => {
     const { rerender } = render(<InboxFilters value={base} onChange={() => {}} />);
-    expect(gatilho()).not.toBeNull();
+    expect(trigger()).not.toBeNull();
 
     activeOrgRef.current = null;
     rerender(<InboxFilters value={{ ...base }} onChange={() => {}} />);
 
-    expect(gatilho()).not.toBeNull();
+    expect(trigger()).not.toBeNull();
   });
 
-  it("com filtro de etiqueta ÓRFÃ aplicado e vocabulário indefinido, a órfã continua no menu (dá para desfazer)", async () => {
-    const comFiltro: InboxFiltersValue = { ...base, tag: "apagada" };
-    const { rerender } = render(<InboxFilters value={comFiltro} onChange={() => {}} />);
+  it("with ORPHAN tag filter applied and undefined vocabulary, the orphan remains in the menu (you can undo it)", async () => {
+    const withFilter: InboxFiltersValue = { ...base, tag: "apagada" };
+    const { rerender } = render(<InboxFilters value={withFilter} onChange={() => {}} />);
 
     activeOrgRef.current = null;
-    rerender(<InboxFilters value={{ ...comFiltro }} onChange={() => {}} />);
+    rerender(<InboxFilters value={{ ...withFilter }} onChange={() => {}} />);
 
     const user = userEvent.setup({ delay: null });
-    await user.click(screen.getByRole("button", { name: GATILHO }));
+    await user.click(screen.getByRole("button", { name: TRIGGER }));
     expect(screen.getByRole("menuitemcheckbox", { name: /apagada/ })).toBeInTheDocument();
   });
 });

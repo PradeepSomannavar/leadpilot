@@ -1,73 +1,73 @@
 #!/usr/bin/env bash
-# guard-invariants.sh — guarda de `tests/invariants/**`. MODIFICAR é livre; DELETAR
-# continua pedindo justificativa.
+# guard-invariants.sh — guard of `tests/invariants/**`.
+# MODIFYING is free; DELETE continues to ask for justification.
 #
-# ── o congelamento foi APOSENTADO, e por quê ───────────────────────────────────
+# ── the freeze was RETIRED, and why ───────────────────────────────────
 #
-# `tests/invariants/**` nasceu como o eval do épico (G1-03): editar um invariante
-# era editar a régua que media o próprio épico, então o diretório era congelado —
-# ADICIONAR passava, MODIFICAR/DELETAR exigiam `DESKCOMM_GOV_INVARIANTS_EDIT=1`.
+# `tests/invariants/**` was born as the eval of the epic (G1-03): editing an invariant
+# was editing the measurement criterion that measured the epic itself, so the
+# directory was frozen — ADD passed, MODIFY/DELETE required `DESKCOMM_GOV_INVARIANTS_EDIT=1`.
 #
-# O épico terminou. O diretório virou a suíte geral de invariantes do projeto
-# (526 `*.test.ts`), atrás do check obrigatório `invariants` (`pnpm test:db`), e
-# editar um invariante passou a ser manutenção normal de teste. O congelamento
-# cobrava uma taxa que já não comprava nada: quem ajustava uma asserção legítima
-# gastava a válvula, e válvula gasta por rotina é como uma guarda morre.
+# The epic is over. The directory became the general suite of project
+# invariants (526 `*.test.ts`), behind the mandatory check `invariants` (`pnpm
+# test:db`), and editing an invariant became normal test maintenance. Freezing
+# charged a fee that no longer bought anything: whoever adjusted a legitimate
+# assertion wore out the valve, and a valve worn out routinely is how a guard dies.
 #
-# Este hook era `freeze-invariants.sh` e tinha 503 linhas para julgar
-# PROCEDÊNCIA de `M`/`T` dentro de merge (cinco referências, seis condições). Com
-# `M` livre, nada disso tem objeto — o que sobrou não depende de merge nenhum.
+# This hook was `freeze-invariants.sh` and had 503 lines to judge PROCEDENCE
+# of `M`/`T` within the merge (five references, six conditions). With `M`
+# free, none of this has an object — what's left doesn't depend on any merge.
 #
-# ── o que sobrou, e por que só a DELEÇÃO ──────────────────────────────────────
+# ── what is left, and why only DELETION ──────────────────────────────────────
 #
-# Apagar um invariante não é manutenção: é a única forma de um teste incômodo
-# SAIR do gate sem ninguém decidir nada — o `it()` que reprova vira arquivo
-# ausente e o verde volta. Quem acha o invariante errado escreve no inbox
-# (`loop/INBOX.md`) ou conserta o código; o que não pode é o arquivo sumir em
-# silêncio. `R` entra junto: renomear é deleção disfarçada — o caminho antigo
-# some do HEAD e o invariante que vigiava aquilo deixa de rodar.
+# Deleting an invariant is not maintenance: it is the only way for an uncomfortable
+# test to LEAVE the gate without anyone deciding anything — the `it()` that fails
+# becomes a missing file and the green returns. Whoever finds the invariant wrong
+# writes it in inbox (`loop/INBOX.md`) or fixes the code; What cannot be done is for
+# the file to disappear silently. `R` comes along: renaming is a disguised deletion —
+# the old path disappears from the HEAD and the invariant that monitored it stops running.
 #
-# A régua é a da MAIN, não a do índice: apagar o que a `origin/main` JÁ NÃO TEM
-# não perde guarda nenhuma — o invariante que esta branch criou (nunca esteve na
-# main) e a deleção que a main fez e o merge trouxe passam livres. É o que impede
-# o falso positivo do #1161 de voltar por esta porta: mesclar a main que apagou um
-# invariante produz uma linha `D` no índice que NÃO é autoria de quem merja.
+# The rule is that of MAIN, not that of the index: deleting what `origin/main` NO LONGER
+# HAS does not lose any guard — the invariant that this branch created (it was never in
+# main) and the deletion that main made and the merge brought pass free. This is what
+# prevents the false positive of #1161 from returning through this door: merging the main
+# that deleted an invariant produces a `D` line in the index that is NOT authored by the merger.
 #
-# Apagar o que a main TEM bloqueia, com a válvula declarada e a razão no commit.
+# Delete what main TEM blocks, with the valve declared and the reason in the commit.
 #
-# ⚠️ Falha FECHADA onde não dá para saber: sem `origin/main` (fork sem o remote,
-# clone raso) não há como provar que a main já não tinha o arquivo → bloqueia,
-# e a mensagem diz o que fazer. Caminho que o git CITA (aspas, newline no nome)
-# também entra fechado, pelo mesmo motivo de sempre: nome que não se lê não se
-# julga — e com `-c core.quotepath=false` a acentuação comum (o padrão deste
-# projeto) já sai crua e é lida.
+# ⚠️ CLOSED failure where it is impossible to know: without `origin/main` (fork
+# without the remote, shallow clone) there is no way to prove that main did not
+# already have the file → it blocks, and the message tells you what to do. The path
+# that git CITA (quotes, newline in the name) also enters is closed, for the same reason
+# as always: a name that cannot be read cannot be judged — and with `-c
+# core.quotepath=false` the common accentuation (the default for this project) is already raw and read.
 #
-# Cadeia de guarda, medida (não presumida):
-#   loop/hooks/pre-commit:14        chama este hook (último dos quatro)
-#   loop/hooks/pre-merge-commit:31  `exec bash .../pre-commit` — o merge que
-#                                   auto-commita passa pelos mesmos guards (#1225)
-#   loop/setup-hooks.sh:7           `git config core.hooksPath loop/hooks` (arma)
-#   loop/hooks/guard-protected-paths.sh:8  (PreToolUse, Claude Code) NÃO barra
-#                                   mais Edit/Write; barra `rm` de teste, e é o
-#                                   irmão que fecha o caminho do agente.
+# Guard chain, measured (not assumed):
+#   loop/hooks/pre-commit:14 calls this hook (last of four)
+#   loop/hooks/pre-merge-commit:31 `exec bash .../pre-commit`
+#                                   — the merge that auto-commits goes through the same guards
+#   (#1225) loop/setup-hooks.sh:7 `git config core.hooksPath
+#   loop/hooks` (weapon) loop/hooks/guard-protected-paths.sh:8
+#                                   (PreToolUse, Claude Code) NO longer bar Edit/Write; test
+#                                   bar `rm`, and it is the brother who blocks the agent's path.
 set -euo pipefail
 
 [ "${DESKCOMM_GOV_INVARIANTS_EDIT:-0}" = "1" ] && exit 0
 
-# `D` (delete) e `R` (rename = delete disfarçado) em tests/invariants/ pedem ordem.
-# `-c core.quotepath=false`: sem isso um nome acentuado sai citado em octal e o
-# regex da âncora não casa — era um furo ABERTO, medido em 18/09/2026.
-# `-F'\t'`: com o FS padrão do awk um caminho com espaço era quebrado em campos.
-# O `"?` mantém na lista o que o git cita mesmo com quotepath=false.
+# `D` (delete) and `R` (rename = delete in disguise) in tests/invariants/ ask
+# for order. `-c core.quotepath=false`: without this, an accented name is cited
+# in octal and the anchor regex does not match — it was an OPEN hole, measured
+# in 18/09/2026. `-F'\t'`: with awk's default FS a path with space was broken
+# into fields. `"?` keeps what git quotes in the list even with quotepath=false.
 apagados=$(git -c core.quotepath=false diff --cached --name-status \
   | awk -F'\t' '$1 ~ /^(D|R)/ && $2 ~ /^"?tests\/invariants\// { print $0 }')
 
-# A esmagadora maioria dos commits não apaga invariante nenhum: sai antes de
-# qualquer consulta a ref, para o hook não custar nada no caminho comum.
+# The overwhelming majority of commits do not delete any invariants: they leave
+# before any ref query, so the hook does not cost anything in the common path.
 [ -n "$apagados" ] || exit 0
 
-# Sem a ponta da main não há régua. Bloquear é o lado seguro (bloquear pede uma
-# válvula declarada; liberar perde um invariante em silêncio).
+# Without the tip of the main there is no measurement criterion. Blocking is the
+# safe side (blocking asks for a declared valve; releasing loses a silent invariant).
 if ! git rev-parse --quiet --verify "origin/main^{commit}" >/dev/null 2>&1; then
   echo "pre-commit BLOQUEADO: este commit apaga invariante e não há 'origin/main' para dizer se ele já saiu da main." >&2
   echo "$apagados" >&2
@@ -76,7 +76,7 @@ if ! git rev-parse --quiet --verify "origin/main^{commit}" >/dev/null 2>&1; then
   exit 1
 fi
 
-# 0 = a main TEM o caminho (apagar é perda) · 1 = a main não tem (passa).
+# 0 = the main HAS the path (deleting is a loss) · 1 = the main does not have it (passes).
 main_tem() {
   case "$1" in
     '"'*) return 0 ;;

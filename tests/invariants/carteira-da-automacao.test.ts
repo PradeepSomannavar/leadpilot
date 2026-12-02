@@ -5,32 +5,32 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { lastLine, sql } from "./gov-helpers";
 
 const ORG = "35653565-0000-4000-8000-000000000001";
-const OUTRA_ORG = "35653565-0000-4000-8000-000000000002";
-const CLOSER = "35653565-1111-4000-8000-000000000001"; // agent: o novo dono
-const SDR = "35653565-1111-4000-8000-000000000002"; // agent: o dono de antes
-const GESTOR = "35653565-1111-4000-8000-000000000003"; // manager, com ator
-const SOMENTE_LEITURA = "35653565-1111-4000-8000-000000000004"; // viewer
-const SAIU_DA_EQUIPE = "35653565-1111-4000-8000-000000000005"; // agent revogado
+const OTHER_ORG = "35653565-0000-4000-8000-000000000002";
+const CLOSER = "35653565-1111-4000-8000-000000000001";
+const SDR = "35653565-1111-4000-8000-000000000002";
+const MANAGER = "35653565-1111-4000-8000-000000000003";
+const ONLY_READING = "35653565-1111-4000-8000-000000000004";
+const CAME_OF_TEAM = "35653565-1111-4000-8000-000000000005";
 const PIPELINE = "35653565-5555-4000-8000-000000000001";
-const ETAPA = "35653565-5555-4000-8000-000000000002";
-const CONTATO = "35653565-3333-4000-8000-000000000001";
-const CONTATO_DA_OUTRA_ORG = "35653565-3333-4000-8000-000000000002";
-const CONTATO_DAS_CONVERSAS = "35653565-3333-4000-8000-000000000003";
-// Um número por conversa: a 0027 permite UMA conversa por contato e número.
-const NUMEROS = [1, 2, 3, 4, 5].map((n) => `35653565-2222-4000-8000-00000000000${n}`);
-const CONVERSA_DO_SDR = "35653565-4444-4000-8000-000000000001";
-const CONVERSA_DO_GESTOR = "35653565-4444-4000-8000-000000000002";
-const CONVERSA_ENCERRADA = "35653565-4444-4000-8000-000000000003";
-const CONVERSA_SEM_DONO = "35653565-4444-4000-8000-000000000004";
-const CONVERSA_DO_CLOSER = "35653565-4444-4000-8000-000000000005";
-const AGENTE = "35653565-6666-4000-8000-000000000001";
-const VERSAO_DO_AGENTE = "35653565-6666-4000-8000-000000000002";
+const STAGE = "35653565-5555-4000-8000-000000000002";
+const CONTACT = "35653565-3333-4000-8000-000000000001";
+const CONTACTDAOTHERORG = "35653565-3333-4000-8000-000000000002";
+const CONTACTDASCONVERSAS = "35653565-3333-4000-8000-000000000003";
 
-function chamaSemAtor(contato: string, dono: string, origem: string): string {
+const NUMBERS = [1, 2, 3, 4, 5].map((n) => `35653565-2222-4000-8000-00000000000${n}`);
+const CONVERSATIONDOSDR = "35653565-4444-4000-8000-000000000001";
+const CONVERSATIONDOGESTOR = "35653565-4444-4000-8000-000000000002";
+const CONVERSATIONENCERRADA = "35653565-4444-4000-8000-000000000003";
+const CONVERSATIONWITHOUTDONO = "35653565-4444-4000-8000-000000000004";
+const CONVERSATIONDOCLOSER = "35653565-4444-4000-8000-000000000005";
+const AGENT = "35653565-6666-4000-8000-000000000001";
+const VERSIONDOAGENTE = "35653565-6666-4000-8000-000000000002";
+
+function callsWithoutActor(contact: string, owner: string, origin: string): string {
   try {
     sql(`
       set role service_role;
-      select public.fn_definir_carteira_do_cliente('${ORG}', null, '${contato}', '${dono}', '${origem}');
+      select public.fn_definir_carteira_do_cliente('${ORG}', null, '${contact}', '${owner}', '${origin}');
     `);
     return "";
   } catch (err) {
@@ -38,12 +38,12 @@ function chamaSemAtor(contato: string, dono: string, origem: string): string {
   }
 }
 
-/** Chama a RPC como a ROTA chama: `service_role`, com o ator humano explícito. */
-function chamaComAtor(ator: string, contato: string, dono: string, origem: string): string {
+
+function callsWithActor(actor: string, contact: string, owner: string, origin: string): string {
   try {
     sql(`
       set role service_role;
-      select public.fn_definir_carteira_do_cliente('${ORG}', '${ator}', '${contato}', '${dono}', '${origem}');
+      select public.fn_definir_carteira_do_cliente('${ORG}', '${actor}', '${contact}', '${owner}', '${origin}');
     `);
     return "";
   } catch (err) {
@@ -51,46 +51,46 @@ function chamaComAtor(ator: string, contato: string, dono: string, origem: strin
   }
 }
 
-/** Uma linha só: dono | origem | data preenchida. É o retrato da carteira. */
-function retratoDaCarteira(contato: string): string {
+
+function snapshotOfPortfolio(contact: string): string {
   return lastLine(
     sql(`
       select coalesce(carteira_user_id::text, 'NULL')
              || '|' || coalesce(carteira_origem, 'NULL')
              || '|' || (carteira_definida_em is not null)::text
-        from public.contacts where id = '${contato}';
+        from public.contacts where id = '${contact}';
     `),
   );
 }
 
-function limpaCarteira(contato: string): void {
+function cleansPortfolio(contact: string): void {
   sql(`update public.contacts
          set carteira_user_id = null, carteira_origem = null, carteira_definida_em = null
-       where id = '${contato}';`);
+       where id = '${contact}';`);
 }
 
-function semCarteira(): string {
+function withoutPortfolio(): string {
   return "NULL|NULL|false";
 }
 
-/** As cinco conversas do contato, do jeito que cada caso começa. */
-function conversasDoComeco(): void {
+
+function conversationsOfStart(): void {
   sql(`
-    delete from public.conversations where contact_id = '${CONTATO_DAS_CONVERSAS}';
+    delete from public.conversations where contact_id = '${CONTACTDASCONVERSAS}';
     insert into public.conversations
       (id, organization_id, contact_id, channel_session_id, status, assigned_to_user_id)
     values
-      ('${CONVERSA_DO_SDR}',    '${ORG}', '${CONTATO_DAS_CONVERSAS}', '${NUMEROS[0]}', 'claimed', '${SDR}'),
-      ('${CONVERSA_DO_GESTOR}', '${ORG}', '${CONTATO_DAS_CONVERSAS}', '${NUMEROS[1]}', 'claimed', '${GESTOR}'),
-      ('${CONVERSA_ENCERRADA}', '${ORG}', '${CONTATO_DAS_CONVERSAS}', '${NUMEROS[2]}', 'closed',  '${SDR}'),
-      ('${CONVERSA_SEM_DONO}',  '${ORG}', '${CONTATO_DAS_CONVERSAS}', '${NUMEROS[3]}', 'open',    null),
-      ('${CONVERSA_DO_CLOSER}', '${ORG}', '${CONTATO_DAS_CONVERSAS}', '${NUMEROS[4]}', 'claimed', '${CLOSER}');
+      ('${CONVERSATIONDOSDR}',    '${ORG}', '${CONTACTDASCONVERSAS}', '${NUMBERS[0]}', 'claimed', '${SDR}'),
+      ('${CONVERSATIONDOGESTOR}', '${ORG}', '${CONTACTDASCONVERSAS}', '${NUMBERS[1]}', 'claimed', '${MANAGER}'),
+      ('${CONVERSATIONENCERRADA}', '${ORG}', '${CONTACTDASCONVERSAS}', '${NUMBERS[2]}', 'closed',  '${SDR}'),
+      ('${CONVERSATIONWITHOUTDONO}',  '${ORG}', '${CONTACTDASCONVERSAS}', '${NUMBERS[3]}', 'open',    null),
+      ('${CONVERSATIONDOCLOSER}', '${ORG}', '${CONTACTDASCONVERSAS}', '${NUMBERS[4]}', 'claimed', '${CLOSER}');
   `);
 }
 
-/** `dono|status` de cada conversa, na ordem das constantes. */
-function retratoDasConversas(): string[] {
-  return [CONVERSA_DO_SDR, CONVERSA_DO_GESTOR, CONVERSA_ENCERRADA, CONVERSA_SEM_DONO, CONVERSA_DO_CLOSER].map((id) =>
+
+function snapshotOfConversations(): string[] {
+  return [CONVERSATIONDOSDR, CONVERSATIONDOGESTOR, CONVERSATIONENCERRADA, CONVERSATIONWITHOUTDONO, CONVERSATIONDOCLOSER].map((id) =>
     lastLine(
       sql(`select coalesce(assigned_to_user_id::text, 'NULL') || '|' || status
              from public.conversations where id = '${id}';`),
@@ -98,12 +98,12 @@ function retratoDasConversas(): string[] {
   );
 }
 
-function passaConversas(dono: string): string {
+function passesConversations(owner: string): string {
   try {
     return lastLine(
       sql(`
         set role service_role;
-        select public.fn_passar_conversas_do_contato('${ORG}', '${CONTATO_DAS_CONVERSAS}', '${dono}');
+        select public.fn_passar_conversas_do_contato('${ORG}', '${CONTACTDASCONVERSAS}', '${owner}');
       `),
     );
   } catch (err) {
@@ -111,37 +111,37 @@ function passaConversas(dono: string): string {
   }
 }
 
-describe("carteira do cliente pela origem `automacao` (#3514)", () => {
+describe("customer portfolio by origin `automacao` (#3514)", () => {
   beforeAll(() => {
     sql(`
       insert into auth.users (id, email) values
         ('${CLOSER}', 'passagem-closer@invariant.test'),
         ('${SDR}', 'passagem-sdr@invariant.test'),
-        ('${GESTOR}', 'passagem-gestor@invariant.test'),
-        ('${SOMENTE_LEITURA}', 'passagem-viewer@invariant.test'),
-        ('${SAIU_DA_EQUIPE}', 'passagem-revogado@invariant.test')
+        ('${MANAGER}', 'passagem-gestor@invariant.test'),
+        ('${ONLY_READING}', 'passagem-viewer@invariant.test'),
+        ('${CAME_OF_TEAM}', 'passagem-revogado@invariant.test')
       on conflict (id) do nothing;
       insert into public.organizations (id, slug, legal_name, display_name) values
         ('${ORG}', 'passagem-inv', 'Passagem Invariant Org', 'Passagem Inv'),
-        ('${OUTRA_ORG}', 'passagem-inv-2', 'Passagem Outra Org', 'Passagem Outra')
+        ('${OTHER_ORG}', 'passagem-inv-2', 'Passagem Outra Org', 'Passagem Outra')
       on conflict (id) do nothing;
       insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
         ('${CLOSER}', '${ORG}', 'agent', now()),
         ('${SDR}', '${ORG}', 'agent', now()),
-        ('${GESTOR}', '${ORG}', 'manager', now()),
-        ('${SOMENTE_LEITURA}', '${ORG}', 'viewer', now()),
-        ('${SAIU_DA_EQUIPE}', '${ORG}', 'agent', now())
+        ('${MANAGER}', '${ORG}', 'manager', now()),
+        ('${ONLY_READING}', '${ORG}', 'viewer', now()),
+        ('${CAME_OF_TEAM}', '${ORG}', 'agent', now())
       on conflict (user_id, organization_id) do nothing;
       -- Reexecução não herda papel/estado dos testes anteriores.
       update public.user_organizations set role = 'agent', revoked_at = null
-        where organization_id = '${ORG}' and user_id in ('${CLOSER}', '${SDR}', '${SAIU_DA_EQUIPE}');
+        where organization_id = '${ORG}' and user_id in ('${CLOSER}', '${SDR}', '${CAME_OF_TEAM}');
       update public.user_organizations set role = 'manager', revoked_at = null
-        where organization_id = '${ORG}' and user_id = '${GESTOR}';
+        where organization_id = '${ORG}' and user_id = '${MANAGER}';
       update public.user_organizations set role = 'viewer', revoked_at = null
-        where organization_id = '${ORG}' and user_id = '${SOMENTE_LEITURA}';
+        where organization_id = '${ORG}' and user_id = '${ONLY_READING}';
       insert into public.channel_sessions
         (id, organization_id, provider, waha_session_name, webhook_secret_encrypted, status, display_name)
-      values ${NUMEROS.map((id, i) => `('${id}', '${ORG}', 'waha', 'passagem-inv-${i}', '\\x00'::bytea, 'WORKING', 'Passagem ${i}')`).join(",\n")}
+      values ${NUMBERS.map((id, i) => `('${id}', '${ORG}', 'waha', 'passagem-inv-${i}', '\\x00'::bytea, 'WORKING', 'Passagem ${i}')`).join(",\n")}
       on conflict (id) do nothing;
       -- A CONVERSA_SEM_DONO mora no NUMEROS[3] e o teste diz que "a IA atende"
       -- essa conversa (doc 237, 3-B). Com a régua da #4012 a frase passou a ser
@@ -154,213 +154,213 @@ describe("carteira do cliente pela origem `automacao` (#3514)", () => {
       insert into public.ai_agent_versions
         (id, organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status)
         values ('35653565-9999-4000-8000-000000000002', '${ORG}', '35653565-9999-4000-8000-000000000001',
-                1, 'x', 'anthropic', 'm', '${NUMEROS[3]}', 'published')
+                1, 'x', 'anthropic', 'm', '${NUMBERS[3]}', 'published')
       on conflict (id) do nothing;
       update public.ai_agents set published_version_id = '35653565-9999-4000-8000-000000000002'
         where id = '35653565-9999-4000-8000-000000000001';
       insert into public.contacts (id, organization_id, display_name) values
-        ('${CONTATO_DAS_CONVERSAS}', '${ORG}', 'Contato das Conversas'),
-        ('${CONTATO}', '${ORG}', 'Contato da Passagem'),
-        ('${CONTATO_DA_OUTRA_ORG}', '${OUTRA_ORG}', 'Contato de Outra Org')
+        ('${CONTACTDASCONVERSAS}', '${ORG}', 'Contato das Conversas'),
+        ('${CONTACT}', '${ORG}', 'Contato da Passagem'),
+        ('${CONTACTDAOTHERORG}', '${OTHER_ORG}', 'Contato de Outra Org')
       on conflict (id) do nothing;
       insert into public.crm_pipelines (id, organization_id, name, slug)
         values ('${PIPELINE}', '${ORG}', 'Passagem Invariant', 'passagem-inv')
         on conflict (id) do nothing;
       insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position)
-        values ('${ETAPA}', '${ORG}', '${PIPELINE}', 'Reunião agendada', 'reuniao', 9100)
+        values ('${STAGE}', '${ORG}', '${PIPELINE}', 'Reunião agendada', 'reuniao', 9100)
         on conflict (id) do nothing;
       -- Os casos 3-B afirmam "a IA está atendendo", e desde a #4012 isso exige agente no ar.
       insert into public.ai_agents (id, organization_id, name, system_prompt)
-        values ('${AGENTE}', '${ORG}', 'Agente da Passagem', 'prompt')
+        values ('${AGENT}', '${ORG}', 'Agente da Passagem', 'prompt')
         on conflict (id) do update set archived_at = null, paused_at = null;
       insert into public.ai_agent_versions
         (id, organization_id, agent_id, version_number, system_prompt, provider, model, status, published_at)
-        values ('${VERSAO_DO_AGENTE}', '${ORG}', '${AGENTE}', 1, 'prompt', 'anthropic', 'claude-sonnet-4-6', 'published', now())
+        values ('${VERSIONDOAGENTE}', '${ORG}', '${AGENT}', 1, 'prompt', 'anthropic', 'claude-sonnet-4-6', 'published', now())
         on conflict (id) do update set status = 'published', published_at = now();
-      update public.ai_agents set published_version_id = '${VERSAO_DO_AGENTE}' where id = '${AGENTE}';
+      update public.ai_agents set published_version_id = '${VERSIONDOAGENTE}' where id = '${AGENT}';
     `);
-    limpaCarteira(CONTATO);
+    cleansPortfolio(CONTACT);
   });
 
   afterAll(() => {
     sql(`
-      delete from public.conversations where organization_id in ('${ORG}', '${OUTRA_ORG}');
-      update public.ai_agents set published_version_id = null where organization_id in ('${ORG}', '${OUTRA_ORG}');
-      delete from public.ai_agent_versions where organization_id in ('${ORG}', '${OUTRA_ORG}');
-      delete from public.ai_agents where organization_id in ('${ORG}', '${OUTRA_ORG}');
-      delete from public.channel_sessions where organization_id in ('${ORG}', '${OUTRA_ORG}');
-      delete from public.crm_leads where organization_id in ('${ORG}', '${OUTRA_ORG}');
+      delete from public.conversations where organization_id in ('${ORG}', '${OTHER_ORG}');
+      update public.ai_agents set published_version_id = null where organization_id in ('${ORG}', '${OTHER_ORG}');
+      delete from public.ai_agent_versions where organization_id in ('${ORG}', '${OTHER_ORG}');
+      delete from public.ai_agents where organization_id in ('${ORG}', '${OTHER_ORG}');
+      delete from public.channel_sessions where organization_id in ('${ORG}', '${OTHER_ORG}');
+      delete from public.crm_leads where organization_id in ('${ORG}', '${OTHER_ORG}');
       delete from public.ai_agents where organization_id = '${ORG}';
-      delete from public.user_organizations where organization_id in ('${ORG}', '${OUTRA_ORG}');
-      delete from public.crm_stages where organization_id in ('${ORG}', '${OUTRA_ORG}');
-      delete from public.crm_pipelines where organization_id in ('${ORG}', '${OUTRA_ORG}');
-      delete from public.contacts where organization_id in ('${ORG}', '${OUTRA_ORG}');
-      delete from public.organizations where id in ('${ORG}', '${OUTRA_ORG}');
+      delete from public.user_organizations where organization_id in ('${ORG}', '${OTHER_ORG}');
+      delete from public.crm_stages where organization_id in ('${ORG}', '${OTHER_ORG}');
+      delete from public.crm_pipelines where organization_id in ('${ORG}', '${OTHER_ORG}');
+      delete from public.contacts where organization_id in ('${ORG}', '${OTHER_ORG}');
+      delete from public.organizations where id in ('${ORG}', '${OTHER_ORG}');
       delete from auth.users where id in
-        ('${CLOSER}', '${SDR}', '${GESTOR}', '${SOMENTE_LEITURA}', '${SAIU_DA_EQUIPE}');
+        ('${CLOSER}', '${SDR}', '${MANAGER}', '${ONLY_READING}', '${CAME_OF_TEAM}');
     `);
   });
 
-  it("o vocabulário da CHECK aceita `automacao` e segue recusando nome inventado", () => {
-    // O valor novo entra pela porta (se a CHECK não o conhecesse, este INSERT
-    // morria com `contacts_carteira_origem_vocabulario`).
+  it("CHECK's vocabulary accepts `automacao` and continues to refuse invented names", () => {
+
+
     sql(`update public.contacts
             set carteira_user_id = '${SDR}', carteira_origem = 'automacao', carteira_definida_em = now()
-          where id = '${CONTATO}';`);
-    expect(retratoDaCarteira(CONTATO)).toBe(`${SDR}|automacao|true`);
+          where id = '${CONTACT}';`);
+    expect(snapshotOfPortfolio(CONTACT)).toBe(`${SDR}|automacao|true`);
 
-    let recusa = "";
+    let refusal = "";
     try {
       sql(`update public.contacts set carteira_origem = 'sistema'
-            where id = '${CONTATO}';`);
+            where id = '${CONTACT}';`);
     } catch (err) {
-      recusa = ((err as { stderr?: string }).stderr ?? "").replace(/\s+/g, " ");
+      refusal = ((err as { stderr?: string }).stderr ?? "").replace(/\s+/g, " ");
     }
-    expect(recusa).toContain("contacts_carteira_origem_vocabulario");
-    limpaCarteira(CONTATO);
+    expect(refusal).toContain("contacts_carteira_origem_vocabulario");
+    cleansPortfolio(CONTACT);
   });
 
-  it("sem ator e com a origem `automacao`, o sistema grava a carteira — e adota o negócio aberto sem dono", () => {
-    const negocioSemDono = randomUUID();
-    const negocioDoSdr = randomUUID();
+  it("without an actor and with the origin `automacao`, the system records the portfolio — and adopts the open business without an owner", () => {
+    const dealWithoutOwner = randomUUID();
+    const dealOfSdr = randomUUID();
     sql(`
       insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title, contact_id, status)
-        values ('${negocioSemDono}', '${ORG}', '${PIPELINE}', '${ETAPA}', 'reunião agendada', '${CONTATO}', 'open'),
-               ('${negocioDoSdr}', '${ORG}', '${PIPELINE}', '${ETAPA}', 'negócio do SDR', '${CONTATO}', 'open');
+        values ('${dealWithoutOwner}', '${ORG}', '${PIPELINE}', '${STAGE}', 'reunião agendada', '${CONTACT}', 'open'),
+               ('${dealOfSdr}', '${ORG}', '${PIPELINE}', '${STAGE}', 'negócio do SDR', '${CONTACT}', 'open');
       update public.crm_leads set owner_user_id = '${SDR}', owner_kind = 'user'
-        where id = '${negocioDoSdr}';
+        where id = '${dealOfSdr}';
     `);
 
-    expect(chamaSemAtor(CONTATO, CLOSER, "automacao")).toBe("");
-    expect(retratoDaCarteira(CONTATO)).toBe(`${CLOSER}|automacao|true`);
-    // A adoção é a mesma da 0622: aberto e SEM dono vai junto; o que já tem dono
-    // fica (a ação já moveu o negócio do evento — este é outro).
-    expect(lastLine(sql(`select owner_user_id from public.crm_leads where id = '${negocioSemDono}';`))).toBe(CLOSER);
-    expect(lastLine(sql(`select owner_user_id from public.crm_leads where id = '${negocioDoSdr}';`))).toBe(SDR);
+    expect(callsWithoutActor(CONTACT, CLOSER, "automacao")).toBe("");
+    expect(snapshotOfPortfolio(CONTACT)).toBe(`${CLOSER}|automacao|true`);
+
+
+    expect(lastLine(sql(`select owner_user_id from public.crm_leads where id = '${dealWithoutOwner}';`))).toBe(CLOSER);
+    expect(lastLine(sql(`select owner_user_id from public.crm_leads where id = '${dealOfSdr}';`))).toBe(SDR);
   });
 
-  it("sem ator e com origem humana, a função continua recusando: `carteira_sem_ator`", () => {
-    limpaCarteira(CONTATO);
-    for (const origem of ["manual", "importacao", "atribuicao_automatica"]) {
-      expect(chamaSemAtor(CONTATO, CLOSER, origem)).toContain("carteira_sem_ator");
+  it("without an actor and with human origin, the role continues to refuse: `carteira_sem_ator`", () => {
+    cleansPortfolio(CONTACT);
+    for (const origin of ["manual", "importacao", "atribuicao_automatica"]) {
+      expect(callsWithoutActor(CONTACT, CLOSER, origin)).toContain("carteira_sem_ator");
     }
-    expect(retratoDaCarteira(CONTATO)).toBe(semCarteira());
+    expect(snapshotOfPortfolio(CONTACT)).toBe(withoutPortfolio());
   });
 
-  it("com ator humano, a origem `automacao` é recusada: o ato do sistema não é rótulo de gente", () => {
-    limpaCarteira(CONTATO);
-    expect(chamaComAtor(GESTOR, CONTATO, SDR, "manual")).toBe("");
-    // Gestor tentando gravar a própria troca como se fosse da automação.
-    expect(chamaComAtor(GESTOR, CONTATO, CLOSER, "automacao")).toContain("carteira_origem_invalida");
-    // A carteira ficou exatamente onde o gestor a deixou.
-    expect(retratoDaCarteira(CONTATO)).toBe(`${SDR}|manual|true`);
+  it("with a human actor, the origin `automacao` is rejected: the system's act is not a label of people", () => {
+    cleansPortfolio(CONTACT);
+    expect(callsWithActor(MANAGER, CONTACT, SDR, "manual")).toBe("");
+
+    expect(callsWithActor(MANAGER, CONTACT, CLOSER, "automacao")).toContain("carteira_origem_invalida");
+
+    expect(snapshotOfPortfolio(CONTACT)).toBe(`${SDR}|manual|true`);
   });
 
-  it("a automação não afrouxa a régua do DONO: viewer e revogado continuam fora", () => {
-    limpaCarteira(CONTATO);
-    expect(chamaSemAtor(CONTATO, SOMENTE_LEITURA, "automacao")).toContain("carteira_dono_invalido");
-    expect(retratoDaCarteira(CONTATO)).toBe(semCarteira());
+  it("automation does not loosen the OWNER’s rule: viewer and revoked remain out", () => {
+    cleansPortfolio(CONTACT);
+    expect(callsWithoutActor(CONTACT, ONLY_READING, "automacao")).toContain("carteira_dono_invalido");
+    expect(snapshotOfPortfolio(CONTACT)).toBe(withoutPortfolio());
 
     sql(`update public.user_organizations set revoked_at = now()
-           where organization_id = '${ORG}' and user_id = '${SAIU_DA_EQUIPE}';`);
-    expect(chamaSemAtor(CONTATO, SAIU_DA_EQUIPE, "automacao")).toContain("carteira_dono_invalido");
-    expect(retratoDaCarteira(CONTATO)).toBe(semCarteira());
+           where organization_id = '${ORG}' and user_id = '${CAME_OF_TEAM}';`);
+    expect(callsWithoutActor(CONTACT, CAME_OF_TEAM, "automacao")).toContain("carteira_dono_invalido");
+    expect(snapshotOfPortfolio(CONTACT)).toBe(withoutPortfolio());
     sql(`update public.user_organizations set revoked_at = null
-           where organization_id = '${ORG}' and user_id = '${SAIU_DA_EQUIPE}';`);
+           where organization_id = '${ORG}' and user_id = '${CAME_OF_TEAM}';`);
   });
 
-  it("o contato de outra organização não é alcançável nem pela automação", () => {
-    expect(chamaSemAtor(CONTATO_DA_OUTRA_ORG, CLOSER, "automacao")).toContain(
+  it("contact from another organization is not reachable even by automation", () => {
+    expect(callsWithoutActor(CONTACTDAOTHERORG, CLOSER, "automacao")).toContain(
       "carteira_contato_de_outra_organizacao",
     );
-    expect(retratoDaCarteira(CONTATO_DA_OUTRA_ORG)).toBe(semCarteira());
+    expect(snapshotOfPortfolio(CONTACTDAOTHERORG)).toBe(withoutPortfolio());
   });
 
-  it("a sessão continua sem conseguir se dar carteira (o gatilho da 0622 segue de pé)", () => {
-    let recusa = "";
+  it("the session continues without being able to give a license (the 0622 trigger is still standing)", () => {
+    let refusal = "";
     try {
       sql(`
         set role authenticated;
         select set_config('request.jwt.claims', '{"sub":"${CLOSER}"}', false);
-        update public.contacts set carteira_user_id = '${CLOSER}' where id = '${CONTATO}';
+        update public.contacts set carteira_user_id = '${CLOSER}' where id = '${CONTACT}';
       `);
     } catch (err) {
-      recusa = ((err as { stderr?: string }).stderr ?? "").replace(/\s+/g, " ");
+      refusal = ((err as { stderr?: string }).stderr ?? "").replace(/\s+/g, " ");
     }
-    expect(recusa).toContain("contacts_carteira_so_pelo_servidor");
+    expect(refusal).toContain("contacts_carteira_so_pelo_servidor");
   });
 
-  it("`conversas`: passa só as ABERTAS que estão com outra pessoa, e conta o que a atribuição gravou", () => {
-    conversasDoComeco();
+  it("`conversas`: only passes the OPEN ones that are with someone else, and tells what the assignment recorded", () => {
+    conversationsOfStart();
 
-    expect(passaConversas(CLOSER)).toBe("2");
-    expect(retratoDasConversas()).toEqual([
-      `${CLOSER}|claimed`, // era do SDR
-      `${CLOSER}|claimed`, // era de uma terceira pessoa: a carteira não a pegaria
-      `${SDR}|closed`, // encerrada: nem o dono, nem o status
-      "NULL|open", // sem dono: fila ou IA, `transfer` calaria o bot
-      `${CLOSER}|claimed`, // já era do destino: não conta
+    expect(passesConversations(CLOSER)).toBe("2");
+    expect(snapshotOfConversations()).toEqual([
+      `${CLOSER}|claimed`,
+      `${CLOSER}|claimed`,
+      `${SDR}|closed`,
+      "NULL|open",
+      `${CLOSER}|claimed`,
     ]);
-    // Pela porta do Transferir: o evento vai junto, com o motivo do vocabulário.
+
     expect(
       lastLine(
         sql(`select count(*) from public.conversation_assignment_events
-              where conversation_id = '${CONVERSA_DO_GESTOR}' and reason = 'transfer'
-                and from_user_id = '${GESTOR}' and to_user_id = '${CLOSER}';`),
+              where conversation_id = '${CONVERSATIONDOGESTOR}' and reason = 'transfer'
+                and from_user_id = '${MANAGER}' and to_user_id = '${CLOSER}';`),
       ),
     ).toBe("1");
 
-    // De novo: não há mais o que passar, e a contagem diz zero.
-    expect(passaConversas(CLOSER)).toBe("0");
+
+    expect(passesConversations(CLOSER)).toBe("0");
   });
 
-  it("`conversas` é tudo ou nada: dono que não pode receber conversa não move nenhuma", () => {
-    conversasDoComeco();
-    expect(passaConversas(SOMENTE_LEITURA)).toContain("assignee_not_eligible_member");
-    expect(retratoDasConversas()).toEqual([
+  it("`conversas` is all or nothing: owner who cannot receive conversations does not move any", () => {
+    conversationsOfStart();
+    expect(passesConversations(ONLY_READING)).toContain("assignee_not_eligible_member");
+    expect(snapshotOfConversations()).toEqual([
       `${SDR}|claimed`,
-      `${GESTOR}|claimed`,
+      `${MANAGER}|claimed`,
       `${SDR}|closed`,
       "NULL|open",
       `${CLOSER}|claimed`,
     ]);
   });
 
-  it("`contato` + `conversas`: a carteira leva as do dono anterior (#3642), a opção leva as de terceiros", () => {
-    conversasDoComeco();
+  it("`contato` + `conversas`: the wallet takes those of the previous owner (#3642), the option takes those of third parties", () => {
+    conversationsOfStart();
     sql(`update public.contacts
             set carteira_user_id = '${SDR}', carteira_origem = 'manual', carteira_definida_em = now()
-          where id = '${CONTATO_DAS_CONVERSAS}';`);
+          where id = '${CONTACTDASCONVERSAS}';`);
 
-    // Só a carteira: a conversa do SDR (dono anterior) vai; a do gestor fica.
+
     sql(`
       set role service_role;
-      select public.fn_definir_carteira_do_cliente('${ORG}', null, '${CONTATO_DAS_CONVERSAS}', '${CLOSER}', 'automacao');
+      select public.fn_definir_carteira_do_cliente('${ORG}', null, '${CONTACTDASCONVERSAS}', '${CLOSER}', 'automacao');
     `);
-    const soACarteira = retratoDasConversas();
-    expect(soACarteira[0]).toBe(`${CLOSER}|claimed`);
-    expect(soACarteira[1]).toBe(`${GESTOR}|claimed`);
+    const onlyPortfolio = snapshotOfConversations();
+    expect(onlyPortfolio[0]).toBe(`${CLOSER}|claimed`);
+    expect(onlyPortfolio[1]).toBe(`${MANAGER}|claimed`);
 
-    // Com a opção das conversas, a do gestor vai também.
-    expect(passaConversas(CLOSER)).toBe("1");
-    const retrato = retratoDasConversas();
-    expect(retrato[1]).toBe(`${CLOSER}|claimed`);
-    expect(retrato[2]).toBe(`${SDR}|closed`);
-    // A `open` sem dono que a IA atende fica com a IA nas duas portas (doc 237, 3-B).
+
+    expect(passesConversations(CLOSER)).toBe("1");
+    const snapshot = snapshotOfConversations();
+    expect(snapshot[1]).toBe(`${CLOSER}|claimed`);
+    expect(snapshot[2]).toBe(`${SDR}|closed`);
+
     expect(
-      lastLine(sql(`select public.comando_da_conversa(c) from public.conversations c where id = '${CONVERSA_SEM_DONO}';`)),
+      lastLine(sql(`select public.comando_da_conversa(c) from public.conversations c where id = '${CONVERSATIONWITHOUTDONO}';`)),
     ).toBe("automatico");
-    expect(retrato[3]).toBe("NULL|open");
+    expect(snapshot[3]).toBe("NULL|open");
   });
 
-  it("só o service_role executa a passagem das conversas", () => {
-    const pode = (papel: string) =>
+  it("only the service_role performs the passing of conversations", () => {
+    const can = (role: string) =>
       lastLine(
-        sql(`select has_function_privilege('${papel}',
+        sql(`select has_function_privilege('${role}',
                'public.fn_passar_conversas_do_contato(uuid, uuid, uuid)', 'execute');`),
       );
-    expect(pode("anon")).toBe("f");
-    expect(pode("authenticated")).toBe("f");
-    expect(pode("service_role")).toBe("t");
+    expect(can("anon")).toBe("f");
+    expect(can("authenticated")).toBe("f");
+    expect(can("service_role")).toBe("t");
   });
 });

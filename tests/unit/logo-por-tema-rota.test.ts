@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** A rota real escolhe o campo, conserva o default legado e recusa tema antes de escrever. */
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
@@ -26,13 +26,13 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>();
-  const { loadAuthUser: usuarioDoCaso } = await import("@/lib/auth/server");
+  const { loadAuthUser: userDoCase } = await import("@/lib/auth/server");
   return {
     ...real,
-    // Segue o usuário do caso: o dono do servidor passa; os demais levam o
-    // redirect que o helper real faria. Scope e MFA: lib/auth/requirePlatformAdmin.test.ts.
+
+
     requirePlatformAdminEscrita: async () => {
-      const u = await usuarioDoCaso();
+      const u = await userDoCase();
       if (!u?.is_platform_admin) throw new Error("NEXT_REDIRECT;/admin/forbidden");
       return { user: { id: u.id }, platformAdmin: { user_id: u.id, scope: "full", mfa_required: false } };
     },
@@ -70,10 +70,10 @@ beforeEach(() => {
   mocks.remove.mockResolvedValue({ error: null });
   mocks.audit.mockResolvedValue(undefined);
 });
-async function post(tema?: string, escopo = "organizacao") {
+async function post(theme?: string, scope = "organizacao") {
   const form = new FormData();
-  form.set("escopo", escopo);
-  if (tema !== undefined) form.set("tema", tema);
+  form.set("escopo", scope);
+  if (theme !== undefined) form.set("tema", theme);
   form.set(
     "file",
     new File(
@@ -91,15 +91,15 @@ async function post(tema?: string, escopo = "organizacao") {
     await pedidoComTamanho("http://localhost/api/v1/marca/logo", { method: "POST", body: form }),
   );
 }
-describe("upload por tema", () => {
-  it("omitir tema continua gravando logo claro", async () => {
+describe("upload by theme", () => {
+  it("omit theme continues recording of course", async () => {
     expect((await post()).status).toBe(200);
     expect(mocks.rpc).toHaveBeenCalledWith(
       "fn_definir_logo_por_tema_da_organizacao",
       expect.objectContaining({ p_org: org, p_tema: "claro" }),
     );
   });
-  it("escuro grava somente o campo da instalação e audita o tema", async () => {
+  it("dark records only the installation field and audits the theme", async () => {
     mocks.user.is_platform_admin = true;
     expect((await post("escuro", "instalacao")).status).toBe(200);
     expect(mocks.upsert).toHaveBeenCalledWith(
@@ -113,22 +113,22 @@ describe("upload por tema", () => {
       }),
     );
   });
-  it("recusa tema desconhecido antes de upload, banco ou remoção", async () => {
+  it("refuse unknown theme before upload, bank or removal", async () => {
     expect((await post("inventado")).status).toBe(422);
     expect(mocks.upload).not.toHaveBeenCalled();
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect(mocks.remove).not.toHaveBeenCalled();
   });
-  it("recusa trocar logo da instalação por admin de organização", async () => {
+  it("refuses to change installation logo to organization admin", async () => {
     expect((await post("escuro", "instalacao")).status).toBe(403);
     expect(mocks.upload).not.toHaveBeenCalled();
   });
-  it("viewer não pode trocar o logo escuro", async () => {
+  it("viewer cannot change the dark logo", async () => {
     mocks.role = "viewer";
     expect((await post("escuro")).status).toBe(403);
     expect(mocks.upload).not.toHaveBeenCalled();
   });
-  it("remover escuro usa só o tenant da sessão e o tema pedido", async () => {
+  it("remove dark only uses the session tenant and the requested theme", async () => {
     const response = await DELETE(
       new NextRequest("http://localhost/api/v1/marca/logo?escopo=organizacao&tema=escuro"),
     );

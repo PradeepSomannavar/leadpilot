@@ -1,7 +1,4 @@
-/**
- * O GANCHO de tema das extensões declarativas — o único ponto que transforma
- * uma contribuição de tema num bloco de CSS que o navegador executa.
- */
+
 
 import { z } from "zod";
 
@@ -51,12 +48,12 @@ export type ChaveDeTokenDoTema = (typeof CHAVES_DE_TOKEN_DO_TEMA)[number];
 
 type TokenMap = Partial<Record<ChaveDeTokenDoTema, string>>;
 
-const mapDeTokens = () =>
+const mapOfTokens = () =>
   z
     .object(
       Object.fromEntries(
-        CHAVES_DE_TOKEN_DO_TEMA.map((chave) => [
-          chave,
+        CHAVES_DE_TOKEN_DO_TEMA.map((key) => [
+          key,
           z
             .string()
             .min(1)
@@ -69,37 +66,31 @@ const mapDeTokens = () =>
     )
     .strict();
 
-/**
- * O esquema da contribuição `contributions.theme`. Vive AQUI, e o manifesto
- * (`lib/extensions/manifest.ts`) o importa — uma só régua para o que o pacote …
- */
-/**
- * As chaves do `claro` que mudam com o tema e não têm par no `escuro` — as que
- * vazariam o valor claro para o modo escuro (ver o cabeçalho).
- */
+
+
 export function chavesSemParNoEscuro(tema: {
   readonly claro: Readonly<Record<string, unknown>>;
   readonly escuro: Readonly<Record<string, unknown>>;
 }): string[] {
   return Object.keys(tema.claro).filter(
-    (chave) => !/^--color-accent-\d+$/.test(chave) && !(chave in tema.escuro),
+    (keyLocal) => !/^--color-accent-\d+$/.test(keyLocal) && !(keyLocal in tema.escuro),
   );
 }
 
 export const esquemaDaContribuicaoDeTema = z
   .object({
     palette: z.enum(PALETAS_DE_TEMA),
-    claro: mapDeTokens(),
-    escuro: mapDeTokens(),
+    claro: mapOfTokens(),
+    escuro: mapOfTokens(),
   })
   .strict()
   .superRefine((tema, ctx) => {
-    const semPar = chavesSemParNoEscuro(tema);
-    if (semPar.length > 0) {
+    const withoutPair = chavesSemParNoEscuro(tema);
+    if (withoutPair.length > 0) {
       ctx.addIssue({
         code: "custom",
         path: ["escuro"],
-        message: `token declared in light mode without a value in dark mode: ${semPar.join(", ")}`,
+        message: `token declared in light mode without a value in dark mode: ${withoutPair.join(", ")}`,
       });
     }
   });
@@ -122,10 +113,7 @@ export const ESCOPO_DO_TEMA_DA_ORGANIZACAO = [
   ],
 ] as const;
 
-/**
- * O escopo do tema da INSTALAÇÃO (#3790): a plataforma declara no `<html>`, e
- * não no `<body>` da organização.
- */
+
 export const ESCOPO_DA_INSTALACAO = [
   [":root:root", "claro"],
   [':root:root[data-theme="dark"]', "escuro"],
@@ -135,24 +123,24 @@ export const ESCOPO_DA_INSTALACAO = [
  * As chaves que o tema da INSTALAÇÃO não pode tocar: a família
  * `--color-accent*` (rampa e papéis `-fg`/`-soft`/`-hover`).
  */
-const PREFIXO_DA_COR_DE_ACAO = "--color-accent";
+const ACTION_COLOR_PREFIX = "--color-accent";
 
-/** O tema sem as chaves de cor de ação — o que o layout RAIZ aplica. */
+
 export function semAsChavesDaCorDeAcao(tema: TemaDeExtensao | null): TemaDeExtensao | null {
   if (tema === null) return null;
-  const filtrar = (mapa: TokenMap): TokenMap =>
+  const filterLocal = (mapLocal: TokenMap): TokenMap =>
     Object.fromEntries(
-      Object.entries(mapa).filter(([chave]) => !chave.startsWith(PREFIXO_DA_COR_DE_ACAO)),
+      Object.entries(mapLocal).filter(([keyLocal2]) => !keyLocal2.startsWith(ACTION_COLOR_PREFIX)),
     ) as TokenMap;
-  return { ...tema, claro: filtrar(tema.claro), escuro: filtrar(tema.escuro) };
+  return { ...tema, claro: filterLocal(tema.claro), escuro: filterLocal(tema.escuro) };
 }
 
-/** Sequências suspeitas no texto já montado — mesmo freio do `css.ts`. */
-const SEQUENCIAS_SUSPEITAS = ["<", ";}"] as const;
 
-function paraDiagnostico(valor: string): string {
-  const curto = valor.length > 32 ? `${valor.slice(0, 32)}…` : valor;
-  return curto.replace(/#[0-9a-fA-F]{3,8}/g, "#…");
+const SUSPICIOUS_SEQUENCES = ["<", ";}"] as const;
+
+function forDiagnostics(valor: string): string {
+  const short = valor.length > 32 ? `${valor.slice(0, 32)}…` : valor;
+  return short.replace(/#[0-9a-fA-F]{3,8}/g, "#…");
 }
 
 export type MotivoDoTema = {
@@ -166,149 +154,146 @@ export type MotivoDoTema = {
 };
 
 export type CssDoTemaDeExtensao = {
-  /** O texto pronto para o `<style>`, ou `null` — nunca uma string parcial. */
+
   readonly css: string | null;
   readonly motivos: readonly MotivoDoTema[];
 };
 
-function bloco(seletor: string, decls: readonly (readonly [string, string])[]): string {
-  const linhas = decls.map(([nome, valor]) => `  ${nome}: ${valor};`);
-  return `${seletor} {\n${linhas.join("\n")}\n}`;
+function block(selector: string, decls: readonly (readonly [string, string])[]): string {
+  const rows = decls.map(([nome, valor]) => `  ${nome}: ${valor};`);
+  return `${selector} {\n${rows.join("\n")}\n}`;
 }
 
-function declaracoesDe(mapa: TokenMap): Array<[string, string]> {
-  return (Object.entries(mapa) as Array<[string, string]>).sort(([a], [b]) =>
+function declarationsOf(mapLocal2: TokenMap): Array<[string, string]> {
+  return (Object.entries(mapLocal2) as Array<[string, string]>).sort(([a], [b]) =>
     a.localeCompare(b),
   );
 }
 
-/** O ATALHO da condição do dono: `null` no tema ⇒ `null` no CSS. */
+
 export function cssDaExtensaoDeTema(
   tema: TemaDeExtensao | null,
-  escopo: readonly (readonly [string, string])[] = ESCOPO_DO_TEMA_DA_ORGANIZACAO,
+  scope: readonly (readonly [string, string])[] = ESCOPO_DO_TEMA_DA_ORGANIZACAO,
 ): CssDoTemaDeExtensao {
-  const motivos: MotivoDoTema[] = [];
-  if (tema === null) return { css: null, motivos };
+  const reasons: MotivoDoTema[] = [];
+  if (tema === null) return { css: null, motivos: reasons };
 
-  const semPar = chavesSemParNoEscuro(tema);
-  if (semPar.length > 0) {
-    motivos.push({
+  const withoutPairLocal = chavesSemParNoEscuro(tema);
+  if (withoutPairLocal.length > 0) {
+    reasons.push({
       codigo: "sem_par_no_escuro",
-      alvo: semPar.join(", "),
+      alvo: withoutPairLocal.join(", "),
       detalhe: "a token that changes with the theme declared only in light mode would leak into dark mode",
     });
-    return { css: null, motivos };
+    return { css: null, motivos: reasons };
   }
 
-  const claras = declaracoesDe(tema.claro);
-  const escuras = declaracoesDe(tema.escuro);
-  const porTema = [
-    ["claro", claras] as const,
-    ["escuro", escuras] as const,
+  const light = declarationsOf(tema.claro);
+  const dark = declarationsOf(tema.escuro);
+  const byTheme = [
+    ["claro", light] as const,
+    ["escuro", dark] as const,
   ];
 
-  const blocos: string[] = [];
-  for (const [indice, [temaNome, decls]] of porTema.entries()) {
+  const blocks: string[] = [];
+  for (const [index, [themeName, decls]] of byTheme.entries()) {
     if (decls.length === 0) continue;
-    const seletor = escopo[indice]?.[0] ?? "";
-    if (!seletor) {
-      motivos.push({
+    const selectorLocal1 = scope[index]?.[0] ?? "";
+    if (!selectorLocal1) {
+      reasons.push({
         codigo: "saida_suspeita",
-        alvo: temaNome,
+        alvo: themeName,
         detalhe: "scope doesn't have the selector for this theme",
       });
-      return { css: null, motivos };
+      return { css: null, motivos: reasons };
     }
     for (const [nome, valor] of decls) {
       if (!ehNomeDeToken(nome)) {
-        motivos.push({
+        reasons.push({
           codigo: "chave_fora_da_allowlist",
-          alvo: paraDiagnostico(nome),
+          alvo: forDiagnostics(nome),
           detalhe: "custom property name outside the --name-like-this form",
         });
-        return { css: null, motivos };
+        return { css: null, motivos: reasons };
       }
       if (!(CHAVES_DE_TOKEN_DO_TEMA as readonly string[]).includes(nome)) {
-        motivos.push({
+        reasons.push({
           codigo: "chave_fora_da_allowlist",
-          alvo: paraDiagnostico(nome),
+          alvo: forDiagnostics(nome),
           detalhe: "token outside the extension theme's allowlist",
         });
-        return { css: null, motivos };
+        return { css: null, motivos: reasons };
       }
       if (!ehFormaDeValorPermitida(valor)) {
-        motivos.push({
+        reasons.push({
           codigo: "valor_fora_da_régua",
           alvo: nome,
-          detalhe: `value isn't #rrggbb, rgb()/rgba() or var(--…): ${paraDiagnostico(valor)}`,
+          detalhe: `value isn't #rrggbb, rgb()/rgba() or var(--…): ${forDiagnostics(valor)}`,
         });
-        return { css: null, motivos };
+        return { css: null, motivos: reasons };
       }
     }
-    blocos.push(bloco(seletor, decls));
+    blocks.push(block(selectorLocal1, decls));
   }
 
-  const css = blocos.join("\n");
-  if (!css) return { css: null, motivos };
+  const css = blocks.join("\n");
+  if (!css) return { css: null, motivos: reasons };
 
-  const suspeita = SEQUENCIAS_SUSPEITAS.find((s) => css.includes(s));
-  if (suspeita !== undefined) {
-    motivos.push({
+  const suspected = SUSPICIOUS_SEQUENCES.find((s) => css.includes(s));
+  if (suspected !== undefined) {
+    reasons.push({
       codigo: "saida_suspeita",
       alvo: "css",
-      detalhe: `the assembled output contains ${JSON.stringify(suspeita)}`,
+      detalhe: `the assembled output contains ${JSON.stringify(suspected)}`,
     });
-    return { css: null, motivos };
+    return { css: null, motivos: reasons };
   }
-  return { css, motivos };
+  return { css, motivos: reasons };
 }
 
-/**
- * Uma linha lida do banco: a configuração da ORGANIZAÇÃO (onde mora a paleta
- * escolhida) e o `contributions` do manifesto do artefato vigente da extensão. …
- */
+
 export type LeituraDeTemaDaOrganizacao = {
   readonly configuracao: { readonly theme?: unknown };
   readonly contribuicao: unknown;
 };
 
-/** Decide SE e QUAL tema aplicar a partir das extensões ativas da organização. */
+
 export function temaAplicavel(
-  linhas: readonly LeituraDeTemaDaOrganizacao[],
+  rowsLocal: readonly LeituraDeTemaDaOrganizacao[],
 ): TemaDeExtensao | null {
-  const candidatos: TemaDeExtensao[] = [];
-  for (const linha of linhas) {
-    const temaBruto = (linha.contribuicao as { theme?: unknown } | null)?.theme;
-    if (temaBruto === undefined) continue;
-    const tema = esquemaDaContribuicaoDeTema.safeParse(temaBruto);
+  const candidates: TemaDeExtensao[] = [];
+  for (const row of rowsLocal) {
+    const themeRaw = (row.contribuicao as { theme?: unknown } | null)?.theme;
+    if (themeRaw === undefined) continue;
+    const tema = esquemaDaContribuicaoDeTema.safeParse(themeRaw);
     if (!tema.success) continue;
-    // A paleta que a organização escolheu tem de ser a que a extensão oferece.
-    if (linha.configuracao.theme !== tema.data.palette) continue;
-    candidatos.push(tema.data);
+
+    if (row.configuracao.theme !== tema.data.palette) continue;
+    candidates.push(tema.data);
   }
-  return candidatos.length === 1 ? candidatos[0]! : null;
+  return candidates.length === 1 ? candidates[0]! : null;
 }
 
 /**
  * Normaliza UMA linha do select aninhado de `organization_extensions` para a
  * forma que `temaAplicavel` entende, sem confiar no formato exato que o …
  */
-export function linhaBrutaDeTema(linha: unknown): LeituraDeTemaDaOrganizacao | null {
-  if (typeof linha !== "object" || linha === null) return null;
-  const r = linha as Record<string, unknown>;
+export function linhaBrutaDeTema(rowLocal: unknown): LeituraDeTemaDaOrganizacao | null {
+  if (typeof rowLocal !== "object" || rowLocal === null) return null;
+  const r = rowLocal as Record<string, unknown>;
   const config =
     r.configuration && typeof r.configuration === "object" && !Array.isArray(r.configuration)
       ? (r.configuration as Record<string, unknown>)
       : {};
   if (typeof config.theme !== "string") return null;
 
-  const instalacoes = r.extension_installations;
-  const instalacao = Array.isArray(instalacoes) ? instalacoes[0] : instalacoes;
-  if (typeof instalacao !== "object" || instalacao === null) return null;
-  const artefatos = (instalacao as Record<string, unknown>).extension_artifacts;
-  const artefato = Array.isArray(artefatos) ? artefatos[0] : artefatos;
-  if (typeof artefato !== "object" || artefato === null) return null;
-  const manifest = (artefato as Record<string, unknown>).manifest;
+  const installations = r.extension_installations;
+  const installation = Array.isArray(installations) ? installations[0] : installations;
+  if (typeof installation !== "object" || installation === null) return null;
+  const artifacts = (installation as Record<string, unknown>).extension_artifacts;
+  const artifact = Array.isArray(artifacts) ? artifacts[0] : artifacts;
+  if (typeof artifact !== "object" || artifact === null) return null;
+  const manifest = (artifact as Record<string, unknown>).manifest;
   if (typeof manifest !== "object" || manifest === null) return null;
 
   return {

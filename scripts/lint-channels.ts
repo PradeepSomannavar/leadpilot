@@ -1,30 +1,30 @@
-/**
- * Invariante 1 da doutrina de restrição de canal
- * (`docs/doctrine/restricao-de-canal.md`):
- */
+
+
+
+
 import { readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 
-// O padrão vive em módulo próprio para poder ser testado sem executar o lint —
-// ver a justificativa das duas fronteiras (issue #118) lá.
+
+
 import { nomeiaProvider } from "./lint-channels.pattern";
 
 const ROOTS = ["app", "lib", "components", "workers"];
 const ALLOWED = [
   /^lib\/channels\//,
-  // SEGUNDA FRONTEIRA, não exceção de feature — e a diferença é o que mantém a
-  // catraca honesta.
+
+
   /^lib\/plataformas-de-anuncio\//,
-  // O transporte que o adapter embrulha; some quando a Fase 3 o absorver.
+
   /^lib\/waha\//,
-  // Saída de `supabase gen types`: os nomes são COLUNAS. Editar à mão é o defeito.
+
   /^lib\/database\.types\.ts$/,
 ];
 
-/**
- * Dívida conhecida, medida em 2026-07-27 (Task 7 do plano de seam de canais) e
- * RE-medida em 2026-08-05 ao consertar a fronteira do padrão (issue #118).
- */
+
+
+
+
 const KNOWN_DEBT: { reason: string; files: string[] }[] = [
   {
     reason:
@@ -42,17 +42,15 @@ const KNOWN_DEBT: { reason: string; files: string[] }[] = [
       "app/api/v1/channel-sessions/[id]/route.ts",
       "app/api/v1/channel-sessions/route.ts",
       "app/api/v1/health/route.ts",
-      "app/api/v1/messages/[id]/media/route.ts",
       "app/api/v1/onboarding/whatsapp/qr/route.ts",
       "app/api/v1/onboarding/whatsapp/session/route.ts",
       "app/api/v1/webhooks/waha/[token]/route.ts",
       "app/api/v1/webhooks/waha/route.ts",
-      // (#118) Lê `process.env.WAHA_API_BASE_URL`/`WAHA_API_KEY` só para
-      // decidir se o transporte está configurado — o nome está no ENV, não …
+
+
       "app/app/connections/page.tsx",
       "app/onboarding/connect-whatsapp/page.tsx",
       "lib/agent-engine/edge/crm/session-reconciler.ts",
-      "workers/media-persist-worker.ts",
     ],
   },
   {
@@ -67,19 +65,19 @@ const KNOWN_DEBT: { reason: string; files: string[] }[] = [
     files: [
       "app/api/v1/admin/dashboard/kpis/route.ts",
       "app/api/v1/admin/tenants/[id]/health/route.ts",
-      // (#118) Emite `waha_sessions_count` na resposta do admin.
+
       "app/api/v1/admin/tenants/[id]/route.ts",
       "app/design/sections/SectionPatterns.tsx",
       "app/onboarding/connect-whatsapp/_client.tsx",
       "components/admin/dashboard/AlertItem.tsx",
       "components/admin/dashboard/KPICards.tsx",
       "components/admin/tenants/HealthGrid.tsx",
-      // (#118) Fixture do teste do componente logo abaixo, que já é dívida:
-      // sai junto com ele, pelo mesmo motivo.
+
+
       "components/admin/tenants/TenantOverview.test.tsx",
       "components/admin/tenants/TenantOverview.tsx",
       "components/connections/ConnectionsClient.tsx",
-      // (#118) `waha_error` no catálogo de códigos de erro da API pública.
+
       "lib/api/errors.ts",
     ],
   },
@@ -94,9 +92,8 @@ const KNOWN_DEBT: { reason: string; files: string[] }[] = [
       "alias por 3 arquivos sem tirar o nome de lugar nenhum.",
     files: [
       "app/api/v1/ai/pacing/route.ts",
-      "app/api/v1/cron/contact-avatars/route.ts",
-      // (#573) Fixture do teste do reconciliador de sessão: monta a linha que
-      // `session-reconciler.ts` (dívida de TRANSPORTE, logo acima) seleciona, e …
+
+
       "lib/agent-engine/edge/crm/session-reconciler.test.ts",
       // `components/connections/AntiBanSheet.tsx` SAIU desta lista: ele lia
       // `waha_session_name` como último degrau do NOME que o usuário vê, e por
@@ -120,41 +117,21 @@ const KNOWN_DEBT: { reason: string; files: string[] }[] = [
       "correta ('o container converte o áudio no servidor') para escapar de um " +
       "regex PIORA o código — por isso a decisão é registrar, não reescrever.",
     files: [
-      "app/api/v1/ai/agents/[id]/versions/[vid]/test/route.ts",
-      "app/api/v1/conversations/[id]/media/route.ts",
-      "app/api/v1/webhook-sources/route.ts",
-      "app/api/v1/webhooks/in/[token]/route.ts",
-      // `app/app/ai/agents/[id]/_components/TestPanel.tsx` SAIU desta lista:
-      "components/inbox/media/media-utils.ts",
-      "lib/agent-engine/channel-adapter.ts",
-      "lib/agent-engine/cron/scheduler.ts",
       "lib/agent-engine/edge/channel/waha-adapter.ts",
-      "lib/agent-engine/edge/crm/mcp-client.ts",
       "lib/agent-engine/edge/crm/send-message.ts",
-      "lib/agent-engine/edge/crm/session-watchdog.ts",
-      "lib/agent-engine/edge/egress.ts",
       "lib/agent-engine/env.ts",
-      "lib/agent-engine/health/circuit.ts",
-      "lib/agent-engine/obs/metrics.ts",
       "lib/ai/runtime/finalize.ts",
-      "lib/automation/start-conversation.ts",
       "lib/env.ts",
       "lib/followup/reactivity.ts",
-      "lib/messaging/media/types.ts",
       "lib/messaging/media/waha-source.ts",
-      "lib/schemas/channels.ts",
-      "lib/supabase/admin.ts",
-      "lib/types/messaging.ts",
-      "lib/webhooks/secrets.ts",
       "workers/agent-worker/main.ts",
-      "workers/ai-response-worker.ts",
     ],
   },
 ];
 
 const DEBT = new Set(KNOWN_DEBT.flatMap((g) => g.files));
 
-/** Caminhos SEMPRE em barra normal. */
+
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
@@ -163,18 +140,18 @@ function walk(dir: string): string[] {
   });
 }
 
-/**
- * As linhas que nomeiam provider, para o erro dizer ONDE — sem isto, quem leva o
- * vermelho abre um arquivo de 200 linhas sabendo só que "alguma" delas nomeia. …
- */
-function ondeNomeia(conteudo: string): { linha: number; texto: string }[] {
-  return conteudo
+
+
+
+
+function whereNames(content: string): { linha: number; texto: string }[] {
+  return content
     .split("\n")
-    .map((texto, i) => ({ linha: i + 1, texto: texto.trim() }))
-    .filter(({ texto }) => nomeiaProvider(texto))
-    .map(({ linha, texto }) => ({
-      linha,
-      texto: texto.length > 96 ? `${texto.slice(0, 96)}…` : texto,
+    .map((text, i) => ({ linha: i + 1, texto: text.trim() }))
+    .filter(({ texto: textLocal }) => nomeiaProvider(textLocal))
+    .map(({ linha: row, texto: textLocal2 }) => ({
+      linha: row,
+      texto: textLocal2.length > 96 ? `${textLocal2.slice(0, 96)}…` : textLocal2,
     }));
 }
 
@@ -182,17 +159,17 @@ const offenders = ROOTS.flatMap(walk)
   .filter((f) => !ALLOWED.some((re) => re.test(f)))
   .filter((f) => nomeiaProvider(readFileSync(f, "utf8")));
 
-const novos = offenders.filter((f) => !DEBT.has(f));
+const newValue = offenders.filter((f) => !DEBT.has(f));
 const stale = [...DEBT].filter((f) => !offenders.includes(f)).sort();
 
-if (novos.length) {
+if (newValue.length) {
   console.error(
     "Nome de provider fora de lib/channels/ (doutrina restricao-de-canal, invariante 1):",
   );
-  for (const f of novos.sort()) {
+  for (const f of newValue.sort()) {
     console.error(`  ${f}`);
-    for (const { linha, texto } of ondeNomeia(readFileSync(f, "utf8"))) {
-      console.error(`      linha ${linha}: ${texto}`);
+    for (const { linha: rowLocal, texto: textLocal3 } of whereNames(readFileSync(f, "utf8"))) {
+      console.error(`      linha ${rowLocal}: ${textLocal3}`);
     }
   }
   console.error(
@@ -215,6 +192,6 @@ if (stale.length) {
   for (const f of stale) console.error(`  ${f}`);
 }
 
-if (novos.length || stale.length) process.exit(1);
+if (newValue.length || stale.length) process.exit(1);
 
 console.info(`lint-channels: ok (${DEBT.size} arquivos de dívida conhecida, nenhum novo)`);

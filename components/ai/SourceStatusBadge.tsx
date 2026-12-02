@@ -14,7 +14,6 @@ export type DerivedBadgeStatus =
   | "archived"
   | "not_indexed";
 
-/** O estado do material como a pessoa o entende. */
 export function deriveBadgeStatus(
   source: Pick<SourceRow, "status" | "last_index_status" | "chunks_count">,
 ): DerivedBadgeStatus {

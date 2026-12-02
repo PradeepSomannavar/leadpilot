@@ -1,14 +1,11 @@
-/** As chaves de instalação que pertencem a um CANAL — e por que elas moram aqui. */
 
 export interface ChaveDeCanal {
   readonly chave: string;
   readonly rotulo: string;
   readonly explicacao: string;
-  /** Presente = só se troca no arquivo de instalação (`diagnostico`). Ausente = a tela edita. */
   readonly comoTrocar?: string;
 }
 
-/** Nenhuma delas é editável pela tela, e o motivo é físico, não de recorte: */
 export const CHAVES_DE_CANAL_DA_INSTALACAO: readonly ChaveDeCanal[] = [
   {
     chave: "WAHA_API_KEY",
@@ -27,8 +24,6 @@ export const CHAVES_DE_CANAL_DA_INSTALACAO: readonly ChaveDeCanal[] = [
       "Same situation as the access password: the WhatsApp program stores the other half. Both change together, in the installation file.",
   },
   {
-    // Editável pela tela: quem lê é `chaveDaInstalacao()` (lib/channels/zernio/
-    // credentials.ts), pelo resolvedor, a cada chamada — não há par em outro …
     chave: "ZERNIO_PLATFORM_API_KEY",
     rotulo: "Installation account key at the partner provider",
     explicacao:

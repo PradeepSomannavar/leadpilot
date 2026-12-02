@@ -7,12 +7,12 @@ import { describe, expect, it } from "vitest";
 import { anonymize, padroesDaIngestao, padroesDePii } from "@/lib/ai/anonymize";
 import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
 
-describe("máscara da ingestão para o RAG", () => {
-  it("Brasil: exatamente a máscara de antes", () => {
+describe("intake mask for RAG", () => {
+  it("Brazil: exactly the mask from before", () => {
     expect(padroesDaIngestao(perfilDoPais("BR"))).toEqual(padroesDePii([perfilDoPais("BR")]));
   });
 
-  it("Portugal: mascara o próprio documento E continua mascarando CPF e CEP", () => {
+  it("Portugal: masks the document itself AND continues to mask CPF and CEP", () => {
     const { anonymized } = anonymize(
       "CPF 123.456.789-09, CEP 01310-100, NIF 123456789, morada 1000-001 Lisboa",
       padroesDaIngestao(perfilDoPais("PT")),
@@ -20,14 +20,14 @@ describe("máscara da ingestão para o RAG", () => {
     expect(anonymized).toBe("CPF [CPF], CEP [CEP], NIF [NIF], morada [CODIGO_POSTAL] Lisboa");
   });
 
-  it("a ingestão de conversas usa este helper, e não a máscara só do país", () => {
-    // Sem esta linha o helper ficaria provado e desligado: voltar a
-    // `padroesDePii([perfil])` em conversations.ts não reprovaria nada.
-    const fonte = readFileSync(
+  it("conversation ingestion uses this helper, not the country-only mask", () => {
+
+
+    const source = readFileSync(
       join(__dirname, "..", "..", "lib", "ai", "rag", "ingest", "conversations.ts"),
       "utf8",
     );
-    expect(fonte).toMatch(/=\s*padroesDaIngestao\(/);
-    expect(fonte).not.toMatch(/padroesDePii\(/);
+    expect(source).toMatch(/=\s*padroesDaIngestao\(/);
+    expect(source).not.toMatch(/padroesDePii\(/);
   });
 });

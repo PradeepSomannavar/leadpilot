@@ -6,78 +6,78 @@ import {
   precisaEmpurrarAoGoogle,
 } from "@/lib/agenda/laco";
 
-describe("qual atividade cada transição emite", () => {
-  it("nascer confirmado é 'marcado'", () => {
+describe("which activity each transition emits", () => {
+  it("confirmed birth is 'marked'", () => {
     expect(atividadeDaTransicao(null, "confirmed")).toBe("appointment_scheduled");
   });
 
-  it("nascer pendente TAMBÉM é 'marcado' — quem lê a timeline quer saber que foi marcado", () => {
+  it("born pending is ALSO 'marked' — whoever reads the timeline wants to know that it was marked", () => {
     expect(atividadeDaTransicao(null, "pending")).toBe("appointment_scheduled");
   });
 
-  it("mudar de horário é 'remarcado', não um novo 'marcado'", () => {
-    // Emitir `scheduled` de novo faria a timeline mostrar duas marcações e
-    // nenhuma remarcação — o histórico contaria uma história que não aconteceu.
+  it("changing time is 'rescheduled', not a new 'scheduled'", () => {
+
+
     expect(atividadeDaTransicao("confirmed", "rescheduled")).toBe("appointment_rescheduled");
   });
 
-  it("cancelar, comparecer e faltar têm cada um o seu", () => {
+  it("canceling, attending and missing each have their own", () => {
     expect(atividadeDaTransicao("confirmed", "cancelled")).toBe("appointment_cancelled");
     expect(atividadeDaTransicao("confirmed", "completed")).toBe("appointment_completed");
     expect(atividadeDaTransicao("confirmed", "no_show")).toBe("appointment_no_show");
   });
 
-  it("transição que não muda nada NÃO emite atividade", () => {
-    // Emitir por PATCH que só mexeu em observação encheria a timeline de linhas
-    // sem fato — e timeline com ruído é timeline que ninguém lê.
+  it("transition that changes nothing does NOT emit activity", () => {
+
+
     expect(atividadeDaTransicao("confirmed", "confirmed")).toBeNull();
     expect(atividadeDaTransicao("pending", "pending")).toBeNull();
   });
 
-  it("confirmar um pendente não é remarcar nem marcar de novo", () => {
-    // É operação interna: o compromisso já estava na timeline desde o pedido.
+  it("confirming a pending item is not rescheduling or rescheduling", () => {
+
     expect(atividadeDaTransicao("pending", "confirmed")).toBeNull();
   });
 });
 
-describe("quando o Google precisa saber", () => {
-  it("nascer, remarcar e cancelar empurram", () => {
+describe("when Google needs to know", () => {
+  it("born, reschedule and cancel push", () => {
     expect(precisaEmpurrarAoGoogle(null, "confirmed")).toBe(true);
     expect(precisaEmpurrarAoGoogle("confirmed", "rescheduled")).toBe(true);
     expect(precisaEmpurrarAoGoogle("confirmed", "cancelled")).toBe(true);
   });
 
-  it("compareceu e faltou NÃO empurram — são fato nosso, não do calendário", () => {
+  it("attended and absent DO NOT push - they are our fact, not the calendar", () => {
     expect(precisaEmpurrarAoGoogle("confirmed", "completed")).toBe(false);
     expect(precisaEmpurrarAoGoogle("confirmed", "no_show")).toBe(false);
   });
 
-  it("o que não muda nada não empurra", () => {
+  it("what doesn't change anything doesn't push", () => {
     expect(precisaEmpurrarAoGoogle("confirmed", "confirmed")).toBe(false);
   });
 });
 
-describe("o autor traduzido para a timeline", () => {
-  it("os três que existem nos dois lados passam intactos", () => {
+describe("the author translated to the timeline", () => {
+  it("the three on both sides pass intact", () => {
     expect(autorParaTimeline("user")).toBe("user");
     expect(autorParaTimeline("ai")).toBe("ai");
     expect(autorParaTimeline("contact")).toBe("contact");
   });
 
-  it("SYNC vira system — e é por significado, não por conveniência", () => {
+  it("SYNC becomes system — and it’s for meaning, not convenience", () => {
     expect(autorParaTimeline("sync")).toBe("system");
   });
 
-  it("valor desconhecido também vira system, nunca explode em runtime", () => {
-    // O desfecho seguro é a atividade NASCER como do sistema. Deixar passar
-    // seria trocar uma linha genérica por linha nenhuma.
+  it("unknown value also becomes system, never explodes at runtime", () => {
+
+
     expect(autorParaTimeline("um_autor_que_nao_existe")).toBe("system");
   });
 
-  it("NENHUMA saída está fora do CHECK do banco", () => {
-    const doCheck = ["user", "ai", "system", "rule", "contact"];
-    for (const entrada of ["user", "ai", "system", "contact", "sync", "inventado"]) {
-      expect(doCheck).toContain(autorParaTimeline(entrada));
+  it("NO output is outside the bank CHECK", () => {
+    const ofCheck = ["user", "ai", "system", "rule", "contact"];
+    for (const entry of ["user", "ai", "system", "contact", "sync", "inventado"]) {
+      expect(ofCheck).toContain(autorParaTimeline(entry));
     }
   });
 });

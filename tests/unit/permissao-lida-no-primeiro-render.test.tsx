@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const original = Reflect.getOwnPropertyDescriptor(globalThis, "Notification");
 
-function comPermissaoDoNavegador(valor: string): void {
+function withPermissionBrowser(value: string): void {
   Object.defineProperty(globalThis, "Notification", {
     configurable: true,
     writable: true,
-    value: { permission: valor, requestPermission: vi.fn() },
+    value: { permission: value, requestPermission: vi.fn() },
   });
 }
 
@@ -18,7 +18,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-/** O `disabled` de cada interruptor de Push, gravado na primeira passada do cliente. */
+
 const gravador = vi.hoisted(() => ({ primeiraPassada: [] as boolean[] }));
 vi.mock("@/components/ui/switch", () => ({
   Switch: (p: { "aria-label"?: string; disabled?: boolean }) => {
@@ -29,57 +29,57 @@ vi.mock("@/components/ui/switch", () => ({
   },
 }));
 
-/** Monta o componente de verdade no cliente e devolve o que a PRIMEIRA passada desenhou. */
-async function pushDesabilitadoNoPrimeiroRender(): Promise<boolean[]> {
+
+async function pushDisabledInFirstRender(): Promise<boolean[]> {
   vi.resetModules();
   gravador.primeiraPassada.length = 0;
   const { NotificationPrefsClient } = await import("@/app/app/settings/notifications/_client");
   const container = document.createElement("div");
-  const raiz = createRoot(container);
+  const root = createRoot(container);
   await act(async () => {
-    raiz.render(<NotificationPrefsClient />);
+    root.render(<NotificationPrefsClient />);
   });
-  raiz.unmount();
+  root.unmount();
   return [...gravador.primeiraPassada];
 }
 
-describe("a permissão do navegador é lida no primeiro render", () => {
-  it("o instrumento está vivo — controle positivo antes de qualquer conclusão", async () => {
-    comPermissaoDoNavegador("denied");
-    // Se o gravador parar de gravar, todo caso abaixo vira `[] === []` e passa
-    // verde medindo nada.
+describe("browser permission is read on first render", () => {
+  it("the instrument is alive — positive control before any conclusions", async () => {
+    withPermissionBrowser("denied");
+
+
     expect(
-      (await pushDesabilitadoNoPrimeiroRender()).length,
+      (await pushDisabledInFirstRender()).length,
       "o gravador não viu nenhum interruptor 'via push' — o instrumento morreu",
     ).toBe(6);
   });
 
-  it("⭐ com a notificação BLOQUEADA no navegador, ele já nasce desabilitado", async () => {
-    comPermissaoDoNavegador("denied");
+  it("⭐ with the notification BLOCKED in the browser, it is already disabled", async () => {
+    withPermissionBrowser("denied");
     expect(
-      (await pushDesabilitadoNoPrimeiroRender()).every(Boolean),
+      (await pushDisabledInFirstRender()).every(Boolean),
       "o interruptor nasce habilitado e só desabilita depois do efeito — " +
         "é a janela em que a tela oferece o que já está negado",
     ).toBe(true);
   });
 
-  it("⭐ com a notificação CONCEDIDA, ele já nasce habilitado", async () => {
-    comPermissaoDoNavegador("granted");
+  it("⭐ with the GRANTED notification, he is already born enabled", async () => {
+    withPermissionBrowser("granted");
     expect(
-      (await pushDesabilitadoNoPrimeiroRender()).some(Boolean),
+      (await pushDisabledInFirstRender()).some(Boolean),
       "a permissão está concedida e o interruptor nasce desabilitado",
     ).toBe(false);
   });
 
-  it("⭐ VAPID ausente NÃO desabilita o Push — o conserto exagerado, barrado", async () => {
+  it("⭐ Missing VAPID DOES NOT disable Push — the overkill, barred fix", async () => {
     expect(
       process.env.VAPID_PUBLIC_KEY ?? "",
       "controle: este caso só significa algo sem VAPID no ambiente",
     ).toBe("");
 
-    comPermissaoDoNavegador("granted");
+    withPermissionBrowser("granted");
     expect(
-      (await pushDesabilitadoNoPrimeiroRender()).some(Boolean),
+      (await pushDisabledInFirstRender()).some(Boolean),
       "sem VAPID o Push nasceu desabilitado — é o conserto exagerado, que tira " +
         "o aviso com a aba aberta junto",
     ).toBe(false);

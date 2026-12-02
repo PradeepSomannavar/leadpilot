@@ -16,8 +16,8 @@ const { CaseList } = await import("@/app/app/ai/cases/_components/CaseList");
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
 
-/** A linha como o banco a tem — com o assunto que a IA classificou. */
-const LINHA_DO_BANCO = {
+
+const ROW_DATABASE = {
   id: "case-1",
   title: "Quer marcar para quinta",
   summary: "A cliente pediu horário",
@@ -31,59 +31,59 @@ const LINHA_DO_BANCO = {
   conversations: { contacts: { name: "Joana Prado", phone_number: "+5511999998888" } },
 } as const;
 
-function projetar(select: string, linha: Record<string, unknown>): Record<string, unknown> {
-  const topo: string[] = [];
-  let profundidade = 0;
-  let atual = "";
+function projetar(select: string, row: Record<string, unknown>): Record<string, unknown> {
+  const top: string[] = [];
+  let depth = 0;
+  let current = "";
   for (const c of select) {
-    if (c === "(") profundidade++;
-    if (c === ")") profundidade--;
-    if (c === "," && profundidade === 0) {
-      topo.push(atual);
-      atual = "";
+    if (c === "(") depth++;
+    if (c === ")") depth--;
+    if (c === "," && depth === 0) {
+      top.push(current);
+      current = "";
       continue;
     }
-    atual += c;
+    current += c;
   }
-  topo.push(atual);
+  top.push(current);
 
-  const saida: Record<string, unknown> = {};
-  for (const bruto of topo) {
-    const nome = bruto.trim().split(":")[0]!.trim();
-    if (nome in linha) saida[nome] = linha[nome];
+  const output: Record<string, unknown> = {};
+  for (const bruto of top) {
+    const name = bruto.trim().split(":")[0]!.trim();
+    if (name in row) output[name] = row[name];
   }
-  return saida;
+  return output;
 }
 
-function clienteFake(): SupabaseClient {
+function customerFake(): SupabaseClient {
   return {
     from: () => ({
-      select: (colunas: string, opts?: { count?: string; head?: boolean }) => {
-        const cadeia: Record<string, unknown> = {};
-        const resposta = () =>
+      select: (columns: string, opts?: { count?: string; head?: boolean }) => {
+        const chain: Record<string, unknown> = {};
+        const answer = () =>
           opts?.head
             ? { data: null, error: null, count: 1 }
-            : { data: [projetar(colunas, LINHA_DO_BANCO as never)], error: null, count: 1 };
-        for (const m of ["eq", "in", "order", "limit"]) cadeia[m] = () => cadeia;
-        cadeia.then = (r: (v: unknown) => unknown) => r(resposta());
-        return cadeia;
+            : { data: [projetar(columns, ROW_DATABASE as never)], error: null, count: 1 };
+        for (const m of ["eq", "in", "order", "limit"]) chain[m] = () => chain;
+        chain.then = (r: (v: unknown) => unknown) => r(answer());
+        return chain;
       },
     }),
   } as unknown as SupabaseClient;
 }
 
-function envolver(ui: ReactNode) {
+function involve(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
-/** O que a rota devolveria, montado pelo caminho de produção. */
-async function corpoDaRota(): Promise<{ cases: ChamadoDaLista[]; open_count: number }> {
-  const { chamados, abertos } = await listarChamados(clienteFake(), ORG, {
+
+async function bodyOfRoute(): Promise<{ cases: ChamadoDaLista[]; open_count: number }> {
+  const { chamados: calls, abertos: open } = await listarChamados(customerFake(), ORG, {
     estado: "abertos",
     visiveisPara: "todas",
   });
-  return { cases: chamados, open_count: abertos };
+  return { cases: calls, open_count: open };
 }
 
 afterEach(() => {
@@ -91,9 +91,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("o assunto do caso atravessa a rota inteira", () => {
-  it("a projeção da rota devolve o assunto que veio do banco", async () => {
-    const { cases } = await corpoDaRota();
+describe("the subject of the case crosses the entire route", () => {
+  it("the route projection returns the subject that came from the bank", async () => {
+    const { cases } = await bodyOfRoute();
 
     expect(cases).toHaveLength(1);
     expect(
@@ -102,45 +102,45 @@ describe("o assunto do caso atravessa a rota inteira", () => {
     ).toBe("agendamento");
   });
 
-  it("e a tela escreve o rótulo desse assunto, não o genérico", async () => {
-    const corpo = await corpoDaRota();
+  it("and the screen writes the label of that subject, not the generic one", async () => {
+    const body = await bodyOfRoute();
     vi.stubGlobal(
       "fetch",
       vi.fn(
         async () =>
-          new Response(JSON.stringify({ data: corpo }), {
+          new Response(JSON.stringify({ data: body }), {
             status: 200,
             headers: { "content-type": "application/json" },
           }),
       ),
     );
 
-    envolver(<CaseList />);
+    involve(<CaseList />);
 
     await waitFor(() => expect(screen.getByTestId("case-item")).toBeInTheDocument());
-    const linha = screen.getByTestId("case-item");
+    const row = screen.getByTestId("case-item");
     expect(
-      linha.textContent,
+      row.textContent,
       "a fila mostra o rótulo genérico: quem tria não consegue separar 'quer marcar horário' de 'está reclamando' antes de abrir cada caso, que é a única coisa que esta feature serve para fazer",
     ).toContain("Hours");
-    expect(linha.textContent).not.toContain("Other");
+    expect(row.textContent).not.toContain("Other");
   });
 
-  it("assunto que este build não conhece cai no genérico em vez de quebrar a tela", async () => {
-    const corpo = await corpoDaRota();
-    corpo.cases[0]!.kind = "troca-de-produto";
+  it("subject that this build does not know falls into the generic instead of breaking the screen", async () => {
+    const body = await bodyOfRoute();
+    body.cases[0]!.kind = "troca-de-produto";
     vi.stubGlobal(
       "fetch",
       vi.fn(
         async () =>
-          new Response(JSON.stringify({ data: corpo }), {
+          new Response(JSON.stringify({ data: body }), {
             status: 200,
             headers: { "content-type": "application/json" },
           }),
       ),
     );
 
-    envolver(<CaseList />);
+    involve(<CaseList />);
 
     await waitFor(() => expect(screen.getByTestId("case-item")).toBeInTheDocument());
     expect(screen.getByTestId("case-item").textContent).toContain("Other");

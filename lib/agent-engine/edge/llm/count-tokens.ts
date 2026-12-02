@@ -1,35 +1,35 @@
-/** Medição REAL do prefixo estável (F2-17 acceptance 4; stack.md §2 smoke item 6): */
+
 import type { ToolSet } from 'ai';
 
 import { allowlistedFetch, buildAllowlist } from '../egress';
 import { ESQUEMA_SEM_PADRAO_PADRAO, esquemaParaOProvedor } from './stable-prefix';
 import type { Logger } from '../../obs/logger';
 
-// Versão do PROTOCOLO da API Anthropic (header obrigatório), não de modelo —
-// mesma pinada pelo @ai-sdk/anthropic; re-validar em upgrade de major (regra 16).
+
+
 const ANTHROPIC_API_VERSION = '2023-06-01';
 
 export interface CountPrefixTokensInput {
   apiKey: string;
-  /** id do modelo da ORG (config, nunca constante) — o tokenizer é por modelo. */
+
   model: string;
   system: string;
   tools?: ToolSet | undefined;
-  /** default: API pública da Anthropic; override para gateway compatível. */
+
   baseUrl?: string | undefined;
   timeoutMs?: number | undefined;
   /** logger do evento de segurança de egress bloqueado (F4-03; opcional). */
   log?: Logger | undefined;
-  /** knob LLM_TOOL_SCHEMA_SEM_PADRAO — mede o esquema que o seam manda; ausente = o default. */
+
   esquemaSemPadrao?: boolean | undefined;
 }
 
 export interface CountPrefixTokensResult {
-  /** tokens do prefixo estável em si (total com prefixo − baseline sem prefixo) */
+
   prefixTokens: number;
-  /** input_tokens da chamada com tools+system+mensagem mínima */
+
   totalWithPrefix: number;
-  /** input_tokens da mensagem mínima sozinha (overhead descontado) */
+
   baseline: number;
 }
 
@@ -66,10 +66,10 @@ async function countTokens(
   return parsed.input_tokens;
 }
 
-/** Serializa a ToolSet no formato da API Anthropic (name/description/input_schema). */
+
 async function toAnthropicTools(
   tools: ToolSet,
-  semPadrao: boolean,
+  withoutPattern: boolean,
 ): Promise<Array<Record<string, unknown>>> {
   const out: Array<Record<string, unknown>> = [];
   for (const name of Object.keys(tools).sort()) {
@@ -77,7 +77,7 @@ async function toAnthropicTools(
     out.push({
       name,
       ...(t.description !== undefined ? { description: t.description } : {}),
-      input_schema: await esquemaParaOProvedor(t.inputSchema, { semPadrao }),
+      input_schema: await esquemaParaOProvedor(t.inputSchema, { semPadrao: withoutPattern }),
     });
   }
   return out;

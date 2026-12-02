@@ -1,53 +1,50 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const passos: string[] = [];
+const steps: string[] = [];
 
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => {
-    passos.push("audit");
+    steps.push("audit");
   }),
 }));
 vi.mock("@/lib/channels/desligar-da-organizacao", () => ({
-  // O mapeamento lápide → inventário mora (e é testado) na fronteira de canais.
-  inventarioDaLapide: vi.fn((linhas: Array<{ id: string }>) => ({
-    canais: linhas.map((l) => ({ id: l.id, provider: "p", wahaSessionName: `sessao-${l.id}`, meta: null })),
+  inventarioDaLapide: vi.fn((rows: Array<{ id: string }>) => ({
+    canais: rows.map((l) => ({ id: l.id, provider: "p", wahaSessionName: `sessao-${l.id}`, meta: null })),
     sessaoDeVoz: "voz-da-lapide",
   })),
   inventariarCanaisDaOrganizacao: vi.fn(async () => {
-    passos.push("canais.inventario");
+    steps.push("canais.inventario");
     return {
       canais: [{ id: "canal-1", provider: "qr", wahaSessionName: "s1", meta: null }],
       sessaoDeVoz: "voz-1",
     };
   }),
   desligarCanaisInventariados: vi.fn(async () => {
-    passos.push("canais.desligar");
+    steps.push("canais.desligar");
     return [{ id: "canal-1", provedor: "qr", desfecho: "ok" }];
   }),
 }));
 vi.mock("@/lib/wacalls/client", () => ({ getWacallsClient: () => ({}) }));
 vi.mock("@/lib/voice/desparear", () => ({
   desligarSessaoDeVozNoTransporte: vi.fn(async (_w: unknown, id: string) => {
-    passos.push(`voz.desligar:${id}`);
+    steps.push(`voz.desligar:${id}`);
   }),
 }));
 vi.mock("@/lib/nuvemshop/api-client", () => ({
   NuvemshopApiClient: class {
     async deleteWebhook(id: number) {
-      passos.push(`nuvemshop.desligar:${id}`);
+      steps.push(`nuvemshop.desligar:${id}`);
     }
   },
 }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: vi.fn(async () => "tok") }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
-// O cache curto da autorização entra na lista de passos: a ORDEM da invalidação
-// (depois do commit, e o login só depois de apagado) é o que se mede.
 vi.mock("@/lib/auth/cache-curto", () => ({
   invalidarOrg: vi.fn((...ids: string[]) => {
-    passos.push(`cache.org:${ids.join(",")}`);
+    steps.push(`cache.org:${ids.join(",")}`);
   }),
   invalidarUsuario: vi.fn((...ids: string[]) => {
-    passos.push(`cache.usuarios:${ids.join(",")}`);
+    steps.push(`cache.usuarios:${ids.join(",")}`);
   }),
 }));
 
@@ -57,22 +54,21 @@ import { desligarCanaisInventariados, inventarioDaLapide } from "@/lib/channels/
 import { excluirOrganizacao, ExclusaoInterrompida, ExclusaoRecusada } from "./exclusao";
 
 const ORG = "7e0a0000-0000-4000-8000-0000000000ee";
-const ATOR = "7e0a1111-0000-4000-8000-0000000000ff";
+const ACTOR = "7e0a1111-0000-4000-8000-0000000000ff";
 
-interface Cenario {
+interface Scenario {
   status?: string;
   suspendedKind?: string | null;
   rpcErro?: { code: string; message: string } | null;
   arquivos?: Array<{ bucket_id: string; name: string }>;
   removiveis?: string[];
   deleteUserFalhaPara?: string[];
-  /** Linhas de `api_audit_log` da org (a lápide e o registro final), para a retomada. */
   auditoria?: Array<{ action: string; metadata: Record<string, unknown> }>;
   semVinculo?: string[];
 }
 
-function adminFalso(c: Cenario) {
-  const leituraSimples = (data: unknown) => {
+function adminFake(c: Scenario) {
+  const readSimple = (data: unknown) => {
     const b: Record<string, unknown> = {};
     b.select = () => b;
     b.eq = () => b;
@@ -81,9 +77,9 @@ function adminFalso(c: Cenario) {
     return b;
   };
   return {
-    from: (tabela: string) => {
-      if (tabela === "organizations") {
-        return leituraSimples(
+    from: (table: string) => {
+      if (table === "organizations") {
+        return readSimple(
           c.status === undefined
             ? null
             : {
@@ -94,8 +90,8 @@ function adminFalso(c: Cenario) {
               },
         );
       }
-      if (tabela === "api_audit_log") {
-        passos.push("lapide.leitura");
+      if (table === "api_audit_log") {
+        steps.push("lapide.leitura");
         const b: Record<string, unknown> = {};
         b.select = () => b;
         b.eq = () => b;
@@ -104,23 +100,21 @@ function adminFalso(c: Cenario) {
           Promise.resolve({ data: c.auditoria ?? [], error: null }).then(r);
         return b;
       }
-      if (tabela === "tenant_integrations") {
-        passos.push("nuvemshop.inventario");
-        return leituraSimples({
+      if (table === "tenant_integrations") {
+        steps.push("nuvemshop.inventario");
+        return readSimple({
           oauth_access_token_encrypted: "enc",
           store_metadata: { store_id: 9 },
           webhook_subscriptions: { "order/created": { id: 77 } },
         });
       }
-      if (tabela === "cobranca_assinaturas") {
-        // Empresa sem linha de cobrança (isenta): a releitura de #2626 lê a
-        // linha, não acha, e não chama o provedor.
-        return leituraSimples(null);
+      if (table === "cobranca_assinaturas") {
+        return readSimple(null);
       }
-      throw new Error(`tabela inesperada: ${tabela}`);
+      throw new Error(`tabela inesperada: ${table}`);
     },
     rpc: vi.fn(async (fn: string, args?: unknown) => {
-      passos.push(`rpc:${fn}`);
+      steps.push(`rpc:${fn}`);
       if (fn === "fn_excluir_organizacao") {
         if (c.rpcErro) return { data: null, error: c.rpcErro };
         return {
@@ -135,23 +129,23 @@ function adminFalso(c: Cenario) {
       if (fn === "fn_logins_sem_vinculo") return { data: c.semVinculo ?? [], error: null };
       if (fn === "fn_arquivos_da_organizacao") {
         const a = args as { p_apos_bucket?: string | null; p_apos_nome?: string | null; p_limite?: number };
-        const ordenados = [...(c.arquivos ?? [])].sort((x, y) =>
+        const sorted = [...(c.arquivos ?? [])].sort((x, y) =>
           x.bucket_id === y.bucket_id ? (x.name < y.name ? -1 : 1) : x.bucket_id < y.bucket_id ? -1 : 1,
         );
-        const depois = ordenados.filter(
+        const after = sorted.filter(
           (o) =>
             a.p_apos_bucket == null ||
             o.bucket_id > a.p_apos_bucket ||
             (o.bucket_id === a.p_apos_bucket && o.name > (a.p_apos_nome ?? "")),
         );
-        return { data: depois.slice(0, Math.min(a.p_limite ?? Infinity, 1000)), error: null };
+        return { data: after.slice(0, Math.min(a.p_limite ?? Infinity, 1000)), error: null };
       }
       throw new Error(`rpc inesperada: ${fn}`);
     }),
     storage: {
       from: (bucket: string) => ({
-        remove: vi.fn(async (nomes: string[]) => {
-          passos.push(`storage:${bucket}:${nomes.length}`);
+        remove: vi.fn(async (names: string[]) => {
+          steps.push(`storage:${bucket}:${names.length}`);
           return { error: null };
         }),
       }),
@@ -159,7 +153,7 @@ function adminFalso(c: Cenario) {
     auth: {
       admin: {
         deleteUser: vi.fn(async (id: string) => {
-          passos.push(`auth.delete:${id}`);
+          steps.push(`auth.delete:${id}`);
           return (c.deleteUserFalhaPara ?? []).includes(id)
             ? { error: { message: "violates foreign key constraint" } }
             : { error: null };
@@ -169,66 +163,66 @@ function adminFalso(c: Cenario) {
   };
 }
 
-const entrada = {
+const entry = {
   orgId: ORG,
-  atorId: ATOR,
+  atorId: ACTOR,
   confirmacao: "acme",
   motivo: "contrato encerrado pelo cliente",
   requestId: "req-1",
 };
 
 beforeEach(() => {
-  passos.length = 0;
+  steps.length = 0;
   vi.clearAllMocks();
 });
 
-const TRANSPORTE = ["canais.desligar", "voz.desligar", "nuvemshop.desligar"];
-const tocouTransporte = () => passos.some((p) => TRANSPORTE.some((t) => p.startsWith(t)));
+const TRANSPORT = ["canais.desligar", "voz.desligar", "nuvemshop.desligar"];
+const touchedTransport = () => steps.some((p) => TRANSPORT.some((t) => p.startsWith(t)));
 
-describe("recusas — nada é tocado", () => {
-  it("organização ATIVA: recusa com state_conflict, sem desligar canal nem chamar o banco", async () => {
-    const admin = adminFalso({ status: "active" });
-    await expect(excluirOrganizacao(admin as never, entrada)).rejects.toMatchObject({
+describe("Rejections touch nothing", () => {
+  it("ACTIVE organization rejects state_conflict without channel or database effects", async () => {
+    const admin = adminFake({ status: "active" });
+    await expect(excluirOrganizacao(admin as never, entry)).rejects.toMatchObject({
       codigo: "state_conflict",
     });
-    expect(passos).toEqual([]);
+    expect(steps).toEqual([]);
   });
 
-  it("suspensa por COBRANÇA: exclusao_com_cobranca_pendente, sem inventário, banco, transporte nem audit", async () => {
-    const admin = adminFalso({ status: "suspended", suspendedKind: "cobranca" });
-    await expect(excluirOrganizacao(admin as never, entrada)).rejects.toMatchObject({
+  it("BILLING suspension rejects exclusao_com_cobranca_pendente without inventory, database, transport or audit", async () => {
+    const admin = adminFake({ status: "suspended", suspendedKind: "cobranca" });
+    await expect(excluirOrganizacao(admin as never, entry)).rejects.toMatchObject({
       codigo: "exclusao_com_cobranca_pendente",
     });
-    expect(passos).toEqual([]);
+    expect(steps).toEqual([]);
     expect(admin.rpc).not.toHaveBeenCalled();
   });
 
-  it("confirmação que não é o slug: recusa", async () => {
-    const admin = adminFalso({ status: "suspended" });
+  it("Confirmation differing from slug rejects", async () => {
+    const admin = adminFake({ status: "suspended" });
     await expect(
-      excluirOrganizacao(admin as never, { ...entrada, confirmacao: "outra" }),
+      excluirOrganizacao(admin as never, { ...entry, confirmacao: "outra" }),
     ).rejects.toMatchObject({ codigo: "confirmacao_divergente" });
-    expect(passos).toEqual([]);
+    expect(steps).toEqual([]);
   });
 
-  it("organização inexistente: not_found", async () => {
-    const admin = adminFalso({});
-    await expect(excluirOrganizacao(admin as never, entrada)).rejects.toBeInstanceOf(
+  it("Nonexistent organization returns not_found", async () => {
+    const admin = adminFake({});
+    await expect(excluirOrganizacao(admin as never, entry)).rejects.toBeInstanceOf(
       ExclusaoRecusada,
     );
   });
 
-  it("motivo curto: recusa antes de ler o banco", async () => {
-    const admin = adminFalso({ status: "suspended" });
+  it("Short reasons reject before database reads", async () => {
+    const admin = adminFake({ status: "suspended" });
     await expect(
-      excluirOrganizacao(admin as never, { ...entrada, motivo: "curto" }),
+      excluirOrganizacao(admin as never, { ...entry, motivo: "curto" }),
     ).rejects.toMatchObject({ codigo: "motivo_curto" });
   });
 });
 
-describe("a ordem", () => {
-  it("credenciais lidas ANTES do banco; WhatsApp, voz e loja desligados DEPOIS do commit; Storage, logins e registro por último", async () => {
-    const admin = adminFalso({
+describe("Execution order", () => {
+  it("Reads credentials BEFORE database; disables WhatsApp/voice/store AFTER commit, then Storage/logins/final record", async () => {
+    const admin = adminFake({
       status: "suspended",
       arquivos: [
         { bucket_id: "whatsapp-media", name: `${ORG}/c/1.jpg` },
@@ -236,23 +230,23 @@ describe("a ordem", () => {
       ],
       removiveis: ["u1"],
     });
-    const r = await excluirOrganizacao(admin as never, entrada);
+    const r = await excluirOrganizacao(admin as never, entry);
 
     const i = (p: string) => {
-      const n = passos.findIndex((x) => x.startsWith(p));
-      expect(n, `passo ${p} em ${passos.join(", ")}`).toBeGreaterThanOrEqual(0);
+      const n = steps.findIndex((x) => x.startsWith(p));
+      expect(n, `passo ${p} em ${steps.join(", ")}`).toBeGreaterThanOrEqual(0);
       return n;
     };
-    const banco = i("rpc:fn_excluir_organizacao");
-    expect(i("canais.inventario")).toBeLessThan(banco);
-    expect(i("nuvemshop.inventario")).toBeLessThan(banco);
-    for (const t of TRANSPORTE) expect(i(t)).toBeGreaterThan(banco);
+    const database = i("rpc:fn_excluir_organizacao");
+    expect(i("canais.inventario")).toBeLessThan(database);
+    expect(i("nuvemshop.inventario")).toBeLessThan(database);
+    for (const t of TRANSPORT) expect(i(t)).toBeGreaterThan(database);
     expect(i("storage:")).toBeGreaterThan(i("canais.desligar"));
-    expect(i("auth.delete:u1")).toBeGreaterThan(banco);
-    expect(passos.at(-1)).toBe("audit");
+    expect(i("auth.delete:u1")).toBeGreaterThan(database);
+    expect(steps.at(-1)).toBe("audit");
 
-    expect(passos).toContain("voz.desligar:voz-1");
-    expect(passos).toContain("nuvemshop.desligar:77");
+    expect(steps).toContain("voz.desligar:voz-1");
+    expect(steps).toContain("nuvemshop.desligar:77");
     expect(r.voz).toBe("ok");
     expect(r.nuvemshop).toBe("ok");
     expect(r.arquivos).toEqual({ encontrados: 2, removidos: 2, falhas: 0 });
@@ -260,105 +254,104 @@ describe("a ordem", () => {
     expect(r.canais[0]).toMatchObject({ id: "canal-1", desfecho: "ok" });
   });
 
-  it("suspensão sem tipo (nula) vale como administrativa: a exclusão segue", async () => {
-    const admin = adminFalso({ status: "suspended", suspendedKind: null });
-    const r = await excluirOrganizacao(admin as never, entrada);
+  it("Null suspension type is administrative and permits deletion", async () => {
+    const admin = adminFake({ status: "suspended", suspendedKind: null });
+    const r = await excluirOrganizacao(admin as never, entry);
     expect(r.slug).toBe("acme");
   });
 
-  it("login que o GoTrue recusa apagar fica como MANTIDO — a exclusão não cai", async () => {
-    const admin = adminFalso({
+  it("GoTrue-refused login deletion remains RETAINED without aborting deletion", async () => {
+    const admin = adminFake({
       status: "suspended",
       removiveis: ["u1", "u2"],
       deleteUserFalhaPara: ["u2"],
     });
-    const r = await excluirOrganizacao(admin as never, entrada);
+    const r = await excluirOrganizacao(admin as never, entry);
     expect(r.usuarios.removidos).toEqual(["u1"]);
     expect(r.usuarios.mantidos.map((m) => m.id)).toEqual(["u2"]);
   });
 });
 
-describe("Storage além de uma página", () => {
-  it("1.200 arquivos: todos removidos — o corte de 1000 linhas do PostgREST não vira 'terminou'", async () => {
-    const arquivos = Array.from({ length: 1200 }, (_, i) => ({
+describe("Storage beyond one page", () => {
+  it("All 1,200 files are removed; PostgREST's 1000-row cap is not completion", async () => {
+    const files = Array.from({ length: 1200 }, (_, i) => ({
       bucket_id: i % 3 === 0 ? "brand-logos" : "whatsapp-media",
       name: `${ORG}/f/${String(i).padStart(5, "0")}.bin`,
     }));
-    const admin = adminFalso({ status: "suspended", arquivos });
-    const r = await excluirOrganizacao(admin as never, entrada);
+    const admin = adminFake({ status: "suspended", arquivos: files });
+    const r = await excluirOrganizacao(admin as never, entry);
     expect(r.arquivos).toEqual({ encontrados: 1200, removidos: 1200, falhas: 0 });
-    const removidos = passos
+    const removedItems = steps
       .filter((p) => p.startsWith("storage:"))
       .reduce((n, p) => n + Number(p.split(":")[2]), 0);
-    expect(removidos).toBe(1200);
+    expect(removedItems).toBe(1200);
   });
 });
 
-describe("o banco recusou — nada lá fora caiu", () => {
-  it("PT409 (corrida com reativação) vira state_conflict; zero transporte, Storage, logins e audit", async () => {
-    const admin = adminFalso({
+describe("Database rejection leaves external resources intact", () => {
+  it("PT409 reactivation race becomes state_conflict with zero transport, Storage, login or audit effects", async () => {
+    const admin = adminFake({
       status: "suspended",
       rpcErro: { code: "PT409", message: "organizacao_nao_suspensa" },
       removiveis: ["u1"],
     });
-    await expect(excluirOrganizacao(admin as never, entrada)).rejects.toMatchObject({
+    await expect(excluirOrganizacao(admin as never, entry)).rejects.toMatchObject({
       codigo: "state_conflict",
     });
-    expect(tocouTransporte()).toBe(false);
-    expect(passos.some((p) => p.startsWith("storage:") || p.startsWith("auth.delete"))).toBe(false);
+    expect(touchedTransport()).toBe(false);
+    expect(steps.some((p) => p.startsWith("storage:") || p.startsWith("auth.delete"))).toBe(false);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("PT409 organizacao_com_cobranca_pendente (o tipo virou cobrança no meio) vira exclusao_com_cobranca_pendente", async () => {
-    const admin = adminFalso({
+  it("PT409 organizacao_com_cobranca_pendente becomes exclusao_com_cobranca_pendente after billing-type race", async () => {
+    const admin = adminFake({
       status: "suspended",
       rpcErro: { code: "PT409", message: "organizacao_com_cobranca_pendente" },
     });
-    await expect(excluirOrganizacao(admin as never, entrada)).rejects.toMatchObject({
+    await expect(excluirOrganizacao(admin as never, entry)).rejects.toMatchObject({
       codigo: "exclusao_com_cobranca_pendente",
     });
-    expect(tocouTransporte()).toBe(false);
+    expect(touchedTransport()).toBe(false);
   });
 
-  it("PT409 organizacao_com_assinatura_viva (gatilho da 0601, suspensa pelo administrador): código e mensagem próprios", async () => {
-    const admin = adminFalso({
+  it("PT409 organizacao_com_assinatura_viva from trigger 0601 has dedicated code/message", async () => {
+    const admin = adminFake({
       status: "suspended",
       rpcErro: { code: "PT409", message: "organizacao_com_assinatura_viva" },
     });
-    const recusa = await excluirOrganizacao(admin as never, entrada).catch((e: unknown) => e);
-    expect(recusa).toBeInstanceOf(ExclusaoRecusada);
-    expect(recusa).toMatchObject({ codigo: "exclusao_com_assinatura_viva" });
-    const mensagem = (recusa as Error).message;
-    expect(mensagem).toMatch(/This company still has an active subscription with the billing provider\./);
-    expect(mensagem).toMatch(/Cancel the subscription before deleting:/);
-    // As duas frases erradas para este caso: não é falta de pagamento, e a org segue suspensa.
-    expect(mensagem).not.toMatch(/falta de pagamento|não está mais suspensa/);
-    expect(tocouTransporte()).toBe(false);
+    const rejection = await excluirOrganizacao(admin as never, entry).catch((e: unknown) => e);
+    expect(rejection).toBeInstanceOf(ExclusaoRecusada);
+    expect(rejection).toMatchObject({ codigo: "exclusao_com_assinatura_viva" });
+    const messageLocal = (rejection as Error).message;
+    expect(messageLocal).toMatch(/This company still has an active subscription with the billing provider\./);
+    expect(messageLocal).toMatch(/Cancel the subscription before deleting:/);
+    expect(messageLocal).not.toMatch(/falta de pagamento|não está mais suspensa/);
+    expect(touchedTransport()).toBe(false);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("a resposta da rpc se perdeu (sem código): ExclusaoInterrompida — o commit pode ter acontecido, 'nada foi apagado' seria falso", async () => {
-    const admin = adminFalso({
+  it("Lost RPC response without code throws ExclusaoInterrompida because commit may have happened", async () => {
+    const admin = adminFake({
       status: "suspended",
       rpcErro: { code: "", message: "TypeError: fetch failed" },
     });
-    await expect(excluirOrganizacao(admin as never, entrada)).rejects.toBeInstanceOf(
+    await expect(excluirOrganizacao(admin as never, entry)).rejects.toBeInstanceOf(
       ExclusaoInterrompida,
     );
   });
 
-  it("erro qualquer da transação: lança, e o WhatsApp, a voz e a loja seguem ligados", async () => {
-    const admin = adminFalso({
+  it("Other transaction errors throw while WhatsApp, voice and store stay connected", async () => {
+    const admin = adminFake({
       status: "suspended",
       rpcErro: { code: "P0001", message: "organizacao_exclusao_incompleta" },
     });
-    await expect(excluirOrganizacao(admin as never, entrada)).rejects.toThrow(/exclusao_banco/);
-    expect(tocouTransporte()).toBe(false);
+    await expect(excluirOrganizacao(admin as never, entry)).rejects.toThrow(/exclusao_banco/);
+    expect(touchedTransport()).toBe(false);
   });
 });
 
-describe("interrompida depois do commit — a nova tentativa retoma", () => {
-  const LAPIDE = {
+describe("Interruption after commit resumes on retry", () => {
+  const TOMBSTONE = {
     action: "organization.deleted",
     metadata: {
       slug: "acme",
@@ -371,28 +364,26 @@ describe("interrompida depois do commit — a nova tentativa retoma", () => {
     },
   };
 
-  it("um throw depois do commit vira ExclusaoInterrompida, não o 'nada foi apagado'", async () => {
+  it("Postcommit throws become ExclusaoInterrompida, never a false claim that nothing was deleted", async () => {
     vi.mocked(desligarCanaisInventariados).mockRejectedValueOnce(new Error("processo caiu"));
-    const admin = adminFalso({ status: "suspended" });
-    await expect(excluirOrganizacao(admin as never, entrada)).rejects.toBeInstanceOf(
+    const admin = adminFake({ status: "suspended" });
+    await expect(excluirOrganizacao(admin as never, entry)).rejects.toBeInstanceOf(
       ExclusaoInterrompida,
     );
   });
 
-  it("org já apagada, lápide sem registro final: refaz transporte possível, Storage e logins a partir da lápide", async () => {
-    const admin = adminFalso({
-      auditoria: [LAPIDE],
+  it("An erased organization with unfinished tombstone resumes transport, Storage and login cleanup from tombstone", async () => {
+    const admin = adminFake({
+      auditoria: [TOMBSTONE],
       semVinculo: ["u1"],
       arquivos: [{ bucket_id: "whatsapp-media", name: `${ORG}/x.jpg` }],
     });
-    const r = await excluirOrganizacao(admin as never, entrada);
+    const r = await excluirOrganizacao(admin as never, entry);
 
-    // Os canais da lápide viram o inventário, e é ESSE que vai ao transporte.
     expect(inventarioDaLapide).toHaveBeenCalledWith([{ id: "c-1" }, { id: "c-2" }]);
-    const inventario = vi.mocked(desligarCanaisInventariados).mock.calls[0]![0];
-    expect(inventario.canais.map((c) => c.wahaSessionName)).toEqual(["sessao-c-1", "sessao-c-2"]);
-    expect(passos).toContain("voz.desligar:voz-da-lapide");
-    // O token da loja só existia em memória: a loja vai para o registro como falha.
+    const inventory = vi.mocked(desligarCanaisInventariados).mock.calls[0]![0];
+    expect(inventory.canais.map((c) => c.wahaSessionName)).toEqual(["sessao-c-1", "sessao-c-2"]);
+    expect(steps).toContain("voz.desligar:voz-da-lapide");
     expect(r.nuvemshop).toBe("falhou");
     expect(r.arquivos).toEqual({ encontrados: 1, removidos: 1, falhas: 0 });
     expect(admin.rpc).toHaveBeenCalledWith("fn_logins_sem_vinculo", { p_users: ["u1", "u2"] });
@@ -403,53 +394,52 @@ describe("interrompida depois do commit — a nova tentativa retoma", () => {
     expect(final.metadata.retomada).toBe(true);
   });
 
-  it("registro final já existe: not_found, nada é refeito", async () => {
-    const admin = adminFalso({
-      auditoria: [LAPIDE, { action: "organization.deletion_completed", metadata: {} }],
+  it("An existing final record returns not_found without redoing work", async () => {
+    const admin = adminFake({
+      auditoria: [TOMBSTONE, { action: "organization.deletion_completed", metadata: {} }],
     });
-    await expect(excluirOrganizacao(admin as never, entrada)).rejects.toMatchObject({ codigo: "not_found" });
+    await expect(excluirOrganizacao(admin as never, entry)).rejects.toMatchObject({ codigo: "not_found" });
     expect(desligarCanaisInventariados).not.toHaveBeenCalled();
     expect(admin.rpc).not.toHaveBeenCalled();
   });
 
-  it("retomada com identificador que não é o da lápide: confirmacao_divergente, nada é refeito", async () => {
-    const admin = adminFalso({ auditoria: [LAPIDE] });
+  it("A retry ID differing from tombstone returns confirmacao_divergente without work", async () => {
+    const admin = adminFake({ auditoria: [TOMBSTONE] });
     await expect(
-      excluirOrganizacao(admin as never, { ...entrada, confirmacao: "outra" }),
+      excluirOrganizacao(admin as never, { ...entry, confirmacao: "outra" }),
     ).rejects.toMatchObject({ codigo: "confirmacao_divergente" });
     expect(desligarCanaisInventariados).not.toHaveBeenCalled();
   });
 });
 
-describe("o cache curto da autorização — quem era membro não segue entrando até o TTL", () => {
-  it("a organização é invalidada logo depois do commit, antes do mundo externo; o login, só depois de apagado", async () => {
-    const admin = adminFalso({ status: "suspended", removiveis: ["u1", "u2"], deleteUserFalhaPara: ["u2"] });
-    await excluirOrganizacao(admin as never, entrada);
+describe("Short authorization cache never retains former membership until TTL", () => {
+  it("Invalidates organization immediately after commit before external effects; invalidates login after deletion", async () => {
+    const admin = adminFake({ status: "suspended", removiveis: ["u1", "u2"], deleteUserFalhaPara: ["u2"] });
+    await excluirOrganizacao(admin as never, entry);
 
     const i = (p: string) => {
-      const n = passos.indexOf(p);
-      expect(n, `passo ${p} em ${passos.join(", ")}`).toBeGreaterThanOrEqual(0);
+      const n = steps.indexOf(p);
+      expect(n, `passo ${p} em ${steps.join(", ")}`).toBeGreaterThanOrEqual(0);
       return n;
     };
     expect(i(`cache.org:${ORG}`)).toBeGreaterThan(i("rpc:fn_excluir_organizacao"));
     expect(i(`cache.org:${ORG}`)).toBeLessThan(i("canais.desligar"));
-    // Só quem perdeu o login: o u2, que o GoTrue manteve, segue com a sessão dele.
     expect(i("cache.usuarios:u1")).toBeGreaterThan(i("auth.delete:u1"));
-    expect(passos.filter((p) => p.startsWith("cache."))).toEqual([`cache.org:${ORG}`, "cache.usuarios:u1"]);
+    expect(steps.filter((p) => p.startsWith("cache."))).toEqual([`cache.org:${ORG}`, "cache.usuarios:u1"]);
   });
 
-  it("o banco recusou: nada é invalidado (a organização segue existindo)", async () => {
-    const admin = adminFalso({ status: "suspended", rpcErro: { code: "PT409", message: "x" } });
-    await expect(excluirOrganizacao(admin as never, entrada)).rejects.toBeInstanceOf(ExclusaoRecusada);
-    expect(passos.filter((p) => p.startsWith("cache."))).toEqual([]);
+  it("Database rejection invalidates nothing because the organization still exists", async () => {
+    const admin = adminFake({ status: "suspended", rpcErro: { code: "PT409", message: "x" } });
+    await expect(excluirOrganizacao(admin as never, entry)).rejects.toBeInstanceOf(ExclusaoRecusada);
+    expect(steps.filter((p) => p.startsWith("cache."))).toEqual([]);
   });
 
-  it("a retomada também invalida: a tentativa que morreu depois do commit pode não ter chegado lá", async () => {
-    const admin = adminFalso({
+  it("Resume also invalidates because the interrupted attempt may not have reached invalidation", async () => {
+    const admin = adminFake({
       auditoria: [{ action: "organization.deleted", metadata: { slug: "acme", membros: ["u1"], inventario_externo: { canais: [] } } }],
       semVinculo: ["u1"],
     });
-    await excluirOrganizacao(admin as never, entrada);
-    expect(passos.filter((p) => p.startsWith("cache."))).toEqual([`cache.org:${ORG}`, "cache.usuarios:u1"]);
+    await excluirOrganizacao(admin as never, entry);
+    expect(steps.filter((p) => p.startsWith("cache."))).toEqual([`cache.org:${ORG}`, "cache.usuarios:u1"]);
   });
 });

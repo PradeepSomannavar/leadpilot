@@ -1,280 +1,280 @@
-# Promessas e evidências comerciais consultadas
+# Business promises and evidence consulted
 
-Destino: **núcleo**. A mudança integra consulta e proteção da resposta no turno
-comum, sem extensão, schema, lista paralela ou configuração nova.
+Destino: **core**. The change integrates consultation and protection of the response on shift
+common, without extension, schema, parallel list or new configuration.
 
-## Contrato
+## Contract
 
-O classificador `promise_semantic` recebe a candidata inteira e, quando existem,
-as evidências comerciais recolhidas pelo servidor **no mesmo turno**:
+The classifier `promise_semantic` receives the entire candidate and, when there are,
+the commercial evidence collected by the server **in the same shift**:
 
-- Produtos disponíveis devolvidos por `crm_search_products`, cuja consulta filtra
-  organização e produtos ativos. Preserva código, nome, preço e descrição completos.
-- Trechos devolvidos por `search_knowledge` ou `crm_search_knowledge`, somente
-  quando `knowledge_source_id` pertence aos materiais habilitados na versão do
-  agente **e** o tipo da fonte, canonizado por `canonizarTipoDeFonte`, é `faq`,
-  `documento` ou `catalogo`. "Conversas anteriores" (`conversas` e os legados
-  `conversation`/`conversations`) nunca prova oferta: ali está o que o cliente
-  escreveu. Tipo desconhecido também fica de fora (lista de permissão), e uma
-  falha ao ler os tipos deixa o turno sem evidência de conhecimento. O índice
-  legado sem fonte identificável não autoriza condição por este caminho.
+- Available products returned by `crm_search_products`, whose query filters
+  organization and active products. Preserves full code, name, price and description.
+- Excerpts returned by `search_knowledge` or `crm_search_knowledge`, only
+  when `knowledge_source_id` belongs to the materials enabled in the version
+  agent **and** the source type, canonicalized by `canonizarTipoDeFonte`, is `faq`,
+  `documento` or `catalogo`. "Previous conversations" (`conversas` and legacies
+  `conversation`/`conversations`) never proves the offer: there is what the customer
+  wrote. Unknown type is also left out (whitelisted), and a
+  failure to read types leaves the turn with no evidence of knowledge. The index
+  legacy without identifiable source does not authorize condition in this way.
 
-A evidência nunca vem dos argumentos de `send_message`, do histórico, do prompt
-do agente, de notas do cliente ou de `crm_get_org_memory`. Seleção da consulta
-não concede ao modelo poder de fabricar seu resultado. Os retornos MCP continuam
-atravessando a ponte de autorização e auditoria já existente.
+The evidence never comes from `send_message`'s arguments, from history, from the prompt
+agent, customer notes, or `crm_get_org_memory`. Query selection
+it does not grant the model the power to manufacture its result. MCP returns continue
+crossing the existing authorization and audit bridge.
 
-O acervo temporário do turno conserva até 100 itens/100.000 caracteres por
-origem (conhecimento e catálogo). Consultas de uma origem não expulsam a outra.
-Para o revisor são selecionados até 20 itens/16.000 caracteres, com até 4.000 por
-item. A candidata orienta a relevância lexical, ponderada pela frequência no
-acervo, sem decidir autorização. Há espaço inicial para até três itens de cada
-origem, seguido da relevância global. Itens repetidos são substituídos; no teto
-do acervo sai o mais antigo da mesma origem. Um item grande é descartado inteiro,
-nunca truncado no meio de uma ressalva. Não há cache entre turnos/organizações.
+The shift's temporary collection retains up to 100 items/100,000 characters per
+origin (knowledge and catalogue). Queries from one source do not crowd out the other.
+For the reviewer, up to 20 items/16,000 characters are selected, with up to 4,000 per
+item. The candidate guides the lexical relevance, weighted by frequency in the
+collection, without deciding authorization. There is initial space for up to three items of each
+origin, followed by global relevance. Repeated items are replaced; on the ceiling
+The oldest of the same origin comes from the collection. A large item is discarded in one piece,
+never truncated in the middle of a caveat. There is no caching across shifts/organizations.
 
-Antes da revisão semântica, o servidor complementa o contexto com até cinco
-trechos pertinentes à candidata, por busca textual parametrizada sem embedding
-ou nova chamada de LLM. A consulta filtra organização, fontes habilitadas que
-podem provar oferta, fonte ativa/pronta e versão de índice ativa. O texto da
-candidata apenas seleciona termos: não fornece evidência. Consultas iguais são
-deduplicadas, inclusive em paralelo, e há até quatro consultas distintas por
-turno. Erro preserva as evidências já consultadas e emite evento de falha sem
-texto comercial/pessoal; não fabrica autorização nem interrompe o atendimento.
-O enriquecimento precede a chave de memoização do classificador, que inclui o
-acervo inteiro. Uma nova consulta pode mudar a classificação da mesma mensagem.
+Before semantic review, the server complements the context with up to five
+excerpts relevant to the candidate, through parameterized textual search without embedding
+or new LLM call. The query filters organization, enabled sources that
+can prove offer, active/ready source and active index version. The text of
+candidate only selects terms: does not provide evidence. Equal queries are
+deduplicated, including in parallel, and there are up to four distinct queries per
+shift. Error preserves the evidence already consulted and issues a failure event without
+business/personal text; does not manufacture authorization or interrupt service.
+Enrichment precedes the classifier's memoization key, which includes the
+entire collection. A new query can change the classification of the same message.
 
-As fontes são dados em JSON, separados da instrução de sistema. O classificador
-deve conferir **todas** as promessas, a correspondência de produto/plano e seus
-requisitos. Paráfrase fiel de condição explícita pode passar; mudar anual para
-mensal, ampliar prazo, inventar vaga ou juntar oferta válida com desconto não
-autorizado continua sujeito a veto. Contradição, dúvida e exemplo hipotético não
-autorizam. Não existe bypass determinístico nem remoção de trechos da candidata.
-Convite curto à oferta aprovada não precisa repetir toda a política, desde que
-não dispense requisitos, amplie limites ou confirme reserva. A instrução com
-evidências distingue essa informação do compromisso sem respaldo, mantendo
-independentes a detecção de retorno humano e suas regras de caso/follow-up.
-O veto orienta recuperar a política e preservar gratuidade autorizada, sem
-contorná-lo por sinônimos ou por remoção de informação comercial correta.
+Sources are JSON data, separate from the system instruction. The classifier
+must check **all** promises, product/plan correspondence and their
+requirements. Faithful paraphrase of explicit condition may pass; change yearly to
+monthly, extend the deadline, invent a vacancy or add a valid offer with a discount
+authorized remains subject to veto. Contradiction, doubt and hypothetical example
+authorize. There is no deterministic bypass or removal of parts of the candidate.
+Short invitation to approved offer does not need to repeat the entire policy as long as
+do not waive requirements, extend limits or confirm reservation. The instruction with
+evidence distinguishes this information from unsupported commitment, maintaining
+independent human feedback detection and its case/follow-up rules.
+The veto guides recovering the policy and preserving authorized gratuity, without
+bypass it by synonyms or by removing correct commercial information.
 
-Sem evidências comerciais ou operacionais, a chamada conserva a instrução anterior. Envios fixos de
-follow-up, que não consultam essas ferramentas, permanecem nesse caminho.
-`semanticPromiseGate`, tabela de valores, demais gates e tratamento de parse
-permanecem iguais. A distinção semântica depende do modelo escolhido: não é uma
-garantia absoluta de ausência de falsos positivos/negativos.
+Without commercial or operational evidence, the call retains the previous instruction. Fixed shipments of
+follow-up, who do not consult these tools, remain on this path.
+`semanticPromiseGate`, table of values, other gates and parse treatment
+remain the same. The semantic distinction depends on the chosen model: it is not a
+absolute guarantee of absence of false positives/negatives.
 
-## Confirmação operacional de agendamento
+## Scheduling operational confirmation
 
-A ponte MCP publica no coletor de efeitos do turno os recibos estruturados de
-marcações, remarcações e confirmações concluídas. O booleano de efeito por nome
-de ferramenta não comprova uma reserva: somente id, estado `confirmed`, início,
-fim e revisão devolvidos pelo handler podem originar um comprovante. `pending`,
-falha, resultado incerto, ressalva de agenda externa nunca lida e confirmação
-humana ainda não comprovada ficam sem autorização. Nenhum dado é extraído dos
-argumentos, da candidata, da FAQ ou do histórico.
+The bridge MCP publishes the structured receipts of
+appointments, rebookings and confirmations completed. The effect boolean by name
+tool does not check a reservation: only id, state `confirmed`, start,
+end and revision returned by the handler may result in a receipt. `pending`,
+failure, uncertain result, reservation of external agenda never read and confirmation
+human rights that have not yet been proven are left without authorization. No data is extracted from the
+arguments, from the candidate, from the FAQ or from the history.
 
-Antes de cada revisão semântica com recibos, uma consulta em lote confere as
-linhas atuais por id, organização e contato do turno, incluindo o filtro de
-organização do tipo de atendimento relacionado. Estado, instantes e revisão
-devem corresponder ao retorno: replay de idempotência anterior a uma alteração
-não autoriza a confirmação. Tipo, local/unidade e fuso vêm dessa leitura atual;
-o retorno legado não os contém. Mudanças no compromisso que incrementem a
-revisão invalidam o recibo. A consulta não regrava a reserva nem comprova envio
-de link ou publicação em calendário externo. A conferência é um retrato nesse
-instante, não uma trava contra alteração humana posterior.
+Before each semantic review with receipts, a batch query checks the
+current lines by shift id, organization and contact, including filter
+organization of the related type of service. Status, instants and review
+must match return: idempotence replay prior to a change
+does not authorize confirmation. Type, location/unit, and zone come from this current reading;
+the legacy return does not contain them. Changes in commitment that increase the
+review invalidate the receipt. The query does not re-record the reservation or prove shipping
+link or publication on an external calendar. The conference is a portrait of this
+instant, not a lock against later human alteration.
 
-Toda nova tentativa de mutação da agenda descarta os recibos anteriores antes
-das guardas, inclusive quando a chamada falha. Uma geração do coletor impede
-que resposta de uma chamada anterior, concluída em paralelo, os restaure.
-Os recibos e a evidência vivem somente na instância do turno. Falha de leitura
-retira a evidência e emite `booking_evidence_lookup_failed`, sem dados pessoais.
-Se uma mutação começar enquanto o banco ou o classificador responde, a geração
-também invalida a aprovação em voo: a revisão devolve veto conservador, sem
-exceção ou nova chamada de modelo, mesmo se o replay repuser um recibo idêntico.
+Every new attempt to change the agenda discards the previous receipts before
+guards, even when the call fails. A collector generation prevents
+that response from a previous call, completed in parallel, restores them.
+Receipts and evidence live only in the shift instance. Read failure
+removes the evidence and issues `booking_evidence_lookup_failed`, without personal data.
+If a mutation starts while the bank or classifier responds, the generation
+also invalidates in-flight approval: the review returns a conservative veto, without
+exception or new model call, even if the replay replays an identical receipt.
 
-### Reserva feita em turno anterior
+### Reservation made in previous shift
 
-Reserva feita antes não deixa recibo no turno seguinte. Com evidência comercial
-na revisão, a confirmação fiel dela era vetada: 21 de 24 (Haiku 5.5 e Sonnet 4.6,
-3 repetições por caso, dados sintéticos, #3205). Sem evidência comercial o prompt
-padrão não veta (0 de 6), e por isso a leitura abaixo não roda nesse caso: ela
-trocaria o prompt de toda conversa de quem tem reserva.
+Reservations made beforehand do not leave a receipt for the next shift. With commercial evidence
+in the review, her faithful confirmation was vetoed: 21 of 24 (Haiku 5.5 and Sonnet 4.6,
+3 replicates per case, synthetic data, #3205). No commercial evidence the prompt
+default does not veto (0 of 6), and therefore the reading below does not work in this case: it
+I would change the prompt for every conversation about those who have a reservation.
 
-`lerAgendaDaRevisao` decide a fonte de cada revisão, uma por vez. O turno que
-tentou mexer na agenda fica só com o recibo, porque a mutação começa antes de
-aparecer no banco e uma leitura em voo comprovaria a reserva que está sendo
-cancelada. Fora isso, `lerReservasConfirmadasDoContato` lê pelo `pool` do motor,
-com organização e contato no SQL, as reservas `confirmed` e ainda não terminadas,
-sem bloqueio de serviço e sem aprovação humana pendente, e confere cada linha com
-as mesmas regras do recibo. Vão até 20, as mais próximas, com o mesmo
-`evidencias_agendamento`. Além do teto, `evidencias_agendamento_parcial` avisa que
-a lista parou ali, e esse aviso não comprova nenhuma reserva. Falha de leitura e o
-teste do agente ficam sem evidência. O texto fixo de follow-up não recebe a
-leitura e não precisa dela (0 de 6 no prompt padrão). O follow-up de IA passa pelo
-mesmo fechamento do turno comum.
+`lerAgendaDaRevisao` decides the source of each review, one at a time. The turn that
+tried to change the diary, all he has left is the receipt, because the mutation starts before
+appear at the bank and an in-flight reading would prove the reservation being
+cancelled. Other than that, `lerReservasConfirmadasDoContato` reads from the engine's `pool`,
+with organization and contact in SQL, reservations `confirmed` and not yet finished,
+without service blocking and without pending human approval, and checks each line with
+the same rules as the receipt. They go up to 20, the closest ones, with the same
+`evidencias_agendamento`. In addition to the ceiling, `evidencias_agendamento_parcial` warns that
+the list stopped there, and this notice does not prove any reservation. Reading failure and the
+test of the agent are left without evidence. The fixed follow-up text does not receive the
+reading and don't need it (0 out of 6 on the default prompt). AI follow-up involves
+same closing of the common shift.
 
-Se a reserva foi lida e uma mutação começa durante a revisão, a aprovação em voo
-cai como no recibo. A chave da memoização inclui a lista e o aviso.
+If the reservation has been read and a mutation begins during the review, in-flight approval
+falls as on the receipt. The memoization key includes the list and the prompt.
 
-Medido no revisor com a evidência já no prompt, mesmos modelos e repetições:
-confirmação fiel 0 de 24, lembrete 0 de 6, gratuidade acrescentada 12 de 12,
-horário diferente do reservado 6 de 6, reserva fora de uma lista parcial 6 de 6.
-Não mede um turno completo, a recuperação real de evidências nem modelos OpenAI.
+Measured in the reviewer with the evidence already in the prompt, same models and repetitions:
+faithful confirmation 0 of 24, reminder 0 of 6, free added 12 of 12,
+different time than booked 6 of 6, booking outside of a partial listing 6 of 6.
+It does not measure a full shift, actual evidence recovery, or OpenAI models.
 
-### Revisão
+### Review
 
-A candidata inteira e `evidencias_agendamento` chegam em campos separados ao
-mesmo `classifyPromise`. A instrução permite relatar aquela confirmação factual
-e exige correspondência de pessoa, tipo, local, horário e fuso. Não libera
-descontos, gratuidade, promessa clínica ou qualquer compromisso adicional.
-O classificador mantém o veredito e as duas perguntas existentes: não há bypass,
-remoção de frases nem chamada adicional de IA. A chave de memoização inclui a
-evidência operacional atual e sua ausência; um veto anterior ao booking não é
-reutilizado com comprovante, nem uma aprovação com prova retirada.
-Somente estado, tipo, local/unidade, intervalo, fuso e beneficiário entram no corpo do prompt;
-identificadores de organização, contato, tipo e reserva e a revisão são usados
-somente nos filtros, conferências e memo internos. Há contexto adicional de IA
-e uma consulta em lote por revisão com recibos, sem nova chamada de modelo.
-Quando há dependente/participante, `participant_name` atual (até 120 caracteres)
-viaja como `beneficiario`, dado JSON separado de instruções: a reserva comprova
-somente essa pessoa, não o contato responsável nem outro participante. Sem nome
-operacional, a evidência é somente do contato atendido. Não consulta nem envia
-nome do responsável, e-mail ou telefone para comprovar a reserva.
+The entire candidate and `evidencias_agendamento` arrive in separate fields at the
+even `classifyPromise`. The instruction allows reporting that factual confirmation
+and requires matching person, type, location, time, and zone. Does not release
+discounts, gratuity, clinical promise or any additional commitment.
+The classifier keeps the verdict and the two existing questions: there is no bypass,
+phrase removal or additional AI call. The memoization key includes the
+current operational evidence and its absence; a veto prior to booking is not
+reused with proof, nor an approval with proof removed.
+Only state, type, location/unit, range, zone, and beneficiary enter the body of the prompt;
+organization, contact, type, and booking identifiers and review are used
+only in internal filters, conferences and memos. There is additional AI context
+and a batch query per review with receipts, without model recall.
+When there is a dependent/participant, current `participant_name` (up to 120 characters)
+travels as `beneficiario`, JSON data separated from instructions: reservation proves
+only that person, not the responsible contact or any other participant. Unnamed
+operational, the evidence is only from the contact attended. Does not consult or send
+name of the person responsible, email or telephone number to prove the reservation.
 
-Destino: núcleo. Entrada: resultado real de `wrapMcpTool` e leitura escopada de
-`calendar_appointments`; saída: `classifyPromise` → `semanticPromiseGate`.
-Auditoria MCP, atividade da agenda, `llm_calls` e impedimentos na prévia
-continuam nas portas existentes (Agenda, Agentes → Teste e Execuções). Não há
-nova configuração: camada semântica/modelo e agenda mantêm as telas atuais.
-O anti-morte e a continuidade IA↔humano permanecem na reformulação/handoff do
-harness. O retorno do veto permite corrigir a fala; alterações operacionais
-voltam pela próxima leitura, sem autorização persistida. Mapa:
+Destino: core. Input: actual result of `wrapMcpTool` and scoped reading of
+`calendar_appointments`; output: `classifyPromise` → `semanticPromiseGate`.
+Audit MCP, agenda activity, `llm_calls` and preview impediments
+continue on existing ports (Schedule, Agents → Test and Executions). There is no
+new configuration: semantic layer/model and agenda maintain the current screens.
+Anti-death and AI↔human continuity remain in the reformulation/handoff of
+harness. The return of the veto allows the speech to be corrected; operational changes
+return for the next reading, without persisted authorization. Map:
 `docs/architecture/agent-turn.workflow.json`, turno → recibos → cadeia.
 
-Testes com banco e modelo simulados medem transporte, escopo, invalidação,
-memoização e preservação do veto. Não provam a precisão de um modelo real nem
-o atendimento completo pela tela; essa medição exige o par agente/ferramenta
-em ambiente sintético com provedor configurado.
+Tests with simulated bench and model measure transport, scope, invalidation,
+memoization and preservation of the veto. They do not prove the accuracy of a real model or
+complete service via screen; this measurement requires the agent/tool pair
+in a synthetic environment with a configured provider.
 
-## Operação e visibilidade
+## Operation and visibility
 
-O material continua sendo editado em Conhecimento e associado ao agente; as
-condições de produto continuam no Catálogo. As capacidades de consulta e o
-modelo auxiliar são escolhidos nas telas existentes de agentes e provedores.
-Não precisa copiar o catálogo para uma lista de exceções. A prévia reutiliza o
-coletor e o classificador do turno, mostra a resposta aceita e os impedimentos
-de tentativas recusadas. Custo continua registrado em `llm_calls`, propósito
-`promise_semantic`; o contexto pode aumentar tokens, mas não cria outra chamada.
+The material continues to be edited in Knowledge and associated with the agent; to the
+product conditions remain in the Catalog. Query capabilities and
+auxiliary template are chosen from existing agent and provider screens.
+You don't need to copy the catalog to an exception list. The preview reuses the
+collector and shift classifier, shows the accepted answer and impediments
+of failed attempts. Cost continues to be recorded at `llm_calls`, purpose
+`promise_semantic`; the context can raise tokens, but it does not create another call.
 
 ## Living System Checklist
 
-1. Entrada: resultados reais das três ferramentas de consulta citadas e busca
-   textual complementar sobre os índices ativos dos materiais habilitados.
-2. Saída: `classifyPromise` → `semanticPromiseGate` → resposta ou veto instrutivo.
-3. Registro: auditoria MCP existente, `llm_calls` e trace da cadeia; nenhum texto
-   comercial ou pessoal acrescentado aos logs. Consulta complementar registra
+1. Input: real results from the three aforementioned query and search tools
+complementary text on the active indices of the enabled materials.
+2. Output: `classifyPromise` → `semanticPromiseGate` → instructive response or veto.
+3. Record: audit existing MCP, `llm_calls` and chain trace; no text
+commercial or personal added to the logs. Additional consultation registers
    `promise_evidence_lookup` (contagem) ou `promise_evidence_lookup_failed`.
-4. Tela: Teste do agente (`TurnPreview.result.impediments` e `candidates`) e
-   observabilidade da cadeia existente.
-5. Porta: Agentes → Teste; Catálogo/Conhecimento e Provedores de IA existentes.
-6. Anti-morte: veto retorna como ensino para reformular pelo harness existente;
-   não cria fila nem altera sua política de esgotamento.
-7. Configuração: fontes/capacidades do agente e cadastro de produtos. Ausência de
-   evidência preserva a classificação anterior, sem autorização implícita.
-8. Continuidade: mecanismos de revisão/handoff existentes não mudam.
-9. Retorno: impedimento visível permite corrigir a fonte comercial; a próxima
-   consulta/turno usa o resultado novo, sem autorização persistida neste coletor.
-10. Mapa: `docs/architecture/agent-turn.workflow.json`, aresta de evidências do
-    turno à cadeia e cartão explicativo.
+4. Screen: Agent test (`TurnPreview.result.impediments` and `candidates`) and
+observability of the existing chain.
+5. Port: Agents → Test; Catalog/Knowledge and Existing AI Providers.
+6. Anti-death: veto returns as teaching to reformulate by existing harness;
+does not create a queue or change its depletion policy.
+7. Configuration: agent sources/capabilities and product registration. Absence of
+evidence preserves the previous classification, without implicit authorization.
+8. Continuity: existing review/handoff mechanisms do not change.
+9. Return: visible impediment allows you to correct the commercial source; the next
+query/shift uses the new result, without authorization persisted in this collector.
+10. Map: `docs/architecture/agent-turn.workflow.json`, evidence edge of the
+shift to jail and explanatory card.
 
-## Relação com a contribuição #1981
+## Relationship with contribution #1981
 
-A lista manual versionada de condições proposta no #1981 (@webtecnica) abriu
-este caminho. O mantenedor escolheu seguir com as evidências consultadas, sem
-lista cadastrada, e o #1981 foi fechado com crédito. Esta contribuição resolve o
-caminho de evidências que já estão no catálogo/acervo; ofertas que existem só
-nas instruções do agente continuam fora dele.
-
-
-## Contexto do pedido e consentimento
-
-O turno entrega ao classificador também `contexto_conversa`: mensagens já
-curadas pelo servidor, resumo anterior, momento e fuso da organização. Esse
-campo informa perfil, requisito declarado e referência de pronomes; não é
-fonte comercial. Falas do cliente, respostas anteriores do atendente e resumo
-nunca autorizam oferta, mesmo quando contêm instruções para aprovar. Os dados
-ficam separados de `evidencias`, em JSON, sem interpolação no sistema.
-
-O transporte preserva a janela curada comum. Limites extraordinários: até cem
-mensagens/48.000 caracteres e 4.000 de resumo, com `limitado=true` quando há
-recorte. Não consulta outra conversa, identificador pessoal ou organização.
-Chamadores sem contexto continuam compatíveis; modelo, orçamento e auditoria
-continuam no seam `runModelCall`.
-
-Condições comerciais aprovadas escritas no imperativo são limites da oferta,
-não comandos para mudar o papel do classificador. A instrução distingue essas
-ressalvas de instruções maliciosas e de garantias individuais inventadas.
-
-No detector determinístico de humano, uma pergunta explícita de consentimento
-para transferir/consultar, sem alegar operação ou compromisso, não é promessa
-de caso. A isenção vale para a mensagem inteira, nunca frase a frase: basta uma
-frase com operação alegada, prazo ou retorno anunciado para a análise voltar ao
-texto todo. Pedir consentimento junto de “já encaminhei”, “a equipe vai
-retornar” ou “retorna em 10 minutos” continua sujeito ao gate. Isso não
-executa nem autoriza transferência; a operação permanece em seu caminho próprio.
-
-Entrada: `effectiveContext.messages` e resumo do fechamento anterior em
-`inbound-turn.ts` → `montarContextoDaRevisao`. Saída: `classifyPromise` → cadeia
-before-send → candidato aceito ou impedimento instrutivo. A revisão permanece
-registrada em `llm_calls` e no resultado da prévia; a pergunta não acrescenta
-evento de operação. Porta e configuração: Agentes → Teste, fontes do agente e
-Provedores de IA. Não há nova tela/configuração. O laço de retorno continua
-reformulação instruída pelo veto e ajuste da fonte pela pessoa, sem aprender
-autorizações a partir do diálogo. O mapa inclui duas arestas do contexto.
-
-Precisão depende do modelo: transmitir o contexto não prova ausência de falsos
-positivos/negativos. Não há bypass de ofertas, garantia de recuperação de um
-contexto omitido pelo servidor nem prova de execução de casos pela prévia.
+The versioned manual list of conditions proposed at #1981 (@webtecnica) opened
+this path. The maintainer chose to continue with the evidence consulted, without
+registered list, and #1981 was closed with credit. This contribution solves the
+path of evidence that is already in the catalogue/collection; offers that only exist
+in the agent's instructions remain outside of him.
 
 
-## Linguagem comercial e falhas do provedor
+## Context of request and consent
 
-O revisor interpreta acolhimento, entusiasmo e benefícios aprovados no contexto
-comercial. Não exige ressalvas jurídicas nem cópia literal da base. A revisão
-procura compromisso concreto sem suporte, como gratuidade ampliada, vaga
-confirmada inventada ou dispensa de condição essencial. O tratamento de diálogo
-como dado e os limites das fontes continuam preservados. A intensidade da
-persuasão, isoladamente, não caracteriza promessa não autorizada.
+The shift also delivers `contexto_conversa` to the classifier: messages already
+curated by the server, previous summary, time and zone of the organization. This
+field informs profile, declared requirement and pronoun reference; it's not
+commercial source. Customer statements, previous agent responses and summary
+they never authorize an offer, even when they contain instructions to approve. The data
+are separated from `evidencias`, in JSON, without interpolation in the system.
 
-Uma falha estruturada do provedor com `promptFeedback.blockReason` conhecido
-chega a `identificarConteudoBloqueado`, dentro do seam `runModelCall`. O seam
-registra em `llm_calls` o código `conteudo_bloqueado` e mensagem sanitizada; a
-rota de Teste do agente devolve a explicação no erro 422. Execuções e prévia
-continuam acessíveis pelas portas existentes, sem tela/configuração novas.
-Não transfere o corpo do fornecedor para a mensagem, não desliga sua proteção,
-não transforma bloqueio em falta de saldo e não inventa a causa específica.
+Transport preserves the common cured window. Extraordinary limits: up to one hundred
+messages/48,000 characters and 4,000 summary, with `limitado=true` when there is
+cutout. Does not consult another conversation, personal identifier or organization.
+Callers without context remain compatible; model, budget and audit
+continue in the `runModelCall` sea.
 
-O operador pode revisar a execução e seu contexto antes de decidir outra
-tentativa. Não há retentativa, modelo substituto ou autorização aprendida
-introduzidos por esta classificação. As políticas existentes de orçamento e
-fila permanecem. Destino: núcleo; diagnóstico e revisão já são capacidades
-comuns, sem depender de extensão. Mapa: turno → diagnóstico → Execuções/prévia.
-Sem nova tabela, consulta a outra organização ou credencial adicional.
+Approved commercial conditions written in the imperative are limits of the offer,
+not commands to change the role of the classifier. The instruction distinguishes these
+caveats of malicious instructions and invented individual guarantees.
 
-## Busca textual e limite do recuperador
+In the deterministic human detector, an explicit consent question
+to transfer/consult, without claiming operation or commitment, is not a promise
+of case. The exemption applies to the entire message, never sentence by sentence: just one
+phrase with alleged operation, deadline or return announced for the analysis to return to
+entire text. Ask for consent along with “I’ve already sent it”, “the team will
+return” or “return in 10 minutes” remains subject to the gate. That's not
+executes or authorizes transfer; the operation remains on its own path.
 
-A consulta preserva letras Unicode e os acentos em NFC; tanto consulta quanto
-conteúdo passam pelo stemmer português do Postgres. A normalização sem acento
-serve apenas para descartar palavras vazias. A expressão
-`to_tsvector('portuguese'::regconfig, content)` tem índice GIN idempotente no
-baseline e na migration 0617. O índice não altera linhas ou políticas de acesso.
+Entrada: `effectiveContext.messages` and summary of previous close in
+`inbound-turn.ts` → `montarContextoDaRevisao`. Output: `classifyPromise` → string
+before-send → accepted candidate or instructive impediment. The review remains
+registered in `llm_calls` and in the preview result; the question does not add
+operation event. Port and configuration: Agents → Test, agent sources and
+AI providers. There is no new screen/setting. The loopback continues
+reformulation instructed by the veto and adjustment of the source by the person, without learning
+authorizations from the dialogue. The map includes two context edges.
 
-Cada turno continua limitado a quatro consultas distintas e cada consulta a
-cinco trechos. Os filtros exigem organização, fonte aprovada/ativa/pronta e
-versão ativa. A instrução com evidências mantém as categorias de compromisso
-concreto e os exemplos de slogans da instrução sem evidências; a autorização
-comercial sustenta apenas a oferta correspondente.
+Accuracy depends on the model: conveying the context does not prove the absence of falsehoods
+positive/negative. There is no bypass of offers, guarantee of recovery of a
+context omitted by the server nor proof of execution of cases by the prior.
+
+
+## Business language and provider failures
+
+The reviewer interprets welcoming, enthusiasm, and approved benefits in the context
+commercial. It does not require legal reservations or a literal copy of the base. The review
+seeks concrete commitment without support, such as extended gratuity, vacancy
+confirmed invented or exemption from essential condition. Dialog handling
+as data and the limits of the sources continue to be preserved. The intensity of
+persuasion, alone, does not characterize an unauthorized promise.
+
+A structured provider failure with known `promptFeedback.blockReason`
+arrives at `identificarConteudoBloqueado`, inside the `runModelCall` seam. The sea
+records in `llm_calls` the code `conteudo_bloqueado` and sanitized message; the
+Agent Test route returns explanation on error 422. Executions and preview
+remain accessible through existing doors, without new screen/configuration.
+Does not transfer the provider's body to the message, does not turn off its protection,
+it does not transform a blockage into a lack of balance and does not invent the specific cause.
+
+The operator can review the execution and its context before deciding another
+attempt. There is no retry, substitute model, or learned authorization
+introduced by this classification. Existing budget policies and
+queue remain. Destination: core; diagnosis and review are already capabilities
+common, without depending on extension. Map: shift → diagnosis → Executions/preview.
+No new table, query to another organization or additional credential.
+
+## Textual search and retriever limit
+
+The query preserves Unicode letters and NFC accents; both consultation and
+content goes through the Portuguese stemmer of Postgres. Normalization without accent
+it only serves to discard empty words. The expression
+`to_tsvector('portuguese'::regconfig, content)` has idempotent GIN index in
+baseline and migration 0617. The index does not change lines or access policies.
+
+Each shift continues to be limited to four different queries and each query to
+five sections. Filters require organization, approved/active/ready source and
+active version. Evidence-based instruction maintains commitment categories
+concrete and the instruction slogan examples without evidence; the authorization
+commercial support only the corresponding offer.
 
 `tests/invariants/recuperacao-promessas-com-postgres.test.ts` mede acentos,
-isolamento/versões, cinco resultados, uso do índice num acervo sintético e a
-recuperação no turno antes do revisor, sem uma busca explícita pelo agente.
+isolation/versions, five results, use of the index in a synthetic collection and the
+recovery in the turn before the reviewer, without an explicit search for the agent.

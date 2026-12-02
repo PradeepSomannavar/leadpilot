@@ -12,10 +12,10 @@ import {
 } from "@/lib/extensions/capacidades";
 import { NAV_CATALOG } from "@/lib/navigation/catalogo";
 
-const RAIZ = join(__dirname, "..", "..");
-const ROTA_OPEN = join(RAIZ, "app", "api", "v1", "extensions", "[id]", "open", "route.ts");
+const ROOT = join(__dirname, "..", "..");
+const ROUTE_OPEN = join(ROOT, "app", "api", "v1", "extensions", "[id]", "open", "route.ts");
 
-/** Telas que uma extensão nunca pode abrir: é onde a instalação guarda segredo. */
+
 const PROIBIDAS = [
   "/app/settings",
   "/app/ai/credentials",
@@ -24,56 +24,56 @@ const PROIBIDAS = [
   "/admin",
 ];
 
-function origemDaRota(): ts.SourceFile {
+function originOfRoute(): ts.SourceFile {
   return ts.createSourceFile(
-    ROTA_OPEN,
-    readFileSync(ROTA_OPEN, "utf8"),
+    ROUTE_OPEN,
+    readFileSync(ROUTE_OPEN, "utf8"),
     ts.ScriptTarget.Latest,
     true,
   );
 }
 
-function valoresDeHref(origem: ts.SourceFile): ts.Expression[] {
+function valuesOfHref(origin: ts.SourceFile): ts.Expression[] {
   const achados: ts.Expression[] = [];
-  const declaracoes = new Map<string, ts.Expression>();
+  const declarations = new Map<string, ts.Expression>();
 
-  const coletarDeclaracoes = (no: ts.Node) => {
-    if (ts.isVariableDeclaration(no) && ts.isIdentifier(no.name) && no.initializer) {
-      declaracoes.set(no.name.text, no.initializer);
+  const coletarDeclarations = (inValue: ts.Node) => {
+    if (ts.isVariableDeclaration(inValue) && ts.isIdentifier(inValue.name) && inValue.initializer) {
+      declarations.set(inValue.name.text, inValue.initializer);
     }
-    ts.forEachChild(no, coletarDeclaracoes);
+    ts.forEachChild(inValue, coletarDeclarations);
   };
-  ts.forEachChild(origem, coletarDeclaracoes);
+  ts.forEachChild(origin, coletarDeclarations);
 
-  const visitar = (no: ts.Node) => {
+  const visitar = (inValue: ts.Node) => {
     if (
-      ts.isPropertyAssignment(no) &&
-      ts.isIdentifier(no.name) &&
-      no.name.text === "href" &&
-      no.initializer
+      ts.isPropertyAssignment(inValue) &&
+      ts.isIdentifier(inValue.name) &&
+      inValue.name.text === "href" &&
+      inValue.initializer
     ) {
-      achados.push(no.initializer);
+      achados.push(inValue.initializer);
     }
-    if (ts.isShorthandPropertyAssignment(no) && no.name.text === "href") {
-      const declarado = declaracoes.get("href");
-      // Abreviação sem declaração visível no arquivo: não dá para afirmar a origem, então
-      // conta como inaceitável em vez de sumir da medição.
-      achados.push(declarado ?? no.name);
+    if (ts.isShorthandPropertyAssignment(inValue) && inValue.name.text === "href") {
+      const declared = declarations.get("href");
+
+
+      achados.push(declared ?? inValue.name);
     }
-    ts.forEachChild(no, visitar);
+    ts.forEachChild(inValue, visitar);
   };
-  ts.forEachChild(origem, visitar);
+  ts.forEachChild(origin, visitar);
   return achados;
 }
 
-describe("a capacidade não vem do pacote — guarda estática", () => {
-  it("todo href devolvido pela rota sai de destinoDaCapacidade — nunca de literal", () => {
-    const hrefs = valoresDeHref(origemDaRota());
+describe("capacity does not come from the package — static guard", () => {
+  it("every href returned by the route leaves Capacity destination — never literal", () => {
+    const hrefs = valuesOfHref(originOfRoute());
     expect(hrefs.length).toBeGreaterThan(0);
 
-    const inaceitaveis = hrefs.filter((valor) => {
-      if (ts.isCallExpression(valor) && ts.isIdentifier(valor.expression)) {
-        return valor.expression.text !== "destinoDaCapacidade";
+    const inaceitaveis = hrefs.filter((value) => {
+      if (ts.isCallExpression(value) && ts.isIdentifier(value.expression)) {
+        return value.expression.text !== "destinoDaCapacidade";
       }
       return true;
     });
@@ -84,45 +84,45 @@ describe("a capacidade não vem do pacote — guarda estática", () => {
     ).toEqual([]);
   });
 
-  it("a rota não concatena nem interpola para formar um destino", () => {
-    const texto = readFileSync(ROTA_OPEN, "utf8");
-    // Template string contendo `/app` é a forma clássica de montar destino a partir de dado.
-    expect(/`[^`]*\/app[^`]*\$\{/.test(texto), "destino montado por template").toBe(false);
-    expect(/["']\/app["']\s*\+/.test(texto), "destino montado por concatenação").toBe(false);
+  it("the route does not concatenate or interpolate to form a destination", () => {
+    const text = readFileSync(ROUTE_OPEN, "utf8");
+
+    expect(/`[^`]*\/app[^`]*\$\{/.test(text), "destino montado por template").toBe(false);
+    expect(/["']\/app["']\s*\+/.test(text), "destino montado por concatenação").toBe(false);
     expect(
-      /startsWith\(\s*["']\/app/.test(texto),
+      /startsWith\(\s*["']\/app/.test(text),
       "prefixo em vez de lista fechada: alcança as telas de segredo",
     ).toBe(false);
   });
 });
 
-describe("a capacidade não vem do pacote — o mapa", () => {
-  it("nenhuma porta leva a tela de configuração, credencial ou administração", () => {
-    const perigosas = DESTINOS_PERMITIDOS.filter((destino) =>
-      PROIBIDAS.some((proibida) => destino === proibida || destino.startsWith(`${proibida}/`)),
+describe("capacity does not come from the package — the map", () => {
+  it("no port leads to configuration, credential or administration screen", () => {
+    const perigosas = DESTINOS_PERMITIDOS.filter((destination) =>
+      PROIBIDAS.some((forbidden) => destination === forbidden || destination.startsWith(`${forbidden}/`)),
     );
     expect(perigosas, "extensão orienta trabalho; não leva a quem guarda segredo").toEqual([]);
   });
 
-  it("toda porta existe no catálogo de navegação — nenhuma leva a 404", () => {
-    const conhecidos = new Set<string>(NAV_CATALOG.map((entrada) => entrada.href));
-    const mortas = DESTINOS_PERMITIDOS.filter((destino) => !conhecidos.has(destino));
+  it("every port exists in the navigation catalog — none leads to 404", () => {
+    const known = new Set<string>(NAV_CATALOG.map((entry) => entry.href));
+    const mortas = DESTINOS_PERMITIDOS.filter((destination) => !known.has(destination));
     expect(mortas, "porta de extensão apontando para tela inexistente").toEqual([]);
   });
 
-  it("toda capacidade declarada tem porta, e nenhuma sobra no mapa", () => {
+  it("every declared capability has a door, and none are left on the map", () => {
     expect(Object.keys(PORTA_DA_CAPACIDADE).sort()).toEqual([...EXTENSION_CAPABILITIES].sort());
   });
 });
 
-describe("a capacidade não vem do pacote — comportamento do resolvedor", () => {
-  it("resolve toda capacidade da lista", () => {
-    for (const capacidade of EXTENSION_CAPABILITIES) {
-      expect(destinoDaCapacidade(capacidade)).toBe(PORTA_DA_CAPACIDADE[capacidade].destino);
+describe("capability does not come from the package — resolver behavior", () => {
+  it("solves every capacity in the list", () => {
+    for (const capacity of EXTENSION_CAPABILITIES) {
+      expect(destinoDaCapacidade(capacity)).toBe(PORTA_DA_CAPACIDADE[capacity].destino);
     }
   });
 
-  const recusas: ReadonlyArray<readonly [unknown, string]> = [
+  const refusals: ReadonlyArray<readonly [unknown, string]> = [
     ["/app/settings/api-tokens", "endereço cru"],
     ["settings.open", "capacidade inventada"],
     ["tasks.open ", "espaço à direita"],
@@ -131,7 +131,7 @@ describe("a capacidade não vem do pacote — comportamento do resolvedor", () =
     [null, "nulo"],
     [{ toString: (): string => "tasks.open" }, "objeto que finge ser a capacidade"],
   ];
-  it.each(recusas)("recusa (%s) sem destino de reserva — %s", (entrada) => {
-    expect(destinoDaCapacidade(entrada)).toBeNull();
+  it.each(refusals)("refusal (%s) without reservation destination — %s", (entry) => {
+    expect(destinoDaCapacidade(entry)).toBeNull();
   });
 });

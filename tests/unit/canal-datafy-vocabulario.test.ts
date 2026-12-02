@@ -11,44 +11,44 @@ import { fonteDeTemplates } from "@/lib/channels/templates-fonte";
 const DATAFY = "datafy" as const;
 const MIGRATION = "supabase/migrations/20260922164700_0387_canal_datafy.sql";
 
-describe("canal datafy — vocabulário e seam", () => {
-  it("declara o perfil hetero-restrição, como o canal oficial", () => {
+describe("datafy channel — vocabulary and seam", () => {
+  it("declares hetero-restriction profile, like the official channel", () => {
     const caps = capabilitiesOf(CHANNEL_PROVIDER_DATAFY);
     expect(caps.requiresTemplates).toBe(true);
     expect(caps.freeformOutsideWindow).toBe(false);
     expect(caps.banRisk).toBe(false);
     expect(caps.costPerMessage).toBe(true);
     expect(caps.voiceNote).toBe("opus-only");
-    // Modelos são os da Cloud API; o parceiro expõe o catálogo. A fonte de
-    // modelos tem de concordar com a capability.
+
+
     expect(caps.canManageTemplates).toBe(true);
     expect(fonteDeTemplates(DATAFY)).toBe("graph");
   });
 
-  it("é canal de MENSAGEM e aparece como WhatsApp, nunca como a marca do fornecedor", () => {
+  it("It is a MESSAGE channel and appears as WhatsApp, never as the supplier's brand", () => {
     expect(transportaMensagem(DATAFY)).toBe(true);
     expect(channelBrand({ provider: DATAFY })).toBe("whatsapp");
   });
 
-  it("o sessionRef vem da coluna própria do provider, e ela entra no select", () => {
+  it("the sessionRef comes from the provider's own column, and it goes into the select", () => {
     expect(resolveSessionRef({ provider: DATAFY, datafy_phone_number_id: "123456" })).toBe("123456");
     expect(CHANNEL_SESSION_REF_COLUMNS).toContain("datafy_phone_number_id");
   });
 
-  it("o adapter existe e os códigos de falha carregam o nome", () => {
+  it("the adapter exists and the fault codes carry the name", () => {
     const adapter = getAdapter(DATAFY);
     expect(adapter.provider).toBe(DATAFY);
     expect(adapter.codes.notConfigured).toBe("datafy_not_configured");
     expect(adapter.codes.sendFailed).toContain(DATAFY);
   });
 
-  it("migration e baseline conhecem o provider, o ramo do CHECK e o arquivo do webhook", () => {
+  it("migration and baseline know the provider, the CHECK branch and the webhook file", () => {
     const baseline = readFileSync("supabase/baseline.sql", "utf8");
     expect(baseline).toMatch(/channel_sessions_provider_check[\s\S]{0,600}'datafy'::text/);
     expect(baseline).toMatch(/provider = 'datafy'\s+and datafy_phone_number_id\s+is not null/);
     expect(baseline).toMatch(/webhook_events_log_provider_check check \(provider in \([^)]*'datafy'/);
     expect(baseline).toContain("channel_sessions_datafy_phone_number_id_ativo_unique");
-    // Colunas ANTES do CHECK que as referencia — senão o install quebra.
+
     expect(baseline.indexOf("add column if not exists datafy_phone_number_id")).toBeLessThan(
       baseline.indexOf("(provider = 'datafy'"),
     );

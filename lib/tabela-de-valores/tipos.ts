@@ -1,9 +1,4 @@
-/** A TABELA DE VALORES DE NEGOCIAÇÃO — o vocabulário compartilhado. */
 
-/**
- * Por que uma linha NÃO entrou. A lista é FECHADA: motivo novo entra aqui,
- * ganha texto em `TEXTO_DO_MOTIVO` e entra na tela.
- */
 export const MOTIVOS_DE_RECUSA = [
   "sem_codigo",
   "sem_descricao",
@@ -32,7 +27,6 @@ export const TEXTO_DO_MOTIVO: Record<MotivoDeRecusa, string> = {
   ja_existe_na_tabela: "This procedure is already in the table.",
 };
 
-/** Um procedimento como ele fica na tabela. Dinheiro em centavos; nulo = moeda não cotada. */
 export interface ItemDaTabela {
   codigo: string;
   descricao: string;
@@ -44,40 +38,30 @@ export interface ItemDaTabela {
   observacao: string | null;
 }
 
-/** Uma linha que ENTRA, com o número que a pessoa vê na planilha (1 = cabeçalho). */
 export interface LinhaDaTabela {
   linha: number;
   item: ItemDaTabela;
 }
 
-/** Uma linha que NÃO entra, com motivo e o detalhe que a frase-chave não carrega. */
 export interface LinhaRecusada {
   linha: number;
   codigo: MotivoDeRecusa;
-  /** A frase pronta (`TEXTO_DO_MOTIVO`) — chave do dicionário. */
   motivo: string;
-  /** O que o código do procedimento era, quando a planilha tinha um (ajuda a achar no Excel). */
   codigo_do_procedimento?: string;
-  /** Detalhe fora da frase (ex.: "US", "linha 12") — frase com número não cabe no dicionário. */
   detalhe?: string;
 }
 
-/** O que a leitura da planilha devolve: o que entrou, o que não entrou e por quê. */
 export interface LeituraDaTabelaDeValores {
   itens: LinhaDaTabela[];
   fora: LinhaRecusada[];
   colunasIgnoradas: string[];
 }
 
-/** A prévia: a mesma leitura já classificada contra o que a tabela tem hoje. */
 export interface PreviaDaTabela {
   entram: LinhaDaTabela[];
   fora: LinhaRecusada[];
-  /** Quantas linhas ficaram em cada motivo — zero incluído, para a tela não esconder a coluna. */
   resumo: Record<MotivoDeRecusa, number>;
-  /** Linhas de dados lidas: `entram.length + fora.length`. */
   total_linhas: number;
-  /** SHA-256 do arquivo: é a chave estável que impede a mesma planilha de entrar duas vezes. */
   chave_do_arquivo: string;
 }
 
@@ -88,11 +72,10 @@ export function resumoVazio(): Record<MotivoDeRecusa, number> {
   );
 }
 
-export function motivosDe(linhas: readonly LinhaRecusada[]): Record<MotivoDeRecusa, number> {
-  const resumo = resumoVazio();
-  for (const l of linhas) resumo[l.codigo] += 1;
-  return resumo;
+export function motivosDe(rows: readonly LinhaRecusada[]): Record<MotivoDeRecusa, number> {
+  const summary = resumoVazio();
+  for (const l of rows) summary[l.codigo] += 1;
+  return summary;
 }
 
-/** Teto de linhas por planilha — o mesmo teto do leitor de arquivo (`IMPORT_MAX_DATA_ROWS`). */
 export const TABELA_MAX_LINHAS = 2_000;

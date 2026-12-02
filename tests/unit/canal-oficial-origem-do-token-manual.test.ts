@@ -5,68 +5,68 @@ import { POST } from "@/app/api/v1/channels/official/route";
 
 const ORG = "org-1";
 const USER = "user-1";
-const NUMERO = "111222333444555";
+const NUMBER = "111222333444555";
 const WABA = "999888777666555";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface Chamada {
+interface Call {
   tabela: string;
   op: "select" | "update" | "insert";
-  patch: Linha | null;
+  patch: Row | null;
   colunas: string;
   filtros: Array<[string, unknown]>;
 }
 
-/** Dublê do client de service role: registra o que foi escrito, na ordem. */
-function banco(opts: { recusaColunaDaOrigem?: boolean } = {}) {
-  const chamadas: Chamada[] = [];
 
-  function no(
-    tabela: string,
-    op: Chamada["op"],
-    patch: Linha | null,
-    resultado: () => Promise<{ data: unknown; error: unknown }>,
+function database(opts: { recusaColunaDaOrigem?: boolean } = {}) {
+  const calls: Call[] = [];
+
+  function inValue(
+    table: string,
+    op: Call["op"],
+    patch: Row | null,
+    result: () => Promise<{ data: unknown; error: unknown }>,
   ) {
-    const chamada: Chamada = { tabela, op, patch, colunas: "", filtros: [] };
-    chamadas.push(chamada);
+    const call: Call = { tabela: table, op, patch, colunas: "", filtros: [] };
+    calls.push(call);
     const api = {
-      select(colunas?: string) {
-        chamada.colunas = colunas ?? "";
+      select(columns?: string) {
+        call.colunas = columns ?? "";
         return api;
       },
-      eq(coluna: string, valor: unknown) {
-        chamada.filtros.push([coluna, valor]);
+      eq(column: string, value: unknown) {
+        call.filtros.push([column, value]);
         return api;
       },
-      is(coluna: string, valor: unknown) {
-        chamada.filtros.push([coluna, valor]);
+      is(column: string, value: unknown) {
+        call.filtros.push([column, value]);
         return api;
       },
       maybeSingle() {
-        return resultado();
+        return result();
       },
-      then<T>(ok: (v: unknown) => T, falha?: (e: unknown) => T) {
-        return resultado().then(ok, falha);
+      then<T>(ok: (v: unknown) => T, failure?: (e: unknown) => T) {
+        return result().then(ok, failure);
       },
     };
     return api;
   }
 
   const client = {
-    from(tabela: string) {
+    from(table: string) {
       return {
-        select: (colunas?: string) =>
-          no(tabela, "select", null, async () => ({ data: null, error: null })).select(colunas),
-        insert: (patch: Linha) =>
-          no(tabela, "insert", patch, async () => ({
+        select: (columns?: string) =>
+          inValue(table, "select", null, async () => ({ data: null, error: null })).select(columns),
+        insert: (patch: Row) =>
+          inValue(table, "insert", patch, async () => ({
             data: { id: "sessao-nova", webhook_path_token: "tok-do-caminho" },
             error: null,
           })),
-        update: (patch: Linha) => {
-          const ehOrigem = Object.keys(patch).includes("meta_connection_origin");
-          return no(tabela, "update", patch, async () =>
-            ehOrigem && opts.recusaColunaDaOrigem
+        update: (patch: Row) => {
+          const isOrigin = Object.keys(patch).includes("meta_connection_origin");
+          return inValue(table, "update", patch, async () =>
+            isOrigin && opts.recusaColunaDaOrigem
               ? { data: null, error: { code: "42703", message: "column does not exist" } }
               : { data: null, error: null },
           );
@@ -75,10 +75,10 @@ function banco(opts: { recusaColunaDaOrigem?: boolean } = {}) {
     },
   };
 
-  return { client, chamadas };
+  return { client, chamadas: calls };
 }
 
-let fake = banco();
+let fake = database();
 
 vi.mock("@/lib/auth/require-role", () => ({
   requireRole: vi.fn(async () => ({
@@ -114,52 +114,52 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 
-function pedido(corpo: Linha): NextRequest {
+function order(body: Row): NextRequest {
   return new NextRequest("https://crm.exemplo.com/api/v1/channels/official", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "https://crm.exemplo.com" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
 beforeEach(() => {
-  fake = banco();
+  fake = database();
   vi.clearAllMocks();
 });
 
-describe("conectar pela aba oficial grava a origem do TOKEN MANUAL", () => {
-  it("grava token_manual mesmo quando o corpo pede embedded_signup", async () => {
+describe("Connecting via the official tab records the origin of the TOKEN MANUAL", () => {
+  it("writes token_manual even when body asks for embedded_signup", async () => {
     const res = await POST(
-      pedido({
-        phone_number_id: NUMERO,
+      order({
+        phone_number_id: NUMBER,
         waba_id: WABA,
         token: "EAAG-token-de-usuario-de-sistema",
         origem: "embedded_signup",
       }),
     );
-    const corpo = (await res.json()) as { data: { origem: { valor: string }; origemGravada: boolean } };
+    const body = (await res.json()) as { data: { origem: { valor: string }; origemGravada: boolean } };
 
     expect(res.status).toBe(200);
-    expect(corpo.data.origem.valor).toBe("token_manual");
-    expect(corpo.data.origemGravada).toBe(true);
+    expect(body.data.origem.valor).toBe("token_manual");
+    expect(body.data.origemGravada).toBe(true);
 
-    const escrito = fake.chamadas.find(
+    const written = fake.chamadas.find(
       (c) => c.op === "update" && c.patch && "meta_connection_origin" in c.patch,
     );
-    expect(escrito?.patch).toEqual({ meta_connection_origin: "token_manual" });
-    expect(escrito?.filtros).toEqual([
+    expect(written?.patch).toEqual({ meta_connection_origin: "token_manual" });
+    expect(written?.filtros).toEqual([
       ["organization_id", ORG],
       ["id", "sessao-nova"],
     ]);
   });
 
-  it("banco sem a coluna não desfaz a conexão: responde conectado e diz que não gravou", async () => {
-    fake = banco({ recusaColunaDaOrigem: true });
-    const res = await POST(pedido({ phone_number_id: NUMERO, waba_id: WABA, token: "EAAG-token-de-usuario-de-sistema" }));
-    const corpo = (await res.json()) as { data: { connected: boolean; origemGravada: boolean } };
+  it("bank without the speaker does not undo the connection: it responds connected and says it did not record", async () => {
+    fake = database({ recusaColunaDaOrigem: true });
+    const res = await POST(order({ phone_number_id: NUMBER, waba_id: WABA, token: "EAAG-token-de-usuario-de-sistema" }));
+    const body = (await res.json()) as { data: { connected: boolean; origemGravada: boolean } };
 
     expect(res.status).toBe(200);
-    expect(corpo.data.connected).toBe(true);
-    expect(corpo.data.origemGravada).toBe(false);
+    expect(body.data.connected).toBe(true);
+    expect(body.data.origemGravada).toBe(false);
   });
 });

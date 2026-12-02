@@ -17,7 +17,7 @@ vi.mock("../../lib/agent-engine/edge/llm/run-model-call", async (importOriginal)
   return { ...real, runModelCall: vi.fn() };
 });
 
-const chamada = vi.mocked(runModelCall);
+const call = vi.mocked(runModelCall);
 
 function logSpy(): { log: Logger; warns: Array<{ msg: string; fields?: LogFields }> } {
   const warns: Array<{ msg: string; fields?: LogFields }> = [];
@@ -34,58 +34,58 @@ function logSpy(): { log: Logger; warns: Array<{ msg: string; fields?: LogFields
 const db = {} as never;
 const cfg = {} as never;
 const ids = { tenantId: "org-1", leadId: "contact-1", jobId: "job-1" };
-const contexto = { messages: [] } as unknown as LeadContext;
+const context = { messages: [] } as unknown as LeadContext;
 
 beforeEach(() => {
-  chamada.mockReset();
+  call.mockReset();
 });
 
-describe("classificador de estágio — advisório de verdade", () => {
-  it("falha do fornecedor degrada para null (sem sugestão) em vez de subir", async () => {
-    chamada.mockRejectedValue(new LlmModelNotEnabledError("modelo-que-sumiu-do-painel"));
+describe("internship classifier — real advisory", () => {
+  it("vendor failure degrades to null (no suggestion) instead of going up", async () => {
+    call.mockRejectedValue(new LlmModelNotEnabledError("modelo-que-sumiu-do-painel"));
     const { log, warns } = logSpy();
 
-    const sugestao = await classifyStage(
+    const suggestion = await classifyStage(
       db,
       cfg,
       ids,
-      { context: contexto, currentStage: "new" },
+      { context: context, currentStage: "new" },
       { log },
     );
 
-    expect(sugestao).toBeNull();
+    expect(suggestion).toBeNull();
     expect(warns.map((w) => w.msg)).toContain(
       "stage-classifier falhou — turno segue sem sugestão de estágio",
     );
   });
 
-  it("estouro de orçamento SOBE — a escolta do turno é quem faz a passagem", async () => {
-    chamada.mockRejectedValue(new LlmBudgetExceededError());
+  it("budget overrun SOBE — the shift escort is the one who does the handover", async () => {
+    call.mockRejectedValue(new LlmBudgetExceededError());
     const { log } = logSpy();
 
     await expect(
-      classifyStage(db, cfg, ids, { context: contexto, currentStage: "new" }, { log }),
+      classifyStage(db, cfg, ids, { context: context, currentStage: "new" }, { log }),
     ).rejects.toBeInstanceOf(LlmBudgetExceededError);
   });
 });
 
-describe("classificador anti-jailbreak — advisório de verdade", () => {
-  it("falha do fornecedor degrada para o veredito limpo em vez de subir", async () => {
-    chamada.mockRejectedValue(new Error("upstream 503"));
+describe("anti-jailbreak classifier — real advisory", () => {
+  it("Supplier failure degrades to clean verdict instead of rising", async () => {
+    call.mockRejectedValue(new Error("upstream 503"));
     const { log, warns } = logSpy();
 
-    const veredito = await classifyJailbreak(db, cfg, ids, { message: "quanto custa?" }, { log });
+    const verdict = await classifyJailbreak(db, cfg, ids, { message: "quanto custa?" }, { log });
 
-    // `falhou`: o `none` é o degrade, não um veredito — quem soma outro sinal
-    // ao dele (o Jev) precisa da diferença.
-    expect(veredito).toEqual({ flag: false, level: "none", reason: null, falhou: true });
+
+
+    expect(verdict).toEqual({ flag: false, level: "none", reason: null, falhou: true });
     expect(warns.map((w) => w.msg)).toContain(
       "jailbreak: classificador falhou — turno segue sem sinal",
     );
   });
 
-  it("estouro de orçamento SOBE — a escolta do turno é quem faz a passagem", async () => {
-    chamada.mockRejectedValue(new LlmBudgetExceededError());
+  it("budget overrun SOBE — the shift escort is the one who does the handover", async () => {
+    call.mockRejectedValue(new LlmBudgetExceededError());
     const { log } = logSpy();
 
     await expect(
@@ -94,14 +94,14 @@ describe("classificador anti-jailbreak — advisório de verdade", () => {
   });
 });
 
-describe("o warn do degrade não carrega PII", () => {
-  it("a mensagem do lead nunca entra nos campos do log do jailbreak", async () => {
-    chamada.mockRejectedValue(new Error("upstream 503"));
+describe("degrade warn does not load PII", () => {
+  it("the lead message never enters the jailbreak log fields", async () => {
+    call.mockRejectedValue(new Error("upstream 503"));
     const { log, warns } = logSpy();
-    const segredoDoLead = "meu cpf é 123.456.789-00 e moro na rua tal";
+    const secretLead = "meu cpf é 123.456.789-00 e moro na rua tal";
 
-    await classifyJailbreak(db, cfg, ids, { message: segredoDoLead }, { log });
+    await classifyJailbreak(db, cfg, ids, { message: secretLead }, { log });
 
-    expect(JSON.stringify(warns)).not.toContain(segredoDoLead);
+    expect(JSON.stringify(warns)).not.toContain(secretLead);
   });
 });

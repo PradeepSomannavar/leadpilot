@@ -22,8 +22,8 @@ async function main(): Promise<void> {
   if (!lead) throw new Error("sem lead aberto para o corte");
   console.info(`[alvo] lead ${lead.id.slice(0, 8)} — "${lead.title.slice(0, 40)}"`);
 
-  let recebidos = 0;
-  const canal = admin
+  let received = 0;
+  const channel = admin
     .channel(`corte-timeline-${lead.id}`)
     .on(
       "postgres_changes",
@@ -34,14 +34,14 @@ async function main(): Promise<void> {
         filter: `lead_id=eq.${lead.id}`,
       },
       () => {
-        recebidos++;
+        received++;
       },
     );
 
-  const estado = await new Promise<string>((resolve) => {
-    canal.subscribe((s) => resolve(s));
+  const state = await new Promise<string>((resolve) => {
+    channel.subscribe((s) => resolve(s));
   });
-  console.info(`[canal] estado da assinatura (ignorando RLS): ${estado}`);
+  console.info(`[canal] estado da assinatura (ignorando RLS): ${state}`);
   await new Promise((r) => setTimeout(r, 2000));
 
   const { error } = await admin.from("crm_lead_activities").insert({
@@ -63,9 +63,9 @@ async function main(): Promise<void> {
     .delete()
     .eq("lead_id", lead.id)
     .eq("reason", "corte do espaço de hipóteses do D21");
-  await admin.removeChannel(canal);
+  await admin.removeChannel(channel);
 
-  console.info(`\n=== quadros recebidos por assinante que IGNORA RLS: ${recebidos} ===`);
+  console.info(`\n=== quadros recebidos por assinante que IGNORA RLS: ${received} ===`);
   const anon = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
@@ -76,9 +76,9 @@ async function main(): Promise<void> {
   if (login.error || !login.data.session) {
     console.info(`[usuário] não consegui autenticar fora do navegador: ${login.error?.message}`);
   } else {
-    let recebidosUsuario = 0;
+    let receivedUser = 0;
     anon.realtime.setAuth(login.data.session.access_token);
-    const canalUsuario = anon
+    const channelUser = anon
       .channel(`corte-usuario-${lead.id}`)
       .on(
         "postgres_changes",
@@ -89,13 +89,13 @@ async function main(): Promise<void> {
           filter: `lead_id=eq.${lead.id}`,
         },
         () => {
-          recebidosUsuario++;
+          receivedUser++;
         },
       );
-    const estadoUsuario = await new Promise<string>((resolve) => {
-      canalUsuario.subscribe((st) => resolve(st));
+    const stateUser = await new Promise<string>((resolve) => {
+      channelUser.subscribe((st) => resolve(st));
     });
-    console.info(`[usuário] estado da assinatura autenticada: ${estadoUsuario}`);
+    console.info(`[usuário] estado da assinatura autenticada: ${stateUser}`);
     await new Promise((r) => setTimeout(r, 2000));
     await admin.from("crm_lead_activities").insert({
       organization_id: CREDS.org_id,
@@ -113,10 +113,10 @@ async function main(): Promise<void> {
       .delete()
       .eq("lead_id", lead.id)
       .like("reason", "corte do espaço de hipóteses do D21%");
-    await anon.removeChannel(canalUsuario);
-    console.info(`\n=== quadros recebidos pelo assinante AUTENTICADO (fora do navegador): ${recebidosUsuario} ===`);
+    await anon.removeChannel(channelUser);
+    console.info(`\n=== quadros recebidos pelo assinante AUTENTICADO (fora do navegador): ${receivedUser} ===`);
     console.info(
-      recebidosUsuario > 0
+      receivedUser > 0
         ? "==> o usuário RECEBE fora do navegador. Então a autorização está ok e o defeito está\n" +
           "    no caminho do NAVEGADOR (hook, momento do setAuth, ciclo de vida do canal)."
         : "==> o usuário NÃO recebe nem fora do navegador. O defeito é de AUTORIZAÇÃO e a tela\n" +
@@ -125,7 +125,7 @@ async function main(): Promise<void> {
   }
 
   console.info(
-    recebidos > 0
+    received > 0
       ? "==> publicação e filtro FUNCIONAM. O problema é do ASSINANTE do navegador\n" +
         "    (autenticação/RLS) — dois suspeitos viram um."
       : "==> nem o assinante privilegiado recebe. O problema é a MONTANTE de qualquer\n" +

@@ -16,13 +16,13 @@ const pool = new pg.Pool({
 });
 const db = pgComoSupabase(pool);
 
-const ORG_A = "e194b000-0000-4000-8000-00000000000a";
+const ORG = "e194b000-0000-4000-8000-00000000000a";
 const ORG_B = "e194b000-0000-4000-8000-00000000000b";
-let leadDaVitima = "";
+let leadOfVitima = "";
 
-function ctxDeA(): McpContext {
+function ctxOf(): McpContext {
   return {
-    organizationId: ORG_A,
+    organizationId: ORG,
     role: "admin",
     actor: { type: "ai_agent", id: "run-de-a", role: "agent" },
     apiTokenId: "tok-de-a",
@@ -31,7 +31,7 @@ function ctxDeA(): McpContext {
   } as McpContext;
 }
 
-async function semear(id: string, slug: string): Promise<{ pipeline: string; stage: string }> {
+async function seed(id: string, slug: string): Promise<{ pipeline: string; stage: string }> {
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name)
      values ($1, $2, 'Tool LTDA', 'Tool') on conflict (id) do nothing`,
@@ -51,33 +51,33 @@ async function semear(id: string, slug: string): Promise<{ pipeline: string; sta
 }
 
 beforeAll(async () => {
-  await semear(ORG_A, "tool-a");
-  const b = await semear(ORG_B, "tool-b");
+  await seed(ORG, "tool-a");
+  const b = await seed(ORG_B, "tool-b");
   const { rows } = await pool.query<{ id: string }>(
     `insert into crm_leads (organization_id, pipeline_id, stage_id, title)
      values ($1, $2, $3, 'Negócio SECRETO da vítima') returning id`,
     [ORG_B, b.pipeline, b.stage],
   );
-  leadDaVitima = rows[0]!.id;
+  leadOfVitima = rows[0]!.id;
 });
 
 afterAll(async () => {
-  await pool.query("delete from organizations where id = any($1)", [[ORG_A, ORG_B]]);
+  await pool.query("delete from organizations where id = any($1)", [[ORG, ORG_B]]);
   await pool.end();
 });
 
-describe("a FERRAMENTA que o agente invoca", () => {
-  it("o cenário está montado — o lead alvo é da outra organização", async () => {
+describe("the TOOL that the agent invokes", () => {
+  it("the stage is set — the target lead is from the other organization", async () => {
     const { rows } = await pool.query<{ organization_id: string }>(
       "select organization_id from crm_leads where id = $1",
-      [leadDaVitima],
+      [leadOfVitima],
     );
     expect(rows[0]!.organization_id).toBe(ORG_B);
   });
 
-  it("`crm_get_lead` NÃO devolve o negócio da outra organização", async () => {
+  it("`crm_get_lead` DOES NOT return the other organization's business", async () => {
     const r = await crmGetLead
-      .handler({ lead_id: leadDaVitima } as never, ctxDeA())
+      .handler({ lead_id: leadOfVitima } as never, ctxOf())
       .catch(() => null);
     if (r) {
       const lead = (r as { lead?: { organization_id?: string } }).lead;
@@ -85,16 +85,16 @@ describe("a FERRAMENTA que o agente invoca", () => {
     }
   });
 
-  it("`crm_update_lead` NÃO reescreve o negócio da outra organização", async () => {
+  it("`crm_update_lead` DOES NOT rewrite the other organization’s business", async () => {
     await crmUpdateLead
       .handler(
-        { lead_id: leadDaVitima, title: "INVADIDO pela ferramenta" } as never,
-        ctxDeA(),
+        { lead_id: leadOfVitima, title: "INVADIDO pela ferramenta" } as never,
+        ctxOf(),
       )
       .catch(() => null);
     const { rows } = await pool.query<{ title: string }>(
       "select title from crm_leads where id = $1",
-      [leadDaVitima],
+      [leadOfVitima],
     );
     expect(rows[0]!.title, "a ferramenta reescreveu o negócio de B").toBe(
       "Negócio SECRETO da vítima",

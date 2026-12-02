@@ -51,40 +51,39 @@ import {
 import { emitirEstadoDaVolta, verificarEstadoDaVolta } from "./estado-da-volta";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const PERFIL = "a".repeat(24);
-const CONTA = "b".repeat(24);
-const SEGREDO = "segredo-interno-de-teste-123";
-const AGORA = new Date("2026-10-20T20:00:00Z");
+const PROFILE = "a".repeat(24);
+const ACCOUNT = "b".repeat(24);
+const SECRET = "segredo-interno-de-teste-123";
+const NOW = new Date("2026-10-20T20:00:00Z");
 const ctx: ContextoDaConexao = {
   organizationId: ORG,
   organizationNome: "Loja da Ana",
   userId: "22222222-2222-4222-8222-222222222222",
   idioma: "en",
-  segredo: SEGREDO,
-  agora: AGORA,
+  segredo: SECRET,
+  agora: NOW,
   publicBase: "https://crm.exemplo.com",
 };
-const opcoes = { coexistencia: true, marca: "Marca Exemplo", cor: "#206ce8" };
+const options = { coexistencia: true, marca: "Marca Exemplo", cor: "#206ce8" };
 
-/** Só a contagem de sessões da vaga do plano passa pelo banco aqui. */
-let emUso = 0;
-let consultasDeVaga = 0;
+let inUsage = 0;
+let queriesOfSlot = 0;
 const admin = {
   from: () => {
-    consultasDeVaga++;
+    queriesOfSlot++;
     const q = {
       select: () => q,
       eq: () => q,
       is: () => q,
-      neq: () => Promise.resolve({ count: emUso, error: null }),
+      neq: () => Promise.resolve({ count: inUsage, error: null }),
     };
     return q;
   },
 } as never;
 
-const sessaoDaInstalacao = {
+const sessionOfInstallation = {
   id: "sessao-1",
-  accountId: CONTA,
+  accountId: ACCOUNT,
   phoneNumber: "+5511987650000",
   displayName: "Store",
   status: "WORKING",
@@ -92,24 +91,24 @@ const sessaoDaInstalacao = {
   hasApiKey: false,
   archivedAt: null,
   pelaInstalacao: true,
-  profileId: PERFIL,
+  profileId: PROFILE,
   webhookId: "w-1",
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  emUso = 0;
-  consultasDeVaga = 0;
+  inUsage = 0;
+  queriesOfSlot = 0;
   h.chave.mockResolvedValue("chave-da-instalacao");
   h.find.mockResolvedValue(null);
   h.save.mockResolvedValue({ error: null, id: "sessao-nova" });
   h.segredoAtual.mockResolvedValue(null);
   h.registrar.mockResolvedValue("w-novo");
-  h.garantirPerfil.mockResolvedValue(PERFIL);
+  h.garantirPerfil.mockResolvedValue(PROFILE);
   h.whatsappDoPerfil.mockResolvedValue(null);
   h.urlDaPagina.mockResolvedValue("https://provedor.test/cadastro");
   h.contaNoPerfil.mockResolvedValue({
-    accountId: CONTA,
+    accountId: ACCOUNT,
     telefone: "+5511987650000",
     nome: "Loja da Ana",
   });
@@ -117,89 +116,87 @@ beforeEach(() => {
   h.marca.mockResolvedValue({ nome: "Marca Exemplo", origens: { nome: "banco", cor: "banco" } });
 });
 
-async function recusa(p: Promise<unknown>): Promise<ErroDaConexaoUmClique> {
-  const erro = await p.then(
+async function rejection(p: Promise<unknown>): Promise<ErroDaConexaoUmClique> {
+  const errorLocal = await p.then(
     () => null,
     (e: unknown) => e,
   );
-  expect(erro).toBeInstanceOf(ErroDaConexaoUmClique);
-  return erro as ErroDaConexaoUmClique;
+  expect(errorLocal).toBeInstanceOf(ErroDaConexaoUmClique);
+  return errorLocal as ErroDaConexaoUmClique;
 }
 
-describe("iniciar", () => {
-  it("sem chave da instalação não há um clique", async () => {
+describe("Start", () => {
+  it("Without the installation key, one-click connection is unavailable", async () => {
     h.chave.mockResolvedValue(null);
-    expect((await recusa(iniciarConexaoUmClique(admin, ctx, opcoes))).status).toBe(404);
+    expect((await rejection(iniciarConexaoUmClique(admin, ctx, options))).status).toBe(404);
     expect(h.garantirPerfil).not.toHaveBeenCalled();
   });
 
-  it("conexão por chave própria ativa não é sobrescrita", async () => {
-    h.find.mockResolvedValue({ ...sessaoDaInstalacao, pelaInstalacao: false, hasApiKey: true });
-    expect((await recusa(iniciarConexaoUmClique(admin, ctx, opcoes))).code).toBe("state_conflict");
+  it("An active own-key connection is not overwritten", async () => {
+    h.find.mockResolvedValue({ ...sessionOfInstallation, pelaInstalacao: false, hasApiKey: true });
+    expect((await rejection(iniciarConexaoUmClique(admin, ctx, options))).code).toBe("state_conflict");
     expect(h.garantirPerfil).not.toHaveBeenCalled();
   });
 
-  it("plano sem vaga recusa ANTES de qualquer chamada ao provedor", async () => {
+  it("A plan without capacity rejects BEFORE any provider call", async () => {
     h.limite.mockResolvedValue(1);
-    emUso = 1;
-    const erro = await recusa(iniciarConexaoUmClique(admin, ctx, opcoes));
-    expect(erro.code).toBe("plan_limit_reached");
-    expect(erro.message).toMatch(/1 connected number/);
+    inUsage = 1;
+    const errorLocal2 = await rejection(iniciarConexaoUmClique(admin, ctx, options));
+    expect(errorLocal2.code).toBe("plan_limit_reached");
+    expect(errorLocal2.message).toMatch(/1 connected number/);
     expect(h.garantirPerfil).not.toHaveBeenCalled();
     expect(h.urlDaPagina).not.toHaveBeenCalled();
   });
 
-  it("reconectar não consome vaga e reaproveita o perfil gravado", async () => {
+  it("Reconnection consumes no slot and reuses the saved profile", async () => {
     h.limite.mockResolvedValue(1);
-    emUso = 1;
-    h.find.mockResolvedValue(sessaoDaInstalacao);
-    await iniciarConexaoUmClique(admin, ctx, opcoes);
-    expect(consultasDeVaga).toBe(0);
+    inUsage = 1;
+    h.find.mockResolvedValue(sessionOfInstallation);
+    await iniciarConexaoUmClique(admin, ctx, options);
+    expect(queriesOfSlot).toBe(0);
     expect(h.garantirPerfil).toHaveBeenCalledWith("chave-da-instalacao", {
       id: ORG,
       nome: "Loja da Ana",
       marca: "Marca Exemplo",
-      perfilGravado: PERFIL,
+      perfilGravado: PROFILE,
     });
-    // A marca da INSTALAÇÃO, nunca a da organização: é ela que separa este
-    // sistema de outros que usam a mesma conta do provedor.
     expect(h.marca).toHaveBeenCalledWith(null);
   });
 
-  it("sem marca própria (a do produto), o perfil fica sem prefixo", async () => {
+  it("Without white-label branding, the profile has no prefix", async () => {
     h.marca.mockResolvedValue({ nome: "Produto", origens: { nome: "padrao", cor: "padrao" } });
-    await iniciarConexaoUmClique(admin, ctx, opcoes);
+    await iniciarConexaoUmClique(admin, ctx, options);
     expect(h.garantirPerfil.mock.calls[0]?.[1]).toMatchObject({ marca: null });
   });
 
-  it("perfil sem número: devolve a página, com a volta assinada para ESTA organização e ESTE perfil", async () => {
-    const inicio = await iniciarConexaoUmClique(admin, ctx, opcoes);
-    expect(inicio).toEqual({ tipo: "pagina", url: "https://provedor.test/cadastro" });
-    const pedido = h.urlDaPagina.mock.calls[0]?.[1] as {
+  it("A profile without a number returns the page with a signed return for THIS organization and profile", async () => {
+    const start = await iniciarConexaoUmClique(admin, ctx, options);
+    expect(start).toEqual({ tipo: "pagina", url: "https://provedor.test/cadastro" });
+    const request = h.urlDaPagina.mock.calls[0]?.[1] as {
       redirectUrl: string;
       coexistencia: boolean;
       idioma: string;
     };
-    expect(pedido.coexistencia).toBe(true);
-    expect(pedido.idioma).toBe("en");
-    const prefixo = "https://crm.exemplo.com/auth/partner-return/";
-    expect(pedido.redirectUrl.startsWith(prefixo)).toBe(true);
-    const estado = verificarEstadoDaVolta(pedido.redirectUrl.slice(prefixo.length), {
-      segredo: SEGREDO,
-      agora: AGORA,
+    expect(request.coexistencia).toBe(true);
+    expect(request.idioma).toBe("en");
+    const prefix = "https://crm.exemplo.com/auth/partner-return/";
+    expect(request.redirectUrl.startsWith(prefix)).toBe(true);
+    const state = verificarEstadoDaVolta(request.redirectUrl.slice(prefix.length), {
+      segredo: SECRET,
+      agora: NOW,
     });
-    expect(estado).toMatchObject({ organizationId: ORG, profileId: PERFIL });
+    expect(state).toMatchObject({ organizationId: ORG, profileId: PROFILE });
     expect(h.save).not.toHaveBeenCalled();
   });
 
-  it("perfil que já tem o número conclui sem passar pela Meta", async () => {
+  it("A profile already holding the number completes without Meta", async () => {
     h.whatsappDoPerfil.mockResolvedValue({
-      accountId: CONTA,
+      accountId: ACCOUNT,
       telefone: "+5511987650000",
       nome: "Loja da Ana",
     });
-    const inicio = await iniciarConexaoUmClique(admin, ctx, opcoes);
-    expect(inicio).toMatchObject({
+    const startLocal = await iniciarConexaoUmClique(admin, ctx, options);
+    expect(startLocal).toMatchObject({
       tipo: "concluida",
       channelSessionId: "sessao-nova",
       webhookRegistrado: true,
@@ -208,19 +205,19 @@ describe("iniciar", () => {
     expect(h.save.mock.calls[0]?.[1]).toMatchObject({
       organizationId: ORG,
       existingId: null,
-      accountId: CONTA,
-      credencial: { tipo: "instalacao", profileId: PERFIL },
+      accountId: ACCOUNT,
+      credencial: { tipo: "instalacao", profileId: PROFILE },
       phoneNumber: "+5511987650000",
       displayName: "Loja da Ana",
     });
   });
 });
 
-describe("concluir", () => {
-  const estadoValido = () =>
+describe("Complete", () => {
+  const stateValid = () =>
     emitirEstadoDaVolta(
-      { organizationId: ORG, userId: ctx.userId, profileId: PERFIL },
-      { segredo: SEGREDO, agora: AGORA },
+      { organizationId: ORG, userId: ctx.userId, profileId: PROFILE },
+      { segredo: SECRET, agora: NOW },
     );
 
   it.each([
@@ -231,67 +228,67 @@ describe("concluir", () => {
           {
             organizationId: "33333333-3333-4333-8333-333333333333",
             userId: ctx.userId,
-            profileId: PERFIL,
+            profileId: PROFILE,
           },
-          { segredo: SEGREDO, agora: AGORA },
+          { segredo: SECRET, agora: NOW },
         ),
     ],
     [
       "vencido",
       () =>
         emitirEstadoDaVolta(
-          { organizationId: ORG, userId: ctx.userId, profileId: PERFIL },
-          { segredo: SEGREDO, agora: new Date(AGORA.getTime() - 31 * 60 * 1000) },
+          { organizationId: ORG, userId: ctx.userId, profileId: PROFILE },
+          { segredo: SECRET, agora: new Date(NOW.getTime() - 31 * 60 * 1000) },
         ),
     ],
     ["forjado", () => "x".repeat(30) + "." + "0".repeat(64)],
-  ])("estado %s não conclui nada", async (_nome, gerar) => {
-    const erro = await recusa(
-      concluirConexaoUmClique(admin, ctx, { estado: gerar(), accountId: CONTA, profileId: PERFIL }),
+  ])("State %s completes nothing", async (_name, generate) => {
+    const errorLocal3 = await rejection(
+      concluirConexaoUmClique(admin, ctx, { estado: generate(), accountId: ACCOUNT, profileId: PROFILE }),
     );
-    expect(erro.status).toBe(400);
+    expect(errorLocal3.status).toBe(400);
     expect(h.contaNoPerfil).not.toHaveBeenCalled();
     expect(h.save).not.toHaveBeenCalled();
   });
 
-  it("perfil da URL diferente do assinado não conclui", async () => {
-    const erro = await recusa(
+  it("A URL profile differing from the signed profile does not complete", async () => {
+    const errorLocal4 = await rejection(
       concluirConexaoUmClique(admin, ctx, {
-        estado: estadoValido(),
-        accountId: CONTA,
+        estado: stateValid(),
+        accountId: ACCOUNT,
         profileId: "c".repeat(24),
       }),
     );
-    expect(erro.status).toBe(400);
+    expect(errorLocal4.status).toBe(400);
     expect(h.save).not.toHaveBeenCalled();
   });
 
-  it("recusa da Meta vira o motivo, sem gravar", async () => {
-    const erro = await recusa(
-      concluirConexaoUmClique(admin, ctx, { estado: estadoValido(), erro: "payment_required" }),
+  it("Meta rejection becomes the reason without saving", async () => {
+    const errorLocal5 = await rejection(
+      concluirConexaoUmClique(admin, ctx, { estado: stateValid(), erro: "payment_required" }),
     );
-    expect(erro.message).toMatch(/This installation's provider account needs a payment method\./);
+    expect(errorLocal5.message).toMatch(/This installation's provider account needs a payment method\./);
     expect(h.save).not.toHaveBeenCalled();
   });
 
-  it("conta que o provedor não confirma no perfil não é gravada", async () => {
+  it("An account not confirmed by the provider in the profile is not saved", async () => {
     h.contaNoPerfil.mockResolvedValue(null);
-    await recusa(
+    await rejection(
       concluirConexaoUmClique(admin, ctx, {
-        estado: estadoValido(),
-        accountId: CONTA,
-        profileId: PERFIL,
+        estado: stateValid(),
+        accountId: ACCOUNT,
+        profileId: PROFILE,
       }),
     );
-    expect(h.contaNoPerfil).toHaveBeenCalledWith("chave-da-instalacao", PERFIL, CONTA);
+    expect(h.contaNoPerfil).toHaveBeenCalledWith("chave-da-instalacao", PROFILE, ACCOUNT);
     expect(h.save).not.toHaveBeenCalled();
   });
 
-  it("conexão nova: entra no webhook ÚNICO da instalação, sem assinatura própria", async () => {
+  it("A new connection joins the SINGLE installation webhook without its own subscription", async () => {
     const c = await concluirConexaoUmClique(admin, ctx, {
-      estado: estadoValido(),
-      accountId: CONTA,
-      profileId: PERFIL,
+      estado: stateValid(),
+      accountId: ACCOUNT,
+      profileId: PROFILE,
     });
     expect(c).toEqual({
       channelSessionId: "sessao-nova",
@@ -309,14 +306,14 @@ describe("concluir", () => {
     });
   });
 
-  it("reconectar reaproveita token e segredo, e a assinatura que não é a compartilhada sai", async () => {
-    h.find.mockResolvedValue(sessaoDaInstalacao);
+  it("Reconnection reuses token and secret and removes a nonshared subscription", async () => {
+    h.find.mockResolvedValue(sessionOfInstallation);
     h.segredoAtual.mockResolvedValue("segredo-que-ja-assina");
     h.save.mockResolvedValue({ error: null, id: "sessao-1" });
     await concluirConexaoUmClique(admin, ctx, {
-      estado: estadoValido(),
-      accountId: CONTA,
-      profileId: PERFIL,
+      estado: stateValid(),
+      accountId: ACCOUNT,
+      profileId: PROFILE,
     });
     expect(h.save.mock.calls[0]?.[1]).toMatchObject({
       existingId: "sessao-1",
@@ -327,23 +324,23 @@ describe("concluir", () => {
     expect(h.registrar.mock.calls[0]?.[1]).toMatchObject({ sessionId: "sessao-1", legado: "w-1" });
   });
 
-  it("webhook recusado pelo provedor: conectado, mas a resposta diz que não recebe", async () => {
+  it("Provider webhook rejection leaves the connection saved but reports that it cannot receive", async () => {
     h.registrar.mockResolvedValue(null);
     const c = await concluirConexaoUmClique(admin, ctx, {
-      estado: estadoValido(),
-      accountId: CONTA,
-      profileId: PERFIL,
+      estado: stateValid(),
+      accountId: ACCOUNT,
+      profileId: PROFILE,
     });
     expect(c.webhookRegistrado).toBe(false);
   });
 
-  it("o limite do plano que o banco recusa sobe cru, para a rota traduzir", async () => {
+  it("A database-rejected plan limit propagates unchanged for route translation", async () => {
     h.save.mockResolvedValue({ error: "limite_do_plano:canais:1", id: null });
     await expect(
       concluirConexaoUmClique(admin, ctx, {
-        estado: estadoValido(),
-        accountId: CONTA,
-        profileId: PERFIL,
+        estado: stateValid(),
+        accountId: ACCOUNT,
+        profileId: PROFILE,
       }),
     ).rejects.toThrow("limite_do_plano:canais:1");
     expect(h.registrar).not.toHaveBeenCalled();

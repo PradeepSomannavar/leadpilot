@@ -1,53 +1,53 @@
-# Acompanhamento administrativo
+# Administrative monitoring
 
-Em Administração → Organizações → detalhe → Acompanhar organização, a pessoa
-escolhe edição ou somente leitura. O aplicativo abre os dados da organização
-escolhida e mantém a identidade real do administrador. O banner oferece a saída.
-Organizações ainda não configuradas também abrem nesse shell; acompanhamento
-não conclui onboarding e o acesso ao wizard retorna ao aplicativo com o banner.
-O prazo máximo é uma hora; expiração ou revogação bloqueiam a continuação até a
-saída explícita, que restaura a organização anterior e reinicia os dados da tela.
+In Administration → Organizations → detail → Track organization, the person
+choose edit or read only. The application opens the organization's data
+chosen and maintains the real identity of the administrator. The banner offers the way out.
+Organizations not yet configured also open in this shell; follow-up
+does not complete onboarding and access to the wizard returns to the application with the banner.
+The maximum period is one hour; expiration or revocation blocks continuation until
+explicit output, which restores the previous organization and resets the screen data.
 
-O acesso é temporário e vinculado à sessão Supabase que o iniciou. Não cria
-membership, conta de cliente nem elegibilidade de atendente. Outra sessão da
-mesma pessoa conserva seu contexto. Os direitos preexistentes da plataforma em
-outras organizações continuam existindo; esta função não confina todo o JWT.
+Access is temporary and linked to the Supabase session that initiated it. Does not create
+membership, customer account or attendant eligibility. Another session of
+the same person retains their context. The pre-existing rights of the platform in
+other organizations continue to exist; this function does not confine the entire JWT.
 
-Somente leitura prevalece sobre uma membership física admin no alvo. Cercas
-restritivas de DML e guardas de RPC/handlers/actions impedem efeitos no alvo;
-o observador não paralisa workers ou outros atendentes. A interface segue os
-módulos já permitidos a viewer, sem dar acesso de admin às páginas de configuração.
-Abrir inbox não marca mensagem lida nem envia comandos operacionais.
+Read-only takes precedence over a physical admin membership on the target. Fences
+DML restrictors and RPC/handlers/actions guards prevent effects on the target;
+the observer does not paralyze workers or other attendants. The interface follows the
+modules already allowed to the viewer, without giving admin access to the configuration pages.
+Opening inbox does not mark a message as read or send operational commands.
 
-`platform_support_sessions` é a autoridade. O cookie assinado referencia a
-sessão, mas não concede acesso sozinho. `fn_support_context` combina ator,
-claim `session_id`, sessão Auth existente, prazo, organização, plataforma atual
-e MFA. O modo efetivo é o mais restritivo entre o início e o scope atual.
-`auth_session_id` é uma referência histórica deliberadamente sem FK: CASCADE
-apagaria o marcador de revogação; RESTRICT impediria Auth de encerrar sessões.
-O início valida a referência sob lock e cada uso reconfirma sua existência.
-Nenhuma tabela do schema Auth é criada pela migration do produto.
+`platform_support_sessions` is the authority. The signed cookie references
+session, but does not grant access on its own. `fn_support_context` matches actor,
+claim `session_id`, existing Auth session, deadline, organization, current platform
+and MFA. Effective mode is the most restrictive between the start and the current scope.
+`auth_session_id` is a historical reference deliberately without FK: CASCADE
+would erase the repeal marker; RESTRICT would prevent Auth from terminating sessions.
+The start validates the reference under lock and each use reconfirms its existence.
+No Auth schema tables are created by the product migration.
 
-A auditoria prometida é a das operações pela superfície do aplicativo, com
-ator real e `support_session_id` no metadata. Não existe editor SQL novo nem
-promessa de trilha de todo DML bruto. O enrichment confere o ator da request ou ator/sessão do state OAuth validado;
-cron sem usuário autenticado não ganha autoria do observador.
+The promised audit is that of operations across the application surface, with
+real actor and `support_session_id` in the metadata. There is no new SQL editor or
+track promise of all raw DML. Enrichment checks the request actor or actor/session from the validated state OAuth;
+cron without an authenticated user does not gain authorship from the observer.
 
-Callbacks OAuth recebem `state` assinado com ator/sessão, porque o JWT Strict
-não acompanha o retorno cross-site. A escrita reconfirma a cerca de suporte
-antes do efeito. Estados antigos sem sessão seguem o fluxo basal sem suporte
-restrito; diante de ambiguidade readonly no alvo, pedem reiniciar a conexão.
-No state Nuvemshop antigo nem ator existia, então a recusa conservadora alcança
-o alvo inteiro durante suporte restrito. Estados novos de outra sessão são
-independentes. Não se presume aprovação pelo tempo transcorrido.
+Callbacks OAuth get `state` signed with actor/session, because JWT Strict
+does not track cross-site returns. The writing reconfirms the support fence
+before effect. Old non-session states follow unsupported basal flow
+restricted; in case of readonly ambiguity in the target, they ask to restart the connection.
+In the old state Nuvemshop not even an actor existed, so the conservative refusal reaches
+the entire target during restricted support. New states from another session are
+independent. Approval is not presumed based on the time elapsed.
 
 Fontes: migration0220, `lib/impersonate/support.ts`, `lib/auth/server.ts`,
-`tests/invariants/suporte-temporario.test.ts`, `tests/invariants/suporte-auditoria.test.ts` e
-`tests/e2e/suporte-temporario.spec.ts`. A cerca de efeitos tem gate de inventário
-em `tests/unit/suporte-cobertura-de-efeitos.test.ts`; a superfície de definers
-é conferida no catálogo aplicado pelo gate existente de hardening.
+`tests/invariants/suporte-temporario.test.ts`, `tests/invariants/suporte-auditoria.test.ts` and
+`tests/e2e/suporte-temporario.spec.ts`. The effects fence has an inventory gate
+at `tests/unit/suporte-cobertura-de-efeitos.test.ts`; the surface of definers
+is checked in the catalog applied by the existing hardening gate.
 
-Sistema vivo: entrada pelo detalhe da organização; saída para contexto/cache;
-auditoria acessível na administração; prazo/revogação sempre têm próximo passo
-visível (sair). Trata autoridade humana, sem decisão autônoma de IA ou follow-up.
-A falha de autorização deixa registro/erro recuperável em vez de fallback mudo.
+Living system: entry by organization detail; output to context/cache;
+accessible auditing in administration; deadline/revocation always has a next step
+visible (exit). Treats human authority, without autonomous AI decision or follow-up.
+Authorization failure leaves recoverable log/error instead of silent fallback.

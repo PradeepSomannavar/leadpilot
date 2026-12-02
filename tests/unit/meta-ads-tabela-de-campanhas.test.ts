@@ -14,10 +14,10 @@ import {
   valorIndicado,
 } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
 
-// ─── Fixtures colhidos da API viva ──────────────────────────────────────────
+// ─── Fixtures collected from the live API ──────────────────────────────────
 
-/** Campanha que veiculou, com vídeo. Números reais. */
-const CADASTRO_AGENDA_CHEIA: LinhaDeInsightCrua = {
+
+const REGISTRATION_CALENDAR_FULL: LinhaDeInsightCrua = {
   campaign_id: "120254402954150350",
   campaign_name: "Cadastro: Agenda Cheia",
   spend: "364.63",
@@ -43,7 +43,7 @@ const CADASTRO_AGENDA_CHEIA: LinhaDeInsightCrua = {
   video_thruplay_watched_actions: [{ action_type: "video_view", value: "7" }],
 };
 
-const SEM_VEICULACAO: LinhaDeInsightCrua = {
+const WITHOUT_PLACEMENT: LinhaDeInsightCrua = {
   campaign_id: "120251391310830350",
   campaign_name: "Engajamento: Astra Mídia",
   spend: "0",
@@ -54,8 +54,8 @@ const SEM_VEICULACAO: LinhaDeInsightCrua = {
   cost_per_result: [{ indicator: "actions:onsite_conversion.messaging_conversation_started_7d" }],
 };
 
-/** Campanha sem NENHUM `results` — nem indicador. Também real. */
-const SEM_RESULTS: LinhaDeInsightCrua = {
+
+const WITHOUT_RESULTS: LinhaDeInsightCrua = {
   campaign_id: "120253957246210350",
   campaign_name: "Formulário: Astra Mídia (Engenheiros)",
   spend: "0",
@@ -64,7 +64,7 @@ const SEM_RESULTS: LinhaDeInsightCrua = {
   frequency: "0",
 };
 
-const CAMPANHAS: CampanhaCrua[] = [
+const CAMPAIGNS: CampanhaCrua[] = [
   {
     id: "120254899459370350",
     name: "Engajamento: Astra Mídia",
@@ -95,126 +95,126 @@ const CAMPANHAS: CampanhaCrua[] = [
   },
 ];
 
-function primeira(linhas: LinhaDeCampanha[]): LinhaDeCampanha {
-  const [linha] = linhas;
-  if (!linha) throw new Error("esperava ao menos uma linha na tabela");
-  return linha;
+function first(rows: LinhaDeCampanha[]): LinhaDeCampanha {
+  const [row] = rows;
+  if (!row) throw new Error("esperava ao menos uma linha na tabela");
+  return row;
 }
 
-// ─── Os testes ──────────────────────────────────────────────────────────────
 
-describe("ausência não vira zero", () => {
-  it("distingue métrica ausente de métrica que veio zerada", () => {
-    // "0" é medição: a campanha rodou e gastou zero.
+
+describe("absence does not become zero", () => {
+  it("distinguishes missing metric from metric that came to zero", () => {
+
     expect(numeroOuNulo("0")).toBe(0);
-    // undefined é ausência: não houve medição. Um `?? 0` aqui faria a tela
-    // afirmar "CTR 0,00%" onde a verdade é "não medido".
+
+
     expect(numeroOuNulo(undefined)).toBeNull();
     expect(numeroOuNulo(null)).toBeNull();
     expect(numeroOuNulo("")).toBeNull();
     expect(numeroOuNulo("abc")).toBeNull();
   });
 
-  it("campanha sem veiculação não inventa CPM, CTR nem CPC", () => {
-    const linha = primeira(montarTabelaDeCampanhas(CAMPANHAS, [SEM_VEICULACAO]));
-    expect(linha.cpm).toBeNull();
-    expect(linha.ctr).toBeNull();
-    expect(linha.cpc).toBeNull();
-    // Estes VIERAM zerados — e zero medido é diferente de ausente.
-    expect(linha.gasto).toBe(0);
-    expect(linha.impressoes).toBe(0);
+  it("campaign without placement does not create CPM, CTR or CPC", () => {
+    const row = first(montarTabelaDeCampanhas(CAMPAIGNS, [WITHOUT_PLACEMENT]));
+    expect(row.cpm).toBeNull();
+    expect(row.ctr).toBeNull();
+    expect(row.cpc).toBeNull();
+
+    expect(row.gasto).toBe(0);
+    expect(row.impressoes).toBe(0);
   });
 });
 
-describe("results sem values — o formato que quebra o acesso ingênuo", () => {
-  it("extrai indicador mesmo quando `values` não veio", () => {
-    const extraido = valorIndicado(SEM_VEICULACAO.results);
-    expect(extraido.valor).toBeNull();
-    expect(extraido.indicador).toBe("actions:onsite_conversion.messaging_conversation_started_7d");
+describe("results without values — the format that breaks naive access", () => {
+  it("extracts indicator even when `values` did not come", () => {
+    const extracted = valorIndicado(WITHOUT_PLACEMENT.results);
+    expect(extracted.valor).toBeNull();
+    expect(extracted.indicador).toBe("actions:onsite_conversion.messaging_conversation_started_7d");
   });
 
-  it("não estoura em campanha sem `results` nenhum", () => {
-    expect(() => montarTabelaDeCampanhas(CAMPANHAS, [SEM_RESULTS])).not.toThrow();
-    const linha = primeira(montarTabelaDeCampanhas(CAMPANHAS, [SEM_RESULTS]));
-    expect(linha.resultado).toEqual({ valor: null, custoPorResultado: null, indicador: null });
+  it("does not burst into campaign without any `results`", () => {
+    expect(() => montarTabelaDeCampanhas(CAMPAIGNS, [WITHOUT_RESULTS])).not.toThrow();
+    const row = first(montarTabelaDeCampanhas(CAMPAIGNS, [WITHOUT_RESULTS]));
+    expect(row.resultado).toEqual({ valor: null, custoPorResultado: null, indicador: null });
   });
 
-  it("monta a tabela inteira das 3 linhas reais sem lançar", () => {
-    const linhas = montarTabelaDeCampanhas(CAMPANHAS, [
-      CADASTRO_AGENDA_CHEIA,
-      SEM_VEICULACAO,
-      SEM_RESULTS,
+  it("assembles the entire table from the 3 real lines without casting", () => {
+    const rows = montarTabelaDeCampanhas(CAMPAIGNS, [
+      REGISTRATION_CALENDAR_FULL,
+      WITHOUT_PLACEMENT,
+      WITHOUT_RESULTS,
     ]);
-    // 3 de insights + 1 que só existe no cadastro (a homônima ativa).
-    expect(linhas).toHaveLength(4);
+
+    expect(rows).toHaveLength(4);
   });
 });
 
-describe("cruzamento por id, nunca por nome", () => {
-  it("mantém as duas campanhas homônimas separadas, com status distintos", () => {
-    const linhas = montarTabelaDeCampanhas(CAMPANHAS, [SEM_VEICULACAO]);
-    const homonimas = linhas.filter((l) => l.nome === "Engajamento: Astra Mídia");
+describe("crossing by id, never by name", () => {
+  it("keeps the two homonymous campaigns separate, with distinct statuses", () => {
+    const rows = montarTabelaDeCampanhas(CAMPAIGNS, [WITHOUT_PLACEMENT]);
+    const homonimas = rows.filter((l) => l.nome === "Engajamento: Astra Mídia");
 
     expect(homonimas).toHaveLength(2);
-    // A que veio no insights é a PAUSADA; a ativa entra pelo cadastro.
-    const pausada = homonimas.find((l) => l.campanhaId === "120251391310830350");
-    const ativa = homonimas.find((l) => l.campanhaId === "120254899459370350");
-    expect(pausada?.veiculacao).toBe("PAUSED");
-    expect(ativa?.veiculacao).toBe("ACTIVE");
-    // A pausada tem os números do insight; a ativa não veio no insight.
-    expect(pausada?.impressoes).toBe(0);
-    expect(ativa?.impressoes).toBeNull();
+
+    const paused = homonimas.find((l) => l.campanhaId === "120251391310830350");
+    const active = homonimas.find((l) => l.campanhaId === "120254899459370350");
+    expect(paused?.veiculacao).toBe("PAUSED");
+    expect(active?.veiculacao).toBe("ACTIVE");
+
+    expect(paused?.impressoes).toBe(0);
+    expect(active?.impressoes).toBeNull();
   });
 
-  it("insight órfão (campanha apagada entre as duas chamadas) preserva os números", () => {
-    const orfa: LinhaDeInsightCrua = {
+  it("orphaned insight (campaign deleted between the two calls) preserves the numbers", () => {
+    const orphan: LinhaDeInsightCrua = {
       campaign_id: "999999999999",
       campaign_name: "Campanha apagada",
       spend: "50.00",
       impressions: "1000",
     };
-    const linha = primeira(montarTabelaDeCampanhas([], [orfa]));
-    expect(linha.gasto).toBe(50);
-    expect(linha.impressoes).toBe(1000);
-    // Sem cadastro, não há como saber o estado — e `null` diz isso.
-    expect(linha.status).toBeNull();
-    expect(linha.veiculacao).toBeNull();
+    const row = first(montarTabelaDeCampanhas([], [orphan]));
+    expect(row.gasto).toBe(50);
+    expect(row.impressoes).toBe(1000);
+
+    expect(row.status).toBeNull();
+    expect(row.veiculacao).toBeNull();
   });
 
-  it("campanha sem insight aparece com métricas nulas, não some da tabela", () => {
-    const linhas = montarTabelaDeCampanhas(CAMPANHAS, []);
-    expect(linhas).toHaveLength(4);
-    expect(linhas.every((l) => l.gasto === null)).toBe(true);
-    // O estado vem do cadastro e continua legível.
-    expect(linhas.every((l) => l.veiculacao !== null)).toBe(true);
+  it("campaign without insight appears with zero metrics, does not disappear from the table", () => {
+    const rows = montarTabelaDeCampanhas(CAMPAIGNS, []);
+    expect(rows).toHaveLength(4);
+    expect(rows.every((l) => l.gasto === null)).toBe(true);
+
+    expect(rows.every((l) => l.veiculacao !== null)).toBe(true);
   });
 
-  it("prefere o nome do cadastro ao do insight (renomeação recente)", () => {
+  it("prefers the registration name to the insight name (recent rename)", () => {
     const renomeada: LinhaDeInsightCrua = {
       campaign_id: "120254402954150350",
       campaign_name: "Nome antigo do período",
       spend: "10",
     };
-    const linha = primeira(montarTabelaDeCampanhas(CAMPANHAS, [renomeada]));
-    expect(linha.nome).toBe("Cadastro: Agenda Cheia");
+    const row = first(montarTabelaDeCampanhas(CAMPAIGNS, [renomeada]));
+    expect(row.nome).toBe("Cadastro: Agenda Cheia");
   });
 });
 
-describe("métricas de vídeo", () => {
-  it("campanha só de imagem fica com Hook Rate e ThruPlays vazios", () => {
-    const linha = primeira(montarTabelaDeCampanhas(CAMPANHAS, [SEM_VEICULACAO]));
-    expect(linha.hookRate).toBeNull();
-    expect(linha.thruPlays).toBeNull();
+describe("video metrics", () => {
+  it("image-only campaign has empty Hook Rate and ThruPlays", () => {
+    const row = first(montarTabelaDeCampanhas(CAMPAIGNS, [WITHOUT_PLACEMENT]));
+    expect(row.hookRate).toBeNull();
+    expect(row.thruPlays).toBeNull();
   });
 
-  it("calcula o Hook Rate com os números reais da conta sondada", () => {
-    const linha = primeira(montarTabelaDeCampanhas(CAMPANHAS, [CADASTRO_AGENDA_CHEIA]));
-    // 415 reproduções ÷ 21.281 impressões = 1,9501%
-    expect(linha.hookRate).toBeCloseTo(1.9501, 3);
-    expect(linha.thruPlays).toBe(7);
+  it("calculates the Hook Rate with the real numbers of the surveyed account", () => {
+    const row = first(montarTabelaDeCampanhas(CAMPAIGNS, [REGISTRATION_CALENDAR_FULL]));
+
+    expect(row.hookRate).toBeCloseTo(1.9501, 3);
+    expect(row.thruPlays).toBe(7);
   });
 
-  it("soma múltiplos action_types em vez de pegar só o primeiro", () => {
+  it("adds multiple action_types instead of just taking the first one", () => {
     expect(
       somaDeAcoes([
         { action_type: "video_view", value: "100" },
@@ -223,57 +223,57 @@ describe("métricas de vídeo", () => {
     ).toBe(150);
   });
 
-  it("lista vazia é ausência, não zero", () => {
+  it("empty list is absence, not zero", () => {
     expect(somaDeAcoes([])).toBeNull();
     expect(somaDeAcoes(undefined)).toBeNull();
   });
 
-  it("não divide por zero quando não houve impressão", () => {
+  it("does not divide by zero when there was no printing", () => {
     expect(calcularHookRate(415, 0)).toBeNull();
     expect(calcularHookRate(null, 1000)).toBeNull();
   });
 });
 
-describe("custo por resultado", () => {
-  it("prefere o número da plataforma ao cálculo próprio", () => {
-    const linha = primeira(montarTabelaDeCampanhas(CAMPANHAS, [CADASTRO_AGENDA_CHEIA]));
-    // 364,63 ÷ 13 daria 28,0485 — igual por coincidência aqui, mas a fonte
-    // preferida é a da plataforma, que já aplica a janela de atribuição dela.
-    expect(linha.resultado.custoPorResultado).toBeCloseTo(28.04846154, 6);
+describe("cost per result", () => {
+  it("prefers the platform number over its own calculation", () => {
+    const row = first(montarTabelaDeCampanhas(CAMPAIGNS, [REGISTRATION_CALENDAR_FULL]));
+
+
+    expect(row.resultado.custoPorResultado).toBeCloseTo(28.04846154, 6);
   });
 
-  it("cai para gasto ÷ resultado quando a plataforma não manda o custo", () => {
+  it("drops to expense ÷ result when the platform does not send the cost", () => {
     expect(custoPorResultado(null, 100, 4)).toBe(25);
   });
 
-  it("não devolve Infinity quando o resultado é zero", () => {
+  it("does not return Infinity when the result is zero", () => {
     expect(custoPorResultado(null, 100, 0)).toBeNull();
     expect(custoPorResultado(null, null, 4)).toBeNull();
   });
 });
 
-describe("rótulo do indicador", () => {
-  it("traduz os indicadores vistos na conta real", () => {
+describe("indicator label", () => {
+  it("translates the indicators seen on the real account", () => {
     expect(rotuloDoIndicador("actions:offsite_conversion.fb_pixel_lead")).toBe("Registrations");
     expect(rotuloDoIndicador("actions:onsite_conversion.messaging_conversation_started_7d")).toBe(
       "Conversations started",
     );
   });
 
-  it("legibiliza o desconhecido em vez de esconder a coluna", () => {
+  it("makes the unknown legible instead of hiding the column", () => {
     expect(rotuloDoIndicador("actions:offsite_conversion.fb_pixel_custom")).toBe(
       "offsite conversion fb pixel custom",
     );
   });
 
-  it("indicador ausente é nulo, não string vazia", () => {
+  it("missing indicator is null, not empty string", () => {
     expect(rotuloDoIndicador(null)).toBeNull();
   });
 });
 
-/** Só o que o Connect rate precisa, em cima da campanha que veiculou. */
-const COM_CONNECT_RATE: LinhaDeInsightCrua = {
-  ...CADASTRO_AGENDA_CHEIA,
+
+const WITH_CONNECT_RATE: LinhaDeInsightCrua = {
+  ...REGISTRATION_CALENDAR_FULL,
   actions: [
     { action_type: "link_click", value: "430" },
     { action_type: "landing_page_view", value: "301" },
@@ -282,66 +282,66 @@ const COM_CONNECT_RATE: LinhaDeInsightCrua = {
   inline_link_clicks: "430",
 };
 
-/** A primeira linha é sempre a de insights — a ordem é insights primeiro. */
-function linhaDoInsight(insight: LinhaDeInsightCrua): LinhaDeCampanha {
-  return primeira(montarTabelaDeCampanhas(CAMPANHAS, [insight]));
+
+function rowInsight(insight: LinhaDeInsightCrua): LinhaDeCampanha {
+  return first(montarTabelaDeCampanhas(CAMPAIGNS, [insight]));
 }
 
-describe("Connect rate — visualizações da página ÷ cliques no link", () => {
-  it("calcula o percentual como o Gerenciador de Anúncios", () => {
+describe("Connect rate — page views ÷ link clicks", () => {
+  it("calculates the percentage like Ads Manager", () => {
     expect(calcularConnectRate(301, 430)).toBeCloseTo(70, 5);
   });
 
-  it("tira o numerador das `actions` e o denominador do `inline_link_clicks`", () => {
-    expect(linhaDoInsight(COM_CONNECT_RATE).connectRate).toBeCloseTo(70, 5);
+  it("take the numerator from `actions` and the denominator from `inline_link_clicks`", () => {
+    expect(rowInsight(WITH_CONNECT_RATE).connectRate).toBeCloseTo(70, 5);
   });
 
-  it("pega UMA ação pelo tipo, em vez de somar a lista inteira", () => {
-    // Somar `actions` daria 744 (cliques + visualizações + conversas) e um
-    // "Connect rate" de 173% — número absurdo com aparência de dado.
-    expect(valorDaAcao(COM_CONNECT_RATE.actions)).toBe(301);
-    expect(somaDeAcoes(COM_CONNECT_RATE.actions)).toBe(744);
+  it("takes ONE action by type, instead of summing the entire list", () => {
+
+
+    expect(valorDaAcao(WITH_CONNECT_RATE.actions)).toBe(301);
+    expect(somaDeAcoes(WITH_CONNECT_RATE.actions)).toBe(744);
   });
 
-  it("`actions` sem `landing_page_view` fica nulo, não zero", () => {
-    const semVisualizacao: LinhaDeInsightCrua = {
-      ...COM_CONNECT_RATE,
+  it("`actions` without `landing_page_view` is null, not zero", () => {
+    const withoutVisualization: LinhaDeInsightCrua = {
+      ...WITH_CONNECT_RATE,
       actions: [{ action_type: "link_click", value: "430" }],
     };
-    expect(linhaDoInsight(semVisualizacao).connectRate).toBeNull();
+    expect(rowInsight(withoutVisualization).connectRate).toBeNull();
   });
 
-  it("sem `inline_link_clicks` fica nulo — campanha sem clique não tem taxa", () => {
-    const semCliques: LinhaDeInsightCrua = {
-      ...COM_CONNECT_RATE,
+  it("without `inline_link_clicks` it is null — campaign without click has no fee", () => {
+    const withoutClicks: LinhaDeInsightCrua = {
+      ...WITH_CONNECT_RATE,
       inline_link_clicks: undefined,
     };
-    expect(linhaDoInsight(semCliques).connectRate).toBeNull();
+    expect(rowInsight(withoutClicks).connectRate).toBeNull();
   });
 
-  it("nem `actions` nem cliques em campanha que não veiculou", () => {
-    // SEM_VEICULACAO é o caso comum — 4 das 7 campanhas reais voltaram assim.
-    expect(linhaDoInsight(SEM_VEICULACAO).connectRate).toBeNull();
+  it("neither `actions` nor clicks on a campaign that did not run", () => {
+
+    expect(rowInsight(WITHOUT_PLACEMENT).connectRate).toBeNull();
   });
 
-  it("cliques zerados devolvem nulo, nunca Infinity", () => {
+  it("zero clicks return null, never Infinity", () => {
     expect(calcularConnectRate(301, 0)).toBeNull();
     expect(calcularConnectRate(0, 0)).toBeNull();
-    const zerado: LinhaDeInsightCrua = { ...COM_CONNECT_RATE, inline_link_clicks: "0" };
-    expect(linhaDoInsight(zerado).connectRate).toBeNull();
+    const zerado: LinhaDeInsightCrua = { ...WITH_CONNECT_RATE, inline_link_clicks: "0" };
+    expect(rowInsight(zerado).connectRate).toBeNull();
   });
 
-  it("visualização zerada com cliques medidos dá 0, e não nulo", () => {
-    // Aqui HOUVE medição e ela deu zero — a regra do arquivo: zero medido é
-    // diferente de ausente.
+  it("visualization reset with measured clicks gives 0, not null", () => {
+
+
     expect(calcularConnectRate(0, 430)).toBe(0);
   });
 
-  it("aceita a variante omnicanal `omni_landing_page_view`", () => {
+  it("accepts the omnichannel variant `omni_landing_page_view`", () => {
     expect(valorDaAcao([{ action_type: "omni_landing_page_view", value: "301" }])).toBe(301);
   });
 
-  it("prefere `landing_page_view` quando as duas variantes vierem", () => {
+  it("prefer `landing_page_view` when both variants come", () => {
     expect(
       valorDaAcao([
         { action_type: "omni_landing_page_view", value: "300" },
@@ -350,11 +350,11 @@ describe("Connect rate — visualizações da página ÷ cliques no link", () =>
     ).toBe(301);
   });
 
-  it("campanha que só existe no cadastro (sem insights) fica nula", () => {
-    // A homônima ATIVA não apareceu nos insights do período.
-    const linhas = montarTabelaDeCampanhas(CAMPANHAS, [COM_CONNECT_RATE]);
-    const semInsight = linhas.find((linha) => linha.campanhaId === "120254899459370350");
-    if (!semInsight) throw new Error("esperava a campanha que só existe no cadastro");
-    expect(semInsight.connectRate).toBeNull();
+  it("campaign that only exists in registration (without insights) is null", () => {
+
+    const rows = montarTabelaDeCampanhas(CAMPAIGNS, [WITH_CONNECT_RATE]);
+    const withoutInsight = rows.find((row) => row.campanhaId === "120254899459370350");
+    if (!withoutInsight) throw new Error("esperava a campanha que só existe no cadastro");
+    expect(withoutInsight.connectRate).toBeNull();
   });
 });

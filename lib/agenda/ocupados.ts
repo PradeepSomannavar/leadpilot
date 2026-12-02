@@ -1,4 +1,3 @@
-/** O que ocupa um horário — e o que só parece ocupar. */
 import {
   CONEXAO_CONTA_COMO_OCUPACAO,
   SITUACOES_DO_AGENDAMENTO,
@@ -8,14 +7,12 @@ import {
 
 import type { Ocupado } from "./horarios-livres";
 
-/** A linha de `calendar_appointments` como o banco a devolve. */
 export interface LinhaDeAgendamento {
   starts_at: string;
   ends_at: string;
   status: string;
 }
 
-/** A linha de `calendar_external_events`, já com a situação da conexão junto. */
 export interface LinhaDeEventoExterno {
   starts_at: string;
   ends_at: string;
@@ -26,88 +23,69 @@ export interface LinhaDeEventoExterno {
 
 export interface OQueOcupa {
   ocupados: Ocupado[];
-  /**
-   * As situações de conexão que produziram algum conflito e NÃO estão
-   * saudáveis — para a tela dizer "sua agenda do Google desconectou;
-   */
   fontesDefasadas: SituacaoDaConexao[];
 }
 
-/**
- * Situações do agendamento que LIBERAM o horário. Todo o resto ocupa —
- * inclusive um valor que ainda não exista neste vocabulário.
- */
-const LIBERAM_O_HORARIO = new Set<string>(["cancelled", "no_show"]);
+const RELEASE_THE_SLOT = new Set<string>(["cancelled", "no_show"]);
 
-/** O que cada situação de evento externo faz com o horário. */
-const OCUPA_NO_GOOGLE: Record<SituacaoExterna, boolean> = {
+const OCCUPIES_IN_GOOGLE: Record<SituacaoExterna, boolean> = {
   confirmed: true,
   tentative: true,
   cancelled: false,
 };
 
-function intervaloValido(inicioISO: string, fimISO: string): Ocupado | null {
-  const inicio = new Date(inicioISO);
-  const fim = new Date(fimISO);
-  if (Number.isNaN(inicio.getTime()) || Number.isNaN(fim.getTime())) return null;
-  if (fim.getTime() <= inicio.getTime()) return null;
-  return { inicio, fim };
+function validInterval(isoStart: string, isoEnd: string): Ocupado | null {
+  const start = new Date(isoStart);
+  const end = new Date(isoEnd);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
+  if (end.getTime() <= start.getTime()) return null;
+  return { inicio: start, fim: end };
 }
 
 export function ocupadosDoDono(
-  agendamentos: LinhaDeAgendamento[],
-  externos: LinhaDeEventoExterno[],
+  appointments: LinhaDeAgendamento[],
+  external: LinhaDeEventoExterno[],
 ): OQueOcupa {
-  const ocupados: Ocupado[] = [];
-  const defasadas = new Set<SituacaoDaConexao>();
+  const busy: Ocupado[] = [];
+  const stale = new Set<SituacaoDaConexao>();
 
-  for (const linha of agendamentos) {
-    if (LIBERAM_O_HORARIO.has(linha.status)) continue;
-    const intervalo = intervaloValido(linha.starts_at, linha.ends_at);
-    if (intervalo) ocupados.push(intervalo);
+  for (const row of appointments) {
+    if (RELEASE_THE_SLOT.has(row.status)) continue;
+    const interval = validInterval(row.starts_at, row.ends_at);
+    if (interval) busy.push(interval);
   }
 
-  for (const linha of externos) {
-    if (linha.transparency === "transparent") continue;
-    // Situação fora do vocabulário ocupa — o mesmo desfecho seguro do lado do
-    // CRM: o que não se conhece bloqueia, nunca libera.
-    if (OCUPA_NO_GOOGLE[linha.status as SituacaoExterna] === false) continue;
-    const intervalo = intervaloValido(linha.starts_at, linha.ends_at);
-    if (!intervalo) continue;
+  for (const row of external) {
+    if (row.transparency === "transparent") continue;
+    if (OCCUPIES_IN_GOOGLE[row.status as SituacaoExterna] === false) continue;
+    const interval = validInterval(row.starts_at, row.ends_at);
+    if (!interval) continue;
 
-    // ⚠️ A CONEXÃO CAÍDA CONTINUA OCUPANDO (DECISÃO 3.2, versão corrigida).
-    const situacao = linha.situacaoDaConexao as SituacaoDaConexao;
-    if (CONEXAO_CONTA_COMO_OCUPACAO[situacao] ?? true) ocupados.push(intervalo);
-    if (situacao !== "healthy") {
-      defasadas.add(situacao);
+    const status = row.situacaoDaConexao as SituacaoDaConexao;
+    if (CONEXAO_CONTA_COMO_OCUPACAO[status] ?? true) busy.push(interval);
+    if (status !== "healthy") {
+      stale.add(status);
     }
   }
 
-  return { ocupados, fontesDefasadas: [...defasadas] };
+  return { ocupados: busy, fontesDefasadas: [...stale] };
 }
 
-/**
- * As situações que OCUPAM, derivadas — e ela existe para ser VERIFICADA, não
- * para ser lida.
- */
 export const SITUACOES_QUE_OCUPAM = SITUACOES_DO_AGENDAMENTO.filter(
-  (s) => !LIBERAM_O_HORARIO.has(s),
+  (s) => !RELEASE_THE_SLOT.has(s),
 );
 
-/** O par: as que liberam. Exportada para o mesmo teste poder somar as duas. */
 export const SITUACOES_QUE_LIBERAM = SITUACOES_DO_AGENDAMENTO.filter((s) =>
-  LIBERAM_O_HORARIO.has(s),
+  RELEASE_THE_SLOT.has(s),
 );
 
-/** Uma linha de `calendar_connections`, no que interessa para saber se dá para confiar. */
 export interface LinhaDeConexao {
   status: string;
   last_sync_at: string | null;
 }
 
-/** A agenda externa deste dono é confiável AGORA? */
-export function agendaExternaNuncaLida(conexoes: LinhaDeConexao[]): boolean {
-  const vivas = conexoes.filter((c) => c.status !== "disconnected");
-  if (vivas.length === 0) return false;
-  return vivas.every((c) => c.last_sync_at === null);
+export function agendaExternaNuncaLida(connections: LinhaDeConexao[]): boolean {
+  const live = connections.filter((c) => c.status !== "disconnected");
+  if (live.length === 0) return false;
+  return live.every((c) => c.last_sync_at === null);
 }

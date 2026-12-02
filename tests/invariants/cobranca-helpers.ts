@@ -6,20 +6,20 @@ import { lastLine, sql } from "./gov-helpers";
 const execFileP = promisify(execFile);
 const container = process.env.TEST_DB_CONTAINER ?? "";
 
-/** `<prefixo>-<n com 12 dígitos>`: uuid fixo por arquivo. */
-export function uuid(prefixo: string, n: number): string {
-  return `${prefixo}-${String(n).padStart(12, "0")}`;
+
+export function uuid(prefix: string, n: number): string {
+  return `${prefix}-${String(n).padStart(12, "0")}`;
 }
 
-export function valor(consulta: string): string {
-  return lastLine(sql(consulta));
+export function valor(query: string): string {
+  return lastLine(sql(query));
 }
 
-export function numero(consulta: string): number {
-  return Number(valor(consulta));
+export function numero(query: string): number {
+  return Number(valor(query));
 }
 
-/** stderr do psql com SQLSTATE (VERBOSITY verbose), ou "" se o script passou. */
+
 export function erroDe(script: string): string {
   try {
     sql(`\\set VERBOSITY verbose\n${script}`);
@@ -29,38 +29,38 @@ export function erroDe(script: string): string {
   }
 }
 
-/** Como `authenticated` com o JWT do usuário: o caminho do PostgREST. */
-export function comoUsuario(usuario: string, comando: string): string {
+
+export function comoUsuario(user: string, command: string): string {
   return `set role authenticated;
-select set_config('request.jwt.claims', '{"sub":"${usuario}","role":"authenticated"}', false);
-${comando};`;
+select set_config('request.jwt.claims', '{"sub":"${user}","role":"authenticated"}', false);
+${command};`;
 }
 
-/** Como `anon`: a anon key que vai para o navegador. */
-export function comoAnon(comando: string): string {
+
+export function comoAnon(command: string): string {
   return `set role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', false);
-${comando};`;
+${command};`;
 }
 
-/** Como `service_role`: rota de servidor, worker, cron. */
-export function comoServidor(comando: string): string {
+
+export function comoServidor(command: string): string {
   return `set role service_role;
-${comando};`;
+${command};`;
 }
 
-/** Chama uma função jsonb como service_role e devolve o objeto. */
-export function resultado(chamada: string): Record<string, unknown> {
-  return JSON.parse(valor(comoServidor(`select ${chamada}`))) as Record<string, unknown>;
+
+export function resultado(call: string): Record<string, unknown> {
+  return JSON.parse(valor(comoServidor(`select ${call}`))) as Record<string, unknown>;
 }
 
-/** A chave da instalação, no formato que gravarModulo (lib/instalacao/modulos.ts) grava. */
-export function chaveDeCobranca(estado: "ligado" | "desligado" | "ausente"): void {
-  if (estado === "ausente") {
+
+export function chaveDeCobranca(state: "ligado" | "desligado" | "ausente"): void {
+  if (state === "ausente") {
     sql(`delete from public.platform_config where chave = 'MODULO_COBRANCA';`);
     return;
   }
-  sql(`insert into public.platform_config (chave, valor) values ('MODULO_COBRANCA', '${estado}')
+  sql(`insert into public.platform_config (chave, valor) values ('MODULO_COBRANCA', '${state}')
          on conflict (chave) do update set valor = excluded.valor;`);
 }
 
@@ -86,39 +86,39 @@ export function criarPlano(p: PlanoDeTeste): void {
        on conflict (id) do nothing;`);
 }
 
-/** Dá à organização uma assinatura (sem linha = isenta, spec §1.2). */
-export function assinar(org: string, plano: string): void {
-  sql(`insert into public.cobranca_assinaturas (organization_id, plano_id) values ('${org}', '${plano}')
+
+export function assinar(org: string, plan: string): void {
+  sql(`insert into public.cobranca_assinaturas (organization_id, plano_id) values ('${org}', '${plan}')
          on conflict (organization_id) do update set plano_id = excluded.plano_id;`);
 }
 
-/** Organização criada pelo servidor (a 0501 recusa INSERT de organização pela sessão). */
-export function criarOrg(id: string, slug: string, criadaPor: string | null = null): void {
+
+export function criarOrg(id: string, slug: string, createdBy: string | null = null): void {
   sql(`insert into public.organizations (id, slug, legal_name, display_name, created_by)
-         values ('${id}', '${slug}', '${slug}', '${slug}', ${criadaPor === null ? "null" : `'${criadaPor}'`})
+         values ('${id}', '${slug}', '${slug}', '${slug}', ${createdBy === null ? "null" : `'${createdBy}'`})
          on conflict (id) do nothing;`);
 }
 
-export function criarUsuarios(usuarios: ReadonlyArray<readonly [id: string, email: string]>): void {
+export function criarUsuarios(users: ReadonlyArray<readonly [id: string, email: string]>): void {
   sql(`insert into auth.users (id, email) values
-       ${usuarios.map(([id, email]) => `('${id}', '${email}')`).join(",\n       ")}
+       ${users.map(([id, email]) => `('${id}', '${email}')`).join(",\n       ")}
        on conflict do nothing;`);
 }
 
-export function tornarPlatformAdmin(usuario: string, escopo: "full" | "support_readonly", concedidoPor: string): void {
+export function tornarPlatformAdmin(user: string, scope: "full" | "support_readonly", grantedBy: string): void {
   sql(`insert into public.platform_admins (user_id, granted_by, scope, mfa_required, reason)
-         values ('${usuario}', '${concedidoPor}', '${escopo}', false, 'fixture da cobrança (0510)')
+         values ('${user}', '${grantedBy}', '${scope}', false, 'fixture da cobrança (0510)')
          on conflict do nothing;`);
 }
 
-/** INSERT de vínculo ativo, SEM `;` (para erroDe, sessao e writeCountAs). */
-export function insercaoDeVinculo(usuario: string, org: string, papel = "agent"): string {
+
+export function insercaoDeVinculo(user: string, org: string, role = "agent"): string {
   return `insert into public.user_organizations (user_id, organization_id, role, accepted_at)
-    values ('${usuario}', '${org}', '${papel}', now())`;
+    values ('${user}', '${org}', '${role}', now())`;
 }
 
-export function vincular(usuario: string, org: string, papel = "agent"): void {
-  sql(`${insercaoDeVinculo(usuario, org, papel)};`);
+export function vincular(user: string, org: string, role = "agent"): void {
+  sql(`${insercaoDeVinculo(user, org, role)};`);
 }
 
 export function assentosOcupados(org: string): number {
@@ -126,14 +126,14 @@ export function assentosOcupados(org: string): number {
                   where organization_id = '${org}' and revoked_at is null and not provisional_until_handover;`);
 }
 
-/** INSERT de canal, SEM `;`. `wacalls` é voz e não conta como número de mensagem. */
+
 export function insercaoDeCanal(id: string, org: string, provider: "waha" | "wacalls" = "waha"): string {
-  const sufixo = id.slice(-12);
+  const suffix = id.slice(-12);
   return provider === "waha"
     ? `insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-         values ('${id}', '${org}', 'cob-${sufixo}', '\\x00'::bytea)`
+         values ('${id}', '${org}', 'cob-${suffix}', '\\x00'::bytea)`
     : `insert into public.channel_sessions (id, organization_id, provider, wacalls_session_id, webhook_secret_encrypted)
-         values ('${id}', '${org}', 'wacalls', 'wac-${sufixo}', '\\x00'::bytea)`;
+         values ('${id}', '${org}', 'wacalls', 'wac-${suffix}', '\\x00'::bytea)`;
 }
 
 export function canaisOcupados(org: string): number {
@@ -141,11 +141,11 @@ export function canaisOcupados(org: string): number {
                   where organization_id = '${org}' and archived_at is null and provider <> 'wacalls';`);
 }
 
-export function eventos(org: string, tipo: string): number {
-  return numero(`select count(*) from public.event_log where organization_id = '${org}' and event_type = '${tipo}';`);
+export function eventos(org: string, type: string): number {
+  return numero(`select count(*) from public.event_log where organization_id = '${org}' and event_type = '${type}';`);
 }
 
-/** Sessão psql própria e assíncrona, com SQLSTATE no erro. */
+
 export async function sessao(script: string): Promise<{ ok: boolean; saida: string }> {
   try {
     const { stdout } = await execFileP(
@@ -155,23 +155,23 @@ export async function sessao(script: string): Promise<{ ok: boolean; saida: stri
       { encoding: "utf8" },
     );
     return { ok: true, saida: stdout };
-  } catch (erro) {
-    const e = erro as { stderr?: string; message?: string };
+  } catch (error) {
+    const e = error as { stderr?: string; message?: string };
     return { ok: false, saida: e.stderr ?? e.message ?? "" };
   }
 }
 
-export async function corrida(primeira: string, segunda: string) {
-  const a = sessao(`begin; ${primeira}; select pg_sleep(2); commit;`);
+export async function corrida(first: string, second: string) {
+  const a = sessao(`begin; ${first}; select pg_sleep(2); commit;`);
   await new Promise((r) => setTimeout(r, 600));
-  const b = sessao(`${segunda};`);
+  const b = sessao(`${second};`);
   return Promise.all([a, b]);
 }
 
-/** true quando alguma sessão deste banco está parada numa trava consultiva. */
-export async function alguemEsperaTravaConsultiva(limiteMs = 5000): Promise<boolean> {
-  const fim = Date.now() + limiteMs;
-  while (Date.now() < fim) {
+
+export async function alguemEsperaTravaConsultiva(limitMs = 5000): Promise<boolean> {
+  const end = Date.now() + limitMs;
+  while (Date.now() < end) {
     const n = numero(`select count(*) from pg_stat_activity
                        where datname = current_database() and wait_event_type = 'Lock' and wait_event = 'advisory';`);
     if (n > 0) return true;

@@ -7,8 +7,7 @@ import { apiClient } from "@/lib/api/client";
 
 import type { Agendamento } from "@/components/agenda/tipos";
 
-/** A forma que a rota devolve — lida do CÓDIGO dela, não da descrição. */
-interface AgendamentoListado {
+interface ListedAppointment {
   revision?:number;
   id: string;
   titulo: string;
@@ -24,28 +23,26 @@ interface AgendamentoListado {
 }
 
 export interface RecorteDaGrade {
-  /** INSTANTE ISO com offset — nunca o filtro `dia`. Ver o comentário abaixo. */
   de: string;
   ate: string;
   owner_user_id?: string;
 }
 
-/** Os agendamentos de um período. */
-export function useAgendamentos(recorte: RecorteDaGrade | null) {
+export function useAgendamentos(slice: RecorteDaGrade | null) {
   return useQuery({
-    queryKey: ["agenda", "agendamentos", recorte],
-    enabled: recorte !== null,
+    queryKey: ["agenda", "agendamentos", slice],
+    enabled: slice !== null,
     queryFn: async (): Promise<Agendamento[]> => {
-      const qs = new URLSearchParams({ de: recorte!.de, ate: recorte!.ate });
-      if (recorte!.owner_user_id) qs.set("owner_user_id", recorte!.owner_user_id);
+      const qs = new URLSearchParams({ de: slice!.de, ate: slice!.ate });
+      if (slice!.owner_user_id) qs.set("owner_user_id", slice!.owner_user_id);
       try {
-        const r = await apiClient.get<{ data: AgendamentoListado[] }>(
+        const r = await apiClient.get<{ data: ListedAppointment[] }>(
           `/api/v1/agenda/agendamentos?${qs.toString()}`,
         );
-        const lista =
-          (r as unknown as { data?: AgendamentoListado[] }).data ??
-          (r as unknown as AgendamentoListado[]);
-        return (lista ?? []).map((a) => ({
+        const list =
+          (r as unknown as { data?: ListedAppointment[] }).data ??
+          (r as unknown as ListedAppointment[]);
+        return (list ?? []).map((a) => ({
           id: a.id,
           revision:a.revision,
           titulo: a.titulo,
@@ -54,10 +51,8 @@ export function useAgendamentos(recorte: RecorteDaGrade | null) {
           tipoId: a.tipo?.id ?? null,
           comeca: a.iniciaEm,
           termina: a.terminaEm,
-          // A origem vem da ROTA, e não é mais carimbada aqui.
           origem: (a as { origem?: Agendamento["origem"] }).origem ?? "ui",
           situacao: a.situacao as Agendamento["situacao"],
-          // Sem esta linha, montar o hook REGREDIRIA o conserto do "com quem":
           quemSeraAtendido: a.contatoNome ?? undefined,
         }));
       } catch (err) {

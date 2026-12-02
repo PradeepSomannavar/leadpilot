@@ -2,50 +2,50 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "../..");
 
-function fonte(rel: string): string {
-  return fs.readFileSync(path.join(RAIZ, rel), "utf8");
+function source(rel: string): string {
+  return fs.readFileSync(path.join(ROOT, rel), "utf8");
 }
 
-describe("saída configurável ligada nos envios automáticos", () => {
-  it("inbound-turn usa enviarComSaidaConfiguravel antes de enviarComFotos, com preview ? null", () => {
-    const src = fonte("lib/agent-engine/agent/inbound-turn.ts");
-    const inicio = src.indexOf("send_message: tool({");
-    const fim = src.indexOf("update_lead_state: tool({");
-    expect(inicio).toBeGreaterThan(-1);
-    expect(fim).toBeGreaterThan(inicio);
-    const trecho = src.slice(inicio, fim);
-    expect(trecho).toContain("enviarComSaidaConfiguravel(");
-    expect(trecho).toContain("return enviarComFotos(");
-    expect(trecho.indexOf("enviarComSaidaConfiguravel(")).toBeLessThan(
-      trecho.indexOf("return enviarComFotos("),
+describe("configurable output connected to automatic sends", () => {
+  it("inbound-turn uses sendWithConfigurableSaida before sendingWithPhotos, with preview? null", () => {
+    const src = source("lib/agent-engine/agent/inbound-turn.ts");
+    const start = src.indexOf("send_message: tool({");
+    const end = src.indexOf("update_lead_state: tool({");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const excerpt = src.slice(start, end);
+    expect(excerpt).toContain("enviarComSaidaConfiguravel(");
+    expect(excerpt).toContain("return enviarComFotos(");
+    expect(excerpt.indexOf("enviarComSaidaConfiguravel(")).toBeLessThan(
+      excerpt.indexOf("return enviarComFotos("),
     );
-    expect(trecho).toContain("preview ? null");
-    // A intenção (job, seq da 1ª mensagem física) é o que faz a contagem valer
-    // uma vez por mensagem: sem ela o reprocesso conta de novo.
-    expect(trecho).toContain("mensagem: { jobId: preview ? \"\" : liveJob().id, seq: seq + 1 }");
+    expect(excerpt).toContain("preview ? null");
+
+
+    expect(excerpt).toContain("mensagem: { jobId: preview ? \"\" : liveJob().id, seq: seq + 1 }");
   });
 
-  it("followup-turn usa enviarComSaidaConfiguravel com modelo === undefined", () => {
-    const src = fonte("lib/agent-engine/agent/followup-turn.ts");
+  it("followup-turn uses sendWithSaidaConfigurable with template === undefined", () => {
+    const src = source("lib/agent-engine/agent/followup-turn.ts");
     const idx = src.indexOf("enviarComSaidaConfiguravel(");
     expect(idx).toBeGreaterThan(-1);
-    const trecho = src.slice(idx, idx + 900);
-    expect(trecho).toContain("modelo === undefined ? conversationId : null");
-    // A MESMA intenção do `channel.send` (seq: 1): o `queued` re-tenta o job.
-    expect(trecho).toContain("mensagem: { jobId: job.id, seq: 1 }");
-    expect(trecho).toContain("jobId: job.id, jobClaim: claimOfJob(job), seq: 1,");
+    const excerpt = src.slice(idx, idx + 900);
+    expect(excerpt).toContain("modelo === undefined ? conversationId : null");
+
+    expect(excerpt).toContain("mensagem: { jobId: job.id, seq: 1 }");
+    expect(excerpt).toContain("jobId: job.id, jobClaim: claimOfJob(job), seq: 1,");
   });
 
   it("saida-configuravel.ts: enviarComSaidaConfiguravel chama contarEnvioAutomatico, comSaida, desfazerContagem e audita", () => {
-    const src = fonte("lib/prospecting/saida-configuravel.ts");
-    const inicio = src.indexOf("export async function enviarComSaidaConfiguravel(");
-    expect(inicio).toBeGreaterThan(-1);
-    const corpo = src.slice(inicio);
-    expect(corpo).toContain("contarEnvioAutomatico(");
-    expect(corpo).toContain("comSaida(");
-    expect(corpo).toContain("desfazerContagem(");
-    expect(corpo).toContain('"prospecting.exit_offered"');
+    const src = source("lib/prospecting/saida-configuravel.ts");
+    const start = src.indexOf("export async function enviarComSaidaConfiguravel(");
+    expect(start).toBeGreaterThan(-1);
+    const body = src.slice(start);
+    expect(body).toContain("contarEnvioAutomatico(");
+    expect(body).toContain("comSaida(");
+    expect(body).toContain("desfazerContagem(");
+    expect(body).toContain('"prospecting.exit_offered"');
   });
 });

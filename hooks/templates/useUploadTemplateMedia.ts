@@ -5,10 +5,6 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { ApiError, type ApiErrorBody } from "@/lib/api/types";
 import type { MidiaDeTemplate } from "@/lib/templates/midias";
 
-/**
- * Sobe UMA imagem nova para a Resposta rápida (#2526) — o lado cliente do
- * `POST /api/v1/message-templates/:id/midias`.
- */
 export function useUploadTemplateMedia() {
   const qc = useQueryClient();
   return useMutation({
@@ -41,8 +37,6 @@ export function useUploadTemplateMedia() {
       }
       return json.data.midias ?? [];
     },
-    // Cada imagem que entra muda a lista e o compositor (mesma chave): sem
-    // isto, a edição com upload deixava "Imagens 4" na tela até recarregar.
     onSuccess: () => qc.invalidateQueries({ queryKey: ["message-templates"] }),
     onError: (err) => showApiError(err),
   });

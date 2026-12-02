@@ -1,14 +1,14 @@
-/**
- * O USO DE UMA LIGAÇÃO NA OPENAI REALTIME — medido, somado e virado UMA linha
- * de `llm_calls` no fim da chamada. Puro: sem rede, sem banco, sem relógio.
- */
+
+
+
+
 import type { ChamadaDeIa } from "@/lib/ai/usage/registrar-chamada";
 
-/** O `purpose` da sessão de voz em `llm_calls`. */
+
 export const PURPOSE_DA_VOZ = "voz_ao_vivo";
 
 export interface UsoDaSessao {
-  /** Quantos `response.done` trouxeram uso. */
+
   respostas: number;
   entrada: number;
   saida: number;
@@ -32,17 +32,17 @@ export function usoVazio(): UsoDaSessao {
   };
 }
 
-/** Número finito e não negativo, ou 0 — o evento vem de fora e não é validado. */
+
 function n(v: unknown): number {
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
 }
 
-/**
- * Soma o `response.usage` de um `response.done` ao acumulado. Evento sem uso
- * (resposta cancelada antes de gerar, ou formato que mudou) não conta como …
- */
-export function somarUsoDaResposta(acumulado: UsoDaSessao, usage: unknown): UsoDaSessao {
-  if (usage === null || typeof usage !== "object") return acumulado;
+
+
+
+
+export function somarUsoDaResposta(accumulated: UsoDaSessao, usage: unknown): UsoDaSessao {
+  if (usage === null || typeof usage !== "object") return accumulated;
   const u = usage as {
     input_tokens?: unknown;
     output_tokens?: unknown;
@@ -50,22 +50,22 @@ export function somarUsoDaResposta(acumulado: UsoDaSessao, usage: unknown): UsoD
     output_token_details?: { audio_tokens?: unknown; text_tokens?: unknown };
   };
   return {
-    respostas: acumulado.respostas + 1,
-    entrada: acumulado.entrada + n(u.input_tokens),
-    saida: acumulado.saida + n(u.output_tokens),
-    entradaAudio: acumulado.entradaAudio + n(u.input_token_details?.audio_tokens),
-    entradaTexto: acumulado.entradaTexto + n(u.input_token_details?.text_tokens),
-    entradaCache: acumulado.entradaCache + n(u.input_token_details?.cached_tokens),
-    saidaAudio: acumulado.saidaAudio + n(u.output_token_details?.audio_tokens),
-    saidaTexto: acumulado.saidaTexto + n(u.output_token_details?.text_tokens),
+    respostas: accumulated.respostas + 1,
+    entrada: accumulated.entrada + n(u.input_tokens),
+    saida: accumulated.saida + n(u.output_tokens),
+    entradaAudio: accumulated.entradaAudio + n(u.input_token_details?.audio_tokens),
+    entradaTexto: accumulated.entradaTexto + n(u.input_token_details?.text_tokens),
+    entradaCache: accumulated.entradaCache + n(u.input_token_details?.cached_tokens),
+    saidaAudio: accumulated.saidaAudio + n(u.output_token_details?.audio_tokens),
+    saidaTexto: accumulated.saidaTexto + n(u.output_token_details?.text_tokens),
   };
 }
 
-/**
- * A linha da ligação. `erro` só quando a sessão nem abriu (handshake recusado
- * pela OpenAI — chave errada, sem saldo, modelo inexistente):
- */
-export function linhaDaLigacao(entrada: {
+
+
+
+
+export function linhaDaLigacao(entry: {
   organizationId: string;
   agentId: string | null;
   contactId: string | null;
@@ -75,17 +75,17 @@ export function linhaDaLigacao(entrada: {
   erro: { message: string; status?: number } | null;
 }): ChamadaDeIa {
   return {
-    organization_id: entrada.organizationId,
-    agent_id: entrada.agentId,
-    contact_id: entrada.contactId,
+    organization_id: entry.organizationId,
+    agent_id: entry.agentId,
+    contact_id: entry.contactId,
     purpose: PURPOSE_DA_VOZ,
     provider: "openai",
-    model: entrada.modelo,
-    input_tokens: entrada.uso.entrada,
-    output_tokens: entrada.uso.saida,
-    // Ver o cabeçalho: tokens medidos, tarifa de áudio desconhecida → nulo.
+    model: entry.modelo,
+    input_tokens: entry.uso.entrada,
+    output_tokens: entry.uso.saida,
+
     cost_cents: null,
-    latency_ms: entrada.duracaoMs,
-    erro: entrada.erro,
+    latency_ms: entry.duracaoMs,
+    erro: entry.erro,
   };
 }

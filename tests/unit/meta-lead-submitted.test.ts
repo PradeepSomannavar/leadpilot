@@ -17,8 +17,8 @@ const CONTACT = "33333333-3333-4333-8333-333333333333";
 const MESSAGE = "44444444-4444-4444-8444-444444444444";
 const CONVERSATION = "55555555-5555-4555-8555-555555555555";
 const BIRTH = "2026-10-04T01:00:00.000Z";
-const AGORA = "2026-10-04T01:01:00.000Z";
-const ATIVACAO = "2026-10-03T01:00:00.000Z";
+const NOW = "2026-10-04T01:01:00.000Z";
+const ACTIVATION = "2026-10-03T01:00:00.000Z";
 
 const proof = {
   platform: "meta_ads",
@@ -39,7 +39,7 @@ const row = (extra: Partial<EventRow> = {}): EventRow => ({
   metadata: { source: "nascimento-da-conversa" },
   consumed_by: [],
   attempts: 0,
-  created_at: AGORA,
+  created_at: NOW,
   ...extra,
 });
 
@@ -64,27 +64,27 @@ function admin(
     return { data: true, error: null };
   });
   const filters: Array<[string, string, unknown]> = [];
-  let leituraDaOrg = 0;
+  let readingOfOrg = 0;
   const from = vi.fn((table: string) => {
-    let orgConsultada: unknown;
+    let orgConsulted: unknown;
     const query = {
       select: () => query,
       eq: (column: string, value: unknown) => {
         filters.push([table, column, value]);
-        if (table === "organizations" && column === "id") orgConsultada = value;
+        if (table === "organizations" && column === "id") orgConsulted = value;
         return query;
       },
       maybeSingle: async () =>
         table === "organizations"
           ? (() => {
-              leituraDaOrg++;
-              if (options.erroNaLeitura === leituraDaOrg)
+              readingOfOrg++;
+              if (options.erroNaLeitura === readingOfOrg)
                 return { data: null, error: { message: "falha sintética" } };
-              if (orgConsultada !== ORG) return { data: null, error: null };
-              const ativadaEm =
-                options.ativacoes?.[Math.min(leituraDaOrg - 1, options.ativacoes.length - 1)] ??
-                (options.ativacoes ? null : ATIVACAO);
-              return { data: { meta_lead_birth_enabled_at: ativadaEm }, error: null };
+              if (orgConsulted !== ORG) return { data: null, error: null };
+              const activatedIn =
+                options.ativacoes?.[Math.min(readingOfOrg - 1, options.ativacoes.length - 1)] ??
+                (options.ativacoes ? null : ACTIVATION);
+              return { data: { meta_lead_birth_enabled_at: activatedIn }, error: null };
             })()
           : {
               data:
@@ -127,7 +127,7 @@ function admin(
 
 beforeEach(() => {
   vi.restoreAllMocks();
-  vi.useFakeTimers({ now: new Date(AGORA), toFake: ["Date"] });
+  vi.useFakeTimers({ now: new Date(NOW), toFake: ["Date"] });
   vi.mocked(lerCredencial).mockResolvedValue({
     ok: true,
     credencial: {
@@ -143,8 +143,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("LeadSubmitted do nascimento causal", () => {
-  it("nao reenvia o mesmo clique pelo consumidor legado de outro lead", async () => {
+describe("Causal Birth LeadSubmitted", () => {
+  it("does not resend the same click by the legacy consumer of another lead", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { cliqueJaRegistrado: true });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
@@ -156,7 +156,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("organização sem ativação não cria claim nem POST", async () => {
+  it("organization without activation does not create claim or POST", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { ativacoes: [null] });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
@@ -167,7 +167,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("ativação vale apenas para leads posteriores e não traz antigos de volta", async () => {
+  it("activation is only valid for later leads and does not bring old ones back", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { ativacoes: ["2026-10-04T02:00:00Z"] });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
@@ -178,8 +178,8 @@ describe("LeadSubmitted do nascimento causal", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("desativação após claim bloqueia o POST e assenta o ledger", async () => {
-    const db = admin({ meta_capi_lead_birth_v1: proof }, { ativacoes: [ATIVACAO, null] });
+  it("deactivation after claim blocks POST and resets the ledger", async () => {
+    const db = admin({ meta_capi_lead_birth_v1: proof }, { ativacoes: [ACTIVATION, null] });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
       status: "skipped",
@@ -193,7 +193,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("reativação não recupera lead nascido antes do novo corte", async () => {
+  it("reactivation does not recover leads born before the new cut", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { ativacoes: ["2026-10-04T01:00:30Z"] });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     expect(
@@ -211,7 +211,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("erro de leitura da configuração agenda retry, sem tratar como desativação", async () => {
+  it("error reading the retry schedule configuration, without treating it as deactivation", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { erroNaLeitura: 1 });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
@@ -222,7 +222,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("falha de leitura depois do claim libera lease e agenda retry", async () => {
+  it("read failure after claim releases lease and schedule retry", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof }, { erroNaLeitura: 2 });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
@@ -236,21 +236,21 @@ describe("LeadSubmitted do nascimento causal", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("não usa ativação de outra organização", async () => {
+  it("does not use activation from another organization", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    const outraOrg = "77777777-7777-4777-8777-777777777777";
+    const otherOrg = "77777777-7777-4777-8777-777777777777";
     expect(
-      await conversaoDeNascimentoMetaHandler.handle(row({ organization_id: outraOrg })),
+      await conversaoDeNascimentoMetaHandler.handle(row({ organization_id: otherOrg })),
     ).toMatchObject({
       status: "skipped",
       detail: "lead_submitted_desativado",
     });
-    expect(db.filters).toContainEqual(["organizations", "id", outraOrg]);
+    expect(db.filters).toContainEqual(["organizations", "id", otherOrg]);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("usa o clique do lead, a data de nascimento e nenhum valor financeiro", async () => {
+  it("uses the lead click, date of birth and no financial value", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof });
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
@@ -258,7 +258,7 @@ describe("LeadSubmitted do nascimento causal", () => {
 
     const result = await conversaoDeNascimentoMetaHandler.handle(row());
 
-    expect(result.status).toBe("skipped"); // evento de teste não equivale a envio real
+    expect(result.status).toBe("skipped");
     expect(fetchSpy).toHaveBeenCalledOnce();
     const request = fetchSpy.mock.calls[0]?.[1] as RequestInit;
     const body = JSON.parse(String(request.body));
@@ -287,7 +287,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     );
   });
 
-  it("recusa evento com mais de sete dias sem chamar a Meta", async () => {
+  it("refuses event older than seven days without calling the Goal", async () => {
     vi.setSystemTime(new Date(Date.parse(BIRTH) + 8 * 24 * 60 * 60 * 1000));
     const db = admin({ meta_capi_lead_birth_v1: proof });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
@@ -312,7 +312,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     ["first-touch antigo", { ad_platform: "meta_ads", ad_source_id: "clique-antigo" }],
     ["UTM/site", { ad_platform: "site", utm_source: "instagram" }],
     ["só ad_id", { ad_id: "anuncio-123", source_id: "anuncio-123" }],
-  ])("%s não chama Meta", async (_name, metadata) => {
+  ])("%s does not call Meta", async (nameLocal, metadata) => {
     const db = admin(metadata);
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const result = await conversaoDeNascimentoMetaHandler.handle(row());
@@ -321,7 +321,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     expect(db.rpc).not.toHaveBeenCalledWith("fn_claim_meta_lead_submitted", expect.anything());
   });
 
-  it("prova com clique diferente da mensagem persistida falha fechada", async () => {
+  it("test with click different from persisted message failed closed", async () => {
     const db = admin({ meta_capi_lead_birth_v1: { ...proof, ctwa_clid: "outro-clique" } });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     expect(await conversaoDeNascimentoMetaHandler.handle(row())).toMatchObject({
@@ -332,7 +332,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     expect(db.rpc).not.toHaveBeenCalled();
   });
 
-  it("prova com horário diferente da mensagem persistida falha fechada", async () => {
+  it("test with time different from the persisted message failed closed", async () => {
     const db = admin({
       meta_capi_lead_birth_v1: { ...proof, captured_at: "2026-10-03T01:00:00.000Z" },
     });
@@ -345,7 +345,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     expect(db.rpc).not.toHaveBeenCalled();
   });
 
-  it("linha do ledger com plataforma ou event_id incompatível é erro explícito, sem HTTP", async () => {
+  it("ledger line with incompatible platform or event_id is an explicit error, without HTTP", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof });
     db.rpc.mockResolvedValue({
       data: { acquired: false, status: "invalid_ledger" },
@@ -359,7 +359,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("falha transitória libera lease e reusa o mesmo event_id na tentativa seguinte", async () => {
+  it("transient failure releases lease and reuses the same event_id in the next attempt", async () => {
     const db = admin({ meta_capi_lead_birth_v1: proof });
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
@@ -377,7 +377,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     );
   });
 
-  it("ignora entity_kind legado e reenvio de outro evento", async () => {
+  it("ignore legacy entity_kind and resend another event", async () => {
     admin({ meta_capi_lead_birth_v1: proof });
     expect(
       (await conversaoDeNascimentoMetaHandler.handle(row({ entity_kind: "lead" }))).status,
@@ -394,7 +394,7 @@ describe("LeadSubmitted do nascimento causal", () => {
     ).toBe("skipped");
   });
 
-  it("reenvio do nascimento não aciona Purchase, QualifiedLead ou MetaEtapa", async () => {
+  it("Resubmitting the birth does not trigger Purchase, QualifiedLead or MetaEtapa", async () => {
     admin({});
     const retry = row({
       event_type: "ad_conversion.retry_requested",

@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA = path.join(process.cwd(), "evidence/inbox-anuncio-de-origem");
+const EVIDENCE = path.join(process.cwd(), "evidence/inbox-anuncio-de-origem");
 
 interface Creds {
   password: string;
@@ -21,65 +21,65 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-const PREFIXO = "Anuncio de Origem E2E";
-const NOME_DO_CONTATO = `${PREFIXO} ${Date.now()}`;
-const MINIATURA_A = "https://scontent.e2e-anuncio.test/lavadora.svg";
+const PREFIX = "Anuncio de Origem E2E";
+const NAME_OF_CONTACT = `${PREFIX} ${Date.now()}`;
+const MINIATURA = "https://scontent.e2e-anuncio.test/lavadora.svg";
 const MINIATURA_B = "https://scontent.e2e-anuncio.test/protetor.svg";
-const ANUNCIO_A = {
+const AD = {
   titulo: "FRETE GRÁTIS",
   texto: "Lavadora de alta pressão: lave o carro com a sua mangueira. Pague na entrega.",
   ad_id: "120200000000000001",
   url: "https://fb.me/lavadora-e2e",
-  miniatura: MINIATURA_A,
+  miniatura: MINIATURA,
 };
-const ANUNCIO_B = {
+const AD_B = {
   titulo: "ENTREGA RÁPIDA",
   texto: "Protetor solar para carro: proteja o painel do sol.",
   ad_id: "120200000000000002",
   url: "https://fb.me/protetor-e2e",
   miniatura: MINIATURA_B,
 };
-const PRIMEIRA = "Oi, qual é o preço?";
-const SEGUNDA = "E o protetor, quanto custa?";
+const FIRST = "Oi, qual é o preço?";
+const SECOND = "E o protetor, quanto custa?";
 
 let creds: Creds;
-let conversaId = "";
+let conversationId = "";
 
-const svg = (cor: string, rotulo: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="${cor}"/>` +
-  `<text x="60" y="68" font-size="22" text-anchor="middle" fill="#fff" font-family="sans-serif">${rotulo}</text></svg>`;
+const svg = (color: string, label: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="${color}"/>` +
+  `<text x="60" y="68" font-size="22" text-anchor="middle" fill="#fff" font-family="sans-serif">${label}</text></svg>`;
 
-async function servirMiniaturas(page: Page): Promise<void> {
-  await page.route("https://scontent.e2e-anuncio.test/**", (rota) =>
-    rota.fulfill({
+async function serveMiniaturas(page: Page): Promise<void> {
+  await page.route("https://scontent.e2e-anuncio.test/**", (route) =>
+    route.fulfill({
       contentType: "image/svg+xml",
-      body: rota.request().url().includes("protetor") ? svg("#c2410c", "PROTETOR") : svg("#1d4ed8", "LAVADORA"),
+      body: route.request().url().includes("protetor") ? svg("#c2410c", "PROTETOR") : svg("#1d4ed8", "LAVADORA"),
     }),
   );
 }
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-async function limpar(): Promise<void> {
-  const { data } = await admin
+async function clean(): Promise<void> {
+  const { data: date } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", creds.org_id)
-    .like("display_name", `${PREFIXO}%`);
-  const ids = ((data as Array<{ id: string }> | null) ?? []).map((c) => c.id);
+    .like("display_name", `${PREFIX}%`);
+  const ids = ((date as Array<{ id: string }> | null) ?? []).map((c) => c.id);
   if (ids.length === 0) return;
   await admin.from("messages").delete().in("contact_id", ids);
   await admin.from("conversations").delete().in("contact_id", ids);
   await admin.from("contacts").delete().in("id", ids);
 }
 
-test.describe("Inbox — o anúncio que trouxe a pessoa aparece na conversa e no painel", () => {
+test.describe("Inbox — the ad that brought the person appears in the conversation and on the panel", () => {
   test.describe.configure({ timeout: 180_000 });
 
   test.beforeAll(async () => {
@@ -87,17 +87,17 @@ test.describe("Inbox — o anúncio que trouxe a pessoa aparece na conversa e no
       execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
     }
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-    await limpar();
+    await clean();
 
-    const { data: sessaoExistente } = await admin
+    const { data: sessionExisting } = await admin
       .from("channel_sessions")
       .select("id")
       .eq("organization_id", creds.org_id)
       .limit(1)
       .maybeSingle();
-    let sessaoId = (sessaoExistente as { id: string } | null)?.id ?? null;
-    if (!sessaoId) {
-      const { data, error } = await admin
+    let sessionId = (sessionExisting as { id: string } | null)?.id ?? null;
+    if (!sessionId) {
+      const { data: date, error } = await admin
         .from("channel_sessions")
         .insert({
           organization_id: creds.org_id,
@@ -107,108 +107,103 @@ test.describe("Inbox — o anúncio que trouxe a pessoa aparece na conversa e no
         .select("id")
         .single();
       if (error) throw new Error(`channel_sessions: ${error.message}`);
-      sessaoId = (data as { id: string }).id;
+      sessionId = (date as { id: string }).id;
     }
 
     const t0 = Date.now() - 60_000;
-    // O contato como `estamparAtribuicaoDoContato` o carimba no primeiro clique.
-    const { data: contato, error: erroContato } = await admin
+    const { data: contact, error: errorContact } = await admin
       .from("contacts")
       .insert({
         organization_id: creds.org_id,
-        display_name: NOME_DO_CONTATO,
+        display_name: NAME_OF_CONTACT,
         phone_number: `+55119${String(Date.now()).slice(-8)}`,
         source: "meta_ads",
         source_metadata: {
           ad_platform: "meta_ads",
           ad_source_id: "clique-e2e",
-          ad_id: ANUNCIO_A.ad_id,
-          ad_title: ANUNCIO_A.titulo,
-          ad_body: ANUNCIO_A.texto,
-          ad_source_url: ANUNCIO_A.url,
-          ad_thumbnail_url: MINIATURA_A,
+          ad_id: AD.ad_id,
+          ad_title: AD.titulo,
+          ad_body: AD.texto,
+          ad_source_url: AD.url,
+          ad_thumbnail_url: MINIATURA,
           ad_raw: { source_type: "ad" },
           ad_captured_at: new Date(t0).toISOString(),
         },
       })
       .select("id")
       .single();
-    if (erroContato) throw new Error(`contacts: ${erroContato.message}`);
-    const contatoId = (contato as { id: string }).id;
+    if (errorContact) throw new Error(`contacts: ${errorContact.message}`);
+    const contactId = (contact as { id: string }).id;
 
-    const { data: conversa, error: erroConversa } = await admin
+    const { data: conversation, error: errorConversation } = await admin
       .from("conversations")
       .insert({
         organization_id: creds.org_id,
-        contact_id: contatoId,
-        channel_session_id: sessaoId,
+        contact_id: contactId,
+        channel_session_id: sessionId,
         status: "open",
         last_message_at: new Date(t0 + 2000).toISOString(),
         last_inbound_at: new Date(t0 + 2000).toISOString(),
       })
       .select("id")
       .single();
-    if (erroConversa) throw new Error(`conversations: ${erroConversa.message}`);
-    conversaId = (conversa as { id: string }).id;
+    if (errorConversation) throw new Error(`conversations: ${errorConversation.message}`);
+    conversationId = (conversation as { id: string }).id;
 
     const base = {
       organization_id: creds.org_id,
-      conversation_id: conversaId,
-      channel_session_id: sessaoId,
-      contact_id: contatoId,
+      conversation_id: conversationId,
+      channel_session_id: sessionId,
+      contact_id: contactId,
       direction: "inbound",
       status: "received",
       sent_via: "external_device",
       type: "text",
     };
-    const linhas = [
-      { ...base, body: PRIMEIRA, metadata: { anuncio: ANUNCIO_A }, sent_at: new Date(t0).toISOString(), created_at: new Date(t0).toISOString() },
-      // Voltou dias depois por OUTRO anúncio: é o que o painel chama de mais recente.
-      { ...base, body: SEGUNDA, metadata: { anuncio: ANUNCIO_B }, sent_at: new Date(t0 + 2000).toISOString(), created_at: new Date(t0 + 2000).toISOString() },
+    const rows = [
+      { ...base, body: FIRST, metadata: { anuncio: AD }, sent_at: new Date(t0).toISOString(), created_at: new Date(t0).toISOString() },
+      { ...base, body: SECOND, metadata: { anuncio: AD_B }, sent_at: new Date(t0 + 2000).toISOString(), created_at: new Date(t0 + 2000).toISOString() },
     ];
-    for (const linha of linhas) {
-      const { error } = await admin.from("messages").insert(linha);
-      if (error) throw new Error(`messages (${linha.body}): ${error.message}`);
+    for (const row of rows) {
+      const { error } = await admin.from("messages").insert(row);
+      if (error) throw new Error(`messages (${row.body}): ${error.message}`);
     }
   });
 
   test.afterAll(async () => {
-    await limpar();
+    await clean();
   });
 
-  test("a bolha do clique mostra o anúncio, e o painel diz o de origem e o mais recente", async ({ page }) => {
-    await servirMiniaturas(page);
+  test("the click bubble shows the ad, and the panel says the original and the most recent", async ({ page }) => {
+    await serveMiniaturas(page);
     await login(page, creds.users.agent!.email, creds.password);
-    await page.goto(`/app/inbox/${conversaId}`);
-    await expect(page.getByText(PRIMEIRA, { exact: true })).toBeVisible({ timeout: 60_000 });
+    await page.goto(`/app/inbox/${conversationId}`);
+    await expect(page.getByText(FIRST, { exact: true })).toBeVisible({ timeout: 60_000 });
 
-    // Na bolha: o cartão do anúncio daquela mensagem, acima do texto do cliente.
-    const bolha = (texto: string) => page.getByTestId("message-bubble").filter({ hasText: texto });
-    const cartaoA = bolha(PRIMEIRA).getByTestId("anuncio-card");
-    await expect(cartaoA).toContainText(ANUNCIO_A.titulo);
-    await expect(cartaoA.getByRole("link", { name: /Ver an[uú]ncio/ })).toHaveAttribute("href", ANUNCIO_A.url);
+    const bubble = (text: string) => page.getByTestId("message-bubble").filter({ hasText: text });
+    const card = bubble(FIRST).getByTestId("anuncio-card");
+    await expect(card).toContainText(AD.titulo);
+    await expect(card.getByRole("link", { name: /Ver an[uú]ncio/ })).toHaveAttribute("href", AD.url);
     await expect
-      .poll(() => cartaoA.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+      .poll(() => card.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
       .toBe(true);
-    await expect(bolha(SEGUNDA).getByTestId("anuncio-card")).toContainText(ANUNCIO_B.titulo);
+    await expect(bubble(SECOND).getByTestId("anuncio-card")).toContainText(AD_B.titulo);
 
-    // No painel: o de origem (primeiro toque) e o mais recente, que é outro.
-    const painel = page.getByTestId("inbox-anuncio");
-    await expect(painel).toContainText(/Anúncio de origem|Anuncio de origen/);
-    const cartoes = painel.getByTestId("anuncio-card");
-    await expect(cartoes).toHaveCount(2);
-    await expect(cartoes.nth(0)).toContainText(ANUNCIO_A.texto);
-    await expect(painel).toContainText(/Voltou por outro anúncio|Volvió por otro anuncio/);
-    await expect(cartoes.nth(1)).toContainText(ANUNCIO_B.texto);
+    const panel = page.getByTestId("inbox-anuncio");
+    await expect(panel).toContainText(/Anúncio de origem|Anuncio de origen/);
+    const cards = panel.getByTestId("anuncio-card");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0)).toContainText(AD.texto);
+    await expect(panel).toContainText(/Voltou por outro anúncio|Volvió por otro anuncio/);
+    await expect(cards.nth(1)).toContainText(AD_B.texto);
 
-    // O cartão cabe na coluna do painel: nada sai pela lateral (medido).
-    const caixaDoPainel = await painel.boundingBox();
-    for (const c of await cartoes.all()) {
-      const caixa = await c.boundingBox();
-      expect(caixa && caixaDoPainel && caixa.x + caixa.width <= caixaDoPainel.x + caixaDoPainel.width + 1).toBeTruthy();
+    const boxOfPanel = await panel.boundingBox();
+    for (const c of await cards.all()) {
+      const box = await c.boundingBox();
+      expect(box && boxOfPanel && box.x + box.width <= boxOfPanel.x + boxOfPanel.width + 1).toBeTruthy();
     }
 
-    fs.mkdirSync(EVIDENCIA, { recursive: true });
-    await page.screenshot({ path: path.join(EVIDENCIA, "01-anuncio-na-bolha-e-no-painel.png"), animations: "disabled" });
+    fs.mkdirSync(EVIDENCE, { recursive: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "01-anuncio-na-bolha-e-no-painel.png"), animations: "disabled" });
   });
 });

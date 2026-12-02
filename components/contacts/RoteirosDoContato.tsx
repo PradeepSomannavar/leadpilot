@@ -16,36 +16,31 @@ import { ListChecks } from "@/lib/ui/icons";
 
 interface Props {
   contactId: string;
-  /** `ficha` = cartão da Visão geral; `painel` = seção compacta do painel da conversa. */
   variante?: "ficha" | "painel";
 }
 
-/**
- * A ESCOLHA do negócio desta execução (#3363), no lugar em que o roteiro
- * aparece.
- */
-function EscolhaDoNegocio({
+function ChoiceOfDeal({
   contactId,
   enrollmentId,
-  negocio,
+  negocio: deal,
 }: {
   contactId: string;
   enrollmentId: string;
   negocio: NegocioNaTela;
 }) {
   const t = useT();
-  const [escolhido, setEscolhido] = useState("");
-  const escolher = useEscolherNegocioDoRoteiro(contactId);
+  const [chosen, setChosen] = useState("");
+  const choose = useEscolherNegocioDoRoteiro(contactId);
 
-  if (negocio.vinculo !== null) {
+  if (deal.vinculo !== null) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="roteiro-negocio-fixado">
-        {t("Answers on the deal")}: {negocio.vinculo.titulo ?? t("Untitled")}
+        {t("Answers on the deal")}: {deal.vinculo.titulo ?? t("Untitled")}
       </p>
     );
   }
 
-  if (!negocio.escolha_pendente) {
+  if (!deal.escolha_pendente) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="roteiro-negocio-sem-card">
         {t(
@@ -66,11 +61,11 @@ function EscolhaDoNegocio({
         aria-label={t("Deal for this run")}
         data-testid="roteiro-escolha-do-negocio"
         className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-        value={escolhido}
-        onChange={(e) => setEscolhido(e.target.value)}
+        value={chosen}
+        onChange={(e) => setChosen(e.target.value)}
       >
         <option value="">{t("Choose the deal")}</option>
-        {negocio.candidatos.map((c) => (
+        {deal.candidatos.map((c) => (
           <option key={c.id} value={c.id}>
             {c.titulo ?? t("Untitled")}
           </option>
@@ -80,10 +75,10 @@ function EscolhaDoNegocio({
         type="button"
         size="sm"
         data-testid="roteiro-confirmar-negocio"
-        disabled={escolhido === "" || escolher.isPending}
+        disabled={chosen === "" || choose.isPending}
         onClick={() => {
-          if (escolhido === "") return;
-          escolher.mutate({ enrollmentId, leadId: escolhido });
+          if (chosen === "") return;
+          choose.mutate({ enrollmentId, leadId: chosen });
         }}
       >
         {t("Confirm deal")}
@@ -92,47 +87,43 @@ function EscolhaDoNegocio({
   );
 }
 
-/**
- * O que os ROTEIROS de atendimento coletaram deste contato (achado 1 da prova
- * prática do #1130: o dado ia para o banco e não aparecia em tela nenhuma).
- */
-export function RoteirosDoContato({ contactId, variante = "ficha" }: Props) {
+export function RoteirosDoContato({ contactId, variante: variantLocal = "ficha" }: Props) {
   const t = useT();
   const { activeOrg } = useAuth();
-  const ligado = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
-  const { data, isLoading } = useRoteirosDoContato(contactId, ligado);
+  const enabled = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
+  const { data, isLoading } = useRoteirosDoContato(contactId, enabled);
 
-  if (!ligado) return null;
+  if (!enabled) return null;
   if (isLoading) return <Skeleton className="h-16 w-full" />;
   if (!data || data.length === 0) return null;
 
-  const compacto = variante === "painel";
-  const conteudo = (
+  const compact = variantLocal === "painel";
+  const content = (
     <div className="space-y-4" data-testid="roteiros-do-contato">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <ListChecks size={16} aria-hidden className="text-text-muted" />
         {t("Answers from support scripts")}
       </h3>
-      {data.map((roteiro) => (
-        <section key={roteiro.enrollment_id} className="space-y-2" data-testid={`roteiro-${roteiro.enrollment_id}`}>
+      {data.map((script) => (
+        <section key={script.enrollment_id} className="space-y-2" data-testid={`roteiro-${script.enrollment_id}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium">{roteiro.nome}</p>
-            <Badge variant={tomDoStatus(roteiro.status)}>{rotuloDoStatus(roteiro.status, t)}</Badge>
+            <p className="text-sm font-medium">{script.nome}</p>
+            <Badge variant={tomDoStatus(script.status)}>{rotuloDoStatus(script.status, t)}</Badge>
           </div>
-          {roteiro.negocio !== undefined && (
-            <EscolhaDoNegocio
+          {script.negocio !== undefined && (
+            <ChoiceOfDeal
               contactId={contactId}
-              enrollmentId={roteiro.enrollment_id}
-              negocio={roteiro.negocio}
+              enrollmentId={script.enrollment_id}
+              negocio={script.negocio}
             />
           )}
-          <dl className={compacto ? "space-y-1 text-sm" : "grid grid-cols-1 gap-2 text-sm md:grid-cols-2"}>
-            {roteiro.campos.map((campo) => (
-              <div key={campo.key} data-testid={`roteiro-campo-${campo.key}`}>
-                <dt className="text-xs uppercase text-muted-foreground">{campo.label}</dt>
-                <dd className={campo.valor === null ? "text-muted-foreground" : ""}>
-                  {campo.valor ??
-                    (campo.onde === "negocio" ? t("on the deal card") : t("not answered"))}
+          <dl className={compact ? "space-y-1 text-sm" : "grid grid-cols-1 gap-2 text-sm md:grid-cols-2"}>
+            {script.campos.map((field) => (
+              <div key={field.key} data-testid={`roteiro-campo-${field.key}`}>
+                <dt className="text-xs uppercase text-muted-foreground">{field.label}</dt>
+                <dd className={field.valor === null ? "text-muted-foreground" : ""}>
+                  {field.valor ??
+                    (field.onde === "negocio" ? t("on the deal card") : t("not answered"))}
                 </dd>
               </div>
             ))}
@@ -142,5 +133,5 @@ export function RoteirosDoContato({ contactId, variante = "ficha" }: Props) {
     </div>
   );
 
-  return compacto ? conteudo : <Card className="p-4">{conteudo}</Card>;
+  return compact ? content : <Card className="p-4">{content}</Card>;
 }

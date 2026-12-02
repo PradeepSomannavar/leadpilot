@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { getLeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-const PESSOA = "11111111-1111-4111-8111-111111111111";
-const OUTRA_PESSOA = "22222222-2222-4222-8222-222222222222";
-// `phone` nulo: o schema do participante aceita nome sem telefone, e este
-// arquivo não precisa de número nenhum para provar quem falou.
-const GRUPO = { name: "Dona", phone: null, lid: null };
+const PERSON = "11111111-1111-4111-8111-111111111111";
+const OTHER_PERSON = "22222222-2222-4222-8222-222222222222";
 
-type Linha = Record<string, unknown>;
 
-/** Uma linha de `messages` como a consulta do histórico a devolve. */
-function linha(extra: Linha): Linha {
+const GROUP = { name: "Dona", phone: null, lid: null };
+
+type Row = Record<string, unknown>;
+
+
+function row(extra: Row): Row {
   return {
     direction: "outbound",
     type: "text",
@@ -28,21 +28,21 @@ function linha(extra: Linha): Linha {
   };
 }
 
-interface Consulta {
+interface Query {
   sql: string;
   params: unknown[];
 }
 
-function dbFalso(
-  mensagens: Linha[],
-  nomes: Array<{ user_id: string; full_name: string | null }> = [],
+function dbFalse(
+  messages: Row[],
+  names: Array<{ user_id: string; full_name: string | null }> = [],
 ) {
-  const consultas: Consulta[] = [];
+  const queries: Query[] = [];
   return {
-    consultas,
+    consultas: queries,
     db: {
       query: async (sql: string, params: unknown[]) => {
-        consultas.push({ sql, params });
+        queries.push({ sql, params });
         if (sql.includes("from contacts")) {
           return {
             rows: [
@@ -61,9 +61,9 @@ function dbFalso(
             ],
           };
         }
-        if (sql.includes("from messages")) return { rows: mensagens };
+        if (sql.includes("from messages")) return { rows: messages };
         if (sql.includes("select id from conversations")) return { rows: [{ id: "conv-1" }] };
-        if (sql.includes("fn_nomes_dos_membros")) return { rows: nomes };
+        if (sql.includes("fn_nomes_dos_membros")) return { rows: names };
         return { rows: [] };
       },
     },
@@ -71,29 +71,29 @@ function dbFalso(
 }
 
 const KNOBS = { historyLimit: 20, maxTokens: 100_000 };
-const ENTRADA = { tenantId: "org-1", leadId: "contato-1", fuso: "America/Sao_Paulo" };
+const ENTRY = { tenantId: "org-1", leadId: "contato-1", fuso: "America/Sao_Paulo" };
 
-async function contexto(
-  mensagens: Linha[],
-  nomes: Array<{ user_id: string; full_name: string | null }> = [],
+async function context(
+  messages: Row[],
+  names: Array<{ user_id: string; full_name: string | null }> = [],
 ) {
-  const { db, consultas } = dbFalso(mensagens, nomes);
-  const r = await getLeadContext(db as never, {} as never, ENTRADA, KNOBS);
+  const { db, consultas: queries } = dbFalse(messages, names);
+  const r = await getLeadContext(db as never, {} as never, ENTRY, KNOBS);
   if (!r.ok) throw new Error(JSON.stringify(r));
-  return { ctx: r.context, consultas };
+  return { ctx: r.context, consultas: queries };
 }
 
-describe("#4580 — o histórico diz quem escreveu cada mensagem enviada", () => {
-  it("agente A, agente B e uma pessoa da equipe chegam como TRÊS autores", async () => {
-    // A consulta devolve da mais nova para a mais antiga; o contexto inverte.
-    const { ctx } = await contexto(
+describe("#4580 — history tells who wrote each message sent", () => {
+  it("agent A, agent B and one person from the team arrive as THREE authors", async () => {
+
+    const { ctx } = await context(
       [
-        linha({ id: "m4", direction: "inbound", sent_via: "external_device" }),
-        linha({ id: "m3", sent_via: "user", sent_by_user_id: PESSOA }),
-        linha({ id: "m2", sent_via: "ai", metadata: { ai_actor_id: "run-2", ai_actor_name: "Bia" } }),
-        linha({ id: "m1", sent_via: "ai", metadata: { ai_actor_id: "run-1", ai_actor_name: "Clara" } }),
+        row({ id: "m4", direction: "inbound", sent_via: "external_device" }),
+        row({ id: "m3", sent_via: "user", sent_by_user_id: PERSON }),
+        row({ id: "m2", sent_via: "ai", metadata: { ai_actor_id: "run-2", ai_actor_name: "Bia" } }),
+        row({ id: "m1", sent_via: "ai", metadata: { ai_actor_id: "run-1", ai_actor_name: "Clara" } }),
       ],
-      [{ user_id: PESSOA, full_name: "Andreia Cristina de Souza" }],
+      [{ user_id: PERSON, full_name: "Andreia Cristina de Souza" }],
     );
 
     expect(ctx.messages.map((m) => m.sender)).toEqual([
@@ -103,98 +103,98 @@ describe("#4580 — o histórico diz quem escreveu cada mensagem enviada", () =>
       undefined,
     ]);
 
-    const autores = ctx.messages.map((m) => m.sender?.name);
-    expect(new Set(autores.filter((n) => n !== undefined)).size).toBe(3);
+    const authors = ctx.messages.map((m) => m.sender?.name);
+    expect(new Set(authors.filter((n) => n !== undefined)).size).toBe(3);
   });
 
-  it("o autor viaja no MESMO campo e shape do grupo — nada de segundo campo", async () => {
-    const { ctx } = await contexto([
-      linha({ id: "m1", sent_via: "ai", metadata: { ai_actor_name: "Clara" } }),
+  it("the author travels in the SAME field and shape as the group — no second field", async () => {
+    const { ctx } = await context([
+      row({ id: "m1", sent_via: "ai", metadata: { ai_actor_name: "Clara" } }),
     ]);
     expect(Object.keys(ctx.messages[0]!.sender!)).toEqual(["name", "phone"]);
     expect(ctx.messages[0]!.sender).toEqual({ name: "IA · Clara", phone: null });
   });
 
-  it("recebida 1:1 continua sem autor, e a de grupo continua com o participante", async () => {
-    const { ctx } = await contexto([
-      linha({ id: "m3", direction: "inbound", metadata: { group_sender: GRUPO } }),
-      linha({ id: "m2", direction: "inbound", metadata: { raw_type: "chat" } }),
-      linha({ id: "m1", sent_via: "ai", metadata: { ai_actor_name: "Clara" } }),
+  it("received 1:1 remains without author, and the group remains with the participant", async () => {
+    const { ctx } = await context([
+      row({ id: "m3", direction: "inbound", metadata: { group_sender: GROUP } }),
+      row({ id: "m2", direction: "inbound", metadata: { raw_type: "chat" } }),
+      row({ id: "m1", sent_via: "ai", metadata: { ai_actor_name: "Clara" } }),
     ]);
-    const recebidas = ctx.messages.filter((m) => m.direction === "inbound");
-    expect(recebidas[0]).not.toHaveProperty("sender");
-    expect(recebidas[1]!.sender).toEqual({ name: GRUPO.name, phone: GRUPO.phone });
+    const received = ctx.messages.filter((m) => m.direction === "inbound");
+    expect(received[0]).not.toHaveProperty("sender");
+    expect(received[1]!.sender).toEqual({ name: GROUP.name, phone: GROUP.phone });
   });
 
-  it("registro antigo sem autor não derruba a montagem nem inventa nome", async () => {
-    const { ctx } = await contexto([
-      linha({ id: "m4" }),
-      linha({ id: "m3", sent_via: "crm", sent_by_user_id: null }),
-      linha({ id: "m2", sent_via: "ai", metadata: null }),
-      linha({ id: "m1", sent_via: null, metadata: null }),
+  it("old record without author does not overturn the assembly or invent a name", async () => {
+    const { ctx } = await context([
+      row({ id: "m4" }),
+      row({ id: "m3", sent_via: "crm", sent_by_user_id: null }),
+      row({ id: "m2", sent_via: "ai", metadata: null }),
+      row({ id: "m1", sent_via: null, metadata: null }),
     ]);
     expect(ctx.messages.map((m) => m.sender)).toEqual([
-      undefined, // sem a coluna do autor: não há o que afirmar
-      { name: "AI", phone: null }, // IA anterior ao nome gravado (#3649)
-      { name: "Agent", phone: null }, // crm sem id: o default da coluna
+      undefined,
+      { name: "AI", phone: null },
+      { name: "Agent", phone: null },
       { name: "Agent", phone: null },
     ]);
   });
 
-  it("quem enviou pela tela sai com o nome resolvido em UMA consulta de ids distintos", async () => {
-    const { consultas } = await contexto(
+  it("whoever sent it through the screen comes out with the name resolved in ONE query of different ids", async () => {
+    const { consultas: queries } = await context(
       [
-        linha({ id: "m3", sent_via: "user", sent_by_user_id: PESSOA }),
-        linha({ id: "m2", sent_via: "crm", sent_by_user_id: PESSOA }),
-        linha({ id: "m1", sent_via: "user", sent_by_user_id: OUTRA_PESSOA }),
+        row({ id: "m3", sent_via: "user", sent_by_user_id: PERSON }),
+        row({ id: "m2", sent_via: "crm", sent_by_user_id: PERSON }),
+        row({ id: "m1", sent_via: "user", sent_by_user_id: OTHER_PERSON }),
       ],
       [
-        { user_id: PESSOA, full_name: "Andreia Cristina" },
-        { user_id: OUTRA_PESSOA, full_name: "Thamyres" },
+        { user_id: PERSON, full_name: "Andreia Cristina" },
+        { user_id: OTHER_PERSON, full_name: "Thamyres" },
       ],
     );
-    const deNomes = consultas.filter((c) => c.sql.includes("fn_nomes_dos_membros"));
-    expect(deNomes).toHaveLength(1);
-    expect(deNomes[0]!.params).toEqual(["org-1", [OUTRA_PESSOA, PESSOA]]);
+    const ofNames = queries.filter((c) => c.sql.includes("fn_nomes_dos_membros"));
+    expect(ofNames).toHaveLength(1);
+    expect(ofNames[0]!.params).toEqual(["org-1", [OTHER_PERSON, PERSON]]);
   });
 
-  it("a consulta do histórico lê a coluna de quem enviou nas DUAS janelas", async () => {
-    const { consultas } = await contexto([linha({ id: "m1", sent_via: "ai" })]);
-    const historico = consultas.find((c) => c.sql.includes("from messages"));
-    expect(historico).toBeDefined();
-    // Duas janelas (últimas N mensagens e o modelo fixado): sem a coluna em UMA
-    // delas, metade do histórico volta a não dizer quem escreveu — em silêncio.
-    expect(historico!.sql.split("sent_via, sent_by_user_id, sent_on_behalf_of_user_id").length - 1).toBe(2);
+  it("the history query reads the sender column in BOTH windows", async () => {
+    const { consultas: queries } = await context([row({ id: "m1", sent_via: "ai" })]);
+    const history = queries.find((c) => c.sql.includes("from messages"));
+    expect(history).toBeDefined();
+
+
+    expect(history!.sql.split("sent_via, sent_by_user_id, sent_on_behalf_of_user_id").length - 1).toBe(2);
   });
 
-  it("'em nome de' só vale com a coluna gravada pelo servidor, a mesma guarda do balão", async () => {
-    const { ctx } = await contexto([
-      linha({
+  it("'in the name of' is only valid with the column recorded by the server, the same guard as the balloon", async () => {
+    const { ctx } = await context([
+      row({
         id: "m2",
         sent_via: "ai",
         sent_on_behalf_of_user_id: null,
         metadata: { ai_actor_name: "Clara", sent_on_behalf: { user_name: "Outro Nome" } },
       }),
-      linha({
+      row({
         id: "m1",
         sent_via: "system",
-        sent_on_behalf_of_user_id: PESSOA,
+        sent_on_behalf_of_user_id: PERSON,
         metadata: { sent_on_behalf: { user_name: "Andreia Cristina de Souza", token_name: "ERP" } },
       }),
     ]);
     expect(ctx.messages.map((m) => m.sender)).toEqual([
-      // coluna preenchida: a pessoa, e só o primeiro nome, como nos outros ramos
+
       { name: "Atendente · Andreia", phone: null },
-      // coluna nula: o metadata não decide o autor
+
       { name: "IA · Clara", phone: null },
     ]);
   });
 
-  it("conversa sem enviada de gente não paga a consulta de nomes", async () => {
-    const { consultas } = await contexto([
-      linha({ id: "m2", direction: "inbound" }),
-      linha({ id: "m1", sent_via: "ai", metadata: { ai_actor_name: "Clara" } }),
+  it("conversation without sending people don't pay for name consultation", async () => {
+    const { consultas: queries } = await context([
+      row({ id: "m2", direction: "inbound" }),
+      row({ id: "m1", sent_via: "ai", metadata: { ai_actor_name: "Clara" } }),
     ]);
-    expect(consultas.some((c) => c.sql.includes("fn_nomes_dos_membros"))).toBe(false);
+    expect(queries.some((c) => c.sql.includes("fn_nomes_dos_membros"))).toBe(false);
   });
 });

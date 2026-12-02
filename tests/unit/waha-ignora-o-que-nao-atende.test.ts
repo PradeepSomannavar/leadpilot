@@ -3,15 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONVERSAS_IGNORADAS, WahaClient } from "@/lib/waha/client";
 
 const fetchOriginal = globalThis.fetch;
-let chamadas: { url: string; metodo: string; corpo: unknown }[] = [];
+let calls: { url: string; metodo: string; corpo: unknown }[] = [];
 
-function espionar(respostas: Record<string, number>) {
+function espionar(responses: Record<string, number>) {
   globalThis.fetch = vi.fn(async (url: unknown, init?: unknown) => {
     const u = String(url);
     const i = (init ?? {}) as { method?: string; body?: string };
-    chamadas.push({ url: u, metodo: i.method ?? "GET", corpo: i.body ? JSON.parse(i.body) : null });
+    calls.push({ url: u, metodo: i.method ?? "GET", corpo: i.body ? JSON.parse(i.body) : null });
     const status =
-      Object.entries(respostas).find(([frag]) => u.includes(frag))?.[1] ?? 200;
+      Object.entries(responses).find(([frag]) => u.includes(frag))?.[1] ?? 200;
     return {
       ok: status >= 200 && status < 300,
       status,
@@ -21,72 +21,72 @@ function espionar(respostas: Record<string, number>) {
   }) as unknown as typeof fetch;
 }
 
-beforeEach(() => { chamadas = []; });
+beforeEach(() => { calls = []; });
 afterEach(() => { globalThis.fetch = fetchOriginal; });
 
-describe("a sessão nasce ignorando o que o CRM não atende", () => {
-  it("a criação leva as quatro categorias", async () => {
+describe("the session is born ignoring what the CRM does not address", () => {
+  it("creation takes the four categories", async () => {
     espionar({});
     await new WahaClient("http://w", "k").startSession("s1");
-    const criacao = chamadas.find((c) => c.url.endsWith("/api/sessions") && c.metodo === "POST");
-    expect((criacao?.corpo as { config?: { ignore?: unknown } })?.config?.ignore).toEqual({
+    const creation = calls.find((c) => c.url.endsWith("/api/sessions") && c.metodo === "POST");
+    expect((creation?.corpo as { config?: { ignore?: unknown } })?.config?.ignore).toEqual({
       status: true, broadcast: true, channels: true, groups: true,
     });
   });
 
-  it("os estados são a categoria que mais pesava — não podem sair da lista", () => {
-    // 271 MB de 395 MB, sozinhos. Se alguém "aliviar" o filtro, é por aqui que
-    // o banco volta a crescer 23 MB/dia.
+  it("states are the category that weighs the most — they cannot leave the list", () => {
+
+
     expect(CONVERSAS_IGNORADAS.status, "os estados voltaram a ser recebidos").toBe(true);
   });
 });
 
-describe("sessão que JÁ existe é corrigida — sem levar a config junto", () => {
-  /** Duble que responde ao GET da sessão e registra o que o PUT mandou. */
-  function comSessao(configAtual: unknown) {
-    const vistos: { metodo: string; corpo: unknown }[] = [];
+describe("session that ALREADY exists is corrected — without taking the config along", () => {
+
+  function withSession(configCurrent: unknown) {
+    const seen: { metodo: string; corpo: unknown }[] = [];
     globalThis.fetch = vi.fn(async (url: unknown, init?: unknown) => {
       const u = String(url);
       const i2 = (init ?? {}) as { method?: string; body?: string };
       const m = i2.method ?? "GET";
-      vistos.push({ metodo: m, corpo: i2.body ? JSON.parse(i2.body) : null });
+      seen.push({ metodo: m, corpo: i2.body ? JSON.parse(i2.body) : null });
       if (m === "POST" && u.endsWith("/api/sessions")) {
         return { ok: false, status: 422, json: async () => ({ statusCode: 422, error: "Unprocessable Entity", message: "Session 's1' already exists. Use PUT to update it." }), text: async (): Promise<string> => "" };
       }
       if (m === "GET") {
-        return { ok: true, status: 200, json: async () => ({ name: "s1", status: "WORKING", engine: { engine: "NOWEB" }, config: configAtual }), text: async (): Promise<string> => "" };
+        return { ok: true, status: 200, json: async () => ({ name: "s1", status: "WORKING", engine: { engine: "NOWEB" }, config: configCurrent }), text: async (): Promise<string> => "" };
       }
       return { ok: true, status: 200, json: async () => ({ status: "WORKING" }), text: async (): Promise<string> => "" };
     }) as unknown as typeof fetch;
-    return vistos;
+    return seen;
   }
 
   const WEBHOOKS = [{ url: "https://crm/webhook", events: ["message.any"] }];
 
-  it("o PUT PRESERVA os webhooks — sem isso o canal fica mudo", async () => {
-    const vistos = comSessao({ webhooks: WEBHOOKS });
+  it("PUT PRESERVES webhooks — without it the channel is muted", async () => {
+    const seen = withSession({ webhooks: WEBHOOKS });
     await new WahaClient("http://w", "k").startSession("s1");
-    const put = vistos.find((v) => v.metodo === "PUT");
+    const put = seen.find((v) => v.metodo === "PUT");
     const cfg = (put?.corpo as { config?: Record<string, unknown> })?.config;
     expect(cfg?.webhooks, "o PUT apagou os webhooks da sessão").toEqual(WEBHOOKS);
     expect(cfg?.ignore).toEqual(CONVERSAS_IGNORADAS);
   });
 
-  it("não reescreve quando já está como queremos", async () => {
-    // Este caminho roda em TODA reconexão, e o PUT REINICIA a sessão. Um
-    // restart por rodada seria pior que o gasto que ele evita.
-    const vistos = comSessao({ webhooks: WEBHOOKS, ignore: { ...CONVERSAS_IGNORADAS } });
+  it("Don't rewrite it when it's already the way we want it", async () => {
+
+
+    const seen = withSession({ webhooks: WEBHOOKS, ignore: { ...CONVERSAS_IGNORADAS } });
     await new WahaClient("http://w", "k").startSession("s1");
-    expect(vistos.some((v) => v.metodo === "PUT"), "reiniciou a sessão à toa").toBe(false);
+    expect(seen.some((v) => v.metodo === "PUT"), "reiniciou a sessão à toa").toBe(false);
   });
 
-  it("se não conseguir LER a config, não escreve nada", async () => {
-    // Sem saber o que há lá, escrever é apostar o canal inteiro numa economia
-    // de bytes.
-    const vistos: { metodo: string }[] = [];
+  it("If you can't READ the config, don't write anything", async () => {
+
+
+    const seen: { metodo: string }[] = [];
     globalThis.fetch = vi.fn(async (url: unknown, init?: unknown) => {
       const m = ((init ?? {}) as { method?: string }).method ?? "GET";
-      vistos.push({ metodo: m });
+      seen.push({ metodo: m });
       if (m === "POST" && String(url).endsWith("/api/sessions")) {
         return { ok: false, status: 422, json: async () => ({ statusCode: 422, error: "Unprocessable Entity", message: "Session 's1' already exists. Use PUT to update it." }), text: async (): Promise<string> => "" };
       }
@@ -94,12 +94,12 @@ describe("sessão que JÁ existe é corrigida — sem levar a config junto", () 
       return { ok: true, status: 200, json: async () => ({ status: "WORKING" }), text: async (): Promise<string> => "" };
     }) as unknown as typeof fetch;
     await expect(new WahaClient("http://w", "k").startSession("s1")).rejects.toThrow("waha_create_500");
-    expect(vistos.some((v) => v.metodo === "PUT"), "escreveu às cegas").toBe(false);
+    expect(seen.some((v) => v.metodo === "PUT"), "escreveu às cegas").toBe(false);
   });
 
-  it("falha da convergência não impede a sessão de iniciar", async () => {
-    // Só a leitura oportunista da convergência falha. Identidade e engine
-    // continuam provados pela confirmação inicial e pelo GET depois do start.
+  it("Convergence failure does not prevent the session from starting", async () => {
+
+
     let gets = 0;
     globalThis.fetch = vi.fn(async (url: unknown, init?: unknown) => {
       const m = ((init ?? {}) as { method?: string }).method ?? "GET";

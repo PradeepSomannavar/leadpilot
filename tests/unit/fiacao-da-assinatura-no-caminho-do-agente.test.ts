@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Precisa existir ANTES de qualquer import: `lib/env.ts` lê o processo no
-// carregamento do módulo, e é ele que entrega a chave de cifragem ao AES.
+
+
 vi.hoisted(() => {
   process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY=";
 });
@@ -31,21 +31,21 @@ import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 
 import { FakeSupabase } from "./helpers/fake-ai-credentials";
 
-const estado = vi.hoisted(() => ({ fake: null as unknown, modulo: true }));
+const state = vi.hoisted(() => ({ fake: null as unknown, modulo: true }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CRED = "22222222-2222-4222-8222-222222222222";
-/** Sentinela IMPROVÁVEL: curta demais para aparecer num JSON qualquer. */
-const CHAVE_SENTINELA = "sk-reserva-sentinel-3a2b";
+
+const KEY_SENTINELA = "sk-reserva-sentinel-3a2b";
 
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => estado.fake,
+  createAdminClient: () => state.fake,
   isServiceRoleConfigured: () => true,
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
-  moduloLigado: vi.fn(async () => estado.modulo),
+  moduloLigado: vi.fn(async () => state.modulo),
 }));
 vi.mock("@/lib/ai/pontos/pkce-da-assinatura", async (orig) => {
   const real = (await orig()) as Record<string, unknown>;
@@ -67,8 +67,8 @@ const tokens: TokensDoCodex = {
   expires_at: null,
 };
 
-function linhaDoLogin(expiraEm: number | null = null) {
-  const c = encryptKey(JSON.stringify({ ...tokens, expires_at: expiraEm }));
+function rowLogin(expiresIn: number | null = null) {
+  const c = encryptKey(JSON.stringify({ ...tokens, expires_at: expiresIn }));
   return {
     id: CRED,
     organization_id: ORG,
@@ -82,9 +82,9 @@ function linhaDoLogin(expiraEm: number | null = null) {
   };
 }
 
-/** A MESMA linha cifrada, com outro provider: a chave de reserva da empresa. */
-function linhaDaReserva() {
-  const c = encryptKey(CHAVE_SENTINELA);
+
+function rowOfReserve() {
+  const c = encryptKey(KEY_SENTINELA);
   return {
     id: "44444444-4444-4444-8444-444444444444",
     organization_id: ORG,
@@ -97,7 +97,7 @@ function linhaDaReserva() {
   };
 }
 
-function poolDaOrg(opts: { credenciais?: unknown[]; provider?: string } = {}) {
+function poolOfOrg(opts: { credenciais?: unknown[]; provider?: string } = {}) {
   const sqls: string[] = [];
   const query = vi.fn(async (sql: string) => {
     sqls.push(sql);
@@ -126,15 +126,15 @@ function poolDaOrg(opts: { credenciais?: unknown[]; provider?: string } = {}) {
   return { pool: { query } as never, sqls };
 }
 
-/** O pool do `runModelCall`: mesma ideia, com o INSERT de `llm_calls` contado. */
-function poolDoSeam(provider: string) {
+
+function poolSeam(provider: string) {
   const inserts: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     if (sql.includes("settings->'llm'")) {
       return {
         rows: [
           {
-            // O par tem de ser coerente (#2377): a Anthropic recebe um id dela.
+
             llm: { provider, default_model: provider === "anthropic" ? "claude-teste" : "gpt-5-teste", params: {}, enabled_models: [] },
             teto: null,
             modo: null,
@@ -154,63 +154,63 @@ function poolDoSeam(provider: string) {
 }
 
 const fabricasOk = createFakeRegistry(undefined, { text: "ok da reserva" });
-const registroOk = fabricasOk.anthropic;
+const recordOk = fabricasOk.anthropic;
 
-const registroQueFalha = (erro: unknown) => (_apiKey: string,
-  _modelId: string,
+const recordThatFailure = (error: unknown) => (api_Key: string,
+  model_Id: string,
 ) =>
   ({
     specificationVersion: "v3",
     provider: PROVEDOR_POR_ASSINATURA,
     modelId: "gpt-5",
     doGenerate: async () => {
-      throw erro;
+      throw error;
     },
     doStream: async () => {
-      throw erro;
+      throw error;
     },
   }) as never;
 
 beforeEach(() => {
-  estado.modulo = true;
-  estado.fake = new FakeSupabase();
+  state.modulo = true;
+  state.fake = new FakeSupabase();
   vi.mocked(audit).mockClear();
 });
 
-describe("1. a tela oferece e o runtime executa o MESMO id", () => {
-  it("o provedor da assinatura está na lista, com frase e link em https", () => {
+describe("1. the screen offers and the runtime executes the SAME id", () => {
+  it("the subscription provider is in the list, with phrase and link in https", () => {
     expect(ehProvedorSuportado(PROVEDOR_POR_ASSINATURA)).toBe(true);
     expect(IDS_DE_PROVEDOR as readonly string[]).toContain(PROVEDOR_POR_ASSINATURA);
-    const entrada = PROVEDORES.find((p) => p.id === PROVEDOR_POR_ASSINATURA)!;
-    expect(entrada.quandoUsar.length).toBeGreaterThan(20);
-    expect(entrada.ondePegarAChave.startsWith("https://")).toBe(true);
+    const entry = PROVEDORES.find((p) => p.id === PROVEDOR_POR_ASSINATURA)!;
+    expect(entry.quandoUsar.length).toBeGreaterThan(20);
+    expect(entry.ondePegarAChave.startsWith("https://")).toBe(true);
   });
 
-  it("o registry de produção tem a fábrica dele", () => {
-    const registro = createDefaultRegistry();
-    expect(registro[PROVEDOR_POR_ASSINATURA], "tela oferece, runtime não executa").toBeDefined();
+  it("the production registry has its factory", () => {
+    const record = createDefaultRegistry();
+    expect(record[PROVEDOR_POR_ASSINATURA], "tela oferece, runtime não executa").toBeDefined();
   });
 
-  it("buildModel monta o modelo do ensaio sem unsupported_provider", () => {
+  it("buildModel builds the test model without unsupported_provider", () => {
     expect(() => buildModel(PROVEDOR_POR_ASSINATURA, "token-de-teste", "gpt-5")).not.toThrow();
     expect(buildModel(PROVEDOR_POR_ASSINATURA, "token-de-teste", "gpt-5")).toBeTruthy();
   });
 
-  it("não se cola CHAVE neste provedor: o validador nomeia o caminho do login", async () => {
-    const r = await validateProviderKey(PROVEDOR_POR_ASSINATURA, CHAVE_SENTINELA);
+  it("do not paste KEY in this provider: the validator names the login path", async () => {
+    const r = await validateProviderKey(PROVEDOR_POR_ASSINATURA, KEY_SENTINELA);
     expect(r.ok).toBe(false);
     expect(r.ok === false && r.error).toContain("login");
     expect(r.ok === false && r.error).not.toContain("unknown_provider");
   });
 });
 
-describe("2. resolveOrgLlmConfig: assinatura → reserva → erro antigo", () => {
+describe("2. resolveOrgLlmConfig: subscription → reservation → old error", () => {
   const cfg = { cacheTtl: "1h" } as never;
-  const cfgComReserva = { cacheTtl: "1h", ["openai" + "ApiKey"]: CHAVE_SENTINELA } as never;
+  const cfgWithReserve = { cacheTtl: "1h", ["openai" + "ApiKey"]: KEY_SENTINELA } as never;
 
-  it("com a assinatura utilizável, a chamada sai pela assinatura — sem tocar na query de chave", async () => {
-    (estado.fake as FakeSupabase).linha = linhaDoLogin();
-    const { pool, sqls } = poolDaOrg({ provider: PROVEDOR_POR_ASSINATURA });
+  it("with the usable signature, the call goes out through the signature — without touching the key query", async () => {
+    (state.fake as FakeSupabase).linha = rowLogin();
+    const { pool, sqls } = poolOfOrg({ provider: PROVEDOR_POR_ASSINATURA });
 
     const config = await resolveOrgLlmConfig(pool, cfg, ORG);
 
@@ -223,43 +223,43 @@ describe("2. resolveOrgLlmConfig: assinatura → reserva → erro antigo", () =>
     ).toHaveLength(0);
   });
 
-  it("sem linha utilizável, a chave openai DA EMPRESA assume (a reserva)", async () => {
-    estado.fake = new FakeSupabase(); // linha nula: login desconectado
-    const { pool, sqls } = poolDaOrg({
+  it("no usable line, COMPANY openai key takes over (the reserve)", async () => {
+    state.fake = new FakeSupabase();
+    const { pool, sqls } = poolOfOrg({
       provider: PROVEDOR_POR_ASSINATURA,
-      credenciais: [linhaDaReserva()],
+      credenciais: [rowOfReserve()],
     });
 
     const config = await resolveOrgLlmConfig(pool, cfg, ORG);
 
     expect(config.provider).toBe("openai");
-    expect(config.apiKey).toBe(CHAVE_SENTINELA);
+    expect(config.apiKey).toBe(KEY_SENTINELA);
     expect(config.origemDaChave).toBe("credencial_da_organizacao");
     expect(sqls.filter((s) => s.includes("ai_provider_credentials")).length).toBeGreaterThan(0);
   });
 
-  it("sem nenhuma das duas, termina no ERRO ANTIGO (nenhum erro novo é inventado)", async () => {
-    estado.fake = new FakeSupabase();
-    const { pool } = poolDaOrg({ provider: PROVEDOR_POR_ASSINATURA, credenciais: [] });
+  it("without either, ends in the OLD ERROR (no new error is invented)", async () => {
+    state.fake = new FakeSupabase();
+    const { pool } = poolOfOrg({ provider: PROVEDOR_POR_ASSINATURA, credenciais: [] });
 
     await expect(resolveOrgLlmConfig(pool, cfg, ORG)).rejects.toBeInstanceOf(LlmNotConfiguredError);
   });
 
-  it("temChaveDeReserva é a pergunta da política: true com chave, false sem", async () => {
-    const comChave = poolDaOrg({ credenciais: [linhaDaReserva()] });
-    const semChave = poolDaOrg({ credenciais: [] });
-    expect(await temChaveDeReserva(comChave.pool, cfg, ORG)).toBe(true);
-    expect(await temChaveDeReserva(semChave.pool, cfg, ORG)).toBe(false);
-    // Com a chave vinda do `.env` da instalação a resposta também é `true`:
-    // a reserva é a escada INTEIRA, não só a linha da empresa.
-    expect(await temChaveDeReserva(semChave.pool, cfgComReserva, ORG)).toBe(true);
+  it("temChaveDeReserva is the policy question: true with key, false without", async () => {
+    const withKey = poolOfOrg({ credenciais: [rowOfReserve()] });
+    const withoutKey = poolOfOrg({ credenciais: [] });
+    expect(await temChaveDeReserva(withKey.pool, cfg, ORG)).toBe(true);
+    expect(await temChaveDeReserva(withoutKey.pool, cfg, ORG)).toBe(false);
+
+
+    expect(await temChaveDeReserva(withoutKey.pool, cfgWithReserve, ORG)).toBe(true);
   });
 });
 
-describe("3. a renovação automática do caminho do agente", () => {
-  it("passa por renovarComTravaDeBanco e a auditoria recebe userId: null", async () => {
+describe("3. Automatic renewal of the agent path", () => {
+  it("goes through renewComTravaDeBanco and the audit receives userId: null", async () => {
     const fake = new FakeSupabase();
-    fake.linha = linhaDoLogin(Date.now() + 2 * 24 * 60 * 60 * 1000); // janela de 8 dias aberta
+    fake.linha = rowLogin(Date.now() + 2 * 24 * 60 * 60 * 1000);
 
     const r = await lerLoginCodexRenovandoSeProxima({ admin: fake as never, orgId: ORG });
 
@@ -267,14 +267,14 @@ describe("3. a renovação automática do caminho do agente", () => {
       "at-rotacionado",
     );
     expect(
-      vi.mocked(audit).mock.calls.map(([evento]) => evento.actorUserId),
+      vi.mocked(audit).mock.calls.map(([event]) => event.actorUserId),
       "quem nunca pediu nada não pode aparecer na auditoria como quem pediu",
     ).toEqual([null]);
   });
 
-  it("fora da janela, NEM TENTA renovar — trocar token bom por nada é custo", async () => {
+  it("outside the window, DON’T EVEN TRY to renew — exchanging a good token for nothing is a cost", async () => {
     const fake = new FakeSupabase();
-    fake.linha = linhaDoLogin(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    fake.linha = rowLogin(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
     const r = await lerLoginCodexRenovandoSeProxima({ admin: fake as never, orgId: ORG });
 
@@ -283,29 +283,29 @@ describe("3. a renovação automática do caminho do agente", () => {
   });
 });
 
-describe("4. a queda no runModelCall: a reserva responde e o log conta quem", () => {
-  const cfgComReserva = { cacheTtl: "1h", ["openai" + "ApiKey"]: CHAVE_SENTINELA } as never;
-  const cfgSemReserva = { cacheTtl: "1h" } as never;
-  // Sem chave DO PRÓPRIO provedor o resolvedor falha ANTES da chamada, e aí não
-  // existe linha de `llm_calls` para contar o erro — é o degrau de sempre que falha.
-  const cfgDoNativo = { cacheTtl: "1h", ["anthropic" + "ApiKey"]: CHAVE_SENTINELA } as never;
-  const erroDeLimite = () => Object.assign(new Error("429 rate limit"), { statusCode: 429 });
+describe("4. the drop in runModelCall: the reserve responds and the log tells who", () => {
+  const cfgWithReserve = { cacheTtl: "1h", ["openai" + "ApiKey"]: KEY_SENTINELA } as never;
+  const cfgWithoutReserve = { cacheTtl: "1h" } as never;
 
-  it("a assinatura falha (429) e a chamada é REFEITA na reserva", async () => {
-    estado.fake = new FakeSupabase(); // sem linha: a resolução já cai na reserva
-    const { pool, inserts } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
-    const registro = {
-      [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDeLimite()),
-      openai: registroOk,
-      anthropic: registroOk,
-      fake: registroOk,
+
+  const cfgNative = { cacheTtl: "1h", ["anthropic" + "ApiKey"]: KEY_SENTINELA } as never;
+  const errorOfLimit = () => Object.assign(new Error("429 rate limit"), { statusCode: 429 });
+
+  it("the subscription fails (429) and the call is REDONE in the reservation", async () => {
+    state.fake = new FakeSupabase();
+    const { pool, inserts } = poolSeam(PROVEDOR_POR_ASSINATURA);
+    const record = {
+      [PROVEDOR_POR_ASSINATURA]: recordThatFailure(errorOfLimit()),
+      openai: recordOk,
+      anthropic: recordOk,
+      fake: recordOk,
     } as never;
 
     const r = await runModelCall(
       pool,
-      cfgComReserva,
+      cfgWithReserve,
       { tenantId: ORG, purpose: "agent_turn", messages: [{ role: "user", content: "oi" }] },
-      { registry: registro },
+      { registry: record },
     );
 
     expect(r.provider, "a chamada não caiu na reserva").toBe("openai");
@@ -315,52 +315,52 @@ describe("4. a queda no runModelCall: a reserva responde e o log conta quem", ()
     expect(inserts.find((i) => i.sql.includes("'erro'"))).toBeUndefined();
   });
 
-  it("sem reserva, o erro ORIGINAL sobe — o mesmo de sempre, sem erro novo", async () => {
-    (estado.fake as FakeSupabase).linha = linhaDoLogin(); // assinatura utilizável
-    const { pool, inserts } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
-    const registro = {
-      [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDeLimite()),
-      openai: registroOk,
-      anthropic: registroOk,
-      fake: registroOk,
+  it("without reservation, the ORIGINAL error goes up — same as always, no new error", async () => {
+    (state.fake as FakeSupabase).linha = rowLogin();
+    const { pool, inserts } = poolSeam(PROVEDOR_POR_ASSINATURA);
+    const record = {
+      [PROVEDOR_POR_ASSINATURA]: recordThatFailure(errorOfLimit()),
+      openai: recordOk,
+      anthropic: recordOk,
+      fake: recordOk,
     } as never;
 
-    let lancou: unknown = null;
+    let launched: unknown = null;
     try {
       await runModelCall(
         pool,
-        cfgSemReserva,
+        cfgWithoutReserve,
         { tenantId: ORG, purpose: "agent_turn", messages: [{ role: "user", content: "oi" }] },
-        { registry: registro },
+        { registry: record },
       );
     } catch (e) {
-      lancou = e;
+      launched = e;
     }
 
-    expect(lancou).toBeInstanceOf(Error);
-    expect((lancou as Error).message).toContain("429");
+    expect(launched).toBeInstanceOf(Error);
+    expect((launched as Error).message).toContain("429");
     expect(inserts.find((i) => i.sql.includes("'erro'")), "a falha continua gravada").toBeDefined();
   });
 
-  it("a assinatura falha com 400 de cota estourada e a chamada cai na reserva (#3371)", async () => {
-    (estado.fake as FakeSupabase).linha = linhaDoLogin(); // assinatura utilizável
-    const { pool } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
-    const erroDeCota = () =>
+  it("subscription fails with 400 quota exceeded and call falls into reserve (#3371)", async () => {
+    (state.fake as FakeSupabase).linha = rowLogin();
+    const { pool } = poolSeam(PROVEDOR_POR_ASSINATURA);
+    const errorOfQuota = () =>
       Object.assign(new Error("The ChatGPT user has reached their Subscription Sharing usage limit"), {
         statusCode: 400,
       });
-    const registro = {
-      [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDeCota()),
-      openai: registroOk,
-      anthropic: registroOk,
-      fake: registroOk,
+    const record = {
+      [PROVEDOR_POR_ASSINATURA]: recordThatFailure(errorOfQuota()),
+      openai: recordOk,
+      anthropic: recordOk,
+      fake: recordOk,
     } as never;
 
     const r = await runModelCall(
       pool,
-      cfgComReserva,
+      cfgWithReserve,
       { tenantId: ORG, purpose: "agent_turn", messages: [{ role: "user", content: "oi" }] },
-      { registry: registro },
+      { registry: record },
     );
 
     expect(r.provider, "o 400 de cota estourada não caiu na reserva — o turno ficaria calado").toBe(
@@ -368,154 +368,154 @@ describe("4. a queda no runModelCall: a reserva responde e o log conta quem", ()
     );
   });
 
-  it("provedor SEM reserva continua falhando como sempre (o freio é por provedor)", async () => {
-    const { pool, inserts } = poolDoSeam("anthropic");
-    const registro = {
-      [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDeLimite()),
-      openai: registroOk,
-      anthropic: registroQueFalha(erroDeLimite()),
-      fake: registroOk,
+  it("provider WITHOUT reservation continues to fail as always (the brake is per provider)", async () => {
+    const { pool, inserts } = poolSeam("anthropic");
+    const record = {
+      [PROVEDOR_POR_ASSINATURA]: recordThatFailure(errorOfLimit()),
+      openai: recordOk,
+      anthropic: recordThatFailure(errorOfLimit()),
+      fake: recordOk,
     } as never;
 
-    let lancou: unknown = null;
+    let launched: unknown = null;
     try {
       await runModelCall(
         pool,
-        cfgDoNativo,
+        cfgNative,
         { tenantId: ORG, purpose: "agent_turn", messages: [{ role: "user", content: "oi" }] },
-        { registry: registro },
+        { registry: record },
       );
     } catch (e) {
-      lancou = e;
+      launched = e;
     }
 
-    expect(lancou).toBeInstanceOf(Error);
+    expect(launched).toBeInstanceOf(Error);
     expect(inserts.find((i) => i.sql.includes("'erro'"))).toBeDefined();
   });
 });
 
-describe("5. a queda guarda o erro ORIGINAL da assinatura ao lado do erro da reserva", () => {
-  const cfgComReserva = { cacheTtl: "1h", ["openai" + "ApiKey"]: CHAVE_SENTINELA } as never;
-  const cfgSemReserva = { cacheTtl: "1h" } as never;
-  const MENSAGEM_DA_ASSINATURA = "assinatura recusou o turno: login expirado";
-  const MENSAGEM_DA_RESERVA = "Incorrect API key provided";
-  // Sentinelas com cara de chave: se o redator não passar por elas, o teste vê.
-  const SEGREDO_DA_ASSINATURA = "sk-assinatura401nuncavaza";
-  const SEGREDO_DA_RESERVA = "sk-reserva401nuncavaza";
+describe("5. Drop keeps the ORIGINAL signature error next to the booking error", () => {
+  const cfgWithReserve = { cacheTtl: "1h", ["openai" + "ApiKey"]: KEY_SENTINELA } as never;
+  const cfgWithoutReserve = { cacheTtl: "1h" } as never;
+  const MESSAGE_OF_SIGNATURE = "assinatura recusou o turno: login expirado";
+  const MESSAGE_OF_RESERVE = "Incorrect API key provided";
 
-  const erroDaAssinatura = () =>
-    Object.assign(new Error(`${MENSAGEM_DA_ASSINATURA} (Bearer ${SEGREDO_DA_ASSINATURA})`), {
+  const SECRET_OF_SIGNATURE = "sk-assinatura401nuncavaza";
+  const SECRET_OF_RESERVE = "sk-reserva401nuncavaza";
+
+  const errorOfSignature = () =>
+    Object.assign(new Error(`${MESSAGE_OF_SIGNATURE} (Bearer ${SECRET_OF_SIGNATURE})`), {
       statusCode: 401,
     });
-  const erroDaReserva = () =>
-    Object.assign(new Error(`${MENSAGEM_DA_RESERVA}: ${SEGREDO_DA_RESERVA}`), { statusCode: 401 });
+  const errorOfReserve = () =>
+    Object.assign(new Error(`${MESSAGE_OF_RESERVE}: ${SECRET_OF_RESERVE}`), { statusCode: 401 });
 
-  /** Logger espião: guarda nível, mensagem e campos de cada linha. */
-  const logQueEscuta = () => {
-    const linhas: Array<{ nivel: string; mensagem: string; campos: Record<string, unknown> }> = [];
-    const anota =
-      (nivel: string) =>
-      (mensagem: string, campos?: Record<string, unknown>) =>
-        linhas.push({ nivel, mensagem, campos: campos ?? {} });
-    return { log: { info: anota("info"), warn: anota("warn"), error: anota("error") } as never, linhas };
+
+  const logThatEscuta = () => {
+    const rows: Array<{ nivel: string; mensagem: string; campos: Record<string, unknown> }> = [];
+    const notes =
+      (level: string) =>
+      (message: string, fields?: Record<string, unknown>) =>
+        rows.push({ nivel: level, mensagem: message, campos: fields ?? {} });
+    return { log: { info: notes("info"), warn: notes("warn"), error: notes("error") } as never, linhas: rows };
   };
 
-  it("401 na assinatura + reserva recusando: a linha de llm_calls conta as DUAS falhas", async () => {
-    (estado.fake as FakeSupabase).linha = linhaDoLogin(); // a assinatura fala primeiro
-    const { pool, inserts } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
-    // A fábrica da reserva é CONTADA: a queda continua com UMA tentativa só.
-    const reserva = vi.fn(registroQueFalha(erroDaReserva()));
-    const registro = {
-      [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDaAssinatura()),
-      openai: reserva,
-      anthropic: registroOk,
-      fake: registroOk,
-    } as never;
-    const { log, linhas } = logQueEscuta();
+  it("401 on subscription + reservation refusing: llm_calls line counts both failures", async () => {
+    (state.fake as FakeSupabase).linha = rowLogin();
+    const { pool, inserts } = poolSeam(PROVEDOR_POR_ASSINATURA);
 
-    let lancou: unknown = null;
+    const reservation = vi.fn(recordThatFailure(errorOfReserve()));
+    const record = {
+      [PROVEDOR_POR_ASSINATURA]: recordThatFailure(errorOfSignature()),
+      openai: reservation,
+      anthropic: recordOk,
+      fake: recordOk,
+    } as never;
+    const { log, linhas: rows } = logThatEscuta();
+
+    let launched: unknown = null;
     try {
       await runModelCall(
         pool,
-        cfgComReserva,
+        cfgWithReserve,
         { tenantId: ORG, purpose: "agent_turn", messages: [{ role: "user", content: "oi" }] },
-        { registry: registro, log },
+        { registry: record, log },
       );
     } catch (e) {
-      lancou = e;
+      launched = e;
     }
 
-    // O turno se comporta como antes: a reserva é tentada UMA vez e o erro que
-    // sobe é o dela.
-    expect(lancou, "a queda deixou de subir o erro da reserva").toBeInstanceOf(Error);
-    expect((lancou as Error).message).toContain(MENSAGEM_DA_RESERVA);
-    expect(reserva, "a reserva foi tentada mais de uma vez").toHaveBeenCalledTimes(1);
 
-    const linha = inserts.find((i) => i.sql.includes("'erro'"));
-    expect(linha, "a falha que o operador investiga não foi registrada").toBeDefined();
-    const mensagemGravada = String(linha!.params[9]);
-    expect(mensagemGravada, "o erro da assinatura foi apagado pelo da reserva").toContain(
-      MENSAGEM_DA_ASSINATURA,
+
+    expect(launched, "a queda deixou de subir o erro da reserva").toBeInstanceOf(Error);
+    expect((launched as Error).message).toContain(MESSAGE_OF_RESERVE);
+    expect(reservation, "a reserva foi tentada mais de uma vez").toHaveBeenCalledTimes(1);
+
+    const row = inserts.find((i) => i.sql.includes("'erro'"));
+    expect(row, "a falha que o operador investiga não foi registrada").toBeDefined();
+    const messageRecorded = String(row!.params[9]);
+    expect(messageRecorded, "o erro da assinatura foi apagado pelo da reserva").toContain(
+      MESSAGE_OF_SIGNATURE,
     );
-    expect(mensagemGravada, "o erro da reserva sumiu do registro").toContain(MENSAGEM_DA_RESERVA);
-    expect(mensagemGravada, "o http_status da assinatura não chegou ao registro").toContain("401");
-    // O registro NOMEIA os dois lados: sem isso o operador lê "chave inválida"
-    // e troca a chave errada — o custo real do incidente.
-    expect(mensagemGravada).toMatch(/assinatura/i);
-    expect(mensagemGravada).toMatch(/reserva/i);
-    // Segredo não entra na linha: o redator que já existia é o único caminho.
-    expect(mensagemGravada).not.toContain(SEGREDO_DA_ASSINATURA);
-    expect(mensagemGravada).not.toContain(SEGREDO_DA_RESERVA);
+    expect(messageRecorded, "o erro da reserva sumiu do registro").toContain(MESSAGE_OF_RESERVE);
+    expect(messageRecorded, "o http_status da assinatura não chegou ao registro").toContain("401");
 
-    // O aviso da queda carrega o lado da assinatura, com nome de campo legível.
-    const aviso = linhas.find((l) => l.mensagem.includes("caiu na reserva"));
-    expect(aviso, "o aviso da queda sumiu").toBeDefined();
-    expect(aviso!.campos.http_status_da_assinatura).toBe(401);
-    expect(String(aviso!.campos.erro_da_assinatura)).toContain(MENSAGEM_DA_ASSINATURA);
-    expect(String(aviso!.campos.erro_da_assinatura)).not.toContain(SEGREDO_DA_ASSINATURA);
-    // …e o log da falha final carrega os dois lados: o erro da reserva nos
-    // campos de sempre, o da assinatura no campo próprio.
-    const falhaFinal = linhas.filter((l) => l.mensagem === "llm: chamada falhou").at(-1);
-    expect(falhaFinal, "o log da falha final sumiu").toBeDefined();
-    expect(falhaFinal!.campos.http_status_da_assinatura).toBe(401);
-    expect(String(falhaFinal!.campos.erro_da_assinatura)).toContain(MENSAGEM_DA_ASSINATURA);
-    expect(String(falhaFinal!.campos.erro_da_assinatura)).not.toContain(SEGREDO_DA_ASSINATURA);
-    expect(String(falhaFinal!.campos.error_message)).toContain(MENSAGEM_DA_RESERVA);
-    expect(String(falhaFinal!.campos.error_message)).not.toContain(SEGREDO_DA_RESERVA);
+
+    expect(messageRecorded).toMatch(/assinatura/i);
+    expect(messageRecorded).toMatch(/reserva/i);
+
+    expect(messageRecorded).not.toContain(SECRET_OF_SIGNATURE);
+    expect(messageRecorded).not.toContain(SECRET_OF_RESERVE);
+
+
+    const notice = rows.find((l) => l.mensagem.includes("caiu na reserva"));
+    expect(notice, "o aviso da queda sumiu").toBeDefined();
+    expect(notice!.campos.http_status_da_assinatura).toBe(401);
+    expect(String(notice!.campos.erro_da_assinatura)).toContain(MESSAGE_OF_SIGNATURE);
+    expect(String(notice!.campos.erro_da_assinatura)).not.toContain(SECRET_OF_SIGNATURE);
+
+
+    const failureEnd = rows.filter((l) => l.mensagem === "llm: chamada falhou").at(-1);
+    expect(failureEnd, "o log da falha final sumiu").toBeDefined();
+    expect(failureEnd!.campos.http_status_da_assinatura).toBe(401);
+    expect(String(failureEnd!.campos.erro_da_assinatura)).toContain(MESSAGE_OF_SIGNATURE);
+    expect(String(failureEnd!.campos.erro_da_assinatura)).not.toContain(SECRET_OF_SIGNATURE);
+    expect(String(failureEnd!.campos.error_message)).toContain(MESSAGE_OF_RESERVE);
+    expect(String(failureEnd!.campos.error_message)).not.toContain(SECRET_OF_RESERVE);
   });
 
-  it("sem queda, o registro é o de sempre — nenhum campo a mais", async () => {
-    (estado.fake as FakeSupabase).linha = linhaDoLogin();
-    const { pool, inserts } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
-    const registro = {
-      [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDaAssinatura()),
-      openai: registroOk,
-      anthropic: registroOk,
-      fake: registroOk,
+  it("without a drop, the record is as usual — no more fields", async () => {
+    (state.fake as FakeSupabase).linha = rowLogin();
+    const { pool, inserts } = poolSeam(PROVEDOR_POR_ASSINATURA);
+    const record = {
+      [PROVEDOR_POR_ASSINATURA]: recordThatFailure(errorOfSignature()),
+      openai: recordOk,
+      anthropic: recordOk,
+      fake: recordOk,
     } as never;
-    const { log, linhas } = logQueEscuta();
+    const { log, linhas: rows } = logThatEscuta();
 
-    let lancou: unknown = null;
+    let launched: unknown = null;
     try {
       await runModelCall(
         pool,
-        cfgSemReserva,
+        cfgWithoutReserve,
         { tenantId: ORG, purpose: "agent_turn", messages: [{ role: "user", content: "oi" }] },
-        { registry: registro, log },
+        { registry: record, log },
       );
     } catch (e) {
-      lancou = e;
+      launched = e;
     }
 
-    expect(lancou, "sem reserva o erro ORIGINAL tem de subir").toBeInstanceOf(Error);
-    expect((lancou as Error).message).toContain(MENSAGEM_DA_ASSINATURA);
-    const linha = inserts.find((i) => i.sql.includes("'erro'"));
-    const mensagemGravada = String(linha!.params[9]);
-    expect(mensagemGravada).toContain(MENSAGEM_DA_ASSINATURA);
-    expect(mensagemGravada, "houve composição sem segunda falha").not.toMatch(/reserva/i);
-    expect(linhas.find((l) => l.mensagem.includes("caiu na reserva"))).toBeUndefined();
-    const falhaFinal = linhas.filter((l) => l.mensagem === "llm: chamada falhou").at(-1);
-    expect(falhaFinal!.campos.erro_da_assinatura, "campo extra sem queda").toBeUndefined();
-    expect(falhaFinal!.campos.http_status_da_assinatura).toBeUndefined();
+    expect(launched, "sem reserva o erro ORIGINAL tem de subir").toBeInstanceOf(Error);
+    expect((launched as Error).message).toContain(MESSAGE_OF_SIGNATURE);
+    const row = inserts.find((i) => i.sql.includes("'erro'"));
+    const messageRecorded = String(row!.params[9]);
+    expect(messageRecorded).toContain(MESSAGE_OF_SIGNATURE);
+    expect(messageRecorded, "houve composição sem segunda falha").not.toMatch(/reserva/i);
+    expect(rows.find((l) => l.mensagem.includes("caiu na reserva"))).toBeUndefined();
+    const failureEnd = rows.filter((l) => l.mensagem === "llm: chamada falhou").at(-1);
+    expect(failureEnd!.campos.erro_da_assinatura, "campo extra sem queda").toBeUndefined();
+    expect(failureEnd!.campos.http_status_da_assinatura).toBeUndefined();
   });
 });

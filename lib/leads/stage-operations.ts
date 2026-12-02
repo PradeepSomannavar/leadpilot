@@ -1,4 +1,4 @@
-/** As operações de ETAPA de funil — ler o funil, criar, editar e arquivar coluna. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
@@ -30,11 +30,11 @@ export interface DepsDeEtapa {
   requestId: string;
 }
 
-/** As colunas que a tela e as regras usam. `position` entra: a reordenação calcula em cima dela. */
-const COLUNAS =
+
+const COLUMNS =
   "id, name, slug, description, position, is_won, is_lost, is_archived, win_probability, agent_stage_hint, avisar_na_central, expected_duration_hours, last_change_actor_kind, last_change_at";
 
-/** A etapa como sai para quem lê — inclui a autoria da última mudança de configuração. */
+
 export interface EtapaVisivel {
   id: string;
   name: string;
@@ -42,25 +42,22 @@ export interface EtapaVisivel {
   position: number;
   is_won: boolean;
   is_lost: boolean;
-  /**
-   * Probabilidade de GANHO desta etapa, 0–100 (migration 0426). `null` = etapa
-   * sem calibração, e a previsão a reporta à parte em vez de somar zero.
-   */
+
   win_probability: number | null;
-  /** Negócio que entra nesta etapa abre um aviso na Central (migration 0440). */
+
   avisar_na_central: boolean;
-  /** Janela de "esfriando" DESTA etapa, em horas (`crm_stages.expected_duration_hours`). */
+
   expected_duration_hours: number | null;
-  /** O CRITÉRIO da etapa, em texto livre (`crm_stages.description`): quando um card entra aqui. `null` = sem descrição. */
+
   description: string | null;
-  /** A que passo do funil do agente a etapa corresponde (new|contacted|…|lost) ou null. */
+
   agent_stage_hint: string | null;
-  /** `user` | `ai` | `system` — `null` nas etapas anteriores a esta coluna. */
+
   last_change_actor_kind: string | null;
   last_change_at: string | null;
 }
 
-type EtapaLida = EtapaEditavel & {
+type ReadStage = EtapaEditavel & {
   avisar_na_central?: boolean | null;
   description?: string | null;
   agent_stage_hint?: string | null;
@@ -68,12 +65,12 @@ type EtapaLida = EtapaEditavel & {
   last_change_at: string | null;
 };
 
-/** O funil como as regras precisam dele, ou `null` quando não é desta organização. */
+
 export async function lerFunil(
   supabase: SB,
   orgId: string,
   pipelineId: string,
-): Promise<EtapaLida[] | null> {
+): Promise<ReadStage[] | null> {
   const { data: pipeline, error: pipeErr } = await supabase
     .from("crm_pipelines")
     .select("id")
@@ -85,19 +82,19 @@ export async function lerFunil(
 
   const { data, error } = await supabase
     .from("crm_stages")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", orgId)
     .eq("pipeline_id", pipelineId)
     .order("position", { ascending: true });
   if (error) throw new Error(error.message);
 
-  return (data ?? []) as unknown as EtapaLida[];
+  return (data ?? []) as unknown as ReadStage[];
 }
 
-/** O que a tela recebe de volta: o funil vivo, na ordem das colunas. */
-export function corpo(etapas: EtapaLida[]): { etapas: EtapaVisivel[] } {
+
+export function corpo(stages: ReadStage[]): { etapas: EtapaVisivel[] } {
   return {
-    etapas: etapas
+    etapas: stages
       .filter((e) => !e.is_archived)
       .map((e) => ({
         id: e.id,
@@ -117,153 +114,151 @@ export function corpo(etapas: EtapaLida[]): { etapas: EtapaVisivel[] } {
   };
 }
 
-/** Recusa do banco traduzida — ou `null` se o erro não é de conflito. */
+
 export function conflitoDoBanco(
-  erro: { code?: string } | null | undefined,
-  nomeDaEtapa: string,
+  error: { code?: string } | null | undefined,
+  nameOfStage: string,
   requestId: string,
 ): ApiError | null {
-  const motivo: Record<string, string> = {
-    "23505": `Another stage in this pipeline already takes that spot — «${nomeDaEtapa}» couldn't be saved.`,
-    "23514": `«${nomeDaEtapa}» changed role in this pipeline (won or lost) while you were editing.`,
+  const reason: Record<string, string> = {
+    "23505": `Another stage in this pipeline already takes that spot — «${nameOfStage}» couldn't be saved.`,
+    "23514": `«${nameOfStage}» changed role in this pipeline (won or lost) while you were editing.`,
   };
-  const texto = motivo[erro?.code ?? ""];
-  if (!texto) return null;
+  const text = reason[error?.code ?? ""];
+  if (!text) return null;
   return new ApiError(
     409,
     "state_conflict",
     undefined,
     requestId,
-    `${texto} Reload the page and try again.`,
+    `${text} Reload the page and try again.`,
   );
 }
 
-/** O erro de banco que não é conflito conhecido, com o texto do Postgres preservado. */
-function erroDeBanco(
-  erro: { code?: string; message: string },
-  nomeDaEtapa: string,
+
+function errorOfDatabase(
+  error: { code?: string; message: string },
+  nameOfStage: string,
   requestId: string,
 ): ApiError {
   return (
-    conflitoDoBanco(erro, nomeDaEtapa, requestId) ??
-    new ApiError(500, "internal_error", undefined, requestId, erro.message)
+    conflitoDoBanco(error, nameOfStage, requestId) ??
+    new ApiError(500, "internal_error", undefined, requestId, error.message)
   );
 }
 
-/** O funil, ou a recusa de 404 — o passo que TODA operação de etapa faz primeiro. */
-async function funilOuNadaFeito(deps: DepsDeEtapa, pipelineId: string): Promise<EtapaLida[]> {
-  let etapas: EtapaLida[] | null;
+
+async function pipelineOrNothingDone(deps: DepsDeEtapa, pipelineId: string): Promise<ReadStage[]> {
+  let stages: ReadStage[] | null;
   try {
-    etapas = await lerFunil(deps.supabase, deps.organizationId, pipelineId);
+    stages = await lerFunil(deps.supabase, deps.organizationId, pipelineId);
   } catch (err) {
     throw new ApiError(500, "internal_error", undefined, deps.requestId, (err as Error).message);
   }
-  // Funil de outra org morre AQUI, antes de qualquer escrita: responder 404
-  // depois de gravar seria pior do que responder 200.
-  if (!etapas) {
+
+
+  if (!stages) {
     throw new ApiError(404, "not_found", undefined, deps.requestId, "Pipeline not found.");
   }
-  return etapas;
+  return stages;
 }
 
-/** Relê em vez de espelhar o que foi pedido: quem chama mostra o que o banco tem. */
-async function funilDepois(
+
+async function pipelineAfter(
   deps: DepsDeEtapa,
   pipelineId: string,
 ): Promise<{ etapas: EtapaVisivel[] }> {
-  const depois = await funilOuNadaFeito(deps, pipelineId);
-  return corpo(depois);
+  const after = await pipelineOrNothingDone(deps, pipelineId);
+  return corpo(after);
 }
 
-/** `actorUserId` do audit — `null` quando quem agiu não é uma pessoa. */
-function autorDoAudit(actor: Actor): { actorUserId: string | null; metadata: Record<string, unknown> } {
+
+function authorOfAudit(actor: Actor): { actorUserId: string | null; metadata: Record<string, unknown> } {
   if (actor.type === "user") return { actorUserId: actor.id, metadata: { actor_type: "user" } };
   return { actorUserId: null, metadata: { actor_type: actor.type, actor_id: actor.id } };
 }
 
-// criar
 
 export interface EtapaCriada {
   stageId: string;
   funil: { etapas: EtapaVisivel[] };
 }
 
-/** Cria uma etapa no FIM do funil. */
+
 export async function criarEtapa(
   deps: DepsDeEtapa,
   input: { pipelineId: string; nome: string; expected_duration_hours?: number | null },
 ): Promise<EtapaCriada> {
   const name = input.nome.trim();
-  const etapas = await funilOuNadaFeito(deps, input.pipelineId);
+  const stages = await pipelineOrNothingDone(deps, input.pipelineId);
 
-  // ⚠️ VALIDAR ANTES DE TOCAR O BANCO. As constraints são a rede de segurança,
-  // não a primeira linha: um 23505 cru não diz QUAL etapa está errada.
-  const veredito = validarNomeDeEtapa(name, etapas, null);
-  if (!veredito.ok) {
-    throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, veredito.erro);
+
+
+  const verdict = validarNomeDeEtapa(name, stages, null);
+  if (!verdict.ok) {
+    throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, verdict.erro);
   }
 
-  // A janela nasce com a etapa quando quem a criou já sabe a duração — mesma
-  // régua do PATCH, porque a coluna é `numeric` sem CHECK.
+
+
   if (input.expected_duration_hours !== undefined && input.expected_duration_hours !== null) {
-    const janela = validarJanelaDeEsfriamento(input.expected_duration_hours);
-    if (!janela.ok) {
-      throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, janela.erro);
+    const window = validarJanelaDeEsfriamento(input.expected_duration_hours);
+    if (!window.ok) {
+      throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, window.erro);
     }
   }
 
-  const autoria = autoriaDaMudanca(deps.actor);
+  const authorship = autoriaDaMudanca(deps.actor);
   const row = {
     organization_id: deps.organizationId,
     pipeline_id: input.pipelineId,
     name,
-    // Slug nasce com a etapa e nunca muda (renomear não o toca). Arquivadas
-    // entram na conta: `uniq_crm_stages_pipeline_slug` não é parcial.
-    slug: slugDeNome(name, etapas.map((e) => e.slug)),
-    position: posicaoEntre(etapas[etapas.length - 1]?.position ?? null, null),
-    ...autoria,
-    // Só quando veio pedido — a chave ausente não é a mesma que `null` num
-    // insert que outros chamadores (MCP) compartilham.
+
+
+    slug: slugDeNome(name, stages.map((e) => e.slug)),
+    position: posicaoEntre(stages[stages.length - 1]?.position ?? null, null),
+    ...authorship,
+
+
     ...(input.expected_duration_hours !== undefined
       ? { expected_duration_hours: input.expected_duration_hours }
       : {}),
   };
 
-  const { data: criada, error } = await deps.supabase
+  const { data: created, error } = await deps.supabase
     .from("crm_stages")
     .insert(row)
     .select("id")
     .single();
-  if (error) throw erroDeBanco(error as { code?: string; message: string }, name, deps.requestId);
+  if (error) throw errorOfDatabase(error as { code?: string; message: string }, name, deps.requestId);
 
-  const autor = autorDoAudit(deps.actor);
-  const stageId = (criada as { id: string }).id;
+  const author = authorOfAudit(deps.actor);
+  const stageId = (created as { id: string }).id;
   void audit({
     action: "pipeline.stage_created",
-    actorUserId: autor.actorUserId,
+    actorUserId: author.actorUserId,
     organizationId: deps.organizationId,
     resourceType: "crm_stage",
     resourceId: stageId,
     requestId: deps.requestId,
-    metadata: { ...autor.metadata, pipeline_id: input.pipelineId, name, slug: row.slug },
+    metadata: { ...author.metadata, pipeline_id: input.pipelineId, name, slug: row.slug },
   });
 
-  return { stageId, funil: await funilDepois(deps, input.pipelineId) };
+  return { stageId, funil: await pipelineAfter(deps, input.pipelineId) };
 }
 
-// atualizar
 
 export interface PedidoDeEdicao {
   name?: string;
   is_won?: boolean;
   is_lost?: boolean;
-  /** Probabilidade de ganho da etapa, 0–100 (migration 0426). */
+
   win_probability?: number | null;
-  /** O vizinho da ESQUERDA (`null` = primeira coluna), não um número de posição: */
+
   depois_de?: string | null;
-  /** Liga ou desliga o aviso na Central para quem entra nesta etapa (0440). */
+
   avisar_na_central?: boolean;
-  /** Janela de "esfriando" da etapa, em HORAS (`crm_stages.expected_duration_hours`). */
+
   expected_duration_hours?: number | null;
 }
 
@@ -271,38 +266,38 @@ export async function atualizarEtapa(
   deps: DepsDeEtapa,
   input: { pipelineId: string; stageId: string; pedido: PedidoDeEdicao },
 ): Promise<{ funil: { etapas: EtapaVisivel[] }; updates: UpdateDeMarcacao[] }> {
-  const { pipelineId, stageId, pedido } = input;
-  const etapas = await funilOuNadaFeito(deps, pipelineId);
+  const { pipelineId, stageId, pedido: request } = input;
+  const stages = await pipelineOrNothingDone(deps, pipelineId);
 
-  // Etapa de outra org já não está nesta lista (`lerFunil` filtra por
-  // organização), e a resposta é a mesma de uma etapa inexistente.
-  const alvo = etapas.find((e) => e.id === stageId);
-  if (!alvo) {
+
+
+  const target = stages.find((e) => e.id === stageId);
+  if (!target) {
     throw new ApiError(404, "not_found", undefined, deps.requestId, "Stage not found.");
   }
 
-  // ⚠️ ARQUIVADA NÃO SE EDITA — e este é o caso perigoso, não um detalhe de
-  // higiene.
-  if (alvo.is_archived) {
+
+
+  if (target.is_archived) {
     throw new ApiError(
       409,
       "state_conflict",
       undefined,
       deps.requestId,
-      `The stage «${alvo.name}» was archived and is no longer on the board. Reload the page.`,
+      `The stage «${target.name}» was archived and is no longer on the board. Reload the page.`,
     );
   }
 
-  // ⚠️ VALIDAR ANTES DE TOCAR O BANCO — as constraints são rede de segurança.
-  if (pedido.name !== undefined) {
-    const veredito = validarNomeDeEtapa(pedido.name, etapas, stageId);
-    if (!veredito.ok) {
-      throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, veredito.erro);
+
+  if (request.name !== undefined) {
+    const verdict = validarNomeDeEtapa(request.name, stages, stageId);
+    if (!verdict.ok) {
+      throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, verdict.erro);
     }
   }
 
-  if (pedido.win_probability !== undefined && pedido.win_probability !== null) {
-    const p = pedido.win_probability;
+  if (request.win_probability !== undefined && request.win_probability !== null) {
+    const p = request.win_probability;
     if (!Number.isInteger(p) || p < 0 || p > 100) {
       throw new ApiError(
         422,
@@ -314,44 +309,44 @@ export async function atualizarEtapa(
     }
   }
 
-  // `null` limpa a calibração da janela e cai no padrão do radar — o mesmo
-  // contrato do `win_probability` acima.
-  if (pedido.expected_duration_hours !== undefined && pedido.expected_duration_hours !== null) {
-    const veredito = validarJanelaDeEsfriamento(pedido.expected_duration_hours);
-    if (!veredito.ok) {
-      throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, veredito.erro);
+
+
+  if (request.expected_duration_hours !== undefined && request.expected_duration_hours !== null) {
+    const verdict = validarJanelaDeEsfriamento(request.expected_duration_hours);
+    if (!verdict.ok) {
+      throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, verdict.erro);
     }
   }
 
-  const temMarcacao = pedido.is_won !== undefined || pedido.is_lost !== undefined;
-  if (temMarcacao) {
-    const veredito = validarMarcacao(etapas, stageId, pedido);
-    if (!veredito.ok) {
-      throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, veredito.erro);
+  const hasMarking = request.is_won !== undefined || request.is_lost !== undefined;
+  if (hasMarking) {
+    const verdict = validarMarcacao(stages, stageId, request);
+    if (!verdict.ok) {
+      throw new ApiError(422, "unprocessable_entity", undefined, deps.requestId, verdict.erro);
     }
   }
 
-  const patchDoAlvo: PatchDeMarcacao & {
+  const patchOfTarget: PatchDeMarcacao & {
     name?: string;
     position?: number;
     win_probability?: number | null;
     avisar_na_central?: boolean;
     expected_duration_hours?: number | null;
   } = {};
-  if (pedido.name !== undefined) patchDoAlvo.name = pedido.name.trim();
-  // `undefined` não viaja; `null` limpa a calibração de propósito.
-  if (pedido.win_probability !== undefined) patchDoAlvo.win_probability = pedido.win_probability;
-  if (pedido.avisar_na_central !== undefined) patchDoAlvo.avisar_na_central = pedido.avisar_na_central;
-  // Mesmo contrato: `undefined` = "não mexe", `null` = "volta ao padrão de 24 h".
-  if (pedido.expected_duration_hours !== undefined) {
-    patchDoAlvo.expected_duration_hours = pedido.expected_duration_hours;
+  if (request.name !== undefined) patchOfTarget.name = request.name.trim();
+
+  if (request.win_probability !== undefined) patchOfTarget.win_probability = request.win_probability;
+  if (request.avisar_na_central !== undefined) patchOfTarget.avisar_na_central = request.avisar_na_central;
+
+  if (request.expected_duration_hours !== undefined) {
+    patchOfTarget.expected_duration_hours = request.expected_duration_hours;
   }
 
-  if (pedido.depois_de !== undefined) {
-    // Só as ativas compõem a régua: arquivada não ocupa lugar no quadro.
-    const ativas = etapas.filter((e) => !e.is_archived && e.id !== stageId);
-    const i = pedido.depois_de === null ? -1 : ativas.findIndex((e) => e.id === pedido.depois_de);
-    if (pedido.depois_de !== null && i < 0) {
+  if (request.depois_de !== undefined) {
+
+    const activeItems = stages.filter((e) => !e.is_archived && e.id !== stageId);
+    const i = request.depois_de === null ? -1 : activeItems.findIndex((e) => e.id === request.depois_de);
+    if (request.depois_de !== null && i < 0) {
       throw new ApiError(
         422,
         "unprocessable_entity",
@@ -360,10 +355,10 @@ export async function atualizarEtapa(
         "The stage you chose as a neighbor is no longer in the pipeline. Reload the page.",
       );
     }
-    const posicao = posicaoEntre(ativas[i]?.position ?? null, ativas[i + 1]?.position ?? null);
-    // `posicaoEntre` devolve NaN com vizinhas de MESMA posição (funil que
-    // precisa de rebalanceamento).
-    if (!Number.isFinite(posicao)) {
+    const position = posicaoEntre(activeItems[i]?.position ?? null, activeItems[i + 1]?.position ?? null);
+
+
+    if (!Number.isFinite(position)) {
       throw new ApiError(
         409,
         "state_conflict",
@@ -372,73 +367,72 @@ export async function atualizarEtapa(
         "This pipeline's columns are tied in the ordering. Reload the page and move the stage somewhere else.",
       );
     }
-    patchDoAlvo.position = posicao;
+    patchOfTarget.position = position;
   }
 
-  // A marcação pode exigir DOIS updates (liberar a antiga, ocupar a nova); nome
-  // e posição viajam junto com o update do alvo, nunca num terceiro.
-  const updates: UpdateDeMarcacao[] = temMarcacao ? updatesDeMarcacao(etapas, stageId, pedido) : [];
-  if (Object.keys(patchDoAlvo).length > 0) {
+
+
+  const updates: UpdateDeMarcacao[] = hasMarking ? updatesDeMarcacao(stages, stageId, request) : [];
+  if (Object.keys(patchOfTarget).length > 0) {
     const i = updates.findIndex((u) => u.stageId === stageId);
-    if (i >= 0) updates[i] = { stageId, patch: { ...updates[i]!.patch, ...patchDoAlvo } };
-    else updates.push({ stageId, patch: patchDoAlvo });
+    if (i >= 0) updates[i] = { stageId, patch: { ...updates[i]!.patch, ...patchOfTarget } };
+    else updates.push({ stageId, patch: patchOfTarget });
   }
 
-  const autoria = autoriaDaMudanca(deps.actor);
+  const authorship = autoriaDaMudanca(deps.actor);
 
-  // ⚠️ EM SEQUÊNCIA, NA ORDEM QUE `updatesDeMarcacao` DEVOLVE.
+
   for (const u of updates) {
     const { error } = await deps.supabase
       .from("crm_stages")
-      .update({ ...u.patch, ...autoria })
+      .update({ ...u.patch, ...authorship })
       .eq("id", u.stageId)
       .eq("organization_id", deps.organizationId)
       .eq("pipeline_id", pipelineId);
     if (!error) continue;
 
-    const nome = etapas.find((e) => e.id === u.stageId)?.name ?? "escolhida";
-    throw erroDeBanco(error as { code?: string; message: string }, nome, deps.requestId);
+    const name = stages.find((e) => e.id === u.stageId)?.name ?? "escolhida";
+    throw errorOfDatabase(error as { code?: string; message: string }, name, deps.requestId);
   }
 
   if (updates.length > 0) {
-    const autor = autorDoAudit(deps.actor);
+    const author = authorOfAudit(deps.actor);
     void audit({
       action: "pipeline.stage_updated",
-      actorUserId: autor.actorUserId,
+      actorUserId: author.actorUserId,
       organizationId: deps.organizationId,
       resourceType: "crm_stage",
       resourceId: stageId,
       requestId: deps.requestId,
-      metadata: { ...autor.metadata, pipeline_id: pipelineId, pedido, updates },
+      metadata: { ...author.metadata, pipeline_id: pipelineId, pedido: request, updates },
     });
   }
 
-  return { funil: await funilDepois(deps, pipelineId), updates };
+  return { funil: await pipelineAfter(deps, pipelineId), updates };
 }
 
-// arquivar
 
 export interface EtapaArquivada {
   funil: { etapas: EtapaVisivel[] };
-  /** Quantos negócios mudaram de coluna por causa do arquivamento. */
+
   negociosMovidos: number;
 }
 
-/** ⚠️ ARQUIVA, NÃO APAGA. `crm_leads_stage_id_fkey` é `ON DELETE RESTRICT`: */
+
 export async function arquivarEtapa(
   deps: DepsDeEtapa,
   input: { pipelineId: string; stageId: string; destinoId: string | null },
 ): Promise<EtapaArquivada> {
-  const { pipelineId, stageId, destinoId } = input;
-  const etapas = await funilOuNadaFeito(deps, pipelineId);
-  const alvo = etapas.find((e) => e.id === stageId);
-  if (!alvo) {
+  const { pipelineId, stageId, destinoId: destinationId } = input;
+  const stages = await pipelineOrNothingDone(deps, pipelineId);
+  const target = stages.find((e) => e.id === stageId);
+  if (!target) {
     throw new ApiError(404, "not_found", undefined, deps.requestId, "Stage not found.");
   }
 
-  // Os negócios da etapa, com a contagem EXATA do banco no mesmo round-trip:
+
   const {
-    data: negociosDaEtapa,
+    data: dealsOfStage,
     count,
     error: contErr,
   } = await deps.supabase
@@ -449,61 +443,61 @@ export async function arquivarEtapa(
   if (contErr) {
     throw new ApiError(500, "internal_error", undefined, deps.requestId, contErr.message);
   }
-  const negocios = count ?? 0;
+  const deals = count ?? 0;
 
-  const veredito = validarArquivamento(etapas, stageId, { negocios, destinoId });
-  // A CONTAGEM VAI EM `details`, não só dentro da frase. A tela pergunta "N
-  // negócios estão nesta etapa, para onde eles vão?" e precisa do NÚMERO …
-  if (!veredito.ok) {
+  const verdict = validarArquivamento(stages, stageId, { negocios: deals, destinoId: destinationId });
+
+
+  if (!verdict.ok) {
     throw new ApiError(
       422,
       "unprocessable_entity",
-      // `precisa_destino` diz QUAL regra recusou. Sem ele a tela teria de
-      // re-derivar o motivo ("tem negócio e não é de ganho/perda") e engoliria …
-      { negocios, precisa_destino: veredito.precisaDestino === true },
+
+
+      { negocios: deals, precisa_destino: verdict.precisaDestino === true },
       deps.requestId,
-      veredito.erro,
+      verdict.erro,
     );
   }
 
-  // Este UPDATE move N negócios de uma vez e é a ÚNICA porta de saída de uma
-  // etapa que está sendo arquivada (`validarArquivamento` recusa arquivar com …
-  if (negocios > 0 && destinoId) {
+
+
+  if (deals > 0 && destinationId) {
     const { error } = await deps.supabase
       .from("crm_leads")
-      .update({ stage_id: destinoId })
+      .update({ stage_id: destinationId })
       .eq("organization_id", deps.organizationId)
       .eq("stage_id", stageId);
     if (error) {
-      // O texto do Postgres vai em `details`, não colado na frase: a mensagem é
-      // o que a tela mostra ao dono da clínica.
+
+
       throw new ApiError(
         500,
         "internal_error",
         { erro: error.message },
         deps.requestId,
-        `Couldn't move the deals from «${alvo.name}». The stage is still on the board — try again.`,
+        `Couldn't move the deals from «${target.name}». The stage is still on the board — try again.`,
       );
     }
   }
 
-  const autoria = autoriaDaMudanca(deps.actor);
+  const authorship = autoriaDaMudanca(deps.actor);
   const { error } = await deps.supabase
     .from("crm_stages")
-    .update({ is_archived: true, ...autoria })
+    .update({ is_archived: true, ...authorship })
     .eq("id", stageId)
     .eq("organization_id", deps.organizationId)
     .eq("pipeline_id", pipelineId);
   if (error) {
-    throw erroDeBanco(error as { code?: string; message: string }, alvo.name, deps.requestId);
+    throw errorOfDatabase(error as { code?: string; message: string }, target.name, deps.requestId);
   }
 
-  // ⚠️ O CARD MUDOU DE COLUNA — A LINHA DO TEMPO DELE TEM QUE DIZER POR QUÊ.
-  const movidos = destinoId ? (negociosDaEtapa ?? []) : [];
-  if (movidos.length > 0) {
-    const destinoNome = etapas.find((e) => e.id === destinoId)?.name ?? null;
-    const { error: ativErr } = await deps.supabase.from("crm_lead_activities").insert(
-      (movidos as Array<Record<string, unknown>>).map((lead) =>
+
+  const moved = destinationId ? (dealsOfStage ?? []) : [];
+  if (moved.length > 0) {
+    const destinationName = stages.find((e) => e.id === destinationId)?.name ?? null;
+    const { error: activityError } = await deps.supabase.from("crm_lead_activities").insert(
+      (moved as Array<Record<string, unknown>>).map((lead) =>
         buildLeadActivityRow({
           organizationId: deps.organizationId,
           leadId: lead.id as string,
@@ -512,49 +506,49 @@ export async function arquivarEtapa(
           sourceModule: "crm",
           sourceId: stageId,
           actor: deps.actor,
-          reason: `${stageChangeReason(alvo.name, destinoNome)} (the stage «${alvo.name}» was archived)`,
+          reason: `${stageChangeReason(target.name, destinationName)} (the stage «${target.name}» was archived)`,
           payload: {
             from_stage_id: stageId,
-            to_stage_id: destinoId,
+            to_stage_id: destinationId,
             pipeline_id: pipelineId,
             stage_archived: true,
           },
         }),
       ),
     );
-    // Falha BAIXO: os cards já se moveram e a operação não pode ser desfeita por
-    // causa do rastro — mas falhar baixo é escolher não bloquear, não escolher …
-    if (ativErr) {
+
+
+    if (activityError) {
       await registraFalhaDeAtividade(deps.supabase, {
         organizationId: deps.organizationId,
-        leadId: (movidos[0] as Record<string, unknown>).id as string,
+        leadId: (moved[0] as Record<string, unknown>).id as string,
         tipo: "stage_changed",
-        origem: `pipelines/${pipelineId}/stages/${stageId} archive (${movidos.length} deals)`,
-        erro: ativErr.message,
+        origem: `pipelines/${pipelineId}/stages/${stageId} archive (${moved.length} deals)`,
+        erro: activityError.message,
         requestId: deps.requestId,
       });
     }
   }
 
-  const autor = autorDoAudit(deps.actor);
+  const author = authorOfAudit(deps.actor);
   void audit({
     action: "pipeline.stage_archived",
-    actorUserId: autor.actorUserId,
+    actorUserId: author.actorUserId,
     organizationId: deps.organizationId,
     resourceType: "crm_stage",
     resourceId: stageId,
     requestId: deps.requestId,
     metadata: {
-      ...autor.metadata,
+      ...author.metadata,
       pipeline_id: pipelineId,
-      name: alvo.name,
-      destino_id: destinoId,
-      negocios_movidos: destinoId ? negocios : 0,
+      name: target.name,
+      destino_id: destinationId,
+      negocios_movidos: destinationId ? deals : 0,
     },
   });
 
   return {
-    funil: await funilDepois(deps, pipelineId),
-    negociosMovidos: destinoId ? negocios : 0,
+    funil: await pipelineAfter(deps, pipelineId),
+    negociosMovidos: destinationId ? deals : 0,
   };
 }

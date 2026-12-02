@@ -2,9 +2,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-const enviados = vi.hoisted(() => [] as Linha[]);
+const sent = vi.hoisted(() => [] as Row[]);
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/automation/throttle", async () => {
@@ -21,9 +21,9 @@ vi.mock("@/lib/atendimento/origem-automacao", () => ({
   serviceForAutomation: async () => ({ conversation_id: "conversa-da-ligacao" }),
 }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({
-  sendMessageHandler: async (_admin: unknown, _req: unknown, payload: Linha) => {
-    enviados.push(payload);
-    return { id: `msg-${enviados.length}`, status: "sent" };
+  sendMessageHandler: async (_admin: unknown, _req: unknown, payload: Row) => {
+    sent.push(payload);
+    return { id: `msg-${sent.length}`, status: "sent" };
   },
 }));
 
@@ -39,102 +39,102 @@ import {
 } from "@/lib/schemas/webhooks";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const CANAL = "33333333-3333-4333-8333-333333333333";
-const REGRA = "77777777-7777-4777-8777-7777777777a1";
-const CONVERSA = "conversa-da-ligacao";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const CHANNEL = "33333333-3333-4333-8333-333333333333";
+const RULE = "77777777-7777-4777-8777-7777777777a1";
+const CONVERSATION = "conversa-da-ligacao";
 
-type Filtro = { coluna: string; op: "eq" | "in" | "gt" | "gte"; valor: unknown };
+type Filter = { coluna: string; op: "eq" | "in" | "gt" | "gte"; valor: unknown };
 
-function casa(linha: Linha, filtro: Filtro): boolean {
-  const valor = linha[filtro.coluna];
-  if (filtro.op === "eq") return valor === filtro.valor;
-  if (filtro.op === "in") return (filtro.valor as unknown[]).includes(valor);
-  return typeof valor === "string" && typeof filtro.valor === "string" && valor >= filtro.valor;
+function matches(row: Row, filter: Filter): boolean {
+  const value = row[filter.coluna];
+  if (filter.op === "eq") return value === filter.valor;
+  if (filter.op === "in") return (filter.valor as unknown[]).includes(value);
+  return typeof value === "string" && typeof filter.valor === "string" && value >= filter.valor;
 }
 
-/** Dublê mínimo do PostgREST: o recorte que o motor e a ação usam. */
-function bancoFalso(tabelas: Record<string, Linha[]>) {
-  function consulta(tabela: string) {
-    const filtros: Filtro[] = [];
-    let limite: number | null = null;
-    let inserindo: Linha | null = null;
-    let atualizando: Linha | null = null;
-    let chaveUnica: string[] | null = null;
-    let ignorarDuplicada = false;
-    const guardadas = () => (tabelas[tabela] ??= []);
-    const casadas = () => guardadas().filter((l) => filtros.every((f) => casa(l, f)));
-    async function executar() {
-      if (inserindo) {
-        const jaExiste =
-          chaveUnica !== null && guardadas().some((l) => chaveUnica!.every((c) => l[c] === inserindo![c]));
-        if (jaExiste && ignorarDuplicada) return { data: [], error: null };
-        const linha = { id: `run-${guardadas().length + 1}`, created_at: new Date().toISOString(), ...inserindo };
-        guardadas().push(linha);
-        return { data: [linha], error: null };
+
+function databaseFake(tables: Record<string, Row[]>) {
+  function query(table: string) {
+    const filters: Filter[] = [];
+    let limit: number | null = null;
+    let inserting: Row | null = null;
+    let updating: Row | null = null;
+    let keyUnique: string[] | null = null;
+    let ignoreDuplicate = false;
+    const saved = () => (tables[table] ??= []);
+    const matched = () => saved().filter((l) => filters.every((f) => matches(l, f)));
+    async function execute() {
+      if (inserting) {
+        const alreadyExists =
+          keyUnique !== null && saved().some((l) => keyUnique!.every((c) => l[c] === inserting![c]));
+        if (alreadyExists && ignoreDuplicate) return { data: [], error: null };
+        const row = { id: `run-${saved().length + 1}`, created_at: new Date().toISOString(), ...inserting };
+        saved().push(row);
+        return { data: [row], error: null };
       }
-      if (atualizando) {
-        for (const linha of casadas()) Object.assign(linha, atualizando);
-        return { data: casadas(), error: null };
+      if (updating) {
+        for (const row of matched()) Object.assign(row, updating);
+        return { data: matched(), error: null };
       }
-      const linhas = casadas();
-      return { data: limite === null ? linhas : linhas.slice(0, limite), error: null };
+      const rows = matched();
+      return { data: limit === null ? rows : rows.slice(0, limit), error: null };
     }
     const q = {
       select: () => q,
-      insert: (linha: Linha, opcoes?: { onConflict?: string; ignoreDuplicates?: boolean }) => {
-        inserindo = linha;
-        chaveUnica = opcoes?.onConflict ? opcoes.onConflict.split(",").map((c) => c.trim()) : null;
-        ignorarDuplicada = opcoes?.ignoreDuplicates === true;
+      insert: (row: Row, options?: { onConflict?: string; ignoreDuplicates?: boolean }) => {
+        inserting = row;
+        keyUnique = options?.onConflict ? options.onConflict.split(",").map((c) => c.trim()) : null;
+        ignoreDuplicate = options?.ignoreDuplicates === true;
         return q;
       },
-      upsert: (linha: Linha, opcoes?: { onConflict?: string; ignoreDuplicates?: boolean }) =>
-        q.insert(linha, { ignoreDuplicates: true, ...opcoes }),
-      update: (linha: Linha) => {
-        atualizando = linha;
+      upsert: (row: Row, options?: { onConflict?: string; ignoreDuplicates?: boolean }) =>
+        q.insert(row, { ignoreDuplicates: true, ...options }),
+      update: (row: Row) => {
+        updating = row;
         return q;
       },
       order: () => q,
       limit: (n: number) => {
-        limite = n;
+        limit = n;
         return q;
       },
       eq: (c: string, v: unknown) => {
-        filtros.push({ coluna: c, op: "eq", valor: v });
+        filters.push({ coluna: c, op: "eq", valor: v });
         return q;
       },
       in: (c: string, v: unknown[]) => {
-        filtros.push({ coluna: c, op: "in", valor: v });
+        filters.push({ coluna: c, op: "in", valor: v });
         return q;
       },
       gt: (c: string, v: unknown) => {
-        filtros.push({ coluna: c, op: "gt", valor: v });
+        filters.push({ coluna: c, op: "gt", valor: v });
         return q;
       },
       gte: (c: string, v: unknown) => {
-        filtros.push({ coluna: c, op: "gte", valor: v });
+        filters.push({ coluna: c, op: "gte", valor: v });
         return q;
       },
       maybeSingle: async () => {
-        const r = await executar();
-        const linhas = (r.data ?? []) as Linha[];
-        return { data: linhas[0] ?? null, error: null };
+        const r = await execute();
+        const rows = (r.data ?? []) as Row[];
+        return { data: rows[0] ?? null, error: null };
       },
       single: async () => {
-        const r = await executar();
-        const linhas = (r.data ?? []) as Linha[];
-        return { data: linhas[0] ?? null, error: null };
+        const r = await execute();
+        const rows = (r.data ?? []) as Row[];
+        return { data: rows[0] ?? null, error: null };
       },
-      then: (ok: (r: { data: Linha[]; error: null }) => unknown) => executar().then(ok),
+      then: (ok: (r: { data: Row[]; error: null }) => unknown) => execute().then(ok),
     };
     return q;
   }
-  return { cliente: { from: consulta } as unknown as SupabaseClient, tabelas };
+  return { cliente: { from: query } as unknown as SupabaseClient, tabelas: tables };
 }
 
-function contato(extra: Linha = {}): Linha {
+function contact(extra: Row = {}): Row {
   return {
-    id: CONTATO,
+    id: CONTACT,
     organization_id: ORG,
     name: "Maria da Silva",
     phone_number: "+5527992759009",
@@ -144,9 +144,9 @@ function contato(extra: Linha = {}): Linha {
   };
 }
 
-function regra(extra: Linha = {}): Linha {
+function rule(extra: Row = {}): Row {
   return {
-    id: REGRA,
+    id: RULE,
     organization_id: ORG,
     trigger_event: "voice_call.missed",
     is_active: true,
@@ -155,7 +155,7 @@ function regra(extra: Linha = {}): Linha {
     actions: [
       {
         type: "send_whatsapp_message",
-        config: { channel_session_id: CANAL, template: "Oi {{contact.name}}, vi que você ligou. Como posso ajudar?" },
+        config: { channel_session_id: CHANNEL, template: "Oi {{contact.name}}, vi que você ligou. Como posso ajudar?" },
       },
     ],
     trigger_config: {},
@@ -163,20 +163,20 @@ function regra(extra: Linha = {}): Linha {
   };
 }
 
-function mundo(opcoes: { contato?: Linha; knobs?: Linha | null; regra?: Linha } = {}) {
-  return bancoFalso({
+function world(options: { contato?: Row; knobs?: Row | null; regra?: Row } = {}) {
+  return databaseFake({
     organizations: [{ id: ORG, locale: "pt-BR", timezone: "America/Sao_Paulo" }],
-    contacts: [opcoes.contato ?? contato()],
-    automation_rules: [opcoes.regra ?? regra()],
+    contacts: [options.contato ?? contact()],
+    automation_rules: [options.regra ?? rule()],
     automation_rule_runs: [],
     crm_leads: [],
-    conversations: [{ id: CONVERSA, organization_id: ORG, contact_id: CONTATO, channel_session_id: CANAL }],
+    conversations: [{ id: CONVERSATION, organization_id: ORG, contact_id: CONTACT, channel_session_id: CHANNEL }],
     calendar_appointments: [],
-    channel_sessions: [{ id: CANAL, organization_id: ORG, daily_message_limit: 300 }],
+    channel_sessions: [{ id: CHANNEL, organization_id: ORG, daily_message_limit: 300 }],
     channel_session_warmup: [],
-    channel_knobs: opcoes.knobs === null ? [] : [opcoes.knobs ?? {
+    channel_knobs: options.knobs === null ? [] : [options.knobs ?? {
       organization_id: ORG,
-      channel_session_id: CANAL,
+      channel_session_id: CHANNEL,
       window_start_hour: 7,
       window_end_hour: 22,
       allow_sunday: true,
@@ -186,12 +186,12 @@ function mundo(opcoes: { contato?: Linha; knobs?: Linha | null; regra?: Linha } 
   });
 }
 
-let evento = 0;
-/** O evento EXATO que o worker de voz publica depois desta entrega. */
-function ligacaoPerdida(contactId: string = CONTATO): EventRow {
-  evento += 1;
+let event = 0;
+
+function missedCall(contactId: string = CONTACT): EventRow {
+  event += 1;
   return {
-    id: `00000000-0000-4000-8000-00000000000${evento}`,
+    id: `00000000-0000-4000-8000-00000000000${event}`,
     organization_id: ORG,
     event_type: "voice_call.missed",
     entity_kind: "contact",
@@ -204,8 +204,8 @@ function ligacaoPerdida(contactId: string = CONTATO): EventRow {
 }
 
 beforeEach(() => {
-  enviados.length = 0;
-  evento = 0;
+  sent.length = 0;
+  event = 0;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-11T15:00:00Z"));
 });
@@ -214,95 +214,95 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("catálogo: 'Ligação perdida' é um gatilho de primeira classe", () => {
-  it("está na fonte única, com a entidade CONTATO", () => {
+describe("catalog: 'Missed call' is a first-class trigger", () => {
+  it("declared in the single source of truth with the CONTACT entity", () => {
     expect(TRIGGER_EVENTS).toContain("voice_call.missed");
     expect(ENTIDADE_ESPERADA_POR_GATILHO["voice_call.missed"]).toBe("contact");
   });
 
-  it("o handler do motor assina o evento (sem isso a regra salva e nada roda)", () => {
+  it("engine handler subscribes to the event so saved rules can run", () => {
     expect(automationRulesHandler.events).toContain("voice_call.missed");
   });
 
-  it("o schema da regra aceita o gatilho com a ação que já existe", () => {
-    const resultado = createAutomationRuleSchema.safeParse({
+  it("rule schema accepts the trigger with the existing action", () => {
+    const result = createAutomationRuleSchema.safeParse({
       name: "Ligação perdida → WhatsApp",
       trigger_event: "voice_call.missed",
       conditions: [],
       actions: [
         {
           type: "send_whatsapp_message",
-          config: { channel_session_id: CANAL, template: "Oi! Vi que você ligou." },
+          config: { channel_session_id: CHANNEL, template: "Oi! Vi que você ligou." },
         },
       ],
     });
-    expect(resultado.success, JSON.stringify(resultado.error?.issues)).toBe(true);
+    expect(result.success, JSON.stringify(result.error?.issues)).toBe(true);
   });
 });
 
-describe("motor: a ligação perdida manda UMA mensagem pelo caminho de sempre", () => {
-  it("dispara a regra e envia uma vez, com o contato no contexto", async () => {
+describe("engine: missed calls send ONE message through the existing path", () => {
+  it("triggers the rule and sends once with the contact in context", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-11T15:00:00Z"));
-    const { cliente } = mundo();
+    const { cliente: customer } = world();
 
-    const resultado = await runAutomationForEvent(cliente, ligacaoPerdida());
+    const result = await runAutomationForEvent(customer, missedCall());
 
-    expect(resultado.status).toBe("ok");
-    expect(enviados).toHaveLength(1);
-    expect(enviados[0]).toMatchObject({
-      conversation_id: CONVERSA,
+    expect(result.status).toBe("ok");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      conversation_id: CONVERSATION,
       type: "text",
       body: "Oi Maria da Silva, vi que você ligou. Como posso ajudar?",
     });
   });
 
-  it("CONTROLE: contato BLOQUEADO continua barrando o envio", async () => {
+  it("CONTROL: BLOCKED contacts still prevent sending", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-11T08:00:00Z"));
-    const { cliente, tabelas } = mundo({ contato: contato({ is_blocked: true }) });
+    const { cliente: customer, tabelas: tables } = world({ contato: contact({ is_blocked: true }) });
 
-    await runAutomationForEvent(cliente, ligacaoPerdida());
+    await runAutomationForEvent(customer, missedCall());
 
-    expect(enviados).toHaveLength(0);
-    const run = (tabelas.automation_rule_runs ?? [])[0];
-    expect((run?.actions_result as Linha[] | undefined)?.[0]).toMatchObject({
+    expect(sent).toHaveLength(0);
+    const run = (tables.automation_rule_runs ?? [])[0];
+    expect((run?.actions_result as Row[] | undefined)?.[0]).toMatchObject({
       type: "send_whatsapp_message",
       status: "skipped",
       detail: { reason: "contact_blocked" },
     });
   });
 
-  it("CONTROLE: contato PESSOAL continua sem rodar regra nenhuma", async () => {
-    const { cliente, tabelas } = mundo({ contato: contato({ is_personal: true }) });
+  it("CONTROL: PERSONAL contacts still run no rules", async () => {
+    const { cliente: customer, tabelas: tables } = world({ contato: contact({ is_personal: true }) });
 
-    const resultado = await runAutomationForEvent(cliente, ligacaoPerdida());
+    const result = await runAutomationForEvent(customer, missedCall());
 
-    expect(resultado).toMatchObject({ status: "skipped", detail: "contato_pessoal" });
-    expect(enviados).toHaveLength(0);
-    expect(tabelas.automation_rule_runs ?? []).toHaveLength(0);
+    expect(result).toMatchObject({ status: "skipped", detail: "contato_pessoal" });
+    expect(sent).toHaveLength(0);
+    expect(tables.automation_rule_runs ?? []).toHaveLength(0);
   });
 
-  it("CONTROLE: janela do canal FECHADA adia o evento e não envia", async () => {
-    // 08:00Z = 05:00 em São Paulo — fora da janela 7h–22h do número.
+  it("CONTROL: CLOSED channel window postpones the event without sending", async () => {
+
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-11T08:00:00Z"));
-    const { cliente, tabelas } = mundo();
+    const { cliente: customer, tabelas: tables } = world();
 
-    await runAutomationForEvent(cliente, ligacaoPerdida());
+    await runAutomationForEvent(customer, missedCall());
 
-    expect(enviados).toHaveLength(0);
-    const run = (tabelas.automation_rule_runs ?? [])[0];
+    expect(sent).toHaveLength(0);
+    const run = (tables.automation_rule_runs ?? [])[0];
     expect(run?.status).toBe("adiado");
-    expect((run?.actions_result as Linha[] | undefined)?.[0]).toMatchObject({
+    expect((run?.actions_result as Row[] | undefined)?.[0]).toMatchObject({
       status: "postponed",
       detail: { reason: "fora_da_janela_de_envio" },
     });
   });
 });
 
-describe("o executor usado é o de sempre", () => {
-  it("send_whatsapp_message é a ação registrada para o gatilho novo", () => {
+describe("uses the existing executor", () => {
+  it("send_whatsapp_message is the registered action for the new trigger", () => {
     expect(getAction("send_whatsapp_message")).toBeTruthy();
   });
 });

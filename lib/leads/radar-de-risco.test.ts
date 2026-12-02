@@ -2,7 +2,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { carregaRadarDeRisco } from "./radar-de-risco";
 
-interface LinhaDeProposta {
+interface ProposalRow {
   id: string;
   lead_id: string | null;
   status: string;
@@ -15,11 +15,11 @@ interface LinhaDeProposta {
   contact_id?: string | null;
 }
 
-interface AvisoAberto {
+interface OpenNotice {
   ref_id: string;
 }
 
-interface LinhaDeContato {
+interface ContactRow {
   id: string;
   name: string | null;
   display_name: string | null;
@@ -27,50 +27,50 @@ interface LinhaDeContato {
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-function montarAdmin(
-  propostas: LinhaDeProposta[],
-  leadsAbertos?: string[],
-  extras?: { avisos?: AvisoAberto[]; contatos?: LinhaDeContato[] },
+function buildAdmin(
+  proposals: ProposalRow[],
+  leadsOpenItems?: string[],
+  extras?: { avisos?: OpenNotice[]; contatos?: ContactRow[] },
 ) {
-  const idsAbertos = leadsAbertos ?? [...new Set(propostas.map((p) => p.lead_id).filter((id): id is string => id !== null))];
-  const avisosAbertos = extras?.avisos ?? [];
-  const contatos = extras?.contatos ?? [];
-  const chamadas: Array<{ tabela: string; filtros: Array<[string, unknown]> }> = [];
+  const idsOpenItems = leadsOpenItems ?? [...new Set(proposals.map((p) => p.lead_id).filter((id): id is string => id !== null))];
+  const noticesOpenItems = extras?.avisos ?? [];
+  const contacts = extras?.contatos ?? [];
+  const calls: Array<{ tabela: string; filtros: Array<[string, unknown]> }> = [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin: any = {
-    from: vi.fn((tabela: string) => {
-      const filtros: Array<[string, unknown]> = [];
-      chamadas.push({ tabela, filtros });
+    from: vi.fn((table: string) => {
+      const filters: Array<[string, unknown]> = [];
+      calls.push({ tabela: table, filtros: filters });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const cadeia: any = {
-        select: () => cadeia,
-        eq: (campo: string, valor: unknown) => {
-          filtros.push([campo, valor]);
-          return cadeia;
+      const chain: any = {
+        select: () => chain,
+        eq: (field: string, value: unknown) => {
+          filters.push([field, value]);
+          return chain;
         },
-        not: (campo: string, op: string, valor: unknown) => {
-          filtros.push([`not:${campo}:${op}`, valor]);
-          return cadeia;
+        not: (field: string, op: string, value: unknown) => {
+          filters.push([`not:${field}:${op}`, value]);
+          return chain;
         },
-        order: () => cadeia,
-        limit: () => cadeia,
-        is: () => cadeia,
-        in: (campo: string, valores: unknown) => {
-          filtros.push([`in:${campo}`, valores]);
-          return cadeia;
+        order: () => chain,
+        limit: () => chain,
+        is: () => chain,
+        in: (field: string, values: unknown) => {
+          filters.push([`in:${field}`, values]);
+          return chain;
         },
-        gt: () => cadeia,
+        gt: () => chain,
         then: (resolve: (r: { data: unknown[]; error: null }) => void) => {
-          if (tabela === "crm_proposals") return resolve({ data: [...propostas], error: null });
-          if (tabela === "agent_inbox_items") return resolve({ data: [...avisosAbertos], error: null });
-          if (tabela === "contacts") {
-            const pedido = filtros.find(([campo]) => campo === "in:id")?.[1] as string[] | undefined;
-            const linhas = pedido ? contatos.filter((c) => pedido.includes(c.id)) : [...contatos];
-            return resolve({ data: linhas, error: null });
+          if (table === "crm_proposals") return resolve({ data: [...proposals], error: null });
+          if (table === "agent_inbox_items") return resolve({ data: [...noticesOpenItems], error: null });
+          if (table === "contacts") {
+            const request = filters.find(([field]) => field === "in:id")?.[1] as string[] | undefined;
+            const rows = request ? contacts.filter((c) => request.includes(c.id)) : [...contacts];
+            return resolve({ data: rows, error: null });
           }
-          if (tabela === "crm_leads") {
+          if (table === "crm_leads") {
             return resolve({
-              data: idsAbertos.map((id) => ({
+              data: idsOpenItems.map((id) => ({
                 id,
                 title: "",
                 contact_id: null,
@@ -88,17 +88,17 @@ function montarAdmin(
           return resolve({ data: [], error: null });
         },
       };
-      return cadeia;
+      return chain;
     }),
   };
-  return { admin, chamadas };
+  return { admin, chamadas: calls };
 }
 
-describe("carregaRadarDeRisco — propostas vencidas sem retomada (N3)", () => {
+describe("carregaRadarDeRisco — expired proposals without resumption (N3)", () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it("negócio com proposta VENCIDA e SEM proposta mais nova: entra em propostas_vencidas_sem_retomada", async () => {
-    const { admin } = montarAdmin([
+  it("deal with EXPIRED proposal and NO newer proposal enters propostas_vencidas_sem_retomada", async () => {
+    const { admin } = buildAdmin([
       { id: "prop-1", lead_id: "lead-1", status: "vencida", numero: 1, ano: 2026, valid_until: "2026-01-01", versao: 1, created_at: "2026-01-01T00:00:00Z" },
     ]);
     const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
@@ -106,8 +106,8 @@ describe("carregaRadarDeRisco — propostas vencidas sem retomada (N3)", () => {
     expect(radar.propostas_vencidas_sem_retomada[0]).toMatchObject({ proposal_id: "prop-1", numero: 1, ano: 2026 });
   });
 
-  it("negócio com proposta vencida MAS já tem proposta mais nova enviada/aceita: NÃO entra", async () => {
-    const { admin } = montarAdmin([
+  it("deal with expired proposal BUT newer sent/accepted proposal stays OUT", async () => {
+    const { admin } = buildAdmin([
       { id: "prop-v1", lead_id: "lead-1", status: "vencida", numero: 1, ano: 2026, valid_until: "2026-01-01", versao: 1, created_at: "2026-01-01T00:00:00Z" },
       { id: "prop-v2", lead_id: "lead-1", status: "enviada", numero: 1, ano: 2026, valid_until: "2026-06-01", versao: 2, created_at: "2026-02-01T00:00:00Z" },
     ]);
@@ -115,27 +115,27 @@ describe("carregaRadarDeRisco — propostas vencidas sem retomada (N3)", () => {
     expect(radar.propostas_vencidas_sem_retomada.map((p) => p.lead_id)).not.toContain("lead-1");
   });
 
-  it("proposta órfã (lead_id nulo): fora da lista — sem negócio, sem linha no radar", async () => {
-    const { admin } = montarAdmin([
+  it("orphan proposal (null lead_id) stays out: no deal, no radar row", async () => {
+    const { admin } = buildAdmin([
       { id: "prop-orfa", lead_id: null, status: "vencida", numero: 1, ano: 2026, valid_until: "2026-01-01", versao: 1, created_at: "2026-01-01T00:00:00Z" },
     ]);
     const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
     expect(radar.propostas_vencidas_sem_retomada).toEqual([]);
   });
 
-  it("negócio com DUAS cadeias (uma vencida antiga, outra em voo mais nova): a cadeia NOVA vence — não entra na lista", async () => {
-    const { admin } = montarAdmin([
-      // Cadeia antiga: chegou a v2, vencida, numero 5 — versao alta mas ANTIGA.
+  it("deal with TWO chains (old expired, newer in flight): NEW chain wins, stays out", async () => {
+    const { admin } = buildAdmin([
+
       { id: "prop-cadeia-velha-v2", lead_id: "lead-1", status: "vencida", numero: 5, ano: 2026, valid_until: "2026-01-01", versao: 2, created_at: "2026-01-15T00:00:00Z" },
-      // Cadeia nova: numero 9, v1, enviada — criada DEPOIS, versao baixa.
+
       { id: "prop-cadeia-nova-v1", lead_id: "lead-1", status: "enviada", numero: 9, ano: 2026, valid_until: "2026-06-01", versao: 1, created_at: "2026-03-01T00:00:00Z" },
     ]);
     const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
     expect(radar.propostas_vencidas_sem_retomada.map((p) => p.lead_id)).not.toContain("lead-1");
   });
 
-  it("negócio FECHADO (fora de crm_leads.status='open') com proposta vencida: NÃO entra", async () => {
-    const { admin } = montarAdmin(
+  it("CLOSED deal outside crm_leads.status='open' with expired proposal stays OUT", async () => {
+    const { admin } = buildAdmin(
       [{ id: "prop-1", lead_id: "lead-fechado", status: "vencida", numero: 1, ano: 2026, valid_until: "2026-01-01", versao: 1, created_at: "2026-01-01T00:00:00Z" }],
       [], // nenhum lead aberto — lead-fechado não está na lista
     );
@@ -143,21 +143,21 @@ describe("carregaRadarDeRisco — propostas vencidas sem retomada (N3)", () => {
     expect(radar.propostas_vencidas_sem_retomada).toEqual([]);
   });
 
-  it("todas as consultas filtram organization_id (isolamento)", async () => {
-    const { admin, chamadas } = montarAdmin([]);
+  it("all queries filter organization_id (isolation)", async () => {
+    const { admin, chamadas: calls } = buildAdmin([]);
     await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
-    const dePropostas = chamadas.filter((c) => c.tabela === "crm_proposals");
-    expect(dePropostas.length).toBeGreaterThan(0);
-    for (const c of dePropostas) {
+    const ofProposals = calls.filter((c) => c.tabela === "crm_proposals");
+    expect(ofProposals.length).toBeGreaterThan(0);
+    for (const c of ofProposals) {
       expect(c.filtros).toContainEqual(["organization_id", ORG_ID]);
     }
   });
 });
 
-describe("carregaRadarDeRisco — propostas esperando revisão (C6)", () => {
+describe("carregaRadarDeRisco — proposals awaiting review (C6)", () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  const RASCUNHO = {
+  const DRAFT = {
     id: "prop-1",
     lead_id: "lead-1",
     status: "rascunho",
@@ -170,8 +170,8 @@ describe("carregaRadarDeRisco — propostas esperando revisão (C6)", () => {
     contact_id: "c-1",
   };
 
-  it("rascunho com aviso aberto entra, com título, contato e created_at", async () => {
-    const { admin } = montarAdmin([RASCUNHO], undefined, {
+  it("draft with open notice enters with title, contact and created_at", async () => {
+    const { admin } = buildAdmin([DRAFT], undefined, {
       avisos: [{ ref_id: "prop-1" }],
       contatos: [{ id: "c-1", name: "Maria", display_name: null }],
     });
@@ -187,21 +187,21 @@ describe("carregaRadarDeRisco — propostas esperando revisão (C6)", () => {
     ]);
   });
 
-  it("rascunho com aviso não mantém negócio fechado no radar geral", async () => {
-    const { admin } = montarAdmin([RASCUNHO], [], { avisos: [{ ref_id: "prop-1" }] });
+  it("draft notice does not retain closed deal in general radar", async () => {
+    const { admin } = buildAdmin([DRAFT], [], { avisos: [{ ref_id: "prop-1" }] });
     const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
     expect(radar.propostas_esperando_revisao).toEqual([]);
   });
 
-  it("rascunho SEM aviso aberto não entra", async () => {
-    const { admin } = montarAdmin([RASCUNHO], undefined, { avisos: [] });
+  it("draft WITHOUT open notice stays out", async () => {
+    const { admin } = buildAdmin([DRAFT], undefined, { avisos: [] });
     const radar = await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
     expect(radar.propostas_esperando_revisao).toEqual([]);
   });
 
-  it("só rascunho entra: enviada com aviso aberto não está esperando revisão", async () => {
-    const { admin } = montarAdmin(
-      [{ ...RASCUNHO, status: "enviada" }],
+  it("only drafts enter: sent proposal with open notice is not awaiting review", async () => {
+    const { admin } = buildAdmin(
+      [{ ...DRAFT, status: "enviada" }],
       undefined,
       { avisos: [{ ref_id: "prop-1" }] },
     );
@@ -209,9 +209,9 @@ describe("carregaRadarDeRisco — propostas esperando revisão (C6)", () => {
     expect(radar.propostas_esperando_revisao).toEqual([]);
   });
 
-  it("órfã sem lead_id com aviso aberto: fora da lista — sem negócio, sem linha no radar", async () => {
-    const { admin } = montarAdmin(
-      [{ ...RASCUNHO, lead_id: null }],
+  it("orphan without lead_id and open notice stays out: no deal, no radar row", async () => {
+    const { admin } = buildAdmin(
+      [{ ...DRAFT, lead_id: null }],
       [],
       { avisos: [{ ref_id: "prop-1" }] },
     );
@@ -219,14 +219,14 @@ describe("carregaRadarDeRisco — propostas esperando revisão (C6)", () => {
     expect(radar.propostas_esperando_revisao).toEqual([]);
   });
 
-  it("aviso de outra organização nunca entra: a leitura filtra organization_id, kind e status", async () => {
-    const { admin, chamadas } = montarAdmin([RASCUNHO], undefined, {
+  it("notice from another organization never enters: filters organization_id, kind and status", async () => {
+    const { admin, chamadas: calls } = buildAdmin([DRAFT], undefined, {
       avisos: [{ ref_id: "prop-1" }],
     });
     await carregaRadarDeRisco(admin, { organizationId: ORG_ID });
-    const deAvisos = chamadas.filter((c) => c.tabela === "agent_inbox_items");
-    expect(deAvisos.length).toBeGreaterThan(0);
-    for (const c of deAvisos) {
+    const ofNotices = calls.filter((c) => c.tabela === "agent_inbox_items");
+    expect(ofNotices.length).toBeGreaterThan(0);
+    for (const c of ofNotices) {
       expect(c.filtros).toContainEqual(["organization_id", ORG_ID]);
       expect(c.filtros).toContainEqual(["kind", "proposta_pronta_para_revisao"]);
       expect(c.filtros).toContainEqual(["status", "open"]);
@@ -234,53 +234,53 @@ describe("carregaRadarDeRisco — propostas esperando revisão (C6)", () => {
   });
 });
 
-function montarAdminComTeto(leads: Array<{ id: string; status: string; last_activity_at: string }>) {
-  const propostas = ["lead-ativo", "lead-fechado"].map((lead_id, i) => ({
+function buildCappedAdmin(leads: Array<{ id: string; status: string; last_activity_at: string }>) {
+  const proposals = ["lead-ativo", "lead-fechado"].map((lead_id, i) => ({
     id: `prop-${i}`, lead_id, status: "rascunho", numero: null, ano: null, valid_until: null,
     versao: 1, created_at: "2026-11-04T00:00:00Z", titulo: "x", contact_id: null,
   }));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin: any = {
-    from: vi.fn((tabela: string) => {
-      let limite = Infinity;
+    from: vi.fn((table: string) => {
+      let limit = Infinity;
       let status: unknown;
       let ids: string[] | undefined;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const cadeia: any = {
-        select: () => cadeia, not: () => cadeia, order: () => cadeia, is: () => cadeia, gt: () => cadeia,
-        eq: (campo: string, valor: unknown) => { if (campo === "status") status = valor; return cadeia; },
-        in: (campo: string, valores: string[]) => { if (campo === "id") ids = valores; return cadeia; },
-        limit: (n: number) => { limite = n; return cadeia; },
+      const chain: any = {
+        select: () => chain, not: () => chain, order: () => chain, is: () => chain, gt: () => chain,
+        eq: (field: string, value: unknown) => { if (field === "status") status = value; return chain; },
+        in: (field: string, values: string[]) => { if (field === "id") ids = values; return chain; },
+        limit: (n: number) => { limit = n; return chain; },
         then: (resolve: (r: { data: unknown[]; error: null }) => void) => {
-          if (tabela === "crm_proposals") return resolve({ data: propostas, error: null });
-          if (tabela === "agent_inbox_items") return resolve({ data: propostas.map((p) => ({ ref_id: p.id })), error: null });
-          if (tabela === "crm_leads") {
-            const linhas = leads
+          if (table === "crm_proposals") return resolve({ data: proposals, error: null });
+          if (table === "agent_inbox_items") return resolve({ data: proposals.map((p) => ({ ref_id: p.id })), error: null });
+          if (table === "crm_leads") {
+            const rows = leads
               .filter((l) => status === undefined || l.status === status)
               .filter((l) => ids === undefined || ids.includes(l.id))
               .sort((a, b) => a.last_activity_at.localeCompare(b.last_activity_at))
-              .slice(0, limite)
+              .slice(0, limit)
               .map((l) => ({
                 id: l.id, title: "", contact_id: null, owner_user_id: null, owner_kind: null, owner_agent_id: null,
                 stage_id: null, last_activity_at: l.last_activity_at, created_at: l.last_activity_at, pipeline_id: "pipeline-1",
               }));
-            return resolve({ data: linhas, error: null });
+            return resolve({ data: rows, error: null });
           }
           return resolve({ data: [], error: null });
         },
       };
-      return cadeia;
+      return chain;
     }),
   };
   return admin;
 }
 
-describe("carregaRadarDeRisco — revisão com mais de 500 negócios abertos (C6)", () => {
-  const parados = Array.from({ length: 500 }, (_, i) => ({ id: `parado-${i}`, status: "open", last_activity_at: "2025-01-01T00:00:00Z" }));
+describe("carregaRadarDeRisco — review with over 500 open deals (C6)", () => {
+  const stalled = Array.from({ length: 500 }, (_, i) => ({ id: `parado-${i}`, status: "open", last_activity_at: "2025-01-01T00:00:00Z" }));
 
-  it("rascunho com aviso de negócio ABERTO e recém-ativo segue no radar geral", async () => {
-    const admin = montarAdminComTeto([
-      ...parados,
+  it("draft notice on OPEN recently active deal remains in general radar", async () => {
+    const admin = buildCappedAdmin([
+      ...stalled,
       { id: "lead-ativo", status: "open", last_activity_at: "2026-11-04T00:00:00Z" },
       { id: "lead-fechado", status: "won", last_activity_at: "2026-11-04T00:00:00Z" },
     ]);

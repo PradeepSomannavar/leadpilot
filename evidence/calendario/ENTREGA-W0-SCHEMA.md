@@ -1,81 +1,81 @@
-# ENTREGA — CAL-W0 · Schema do módulo de Agenda
+# DELIVERY — CAL-W0 · Agenda module schema
 
-**Frente:** Wave 0, serial · **Dono:** @Arquiteto · **Branch:** `cal/w0-schema`
-**Commits:** `e4bb4dec` (schema), `3e0d2e84` (RBAC por papel), `3865ae34` (higiene do harness)
+**Front:** Wave 0, serial · **Owner:** @Architect · **Branch:** `cal/w0-schema`
+**Commits:** `e4bb4dec` (schema), `3e0d2e84` (RBAC per role), `3865ae34` (harness hygiene)
 
 ---
 
-## O que entrou
+## What came in
 
-Seis tabelas (`calendar_event_types`, `calendar_appointments`,
+Six tables (`calendar_event_types`, `calendar_appointments`,
 `calendar_availability_exceptions`, `calendar_connections`,
-`calendar_connection_calendars`, `calendar_external_events`), a coluna
-`user_organizations.calendar_color`, um trigger de limpeza de vínculo
-polimórfico, o vocabulário em `lib/agenda/tipos.ts` e três invariantes novos.
+`calendar_connection_calendars`, `calendar_external_events`), the column
+`user_organizations.calendar_color`, a link clearing trigger
+polymorphic, the vocabulary in `lib/agenda/tipos.ts` and three new invariants.
 
-A migration é a `0177` — a `0176` estava livre quando medi e foi tomada pela
-branch `pr-346` enquanto eu escrevia. Os três artefatos foram renumerados
-juntos.
+The migration is `0177` — `0176` was free when I measured and was taken by
+branch `pr-346` as I wrote. The three artifacts were renumbered
+together.
 
-## Provado por execução
+## Proven by execution
 
-| O quê | Como |
+| What | How |
 |---|---|
-| baseline aplica em banco novo | `install ok` com `ON_ERROR_STOP=1` |
-| e re-aplica sem erro | `update ok` com `ON_ERROR_STOP=1` |
-| isolamento entre 2 organizações, nas 6 tabelas | `agenda-rls.test.ts` |
-| o papel decide quem escreve | `agenda-rbac.test.ts` |
-| o vocabulário do banco e o do TypeScript são o mesmo | `agenda-vocabulario.test.ts` |
-| a dívida de RBAC não cresceu | `rbac-config-ia-canais.test.ts`, que reprovava 5 tabelas |
-| nada quebrou no resto | 119 de 119 arquivos do `test:db`, zero falha de asserção |
+| baseline applies to new bank | `install ok` with `ON_ERROR_STOP=1` |
+| and re-apply without error | `update ok` with `ON_ERROR_STOP=1` |
+| isolation between 2 organizations, in the 6 tables | `agenda-rls.test.ts` |
+| the paper decides who writes | `agenda-rbac.test.ts` |
+| the bank's vocabulary and that of TypeScript are the same | `agenda-vocabulario.test.ts` |
+| RBAC debt did not grow | `rbac-config-ia-canais.test.ts`, which failed 5 tables |
+| nothing broke in the rest | 119 of 119 files from `test:db`, zero assertion failure |
 
-**Cinco sabotagens, todas com previsão nominal antes de rodar**, e o verde de
-volta em cada uma: policy permissiva (2 falhas previstas, 2 medidas), gate de
-papel removido (1/1), vocabulário divergente (1/1), RBAC afrouxado (1/1),
-escrita liberada no espelho do Google (1/1 — depois de consertar o próprio
-teste, que passava por violação de FK e não por RLS).
+**Five sabotages, all with nominal prediction before running**, and the green of
+return in each one: permissive policy (2 predicted failures, 2 measures),
+paper removed (1/1), divergent vocabulary (1/1), RBAC loosened (1/1),
+writing released on Google's mirror (1/1 — after repairing one's own
+test, which was a violation of FK and not RLS).
 
-## A prova em tela — dívida ABERTA, e por que não declaro endereço ainda
+## The proof on screen — OPEN debt, and why I haven't declared an address yet
 
-A DECISÃO 21 pede que frente sem pixel declare `prova-em-tela: <caminho>`, e o
-gate `entrega-sem-tela-declara-quem-prova.test.ts` exige que o caminho exista.
+DECISION 21 asks that front without pixel declare `prova-em-tela: <caminho>`, and the
+gate `entrega-sem-tela-declara-quem-prova.test.ts` requires that the path exists.
 
-**Não declaro nenhum, e a razão não é esquecimento.** As telas da Agenda são da
-frente 2, que está em curso; uma spec Playwright que dirige uma tela inexistente
-não prova nada, e uma spec criada vazia só para satisfazer o `existsSync` seria
-pior que a ausência — seria o endereço real apontando para o cômodo vazio.
+**I do not declare any, and the reason is not forgetfulness.** The Agenda screens are from
+front 2, which is ongoing; a spec Playwright that drives a non-existent screen
+doesn't prove anything, and an empty spec created just to satisfy `existsSync` would be
+worse than absence — it would be the real address pointing to the empty room.
 
-Estas são as quatro propriedades do schema que **só a tela prova**, e nenhuma
-delas a camada de API consegue provar sozinha:
+These are the four schema properties that **only the screen proves**, and none
+Of these, the API layer can prove on its own:
 
-1. **O RBAC é visível, não só verdadeiro.** O `viewer` tem de VER a agenda e não
-   conseguir marcar. Se a tela oferece o botão e o banco recusa, é o
-   anti-pattern "tela oferece o que o código ignora" — esta base já pagou um PR
-   inteiro por ele.
-2. **O vocabulário chega traduzido.** `ROTULO_DA_SITUACAO` existe para "Não
-   compareceu" aparecer onde o banco diz `no_show`. Nenhum teste meu prova que a
-   tela usa o rótulo em vez do código.
-3. **A cor da pessoa aparece.** `calendar_color` nasce `NULL` de propósito e a
-   tela deriva de `corPadraoDoMembro`; se não derivar, todo mundo nasce sem cor
-   e o filtro por pessoa perde o eixo visual.
-4. **O estado vazio de quem não publicou horário.** A DECISÃO 1 diz que a tela
-   não pode dizer "nenhum horário disponível" e calar — é a diferença entre o
-   produto parecer quebrado e parecer que está esperando você.
+1. **RBAC is visible, not just true.** `viewer` must SEE the agenda and not
+   manage to score. If the screen offers the button and the bank refuses, it is the
+   anti-pattern "screen offers what the code ignores" — this base has already paid a PR
+   whole for him.
+2. **The vocabulary arrives translated.** `ROTULO_DA_SITUACAO` exists for "No
+   attended" appears where the bank says `no_show`. No test of mine proves that the
+   screen uses the label instead of the code.
+3. **The person's color appears.** `calendar_color` is born `NULL` on purpose and the
+   screen derives from `corPadraoDoMembro`; If it doesn't derive, everyone is born without color
+   and the filter per person loses the visual axis.
+4. **The empty state of someone who did not publish the time.** DECISION 1 says that the screen
+   You can't say "no time available" and remain silent - that's the difference between
+   product looks broken and looks like it is waiting for you.
 
-**Endereço proposto, a confirmar com a frente 2:**
-`tests/e2e/agenda-quem-marca-e-quem-ve.spec.ts` para (1) e
-`tests/e2e/agenda-grade.spec.ts` para (2), (3) e (4). Quando qualquer um dos
-dois existir, a linha `prova-em-tela:` entra aqui e o gate passa a vigiá-la.
+**Proposed address, to be confirmed with the front 2:**
+`tests/e2e/agenda-quem-marca-e-quem-ve.spec.ts` for (1) and
+`tests/e2e/agenda-grade.spec.ts` for (2), (3) and (4). When any of
+two exist, the line `prova-em-tela:` enters here and the gate starts to monitor it.
 
-## Dívidas declaradas
+## Declared debts
 
-- Os dez pares de vocabulário vivem em arquivo próprio porque
-  `vocabulario-banco-x-typescript` é congelado. Migram quando houver autorização
-  do dono; a razão está no cabeçalho de `agenda-vocabulario.test.ts`.
-- `lib/database.types.ts` não foi regenerado. Medido: zero import real no repo
-  inteiro — as duas menções são comentários dizendo que está desatualizado.
-- `docs/architecture/agenda.architecture.json` não existe. Quem o criar aciona
-  os cinco casos de `mapas-de-arquitetura`; mapa meio-escrito reprova o `verify`.
-- **Nenhum gate mede que a migration e o apêndice do baseline concordam.** Fiz
-  por construção (derivando um do outro) porque errei antes; a próxima pessoa
-  faz por cópia e a divergência só aparece no banco do cliente.
+- The ten vocabulary pairs live in their own file because
+  `vocabulario-banco-x-typescript` is frozen. Migrate when authorized
+from the owner; the reason is in the `agenda-vocabulario.test.ts` header.
+- `lib/database.types.ts` was not regenerated. Measured: zero real imports in the repo
+entire — both mentions are comments saying it is out of date.
+- `docs/architecture/agenda.architecture.json` does not exist. Whoever creates it triggers
+the five cases of `mapas-de-arquitetura`; half-written map disapproves `verify`.
+- **No gate measures that the migration and the baseline appendix agree.** I did
+by construction (deriving one from the other) because I made a mistake before; the next person
+it is done by copy and the discrepancy only appears at the customer's bank.

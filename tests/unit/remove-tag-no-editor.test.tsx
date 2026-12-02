@@ -24,16 +24,16 @@ import { ACTION_LABELS } from "@/app/app/webhooks/_components/labels";
 import { ACOES_DA_PALETA, VISUAL_DA_ACAO } from "@/app/app/webhooks/automacoes/[id]/_components/visual";
 import { actionSchema } from "@/lib/schemas/webhooks";
 
-function montar(inicial: ActionItem) {
+function build(initial: ActionItem) {
   const onChange = vi.fn();
   function Editor() {
-    const [acao, setAcao] = React.useState(inicial);
+    const [action, setAction] = React.useState(initial);
     return (
       <ActionConfigForm
-        action={acao}
+        action={action}
         onChange={(next) => {
           onChange(next);
-          setAcao(next);
+          setAction(next);
         }}
       />
     );
@@ -43,13 +43,13 @@ function montar(inicial: ActionItem) {
   return { user, onChange };
 }
 
-describe("editor de automações — Tirar tag", () => {
+describe("automation editor — Remove tag", () => {
 
-  it("o padrão é o mesmo da add_tag: sem a chave destino (card)", () => {
+  it("the pattern is the same as add_tag: without the destination key (card)", () => {
     expect(defaultActionConfig("remove_tag")).toEqual({ type: "remove_tag", config: { tags: [] } });
   });
 
-  it("o schema aceita o que o editor grava", () => {
+  it("the schema accepts what the editor writes", () => {
     expect(actionSchema.safeParse({ type: "remove_tag", config: { tags: ["vip"] } }).success).toBe(true);
     expect(
       actionSchema.safeParse({ type: "remove_tag", config: { tags: ["vip"], destino: "contato" } }).success,
@@ -57,8 +57,8 @@ describe("editor de automações — Tirar tag", () => {
     expect(actionSchema.safeParse({ type: "remove_tag", config: { tags: [] } }).success).toBe(false);
   });
 
-  it("escolher 'Do contato do lead' e depois escrever as tags preserva o destino", async () => {
-    const { user, onChange } = montar(defaultActionConfig("remove_tag"));
+  it("choosing 'From lead contact' and then writing the tags preserves the destination", async () => {
+    const { user, onChange } = build(defaultActionConfig("remove_tag"));
 
     expect(screen.getByText("Where to remove from")).toBeInTheDocument();
     await user.click(screen.getByRole("combobox"));

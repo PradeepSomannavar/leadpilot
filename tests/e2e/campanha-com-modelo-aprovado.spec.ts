@@ -7,13 +7,13 @@ import { createClient } from "@supabase/supabase-js";
 
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
-const PORTA = 3997;
-const URL_DO_DUBLE = `http://127.0.0.1:${PORTA}`;
-const CONTA = "ACC-E2E-CAMPANHA";
-const TEM_DUBLE = process.env.ZERNIO_API_BASE_URL === URL_DO_DUBLE && process.env.ZERNIO_ACCOUNT_ID === CONTA;
+const PORT = 3997;
+const URL_OF_DOUBLE = `http://127.0.0.1:${PORT}`;
+const ACCOUNT = "ACC-E2E-CAMPANHA";
+const HAS_DOUBLE = process.env.ZERNIO_API_BASE_URL === URL_OF_DOUBLE && process.env.ZERNIO_ACCOUNT_ID === ACCOUNT;
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA = process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence/campanha-com-modelo-aprovado");
+const EVIDENCE = process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence/campanha-com-modelo-aprovado");
 
 interface Creds {
   password: string;
@@ -21,119 +21,118 @@ interface Creds {
   users: Record<string, { email: string }>;
 }
 
-const SUFIXO = String(Date.now()).slice(-7);
-const ETIQUETA = `e2e-campanha-modelo-${SUFIXO}`;
-const ETIQUETA_RAPIDA = `e2e-campanha-rapida-${SUFIXO}`;
-const NOMES_DA_RAPIDA = ["Ana", "Bea", "Carla"];
-const ETIQUETA_BROADCAST = `e2e-campanha-broadcast-${SUFIXO}`;
-const NOMES_DO_BROADCAST = ["Dora", "Eva", "Flor"];
-const ETIQUETA_RETOMADA = `e2e-campanha-retomada-${SUFIXO}`;
-const NOMES_DA_RETOMADA = ["Gina", "Hilda", "Iris"];
-const TRANSMISSAO = `BC-E2E-${SUFIXO}`;
-const MODELO = "oferta_e2e_campanha";
-const PAUSADO = "pausado_e2e_campanha";
-const IMAGEM_SALVA = "https://example.com/e2e/cafeteira.jpg";
-const NUMERO_DO_CANAL = `Número oficial E2E ${SUFIXO}`;
-const NOME_DA_CAMPANHA = `Campanha com modelo E2E ${SUFIXO}`;
-const COMPONENTES = [
+const SUFFIX = String(Date.now()).slice(-7);
+const LABEL = `e2e-campanha-modelo-${SUFFIX}`;
+const LABEL_FAST = `e2e-campanha-rapida-${SUFFIX}`;
+const NAMES_OF_FAST = ["Ana", "Bea", "Carla"];
+const LABEL_BROADCAST = `e2e-campanha-broadcast-${SUFFIX}`;
+const NAMES_OF_BROADCAST = ["Dora", "Eva", "Flor"];
+const LABEL_RESUME = `e2e-campanha-retomada-${SUFFIX}`;
+const NAMES_OF_RESUME = ["Gina", "Hilda", "Iris"];
+const TRANSMISSION = `BC-E2E-${SUFFIX}`;
+const TEMPLATE = "oferta_e2e_campanha";
+const PAUSED = "pausado_e2e_campanha";
+const IMAGE_SAVES = "https://example.com/e2e/cafeteira.jpg";
+const NUMBER_OF_CHANNEL = `Número oficial E2E ${SUFFIX}`;
+const NAME_OF_CAMPAIGN = `Campanha com modelo E2E ${SUFFIX}`;
+const COMPONENTS = [
   { type: "HEADER", format: "IMAGE" },
   { type: "BODY", text: "Olá {{1}}! A {{2}} sai por R$ 189,90 com frete grátis. Quer que a gente separe uma?" },
   { type: "FOOTER", text: "Loja Exemplo" },
   { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Sim, quero" }, { type: "QUICK_REPLY", text: "Não, obrigado" }] },
 ];
 
-const recebidos: { metodo: string; caminho: string; corpo: Record<string, unknown> | null }[] = [];
-let servidor: http.Server | null = null;
+const received: { metodo: string; caminho: string; corpo: Record<string, unknown> | null }[] = [];
+let server: http.Server | null = null;
 
-const transmissao = { id: TRANSMISSAO, criadas: 0, telefones: [] as string[], estado: "draft", recusarOEnvio: false };
+const transmission = { id: TRANSMISSION, criadas: 0, telefones: [] as string[], estado: "draft", recusarOEnvio: false };
 
-function respostaDeBroadcast(metodo: string, caminho: string, corpo: Record<string, unknown> | null): unknown {
-  if (metodo === "GET" && caminho === "/v1/accounts") {
-    return { accounts: [{ _id: CONTA, profileId: { _id: "PERFIL-E2E", name: "Perfil E2E" } }] };
+function responseOfBroadcast(metodo: string, pathLocal: string, body: Record<string, unknown> | null): unknown {
+  if (metodo === "GET" && pathLocal === "/v1/accounts") {
+    return { accounts: [{ _id: ACCOUNT, profileId: { _id: "PERFIL-E2E", name: "Perfil E2E" } }] };
   }
-  if (metodo === "POST" && caminho === "/v1/broadcasts") {
-    transmissao.criadas += 1;
-    transmissao.id = transmissao.criadas === 1 ? TRANSMISSAO : `${TRANSMISSAO}-${transmissao.criadas}`;
-    transmissao.telefones = [];
-    transmissao.estado = "draft";
-    return { success: true, broadcast: { id: transmissao.id, status: "draft" } };
+  if (metodo === "POST" && pathLocal === "/v1/broadcasts") {
+    transmission.criadas += 1;
+    transmission.id = transmission.criadas === 1 ? TRANSMISSION : `${TRANSMISSION}-${transmission.criadas}`;
+    transmission.telefones = [];
+    transmission.estado = "draft";
+    return { success: true, broadcast: { id: transmission.id, status: "draft" } };
   }
-  const base = `/v1/broadcasts/${transmissao.id}`;
-  if (metodo === "POST" && caminho === `${base}/recipients`) {
-    const novos = ((corpo?.phones as string[]) ?? []).filter((t) => !transmissao.telefones.includes(t));
-    transmissao.telefones.push(...novos);
-    return { success: true, added: novos.length, skipped: 0 };
+  const base = `/v1/broadcasts/${transmission.id}`;
+  if (metodo === "POST" && pathLocal === `${base}/recipients`) {
+    const newValue = ((body?.phones as string[]) ?? []).filter((t) => !transmission.telefones.includes(t));
+    transmission.telefones.push(...newValue);
+    return { success: true, added: newValue.length, skipped: 0 };
   }
-  if (metodo === "DELETE" && caminho === base) {
-    transmissao.telefones = [];
+  if (metodo === "DELETE" && pathLocal === base) {
+    transmission.telefones = [];
     return { success: true };
   }
-  if (metodo === "POST" && caminho === `${base}/send`) {
-    if (transmissao.recusarOEnvio) {
-      transmissao.recusarOEnvio = false;
+  if (metodo === "POST" && pathLocal === `${base}/send`) {
+    if (transmission.recusarOEnvio) {
+      transmission.recusarOEnvio = false;
       return { success: false, code: "http_503", error: "fora do ar" };
     }
-    transmissao.estado = "completed";
-    return { success: true, status: "completed", sent: transmissao.telefones.length, failed: 0 };
+    transmission.estado = "completed";
+    return { success: true, status: "completed", sent: transmission.telefones.length, failed: 0 };
   }
-  if (metodo === "GET" && caminho === base) {
-    return { success: true, broadcast: { id: transmissao.id, status: transmissao.estado } };
+  if (metodo === "GET" && pathLocal === base) {
+    return { success: true, broadcast: { id: transmission.id, status: transmission.estado } };
   }
-  if (metodo === "GET" && caminho === `${base}/recipients`) {
-    const agora = new Date().toISOString();
+  if (metodo === "GET" && pathLocal === `${base}/recipients`) {
+    const now = new Date().toISOString();
     return {
       success: true,
-      recipients: transmissao.telefones.map((t, i) => ({
+      recipients: transmission.telefones.map((t, i) => ({
         id: `r${i}`,
         platformIdentifier: t.replace(/\D/g, ""),
         contactName: t,
-        status: transmissao.estado === "draft" ? "pending" : "delivered",
-        messageId: `wamid.BC${SUFIXO}-${transmissao.criadas}-${i}`,
-        sentAt: agora,
-        deliveredAt: agora,
+        status: transmission.estado === "draft" ? "pending" : "delivered",
+        messageId: `wamid.BC${SUFFIX}-${transmission.criadas}-${i}`,
+        sentAt: now,
+        deliveredAt: now,
         readAt: null,
       })),
-      pagination: { total: transmissao.telefones.length, limit: 100, skip: 0, hasMore: false },
+      pagination: { total: transmission.telefones.length, limit: 100, skip: 0, hasMore: false },
     };
   }
   return null;
 }
 
-function dubleDoProvedor(): http.Server {
+function doubleOfProvider(): http.Server {
   return http.createServer((req, res) => {
     let bruto = "";
     req.on("data", (c) => (bruto += c));
     req.on("end", () => {
-      const url = new URL(req.url ?? "/", URL_DO_DUBLE);
-      const corpo = bruto ? (JSON.parse(bruto) as Record<string, unknown>) : null;
-      recebidos.push({ metodo: req.method ?? "", caminho: url.pathname, corpo });
-      const broadcast = respostaDeBroadcast(req.method ?? "", url.pathname, corpo);
+      const url = new URL(req.url ?? "/", URL_OF_DOUBLE);
+      const body = bruto ? (JSON.parse(bruto) as Record<string, unknown>) : null;
+      received.push({ metodo: req.method ?? "", caminho: url.pathname, corpo: body });
+      const broadcast = responseOfBroadcast(req.method ?? "", url.pathname, body);
       if (broadcast !== null) {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify(broadcast));
         return;
       }
       res.writeHead(201, { "Content-Type": "application/json" });
-      // wamid único por envio: `(organization_id, external_id)` é único em messages.
       res.end(
         JSON.stringify({
           success: true,
-          data: { messageId: `wamid.E2E${SUFIXO}-${recebidos.length}`, conversationId: "6a3580f68fcd5b3a5b946bf8" },
+          data: { messageId: `wamid.E2E${SUFFIX}-${received.length}`, conversationId: "6a3580f68fcd5b3a5b946bf8" },
         }),
       );
     });
   });
 }
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-test.describe("Campanhas — número oficial manda modelo aprovado", () => {
+test.describe("Campaigns - official number sends approved model", () => {
   test.describe.configure({ mode: "serial", timeout: 240_000 });
 
   const env = carregarEnvLocal();
@@ -141,165 +140,159 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   let creds: Creds;
-  let sessaoId = "";
-  let campanhaId = "";
-  let campanhaRapidaId = "";
-  let campanhaBroadcastId = "";
-  let campanhaRetomadaId = "";
+  let sessionId = "";
+  let campaignId = "";
+  let campaignFastId = "";
+  let campaignBroadcastId = "";
+  let campaignResumeId = "";
 
   test.beforeAll(async () => {
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-    if (TEM_DUBLE) {
-      servidor = dubleDoProvedor();
-      await new Promise<void>((ok) => servidor!.listen(PORTA, "127.0.0.1", ok));
+    if (HAS_DOUBLE) {
+      server = doubleOfProvider();
+      await new Promise<void>((ok) => server!.listen(PORT, "127.0.0.1", ok));
     }
-    const { data: sessao, error: erroSessao } = await admin
+    const { data: session, error: errorSession } = await admin
       .from("channel_sessions")
       .insert({
         organization_id: creds.org_id,
         provider: "zernio",
-        zernio_account_id: CONTA,
-        webhook_path_token: `e2e-campanha-modelo-${SUFIXO}`,
+        zernio_account_id: ACCOUNT,
+        webhook_path_token: `e2e-campanha-modelo-${SUFFIX}`,
         webhook_secret_encrypted: "\\x00",
-        display_name: NUMERO_DO_CANAL,
-        phone_number: `+551197${SUFIXO}`,
+        display_name: NUMBER_OF_CHANNEL,
+        phone_number: `+551197${SUFFIX}`,
         status: "WORKING",
       })
       .select("id")
       .single();
-    if (erroSessao) throw new Error(`sessão oficial: ${erroSessao.message}`);
-    sessaoId = (sessao as { id: string }).id;
-    // A janela do número cobre o dia inteiro: a spec não pode reprovar por rodar à noite.
-    const { error: erroKnobs } = await admin.from("channel_knobs").insert({
+    if (errorSession) throw new Error(`sessão oficial: ${errorSession.message}`);
+    sessionId = (session as { id: string }).id;
+    const { error: errorKnobs } = await admin.from("channel_knobs").insert({
       organization_id: creds.org_id,
-      channel_session_id: sessaoId,
+      channel_session_id: sessionId,
       window_start_hour: 0,
       window_end_hour: 24,
       allow_sunday: true,
     });
-    if (erroKnobs) throw new Error(`janela do número: ${erroKnobs.message}`);
+    if (errorKnobs) throw new Error(`janela do número: ${errorKnobs.message}`);
 
-    const { error: erroModelos } = await admin.from("meta_templates").insert([
+    const { error: errorTemplates } = await admin.from("meta_templates").insert([
       {
         organization_id: creds.org_id,
-        channel_session_id: sessaoId,
-        waba_id: CONTA,
-        name: MODELO,
+        channel_session_id: sessionId,
+        waba_id: ACCOUNT,
+        name: TEMPLATE,
         language: "pt_BR",
         status: "APPROVED",
         category: "MARKETING",
-        components: COMPONENTES,
+        components: COMPONENTS,
         contract_hash: "",
         parameter_format: "POSITIONAL",
-        saved_values: { "header:1": IMAGEM_SALVA },
+        saved_values: { "header:1": IMAGE_SAVES },
       },
       {
         organization_id: creds.org_id,
-        channel_session_id: sessaoId,
-        waba_id: CONTA,
-        name: PAUSADO,
+        channel_session_id: sessionId,
+        waba_id: ACCOUNT,
+        name: PAUSED,
         language: "pt_BR",
         status: "PAUSED",
         category: "MARKETING",
         components: [{ type: "BODY", text: "Modelo pausado" }],
         contract_hash: "",
         parameter_format: "POSITIONAL",
-        // Inserção em lote: coluna ausente numa linha vira null, e esta é NOT NULL.
         saved_values: {},
       },
     ]);
-    if (erroModelos) throw new Error(`modelos: ${erroModelos.message}`);
+    if (errorTemplates) throw new Error(`modelos: ${errorTemplates.message}`);
 
-    const { error: erroContatos } = await admin.from("contacts").insert([
+    const { error: errorContacts } = await admin.from("contacts").insert([
       {
         organization_id: creds.org_id,
-        display_name: `Maria José E2E ${SUFIXO}`,
-        phone_number: `+55119${SUFIXO}1`,
-        tags: [ETIQUETA],
+        display_name: `Maria José E2E ${SUFFIX}`,
+        phone_number: `+55119${SUFFIX}1`,
+        tags: [LABEL],
       },
       {
-        // Nome que é só telefone: "Olá +55…!" é pior do que não mandar.
         organization_id: creds.org_id,
-        display_name: `+55 11 9${SUFIXO}2`,
-        phone_number: `+55119${SUFIXO}2`,
-        tags: [ETIQUETA],
+        display_name: `+55 11 9${SUFFIX}2`,
+        phone_number: `+55119${SUFFIX}2`,
+        tags: [LABEL],
       },
     ]);
-    if (erroContatos) throw new Error(`contatos: ${erroContatos.message}`);
+    if (errorContacts) throw new Error(`contatos: ${errorContacts.message}`);
 
-    const { error: erroRapida } = await admin.from("contacts").insert(
-      NOMES_DA_RAPIDA.map((nome, i) => ({
+    const { error: errorFast } = await admin.from("contacts").insert(
+      NAMES_OF_FAST.map((name, i) => ({
         organization_id: creds.org_id,
-        display_name: `${nome} E2E ${SUFIXO}`,
-        phone_number: `+55118${SUFIXO}${i}`,
-        tags: [ETIQUETA_RAPIDA],
+        display_name: `${name} E2E ${SUFFIX}`,
+        phone_number: `+55118${SUFFIX}${i}`,
+        tags: [LABEL_FAST],
       })),
     );
-    if (erroRapida) throw new Error(`contatos da rápida: ${erroRapida.message}`);
+    if (errorFast) throw new Error(`contatos da rápida: ${errorFast.message}`);
 
-    const { error: erroBroadcast } = await admin.from("contacts").insert(
-      NOMES_DO_BROADCAST.map((nome, i) => ({
+    const { error: errorBroadcast } = await admin.from("contacts").insert(
+      NAMES_OF_BROADCAST.map((name, i) => ({
         organization_id: creds.org_id,
-        display_name: `${nome} E2E ${SUFIXO}`,
-        phone_number: `+55117${SUFIXO}${i}`,
-        tags: [ETIQUETA_BROADCAST],
+        display_name: `${name} E2E ${SUFFIX}`,
+        phone_number: `+55117${SUFFIX}${i}`,
+        tags: [LABEL_BROADCAST],
       })),
     );
-    if (erroBroadcast) throw new Error(`contatos do broadcast: ${erroBroadcast.message}`);
+    if (errorBroadcast) throw new Error(`contatos do broadcast: ${errorBroadcast.message}`);
 
-    const { error: erroRetomada } = await admin.from("contacts").insert(
-      NOMES_DA_RETOMADA.map((nome, i) => ({
+    const { error: errorResume } = await admin.from("contacts").insert(
+      NAMES_OF_RESUME.map((name, i) => ({
         organization_id: creds.org_id,
-        display_name: `${nome} E2E ${SUFIXO}`,
-        phone_number: `+55116${SUFIXO}${i}`,
-        tags: [ETIQUETA_RETOMADA],
+        display_name: `${name} E2E ${SUFFIX}`,
+        phone_number: `+55116${SUFFIX}${i}`,
+        tags: [LABEL_RESUME],
       })),
     );
-    if (erroRetomada) throw new Error(`contatos da retomada: ${erroRetomada.message}`);
+    if (errorResume) throw new Error(`contatos da retomada: ${errorResume.message}`);
   });
 
   test.afterAll(async () => {
-    for (const id of [campanhaId, campanhaRapidaId, campanhaBroadcastId, campanhaRetomadaId].filter(Boolean)) {
+    for (const id of [campaignId, campaignFastId, campaignBroadcastId, campaignResumeId].filter(Boolean)) {
       await admin.from("campaign_recipients").delete().eq("campaign_id", id);
       await admin.from("campaigns").delete().eq("id", id);
     }
-    for (const etiqueta of [ETIQUETA, ETIQUETA_RAPIDA, ETIQUETA_BROADCAST, ETIQUETA_RETOMADA]) {
-      const { data } = await admin.from("contacts").select("id").contains("tags", [etiqueta]);
-      const ids = ((data as Array<{ id: string }> | null) ?? []).map((c) => c.id);
+    for (const label of [LABEL, LABEL_FAST, LABEL_BROADCAST, LABEL_RESUME]) {
+      const { data: date } = await admin.from("contacts").select("id").contains("tags", [label]);
+      const ids = ((date as Array<{ id: string }> | null) ?? []).map((c) => c.id);
       if (ids.length) {
         await admin.from("messages").delete().in("contact_id", ids);
         await admin.from("conversations").delete().in("contact_id", ids);
         await admin.from("contacts").delete().in("id", ids);
       }
     }
-    if (sessaoId) {
-      await admin.from("meta_templates").delete().eq("channel_session_id", sessaoId);
-      await admin.from("channel_sessions").delete().eq("id", sessaoId);
+    if (sessionId) {
+      await admin.from("meta_templates").delete().eq("channel_session_id", sessionId);
+      await admin.from("channel_sessions").delete().eq("id", sessionId);
     }
-    await new Promise<void>((ok) => (servidor ? servidor.close(() => ok()) : ok()));
+    await new Promise<void>((ok) => (server ? server.close(() => ok()) : ok()));
   });
 
-  test("⭐ escolher o modelo, dizer de onde sai cada variável, ver a prévia e salvar", async ({ page }) => {
-    fs.mkdirSync(EVIDENCIA, { recursive: true });
+  test("⭐ choose the model, say where each variable comes from, see the preview and save", async ({ page }) => {
+    fs.mkdirSync(EVIDENCE, { recursive: true });
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto("/app/campaigns/new");
 
-    await page.locator("#nome").fill(NOME_DA_CAMPANHA);
-    await page.locator("#canal").selectOption(sessaoId);
+    await page.locator("#nome").fill(NAME_OF_CAMPAIGN);
+    await page.locator("#canal").selectOption(sessionId);
 
-    // Número oficial: o campo de texto livre dá lugar ao seletor de modelos.
-    const bloco = page.getByTestId("modelo-da-campanha");
-    await expect(bloco).toBeVisible({ timeout: 30_000 });
+    const block = page.getByTestId("modelo-da-campanha");
+    await expect(block).toBeVisible({ timeout: 30_000 });
     await expect(page.getByLabel("Message text")).toHaveCount(0);
-    const seletor = page.locator("#modelo");
-    // O pausado aparece, mas não dá para escolher.
-    await expect(seletor.locator(`option[value="${PAUSADO}|pt_BR"]`)).toBeDisabled();
-    await seletor.selectOption(`${MODELO}|pt_BR`);
+    const selector = page.locator("#modelo");
+    await expect(selector.locator(`option[value="${PAUSED}|pt_BR"]`)).toBeDisabled();
+    await selector.selectOption(`${TEMPLATE}|pt_BR`);
 
-    // A imagem do cabeçalho já vem com o link salvo na aba de modelos.
-    const variaveis = page.getByTestId("variaveis-do-modelo");
-    await expect(variaveis).toBeVisible();
-    await expect(page.getByLabel("Texto fixo: a mídia do cabeçalho")).toHaveValue(IMAGEM_SALVA);
+    const variables = page.getByTestId("variaveis-do-modelo");
+    await expect(variables).toBeVisible();
+    await expect(page.getByLabel("Texto fixo: a mídia do cabeçalho")).toHaveValue(IMAGE_SAVES);
     await expect(page.getByTestId("variaveis-incompletas")).toContainText("{{1}}");
 
     await page.getByLabel("Origem: {{1}}", { exact: true }).selectOption("contact_first_name");
@@ -307,146 +300,140 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     await page.getByLabel("Texto fixo: {{2}}", { exact: true }).fill("Cafeteira Elétrica");
     await expect(page.getByTestId("variaveis-incompletas")).toHaveCount(0);
 
-    const previa = page.getByTestId("previa-modelo");
-    await expect(previa).toContainText("Olá [Primeiro nome do contato]! A Cafeteira Elétrica sai por R$ 189,90");
-    await expect(previa).toContainText("Sim, quero");
-    await expect(previa.locator("img")).toHaveAttribute("src", IMAGEM_SALVA);
-    await page.screenshot({ path: path.join(EVIDENCIA, "01-modelo-escolhido-com-previa.png"), fullPage: true });
+    const preview = page.getByTestId("previa-modelo");
+    await expect(preview).toContainText("Olá [Primeiro nome do contato]! A Cafeteira Elétrica sai por R$ 189,90");
+    await expect(preview).toContainText("Sim, quero");
+    await expect(preview.locator("img")).toHaveAttribute("src", IMAGE_SAVES);
+    await page.screenshot({ path: path.join(EVIDENCE, "01-modelo-escolhido-com-previa.png"), fullPage: true });
 
-    // Público pela etiqueta: quem tem nome que é só telefone fica de fora, com o motivo.
-    await page.getByLabel("With any of these tags").fill(ETIQUETA);
+    await page.getByLabel("With any of these tags").fill(LABEL);
     await page.getByRole("button", { name: "See how many people" }).click();
     await expect(page.getByText(/1\s*podem receber/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/Falta um dado que a mensagem usa/)).toBeVisible();
-    await page.screenshot({ path: path.join(EVIDENCIA, "02-publico-com-quem-fica-de-fora.png"), fullPage: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "02-publico-com-quem-fica-de-fora.png"), fullPage: true });
 
     await page.getByRole("button", { name: "Save draft" }).click();
     await page.waitForURL(/\/app\/campaigns\/[0-9a-f-]{36}$/, { timeout: 60_000 });
-    campanhaId = page.url().split("/").pop()!;
+    campaignId = page.url().split("/").pop()!;
 
-    const { data: gravada } = await admin
+    const { data: recorded } = await admin
       .from("campaigns")
       .select("message_mode, message_body, provider_template_name, provider_template_language, provider_template_variables")
-      .eq("id", campanhaId)
+      .eq("id", campaignId)
       .single();
-    expect(gravada).toMatchObject({
+    expect(recorded).toMatchObject({
       message_mode: "template",
       message_body: null,
-      provider_template_name: MODELO,
+      provider_template_name: TEMPLATE,
       provider_template_language: "pt_BR",
       provider_template_variables: {
-        "header:1": { kind: "fixed", value: IMAGEM_SALVA },
+        "header:1": { kind: "fixed", value: IMAGE_SAVES },
         "1": { kind: "contact_first_name" },
         "2": { kind: "fixed", value: "Cafeteira Elétrica" },
       },
     });
 
-    // O detalhe mostra o modelo e a prévia, não um texto vazio.
-    const noDetalhe = page.getByTestId("modelo-no-detalhe");
-    await expect(noDetalhe).toContainText(MODELO);
-    await expect(noDetalhe.getByTestId("previa-modelo")).toContainText("Cafeteira Elétrica");
-    await page.screenshot({ path: path.join(EVIDENCIA, "03-detalhe-do-rascunho.png"), fullPage: true });
+    const inDetalhe = page.getByTestId("modelo-no-detalhe");
+    await expect(inDetalhe).toContainText(TEMPLATE);
+    await expect(inDetalhe.getByTestId("previa-modelo")).toContainText("Cafeteira Elétrica");
+    await page.screenshot({ path: path.join(EVIDENCE, "03-detalhe-do-rascunho.png"), fullPage: true });
   });
 
-  test("preparar a lista congela os valores de cada contato", async ({ page }) => {
+  test("preparing the list freezes the values of each contact", async ({ page }) => {
     await login(page, creds.users.manager!.email, creds.password);
-    await page.goto(`/app/campaigns/${campanhaId}`);
+    await page.goto(`/app/campaigns/${campaignId}`);
     await page.getByRole("button", { name: "Prepare list" }).click();
     await expect(page.getByRole("button", { name: "Send test" })).toBeVisible({ timeout: 60_000 });
 
-    const { data: destinatarios } = await admin
+    const { data: recipients } = await admin
       .from("campaign_recipients")
       .select("status, exclusion_reason, variables, rendered_body")
-      .eq("campaign_id", campanhaId);
-    const lista = (destinatarios ?? []) as Array<{
+      .eq("campaign_id", campaignId);
+    const list = (recipients ?? []) as Array<{
       status: string;
       exclusion_reason: string | null;
       variables: { modelo?: Record<string, string> };
       rendered_body: string | null;
     }>;
-    const elegivel = lista.find((d) => d.status === "pending");
-    expect(elegivel?.variables.modelo).toEqual({ "header:1": IMAGEM_SALVA, "1": "Maria", "2": "Cafeteira Elétrica" });
-    // O texto que fica na conversa — o que o agente lê quando o cliente responde.
-    expect(elegivel?.rendered_body).toBe("Olá Maria! A Cafeteira Elétrica sai por R$ 189,90 com frete grátis. Quer que a gente separe uma?");
-    expect(lista.find((d) => d.status === "skipped")?.exclusion_reason).toBe("variavel_ausente");
-    await page.screenshot({ path: path.join(EVIDENCIA, "04-lista-preparada.png"), fullPage: true });
+    const eligible = list.find((d) => d.status === "pending");
+    expect(eligible?.variables.modelo).toEqual({ "header:1": IMAGE_SAVES, "1": "Maria", "2": "Cafeteira Elétrica" });
+    expect(eligible?.rendered_body).toBe("Olá Maria! A Cafeteira Elétrica sai por R$ 189,90 com frete grátis. Quer que a gente separe uma?");
+    expect(list.find((d) => d.status === "skipped")?.exclusion_reason).toBe("variavel_ausente");
+    await page.screenshot({ path: path.join(EVIDENCE, "04-lista-preparada.png"), fullPage: true });
   });
 
-  test("o envio de teste sai como modelo, com os valores na ordem e a imagem do cabeçalho", async ({ page }) => {
-    test.skip(!TEM_DUBLE, `precisa do dublê do provedor: ZERNIO_API_BASE_URL=${URL_DO_DUBLE} ZERNIO_ACCOUNT_ID=${CONTA}`);
+  test("the test send comes out as a template, with the values in order and the header image", async ({ page }) => {
+    test.skip(!HAS_DOUBLE, `precisa do dublê do provedor: ZERNIO_API_BASE_URL=${URL_OF_DOUBLE} ZERNIO_ACCOUNT_ID=${ACCOUNT}`);
     await login(page, creds.users.manager!.email, creds.password);
-    await page.goto(`/app/campaigns/${campanhaId}`);
+    await page.goto(`/app/campaigns/${campaignId}`);
     await page.getByRole("button", { name: "Send test" }).click();
-    await page.getByLabel("Test contact").fill(`Maria José E2E ${SUFIXO}`);
+    await page.getByLabel("Test contact").fill(`Maria José E2E ${SUFFIX}`);
     await page.getByRole("button", { name: "Send to this one" }).first().click();
 
-    await expect.poll(() => recebidos.filter((r) => r.caminho === "/v1/inbox/conversations").length, { timeout: 30_000 }).toBe(1);
-    const pedido = recebidos.find((r) => r.caminho === "/v1/inbox/conversations")!.corpo!;
-    expect(pedido).toMatchObject({
-      accountId: CONTA,
-      templateName: MODELO,
+    await expect.poll(() => received.filter((r) => r.caminho === "/v1/inbox/conversations").length, { timeout: 30_000 }).toBe(1);
+    const order = received.find((r) => r.caminho === "/v1/inbox/conversations")!.corpo!;
+    expect(order).toMatchObject({
+      accountId: ACCOUNT,
+      templateName: TEMPLATE,
       templateLanguage: "pt_BR",
       templateParams: ["Maria", "Cafeteira Elétrica"],
-      headerMedia: { type: "image", link: IMAGEM_SALVA },
+      headerMedia: { type: "image", link: IMAGE_SAVES },
     });
 
-    // Na conversa fica o texto preenchido, como modelo.
     const { data: msg } = await admin
       .from("messages")
       .select("type, body, template_name, status")
       .eq("organization_id", creds.org_id)
-      .eq("template_name", MODELO)
+      .eq("template_name", TEMPLATE)
       .order("created_at", { ascending: false })
       .limit(1)
       .single();
     expect(msg).toMatchObject({
       type: "template",
-      template_name: MODELO,
+      template_name: TEMPLATE,
       body: "Olá Maria! A Cafeteira Elétrica sai por R$ 189,90 com frete grátis. Quer que a gente separe uma?",
     });
-    await page.screenshot({ path: path.join(EVIDENCIA, "05-teste-enviado.png"), fullPage: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "05-teste-enviado.png"), fullPage: true });
   });
 
-  test("o número oficial oferece o envio rápido, e a confirmação diz em quanto tempo sai", async ({ page }) => {
+  test("the official number offers fast shipping, and the confirmation says how long it takes to leave", async ({ page }) => {
     await login(page, creds.users.manager!.email, creds.password);
-    await page.goto(`/app/campaigns/${campanhaId}`);
+    await page.goto(`/app/campaigns/${campaignId}`);
 
-    const velocidade = page.getByTestId("velocidade-da-campanha");
-    await expect(velocidade).toBeVisible({ timeout: 30_000 });
-    // Campanha que já existia é gradual: a rápida é escolha, nunca padrão.
-    await expect(velocidade.getByRole("radio", { name: "Gradual" })).toBeChecked();
-    await velocidade.getByRole("radio", { name: "Fast" }).check();
-    // Na rápida o intervalo não vale, e a tela não o oferece.
+    const speed = page.getByTestId("velocidade-da-campanha");
+    await expect(speed).toBeVisible({ timeout: 30_000 });
+    await expect(speed.getByRole("radio", { name: "Gradual" })).toBeChecked();
+    await speed.getByRole("radio", { name: "Fast" }).check();
     await expect(page.locator("#r-intervalo")).toHaveCount(0);
     await page.getByRole("button", { name: "Save pace" }).click();
     await expect(page.getByText("Pace saved.")).toBeVisible({ timeout: 30_000 });
 
-    const { data: salva } = await admin.from("campaigns").select("velocidade").eq("id", campanhaId).single();
-    expect((salva as { velocidade: string }).velocidade).toBe("rapida");
+    const { data: saves } = await admin.from("campaigns").select("velocidade").eq("id", campaignId).single();
+    expect((saves as { velocidade: string }).velocidade).toBe("rapida");
 
     await page.getByRole("button", { name: "Start sending" }).click();
     await expect(page.getByText(/Envio rápido: sai tudo em cerca de 1 min\./)).toBeVisible();
-    await page.screenshot({ path: path.join(EVIDENCIA, "06-envio-rapido-escolhido.png"), fullPage: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "06-envio-rapido-escolhido.png"), fullPage: true });
     await page.getByRole("button", { name: "Back" }).click();
   });
 
-  test("⭐ envio rápido: uma rodada manda a lista inteira, cada um com o seu nome", async ({ page }) => {
-    test.skip(!TEM_DUBLE, `precisa do dublê do provedor: ZERNIO_API_BASE_URL=${URL_DO_DUBLE} ZERNIO_ACCOUNT_ID=${CONTA}`);
+  test("⭐ fast sending: one round sends the entire list, each with their name", async ({ page }) => {
+    test.skip(!HAS_DOUBLE, `precisa do dublê do provedor: ZERNIO_API_BASE_URL=${URL_OF_DOUBLE} ZERNIO_ACCOUNT_ID=${ACCOUNT}`);
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto("/app/campaigns/new");
 
-    await page.locator("#nome").fill(`Rápida E2E ${SUFIXO}`);
-    await page.locator("#canal").selectOption(sessaoId);
+    await page.locator("#nome").fill(`Rápida E2E ${SUFFIX}`);
+    await page.locator("#canal").selectOption(sessionId);
     await expect(page.getByTestId("modelo-da-campanha")).toBeVisible({ timeout: 30_000 });
-    await page.locator("#modelo").selectOption(`${MODELO}|pt_BR`);
+    await page.locator("#modelo").selectOption(`${TEMPLATE}|pt_BR`);
     await page.getByLabel("Origem: {{1}}", { exact: true }).selectOption("contact_first_name");
     await page.getByLabel("Origem: {{2}}", { exact: true }).selectOption("fixed");
     await page.getByLabel("Texto fixo: {{2}}", { exact: true }).fill("Cafeteira Elétrica");
-    await page.getByLabel("With any of these tags").fill(ETIQUETA_RAPIDA);
+    await page.getByLabel("With any of these tags").fill(LABEL_FAST);
     await page.getByTestId("velocidade-da-campanha").getByRole("radio", { name: "Fast" }).check();
     await page.getByRole("button", { name: "Save draft" }).click();
     await page.waitForURL(/\/app\/campaigns\/[0-9a-f-]{36}$/, { timeout: 60_000 });
-    campanhaRapidaId = page.url().split("/").pop()!;
+    campaignFastId = page.url().split("/").pop()!;
 
     await page.getByRole("button", { name: "Prepare list" }).click();
     await expect(page.getByRole("button", { name: "Start sending" })).toBeVisible({ timeout: 60_000 });
@@ -455,61 +442,57 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     await page.getByRole("button", { name: "Confirm" }).click();
     await expect
       .poll(async () => {
-        const { data } = await admin.from("campaigns").select("status").eq("id", campanhaRapidaId).single();
-        return (data as { status: string } | null)?.status;
+        const { data: date } = await admin.from("campaigns").select("status").eq("id", campaignFastId).single();
+        return (date as { status: string } | null)?.status;
       }, { timeout: 30_000 })
       .toBe("running");
 
-    // UMA rodada do cron — no gradual sairia uma pessoa; na rápida, todas.
-    const antes = recebidos.length;
+    const before = received.length;
     const tick = await page.request.post("/api/v1/cron/campaign-worker", {
       headers: { authorization: `Bearer ${process.env.INTERNAL_SECRET ?? "e2e-placeholder-nao-e-segredo"}` },
     });
     expect(tick.ok(), `rodada: ${tick.status()} ${await tick.text()}`).toBe(true);
 
-    const enviados = recebidos.slice(antes).filter((r) => r.caminho === "/v1/inbox/conversations");
-    expect(enviados).toHaveLength(NOMES_DA_RAPIDA.length);
-    const primeiros = enviados.map((r) => (r.corpo!.templateParams as string[])[0]).sort();
-    expect(primeiros).toEqual([...NOMES_DA_RAPIDA].sort());
+    const sent = received.slice(before).filter((r) => r.caminho === "/v1/inbox/conversations");
+    expect(sent).toHaveLength(NAMES_OF_FAST.length);
+    const first = sent.map((r) => (r.corpo!.templateParams as string[])[0]).sort();
+    expect(first).toEqual([...NAMES_OF_FAST].sort());
 
-    const { data: destinatarios } = await admin
+    const { data: recipients } = await admin
       .from("campaign_recipients")
       .select("status")
-      .eq("campaign_id", campanhaRapidaId);
-    expect(((destinatarios ?? []) as Array<{ status: string }>).map((d) => d.status)).toEqual(
-      NOMES_DA_RAPIDA.map(() => "sent"),
+      .eq("campaign_id", campaignFastId);
+    expect(((recipients ?? []) as Array<{ status: string }>).map((d) => d.status)).toEqual(
+      NAMES_OF_FAST.map(() => "sent"),
     );
-    const { data: depois } = await admin.from("campaigns").select("status").eq("id", campanhaRapidaId).single();
-    expect((depois as { status: string }).status).toBe("completed");
+    const { data: after } = await admin.from("campaigns").select("status").eq("id", campaignFastId).single();
+    expect((after as { status: string }).status).toBe("completed");
 
-    // Pela tela: os contadores mostram a lista inteira enviada.
     await page.reload();
     await expect(page.getByText("Sent", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText(
-      String(NOMES_DA_RAPIDA.length),
+      String(NAMES_OF_FAST.length),
       { timeout: 30_000 },
     );
-    await page.screenshot({ path: path.join(EVIDENCIA, "07-rapida-lista-inteira-numa-rodada.png"), fullPage: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "07-rapida-lista-inteira-numa-rodada.png"), fullPage: true });
   });
-  test("o número oficial oferece o broadcast; com dado de cada pessoa ele fica travado, com o motivo", async ({ page }) => {
+  test("the official number offers the broadcast; with each person's data it is locked, for the reason", async ({ page }) => {
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto("/app/campaigns/new");
-    await page.locator("#nome").fill(`Broadcast E2E ${SUFIXO}`);
-    await page.locator("#canal").selectOption(sessaoId);
+    await page.locator("#nome").fill(`Broadcast E2E ${SUFFIX}`);
+    await page.locator("#canal").selectOption(sessionId);
     await expect(page.getByTestId("modelo-da-campanha")).toBeVisible({ timeout: 30_000 });
-    await page.locator("#modelo").selectOption(`${MODELO}|pt_BR`);
+    await page.locator("#modelo").selectOption(`${TEMPLATE}|pt_BR`);
     await page.getByLabel("Origem: {{1}}", { exact: true }).selectOption("contact_first_name");
     await page.getByLabel("Origem: {{2}}", { exact: true }).selectOption("fixed");
     await page.getByLabel("Texto fixo: {{2}}", { exact: true }).fill("Cafeteira Elétrica");
 
-    // O nome muda de pessoa para pessoa: o broadcast aparece, travado, e diz por quê.
-    const velocidade = page.getByTestId("velocidade-da-campanha");
-    const broadcast = velocidade.getByRole("radio", { name: "Broadcast" });
+    const speed = page.getByTestId("velocidade-da-campanha");
+    const broadcast = speed.getByRole("radio", { name: "Broadcast" });
     await expect(broadcast).toBeVisible({ timeout: 30_000 });
     await expect(broadcast).toBeDisabled();
     await expect(page.getByTestId("broadcast-travado")).toContainText("{{1}}");
-    await page.screenshot({ path: path.join(EVIDENCIA, "08-broadcast-travado-com-nome.png"), fullPage: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "08-broadcast-travado-com-nome.png"), fullPage: true });
 
-    // Texto fixo nas duas: o broadcast destrava, e a tela diz o que sai para todos.
     await page.getByLabel("Origem: {{1}}", { exact: true }).selectOption("fixed");
     await page.getByLabel("Texto fixo: {{1}}", { exact: true }).fill("amiga");
     await expect(broadcast).toBeEnabled();
@@ -517,40 +500,39 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     await expect(page.getByTestId("broadcast-travado")).toHaveCount(0);
     await expect(page.getByTestId("broadcast-texto-fixo")).toContainText("«amiga»");
     await expect(page.getByTestId("broadcast-texto-fixo")).toContainText("«Cafeteira Elétrica»");
-    // A lista sai inteira: a tela não oferece o intervalo nem os máximos da campanha.
     await expect(page.locator("#intervalo")).toHaveCount(0);
     await expect(page.locator("#teto")).toHaveCount(0);
     await expect(page.locator("#teto-hora")).toHaveCount(0);
     await expect(page.locator("#janela-inicio")).toBeVisible();
     await expect(page.getByTestId("broadcast-teto")).toContainText("teto diário do número");
     await expect(page.getByTestId("broadcast-parar")).toContainText("cancelando a campanha inteira");
-    await page.screenshot({ path: path.join(EVIDENCIA, "09-broadcast-escolhido-texto-fixo.png"), fullPage: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "09-broadcast-escolhido-texto-fixo.png"), fullPage: true });
     await page.setViewportSize({ width: 375, height: 800 });
-    const noCelular = await page.evaluate(() => ({ rolavel: document.documentElement.scrollWidth, tela: document.documentElement.clientWidth }));
-    expect(noCelular.rolavel).toBeLessThanOrEqual(noCelular.tela);
-    await page.screenshot({ path: path.join(EVIDENCIA, "09-broadcast-escolhido-375px.png"), fullPage: true });
+    const inPhone = await page.evaluate(() => ({ rolavel: document.documentElement.scrollWidth, tela: document.documentElement.clientWidth }));
+    expect(inPhone.rolavel).toBeLessThanOrEqual(inPhone.tela);
+    await page.screenshot({ path: path.join(EVIDENCE, "09-broadcast-escolhido-375px.png"), fullPage: true });
   });
 
-  test("⭐ broadcast: a lista vai ao provedor numa chamada e o relatório volta à campanha", async ({ page }) => {
-    test.skip(!TEM_DUBLE, `precisa do dublê do provedor: ZERNIO_API_BASE_URL=${URL_DO_DUBLE} ZERNIO_ACCOUNT_ID=${CONTA}`);
+  test("⭐ broadcast: the list goes to the provider in a call and the report returns to the campaign", async ({ page }) => {
+    test.skip(!HAS_DOUBLE, `precisa do dublê do provedor: ZERNIO_API_BASE_URL=${URL_OF_DOUBLE} ZERNIO_ACCOUNT_ID=${ACCOUNT}`);
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto("/app/campaigns/new");
 
-    await page.locator("#nome").fill(`Broadcast E2E ${SUFIXO}`);
-    await page.locator("#canal").selectOption(sessaoId);
+    await page.locator("#nome").fill(`Broadcast E2E ${SUFFIX}`);
+    await page.locator("#canal").selectOption(sessionId);
     await expect(page.getByTestId("modelo-da-campanha")).toBeVisible({ timeout: 30_000 });
-    await page.locator("#modelo").selectOption(`${MODELO}|pt_BR`);
+    await page.locator("#modelo").selectOption(`${TEMPLATE}|pt_BR`);
     await page.getByLabel("Origem: {{1}}", { exact: true }).selectOption("fixed");
     await page.getByLabel("Texto fixo: {{1}}", { exact: true }).fill("amiga");
     await page.getByLabel("Origem: {{2}}", { exact: true }).selectOption("fixed");
     await page.getByLabel("Texto fixo: {{2}}", { exact: true }).fill("Cafeteira Elétrica");
-    await page.getByLabel("With any of these tags").fill(ETIQUETA_BROADCAST);
+    await page.getByLabel("With any of these tags").fill(LABEL_BROADCAST);
     await page.getByTestId("velocidade-da-campanha").getByRole("radio", { name: "Broadcast" }).check();
     await page.getByRole("button", { name: "Save draft" }).click();
     await page.waitForURL(/\/app\/campaigns\/[0-9a-f-]{36}$/, { timeout: 60_000 });
-    campanhaBroadcastId = page.url().split("/").pop()!;
-    const { data: salva } = await admin.from("campaigns").select("velocidade").eq("id", campanhaBroadcastId).single();
-    expect((salva as { velocidade: string }).velocidade).toBe("transmissao");
+    campaignBroadcastId = page.url().split("/").pop()!;
+    const { data: saves } = await admin.from("campaigns").select("velocidade").eq("id", campaignBroadcastId).single();
+    expect((saves as { velocidade: string }).velocidade).toBe("transmissao");
 
     await page.getByRole("button", { name: "Prepare list" }).click();
     await expect(page.getByRole("button", { name: "Start sending" })).toBeVisible({ timeout: 60_000 });
@@ -559,249 +541,236 @@ test.describe("Campanhas — número oficial manda modelo aprovado", () => {
     await page.getByRole("button", { name: "Confirm" }).click();
     await expect
       .poll(async () => {
-        const { data } = await admin.from("campaigns").select("status").eq("id", campanhaBroadcastId).single();
-        return (data as { status: string } | null)?.status;
+        const { data: date } = await admin.from("campaigns").select("status").eq("id", campaignBroadcastId).single();
+        return (date as { status: string } | null)?.status;
       }, { timeout: 30_000 })
       .toBe("running");
 
-    const rodada = () =>
+    const round = () =>
       page.request.post("/api/v1/cron/campaign-worker", {
         headers: { authorization: `Bearer ${process.env.INTERNAL_SECRET ?? "e2e-placeholder-nao-e-segredo"}` },
       });
 
-    // 1ª rodada: cria o broadcast, entrega os telefones e manda — nenhum envio de um em um.
-    const antes = recebidos.length;
-    const tick = await rodada();
+    const before = received.length;
+    const tick = await round();
     expect(tick.ok(), `rodada: ${tick.status()} ${await tick.text()}`).toBe(true);
-    const desta = recebidos.slice(antes);
-    expect(desta.filter((r) => r.caminho === "/v1/inbox/conversations")).toHaveLength(0);
-    const criar = desta.find((r) => r.metodo === "POST" && r.caminho === "/v1/broadcasts")!;
-    expect(criar.corpo).toMatchObject({
+    const ofValue = received.slice(before);
+    expect(ofValue.filter((r) => r.caminho === "/v1/inbox/conversations")).toHaveLength(0);
+    const create = ofValue.find((r) => r.metodo === "POST" && r.caminho === "/v1/broadcasts")!;
+    expect(create.corpo).toMatchObject({
       profileId: "PERFIL-E2E",
-      accountId: CONTA,
+      accountId: ACCOUNT,
       platform: "whatsapp",
       template: {
-        name: MODELO,
+        name: TEMPLATE,
         language: "pt_BR",
-        // O valor já escrito: o provedor não completa variável por destinatário.
         components: expect.arrayContaining([
-          { type: "header", parameters: [{ type: "image", image: { link: IMAGEM_SALVA } }] },
+          { type: "header", parameters: [{ type: "image", image: { link: IMAGE_SAVES } }] },
           { type: "body", parameters: [{ type: "text", text: "amiga" }, { type: "text", text: "Cafeteira Elétrica" }] },
         ]),
       },
     });
-    expect(transmissao.telefones.sort()).toEqual(NOMES_DO_BROADCAST.map((_, i) => `+55117${SUFIXO}${i}`).sort());
-    expect(desta.some((r) => r.metodo === "POST" && r.caminho === `/v1/broadcasts/${TRANSMISSAO}/send`)).toBe(true);
+    expect(transmission.telefones.sort()).toEqual(NAMES_OF_BROADCAST.map((_, i) => `+55117${SUFFIX}${i}`).sort());
+    expect(ofValue.some((r) => r.metodo === "POST" && r.caminho === `/v1/broadcasts/${TRANSMISSION}/send`)).toBe(true);
 
-    const { data: entregue } = await admin
+    const { data: delivered } = await admin
       .from("campaigns")
       .select("provider_broadcast_id")
-      .eq("id", campanhaBroadcastId)
+      .eq("id", campaignBroadcastId)
       .single();
-    expect((entregue as { provider_broadcast_id: string }).provider_broadcast_id).toBe(TRANSMISSAO);
+    expect((delivered as { provider_broadcast_id: string }).provider_broadcast_id).toBe(TRANSMISSION);
 
-    // 2ª rodada: lê o relatório e leva a cada destinatário; o provedor terminou, a campanha conclui.
-    const tick2 = await rodada();
+    const tick2 = await round();
     expect(tick2.ok(), `rodada 2: ${tick2.status()} ${await tick2.text()}`).toBe(true);
-    const { data: destinatarios } = await admin
+    const { data: recipients } = await admin
       .from("campaign_recipients")
       .select("status, sent_at, delivered_at")
-      .eq("campaign_id", campanhaBroadcastId);
-    const lista = (destinatarios ?? []) as Array<{ status: string; sent_at: string | null; delivered_at: string | null }>;
-    expect(lista.map((d) => d.status)).toEqual(NOMES_DO_BROADCAST.map(() => "delivered"));
-    expect(lista.every((d) => d.sent_at && d.delivered_at)).toBe(true);
-    const { data: depois } = await admin.from("campaigns").select("status").eq("id", campanhaBroadcastId).single();
-    expect((depois as { status: string }).status).toBe("completed");
+      .eq("campaign_id", campaignBroadcastId);
+    const list = (recipients ?? []) as Array<{ status: string; sent_at: string | null; delivered_at: string | null }>;
+    expect(list.map((d) => d.status)).toEqual(NAMES_OF_BROADCAST.map(() => "delivered"));
+    expect(list.every((d) => d.sent_at && d.delivered_at)).toBe(true);
+    const { data: after } = await admin.from("campaigns").select("status").eq("id", campaignBroadcastId).single();
+    expect((after as { status: string }).status).toBe("completed");
 
-    // Pela tela: os contadores mostram a lista inteira entregue.
     await page.reload();
     await expect(page.getByText("Delivered", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText(
-      String(NOMES_DO_BROADCAST.length),
+      String(NAMES_OF_BROADCAST.length),
       { timeout: 30_000 },
     );
-    await page.screenshot({ path: path.join(EVIDENCIA, "10-broadcast-entregue-pelo-relatorio.png"), fullPage: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "10-broadcast-entregue-pelo-relatorio.png"), fullPage: true });
   });
 
-  test("⭐ broadcast: acima do teto pausa antes de criar, e quem sai da lista na pausa não recebe na retomada", async ({ page }) => {
-    test.skip(!TEM_DUBLE, `precisa do dublê do provedor: ZERNIO_API_BASE_URL=${URL_DO_DUBLE} ZERNIO_ACCOUNT_ID=${CONTA}`);
-    const telefones = NOMES_DA_RETOMADA.map((_, i) => `+55116${SUFIXO}${i}`);
-    const rodada = async () => {
+  test("⭐ broadcast: above the ceiling pauses before creating, and whoever leaves the list during the pause does not receive it when it is resumed", async ({ page }) => {
+    test.skip(!HAS_DOUBLE, `precisa do dublê do provedor: ZERNIO_API_BASE_URL=${URL_OF_DOUBLE} ZERNIO_ACCOUNT_ID=${ACCOUNT}`);
+    const phones = NAMES_OF_RESUME.map((_, i) => `+55116${SUFFIX}${i}`);
+    const round = async () => {
       const r = await page.request.post("/api/v1/cron/campaign-worker", {
         headers: { authorization: `Bearer ${process.env.INTERNAL_SECRET ?? "e2e-placeholder-nao-e-segredo"}` },
       });
       expect(r.ok(), `rodada: ${r.status()} ${await r.text()}`).toBe(true);
     };
-    const daCampanha = async (): Promise<{ status: string; failure_code: string | null; provider_broadcast_id: string | null }> => {
-      const { data } = await admin
+    const ofCampaign = async (): Promise<{ status: string; failure_code: string | null; provider_broadcast_id: string | null }> => {
+      const { data: date } = await admin
         .from("campaigns")
         .select("status, failure_code, provider_broadcast_id")
-        .eq("id", campanhaRetomadaId)
+        .eq("id", campaignResumeId)
         .single();
-      return data as { status: string; failure_code: string | null; provider_broadcast_id: string | null };
+      return date as { status: string; failure_code: string | null; provider_broadcast_id: string | null };
     };
-    const retomarPelaTela = async () => {
+    const resumeByScreen = async () => {
       await page.reload();
       await page.getByRole("button", { name: "Resume", exact: true }).click();
-      await expect.poll(async () => (await daCampanha()).status, { timeout: 30_000 }).toBe("running");
+      await expect.poll(async () => (await ofCampaign()).status, { timeout: 30_000 }).toBe("running");
     };
-    const tetoDoNumero = async (teto: number) => {
-      const { error } = await admin.from("channel_sessions").update({ daily_message_limit: teto }).eq("id", sessaoId);
+    const ceilingOfNumber = async (ceiling: number) => {
+      const { error } = await admin.from("channel_sessions").update({ daily_message_limit: ceiling }).eq("id", sessionId);
       if (error) throw new Error(`teto do número: ${error.message}`);
     };
 
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto("/app/campaigns/new");
-    await page.locator("#nome").fill(`Broadcast retomada E2E ${SUFIXO}`);
-    await page.locator("#canal").selectOption(sessaoId);
+    await page.locator("#nome").fill(`Broadcast retomada E2E ${SUFFIX}`);
+    await page.locator("#canal").selectOption(sessionId);
     await expect(page.getByTestId("modelo-da-campanha")).toBeVisible({ timeout: 30_000 });
-    await page.locator("#modelo").selectOption(`${MODELO}|pt_BR`);
+    await page.locator("#modelo").selectOption(`${TEMPLATE}|pt_BR`);
     await page.getByLabel("Origem: {{1}}", { exact: true }).selectOption("fixed");
     await page.getByLabel("Texto fixo: {{1}}", { exact: true }).fill("amiga");
     await page.getByLabel("Origem: {{2}}", { exact: true }).selectOption("fixed");
     await page.getByLabel("Texto fixo: {{2}}", { exact: true }).fill("Cafeteira Elétrica");
-    await page.getByLabel("With any of these tags").fill(ETIQUETA_RETOMADA);
+    await page.getByLabel("With any of these tags").fill(LABEL_RESUME);
     await page.getByTestId("velocidade-da-campanha").getByRole("radio", { name: "Broadcast" }).check();
     await page.getByRole("button", { name: "Save draft" }).click();
     await page.waitForURL(/\/app\/campaigns\/[0-9a-f-]{36}$/, { timeout: 60_000 });
-    campanhaRetomadaId = page.url().split("/").pop()!;
+    campaignResumeId = page.url().split("/").pop()!;
     await page.getByRole("button", { name: "Prepare list" }).click();
     await expect(page.getByRole("button", { name: "Start sending" })).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: "Start sending" }).click();
     await page.getByRole("button", { name: "Confirm" }).click();
-    await expect.poll(async () => (await daCampanha()).status, { timeout: 30_000 }).toBe("running");
+    await expect.poll(async () => (await ofCampaign()).status, { timeout: 30_000 }).toBe("running");
 
-    // A lista não cabe no teto do número: pausa antes de criar, e a tela diz por quê.
-    await tetoDoNumero(2);
-    const antesDoTeto = recebidos.length;
-    await rodada();
-    expect(recebidos.slice(antesDoTeto).filter((r) => r.metodo === "POST" && r.caminho === "/v1/broadcasts")).toHaveLength(0);
-    expect(await daCampanha()).toMatchObject({ status: "paused", failure_code: "transmissao_acima_do_teto" });
+    await ceilingOfNumber(2);
+    const beforeOfCeiling = received.length;
+    await round();
+    expect(received.slice(beforeOfCeiling).filter((r) => r.metodo === "POST" && r.caminho === "/v1/broadcasts")).toHaveLength(0);
+    expect(await ofCampaign()).toMatchObject({ status: "paused", failure_code: "transmissao_acima_do_teto" });
     await page.reload();
     await expect(page.getByText(/Último problema: A lista inteira não cabe no teto diário deste número/)).toBeVisible({ timeout: 30_000 });
-    const opcaoBroadcast = page.getByTestId("velocidade-da-campanha").getByRole("radio", { name: "Broadcast" });
-    await expect(opcaoBroadcast).toBeChecked({ timeout: 30_000 });
-    await page.screenshot({ path: path.join(EVIDENCIA, "11-broadcast-acima-do-teto.png"), fullPage: true });
+    const optionBroadcast = page.getByTestId("velocidade-da-campanha").getByRole("radio", { name: "Broadcast" });
+    await expect(optionBroadcast).toBeChecked({ timeout: 30_000 });
+    await page.screenshot({ path: path.join(EVIDENCE, "11-broadcast-acima-do-teto.png"), fullPage: true });
 
-    // Com o teto ajustado, os telefones sobem e o envio é recusado: pausa com o rascunho cheio.
-    await tetoDoNumero(100_000);
-    await retomarPelaTela();
-    transmissao.recusarOEnvio = true;
-    await rodada();
-    expect(await daCampanha()).toMatchObject({ status: "paused", failure_code: "transmissao_http_503" });
-    const rascunho = transmissao.id;
-    expect([...transmissao.telefones].sort()).toEqual([...telefones].sort());
+    await ceilingOfNumber(100_000);
+    await resumeByScreen();
+    transmission.recusarOEnvio = true;
+    await round();
+    expect(await ofCampaign()).toMatchObject({ status: "paused", failure_code: "transmissao_http_503" });
+    const draft = transmission.id;
+    expect([...transmission.telefones].sort()).toEqual([...phones].sort());
 
-    // Na pausa, uma pessoa pede para sair: é a marca que a ingestão grava no contato.
-    const { error: erroOptOut } = await admin
+    const { error: errorOptOut } = await admin
       .from("contacts")
       .update({ is_blocked: true })
       .eq("organization_id", creds.org_id)
-      .eq("phone_number", telefones[0]!);
-    if (erroOptOut) throw new Error(`opt-out: ${erroOptOut.message}`);
+      .eq("phone_number", phones[0]!);
+    if (errorOptOut) throw new Error(`opt-out: ${errorOptOut.message}`);
 
-    await retomarPelaTela();
-    const antesDaRetomada = recebidos.length;
-    // 1ª rodada: apaga o rascunho, que é a única forma de tirar a pessoa dele.
-    await rodada();
-    const daRetomada = recebidos.slice(antesDaRetomada);
-    expect(daRetomada.some((r) => r.metodo === "DELETE" && r.caminho === `/v1/broadcasts/${rascunho}`)).toBe(true);
-    expect(daRetomada.some((r) => r.caminho.endsWith("/send"))).toBe(false);
-    // 2ª rodada: rascunho novo, só com quem ficou, e o envio.
-    await rodada();
-    expect(transmissao.id).not.toBe(rascunho);
-    expect([...transmissao.telefones].sort()).toEqual(telefones.slice(1).sort());
-    expect(recebidos.filter((r) => r.caminho === `/v1/broadcasts/${transmissao.id}/send`)).toHaveLength(1);
-    expect((await daCampanha()).provider_broadcast_id).toBe(transmissao.id);
+    await resumeByScreen();
+    const beforeOfResume = received.length;
+    await round();
+    const ofResume = received.slice(beforeOfResume);
+    expect(ofResume.some((r) => r.metodo === "DELETE" && r.caminho === `/v1/broadcasts/${draft}`)).toBe(true);
+    expect(ofResume.some((r) => r.caminho.endsWith("/send"))).toBe(false);
+    await round();
+    expect(transmission.id).not.toBe(draft);
+    expect([...transmission.telefones].sort()).toEqual(phones.slice(1).sort());
+    expect(received.filter((r) => r.caminho === `/v1/broadcasts/${transmission.id}/send`)).toHaveLength(1);
+    expect((await ofCampaign()).provider_broadcast_id).toBe(transmission.id);
 
-    // Com a lista entregue, a tela trava a velocidade.
     await page.reload();
     await expect(page.getByTestId("broadcast-entregue")).toBeVisible({ timeout: 30_000 });
-    await expect(opcaoBroadcast).toBeChecked({ timeout: 30_000 });
-    await expect(opcaoBroadcast).toBeDisabled();
+    await expect(optionBroadcast).toBeChecked({ timeout: 30_000 });
+    await expect(optionBroadcast).toBeDisabled();
 
-    // 3ª rodada: o relatório conclui; a pessoa que saiu segue fora.
-    await rodada();
-    expect((await daCampanha()).status).toBe("completed");
-    const { data: fim } = await admin
+    await round();
+    expect((await ofCampaign()).status).toBe("completed");
+    const { data: end } = await admin
       .from("campaign_recipients")
       .select("status, recipient_address")
-      .eq("campaign_id", campanhaRetomadaId);
-    const porTelefone = new Map(((fim ?? []) as Array<{ status: string; recipient_address: string }>).map((d) => [d.recipient_address, d.status]));
-    expect(porTelefone.get(telefones[0]!)).toBe("opted_out");
-    expect(porTelefone.get(telefones[1]!)).toBe("delivered");
-    expect(porTelefone.get(telefones[2]!)).toBe("delivered");
+      .eq("campaign_id", campaignResumeId);
+    const byPhone = new Map(((end ?? []) as Array<{ status: string; recipient_address: string }>).map((d) => [d.recipient_address, d.status]));
+    expect(byPhone.get(phones[0]!)).toBe("opted_out");
+    expect(byPhone.get(phones[1]!)).toBe("delivered");
+    expect(byPhone.get(phones[2]!)).toBe("delivered");
 
     await page.reload();
     await expect(page.getByText("Delivered", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText("2", { timeout: 30_000 });
-    await page.screenshot({ path: path.join(EVIDENCIA, "12-broadcast-retomada-sem-quem-saiu.png"), fullPage: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "12-broadcast-retomada-sem-quem-saiu.png"), fullPage: true });
     await page.setViewportSize({ width: 375, height: 800 });
     await page.reload();
     await expect(page.getByText("Delivered", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText("2", { timeout: 30_000 });
     const larguras = await page.evaluate(() => ({ rolavel: document.documentElement.scrollWidth, tela: document.documentElement.clientWidth }));
     expect(larguras.rolavel).toBeLessThanOrEqual(larguras.tela);
-    await page.screenshot({ path: path.join(EVIDENCIA, "13-broadcast-retomada-375px.png"), fullPage: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "13-broadcast-retomada-375px.png"), fullPage: true });
   });
 });
 
 
-test("campanha de texto prepara a reserva e o dado preenchido pelo mesmo fluxo da tela", async ({ page }) => {
+test("text campaign prepares the reservation and the data filled by the same screen flow", async ({ page }) => {
   test.setTimeout(150_000);
   const { randomUUID } = await import("node:crypto");
-  const { credenciaisSupabaseDeTeste } = await import("../../scripts/lib/env-de-teste");
-  const { loginComoAdmin, lerCreds } = await import("./helpers/login-admin");
-  const ambiente = credenciaisSupabaseDeTeste();
-  expect(["127.0.0.1", "localhost"]).toContain(new URL(ambiente.url).hostname);
-  const db = createClient(ambiente.url, ambiente.serviceRole, { auth: { persistSession: false } });
+  const { credenciaisSupabaseDeTeste: credentialsSupabaseOfTeste } = await import("../../scripts/lib/env-de-teste");
+  const { loginComoAdmin: loginHowAdmin, lerCreds: readCreds } = await import("./helpers/login-admin");
+  const environment = credentialsSupabaseOfTeste();
+  expect(["127.0.0.1", "localhost"]).toContain(new URL(environment.url).hostname);
+  const db = createClient(environment.url, environment.serviceRole, { auth: { persistSession: false } });
   const cc = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-  const sufixo = randomUUID().slice(0, 8);
-  const nome = `Reserva campanha ${sufixo}`;
-  const etiqueta = `reserva-${sufixo}`;
-  let canal = "";
-  let campanha = "";
-  const contatos: string[] = [];
+  const suffix = randomUUID().slice(0, 8);
+  const name = `Reserva campanha ${suffix}`;
+  const label = `reserva-${suffix}`;
+  let channel = "";
+  let campaign = "";
+  const contacts: string[] = [];
   try {
-    const sessao = await db.from("channel_sessions").insert({ organization_id: cc.org_id, display_name: nome, waha_session_name: `reserva-${sufixo}`, status: "WORKING", webhook_secret_encrypted: "\\x00" }).select("id").single();
-    expect(sessao.error).toBeNull();
-    canal = sessao.data!.id as string;
-    for (const [i, pessoa] of ["Carla Souza", null].entries()) {
-      const contato = await db.from("contacts").insert({ organization_id: cc.org_id, name: pessoa, display_name: null, phone_number: `+551197${Date.now().toString().slice(-6)}${i}`, tags: [etiqueta] }).select("id").single();
-      expect(contato.error).toBeNull();
-      contatos.push(contato.data!.id as string);
+    const session = await db.from("channel_sessions").insert({ organization_id: cc.org_id, display_name: name, waha_session_name: `reserva-${suffix}`, status: "WORKING", webhook_secret_encrypted: "\\x00" }).select("id").single();
+    expect(session.error).toBeNull();
+    channel = session.data!.id as string;
+    for (const [i, person] of ["Carla Souza", null].entries()) {
+      const contact = await db.from("contacts").insert({ organization_id: cc.org_id, name: person, display_name: null, phone_number: `+551197${Date.now().toString().slice(-6)}${i}`, tags: [label] }).select("id").single();
+      expect(contact.error).toBeNull();
+      contacts.push(contact.data!.id as string);
     }
-    await loginComoAdmin(page, lerCreds());
-    // Uma organização no seed: o seletor é oculto por contrato. Canal,
-    // público e snapshot abaixo conferem a empresa real da sessão.
+    await loginHowAdmin(page, readCreds());
     await page.goto("/app/campaigns/new");
-    await page.locator("#nome").fill(nome);
-    await page.locator("#canal").selectOption(canal);
+    await page.locator("#nome").fill(name);
+    await page.locator("#canal").selectOption(channel);
     await expect(page.getByText('To avoid depending on the data, add fallback text: {{primeiro_nome|"student"}}.')).toBeVisible();
     await page.getByRole("textbox", { name: "Message text" }).fill('Oi {{primeiro_nome|"aluno"}}!');
-    await page.getByLabel("With any of these tags").fill(etiqueta);
+    await page.getByLabel("With any of these tags").fill(label);
     await page.getByRole("button", { name: "See how many people" }).click();
     await expect(page.getByText(/2\s*podem receber/)).toBeVisible();
     await page.getByRole("button", { name: "Save draft" }).click();
     await page.waitForURL(/\/app\/campaigns\/[0-9a-f-]{36}$/);
-    campanha = page.url().split("/").pop()!;
+    campaign = page.url().split("/").pop()!;
     await page.getByRole("button", { name: "Prepare list" }).click();
     await expect(page.getByRole("button", { name: "Send test" })).toBeVisible();
-    const snapshot = await db.from("campaign_recipients").select("rendered_body, status").eq("organization_id", cc.org_id).eq("campaign_id", campanha);
+    const snapshot = await db.from("campaign_recipients").select("rendered_body, status").eq("organization_id", cc.org_id).eq("campaign_id", campaign);
     expect(snapshot.error).toBeNull();
     expect(snapshot.data?.map((r) => r.rendered_body).sort()).toEqual(["Oi Carla!", "Oi aluno!"]);
     expect(snapshot.data?.map((r) => r.status)).toEqual(["pending", "pending"]);
     fs.mkdirSync("evidence/antigos-core-3405", { recursive: true });
     await page.screenshot({ path: "evidence/antigos-core-3405/campanha-preparada.png", fullPage: true });
   } finally {
-    const erros: boolean[] = [];
-    for (const [tabela, coluna, valor] of [
-      ["campaign_recipients", "campaign_id", campanha], ["campaigns", "name", nome],
-      ...contatos.map((id) => ["contacts", "id", id]), ["channel_sessions", "id", canal],
+    const errors: boolean[] = [];
+    for (const [table, column, value] of [
+      ["campaign_recipients", "campaign_id", campaign], ["campaigns", "name", name],
+      ...contacts.map((id) => ["contacts", "id", id]), ["channel_sessions", "id", channel],
     ]) {
-      if (!valor) continue;
+      if (!value) continue;
       try {
-        const { error } = await db.from(tabela!).delete().eq("organization_id", cc.org_id).eq(coluna!, valor!);
-        erros.push(error !== null);
-      } catch { erros.push(true); }
+        const { error } = await db.from(table!).delete().eq("organization_id", cc.org_id).eq(column!, value!);
+        errors.push(error !== null);
+      } catch { errors.push(true); }
     }
-    expect(erros.every((erro) => !erro), "limpeza da fixture da campanha").toBe(true);
+    expect(errors.every((errorLocal) => !errorLocal), "limpeza da fixture da campanha").toBe(true);
   }
 });

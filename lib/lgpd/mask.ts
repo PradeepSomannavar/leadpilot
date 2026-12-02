@@ -19,14 +19,14 @@ export function maskPhone(phone: string | null | undefined): string | null {
   return `(**) ****-${last4}`;
 }
 
-/** O CPF do titular, mascarado, para o PDF de acesso (issue #2341). */
+
 export function mascaraCpf(cpf: string | null | undefined): string | null {
-  const digitos = (cpf ?? "").replace(/\D/g, "");
-  if (digitos.length < 5) return null;
-  const vistos = digitos.slice(-4);
-  if (digitos.length !== 11) return `${"*".repeat(digitos.length - 4)}${vistos}`;
-  const dig = (i: number) => (i >= digitos.length - 4 ? digitos[i]! : "*");
-  const bloco = (de: number, ate: number) =>
-    Array.from({ length: ate - de }, (_, k) => dig(de + k)).join("");
-  return `${bloco(0, 3)}.${bloco(3, 6)}.${bloco(6, 9)}-${bloco(9, 11)}`;
+  const digits = (cpf ?? "").replace(/\D/g, "");
+  if (digits.length < 5) return null;
+  const seenItems = digits.slice(-4);
+  if (digits.length !== 11) return `${"*".repeat(digits.length - 4)}${seenItems}`;
+  const dig = (i: number) => (i >= digits.length - 4 ? digits[i]! : "*");
+  const block = (of: number, until: number) =>
+    Array.from({ length: until - of }, (_, k) => dig(of + k)).join("");
+  return `${block(0, 3)}.${block(3, 6)}.${block(6, 9)}-${block(9, 11)}`;
 }

@@ -54,8 +54,8 @@ async function execute(t: ReturnType<typeof applyPreviewPolicy>, name: string, a
   return t[name]!.execute!(args, { toolCallId: 'test', messages: [], context: undefined });
 }
 
-describe('prévia de send_message com imagem_url — nada é buscado nem enviado', () => {
-  it('URL com formato aceito: o retorno diz que a foto sairia, sem chamar o canal nem a guarda de rede', async () => {
+describe('send_message preview with imagem_url fetches and sends nothing', () => {
+  it('accepted URL format reports a would-send photo without calling channel or network guard', async () => {
     mocks.lookup.mockReset();
     const send = vi.fn(),
       p = preview();
@@ -70,7 +70,7 @@ describe('prévia de send_message com imagem_url — nada é buscado nem enviado
     expect(p.result.candidates).toHaveLength(1);
   });
 
-  it('URL que nenhuma ferramenta devolveu no turno: a prévia avisa que o texto sairia sem foto', async () => {
+  it('URL returned by no tool this turn: preview warns text would send without a photo', async () => {
     const p = preview();
     const tools = applyPreviewPolicy(
       { send_message: definition(vi.fn()) },
@@ -91,7 +91,7 @@ describe('prévia de send_message com imagem_url — nada é buscado nem enviado
     expect(p.result.warnings.map((w) => w.code)).toContain('imagem_recusada');
   });
 
-  it('URL com extensão recusada: a prévia avisa que o texto sairia sem foto', async () => {
+  it('rejected URL extension: preview warns text would send without a photo', async () => {
     const p = preview();
     const tools = applyPreviewPolicy({ send_message: definition(vi.fn()) }, p, gate(), () => []);
     const r = await execute(tools, 'send_message', {
@@ -102,7 +102,7 @@ describe('prévia de send_message com imagem_url — nada é buscado nem enviado
     expect(p.result.warnings.map((w) => w.code)).toContain('imagem_recusada');
   });
 
-  it('imagem_url junto com produto_codigo: erro instrutivo na prévia, nada proposto', async () => {
+  it('imagem_url together with produto_codigo: instructive preview error, no proposal', async () => {
     const p = preview();
     const send = vi.fn();
     const tools = applyPreviewPolicy({ send_message: definition(send) }, p, gate(), () => []);

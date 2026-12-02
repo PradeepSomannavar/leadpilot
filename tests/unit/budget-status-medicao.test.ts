@@ -12,12 +12,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 
-interface Filtro {
+interface Filter {
   metodo: string;
   args: unknown[];
 }
 
-const LINHA = {
+const ROW = {
   organization_id: ORG,
   monthly_limit_cents: 5000,
   current_month_consumed_cents: 999_999,
@@ -29,38 +29,38 @@ const LINHA = {
   updated_at: "2026-08-15T00:00:00.000Z",
 };
 
-function fazerAdmin(opts: {
+function ofAdmin(opts: {
   gastoDaRegua?: number | null;
   erroDaRegua?: string;
   itensBloqueio?: number;
   chamadasSemPreco?: number;
   erroSemPreco?: string;
-  /** Linhas de `llm_calls`: a contagem passa a ser a dos FILTROS aplicados a elas. */
-  linhasDeLlmCalls?: LinhaDeLlmCalls[];
-}) {
-  const filtros: Record<string, Filtro[]> = {};
 
-  const from = (tabela: string) => {
-    filtros[tabela] ??= [];
-    const registra = (metodo: string, args: unknown[]) => {
-      filtros[tabela]!.push({ metodo, args });
+  linhasDeLlmCalls?: RowOfLlmCalls[];
+}) {
+  const filters: Record<string, Filter[]> = {};
+
+  const from = (table: string) => {
+    filters[table] ??= [];
+    const records = (metodo: string, args: unknown[]) => {
+      filters[table]!.push({ metodo, args });
       return chain;
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = {
-      select: (...a: unknown[]) => registra("select", a),
-      eq: (...a: unknown[]) => registra("eq", a),
-      neq: (...a: unknown[]) => registra("neq", a),
-      or: (...a: unknown[]) => registra("or", a),
-      is: (...a: unknown[]) => registra("is", a),
-      gte: (...a: unknown[]) => registra("gte", a),
-      maybeSingle: async () => ({ data: tabela === "ai_budgets" ? LINHA : null, error: null }),
+      select: (...a: unknown[]) => records("select", a),
+      eq: (...a: unknown[]) => records("eq", a),
+      neq: (...a: unknown[]) => records("neq", a),
+      or: (...a: unknown[]) => records("or", a),
+      is: (...a: unknown[]) => records("is", a),
+      gte: (...a: unknown[]) => records("gte", a),
+      maybeSingle: async () => ({ data: table === "ai_budgets" ? ROW : null, error: null }),
       then: (res: (v: unknown) => unknown) =>
         Promise.resolve(
-          tabela === "llm_calls"
+          table === "llm_calls"
             ? {
                 count: opts.linhasDeLlmCalls
-                  ? opts.linhasDeLlmCalls.filter((l) => filtros[tabela]!.every((f) => passa(l, f))).length
+                  ? opts.linhasDeLlmCalls.filter((l) => filters[table]!.every((f) => passes(l, f))).length
                   : (opts.chamadasSemPreco ?? 0),
                 error: opts.erroSemPreco ? { message: opts.erroSemPreco } : null,
               }
@@ -75,56 +75,56 @@ function fazerAdmin(opts: {
       ? { data: null, error: { message: opts.erroDaRegua } }
       : { data: opts.gastoDaRegua ?? 0, error: null };
 
-  return { cliente: { from, rpc }, filtros };
+  return { cliente: { from, rpc }, filtros: filters };
 }
 
-type LinhaDeLlmCalls = Record<string, string | number | null>;
+type RowOfLlmCalls = Record<string, string | number | null>;
 
-function condicao(l: LinhaDeLlmCalls, col: string, op: string, val: unknown): boolean {
+function condition(l: RowOfLlmCalls, col: string, op: string, val: unknown): boolean {
   const v = l[col] ?? null;
   if (op === "is") return val === null || val === "null" ? v === null : v === val;
   if (v === null) return false;
   if (op === "eq") return v === val;
   if (op === "neq") return v !== val;
   if (op === "gte") return String(v) >= String(val);
-  const lista = String(val).replace(/^\(|\)$/g, "").split(",");
-  if (op === "in") return lista.includes(String(v));
-  if (op === "not.in") return !lista.includes(String(v));
+  const list = String(val).replace(/^\(|\)$/g, "").split(",");
+  if (op === "in") return list.includes(String(v));
+  if (op === "not.in") return !list.includes(String(v));
   throw new Error(`filtro não suportado pelo dublê: ${op}`);
 }
 
-function passa(l: LinhaDeLlmCalls, f: Filtro): boolean {
+function passes(l: RowOfLlmCalls, f: Filter): boolean {
   if (f.metodo === "select") return true;
-  if (f.metodo !== "or") return condicao(l, String(f.args[0]), f.metodo, f.args[1]);
-  // Vírgulas DENTRO de parênteses são da lista do `in`, não do `or`.
+  if (f.metodo !== "or") return condition(l, String(f.args[0]), f.metodo, f.args[1]);
+
   const termos = String(f.args[0]).split(/,(?![^(]*\))/);
   return termos.some((t) => {
     const m = /^([a-z_]+)\.(not\.in|in|is|eq|neq)\.(.*)$/.exec(t);
     if (!m) throw new Error(`termo de or não suportado pelo dublê: ${t}`);
-    return condicao(l, m[1]!, m[2]!, m[3]);
+    return condition(l, m[1]!, m[2]!, m[3]);
   });
 }
 
-function instalar(opts: Parameters<typeof fazerAdmin>[0]) {
-  const { cliente, filtros } = fazerAdmin(opts);
+function install(opts: Parameters<typeof ofAdmin>[0]) {
+  const { cliente: customer, filtros: filters } = ofAdmin(opts);
   vi.mocked(createAdminClient).mockReturnValue(
-    cliente as unknown as ReturnType<typeof createAdminClient>,
+    customer as unknown as ReturnType<typeof createAdminClient>,
   );
-  return filtros;
+  return filters;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("o furo de medição é medido, não presumido", () => {
-  it("pergunta pelas chamadas DESTE MÊS sem custo conhecido", () => {
-    const filtros = instalar({ chamadasSemPreco: 3 });
+describe("the measuring hole is measured, not assumed", () => {
+  it("ask for THIS MONTH's calls at no known cost", () => {
+    const filters = install({ chamadasSemPreco: 3 });
     return getBudgetStatus(ORG).then(() => {
-      const llm = filtros["llm_calls"] ?? [];
+      const llm = filters["llm_calls"] ?? [];
       expect(llm.length, "ninguém perguntou nada a llm_calls").toBeGreaterThan(0);
-      // `cost_cents is null` é a definição de "preço desconhecido" no schema
-      // (`llm_calls.cost_cents numeric` — null = nunca inventar 0).
+
+
       expect(
         llm.some((f) => f.metodo === "is" && f.args[0] === "cost_cents" && f.args[1] === null),
         "a pergunta não filtra por custo desconhecido — está medindo outra coisa",
@@ -133,19 +133,19 @@ describe("o furo de medição é medido, não presumido", () => {
         llm.some((f) => f.metodo === "eq" && f.args[0] === "organization_id" && f.args[1] === ORG),
         "consulta sem filtro de organização: service role bypassa RLS",
       ).toBe(true);
-      const janela = llm.find((f) => f.metodo === "gte" && f.args[0] === "created_at");
-      expect(janela, "sem janela: um modelo sem preço de 2024 acenderia o aviso para sempre").toBeDefined();
-      const inicio = new Date(String(janela?.args[1]));
-      const agora = new Date();
-      expect(inicio.getUTCDate()).toBe(1);
-      expect(inicio.getUTCMonth()).toBe(agora.getUTCMonth());
-      expect(inicio.getUTCFullYear()).toBe(agora.getUTCFullYear());
+      const window = llm.find((f) => f.metodo === "gte" && f.args[0] === "created_at");
+      expect(window, "sem janela: um modelo sem preço de 2024 acenderia o aviso para sempre").toBeDefined();
+      const start = new Date(String(window?.args[1]));
+      const now = new Date();
+      expect(start.getUTCDate()).toBe(1);
+      expect(start.getUTCMonth()).toBe(now.getUTCMonth());
+      expect(start.getUTCFullYear()).toBe(now.getUTCFullYear());
     });
   });
 
-  describe("o que é furo e o que é custo nulo por construção", () => {
-    // Linha do mês, `ok`, sem custo: o que varia é o QUE a gerou.
-    const semCusto = (extra: LinhaDeLlmCalls): LinhaDeLlmCalls => ({
+  describe("what is a hole and what is zero cost per construction", () => {
+
+    const withoutCost = (extra: RowOfLlmCalls): RowOfLlmCalls => ({
       organization_id: ORG,
       cost_cents: null,
       status: "ok",
@@ -154,93 +154,93 @@ describe("o furo de medição é medido, não presumido", () => {
       created_at: new Date().toISOString(),
       ...extra,
     });
-    const avisa = async (linha: LinhaDeLlmCalls): Promise<boolean> => {
-      instalar({ linhasDeLlmCalls: [linha] });
+    const warns = async (row: RowOfLlmCalls): Promise<boolean> => {
+      install({ linhasDeLlmCalls: [row] });
       return (await getBudgetStatus(ORG)).gasto_incompleto;
     };
 
-    it("controle positivo: chamada do turno sem preço conhecido acende o aviso", async () => {
-      expect(await avisa(semCusto({}))).toBe(true);
+    it("positive control: shift call with no known price turns on the warning", async () => {
+      expect(await warns(withoutCost({}))).toBe(true);
     });
 
-    it("a falha não acende: o provedor recusou, nenhum token foi cobrado", async () => {
-      expect(await avisa(semCusto({ status: "erro" }))).toBe(false);
+    it("the fault does not light up: the provider refused, no tokens were charged", async () => {
+      expect(await warns(withoutCost({ status: "erro" }))).toBe(false);
     });
 
-    it("transcrição pelos serviços (degraus 1 a 3) não acende: preço próprio, sem tokens", async () => {
-      for (const origem of ["servico_da_instalacao", "padrao_openai_compativel", "padrao_openrouter"]) {
+    it("transcription by services (steps 1 to 3) does not light up: own price, no tokens", async () => {
+      for (const origin of ["servico_da_instalacao", "padrao_openai_compativel", "padrao_openrouter"]) {
         expect(
-          await avisa(semCusto({ purpose: PONTO_TRANSCRICAO_DE_AUDIO, origem_da_escolha: origem })),
-          `degrau ${origem} acendeu o aviso`,
+          await warns(withoutCost({ purpose: PONTO_TRANSCRICAO_DE_AUDIO, origem_da_escolha: origin })),
+          `degrau ${origin} acendeu o aviso`,
         ).toBe(false);
       }
     });
 
-    it("transcrição pelo modelo da organização (degrau 4) SEM preço ACENDE: é LLM cobrado por token", async () => {
-      // Excluir o `purpose` inteiro apagava o aviso justamente aqui: o gasto
-      // desse áudio não entra na soma do teto, e o card dizia que entrava.
+    it("transcription by organization model (step 4) NO price ON: LLM is charged per token", async () => {
+
+
       expect(
-        await avisa(semCusto({ purpose: PONTO_TRANSCRICAO_DE_AUDIO, origem_da_escolha: "modelo_da_organizacao" })),
+        await warns(withoutCost({ purpose: PONTO_TRANSCRICAO_DE_AUDIO, origem_da_escolha: "modelo_da_organizacao" })),
       ).toBe(true);
     });
 
-    it("transcrição sem origem gravada acende: na dúvida, a medição avisa", async () => {
-      expect(await avisa(semCusto({ purpose: PONTO_TRANSCRICAO_DE_AUDIO }))).toBe(true);
+    it("transcription without recorded origin lights up: if in doubt, the measurement warns", async () => {
+      expect(await warns(withoutCost({ purpose: PONTO_TRANSCRICAO_DE_AUDIO }))).toBe(true);
     });
 
-    it("linha de outra organização ou de outro mês não acende", async () => {
-      expect(await avisa(semCusto({ organization_id: "outra" }))).toBe(false);
-      expect(await avisa(semCusto({ created_at: "2001-01-01T00:00:00.000Z" }))).toBe(false);
+    it("line from another organization or from another month does not light up", async () => {
+      expect(await warns(withoutCost({ organization_id: "outra" }))).toBe(false);
+      expect(await warns(withoutCost({ created_at: "2001-01-01T00:00:00.000Z" }))).toBe(false);
     });
   });
 
-  it("com chamadas sem preço no mês, o contrato avisa", async () => {
-    instalar({ chamadasSemPreco: 1 });
+  it("with calls without price in the month, the contract warns", async () => {
+    install({ chamadasSemPreco: 1 });
     expect((await getBudgetStatus(ORG)).gasto_incompleto).toBe(true);
   });
 
-  it("sem nenhuma, não avisa (controle negativo)", async () => {
-    instalar({ chamadasSemPreco: 0 });
+  it("without any, no warning (negative control)", async () => {
+    install({ chamadasSemPreco: 0 });
     expect((await getBudgetStatus(ORG)).gasto_incompleto).toBe(false);
   });
 
-  it("consulta que FALHA não inventa furo, mas também não cala", async () => {
-    // Afirmar um furo que não se mediu assusta quem está protegido de verdade;
-    // engolir o erro é a frase tranquilizadora que a doutrina proíbe.
-    instalar({ erroSemPreco: "PostgREST fora" });
+  it("query that FAILS doesn't invent a hole, but it also doesn't shut up", async () => {
+
+
+    install({ erroSemPreco: "PostgREST fora" });
     expect((await getBudgetStatus(ORG)).gasto_incompleto).toBe(false);
     expect(vi.mocked(logger.warn)).toHaveBeenCalled();
   });
 });
 
-describe("o número exibido é o número que decide", () => {
-  it("o gasto vem da régua, não da coluna materializada", async () => {
-    instalar({ gastoDaRegua: 1234 });
+describe("the number displayed is the number that decides", () => {
+  it("the expense comes from the ruler, not the materialized column", async () => {
+    install({ gastoDaRegua: 1234 });
     const status = await getBudgetStatus(ORG);
     expect(status.current_month_consumed_cents).toBe(1234);
     expect(status.pct).toBe(24.68);
   });
 
-  it("régua fora do ar degrada para a coluna — e LOGA a queda", async () => {
-    instalar({ erroDaRegua: "function does not exist" });
+  it("ruler out of the air degrades to the spine — and LOGA the fall", async () => {
+    install({ erroDaRegua: "function does not exist" });
     const status = await getBudgetStatus(ORG);
     expect(status.current_month_consumed_cents).toBe(999_999);
     expect(vi.mocked(logger.warn)).toHaveBeenCalled();
   });
 
-  it("`blocked_now` vem do único produtor real: um budget_exceeded aberto", async () => {
-    instalar({ itensBloqueio: 1 });
+  it("`blocked_now` comes from the only real producer: an open budget_exceeded", async () => {
+    install({ itensBloqueio: 1 });
     expect((await getBudgetStatus(ORG)).blocked_now).toBe(true);
-    instalar({ itensBloqueio: 0 });
+    install({ itensBloqueio: 0 });
     expect((await getBudgetStatus(ORG)).blocked_now).toBe(false);
   });
 
-  it("`blocked_now` fala só do orçamento da ORG: o aviso do teto do PLANO não entra na conta", async () => {
-    const filtros = instalar({ itensBloqueio: 0 });
+  it("`blocked_now` only talks about the ORG's budget: the warning about the PLAN ceiling does not enter the account", async () => {
+    const filters = install({ itensBloqueio: 0 });
     await getBudgetStatus(ORG);
-    const bloqueio = filtros["agent_inbox_items"] ?? [];
-    expect(bloqueio.some((f) => f.metodo === "eq" && f.args[0] === "kind" && f.args[1] === "budget_exceeded")).toBe(true);
-    expect(bloqueio.filter((f) => f.metodo === "or").map((f) => f.args[0])).toEqual([
+    const lock = filters["agent_inbox_items"] ?? [];
+    expect(lock.some((f) => f.metodo === "eq" && f.args[0] === "kind" && f.args[1] === "budget_exceeded")).toBe(true);
+    expect(lock.filter((f) => f.metodo === "or").map((f) => f.args[0])).toEqual([
       "ref_kind.is.null,ref_kind.eq.ai_budget",
     ]);
   });

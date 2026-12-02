@@ -1,24 +1,24 @@
-# App no celular (F1 da ADR-0006): evidência de 23/10/2026
+# App on cell phone (F1 of ADR-0006): evidence from 10/23/2026
 
-Fotos tiradas pelo dono do produto num **iPhone real**, depois de atualizar a instalação para a
-**v1.87.0**, servida por https. Ele declarou que o app funcionou ("funcionou, pode prosseguir").
-A partir disso a F1 fica fechada e a F4 começa.
+Photos taken by the product owner in a real **iPhone**, after upgrading the installation to
+**v1.87.0**, served over https. He declared that the app worked ("it worked, you can continue").
+From then on, F1 is closed and F4 begins.
 
-As fotos foram recortadas antes de entrar no repositório, que é público: as originais mostravam
-a tela de início pessoal do aparelho e a barra de endereço.
+The photos were cropped before entering the repository, which is public: the originals showed
+the device's personal home screen and the address bar.
 
-| Arquivo | O que prova |
+| Archive | What proves |
 | --- | --- |
-| `01-icone-na-tela-de-inicio-iphone.png` | O app está na tela de início do iPhone, com o nome e o ícone **da instalação** (decisão (d), D5), não com os de uma organização |
-| `02-configuracoes-sua-conta-app-no-celular.png` | A entrada Configurações › Sua conta › **App no celular** aparece na instalação atualizada. Antes da 1.87.0 ela faltava nas fotos do mesmo aparelho |
+| `01-icone-na-tela-de-inicio-iphone.png` | The app is on the iPhone home screen, with the name and icon **of the installation** (decision (d), D5), not those of an organization |
+| `02-configuracoes-sua-conta-app-no-celular.png` | The Settings › Your Account › **App on Phone** entry appears in the updated installation. Before 1.87.0 it was missing from photos of the same device |
 
-## O que estas fotos NÃO mostram
+## What these photos DO NOT show
 
-O critério de pronto da F1 na [ADR-0006](../../docs/adr/0006-app-no-celular-e-a-pwa-do-mesmo-next.md#fases)
-pede mais do que as fotos mostram. Os itens abaixo dependem só da declaração do dono:
+The F1 ready criteria in [ADR-0006](../../docs/adr/0006-app-no-celular-e-a-pwa-do-mesmo-next.md#fases)
+Orders more than the photos show. The items below depend solely on the owner's statement:
 
-- **Android real:** nenhuma foto.
-- **Aviso com o app fechado e a tela bloqueada** mostrando o nome sem o texto (decisão (a)): nenhuma foto.
-- **Tocar no aviso e cair na conversa:** nenhuma foto.
+- **Real Android:** no photos.
+- **Notice with the app closed and the screen locked** showing the name without the text (decision (a)): no photo.
+- **Tap the warning and join the conversation:** no photos.
 
-Se algum deles falhar num aparelho, o defeito é da F1 e não da fase em curso.
+If any of them fail in a device, the defect is in F1 and not in the current phase.

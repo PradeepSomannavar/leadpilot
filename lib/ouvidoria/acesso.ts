@@ -1,17 +1,14 @@
-/** OUVIDORIA — QUEM ENTRA NA OUVIDORIA (#3611, fatia 3). */
+
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK, type ActiveOrg, type AuthUser, type Role } from "@/lib/auth/types";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** O piso de papel da ouvidoria: `admin` e acima. Ver o cabeçalho. */
+
 export const PAPEL_MINIMO_DA_OUVIDORIA: Role = "admin";
 
-/**
- * As recusas. Os nomes são os mesmos que as actions devolvem ao cliente — a UI
- * não inventa outro vocabulário para dizer "não pode" ou "não existe aqui".
- */
+
 export type RecusaDaOuvidoria = "unauthenticated" | "forbidden_tenant" | "forbidden_role" | "not_found";
 
 export type AcessoDaOuvidoria =
@@ -26,7 +23,7 @@ export async function acessoDaOuvidoria(): Promise<AcessoDaOuvidoria> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "unauthenticated" };
 
-  // ⚠️ ANTES de `resolveActiveOrg`, de propósito: a sessão de acompanhamento
+
   // não é a organização, e descobrir qual é a empresa ativa já é informação que …
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
 

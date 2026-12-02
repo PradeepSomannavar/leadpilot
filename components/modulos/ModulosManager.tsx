@@ -9,13 +9,13 @@ import { requestExtensionApi } from "@/components/extensions/api-client";
 import { useT } from "@/hooks/i18n/useT";
 import { randomId } from "@/lib/random-id";
 
-interface ModuloCatalogo {
+interface ModuleCatalog {
   slug: string;
   nome: string;
   descricao: string;
 }
 
-interface ModuloInstalado {
+interface ModuleInstalled {
   modulo: string;
   estado: "ativo" | "suspenso";
   instalado_em: string;
@@ -23,26 +23,22 @@ interface ModuloInstalado {
   motivo_suspensao: string | null;
 }
 
-interface ListagemDeModulos {
-  disponiveis: readonly ModuloCatalogo[];
-  instalados: readonly ModuloInstalado[];
+interface ListingOfModules {
+  disponiveis: readonly ModuleCatalog[];
+  instalados: readonly ModuleInstalled[];
 }
 
-/**
- * Instalar um módulo NA INSTÂNCIA (ADR-0002, D3). Sem catálogo remoto, sem versão para
- * escolher — é o botão mais simples que existe:
- */
-export function ModulosManager({ inicial }: { inicial: ListagemDeModulos }) {
+export function ModulosManager({ inicial: initial }: { inicial: ListingOfModules }) {
   const t = useT();
-  const [estado, setEstado] = useState(inicial);
-  const [instalando, setInstalando] = useState<string | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+  const [state, setState] = useState(initial);
+  const [installing, setInstalling] = useState<string | null>(null);
+  const [errorLocal, setError] = useState<string | null>(null);
 
-  const instalar = useCallback(async (slug: string) => {
-    setInstalando(slug);
-    setErro(null);
+  const install = useCallback(async (slug: string) => {
+    setInstalling(slug);
+    setError(null);
     const idempotencyKey = randomId();
-    const resultado = await requestExtensionApi<{ operationId: string; appliedNow: boolean }>(
+    const result = await requestExtensionApi<{ operationId: string; appliedNow: boolean }>(
       "/api/v1/modulos/instalar",
       {
         method: "POST",
@@ -50,54 +46,54 @@ export function ModulosManager({ inicial }: { inicial: ListagemDeModulos }) {
         body: JSON.stringify({ modulo: slug }),
       },
     );
-    if (!resultado.ok) {
-      setErro(resultado.error.message);
-      setInstalando(null);
+    if (!result.ok) {
+      setError(result.error.message);
+      setInstalling(null);
       return;
     }
-    const recarregado = await requestExtensionApi<ListagemDeModulos>("/api/v1/modulos");
-    if (recarregado.ok) setEstado(recarregado.data);
-    setInstalando(null);
+    const reloaded = await requestExtensionApi<ListingOfModules>("/api/v1/modulos");
+    if (reloaded.ok) setState(reloaded.data);
+    setInstalling(null);
   }, []);
 
-  const instaladoPorSlug = new Map(estado.instalados.map((m) => [m.modulo, m]));
+  const installedBySlug = new Map(state.instalados.map((m) => [m.modulo, m]));
 
   return (
     <div className="space-y-4">
-      {erro ? (
+      {errorLocal ? (
         <p role="alert" className="text-sm text-destructive" data-testid="modulos-erro">
-          {erro}
+          {errorLocal}
         </p>
       ) : null}
-      {estado.disponiveis.map((modulo) => {
-        const instalado = instaladoPorSlug.get(modulo.slug);
+      {state.disponiveis.map((module) => {
+        const installed = installedBySlug.get(module.slug);
         return (
-          <Card key={modulo.slug} className="p-5" data-testid={`modulo-${modulo.slug}`}>
+          <Card key={module.slug} className="p-5" data-testid={`modulo-${module.slug}`}>
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-base font-semibold">{t(modulo.nome)}</h3>
-                  {instalado ? (
-                    <Badge variant={instalado.estado === "ativo" ? "success" : "destructive"}>
-                      {instalado.estado === "ativo" ? t("Installed") : t("Suspended")}
+                  <h3 className="text-base font-semibold">{t(module.nome)}</h3>
+                  {installed ? (
+                    <Badge variant={installed.estado === "ativo" ? "success" : "destructive"}>
+                      {installed.estado === "ativo" ? t("Installed") : t("Suspended")}
                     </Badge>
                   ) : null}
                 </div>
-                <p className="mt-1 max-w-xl text-sm text-text-muted">{t(modulo.descricao)}</p>
-                {instalado?.motivo_suspensao ? (
+                <p className="mt-1 max-w-xl text-sm text-text-muted">{t(module.descricao)}</p>
+                {installed?.motivo_suspensao ? (
                   <p className="mt-1 text-xs text-destructive">
-                    {t("Suspended")}: {instalado.motivo_suspensao}
+                    {t("Suspended")}: {installed.motivo_suspensao}
                   </p>
                 ) : null}
               </div>
-              {instalado ? null : (
+              {installed ? null : (
                 <Button
                   size="sm"
-                  onClick={() => void instalar(modulo.slug)}
-                  disabled={instalando === modulo.slug}
-                  data-testid={`instalar-${modulo.slug}`}
+                  onClick={() => void install(module.slug)}
+                  disabled={installing === module.slug}
+                  data-testid={`instalar-${module.slug}`}
                 >
-                  {instalando === modulo.slug ? t("Installing…") : t("Install")}
+                  {installing === module.slug ? t("Installing…") : t("Install")}
                 </Button>
               )}
             </div>

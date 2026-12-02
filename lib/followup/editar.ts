@@ -6,10 +6,10 @@ import { rascunhoDoFluxo } from "./rascunho";
 const DETAIL_COLUMNS =
   "id, name, status, active_version_id, draft_graph, handoff_policy, send_when_assigned, trigger_config, surface, created_at, updated_at";
 
-/**
- * Carrega o pointer + o rascunho que o editor desenha. Compartilhado pelas duas
- * rotas de edição — `/app/ai/followups/[id]` (retomada) e `/app/ai/atendimento/[id]` …
- */
+
+
+
+
 export async function carregarFluxoParaEdicao(
   supabase: SupabaseClient,
   args: { orgId: string; id: string },
@@ -31,8 +31,8 @@ export async function carregarFluxoParaEdicao(
 
   if (!pointer) return null;
 
-  // Mesma regra da rota: rascunho ausente COM versão publicada abre o que está
-  // NO AR. Ver `lib/followup/rascunho.ts`.
+
+
   const draft_graph = await rascunhoDoFluxo(
     supabase,
     pointer as unknown as { draft_graph: unknown; active_version_id: string | null },

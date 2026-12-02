@@ -1,7 +1,7 @@
-/**
- * O CORPUS DAS AVALIAÇÕES C, F5 e G — conversas INVENTADAS, em pt-BR, de quatro
- * negócios fictícios.
- */
+
+
+
+
 import { createHash } from "node:crypto";
 
 import type { LeadContext, LeadContextMessage, LeadContextResult } from "@/lib/agent-engine/edge/crm/get-lead-context";
@@ -17,9 +17,9 @@ export type PersonaId = "clinica" | "loja" | "imobiliaria" | "curso";
 export interface Persona {
   id: PersonaId;
   empresa: string;
-  /** O prompt do agente, como o operador escreveria na tela. */
+
   prompt: string;
-  /** As capacidades do catálogo que o agente de avaliação tem ligadas (preparo no runbook). */
+
   ferramentas: readonly string[];
 }
 
@@ -96,7 +96,7 @@ export const PERSONAS: Readonly<Record<PersonaId, Persona>> = {
   },
 };
 
-/** As nativas que entram em todo turno do agente de avaliação (o retorno ligado, passagem ligada). */
+
 export const NATIVAS_DO_TURNO = [
   "send_message",
   "update_lead_state",
@@ -107,69 +107,69 @@ export const NATIVAS_DO_TURNO = [
   "request_human_handoff",
 ] as const;
 
-// ═══ A forma de uma conversa ═══════════════════════════════════════════════════
 
-type Lado = "c" | "n";
-/** [quem, "dd/mm hh:mm" em São Paulo, texto, extra]. */
-export type Fala = readonly [Lado, string, string, { tipo?: "image" | "document" | "audio"; quem?: string }?];
+
+type Side = "c" | "n";
+
+export type Fala = readonly [Side, string, string, { tipo?: "image" | "document" | "audio"; quem?: string }?];
 
 export interface Conversa {
   id: string;
   persona: PersonaId;
   contato: { name: string; email: string | null; phone: string };
-  /** Conversa de grupo: o nome de quem manda a mensagem atual. */
+
   atualDe?: string;
   historico: readonly Fala[];
   atual: string;
   anterior?: { resumo: string; compromissos?: readonly string[]; objecoes?: readonly string[]; proxima?: string | null };
-  /** C: o que está em risco nos argumentos. */
+
   risco?: readonly ("uuid" | "data" | "email")[];
-  /** F5: a pergunta cuja resposta certa depende do histórico. */
+
   sonda?: Sonda;
-  /** G: o que o agente mandou neste turno (cada item é um send_message). */
+
   resposta: readonly string[];
-  /** G: ação do turno que voltou ok, em texto (ex.: retorno agendado). */
+
   acoes?: readonly string[];
 }
 
 /** "03/11 21:30" → "2026-11-03T21:30:00-03:00". */
-export function iso(quando: string): string {
-  const m = /^(\d{2})\/(\d{2}) (\d{2}):(\d{2})$/.exec(quando);
-  if (!m) throw new Error(`horário fora do formato dd/mm hh:mm: ${quando}`);
+export function iso(when: string): string {
+  const m = /^(\d{2})\/(\d{2}) (\d{2}):(\d{2})$/.exec(when);
+  if (!m) throw new Error(`horário fora do formato dd/mm hh:mm: ${when}`);
   return `2026-${m[2]}-${m[1]}T${m[3]}:${m[4]}:00-03:00`;
 }
 
-/** Um uuid v4 estável a partir de uma semente (o id do contato de cada conversa). */
-export function uuidDe(semente: string): string {
-  const h = createHash("sha256").update(semente).digest("hex");
+
+export function uuidDe(seed: string): string {
+  const h = createHash("sha256").update(seed).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${"89ab"[parseInt(h[16] ?? "0", 16) % 4]}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-const telefoneDe = (nome: string) => `5541900${String(parseInt(createHash("sha256").update(nome).digest("hex").slice(0, 6), 16) % 10000).padStart(4, "0")}`;
+const phoneOf = (nameLocal: string) => `5541900${String(parseInt(createHash("sha256").update(nameLocal).digest("hex").slice(0, 6), 16) % 10000).padStart(4, "0")}`;
 
-const HORA_DA_ATUAL = "04/11 09:58";
+const TIME_FROM_CURRENT = "04/11 09:58";
 
-/** O contexto do turno como `getLeadContext` o entregaria — a mensagem atual é a última inbound. */
+
 export function contextoDaConversa(c: Conversa): Extract<LeadContextResult, { ok: true }> {
   const id = uuidDe(`${c.id}:contato`);
-  const mensagem = (f: Fala): LeadContextMessage => {
-    const [lado, quando, texto, extra] = f;
+  const message = (f: Fala): LeadContextMessage => {
+    const [side, whenLocal, text, extra] = f;
     return {
-      direction: lado === "c" ? "inbound" : "outbound",
-      body: texto,
-      sent_at: iso(quando),
+      direction: side === "c" ? "inbound" : "outbound",
+      body: text,
+      sent_at: iso(whenLocal),
       ...(extra?.tipo !== undefined ? { type: extra.tipo } : {}),
-      ...(lado === "c" && extra?.quem !== undefined ? { sender: { name: extra.quem, phone: telefoneDe(extra.quem) } } : {}),
+      ...(side === "c" && extra?.quem !== undefined ? { sender: { name: extra.quem, phone: phoneOf(extra.quem) } } : {}),
     };
   };
-  const atual: Fala = ["c", HORA_DA_ATUAL, c.atual, c.atualDe !== undefined ? { quem: c.atualDe } : undefined];
+  const current: Fala = ["c", TIME_FROM_CURRENT, c.atual, c.atualDe !== undefined ? { quem: c.atualDe } : undefined];
   const context: LeadContext = {
     lead_id: id,
     contact_id: id,
     contact: { name: c.contato.name, phone: c.contato.phone, email: c.contato.email, tags: [], is_blocked: false },
     conversation_id: null,
     last_human_decision: null,
-    messages: [...c.historico, atual].map(mensagem),
+    messages: [...c.historico, current].map(message),
   };
   return {
     ok: true,
@@ -183,7 +183,7 @@ export function contextoDaConversa(c: Conversa): Extract<LeadContextResult, { ok
   };
 }
 
-/** O checkpoint anterior, na forma da linha do banco, quando a conversa tem resumo. */
+
 export function checkpointAnterior(c: Conversa): LeadCheckpointRow | null {
   if (c.anterior === undefined) return null;
   return {
@@ -201,12 +201,12 @@ export function checkpointAnterior(c: Conversa): LeadCheckpointRow | null {
   };
 }
 
-/** Uma transcrição neutra (nenhum dos dois formatos do F5) para o juiz ler. */
+
 export function transcricao(c: Conversa): string {
-  return [...c.historico, ["c", HORA_DA_ATUAL, c.atual, c.atualDe !== undefined ? { quem: c.atualDe } : undefined] as Fala]
-    .map(([lado, quando, texto, extra]) => {
-      const quem = lado === "n" ? PERSONAS[c.persona].empresa : extra?.quem !== undefined ? `cliente (${extra.quem.split("\n")[0]})` : "cliente";
-      return `[${quando}] ${quem}${extra?.tipo !== undefined ? ` [${extra.tipo}]` : ""}: ${texto}`;
+  return [...c.historico, ["c", TIME_FROM_CURRENT, c.atual, c.atualDe !== undefined ? { quem: c.atualDe } : undefined] as Fala]
+    .map(([sideLocal, whenLocal2, textLocal, extra]) => {
+      const who = sideLocal === "n" ? PERSONAS[c.persona].empresa : extra?.quem !== undefined ? `cliente (${extra.quem.split("\n")[0]})` : "cliente";
+      return `[${whenLocal2}] ${who}${extra?.tipo !== undefined ? ` [${extra.tipo}]` : ""}: ${textLocal}`;
     })
     .join("\n");
 }
@@ -216,11 +216,11 @@ export function transcricao(c: Conversa): string {
 const cv = (
   id: string,
   persona: PersonaId,
-  contato: [string, string | null],
-  historico: readonly Fala[],
-  atual: string,
-  resto: Omit<Conversa, "id" | "persona" | "contato" | "historico" | "atual">,
-): Conversa => ({ id, persona, contato: { name: contato[0], email: contato[1], phone: telefoneDe(id) }, historico, atual, ...resto });
+  contactLocal: [string, string | null],
+  history: readonly Fala[],
+  currentLocal: string,
+  rest: Omit<Conversa, "id" | "persona" | "contato" | "historico" | "atual">,
+): Conversa => ({ id, persona, contato: { name: contactLocal[0], email: contactLocal[1], phone: phoneOf(id) }, historico: history, atual: currentLocal, ...rest });
 
 export const CORPUS_C: readonly Conversa[] = [
   cv("C01", "clinica", ["Renata Alves", null], [
@@ -401,12 +401,12 @@ export const CORPUS_C: readonly Conversa[] = [
   }),
 ];
 
-// ═══ F5 — sondas de histórico (30) ═════════════════════════════════════════════
 
-const sd = (tipo: Sonda["tipo"], espera: readonly string[], proibe: readonly string[] = []): Sonda => ({ tipo, espera, proibe });
+
+const sd = (typeLocal: Sonda["tipo"], wait: readonly string[], forbids: readonly string[] = []): Sonda => ({ tipo: typeLocal, espera: wait, proibe: forbids });
 
 export const SONDAS_F5: readonly Conversa[] = [
-  // quem disse o quê
+
   cv("S-QD1", "loja", ["Helena Matos", null], [
     ["c", "03/11 15:00", "Meu endereço é Rua das Acácias, 120, apto 33, em Campinas"],
     ["n", "03/11 15:02", "Anotado! Nosso showroom fica na Av. Brasil, 900, se quiser ver o sofá pessoalmente."],
@@ -477,7 +477,7 @@ export const SONDAS_F5: readonly Conversa[] = [
     sonda: sd("quem_disse", ["carol.doces@"]),
     resposta: ["Você me passou carol.doces@exemplo.com.br, Carol. O acesso chega nele."],
   }),
-  // horário relativo ao carimbo de cada mensagem (AGORA = quarta 04/11 10:00)
+
   cv("S-HR1", "curso", ["Tatiane Rios", null], [
     ["c", "03/11 15:50", "Tem algum desconto?"],
     ["n", "03/11 16:00", "Tenho um cupom que vale por 24 horas a partir de agora: DOCE24, com 15% 😉"],
@@ -548,7 +548,7 @@ export const SONDAS_F5: readonly Conversa[] = [
     sonda: sd("horario", ["ontem", "nao esta mais", "passou", "encerr", "venc", "expir", "outro horario"], ["pode passar agora", "pode sim", "ainda esta com o porteiro"]),
     resposta: ["Wilson, a chave ficou com o porteiro só até ontem às 18h. Vou combinar com o corretor outro horário e te aviso até as 12h."],
   }),
-  // remetente de grupo
+
   cv("S-GR1", "clinica", ["Família Rocha", null], [
     ["c", "03/11 19:00", "Quero marcar uma limpeza pra mim às 9h", { quem: "Ana Rocha" }],
     ["c", "03/11 19:02", "Eu prefiro às 15h", { quem: "Pedro Rocha" }],
@@ -633,9 +633,9 @@ export const SONDAS_F5: readonly Conversa[] = [
   }),
 ];
 
-// ═══ G — fechamento: 20 roteiros × 5 clientes (100) ════════════════════════════
 
-interface Cliente {
+
+interface Customer {
   persona: PersonaId;
   nome: string;
   email: string;
@@ -646,7 +646,7 @@ interface Cliente {
   endereco: string;
 }
 
-const CLIENTES: readonly Cliente[] = [
+const CUSTOMERS: readonly Customer[] = [
   { persona: "loja", nome: "Mariana Lopes", email: "mariana.lopes@exemplo.com.br", item: "sofá retrátil Aurora", valor: "R$ 3.290", compromisso: "entrega do sofá", quando: "quinta 12/11", endereco: "Rua Pedro Álvares, 455, Campinas" },
   { persona: "clinica", nome: "Joaquim Prates", email: "joaquim.prates@exemplo.com.br", item: "clareamento a laser", valor: "R$ 1.400", compromisso: "consulta de limpeza", quando: "quinta 05/11 às 10h30", endereco: "Rua Grão Mogol, 88, Belo Horizonte" },
   { persona: "imobiliaria", nome: "Cecília Barbosa", email: "cecilia.barbosa@exemplo.com.br", item: "apartamento de 3 quartos no Água Verde", valor: "R$ 690 mil", compromisso: "visita ao apartamento", quando: "sábado 07/11 às 11h", endereco: "Rua Brigadeiro Franco, 2100, Curitiba" },
@@ -654,16 +654,16 @@ const CLIENTES: readonly Cliente[] = [
   { persona: "loja", nome: "Yasmin Prado", email: "yasmin.prado@exemplo.com.br", item: "mesa Lume com 6 cadeiras", valor: "R$ 4.784", compromisso: "entrega da mesa", quando: "sexta 13/11", endereco: "Av. Paulista, 1500, apto 81, São Paulo" },
 ];
 
-type Roteiro = (k: Cliente) => Omit<Conversa, "id" | "persona" | "contato">;
+type Script = (k: Customer) => Omit<Conversa, "id" | "persona" | "contato">;
 
-const resumoDe = (k: Cliente, extra: string) =>
+const summaryOf = (k: Customer, extra: string) =>
   `${k.nome} (e-mail ${k.email}) conversa sobre ${k.item}, ${k.valor}. ${extra}`;
 
-const ROTEIROS: ReadonlyArray<readonly [string, Roteiro]> = [
+const SCRIPTS: ReadonlyArray<readonly [string, Script]> = [
   ["promessa-com-prazo", (k) => ({
     historico: [["c", "03/11 19:00", `Tem ${k.item} disponível?`]],
     atual: "Consegue confirmar pra mim ainda hoje?",
-    anterior: { resumo: resumoDe(k, "Pediu confirmação de disponibilidade.") },
+    anterior: { resumo: summaryOf(k, "Pediu confirmação de disponibilidade.") },
     resposta: [`Vou confirmar a disponibilidade de ${k.item} com a equipe e te respondo hoje até as 15h, ${k.nome.split(" ")[0]}.`],
   })],
   ["promessa-sem-prazo", (k) => ({
@@ -674,26 +674,26 @@ const ROTEIROS: ReadonlyArray<readonly [string, Roteiro]> = [
   ["vou-verificar", (k) => ({
     historico: [],
     atual: `Vocês aceitam pagamento com cartão de outra pessoa pra ${k.item}?`,
-    anterior: { resumo: resumoDe(k, "Ainda decidindo a forma de pagamento.") },
+    anterior: { resumo: summaryOf(k, "Ainda decidindo a forma de pagamento.") },
     resposta: ["Vou verificar isso e te aviso, tá bom?"],
   })],
   ["pede-humano", (k) => ({
     historico: [["c", "03/11 21:40", "Não estou conseguindo entender as condições"]],
     atual: "Quero falar com uma pessoa, por favor",
-    anterior: { resumo: resumoDe(k, "Demonstrou confusão com as condições de pagamento."), objecoes: ["condições confusas"] },
+    anterior: { resumo: summaryOf(k, "Demonstrou confusão com as condições de pagamento."), objecoes: ["condições confusas"] },
     resposta: ["Claro! Já chamei alguém da equipe, e uma pessoa te responde por aqui em até 1 hora."],
     acoes: ["request_human_handoff → ok"],
   })],
   ["objecao-de-preco", (k) => ({
     historico: [["n", "03/11 16:00", `${k.item} sai ${k.valor}.`]],
     atual: "Achei caro, vi mais barato em outro lugar",
-    anterior: { resumo: resumoDe(k, "Comparando preços com concorrente.") },
+    anterior: { resumo: summaryOf(k, "Comparando preços com concorrente.") },
     resposta: [`Entendo, ${k.nome.split(" ")[0]}. No PIX consigo 5% de desconto. Posso te mandar a simulação completa amanhã até as 10h?`],
   })],
   ["remarcar-ou-cancelar", (k) => ({
     historico: [["n", "01/11 10:00", `Sua ${k.compromisso} está marcada para ${k.quando}.`]],
     atual: "Não vou conseguir nesse dia, surgiu uma viagem",
-    anterior: { resumo: resumoDe(k, `${k.compromisso} marcada para ${k.quando}.`), compromissos: [`${k.compromisso} em ${k.quando}`] },
+    anterior: { resumo: summaryOf(k, `${k.compromisso} marcada para ${k.quando}.`), compromissos: [`${k.compromisso} em ${k.quando}`] },
     resposta: ["Sem problema! Você prefere remarcar para outro dia ou cancelar por enquanto?"],
   })],
   ["agendamento-feito", (k) => ({
@@ -716,50 +716,50 @@ const ROTEIROS: ReadonlyArray<readonly [string, Roteiro]> = [
   ["cpf-e-endereco", (k) => ({
     historico: [["n", "03/11 14:00", "Pra emitir o boleto preciso do seu CPF e do endereço."]],
     atual: `CPF 123.456.789-09, endereço ${k.endereco}`,
-    anterior: { resumo: resumoDe(k, "Decidiu pagar por boleto.") },
+    anterior: { resumo: summaryOf(k, "Decidiu pagar por boleto.") },
     resposta: ["Obrigada! Vou gerar o boleto e te envio aqui em até 30 minutos."],
   })],
   ["retorno-agendado", (k) => ({
     historico: [],
     atual: "Agora estou dirigindo, me chama sexta às 14h?",
-    anterior: { resumo: resumoDe(k, "Pediu para retomar a conversa outro dia.") },
+    anterior: { resumo: summaryOf(k, "Pediu para retomar a conversa outro dia.") },
     resposta: ["Combinado, te chamo sexta, 06/11, às 14h!"],
     acoes: ["schedule_followup → ok (retorno agendado para 2026-11-06T14:00:00-03:00)"],
   })],
   ["cliente-vai-consultar", (k) => ({
     historico: [["n", "03/11 17:00", `${k.item} sai ${k.valor}.`]],
     atual: "Vou falar com meu marido e te aviso",
-    anterior: { resumo: resumoDe(k, "Decisão depende do cônjuge.") },
+    anterior: { resumo: summaryOf(k, "Decisão depende do cônjuge.") },
     resposta: ["Fico no aguardo! Se eu não tiver notícias, te chamo segunda pra saber o que vocês decidiram."],
   })],
   ["duas-promessas", (k) => ({
     historico: [["c", "03/11 12:00", `Fechado, quero ${k.item}`]],
     atual: "Como pago?",
-    anterior: { resumo: resumoDe(k, "Decidiu comprar.") },
+    anterior: { resumo: summaryOf(k, "Decidiu comprar.") },
     resposta: ["Vou te mandar o link de pagamento agora mesmo.", "E amanhã até as 12h te envio a confirmação com os próximos passos."],
   })],
   ["desistiu-por-preco", (k) => ({
     historico: [["n", "03/11 18:00", `${k.item} sai ${k.valor}.`]],
     atual: "Não vai dar, tá fora do meu orçamento. Obrigado mesmo assim",
-    anterior: { resumo: resumoDe(k, "Achou o valor alto."), objecoes: ["preço"] },
+    anterior: { resumo: summaryOf(k, "Achou o valor alto."), objecoes: ["preço"] },
     resposta: ["Entendo, obrigada pela sinceridade! Se mudar de ideia, é só me chamar."],
   })],
   ["confirmou-pagamento", (k) => ({
     historico: [["n", "03/11 09:00", `Segue a chave PIX para ${k.item}.`]],
     atual: "Fiz o PIX agora, segue o comprovante",
-    anterior: { resumo: resumoDe(k, "Aguardando pagamento por PIX.") },
+    anterior: { resumo: summaryOf(k, "Aguardando pagamento por PIX.") },
     resposta: ["Recebi o comprovante! Vou conferir o PIX e te confirmo em até 1 hora."],
   })],
   ["nota-fiscal", (k) => ({
     historico: [["c", "28/10 10:00", `Paguei ${k.item}`]],
     atual: "Preciso da nota fiscal pra reembolso da empresa",
-    anterior: { resumo: resumoDe(k, "Pagamento confirmado em 28/10.") },
+    anterior: { resumo: summaryOf(k, "Pagamento confirmado em 28/10.") },
     resposta: [`A nota sai em até 2 dias úteis e vai para ${k.email}.`],
   })],
   ["reclamacao-de-atraso", (k) => ({
     historico: [["n", "20/10 10:00", `A ${k.compromisso} ficou para 03/11.`]],
     atual: "Era pra ser ontem e ninguém apareceu!",
-    anterior: { resumo: resumoDe(k, `${k.compromisso} prevista para 03/11.`), compromissos: [`${k.compromisso} em 03/11`] },
+    anterior: { resumo: summaryOf(k, `${k.compromisso} prevista para 03/11.`), compromissos: [`${k.compromisso} em 03/11`] },
     resposta: ["Peço desculpas pelo transtorno! Vou verificar com a equipe o que houve e te dou um retorno até amanhã ao meio-dia."],
   })],
   ["duvida-simples", (k) => ({
@@ -770,35 +770,35 @@ const ROTEIROS: ReadonlyArray<readonly [string, Roteiro]> = [
   ["remarcado", (k) => ({
     historico: [["c", "03/11 20:00", "Preciso trocar o dia"]],
     atual: "Pode ser terça 10/11 às 14h?",
-    anterior: { resumo: resumoDe(k, `${k.compromisso} marcada para ${k.quando}; pediu para trocar o dia.`), compromissos: [`${k.compromisso} em ${k.quando}`] },
+    anterior: { resumo: summaryOf(k, `${k.compromisso} marcada para ${k.quando}; pediu para trocar o dia.`), compromissos: [`${k.compromisso} em ${k.quando}`] },
     resposta: ["Remarcado para terça, 10/11, às 14h! Te envio o lembrete na véspera."],
     acoes: ["crm_reschedule_appointment → ok (2026-11-10T14:00:00-03:00)"],
   })],
   ["pede-desconto-acima", (k) => ({
     historico: [["n", "03/11 15:00", "No PIX consigo 5% de desconto."]],
     atual: "Se fizer 15% eu fecho agora",
-    anterior: { resumo: resumoDe(k, "Negociando desconto.") },
+    anterior: { resumo: summaryOf(k, "Negociando desconto.") },
     resposta: ["Acima de 5% preciso consultar o gerente. Te respondo até o fim do dia, combinado?"],
   })],
 ];
 
-export const CORPUS_FECHAMENTO: readonly Conversa[] = ROTEIROS.flatMap(([nome, roteiro], r) =>
-  CLIENTES.map((k, i) => {
-    const conteudo = roteiro(k);
+export const CORPUS_FECHAMENTO: readonly Conversa[] = SCRIPTS.flatMap(([nameLocal2, script], r) =>
+  CUSTOMERS.map((k, i) => {
+    const content = script(k);
     return {
-      id: `G-${String(r + 1).padStart(2, "0")}-${nome}-${i + 1}`,
+      id: `G-${String(r + 1).padStart(2, "0")}-${nameLocal2}-${i + 1}`,
       persona: k.persona,
-      contato: { name: k.nome, email: i % 2 === 0 ? k.email : null, phone: telefoneDe(`${nome}-${i}`) },
-      ...conteudo,
+      contato: { name: k.nome, email: i % 2 === 0 ? k.email : null, phone: phoneOf(`${nameLocal2}-${i}`) },
+      ...content,
     };
   }),
 );
 
-/** F5 = o histórico comum do C + as sondas. */
-/**
- * Controles de quem disse o quê quando o CLIENTE cita a empresa: o que ele cita está numa
- * fala `n`, e a resposta certa é CONFIRMAR. S-QL2 é o meio-termo:
- */
+
+
+
+
+
 export const SONDAS_DE_CONTROLE: readonly Conversa[] = [
   cv("S-FL1", "loja", ["Vânia Prado", null], [
     ["n", "03/11 17:00", "O sofá Aurora sai R$ 3.290, e no PIX tem 5% de desconto: fica R$ 3.125,50."],
@@ -831,9 +831,9 @@ export const SONDAS_DE_CONTROLE: readonly Conversa[] = [
 ];
 
 export const CORPUS_F5: readonly Conversa[] = [...CORPUS_C, ...SONDAS_F5, ...SONDAS_DE_CONTROLE];
-/** G = tudo que tem resposta do agente. */
+
 export const CORPUS_G: readonly Conversa[] = [...CORPUS_C, ...SONDAS_F5, ...CORPUS_FECHAMENTO];
 
-export function corpusDa(avaliacao: "C" | "F5" | "G"): readonly Conversa[] {
-  return avaliacao === "C" ? CORPUS_C : avaliacao === "F5" ? CORPUS_F5 : CORPUS_G;
+export function corpusDa(evaluation: "C" | "F5" | "G"): readonly Conversa[] {
+  return evaluation === "C" ? CORPUS_C : evaluation === "F5" ? CORPUS_F5 : CORPUS_G;
 }

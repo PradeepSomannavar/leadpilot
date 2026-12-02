@@ -25,10 +25,10 @@ vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const ANA = "11111111-1111-4111-8111-111111111111";
-const DE_FORA = "66666666-6666-4666-8666-666666666666";
-const TAREFA = "55555555-5555-4555-8555-555555555555";
+const OF_OUT = "66666666-6666-4666-8666-666666666666";
+const TASK = "55555555-5555-4555-8555-555555555555";
 
-function sessao(papel: Role = "agent") {
+function session(role: Role = "agent") {
   const user: AuthUser = {
     id: ANA,
     email: "ana@example.com",
@@ -36,17 +36,17 @@ function sessao(papel: Role = "agent") {
     avatar_url: null,
     is_platform_admin: false,
     idioma: "en" as const,
-    organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
+    organizations: [{ organization_id: ORG, organization_name: "Org", role: role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
-    ROLE_RANK[papel] >= ROLE_RANK[min]
-      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: papel } }
+    ROLE_RANK[role] >= ROLE_RANK[min]
+      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: role } }
       : { ok: false, response: fail("forbidden_role", `Requer role >= ${min}.`, 403, {}) },
   );
 }
 
-const LINHA = {
-  id: TAREFA,
+const ROW = {
+  id: TASK,
   organization_id: ORG,
   title: "Call back",
   description: null,
@@ -61,147 +61,147 @@ const LINHA = {
   updated_at: "2026-10-11T10:00:00.000Z",
 };
 
-interface Resposta {
+interface Answer {
   data?: unknown;
   error?: { message: string } | null;
 }
 
-/** Dublê do PostgREST que anota, por client, as tabelas tocadas e os filtros `eq`. */
-function duble(respostas: Resposta[]) {
-  const tabelas: string[] = [];
-  const filtros: Array<[string, unknown]> = [];
+
+function double(responses: Answer[]) {
+  const tables: string[] = [];
+  const filters: Array<[string, unknown]> = [];
   let i = 0;
-  const from = (tabela: string) => {
-    tabelas.push(tabela);
-    const r = respostas[Math.min(i++, respostas.length - 1)] ?? {};
-    const devolve = () => Promise.resolve({ data: r.data ?? null, error: r.error ?? null });
+  const from = (table: string) => {
+    tables.push(table);
+    const r = responses[Math.min(i++, responses.length - 1)] ?? {};
+    const returns = () => Promise.resolve({ data: r.data ?? null, error: r.error ?? null });
     const elo: Record<string, unknown> = {};
     for (const m of ["select", "insert", "update", "delete", "order", "limit", "in", "is", "neq"]) {
       elo[m] = () => elo;
     }
-    elo.eq = (coluna: string, valor: unknown) => (filtros.push([coluna, valor]), elo);
-    elo.single = devolve;
-    elo.maybeSingle = devolve;
-    elo.then = (res: (v: unknown) => unknown) => devolve().then(res);
+    elo.eq = (column: string, value: unknown) => (filters.push([column, value]), elo);
+    elo.single = returns;
+    elo.maybeSingle = returns;
+    elo.then = (response: (v: unknown) => unknown) => returns().then(response);
     return elo;
   };
-  return { client: { from }, tabelas, filtros };
+  return { client: { from }, tabelas: tables, filtros: filters };
 }
 
-/** A porta vista pela rota: anota SQL e parâmetros, e responde o que o caso pedir. */
-function portaFalsa(resposta: { linha?: unknown; erro?: Error } = {}) {
-  const consultas: Array<{ sql: string; parametros: readonly unknown[] }> = [];
-  const porta: Db = {
-    async query(sql, parametros = []) {
-      consultas.push({ sql, parametros });
+
+function portFalse(answer: { linha?: unknown; erro?: Error } = {}) {
+  const queries: Array<{ sql: string; parametros: readonly unknown[] }> = [];
+  const port: Db = {
+    async query(sql, parameters = []) {
+      queries.push({ sql, parametros: parameters });
       return [];
     },
-    async queryOne(sql, parametros = []) {
-      consultas.push({ sql, parametros });
-      if (resposta.erro) throw resposta.erro;
-      return (resposta.linha ?? null) as never;
+    async queryOne(sql, parameters = []) {
+      queries.push({ sql, parametros: parameters });
+      if (answer.erro) throw answer.erro;
+      return (answer.linha ?? null) as never;
     },
   };
-  return { porta, consultas };
+  return { porta: port, consultas: queries };
 }
 
-/** A equipe (porta SQL) e as tarefas (client da sessão), cada uma com o seu dublê. */
-function montar(equipe: { linha?: unknown; erro?: Error }, tarefas: Resposta[]) {
-  const e = portaFalsa(equipe);
-  const t = duble(tarefas);
+
+function build(team: { linha?: unknown; erro?: Error }, tasks: Answer[]) {
+  const e = portFalse(team);
+  const t = double(tasks);
   vi.mocked(portaDaAplicacao).mockReturnValue(e.porta);
   vi.mocked(createClient).mockResolvedValue(t.client as never);
   return { equipe: e, tarefas: t };
 }
 
-function post(corpo: Record<string, unknown>) {
+function post(body: Record<string, unknown>) {
   return new NextRequest("http://x/api/v1/tasks", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-function patch(corpo: Record<string, unknown>) {
-  return new NextRequest(`http://x/api/v1/tasks/${TAREFA}`, {
+function patch(body: Record<string, unknown>) {
+  return new NextRequest(`http://x/api/v1/tasks/${TASK}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-const ctx = { params: Promise.resolve({ id: TAREFA }) };
+const ctx = { params: Promise.resolve({ id: TASK }) };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  sessao();
+  session();
 });
 
-describe("POST /api/v1/tasks — responsável", () => {
-  it("⭐ responsável fora da equipe é 422, e a tarefa NÃO é gravada", async () => {
-    const m = montar({ linha: null }, [{ data: LINHA }]);
+describe("POST /api/v1/tasks — responsible", () => {
+  it("⭐ person responsible outside the team is 422, and the task is NOT recorded", async () => {
+    const m = build({ linha: null }, [{ data: ROW }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(post({ title: "Call back", assigned_to: DE_FORA }));
+    const response = await POST(post({ title: "Call back", assigned_to: OF_OUT }));
 
-    expect(res.status).toBe(422);
+    expect(response.status).toBe(422);
     expect(m.tarefas.tabelas).toEqual([]);
   });
 
-  it("a equipe consultada é a da SESSÃO, e o membro é aceito", async () => {
-    const m = montar({ linha: { user_id: ANA } }, [{ data: LINHA }]);
+  it("the team consulted is that of SESSION, and the member is accepted", async () => {
+    const m = build({ linha: { user_id: ANA } }, [{ data: ROW }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(post({ title: "Call back", assigned_to: ANA }));
+    const response = await POST(post({ title: "Call back", assigned_to: ANA }));
 
-    expect(res.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(m.equipe.consultas).toHaveLength(1);
-    const { sql, parametros } = m.equipe.consultas[0]!;
+    const { sql, parametros: parameters } = m.equipe.consultas[0]!;
     expect(sql).toContain("from user_organizations");
-    // A organização da SESSÃO vai por parâmetro — é o que impede a rota de
-    // aceitar alguém de fora da equipe.
-    expect(parametros).toEqual([ORG, ANA]);
+
+
+    expect(parameters).toEqual([ORG, ANA]);
   });
 
-  it("erro ao consultar a equipe é 500, nunca aceite", async () => {
-    const m = montar({ erro: new Error("timeout") }, [{ data: LINHA }]);
+  it("error when consulting the team is 500, never accept", async () => {
+    const m = build({ erro: new Error("timeout") }, [{ data: ROW }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(post({ title: "Call back", assigned_to: ANA }));
+    const response = await POST(post({ title: "Call back", assigned_to: ANA }));
 
-    expect(res.status).toBe(500);
+    expect(response.status).toBe(500);
     expect(m.tarefas.tabelas).toEqual([]);
   });
 
-  it("sem responsável, a equipe nem é consultada", async () => {
-    const m = montar({ linha: null }, [{ data: { ...LINHA, assigned_to: null } }]);
+  it("Without a person in charge, the team is not even consulted", async () => {
+    const m = build({ linha: null }, [{ data: { ...ROW, assigned_to: null } }]);
     const { POST } = await import("@/app/api/v1/tasks/route");
 
-    const res = await POST(post({ title: "Call back" }));
+    const response = await POST(post({ title: "Call back" }));
 
-    expect(res.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(m.equipe.consultas).toEqual([]);
   });
 });
 
-describe("PATCH /api/v1/tasks/[id] — responsável", () => {
-  it("⭐ trocar para alguém fora da equipe é 422, e a tarefa NÃO é tocada", async () => {
-    const m = montar({ linha: null }, [{ data: { status: "pending" } }, { data: LINHA }]);
+describe("PATCH /api/v1/tasks/[id] — responsible", () => {
+  it("⭐ switching to someone outside the team is 422, and the task is NOT touched", async () => {
+    const m = build({ linha: null }, [{ data: { status: "pending" } }, { data: ROW }]);
     const { PATCH } = await import("@/app/api/v1/tasks/[id]/route");
 
-    const res = await PATCH(patch({ assigned_to: DE_FORA }), ctx);
+    const response = await PATCH(patch({ assigned_to: OF_OUT }), ctx);
 
-    expect(res.status).toBe(422);
+    expect(response.status).toBe(422);
     expect(m.tarefas.tabelas).toEqual([]);
   });
 
-  it("editar só o título não consulta a equipe", async () => {
-    const m = montar({ linha: null }, [{ data: { status: "pending" } }, { data: LINHA }]);
+  it("editing just the title does not consult the team", async () => {
+    const m = build({ linha: null }, [{ data: { status: "pending" } }, { data: ROW }]);
     const { PATCH } = await import("@/app/api/v1/tasks/[id]/route");
 
-    const res = await PATCH(patch({ title: "Ligar na sexta" }), ctx);
+    const response = await PATCH(patch({ title: "Ligar na sexta" }), ctx);
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(m.equipe.consultas).toEqual([]);
   });
 });

@@ -16,8 +16,8 @@ function sql(script: string): string {
 
 const ORG = "9336a000-0000-4000-8000-00000000000a";
 const SESS = "9336a000-5555-4000-8000-000000000001";
-const ALVO = "9336a000-2222-4000-8000-000000000001";
-const VIZINHO = "9336a000-2222-4000-8000-000000000002";
+const TARGET = "9336a000-2222-4000-8000-000000000001";
+const NEIGHBOR = "9336a000-2222-4000-8000-000000000002";
 
 beforeAll(() => {
   sql(`
@@ -26,61 +26,61 @@ beforeAll(() => {
     insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
       values ('${SESS}', '${ORG}', 'agendada-lgpd', '\\x00'::bytea) on conflict (id) do nothing;
     insert into public.contacts (id, organization_id, name) values
-      ('${ALVO}',    '${ORG}', 'Maria Silva'),
-      ('${VIZINHO}', '${ORG}', 'Joao Pereira')
+      ('${TARGET}',    '${ORG}', 'Maria Silva'),
+      ('${NEIGHBOR}', '${ORG}', 'Joao Pereira')
       on conflict (id) do nothing;
   `);
-  for (const contato of [ALVO, VIZINHO]) {
+  for (const contact of [TARGET, NEIGHBOR]) {
     sql(`
       with conv as (
         insert into public.conversations (organization_id, contact_id, channel_session_id)
-        select '${ORG}', '${contato}', '${SESS}'
-         where not exists (select 1 from public.conversations where contact_id = '${contato}')
+        select '${ORG}', '${contact}', '${SESS}'
+         where not exists (select 1 from public.conversations where contact_id = '${contact}')
         returning id
       ), c as (
-        select id from conv union all select id from public.conversations where contact_id = '${contato}'
+        select id from conv union all select id from public.conversations where contact_id = '${contact}'
       )
       insert into public.mensagens_agendadas
         (organization_id, conversation_id, contact_id, channel_session_id, title, body, scheduled_at, status)
-      select '${ORG}', (select id from c limit 1), '${contato}', '${SESS}', t.title, t.body, t.quando, t.status
+      select '${ORG}', (select id from c limit 1), '${contact}', '${SESS}', t.title, t.body, t.quando, t.status
         from (values
-          ('Lembrete', 'Oi ' || (select name from public.contacts where id = '${contato}') || ', lembrete da consulta', now() + interval '1 day', 'agendada'),
-          ('Saiu', 'Oi ' || (select name from public.contacts where id = '${contato}') || ', obrigado', now() - interval '1 day', 'encaminhada')
+          ('Lembrete', 'Oi ' || (select name from public.contacts where id = '${contact}') || ', lembrete da consulta', now() + interval '1 day', 'agendada'),
+          ('Saiu', 'Oi ' || (select name from public.contacts where id = '${contact}') || ', obrigado', now() - interval '1 day', 'encaminhada')
         ) as t(title, body, quando, status)
-       where not exists (select 1 from public.mensagens_agendadas where contact_id = '${contato}');
+       where not exists (select 1 from public.mensagens_agendadas where contact_id = '${contact}');
     `);
   }
 });
 
-/** `pendente` = a linha do futuro (semeada `agendada`); senão, a que já saiu. */
-function linha(contato: string, pendente: boolean): string {
+
+function row(contact: string, pending: boolean): string {
   return sql(`select coalesce(title, '<null>') || '|' || body || '|' || status
                 from public.mensagens_agendadas
-               where contact_id = '${contato}' and scheduled_at ${pendente ? ">" : "<"} now();`);
+               where contact_id = '${contact}' and scheduled_at ${pending ? ">" : "<"} now();`);
 }
 
-describe("a anonimização de LGPD alcança as mensagens agendadas do contato", () => {
-  it("ANTES: o nome está legível no texto agendado (controle positivo)", () => {
-    // Sem isto, um seed que falhasse em silêncio deixaria o resto verde por ausência de linha.
-    expect(linha(ALVO, true)).toBe("Lembrete|Oi Maria Silva, lembrete da consulta|agendada");
-    expect(linha(ALVO, false)).toBe("Saiu|Oi Maria Silva, obrigado|encaminhada");
+describe("LGPD anonymization reaches contact's scheduled messages", () => {
+  it("BEFORE: name is legible in scheduled text (positive control)", () => {
+
+    expect(row(TARGET, true)).toBe("Lembrete|Oi Maria Silva, lembrete da consulta|agendada");
+    expect(row(TARGET, false)).toBe("Saiu|Oi Maria Silva, obrigado|encaminhada");
   });
 
-  it("anonimizar pela cascata real apaga o texto e cancela o que ainda não saiu", () => {
-    // A FUNÇÃO REAL da cascata, não um `update is_anonymized` à mão: é por onde a
-    // anonimização passa, e o gatilho dispara dentro da transação dela.
-    sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${ALVO}', gen_random_uuid());`);
-    expect(linha(ALVO, true)).toBe("<null>|[redigido]|cancelada");
-    expect(sql(`select motivo from public.mensagens_agendadas where contact_id = '${ALVO}' and status = 'cancelada';`)).toBe(
+  it("anonymize using the real cascade erases the text and cancels what has not yet been published", () => {
+
+
+    sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${TARGET}', gen_random_uuid());`);
+    expect(row(TARGET, true)).toBe("<null>|[redigido]|cancelada");
+    expect(sql(`select motivo from public.mensagens_agendadas where contact_id = '${TARGET}' and status = 'cancelada';`)).toBe(
       "contato_anonimizado",
     );
   });
 
-  it("...e o que já saiu fica com o status que tinha, só sem o texto", () => {
-    expect(linha(ALVO, false)).toBe("<null>|[redigido]|encaminhada");
+  it("...and what has already come out has the status it had, just without the text", () => {
+    expect(row(TARGET, false)).toBe("<null>|[redigido]|encaminhada");
   });
 
-  it("o agendamento de OUTRO contato não é tocado", () => {
-    expect(linha(VIZINHO, true)).toBe("Lembrete|Oi Joao Pereira, lembrete da consulta|agendada");
+  it("the scheduling of ANOTHER contact is not touched", () => {
+    expect(row(NEIGHBOR, true)).toBe("Lembrete|Oi Joao Pereira, lembrete da consulta|agendada");
   });
 });

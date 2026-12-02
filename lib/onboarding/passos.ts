@@ -1,34 +1,31 @@
-/** OS PASSOS DO WIZARD — uma definição só. */
+
 import type { OnboardingState } from "@/lib/schemas/onboarding";
 
 export interface PassoDoOnboarding {
-  /** Segmento da rota em `app/onboarding/<segmento>`. */
+
   segmento: string;
-  /** O nome da PEÇA que a pessoa está montando, não o nome do sistema. */
+
   rotulo: string;
-  /**
-   * O passo existe nesta instalação? Integração desligada não vira passo
-   * fantasma.
-   */
+
   existe: (ctx: ContextoDoPasso) => boolean;
-  /** Já foi resolvido? (inclusive quando a pessoa escolheu pular) */
+
   cumprido: (state: OnboardingState) => boolean;
-  /** Foi resolvido de verdade, ou a pessoa pulou? Alimenta o resumo final. */
+
   pulado: (state: OnboardingState) => boolean;
 }
 
 export interface ContextoDoPasso {
-  /** A integração de loja está ligada nesta instalação? */
+
   lojaLigada: boolean;
 }
 
-/** Um passo marcado no estado — com ou sem `skipped`. */
-function marcado(valor: unknown): boolean {
-  return Boolean(valor);
+
+function booked(value: unknown): boolean {
+  return Boolean(value);
 }
 
-function foiPulado(valor: { skipped?: boolean } | undefined): boolean {
-  return Boolean(valor?.skipped);
+function wasSkipped(value: { skipped?: boolean } | undefined): boolean {
+  return Boolean(value?.skipped);
 }
 
 export const PASSOS: readonly PassoDoOnboarding[] = [
@@ -36,67 +33,64 @@ export const PASSOS: readonly PassoDoOnboarding[] = [
     segmento: "welcome",
     rotulo: "Your business",
     existe: () => true,
-    cumprido: (s) => marcado(s.welcome),
+    cumprido: (s) => booked(s.welcome),
     pulado: () => false,
   },
   {
     segmento: "connect-whatsapp",
     // O telefone é a primeira peça concreta do funcionário, e é o passo que
-    // pede o celular na mão — o instalador já avisa para deixá-lo aberto.
+
     rotulo: "Its phone number",
     existe: () => true,
-    cumprido: (s) => marcado(s.whatsapp),
-    pulado: (s) => foiPulado(s.whatsapp),
+    cumprido: (s) => booked(s.whatsapp),
+    pulado: (s) => wasSkipped(s.whatsapp),
   },
   {
     segmento: "connect-nuvemshop",
     rotulo: "Your store",
     existe: (ctx) => ctx.lojaLigada,
-    cumprido: (s) => marcado(s.nuvemshop),
-    pulado: (s) => foiPulado(s.nuvemshop),
+    cumprido: (s) => booked(s.nuvemshop),
+    pulado: (s) => wasSkipped(s.nuvemshop),
   },
   {
     segmento: "setup-ai",
     rotulo: "Train",
     existe: () => true,
-    cumprido: (s) => marcado(s.ai),
-    pulado: (s) => foiPulado(s.ai),
+    cumprido: (s) => booked(s.ai),
+    pulado: (s) => wasSkipped(s.ai),
   },
   {
     segmento: "funil",
-    // O quadro vem DEPOIS de treinar de propósito: a sugestão sai da chave que a
-    // pessoa acabou de confirmar funcionando, e é o mesmo cérebro que vai …
+
+
     rotulo: "Where it organizes",
     existe: () => true,
-    cumprido: (s) => marcado(s.funil),
-    pulado: (s) => foiPulado(s.funil),
+    cumprido: (s) => booked(s.funil),
+    pulado: (s) => wasSkipped(s.funil),
   },
   {
     segmento: "testar",
     // O wizard terminava entregando a pessoa num inbox vazio.
     rotulo: "Watch it work",
     existe: () => true,
-    cumprido: (s) => marcado(s.teste),
-    pulado: (s) => foiPulado(s.teste),
+    cumprido: (s) => booked(s.teste),
+    pulado: (s) => wasSkipped(s.teste),
   },
   {
     segmento: "invite-team",
     rotulo: "Who works with it",
     existe: () => true,
-    cumprido: (s) => marcado(s.team),
-    pulado: (s) => foiPulado(s.team),
+    cumprido: (s) => booked(s.team),
+    pulado: (s) => wasSkipped(s.team),
   },
 ] as const;
 
-/** Os passos que existem NESTA instalação, na ordem. */
+
 export function passosVisiveis(ctx: ContextoDoPasso): PassoDoOnboarding[] {
   return PASSOS.filter((p) => p.existe(ctx));
 }
 
-/**
- * O primeiro passo ainda não resolvido — ou `null` quando não falta nenhum.
- * É a única definição de ordem do wizard.
- */
+
 export function proximoPasso(
   state: OnboardingState,
   ctx: ContextoDoPasso,
@@ -111,10 +105,7 @@ export interface ItemDoResumo {
   pulado: boolean;
 }
 
-/**
- * O resumo final. Só lista o que a pessoa realmente encontrou pela frente —
- * um passo que não existe nesta instalação não vira linha, muito menos linha …
- */
+
 export function resumoDoOnboarding(
   state: OnboardingState,
   ctx: ContextoDoPasso,

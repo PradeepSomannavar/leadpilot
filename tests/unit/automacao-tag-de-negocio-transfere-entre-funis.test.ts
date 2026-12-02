@@ -26,30 +26,30 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 
 import "@/lib/automation/actions/create-or-move-lead";
 
-const MOTIVO_DA_TRANSFERENCIA = "moved_to_another_pipeline";
+const REASON_OF_TRANSFER = "moved_to_another_pipeline";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
-const CONTATO = "c0c0c0c0-0000-0000-0000-000000000001";
-/** O funil de ENTRADA — onde o card nasce e onde a condição da regra o acha. */
-const FUNIL_A = "f0f0f0f0-0000-0000-0000-00000000000a";
-/** O funil de DESTINO — o que a regra `lead.tag_added` aponta. */
-const FUNIL_B = "f0f0f0f0-0000-0000-0000-00000000000b";
-const ETAPA_DO_FUNIL_A = "e0e0e0e0-0000-0000-0000-00000000000a";
-const ETAPA_INICIAL_DO_B = "e0e0e0e0-0000-0000-0000-0000000000b1";
-const ETAPA_ESCOLHIDA = "e0e0e0e0-0000-0000-0000-0000000000b2";
-const ETAPA_DE_PERDA_DO_A = "e0e0e0e0-0000-0000-0000-000000000ff";
+const CONTACT = "c0c0c0c0-0000-0000-0000-000000000001";
 
-const TITULO_DA_ORIGEM = "Aporte mensal em ações";
+const PIPELINE = "f0f0f0f0-0000-0000-0000-00000000000a";
 
-/** A linha COMPLETA de `crm_leads` — é o que `buildContext` põe em `context.lead`. */
-const NEGOCIO_NO_FUNIL_A = {
+const PIPELINE_B = "f0f0f0f0-0000-0000-0000-00000000000b";
+const STAGE_OF_PIPELINE = "e0e0e0e0-0000-0000-0000-00000000000a";
+const STAGE_INITIAL_OF_B = "e0e0e0e0-0000-0000-0000-0000000000b1";
+const STAGE_CHOSEN = "e0e0e0e0-0000-0000-0000-0000000000b2";
+const STAGE_OF_LOSS_OF = "e0e0e0e0-0000-0000-0000-000000000ff";
+
+const TITULO_OF_ORIGIN = "Aporte mensal em ações";
+
+
+const DEAL_IN_PIPELINE = {
   id: "1ea1-0000-0000-0000-000000000001",
-  pipeline_id: FUNIL_A,
-  stage_id: ETAPA_DO_FUNIL_A,
+  pipeline_id: PIPELINE,
+  stage_id: STAGE_OF_PIPELINE,
   status: "open",
-  title: TITULO_DA_ORIGEM,
+  title: TITULO_OF_ORIGIN,
   description: "Cliente pediu simulação",
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   value_cents: 150000,
   currency: "BRL",
   owner_user_id: null,
@@ -61,18 +61,18 @@ const NEGOCIO_NO_FUNIL_A = {
   source_metadata: {},
 };
 
-const ETAPAS_DO_FUNIL_B = [
+const STAGES_OF_PIPELINE_B = [
   {
-    id: ETAPA_INICIAL_DO_B,
-    pipeline_id: FUNIL_B,
+    id: STAGE_INITIAL_OF_B,
+    pipeline_id: PIPELINE_B,
     position: 1,
     is_won: false,
     is_lost: false,
     is_archived: false,
   },
   {
-    id: ETAPA_ESCOLHIDA,
-    pipeline_id: FUNIL_B,
+    id: STAGE_CHOSEN,
+    pipeline_id: PIPELINE_B,
     position: 2,
     is_won: false,
     is_lost: false,
@@ -80,57 +80,57 @@ const ETAPAS_DO_FUNIL_B = [
   },
 ];
 
-/** O suficiente do client admin para as leituras que a ação faz. */
-function adminFalso(cenarios: {
+
+function adminFalse(scenarios: {
   negocioNoFunilDaRegra?: unknown;
   negocioEmOutroFunil?: unknown;
   etapasDoDestino?: unknown;
   etapaDePerda?: unknown;
 }) {
   return {
-    from(tabela: string) {
-      const filtros: Record<string, unknown> = {};
+    from(table: string) {
+      const filters: Record<string, unknown> = {};
       const api: Record<string, unknown> = {};
-      const mesmo = () => api;
-      api.select = mesmo;
-      api.order = mesmo;
-      api.limit = mesmo;
-      api.eq = (coluna: string, valor: unknown) => {
-        filtros[coluna] = valor;
+      const same = () => api;
+      api.select = same;
+      api.order = same;
+      api.limit = same;
+      api.eq = (column: string, value: unknown) => {
+        filters[column] = value;
         return api;
       };
-      api.neq = (coluna: string, valor: unknown) => {
-        filtros[`neq:${coluna}`] = valor;
+      api.neq = (column: string, value: unknown) => {
+        filters[`neq:${column}`] = value;
         return api;
       };
-      const resposta = () => {
-        if (tabela === "crm_leads") {
-          if (filtros["neq:pipeline_id"]) return cenarios.negocioEmOutroFunil ?? null;
-          return cenarios.negocioNoFunilDaRegra ?? null;
+      const answer = () => {
+        if (table === "crm_leads") {
+          if (filters["neq:pipeline_id"]) return scenarios.negocioEmOutroFunil ?? null;
+          return scenarios.negocioNoFunilDaRegra ?? null;
         }
-        if (tabela === "crm_stages") {
-          if (filtros.is_lost === true) return cenarios.etapaDePerda ?? null;
-          return cenarios.etapasDoDestino ?? null;
+        if (table === "crm_stages") {
+          if (filters.is_lost === true) return scenarios.etapaDePerda ?? null;
+          return scenarios.etapasDoDestino ?? null;
         }
         return null;
       };
-      const terminal = async () => ({ data: resposta(), error: null });
+      const terminal = async () => ({ data: answer(), error: null });
       api.maybeSingle = terminal;
       api.single = terminal;
-      api.then = (resolver: (valor: unknown) => unknown) => terminal().then(resolver);
+      api.then = (resolves: (value: unknown) => unknown) => terminal().then(resolves);
       return api;
     },
   };
 }
 
-/** O evento que o motor entrega — `lead.tag_added` é de negócio (`crm_lead`). */
-function evento(tipo: string): EventRow {
+
+function event(type: string): EventRow {
   return {
     id: "7e7e7e7e-0000-0000-0000-000000000001",
     organization_id: ORG,
-    event_type: tipo,
+    event_type: type,
     entity_kind: "crm_lead",
-    entity_id: NEGOCIO_NO_FUNIL_A.id,
+    entity_id: DEAL_IN_PIPELINE.id,
     payload: { tag: "intencao-b" },
     metadata: {},
     consumed_by: [],
@@ -138,129 +138,129 @@ function evento(tipo: string): EventRow {
   } as EventRow;
 }
 
-function contexto(
-  cenarios: Parameters<typeof adminFalso>[0] = {},
-  opcoes: { tipoDoEvento?: string; comNegocio?: boolean } = {},
+function contextLocal(
+  scenarios: Parameters<typeof adminFalse>[0] = {},
+  options: { tipoDoEvento?: string; comNegocio?: boolean } = {},
 ): ActionCtx {
   const context: Record<string, unknown> = {
-    contact: { id: CONTATO, name: "Helena Barros", phone_number: "+551****0001" },
+    contact: { id: CONTACT, name: "Helena Barros", phone_number: "+551****0001" },
   };
-  if (opcoes.comNegocio !== false) context.lead = NEGOCIO_NO_FUNIL_A;
+  if (options.comNegocio !== false) context.lead = DEAL_IN_PIPELINE;
   return {
-    admin: adminFalso(cenarios),
+    admin: adminFalse(scenarios),
     organizationId: ORG,
     ruleId: "r0r0r0r0-0000-0000-0000-000000000001",
     ruleName: "Recepção → Funil B",
-    event: evento(opcoes.tipoDoEvento ?? "lead.tag_added"),
+    event: event(options.tipoDoEvento ?? "lead.tag_added"),
     context,
     requestId: "rule:r0r0r0r0-0000-0000-0000-000000000001",
   } as unknown as ActionCtx;
 }
 
-const CONFIG = { pipeline_id: FUNIL_B, stage_id: ETAPA_ESCOLHIDA };
+const CONFIG = { pipeline_id: PIPELINE_B, stage_id: STAGE_CHOSEN };
 
-const CENARIOS_DA_TRANSFERENCIA = {
-  etapasDoDestino: ETAPAS_DO_FUNIL_B,
-  etapaDePerda: { id: ETAPA_DE_PERDA_DO_A },
+const SCENARIOS_OF_TRANSFER = {
+  etapasDoDestino: STAGES_OF_PIPELINE_B,
+  etapaDePerda: { id: STAGE_OF_LOSS_OF },
 };
 
-/** O TERCEIRO argumento de uma chamada (admin, ctx, payload) — sem `[0][2]` solto. */
-function argumentoDaChamada(
+
+function argumentOfCall(
   spy: { mock: { calls: unknown[][] } },
-  indice = 0,
+  index = 0,
 ): Record<string, unknown> {
-  const chamada = spy.mock.calls[indice];
-  expect(chamada).toBeDefined();
-  return (chamada as unknown[])[2] as Record<string, unknown>;
+  const call = spy.mock.calls[index];
+  expect(call).toBeDefined();
+  return (call as unknown[])[2] as Record<string, unknown>;
 }
 
-function limpaOsSpies(): void {
+function cleansSpies(): void {
   spies.createLeadHandler.mockReset();
   spies.moveLeadHandler.mockReset();
   spies.encerraDemanda.mockReset();
 }
 
-describe("create_or_move_lead — o gatilho lead.tag_added transfere o negócio de funil", () => {
-  it("O DEFEITO (#2155): negócio no funil A + gatilho lead.tag_added transfere para o funil B", async () => {
-    limpaOsSpies();
+describe("create_or_move_lead — the lead.tag_added trigger moves the funnel deal", () => {
+  it("THE DEFECT (#2155): deal in funnel A + trigger lead.tag_added transfers to funnel B", async () => {
+    cleansSpies();
     spies.createLeadHandler.mockResolvedValue({
       id: "clone-tag-0001",
-      pipeline_id: FUNIL_B,
-      stage_id: ETAPA_ESCOLHIDA,
-      contact_id: CONTATO,
+      pipeline_id: PIPELINE_B,
+      stage_id: STAGE_CHOSEN,
+      contact_id: CONTACT,
     });
-    spies.encerraDemanda.mockResolvedValue({ lead: { id: NEGOCIO_NO_FUNIL_A.id } });
+    spies.encerraDemanda.mockResolvedValue({ lead: { id: DEAL_IN_PIPELINE.id } });
 
-    const ctx = contexto(CENARIOS_DA_TRANSFERENCIA);
-    const acao = getAction("create_or_move_lead");
-    const resultado = await acao!.execute(ctx, CONFIG);
+    const ctx = contextLocal(SCENARIOS_OF_TRANSFER);
+    const action = getAction("create_or_move_lead");
+    const result = await action!.execute(ctx, CONFIG);
 
-    expect(resultado.status).toBe("success");
+    expect(result.status).toBe("success");
 
-    // O negócio do funil B nasce com o conteúdo do de A — não é um card em branco.
+
     expect(spies.createLeadHandler).toHaveBeenCalledTimes(1);
-    const payload = argumentoDaChamada(spies.createLeadHandler);
-    expect(payload.pipeline_id).toBe(FUNIL_B);
-    expect(payload.stage_id).toBe(ETAPA_ESCOLHIDA);
-    expect(payload.title).toBe(TITULO_DA_ORIGEM);
-    expect(payload.contact_id).toBe(CONTATO);
+    const payload = argumentOfCall(spies.createLeadHandler);
+    expect(payload.pipeline_id).toBe(PIPELINE_B);
+    expect(payload.stage_id).toBe(STAGE_CHOSEN);
+    expect(payload.title).toBe(TITULO_OF_ORIGIN);
+    expect(payload.contact_id).toBe(CONTACT);
     expect(payload.value_cents).toBe(150000);
     expect(payload.custom_fields).toEqual({ canal: "rotativo" });
     expect(payload.source_metadata).toMatchObject({
-      clonado_de: { lead_id: NEGOCIO_NO_FUNIL_A.id, pipeline_id: FUNIL_A },
+      clonado_de: { lead_id: DEAL_IN_PIPELINE.id, pipeline_id: PIPELINE },
     });
 
-    // O do funil A encerra como PERDIDA, com o motivo da transferência.
+
     expect(spies.encerraDemanda).toHaveBeenCalledTimes(1);
-    const encerramento = argumentoDaChamada(spies.encerraDemanda);
-    expect(encerramento.leadId).toBe(NEGOCIO_NO_FUNIL_A.id);
-    expect(encerramento.desfecho).toBe("lost");
-    expect(encerramento.motivo).toBe(MOTIVO_DA_TRANSFERENCIA);
-    expect(encerramento.razaoNaTimeline).toBe("Moved to another pipeline by the automation");
-    expect(encerramento.payloadNaTimeline).toMatchObject({ to_pipeline_id: FUNIL_B });
+    const closing = argumentOfCall(spies.encerraDemanda);
+    expect(closing.leadId).toBe(DEAL_IN_PIPELINE.id);
+    expect(closing.desfecho).toBe("lost");
+    expect(closing.motivo).toBe(REASON_OF_TRANSFER);
+    expect(closing.razaoNaTimeline).toBe("Moved to another pipeline by the automation");
+    expect(closing.payloadNaTimeline).toMatchObject({ to_pipeline_id: PIPELINE_B });
 
-    // E o CLONE é o negócio que as próximas ações da regra enxergam.
-    const publicado = (ctx.context.lead ?? {}) as Record<string, unknown>;
-    expect(publicado.id).toBe("clone-tag-0001");
-    expect(publicado.pipeline_id).toBe(FUNIL_B);
 
-    // Nada de "mover de etapa": mover entre funis é recusado, transferir é o caminho.
+    const published = (ctx.context.lead ?? {}) as Record<string, unknown>;
+    expect(published.id).toBe("clone-tag-0001");
+    expect(published.pipeline_id).toBe(PIPELINE_B);
+
+
     expect(spies.moveLeadHandler).not.toHaveBeenCalled();
-    expect(resultado.error).toBeUndefined();
-    expect(resultado.detail).toMatchObject({ origem: NEGOCIO_NO_FUNIL_A.id });
+    expect(result.error).toBeUndefined();
+    expect(result.detail).toMatchObject({ origem: DEAL_IN_PIPELINE.id });
   });
 
-  it("CONTROLE: negócio já no funil da regra continua sendo movido de etapa — igual a hoje", async () => {
-    limpaOsSpies();
-    spies.moveLeadHandler.mockResolvedValue({ id: NEGOCIO_NO_FUNIL_A.id, pipeline_id: FUNIL_B });
+  it("CONTROL: business already in the rule funnel continues to be moved to another stage — same as today", async () => {
+    cleansSpies();
+    spies.moveLeadHandler.mockResolvedValue({ id: DEAL_IN_PIPELINE.id, pipeline_id: PIPELINE_B });
 
-    const ctx = contexto({
-      ...CENARIOS_DA_TRANSFERENCIA,
-      negocioNoFunilDaRegra: { id: NEGOCIO_NO_FUNIL_A.id },
+    const ctx = contextLocal({
+      ...SCENARIOS_OF_TRANSFER,
+      negocioNoFunilDaRegra: { id: DEAL_IN_PIPELINE.id },
     });
-    // O MESMO lead, só que já morando no funil B.
-    ctx.context.lead = { ...NEGOCIO_NO_FUNIL_A, pipeline_id: FUNIL_B };
-    const acao = getAction("create_or_move_lead");
-    const resultado = await acao!.execute(ctx, CONFIG);
 
-    expect(resultado.status).toBe("success");
+    ctx.context.lead = { ...DEAL_IN_PIPELINE, pipeline_id: PIPELINE_B };
+    const action = getAction("create_or_move_lead");
+    const result = await action!.execute(ctx, CONFIG);
+
+    expect(result.status).toBe("success");
     expect(spies.moveLeadHandler).toHaveBeenCalledTimes(1);
     expect(spies.createLeadHandler).not.toHaveBeenCalled();
     expect(spies.encerraDemanda).not.toHaveBeenCalled();
   });
 
-  it("CONTROLE: sem negócio no evento, o comportamento de hoje não muda — cria", async () => {
-    limpaOsSpies();
-    spies.createLeadHandler.mockResolvedValue({ id: "novo-tag-0001", contact_id: CONTATO });
+  it("CONTROL: without business at the event, today’s behavior does not change — creates", async () => {
+    cleansSpies();
+    spies.createLeadHandler.mockResolvedValue({ id: "novo-tag-0001", contact_id: CONTACT });
 
-    const ctx = contexto({ ...CENARIOS_DA_TRANSFERENCIA, etapaDePerda: null }, { comNegocio: false });
-    const acao = getAction("create_or_move_lead");
-    const resultado = await acao!.execute(ctx, CONFIG);
+    const ctx = contextLocal({ ...SCENARIOS_OF_TRANSFER, etapaDePerda: null }, { comNegocio: false });
+    const action = getAction("create_or_move_lead");
+    const result = await action!.execute(ctx, CONFIG);
 
-    expect(resultado.status).toBe("success");
+    expect(result.status).toBe("success");
     expect(spies.createLeadHandler).toHaveBeenCalledTimes(1);
-    const payload = argumentoDaChamada(spies.createLeadHandler);
-    expect(payload.pipeline_id).toBe(FUNIL_B);
+    const payload = argumentOfCall(spies.createLeadHandler);
+    expect(payload.pipeline_id).toBe(PIPELINE_B);
     expect(payload.source).toBe("automation");
     expect(payload.title).toBe("Helena Barros");
     expect(payload.source_metadata).toBeUndefined();
@@ -268,58 +268,58 @@ describe("create_or_move_lead — o gatilho lead.tag_added transfere o negócio 
     expect(spies.encerraDemanda).not.toHaveBeenCalled();
   });
 
-  it("CONTROLE: outro gatilho com o negócio em outro funil segue recusando (escopo da #2155)", async () => {
-    limpaOsSpies();
+  it("CONTROL: another trigger with the business in another funnel continues to refuse (scope of #2155)", async () => {
+    cleansSpies();
     spies.createLeadHandler.mockResolvedValue({ id: "clone-fora-de-escopo" });
 
-    const ctx = contexto(CENARIOS_DA_TRANSFERENCIA, { tipoDoEvento: "lead.stage_changed" });
-    const acao = getAction("create_or_move_lead");
-    const resultado = await acao!.execute(ctx, CONFIG);
+    const ctx = contextLocal(SCENARIOS_OF_TRANSFER, { tipoDoEvento: "lead.stage_changed" });
+    const action = getAction("create_or_move_lead");
+    const result = await action!.execute(ctx, CONFIG);
 
-    expect(resultado.status).toBe("failed");
-    expect(resultado.error).toBe("cross_pipeline_move_not_allowed");
+    expect(result.status).toBe("failed");
+    expect(result.error).toBe("cross_pipeline_move_not_allowed");
     expect(spies.createLeadHandler).not.toHaveBeenCalled();
     expect(spies.moveLeadHandler).not.toHaveBeenCalled();
     expect(spies.encerraDemanda).not.toHaveBeenCalled();
   });
 
-  it("UMA transferência por evento: a 2ª regra no MESMO contexto não leva o clone de volta (A→B→A)", async () => {
-    limpaOsSpies();
+  it("ONE transfer per event: the 2nd rule in the SAME context does not take the clone back (A→B→A)", async () => {
+    cleansSpies();
     spies.createLeadHandler.mockResolvedValue({
       id: "clone-tag-0001",
-      pipeline_id: FUNIL_B,
-      stage_id: ETAPA_ESCOLHIDA,
-      contact_id: CONTATO,
+      pipeline_id: PIPELINE_B,
+      stage_id: STAGE_CHOSEN,
+      contact_id: CONTACT,
     });
-    spies.encerraDemanda.mockResolvedValue({ lead: { id: NEGOCIO_NO_FUNIL_A.id } });
+    spies.encerraDemanda.mockResolvedValue({ lead: { id: DEAL_IN_PIPELINE.id } });
 
-    const etapaAbertaDoA = {
-      id: ETAPA_DO_FUNIL_A,
-      pipeline_id: FUNIL_A,
+    const stageOpenOf = {
+      id: STAGE_OF_PIPELINE,
+      pipeline_id: PIPELINE,
       position: 1,
       is_won: false,
       is_lost: false,
       is_archived: false,
     };
-    const ctx = contexto({
-      ...CENARIOS_DA_TRANSFERENCIA,
-      etapasDoDestino: [...ETAPAS_DO_FUNIL_B, etapaAbertaDoA],
+    const ctx = contextLocal({
+      ...SCENARIOS_OF_TRANSFER,
+      etapasDoDestino: [...STAGES_OF_PIPELINE_B, stageOpenOf],
     });
-    const acao = getAction("create_or_move_lead");
+    const action = getAction("create_or_move_lead");
 
-    const primeira = await acao!.execute(ctx, CONFIG);
-    const segunda = await acao!.execute(ctx, { pipeline_id: FUNIL_A, stage_id: ETAPA_DO_FUNIL_A });
+    const first = await action!.execute(ctx, CONFIG);
+    const second = await action!.execute(ctx, { pipeline_id: PIPELINE, stage_id: STAGE_OF_PIPELINE });
 
-    expect(primeira.status).toBe("success");
-    expect(segunda.status).toBe("failed");
-    expect(segunda.error).toBe("lead_already_transferred_in_event");
+    expect(first.status).toBe("success");
+    expect(second.status).toBe("failed");
+    expect(second.error).toBe("lead_already_transferred_in_event");
     expect(spies.createLeadHandler).toHaveBeenCalledTimes(1);
     expect(spies.encerraDemanda).toHaveBeenCalledTimes(1);
-    // Vale a primeira regra: o negócio das próximas ações segue sendo o clone no funil B.
-    expect((ctx.context.lead as Record<string, unknown>).pipeline_id).toBe(FUNIL_B);
+
+    expect((ctx.context.lead as Record<string, unknown>).pipeline_id).toBe(PIPELINE_B);
   });
 
-  it("o motivo da transferência segue sendo o canônico, não perda comercial", () => {
-    expect(MOTIVO_PADRAO_DA_TROCA).toBe(MOTIVO_DA_TRANSFERENCIA);
+  it("the reason for the transfer remains the canonical one, not commercial loss", () => {
+    expect(MOTIVO_PADRAO_DA_TROCA).toBe(REASON_OF_TRANSFER);
   });
 });

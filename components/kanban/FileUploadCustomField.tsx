@@ -27,10 +27,6 @@ interface Props {
   label: string;
   required?: boolean;
   leadId?: string;
-  /**
-   * Só AVISA a lista atual (o diálogo de campos obrigatórios a usa para liberar
-   * o botão). Nunca é para gravar em `custom_fields`:
-   */
   onChange?: (files: LeadAttachment[]) => void;
   disabled?: boolean;
 }
@@ -58,34 +54,33 @@ export function FileUploadCustomField({
   const [previewAttachment, setPreviewAttachment] = useState<LeadAttachment | null>(null);
 
   const [files, setFiles] = useState<LeadAttachment[]>([]);
-  const avisar = useRef(onChange);
+  const notify = useRef(onChange);
   useEffect(() => {
-    avisar.current = onChange;
+    notify.current = onChange;
   });
   useEffect(() => {
-    avisar.current?.(files);
+    notify.current?.(files);
   }, [files]);
 
-  // A lista vem SEMPRE da tabela: o componente não recebe valor de fora.
   useEffect(() => {
     if (!leadId) return;
 
-    let cancelado = false;
-    async function carregarAnexos() {
+    let canceled = false;
+    async function loadAttachments() {
       try {
         const res = await fetch(
           `/api/v1/leads/${leadId}/attachments?field_key=${encodeURIComponent(fieldKey)}`,
         );
         if (!res.ok) throw new Error(String(res.status));
         const json = await res.json();
-        if (!cancelado) setFiles((json.data?.files ?? []) as LeadAttachment[]);
+        if (!canceled) setFiles((json.data?.files ?? []) as LeadAttachment[]);
       } catch {
-        if (!cancelado) toast.error(t("We couldn't load the attachments."));
+        if (!canceled) toast.error(t("We couldn't load the attachments."));
       }
     }
-    void carregarAnexos();
+    void loadAttachments();
     return () => {
-      cancelado = true;
+      canceled = true;
     };
   }, [leadId, fieldKey, t]);
 
@@ -213,7 +208,6 @@ export function FileUploadCustomField({
         </span>
       </div>
 
-      {/* Lista de Arquivos Anexados */}
       {files.length > 0 && (
         <div className="space-y-1.5 pt-1">
           {files.map((file) => {
@@ -243,7 +237,6 @@ export function FileUploadCustomField({
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
-                  {/* Botão de Visualização / Preview em Modal (Prioridade 2) */}
                   {(isPdf || isImage) && fileUrl && (
                     <button
                       type="button"
@@ -255,7 +248,6 @@ export function FileUploadCustomField({
                     </button>
                   )}
 
-                  {/* Link Externo / Download Direto */}
                   {fileUrl && (
                     <a
                       href={fileUrl}
@@ -285,7 +277,6 @@ export function FileUploadCustomField({
         </div>
       )}
 
-      {/* Área de Drop & Botão de Upload */}
       {!disabled && (
         <div className="pt-1">
           <input
@@ -331,10 +322,9 @@ export function FileUploadCustomField({
         </div>
       )}
 
-      {/* Modal de Pré-Visualização de Documentos (PDF / Imagem) */}
       <Dialog
         open={!!previewAttachment}
-        onOpenChange={(aberto) => !aberto && setPreviewAttachment(null)}
+        onOpenChange={(openLocal) => !openLocal && setPreviewAttachment(null)}
       >
         <DialogContent className="max-w-4xl w-[95vw] max-h-[92vh] flex flex-col p-4 rounded-md">
           <DialogHeader className="flex flex-row items-center justify-between pb-2 border-b border-border/80">

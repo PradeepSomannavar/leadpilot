@@ -1,11 +1,8 @@
-/** Tradução do resultado de `sendTemplate` para o que o MODELO lê. */
 import type { SendTemplateResult } from "./send-template";
 
 export interface ToolOutcome {
   ok: boolean;
-  /** Texto que volta ao modelo. Curto, e sempre com a conduta. */
   message: string;
-  /** Vale o modelo chamar a ferramenta de novo neste turno? */
   retriable: boolean;
 }
 
@@ -13,8 +10,6 @@ export function explainSendResult(r: SendTemplateResult): ToolOutcome {
   if (r.sent) {
     return {
       ok: true,
-      // "Não escreva mais nada" é explícito: sem isso o modelo tende a emendar um
-      // texto livre depois do template — que a janela fechada recusaria.
       message:
         "template sent to the contact. Don't write anything else this turn: outside the 24-hour window only a template is accepted, and the message already went out.",
       retriable: false,
@@ -53,8 +48,6 @@ export function explainSendResult(r: SendTemplateResult): ToolOutcome {
     case "api_error":
       return {
         ok: false,
-        // O código e o detalhe da Meta entram porque são o que um humano lendo o log
-        // precisa para agir — mas a CONDUTA do modelo é a mesma: parar.
         message:
           `the channel refused the sending (${r.code ?? "no code"}): ${r.message}. End the turn without trying again.`,
         retriable: false,

@@ -9,7 +9,7 @@ const patch = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ apiClient: { patch } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-const CONTATO = "c-1";
+const CONTACT = "c-1";
 let qc: QueryClient;
 let invalidadas: unknown[][];
 
@@ -19,32 +19,32 @@ function wrapper({ children }: { children: ReactNode }) {
 
 beforeEach(() => {
   patch.mockReset();
-  patch.mockResolvedValue({ data: { id: CONTATO, tags: ["vip"] } });
+  patch.mockResolvedValue({ data: { id: CONTACT, tags: ["vip"] } });
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   invalidadas = [];
-  vi.spyOn(qc, "invalidateQueries").mockImplementation((filtro) => {
-    invalidadas.push((filtro as { queryKey: unknown[] }).queryKey);
+  vi.spyOn(qc, "invalidateQueries").mockImplementation((filter) => {
+    invalidadas.push((filter as { queryKey: unknown[] }).queryKey);
     return Promise.resolve();
   });
 });
 
 describe("useUpdateContact", () => {
-  it("manda reler o vocabulário de tags depois de gravar", async () => {
-    const { result } = renderHook(() => useUpdateContact(CONTATO), { wrapper });
+  it("have the tag vocabulary reread after recording", async () => {
+    const { result } = renderHook(() => useUpdateContact(CONTACT), { wrapper });
 
     await act(() => result.current.mutateAsync({ tags: ["vip"] }));
 
-    // Sem o orgId: a chave real é ["contact-tag-vocabulary", orgId] e o react-query
-    // casa por prefixo — invalidar com o prefixo alcança toda organização em cache.
+
+
     expect(invalidadas).toContainEqual(["contact-tag-vocabulary"]);
   });
 
-  it("segue invalidando o contato, a lista e as conversas", async () => {
-    const { result } = renderHook(() => useUpdateContact(CONTATO), { wrapper });
+  it("continues to invalidate the contact, list and conversations", async () => {
+    const { result } = renderHook(() => useUpdateContact(CONTACT), { wrapper });
 
     await act(() => result.current.mutateAsync({ tags: ["vip"] }));
 
-    expect(invalidadas).toContainEqual(["contact", CONTATO]);
+    expect(invalidadas).toContainEqual(["contact", CONTACT]);
     expect(invalidadas).toContainEqual(["contacts"]);
     expect(invalidadas).toContainEqual(["conversations"]);
   });

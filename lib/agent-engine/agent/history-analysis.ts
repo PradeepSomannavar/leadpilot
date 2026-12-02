@@ -26,27 +26,21 @@ export const historyAnalysisPayloadSchema = z.object({
   conversation_id: z.string().uuid(),
 }).passthrough();
 
-/**
- * Pergunta à régua única do banco (`fn_historico_analise_motivo_para_pular`,
- * migration 9350) se este contato pode ser lido:
- */
-async function motivoParaPular(
+
+async function reasonForSkip(
   db: Queryable,
   organizationId: string,
   contactId: string,
-  importacaoId: string,
+  importId: string,
 ): Promise<MotivoParaPularAnalise | null> {
   const { rows } = await db.query<{ motivo: MotivoParaPularAnalise | null }>(
     `select public.fn_historico_analise_motivo_para_pular($1, $2, $3) as motivo`,
-    [organizationId, contactId, importacaoId],
+    [organizationId, contactId, importId],
   );
   return rows[0]?.motivo ?? null;
 }
 
-/**
- * Analisa o acervo sem qualquer capacidade de saída. Este módulo não importa
- * ChannelAdapter, before-send nem ferramenta MCP: a ausência é a barreira.
- */
+
 export function createHistoryAnalysisHandler(deps: InboundTurnDeps) {
   return async function handleHistoryAnalysis(
     job: JobRow,
@@ -64,22 +58,22 @@ export function createHistoryAnalysisHandler(deps: InboundTurnDeps) {
       importacao_id: payload.importacao_id,
     });
 
-    // Retry depois do COMMIT: o checkpoint é o recibo de que checkpoint,
-    // qualificação e score foram gravados na mesma transação.
-    const { rows: recibos } = await pool.query<{ id: string }>(
+
+
+    const { rows: receipts } = await pool.query<{ id: string }>(
       `select id from lead_checkpoints
         where organization_id = $1 and contact_id = $2 and job_id = $3
         limit 1`,
       [job.organization_id, job.contact_id, job.id],
     );
-    if (recibos.length > 0) return;
+    if (receipts.length > 0) return;
 
-    // Antes de LER a conversa e de gastar a chamada de IA. O estado pode ter
-    // mudado desde o enfileiramento (o contato pediu para sair, o agente ao vivo …
+
+
     const contactId = job.contact_id;
-    const motivoAntes = await motivoParaPular(pool, job.organization_id, contactId, payload.importacao_id);
-    if (motivoAntes !== null) {
-      log.info("histórico não analisado — contato fora da análise", { motivo: motivoAntes });
+    const reasonBefore = await reasonForSkip(pool, job.organization_id, contactId, payload.importacao_id);
+    if (reasonBefore !== null) {
+      log.info("histórico não analisado — contato fora da análise", { motivo: reasonBefore });
       return;
     }
 
@@ -95,13 +89,13 @@ export function createHistoryAnalysisHandler(deps: InboundTurnDeps) {
         limit $4`,
       [job.organization_id, job.contact_id, payload.importacao_id, MAX_MENSAGENS_DA_ANALISE],
     );
-    const fita = montarTranscricaoDoHistorico([...rows].reverse());
-    if (fita.texto === "") {
+    const tape = montarTranscricaoDoHistorico([...rows].reverse());
+    if (tape.texto === "") {
       log.info("histórico sem texto analisável — job concluído sem alterar o CRM");
       return;
     }
 
-    const chamada = await runModelCall(
+    const call = await runModelCall(
       pool,
       deps.llmCfg,
       {
@@ -110,22 +104,22 @@ export function createHistoryAnalysisHandler(deps: InboundTurnDeps) {
         jobId: job.id,
         purpose: "checkpoint",
         system: SYSTEM_DA_ANALISE_DO_HISTORICO,
-        messages: [{ role: "user", content: pedidoDaAnaliseDoHistorico(fita.texto, fita.truncada) }],
+        messages: [{ role: "user", content: pedidoDaAnaliseDoHistorico(tape.texto, tape.truncada) }],
         maxOutputTokens: 3_000,
       },
       { registry: deps.registry, log },
     );
-    const resultado = parseResultadoDaAnaliseDoHistorico(chamada.result.text, fita.ids);
+    const resultLocal = parseResultadoDaAnaliseDoHistorico(call.result.text, tape.ids);
 
     const client = await pool.connect();
     try {
       await client.query("begin");
-      // De novo, dentro da transação que grava: a chamada de IA leva segundos, e
-      // o agente ao vivo pode ter escrito qualificação mais nova nesse meio-tempo.
-      const motivoNaEscrita = await motivoParaPular(client, job.organization_id, contactId, payload.importacao_id);
-      if (motivoNaEscrita !== null) {
+
+
+      const reasonInWrite = await reasonForSkip(client, job.organization_id, contactId, payload.importacao_id);
+      if (reasonInWrite !== null) {
         await client.query("rollback");
-        log.info("análise descartada — o contato mudou durante a chamada de IA", { motivo: motivoNaEscrita });
+        log.info("análise descartada — o contato mudou durante a chamada de IA", { motivo: reasonInWrite });
         return;
       }
       await insertCheckpoint(client, {
@@ -133,21 +127,21 @@ export function createHistoryAnalysisHandler(deps: InboundTurnDeps) {
         leadId: job.contact_id,
         jobId: job.id,
         content: {
-          commitments: resultado.commitments,
-          objections: resultado.objections,
-          next_action: resultado.next_action,
-          rolling_summary: resultado.rolling_summary,
+          commitments: resultLocal.commitments,
+          objections: resultLocal.objections,
+          next_action: resultLocal.next_action,
+          rolling_summary: resultLocal.rolling_summary,
         },
       });
 
-      const qualification = qualificationPreenchida(resultado.qualification);
-      if (Object.keys(qualification).length > 0 || resultado.next_action !== null) {
-        const atualizacao = await applyLeadStateUpdate(
+      const qualification = qualificationPreenchida(resultLocal.qualification);
+      if (Object.keys(qualification).length > 0 || resultLocal.next_action !== null) {
+        const update = await applyLeadStateUpdate(
           client,
           { tenantId: job.organization_id, leadId: job.contact_id, jobId: job.id },
-          { qualification, next_action: resultado.next_action },
+          { qualification, next_action: resultLocal.next_action },
         );
-        if (!atualizacao.ok) throw new Error(`analise_historico_lead_state:${atualizacao.error.code}`);
+        if (!update.ok) throw new Error(`analise_historico_lead_state:${update.error.code}`);
       }
 
       const { rows: leads } = await client.query<LeadCandidate>(
@@ -156,13 +150,13 @@ export function createHistoryAnalysisHandler(deps: InboundTurnDeps) {
           where organization_id = $1 and contact_id = $2`,
         [job.organization_id, job.contact_id],
       );
-      const alvo = resolveActiveLeadForContact(leads);
-      if (alvo.routed) await recalculaScoreDoLead(client, job.organization_id, alvo.leadId);
+      const target = resolveActiveLeadForContact(leads);
+      if (target.routed) await recalculaScoreDoLead(client, job.organization_id, target.leadId);
       await client.query("commit");
       log.info("histórico analisado sem saída ao cliente", {
         mensagens: rows.length,
-        truncada: fita.truncada,
-        score_recalculado: alvo.routed,
+        truncada: tape.truncada,
+        score_recalculado: target.routed,
       });
     } catch (err) {
       await client.query("rollback");

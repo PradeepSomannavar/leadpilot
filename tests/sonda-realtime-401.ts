@@ -7,10 +7,10 @@ async function main(): Promise<void> {
   const page = await ctx.newPage();
   await login(page, "manager");
 
-  let primeira = true;
+  let first = true;
   await page.route("**/api/v1/auth/realtime-token", async (route) => {
-    if (primeira) {
-      primeira = false;
+    if (first) {
+      first = false;
       console.info("   → interceptado: devolvendo 401 (sessão 'ainda estabelecendo')");
       await route.fulfill({ status: 401, body: "{}" });
       return;
@@ -22,7 +22,7 @@ async function main(): Promise<void> {
     waitUntil: "networkidle",
   });
   await page.waitForTimeout(4000);
-  // O SEGUNDO canal, no mesmo carregamento: abre o dossiê de um card.
+
   const card = page.locator("[data-rfd-draggable-id]").first();
   await card.locator("button").first().click();
   await page.waitForTimeout(4000);

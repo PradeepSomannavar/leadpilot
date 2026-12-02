@@ -1,58 +1,58 @@
 ---
-title: Spec Técnica 02 — Customer 360 + Identity Resolution
+title: Technical Spec 02 — Customer 360 + Identity Resolution
 parent: 02-prd-customer-360.md
 depends_on: 01-spec-platform-base.md
 version: 0.1
-status: em revisão
+status: under review
 date: 2026-04-28
 owner: Rafael Melgaço
 referencia_arquitetural: docs/research/reference-synthesis.md
-escopo: Schema SQL completo, RLS, triggers, identity resolution, merge, custom fields, vocabulary, search & filters, eventos canônicos.
+escopo: Complete SQL schema, RLS, triggers, identity resolution, merge, custom fields, vocabulary, search & filters, canonical events.
 ---
 
-# Spec Técnica 02 — Customer 360 + Identity Resolution
+# Technical Spec 02 — Customer 360 + Identity Resolution
 
-> Esta Spec **detalha** o Sub-PRD 02 ao nível de DDL, função PL/pgSQL, código TypeScript e fluxos transacionais. Toda decisão deferida no PRD é resolvida aqui. Schema apresentado é **a fonte canônica** que migrations deverão materializar — divergências futuras requerem ADR explícito. Estrutura herda integralmente o template de RLS, audit e event_log da Spec 01 (Plataforma Base) e referencia regras de negócio do `docs/business-rules/00-business-rules-catalog.md` (P-01 a P-08, L-04, L-07, L-08).
+> This Spec **details** Sub-PRD 02 at the DDL level, PL/pgSQL function, TypeScript code and transactional flows. Every decision made in the PRD is resolved here. Schema presented is **the canonical source** that migrations should materialize — future divergences require explicit ADR. Structure fully inherits the RLS, audit and event_log template from Spec 01 (Base Platform) and references business rules from `docs/business-rules/00-business-rules-catalog.md` (P-01 to P-08, L-04, L-07, L-08).
 
 ---
 
-## 1. Visão Geral
+## 1. Overview
 
-### 1.1 Posicionamento da Spec
+### 1.1 Spec Positioning
 
-A Spec 02 materializa o **núcleo gravitacional** do DeskcommCRM: as 5 tabelas core CRM herdadas do bundle (`crm_pipelines`, `crm_stages`, `crm_leads`, `crm_lead_activities`, `crm_lead_links`) + a tabela `contacts` (fonte canônica de identidade) + tabela auxiliar `merge_queue`. Toda capacidade subsequente do produto (atendimento WhatsApp, IA conversacional, integração Nuvemshop, MCP server) **opera sobre** estas estruturas, nunca em paralelo a elas. Mudanças de schema aqui têm efeito-cascade pra toda a arquitetura.
+Spec 02 materializes the **gravitational core** of DeskcommCRM: the 5 core CRM tables inherited from the bundle (`crm_pipelines`, `crm_stages`, `crm_leads`, `crm_lead_activities`, `crm_lead_links`) + the table `contacts` (canonical source of identity) + auxiliary table `merge_queue`. All subsequent product capabilities (service WhatsApp, conversational AI, integration Nuvemshop, MCP server) **operate on top of** these structures, never in parallel with them. Schema changes here have a cascading effect on the entire architecture.
 
-### 1.2 Decisões consolidadas nesta Spec
+### 1.2 Decisions consolidated in this Spec
 
-| Decisão deferida no PRD | Resolução nesta Spec |
+| Decision granted in the PRD | Resolution in this Spec |
 |---|---|
-| Particionamento de `crm_lead_activities` | Particionamento declarativo por RANGE em `(performed_at)` com partições mensais; estratégia de detach + archive aos 24 meses (§11). |
-| Coluna gerada vs índice JSONB pra custom fields | GIN `jsonb_path_ops` em `custom_fields` por default; promoção a coluna gerada (`generated always as ... stored`) **somente** quando filtro for `top-3` no tenant em volume de queries (decisão data-driven, runbook em §6.5). |
-| "Qual contact vence no merge automático" | Algoritmo `primary wins` documentado em §5.2: maior completude > mais antigo > maior atividade. Override manual sempre disponível. |
-| Política de tags | Free-form por default; `canonical_tags` whitelist como soft policy por pipeline; case-sensitive no MVP. |
-| Lista canônica de `lost_reason` | Definida em §8.3, com extensibilidade via `pipeline.settings.lost_reasons[]` adicional. |
-| Algoritmo exato de identity resolution | Pseudocódigo + TypeScript em §4. |
+| Partitioning `crm_lead_activities` | Declarative partitioning by RANGE in `(performed_at)` with monthly partitions; detach + archive strategy at 24 months (§11). |
+| Generated column vs JSONB index for custom fields | GIN `jsonb_path_ops` in `custom_fields` by default; promotion of the generated column (`generated always as ... stored`) **only** when filter is `top-3` in the tenant in volume of queries (data-driven decision, runbook in §6.5). |
+| "Which contact wins in the automatic merge" | Algorithm `primary wins` documented in §5.2: greatest completeness > oldest > greatest activity. Manual override always available. |
+| Tag Policy | Free-form by default; `canonical_tags` whitelist as soft policy per pipeline; case-sensitive in MVP. |
+| Canonical list of `lost_reason` | Defined in §8.3, with extensibility via additional `pipeline.settings.lost_reasons[]`. |
+| Exact identity resolution algorithm | Pseudocode + TypeScript in §4. |
 
-### 1.3 Limites da Spec
+### 1.3 Spec Limits
 
-**Dentro:** schema + triggers + RLS + algoritmos de identity resolution e merge + API search/filters + lista de eventos emitidos.
+**Inside:** schema + triggers + RLS + identity resolution and merge algorithms + API search/filters + list of emitted events.
 
-**Fora:** UI Kanban (Spec 04), webhook handler que popula activities de WAHA (Spec 03), webhook Nuvemshop (Spec 06), pipeline RAG que consome timeline (Spec 05).
+**Out:** Kanban UI (Spec 04), webhook handler that populates activities from WAHA (Spec 03), webhook Nuvemshop (Spec 06), RAG pipeline that consumes timeline (Spec 05).
 
-### 1.4 Convenções
+### 1.4 Conventions
 
-- DDL escrita pra Postgres 15+ (Supabase). Testada conceitualmente; migration final precisa rodar contra branch ephemeral antes de merge.
-- Toda função PL/pgSQL com `language plpgsql security invoker set search_path = public, pg_temp` — exceto helpers explicitamente `security definer` (documentados).
-- Comentários SQL `comment on column ... is '...'` em **todo** campo de domínio (não só constraints) — viram documentação automática via `pg_dump --schema-only`.
-- TypeScript: Zod 3.x, Node 20+, ESM. Imports relativos com `.ts` ou `.js` conforme tsconfig do monorepo (decisão na Spec 01).
+- DDL written for Postgres 15+ (Supabase). Conceptually tested; final migration needs to run against ephemeral branch before merging.
+- Every PL/pgSQL function with `language plpgsql security invoker set search_path = public, pg_temp` — except explicitly `security definer` helpers (documented).
+- SQL comments `comment on column ... is '...'` on **every** domain field (not just constraints) — become automatic documentation via `pg_dump --schema-only`.
+- TypeScript: Zod 3.x, Node 20+, ESM. Relative imports with `.ts` or `.js` according to the monorepo's tsconfig (decision in Spec 01).
 
 ---
 
-## 2. Schema SQL Completo
+## 2. Complete SQL Schema
 
-### 2.1 Tabela `contacts`
+### 2.1 Table `contacts`
 
-Fonte canônica de identidade de pessoa física no escopo de um tenant. CPF criptografado at-rest via `pgcrypto` (regra L-07).
+Canonical source of natural person identity within the scope of a tenant. CPF encrypted at-rest via `pgcrypto` (L-07 rule).
 
 ```sql
 -- Pré-requisitos (já habilitados pela Spec 01):
@@ -191,7 +191,7 @@ comment on function public.decrypt_cpf(uuid) is
   'Decripta CPF com check de tenancy + audit obrigatório. Setar app.decrypt_purpose antes do call.';
 ```
 
-### 2.2 Tabela `crm_pipelines`
+### 2.2 Table `crm_pipelines`
 
 ```sql
 create table public.crm_pipelines (
@@ -252,7 +252,7 @@ comment on column public.crm_pipelines.settings is
   'Schema declarativo: settings.fields[] = custom fields; settings.canonical_tags[] = whitelist opcional; settings.lost_reasons[] = override; settings.identity_resolution = config matching.';
 ```
 
-### 2.3 Tabela `crm_stages`
+### 2.3 Table `crm_stages`
 
 ```sql
 create table public.crm_stages (
@@ -302,9 +302,9 @@ create trigger trg_crm_stages_updated_at
   for each row execute function public.fn_set_updated_at();
 ```
 
-### 2.4 Tabela `crm_leads`
+### 2.4 Table `crm_leads`
 
-Card principal do funil. `position_in_stage` é `numeric` (fractional indexing — regra P-05). `contact_id` opcional pra permitir leads "anônimos" temporários (raro).
+Main pipeline card. `position_in_stage` is `numeric` (fractional indexing — rule P-05). `contact_id` optional to allow temporary "anonymous" leads (rare).
 
 ```sql
 create table public.crm_leads (
@@ -407,7 +407,7 @@ comment on column public.crm_leads.custom_fields is
   'Valores governados por crm_pipelines.settings.fields[]. Validação via Zod gerado dinamicamente (§6).';
 ```
 
-**Função `midpoint`** (utilitário pra fractional indexing — exposta também ao TS):
+**Function `midpoint`** (utility for fractional indexing — also exposed to TS):
 
 ```sql
 create or replace function public.midpoint(p_prev numeric, p_next numeric)
@@ -423,9 +423,9 @@ comment on function public.midpoint(numeric, numeric) is
   'Calcula posição entre dois cards. Usado por API /leads/:id/move.';
 ```
 
-### 2.5 Tabela `crm_lead_activities` (polimórfica)
+### 2.5 Table `crm_lead_activities` (polymorphic)
 
-Timeline event-sourced. **Particionada por mês** em `(performed_at)` (§11). Append-only (regra de UI: 405 em UPDATE/DELETE; reforçado por revogação de privilégio).
+Event-sourced timeline. **Partitioned by month** in `(performed_at)` (§11). Append-only (UI rule: 405 on UPDATE/DELETE; enforced by privilege revocation).
 
 ```sql
 create table public.crm_lead_activities (
@@ -487,9 +487,9 @@ create trigger trg_validate_activity_lead_org
 revoke update, delete on public.crm_lead_activities from authenticated, anon;
 ```
 
-### 2.6 Tabela `crm_lead_links` (polimórfica)
+### 2.6 Table `crm_lead_links` (polymorphic)
 
-Vínculos entre lead e qualquer recurso externo (`orders`, `conversations`, `messages`, `appointments`, etc.).
+Links between lead and any external resource (`orders`, `conversations`, `messages`, `appointments`, etc.).
 
 ```sql
 create table public.crm_lead_links (
@@ -520,9 +520,9 @@ create index idx_crm_lead_links_lead
   on public.crm_lead_links (lead_id);
 ```
 
-### 2.7 Tabela `merge_queue`
+### 2.7 Table `merge_queue`
 
-Fila de candidatos ambíguos quando identity resolution encontra >1 contact.
+Queue of ambiguous candidates when identity resolution finds >1 contact.
 
 ```sql
 create table public.merge_queue (
@@ -550,11 +550,11 @@ create index idx_merge_queue_org_status
   on public.merge_queue (organization_id, status, created_at);
 ```
 
-### 2.8 Indexes — visão consolidada
+### 2.8 Indexes — consolidated view
 
-| Tabela | Index | Tipo | Cobre |
+| Table | Index | Type | Copper |
 |---|---|---|---|
-| `contacts` | `uniq_contacts_org_email` | btree partial | unique email/org (não anonimizado) |
+| `contacts` | `uniq_contacts_org_email` | btree partial | unique email/org (not anonymized) |
 | `contacts` | `uniq_contacts_org_phone` | btree partial | unique phone/org |
 | `contacts` | `uniq_contacts_org_cpf` | btree partial | unique cpf_hash/org |
 | `contacts` | `idx_contacts_consent_gin` | GIN jsonb_path_ops | filter por consent.X.granted_at |
@@ -571,7 +571,7 @@ create index idx_merge_queue_org_status
 
 ### 2.9 RLS Policies
 
-Aplicada em **todas** as 7 tabelas. Template idêntico ao da Spec 01 §3 (Plataforma Base). Helper `fn_user_org_ids()` + bypass via `fn_is_platform_admin()`.
+Applied to **all** 7 tables. Template identical to Spec 01 §3 (Base Platform). Helper `fn_user_org_ids()` + bypass via `fn_is_platform_admin()`.
 
 ```sql
 -- Template (repetido por tabela)
@@ -614,13 +614,13 @@ create policy "tenant_isolation_merge_queue_write_manager" on public.merge_queue
           or public.fn_is_platform_admin());
 ```
 
-`fn_user_role_in(uuid)` retorna inteiro 1-4 (vide Spec 01 §3.3). Manager = 3.
+`fn_user_role_in(uuid)` returns an integer 1-4 (see Spec 01 §3.3). Manager = 3.
 
 ---
 
 ## 3. Triggers Postgres
 
-> Anti-pattern letal (regra herdada §9 do bundle): **trigger NUNCA faz HTTP**. Toda integração externa passa por `event_log` consumido por workers.
+> Anti-pattern lethal (inherited rule §9 from the bundle): **trigger NEVER does HTTP**. All external integration goes through `event_log` consumed by workers.
 
 ### 3.1 `fn_crm_lead_close_on_stage`
 
@@ -666,7 +666,7 @@ create trigger trg_crm_lead_close_on_stage
 
 ### 3.2 `fn_update_last_activity_at`
 
-Denormalização de `last_activity_at` em `crm_leads` e `contacts` (DIRC = **I**ntegrar).
+Denormalization of `last_activity_at` into `crm_leads` and `contacts` (DIRC = **I**integrate).
 
 ```sql
 create or replace function public.fn_update_last_activity_at()
@@ -692,7 +692,7 @@ create trigger trg_update_last_activity_at
 
 ### 3.3 `fn_emit_event_on_lead_change`
 
-Emite linha em `event_log` (tabela governada pela Spec 01) — **NÃO faz HTTP**. Workers consomem.
+Outputs line in `event_log` (table governed by Spec 01) — **DOES NOT do HTTP**. Workers consume.
 
 ```sql
 create or replace function public.fn_emit_event_on_lead_change()
@@ -743,11 +743,11 @@ create trigger trg_emit_event_on_lead_change
   for each row execute function public.fn_emit_event_on_lead_change();
 ```
 
-`fn_log_event(uuid, text, jsonb)` é helper definido pela Spec 01 que faz `insert into event_log (organization_id, event, payload, created_at)`.
+`fn_log_event(uuid, text, jsonb)` is a helper defined by Spec 01 that does `insert into event_log (organization_id, event, payload, created_at)`.
 
 ### 3.4 `fn_seed_default_pipeline_for_org`
 
-Seedador chamado em insert de `organizations` (regra T-06).
+Seedator called `organizations` in insert (T-06 rule).
 
 ```sql
 create or replace function public.fn_seed_default_pipeline_for_org()
@@ -786,11 +786,11 @@ create trigger trg_seed_default_pipeline_for_org
   for each row execute function public.fn_seed_default_pipeline_for_org();
 ```
 
-> **Nota:** stage `is_won='Pago'` reflete vocabulário e-commerce. `Cancelado` é `is_lost`. Stages intermediárias não têm flag.
+> **Note:** stage `is_won='Pago'` reflects e-commerce vocabulary. `Cancelado` is `is_lost`. Intermediate stages have no flag.
 
 ### 3.5 `fn_validate_lost_reason_required`
 
-Reforça a regra P-03 (já há check constraint, mas o trigger devolve mensagem amigável e pode validar contra whitelist canônica + `pipeline.settings.lost_reasons`).
+Reinforces rule P-03 (there is already a check constraint, but the trigger returns a friendly message and can validate against canonical whitelist + `pipeline.settings.lost_reasons`).
 
 ```sql
 create or replace function public.fn_validate_lost_reason_required()
@@ -826,7 +826,7 @@ create trigger trg_validate_lost_reason_required
 
 ## 4. Identity Resolution Algorithm
 
-### 4.1 Pseudocódigo
+### 4.1 Pseudocode
 
 ```
 fn resolveContact(input: { organization_id, email?, phone?, cpf?, name? }) :
@@ -874,12 +874,12 @@ fn resolveContact(input: { organization_id, email?, phone?, cpf?, name? }) :
   return { contact: candidates[0], action: 'merge_pending', queue_id }
 ```
 
-**Observações:**
-- "Confidence" é metadado emitido em `crm_lead_activities.metadata.confidence` quando o resolve dispara criação de lead — útil pra revisão posterior.
-- CPF tem **prioridade absoluta** quando presente e válido. Telefone E.164 é o segundo eixo (alta confiança porque WhatsApp é canal primário). Email tem confiança média (compartilhamento entre familiares é comum no e-commerce BR).
-- Mismatches **silenciosos** (ex: phone match mas email diverge no payload) **não** invalidam o match — apenas registram em metadata pra inspeção. A premissa: o contact existente é a fonte de verdade até evidência contrária explícita.
+**Observations:**
+- "Confidence" is metadata issued in `crm_lead_activities.metadata.confidence` when the resolve triggers lead creation — useful for later review.
+- CPF has **absolute priority** when present and valid. E.164 phone is the second axis (high confidence because WhatsApp is primary channel). Email has medium trust (sharing between family members is common in BR e-commerce).
+- **Silent** mismatches (e.g. phone match but email differs in the payload) **do not** invalidate the match — they just record it in metadata for inspection. The premise: existing contact is the source of truth until explicit contrary evidence.
 
-### 4.2 Configuração por tenant
+### 4.2 Configuration per tenant
 
 ```json
 // crm_pipelines.settings.identity_resolution OU
@@ -892,14 +892,14 @@ fn resolveContact(input: { organization_id, email?, phone?, cpf?, name? }) :
 }
 ```
 
-### 4.3 Empate (>1 candidato)
+### 4.3 Draw (>1 candidate)
 
-Sempre vai pra `merge_queue`. **Nunca** merge automático no MVP (regra C1 do PRD: preferir criar e enfileirar a errar). Manager+ resolve manualmente via UI:
-- (a) escolher um existente como primary,
-- (b) criar novo separado (descartar match),
+It always goes to `merge_queue`. **Never** automatic merge in MVP (PRD rule C1: prefer to create and queue rather than make mistakes). Manager+ resolves manually via UI:
+- (a) choose an existing one as primary,
+- (b) create a separate new record (discard the match),
 - (c) merge formal (§5).
 
-### 4.4 Função TypeScript `resolveContact`
+### 4.4 Function TypeScript `resolveContact`
 
 ```ts
 // src/server/services/identity/resolveContact.ts
@@ -1028,15 +1028,15 @@ async function findCandidates(
 }
 ```
 
-`normalizeE164`, `hashCpf`, `encryptCpf`, `isValidCpf`, `isValidEmail`, `pickBestCandidate`, `loadIdentityResolutionConfig` ficam em `src/server/services/identity/normalize.ts` — implementações pequenas e bem testadas (TDD obrigatório, vide §12).
+`normalizeE164`, `hashCpf`, `encryptCpf`, `isValidCpf`, `isValidEmail`, `pickBestCandidate`, `loadIdentityResolutionConfig` are in `src/server/services/identity/normalize.ts` — small, well-tested implementations (mandatory TDD, see §12).
 
 ---
 
-## 5. Merge de Contacts
+## 5. Contact Merge
 
-### 5.1 Operação atômica
+### 5.1 Atomic operation
 
-Toda a operação roda em **uma transação serializável** (`set transaction isolation level serializable`) com SAVEPOINTs por tabela afetada. Se qualquer step falha, rollback completo. Idempotência: re-executar o mesmo merge (mesmo `audit_id`) é no-op.
+The entire operation runs in **a serializable transaction** (`set transaction isolation level serializable`) with SAVEPOINTs per affected table. If any step fails, full rollback. Idempotence: re-running the same merge (same `audit_id`) is no-op.
 
 ```ts
 // src/server/services/contacts/mergeContacts.ts
@@ -1152,24 +1152,24 @@ export async function mergeContacts(args: {
 
 Quando a UI sugere primary automaticamente, ranking:
 
-1. **Maior completude** (count de campos não-null entre `name`, `email`, `phone_number`, `cpf_hash`, `birthdate`).
-2. Em empate: **mais antigo** (`created_at` ASC) — preserva histórico.
-3. Em empate: **mais ativo** (`last_activity_at` DESC).
-4. Em empate: **menor UUID** (determinístico).
+1. **Greater completeness** (count of non-null fields between `name`, `email`, `phone_number`, `cpf_hash`, `birthdate`).
+2. In a tie: **oldest** (`created_at` ASC) — preserves history.
+3. In a tie: **most active** (`last_activity_at` DESC).
+4. In a tie: **lowest UUID** (deterministic).
 
-Override manual sempre presente — UI mostra ranking sugerido com toggle.
+Manual override always present — UI shows suggested ranking with toggle.
 
 `enrichByPrimaryWins(primary, losers)`:
-- Pra cada campo escalar (`name`, `email`, etc): se primary tem valor, mantém; senão, pega do primeiro loser que tem.
-- `tags`: união (`primary.tags ∪ losers.tags`).
-- `consent`: pega o `granted_at` mais recente por categoria (mais permissivo). Se `revoked_at` mais recente, prevalece (mais conservador).
+- For each scalar field (`name`, `email`, etc): if primary has a value, keep it; otherwise, take it from the first loser you have.
+- `tags`: union (`primary.tags ∪ losers.tags`).
+- `consent`: gets the most recent `granted_at` by category (most permissive). If `revoked_at` more recent, prevails (more conservative).
 - `custom_fields`: shallow merge primary-wins. Diff registrado em audit.
 
-### 5.3 Cascade de updates
+### 5.3 Cascade of updates
 
-Toda tabela com FK soft (sem `on delete cascade` real, porque é `set null`) é atualizada manualmente nos savepoints. **Tabelas afetadas no MVP:**
+Every table with soft FK (without real `on delete cascade`, because it is `set null`) is updated manually in savepoints. **Tables affected in MVP:**
 
-| Tabela | Coluna | Ação |
+| Table | Column | Action |
 |---|---|---|
 | `crm_leads` | `contact_id` | redirect → primary |
 | `crm_lead_activities` | `contact_id` (denorm) | redirect → primary |
@@ -1180,23 +1180,23 @@ Toda tabela com FK soft (sem `on delete cascade` real, porque é `set null`) é 
 
 ### 5.4 Tombstone
 
-Loser permanece na tabela `contacts` com:
+Loser remains on the `contacts` table with:
 - `is_merged_into = primary_id`
 - `is_anonymized = true`
 - `anonymized_at = now()`
-- Todos os campos pessoais nulificados.
+- All personal fields null.
 
-GET no loser retorna 410 `contact_merged` com header `Location: /api/v1/contacts/{primary_id}` — clientes (incluindo MCP) seguem.
+GET on the loser returns 410 `contact_merged` with header `Location: /api/v1/contacts/{primary_id}` — clients (including MCP) follow it.
 
 ### 5.5 Audit log
 
-`api_audit_log.action = 'contact.merged'`, `metadata.before_state` traz snapshot completo dos contacts antes do merge — habilita auditoria humana (apesar do merge ser irreversível formalmente).
+`api_audit_log.action = 'contact.merged'`, `metadata.before_state` brings a complete snapshot of contacts before the merge — enables human auditing (although the merge is formally irreversible).
 
 ---
 
 ## 6. Custom Fields Declarativos
 
-### 6.1 Schema jsonb de field definition
+### 6.1 Field definition jsonb schema
 
 ```ts
 // Zod canônico (espelhado na UI)
@@ -1221,13 +1221,13 @@ const PipelineFields = z.array(FieldDefinition).max(30); // limite C4 do PRD
 
 `text` | `textarea` | `number` | `date` | `boolean` | `select` | `multiselect` | `currency` | `url` | `email`.
 
-Storage no banco:
+Storage in the bank:
 - `currency` → number (cents). UI formata.
 - `date` → ISO `YYYY-MM-DD`.
-- `multiselect` → array de strings (subset de `options`).
+- `multiselect` → array of strings (subset of `options`).
 - Demais → escalar conforme tipo nativo JSON.
 
-### 6.3 Geração dinâmica de Zod
+### 6.3 Dynamic Zod Generation
 
 ```ts
 // src/shared/customFields/buildSchema.ts
@@ -1254,7 +1254,7 @@ export function buildLeadCustomFieldsSchema(fields: PipelineFieldDefinition[]) {
 }
 ```
 
-### 6.4 Validação no save
+### 6.4 Validation on save
 
 ```ts
 // POST /api/v1/leads e PATCH /api/v1/leads/:id
@@ -1265,11 +1265,11 @@ const customFields = cfSchema.parse(body.custom_fields ?? {}); // 422 detalhado
 
 Erros viram 422 `field_value_not_in_options` / `field_required` / `field_unknown_key`.
 
-### 6.5 Indexação JSONB e coluna gerada
+### 6.5 JSONB indexing and generated column
 
-**Default:** GIN `jsonb_path_ops` em `custom_fields` cobre `WHERE custom_fields @> '{"k":"v"}'` em latência aceitável até ~1M leads.
+**Default:** GIN `jsonb_path_ops` at `custom_fields` covers `WHERE custom_fields @> '{"k":"v"}'` at acceptable latency up to ~1M leads.
 
-**Promoção a coluna gerada:** quando um filter passa a ser top-3 em volume de queries do tenant (medido em `pg_stat_statements` rodando por 7 dias):
+**Promotion of the generated column:** when a filter becomes top-3 in tenant query volume (measured in `pg_stat_statements` running for 7 days):
 
 ```sql
 alter table public.crm_leads
@@ -1285,7 +1285,7 @@ Runbook: `docs/runbooks/custom-fields-promote-to-column.md` (a escrever fase 1.5
 
 ---
 
-## 7. Vocabulary Customizável
+## 7. Customizable Vocabulary
 
 ### 7.1 Schema
 
@@ -1302,7 +1302,7 @@ const Vocabulary = z.object({
 });
 ```
 
-Default e-commerce já é populado pelo `crm_pipelines` default em §2.2.
+Default e-commerce is already populated by the `crm_pipelines` default in §2.2.
 
 ### 7.2 Hook React
 
@@ -1340,19 +1340,19 @@ const { vocab } = usePipelineVocabulary(pipelineId);
 return <h1>Novo {vocab.deal}</h1>;
 ```
 
-Linter custom (Spec 04 §UI) detecta strings hardcoded ("Pedido", "Cliente") em componentes que recebem `pipelineId` por prop — força uso do hook.
+Custom linter (Spec 04 §UI) detects hardcoded strings ("Order", "Customer") in components that receive `pipelineId` by prop — forces use of the hook.
 
 ### 7.3 Cache invalidation
 
-- Mudança em `crm_pipelines.vocabulary` emite evento `pipeline.vocabulary_changed`.
+- Change in `crm_pipelines.vocabulary` issues event `pipeline.vocabulary_changed`.
 - Worker realtime via Supabase Realtime (`postgres_changes`) notifica frontend; React Query invalida `["pipeline-vocabulary", pipelineId]`.
-- Tempo alvo: <5s da gravação à UI atualizada (AC §3.7 do PRD).
+- Target time: <5s from recording to updated UI (AC §3.7 of the PRD).
 
 ---
 
 ## 8. Lead Status Lifecycle
 
-### 8.1 Máquina de estado
+### 8.1 State Machine
 
 ```
               ┌──────────────────────┐
@@ -1370,15 +1370,15 @@ Linter custom (Spec 04 §UI) detecta strings hardcoded ("Pedido", "Cliente") em 
                           (reabertura)
 ```
 
-Transições não listadas (ex: `won → lost` direto) **só** via passar por `open` (mover pra stage neutra primeiro). Trigger §3.1 garante consistência.
+Unlisted transitions (e.g. `won → lost` direct) **only** go through `open` (move to neutral stage first). Trigger §3.1 ensures consistency.
 
 ### 8.2 Regras
 
-- `status` é **derivado** do `stage_id` + flags `is_won/is_lost`. Setar `status` manualmente em UPDATE é ignorado pelo trigger.
-- `closed_at` preenchido automaticamente em won/lost; nullificado em reabertura.
+- `status` is **derived** from `stage_id` + flags `is_won/is_lost`. Setting `status` manually in UPDATE is ignored by the trigger.
+- `closed_at` auto-populated in won/lost; nullified upon reopening.
 - Reabertura emite `lead.reopened` no event_log + activity `reopened`.
 
-### 8.3 Lista canônica de `lost_reason`
+### 8.3 Canonical list of `lost_reason`
 
 ```
 requested_by_customer
@@ -1391,7 +1391,7 @@ payment_failed
 other
 ```
 
-Extensão por pipeline via `pipelines.settings.lost_reasons[]` (array de strings adicionais). Validação em §3.5.
+Pipeline extension via `pipelines.settings.lost_reasons[]` (array of additional strings). Validation in §3.5.
 
 ---
 
@@ -1399,7 +1399,7 @@ Extensão por pipeline via `pipelines.settings.lost_reasons[]` (array de strings
 
 ### 9.1 Filters suportados
 
-| Filter | Tipo | Notação |
+| Filter | Type | Notation |
 |---|---|---|
 | `pipeline_id` | uuid | `?pipeline_id=...` |
 | `stage_id` | uuid | `?stage_id=...` |
@@ -1479,27 +1479,27 @@ function decodeCursor(token: string, secret: string): CursorPayload {
 }
 ```
 
-Filter set hash (`f`) garante que mudar filter rejeita cursor antigo (evita janela inconsistente).
+The filter set hash (`f`) ensures that changing a filter rejects the old cursor (preventing an inconsistent window).
 
 ### 9.4 Performance
 
-- `idx_crm_leads_org_pipeline_status` cobre o caso Kanban (filter pipeline+status).
+- `idx_crm_leads_org_pipeline_status` covers the Kanban case (filter pipeline+status).
 - `idx_crm_leads_org_owner_status (partial open)` cobre "minha caixa".
 - `idx_crm_leads_org_last_activity` cobre order desc.
 - `idx_crm_leads_custom_fields_gin` cobre filter custom.
 - Limit 200 hard-cap. Limit default 50.
-- p95 alvo (PRD §4.1): <500ms até 1M leads/tenant. Validado por benchmark sintético em §12.
+- p95 target (PRD §4.1): <500ms up to 1M leads/tenant. Validated by synthetic benchmark in §12.
 
 ---
 
 ## 10. Eventos emitidos no `event_log`
 
-Lista canônica gerada por triggers/serviços desta Spec. Workers (Spec 01 §event_log) consomem.
+Canonical list generated by triggers/services of this Spec. Workers (Spec 01 §event_log) consume.
 
-| Event | Disparado por | Payload |
+| Event | Fired by | Payload |
 |---|---|---|
-| `contact.created` | `resolveContact` (ação `created`) | `{ contact_id, source }` |
-| `contact.merge_pending` | `resolveContact` (ambíguo) | `{ queue_id, candidates[] }` |
+| `contact.created` | `resolveContact` (action `created`) | `{ contact_id, source }` |
+| `contact.merge_pending` | `resolveContact` (ambiguous) | `{ queue_id, candidates[] }` |
 | `contact.merged` | `mergeContacts` | `{ primary_id, loser_ids[], audit_id }` |
 | `contact.blocked` | `is_blocked → true` | `{ contact_id, reason }` |
 | `contact.consent_changed` | PATCH consent | `{ contact_id, category, granted_at, source }` |
@@ -1518,11 +1518,11 @@ Lista canônica gerada por triggers/serviços desta Spec. Workers (Spec 01 §eve
 
 ## 11. Particionamento de `crm_lead_activities`
 
-### 11.1 Estratégia
+### 11.1 Strategy
 
-- **RANGE** em `performed_at` por mês (`YYYY_MM`).
-- Partições criadas por job mensal (cron `partition-rotate`) **com 1 mês de antecedência**.
-- Partição "default" recebe inserts fora do range esperado (alarme em Sentry se >0 linhas).
+- **RANGE** at `performed_at` per month (`YYYY_MM`).
+- Partitions created by monthly job (cron `partition-rotate`) **1 month in advance**.
+- "Default" partition receives inserts outside the expected range (alarm in Sentry if >0 lines).
 
 ```sql
 -- Exemplo de partição mensal
@@ -1539,78 +1539,78 @@ create index on public.crm_lead_activities_2026_05 using gin (payload jsonb_path
 
 ### 11.2 Archive
 
-- Aos **24 meses** de idade, partição é detached (`alter table ... detach partition`) e exportada pra cold storage S3 (parquet).
-- Retenção legal LGPD: dados pessoais já anonimizados via redact; activities ficam comprimidas e read-only.
-- Restore on-demand via `attach partition` em ambiente de auditoria isolado.
+- At **24 months** of age, partition is detached (`alter table ... detach partition`) and exported to S3 cold storage (parquet).
+- Legal retention LGPD: personal data already anonymized via redact; activities are compressed and read-only.
+- Restore on-demand via `attach partition` in an isolated audit environment.
 
-### 11.3 Quando ativar
+### 11.3 When to activate
 
-MVP roda **sem partições mensais** (apenas a partição default). Ativação automática quando:
-- Tabela ultrapassa 5M linhas, OU
+MVP runs **without monthly partitions** (just the default partition). Automatic activation when:
+- The table exceeds 5M rows, OR
 - p95 de query timeline ultrapassa 200ms.
 
 Ambos detectados em monitoring; runbook `docs/runbooks/activate-activity-partitioning.md`.
 
 ---
 
-## 12. Plano de Validação (Testes)
+## 12. Validation Plan (Tests)
 
-### 12.1 Testes unitários (Vitest)
+### 12.1 Unit tests (Vitest)
 
-| Suite | Cobertura |
+| Suite | Coverage |
 |---|---|
-| `normalize.test.ts` | `normalizeE164` (BR + formato local + inválido), `isValidCpf` (dígito verificador), `hashCpf` determinístico, `isValidEmail` |
-| `resolveContact.test.ts` | 4 ramos: matched, created, merge_pending, validações 422 |
-| `mergeContacts.test.ts` | savepoint rollback, primary wins, tombstone, audit registrado |
-| `buildSchema.test.ts` | gera Zod p/ todos os 10 tipos; rejeita key desconhecida com `strict()` |
-| `cursor.test.ts` | encode/decode roundtrip; sig inválido → 400; version mismatch → 400 |
-| `parseQueryFilters.test.ts` | parsing de notação `?campo[op]=valor`, ops válidos, custom_field[KEY] |
+| `normalize.test.ts` | `normalizeE164` (BR + local format + invalid), `isValidCpf` (check digit), `hashCpf` deterministic, `isValidEmail` |
+| `resolveContact.test.ts` | 4 branches: matched, created, merge_pending, validations 422 |
+| `mergeContacts.test.ts` | savepoint rollback, primary wins, tombstone, audit registered |
+| `buildSchema.test.ts` | generates Zod for all 10 types; reject unknown key with `strict()` |
+| `cursor.test.ts` | encode/decode roundtrip; invalid sig → 400; version mismatch → 400 |
+| `parseQueryFilters.test.ts` | notation parsing `?campo[op]=valor`, valid ops, custom_field[KEY] |
 
-### 12.2 Testes de integração (Postgres real, branch ephemeral)
+### 12.2 Integration tests (Postgres real, ephemeral branch)
 
-| Suite | Cobertura |
+| Suite | Coverage |
 |---|---|
-| `rls.contacts.test.ts` | tenant A não vê contacts de B; super-admin vê tudo |
-| `rls.leads.test.ts` | idem leads; agent só edita próprios; manager deleta |
-| `triggers.lead-close.test.ts` | mover pra is_won → status=won; reabrir → status=open |
-| `triggers.lost-reason.test.ts` | sem reason → 22023; reason fora da whitelist → erro |
-| `triggers.seed-pipeline.test.ts` | criar org → pipeline "Pedidos" + 8 stages |
-| `merge.atomic.test.ts` | matar conexão no meio do merge → rollback completo, contacts intactos |
-| `partitioning.test.ts` | insert em mês futuro vai pra default; alarme |
+| `rls.contacts.test.ts` | tenant A does not see contacts from B; super-admin sees everything |
+| `rls.leads.test.ts` | ditto leads; agent only edits itself; manager deletes |
+| `triggers.lead-close.test.ts` | move to is_won → status=won; reopen → status=open |
+| `triggers.lost-reason.test.ts` | no reason → 22023; reason not whitelist → error |
+| `triggers.seed-pipeline.test.ts` | create org → "Orders" pipeline + 8 stages |
+| `merge.atomic.test.ts` | kill connection mid-merge → full rollback, contacts intact |
+| `partitioning.test.ts` | insert in future month goes to default; alarm |
 
-### 12.3 Testes E2E (Playwright + API)
+### 12.3 E2E Tests (Playwright + API)
 
-- Pedido Nuvemshop simulado → resolveContact → lead criado → timeline com 1 activity `nuvemshop_order_created`.
-- Mensagem WhatsApp → resolveContact → activity `whatsapp_inbound`.
-- Drag-drop card pra stage `is_won` → lead.status=won; closed_at preenchido; evento emitido.
-- Manager edita vocabulary; UI atualiza em <5s (Realtime).
+- Order Nuvemshop simulated → resolveContact → lead created → timeline with 1 activity `nuvemshop_order_created`.
+- Message WhatsApp → resolveContact → activity `whatsapp_inbound`.
+- Drag-drop card for stage `is_won` → lead.status=won; closed_at filled in; event issued.
+- Manager edits vocabulary; UI updates in <5s (Realtime).
 
-### 12.4 Critérios de gating
+### 12.4 Gating criteria
 
-PR não merge sem:
-- 100% dos testes passando.
-- Migration rodada em branch ephemeral sem warning de RLS desabilitada.
-- Teste de isolamento cross-tenant explícito por nova tabela.
-- Linter SQL custom (a escrever na Spec 01) sem erros.
+PR won't merge without:
+- 100% of tests passing.
+- Migration run on ephemeral branch without RLS disabled warning.
+- Explicit cross-tenant isolation test by new table.
+- Linter SQL custom (to be written in Spec 01) without errors.
 
 ---
 
 ## 13. Migrations Sequence
 
-Ordem **canônica** (respeitando dependências de FK):
+**canonical** order (respecting FK dependencies):
 
-| # | Arquivo | Conteúdo |
+| # | Archive | Content |
 |---|---|---|
 | 020 | `2026XXXX_extensions.sql` | `pgcrypto`, `pg_trgm` (idempotente; presumida da Spec 01 — incluir se ausente) |
 | 021 | `2026XXXX_helpers_midpoint_updated_at.sql` | `midpoint`, `fn_set_updated_at` (presumido da Spec 01) |
-| 022 | `2026XXXX_contacts.sql` | tabela `contacts` + indexes + `decrypt_cpf` |
-| 023 | `2026XXXX_crm_pipelines.sql` | tabela `crm_pipelines` |
-| 024 | `2026XXXX_crm_stages.sql` | tabela `crm_stages` + uniques won/lost |
-| 025 | `2026XXXX_crm_leads.sql` | tabela `crm_leads` + indexes |
-| 026 | `2026XXXX_crm_lead_activities.sql` | tabela particionada + default partition + trigger validação |
-| 027 | `2026XXXX_crm_lead_links.sql` | tabela `crm_lead_links` |
-| 028 | `2026XXXX_merge_queue.sql` | tabela `merge_queue` |
-| 029 | `2026XXXX_rls_policies.sql` | RLS em todas as 7 tabelas |
+| 022 | `2026XXXX_contacts.sql` | table `contacts` + indexes + `decrypt_cpf` |
+| 023 | `2026XXXX_crm_pipelines.sql` | table `crm_pipelines` |
+| 024 | `2026XXXX_crm_stages.sql` | table `crm_stages` + won/lost unique constraints |
+| 025 | `2026XXXX_crm_leads.sql` | table `crm_leads` + indexes |
+| 026 | `2026XXXX_crm_lead_activities.sql` | partitioned table + default partition + validation trigger |
+| 027 | `2026XXXX_crm_lead_links.sql` | table `crm_lead_links` |
+| 028 | `2026XXXX_merge_queue.sql` | table `merge_queue` |
+| 029 | `2026XXXX_rls_policies.sql` | RLS on all 7 tables |
 | 030 | `2026XXXX_triggers_close_on_stage.sql` | `fn_crm_lead_close_on_stage` |
 | 031 | `2026XXXX_triggers_last_activity.sql` | `fn_update_last_activity_at` |
 | 032 | `2026XXXX_triggers_emit_event.sql` | `fn_emit_event_on_lead_change` |
@@ -1618,7 +1618,7 @@ Ordem **canônica** (respeitando dependências de FK):
 | 034 | `2026XXXX_triggers_validate_lost_reason.sql` | `fn_validate_lost_reason_required` |
 | 035 | `2026XXXX_grants_revoke_activity_writes.sql` | `revoke update, delete on crm_lead_activities` |
 
-Cada migration é idempotente (`if not exists` onde possível) e tem rollback documentado em `docs/runbooks/migrations/02-customer-360-rollback.md`.
+Each migration is idempotent (`if not exists` where possible) and has rollback documented in `docs/runbooks/migrations/02-customer-360-rollback.md`.
 
 ---
 

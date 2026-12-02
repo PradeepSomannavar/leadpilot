@@ -3,94 +3,94 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const DIR_MIGRACOES = join(process.cwd(), "supabase", "migrations");
+const DIR_MIGRATIONS = join(process.cwd(), "supabase", "migrations");
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-const NOME = "fn_lgpd_redigir_secoes_de_modulo";
-const MARCA = `create or replace function public.${NOME}()`;
+const NAME = "fn_lgpd_redigir_secoes_de_modulo";
+const BRAND = `create or replace function public.${NAME}()`;
 
-/** A definição que o Postgres deixa de pé: a ÚLTIMA do texto (`create or replace`). */
-function ultimaDefinicao(texto: string): string {
-  const inicio = texto.lastIndexOf(MARCA);
-  if (inicio < 0) return "";
-  const fim = texto.indexOf("create or replace function", inicio + MARCA.length);
-  return texto.slice(inicio, fim < 0 ? texto.length : fim);
+
+function lastDefinition(text: string): string {
+  const start = text.lastIndexOf(BRAND);
+  if (start < 0) return "";
+  const end = text.indexOf("create or replace function", start + BRAND.length);
+  return text.slice(start, end < 0 ? text.length : end);
 }
 
-const arquivos = readdirSync(DIR_MIGRACOES)
+const files = readdirSync(DIR_MIGRATIONS)
   .filter((f) => f.endsWith(".sql"))
   .sort();
 
-function ler(nome: string): string {
-  return readFileSync(join(DIR_MIGRACOES, nome), "utf8");
+function read(name: string): string {
+  return readFileSync(join(DIR_MIGRATIONS, name), "utf8");
 }
 
-/** Toda migration, em ordem, que redefine a função — a última é a que vale. */
-const queRedefinem = arquivos.filter((f) => ler(f).includes(MARCA));
 
-const ultimaNaCadeia =
-  queRedefinem.length > 0 ? ultimaDefinicao(ler(queRedefinem[queRedefinem.length - 1]!)) : "";
-const ultimaNoBaseline = ultimaDefinicao(BASELINE);
+const thatRedefinem = files.filter((f) => read(f).includes(BRAND));
 
-/** A cláusula CORRETA: o rótulo só entra onde já havia valor. */
-const PRESERVA_NULO = "case when %1$I is null then null else %2$L end', c, v_rotulo";
-/** A cláusula DEFeituosa: rótulo em toda linha alcançada, nula inclusive. */
-const INVENTA_DADO = "format('%I = %L', c, v_rotulo)";
+const lastInChain =
+  thatRedefinem.length > 0 ? lastDefinition(read(thatRedefinem[thatRedefinem.length - 1]!)) : "";
+const lastInBaseline = lastDefinition(BASELINE);
 
-describe("o rótulo da seção de LGPD preserva o nulo (issue #2656)", () => {
-  it("a sonda está viva — a função existe nas duas origens e a cadeia tem histórico", () => {
-    expect(queRedefinem.length, "nenhuma migration redefine a função — o parser mudou?").toBeGreaterThan(1);
-    expect(ultimaNoBaseline, "a última definição da função sumiu do baseline").not.toBe("");
-    expect(ultimaNaCadeia, "nenhuma migration redefine a função").not.toBe("");
-    // As duas migrations que hoje a definem continuam lá: apagá-las seria reescrever história.
-    expect(queRedefinem.some((f) => f.includes("_0485_"))).toBe(true);
-    expect(queRedefinem.some((f) => f.includes("_0619_"))).toBe(true);
+
+const PRESERVES_NULL = "case when %1$I is null then null else %2$L end', c, v_rotulo";
+
+const INVENTS_DATA = "format('%I = %L', c, v_rotulo)";
+
+describe("LGPD section label preserves null (issue #2656)", () => {
+  it("the probe is alive — the function exists in both sources and the chain has a history", () => {
+    expect(thatRedefinem.length, "nenhuma migration redefine a função — o parser mudou?").toBeGreaterThan(1);
+    expect(lastInBaseline, "a última definição da função sumiu do baseline").not.toBe("");
+    expect(lastInChain, "nenhuma migration redefine a função").not.toBe("");
+
+    expect(thatRedefinem.some((f) => f.includes("_0485_"))).toBe(true);
+    expect(thatRedefinem.some((f) => f.includes("_0619_"))).toBe(true);
   });
 
-  it("NA CADEIA: a última definição monta o set preservando o nulo, e não grava rótulo às cegas", () => {
-    expect(ultimaNaCadeia, "a última definição da cadeia não preserva o nulo do colunas_rotulo").toContain(
-      PRESERVA_NULO,
+  it("ON CHAIN: the last definition assembles the set preserving the null, and does not write labels blindly", () => {
+    expect(lastInChain, "a última definição da cadeia não preserva o nulo do colunas_rotulo").toContain(
+      PRESERVES_NULL,
     );
-    expect(ultimaNaCadeia, "a última definição da cadeia ainda grava o rótulo sobre a coluna nula").not.toContain(
-      INVENTA_DADO,
-    );
-  });
-
-  it("NO BASELINE: a última definição monta o set preservando o nulo, e não grava rótulo às cegas", () => {
-    expect(ultimaNoBaseline, "a última definição do baseline não preserva o nulo do colunas_rotulo").toContain(
-      PRESERVA_NULO,
-    );
-    expect(ultimaNoBaseline, "a última definição do baseline ainda grava o rótulo sobre a coluna nula").not.toContain(
-      INVENTA_DADO,
+    expect(lastInChain, "a última definição da cadeia ainda grava o rótulo sobre a coluna nula").not.toContain(
+      INVENTS_DATA,
     );
   });
 
-  it("o conserto é FORWARD-FIX: sai em migration posterior às já aplicadas", () => {
-    const ultima = queRedefinem[queRedefinem.length - 1]!;
-    expect(ultima, "o conserto reescreveu uma migration já aplicada em vez de abrir uma nova").not.toMatch(
+  it("NO BASELINE: the last definition assembles the set preserving the null, and does not write labels blindly", () => {
+    expect(lastInBaseline, "a última definição do baseline não preserva o nulo do colunas_rotulo").toContain(
+      PRESERVES_NULL,
+    );
+    expect(lastInBaseline, "a última definição do baseline ainda grava o rótulo sobre a coluna nula").not.toContain(
+      INVENTS_DATA,
+    );
+  });
+
+  it("the fix is FORWARD-FIX: it comes out in a subsequent migration to those already applied", () => {
+    const last = thatRedefinem[thatRedefinem.length - 1]!;
+    expect(last, "o conserto reescreveu uma migration já aplicada em vez de abrir uma nova").not.toMatch(
       /_(0485|0619)_/,
     );
-    expect(ultimaNaCadeia, "a migration do conserto não carrega a cláusula nova").toContain(PRESERVA_NULO);
+    expect(lastInChain, "a migration do conserto não carrega a cláusula nova").toContain(PRESERVES_NULL);
   });
 
-  it("a 0619 continua com o corpo antigo — a história não foi reescrita", () => {
-    const aplicada = queRedefinem.find((f) => f.includes("_0619_"));
-    expect(aplicada, "a migration 0619 sumiu da árvore").toBeTruthy();
-    expect(ler(aplicada!), "a 0619 foi editada — migration aplicada é intocável").toContain(INVENTA_DADO);
+  it("0619 continues with the old body — history has not been rewritten", () => {
+    const applied = thatRedefinem.find((f) => f.includes("_0619_"));
+    expect(applied, "a migration 0619 sumiu da árvore").toBeTruthy();
+    expect(read(applied!), "a 0619 foi editada — migration aplicada é intocável").toContain(INVENTS_DATA);
   });
 
-  it("o rótulo continua sendo o único valor possível para a coluna PREENCHIDA", () => {
-    const NOVO_ROTOR = "public.fn_lgpd_rotulo_anonimizado(new.id)";
-    for (const origem of [ultimaNaCadeia, ultimaNoBaseline]) {
-      expect(origem).toContain(NOVO_ROTOR);
-      expect(origem).toContain("'^Cliente Anonimizado #[0-9a-f]{8}$'");
+  it("the label remains the only possible value for the FILLED column", () => {
+    const NEW_ROTOR = "public.fn_lgpd_rotulo_anonimizado(new.id)";
+    for (const origin of [lastInChain, lastInBaseline]) {
+      expect(origin).toContain(NEW_ROTOR);
+      expect(origin).toContain("'^Cliente Anonimizado #[0-9a-f]{8}$'");
       expect(
-        origem,
+        origin,
         "a última definição voltou a derivar o rótulo do id — o defeito do #2342",
       ).not.toContain("substring(new.id::text from 1 for 8)");
     }
-    // A 0485 e a 0619 seguem com a fórmula antiga: a história não foi reescrita.
-    const antiga = queRedefinem.find((f) => f.includes("_0619_"));
-    expect(ler(antiga!), "a 0619 deixou de ter a fórmula de antes").toContain(
+
+    const old = thatRedefinem.find((f) => f.includes("_0619_"));
+    expect(read(old!), "a 0619 deixou de ter a fórmula de antes").toContain(
       "substring(new.id::text from 1 for 8)",
     );
   });

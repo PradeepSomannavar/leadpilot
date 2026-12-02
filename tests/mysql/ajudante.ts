@@ -26,14 +26,14 @@ export function sufixo(): string {
   return randomUUID().replace(/-/g, "").slice(0, 8);
 }
 
-export async function novoBanco(root: Root, prefixo: string): Promise<string> {
-  const nome = `${prefixo}_${sufixo()}`;
-  await root.query(`create database \`${nome}\` character set utf8mb4`);
-  return nome;
+export async function novoBanco(root: Root, prefix: string): Promise<string> {
+  const name = `${prefix}_${sufixo()}`;
+  await root.query(`create database \`${name}\` character set utf8mb4`);
+  return name;
 }
 
-export async function apagarBanco(root: Root, nome: string): Promise<void> {
-  await root.query(`drop database if exists \`${nome}\``).catch(() => undefined);
+export async function apagarBanco(root: Root, name: string): Promise<void> {
+  await root.query(`drop database if exists \`${name}\``).catch(() => undefined);
 }
 
 export interface UsuarioDeTeste {
@@ -41,25 +41,25 @@ export interface UsuarioDeTeste {
   senha: string;
 }
 
-/** Cria um usuário com UMA concessão (ex.: "select on `banco`.`v`"). */
-export async function criarUsuario(root: Root, concessao: string): Promise<UsuarioDeTeste> {
-  const usuario = `u_${sufixo()}`;
-  const senha = `S3nha-${sufixo()}`;
-  await root.query(`create user '${usuario}'@'%' identified by '${senha}'`);
-  await root.query(`grant ${concessao} to '${usuario}'@'%'`);
-  return { usuario, senha };
+
+export async function criarUsuario(root: Root, grant: string): Promise<UsuarioDeTeste> {
+  const user = `u_${sufixo()}`;
+  const password = `S3nha-${sufixo()}`;
+  await root.query(`create user '${user}'@'%' identified by '${password}'`);
+  await root.query(`grant ${grant} to '${user}'@'%'`);
+  return { usuario: user, senha: password };
 }
 
 export async function apagarUsuario(root: Root, u: UsuarioDeTeste): Promise<void> {
   await root.query(`drop user if exists '${u.usuario}'@'%'`).catch(() => undefined);
 }
 
-/** A `ConexaoExterna` de um banco de teste, com o usuário e o modo TLS pedidos. */
+
 export function conexaoDe(
-  banco: string,
+  database: string,
   extra: Partial<ConexaoExterna> & { usuario?: UsuarioDeTeste; sslMode?: ModoTls } = {},
 ): ConexaoExterna {
-  const { usuario, ...resto } = extra;
+  const { usuario: user, ...rest } = extra;
   return {
     id: `integracao-${sufixo()}`,
     organizationId: "org-integracao",
@@ -67,9 +67,9 @@ export function conexaoDe(
     label: "MySQL de integração",
     host: HOST,
     port: PORTA,
-    database: banco,
-    username: usuario?.usuario ?? "root",
-    password: usuario?.senha ?? SENHA_ROOT,
+    database: database,
+    username: user?.usuario ?? "root",
+    password: user?.senha ?? SENHA_ROOT,
     sslMode: "require",
     maxRows: 200,
     maxFilters: 20,
@@ -78,26 +78,26 @@ export function conexaoDe(
     sourceMode: "all",
     fontes: [],
     versao: "integracao",
-    ...resto,
+    ...rest,
   };
 }
 
-/** Uma medição: vai para o resumo do job e para o log. NÃO é afirmação. */
-export function registrar(id: string, texto: string): void {
-  const linha = `- **${id}** — ${texto}`;
-  console.info(`[medicao] ${linha}`);
-  const resumo = process.env.GITHUB_STEP_SUMMARY;
-  if (resumo) {
+
+export function registrar(id: string, text: string): void {
+  const row = `- **${id}** — ${text}`;
+  console.info(`[medicao] ${row}`);
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (summary) {
     try {
-      appendFileSync(resumo, `${linha}\n`);
+      appendFileSync(summary, `${row}\n`);
     } catch {
-      // sem resumo (execução local ou arquivo travado): o log basta.
+      // no summary (local run or locked file): the log is enough.
     }
   }
 }
 
 export function erroCurto(err: unknown): string {
   const e = err as { code?: string; errno?: number; message?: string };
-  const codigo = [e.code, e.errno].filter((x) => x !== undefined).join("/");
-  return `${codigo || "erro"}: ${(e.message ?? String(err)).split("\n", 1)[0]!.slice(0, 160)}`;
+  const code = [e.code, e.errno].filter((x) => x !== undefined).join("/");
+  return `${code || "erro"}: ${(e.message ?? String(err)).split("\n", 1)[0]!.slice(0, 160)}`;
 }

@@ -10,9 +10,9 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
-    patch: async (url: string, corpo: unknown) => {
+    patch: async (url: string, body: unknown) => {
       h.ordem.push("patch");
-      return h.patch(url, corpo);
+      return h.patch(url, body);
     },
     post: vi.fn(),
   },
@@ -31,21 +31,21 @@ import { TemplateFormDialog } from "@/app/app/templates/_components/TemplateForm
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const TPL = "22222222-2222-4222-8222-222222222222";
-const midia = (n: number) => ({
+const media = (n: number) => ({
   storage_path: `${ORG}/templates/${TPL}/0000000${n}-0000-4000-8000-000000000000.jpg`,
   media_mime: "image/jpeg",
   media_size_bytes: 3,
 });
-const png = (nome: string) => new File([new Uint8Array([0x89, 0x50])], nome, { type: "image/png" });
+const png = (name: string) => new File([new Uint8Array([0x89, 0x50])], name, { type: "image/png" });
 
-function abrir(qtd: number) {
+function open(qty: number) {
   const template = {
     id: TPL,
     title: "Catalogo",
     body: "Veja o modelo",
     shortcut: null,
     owner_user_id: "u1",
-    midias: Array.from({ length: qtd }, (_, i) => midia(i + 1)),
+    midias: Array.from({ length: qty }, (_, i) => media(i + 1)),
   };
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -54,48 +54,48 @@ function abrir(qtd: number) {
   );
 }
 
-const escolher = (...files: File[]) =>
+const choose = (...files: File[]) =>
   fireEvent.change(document.getElementById("tpl-midias")!, { target: { files } });
-const salvar = () => fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
+const save = () => fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 
 beforeEach(() => {
   h.ordem = [];
   h.patch.mockReset();
-  h.patch.mockImplementation(async (_url: string, corpo: { midias?: unknown; midias_esperadas: unknown }) => ({
-    data: { midias: corpo.midias ?? corpo.midias_esperadas },
+  h.patch.mockImplementation(async (urlLocal: string, body: { midias?: unknown; midias_esperadas: unknown }) => ({
+    data: { midias: body.midias ?? body.midias_esperadas },
   }));
   h.upload.mockReset();
 });
 
-describe("edição das imagens da resposta rápida (#2526)", () => {
-  it("(1) trocar uma imagem num template cheio: o PATCH que remove vai ANTES do upload", async () => {
-    abrir(5);
-    h.upload.mockResolvedValue([midia(2), midia(3), midia(4), midia(5), midia(6)]);
+describe("editing quick response images (#2526)", () => {
+  it("(1) changing an image in a full template: the PATCH that removes it goes BEFORE the upload", async () => {
+    open(5);
+    h.upload.mockResolvedValue([media(2), media(3), media(4), media(5), media(6)]);
 
     fireEvent.click(screen.getAllByRole("button", { name: /Remove image/i })[0]!);
-    escolher(png("nova.png"));
-    salvar();
+    choose(png("nova.png"));
+    save();
 
     await waitFor(() => expect(h.ordem).toEqual(["patch", "upload:nova.png"]));
-    const [, corpo] = h.patch.mock.calls[0]!;
-    expect((corpo as { midias: { storage_path: string }[] }).midias.map((m) => m.storage_path)).toEqual(
-      [2, 3, 4, 5].map((n) => midia(n).storage_path),
+    const [, body] = h.patch.mock.calls[0]!;
+    expect((body as { midias: { storage_path: string }[] }).midias.map((m) => m.storage_path)).toEqual(
+      [2, 3, 4, 5].map((n) => media(n).storage_path),
     );
   });
 
-  it("(2) o 2º upload falha: salvar de novo sobe só o 2º, e não remove de novo", async () => {
-    abrir(2);
+  it("(2) the 2nd upload fails: saving again only uploads the 2nd one, and does not remove it again", async () => {
+    open(2);
     h.upload
-      .mockResolvedValueOnce([midia(2), midia(7)])
+      .mockResolvedValueOnce([media(2), media(7)])
       .mockRejectedValueOnce(new Error("upload_failed"))
-      .mockResolvedValueOnce([midia(2), midia(7), midia(8)]);
+      .mockResolvedValueOnce([media(2), media(7), media(8)]);
 
     fireEvent.click(screen.getAllByRole("button", { name: /Remove image/i })[0]!);
-    escolher(png("a.png"), png("b.png"));
-    salvar();
+    choose(png("a.png"), png("b.png"));
+    save();
     await waitFor(() => expect(h.ordem).toEqual(["patch", "upload:a.png", "upload:b.png"]));
 
-    salvar();
+    save();
     await waitFor(() => expect(h.ordem).toHaveLength(5));
     expect(h.ordem.slice(3)).toEqual(["patch", "upload:b.png"]);
     expect(h.patch.mock.calls[1]![1]).not.toHaveProperty("midias");

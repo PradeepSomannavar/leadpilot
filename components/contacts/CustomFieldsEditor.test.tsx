@@ -8,12 +8,12 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({ country: "BR" }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({
-  useT: () => (texto: string) => texto,
+  useT: () => (text: string) => text,
 }));
 
 afterEach(cleanup);
 
-const CAMPOS: CustomFieldDef[] = [
+const FIELDS: CustomFieldDef[] = [
   { key: "tipo_servico", label: "Tipo de serviço", type: "text" },
   {
     key: "outro_servico",
@@ -23,55 +23,52 @@ const CAMPOS: CustomFieldDef[] = [
   },
 ];
 
-describe("CustomFieldsEditor — campos com mostrar_quando", () => {
-  it("condição não atendida: o campo não aparece e o registro mantém o valor gravado", () => {
-    const registro: Record<string, unknown> = {
+describe("CustomFieldsEditor — fields with mostrar_quando", () => {
+  it("Unmet condition: the field is hidden and the record retains its stored value", () => {
+    const record: Record<string, unknown> = {
       tipo_servico: "Limpeza",
       outro_servico: "Piscina",
     };
 
     render(
       <CustomFieldsEditor
-        fields={CAMPOS}
-        value={registro}
+        fields={FIELDS}
+        value={record}
         onChange={vi.fn()}
         mode="contact"
       />,
     );
 
-    // O campo condicional some da tela…
     expect(screen.queryByLabelText("Outro serviço (qual?)")).toBeNull();
-    // …e o que dispara a condição continua lá (controle).
     expect(screen.getByLabelText("Tipo de serviço")).toBeTruthy();
 
-    // Esconder não é limpar: ninguém mexeu no objeto de valores.
-    expect(registro).toEqual({ tipo_servico: "Limpeza", outro_servico: "Piscina" });
+    expect(record).toEqual({ tipo_servico: "Limpeza", outro_servico: "Piscina" });
   });
 
-  it("condição atendida: o campo aparece com o valor que já estava gravado", () => {
-    const registro: Record<string, unknown> = {
+  it("Met condition: the field appears with its previously stored value", () => {
+    const recordLocal: Record<string, unknown> = {
       tipo_servico: "Outro (especifique)",
       outro_servico: "Piscina",
     };
 
     render(
       <CustomFieldsEditor
-        fields={CAMPOS}
-        value={registro}
+        fields={FIELDS}
+        value={recordLocal}
         onChange={vi.fn()}
         mode="contact"
       />,
     );
 
-    const campo = screen.getByLabelText("Outro serviço (qual?)") as HTMLInputElement;
-    expect(campo.value).toBe("Piscina");
-    expect(registro).toEqual({
+    const field = screen.getByLabelText("Outro serviço (qual?)") as HTMLInputElement;
+    expect(field.value).toBe("Piscina");
+    expect(recordLocal).toEqual({
       tipo_servico: "Outro (especifique)",
       outro_servico: "Piscina",
     });
   });
 
-  it("sem condição nenhuma, os campos seguem aparecendo como sempre (controle)", () => {
+  it("Without any condition, fields keep appearing as before (control)", () => {
     render(
       <CustomFieldsEditor
         fields={[{ key: "segmento", label: "Segment", type: "text" }]}
@@ -84,8 +81,8 @@ describe("CustomFieldsEditor — campos com mostrar_quando", () => {
   });
 });
 
-describe("CustomFieldsEditor — lista pesquisável recusa o que não está na lista (#2521)", () => {
-  const DESTINO: CustomFieldDef[] = [
+describe("CustomFieldsEditor — searchable list rejects absent values (#2521)", () => {
+  const DESTINATION: CustomFieldDef[] = [
     {
       key: "destino",
       label: "Destino",
@@ -94,9 +91,9 @@ describe("CustomFieldsEditor — lista pesquisável recusa o que não está na l
     },
   ];
 
-  it("valor fora da lista, sem allow_new: não grava e explica por quê", () => {
+  it("An unlisted value without allow_new is not saved and explains why", () => {
     const onChange = vi.fn();
-    render(<CustomFieldsEditor mode="lead" fields={DESTINO} value={{}} onChange={onChange} />);
+    render(<CustomFieldsEditor mode="lead" fields={DESTINATION} value={{}} onChange={onChange} />);
 
     const input = screen.getByLabelText(/Destino/);
     fireEvent.change(input, { target: { value: "Recife" } });
@@ -105,16 +102,13 @@ describe("CustomFieldsEditor — lista pesquisável recusa o que não está na l
     expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ destino: "Recife" }));
     expect(screen.getByText("That value isn't in the list. Choose one of the options.")).toBeTruthy();
 
-    // A próxima digitação limpa o aviso: ele fala do texto recusado, não do novo.
     fireEvent.change(input, { target: { value: "mace" } });
     expect(screen.queryByText("That value isn't in the list. Choose one of the options.")).toBeNull();
   });
 });
 
-describe("CustomFieldsEditor — lista pesquisável mostra o que a busca acha (#2521)", () => {
-  // O `<datalist>` do navegador refiltrava pelo rótulo, com acento: "sao paulo"
-  // e "mcz" não mostravam opção nenhuma. A lista agora é a de `buscarOpcoes`.
-  const DESTINO: CustomFieldDef[] = [
+describe("CustomFieldsEditor — searchable list shows search matches (#2521)", () => {
+  const DESTINATIONLocal: CustomFieldDef[] = [
     {
       key: "destino",
       label: "Destino",
@@ -127,16 +121,16 @@ describe("CustomFieldsEditor — lista pesquisável mostra o que a busca acha (#
       ],
     },
   ];
-  const AVISO = "That value isn't in the list. Choose one of the options.";
+  const NOTICE = "That value isn't in the list. Choose one of the options.";
 
-  function montar() {
+  function mount() {
     const onChange = vi.fn();
-    render(<CustomFieldsEditor mode="lead" fields={DESTINO} value={{}} onChange={onChange} />);
+    render(<CustomFieldsEditor mode="lead" fields={DESTINATIONLocal} value={{}} onChange={onChange} />);
     return { onChange, input: screen.getByRole("combobox", { name: /Destino/ }) };
   }
 
-  it("'sao paulo' mostra São Paulo (SP), e seta + Enter grava o value", () => {
-    const { onChange, input } = montar();
+  it("'sao paulo' shows São Paulo (SP), and arrow + Enter saves the value", () => {
+    const { onChange, input } = mount();
     fireEvent.change(input, { target: { value: "sao paulo" } });
     expect(screen.getByRole("option", { name: "São Paulo (SP)" })).toBeTruthy();
 
@@ -145,81 +139,73 @@ describe("CustomFieldsEditor — lista pesquisável mostra o que a busca acha (#
     expect(onChange).toHaveBeenCalledWith({ destino: "sao-paulo-sp" });
   });
 
-  it("o apelido 'mcz' mostra Maceió (AL)", () => {
-    const { input } = montar();
+  it("The alias 'mcz' shows Maceió (AL)", () => {
+    const { input } = mount();
     fireEvent.change(input, { target: { value: "mcz" } });
     expect(screen.getByRole("option", { name: "Maceió (AL)" })).toBeTruthy();
   });
 
-  it("Escape fecha a lista", () => {
-    const { input } = montar();
+  it("Escape closes the list", () => {
+    const { input } = mount();
     fireEvent.change(input, { target: { value: "mcz" } });
     expect(screen.getByRole("listbox")).toBeTruthy();
     fireEvent.keyDown(input, { key: "Escape" });
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
-  it("clicar numa opção grava o value", () => {
-    const { onChange, input } = montar();
+  it("Clicking an option saves its value", () => {
+    const { onChange, input } = mount();
     fireEvent.change(input, { target: { value: "gram" } });
     fireEvent.click(screen.getByRole("option", { name: "Gramado (RS)" }));
     expect(onChange).toHaveBeenCalledWith({ destino: "gramado-rs" });
   });
 
-  it("destacar com a seta e sair com Tab grava a destacada", () => {
-    const { onChange, input } = montar();
+  it("Highlighting with an arrow and leaving with Tab saves the highlighted option", () => {
+    const { onChange, input } = mount();
     fireEvent.change(input, { target: { value: "gramado" } });
     fireEvent.keyDown(input, { key: "ArrowDown" });
     fireEvent.blur(input);
     expect(onChange).toHaveBeenCalledWith({ destino: "gramado-rs" });
   });
 
-  it("passar o mouse sobre uma opção e sair com Tab não grava nada", () => {
-    // Prova pela tela de 17/10: clicar no campo e sair com Tab gravava a opção
-    // que estava sob o ponteiro parado (o banco recebeu 'sao-luis-ma').
-    const { onChange, input } = montar();
+  it("Hovering an option and leaving with Tab saves nothing", () => {
+    const { onChange, input } = mount();
     fireEvent.focus(input);
     fireEvent.mouseEnter(screen.getByRole("option", { name: "São Luís (MA)" }));
     fireEvent.blur(input);
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("mouse sobre uma opção e Enter sem seta não grava nada", () => {
-    const { onChange, input } = montar();
+  it("Hovering an option and pressing Enter without an arrow saves nothing", () => {
+    const { onChange, input } = mount();
     fireEvent.focus(input);
     fireEvent.mouseEnter(screen.getByRole("option", { name: "São Luís (MA)" }));
-    // `fireEvent` devolve false quando o evento teve preventDefault: com a
-    // lista aberta, o Enter não pode cair na submissão implícita do <form>.
     expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("texto que casa exatamente + Enter sem seta grava o value e não submete o formulário", () => {
-    // Em Editar contato e no dossiê o editor vive dentro de um <form>: o Enter
-    // sem destaque submetia com o valor VELHO e o digitado se perdia.
-    const { onChange, input } = montar();
+  it("Exact text + Enter without an arrow saves the value without submitting the form", () => {
+    const { onChange, input } = mount();
     fireEvent.change(input, { target: { value: "São Paulo (SP)" } });
     expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
     expect(onChange).toHaveBeenCalledWith({ destino: "sao-paulo-sp" });
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
-  it("texto fora da lista + Enter: recusa com aviso, sem gravar e sem submeter", () => {
-    const { onChange, input } = montar();
+  it("Unlisted text + Enter rejects with a notice without saving or submitting", () => {
+    const { onChange, input } = mount();
     fireEvent.change(input, { target: { value: "gramado" } });
     expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByText(AVISO)).toBeTruthy();
+    expect(screen.getByText(NOTICE)).toBeTruthy();
   });
 
-  it("valor novo com allow_new + Enter grava o novo mesmo sem opção na lista", () => {
-    // Sem resultado nenhum a lista não abre; o Enter ainda é do campo enquanto
-    // há texto pendente, senão o valor novo se perdia na submissão.
+  it("A new value with allow_new + Enter saves even without a listed option", () => {
     const onChange = vi.fn();
     render(
       <CustomFieldsEditor
         mode="lead"
-        fields={[{ ...DESTINO[0]!, allow_new: true }]}
+        fields={[{ ...DESTINATIONLocal[0]!, allow_new: true }]}
         value={{}}
         onChange={onChange}
       />,
@@ -231,8 +217,8 @@ describe("CustomFieldsEditor — lista pesquisável mostra o que a busca acha (#
     expect(onChange).toHaveBeenCalledWith({ destino: "Recife" });
   });
 
-  it("lista fechada e nada pendente: o Enter segue para o formulário", () => {
-    const { onChange, input } = montar();
+  it("With the list closed and nothing pending, Enter proceeds to the form", () => {
+    const { onChange, input } = mount();
     fireEvent.focus(input);
     fireEvent.keyDown(input, { key: "Escape" });
     expect(screen.queryByRole("listbox")).toBeNull();
@@ -240,8 +226,8 @@ describe("CustomFieldsEditor — lista pesquisável mostra o que a busca acha (#
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("seta depois do mouse e sair com Tab grava a destacada pela seta", () => {
-    const { onChange, input } = montar();
+  it("An arrow after mouse hover and leaving with Tab saves the arrow-highlighted option", () => {
+    const { onChange, input } = mount();
     fireEvent.focus(input);
     fireEvent.mouseEnter(screen.getByRole("option", { name: "São Luís (MA)" }));
     fireEvent.keyDown(input, { key: "ArrowDown" });
@@ -249,16 +235,16 @@ describe("CustomFieldsEditor — lista pesquisável mostra o que a busca acha (#
     expect(onChange).toHaveBeenCalledWith({ destino: "sao-paulo-sp" });
   });
 
-  it("'gramado' e sair sem escolher: avisa e não grava (sem palpite por pedaço)", () => {
-    const { onChange, input } = montar();
+  it("'gramado' and leaving without selection warns and does not save, without partial guessing", () => {
+    const { onChange, input } = mount();
     fireEvent.change(input, { target: { value: "gramado" } });
     fireEvent.blur(input);
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByText(AVISO)).toBeTruthy();
+    expect(screen.getByText(NOTICE)).toBeTruthy();
   });
 
-  it("'Sao' é ambíguo: sair sem escolher avisa e não grava", () => {
-    const { onChange, input } = montar();
+  it("'Sao' is ambiguous: leaving without selection warns and does not save", () => {
+    const { onChange, input } = mount();
     fireEvent.change(input, { target: { value: "Sao" } });
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
       "São Paulo (SP)",
@@ -266,31 +252,31 @@ describe("CustomFieldsEditor — lista pesquisável mostra o que a busca acha (#
     ]);
     fireEvent.blur(input);
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByText(AVISO)).toBeTruthy();
+    expect(screen.getByText(NOTICE)).toBeTruthy();
   });
 
-  it("a lista e a opção destacada são trazidas à vista dentro do container que rola", () => {
+  it("The list and highlighted option are scrolled into view within the scrolling container", () => {
     const original = Element.prototype.scrollIntoView;
-    const vistos: Element[] = [];
+    const seenItems: Element[] = [];
     Element.prototype.scrollIntoView = function (this: Element) {
-      vistos.push(this);
+      seenItems.push(this);
     };
     try {
-      const { input } = montar();
+      const { input } = mount();
       fireEvent.change(input, { target: { value: "Sao" } });
-      expect(vistos).toContain(screen.getByRole("listbox"));
+      expect(seenItems).toContain(screen.getByRole("listbox"));
 
       fireEvent.keyDown(input, { key: "ArrowDown" });
       fireEvent.keyDown(input, { key: "ArrowDown" });
-      expect(vistos.at(-1)).toBe(screen.getByRole("option", { name: "São Luís (MA)" }));
+      expect(seenItems.at(-1)).toBe(screen.getByRole("option", { name: "São Luís (MA)" }));
     } finally {
       Element.prototype.scrollIntoView = original;
     }
   });
 });
 
-describe("CustomFieldsEditor — lista pesquisável com MÚLTIPLA ESCOLHA (#3182)", () => {
-  const FORNECEDORES: CustomFieldDef[] = [
+describe("CustomFieldsEditor — searchable list with MULTIPLE SELECTION (#3182)", () => {
+  const SUPPLIERS: CustomFieldDef[] = [
     {
       key: "fornecedores",
       label: "Fornecedores",
@@ -303,81 +289,77 @@ describe("CustomFieldsEditor — lista pesquisável com MÚLTIPLA ESCOLHA (#3182
       ],
     },
   ];
-  const AVISO = "That value isn't in the list. Choose one of the options.";
+  const NOTICELocal = "That value isn't in the list. Choose one of the options.";
 
-  /** Um harness CONTROLADO: é o registro que volta para a tela a cada escolha. */
-  function Harness({ inicial }: { inicial?: unknown }) {
+  function Harness({ inicial: initial }: { inicial?: unknown }) {
     const [v, setV] = useState<Record<string, unknown>>(
-      inicial === undefined ? {} : { fornecedores: inicial },
+      initial === undefined ? {} : { fornecedores: initial },
     );
-    return <CustomFieldsEditor mode="lead" fields={FORNECEDORES} value={v} onChange={setV} />;
+    return <CustomFieldsEditor mode="lead" fields={SUPPLIERS} value={v} onChange={setV} />;
   }
-  function escolher(input: HTMLElement, texto: string) {
-    fireEvent.change(input, { target: { value: texto } });
+  function choose(input: HTMLElement, textLocal: string) {
+    fireEvent.change(input, { target: { value: textLocal } });
     fireEvent.keyDown(input, { key: "ArrowDown" });
     fireEvent.keyDown(input, { key: "Enter" });
   }
 
-  it("os escolhidos aparecem como CHIPS, e a lista de opções não é despejada na ficha", () => {
+  it("Chosen items appear as CHIPS without dumping all options into the record", () => {
     render(<Harness inicial={["consolidadora-a", "seguradora-c"]} />);
-    // Os DOIS valores gravados aparecem, pelo rótulo da opção…
     expect(screen.getByText("Consolidadora A")).toBeTruthy();
     expect(screen.getByText("Seguradora C")).toBeTruthy();
-    // …e o que NÃO foi escolhido não ocupa espaço: a lista inteira de opções
-    // era o que tornava o modo múltiplo inviável com listas longas.
     expect(screen.queryByText("Operadora B")).toBeNull();
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
-  it("escolher duas opções no MESMO campo grava as duas — a segunda não sobrescreve", () => {
+  it("Choosing two options in the SAME field saves both — the second does not overwrite", () => {
     render(<Harness />);
     const input = screen.getByRole("combobox", { name: /Fornecedores/ });
-    escolher(input, "consolidadora");
+    choose(input, "consolidadora");
     expect(screen.getByText("Consolidadora A")).toBeTruthy();
 
-    escolher(input, "operadora");
+    choose(input, "operadora");
     expect(screen.getByText("Consolidadora A")).toBeTruthy();
     expect(screen.getByText("Operadora B")).toBeTruthy();
   });
 
-  it("grava o `value` CANÔNICO do apelido digitado, com um chip por opção", () => {
+  it("Saves the CANONICAL `value` of the typed alias with one chip per option", () => {
     render(<Harness />);
     const input = screen.getByRole("combobox", { name: /Fornecedores/ });
-    escolher(input, "consol a");
+    choose(input, "consol a");
     expect(screen.getAllByText("Consolidadora A")).toHaveLength(1);
   });
 
-  it("escolher a MESMA opção de novo não duplica o chip", () => {
+  it("Choosing the SAME option again does not duplicate its chip", () => {
     render(<Harness inicial={["consolidadora-a"]} />);
     const input = screen.getByRole("combobox", { name: /Fornecedores/ });
-    escolher(input, "consolidadora");
+    choose(input, "consolidadora");
     expect(screen.getAllByText("Consolidadora A")).toHaveLength(1);
   });
 
-  it("remover um chip tira só ele", () => {
+  it("Removing a chip removes only that chip", () => {
     render(<Harness inicial={["consolidadora-a", "seguradora-c"]} />);
     fireEvent.click(screen.getByRole("button", { name: "Remove Consolidadora A" }));
     expect(screen.queryByText("Consolidadora A")).toBeNull();
     expect(screen.getByText("Seguradora C")).toBeTruthy();
   });
 
-  it("item fora da lista sem `allow_new`: não grava, explica e mantém os chips", () => {
+  it("An unlisted item without `allow_new` is not saved, explains why and retains chips", () => {
     render(<Harness inicial={["consolidadora-a"]} />);
     const input = screen.getByRole("combobox", { name: /Fornecedores/ });
     fireEvent.change(input, { target: { value: "Fornecedor X" } });
     expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
-    expect(screen.getByText(AVISO)).toBeTruthy();
+    expect(screen.getByText(NOTICELocal)).toBeTruthy();
     expect(screen.getByText("Consolidadora A")).toBeTruthy();
     expect(screen.queryByText("Fornecedor X")).toBeNull();
   });
 
-  it("com `allow_new`, o valor novo entra como chip, junto dos escolhidos", () => {
-    const comNovo: CustomFieldDef[] = [{ ...FORNECEDORES[0]!, allow_new: true }];
-    function HarnessNovo() {
+  it("With `allow_new`, a new value joins the selected items as a chip", () => {
+    const withNew: CustomFieldDef[] = [{ ...SUPPLIERS[0]!, allow_new: true }];
+    function HarnessNew() {
       const [v, setV] = useState<Record<string, unknown>>({ fornecedores: ["consolidadora-a"] });
-      return <CustomFieldsEditor mode="lead" fields={comNovo} value={v} onChange={setV} />;
+      return <CustomFieldsEditor mode="lead" fields={withNew} value={v} onChange={setV} />;
     }
-    render(<HarnessNovo />);
+    render(<HarnessNew />);
     const input = screen.getByRole("combobox", { name: /Fornecedores/ });
     fireEvent.change(input, { target: { value: "  Operadora Nova  " } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -385,109 +367,108 @@ describe("CustomFieldsEditor — lista pesquisável com MÚLTIPLA ESCOLHA (#3182
     expect(screen.getByText("Operadora Nova")).toBeTruthy();
   });
 
-  it("valor ÚNICO já gravado (o campo virou múltiplo depois) aparece como chip e sobrevive à próxima escolha", () => {
-    let gravado: unknown;
-    function HarnessLegado() {
+  it("An existing SINGLE value in a subsequently multiple field appears as a chip and survives the next choice", () => {
+    let stored: unknown;
+    function HarnessLegacy() {
       const [v, setV] = useState<Record<string, unknown>>({ fornecedores: "consolidadora-a" });
       return (
         <CustomFieldsEditor
           mode="lead"
-          fields={FORNECEDORES}
+          fields={SUPPLIERS}
           value={v}
           onChange={(n) => {
-            gravado = n.fornecedores;
+            stored = n.fornecedores;
             setV(n);
           }}
         />
       );
     }
-    render(<HarnessLegado />);
+    render(<HarnessLegacy />);
     expect(screen.getByText("Consolidadora A")).toBeTruthy();
-    escolher(screen.getByRole("combobox", { name: /Fornecedores/ }), "operadora");
-    expect(gravado).toEqual(["consolidadora-a", "operadora-b"]);
+    choose(screen.getByRole("combobox", { name: /Fornecedores/ }), "operadora");
+    expect(stored).toEqual(["consolidadora-a", "operadora-b"]);
   });
 });
 
-describe("CustomFieldsEditor — múltipla escolha compacta (#2979)", () => {
-  const SERVICOS = Array.from({ length: 20 }, (_, i) => ({
+describe("CustomFieldsEditor — compact multiple selection (#2979)", () => {
+  const SERVICES = Array.from({ length: 20 }, (_, i) => ({
     value: `servico-${i + 1}`,
     label: `Serviço ${i + 1}`,
   }));
-  SERVICOS[6] = { value: "cruzeiro", label: "Cruzeiro" };
-  const TIPO: CustomFieldDef[] = [
-    { key: "tipo_servico", label: "Tipo de serviço", type: "multiselect", options: SERVICOS },
+  SERVICES[6] = { value: "cruzeiro", label: "Cruzeiro" };
+  const TYPE: CustomFieldDef[] = [
+    { key: "tipo_servico", label: "Tipo de serviço", type: "multiselect", options: SERVICES },
   ];
-  const AVISO = "That value isn't in the list. Choose one of the options.";
+  const NOTICELocal2 = "That value isn't in the list. Choose one of the options.";
 
   function Harness({
-    inicial,
-    campos = TIPO,
-    aoGravar,
+    inicial: initialLocal,
+    campos: fieldsLocal = TYPE,
+    aoGravar: onSave,
   }: {
     inicial?: unknown;
     campos?: CustomFieldDef[];
     aoGravar?: (v: unknown) => void;
   }) {
     const [v, setV] = useState<Record<string, unknown>>(
-      inicial === undefined ? {} : { tipo_servico: inicial },
+      initialLocal === undefined ? {} : { tipo_servico: initialLocal },
     );
     return (
       <CustomFieldsEditor
         mode="lead"
-        fields={campos}
+        fields={fieldsLocal}
         value={v}
         onChange={(n) => {
-          aoGravar?.(n.tipo_servico);
+          onSave?.(n.tipo_servico);
           setV(n);
         }}
       />
     );
   }
 
-  it("20 opções não viram 20 caixinhas: só os marcados aparecem, como chips", () => {
+  it("20 options do not become 20 checkboxes: only selected items appear as chips", () => {
     render(<Harness inicial={["servico-2", "servico-3"]} />);
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(screen.getByText("Serviço 2")).toBeTruthy();
     expect(screen.getByText("Serviço 3")).toBeTruthy();
     expect(screen.queryByText("Serviço 4")).toBeNull();
     expect(screen.queryByRole("listbox")).toBeNull();
-    // O rótulo continua apontando para o campo.
     expect(screen.getByRole("combobox", { name: /Tipo de serviço/ })).toBeTruthy();
   });
 
-  it("buscar e escolher grava o `value` da opção, somado à lista — o mesmo registro das caixinhas", () => {
-    let gravado: unknown;
-    render(<Harness inicial={["servico-2"]} aoGravar={(v) => (gravado = v)} />);
+  it("Searching and choosing saves the option `value`, adding it to the same list as checkboxes", () => {
+    let storedLocal: unknown;
+    render(<Harness inicial={["servico-2"]} aoGravar={(v) => (storedLocal = v)} />);
     const input = screen.getByRole("combobox", { name: /Tipo de serviço/ });
     fireEvent.change(input, { target: { value: "cruz" } });
     fireEvent.click(screen.getByRole("option", { name: "Cruzeiro" }));
-    expect(gravado).toEqual(["servico-2", "cruzeiro"]);
+    expect(storedLocal).toEqual(["servico-2", "cruzeiro"]);
     expect(screen.getByText("Cruzeiro")).toBeTruthy();
   });
 
-  it("ao focar, a lista abre com as opções para escolher sem digitar", () => {
+  it("On focus, the list opens with selectable options without typing", () => {
     render(<Harness />);
     fireEvent.focus(screen.getByRole("combobox", { name: /Tipo de serviço/ }));
     expect(screen.getByRole("option", { name: "Serviço 1" })).toBeTruthy();
   });
 
-  it("remover um chip tira só ele do registro", () => {
-    let gravado: unknown;
-    render(<Harness inicial={["servico-2", "cruzeiro"]} aoGravar={(v) => (gravado = v)} />);
+  it("Removing a chip removes only that item from the record", () => {
+    let storedLocal2: unknown;
+    render(<Harness inicial={["servico-2", "cruzeiro"]} aoGravar={(v) => (storedLocal2 = v)} />);
     fireEvent.click(screen.getByRole("button", { name: "Remove Cruzeiro" }));
-    expect(gravado).toEqual(["servico-2"]);
+    expect(storedLocal2).toEqual(["servico-2"]);
     expect(screen.queryByText("Cruzeiro")).toBeNull();
   });
 
-  it("texto fora das opções não entra, nem com `allow_new` (chave só da lista pesquisável)", () => {
-    const comNovo: CustomFieldDef[] = [{ ...TIPO[0]!, allow_new: true }];
-    const aoGravar = vi.fn();
-    render(<Harness inicial={["servico-2"]} campos={comNovo} aoGravar={aoGravar} />);
+  it("Unlisted text is rejected even with `allow_new`, a searchable-list-only key", () => {
+    const withNewLocal: CustomFieldDef[] = [{ ...TYPE[0]!, allow_new: true }];
+    const onSaveLocal = vi.fn();
+    render(<Harness inicial={["servico-2"]} campos={withNewLocal} aoGravar={onSaveLocal} />);
     const input = screen.getByRole("combobox", { name: /Tipo de serviço/ });
     fireEvent.change(input, { target: { value: "Safári" } });
     expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
-    expect(screen.getByText(AVISO)).toBeTruthy();
-    expect(aoGravar).not.toHaveBeenCalled();
+    expect(screen.getByText(NOTICELocal2)).toBeTruthy();
+    expect(onSaveLocal).not.toHaveBeenCalled();
     expect(screen.queryByText("This field accepts a new value, outside the list.")).toBeNull();
   });
 });

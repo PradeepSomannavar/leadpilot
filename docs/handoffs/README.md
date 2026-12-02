@@ -1,72 +1,72 @@
-# Handoffs arquivados
+# Archived Handoffs
 
-Toda a documentação de **processo** do DeskcommCRM está nesta pasta. Handoff é o
-diário de um épico: o que foi tentado, o que foi medido, o que ficou aberto. É
-documentação de *processo*, não contrato de produto — **trate como estado, não
-como verdade**. O que é verdade está em [`../index.md`](../index.md) e no
-código.
+All of DeskcommCRM's **process** documentation is in this folder. Handoff is the
+diary of an epic: what was attempted, what was measured, what remained open. It is
+*process* documentation, not product contract — **treat as state, not
+as true**. What is true is in [`../index.md`](../index.md) and in the
+code.
 
-## A convenção
+## The convention
 
-A raiz do repositório **não** guarda mais `HANDOFF*.md`. Todo handoff vive aqui,
-encerrado ou não. Até setembro de 2026 valia a regra anterior ("épico vivo
-mantém o handoff na raiz, épico encerrado vai para cá"), e ela falhou: 12
-arquivos se acumularam na raiz, a lista da convenção citava 3 deles, e quatro
-carregavam identificador de produção num repositório público. Um handoff de
-épico encerrado na raiz vira documentação de produto sem revisão — a raiz é o
-diretório que o mundo lê primeiro.
+The repository root **no longer** holds `HANDOFF*.md`. Every handoff lives here,
+closed or not. Until September 2026, the previous rule was valid ("living epic
+keeps the handoff at the root, epic over goes here"), and she failed: 12
+files accumulated at the root, the convention list cited 3 of them, and four
+carried production identifier in a public repository. A handoff of
+epic closed at the root becomes product documentation without review — the root is the
+directory that the world reads first.
 
-O gate que impede a volta é
+The gate that prevents the return is
 [`tests/unit/handoff-na-raiz-nao-volta.test.ts`](../../tests/unit/handoff-na-raiz-nao-volta.test.ts):
-ele reprova `HANDOFF*` na raiz **e** reprova identificador de produção nos
-arquivos desta pasta. Estar nesta pasta não torna o arquivo seguro — o conteúdo
-continua sendo lido.
+it fails `HANDOFF*` in the root **and** fails production identifier in the
+files in this folder. Being in this folder does not make the file safe — the contents
+continues to be read.
 
-## Sobre dado de cliente
+## About customer data
 
-Quando um handoff registra uma reprodução real, o registro vai **pseudonimizado**:
-o **formato** do identificador sobrevive (é o que mantém o defeito
-reproduzível e é o que dá ao gate o que casar), o **valor** não. Um
-`remoteJidAlt` sintético, um UUID-nil, um `@exemplo-ficcao.invalid`. Apagar a
-linha inteira também não é a resposta: o defeito documentado é a evidência do
-produto, e perdê-lo é perder a única memória de por que a correção existe.
+When a handoff records a real playback, the record is **pseudonymized**:
+the **format** of the identifier survives (it is what maintains the defect
+reproducible and is what gives the gate what to match), the **value** is not. One
+Synthetic `remoteJidAlt`, a UUID-nil, a `@exemplo-ficcao.invalid`. Delete the
+whole line is also not the answer: the documented defect is evidence of the
+product, and to lose it is to lose the only memory of why the fix exists.
 
-A pseudonimização é deliberadamente **visível**: quem lê o arquivo vê o rótulo e
-sabe que o valor não está ali. Dado escondido em repositório público é o
-defeito, não a mitigação.
+Pseudonymization is deliberately **visible**: whoever reads the file sees the label and
+You know the value isn’t there. Data hidden in a public repository is the
+defect, not mitigation.
 
-## O que está aqui
+## What's here
 
-Arquivos que já estavam nesta pasta antes da [#638](../../../../issues) e os 12
-que vieram da raiz estão igualmente indexados.
+Files that were already in this folder before [#638](../../../../issues) and the 12
+that came from the root are equally indexed.
 
-| Documento | Assunto |
+| Document | Subject |
 |---|---|
 | [`HANDOFF-canais-oficial.md`](HANDOFF-canais-oficial.md) | HANDOFF — WhatsApp API Oficial (seam de canais) |
-| [`HANDOFF-casos-humanos.md`](HANDOFF-casos-humanos.md) | HANDOFF — Casos Humanos |
+| [`HANDOFF-casos-humanos.md`](HANDOFF-casos-humanos.md) | HANDOFF — Human Cases |
 | [`HANDOFF-conversa-vira-lead.md`](HANDOFF-conversa-vira-lead.md) | HANDOFF — A conversa vira lead (spec 17) |
 | [`HANDOFF-crm-vivo.md`](HANDOFF-crm-vivo.md) | HANDOFF — CRM Vivo |
 | [`HANDOFF-followup-vivo.md`](HANDOFF-followup-vivo.md) | HANDOFF — Follow-up Vivo |
-| [`HANDOFF-fv-w1-fila.md`](HANDOFF-fv-w1-fila.md) | FV-W1-FILA — o dossiê do follow-up e a intervenção humana |
-| [`HANDOFF-handoff-avisa-o-lead.md`](HANDOFF-handoff-avisa-o-lead.md) | HANDOFF — o handoff avisa o lead antes de silenciar |
-| [`HANDOFF-harness-evolution.md`](HANDOFF-harness-evolution.md) | HANDOFF — Épico Evolução do Harness |
+| [`HANDOFF-fv-w1-fila.md`](HANDOFF-fv-w1-fila.md) | FV-W1-FILA — the follow-up dossier and human intervention |
+| [`HANDOFF-handoff-avisa-o-lead.md`](HANDOFF-handoff-avisa-o-lead.md) | HANDOFF — handoff notifies the lead before silencing |
+| [`HANDOFF-harness-evolution.md`](HANDOFF-harness-evolution.md) | HANDOFF — Epic Harness Evolution |
 | [`HANDOFF-ia-360.md`](HANDOFF-ia-360.md) | HANDOFF — IA 360 |
-| [`HANDOFF-inbox-multimodal.md`](HANDOFF-inbox-multimodal.md) | HANDOFF — Épico "Inbox Multimodal + Agente de Vendas" (6 ondas) |
-| [`HANDOFF-indice-de-atrito.md`](HANDOFF-indice-de-atrito.md) | HANDOFF — Índice de Atrito (spec 17) |
+| [`HANDOFF-inbox-multimodal.md`](HANDOFF-inbox-multimodal.md) | HANDOFF — Epic "Inbox Multimodal + Sales Agent" (6 waves) |
+| [`HANDOFF-indice-de-atrito.md`](HANDOFF-indice-de-atrito.md) | HANDOFF — Friction Index (spec 17) |
 | [`HANDOFF-lgpd.md`](HANDOFF-lgpd.md) | HANDOFF — LGPD · achados e estado |
-| [`HANDOFF-marca-propria.md`](HANDOFF-marca-propria.md) | HANDOFF — Marca Própria (whitelabel) |
-| [`HANDOFF.md`](HANDOFF.md) | HANDOFF — Sistema de Follow-up Inteligente |
-| [`HANDOFF-operacao-visivel.md`](HANDOFF-operacao-visivel.md) | HANDOFF — Épico "Operação Visível" (telas de transparência do agente) |
-| [`HANDOFF-provedores-de-ia.md`](HANDOFF-provedores-de-ia.md) | HANDOFF — Provedores de IA: painel, logs e OpenRouter |
-| [`HANDOFF-silencio-retomada-humana-nao-gruda.md`](HANDOFF-silencio-retomada-humana-nao-gruda.md) | HANDOFF — o silêncio de 3h da retomada humana não gruda no banco |
-| [`HANDOFF-sistema-vivo-consertos.md`](HANDOFF-sistema-vivo-consertos.md) | HANDOFF — Consertos sob a doutrina do Sistema Vivo |
-| [`HANDOFF-tres-papeis.md`](HANDOFF-tres-papeis.md) | HANDOFF — Os três papéis do agente (Conversador · Operador · Segurança) |
+| [`HANDOFF-marca-propria.md`](HANDOFF-marca-propria.md) | HANDOFF — Private Brand (whitelabel) |
+| [`HANDOFF.md`](HANDOFF.md) | HANDOFF — Intelligent Follow-up System |
+| [`HANDOFF-operacao-visivel.md`](HANDOFF-operacao-visivel.md) | HANDOFF — Epic "Operation Visible" (agent transparency screens) |
+| [`HANDOFF-provedores-de-ia.md`](HANDOFF-provedores-de-ia.md) | HANDOFF — AI Providers: Dashboard, Logs and OpenRouter |
+| [`HANDOFF-silencio-retomada-humana-nao-gruda.md`](HANDOFF-silencio-retomada-humana-nao-gruda.md) | HANDOFF — the 3-hour silence of human recovery doesn't stick to the bank |
+| [`HANDOFF-sistema-vivo-consertos.md`](HANDOFF-sistema-vivo-consertos.md) | HANDOFF — Repairs under the doctrine of the Living System |
+| [`HANDOFF-tres-papeis.md`](HANDOFF-tres-papeis.md) | HANDOFF — The three roles of the agent (Chatter · Operator · Security) |
 | [`HANDOFF-wave1-devvivo.md`](HANDOFF-wave1-devvivo.md) | Waves 1 e 2 — DevVivo · 2026-07-24 |
 
-Também aqui: [`BRIEFING-*.md`](.) e [`CONTRATO-wave5.md`](CONTRATO-wave5.md) (briefing e contrato de onda), [`waves/`](waves/) (um arquivo por onda) e
+Also here: [`BRIEFING-*.md`](.) and [`CONTRATO-wave5.md`](CONTRATO-wave5.md) (briefing and wave contract), [`waves/`](waves/) (one file per wave) and
 [`2026-08-24-historico-de-captacao-e-abordagem-por-ia.md`](2026-08-24-historico-de-captacao-e-abordagem-por-ia.md).
 
-## Documento novo
+## New document
 
-Escreva o handoff do épico **aqui**, desde o primeiro dia, e registre-o na tabela
-acima. O gate cobra as duas metades: o arquivo nesta pasta e a linha no índice.
+Write the epic handoff **here**, from day one, and record it in the table
+above. The gate charges both halves: the file in this folder and the line in the index.

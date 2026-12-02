@@ -1,45 +1,45 @@
-# ENTREGA — Frente 2 · Telas da Agenda (@VPS)
+# DELIVERY — Front 2 · Agenda Screens (@VPS)
 
 prova-em-tela: tests/e2e/agenda-kit-visual.spec.ts
 
-> Esta frente TEM pixel, então a linha acima não é uma promessa: a spec existe,
-> roda no CI (`SPECS_PARTE_2` do `e2e.yml`) e fechou **17/17** no momento deste
-> registro. Declaro assim mesmo porque o gate do maestro
-> (`tests/unit/entrega-sem-tela-declara-quem-prova.test.ts`) confere que o
-> caminho existe — e um registro que passa por já ser verdade custa nada e
-> mantém o formato uniforme para quem varrer depois.
+> This front HAS pixels, so the line above is not a promise: the spec exists,
+> runs on CI (`SPECS_PARTE_2` from `e2e.yml`) and closed **17/17** at the time of writing
+> registration. I declare anyway because the maestro's gate
+> (`tests/unit/entrega-sem-tela-declara-quem-prova.test.ts`) checks that the
+> path exists — and a record that passes for already being true costs nothing and
+> maintains uniform shape for anyone who sweeps later.
 
-## O que está provado, e por qual asserção
+## What is proven, and by what assertion
 
-| # | o que a asserção garante |
+| # | what the assertion guarantees |
 |---|---|
-| 1 | a grade troca de visão pelo clique, e cada visão desenha o que promete |
-| 2 | a régua do agora cai no minuto certo — medida em pixels, não a olho |
-| 3 | a coluna de horários não existe no 1º tempo e entra ao escolher o dia (0 → 278px, painel 702 → 979px) |
-| 4 | quem pediu para não receber mensagem: marca igual, e a tela avisa ANTES |
-| 5 | e quem aceita mensagem NÃO vê o aviso (o par que impede aviso-sempre) |
-| 6 | dia sem horário nasce apagado e não aceita clique |
-| 7 | filtrar por pessoa isola a agenda dela — e só a dela |
-| 8 | dois agendamentos no mesmo horário dividem a largura, medido por geometria |
-| 9 | ocupação do Google é ocupação: não abre, e não usa cor de pessoa |
-| 10 | as 8 trilhas passam em contraste e são distinguíveis nos DOIS temas |
-| 11 | controle que promete ação ou FAZ, ou está desabilitado com o motivo |
-| 12 | o número que a tela afirma é o número que a tela mede |
-| 13 | a data em pt-br não maiúscula a preposição (varredura do texto renderizado) |
-| 14 | o histórico separa as 4 abas, e cancelado não aparece em próximos |
-| 15 | o histórico não oferece ação que não pode cumprir |
-| 16 | o passado registra o desfecho — senão `realizado` e `faltou` ficam sem escritor |
-| 17 | evidência visual: claro, escuro e celular |
+| 1 | the grid changes views by clicking, and each view draws what it promises |
+| 2 | the now ruler falls at the right minute — measured in pixels, not by eye |
+| 3 | the times column does not exist in the 1st half and is added when choosing the day (0 → 278px, panel 702 → 979px) |
+| 4 | who asked not to receive a message: mark the same, and the screen warns you BEFORE |
+| 5 | and whoever accepts the message DOES NOT see the warning (the pair that prevents warning-always) |
+| 6 | day without time is born erased and does not accept clicks |
+| 7 | filtering by person isolates their calendar — and only theirs |
+| 8 | two appointments at the same time share the width, measured by geometry |
+| 9 | occupation of Google is occupation: does not open, and does not use person color |
+| 10 | the 8 tracks pass in contrast and are distinguishable in the TWO themes |
+| 11 | control that promises action or DOES, or is disabled with reason |
+| 12 | the number the screen states is the number the screen measures |
+| 13 | the date in pt-br does not capitalize the preposition (rendered text scan) |
+| 14 | the history separates the 4 tabs, and canceled does not appear in the next |
+| 15 | history does not offer action it cannot fulfill |
+| 16 | the past records the outcome — otherwise `realizado` and `faltou` are left without a writer |
+| 17 | visual evidence: light, dark and cell phone |
 
-Evidência visual: `kit-visual-claro.png`, `kit-visual-escuro.png`,
-`kit-visual-celular.png`, `painel-coluna-aberta.png` (nesta pasta).
+Visual evidence: `kit-visual-claro.png`, `kit-visual-escuro.png`,
+`kit-visual-celular.png`, `painel-coluna-aberta.png` (in this folder).
 
-## O que esta frente NÃO prova, e depende da frente 1
+## What this front does NOT prove, and depends on front 1
 
-Marcar, remarcar, cancelar, registrar desfecho e filtrar **com dado real**, mais o
-histórico alimentado pelo banco. Até lá `/app/agenda` cai no estado vazio
-(decisão 18) e todo controle que dependeria da API nasce desabilitado **com o
-motivo à vista** — nunca habilitado e inerte.
+Mark, reschedule, cancel, record outcome and filter **with real data**, plus the
+history powered by the bank. Until then `/app/agenda` falls into the empty state
+(decision 18) and all control that would depend on the API is disabled **with the
+motive in sight** — never enabled and inert.
 
-Quando a frente 1 subir, o que muda é **quem passa a prop**. A tela, o histórico e
-o kit não mudam: foram desenhados contra os tipos, não contra a fixture.
+When front 1 rises, what changes is **who becomes prop**. The screen, history and
+the kit does not change: they were designed against the types, not against the fixture.

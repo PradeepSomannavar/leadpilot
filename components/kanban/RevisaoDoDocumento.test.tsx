@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RevisaoDoDocumento } from "./RevisaoDoDocumento";
 
-const PROPOSTA = {
+const PROPOSAL = {
   id: "p1",
   campo: "localizador",
   rotulo: "Localizador",
@@ -17,7 +17,7 @@ const PROPOSTA = {
   expires_at: "2099-01-01T00:00:00.000Z",
 };
 
-function respondeJson(body: unknown, ok = true, status = 200) {
+function respondsJson(body: unknown, ok = true, status = 200) {
   return Promise.resolve({
     ok,
     status,
@@ -25,7 +25,7 @@ function respondeJson(body: unknown, ok = true, status = 200) {
   } as Response);
 }
 
-describe("a revisão do documento no card (#3316)", () => {
+describe("Document review on the card (#3316)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -34,21 +34,17 @@ describe("a revisão do documento no card (#3316)", () => {
     vi.restoreAllMocks();
   });
 
-  it("⭐ mostra o valor proposto, o atual, o TRECHO de onde veio e o documento", async () => {
+  it("⭐ Shows proposed value, current value, source EXCERPT and document", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => respondeJson({ data: { propostas: [PROPOSTA] } })),
+      vi.fn(() => respondsJson({ data: { propostas: [PROPOSAL] } })),
     );
 
     render(<RevisaoDoDocumento leadId="l1" podeDecidir />);
 
-    // O valor que a IA leu e o que está no card hoje, lado a lado.
     expect(await screen.findByText("ABC123")).toBeInTheDocument();
     expect(screen.getByText(/today:/)).toBeInTheDocument();
-    // O trecho é a coluna que permite CONFERIR em vez de acreditar: sem ele a
-    // proposta não nasce no servidor, e sem ele a tela não deveria confirmá-la.
     expect(screen.getByText(/Localizador: ABC123/)).toBeInTheDocument();
-    // O arquivo, para abrir o documento ao lado do trecho.
     expect(screen.getByRole("link", { name: /Open the document/ })).toHaveAttribute(
       "href",
       "/api/v1/leads/l1/attachments/a1/media",
@@ -56,8 +52,8 @@ describe("a revisão do documento no card (#3316)", () => {
     expect(screen.getByText(/Nothing has been saved to the card yet\./)).toBeInTheDocument();
   });
 
-  it("sem nada pendente a seção NÃO existe — seção vazia ensina a ignorar o espaço", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => respondeJson({ data: { propostas: [] } })));
+  it("With nothing pending, the section does NOT exist — empty sections teach users to ignore space", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => respondsJson({ data: { propostas: [] } })));
 
     const { container } = render(<RevisaoDoDocumento leadId="l1" podeDecidir />);
 
@@ -65,44 +61,42 @@ describe("a revisão do documento no card (#3316)", () => {
     expect(container.querySelector('[data-peca="revisao-do-documento"]')).toBeNull();
   });
 
-  it("'Está certo, salvar' manda a decisão SEM `valor` — aceitar não é corrigir", async () => {
+  it("Accept-and-save sends the decision WITHOUT `valor` — accepting is not correcting", async () => {
     const fetchMock = vi.fn((url: string, init?: RequestInit) =>
       url.endsWith("/field-proposals")
-        ? respondeJson({ data: { propostas: [PROPOSTA] } })
-        : respondeJson({ data: { decision: "accepted", campo: "localizador" } }),
+        ? respondsJson({ data: { propostas: [PROPOSAL] } })
+        : respondsJson({ data: { decision: "accepted", campo: "localizador" } }),
     );
     vi.stubGlobal("fetch", fetchMock);
-    const aoDecidir = vi.fn();
+    const onDecide = vi.fn();
     const user = userEvent.setup();
 
-    render(<RevisaoDoDocumento leadId="l1" podeDecidir aoDecidir={aoDecidir} />);
+    render(<RevisaoDoDocumento leadId="l1" podeDecidir aoDecidir={onDecide} />);
     await user.click(await screen.findByRole("button", { name: "That's correct, save" }));
 
-    await waitFor(() => expect(aoDecidir).toHaveBeenCalled());
-    const chamada = fetchMock.mock.calls.find(([url]) => String(url).includes("/field-proposals/p1"));
-    expect(chamada).toBeDefined();
-    const corpo = JSON.parse(String(chamada?.[1]?.body));
-    expect(corpo).toEqual({ decision: "accept" });
-    expect("valor" in corpo).toBe(false);
+    await waitFor(() => expect(onDecide).toHaveBeenCalled());
+    const call = fetchMock.mock.calls.find(([url]) => String(url).includes("/field-proposals/p1"));
+    expect(call).toBeDefined();
+    const bodyLocal = JSON.parse(String(call?.[1]?.body));
+    expect(bodyLocal).toEqual({ decision: "accept" });
+    expect("valor" in bodyLocal).toBe(false);
   });
 
-  it("⭐ a pessoa CORRIGE e o corpo leva o valor digitado — a IA lê errado", async () => {
+  it("⭐ The person CORRECTS and the body carries the typed value — AI can misread", async () => {
     const fetchMock = vi.fn((url: string, init?: RequestInit) =>
       url.endsWith("/field-proposals")
-        ? respondeJson({ data: { propostas: [PROPOSTA] } })
-        : respondeJson({ data: { decision: "accepted", campo: "localizador" } }),
+        ? respondsJson({ data: { propostas: [PROPOSAL] } })
+        : respondsJson({ data: { decision: "accepted", campo: "localizador" } }),
     );
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
 
     render(<RevisaoDoDocumento leadId="l1" podeDecidir />);
 
-    const campo = await screen.findByRole("textbox", { name: /Correct Localizador/ });
-    // O input nasce com o valor PROPOSTO: corrigir é editar o que está lá, não
-    // digitar tudo de novo.
-    expect(campo).toHaveValue("ABC123");
-    await user.clear(campo);
-    await user.type(campo, "XYZ789");
+    const field = await screen.findByRole("textbox", { name: /Correct Localizador/ });
+    expect(field).toHaveValue("ABC123");
+    await user.clear(field);
+    await user.type(field, "XYZ789");
     await user.click(screen.getByRole("button", { name: "That's correct, save" }));
 
     await waitFor(() =>
@@ -110,18 +104,18 @@ describe("a revisão do documento no card (#3316)", () => {
         true,
       ),
     );
-    const chamada = fetchMock.mock.calls.find(([url]) => String(url).includes("/field-proposals/p1"));
-    expect(JSON.parse(String(chamada?.[1]?.body))).toEqual({
+    const callLocal = fetchMock.mock.calls.find(([url]) => String(url).includes("/field-proposals/p1"));
+    expect(JSON.parse(String(callLocal?.[1]?.body))).toEqual({
       decision: "accept",
       valor: "XYZ789",
     });
   });
 
-  it("o 409 do servidor ('venceu pelo prazo') aparece na tela e a proposta FICA", async () => {
+  it("Server 409 for expiration appears on screen and the proposal REMAINS", async () => {
     const fetchMock = vi.fn((url: string, init?: RequestInit) =>
       url.endsWith("/field-proposals")
-        ? respondeJson({ data: { propostas: [PROPOSTA] } })
-        : respondeJson(
+        ? respondsJson({ data: { propostas: [PROPOSAL] } })
+        : respondsJson(
             { error: { message: "This suggestion expired due to its deadline." } },
             false,
             409,
@@ -133,14 +127,12 @@ describe("a revisão do documento no card (#3316)", () => {
     render(<RevisaoDoDocumento leadId="l1" podeDecidir />);
     await user.click(await screen.findByRole("button", { name: "That's correct, save" }));
 
-    // A frase do servidor, não uma genérica: é ela que explica por que o clique
-    // não valeu. E a proposta continua na tela — sumir diria "decidido".
     expect(await screen.findByText("This suggestion expired due to its deadline.")).toBeInTheDocument();
     expect(screen.getByText("ABC123")).toBeInTheDocument();
   });
 
-  it("quem não pode editar o card LÊ a fila, mas não vê botão de decisão", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => respondeJson({ data: { propostas: [PROPOSTA] } })));
+  it("Users unable to edit the card can READ the queue but see no decision button", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => respondsJson({ data: { propostas: [PROPOSAL] } })));
 
     render(<RevisaoDoDocumento leadId="l1" podeDecidir={false} />);
 

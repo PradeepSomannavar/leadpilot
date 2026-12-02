@@ -10,19 +10,19 @@ import { createKnowledgeVersion } from "@/lib/ai/rag/version";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/embed", () => ({
   embedTexts: vi.fn(),
-  SemChaveDeEmbeddingError: class SemChaveDeEmbeddingError extends Error {},
+  SemChaveDeEmbeddingError: class WithoutKeyOfEmbeddingError extends Error {},
 }));
 vi.mock("@/lib/ai/embeddings/chave", () => ({
   resolverChaveDeEmbedding: vi.fn(),
-  FamiliaDaBaseIlegivelError: class FamiliaDaBaseIlegivelError extends Error {},
-  // O par real, copiado: o módulo real puxa env e banco no import.
-  modeloDeEmbedding: (provedor: string) =>
-    provedor === "google" ? "google/gemini-embedding-001" : "openai/text-embedding-3-small",
+  FamiliaDaBaseIlegivelError: class FamilyOfBaseIlegivelError extends Error {},
+
+  modeloDeEmbedding: (provider: string) =>
+    provider === "google" ? "google/gemini-embedding-001" : "openai/text-embedding-3-small",
 }));
 vi.mock("@/lib/ai/rag/debounce", () => ({ acquireDebounce: vi.fn() }));
 vi.mock("@/lib/ai/rag/ingest/documento", () => ({
   extrairTextoDoArquivo: vi.fn(),
-  ErroDeExtracao: class ErroDeExtracao extends Error {},
+  ErroDeExtracao: class ErrorExtraction extends Error {},
 }));
 vi.mock("@/lib/ai/rag/version", () => ({
   createKnowledgeVersion: vi.fn(),
@@ -33,7 +33,7 @@ vi.mock("@/lib/ai/rag/version", () => ({
 
 const FAQ = [{ question: "Qual o prazo?", answer: "Cinco dias úteis." }];
 
-const EVENTO = {
+const EVENT = {
   id: "ev-1",
   organization_id: "org-1",
   event_type: "knowledge_source.updated",
@@ -44,11 +44,11 @@ const EVENTO = {
   created_at: new Date().toISOString(),
 };
 
-let fonte: Record<string, unknown>;
-let modeloDaVersaoAtiva: string;
+let source: Record<string, unknown>;
+let templateOfVersionActive: string;
 let carimbos: Array<Record<string, unknown>> = [];
 
-function fonteBase(): Record<string, unknown> {
+function sourceBase(): Record<string, unknown> {
   return {
     id: "ks-1",
     organization_id: "org-1",
@@ -64,45 +64,45 @@ function fonteBase(): Record<string, unknown> {
   };
 }
 
-/** Roda uma indexação completa e devolve o hash que ela gravou na fonte. */
-async function indexarUmaVez(): Promise<string> {
-  await processRagIndexer(EVENTO as never);
-  const sucesso = carimbos.find((c) => c["last_index_status"] === "success");
-  expect(sucesso?.["content_hash"], "a indexação grava o hash do conteúdo").toEqual(expect.any(String));
-  return sucesso!["content_hash"] as string;
+
+async function indexOneTime(): Promise<string> {
+  await processRagIndexer(EVENT as never);
+  const success = carimbos.find((c) => c["last_index_status"] === "success");
+  expect(success?.["content_hash"], "a indexação grava o hash do conteúdo").toEqual(expect.any(String));
+  return success!["content_hash"] as string;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  fonte = fonteBase();
-  modeloDaVersaoAtiva = "openai/text-embedding-3-small";
+  source = sourceBase();
+  templateOfVersionActive = "openai/text-embedding-3-small";
   carimbos = [];
 
   vi.mocked(createAdminClient).mockReturnValue({
-    from: (tabela: string) => {
-      const leitura = (dado: () => unknown) => {
-        const cadeia = {
-          select: () => cadeia,
-          eq: () => cadeia,
-          order: () => Promise.resolve({ data: dado(), error: null }),
-          maybeSingle: () => Promise.resolve({ data: dado(), error: null }),
+    from: (table: string) => {
+      const reading = (data: () => unknown) => {
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          order: () => Promise.resolve({ data: data(), error: null }),
+          maybeSingle: () => Promise.resolve({ data: data(), error: null }),
         };
-        return cadeia;
+        return chain;
       };
-      if (tabela === "ai_knowledge_sources") {
+      if (table === "ai_knowledge_sources") {
         return {
-          ...leitura(() => fonte),
-          update: (campos: Record<string, unknown>) => {
-            carimbos.push(campos);
-            const escrita = { eq: () => escrita, then: (ok: (v: unknown) => void) => ok({ error: null }) };
-            return escrita;
+          ...reading(() => source),
+          update: (fields: Record<string, unknown>) => {
+            carimbos.push(fields);
+            const write = { eq: () => write, then: (ok: (v: unknown) => void) => ok({ error: null }) };
+            return write;
           },
         };
       }
-      if (tabela === "ai_faq_items") return leitura(() => FAQ);
-      if (tabela === "ai_knowledge_versions") return leitura(() => ({ embedding_model: modeloDaVersaoAtiva }));
-      if (tabela === "ai_chunks") return { upsert: () => Promise.resolve({ error: null }) };
-      throw new Error(`tabela não dublada no teste: ${tabela}`);
+      if (table === "ai_faq_items") return reading(() => FAQ);
+      if (table === "ai_knowledge_versions") return reading(() => ({ embedding_model: templateOfVersionActive }));
+      if (table === "ai_chunks") return { upsert: () => Promise.resolve({ error: null }) };
+      throw new Error(`tabela não dublada no teste: ${table}`);
     },
   } as never);
 
@@ -112,15 +112,15 @@ beforeEach(() => {
   vi.mocked(createKnowledgeVersion).mockResolvedValue({ versionId: "v-1", versionNumber: 1 } as never);
 });
 
-describe("rag-indexer — pulo incremental por hash do conteúdo", () => {
-  it("conteúdo igual, já pronto e no mesmo modelo: pula, sem versão nem embedding, e mantém `success`", async () => {
-    const hash = await indexarUmaVez();
-    fonte = { ...fonteBase(), content_hash: hash, last_index_status: "success", active_kb_version_id: "v-1" };
+describe("rag-indexer — incremental skip per content hash", () => {
+  it("same content, ready-made and in the same model: skips, without versioning or embedding, and maintains `success`", async () => {
+    const hash = await indexOneTime();
+    source = { ...sourceBase(), content_hash: hash, last_index_status: "success", active_kb_version_id: "v-1" };
     carimbos = [];
     vi.mocked(createKnowledgeVersion).mockClear();
     vi.mocked(embedTexts).mockClear();
 
-    const r = await processRagIndexer(EVENTO as never);
+    const r = await processRagIndexer(EVENT as never);
 
     expect(r).toMatchObject({ status: "skipped", detail: "sem_mudanca" });
     expect(createKnowledgeVersion).not.toHaveBeenCalled();
@@ -128,39 +128,39 @@ describe("rag-indexer — pulo incremental por hash do conteúdo", () => {
     expect(carimbos.at(-1)).toEqual({ last_index_status: "success" });
   });
 
-  it("controle: o hash gravado é o do conteúdo — não um valor constante", async () => {
-    const hash = await indexarUmaVez();
+  it("control: the recorded hash is that of the content — not a constant value", async () => {
+    const hash = await indexOneTime();
     expect(hash).toBe(computeContentHash("Pergunta: Qual o prazo?\nResposta: Cinco dias úteis."));
   });
 
-  it("conteúdo mudou: reindexa", async () => {
-    fonte = { ...fonteBase(), content_hash: "hash-de-outro-conteudo", last_index_status: "success", active_kb_version_id: "v-1" };
+  it("content changed: reindex", async () => {
+    source = { ...sourceBase(), content_hash: "hash-de-outro-conteudo", last_index_status: "success", active_kb_version_id: "v-1" };
 
-    const r = await processRagIndexer(EVENTO as never);
+    const r = await processRagIndexer(EVENT as never);
 
     expect(r.status).toBe("ok");
     expect(createKnowledgeVersion).toHaveBeenCalledTimes(1);
   });
 
-  it("mesmo conteúdo, mas a versão ativa é de OUTRO modelo: reindexa", async () => {
-    const hash = await indexarUmaVez();
-    fonte = { ...fonteBase(), content_hash: hash, last_index_status: "success", active_kb_version_id: "v-1" };
-    modeloDaVersaoAtiva = "google/gemini-embedding-001";
+  it("same content, but the active version is from ANOTHER model: reindexes", async () => {
+    const hash = await indexOneTime();
+    source = { ...sourceBase(), content_hash: hash, last_index_status: "success", active_kb_version_id: "v-1" };
+    templateOfVersionActive = "google/gemini-embedding-001";
     vi.mocked(createKnowledgeVersion).mockClear();
 
-    const r = await processRagIndexer(EVENTO as never);
+    const r = await processRagIndexer(EVENT as never);
 
     expect(r.status).toBe("ok");
     expect(createKnowledgeVersion).toHaveBeenCalledTimes(1);
   });
 
-  it("trocou para o Google, mesmo conteúdo, versão ativa da OpenAI: reindexa e grava o modelo do Google", async () => {
-    const hash = await indexarUmaVez();
-    fonte = { ...fonteBase(), content_hash: hash, last_index_status: "success", active_kb_version_id: "v-1" };
+  it("switched to Google, same content, active version of OpenAI: reindexes and writes Google model", async () => {
+    const hash = await indexOneTime();
+    source = { ...sourceBase(), content_hash: hash, last_index_status: "success", active_kb_version_id: "v-1" };
     vi.mocked(resolverChaveDeEmbedding).mockResolvedValue({ origem: "org", provedor: "google" } as never);
     vi.mocked(createKnowledgeVersion).mockClear();
 
-    const r = await processRagIndexer(EVENTO as never);
+    const r = await processRagIndexer(EVENT as never);
 
     expect(r.status).toBe("ok");
     expect(createKnowledgeVersion).toHaveBeenCalledWith(
@@ -168,38 +168,38 @@ describe("rag-indexer — pulo incremental por hash do conteúdo", () => {
     );
   });
 
-  it("controle: já no Google, mesmo conteúdo, versão ativa do Google: pula", async () => {
-    const hash = await indexarUmaVez();
-    fonte = { ...fonteBase(), content_hash: hash, last_index_status: "success", active_kb_version_id: "v-1" };
-    modeloDaVersaoAtiva = "google/gemini-embedding-001";
+  it("control: already on Google, same content, active Google version: skip", async () => {
+    const hash = await indexOneTime();
+    source = { ...sourceBase(), content_hash: hash, last_index_status: "success", active_kb_version_id: "v-1" };
+    templateOfVersionActive = "google/gemini-embedding-001";
     vi.mocked(resolverChaveDeEmbedding).mockResolvedValue({ origem: "org", provedor: "google" } as never);
     vi.mocked(createKnowledgeVersion).mockClear();
 
-    const r = await processRagIndexer(EVENTO as never);
+    const r = await processRagIndexer(EVENT as never);
 
     expect(r).toMatchObject({ status: "skipped", detail: "sem_mudanca" });
     expect(createKnowledgeVersion).not.toHaveBeenCalled();
   });
 
-  it("mesmo conteúdo, mas a última indexação falhou: reindexa", async () => {
-    const hash = await indexarUmaVez();
-    fonte = { ...fonteBase(), content_hash: hash, last_index_status: "failed", active_kb_version_id: "v-1" };
+  it("same content but last indexing failed: reindex", async () => {
+    const hash = await indexOneTime();
+    source = { ...sourceBase(), content_hash: hash, last_index_status: "failed", active_kb_version_id: "v-1" };
     vi.mocked(createKnowledgeVersion).mockClear();
 
-    const r = await processRagIndexer(EVENTO as never);
+    const r = await processRagIndexer(EVENT as never);
 
     expect(r.status).toBe("ok");
     expect(createKnowledgeVersion).toHaveBeenCalledTimes(1);
   });
 
-  // Terceira revisão do #1864: sem a família, nenhuma chave indexa — nem a da
-  // outra. O evento volta pela fila em vez de ativar uma versão de outro modelo.
-  it("a família da base não pôde ser lida: não indexa e devolve retry", async () => {
+
+
+  it("the base family could not be read: does not index and returns retry", async () => {
     vi.mocked(resolverChaveDeEmbedding).mockRejectedValue(
       new (FamiliaDaBaseIlegivelError as unknown as new (m: string) => Error)("banco fora"),
     );
 
-    const r = await processRagIndexer(EVENTO as never);
+    const r = await processRagIndexer(EVENT as never);
 
     expect(r).toMatchObject({ status: "retry", detail: "familia_da_base_ilegivel" });
     expect(createKnowledgeVersion).not.toHaveBeenCalled();

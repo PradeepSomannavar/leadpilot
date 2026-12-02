@@ -1,7 +1,4 @@
-/**
- * Adapter WAHA-via-CRM (F2-25) — o ÚNICO ChannelAdapter da v1. ENVOLVE (não
- * reescreve) o sink idempotente F2-06 (send-message.ts) e o espelho de saúde do …
- */
+
 import type pg from 'pg';
 
 import type {
@@ -19,13 +16,13 @@ import { CrmTransportError, type CrmEdgeConfig } from '../crm/mcp-client';
 import { sendTurnMessage, SendToolError } from '../crm/send-message';
 import { SESSION_HEALTHY_STATUS } from '../crm/session-watchdog';
 
-/** id do canal da v1 — o único adapter (WAHA através do sink do CRM). */
+
 export const WAHA_VIA_CRM_CHANNEL = 'waha_via_crm';
 
 export class WahaChannelAdapter implements ChannelAdapter {
   readonly channel = WAHA_VIA_CRM_CHANNEL;
-  // Campos declarados + atribuídos no corpo (não parameter properties): o daemon
-  // roda em `node --experimental-strip-types` (strip-only), que não transforma.
+
+
   private readonly db: pg.Pool;
   private readonly crmCfg: CrmEdgeConfig;
 
@@ -50,8 +47,8 @@ export class WahaChannelAdapter implements ChannelAdapter {
           return { kind: 'failed', idempotencyKey: outcome.idempotencyKey, messageId: outcome.crmMessageId };
       }
     } catch (err) {
-      // Transporte/tool do CRM é transiente por contrato do sink (o ledger fica
-      // 'requested' e o replay com a MESMA key dedupa — F2-06) → vira …
+
+
       if (err instanceof CrmTransportError || err instanceof SendToolError) {
         return { kind: 'unavailable', reason: err.name };
       }
@@ -59,7 +56,7 @@ export class WahaChannelAdapter implements ChannelAdapter {
     }
   }
 
-  /** "digitando…" antes da 1ª bolha do turno. */
+
   async signalTyping(input: { tenantId: string; conversationId: string }): Promise<void> {
     await sinalizarDigitando(this.crmCfg.supabase, {
       organizationId: input.tenantId,
@@ -87,14 +84,14 @@ export class WahaChannelAdapter implements ChannelAdapter {
   }
 
   capabilities(): ChannelCapabilities {
-    // WAHA entrega texto livre a qualquer hora — sem janela de serviço nem
-    // aprovação de template (contraste com a Cloud API, ver doc).
+
+
     return { freeformAnytime: true, serviceWindowHours: null };
   }
 
   costPerMessage(): ChannelCost {
-    // WAHA = custo flat de infra (0 por mensagem). A Cloud API cobra per-message
-    // a partir de out/2026 — quando esse adapter existir, o preço é knob de config.
+
+
     return { perMessageUsdCents: 0, model: 'flat' };
   }
 }

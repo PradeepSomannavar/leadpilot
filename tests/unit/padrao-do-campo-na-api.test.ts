@@ -31,13 +31,13 @@ import {
 } from "@/lib/leads/padrao-do-campo";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const CONTATO = "33333333-3333-4333-8333-333333333333";
-const FUNIL = "44444444-4444-4444-8444-444444444444";
-const ETAPA = "55555555-5555-4555-8555-555555555555";
-const USUARIO = "11111111-1111-4111-8111-111111111111";
+const CONTACT = "33333333-3333-4333-8333-333333333333";
+const PIPELINE = "44444444-4444-4444-8444-444444444444";
+const STAGE = "55555555-5555-4555-8555-555555555555";
+const USER = "11111111-1111-4111-8111-111111111111";
 
-/** O campo do exemplo da issue. */
-const CAMPO_IDADES = {
+/** The field from the issue example. */
+const FIELD_IDADES = {
   key: "idades",
   label: "Idades das crianças",
   type: "text",
@@ -45,28 +45,28 @@ const CAMPO_IDADES = {
   mensagem_padrao: "Use só números separados por vírgula, ex.: 2,9",
 };
 
-const CAMPO_IDADES_DO_CONTATO = { ...CAMPO_IDADES, escopo: "contato" };
+const FIELD_IDADES_CONTACT = { ...FIELD_IDADES, escopo: "contato" };
 
 const ctx: HandlerCtx = {
   organization_id: ORG,
-  actor: { type: "user", id: USUARIO },
+  actor: { type: "user", id: USER },
   requestId: "req-1",
   idioma: "en",
 };
 
-/** `custom_fields` sem nenhuma definição de padrão — o campo livre de sempre. */
-const CAMPO_LIVRE = { key: "idades", label: "Idades das crianças", type: "text" };
 
-// ── O banco falso dos CONTATOS ───────────────────────────────────────────────
+const FIELD_FREE = { key: "idades", label: "Idades das crianças", type: "text" };
 
-function bancoDeContatos(
+
+
+function databaseOfContacts(
   fields: unknown[],
-  opcoes: { gravados?: Record<string, unknown>; outrosFunis?: unknown[][] } = {},
+  options: { gravados?: Record<string, unknown>; outrosFunis?: unknown[][] } = {},
 ) {
   const inserts: Array<Record<string, unknown>> = [];
   const updates: Array<Record<string, unknown>> = [];
-  const existente = {
-    id: CONTATO,
+  const existing = {
+    id: CONTACT,
     organization_id: ORG,
     is_anonymized: false,
     tags: [] as string[],
@@ -75,43 +75,43 @@ function bancoDeContatos(
     name: "Ana",
     display_name: null,
     consent: {},
-    custom_fields: (opcoes.gravados ?? {}) as Record<string, unknown>,
+    custom_fields: (options.gravados ?? {}) as Record<string, unknown>,
   };
 
-  const from = (tabela: string) => {
-    let escrita: Record<string, unknown> | null = null;
+  const from = (table: string) => {
+    let write: Record<string, unknown> | null = null;
     const c: Record<string, unknown> = {};
-    const mesmo = () => c;
-    c.select = mesmo;
-    c.order = mesmo;
-    c.limit = mesmo;
-    c.eq = mesmo;
-    c.in = mesmo;
-    c.is = mesmo;
-    c.insert = (linha: Record<string, unknown>) => {
-      escrita = linha;
-      inserts.push(linha);
+    const same = () => c;
+    c.select = same;
+    c.order = same;
+    c.limit = same;
+    c.eq = same;
+    c.in = same;
+    c.is = same;
+    c.insert = (row: Record<string, unknown>) => {
+      write = row;
+      inserts.push(row);
       return c;
     };
-    c.update = (linha: Record<string, unknown>) => {
-      escrita = linha;
-      updates.push(linha);
+    c.update = (row: Record<string, unknown>) => {
+      write = row;
+      updates.push(row);
       return c;
     };
-    const linha = () => (tabela === "contacts" ? { ...existente, ...(escrita ?? {}) } : null);
+    const row = () => (table === "contacts" ? { ...existing, ...(write ?? {}) } : null);
     c.single = async () => ({
-      data: tabela === "contacts" ? { ...linha(), id: "ct-novo" } : null,
+      data: table === "contacts" ? { ...row(), id: "ct-novo" } : null,
       error: null,
     });
-    c.maybeSingle = async () => ({ data: linha(), error: null });
-    c.then = (ok: (v: unknown) => unknown, ruim?: (e: unknown) => unknown) =>
+    c.maybeSingle = async () => ({ data: row(), error: null });
+    c.then = (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) =>
       Promise.resolve({
         data:
-          tabela === "crm_pipelines"
-            ? [{ settings: { fields } }, ...(opcoes.outrosFunis ?? []).map((f) => ({ settings: { fields: f } }))]
+          table === "crm_pipelines"
+            ? [{ settings: { fields } }, ...(options.outrosFunis ?? []).map((f) => ({ settings: { fields: f } }))]
             : [],
         error: null,
-      }).then(ok, ruim);
+      }).then(ok, bad);
     return c;
   };
 
@@ -122,69 +122,69 @@ function bancoDeContatos(
   };
 }
 
-// ── O banco falso dos LEADS ──────────────────────────────────────────────────
 
-function bancoDeLeads(
+
+function databaseOfLeads(
   fields: unknown[],
-  opcoes: { gravados?: Record<string, unknown> } = {},
+  options: { gravados?: Record<string, unknown> } = {},
 ) {
   const inserts: Array<Record<string, unknown>> = [];
   const updates: Array<Record<string, unknown>> = [];
-  const gravado: Record<string, unknown> = {
+  const recorded: Record<string, unknown> = {
     id: "lead-1",
     organization_id: ORG,
-    pipeline_id: FUNIL,
-    stage_id: ETAPA,
+    pipeline_id: PIPELINE,
+    stage_id: STAGE,
     title: "Rent",
     tags: [],
-    custom_fields: (opcoes.gravados ?? {}) as Record<string, unknown>,
+    custom_fields: (options.gravados ?? {}) as Record<string, unknown>,
     updated_at: "2026-09-15T12:00:00.000Z",
     contact_id: null,
   };
 
-  const from = (tabela: string) => {
-    let escrita: Record<string, unknown> | null = null;
+  const from = (table: string) => {
+    let write: Record<string, unknown> | null = null;
     const q: Record<string, unknown> = {};
-    const mesmo = () => q;
-    for (const nome of ["select", "eq", "neq", "is", "order", "limit"]) q[nome] = mesmo;
-    q.insert = (linha: Record<string, unknown>) => {
-      escrita = linha;
-      inserts.push(linha);
+    const same = () => q;
+    for (const name of ["select", "eq", "neq", "is", "order", "limit"]) q[name] = same;
+    q.insert = (row: Record<string, unknown>) => {
+      write = row;
+      inserts.push(row);
       return q;
     };
-    q.update = (linha: Record<string, unknown>) => {
-      escrita = linha;
-      updates.push(linha);
+    q.update = (row: Record<string, unknown>) => {
+      write = row;
+      updates.push(row);
       return q;
     };
-    const linha = () => {
-      if (tabela !== "crm_leads") return null;
-      if (tabela === "crm_leads" && !escrita) return { ...gravado };
-      return { ...gravado, ...(escrita ?? {}) };
+    const row = () => {
+      if (table !== "crm_leads") return null;
+      if (table === "crm_leads" && !write) return { ...recorded };
+      return { ...recorded, ...(write ?? {}) };
     };
     q.maybeSingle = async () => {
-      if (tabela === "crm_stages")
-        return { data: { id: ETAPA, pipeline_id: FUNIL, organization_id: ORG }, error: null };
-      if (tabela === "crm_pipelines") return { data: { settings: { fields } }, error: null };
-      if (tabela === "organizations")
+      if (table === "crm_stages")
+        return { data: { id: STAGE, pipeline_id: PIPELINE, organization_id: ORG }, error: null };
+      if (table === "crm_pipelines") return { data: { settings: { fields } }, error: null };
+      if (table === "organizations")
         return { data: { currency: "BRL", settings: { currency: "BRL" } }, error: null };
-      return { data: linha(), error: null };
+      return { data: row(), error: null };
     };
     q.single = async () => ({
       data:
-        tabela === "crm_leads"
+        table === "crm_leads"
           ? {
-              ...(escrita ?? {}),
+              ...(write ?? {}),
               id: "lead-1",
-              pipeline_id: FUNIL,
-              stage_id: ETAPA,
+              pipeline_id: PIPELINE,
+              stage_id: STAGE,
               title: "Rent",
             }
           : null,
       error: null,
     });
-    q.then = (ok: (v: unknown) => unknown, ruim?: (e: unknown) => unknown) =>
-      Promise.resolve({ data: null, error: null }).then(ok, ruim);
+    q.then = (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) =>
+      Promise.resolve({ data: null, error: null }).then(ok, bad);
     return q;
   };
 
@@ -198,42 +198,42 @@ function bancoDeLeads(
   };
 }
 
-async function recusa(promise: Promise<unknown>): Promise<ApiError> {
-  const erro = await promise.then(
+async function refusal(promise: Promise<unknown>): Promise<ApiError> {
+  const error = await promise.then(
     () => null,
     (e: unknown) => e,
   );
-  expect(erro, "a escrita deveria ter sido recusada").toBeInstanceOf(ApiError);
-  return erro as ApiError;
+  expect(error, "a escrita deveria ter sido recusada").toBeInstanceOf(ApiError);
+  return error as ApiError;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("POST /api/v1/contacts — o valor fora do padrão não nasce", () => {
-  it("recusa com 422, a frase DO CAMPO, e não grava nada", async () => {
-    const { cliente, inserts } = bancoDeContatos([CAMPO_IDADES_DO_CONTATO]);
+describe("POST /api/v1/contacts — non-standard value is not created", () => {
+  it("refuses with 422, the phrase DO FIELD, and does not record anything", async () => {
+    const { cliente: customer, inserts } = databaseOfContacts([FIELD_IDADES_CONTACT]);
 
-    const erro = await recusa(
-      createContactHandler(cliente, ctx, {
+    const error = await refusal(
+      createContactHandler(customer, ctx, {
         name: "Ana",
         source: "manual",
         custom_fields: { idades: "dois" },
       }),
     );
 
-    expect(erro.status).toBe(422);
-    expect(erro.code).toBe("custom_field_pattern_mismatch");
-    expect(erro.message).toBe("Use só números separados por vírgula, ex.: 2,9");
-    expect(erro.details).toEqual({ recusas: [{ campo: "idades", motivo: "fora_do_padrao" }] });
+    expect(error.status).toBe(422);
+    expect(error.code).toBe("custom_field_pattern_mismatch");
+    expect(error.message).toBe("Use só números separados por vírgula, ex.: 2,9");
+    expect(error.details).toEqual({ recusas: [{ campo: "idades", motivo: "fora_do_padrao" }] });
     expect(inserts, "nada foi gravado torto").toHaveLength(0);
   });
 
-  it("o valor que casa passa e chega ao banco intacto", async () => {
-    const { cliente, inserts } = bancoDeContatos([CAMPO_IDADES_DO_CONTATO]);
+  it("the value that goes through and reaches the bank intact", async () => {
+    const { cliente: customer, inserts } = databaseOfContacts([FIELD_IDADES_CONTACT]);
 
-    await createContactHandler(cliente, ctx, {
+    await createContactHandler(customer, ctx, {
       name: "Ana",
       source: "manual",
       custom_fields: { idades: "2,9" },
@@ -243,10 +243,10 @@ describe("POST /api/v1/contacts — o valor fora do padrão não nasce", () => {
     expect(inserts[0]).toMatchObject({ custom_fields: { idades: "2,9" } });
   });
 
-  it("sem `padrao` no campo, o valor livre segue gravando — o de sempre", async () => {
-    const { cliente, inserts } = bancoDeContatos([CAMPO_LIVRE]);
+  it("without `padrao` in the field, the free value continues recording — as usual", async () => {
+    const { cliente: customer, inserts } = databaseOfContacts([FIELD_FREE]);
 
-    await createContactHandler(cliente, ctx, {
+    await createContactHandler(customer, ctx, {
       name: "Ana",
       source: "manual",
       custom_fields: { idades: "dois e meio, com espaço" },
@@ -255,44 +255,44 @@ describe("POST /api/v1/contacts — o valor fora do padrão não nasce", () => {
     expect(inserts).toHaveLength(1);
   });
 
-  it("regex inválida configurada fecha com 422 legível — não 500", async () => {
-    const { cliente, inserts } = bancoDeContatos([
-      { ...CAMPO_IDADES_DO_CONTATO, padrao: "^\\d{1,2(" },
+  it("invalid regex configured closes with readable 422 — not 500", async () => {
+    const { cliente: customer, inserts } = databaseOfContacts([
+      { ...FIELD_IDADES_CONTACT, padrao: "^\\d{1,2(" },
     ]);
 
-    const erro = await recusa(
-      createContactHandler(cliente, ctx, {
+    const error = await refusal(
+      createContactHandler(customer, ctx, {
         name: "Ana",
         source: "manual",
         custom_fields: { idades: "2,9" },
       }),
     );
 
-    expect(erro.status).toBe(422);
-    expect(erro.code).toBe("custom_field_pattern_invalid");
-    expect(erro.message).toBe(MENSAGEM_DE_PADRAO_INVALIDO);
+    expect(error.status).toBe(422);
+    expect(error.code).toBe("custom_field_pattern_invalid");
+    expect(error.message).toBe(MENSAGEM_DE_PADRAO_INVALIDO);
     expect(inserts).toHaveLength(0);
   });
 
 });
 
-describe("PATCH /api/v1/contacts/{id} — a mesma régua na edição", () => {
-  it("recusa o valor fora do padrão e o contato não é atualizado", async () => {
-    const { cliente, updates } = bancoDeContatos([CAMPO_IDADES_DO_CONTATO]);
+describe("PATCH /api/v1/contacts/{id} — same ruler when editing", () => {
+  it("rejects the non-standard value and the contact is not updated", async () => {
+    const { cliente: customer, updates } = databaseOfContacts([FIELD_IDADES_CONTACT]);
 
-    const erro = await recusa(
-      patchContactHandler(cliente, ctx, CONTATO, { custom_fields: { idades: "123" } }),
+    const error = await refusal(
+      patchContactHandler(customer, ctx, CONTACT, { custom_fields: { idades: "123" } }),
     );
 
-    expect(erro.status).toBe(422);
-    expect(erro.message).toBe("Use só números separados por vírgula, ex.: 2,9");
+    expect(error.status).toBe(422);
+    expect(error.message).toBe("Use só números separados por vírgula, ex.: 2,9");
     expect(updates, "nada foi atualizado").toHaveLength(0);
   });
 
-  it("o valor que casa atualiza, e campos SEM padrão seguem livres", async () => {
-    const { cliente, updates } = bancoDeContatos([CAMPO_IDADES_DO_CONTATO, CAMPO_LIVRE]);
+  it("the value that matches updates, and standard SEM fields remain free", async () => {
+    const { cliente: customer, updates } = databaseOfContacts([FIELD_IDADES_CONTACT, FIELD_FREE]);
 
-    await patchContactHandler(cliente, ctx, CONTATO, {
+    await patchContactHandler(customer, ctx, CONTACT, {
       custom_fields: { idades: "2,9", observacao: "escrevi o que quis" },
     });
 
@@ -303,17 +303,17 @@ describe("PATCH /api/v1/contacts/{id} — a mesma régua na edição", () => {
   });
 });
 
-describe("POST /api/v1/leads — a criação pergunta o mesmo", () => {
-  it("recusa o valor fora do padrão ANTES de nascer o negócio", async () => {
-    const { cliente, inserts } = bancoDeLeads([CAMPO_IDADES]);
+describe("POST /api/v1/leads — creation asks the same", () => {
+  it("refuses non-standard value BEFORE the business is created", async () => {
+    const { cliente: customer, inserts } = databaseOfLeads([FIELD_IDADES]);
 
-    const erro = await recusa(
+    const error = await refusal(
       createLeadHandler(
-        cliente,
+        customer,
         { organization_id: ORG, actor: ctx.actor, requestId: "req-1", idioma: "en" },
         {
-          pipeline_id: FUNIL,
-          stage_id: ETAPA,
+          pipeline_id: PIPELINE,
+          stage_id: STAGE,
           title: "Rent",
           tags: [],
           source: "manual",
@@ -322,21 +322,21 @@ describe("POST /api/v1/leads — a criação pergunta o mesmo", () => {
       ),
     );
 
-    expect(erro.status).toBe(422);
-    expect(erro.code).toBe("custom_field_pattern_mismatch");
-    expect(erro.message).toBe("Use só números separados por vírgula, ex.: 2,9");
+    expect(error.status).toBe(422);
+    expect(error.code).toBe("custom_field_pattern_mismatch");
+    expect(error.message).toBe("Use só números separados por vírgula, ex.: 2,9");
     expect(inserts).toHaveLength(0);
   });
 
-  it("o valor que casa cria o negócio como antes", async () => {
-    const { cliente, inserts } = bancoDeLeads([CAMPO_IDADES]);
+  it("the value that home creates the business as before", async () => {
+    const { cliente: customer, inserts } = databaseOfLeads([FIELD_IDADES]);
 
     await createLeadHandler(
-      cliente,
+      customer,
       { organization_id: ORG, actor: ctx.actor, requestId: "req-1", idioma: "en" },
       {
-        pipeline_id: FUNIL,
-        stage_id: ETAPA,
+        pipeline_id: PIPELINE,
+        stage_id: STAGE,
         title: "Rent",
         tags: [],
         source: "manual",
@@ -349,23 +349,23 @@ describe("POST /api/v1/leads — a criação pergunta o mesmo", () => {
   });
 });
 
-describe("PATCH /api/v1/leads/{id} — a edição também", () => {
-  it("recusa o valor fora do padrão e não mexe nos campos", async () => {
-    const { cliente, updates } = bancoDeLeads([CAMPO_IDADES]);
+describe("PATCH /api/v1/leads/{id} — editing too", () => {
+  it("refuses non-standard values and does not change the fields", async () => {
+    const { cliente: customer, updates } = databaseOfLeads([FIELD_IDADES]);
 
-    const erro = await recusa(
-      updateLeadHandler(cliente, ctx, "lead-1", { custom_fields: { idades: "abc" } }),
+    const error = await refusal(
+      updateLeadHandler(customer, ctx, "lead-1", { custom_fields: { idades: "abc" } }),
     );
 
-    expect(erro.status).toBe(422);
-    expect(erro.message).toBe("Use só números separados por vírgula, ex.: 2,9");
+    expect(error.status).toBe(422);
+    expect(error.message).toBe("Use só números separados por vírgula, ex.: 2,9");
     expect(updates).toHaveLength(0);
   });
 
-  it("sem `padrao`, a edição segue gravando o que a pessoa digitou", async () => {
-    const { cliente, updates } = bancoDeLeads([CAMPO_LIVRE]);
+  it("without `padrao`, editing continues recording what the person typed", async () => {
+    const { cliente: customer, updates } = databaseOfLeads([FIELD_FREE]);
 
-    await updateLeadHandler(cliente, ctx, "lead-1", {
+    await updateLeadHandler(customer, ctx, "lead-1", {
       custom_fields: { idades: "livre mesmo" },
     });
 
@@ -373,24 +373,24 @@ describe("PATCH /api/v1/leads/{id} — a edição também", () => {
   });
 });
 
-/** `tem_criancas` livre: é ele que manda no `mostrar_quando` de `idades`. */
-const CAMPO_TEM_CRIANCAS = { key: "tem_criancas", label: "Tem crianças", type: "text" };
 
-/** `idades` só aparece quando `tem_criancas = "sim"` (issue #2728). */
-const CAMPO_IDADES_ESCONDIDO = {
-  ...CAMPO_IDADES_DO_CONTATO,
+const FIELD_HAS_CRIANCAS = { key: "tem_criancas", label: "Tem crianças", type: "text" };
+
+
+const FIELD_IDADES_HIDDEN = {
+  ...FIELD_IDADES_CONTACT,
   mostrar_quando: { campo: "tem_criancas", operador: "igual", valor: "sim" },
 };
 
-describe("PATCH /api/v1/contacts/{id} — julga só o que mudou (#2814)", () => {
-  it("campo escondido com valor inválido GRAVADO não barra a troca do nome", async () => {
-    // O mapa inteiro vai no corpo — é o que a tela faz — mas `idades` já estava
-    // "dois" no banco: nada nele mudou, então não há formato a cobrar.
-    const { cliente, updates } = bancoDeContatos([CAMPO_TEM_CRIANCAS, CAMPO_IDADES_ESCONDIDO], {
+describe("PATCH /api/v1/contacts/{id} — judge only what changed (#2814)", () => {
+  it("hidden field with invalid value SAVED does not stop changing the name", async () => {
+
+
+    const { cliente: customer, updates } = databaseOfContacts([FIELD_HAS_CRIANCAS, FIELD_IDADES_HIDDEN], {
       gravados: { tem_criancas: "nao", idades: "dois" },
     });
 
-    await patchContactHandler(cliente, ctx, CONTATO, {
+    await patchContactHandler(customer, ctx, CONTACT, {
       name: "Ana Maria",
       custom_fields: { tem_criancas: "nao", idades: "dois" },
     });
@@ -399,29 +399,29 @@ describe("PATCH /api/v1/contacts/{id} — julga só o que mudou (#2814)", () => 
     expect(updates[0]).toMatchObject({ name: "Ana Maria" });
   });
 
-  it("mas o MESMO campo, quando o valor MUDA para fora do padrão, continua 422", async () => {
-    // A régua não foi desligada: ela olha o que a escrita realmente altera.
-    const { cliente, updates } = bancoDeContatos([CAMPO_TEM_CRIANCAS, CAMPO_IDADES_ESCONDIDO], {
+  it("but the SAME field, when the value CHANGES out of default, remains 422", async () => {
+
+    const { cliente: customer, updates } = databaseOfContacts([FIELD_HAS_CRIANCAS, FIELD_IDADES_HIDDEN], {
       gravados: { tem_criancas: "nao", idades: "2,9" },
     });
 
-    const erro = await recusa(
-      patchContactHandler(cliente, ctx, CONTATO, {
+    const error = await refusal(
+      patchContactHandler(customer, ctx, CONTACT, {
         custom_fields: { tem_criancas: "nao", idades: "dois" },
       }),
     );
 
-    expect(erro.status).toBe(422);
-    expect(erro.message).toBe("Use só números separados por vírgula, ex.: 2,9");
+    expect(error.status).toBe(422);
+    expect(error.message).toBe("Use só números separados por vírgula, ex.: 2,9");
     expect(updates).toHaveLength(0);
   });
 
-  it("edição pela lista de contatos: o mapa que a tela nem renderizou não recusa", async () => {
-    const { cliente, updates } = bancoDeContatos([CAMPO_IDADES_DO_CONTATO], {
+  it("editing via the contact list: the map that the screen has not even rendered does not refuse", async () => {
+    const { cliente: customer, updates } = databaseOfContacts([FIELD_IDADES_CONTACT], {
       gravados: { idades: "dois" },
     });
 
-    await patchContactHandler(cliente, ctx, CONTATO, {
+    await patchContactHandler(customer, ctx, CONTACT, {
       name: "Ana Maria",
       custom_fields: { idades: "dois" },
     });
@@ -431,13 +431,13 @@ describe("PATCH /api/v1/contacts/{id} — julga só o que mudou (#2814)", () => 
   });
 });
 
-describe("PATCH /api/v1/leads/{id} — a ficha do dossiê manda o form inteiro", () => {
-  it("campo intocado e fora do padrão não barra a edição", async () => {
-    const { cliente, updates } = bancoDeLeads([CAMPO_IDADES], {
+describe("PATCH /api/v1/leads/{id} — the dossier file sends the entire form", () => {
+  it("untouched and non-standard field does not bar editing", async () => {
+    const { cliente: customer, updates } = databaseOfLeads([FIELD_IDADES], {
       gravados: { idades: "dois", observacao: "anotado ontem" },
     });
 
-    await updateLeadHandler(cliente, ctx, "lead-1", {
+    await updateLeadHandler(customer, ctx, "lead-1", {
       title: "Aluguel — revisado",
       custom_fields: { idades: "dois", observacao: "anotado ontem" },
     });
@@ -445,94 +445,94 @@ describe("PATCH /api/v1/leads/{id} — a ficha do dossiê manda o form inteiro",
     expect(updates, "a edição do título tinha de passar").toHaveLength(1);
   });
 
-  it("valor que MUDOU para fora do padrão continua 422", async () => {
-    const { cliente, updates } = bancoDeLeads([CAMPO_IDADES], {
+  it("value that CHANGED out of default remains 422", async () => {
+    const { cliente: customer, updates } = databaseOfLeads([FIELD_IDADES], {
       gravados: { idades: "2,9" },
     });
 
-    const erro = await recusa(
-      updateLeadHandler(cliente, ctx, "lead-1", { custom_fields: { idades: "dois" } }),
+    const error = await refusal(
+      updateLeadHandler(customer, ctx, "lead-1", { custom_fields: { idades: "dois" } }),
     );
 
-    expect(erro.status).toBe(422);
+    expect(error.status).toBe(422);
     expect(updates).toHaveLength(0);
   });
 });
 
-// ─── O escopo (#2852): cada ficha com os campos dela ────────────────────────
 
-/** O mesmo campo, do NEGÓCIO, com outro padrão (o caso "dois funis"). */
-const CAMPO_IDADES_DO_NEGOCIO = {
-  ...CAMPO_IDADES,
+
+
+const FIELD_IDADES_DEAL = {
+  ...FIELD_IDADES,
   padrao: "^\\d{1,2}$",
   mensagem_padrao: "Só um número, ex.: 9",
 };
 
-describe("as duas réguas filtram por escopo (#2852)", () => {
-  it("contato: o padrão de um campo do NEGÓCIO não recusa a ficha do contato", async () => {
-    // Sem o filtro, `idades` (negocio) seria julgado na ficha do CONTATO — que
-    // nem conhece esse campo — e recusaria a gravação com a frase dele.
-    const { cliente, updates } = bancoDeContatos([CAMPO_IDADES_DO_NEGOCIO], {
+describe("the two rulers filter by scope (#2852)", () => {
+  it("contact: the default of a BUSINESS field does not reject the contact record", async () => {
+
+
+    const { cliente: customer, updates } = databaseOfContacts([FIELD_IDADES_DEAL], {
       gravados: { idades: "2,9" },
     });
 
-    await patchContactHandler(cliente, ctx, CONTATO, {
+    await patchContactHandler(customer, ctx, CONTACT, {
       custom_fields: { idades: "2,9" },
     });
 
     expect(updates).toHaveLength(1);
   });
 
-  it("contato: o padrão de um campo `contato` continua valendo", async () => {
-    const doContato = { ...CAMPO_IDADES, escopo: "contato" };
-    const { cliente, updates } = bancoDeContatos([doContato], { gravados: {} });
+  it("contact: the pattern of a `contato` field is still valid", async () => {
+    const contact = { ...FIELD_IDADES, escopo: "contato" };
+    const { cliente: customer, updates } = databaseOfContacts([contact], { gravados: {} });
 
-    const erro = await recusa(
-      patchContactHandler(cliente, ctx, CONTATO, { custom_fields: { idades: "dois" } }),
+    const error = await refusal(
+      patchContactHandler(customer, ctx, CONTACT, { custom_fields: { idades: "dois" } }),
     );
 
-    expect(erro.status).toBe(422);
+    expect(error.status).toBe(422);
     expect(updates).toHaveLength(0);
   });
 
-  it("organização com mais de um funil: o padrão do OUTRO funil não manda no contato", async () => {
-    const { cliente, updates } = bancoDeContatos([{ ...CAMPO_IDADES, escopo: "contato" }], {
+  it("organization with more than one funnel: the pattern of the OTHER funnel does not dictate the contact", async () => {
+    const { cliente: customer, updates } = databaseOfContacts([{ ...FIELD_IDADES, escopo: "contato" }], {
       gravados: {},
-      outrosFunis: [[CAMPO_IDADES_DO_NEGOCIO]],
+      outrosFunis: [[FIELD_IDADES_DEAL]],
     });
 
-    await patchContactHandler(cliente, ctx, CONTATO, { custom_fields: { idades: "2,9" } });
+    await patchContactHandler(customer, ctx, CONTACT, { custom_fields: { idades: "2,9" } });
 
     expect(updates).toHaveLength(1);
   });
 
-  it("negócio: o padrão de um campo `contato` não recusa o negócio", async () => {
-    const doContato = {
-      ...CAMPO_IDADES,
+  it("deal: the default of a `contato` field does not refuse the deal", async () => {
+    const contact = {
+      ...FIELD_IDADES,
       escopo: "contato",
       mensagem_padrao: "Frase do campo do contato",
     };
-    const { cliente, updates } = bancoDeLeads([doContato], { gravados: {} });
+    const { cliente: customer, updates } = databaseOfLeads([contact], { gravados: {} });
 
-    await updateLeadHandler(cliente, ctx, "lead-1", { custom_fields: { idades: "dois" } });
+    await updateLeadHandler(customer, ctx, "lead-1", { custom_fields: { idades: "dois" } });
 
     expect(updates, "o negócio não guarda campo de contato").toHaveLength(1);
   });
 });
 
-describe("criação que herda ou capta: quem não digitou não é barrado", () => {
-  const criar = (cliente: never, extra: Record<string, unknown>, opcoes = {}) =>
+describe("creation that inherits or captures: those who did not type are not barred", () => {
+  const create = (customer: never, extra: Record<string, unknown>, options = {}) =>
     createLeadHandler(
-      cliente,
+      customer,
       { organization_id: ORG, actor: ctx.actor, requestId: "req-1", idioma: "en" },
-      { pipeline_id: FUNIL, stage_id: ETAPA, title: "Rent", tags: [], source: "manual", ...extra },
-      opcoes,
+      { pipeline_id: PIPELINE, stage_id: STAGE, title: "Rent", tags: [], source: "manual", ...extra },
+      options,
     );
 
-  it("transferência entre funis: o valor antigo herdado da origem não barra o clone", async () => {
-    const { cliente, inserts } = bancoDeLeads([CAMPO_IDADES]);
+  it("transfer between funnels: the old value inherited from the origin does not stop the clone", async () => {
+    const { cliente: customer, inserts } = databaseOfLeads([FIELD_IDADES]);
 
-    await criar(cliente, {
+    await create(customer, {
       custom_fields: { idades: "dois" },
       custom_fields_da_origem: { idades: "dois" },
     });
@@ -542,24 +542,24 @@ describe("criação que herda ou capta: quem não digitou não é barrado", () =
     expect(inserts[0]).not.toHaveProperty("custom_fields_da_origem");
   });
 
-  it("mas o valor que DIFERE da origem continua julgado", async () => {
-    const { cliente, inserts } = bancoDeLeads([CAMPO_IDADES]);
+  it("but the value that DIFFERS from the origin remains judged", async () => {
+    const { cliente: customer, inserts } = databaseOfLeads([FIELD_IDADES]);
 
-    const erro = await recusa(
-      criar(cliente, {
+    const error = await refusal(
+      create(customer, {
         custom_fields: { idades: "dois" },
         custom_fields_da_origem: { idades: "2,9" },
       }),
     );
 
-    expect(erro.code).toBe("custom_field_pattern_mismatch");
+    expect(error.code).toBe("custom_field_pattern_mismatch");
     expect(inserts).toHaveLength(0);
   });
 
-  it("captação por formulário: o valor fora do padrão entra como veio, e o lead nasce", async () => {
-    const { cliente, inserts } = bancoDeLeads([CAMPO_IDADES]);
+  it("form capture: the non-standard value enters as it came, and the lead is born", async () => {
+    const { cliente: customer, inserts } = databaseOfLeads([FIELD_IDADES]);
 
-    await criar(cliente, { custom_fields: { idades: "dois" } }, {
+    await create(customer, { custom_fields: { idades: "dois" } }, {
       exigirCamposDaEtapa: false,
       exigirPadraoDoCampo: false,
     });

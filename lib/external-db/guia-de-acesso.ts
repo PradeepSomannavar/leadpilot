@@ -1,4 +1,4 @@
-/** Comandos que o guia "Como criar um acesso só de leitura" mostra para MySQL. */
+
 export const SQL_MYSQL_CRIAR_USUARIO =
   "CREATE USER 'crm_leitura'@'%' IDENTIFIED BY 'TROQUE_POR_UMA_SENHA_FORTE';";
 

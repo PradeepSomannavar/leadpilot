@@ -1,49 +1,49 @@
 #!/usr/bin/env bash
-# Prova de que o `update.sh` acha o `backup.sh` DO KIT quando é invocado de OUTRO
-# diretório — é o defeito da issue 1437.
+# Proof that `update.sh` finds `backup.sh` FROM KIT when it is
+# invoked from ANOTHER directory — this is the defect in issue 1437.
 #
 #   bash tests/shell/atualizacao-de-fora-nao-pula-o-backup.test.sh
 #
-# O defeito: o passo "Backup de segurança (antes de mexer no banco)" chamava
-# `bash "$(dirname "$0")/backup.sh"`. O caminho é RELATIVO e o `enter_project`
-# faz `cd` ANTES dele, então o `dirname "$0"` passava a ser lido a partir do
-# diretório do PROJETO, não do kit. O `bash` respondia "No such file or
-# directory", o script avisava e seguia atualizando SEM o backup que ele mesmo
-# promete — em toda atualização, que é o impacto relatado na issue.
+# The defect: the "Backup de segurança (antes de mexer no banco)" step called
+# `bash "$(dirname "$0")/backup.sh"`. The path is RELATIVE and the `enter_project`
+# does `cd` BEFORE it, so `dirname "$0"` would be read from the
+# PROJECT directory, not the kit directory. `bash` responded "No such file
+# or directory", the script warned and continued updating WITHOUT the backup
+# it promises — in every update, which is the impact reported in the issue.
 #
-# O que está sob prova é ONDE o update.sh procura o backup: o dublê do
-# `backup.sh` grava o `$0` que o update.sh usou, e a prova fica vermelha se esse
-# caminho não for o do kit (ou se o arquivo nem for executado). O que o
-# `backup.sh` FAZ tem prova própria em tests/shell/waha-backup-volume.test.sh.
+# What is under test is WHERE update.sh looks for the backup: `backup.sh`'s
+# test double records the `$0` that update.sh used, and the test turns red if
+# this path is not the one in the kit (or if the file is not even executed).
+# What `backup.sh` DOES has its own proof in tests/shell/waha-backup-volume.test.sh.
 #
-# A invocação é RELATIVA de propósito (`bash update.sh`, `bash deskcommcrm/...`):
-# com o caminho absoluto o `dirname "$0"` sobrevive ao `cd` mesmo com o defeito
-# no lugar, e este arquivo ficaria verde medindo a si mesmo — foi o caminho
-# absoluto no comando de quem abriu a issue que escondeu o problema dele.
+# The invocation is RELATIVE in purpose (`bash update.sh`, `bash deskcommcrm/...`):
+# with the absolute path, `dirname "$0"` survives `cd` even with the defect
+# in place, and this file would turn green measuring itself — it was the absolute
+# path in the command of whoever opened the issue that hid the problem from him.
 #
-# Nada aqui toca a máquina de quem roda: `docker`, `crontab`, `flock`, `curl` e
-# `uname` são dublês, nenhum container sobe, nenhum crontab real é escrito, e o
-# repositório git é descartável (mktemp).
+# Nothing here touches the machine of the person running it: `docker`,
+# `crontab`, `flock`, `curl` and `uname` are duplicates, no container goes
+# up, no real crontab is written, and the git repository is disposable (mktemp).
 set -uo pipefail
-# Isolamento do git: um GIT_DIR herdado (suíte rodada de dentro de um hook ou de
-# um `rebase --exec`) manda por cima de todo `cd`/`git init` dos repositórios
-# descartáveis abaixo e escreve no repositório de quem roda. Zera o ambiente
-# local do git e dá a identidade por ambiente: nenhum teste aqui mede o autor.
+# Git isolation: an inherited GIT_DIR (suite run from within a hook or a
+# `rebase --exec`) overrides all `cd`/`git init` from the disposable repositories
+# below and writes to the repository of the person running it. Clear the environment
+# git local and gives the identity by environment: no test here measures the author.
 unset $(git rev-parse --local-env-vars)
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t.t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t.t
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-# O namespace das imagens publicado, lido da FONTE (_common.sh) em vez de
-# repetido aqui: o que estes casos provam independe de quem publica as imagens.
+# The namespace of the images published, read from the SOURCE (_common.sh) rather
+# than repeated here: what these cases prove is independent of who publishes the images.
 NS="$(sed -n 's/^IMG_NS="\(.*\)"$/\1/p' "$REPO_ROOT/hostgator-setup-kit/_common.sh" | head -1)"
 [ -n "$NS" ] || { echo "não consegui ler IMG_NS de _common.sh"; exit 1; }
 export NS
 
 WORK="$(mktemp -d)"
-# Guarda de raio de ação: com TMPDIR apontando para diretório inexistente o
-# `mktemp` acima falha e WORK fica VAZIA — aí "$WORK/bin/docker" vira /bin/docker
-# e os dublês abaixo sobrescrevem os binários da máquina de quem roda (aconteceu
-# uma vez). Sem sandbox próprio não há prova honesta: para antes de plantar nada.
+# Range guard: with TMPDIR pointing to non-existent directory the
+# `mktemp` above fails and WORK is EMPTY — then "$WORK/bin/docker" becomes /bin/docker
+# and the test doubles below overwrite the binaries of the person running the machine (it
+# happened once). Without your own sandbox there is no honest proof: stop before planting anything.
 if [ -z "$WORK" ] || [ ! -d "$WORK" ] || [ "$WORK" = / ]; then
   echo "abortado: mktemp -d não devolveu um sandbox (WORK='$WORK') — TMPDIR inválido?" >&2
   exit 1
@@ -53,16 +53,16 @@ trap 'rm -rf "$WORK"' EXIT
 REAL_UNAME="$(command -v uname)"
 
 FAILS=0
-check() {  # check <descrição> <comando de verificação...>
+check() {  # check <description> <check command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
-nao_contem() { ! grep -q -- "$1" "$2"; }  # nao_contem <texto> <arquivo>
+nao_contem() { ! grep -q -- "$1" "$2"; }  # nao_contem <text> <file>
 
-# ── Dublês ───────────────────────────────────────────────────────────────────
+# ── test doubles ───────────────────────────────── ──────────────────────────────────
 mkdir -p "$WORK/bin"
-# `docker` não sobe nada: registra a chamada e responde o que o app responde de
-# verdade no healthcheck (status geral `healthy` e o corpo em JSON). Sem o
-# dublê, a suíte dependeria de um Docker de verdade na máquina de quem roda.
+# `docker` doesn't go up at all: it records the call and responds to what the app actually
+# responds to in healthcheck (general status `healthy` and the body in JSON). Without the
+# test double, the suite would depend on a real Docker on the machine of the person running it.
 cat > "$WORK/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$DOCKER_LOG"
@@ -73,22 +73,22 @@ case " $* " in
 esac
 exit 0
 STUB
-# `crontab` guarda a tabela num arquivo: o update.sh instala a linha do agente no
-# fim, e escrever no crontab real da máquina de quem roda não é aceitável.
+# `crontab` stores the table in a file: update.sh installs the agent line at the
+# end, and writing to the real crontab of the machine running it is not acceptable.
 cat > "$WORK/bin/crontab" <<'STUB'
 #!/usr/bin/env bash
 [ "${1:-}" = "-l" ] && { [ -f "$FAKE_CRONTAB" ] && cat "$FAKE_CRONTAB"; exit 0; }
 [ "${1:-}" = "-" ] && { cat > "$FAKE_CRONTAB"; exit 0; }
 exit 0
 STUB
-# flock não existe no macOS e o kit depende dele; a exclusão mútua não está sob
-# prova aqui, então este dublê só deixa passar.
+# flock does not exist on macOS and kit depends on it; mutual
+# exclusion is not under proof here, so this stunt just lets it slide.
 cat > "$WORK/bin/flock" <<'STUB'
 #!/usr/bin/env bash
 exit 0
 STUB
-# curl: nenhuma saída deste arquivo deve tocar a rede (é o heartbeat do agente,
-# que não está sob prova aqui).
+# curl: no output from this file should touch the network (it is the agent's heartbeat,
+# which is not under proof here).
 cat > "$WORK/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 case "$*" in
@@ -97,10 +97,10 @@ case "$*" in
   *) printf '{"data":{}}\n200' ;;
 esac
 STUB
-# `uname -m` responde x86_64: o _common.sh recusa, antes de qualquer trabalho,
-# todo update.sh que não roda em amd64 — e aqui quem está sob prova é o caminho
-# do backup, não o processador de quem roda a suíte. A recusa de ARM tem prova
-# própria (tests/shell/arquitetura-kit.test.sh); outro uso de uname vai ao real.
+# `uname -m` responds x86_64: _common.sh refuses, before any work, all update.sh
+# that does not run on amd64 — and here it is the backup path that is under test,
+# not the processor of the person running the suite. ARM refusal has its own
+# proof (tests/shell/arquitetura-kit.test.sh); another use of uname goes to the real.
 cat > "$WORK/bin/uname" <<STUB
 #!/usr/bin/env bash
 [ "\$*" = "-m" ] && { printf 'x86_64\n'; exit 0; }
@@ -111,13 +111,13 @@ export DOCKER_LOG="$WORK/docker.log" FAKE_CRONTAB="$WORK/crontab.txt"
 export PATH="$WORK/bin:$PATH"
 
 # ── Fixture ──────────────────────────────────────────────────────────────────
-# Uma raiz por caso: fixture compartilhada entre casos é como um estado vazado
-# vira verde falso. Os dois layouts abaixo são instalações REAIS, e é a diferença
-# entre eles que decide se o `dirname "$0"` sobrevive ao `cd` do enter_project.
+# One root per case: fixture shared between cases is like a leaky state turning
+# false green. The two layouts below are REAL installations, and that's the difference
+# among them who decides whether `dirname "$0"` survives enter_project's `cd`.
 
-# montar_projeto <proj> — o projeto em si: compose, .env, baseline e um repo git
-# descartável que SEGUE A MAIN (HEAD à frente da última tag publicada, o estado
-# de quem acabou de instalar e recebe um aviso de atualização).
+# montar_projeto <proj> — the project itself: compose, .env, baseline and
+# a disposable git repo that FOLLOWS MAIN (HEAD ahead of the last published
+# tag, the state of whoever just installed and receives an update notice).
 montar_projeto() {
   local proj="$1"
   mkdir -p "$proj/supabase"
@@ -144,16 +144,16 @@ ENV
   ) >/dev/null 2>&1
 }
 
-# plantar_backup_duble <backup.sh> <marca> — o `backup.sh` da instalação vira um
-# dublê que grava no disco o `$0` com que o update.sh o chamou. O caminho da
-# marca é absoluto (expandido aqui), então ela só aparece se o backup rodar de
-# verdade — e diz ONDE ele foi procurado.
+# plantar_backup_duble <backup.sh> <marker> — replace the
+# installed `backup.sh` with a test double recording the `$0` used by
+# update.sh. The marker path is absolute (expanded here), so it
+# appears only if backup actually runs — and shows WHERE it was looked up.
 plantar_backup_duble() {
   local destino="$1" marca="$2"
-  # A fixture nunca escreve DENTRO do repo. Se o caminho do dublê cair no
-  # REPO_ROOT (kit copiado como symlink, por exemplo), este teste trocaria o
-  # `backup.sh` de verdade por um dublê no checkout de quem roda — inclusive no
-  # CI. Custa três linhas e mata a classe inteira.
+  # Fixture never writes INSIDE the repo. If the stunt's path falls on
+  # REPO_ROOT (kit copied as a symlink, for example), this test would
+  # exchange the real `backup.sh` for a stunt at the checkout of whoever runs
+  # it — including at the CI. It costs three lines and kills the entire class.
   case "$destino" in
     "$REPO_ROOT"/*) echo "recuso plantar o dublê dentro do repo: $destino"; exit 1 ;;
   esac
@@ -164,8 +164,8 @@ STUB
   chmod +x "$destino"
 }
 
-# kit DENTRO do projeto: <raiz>/deskcommcrm/hostgator-setup-kit (o jeito que o
-# cabeçalho do update.sh ensina, rodado de dentro do projeto).
+# kit INSIDE the project: <root>/deskcommcrm/hostgator-setup-kit
+# (the way the update.sh header teaches, run from within the project).
 montar_instalacao() {
   local raiz="$1" proj="$1/deskcommcrm"
   mkdir -p "$proj"
@@ -174,11 +174,11 @@ montar_instalacao() {
   montar_projeto "$proj"
 }
 
-# Kit NA RAIZ da instalação e projeto em <raiz>/deskcommcrm — o layout do relato
-# da issue, que o próprio enter_project detecta (`elif [ -f deskcommcrm/$COMPOSE
-# ]; then cd deskcommcrm`). Aqui o operador roda `bash update.sh` de dentro da
-# raiz, então `$0` é só `update.sh` e o `dirname "$0"` vira "." — o que, DEPOIS
-# do cd, significa "procure o backup.sh no PROJETO", que é o erro relatado.
+# Kit AT THE ROOT of the installation and project in <root>/deskcommcrm — the layout of
+# the issue report, which enter_project itself detects (`elif [ -f deskcommcrm/$COMPOSE
+# ]; then cd deskcommcrm`). Aqui o operador roda `bash update.sh` from within
+# root, then `$0` is just `update.sh` and `dirname "$0"` becomes "." — which, THEN
+# from cd, it means "procure o backup.sh no PROJETO", which is the reported error.
 montar_kit_na_raiz() {
   local raiz="$1" proj="$1/deskcommcrm"
   mkdir -p "$proj"
@@ -187,10 +187,10 @@ montar_kit_na_raiz() {
   montar_projeto "$proj"
 }
 
-# rodar_de <cwd> <caminho do update.sh> <saída> → status em RC
-# O `< /dev/null` não é decoração: sem terminal no stdin, o caminho de backup que
-# falhou chama `die` em vez de abrir o `read -p` de quem digita "sim" — é assim
-# que a suíte roda no CI e no agente, e evita travar esperando resposta.
+# rodar_de <cwd> <path of update.sh> <output> → status in RC `< /dev/null` is not
+# decoration: without a terminal on stdin, the failed backup path calls `die`
+# instead of opening the `read -p` of whoever types "sim" — this is how the suite
+# runs on the CI and on the agent, and avoids getting stuck waiting for a response.
 rodar_de() {
   local cwd="$1" caminho="$2" saida="$3"
   RC=0
@@ -198,9 +198,9 @@ rodar_de() {
 }
 
 echo '── 1. Kit na raiz, `bash update.sh` dali: o layout e a invocação do relato'
-# É a invocação que produz a mensagem da issue, letra por letra: com `$0` sendo
-# só `update.sh`, o `dirname "$0"` vira "." e, depois do cd, "./backup.sh" é
-# procurado no diretório do PROJETO — onde o backup.sh do kit nunca está.
+# It is the invocation that produces the issue message, letter by letter: with `$0` being
+# only `update.sh`, `dirname "$0"` becomes "." and, after the CD, "./backup.sh" is
+# searched in the PROJECT directory — where the kit's backup.sh is never found.
 R1="$WORK/caso1"; mkdir -p "$R1"; montar_kit_na_raiz "$R1"
 OUT1="$WORK/saida1.txt"
 rodar_de "$R1" update.sh "$OUT1"; RC1="$RC"
@@ -214,8 +214,8 @@ check "e nem o aviso de que a atualização seguiu sem backup" \
   nao_contem "backup failed" "$OUT1"
 
 echo '── 2. Do diretório de cima, `bash deskcommcrm/hostgator-setup-kit/update.sh`'
-# A forma do cabeçalho do update.sh, executada do diretório de cima: depois do cd
-# do enter_project o caminho relativo passa a apontar para dentro dele mesmo.
+# The form of the update.sh header, executed from the top directory: after
+# the cd of enter_project the relative path starts to point inside itself.
 R2="$WORK/caso2"; mkdir -p "$R2"; montar_instalacao "$R2"
 OUT2="$WORK/saida2.txt"
 rodar_de "$R2" deskcommcrm/hostgator-setup-kit/update.sh "$OUT2"; RC2="$RC"
@@ -229,11 +229,11 @@ check "e nem o aviso de que a atualização seguiu sem backup" \
   nao_contem "backup failed" "$OUT2"
 
 echo '── 3. Do projeto, `bash hostgator-setup-kit/update.sh`: o jeito que sempre funcionou'
-# Este é o jeito que a revisão usou, e é o motivo de o defeito ter passado
-# batido: aqui o `cd` do enter_project NÃO muda o diretório corrente, então o
-# caminho relativo continuava valendo. Fica sob prova que não regrediu — e que o
-# caminho usado agora é ABSOLUTO: a marca guarda o `$0` inteiro, e com o defeito
-# no lugar ela traria só `hostgator-setup-kit/backup.sh`.
+# This is the way the review used it, and it's the reason why the defect was
+# missed: here enter_project's `cd` DOES NOT change the current directory, so
+# the relative path was still valid. It is clear that it has not regressed —
+# and that the path used now is ABSOLUTE: the brand keeps the entire `$0`, and
+# with the defect in place it would only bring `hostgator-setup-kit/backup.sh`.
 R3="$WORK/caso3"; mkdir -p "$R3"; montar_instalacao "$R3"
 OUT3="$WORK/saida3.txt"
 rodar_de "$R3/deskcommcrm" hostgator-setup-kit/update.sh "$OUT3"; RC3="$RC"

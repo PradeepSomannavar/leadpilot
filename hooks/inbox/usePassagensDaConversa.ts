@@ -8,15 +8,14 @@ import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
 import { apiClient } from "@/lib/api/client";
 import type { PassagemDaConversa } from "@/lib/escalacao/cartao-da-passagem";
 
-/** AS PASSAGENS DAQUELA CONVERSA — poucas por conversa, query simples. */
 export function usePassagensDaConversa(conversationId: string | null): PassagemDaConversa[] {
-  const podeConsultar = usePermission("inbox.passagens.view");
+  const canQuery = usePermission("inbox.passagens.view");
   const qc = useQueryClient();
   const queryKey = ["passagens", conversationId] as const;
 
   const query = useQuery({
     queryKey,
-    enabled: !!conversationId && podeConsultar,
+    enabled: !!conversationId && canQuery,
     queryFn: async () => {
       try {
         return await apiClient.get<{ data: PassagemDaConversa[] }>(
@@ -45,7 +44,7 @@ export function usePassagensDaConversa(conversationId: string | null): PassagemD
         }
       : undefined,
     onChange,
-    enabled: !!conversationId && podeConsultar,
+    enabled: !!conversationId && canQuery,
   });
 
   return query.data ?? [];

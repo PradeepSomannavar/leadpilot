@@ -4,20 +4,20 @@ import { describe, expect, it } from "vitest";
 
 const DIR_CRON = join(__dirname, "..", "..", "app", "api", "v1", "cron");
 
-/** `INTERNAL_CRON_SECRET || INTERNAL_SECRET` e parentes: aceita só o primeiro. */
-const SO_O_PRIMEIRO = /INTERNAL_CRON_SECRET\s*(\|\||\?\?)\s*env\.INTERNAL_SECRET/;
 
-function rotasDeCron(): { nome: string; fonte: string }[] {
+const ONLY_FIRST = /INTERNAL_CRON_SECRET\s*(\|\||\?\?)\s*env\.INTERNAL_SECRET/;
+
+function routesOfCron(): { nome: string; fonte: string }[] {
   return readdirSync(DIR_CRON, { withFileTypes: true })
     .filter((e) => e.isDirectory())
     .map((e) => ({ nome: e.name, fonte: readFileSync(join(DIR_CRON, e.name, "route.ts"), "utf8") }))
     .sort((a, b) => a.nome.localeCompare(b.nome));
 }
 
-describe("autenticação das rotas de cron", () => {
-  it("nenhuma rota aceita só o primeiro dos dois segredos", () => {
-    const culpadas = rotasDeCron()
-      .filter((r) => SO_O_PRIMEIRO.test(r.fonte))
+describe("cron route authentication", () => {
+  it("no route accepts only the first of the two secrets", () => {
+    const culpadas = routesOfCron()
+      .filter((r) => ONLY_FIRST.test(r.fonte))
       .map((r) => r.nome);
 
     expect(
@@ -28,30 +28,30 @@ describe("autenticação das rotas de cron", () => {
     ).toEqual([]);
   });
 
-  it("toda rota confere o Bearer contra os DOIS segredos", () => {
-    const DOIS_NO_CODIGO = /env\.INTERNAL_CRON_SECRET[\s\S]{0,300}env\.INTERNAL_SECRET/;
-    const semOsDois = rotasDeCron()
-      .filter((r) => !r.fonte.includes("autorizaCron(") && !DOIS_NO_CODIGO.test(r.fonte))
+  it("every route checks the Bearer against the TWO secrets", () => {
+    const TWO_IN_CODE = /env\.INTERNAL_CRON_SECRET[\s\S]{0,300}env\.INTERNAL_SECRET/;
+    const withoutTwo = routesOfCron()
+      .filter((r) => !r.fonte.includes("autorizaCron(") && !TWO_IN_CODE.test(r.fonte))
       .map((r) => r.nome);
 
     expect(
-      semOsDois,
-      `Rota(s) de cron sem os dois segredos no caminho de auth: ${semOsDois.join(", ")}.`,
+      withoutTwo,
+      `Rota(s) de cron sem os dois segredos no caminho de auth: ${withoutTwo.join(", ")}.`,
     ).toEqual([]);
   });
 
-  it("toda rota autoriza pelo portão compartilhado — autorizaCron(), em tempo constante", () => {
-    const semHelper = rotasDeCron()
+  it("every route authorizes through the shared gate — authorizeCron(), in constant time", () => {
+    const withoutHelper = routesOfCron()
       .filter((r) => !r.fonte.includes("autorizaCron("))
       .map((r) => r.nome);
 
     expect(
-      semHelper,
-      `Rota(s) de cron sem autorizaCron() de lib/auth/cron-auth.ts: ${semHelper.join(", ")}.`,
+      withoutHelper,
+      `Rota(s) de cron sem autorizaCron() de lib/auth/cron-auth.ts: ${withoutHelper.join(", ")}.`,
     ).toEqual([]);
   });
 
-  it("o inventário não está vazio — senão os dois casos acima passam por vacuidade", () => {
-    expect(rotasDeCron().length).toBeGreaterThan(20);
+  it("the inventory is not empty — otherwise the two cases above are considered empty", () => {
+    expect(routesOfCron().length).toBeGreaterThan(20);
   });
 });

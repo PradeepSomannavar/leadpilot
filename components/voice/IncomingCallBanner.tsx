@@ -10,21 +10,15 @@ import { Button } from "@/components/ui/button";
 import { Phone, PhoneX } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * Chamada recebida — overlay global (spec §5.2). Sobrepõe qualquer tela,
- * porque uma ligação chegando é evento do mesmo tipo que uma notificação de …
- */
 export function IncomingCallBanner() {
   const { call, acceptCall, rejectCall } = useVoiceCall();
   const contactQuery = useContact(call?.contact_id ?? "");
   const t = useT();
 
   const contact = call?.contact_id ? contactQuery.data?.data : undefined;
-  const nome = contact ? rotuloDoContato(contact) : phoneForDisplay(call?.peer_phone ?? "");
-  const inicial = (nome || "?").trim().charAt(0).toUpperCase();
+  const name = contact ? rotuloDoContato(contact) : phoneForDisplay(call?.peer_phone ?? "");
+  const initial = (name || "?").trim().charAt(0).toUpperCase();
 
-  // Toque sintetizado via Web Audio (sem arquivo de asset): dois beeps curtos
-  // a cada 2s, padrão de toque de telefone.
   useEffect(() => {
     if (!call) return;
     const AudioCtx =
@@ -32,29 +26,29 @@ export function IncomingCallBanner() {
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    const beep = (quando: number) => {
+    const beep = (when: number) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.frequency.value = 880;
-      gain.gain.setValueAtTime(0.0001, quando);
-      gain.gain.exponentialRampToValueAtTime(0.15, quando + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, quando + 0.35);
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(0.15, when + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.35);
       osc.connect(gain).connect(ctx.destination);
-      osc.start(quando);
-      osc.stop(quando + 0.4);
+      osc.start(when);
+      osc.stop(when + 0.4);
     };
-    let ativo = true;
-    const tocar = () => {
-      if (!ativo) return;
-      const agora = ctx.currentTime;
-      beep(agora);
-      beep(agora + 0.45);
+    let active = true;
+    const play = () => {
+      if (!active) return;
+      const now = ctx.currentTime;
+      beep(now);
+      beep(now + 0.45);
     };
-    tocar();
-    const intervalo = setInterval(tocar, 2000);
+    play();
+    const interval = setInterval(play, 2000);
     return () => {
-      ativo = false;
-      clearInterval(intervalo);
+      active = false;
+      clearInterval(interval);
       void ctx.close().catch(() => {});
     };
   }, [call]);
@@ -65,10 +59,7 @@ export function IncomingCallBanner() {
     <div
       role="alertdialog"
       aria-label={t("Incoming voice call")}
-      // `data-de="cima"` troca a direção de onde a peça surge: este aviso desce
-      // do topo, e o painel de chamada ativa sobe do rodapé.
       data-de="cima"
-      /* `ds-surge` no lugar de `animate-in fade-in slide-in-from-top-4`: */
       className="ds-surge fixed inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-50 mx-auto flex w-[min(420px,calc(100%-2rem))] items-center gap-4 rounded-xl border border-border bg-popover p-4 shadow-2xl"
     >
       <Avatar className="h-12 w-12 shrink-0">
@@ -80,11 +71,11 @@ export function IncomingCallBanner() {
           />
         ) : null}
         <AvatarFallback className="bg-primary/15 text-base font-semibold text-primary">
-          {inicial}
+          {initial}
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{nome}</p>
+        <p className="truncate text-sm font-semibold">{name}</p>
         <p className="text-xs text-muted-foreground">{t("Incoming voice call")}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">

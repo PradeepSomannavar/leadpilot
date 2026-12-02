@@ -1,16 +1,16 @@
-const t = (texto: string) => texto;
+const t = (text: string) => text;
 
-const ROTULO_FIXO = "Fila do dia";
-const ROTULOS = { aberta: "Open" } as const;
+const LABEL_FIXED = "Fila do dia";
+const LABELS = { aberta: "Open" } as const;
 
-export const tDireto = (texto: string) => t(texto);
+export const tDireto = (text: string) => t(text);
 
-export function PainelDoDia({ estado }: { estado: keyof typeof ROTULOS }) {
+export function PainelDoDia({ estado: state }: { estado: keyof typeof LABELS }) {
   return (
     <div>
       <p>{t("Fila atualizada")}</p>
-      <p>{t(ROTULO_FIXO)}</p>
-      <p>{t(ROTULOS[estado])}</p>
+      <p>{t(LABEL_FIXED)}</p>
+      <p>{t(LABELS[state])}</p>
       <p>{tDireto("sem chave nenhuma")}</p>
     </div>
   );

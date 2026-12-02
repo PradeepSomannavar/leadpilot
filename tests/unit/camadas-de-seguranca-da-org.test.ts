@@ -6,28 +6,28 @@ import {
   SEM_ESCOLHA,
 } from "@/lib/agent-engine/guardrails/camadas-da-org";
 
-describe("camadaLigada — a precedência entre a organização e o ambiente", () => {
-  it("sem escolha, vale o ambiente — nos DOIS sentidos", () => {
+describe("Linked layer — the precedence between the organization and the environment", () => {
+  it("no choice, the environment is worth it — in BOTH ways", () => {
     expect(camadaLigada(null, true)).toBe(true);
     expect(camadaLigada(null, false)).toBe(false);
   });
 
-  it("a escolha da organização VENCE o ambiente — nos dois sentidos", () => {
+  it("the organization’s choice BEATS the environment — both ways", () => {
     expect(camadaLigada(true, false)).toBe(true);
     expect(camadaLigada(false, true)).toBe(false);
   });
 
-  it("`false` escolhido não se confunde com `null` — é o coração da regra", () => {
+  it("`false` chosen is not to be confused with `null` — it is the heart of the rule", () => {
     expect(camadaLigada(false, true)).not.toBe(camadaLigada(null, true));
   });
 
-  it("nenhuma organização nasce escolhendo", () => {
-    for (const camada of CAMADAS_SEMANTICAS) {
-      expect(SEM_ESCOLHA[camada], `${camada} nasce com escolha`).toBeNull();
+  it("no organization is born choosing", () => {
+    for (const layer of CAMADAS_SEMANTICAS) {
+      expect(SEM_ESCOLHA[layer], `${layer} nasce com escolha`).toBeNull();
     }
   });
 
-  it("o vocabulário tem as três camadas, e só elas", () => {
+  it("vocabulary has three layers, and only they", () => {
     expect([...CAMADAS_SEMANTICAS]).toEqual(["promessa_semantica", "jailbreak", "afirmacao_clinica"]);
   });
 });

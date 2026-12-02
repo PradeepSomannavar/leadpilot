@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 
-const mundo = vi.hoisted(() => ({
+const world = vi.hoisted(() => ({
   falha: { error_code: "", error_message: "" },
   envios: 0,
 }));
@@ -18,57 +18,57 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
   recordSend: async () => undefined,
 }));
 vi.mock("@/lib/atendimento/origem", () => ({
-  beginServiceAtOrigin: async (_admin: unknown, _org: string, contato: string) => ({ conversation_id: `conv:${contato}` }),
+  beginServiceAtOrigin: async (_admin: unknown, _org: string, contact: string) => ({ conversation_id: `conv:${contact}` }),
 }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: async () => {
-    mundo.envios += 1;
-    return { id: `msg-${mundo.envios}`, status: "failed", ...mundo.falha };
+    world.envios += 1;
+    return { id: `msg-${world.envios}`, status: "failed", ...world.falha };
   },
 }));
 
 import { rodarUmaRodadaDeCampanha } from "@/lib/campanhas/rodada";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-const AGORA = new Date("2026-10-20T14:00:00.000Z"); // terça, 11h em São Paulo
+const NOW = new Date("2026-10-20T14:00:00.000Z");
 
-/** PostgREST em memória: só o que a rodada usa neste caminho. */
-function fakeAdmin(tabelas: Record<string, Linha[]>) {
-  const de = (tabela: string) => {
-    const filtros: Array<(l: Linha) => boolean> = [];
-    let limite = Infinity;
-    let patch: Linha | null = null;
-    const resolver = () => {
-      const linhas = (tabelas[tabela] ?? []).filter((l) => filtros.every((f) => f(l))).slice(0, limite);
-      if (patch) for (const l of linhas) Object.assign(l, patch);
-      return { data: linhas, error: null, count: linhas.length };
+
+function fakeAdmin(tables: Record<string, Row[]>) {
+  const from = (table: string) => {
+    const filters: Array<(l: Row) => boolean> = [];
+    let limit = Infinity;
+    let patch: Row | null = null;
+    const resolve = () => {
+      const rows = (tables[table] ?? []).filter((l) => filters.every((f) => f(l))).slice(0, limit);
+      if (patch) for (const l of rows) Object.assign(l, patch);
+      return { data: rows, error: null, count: rows.length };
     };
     const b: Record<string, unknown> = new Proxy(
       {},
       {
-        get(_alvo, metodo) {
-          switch (metodo) {
+        get(_target, method) {
+          switch (method) {
             case "then":
-              return (ok: (v: unknown) => unknown) => Promise.resolve(resolver()).then(ok);
+              return (ok: (v: unknown) => unknown) => Promise.resolve(resolve()).then(ok);
             case "maybeSingle":
-              return async () => ({ data: resolver().data[0] ?? null, error: null });
+              return async () => ({ data: resolve().data[0] ?? null, error: null });
             case "update":
-              return (p: Linha) => ((patch = p), b);
+              return (p: Row) => ((patch = p), b);
             case "eq":
-              return (coluna: string, valor: unknown) => {
-                if (coluna === "organizations.status") filtros.push((l) => (l.organizations as Linha).status === valor);
-                else filtros.push((l) => l[coluna] === valor);
+              return (column: string, value: unknown) => {
+                if (column === "organizations.status") filters.push((l) => (l.organizations as Row).status === value);
+                else filters.push((l) => l[column] === value);
                 return b;
               };
             case "in":
-              return (coluna: string, valores: unknown[]) => (filtros.push((l) => valores.includes(l[coluna])), b);
+              return (column: string, values: unknown[]) => (filters.push((l) => values.includes(l[column])), b);
             case "gte":
-              return (coluna: string, valor: string) => (filtros.push((l) => String(l[coluna] ?? "") >= valor), b);
+              return (column: string, value: string) => (filters.push((l) => String(l[column] ?? "") >= value), b);
             case "not":
-              return (coluna: string) => (filtros.push((l) => l[coluna] != null), b);
+              return (column: string) => (filters.push((l) => l[column] != null), b);
             case "limit":
-              return (n: number) => ((limite = n), b);
+              return (n: number) => ((limit = n), b);
             default:
               return () => b;
           }
@@ -77,11 +77,11 @@ function fakeAdmin(tabelas: Record<string, Linha[]>) {
     );
     return b;
   };
-  return { from: de } as never;
+  return { from: from } as never;
 }
 
-function cenario() {
-  const contato = (id: string) => ({
+function scenario() {
+  const contact = (id: string) => ({
     id,
     name: id,
     display_name: null,
@@ -91,18 +91,18 @@ function cenario() {
     is_anonymized: false,
     consent: null,
   });
-  const destinatario = (id: string, contatoId: string): Linha => ({
+  const recipient = (id: string, contactId: string): Row => ({
     id,
     campaign_id: "camp",
     status: "pending",
     sent_at: null,
-    contact_id: contatoId,
+    contact_id: contactId,
     recipient_address: null,
     rendered_body: "Oi Ana, a promoção começou",
     variables: { modelo: { "1": "Ana" } },
-    contacts: contato(contatoId),
+    contacts: contact(contactId),
   });
-  const tabelas: Record<string, Linha[]> = {
+  const tables: Record<string, Row[]> = {
     campaigns: [
       {
         id: "camp",
@@ -125,69 +125,69 @@ function cenario() {
         organizations: { status: "active" },
       },
     ],
-    campaign_recipients: [destinatario("r-ana", "ana"), destinatario("r-bia", "bia")],
+    campaign_recipients: [recipient("r-ana", "ana"), recipient("r-bia", "bia")],
     campaign_channel_sessions: [],
     channel_sessions: [{ id: "oficial", organization_id: "org-1", status: "WORKING", daily_message_limit: null }],
   };
-  return { admin: fakeAdmin(tabelas), tabelas };
+  return { admin: fakeAdmin(tables), tabelas: tables };
 }
 
 beforeEach(() => {
-  mundo.envios = 0;
+  world.envios = 0;
 });
 
-describe("rodada: a plataforma recusa o modelo no primeiro envio", () => {
+describe("round: platform rejects the template on the first send", () => {
   it.each([
     ["meta_132000: (#132000) Number of parameters does not match the expected number of params", "132000"],
     ["meta_132001: (#132001) Template name does not exist in the translation", "132001"],
     ["meta_132015: (#132015) Template is paused", "132015"],
-    // O outro canal que passa pelo mesmo envio de modelo grava o PRÓPRIO prefixo
-    // (`errorPrefix`); o nome dele não pode morar fora de `lib/channels/`.
+
+
     ["parceiro_132012: Parameter format does not match format in the created template", "132012"],
-  ])("⭐ %s → a campanha pausa com o motivo", async (texto, codigo) => {
-    mundo.falha = { error_code: `${texto.split("_")[0]}_error`, error_message: texto };
-    const { admin, tabelas } = cenario();
+  ])("⭐ %s → campaign pauses with the reason", async (text, code) => {
+    world.falha = { error_code: `${text.split("_")[0]}_error`, error_message: text };
+    const { admin, tabelas: tables } = scenario();
 
-    const r = await rodarUmaRodadaDeCampanha(admin, AGORA);
+    const r = await rodarUmaRodadaDeCampanha(admin, NOW);
 
-    const campanha = tabelas.campaigns![0]!;
-    expect(r.detalhe).toContain(`pausada:${codigo}`);
-    expect(campanha.status).toBe("paused");
-    expect(campanha.failure_code).toBe(codigo);
-    expect(campanha.failure_detail).toEqual(expect.any(String));
-    expect(campanha.failure_detail).not.toBe(texto); // a frase traduzida, não o texto cru
-    expect(tabelas.campaign_recipients!.find((d) => d.id === "r-ana")!.last_error_code).toBe(codigo);
+    const campaign = tables.campaigns![0]!;
+    expect(r.detalhe).toContain(`pausada:${code}`);
+    expect(campaign.status).toBe("paused");
+    expect(campaign.failure_code).toBe(code);
+    expect(campaign.failure_detail).toEqual(expect.any(String));
+    expect(campaign.failure_detail).not.toBe(text);
+    expect(tables.campaign_recipients!.find((d) => d.id === "r-ana")!.last_error_code).toBe(code);
 
-    // A rodada seguinte não tenta a segunda pessoa: a campanha está parada.
-    await rodarUmaRodadaDeCampanha(admin, new Date(AGORA.getTime() + 60_000));
-    expect(mundo.envios).toBe(1);
-    expect(tabelas.campaign_recipients!.find((d) => d.id === "r-bia")!.status).toBe("pending");
+
+    await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + 60_000));
+    expect(world.envios).toBe(1);
+    expect(tables.campaign_recipients!.find((d) => d.id === "r-bia")!.status).toBe("pending");
   });
 });
 
-describe("rodada: falha que é da pessoa ou passageira NÃO pausa", () => {
+describe("round: personal or transient failures do NOT pause the campaign", () => {
   it.each([
     ["meta_131026: (#131026) Message undeliverable", "131026"],
     ["meta_500: http_500", "500"],
     ["fetch failed", "send_failed"],
-  ])("%s → segue para o próximo contato", async (texto, codigo) => {
-    mundo.falha = { error_code: "meta_error", error_message: texto };
-    const { admin, tabelas } = cenario();
+  ])("%s → continues to the next contact", async (text, code) => {
+    world.falha = { error_code: "meta_error", error_message: text };
+    const { admin, tabelas: tables } = scenario();
 
-    await rodarUmaRodadaDeCampanha(admin, AGORA);
+    await rodarUmaRodadaDeCampanha(admin, NOW);
 
-    expect(tabelas.campaigns![0]!.status).toBe("running");
-    expect(tabelas.campaign_recipients!.find((d) => d.id === "r-ana")!.last_error_code).toBe(codigo);
+    expect(tables.campaigns![0]!.status).toBe("running");
+    expect(tables.campaign_recipients!.find((d) => d.id === "r-ana")!.last_error_code).toBe(code);
   });
 
-  it("meta_130429: (#130429) Rate limit hit → a pessoa volta para a fila", async () => {
-    mundo.falha = { error_code: "meta_error", error_message: "meta_130429: (#130429) Rate limit hit" };
-    const { admin, tabelas } = cenario();
+  it("meta_130429: (#130429) Rate limit hit → recipient returns to the queue", async () => {
+    world.falha = { error_code: "meta_error", error_message: "meta_130429: (#130429) Rate limit hit" };
+    const { admin, tabelas: tables } = scenario();
 
-    await rodarUmaRodadaDeCampanha(admin, AGORA);
+    await rodarUmaRodadaDeCampanha(admin, NOW);
 
-    expect(tabelas.campaigns![0]!.status).toBe("running");
-    const ana = tabelas.campaign_recipients!.find((d) => d.id === "r-ana")!;
+    expect(tables.campaigns![0]!.status).toBe("running");
+    const ana = tables.campaign_recipients!.find((d) => d.id === "r-ana")!;
     expect(ana.status).toBe("pending");
     expect(ana.last_error_code).toBe("limite_de_velocidade");
   });

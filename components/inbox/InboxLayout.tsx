@@ -42,7 +42,6 @@ import { ShortcutsHelpDialog } from "./ShortcutsHelpDialog";
 import { EncaminharDialog } from "./EncaminharDialog";
 import { useEncaminharMensagem } from "@/hooks/inbox/useEncaminharMensagem";
 import { OpenConversationProvider } from "@/hooks/notifications/OpenConversationContext";
-// ADR-05: ícone de feature sai do mapa canônico, nunca do pacote direto.
 import { CaretLeft, ChatCircle, IdentificationCard, MagnifyingGlass, X } from "@/lib/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -67,81 +66,64 @@ import {
   type LargurasDoInbox,
 } from "@/lib/inbox/larguras-do-inbox";
 
-/** QUAL COLUNA APARECE NO CELULAR — as duas saem da MESMA pergunta. */
-const CAMADA_DA_CONVERSA = [
+const LAYER_OF_CONVERSATION = [
   "max-md:fixed max-md:inset-x-0 max-md:z-[45] max-md:bg-background",
   "max-md:top-[max(var(--vv-topo,0px),var(--faixas-de-cima,0px))]",
   "max-md:h-[calc(var(--vv-topo,0px)+var(--vv-altura,100dvh)-max(var(--vv-topo,0px),var(--faixas-de-cima,0px)))]",
   "max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)] max-md:data-[teclado-aberto]:pb-0",
 ].join(" ");
 
-export function colunasDoCelular(temSelecao: boolean): { lista: string; conversa: string } {
+export function colunasDoCelular(hasSelection: boolean): { lista: string; conversa: string } {
   return {
-    lista: temSelecao ? "max-md:invisible flex" : "flex",
-    conversa: temSelecao ? `flex ${CAMADA_DA_CONVERSA}` : "hidden md:flex",
+    lista: hasSelection ? "max-md:invisible flex" : "flex",
+    conversa: hasSelection ? `flex ${LAYER_OF_CONVERSATION}` : "hidden md:flex",
   };
 }
 
-/** A marca que o Inbox põe na entrada do histórico: conversas abertas desde a lista. */
-const MARCA_DO_INBOX = "inboxProfundidade";
+const BRAND_OF_INBOX = "inboxProfundidade";
 
-/** VOLTAR DESFAZ O PASSO, EM VEZ DE EMPILHAR (F2 da ADR-0006). */
 export function navegarNoInbox(
   url: string,
-  de: string | null,
-  para: string | null,
+  of: string | null,
+  to: string | null,
 ): "trocou" | "pelo-historico" {
-  const historia = window.history;
-  const marca: unknown = (historia.state as Record<string, unknown> | null)?.[MARCA_DO_INBOX];
-  const profundidade = typeof marca === "number" && marca > 0 ? marca : 0;
-  if (para !== null) {
-    const proxima = de === null ? 1 : profundidade > 0 ? profundidade + 1 : 0;
-    if (proxima > 0) historia.pushState({ [MARCA_DO_INBOX]: proxima }, "", url);
-    else historia.replaceState(null, "", url);
+  const historyLocal = window.history;
+  const brand: unknown = (historyLocal.state as Record<string, unknown> | null)?.[BRAND_OF_INBOX];
+  const depth = typeof brand === "number" && brand > 0 ? brand : 0;
+  if (to !== null) {
+    const nextLocal = of === null ? 1 : depth > 0 ? depth + 1 : 0;
+    if (nextLocal > 0) historyLocal.pushState({ [BRAND_OF_INBOX]: nextLocal }, "", url);
+    else historyLocal.replaceState(null, "", url);
     return "trocou";
   }
-  if (profundidade > 0) {
-    historia.go(-profundidade);
+  if (depth > 0) {
+    historyLocal.go(-depth);
     return "pelo-historico";
   }
-  historia.replaceState(null, "", url);
+  historyLocal.replaceState(null, "", url);
   return "trocou";
 }
 
-/**
- * A LISTA ESCONDIDA NÃO GUARDA O FOCO. No celular a lista fica `invisible`
- * atrás da conversa, e no Safari do iPhone tocar num botão não tira o foco do …
- */
-export function soltarFocoEscondido(lista: HTMLElement | null): void {
-  const ativo = document.activeElement;
-  if (!lista || !(ativo instanceof HTMLElement) || !lista.contains(ativo)) return;
-  if (getComputedStyle(lista).visibility === "hidden") ativo.blur();
+export function soltarFocoEscondido(list: HTMLElement | null): void {
+  const active = document.activeElement;
+  if (!list || !(active instanceof HTMLElement) || !list.contains(active)) return;
+  if (getComputedStyle(list).visibility === "hidden") active.blur();
 }
 
-/**
- * O QUE CADA ABA SIGNIFICA. Exportada porque é a definição em si — o defeito
- * que este mapa já teve (Minhas mostrando tudo que o atendente fechou) não …
- */
 export function tabToFilter(
   tab: InboxFiltersValue["tab"],
-  automaticoDaOrg?: boolean,
+  automaticOfOrg?: boolean,
 ): Partial<ConversationsFilters> {
   switch (tab) {
     case "unassigned":
-      // A FILA PERGUNTA POR QUEM MANDA, NÃO POR STATUS.
-      return { comando: comandosDaFila(automaticoDaOrg) };
+      return { comando: comandosDaFila(automaticOfOrg) };
     case "mine":
-      // Sem `exclude_finished` a aba mostra tudo que o atendente JÁ atendeu —
-      // `Fechar` muda o status mas não solta o dono (de propósito:
       return { assigned_to: "me", exclude_finished: true };
     case "closed":
       return { status: "closed" };
     case "archived":
-      // O ARQUIVO É UM ESTADO SÓ ELE, não `in(terminais)`.
       return { status: "archived" };
     case "ai":
-      // `ai_handling` é escrito por UM caminho só em produção (a volta pelo botão
-      // "Devolver ao automático"), então a aba vivia mostrando 2 enquanto o robô …
       return { comando: ["automatico"] };
     case "all":
     default:
@@ -163,7 +145,7 @@ function parseFilterParam(v: string | null): InboxTab {
  * O getter de `window.localStorage` LANÇA (`SecurityError`) quando o navegador
  * bloqueia o armazenamento do site.
  */
-function armazenamentoDoNavegador(): Storage | null {
+function storageOfBrowser(): Storage | null {
   try {
     return window.localStorage;
   } catch {
@@ -171,33 +153,25 @@ function armazenamentoDoNavegador(): Storage | null {
   }
 }
 
-/** A LARGURA DO TRILHO DO PAINEL RECOLHIDO (issue #3004). */
-const LARGURA_DO_TRILHO_DO_PAINEL = "2.75rem";
+const WIDTH_OF_RAIL_OF_PANEL = "2.75rem";
 
 interface InboxLayoutProps {
   initialSelectedId?: string | null;
-  /** Rascunho sugerido por integração (issue #1611) — `null` é o caso comum. */
   rascunho?: AvisoDeRascunho | null;
-  /**
-   * O painel do contato começa recolhido? Vem do cookie lido no SERVIDOR
-   * (`app/app/inbox/page.tsx`), como `sidebar_collapsed` no layout da
-   */
   painelRecolhidoInicial?: boolean;
-  /** Quais módulos da lateral do contato aparecem, e em que ordem (#3008). */
   modulosDaLateral?: ModuloDaLateral[];
 }
 
 export function InboxLayout({
   initialSelectedId = null,
-  rascunho = null,
-  painelRecolhidoInicial = false,
-  modulosDaLateral,
+  rascunho: draft = null,
+  painelRecolhidoInicial: panelCollapsedInitial = false,
+  modulosDaLateral: modulesOfSidebar,
 }: InboxLayoutProps = {}) {
   const t = useT();
   const { activeOrg, user } = useAuth();
-  /** AS FILAS DA ORGANIZAÇÃO (#3876) — buscadas AQUI, e não na barra de filtros. */
-  const setoresLigados = (activeOrg?.modulos_ligados ?? []).includes("setores");
-  const { data: filasDaOrganizacao } = useSectors(setoresLigados);
+  const sectorsEnabledItems = (activeOrg?.modulos_ligados ?? []).includes("setores");
+  const { data: queuesOfOrganization } = useSectors(sectorsEnabledItems);
   useParticipacoesRealtime(user.id, activeOrg?.orgId ?? null);
   const supportReadonly = user.support?.access_mode === "support_readonly";
   const orgId = activeOrg?.orgId ?? null;
@@ -206,47 +180,37 @@ export function InboxLayout({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tab = parseFilterParam(searchParams.get("filter"));
-  const idNaUrl = searchParams.get("id");
-  /**
-   * `?tag=` é o destino do link de cada linha do relatório Por etiqueta
-   * (#1891): a lista nasce filtrada pelo marcador escolhido lá.
-   */
-  const tagNaUrl = searchParams.get("tag");
+  const idInUrl = searchParams.get("id");
+  const tagInUrl = searchParams.get("tag");
 
-  // tab vive na URL (?filter=); os demais filtros são estado local de sessão —
-  // exceto a etiqueta, que entra UMA vez, na abertura, pela URL, e o número e o …
   const [aux, setAux] = useState<Omit<InboxFiltersValue, "tab">>({
     search: "",
     onlyUnread: false,
     onlyGroups: false,
-    ...(tagNaUrl ? { tag: tagNaUrl } : {}),
+    ...(tagInUrl ? { tag: tagInUrl } : {}),
   });
-  // Lidos depois da hidratação: o servidor não enxerga o localStorage.
-  const [orgDosFiltros, setOrgDosFiltros] = useState<string | null>(null);
+  const [orgOfFilters, setOrgOfFilters] = useState<string | null>(null);
   useEffect(() => {
     if (!orgId) return;
-    const lembrados = lerFiltrosLembrados(armazenamentoDoNavegador(), orgId);
-    setAux((atual) => ({
-      ...atual,
-      channel_session_id: lembrados.channel_session_id,
-      onlyUnread: lembrados.onlyUnread ?? false,
+    const remembered = lerFiltrosLembrados(storageOfBrowser(), orgId);
+    setAux((currentLocal) => ({
+      ...currentLocal,
+      channel_session_id: remembered.channel_session_id,
+      onlyUnread: remembered.onlyUnread ?? false,
     }));
-    // O contexto acompanha o estado restaurado no PRÓXIMO render. Uma ref
-    // marcada aqui liberaria o efeito de gravação com os filtros anteriores.
-    setOrgDosFiltros(orgId);
+    setOrgOfFilters(orgId);
   }, [orgId]);
   useEffect(() => {
-    if (!orgId || orgDosFiltros !== orgId) return;
-    gravarFiltrosLembrados(armazenamentoDoNavegador(), orgId, {
+    if (!orgId || orgOfFilters !== orgId) return;
+    gravarFiltrosLembrados(storageOfBrowser(), orgId, {
       channel_session_id: aux.channel_session_id,
       onlyUnread: aux.onlyUnread,
     });
-  }, [orgId, orgDosFiltros, aux.channel_session_id, aux.onlyUnread]);
+  }, [orgId, orgOfFilters, aux.channel_session_id, aux.onlyUnread]);
   const filterValue: InboxFiltersValue = {
     tab,
     ...aux,
-    // Uma troca de organização não leva o número anterior nem à consulta.
-    ...(orgDosFiltros !== orgId ? { channel_session_id: undefined, onlyUnread: false } : {}),
+    ...(orgOfFilters !== orgId ? { channel_session_id: undefined, onlyUnread: false } : {}),
   };
   const setFilterValue = useCallback(
     (next: InboxFiltersValue) => {
@@ -261,77 +225,54 @@ export function InboxLayout({
     [tab, searchParams, router, pathname],
   );
 
-  // Desliga só os AUXILIARES e mantém a aba: a aba é onde a pessoa está, e
-  // limpá-la junto a tiraria do lugar sem ela ter pedido.
-  const limparFiltrosAuxiliares = useCallback(() => {
+  const clearFiltersAuxiliary = useCallback(() => {
     setFilterValue({ tab, search: "", onlyUnread: false, onlyGroups: false });
   }, [tab, setFilterValue]);
 
-  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId ?? idNaUrl);
-  const ultimoIdNaUrl = useRef(idNaUrl);
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId ?? idInUrl);
+  const lastIdInUrl = useRef(idInUrl);
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
   const [helpOpen, setHelpOpen] = useState(false);
-  /** A ficha do contato como painel deslizante — só existe abaixo do `xl`. */
-  const [fichaAberta, setFichaAberta] = useState(false);
-  /** O PAINEL DO CONTATO RECOLHIDO (issue #3004). */
-  const [painelRecolhido, setPainelRecolhido] = useState(painelRecolhidoInicial);
-  const alternarPainelDoContato = useCallback(() => {
-    const proximo = !painelRecolhido;
-    setPainelRecolhido(proximo);
-    // O action recebe o estado ATUAL, como o `toggleSidebar` do menu da esquerda.
+  const [recordOpen, setRecordOpen] = useState(false);
+  const [panelCollapsed, setPanelCollapsed] = useState(panelCollapsedInitial);
+  const togglePanelOfContact = useCallback(() => {
+    const nextLocal2 = !panelCollapsed;
+    setPanelCollapsed(nextLocal2);
     startTransition(() => {
-      void togglePainelDoContato(painelRecolhido);
+      void togglePainelDoContato(panelCollapsed);
     });
-  }, [painelRecolhido]);
-  /** A busca dentro da conversa (#1793) pertence à CONVERSA em que foi aberta. */
-  const [busca, setBusca] = useState<{ conversaId: string; termo: string } | null>(null);
-  const buscaAberta = busca !== null && busca.conversaId === selectedId;
-  const botaoBuscaRef = useRef<HTMLButtonElement | null>(null);
-  const fecharBusca = useCallback(() => {
-    setBusca(null);
-    botaoBuscaRef.current?.focus();
+  }, [panelCollapsed]);
+  const [searchLocal, setSearch] = useState<{ conversaId: string; termo: string } | null>(null);
+  const searchOpen = searchLocal !== null && searchLocal.conversaId === selectedId;
+  const buttonSearchRef = useRef<HTMLButtonElement | null>(null);
+  const closeSearch = useCallback(() => {
+    setSearch(null);
+    buttonSearchRef.current?.focus();
   }, []);
-  /** A mensagem escolhida para responder "em cima". */
-  const [respondendo, setRespondendo] = useState<ConversationMensagem | null>(null);
-  /** A mensagem escolhida para ENCAMINHAR (#2835). Irmã do `respondendo`: */
-  const [encaminhando, setEncaminhando] = useState<ConversationMensagem | null>(null);
-  /**
-   * O rascunho sugerido (#1611) vale para a conversa da URL e só enquanto ela
-   * está aberta:
-   */
-  const [rascunhoVivo, setRascunhoVivo] = useState(rascunho);
-  if (rascunhoVivo && selectedId !== rascunhoVivo.conversationId) setRascunhoVivo(null);
+  const [replying, setReplying] = useState<ConversationMensagem | null>(null);
+  const [forwarding, setForwarding] = useState<ConversationMensagem | null>(null);
+  const [draftLive, setDraftLive] = useState(draft);
+  if (draftLive && selectedId !== draftLive.conversationId) setDraftLive(null);
 
   useEffect(() => {
-    if (ultimoIdNaUrl.current === idNaUrl) return;
-    ultimoIdNaUrl.current = idNaUrl;
-    // O histórico do navegador também troca a conversa, sem carregar a página inteira.
-    setSelectedId(idNaUrl);
-    setRespondendo(null);
-    setEncaminhando(null);
-  }, [idNaUrl]);
+    if (lastIdInUrl.current === idInUrl) return;
+    lastIdInUrl.current = idInUrl;
+    setSelectedId(idInUrl);
+    setReplying(null);
+    setForwarding(null);
+  }, [idInUrl]);
 
-  /**
-   * A ORG tem automático de pé? Sobe para cá porque agora é a ABA que precisa —
-   * `ConversationList` e `ConversationHeader` continuam lendo o mesmo hook, e o …
-   */
-  const { data: automaticoDaOrg, isLoading: automaticoCarregando } = useAutomaticoAtivo();
+  const { data: automaticOfOrgLocal, isLoading: automaticLoading } = useAutomaticoAtivo();
   const composerRef = useRef<ComposerHandle | null>(null);
 
   const filters: ConversationsFilters = useMemo(
     () => ({
-      ...tabToFilter(filterValue.tab, automaticoDaOrg),
-      // O atendente escolhido pelo gerente. A aba Minhas já traz `assigned_to=me`,
-      // e esse valor da aba vence (o seletor nem aparece ali).
-      assigned_to: tabToFilter(filterValue.tab, automaticoDaOrg).assigned_to ?? filterValue.assigned_to,
-      // A tela NÃO pede o que a rota recusa: o hook trata falha com
-      // `showApiError`, então digitar a primeira letra de qualquer busca faria …
+      ...tabToFilter(filterValue.tab, automaticOfOrgLocal),
+      assigned_to: tabToFilter(filterValue.tab, automaticOfOrgLocal).assigned_to ?? filterValue.assigned_to,
       search: buscaValeConsulta(filterValue.search)
         ? filterValue.search
         : undefined,
       channel_session_id: filterValue.channel_session_id,
-      // A FILA (#3876): o seletor da barra vira o mesmo `sector_id` que a rota
-      // lê.
       sector_id: filterValue.sector_id,
       tag: filterValue.tag,
       tagMode: filterValue.tagMode,
@@ -340,7 +281,7 @@ export function InboxLayout({
     }),
     [
       filterValue.tab,
-      automaticoDaOrg,
+      automaticOfOrgLocal,
       filterValue.assigned_to,
       filterValue.search,
       filterValue.channel_session_id,
@@ -353,12 +294,11 @@ export function InboxLayout({
   );
 
 
-  /** A FILA ESPERA O FATO DA ORG — E CONSULTA UMA VEZ SÓ (#2365). */
-  const filaEsperaOFatoDaOrg = filterValue.tab === "unassigned" && automaticoCarregando;
+  const queueWaitOFactOfOrg = filterValue.tab === "unassigned" && automaticLoading;
 
   // We need the selected conversation object for header / composer / side panel.
   // Source it from the same query the list uses to avoid an extra request.
-  const listQ = useConversationsRealtime(filters, orgId, !filaEsperaOFatoDaOrg);
+  const listQ = useConversationsRealtime(filters, orgId, !queueWaitOFactOfOrg);
   const inList = useMemo(() => {
     const all = listQ.data?.pages.flatMap((p) => p.data) ?? [];
     return all.find((c) => c.id === selectedId) ?? null;
@@ -369,80 +309,61 @@ export function InboxLayout({
   const needsFetch = !!selectedId && !inList;
   const single = useConversation(selectedId, needsFetch);
   const selectedConversation: ConversationWithContact | null = inList ?? single.data ?? null;
-  const participantes = useParticipantesDaConversa(selectedConversation?.id ?? "");
-  const participaDoAtendimento = participantes.data?.some((p) => p.user_id === user.id) === true;
+  const participants = useParticipantesDaConversa(selectedConversation?.id ?? "");
+  const participatesOfService = participants.data?.some((p) => p.user_id === user.id) === true;
   const selectionNotFound =
     needsFetch && !single.isPending && !single.data && isNotFound(single.error);
 
-  const colunas = colunasDoCelular(Boolean(selectedId));
-  // O teclado do celular, medido só com conversa aberta (ver `colunasDoCelular`).
-  const conversaRef = useRef<HTMLDivElement | null>(null);
-  const tecladoAberto = useAlturaVisivel(conversaRef, Boolean(selectedId));
-  const listaRef = useRef<HTMLDivElement | null>(null);
-  // Depois de pintar: só então a lista já está `invisible` (ver `soltarFocoEscondido`).
+  const columns = colunasDoCelular(Boolean(selectedId));
+  const conversationRef = useRef<HTMLDivElement | null>(null);
+  const keyboardOpen = useAlturaVisivel(conversationRef, Boolean(selectedId));
+  const listRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (selectedId) soltarFocoEscondido(listaRef.current);
+    if (selectedId) soltarFocoEscondido(listRef.current);
   }, [selectedId]);
 
   const claim = useClaimConversation();
   const close = useCloseConversation();
-  // Encaminhar (#2835): o gesto que abre a escolha do destino. A execução vira
-  // um POST que reusa o caminho de envio do Inbox (ver o hook).
-  const encaminhar = useEncaminharMensagem();
-  // As conversas já carregadas são o universo de destinos — sem busca nova.
-  const conversasDaLista = useMemo(
+  const forward = useEncaminharMensagem();
+  const conversationsOfList = useMemo(
     () => listQ.data?.pages.flatMap((p) => p.data) ?? [],
     [listQ.data],
   );
 
-  // LOTE (#2484, F1): a seleção múltipla e a barra de ações da Inbox.
-  const podeAgirEmLote = usePermission("inbox.reply");
-  // O mesmo critério da rota `usable-for-rag` (#3006), como no CRMSidePanel.
-  const podeMarcarExemplo =
+  const canActInBatch = usePermission("inbox.reply");
+  const canMarkExample =
     (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
-  const selecao = useSelecaoEmLote();
-  const lote = useBulkConversations();
+  const selection = useSelecaoEmLote();
+  const batch = useBulkConversations();
 
-  const rodarLote = useCallback(
+  const runBatch = useCallback(
     (action: AcaoEmLote, toUserId?: string, reason?: string) => {
-      const ids = Array.from(selecao.selecionados);
+      const ids = Array.from(selection.selecionados);
       if (ids.length === 0) return;
-      lote.mutate(
+      batch.mutate(
         { ids, action, to_user_id: toUserId, reason },
         {
-          // A seleção é limpa depois do lote, aconteça o que acontecer:
-          onSuccess: () => selecao.limpar(),
+          onSuccess: () => selection.limpar(),
         },
       );
     },
-    [lote, selecao],
+    [batch, selection],
   );
 
-  // A leitura da conversa aberta é do upstream e fica: sem ela o contador de
-  // não-lidas nunca zera para quem abre a conversa.
   useMarkAsRead(
     selectedConversation?.id ?? null,
     selectedConversation?.unread_count_for_assignee ?? 0,
   );
 
-  // Aceita `null`: é o VOLTAR do celular, que limpa a seleção e devolve a lista.
   const handleSelect = useCallback((id: string | null) => {
     if (id === selectedId) return;
-    // Sem isto, escolher "responder" numa conversa e trocar para outra levaria
-    // a citação junto — e a resposta sairia citando mensagem de outro cliente.
-    setRespondendo(null);
-    // O mesmo vale para o encaminhamento: o destino não pode sobreviver à
-    // troca de conversa.
-    setEncaminhando(null);
-    // ?id= é o formato já usado pelos atalhos do CRM. A History API mantém a
-    // seleção instantânea sem pedir um novo Server Component a cada clique.
+    setReplying(null);
+    setForwarding(null);
     const params = new URLSearchParams(searchParams.toString());
     if (id) params.set("id", id);
     else params.delete("id");
-    // O ?rascunho= é da conversa que ficou para trás (ver `rascunhoVivo`).
     params.delete("rascunho");
     const query = params.toString();
-    // Voltar pela história deixa a troca para o `popstate` (efeito de `idNaUrl`).
     if (navegarNoInbox(query ? `${pathname}?${query}` : pathname, selectedId, id) === "trocou") {
       setSelectedId(id);
     }
@@ -461,210 +382,168 @@ export function InboxLayout({
     close.mutate({ conversation_id: selectedConversation.id });
   }, [close, selectedConversation]);
 
-  // A janela vence SOZINHA com a aba aberta. Sem este relógio, quem deixa o
-  // inbox aberto a tarde inteira seguiria com o composer liberado numa conversa …
-  const [agoraJanela, setAgoraJanela] = useState(() => new Date());
+  const [nowWindow, setAgoraJanela] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setAgoraJanela(new Date()), 30_000);
     return () => clearInterval(t);
   }, []);
 
-  // A janela de 24h fecha o composer, e o motivo DIZ há quanto tempo fechou.
-  const janela = estadoDaJanela(
+  const windowLocal = estadoDaJanela(
     selectedConversation?.channel_sessions?.provider ?? null,
     selectedConversation?.last_inbound_at ?? null,
-    agoraJanela,
+    nowWindow,
   );
-  // Os textos moram em lib/inbox/motivo-do-envio-bloqueado.ts: o "Enviar link"
-  // da videochamada desabilita na mesma conversa e mostra o MESMO motivo.
   const motivoDaJanela = motivoDaJanelaFechada(
-    janela,
+    windowLocal,
     selectedConversation?.channel_sessions?.provider,
     t,
   );
 
   const blockedReason = motivoDoContato(selectedConversation?.contacts, t);
 
-  /*
-   * A largura das colunas nasceu fixa no CSS (linha do `grid-cols` abaixo) e
-   * era a única reclamação de quem usava o Inbox num monitor grande:
-   */
-  const gradeRef = useRef<HTMLDivElement | null>(null);
-  const [faixa, setFaixa] = useState<Faixa | null>(null);
-  const [larguras, setLarguras] = useState<LargurasDoInbox | null>(null);
-  // Espelho do estado para o fim do arraste (pointerup) persistir o valor mais
-  // recente sem depender de um render que ainda não aconteceu.
-  const largurasRef = useRef<LargurasDoInbox | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [banner, setBanner] = useState<Faixa | null>(null);
+  const [widths, setWidths] = useState<LargurasDoInbox | null>(null);
+  const widthsRef = useRef<LargurasDoInbox | null>(null);
 
-  const aplicarLarguras = useCallback((proximas: LargurasDoInbox | null) => {
-    largurasRef.current = proximas;
-    setLarguras(proximas);
+  const applyWidths = useCallback((nextItems: LargurasDoInbox | null) => {
+    widthsRef.current = nextItems;
+    setWidths(nextItems);
   }, []);
 
-  /** A FICHA OCUPA ESPAÇO AGORA? (issue #3046) */
-  const fichaOcupaEspaco = faixa?.temFicha === true && !painelRecolhido;
+  const recordOccupiesSpace = banner?.temFicha === true && !panelCollapsed;
 
   useEffect(() => {
-    const medir = () => setFaixa(faixaDaLargura(window.innerWidth));
-    medir();
-    window.addEventListener("resize", medir);
-    return () => window.removeEventListener("resize", medir);
+    const measure = () => setBanner(faixaDaLargura(window.innerWidth));
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
   }, []);
 
-  // Trocar de faixa (ou montar) retoma a largura SALVA DAQUELA faixa e já a
-  // resolve contra a largura real da grade:
   useEffect(() => {
-    if (!faixa) {
-      aplicarLarguras(null);
+    if (!banner) {
+      applyWidths(null);
       return;
     }
-    const grade = gradeRef.current;
-    const largura = grade ? grade.getBoundingClientRect().width : 0;
-    const salvas = lerLarguras(armazenamentoDoNavegador(), faixa.id);
-    aplicarLarguras(
-      salvas
-        ? resolverLarguras({ ...salvas, larguraContainer: largura, temFicha: fichaOcupaEspaco })
+    const grid = gridRef.current;
+    const widthLocal = grid ? grid.getBoundingClientRect().width : 0;
+    const savedItems = lerLarguras(storageOfBrowser(), banner.id);
+    applyWidths(
+      savedItems
+        ? resolverLarguras({ ...savedItems, larguraContainer: widthLocal, temFicha: recordOccupiesSpace })
         : null,
     );
-  }, [faixa, fichaOcupaEspaco, aplicarLarguras]);
+  }, [banner, recordOccupiesSpace, applyWidths]);
 
-  /** O que vale AGORA na tela: o ajuste salvo, ou o padrão da faixa. */
-  const efetivas: LargurasDoInbox | null = larguras ?? (faixa ? largurasPadrao(faixa) : null);
+  const effective: LargurasDoInbox | null = widths ?? (banner ? largurasPadrao(banner) : null);
 
-  const estiloDaGrade: CSSProperties | undefined =
-    faixa && larguras
+  const styleOfGrid: CSSProperties | undefined =
+    banner && widths
       ? {
-          gridTemplateColumns: painelRecolhido && faixa.temFicha
-            ? // Recolhido: a ficha sai da conta e o trilho do painel entra no
-            // lugar dela.
-              `${larguras.lista}px minmax(0,1fr) ${LARGURA_DO_TRILHO_DO_PAINEL}`
-            : faixa.temFicha
-              ? `${larguras.lista}px minmax(0,1fr) ${larguras.ficha}px`
-              : `${larguras.lista}px minmax(0,1fr)`,
+          gridTemplateColumns: panelCollapsed && banner.temFicha
+            ?
+              `${widths.lista}px minmax(0,1fr) ${WIDTH_OF_RAIL_OF_PANEL}`
+            : banner.temFicha
+              ? `${widths.lista}px minmax(0,1fr) ${widths.ficha}px`
+              : `${widths.lista}px minmax(0,1fr)`,
         }
       : undefined;
 
-  const larguraDaGrade = (): number => {
-    const grade = gradeRef.current;
-    return grade ? grade.getBoundingClientRect().width : 0;
+  const widthOfGrid = (): number => {
+    const gridLocal = gridRef.current;
+    return gridLocal ? gridLocal.getBoundingClientRect().width : 0;
   };
 
-  const arrastar = (coluna: "lista" | "ficha", evento: ReactPointerEvent<HTMLSpanElement>) => {
-    if (evento.button !== 0 || !faixa || !efetivas) return;
-    const grade = gradeRef.current;
-    if (!grade) return;
-    // A medida é uma SÓ, lida no início do arraste: a grade não muda de
-    // tamanho enquanto o ponteiro anda, e remediá-la a cada move faria o …
-    const retangulo = grade.getBoundingClientRect();
-    evento.preventDefault();
-    evento.stopPropagation();
-    evento.currentTarget.setPointerCapture?.(evento.pointerId);
-    const base = largurasRef.current ?? efetivas;
-    // O recolhido do painel entra AQUI também (#3046): é o mesmo teto da lista
-    // que a resolução inicial usa, e o arrasto não pode discordar da tela.
-    const temFicha = fichaOcupaEspaco;
-    const faixaAtual = faixa;
+  const drag = (column: "lista" | "ficha", event: ReactPointerEvent<HTMLSpanElement>) => {
+    if (event.button !== 0 || !banner || !effective) return;
+    const gridLocal2 = gridRef.current;
+    if (!gridLocal2) return;
+    const rectangle = gridLocal2.getBoundingClientRect();
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    const base = widthsRef.current ?? effective;
+    const hasRecord = recordOccupiesSpace;
+    const bannerCurrent = banner;
 
-    const aoMover = (movimento: PointerEvent) => {
-      const pedido =
-        coluna === "lista"
-          ? { ...base, lista: movimento.clientX - retangulo.left }
-          : { ...base, ficha: retangulo.right - movimento.clientX };
-      aplicarLarguras(
-        resolverLarguras({ ...pedido, larguraContainer: retangulo.width, temFicha }),
+    const onMove = (movement: PointerEvent) => {
+      const request =
+        column === "lista"
+          ? { ...base, lista: movement.clientX - rectangle.left }
+          : { ...base, ficha: rectangle.right - movement.clientX };
+      applyWidths(
+        resolverLarguras({ ...request, larguraContainer: rectangle.width, temFicha: hasRecord }),
       );
     };
-    const aoSoltar = () => {
-      window.removeEventListener("pointermove", aoMover);
-      window.removeEventListener("pointerup", aoSoltar);
-      gravarLarguras(armazenamentoDoNavegador(), faixaAtual.id, largurasRef.current);
+    const onDrop = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onDrop);
+      gravarLarguras(storageOfBrowser(), bannerCurrent.id, widthsRef.current);
     };
-    window.addEventListener("pointermove", aoMover);
-    window.addEventListener("pointerup", aoSoltar);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onDrop);
   };
 
-  const teclarNaDivisoria = (
-    coluna: "lista" | "ficha",
-    evento: ReactKeyboardEvent<HTMLSpanElement>,
+  const pressKeyInDivider = (
+    columnLocal: "lista" | "ficha",
+    eventLocal: ReactKeyboardEvent<HTMLSpanElement>,
   ) => {
-    if (!faixa || !efetivas) return;
-    const proximo = moverPorSeta(coluna, (largurasRef.current ?? efetivas)[coluna], evento.key);
-    if (proximo === null) return;
-    evento.preventDefault();
-    const base = { ...(largurasRef.current ?? efetivas), [coluna]: proximo };
-    aplicarLarguras(
-      resolverLarguras({ ...base, larguraContainer: larguraDaGrade(), temFicha: fichaOcupaEspaco }),
+    if (!banner || !effective) return;
+    const nextLocal3 = moverPorSeta(columnLocal, (widthsRef.current ?? effective)[columnLocal], eventLocal.key);
+    if (nextLocal3 === null) return;
+    eventLocal.preventDefault();
+    const base = { ...(widthsRef.current ?? effective), [columnLocal]: nextLocal3 };
+    applyWidths(
+      resolverLarguras({ ...base, larguraContainer: widthOfGrid(), temFicha: recordOccupiesSpace }),
     );
-    gravarLarguras(armazenamentoDoNavegador(), faixa.id, largurasRef.current);
+    gravarLarguras(storageOfBrowser(), banner.id, widthsRef.current);
   };
 
-  /** Duplo clique na divisória: apaga a memória da faixa e volta ao CSS. */
-  const restaurarPadrao = useCallback(() => {
-    if (!faixa) return;
-    gravarLarguras(armazenamentoDoNavegador(), faixa.id, null);
-    aplicarLarguras(null);
-  }, [faixa, aplicarLarguras]);
+  const restoreDefault = useCallback(() => {
+    if (!banner) return;
+    gravarLarguras(storageOfBrowser(), banner.id, null);
+    applyWidths(null);
+  }, [banner, applyWidths]);
 
-  // Altura da grade: a conta desconta TUDO que fica acima e abaixo dela.
 
-  // TRÊS COLUNAS QUE CABEM — medido, não estimado.
   return (
     <OpenConversationProvider conversationId={selectedId}>
     <div
-      ref={gradeRef}
+      ref={gridRef}
       className={cn(
         "grid relative h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] w-full grid-cols-1 md:grid-cols-[300px_1fr]",
-        // Recolhido (issue #3004), a terceira trilha vira o trilho estreito do
-        // botão de expandir e a conversa fica com o que era da ficha.
-        painelRecolhido
+        panelCollapsed
           ? "xl:grid-cols-[272px_1fr_2.75rem] 2xl:grid-cols-[300px_1fr_2.75rem]"
           : "xl:grid-cols-[272px_1fr_296px] 2xl:grid-cols-[300px_1fr_320px]",
       )}
-      style={estiloDaGrade}
-      /*
-       * O ESTADO DO TEMPO REAL, LEGÍVEL DE FORA — mesmo par que o dossiê do lead
-       * já publica (`LeadDossier`), e pela mesma razão:
-       */
+      style={styleOfGrid}
       data-realtime-status={listQ.realtimeStatus}
       data-refetch-divergencias={listQ.seguranca?.divergencias ?? 0}
     >
-      {/*
-        NO CELULAR, UMA COISA POR VEZ.
-
-        Antes as duas colunas caíam empilhadas em `grid-cols-1`: a lista inteira
-        primeiro e a conversa DEPOIS dela. Para responder era preciso rolar a
-        lista toda até o fim, e o composer ficava fora da tela — que é o
-        "incômodo" relatado por quem atende do telefone.
-
-        Sem media query em JavaScript de propósito: `useMediaQuery` decide DEPOIS
-        da hidratação, então a primeira pintura mostra o layout errado e pisca. A
-        classe condicional é resolvida pelo CSS, na primeira pintura, e some no
-        `md` — onde as duas colunas cabem juntas e a regra não se aplica.
-      */}
       <div
-        ref={listaRef}
+        ref={listRef}
         className={cn(
           "h-full min-h-0 flex-col border-r border-border md:flex",
-          colunas.lista,
+          columns.lista,
         )}
       >
         <BotaoIniciarConversa />
         <InboxFilters
           value={filterValue}
           onChange={setFilterValue}
-          filas={filasDaOrganizacao?.data ?? []}
+          filas={queuesOfOrganization?.data ?? []}
         />
-        {podeAgirEmLote && (
+        {canActInBatch && (
           <BarraDeAcoesEmLote
-            quantidade={selecao.quantidade}
-            pendente={lote.isPending}
-            onFechar={() => rodarLote("close")}
-            onArquivar={() => rodarLote("archive")}
-            onMarcarComoLida={() => rodarLote("mark-read")}
-            onPausarIa={() => rodarLote("pause-ai")}
-            onDevolverAoAutomatico={() => rodarLote("reactivate-bot")}
-            onTransferir={(toUserId, reason) => rodarLote("transfer", toUserId, reason)}
-            onLimpar={selecao.limpar}
+            quantidade={selection.quantidade}
+            pendente={batch.isPending}
+            onFechar={() => runBatch("close")}
+            onArquivar={() => runBatch("archive")}
+            onMarcarComoLida={() => runBatch("mark-read")}
+            onPausarIa={() => runBatch("pause-ai")}
+            onDevolverAoAutomatico={() => runBatch("reactivate-bot")}
+            onTransferir={(toUserId, reason) => runBatch("transfer", toUserId, reason)}
+            onLimpar={selection.limpar}
           />
         )}
         <div className="min-h-0 flex-1 overflow-hidden">
@@ -674,48 +553,30 @@ export function InboxLayout({
             selectedId={selectedId}
             onSelect={handleSelect}
             onVisibleChange={handleVisibleChange}
-            onLimparFiltros={limparFiltrosAuxiliares}
-            selecionados={selecao.selecionados}
-            onAlternarSelecao={podeAgirEmLote ? selecao.alternar : undefined}
+            onLimparFiltros={clearFiltersAuxiliary}
+            selecionados={selection.selecionados}
+            onAlternarSelecao={canActInBatch ? selection.alternar : undefined}
             onSelecionarTodosVisiveis={
-              podeAgirEmLote
+              canActInBatch
                 ? () =>
-                    selecao.selecionarTodos(
+                    selection.selecionarTodos(
                       (listQ.data?.pages.flatMap((p) => p.data) ?? []).map((c) => c.id),
                     )
                 : undefined
             }
-            podeMarcarExemplo={podeMarcarExemplo}
+            podeMarcarExemplo={canMarkExample}
           />
         </div>
       </div>
 
-      {/*
-        AS DUAS COLUNAS DECIDEM PELO MESMO DADO — `selectedId`, não o objeto.
-
-        A da lista some quando há `selectedId`; se esta aparecesse só quando a
-        conversa já está CARREGADA, a janela entre as duas coisas não mostra
-        nenhuma das colunas. No celular isso é a tela em branco, e ela tem dois
-        casos reais: o instante do deep-link `/inbox/<id>`, enquanto a busca
-        única ainda responde; e o estado permanente de conversa fora do acesso,
-        cuja mensagem ("Conversa não encontrada") é justamente o que ficava
-        escondido — deixando o dono numa tela vazia, sem sequer o botão de
-        voltar, porque ele morava dentro do ramo da conversa carregada.
-      */}
       <div
-        ref={conversaRef}
-        data-teclado-aberto={tecladoAberto ? "" : undefined}
+        ref={conversationRef}
+        data-teclado-aberto={keyboardOpen ? "" : undefined}
         className={cn(
           "h-full min-h-0 min-w-0 flex-col md:flex group/conversa",
-          colunas.conversa,
+          columns.conversa,
         )}
       >
-        {/*
-          A barra do celular vive FORA do ramo da conversa carregada: o caminho
-          de volta tem de existir inclusive quando não há o que mostrar — é aí
-          que ele é a única saída. A porta da ficha, essa sim, depende da
-          conversa, e só aparece quando há uma.
-        */}
         {selectedId && (
           <div className="flex items-center gap-1 border-b border-border px-1 py-1 md:hidden">
             <Button
@@ -729,7 +590,7 @@ export function InboxLayout({
             </Button>
             <div className="flex-1" />
             {selectedConversation && (
-              <Sheet open={fichaAberta} onOpenChange={setFichaAberta}>
+              <Sheet open={recordOpen} onOpenChange={setRecordOpen}>
                 <SheetTrigger asChild>
                   <Button variant="ghost" size="sm" className="gap-1 px-2 xl:hidden">
                     <IdentificationCard size={16} />
@@ -740,7 +601,7 @@ export function InboxLayout({
                   <SheetTitle className="sr-only">{t("Contact card")}</SheetTitle>
                   <CRMSidePanel
                     conversation={selectedConversation}
-                    modulosIniciais={modulosDaLateral}
+                    modulosIniciais={modulesOfSidebar}
                   />
                 </SheetContent>
               </Sheet>
@@ -749,21 +610,19 @@ export function InboxLayout({
         )}
         {selectedConversation ? (
           <>
-            {/* `key`: trocar de conversa desmonta a confirmação de Fechar/Arquivar
-                aberta — senão o clique de dentro agiria sobre a conversa nova. */}
             <ConversationHeader
               key={selectedConversation.id}
               conversation={selectedConversation}
               onAbrirConversa={handleSelect}
               onBuscar={() =>
-                buscaAberta
-                  ? fecharBusca()
-                  : setBusca({ conversaId: selectedConversation.id, termo: "" })
+                searchOpen
+                  ? closeSearch()
+                  : setSearch({ conversaId: selectedConversation.id, termo: "" })
               }
-              buscaAberta={buscaAberta}
-              botaoBuscaRef={botaoBuscaRef}
+              buscaAberta={searchOpen}
+              botaoBuscaRef={buttonSearchRef}
             />
-            {buscaAberta && (
+            {searchOpen && (
               <div className="flex items-center gap-2 border-b border-border px-4 py-1.5">
                 <MagnifyingGlass size={16} className="shrink-0 text-muted-foreground" aria-hidden />
                 <input
@@ -772,10 +631,10 @@ export function InboxLayout({
                   className="min-w-0 flex-1 bg-transparent py-1 text-base outline-hidden placeholder:text-muted-foreground md:text-sm"
                   aria-label={t("Search loaded messages")}
                   placeholder={t("Search loaded messages")}
-                  value={busca.termo}
-                  onChange={(e) => setBusca({ conversaId: busca.conversaId, termo: e.target.value })}
+                  value={searchLocal.termo}
+                  onChange={(e) => setSearch({ conversaId: searchLocal.conversaId, termo: e.target.value })}
                   onKeyDown={(e) => {
-                    if (e.key === "Escape") fecharBusca();
+                    if (e.key === "Escape") closeSearch();
                   }}
                 />
                 <Button
@@ -783,7 +642,7 @@ export function InboxLayout({
                   size="sm"
                   className="w-11 shrink-0 px-0 lg:w-8"
                   aria-label={t("Close search")}
-                  onClick={fecharBusca}
+                  onClick={closeSearch}
                 >
                   <X size={16} aria-hidden />
                 </Button>
@@ -792,12 +651,10 @@ export function InboxLayout({
             <div className="min-h-0 flex-1 overflow-hidden">
               <ChatThread
                 conversationId={selectedConversation.id}
-                searchTerm={buscaAberta ? busca.termo : ""}
+                searchTerm={searchOpen ? searchLocal.termo : ""}
                 provider={selectedConversation.channel_sessions?.provider ?? null}
-                onResponder={setRespondendo}
-                onEncaminhar={setEncaminhando}
-                // O cartão da passagem escolhe o gesto a partir de quem é o dono
-                // da conversa:
+                onResponder={setReplying}
+                onEncaminhar={setForwarding}
                 dono={{
                   userId: selectedConversation.assigned_to_user_id ?? null,
                   nome: selectedConversation.assigned_to_user_name ?? null,
@@ -825,8 +682,7 @@ export function InboxLayout({
               />
             )}
             <Composer
-              // Trocar a chave quando o rascunho sai REMONTA o composer:
-              key={rascunhoVivo ? `rascunho:${rascunhoVivo.conversationId}` : "composer"}
+              key={draftLive ? `rascunho:${draftLive.conversationId}` : "composer"}
               ref={composerRef}
               conversationId={selectedConversation.id}
               agendamentoLigado={
@@ -835,33 +691,23 @@ export function InboxLayout({
               blockedReason={supportReadonly ? "Read-only follow-up" : blockedReason}
               janelaFechada={motivoDaJanela}
               disabled={selectedConversation.status === "closed"}
-              // A CAIXA TRAVADA ATÉ ASSUMIR (#3012) — a opção é da ORGANIZAÇÃO e
-              // chega pela mesma preferência que o menu (`interface_settings` em …
               aguardandoAssumir={composerBloqueadoAteAssumir({
                 ligada: activeOrg?.interface_settings?.bloquearAteAssumir === true,
                 donoDaConversa: selectedConversation.assigned_to_user_id,
                 atendenteId: user.id,
-                participanteAtivo: participaDoAtendimento,
+                participanteAtivo: participatesOfService,
               })}
               contactName={selectedConversation.contacts?.name ?? null}
               contactDisplayName={selectedConversation.contacts?.display_name}
-              respondendo={respondendo}
-              onCancelarResposta={() => setRespondendo(null)}
+              respondendo={replying}
+              onCancelarResposta={() => setReplying(null)}
               currentContactId={selectedConversation.contact_id}
-              // A barra de recursos lembra o recolhimento POR usuário (#3282);
-              // o id vem do `AuthProvider` daqui, não de dentro do compositor.
               usuarioId={user.id}
-              // #3732: a recusa do envio pode dizer que a conversa continua em
-              // outra conversa do MESMO contato, no número de quem responde …
               onAbrirConversa={handleSelect}
-              // O microfone some no canal que recusa a nota de voz que ele grava
-              // (Instagram/Facebook): a pergunta é à capability, nunca ao provider.
               recusaNotaDeVoz={recusaNotaDeVoz(selectedConversation.channel_sessions?.provider)}
-              // O aviso é DA conversa da URL: trocar de conversa dentro da inbox
-              // não pode deixar um texto sugerido no campo de outra pessoa.
-              rascunho={rascunhoVivo}
+              rascunho={draftLive}
               initialDraft={
-                rascunhoVivo?.leitura.estado === "sugerido" ? rascunhoVivo.leitura.texto : ""
+                draftLive?.leitura.estado === "sugerido" ? draftLive.leitura.texto : ""
               }
             />
           </>
@@ -881,62 +727,51 @@ export function InboxLayout({
       <div className="hidden h-full min-h-0 min-w-0 xl:block">
         <CRMSidePanel
           conversation={selectedConversation}
-          recolhido={painelRecolhido}
-          onAlternarRecolhido={alternarPainelDoContato}
-          modulosIniciais={modulosDaLateral}
+          recolhido={panelCollapsed}
+          onAlternarRecolhido={togglePanelOfContact}
+          modulosIniciais={modulesOfSidebar}
         />
       </div>
 
-      {/*
-        AS DUAS DIVISÓRIAS (#2579) — só a partir do `md`, quando as colunas
-        convivem; abaixo disso `efetivas` é `null` e nenhuma nasce.
-
-        `absolute` de propósito: a alça não é um item da grade (não ocupa
-        trilha), ela se apoia em cima da borda entre as duas — por isso a
-        grade precisa do `relative`. A da lista anda pela ESQUERDA (o valor é
-        a largura da lista); a da ficha pela DIREITA (o valor é a largura da
-        ficha), o que evita medir a conversa para saber onde a terceira trilha
-        começa.
-      */}
-      {efetivas && (
+      {effective && (
         <>
           <span
             role="separator"
             aria-orientation="vertical"
             aria-label={t("Adjust conversation list width")}
             title={t("Drag to adjust the width")}
-            aria-valuenow={efetivas.lista}
+            aria-valuenow={effective.lista}
             aria-valuemin={LIMITES_LISTA.min}
             aria-valuemax={LIMITES_LISTA.max}
             data-divisoria="lista"
             tabIndex={0}
-            onPointerDown={(evento) => arrastar("lista", evento)}
-            onDoubleClick={restaurarPadrao}
-            onKeyDown={(evento) => teclarNaDivisoria("lista", evento)}
+            onPointerDown={(eventLocal2) => drag("lista", eventLocal2)}
+            onDoubleClick={restoreDefault}
+            onKeyDown={(eventLocal3) => pressKeyInDivider("lista", eventLocal3)}
             className="group absolute inset-y-0 z-10 flex w-2 -translate-x-1/2 cursor-col-resize touch-none select-none items-stretch justify-center focus-visible:outline-hidden"
-            style={{ left: `${efetivas.lista}px` }}
+            style={{ left: `${effective.lista}px` }}
           >
             <span
               aria-hidden
               className="w-px bg-border transition-colors group-hover:bg-primary group-focus-visible:bg-primary"
             />
           </span>
-          {faixa?.temFicha && !painelRecolhido && (
+          {banner?.temFicha && !panelCollapsed && (
             <span
               role="separator"
               aria-orientation="vertical"
               aria-label={t("Adjust contact panel width")}
               title={t("Drag to adjust the width")}
-              aria-valuenow={efetivas.ficha}
+              aria-valuenow={effective.ficha}
               aria-valuemin={LIMITES_FICHA.min}
               aria-valuemax={LIMITES_FICHA.max}
               data-divisoria="ficha"
               tabIndex={0}
-              onPointerDown={(evento) => arrastar("ficha", evento)}
-              onDoubleClick={restaurarPadrao}
-              onKeyDown={(evento) => teclarNaDivisoria("ficha", evento)}
+              onPointerDown={(eventLocal4) => drag("ficha", eventLocal4)}
+              onDoubleClick={restoreDefault}
+              onKeyDown={(eventLocal5) => pressKeyInDivider("ficha", eventLocal5)}
               className="group absolute inset-y-0 z-10 flex w-2 translate-x-1/2 cursor-col-resize touch-none select-none items-stretch justify-center focus-visible:outline-hidden"
-              style={{ right: `${efetivas.ficha}px` }}
+              style={{ right: `${effective.ficha}px` }}
             >
               <span
                 aria-hidden
@@ -958,23 +793,21 @@ export function InboxLayout({
       />
       <ShortcutsHelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
       <EncaminharDialog
-        open={encaminhando !== null}
-        onOpenChange={(aberto) => {
-          if (!aberto) {
-            setEncaminhando(null);
-            // Diálogo fechado, intenção zerada: reabrir depois — outra mensagem
-            // ou até a mesma — tem de poder encaminhar de novo, com chave nova.
-            encaminhar.limparIntencao();
+        open={forwarding !== null}
+        onOpenChange={(openLocal) => {
+          if (!openLocal) {
+            setForwarding(null);
+            forward.limparIntencao();
           }
         }}
-        conversas={conversasDaLista}
+        conversas={conversationsOfList}
         conversationIdAtual={selectedConversation?.id ?? null}
-        enviando={encaminhar.isPending}
-        onEscolher={(destino) => {
-          if (!encaminhando) return;
-          encaminhar.mutate(
-            { id: encaminhando.id, conversationIdDestino: destino },
-            { onSuccess: () => setEncaminhando(null) },
+        enviando={forward.isPending}
+        onEscolher={(destination) => {
+          if (!forwarding) return;
+          forward.mutate(
+            { id: forwarding.id, conversationIdDestino: destination },
+            { onSuccess: () => setForwarding(null) },
           );
         }}
       />

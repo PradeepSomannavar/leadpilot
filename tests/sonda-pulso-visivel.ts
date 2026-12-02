@@ -23,7 +23,7 @@ async function main(): Promise<void> {
   const lead = leads?.[0];
   if (!lead) throw new Error("sem lead para provocar");
 
-  const sufixo = carimbar([
+  const suffix = carimbar([
     "app/globals.css",
     "components/kanban/KanbanCard.tsx",
     "hooks/kanban/useBoard.ts",
@@ -45,41 +45,41 @@ async function main(): Promise<void> {
   await card.waitFor({ state: "visible", timeout: 20_000 });
 
   const repouso = await card.screenshot();
-  fs.writeFileSync(`${EVIDENCE}/sonda-pulso-repouso${sufixo}.png`, repouso);
+  fs.writeFileSync(`${EVIDENCE}/sonda-pulso-repouso${suffix}.png`, repouso);
 
-  // Evento REMOTO PURO: ninguém agiu nesta aba, então não há eco local a
-  // consumir — é exatamente o caso que o pulso existe para anunciar.
+
+
   await admin
     .from("crm_leads")
     .update({ position_in_stage: Number(lead.position_in_stage ?? 1) + 0.001 })
     .eq("id", lead.id);
 
-  // Espera o overlay NASCER (o observável que o próprio dev expôs), e só então
-  // fotografa: dormir por tempo fixo fotografaria antes ou depois do pulso.
+
+
   const overlay = card.locator("[data-pulse]");
   await overlay.waitFor({ state: "attached", timeout: 15_000 });
-  const contador = await overlay.getAttribute("data-pulse");
+  const counter = await overlay.getAttribute("data-pulse");
 
-  const durante = await card.screenshot();
-  fs.writeFileSync(`${EVIDENCE}/sonda-pulso-durante${sufixo}.png`, durante);
+  const during = await card.screenshot();
+  fs.writeFileSync(`${EVIDENCE}/sonda-pulso-durante${suffix}.png`, during);
 
   await overlay.waitFor({ state: "detached", timeout: 15_000 });
-  const depois = await card.screenshot();
-  fs.writeFileSync(`${EVIDENCE}/sonda-pulso-depois${sufixo}.png`, depois);
+  const after = await card.screenshot();
+  fs.writeFileSync(`${EVIDENCE}/sonda-pulso-depois${suffix}.png`, after);
 
-  const iguais = hash(durante) === hash(depois);
-  console.info(`overlay nasceu, data-pulse=${contador}`);
+  const equal = hash(during) === hash(after);
+  console.info(`overlay nasceu, data-pulse=${counter}`);
   console.info(
-    `repouso(antes) ${hash(repouso)} · durante ${hash(durante)} · depois ${hash(depois)}`,
+    `repouso(antes) ${hash(repouso)} · durante ${hash(during)} · depois ${hash(after)}`,
   );
   console.info(
-    iguais
+    equal
       ? "FALHA  durante == depois: o overlay existe no DOM e o usuário não vê nada"
       : "PASS   durante != depois: há sinal visível, e a única diferença é o overlay",
   );
 
   await browser.close();
-  if (iguais) process.exitCode = 1;
+  if (equal) process.exitCode = 1;
 }
 
 void main();

@@ -1,24 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-interface Consulta {
+interface Query {
   table: string;
   op: "select" | "insert" | "update";
   payload: Record<string, unknown> | null;
   filtros: Record<string, unknown>;
   colunas: string;
 }
-type ErroDb = { code?: string; message: string } | null;
-interface Resposta {
+type ErrorDb = { code?: string; message: string } | null;
+interface Answer {
   data: unknown;
-  error: ErroDb;
+  error: ErrorDb;
 }
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
 
 const redirects: string[] = [];
-let responder: (c: Consulta) => Resposta;
-let responderRpc: (nome: string, args: Record<string, unknown>) => Resposta;
+let responder: (c: Query) => Answer;
+let responderRpc: (name: string, args: Record<string, unknown>) => Answer;
 
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -34,18 +34,18 @@ vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(async () => ({ id: USER, email: "dono@qa.local", full_name: "Owner" })),
   resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "QA", role: "admin" })),
 }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse() }));
 
 import { createDefaultAgent, type CreateAgentResult } from "@/app/actions/onboarding/createDefaultAgent";
 import { audit } from "@/lib/audit";
 
-function clienteFalso() {
-  const abrir = (table: string) => {
-    const c: Consulta = { table, op: "select", payload: null, filtros: {}, colunas: "" };
-    const resolver = () => Promise.resolve(responder(c));
+function customerFalse() {
+  const open = (table: string) => {
+    const c: Query = { table, op: "select", payload: null, filtros: {}, colunas: "" };
+    const resolve = () => Promise.resolve(responder(c));
     const b = {
-      select: (colunas?: string) => {
-        if (typeof colunas === "string") c.colunas = colunas;
+      select: (columns?: string) => {
+        if (typeof columns === "string") c.colunas = columns;
         return b;
       },
       insert: (payload: Record<string, unknown>) => {
@@ -58,56 +58,56 @@ function clienteFalso() {
         c.payload = payload;
         return b;
       },
-      // O ponteiro da memória da organização é gravado por upsert (uma linha
-      // por org). Sem este método o dublê fingia que a tabela não existia.
+
+
       upsert: (payload: Record<string, unknown>) => {
         c.op = "insert";
         c.payload = payload;
         return b;
       },
-      eq: (coluna: string, valor: unknown) => {
-        c.filtros[coluna] = valor;
+      eq: (column: string, value: unknown) => {
+        c.filtros[column] = value;
         return b;
       },
-      is: (coluna: string, valor: unknown) => {
-        c.filtros[coluna] = valor;
+      is: (column: string, value: unknown) => {
+        c.filtros[column] = value;
         return b;
       },
-      // `listSelectableChannels` filtra `.in("provider", PROVIDERS_DE_MENSAGEM)`
-      // para a linha de chamada de voz não ser oferecida como canal de mensagem.
-      in: (coluna: string, valores: readonly unknown[]) => {
-        c.filtros[`in:${coluna}`] = [...valores];
+
+
+      in: (column: string, values: readonly unknown[]) => {
+        c.filtros[`in:${column}`] = [...values];
         return b;
       },
-      // A busca da credencial da organização usa `.not("validated_at","is",null)`:
-      // credencial que o provedor ainda não confirmou não é utilizável pelo turno.
-      not: (coluna: string, _op: string, valor: unknown) => {
-        c.filtros[`not:${coluna}`] = valor;
+
+
+      not: (column: string, op: string, value: unknown) => {
+        c.filtros[`not:${column}`] = value;
         return b;
       },
       order: () => b,
       limit: () => b,
-      single: () => resolver(),
+      single: () => resolve(),
       maybeSingle: () =>
-        resolver().then((r) => ({
+        resolve().then((r) => ({
           ...r,
           data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data,
         })),
-      then: (ok: (r: Resposta) => unknown, no?: (e: unknown) => unknown) => resolver().then(ok, no),
+      then: (ok: (r: Answer) => unknown, inValue?: (e: unknown) => unknown) => resolve().then(ok, inValue),
     };
     return b;
   };
   return {
-    from: abrir,
-    rpc: (nome: string, args: Record<string, unknown>) =>
-      Promise.resolve(responderRpc(nome, args)),
+    from: open,
+    rpc: (name: string, args: Record<string, unknown>) =>
+      Promise.resolve(responderRpc(name, args)),
   } as never;
 }
 
-interface Estado {
-  /** Versões da memória da organização — as "regras da casa". */
+interface State {
+
   memoria: Record<string, unknown>[];
-  /** Para onde o ponteiro da memória aponta (vazio = nenhuma publicada). */
+
   ponteiroDaMemoria: string;
   agentes: Record<string, unknown>[];
   versoes: Record<string, unknown>[];
@@ -115,7 +115,7 @@ interface Estado {
   onboardingState: Record<string, unknown>;
 }
 
-interface Mundo {
+interface World {
   credencial?: { id: string } | null;
   credenciais?: {
     id: string;
@@ -125,23 +125,23 @@ interface Mundo {
     created_at?: string;
   }[];
   chaveDaInstalacao?: boolean;
-  /** O que a consulta de canais responde — é aqui que mora o defeito. */
-  canais?: Resposta;
-  /** Erro na gravação da versão (o `return` mudo de antes). */
-  erroVersao?: ErroDb;
+
+  canais?: Answer;
+
+  erroVersao?: ErrorDb;
   agentes?: Record<string, unknown>[];
   versoes?: Record<string, unknown>[];
   settings?: Record<string, unknown>;
-  /** Erro ao LER o settings da org (só essa leitura, não o estado do wizard). */
-  erroSettings?: ErroDb;
+
+  erroSettings?: ErrorDb;
   modelosPorProvedor?: Record<string, string>;
   funilPadrao?: { id: string } | null;
-  /** Erro ao gravar as regras da casa. */
-  erroMemoria?: ErroDb;
+
+  erroMemoria?: ErrorDb;
   onboardedAt?: string | null;
 }
 
-const CANAL = {
+const CHANNEL = {
   id: "canal-1",
   display_name: "Sales",
   status: "WORKING",
@@ -149,65 +149,65 @@ const CANAL = {
   waha_session_name: "org_2222_aaa",
 };
 
-function montarBanco(mundo: Mundo = {}): Estado {
-  const estado: Estado = {
+function buildDatabase(world: World = {}): State {
+  const state: State = {
     memoria: [],
     ponteiroDaMemoria: "",
-    agentes: mundo.agentes ?? [],
-    versoes: mundo.versoes ?? [],
+    agentes: world.agentes ?? [],
+    versoes: world.versoes ?? [],
     eventos: [],
     onboardingState: {},
   };
-  const canais = mundo.canais ?? { data: [CANAL], error: null };
+  const channels = world.canais ?? { data: [CHANNEL], error: null };
 
-  const modelos = mundo.modelosPorProvedor ?? { anthropic: "claude-sonnet-9" };
+  const templates = world.modelosPorProvedor ?? { anthropic: "claude-sonnet-9" };
 
-  responderRpc = (nome, args) => {
-    if (nome !== "fn_publish_ai_agent_version") {
-      throw new Error(`rpc não dublada no teste: ${nome}`);
+  responderRpc = (name, args) => {
+    if (name !== "fn_publish_ai_agent_version") {
+      throw new Error(`rpc não dublada no teste: ${name}`);
     }
-    const versao = estado.versoes.find(
+    const version = state.versoes.find(
       (v) =>
         v.id === args.p_version_id &&
         v.agent_id === args.p_agent_id &&
         v.organization_id === args.p_org_id,
     );
-    if (!versao) return { data: null, error: { message: "version_not_found" } };
+    if (!version) return { data: null, error: { message: "version_not_found" } };
     if (
       args.p_expected_provenance &&
-      versao.provisioning_origin !== args.p_expected_provenance
+      version.provisioning_origin !== args.p_expected_provenance
     ) {
       return { data: null, error: { message: "existing_version_requires_review" } };
     }
-    const agente = estado.agentes.find(
+    const agent = state.agentes.find(
       (a) => a.id === args.p_agent_id && a.organization_id === args.p_org_id,
     );
-    if (!agente) return { data: null, error: { message: "agent_not_found" } };
-    const anterior = (agente.published_version_id as string | null | undefined) ?? null;
-    versao.status = "published";
-    agente.published_version_id = versao.id;
+    if (!agent) return { data: null, error: { message: "agent_not_found" } };
+    const previous = (agent.published_version_id as string | null | undefined) ?? null;
+    version.status = "published";
+    agent.published_version_id = version.id;
     return {
       data: [{
-        agent_id: agente.id,
-        version_id: versao.id,
-        previous_version_id: anterior,
+        agent_id: agent.id,
+        version_id: version.id,
+        previous_version_id: previous,
         published_at: "2026-09-06T12:00:00.000Z",
       }],
       error: null,
     };
   };
 
-  const temChave = mundo.chaveDaInstalacao !== false;
+  const hasKey = world.chaveDaInstalacao !== false;
   for (const v of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"]) {
-    if (temChave) process.env[v] = "sk-de-teste";
+    if (hasKey) process.env[v] = "sk-de-teste";
     else delete process.env[v];
   }
 
   responder = (c) => {
-    if (c.table === "channel_sessions") return canais;
+    if (c.table === "channel_sessions") return channels;
     if (c.table === "ai_models") {
       const provider = String(c.filtros.provider ?? "");
-      const modelId = modelos[provider];
+      const modelId = templates[provider];
       return {
         data: modelId
           ? [
@@ -226,27 +226,27 @@ function montarBanco(mundo: Mundo = {}): Estado {
 
     if (c.table === "ai_agents") {
       if (c.op === "insert") {
-        const linha = { id: `agente-${estado.agentes.length + 1}`, published_version_id: null, ...c.payload };
-        estado.agentes.push(linha);
-        return { data: { id: linha.id, published_version_id: null }, error: null };
+        const row = { id: `agente-${state.agentes.length + 1}`, published_version_id: null, ...c.payload };
+        state.agentes.push(row);
+        return { data: { id: row.id, published_version_id: null }, error: null };
       }
-      // `is_default` no filtro = a busca pelo agente padrão da org (reaproveitar).
-      const alvo =
+
+      const target =
         c.filtros.is_default === true
-          ? estado.agentes.find((a) => a.is_default === true && a.organization_id === c.filtros.organization_id)
-          : estado.agentes.find((a) => a.id === c.filtros.id);
-      if (!alvo) return { data: null, error: null };
-      if (c.op === "update") Object.assign(alvo, c.payload);
-      return { data: { id: alvo.id, published_version_id: alvo.published_version_id ?? null }, error: null };
+          ? state.agentes.find((a) => a.is_default === true && a.organization_id === c.filtros.organization_id)
+          : state.agentes.find((a) => a.id === c.filtros.id);
+      if (!target) return { data: null, error: null };
+      if (c.op === "update") Object.assign(target, c.payload);
+      return { data: { id: target.id, published_version_id: target.published_version_id ?? null }, error: null };
     }
 
     if (c.table === "ai_agent_versions") {
       if (c.op === "insert") {
-        if (mundo.erroVersao) return { data: null, error: mundo.erroVersao };
-        const colide = estado.versoes.some(
+        if (world.erroVersao) return { data: null, error: world.erroVersao };
+        const colide = state.versoes.some(
           (v) => v.agent_id === c.payload?.agent_id && v.version_number === c.payload?.version_number,
         );
-        // `ai_agent_versions_unique_number UNIQUE (agent_id, version_number)`.
+
         if (colide) {
           return {
             data: null,
@@ -256,11 +256,11 @@ function montarBanco(mundo: Mundo = {}): Estado {
             },
           };
         }
-        const linha = { id: `versao-${estado.versoes.length + 1}`, ...c.payload };
-        estado.versoes.push(linha);
-        return { data: { id: linha.id }, error: null };
+        const row = { id: `versao-${state.versoes.length + 1}`, ...c.payload };
+        state.versoes.push(row);
+        return { data: { id: row.id }, error: null };
       }
-      const candidatas = estado.versoes.filter(
+      const candidatas = state.versoes.filter(
         (v) =>
           v.agent_id === c.filtros.agent_id &&
           (!c.filtros.organization_id || v.organization_id === c.filtros.organization_id),
@@ -269,70 +269,70 @@ function montarBanco(mundo: Mundo = {}): Estado {
         return { data: candidatas.find((v) => v.id === c.filtros.id) ?? null, error: null };
       }
       if (c.filtros.version_number !== undefined) {
-        const achada = candidatas.find((v) => v.version_number === c.filtros.version_number);
-        return { data: achada ? { id: achada.id } : null, error: null };
+        const found = candidatas.find((v) => v.version_number === c.filtros.version_number);
+        return { data: found ? { id: found.id } : null, error: null };
       }
       return { data: candidatas, error: null };
     }
 
     if (c.table === "organizations") {
       if (c.op === "update") {
-        // `.is("onboarded_at", null)` numa org já configurada: o PostgREST
-        // não atinge linha nenhuma e devolve `[]`.
-        if ("onboarded_at" in c.filtros && c.filtros.onboarded_at === null && mundo.onboardedAt) {
+
+
+        if ("onboarded_at" in c.filtros && c.filtros.onboarded_at === null && world.onboardedAt) {
           return { data: [], error: null };
         }
-        estado.onboardingState = (c.payload?.onboarding_state as Record<string, unknown>) ?? {};
+        state.onboardingState = (c.payload?.onboarding_state as Record<string, unknown>) ?? {};
         return { data: null, error: null };
       }
       if (c.colunas.includes("settings")) {
-        if (mundo.erroSettings) return { data: null, error: mundo.erroSettings };
-        return { data: { settings: mundo.settings ?? null }, error: null };
+        if (world.erroSettings) return { data: null, error: world.erroSettings };
+        return { data: { settings: world.settings ?? null }, error: null };
       }
-      return { data: { onboarding_state: estado.onboardingState, onboarded_at: mundo.onboardedAt ?? null }, error: null };
+      return { data: { onboarding_state: state.onboardingState, onboarded_at: world.onboardedAt ?? null }, error: null };
     }
 
     if (c.table === "org_memory_versions") {
       if (c.op === "insert") {
-        if (mundo.erroMemoria) return { data: null, error: mundo.erroMemoria };
-        const linha: Record<string, unknown> = {
-          id: `mem-${estado.memoria.length + 1}`,
+        if (world.erroMemoria) return { data: null, error: world.erroMemoria };
+        const row: Record<string, unknown> = {
+          id: `mem-${state.memoria.length + 1}`,
           ...c.payload,
         };
-        estado.memoria.push(linha);
-        return { data: { id: linha.id, version_number: linha.version_number }, error: null };
+        state.memoria.push(row);
+        return { data: { id: row.id, version_number: row.version_number }, error: null };
       }
-      // select-max da versão anterior
-      const ultima = estado.memoria[estado.memoria.length - 1];
-      return { data: ultima ? { version_number: ultima.version_number } : null, error: null };
+
+      const last = state.memoria[state.memoria.length - 1];
+      return { data: last ? { version_number: last.version_number } : null, error: null };
     }
 
     if (c.table === "org_memory_pointers") {
-      estado.ponteiroDaMemoria = String((c.payload as { version_id?: unknown })?.version_id ?? "");
+      state.ponteiroDaMemoria = String((c.payload as { version_id?: unknown })?.version_id ?? "");
       return { data: null, error: null };
     }
 
 
 
     if (c.table === "ai_provider_credentials") {
-      const QUALQUER_PROVEDOR = "qualquer-provedor-perguntado";
-      const linhas = (
-        mundo.credenciais ??
-        (mundo.credencial
-          ? [{ id: mundo.credencial.id, provider: QUALQUER_PROVEDOR, validated_at: "2026-09-10T00:00:00.000Z" }]
+      const ANY_PROVIDER = "qualquer-provedor-perguntado";
+      const rows = (
+        world.credenciais ??
+        (world.credencial
+          ? [{ id: world.credencial.id, provider: ANY_PROVIDER, validated_at: "2026-09-10T00:00:00.000Z" }]
           : [])
       ).map((l) => ({
         id: l.id,
-        provider: l.provider ?? QUALQUER_PROVEDOR,
+        provider: l.provider ?? ANY_PROVIDER,
         validated_at: l.validated_at ?? null,
         is_active: l.is_active ?? true,
         created_at: l.created_at ?? "2026-09-10T00:00:00.000Z",
       }));
 
-      let filtradas = linhas;
+      let filtradas = rows;
       if (c.filtros.provider !== undefined) {
         filtradas = filtradas.filter(
-          (l) => l.provider === QUALQUER_PROVEDOR || l.provider === c.filtros.provider,
+          (l) => l.provider === ANY_PROVIDER || l.provider === c.filtros.provider,
         );
       }
       if (c.filtros.is_active !== undefined) {
@@ -344,46 +344,46 @@ function montarBanco(mundo: Mundo = {}): Estado {
       if ("not:validated_at" in c.filtros) {
         filtradas = filtradas.filter((l) => l.validated_at !== c.filtros["not:validated_at"]);
       }
-      // `.order("created_at", { ascending: false })`: a colada mais recente primeiro.
+
       filtradas = [...filtradas].sort((a, b) => b.created_at.localeCompare(a.created_at));
       return { data: filtradas, error: null };
     }
 
     if (c.table === "crm_pipelines") {
-      const funil = mundo.funilPadrao === undefined ? { id: "funil-1" } : mundo.funilPadrao;
-      return { data: funil, error: null };
+      const pipeline = world.funilPadrao === undefined ? { id: "funil-1" } : world.funilPadrao;
+      return { data: pipeline, error: null };
     }
 
     if (c.table === "event_log") {
-      estado.eventos.push(c.payload ?? {});
+      state.eventos.push(c.payload ?? {});
       return { data: null, error: null };
     }
 
     throw new Error(`tabela não dublada no teste: ${c.table}`);
   };
 
-  return estado;
+  return state;
 }
 
-function formulario(nome = "Atendente IA", regras?: string): FormData {
+function form(name = "Atendente IA", rules?: string): FormData {
   const fd = new FormData();
-  fd.set("name", nome);
+  fd.set("name", name);
   fd.set("prompt_template", "ecommerce_friendly");
-  if (regras !== undefined) fd.set("regras_da_casa", regras);
+  if (rules !== undefined) fd.set("regras_da_casa", rules);
   return fd;
 }
 
-/** A action redireciona LANÇANDO; quem chama precisa distinguir isso de defeito. */
-async function clicar(nome?: string, regras?: string): Promise<CreateAgentResult | "redirecionou"> {
+
+async function click(name?: string, rules?: string): Promise<CreateAgentResult | "redirecionou"> {
   try {
-    return await createDefaultAgent(formulario(nome, regras));
+    return await createDefaultAgent(form(name, rules));
   } catch (err) {
     if (err instanceof Error && err.message.startsWith("NEXT_REDIRECT")) return "redirecionou";
     throw err;
   }
 }
 
-const FALHA_AO_LISTAR: Resposta = {
+const FAILURE_TO_LIST: Answer = {
   data: null,
   error: { code: "42501", message: "permission denied for table channel_sessions" },
 };
@@ -392,94 +392,94 @@ beforeEach(() => {
   redirects.length = 0;
 });
 
-describe("onboarding: publicação impossível não pode terminar em silêncio", () => {
-  it("erro ao listar canais vira motivo na resposta — não estoura por cima do contrato", async () => {
-    const estado = montarBanco({ canais: FALHA_AO_LISTAR });
+describe("onboarding: impossible publication cannot end in silence", () => {
+  it("error when listing channels becomes a reason in the response — does not exceed the contract", async () => {
+    const state = buildDatabase({ canais: FAILURE_TO_LIST });
 
-    const res = await clicar();
+    const response = await click();
 
-    expect(res).not.toBe("redirecionou");
-    const r = res as CreateAgentResult;
+    expect(response).not.toBe("redirecionou");
+    const r = response as CreateAgentResult;
     expect(r.ok).toBe(true);
     expect(r.ok && r.publish_error).toMatch(/permission denied for table channel_sessions/);
-    // Nada publicado: publicar sem saber o canal seria chute.
-    expect(estado.versoes).toHaveLength(0);
-    expect(estado.agentes[0]?.published_version_id ?? null).toBeNull();
-    // ...e o wizard NÃO avança calado: a tela é a única pista que a pessoa tem.
+
+    expect(state.versoes).toHaveLength(0);
+    expect(state.agentes[0]?.published_version_id ?? null).toBeNull();
+
     expect(redirects).toEqual([]);
   });
 
-  it("o passo fica gravado mesmo sem publicar — estado, evento e agente existem", async () => {
-    const estado = montarBanco({ canais: FALHA_AO_LISTAR });
+  it("the step is recorded even without publishing — state, event and agent exist", async () => {
+    const state = buildDatabase({ canais: FAILURE_TO_LIST });
 
-    await clicar();
+    await click();
 
-    const ai = (estado.onboardingState.ai ?? {}) as { agent_id?: string };
-    expect(ai.agent_id).toBe(estado.agentes[0]?.id);
-    expect(estado.eventos).toHaveLength(1);
-    expect(estado.eventos[0]?.payload).toMatchObject({ source: "onboarding", published: false });
+    const ai = (state.onboardingState.ai ?? {}) as { agent_id?: string };
+    expect(ai.agent_id).toBe(state.agentes[0]?.id);
+    expect(state.eventos).toHaveLength(1);
+    expect(state.eventos[0]?.payload).toMatchObject({ source: "onboarding", published: false });
   });
 
-  it("segundo clique NÃO cria um segundo agente — o dano real da falha", async () => {
-    const estado = montarBanco({ canais: FALHA_AO_LISTAR });
+  it("second click does NOT create a second agent — the real damage from failure", async () => {
+    const state = buildDatabase({ canais: FAILURE_TO_LIST });
 
-    const primeiro = (await clicar("Atendente IA")) as CreateAgentResult;
-    const segundo = (await clicar("Atendente IA")) as CreateAgentResult;
+    const first = (await click("Atendente IA")) as CreateAgentResult;
+    const second = (await click("Atendente IA")) as CreateAgentResult;
 
-    expect(estado.agentes).toHaveLength(1);
-    expect(primeiro.ok && primeiro.agent_id).toBe(segundo.ok && segundo.agent_id);
-    // E o único agente continua sendo o padrão da org (o índice único permite um).
-    expect(estado.agentes.filter((a) => a.is_default === true)).toHaveLength(1);
+    expect(state.agentes).toHaveLength(1);
+    expect(first.ok && first.agent_id).toBe(second.ok && second.agent_id);
+
+    expect(state.agentes.filter((a) => a.is_default === true)).toHaveLength(1);
   });
 
-  it("repetir com o nome trocado edita o mesmo agente, em vez de multiplicar", async () => {
-    const estado = montarBanco({ canais: FALHA_AO_LISTAR });
+  it("repeating with the changed name edits the same agent, instead of multiplying", async () => {
+    const state = buildDatabase({ canais: FAILURE_TO_LIST });
 
-    await clicar("Atendente IA");
-    await clicar("Sofia do Suporte");
+    await click("Atendente IA");
+    await click("Sofia do Suporte");
 
-    expect(estado.agentes).toHaveLength(1);
-    expect(estado.agentes[0]?.name).toBe("Sofia do Suporte");
+    expect(state.agentes).toHaveLength(1);
+    expect(state.agentes[0]?.name).toBe("Sofia do Suporte");
   });
 
-  it("com canal disponível: publica e segue o wizard (o caminho que não pode ter quebrado)", async () => {
-    const estado = montarBanco();
+  it("with channel available: publish and follow the wizard (the path that cannot be broken)", async () => {
+    const state = buildDatabase();
 
-    const res = await clicar();
+    const response = await click();
 
-    expect(res).toBe("redirecionou");
+    expect(response).toBe("redirecionou");
     expect(redirects).toEqual(["/onboarding"]);
-    expect(estado.versoes).toHaveLength(1);
-    expect(estado.versoes[0]).toMatchObject({ channel_session_id: "canal-1", status: "published" });
-    expect(estado.agentes[0]?.published_version_id).toBe("versao-1");
+    expect(state.versoes).toHaveLength(1);
+    expect(state.versoes[0]).toMatchObject({ channel_session_id: "canal-1", status: "published" });
+    expect(state.agentes[0]?.published_version_id).toBe("versao-1");
   });
 
-  it("aba antiga do passo numa org já configurada: o agente publicado deixa estado, auditoria e evento", async () => {
-    const estado = montarBanco({ onboardedAt: "2026-01-01T00:00:00.000Z" });
+  it("old step tab in an already configured org: the published agent leaves state, audit and event", async () => {
+    const state = buildDatabase({ onboardedAt: "2026-01-01T00:00:00.000Z" });
     vi.mocked(audit).mockClear();
 
-    const res = await clicar();
+    const response = await click();
 
-    expect(res).toBe("redirecionou");
-    expect(estado.versoes).toHaveLength(1);
-    expect(estado.eventos).toHaveLength(1);
+    expect(response).toBe("redirecionou");
+    expect(state.versoes).toHaveLength(1);
+    expect(state.eventos).toHaveLength(1);
     expect(vi.mocked(audit)).toHaveBeenCalled();
   });
 
-  it("sem canal nenhum é rascunho CONHECIDO: segue o wizard e não alarma", async () => {
-    const estado = montarBanco({ canais: { data: [], error: null } });
+  it("without any channel it is a KNOWN draft: follow the wizard and do not alarm", async () => {
+    const state = buildDatabase({ canais: { data: [], error: null } });
 
-    const res = await clicar();
+    const response = await click();
 
-    // Quem pulou o WhatsApp não tem número — tratar isso como erro seria mentir
-    // sobre um caminho normal. É o `failed` do teste anterior que é diferente.
-    expect(res).toBe("redirecionou");
-    expect(estado.versoes).toHaveLength(0);
-    expect(estado.eventos[0]?.payload).toMatchObject({ published: false });
+
+
+    expect(response).toBe("redirecionou");
+    expect(state.versoes).toHaveLength(0);
+    expect(state.eventos[0]?.payload).toMatchObject({ published: false });
   });
 
-  it("versão do próprio onboarding já gravada: concluir o retry sem duplicar", async () => {
-    const estado = montarBanco({
+  it("version of the onboarding itself already recorded: complete the retry without duplicating", async () => {
+    const state = buildDatabase({
       agentes: [{ id: "agente-1", organization_id: ORG, is_default: true, published_version_id: null }],
       versoes: [{
         id: "versao-1",
@@ -493,16 +493,16 @@ describe("onboarding: publicação impossível não pode terminar em silêncio",
       }],
     });
 
-    const res = await clicar();
+    const response = await click();
 
-    expect(res).toBe("redirecionou");
-    expect(estado.versoes).toHaveLength(1);
-    expect(estado.versoes[0]?.status).toBe("published");
-    expect(estado.agentes[0]?.published_version_id).toBe("versao-1");
+    expect(response).toBe("redirecionou");
+    expect(state.versoes).toHaveLength(1);
+    expect(state.versoes[0]?.status).toBe("published");
+    expect(state.agentes[0]?.published_version_id).toBe("versao-1");
   });
 
-  it("rascunho criado por uma pessoa não é publicado pelo retry do onboarding", async () => {
-    const estado = montarBanco({
+  it("draft created by a person is not published by onboarding retry", async () => {
+    const state = buildDatabase({
       agentes: [{ id: "agente-1", organization_id: ORG, is_default: true, published_version_id: null }],
       versoes: [{
         id: "versao-1",
@@ -516,226 +516,226 @@ describe("onboarding: publicação impossível não pode terminar em silêncio",
       }],
     });
 
-    const res = await clicar();
+    const response = await click();
 
-    expect(res).not.toBe("redirecionou");
-    const r = res as CreateAgentResult;
+    expect(response).not.toBe("redirecionou");
+    const r = response as CreateAgentResult;
     expect(r.ok).toBe(true);
     expect(r.ok && r.publish_error).toBe("existing_version_requires_review");
-    expect(estado.versoes).toHaveLength(1);
-    expect(estado.versoes[0]?.status).toBe("draft");
-    expect(estado.agentes[0]?.published_version_id ?? null).toBeNull();
+    expect(state.versoes).toHaveLength(1);
+    expect(state.versoes[0]?.status).toBe("draft");
+    expect(state.agentes[0]?.published_version_id ?? null).toBeNull();
   });
 
-  it("falha ao gravar a versão também chega à tela (era um return mudo)", async () => {
-    montarBanco({ erroVersao: { code: "42501", message: "permission denied for table ai_agent_versions" } });
+  it("failure to save the version also reaches the screen (it was a silent return)", async () => {
+    buildDatabase({ erroVersao: { code: "42501", message: "permission denied for table ai_agent_versions" } });
 
-    const res = (await clicar()) as CreateAgentResult;
+    const response = (await click()) as CreateAgentResult;
 
-    expect(res.ok && res.publish_error).toMatch(/permission denied for table ai_agent_versions/);
+    expect(response.ok && response.publish_error).toMatch(/permission denied for table ai_agent_versions/);
     expect(redirects).toEqual([]);
   });
 });
 
-describe("onboarding: o agente nasce no provedor que a instalação escolheu", () => {
-  it("instalação em OpenRouter publica em OpenRouter — com o modelo DELE", async () => {
-    const estado = montarBanco({
+describe("onboarding: the agent is born in the provider that the installation chose", () => {
+  it("installation in OpenRouter publishes in OpenRouter — with the DELE model", async () => {
+    const state = buildDatabase({
       settings: { llm: { provider: "openrouter", default_model: "claude-sonnet-5" } },
       modelosPorProvedor: { anthropic: "claude-sonnet-9", openrouter: "z-ai/glm-4.7" },
     });
 
-    const res = await clicar();
+    const response = await click();
 
-    expect(res).toBe("redirecionou");
-    expect(estado.versoes).toHaveLength(1);
-    expect(estado.versoes[0]).toMatchObject({
+    expect(response).toBe("redirecionou");
+    expect(state.versoes).toHaveLength(1);
+    expect(state.versoes[0]).toMatchObject({
       provider: "openrouter",
       model: "z-ai/glm-4.7",
       status: "published",
     });
   });
 
-  it("o `default_model` do settings NÃO é a fonte do modelo", async () => {
-    const estado = montarBanco({
+  it("the `default_model` from settings is NOT the source of the model", async () => {
+    const state = buildDatabase({
       settings: { llm: { provider: "openrouter", default_model: "algum/modelo-do-settings" } },
       modelosPorProvedor: { anthropic: "claude-sonnet-9", openrouter: "z-ai/glm-4.7" },
     });
 
-    await clicar();
+    await click();
 
-    expect(estado.versoes[0]?.model).toBe("z-ai/glm-4.7");
-    expect(estado.versoes[0]?.model).not.toBe("algum/modelo-do-settings");
+    expect(state.versoes[0]?.model).toBe("z-ai/glm-4.7");
+    expect(state.versoes[0]?.model).not.toBe("algum/modelo-do-settings");
   });
 
-  it("VPS fresca em OpenRouter: sem modelo no catálogo, fica rascunho e DIZ por quê", async () => {
-    const estado = montarBanco({
+  it("Fresh VPS on OpenRouter: no model in the catalogue, it’s a draft and TELL me why", async () => {
+    const state = buildDatabase({
       settings: { llm: { provider: "openrouter" } },
       modelosPorProvedor: { anthropic: "claude-sonnet-9" },
     });
 
-    const res = await clicar();
+    const response = await click();
 
-    expect(res).not.toBe("redirecionou");
-    const r = res as CreateAgentResult;
+    expect(response).not.toBe("redirecionou");
+    const r = response as CreateAgentResult;
     expect(r.ok).toBe(true);
     expect(r.ok && r.publish_blocked_by).toBe("modelo");
-    expect(estado.versoes).toHaveLength(0);
-    expect(estado.agentes[0]?.published_version_id ?? null).toBeNull();
-    // O wizard não avança calado: a tela é a única pista que a pessoa tem.
+    expect(state.versoes).toHaveLength(0);
+    expect(state.agentes[0]?.published_version_id ?? null).toBeNull();
+
     expect(redirects).toEqual([]);
   });
 
-  it("controle: instalação sem escolha registrada segue na Anthropic, e publica", async () => {
-    // Sem este caso, um conserto que simplesmente parasse de publicar sempre
-    // passaria nos três acima.
-    const estado = montarBanco();
+  it("control: installation without registered choice follows on Anthropic, and publishes", async () => {
 
-    const res = await clicar();
 
-    expect(res).toBe("redirecionou");
-    expect(estado.versoes[0]).toMatchObject({ provider: "anthropic", model: "claude-sonnet-9" });
+    const state = buildDatabase();
+
+    const response = await click();
+
+    expect(response).toBe("redirecionou");
+    expect(state.versoes[0]).toMatchObject({ provider: "anthropic", model: "claude-sonnet-9" });
   });
 
-  it("nasce podendo mexer no CRM: capacidades ligadas e funil no escopo", async () => {
-    const estado = montarBanco();
+  it("born being able to change CRM: linked capabilities and funnel in scope", async () => {
+    const state = buildDatabase();
 
-    await clicar();
+    await click();
 
-    const versao = estado.versoes[0] as { tool_ids?: string[]; pipeline_ids?: string[] };
-    expect(versao.tool_ids?.length ?? 0).toBeGreaterThan(0);
-    expect(versao.pipeline_ids).toEqual(["funil-1"]);
+    const version = state.versoes[0] as { tool_ids?: string[]; pipeline_ids?: string[] };
+    expect(version.tool_ids?.length ?? 0).toBeGreaterThan(0);
+    expect(version.pipeline_ids).toEqual(["funil-1"]);
   });
 
-  it("as capacidades gravadas são as do padrão — não uma lista paralela", async () => {
-    const { capacidadesPadraoDoOnboarding } = await import("@/lib/ai/agents/capacidades-padrao");
-    const estado = montarBanco();
+  it("the capabilities recorded are those of the standard — not a parallel list", async () => {
+    const { capacidadesPadraoDoOnboarding: capabilitiesPatternOnboarding } = await import("@/lib/ai/agents/capacidades-padrao");
+    const state = buildDatabase();
 
-    await clicar();
+    await click();
 
-    expect((estado.versoes[0] as { tool_ids?: string[] }).tool_ids).toEqual(
-      capacidadesPadraoDoOnboarding(),
+    expect((state.versoes[0] as { tool_ids?: string[] }).tool_ids).toEqual(
+      capabilitiesPatternOnboarding(),
     );
   });
 
-  it("sem funil de entrada, o escopo nasce VAZIO — nunca um funil chutado", async () => {
-    // Escopo errado é pior que escopo nenhum: o agente mexeria no funil de
-    // outra operação achando que é o dele.
-    const estado = montarBanco({ funilPadrao: null });
+  it("without an input funnel, the scope is born EMPTY — never a kicked funnel", async () => {
 
-    await clicar();
 
-    expect((estado.versoes[0] as { pipeline_ids?: string[] }).pipeline_ids).toEqual([]);
+    const state = buildDatabase({ funilPadrao: null });
+
+    await click();
+
+    expect((state.versoes[0] as { pipeline_ids?: string[] }).pipeline_ids).toEqual([]);
   });
 
-  it("não dá para LER o provedor: não publica — publicar com chute é o defeito de origem", async () => {
-    const estado = montarBanco({
+  it("cannot READ the provider: it does not publish — publishing with a kick is the original defect", async () => {
+    const state = buildDatabase({
       erroSettings: { code: "42501", message: "permission denied for table organizations" },
     });
 
-    const res = await clicar();
+    const response = await click();
 
-    expect(res).not.toBe("redirecionou");
-    const r = res as CreateAgentResult;
+    expect(response).not.toBe("redirecionou");
+    const r = response as CreateAgentResult;
     expect(r.ok && r.publish_error).toMatch(/permission denied for table organizations/);
-    expect(estado.versoes).toHaveLength(0);
+    expect(state.versoes).toHaveLength(0);
   });
 });
 
-describe("onboarding: o que o funcionário sabe sobre o negócio", () => {
-  it("as regras escritas no passo viram memória da organização, publicada", async () => {
-    const estado = montarBanco();
+describe("onboarding: what the employee knows about the business", () => {
+  it("the rules written in the step became the memory of the organization, published", async () => {
+    const state = buildDatabase();
 
-    await clicar("Atendente IA", "Horário: 9h às 18h. Nunca prometa desconto.");
+    await click("Atendente IA", "Horário: 9h às 18h. Nunca prometa desconto.");
 
-    expect(estado.memoria).toHaveLength(1);
-    expect(estado.memoria[0]).toMatchObject({
+    expect(state.memoria).toHaveLength(1);
+    expect(state.memoria[0]).toMatchObject({
       organization_id: ORG,
       version_number: 1,
       content: "Horário: 9h às 18h. Nunca prometa desconto.",
     });
-    // Gravar a versão sem mover o ponteiro deixaria o agente lendo a anterior.
-    expect(estado.ponteiroDaMemoria).toBe("mem-1");
+
+    expect(state.ponteiroDaMemoria).toBe("mem-1");
   });
 
-  it("NÃO vão para o prompt do agente — senão o segundo agente nasce sem elas", async () => {
-    const estado = montarBanco();
+  it("DO NOT go to the agent prompt — otherwise the second agent is born without them", async () => {
+    const state = buildDatabase();
 
-    await clicar("Atendente IA", "Nunca prometa desconto.");
+    await click("Atendente IA", "Nunca prometa desconto.");
 
-    const prompt = String((estado.versoes[0] as { system_prompt?: string }).system_prompt ?? "");
+    const prompt = String((state.versoes[0] as { system_prompt?: string }).system_prompt ?? "");
     expect(prompt).not.toContain("Nunca prometa desconto");
   });
 
-  it("campo em branco não publica memória vazia", async () => {
-    const estado = montarBanco();
+  it("blank field does not publish empty memory", async () => {
+    const state = buildDatabase();
 
-    await clicar("Atendente IA", "   ");
+    await click("Atendente IA", "   ");
 
-    expect(estado.memoria).toHaveLength(0);
+    expect(state.memoria).toHaveLength(0);
   });
 
-  it("falha ao gravar as regras NÃO derruba o passo — mas aparece na tela", async () => {
-    // O agente já existe e o treinamento principal aconteceu. Redirecionar
-    // calado apagaria da tela o único lugar onde aquele texto existia.
-    const estado = montarBanco({
+  it("failure to save the rules DOES NOT drop the step — but it appears on the screen", async () => {
+
+
+    const state = buildDatabase({
       erroMemoria: { code: "42501", message: "permission denied for table org_memory_versions" },
     });
 
-    const res = await clicar("Atendente IA", "Horário: 9h às 18h.");
+    const response = await click("Atendente IA", "Horário: 9h às 18h.");
 
-    expect(res).not.toBe("redirecionou");
-    const r = res as CreateAgentResult;
+    expect(response).not.toBe("redirecionou");
+    const r = response as CreateAgentResult;
     expect(r.ok && r.regras_nao_salvas).toMatch(/permission denied for table org_memory_versions/);
-    // O agente foi publicado assim mesmo: o que falhou foi só a memória.
-    expect(estado.versoes).toHaveLength(1);
+
+    expect(state.versoes).toHaveLength(1);
     expect(redirects).toEqual([]);
   });
 
-  it("o prompt sabe o nome do negócio (e não fala de loja online)", async () => {
-    // Dois dos três jeitos de falar diziam "loja online"/"e-commerce" — numa
-    // clínica, o atendente se apresentava como sendo de outro negócio.
-    const estado = montarBanco();
+  it("the prompt knows the name of the business (and does not mention an online store)", async () => {
 
-    await clicar();
 
-    const prompt = String((estado.versoes[0] as { system_prompt?: string }).system_prompt ?? "");
-    expect(prompt).toContain("QA"); // o nome da organização do teste
+    const state = buildDatabase();
+
+    await click();
+
+    const prompt = String((state.versoes[0] as { system_prompt?: string }).system_prompt ?? "");
+    expect(prompt).toContain("QA");
     expect(prompt).not.toMatch(/loja online|e-commerce/i);
   });
 });
 
-describe("onboarding: qual chave o funcionário usa", () => {
-  it("sem credencial cadastrada, a versão usa a chave da INSTALAÇÃO", () => {
-    // `credential_id: null` é o contrato de "usa a do `.env`" — o caso mais
-    // comum do kit, e o que fazia o editor novo recusar o formulário antes.
-    const estado = montarBanco({ credencial: null, chaveDaInstalacao: true });
-    return clicar().then(() => {
-      expect(estado.versoes).toHaveLength(1);
-      expect(estado.versoes[0]!.credential_id).toBeNull();
+describe("onboarding: which key does the employee use", () => {
+  it("without registered credentials, the version uses the INSTALLATION key", () => {
+
+
+    const state = buildDatabase({ credencial: null, chaveDaInstalacao: true });
+    return click().then(() => {
+      expect(state.versoes).toHaveLength(1);
+      expect(state.versoes[0]!.credential_id).toBeNull();
     });
   });
 
-  it("com credencial validada da organização, é ELA que a versão aponta", async () => {
-    const estado = montarBanco({ credencial: { id: "cred-9" }, chaveDaInstalacao: false });
-    await clicar();
-    expect(estado.versoes).toHaveLength(1);
-    expect(estado.versoes[0]!.credential_id).toBe("cred-9");
+  it("with the organization's validated credential, it is HER that the version points to", async () => {
+    const state = buildDatabase({ credencial: { id: "cred-9" }, chaveDaInstalacao: false });
+    await click();
+    expect(state.versoes).toHaveLength(1);
+    expect(state.versoes[0]!.credential_id).toBe("cred-9");
   });
 
-  it("sem NENHUMA das duas, não publica — e a tela recebe a causa certa", async () => {
-    const estado = montarBanco({ credencial: null, chaveDaInstalacao: false });
-    const r = await clicar();
+  it("without EITHER of the two, it does not publish — and the screen receives the right cause", async () => {
+    const state = buildDatabase({ credencial: null, chaveDaInstalacao: false });
+    const r = await click();
     expect(r).not.toBe("redirecionou");
-    const res = r as Exclude<CreateAgentResult, { ok: false }>;
-    expect(res.publish_blocked_by).toBe("chave");
-    expect(res.provider).toBe("anthropic");
-    // O agente EXISTE (o passo aconteceu); o que não existe é a versão.
-    expect(estado.agentes).toHaveLength(1);
-    expect(estado.versoes).toHaveLength(0);
+    const response = r as Exclude<CreateAgentResult, { ok: false }>;
+    expect(response.publish_blocked_by).toBe("chave");
+    expect(response.provider).toBe("anthropic");
+
+    expect(state.agentes).toHaveLength(1);
+    expect(state.versoes).toHaveLength(0);
   });
 
-  it("#1007: chave colada em OUTRO provedor NÃO publica — vale o provedor DA ORGANIZAÇÃO", async () => {
-    const estado = montarBanco({
+  it("#1007: key pasted in ANOTHER provider DOES NOT publish — the ORGANIZATION provider applies", async () => {
+    const state = buildDatabase({
       chaveDaInstalacao: false,
       credenciais: [
         { id: "cred-openai", provider: "openai", validated_at: "2026-09-15T10:00:00.000Z" },
@@ -743,24 +743,24 @@ describe("onboarding: qual chave o funcionário usa", () => {
       modelosPorProvedor: { anthropic: "claude-sonnet-9", openai: "gpt-5-mini" },
     });
 
-    const r = await clicar();
+    const r = await click();
 
     expect(r).not.toBe("redirecionou");
-    const res = r as Exclude<CreateAgentResult, { ok: false }>;
-    expect(res.publish_blocked_by).toBe("chave");
-    // O provedor nomeado na resposta é o DA ORGANIZAÇÃO, nunca o da chave colada.
-    expect(res.provider).toBe("anthropic");
-    // E a credencial de openai nem como pendência aparece: não é do provedor
-    // que a empresa escolheu.
-    expect(res.chave_em_verificacao).toBeUndefined();
-    // Rascunho: o agente EXISTE (o passo aconteceu); a versão, não.
-    expect(estado.versoes).toHaveLength(0);
-    expect(estado.agentes[0]?.published_version_id ?? null).toBeNull();
+    const response = r as Exclude<CreateAgentResult, { ok: false }>;
+    expect(response.publish_blocked_by).toBe("chave");
+
+    expect(response.provider).toBe("anthropic");
+
+
+    expect(response.chave_em_verificacao).toBeUndefined();
+
+    expect(state.versoes).toHaveLength(0);
+    expect(state.agentes[0]?.published_version_id ?? null).toBeNull();
     expect(redirects).toEqual([]);
   });
 
-  it("#1007 (controle): com chave da INSTALAÇÃO o provedor dela segue vencendo", async () => {
-    const estado = montarBanco({
+  it("#1007 (control): with the INSTALLATION key, its provider continues to win", async () => {
+    const state = buildDatabase({
       chaveDaInstalacao: true,
       credenciais: [
         { id: "cred-openai", provider: "openai", validated_at: "2026-09-15T10:00:00.000Z" },
@@ -768,49 +768,49 @@ describe("onboarding: qual chave o funcionário usa", () => {
       modelosPorProvedor: { anthropic: "claude-sonnet-9", openai: "gpt-5-mini" },
     });
 
-    await clicar();
+    await click();
 
-    expect(estado.versoes).toHaveLength(1);
-    expect(estado.versoes[0]!.provider).toBe("anthropic");
-    expect(estado.versoes[0]!.model).toBe("claude-sonnet-9");
-    expect(estado.versoes[0]!.credential_id).toBeNull();
+    expect(state.versoes).toHaveLength(1);
+    expect(state.versoes[0]!.provider).toBe("anthropic");
+    expect(state.versoes[0]!.model).toBe("claude-sonnet-9");
+    expect(state.versoes[0]!.credential_id).toBeNull();
   });
 
-  it("#1007: chave colada e ainda NÃO confirmada — o aviso nomeia o provedor DA ORGANIZAÇÃO", async () => {
-    const outroProvedor = montarBanco({
+  it("#1007: key pasted and NOT yet confirmed — the warning names the ORGANIZATION provider", async () => {
+    const otherProvider = buildDatabase({
       chaveDaInstalacao: false,
       credenciais: [{ id: "cred-openai", provider: "openai", validated_at: null }],
       modelosPorProvedor: { anthropic: "claude-sonnet-9" },
     });
 
-    const r1 = await clicar();
+    const r1 = await click();
 
     expect(r1).not.toBe("redirecionou");
-    const res1 = r1 as Exclude<CreateAgentResult, { ok: false }>;
-    expect(res1.publish_blocked_by).toBe("chave");
-    expect(res1.provider).toBe("anthropic");
-    expect(res1.chave_em_verificacao).toBeUndefined();
-    expect(outroProvedor.versoes).toHaveLength(0);
+    const response1 = r1 as Exclude<CreateAgentResult, { ok: false }>;
+    expect(response1.publish_blocked_by).toBe("chave");
+    expect(response1.provider).toBe("anthropic");
+    expect(response1.chave_em_verificacao).toBeUndefined();
+    expect(otherProvider.versoes).toHaveLength(0);
 
-    const provedorDaEmpresa = montarBanco({
+    const providerOfCompany = buildDatabase({
       chaveDaInstalacao: false,
       credenciais: [{ id: "cred-anthropic", provider: "anthropic", validated_at: null }],
       modelosPorProvedor: { anthropic: "claude-sonnet-9" },
     });
 
-    const r2 = await clicar();
+    const r2 = await click();
 
     expect(r2).not.toBe("redirecionou");
-    const res2 = r2 as Exclude<CreateAgentResult, { ok: false }>;
-    expect(res2.publish_blocked_by).toBe("chave");
-    expect(res2.chave_em_verificacao).toBe("anthropic");
-    expect(provedorDaEmpresa.versoes).toHaveLength(0);
+    const response2 = r2 as Exclude<CreateAgentResult, { ok: false }>;
+    expect(response2.publish_blocked_by).toBe("chave");
+    expect(response2.chave_em_verificacao).toBe("anthropic");
+    expect(providerOfCompany.versoes).toHaveLength(0);
   });
 
-  it("o funcionário nasce no formato ATUAL do produto, não no legado", async () => {
-    const estado = montarBanco({ credencial: null, chaveDaInstalacao: true });
-    await clicar();
-    expect(estado.agentes).toHaveLength(1);
-    expect(estado.agentes[0]!.kind).toBe("mcp_agent");
+  it("the employee is born into the CURRENT format of the product, not the legacy", async () => {
+    const state = buildDatabase({ credencial: null, chaveDaInstalacao: true });
+    await click();
+    expect(state.agentes).toHaveLength(1);
+    expect(state.agentes[0]!.kind).toBe("mcp_agent");
   });
 });

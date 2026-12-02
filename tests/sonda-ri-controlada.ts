@@ -10,48 +10,48 @@ const creds = JSON.parse(fs.readFileSync(".e2e-creds.json", "utf8"));
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false },
 });
-const PIPE = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69"; // CRM Vivo — Clínica
-const PEDIDOS = "48c02b4a-0ca1-4bca-8ef0-206b6d240d23"; // mesma org, outro pipeline
+const PIPE = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69";
+const ORDERS = "48c02b4a-0ca1-4bca-8ef0-206b6d240d23";
 
 async function main(): Promise<void> {
   const user = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false },
   });
   const m = creds.users.manager;
-  const PAPEL = process.env.PAPEL ?? "usuario";
+  const ROLE = process.env.PAPEL ?? "usuario";
   let token: string;
-  if (PAPEL === "service") {
-    // O MESMO papel que o assinante independente do QAVivo usa.
+  if (ROLE === "service") {
+
     token = env.SUPABASE_SERVICE_ROLE_KEY!;
   } else {
-    const { data: sessao, error: authErr } = await user.auth.signInWithPassword({
+    const { data: session, error: authErr } = await user.auth.signInWithPassword({
       email: m.email,
       password: creds.password,
     });
-    if (authErr || !sessao.session) throw new Error(`login falhou: ${authErr?.message}`);
-    token = sessao.session.access_token;
+    if (authErr || !session.session) throw new Error(`login falhou: ${authErr?.message}`);
+    token = session.session.access_token;
   }
-  console.info(`papel do assinante: ${PAPEL}`);
+  console.info(`papel do assinante: ${ROLE}`);
   await user.realtime.setAuth(token);
-  // Conecta ANTES de assinar e dá tempo do handshake carregar o token: sem
-  // isto, o `subscribe` corre com o socket ainda anônimo.
+
+
   user.realtime.connect();
   await new Promise((r) => setTimeout(r, 2500));
   await user.realtime.setAuth(token);
-  console.info(`autenticado (${PAPEL})`);
+  console.info(`autenticado (${ROLE})`);
 
-  const recebidos: string[] = [];
-  const canal = user
+  const received: string[] = [];
+  const channel = user
     .channel("prova-ri")
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "crm_leads" }, () =>
-      recebidos.push("UPDATE crm_leads"),
+      received.push("UPDATE crm_leads"),
     )
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "crm_lead_activities" }, () =>
-      recebidos.push("INSERT crm_lead_activities"),
+      received.push("INSERT crm_lead_activities"),
     );
 
   await new Promise<void>((resolve, reject) => {
-    canal.subscribe((status) => {
+    channel.subscribe((status) => {
       console.info(`canal: ${status}`);
       if (status === "SUBSCRIBED") resolve();
       if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") reject(new Error(status));
@@ -59,16 +59,16 @@ async function main(): Promise<void> {
   });
   await new Promise((r) => setTimeout(r, 6000));
 
-  const pega = async (pipe: string) => {
+  const catches = async (pipe: string) => {
     const { data } = await admin
       .from("crm_leads").select("id, organization_id, title").eq("pipeline_id", pipe);
-    const lista = (data ?? []) as Array<{ id: string; organization_id: string; title: string }>;
-    return escolherAlvo(lista, (l) => l.id, `lead do pipeline ${pipe.slice(0, 8)}`);
+    const list = (data ?? []) as Array<{ id: string; organization_id: string; title: string }>;
+    return escolherAlvo(list, (l) => l.id, `lead do pipeline ${pipe.slice(0, 8)}`);
   };
-  const vivo = await pega(PIPE);
-  const pedidos = await pega(PEDIDOS);
+  const alive = await catches(PIPE);
+  const orders = await catches(ORDERS);
 
-  const atividade = (l: { id: string; organization_id: string }, marca: string) =>
+  const activity = (l: { id: string; organization_id: string }, brand: string) =>
     admin.from("crm_lead_activities").insert({
       organization_id: l.organization_id,
       lead_id: l.id,
@@ -76,20 +76,20 @@ async function main(): Promise<void> {
       source_module: "crm",
       source_id: l.id,
       actor_kind: "system",
-      reason: `sonda replica identity · ${marca}`,
+      reason: `sonda replica identity · ${brand}`,
     });
 
-  await admin.from("crm_leads").update({ title: `${vivo.title} ` }).eq("id", vivo.id);
-  const [a1, a2] = await Promise.all([atividade(pedidos, "pedidos"), atividade(vivo, "crm vivo")]);
-  if (a1.error || a2.error) throw new Error(`INSERT falhou: ${a1.error?.message ?? a2.error?.message}`);
+  await admin.from("crm_leads").update({ title: `${alive.title} ` }).eq("id", alive.id);
+  const [n1, n2] = await Promise.all([activity(orders, "pedidos"), activity(alive, "crm vivo")]);
+  if (n1.error || n2.error) throw new Error(`INSERT falhou: ${n1.error?.message ?? n2.error?.message}`);
 
   await new Promise((r) => setTimeout(r, 7000));
-  const conta = (t: string) => recebidos.filter((x) => x === t).length;
-  console.info(`recebidos (${recebidos.length}): ${JSON.stringify(recebidos)}`);
-  console.info(`  UPDATE crm_leads ........................ ${conta("UPDATE crm_leads") ? "CHEGOU" : "não chegou"}`);
-  console.info(`  INSERTs de atividade ...................... ${conta("INSERT crm_lead_activities")} de 2`);
+  const account = (t: string) => received.filter((x) => x === t).length;
+  console.info(`recebidos (${received.length}): ${JSON.stringify(received)}`);
+  console.info(`  UPDATE crm_leads ........................ ${account("UPDATE crm_leads") ? "CHEGOU" : "não chegou"}`);
+  console.info(`  INSERTs de atividade ...................... ${account("INSERT crm_lead_activities")} de 2`);
 
-  await admin.from("crm_leads").update({ title: vivo.title }).eq("id", vivo.id);
+  await admin.from("crm_leads").update({ title: alive.title }).eq("id", alive.id);
   await user.removeAllChannels();
   process.exit(0);
 }

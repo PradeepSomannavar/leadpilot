@@ -4,52 +4,50 @@ import * as path from "node:path";
 
 import { expect, test, type Page } from "./helpers/test";
 
-const ESPERA = 30_000;
-const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA = process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence/triagem-17set-37-agenda");
+const wait = 30_000;
+const CREDSPATH = path.join(process.cwd(), ".e2e-creds.json");
+const EVIDENCE = process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence/triagem-17set-37-agenda");
 
-interface Creds {
+interface credentials {
   password: string;
   users: Record<string, { email: string } | undefined>;
   agenda?: { tipo_nome: string };
 }
 
-function lerCreds(): Creds {
-  if (!fs.existsSync(CREDS_PATH)) {
+function readcredentials(): credentials {
+  if (!fs.existsSync(CREDSPATH)) {
     throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
   }
-  let c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
+  let c = JSON.parse(fs.readFileSync(CREDSPATH, "utf8")) as credentials;
   if (!c.agenda) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit" });
-    c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
+    c = JSON.parse(fs.readFileSync(CREDSPATH, "utf8")) as credentials;
   }
   if (!c.agenda) throw new Error("seed-e2e-agenda não gravou o bloco `agenda`");
   return c;
 }
 
-/** Login por senha. `viewer` e `agent` do seed não têm MFA — o admin tem, e não é o ator aqui. */
-async function entrar(page: Page, email: string, senha: string): Promise<void> {
+async function signIn(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
-  await page.waitForURL(/\/app(\/|$)/, { timeout: ESPERA });
+  await page.waitForURL(/\/app(\/|$)/, { timeout: wait });
 }
 
 test.describe.configure({ mode: "serial" });
 
-test("quem só lê abre a Agenda e não encontra nenhuma porta de escrita", async ({ page }) => {
-  const creds = lerCreds();
-  const viewer = creds.users.viewer;
+test("those who only read open the Agenda and find no writing port", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  const viewer = credentialsLocal1.users.viewer;
   if (!viewer) throw new Error(".e2e-creds.json sem o usuário `viewer`");
 
-  await entrar(page, viewer.email, creds.password);
+  await signIn(page, viewer.email, credentialsLocal1.password);
   await page.goto("/app/agenda");
 
-  await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: wait });
   await expect(page.getByRole("heading", { name: "Appointments", exact: true })).toBeVisible();
 
-  // PRIMEIRA PORTA — o botão do cabeçalho.
   await expect(
     page.getByTestId("novo-agendamento"),
     'o papel de leitura recebeu "Novo agendamento" — o clique dele termina em 403',
@@ -65,47 +63,46 @@ test("quem só lê abre a Agenda e não encontra nenhuma porta de escrita", asyn
     "a grade continuou clicável para quem só lê — cada bloco é um POST que vai virar 403",
   ).toHaveCount(0);
 
-  // O comentário que já foi texto de produto.
   await expect(
     page.getByText("PRIMEIRA PORTA"),
     "um comentário do código vazou para a tela do usuário",
   ).toHaveCount(0);
-  const corpo = (await page.locator("body").innerText()).toUpperCase();
-  expect(corpo.includes("PRIMEIRA PORTA"), "“PRIMEIRA PORTA” está no texto da página").toBe(false);
+  const body = (await page.locator("body").innerText()).toUpperCase();
+  expect(body.includes("PRIMEIRA PORTA"), "“PRIMEIRA PORTA” está no texto da página").toBe(false);
 
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
+  fs.mkdirSync(EVIDENCE, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(page.getByTestId("tela-agenda")).toBeVisible();
-  await page.screenshot({ path: path.join(EVIDENCIA, "1013-agenda-papel-de-leitura.png"), fullPage: true });
+  await page.screenshot({ path: path.join(EVIDENCE, "1013-agenda-papel-de-leitura.png"), fullPage: true });
 });
 
-test("o atendente abre a MESMA tela e as portas estão lá — o controle do caso acima", async ({
+test("the attendant opens the SAME screen and the doors are there — the case control above", async ({
   page,
 }) => {
-  const creds = lerCreds();
-  const agente = creds.users.agent;
-  if (!agente) throw new Error(".e2e-creds.json sem o usuário `agent`");
+  const credentialsLocal1 = readcredentials();
+  const agent = credentialsLocal1.users.agent;
+  if (!agent) throw new Error(".e2e-creds.json sem o usuário `agent`");
 
-  await entrar(page, agente.email, creds.password);
+  await signIn(page, agent.email, credentialsLocal1.password);
   await page.goto("/app/agenda");
 
-  await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: wait });
   await expect(page.getByRole("heading", { name: "Appointments", exact: true })).toBeVisible();
 
   await expect(
     page.getByTestId("novo-agendamento"),
     "o piso da rota é `agent` e o atendente ficou sem o botão — o gate passou do ponto",
-  ).toBeVisible({ timeout: ESPERA });
+  ).toBeVisible({ timeout: wait });
 
-  const blocos = await page.locator('[data-testid^="bloco-"]').count();
+  const blocks = await page.locator('[data-testid^="bloco-"]').count();
   expect(
-    blocos,
+    blocks,
     "a grade não montou blocos nem para o atendente — a contagem zero do viewer " +
       "mediria a ausência de tipo de agendamento, não o papel",
   ).toBeGreaterThan(0);
 
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
+  fs.mkdirSync(EVIDENCE, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(page.getByTestId("tela-agenda")).toBeVisible();
-  await page.screenshot({ path: path.join(EVIDENCIA, "1013-agenda-papel-de-atendente.png"), fullPage: true });
+  await page.screenshot({ path: path.join(EVIDENCE, "1013-agenda-papel-de-atendente.png"), fullPage: true });
 });

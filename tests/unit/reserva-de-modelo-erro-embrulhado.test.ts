@@ -4,9 +4,9 @@ import { APICallError, RetryError } from "ai";
 import { normalizarErro } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { decidirQuedaDoModeloDeReserva } from "@/lib/ai/pontos/reserva-da-assinatura";
 
-const RESERVA = { provider: "deepseek", model: "deepseek-chat" };
+const RESERVE = { provider: "deepseek", model: "deepseek-chat" };
 
-function falhaDoProvedor(statusCode: number, message: string): APICallError {
+function failureDoProvider(statusCode: number, message: string): APICallError {
   return new APICallError({
     message,
     url: "https://provedor.invalid/v1/chat/completions",
@@ -16,9 +16,9 @@ function falhaDoProvedor(statusCode: number, message: string): APICallError {
   });
 }
 
-/** O que o `generateText` lança depois de esgotar o `maxRetries`. */
+
 function embrulhada(statusCode: number, message: string): RetryError {
-  const tentativas = [1, 2, 3].map(() => falhaDoProvedor(statusCode, message));
+  const tentativas = [1, 2, 3].map(() => failureDoProvider(statusCode, message));
   return new RetryError({
     message: `Failed after 3 attempts. Last error: ${message}`,
     reason: "maxRetriesExceeded",
@@ -26,41 +26,41 @@ function embrulhada(statusCode: number, message: string): RetryError {
   });
 }
 
-describe("normalizarErro lê o status de dentro do RetryError", () => {
-  it("429 embrulhado: status 429 e limite_ou_saldo", () => {
+describe("normalizeError reads status from within RetryError", () => {
+  it("429 wrapped: 429 status and limit_or_balance", () => {
     const n = normalizarErro(embrulhada(429, "Rate limit exceeded"));
     expect(n.http_status).toBe(429);
     expect(n.error_code).toBe("limite_ou_saldo");
   });
 
-  it("503 embrulhado: status 503 e provedor_indisponivel, não erro_desconhecido", () => {
+  it("503 wrapped: status 503 and provider_unavailable, not unknown_error", () => {
     const n = normalizarErro(embrulhada(503, "Service Unavailable"));
     expect(n.http_status).toBe(503);
     expect(n.error_code).toBe("provedor_indisponivel");
   });
 
-  it("controle: o APICallError cru continua lido como antes", () => {
-    expect(normalizarErro(falhaDoProvedor(429, "Rate limit exceeded")).http_status).toBe(429);
+  it("control: raw APICallError continues to be read as before", () => {
+    expect(normalizarErro(failureDoProvider(429, "Rate limit exceeded")).http_status).toBe(429);
   });
 
-  it("controle: erro sem status em lugar nenhum continua null", () => {
+  it("control: error with no status anywhere remains null", () => {
     expect(normalizarErro(new Error("algo quebrou")).http_status).toBeNull();
   });
 });
 
-describe("a reserva assume com o erro embrulhado", () => {
+describe("the reservation takes over with the error wrapped", () => {
   it.each([
     [429, "Rate limit exceeded", "cota"],
     [503, "Service Unavailable", "falha_do_provedor"],
-  ] as const)("%i embrulhado ⇒ cai para a reserva (%s)", (statusCode, message, motivo) => {
-    const { http_status: status, error_message: detalhe } = normalizarErro(embrulhada(statusCode, message));
-    const decisao = decidirQuedaDoModeloDeReserva({ reserva: RESERVA, status, detalhe, jaCaiuParaAReserva: false });
-    expect(decisao).not.toBeNull();
-    expect(decisao?.motivo).toBe(motivo);
+  ] as const)("%i wrapped ⇒ drops to reserve (%s)", (statusCode, message, reason) => {
+    const { http_status: status, error_message: detail } = normalizarErro(embrulhada(statusCode, message));
+    const decision = decidirQuedaDoModeloDeReserva({ reserva: RESERVE, status, detalhe: detail, jaCaiuParaAReserva: false });
+    expect(decision).not.toBeNull();
+    expect(decision?.motivo).toBe(reason);
   });
 
-  it("400 embrulhado (pedido malformado) não cai", () => {
-    const { http_status: status, error_message: detalhe } = normalizarErro(embrulhada(400, "Bad Request"));
-    expect(decidirQuedaDoModeloDeReserva({ reserva: RESERVA, status, detalhe, jaCaiuParaAReserva: false })).toBeNull();
+  it("400 wrapped (malformed order) does not fall", () => {
+    const { http_status: status, error_message: detail } = normalizarErro(embrulhada(400, "Bad Request"));
+    expect(decidirQuedaDoModeloDeReserva({ reserva: RESERVE, status, detalhe: detail, jaCaiuParaAReserva: false })).toBeNull();
   });
 });

@@ -4,44 +4,44 @@ import { join, posix } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 const DIRS = ["app", "lib", "workers"];
 
-/** Um site que escreve aviso de compromisso, com a guarda que ele tem (ou não). */
+
 export interface Produtor {
   arquivo: string;
-  /** 1-based, para a mensagem de falha levar direto ao ponto. */
+
   linha: number;
-  /** Onde o site começa, para reconhecer o formato (PostgREST ou SQL). */
+
   trecho: string;
-  /** Se a função que escreve consulta `is_anonymized` (no site ou no corpo dela). */
+
   temGuarda: boolean;
 }
 
 export function fontesVigiadas(): Map<string, string> {
-  const mapa = new Map<string, string>();
-  const descer = (dir: string): void => {
-    for (const e of readdirSync(join(RAIZ, dir), { withFileTypes: true })) {
+  const map = new Map<string, string>();
+  const descend = (dir: string): void => {
+    for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
       if (e.name === "node_modules" || e.name.startsWith(".")) continue;
       const rel = posix.join(dir, e.name);
-      if (e.isDirectory()) descer(rel);
+      if (e.isDirectory()) descend(rel);
       else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) {
-        mapa.set(rel, readFileSync(join(RAIZ, rel), "utf8"));
+        map.set(rel, readFileSync(join(ROOT, rel), "utf8"));
       }
     }
   };
-  for (const d of DIRS) descer(d);
-  return mapa;
+  for (const d of DIRS) descend(d);
+  return map;
 }
 
-/** A tabela, o `ref_kind` e um valor de compromisso, no MESMO texto. */
-export function ehAvisoDeCompromisso(texto: string): boolean {
-  if (!texto.includes("agent_inbox_items")) return false;
-  if (!/\bref_kind\b/.test(texto)) return false;
-  return /appointment_recovery_review|['"`]appointment['"`]/.test(texto);
+
+export function ehAvisoDeCompromisso(text: string): boolean {
+  if (!text.includes("agent_inbox_items")) return false;
+  if (!/\bref_kind\b/.test(text)) return false;
+  return /appointment_recovery_review|['"`]appointment['"`]/.test(text);
 }
 
-function ehFuncao(node: ts.Node): boolean {
+function isFunction(node: ts.Node): boolean {
   return (
     ts.isFunctionDeclaration(node) ||
     ts.isFunctionExpression(node) ||
@@ -53,24 +53,24 @@ function ehFuncao(node: ts.Node): boolean {
   );
 }
 
-/** O corpo onde a escrita mora — é nele que a guarda precisa estar (ou no site). */
-function funcaoEnvolvente(node: ts.Node): ts.Node | null {
-  let atual: ts.Node | undefined = node.parent;
-  while (atual) {
-    if (ehFuncao(atual)) return atual;
-    atual = atual.parent;
+
+function functionEnvolvente(node: ts.Node): ts.Node | null {
+  let current: ts.Node | undefined = node.parent;
+  while (current) {
+    if (isFunction(current)) return current;
+    current = current.parent;
   }
   return null;
 }
 
-function sitesDeAviso(sf: ts.SourceFile): ts.Node[] {
+function spotsOfNotice(sf: ts.SourceFile): ts.Node[] {
   const achados: ts.Node[] = [];
   const visitar = (node: ts.Node): void => {
-    // Formato SQL: o próprio literal carrega a escrita.
+
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) {
       if (ehAvisoDeCompromisso(node.getText(sf))) achados.push(node);
     }
-    // Formato PostgREST: `.from("agent_inbox_items").insert({ … })`.
+
     if (
       ts.isPropertyAccessExpression(node) &&
       node.name.text === "insert" &&
@@ -86,53 +86,53 @@ function sitesDeAviso(sf: ts.SourceFile): ts.Node[] {
   return achados;
 }
 
-/** Os produtores de aviso de compromisso de um conjunto de fontes. */
-export function produtores(fontes: Map<string, string>): Produtor[] {
-  const saida: Produtor[] = [];
-  for (const [arquivo, texto] of fontes) {
-    const sf = ts.createSourceFile(arquivo, texto, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    for (const site of sitesDeAviso(sf)) {
-      const corpo = funcaoEnvolvente(site);
-      const guardado =
-        site.getText(sf).includes("is_anonymized") || (corpo?.getText(sf).includes("is_anonymized") ?? false);
-      saida.push({
-        arquivo,
+
+export function produtores(sources: Map<string, string>): Produtor[] {
+  const output: Produtor[] = [];
+  for (const [file, text] of sources) {
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    for (const site of spotsOfNotice(sf)) {
+      const body = functionEnvolvente(site);
+      const stored =
+        site.getText(sf).includes("is_anonymized") || (body?.getText(sf).includes("is_anonymized") ?? false);
+      output.push({
+        arquivo: file,
         linha: sf.getLineAndCharacterOfPosition(site.getStart(sf)).line + 1,
         trecho: site.getText(sf).slice(0, 60).replace(/\s+/g, " "),
-        temGuarda: guardado,
+        temGuarda: stored,
       });
     }
   }
-  return saida.sort((a, b) => `${a.arquivo}:${a.linha}`.localeCompare(`${b.arquivo}:${b.linha}`));
+  return output.sort((a, b) => `${a.arquivo}:${a.linha}`.localeCompare(`${b.arquivo}:${b.linha}`));
 }
 
-/** Só os que escrevem sem guarda — é o que reprova. */
-export function semGuarda(produtoresEncontrados: Produtor[]): Produtor[] {
-  return produtoresEncontrados.filter((p) => !p.temGuarda);
+
+export function semGuarda(produtoresFound: Produtor[]): Produtor[] {
+  return produtoresFound.filter((p) => !p.temGuarda);
 }
 
-const DESCRICAO = (p: Produtor) => `${p.arquivo}:${p.linha} — ${p.trecho}`;
+const DESCRIPTION = (p: Produtor) => `${p.arquivo}:${p.linha} — ${p.trecho}`;
 
-describe("produtor de aviso de compromisso checa anonimização", () => {
+describe("Czech commitment notice producer anonymization", () => {
   const reais = produtores(fontesVigiadas());
 
-  it("a sonda enxerga os produtores que existem (sem isto, o verde seria vazio)", () => {
+  it("the probe sees the producers that exist (without this, the green would be empty)", () => {
     expect(reais.length, "a sonda não reconheceu produtor nenhum").toBeGreaterThanOrEqual(2);
     expect(reais.map((p) => p.arquivo)).toEqual(
       expect.arrayContaining(["lib/followup/engine.ts", "lib/followup/turn-bridge.ts"]),
     );
-    // Os dois formatos aparecem: o do PostgREST e o do SQL.
+
     expect(reais.some((p) => p.trecho.includes("insert into"))).toBe(true);
     expect(reais.some((p) => p.trecho.includes(".from("))).toBe(true);
   });
 
-  it("⭐ nenhum deles escreve sem checar `is_anonymized`", () => {
+  it("⭐ none of them write without checking `is_anonymized`", () => {
     const soltos = semGuarda(reais);
-    expect(soltos.map(DESCRICAO), "aviso de compromisso escrito sem olhar se o contato é anonimizado").toEqual([]);
+    expect(soltos.map(DESCRIPTION), "aviso de compromisso escrito sem olhar se o contato é anonimizado").toEqual([]);
   });
 
-  it("⭐ controle positivo: um produtor sem guarda REPROVA", () => {
-    const fontes = new Map<string, string>([
+  it("⭐ positive control: a producer without a guard FAILS", () => {
+    const sources = new Map<string, string>([
       [
         "lib/fixture/sem-guarda.ts",
         `async function abrir(admin: Admin) {
@@ -146,14 +146,14 @@ describe("produtor de aviso de compromisso checa anonimização", () => {
       ],
     ]);
 
-    const achados = produtores(fontes);
+    const achados = produtores(sources);
 
     expect(achados).toHaveLength(1);
     expect(semGuarda(achados)).toHaveLength(1);
   });
 
-  it("⭐ controle negativo: o mesmo produtor COM guarda passa", () => {
-    const fontes = new Map<string, string>([
+  it("⭐ negative control: the same producer WITH guard passes", () => {
+    const sources = new Map<string, string>([
       [
         "lib/fixture/com-guarda.ts",
         `async function abrir(admin: Admin) {
@@ -168,14 +168,14 @@ describe("produtor de aviso de compromisso checa anonimização", () => {
       ],
     ]);
 
-    const achados = produtores(fontes);
+    const achados = produtores(sources);
 
     expect(achados).toHaveLength(1);
     expect(semGuarda(achados)).toEqual([]);
   });
 
-  it("produtor de outro `ref_kind` não é cobrado — a obrigação é do vínculo com o compromisso", () => {
-    const fontes = new Map<string, string>([
+  it("producer of another `ref_kind` is not charged — the obligation is linked to the commitment", () => {
+    const sources = new Map<string, string>([
       [
         "lib/fixture/outro-ref-kind.ts",
         `async function abrir(admin: Admin) {
@@ -188,6 +188,6 @@ describe("produtor de aviso de compromisso checa anonimização", () => {
       ],
     ]);
 
-    expect(produtores(fontes)).toEqual([]);
+    expect(produtores(sources)).toEqual([]);
   });
 });

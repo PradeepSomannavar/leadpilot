@@ -31,7 +31,7 @@ export class McpAuthError extends Error {
     public readonly mcpCode: number,
     public readonly httpStatus: number,
     message: string,
-    /** Código de `lib/api/errors.ts` quando a recusa tem nome próprio na API REST (ex.: `org_suspended`). */
+
     public readonly codigo?: string,
   ) {
     super(message);
@@ -51,19 +51,16 @@ function parseScopes(raw: unknown): string[] {
  * e "administrador" como caixas independentes, e grava os escopos na ordem dos …
  */
 function scopesRole(scopes: string[]): Role {
-  let papel: Role | null = null;
+  let roleLocal: Role | null = null;
   for (const s of scopes) {
     if (!s.startsWith("role:")) continue;
     const r = s.slice("role:".length) as Role;
-    if (VALID_ROLES.has(r) && (papel === null || ROLE_RANK[r] > ROLE_RANK[papel])) papel = r;
+    if (VALID_ROLES.has(r) && (roleLocal === null || ROLE_RANK[r] > ROLE_RANK[roleLocal])) roleLocal = r;
   }
-  return papel ?? "agent";
+  return roleLocal ?? "agent";
 }
 
-/**
- * Exportada para teste: é a função que decide se quem chamou é uma pessoa, um
- * agente ou uma integração — e essa decisão vira coluna com FK e vira gate de …
- */
+
 export function deriveActor(scopes: string[], tokenId: string): Actor {
   const isAiAgent = scopes.includes("actor:ai_agent");
   const role = scopesRole(scopes);
@@ -84,7 +81,7 @@ export function extractBearer(authHeader: string | null): string | null {
   return m[1]!.trim();
 }
 
-/** Por que um `dsk_...` não validou — neutro, sem código MCP nem HTTP status. */
+
 export class ApiTokenError extends Error {
   constructor(
     public readonly reason: "malformed" | "not_found" | "revoked" | "expired" | "lookup_failed" | "org_suspended",
@@ -111,7 +108,7 @@ export interface ResolvedApiToken {
  */
 export async function resolveApiToken(
   plaintext: string,
-  opcoes: OpcoesDoToken = {},
+  options: OpcoesDoToken = {},
 ): Promise<ResolvedApiToken> {
   if (!plaintext.startsWith("dsk_")) {
     throw new ApiTokenError("malformed", "Invalid token format.");
@@ -140,10 +137,10 @@ export async function resolveApiToken(
     throw new ApiTokenError("expired", "Token expired.");
   }
   // Token vivo de empresa parada: a integração não opera enquanto a conta está
-  // suspensa (spec da cobrança §4 item 6). Antes do `last_used_at`:
-  const orgDoToken = Array.isArray(data.organizations) ? data.organizations[0] : data.organizations;
-  const orgSuspensa = !ehOperante(orgDoToken?.status);
-  if (orgSuspensa && !opcoes.permiteOrgSuspensa) {
+
+  const orgOfToken = Array.isArray(data.organizations) ? data.organizations[0] : data.organizations;
+  const orgSuspended = !ehOperante(orgOfToken?.status);
+  if (orgSuspended && !options.permiteOrgSuspensa) {
     throw new ApiTokenError("org_suspended", "Organization suspended.");
   }
 
@@ -161,24 +158,21 @@ export async function resolveApiToken(
     organizationId: data.organization_id,
     scopes: parseScopes(data.scopes),
     createdBy: data.created_by,
-    ...(orgSuspensa ? { orgSuspensa: true as const } : {}),
+    ...(orgSuspended ? { orgSuspensa: true as const } : {}),
   };
 }
 
-/**
- * Mensagem do teto de falhas. Escrita para quem lê a resposta — quase sempre um
- * modelo: o texto é o único sinal útil depois do bloqueio.
- */
-const TETO_DE_TOKEN_MSG =
+
+const LIMIT_OF_TOKEN_MSG =
   "Too many failed token attempts. Wait a few minutes before retrying and send a valid `dsk_` API token — if yours was revoked or expired, issue a new one.";
 
 export async function validateBearerToken(
   authHeader: string | null,
-  opcoes: OpcoesDoToken = {},
+  options: OpcoesDoToken = {},
 ): Promise<McpAuthResult> {
   const plaintext = extractBearer(authHeader);
   if (!plaintext) {
-    // Cabeçalho torto é o primeiro palpite de quem varre: conta antes de sair.
+
     await registrarFalhaDeToken(null);
     throw new McpAuthError(-32001, 401, "Missing or malformed Authorization header.");
   }
@@ -186,21 +180,21 @@ export async function validateBearerToken(
   // O teto vem ANTES de resolver o token: é esta linha que tira o custo zero da
   // tentativa — sem ela cada `dsk_` chutado custa um SELECT em `api_tokens` que …
   if (await tokenFailureLimited(plaintext)) {
-    throw new McpAuthError(-32004, 429, TETO_DE_TOKEN_MSG);
+    throw new McpAuthError(-32004, 429, LIMIT_OF_TOKEN_MSG);
   }
 
   let resolved: ResolvedApiToken;
   try {
-    resolved = await resolveApiToken(plaintext, opcoes);
+    resolved = await resolveApiToken(plaintext, options);
   } catch (err) {
     if (err instanceof ApiTokenError) {
       if (err.reason === "org_suspended") {
         // Token VÁLIDO: nem chute nem token morto. Debitar o balde trancaria a
-        // integração do cliente por minutos depois da reativação.
+
         throw new McpAuthError(-32002, 403, err.message, "org_suspended");
       }
       if (err.reason !== "lookup_failed") {
-        // Chute (malformado/desconhecido) debita o balde por ORIGEM;
+
         await registrarFalhaDeToken(plaintext, {
           contaNoIp: err.reason === "malformed" || err.reason === "not_found",
         });

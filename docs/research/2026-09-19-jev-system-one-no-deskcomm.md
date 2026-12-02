@@ -1,36 +1,36 @@
 ---
 type: research
-assunto: Jev (TypeSafe AI) — modelo System One e o que ele resolve no DeskcommCRM
+assunto: Jev (TypeSafe AI) — the System One model and what it solves in DeskcommCRM
 data: 2026-09-19
 medido_contra: branch fix/agente-pausado-nao-atende @ 1ecf1ab04
 fontes_externas: docs.typesafe.ai (API + llms.txt), typesafe.ai, vídeo de referência (transcrição), registro npm
 ---
 
-# Jev no DeskcommCRM — relatório de decisão
+# Jev at DeskcommCRM — decision report
 
-> **Aviso de régua.** Tudo sobre o Jev abaixo é **afirmação do fornecedor** ou leitura da
-> documentação dele — não medi nada contra a API real (não temos chave). Tudo sobre o
-> DeskcommCRM foi medido neste repo, e cada afirmação traz o arquivo:linha. As duas
-> categorias não se misturam: onde escrevo "eles dizem", ninguém verificou.
+> **Ruler's notice.** Everything about the Jev below is **vendor's statement** or reading the
+> his documentation — I didn't measure anything against the real API (we don't have a key). All about the
+> DeskcommCRM was measured in this repo, and each assertion brings the file:line. The two
+> categories do not mix: where I write "they say", no one checked.
 
 
-> ## ⚠️ Segunda medição, 2026-09-20 02:00 — contra `origin/main` @ `950ba34fd`
+> ## ⚠️ Second measurement, 2026-09-20 02:00 — against `origin/main` @ `950ba34fd`
 >
-> Tudo abaixo foi medido contra `fix/agente-pausado-nao-atende` @ `1ecf1ab04`, que estava
-> **3.163 commits atrás da main** (a branch é de 28/08). Os números do corpo continuam
-> corretos **para aquela régua** e não foram retocados — retocar um documento datado o
-> transforma num documento sem data. O que muda contra a main de hoje:
+> Everything below was measured against `fix/agente-pausado-nao-atende` @ `1ecf1ab04`, which was
+> **3,163 commits behind main** (branch is 08/28). Body numbers continue
+> correct **for that ruler** and have not been touched up — touching up a document dated the
+> transforms into a document without a date. What changes against today's main:
 >
-> | Afirmação | Medida na branch (1ecf1ab04) | Medida na main (950ba34fd) |
+> | Affirmation | Measured on branch (1ecf1ab04) | Measurement on main (950ba34fd) |
 > |---|---|---|
-> | pontos de IA no `registro.ts` | 24 | **26** |
-> | linha da confiança que é similaridade de RAG | `ai-response-worker.ts:219` | **`:248`** |
-> | o defeito em si | presente | **presente — não foi consertado** |
-> | os 7 arquivos que parseiam JSON de modelo | 7 | **os 7 continuam existindo** |
+> | AI points at `registro.ts` | 24 | **26** |
+> | trust line that is RAG similarity | `ai-response-worker.ts:219` | **`:248`** |
+> | the defect itself | gift | **present — not fixed** |
+> | the 7 files that parse template JSON | 7 | **the 7 still exist** |
 > | `reasoning_short` descartado · timeout de 5 s | presentes | **presentes** (`:43`, `:32`) |
 >
-> **Nenhuma conclusão do relatório se move.** O que muda são dois números de localização, e
-> é por isso que o corpo prefere comandos a números onde dá. Para refazer esta tabela:
+> **No report conclusions move.** What changes are two location numbers, and
+> that's why the body prefers commands to numbers where it can. To redo this table:
 >
 > ```bash
 > git fetch origin main && M=origin/main
@@ -38,283 +38,283 @@ fontes_externas: docs.typesafe.ai (API + llms.txt), typesafe.ai, vídeo de refer
 > git show "${M}:workers/ai-response-worker.ts" | grep -n 'citations\[0\]?.similarity ?? 0'
 > ```
 >
-> ⚠️ As aspas em `"${M}:caminho"` não são estilo: em zsh, `$M:lib/...` é lido como o
-> modificador `:l` e **come a letra**, devolvendo "arquivo ausente na main" para um arquivo
-> que existe. Aconteceu nesta própria remedição, e o falso negativo é indistinguível de
-> medição boa.
+> ⚠️ The quotes in `"${M}:caminho"` are not styled: in zsh, `$M:lib/...` is read as the
+> modifier `:l` and **eats the letter**, returning "missing file in main" to a file
+> that exists. It happened in this very measurement, and the false negative is indistinguishable from
+> good measurement.
 
 ---
 
-## 1. O que o Jev é — em cinco linhas
+## 1. What Jev is — in five lines
 
-Modelo da TypeSafe AI (fundador: Diogo Almeida, ex-OpenAI, RLHF/InstructGPT) que inaugura a
-categoria **System One**. Ele **não escreve texto**: recebe um estado e um mapa de perguntas
-tipadas, e devolve **valores tipados com probabilidade calibrada**, todas as perguntas
-avaliadas **em paralelo numa passada só**. Pós-treino próprio (RLCD — *Reinforcement Learning
-for Calibrated Decisions*): otimiza a probabilidade contra o **desfecho**, não contra
-preferência humana. Três primitivas, e só elas:
+A model from TypeSafe AI (founder: Diogo Almeida, ex-OpenAI, RLHF/InstructGPT) that introduces the
+**System One** category. It **doesn't write text**: it receives a status and a map of questions
+typed, and returns **typed values with calibrated probability**, all questions
+evaluated **in parallel in a single pass**. Own post-training (RLCD — *Reinforcement Learning
+for Calibrated Decisions*): optimizes the probability against the **outcome**, not against
+human preference. Three primitives, and only them:
 
-| Primitiva | O que é | Resposta |
+| Primitive | What is | Answer |
 |---|---|---|
-| `choice` | escolher 1 entre até 255 opções | opção + probabilidade de cada uma + `confidence` |
-| `score` | posição numa escala de 2–10 níveis ordenados | número contínuo (ex.: 1.4) + probabilidades + `confidence` |
-| `noul` | sim/não | um número de 0 a 1 |
+| `choice` | choose 1 from up to 255 options | option + probability of each + `confidence` |
+| `score` | position on a scale of 2–10 ordered levels | continuous number (e.g.: 1.4) + probabilities + `confidence` |
+| `noul` | yes/no | a number from 0 to 1 |
 
-Contrato (`POST https://api.typesafe.ai/v1/systemone`, `Authorization: Bearer`, `model:
-"jev-latest"`, `state` + `questions`). SDK JS oficial: `@typesafe-ai/sdk`, **versão 0.6.0,
-publicada em 2026-09-12** (`npm view @typesafe-ai/sdk version time.created` — sete dias de
-vida), MIT.
+Contract (`POST https://api.typesafe.ai/v1/systemone`, `Authorization: Bearer`, `model:
+"jev-latest"`, `state` + `questions`). SDK JS oficial: `@typesafe-ai/sdk`, **version 0.6.0,
+published on 2026-09-12** (`npm view @typesafe-ai/sdk version time.created` — seven days of
+life), MIT.
 
-**Números que eles publicam:** latência ponta a ponta 70–500 ms; **US$ 0,042 por milhão de
-tokens de entrada, saída gratuita**; "193,6× mais rápido, 444,6× mais barato" que LLM de
-fronteira. Produto em **early access, v0.01**, benchmarks internos, sem verificação
-independente.
+**Numbers they publish:** end-to-end latency 70–500 ms; **US$0.042 per million
+entry tokens, free exit**; "193.6× faster, 444.6× cheaper" than LLM
+border. Product in **early access, v0.01**, internal benchmarks, no verification
+independent.
 
-**O que ele não faz** (isto define o escopo inteiro deste relatório): não escreve, não
-programa, não explica, não lê imagem nem áudio, e **não sabe nada além do estado que você
-mandar**. E "não alucina" quer dizer *não inventa formato* — a nota que ele dá pode estar
-errada; o que não acontece é vir um JSON quebrado.
+**What he doesn't do** (this defines the entire scope of this report): he doesn't write, he doesn't
+program, doesn't explain, doesn't read images or audio, and **doesn't know anything other than the state you
+send**. And "doesn't hallucinate" means *doesn't invent format* — the score he gives could be
+wrong; What doesn't happen is that you get broken JSON.
 
 ---
 
-## 2. Por que isto interessa a este produto especificamente
+## 2. Why does this matter for this product specifically
 
-O DeskcommCRM já organizou a própria vida de um jeito que torna a pergunta trivial de
-responder: **`lib/ai/pontos/registro.ts` cataloga os 24 pontos onde o sistema chama IA**, cada
-um com papel e capacidade exigida, e `ai_purpose_bindings` permite ao operador escolher
-provedor **por ponto**, sem deploy (`lib/agent-engine/edge/llm/binding-do-ponto.ts`).
+DeskcommCRM has already organized his own life in a way that makes the question trivial
+responder: **`lib/ai/pontos/registro.ts` catalogs the 24 points where the system calls AI**, each
+one with required paper and capacity, and `ai_purpose_bindings` allows the operator to choose
+provider **per point**, without deploy (`lib/agent-engine/edge/llm/binding-do-ponto.ts`).
 
-Ou seja: a pergunta "onde o Jev caberia?" já tem uma lista pronta e auditada por teste
-(`tests/unit/pontos-de-ia-completude.test.ts` reprova ponto oculto e ponto órfão). Cruzei a
-lista com as três primitivas.
+In other words: the question "where would Jev fit?" already have a list ready and audited by testing
+(`tests/unit/pontos-de-ia-completude.test.ts` fails hidden point and orphan point). I crossed the
+list with the three primitives.
 
-### 2.1 O cruzamento
+### 2.1 The intersection
 
-| Ponto (`registro.ts`) | O que decide hoje | Primitiva Jev | Cabe? |
+| Point (`registro.ts`) | What decides today | Primitive Jev | Does it fit? |
 |---|---|---|---|
-| `intent_router` | qual agente atende | `choice` | **Sim, exato** |
-| `stage_classifier` | etapa do funil (7 estágios) | `choice` | **Sim, exato** |
+| `intent_router` | which agent serves | `choice` | **Yes, exactly** |
+| `stage_classifier` | pipeline stage (7 stages) | `choice` | **Yes, exactly** |
 | `sentiment_classify` | clima da conversa (0..1) | `score` | **Sim, exato** |
 | `jailbreak_detect` | none/low/high | `score` ou `choice` | **Sim, exato** |
 | `followup_classify` | classe da resposta ao follow-up | `choice` | **Sim, exato** |
-| `promise_semantic` | é promessa? + trecho suspeito | `noul` + ✗ | **Parcial** — o trecho é texto |
-| `followup_decide_timing` | quando retomar | `choice` de janelas | Parcial — hoje devolve plano |
-| `flywheel_judge` | nota do próprio atendimento | `score` | Sim |
-| `agent_turn`, `compaction`, `flush`, `checkpoint`, `draft_suggestion`, transcrição, visão, embeddings | escrevem/percebem | — | **Não** |
+| `promise_semantic` | Is it a promise? + suspicious section | `noul` + ✗ | **Partial** — the excerpt is text |
+| `followup_decide_timing` | when to resume | `choice` of windows | Partial — return plan today |
+| `flywheel_judge` | note from the service itself | `score` | Yes |
+| `agent_turn`, `compaction`, `flush`, `checkpoint`, `draft_suggestion`, transcription, vision, embeddings | write/perceive | — | **No** |
 
-**Cinco pontos são encaixe exato, dois parciais.** Não é coincidência: quem escreveu esses
-classificadores já estava, na prática, pedindo a um LLM que fizesse o trabalho de um System
-One — e pagando o preço disso.
+**Five points are exact fit, two are partial.** It's no coincidence: whoever wrote these
+classifiers was already, in practice, asking an LLM to do the work of a System
+One — and paying the price for it.
 
-### 2.2 A prova de que já estávamos pagando esse preço
+### 2.2 Proof that we were already paying this price
 
-Três evidências no próprio código, nenhuma delas escrita com o Jev em mente:
+Three pieces of evidence in the code itself, none of them written with Jev in mind:
 
-1. **Pagamos por saída que jogamos fora.** `workers/ai-sentiment-worker.ts:41` diz, em
-   comentário: *"`reasoning_short` é DESCARTADO (só `sentiment_score` e a latência vão para
-   `messages.metadata`). Ele existe para o modelo raciocinar antes de pontuar, não para ser
-   guardado."* São tokens de **saída** — a parte cara — comprados para serem descartados.
-   O Jev não cobra saída porque não produz saída.
+1. **We pay for the output we throw away.** `workers/ai-sentiment-worker.ts:41` says, in
+comment: *"`reasoning_short` is DISCARDED (only `sentiment_score` and the latency go to
+`messages.metadata`). It exists for the model to reason before scoring, not to be
+saved."* These are **exit** tokens — the expensive part — purchased to be discarded.
+Jev does not charge output because it does not produce output.
 
-2. **Existe código defensivo de parse em 7 arquivos** que leem JSON de modelo
+2. **There is defensive parse code in 7 files** that read template JSON
    (`jailbreak/classifier.ts`, `promise/semantic.ts`, `compaction.ts`,
    `followup-flow-classify.ts`, `intent-classifier.ts`, `inbound-turn.ts`, `flywheel/live.ts`).
-   O cabeçalho do `intent-classifier.ts` é explícito: *"Defesa contra saída de modelo
-   (não-confiável): `parseIntentVerdict` NUNCA lança — JSON malformado, campo faltando,
-   intenção alucinada… tudo vira veredito nulo"*. Com resposta tipada por construção, essa
-   classe inteira de defesa perde a razão de existir.
+The `intent-classifier.ts` header is explicit: *"Defense against model exit
+(unreliable): `parseIntentVerdict` NEVER throws — malformed JSON, missing field,
+hallucinated intention... everything becomes a null verdict"*. With a response typed by construction, this
+entire defense class loses its reason for existing.
 
-3. **O timeout do classificador de sentimento é de 5 segundos**
-   (`CLASSIFY_TIMEOUT_MS = 5_000`, `workers/ai-sentiment-worker.ts:29`). Ninguém escreve
-   cinco segundos de folga para uma pergunta de uma palavra a menos que a latência seja um
+3. **Sentiment classifier timeout is 5 seconds**
+(`CLASSIFY_TIMEOUT_MS = 5_000`, `workers/ai-sentiment-worker.ts:29`). Nobody writes
+five seconds off for a one-word question unless the latency is one
    problema conhecido.
 
 ---
 
-## 3. O achado que muda a conversa: nossas três "confianças" não são confiança
+## 3. The Conversation-Changing Finding: Our Three “Trusts” Aren’t Trust
 
-Este é o motivo pelo qual eu não trataria o Jev como assunto de custo. O produto toma **três
-decisões de negócio** baseadas num número chamado `confidence` — e nenhum dos três é uma
-confiança calibrada.
+This is why I wouldn't treat Jev as a cost issue. The product takes **three
+business decisions** based on a number called `confidence` — and none of the three is a
+calibrated trust.
 
-**(a) O gate de handoff humano por baixa confiança usa similaridade de RAG.**
+**(a) Low trust human handoff gate uses RAG similarity.**
 
 ```ts
 // workers/ai-response-worker.ts:219
 const confidence = response.citations[0]?.similarity ?? 0;
 ```
 
-Isso mede *"achei um documento parecido na base"*, não *"tenho certeza da resposta"*. E o
-`?? 0` faz toda resposta **sem citação nenhuma** valer zero — abaixo de qualquer limiar
-(default 0.5), portanto **escala para humano**. Um "bom dia, tudo bem?" respondido
-perfeitamente, sem consultar base, aciona o gate. É um falso positivo estrutural, não um
-ajuste de limiar. *(Ressalva honesta: isto está no motor legado, o ponto `bot_respond`. Ele
-roda — o commit `2511384c1` desta mesma branch trata justamente de comportamento dele em
-produção. Não encontrei equivalente de baixa confiança no motor novo: `grep -rn
-"low_confidence\|confianca" lib/agent-engine` devolve zero. Ou seja: no motor novo essa
-decisão simplesmente **não existe**.)*
+This measures *"I found a similar document in the database"*, not *"I'm sure of the answer"*. And the
+`?? 0` makes every answer **without any citation** worth zero — below any threshold
+(default 0.5), therefore **scales to human**. A "good morning, how are you?" answered
+perfectly, without consulting the base, activates the gate. It's a structural false positive, not a
+threshold adjustment. *(Honest caveat: this is in the legacy engine, the point `bot_respond`. It
+wheel — the commit `2511384c1` of this same branch deals precisely with its behavior in
+production. I didn't find a low-trust equivalent in the new engine: `grep -rn
+"low_confidence\|confianca" lib/agent-engine` returns zero. In other words: in the new engine this
+decision simply **does not exist**.)*
 
-**(b) O roteador de intenção pede ao próprio LLM que declare a confiança dele.**
+**(b) The intent router asks the LLM itself to declare its trust.**
 
 ```ts
 // lib/agent-engine/agent/intent-classifier.ts:28
 'Responda SOMENTE JSON: {"intent": "<…>", "confidence": <0 a 1>}'
 ```
 
-Confiança auto-declarada por LLM é notoriamente descalibrada — o modelo escreve "0.9" porque
-0.9 é um número que aparece muito em textos confiantes. É com esse número que decidimos se o
-turno vai para o agente escolhido ou para o `fallbackAgentId`.
+LLM's self-reported confidence is notoriously miscalibrated — the model writes "0.9" because
+0.9 is a number that appears a lot in confident texts. It is with this number that we decide whether the
+shift goes to the chosen agent or `fallbackAgentId`.
 
-**(c) A promessa semântica é binária.** `{isPromise: true|false}`
-(`guardrails/promise/semantic.ts`) — um gate que **veta o envio ao cliente** não tem grau de
-certeza. Não dá para dizer "veta acima de 0,8, escala ao humano entre 0,5 e 0,8".
+**(c) The semantic promise is binary.** `{isPromise: true|false}`
+(`guardrails/promise/semantic.ts`) — a gate that **prohibits sending to the client** has no degree of
+certainty. You can't say "veto above 0.8, scale to human between 0.5 and 0.8".
 
-O Jev entrega exatamente a peça que falta nos três: probabilidade calibrada contra desfecho,
-por construção do pós-treino. **Esse é o argumento de qualidade, e ele é mais forte que o de
+Jev delivers exactly the missing piece in all three: probability calibrated against outcome,
+by post-workout construction. **This is the quality argument, and it is stronger than the
 custo.**
 
 ---
 
-## 4. O uso que eu acho realmente interessante: o que hoje é regex porque LLM não cabia
+## 4. The use that I find really interesting: what is regex today because LLM didn't fit
 
-Trocar haiku por Jev nos classificadores que já existem economiza dinheiro e melhora a
-calibração. Bom, mas incremental. O que muda de patamar é outra coisa.
+Replacing haiku with Jev in existing classifiers saves money and improves
+calibration. Good, but incremental. What changes the level is another thing.
 
-O produto tem decisões **na ingestão** — antes do modelo, no caminho do webhook do WAHA — que
-são feitas por expressão regular **porque LLM ali seria lento e caro demais**. Isso está
-escrito como decisão consciente: `lib/agent-engine/agent/human-handoff.ts` documenta que o
-gatilho determinístico *"roda no runtime ANTES do modelo: o turno não gasta LLM"*.
+The product has decisions **at ingestion** — before the model, in the WAHA webhook path — that
+they are done using regular expressions **because LLM there would be too slow and expensive**. This is
+written as a conscious decision: `lib/agent-engine/agent/human-handoff.ts` documents that the
+deterministic trigger *"runs at runtime BEFORE the model: the turn does not spend LLM"*.
 
-E as duas maiores cicatrizes documentadas do produto estão exatamente aí:
+And the product's two biggest documented scars are right there:
 
-- **Opt-out.** `lib/opt-out/deteccao.ts` abre com o incidente: numa clínica odontológica, a
-  regex antiga bloqueou pacientes que escreveram *"tem como parar a dor?"* e *"preciso sair
-  mais cedo da consulta"*, e **deixou passar** *"não quero mais receber nada"*. O CLAUDE.md
-  registra 12 falsos positivos num corpus de 32 frases de nicho. O arquivo é uma aula de
-  como se acerta isso com regex — e o preço é que **espanhol não é coberto** (`baja`,
-  `salir`, `no quiero recibir`, PR #275 em aberto). Cada idioma novo é um mês de vocabulário
-  à mão.
+- **Opt-out.** `lib/opt-out/deteccao.ts` opens with the incident: in a dental clinic, the
+old regex blocked patients who wrote *"is there a way to stop the pain?"* and *"I need to leave
+earlier in the appointment"*, and **let it go** *"I don't want to receive anything anymore"*. CLAUDE.md
+records 12 false positives in a corpus of 32 niche phrases. The archive is a class of
+how do you get this right with regex — and the price is that **Spanish is not covered** (`baja`,
+`salir`, `no quiero recibir`, PR #275 open). Each new language is a month of vocabulary
+by hand.
 
-- **Pedido de atendimento humano.** `HUMAN_HANDOFF_PATTERNS` são quatro regexes
-  *"CONSERVADORES"* por decisão declarada. Conservador aqui significa falso **negativo**:
-  quem pede humano de um jeito não previsto ("me tira desse robô", "quero falar com alguém de
-  verdade aí") não é atendido. E escalação humana clara é, nas palavras do próprio cabeçalho,
-  *"EXIGÊNCIA fiscalizada da Meta, não fallback"*.
+- **Request for human service.** `HUMAN_HANDOFF_PATTERNS` are four regexes
+*"CONSERVATIVES"* by declared decision. Conservative here means false **negative**:
+who asks for a human in an unexpected way ("get me out of this robot", "I want to talk to someone from
+truth there") is not met. And clear human escalation is, in the words of the header itself,
+*"Supervised REQUIREMENT from Meta, not fallback"*.
 
-**Um `noul` a 70–500 ms e US$ 0,042/Mtok cabe onde um LLM a 3 s e US$ 1/Mtok não cabia.**
-Isso é o produto: intenção multilíngue, sem tabela de vocabulário, no caminho de ingestão.
+**An `noul` at 70–500 ms and $0.042/Mtok fits where an LLM at 3 s and $1/Mtok didn't.**
+That's the product: multilingual intent, no vocabulary table, in the ingestion path.
 
-Mesma lógica vale para a **Central de avisos** (`agent_inbox_items`): hoje os itens chegam
-sem ordem de urgência. Um `score` por item — em lote, todas as perguntas numa passada — dá
-uma fila priorizada por quase nada.
+The same logic applies to the **Notice Center** (`agent_inbox_items`): today the items arrive
+without urgent order. One `score` per item — in batch, all questions in one pass — gives
+a queue prioritized for almost nothing.
 
 ---
 
-## 5. O que barra, e é preciso levar a sério
+## 5. What's wrong, and you need to take it seriously
 
-Nenhum destes é fatal, mas os quatro primeiros mudam **como** se implementa.
+None of these are fatal, but the first four change **how** it is implemented.
 
-1. **O seam não sabe receber um não-LLM.** `ProviderRegistry` é
+1. **Seam doesn't know how to receive a non-LLM.** `ProviderRegistry` is
    `Record<string, (apiKey, modelId, baseUrl?) => LanguageModel>`
-   (`edge/llm/providers.ts:26`) e `runModelCall` termina em `generateText`. O Jev não é um
-   `LanguageModel` e nunca será um. Fingir que é (um adaptador `LanguageModelV3` que traduz
-   prompt em texto para `questions`) é gambiarra: o prompt é texto livre, e as `questions`
-   do Jev exigem `criteria` estruturados. **O caminho honesto é um seam irmão**,
-   `runDecisionCall`, que reusa tudo o que está em volta — binding por ponto, orçamento
-   checado antes de sair byte, gravação em `llm_calls`, allowlist de egress — e troca só a
-   ponta que fala com o provedor.
+   (`edge/llm/providers.ts:26`) and `runModelCall` ends in `generateText`. The Jev is not a
+   `LanguageModel` and will never be one. Pretend it is (an `LanguageModelV3` adapter that translates
+   text prompt for `questions`) is a hack: the prompt is free text, and the `questions`
+   of Jev require structured `criteria`. **The honest path is a seam brother**,
+   `runDecisionCall`, which reuses everything around it — point binding, budget
+   checked before leaving byte, writing to `llm_calls`, egress allowlist — and only changing the
+   tip that talks to the provider.
 
-2. **O egress falha fechado.** `edge/egress.ts` valida o host contra allowlist derivada de
-   config. `api.typesafe.ai` precisa entrar por configuração, nunca hardcoded — é o desenho
-   deliberado da F4-03.
+2. **Egress fails closed.** `edge/egress.ts` validates host against allowlist derived from
+   config. `api.typesafe.ai` needs to be entered via configuration, never hardcoded — it's the design
+   deliberate of F4-03.
 
-3. **LGPD: é um operador novo, nos EUA, recebendo mensagem de cliente.** O `state` do Jev é
-   a conversa. Numa clínica, é dado de saúde. Isso entra no registro de operadores e na
-   política de privacidade (`app/legal/privacy/page.tsx`) **antes** de qualquer byte sair.
-   Não é detalhe de implementação; é pré-requisito de release.
-   *(Não medi a política de retenção/treino da TypeSafe — o `llms.txt` não a documenta.
-   Pergunta obrigatória ao fornecedor antes de qualquer piloto.)*
+3. **LGPD: is a new operator, in the USA, receiving customer messages.** The `state` of Jev is
+   the conversation. In a clinic, it is health information. This goes into the operator register and the
+   privacy policy (`app/legal/privacy/page.tsx`) **before** any bytes go out.
+   It's not implementation detail; It is a prerequisite for release.
+   *(I did not measure TypeSafe's retention/training policy — `llms.txt` does not document it.
+   Mandatory question to the supplier before any pilot.)*
 
-4. **É self-host com chave do cliente.** Cada instalação traria mais uma conta, mais uma
-   chave, mais um lugar para quebrar — e o `install.sh` já é a superfície de primeira
-   impressão do produto. A doutrina de packaging é clara: variável nova precisa de default
-   que não quebre `.env` antigo, e atualização não pede edição manual. **Portanto: opcional,
-   desligado por padrão, e com fallback para o caminho atual quando ausente ou fora do ar.**
+4. **It is self-host with customer key.** Each installation would bring one more account, one more
+   key, another place to break — and `install.sh` is already the first-class surface
+   product printing. The packaging doctrine is clear: new variable needs default
+   that doesn't break the old `.env`, and updates don't require manual editing. **Therefore: optional,
+   off by default, and fallback to the current path when missing or offline.**
 
-5. **Maturidade.** SDK com sete dias e versão 0.6.0, produto em v0.01, sem SLA público,
-   métricas auto-reportadas. Pôr isso num caminho síncrono de ingestão, que hoje não depende
-   de rede, é trocar um problema de precisão por um de disponibilidade.
+5. **Maturity.** SDK with seven days and version 0.6.0, product in v0.01, without public SLA,
+   self-reported metrics. Putting this into a synchronous ingestion path, which today does not depend
+   network, is to exchange a problem of precision for one of availability.
 
-6. **O adversário é o custo atual, não o custo de fronteira.** Os benchmarks do Jev comparam
-   com GPT-6 Astra e Fable 5.1. Nós já usamos `claude-haiku-4` nos classificadores
-   (`edge/llm/pricing.ts`: US$ 1/Mtok entrada, US$ 5/Mtok saída). A vantagem real é ~24× na
-   entrada e a saída gratuita — enorme, mas um quarto do que o marketing anuncia para o
-   nosso caso concreto. Vale escrever o número certo na hora de justificar.
-
----
-
-## 6. Decisão
-
-**Adotar como provedor opcional de um seam novo de decisão, começando por dois pontos, e
-não tocar em nada que já esteja estável.** Não adotar como dependência do produto, não
-colocar no caminho de ingestão na primeira rodada, não prometer no changelog antes de medir.
-
-O raciocínio: a arquitetura de pontos e bindings que já existe transforma isso de "aposta em
-fornecedor novo" em "mais uma opção num painel que o operador já usa". Se o Jev não se
-sustentar, some do painel e nada mais muda — esse é o preço de saída, e ele é baixo o
-bastante para justificar entrar agora.
-
-O que **não** faria: substituir a detecção de opt-out por Jev. Essa regra é a que silencia
-uma pessoa para sempre, e o módulo é explícito sobre quem pode fazer isso
-(*"quem tem o poder de silenciar alguém para sempre é a pessoa"*). A forma certa lá é
-**cascata, nunca substituição**: a regex segue sendo a única que bloqueia; o Jev opina
-**apenas onde a regex disse não**, e sua opinião **só escala ao humano** — nunca bloqueia
-sozinho. Com isso o espanhol é coberto sem inverter a política.
+6. **The adversary is current cost, not frontier cost.** Jev benchmarks compare
+   with GPT-6 Astra and Fable 5.1. We already use `claude-haiku-4` in classifiers
+   (`edge/llm/pricing.ts`: US$ 1/Mtok in, US$ 5/Mtok out). The real advantage is ~24× in
+   free entry and exit — huge, but a quarter of what marketing advertises for the
+   our specific case. It is worth writing the correct number when justifying.
 
 ---
 
-## 7. Plano de implementação (3 ondas, cada uma entrega sozinha)
+## 6. Decision
 
-### Onda 1 — o seam e um ponto barato de provar
-- `lib/ai/decisao/` — cliente do `POST /v1/systemone` sobre `allowlistedFetch`, com as três
-  primitivas tipadas em TypeScript. Sem SDK do fornecedor na primeira onda: são três
-  primitivas e um POST; uma dependência de 7 dias no `package.json` do produto custa mais do
-  que economiza.
-- `runDecisionCall` espelhando `runModelCall`: binding por ponto, orçamento **antes** da
-  chamada, linha em `llm_calls` com `purpose` (o Jev devolve `usage.input_tokens`, então a
-  atribuição de custo continua funcionando), `agent_id` quando houver.
-- Provedor `typesafe` em `lib/ai/pontos/provedores.ts` — sem migration: os CHECKs de
-  `provider` caíram na 0127.
-- Primeiro ponto: **`sentiment_classify`**. É `score` puro, já descarta o texto do
-  raciocínio, roda fora do caminho crítico (worker paralelo) e falha em silêncio por
-  desenho. Se quebrar, ninguém do outro lado percebe.
-- **Medição obrigatória, lado a lado:** rodar Jev e haiku no mesmo corpus de mensagens reais
-  desta instalação, registrar concordância, latência p50/p95 e custo. Sem esse número, a
-  onda 2 não abre.
+**Adopt as an optional provider a new decision seam, starting with two points, and
+do not touch anything that is already stable.** Do not adopt the product as a dependency, do not
+put in the ingestion path in the first round, don't promise in the changelog before measuring.
 
-### Onda 2 — onde a calibração conserta um defeito
-- **`intent_router`** trocando a confiança auto-declarada pela calibrada. O `choice` do Jev
-  devolve a probabilidade de **cada** membro do router — dá para acionar o `fallbackAgentId`
-  por distância entre a primeira e a segunda opção, não por um número inventado.
-- **Conserto de `workers/ai-response-worker.ts:219`** — este vale independentemente do Jev,
-  e eu abriria como PR próprio: usar similaridade de RAG como confiança do bot é defeito com
-  ou sem fornecedor novo.
-- **`jailbreak_detect`** como `score` de 3 níveis, mantendo o caráter advisório.
+The reasoning: the architecture of points and bindings that already exists transforms this from a "bet on
+new supplier" into "another option on a panel that the operator already uses". If Jev is not
+sustain, disappears from the panel and nothing else changes — this is the exit price, and it is low
+enough to justify entering now.
 
-### Onda 3 — o que hoje não existe
-- **Cascata de opt-out multilíngue** na ingestão, nos termos da seção 6 (Jev só onde a regex
-  negou; só escala, nunca bloqueia). Fecha o PR #275 sem tabela de vocabulário por idioma.
-- **Pedido de humano** pela mesma cascata: regex segue disparando; o Jev pega o que ela não
-  previu e abre item na Central.
-- **Fila da Central por urgência** — um `score` por item, em lote.
+What it would **not** do: replace opt-out detection with Jev. This rule is what silences
+one person forever, and the module is explicit about who can do this
+(*"the person who has the power to silence someone forever is the person"*). The right way there is
+**cascade, never replacement**: the regex remains the only one that blocks; Jev gives his opinion
+**only where the regex said no**, and your opinion **only scales to human** — never blocks
+alone. This means that Spanish is covered without reversing the policy.
 
-### 7.1 O desenho do `runDecisionCall` (detalhado em 2026-09-20)
+---
 
-Escrito contra as assinaturas reais do seam, para virar código sem redesenho. Nada aqui foi
-implementado ainda.
+## 7. Implementation plan (3 waves, each delivered alone)
 
-**As três primitivas, em TypeScript.** O contrato do fornecedor é pequeno o bastante para não
-precisar do SDK dele na primeira onda (`@typesafe-ai/sdk` tem sete dias e o produto é
+### Wave 1 — the seam is a cheap spot to try
+- `lib/ai/decisao/` — client of `POST /v1/systemone` about `allowlistedFetch`, with the three
+primitives typed in TypeScript. No vendor SDK in the first wave: there are three
+primitives and a POST; a 7-day dependency on the product's `package.json` costs more than
+which saves.
+- `runDecisionCall` mirroring `runModelCall`: binding per point, budget **before**
+call, line at `llm_calls` with `purpose` (the Jev returns `usage.input_tokens`, so the
+cost assignment continues to work), `agent_id` when applicable.
+- Provider `typesafe` on `lib/ai/pontos/provedores.ts` — without migration: the CHECKs of
+`provider` fell at 0127.
+- First point: **`sentiment_classify`**. It's pure `score`, it already discards the text of the
+reasoning, runs off the critical path (parallel worker) and fails silently for
+design. If it breaks, no one on the other side notices.
+- **Mandatory side-by-side measurement:** run Jev and haiku on the same corpus of real messages
+of this installation, record agreement, p50/p95 latency and cost. Without this number, the
+wave 2 does not open.
+
+### Wave 2 — where calibration fixes a defect
+- **`intent_router`** exchanging self-declared confidence for calibrated confidence. The `choice` of the Jev
+returns the probability of **each** member of the router — you can trigger `fallbackAgentId`
+by distance between the first and second option, not by an invented number.
+- **Repair for `workers/ai-response-worker.ts:219`** — this is valid regardless of Jev,
+and I would open it as my own PR: using RAG similarity as bot trust is a defect with
+or without a new supplier.
+- **`jailbreak_detect`** as `score` of 3 levels, maintaining the advisory character.
+
+### Wave 3 — what doesn’t exist today
+- **Multilingual opt-out cascade** on ingestion as per section 6 (Jev only where the regex
+denied; only climbs, never blocks). Closes PR #275 without vocabulary table by language.
+- **Human request** via the same cascade: regex continues firing; Jev takes what she doesn't
+predicted and opens item in Central.
+- **Central queue for urgency** — one `score` per item, in batch.
+
+### 7.1 The design of `runDecisionCall` (detailed on 2026-09-20)
+
+Written against the actual seam signatures, to become code without redesign. Nothing here was
+implemented yet.
+
+**The three primitives, at TypeScript.** The supplier contract is small enough that it cannot
+needing his SDK in the first wave (`@typesafe-ai/sdk` is seven days old and the product is
 self-host):
 
 ```ts
@@ -329,7 +329,7 @@ type Resposta =
   | { tipo: "score";  score: number;   probabilidades: Record<string, number>; confianca: number };
 ```
 
-**A assinatura espelha o seam existente**, porque tudo em volta é o que se quer reusar:
+**The signature mirrors the existing seam**, because everything around it is what you want to reuse:
 
 ```ts
 runDecisionCall(db, cfg, {
@@ -340,61 +340,61 @@ runDecisionCall(db, cfg, {
 }): Promise<Record<string, Resposta>>
 ```
 
-**O que ele reaproveita, sem reescrever:**
+**What he reuses, without rewriting:**
 
-| Peça | Como entra |
+| Ask | How to get in |
 |---|---|
-| escolha de provedor por ponto | `decidirParaOSeam` — o binding já tem `provider`, `credential_id` e `base_url` |
-| orçamento da org | mesma checagem **antes** de sair byte; `LlmBudgetExceededError` continua terminal |
-| egress | `allowlistedFetch` com o endpoint vindo do binding, **nunca** hardcoded (F4-03) |
-| telemetria | `llm_calls` sem coluna nova: `provider='typesafe'`, `model='jev-latest'`, `input_tokens` do `usage`, `output_tokens=0`, `latency_ms`, `origem_da_escolha`, e `status`/`error_code` no caminho de erro |
-| preço | uma linha em `pricing.ts` (`jev` → input 0,042 USD/Mtok, output 0) — o match já é por prefixo |
+| choice of provider per point | `decidirParaOSeam` — the binding already has `provider`, `credential_id` and `base_url` |
+| org budget | same check **before** leaving byte; `LlmBudgetExceededError` continues terminal |
+| egress | `allowlistedFetch` with the endpoint coming from the binding, **never** hardcoded (F4-03) |
+| telemetry | `llm_calls` no new column: `provider='typesafe'`, `model='jev-latest'`, `input_tokens` of `usage`, `output_tokens=0`, `latency_ms`, `origem_da_escolha`, and `status`/`error_code` in error path |
+| price | a line in `pricing.ts` (`jev` → input 0.042 USD/Mtok, output 0) — the match is already by prefix |
 
-**O fallback é o contrato, não um detalhe.** Toda chamada nasce com o caminho atual do lado:
-credencial ausente, 401, 422, 429, 529 e timeout **todos** caem nele, e o turno segue como
-hoje. Isso vira teste antes do código — quatro casos, um por classe de falha, mais o de
-provedor não configurado. Um piloto que derruba o atendimento quando o fornecedor cai não é
-piloto.
+**The fallback is the contract, not a detail.** Every call is born with the current path on the side:
+missing credential, 401, 422, 429, 529 and timeout **all** fall into it, and the turn proceeds as
+today. This becomes test before code — four cases, one per failure class, plus the
+provider not configured. A pilot who drops service when the supplier goes down is not
+pilot.
 
-**Onde o `422` é diferente dos outros.** Os demais são indisponibilidade; o 422 é **contrato
-errado nosso** (pergunta malformada). Ele não deve ser silenciado junto com os outros: cai no
-fallback igual, mas com `error_code` próprio e alerta — senão um `criteria` quebrado por uma
-edição vira degradação permanente e silenciosa.
+**Where `422` is different from the others.** The others are unavailability; the 422 is **contract
+Our mistake** (malformed question). He must not be silenced along with the others: he falls into the
+fallback the same, but with its own `error_code` and alert — otherwise a `criteria` broken by a
+editing becomes permanent and silent degradation.
 
-**A divergência é o laço de retorno** (invariante 7 da doutrina de sistema vivo): quando Jev e
-caminho atual discordam, a divergência vira candidato ao golden set — mesmo padrão que
-`stage-classifier.ts` já usa para divergência classificador × modelo. Sem isso o piloto não
-produz o dado que decide se ele continua.
+**Divergence is the feedback loop** (invariant 7 of the living system doctrine): when Jev and
+current path disagree, the divergence becomes a candidate for the golden set — the same pattern as
+`stage-classifier.ts` already uses classifier × model divergence. Without this the pilot will not
+produces the data that decides whether it continues.
 
-### Cercas que entram junto (senão isto vira ilha)
-- Ponto novo no `registro.ts` **no mesmo commit** da chamada — é o que
-  `tests/unit/pontos-de-ia-completude.test.ts` cobra nos dois sentidos.
-- Fallback provado por teste: provedor ausente, 429, 529 e timeout **todos** caem no caminho
-  atual. Um piloto que derruba o atendimento quando o fornecedor cai não é piloto, é
-  incidente.
-- `.env.example` + `lib/env.ts` para a chave, opcional por default.
-- Laço de retorno (invariante 7 da doutrina de sistema vivo): divergência Jev × caminho atual
-  vira candidato ao golden set, como `stage-classifier.ts` já faz com a divergência
-  classificador × modelo.
-- Fragmento em `.changes/` declarando `capacidade_nova`.
-
----
-
-## 8. Resumo em uma frase
-
-O Jev não é um modelo mais barato para as decisões que já tomamos — **é o que torna viáveis
-as decisões que hoje entregamos a expressões regulares porque LLM não cabia ali**, e é a
-única peça no mercado que entrega a probabilidade calibrada que três gates deste produto
-fingem ter.
+### Fences that come together (otherwise this becomes an island)
+- New point in `registro.ts` **in the same commit** as the call — that's what
+  `tests/unit/pontos-de-ia-completude.test.ts` charges both ways.
+- Fallback proven by test: missing provider, 429, 529 and timeout **all** fall by the wayside
+  current. A pilot who drops service when the supplier goes down is not a pilot, he is
+  incident.
+- `.env.example` + `lib/env.ts` for the key, optional by default.
+- Loopback (living system doctrine invariant 7): divergence Jev × current path
+  becomes a candidate for the golden set, as `stage-classifier.ts` already does with divergence
+  classifier × model.
+- Fragment in `.changes/` declaring `capacidade_nova`.
 
 ---
 
-## Fontes externas
+## 8. Summary in one sentence
 
-- [Documentação do Jev — API](https://docs.typesafe.ai/api.md) · [índice](https://docs.typesafe.ai/llms.txt) · [SDK JS](https://docs.typesafe.ai/sdk/javascript)
+Jev is not a cheaper model for the decisions we already make — **it's what makes them viable
+the decisions that today we hand over to regular expressions because LLM didn't fit there**, and it's the
+only piece on the market that delivers the calibrated probability that three gates of this product
+pretend to have.
+
+---
+
+## External sources
+
+- [Jev Documentation — API](https://docs.typesafe.ai/api.md) · [index](https://docs.typesafe.ai/llms.txt) · [SDK JS](https://docs.typesafe.ai/sdk/javascript)
 - [TypeSafe AI](https://typesafe.ai/)
-- [Análise "O Que É o Jev? O Modelo System One da TypeSafe AI" (Eigent)](https://www.eigent.ai/pt/blog/typesafe-ai-jev-system-one-models)
+- [Analysis "What Is Jev? The System One Model of TypeSafe AI" (Eigent)](https://www.eigent.ai/pt/blog/typesafe-ai-jev-system-one-models)
 - [MarkTechPost — TypeSafe AI Releases Jev](https://www.marktechpost.com/2026/09/19/typesafe-ai-releases-jev/)
-- [Olhar Digital — cobertura em pt-BR](https://olhardigital.com.br/2026/09/17/inteligencia-artificial/conheca-o-jev-nova-ia-do-cocriador-do-chatgpt-que-nao-conversa-e-foi-criada-para-tomar-decisoes-dentro-de-softwares/)
+- [Olhar Digital — coverage in pt-BR](https://olhardigital.com.br/2026/09/17/inteligencia-artificial/conheca-o-jev-nova-ia-do-cocriador-do-chatgpt-que-nao-conversa-e-foi-criada-para-tomar-decisoes-dentro-de-softwares/)
 - [heise online — AI model "Jev" to make machines decide faster](https://www.heise.de/en/news/AI-model-Jev-to-make-machines-decide-faster-11457071.html)
-- Vídeo de referência: <https://www.youtube.com/watch?v=QWap6zTgIH8> (benchmark independente do autor, com repositório aberto; conclusão dele: Jev como camada de decisão de *tool calling* reduziu tokens e custo em **todos** os modelos testados, mas introduziu perda de assertividade na escolha de ferramenta quando o contexto passado era pobre)
+- Reference video: <https://www.youtube.com/watch?v=QWap6zTgIH8> (benchmark independent of the author, with open repository; his conclusion: Jev as a *tool calling* decision layer reduced tokens and cost in **all** tested models, but introduced loss of assertiveness in tool choice when the past context was poor)

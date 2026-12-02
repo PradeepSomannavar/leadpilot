@@ -20,22 +20,14 @@ export function ReplyReviewPanel({
   const t = useT(),
     qc = useQueryClient(),
     key = chaveDosRascunhos(conversationId);
-  // A MESMA consulta que o `Composer` usa para decidir se este bloco existe
-  // (issue #3027): uma chave, um cache, dois leitores.
   const { sugestao: draft } = useRascunhoAssistido(conversationId);
   const [edits, setEdits] = useState<Record<string, string>>({}),
     [feedback, setFeedback] = useState(""),
     [busy, setBusy] = useState(false),
-    // Só o ERRO mora aqui: a confirmação virou toast (ver `decide`), porque o
-    // bloco inteiro sai da tela quando a sugestão é decidida.
     [notice, setNotice] = useState<{ draftId: string; message: string } | null>(null);
   const body = draft ? (edits[draft.id] ?? draft.edited_body ?? draft.original_body ?? "") : "";
-  // A causa do veto, em linguagem de quem opera (issue #2975): sem código
-  // conhecido, a frase genérica de sempre continua sendo a verdade.
-  const motivo = draft ? motivoDoVeto(draft.error_code) : null;
-  // Pendente COM texto e COM código de veto de envio (doc de decisão 234): a
-  // prévia barrou uma versão anterior e a sugestão oferecida veio depois.
-  const barrada = draft?.status === "pending" && draft.original_body?.trim() ? motivo : null;
+  const reason = draft ? motivoDoVeto(draft.error_code) : null;
+  const blocked = draft?.status === "pending" && draft.original_body?.trim() ? reason : null;
   async function generate() {
     setNotice(null);
     setBusy(true);
@@ -59,7 +51,6 @@ export function ReplyReviewPanel({
         body,
         feedback,
       });
-      // A CONFIRMAÇÃO VAI PARA O TOAST (issue #3027).
       toast.success(
         action === "approve"
           ? t("Reply approved. Track the send here.")
@@ -115,11 +106,11 @@ export function ReplyReviewPanel({
               "Approving only sends this text. It doesn't change data, the calendar, or the agent's autonomy.",
             )}
           </p>
-          {barrada?.causa && (
+          {blocked?.causa && (
             <p className="text-xs text-muted-foreground">
               {t("An earlier version of this suggestion was blocked: {causa}. Check it before sending.").replace(
                 "{causa}",
-                t(barrada.causa),
+                t(blocked.causa),
               )}
             </p>
           )}
@@ -175,22 +166,13 @@ export function ReplyReviewPanel({
           )}
           {draft.status === "failed" && (
             <p className="text-xs">
-              {motivo
-                ? t(motivo.texto)
+              {reason
+                ? t(reason.texto)
                 : t("Check the agent's settings and try generating again.")}
             </p>
           )}
         </>
       )}
-      {/*
-        O aviso de ERRO continua inline, amarrado ao rascunho que ele explica:
-        "sua edição foi preservada" só faz sentido ao lado do texto preservado —
-        como toast, ele chegaria depois, sem o bloco à vista para conferir.
-
-        A confirmação de sucesso NÃO passa por aqui: ela é toast (ver `decide`),
-        porque quando a sugestão sai da tela (enviada ou descartada) este bloco
-        sai junto, e o aviso inline sairia com ele.
-      */}
       {draft && notice && notice.draftId === draft.id && (
         <p role="status" className="text-xs">
           {notice.message}

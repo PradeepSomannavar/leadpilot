@@ -24,13 +24,13 @@ import {
 } from "./aviso-de-escalacao";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
 const ids = {
   tenantId: ORG,
   leadId: "33333333-3333-4333-8333-333333333333",
   conversationId: "44444444-4444-4444-8844-444444444444",
-  channelSessionId: CANAL,
+  channelSessionId: CHANNEL,
   jobId: "job",
 };
 
@@ -47,11 +47,11 @@ function opts(extra: Partial<AvisoDeEscalacaoOpts> = {}): AvisoDeEscalacaoOpts {
   };
 }
 
-/** O único argumento `runBeforeSend` recebeu desde o início do teste. */
-function ultimoEnvio(): Record<string, unknown> {
-  const chamadas = runBeforeSend.mock.calls;
-  expect(chamadas.length).toBeGreaterThan(0);
-  return chamadas[chamadas.length - 1]![0] as Record<string, unknown>;
+
+function lastSend(): Record<string, unknown> {
+  const callsLocal = runBeforeSend.mock.calls;
+  expect(callsLocal.length).toBeGreaterThan(0);
+  return callsLocal[callsLocal.length - 1]![0] as Record<string, unknown>;
 }
 
 beforeEach(() => {
@@ -61,54 +61,54 @@ beforeEach(() => {
   );
 });
 
-describe("aviso de escalação: qual janela a cadeia avalia", () => {
-  it("sem origem declarada, sai como RESPOSTA — o default de #1984 não muda", async () => {
+describe("escalation notice: which window the chain evaluates", () => {
+  it("no declared origin sends as a REPLY; the #1984 default is unchanged", async () => {
     await avisarLeadDaEscalacao(pool, ids, opts());
     expect(runBeforeSend).toHaveBeenCalledTimes(1);
-    expect(ultimoEnvio().resposta).toBe(true);
+    expect(lastSend().resposta).toBe(true);
   });
 
-  it("origem `resposta` explícita → `resposta: true` (janela `resposta_*`)", async () => {
+  it("explicit `resposta` origin → `resposta: true` (`resposta_*` window)", async () => {
     await avisarLeadDaEscalacao(pool, ids, opts({ origem: "resposta" }));
-    expect(ultimoEnvio().resposta).toBe(true);
+    expect(lastSend().resposta).toBe(true);
   });
 
-  it("origem `disparo` (escalação dentro de um follow-up) → `resposta: FALSE`", async () => {
-    // É o caso do #2112: dentro de um follow-up ninguém escreveu nada agora,
-    // então o aviso NÃO pode ser julgado pela janela de resposta.
+  it("`disparo` origin (escalation in a follow-up) → `resposta: FALSE`", async () => {
+
+
     await avisarLeadDaEscalacao(pool, ids, opts({ origem: "disparo" }));
     expect(runBeforeSend).toHaveBeenCalledTimes(1);
-    expect(ultimoEnvio().resposta).toBe(false);
+    expect(lastSend().resposta).toBe(false);
   });
 
-  it("o disparo segue passando o resto do contrato — só a janela muda", async () => {
+  it("the trigger still passes the remaining contract; only the window changes", async () => {
     await avisarLeadDaEscalacao(pool, ids, opts({ origem: "disparo" }));
-    const args = ultimoEnvio();
+    const args = lastSend();
     expect(args.resposta).toBe(false);
-    // Mesmas proteções do caminho de resposta: o aviso é a ÚNICA mensagem que
-    // desarma o gate de spinning, e o corpo continua saindo pela cadeia.
+
+
     expect(args.enforceSpinning).toBe(false);
     expect(typeof args.body).toBe("string");
-    expect(args.channelSessionId).toBe(CANAL);
+    expect(args.channelSessionId).toBe(CHANNEL);
   });
 
-  it("`avisarLeadLendoOContato` (orçamento, caminho sem turno na mão) repassa a origem", async () => {
+  it("`avisarLeadLendoOContato` (budget, path without a turn) forwards the origin", async () => {
     await avisarLeadLendoOContato(pool, ids, opts({ origem: "disparo" }));
-    expect(ultimoEnvio().resposta).toBe(false);
+    expect(lastSend().resposta).toBe(false);
 
     await avisarLeadLendoOContato(pool, ids, opts());
-    expect(ultimoEnvio().resposta).toBe(true);
+    expect(lastSend().resposta).toBe(true);
   });
 
-  it("veto da cadeia vira desfecho de não-avisado — e a origem do disparo é a que chegou lá", async () => {
+  it("a chain veto yields a not-notified outcome and retains the trigger origin", async () => {
     runBeforeSend.mockResolvedValueOnce({
       status: "vetoed",
       code: "messaging_window_closed",
       trace: [],
     } as never);
-    const desfecho = await avisarLeadDaEscalacao(pool, ids, opts({ origem: "disparo" }));
-    expect(ultimoEnvio().resposta).toBe(false);
-    expect(desfecho).toEqual({
+    const outcomeLocal = await avisarLeadDaEscalacao(pool, ids, opts({ origem: "disparo" }));
+    expect(lastSend().resposta).toBe(false);
+    expect(outcomeLocal).toEqual({
       avisado: false,
       porque: "messaging_window_closed",
       motivoCodigo: "fora_da_janela",

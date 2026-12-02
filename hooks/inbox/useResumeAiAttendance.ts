@@ -8,7 +8,6 @@ interface ResumeArgs {
   conversation_id: string;
 }
 
-/** O que a pessoa fez, devolvido junto com o controle — nunca só o controle. */
 export interface ContinuidadeDaRetomada {
   houve_atendimento_humano: boolean;
   resumo: string;
@@ -20,7 +19,6 @@ interface ResumeResponse {
   data: { reactivated: boolean; continuidade: ContinuidadeDaRetomada };
 }
 
-/** Devolve a conversa ao atendimento automático. */
 export function useResumeAiAttendance() {
   const qc = useQueryClient();
 
@@ -34,8 +32,6 @@ export function useResumeAiAttendance() {
     onSuccess: (_data, args) => {
       qc.invalidateQueries({ queryKey: ["conversations"] });
       qc.invalidateQueries({ queryKey: ["conversation", args.conversation_id] });
-      // Irmão do par: `usePauseAiAttendance` já invalidava a contagem, e devolver
-      // a conversa ao automático muda o mesmo número — só que para o outro lado. …
       qc.invalidateQueries({ queryKey: ["conversation-counts"] });
     },
   });

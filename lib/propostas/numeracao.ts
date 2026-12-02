@@ -2,27 +2,24 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { anoNoFuso, fusoDaOrganizacao } from "./data-no-fuso";
 
-/**
- * Aloca numero/ano chamando o contador atômico (`fn_proposta_aloca_numero`,
- * D9, migration 0401):
- */
+
 export async function alocarNumero(
   admin: SupabaseClient,
   input: { orgId: string; propostaId: string; agora?: Date },
 ): Promise<{ numero: number; ano: number }> {
-  const agora = input.agora ?? new Date();
-  const fuso = await fusoDaOrganizacao(admin, input.orgId);
-  const ano = anoNoFuso(agora, fuso);
+  const now = input.agora ?? new Date();
+  const timezone = await fusoDaOrganizacao(admin, input.orgId);
+  const year = anoNoFuso(now, timezone);
 
-  const { data: numero, error: numeroErr } = await admin.rpc("fn_proposta_aloca_numero", {
+  const { data: number, error: numberErr } = await admin.rpc("fn_proposta_aloca_numero", {
     p_org: input.orgId,
-    p_ano: ano,
+    p_ano: year,
   });
-  if (numeroErr) throw numeroErr;
+  if (numberErr) throw numberErr;
 
   const { data, error } = await admin
     .from("crm_proposals")
-    .update({ numero, ano })
+    .update({ numero: number, ano: year })
     .eq("id", input.propostaId)
     .eq("organization_id", input.orgId)
     .is("numero", null)

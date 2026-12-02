@@ -9,7 +9,7 @@ import type { ApiDeConversaoGoogle } from "../types";
 
 export const VALIDADE_DO_ESTADO_MS = 10 * 60 * 1000;
 
-const TAMANHO_MINIMO_DO_SEGREDO = 16;
+const MINIMUM_SECRET_LENGTH = 16;
 
 export interface EstadoDaConexaoDeAds {
   api: ApiDeConversaoGoogle;
@@ -17,17 +17,17 @@ export interface EstadoDaConexaoDeAds {
   userId: string;
   nonce: string;
   expiraEmMs: number;
-  /** Sessão de quem iniciou: a régua de suporte do callback confere por ela. */
+
   authSessionId?: string;
 }
 
-function assinar(carga: string, segredo: string): Buffer {
-  return createHmac("sha256", segredo).update(carga, "utf8").digest();
+function sign(payload: string, secret: string): Buffer {
+  return createHmac("sha256", secret).update(payload, "utf8").digest();
 }
 
-function conferirSegredo(segredo: string): string {
-  const s = segredo?.trim() ?? "";
-  if (s.length < TAMANHO_MINIMO_DO_SEGREDO) {
+function checkSecret(secret: string): string {
+  const s = secret?.trim() ?? "";
+  if (s.length < MINIMUM_SECRET_LENGTH) {
     throw new Error(
       "INTERNAL_SECRET missing or too short: without it the return from Google can't be verified",
     );
@@ -36,12 +36,12 @@ function conferirSegredo(segredo: string): string {
 }
 
 export function emitirEstado(
-  dados: { organizationId: string; userId: string; api?: ApiDeConversaoGoogle; authSessionId?: string },
-  opcoes: { segredo: string; agora: Date; nonce?: string; validadeMs?: number },
+  data: { organizationId: string; userId: string; api?: ApiDeConversaoGoogle; authSessionId?: string },
+  options: { segredo: string; agora: Date; nonce?: string; validadeMs?: number },
 ): string {
-  const segredo = conferirSegredo(opcoes.segredo);
-  const organizationId = dados.organizationId?.trim() ?? "";
-  const userId = dados.userId?.trim() ?? "";
+  const secret = checkSecret(options.segredo);
+  const organizationId = data.organizationId?.trim() ?? "";
+  const userId = data.userId?.trim() ?? "";
   if (!organizationId || !userId) {
     throw new Error("state precisa de organizationId e userId");
   }
@@ -51,49 +51,46 @@ export function emitirEstado(
     );
   }
 
-  const nonce = opcoes.nonce?.trim() || randomBytes(16).toString("hex");
-  const expira = opcoes.agora.getTime() + (opcoes.validadeMs ?? VALIDADE_DO_ESTADO_MS);
-  const sessao = dados.authSessionId ? `.${dados.authSessionId}` : "";
-  const carga = `${organizationId}.${userId}.${nonce}.${expira}.${dados.api ?? "google_ads"}${sessao}`;
-  const assinatura = assinar(carga, segredo).toString("hex");
-  return `${Buffer.from(carga, "utf8").toString("base64url")}.${assinatura}`;
+  const nonce = options.nonce?.trim() || randomBytes(16).toString("hex");
+  const expires = options.agora.getTime() + (options.validadeMs ?? VALIDADE_DO_ESTADO_MS);
+  const session = data.authSessionId ? `.${data.authSessionId}` : "";
+  const payload = `${organizationId}.${userId}.${nonce}.${expires}.${data.api ?? "google_ads"}${session}`;
+  const signature = sign(payload, secret).toString("hex");
+  return `${Buffer.from(payload, "utf8").toString("base64url")}.${signature}`;
 }
 
-/**
- * Devolve o conteúdo do `state` quando ele é nosso e ainda vale; `null` em
- * qualquer outro caso — mesma disciplina do irmão:
- */
+
 export function verificarEstado(
   token: string | null | undefined,
-  opcoes: { segredo: string; agora: Date },
+  options: { segredo: string; agora: Date },
 ): EstadoDaConexaoDeAds | null {
   if (!token) return null;
-  const segredo = conferirSegredo(opcoes.segredo);
+  const secret = checkSecret(options.segredo);
 
-  const partes = token.split(".");
-  if (partes.length !== 2) return null;
-  const [cargaCodificada, assinaturaHex] = partes;
-  if (!cargaCodificada || !assinaturaHex) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [encodedPayload, signatureHex] = parts;
+  if (!encodedPayload || !signatureHex) return null;
 
-  let carga: string;
+  let payload: string;
   try {
-    carga = Buffer.from(cargaCodificada, "base64url").toString("utf8");
+    payload = Buffer.from(encodedPayload, "base64url").toString("utf8");
   } catch {
     return null;
   }
 
-  const esperada = assinar(carga, segredo);
-  const recebida = Buffer.from(assinaturaHex, "hex");
-  if (recebida.length !== esperada.length) return null;
-  if (!timingSafeEqual(recebida, esperada)) return null;
+  const expected = sign(payload, secret);
+  const received = Buffer.from(signatureHex, "hex");
+  if (received.length !== expected.length) return null;
+  if (!timingSafeEqual(received, expected)) return null;
 
-  const campos = carga.split(".");
-  if (campos.length < 4 || campos.length > 6) return null;
-  const [organizationId, userId, nonce, expiraTexto, api = "google_ads", authSessionId] = campos;
+  const fields = payload.split(".");
+  if (fields.length < 4 || fields.length > 6) return null;
+  const [organizationId, userId, nonce, expiresText, api = "google_ads", authSessionId] = fields;
   if (api !== "google_ads" && api !== "data_manager") return null;
-  const expiraEmMs = Number(expiraTexto);
-  if (!organizationId || !userId || !nonce || !Number.isFinite(expiraEmMs)) return null;
-  if (opcoes.agora.getTime() > expiraEmMs) return null;
+  const expiresAtMs = Number(expiresText);
+  if (!organizationId || !userId || !nonce || !Number.isFinite(expiresAtMs)) return null;
+  if (options.agora.getTime() > expiresAtMs) return null;
 
-  return { organizationId, userId, nonce, expiraEmMs, api, ...(authSessionId ? { authSessionId } : {}) };
+  return { organizationId, userId, nonce, expiraEmMs: expiresAtMs, api, ...(authSessionId ? { authSessionId } : {}) };
 }

@@ -5,7 +5,7 @@ import { logger } from "@/lib/logger";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import type { CredencialDeLeitura, PlataformaDeAnuncio } from "./types";
 
-/** Três ausências, três significados, e nenhum deles é "não configurado". */
+
 export type MotivoSemLeitura = "sem_conexao" | "cifra_indisponivel";
 
 export type LeituraDeCredencialDeLeitura =
@@ -15,41 +15,41 @@ export type LeituraDeCredencialDeLeitura =
 export async function lerCredencialDeLeitura(
   admin: SupabaseClient,
   organizationId: string,
-  plataforma: PlataformaDeAnuncio,
+  platform: PlataformaDeAnuncio,
 ): Promise<LeituraDeCredencialDeLeitura> {
   const { data, error } = await admin
     .from("ad_insights_connections")
     .select("access_token_encrypted, default_account_id")
     .eq("organization_id", organizationId)
-    .eq("platform", plataforma)
+    .eq("platform", platform)
     .maybeSingle();
 
-  // O erro NÃO é descartado — foi exatamente o descarte que a #236 mediu.
+
   if (error) {
     logger.error("[ads.credencial-de-leitura] leitura falhou", {
       organizationId,
-      plataforma,
+      plataforma: platform,
       error: error.message,
     });
     return { ok: false, motivo: "sem_conexao" };
   }
   if (!data) return { ok: false, motivo: "sem_conexao" };
 
-  const linha = data as {
+  const row = data as {
     access_token_encrypted: string | null;
     default_account_id: string | null;
   };
 
-  // A coluna é NOT NULL no schema, então isto não deveria acontecer.
-  if (!linha.access_token_encrypted) return { ok: false, motivo: "sem_conexao" };
 
-  const token = await decryptWebhookSecret(admin, linha.access_token_encrypted);
+  if (!row.access_token_encrypted) return { ok: false, motivo: "sem_conexao" };
+
+  const token = await decryptWebhookSecret(admin, row.access_token_encrypted);
   // Decifrar falha quando a GUC da chave mestra não está no ambiente.
   if (!token) return { ok: false, motivo: "cifra_indisponivel" };
 
   return {
     ok: true,
-    credencial: { accessToken: token, contaPadrao: linha.default_account_id },
+    credencial: { accessToken: token, contaPadrao: row.default_account_id },
   };
 }
 
@@ -57,24 +57,24 @@ export async function lerCredencialDeLeitura(
 export async function existeConexaoDeLeitura(
   admin: SupabaseClient,
   organizationId: string,
-  plataforma: PlataformaDeAnuncio,
+  platform: PlataformaDeAnuncio,
 ): Promise<{ conectada: boolean; contaPadrao: string | null }> {
   const { data, error } = await admin
     .from("ad_insights_connections")
     .select("default_account_id")
     .eq("organization_id", organizationId)
-    .eq("platform", plataforma)
+    .eq("platform", platform)
     .maybeSingle();
 
   if (error) {
     logger.error("[ads.credencial-de-leitura] checagem falhou", {
       organizationId,
-      plataforma,
+      plataforma: platform,
       error: error.message,
     });
     return { conectada: false, contaPadrao: null };
   }
 
-  const linha = data as { default_account_id: string | null } | null;
-  return { conectada: Boolean(linha), contaPadrao: linha?.default_account_id ?? null };
+  const row = data as { default_account_id: string | null } | null;
+  return { conectada: Boolean(row), contaPadrao: row?.default_account_id ?? null };
 }

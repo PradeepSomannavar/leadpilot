@@ -1,4 +1,3 @@
-/** Supabase client para Server Components, Route Handlers e Server Actions. */
 
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
@@ -7,12 +6,7 @@ import { env } from "@/lib/env";
 import { fetchDoServidor } from "@/lib/supabase/fetch-do-servidor";
 import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
 
-/**
- * Tudo o que vale para TODO cookie deste cliente, menos o `sameSite` — que é
- * justamente o que muda entre a sessão e o verificador de PKCE (ver …
- */
-function opcoesDeCookie(sameSite: "strict" | "lax") {
-  // D-01.01: cookie name canônico alinhado ao middleware.
+function optionsOfCookie(sameSite: "strict" | "lax") {
   return {
     name: "sb-deskcomm-auth",
     sameSite,
@@ -26,8 +20,6 @@ async function clienteDeServidor(sameSite: "strict" | "lax") {
   const cookieStore = await cookies();
 
   return createServerClient(
-    // #1082: a BASE fica na URL pública, porque é dela que o SDK monta os links
-    // que este cliente entrega a terceiros — `signInWithOAuth` → `data.url` …
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
@@ -52,7 +44,7 @@ async function clienteDeServidor(sameSite: "strict" | "lax") {
           }
         },
       },
-      cookieOptions: opcoesDeCookie(sameSite),
+      cookieOptions: optionsOfCookie(sameSite),
     },
   );
 }
@@ -61,10 +53,6 @@ export async function createClient() {
   return clienteDeServidor("strict");
 }
 
-/**
- * Cliente para INICIAR a entrada com Google (OAuth) — de propósito com
- * `sameSite: "lax"`, e só por causa do cookie do VERIFICADOR de PKCE.
- */
 export async function createClientDeEntradaComGoogle() {
   return clienteDeServidor("lax");
 }

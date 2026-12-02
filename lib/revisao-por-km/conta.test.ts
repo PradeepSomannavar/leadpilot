@@ -9,7 +9,7 @@ import {
   somarMeses,
 } from "@/lib/revisao-por-km/conta";
 
-const CAMPOS_DO_FUNIL = [
+const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
   { key: "km_atual", label: "Km atual", type: "number" },
   { key: "proxima_revisao", label: "Próxima revisão", type: "date" },
@@ -18,9 +18,9 @@ const CAMPOS_DO_FUNIL = [
   { key: "cor_do_veiculo", label: "Color", type: "text" },
 ] as const;
 
-function settingsCom(extra: Record<string, unknown> = {}): Record<string, unknown> {
+function settingsWith(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    fields: CAMPOS_DO_FUNIL,
+    fields: FIELDS_OF_PIPELINE,
     revisao_por_km: {
       campo_retirada: "data_retirada",
       campo_km: "km_atual",
@@ -36,69 +36,69 @@ function settingsCom(extra: Record<string, unknown> = {}): Record<string, unknow
 }
 
 function config(extra: Record<string, unknown> = {}) {
-  const leitura = configuracaoDeRevisaoPorKm(settingsCom(extra));
-  if (!leitura.ok) throw new Error(`configuração de teste inválida: ${leitura.motivo}`);
-  return leitura.config;
+  const read = configuracaoDeRevisaoPorKm(settingsWith(extra));
+  if (!read.ok) throw new Error(`configuração de teste inválida: ${read.motivo}`);
+  return read.config;
 }
 
-describe("configuração do funil (#4376)", () => {
-  it("funil sem a chave não é erro: a régua não foi pedida ali", () => {
-    expect(configuracaoDeRevisaoPorKm({ fields: CAMPOS_DO_FUNIL })).toEqual({
+describe("Pipeline configuration (#4376)", () => {
+  it("A pipeline without the key is not an error because the rules were not requested", () => {
+    expect(configuracaoDeRevisaoPorKm({ fields: FIELDS_OF_PIPELINE })).toEqual({
       ok: false,
       motivo: "ausente",
     });
   });
 
-  it("campo do CONTATO é recusado — a varredura do gatilho lê o card, não a ficha", () => {
-    const settings = settingsCom();
+  it("Rejects CONTACT fields because the trigger scans cards, not contact records", () => {
+    const settings = settingsWith();
     (settings.fields as unknown[]).push({
       key: "km_do_contato",
       label: "Km",
       type: "number",
       escopo: "contato",
     });
-    const lido = configuracaoDeRevisaoPorKm({ ...settings, revisao_por_km: { ...(settings.revisao_por_km as object), campo_km: "km_do_contato" } });
-    expect(lido).toEqual({ ok: false, motivo: "campo_do_contato", detalhe: "campo_km=km_do_contato" });
+    const readLocal = configuracaoDeRevisaoPorKm({ ...settings, revisao_por_km: { ...(settings.revisao_por_km as object), campo_km: "km_do_contato" } });
+    expect(readLocal).toEqual({ ok: false, motivo: "campo_do_contato", detalhe: "campo_km=km_do_contato" });
   });
 
-  it("campo de saída que não é DATA é recusado, nomeando o campo", () => {
-    const lido = configuracaoDeRevisaoPorKm(settingsCom({ campo_saida: "cor_do_veiculo" }));
-    expect(lido).toEqual({
+  it("Rejects non-DATE output fields and names the field", () => {
+    const readLocal2 = configuracaoDeRevisaoPorKm(settingsWith({ campo_saida: "cor_do_veiculo" }));
+    expect(readLocal2).toEqual({
       ok: false,
       motivo: "tipo_do_campo",
       detalhe: "campo_saida=cor_do_veiculo:text",
     });
   });
 
-  it("campo que o funil não tem é recusado (apontar para o nada não projeta)", () => {
-    const lido = configuracaoDeRevisaoPorKm(settingsCom({ campo_retirada: "data_de_entrega" }));
-    expect(lido).toEqual({
+  it("Rejects nonexistent pipeline fields instead of projecting nowhere", () => {
+    const readLocal3 = configuracaoDeRevisaoPorKm(settingsWith({ campo_retirada: "data_de_entrega" }));
+    expect(readLocal3).toEqual({
       ok: false,
       motivo: "campo_desconhecido_no_funil",
       detalhe: "campo_retirada=data_de_entrega",
     });
   });
 
-  it("intervalo zero, prazo zero e aviso negativo são recusados", () => {
-    expect(configuracaoDeRevisaoPorKm(settingsCom({ intervalo_km: 0 }))).toEqual({
+  it("Rejects zero interval, zero deadline and negative warning", () => {
+    expect(configuracaoDeRevisaoPorKm(settingsWith({ intervalo_km: 0 }))).toEqual({
       ok: false,
       motivo: "intervalo_invalido",
     });
-    expect(configuracaoDeRevisaoPorKm(settingsCom({ prazo_meses: 0 }))).toEqual({
+    expect(configuracaoDeRevisaoPorKm(settingsWith({ prazo_meses: 0 }))).toEqual({
       ok: false,
       motivo: "prazo_invalido",
     });
-    expect(configuracaoDeRevisaoPorKm(settingsCom({ dias_de_aviso: -1 }))).toEqual({
+    expect(configuracaoDeRevisaoPorKm(settingsWith({ dias_de_aviso: -1 }))).toEqual({
       ok: false,
       motivo: "aviso_invalido",
     });
   });
 
-  it("os dois campos da revisão anterior andam juntos", () => {
-    const lido = configuracaoDeRevisaoPorKm(
-      settingsCom({ campo_km_da_ultima_revisao: "km_da_ultima_revisao", campo_da_ultima_revisao: undefined }),
+  it("Previous-review fields must appear together", () => {
+    const readLocal4 = configuracaoDeRevisaoPorKm(
+      settingsWith({ campo_km_da_ultima_revisao: "km_da_ultima_revisao", campo_da_ultima_revisao: undefined }),
     );
-    expect(lido).toEqual({
+    expect(readLocal4).toEqual({
       ok: false,
       motivo: "campo_obrigatorio",
       detalhe: "campo_da_ultima_revisao",
@@ -106,20 +106,20 @@ describe("configuração do funil (#4376)", () => {
   });
 });
 
-describe("calendário puro", () => {
-  it("conta dias entre datas e anda em dias", () => {
+describe("Pure calendar calculations", () => {
+  it("Counts days between dates and advances in days", () => {
     expect(diasEntre("2026-01-01", "2026-04-01")).toBe(90);
     expect(somarDias("2026-01-01", 210)).toBe("2026-07-30");
     expect(diasEntre("2026-04-01", "2026-01-01")).toBe(-90);
   });
 
-  it("somar meses é aniversário, com o dia preso ao fim do mês", () => {
+  it("Month addition uses anniversaries clamped to month end", () => {
     expect(somarMeses("2026-01-15", 12)).toBe("2027-01-15");
     expect(somarMeses("2026-01-31", 1)).toBe("2026-02-28");
     expect(somarMeses("2024-02-29", 12)).toBe("2025-02-28");
   });
 
-  it("km aceita número e o texto do formulário, e recusa o que não é número", () => {
+  it("Mileage accepts numbers and form text but rejects nonnumbers", () => {
     expect(kmDoCampo(12000)).toBe(12000);
     expect(kmDoCampo("12000")).toBe(12000);
     expect(kmDoCampo("12.000")).toBe(12000);
@@ -130,17 +130,15 @@ describe("calendário puro", () => {
   });
 });
 
-type Caso = {
+type Case = {
   nome: string;
   campos: Record<string, unknown>;
   hoje: string;
   esperado: Record<string, unknown>;
 };
 
-const TABELA: Caso[] = [
+const TABLE: Case[] = [
   {
-    // 3.000 km em 90 dias = 33,3 km/dia; faltam 7.000 km para o marco de 10 mil
-    // = 210 dias → 2026-04-01 + 210 = 2026-10-28.
     nome: "3.000 km em 90 dias → 33,3 km/dia → marco de 10 mil em 210 dias",
     campos: { data_retirada: "2026-01-01", km_atual: "3000" },
     hoje: "2026-04-01",
@@ -157,8 +155,6 @@ const TABELA: Caso[] = [
     },
   },
   {
-    // Borda 2: 500 km em 151 dias = 3,3 km/dia — o marco de 10 mil levaria
-    // ~2.870 dias, então quem vence é o TETO de 12 meses (2027-01-01).
     nome: "BORDA 12 meses antes do km: quem roda pouco vence no aniversário da retirada",
     campos: { data_retirada: "2026-01-01", km_atual: 500 },
     hoje: "2026-06-01",
@@ -187,8 +183,6 @@ const TABELA: Caso[] = [
     },
   },
   {
-    // Borda 1: revisão feita com 10.500 km e leitura de 9.000 km depois disso é
-    // dedo no teclado. Não projeta, não regride e não inventa ritmo negativo.
     nome: "BORDA km menor que o anterior: não projeta, mantém a data e não cria ritmo negativo",
     campos: {
       data_retirada: "2026-01-01",
@@ -206,16 +200,12 @@ const TABELA: Caso[] = [
     },
   },
   {
-    // Borda 3: sem retirada (e sem revisão anterior) não há de onde contar. A
-    // resposta é explícita — o card não pode ficar vazio em silêncio.
     nome: "BORDA sem data de retirada: resposta explícita, nenhuma data inventada",
     campos: { km_atual: 8_000 },
     hoje: "2026-05-01",
     esperado: { status: "sem_data_de_retirada" },
   },
   {
-    // A revisão anterior é a base quando o funil a guarda: 2.500 km em 90 dias =
-    // 27,8 km/dia; faltam 7.500 km para o marco de 20 mil = 270 dias.
     nome: "com revisão anterior: o marco seguinte é o de 20 mil (2027-05-27)",
     campos: {
       data_retirada: "2026-01-01",
@@ -273,37 +263,37 @@ const TABELA: Caso[] = [
   },
 ];
 
-describe("a conta — tabela de casos (#4376)", () => {
-  for (const caso of TABELA) {
-    it(caso.nome, () => {
-      const resultado = projetarProximaRevisao({
+describe("Calculation — case table (#4376)", () => {
+  for (const caseLocal of TABLE) {
+    it(caseLocal.nome, () => {
+      const result = projetarProximaRevisao({
         config: config(),
-        campos: caso.campos,
-        hoje: caso.hoje,
+        campos: caseLocal.campos,
+        hoje: caseLocal.hoje,
       });
-      const esperado = caso.esperado;
-      expect(resultado.status).toBe(esperado.status);
-      for (const [chave, valor] of Object.entries(esperado)) {
-        expect({ [chave]: (resultado as Record<string, unknown>)[chave] }).toEqual({ [chave]: valor });
+      const expected = caseLocal.esperado;
+      expect(result.status).toBe(expected.status);
+      for (const [keyLocal, value] of Object.entries(expected)) {
+        expect({ [keyLocal]: (result as Record<string, unknown>)[keyLocal] }).toEqual({ [keyLocal]: value });
       }
     });
   }
 
-  it("o intervalo do funil manda no marco: 5.000 km projeta 15 mil, não 10 mil", () => {
-    const resultado = projetarProximaRevisao({
+  it("Pipeline interval governs milestones: 5,000 km projects 15 thousand, not 10 thousand", () => {
+    const resultLocal = projetarProximaRevisao({
       config: config({ intervalo_km: 5_000 }),
       campos: { data_retirada: "2026-01-01", km_atual: 12_000 },
       hoje: "2026-04-01",
     });
-    expect(resultado).toMatchObject({ status: "projetada", marco_km: 15_000 });
+    expect(resultLocal).toMatchObject({ status: "projetada", marco_km: 15_000 });
   });
 
-  it("o prazo do funil é lido da configuração: 6 meses vence antes do marco", () => {
-    const resultado = projetarProximaRevisao({
+  it("Configured pipeline deadline of 6 months can precede the mileage milestone", () => {
+    const resultLocal2 = projetarProximaRevisao({
       config: config({ prazo_meses: 6 }),
       campos: { data_retirada: "2026-01-01", km_atual: 1_000 },
       hoje: "2026-04-01",
     });
-    expect(resultado).toMatchObject({ status: "projetada", data: "2026-07-01", limitada_pelo_prazo: true });
+    expect(resultLocal2).toMatchObject({ status: "projetada", data: "2026-07-01", limitada_pelo_prazo: true });
   });
 });

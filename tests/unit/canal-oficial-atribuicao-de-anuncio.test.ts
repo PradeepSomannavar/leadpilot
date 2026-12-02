@@ -8,7 +8,7 @@ import {
   type MetaWebhookEnvelope,
 } from "@/lib/channels/meta/webhook";
 
-const REFERRAL_DE_ANUNCIO = {
+const REFERRAL_OF_AD = {
   source_url: "https://fb.me/anuncio123",
   source_id: "120210000000000",
   source_type: "ad",
@@ -17,7 +17,7 @@ const REFERRAL_DE_ANUNCIO = {
   ctwa_clid: "ARAkLkA8rmlFeiCktEJQ",
 };
 
-function envelope(mensagem: Record<string, unknown>): MetaWebhookEnvelope {
+function envelope(message: Record<string, unknown>): MetaWebhookEnvelope {
   return {
     object: "whatsapp_business_account",
     entry: [
@@ -37,7 +37,7 @@ function envelope(mensagem: Record<string, unknown>): MetaWebhookEnvelope {
                   timestamp: "1785342028",
                   type: "text",
                   text: { body: "Olá! Quero saber mais." },
-                  ...mensagem,
+                  ...message,
                 },
               ],
             },
@@ -51,19 +51,19 @@ function envelope(mensagem: Record<string, unknown>): MetaWebhookEnvelope {
 const inbound = (env: MetaWebhookEnvelope) =>
   parseMetaWebhook(env).filter((e): e is InboundMessageEvent => e.kind === "inbound_message");
 
-describe("parser do webhook oficial — o referral atravessa", () => {
-  it("mensagem de clique em anúncio carrega o referral cru", () => {
-    const [e] = inbound(envelope({ referral: REFERRAL_DE_ANUNCIO }));
-    expect(e!.referral).toEqual(REFERRAL_DE_ANUNCIO);
+describe("official webhook parser — referral goes through", () => {
+  it("ad click message carries the raw referral", () => {
+    const [e] = inbound(envelope({ referral: REFERRAL_OF_AD }));
+    expect(e!.referral).toEqual(REFERRAL_OF_AD);
   });
 
-  it("mensagem comum sai com referral nulo", () => {
+  it("common message leaves with null referral", () => {
     const [e] = inbound(envelope({}));
     expect(e!.referral).toBeNull();
   });
 });
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   ordem: [] as string[],
   rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
 }));
@@ -74,11 +74,11 @@ vi.mock("@/lib/channels/contato-por-telefone", () => ({
 
 vi.mock("@/lib/channels/pos-entrada", () => ({
   aplicarEfeitosPosEntrada: async () => {
-    estado.ordem.push("pos_entrada");
+    state.ordem.push("pos_entrada");
   },
 }));
 
-function adminFalso(): SupabaseClient {
+function adminFalse(): SupabaseClient {
   const from = (table: string) => {
     if (table === "channel_sessions") {
       const chain: Record<string, unknown> = {
@@ -102,8 +102,8 @@ function adminFalso(): SupabaseClient {
   };
 
   const rpc = async (name: string, args: Record<string, unknown>) => {
-    estado.rpcs.push({ name, args });
-    estado.ordem.push(name);
+    state.rpcs.push({ name, args });
+    state.ordem.push(name);
     if (name === "fn_upsert_wa_contact") return { data: "contact-1", error: null };
     if (name === "fn_upsert_wa_conversation") return { data: "conversation-1", error: null };
     return { data: null, error: null };
@@ -112,7 +112,7 @@ function adminFalso(): SupabaseClient {
   return { from, rpc } as unknown as SupabaseClient;
 }
 
-function evento(referral: unknown): InboundMessageEvent {
+function event(referral: unknown): InboundMessageEvent {
   return {
     kind: "inbound_message",
     wabaId: "waba-1",
@@ -128,16 +128,16 @@ function evento(referral: unknown): InboundMessageEvent {
   };
 }
 
-const estampas = () => estado.rpcs.filter((r) => r.name === "fn_estampar_atribuicao_de_anuncio");
+const estampas = () => state.rpcs.filter((r) => r.name === "fn_estampar_atribuicao_de_anuncio");
 
 beforeEach(() => {
-  estado.ordem = [];
-  estado.rpcs = [];
+  state.ordem = [];
+  state.rpcs = [];
 });
 
-describe("ingestão oficial — atribuição de anúncio no contato", () => {
-  it("clique em anúncio estampa o contato como meta_ads, com o clique", async () => {
-    const r = await ingestMetaInbound(adminFalso(), evento(REFERRAL_DE_ANUNCIO), {
+describe("official ingestion — in-contact ad attribution", () => {
+  it("click on ad prints the contact as meta_ads, with the click", async () => {
+    const r = await ingestMetaInbound(adminFalse(), event(REFERRAL_OF_AD), {
       organizationId: "org-1",
     });
 
@@ -149,8 +149,8 @@ describe("ingestão oficial — atribuição de anúncio no contato", () => {
       p_metadata: {
         ad_platform: "meta_ads",
         ad_source_id: "ARAkLkA8rmlFeiCktEJQ",
-        // O clique E o anúncio, do MESMO payload. Este referral traz os dois, e
-        // até agora o segundo morria no caminho.
+
+
         ad_id: "120210000000000",
         ad_title: "Agende sua consulta",
         ad_source_url: "https://fb.me/anuncio123",
@@ -158,25 +158,25 @@ describe("ingestão oficial — atribuição de anúncio no contato", () => {
     });
   });
 
-  it("a atribuição chega ao contato ANTES do lead nascer", async () => {
-    await ingestMetaInbound(adminFalso(), evento(REFERRAL_DE_ANUNCIO), {
+  it("the assignment reaches the contact BEFORE the lead is born", async () => {
+    await ingestMetaInbound(adminFalse(), event(REFERRAL_OF_AD), {
       organizationId: "org-1",
     });
 
-    const estampa = estado.ordem.indexOf("fn_estampar_atribuicao_de_anuncio");
-    expect(estampa).toBeGreaterThan(estado.ordem.indexOf("fn_upsert_wa_contact"));
-    expect(estampa).toBeLessThan(estado.ordem.indexOf("pos_entrada"));
+    const estampa = state.ordem.indexOf("fn_estampar_atribuicao_de_anuncio");
+    expect(estampa).toBeGreaterThan(state.ordem.indexOf("fn_upsert_wa_contact"));
+    expect(estampa).toBeLessThan(state.ordem.indexOf("pos_entrada"));
   });
 
-  it("mensagem sem referral não estampa nada", async () => {
-    await ingestMetaInbound(adminFalso(), evento(null), { organizationId: "org-1" });
+  it("message without referral prints nothing", async () => {
+    await ingestMetaInbound(adminFalse(), event(null), { organizationId: "org-1" });
     expect(estampas()).toHaveLength(0);
   });
 
-  it("post orgânico compartilhado não é anúncio", async () => {
+  it("shared organic post is not an ad", async () => {
     await ingestMetaInbound(
-      adminFalso(),
-      evento({ ...REFERRAL_DE_ANUNCIO, source_type: "post" }),
+      adminFalse(),
+      event({ ...REFERRAL_OF_AD, source_type: "post" }),
       { organizationId: "org-1" },
     );
     expect(estampas()).toHaveLength(0);

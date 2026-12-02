@@ -5,14 +5,11 @@ import { useT } from "@/hooks/i18n/useT";
 import { Funnel } from "@/lib/ui/icons";
 
 interface Props {
-  /** Os filtros auxiliares ligados, já em português — ex.: ["Não lidos", "Etiqueta"]. */
   filtros: string[];
-  /** Desliga os auxiliares. Ausente quem renderiza não oferece o botão. */
   onLimpar?: () => void;
 }
 
-/** O vazio que NÃO mente. */
-export function EmptyPorFiltro({ filtros, onLimpar }: Props) {
+export function EmptyPorFiltro({ filtros: filters, onLimpar: onClear }: Props) {
   const t = useT();
   return (
     <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
@@ -20,13 +17,13 @@ export function EmptyPorFiltro({ filtros, onLimpar }: Props) {
       <p className="text-sm font-medium text-text">
         {t("No conversations with these filters")}
       </p>
-      {filtros.length > 0 && (
+      {filters.length > 0 && (
         <p className="text-xs text-text-muted">
-          {t("Active:")} {filtros.map((f) => t(f)).join(" · ")}
+          {t("Active:")} {filters.map((f) => t(f)).join(" · ")}
         </p>
       )}
-      {onLimpar && (
-        <Button size="sm" variant="outline" onClick={onLimpar}>
+      {onClear && (
+        <Button size="sm" variant="outline" onClick={onClear}>
           {t("Clear filters")}
         </Button>
       )}

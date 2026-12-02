@@ -43,8 +43,8 @@ const ASSET_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf', 'm
 export const ALFABETO_DO_NOME_NO_STORAGE = /^[A-Za-z0-9_\-.,'!*&$@=;:+?()\s]+$/;
 
 /** Um segmento da chave só pode chegar ao Storage se couber no alfabeto de lá. */
-function segmentoCabeNoStorage(segmento: string): boolean {
-  return ALFABETO_DO_NOME_NO_STORAGE.test(segmento);
+function segmentFitsStorage(segment: string): boolean {
+  return ALFABETO_DO_NOME_NO_STORAGE.test(segment);
 }
 
 function fail(code: string, message: string): ParseSkillResult {
@@ -90,8 +90,8 @@ function parseFrontmatter(raw: string): {
   let name: string | undefined;
   let description: string | undefined;
   const matcher: Record<string, unknown> = {};
-  const chavesDeMatcherDesconhecidas: string[] = [];
-  let matcherEmLinha = false;
+  const unknownMatcherKeys: string[] = [];
+  let inlineMatcher = false;
 
   const parseInlineArray = (value: string): string[] => {
     const trimmed = value.trim();
@@ -101,10 +101,10 @@ function parseFrontmatter(raw: string): {
     return inner.split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, ''));
   };
 
-  /** `|`, `>`, `|-`… — escalar de bloco: o valor são as linhas indentadas abaixo. */
+
   const isBlockScalar = (value: string): boolean => /^[|>][+-]?$/.test(value.trim());
 
-  /** Junta as linhas indentadas de um escalar de bloco numa frase só. */
+
   const readBlockScalar = (start: number): { text: string; next: number } => {
     const parts: string[] = [];
     let j = start;
@@ -129,16 +129,16 @@ function parseFrontmatter(raw: string): {
     } else if (/^description:/.test(line)) {
       const value = line.slice(line.indexOf(':') + 1).trim();
       if (isBlockScalar(value)) {
-        const bloco = readBlockScalar(i + 1);
-        description = bloco.text;
-        i = bloco.next - 1;
+        const block = readBlockScalar(i + 1);
+        description = block.text;
+        i = block.next - 1;
       } else {
         description = value;
       }
     } else if (/^matcher:/.test(line)) {
-      const resto = line.slice(line.indexOf(':') + 1).trim();
-      if (resto !== '' && !resto.startsWith('#') && resto.replace(/\s/g, '') !== '{}') matcherEmLinha = true;
-      // varre as linhas indentadas abaixo de `matcher:`, pulando linha em branco
+      const rest = line.slice(line.indexOf(':') + 1).trim();
+      if (rest !== '' && !rest.startsWith('#') && rest.replace(/\s/g, '') !== '{}') inlineMatcher = true;
+
       let j = i + 1;
       while (j < lines.length) {
         const sub = lines[j] ?? '';
@@ -155,9 +155,9 @@ function parseFrontmatter(raw: string): {
         else if (p) matcher.probe_keywords = parseInlineArray(p[1] ?? '');
         else if (t) matcher.any_tags = parseInlineArray(t[1] ?? '');
         else {
-          const chave = /^([A-Za-z0-9_-]+):/.exec(subTrimmed);
-          if (chave?.[1] !== undefined && !chavesDeMatcherDesconhecidas.includes(chave[1])) {
-            chavesDeMatcherDesconhecidas.push(chave[1]);
+          const key = /^([A-Za-z0-9_-]+):/.exec(subTrimmed);
+          if (key?.[1] !== undefined && !unknownMatcherKeys.includes(key[1])) {
+            unknownMatcherKeys.push(key[1]);
           }
         }
         j += 1;
@@ -166,40 +166,32 @@ function parseFrontmatter(raw: string): {
     }
   }
 
-  return { name, description, matcher, chavesDeMatcherDesconhecidas, matcherEmLinha };
+  return { name, description, matcher, chavesDeMatcherDesconhecidas: unknownMatcherKeys, matcherEmLinha: inlineMatcher };
 }
 
-/**
- * Erro de ensino do matcher, com o CAMPO no nome (#4458). Antes a mensagem era uma só
- * ("precisa de any_keywords"), inclusive quando o problema era outro campo — quem
- * escrevia `any_tags: [""]` lia sobre any_keywords e não achava o defeito.
- */
-function mensagemDoMatcherInvalido(campo: string): string {
-  if (campo === 'any_keywords') {
+
+function invalidMatcherMessage(field: string): string {
+  if (field === 'any_keywords') {
     return 'The SKILL.md "matcher" has invalid "any_keywords" — use a list with at least 1 word (each one 1 to 120 characters). For a skill WITHOUT keyword activation, remove the matcher from the frontmatter.';
   }
-  if (campo === 'probe_keywords') {
+  if (field === 'probe_keywords') {
     return 'The SKILL.md "matcher" has invalid "probe_keywords" — use a list of non-empty words (up to 50).';
   }
-  if (campo === 'any_tags') {
+  if (field === 'any_tags') {
     return 'The SKILL.md "matcher" has invalid "any_tags" — use a list of non-empty tags (up to 20, each up to 40 characters).';
   }
   return 'The SKILL.md "matcher" is invalid — the fields are any_keywords, probe_keywords and any_tags, each as a list of non-empty texts.';
 }
 
-/**
- * Raiz do pacote: `''` para o zip que já traz o SKILL.md na raiz, ou o
- * diretório de topo que embrulha a skill (`humanizer-main/`). Devolve a lista
- * de candidatos quando há mais de um — ambiguidade não se adivinha.
- */
-function raizDoPacote(entryNames: string[]): { prefixo: string } | { candidatos: string[] } {
+
+function packageRoot(entryNames: string[]): { prefixo: string } | { candidatos: string[] } {
   if (entryNames.includes('SKILL.md')) return { prefixo: '' };
-  const candidatos = entryNames.flatMap((p) => {
+  const candidateItems = entryNames.flatMap((p) => {
     const m = /^([^/]+)\/SKILL\.md$/.exec(p);
     return m === null ? [] : [m[1] as string];
   });
-  if (candidatos.length === 1) return { prefixo: `${candidatos[0]}/` };
-  return { candidatos };
+  if (candidateItems.length === 1) return { prefixo: `${candidateItems[0]}/` };
+  return { candidatos: candidateItems };
 }
 
 export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
@@ -214,7 +206,7 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
   try {
     unzipped = unzipSync(zipBytes, {
       filter: (f) => {
-        if (oversize !== undefined) return false; // já recusado, não gasta CPU inflando o resto
+        if (oversize !== undefined) return false;
         if (f.originalSize > MAX_FILE_BYTES) {
           oversize = {
             code: 'skill_file_too_large',
@@ -236,8 +228,8 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
   } catch {
     return fail('skill_zip_invalid', 'Couldn\'t open the .zip file — check that the package isn\'t corrupted.');
   }
-  // O filtro acima descarta entradas silenciosamente — não podemos seguir como se o
-  // arquivo parcial resultante fosse o pacote completo.
+
+
   if (oversize !== undefined) return fail(oversize.code, oversize.message);
 
   const entryNames = Object.keys(unzipped).filter((p) => !p.endsWith('/'));
@@ -250,11 +242,11 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
     if (!isSafePath(p)) {
       return fail('skill_unsafe_path', `Path not allowed in the package: "${p}" (no "..", no absolute path).`);
     }
-    const recusadoPeloStorage = p.split('/').find((segmento) => !segmentoCabeNoStorage(segmento));
-    if (recusadoPeloStorage !== undefined) {
+    const rejectedByStorage = p.split('/').find((segment) => !segmentFitsStorage(segment));
+    if (rejectedByStorage !== undefined) {
       return fail(
         'skill_storage_name_invalid',
-        `The name "${recusadoPeloStorage}" has a character Storage refuses in a file name — use letters without accents, numbers, dot, hyphen, underscore or space.`,
+        `The name "${rejectedByStorage}" has a character Storage refuses in a file name — use letters without accents, numbers, dot, hyphen, underscore or space.`,
       );
     }
   }
@@ -272,27 +264,27 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
     }
   }
 
-  // Um `.zip` baixado de repositório (o "Download ZIP" do GitHub) vem embrulhado
-  // num diretório de topo — `humanizer-main/SKILL.md`. O SKILL.md está na raiz
-  // DESSE diretório, não na raiz do zip. A raiz do pacote é o embrulho quando é
-  // o ÚNICO diretório de topo com SKILL.md; com dois candidatos, escolher um
-  // seria adivinhar — a recusa continua com o MESMO code, agora nomeando-os.
-  const raiz = raizDoPacote(entryNames);
-  if ('candidatos' in raiz) {
-    if (raiz.candidatos.length === 0) {
+
+
+
+
+
+  const root = packageRoot(entryNames);
+  if ('candidatos' in root) {
+    if (root.candidatos.length === 0) {
       return fail('skill_md_missing', 'The package needs a SKILL.md file at the root.');
     }
     return fail(
       'skill_md_missing',
-      `The package has SKILL.md in more than one directory (${raiz.candidatos.join(', ')}) — it can't choose for you. Send a .zip with a single directory.`,
+      `The package has SKILL.md in more than one directory (${root.candidatos.join(', ')}) — it can't choose for you. Send a .zip with a single directory.`,
     );
   }
-  const prefixo = raiz.prefixo;
-  /** Caminho do arquivo DENTRO da skill (sem o diretório de embrulho), ou null se está fora dele. */
-  const caminhoDaSkill = (p: string): string | null =>
-    prefixo === '' ? p : p.startsWith(prefixo) ? p.slice(prefixo.length) : null;
+  const prefix = root.prefixo;
 
-  const skillMdBytes = unzipped[`${prefixo}SKILL.md`];
+  const skillPath = (p: string): string | null =>
+    prefix === '' ? p : p.startsWith(prefix) ? p.slice(prefix.length) : null;
+
+  const skillMdBytes = unzipped[`${prefix}SKILL.md`];
   if (skillMdBytes === undefined) {
     return fail('skill_md_missing', 'The package needs a SKILL.md file at the root.');
   }
@@ -303,14 +295,14 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
     return fail('skill_frontmatter_invalid', 'SKILL.md must start with a frontmatter delimited by "---".');
   }
   const [, frontmatterRaw, bodyRaw] = fmMatch;
-  const { name, description, matcher, chavesDeMatcherDesconhecidas, matcherEmLinha } = parseFrontmatter(
+  const { name, description, matcher, chavesDeMatcherDesconhecidas: unknownMatcherKeys, matcherEmLinha: inlineMatcher } = parseFrontmatter(
     frontmatterRaw ?? '',
   );
 
   if (name === undefined || name === '') {
     return fail('skill_frontmatter_invalid', 'SKILL.md precisa de um campo "name" no frontmatter.');
   }
-  if (!segmentoCabeNoStorage(name)) {
+  if (!segmentFitsStorage(name)) {
     return fail(
       'skill_storage_name_invalid',
       `The skill's name ("${name}") has a character Storage refuses in a file name — use letters without accents, numbers, dot, hyphen, underscore or space.`,
@@ -319,28 +311,28 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
   if (description === undefined || description === '') {
     return fail('skill_frontmatter_invalid', 'SKILL.md precisa de um campo "description" no frontmatter.');
   }
-  if (matcherEmLinha) {
+  if (inlineMatcher) {
     return fail(
       'skill_frontmatter_invalid',
       'The SKILL.md "matcher" must come as a block, one key per line (e.g.: "matcher:" and below it "  any_keywords: [shipping, delivery]"); the inline form "matcher: { ... }" isn\'t read.',
     );
   }
-  // Typo dentro do matcher (`any_tag`) não vira "sem matcher": recusa nomeando a chave.
-  const chaveDesconhecida = chavesDeMatcherDesconhecidas[0];
-  if (chaveDesconhecida !== undefined) {
+
+  const unknownKey = unknownMatcherKeys[0];
+  if (unknownKey !== undefined) {
     return fail(
       'skill_frontmatter_invalid',
-      `The SKILL.md "matcher" has an unknown field ("${chaveDesconhecida}") — the fields are any_keywords, probe_keywords and any_tags.`,
+      `The SKILL.md "matcher" has an unknown field ("${unknownKey}") — the fields are any_keywords, probe_keywords and any_tags.`,
     );
   }
-  // Matcher AUSENTE é legítimo (#4458): skill do ecossistema publica só name/description.
-  // `{}` significa "sem ativação automática" — o corpo entra pelo roteiro, que puxa pelo
-  // nome. O que não passa é matcher presente com a FORMA errada (item vazio, lista vazia,
-  // tipo errado): a mensagem nomeia o campo.
+
+
+
+
   const matcherResult = skillMatcherSchema.safeParse(matcher);
   if (!matcherResult.success) {
-    const campo = matcherResult.error.issues[0]?.path.join('.') ?? '';
-    return fail('skill_frontmatter_invalid', mensagemDoMatcherInvalido(campo));
+    const field = matcherResult.error.issues[0]?.path.join('.') ?? '';
+    return fail('skill_frontmatter_invalid', invalidMatcherMessage(field));
   }
 
   const body = (bodyRaw ?? '').trim();
@@ -352,37 +344,37 @@ export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
 
   const files: Array<{ path: string; bytes: Uint8Array; entry: SkillManifestEntry }> = [];
   for (const p of entryNames) {
-    const caminho = caminhoDaSkill(p);
-    // Num pacote embrulhado, o que ficou FORA da pasta da skill é mobília do
-    // repositório (README, LICENSE, .github/…) e não é conteúdo da skill.
-    if (caminho === null) continue;
-    if (caminho === 'SKILL.md') continue;
+    const path = skillPath(p);
+
+
+    if (path === null) continue;
+    if (path === 'SKILL.md') continue;
     const bytes = unzipped[p];
     if (bytes === undefined) continue;
 
     let kind: 'reference' | 'asset';
-    if (caminho.startsWith('references/')) {
+    if (path.startsWith('references/')) {
       kind = 'reference';
-    } else if (caminho.startsWith('assets/')) {
-      const ext = extensionOf(caminho);
+    } else if (path.startsWith('assets/')) {
+      const ext = extensionOf(path);
       if (!ASSET_EXTENSIONS.has(ext)) {
-        return fail('skill_asset_extension_invalid', `Extension not allowed in "${caminho}" — use: ${[...ASSET_EXTENSIONS].join(', ')}.`);
+        return fail('skill_asset_extension_invalid', `Extension not allowed in "${path}" — use: ${[...ASSET_EXTENSIONS].join(', ')}.`);
       }
       kind = 'asset';
-    } else if (prefixo !== '') {
-      // Dentro do embrulho, README/LICENSE/scripts/… são do repositório: ficam
-      // de fora do manifest em vez de recusar o pacote — o "Download ZIP" do
-      // GitHub sempre os traz. references/ e assets/ acima seguem estritos.
+    } else if (prefix !== '') {
+
+
+
       continue;
     } else {
       return fail(
         'skill_unexpected_path',
-        `Unexpected file: "${caminho}" — the package only accepts SKILL.md, references/ and assets/.`,
+        `Unexpected file: "${path}" — the package only accepts SKILL.md, references/ and assets/.`,
       );
     }
 
     const sha256 = createHash('sha256').update(bytes).digest('hex');
-    files.push({ path: caminho, bytes, entry: { path: caminho, size: bytes.byteLength, sha256, kind } });
+    files.push({ path: path, bytes, entry: { path: path, size: bytes.byteLength, sha256, kind } });
   }
 
   return {

@@ -16,12 +16,12 @@ import { formatoDaVozParaCanal } from "@/lib/ai/voz/formato";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
-const AGENTE = "44444444-4444-4444-8444-444444444444";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const AGENT = "44444444-4444-4444-8444-444444444444";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
-  usePathname: () => `/app/ai/agents/${AGENTE}`,
+  usePathname: () => `/app/ai/agents/${AGENT}`,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() } }));
@@ -33,15 +33,15 @@ vi.mock("@/app/app/ai/agents/[id]/_actions", () => ({
 
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 
-describe("matriz — quem entrega nota de voz da IA", () => {
-  it("rede social (Instagram/Facebook) declara `none`: a Meta recusa mp3 e ogg/opus em DM", () => {
+describe("matrix — who delivers the AI voice note", () => {
+  it("social network (Instagram/Facebook) declares `none`: Meta refuses mp3 and ogg/opus in DM", () => {
     expect(capabilitiesOf(CHANNEL_PROVIDER_SOCIAL).voiceNote).toBe("none");
   });
 
-  it("bot do Telegram declara `none`: o adapter da v1 recusa todo envio que não seja texto", async () => {
+  it("Telegram bot declares `none`: the v1 adapter refuses all non-text sending", async () => {
     expect(capabilitiesOf(CHANNEL_PROVIDER_TELEGRAM).voiceNote).toBe("none");
-    // A declaração tem de bater com o adapter: se a T2 passar a mandar áudio,
-    // este caso fica vermelho e a capability muda junto.
+
+
     await expect(
       getAdapter(CHANNEL_PROVIDER_TELEGRAM).send({
         kind: "audio",
@@ -53,33 +53,33 @@ describe("matriz — quem entrega nota de voz da IA", () => {
     ).rejects.toThrow(/telegram_media_not_supported/);
   });
 
-  it("os canais de WhatsApp seguem falando — o conserto não cala quem entrega", () => {
-    const quemFala = PROVIDERS_DE_MENSAGEM.filter((p) => CHANNEL_CAPABILITIES[p].voiceNote !== "none");
-    expect([...quemFala].sort()).toEqual(["datafy", "meta_cloud", "waha", "zernio"]);
+  it("WhatsApp channels keep talking — the repair doesn’t silence those who deliver", () => {
+    const whoSpeech = PROVIDERS_DE_MENSAGEM.filter((p) => CHANNEL_CAPABILITIES[p].voiceNote !== "none");
+    expect([...whoSpeech].sort()).toEqual(["datafy", "meta_cloud", "waha", "zernio"]);
   });
 });
 
-describe("formato da síntese por canal", () => {
-  it("canal `none` não tem formato: nenhuma síntese é pedida", () => {
+describe("synthesis format per channel", () => {
+  it("channel `none` has no format: no synthesis is requested", () => {
     expect(formatoDaVozParaCanal("none")).toBeNull();
   });
 
-  it("os outros dois seguem como antes", () => {
+  it("the other two continue as before", () => {
     expect(formatoDaVozParaCanal("server-convert")).toBe("mp3");
     expect(formatoDaVozParaCanal("opus-only")).toBe("ogg_opus");
   });
 });
 
-/** Client falso: devolve as linhas pedidas para qualquer consulta encadeada. */
-function dbCom(linhas: Record<string, unknown>[]): SupabaseClient {
+
+function dbWith(rows: Record<string, unknown>[]): SupabaseClient {
   const b: Record<string, unknown> = {};
   for (const m of ["select", "eq", "is", "in", "order"]) b[m] = () => b;
-  b.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: linhas, error: null }).then(resolve);
+  b.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve);
   return { from: () => b } as unknown as SupabaseClient;
 }
 
-describe("lista de canais da tela — `enviaNotaDeVoz`", () => {
-  const linha = (id: string, provider: string) => ({
+describe("screen channel list — `enviaNotaDeVoz`", () => {
+  const row = (id: string, provider: string) => ({
     id,
     display_name: id,
     status: "WORKING",
@@ -89,23 +89,23 @@ describe("lista de canais da tela — `enviaNotaDeVoz`", () => {
     metadata: null,
   });
 
-  it("vem da capability, nunca do nome do provedor", async () => {
-    const canais = await listSelectableChannels(
-      dbCom([
-        linha("pareado", "waha"),
-        linha("oficial", "meta_cloud"),
-        linha("instagram", CHANNEL_PROVIDER_SOCIAL),
-        linha("futuro", "provedor_que_este_build_nao_conhece"),
+  it("comes from the capability, never from the name of the provider", async () => {
+    const channels = await listSelectableChannels(
+      dbWith([
+        row("pareado", "waha"),
+        row("oficial", "meta_cloud"),
+        row("instagram", CHANNEL_PROVIDER_SOCIAL),
+        row("futuro", "provedor_que_este_build_nao_conhece"),
       ]),
       ORG,
     );
-    const porId = Object.fromEntries(canais.map((c) => [c.id, c.enviaNotaDeVoz]));
-    expect(porId).toEqual({ pareado: true, oficial: true, instagram: false, futuro: false });
+    const byId = Object.fromEntries(channels.map((c) => [c.id, c.enviaNotaDeVoz]));
+    expect(byId).toEqual({ pareado: true, oficial: true, instagram: false, futuro: false });
   });
 });
 
-const AGENTE_ROW = {
-  id: AGENTE,
+const AGENT_ROW = {
+  id: AGENT,
   organization_id: ORG,
   name: "Sofia",
   description: "assistente",
@@ -124,11 +124,11 @@ const AGENTE_ROW = {
   updated_at: "2026-01-01T00:00:00Z",
 };
 
-function rascunho(vozEnabled: boolean) {
+function draft(voiceEnabled: boolean) {
   return {
     id: "v1",
     organization_id: ORG,
-    agent_id: AGENTE,
+    agent_id: AGENT,
     version_number: 1,
     status: "draft",
     system_prompt: "Você é a Sofia, assistente da loja. Atenda com acolhimento.",
@@ -136,7 +136,7 @@ function rascunho(vozEnabled: boolean) {
     model: "claude-sonnet-5",
     credential_id: null,
     tool_ids: [],
-    channel_session_id: CANAL,
+    channel_session_id: CHANNEL,
     max_steps: 10,
     token_budget: 50000,
     cost_budget_cents: 50,
@@ -148,7 +148,7 @@ function rascunho(vozEnabled: boolean) {
     split_messages: false,
     split_max_chars: 600,
     followup: { enabled: false, flow_pointer_ids: [] },
-    voz_enabled: vozEnabled,
+    voz_enabled: voiceEnabled,
     voz_quando: "espelhar",
     operator_enabled: false,
     operator_model: null,
@@ -163,49 +163,49 @@ function rascunho(vozEnabled: boolean) {
   };
 }
 
-function abrirEditor(opcoes: { vozEnabled: boolean; enviaNotaDeVoz: boolean }) {
+function openEditor(options: { vozEnabled: boolean; enviaNotaDeVoz: boolean }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const canal = {
-    id: CANAL,
+  const channel = {
+    id: CHANNEL,
     display_name: "Instagram da loja",
     status: "WORKING",
     phone_number: null,
     aceitaMensagemLivre: false,
     reportaConversao: false,
-    enviaNotaDeVoz: opcoes.enviaNotaDeVoz,
+    enviaNotaDeVoz: options.enviaNotaDeVoz,
     acessoDaAi: { mode: "open", testNumbersCount: 0 },
   };
-  const versao = rascunho(opcoes.vozEnabled);
+  const version = draft(options.vozEnabled);
   render(
     <QueryClientProvider client={qc}>
       <AgentForm
         mode="edit"
-        agent={AGENTE_ROW as never}
+        agent={AGENT_ROW as never}
         credentials={[] as never}
         provedoresDaInstalacao={["anthropic"]}
-        channelSessions={[canal] as never}
-        draft={versao as never}
+        channelSessions={[channel] as never}
+        draft={version as never}
         published={null}
-        base={versao as never}
+        base={version as never}
         draftObsoleto={null}
       />
     </QueryClientProvider>,
   );
 }
 
-describe("tela do agente — voz ligada num canal que não entrega nota de voz", () => {
-  it("avisa que ali a resposta sai em texto", () => {
-    abrirEditor({ vozEnabled: true, enviaNotaDeVoz: false });
+describe("agent screen — voice connected to a channel that does not deliver a voice note", () => {
+  it("warn that the answer will come out in text", () => {
+    openEditor({ vozEnabled: true, enviaNotaDeVoz: false });
     expect(screen.getByTestId("voz-canal-sem-nota")).toHaveTextContent(/There, the agent replies in text\./i);
   });
 
-  it("canal que entrega nota de voz: nenhum aviso", () => {
-    abrirEditor({ vozEnabled: true, enviaNotaDeVoz: true });
+  it("channel delivering voice memo: no warning", () => {
+    openEditor({ vozEnabled: true, enviaNotaDeVoz: true });
     expect(screen.queryByTestId("voz-canal-sem-nota")).toBeNull();
   });
 
-  it("voz desligada: nenhum aviso — não há o que explicar", () => {
-    abrirEditor({ vozEnabled: false, enviaNotaDeVoz: false });
+  it("voice off: no warning — nothing to explain", () => {
+    openEditor({ vozEnabled: false, enviaNotaDeVoz: false });
     expect(screen.queryByTestId("voz-canal-sem-nota")).toBeNull();
   });
 });

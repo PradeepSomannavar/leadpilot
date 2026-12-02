@@ -8,109 +8,109 @@ import { emitirEstado } from "@/lib/agenda/google/estado";
 import { assinarVinculo, NOME_DO_VINCULO } from "@/lib/agenda/google/vinculo";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined), isServiceRoleConfigured: vi.fn(() => true) }));
-// `@/lib/auth/server` não é mais mockado: o callback deixou de ler a sessão.
-// Ela nunca chegava — `sameSite: "strict"` não viaja na volta do Google.
+
+
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/webhooks/secrets", () => ({ encryptWebhookSecret: vi.fn(async () => "\\xdeadbeef") }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const ANA = "11111111-1111-4111-8111-111111111111";
-const SEGREDO = "um-segredo-de-instalacao-bem-comprido";
+const SECRET = "um-segredo-de-instalacao-bem-comprido";
 
-process.env.INTERNAL_SECRET = SEGREDO;
+process.env.INTERNAL_SECRET = SECRET;
 process.env.NEXT_PUBLIC_APP_URL = "https://crm.exemplo";
 process.env.GOOGLE_CALENDAR_CLIENT_ID = "123.apps.googleusercontent.com";
 process.env.GOOGLE_CALENDAR_CLIENT_SECRET = "GOCSPX-segredo";
 
-const ESCOPOS = "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly";
+const SCOPES = "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly";
 
-let ultimoNonce = "";
+let lastNonce = "";
 
-function estadoValido(authSessionId?: string): string {
-  ultimoNonce = `nonce-de-teste-${noncesGravados.length}-${Math.random().toString(36).slice(2)}`;
+function stateValido(authSessionId?: string): string {
+  lastNonce = `nonce-de-teste-${noncesRecorded.length}-${Math.random().toString(36).slice(2)}`;
   return emitirEstado(
     { organizationId: ORG, userId: ANA, authSessionId },
-    { segredo: SEGREDO, agora: new Date(), nonce: ultimoNonce },
+    { segredo: SECRET, agora: new Date(), nonce: lastNonce },
   );
 }
 
-function pedido(
+function order(
   query: Record<string, string>,
-  vinculo: "casa" | "ausente" | "de-outro" = "casa",
+  bond: "casa" | "ausente" | "de-outro" = "casa",
 ): NextRequest {
   const u = new URL("https://crm.exemplo/api/v1/agenda/google/callback");
   for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
   const req = new NextRequest(u);
-  if (vinculo === "casa" && ultimoNonce) {
-    req.cookies.set(NOME_DO_VINCULO, assinarVinculo(ultimoNonce, SEGREDO));
-  } else if (vinculo === "de-outro") {
-    req.cookies.set(NOME_DO_VINCULO, assinarVinculo("nonce-de-outra-pessoa", SEGREDO));
+  if (bond === "casa" && lastNonce) {
+    req.cookies.set(NOME_DO_VINCULO, assinarVinculo(lastNonce, SECRET));
+  } else if (bond === "de-outro") {
+    req.cookies.set(NOME_DO_VINCULO, assinarVinculo("nonce-de-outra-pessoa", SECRET));
   }
   return req;
 }
 
-/** O `upsert` fake, para inspecionar o que foi gravado. */
-let upsertRecebido: Record<string, unknown> | null = null;
-/** O que foi gravado em `calendar_connection_calendars` — o registro do calendário primário. */
-let calendarioRecebido: Record<string, unknown> | null = null;
-/** O que já está gravado para esta conta, quando o teste quer simular reconexão. */
-let linhaExistente: Record<string, unknown> | null = null;
-/** Erro que o INSERT do nonce devolve — `23505` simula state reapresentado. */
-let erroDoNonce: { code: string; message: string } | null = null;
-let noncesGravados: string[] = [];
-let opcoesDoUpsert: Record<string, unknown> | null = null;
-let erroDoUpsert: { message: string } | null = null;
 
-function respostaHttp(corpo: unknown, status = 200): Response {
-  return { ok: status >= 200 && status < 300, status, json: async () => corpo } as unknown as Response;
+let upsertReceived: Record<string, unknown> | null = null;
+
+let calendarReceived: Record<string, unknown> | null = null;
+
+let rowExisting: Record<string, unknown> | null = null;
+
+let errorOfNonce: { code: string; message: string } | null = null;
+let noncesRecorded: string[] = [];
+let optionsOfUpsert: Record<string, unknown> | null = null;
+let errorOfUpsert: { message: string } | null = null;
+
+function answerHttp(body: unknown, status = 200): Response {
+  return { ok: status >= 200 && status < 300, status, json: async () => body } as unknown as Response;
 }
 
-function googleRespondendoBem() {
+function googleAnsweringWell() {
   vi.mocked(fetch)
     .mockResolvedValueOnce(
-      respostaHttp({ access_token: "ya29.novo", refresh_token: "1//r", expires_in: 3599, scope: ESCOPOS, token_type: "Bearer" }),
+      answerHttp({ access_token: "ya29.novo", refresh_token: "1//r", expires_in: 3599, scope: SCOPES, token_type: "Bearer" }),
     )
-    .mockResolvedValueOnce(respostaHttp({ id: "ana@clinica.com.br", timeZone: "America/Sao_Paulo" }));
+    .mockResolvedValueOnce(answerHttp({ id: "ana@clinica.com.br", timeZone: "America/Sao_Paulo" }));
 }
 
 beforeEach(() => {
-  upsertRecebido = null;
-  calendarioRecebido = null;
-  opcoesDoUpsert = null;
-  linhaExistente = null;
-  erroDoNonce = null;
-  noncesGravados = [];
-  erroDoUpsert = null;
+  upsertReceived = null;
+  calendarReceived = null;
+  optionsOfUpsert = null;
+  rowExisting = null;
+  errorOfNonce = null;
+  noncesRecorded = [];
+  errorOfUpsert = null;
   vi.stubGlobal("fetch", vi.fn());
   vi.mocked(encryptWebhookSecret).mockResolvedValue("\\xdeadbeef");
   vi.mocked(audit).mockClear();
-  // Quem volta é, por padrão, o MESMO navegador que pediu o consentimento — o
-  // que `pedido()` monta pondo o cookie de vínculo do último `state` emitido.
+
+
   vi.mocked(createAdminClient).mockReturnValue({
-    from: (tabela: string) => ({
-      insert: async (linha: Record<string, unknown>) => {
-        noncesGravados.push(String(linha.nonce));
-        return { error: erroDoNonce };
+    from: (table: string) => ({
+      insert: async (row: Record<string, unknown>) => {
+        noncesRecorded.push(String(row.nonce));
+        return { error: errorOfNonce };
       },
       select: () => {
-        const cadeia = {
-          eq: () => cadeia,
-          maybeSingle: async () => ({ data: linhaExistente }),
+        const chain = {
+          eq: () => chain,
+          maybeSingle: async () => ({ data: rowExisting }),
         };
-        return cadeia;
+        return chain;
       },
-      upsert: (linha: Record<string, unknown>, opcoes?: Record<string, unknown>) => {
-        if (tabela === "calendar_connection_calendars") {
-          calendarioRecebido = linha;
+      upsert: (row: Record<string, unknown>, options?: Record<string, unknown>) => {
+        if (table === "calendar_connection_calendars") {
+          calendarReceived = row;
           return Promise.resolve({ error: null });
         }
-        upsertRecebido = linha;
-        opcoesDoUpsert = opcoes ?? null;
-        // O `.select("id").single()` da rota: o id da conexão é o que liga o calendário a ela.
-        const resultado = { data: erroDoUpsert ? null : { id: "conexao-1" }, error: erroDoUpsert };
+        upsertReceived = row;
+        optionsOfUpsert = options ?? null;
+
+        const result = { data: errorOfUpsert ? null : { id: "conexao-1" }, error: errorOfUpsert };
         return {
-          select: () => ({ single: () => Promise.resolve(resultado) }),
-          then: (r: (v: unknown) => void) => r(resultado),
+          select: () => ({ single: () => Promise.resolve(result) }),
+          then: (r: (v: unknown) => void) => r(result),
         };
       },
     }),
@@ -121,27 +121,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function chamar(
+async function call(
   query: Record<string, string>,
-  vinculo: "casa" | "ausente" | "de-outro" = "casa",
+  bond: "casa" | "ausente" | "de-outro" = "casa",
 ) {
   const { GET } = await import("@/app/api/v1/agenda/google/callback/route");
-  return GET(pedido(query, vinculo));
+  return GET(order(query, bond));
 }
 
-async function destino(res: Response): Promise<string> {
-  const corpo = await res.clone().text();
-  const m = /location\.replace\((["'])(.*?)\1\)/.exec(corpo);
+async function destination(res: Response): Promise<string> {
+  const body = await res.clone().text();
+  const m = /location\.replace\((["'])(.*?)\1\)/.exec(body);
   return m?.[2] ?? res.headers.get("location") ?? "";
 }
 
 describe("GET /api/v1/agenda/google/callback", () => {
-  it("grava a conexão e volta dizendo que conectou", async () => {
-    googleRespondendoBem();
-    const res = await chamar({ code: "o-codigo", state: estadoValido() });
+  it("records the connection and comes back saying that it connected", async () => {
+    googleAnsweringWell();
+    const res = await call({ code: "o-codigo", state: stateValido() });
 
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?ok=agenda_conectada");
-    expect(upsertRecebido).toMatchObject({
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?ok=agenda_conectada");
+    expect(upsertReceived).toMatchObject({
       organization_id: ORG,
       user_id: ANA,
       provider: "google_calendar",
@@ -151,132 +151,132 @@ describe("GET /api/v1/agenda/google/callback", () => {
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "agenda.google.conexao_concluida" }));
   });
 
-  it("REGISTRA O CALENDÁRIO PRIMÁRIO — sem ele a conexão existe e não sincroniza nada", async () => {
-    googleRespondendoBem();
-    await chamar({ code: "o-codigo", state: estadoValido() });
+  it("REGISTER THE PRIMARY CALENDAR — without it the connection exists and nothing synchronizes", async () => {
+    googleAnsweringWell();
+    await call({ code: "o-codigo", state: stateValido() });
 
-    expect(calendarioRecebido).toMatchObject({
+    expect(calendarReceived).toMatchObject({
       organization_id: ORG,
       connection_id: "conexao-1",
       external_calendar_id: "ana@clinica.com.br",
       is_primary: true,
     });
-    // O fuso: qualquer valor menos `undefined` — a coluna existe desde a 0193 e o callback
-    // tinha o valor na mão, gastando-o só em log.
-    expect(calendarioRecebido).toHaveProperty("time_zone");
+
+
+    expect(calendarReceived).toHaveProperty("time_zone");
   });
 
-  it("a org e a pessoa vêm do state ASSINADO, nunca da query", async () => {
-    // Service role bypassa RLS. Aceitar org da query aqui seria deixar qualquer
-    // um gravar conexão na organização de outro.
-    googleRespondendoBem();
-    await chamar({
+  it("the org and the person come from the SIGNED state, never from the query", async () => {
+
+
+    googleAnsweringWell();
+    await call({
       code: "c",
-      state: estadoValido(),
+      state: stateValido(),
       organization_id: "99999999-9999-4999-8999-999999999999",
       user_id: "88888888-8888-4888-8888-888888888888",
     });
-    expect(upsertRecebido).toMatchObject({ organization_id: ORG, user_id: ANA });
+    expect(upsertReceived).toMatchObject({ organization_id: ORG, user_id: ANA });
   });
 
-  it("o token vai CIFRADO — nunca em claro", async () => {
-    googleRespondendoBem();
-    await chamar({ code: "c", state: estadoValido() });
+  it("the token will be ENCRYPTED — never in the clear", async () => {
+    googleAnsweringWell();
+    await call({ code: "c", state: stateValido() });
     expect(encryptWebhookSecret).toHaveBeenCalledWith(expect.anything(), "ya29.novo");
     expect(encryptWebhookSecret).toHaveBeenCalledWith(expect.anything(), "1//r");
-    expect(JSON.stringify(upsertRecebido)).not.toContain("ya29.novo");
-    expect(JSON.stringify(upsertRecebido)).not.toContain("1//r");
+    expect(JSON.stringify(upsertReceived)).not.toContain("ya29.novo");
+    expect(JSON.stringify(upsertReceived)).not.toContain("1//r");
   });
 
-  it("o refresh_token CIFRADO chega à linha — sem ele a conexão morre em uma hora", async () => {
-    googleRespondendoBem();
-    vi.mocked(encryptWebhookSecret).mockImplementation(async (_admin, texto) =>
-      texto === "1//r" ? "\\xREFRESH" : "\\xACCESS",
+  it("the ENCRYPTED refresh_token arrives on the line — without it the connection dies within an hour", async () => {
+    googleAnsweringWell();
+    vi.mocked(encryptWebhookSecret).mockImplementation(async (admin, text) =>
+      text === "1//r" ? "\\xREFRESH" : "\\xACCESS",
     );
-    await chamar({ code: "c", state: estadoValido() });
+    await call({ code: "c", state: stateValido() });
 
-    expect(upsertRecebido).toMatchObject({
+    expect(upsertReceived).toMatchObject({
       oauth_access_token_encrypted: "\\xACCESS",
       oauth_refresh_token_encrypted: "\\xREFRESH",
     });
-    expect(upsertRecebido?.account_email).toBe("ana@clinica.com.br");
+    expect(upsertReceived?.account_email).toBe("ana@clinica.com.br");
   });
 
-  it("o vencimento gravado é o que o Google disse, não um palpite", async () => {
+  it("the recorded expiration is what Google said, not a guess", async () => {
     vi.setSystemTime(new Date("2026-08-26T12:00:00.000Z"));
     vi.mocked(fetch)
       .mockResolvedValueOnce(
-        respostaHttp({ access_token: "ya29.novo", refresh_token: "1//r", expires_in: 3599, scope: ESCOPOS, token_type: "Bearer" }),
+        answerHttp({ access_token: "ya29.novo", refresh_token: "1//r", expires_in: 3599, scope: SCOPES, token_type: "Bearer" }),
       )
-      .mockResolvedValueOnce(respostaHttp({ id: "ana@clinica.com.br", timeZone: "America/Sao_Paulo" }));
-    await chamar({ code: "c", state: estadoValido() });
+      .mockResolvedValueOnce(answerHttp({ id: "ana@clinica.com.br", timeZone: "America/Sao_Paulo" }));
+    await call({ code: "c", state: stateValido() });
 
-    expect(upsertRecebido?.token_expires_at).toBe("2026-08-26T12:59:59.000Z");
+    expect(upsertReceived?.token_expires_at).toBe("2026-08-26T12:59:59.000Z");
     vi.useRealTimers();
   });
 
-  it("a chave do upsert separa PESSOAS — duas agendas não viram uma", async () => {
-    googleRespondendoBem();
-    await chamar({ code: "c", state: estadoValido() });
+  it("the upsert key separates PEOPLE — two agendas do not become one", async () => {
+    googleAnsweringWell();
+    await call({ code: "c", state: stateValido() });
 
-    const chave = String(opcoesDoUpsert?.onConflict ?? "");
-    for (const coluna of ["organization_id", "user_id", "provider", "account_email"]) {
-      expect(chave.split(",").map((c) => c.trim())).toContain(coluna);
+    const key = String(optionsOfUpsert?.onConflict ?? "");
+    for (const column of ["organization_id", "user_id", "provider", "account_email"]) {
+      expect(key.split(",").map((c) => c.trim())).toContain(column);
     }
   });
 
-  it("sem chave de renovação e sem uma guardada, RECUSA — conexão morta não nasce healthy", async () => {
+  it("without a renewal key and without one saved, REFUSE — dead connection is not born healthy", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(
-        respostaHttp({ access_token: "ya29.x", expires_in: 3599, scope: ESCOPOS, token_type: "Bearer" }),
+        answerHttp({ access_token: "ya29.x", expires_in: 3599, scope: SCOPES, token_type: "Bearer" }),
       )
-      .mockResolvedValueOnce(respostaHttp({ id: "ana@clinica.com.br", timeZone: "America/Sao_Paulo" }));
+      .mockResolvedValueOnce(answerHttp({ id: "ana@clinica.com.br", timeZone: "America/Sao_Paulo" }));
 
-    const res = await chamar({ code: "c", state: estadoValido() });
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?erro=sem_token_de_renovacao");
-    expect(upsertRecebido).toBeNull();
+    const res = await call({ code: "c", state: stateValido() });
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?erro=sem_token_de_renovacao");
+    expect(upsertReceived).toBeNull();
   });
 
-  it("reconexão SEM chave nova preserva a guardada — omitir a coluna, nunca mandar null", async () => {
-    linhaExistente = { oauth_refresh_token_encrypted: "\\xJAGUARDADO" };
+  it("reconnection WITHOUT a new key preserves the saved one — omit the column, never send null", async () => {
+    rowExisting = { oauth_refresh_token_encrypted: "\\xJAGUARDADO" };
     vi.mocked(fetch)
       .mockResolvedValueOnce(
-        respostaHttp({ access_token: "ya29.x", expires_in: 3599, scope: ESCOPOS, token_type: "Bearer" }),
+        answerHttp({ access_token: "ya29.x", expires_in: 3599, scope: SCOPES, token_type: "Bearer" }),
       )
-      .mockResolvedValueOnce(respostaHttp({ id: "ana@clinica.com.br", timeZone: "America/Sao_Paulo" }));
+      .mockResolvedValueOnce(answerHttp({ id: "ana@clinica.com.br", timeZone: "America/Sao_Paulo" }));
 
-    const res = await chamar({ code: "c", state: estadoValido() });
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?ok=agenda_conectada");
-    expect(upsertRecebido).not.toHaveProperty("oauth_refresh_token_encrypted");
-    // Controle positivo: a linha FOI montada, então a ausência acima é omissão
-    // deliberada e não objeto vazio.
-    expect(upsertRecebido).toMatchObject({ status: "healthy", account_email: "ana@clinica.com.br" });
+    const res = await call({ code: "c", state: stateValido() });
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?ok=agenda_conectada");
+    expect(upsertReceived).not.toHaveProperty("oauth_refresh_token_encrypted");
+
+
+    expect(upsertReceived).toMatchObject({ status: "healthy", account_email: "ana@clinica.com.br" });
   });
 
-  it("NENHUM audit carrega token — e o audit é append-only por cinco anos", async () => {
-    googleRespondendoBem();
-    await chamar({ code: "c", state: estadoValido() });
-    const tudo = JSON.stringify(vi.mocked(audit).mock.calls);
-    expect(tudo).not.toContain("ya29.novo");
-    expect(tudo).not.toContain("1//r");
-    expect(tudo).not.toContain("o-codigo");
-    // Controle positivo: o audit FOI chamado, então as ausências acima são
-    // ausência de token e não ausência de chamada.
-    expect(tudo).toContain("agenda.google.conexao_concluida");
+  it("NO audit carries tokens — and audit is append-only for five years", async () => {
+    googleAnsweringWell();
+    await call({ code: "c", state: stateValido() });
+    const everything = JSON.stringify(vi.mocked(audit).mock.calls);
+    expect(everything).not.toContain("ya29.novo");
+    expect(everything).not.toContain("1//r");
+    expect(everything).not.toContain("o-codigo");
+
+
+    expect(everything).toContain("agenda.google.conexao_concluida");
   });
 
-  it("quem clicou Cancelar volta sem erro no log — não é falha, é desistência", async () => {
-    const res = await chamar({ error: "access_denied", state: estadoValido() });
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?erro=conexao_cancelada");
+  it("Whoever clicked Cancel returns without an error in the log — it’s not a failure, it’s a withdrawal", async () => {
+    const res = await call({ error: "access_denied", state: stateValido() });
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?erro=conexao_cancelada");
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("state de OUTRA pessoa não grava — assinatura não é identidade", async () => {
-    googleRespondendoBem();
+  it("ANOTHER person's state does not record — signature is not identity", async () => {
+    googleAnsweringWell();
 
-    const res = await chamar({ code: "c", state: estadoValido() }, "de-outro");
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?erro=retorno_nao_verificavel");
-    expect(upsertRecebido).toBeNull();
+    const res = await call({ code: "c", state: stateValido() }, "de-outro");
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?erro=retorno_nao_verificavel");
+    expect(upsertReceived).toBeNull();
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "agenda.google.conexao_falhou",
@@ -285,120 +285,120 @@ describe("GET /api/v1/agenda/google/callback", () => {
     );
   });
 
-  it("sem vínculo nenhum também não grava, e o destino é o MESMO", async () => {
-    googleRespondendoBem();
+  it("without any connection, it also doesn't record, and the destination is the SAME", async () => {
+    googleAnsweringWell();
 
-    const res = await chamar({ code: "c", state: estadoValido() }, "ausente");
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?erro=retorno_nao_verificavel");
-    expect(upsertRecebido).toBeNull();
+    const res = await call({ code: "c", state: stateValido() }, "ausente");
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?erro=retorno_nao_verificavel");
+    expect(upsertReceived).toBeNull();
   });
 
-  it("o mesmo state NÃO vale duas vezes — o nonce é queimado no primeiro uso", async () => {
-    googleRespondendoBem();
-    erroDoNonce = { code: "23505", message: "duplicate key value" };
+  it("the same state is NOT valid twice — the nonce is burned on the first use", async () => {
+    googleAnsweringWell();
+    errorOfNonce = { code: "23505", message: "duplicate key value" };
 
-    const res = await chamar({ code: "c", state: estadoValido() });
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?erro=retorno_nao_verificavel");
-    expect(upsertRecebido).toBeNull();
+    const res = await call({ code: "c", state: stateValido() });
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?erro=retorno_nao_verificavel");
+    expect(upsertReceived).toBeNull();
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ metadata: expect.objectContaining({ reason: "state_reutilizado" }) }),
     );
   });
 
-  it("a queima vem ANTES da troca do código — senão o `code` é gasto à toa", async () => {
-    erroDoNonce = { code: "23505", message: "duplicate key value" };
-    await chamar({ code: "c", state: estadoValido() });
+  it("the burning comes BEFORE the code change — otherwise the `code` is wasted for nothing", async () => {
+    errorOfNonce = { code: "23505", message: "duplicate key value" };
+    await call({ code: "c", state: stateValido() });
     expect(fetch).not.toHaveBeenCalled();
-    // Controle positivo: o nonce FOI tentado, então o `fetch` ausente é ordem
-    // correta e não rota que parou antes.
-    expect(noncesGravados).toHaveLength(1);
+
+
+    expect(noncesRecorded).toHaveLength(1);
   });
 
-  it("nonce indisponível por OUTRO motivo também recusa — falhar fechado", async () => {
-    googleRespondendoBem();
-    erroDoNonce = { code: "08006", message: "connection failure" };
-    const res = await chamar({ code: "c", state: estadoValido() });
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?erro=retorno_nao_verificavel");
-    expect(upsertRecebido).toBeNull();
+  it("nonce unavailable for OTHER reason also refuses — fail closed", async () => {
+    googleAnsweringWell();
+    errorOfNonce = { code: "08006", message: "connection failure" };
+    const res = await call({ code: "c", state: stateValido() });
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?erro=retorno_nao_verificavel");
+    expect(upsertReceived).toBeNull();
   });
 
-  it("state inválido dá UM motivo só — distinguir na URL ajudaria um atacante", async () => {
-    const res = await chamar({ code: "c", state: "forjado.zzz" });
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?erro=retorno_nao_verificavel");
+  it("invalid state gives just ONE reason — distinguishing it in the URL would help an attacker", async () => {
+    const res = await call({ code: "c", state: "forjado.zzz" });
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?erro=retorno_nao_verificavel");
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "agenda.google.conexao_falhou" }),
     );
-    expect(upsertRecebido).toBeNull();
+    expect(upsertReceived).toBeNull();
   });
 
-  it("escopo desmarcado NÃO vira conexão saudável", async () => {
+  it("unchecked scope does NOT become a healthy connection", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
-      respostaHttp({
+      answerHttp({
         access_token: "ya29.x",
         expires_in: 3599,
         scope: "https://www.googleapis.com/auth/calendar.readonly",
         token_type: "Bearer",
       }),
     );
-    const res = await chamar({ code: "c", state: estadoValido() });
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?erro=permissao_incompleta");
-    expect(upsertRecebido).toBeNull();
+    const res = await call({ code: "c", state: stateValido() });
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?erro=permissao_incompleta");
+    expect(upsertReceived).toBeNull();
   });
 
-  it("sem chave de cifra ativa, RECUSA — e a recusa não nomeia parceiro nenhum", async () => {
-    googleRespondendoBem();
+  it("without active encryption key, REFUSE — and refusal does not name any partner", async () => {
+    googleAnsweringWell();
     vi.mocked(encryptWebhookSecret).mockResolvedValue(null);
-    const res = await chamar({ code: "c", state: estadoValido() });
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?erro=cifra_indisponivel");
-    expect((await destino(res)).toLowerCase()).not.toContain("nuvemshop");
-    expect(upsertRecebido).toBeNull();
+    const res = await call({ code: "c", state: stateValido() });
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?erro=cifra_indisponivel");
+    expect((await destination(res)).toLowerCase()).not.toContain("nuvemshop");
+    expect(upsertReceived).toBeNull();
   });
 
-  it("Google recusando a troca do código não vira 500", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(respostaHttp({ error: "invalid_grant" }, 400));
-    const res = await chamar({ code: "usado-duas-vezes", state: estadoValido() });
+  it("Google refusing to change the code does not turn 500", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(answerHttp({ error: "invalid_grant" }, 400));
+    const res = await call({ code: "usado-duas-vezes", state: stateValido() });
     expect(res.status).toBe(200);
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?erro=troca_de_codigo_falhou");
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?erro=troca_de_codigo_falhou");
   });
 
-  it("falha ao gravar volta com motivo, em vez de dizer que conectou", async () => {
-    googleRespondendoBem();
-    erroDoUpsert = { message: "duplicate key" };
-    const res = await chamar({ code: "c", state: estadoValido() });
-    expect(await destino(res)).toBe("https://crm.exemplo/app/agenda?erro=nao_consegui_guardar");
+  it("failed to record comes back with reason, instead of saying it connected", async () => {
+    googleAnsweringWell();
+    errorOfUpsert = { message: "duplicate key" };
+    const res = await call({ code: "c", state: stateValido() });
+    expect(await destination(res)).toBe("https://crm.exemplo/app/agenda?erro=nao_consegui_guardar");
     expect(audit).not.toHaveBeenCalledWith(
       expect.objectContaining({ action: "agenda.google.conexao_concluida" }),
     );
   });
 
-  it("NENHUM desfecho é JSON e nenhum é 500", async () => {
-    const casos: Array<Record<string, string>> = [
-      { error: "access_denied", state: estadoValido() },
+  it("NO endpoints are JSON and none are 500", async () => {
+    const cases: Array<Record<string, string>> = [
+      { error: "access_denied", state: stateValido() },
       { code: "c", state: "lixo" },
-      { state: estadoValido() },
+      { state: stateValido() },
     ];
-    for (const q of casos) {
-      const res = await chamar(q);
+    for (const q of cases) {
+      const res = await call(q);
       expect(res.status).toBe(200);
-      expect(await destino(res)).toContain("/app/agenda?");
+      expect(await destination(res)).toContain("/app/agenda?");
     }
   });
 });
 
 const { callbackAllowed } = vi.hoisted(() => ({ callbackAllowed: vi.fn(async () => true) }));
 vi.mock("@/lib/impersonate/support", () => ({ supportCallbackWriteAllowed: callbackAllowed }));
-it("suporte restrito recusa callback antes de trocar código ou gravar conexão", async () => {
+it("restricted support refuses callback before exchanging code or recording connection", async () => {
   callbackAllowed.mockResolvedValueOnce(false);
-  googleRespondendoBem();
-  const res = await chamar({ code: "o-codigo", state: estadoValido() });
-  expect(await destino(res)).toContain("erro=retorno_nao_verificavel");
-  expect(upsertRecebido).toBeNull();
+  googleAnsweringWell();
+  const res = await call({ code: "o-codigo", state: stateValido() });
+  expect(await destination(res)).toContain("erro=retorno_nao_verificavel");
+  expect(upsertReceived).toBeNull();
 });
 
- it("auditoria recebe ator e sessão do state validado sem cookie JWT", async () => {
-  googleRespondendoBem();
+ it("audit receives actor and session state validated without JWT cookie", async () => {
+  googleAnsweringWell();
   const session = "33333333-3333-4333-8333-333333333333";
   const { GET } = await import("@/app/api/v1/agenda/google/callback/route");
-  await GET(pedido({ state: estadoValido(session), code: "legitimo" }));
+  await GET(order({ state: stateValido(session), code: "legitimo" }));
   expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "agenda.google.conexao_concluida", actorUserId: ANA, actorAuthSessionId: session, organizationId: ORG }));
  });

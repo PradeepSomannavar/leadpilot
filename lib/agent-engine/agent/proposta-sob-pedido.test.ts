@@ -8,7 +8,7 @@ import {
   type SinaisDoPedidoHumano,
 } from "./proposta-sob-pedido";
 
-const sinais = (over: Partial<SinaisDoPedidoHumano> = {}) =>
+const signals = (over: Partial<SinaisDoPedidoHumano> = {}) =>
   previaContinuaAtePropor({
     candidatos: 0,
     propostas: 0,
@@ -22,10 +22,10 @@ const sinais = (over: Partial<SinaisDoPedidoHumano> = {}) =>
     ...over,
   });
 
-describe("pedido humano: uma recuperação só para silêncio inicial sem oferta nem veto", () => {
-  it("o silêncio inicial do caso3281 permite pedir o texto", () => {
-    expect(sinais()).toBe(true);
-    expect(sinais({ textoEscrito: " \n " })).toBe(true);
+describe("human request: one recovery only for initial silence without offer or veto", () => {
+  it("initial silence in caso3281 permits requesting text", () => {
+    expect(signals()).toBe(true);
+    expect(signals({ textoEscrito: " \n " })).toBe(true);
   });
 
   it.each([
@@ -48,50 +48,50 @@ describe("pedido humano: uma recuperação só para silêncio inicial sem oferta
     "agenda_stall_sem_ferramenta",
     "midia_sem_fotos",
     "gate_novo_ainda_nao_classificado",
-  ])("não paga nova geração depois do impedimento %s", (codigo) => {
-    expect(sinais({ impedimentos: [codigo] })).toBe(false);
+  ])("incurs no new generation after blocker %s", (code) => {
+    expect(signals({ impedimentos: [code] })).toBe(false);
   });
 
-  it("candidato aceito já é uma oferta, sem chamada extra", () => {
-    expect(sinais({ candidatos: 1 })).toBe(false);
+  it("accepted candidate already counts as an offer, without an extra call", () => {
+    expect(signals({ candidatos: 1 })).toBe(false);
   });
 
-  it("proposta de ação sem corpo continua oferta legítima do3093", () => {
-    expect(sinais({ propostas: 1 })).toBe(false);
+  it("bodyless action proposals remain legitimate offers under do3093", () => {
+    expect(signals({ propostas: 1 })).toBe(false);
   });
 
-  it("uma tentativa de envio não é silêncio inicial", () => {
-    expect(sinais({ tentativasDeEnvio: 1 })).toBe(false);
+  it("an attempted send is not initial silence", () => {
+    expect(signals({ tentativasDeEnvio: 1 })).toBe(false);
   });
 
-  it("texto solto mantém a correção canônica, sem fase humana posterior", () => {
-    const texto = "Good morning! Can I help with your order?";
-    expect(sinais({ textoEscrito: texto })).toBe(false);
+  it("loose text retains canonical correction without a later human phase", () => {
+    const text = "Good morning! Can I help with your order?";
+    expect(signals({ textoEscrito: text })).toBe(false);
     expect(previaPedeCorrecaoDoTurnoMudo({
-      textoEscrito: texto,
+      textoEscrito: text,
       candidatos: 0,
       tentativasDeEnvio: 0,
     })).toBe(true);
   });
 
-  it("não inventa assunto quando não há inbound sem resposta", () => {
-    expect(sinais({ inboundsSemResposta: 0 })).toBe(false);
+  it("invents no subject without an unanswered inbound", () => {
+    expect(signals({ inboundsSemResposta: 0 })).toBe(false);
   });
 
-  it("truncamento e teto de passos continuam falha de geração", () => {
-    expect(sinais({ saidaTruncada: true })).toBe(false);
-    expect(sinais({ tetoDePassosAtingido: true })).toBe(false);
+  it("truncation and step cap remain generation failures", () => {
+    expect(signals({ saidaTruncada: true })).toBe(false);
+    expect(signals({ tetoDePassosAtingido: true })).toBe(false);
   });
 
   it.each<FinishReason | undefined>([
     "content-filter", "error", "other", "length", "tool-calls", undefined,
-  ])("não confunde término %s com silêncio normal confirmado", (finishReason) => {
-    expect(sinais({ finishReason })).toBe(false);
+  ])("does not confuse finish reason %s with confirmed normal silence", (finishReason) => {
+    expect(signals({ finishReason })).toBe(false);
   });
 });
 
-describe("a instrução pede somente a mensagem destinada ao cliente", () => {
-  it("identifica o clique e conserva as regras de conteúdo e a aprovação", () => {
+describe("instruction requests only the customer-facing message", () => {
+  it("identifies the click and preserves content rules and approval", () => {
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("Suggest reply");
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("A team member clicked \"Suggest reply\" and asked for a text for this conversation.");
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/The content rules and the sending chain still apply:/);
@@ -99,7 +99,7 @@ describe("a instrução pede somente a mensagem destinada ao cliente", () => {
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toMatch(/approval/);
   });
 
-  it("não pede justificativa privada no corpo que poderá ser aprovado", () => {
+  it("does not request private reasoning in the approvable body", () => {
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).not.toMatch(/diga|explique|motivo|para quem vai revisar/i);
     expect(INSTRUCAO_DO_PEDIDO_HUMANO).toContain("Call send_message once, in the conversation's language, with only the message meant for the customer.");
   });

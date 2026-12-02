@@ -1,34 +1,34 @@
 #!/usr/bin/env bash
-# Idioma da LINHA DE COMANDO do kit — o idioma em que install.sh/_common.sh
-# falam com quem instala. É DISTINTO do idioma que o CRM instalado usa com os
-# clientes da empresa (aquele mora em user_metadata.locale/organizations, e
-# continua todo em português por padrão, escolhido pela pessoa na tela).
+# Kit COMMAND-LINE language — the language install.sh/_common.sh use to
+# communicate with the installer. It is SEPARATE from the language the installed CRM
+# uses with the company's customers (stored in user_metadata.locale/organizations,
+# still Portuguese by default, selected by the user on screen).
 #
-# Quem decide o idioma é `perguntar_idioma_cli` (só o install.sh a chama), e ela
-# consulta, nesta ordem: DESKCOMM_IDIOMA_CLI no ambiente, a linha guardada no
-# .env de uma execução anterior e, por último, a pergunta interativa. Este
-# arquivo NÃO lê o ambiente ao ser carregado: `update.sh` e os demais scripts o
-# recarregam DEPOIS de `load_env` (que traz DESKCOMM_IDIOMA_CLI do .env), e ler
-# lá misturaria mensagens em espanhol de `_common.sh` com as em português do
-# próprio script. Sem `perguntar_idioma_cli`, o idioma é pt-BR — o original de
-# todo texto deste kit, e o que qualquer instalação existente continua vendo.
+# `perguntar_idioma_cli` selects the language (only install.sh calls it), checking
+# in this order: DESKCOMM_IDIOMA_CLI in the environment, the line saved in
+# .env by a previous run, and finally the interactive prompt. This
+# file does NOT read the environment when loaded: `update.sh` and the other scripts
+# reload it AFTER `load_env` (which loads DESKCOMM_IDIOMA_CLI from .env); reading
+# it here would mix Spanish messages from `_common.sh` with Portuguese messages
+# from the script itself. Without `perguntar_idioma_cli`, the language is pt-BR —
+# the original language of all kit text, still shown by every existing installation.
 IDIOMA_CLI=en
 
-# Tabela pt-BR → es. A CHAVE é sempre o texto em português, byte a byte — o
-# mesmo contrato de lib/i18n/dicionario.ts na aplicação web: a chave nunca
-# muda, só o valor por idioma. Mensagem com valor que só existe em tempo de
-# execução (nome de arquivo, URL, número, saída de outro comando) usa
-# placeholders {1}, {2}… na chave E no valor; quem chama passa os valores como
-# argumentos de t(), nunca embutidos na chave. Placeholder por posição, e não
-# %s do printf, porque texto de erro real às vezes carrega um % de verdade
-# (porcentagem, encoding de URL) — com {N} isso nunca precisa de escape.
-# A tabela só é montada em bash >= 4.4. Em 4.2 (CentOS 7) a atribuição composta
-# recusa toda chave que começa com "[" ou contém "[…]" ("bad array subscript"):
-# a tabela sairia furada e com erros no terminal. Medido com bash:4.2 (falha),
-# 4.4, 5.0, 5.1 e 5.2 (carregam); 4.3 não foi testado, e 4.4 é o piso medido.
-# Sem tabela, t() devolve a própria chave em português — o comportamento que
-# esse bash sempre teve — e perguntar_idioma_cli não oferece o espanhol.
-# I18N_BASH_MINIMO (major*100+minor) existe para os testes simularem bash antigo.
+# pt-BR → es table. The KEY is always the Portuguese text, byte for byte — the
+# same contract as lib/i18n/dicionario.ts in the web application: the key never
+# changes, only the per-language value. Messages with values only available at
+# runtime (file names, URLs, numbers, output from another command) use
+# placeholders {1}, {2}… in BOTH key and value; callers pass the values as
+# arguments to t(), never embedded in the key. Positional placeholders, rather
+# than printf's %s, because real error text sometimes contains a literal %
+# (percentages, URL encoding) — with {N}, this never needs escaping.
+# The table is only built on bash >= 4.4. On 4.2 (CentOS 7), compound assignment
+# rejects any key starting with "[" or containing "[…]" ("bad array subscript"):
+# the table would be incomplete and print errors. Measured with bash:4.2 (fails),
+# 4.4, 5.0, 5.1 and 5.2 (load); 4.3 was not tested, and 4.4 is the measured minimum.
+# Without a table, t() returns the Portuguese key itself — this bash version's
+# original behavior — and perguntar_idioma_cli does not offer Spanish.
+# I18N_BASH_MINIMO (major*100+minor) lets tests simulate older bash versions.
 _I18N_TABELA=0
 if [ $((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1])) -ge "${I18N_BASH_MINIMO:-404}" ]; then
 _I18N_TABELA=1
@@ -1011,21 +1011,21 @@ identify its network and set TRAEFIK_NETWORK=<name> in .env before trying again.
 )
 fi
 
-# t <texto-modelo-em-pt-BR> [valor-de-{1}] [valor-de-{2}]…
-# Devolve o texto pronto: em es quando IDIOMA_CLI=es E existe tradução na
-# tabela; em pt-BR em qualquer outro caso — padrão do kit, e também a rede de
-# segurança de uma mensagem nova ainda sem entrada na tabela (nunca uma tela
-# em branco por falta de tradução).
+# t <pt-BR-template-text> [value-for-{1}] [value-for-{2}]…
+# Returns the completed text: in es when IDIOMA_CLI=es AND a translation exists
+# in the table; in pt-BR otherwise — the kit default, also serving as a
+# safety net for new messages not yet in the table (never a blank screen
+# because a translation is missing).
 #
-# Os {N} são trocados em DUAS passadas: primeiro viram um marcador que texto
-# nenhum contém, depois recebem o argumento. Numa passada só, um argumento que
-# trouxesse "{2}" dentro (um caminho, uma URL, uma saída de comando) seria
-# trocado de novo pelo segundo argumento.
-# As atribuições abaixo NÃO levam aspas externas de propósito: em bash 4.2 as aspas
-# internas do padrão e da substituição viram literais quando a expansão inteira está
-# entre aspas (saía `("1")` em vez de `(x)`); numa atribuição não há separação de
-# palavras, então as aspas externas nada protegiam. Chave vazia devolve vazio — em es,
-# `_ES[""]` aborta o script com "bad array subscript".
+# The {N} placeholders are replaced in TWO passes: first with a marker absent
+# from all text, then with the argument. In one pass, an argument containing
+# "{2}" (a path, URL, or command output) would be replaced again
+# by the second argument.
+# The assignments below deliberately have NO outer quotes: in bash 4.2, the inner
+# quotes in the pattern and replacement become literal when the whole expansion
+# is quoted (producing `("1")` instead of `(x)`); assignments do not split
+# words, so outer quotes provided no protection. An empty key returns empty — in es,
+# `_ES[""]` aborts the script with "bad array subscript".
 t() {
   local chave="${1-}"; shift || true
   local texto="$chave"
@@ -1044,13 +1044,13 @@ t() {
   printf '%s' "$texto"
 }
 
-# Lê DESKCOMM_IDIOMA_CLI de um .env SEM executá-lo (nunca `source`): só a linha
-# exata da chave e só os dois valores válidos. Devolve 1 se não achar.
+# Reads DESKCOMM_IDIOMA_CLI from .env WITHOUT executing it (never `source`): only
+# the exact key's line and the two valid values. Returns 1 if not found.
 _i18n_idioma_do_env() {
   local arq="$1" linha val
   [ -f "$arq" ] || return 1
-  # A ÚLTIMA ocorrência vence (é o que `load_env` faz) e um fim de linha CRLF não
-  # invalida o valor.
+  # The LAST occurrence wins (as in `load_env`), and a CRLF line ending does not
+  # invalidate the value.
   linha="$(grep -E '^DESKCOMM_IDIOMA_CLI=' "$arq" 2>/dev/null | tail -n 1)" || return 1
   [ -n "$linha" ] || return 1
   val="${linha#DESKCOMM_IDIOMA_CLI=}"; val="${val%$'\r'}"
@@ -1061,9 +1061,9 @@ _i18n_idioma_do_env() {
   esac
 }
 
-# Em bash sem a tabela (< 4.4) o espanhol não existe. Avisa, em português e em
-# espanhol e no stderr, só a quem o pediu (variável ou .env) ou a quem seria
-# perguntado; quem não pediu nada segue em português sem ruído novo.
+# Bash versions without the table (< 4.4) do not support Spanish. Warn on stderr,
+# in Portuguese and Spanish, only when requested (variable or .env) or when the
+# user would be prompted; otherwise continue in Portuguese without extra noise.
 _i18n_avisar_bash_antigo() {
   local pediu=0
   [ "${DESKCOMM_IDIOMA_CLI:-}" = "es" ] && pediu=1
@@ -1074,15 +1074,15 @@ _i18n_avisar_bash_antigo() {
   printf '%s\n' "Aviso: el español requiere bash 4.4 o superior; la instalación seguirá en portugués." >&2
 }
 
-# Decide o idioma da CLI — o primeiro passo do install.sh, antes de qualquer
-# outra saída, para o resto da instalação já nascer no idioma escolhido.
-# Ordem, e a primeira que responder vence:
-#   1. DESKCOMM_IDIOMA_CLI (pt-BR ou es) no ambiente — escolha explícita, também
-#      para quem roda com --yes ou fora de terminal;
-#   2. a linha guardada no .env de uma execução anterior (o da pasta atual ou o
-#      de $REPO_DIR): a instalação NÃO pergunta de novo, e uma reexecução com
-#      --yes mantém o idioma escolhido em vez de sobrescrevê-lo com pt-BR;
-#   3. a pergunta, só se interativo (com --yes ou sem terminal, fica em pt-BR).
+# Selects the CLI language — install.sh's first step, before any other output,
+# so the rest of the installation starts in the selected language.
+# Priority order; the first available value wins:
+#   1. DESKCOMM_IDIOMA_CLI (pt-BR or es) in the environment — an explicit choice,
+#      also for runs with --yes or outside a terminal;
+#   2. the line saved in .env by a previous run (in the current directory or
+#      $REPO_DIR): installation does NOT ask again, and rerunning with
+#      --yes keeps the selected language instead of overwriting it with pt-BR;
+#   3. the prompt, only when interactive (with --yes or no terminal, use pt-BR).
 perguntar_idioma_cli() {
   IDIOMA_CLI=en
   export DESKCOMM_IDIOMA_CLI="$IDIOMA_CLI"

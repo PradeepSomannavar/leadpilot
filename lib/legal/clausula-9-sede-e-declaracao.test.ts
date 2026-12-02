@@ -4,19 +4,19 @@ import { PROVEDORES, PROVEDORES_DE_DECISAO } from "@/lib/ai/pontos/provedores";
 import { PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
 import { clausulaDeTransferenciaInternacional } from "@/lib/legal/operador";
 
-interface LinhaMedida {
+interface RowMeasurement {
   id: string;
-  /** O código que a tela e o contrato imprimem. */
+
   pais: string;
-  /** Sede registrada pelo catálogo (#4588). */
+
   sede: string | null;
-  /** O que o provedor declara sobre a região de processamento. */
+
   paisDeclarado: string | null;
-  /** A fonte da declaração, quando existe. */
+
   fonte: { url: string; consultadoEm: string } | null;
 }
 
-const MEDIDO: readonly LinhaMedida[] = [
+const MEASURED: readonly RowMeasurement[] = [
   { id: "anthropic", pais: "US", sede: "US", paisDeclarado: null, fonte: null },
   { id: "openai", pais: "US", sede: "US", paisDeclarado: null, fonte: null },
   { id: "openai-assinatura", pais: "US", sede: "US", paisDeclarado: null, fonte: null },
@@ -38,11 +38,11 @@ const MEDIDO: readonly LinhaMedida[] = [
   { id: "elevenlabs", pais: "desconhecido", sede: null, paisDeclarado: null, fonte: null },
 ];
 
-/** O catálogo inteiro, como a cláusula 9 o lê: conversa + decisão + serviço. */
-const CATALOGO = [...PROVEDORES, ...PROVEDORES_DE_DECISAO, ...PROVEDORES_DE_SERVICO];
 
-/** Os seis que a cláusula tratava como declarantes sem que tivessem declarado. */
-const COM_SEDE_NO_CATALOGO = [
+const CATALOG = [...PROVEDORES, ...PROVEDORES_DE_DECISAO, ...PROVEDORES_DE_SERVICO];
+
+
+const WITH_HEADQUARTERS_IN_CATALOG = [
   "anthropic",
   "openai",
   "openai-assinatura",
@@ -51,50 +51,50 @@ const COM_SEDE_NO_CATALOGO = [
   "typesafe",
 ] as const;
 
-describe("catálogo — sede e declaração são campos diferentes (#4588)", () => {
-  it("a tabela medida: cada provedor com o país, a sede e a declaração de hoje", () => {
-    const tabela = CATALOGO.map((p) => ({
+describe("catalog — headquarters and declaration are distinct fields (#4588)", () => {
+  it("measured table: each provider with current country, headquarters and declaration", () => {
+    const table = CATALOG.map((p) => ({
       id: p.id,
       pais: p.pais,
       sede: p.sede,
       paisDeclarado: p.paisDeclarado,
       fonte: p.fonteDoPais,
     }));
-    expect(tabela).toEqual(MEDIDO);
+    expect(table).toEqual(MEASURED);
   });
 
-  it("nenhum dos seis provedores da sede tem país declarado no catálogo", () => {
-    for (const id of COM_SEDE_NO_CATALOGO) {
-      const p = CATALOGO.find((provedor) => provedor.id === id);
+  it("none of six headquarters providers declares country in catalog", () => {
+    for (const id of WITH_HEADQUARTERS_IN_CATALOG) {
+      const p = CATALOG.find((provider) => provider.id === id);
       expect(p, `${id} sumiu do catálogo`).toBeDefined();
       expect(p?.pais).toBe("US");
       expect(p?.sede, `${id}: a sede registrada é o que o catálogo sabe dele`).toBe("US");
-      // A asserção que o #4588 existe para prender: sem fonte, não há declaração
-      // — e o campo novo não pode ser preenchido "de herança" a partir da sede.
+
+
       expect(p?.paisDeclarado, `${id} não publica onde processa`).toBeNull();
       expect(p?.fonteDoPais).toBeNull();
     }
   });
 
-  it("a DeepSeek declara, e a declaração tem URL e data próprias", () => {
-    const deepseek = CATALOGO.find((p) => p.id === "deepseek");
+  it("DeepSeek declares country with its own URL and date", () => {
+    const deepseek = CATALOG.find((p) => p.id === "deepseek");
     expect(deepseek?.paisDeclarado).toBe("CN");
     expect(deepseek?.fonteDoPais?.url).toMatch(/^https:\/\/cdn\.deepseek\.com\//);
     expect(deepseek?.fonteDoPais?.consultadoEm).toBe("2026-11-12");
   });
 });
 
-describe("cláusula 9 — quem não declarou não aparece como declarante", () => {
-  it.each(COM_SEDE_NO_CATALOGO)("%s entra pela SEDE, nunca como 'declaração do provedor'", (id) => {
-    const texto = clausulaDeTransferenciaInternacional([id]);
+describe("clause 9 — undeclared providers do not appear as declarants", () => {
+  it.each(WITH_HEADQUARTERS_IN_CATALOG)("%s enters through HEADQUARTERS, never as provider declaration", (id) => {
+    const text = clausulaDeTransferenciaInternacional([id]);
 
-    expect(texto).toContain("headquarters in the United States");
-    // A frase do defeito: "conforme a declaração de cada provedor".
-    expect(texto).not.toContain("provider's declaration");
-    expect(texto).not.toContain("as declared by each provider");
-    // Data de declaração não existe para quem não declarou — e a da DeepSeek
-    // (12/11/2026) é o que uma data de declaração parece.
-    expect(texto).not.toContain("12/11/2026");
+    expect(text).toContain("headquarters in the United States");
+
+    expect(text).not.toContain("provider's declaration");
+    expect(text).not.toContain("as declared by each provider");
+
+
+    expect(text).not.toContain("12/11/2026");
   });
 
   it.each([
@@ -104,61 +104,61 @@ describe("cláusula 9 — quem não declarou não aparece como declarante", () =
     ["google", "Google", "doesn't declare the processing region"],
     ["openrouter", "OpenRouter", "the processing region varies with each call, depending on the model"],
     ["typesafe", "TypeSafe AI", "there's no declaration of the processing region recorded in the system"],
-  ])("a linha da sede de %s diz só o que o catálogo registra sobre a região", (id, nome, regiao) => {
-    const texto = clausulaDeTransferenciaInternacional([id]);
+  ])("%s headquarters row states only catalog-recorded region facts", (id, name, region) => {
+    const text = clausulaDeTransferenciaInternacional([id]);
 
-    expect(texto).toContain(
-      `${nome} (headquarters in the United States — of whoever receives the content; ${regiao}, see the provider's policy)`,
+    expect(text).toContain(
+      `${name} (headquarters in the United States — of whoever receives the content; ${region}, see the provider's policy)`,
     );
   });
 
-  it("a OpenAI nunca aparece como quem não declara a região", () => {
-    const texto = clausulaDeTransferenciaInternacional(["openai", "openai-assinatura"]);
-    expect(texto).not.toContain("doesn't declare");
+  it("OpenAI never appears as not declaring region", () => {
+    const text = clausulaDeTransferenciaInternacional(["openai", "openai-assinatura"]);
+    expect(text).not.toContain("doesn't declare");
   });
 
-  it("provedor que não declara NADA continua aparecendo, com a frase própria", () => {
-    const texto = clausulaDeTransferenciaInternacional(["requesty"]);
+  it("provider declaring NOTHING still appears with own message", () => {
+    const text = clausulaDeTransferenciaInternacional(["requesty"]);
 
-    expect(texto).toContain("Requesty (doesn't declare the country; see the provider's policy)");
-    expect(texto).not.toContain("declaração do provedor");
+    expect(text).toContain("Requesty (doesn't declare the country; see the provider's policy)");
+    expect(text).not.toContain("declaração do provedor");
   });
 
-  it("endpoint próprio não vira sede nem declaração", () => {
-    const texto = clausulaDeTransferenciaInternacional(["custom"]);
+  it("custom endpoint becomes neither headquarters nor declaration", () => {
+    const text = clausulaDeTransferenciaInternacional(["custom"]);
 
-    expect(texto).toContain("Custom provider (on the operator's server)");
-    expect(texto).not.toContain("provider's declaration");
-    expect(texto).not.toContain("headquarters in the United States");
+    expect(text).toContain("Custom provider (on the operator's server)");
+    expect(text).not.toContain("provider's declaration");
+    expect(text).not.toContain("headquarters in the United States");
   });
 });
 
-describe("cláusula 9 — quem declarou aparece com fonte e data", () => {
-  it("a DeepSeek leva o país declarado e a data da consulta na própria linha", () => {
-    const texto = clausulaDeTransferenciaInternacional(["deepseek"]);
+describe("clause 9 — declared provider appears with source and date", () => {
+  it("DeepSeek row includes declared country and query date", () => {
+    const text = clausulaDeTransferenciaInternacional(["deepseek"]);
 
-    expect(texto).toContain("DeepSeek (China — provider's declaration, consulted on 12/11/2026)");
-    // A data do catálogo é da SEDE, e a DeepSeek tem sede: as duas aparecem, e
-    // cada uma no seu lugar — a declaração na linha, a conferência no parágrafo.
-    expect(texto).not.toContain("Estados Unidos");
+    expect(text).toContain("DeepSeek (China — provider's declaration, consulted on 12/11/2026)");
+
+
+    expect(text).not.toContain("Estados Unidos");
   });
 
-  it("com todos os provedores ativos, uma única linha é declaração", () => {
-    const texto = clausulaDeTransferenciaInternacional(
-      CATALOGO.filter((p) => p.pais !== "operador").map((p) => p.id),
+  it("with all providers active, only one row is a declaration", () => {
+    const text = clausulaDeTransferenciaInternacional(
+      CATALOG.filter((p) => p.pais !== "operador").map((p) => p.id),
     );
 
-    expect(texto.match(/provider's declaration/g)).toHaveLength(1);
-    expect(texto).toContain("DeepSeek (China — provider's declaration, consulted on 12/11/2026)");
-    // As seis sedes aparecem como sede, e a frase do defeito não volta em
-    // nenhuma forma.
-    expect(texto.match(/headquarters in the United States/g)).toHaveLength(6);
-    expect(texto).not.toContain("as declared by each provider");
+    expect(text.match(/provider's declaration/g)).toHaveLength(1);
+    expect(text).toContain("DeepSeek (China — provider's declaration, consulted on 12/11/2026)");
+
+
+    expect(text.match(/headquarters in the United States/g)).toHaveLength(6);
+    expect(text).not.toContain("as declared by each provider");
   });
 
-  it("a data da declaração sai do provedor, não do catálogo", () => {
-    const texto = clausulaDeTransferenciaInternacional(["deepseek"]);
-    expect(texto).toContain("— provider's declaration, consulted on 12/11/2026)");
-    expect(texto).not.toContain("13/11/2026");
+  it("declaration date comes from provider, not catalog", () => {
+    const text = clausulaDeTransferenciaInternacional(["deepseek"]);
+    expect(text).toContain("— provider's declaration, consulted on 12/11/2026)");
+    expect(text).not.toContain("13/11/2026");
   });
 });

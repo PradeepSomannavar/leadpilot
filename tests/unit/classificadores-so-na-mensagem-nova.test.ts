@@ -19,32 +19,32 @@ const base = {
 };
 
 describe("classificadoresDoTurno", () => {
-  it("turno da mensagem nova: os dois rodam", () => {
+  it("new message shift: both rotate", () => {
     expect(classificadoresDoTurno(base)).toEqual({ estagio: true, manipulacao: true });
   });
 
-  it("a prévia (sem job) simula mensagem nova e classifica", () => {
+  it("the preview (without job) simulates new message and classifies", () => {
     expect(classificadoresDoTurno({ ...base, jobKind: null })).toEqual({ estagio: true, manipulacao: true });
   });
 
-  it("follow-up e resposta de caso não reclassificam a mensagem que o turno dela já classificou", () => {
+  it("follow-up and case response do not reclassify the message that her turn already classified", () => {
     for (const jobKind of ["followup_turn", "case_reply_turn"]) {
       expect(classificadoresDoTurno({ ...base, jobKind }), jobKind).toEqual({ estagio: false, manipulacao: false });
     }
   });
 
-  it("estágio sem quem o confirme (update_lead_state com o Operador) não é pago", () => {
+  it("internship without someone confirming it (update_lead_state with the Operator) is not paid", () => {
     expect(classificadoresDoTurno({ ...base, temQuemConfirmeOEstagio: false })).toEqual({
       estagio: false,
       manipulacao: true,
     });
   });
 
-  it("mensagem vazia não vai ao classificador de manipulação", () => {
+  it("empty message does not go to the handling classifier", () => {
     expect(classificadoresDoTurno({ ...base, ultimaMensagemDoCliente: "   " }).manipulacao).toBe(false);
   });
 
-  it("knob e camada desligados continuam mandando", () => {
+  it("knob and layer turned off continue sending", () => {
     expect(classificadoresDoTurno({ ...base, estagioLigado: false, manipulacaoLigada: false })).toEqual({
       estagio: false,
       manipulacao: false,
@@ -52,31 +52,31 @@ describe("classificadoresDoTurno", () => {
   });
 });
 
-describe("a fiação no turno", () => {
-  const fonte = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
-  const inicio = fonte.indexOf("const [stageResultado, jailbreakVerdict, manipulacaoDoJev] = await Promise.all([");
-  const array = fonte.slice(inicio, fonte.indexOf("perguntaAoJev,\n    ])", inicio));
+describe("the wiring in turn", () => {
+  const source = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
+  const start = source.indexOf("const [stageResultado, jailbreakVerdict, manipulacaoDoJev] = await Promise.all([");
+  const array = source.slice(start, source.indexOf("perguntaAoJev,\n    ])", start));
 
-  it("o Promise.all dos classificadores existe onde este teste procura", () => {
-    expect(inicio).toBeGreaterThan(-1);
+  it("the Promise.all of classifiers exists where this test looks for", () => {
+    expect(start).toBeGreaterThan(-1);
     expect(array).toContain("classifyStage(");
     expect(array).toContain("classifyJailbreak(");
   });
 
-  it("cada classificador é condicionado pela decisão de `classificadoresDoTurno`", () => {
-    const antesDoEstagio = array.slice(0, array.indexOf("classifyStage("));
-    const antesDaManipulacao = array.slice(array.indexOf("Promise.resolve(null),"), array.indexOf("classifyJailbreak("));
-    expect(antesDoEstagio).toMatch(/vaiClassificar\.estagio\s*\?\s*$/);
-    expect(antesDaManipulacao).toMatch(/vaiClassificar\.manipulacao\s*\?\s*$/);
-    expect(fonte).toMatch(/const vaiClassificar = classificadoresDoTurno\(\{/);
+  it("each classifier is conditioned by the decision of `classificadoresDoTurno`", () => {
+    const beforeStage = array.slice(0, array.indexOf("classifyStage("));
+    const beforeManipulation = array.slice(array.indexOf("Promise.resolve(null),"), array.indexOf("classifyJailbreak("));
+    expect(beforeStage).toMatch(/vaiClassificar\.estagio\s*\?\s*$/);
+    expect(beforeManipulation).toMatch(/vaiClassificar\.manipulacao\s*\?\s*$/);
+    expect(source).toMatch(/const vaiClassificar = classificadoresDoTurno\(\{/);
   });
 
-  it("o classificador de estágio recebe o resumo do checkpoint vigente", () => {
+  it("the stage classifier receives the summary of the current checkpoint", () => {
     expect(array).toMatch(/resumo: effectivePrevious\?\.rolling_summary \?\? null,/);
   });
 });
 
-function contexto(n: number, over: Partial<LeadContext> = {}): LeadContext {
+function context(n: number, over: Partial<LeadContext> = {}): LeadContext {
   return {
     lead_id: "6f1c2b8e-1111-4111-8111-111111111111",
     contact: {
@@ -99,47 +99,47 @@ function contexto(n: number, over: Partial<LeadContext> = {}): LeadContext {
 }
 
 describe("buildClassifierMessage", () => {
-  it("não carrega telefone, e-mail, ids nem carimbos de hora", () => {
-    const texto = buildClassifierMessage(contexto(4), "contacted");
-    expect(texto).not.toContain("+5511987654321");
-    expect(texto).not.toContain("maria@exemplo.com");
-    expect(texto).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
-    expect(texto).not.toContain("2026-09-02");
-    expect(texto).toContain("cliente: mensagem 0");
-    expect(texto).toContain("loja: mensagem 1");
+  it("does not load phone, email, ids or time stamps", () => {
+    const text = buildClassifierMessage(context(4), "contacted");
+    expect(text).not.toContain("+5511987654321");
+    expect(text).not.toContain("maria@exemplo.com");
+    expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+    expect(text).not.toContain("2026-09-02");
+    expect(text).toContain("cliente: mensagem 0");
+    expect(text).toContain("loja: mensagem 1");
   });
 
-  it("lê só as últimas mensagens — o que veio antes chega pelo resumo", () => {
-    const texto = buildClassifierMessage(contexto(30), "qualifying", "Quer 3 licenças, decide com o sócio.");
-    expect(texto).toContain(`mensagem ${30 - MENSAGENS_PARA_O_ESTAGIO}`);
-    expect(texto).not.toContain(`mensagem ${30 - MENSAGENS_PARA_O_ESTAGIO - 1}\n`);
-    expect(texto).toContain("## Summary of what came before\nQuer 3 licenças, decide com o sócio.");
+  it("read only the last messages — what came before comes in the summary", () => {
+    const text = buildClassifierMessage(context(30), "qualifying", "Quer 3 licenças, decide com o sócio.");
+    expect(text).toContain(`mensagem ${30 - MENSAGENS_PARA_O_ESTAGIO}`);
+    expect(text).not.toContain(`mensagem ${30 - MENSAGENS_PARA_O_ESTAGIO - 1}\n`);
+    expect(text).toContain("## Summary of what came before\nQuer 3 licenças, decide com o sócio.");
   });
 
-  it("resumo vazio não abre seção", () => {
-    expect(buildClassifierMessage(contexto(2), "new", "  ")).not.toContain("Summary");
+  it("empty summary does not open section", () => {
+    expect(buildClassifierMessage(context(2), "new", "  ")).not.toContain("Summary");
   });
 
-  it("corta mensagem longa (um PDF não decide estágio pelo tamanho)", () => {
-    const longo = contexto(1);
-    longo.messages[0]!.body = "x".repeat(5000);
-    const texto = buildClassifierMessage(longo, "new");
-    expect(texto.length).toBeLessThan(2500);
-    expect(texto).toContain("…");
+  it("cuts long message (a PDF doesn't decide stage by size)", () => {
+    const long = context(1);
+    long.messages[0]!.body = "x".repeat(5000);
+    const text = buildClassifierMessage(long, "new");
+    expect(text.length).toBeLessThan(2500);
+    expect(text).toContain("…");
   });
 
-  it("leva o desfecho da última proposta, que separa negociação de ganho/perda", () => {
-    const texto = buildClassifierMessage(
-      contexto(2, {
+  it("takes the outcome of the last proposal, which separates gain/loss negotiation", () => {
+    const text = buildClassifierMessage(
+      context(2, {
         last_proposal: { status: "recusada", total_cents: 100, decision_reason: "achou caro", numero: 1, ano: 2026 },
       }),
       "negotiating",
     );
-    expect(texto).toContain("## Last proposal\nrecusada (motivo: achou caro)");
+    expect(text).toContain("## Last proposal\nrecusada (motivo: achou caro)");
   });
 
-  it("fica bem menor que o JSON inteiro de antes", () => {
-    const ctx = contexto(20);
+  it("it is much smaller than the entire JSON before", () => {
+    const ctx = context(20);
     expect(buildClassifierMessage(ctx, "contacted").length).toBeLessThan(JSON.stringify(ctx).length * 0.6);
   });
 });

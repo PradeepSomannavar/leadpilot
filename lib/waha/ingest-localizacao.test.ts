@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-// ingest.ts importa @/lib/audit (→ supabase/server → validação de env);
-// o mock corta a cadeia sem tocar no que está sob teste.
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import {
@@ -13,7 +11,7 @@ import {
   type WahaPayload,
 } from "@/lib/waha/ingest";
 
-interface LinhaMessage {
+interface RowMessage {
   id: string;
   organization_id: string;
   conversation_id?: string | null;
@@ -27,15 +25,14 @@ interface LinhaMessage {
   [k: string]: unknown;
 }
 
-interface Duplo {
+interface Double {
   admin: unknown;
-  messages: LinhaMessage[];
+  messages: RowMessage[];
   rpcs: Array<{ fn: string; args: Record<string, unknown> }>;
 }
 
-/** Admin de mentira com um "banco" em memória só de `messages`. */
-function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo {
-  const messages: LinhaMessage[] = preexistentes.map((m, i) => ({
+function databaseOfLie(preexistingItems: Array<Partial<RowMessage>> = []): Double {
+  const messages: RowMessage[] = preexistingItems.map((m, i) => ({
     id: `pre-${i + 1}`,
     organization_id: "org-1",
     external_id: null,
@@ -43,45 +40,43 @@ function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo
   }));
   const rpcs: Array<{ fn: string; args: Record<string, unknown> }> = [];
 
-  const consulta = (nome: string) => {
-    const filtros: Array<[string, unknown]> = [];
-    const diferentes: Array<[string, unknown]> = [];
-    // `%\_<bare>` → casa qualquer `external_id` que TERMINE com `_<bare>`
-    // (o LIKE de sufixo da resolução; ver `resolverMensagemCitada`).
-    let sufixo: string | null = null;
-    let externos: string[] | null = null;
+  const query = (nameLocal: string) => {
+    const filters: Array<[string, unknown]> = [];
+    const differentItems: Array<[string, unknown]> = [];
+    let suffix: string | null = null;
+    let externalItems: string[] | null = null;
 
-    const casam = () => {
-      if (nome !== "messages") return [];
+    const match = () => {
+      if (nameLocal !== "messages") return [];
       return messages.filter(
         (m) =>
-          filtros.every(([c, v]) => (Array.isArray(v) ? v.includes(m[c]) : (m[c] ?? null) === v)) &&
-          diferentes.every(([c, v]) => m[c] !== v) &&
-          (externos === null || (m.external_id !== null && externos.includes(m.external_id))) &&
-          (sufixo === null || (typeof m.external_id === "string" && m.external_id.endsWith(sufixo))),
+          filters.every(([c, v]) => (Array.isArray(v) ? v.includes(m[c]) : (m[c] ?? null) === v)) &&
+          differentItems.every(([c, v]) => m[c] !== v) &&
+          (externalItems === null || (m.external_id !== null && externalItems.includes(m.external_id))) &&
+          (suffix === null || (typeof m.external_id === "string" && m.external_id.endsWith(suffix))),
       );
     };
 
     const q = {
-      eq(coluna: string, valor: unknown) {
-        filtros.push([coluna, valor]);
+      eq(column: string, value: unknown) {
+        filters.push([column, value]);
         return q;
       },
-      in(coluna: string, valores: string[]) {
-        if (coluna === "external_id") externos = valores;
-        else filtros.push([coluna, valores]);
+      in(columnLocal: string, values: string[]) {
+        if (columnLocal === "external_id") externalItems = values;
+        else filters.push([columnLocal, values]);
         return q;
       },
-      is(coluna: string, valor: unknown) {
-        filtros.push([coluna, valor]);
+      is(columnLocal2: string, valueLocal: unknown) {
+        filters.push([columnLocal2, valueLocal]);
         return q;
       },
-      neq(coluna: string, valor: unknown) {
-        diferentes.push([coluna, valor]);
+      neq(columnLocal3: string, valueLocal2: unknown) {
+        differentItems.push([columnLocal3, valueLocal2]);
         return q;
       },
-      like(coluna: string, padrao: string) {
-        if (coluna === "external_id" && padrao.startsWith("%\\_")) sufixo = "_" + padrao.slice(3);
+      like(columnLocal4: string, defaultLocal: string) {
+        if (columnLocal4 === "external_id" && defaultLocal.startsWith("%\\_")) suffix = "_" + defaultLocal.slice(3);
         return q;
       },
       gte() {
@@ -94,53 +89,49 @@ function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo
         return q;
       },
       then(ok: (v: unknown) => unknown) {
-        // `ehEcoDeEnvioNosso` lê uma LISTA (sem `.maybeSingle()`) no caminho
-        // fromMe; responder no formato certo mantém o caminho inteiro exercido.
-        return Promise.resolve(ok({ data: casam(), error: null }));
+        return Promise.resolve(ok({ data: match(), error: null }));
       },
       async maybeSingle() {
-        return { data: casam()[0] ?? null, error: null };
+        return { data: match()[0] ?? null, error: null };
       },
     };
     return q;
   };
 
-  const tabela = (nome: string) => ({
-    select: () => consulta(nome),
-    insert: (linha: Record<string, unknown>) => ({
+  const table = (nameLocal2: string) => ({
+    select: () => query(nameLocal2),
+    insert: (row: Record<string, unknown>) => ({
       select: () => ({
         async maybeSingle() {
-          if (nome !== "messages") return { data: { id: "x" }, error: null };
-          const externo = linha.external_id as string | null;
-          const colide =
-            externo !== null &&
-            messages.some((m) => m.organization_id === linha.organization_id && m.external_id === externo);
-          if (colide) {
+          if (nameLocal2 !== "messages") return { data: { id: "x" }, error: null };
+          const external = row.external_id as string | null;
+          const collides =
+            external !== null &&
+            messages.some((m) => m.organization_id === row.organization_id && m.external_id === external);
+          if (collides) {
             return {
               data: null,
               error: { code: "23505", message: 'duplicate key value violates "messages_org_external_id_unique"' },
             };
           }
-          const nova = { id: `msg-${messages.length + 1}`, ...linha } as LinhaMessage;
-          messages.push(nova);
-          return { data: { id: nova.id }, error: null };
+          const newLocal = { id: `msg-${messages.length + 1}`, ...row } as RowMessage;
+          messages.push(newLocal);
+          return { data: { id: newLocal.id }, error: null };
         },
       }),
     }),
-    // Encadeável em qualquer profundidade/ordem — `pausarIaPorAtendimentoManual`
-    // (`lib/escalacao/atendimento-manual.ts`) faz `.update(...).eq().eq()`.
     update: () => {
-      const encadeavel: { error: null; eq: () => typeof encadeavel; in: () => typeof encadeavel } = {
+      const chainable: { error: null; eq: () => typeof chainable; in: () => typeof chainable } = {
         error: null,
-        eq: () => encadeavel,
-        in: () => encadeavel,
+        eq: () => chainable,
+        in: () => chainable,
       };
-      return encadeavel;
+      return chainable;
     },
   });
 
   const admin = {
-    from: (nome: string) => tabela(nome),
+    from: (nameLocal3: string) => table(nameLocal3),
     rpc: async (fn: string, args: Record<string, unknown>) => {
       rpcs.push({ fn, args });
       if (fn === "fn_upsert_wa_contact") return { data: "contato-1", error: null };
@@ -159,22 +150,22 @@ function envelope(payload: WahaPayload): WahaEnvelope {
 }
 
 const CHAT = "5511900000111@c.us";
-const PINO = { latitude: -23.55, longitude: -46.63, live: false, name: "Padaria Central", address: "Rua das Flores, 100" };
+const PIN = { latitude: -23.55, longitude: -46.63, live: false, name: "Padaria Central", address: "Rua das Flores, 100" };
 
-describe("o pino entra nas duas direções", () => {
-  it("o cliente mandou a localização: entra como location, com link e metadata.location", async () => {
-    const { admin, messages } = bancoDeMentira();
+describe("Location pins work in both directions", () => {
+  it("Customer location becomes location with link and metadata.location", async () => {
+    const { admin, messages } = databaseOfLie();
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      envelope({ id: `false_${CHAT}_3EB0PINO0000000000000001`, from: CHAT, fromMe: false, body: "", location: PINO, timestamp: 1_760_000_000 }),
+      envelope({ id: `false_${CHAT}_3EB0PINO0000000000000001`, from: CHAT, fromMe: false, body: "", location: PIN, timestamp: 1_760_000_000 }),
       "req-1",
     );
-    const linha = messages.find((m) => m.direction === "inbound");
-    expect(linha, "o pino do cliente foi descartado").toBeDefined();
-    expect(linha!.type).toBe("location");
-    expect(linha!.body).toBe("📍 Padaria Central — Rua das Flores, 100 — https://maps.google.com/?q=-23.55,-46.63");
-    expect(linha!.metadata?.location).toEqual({
+    const rowLocal = messages.find((m) => m.direction === "inbound");
+    expect(rowLocal, "o pino do cliente foi descartado").toBeDefined();
+    expect(rowLocal!.type).toBe("location");
+    expect(rowLocal!.body).toBe("📍 Padaria Central — Rua das Flores, 100 — https://maps.google.com/?q=-23.55,-46.63");
+    expect(rowLocal!.metadata?.location).toEqual({
       latitude: -23.55,
       longitude: -46.63,
       nome: "Padaria Central",
@@ -182,25 +173,25 @@ describe("o pino entra nas duas direções", () => {
     });
   });
 
-  it("o dono mandou a localização pelo celular: entra como outbound location", async () => {
-    const { admin, messages } = bancoDeMentira();
+  it("Owner mobile location becomes outbound location", async () => {
+    const { admin, messages } = databaseOfLie();
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
       envelope({ id: `true_${CHAT}_3EB0PINO0000000000000002`, from: CHAT, to: CHAT, fromMe: true, body: "", location: { latitude: -23.5, longitude: -46.6 }, timestamp: 1_760_000_100 }),
       "req-1",
     );
-    const linha = messages.find((m) => m.direction === "outbound");
-    expect(linha, "o pino do celular foi descartado").toBeDefined();
-    expect(linha!.type).toBe("location");
-    expect(linha!.sent_via).toBe("external_device");
-    expect(linha!.body).toBe("📍 https://maps.google.com/?q=-23.5,-46.6");
-    expect(linha!.metadata?.location).toEqual({ latitude: -23.5, longitude: -46.6 });
+    const rowLocal2 = messages.find((m) => m.direction === "outbound");
+    expect(rowLocal2, "o pino do celular foi descartado").toBeDefined();
+    expect(rowLocal2!.type).toBe("location");
+    expect(rowLocal2!.sent_via).toBe("external_device");
+    expect(rowLocal2!.body).toBe("📍 https://maps.google.com/?q=-23.5,-46.6");
+    expect(rowLocal2!.metadata?.location).toEqual({ latitude: -23.5, longitude: -46.6 });
   });
 });
 
-describe("a leitura do pino", () => {
-  it("a forma do NOWEB por dentro (`_data.message.locationMessage`) também serve", () => {
+describe("Read location pin", () => {
+  it("Accepts NOWEB _data.message.locationMessage", () => {
     const p: WahaPayload = {
       id: "x",
       body: "",
@@ -210,21 +201,20 @@ describe("a leitura do pino", () => {
     expect(resolveMessageType(p)).toBe("location");
   });
 
-  it("no WEBJS o `body` do pino é a miniatura: o corpo gravado é o do pino, não ela", () => {
+  it("WEBJS location body is a thumbnail; stored body describes the pin instead", () => {
     expect(bodyOf({ id: "x", type: "location", body: "/9j/4AAQSkZJRgABAQ…", location: { latitude: 1, longitude: 2 } })).toBe(
       "📍 https://maps.google.com/?q=1,2",
     );
   });
 
-  it("coordenada fora da Terra ou (0,0) não vira pino — e mensagem comum não muda", async () => {
+  it("Out-of-Earth coordinates or (0,0) are not pins and ordinary messages remain unchanged", async () => {
     expect(localizacaoDoPayload({ id: "x", location: { latitude: 120, longitude: 10 } })).toBeNull();
     expect(localizacaoDoPayload({ id: "x", location: { latitude: 0, longitude: 0 } })).toBeNull();
-    const comum: WahaPayload = { id: "x", body: "oi", location: null };
-    expect(resolveMessageType(comum)).toBe("text");
-    expect(bodyOf(comum)).toBe("oi");
+    const common: WahaPayload = { id: "x", body: "oi", location: null };
+    expect(resolveMessageType(common)).toBe("text");
+    expect(bodyOf(common)).toBe("oi");
 
-    // Pino inválido, sem corpo nem mídia: continua não entrando (nada de linha vazia).
-    const { admin, messages } = bancoDeMentira();
+    const { admin, messages } = databaseOfLie();
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,

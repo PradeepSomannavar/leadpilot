@@ -1,19 +1,16 @@
-/** Ciclo de vida das versões de índice — agora POR FONTE (migration 0181). */
+
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DIMENSOES_DO_EMBEDDING } from "@/lib/ai/embeddings/chave";
 
 export interface CreateVersionParams {
   organizationId: string;
-  /** A fonte que esta versão indexa. */
+
   knowledgeSourceId: string;
-  /** Histórico: o agente a partir do qual a fonte nasceu (pode ser null). */
+
   agentId: string | null;
   sourceType: string;
-  /**
-   * O modelo que VAI calcular os vetores desta versão (`modeloDeEmbedding`).
-   * Obrigatório:
-   */
+
   embeddingModel: string;
 }
 
@@ -22,7 +19,7 @@ export interface CreateVersionResult {
   versionNumber: number;
 }
 
-/** Cria uma `ai_knowledge_versions` em `status='building'` para UMA fonte. */
+
 export async function createKnowledgeVersion(
   params: CreateVersionParams,
 ): Promise<CreateVersionResult> {
@@ -53,8 +50,8 @@ export async function createKnowledgeVersion(
       description: `Indexing of ${params.sourceType}`,
       status: "building",
       is_active: false,
-      // Proveniência: sem ela, "indexado com um modelo e consultado com outro"
-      // é a falha que responde com trecho errado e nota alta.
+
+
       embedding_model: params.embeddingModel,
       embedding_dims: DIMENSOES_DO_EMBEDDING,
     })
@@ -71,7 +68,7 @@ export async function createKnowledgeVersion(
   };
 }
 
-/** Marca a versão como `ready` e grava `total_chunks` + `indexed_at`. */
+
 export async function markVersionReady(
   versionId: string,
   organizationId: string,
@@ -94,7 +91,7 @@ export async function markVersionReady(
   }
 }
 
-/** Marca a versão como `failed` com o motivo por escrito. */
+
 export async function markVersionFailed(
   versionId: string,
   organizationId: string,
@@ -113,10 +110,7 @@ export async function markVersionFailed(
   }
 }
 
-/**
- * Ativa a versão para a FONTE: aponta `ai_knowledge_sources.active_kb_version_id`
- * e desativa a anterior daquela fonte.
- */
+
 export async function activateVersion(params: {
   organizationId: string;
   knowledgeSourceId: string;

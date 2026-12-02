@@ -19,18 +19,18 @@ import type { JobRow } from "@/lib/agent-engine/queue/queue";
 const ANTHROPIC =
   "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.";
 const OPENAI = "You exceeded your current quota, please check your plan and billing details.";
-const AGORA = Date.parse("2026-09-24T12:48:49Z");
-const criadoHa = (ms: number) => ({ created_at: new Date(AGORA - ms) });
+const NOW = Date.parse("2026-09-24T12:48:49Z");
+const createdAgo = (ms: number) => ({ created_at: new Date(NOW - ms) });
 
-describe("qual erro é falta de saldo", () => {
-  it("a frase da Anthropic (400) e as da OpenAI (429) — com o provedor certo", () => {
+describe("what error is lack of balance", () => {
+  it("the phrase from Anthropic (400) and those from OpenAI (429) — with the right provider", () => {
     expect(provedorSemSaldo(Object.assign(new Error(ANTHROPIC), { statusCode: 400 }))).toBe("anthropic");
     expect(provedorSemSaldo(new Error(OPENAI))).toBe("openai");
     expect(provedorSemSaldo(new Error('429 {"error":{"code":"insufficient_quota"}}'))).toBe("openai");
   });
 
-  it("a frase 'no credits remaining' da OpenAI, embrulhada no RetryError do SDK", () => {
-    // Texto exato gravado em llm_calls numa VPS (set/2026), que caía em `erro_desconhecido`.
+  it("the OpenAI phrase 'no credits remaining', wrapped in the SDK's RetryError", () => {
+
     const retry = new Error(
       "Failed after 3 attempts. Last error: AI_APICallError: You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.",
     );
@@ -38,13 +38,13 @@ describe("qual erro é falta de saldo", () => {
     expect(normalizarErro(retry).error_code).toBe("limite_ou_saldo");
   });
 
-  it("reconhece o erro do provedor embrulhado pelo SDK", () => {
+  it("recognize SDK-wrapped provider error", () => {
     expect(provedorSemSaldo(new Error("Failed after 3 attempts", { cause: new Error(ANTHROPIC) }))).toBe(
       "anthropic",
     );
   });
 
-  it("NÃO confunde com limite de ritmo, chave recusada nem pedido malformado", () => {
+  it("DO NOT confuse with pace limit, rejected key or malformed request", () => {
     expect(provedorSemSaldo(new Error("429 rate limit reached for tokens (TPM)"))).toBeNull();
     expect(provedorSemSaldo(new Error("API key is invalid."))).toBeNull();
     expect(provedorSemSaldo(new Error("messages: at least one message is required"))).toBeNull();
@@ -52,61 +52,61 @@ describe("qual erro é falta de saldo", () => {
   });
 });
 
-describe("quando esperar a recarga", () => {
-  it("espera enquanto o job tem menos de 6 horas; depois, segue o caminho comum", () => {
-    const erro = new Error(ANTHROPIC);
-    expect(deveEsperarSaldo(criadoHa(0), erro, AGORA)).toBe(true);
-    expect(deveEsperarSaldo(criadoHa(JANELA_DA_ESPERA_MS - 1), erro, AGORA)).toBe(true);
-    expect(deveEsperarSaldo(criadoHa(JANELA_DA_ESPERA_MS), erro, AGORA)).toBe(false);
+describe("when to wait for recharge", () => {
+  it("wait while the job is less than 6 hours old; then follow the common path", () => {
+    const error = new Error(ANTHROPIC);
+    expect(deveEsperarSaldo(createdAgo(0), error, NOW)).toBe(true);
+    expect(deveEsperarSaldo(createdAgo(JANELA_DA_ESPERA_MS - 1), error, NOW)).toBe(true);
+    expect(deveEsperarSaldo(createdAgo(JANELA_DA_ESPERA_MS), error, NOW)).toBe(false);
   });
 
-  it("nunca espera por um erro que não é falta de saldo", () => {
-    expect(deveEsperarSaldo(criadoHa(0), new Error("429 rate limit reached"), AGORA)).toBe(false);
+  it("never wait for an error that is not a lack of balance", () => {
+    expect(deveEsperarSaldo(createdAgo(0), new Error("429 rate limit reached"), NOW)).toBe(false);
   });
 
-  it("tenta a cada 2 min na primeira meia hora e a cada 10 min depois", () => {
-    expect(intervaloDaEspera(criadoHa(0), AGORA)).toBe(120_000);
-    expect(intervaloDaEspera(criadoHa(29 * 60_000), AGORA)).toBe(120_000);
-    expect(intervaloDaEspera(criadoHa(30 * 60_000), AGORA)).toBe(600_000);
+  it("tries every 2 min for the first half hour and every 10 min after", () => {
+    expect(intervaloDaEspera(createdAgo(0), NOW)).toBe(120_000);
+    expect(intervaloDaEspera(createdAgo(29 * 60_000), NOW)).toBe(120_000);
+    expect(intervaloDaEspera(createdAgo(30 * 60_000), NOW)).toBe(600_000);
   });
 
-  it("o job que volta da espera é reconhecido pelo last_error", () => {
+  it("the job that returns from waiting is recognized by last_error", () => {
     expect(esperouPorSaldo({ last_error: `${PREFIXO_DA_ESPERA}${ANTHROPIC}` })).toBe(true);
     expect(esperouPorSaldo({ last_error: ANTHROPIC })).toBe(false);
     expect(esperouPorSaldo({ last_error: null })).toBe(false);
   });
 });
 
-describe("a tela de Execuções dá o nome certo à recusa", () => {
-  it("o 400 de saldo da Anthropic é limite_ou_saldo, não erro_desconhecido", () => {
+describe("the Executions screen gives the correct name to the refusal", () => {
+  it("Anthropic's 400 balance is limit_or_balance, not unknown_error", () => {
     expect(normalizarErro(Object.assign(new Error(ANTHROPIC), { statusCode: 400 })).error_code).toBe(
       "limite_ou_saldo",
     );
   });
 });
 
-/** Um `pg` de mentira que guarda cada consulta e responde pela primeira palavra-chave que casar. */
-function bancoFalso(respostas: Array<[RegExp, Record<string, unknown>[]]> = []) {
-  const consultas: { sql: string; params: unknown[] }[] = [];
+
+function databaseFalse(responses: Array<[RegExp, Record<string, unknown>[]]> = []) {
+  const queries: { sql: string; params: unknown[] }[] = [];
   const db = {
     async query(sql: string, params: unknown[] = []) {
-      consultas.push({ sql, params });
-      const achou = respostas.find(([re]) => re.test(sql));
-      const rows = achou?.[1] ?? [];
+      queries.push({ sql, params });
+      const found = responses.find(([re]) => re.test(sql));
+      const rows = found?.[1] ?? [];
       return { rows, rowCount: rows.length } as never;
     },
   };
-  // O mesmo objeto serve de `Queryable` e do `Pick<pg.Pool, "query">` do repositório.
-  return { db: db as typeof db & Pick<pg.Pool, "query">, consultas };
+
+  return { db: db as typeof db & Pick<pg.Pool, "query">, consultas: queries };
 }
 
-describe("o que vai para o banco", () => {
-  const job = { id: "job-1", created_at: new Date(AGORA) } as Pick<JobRow, "id" | "created_at">;
+describe("what goes to the bank", () => {
+  const job = { id: "job-1", created_at: new Date(NOW) } as Pick<JobRow, "id" | "created_at">;
 
-  it("adiar reagenda SEM gastar tentativa, com o motivo marcado", async () => {
-    const { db, consultas } = bancoFalso();
-    await adiarAteORecarregar(db, job, "w1", new Error(ANTHROPIC), "2026-09-24 12:48:49.1+00", AGORA);
-    const [c] = consultas;
+  it("postpone reschedule WITHOUT wasting an attempt, with the reason marked", async () => {
+    const { db, consultas: queries } = databaseFalse();
+    await adiarAteORecarregar(db, job, "w1", new Error(ANTHROPIC), "2026-09-24 12:48:49.1+00", NOW);
+    const [c] = queries;
     expect(c?.sql).toMatch(/attempts = greatest\(attempts - 1, 0\)/);
     expect(c?.params).toEqual([
       "job-1",
@@ -118,23 +118,23 @@ describe("o que vai para o banco", () => {
     ]);
   });
 
-  it("só o inbound_turn pergunta se já foi respondido, e sempre com a organização", async () => {
-    const { db, consultas } = bancoFalso([[/from conversations/, [{ respondida: true }]]]);
+  it("only inbound_turn asks if it has already been answered, and always with the organization", async () => {
+    const { db, consultas: queries } = databaseFalse([[/from conversations/, [{ respondida: true }]]]);
     const base = { organization_id: "org-1", payload: { conversation_id: "conv-1" } };
     expect(await jaNaoHaOQueResponder(db, { ...base, kind: "followup_turn" })).toBe(false);
-    expect(consultas).toHaveLength(0);
+    expect(queries).toHaveLength(0);
     expect(await jaNaoHaOQueResponder(db, { ...base, kind: "inbound_turn" })).toBe(true);
-    expect(consultas[0]?.params).toEqual(["conv-1", "org-1"]);
+    expect(queries[0]?.params).toEqual(["conv-1", "org-1"]);
   });
 
-  it("o aviso nasce no idioma da organização, aponta a credencial e não se repete", async () => {
-    const { db, consultas } = bancoFalso([
+  it("the notice appears in the organization's language, points to the credential and is not repeated", async () => {
+    const { db, consultas: queries } = databaseFalse([
       [/from organizations/, [{ locale: "es" }]],
       [/from ai_provider_credentials/, [{ id: "cred-1" }]],
     ]);
     await avisarFaltaDeSaldo(db, "org-1", new Error(ANTHROPIC));
-    expect(consultas[1]?.params).toEqual(["org-1", "anthropic"]);
-    const insert = consultas[2]!;
+    expect(queries[1]?.params).toEqual(["org-1", "anthropic"]);
+    const insert = queries[2]!;
     expect(insert.sql).toMatch(/where not exists/);
     expect(insert.params.slice(0, 7)).toEqual([
       "org-1",
@@ -146,14 +146,14 @@ describe("o que vai para o banco", () => {
       "cred-1",
     ]);
     expect(insert.params[4]).toMatch(/Provider: anthropic$/);
-    // dedupe por kind + título: um aviso aberto por organização
+
     expect(insert.params.slice(7)).toEqual([false, true]);
   });
 
-  it("com a chave da instalação (sem credencial da organização) o aviso nasce sem destino", async () => {
-    const { db, consultas } = bancoFalso([[/from organizations/, [{ locale: null }]]]);
+  it("with the installation key (without organization credentials) the warning appears without destination", async () => {
+    const { db, consultas: queries } = databaseFalse([[/from organizations/, [{ locale: null }]]]);
     await avisarFaltaDeSaldo(db, "org-1", new Error(ANTHROPIC));
-    expect(consultas[2]?.params.slice(3, 7)).toEqual([
+    expect(queries[2]?.params.slice(3, 7)).toEqual([
       "The AI is out of balance with the provider",
       expect.stringContaining("Provider: anthropic"),
       null,
@@ -161,10 +161,10 @@ describe("o que vai para o banco", () => {
     ]);
   });
 
-  it("encerrar fecha o aviso aberto da organização pelo título no idioma dela", async () => {
-    const { db, consultas } = bancoFalso([[/from organizations/, [{ locale: "es" }]]]);
+  it("close closes the organization's open notice by title in its language", async () => {
+    const { db, consultas: queries } = databaseFalse([[/from organizations/, [{ locale: "es" }]]]);
     await encerrarAvisoDeFaltaDeSaldo(db, "org-1");
-    expect(consultas[1]?.sql).toMatch(/set status = 'resolved', resolved_at = now\(\)/);
-    expect(consultas[1]?.params).toEqual(["org-1", "The AI is out of balance with the provider"]);
+    expect(queries[1]?.sql).toMatch(/set status = 'resolved', resolved_at = now\(\)/);
+    expect(queries[1]?.params).toEqual(["org-1", "The AI is out of balance with the provider"]);
   });
 });

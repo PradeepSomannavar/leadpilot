@@ -23,47 +23,47 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
 import { POST } from "@/app/api/v1/leads/bulk/route";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-const ORG_SESSAO = "22222222-2222-4222-8222-222222222222";
-const ORG_OUTRA = "33333333-3333-4333-8333-333333333333";
+const ORG_SESSION = "22222222-2222-4222-8222-222222222222";
+const ORG_OTHER = "33333333-3333-4333-8333-333333333333";
 const PIPELINE_ID = "55555555-5555-4555-8555-555555555555";
-const PERDIDO_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const LEAD_DA_ORG = "44444444-4444-4444-8444-444444444444";
-const LEAD_DE_OUTRA_ORG = "66666666-6666-4666-8666-666666666666";
+const LOST_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const LEAD_OF_ORG = "44444444-4444-4444-8444-444444444444";
+const LEAD_OF_OTHER_ORG = "66666666-6666-4666-8666-666666666666";
 
-interface Estado {
-  /** O que a rota passou para `.eq("organization_id", …)` na leitura de leads. */
+interface State {
+
   orgFiltroDaLeitura: string | null;
-  /** O que a função do banco recebeu em `p_lead_ids`. */
+
   rpcLeadIds: string[] | null;
   rpcArgs: Record<string, unknown> | null;
 }
 
-function clienteStub(estado: Estado) {
+function customerStub(state: State) {
   return {
-    from: (tabela: string) => {
-      if (tabela === "crm_leads") {
+    from: (table: string) => {
+      if (table === "crm_leads") {
         const b = {
           select() {
             return b;
           },
-          eq(coluna: string, valor: unknown) {
-            // A rota escopa a leitura pela org da SESSÃO. O valor é registrado
-            // aqui — é ele que prova "não confie na RLS".
-            if (coluna === "organization_id") estado.orgFiltroDaLeitura = String(valor);
+          eq(column: string, value: unknown) {
+
+
+            if (column === "organization_id") state.orgFiltroDaLeitura = String(value);
             return b;
           },
           in() {
             return b;
           },
-          // A leitura só devolve o lead da org que a rota pediu — é o que a
-          // RLS/escopo explícito faz no banco de verdade.
+
+
           then(onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) {
-            const linhas =
-              estado.orgFiltroDaLeitura === ORG_SESSAO
+            const rows =
+              state.orgFiltroDaLeitura === ORG_SESSION
                 ? [
                     {
-                      id: LEAD_DA_ORG,
-                      organization_id: ORG_SESSAO,
+                      id: LEAD_OF_ORG,
+                      organization_id: ORG_SESSION,
                       tags: [],
                       stage_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
                       pipeline_id: PIPELINE_ID,
@@ -72,7 +72,7 @@ function clienteStub(estado: Estado) {
                     },
                   ]
                 : [];
-            return Promise.resolve({ data: linhas, error: null }).then(onF, onR);
+            return Promise.resolve({ data: rows, error: null }).then(onF, onR);
           },
         };
         return b;
@@ -91,21 +91,21 @@ function clienteStub(estado: Estado) {
           return c;
         },
         maybeSingle: () =>
-          Promise.resolve({ data: { id: PERDIDO_ID, name: "Lost", is_lost: true }, error: null }),
+          Promise.resolve({ data: { id: LOST_ID, name: "Lost", is_lost: true }, error: null }),
         then(onF: (v: unknown) => unknown) {
           return Promise.resolve({ data: null, error: null }).then(onF);
         },
       };
       return c;
     },
-    rpc(nome: string, args: Record<string, unknown>) {
-      if (nome !== "fn_mover_leads_em_lote") {
+    rpc(name: string, args: Record<string, unknown>) {
+      if (name !== "fn_mover_leads_em_lote") {
         return Promise.resolve({ data: null, error: null });
       }
-      estado.rpcLeadIds = (args.p_lead_ids as string[]) ?? [];
-      estado.rpcArgs = { nome, ...args };
+      state.rpcLeadIds = (args.p_lead_ids as string[]) ?? [];
+      state.rpcArgs = { nome: name, ...args };
       return Promise.resolve({
-        data: (estado.rpcLeadIds ?? []).map((id) => ({
+        data: (state.rpcLeadIds ?? []).map((id) => ({
           lead_id: id,
           from_stage_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
           pipeline_id: PIPELINE_ID,
@@ -127,7 +127,7 @@ function adminStub() {
   return { from: () => chain, rpc: () => Promise.resolve({ data: null, error: null }) };
 }
 
-function sessao(estado: Estado) {
+function session(state: State) {
   const user: AuthUser = {
     id: USER_ID,
     email: "m@example.com",
@@ -136,65 +136,65 @@ function sessao(estado: Estado) {
     is_platform_admin: false,
     idioma: "en" as const,
     organizations: [
-      { organization_id: ORG_SESSAO, organization_name: "Org", role: "manager" as Role },
-      { organization_id: ORG_OUTRA, organization_name: "Other", role: "manager" as Role },
+      { organization_id: ORG_SESSION, organization_name: "Org", role: "manager" as Role },
+      { organization_id: ORG_OTHER, organization_name: "Other", role: "manager" as Role },
     ],
   };
   vi.mocked(requireRole).mockImplementation(async () => ({
     ok: true,
     user,
-    org: { orgId: ORG_SESSAO, name: "Org", role: "manager" as Role },
+    org: { orgId: ORG_SESSION, name: "Org", role: "manager" as Role },
   }));
-  vi.mocked(createClient).mockResolvedValue(clienteStub(estado) as never);
+  vi.mocked(createClient).mockResolvedValue(customerStub(state) as never);
   vi.mocked(createAdminClient).mockReturnValue(adminStub() as never);
 }
 
-function pedido(corpo: Record<string, unknown>) {
+function order(body: Record<string, unknown>) {
   return new NextRequest("http://local/api/v1/leads/bulk", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-describe("perdido em lote (#2484 F2) respeita a organização da sessão, por item", () => {
-  let estado: Estado;
+describe("lost in batch (#2484 F2) respects session organization, by item", () => {
+  let state: State;
 
   beforeEach(() => {
-    estado = { orgFiltroDaLeitura: null, rpcLeadIds: null, rpcArgs: null };
+    state = { orgFiltroDaLeitura: null, rpcLeadIds: null, rpcArgs: null };
     vi.clearAllMocks();
-    sessao(estado);
+    session(state);
   });
 
-  it("escopa pela org da SESSÃO mesmo com organization_id no corpo, e só move o lead visível", async () => {
-    // Corpo HOSTIL: pede o lead de outra org e tenta apontar a organização pelo
-    // corpo. A org de fonte confiável é a da sessão — o corpo é ignorado.
-    const res = await POST(
-      pedido({
+  it("Scopes through the SESSION org even with organization_id in the body, and only moves the visible lead", async () => {
+
+
+    const response = await POST(
+      order({
         action: "move",
-        organization_id: ORG_OUTRA,
-        lead_ids: [LEAD_DA_ORG, LEAD_DE_OUTRA_ORG],
-        params: { stage_id: PERDIDO_ID, lost_reason: "preço alto", organization_id: ORG_OUTRA },
+        organization_id: ORG_OTHER,
+        lead_ids: [LEAD_OF_ORG, LEAD_OF_OTHER_ORG],
+        params: { stage_id: LOST_ID, lost_reason: "preço alto", organization_id: ORG_OTHER },
       }),
     );
 
-    expect(res.status).toBe(200);
-    // 1) A leitura foi escopada pela org da sessão — nunca pela do corpo.
-    expect(estado.orgFiltroDaLeitura).toBe(ORG_SESSAO);
-    // 2) A função do banco recebeu a org da sessão e SÓ o id visível.
-    expect(estado.rpcArgs?.p_organization_id).toBe(ORG_SESSAO);
-    expect(estado.rpcLeadIds).toEqual([LEAD_DA_ORG]);
-    // 3) O motivo único do lote entrou na MESMA escrita (contrato da barra).
-    expect(estado.rpcArgs?.p_lost_reason).toBe("preço alto");
+    expect(response.status).toBe(200);
 
-    const corpo = (await res.json()) as { data?: { updated_count?: number } };
-    // O lead de outra org NÃO é contado — não foi tocado.
-    expect(corpo.data?.updated_count).toBe(1);
-    // 4) A timeline do lead perdido em lote diz o MOTIVO, na mesma frase da
-    //    perda pelo card (`/lose`) — não só "Movido de X para Perdido" (#2868).
+    expect(state.orgFiltroDaLeitura).toBe(ORG_SESSION);
+
+    expect(state.rpcArgs?.p_organization_id).toBe(ORG_SESSION);
+    expect(state.rpcLeadIds).toEqual([LEAD_OF_ORG]);
+
+    expect(state.rpcArgs?.p_lost_reason).toBe("preço alto");
+
+    const body = (await response.json()) as { data?: { updated_count?: number } };
+
+    expect(body.data?.updated_count).toBe(1);
+
+
     expect(vi.mocked(emitLeadActivity)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(emitLeadActivity).mock.calls[0]?.[1]).toMatchObject({
-      leadId: LEAD_DA_ORG,
+      leadId: LEAD_OF_ORG,
       type: "stage_changed",
       reason: "Perdido — preço alto",
     });

@@ -1,9 +1,9 @@
-# Preservação de etiquetas em regras sequenciais
+# Label preservation in sequential rules
 
-Adaptado da contribuição pública https://github.com/jmpo/DeskcommCRM/pull/89. O contexto de um evento é uma fotografia compartilhada: regras sequenciais não podem regravar suas etiquetas a partir dessa fotografia.
+Adapted from public contribution https://github.com/jmpo/DeskcommCRM/pull/89. The context of an event is a shared photograph: sequential rules cannot rewrite their tags from that photograph.
 
-O destino explícito contato já lê o banco. O destino padrão card passa a ler as etiquetas atuais com id e organization_id antes do merge. Falha de leitura impede escrita; linha ausente é skipped, sem evento de alteração inexistente. Após sucesso, o contexto recebe o resultado gravado. Eventos conservam caused_by_rule e só anunciam etiquetas novas.
+The explicit target contact already reads the database. The default destination card starts reading the current labels with id and organization_id before the merge. Reading failure prevents writing; Missing line is skipped, with no non-existent change event. Upon success, the context receives the recorded result. Events keep caused_by_rule and only announce new tags.
 
-Limite: esta correção preserva regras sequenciais do mesmo evento; não torna um read-modify-write atômico contra dois eventos concorrentes. Uma operação atômica separada exige validação de escopo, lock e emissão de eventos.
+Limite: this fix preserves sequential rules for the same event; does not make a read-modify-write atomic against two concurrent events. A separate atomic operation requires scope validation, locking, and event emission.
 
-Sem alteração de permissões, schema, canal ou ativação de automações. Os testes cobrem regras com a mesma fotografia, alvo de contato/card, ausência/falha de leitura e evento/idempotência. A versão sem a correção reprova o teste de preservação.
+No changes to permissions, schema, channel or activation of automations. The tests cover rules with the same photo, contact target/card, absence/failure to read and event/idempotency. The version without the fix fails the preservation test.

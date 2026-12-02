@@ -16,7 +16,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-const CONTATO = {
+const CONTACT = {
   id: "ct-77",
   organization_id: "org-1",
   name: "Joana Prado",
@@ -45,12 +45,11 @@ const CONTATO = {
   ai_opt_out: false,
 } satisfies Contact;
 
-/** O corpo que a rota devolve, tipado pelo retorno dela. */
-const CORPO_DA_ROTA: ApiSuccess<CreateContactResult> = {
-  data: { contact: CONTATO, action: "created" },
+const BODY_OF_ROUTE: ApiSuccess<CreateContactResult> = {
+  data: { contact: CONTACT, action: "created" },
 };
 
-function envolver(ui: ReactNode) {
+function wrap(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
@@ -59,15 +58,13 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: unknown) => {
-      // O diálogo passou a sugerir etiquetas: a rota do vocabulário devolve a
-      // lista crua (`{ data: string[] }`) e responde ANTES do corpo do POST.
       if (String(url).includes("/api/v1/contact-tags")) {
         return new Response(JSON.stringify({ data: [] }), {
           status: 200,
           headers: { "content-type": "application/json" },
         });
       }
-      return new Response(JSON.stringify(CORPO_DA_ROTA), {
+      return new Response(JSON.stringify(BODY_OF_ROUTE), {
         status: 201,
         headers: { "content-type": "application/json" },
       });
@@ -81,29 +78,26 @@ afterEach(() => {
 });
 
 describe("NewContactDialog · onCriado", () => {
-  it("entrega o CONTATO de dentro do envelope, com id utilizável", async () => {
-    const onCriado = vi.fn();
+  it("Returns the CONTACT inside the envelope with a usable ID", async () => {
+    const onCreated = vi.fn();
     const user = userEvent.setup();
-    envolver(
-      <NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" onCriado={onCriado} />,
+    wrap(
+      <NewContactDialog open onOpenChange={vi.fn()} nomeInicial="Joana Prado" onCriado={onCreated} />,
     );
 
     await user.type(screen.getByLabelText(/Phone/i), "+5511999998888");
     await user.click(screen.getByRole("button", { name: /Create contact/i }));
 
-    await waitFor(() => expect(onCriado).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));
 
-    const recebido = onCriado.mock.calls[0]?.[0] as Contact;
-    // O que quebra na vida real: o chamador usa `.id` para selecionar o contato.
-    expect(recebido.id).toBe("ct-77");
-    expect(recebido.name).toBe("Joana Prado");
-    // E o envelope NÃO pode ter vazado: `{ contact, action }` passaria nos
-    // testes de "foi chamado" e falharia em toda leitura de campo.
-    expect(recebido).not.toHaveProperty("contact");
-    expect(recebido).not.toHaveProperty("action");
+    const received = onCreated.mock.calls[0]?.[0] as Contact;
+    expect(received.id).toBe("ct-77");
+    expect(received.name).toBe("Joana Prado");
+    expect(received).not.toHaveProperty("contact");
+    expect(received).not.toHaveProperty("action");
   });
 
-  it("não chama onCriado quando a rota não devolve contato", async () => {
+  it("Does not call onCriado when the route returns no contact", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(
@@ -114,14 +108,14 @@ describe("NewContactDialog · onCriado", () => {
           }),
       ),
     );
-    const onCriado = vi.fn();
+    const onCreatedLocal = vi.fn();
     const user = userEvent.setup();
-    envolver(<NewContactDialog open onOpenChange={vi.fn()} onCriado={onCriado} />);
+    wrap(<NewContactDialog open onOpenChange={vi.fn()} onCriado={onCreatedLocal} />);
 
     await user.type(screen.getByLabelText(/Phone/i), "+5511999998888");
     await user.click(screen.getByRole("button", { name: /Create contact/i }));
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
-    expect(onCriado).not.toHaveBeenCalled();
+    expect(onCreatedLocal).not.toHaveBeenCalled();
   });
 });

@@ -1,14 +1,9 @@
-/**
- * Casos da tela /app/ai/cases — os bloqueios que a Bia (a IA da clínica) abriu
- * para a equipe resolver.
- */
 import { type Contexto, conversaId, exigir, ha, ontemAs, semErro } from "../semear-demonstracao";
 
-/** Um segundo depois: eventos do mesmo instante sairiam em ordem qualquer na linha do tempo. */
-const depois = (iso: string) => new Date(Date.parse(iso) + 1000).toISOString();
-const casoId = (n: number) => `ca5e0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const after = (iso: string) => new Date(Date.parse(iso) + 1000).toISOString();
+const caseId = (n: number) => `ca5e0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-type Evento = {
+type Event = {
   em: string;
   kind: string;
   ator: "agent" | "human" | "system" | "lead";
@@ -17,7 +12,7 @@ type Evento = {
   texto?: string;
 };
 
-type Caso = {
+type Case = {
   n: number;
   conversa: number;
   kind: string;
@@ -28,10 +23,10 @@ type Caso = {
   blocker: string;
   aberto: string;
   fechado?: string;
-  eventos: Evento[];
+  eventos: Event[];
 };
 
-const CASOS: Caso[] = [
+const CASES: Case[] = [
   {
     n: 1, conversa: 4, kind: "financeiro", status: "awaiting_human",
     title: "Desconto no Pix",
@@ -52,7 +47,7 @@ const CASOS: Caso[] = [
     eventos: [
       { em: ha(48), kind: "opened", ator: "agent" },
       { em: ha(30), kind: "human_replied", ator: "human", humano: "helena", acao: "need_lead_info", texto: "Temos sábado às 8h ou às 11h. Pergunte qual ela prefere." },
-      { em: depois(ha(30)), kind: "lead_asked", ator: "human", humano: "helena" },
+      { em: after(ha(30)), kind: "lead_asked", ator: "human", humano: "helena" },
     ],
   },
   {
@@ -72,7 +67,7 @@ const CASOS: Caso[] = [
     eventos: [
       { em: ha(200), kind: "opened", ator: "agent" },
       { em: ha(190), kind: "human_replied", ator: "human", humano: "helena", acao: "resolved", texto: "Remarquei para sexta às 18h com o Dr. Rafael." },
-      { em: depois(ha(190)), kind: "resolved", ator: "human", humano: "helena" },
+      { em: after(ha(190)), kind: "resolved", ator: "human", humano: "helena" },
     ],
   },
   {
@@ -84,7 +79,7 @@ const CASOS: Caso[] = [
     eventos: [
       { em: ontemAs(16, 12), kind: "opened", ator: "agent" },
       { em: ontemAs(16, 40), kind: "human_replied", ator: "human", humano: "helena", acao: "escalate", texto: "Assunto de saúde: vou ligar para ela e falar com o Dr. Paulo." },
-      { em: depois(ontemAs(16, 40)), kind: "escalated", ator: "human", humano: "helena" },
+      { em: after(ontemAs(16, 40)), kind: "escalated", ator: "human", humano: "helena" },
     ],
   },
   {
@@ -96,31 +91,31 @@ const CASOS: Caso[] = [
     eventos: [
       { em: ha(2 * 24 * 60 + 30), kind: "opened", ator: "agent" },
       { em: ha(2 * 24 * 60 + 5), kind: "agent_noted", ator: "agent", texto: "O paciente disse que já achou o recibo no e-mail. Não precisa mais da equipe." },
-      { em: depois(ha(2 * 24 * 60 + 5)), kind: "cancelled", ator: "agent" },
+      { em: after(ha(2 * 24 * 60 + 5)), kind: "cancelled", ator: "agent" },
     ],
   },
 ];
 
 export async function semear(c: Contexto) {
-  const ids = CASOS.map((x) => casoId(x.n));
+  const ids = CASES.map((x) => caseId(x.n));
   semErro(await c.db.from("agent_cases").delete().eq("organization_id", c.org).in("id", ids), "limpar casos");
 
-  for (const caso of CASOS) {
-    const id = casoId(caso.n);
+  for (const caseItem of CASES) {
+    const id = caseId(caseItem.n);
     exigir(
       await c.db.from("agent_cases").insert({
-        id, organization_id: c.org, conversation_id: conversaId(caso.conversa), agent_id: c.agenteId,
-        status: caso.status, kind: caso.kind, source: caso.source ?? "agent",
-        title: caso.title, summary: caso.summary, blocker: caso.blocker,
-        opened_at: caso.aberto, created_at: caso.aberto, updated_at: caso.fechado ?? caso.aberto,
-        closed_at: caso.fechado ?? null,
+        id, organization_id: c.org, conversation_id: conversaId(caseItem.conversa), agent_id: c.agenteId,
+        status: caseItem.status, kind: caseItem.kind, source: caseItem.source ?? "agent",
+        title: caseItem.title, summary: caseItem.summary, blocker: caseItem.blocker,
+        opened_at: caseItem.aberto, created_at: caseItem.aberto, updated_at: caseItem.fechado ?? caseItem.aberto,
+        closed_at: caseItem.fechado ?? null,
       }).select("id").single(),
-      `caso ${caso.title}`,
+      `caso ${caseItem.title}`,
     );
-    semErro(await c.db.from("agent_case_events").insert(caso.eventos.map((e) => ({
+    semErro(await c.db.from("agent_case_events").insert(caseItem.eventos.map((e) => ({
       organization_id: c.org, case_id: id, kind: e.kind, actor_kind: e.ator,
       actor_user_id: e.humano ? c.pessoa[e.humano] : null,
       human_action: e.acao ?? null, body: e.texto ?? null, created_at: e.em,
-    }))), `eventos de ${caso.title}`);
+    }))), `eventos de ${caseItem.title}`);
   }
 }

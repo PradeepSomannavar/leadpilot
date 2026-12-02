@@ -2,37 +2,37 @@ import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "0a0a0a0a-0000-4000-8000-000000000001";
-const GERENTE = "0a0a0a0a-1111-4000-8000-000000000001";
-const ATENDENTE = "0a0a0a0a-1111-4000-8000-000000000002";
+const MANAGER = "0a0a0a0a-1111-4000-8000-000000000001";
+const ATTENDANT = "0a0a0a0a-1111-4000-8000-000000000002";
 
-type Linha = Record<string, unknown>;
-let linhas: Linha[] = [];
+type Row = Record<string, unknown>;
+let rows: Row[] = [];
 
-/** Builder falso do supabase-js: aplica eq/in/not-in/gt sobre `linhas` e conta. */
-function consulta(filtros: Array<(l: Linha) => boolean> = []) {
-  const com = (f: (l: Linha) => boolean) => consulta([...filtros, f]);
+
+function query(filters: Array<(l: Row) => boolean> = []) {
+  const withValue = (f: (l: Row) => boolean) => query([...filters, f]);
   const q = {
     select: () => q,
-    eq: (c: string, v: unknown) => com((l) => l[c] === v),
-    in: (c: string, vs: unknown[]) => com((l) => vs.includes(l[c])),
-    is: (c: string, v: unknown) => com((l) => (l[c] ?? null) === v),
-    not: (c: string, _op: "in", lista: string) =>
-      com((l) => !lista.slice(1, -1).split(",").includes(String(l[c]))),
-    gt: (c: string, v: number) => com((l) => Number(l[c]) > v),
+    eq: (c: string, v: unknown) => withValue((l) => l[c] === v),
+    in: (c: string, vs: unknown[]) => withValue((l) => vs.includes(l[c])),
+    is: (c: string, v: unknown) => withValue((l) => (l[c] ?? null) === v),
+    not: (c: string, op: "in", list: string) =>
+      withValue((l) => !list.slice(1, -1).split(",").includes(String(l[c]))),
+    gt: (c: string, v: number) => withValue((l) => Number(l[c]) > v),
     or: () => q,
     then: (ok: (r: { count: number; error: null }) => unknown) =>
-      Promise.resolve({ count: linhas.filter((l) => filtros.every((f) => f(l))).length, error: null }).then(ok),
+      Promise.resolve({ count: rows.filter((l) => filters.every((f) => f(l))).length, error: null }).then(ok),
   };
   return q;
 }
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    auth: { getUser: async () => ({ data: { user: { id: GERENTE } }, error: null }) },
-    from: () => consulta(),
+    auth: { getUser: async () => ({ data: { user: { id: MANAGER } }, error: null }) },
+    from: () => query(),
   }),
 }));
-vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => ({ id: GERENTE }) }));
+vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => ({ id: MANAGER }) }));
 vi.mock("@/lib/auth/require-role", () => ({
   orgAtivaDaApi: async () => ({ ok: true, org: { orgId: ORG, role: "manager" } }),
 }));
@@ -42,32 +42,32 @@ vi.mock("@/app/api/v1/conversations/_handler", () => ({ idsDeContatosPessoais: a
 
 const { GET } = await import("@/app/api/v1/conversations/counts/route");
 
-async function contagens(qs: string) {
+async function counts(qs: string) {
   const req = { nextUrl: new URL(`http://x/api/v1/conversations/counts?${qs}`) } as unknown as NextRequest;
-  const corpo = (await (await GET(req)).json()) as { data: Record<string, number> };
-  return corpo.data;
+  const body = (await (await GET(req)).json()) as { data: Record<string, number> };
+  return body.data;
 }
 
-const conversa = (dono: string): Linha => ({
+const conversation = (owner: string): Row => ({
   organization_id: ORG,
-  assigned_to_user_id: dono,
+  assigned_to_user_id: owner,
   status: "open",
   comando_da_conversa: "humano",
 });
 
-describe("filtro por atendente — o badge de Minhas espelha a aba Minhas", () => {
+describe("filter by attendant — the Minhas badge mirrors the Minhas tab", () => {
   beforeEach(() => {
-    linhas = [conversa(GERENTE), conversa(GERENTE), conversa(ATENDENTE), conversa(ATENDENTE), conversa(ATENDENTE)];
+    rows = [conversation(MANAGER), conversation(MANAGER), conversation(ATTENDANT), conversation(ATTENDANT), conversation(ATTENDANT)];
   });
 
-  it("CONTROLE: sem atendente escolhido, Minhas = as do gerente e Todas = todas", async () => {
-    const c = await contagens("");
+  it("CONTROL: no attendant chosen, Minhas = those of the manager and Todas = all", async () => {
+    const c = await counts("");
     expect(c.mine).toBe(2);
     expect(c.all).toBe(5);
   });
 
-  it("com o atendente escolhido, Todas conta só as dele e Minhas continua as do gerente", async () => {
-    const c = await contagens(`assigned_to=${ATENDENTE}`);
+  it("with the chosen attendant, Todas counts only his and Minhas continues those of the manager", async () => {
+    const c = await counts(`assigned_to=${ATTENDANT}`);
     expect(c.all).toBe(3);
     expect(c.mine).toBe(2);
   });

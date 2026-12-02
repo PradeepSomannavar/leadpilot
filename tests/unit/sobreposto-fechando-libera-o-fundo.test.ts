@@ -4,91 +4,91 @@ import path from "node:path";
 
 const CSS = fs.readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8");
 
-/** Texto entre a chave que abre em `abre` e a que a fecha (com aninhamento). */
-function corpoDoBloco(css: string, abre: number): string {
-  let nivel = 0;
-  for (let i = abre; i < css.length; i++) {
-    if (css[i] === "{") nivel++;
+
+function bodyBlock(css: string, opens: number): string {
+  let level = 0;
+  for (let i = opens; i < css.length; i++) {
+    if (css[i] === "{") level++;
     else if (css[i] === "}") {
-      nivel--;
-      if (nivel === 0) return css.slice(abre + 1, i);
+      level--;
+      if (level === 0) return css.slice(opens + 1, i);
     }
   }
   throw new Error("bloco @media sem fechamento em app/globals.css");
 }
 
-/** Todo bloco `@media (prefers-reduced-motion: reduce)`, com onde começa/termina. */
-function blocosDeMovimentoReduzido(css: string): { inicio: number; fim: number; corpo: string }[] {
-  const aberturas = [...css.matchAll(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{/g)];
-  return aberturas.map((m) => {
-    const abre = (m.index ?? 0) + m[0].length - 1;
-    const corpo = corpoDoBloco(css, abre);
-    return { inicio: abre - m[0].length + 1, fim: abre + corpo.length + 2, corpo };
+
+function blocksOfMovementReduzido(css: string): { inicio: number; fim: number; corpo: string }[] {
+  const openings = [...css.matchAll(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{/g)];
+  return openings.map((m) => {
+    const opens = (m.index ?? 0) + m[0].length - 1;
+    const body = bodyBlock(css, opens);
+    return { inicio: opens - m[0].length + 1, fim: opens + body.length + 2, corpo: body };
   });
 }
 
-type Regra = { seletor: string; corpo: string };
+type Rule = { seletor: string; corpo: string };
 
-/** Regras de um bloco (sem aninhamento): `seletor { corpo }`. */
-function regras(bloco: string): Regra[] {
-  const semComentario = bloco.replace(/\/\*[\s\S]*?\*\//g, "");
-  const saida: Regra[] = [];
+
+function rules(block: string): Rule[] {
+  const withoutComment = block.replace(/\/\*[\s\S]*?\*\//g, "");
+  const output: Rule[] = [];
   let i = 0;
-  while (i < semComentario.length) {
-    const abre = semComentario.indexOf("{", i);
-    if (abre === -1) break;
-    const fecha = semComentario.indexOf("}", abre);
-    if (fecha === -1) break;
-    saida.push({
-      seletor: semComentario.slice(i, abre).replace(/\s+/g, " ").trim(),
-      corpo: semComentario.slice(abre + 1, fecha),
+  while (i < withoutComment.length) {
+    const opens = withoutComment.indexOf("{", i);
+    if (opens === -1) break;
+    const closes = withoutComment.indexOf("}", opens);
+    if (closes === -1) break;
+    output.push({
+      seletor: withoutComment.slice(i, opens).replace(/\s+/g, " ").trim(),
+      corpo: withoutComment.slice(opens + 1, closes),
     });
-    i = fecha + 1;
+    i = closes + 1;
   }
-  return saida;
+  return output;
 }
 
-const BLOCOS_REDUZIDOS = blocosDeMovimentoReduzido(CSS);
-const REGRAS_REDUZIDAS = BLOCOS_REDUZIDOS.flatMap((bloco) => regras(bloco.corpo));
+const BLOCKS_REDUZIDOS = blocksOfMovementReduzido(CSS);
+const RULES_REDUZIDAS = BLOCKS_REDUZIDOS.flatMap((block) => rules(block.corpo));
 
-/** A regra, dentro de um bloco de movimento reduzido, que atende ao seletor. */
-function regraReduzida(seletor: string): Regra | undefined {
-  return REGRAS_REDUZIDAS.find((regra) =>
-    regra.seletor
+
+function ruleReduzida(selector: string): Rule | undefined {
+  return RULES_REDUZIDAS.find((rule) =>
+    rule.seletor
       .split(",")
-      .map((parte) => parte.trim())
-      .includes(seletor),
+      .map((part) => part.trim())
+      .includes(selector),
   );
 }
 
-describe("o sobreposto que fecha devolve o clique ao fundo no mesmo quadro", () => {
+describe("the overlay that closes returns the click to the background in the same frame", () => {
   it.each(['.ds-painel[data-state="closed"]', '.ds-modal[data-state="closed"]'])(
-    "%s não anima sob movimento reduzido (sem animationend, sem quadro de espera)",
-    (seletor) => {
-      const regra = regraReduzida(seletor);
+    "%s does not animate under reduced motion (no animationend, no hold frame)",
+    (selector) => {
+      const rule = ruleReduzida(selector);
       expect(
-        regra,
-        `falta ${seletor} dentro de @media (prefers-reduced-motion: reduce): sem isso a camada ` +
+        rule,
+        `falta ${selector} dentro de @media (prefers-reduced-motion: reduce): sem isso a camada ` +
           "de 0.01ms sobrevive a um quadro segurando pointer-events: none no body",
       ).toBeDefined();
-      expect(regra?.corpo).toMatch(/animation:\s*none\s*!important/);
+      expect(rule?.corpo).toMatch(/animation:\s*none\s*!important/);
     },
   );
 
-  it("o produto com movimento continua animando a saída de painel e de modal", () => {
-    let foraDoReduce = CSS;
-    for (const bloco of [...BLOCOS_REDUZIDOS].reverse()) {
-      foraDoReduce = foraDoReduce.slice(0, bloco.inicio) + foraDoReduce.slice(bloco.fim);
+  it("the moving product continues to animate the panel and modal output", () => {
+    let outDoReduce = CSS;
+    for (const block of [...BLOCKS_REDUZIDOS].reverse()) {
+      outDoReduce = outDoReduce.slice(0, block.inicio) + outDoReduce.slice(block.fim);
     }
 
-    expect(foraDoReduce).toMatch(
+    expect(outDoReduce).toMatch(
       /\.ds-painel\[data-state="closed"\]\s*\{\s*animation:\s*ds-painel-sai\b/,
     );
-    expect(foraDoReduce).toMatch(/\.ds-modal\[data-state="closed"\]\s*\{\s*animation:\s*ds-modal-sai\b/);
+    expect(outDoReduce).toMatch(/\.ds-modal\[data-state="closed"\]\s*\{\s*animation:\s*ds-modal-sai\b/);
   });
 
-  it("o atalho global de 0.01ms continua valendo para o resto do produto", () => {
-    const global = REGRAS_REDUZIDAS.find((regra) => regra.seletor.includes("*"));
+  it("the global shortcut of 0.01 ms continues to apply to the rest of the product", () => {
+    const global = RULES_REDUZIDAS.find((rule) => rule.seletor.includes("*"));
     expect(global, "sumiu o bloco global de movimento reduzido").toBeDefined();
     expect(global?.corpo).toMatch(/animation-duration:\s*0\.01ms\s*!important/);
   });

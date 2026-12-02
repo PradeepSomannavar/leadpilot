@@ -1,20 +1,20 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const SESSAO = { id: "sess-1", organizationId: "org-1", wabaId: "2434045433735175" };
-const SEGREDO_DO_BANCO = "segredo-do-banco-de-teste";
-const TOKEN_DO_BANCO = "token-do-banco-de-teste";
-const SEGREDO_DO_ENV = "segredo-do-env-de-teste";
+const SESSION = { id: "sess-1", organizationId: "org-1", wabaId: "2434045433735175" };
+const SECRET_DATABASE = "segredo-do-banco-de-teste";
+const TOKEN_DATABASE = "token-do-banco-de-teste";
+const SECRET_ENV = "segredo-do-env-de-teste";
 const TOKEN_DO_ENV = "token-do-env-de-teste";
 const CHALLENGE = "desafio-do-handshake";
 const ingeridos: unknown[] = [];
 
-/** O que o dublê do banco devolve na leitura da credencial. */
-let linhaDoBanco: { app_secret_encrypted: string | null; verify_token_encrypted: string | null } | null = null;
-let erroDaLeitura: { code: string; message: string } | null = null;
+
+let rowDatabase: { app_secret_encrypted: string | null; verify_token_encrypted: string | null } | null = null;
+let errorOfReading: { code: string; message: string } | null = null;
 
 vi.mock("@/lib/channels/meta/session", () => ({
-  metaSessionByWebhookToken: async () => SESSAO,
+  metaSessionByWebhookToken: async () => SESSION,
 }));
 
 vi.mock("@/lib/channels/meta/ingest", () => ({
@@ -26,17 +26,17 @@ vi.mock("@/lib/channels/meta/ingest", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      if (tabela !== "platform_meta_app") {
-        // A rota também escreve status de mensagem/modelo depois de ingerir;
-        // este arquivo só exercita o caminho de entrada.
+    from: (table: string) => {
+      if (table !== "platform_meta_app") {
+
+
         return { update: () => ({ eq: () => ({ eq: () => ({ eq: () => ({ eq: async () => ({}) }) }) }) }) };
       }
       return {
         select: () => ({
           eq: () => ({
             abortSignal: () => ({
-              maybeSingle: async () => ({ data: linhaDoBanco, error: erroDaLeitura }),
+              maybeSingle: async () => ({ data: rowDatabase, error: errorOfReading }),
             }),
           }),
         }),
@@ -46,12 +46,12 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 vi.mock("@/lib/webhooks/secrets", () => ({
-  decryptWebhookSecret: async (_admin: unknown, cifrado: string) => decifrado[cifrado] ?? null,
+  decryptWebhookSecret: async (admin: unknown, encrypted: string) => decifrado[encrypted] ?? null,
 }));
 
 let decifrado: Record<string, string | null> = {};
 
-const LINHA_CHEIA = {
+const ROW_FULL = {
   app_secret_encrypted: "\\xSEGREDO_CIFRADO",
   verify_token_encrypted: "\\xTOKEN_CIFRADO",
 };
@@ -61,7 +61,7 @@ import { GET, POST } from "@/app/api/v1/webhooks/meta/[token]/route";
 
 const ctx = { params: Promise.resolve({ token: "token-de-teste" }) } as never;
 
-/** O GET do handshake, como a Meta o faz. */
+
 function handshake(verifyToken: string) {
   const params = new URLSearchParams({
     "hub.mode": "subscribe",
@@ -71,13 +71,13 @@ function handshake(verifyToken: string) {
   return { nextUrl: { searchParams: params } } as never;
 }
 
-/** Um POST bem assinado com o segredo informado — é o que a Meta entrega. */
-function entrega(segredo: string) {
-  const cru = JSON.stringify({
+
+function delivery(secret: string) {
+  const raw = JSON.stringify({
     object: "whatsapp_business_account",
     entry: [
       {
-        id: SESSAO.wabaId,
+        id: SESSION.wabaId,
         changes: [
           {
             field: "messages",
@@ -91,16 +91,16 @@ function entrega(segredo: string) {
     ],
   });
   return {
-    text: async () => cru,
+    text: async () => raw,
     headers: new Headers({
-      "x-hub-signature-256": `sha256=${createHmac("sha256", segredo).update(cru, "utf8").digest("hex")}`,
+      "x-hub-signature-256": `sha256=${createHmac("sha256", secret).update(raw, "utf8").digest("hex")}`,
     }),
   } as never;
 }
 
 beforeEach(() => {
-  linhaDoBanco = null;
-  erroDaLeitura = null;
+  rowDatabase = null;
+  errorOfReading = null;
   decifrado = {};
   ingeridos.length = 0;
   invalidarAppDaMeta();
@@ -113,82 +113,82 @@ afterEach(() => {
   invalidarAppDaMeta();
 });
 
-describe("o handshake (GET) aceita o verify token do BANCO", () => {
-  it("token do banco: 200 com o desafio em texto puro", async () => {
-    // Sem isto, a tela do CRM não tem como dizer o que colar no painel da Meta:
-    // o operador trava no "Verificar e salvar" e não sabe por quê.
-    linhaDoBanco = LINHA_CHEIA;
-    decifrado = { "\\xSEGREDO_CIFRADO": SEGREDO_DO_BANCO, "\\xTOKEN_CIFRADO": TOKEN_DO_BANCO };
+describe("the handshake (GET) accepts the BANK's verify token", () => {
+  it("bank token: 200 with plain text challenge", async () => {
 
-    const res = await GET(handshake(TOKEN_DO_BANCO), ctx);
 
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe(CHALLENGE);
+    rowDatabase = ROW_FULL;
+    decifrado = { "\\xSEGREDO_CIFRADO": SECRET_DATABASE, "\\xTOKEN_CIFRADO": TOKEN_DATABASE };
+
+    const response = await GET(handshake(TOKEN_DATABASE), ctx);
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(CHALLENGE);
   });
 
-  it("token que não é o do banco: 403, e nada é devolvido", async () => {
-    linhaDoBanco = LINHA_CHEIA;
-    decifrado = { "\\xSEGREDO_CIFRADO": SEGREDO_DO_BANCO, "\\xTOKEN_CIFRADO": TOKEN_DO_BANCO };
+  it("token that is not the bank's: 403, and nothing is returned", async () => {
+    rowDatabase = ROW_FULL;
+    decifrado = { "\\xSEGREDO_CIFRADO": SECRET_DATABASE, "\\xTOKEN_CIFRADO": TOKEN_DATABASE };
 
-    const res = await GET(handshake("token-de-outro-app"), ctx);
+    const response = await GET(handshake("token-de-outro-app"), ctx);
 
-    expect(res.status).toBe(403);
+    expect(response.status).toBe(403);
   });
 });
 
-describe("a entrega (POST) confere o HMAC com o App Secret do BANCO", () => {
-  it("assinatura feita com o segredo do banco: 200 e a mensagem é ingerida", async () => {
-    // O defeito caro da issue: com a verificação passando e o segredo errado,
-    // o número envia e NÃO recebe — 401 em toda entrega, sem sintoma na tela.
-    linhaDoBanco = LINHA_CHEIA;
-    decifrado = { "\\xSEGREDO_CIFRADO": SEGREDO_DO_BANCO, "\\xTOKEN_CIFRADO": TOKEN_DO_BANCO };
+describe("delivery (POST) checks the HMAC with the BANK's App Secret", () => {
+  it("signature made with the bank secret: 200 and the message is ingested", async () => {
 
-    const res = await POST(entrega(SEGREDO_DO_BANCO), ctx);
 
-    expect(res.status).toBe(200);
+    rowDatabase = ROW_FULL;
+    decifrado = { "\\xSEGREDO_CIFRADO": SECRET_DATABASE, "\\xTOKEN_CIFRADO": TOKEN_DATABASE };
+
+    const response = await POST(delivery(SECRET_DATABASE), ctx);
+
+    expect(response.status).toBe(200);
     expect(ingeridos).toHaveLength(1);
   });
 
-  it("assinatura feita com o segredo do .env NÃO passa quando o banco tem o dele", async () => {
-    // O outro lado da mesma moeda: se o banco tem credencial, é ela que vale —
-    // aceitar as duas transformaria a precedência em "qualquer uma serve".
-    linhaDoBanco = LINHA_CHEIA;
-    decifrado = { "\\xSEGREDO_CIFRADO": SEGREDO_DO_BANCO, "\\xTOKEN_CIFRADO": TOKEN_DO_BANCO };
-    vi.stubEnv("META_APP_SECRET", SEGREDO_DO_ENV);
+  it("signature made with the .env secret DOES NOT pass when the bank has theirs", async () => {
+
+
+    rowDatabase = ROW_FULL;
+    decifrado = { "\\xSEGREDO_CIFRADO": SECRET_DATABASE, "\\xTOKEN_CIFRADO": TOKEN_DATABASE };
+    vi.stubEnv("META_APP_SECRET", SECRET_ENV);
     vi.stubEnv("META_WEBHOOK_VERIFY_TOKEN", TOKEN_DO_ENV);
 
-    const res = await POST(entrega(SEGREDO_DO_ENV), ctx);
+    const response = await POST(delivery(SECRET_ENV), ctx);
 
-    expect(res.status).toBe(401);
+    expect(response.status).toBe(401);
     expect(ingeridos).toHaveLength(0);
   });
 });
 
-describe("o caminho ANTIGO fica intacto — instalação que só tem .env", () => {
-  it("handshake com o token do .env: 200, mesmo sem a tabela existir", async () => {
-    // É o piso de rollback: código novo sobre banco que ainda não tem a 0257
-    // (o `agent.sh` reverte a imagem, não o schema). Nada muda de resposta.
-    erroDaLeitura = { code: "42P01", message: 'relation "platform_meta_app" does not exist' };
+describe("the OLD path remains intact — installation that only has .env", () => {
+  it("handshake with the .env token: 200, even without the table existing", async () => {
+
+
+    errorOfReading = { code: "42P01", message: 'relation "platform_meta_app" does not exist' };
     vi.stubEnv("META_WEBHOOK_VERIFY_TOKEN", TOKEN_DO_ENV);
 
-    const res = await GET(handshake(TOKEN_DO_ENV), ctx);
+    const response = await GET(handshake(TOKEN_DO_ENV), ctx);
 
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe(CHALLENGE);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(CHALLENGE);
   });
 
-  it("entrega assinada com o segredo do .env: 200 e a mensagem é ingerida", async () => {
-    linhaDoBanco = null;
-    vi.stubEnv("META_APP_SECRET", SEGREDO_DO_ENV);
+  it("delivery signed with .env secret: 200 and message is ingested", async () => {
+    rowDatabase = null;
+    vi.stubEnv("META_APP_SECRET", SECRET_ENV);
 
-    const res = await POST(entrega(SEGREDO_DO_ENV), ctx);
+    const response = await POST(delivery(SECRET_ENV), ctx);
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(ingeridos).toHaveLength(1);
   });
 
-  it("sem nenhuma das duas fontes, o desfecho é o de hoje: 403 no handshake", async () => {
-    const res = await GET(handshake("qualquer"), ctx);
-    expect(res.status).toBe(403);
+  it("without either source, the outcome is today: 403 in the handshake", async () => {
+    const response = await GET(handshake("qualquer"), ctx);
+    expect(response.status).toBe(403);
   });
 });

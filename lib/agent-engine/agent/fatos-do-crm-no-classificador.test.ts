@@ -22,56 +22,56 @@ const router = {
   sticky: true, minConfidence: 0.6, fallbackAgentId: null, members,
 };
 
-/** O caso da issue: cliente com viagem fechada (card aberto em "Experiência"). */
-const fatosDaClienteComViagemFechada = {
+
+const factsFromCustomerWithTripClosed = {
   funis: [{ funil: 'Experiência', etapas: ['Pós-viagem'] }],
   etiquetas: ['cliente', 'viagem-fechada'],
   funisOmitidos: 0,
   etiquetasOmitidas: 0,
 };
 
-describe('#3917 — fatos do CRM no prompt do classificador', () => {
-  it('o funil e a etapa onde o contato tem negócio ABERTO vão para o prompt', () => {
-    const p = buildClassifierPrompt(members, 'Bom dia! Tudo bem?', [], fatosDaClienteComViagemFechada);
+describe('#3917 — CRM facts in the classifier prompt', () => {
+  it('the contact\'s OPEN deal pipeline and stage enter the prompt', () => {
+    const p = buildClassifierPrompt(members, 'Bom dia! Tudo bem?', [], factsFromCustomerWithTripClosed);
     expect(p).toContain('This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):');
     expect(p).toContain('Funil "Experiência"');
     expect(p).toContain('Pós-viagem');
     expect(p).toContain('negócio ABERTO');
   });
 
-  it('as etiquetas do contato vão para o prompt', () => {
-    const p = buildClassifierPrompt(members, 'Bom dia! Tudo bem?', [], fatosDaClienteComViagemFechada);
+  it('contact tags enter the prompt', () => {
+    const p = buildClassifierPrompt(members, 'Bom dia! Tudo bem?', [], factsFromCustomerWithTripClosed);
     expect(p).toContain('Etiquetas do contato: cliente, viagem-fechada');
   });
 
-  it('o bloco de fatos fica DEPOIS das intenções e ANTES da mensagem a classificar', () => {
-    const p = buildClassifierPrompt(members, 'Bom dia! Tudo bem?', [], fatosDaClienteComViagemFechada);
-    const posicoes = [
+  it('facts block comes AFTER intents and BEFORE the message to classify', () => {
+    const p = buildClassifierPrompt(members, 'Bom dia! Tudo bem?', [], factsFromCustomerWithTripClosed);
+    const positions = [
       '- none: none of the intents above applies.',
       'Fatos do CRM deste contato',
       'Mensagem do lead a classificar:\nBom dia! Tudo bem?',
-    ].map((trecho) => p.indexOf(trecho));
-    expect(posicoes.every((i) => i >= 0)).toBe(true);
-    expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes);
+    ].map((excerpt) => p.indexOf(excerpt));
+    expect(positions.every((i) => i >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
-  it('o cabeçalho dos fatos avisa que eles NÃO são o que se classifica', () => {
-    const p = buildClassifierPrompt(members, 'Agradeço', [], fatosDaClienteComViagemFechada);
+  it('facts header warns that facts are NOT the classification target', () => {
+    const p = buildClassifierPrompt(members, 'Agradeço', [], factsFromCustomerWithTripClosed);
     expect(p).toContain('This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):');
-    // O contrato de saída não muda: continua pedindo SÓ o JSON de intenção.
+
     expect(p).toContain('Reply ONLY JSON:');
     expect(p).toContain('"intent"');
   });
 
-  it('sem fato nenhum o prompt é byte a byte o de antes (nada de texto fantasma)', () => {
-    const semFatos = { funis: [], etiquetas: [], funisOmitidos: 0, etiquetasOmitidas: 0 };
-    const antes = buildClassifierPrompt(members, 'oi');
-    expect(buildClassifierPrompt(members, 'oi', [], null)).toBe(antes);
-    expect(buildClassifierPrompt(members, 'oi', [], semFatos)).toBe(antes);
-    expect(antes).not.toContain('Fatos do CRM');
+  it('no facts means the previous prompt byte for byte, without phantom text', () => {
+    const withoutFacts = { funis: [], etiquetas: [], funisOmitidos: 0, etiquetasOmitidas: 0 };
+    const before = buildClassifierPrompt(members, 'oi');
+    expect(buildClassifierPrompt(members, 'oi', [], null)).toBe(before);
+    expect(buildClassifierPrompt(members, 'oi', [], withoutFacts)).toBe(before);
+    expect(before).not.toContain('Fatos do CRM');
   });
 
-  it('lista no teto DIZ que truncou, em vez de fingir que é completa', () => {
+  it('capped list STATES truncation instead of pretending completeness', () => {
     const p = buildClassifierPrompt(members, 'ok', [], {
       funis: [{ funil: 'Experiência', etapas: ['Pós-viagem'] }],
       etiquetas: ['cliente'],
@@ -82,34 +82,34 @@ describe('#3917 — fatos do CRM no prompt do classificador', () => {
     expect(p).toContain('não é completa');
   });
 
-  it('o bloco de fatos não carrega telefone/e-mail/documento', () => {
-    const p = buildClassifierPrompt(members, 'Bom dia', [], fatosDaClienteComViagemFechada);
+  it('facts block contains no phone/email/document', () => {
+    const p = buildClassifierPrompt(members, 'Bom dia', [], factsFromCustomerWithTripClosed);
     expect(p).not.toMatch(/\d{3}\.\d{3}\.\d{3}-\d{2}/); // CPF
-    expect(p).not.toMatch(/\+?\d{2}\s?\(?\d{2}\)?\s?9?\d{4}-?\d{4}/); // telefone
+    expect(p).not.toMatch(/\+?\d{2}\s?\(?\d{2}\)?\s?9?\d{4}-?\d{4}/);
     expect(p).not.toContain('@');
   });
 
-  it('classifyIntent leva os fatos até a mensagem que o MODELO recebe', async () => {
+  it('classifyIntent carries facts to the message received by the MODEL', async () => {
     const runModelCall = vi.fn().mockResolvedValue({ result: { text: '{"intent":"pos_venda","confidence":0.82}' } });
     const out = await classifyIntent({} as never, {} as never,
       {
         tenantId: 'o1', leadId: 'contato-1', jobId: 'j1', router, signal: 'Bom dia! Tudo bem?',
-        fatosDoCrm: fatosDaClienteComViagemFechada,
+        fatosDoCrm: factsFromCustomerWithTripClosed,
       },
       { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never, runModelCall } as never);
     expect(out).toEqual({ intentName: 'pos_venda', confidence: 0.82 });
-    const conteudo = (runModelCall.mock.calls[0]![2] as { messages: { content: string }[] }).messages[0]!.content;
-    expect(conteudo).toContain('Funil "Experiência"');
-    expect(conteudo).toContain('Etiquetas do contato: cliente, viagem-fechada');
+    const contentLocal = (runModelCall.mock.calls[0]![2] as { messages: { content: string }[] }).messages[0]!.content;
+    expect(contentLocal).toContain('Funil "Experiência"');
+    expect(contentLocal).toContain('Etiquetas do contato: cliente, viagem-fechada');
   });
 
-  it('sem fatos, classifyIntent manda o mesmo prompt de antes (nenhum campo novo na saída)', async () => {
+  it('without facts, classifyIntent sends the previous prompt with no new output fields', async () => {
     const runModelCall = vi.fn().mockResolvedValue({ result: { text: '{"intent":"vendas","confidence":0.7}' } });
     await classifyIntent({} as never, {} as never,
       { tenantId: 'o1', leadId: 'contato-1', jobId: 'j1', router, signal: 'oi' },
       { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never, runModelCall } as never);
-    const conteudo = (runModelCall.mock.calls[0]![2] as { messages: { content: string }[] }).messages[0]!.content;
-    expect(conteudo).toBe(buildClassifierPrompt(members, 'oi', [], null));
-    expect(conteudo).not.toContain('Fatos do CRM');
+    const contentLocal2 = (runModelCall.mock.calls[0]![2] as { messages: { content: string }[] }).messages[0]!.content;
+    expect(contentLocal2).toBe(buildClassifierPrompt(members, 'oi', [], null));
+    expect(contentLocal2).not.toContain('Fatos do CRM');
   });
 });

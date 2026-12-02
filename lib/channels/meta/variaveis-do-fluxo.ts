@@ -1,4 +1,3 @@
-/** AS VARIÁVEIS DE UM MODELO APROVADO, QUANDO QUEM ENVIA É UM FLUXO. */
 import { z } from "zod";
 
 import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
@@ -6,13 +5,9 @@ import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
 import { slotKey } from "./build-components";
 import type { ParamSlot, TemplateContract } from "./template-contract";
 
-/** De onde sai o valor de UMA variável. */
 export const fonteDeVariavelSchema = z.discriminatedUnion("kind", [
-  /** O nome do contato como a tela mostra (nunca um identificador técnico). */
   z.strictObject({ kind: z.literal("contact_name") }),
-  /** Só a primeira palavra do nome — "Olá Maria!" em vez de "Olá Maria José Pereira!". */
   z.strictObject({ kind: z.literal("contact_first_name") }),
-  /** Um campo do negócio mais recente do contato (`crm_leads.custom_fields[key]`). */
   z.strictObject({
     kind: z.literal("lead_custom"),
     key: z
@@ -21,10 +16,6 @@ export const fonteDeVariavelSchema = z.discriminatedUnion("kind", [
       .max(60)
       .regex(/^[a-z][a-z0-9_]*$/i, "Use letters, numbers and underscore"),
   }),
-  /**
-   * #3687 — um nome do CATÁLOGO, resolvido pelo MESMO resolvedor das telas
-   * (`lib/variaveis/resolvedor.ts`). É ADITIVA:
-   */
   z.strictObject({
     kind: z.literal("variavel"),
     chave: z
@@ -36,121 +27,100 @@ export const fonteDeVariavelSchema = z.discriminatedUnion("kind", [
 ]);
 export type FonteDeVariavel = z.infer<typeof fonteDeVariavelSchema>;
 
-/** `slotKey` → fonte. Chave nunca é valor: o valor é resolvido na hora do envio. */
 export const variaveisDoModeloSchema = z.record(z.string().min(1).max(40), fonteDeVariavelSchema);
 export type VariaveisDoModelo = z.infer<typeof variaveisDoModeloSchema>;
 
-/** O que o envio sabe do contato na hora de mandar. */
 export interface DadosParaVariaveis {
-  /** `nomeDoContato` — já sem identificador técnico; `null` quando não há nome. */
   nomeDoContato: string | null;
-  /** `custom_fields` do negócio mais recente do contato. */
   camposDoNegocio: Record<string, unknown>;
 }
 
-/** Variável que um fluxo consegue preencher: texto, no corpo ou no cabeçalho. */
 export function variavelPreenchivelPeloFluxo(slot: ParamSlot): boolean {
   return (
     slot.expects === "text" && (slot.address.kind === "body" || slot.address.kind === "header")
   );
 }
 
-/**
- * A plataforma recusa parâmetro com quebra de linha, tabulação ou mais de quatro
- * espaços seguidos — o valor vem do formulário de quem quer que seja.
- */
-export function valorParaParametro(bruto: string): string {
-  return bruto.replace(/\s+/g, " ").trim().slice(0, 200);
+export function valorParaParametro(raw: string): string {
+  return raw.replace(/\s+/g, " ").trim().slice(0, 200);
 }
 
-/**
- * Nome de GENTE, para saudar. A tela aceita telefone formatado como rótulo do
- * contato (`nomeDoContato`), e a entrada por formulário grava o telefone no nome …
- */
-function nomeParaSaudar(nome: string | null): string | null {
-  return nome !== null && /\p{L}/u.test(nome) ? nome : null;
+function nameToGreet(name: string | null): string | null {
+  return name !== null && /\p{L}/u.test(name) ? name : null;
 }
 
-/** O valor bruto de uma origem para este contato — `null` quando ela está vazia. A campanha reusa. */
-export function valorDaFonte(fonte: FonteDeVariavel, dados: DadosParaVariaveis): string | null {
-  switch (fonte.kind) {
+export function valorDaFonte(source: FonteDeVariavel, data: DadosParaVariaveis): string | null {
+  switch (source.kind) {
     case "contact_name":
-      return nomeParaSaudar(dados.nomeDoContato);
+      return nameToGreet(data.nomeDoContato);
     case "contact_first_name":
-      return nomeParaSaudar(dados.nomeDoContato)?.trim().split(/\s+/)[0] ?? null;
+      return nameToGreet(data.nomeDoContato)?.trim().split(/\s+/)[0] ?? null;
     case "lead_custom": {
-      const v = dados.camposDoNegocio[fonte.key];
+      const v = data.camposDoNegocio[source.key];
       if (typeof v === "string") return v;
       if (typeof v === "number" && Number.isFinite(v)) return String(v);
       return null;
     }
     case "variavel": {
-      // O resolvedor ÚNICO (#3687), com a política do fluxo: sem valor, vazio —
-      // e o passo é recusado com o motivo, como em qualquer variável.
-      const resolvido = resolverVariaveis(
-        `{{${fonte.chave}}}`,
+      const resolved = resolverVariaveis(
+        `{{${source.chave}}}`,
         {
-          nome: nomeParaSaudar(dados.nomeDoContato),
-          camposDoNegocio: dados.camposDoNegocio,
+          nome: nameToGreet(data.nomeDoContato),
+          camposDoNegocio: data.camposDoNegocio,
         },
         { fonte: "fluxo", quandoVazio: "vazio" },
       );
-      return resolvido.texto.trim() === "" ? null : resolvido.texto;
+      return resolved.texto.trim() === "" ? null : resolved.texto;
     }
   }
 }
 
-/** Para o motivo de recusa, que aparece na linha do tempo da inscrição. */
-export function descreverFonte(fonte: FonteDeVariavel): string {
-  switch (fonte.kind) {
+export function descreverFonte(sourceLocal: FonteDeVariavel): string {
+  switch (sourceLocal.kind) {
     case "contact_name":
       return "contact name";
     case "contact_first_name":
       return "contact's first name";
     case "lead_custom":
-      return `deal field "${fonte.key}"`;
+      return `deal field "${sourceLocal.key}"`;
     case "variavel":
-      return `variável \`{{${fonte.chave}}}\``;
+      return `variável \`{{${sourceLocal.chave}}}\``;
   }
 }
 
-function rotuloDaVariavel(slot: ParamSlot): string {
+function labelOfVariable(slot: ParamSlot): string {
   return slot.address.kind === "header" ? `{{${slot.key}}} in the header` : `{{${slot.key}}}`;
 }
 
 export type ResolucaoDasVariaveis =
   { ok: true; values: Record<string, string> } | { ok: false; problemas: string[] };
 
-/**
- * Os valores de TODAS as variáveis do contrato, ou a lista do que impede o envio.
- * Modelo sem variável devolve `{ ok: true, values: {} }` — o caso de sempre.
- */
 export function resolverVariaveisDoModelo(
-  contrato: TemplateContract,
-  variaveis: VariaveisDoModelo | undefined,
-  dados: DadosParaVariaveis,
+  contract: TemplateContract,
+  variables: VariaveisDoModelo | undefined,
+  dataLocal: DadosParaVariaveis,
 ): ResolucaoDasVariaveis {
   const values: Record<string, string> = {};
-  const problemas: string[] = [];
-  for (const slot of contrato.slots) {
-    const rotulo = rotuloDaVariavel(slot);
+  const problems: string[] = [];
+  for (const slot of contract.slots) {
+    const label = labelOfVariable(slot);
     if (!variavelPreenchivelPeloFluxo(slot)) {
-      problemas.push(`${rotulo} isn't text, and the flow only fills in text`);
+      problems.push(`${label} isn't text, and the flow only fills in text`);
       continue;
     }
-    const chave = slotKey(slot.address, slot.key);
-    const fonte = variaveis?.[chave];
-    if (!fonte) {
-      problemas.push(`${rotulo} without a source chosen in the step`);
+    const keyLocal = slotKey(slot.address, slot.key);
+    const sourceLocal2 = variables?.[keyLocal];
+    if (!sourceLocal2) {
+      problems.push(`${label} without a source chosen in the step`);
       continue;
     }
-    const bruto = valorDaFonte(fonte, dados);
-    const valor = bruto === null ? "" : valorParaParametro(bruto);
-    if (!valor) {
-      problemas.push(`${rotulo} empty for this contact (${descreverFonte(fonte)})`);
+    const rawLocal = valorDaFonte(sourceLocal2, dataLocal);
+    const value = rawLocal === null ? "" : valorParaParametro(rawLocal);
+    if (!value) {
+      problems.push(`${label} empty for this contact (${descreverFonte(sourceLocal2)})`);
       continue;
     }
-    values[chave] = valor;
+    values[keyLocal] = value;
   }
-  return problemas.length > 0 ? { ok: false, problemas } : { ok: true, values };
+  return problems.length > 0 ? { ok: false, problemas: problems } : { ok: true, values };
 }

@@ -9,7 +9,7 @@ const deps = vi.hoisted(() => ({
   noteMutate: vi.fn(),
 }));
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 vi.mock("@/hooks/inbox/useSendMessage", () => ({
   useSendMessage: () => ({ mutate: deps.sendMutate, isPending: false }),
@@ -20,8 +20,6 @@ vi.mock("@/hooks/inbox/useCreateNote", () => ({
 vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: deps.uploadMutateAsync, isPending: false }),
 }));
-// A consulta do rascunho assistido mora num hook próprio e este arquivo não
-// monta `QueryClientProvider` — mesmo tratamento dos outros testes do composer.
 vi.mock("@/hooks/inbox/useRascunhoAssistido", () => ({
   useRascunhoAssistido: () => ({ sugestao: undefined, invalidar: () => {} }),
 }));
@@ -29,7 +27,6 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [] }),
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
-  // Sem grupo (#3245): a barra e o slash-menu são os de antes dos grupos.
   useGruposDeRespostas: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [] }),
 }));
@@ -38,35 +35,29 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 vi.mock("@/lib/inbox/clipboard-image", () => ({ imagemDoClipboard: vi.fn(() => null) }));
 vi.mock("@/lib/notifications/mentions", () => ({
   embutirMencoes: vi.fn((body: string) => body),
-  podarMencoesDaEdicao: vi.fn((_antes: string, _depois: string, m: unknown) => m),
-  podarMencoes: vi.fn((_texto: string, m: unknown) => m),
+  podarMencoesDaEdicao: vi.fn((_before: string, _after: string, m: unknown) => m),
+  podarMencoes: vi.fn((_text: string, m: unknown) => m),
   resolverMencao: vi.fn(() => null),
 }));
 vi.mock("@/lib/messaging/contact-card", () => ({ resolveSharedContact: vi.fn() }));
 
-// O BOTÃO DE ANEXAR, reduzido ao contrato: escolher o arquivo e entregá-lo ao
-// `onPick` do compositor. É o mesmo `onPick` que o menu "+" real recebe.
 vi.mock("@/components/inbox/composer/AttachMenu", () => ({
-  // A LISTA, como o menu real entrega desde o #4364: o compositor recebe
-  // `escolherArquivos` e uma fila de um arquivo só é `[arquivo]`.
   AttachMenu: ({ onPick }: { onPick: (files: File[]) => void }) => (
     <input
       type="file"
       aria-label="Anexar arquivo do botão"
       onChange={(e) => {
-        const arquivos = Array.from(e.target.files ?? []);
-        if (arquivos.length) onPick(arquivos);
+        const filesLocal = Array.from(e.target.files ?? []);
+        if (filesLocal.length) onPick(filesLocal);
       }}
     />
   ),
 }));
 
-// O PONTO DE MEDIÇÃO: a prévia mostra a fila e o destino que recebeu, e o
-// `onSend` dela é o caminho de envio de verdade do compositor (`enviarAnexos`).
 vi.mock("@/components/inbox/composer/AttachmentPreviewDialog", () => ({
   AttachmentPreviewDialog: ({
     files,
-    notaInterna,
+    notaInterna: noteInternal,
     onSend,
   }: {
     files: File[];
@@ -76,7 +67,7 @@ vi.mock("@/components/inbox/composer/AttachmentPreviewDialog", () => ({
     if (!files.length) return null;
     return (
       <div data-testid="previa">
-        <span data-testid="previa-destino">{notaInterna ? "nota" : "mensagem"}</span>
+        <span data-testid="previa-destino">{noteInternal ? "nota" : "mensagem"}</span>
         {files.map((f) => (
           <span key={f.name} data-testid="previa-arquivo">
             {f.name}
@@ -114,34 +105,31 @@ function renderComposer(props: Partial<ComponentProps<typeof Composer>> = {}) {
   return render(<Composer conversationId="conv-1" contactName="Rafael" {...props} />);
 }
 
-const arquivoDe = (nome: string, tipo = "application/pdf") =>
-  new File(["conteudo do arquivo"], nome, { type: tipo });
+const fileOf = (nameLocal: string, typeLocal = "application/pdf") =>
+  new File(["conteudo do arquivo"], nameLocal, { type: typeLocal });
 
 const area = () => screen.getByTestId("composer");
-const realce = () => screen.queryByTestId("arraste-de-arquivo");
+const highlight = () => screen.queryByTestId("arraste-de-arquivo");
 
-/** Um arraste de ARQUIVO por cima da área — o que o navegador entrega. */
-function arrastarArquivo(alvo: HTMLElement = area()) {
-  fireEvent.dragEnter(alvo, { dataTransfer: { types: ["Files"] } });
-  return fireEvent.dragOver(alvo, { dataTransfer: { types: ["Files"] } });
+function dragFile(targetLocal: HTMLElement = area()) {
+  fireEvent.dragEnter(targetLocal, { dataTransfer: { types: ["Files"] } });
+  return fireEvent.dragOver(targetLocal, { dataTransfer: { types: ["Files"] } });
 }
 
-/** Solta os arquivos na área, como o navegador entrega no `drop`. */
-function soltar(alvo: HTMLElement, arquivos: File[]) {
-  return fireEvent.drop(alvo, { dataTransfer: { types: ["Files"], files: arquivos } });
+function dropLocal(targetLocal2: HTMLElement, filesLocal2: File[]) {
+  return fireEvent.drop(targetLocal2, { dataTransfer: { types: ["Files"], files: filesLocal2 } });
 }
 
-/** O caminho de envio que a prévia percorre — o que sai, para onde e com quê. */
-async function caminhoDaPrevia() {
-  const destino = screen.getByTestId("previa-destino").textContent;
-  const arquivos = screen.getAllByTestId("previa-arquivo").map((n) => n.textContent);
+async function pathOfPreview() {
+  const destination = screen.getByTestId("previa-destino").textContent;
+  const filesLocal3 = screen.getAllByTestId("previa-arquivo").map((n) => n.textContent);
   await userEvent.click(screen.getByText("Send attachment"));
-  const envio = deps.uploadMutateAsync.mock.calls[0]?.[0] as
+  const sending = deps.uploadMutateAsync.mock.calls[0]?.[0] as
     | { conversationId: string; file: File; destino: string }
     | undefined;
   return {
-    previa: { destino, arquivos },
-    envio: envio ? { conversationId: envio.conversationId, nome: envio.file.name, destino: envio.destino } : null,
+    previa: { destino: destination, arquivos: filesLocal3 },
+    envio: sending ? { conversationId: sending.conversationId, nome: sending.file.name, destino: sending.destino } : null,
   };
 }
 
@@ -157,28 +145,26 @@ beforeEach(() => {
   });
 });
 
-describe("o drop cai na MESMA função de anexo do botão", () => {
-  it("⭐ clique e drop produzem a mesma prévia e o mesmo upload", async () => {
-    const arquivo = arquivoDe("contrato.pdf");
+describe("Drop uses the SAME attachment function as the button", () => {
+  it("⭐ Clicking and dropping produce the same preview and upload", async () => {
+    const fileLocal = fileOf("contrato.pdf");
 
-    // ── PELO BOTÃO ────────────────────────────────────────────────────────
-    const peloBotao = renderComposer();
+    const byButton = renderComposer();
     fireEvent.change(screen.getByLabelText("Anexar arquivo do botão"), {
-      target: { files: [arquivo] },
+      target: { files: [fileLocal] },
     });
-    const caminhoDoBotao = await caminhoDaPrevia();
-    peloBotao.unmount();
+    const pathOfButton = await pathOfPreview();
+    byButton.unmount();
     deps.uploadMutateAsync.mockClear();
 
-    // ── PELO DROP ─────────────────────────────────────────────────────────
     renderComposer();
-    arrastarArquivo();
-    soltar(area(), [arquivo]);
-    const caminhoDoDrop = await caminhoDaPrevia();
+    dragFile();
+    dropLocal(area(), [fileLocal]);
+    const pathOfDrop = await pathOfPreview();
 
-    expect(caminhoDoDrop).toEqual(caminhoDoBotao);
-    expect(caminhoDoDrop.previa).toEqual({ destino: "mensagem", arquivos: ["contrato.pdf"] });
-    expect(caminhoDoDrop.envio).toEqual({
+    expect(pathOfDrop).toEqual(pathOfButton);
+    expect(pathOfDrop.previa).toEqual({ destino: "mensagem", arquivos: ["contrato.pdf"] });
+    expect(pathOfDrop.envio).toEqual({
       conversationId: "conv-1",
       nome: "contrato.pdf",
       destino: "mensagem",
@@ -186,9 +172,9 @@ describe("o drop cai na MESMA função de anexo do botão", () => {
     expect(deps.uploadMutateAsync).toHaveBeenCalledTimes(1);
   });
 
-  it("em NOTA INTERNA o drop sai pela rota da nota, como o botão", async () => {
+  it("In INTERNAL NOTE mode, dropping uses the note route like the button", async () => {
     renderComposer({ initialMode: "note" });
-    soltar(area(), [arquivoDe("print.png", "image/png")]);
+    dropLocal(area(), [fileOf("print.png", "image/png")]);
 
     expect(screen.getByTestId("previa-destino").textContent).toBe("nota");
     await userEvent.click(screen.getByText("Send attachment"));
@@ -198,9 +184,9 @@ describe("o drop cai na MESMA função de anexo do botão", () => {
     });
   });
 
-  it("vários arquivos soltos de uma vez entram na mesma fila, em ordem", async () => {
+  it("Several files dropped together enter the same queue in order", async () => {
     renderComposer();
-    soltar(area(), [arquivoDe("a.pdf"), arquivoDe("b.pdf")]);
+    dropLocal(area(), [fileOf("a.pdf"), fileOf("b.pdf")]);
 
     expect(screen.getAllByTestId("previa-arquivo").map((n) => n.textContent)).toEqual([
       "a.pdf",
@@ -209,16 +195,14 @@ describe("o drop cai na MESMA função de anexo do botão", () => {
   });
 });
 
-describe("a conversa bloqueada não aceita drop", () => {
-  it("⭐ caixa travada até ASSUMIR: o drop não abre prévia nem sobe byte", () => {
+describe("A locked conversation does not accept drops", () => {
+  it("⭐ Box locked until TAKEOVER: dropping neither opens a preview nor uploads bytes", () => {
     renderComposer({ aguardandoAssumir: true });
 
-    // O realce também não aparece: a área não está aceitando nada, e prometer
-    // que aceita para depois ignorar o arquivo seria pior que não avisar.
-    arrastarArquivo();
-    expect(realce()).toBeNull();
+    dragFile();
+    expect(highlight()).toBeNull();
 
-    soltar(area(), [arquivoDe("contrato.pdf")]);
+    dropLocal(area(), [fileOf("contrato.pdf")]);
 
     expect(screen.queryByTestId("previa")).toBeNull();
     expect(deps.uploadMutateAsync).not.toHaveBeenCalled();
@@ -226,107 +210,100 @@ describe("a conversa bloqueada não aceita drop", () => {
     expect(deps.noteMutate).not.toHaveBeenCalled();
   });
 
-  it("CONTROLE: a mesma tela, já assumida, aceita o mesmo drop", async () => {
+  it("CONTROL: the same screen after takeover accepts the same drop", async () => {
     renderComposer({ aguardandoAssumir: false });
-    soltar(area(), [arquivoDe("contrato.pdf")]);
+    dropLocal(area(), [fileOf("contrato.pdf")]);
 
     expect(screen.getByTestId("previa-arquivo").textContent).toBe("contrato.pdf");
     await userEvent.click(screen.getByText("Send attachment"));
     expect(deps.uploadMutateAsync).toHaveBeenCalledTimes(1);
   });
 
-  it("⭐ janela de 24h fechada barra o drop na RESPOSTA e libera na NOTA", () => {
-    const resposta = renderComposer({ janelaFechada: "A janela de 24h está fechada." });
-    soltar(area(), [arquivoDe("contrato.pdf")]);
+  it("⭐ A closed 24h window blocks drops in REPLY mode but allows them in NOTE mode", () => {
+    const response = renderComposer({ janelaFechada: "A janela de 24h está fechada." });
+    dropLocal(area(), [fileOf("contrato.pdf")]);
     expect(screen.queryByTestId("previa")).toBeNull();
     expect(deps.uploadMutateAsync).not.toHaveBeenCalled();
-    resposta.unmount();
+    response.unmount();
 
     renderComposer({ janelaFechada: "A janela de 24h está fechada.", initialMode: "note" });
-    soltar(area(), [arquivoDe("contrato.pdf")]);
+    dropLocal(area(), [fileOf("contrato.pdf")]);
     expect(screen.getByTestId("previa-destino").textContent).toBe("nota");
   });
 });
 
-describe("dragover previne o default — senão o navegador abre o arquivo", () => {
-  it("⭐ o dragover de arquivo é cancelado (a conversa não vira um PDF na aba)", () => {
+describe("dragover prevents default — otherwise the browser opens the file", () => {
+  it("⭐ File dragover is canceled instead of opening a PDF in the conversation tab", () => {
     renderComposer();
 
-    // `fireEvent` devolve `false` quando o handler chamou `preventDefault`.
-    expect(arrastarArquivo()).toBe(false);
+    expect(dragFile()).toBe(false);
   });
 
-  it("CONTROLE: arrastar TEXTO não é cancelado — o navegador segue dono do gesto", () => {
+  it("CONTROL: dragging TEXT is not canceled — the browser retains ownership of the gesture", () => {
     renderComposer();
-    const naoCancelado = fireEvent.dragOver(area(), {
+    const notCanceled = fireEvent.dragOver(area(), {
       dataTransfer: { types: ["text/plain"] },
     });
-    expect(naoCancelado).toBe(true);
+    expect(notCanceled).toBe(true);
   });
 
-  it("com a caixa travada o default também é cancelado: recusar o anexo não é navegar", () => {
+  it("With the box locked, default is also canceled: rejecting an attachment does not mean navigating", () => {
     renderComposer({ aguardandoAssumir: true });
-    expect(arrastarArquivo()).toBe(false);
+    expect(dragFile()).toBe(false);
   });
 });
 
-describe("o realce da área (`dragenter`/`dragleave` que disparam nos filhos)", () => {
-  it("⭐ um dragleave sobre o filho NÃO apaga o realce; sair de fato apaga", () => {
+describe("Area highlighting with `dragenter`/`dragleave` firing on children", () => {
+  it("⭐ dragleave over a child does NOT clear highlighting; actually leaving does", () => {
     renderComposer();
 
     fireEvent.dragEnter(area(), { dataTransfer: { types: ["Files"] } });
-    expect(realce()).not.toBeNull();
+    expect(highlight()).not.toBeNull();
 
-    // O ponteiro entrou num filho (o campo) e o `dragleave` do pai chegou —
-    // exatamente o par que faz o realce piscar quando se conta com um booleano.
     fireEvent.dragEnter(screen.getByLabelText("Message"), {
       dataTransfer: { types: ["Files"] },
     });
     fireEvent.dragLeave(area(), { dataTransfer: { types: ["Files"] } });
-    expect(realce(), "o realce piscou ao passar sobre o campo").not.toBeNull();
+    expect(highlight(), "o realce piscou ao passar sobre o campo").not.toBeNull();
 
-    // Saiu da área: aí sim apaga.
     fireEvent.dragLeave(area(), { dataTransfer: { types: ["Files"] } });
-    expect(realce()).toBeNull();
+    expect(highlight()).toBeNull();
   });
 
-  it("o realce some quando o arquivo é solto", () => {
+  it("The highlight disappears when the file is dropped", () => {
     renderComposer();
-    arrastarArquivo();
-    expect(realce()).not.toBeNull();
+    dragFile();
+    expect(highlight()).not.toBeNull();
 
-    soltar(area(), [arquivoDe("contrato.pdf")]);
-    expect(realce()).toBeNull();
+    dropLocal(area(), [fileOf("contrato.pdf")]);
+    expect(highlight()).toBeNull();
   });
 
-  it("arrastar texto não acende o realce", () => {
+  it("Dragging text does not highlight the area", () => {
     renderComposer();
     fireEvent.dragEnter(area(), { dataTransfer: { types: ["text/plain"] } });
-    expect(realce()).toBeNull();
+    expect(highlight()).toBeNull();
   });
 });
 
-describe("o que o drop NÃO pode atropelar", () => {
-  it("soltar texto não vira anexo", () => {
+describe("What dropping must NOT override", () => {
+  it("Dropping text does not become an attachment", () => {
     renderComposer();
-    const naoCancelado = fireEvent.drop(area(), {
+    const notCanceledLocal = fireEvent.drop(area(), {
       dataTransfer: { types: ["text/plain"], files: [] },
     });
 
-    // Deixar o navegador fazer o de sempre com o texto: o drop não é dono dele.
-    expect(naoCancelado).toBe(true);
+    expect(notCanceledLocal).toBe(true);
     expect(screen.queryByTestId("previa")).toBeNull();
   });
 
-  it("com a prévia aberta, um segundo drop não substitui a escolha do operador", () => {
+  it("With a preview open, a second drop does not replace the operator's selection", () => {
     renderComposer();
-    soltar(area(), [arquivoDe("escolhido.pdf")]);
+    dropLocal(area(), [fileOf("escolhido.pdf")]);
     expect(screen.getByTestId("previa-arquivo").textContent).toBe("escolhido.pdf");
 
-    soltar(area(), [arquivoDe("outro.pdf")]);
+    dropLocal(area(), [fileOf("outro.pdf")]);
 
-    // A mesma recusa da colagem: trocar a fila em silêncio apagaria o que a
-    // pessoa já tinha escolhido (e possivelmente legendado).
     expect(screen.getAllByTestId("previa-arquivo").map((n) => n.textContent)).toEqual([
       "escolhido.pdf",
     ]);

@@ -11,19 +11,19 @@ import {
   segmentoCasa,
 } from "./gap-de-retorno";
 
-const AGORA = new Date("2026-09-20T12:00:00.000Z");
+const NOW = new Date("2026-09-20T12:00:00.000Z");
 
-function ha(minutos: number): Date {
-  return new Date(AGORA.getTime() - minutos * 60_000);
+function has(minutesLocal: number): Date {
+  return new Date(NOW.getTime() - minutesLocal * 60_000);
 }
 
 describe("minutosDoLimiar / limiarDaTela", () => {
-  it("1 dia é o padrão gravado", () => {
+  it("persisted default is 1 day", () => {
     expect(minutosDoLimiar(1, "days")).toBe(DEFAULT_THRESHOLD_MINUTES);
     expect(DEFAULT_THRESHOLD_MINUTES).toBe(1440);
   });
 
-  it("90 dias é o teto, 1 hora é o piso", () => {
+  it("maximum 90 days, minimum 1 hour", () => {
     expect(minutosDoLimiar(90, "days")).toBe(MAX_THRESHOLD_MINUTES);
     expect(minutosDoLimiar(1, "hours")).toBe(MIN_THRESHOLD_MINUTES);
     expect(limiarValido(MAX_THRESHOLD_MINUTES)).toBe(true);
@@ -32,47 +32,47 @@ describe("minutosDoLimiar / limiarDaTela", () => {
     expect(limiarValido(MAX_THRESHOLD_MINUTES + 1)).toBe(false);
   });
 
-  it("a tela reconstrói a maior unidade inteira", () => {
+  it("UI reconstructs largest whole unit", () => {
     expect(limiarDaTela(1440)).toEqual({ valor: 1, unidade: "days" });
     expect(limiarDaTela(2880)).toEqual({ valor: 2, unidade: "days" });
     expect(limiarDaTela(120)).toEqual({ valor: 2, unidade: "hours" });
     expect(limiarDaTela(90)).toEqual({ valor: 90, unidade: "minutes" });
   });
 
-  it("ida e volta não inventa minuto", () => {
+  it("round trips invent no minutes", () => {
     for (const minutes of [60, 90, 1440, 10_080, MAX_THRESHOLD_MINUTES]) {
-      const tela = limiarDaTela(minutes);
-      expect(minutosDoLimiar(tela.valor, tela.unidade)).toBe(minutes);
+      const screen = limiarDaTela(minutes);
+      expect(minutosDoLimiar(screen.valor, screen.unidade)).toBe(minutes);
     }
   });
 });
 
 describe("gapQualificaRetorno", () => {
-  it("primeiro inbound da vida não é retorno", () => {
-    expect(gapQualificaRetorno(null, AGORA, 1440)).toBe(false);
+  it("first-ever inbound is not a return", () => {
+    expect(gapQualificaRetorno(null, NOW, 1440)).toBe(false);
   });
 
-  it("1 minuto abaixo do limiar não dispara; no limiar dispara", () => {
-    expect(gapQualificaRetorno(ha(1439), AGORA, 1440)).toBe(false);
-    expect(gapQualificaRetorno(ha(1440), AGORA, 1440)).toBe(true);
-    expect(gapQualificaRetorno(ha(1441), AGORA, 1440)).toBe(true);
+  it("one minute below threshold does not trigger; exact threshold does", () => {
+    expect(gapQualificaRetorno(has(1439), NOW, 1440)).toBe(false);
+    expect(gapQualificaRetorno(has(1440), NOW, 1440)).toBe(true);
+    expect(gapQualificaRetorno(has(1441), NOW, 1440)).toBe(true);
   });
 
-  it("rajada de minutos não é retorno mesmo com limiar no piso", () => {
-    expect(gapQualificaRetorno(ha(8), AGORA, 60)).toBe(false);
-    expect(gapQualificaRetorno(ha(60), AGORA, 60)).toBe(true);
+  it("minute-scale bursts are not returns even at minimum threshold", () => {
+    expect(gapQualificaRetorno(has(8), NOW, 60)).toBe(false);
+    expect(gapQualificaRetorno(has(60), NOW, 60)).toBe(true);
   });
 
-  it("limiar fora da faixa não dispara — não é atalho para ignorar o teto", () => {
-    expect(gapQualificaRetorno(ha(10), AGORA, 5)).toBe(false);
-    expect(gapQualificaRetorno(ha(MAX_THRESHOLD_MINUTES + 10), AGORA, MAX_THRESHOLD_MINUTES + 1)).toBe(
+  it("out-of-range thresholds never bypass caps", () => {
+    expect(gapQualificaRetorno(has(10), NOW, 5)).toBe(false);
+    expect(gapQualificaRetorno(has(MAX_THRESHOLD_MINUTES + 10), NOW, MAX_THRESHOLD_MINUTES + 1)).toBe(
       false,
     );
   });
 });
 
 describe("segmentoCasa", () => {
-  it("sem segmento = todo mundo; um tag em comum basta", () => {
+  it("absent segment includes everyone; one common tag suffices", () => {
     expect(segmentoCasa([], ["vip"])).toBe(true);
     expect(segmentoCasa(["vip"], ["vip", "novo"])).toBe(true);
     expect(segmentoCasa(["vip"], ["novo"])).toBe(false);

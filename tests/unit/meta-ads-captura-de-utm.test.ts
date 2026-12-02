@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   organizacao: { id: "org-a" } as { id: string } | null,
   config: {
     whatsapp_e164: "+5511999999999",
@@ -14,28 +14,28 @@ const estado = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
-  checkRateLimit: async () => ({ allowed: estado.permitido }),
+  checkRateLimit: async () => ({ allowed: state.permitido }),
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      if (tabela === "meta_ads_click_refs") {
+    from: (table: string) => {
+      if (table === "meta_ads_click_refs") {
         return {
-          insert: async (valores: Record<string, unknown>) => {
-            estado.inserts.push(valores);
-            return { error: estado.erroDoInsert };
+          insert: async (values: Record<string, unknown>) => {
+            state.inserts.push(values);
+            return { error: state.erroDoInsert };
           },
         };
       }
-      const consulta: Record<string, unknown> = {};
-      consulta.select = () => consulta;
-      consulta.eq = () => consulta;
-      consulta.maybeSingle = async () => ({
-        data: tabela === "organizations" ? estado.organizacao : estado.config,
+      const queryLocal: Record<string, unknown> = {};
+      queryLocal.select = () => queryLocal;
+      queryLocal.eq = () => queryLocal;
+      queryLocal.maybeSingle = async () => ({
+        data: table === "organizations" ? state.organizacao : state.config,
         error: null,
       });
-      return consulta;
+      return queryLocal;
     },
   }),
 }));
@@ -44,7 +44,7 @@ import { GET } from "@/app/api/v1/anuncios/meta/[org]/route";
 import { casarClickRef } from "@/lib/plataformas-de-anuncio/meta/captura-de-clique";
 import { textoSemRef } from "@/lib/plataformas-de-anuncio/pagina-de-captura";
 
-const chamar = (query: string) =>
+const call = (query: string) =>
   GET(
     new NextRequest(`https://crm.example/api/v1/anuncios/meta/acme${query}`, {
       headers: { "x-forwarded-for": "203.0.113.7" },
@@ -52,34 +52,34 @@ const chamar = (query: string) =>
     { params: Promise.resolve({ org: "acme" }) },
   );
 
-const UTM_COMPLETA =
+const UTM_COMPLETE =
   "?utm_source=meta&utm_campaign=black-friday&utm_adset=mulheres-25-34&utm_ad=video-depoimento-v3";
 
 beforeEach(() => {
-  estado.organizacao = { id: "org-a" };
-  estado.config = {
+  state.organizacao = { id: "org-a" };
+  state.config = {
     whatsapp_e164: "+5511999999999",
     message_template: "Hi! I came from the website. [ref:{token}]",
     enabled: true,
   };
-  estado.erroDoInsert = null;
-  estado.inserts = [];
-  estado.permitido = true;
+  state.erroDoInsert = null;
+  state.inserts = [];
+  state.permitido = true;
 });
 
 describe("GET /api/v1/anuncios/meta/[org]", () => {
-  it("guarda as UTMs e manda para o WhatsApp com o ref no texto", async () => {
-    const resposta = await chamar(UTM_COMPLETA);
+  it("save the UTMs and send them to WhatsApp with the ref in the text", async () => {
+    const answer = await call(UTM_COMPLETE);
 
-    expect(resposta.status).toBe(302);
-    const destino = decodeURIComponent(resposta.headers.get("location") ?? "");
-    expect(destino).toContain("https://wa.me/5511999999999");
-    expect(destino).toMatch(/\[ref:[2-9A-HJ-NP-Z]{6}\]/);
+    expect(answer.status).toBe(302);
+    const destination = decodeURIComponent(answer.headers.get("location") ?? "");
+    expect(destination).toContain("https://wa.me/5511999999999");
+    expect(destination).toMatch(/\[ref:[2-9A-HJ-NP-Z]{6}\]/);
 
-    expect(estado.inserts).toHaveLength(1);
-    const linha = estado.inserts[0]!;
-    expect(linha.organization_id).toBe("org-a");
-    expect(linha.utm).toEqual({
+    expect(state.inserts).toHaveLength(1);
+    const row = state.inserts[0]!;
+    expect(row.organization_id).toBe("org-a");
+    expect(row.utm).toEqual({
       utm_source: "meta",
       utm_campaign: "black-friday",
       utm_adset: "mulheres-25-34",
@@ -87,132 +87,132 @@ describe("GET /api/v1/anuncios/meta/[org]", () => {
     });
   });
 
-  it("o que não é chave de campanha não atravessa — nem para o ref, nem para a tabela", async () => {
-    await chamar("?utm_campaign=black-friday&nome=Fulano&telefone=5511999999999");
+  it("what is not a campaign key does not cross — neither to the ref nor to the table", async () => {
+    await call("?utm_campaign=black-friday&nome=Fulano&telefone=5511999999999");
 
-    expect(estado.inserts[0]?.utm).toEqual({ utm_campaign: "black-friday" });
-    // Nome e telefone que a landing repassa na query não chegam à tabela:
-    // `query_raw` guarda só as UTMs normalizadas, como `rastreio/links.ts`.
-    expect(estado.inserts[0]?.query_raw).toEqual({ utm_campaign: "black-friday" });
+    expect(state.inserts[0]?.utm).toEqual({ utm_campaign: "black-friday" });
+
+
+    expect(state.inserts[0]?.query_raw).toEqual({ utm_campaign: "black-friday" });
   });
 
-  it("hit sem UTM nenhuma: vai para o WhatsApp sem ref, e não grava linha", async () => {
-    const resposta = await chamar("");
+  it("hit without any UTM: goes to WhatsApp without a ref, and doesn't record a line", async () => {
+    const answer = await call("");
 
-    expect(resposta.status).toBe(302);
-    const destino = decodeURIComponent(resposta.headers.get("location") ?? "");
-    expect(destino).toContain("https://wa.me/5511999999999");
-    expect(destino).not.toContain("[ref:");
-    expect(estado.inserts).toHaveLength(0);
+    expect(answer.status).toBe(302);
+    const destination = decodeURIComponent(answer.headers.get("location") ?? "");
+    expect(destination).toContain("https://wa.me/5511999999999");
+    expect(destination).not.toContain("[ref:");
+    expect(state.inserts).toHaveLength(0);
   });
 
-  it("falha ao gravar o ref: a pessoa ainda chega no WhatsApp, só sem atribuição", async () => {
-    estado.erroDoInsert = { code: "23503", message: "fk violation" };
+  it("failure to record the ref: the person still arrives on WhatsApp, just without attribution", async () => {
+    state.erroDoInsert = { code: "23503", message: "fk violation" };
 
-    const resposta = await chamar(UTM_COMPLETA);
+    const answer = await call(UTM_COMPLETE);
 
-    expect(resposta.status).toBe(302);
-    expect(decodeURIComponent(resposta.headers.get("location") ?? "")).not.toContain("[ref:");
+    expect(answer.status).toBe(302);
+    expect(decodeURIComponent(answer.headers.get("location") ?? "")).not.toContain("[ref:");
   });
 
-  it("organização inexistente: página neutra, nunca 500 nem 'esta organização não existe'", async () => {
-    estado.organizacao = null;
+  it("non-existent organization: neutral page, never 500 nor 'this organization does not exist'", async () => {
+    state.organizacao = null;
 
-    const resposta = await chamar(UTM_COMPLETA);
+    const answer = await call(UTM_COMPLETE);
 
-    // Sem organização não há número de WhatsApp para onde mandar — é o único
-    // caminho em que a página neutra é o melhor desfecho possível.
-    expect(resposta.status).toBe(404);
-    expect(await resposta.text()).not.toContain("acme");
+
+
+    expect(answer.status).toBe(404);
+    expect(await answer.text()).not.toContain("acme");
   });
 
-  it("captura desligada: mesma régua da organização inexistente", async () => {
-    estado.config = {
+  it("capture off: same ruler as non-existent organization", async () => {
+    state.config = {
       whatsapp_e164: "+5511999999999",
       message_template: "Hi! I came from the website. [ref:{token}]",
       enabled: false,
     };
 
-    const resposta = await chamar(UTM_COMPLETA);
-    expect(resposta.status).toBe(404);
-    expect(estado.inserts).toHaveLength(0);
+    const answer = await call(UTM_COMPLETE);
+    expect(answer.status).toBe(404);
+    expect(state.inserts).toHaveLength(0);
   });
 
-  it("rate limit estourado devolve 429 sem tocar no banco", async () => {
-    estado.permitido = false;
+  it("exceeded rate limit returns 429 without touching the bank", async () => {
+    state.permitido = false;
 
-    const resposta = await chamar(UTM_COMPLETA);
+    const answer = await call(UTM_COMPLETE);
 
-    expect(resposta.status).toBe(429);
-    expect(resposta.headers.get("Retry-After")).toBe("60");
-    expect(estado.inserts).toHaveLength(0);
+    expect(answer.status).toBe(429);
+    expect(answer.headers.get("Retry-After")).toBe("60");
+    expect(state.inserts).toHaveLength(0);
   });
 });
 
 describe("textoSemRef", () => {
-  it("tira o marcador INTEIRO, não só o placeholder", () => {
-    // `[ref:]` na mensagem do lead não casa com padrão nenhum na ingestão e
-    // lê como link quebrado para quem recebe.
+  it("remove the ENTIRE marker, not just the placeholder", () => {
+
+
     expect(textoSemRef("Hi! I came from the website. [ref:{token}]")).toBe("Hi! I came from the website.");
   });
 
-  it("template que escreve o placeholder fora de colchetes também sai limpo", () => {
+  it("template that writes the placeholder outside of square brackets also comes out clean", () => {
     expect(textoSemRef("Vim pelo site {token}")).toBe("Vim pelo site");
   });
 });
 
 const ORG = "11111111-1111-1111-1111-111111111111";
-const CONTATO = "33333333-3333-3333-3333-333333333333";
+const CONTACT = "33333333-3333-3333-3333-333333333333";
 
 describe("casarClickRef (Meta)", () => {
-  /** O construtor do PostgREST, com os filtros anotados para o caso conferir. */
-  function adminQueDevolve(data: unknown, filtros: Record<string, unknown> = {}) {
-    const construtor = {
-      update: () => construtor,
-      eq: (campo: string, valor: unknown) => {
-        filtros[campo] = valor;
-        return construtor;
+
+  function adminThatReturns(data: unknown, filters: Record<string, unknown> = {}) {
+    const functionObjectnativecode = {
+      update: () => functionObjectnativecode,
+      eq: (field: string, value: unknown) => {
+        filters[field] = value;
+        return functionObjectnativecode;
       },
-      is: (campo: string, valor: unknown) => {
-        filtros[campo] = valor;
-        return construtor;
+      is: (field: string, value: unknown) => {
+        filters[field] = value;
+        return functionObjectnativecode;
       },
-      select: () => construtor,
+      select: () => functionObjectnativecode,
       maybeSingle: async () => ({ data, error: null }),
     };
-    return { from: () => construtor };
+    return { from: () => functionObjectnativecode };
   }
 
-  it("consome o ref e devolve as UTMs guardadas no clique", async () => {
-    const filtros: Record<string, unknown> = {};
-    const admin = adminQueDevolve({ utm: { utm_campaign: "black-friday" } }, filtros);
+  it("consumes the ref and returns the UTMs saved on click", async () => {
+    const filters: Record<string, unknown> = {};
+    const admin = adminThatReturns({ utm: { utm_campaign: "black-friday" } }, filters);
 
-    const casado = await casarClickRef(admin as never, ORG, "K7M2P9", CONTATO);
+    const casado = await casarClickRef(admin as never, ORG, "K7M2P9", CONTACT);
 
     expect(casado).toEqual({ utm: { utm_campaign: "black-friday" } });
-    // Organização no filtro é a lição da #236; `matched_at is null` é a trava
-    // de consumo único.
-    expect(filtros.organization_id).toBe(ORG);
-    expect(filtros.token).toBe("K7M2P9");
-    expect(filtros.matched_at).toBeNull();
+
+
+    expect(filters.organization_id).toBe(ORG);
+    expect(filters.token).toBe("K7M2P9");
+    expect(filters.matched_at).toBeNull();
   });
 
-  it("ref já consumido não casa (o UPDATE não acha linha)", async () => {
-    const casado = await casarClickRef(adminQueDevolve(null) as never, ORG, "K7M2P9", CONTATO);
+  it("ref already consumed does not match (UPDATE does not find line)", async () => {
+    const casado = await casarClickRef(adminThatReturns(null) as never, ORG, "K7M2P9", CONTACT);
     expect(casado).toBeNull();
   });
 
-  it("linha sem UTM não vira atribuição", async () => {
-    const casado = await casarClickRef(adminQueDevolve({ utm: {} }) as never, ORG, "K7M2P9", CONTATO);
+  it("line without UTM does not become an attribution", async () => {
+    const casado = await casarClickRef(adminThatReturns({ utm: {} }) as never, ORG, "K7M2P9", CONTACT);
     expect(casado).toBeNull();
   });
 });
 
-describe("a rota de captura é alcançável por quem clicou", () => {
-  it("o proxy não exige sessão de quem chega do botão da landing", async () => {
+describe("the capture route is reachable by whoever clicked", () => {
+  it("the proxy does not require a session from anyone arriving from the landing button", async () => {
     const { isPublicPath } = await import("@/lib/auth/public-paths");
     expect(isPublicPath("/api/v1/anuncios/meta/loja")).toBe(true);
-    // Âncora num segmento só: nenhum sub-path nasce público de carona.
+
     expect(isPublicPath("/api/v1/anuncios/meta/loja/admin")).toBe(false);
     expect(isPublicPath("/api/v1/anuncios/meta")).toBe(false);
   });

@@ -7,7 +7,7 @@ vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
 }));
 vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({ useAutomaticoAtivo: () => ({ data: true }) }));
-/** A linha é dublê de propósito: este arquivo mede o DADO que chega até ela. */
+
 vi.mock("@/components/inbox/ConversationListItem", () => ({
   ConversationListItem: ({
     conversation,
@@ -34,30 +34,30 @@ vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
 }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-/** O canal falso guarda o `onChange` real — é por ele que o evento entra. */
-const canal = vi.hoisted(() => ({
+
+const channel = vi.hoisted(() => ({
   onChange: null as null | ((payload: unknown) => void),
 }));
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   useRealtimeChannel: (cfg: { onChange: (payload: unknown) => void }) => {
-    canal.onChange = cfg.onChange;
+    channel.onChange = cfg.onChange;
     return { status: "subscribed", ultimaEntrega: { current: null } };
   },
 }));
 
-const chamadas = vi.hoisted(
+const calls = vi.hoisted(
   () =>
     [] as {
       url: string;
-      resolver: (resposta: unknown) => void;
-      recusar: (erro: unknown) => void;
+      resolver: (answer: unknown) => void;
+      recusar: (error: unknown) => void;
     }[],
 );
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (url: string) =>
-      new Promise((resolver, recusar) => {
-        chamadas.push({ url, resolver, recusar });
+      new Promise((resolve, refuse) => {
+        calls.push({ url, resolver: resolve, recusar: refuse });
       }),
   },
 }));
@@ -67,8 +67,8 @@ import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtim
 const { ConversationList } = await import("@/components/inbox/ConversationList");
 const { useConversationsRealtime } = await import("@/hooks/inbox/useConversationsRealtime");
 
-/** Uma linha de resposta, com os campos que a linha da lista lê. */
-function conversa(id: string, extras: Record<string, unknown> = {}) {
+
+function conversationLocal(id: string, extras: Record<string, unknown> = {}) {
   return {
     id,
     status: "open",
@@ -79,32 +79,32 @@ function conversa(id: string, extras: Record<string, unknown> = {}) {
   };
 }
 
-function pagina(linhas: ReturnType<typeof conversa>[]) {
-  return { data: linhas, meta: { has_more: false, cursor: null } };
+function page(rows: ReturnType<typeof conversationLocal>[]) {
+  return { data: rows, meta: { has_more: false, cursor: null } };
 }
 
-/** O esqueleto de carregamento — a âncora é o atributo, não a classe. */
+
 const esqueleto = () => document.querySelectorAll("[data-esqueleto]").length;
 
-/** Uma entrega do Realtime, no formato que o supabase-js entrega. */
-function evento(eventType: "INSERT" | "UPDATE" | "DELETE", linha: Record<string, unknown>) {
+
+function event(eventType: "INSERT" | "UPDATE" | "DELETE", row: Record<string, unknown>) {
   return {
     type: "postgres_changes",
     eventType,
     schema: "public",
     table: "conversations",
-    new: linha,
+    new: row,
     old: {},
   };
 }
 
-function Tela({ filtros }: { filtros: ConversationsFilters }) {
-  const q = useConversationsRealtime(filtros, "org-1");
+function Screen({ filtros: filters }: { filtros: ConversationsFilters }) {
+  const q = useConversationsRealtime(filters, "org-1");
   return (
     <>
       <ConversationList
         listQuery={q}
-        filters={filtros}
+        filters={filters}
         selectedId={null}
         onSelect={() => undefined}
       />
@@ -117,63 +117,63 @@ function Tela({ filtros }: { filtros: ConversationsFilters }) {
   );
 }
 
-function montar(filtros: ConversationsFilters) {
+function build(filters: ConversationsFilters) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <Tela filtros={filtros} />
+      <Screen filtros={filters} />
     </QueryClientProvider>,
   );
   return qc;
 }
 
-function busca(indice: number) {
-  const chamada = chamadas[indice];
-  if (!chamada) throw new Error(`nenhum GET na posição ${indice} — a fila tem ${chamadas.length}`);
-  return chamada;
+function search(index: number) {
+  const call = calls[index];
+  if (!call) throw new Error(`nenhum GET na posição ${index} — a fila tem ${calls.length}`);
+  return call;
 }
 
-async function entregar(indice: number, linhas: ReturnType<typeof conversa>[]) {
+async function deliver(index: number, rows: ReturnType<typeof conversationLocal>[]) {
   await act(async () => {
-    busca(indice).resolver(pagina(linhas));
+    search(index).resolver(page(rows));
   });
 }
 
-/** Entrega um evento do Realtime e deixa o efeito (e a janela de agrupamento) correr. */
-async function entregarEvento(payload: Record<string, unknown>) {
+
+async function deliverEvent(payload: Record<string, unknown>) {
   await act(async () => {
-    canal.onChange!(payload);
+    channel.onChange!(payload);
   });
   await act(async () => {
     await new Promise((r) => setTimeout(r, 300));
   });
 }
 
-const linhas = () =>
+const rows = () =>
   Array.from(document.querySelectorAll('[data-testid="linha"]')).map((n) => n.textContent);
 
 beforeEach(() => {
-  chamadas.length = 0;
-  canal.onChange = null;
+  calls.length = 0;
+  channel.onChange = null;
 });
 afterEach(() => cleanup());
 
-describe("a automação atualiza a conversa sem refazer a busca da lista (#2366)", () => {
-  it("CONTROLE: a primeira carga mostra o skeleton", async () => {
-    montar({ status: "open" });
-    await waitFor(() => expect(chamadas).toHaveLength(1));
+describe("automation updates the conversation without re-searching the list (#2366)", () => {
+  it("CONTROL: the first charge shows the skeleton", async () => {
+    build({ status: "open" });
+    await waitFor(() => expect(calls).toHaveLength(1));
     expect(esqueleto()).toBeGreaterThan(0);
   });
 
-  it("⭐ UPDATE de conversa que está na lista: nenhum GET novo, nenhum skeleton, linha atualizada", async () => {
-    montar({ status: "open" });
-    await entregar(0, [conversa("c1"), conversa("c2")]);
+  it("⭐ UPDATE of conversation that is in the list: no new GET, no skeleton, updated line", async () => {
+    build({ status: "open" });
+    await deliver(0, [conversationLocal("c1"), conversationLocal("c2")]);
     await waitFor(() => expect(screen.getByText(/^c2\|/)).toBeInTheDocument());
-    expect(chamadas).toHaveLength(1);
+    expect(calls).toHaveLength(1);
     expect(esqueleto()).toBe(0);
 
-    await entregarEvento(
-      evento("UPDATE", {
+    await deliverEvent(
+      event("UPDATE", {
         id: "c1",
         status: "open",
         last_message_preview: "atendida pela automação",
@@ -182,37 +182,37 @@ describe("a automação atualiza a conversa sem refazer a busca da lista (#2366)
     );
 
     expect(
-      chamadas.length,
+      calls.length,
       "um evento de UMA conversa não pode declarar a lista inteira velha",
     ).toBe(1);
     expect(esqueleto(), "a lista não pode voltar ao skeleton").toBe(0);
-    expect(linhas()).toEqual([
+    expect(rows()).toEqual([
       "c1|open|atendida pela automação|vip",
       "c2|open|última de c2|",
     ]);
     expect(screen.getByTestId("estado").dataset.buscando).toBe("false");
   });
 
-  it("CONTROLE: conversa NOVA (que não estava na lista) ainda entra — a recarga existe para ela", async () => {
-    montar({ status: "open" });
-    await entregar(0, [conversa("c1")]);
+  it("CONTROL: NEW conversation (which was not on the list) still enters — the recharge exists for it", async () => {
+    build({ status: "open" });
+    await deliver(0, [conversationLocal("c1")]);
     await waitFor(() => expect(screen.getByText(/^c1\|/)).toBeInTheDocument());
 
-    await entregarEvento(evento("INSERT", conversa("c3")));
-    await waitFor(() => expect(chamadas).toHaveLength(2), { timeout: 3000 });
+    await deliverEvent(event("INSERT", conversationLocal("c3")));
+    await waitFor(() => expect(calls).toHaveLength(2), { timeout: 3000 });
 
-    await entregar(1, [conversa("c3"), conversa("c1")]);
+    await deliver(1, [conversationLocal("c3"), conversationLocal("c1")]);
     await waitFor(() => expect(screen.getByText(/^c3\|/)).toBeInTheDocument());
   });
 
-  it("conversa que SAI do filtro sai de fato, sem esperar uma busca", async () => {
-    montar({ status: "open" });
-    await entregar(0, [conversa("c1"), conversa("c2")]);
+  it("conversation that LEAVES the filter actually leaves, without waiting for a search", async () => {
+    build({ status: "open" });
+    await deliver(0, [conversationLocal("c1"), conversationLocal("c2")]);
     await waitFor(() => expect(screen.getByText(/^c1\|/)).toBeInTheDocument());
 
-    // A automação encerrou a conversa: ela não pertence mais à aba "Abertas".
-    await entregarEvento(
-      evento("UPDATE", {
+
+    await deliverEvent(
+      event("UPDATE", {
         id: "c1",
         status: "resolved",
         last_message_preview: "encerrada pela automação",
@@ -220,20 +220,20 @@ describe("a automação atualiza a conversa sem refazer a busca da lista (#2366)
       }),
     );
 
-    await waitFor(() => expect(linhas()).toEqual(["c2|open|última de c2|"]));
-    expect(chamadas).toHaveLength(1);
+    await waitFor(() => expect(rows()).toEqual(["c2|open|última de c2|"]));
+    expect(calls).toHaveLength(1);
     expect(esqueleto()).toBe(0);
   });
 
-  it("o que muda a ORDEM da lista continua pedindo o servidor (a conversa que recebeu sobe)", async () => {
-    montar({ status: "open" });
-    await entregar(0, [conversa("c1"), conversa("c2")]);
+  it("what changes the ORDER of the list continues to ask the server (the conversation received goes up)", async () => {
+    build({ status: "open" });
+    await deliver(0, [conversationLocal("c1"), conversationLocal("c2")]);
     await waitFor(() => expect(screen.getByText(/^c2\|/)).toBeInTheDocument());
 
-    // Mensagem nova numa conversa que já estava na lista: `last_message_at` muda,
-    // e com ele a POSIÇÃO. Quem sabe reordenar (e desempatar por `id`) é a rota.
-    await entregarEvento(
-      evento("UPDATE", {
+
+
+    await deliverEvent(
+      event("UPDATE", {
         id: "c2",
         status: "open",
         last_message_at: "2026-10-31T18:00:00.000Z",
@@ -241,25 +241,25 @@ describe("a automação atualiza a conversa sem refazer a busca da lista (#2366)
         tags: [],
       }),
     );
-    await waitFor(() => expect(chamadas).toHaveLength(2), { timeout: 3000 });
+    await waitFor(() => expect(calls).toHaveLength(2), { timeout: 3000 });
 
-    await entregar(1, [conversa("c2", { last_message_preview: "mensagem nova" }), conversa("c1")]);
-    await waitFor(() => expect(linhas()[0]).toMatch(/^c2\|/));
+    await deliver(1, [conversationLocal("c2", { last_message_preview: "mensagem nova" }), conversationLocal("c1")]);
+    await waitFor(() => expect(rows()[0]).toMatch(/^c2\|/));
   });
 
-  it("rajada de eventos da mesma conversa não multiplica busca", async () => {
-    montar({ status: "open" });
-    await entregar(0, [conversa("c1")]);
+  it("burst of events from the same conversation does not multiply searches", async () => {
+    build({ status: "open" });
+    await deliver(0, [conversationLocal("c1")]);
     await waitFor(() => expect(screen.getByText(/^c1\|/)).toBeInTheDocument());
 
-    for (const etiqueta of ["vip", "vip+abc", "vip+abc+xyz"]) {
+    for (const label of ["vip", "vip+abc", "vip+abc+xyz"]) {
       await act(async () => {
-        canal.onChange!(
-          evento("UPDATE", {
+        channel.onChange!(
+          event("UPDATE", {
             id: "c1",
             status: "open",
-            last_message_preview: `passo ${etiqueta}`,
-            tags: etiqueta.split("+"),
+            last_message_preview: `passo ${label}`,
+            tags: label.split("+"),
           }),
         );
       });
@@ -268,7 +268,7 @@ describe("a automação atualiza a conversa sem refazer a busca da lista (#2366)
       await new Promise((r) => setTimeout(r, 300));
     });
 
-    expect(chamadas).toHaveLength(1);
-    expect(linhas()).toEqual([`c1|open|passo vip+abc+xyz|vip+abc+xyz`]);
+    expect(calls).toHaveLength(1);
+    expect(rows()).toEqual([`c1|open|passo vip+abc+xyz|vip+abc+xyz`]);
   });
 });

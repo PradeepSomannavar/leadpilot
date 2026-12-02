@@ -2,62 +2,62 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_CONTACT_1, GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql } from "./gov-helpers";
 
-describe("apagar o negócio não apaga a proposta enviada", () => {
+describe("deleting the deal does not delete the proposal sent", () => {
   beforeAll(() => seedGov());
 
-  it("proposta enviada sobrevive; lead_id vira null", () => {
+  it("submitted proposal survives; lead_id becomes null", () => {
     const leadId = "cccccccc-9999-4000-8000-000000000410";
-    const propostaId = "cccccccc-9999-4000-8000-000000000411";
+    const proposalId = "cccccccc-9999-4000-8000-000000000411";
     sql(`
       insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title)
         values ('${leadId}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'para apagar (enviada)');
       insert into public.crm_proposals (id, organization_id, lead_id, contact_id, titulo, status, numero, ano, destinatario_nome)
-        values ('${propostaId}', '${GOV_ORG}', '${leadId}', '${GOV_CONTACT_1}', 'sobrevive', 'enviada', 999, 2026, 'Fulano de Tal');
+        values ('${proposalId}', '${GOV_ORG}', '${leadId}', '${GOV_CONTACT_1}', 'sobrevive', 'enviada', 999, 2026, 'Fulano de Tal');
       delete from public.crm_leads where id = '${leadId}';
     `);
 
-    const status = sql(`select status from public.crm_proposals where id = '${propostaId}';`);
-    const leadNulo = sql(`select lead_id is null from public.crm_proposals where id = '${propostaId}';`);
+    const status = sql(`select status from public.crm_proposals where id = '${proposalId}';`);
+    const leadNulo = sql(`select lead_id is null from public.crm_proposals where id = '${proposalId}';`);
     expect(status).toBe("enviada");
     expect(leadNulo).toBe("t");
 
-    sql(`delete from public.crm_proposals where id = '${propostaId}';`);
+    sql(`delete from public.crm_proposals where id = '${proposalId}';`);
   });
 
-  it("rascunho vira cancelada quando o negócio é apagado", () => {
+  it("draft becomes canceled when the deal is deleted", () => {
     const leadId = "cccccccc-9999-4000-8000-000000000412";
-    const propostaId = "cccccccc-9999-4000-8000-000000000413";
+    const proposalId = "cccccccc-9999-4000-8000-000000000413";
     sql(`
       insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title)
         values ('${leadId}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'para apagar (rascunho)');
       insert into public.crm_proposals (id, organization_id, lead_id, contact_id, titulo, status)
-        values ('${propostaId}', '${GOV_ORG}', '${leadId}', '${GOV_CONTACT_1}', 'rascunho a cancelar', 'rascunho');
+        values ('${proposalId}', '${GOV_ORG}', '${leadId}', '${GOV_CONTACT_1}', 'rascunho a cancelar', 'rascunho');
       delete from public.crm_leads where id = '${leadId}';
     `);
-    const status = sql(`select status from public.crm_proposals where id = '${propostaId}';`);
+    const status = sql(`select status from public.crm_proposals where id = '${proposalId}';`);
     expect(status).toBe("cancelada");
 
-    sql(`delete from public.crm_proposals where id = '${propostaId}';`);
+    sql(`delete from public.crm_proposals where id = '${proposalId}';`);
   });
 
-  it("apagar o contato também não derruba a proposta enviada", () => {
-    const contatoId = "cccccccc-9999-4000-8000-000000000414";
+  it("Deleting the contact also does not overturn the proposal sent", () => {
+    const contactId = "cccccccc-9999-4000-8000-000000000414";
     const leadId = "cccccccc-9999-4000-8000-000000000415";
-    const propostaId = "cccccccc-9999-4000-8000-000000000416";
+    const proposalId = "cccccccc-9999-4000-8000-000000000416";
     sql(`
       insert into public.contacts (id, organization_id, display_name)
-        values ('${contatoId}', '${GOV_ORG}', 'contato a apagar');
+        values ('${contactId}', '${GOV_ORG}', 'contato a apagar');
       insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title)
         values ('${leadId}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'negocio do contato apagado');
       insert into public.crm_proposals (id, organization_id, lead_id, contact_id, titulo, status, numero, ano, destinatario_nome)
-        values ('${propostaId}', '${GOV_ORG}', '${leadId}', '${contatoId}', 'sobrevive 2', 'enviada', 998, 2026, 'Ciclano');
-      delete from public.contacts where id = '${contatoId}';
+        values ('${proposalId}', '${GOV_ORG}', '${leadId}', '${contactId}', 'sobrevive 2', 'enviada', 998, 2026, 'Ciclano');
+      delete from public.contacts where id = '${contactId}';
     `);
-    const status = sql(`select status from public.crm_proposals where id = '${propostaId}';`);
-    const contatoNulo = sql(`select contact_id is null from public.crm_proposals where id = '${propostaId}';`);
+    const status = sql(`select status from public.crm_proposals where id = '${proposalId}';`);
+    const contactNulo = sql(`select contact_id is null from public.crm_proposals where id = '${proposalId}';`);
     expect(status).toBe("enviada");
-    expect(contatoNulo).toBe("t");
+    expect(contactNulo).toBe("t");
 
-    sql(`delete from public.crm_proposals where id = '${propostaId}'; delete from public.crm_leads where id = '${leadId}';`);
+    sql(`delete from public.crm_proposals where id = '${proposalId}'; delete from public.crm_leads where id = '${leadId}';`);
   });
 });

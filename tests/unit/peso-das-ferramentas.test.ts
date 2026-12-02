@@ -16,7 +16,7 @@ import { allTools } from "@/lib/mcp/tools";
 
 const BASE = "linha de base, medida quando a cerca nasceu (2026-10-31)";
 
-const TETO: Readonly<Record<string, { tokens: number; motivo: string }>> = {
+const CEILING: Readonly<Record<string, { tokens: number; motivo: string }>> = {
   "crm_list_event_types": { tokens: 204, motivo: BASE },
   "crm_find_free_slots": { tokens: 859, motivo: BASE },
   "crm_list_appointments": { tokens: 1478, motivo: BASE },
@@ -119,11 +119,11 @@ const TETO: Readonly<Record<string, { tokens: number; motivo: string }>> = {
   "schedule_followup (com negócio)": { tokens: 314, motivo: BASE },
 };
 
-const TETO_TOTAL = 31362;
+const CEILING_TOTAL = 31362;
 
 const VARIANTE = "schedule_followup (com negócio)";
 
-const FERRAMENTAS: ReadonlyArray<{
+const TOOLS: ReadonlyArray<{
   chave: string;
   nome: string;
   description: string;
@@ -135,9 +135,9 @@ const FERRAMENTAS: ReadonlyArray<{
     description: t.description,
     schema: shapeToZodObject(t.inputSchema as Record<string, z.ZodTypeAny>),
   })),
-  ...Object.entries(AGENT_TOOL_DEFS).map(([nome, d]) => ({
-    chave: nome,
-    nome,
+  ...Object.entries(AGENT_TOOL_DEFS).map(([name, d]) => ({
+    chave: name,
+    nome: name,
     description: d.description,
     schema: d.inputSchema,
   })),
@@ -149,54 +149,54 @@ const FERRAMENTAS: ReadonlyArray<{
   },
 ];
 
-async function medir(): Promise<Map<string, number>> {
-  const medidas = new Map<string, number>();
-  for (const f of FERRAMENTAS) {
+async function measure(): Promise<Map<string, number>> {
+  const measurements = new Map<string, number>();
+  for (const f of TOOLS) {
     const parameters = await esquemaParaOProvedor(f.schema, { semPadrao: ESQUEMA_SEM_PADRAO_PADRAO });
-    medidas.set(f.chave, countTokens(JSON.stringify({ name: f.nome, description: f.description, parameters })));
+    measurements.set(f.chave, countTokens(JSON.stringify({ name: f.nome, description: f.description, parameters })));
   }
-  return medidas;
+  return measurements;
 }
 
-/** A tabela como ela deveria estar — vai na mensagem de erro, pronta para colar. */
-function tabelaSugerida(medidas: Map<string, number>): string {
-  const linhas = [...medidas].map(([chave, n]) => {
-    const motivo = TETO[chave]?.motivo;
-    return `  ${JSON.stringify(chave)}: { tokens: ${n}, motivo: ${motivo === undefined || motivo === BASE ? "BASE" : JSON.stringify(motivo)} },`;
+
+function tableSuggested(measurements: Map<string, number>): string {
+  const rows = [...measurements].map(([key, n]) => {
+    const reason = CEILING[key]?.motivo;
+    return `  ${JSON.stringify(key)}: { tokens: ${n}, motivo: ${reason === undefined || reason === BASE ? "BASE" : JSON.stringify(reason)} },`;
   });
-  const total = [...medidas.values()].reduce((a, b) => a + b, 0);
-  return `\nconst TETO = {\n${linhas.join("\n")}\n};\nconst TETO_TOTAL = ${total};\n`;
+  const total = [...measurements.values()].reduce((a, b) => a + b, 0);
+  return `\nconst TETO = {\n${rows.join("\n")}\n};\nconst TETO_TOTAL = ${total};\n`;
 }
 
-describe("o peso de cada ferramenta tem teto", () => {
-  it("guarda de vacuidade: a cerca alcança o catálogo, as nativas e a variante", async () => {
-    const medidas = await medir();
-    expect(medidas.size).toBeGreaterThan(50);
-    expect(medidas.has("crm_list_appointments")).toBe(true);
-    expect(medidas.has("send_message")).toBe(true);
-    expect(medidas.has(VARIANTE)).toBe(true);
+describe("the weight of each tool has a ceiling", () => {
+  it("void guard: the fence reaches the catalog, the natives and the variant", async () => {
+    const measurements = await measure();
+    expect(measurements.size).toBeGreaterThan(50);
+    expect(measurements.has("crm_list_appointments")).toBe(true);
+    expect(measurements.has("send_message")).toBe(true);
+    expect(measurements.has(VARIANTE)).toBe(true);
   });
 
-  it("⭐ cada ferramenta cabe no próprio teto, e a catraca não deixa o teto sobrar", async () => {
-    const medidas = await medir();
-    const problemas: string[] = [];
-    for (const [chave, n] of medidas) {
-      const teto = TETO[chave];
-      if (teto === undefined) problemas.push(`${chave}: sem teto (mede ${n})`);
-      else if (n > teto.tokens)
-        problemas.push(`${chave}: cresceu ${n - teto.tokens} (mede ${n}, teto ${teto.tokens}) — suba o teto E reescreva o motivo`);
-      else if (n < 0.9 * teto.tokens)
-        problemas.push(`${chave}: mede ${n}, abaixo de 90% do teto ${teto.tokens} — desça o teto`);
+  it("⭐ each tool fits on the ceiling itself, and the ratchet does not leave the ceiling hanging", async () => {
+    const measurements = await measure();
+    const problems: string[] = [];
+    for (const [key, n] of measurements) {
+      const ceiling = CEILING[key];
+      if (ceiling === undefined) problems.push(`${key}: sem teto (mede ${n})`);
+      else if (n > ceiling.tokens)
+        problems.push(`${key}: cresceu ${n - ceiling.tokens} (mede ${n}, teto ${ceiling.tokens}) — suba o teto E reescreva o motivo`);
+      else if (n < 0.9 * ceiling.tokens)
+        problems.push(`${key}: mede ${n}, abaixo de 90% do teto ${ceiling.tokens} — desça o teto`);
     }
-    for (const chave of Object.keys(TETO)) {
-      if (!medidas.has(chave)) problemas.push(`${chave}: teto sem ferramenta — apague a linha`);
+    for (const key of Object.keys(CEILING)) {
+      if (!measurements.has(key)) problems.push(`${key}: teto sem ferramenta — apague a linha`);
     }
-    expect(problemas, tabelaSugerida(medidas)).toEqual([]);
+    expect(problems, tableSuggested(measurements)).toEqual([]);
   });
 
-  it("a soma cabe em TETO_TOTAL", async () => {
-    const medidas = await medir();
-    const total = [...medidas.values()].reduce((a, b) => a + b, 0);
-    expect(total, tabelaSugerida(medidas)).toBeLessThanOrEqual(TETO_TOTAL);
+  it("the sum fits in CEILING_TOTAL", async () => {
+    const measurements = await measure();
+    const total = [...measurements.values()].reduce((a, b) => a + b, 0);
+    expect(total, tableSuggested(measurements)).toBeLessThanOrEqual(CEILING_TOTAL);
   });
 });

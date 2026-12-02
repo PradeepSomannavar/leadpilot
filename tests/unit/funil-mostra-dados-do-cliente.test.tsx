@@ -6,20 +6,20 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const useContact = vi.hoisted(() => vi.fn());
-const useContatosRelacionados = vi.hoisted(() => vi.fn());
-const adicionarParticipante = vi.hoisted(() => vi.fn());
-const removerParticipante = vi.hoisted(() => vi.fn());
+const useContactsRelacionados = vi.hoisted(() => vi.fn());
+const addParticipant = vi.hoisted(() => vi.fn());
+const removeParticipant = vi.hoisted(() => vi.fn());
 const useContactList = vi.hoisted(() => vi.fn());
 const mutateAsync = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/contacts/useContact", () => ({ useContact }));
 vi.mock("@/hooks/contacts/useContactList", () => ({ useContactList }));
-vi.mock("@/hooks/leads/useContatosRelacionados", () => ({ useContatosRelacionados }));
+vi.mock("@/hooks/leads/useContatosRelacionados", () => ({ useContatosRelacionados: useContactsRelacionados }));
 vi.mock("@/hooks/leads/useParticipantesDoNegocio", () => ({
-  useAdicionarParticipante: () => ({ mutateAsync: adicionarParticipante, isPending: false }),
-  useRemoverParticipante: () => ({ mutate: removerParticipante, isPending: false }),
+  useAdicionarParticipante: () => ({ mutateAsync: addParticipant, isPending: false }),
+  useRemoverParticipante: () => ({ mutate: removeParticipant, isPending: false }),
 }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutateAsync, isPending: false }),
@@ -29,8 +29,8 @@ vi.mock("@/hooks/kanban/useBoard", () => ({
 }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/link", () => ({
-  default: ({ href, children, ...resto }: { href: string; children: ReactNode }) => (
-    <a href={href} {...resto}>
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+    <a href={href} {...rest}>
       {children}
     </a>
   ),
@@ -39,14 +39,14 @@ vi.mock("next/link", () => ({
 import { ContatoDoNegocio } from "@/components/kanban/ContatoDoNegocio";
 import { ContatoNoCard } from "@/components/kanban/ContatoNoCard";
 
-const RAIZ = process.cwd();
-const fonte = (arquivo: string) => readFileSync(join(RAIZ, arquivo), "utf8");
+const ROOT = process.cwd();
+const source = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
-function comQuery(ui: ReactNode, cliente = new QueryClient()) {
-  return { cliente, ...render(<QueryClientProvider client={cliente}>{ui}</QueryClientProvider>) };
+function withQuery(ui: ReactNode, customer = new QueryClient()) {
+  return { cliente: customer, ...render(<QueryClientProvider client={customer}>{ui}</QueryClientProvider>) };
 }
 
-const CONTATO = {
+const CONTACT = {
   id: "c-1",
   name: "Ana Souza",
   display_name: null,
@@ -56,8 +56,8 @@ const CONTATO = {
   custom_fields: { cor_favorita: "azul", link_instagram: "instagram.com/loja" } as Record<string, unknown>,
 };
 
-/** O candidato a PARTICIPANTE que a busca do dossiê oferece (#3083 F1). */
-const OUTRO = {
+
+const OTHER = {
   id: "c-2",
   name: "João Souza",
   display_name: null,
@@ -69,24 +69,24 @@ const OUTRO = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useContact.mockReturnValue({ data: { data: CONTATO }, isLoading: false, isError: false });
-  mutateAsync.mockResolvedValue({ data: CONTATO });
-  // Sem `leadId` a lista não consulta nada; quem passa a âncora devolve o que
-  // cada teste montar.
-  useContatosRelacionados.mockReturnValue({ data: { data: [] }, isLoading: false, isError: false });
-  useContactList.mockReturnValue({ data: { pages: [{ data: [OUTRO] }] }, isLoading: false });
-  adicionarParticipante.mockResolvedValue({ data: {} });
+  useContact.mockReturnValue({ data: { data: CONTACT }, isLoading: false, isError: false });
+  mutateAsync.mockResolvedValue({ data: CONTACT });
+
+
+  useContactsRelacionados.mockReturnValue({ data: { data: [] }, isLoading: false, isError: false });
+  useContactList.mockReturnValue({ data: { pages: [{ data: [OTHER] }] }, isLoading: false });
+  addParticipant.mockResolvedValue({ data: {} });
 });
 
 afterEach(cleanup);
 
 describe("ContatoNoCard", () => {
-  it("não renderiza nada quando o negócio não tem dado de contato", () => {
+  it("does not render anything when the business has no contact details", () => {
     const { container } = render(<ContatoNoCard lead={{}} />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("⭐ mostra telefone, e-mail e um link por rede, abrindo em outra aba", () => {
+  it("⭐ shows telephone, email and a link per network, opening in another tab", () => {
     render(
       <ContatoNoCard
         lead={{
@@ -113,7 +113,7 @@ describe("ContatoNoCard", () => {
     );
   });
 
-  it("⭐ só renderiza link http(s) — javascript: que chegue por fora não vira clicável", () => {
+  it("⭐ only renders link http(s) — javascript: if it reaches the outside it does not become clickable", () => {
     render(
       <ContatoNoCard
         lead={{
@@ -130,10 +130,10 @@ describe("ContatoNoCard", () => {
     expect(links[0]).toHaveAttribute("href", "https://www.instagram.com/loja");
   });
 
-  it("⭐ clicar num link NÃO abre o dossiê (o card inteiro tem onClick)", () => {
-    const abrirDossie = vi.fn();
+  it("⭐ clicking on a link DOES NOT open the dossier (the entire card has onClick)", () => {
+    const openDossier = vi.fn();
     render(
-      <div onClick={abrirDossie}>
+      <div onClick={openDossier}>
         <ContatoNoCard
           lead={{ contact_links: [{ tipo: "site", href: "https://exemplo.com.br/" }] }}
         />
@@ -142,20 +142,20 @@ describe("ContatoNoCard", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Open Website" }));
 
-    expect(abrirDossie).not.toHaveBeenCalled();
+    expect(openDossier).not.toHaveBeenCalled();
   });
 });
 
-describe("ContatoDoNegocio — as abas do dossiê", () => {
-  it("negócio sem contato vinculado avisa, sem consultar nada", () => {
-    comQuery(<ContatoDoNegocio contactId={null} pipelineId="p-1" />);
+describe("ContatoDoNegocio — the dossier tabs", () => {
+  it("business without linked contact notifies you, without consulting anything", () => {
+    withQuery(<ContatoDoNegocio contactId={null} pipelineId="p-1" />);
 
     expect(screen.getByText("This deal has no linked contact.")).toBeInTheDocument();
     expect(useContact).not.toHaveBeenCalled();
   });
 
-  it("aba Dados: nome, telefone com atalho do WhatsApp, e-mail e a ficha completa", () => {
-    comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+  it("Data tab: name, telephone number with WhatsApp shortcut, email and complete file", () => {
+    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
 
     expect(screen.getByText("Ana Souza")).toBeInTheDocument();
     expect(screen.getByText("+5511999998888")).toBeInTheDocument();
@@ -173,36 +173,36 @@ describe("ContatoDoNegocio — as abas do dossiê", () => {
     );
   });
 
-  function abrirAbaDeLinks() {
+  function openTabOfLinks() {
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Links" }), { button: 0 });
     return screen.getByTestId("formulario-de-links");
   }
 
-  it("aba Links: vem preenchida com o que está gravado no contato", () => {
-    comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
-    const formulario = abrirAbaDeLinks();
+  it("Links tab: is filled with what is recorded in the contact", () => {
+    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    const formLocal = openTabOfLinks();
 
-    expect(within(formulario).getByLabelText("Instagram")).toHaveValue("instagram.com/loja");
-    expect(within(formulario).getByLabelText("Website")).toHaveValue("");
-    // todos os tipos do catálogo aparecem, inclusive "Google Meu Negócio" e "Outro"
-    expect(within(formulario).getByLabelText("Google Business Profile")).toBeInTheDocument();
-    expect(within(formulario).getByLabelText("Other")).toBeInTheDocument();
+    expect(within(formLocal).getByLabelText("Instagram")).toHaveValue("instagram.com/loja");
+    expect(within(formLocal).getByLabelText("Website")).toHaveValue("");
+
+    expect(within(formLocal).getByLabelText("Google Business Profile")).toBeInTheDocument();
+    expect(within(formLocal).getByLabelText("Other")).toBeInTheDocument();
   });
 
-  it("⭐ salvar manda o custom_fields COMPLETO e relê o quadro do funil", async () => {
-    const { cliente } = comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
-    const invalidar = vi.spyOn(cliente, "invalidateQueries");
-    const formulario = abrirAbaDeLinks();
+  it("⭐ save send the COMPLETE custom_fields and reread the funnel table", async () => {
+    const { cliente: customer } = withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    const invalidar = vi.spyOn(customer, "invalidateQueries");
+    const formLocal = openTabOfLinks();
 
-    fireEvent.change(within(formulario).getByLabelText("Website"), {
+    fireEvent.change(within(formLocal).getByLabelText("Website"), {
       target: { value: "exemplo.com.br" },
     });
-    fireEvent.click(within(formulario).getByRole("button", { name: "Save links" }));
+    fireEvent.click(within(formLocal).getByRole("button", { name: "Save links" }));
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect(mutateAsync).toHaveBeenCalledWith({
       custom_fields: {
-        cor_favorita: "azul", // o campo que NÃO é link sobrevive ao PATCH
+        cor_favorita: "azul",
         link_instagram: "instagram.com/loja",
         link_site: "exemplo.com.br",
       },
@@ -213,71 +213,71 @@ describe("ContatoDoNegocio — as abas do dossiê", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Links saved."));
   });
 
-  it("apagar o texto de um link remove a chave, em vez de gravar string vazia", async () => {
-    comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
-    const formulario = abrirAbaDeLinks();
+  it("Deleting text from a link removes the key, instead of writing empty string", async () => {
+    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    const formLocal = openTabOfLinks();
 
-    fireEvent.change(within(formulario).getByLabelText("Instagram"), { target: { value: "" } });
-    fireEvent.click(within(formulario).getByRole("button", { name: "Save links" }));
+    fireEvent.change(within(formLocal).getByLabelText("Instagram"), { target: { value: "" } });
+    fireEvent.click(within(formLocal).getByRole("button", { name: "Save links" }));
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect(mutateAsync).toHaveBeenCalledWith({ custom_fields: { cor_favorita: "azul" } });
   });
 
-  it("⭐ endereço inválido bloqueia o salvamento e marca o campo", async () => {
-    comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
-    const formulario = abrirAbaDeLinks();
+  it("⭐ invalid address blocks saving and marks the field", async () => {
+    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    const formLocal = openTabOfLinks();
 
-    fireEvent.change(within(formulario).getByLabelText("Website"), {
+    fireEvent.change(within(formLocal).getByLabelText("Website"), {
       target: { value: "javascript:alert(1)" },
     });
-    fireEvent.click(within(formulario).getByRole("button", { name: "Save links" }));
+    fireEvent.click(within(formLocal).getByRole("button", { name: "Save links" }));
 
-    expect(await within(formulario).findByText("Invalid address.")).toBeInTheDocument();
-    expect(within(formulario).getByLabelText("Website")).toHaveAttribute("aria-invalid", "true");
+    expect(await within(formLocal).findByText("Invalid address.")).toBeInTheDocument();
+    expect(within(formLocal).getByLabelText("Website")).toHaveAttribute("aria-invalid", "true");
     expect(mutateAsync).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalled();
   });
 
-  it("enquanto o contato carrega, mostra o estado de carregamento", () => {
+  it("while the contact charges, it shows the charging status", () => {
     useContact.mockReturnValue({ data: undefined, isLoading: true, isError: false });
-    comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
 
     expect(screen.getByText("Loading…")).toBeInTheDocument();
   });
 
-  it("falha ao carregar o contato é dita, não silenciada", () => {
+  it("failure to load contact is spoken, not silenced", () => {
     useContact.mockReturnValue({ data: undefined, isLoading: false, isError: true });
-    comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
 
     expect(screen.getByText("Couldn't load the contact.")).toBeInTheDocument();
   });
 });
 
-describe("ContatoDoNegocio — o escritor das pessoas relacionadas (a #3083 F1)", () => {
-  it("⭐ lista vazia NÃO some: ela diz que está vazia e oferece o controle de adicionar", () => {
-    comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
+describe("ContatoDoNegocio — the writer of related people (to #3083 F1)", () => {
+  it("⭐ empty list DOES NOT disappear: it says it is empty and offers the control to add", () => {
+    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
 
     expect(screen.getByTestId("pessoas-relacionadas")).toBeInTheDocument();
     expect(screen.getByText("No related people yet.")).toBeInTheDocument();
     expect(screen.getByTestId("adicionar-participante")).toBeInTheDocument();
   });
 
-  it("sem a âncora do negócio, o bloco inteiro não renderiza — e ninguém consulta nada", () => {
-    comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
+  it("without the business anchor, the entire block doesn't render — and no one queries anything", () => {
+    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" />);
 
-    expect(useContatosRelacionados).toHaveBeenCalledWith(null);
+    expect(useContactsRelacionados).toHaveBeenCalledWith(null);
     expect(screen.queryByTestId("pessoas-relacionadas")).toBeNull();
     expect(screen.queryByTestId("adicionar-participante")).toBeNull();
-    // A busca só existe com o formulário aberto: sem âncora, nenhuma chamada.
+
     expect(useContactList).not.toHaveBeenCalled();
   });
 
-  it("⭐ adicionar manda o POST com o papel digitado e relê a lista", async () => {
-    comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
+  it("⭐ add sends the POST with the typed paper and rereads the list", async () => {
+    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
 
-    // Fechado, o formulário não existe: a lista de contatos só é buscada quando
-    // alguém abre o controle.
+
+
     expect(screen.queryByTestId("formulario-de-participante")).toBeNull();
     fireEvent.click(screen.getByTestId("adicionar-participante"));
 
@@ -287,74 +287,74 @@ describe("ContatoDoNegocio — o escritor das pessoas relacionadas (a #3083 F1)"
     fireEvent.click(within(form).getByRole("button", { name: "Add" }));
 
     await waitFor(() =>
-      expect(adicionarParticipante).toHaveBeenCalledWith({ contact_id: "c-2", papel: "Pagante" }),
+      expect(addParticipant).toHaveBeenCalledWith({ contact_id: "c-2", papel: "Pagante" }),
     );
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Participant added."));
-    // Fechou: o dossiê volta ao estado de leitura depois do gesto.
+
     await waitFor(() => expect(screen.queryByTestId("formulario-de-participante")).toBeNull());
   });
 
-  it("papel em branco vai como null — o servidor limpa o papel sem tirar a pessoa", async () => {
-    comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
+  it("blank paper goes as null — the server cleans the paper without removing the person", async () => {
+    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
     fireEvent.click(screen.getByTestId("adicionar-participante"));
     const form = screen.getByTestId("formulario-de-participante");
 
     fireEvent.click(within(form).getByRole("button", { name: "Add" }));
 
     await waitFor(() =>
-      expect(adicionarParticipante).toHaveBeenCalledWith({ contact_id: "c-2", papel: null }),
+      expect(addParticipant).toHaveBeenCalledWith({ contact_id: "c-2", papel: null }),
     );
   });
 
-  it("⭐ remover manda o DELETE do contato daquela linha", () => {
-    useContatosRelacionados.mockReturnValue({
+  it("⭐ remove sends the DELETE of the contact on that line", () => {
+    useContactsRelacionados.mockReturnValue({
       data: {
         data: [{ contact_id: "c-2", nome: "João Souza", papel: "Pagante", anonimizado: false }],
       },
       isLoading: false,
       isError: false,
     });
-    comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
+    withQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
 
     expect(screen.getByText("João Souza")).toBeInTheDocument();
     expect(screen.getByText("(Pagante)")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Remove João Souza" }));
 
-    expect(removerParticipante).toHaveBeenCalledWith(
+    expect(removeParticipant).toHaveBeenCalledWith(
       "c-2",
       expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
-    // A confirmação só sai depois que o servidor removeu: é o onSuccess da
-    // mutação que a dispara, não o clique.
+
+
     expect(toast.success).not.toHaveBeenCalled();
-    const [, opcoes] = removerParticipante.mock.calls[0] ?? [];
-    opcoes?.onSuccess();
+    const [, options] = removeParticipant.mock.calls[0] ?? [];
+    options?.onSuccess();
     expect(toast.success).toHaveBeenCalledWith("Participant removed.");
   });
 });
 
-describe("a fiação — quem usa a regra a chama", () => {
-  it("⭐ a rota lê o dado do contato na MESMA consulta dos marcadores e o aplica nos leads", () => {
-    const rota = fonte("app/api/v1/pipelines/[id]/board/route.ts");
-    const inicio = rota.search(/async function (?:withMarcadoresDoContato|withContactMarkers)\b/);
-    const fim = rota.indexOf("async function withNextActions");
-    expect(inicio, "a etapa dos marcadores sumiu da rota").toBeGreaterThan(-1);
-    const etapa = rota.slice(inicio, fim);
+describe("the wiring — whoever uses the rule calls it", () => {
+  it("⭐ the route reads the contact data in the SAME query as the markers and applies it to the leads", () => {
+    const route = source("app/api/v1/pipelines/[id]/board/route.ts");
+    const start = route.search(/async function (?:withMarcadoresDoContato|withContactMarkers)\b/);
+    const end = route.indexOf("async function withNextActions");
+    expect(start, "a etapa dos marcadores sumiu da rota").toBeGreaterThan(-1);
+    const stage = route.slice(start, end);
 
-    expect(etapa, "a consulta não traz telefone, e-mail e custom_fields").toMatch(
+    expect(stage, "a consulta não traz telefone, e-mail e custom_fields").toMatch(
       /\.select\(\s*"id, tags, phone_number, email, custom_fields, is_anonymized"\s*\)/,
     );
-    expect(etapa, "anexarDadosDoContato não é chamada na etapa").toMatch(
+    expect(stage, "anexarDadosDoContato não é chamada na etapa").toMatch(
       /anexarDadosDoContato\(\s*(?:leadsDoQuadro|boardDeals),\s*(?:linhas|rows)\s*\)/,
     );
-    // sem etapa nova na cadeia: `funil-filtro-de-tag-le-as-duas-caixas` e
-    // `kanban-atalho-conversa` vigiam withConversas → withMarcadoresDoContato → resposta
-    expect(rota).toMatch(/leads:\s*(?:leadsComMarcadores|dealsWithMarkers)\.leads/);
+
+
+    expect(route).toMatch(/leads:\s*(?:leadsComMarcadores|dealsWithMarkers)\.leads/);
   });
 
-  it("o card e o dossiê renderizam os componentes novos", () => {
-    expect(fonte("components/kanban/KanbanCard.tsx")).toMatch(/<ContatoNoCard\s+lead=\{lead\}/);
-    expect(fonte("components/kanban/LeadDossier.tsx")).toMatch(
+  it("the card and dossier render the new components", () => {
+    expect(source("components/kanban/KanbanCard.tsx")).toMatch(/<ContatoNoCard\s+lead=\{lead\}/);
+    expect(source("components/kanban/LeadDossier.tsx")).toMatch(
       /<ContatoDoNegocio\s+contactId=\{lead\.contact_id\}\s+pipelineId=\{pipelineId\}/,
     );
   });

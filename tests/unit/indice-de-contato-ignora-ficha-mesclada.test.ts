@@ -3,52 +3,52 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { relativoEmBarraNormal } from "./helpers/caminho";
 
-const RAIZ = join(process.cwd(), "supabase");
-const CADEIA = join(RAIZ, "migrations");
-const BASELINE = join(RAIZ, "baseline.sql");
+const ROOT = join(process.cwd(), "supabase");
+const CHAIN = join(ROOT, "migrations");
+const BASELINE = join(ROOT, "baseline.sql");
 
-type Indice = {
+type Index = {
   arquivo: string;
   linha: number;
   nome: string;
   ignoraMesclado: boolean;
 };
 
-function semComentarios(sql: string): string {
+function withoutComments(sql: string): string {
   return sql.replace(/\/\*[\s\S]*?\*\//g, "").replace(/--[^\n]*/g, "");
 }
 
-function declaracoes(sql: string): { texto: string; linha: number }[] {
-  const linhas = semComentarios(sql).split("\n");
+function declarations(sql: string): { texto: string; linha: number }[] {
+  const rows = withoutComments(sql).split("\n");
   const achadas: { texto: string; linha: number }[] = [];
-  for (let i = 0; i < linhas.length; i++) {
-    const primeira = linhas[i] ?? "";
-    if (!/^\s*create\s+unique\s+index\b/i.test(primeira)) continue;
-    let texto = primeira;
-    let fim = i;
-    while (!texto.includes(";") && fim + 1 < linhas.length) {
-      fim++;
-      texto += " " + (linhas[fim] ?? "");
+  for (let i = 0; i < rows.length; i++) {
+    const first = rows[i] ?? "";
+    if (!/^\s*create\s+unique\s+index\b/i.test(first)) continue;
+    let text = first;
+    let end = i;
+    while (!text.includes(";") && end + 1 < rows.length) {
+      end++;
+      text += " " + (rows[end] ?? "");
     }
-    achadas.push({ texto, linha: i + 1 });
-    i = fim;
+    achadas.push({ texto: text, linha: i + 1 });
+    i = end;
   }
   return achadas;
 }
 
-function normalizar(texto: string): string {
-  return texto.toLowerCase().replace(/"/g, "").replace(/\s+/g, " ").trim();
+function normalize(text: string): string {
+  return text.toLowerCase().replace(/"/g, "").replace(/\s+/g, " ").trim();
 }
 
-export function varrer(nomeDoArquivo: string, sql: string): Indice[] {
-  return declaracoes(sql).flatMap(({ texto, linha }) => {
-    const n = normalizar(texto);
+export function varrer(nameDoFile: string, sql: string): Index[] {
+  return declarations(sql).flatMap(({ texto: text, linha: row }) => {
+    const n = normalize(text);
     if (!/\bon public\.contacts\b/.test(n)) return [];
     if (/\(\s*organization_id\s*,\s*id\s*\)/.test(n)) return [];
     return [
       {
-        arquivo: nomeDoArquivo,
-        linha,
+        arquivo: nameDoFile,
+        linha: row,
         nome: /create unique index(?: if not exists)? ([a-z0-9_]+)/.exec(n)?.[1] ?? "(no name)",
         ignoraMesclado: n.includes("is_merged_into is null"),
       },
@@ -56,50 +56,50 @@ export function varrer(nomeDoArquivo: string, sql: string): Indice[] {
   });
 }
 
-const ARQUIVOS = [
-  ...readdirSync(CADEIA)
+const FILES = [
+  ...readdirSync(CHAIN)
     .filter((f) => f.endsWith(".sql"))
     .sort()
-    .map((f) => join(CADEIA, f)),
+    .map((f) => join(CHAIN, f)),
   BASELINE,
 ];
 
-const CORPUS = ARQUIVOS.flatMap((caminho) =>
-  varrer(relativoEmBarraNormal(process.cwd(), caminho), readFileSync(caminho, "utf8")),
+const CORPUS = FILES.flatMap((path) =>
+  varrer(relativoEmBarraNormal(process.cwd(), path), readFileSync(path, "utf8")),
 );
 
-describe("índice único de identidade em public.contacts", () => {
-  it("ignora a ficha mesclada — na cadeia e no baseline", () => {
-    const semGuarda = CORPUS.filter((i) => !i.ignoraMesclado).map(
+describe("unique identity index on public.contacts", () => {
+  it("ignore the merged record — in the chain and in the baseline", () => {
+    const withoutStores = CORPUS.filter((i) => !i.ignoraMesclado).map(
       (i) => `${i.arquivo}:${i.linha} — ${i.nome} cria índice único sem "where is_merged_into is null"`,
     );
-    expect(semGuarda).toEqual([]);
+    expect(withoutStores).toEqual([]);
   });
 
-  it("enxerga o corpus que existe — varredura que não acha nada é varredura que não olhou", () => {
+  it("sees the corpus that exists — a scan that finds nothing is a scan that didn’t look", () => {
     expect(CORPUS.length).toBeGreaterThanOrEqual(5);
     expect(CORPUS.some((i) => i.arquivo.includes("migrations/"))).toBe(true);
     expect(CORPUS.some((i) => i.arquivo.endsWith("baseline.sql"))).toBe(true);
   });
 
-  it("acusa o defeito e absolve o conserto", () => {
-    const defeito =
+  it("accuses the defect and absolves the repair", () => {
+    const defect =
       "create unique index if not exists contacts_org_social_identity_unique\n  on public.contacts (organization_id, social_identity);\n";
-    const conserto =
+    const repair =
       "create unique index if not exists contacts_org_social_identity_unique\n  on public.contacts (organization_id, social_identity)\n  where is_merged_into is null;\n";
-    // O mesmo índice como o `pg_dump` o despeja: guarda na MESMA linha, em
-    // maiúsculas e entre aspas.
+
+
     const despejo =
       'CREATE UNIQUE INDEX IF NOT EXISTS "uniq_contacts_org_phone" ON "public"."contacts" USING "btree" ("organization_id", "phone_number") WHERE (("phone_number" IS NOT NULL) AND ("is_merged_into" IS NULL));\n';
 
-    const noDefeito = varrer("defeito.sql", defeito);
-    expect(noDefeito.map((i) => i.nome)).toEqual(["contacts_org_social_identity_unique"]);
-    expect(noDefeito.map((i) => i.ignoraMesclado)).toEqual([false]);
+    const inDefect = varrer("defeito.sql", defect);
+    expect(inDefect.map((i) => i.nome)).toEqual(["contacts_org_social_identity_unique"]);
+    expect(inDefect.map((i) => i.ignoraMesclado)).toEqual([false]);
 
-    expect(varrer("conserto.sql", conserto).map((i) => i.ignoraMesclado)).toEqual([true]);
+    expect(varrer("conserto.sql", repair).map((i) => i.ignoraMesclado)).toEqual([true]);
     expect(varrer("despejo.sql", despejo).map((i) => i.ignoraMesclado)).toEqual([true]);
 
-    expect(varrer("prosa.sql", `-- ${defeito}`)).toEqual([]);
+    expect(varrer("prosa.sql", `-- ${defect}`)).toEqual([]);
     expect(varrer("outro_alvo.sql", "create unique index if not exists x on public.contacts_arquivo (organization_id);")).toEqual(
       [],
     );

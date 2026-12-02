@@ -5,7 +5,7 @@ import type * as Registro from "@/lib/external-db/receitas/registro";
 const mocks = vi.hoisted(() => ({ abrirAcesso: vi.fn(), receitaDe: vi.fn() }));
 
 vi.mock("@/lib/external-db/acesso", () => ({ abrirAcesso: mocks.abrirAcesso }));
-// O resto do registro é o real: `lerReceitasDoBanco` precisa de IDS_DAS_RECEITAS.
+
 vi.mock("@/lib/external-db/receitas/registro", async (importOriginal) => ({
   ...(await importOriginal<typeof Registro>()),
   receitaDe: mocks.receitaDe,
@@ -15,12 +15,12 @@ import { crmConsultarReceita } from "./receitas-externas";
 import { criarProcedenciaDeImagens } from "@/lib/agent-engine/agent/imagem-por-url";
 import type { McpContext } from "@/lib/mcp/types";
 
-const SENTINELA_ORG = "org-sentinela-isolamento";
-const CONEXAO = "11111111-1111-4111-8111-111111111111";
-const INSTANCIA_ID = "55555555-5555-4555-8555-555555555555";
+const SENTINEL_ORG = "org-sentinela-isolamento";
+const CONNECTION = "11111111-1111-4111-8111-111111111111";
+const INSTANCE_ID = "55555555-5555-4555-8555-555555555555";
 
-const INSTANCIA = {
-  id: INSTANCIA_ID,
+const INSTANCE = {
+  id: INSTANCE_ID,
   receita: "woocommerce-produtos",
   rotulo: "WooCommerce store products",
   descricao: "",
@@ -28,43 +28,43 @@ const INSTANCIA = {
   ativa: true,
 };
 
-const RECEITA = {
+const RECIPE = {
   id: "woocommerce-produtos",
   motores: ["mysql"],
   tetoDeItens: 5,
   parametrosDaBusca: { parse: (v: unknown) => v },
   tabelas: () => ["wp_posts"],
   colunas: () => ({ wp_posts: ["ID", "post_title"] }),
-  montar: vi.fn((_fixos: unknown, _busca: unknown, _limiteItens: number) => ({
+  montar: vi.fn((_fixed: unknown, _search: unknown, _limitItems: number) => ({
     sql: "select ...",
     valores: [] as unknown[],
   })),
 };
 
-/** Dublê de supabase que só aceita ler da tabela `external_db_connections`. */
-function supabaseDuble(eqChamadas: Array<string[]>, conexao: unknown) {
+
+function supabaseMock(eqCalls: Array<string[]>, connection: unknown) {
   const chain = {
     select: () => chain,
-    eq: (coluna: string, valor: unknown) => {
-      eqChamadas.push([coluna, String(valor)]);
+    eq: (column: string, value: unknown) => {
+      eqCalls.push([column, String(value)]);
       return chain;
     },
-    maybeSingle: async () => ({ data: conexao, error: null }),
+    maybeSingle: async () => ({ data: connection, error: null }),
   };
   return {
-    from: (tabela: string) => {
-      if (tabela !== "external_db_connections") {
-        throw new Error(`tabela inesperada: ${tabela}`);
+    from: (table: string) => {
+      if (table !== "external_db_connections") {
+        throw new Error(`tabela inesperada: ${table}`);
       }
       return chain;
     },
   };
 }
 
-function ctxComSupabase(
+function ctxWithSupabase(
   organizationId: string,
-  supabase: ReturnType<typeof supabaseDuble>,
-  eqChamadas: Array<string[]>,
+  supabase: ReturnType<typeof supabaseMock>,
+  eqCalls: Array<string[]>,
 ): McpContext & { eqChamadas: Array<string[]> } {
   return {
     organizationId,
@@ -73,34 +73,34 @@ function ctxComSupabase(
     apiTokenId: "tok-1",
     requestId: "req-1",
     supabase,
-    eqChamadas,
+    eqChamadas: eqCalls,
   } as unknown as McpContext & { eqChamadas: Array<string[]> };
 }
 
-describe("crm_consultar_receita — isolamento por organização", () => {
-  it("usa o organization_id do ctx na query (nunca do argumento)", async () => {
-    const eqChamadas: Array<string[]> = [];
-    const ctx = ctxComSupabase(
-      SENTINELA_ORG,
-      supabaseDuble(eqChamadas, null),
-      eqChamadas,
+describe("crm_consultar_receita — isolamento by organizaçãthe", () => {
+  it("usa the organization_id of the ctx in the query (NEVER of the argumento)", async () => {
+    const eqCalls: Array<string[]> = [];
+    const ctx = ctxWithSupabase(
+      SENTINEL_ORG,
+      supabaseMock(eqCalls, null),
+      eqCalls,
     );
 
     await crmConsultarReceita.handler(
       { acao: "listar", connection_id: "conn-1" },
       ctx,
     );
-    const orgChamada = ctx.eqChamadas.find(([c]) => c === "organization_id");
-    expect(orgChamada, "a query deve filtrar por organization_id").toBeDefined();
-    expect(orgChamada![1]).toBe(SENTINELA_ORG);
+    const orgCall = ctx.eqChamadas.find(([c]) => c === "organization_id");
+    expect(orgCall, "a query deve filtrar por organization_id").toBeDefined();
+    expect(orgCall![1]).toBe(SENTINEL_ORG);
   });
 
-  it("ler de qualquer outra tabela lança (dublê confere a tabela)", async () => {
-    const eqChamadas: Array<string[]> = [];
-    const ctx = ctxComSupabase(
-      SENTINELA_ORG,
-      supabaseDuble(eqChamadas, null),
-      eqChamadas,
+  it("read of any outra tabela lançthe (dublê confere the tabela)", async () => {
+    const eqCalls: Array<string[]> = [];
+    const ctx = ctxWithSupabase(
+      SENTINEL_ORG,
+      supabaseMock(eqCalls, null),
+      eqCalls,
     );
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const from = (ctx.supabase as any).from;
@@ -108,91 +108,91 @@ describe("crm_consultar_receita — isolamento por organização", () => {
   });
 });
 
-describe("crm_consultar_receita — execução respeita limite e max_rows", () => {
+describe("crm_consultar_receita — execuçãthe respeita limite and max_rows", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.receitaDe.mockReturnValue(RECEITA);
+    mocks.receitaDe.mockReturnValue(RECIPE);
   });
 
-  it("max_rows da conexão menor que o teto: o limiteMax passado ao dialeto respeita o max_rows", async () => {
-    const executarReceita = vi.fn(async (_consulta: unknown, _opcoes: { limiteMax?: number }) => ({
+  it("max_rows of the conexãthe menor that the teto: the limiteMax passado to the dialeto respeita the max_rows", async () => {
+    const executeRecipe = vi.fn(async (_query: unknown, _options: { limiteMax?: number }) => ({
       colunas: ["id", "titulo"],
       linhas: [] as unknown[],
       truncado: false,
     }));
-    mocks.abrirAcesso.mockResolvedValue({ ok: true, dialeto: { executarReceita } });
+    mocks.abrirAcesso.mockResolvedValue({ ok: true, dialeto: { executarReceita: executeRecipe } });
 
-    const conexao = { id: CONEXAO, db_type: "mysql", receitas: [INSTANCIA], max_rows: 3 };
-    const eqChamadas: Array<string[]> = [];
-    const ctx = ctxComSupabase(
+    const connection = { id: CONNECTION, db_type: "mysql", receitas: [INSTANCE], max_rows: 3 };
+    const eqCalls: Array<string[]> = [];
+    const ctx = ctxWithSupabase(
       "org-1",
-      supabaseDuble(eqChamadas, conexao),
-      eqChamadas,
+      supabaseMock(eqCalls, connection),
+      eqCalls,
     );
 
     const res = await crmConsultarReceita.handler(
       {
         acao: "executar",
-        connection_id: CONEXAO,
-        instancia_id: INSTANCIA_ID,
+        connection_id: CONNECTION,
+        instancia_id: INSTANCE_ID,
         busca: { termos: ["camisa"] },
       },
       ctx,
     );
 
     expect(res).not.toHaveProperty("erro");
-    expect(executarReceita).toHaveBeenCalledTimes(1);
-    expect(executarReceita.mock.calls[0]![1].limiteMax).toBe(3);
+    expect(executeRecipe).toHaveBeenCalledTimes(1);
+    expect(executeRecipe.mock.calls[0]![1].limiteMax).toBe(3);
   });
 
-  it("a célula chega inteira ao resultado: a coluna de foto vale como procedência", async () => {
-    const foto = "https://exemplo.test/casas/1.jpg";
-    const executarReceita = vi.fn(async (_consulta: unknown, _opcoes: { limiteMax?: number }) => ({
+  it("the célula chega inteira to the result: the coluna of foto counts how procedência", async () => {
+    const photo = "https://exemplo.test/casas/1.jpg";
+    const executeRecipe = vi.fn(async (_query: unknown, _options: { limiteMax?: number }) => ({
       colunas: ["id", "foto"],
-      linhas: [{ id: 1, foto }] as unknown[],
+      linhas: [{ id: 1, foto: photo }] as unknown[],
       truncado: false,
     }));
-    mocks.abrirAcesso.mockResolvedValue({ ok: true, dialeto: { executarReceita } });
-    const eqChamadas: Array<string[]> = [];
-    const conexao = { id: CONEXAO, db_type: "mysql", receitas: [INSTANCIA], max_rows: 200 };
-    const ctx = ctxComSupabase("org-1", supabaseDuble(eqChamadas, conexao), eqChamadas);
+    mocks.abrirAcesso.mockResolvedValue({ ok: true, dialeto: { executarReceita: executeRecipe } });
+    const eqCalls: Array<string[]> = [];
+    const connection = { id: CONNECTION, db_type: "mysql", receitas: [INSTANCE], max_rows: 200 };
+    const ctx = ctxWithSupabase("org-1", supabaseMock(eqCalls, connection), eqCalls);
 
     const res = await crmConsultarReceita.handler(
-      { acao: "executar", connection_id: CONEXAO, instancia_id: INSTANCIA_ID, busca: { termos: ["casa"] } },
+      { acao: "executar", connection_id: CONNECTION, instancia_id: INSTANCE_ID, busca: { termos: ["casa"] } },
       ctx,
     );
-    const procedencia = criarProcedenciaDeImagens();
-    procedencia.registrar(res, {});
-    expect(procedencia.viu(foto)).toBe(true);
+    const provenance = criarProcedenciaDeImagens();
+    provenance.registrar(res, {});
+    expect(provenance.viu(photo)).toBe(true);
   });
 
-  it("limite pedido menor que o teto: montar recebe esse limite", async () => {
-    const executarReceita = vi.fn(async (_consulta: unknown, _opcoes: { limiteMax?: number }) => ({
+  it("limite pedido menor that the teto: montar recebe esse limite", async () => {
+    const executeRecipe = vi.fn(async (_query: unknown, _options: { limiteMax?: number }) => ({
       colunas: ["id", "titulo"],
       linhas: [] as unknown[],
       truncado: false,
     }));
-    mocks.abrirAcesso.mockResolvedValue({ ok: true, dialeto: { executarReceita } });
+    mocks.abrirAcesso.mockResolvedValue({ ok: true, dialeto: { executarReceita: executeRecipe } });
 
-    const conexao = { id: CONEXAO, db_type: "mysql", receitas: [INSTANCIA], max_rows: 200 };
-    const eqChamadas: Array<string[]> = [];
-    const ctx = ctxComSupabase(
+    const connection = { id: CONNECTION, db_type: "mysql", receitas: [INSTANCE], max_rows: 200 };
+    const eqCalls: Array<string[]> = [];
+    const ctx = ctxWithSupabase(
       "org-1",
-      supabaseDuble(eqChamadas, conexao),
-      eqChamadas,
+      supabaseMock(eqCalls, connection),
+      eqCalls,
     );
 
     await crmConsultarReceita.handler(
       {
         acao: "executar",
-        connection_id: CONEXAO,
-        instancia_id: INSTANCIA_ID,
+        connection_id: CONNECTION,
+        instancia_id: INSTANCE_ID,
         busca: { limite: 2, termos: ["camisa"] },
       },
       ctx,
     );
 
-    expect(RECEITA.montar).toHaveBeenCalledTimes(1);
-    expect(RECEITA.montar.mock.calls[0]![2]).toBe(2);
+    expect(RECIPE.montar).toHaveBeenCalledTimes(1);
+    expect(RECIPE.montar.mock.calls[0]![2]).toBe(2);
   });
 });

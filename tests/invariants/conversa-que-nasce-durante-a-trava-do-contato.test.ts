@@ -13,39 +13,39 @@ if (!CONTAINER) {
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000f101";
 const SESS = "aaaaaaaa-0000-4000-8000-00000000f102";
-const C1 = "aaaaaaaa-0000-4000-8000-00000000f1c1";
+const C_1 = "aaaaaaaa-0000-4000-8000-00000000f1c1";
 
-const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function psqlAssincrono(script: string): Promise<{ saida: string; ms: number }> {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolves, reject) => {
     const t0 = Date.now();
     const p = spawn(
       "docker",
       ["exec", "-i", CONTAINER as string, "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-tA", "-f", "-"],
       { stdio: ["pipe", "pipe", "pipe"] },
     );
-    let saida = "";
-    let erro = "";
-    p.stdout.on("data", (d: Buffer) => (saida += d.toString()));
-    p.stderr.on("data", (d: Buffer) => (erro += d.toString()));
-    p.on("close", (codigo) => {
-      if (codigo === 0) resolve({ saida, ms: Date.now() - t0 });
-      else reject(new Error(`psql falhou (${codigo}): ${erro}`));
+    let output = "";
+    let error = "";
+    p.stdout.on("data", (d: Buffer) => (output += d.toString()));
+    p.stderr.on("data", (d: Buffer) => (error += d.toString()));
+    p.on("close", (code) => {
+      if (code === 0) resolves({ saida: output, ms: Date.now() - t0 });
+      else reject(new Error(`psql falhou (${code}): ${error}`));
     });
     p.stdin.end(script);
   });
 }
 
-function comTempoNoBanco(chamada: string): string {
+function withTimeInDatabase(call: string): string {
   return [
     "select clock_timestamp() as t0 \\gset",
-    `${chamada};`,
+    `${call};`,
     "select round(extract(epoch from clock_timestamp() - :'t0'::timestamptz) * 1000);",
   ].join("\n");
 }
 
-function semear() {
+function seed() {
   sql(`
     delete from conversations where organization_id = '${ORG}';
     delete from contacts where organization_id = '${ORG}';
@@ -56,34 +56,34 @@ function semear() {
     insert into channel_sessions (id, organization_id, webhook_secret_encrypted, waha_session_name)
       values ('${SESS}', '${ORG}', '\\x00', 'corrida-forshare-2748');
     insert into contacts (id, organization_id, force_human, is_blocked)
-      values ('${C1}', '${ORG}', false, false);
+      values ('${C_1}', '${ORG}', false, false);
   `);
 }
 
-const bitDaConversa = () =>
+const bitOfConversation = () =>
   lastLine(
     sql(`select coalesce(c.contato_trava_humano::text, '(sem conversa)')
-           from public.conversations c where c.contact_id = '${C1}'`),
+           from public.conversations c where c.contact_id = '${C_1}'`),
   );
 
-describe("a conversa que nasce durante a trava do contato (issue #2748)", () => {
-  it("⭐ conversa que nasce com force_human EM VOO nasce aguardando (for share)", async () => {
-    semear();
+describe("the conversation that arises during the contact lock (issue #2748)", () => {
+  it("⭐ conversation that is born with force_human IN FLIGHT is born waiting (for share)", async () => {
+    seed();
 
-    // A sessão que segura o UPDATE (2 s) sem commit.
-    const travando = psqlAssincrono(
-      `begin;\nupdate public.contacts set force_human = true where id = '${C1}';\nselect pg_sleep(2);\ncommit;`,
+
+    const locking = psqlAssincrono(
+      `begin;\nupdate public.contacts set force_human = true where id = '${C_1}';\nselect pg_sleep(2);\ncommit;`,
     );
-    await dormir(600); // a trava já está tomada
+    await sleep(600);
 
-    // A sessão que cria a conversa no meio: com `for share` ela espera o commit.
+
     const nascendo = await psqlAssincrono(
-      `select public.fn_upsert_wa_conversation('${ORG}', '${C1}', '${SESS}');`,
+      `select public.fn_upsert_wa_conversation('${ORG}', '${C_1}', '${SESS}');`,
     );
-    await travando;
+    await locking;
 
     expect(
-      bitDaConversa(),
+      bitOfConversation(),
       "a conversa nasceu com a leitura ANTIGA do contato: o `for share` sumiu do gatilho",
     ).toBe("true");
     expect(
@@ -92,33 +92,33 @@ describe("a conversa que nasce durante a trava do contato (issue #2748)", () => 
     ).toBeGreaterThan(900);
   });
 
-  it("⭐ mensagem em conversa que JÁ existe não espera a trava (o pulo da leitura)", async () => {
-    semear();
-    // A conversa existe desde antes (upsert com o contato limpo).
-    await psqlAssincrono(`select public.fn_upsert_wa_conversation('${ORG}', '${C1}', '${SESS}');`);
-    expect(bitDaConversa()).toBe("false");
+  it("⭐ message in conversation that ALREADY exists does not wait for the lock (skip reading)", async () => {
+    seed();
+
+    await psqlAssincrono(`select public.fn_upsert_wa_conversation('${ORG}', '${C_1}', '${SESS}');`);
+    expect(bitOfConversation()).toBe("false");
 
     const segurando = psqlAssincrono(
-      `begin;\nupdate public.contacts set phone_number = phone_number where id = '${C1}';\nselect pg_sleep(2);\ncommit;`,
+      `begin;\nupdate public.contacts set phone_number = phone_number where id = '${C_1}';\nselect pg_sleep(2);\ncommit;`,
     );
-    await dormir(600);
+    await sleep(600);
 
-    // A MESMA mensagem de novo: a conversa existe, o upsert só conflita — não
-    // há valor a calcular, e o gatilho não pode pagar a leitura com lock.
+
+
     const conflitando = await psqlAssincrono(
-      comTempoNoBanco(`select public.fn_upsert_wa_conversation('${ORG}', '${C1}', '${SESS}')`),
+      withTimeInDatabase(`select public.fn_upsert_wa_conversation('${ORG}', '${C_1}', '${SESS}')`),
     );
     await segurando;
 
-    // O tempo é o do banco, só da chamada: esperar a trava seria esperar o
-    // commit da sessão concorrente (o `pg_sleep(2)`), sem a subida do processo.
-    const msNoBanco = lastLine(conflitando.saida.trim());
-    expect(msNoBanco, "a saída não trouxe o tempo medido no banco").toMatch(/^\d+$/);
+
+
+    const msInDatabase = lastLine(conflitando.saida.trim());
+    expect(msInDatabase, "a saída não trouxe o tempo medido no banco").toMatch(/^\d+$/);
     expect(
-      Number(msNoBanco),
+      Number(msInDatabase),
       "a mensagem em conversa existente esperou a trava — o pulo da leitura caiu",
     ).toBeLessThan(700);
-    // E o bit segue o do contato (oupsert de mensagem não mexe nele).
-    expect(bitDaConversa()).toBe("false");
+
+    expect(bitOfConversation()).toBe("false");
   });
 });

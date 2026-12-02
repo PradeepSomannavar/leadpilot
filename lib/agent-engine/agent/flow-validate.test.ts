@@ -16,12 +16,12 @@ const logger = { warn: () => {}, info: () => {}, error: () => {}, debug: () => {
 const db = {} as pg.Pool;
 const cfg = {} as never;
 
-const PERGUNTA: PerguntaDoFluxo = { key: "troca_ano", label: "Ano", type: "number" };
+const QUESTION: PerguntaDoFluxo = { key: "troca_ano", label: "Ano", type: "number" };
 
 describe("montarMensagemDoValidador", () => {
-  it("traz as perguntas pendentes, os preenchidos e as últimas mensagens", () => {
+  it("includes pending questions, completed fields and latest messages", () => {
     const msg = montarMensagemDoValidador(
-      [PERGUNTA, { key: "troca_km", label: "Km", type: "number" }],
+      [QUESTION, { key: "troca_km", label: "Km", type: "number" }],
       [{ key: "moto_troca", label: "Moto", valor: "CG 125" }],
       [
         { de: "loja", texto: "De que ano ela é?" },
@@ -34,12 +34,12 @@ describe("montarMensagemDoValidador", () => {
     expect(msg).toContain("CLIENTE: é 2019");
   });
 
-  it("sem pendentes, declara que não há perguntas", () => {
+  it("no pending questions explicitly declares their absence", () => {
     const msg = montarMensagemDoValidador([], [{ key: "ano", label: "Ano", valor: "2019" }], []);
     expect(msg).toContain("(nenhuma)");
   });
 
-  it("select lista as opções", () => {
+  it("select lists options", () => {
     const msg = montarMensagemDoValidador(
       [{ key: "cor", label: "Color", type: "select", options: ["Blue", "Vermelha"] }],
       [],
@@ -48,7 +48,7 @@ describe("montarMensagemDoValidador", () => {
     expect(msg).toContain("uma de: Azul, Vermelha");
   });
 
-  it("lista os campos ENCERRADOS por não resposta (resposta tardia)", () => {
+  it("lists fields CLOSED due to no answer, for late replies", () => {
     const msg = montarMensagemDoValidador([], [], [], [
       { key: "cpf", label: "CPF", type: "text", question: "Pode me passar seu CPF?" },
     ]);
@@ -58,7 +58,7 @@ describe("montarMensagemDoValidador", () => {
 });
 
 describe("parseLeituraDoValidador", () => {
-  it("lê o formato novo (lista de respostas) mesmo com cerca em volta", () => {
+  it("reads the new format (answer list), even inside a fence", () => {
     expect(
       parseLeituraDoValidador(
         '```json\n{"respostas":[{"campo":"troca_ano","valor":"2019"},{"campo":"troca_km","valor":"120"}]}\n```',
@@ -71,7 +71,7 @@ describe("parseLeituraDoValidador", () => {
     });
   });
 
-  it("aceita o formato antigo (campo/respondeu/valor) por compatibilidade", () => {
+  it("accepts the old field/answered/value format for compatibility", () => {
     expect(
       parseLeituraDoValidador('{"campo":"troca_ano","respondeu":true,"valor":"2019"}'),
     ).toEqual({ respostas: [{ campo: "troca_ano", valor: "2019" }] });
@@ -80,19 +80,19 @@ describe("parseLeituraDoValidador", () => {
     });
   });
 
-  it("saída sem JSON vira null", () => {
+  it("output without JSON becomes null", () => {
     expect(parseLeituraDoValidador("não sei")).toBeNull();
   });
 });
 
 describe("validarRespostaDoFluxo", () => {
   const base = {
-    perguntas: [PERGUNTA] as readonly PerguntaDoFluxo[],
+    perguntas: [QUESTION] as readonly PerguntaDoFluxo[],
     preenchidos: [] as readonly { key: string; label: string; valor: string }[],
     mensagens: [] as readonly { de: "cliente" | "loja"; texto: string }[],
   };
 
-  it("respondeu a pendente com valor válido → respondeu", async () => {
+  it("valid value answering a pending field → respondeu", async () => {
     runModelCallMock.mockResolvedValue({
       result: { text: '{"respostas":[{"campo":"troca_ano","valor":"2019"}]}' },
     } as never);
@@ -106,7 +106,7 @@ describe("validarRespostaDoFluxo", () => {
     expect(r).toEqual({ resultado: "respondeu", respostas: [{ campo: "troca_ano", valor: "2019" }] });
   });
 
-  it("MÚLTIPLOS campos de uma vez (ordem livre) → devolve todos os válidos", async () => {
+  it("MULTIPLE fields at once in any order → returns all valid ones", async () => {
     runModelCallMock.mockResolvedValue({
       result: {
         text: '{"respostas":[{"campo":"troca_km","valor":"120"},{"campo":"troca_ano","valor":"2015"}]}',
@@ -135,7 +135,7 @@ describe("validarRespostaDoFluxo", () => {
     });
   });
 
-  it("valor incompatível com o tipo é DESCARTADO (não grava lixo)", async () => {
+  it("values incompatible with the type are DISCARDED, never stored as garbage", async () => {
     runModelCallMock.mockResolvedValue({
       result: { text: '{"respostas":[{"campo":"troca_ano","valor":"ok"}]}' },
     } as never);
@@ -149,7 +149,7 @@ describe("validarRespostaDoFluxo", () => {
     expect(r).toEqual({ resultado: "nao_respondeu" });
   });
 
-  it("CORREÇÃO: campo preenchido corrigível é aceito", async () => {
+  it("CORRECTION: accepts corrections to correctable completed fields", async () => {
     runModelCallMock.mockResolvedValue({
       result: { text: '{"respostas":[{"campo":"moto_troca","valor":"CG 150"}]}' },
     } as never);
@@ -167,7 +167,7 @@ describe("validarRespostaDoFluxo", () => {
     expect(r).toEqual({ resultado: "respondeu", respostas: [{ campo: "moto_troca", valor: "CG 150" }] });
   });
 
-  it("campo desconhecido (nem pendente nem corrigível) é ignorado", async () => {
+  it("ignores unknown fields that are neither pending nor correctable", async () => {
     runModelCallMock.mockResolvedValue({
       result: { text: '{"respostas":[{"campo":"outro_campo","valor":"x"}]}' },
     } as never);
@@ -181,7 +181,7 @@ describe("validarRespostaDoFluxo", () => {
     expect(r).toEqual({ resultado: "nao_respondeu" });
   });
 
-  it("lista vazia → nao_respondeu", async () => {
+  it("empty list → nao_respondeu", async () => {
     runModelCallMock.mockResolvedValue({ result: { text: '{"respostas":[]}' } } as never);
     const r = await validarRespostaDoFluxo(
       db,
@@ -193,7 +193,7 @@ describe("validarRespostaDoFluxo", () => {
     expect(r).toEqual({ resultado: "nao_respondeu" });
   });
 
-  it("falha do modelo → indefinido (o turno segue)", async () => {
+  it("model failure → indefinido; the turn continues", async () => {
     runModelCallMock.mockRejectedValue(new Error("no key"));
     const r = await validarRespostaDoFluxo(
       db,
@@ -205,7 +205,7 @@ describe("validarRespostaDoFluxo", () => {
     expect(r).toEqual({ resultado: "indefinido" });
   });
 
-  it("sem pendente e sem corrigível não chama o modelo", async () => {
+  it("no pending or correctable fields means no model call", async () => {
     runModelCallMock.mockReset();
     const r = await validarRespostaDoFluxo(
       db,
@@ -218,7 +218,7 @@ describe("validarRespostaDoFluxo", () => {
     expect(runModelCallMock).not.toHaveBeenCalled();
   });
 
-  it("RESPOSTA TARDIA: campo encerrado por não resposta é aceito se a mensagem o informar", async () => {
+  it("LATE REPLY: accepts a field closed for no answer when the message supplies it", async () => {
     runModelCallMock.mockReset();
     runModelCallMock.mockResolvedValue({
       result: { text: '{"respostas":[{"campo":"cpf","valor":"12345678900"}]}' },
@@ -238,7 +238,7 @@ describe("validarRespostaDoFluxo", () => {
     expect(r).toEqual({ resultado: "respondeu", respostas: [{ campo: "cpf", valor: "12345678900" }] });
   });
 
-  it("usa o modelo auxiliar do turno — sem ele, instalação sem default_model nunca teria validador", async () => {
+  it("uses the turn's auxiliary model; installations without default_model still get a validator", async () => {
     runModelCallMock.mockReset();
     runModelCallMock.mockResolvedValue({ result: { text: '{"respostas":[]}' } } as never);
     await validarRespostaDoFluxo(
@@ -255,12 +255,12 @@ describe("validarRespostaDoFluxo", () => {
     });
   });
 
-  describe("lastro na mensagem (achado 4 da prova do #1130)", () => {
-    const respostaDoModelo = (json: unknown) =>
+  describe("message grounding (finding 4 of the #1130 proof)", () => {
+    const replyOfModel = (json: unknown) =>
       runModelCallMock.mockResolvedValue({ result: { text: JSON.stringify(json) } } as never);
 
-    it('"moto de uns 15 mil" não vira a opção "Outra"', async () => {
-      respostaDoModelo({ respostas: [{ campo: "modelo_interesse", valor: "Other" }] });
+    it('"moto de uns 15 mil" does not become the "Outra" option', async () => {
+      replyOfModel({ respostas: [{ campo: "modelo_interesse", valor: "Other" }] });
       const r = await validarRespostaDoFluxo(db, cfg, { tenantId: "o", leadId: "l", jobId: "j" }, {
         perguntas: [
           { key: "cpf", label: "CPF", type: "cpf" },
@@ -273,8 +273,8 @@ describe("validarRespostaDoFluxo", () => {
       expect(r).toEqual({ resultado: "nao_respondeu" });
     });
 
-    it('"Honda CG 125" dá a moto, mas não vira ANO 125', async () => {
-      respostaDoModelo({ respostas: [{ campo: "moto_troca", valor: "Honda CG 125" }, { campo: "ano_troca", valor: "125" }] });
+    it('"Honda CG 125" identifies the motorcycle, not YEAR 125', async () => {
+      replyOfModel({ respostas: [{ campo: "moto_troca", valor: "Honda CG 125" }, { campo: "ano_troca", valor: "125" }] });
       const r = await validarRespostaDoFluxo(db, cfg, { tenantId: "o", leadId: "l", jobId: "j" }, {
         perguntas: [
           { key: "moto_troca", label: "Moto na troca", type: "text" },
@@ -287,21 +287,21 @@ describe("validarRespostaDoFluxo", () => {
       expect(r).toEqual({ resultado: "respondeu", respostas: [{ campo: "moto_troca", valor: "Honda CG 125" }] });
     });
 
-    it("CPF com dígito errado é recusado; o certo entra, e a correção confere o dígito", async () => {
-      const perguntas = [{ key: "cpf", label: "CPF", type: "cpf" as const }];
-      respostaDoModelo({ respostas: [{ campo: "cpf", valor: "12345678900" }] });
+    it("rejects invalid CPF check digits; accepts valid ones and checks corrections", async () => {
+      const questions = [{ key: "cpf", label: "CPF", type: "cpf" as const }];
+      replyOfModel({ respostas: [{ campo: "cpf", valor: "12345678900" }] });
       expect(
         await validarRespostaDoFluxo(db, cfg, { tenantId: "o", leadId: "l", jobId: "j" },
-          { perguntas, preenchidos: [], mensagens: [], textoAtual: "meu cpf é 123.456.789-00" }, { log: logger }),
+          { perguntas: questions, preenchidos: [], mensagens: [], textoAtual: "meu cpf é 123.456.789-00" }, { log: logger }),
       ).toEqual({ resultado: "nao_respondeu" });
 
-      respostaDoModelo({ respostas: [{ campo: "cpf", valor: "52998224725" }] });
+      replyOfModel({ respostas: [{ campo: "cpf", valor: "52998224725" }] });
       expect(
         await validarRespostaDoFluxo(db, cfg, { tenantId: "o", leadId: "l", jobId: "j" },
-          { perguntas, preenchidos: [], mensagens: [], textoAtual: "529.982.247-25" }, { log: logger }),
+          { perguntas: questions, preenchidos: [], mensagens: [], textoAtual: "529.982.247-25" }, { log: logger }),
       ).toEqual({ resultado: "respondeu", respostas: [{ campo: "cpf", valor: "52998224725" }] });
 
-      respostaDoModelo({ respostas: [{ campo: "cpf", valor: "11144477735" }] });
+      replyOfModel({ respostas: [{ campo: "cpf", valor: "11144477735" }] });
       expect(
         await validarRespostaDoFluxo(db, cfg, { tenantId: "o", leadId: "l", jobId: "j" },
           {
@@ -313,35 +313,35 @@ describe("validarRespostaDoFluxo", () => {
       ).toEqual({ resultado: "respondeu", respostas: [{ campo: "cpf", valor: "11144477735" }] });
     });
 
-    it("sem a mensagem do cliente, nada tem lastro", async () => {
-      respostaDoModelo({ respostas: [{ campo: "troca_ano", valor: "2019" }] });
+    it("no customer message means no grounding", async () => {
+      replyOfModel({ respostas: [{ campo: "troca_ano", valor: "2019" }] });
       expect(
         await validarRespostaDoFluxo(db, cfg, { tenantId: "o", leadId: "l", jobId: "j" }, base, { log: logger }),
       ).toEqual({ resultado: "nao_respondeu" });
     });
   });
 
-  describe("revisão adversarial do PR 2", () => {
+  describe("adversarial PR review 2", () => {
     const ids = { tenantId: "o", leadId: "l", jobId: "j" };
-    const modelo = (json: unknown) =>
+    const modelLocal = (json: unknown) =>
       runModelCallMock.mockResolvedValue({ result: { text: JSON.stringify(json) } } as never);
 
-    it('turno sem pergunta feita: "sim, quero financiar" não vira tem_cnh e "quero financiar" não vira nome', async () => {
-      modelo({ respostas: [{ campo: "tem_cnh", valor: "true" }, { campo: "nome_completo", valor: "Lia Mendes" }] });
-      const perguntas = [
+    it('no prior question: "sim, quero financiar" is not tem_cnh and "quero financiar" is not a name', async () => {
+      modelLocal({ respostas: [{ campo: "tem_cnh", valor: "true" }, { campo: "nome_completo", valor: "Lia Mendes" }] });
+      const questionsLocal = [
         { key: "tem_cnh", label: "Tem CNH", type: "boolean" as const },
         { key: "nome_completo", label: "Full name", type: "text" as const },
       ];
       expect(
-        await validarRespostaDoFluxo(db, cfg, ids, { perguntas, preenchidos: [], mensagens: [], textoAtual: "sim, quero financiar", perguntaAtual: null }, { log: logger }),
+        await validarRespostaDoFluxo(db, cfg, ids, { perguntas: questionsLocal, preenchidos: [], mensagens: [], textoAtual: "sim, quero financiar", perguntaAtual: null }, { log: logger }),
       ).toEqual({ resultado: "nao_respondeu" });
       expect(
-        await validarRespostaDoFluxo(db, cfg, ids, { perguntas, preenchidos: [], mensagens: [], textoAtual: "quero financiar", perguntaAtual: null }, { log: logger }),
+        await validarRespostaDoFluxo(db, cfg, ids, { perguntas: questionsLocal, preenchidos: [], mensagens: [], textoAtual: "quero financiar", perguntaAtual: null }, { log: logger }),
       ).toEqual({ resultado: "nao_respondeu" });
     });
 
-    it("com a pergunta FEITA, o sim solto responde a ela", async () => {
-      modelo({ respostas: [{ campo: "tem_cnh", valor: "true" }] });
+    it("with the question ASKED, a bare yes answers it", async () => {
+      modelLocal({ respostas: [{ campo: "tem_cnh", valor: "true" }] });
       expect(
         await validarRespostaDoFluxo(db, cfg, ids, {
           perguntas: [{ key: "tem_cnh", label: "Tem CNH", type: "boolean" }],
@@ -350,23 +350,23 @@ describe("validarRespostaDoFluxo", () => {
       ).toEqual({ resultado: "respondeu", respostas: [{ campo: "tem_cnh", valor: "true" }] });
     });
 
-    it('data: "nasci em 12/03/1990" não sustenta 1985-07-20; a data escrita entra', async () => {
-      const perguntas = [{ key: "nascimento", label: "Date of birth", type: "date" as const }];
-      modelo({ respostas: [{ campo: "nascimento", valor: "1985-07-20" }] });
+    it('date: "nasci em 12/03/1990" does not support 1985-07-20; accepts the written date', async () => {
+      const questionsLocal2 = [{ key: "nascimento", label: "Date of birth", type: "date" as const }];
+      modelLocal({ respostas: [{ campo: "nascimento", valor: "1985-07-20" }] });
       expect(
-        await validarRespostaDoFluxo(db, cfg, ids, { perguntas, preenchidos: [], mensagens: [], textoAtual: "nasci em 12/03/1990", perguntaAtual: "nascimento" }, { log: logger }),
+        await validarRespostaDoFluxo(db, cfg, ids, { perguntas: questionsLocal2, preenchidos: [], mensagens: [], textoAtual: "nasci em 12/03/1990", perguntaAtual: "nascimento" }, { log: logger }),
       ).toEqual({ resultado: "nao_respondeu" });
       expect(
-        await validarRespostaDoFluxo(db, cfg, ids, { perguntas, preenchidos: [], mensagens: [], textoAtual: "a revisão foi 10/05/2023", perguntaAtual: null }, { log: logger }),
+        await validarRespostaDoFluxo(db, cfg, ids, { perguntas: questionsLocal2, preenchidos: [], mensagens: [], textoAtual: "a revisão foi 10/05/2023", perguntaAtual: null }, { log: logger }),
       ).toEqual({ resultado: "nao_respondeu" });
-      modelo({ respostas: [{ campo: "nascimento", valor: "1990-03-12" }] });
+      modelLocal({ respostas: [{ campo: "nascimento", valor: "1990-03-12" }] });
       expect(
-        await validarRespostaDoFluxo(db, cfg, ids, { perguntas, preenchidos: [], mensagens: [], textoAtual: "nasci em 12 de março de 1990", perguntaAtual: "nascimento" }, { log: logger }),
+        await validarRespostaDoFluxo(db, cfg, ids, { perguntas: questionsLocal2, preenchidos: [], mensagens: [], textoAtual: "nasci em 12 de março de 1990", perguntaAtual: "nascimento" }, { log: logger }),
       ).toEqual({ resultado: "respondeu", respostas: [{ campo: "nascimento", valor: "1990-03-12" }] });
     });
 
-    it("rajada: o CPF da segunda mensagem do lote tem lastro", async () => {
-      modelo({ respostas: [{ campo: "cpf", valor: "529.982.247-25" }] });
+    it("burst: CPF in the batch's second message is grounded", async () => {
+      modelLocal({ respostas: [{ campo: "cpf", valor: "529.982.247-25" }] });
       expect(
         await validarRespostaDoFluxo(db, cfg, ids, {
           perguntas: [{ key: "cpf", label: "CPF", type: "cpf" }],

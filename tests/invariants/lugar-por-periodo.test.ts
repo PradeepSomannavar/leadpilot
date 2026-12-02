@@ -2,18 +2,18 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const dia = new Date();
-dia.setUTCHours(0, 0, 0, 0);
-dia.setUTCDate(dia.getUTCDate() + ((2 - dia.getUTCDay() + 7) % 7 || 7));
-function em(hora: string, dias = 0): string {
-  const alvo = new Date(dia);
-  alvo.setUTCDate(alvo.getUTCDate() + dias);
-  return `${alvo.toISOString().slice(0, 10)}T${hora}`;
+const day = new Date();
+day.setUTCHours(0, 0, 0, 0);
+day.setUTCDate(day.getUTCDate() + ((2 - day.getUTCDay() + 7) % 7 || 7));
+function inValue(hour: string, days = 0): string {
+  const target = new Date(day);
+  target.setUTCDate(target.getUTCDate() + days);
+  return `${target.toISOString().slice(0, 10)}T${hour}`;
 }
-// 17:00Z = 14:00 em America/Sao_Paulo; a programação da fixture é 840 (14:00 local).
-const at = em("17:00:00Z");
-const depois = em("18:00:00Z");
-const agora = new Date();
+
+const at = inValue("17:00:00Z");
+const after = inValue("18:00:00Z");
+const now = new Date();
 
 const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL ?? `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres` });
 const tenant = () => ({ org: randomUUID(), manager: randomUUID(), viewer: randomUUID() });
@@ -30,238 +30,238 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
-/** Serviço coletivo com teto em PESSOAS (o que a 0716 já entregava). */
-async function servico(org: string, capacidade = 40, ...minutos: number[]): Promise<string> {
+
+async function service(org: string, capacity = 40, ...minutes: number[]): Promise<string> {
   const id = randomUUID();
-  await pool.query("insert into calendar_event_types(id,organization_id,name,slug,duration_minutes,minimum_notice_minutes,service_enabled,booking_mode,service_capacity) values($1::uuid,$2,'Reserva de espaço',$1::text,60,0,true,'collective_limited',$3)", [id, org, capacidade]);
-  for (const minuto of minutos.length ? minutos : [840])
-    await pool.query("insert into calendar_service_schedule(organization_id,event_type_id,weekday,timing_kind,start_minute) values($1,$2,2,'fixed',$3)", [org, id, minuto]);
+  await pool.query("insert into calendar_event_types(id,organization_id,name,slug,duration_minutes,minimum_notice_minutes,service_enabled,booking_mode,service_capacity) values($1::uuid,$2,'Reserva de espaço',$1::text,60,0,true,'collective_limited',$3)", [id, org, capacity]);
+  for (const minute of minutes.length ? minutes : [840])
+    await pool.query("insert into calendar_service_schedule(organization_id,event_type_id,weekday,timing_kind,start_minute) values($1,$2,2,'fixed',$3)", [org, id, minute]);
   return id;
 }
 
-/** O lugar: o MESMO recurso da agenda, marcado como espaço, com capacidade em pessoas. */
-async function lugar(org: string, nome: string, capacidade: number, setor = "Salão"): Promise<string> {
+
+async function place(org: string, name: string, capacity: number, setor = "Salão"): Promise<string> {
   const id = randomUUID();
-  await pool.query("insert into calendar_resources(id,organization_id,name,capacity,kind,sector) values($1,$2,$3,$4,'space',$5)", [id, org, nome, capacidade, setor]);
+  await pool.query("insert into calendar_resources(id,organization_id,name,capacity,kind,sector) values($1,$2,$3,$4,'space',$5)", [id, org, name, capacity, setor]);
   return id;
 }
-async function oferecer(org: string, tipo: string, ...recursos: string[]) {
-  for (const recurso of recursos)
-    await pool.query("insert into calendar_service_resources(organization_id,event_type_id,resource_id,units) values($1,$2,$3,1)", [org, tipo, recurso]);
+async function offer(org: string, type: string, ...resources: string[]) {
+  for (const resource of resources)
+    await pool.query("insert into calendar_service_resources(organization_id,event_type_id,resource_id,units) values($1,$2,$3,1)", [org, type, resource]);
 }
-async function contato(org: string): Promise<string> {
+async function contact(org: string): Promise<string> {
   const id = randomUUID();
   await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,'Pessoa fictícia')", [id, org]);
   return id;
 }
-async function reservar(org: string, tipo: string, pessoa: string, campos: Record<string, unknown> = {}) {
-  const gerente = org === tenants[0].org ? tenants[0].manager : tenants[1].manager;
-  const { rows } = await pool.query("select fn_calendar_service_book($1,$2,$3) r", [org, { type: "user", id: gerente },
-    { event_type_id: tipo, starts_at: at, contact_id: pessoa, operation_key: randomUUID(), ...campos }]);
+async function reserve(org: string, type: string, person: string, fields: Record<string, unknown> = {}) {
+  const manager = org === tenants[0].org ? tenants[0].manager : tenants[1].manager;
+  const { rows } = await pool.query("select fn_calendar_service_book($1,$2,$3) r", [org, { type: "user", id: manager },
+    { event_type_id: type, starts_at: at, contact_id: person, operation_key: randomUUID(), ...fields }]);
   return rows[0].r;
 }
-async function ocupacaoDoLugar(org: string, lugarId: string) {
-  const { rows } = await pool.query("select count(*)::int reservas, coalesce(sum(service_party_size),0)::int pessoas from calendar_appointments where organization_id=$1 and service_space_id=$2 and status in ('pending','confirmed')", [org, lugarId]);
+async function occupancyOfPlace(org: string, placeId: string) {
+  const { rows } = await pool.query("select count(*)::int reservas, coalesce(sum(service_party_size),0)::int pessoas from calendar_appointments where organization_id=$1 and service_space_id=$2 and status in ('pending','confirmed')", [org, placeId]);
   return rows[0];
 }
 
-describe("reserva de lugar com capacidade por período", () => {
-  it("RED de hoje: a reserva não guarda lugar nem pessoas, e um grupo de seis cabe na mesa de quatro", async () => {
-    // 1) O schema de hoje não tem onde guardar o lugar nem o tamanho do grupo.
-    const colunas = await pool.query(`select table_name||'.'||column_name nome from information_schema.columns
+describe("reservation of seats with capacity per period", () => {
+  it("Today's RED: the reservation does not hold space or people, and a group of six fits at the table of four", async () => {
+
+    const columns = await pool.query(`select table_name||'.'||column_name nome from information_schema.columns
       where table_schema='public' and ((table_name='calendar_resources' and column_name in ('kind','sector'))
         or (table_name='calendar_appointments' and column_name in ('service_space_id','service_party_size'))) order by 1`);
-    expect(colunas.rows.map((r) => r.nome)).toEqual([
+    expect(columns.rows.map((r) => r.nome)).toEqual([
       "calendar_appointments.service_party_size",
       "calendar_appointments.service_space_id",
       "calendar_resources.kind",
       "calendar_resources.sector",
     ]);
-    // 2) E a reserva aceita um grupo de seis sem registrar quantas pessoas vêm.
-    const org = tenants[0].org, tipo = await servico(org);
-    const reserva = await reservar(org, tipo, await contato(org), { party_size: 6 });
-    expect(reserva.service_party_size).toBe(6);
+
+    const org = tenants[0].org, type = await service(org);
+    const reservation = await reserve(org, type, await contact(org), { party_size: 6 });
+    expect(reservation.service_party_size).toBe(6);
   });
 
-  it("grava lugar e pessoas, e a mesa de quatro recusa o grupo de seis", async () => {
-    const org = tenants[0].org, tipo = await servico(org, 40);
-    const mesa = await lugar(org, "Mesa 1", 4);
-    await oferecer(org, tipo, mesa);
+  it("records place and people, and the table of four refuses the group of six", async () => {
+    const org = tenants[0].org, type = await service(org, 40);
+    const table = await place(org, "Mesa 1", 4);
+    await offer(org, type, table);
 
-    await expect(reservar(org, tipo, await contato(org), { party_size: 1 })).rejects.toMatchObject({ message: "space_required" });
-    await expect(reservar(org, tipo, await contato(org), { space_id: mesa, party_size: 5 })).rejects.toMatchObject({ message: "party_exceeds_space_capacity" });
+    await expect(reserve(org, type, await contact(org), { party_size: 1 })).rejects.toMatchObject({ message: "space_required" });
+    await expect(reserve(org, type, await contact(org), { space_id: table, party_size: 5 })).rejects.toMatchObject({ message: "party_exceeds_space_capacity" });
 
-    const reserva = await reservar(org, tipo, await contato(org), { space_id: mesa, party_size: 2 });
-    expect(reserva).toMatchObject({ service_space_id: mesa, service_party_size: 2 });
-    expect(reserva.service_facts).toMatchObject({ space_id: mesa, space_name: "Mesa 1", space_capacity: 4, space_occupied: 0, party_size: 2 });
-    expect(await ocupacaoDoLugar(org, mesa)).toMatchObject({ reservas: 1, pessoas: 2 });
+    const reservation = await reserve(org, type, await contact(org), { space_id: table, party_size: 2 });
+    expect(reservation).toMatchObject({ service_space_id: table, service_party_size: 2 });
+    expect(reservation.service_facts).toMatchObject({ space_id: table, space_name: "Mesa 1", space_capacity: 4, space_occupied: 0, party_size: 2 });
+    expect(await occupancyOfPlace(org, table)).toMatchObject({ reservas: 1, pessoas: 2 });
   });
 
-  it("acima da capacidade do lugar: recusa nomeada com o teto medido no banco", async () => {
-    const org = tenants[0].org, tipo = await servico(org, 40);
-    const mesa = await lugar(org, "Mesa 2", 4);
-    await oferecer(org, tipo, mesa);
-    await reservar(org, tipo, await contato(org), { space_id: mesa, party_size: 4 });
+  it("above seat capacity: nominated refusal with the ceiling measured on the seat", async () => {
+    const org = tenants[0].org, type = await service(org, 40);
+    const table = await place(org, "Mesa 2", 4);
+    await offer(org, type, table);
+    await reserve(org, type, await contact(org), { space_id: table, party_size: 4 });
 
-    await expect(reservar(org, tipo, await contato(org), { space_id: mesa, party_size: 1 })).rejects.toMatchObject({ message: "space_capacity_reached" });
-    // O MESMO ponto que a reserva usa recusa também fora dela (prévia/consulta).
-    const { rows } = await pool.query("select fn_calendar_service_check($1,$2,$3,null,null,$4,$5,$6) r", [org, tipo, at, agora, mesa, 1]);
+    await expect(reserve(org, type, await contact(org), { space_id: table, party_size: 1 })).rejects.toMatchObject({ message: "space_capacity_reached" });
+
+    const { rows } = await pool.query("select fn_calendar_service_check($1,$2,$3,null,null,$4,$5,$6) r", [org, type, at, now, table, 1]);
     expect(rows[0].r).toMatchObject({ available: false, reason: "space_capacity_reached", occupied: 4, capacity_limit: 4 });
-    expect(await ocupacaoDoLugar(org, mesa)).toMatchObject({ reservas: 1, pessoas: 4 });
+    expect(await occupancyOfPlace(org, table)).toMatchObject({ reservas: 1, pessoas: 4 });
   });
 
-  it("duas reservas simultâneas para o último lugar: só UMA entra", async () => {
-    const org = tenants[0].org, tipo = await servico(org, 40);
-    const mesa = await lugar(org, "Mesa 3", 4);
-    await oferecer(org, tipo, mesa);
-    await reservar(org, tipo, await contato(org), { space_id: mesa, party_size: 3 });
+  it("two simultaneous reservations for last place: only ONE enters", async () => {
+    const org = tenants[0].org, type = await service(org, 40);
+    const table = await place(org, "Mesa 3", 4);
+    await offer(org, type, table);
+    await reserve(org, type, await contact(org), { space_id: table, party_size: 3 });
 
     const [a, b] = await Promise.allSettled([
-      reservar(org, tipo, await contato(org), { space_id: mesa, party_size: 1 }),
-      reservar(org, tipo, await contato(org), { space_id: mesa, party_size: 1 }),
+      reserve(org, type, await contact(org), { space_id: table, party_size: 1 }),
+      reserve(org, type, await contact(org), { space_id: table, party_size: 1 }),
     ]);
-    const entradas = [a, b].filter((r) => r.status === "fulfilled");
-    const recusas = [a, b].filter((r) => r.status === "rejected") as PromiseRejectedResult[];
-    expect(entradas).toHaveLength(1);
-    expect(recusas).toHaveLength(1);
-    expect(String(recusas[0]!.reason.message)).toBe("space_capacity_reached");
-    // A prova é a linha no banco: duas reservas, quatro pessoas, teto do lugar respeitado.
-    expect(await ocupacaoDoLugar(org, mesa)).toMatchObject({ reservas: 2, pessoas: 4 });
+    const entries = [a, b].filter((r) => r.status === "fulfilled");
+    const refusals = [a, b].filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+    expect(entries).toHaveLength(1);
+    expect(refusals).toHaveLength(1);
+    expect(String(refusals[0]!.reason.message)).toBe("space_capacity_reached");
+
+    expect(await occupancyOfPlace(org, table)).toMatchObject({ reservas: 2, pessoas: 4 });
   });
 
-  it("cancelar libera a vaga do lugar", async () => {
-    const org = tenants[0].org, tipo = await servico(org, 40);
-    const mesa = await lugar(org, "Mesa 4", 4);
-    await oferecer(org, tipo, mesa);
-    const primeira = await reservar(org, tipo, await contato(org), { space_id: mesa, party_size: 4 });
-    await expect(reservar(org, tipo, await contato(org), { space_id: mesa, party_size: 1 })).rejects.toMatchObject({ message: "space_capacity_reached" });
+  it("canceling frees up the place", async () => {
+    const org = tenants[0].org, type = await service(org, 40);
+    const table = await place(org, "Mesa 4", 4);
+    await offer(org, type, table);
+    const first = await reserve(org, type, await contact(org), { space_id: table, party_size: 4 });
+    await expect(reserve(org, type, await contact(org), { space_id: table, party_size: 1 })).rejects.toMatchObject({ message: "space_capacity_reached" });
 
-    await pool.query("select fn_appointment_change($1,$2,$3,$4)", [org, primeira.id, primeira.revision, { status: "cancelled", cancellation_reason: "Desistiu" }]);
-    const outra = await reservar(org, tipo, await contato(org), { space_id: mesa, party_size: 4 });
-    expect(outra).toMatchObject({ service_space_id: mesa, service_party_size: 4 });
-    expect(await ocupacaoDoLugar(org, mesa)).toMatchObject({ reservas: 1, pessoas: 4 });
+    await pool.query("select fn_appointment_change($1,$2,$3,$4)", [org, first.id, first.revision, { status: "cancelled", cancellation_reason: "Desistiu" }]);
+    const other = await reserve(org, type, await contact(org), { space_id: table, party_size: 4 });
+    expect(other).toMatchObject({ service_space_id: table, service_party_size: 4 });
+    expect(await occupancyOfPlace(org, table)).toMatchObject({ reservas: 1, pessoas: 4 });
   });
 
-  it("o mesmo lugar em outro período convive", async () => {
-    // 840 = 14:00 local, 900 = 15:00 local: dois períodos do MESMO dia no mesmo lugar.
-    const org = tenants[0].org, tipo = await servico(org, 40, 840, 900);
-    const mesa = await lugar(org, "Mesa 5", 4);
-    await oferecer(org, tipo, mesa);
-    await reservar(org, tipo, await contato(org), { space_id: mesa, party_size: 4 });
-    const tarde = await reservar(org, tipo, await contato(org), { starts_at: depois, space_id: mesa, party_size: 4 });
-    expect(tarde).toMatchObject({ service_space_id: mesa, service_party_size: 4 });
-    const { rows } = await pool.query("select count(*)::int n from calendar_appointments where organization_id=$1 and service_space_id=$2 and starts_at=$3", [org, mesa, depois]);
+  it("the same place in another period coexists", async () => {
+
+    const org = tenants[0].org, type = await service(org, 40, 840, 900);
+    const table = await place(org, "Mesa 5", 4);
+    await offer(org, type, table);
+    await reserve(org, type, await contact(org), { space_id: table, party_size: 4 });
+    const tarde = await reserve(org, type, await contact(org), { starts_at: after, space_id: table, party_size: 4 });
+    expect(tarde).toMatchObject({ service_space_id: table, service_party_size: 4 });
+    const { rows } = await pool.query("select count(*)::int n from calendar_appointments where organization_id=$1 and service_space_id=$2 and starts_at=$3", [org, table, after]);
     expect(rows[0].n).toBe(1);
   });
 
-  it("outra organização fica intacta: lugar alheio não se reserva e a ocupação não atravessa", async () => {
+  it("other organization remains intact: someone else's place is not reserved and the occupation does not cross", async () => {
     const [a, b] = tenants;
-    const tipoA = await servico(a.org, 40), tipoB = await servico(b.org, 40);
-    const mesaA = await lugar(a.org, "Mesa 1", 4), mesaB = await lugar(b.org, "Mesa 1", 4);
-    await oferecer(a.org, tipoA, mesaA);
-    await oferecer(b.org, tipoB, mesaB);
+    const typeLocal = await service(a.org, 40), typeB = await service(b.org, 40);
+    const tableLocal = await place(a.org, "Mesa 1", 4), tableB = await place(b.org, "Mesa 1", 4);
+    await offer(a.org, typeLocal, tableLocal);
+    await offer(b.org, typeB, tableB);
 
-    await reservar(a.org, tipoA, await contato(a.org), { space_id: mesaA, party_size: 4 });
-    await expect(reservar(a.org, tipoA, await contato(a.org), { space_id: mesaB, party_size: 1 })).rejects.toMatchObject({ message: "space_not_eligible" });
-    // A org B tem a própria mesa cheia, e ela não é a mesa da org A.
-    await reservar(b.org, tipoB, await contato(b.org), { space_id: mesaB, party_size: 4 });
-    expect(await ocupacaoDoLugar(a.org, mesaA)).toMatchObject({ reservas: 1, pessoas: 4 });
+    await reserve(a.org, typeLocal, await contact(a.org), { space_id: tableLocal, party_size: 4 });
+    await expect(reserve(a.org, typeLocal, await contact(a.org), { space_id: tableB, party_size: 1 })).rejects.toMatchObject({ message: "space_not_eligible" });
+
+    await reserve(b.org, typeB, await contact(b.org), { space_id: tableB, party_size: 4 });
+    expect(await occupancyOfPlace(a.org, tableLocal)).toMatchObject({ reservas: 1, pessoas: 4 });
     const { rows } = await pool.query("select count(*)::int n from calendar_appointments where organization_id=$1 and service_space_id is not null", [b.org]);
     expect(rows[0].n).toBe(1);
-    // Lugar de outra organização nem entra na consulta, mesmo sabendo o id.
-    const consulta = await pool.query("select fn_calendar_service_check($1,$2,$3,null,null,$4,$5,$6) r", [a.org, tipoA, at, agora, mesaB, 1]);
-    expect(consulta.rows[0].r).toMatchObject({ available: false, reason: "space_not_eligible" });
+
+    const query = await pool.query("select fn_calendar_service_check($1,$2,$3,null,null,$4,$5,$6) r", [a.org, typeLocal, at, now, tableB, 1]);
+    expect(query.rows[0].r).toMatchObject({ available: false, reason: "space_not_eligible" });
   });
 
-  it("grupo no mesmo lugar: cada participante é uma pessoa, e o grupo não entra pela metade", async () => {
-    const org = tenants[0].org, tipo = await servico(org, 40);
-    const quadra = await lugar(org, "Quadra 1", 2, "Área externa");
-    await oferecer(org, tipo, quadra);
-    const grupo = async (...pessoas: string[]) => {
+  it("group in the same place: each participant is a person, and the group does not enter halfway", async () => {
+    const org = tenants[0].org, type = await service(org, 40);
+    const court = await place(org, "Quadra 1", 2, "Área externa");
+    await offer(org, type, court);
+    const group = async (...people: string[]) => {
       const { rows } = await pool.query("select fn_calendar_service_book_group($1,$2,$3) r", [org, { type: "user", id: tenants[0].manager },
-        { event_type_id: tipo, starts_at: at, contact_id: await contato(org), operation_key: randomUUID(), space_id: quadra, party_size: 5, participants: pessoas }]);
+        { event_type_id: type, starts_at: at, contact_id: await contact(org), operation_key: randomUUID(), space_id: court, party_size: 5, participants: people }]);
       return rows[0].r;
     };
-    const dupla = await grupo("Ana Fictícia", "Bia Fictícia");
-    expect(dupla).toHaveLength(2);
-    expect(dupla.every((r: { service_space_id: string; service_party_size: number }) => r.service_space_id === quadra && r.service_party_size === 1)).toBe(true);
-    expect(await ocupacaoDoLugar(org, quadra)).toMatchObject({ reservas: 2, pessoas: 2 });
-    // O terceiro não cabe: a chamada inteira volta atrás, sem deixar meia reserva.
-    await expect(grupo("Ana Fictícia", "Bia Fictícia", "Caio Fictício")).rejects.toMatchObject({ message: "space_capacity_reached" });
-    expect(await ocupacaoDoLugar(org, quadra)).toMatchObject({ reservas: 2, pessoas: 2 });
+    const double = await group("Ana Fictícia", "Bia Fictícia");
+    expect(double).toHaveLength(2);
+    expect(double.every((r: { service_space_id: string; service_party_size: number }) => r.service_space_id === court && r.service_party_size === 1)).toBe(true);
+    expect(await occupancyOfPlace(org, court)).toMatchObject({ reservas: 2, pessoas: 2 });
+
+    await expect(group("Ana Fictícia", "Bia Fictícia", "Caio Fictício")).rejects.toMatchObject({ message: "space_capacity_reached" });
+    expect(await occupancyOfPlace(org, court)).toMatchObject({ reservas: 2, pessoas: 2 });
   });
 
-  it("o lugar nasce pela configuração do serviço, e editar o nome não rebaixa o tipo", async () => {
+  it("the place is created by the service configuration, and editing the name does not downgrade the type", async () => {
     const org = tenants[0].org;
-    const configurar = async (config: Record<string, unknown>) => {
+    const configure = async (config: Record<string, unknown>) => {
       const { rows } = await pool.query("select fn_calendar_service_resource($1,$2,$3) r", [org, { type: "user", id: tenants[0].manager }, config]);
       return rows[0].r;
     };
-    const mesa = await configurar({ name: "Camarote 7", capacity: 6, kind: "space", sector: "Mezanino" });
-    expect(mesa).toMatchObject({ name: "Camarote 7", capacity: 6, kind: "space", sector: "Mezanino" });
-    const renomeada = await configurar({ id: mesa.id, expected_revision: mesa.revision, name: "Camarote 7A", capacity: 6 });
-    expect(renomeada).toMatchObject({ id: mesa.id, name: "Camarote 7A", kind: "space", sector: "Mezanino" });
-    // Um tipo inventado não entra, e o lugar em uso não troca de tipo por baixo das reservas.
-    await expect(configurar({ id: mesa.id, expected_revision: renomeada.revision, name: "Camarote 7A", capacity: 6, kind: "mesa" }))
+    const table = await configure({ name: "Camarote 7", capacity: 6, kind: "space", sector: "Mezanino" });
+    expect(table).toMatchObject({ name: "Camarote 7", capacity: 6, kind: "space", sector: "Mezanino" });
+    const renomeada = await configure({ id: table.id, expected_revision: table.revision, name: "Camarote 7A", capacity: 6 });
+    expect(renomeada).toMatchObject({ id: table.id, name: "Camarote 7A", kind: "space", sector: "Mezanino" });
+
+    await expect(configure({ id: table.id, expected_revision: renomeada.revision, name: "Camarote 7A", capacity: 6, kind: "mesa" }))
       .rejects.toMatchObject({ message: "service_resource_invalid" });
   });
 
-  it("papel sem permissão recebe recusa nomeada", async () => {
-    const org = tenants[0].org, tipo = await servico(org, 40);
-    const mesa = await lugar(org, "Camarote 1", 4);
-    await oferecer(org, tipo, mesa);
+  it("paper without permission receives appointed refusal", async () => {
+    const org = tenants[0].org, type = await service(org, 40);
+    const table = await place(org, "Camarote 1", 4);
+    await offer(org, type, table);
     await expect(pool.query("select fn_calendar_service_book($1,$2,$3)", [org, { type: "user", id: tenants[0].viewer },
-      { event_type_id: tipo, starts_at: at, contact_id: await contato(org), operation_key: randomUUID(), space_id: mesa, party_size: 2 }]))
+      { event_type_id: type, starts_at: at, contact_id: await contact(org), operation_key: randomUUID(), space_id: table, party_size: 2 }]))
       .rejects.toMatchObject({ code: "42501", message: "service_actor_forbidden" });
-    expect(await ocupacaoDoLugar(org, mesa)).toMatchObject({ reservas: 0, pessoas: 0 });
+    expect(await occupancyOfPlace(org, table)).toMatchObject({ reservas: 0, pessoas: 0 });
   });
 
-  it("a ocupação do lugar é o MÁXIMO simultâneo: reservas em pontas opostas do período não se somam", async () => {
-    // Duas horas por reserva, com início de hora em hora: 14h–16h, 16h–18h e, no meio, 15h–17h.
-    const org = tenants[0].org, tipo = await servico(org, 40, 840, 900, 960);
-    await pool.query("update calendar_event_types set duration_minutes=120 where organization_id=$1 and id=$2", [org, tipo]);
-    const mesa = await lugar(org, "Mesa 6", 4);
-    await oferecer(org, tipo, mesa);
-    await reservar(org, tipo, await contato(org), { space_id: mesa, party_size: 2 });
-    await reservar(org, tipo, await contato(org), { starts_at: em("19:00:00Z"), space_id: mesa, party_size: 2 });
+  it("the occupancy of the place is the MAXIMUM simultaneous: reservations at opposite ends of the period do not add up", async () => {
 
-    // 15h–17h encosta nas duas, mas nunca há mais de 2 + 2 pessoas ao mesmo tempo: pela soma seriam 6.
-    const meio = await reservar(org, tipo, await contato(org), { starts_at: depois, space_id: mesa, party_size: 2 });
-    expect(meio.service_facts).toMatchObject({ space_occupied: 2, space_capacity: 4 });
-    // Outro lado: agora 15h–16h e 16h–17h têm 4 pessoas cada, e uma a mais não cabe.
-    await expect(reservar(org, tipo, await contato(org), { starts_at: depois, space_id: mesa, party_size: 1 }))
+    const org = tenants[0].org, type = await service(org, 40, 840, 900, 960);
+    await pool.query("update calendar_event_types set duration_minutes=120 where organization_id=$1 and id=$2", [org, type]);
+    const table = await place(org, "Mesa 6", 4);
+    await offer(org, type, table);
+    await reserve(org, type, await contact(org), { space_id: table, party_size: 2 });
+    await reserve(org, type, await contact(org), { starts_at: inValue("19:00:00Z"), space_id: table, party_size: 2 });
+
+
+    const mid = await reserve(org, type, await contact(org), { starts_at: after, space_id: table, party_size: 2 });
+    expect(mid.service_facts).toMatchObject({ space_occupied: 2, space_capacity: 4 });
+
+    await expect(reserve(org, type, await contact(org), { starts_at: after, space_id: table, party_size: 1 }))
       .rejects.toMatchObject({ message: "space_capacity_reached" });
-    expect(await ocupacaoDoLugar(org, mesa)).toMatchObject({ reservas: 3, pessoas: 6 });
+    expect(await occupancyOfPlace(org, table)).toMatchObject({ reservas: 3, pessoas: 6 });
   });
 
-  it("a mesma chave de operação com outro lugar ou outro grupo é conflito, não a reserva antiga devolvida", async () => {
-    const org = tenants[0].org, tipo = await servico(org, 40);
-    const mesa = await lugar(org, "Mesa 7", 4), outra = await lugar(org, "Mesa 8", 4);
-    await oferecer(org, tipo, mesa, outra);
-    const pessoa = await contato(org), chave = randomUUID();
-    const primeira = await reservar(org, tipo, pessoa, { operation_key: chave, space_id: mesa, party_size: 2 });
+  it("the same operation key with another place or another group is conflict, not the old reservation returned", async () => {
+    const org = tenants[0].org, type = await service(org, 40);
+    const table = await place(org, "Mesa 7", 4), other = await place(org, "Mesa 8", 4);
+    await offer(org, type, table, other);
+    const person = await contact(org), key = randomUUID();
+    const first = await reserve(org, type, person, { operation_key: key, space_id: table, party_size: 2 });
 
-    // Repetir o MESMO pedido devolve a mesma reserva (retry legítimo).
-    expect(await reservar(org, tipo, pessoa, { operation_key: chave, space_id: mesa, party_size: 2 }))
-      .toMatchObject({ id: primeira.id, deduplicated: true });
-    // Mudar a mesa ou o grupo com a mesma chave não pode virar "já reservado" na mesa errada.
-    await expect(reservar(org, tipo, pessoa, { operation_key: chave, space_id: outra, party_size: 2 }))
+
+    expect(await reserve(org, type, person, { operation_key: key, space_id: table, party_size: 2 }))
+      .toMatchObject({ id: first.id, deduplicated: true });
+
+    await expect(reserve(org, type, person, { operation_key: key, space_id: other, party_size: 2 }))
       .rejects.toMatchObject({ message: "service_idempotency_conflict" });
-    await expect(reservar(org, tipo, pessoa, { operation_key: chave, space_id: mesa, party_size: 3 }))
+    await expect(reserve(org, type, person, { operation_key: key, space_id: table, party_size: 3 }))
       .rejects.toMatchObject({ message: "service_idempotency_conflict" });
-    expect(await ocupacaoDoLugar(org, mesa)).toMatchObject({ reservas: 1, pessoas: 2 });
+    expect(await occupancyOfPlace(org, table)).toMatchObject({ reservas: 1, pessoas: 2 });
   });
 
-  it("serviço sem lugar continua reservando como antes, e o recurso exigido segue sendo exigência", async () => {
-    const org = tenants[0].org, tipo = await servico(org, 2);
+  it("service without a seat continues to reserve as before, and the required resource continues to be a requirement", async () => {
+    const org = tenants[0].org, type = await service(org, 2);
     const projetor = randomUUID();
     await pool.query("insert into calendar_resources(id,organization_id,name,capacity) values($1,$2,'Projetor',1)", [projetor, org]);
-    await oferecer(org, tipo, projetor);
-    const reserva = await reservar(org, tipo, await contato(org));
-    expect(reserva).toMatchObject({ service_space_id: null, service_party_size: 1 });
-    // Duas pessoas no serviço de teto 2: a capacidade do serviço conta PESSOAS, como antes contava linhas.
-    const segunda = await reservar(org, tipo, await contato(org), { party_size: 1 });
-    expect(segunda).toMatchObject({ service_space_id: null, service_party_size: 1 });
-    await expect(reservar(org, tipo, await contato(org))).rejects.toMatchObject({ message: "capacity_reached" });
+    await offer(org, type, projetor);
+    const reservation = await reserve(org, type, await contact(org));
+    expect(reservation).toMatchObject({ service_space_id: null, service_party_size: 1 });
+
+    const second = await reserve(org, type, await contact(org), { party_size: 1 });
+    expect(second).toMatchObject({ service_space_id: null, service_party_size: 1 });
+    await expect(reserve(org, type, await contact(org))).rejects.toMatchObject({ message: "capacity_reached" });
   });
 });

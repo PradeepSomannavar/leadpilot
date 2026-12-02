@@ -19,77 +19,68 @@ export type RequestOpts = {
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-/** O prazo de uma ESCRITA — o orçamento que o fim do retry tirou sem repor. */
+
 const MUTATION_TIMEOUT_MS = 30_000;
 
 const MAX_ATTEMPTS = 3;
-/**
- * Os status que valem outra tentativa moram em `lib/api/retentativa.ts` — a
- * MESMA régua que a camada de queries consulta.
- */
+
 const MUTATING_METHODS = new Set<HttpMethod>(["POST", "PATCH", "PUT", "DELETE"]);
 
-/** A ORGANIZAÇÃO SUMIU DEBAIXO DE QUEM ESTAVA COM A TELA ABERTA. */
-// Sem o nome do produto dentro: uma imagem serve todas as marcas, e
-// `tests/unit/branding.test.ts` varre `lib/` atrás de marca
-const MARCA_DE_RECARGA = "org-ausente:recarga";
 
-function leuMarca(): boolean {
+
+
+const RELOAD_MARKER = "org-ausente:recarga";
+
+function readMarker(): boolean {
   if (typeof window === "undefined") return false;
   try {
-    return window.sessionStorage.getItem(MARCA_DE_RECARGA) !== null;
+    return window.sessionStorage.getItem(RELOAD_MARKER) !== null;
   } catch {
-    // Navegação privada ou armazenamento bloqueado. Sem a marca não há trava
-    // contra o laço, então o mais seguro é NÃO recarregar:
+
+
     return true;
   }
 }
 
-/** Lido uma vez, no nascimento do módulo — que é uma vez por carregamento. */
-let jaTentouRecarregar = leuMarca();
 
-function limparMarcaDeRecarga(): void {
-  if (!jaTentouRecarregar || typeof window === "undefined") return;
-  jaTentouRecarregar = false;
+let alreadyTriedReload = readMarker();
+
+function clearReloadMarker(): void {
+  if (!alreadyTriedReload || typeof window === "undefined") return;
+  alreadyTriedReload = false;
   try {
-    window.sessionStorage.removeItem(MARCA_DE_RECARGA);
+    window.sessionStorage.removeItem(RELOAD_MARKER);
   } catch {
     /* sem armazenamento, a marca já não existia */
   }
 }
 
-function pedirDecisaoAoServidor(): void {
-  if (typeof window === "undefined" || jaTentouRecarregar) return;
-  jaTentouRecarregar = true;
+function requestServerDecision(): void {
+  if (typeof window === "undefined" || alreadyTriedReload) return;
+  alreadyTriedReload = true;
   try {
-    window.sessionStorage.setItem(MARCA_DE_RECARGA, "1");
+    window.sessionStorage.setItem(RELOAD_MARKER, "1");
   } catch {
     return; // sem trava, não arrisca o laço
   }
   window.location.reload();
 }
 
-/**
- * A EMPRESA FOI SUSPENSA COM A TELA ABERTA. Diferente de `no_active_org`, aqui
- * o destino é um só — o hub `/account-suspended` (pagar, LGPD, trocar de …
- */
-const HUB_DA_SUSPENSAO = "/account-suspended";
 
-function irParaOHubDaSuspensao(): void {
-  if (typeof window === "undefined" || window.location.pathname === HUB_DA_SUSPENSAO) return;
-  window.location.assign(HUB_DA_SUSPENSAO);
+const SUSPENSION_HUB = "/account-suspended";
+
+function goToSuspensionHub(): void {
+  if (typeof window === "undefined" || window.location.pathname === SUSPENSION_HUB) return;
+  window.location.assign(SUSPENSION_HUB);
 }
 
-/**
- * PRIMEIRO ACESSO COM SENHA PROVISÓRIA (#3876). O servidor recusa `/api/v1`
- * inteiro até a troca;
- */
-const TELA_DE_TROCA_DE_SENHA = "/trocar-senha";
 
-function irParaATelaDeTrocaDeSenha(): void {
+const PASSWORD_CHANGE_SCREEN = "/trocar-senha";
+
+function goToPasswordChangeScreen(): void {
   if (typeof window === "undefined") return;
-  if (window.location.pathname === TELA_DE_TROCA_DE_SENHA) return;
-  window.location.assign(TELA_DE_TROCA_DE_SENHA);
+  if (window.location.pathname === PASSWORD_CHANGE_SCREEN) return;
+  window.location.assign(PASSWORD_CHANGE_SCREEN);
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -189,10 +180,10 @@ async function request<T>(
 
   if (MUTATING_METHODS.has(method)) {
     headers["Idempotency-Key"] ??= opts.idempotencyKey ?? randomId();
-    // A organização DESTA aba, declarada em toda ESCRITA (#2335, metade 2).
-    // Só em método mutante:
-    const aba = orgDaAba();
-    if (aba?.orgId) headers[HEADER_ORG_DA_ABA] = aba.orgId;
+
+
+    const tab = orgDaAba();
+    if (tab?.orgId) headers[HEADER_ORG_DA_ABA] = tab.orgId;
   }
 
   const serializedBody =
@@ -204,8 +195,8 @@ async function request<T>(
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const timeoutController = new AbortController();
-    // Motivo explícito, não `abort()` puro: sem ele o navegador sintetiza um
-    // `DOMException` cuja MENSAGEM é "signal is aborted without reason" — que …
+
+
     const timer = setTimeout(() => {
       timeoutController.abort(
         new DOMException(`The request didn't respond within ${timeoutMs}ms.`, "TimeoutError"),
@@ -225,9 +216,9 @@ async function request<T>(
       const responseRequestId = res.headers.get("X-Request-Id") ?? requestId;
 
       if (res.ok) {
-        // A instalação voltou a responder: uma revogação futura nesta mesma aba
-        // precisa poder recarregar de novo.
-        limparMarcaDeRecarga();
+
+
+        clearReloadMarker();
         const parsed = (await readBodySafe(res)) as T;
         if (opts.schema) {
           return opts.schema.parse(parsed) as T;
@@ -235,11 +226,11 @@ async function request<T>(
         return parsed;
       }
 
-      // Repetição por STATUS: 429/502/503/504 em leitura; 429/503 em escrita.
-      const valeRepetir = MUTATING_METHODS.has(method)
+
+      const shouldRetry = MUTATING_METHODS.has(method)
         ? statusValeRepetirEscrita(res.status)
         : statusValeRepetir(res.status);
-      if (valeRepetir && attempt < MAX_ATTEMPTS) {
+      if (shouldRetry && attempt < MAX_ATTEMPTS) {
         const retryAfter = parseRetryAfterSeconds(res.headers.get("Retry-After"));
         const delay = retryAfter !== null ? retryAfter * 1000 : backoffMs(attempt);
         await sleep(delay, opts.signal);
@@ -250,28 +241,28 @@ async function request<T>(
       const errBody = await readBodySafe(res);
       if (isApiErrorBody(errBody)) {
         const e = errBody.error;
-        // Ver o bloco `MARCA_DE_RECARGA` acima. O `throw` continua acontecendo:
+
         if (res.status === 403 && e.code === "no_active_org") {
-          pedirDecisaoAoServidor();
+          requestServerDecision();
         }
         if (res.status === 403 && e.code === "org_suspended") {
-          irParaOHubDaSuspensao();
+          goToSuspensionHub();
         }
         if (res.status === 403 && e.code === CODIGO_SENHA_PROVISORIA) {
-          irParaATelaDeTrocaDeSenha();
+          goToPasswordChangeScreen();
         }
-        // #2335, metade 2: o servidor recusou a escrita porque a organização
-        // que ESTA aba declarou diverge do cookie `active_org`.
+
+
         if (e.code === CODIGO_ORG_DIVERGENTE) {
-          const detalhes = (e.details ?? {}) as {
+          const details = (e.details ?? {}) as {
             organization_id?: string;
             organization_name?: string;
           };
-          const aba = orgDaAba();
+          const tab = orgDaAba();
           mostrarAvisoOrgDivergente({
-            daAba: aba?.nome ?? null,
-            daSessao: detalhes.organization_name ?? detalhes.organization_id ?? null,
-            idioma: aba?.idioma ?? null,
+            daAba: tab?.nome ?? null,
+            daSessao: details.organization_name ?? details.organization_id ?? null,
+            idioma: tab?.idioma ?? null,
           });
         }
         throw new ApiError(
@@ -301,7 +292,7 @@ async function request<T>(
       if (opts.signal?.aborted) {
         throw err;
       }
-      // ⚠️ TIMEOUT NUMA ESCRITA NÃO É "não aconteceu" — é "não sei".
+
       if (MUTATING_METHODS.has(method)) {
         throw err;
       }
@@ -340,10 +331,7 @@ export const apiClient = {
   put<T>(path: string, body: unknown, opts?: RequestOpts): Promise<T> {
     return request<T>("PUT", path, body, opts);
   },
-  /**
-   * `body` é OPCIONAL e novo: a rota de cancelar agendamento exige `{id, reason}`
-   * no corpo do DELETE — o motivo do cancelamento é obrigatório de propósito …
-   */
+
   delete<T>(path: string, body?: unknown, opts?: RequestOpts): Promise<T> {
     return request<T>("DELETE", path, body, opts);
   },

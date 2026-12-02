@@ -10,27 +10,27 @@ import {
   tetoDiarioDaEsteiraFria,
 } from "@/lib/prospecting/ritmo-da-esteira-fria";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "../..");
 
-describe("o teto diário da esteira fria", () => {
-  it("é uma fração do teto da casa — e a fração é a da doutrina", () => {
-    for (const dias of [0, 4, 8, 15]) {
-      const daCasa = warmupCapFor(dias, PACING_DEFAULTS.warmupDailyCaps)!;
-      expect(tetoDiarioDaEsteiraFria(PACING_DEFAULTS, dias)).toBe(
-        Math.floor(daCasa / FATOR_DA_ESTEIRA_FRIA),
+describe("the cold mat daily ceiling", () => {
+  it("is a fraction of the roof of the house — and the fraction is that of the doctrine", () => {
+    for (const days of [0, 4, 8, 15]) {
+      const ofHome = warmupCapFor(days, PACING_DEFAULTS.warmupDailyCaps)!;
+      expect(tetoDiarioDaEsteiraFria(PACING_DEFAULTS, days)).toBe(
+        Math.floor(ofHome / FATOR_DA_ESTEIRA_FRIA),
       );
     }
   });
 
-  it("no PRIMEIRO dia de um número, são 5 e não 20", () => {
-    // Este é o caso do defeito, com o número na frente para quem for ler depois.
+  it("on the FIRST day of a number, it is 5 and not 20", () => {
+
     expect(warmupCapFor(0, PACING_DEFAULTS.warmupDailyCaps)).toBe(20);
     expect(tetoDiarioDaEsteiraFria(PACING_DEFAULTS, 0)).toBe(5);
   });
 
-  it("acompanha os knobs da instalação em vez de ter tabela própria", () => {
-    // Quem apertar o warm-up do canal aperta os dois juntos. Uma segunda tabela
-    // aqui divergiria em silêncio.
+  it("comes with the installation knobs instead of having its own table", () => {
+
+
     const apertado = {
       ...PACING_DEFAULTS,
       warmupDailyCaps: [{ minAgeDays: 0, cap: 8 }],
@@ -38,61 +38,61 @@ describe("o teto diário da esteira fria", () => {
     expect(tetoDiarioDaEsteiraFria(apertado, 0)).toBe(2);
   });
 
-  it("nunca arredonda para zero — isso PARARIA a esteira em vez de desacelerá-la", () => {
-    // Campanha que nunca envia é outro defeito, e pior: silencioso. O operador
-    // fica olhando uma tela que não muda.
+  it("never rounds to zero — this would STOP the treadmill instead of slowing it down", () => {
+
+
     const minusculo = { ...PACING_DEFAULTS, warmupDailyCaps: [{ minAgeDays: 0, cap: 2 }] };
     expect(tetoDiarioDaEsteiraFria(minusculo, 0)).toBe(1);
   });
 
-  it("depois do warm-up não impõe teto — quem limita é quem opera", () => {
+  it("after the warm-up, there is no ceiling — the operator is the one who limits", () => {
     expect(warmupCapFor(31, PACING_DEFAULTS.warmupDailyCaps)).toBeNull();
     expect(tetoDiarioDaEsteiraFria(PACING_DEFAULTS, 31)).toBeNull();
   });
 });
 
-describe("o intervalo entre abordagens varia", () => {
-  const agora = new Date("2026-09-19T12:00:00Z");
+describe("the interval between approaches varies", () => {
+  const now = new Date("2026-09-19T12:00:00Z");
 
-  it("soma jitter ao intervalo — a cadência exata é assinatura de robô", () => {
-    const semJitter = agora.getTime() + 5 * 60_000;
-    const comMaximo = proximoEnvioDaEsteiraFria(agora, 5, PACING_DEFAULTS, () => 0.999999);
-    expect(comMaximo.getTime()).toBe(semJitter + PACING_DEFAULTS.jitterMaxMs);
+  it("adds jitter to the interval — the exact cadence is a robot signature", () => {
+    const withoutJitter = now.getTime() + 5 * 60_000;
+    const withMaximum = proximoEnvioDaEsteiraFria(now, 5, PACING_DEFAULTS, () => 0.999999);
+    expect(withMaximum.getTime()).toBe(withoutJitter + PACING_DEFAULTS.jitterMaxMs);
 
-    // E o piso: rng no mínimo é o intervalo cru, nunca menos.
-    const comMinimo = proximoEnvioDaEsteiraFria(agora, 5, PACING_DEFAULTS, () => 0);
-    expect(comMinimo.getTime()).toBe(semJitter);
+
+    const withMinimum = proximoEnvioDaEsteiraFria(now, 5, PACING_DEFAULTS, () => 0);
+    expect(withMinimum.getTime()).toBe(withoutJitter);
   });
 
-  it("o jitter só ATRASA — adiantar furaria o intervalo mínimo do operador", () => {
-    const base = agora.getTime() + 5 * 60_000;
+  it("jitter only DELAYS — advancing would breach the operator's minimum interval", () => {
+    const base = now.getTime() + 5 * 60_000;
     for (const r of [0, 0.5, 0.999999]) {
-      const t = proximoEnvioDaEsteiraFria(agora, 5, PACING_DEFAULTS, () => r).getTime();
+      const t = proximoEnvioDaEsteiraFria(now, 5, PACING_DEFAULTS, () => r).getTime();
       expect(t).toBeGreaterThanOrEqual(base);
       expect(t).toBeLessThanOrEqual(base + PACING_DEFAULTS.jitterMaxMs);
     }
   });
 
-  it("dois agendamentos seguidos não caem no mesmo milissegundo", () => {
-    // Com rng real. Se alguém trocar o jitter por uma constante, isto reprova.
+  it("two consecutive schedules do not fall in the same millisecond", () => {
+
     const amostras = new Set(
       Array.from({ length: 40 }, () =>
-        proximoEnvioDaEsteiraFria(agora, 5, PACING_DEFAULTS).getTime(),
+        proximoEnvioDaEsteiraFria(now, 5, PACING_DEFAULTS).getTime(),
       ),
     );
     expect(amostras.size).toBeGreaterThan(1);
   });
 });
 
-describe("o worker usa os dois — módulo perfeito e desligado não conserta nada", () => {
-  const worker = fs.readFileSync(path.join(RAIZ, "lib/prospecting/worker.ts"), "utf8");
+describe("the worker uses both — perfect module and turning it off doesn't fix anything", () => {
+  const worker = fs.readFileSync(path.join(ROOT, "lib/prospecting/worker.ts"), "utf8");
 
-  it("consulta o teto da esteira fria antes de enviar", () => {
+  it("consult the cold mat ceiling before shipping", () => {
     expect(worker).toMatch(/tetoDiarioDaEsteiraFria\(/);
     expect(worker).toMatch(/count\.total >= tetoFrio/);
   });
 
-  it("agenda o próximo envio COM jitter, e não mais com o intervalo cru", () => {
+  it("schedules the next send WITH jitter, and no longer with the raw interval", () => {
     expect(worker).toMatch(/proximoEnvioDaEsteiraFria\(/);
     expect(
       worker.includes("next_send_at=now()+($3::int*interval '1 minute')"),

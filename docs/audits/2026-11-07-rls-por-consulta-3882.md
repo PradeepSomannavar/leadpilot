@@ -1,42 +1,42 @@
-# Contexto de autorização por consulta: o que foi medido (issue #3882)
+# Authorization context per query: what was measured (issue #3882)
 
 **Data:** 2026-11-07 · **Base:** `origin/main` `9fa6e0016a` · **Postgres:** `pgvector/pgvector:pg15`
-**Escopo:** medição e análise. **Nenhum código comercial da instalação derivada foi portado.**
+**Scope:** measurement and analysis. **No commercial code from the derived installation was ported.**
 
-## O que este documento é (e o que ele não é)
+## What this document is (and what it is not)
 
-A #3882 propõe compartilhar com o núcleo uma otimização de contexto de
-autorização aplicada numa instalação derivada, e deixa explícito que só a parte
-genérica interessa. Este documento entrega três coisas medidas aqui, na árvore
-da `main`: quanto a RLS atual custa **por linha**, o que o recorte já merged
+#3882 proposes to share a context optimization of
+authorization applied to a derived installation, and makes it clear that only the part
+generic matters. This document delivers three things measured here, in the tree
+from `main`: how much does the current RLS cost **per line**, what does the already merged clipping
 (`#3883`, `supabase/migrations/20261103032500_9090_visibilidade_papel_unico.sql`) economiza
-de fato, e qual fatia ainda faria sentido no núcleo — com a decisão para o
+in fact, and which slice would still make sense at the core — with the decision for the
 mantenedor.
 
-**Não medido aqui:** a instalação de origem. Os números dela (seção 4) são os
-publicados na issue, com o método declarado por quem os mediu; não foram
-reproduzidos nesta árvore e não entram em nenhuma conclusão de ganho.
+**Not measured here:** the original installation. Her numbers (section 4) are the
+published in the issue, with the method declared by those who measured them; were not
+reproduced in this tree and do not enter into any gain conclusions.
 
-## Como foi medido
+## How it was measured
 
-1. Container descartável `pgvector/pgvector:pg15`; prelude de stubs do Supabase
-   extraído de `scripts/test-db.sh` (linhas 199–378) e `supabase/baseline.sql`
-   aplicado com `ON_ERROR_STOP=1` — o mesmo caminho do gate `invariants`.
-2. Dataset sintético, duas organizações, `settings.visibility_mode =
-   'own_and_unassigned'`: 5.000 contatos + 5.000 conversas por organização e
-   5.000 negócios na organização A; depois +15.000 de cada na organização A
-   (20.000 linhas) para medir **escala**.
-3. Sessão real de RLS: `set role authenticated` + `set_config('request.jwt.claims',
-   '{"sub":"<uuid do atendente>"}')` — é o mesmo contrato do `auth.uid()`
+1. Disposable container `pgvector/pgvector:pg15`; Supabase stubs prelude
+taken from `scripts/test-db.sh` (lines 199–378) and `supabase/baseline.sql`
+applied with `ON_ERROR_STOP=1` — the same path as gate `invariants`.
+2. Synthetic dataset, two organizations, `settings.visibility_mode =
+   'own_and_unassigned'`: 5,000 contacts + 5,000 conversations per organization and
+5,000 businesses in organization A; then +15,000 of each in organization A
+(20,000 lines) to measure **scale**.
+3. Actual RLS session: `set role authenticated` + `set_config('request.jwt.claims',
+   '{"sub":"<uuid do atendente>"}')` — this is the same contract as `auth.uid()`
    (`supabase/baseline.sql`, stub em `scripts/test-db.sh:368`).
-4. Cada consulta rodou **5 vezes**; a tabela traz mediana, mínimo e máximo de
+4. Each query ran **5 times**; the table shows the median, minimum and maximum of
    `Execution Time` do `EXPLAIN (ANALYZE)`. Scripts: `/tmp/g695-seed-base.sh`,
    `/tmp/g695-medir.sh` (worktree `wt-695-ajuda`), log `/tmp/dk-g695-medir.log`.
 
-## 1. A RLS é avaliada por LINHA — e o `LIMIT` não a limita
+## 1. RLS is evaluated by LINE — and `LIMIT` does not limit it
 
-Plano de `select count(*) from public.conversations` como `agent` (20.000
-linhas na organização), `EXPLAIN (ANALYZE, costs off)`:
+Plan `select count(*) from public.conversations` as `agent` (20,000
+lines in the organization), `EXPLAIN (ANALYZE, costs off)`:
 
 ```
 Aggregate (actual time=102.863..102.878 rows=1 loops=1)
@@ -47,92 +47,92 @@ Aggregate (actual time=102.863..102.878 rows=1 loops=1)
         Rows Removed by Filter: 5000
 ```
 
-Duas leituras, e as duas importam para a #3882:
+Two readings, and both matter to #3882:
 
-- **O que já é por consulta:** `fn_is_platform_admin()` virou `InitPlan 1` e as
+- **What is already by appointment:** `fn_is_platform_admin()` became `InitPlan 1` and the
   chamadas a `fn_conversation_scope()` viraram `hashed SubPlan` — ou seja, o
-  desenho "contexto uma vez por consulta" **já existe** nesta policy, e é por
-  isso que o custo de `count(*)` cresce pouco com o número de linhas.
-- **O que continua por linha:** `assigned_to_user_id = auth.uid()`,
-  `assigned_to_user_id is null` e os demais predicados são avaliados em cada uma
-  das 20.000 linhas (`Rows Removed by Filter: 5000`). Um `LIMIT 25` **não**
-  reduz esse trabalho: a qual é aplicada antes de ordenar e limitar.
+"context once per query" design **already exists** in this policy, and it is because
+This means that the cost of `count(*)` grows little with the number of lines.
+- **What continues per line:** `assigned_to_user_id = auth.uid()`,
+`assigned_to_user_id is null` and the other predicates are evaluated in each
+of 20,000 lines (`Rows Removed by Filter: 5000`). A `LIMIT 25` **no**
+reduces that work: which is applied before ordering and limiting.
 
 | Consulta (agent, `own_and_unassigned`) | 5.000 linhas | 20.000 linhas (4×) |
 |---|---:|---:|
-| `contacts` ordenado por `last_activity_at`, `limit 25` | 79,19 ms | 87,93 ms |
-| `count(*)` em `conversations` | 96,32 ms | 124,13 ms |
-| `crm_leads`, `limit 50` | 29,45 ms | 30,06 ms |
+| `contacts` ordered by `last_activity_at`, `limit 25` | 79.19ms | 87.93ms |
+| `count(*)` in `conversations` | 96.32ms | 124.13 ms |
+| `crm_leads`, `limit 50` | 29.45 ms | 30.06ms |
 
-Crescer 4× a tabela custou entre **+2%** e **+29%**, e não 4×: o grosso do
-trabalho é constante por consulta. Onde cresce de verdade é no que a issue
-original chama de "helpers de canal/carteira/contato" — que na `main` **não
-existem** com aqueles corpos.
+Growing the table 4× cost between **+2%** and **+29%**, not 4×: the bulk of
+work is constant by appointment. Where it really grows is in what the issue
+original calls "channel/wallet/contact helpers" — which `main` **doesn't
+exist** with those bodies.
 
-## 2. A/B do recorte que JÁ está no núcleo (`#3883` / migration `9090`)
+## 2. A/B of the clipping that is ALREADY in the nucleus (`#3883` / migration `9090`)
 
-O PR #3883 (merged em `7ecb7908a3`) trocou as duas chamadas de
-`fn_user_role_in_org(p_org)` por um `with actor as materialized` em
-`fn_can_view_lead` e `fn_can_view_conversation`. Medindo o corpo **anterior**
-(duas chamadas) contra o **da main** (uma), no mesmo banco e mesmo dataset de
-20.000 linhas:
+The PR #3883 (merged in `7ecb7908a3`) exchanged the two calls
+`fn_user_role_in_org(p_org)` for a `with actor as materialized` in
+`fn_can_view_lead` and `fn_can_view_conversation`. Measuring the **previous** body
+(two calls) against **main** (one), in the same database and same dataset
+20,000 lines:
 
-| Consulta | Corpo anterior (2 chamadas) | Corpo da main (1 chamada) | Δ |
+| Consultation | Previous body (2 calls) | Main body (1 call) | Δ |
 |---|---:|---:|---:|
-| `crm_leads`, `limit 50` | 56,60 ms (min 55,40 · máx 61,09) | 27,07 ms (min 26,14 · máx 29,28) | **−52%** |
-| `count(*)` em `conversations` | 119,71 ms (min 112,59 · máx 137,35) | 116,96 ms (min 113,21 · máx 122,83) | −2,3% (dentro do ruído) |
+| `crm_leads`, `limit 50` | 56.60 ms (min 55.40 · max 61.09) | 27.07 ms (min 26.14 · max 29.28) | **−52%** |
+| `count(*)` in `conversations` | 119.71 ms (min 112.59 · max 137.35) | 116.96 ms (min 113.21 · max 122.83) | −2.3% (within noise) |
 
-**Leitura honesta:** a deduplicação por chamada paga onde o helper cai no filtro
-por linha (negócios: −52%, estável em 5 execuções); em `conversations`, onde a
-policy já resolve o contexto por `InitPlan`/`hashed SubPlan`, ela não muda nada
-mensurável. Ganho de "contexto por consulta" **não** vem deste recorte — vem de
-o predicado deixar de ser por linha, que é exatamente o que a proposta original
-descreve e o que a `main` ainda não tem.
+**Honest reading:** paid call deduplication where the helper falls into the filter
+by line (deals: −52%, stable at 5 runs); at `conversations`, where the
+policy already resolves the context by `InitPlan`/`hashed SubPlan`, it doesn't change anything
+measurable. Gain of "context by query" **doesn't** come from this cut - it comes from
+the predicate ceases to be per line, which is exactly what the original proposal
+describes and what `main` doesn't yet have.
 
-## 3. Fatia genérica mínima que faria sentido no núcleo
+## 3. Minimum generic slice that would make sense at the core
 
-1. **Papel resolvido uma vez por avaliação de policy** — já entregue por #3883;
-   nada a fazer.
-2. **Contexto (ator, membership, suporte, escopos) separado das decisões por
-   atributo de linha**, exposto como subconsulta não correlacionada por policy
-   (`InitPlan`), sem GUC controlável pelo cliente e sem cache entre instruções.
-   É a parte que falta — e a que precisa de revisão de mantenedor, porque muda
-   a forma de **todas** as policies que a usarem.
-3. **Invariante que mede recálculo, não latência** (como
-   `tests/invariants/visibilidade-papel-unico.sql` já faz com spies
-   transacionais): sem ele, uma regressão futura volta a avaliação por linha e
-   nenhum teste de comportamento percebe.
+1. **Paper solved once per policy assessment** — already delivered by #3883;
+   nothing to do.
+2. **Context (actor, membership, support, scopes) separated from decisions by
+   row attribute**, exposed as uncorrelated subquery by policy
+   (`InitPlan`), no client-controllable GUC, and no inter-instruction cache.
+   It's the missing part — and the one that needs review by the maintainer, because it changes
+   the form of **all** policies that use it.
+3. **Invariant that measures recalculation, not latency** (like
+   `tests/invariants/visibilidade-papel-unico.sql` already does it with spies
+   transactional): without it, a future regression returns to evaluation by line and
+   no behavior test notices.
 
-Fora da fatia mínima, de propósito: qualquer helper de canal, carteira ou
-contato da instalação derivada, e qualquer troca por `service_role`, remoção
-de RLS ou aumento de timeout.
+Outside the minimum slice, on purpose: any channel, wallet or
+contact of the derived installation, and any exchange for `service_role`, removal
+of RLS or timeout increase.
 
-## 4. Números da instalação de origem (publicados na #3882, não reproduzidos aqui)
+## 4. Source installation numbers (published in #3882, not reproduced here)
 
-Método declarado por quem mediu: TTFB observado pelo Network/CDP de um navegador
-autenticado, **três GETs sequenciais por endpoint**, sem cache de disco
-reportado e sem build concorrente. Não é tempo total de pintura.
+Method declared by measurer: TTFB observed by a browser's Network/CDP
+authenticated, **three sequential GETs per endpoint**, no disk cache
+reported and no competing build. It's not total painting time.
 
-| Caminho | Histórico 30/10 | Mediana em 03/11 (3 amostras) |
+| Path | History 10/30 | Median on 03/11 (3 samples) |
 |---|---:|---:|
 | `contacts?order_by=last_activity_at&order_dir=desc&limit=25` | 8.019,857 ms | 490,863 ms |
 | `pipelines/:id/board` | 9.993,225 / 8.096,240 ms | 1.154,487 ms |
 | `conversations?comando=aguardando&limit=50` | 5.310 ms | 644,389 ms |
 | `conversations/counts` | HTTP 500 em ~8,6–9,3 s | 2.613,403 ms |
 
-Contraponto que a própria issue registra e que vale repetir: no reload real da
-Inbox, com requisições auxiliares concorrentes, a lista levou **2.940,893 ms**.
-Ou seja, 644 ms é a melhor amostra, não o comportamento garantido.
+Counterpoint that the issue itself registers and which is worth repeating: in the actual reload of the
+Inbox, with competing auxiliary requests, the list took **2,940.893 ms**.
+That is, 644 ms is the best sample, not the guaranteed behavior.
 
-## 5. Pergunta objetiva ao mantenedor
+## 5. Objective question to the maintainer
 
-> A `main` aceitaria uma fatia que mova o contexto de autorização (ator,
-> membership, suporte, escopos) para uma subconsulta não correlacionada por
-> policy — `InitPlan` — mantendo os predicados por atributo de linha e as
-> policies compostas como estão hoje, com um invariante que prova a avaliação
-> única por consulta (e não latência)? Se sim, o recorte é uma policy de
-> referência + invariante, para revisão antes de tocar as demais.
+> A `main` would accept a slice that moves the authorization context (actor,
+> membership, support, scopes) for an uncorrelated subquery by
+> policy — `InitPlan` — keeping predicates per line attribute and
+> composite policies as they are today, with an invariant that proves the evaluation
+> single per query (and not latency)? If yes, the cutout is a policy of
+> reference + invariant, for review before touching the others.
 
-Se a resposta for "não agora", esta issue fecha como medição: o recorte
-portável já entrou (#3883), o resto depende de decisão de arquitetura de RLS
-que não cabe a uma contribuição externa decidir sozinha.
+If the answer is "not now", this issue closes as a measurement: the cut
+portable has already entered (#3883), the rest depends on RLS architecture decisions
+that it is not up to an external contribution to decide alone.

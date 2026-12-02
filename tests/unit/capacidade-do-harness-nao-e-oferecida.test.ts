@@ -15,94 +15,94 @@ import {
 } from "@/lib/mcp/tools/selecao-por-pacote";
 import { BLOCKED_TOOL_IDS } from "@/lib/agent-engine/edge/crm/mcp-tools";
 
-/** O catálogo como a rota `/api/v1/mcp/tools` serve — a metade que a TELA lê. */
+
 const SERVIDO = juntarCatalogoComHandlers(allTools, TOOL_CATALOG);
 
-/** O catálogo como a regra de pacote o lê (a tela passa este mesmo shape). */
-const PARA_SELECAO: ReadonlyArray<CapacidadeSelecionavel> = SERVIDO.map((c) => ({
+
+const TO_SELECTION: ReadonlyArray<CapacidadeSelecionavel> = SERVIDO.map((c) => ({
   name: c.id,
   risco: c.risco,
   pacotes: c.pacotes,
   marcavel: c.marcavel,
 }));
 
-/** Todos os pacotes que alguma capacidade declara — sem importar a lista de pacotes. */
-const PACOTES = Array.from(new Set(SERVIDO.flatMap((c) => c.pacotes)));
 
-describe("capacidade do harness não é oferecida como marcável", () => {
-  it("o engine e a tela leem a MESMA lista — duas listas divergiriam em silêncio", () => {
-    // Controle positivo: a lista não está vazia. Se estivesse, tudo abaixo
-    // passaria medindo nada.
+const PACKAGES = Array.from(new Set(SERVIDO.flatMap((c) => c.pacotes)));
+
+describe("harness capacity is not offered as markable", () => {
+  it("the engine and screen read the SAME list — two lists would silently diverge", () => {
+
+
     expect(IDS_DO_HARNESS.size).toBeGreaterThan(0);
     expect([...BLOCKED_TOOL_IDS].sort()).toEqual([...IDS_DO_HARNESS].sort());
   });
 
-  it("toda capacidade do harness existe no catálogo e chega à tela como NÃO marcável, com motivo", () => {
-    for (const { id, motivo } of FERRAMENTAS_DO_HARNESS) {
-      // Controle positivo: o id existe de verdade. Um typo aqui faria o engine
-      // bloquear o nada e a tela mostrar o nada — os dois passariam.
+  it("all harness capacity exists in the catalog and arrives on the screen as NOT markable, with the reason", () => {
+    for (const { id, motivo: reason } of FERRAMENTAS_DO_HARNESS) {
+
+
       const servida = SERVIDO.find((c) => c.id === id);
       expect(servida, `controle: ${id} existe no catálogo servido`).toBeDefined();
 
       expect(servida?.marcavel, `${id} não pode ser marcável na tela`).toBe(false);
-      expect(servida?.motivo_nao_marcavel, `${id} precisa chegar com o motivo`).toBe(motivo);
-      // O motivo é o que o dono lê no lugar do checkbox morto: tem que dizer algo.
-      expect(motivo.length).toBeGreaterThan(40);
+      expect(servida?.motivo_nao_marcavel, `${id} precisa chegar com o motivo`).toBe(reason);
+
+      expect(reason.length).toBeGreaterThan(40);
       expect(servida?.rotulo.length ?? 0).toBeGreaterThan(0);
     }
   });
 
-  it("o resto do catálogo continua marcável — não é desculpa para esconder capacidade", () => {
-    const naoMarcaveis = SERVIDO.filter((c) => !c.marcavel).map((c) => c.id);
-    expect(naoMarcaveis.sort()).toEqual([...IDS_DO_HARNESS].sort());
-    // E o motivo é exclusivo de quem não é marcável.
+  it("the rest of the catalog remains remarkable — it's no excuse to hide capacity", () => {
+    const notMarcaveis = SERVIDO.filter((c) => !c.marcavel).map((c) => c.id);
+    expect(notMarcaveis.sort()).toEqual([...IDS_DO_HARNESS].sort());
+
     for (const c of SERVIDO) {
       if (c.marcavel) expect(c.motivo_nao_marcavel, `${c.id} é marcável`).toBeNull();
     }
   });
 
-  it("nenhum pacote oferece o que o turno descarta — nem automática, nem crítica", () => {
-    let oferecidas = 0;
-    for (const pacote of PACOTES) {
-      const automaticas = capacidadesAutomaticasDoPacote(PARA_SELECAO, pacote);
-      const criticas = capacidadesCriticasDoPacote(PARA_SELECAO, pacote);
-      oferecidas += automaticas.length + criticas.length;
-      for (const nome of [...automaticas, ...criticas]) {
+  it("no package offers what the turn drops — neither automatic nor crit", () => {
+    let offered = 0;
+    for (const packageValue of PACKAGES) {
+      const automatic = capacidadesAutomaticasDoPacote(TO_SELECTION, packageValue);
+      const critical = capacidadesCriticasDoPacote(TO_SELECTION, packageValue);
+      offered += automatic.length + critical.length;
+      for (const name of [...automatic, ...critical]) {
         expect(
-          IDS_DO_HARNESS.has(nome),
-          `o pacote ${pacote} oferece ${nome}, que o engine descarta`,
+          IDS_DO_HARNESS.has(name),
+          `o pacote ${packageValue} oferece ${name}, que o engine descarta`,
         ).toBe(false);
       }
     }
-    // Controle positivo: a varredura passou por pacote com conteúdo de verdade.
-    expect(oferecidas).toBeGreaterThan(0);
-    expect(PACOTES.length).toBeGreaterThan(0);
+
+    expect(offered).toBeGreaterThan(0);
+    expect(PACKAGES.length).toBeGreaterThan(0);
   });
 
-  it("a contagem do pacote 'atender' não promete mais do que o motor entrega", () => {
-    const noCatalogo = SERVIDO.filter((c) => c.pacotes.includes("atender"));
-    const harnessNoPacote = noCatalogo.filter((c) => IDS_DO_HARNESS.has(c.id));
-    // Controle positivo: este era EXATAMENTE o pacote citado na issue — se a
-    // lista deixar de ter membro aqui, o teste avisa em vez de passar vazio.
-    expect(harnessNoPacote.map((c) => c.id)).toContain("crm_send_whatsapp_message");
+  it("'meet' packet count does not promise more than the engine delivers", () => {
+    const inCatalog = SERVIDO.filter((c) => c.pacotes.includes("atender"));
+    const harnessInPackage = inCatalog.filter((c) => IDS_DO_HARNESS.has(c.id));
 
-    const oferecidas = capacidadesAutomaticasDoPacote(PARA_SELECAO, "atender");
-    const criticas = capacidadesCriticasDoPacote(PARA_SELECAO, "atender");
-    expect(oferecidas.length + criticas.length).toBe(noCatalogo.length - harnessNoPacote.length);
-    // A crítica de envio sumiu daqui: é o checkbox que o dono marcava à toa.
-    expect(criticas).not.toContain("crm_send_whatsapp_message");
-    expect(capacidadesAutomaticasDoPacote(PARA_SELECAO, "atender")).not.toContain(
+
+    expect(harnessInPackage.map((c) => c.id)).toContain("crm_send_whatsapp_message");
+
+    const offered = capacidadesAutomaticasDoPacote(TO_SELECTION, "atender");
+    const critical = capacidadesCriticasDoPacote(TO_SELECTION, "atender");
+    expect(offered.length + critical.length).toBe(inCatalog.length - harnessInPackage.length);
+
+    expect(critical).not.toContain("crm_send_whatsapp_message");
+    expect(capacidadesAutomaticasDoPacote(TO_SELECTION, "atender")).not.toContain(
       "crm_send_whatsapp_message",
     );
   });
 
-  it("o motivo que a tela mostra é pt-BR e não vaza nome de marca para o cliente", () => {
-    for (const { id, motivo } of FERRAMENTAS_DO_HARNESS) {
-      expect(motivo, id).toBe(motivoDoHarness(id));
-      // Frase inteira, em inglês: é o texto que ocupa o lugar do checkbox morto.
-      expect(motivo).toMatch(/The agent|There's|doesn't|isn't/i);
+  it("the reason the screen shows is pt-BR and does not leak the brand name to the customer", () => {
+    for (const { id, motivo: reason } of FERRAMENTAS_DO_HARNESS) {
+      expect(reason, id).toBe(motivoDoHarness(id));
+
+      expect(reason).toMatch(/The agent|There's|doesn't|isn't/i);
     }
-    // Capacidade fora da lista não tem motivo — a função não inventa.
+
     expect(motivoDoHarness("crm_nome_que_nao_existe")).toBeNull();
   });
 });

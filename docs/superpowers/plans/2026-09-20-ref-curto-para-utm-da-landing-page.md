@@ -1,240 +1,240 @@
-# Ref curto para a UTM da landing page
+# Short ref to landing page UTM
 
 Data: 2026-09-20
-Status: TODAS as fatias em PR e com CI VERDE — mecanismo em melgarafael/DeskcommCRM#1405 (19/19), tela em #1409 (19/19, empilhado).
+Status: ALL slices in PR and with CI GREEN — mechanism in melgarafael/DeskcommCRM#1405 (19/19), screen at #1409 (19/19, stacked).
 Antecessor: `2026-09-18-trackeamento-de-campanha-conjunto-anuncio.md`
 
-## Diário de execução
+## Execution journal
 
-O que JÁ foi feito, e no que a execução se afastou do que está escrito acima.
-Desvio sem registro vira plano que mente.
+What has ALREADY been done, and how the execution deviated from what is written above.
+Deviation without registration becomes a plan that lies.
 
-### Placar
+### Score
 
-| Fatia | Estado |
+| Slice | Status |
 |-------|--------|
-| F1 migration + invariantes de RLS | **feito** — migration `0381`, PR melgarafael/DeskcommCRM#1405 |
-| F2 captura e casamento | **feito** — no mesmo PR #1405, com a regra de desempate declarada |
-| F3 rota pública | **feito** — no mesmo PR #1405 |
-| F4 tela de configuração | **feito** — PR #1409, empilhado no #1405 |
-| F5 convivência com o `[dk1:]` | **feito** — a tela oferece o endereço como recomendado e mantém o `[dk1:]` documentado |
+| F1 migration + RLS invariants | **done** — migration `0381`, PR melgarafael/DeskcommCRM#1405 |
+| F2 capture and marriage | **done** — in the same PR #1405, with the tiebreaker rule declared |
+| F3 public route | **done** — in the same PR #1405 |
+| F4 configuration screen | **done** — PR #1409, stacked at #1405 |
+| F5 coexistence with `[dk1:]` | **done** — the screen offers the address as recommended and keeps the `[dk1:]` documented |
 
-### Desvio 1 — F2 foi codificada SEM a resposta do mantenedor, por decisão do dono
+### Deviation 1 — F2 was coded WITHOUT the maintainer's response, by decision of the owner
 
-Conferido em 2026-09-20: a issue #1400 estava `OPEN` com zero comentários, e a
-ordem original era esperar. O dono decidiu seguir, desde que a regra escolhida
-fosse a certa para o problema. A regra: **cada lado procura na PRÓPRIA tabela**,
-e o padrão do marcador vira um só, em
+Checked on 2026-09-20: issue #1400 was `OPEN` with zero comments, and the
+original order was to wait. The owner decided to follow, as long as the chosen rule
+was right for the problem. The rule: **each side looks in OWN table**,
+and the marker pattern becomes one, in
 `lib/plataformas-de-anuncio/captura-de-clique.ts`.
 
-O que foi PESADO e descartado: conferir a tabela irmã a cada clique (guarda
-contra o mesmo ref nascer nos dois eixos). Chegou a ser escrita e saiu — custa
-uma consulta no caminho de quem clicou num anúncio pago para cobrir um risco de
-1 em 1 bilhão por organização cujo pior desfecho é escolher entre duas origens
-que são ambas de anúncio. É a mesma régua que a 0306 já aceita para a colisão
-interna. A decisão está no comentário da #1400 e no corpo do PR, e é uma função
-que muda se o mantenedor preferir prefixo por eixo ou tabela única.
+What was HEAVY and discarded: checking the sister table with each click (save
+against the same ref to be born on both axes). It was written and came out - it costs
+a query in the path of someone who clicked on a paid ad to cover a risk of
+1 in 1 billion per organization whose worst outcome is choosing between two sources
+which are both advertisements. It is the same ruler as the 0306 already accepted for the collision
+internal. The decision is in #1400's comment and in the body of the PR, and is a function
+which changes if the maintainer prefers prefix per axis or single table.
 
-O consumo entrou em `guardarOrigemDaPagina` (`lib/channels/pos-entrada.ts`),
-junto do `[dk1:]`, e não num caminho novo: os dois transportam a mesma coisa, e
-tudo depois do marcador é idêntico. Duas ordens que o código declara — o
-`[dk1:]` é tentado primeiro (resolve no texto, sem consulta), e o ref NÃO é
-lido antes da guarda de primeira mensagem, porque ler é consumir.
+Consumption reached `guardarOrigemDaPagina` (`lib/channels/pos-entrada.ts`),
+next to `[dk1:]`, and not on a new path: they both carry the same thing, and
+everything after the marker is identical. Two orders that the code declares — the
+`[dk1:]` is tried first (resolves in the text, without query), and the ref is NOT
+read before saving the first message, because reading is consuming.
 
-### Desvio 2 — a migration criou DUAS tabelas, não uma
+### Deviation 2 — the migration created TWO tables, not one
 
-F1 nomeava só `meta_ads_click_refs`. Sem `meta_ads_landing_pages`, a rota de F3
-não tem para onde redirecionar: o par "número de WhatsApp + texto
-pré-preenchido" precisa existir no servidor antes de qualquer clique. É
-exatamente o par que a 0306 criou para o Google, e ele entrou espelhado.
+F1 only nominated `meta_ads_click_refs`. Without `meta_ads_landing_pages`, the F3 route
+there is nowhere to redirect: the pair "number of WhatsApp + text
+pre-populated" needs to exist on the server before any clicks. It is
+exactly the pair that 0306 created for Google, and it entered mirrored.
 
-### Desvio 3 — três peças subiram um degrau em vez de virar cópia
+### Deviation 3 — three pieces moved up a step instead of becoming a copy
 
-F2 previa `lib/plataformas-de-anuncio/meta/captura-de-clique.ts` "espelhando o
-do Google". Medido no código, o que seria espelhado é idêntico nos dois eixos:
-o gerador de token com retentativa em colisão, a leitura da configuração da
-landing e as peças de navegador da rota (IP do cliente, link do `wa.me`, página
-de saída). Os três saíram de `google/` para `lib/plataformas-de-anuncio/`, com
-a tabela como parâmetro de tipo fechado. Custo: o diff toca quatro arquivos que
-já estavam no ar (a rota do Google, a captura do Google, a configuração da
-landing e `origem-do-site.ts`, que passou a exportar o normalizador de UTM).
-Ganho: não existe um segundo laço de retentativa para divergir do primeiro.
+F2 predicted `lib/plataformas-de-anuncio/meta/captura-de-clique.ts` "mirroring the
+from Google". Measured in the code, what would be mirrored is identical on both axes:
+the token generator with collision retry, reading the configuration of the
+landing and route browser parts (client IP, `wa.me` link, page
+output). The three went from `google/` to `lib/plataformas-de-anuncio/`, with
+the table as a closed type parameter. Cost: diff touches four files that
+were already in the air (the route of Google, the capture of Google, the configuration of the
+landing and `origem-do-site.ts`, which now exports the UTM normalizer).
+Ganho: there is no second retry loop to diverge from the first.
 
-### Desvio 4 — um defeito achado no caminho, e consertado nas duas rotas
+### Detour 4 — a defect found along the way, and fixed on both routes
 
-O caminho sem token montava a mensagem com `replace("{token}", "")`, o que
-deixava `[ref:]` no texto que o lead manda — colchete órfão que a ingestão não
-casa e que quem recebe lê como link quebrado. O teste da rota nova pegou. Como
-a função virou compartilhada (`textoSemRef`), o conserto alcança também a rota
-do Google Ads, que tinha o mesmo defeito desde a 0306.
+The tokenless path mounted the message with `replace("{token}", "")`, which
+left `[ref:]` in the text that the lead sends — an orphan bracket that the ingestion does not
+home and whoever receives it reads it as a broken link. The test of the new route took off. How
+the function became shared (`textoSemRef`), the repair also reaches the route
+from Google Ads, which had the same defect since 0306.
 
-### Desvio 5 — o invariante de server-side foi generalizado, não duplicado
+### Deviation 5 — the server-side invariant was generalized, not duplicated
 
-F1 admitia "irmão próprio". O que foi feito: `google-ads-captura-e-server-side`
-virou `captura-de-clique-e-server-side` e o `describe.each` dele passou a medir
-as QUATRO tabelas. Duas cópias da mesma régua divergiriam; as duas entradas
-novas em `rls-completude-varredura` citam o arquivo novo.
+F1 admitted "own brother". What was done: `google-ads-captura-e-server-side`
+became `captura-de-clique-e-server-side` and his `describe.each` started to measure
+the FOUR tables. Two copies of the same ruler would diverge; the two entries
+new ones at `rls-completude-varredura` cite the new file.
 
-### Desvio 6 — dois casos de F3 não podem devolver o WhatsApp, e isso é o certo
+### Deviation 6 — two cases of F3 cannot return WhatsApp, and that is right
 
-F3 pedia teste com organização inexistente, sem UTM e sem configuração, "os
-três devolvendo o caminho do WhatsApp". Só o caso SEM UTM pode: nos outros dois
-não existe número de WhatsApp para onde mandar (é o que a configuração ausente
-significa). Eles devolvem a página neutra da rota do Google, que também não
-diz "esta organização não existe" a tráfego de terceiro. Os sete casos da rota
-estão em `tests/unit/meta-ads-captura-de-utm.test.ts`.
+F3 called for testing with non-existent organization, without UTM and without configuration, "the
+three returning the path of WhatsApp". Only the case WITHOUT UTM can: in the other two
+there is no WhatsApp number to send it to (that's what the missing configuration
+means). They return the neutral page from Google's route, which also doesn't
+says "this organization does not exist" to third-party traffic. The seven cases of the route
+are at `tests/unit/meta-ads-captura-de-utm.test.ts`.
 
-### A corrida de numeração, de novo — e desta vez sem perder
+### The numbering race, again — and this time without losing
 
-`pnpm checar:colisao-de-migration` rodou com o commit pronto e contra
-`upstream/main` (a `origin` é o fork: medir contra ela é medir uma main que
-pode estar atrás). Duas colisões apareceram ANTES do push, não depois:
+`pnpm checar:colisao-de-migration` ran with the commit ready and against
+`upstream/main` (the `origin` is the fork: measuring against it is measuring a main that
+may be behind). Two collisions appeared BEFORE the push, not after:
 
-- `0376` já estava no PR aberto **#1392** → subiu para `0381`;
-- o timestamp `20260921070000` já estava nos PRs **#1387 e #1389**, que são os
-  desta mesma linha de trabalho — o timestamp é a PK de
-  `schema_migrations`, então ele mudou para `20260921080000`.
+- `0376` was already in the open PR **#1392** → went up to `0381`;
+- the timestamp `20260921070000` was already in PRs **#1387 and #1389**, which are the
+  of this same line of work — the timestamp is the PK of
+  `schema_migrations`, then it changed to `20260921080000`.
 
-O PR foi aberto na sequência imediata da medição. Próximo livre no momento da
+The PR was opened immediately following the measurement. Next free at the time of
 abertura: `0382`.
 
-### Desvio 7 — a tela recusa número sem código do país, e isso não estava no plano
+### Diversion 7 — screen refuses number without country code, and this was not in the plan
 
-F4 dizia "escolher o número (o CRM já conhece os conectados)". Medido ao
-escrever a validação: `11 99999-9999` tem dez dígitos e, com um `+` colado na
-frente, vira um número dos Estados Unidos que EXISTE. O tráfego pago iria para
-lá e nada quebraria — o dono descobriria pelo telefone que parou de tocar.
-Então a action corrige a falta do `+`, mas RECUSA a falta do código do país,
-com motivo que a tela mostra. Os números conectados entram como sugestão
-(`datalist`) e não como lista fechada, porque o número da landing page não
-precisa ser um canal do CRM.
+F4 said "choose the number (the CRM already knows those connected)". Measured by
+write the validation: `11 99999-9999` has ten digits and, with a `+` pasted in
+front, becomes a United States number that EXISTS. Paid traffic would go to
+there and nothing would break — the owner would find out from the phone that it stopped ringing.
+So the action corrects the missing `+`, but REFUSES the missing country code,
+with the reason that the screen shows. The connected numbers come in as a suggestion
+(`datalist`) and not as a closed list, because the landing page number does not
+it needs to be a CRM channel.
 
-Também fora do plano, pela mesma medição: a URL mostrada vem da ORIGEM DA
-PÁGINA e não de `NEXT_PUBLIC_APP_URL` — a variável é embutida no build e, num
-self-host em Docker, fica congelada no marcador do Dockerfile. A URL copiada
-apontaria para o lugar errado, e o defeito só apareceria no primeiro clique
+Also out of plan, by the same measurement: the URL shown comes from the ORIGIN OF
+PAGE and not `NEXT_PUBLIC_APP_URL` — the variable is built into the build and, in a
+self-host at Docker, is frozen in the Dockerfile marker. The copied URL
+would point to the wrong place, and the defect would only appear on the first click
 real.
 
-### O que `pnpm test:db` disse, e o que não é deste trabalho
+### What `pnpm test:db` said, and what is not from this work
 
-Suíte inteira: `3 failed | 251 passed` (254 arquivos), `1 failed | 2103 passed`.
-Os TRÊS arquivos vermelhos caem no mesmo import — `Cannot find package
+Entire suite: `3 failed | 251 passed` (254 files), `1 failed | 2103 passed`.
+The THREE red files fall into the same import — `Cannot find package
 'nodemailer' imported from lib/email/smtp.ts` (`webhooks-inbound`,
-`eco-do-proprio-envio-nao-cria-segunda-mensagem` e `triagem194-defeitos-alegados`).
-O pacote está no `package.json` (`nodemailer 10.0.10`) e NÃO está no
-`node_modules` desta máquina: é ambiente, não diff. Somam-se aos cinco arquivos
-de `test:unit` que o plano antecessor já registrou como anteriores a este
-trabalho.
+`eco-do-proprio-envio-nao-cria-segunda-mensagem` and `triagem194-defeitos-alegados`).
+The package is at `package.json` (`nodemailer 10.0.10`) and is NOT at
+`node_modules` of this machine: it's environment, not diff. Added to the five files
+of `test:unit` that the predecessor plan already registered as prior to this one
+work.
 
-Depois de `pnpm install --frozen-lockfile` (o `nodemailer` do lock simplesmente
-não estava no `node_modules` desta máquina), os TRÊS voltaram a passar: 46
-testes verdes, 1 pulado. Nenhum deles tinha relação com este diff.
+After `pnpm install --frozen-lockfile` (the `nodemailer` of the lock simply
+was not in the `node_modules` of this machine), the THREE passed again: 46
+green tests, 1 skipped. None of them were related to this diff.
 
-Os dois arquivos que ESTE trabalho toca rodaram sozinhos depois, no mesmo
-container: `captura-de-clique-e-server-side` e `rls-completude-varredura`,
-**116 testes verdes**, com o baseline aplicado em install E update.
+The two files that THIS work touches ran by themselves later, in the same
+container: `captura-de-clique-e-server-side` and `rls-completude-varredura`,
+**116 green tests**, with the baseline applied in install and update.
 
-### O que o CI cobrou, e que a máquina local não pegava
+### What the CI charged, and that the local machine didn't take
 
-Três vermelhos, e nenhum deles apareceria aqui sem o CI:
+Three red ones, and none of them would appear here without the CI:
 
-1. **`TS2322` em `updateCapturaDeUtm.ts`** — `audit()` só aceita ação do
-   catálogo de `lib/audit/actions.ts`, e `captura_de_utm.updated` não estava
-   lá. Derrubou `verify`, `build-and-size` e a imagem do app. **A saída para o
-   OOM:** um `tsconfig` de escopo que estende o do repo e inclui só os arquivos
-   do diff cabe na memória desta máquina e apontou a linha exata. Vale para
-   todo PR daqui em diante.
+1. **`TS2322` on `updateCapturaDeUtm.ts`** — `audit()` only accepts action from
+   catalog from `lib/audit/actions.ts`, and `captura_de_utm.updated` was not
+   there. Dropped `verify`, `build-and-size` and the app image. **The exit to the
+   OOM:** a scope `tsconfig` that extends that of the repo and includes only the files
+   do diff fits in the memory of this machine and pointed out the exact line. Valid for
+   all PR from here on out.
 
-2. **`e2e-parte (3)` reprovando pelo RELÓGIO.** `trunk-sip-config.spec.ts`
-   varre o corpo inteiro da tela procurando chave de tradução crua, e o corpo
-   inclui o bloco de configuração que a tela manda colar. O host de teste é
-   montado com o timestamp em base36: quando ele sai só com letras, o host
-   ganha três segmentos minúsculos pontuados e casa com o padrão. Medido nas
-   duas pontas, na MESMA base: verde às 23:20 (#1405), vermelho às 23:45 e
-   00:13 (#1409). Consertado em commit próprio, tirando o bloco da varredura —
-   a guarda é sobre a CÓPIA da tela, e arquivo de configuração tem token
-   pontuado por construção.
+2. **`e2e-parte (3)` disapproving for the CLOCK.** `trunk-sip-config.spec.ts`
+   scans the entire body of the screen looking for raw translation key, and the body
+   includes the configuration block that the screen tells you to paste. The test host is
+   assembled with the timestamp in base36: when it comes out with just letters, the host
+   wins three tiny punctuated segments and matches the pattern. Measured in
+   two ends, on the SAME base: green at 23:20 (#1405), red at 23:45 and
+   00:13 (#1409). Fixed in own commit, removing the block from scanning —
+   the guard is on the screen COPY, and configuration file has token
+   scored by construction.
 
-3. **`imagens-de-fundo-sobem` sem token do Docker Hub** — `failed to fetch
-   oauth token`. Rede, não diff. Sem direito de `gh run rerun` no upstream, o
-   jeito de repetir é `git commit --amend` + `push --force-with-lease`: mesmo
-   conteúdo, SHA novo, CI novo.
+3. **`imagens-de-fundo-sobem` no token from Docker Hub** — `failed to fetch
+   oauth token`. Network, not the diff. Without permission to `gh run rerun` in upstream, the
+   way to repeat is `git commit --amend` + `push --force-with-lease`: same
+   content, new SHA, new CI.
 
-E o desvio de método que vale registrar: a primeira leitura do vermelho 2 foi
-"sorteio de semente", escrita num comentário do PR antes de medir. A medição
-nas duas pontas desmentiu, e o comentário foi corrigido no mesmo fio.
-Diagnóstico por hipótese plausível custa a confiança de quem revisa.
+And the method deviation is worth noting: the first reading of red 2 was
+"seed draw", written in a PR comment before measuring. The measurement
+on both ends he denied it, and the comment was corrected on the same thread.
+Diagnosis by plausible hypothesis costs the trust of those who review it.
 
-### Pergunta aberta para F4, levantada pelo código
+### Open question for F4, raised by code
 
-A rota só recebe UTM se quem aponta para ela carregar as UTMs na URL. São dois
-casos: o anúncio aponta DIRETO para o endereço do CRM (com as macros nos
-parâmetros — é o que o Google Ads faz com `{gclid}`), ou a landing page aponta
-o botão para cá **repassando a própria query string**. Um botão de `href` fixo
-não repassa nada, e nesse caso a captura acontece sem UTM nenhuma. A instrução
-de F4 precisa dizer qual dos dois o usuário está montando, senão a tela entrega
-uma URL que "funciona" e não atribui nada.
+The route only receives UTM if whoever points to it loads UTMs in the URL. There are two
+casos: the ad points DIRECTLY to the CRM address (with the macros in the
+parameters — this is what Google Ads does with `{gclid}`), or the landing page points to
+the button here **passing the query string itself**. A fixed `href` button
+it does not forward anything, and in this case the capture happens without any UTM. The instruction
+of F4 needs to say which of the two the user is mounting, otherwise the screen gives
+a URL that "works" and doesn't attribute anything.
 
-## O problema
+## The problem
 
-Das três fontes de tráfego que chegam ao WhatsApp, **duas já rastreiam sozinhas** e
-uma não:
+Of the three traffic sources that reach WhatsApp, **two already track themselves** and
+one doesn't:
 
-| Fonte | Como a origem chega | Estado |
+| Source | How Origin Arrives | Status |
 |-------|---------------------|--------|
-| Campanha de conversão para WhatsApp | `referral` nativo no webhook (`ctwa_clid`, `source_id`) — sem link, sem texto | pronto (#1387/#1389 traduzem o id em nome) |
-| Formulário na página | POST direto ao webhook; `lib/webhooks/inbound.ts:78` aceita qualquer chave `utm_*` | funciona hoje |
-| **Página com botão de WhatsApp** | só o TEXTO da mensagem atravessa | **é este plano** |
+| Conversion campaign for WhatsApp | `referral` native in webhook (`ctwa_clid`, `source_id`) — no link, no text | ready (#1387/#1389 translate the id into name) |
+| Form on page | POST directly to the webhook; `lib/webhooks/inbound.ts:78` accepts any key `utm_*` | works today |
+| **Page with WhatsApp** button | only the TEXT of the message passes through | **this is the plan** |
 
-O terceiro caso é o único que precisa de mecanismo, e por uma razão física: o link
-`wa.me` **não fala com o CRM**. Ele abre o aplicativo no aparelho da pessoa; o
-servidor nunca vê aquele clique. A única coisa que chega depois é o texto da
-mensagem — por isso a origem tem de viajar dentro dele.
+The third case is the only one that needs a mechanism, and for a physical reason: the link
+`wa.me` **does not speak to the CRM**. He opens the application on the person's device; the
+server never sees that click. The only thing that arrives later is the text of the
+message — so the origin has to travel within it.
 
-Hoje esse caso é atendido pelo código `[dk1:<base64url>]` (`lib/leads/origem-do-site.ts`),
-e ele funciona — medido em produção em 2026-09-20, contato real, quatro níveis na
-ficha. Dois problemas de USO, não de correção:
+Today this case is handled by the code `[dk1:<base64url>]` (`lib/leads/origem-do-site.ts`),
+and it works — measured in production on 2026-09-20, real contact, four levels in
+record. Two USE, not fix issues:
 
-1. **O lead vê ~200 caracteres de base64** no meio da própria mensagem:
-   `Olá! Vim pelo site. [dk1:eyJ1dG1fYWQiOiJ2aWRlby1kZXBvaW1lbnRvLXYzIiwi…]`
-2. **Quem monta a página precisa escrever código.** O marcador tem de ser gerado
-   por visitante (dois visitantes vindos de campanhas diferentes não podem sair com
-   o mesmo marcador), e um link estático não gera nada. Hoje isso significa colar um
-   script na landing page — trabalho manual, por instalação, que a maioria dos
-   usuários não vai fazer.
+1. **The lead sees ~200 base64 characters** in the middle of the message itself:
+`Olá! Vim pelo site. [dk1:eyJ1dG1fYWQiOiJ2aWRlby1kZXBvaW1lbnRvLXYzIiwi…]`
+2. **Whoever sets up the page needs to write code.** The marker must be generated
+per visitor (two visitors coming from different campaigns cannot leave with
+the same marker), and a static link generates nothing. Today that means sticking a
+script on the landing page — manual work, per installation, that most
+users will not do.
 
-## O que este plano entrega
+## What this plan delivers
 
-Um endereço do próprio CRM que a pessoa cola no botão da landing page, no lugar do
-`wa.me`. Ele guarda as UTMs do lado do servidor, gera um ref de 6 caracteres e
-redireciona para o WhatsApp.
+An address of the CRM itself that the person pastes into the landing page button, instead of the
+`wa.me`. It stores the UTMs on the server side, generates a 6-character ref and
+redirects to WhatsApp.
 
 ```
 Olá! Vim pelo site. [ref:K7M2P9]
 ```
 
-Onze caracteres na mensagem, em vez de duzentos. Nenhum script na página.
+Eleven characters in the message instead of two hundred. No script on the page.
 
-**Não é desenho novo.** O produto já faz exatamente isto para o Google Ads:
-`lib/plataformas-de-anuncio/google/captura-de-clique.ts` (token de 6 caracteres,
-alfabeto sem `0/O/1/I/L`), a tabela `google_ads_click_refs` (migration 0306) e a
-rota pública `app/api/v1/anuncios/google/[org]/route.ts`. Este plano espelha esse
-mecanismo para as UTMs da Meta.
+**It's not a new design.** The product already does exactly this for Google Ads:
+`lib/plataformas-de-anuncio/google/captura-de-clique.ts` (6 character token,
+alphabet without `0/O/1/I/L`), the table `google_ads_click_refs` (migration 0306) and the
+public route `app/api/v1/anuncios/google/[org]/route.ts`. This plan mirrors that
+mechanism for the UTMs of the Meta.
 
-## Por que o ref precisa passar pelo servidor
+## Why does the ref need to go through the server
 
-A pergunta natural é "por que não deixar o ref pronto dentro do link". Porque ele
-tem de ser diferente por visitante:
+The natural question is "why not leave the ref ready within the link". Because he
+it has to be different per visitor:
 
 ```
 João  clica (Black Friday)  → precisa de um ref, ligado a Black Friday
 Maria clica (Dia das Mães)  → precisa de OUTRO ref, ligado a Dia das Mães
 ```
 
-Um link é texto parado: entrega o mesmo valor a todo mundo. Para o ref nascer no
-clique, alguma coisa tem de executar naquele instante — ou um script na página (o
-que existe hoje, e é o trabalho manual que este plano remove) ou um redirecionamento
-pelo servidor (o que o Google Ads já faz aqui).
+A link is still text: it delivers the same value to everyone. For the ref to be born in
+click, something has to execute at that moment — either a script on the page (the
+that exists today, and it is manual labor that this plan removes) or a redirect
+by the server (which Google Ads already does here).
 
 ## Fatias
 
@@ -246,108 +246,108 @@ Tabela `meta_ads_click_refs`, espelhando `google_ads_click_refs`:
 (organization_id, token, utm jsonb, created_at, matched_at, contact_id)
 ```
 
-- Único em `(organization_id, token)`, como a do Google.
-- `utm` é jsonb e guarda as chaves de `CHAVES_DE_UTM` já normalizadas — as MESMAS
-  dez do `[dk1:]`, sem vocabulário novo.
-- Server-side only, o desenho das cinco irmãs do eixo: RLS ligada, ZERO policies,
-  grants de `anon`/`authenticated` revogados. Entra em `TABELAS` de
-  `tests/invariants/google-ads-captura-e-server-side.test.ts` (ou irmão próprio) e
-  como exceção nomeada em `rls-completude-varredura.test.ts`, **no mesmo commit**.
-- Numeração: rodar `pnpm checar:colisao-de-migration` no momento de nomear, nunca
-  antes. Ver o registro do plano antecessor — duas colisões em 40 minutos.
+- Unique in `(organization_id, token)`, like Google.
+- `utm` is jsonb and stores the keys of `CHAVES_DE_UTM` already normalized — the SAME
+ten from `[dk1:]`, with no new vocabulary.
+- Server-side only, the design of the five axis sisters: RLS on, ZERO policies,
+grants from `anon`/`authenticated` revoked. Enter `TABELAS` of
+`tests/invariants/google-ads-captura-e-server-side.test.ts` (or own brother) and
+as a named exception in `rls-completude-varredura.test.ts`, **in the same commit**.
+- Numbering: rotate `pnpm checar:colisao-de-migration` when naming, never
+before. See the record of the predecessor plan — two collisions in 40 minutes.
 
-- Verificar: `pnpm test:db` (o deny-all da tabela nova, sob `set role`).
+- Check: `pnpm test:db` (the deny-all of the new table, under `set role`).
 
-### F2 — Captura e casamento
+### F2 — Capture and marriage
 
-Novo `lib/plataformas-de-anuncio/meta/captura-de-clique.ts`, espelhando o do Google:
-`criarClickRef` (gera token, grava UTM) e `casarClickRef` (consome no primeiro toque).
+New `lib/plataformas-de-anuncio/meta/captura-de-clique.ts`, mirroring that of Google:
+`criarClickRef` (generates token, writes UTM) and `casarClickRef` (consumes on first touch).
 
-O padrão do marcador `[ref:XXXXXX]` **já existe** em
-`lib/plataformas-de-anuncio/google/atribuicao.ts` (`PADRAO_DO_TOKEN`). Os dois
-caminhos passam a disputar o mesmo formato de marcador no texto, e é aqui que mora
-o risco desta fatia: **um token de Meta não pode ser procurado na tabela do Google e
-vice-versa.** Decidir e escrever a regra de desempate antes de codificar — a mais
-simples é procurar nas duas tabelas por organização e aceitar a que casar, já que os
-alfabetos e o tamanho são idênticos e a colisão entre as duas é do mesmo nível do
-risco de colisão interna (32^6 por organização).
+The marker pattern `[ref:XXXXXX]` **already exists** in
+`lib/plataformas-de-anuncio/google/atribuicao.ts` (`PADRAO_DO_TOKEN`). Both
+paths start to compete for the same marker format in the text, and this is where the
+the risk of this slice: **a Meta token cannot be looked up in the Google table and
+vice versa.** Decide and write the tiebreaker rule before coding — the most
+simple is to search the two tables by organization and accept the one to match, since the
+alphabets and size are identical and the collision between the two is at the same level as
+internal collision risk (32^6 per organization).
 
-- Verificar: teste de unidade do par criar/casar, incluindo token que não existe,
-  token de outra organização, e token já consumido (`matched_at` não nulo).
+- Check: unit test of the create/match pair, including token that does not exist,
+token from another organization, and token already consumed (`matched_at` non-null).
 
-### F3 — Rota pública de redirecionamento
+### F3 — Public redirect route
 
 `app/api/v1/anuncios/meta/[org]/route.ts`, espelhando a do Google, inclusive nas
-decisões que aquele arquivo já documenta e que NÃO se reinventa aqui:
+decisions that that file already documents and that are NOT reinvented here:
 
-- retorno de NAVEGADOR, nunca JSON — não usa `ok`/`fail`;
-- rate limit por IP (rota pública e sem autenticação, cria linha no banco a cada hit);
-- **falha nunca vira tela de erro**: todo caminho ruim devolve uma página curta com
-  um botão "Abrir WhatsApp", sem o ref se for o caso. Clique de anúncio é dinheiro
-  gasto; perder a atribuição é aceitável, perder o lead não.
+- BROWSER return, never JSON — does not use `ok`/`fail`;
+- rate limit per IP (public route and without authentication, creates a line in the bank with each hit);
+- **failure never turns into an error screen**: every bad path returns a short page with
+a "Open WhatsApp" button, without the ref if applicable. Ad click is money
+spent; Losing the assignment is acceptable, losing the lead is not.
 
-- Verificar: teste de rota com organização inexistente, sem UTM nenhuma na query, e
-  com configuração ausente — os três devolvendo o caminho do WhatsApp.
+- Check: route test with non-existent organization, without any UTM in the query, and
+with missing configuration — all three returning the WhatsApp path.
 
-### F4 — Tela de configuração e instrução
+### F4 — Configuration and instruction screen
 
-Na tela de Conversões, onde já vive a seção "Quem chegou pelo site":
+On the Conversions screen, where the "Who arrived via the website" section already lives:
 
-- escolher o número (o CRM já conhece os conectados) e o texto padrão da mensagem;
-- **mostrar a URL pronta para colar no botão da landing page** — é a entrega para
-  quem opera: ele copia um endereço, não escreve código;
-- instrução curta do que colocar no anúncio (as macros de campanha, conjunto,
-  anúncio e posicionamento nos parâmetros de URL).
+- choose the number (the CRM already knows those connected) and the default text of the message;
+- **show the URL ready to paste on the landing page button** — this is delivery to
+who operates: he copies an address, does not write code;
+- short instruction on what to put in the ad (campaign macros, set,
+ad and placement in URL parameters).
 
-Esta fatia é o que faz o plano valer para todos os usuários, e não só para quem sabe
-colar script. Sem ela, F1–F3 são mecanismo sem porta.
+This slice is what makes the plan valid for all users, and not just for those who know
+paste script. Without it, F1–F3 are a gateless mechanism.
 
-- Verificar: `pnpm gov:verify`; toda string nova com espanhol no dicionário.
+- Check: `pnpm gov:verify`; every new string with Spanish in the dictionary.
 
-### F5 — Convivência com o `[dk1:]`
+### F5 — Coexistence with `[dk1:]`
 
-O código atual **continua funcionando**, sem depreciação nesta entrega. Quem já montou
-link com ele não pode quebrar. A tela passa a oferecer o ref como o caminho
-recomendado, e o `[dk1:]` permanece documentado como alternativa sem servidor.
+The current code **continues to work**, with no deprecation in this release. Who has already assembled
+link with it cannot break. The screen now offers the ref as the path
+recommended, and `[dk1:]` remains documented as a serverless alternative.
 
-## Ordem, e o que cada fatia trava
+## Order, and what each slice hangs on
 
 ```
 F1 (migration) → F2 (captura) → F3 (rota) → F4 (tela) → F5 (convivência)
 ```
 
-F4 é a única que o usuário vê. F1–F3 sem F4 não entregam nada a ninguém.
+F4 is the only one the user sees. F1–F3 without F4 doesn't deliver anything to anyone.
 
 ## Estimativa
 
 | Fatia | Tempo |
 |-------|-------|
-| F1 migration + invariantes de RLS | 2h |
-| F2 captura e casamento + testes | 3h |
-| F3 rota pública + testes | 2h |
-| F4 tela, URL pronta e i18n | 3h |
-| F5 convivência e revisão | 1h |
-| **Total** | **~11h, ou 1,5 dia** |
+| F1 migration + RLS invariants | 2h |
+| F2 capture and matching + testing | 3h |
+| F3 public route + tests | 2h |
+| F4 screen, URL ready and i18n | 3h |
+| F5 coexistence and review | 1h |
+| **Total** | **~11h, or 1.5 days** |
 
-Em PRs: um por fatia, ou F1+F2+F3 num PR de mecanismo e F4+F5 num PR de tela. A
-segunda forma dá dois PRs revisáveis em vez de cinco.
+In PRs: one per slice, or F1+F2+F3 in a mechanism PR and F4+F5 in a screen PR. THE
+second form gives two reviewable PRs instead of five.
 
 ## Riscos declarados
 
-1. **Colisão de numeração de migration.** O repositório anda centenas de commits por
-   dia; o plano antecessor perdeu a corrida duas vezes. Rodar
-   `pnpm checar:colisao-de-migration` imediatamente antes de nomear, e abrir o PR na
-   sequência.
-2. **O formato `[ref:]` passa a ter dois donos.** É o ponto de F2 e precisa de decisão
-   escrita antes do código, não durante.
-3. **Rota pública nova é superfície de abuso.** O rate limit não é opcional; a do
-   Google já trata isso e a razão está escrita no cabeçalho dela.
-4. **Trabalhar em `DeskcommCRM-contrib`.** Nunca na instalação de produção
-   (`DeskcommCRM-crm-advanx`) — ver o incidente registrado no plano antecessor.
+1. **Migration numbering collision.** The repository has hundreds of commits per
+day; the predecessor plan lost the race twice. Rotate
+`pnpm checar:colisao-de-migration` immediately before nominating, and opening the PR in
+sequence.
+2. **The format `[ref:]` now has two owners.** It is the point of F2 and needs a decision
+written before the code, not during.
+3. **New public route is a surface for abuse.** The rate limit is not optional; the of
+Google already addresses this and the reason is written in her header.
+4. **Work at `DeskcommCRM-contrib`.** Never in production facility
+(`DeskcommCRM-crm-advanx`) — see the incident recorded in the predecessor plan.
 
-## Fora do escopo
+## Out of scope
 
 - Depreciar o `[dk1:]`.
-- Ref para o caminho do formulário (não precisa: o POST fala com o CRM).
-- Ref para o clique-para-WhatsApp (não precisa: a Meta manda o `referral`).
-- Encurtador de URL próprio, domínio próprio de redirecionamento, QR code.
+- Ref to the form path (no need: POST talks to the CRM).
+- Ref for click-to-WhatsApp (no need: Meta sends `referral`).
+- Own URL shortener, own redirect domain, QR code.

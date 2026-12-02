@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { type NegocioComValor, separarValoresDoPeriodo } from "./valores-do-periodo";
 
-const JANELA = { from: "2026-09-01T00:00:00.000Z", to: "2026-10-01T00:00:00.000Z" };
+const WINDOW = { from: "2026-09-01T00:00:00.000Z", to: "2026-10-01T00:00:00.000Z" };
 
-function ganho(parcial: Partial<NegocioComValor> = {}): NegocioComValor {
+function won(partial: Partial<NegocioComValor> = {}): NegocioComValor {
   return {
     status: "won",
     closed_at: "2026-09-10T12:00:00.000Z",
@@ -12,144 +12,144 @@ function ganho(parcial: Partial<NegocioComValor> = {}): NegocioComValor {
     value_cents: null,
     recurring_value_cents: null,
     recurring_period: null,
-    ...parcial,
+    ...partial,
   };
 }
 
 describe("separarValoresDoPeriodo", () => {
-  it("devolve as duas parcelas SEPARADAS: 3.000 de único e 500 de recorrência nova", () => {
-    const valores = separarValoresDoPeriodo({
-      janela: JANELA,
+  it("returns the duas parcelas SEPARADAS: 3.000 of único and 500 of recorrência nova", () => {
+    const values = separarValoresDoPeriodo({
+      janela: WINDOW,
       negocios: [
-        ganho({ value_cents: 300000, recurring_value_cents: 50000, recurring_period: "monthly" }),
-        ganho({ value_cents: null }),
+        won({ value_cents: 300000, recurring_value_cents: 50000, recurring_period: "monthly" }),
+        won({ value_cents: null }),
       ],
     });
 
-    expect(valores.unico.centavos).toBe(300000);
-    expect(valores.unico.negocios).toBe(2);
-    expect(valores.recorrente_mensal.centavos).toBe(50000);
-    expect(valores.recorrente_mensal.negocios).toBe(1);
-    expect(valores.negocios_com_recorrencia).toBe(1);
-    // A prova da fronteira: nada na resposta soma as duas parcelas.
-    expect(valores).not.toHaveProperty("total");
-    expect(valores).not.toHaveProperty("total_centavos");
-    expect(Object.values(valores.unico)).not.toContain(350000);
+    expect(values.unico.centavos).toBe(300000);
+    expect(values.unico.negocios).toBe(2);
+    expect(values.recorrente_mensal.centavos).toBe(50000);
+    expect(values.recorrente_mensal.negocios).toBe(1);
+    expect(values.negocios_com_recorrencia).toBe(1);
+
+    expect(values).not.toHaveProperty("total");
+    expect(values).not.toHaveProperty("total_centavos");
+    expect(Object.values(values.unico)).not.toContain(350000);
   });
 
-  it("recorrente sem periodicidade nasce MENSAL (a régua da fatia 1)", () => {
-    const valores = separarValoresDoPeriodo({
-      janela: JANELA,
-      negocios: [ganho({ recurring_value_cents: 50000, recurring_period: null })],
+  it("recorrente without periodicidade nasce MENSAL (the régua of the fatia 1)", () => {
+    const values = separarValoresDoPeriodo({
+      janela: WINDOW,
+      negocios: [won({ recurring_value_cents: 50000, recurring_period: null })],
     });
-    expect(valores.recorrente_mensal.centavos).toBe(50000);
+    expect(values.recorrente_mensal.centavos).toBe(50000);
   });
 
-  it("periodicidade que a v1 não conhece não é somada como se fosse mensal", () => {
-    const valores = separarValoresDoPeriodo({
-      janela: JANELA,
-      negocios: [ganho({ recurring_value_cents: 120000, recurring_period: "yearly" })],
+  it("periodicidade that the v1 nãthe conhece nãthe é somada how if fosse mensal", () => {
+    const values = separarValoresDoPeriodo({
+      janela: WINDOW,
+      negocios: [won({ recurring_value_cents: 120000, recurring_period: "yearly" })],
     });
-    expect(valores.recorrente_mensal.centavos).toBe(0);
-    // Mas o negócio continua contado como "tem recorrência": sumir com ele
-    // seria esconder dado que existe.
-    expect(valores.negocios_com_recorrencia).toBe(1);
+    expect(values.recorrente_mensal.centavos).toBe(0);
+
+
+    expect(values.negocios_com_recorrencia).toBe(1);
   });
 
-  it("negócio GANHO fora da janela não conta em nenhuma das duas parcelas", () => {
-    const valores = separarValoresDoPeriodo({
-      janela: JANELA,
+  it("negócio GANHO fora of the janela nãthe conta in none of the duas parcelas", () => {
+    const values = separarValoresDoPeriodo({
+      janela: WINDOW,
       negocios: [
-        ganho({
+        won({
           closed_at: "2026-08-31T23:59:59.000Z",
           value_cents: 300000,
           recurring_value_cents: 50000,
         }),
-        ganho({
+        won({
           closed_at: "2026-10-01T00:00:00.000Z",
           value_cents: 999900,
           recurring_value_cents: 99900,
         }),
       ],
     });
-    expect(valores.unico.centavos).toBe(0);
-    expect(valores.unico.negocios).toBe(0);
-    expect(valores.recorrente_mensal.centavos).toBe(0);
-    expect(valores.negocios_com_recorrencia).toBe(0);
+    expect(values.unico.centavos).toBe(0);
+    expect(values.unico.negocios).toBe(0);
+    expect(values.recorrente_mensal.centavos).toBe(0);
+    expect(values.negocios_com_recorrencia).toBe(0);
   });
 
-  it("aberto e perdido não contam, mesmo com recorrência preenchida", () => {
-    const valores = separarValoresDoPeriodo({
-      janela: JANELA,
+  it("open and perdido nãthe contam, same with recorrência preenchida", () => {
+    const values = separarValoresDoPeriodo({
+      janela: WINDOW,
       negocios: [
-        ganho({ status: "open", closed_at: null, value_cents: 100000, recurring_value_cents: 10000 }),
-        ganho({ status: "lost", value_cents: 200000, recurring_value_cents: 20000 }),
+        won({ status: "open", closed_at: null, value_cents: 100000, recurring_value_cents: 10000 }),
+        won({ status: "lost", value_cents: 200000, recurring_value_cents: 20000 }),
       ],
     });
-    expect(valores.unico.centavos).toBe(0);
-    expect(valores.recorrente_mensal.centavos).toBe(0);
-    expect(valores.negocios_com_recorrencia).toBe(0);
+    expect(values.unico.centavos).toBe(0);
+    expect(values.recorrente_mensal.centavos).toBe(0);
+    expect(values.negocios_com_recorrencia).toBe(0);
   });
 
-  it("retrocompatibilidade: sem recorrência, o único é o de sempre e a recorrência é zero", () => {
-    const valores = separarValoresDoPeriodo({
-      janela: JANELA,
-      negocios: [ganho({ value_cents: 300000 }), ganho({ value_cents: 250000 })],
+  it("retrocompatibilidade: without recorrência, the único é the of sempre and the recorrência é zero", () => {
+    const values = separarValoresDoPeriodo({
+      janela: WINDOW,
+      negocios: [won({ value_cents: 300000 }), won({ value_cents: 250000 })],
     });
-    expect(valores.unico.centavos).toBe(550000);
-    expect(valores.recorrente_mensal.centavos).toBe(0);
-    expect(valores.recorrente_mensal.negocios).toBe(0);
-    expect(valores.negocios_com_recorrencia).toBe(0);
-    expect(valores.moeda).toBe("BRL");
-    expect(valores.moeda_mista).toBe(false);
+    expect(values.unico.centavos).toBe(550000);
+    expect(values.recorrente_mensal.centavos).toBe(0);
+    expect(values.recorrente_mensal.negocios).toBe(0);
+    expect(values.negocios_com_recorrencia).toBe(0);
+    expect(values.moeda).toBe("BRL");
+    expect(values.moeda_mista).toBe(false);
   });
 
-  it("moeda diferente NÃO soma: o topo fica nulo e o corte é por moeda", () => {
-    const valores = separarValoresDoPeriodo({
-      janela: JANELA,
+  it("moeda diferente NÃthe soma: the topo stays nulo and the corte é by moeda", () => {
+    const values = separarValoresDoPeriodo({
+      janela: WINDOW,
       negocios: [
-        ganho({ currency: "BRL", value_cents: 300000, recurring_value_cents: 50000 }),
-        ganho({ currency: "USD", value_cents: 100000, recurring_value_cents: 20000 }),
+        won({ currency: "BRL", value_cents: 300000, recurring_value_cents: 50000 }),
+        won({ currency: "USD", value_cents: 100000, recurring_value_cents: 20000 }),
       ],
     });
-    expect(valores.moeda).toBeNull();
-    expect(valores.moeda_mista).toBe(true);
-    expect(valores.unico.centavos).toBeNull();
-    expect(valores.recorrente_mensal.centavos).toBeNull();
-    expect(typeof valores.nota).toBe("string");
-    expect(valores.por_moeda).toHaveLength(2);
-    const brl = valores.por_moeda.find((b) => b.moeda === "BRL")!;
+    expect(values.moeda).toBeNull();
+    expect(values.moeda_mista).toBe(true);
+    expect(values.unico.centavos).toBeNull();
+    expect(values.recorrente_mensal.centavos).toBeNull();
+    expect(typeof values.nota).toBe("string");
+    expect(values.por_moeda).toHaveLength(2);
+    const brl = values.por_moeda.find((b) => b.moeda === "BRL")!;
     expect(brl.unico_centavos).toBe(300000);
     expect(brl.recorrente_mensal_centavos).toBe(50000);
   });
 
-  it("a moeda da organização é a reserva quando o negócio não traz a própria", () => {
-    const valores = separarValoresDoPeriodo({
-      janela: JANELA,
+  it("the moeda of the organizaçãthe é the reserva when the negócio nãthe traz the própria", () => {
+    const values = separarValoresDoPeriodo({
+      janela: WINDOW,
       moedaDaOrganizacao: "PYG",
-      negocios: [ganho({ currency: null, value_cents: 300000 })],
+      negocios: [won({ currency: null, value_cents: 300000 })],
     });
-    expect(valores.moeda).toBe("PYG");
-    expect(valores.por_moeda).toHaveLength(1);
+    expect(values.moeda).toBe("PYG");
+    expect(values.por_moeda).toHaveLength(1);
   });
 
-  it("leitura truncada é PISO declarado, não total silencioso", () => {
-    const valores = separarValoresDoPeriodo({
-      janela: JANELA,
-      negocios: [ganho({ value_cents: 300000 })],
+  it("reading truncada é PISO declarado, nãthe total silencioso", () => {
+    const values = separarValoresDoPeriodo({
+      janela: WINDOW,
+      negocios: [won({ value_cents: 300000 })],
       truncado: true,
     });
-    expect(valores.truncado).toBe(true);
-    expect(typeof valores.nota).toBe("string");
-    expect(valores.nota).toContain("the parts add up what was read and are a floor, not the period's total.");
+    expect(values.truncado).toBe(true);
+    expect(typeof values.nota).toBe("string");
+    expect(values.nota).toContain("the parts add up what was read and are a floor, not the period's total.");
   });
 
-  it("janela sem ganho nenhum é zero medido, e a base viaja junto", () => {
-    const valores = separarValoresDoPeriodo({ janela: JANELA, negocios: [] });
-    expect(valores.unico).toEqual({ centavos: 0, negocios: 0 });
-    expect(valores.recorrente_mensal).toEqual({ centavos: 0, negocios: 0 });
-    expect(valores.por_moeda).toEqual([]);
-    expect(valores.nota).toBeNull();
-    expect(valores.base).toContain("WON deals with `closed_at` within the window; the one-time value is `value_cents` and the new recurrence is the monthly `recurring_value_cents`.");
+  it("janela without ganho none é zero medido, and the base viaja junto", () => {
+    const values = separarValoresDoPeriodo({ janela: WINDOW, negocios: [] });
+    expect(values.unico).toEqual({ centavos: 0, negocios: 0 });
+    expect(values.recorrente_mensal).toEqual({ centavos: 0, negocios: 0 });
+    expect(values.por_moeda).toEqual([]);
+    expect(values.nota).toBeNull();
+    expect(values.base).toContain("WON deals with `closed_at` within the window; the one-time value is `value_cents` and the new recurrence is the monthly `recurring_value_cents`.");
   });
 });

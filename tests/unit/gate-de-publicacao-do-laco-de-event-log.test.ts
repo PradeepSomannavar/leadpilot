@@ -10,116 +10,116 @@ import {
   prontidaoDoLacoDeEventLog,
 } from "@/lib/event-log/drain-loop";
 
-const RAIZ = join(__dirname, "..", "..");
-const FLUXO = readFileSync(join(RAIZ, ".github", "workflows", "publish-image.yml"), "utf8");
-const SONDA = readFileSync(join(RAIZ, "scripts", "sonda-do-laco-de-event-log.ts"), "utf8");
-const JOB_DE_FUNDO = "imagens-de-fundo-sobem";
+const ROOT = join(__dirname, "..", "..");
+const FLOW = readFileSync(join(ROOT, ".github", "workflows", "publish-image.yml"), "utf8");
+const PROBE = readFileSync(join(ROOT, "scripts", "sonda-do-laco-de-event-log.ts"), "utf8");
+const JOB_OF_BACKGROUND = "imagens-de-fundo-sobem";
 
-/** O bloco de um job do fluxo: do `  nome:` até a linha seguinte com 2 espaços de indentação. */
-function blocoDoJob(nome: string): string {
-  const inicio = FLUXO.indexOf(`\n  ${nome}:`);
-  expect(inicio, `job ${nome} não existe em publish-image.yml`).toBeGreaterThan(-1);
-  const resto = FLUXO.slice(inicio + 1);
-  const fim = resto.search(/\n  [a-zA-Z0-9_-]+:\n/);
-  return fim === -1 ? resto : resto.slice(0, fim);
+
+function blockDoJob(name: string): string {
+  const start = FLOW.indexOf(`\n  ${name}:`);
+  expect(start, `job ${name} não existe em publish-image.yml`).toBeGreaterThan(-1);
+  const rest = FLOW.slice(start + 1);
+  const end = rest.search(/\n  [a-zA-Z0-9_-]+:\n/);
+  return end === -1 ? rest : rest.slice(0, end);
 }
 
-describe("o sinal de prontidão do laço do event_log (#604)", () => {
-  it("sem o laço carregado, a prontidão denuncia — e não fica em silêncio", async () => {
+describe("the event_log loop readiness signal (#604)", () => {
+  it("without the loaded noose, readiness betrays — and does not remain silent", async () => {
     _reiniciarProntidaoDoLaco();
     expect(prontidaoDoLacoDeEventLog()).toEqual({ carregado: false, motivo: expect.any(String) });
 
-    const avisos: string[] = [];
-    const erros: string[] = [];
+    const notices: string[] = [];
+    const errors: string[] = [];
     const log = {
       info: () => {},
-      warn: (m: string) => void avisos.push(String(m)),
-      error: (m: string) => void erros.push(String(m)),
+      warn: (m: string) => void notices.push(String(m)),
+      error: (m: string) => void errors.push(String(m)),
     } as unknown as Parameters<typeof carregarDepsDoLaco>[0];
 
     const deps = await carregarDepsDoLaco(log);
-    const estado = prontidaoDoLacoDeEventLog();
+    const state = prontidaoDoLacoDeEventLog();
 
-    expect(estado.carregado).toBe(deps !== null);
+    expect(state.carregado).toBe(deps !== null);
     if (deps === null) {
-      expect(estado.motivo).toBeTruthy();
-      expect(erros.join("\n")).toContain(String(estado.motivo));
+      expect(state.motivo).toBeTruthy();
+      expect(errors.join("\n")).toContain(String(state.motivo));
     } else {
-      expect(erros).toHaveLength(0);
+      expect(errors).toHaveLength(0);
     }
-    // 60s: o teste importa a cadeia REAL de boot (drain + handlers + admin) dentro
-    // do vitest. Em máquina carregada esses imports passaram de 15s e o caso
-    // morria por timeout — falso vermelho que não fala nada sobre o código.
+
+
+
   }, 60_000);
 
-  it("a marca que a sonda procura é a MESMA que o laço emite", () => {
+  it("the mark that the probe looks for is the SAME one that the loop emits", () => {
     expect(MARCA_LACO_CARREGADO).toMatch(/event-log drain: loop loaded/);
-    expect(SONDA).toContain("MARCA_LACO_CARREGADO");
-    expect(SONDA).toContain("carregarDepsDoLaco(");
+    expect(PROBE).toContain("MARCA_LACO_CARREGADO");
+    expect(PROBE).toContain("carregarDepsDoLaco(");
   });
 
-  it("o `/healthz` do worker publica a prontidão nos TRÊS ramos — 503 do drain da IA, 200 e 503 do banco", () => {
-    const HEALTHZ = readFileSync(join(RAIZ, "workers", "agent-worker", "healthz.ts"), "utf8");
-    const publicacoes = [
+  it("the worker's `/healthz` publishes the readiness in the THREE branches — 503 of the AI drain, 200 and 503 of the bank", () => {
+    const HEALTHZ = readFileSync(join(ROOT, "workers", "agent-worker", "healthz.ts"), "utf8");
+    const publications = [
       ...HEALTHZ.matchAll(/event_log_drain:\s*prontidaoDoLacoDeEventLog\(\)/g),
     ].map((m) => m.index ?? -1);
-    expect(publicacoes, "a prontidão tem que aparecer nos três ramos").toHaveLength(3);
-    const ramoIaParada = HEALTHZ.indexOf("if (ia_drain.parado)");
-    const ramoOk = HEALTHZ.indexOf('status: "ok"');
-    const ramoBancoFora = HEALTHZ.indexOf("queue: null");
-    expect(ramoIaParada).toBeGreaterThan(-1);
-    expect(ramoOk).toBeGreaterThan(ramoIaParada);
-    expect(ramoBancoFora).toBeGreaterThan(ramoOk);
-    expect(publicacoes[0]).toBeGreaterThan(ramoIaParada);
-    expect(publicacoes[0]).toBeLessThan(ramoOk);
-    expect(publicacoes[1]).toBeGreaterThan(ramoOk);
-    expect(publicacoes[1]).toBeLessThan(ramoBancoFora);
-    expect(publicacoes[2]).toBeGreaterThan(ramoBancoFora);
+    expect(publications, "a prontidão tem que aparecer nos três ramos").toHaveLength(3);
+    const branchIaStopped = HEALTHZ.indexOf("if (ia_drain.parado)");
+    const branchOk = HEALTHZ.indexOf('status: "ok"');
+    const branchDatabaseOut = HEALTHZ.indexOf("queue: null");
+    expect(branchIaStopped).toBeGreaterThan(-1);
+    expect(branchOk).toBeGreaterThan(branchIaStopped);
+    expect(branchDatabaseOut).toBeGreaterThan(branchOk);
+    expect(publications[0]).toBeGreaterThan(branchIaStopped);
+    expect(publications[0]).toBeLessThan(branchOk);
+    expect(publications[1]).toBeGreaterThan(branchOk);
+    expect(publications[1]).toBeLessThan(branchDatabaseOut);
+    expect(publications[2]).toBeGreaterThan(branchDatabaseOut);
   });
 });
 
-describe("o gate de publicação das imagens de fundo (#604)", () => {
-  it("constrói o worker E o scheduler, na mesma imagem que o build-and-push publica", () => {
-    const job = blocoDoJob(JOB_DE_FUNDO);
+describe("the background image publishing gate (#604)", () => {
+  it("builds the worker AND the scheduler, in the same image that build-and-push publishes", () => {
+    const job = blockDoJob(JOB_OF_BACKGROUND);
     expect(job).toContain("Dockerfile.worker");
     expect(job).toContain("Dockerfile.scheduler");
     expect(job).toContain("deskcomm-worker:pr");
     expect(job).toContain("deskcomm-scheduler:pr");
   });
 
-  it("exige o laço carregado e a linha do event-log-drain no crontab — não só contêiner de pé", () => {
-    const job = blocoDoJob(JOB_DE_FUNDO);
+  it("requires the loaded loop and the event-log-drain line in crontab — not just standing container", () => {
+    const job = blockDoJob(JOB_OF_BACKGROUND);
     expect(job).toContain("sonda-do-laco-de-event-log.ts");
     expect(job).toContain('"ok":true');
     expect(job).toContain("event_log_drain");
     expect(job).toContain("/healthz");
     expect(job).toContain("api/v1/cron/event-log-drain");
-    // "Contêiner de pé" seria `docker ps` e mais nada: o defeito da #648 passa
-    // por esse teste. O job tem que falhar por conteúdo, não por existência.
+
+
     expect(job).not.toMatch(/^\s+run: \|\n\s+docker ps -q/m);
   });
 
-  it("entra por baixo da fachada `imagens-ok` — sem criar check obrigatório novo", () => {
-    const fachada = blocoDoJob("imagens-ok");
-    expect(fachada).toMatch(new RegExp(`needs: \\[[^\\]]*${JOB_DE_FUNDO}`));
-    expect(fachada).toContain("FUNDO: ${{ needs." + JOB_DE_FUNDO + ".result }}");
+  it("enters under the `imagens-ok` facade — without creating a new mandatory check", () => {
+    const fachada = blockDoJob("imagens-ok");
+    expect(fachada).toMatch(new RegExp(`needs: \\[[^\\]]*${JOB_OF_BACKGROUND}`));
+    expect(fachada).toContain("FUNDO: ${{ needs." + JOB_OF_BACKGROUND + ".result }}");
     expect(fachada).toContain('[ "$FUNDO" = "success" ]');
-    // `always()` na fachada é o que faz um job pulado reprovar em vez de sumir.
+
     expect(fachada).toContain("if: always()");
   });
 
-  it("só pula em PR que não alcança imagem: em tag e na main ele roda", () => {
-    const job = blocoDoJob(JOB_DE_FUNDO);
+  it("it only jumps in PR that doesn't reach the image: in tag and main it runs", () => {
+    const job = blockDoJob(JOB_OF_BACKGROUND);
     expect(job.match(/^\s{4}if:.*$/gm)).toEqual([
       "    if: needs.a-tag-veio-da-main.outputs.imagem == 'sim'",
     ]);
-    expect(FLUXO).toContain('if [ "${GITHUB_EVENT_NAME}" != "pull_request" ]; then\n            echo "imagem=sim"');
+    expect(FLOW).toContain('if [ "${GITHUB_EVENT_NAME}" != "pull_request" ]; then\n            echo "imagem=sim"');
     expect(job).toMatch(/^\s{4}permissions:\n\s{6}contents: read$/m);
   });
 
-  it("o canal `stable` não anda sobre um worker/scheduler que não sobe", () => {
-    const promover = blocoDoJob("promover-stable");
-    expect(promover).toMatch(new RegExp(`needs: \\[[^\\]]*${JOB_DE_FUNDO}`));
+  it("the channel `stable` does not go over a worker/scheduler that does not go up", () => {
+    const promover = blockDoJob("promover-stable");
+    expect(promover).toMatch(new RegExp(`needs: \\[[^\\]]*${JOB_OF_BACKGROUND}`));
     expect(promover).toContain("if: github.event_name == 'push'");
   });
 });

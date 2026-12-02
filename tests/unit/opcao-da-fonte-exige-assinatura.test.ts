@@ -1,16 +1,16 @@
 // @vitest-environment node
-//
-// LIGAR A ATUALIZAÇÃO DE CARD EXIGE ASSINATURA NA FONTE (#2316).
-//
-// "Atualizar card é integração entre sistemas, e o formulário HTML público não
-// precisa disso" — a régua é a MESMA da autorização de IA, e por isso as duas
-// moram numa pergunta só (`opcaoSemAssinatura`). O que ela decide, e que a rota
-// do PATCH traduz em recusa `signature_required` (422):
-//
-//   - ligar a opção sem assinatura configurada → recusa, dizendo QUAL opção;
-//   - definir a assinatura no MESMO patch → passa (o segredo entra junto);
-//   - DESLIGAR qualquer uma das duas → passa sempre (a tela promete "desligue
-//     primeiro", e uma recusa aqui deixaria a pessoa presa).
+
+
+
+
+
+
+
+
+
+
+
+
 
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
@@ -20,9 +20,9 @@ import {
   opcaoSemAssinatura,
 } from "@/lib/webhooks/assinatura-autorizacao";
 
-// Só para o caso da ROTA (#3101, no fim do arquivo): a fonte lida do banco e
-// quem pede. A regra em si é a de verdade.
-const rota = vi.hoisted(() => ({
+
+
+const route = vi.hoisted(() => ({
   fonte: null as Record<string, unknown> | null,
   update: vi.fn(),
 }));
@@ -37,95 +37,95 @@ vi.mock("@/lib/auth/require-role", () => ({
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
-    const cadeia: Record<string, unknown> = {
-      select: () => cadeia,
-      eq: () => cadeia,
+    const chain: Record<string, unknown> = {
+      select: () => chain,
+      eq: () => chain,
       update: (...args: unknown[]) => {
-        rota.update(...args);
-        return cadeia;
+        route.update(...args);
+        return chain;
       },
-      maybeSingle: async () => ({ data: rota.fonte, error: null }),
-      single: async () => ({ data: { ...rota.fonte, secret_encrypted: null }, error: null }),
+      maybeSingle: async () => ({ data: route.fonte, error: null }),
+      single: async () => ({ data: { ...route.fonte, secret_encrypted: null }, error: null }),
     };
-    return { from: () => cadeia };
+    return { from: () => chain };
   },
 }));
 
 import { PATCH } from "@/app/api/v1/webhook-sources/[id]/route";
 
-const SEM_SEGREDO = { authorize_ai_on_capture: false, secret_encrypted: null };
-const COM_SEGREDO = { authorize_ai_on_capture: false, secret_encrypted: "cifrado" };
-const CIFRADO = "cifrado";
+const WITHOUT_SECRET = { authorize_ai_on_capture: false, secret_encrypted: null };
+const WITH_SECRET = { authorize_ai_on_capture: false, secret_encrypted: "cifrado" };
+const ENCRYPTED = "cifrado";
 
-describe("a opção de atualizar o card pela integração exige assinatura (#2316)", () => {
-  it("⭐ ligar sem assinatura na fonte: recusa apontando a opção certa", () => {
+describe("the option to update the card through integration requires a subscription (#2316)", () => {
+  it("⭐ call without signature at source: decline by pointing to the right option", () => {
     expect(
-      opcaoSemAssinatura(SEM_SEGREDO, { update_existing_lead_on_capture: true }),
+      opcaoSemAssinatura(WITHOUT_SECRET, { update_existing_lead_on_capture: true }),
     ).toBe("update_lead");
   });
 
-  it("fonte que já tem assinatura: liga sem pedir nada", () => {
+  it("source that already has a subscription: calls without asking for anything", () => {
     expect(
-      opcaoSemAssinatura(COM_SEGREDO, { update_existing_lead_on_capture: true }),
+      opcaoSemAssinatura(WITH_SECRET, { update_existing_lead_on_capture: true }),
     ).toBeNull();
   });
 
-  it("assinatura definida no MESMO patch: liga junto", () => {
+  it("subscription defined in the SAME patch: connect together", () => {
     expect(
-      opcaoSemAssinatura(SEM_SEGREDO, {
+      opcaoSemAssinatura(WITHOUT_SECRET, {
         update_existing_lead_on_capture: true,
-        secret: CIFRADO,
+        secret: ENCRYPTED,
       }),
     ).toBeNull();
   });
 
-  it("remover a assinatura com a opção LIGADA: recusa — desligue primeiro", () => {
+  it("remove subscription with ON option: decline — turn off first", () => {
     expect(
       opcaoSemAssinatura(
-        { authorize_ai_on_capture: false, secret_encrypted: CIFRADO },
+        { authorize_ai_on_capture: false, secret_encrypted: ENCRYPTED },
         { update_existing_lead_on_capture: true, secret: null },
       ),
     ).toBe("update_lead");
   });
 
-  it("DESLIGAR a opção nunca pede assinatura", () => {
+  it("Turn OFF the option never asks for subscription", () => {
     expect(
-      opcaoSemAssinatura(COM_SEGREDO, { update_existing_lead_on_capture: false }),
+      opcaoSemAssinatura(WITH_SECRET, { update_existing_lead_on_capture: false }),
     ).toBeNull();
-    expect(opcaoSemAssinatura(SEM_SEGREDO, { update_existing_lead_on_capture: false })).toBeNull();
+    expect(opcaoSemAssinatura(WITHOUT_SECRET, { update_existing_lead_on_capture: false })).toBeNull();
   });
 });
 
-describe("a régua da autorização de IA continua a mesma", () => {
-  it("ligar IA sem assinatura: recusa apontando a IA", () => {
-    expect(opcaoSemAssinatura(SEM_SEGREDO, { authorize_ai_on_capture: true })).toBe("ai");
+describe("the AI authorization rule remains the same", () => {
+  it("turn on AI without signature: decline pointing to AI", () => {
+    expect(opcaoSemAssinatura(WITHOUT_SECRET, { authorize_ai_on_capture: true })).toBe("ai");
   });
 
-  it("as duas ligadas de uma vez sem assinatura: a IA é a primeira resposta", () => {
+  it("both linked at once without signature: AI is the first response", () => {
     expect(
-      opcaoSemAssinatura(SEM_SEGREDO, {
+      opcaoSemAssinatura(WITHOUT_SECRET, {
         authorize_ai_on_capture: true,
         update_existing_lead_on_capture: true,
       }),
     ).toBe("ai");
   });
 
-  it("o booleano histórico continua respondendo o mesmo", () => {
-    expect(assinaturaObrigatoriaAusente(SEM_SEGREDO, { authorize_ai_on_capture: true })).toBe(true);
+  it("the historical boolean still responds the same", () => {
+    expect(assinaturaObrigatoriaAusente(WITHOUT_SECRET, { authorize_ai_on_capture: true })).toBe(true);
     expect(
-      assinaturaObrigatoriaAusente(SEM_SEGREDO, { update_existing_lead_on_capture: true }),
+      assinaturaObrigatoriaAusente(WITHOUT_SECRET, { update_existing_lead_on_capture: true }),
     ).toBe(true);
-    expect(assinaturaObrigatoriaAusente(COM_SEGREDO, { authorize_ai_on_capture: true })).toBe(false);
-    // Um patch que não toca em nenhuma das duas opções (definir a assinatura,
-    // renomear, desativar) nunca recusa.
-    expect(assinaturaObrigatoriaAusente(SEM_SEGREDO, { secret: CIFRADO })).toBe(false);
+    expect(assinaturaObrigatoriaAusente(WITH_SECRET, { authorize_ai_on_capture: true })).toBe(false);
+
+
+    expect(assinaturaObrigatoriaAusente(WITHOUT_SECRET, { secret: ENCRYPTED })).toBe(false);
   });
 });
 
-describe("reaproveitar o card aberto do contato exige assinatura (#3101)", () => {
-  it("⭐ o PATCH que liga o reuso numa fonte SEM assinatura recusa com 422 signature_required", async () => {
-    rota.update.mockClear();
-    rota.fonte = {
+describe("reusing a contact's open card requires signature (#3101)", () => {
+  it("⭐ the PATCH that turns on reuse in a source WITHOUT a signature refuses with 422 signature_required", async () => {
+    route.update.mockClear();
+    route.fonte = {
       id: "fonte-1",
       authorize_ai_on_capture: false,
       update_existing_lead_on_capture: false,
@@ -138,26 +138,26 @@ describe("reaproveitar o card aberto do contato exige assinatura (#3101)", () =>
       headers: { "content-type": "application/json" },
     });
 
-    const res = await PATCH(req, { params: Promise.resolve({ id: "fonte-1" }) });
+    const response = await PATCH(req, { params: Promise.resolve({ id: "fonte-1" }) });
 
-    expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { code: string; message: string } };
-    expect(corpo.error.code).toBe("signature_required");
-    expect(corpo.error.message).toContain("Set up the source signature before reusing the contact's open card.");
-    expect(rota.update, "a opção foi gravada sem assinatura na fonte").not.toHaveBeenCalled();
+    expect(response.status).toBe(422);
+    const body = (await response.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("signature_required");
+    expect(body.error.message).toContain("Set up the source signature before reusing the contact's open card.");
+    expect(route.update, "a opção foi gravada sem assinatura na fonte").not.toHaveBeenCalled();
   });
 
-  it("remover a assinatura com o reuso LIGADO: recusa — desligue primeiro", () => {
+  it("remove subscription with reuse ON: decline — turn off first", () => {
     expect(
       opcaoSemAssinatura(
-        { authorize_ai_on_capture: false, reuse_open_lead_on_capture: true, secret_encrypted: CIFRADO },
+        { authorize_ai_on_capture: false, reuse_open_lead_on_capture: true, secret_encrypted: ENCRYPTED },
         { secret: null },
       ),
     ).toBe("reuse_lead");
   });
 
-  it("fonte com assinatura liga o reuso; desligar nunca pede assinatura", () => {
-    expect(opcaoSemAssinatura(COM_SEGREDO, { reuse_open_lead_on_capture: true })).toBeNull();
-    expect(opcaoSemAssinatura(SEM_SEGREDO, { reuse_open_lead_on_capture: false })).toBeNull();
+  it("font with signature links reuse; turning off never asks for subscription", () => {
+    expect(opcaoSemAssinatura(WITH_SECRET, { reuse_open_lead_on_capture: true })).toBeNull();
+    expect(opcaoSemAssinatura(WITHOUT_SECRET, { reuse_open_lead_on_capture: false })).toBeNull();
   });
 });

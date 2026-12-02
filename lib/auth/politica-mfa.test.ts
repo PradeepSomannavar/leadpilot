@@ -10,23 +10,23 @@ const BASE: PoliticaDeMfa = {
 };
 
 describe("exigeCadastroDeMfa", () => {
-  it("o padrão é NÃO exigir — inclusive de admin", () => {
+  it("default does NOT require MFA, even for admins", () => {
     expect(exigeCadastroDeMfa(BASE)).toBe(false);
   });
 
-  it("a empresa pode exigir dos administradores dela", () => {
+  it("the company may require its administrators to enroll", () => {
     expect(exigeCadastroDeMfa({ ...BASE, empresaExige: true })).toBe(true);
   });
 
-  it("mas só dos ADMINISTRADORES — quem não administra nada não é cobrado", () => {
+  it("but only ADMINISTRATORS: nonadministrators are not required", () => {
     for (const role of ["manager", "agent", "viewer"] as const) {
       expect(exigeCadastroDeMfa({ ...BASE, role, empresaExige: true }), role).toBe(false);
     }
   });
 
-  it("a plataforma exige do platform admin, e o tenant NÃO o libera", () => {
-    // A superfície do platform admin alcança todos os tenants; não é a
-    // preferência de um deles que a solta. As duas origens SOMAM.
+  it("platform requires platform-admin MFA and tenant cannot waive it", () => {
+
+
     expect(
       exigeCadastroDeMfa({
         ...BASE,
@@ -38,9 +38,9 @@ describe("exigeCadastroDeMfa", () => {
     ).toBe(true);
   });
 
-  it("platform admin com a exigência desligada na plataforma não é cobrado", () => {
-    // `platform_admins.mfa_required` existia e NUNCA era lido — a tela de admin
-    // mostrava o badge e desmarcá-lo não mudava nada. Agora decide.
+  it("platform admin with platform requirement off is not required", () => {
+
+
     expect(
       exigeCadastroDeMfa({
         ...BASE,
@@ -51,7 +51,7 @@ describe("exigeCadastroDeMfa", () => {
     ).toBe(false);
   });
 
-  it("mas continua obrigado se a EMPRESA dele exige e ele administra", () => {
+  it("still required if THEIR COMPANY requires MFA and they administer it", () => {
     expect(
       exigeCadastroDeMfa({
         ...BASE,
@@ -63,30 +63,30 @@ describe("exigeCadastroDeMfa", () => {
     ).toBe(true);
   });
 
-  it("sem papel resolvido, não cobra por papel", () => {
+  it("without a resolved role, no role-based requirement", () => {
     expect(exigeCadastroDeMfa({ ...BASE, role: undefined, empresaExige: true })).toBe(false);
   });
 });
 
 describe("empresaExigeMfa", () => {
-  it("organização sem a chave não exige — é o estado de TODAS as que já existem", () => {
-    // Se o default fosse `true`, o campo novo não mudaria nada: toda linha do
-    // banco chega aqui sem `security`.
+  it("an organization without the key does not require MFA: existing state for ALL organizations", () => {
+
+
     expect(empresaExigeMfa(null)).toBe(false);
     expect(empresaExigeMfa({})).toBe(false);
     expect(empresaExigeMfa({ llm: { provider: "anthropic" } })).toBe(false);
     expect(empresaExigeMfa({ security: {} })).toBe(false);
   });
 
-  it("só o booleano `true` exige — string não conta", () => {
-    // `settings` é jsonb livre: nada impede uma escrita antiga ter posto "true".
-    // Aceitar a string faria a leitura divergir do que a tela grava.
+  it("only boolean true requires MFA, not a string", () => {
+
+
     expect(empresaExigeMfa({ security: { mfa_required: true } })).toBe(true);
     expect(empresaExigeMfa({ security: { mfa_required: "true" } })).toBe(false);
     expect(empresaExigeMfa({ security: { mfa_required: false } })).toBe(false);
   });
 
-  it("aguenta lixo sem explodir", () => {
+  it("handles garbage without exploding", () => {
     expect(empresaExigeMfa("nada")).toBe(false);
     expect(empresaExigeMfa(42)).toBe(false);
     expect(empresaExigeMfa({ security: "sim" })).toBe(false);

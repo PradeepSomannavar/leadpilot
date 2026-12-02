@@ -19,7 +19,7 @@ vi.mock("@/lib/audit", () => ({
 const MANAGER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const OWNER_ID = "33333333-3333-4333-8333-333333333333";
-const LEAD_A = "44444444-4444-4444-8444-444444444444";
+const LEAD = "44444444-4444-4444-8444-444444444444";
 const LEAD_B = "55555555-5555-4555-8555-555555555555";
 
 interface StubState {
@@ -32,10 +32,10 @@ interface StubState {
 function stubState(overrides: Partial<StubState> = {}): StubState {
   return {
     scopedRows: [
-      { id: LEAD_A, organization_id: ORG_ID, tags: [] },
+      { id: LEAD, organization_id: ORG_ID, tags: [] },
       { id: LEAD_B, organization_id: ORG_ID, tags: [] },
     ],
-    affectedRows: [{ id: LEAD_A }, { id: LEAD_B }],
+    affectedRows: [{ id: LEAD }, { id: LEAD_B }],
     targetMember: { role: "agent" },
     updateCalled: false,
     ...overrides,
@@ -123,7 +123,7 @@ function postReq(body: Record<string, unknown>) {
   });
 }
 
-function assignBody(owner: string | null, leadIds: string[] = [LEAD_A, LEAD_B]) {
+function assignBody(owner: string | null, leadIds: string[] = [LEAD, LEAD_B]) {
   return { action: "assign", lead_ids: leadIds, params: { owner_user_id: owner } };
 }
 
@@ -133,34 +133,34 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/leads/bulk — assign gate ≥manager", () => {
-  it("agent tentando assign → 403 forbidden_role, sem UPDATE", async () => {
+  it("agent trying to assign → 403 forbidden_role, no UPDATE", async () => {
     const state = stubState();
     session("agent", state);
     const { POST } = await import("@/app/api/v1/leads/bulk/route");
-    const res = await POST(postReq(assignBody(OWNER_ID)));
-    expect(res.status).toBe(403);
-    const body = (await res.json()) as { error: { code: string } };
+    const response = await POST(postReq(assignBody(OWNER_ID)));
+    expect(response.status).toBe(403);
+    const body = (await response.json()) as { error: { code: string } };
     expect(body.error.code).toBe("forbidden_role");
     expect(state.updateCalled).toBe(false);
     expect(vi.mocked(audit).mock.calls.some(([e]) => e.action === "leads.bulk_assigned")).toBe(
       false,
     );
-    // A negação passa pelo requireRole("manager") da G2-01 (que emite o
-    // authz.denied internamente) — não por um fail(403) na mão.
+
+
     expect(vi.mocked(requireRole)).toHaveBeenCalledWith(
       "manager",
       expect.objectContaining({ resource: "crm_leads" }),
     );
   });
 
-  it("manager → 200, UPDATE único, audit agregado leads.bulk_assigned com count", async () => {
+  it("manager → 200, single UPDATE, aggregate audit leads.bulk_assigned with count", async () => {
     vi.mocked(isServiceRoleConfigured).mockReturnValue(true);
     const state = stubState({ targetMember: { role: "agent" } });
     session("manager", state);
     const { POST } = await import("@/app/api/v1/leads/bulk/route");
-    const res = await POST(postReq(assignBody(OWNER_ID)));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { data: { updated_count: number } };
+    const response = await POST(postReq(assignBody(OWNER_ID)));
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { data: { updated_count: number } };
     expect(body.data.updated_count).toBe(2);
     expect(state.updateCalled).toBe(true);
     const entry = vi
@@ -172,15 +172,15 @@ describe("POST /api/v1/leads/bulk — assign gate ≥manager", () => {
   });
 });
 
-describe("POST /api/v1/leads/bulk — validação de owner", () => {
-  it("owner não-membro da org → 422 invalid_owner, sem UPDATE", async () => {
+describe("POST /api/v1/leads/bulk — owner validation", () => {
+  it("owner non-org member → 422 invalid_owner, no UPDATE", async () => {
     vi.mocked(isServiceRoleConfigured).mockReturnValue(true);
     const state = stubState({ targetMember: null });
     session("manager", state);
     const { POST } = await import("@/app/api/v1/leads/bulk/route");
-    const res = await POST(postReq(assignBody(OWNER_ID)));
-    expect(res.status).toBe(422);
-    const body = (await res.json()) as { error: { code: string } };
+    const response = await POST(postReq(assignBody(OWNER_ID)));
+    expect(response.status).toBe(422);
+    const body = (await response.json()) as { error: { code: string } };
     expect(body.error.code).toBe("invalid_owner");
     expect(state.updateCalled).toBe(false);
   });
@@ -190,37 +190,37 @@ describe("POST /api/v1/leads/bulk — validação de owner", () => {
     const state = stubState({ targetMember: { role: "viewer" } });
     session("manager", state);
     const { POST } = await import("@/app/api/v1/leads/bulk/route");
-    const res = await POST(postReq(assignBody(OWNER_ID)));
-    expect(res.status).toBe(422);
-    const body = (await res.json()) as { error: { code: string } };
+    const response = await POST(postReq(assignBody(OWNER_ID)));
+    expect(response.status).toBe(422);
+    const body = (await response.json()) as { error: { code: string } };
     expect(body.error.code).toBe("invalid_owner");
   });
 
-  it("INB-09 nota 1: sem service role + owner não-null → 422 owner_validation_unavailable, sem UPDATE (fail-closed)", async () => {
+  it("INB-09 note 1: no service role + non-null owner → 422 owner_validation_unavailable, no UPDATE (fail-closed)", async () => {
     vi.mocked(isServiceRoleConfigured).mockReturnValue(false);
     const state = stubState();
     session("manager", state);
     const { POST } = await import("@/app/api/v1/leads/bulk/route");
-    const res = await POST(postReq(assignBody(OWNER_ID)));
-    expect(res.status).toBe(422);
-    const body = (await res.json()) as { error: { code: string } };
+    const response = await POST(postReq(assignBody(OWNER_ID)));
+    expect(response.status).toBe(422);
+    const body = (await response.json()) as { error: { code: string } };
     expect(body.error.code).toBe("owner_validation_unavailable");
     expect(state.updateCalled).toBe(false);
   });
 
-  it("desatribuir (owner_user_id null) → 200, pula validação de membership", async () => {
+  it("unassign (owner_user_id null) → 200, skip membership validation", async () => {
     vi.mocked(isServiceRoleConfigured).mockReturnValue(true);
     const state = stubState({ targetMember: null });
     session("manager", state);
     const { POST } = await import("@/app/api/v1/leads/bulk/route");
-    const res = await POST(postReq(assignBody(null)));
-    expect(res.status).toBe(200);
+    const response = await POST(postReq(assignBody(null)));
+    expect(response.status).toBe(200);
     expect(state.updateCalled).toBe(true);
   });
 });
 
 describe("POST /api/v1/leads/bulk — limite (MAX_BULK=50)", () => {
-  it("acima do teto → 422, sem UPDATE", async () => {
+  it("above ceiling → 422, no UPDATE", async () => {
     const state = stubState();
     session("manager", state);
     const tooMany = Array.from(
@@ -228,13 +228,13 @@ describe("POST /api/v1/leads/bulk — limite (MAX_BULK=50)", () => {
       (_, i) => `66666666-6666-4666-8666-${String(i).padStart(12, "0")}`,
     );
     const { POST } = await import("@/app/api/v1/leads/bulk/route");
-    const res = await POST(postReq(assignBody(OWNER_ID, tooMany)));
-    expect(res.status).toBe(422);
+    const response = await POST(postReq(assignBody(OWNER_ID, tooMany)));
+    expect(response.status).toBe(422);
     expect(state.updateCalled).toBe(false);
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

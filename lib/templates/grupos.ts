@@ -1,78 +1,56 @@
-/**
- * OS GRUPOS DE RESPOSTAS RÁPIDAS (#3245) — a régua que a tela e o Inbox
- * compartilham.
- */
 
-/** O grupo como a tela o lê — o subconjunto que `GET /message-template-groups` devolve. */
 export interface GrupoDeRespostas {
   id: string;
   name: string;
-  /** Posição na exibição (`ordem` da 0808). Ausente em fixture antiga = 0. */
   ordem?: number;
 }
 
-/** O mínimo da resposta rápida que o agrupamento precisa conhecer. */
 export interface RespostaAgrupavel {
   id: string;
-  /** `null`/ausente = sem grupo. Linha anterior à 0808 chega assim. */
   grupo_id?: string | null;
 }
 
-/** Uma seção da tela: o grupo (ou `null` para "sem grupo") e as respostas dele. */
 export interface SecaoDeRespostas<T> {
   grupo: GrupoDeRespostas | null;
   respostas: T[];
 }
 
-/**
- * A lista em SEÇÕES, ou `null` quando não há grupo nenhum — e `null` significa
- * "desenhe a lista plana de hoje".
- */
 export function secoesDeRespostas<T extends RespostaAgrupavel>(
-  respostas: readonly T[],
-  grupos: readonly GrupoDeRespostas[] | null | undefined,
+  responses: readonly T[],
+  groups: readonly GrupoDeRespostas[] | null | undefined,
 ): SecaoDeRespostas<T>[] | null {
-  // Sem grupo cadastrado não há o que agrupar. É o caminho de quem nunca usou o
-  // recurso, e ele não pode produzir um DOM diferente do de antes.
-  if (!grupos || grupos.length === 0) return null;
+  if (!groups || groups.length === 0) return null;
 
-  const ordenados = [...grupos].sort(
+  const sorted = [...groups].sort(
     (a, b) => (a.ordem ?? 0) - (b.ordem ?? 0) || a.name.localeCompare(b.name),
   );
-  const porGrupo = new Map<string, T[]>();
-  const semGrupo: T[] = [];
-  const conhecidos = new Set(ordenados.map((grupo) => grupo.id));
+  const byGroup = new Map<string, T[]>();
+  const withoutGroup: T[] = [];
+  const known = new Set(sorted.map((group) => group.id));
 
-  for (const resposta of respostas) {
-    const chave = resposta.grupo_id ?? null;
-    if (chave !== null && conhecidos.has(chave)) {
-      const atual = porGrupo.get(chave);
-      if (atual) atual.push(resposta);
-      else porGrupo.set(chave, [resposta]);
+  for (const response of responses) {
+    const key = response.grupo_id ?? null;
+    if (key !== null && known.has(key)) {
+      const current = byGroup.get(key);
+      if (current) current.push(response);
+      else byGroup.set(key, [response]);
     } else {
-      // Sem grupo, ou apontando para um grupo que a lista não conhece.
-      semGrupo.push(resposta);
+      withoutGroup.push(response);
     }
   }
 
-  const secoes: SecaoDeRespostas<T>[] = ordenados.map((grupo) => ({
-    grupo,
-    respostas: porGrupo.get(grupo.id) ?? [],
+  const sections: SecaoDeRespostas<T>[] = sorted.map((groupLocal) => ({
+    grupo: groupLocal,
+    respostas: byGroup.get(groupLocal.id) ?? [],
   }));
-  // A seção "sem grupo" fica no fim e só existe quando tem resposta: um
-  // cabeçalho "Sem grupo" vazio não diz nada a ninguém.
-  if (semGrupo.length > 0) secoes.push({ grupo: null, respostas: semGrupo });
-  return secoes;
+  if (withoutGroup.length > 0) sections.push({ grupo: null, respostas: withoutGroup });
+  return sections;
 }
 
-/**
- * O grupo de UMA resposta, para o slash-menu do Inbox mostrar o nome ao lado do
- * título (#3245) — quem procura "prazo" acha a resposta mesmo sem lembrar do …
- */
 export function grupoDaResposta(
-  resposta: RespostaAgrupavel,
-  grupos: readonly GrupoDeRespostas[] | null | undefined,
+  responseLocal: RespostaAgrupavel,
+  groupsLocal: readonly GrupoDeRespostas[] | null | undefined,
 ): GrupoDeRespostas | null {
-  if (!resposta.grupo_id || !grupos?.length) return null;
-  return grupos.find((grupo) => grupo.id === resposta.grupo_id) ?? null;
+  if (!responseLocal.grupo_id || !groupsLocal?.length) return null;
+  return groupsLocal.find((groupLocal2) => groupLocal2.id === responseLocal.grupo_id) ?? null;
 }

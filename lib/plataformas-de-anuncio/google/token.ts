@@ -3,44 +3,44 @@
 import { ENDERECO_DE_TOKEN, lerRespostaDeToken, type LeituraDeToken } from "./oauth";
 import type { AppDoGoogleAdsConfigurado } from "./config";
 
-const PRAZO_MS = 10_000;
+const DEADLINE_MS = 10_000;
 
-async function pedirToken(corpo: URLSearchParams, agora: Date): Promise<LeituraDeToken> {
-  let resposta: Response;
+async function requestToken(body: URLSearchParams, now: Date): Promise<LeituraDeToken> {
+  let response: Response;
   try {
-    resposta = await fetch(ENDERECO_DE_TOKEN, {
+    response = await fetch(ENDERECO_DE_TOKEN, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: corpo.toString(),
-      signal: AbortSignal.timeout(PRAZO_MS),
+      body: body.toString(),
+      signal: AbortSignal.timeout(DEADLINE_MS),
       cache: "no-store",
     });
-  } catch (erro) {
-    const motivo = erro instanceof Error ? erro.message : String(erro);
-    return { ok: false, motivo: "resposta_invalida", detalhe: `no response from Google: ${motivo}` };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return { ok: false, motivo: "resposta_invalida", detalhe: `no response from Google: ${reason}` };
   }
 
-  let bruto: unknown;
+  let raw: unknown;
   try {
-    bruto = await resposta.json();
+    raw = await response.json();
   } catch {
     return {
       ok: false,
       motivo: "resposta_invalida",
-      detalhe: `HTTP ${resposta.status} with unreadable body`,
+      detalhe: `HTTP ${response.status} with unreadable body`,
     };
   }
 
-  return lerRespostaDeToken(bruto, { agora });
+  return lerRespostaDeToken(raw, { agora: now });
 }
 
 /** Troca o `code` do consentimento pelo primeiro par de tokens. */
 export async function trocarCodigoPorToken(
   app: AppDoGoogleAdsConfigurado,
   code: string,
-  opcoes: { agora: Date },
+  options: { agora: Date },
 ): Promise<LeituraDeToken> {
-  return pedirToken(
+  return requestToken(
     new URLSearchParams({
       code,
       client_id: app.clientId,
@@ -48,7 +48,7 @@ export async function trocarCodigoPorToken(
       redirect_uri: app.redirectUri,
       grant_type: "authorization_code",
     }),
-    opcoes.agora,
+    options.agora,
   );
 }
 
@@ -56,15 +56,15 @@ export async function trocarCodigoPorToken(
 export async function renovarToken(
   app: AppDoGoogleAdsConfigurado,
   refreshToken: string,
-  opcoes: { agora: Date },
+  options: { agora: Date },
 ): Promise<LeituraDeToken> {
-  return pedirToken(
+  return requestToken(
     new URLSearchParams({
       refresh_token: refreshToken,
       client_id: app.clientId,
       client_secret: app.clientSecret,
       grant_type: "refresh_token",
     }),
-    opcoes.agora,
+    options.agora,
   );
 }

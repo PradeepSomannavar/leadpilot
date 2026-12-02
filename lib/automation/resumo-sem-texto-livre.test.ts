@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const transporte = vi.hoisted(() => {
-  // O atalho só sai com endereço PÚBLICO; o padrão `localhost` não gera link.
+const transport = vi.hoisted(() => {
+
   process.env.NEXT_PUBLIC_APP_URL = "https://crm.acme.com.br";
   return {
     configurado: vi.fn(async () => true),
-    resolveDestino: vi.fn(async (_org: string, _canal: unknown, telefone: string) => telefone),
+    resolveDestino: vi.fn(async (_org: string, _channel: unknown, phone: string) => phone),
     envia: vi.fn(async () => ({ externalId: "wamid.PROPRIEDADE" })),
   };
 });
 vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
-  criarTransporteDoAviso: vi.fn(async () => transporte),
+  criarTransporteDoAviso: vi.fn(async () => transport),
 }));
 vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({
   criarPacingDoCanal: vi.fn(async () => ({
@@ -31,12 +31,12 @@ import { sendEmail } from "@/lib/email/roteador";
 import { formatarMoeda } from "@/lib/propostas/moeda";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const MEMBRO = "22222222-2222-4222-8222-222222222222";
+const MEMBER = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
-const CANAL = "55555555-5555-4555-8555-555555555555";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
+const CHANNEL = "55555555-5555-4555-8555-555555555555";
 
-/** Um marcador por campo livre: o nome diz de onde ele vazou. */
+
 const M = {
   descricao: "MKR_DESCRICAO_q1",
   motivoDoGanho: "MKR_MOTIVO_DO_GANHO_q2",
@@ -53,9 +53,9 @@ const M = {
   evidenciaDaPontuacao: "MKR_EVIDENCIA_q13",
 } as const;
 
-const TABELAS: Record<string, Array<Record<string, unknown>>> = {
+const TABLES: Record<string, Array<Record<string, unknown>>> = {
   organizations: [{ id: ORG, locale: "pt-BR" }],
-  user_organizations: [{ organization_id: ORG, user_id: MEMBRO, revoked_at: null }],
+  user_organizations: [{ organization_id: ORG, user_id: MEMBER, revoked_at: null }],
   crm_lead_scores: [
     {
       organization_id: ORG,
@@ -68,7 +68,7 @@ const TABELAS: Record<string, Array<Record<string, unknown>>> = {
   lead_checkpoints: [
     {
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       seq: 9,
       rolling_summary: M.resumoDaConversa,
       commitments: [M.compromisso],
@@ -78,38 +78,38 @@ const TABELAS: Record<string, Array<Record<string, unknown>>> = {
     },
   ],
   config_aviso_de_caso: [
-    { organization_id: ORG, channel_session_id: CANAL, telefone_destino: "+5511999990000", ligado: true },
+    { organization_id: ORG, channel_session_id: CHANNEL, telefone_destino: "+5511999990000", ligado: true },
   ],
   channel_sessions: [
-    { id: CANAL, organization_id: ORG, status: "WORKING", archived_at: null, provider: "whatsapp-cloud-api", metadata: {} },
+    { id: CHANNEL, organization_id: ORG, status: "WORKING", archived_at: null, provider: "whatsapp-cloud-api", metadata: {} },
   ],
 };
 
-/** PostgREST em memória que aplica os filtros pedidos. */
+
 function adminFake(): ActionCtx["admin"] {
-  function builder(nome: string) {
-    const filtros: Array<[string, unknown]> = [];
-    const consulta = {
-      select: () => consulta,
+  function builder(name: string) {
+    const filters: Array<[string, unknown]> = [];
+    const query = {
+      select: () => query,
       eq: (col: string, val: unknown) => {
-        filtros.push([col, val]);
-        return consulta;
+        filters.push([col, val]);
+        return query;
       },
       is: (col: string, val: unknown) => {
-        filtros.push([col, val]);
-        return consulta;
+        filters.push([col, val]);
+        return query;
       },
-      order: () => consulta,
-      limit: () => consulta,
+      order: () => query,
+      limit: () => query,
       maybeSingle: async () => ({
-        data: (TABELAS[nome] ?? []).find((l) => filtros.every(([c, v]) => l[c] === v)) ?? null,
+        data: (TABLES[name] ?? []).find((l) => filters.every(([c, v]) => l[c] === v)) ?? null,
         error: null,
       }),
     };
-    return consulta;
+    return query;
   }
   return {
-    from: (nome: string) => builder(nome),
+    from: (name: string) => builder(name),
     auth: { admin: { getUserById: async () => ({ data: { user: { email: "closer@acme.com.br" } } }) } },
   } as unknown as ActionCtx["admin"];
 }
@@ -124,7 +124,7 @@ function ctx(): ActionCtx {
     context: {
       lead: {
         id: LEAD,
-        contact_id: CONTATO,
+        contact_id: CONTACT,
         title: M.titulo,
         description: M.descricao,
         tags: [M.tag],
@@ -141,16 +141,16 @@ function ctx(): ActionCtx {
   };
 }
 
-async function textoDoWhatsApp(): Promise<string> {
+async function textOfWhatsApp(): Promise<string> {
   const r = await getAction("notify_team")!.execute(ctx(), { canal: "whatsapp" });
   expect(r.status).toBe("success");
-  return (transporte.envia.mock.calls[0] as unknown as [string, unknown, string, string])[3];
+  return (transport.envia.mock.calls[0] as unknown as [string, unknown, string, string])[3];
 }
 
-async function textoDoEmail(): Promise<string> {
+async function textOfEmail(): Promise<string> {
   const r = await getAction("send_email")!.execute(ctx(), {
     destinatario: "membro_da_equipe",
-    membro_id: MEMBRO,
+    membro_id: MEMBER,
     assunto: "Negócio ganho",
     corpo: "{{resumo}}",
     formato: "texto",
@@ -159,8 +159,8 @@ async function textoDoEmail(): Promise<string> {
   return vi.mocked(sendEmail).mock.calls[0]![0].text as string;
 }
 
-/** Os únicos rótulos que uma linha pode ter. Linha fora daqui é campo novo não decidido. */
-const ROTULOS = [
+
+const LABELS = [
   "Automatic summary",
   "Lead summary for the team",
   "Rule: ",
@@ -177,34 +177,34 @@ beforeEach(() => {
 });
 
 describe.each([
-  ["notify_team (WhatsApp de Avisos)", textoDoWhatsApp],
-  ["send_email ({{resumo}})", textoDoEmail],
-])("%s — só dado de forma fixa (doc 176, A)", (_nome, texto) => {
-  it("nenhum texto livre da conversa chega à mensagem", async () => {
-    const saida = await texto();
-    for (const [campo, marcador] of Object.entries(M)) {
-      expect(saida, `o campo livre "${campo}" vazou para a mensagem`).not.toContain(marcador);
+  ["notify_team (WhatsApp de Avisos)", textOfWhatsApp],
+  ["send_email ({{resumo}})", textOfEmail],
+])("%s — fixed-shape data only (doc 176, A)", (_name, text) => {
+  it("no conversation free text reaches the message", async () => {
+    const output = await text();
+    for (const [field, marker] of Object.entries(M)) {
+      expect(output, `o campo livre "${field}" vazou para a mensagem`).not.toContain(marker);
     }
-    expect(saida).not.toContain("MKR_");
+    expect(output).not.toContain("MKR_");
   });
 
-  it("os dados de forma fixa e o atalho para a ficha estão lá", async () => {
-    const saida = await texto();
-    expect(saida).toContain("Rule: Avisa o closer quando o negócio for ganho");
-    expect(saida).toContain("Client: Maria");
-    expect(saida).not.toContain("da Silva");
-    expect(saida).toContain("Phone: +5511988887777");
-    expect(saida, "o título do negócio é texto livre").not.toContain("Deal:");
-    expect(saida).toContain(`Value: ${formatarMoeda(120_000, "BRL")}`);
-    expect(saida.split("\n")).toContain("Score: 72%");
-    expect(saida).toContain(`Open deal: https://crm.acme.com.br/app/leads/${LEAD}`);
+  it("fixed-shape data and the record shortcut are present", async () => {
+    const output = await text();
+    expect(output).toContain("Rule: Avisa o closer quando o negócio for ganho");
+    expect(output).toContain("Client: Maria");
+    expect(output).not.toContain("da Silva");
+    expect(output).toContain("Phone: +5511988887777");
+    expect(output, "o título do negócio é texto livre").not.toContain("Deal:");
+    expect(output).toContain(`Value: ${formatarMoeda(120_000, "BRL")}`);
+    expect(output.split("\n")).toContain("Score: 72%");
+    expect(output).toContain(`Open deal: https://crm.acme.com.br/app/leads/${LEAD}`);
   });
 
-  it("toda linha tem um rótulo conhecido", async () => {
-    const saida = await texto();
-    const intrusas = saida
+  it("every line has a known label", async () => {
+    const output = await text();
+    const unexpected = output
       .split("\n")
-      .filter((l) => l.trim() !== "" && !ROTULOS.some((r) => l.startsWith(r)));
-    expect(intrusas, "linha sem rótulo de forma fixa").toEqual([]);
+      .filter((l) => l.trim() !== "" && !LABELS.some((r) => l.startsWith(r)));
+    expect(unexpected, "linha sem rótulo de forma fixa").toEqual([]);
   });
 });

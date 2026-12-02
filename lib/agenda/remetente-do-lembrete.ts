@@ -24,70 +24,60 @@ export type RemetenteDoLembrete =
   | {
       canal: null;
       motivo: MotivoSemRemetente;
-      /**
-       * Só com `canal_fora_da_janela_24h`, e só quando o remetente seria UM número
-       * certo (o indicado, ou o único que a preferência deixa):
-       */
       foraDaJanela?: CanalDoLembrete;
     };
 
-/** Um vínculo é autoridade, não preferência: indisponível nunca libera outro número. */
 export function decidirRemetenteDoLembrete(
-  canais: CanalDoLembrete[],
-  canalIndicadoId: string | null,
-  agora: Date,
-  telefoneDoContato?: string | null,
+  channels: CanalDoLembrete[],
+  specifiedChannelId: string | null,
+  now: Date,
+  contactPhone?: string | null,
 ): RemetenteDoLembrete {
-  const operante = (c: CanalDoLembrete) =>
+  const operational = (c: CanalDoLembrete) =>
     c.status === "WORKING" &&
     !c.archived_at &&
     c.metadata?.disabled !== true &&
     transportaMensagem(c.provider);
-  if (canalIndicadoId) {
-    const canal = canais.find((c) => c.id === canalIndicadoId);
-    if (!canal || !operante(canal)) return { canal: null, motivo: "canal_indicado_indisponivel" };
-    return canalAceitaTextoLivreAgora(canal.provider, canal.lastInboundAt, agora)
-      ? { canal, motivo: null }
-      : { canal: null, motivo: "canal_fora_da_janela_24h", foraDaJanela: canal };
+  if (specifiedChannelId) {
+    const channel = channels.find((c) => c.id === specifiedChannelId);
+    if (!channel || !operational(channel)) return { canal: null, motivo: "canal_indicado_indisponivel" };
+    return canalAceitaTextoLivreAgora(channel.provider, channel.lastInboundAt, now)
+      ? { canal: channel, motivo: null }
+      : { canal: null, motivo: "canal_fora_da_janela_24h", foraDaJanela: channel };
   }
 
-  // #2594: o canal do próprio contato — com telefone, o de telefone; sem, o
-  // social. A preferência só desempata:
-  const preferir = (lista: CanalDoLembrete[]) => {
-    if (telefoneDoContato === undefined) return lista;
-    const temTelefone = Boolean(telefoneDoContato?.trim());
-    const preferidos = lista.filter(
-      (c) => (PROVIDERS_DE_TELEFONE as readonly string[]).includes(c.provider ?? "") === temTelefone,
+  const prefer = (list: CanalDoLembrete[]) => {
+    if (contactPhone === undefined) return list;
+    const hasPhone = Boolean(contactPhone?.trim());
+    const preferred = list.filter(
+      (c) => (PROVIDERS_DE_TELEFONE as readonly string[]).includes(c.provider ?? "") === hasPhone,
     );
-    return preferidos.length > 0 ? preferidos : lista;
+    return preferred.length > 0 ? preferred : list;
   };
-  const operantes = canais.filter(operante);
-  const candidatos = preferir(
-    operantes.filter((c) => canalAceitaTextoLivreAgora(c.provider, c.lastInboundAt, agora)),
+  const operationalLocal = channels.filter(operational);
+  const candidates = prefer(
+    operationalLocal.filter((c) => canalAceitaTextoLivreAgora(c.provider, c.lastInboundAt, now)),
   );
-  if (candidatos.length > 1) return { canal: null, motivo: "remetente_ambiguo" };
-  const unico = candidatos[0];
-  if (candidatos.length === 1 && unico) return { canal: unico, motivo: null };
-  if (operantes.length === 0) return { canal: null, motivo: "sem_canal" };
-  // Todos os operantes estão fora da janela. Se a mesma preferência deixa UM
-  // número, é por ele que um modelo aprovado ainda pode sair;
-  const foraDaJanela = preferir(operantes);
-  return foraDaJanela.length === 1 && foraDaJanela[0]
-    ? { canal: null, motivo: "canal_fora_da_janela_24h", foraDaJanela: foraDaJanela[0] }
+  if (candidates.length > 1) return { canal: null, motivo: "remetente_ambiguo" };
+  const unique = candidates[0];
+  if (candidates.length === 1 && unique) return { canal: unique, motivo: null };
+  if (operationalLocal.length === 0) return { canal: null, motivo: "sem_canal" };
+  const outsideOfWindow = prefer(operationalLocal);
+  return outsideOfWindow.length === 1 && outsideOfWindow[0]
+    ? { canal: null, motivo: "canal_fora_da_janela_24h", foraDaJanela: outsideOfWindow[0] }
     : { canal: null, motivo: "canal_fora_da_janela_24h" };
 }
 
-/** Leitura sempre recortada à organização E ao contato da reserva. Falha não é ausência. */
 export async function resolverRemetenteDoLembrete(
   admin: SupabaseClient,
   compromisso: { organization_id: string; contact_id: string; conversation_id?: string | null },
-  canalDoTipoId: string | null,
-  agora: Date,
-  telefoneDoContato?: string | null,
+  typeChannelId: string | null,
+  now: Date,
+  contactPhone?: string | null,
 ): Promise<RemetenteDoLembrete> {
   const org = compromisso.organization_id;
-  let indicado = canalDoTipoId;
-  if (!indicado && compromisso.conversation_id) {
+  let specified = typeChannelId;
+  if (!specified && compromisso.conversation_id) {
     const { data, error } = await admin
       .from("conversations")
       .select("channel_session_id")
@@ -98,48 +88,45 @@ export async function resolverRemetenteDoLembrete(
     if (error) return { canal: null, motivo: "falha_ao_ler_remetente" };
     if (!data?.channel_session_id)
       return { canal: null, motivo: "conversa_do_compromisso_invalida" };
-    indicado = data.channel_session_id;
+    specified = data.channel_session_id;
   }
-  // O automático lê os candidatos e confere a contagem total: uma lista
-  // truncada não pode provar que só existe um remetente.
   let query = admin
     .from("channel_sessions")
     .select("id, provider, status, archived_at, metadata", { count: "exact" })
     .eq("organization_id", org);
-  if (indicado) query = query.eq("id", indicado);
+  if (specified) query = query.eq("id", specified);
   else query = query.eq("status", "WORKING").is("archived_at", null);
   const { data, error, count } = await query;
   if (error) return { canal: null, motivo: "falha_ao_ler_remetente" };
-  // PostgREST pode cortar por max_rows. Lista parcial nunca prova remetente único.
-  if (!indicado && count != null && count > (data?.length ?? 0)) {
+  if (!specified && count != null && count > (data?.length ?? 0)) {
     return { canal: null, motivo: "remetente_ambiguo" };
   }
-  const canais: CanalDoLembrete[] = (data ?? []).map((c) => ({ ...c, lastInboundAt: null }));
-  const restritos = canais.filter(
-    (c) => transportaMensagem(c.provider) && !canalAceitaTextoLivreAgora(c.provider, null, agora),
+  const channels: CanalDoLembrete[] = (data ?? []).map((c) => ({ ...c, lastInboundAt: null }));
+  const restricted = channels.filter(
+    (c) => transportaMensagem(c.provider) && !canalAceitaTextoLivreAgora(c.provider, null, now),
   );
-  if (restritos.length) {
-    const { data: conversas, error: erro } = await admin
+  if (restricted.length) {
+    const { data: conversations, error: errorLocal } = await admin
       .from("conversations")
       .select("channel_session_id, last_inbound_at")
       .eq("organization_id", org)
       .eq("contact_id", compromisso.contact_id)
       .in(
         "channel_session_id",
-        restritos.map((c) => c.id),
+        restricted.map((c) => c.id),
       );
-    if (erro) return { canal: null, motivo: "falha_ao_ler_remetente" };
-    for (const conversa of conversas ?? []) {
-      const canal = canais.find((c) => c.id === conversa.channel_session_id);
+    if (errorLocal) return { canal: null, motivo: "falha_ao_ler_remetente" };
+    for (const conversation of conversations ?? []) {
+      const channel = channels.find((c) => c.id === conversation.channel_session_id);
       if (
-        canal &&
-        conversa.last_inbound_at &&
-        (!canal.lastInboundAt || conversa.last_inbound_at > canal.lastInboundAt)
+        channel &&
+        conversation.last_inbound_at &&
+        (!channel.lastInboundAt || conversation.last_inbound_at > channel.lastInboundAt)
       ) {
-        canal.lastInboundAt = conversa.last_inbound_at;
+        channel.lastInboundAt = conversation.last_inbound_at;
       }
     }
   }
-  return decidirRemetenteDoLembrete(canais, indicado, agora, telefoneDoContato);
+  return decidirRemetenteDoLembrete(channels, specified, now, contactPhone);
 }
 

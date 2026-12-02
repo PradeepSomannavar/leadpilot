@@ -1,4 +1,4 @@
-/** ═══ O TRAÇO DO TURNO — uma linha por execução do agente, chave `job_id` ═══ */
+
 
 import type pg from "pg";
 import { recusaDaChamada } from "@/lib/mcp/desfecho-da-chamada";
@@ -6,18 +6,15 @@ import type { ToolSet } from "../edge/llm/run-model-call";
 import type { Logger } from "../obs/logger";
 import type { TurnAgentResolution } from "./resolve-turn-agent";
 
-/** Como a chamada de uma ferramenta terminou, do ponto de vista de quem lê o traço. */
+
 export type EstadoDaFerramenta = "ok" | "falhou" | "bloqueada";
 
 export interface FerramentaNoTraco {
   nome: string;
   estado: EstadoDaFerramenta;
-  /** Mensagem do erro, truncada. `null` quando a chamada deu certo. */
+
   erro: string | null;
-  /**
-   * O CÓDIGO da recusa, quando ela tem um (`sem_destino`, `fora_da_conversa`,
-   * `reabertura_cria_novo`).
-   */
+
   codigo?: string;
   duracao_ms: number;
   /**
@@ -27,38 +24,32 @@ export interface FerramentaNoTraco {
   encerra_turno?: true;
 }
 
-/**
- * Teto de chamadas registradas por turno. Um turno que entra em laço chama
- * dezenas de ferramentas;
- */
+
 export const LIMITE_DE_FERRAMENTAS = 50;
 
-/** Teto da mensagem de erro guardada. Stack trace inteiro não cabe e não ajuda. */
+
 export const LIMITE_DO_ERRO = 300;
 
-/** O que se sabe do turno no momento de fechar a linha. */
+
 export type StatusDoTurno = "completed" | "failed" | "aborted";
 
-/**
- * O que o próprio turno SABE e o envoltório não: preenchido durante a execução
- * e lido na hora de gravar.
- */
+
 export interface DesfechoDoTurno {
   messagesSent?: number;
   provider?: string | null;
   model?: string | null;
   abortReason?: string | null;
-  /** O agente que o turno RESOLVEU (follow-up e caso não o recebem do chamador). */
+
   config?: TurnAgentResolution["config"] | null;
-  /** Mensagens do histórico que de fato entraram na abertura, já depois da compactação. */
+
   historicoMensagens?: number;
 }
 
 export interface EntradaDoTraco {
   organizationId: string;
-  /** `job_id` do turno real; `null` só na prévia (que não tem job). */
+
   jobId: string | null;
-  /** `run_id` da prévia — chave do traço quando não há job. */
+
   previewRunId: string | null;
   conversationId: string | null;
   contactId: string | null;
@@ -72,16 +63,16 @@ export interface EntradaDoTraco {
   provider: string | null;
   model: string | null;
   messagesSent: number;
-  /** Quantas mensagens de histórico o turno carregou (a janela real, não a pedida). */
+
   historicoMensagens: number | null;
-  /** Ids das fontes de conhecimento ligadas ao agente neste turno. */
+
   knowledgeSourceIds: readonly string[];
   ferramentas: readonly FerramentaNoTraco[];
-  /** O coletor descartou chamadas pelo teto (ele já entrega a lista cortada). */
+
   ferramentasTruncadas?: boolean;
 }
 
-/** A linha, já normalizada — o que vai para o banco. */
+
 export interface TracoDoTurno {
   organization_id: string;
   job_id: string | null;
@@ -104,81 +95,72 @@ export interface TracoDoTurno {
   ferramentas_truncadas: boolean;
 }
 
-/**
- * Coletor por turno. O estado vive no closure — como o breaker, ele nasce e
- * morre com o turno, e por isso não há como um turno ler a ferramenta do outro.
- */
+
 export interface ColetorDeFerramentas {
-  registrar(chamada: FerramentaNoTraco): void;
+  registrar(call: FerramentaNoTraco): void;
   listar(): FerramentaNoTraco[];
-  /** `true` quando alguma chamada foi descartada pelo teto — o traço não mente. */
+
   truncado(): boolean;
 }
 
 export interface OpcoesDoColetor {
-  /** Teto de chamadas guardadas (default `LIMITE_DE_FERRAMENTAS`). */
+
   limite?: number;
-  /** Teto do texto de erro (default `LIMITE_DO_ERRO`). */
+
   limiteDoErro?: number;
 }
 
-export function criarColetorDeFerramentas(opcoes: OpcoesDoColetor = {}): ColetorDeFerramentas {
-  const limite = opcoes.limite ?? LIMITE_DE_FERRAMENTAS;
-  const limiteDoErro = opcoes.limiteDoErro ?? LIMITE_DO_ERRO;
-  const chamadas: FerramentaNoTraco[] = [];
-  let truncou = false;
+export function criarColetorDeFerramentas(optionsLocal: OpcoesDoColetor = {}): ColetorDeFerramentas {
+  const limit = optionsLocal.limite ?? LIMITE_DE_FERRAMENTAS;
+  const limitOfError = optionsLocal.limiteDoErro ?? LIMITE_DO_ERRO;
+  const calls: FerramentaNoTraco[] = [];
+  let truncated = false;
 
   return {
-    registrar(chamada: FerramentaNoTraco): void {
-      if (chamadas.length >= limite) {
-        // O corte é AVISADO, não silencioso: quem lê o traço precisa saber que
-        // a lista está incompleta em vez de concluir que o turno parou ali.
-        truncou = true;
+    registrar(callLocal: FerramentaNoTraco): void {
+      if (calls.length >= limit) {
+
+
+        truncated = true;
         return;
       }
-      chamadas.push({
-        nome: chamada.nome,
-        estado: chamada.estado,
-        erro: chamada.erro === null ? null : chamada.erro.slice(0, limiteDoErro),
-        ...(chamada.codigo === undefined ? {} : { codigo: chamada.codigo }),
-        duracao_ms: Math.max(0, Math.round(chamada.duracao_ms)),
-        ...(chamada.encerra_turno === true ? { encerra_turno: true } : {}),
+      calls.push({
+        nome: callLocal.nome,
+        estado: callLocal.estado,
+        erro: callLocal.erro === null ? null : callLocal.erro.slice(0, limitOfError),
+        ...(callLocal.codigo === undefined ? {} : { codigo: callLocal.codigo }),
+        duracao_ms: Math.max(0, Math.round(callLocal.duracao_ms)),
+        ...(callLocal.encerra_turno === true ? { encerra_turno: true } : {}),
       });
     },
     listar(): FerramentaNoTraco[] {
-      return chamadas.slice();
+      return calls.slice();
     },
     truncado(): boolean {
-      return truncou;
+      return truncated;
     },
   };
 }
 
-/**
- * O ESTADO da chamada no traço usa a MESMA régua do audit e do gate
- * `registro_sem_efeito` (#4342): `lib/mcp/desfecho-da-chamada.ts`.
- */
 
-/**
- * Bloqueio do circuit breaker é uma FALHA para quem lê o traço, mas de outra
- * natureza:
- */
-function ehBloqueioDoBreaker(result: unknown): boolean {
+
+
+function isBlockOfBreaker(result: unknown): boolean {
   if (typeof result !== "object" || result === null) return false;
-  const erro = (result as { error?: { code?: unknown } }).error;
-  const codigo = erro?.code;
-  return typeof codigo === "string" && codigo.startsWith("circuit_breaker");
+  const errorLocal = (result as { error?: { code?: unknown } }).error;
+  const codeLocal = errorLocal?.code;
+  return typeof codeLocal === "string" && codeLocal.startsWith("circuit_breaker");
 }
 
-function mensagemDoResultado(result: unknown): string | null {
+function messageOfResult(result: unknown): string | null {
   if (typeof result !== "object" || result === null) return null;
-  const erro = (result as { error?: unknown }).error;
-  if (typeof erro === "string") return erro;
-  if (typeof erro === "object" && erro !== null) {
-    const msg = (erro as { message?: unknown }).message;
+  const errorLocal2 = (result as { error?: unknown }).error;
+  if (typeof errorLocal2 === "string") return errorLocal2;
+  if (typeof errorLocal2 === "object" && errorLocal2 !== null) {
+    const msg = (errorLocal2 as { message?: unknown }).message;
     if (typeof msg === "string") return msg;
-    const codigo = (erro as { code?: unknown }).code;
-    if (typeof codigo === "string") return codigo;
+    const codeLocal2 = (errorLocal2 as { code?: unknown }).code;
+    if (typeof codeLocal2 === "string") return codeLocal2;
   }
   return null;
 }
@@ -188,116 +170,116 @@ interface FerramentaEnvolvivel {
   execute?: AnyExecute;
 }
 
-/** Envolve as ferramentas do run para REGISTRAR cada chamada no coletor do turno. */
+
 export function envolverFerramentasComTraco(
   tools: ToolSet,
-  coletor: ColetorDeFerramentas | undefined,
-  agora: () => number = () => Date.now(),
+  collector: ColetorDeFerramentas | undefined,
+  nowLocal: () => number = () => Date.now(),
 ): ToolSet {
-  if (coletor === undefined) return tools;
+  if (collector === undefined) return tools;
 
-  const envolver = (nome: string, execute: AnyExecute): AnyExecute => {
+  const wrap = (name: string, execute: AnyExecute): AnyExecute => {
     return async (input: unknown, options: unknown): Promise<unknown> => {
-      const inicio = agora();
-      const marca =
+      const start = nowLocal();
+      const mark =
         typeof input === "object" && input !== null && (input as { encerra_turno?: unknown }).encerra_turno === true
           ? ({ encerra_turno: true } as const)
           : {};
       try {
-        const resultado = await execute(input, options);
-        // Régua ÚNICA do desfecho (`lib/mcp/desfecho-da-chamada.ts`), a mesma do
-        // audit e do gate `registro_sem_efeito`:
-        const recusa = ehBloqueioDoBreaker(resultado) ? null : recusaDaChamada(resultado);
-        const estado: EstadoDaFerramenta = ehBloqueioDoBreaker(resultado)
+        const resultLocal = await execute(input, options);
+
+
+        const rejection = isBlockOfBreaker(resultLocal) ? null : recusaDaChamada(resultLocal);
+        const state: EstadoDaFerramenta = isBlockOfBreaker(resultLocal)
           ? "bloqueada"
-          : recusa !== null
+          : rejection !== null
             ? "falhou"
             : "ok";
-        coletor.registrar({
-          nome,
-          estado,
+        collector.registrar({
+          nome: name,
+          estado: state,
           erro:
-            estado === "ok"
+            state === "ok"
               ? null
-              : (recusa?.mensagem ?? mensagemDoResultado(resultado)),
-          ...(recusa?.codigo ? { codigo: recusa.codigo } : {}),
-          duracao_ms: agora() - inicio,
-          ...marca,
+              : (rejection?.mensagem ?? messageOfResult(resultLocal)),
+          ...(rejection?.codigo ? { codigo: rejection.codigo } : {}),
+          duracao_ms: nowLocal() - start,
+          ...mark,
         });
-        return resultado;
-      } catch (erro) {
-        coletor.registrar({
-          nome,
+        return resultLocal;
+      } catch (errorLocal3) {
+        collector.registrar({
+          nome: name,
           estado: "falhou",
-          erro: erro instanceof Error ? erro.message : String(erro),
-          duracao_ms: agora() - inicio,
-          ...marca,
+          erro: errorLocal3 instanceof Error ? errorLocal3.message : String(errorLocal3),
+          duracao_ms: nowLocal() - start,
+          ...mark,
         });
-        // Relança o MESMO erro: observar não pode engolir a falha do turno.
-        throw erro;
+
+        throw errorLocal3;
       }
     };
   };
 
-  const envolvidas: ToolSet = {};
-  for (const [nome, def] of Object.entries(tools)) {
-    const ferramenta = def as FerramentaEnvolvivel;
-    if (ferramenta.execute === undefined) {
-      envolvidas[nome] = def;
+  const involved: ToolSet = {};
+  for (const [nameLocal, def] of Object.entries(tools)) {
+    const tool = def as FerramentaEnvolvivel;
+    if (tool.execute === undefined) {
+      involved[nameLocal] = def;
       continue;
     }
-    envolvidas[nome] = {
+    involved[nameLocal] = {
       ...def,
-      execute: envolver(nome, ferramenta.execute.bind(def) as AnyExecute),
+      execute: wrap(nameLocal, tool.execute.bind(def) as AnyExecute),
     } as typeof def;
   }
-  return envolvidas;
+  return involved;
 }
 
-/** Coluna uuid com `''` vira `NULL`: a prévia monta ids vazios para "cenário". */
-function uuidOuNulo(valor: string | null): string | null {
-  return valor === null || valor.trim() === "" ? null : valor;
+
+function uuidOuNullValue(value: string | null): string | null {
+  return value === null || value.trim() === "" ? null : value;
 }
 
-/** Normaliza a entrada na linha do banco — sem I/O, sem relógio, sem closure. */
-export function montarTracoDoTurno(entrada: EntradaDoTraco): TracoDoTurno {
-  const limiteDoErro = LIMITE_DO_ERRO;
+
+export function montarTracoDoTurno(inputLocal: EntradaDoTraco): TracoDoTurno {
+  const limitOfErrorLocal = LIMITE_DO_ERRO;
   return {
-    organization_id: entrada.organizationId,
-    job_id: entrada.jobId,
-    preview_run_id: uuidOuNulo(entrada.previewRunId),
-    conversation_id: uuidOuNulo(entrada.conversationId),
-    contact_id: uuidOuNulo(entrada.contactId),
-    agent_id: uuidOuNulo(entrada.agentId),
-    agent_version_id: uuidOuNulo(entrada.agentVersionId),
-    is_dry_run: entrada.isDryRun,
-    status: entrada.status,
-    abort_reason: entrada.abortReason,
-    error_code: entrada.errorCode,
+    organization_id: inputLocal.organizationId,
+    job_id: inputLocal.jobId,
+    preview_run_id: uuidOuNullValue(inputLocal.previewRunId),
+    conversation_id: uuidOuNullValue(inputLocal.conversationId),
+    contact_id: uuidOuNullValue(inputLocal.contactId),
+    agent_id: uuidOuNullValue(inputLocal.agentId),
+    agent_version_id: uuidOuNullValue(inputLocal.agentVersionId),
+    is_dry_run: inputLocal.isDryRun,
+    status: inputLocal.status,
+    abort_reason: inputLocal.abortReason,
+    error_code: inputLocal.errorCode,
     error_message:
-      entrada.errorMessage === null ? null : entrada.errorMessage.slice(0, limiteDoErro),
-    provider: entrada.provider,
-    model: entrada.model,
-    messages_sent: Math.max(0, entrada.messagesSent),
-    historico_mensagens: entrada.historicoMensagens,
-    knowledge_source_ids: [...entrada.knowledgeSourceIds],
-    ferramentas: entrada.ferramentas.slice(0, LIMITE_DE_FERRAMENTAS).map((f) => ({
+      inputLocal.errorMessage === null ? null : inputLocal.errorMessage.slice(0, limitOfErrorLocal),
+    provider: inputLocal.provider,
+    model: inputLocal.model,
+    messages_sent: Math.max(0, inputLocal.messagesSent),
+    historico_mensagens: inputLocal.historicoMensagens,
+    knowledge_source_ids: [...inputLocal.knowledgeSourceIds],
+    ferramentas: inputLocal.ferramentas.slice(0, LIMITE_DE_FERRAMENTAS).map((f) => ({
       nome: f.nome,
       estado: f.estado,
-      erro: f.erro === null ? null : f.erro.slice(0, limiteDoErro),
+      erro: f.erro === null ? null : f.erro.slice(0, limitOfErrorLocal),
       ...(f.codigo === undefined ? {} : { codigo: f.codigo }),
       duracao_ms: Math.max(0, Math.round(f.duracao_ms)),
       ...(f.encerra_turno === true ? { encerra_turno: true as const } : {}),
     })),
     ferramentas_truncadas:
-      entrada.ferramentasTruncadas === true || entrada.ferramentas.length > LIMITE_DE_FERRAMENTAS,
+      inputLocal.ferramentasTruncadas === true || inputLocal.ferramentas.length > LIMITE_DE_FERRAMENTAS,
   };
 }
 
-/** Grava a linha do turno. Melhor-esforço por contrato: NUNCA lança. */
+
 export async function registrarTracoDoTurno(
   pool: pg.Pool,
-  traco: TracoDoTurno,
+  trace: TracoDoTurno,
   log?: Logger,
 ): Promise<void> {
   try {
@@ -373,34 +355,34 @@ export async function registrarTracoDoTurno(
          ferramentas_truncadas = excluded.ferramentas_truncadas,
          updated_at = now()`,
       [
-        traco.organization_id,
-        traco.job_id,
-        traco.knowledge_source_ids,
-        traco.preview_run_id,
-        traco.conversation_id,
-        traco.contact_id,
-        traco.agent_id,
-        traco.agent_version_id,
-        traco.is_dry_run,
-        traco.status,
-        traco.abort_reason,
-        traco.error_code,
-        traco.error_message,
-        traco.provider,
-        traco.model,
-        traco.messages_sent,
-        traco.historico_mensagens,
-        JSON.stringify(traco.ferramentas),
-        traco.ferramentas_truncadas,
+        trace.organization_id,
+        trace.job_id,
+        trace.knowledge_source_ids,
+        trace.preview_run_id,
+        trace.conversation_id,
+        trace.contact_id,
+        trace.agent_id,
+        trace.agent_version_id,
+        trace.is_dry_run,
+        trace.status,
+        trace.abort_reason,
+        trace.error_code,
+        trace.error_message,
+        trace.provider,
+        trace.model,
+        trace.messages_sent,
+        trace.historico_mensagens,
+        JSON.stringify(trace.ferramentas),
+        trace.ferramentas_truncadas,
       ],
     );
-  } catch (erro) {
-    // Observabilidade que derruba o atendimento é pior do que não ter
-    // observabilidade: aqui se avisa e o turno segue.
+  } catch (errorLocal4) {
+
+
     log?.warn("traço do turno não gravado (o turno segue)", {
-      job_id: traco.job_id,
-      preview_run_id: traco.preview_run_id,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      job_id: trace.job_id,
+      preview_run_id: trace.preview_run_id,
+      erro: errorLocal4 instanceof Error ? errorLocal4.message : String(errorLocal4),
     });
   }
 }

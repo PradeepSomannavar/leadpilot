@@ -5,19 +5,19 @@ import {
 } from "@/lib/agenda/google/config";
 import { appDaMeta, invalidarAppDaMeta } from "@/lib/channels/meta/app";
 
-/** O banco falso. O portão segura UMA leitura em voo; o sinal é conferido. */
-const banco = vi.hoisted(() => ({
+
+const database = vi.hoisted(() => ({
   linha: null as Record<string, unknown> | null,
   leituras: 0,
   sinalVisto: undefined as AbortSignal | undefined,
   portao: null as { liberar: () => void; esperar: Promise<void> } | null,
 }));
 
-async function selectComPortao(sinal: AbortSignal | undefined) {
-  banco.sinalVisto = sinal;
-  banco.leituras += 1;
-  const capturada = banco.linha;
-  if (banco.portao) await banco.portao.esperar;
+async function selectWithPortao(sign: AbortSignal | undefined) {
+  database.sinalVisto = sign;
+  database.leituras += 1;
+  const capturada = database.linha;
+  if (database.portao) await database.portao.esperar;
   return { data: capturada, error: null };
 }
 
@@ -26,8 +26,8 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: () => ({
       select: () => ({
         eq: () => ({
-          abortSignal: (sinal: AbortSignal) => ({
-            maybeSingle: () => selectComPortao(sinal),
+          abortSignal: (sign: AbortSignal) => ({
+            maybeSingle: () => selectWithPortao(sign),
           }),
         }),
       }),
@@ -35,27 +35,27 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-/** "Decifra" marcando o texto cifrado — o bastante para distinguir as versões. */
+
 vi.mock("@/lib/webhooks/secrets", () => ({
-  decryptWebhookSecret: async (_admin: unknown, cifrado: string) => `claro:${cifrado}`,
+  decryptWebhookSecret: async (admin: unknown, encrypted: string) => `claro:${encrypted}`,
 }));
 
-interface Caminho {
+interface Path {
   nome: string;
-  /** A linha no banco ANTES da escrita. */
+
   antes: Record<string, unknown>;
-  /** A linha no banco DEPOIS da escrita — o que tem de aparecer. */
+
   depois: Record<string, unknown>;
-  /** O que quem chama lê, reduzido ao campo que a escrita muda. */
+
   ler: () => Promise<string | null>;
   invalidar: () => void;
-  /** O que a leitura em voo, presa no portão, devolve. */
+
   velho: string;
-  /** O que a leitura seguinte, já com a guarda, devolve. */
+
   novo: string;
 }
 
-const CAMINHOS: Caminho[] = [
+const PATHS: Path[] = [
   {
     nome: "credencial do Google Agenda (lib/agenda/google/config.ts)",
     antes: { client_id: "id-velho", client_secret_encrypted: "cif-velho" },
@@ -77,84 +77,84 @@ const CAMINHOS: Caminho[] = [
 ];
 
 beforeEach(() => {
-  banco.linha = null;
-  banco.leituras = 0;
-  banco.sinalVisto = undefined;
-  banco.portao = null;
-  // Isolamento pela porta do PRODUTO (o memo mora no `globalThis`, que o
-  // `resetModules` não limpa), não apagando a chave do `globalThis` na mão.
+  database.linha = null;
+  database.leituras = 0;
+  database.sinalVisto = undefined;
+  database.portao = null;
+
+
   invalidarCredencialDoGoogle();
   invalidarAppDaMeta();
 });
 
 afterEach(() => {
-  banco.portao = null;
+  database.portao = null;
 });
 
-describe.each(CAMINHOS)("guarda de geração — $nome", (caminho) => {
-  it("CONTROLE: o dublê segura a leitura em voo — a consulta sai ANTES do portão", async () => {
-    // Sem este caso, o caso da corrida passaria verde com um dublê que nunca
-    // segura leitura nenhuma, e nenhuma corrida teria sido reproduzida.
-    banco.linha = caminho.antes;
-    let liberar!: () => void;
-    banco.portao = { liberar: () => {}, esperar: new Promise<void>((r) => (liberar = r)) };
-    const emVoo = caminho.ler();
+describe.each(PATHS)("generation guard — $name", (path) => {
+  it("CONTROL: the stuntman holds the reading in flight — the consultation leaves BEFORE the gate", async () => {
+
+
+    database.linha = path.antes;
+    let release!: () => void;
+    database.portao = { liberar: () => {}, esperar: new Promise<void>((r) => (release = r)) };
+    const inVoo = path.ler();
     expect(
-      banco.leituras,
+      database.leituras,
       "a consulta tem de ter SAÍDO ao banco antes de travar no portão",
     ).toBe(1);
-    liberar();
-    await emVoo;
+    release();
+    await inVoo;
   });
 
-  it("a consulta continua levando `signal` — a linha do abortSignal não saiu", async () => {
-    banco.linha = caminho.antes;
-    expect(await caminho.ler()).toBe(caminho.velho);
-    expect(banco.sinalVisto, "o select precisa levar um AbortSignal").toBeInstanceOf(
+  it("the query continues to take `signal` — the abortSignal line did not exit", async () => {
+    database.linha = path.antes;
+    expect(await path.ler()).toBe(path.velho);
+    expect(database.sinalVisto, "o select precisa levar um AbortSignal").toBeInstanceOf(
       AbortSignal,
     );
   });
 
-  it("a leitura em voo NÃO reinstala o valor velho no memo", async () => {
-    banco.linha = caminho.antes;
+  it("in-flight reading does NOT reinstate the old value in the memo", async () => {
+    database.linha = path.antes;
 
-    // 1. Um render começa com o memo vazio: a 1ª leitura vai ao banco e trava
-    //    no portão, ainda com a linha de ANTES da escrita.
-    let liberar!: () => void;
-    banco.portao = { liberar: () => {}, esperar: new Promise<void>((r) => (liberar = r)) };
-    const emVoo = caminho.ler();
-    expect(banco.leituras, "controle: a leitura em voo saiu ao banco").toBe(1);
 
-    // 2. No meio dela, a escrita grava e invalida — a ordem de toda rota e
-    //    server action que grava estas credenciais.
-    banco.linha = caminho.depois;
-    caminho.invalidar();
 
-    liberar();
+    let release!: () => void;
+    database.portao = { liberar: () => {}, esperar: new Promise<void>((r) => (release = r)) };
+    const inVoo = path.ler();
+    expect(database.leituras, "controle: a leitura em voo saiu ao banco").toBe(1);
+
+
+
+    database.linha = path.depois;
+    path.invalidar();
+
+    release();
     expect(
-      await emVoo,
+      await inVoo,
       "controle: a leitura em voo tem mesmo de voltar com o valor velho",
-    ).toBe(caminho.velho);
+    ).toBe(path.velho);
 
-    banco.portao = null;
-    const leiturasAntes = banco.leituras;
-    const depois = await caminho.ler();
+    database.portao = null;
+    const readingsBefore = database.leituras;
+    const after = await path.ler();
     expect(
-      banco.leituras,
+      database.leituras,
       "a leitura seguinte tem de ir ao banco — o memo não pode ter sido reinstalado",
-    ).toBeGreaterThan(leiturasAntes);
-    expect(depois, "a leitura seguinte tem de enxergar a escrita").toBe(caminho.novo);
+    ).toBeGreaterThan(readingsBefore);
+    expect(after, "a leitura seguinte tem de enxergar a escrita").toBe(path.novo);
   });
 
-  it("CONTROLE: sem escrita no meio, a 2ª leitura continua vindo do memo", async () => {
-    banco.linha = caminho.antes;
-    const primeira = await caminho.ler();
-    const leiturasDepoisDaPrimeira = banco.leituras;
-    expect(leiturasDepoisDaPrimeira, "a primeira leitura tem de ter ido ao banco").toBe(1);
-    const segunda = await caminho.ler();
-    expect(banco.leituras, "a segunda leitura tem de vir do memo").toBe(
-      leiturasDepoisDaPrimeira,
+  it("CONTROL: without writing in the middle, the 2nd reading continues to come from the memo", async () => {
+    database.linha = path.antes;
+    const first = await path.ler();
+    const readingsAfterOfFirst = database.leituras;
+    expect(readingsAfterOfFirst, "a primeira leitura tem de ter ido ao banco").toBe(1);
+    const second = await path.ler();
+    expect(database.leituras, "a segunda leitura tem de vir do memo").toBe(
+      readingsAfterOfFirst,
     );
-    expect(segunda).toBe(primeira);
+    expect(second).toBe(first);
   });
 });

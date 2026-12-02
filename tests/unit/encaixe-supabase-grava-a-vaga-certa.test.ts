@@ -5,14 +5,14 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }
 import { decideEncaixe } from "@/lib/agenda/lista-de-espera";
 import { inscreverNaEspera, lerJanelas } from "@/lib/agenda/encaixe-supabase";
 
-describe("as janelas da inscrição falham fechado", () => {
-  it("lista vazia é qualquer horário", () => {
+describe("registration windows fail closed", () => {
+  it("empty list is any time", () => {
     expect(lerJanelas([])).toEqual([]);
   });
 
-  it("janela válida passa", () => {
-    const janela = { dow: 2, start: "09:00", end: "12:00" };
-    expect(lerJanelas([janela])).toEqual([janela]);
+  it("valid window passes", () => {
+    const window = { dow: 2, start: "09:00", end: "12:00" };
+    expect(lerJanelas([window])).toEqual([window]);
   });
 
   it.each([
@@ -21,17 +21,17 @@ describe("as janelas da inscrição falham fechado", () => {
     ["hora que não é hora", [{ dow: 2, start: "25:00", end: "26:00" }]],
     ["início depois do fim", [{ dow: 2, start: "12:00", end: "09:00" }]],
     ["não é lista", { dow: 2 }],
-  ])("%s não vira qualquer horário", (_caso, bruto) => {
+  ])("%s does not change at any time", (caseValue, bruto) => {
     expect(lerJanelas(bruto)).toBeNull();
   });
 
-  it("controle positivo: lista vazia casa num domingo de madrugada, por isso o `null` importa", () => {
-    const inicio = new Date("2026-11-08T05:00:00.000Z");
-    const decisao = decideEncaixe(
+  it("positive control: empty list goes home on a Sunday morning, so `null` matters", () => {
+    const start = new Date("2026-11-08T05:00:00.000Z");
+    const decision = decideEncaixe(
       {
         appointmentId: "v",
-        startsAt: inicio,
-        endsAt: new Date(inicio.getTime() + 3_600_000),
+        startsAt: start,
+        endsAt: new Date(start.getTime() + 3_600_000),
         ownerUserId: null,
         timeZone: "America/Sao_Paulo",
       },
@@ -49,12 +49,12 @@ describe("as janelas da inscrição falham fechado", () => {
       },
       new Date("2026-11-07T05:00:00.000Z"),
     );
-    expect(decisao).toEqual({ cabe: true });
+    expect(decision).toEqual({ cabe: true });
   });
 });
 
-describe("pedir encaixe", () => {
-  const pedido = {
+describe("ask for fitting", () => {
+  const order = {
     organizationId: "org-1",
     contactId: "contato-a",
     eventTypeId: "limpeza",
@@ -63,34 +63,34 @@ describe("pedir encaixe", () => {
     createdByKind: "user" as const,
   };
 
-  /** O índice único parcial é do banco; aqui basta o que ele devolve. */
-  function dublê() {
-    const linhas: Array<Record<string, unknown>> = [];
-    const leitura = {
-      eq: () => leitura,
-      in: () => leitura,
-      maybeSingle: async () => ({ data: linhas[0] ?? null, error: null }),
+
+  function dubl() {
+    const rows: Array<Record<string, unknown>> = [];
+    const reading = {
+      eq: () => reading,
+      in: () => reading,
+      maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
     };
     return {
-      linhas,
+      linhas: rows,
       from: () => ({
-        insert: (linha: Record<string, unknown>) => ({
+        insert: (row: Record<string, unknown>) => ({
           select: () => ({
             maybeSingle: async () => {
-              if (linhas.length > 0) return { data: null, error: { code: "23505", message: "duplicada" } };
-              linhas.push({ ...linha, id: "espera-1" });
-              return { data: linhas[0], error: null };
+              if (rows.length > 0) return { data: null, error: { code: "23505", message: "duplicada" } };
+              rows.push({ ...row, id: "espera-1" });
+              return { data: rows[0], error: null };
             },
           }),
         }),
-        select: () => leitura,
+        select: () => reading,
       }),
     };
   }
 
-  it("grava o consentimento junto da inscrição", async () => {
-    const db = dublê();
-    const r = await inscreverNaEspera(db as never, pedido);
+  it("records consent with registration", async () => {
+    const db = dubl();
+    const r = await inscreverNaEspera(db as never, order);
     expect(r).toMatchObject({ inscrito: true, jaEstava: false });
     expect(db.linhas[0]).toMatchObject({
       consentimento_em: "2026-11-06T10:00:00.000Z",
@@ -98,11 +98,11 @@ describe("pedir encaixe", () => {
     });
   });
 
-  it("pedir de novo devolve a MESMA inscrição, sem duplicar a pessoa", async () => {
-    const db = dublê();
-    await inscreverNaEspera(db as never, pedido);
-    const segunda = await inscreverNaEspera(db as never, pedido);
-    expect(segunda).toEqual({ inscrito: true, esperaId: "espera-1", jaEstava: true });
+  it("requesting again returns the SAME registration, without duplicating the person", async () => {
+    const db = dubl();
+    await inscreverNaEspera(db as never, order);
+    const second = await inscreverNaEspera(db as never, order);
+    expect(second).toEqual({ inscrito: true, esperaId: "espera-1", jaEstava: true });
     expect(db.linhas).toHaveLength(1);
   });
 });

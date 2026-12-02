@@ -1,30 +1,30 @@
 // @vitest-environment node
-//
-// CRIAR DIRETO NUMA ETAPA DE PERDA SEM MOTIVO RESPONDE 422, NÃO 500 (#2743) ──
-//
-// ─── O defeito, medido na vps-teste pela prova do #2713 ──────────────────────
-//
-// `POST /api/v1/leads` com `stage_id` de uma etapa de perda ("Perdido") e sem
-// motivo devolvia HTTP 500 `{"code":"internal_error","message":"lost_reason_required"}`:
-// o trigger `fn_validate_lost_reason_required` (supabase/baseline.sql) levanta
-// `22023`, e o INSERT em `createLeadHandler` convertia QUALQUER erro do banco
-// em `ApiError(500, "internal_error")`. O 500 vai para o Sentry como erro
-// interno e não diz a quem opera o que fazer — o mesmo caso, no arrasto e no
-// `/lose`, já era 422 `lost_reason_required`.
-//
-// ─── O que estes casos provam ────────────────────────────────────────────────
-//
-// 1. o INSERT recusado pelo trigger (`22023` `lost_reason_required`) chega como
-//    422 `lost_reason_required` com a MESMA frase traduzida que o `/lose`
-//    devolve — e NUNCA como 500;
-// 2. a CHECK `crm_leads_lost_reason_required` (`23514`) — a outra recusa da
-//    mesma classe — vira o MESMO 422;
-// 3. controle negativo: um erro do banco que NÃO é desta classe continua 500
-//    `internal_error` (a conversão é da classe certa, não de tudo);
-// 4. controle positivo: sem erro no INSERT, a criação passa como antes.
-//
-// Sabotagem esperada: sem a conversão em `createLeadHandler`, os casos 1 e 2
-// ficam vermelhos (recebem `status: 500, code: "internal_error"`).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
@@ -38,9 +38,9 @@ import { createLeadHandler } from "@/app/api/v1/leads/_handler";
 import { recusaDeMotivoDaPerda } from "@/lib/leads/motivo-da-perda";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const FUNIL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const ETAPA_PERDA = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-const LEAD_NOVO = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const STAGE_LOSS = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+const LEAD_NEW = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
 const ctx = {
   organization_id: ORG,
@@ -50,117 +50,117 @@ const ctx = {
 };
 
 const payload = {
-  pipeline_id: FUNIL,
-  stage_id: ETAPA_PERDA,
+  pipeline_id: PIPELINE,
+  stage_id: STAGE_LOSS,
   title: "Negócio criado na etapa de perda",
   tags: [],
   source: "manual",
 };
 
-/** A recusa do Postgres, como ela chega pelo supabase-js. */
-type RecusaDoBanco = { code: string; message: string };
 
-function supabaseQueRecusaNoInsert(recusa: RecusaDoBanco | null) {
-  const inseridos: Record<string, unknown>[] = [];
+type RefusalDatabase = { code: string; message: string };
 
-  const from = (tabela: string) => {
+function supabaseThatRefusalInInsert(refusal: RefusalDatabase | null) {
+  const inserted: Record<string, unknown>[] = [];
+
+  const from = (table: string) => {
     const q: Record<string, unknown> = {};
-    const cadeia = () => q;
-    for (const nome of ["select", "eq", "neq", "is", "order", "limit"]) q[nome] = cadeia;
-    q.insert = (linha: Record<string, unknown>) => {
-      inseridos.push(linha);
+    const chain = () => q;
+    for (const name of ["select", "eq", "neq", "is", "order", "limit"]) q[name] = chain;
+    q.insert = (row: Record<string, unknown>) => {
+      inserted.push(row);
       return q;
     };
     q.maybeSingle = async () => {
-      if (tabela === "crm_stages") {
+      if (table === "crm_stages") {
         return {
-          data: { id: ETAPA_PERDA, pipeline_id: FUNIL, organization_id: ORG, is_lost: true },
+          data: { id: STAGE_LOSS, pipeline_id: PIPELINE, organization_id: ORG, is_lost: true },
           error: null,
         };
       }
-      if (tabela === "crm_pipelines") return { data: { settings: null }, error: null };
-      if (tabela === "organizations") return { data: { currency: "BRL" }, error: null };
-      // A leitura do MAX(position_in_stage): sem linhas, sem erro.
+      if (table === "crm_pipelines") return { data: { settings: null }, error: null };
+      if (table === "organizations") return { data: { currency: "BRL" }, error: null };
+
       return { data: null, error: null };
     };
     q.single = async () =>
-      recusa
-        ? { data: null, error: recusa }
-        : { data: { ...inseridos.at(-1), id: LEAD_NOVO }, error: null };
+      refusal
+        ? { data: null, error: refusal }
+        : { data: { ...inserted.at(-1), id: LEAD_NEW }, error: null };
     q.then = (ok: (v: { data: null; error: null }) => void) => ok({ data: null, error: null });
     return q;
   };
 
-  return { cliente: { from } as never, inseridos };
+  return { cliente: { from } as never, inseridos: inserted };
 }
 
-/** O mesmo texto que a rota `/leads/{id}/lose` devolve para esta recusa. */
-const MENSAGEM_TRADUZIDA = recusaDeMotivoDaPerda("en").mensagem;
+
+const MESSAGE_TRADUZIDA = recusaDeMotivoDaPerda("en").mensagem;
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("createLeadHandler — nascer numa etapa de perda sem motivo (#2743)", () => {
-  it("o trigger `22023` chega como 422 lost_reason_required com a mensagem traduzida", async () => {
-    const { cliente, inseridos } = supabaseQueRecusaNoInsert({
+describe("createLeadHandler — spawn in a loss stage for no reason (#2743)", () => {
+  it("the `22023` trigger arrives as 422 lost_reason_required with the translated message", async () => {
+    const { cliente: customer, inseridos: inserted } = supabaseThatRefusalInInsert({
       code: "22023",
       message: "lost_reason_required",
     });
 
-    const erro = await createLeadHandler(cliente, ctx, payload).catch((e: unknown) => e);
+    const error = await createLeadHandler(customer, ctx, payload).catch((e: unknown) => e);
 
-    expect(erro).toMatchObject({
+    expect(error).toMatchObject({
       name: "ApiError",
       status: 422,
       code: "lost_reason_required",
     });
-    // A MESMA frase de `/lose` e do arrasto — em pt-BR, não o texto cru do banco.
-    expect((erro as Error).message).toBe(MENSAGEM_TRADUZIDA);
-    // A prova do #2743: a conversão é PARA 422, e não "não-500 qualquer".
-    expect((erro as { status: number }).status).not.toBe(500);
-    // A recusa vem do banco: o INSERT foi tentado e foi o Postgres que barrou.
-    expect(inseridos).toHaveLength(1);
+
+    expect((error as Error).message).toBe(MESSAGE_TRADUZIDA);
+
+    expect((error as { status: number }).status).not.toBe(500);
+
+    expect(inserted).toHaveLength(1);
   });
 
-  it("a CHECK `crm_leads_lost_reason_required` (`23514`) chega como o MESMO 422", async () => {
-    const { cliente } = supabaseQueRecusaNoInsert({
+  it("CHECK `crm_leads_lost_reason_required` (`23514`) arrives as the SAME 422", async () => {
+    const { cliente: customer } = supabaseThatRefusalInInsert({
       code: "23514",
       message:
         'new row for relation "crm_leads" violates check constraint "crm_leads_lost_reason_required"',
     });
 
-    const erro = await createLeadHandler(cliente, ctx, payload).catch((e: unknown) => e);
+    const error = await createLeadHandler(customer, ctx, payload).catch((e: unknown) => e);
 
-    expect(erro).toMatchObject({
+    expect(error).toMatchObject({
       name: "ApiError",
       status: 422,
       code: "lost_reason_required",
     });
-    expect((erro as Error).message).toBe(MENSAGEM_TRADUZIDA);
+    expect((error as Error).message).toBe(MESSAGE_TRADUZIDA);
   });
 
-  it("um erro do banco que NÃO é desta classe continua 500 internal_error", async () => {
-    const { cliente } = supabaseQueRecusaNoInsert({
+  it("a bank error that is NOT of this class remains 500 internal_error", async () => {
+    const { cliente: customer } = supabaseThatRefusalInInsert({
       code: "57014",
       message: "canceling statement due to statement timeout",
     });
 
-    const erro = await createLeadHandler(cliente, ctx, payload).catch((e: unknown) => e);
+    const error = await createLeadHandler(customer, ctx, payload).catch((e: unknown) => e);
 
-    expect(erro).toMatchObject({
+    expect(error).toMatchObject({
       name: "ApiError",
       status: 500,
       code: "internal_error",
     });
   });
 
-  it("sem recusa no INSERT, a criação passa como antes", async () => {
-    const { cliente, inseridos } = supabaseQueRecusaNoInsert(null);
+  it("without refusal on INSERT, creation passes as before", async () => {
+    const { cliente: customer, inseridos: inserted } = supabaseThatRefusalInInsert(null);
 
-    const lead = await createLeadHandler(cliente, ctx, payload);
+    const lead = await createLeadHandler(customer, ctx, payload);
 
-    expect(lead).toMatchObject({ id: LEAD_NOVO });
-    expect(inseridos).toHaveLength(1);
+    expect(lead).toMatchObject({ id: LEAD_NEW });
+    expect(inserted).toHaveLength(1);
   });
 });

@@ -1,159 +1,159 @@
-# Spec 28 — O status da mensagem não volta para trás, e bolha invisível não sai
+# Spec 28 — Message status does not go back, and invisible bubble does not come out
 
-Status: **PROPOSTA**. Dois defeitos medidos numa instalação 1.89.0 em produção,
-em 26/10/2026 entre 10h30 e 11h05 (Brasília), com consulta só de leitura e
-sempre filtrada por `organization_id`. As referências ao código citam o símbolo;
-as linhas foram conferidas na main `40db34708` (24/10/2026).
+Status: **PROPOSAL**. Two defects measured on a production 1.89.0 installation,
+on 10/26/2026 between 10:30 am and 11:05 am (Brasília), with read-only consultation and
+always filtered by `organization_id`. References to the code cite the symbol;
+the lines were checked in main `40db34708` (24/10/2026).
 
-## O problema, em duas frases
+## The problem, in two sentences
 
-1. O aviso de entrega do WhatsApp não oficial chega **fora de ordem ou repetido**
-   (rajadas de avisos antigos) e o sistema **grava o último que chegou**, não o
-   mais avançado: mensagem lida volta a "entregue", entregue volta a "enviada",
-   e o aviso de **erro** (`ack = -1`) devolve uma mensagem já enviada para
-   "enviando" — que 5 minutos depois vira o alerta crítico "uma resposta não
-   chegou ao cliente", com a orientação errada ("verifique a conexão").
-2. A trava contra bolha vazia usa `trim()`, que não remove caracteres de
-   formatação invisíveis (`U+200E` e afins): uma resposta da IA feita só de um
-   caractere invisível passa e chega ao cliente como bolha em branco.
+1. Unofficial WhatsApp delivery notice arrives **out of order or repeated**
+   (bursts of old notices) and the system **records the last one that arrived**, not the
+   more advanced: message read returns to "delivered", delivered returns to "sent",
+   and the **error** warning (`ack = -1`) returns a message already sent to
+   "sending" — which 5 minutes later becomes the critical alert "a response not
+   arrived at the customer", with the wrong orientation ("check connection").
+2. The empty bubble lock uses `trim()`, which does not remove characters from
+   invisible formatting (`U+200E` and the like): an AI response made from just one
+   invisible character passes through and reaches the customer as a blank bubble.
 
-## O que foi medido
+## What was measured
 
-| # | Medição (últimos 30 dias, mensagens de saída) | Organização A (1.ª) | Organização B (2.ª) |
+| # | Measurement (last 30 days, outgoing messages) | Organization A (1st) | Organization B (2nd) |
 |---|---|---|---|
-| M1 | Lidas (`read_at` preenchido) com `status` abaixo de `read` | **118** de 694 | **112** de 1.907 |
-| M2 | Entregues (`delivered_at` preenchido) com `status` `sent`/`sending` | **141** | **69** |
-| M3 | Com `ack = -1` | 4, todas `failed / send_timeout` | 18, todas `failed / send_timeout` |
-| M4 | Da IA com corpo sem nenhum caractere visível | 2 | 1 |
+| M1 | Read (`read_at` filled in) with `status` below `read` | **118** of 694 | **112** of 1,907 |
+| M2 | Delivered (`delivered_at` filled in) with `status` `sent`/`sending` | **141** | **69** |
+| M3 | With `ack = -1` | 4, all `failed / send_timeout` | 18, all `failed / send_timeout` |
+| M4 | From AI with a body without any visible characters | 2 | 1 |
 
-Detalhes que mostram a causa:
+Details showing the cause:
 
-- **M1 em rajada:** das 95 mensagens "lidas mas com status entregue" da
-  organização A, 51 tiveram o `delivered_at` reescrito em 14/10 entre 11h15 e
-  11h17; o `delivered_at` delas ficou, em média, **4 dias depois** do `read_at`.
-  É o padrão de avisos antigos reenviados de uma vez (reconexão do número), cada
-  um sobrescrevendo o estado e a hora.
-- **M3, caso de 26/10:** três lembretes saíram às 08h00 com `status = sent` (há
-  `message.sent` no `event_log` às 08:00:42, 08:01:00 e 08:01:43, e
-  `external_id` preenchido). Numa das conversas o robô da empresa respondeu
-  **3 segundos depois** — a mensagem chegou. Depois chegou `ack = -1`;
-  `ackToStatus(-1)` devolve `"sending"`; o `recover-stuck-messages` (roda a cada
-  5 min, `docker/scheduler/entrypoint.sh`, e corta por `created_at`, que já
-  tinha mais de 2 h) marcou `failed / send_timeout` às 10:30 e 10:40 e abriu dois
-  avisos críticos — ou seja, o retrocesso aconteceu entre 10:25 e 10:30 e entre
-  10:35 e 10:40 (a hora exata do aviso não é gravada). A
-  conexão estava `WORKING` e o worker no ar o tempo todo.
-- **M4, caso de 26/10 08:01:43:** a mensagem automática de boas-vindas da
-  empresa começava com `U+200E`; o agente respondeu com uma bolha de
-  comprimento 1 contendo só `U+200E`. Em JavaScript, `"‎".trim()` é
-  `"‎"` (comprimento 1), então a trava `if (body.trim() === '')` em
-  `inbound-turn.ts` (resultado `corpo_vazio`) não a barrou.
+- **M1 in burst:** of the 95 "read but with status delivered" messages from
+  organization A, 51 had `delivered_at` rewritten on 10/14 between 11:15 am and
+  11:17 am; their `delivered_at` was, on average, **4 days later** than `read_at`.
+  It is the pattern of old notices being resent at once (number reconnection), each
+  one overwriting the state and time.
+- **M3, case of 10/26:** three reminders went out at 08:00 with `status = sent` (there are
+  `message.sent` on `event_log` at 08:00:42, 08:01:00 and 08:01:43, and
+  `external_id` filled in). In one of the conversations, the company's robot responded
+  **3 seconds later** — the message arrived. Then `ack = -1` arrived;
+  `ackToStatus(-1)` returns `"sending"`; o `recover-stuck-messages` (runs every
+  5 min, `docker/scheduler/entrypoint.sh`, and cut to `created_at`, which already
+  was more than 2 h) dialed `failed / send_timeout` at 10:30 and 10:40 and opened two
+  critical warnings — that is, the retracement occurred between 10:25 and 10:30 and between
+  10:35 and 10:40 (the exact time of the warning is not recorded). A
+  connection was `WORKING` and the worker was up all the time.
+- **M4, case of 10/26 08:01:43:** the automatic welcome message from
+  company started with `U+200E`; the agent responded with a bubble of
+  length 1 containing only `U+200E`. In JavaScript, `"‎".trim()` is
+  `"‎"` (length 1), then the `if (body.trim() === '')` latch on
+  `inbound-turn.ts` (result `corpo_vazio`) did not stop it.
 
-Onde está cada causa no código:
+Where is each cause in the code:
 
 - `ackToStatus` (`lib/types/messaging.ts`): `ack >= 3 → read`, `>= 2 →
-  delivered`, `>= 1 → sent`, **qualquer outro (inclusive -1) → sending**. Único
+  delivered`, `>= 1 → sent`, **any other (including -1) → sending**. Unique
   consumidor: `handleAck` (`lib/waha/ingest.ts`).
-- `handleAck` grava `{ ack, status }` sem condição sobre o estado atual, e
-  reescreve `delivered_at`/`read_at = now` a cada aviso `>= 2`/`>= 3`.
-- O canal Zernio já faz o certo (`lib/channels/zernio/ingest.ts`): o update de
-  status tem `.not("status", "in", "(read)")` ("não rebaixa") e a hora do
-  desfecho é gravada uma vez (`carimbarHoraDoDesfecho`, `.is(coluna, null)`).
-- Bolha: a trava `corpo_vazio` em `inbound-turn.ts` e o `splitMessage`
+- `handleAck` writes `{ ack, status }` with no condition on the current state, and
+  rewrites `delivered_at`/`read_at = now` with each warning `>= 2`/`>= 3`.
+- The Zernio channel is already doing the right thing (`lib/channels/zernio/ingest.ts`): the update of
+  status has `.not("status", "in", "(read)")` ("does not downgrade") and the time of
+  outcome is recorded once (`carimbarHoraDoDesfecho`, `.is(coluna, null)`).
+- Bubble: the `corpo_vazio` latch on `inbound-turn.ts` and the `splitMessage`
   (`lib/agent-engine/agent/split-message.ts`, `trim()` + `filter(s => s !== "")`)
-  comparam com string vazia depois de `trim()`.
+  compare with empty string after `trim()`.
 
-## O que muda
+## What changes
 
-### 1. O aviso do WhatsApp só faz o status andar para a frente
+### 1. The WhatsApp warning only moves the status forward
 
-Em `handleAck` (`lib/waha/ingest.ts`), com a mesma régua do Zernio:
+In `handleAck` (`lib/waha/ingest.ts`), with the same ruler as Zernio:
 
-- **Ordem:** `sending < sent < delivered < read`. O update de status só acontece
-  quando o estado novo é **mais avançado** que o gravado (condição no próprio
-  `UPDATE`, sobre a linha vigente — não ler e depois escrever). `failed` pode
-  avançar para `delivered`/`read` quando o aparelho confirma a entrega/leitura
-  (ACK 2/3), preservando a recuperação já existente na main. ACK 0/1 não prova
-  entrega e não recupera a falha. Erro atrasado depois dessa confirmação não
-  rebaixa a mensagem nem emite outra falha.
-- **Horas:** `delivered_at` e `read_at` são gravados **uma vez** (`is null`);
-  `read` sem `delivered` antes carimba as duas com a mesma hora (como o Zernio).
-- **Aviso de erro (`ack = -1`):**
-  - Mensagem ainda `sending` ou `sent` (nunca confirmada como entregue) → `status
-    = failed`, `error_code = 'ack_error'`, `error_message` com o texto da frase
-    abaixo, e `emitirFalhaDeEntrega` (`lib/messaging/falha-de-entrega.ts`, o
-    mesmo contrato `message.failed` do envio, da Meta e do `recover-stuck`) com
-    `erro.codigo = 'ack_error'`. Nunca volta para `sending`.
-  - Mensagem já `delivered` ou `read` → status não muda (o aparelho confirmou);
-    o `ack` gravado também não regride.
-- **Frase** em `FRASES_DE_FALHA` (`lib/channels/frases-de-falha.ts`), com `es`:
-  `ack_error`: "O WhatsApp devolveu um erro para esta mensagem depois de
-  aceitá-la. Pode ser que ela tenha chegado; confira na conversa antes de
-  reenviar."
-- `ackToStatus` deixa de devolver `"sending"` para `-1`: passa a devolver
-  `null` (ou o tipo equivalente) para "não muda o status", e o comentário dele
-  documenta os valores do WAHA (-1 erro, 0 pendente, 1 servidor, 2 aparelho,
-  3 lido, 4 ouvido).
-- **Aviso na Central:** o `ack_error` NÃO abre o aviso "não chegou ao cliente"
-  (aquele é do `recover-stuck`, e continua igual para o envio que nunca saiu). A
-  falha fica visível na bolha da conversa, pela frase, e no evento
+- **Order:** `sending < sent < delivered < read`. The status update only happens
+  when the new state is **more advanced** than the recorded one (condition in the
+`UPDATE`, on the current line — do not read and then write). `failed` can
+  advance to `delivered`/`read` when the device confirms delivery/reading
+  (ACK 2/3), preserving the recovery already existing in main. ACK 0/1 does not prove
+  delivery and does not recover the failure. Delayed error after this confirmation
+  downgrades the message or issues another fault.
+- **Hours:** `delivered_at` and `read_at` are written **once** (`is null`);
+  `read` without `delivered` before stamps both with the same time (like Zernio).
+- **Error warning (`ack = -1`):**
+  - Message still `sending` or `sent` (never confirmed as delivered) → `status
+    = failed`, `error_code = 'ack_error'`, `error_message` with the text of the sentence
+    below, and `emitirFalhaDeEntrega` (`lib/messaging/falha-de-entrega.ts`, the
+    same contract `message.failed` as shipping, Meta and `recover-stuck`) with
+    `erro.codigo = 'ack_error'`. Never returns to `sending`.
+  - Message already `delivered` or `read` → status does not change (device confirmed);
+    the recorded `ack` does not regress either.
+- **Sentence** in `FRASES_DE_FALHA` (`lib/channels/frases-de-falha.ts`), with `es`:
+  `ack_error`: "WhatsApp returned an error for this message after
+  accept it. It may be that she has arrived; check the conversation before
+  resend."
+- `ackToStatus` stops returning `"sending"` to `-1`: starts returning
+  `null` (or the equivalent type) for "does not change status", and his comment
+  documents the WAHA values (-1 error, 0 pending, 1 server, 2 device,
+  3 read, 4 heard).
+- **Warning at Central:** `ack_error` DOES NOT open the warning "did not reach customer"
+  (that one is from `recover-stuck`, and remains the same for the submission that never came out). A
+  failure is visible in the conversation bubble, in the sentence, and in the event
   `message.failed`.
 
-### 2. Bolha sem nada visível não sai
+### 2. Bubble with nothing visible won't come out
 
-- Função única `semConteudoVisivel(texto)` (em `lib/agent-engine/agent/`, ao
-  lado de `split-message.ts`): verdadeira quando o texto, sem espaços e sem
-  caracteres da categoria Unicode **Cf** (formatação: `U+200B`–`U+200F`,
-  `U+2060`, `U+FEFF`, …), fica vazio — `/^[\s\p{Cf}]*$/u`.
-- A trava `corpo_vazio` de `inbound-turn.ts` passa a usar essa função no lugar
-  de `body.trim() === ''` (mesma resposta ao modelo: "o texto ficou vazio").
-- `splitMessage` descarta bolha para a qual a função é verdadeira, além da
-  vazia de hoje.
+- Single function `semConteudoVisivel(texto)` (in `lib/agent-engine/agent/`, at the
+  side of `split-message.ts`): true when the text, without spaces and without
+  characters from the Unicode category **Cf** (formatting: `U+200B`–`U+200F`,
+  `U+2060`, `U+FEFF`, …), is empty — `/^[\s\p{Cf}]*$/u`.
+- The lock `corpo_vazio` of `inbound-turn.ts` now uses this function instead
+  from `body.trim() === ''` (same response to the model: "the text was empty").
+- `splitMessage` discards bubble for which the function is true, in addition to the
+  empty today.
 
-## Fora desta spec (de propósito)
+## Outside this spec (on purpose)
 
-- Por que o WhatsApp devolveu erro 2h30 depois de aceitar: o WAHA não guardou
-  registro dessa janela; a correção aqui é o sistema não mentir sobre o estado.
-- Corrigir os status já regredidos no banco (M1, M2): é dado histórico; a spec
-  impede que continue. Uma migration de dados que reconstrua o status a partir
-  de `read_at`/`delivered_at` fica como pergunta ao mantenedor no PR.
-- O agente repetir a mensagem automática da empresa (visto em 23/10): é conduta
-  do agente, não trava de envio.
+- Why WhatsApp returned an error 2h30 after accepting: WAHA did not save
+  registration of that window; the fix here is for the system to not lie about the state.
+- Correct the statuses already regressed in the database (M1, M2): historical data; the spec
+  prevents it from continuing. A data migration that reconstructs the status from
+  from `read_at`/`delivered_at` is a question to the maintainer in the PR.
+- The agent repeats the company's automatic message (seen on 10/23): it is conduct
+  from the agent, it does not stop shipping.
 
-## Fatias (um PR, um commit por fatia)
+## Slices (one PR, one commit per slice)
 
 1. `fix(whatsapp): o aviso de entrega não faz o status voltar para trás` —
-   `handleAck` monotônico e horas gravadas uma vez.
+`handleAck` monotonic and times recorded once.
 2. `fix(whatsapp): erro do WhatsApp depois de aceitar vira falha com o motivo
-   certo` — `ack = -1`, `ack_error`, frase e `message.failed`.
+   certo` — `ack = -1`, `ack_error`, wording and `message.failed`.
 3. `fix(ia): bolha só com caractere invisível não sai` — `semConteudoVisivel`,
-   trava `corpo_vazio` e `splitMessage`.
+locks `corpo_vazio` and `splitMessage`.
 
-## Como provar
+## How to prove it
 
-- **Unit, com sabotagem** (cada uma fica vermelha sem a linha do conserto):
-  - `read` gravado + aviso `ack = 2` atrasado → continua `read`; `read_at` e
-    `delivered_at` não mudam.
+- **Unit, with sabotage** (each one turns red without the repair line):
+  - `read` recorded + warning `ack = 2` late → continues `read`; `read_at` and
+`delivered_at` do not change.
   - `delivered` + aviso `ack = 1` → continua `delivered`.
-  - `sent` + `ack = -1` → `failed / ack_error` e um `message.failed`; nunca
+  - `sent` + `ack = -1` → `failed / ack_error` and `message.failed`; never
     `sending`.
-  - `delivered` + `ack = -1` → continua `delivered`, sem `message.failed`.
-  - `read` sem `delivered` antes → as duas horas gravadas iguais.
-  - `semConteudoVisivel("‎")`, `("​\n ")`, `("﻿")` verdadeiras;
+  - `delivered` + `ack = -1` → remains `delivered`, no `message.failed`.
+  - `read` without `delivered` before → both recorded times are the same.
+  - `semConteudoVisivel("‎")`, `("​\n ")`, `("﻿")` return true;
     `("ok")`, `("👍")` falsas.
-  - `send_message` com corpo `"‎"` devolve `corpo_vazio`; `splitMessage`
-    não devolve bolha invisível.
-  - Isolamento: o update do aviso continua filtrando `organization_id` (teste
-    com duas organizações e o mesmo `external_id`).
-- **Lint de canal:** `ack_error` não carrega nome de provedor
+  - `send_message` with body `"‎"` returns `corpo_vazio`; `splitMessage`
+does not return invisible bubble.
+  - Isolation: the warning update continues filtering `organization_id` (test
+with two organizations and the same `external_id`).
+- **Channel lint:** `ack_error` does not load provider name
   (`pnpm lint:channels`).
-- **Na instalação de origem, depois do deploy:** repetir M1–M4 só para
-  mensagens criadas depois da atualização (meta: zero regressões novas, zero
-  `send_timeout` com `ack = -1`, zero bolha invisível).
+- **In the original installation, after deployment:** repeat M1–M4 only to
+messages created after update (meta: zero new regressions, zero
+`send_timeout` with `ack = -1`, zero invisible bubble).
 
 ## Destino
 
-**Núcleo.** Comportamento de canal e de envio, sem chave nova, sem migration de
-schema, sem tela nova.
+**Core.** Channel and sending behavior, no new key, no migration
+schema, no new screen.
 
 — Paulo Lima Jr

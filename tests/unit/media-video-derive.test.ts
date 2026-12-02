@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ENTRADA_DE_VIDEO, deriveVideoText } from "@/lib/messaging/media/video-derive";
 
-// Evita tocar o filesystem real / ffmpeg: mocka fs/promises usado pelo módulo.
-// vi.hoisted p/ o factory (hoisted) alcançar as refs.
+
+
 const { files, fsMock } = vi.hoisted(() => {
   const files: Record<string, Buffer> = {};
   const fsMock = {
@@ -21,7 +21,7 @@ function deps(over: Partial<Parameters<typeof deriveVideoText>[1]> = {}) {
   return {
     transcriber: { transcribe: vi.fn(async () => "olá quero comprar o produto") },
     describeImage: vi.fn(async () => "pessoa segurando um tênis vermelho"),
-    // runFfmpeg fake: "cria" audio.ogg + 2 frames no mapa de arquivos.
+
     runFfmpeg: vi.fn(async (args: string[]) => {
       if (args.includes("audio.ogg")) files["audio.ogg"] = Buffer.from([1, 2, 3]);
       else {
@@ -38,29 +38,29 @@ afterEach(() => {
 });
 
 describe("deriveVideoText", () => {
-  it("as duas chamadas do ffmpeg passam a lista de formatos inteira antes do -i", async () => {
-    const runFfmpeg = vi.fn(async (_args: string[], _cwd: string) => undefined);
+  it("both ffmpeg calls pass the entire format list before the -i", async () => {
+    const runFfmpeg = vi.fn(async (argsLocal: string[], cwd: string) => undefined);
     await deriveVideoText(Buffer.from([9]), deps({ runFfmpeg }));
     expect(runFfmpeg).toHaveBeenCalledTimes(2);
     for (const [args] of runFfmpeg.mock.calls) {
-      const antes = args.slice(0, args.indexOf("-i"));
+      const before = args.slice(0, args.indexOf("-i"));
       expect(args.indexOf("-i")).toBeGreaterThan(0);
       for (let k = 0; k < ENTRADA_DE_VIDEO.length; k += 2) {
         const flag = ENTRADA_DE_VIDEO[k]!;
-        expect(antes, `${flag} antes do -i`).toContain(flag);
-        expect(antes[antes.indexOf(flag) + 1]).toBe(ENTRADA_DE_VIDEO[k + 1]);
+        expect(before, `${flag} antes do -i`).toContain(flag);
+        expect(before[before.indexOf(flag) + 1]).toBe(ENTRADA_DE_VIDEO[k + 1]);
       }
     }
   });
 
-  it("combina transcrição do áudio + descrição dos frames", async () => {
+  it("combines audio transcription + frame description", async () => {
     const out = await deriveVideoText(Buffer.from([9]), deps());
     expect(out).toContain("Transcription of the video's audio: olá quero comprar o produto");
     expect(out).toContain("Video scenes:");
     expect(out).toContain("Quadro 1: pessoa segurando um tênis vermelho");
   });
 
-  it("vídeo SEM áudio → só as cenas (transcrição vazia não quebra)", async () => {
+  it("video WITHOUT audio → only the scenes (empty transcription does not break)", async () => {
     const d = deps({
       runFfmpeg: vi.fn(async (args: string[]) => {
         if (args.includes("audio.ogg")) throw new Error("no audio stream");
@@ -72,10 +72,10 @@ describe("deriveVideoText", () => {
     expect(out).toContain("Video scenes:");
   });
 
-  it("limpa o diretório temporário mesmo se a visão falhar", async () => {
+  it("clears temp directory even if view fails", async () => {
     const d = deps({ describeImage: vi.fn(async () => { throw new Error("vision down"); }) });
     const out = await deriveVideoText(Buffer.from([9]), d);
-    // frames falharam → só transcrição sobra; e o rm foi chamado (cleanup).
+
     expect(out).toContain("Transcription of the video's audio:");
     expect(fsMock.rm).toHaveBeenCalled();
   });

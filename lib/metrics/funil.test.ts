@@ -14,17 +14,17 @@ import {
   type RelatorioDeFunil,
 } from "./funil";
 
-const JANELA: Janela = { from: "2026-09-01T00:00:00.000Z", to: "2026-10-01T00:00:00.000Z" };
+const WINDOW: Janela = { from: "2026-09-01T00:00:00.000Z", to: "2026-10-01T00:00:00.000Z" };
 
-const ETAPAS: EtapaReferencia[] = [
+const STAGES: EtapaReferencia[] = [
   { id: "A", nome: "Contact", pipeline_id: "f1", posicao: 1 },
   { id: "B", nome: "Proposal", pipeline_id: "f1", posicao: 2 },
   { id: "C", nome: "Fechamento", pipeline_id: "f1", posicao: 3 },
 ];
 
-const FUNIS = [{ id: "f1", nome: "Sales", posicao: 1 }];
+const PIPELINES = [{ id: "f1", nome: "Sales", posicao: 1 }];
 
-function lead(parcial: Partial<LeadDaJanela> & { id: string }): LeadDaJanela {
+function lead(partial: Partial<LeadDaJanela> & { id: string }): LeadDaJanela {
   return {
     pipeline_id: "f1",
     stage_id: "A",
@@ -34,27 +34,27 @@ function lead(parcial: Partial<LeadDaJanela> & { id: string }): LeadDaJanela {
     currency: null,
     created_at: "2026-09-10T12:00:00.000Z",
     closed_at: null,
-    ...parcial,
+    ...partial,
   };
 }
 
-function passagem(leadId: string, de: string, para: string, quando: string): AtividadeDeEtapa {
-  return { lead_id: leadId, de, para, quando };
+function handoff(leadId: string, from: string, to: string, when: string): AtividadeDeEtapa {
+  return { lead_id: leadId, de: from, para: to, quando: when };
 }
 
-/** Linha de conversão da etapa, para não depender da ordem do array. */
-function linha(relatorio: RelatorioDeFunil, id: string): LinhaDeConversao {
-  const achada = relatorio.conversao.etapas.find((l) => l.etapa.id === id);
-  if (!achada) throw new Error(`etapa ${id} fora do relatório`);
-  return achada;
+
+function row(report: RelatorioDeFunil, id: string): LinhaDeConversao {
+  const found = report.conversao.etapas.find((l) => l.etapa.id === id);
+  if (!found) throw new Error(`etapa ${id} fora do relatório`);
+  return found;
 }
 
-describe("conversão por etapa (#1750)", () => {
-  it("três que passaram A→B e um que parou em A dão 75%, com a amostra junto", () => {
-    const relatorio = montarRelatorioDeFunil({
-      janela: JANELA,
-      etapas: ETAPAS,
-      funis: FUNIS,
+describe("conversãthe by etapa (#1750)", () => {
+  it("três that passaram the→B and the that parou in the dãthe 75%, with the amostra junto", () => {
+    const report = montarRelatorioDeFunil({
+      janela: WINDOW,
+      etapas: STAGES,
+      funis: PIPELINES,
       leads: [
         lead({ id: "l1", stage_id: "B" }),
         lead({ id: "l2", stage_id: "B" }),
@@ -62,134 +62,134 @@ describe("conversão por etapa (#1750)", () => {
         lead({ id: "l4", stage_id: "A" }),
       ],
       atividades: [
-        passagem("l1", "A", "B", "2026-09-12T10:00:00.000Z"),
-        passagem("l2", "A", "B", "2026-09-13T10:00:00.000Z"),
-        passagem("l3", "A", "B", "2026-09-14T10:00:00.000Z"),
+        handoff("l1", "A", "B", "2026-09-12T10:00:00.000Z"),
+        handoff("l2", "A", "B", "2026-09-13T10:00:00.000Z"),
+        handoff("l3", "A", "B", "2026-09-14T10:00:00.000Z"),
       ],
     });
 
-    const a = linha(relatorio, "A");
+    const a = row(report, "A");
     expect(a.entraram).toBe(4);
     expect(a.passaram).toBe(3);
     expect(a.amostra).toBe(4);
     expect(a.taxa).toBe(0.75);
-    // A taxa carrega a amostra: não existe número solto.
+
     expect(a.taxa).not.toBeNull();
-    expect(temNaN(relatorio)).toBe(false);
+    expect(temNaN(report)).toBe(false);
   });
 
-  it("etapa sem amostra devolve taxa nula, nunca 0 e nunca NaN", () => {
-    const relatorio = montarRelatorioDeFunil({
-      janela: JANELA,
-      etapas: ETAPAS,
-      funis: FUNIS,
+  it("etapa without amostra returns taxa nula, NEVER 0 and NEVER NaN", () => {
+    const report = montarRelatorioDeFunil({
+      janela: WINDOW,
+      etapas: STAGES,
+      funis: PIPELINES,
       leads: [],
       atividades: [],
     });
-    expect(relatorio.conversao.etapas).toEqual([]);
-    expect(relatorio.vazio).not.toBeNull();
-    expect(relatorio.vazio?.motivo).toContain("This is 'no data', not 'zero conversion' — the rate stays null until a sample arrives.");
-    expect(relatorio.dias_ate_fechar.mediana).toBeNull();
-    expect(relatorio.origem.linhas).toEqual([]);
-    expect(temNaN(relatorio)).toBe(false);
+    expect(report.conversao.etapas).toEqual([]);
+    expect(report.vazio).not.toBeNull();
+    expect(report.vazio?.motivo).toContain("This is 'no data', not 'zero conversion' — the rate stays null until a sample arrives.");
+    expect(report.dias_ate_fechar.mediana).toBeNull();
+    expect(report.origem.linhas).toEqual([]);
+    expect(temNaN(report)).toBe(false);
   });
 
-  it("quem já estava na etapa antes da janela sai em saídas_sem_entrada e NÃO infla a taxa", () => {
-    const relatorio = montarRelatorioDeFunil({
-      janela: JANELA,
-      etapas: ETAPAS,
-      funis: FUNIS,
-      // l1 nasceu ANTES da janela (01/08) e só se moveu dentro dela.
+  it("quem já estava in the etapa before of the janela leaves in saídas_sem_entrada and NÃthe infla the taxa", () => {
+    const report = montarRelatorioDeFunil({
+      janela: WINDOW,
+      etapas: STAGES,
+      funis: PIPELINES,
+
       leads: [lead({ id: "l1", created_at: "2026-08-01T00:00:00.000Z", stage_id: "B" })],
-      atividades: [passagem("l1", "A", "B", "2026-09-12T10:00:00.000Z")],
+      atividades: [handoff("l1", "A", "B", "2026-09-12T10:00:00.000Z")],
     });
 
-    const a = linha(relatorio, "A");
+    const a = row(report, "A");
     expect(a.entraram).toBe(0);
     expect(a.passaram).toBe(0);
     expect(a.taxa).toBeNull();
     expect(a.saidas_sem_entrada_na_janela).toBe(1);
     // Invariante: passaram ⊆ entraram — a taxa nunca passa de 100%.
-    for (const l of relatorio.conversao.etapas) {
+    for (const l of report.conversao.etapas) {
       expect(l.passaram).toBeLessThanOrEqual(l.entraram);
     }
   });
 
-  it("salto de etapa vira desvio e não passa pela taxa da seguinte", () => {
-    const relatorio = montarRelatorioDeFunil({
-      janela: JANELA,
-      etapas: ETAPAS,
-      funis: FUNIS,
+  it("salto of etapa vira desvio and nãthe passes by the taxa of the seguinte", () => {
+    const report = montarRelatorioDeFunil({
+      janela: WINDOW,
+      etapas: STAGES,
+      funis: PIPELINES,
       leads: [lead({ id: "l1", stage_id: "C" })],
-      atividades: [passagem("l1", "A", "C", "2026-09-12T10:00:00.000Z")],
+      atividades: [handoff("l1", "A", "C", "2026-09-12T10:00:00.000Z")],
     });
-    const a = linha(relatorio, "A");
+    const a = row(report, "A");
     expect(a.entraram).toBe(1);
     expect(a.passaram).toBe(0);
     expect(a.taxa).toBe(0);
     expect(a.desvios).toBe(1);
-    // A última etapa não tem seguinte: não há taxa a publicar.
-    const c = linha(relatorio, "C");
+
+    const c = row(report, "C");
     expect(c.proxima).toBeNull();
     expect(c.taxa).toBeNull();
   });
 
-  it("só publica funis com vida na janela e ordena etapa por posição", () => {
-    const comOutroFunil: EtapaReferencia[] = [
-      ...ETAPAS,
+  it("só publica funis with vida in the janela and ordena etapa by posiçãthe", () => {
+    const withOtherPipeline: EtapaReferencia[] = [
+      ...STAGES,
       { id: "X", nome: "Outro funil", pipeline_id: "f2", posicao: 1 },
     ];
-    const relatorio = montarRelatorioDeFunil({
-      janela: JANELA,
-      etapas: comOutroFunil,
-      funis: [...FUNIS, { id: "f2", nome: "Parcerias", posicao: 2 }],
+    const report = montarRelatorioDeFunil({
+      janela: WINDOW,
+      etapas: withOtherPipeline,
+      funis: [...PIPELINES, { id: "f2", nome: "Parcerias", posicao: 2 }],
       leads: [lead({ id: "l1", stage_id: "A" })],
       atividades: [],
     });
-    expect(relatorio.conversao.etapas.map((l) => l.etapa.id)).toEqual(["A", "B", "C"]);
-    expect(relatorio.conversao.etapas[0]?.funil).toBe("Sales");
-    expect(relatorio.conversao.etapas[0]?.proxima?.id).toBe("B");
-    expect(temNaN(relatorio)).toBe(false);
+    expect(report.conversao.etapas.map((l) => l.etapa.id)).toEqual(["A", "B", "C"]);
+    expect(report.conversao.etapas[0]?.funil).toBe("Sales");
+    expect(report.conversao.etapas[0]?.proxima?.id).toBe("B");
+    expect(temNaN(report)).toBe(false);
   });
 });
 
-describe("dias até fechar (#1750)", () => {
-  it("a mediana ignora abertos e perdidos e diz que é mediana", () => {
+describe("days até fechar (#1750)", () => {
+  it("the mediana ignora abertos and perdidos and diz that é mediana", () => {
     const leads = [
       lead({ id: "g1", status: "won", created_at: "2026-09-01T00:00:00.000Z", closed_at: "2026-09-03T00:00:00.000Z" }),
       lead({ id: "g2", status: "won", created_at: "2026-09-01T00:00:00.000Z", closed_at: "2026-09-05T00:00:00.000Z" }),
-      // Perdido e aberto, ambos absurdos: nenhum dos dois pode puxar a mediana.
+
       lead({ id: "p1", status: "lost", created_at: "2026-06-01T00:00:00.000Z", closed_at: "2026-09-10T00:00:00.000Z" }),
       lead({ id: "a1", status: "open", created_at: "2026-06-01T00:00:00.000Z", closed_at: null }),
     ];
-    const dias = calcularDiasAteFechar(leads, JANELA, FUNIS);
+    const days = calcularDiasAteFechar(leads, WINDOW, PIPELINES);
 
-    expect(dias.medida).toBe("mediana");
-    expect(dias.amostra).toBe(2);
-    expect(dias.mediana).toBe(3);
-    expect(dias.p25).toBe(2.5);
-    expect(dias.p75).toBe(3.5);
-    expect(dias.por_funil).toEqual([
+    expect(days.medida).toBe("mediana");
+    expect(days.amostra).toBe(2);
+    expect(days.mediana).toBe(3);
+    expect(days.p25).toBe(2.5);
+    expect(days.p75).toBe(3.5);
+    expect(days.por_funil).toEqual([
       { pipeline_id: "f1", funil: "Sales", mediana: 3, p25: 2.5, p75: 3.5, amostra: 2 },
     ]);
-    expect(dias.exclui).toContain("open and lost ones are left out.");
-    expect(temNaN(dias)).toBe(false);
+    expect(days.exclui).toContain("open and lost ones are left out.");
+    expect(temNaN(days)).toBe(false);
   });
 
-  it("ganhos fora da janela e datas corrompidas não entram (e são contados)", () => {
+  it("ganhos fora of the janela and datas corrompidas nãthe entram (and sãthe contados)", () => {
     const leads = [
       lead({ id: "g1", status: "won", created_at: "2026-09-01T00:00:00.000Z", closed_at: "2026-11-09T00:00:00.000Z" }),
       lead({ id: "g2", status: "won", created_at: "2026-09-10T00:00:00.000Z", closed_at: "2026-09-09T00:00:00.000Z" }),
     ];
-    const dias = calcularDiasAteFechar(leads, JANELA, FUNIS);
-    expect(dias.amostra).toBe(0);
-    expect(dias.ignorados).toBe(1); // o de fora da janela nem conta como ignorado
-    expect(dias.mediana).toBeNull();
-    expect(temNaN(dias)).toBe(false);
+    const days = calcularDiasAteFechar(leads, WINDOW, PIPELINES);
+    expect(days.amostra).toBe(0);
+    expect(days.ignorados).toBe(1);
+    expect(days.mediana).toBeNull();
+    expect(temNaN(days)).toBe(false);
   });
 
-  it("ganho único devolve a própria duração como mediana", () => {
-    const dias = calcularDiasAteFechar(
+  it("ganho único returns the própria duraçãthe how mediana", () => {
+    const days = calcularDiasAteFechar(
       [
         lead({
           id: "g1",
@@ -198,22 +198,22 @@ describe("dias até fechar (#1750)", () => {
           closed_at: "2026-09-08T00:00:00.000Z",
         }),
       ],
-      JANELA,
-      FUNIS,
+      WINDOW,
+      PIPELINES,
     );
-    expect(dias.mediana).toBe(7);
-    expect(dias.p25).toBe(7);
-    expect(dias.p75).toBe(7);
-    expect(dias.amostra).toBe(1);
+    expect(days.mediana).toBe(7);
+    expect(days.p25).toBe(7);
+    expect(days.p75).toBe(7);
+    expect(days.amostra).toBe(1);
   });
 });
 
-describe("ganho × perda por origem (#1750)", () => {
-  it("soma valor POR MOEDA e nunca publica total geral", () => {
-    const relatorio = montarRelatorioDeFunil({
-      janela: JANELA,
-      etapas: ETAPAS,
-      funis: FUNIS,
+describe("ganho × perda by origem (#1750)", () => {
+  it("soma valor by MOEDA and NEVER publica total geral", () => {
+    const report = montarRelatorioDeFunil({
+      janela: WINDOW,
+      etapas: STAGES,
+      funis: PIPELINES,
       leads: [
         lead({ id: "g1", status: "won", source: "instagram", value_cents: 120_00, currency: "BRL", closed_at: "2026-09-12T00:00:00.000Z" }),
         lead({ id: "g2", status: "won", source: "instagram", value_cents: 90_00, currency: "USD", closed_at: "2026-09-13T00:00:00.000Z" }),
@@ -224,7 +224,7 @@ describe("ganho × perda por origem (#1750)", () => {
       atividades: [],
     });
 
-    const instagram = relatorio.origem.linhas.filter((l) => l.origem === "instagram");
+    const instagram = report.origem.linhas.filter((l) => l.origem === "instagram");
     expect(instagram.map((l) => l.status)).toEqual(["won", "lost"]);
     expect(instagram[0]?.quantidade).toBe(3);
     expect(instagram[0]?.por_moeda).toEqual([
@@ -232,76 +232,76 @@ describe("ganho × perda por origem (#1750)", () => {
       { moeda: "USD", quantidade: 1, valor_cents: 90_00 },
       { moeda: "no currency", quantidade: 1, valor_cents: 40_00 },
     ]);
-    // Régua 3: não existe total de valor cruzando moedas.
-    expect(Object.keys(relatorio.origem)).not.toContain("valor_total");
-    expect(Object.keys(relatorio)).not.toContain("valor_total");
-    expect(relatorio.origem.valor_por_moeda).toBe(true);
-    expect(temNaN(relatorio)).toBe(false);
+
+    expect(Object.keys(report.origem)).not.toContain("valor_total");
+    expect(Object.keys(report)).not.toContain("valor_total");
+    expect(report.origem.valor_por_moeda).toBe(true);
+    expect(temNaN(report)).toBe(false);
   });
 
-  it("a base é criados OU encerrados na janela — fechado antes dela fica de fora", () => {
-    const linhas = calcularOrigem(
+  it("the base é criados or encerrados in the janela — closed before dela stays of fora", () => {
+    const rows = calcularOrigem(
       [
         lead({ id: "g1", status: "won", source: "site", closed_at: "2026-09-12T00:00:00.000Z" }),
         lead({ id: "g2", status: "won", source: "site", closed_at: "2026-07-12T00:00:00.000Z", created_at: "2026-07-01T00:00:00.000Z" }),
         lead({ id: "a1", status: "open", source: "site", created_at: "2026-09-20T00:00:00.000Z" }),
         lead({ id: "a2", status: "open", source: "site", created_at: "2026-05-01T00:00:00.000Z" }),
       ],
-      JANELA,
+      WINDOW,
     );
     expect(
-      linhas.map((l) => ({ origem: l.origem, status: l.status, quantidade: l.quantidade })),
+      rows.map((l) => ({ origem: l.origem, status: l.status, quantidade: l.quantidade })),
     ).toEqual([
       { origem: "site", status: "won", quantidade: 1 },
       { origem: "site", status: "open", quantidade: 1 },
     ]);
   });
 
-  it("origem vazia vira rótulo honesto, não linha some", () => {
-    const linhas = calcularOrigem(
+  it("origem vazia vira rótulo honesto, nãthe row some", () => {
+    const rows = calcularOrigem(
       [lead({ id: "g1", status: "won", source: "   ", closed_at: "2026-09-12T00:00:00.000Z" })],
-      JANELA,
+      WINDOW,
     );
-    expect(linhas.map((l) => l.origem)).toEqual(["no source"]);
+    expect(rows.map((l) => l.origem)).toEqual(["no source"]);
   });
 });
 
-describe("reconstrução das passagens (#1750)", () => {
-  it("a etapa de nascimento vem do `de` da primeira passagem, não da etapa atual", () => {
-    const conversao = calcularConversao(
+describe("reconstruçãthe of the passagens (#1750)", () => {
+  it("the etapa of nascimento vem of the `of` of the primeira passagem, nãthe of the etapa atual", () => {
+    const conversion = calcularConversao(
       [
-        passagem("l1", "A", "B", "2026-09-12T10:00:00.000Z"),
-        passagem("l1", "B", "C", "2026-09-20T10:00:00.000Z"),
+        handoff("l1", "A", "B", "2026-09-12T10:00:00.000Z"),
+        handoff("l1", "B", "C", "2026-09-20T10:00:00.000Z"),
       ],
       [lead({ id: "l1", stage_id: "C" })],
-      ETAPAS,
-      JANELA,
+      STAGES,
+      WINDOW,
     );
-    const a = conversao.etapas.find((l) => l.etapa.id === "A");
-    const b = conversao.etapas.find((l) => l.etapa.id === "B");
+    const a = conversion.etapas.find((l) => l.etapa.id === "A");
+    const b = conversion.etapas.find((l) => l.etapa.id === "B");
     expect(a?.entraram).toBe(1);
     expect(a?.passaram).toBe(1);
     expect(a?.taxa).toBe(1);
     expect(b?.entraram).toBe(1);
     expect(b?.passaram).toBe(1);
-    // Amostra = soma dos denominadores: A, B e C cada uma com 1 entrada.
-    expect(conversao.amostra).toBe(3);
+
+    expect(conversion.amostra).toBe(3);
   });
 
-  it("ordem das atividades no banco não muda a sequência", () => {
-    const conversao = calcularConversao(
+  it("ordem of the atividades in the database nãthe muda the sequência", () => {
+    const conversion = calcularConversao(
       [
-        passagem("l1", "B", "C", "2026-09-20T10:00:00.000Z"),
-        passagem("l1", "A", "B", "2026-09-12T10:00:00.000Z"),
+        handoff("l1", "B", "C", "2026-09-20T10:00:00.000Z"),
+        handoff("l1", "A", "B", "2026-09-12T10:00:00.000Z"),
       ],
       [lead({ id: "l1", stage_id: "C" })],
-      ETAPAS,
-      JANELA,
+      STAGES,
+      WINDOW,
     );
-    const a = conversao.etapas.find((l) => l.etapa.id === "A");
+    const a = conversion.etapas.find((l) => l.etapa.id === "A");
     expect(a?.passaram).toBe(1);
-    const b = conversao.etapas.find((l) => l.etapa.id === "B");
-    // B→C só conta se o lead chegou a B DEPOIS de sair de A.
+    const b = conversion.etapas.find((l) => l.etapa.id === "B");
+
     expect(b?.entraram).toBe(1);
     expect(b?.passaram).toBe(1);
   });

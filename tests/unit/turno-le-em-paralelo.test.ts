@@ -4,11 +4,11 @@ import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";
 import { getLeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const CONTATO = "33333333-3333-4333-8333-333333333333";
-const CONVERSA = "55555555-5555-4555-8555-555555555555";
+const CONTACT = "33333333-3333-4333-8333-333333333333";
+const CONVERSATION = "55555555-5555-4555-8555-555555555555";
 
-/** Nome legível de cada leitura, pelo SQL. A ordem importa: o mais específico primeiro. */
-const LEITURAS: Array<[string, (sql: string) => boolean]> = [
+
+const READINGS: Array<[string, (sql: string) => boolean]> = [
   ["prospeccao", (s) => s.includes("prospecting_candidates")],
   ["playbook", (s) => s.includes("playbook_pointers")],
   ["skills", (s) => s.includes("skill_pointers")],
@@ -28,46 +28,46 @@ const LEITURAS: Array<[string, (sql: string) => boolean]> = [
   ["ids_notas", (s) => s.includes("select id from lead_notes")],
 ];
 
-const LINHA_DO_CONTATO = {
+const ROW_CONTACT = {
   name: "Client", display_name: null, email: null, phone_number: "5511999999999", tags: [],
   is_blocked: false, is_personal: false, source: "whatsapp", consent: null, is_anonymized: false,
 };
 
-function poolQueAnota(opts: { decisaoFalha?: boolean } = {}) {
-  const eventos: Array<{ nome: string; tipo: "inicio" | "fim" }> = [];
-  let emVoo = 0;
-  let maxEmVoo = 0;
+function poolThatNotes(opts: { decisaoFalha?: boolean } = {}) {
+  const events: Array<{ nome: string; tipo: "inicio" | "fim" }> = [];
+  let inVoo = 0;
+  let maxInVoo = 0;
   const query = async (sql: string) => {
-    const nome = LEITURAS.find(([, casa]) => casa(sql))?.[0] ?? `outra: ${sql.replace(/\s+/g, " ").slice(0, 40)}`;
-    eventos.push({ nome, tipo: "inicio" });
-    emVoo += 1;
-    maxEmVoo = Math.max(maxEmVoo, emVoo);
+    const name = READINGS.find(([, home]) => home(sql))?.[0] ?? `outra: ${sql.replace(/\s+/g, " ").slice(0, 40)}`;
+    events.push({ nome: name, tipo: "inicio" });
+    inVoo += 1;
+    maxInVoo = Math.max(maxInVoo, inVoo);
     try {
       await new Promise((r) => setTimeout(r, 2));
-      if (nome === "decisao" && opts.decisaoFalha) throw new Error("conexão caiu");
-      if (nome === "playbook") return { rows: [{ layer: "platform", version_id: "v1", content: "plataforma" }] };
-      if (nome === "contato") return { rows: [LINHA_DO_CONTATO] };
-      if (nome === "conversa") return { rows: [{ id: CONVERSA }] };
+      if (name === "decisao" && opts.decisaoFalha) throw new Error("conexão caiu");
+      if (name === "playbook") return { rows: [{ layer: "platform", version_id: "v1", content: "plataforma" }] };
+      if (name === "contato") return { rows: [ROW_CONTACT] };
+      if (name === "conversa") return { rows: [{ id: CONVERSATION }] };
       return { rows: [] };
     } finally {
-      emVoo -= 1;
-      eventos.push({ nome, tipo: "fim" });
+      inVoo -= 1;
+      events.push({ nome: name, tipo: "fim" });
     }
   };
-  const posicao = (nome: string, tipo: "inicio" | "fim"): number => {
-    const i = eventos.findIndex((e) => e.nome === nome && e.tipo === tipo);
-    if (i === -1) throw new Error(`a leitura "${nome}" não aconteceu`);
+  const position = (name: string, type: "inicio" | "fim"): number => {
+    const i = events.findIndex((e) => e.nome === name && e.tipo === type);
+    if (i === -1) throw new Error(`a leitura "${name}" não aconteceu`);
     return i;
   };
   return {
     db: { query },
-    eventos,
-    maxEmVoo: () => maxEmVoo,
-    /** Todas estavam em voo ao mesmo tempo: a última começou antes de a primeira acabar. */
-    juntas: (...nomes: string[]) =>
-      Math.max(...nomes.map((n) => posicao(n, "inicio"))) < Math.min(...nomes.map((n) => posicao(n, "fim"))),
-    /** `a` só começou depois de `b` terminar. */
-    depois: (a: string, b: string) => posicao(a, "inicio") > posicao(b, "fim"),
+    eventos: events,
+    maxEmVoo: () => maxInVoo,
+
+    juntas: (...names: string[]) =>
+      Math.max(...names.map((n) => position(n, "inicio"))) < Math.min(...names.map((n) => position(n, "fim"))),
+
+    depois: (a: string, b: string) => position(a, "inicio") > position(b, "fim"),
   };
 }
 
@@ -79,11 +79,11 @@ const deps = {
   clock: () => new Date("2026-10-06T15:00:00Z"),
 };
 
-async function turnoAteOModelo(pool: ReturnType<typeof poolQueAnota>) {
+async function shiftUntilTemplate(pool: ReturnType<typeof poolThatNotes>) {
   const job = {
     id: "11111111-1111-4111-8111-111111111111",
     organization_id: ORG,
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     kind: "inbound_turn",
     payload: {},
     attempts: 1,
@@ -101,61 +101,61 @@ async function turnoAteOModelo(pool: ReturnType<typeof poolQueAnota>) {
         routerId: null, intentName: null, confidence: null, outcome: "fallback",
       },
       channelSessionId: "44444444-4444-4444-8444-444444444444",
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       inboundMessageId: "66666666-6666-4666-8666-666666666666",
       buildOpening: () => "",
     } as never),
-    // O ponto de parada: a primeira chamada de modelo. Todas as leituras medidas vêm antes.
+
   ).rejects.toThrow(/resolving the LLM config/);
 }
 
-describe("turno inbound — leituras da abertura", () => {
-  it("os quatro trilhos da abertura correm juntos", async () => {
-    const pool = poolQueAnota();
-    await turnoAteOModelo(pool);
+describe("inbound shift — opening readings", () => {
+  it("the four opening rails run together", async () => {
+    const pool = poolThatNotes();
+    await shiftUntilTemplate(pool);
     expect(pool.juntas("prospeccao", "skills", "memoria_doc", "checkpoint")).toBe(true);
   });
 
-  it("dentro de cada trilho, a segunda leitura espera a primeira — o playbook espera a prospecção", async () => {
-    const pool = poolQueAnota();
-    await turnoAteOModelo(pool);
-    // A camada do agente leva o contexto da campanha: sem ele, o playbook sairia errado.
+  it("within each track, the second reading awaits the first — the playbook awaits prospecting", async () => {
+    const pool = poolThatNotes();
+    await shiftUntilTemplate(pool);
+
     expect(pool.depois("playbook", "prospeccao")).toBe(true);
     expect(pool.depois("memoria_entradas", "memoria_doc")).toBe(true);
     expect(pool.depois("lead_state", "checkpoint")).toBe(true);
     expect(pool.depois("mensagem_do_job", "skills")).toBe(true);
   });
 
-  it("o contexto do lead começa pelo contato e só então abre as quatro leituras juntas", async () => {
-    const pool = poolQueAnota();
-    await turnoAteOModelo(pool);
-    for (const leitura of ["historico", "desfechos", "decisao", "proposta"]) {
-      expect(pool.depois(leitura, "contato"), leitura).toBe(true);
+  it("the lead context starts with the contact and only then opens the four readings together", async () => {
+    const pool = poolThatNotes();
+    await shiftUntilTemplate(pool);
+    for (const reading of ["historico", "desfechos", "decisao", "proposta"]) {
+      expect(pool.depois(reading, "contato"), reading).toBe(true);
     }
     expect(pool.juntas("historico", "desfechos", "decisao", "proposta")).toBe(true);
   });
 
-  it("a memória do lead (índice, compromissos, ids) corre junta", async () => {
-    const pool = poolQueAnota();
-    await turnoAteOModelo(pool);
+  it("lead memory (index, appointments, ids) runs together", async () => {
+    const pool = poolThatNotes();
+    await shiftUntilTemplate(pool);
     expect(pool.juntas("indice_notas", "compromissos", "ids_notas")).toBe(true);
   });
 
-  it("nunca mais de 4 consultas em voo no turno", async () => {
-    const pool = poolQueAnota();
-    await turnoAteOModelo(pool);
+  it("never more than 4 in-flight consultations per shift", async () => {
+    const pool = poolThatNotes();
+    await shiftUntilTemplate(pool);
     expect(pool.maxEmVoo()).toBeLessThanOrEqual(4);
-    // Controle: sem paralelismo nenhum o máximo seria 1, e o teto acima passaria por vazio.
+
     expect(pool.maxEmVoo()).toBeGreaterThan(1);
   });
 });
 
-describe("getLeadContext — sem a conversa do job", () => {
-  const INPUT = { tenantId: ORG, leadId: CONTATO, conversationId: null, fuso: "America/Sao_Paulo" };
+describe("getLeadContext — without the job conversation", () => {
+  const INPUT = { tenantId: ORG, leadId: CONTACT, conversationId: null, fuso: "America/Sao_Paulo" };
   const KNOBS = { historyLimit: 20, maxTokens: 1000 };
 
-  it("histórico e desfechos esperam a conversa resolvida; decisão e proposta não", async () => {
-    const pool = poolQueAnota();
+  it("history and outcomes await the resolved conversation; decision and proposal", async () => {
+    const pool = poolThatNotes();
     const r = await getLeadContext(pool.db as never, {} as never, INPUT, KNOBS);
     expect(r.ok).toBe(true);
     expect(pool.depois("historico", "conversa")).toBe(true);
@@ -165,8 +165,8 @@ describe("getLeadContext — sem a conversa do job", () => {
     expect(pool.maxEmVoo()).toBeLessThanOrEqual(4);
   });
 
-  it("falha da decisão continua derrubando o contexto, como em série", async () => {
-    const pool = poolQueAnota({ decisaoFalha: true });
+  it("failure of the decision continues to overthrow the context, as in series", async () => {
+    const pool = poolThatNotes({ decisaoFalha: true });
     await expect(getLeadContext(pool.db as never, {} as never, INPUT, KNOBS)).rejects.toThrow(
       "conexão caiu",
     );

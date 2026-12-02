@@ -121,7 +121,6 @@ it("shows orphaned channels and removes them through the disconnect action, whic
       remove_account: false,
     }),
   );
-  // channel-sessions/[id] não apaga a assinatura no provedor: ela ficaria viva.
   expect(h.remove).not.toHaveBeenCalled();
 });
 it("asks before unlinking the profile and posts unlink on confirm", async () => {
@@ -145,9 +144,7 @@ it("asks before unlinking the profile and posts unlink on confirm", async () => 
   );
 });
 it("titles the card with the name typed in Renomear, and keeps the username when nobody renamed it", async () => {
-  // A conexão nasce com `${rede} · ${usuario}`; esse nome de nascença não troca o
-  // título de todo cartão que já existe — só o nome digitado à mão troca.
-  const conta = (id: string, username: string, display_name: string) => ({
+  const account = (id: string, username: string, display_name: string) => ({
     id,
     platform: "instagram",
     username,
@@ -160,7 +157,7 @@ it("titles the card with the name typed in Renomear, and keeps the username when
       configured: true,
       label: "Partner",
       networks: [{ id: "instagram", label: "Instagram" }],
-      accounts: [conta("a", "brand", "instagram · brand"), conta("b", "loja", "Loja do centro")],
+      accounts: [account("a", "brand", "instagram · brand"), account("b", "loja", "Loja do centro")],
     },
   });
   mount();
@@ -170,7 +167,7 @@ it("titles the card with the name typed in Renomear, and keeps the username when
   expect(screen.getByText("loja")).toBeTruthy();
 });
 
-it("ressincroniza o webhook do canal social pela origem atual, sem desconectar", async () => {
+it("Resynchronizes the social channel webhook using the current origin without disconnecting", async () => {
   h.get.mockResolvedValue({
     data: {
       configured: true,

@@ -6,18 +6,12 @@ import { cn } from "@/lib/utils";
 import { useDecidirProximaAcao } from "@/hooks/kanban/useNextAction";
 
 interface NextActionSlotProps {
-  /** O texto que o agente propôs, já roteado para este negócio. */
   label: string;
   leadId: string;
-  /** A identidade da proposta na tela — a trava do servidor compara com ela. */
   approvedSeq: number;
   pipelineId: string;
 }
 
-/**
- * A faixa ③ quando o agente propôs alguma coisa: o que ele quer fazer, e a
- * decisão do humano ao lado.
- */
 export function NextActionSlot({
   label,
   leadId,
@@ -25,12 +19,11 @@ export function NextActionSlot({
   pipelineId,
 }: NextActionSlotProps) {
   const t = useT();
-  const decidir = useDecidirProximaAcao(pipelineId);
+  const decideLocal = useDecidirProximaAcao(pipelineId);
 
   const decide = (e: MouseEvent<HTMLButtonElement>, decision: "approve" | "dismiss") => {
-    // O card inteiro seleciona ao clique; decidir não é selecionar.
     e.stopPropagation();
-    decidir.mutate({ leadId, decision, approvedSeq });
+    decideLocal.mutate({ leadId, decision, approvedSeq });
   };
 
   return (
@@ -41,10 +34,8 @@ export function NextActionSlot({
       <span className="flex shrink-0 items-center gap-1">
         <button
           type="button"
-          disabled={decidir.isPending}
+          disabled={decideLocal.isPending}
           onClick={(e) => decide(e, "approve")}
-          // O rótulo curto cabe no card; o acessível diz DE QUE proposta se
-          // trata — "Aprovar" sozinho, lido fora de contexto, não decide nada.
           aria-label={`${t("Approve:")} ${label}`}
           className={cn(
             "rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors",
@@ -56,7 +47,7 @@ export function NextActionSlot({
         </button>
         <button
           type="button"
-          disabled={decidir.isPending}
+          disabled={decideLocal.isPending}
           onClick={(e) => decide(e, "dismiss")}
           aria-label={`${t("Ignore:")} ${label}`}
           className={cn(

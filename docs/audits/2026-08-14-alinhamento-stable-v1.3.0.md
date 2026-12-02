@@ -1,50 +1,50 @@
-# Alinhamento do canal `stable` da v1.3.0 — evidência
+# V1.3.0 channel alignment `stable` — evidence
 
-**Data:** 2026-08-14 · **Operação:** re-aponte da tag `stable` para o manifest da `1.3.0`,
-nos três pacotes. **Sem rebuild** — o mesmo índice OCI, sob outra tag.
+**Date:** 2026-08-14 · **Operation:** re-point the `stable` tag to the `1.3.0` manifest,
+in all three packages. **No rebuild** — the same OCI index, under a different tag.
 
-## Por que foi preciso
+## Why was it necessary
 
-O workflow reagia a `push: tags` **e** a `release: published`. `gh release create` faz as
-duas coisas, então o mesmo commit foi construído duas vezes (19:53 e 19:58 de 2026-08-13).
-O segundo run moveu `1.3.0` e `1.3` para o build novo e **não** moveu `stable`, que ficou no
-build anterior. `revision` e `version` eram idênticos nos seis manifests; só o `created`
-diferia. Gatilho removido no PR #251, com guarda em
+The workflow reacted to `push: tags` **and** to `release: published`. `gh release create` does the
+two things, so the same commit was built twice (19:53 and 19:58 of 2026-08-13).
+The second run moved `1.3.0` and `1.3` to the new build and **did not** move `stable`, which stayed in the
+previous build. `revision` and `version` were identical across the six manifests; just `created`
+differed. Trigger removed on PR #251, with guard in
 `tests/unit/packaging-artefato-do-cliente.test.ts`.
 
-## Como foi feito
+## How it was done
 
-O daemon do Docker estava parado, então em vez de `docker buildx imagetools create` a
-operação foi feita pela API do registry — que é o que o `imagetools` faz por baixo: `GET`
-do índice de `1.3.0` e `PUT` do **mesmo corpo** sob a tag `stable`, com o mesmo
-`Content-Type: application/vnd.oci.image.index.v1+json`. Blob nenhum foi copiado: o índice
-referencia os manifests filhos por digest, e eles já estavam no mesmo repositório.
-Os três `PUT` responderam **HTTP 201**.
+The Docker daemon was stopped, so instead of `docker buildx imagetools create` the
+operation was done by the registry API — which is what `imagetools` does underneath: `GET`
+from the index of `1.3.0` and `PUT` of the **same body** under the tag `stable`, with the same
+`Content-Type: application/vnd.oci.image.index.v1+json`. No blob was copied: the index
+references the child manifests by digest, and they were already in the same repository.
+The three `PUT` responded **HTTP 201**.
 
-## Antes e depois
+## Before and after
 
-A medição do "depois" foi feita com **token anônimo de pull**, não com a credencial que
-escreveu — uma escrita que só se confirma pela própria sessão que a fez não está confirmada.
+The "after" measurement was done with **anonymous pull token**, not with the credential that
+wrote — a writing that is only confirmed by the session that made it is not confirmed.
 
-| pacote | tag | antes | depois | |
+| package | tag | before | after | |
 |---|---|---|---|---|
-| `deskcommcrm` | `1.3.0` | `fc10b029e326` | `fc10b029e326` | alinhado ✓ |
-| `deskcommcrm` | `1.3` | `fc10b029e326` | `fc10b029e326` | alinhado ✓ |
+| `deskcommcrm` | `1.3.0` | `fc10b029e326` | `fc10b029e326` | aligned ✓ |
+| `deskcommcrm` | `1.3` | `fc10b029e326` | `fc10b029e326` | aligned ✓ |
 | `deskcommcrm` | `stable` | `c4bc70b606c8` | `fc10b029e326` | alinhado ✓ *(alterado)* |
-| `deskcommcrm` | `latest` | `2f90346bf86d` | `2f90346bf86d` | **controle** — não podia mudar ✓ |
-| `deskcommcrm` | `main` | `2f90346bf86d` | `2f90346bf86d` | **controle** — não podia mudar ✓ |
-| `deskcomm-worker` | `1.3.0` | `81e5af567cc8` | `81e5af567cc8` | alinhado ✓ |
-| `deskcomm-worker` | `1.3` | `81e5af567cc8` | `81e5af567cc8` | alinhado ✓ |
+| `deskcommcrm` | `latest` | `2f90346bf86d` | `2f90346bf86d` | **control** — couldn’t change ✓ |
+| `deskcommcrm` | `main` | `2f90346bf86d` | `2f90346bf86d` | **control** — couldn’t change ✓ |
+| `deskcomm-worker` | `1.3.0` | `81e5af567cc8` | `81e5af567cc8` | aligned ✓ |
+| `deskcomm-worker` | `1.3` | `81e5af567cc8` | `81e5af567cc8` | aligned ✓ |
 | `deskcomm-worker` | `stable` | `3fe292cad2bd` | `81e5af567cc8` | alinhado ✓ *(alterado)* |
-| `deskcomm-worker` | `latest` | `6f7c03a5b96c` | `6f7c03a5b96c` | **controle** — não podia mudar ✓ |
-| `deskcomm-worker` | `main` | `6f7c03a5b96c` | `6f7c03a5b96c` | **controle** — não podia mudar ✓ |
+| `deskcomm-worker` | `latest` | `6f7c03a5b96c` | `6f7c03a5b96c` | **control** — couldn’t change ✓ |
+| `deskcomm-worker` | `main` | `6f7c03a5b96c` | `6f7c03a5b96c` | **control** — couldn’t change ✓ |
 | `deskcomm-scheduler` | `1.3.0` | `4396263ba807` | `4396263ba807` | alinhado ✓ |
 | `deskcomm-scheduler` | `1.3` | `4396263ba807` | `4396263ba807` | alinhado ✓ |
 | `deskcomm-scheduler` | `stable` | `a0d5c3ad2296` | `4396263ba807` | alinhado ✓ *(alterado)* |
-| `deskcomm-scheduler` | `latest` | `c6be866e2b26` | `c6be866e2b26` | **controle** — não podia mudar ✓ |
-| `deskcomm-scheduler` | `main` | `c6be866e2b26` | `c6be866e2b26` | **controle** — não podia mudar ✓ |
+| `deskcomm-scheduler` | `latest` | `c6be866e2b26` | `c6be866e2b26` | **control** — couldn’t change ✓ |
+| `deskcomm-scheduler` | `main` | `c6be866e2b26` | `c6be866e2b26` | **control** — couldn’t change ✓ |
 
-## Confira você mesmo
+## Check it out for yourself
 
 ```bash
 for p in deskcommcrm deskcomm-worker deskcomm-scheduler; do
@@ -54,5 +54,5 @@ for p in deskcommcrm deskcomm-worker deskcomm-scheduler; do
   done; done
 ```
 
-Os três de cada pacote têm que bater. Se não baterem, alguma coisa republicou depois do
-push da tag — e isso é o invariante 3 da doutrina quebrado dentro de casa.
+The three in each package have to match. If they don't match, something republished after the
+tag push — and this is invariant 3 of the doctrine broken at home.

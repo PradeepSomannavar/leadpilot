@@ -12,7 +12,6 @@ interface TransferArgs {
   reason?: string;
 }
 
-/** G3-01: transferência imediata (decisão G1-06d) — POST /transfer grava o evento auditável. */
 export function useTransferConversation() {
   const qc = useQueryClient();
   const t = useT();

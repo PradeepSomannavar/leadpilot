@@ -1,7 +1,3 @@
-/**
- * "Não são a mesma empresa" — a dispensa de um par de fichas sugerido pelo NOME
- * (Spec 31, PR A).
- */
 import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -11,56 +7,41 @@ export type ResultadoDaDispensa =
   | { ok: true; criada: boolean; candidatos: [string, string] }
   | { ok: false; motivo: "nao_encontrado" | "par_forte" };
 
-/** O motivo gravado em `merge_queue.reason`. Não é rótulo de tela: é chave de leitura. */
-const MOTIVO_DA_DISPENSA = "nao_sao_a_mesma";
+const REASON_OF_DISMISSAL = "nao_sao_a_mesma";
 
-/** Teto das dispensas lidas. Passou daqui, o par mais novo pode voltar à lista — o que é raro e fica dito aqui. */
-const TETO_DE_DISPENSAS = 5000;
-const TAMANHO_DA_PAGINA_DE_DISPENSAS = 1000;
-/** Lotes de `in("id", …)`: cada id custa ~37 caracteres na URL do PostgREST; 100 ficam perto de 4 KB, abaixo do limite comum de 8 KB de um proxy. */
-const LOTE_DE_CONTATOS = 100;
-/** Quantas vezes seguir `is_merged_into` na leitura: a cadeia real é curta. */
-const SALTOS_DE_FUSAO = 5;
+const LIMIT_OF_DISMISSALS = 5000;
+const SIZE_OF_PAGE_OF_DISMISSALS = 1000;
+const BATCH_OF_CONTACTS = 100;
+const SKIPS_OF_MERGE = 5;
 
-interface LinhaDeContato {
+interface RowOfContact {
   id: string;
   phone_number: string | null;
   email: string | null;
   email_normalized: string | null;
-  /**
-   * Lido porque `ligadosPorMotivoForte` compara CPF (#4081). Sem esta coluna os
-   * dois lados chegam `undefined` e a régua não vê par forte nenhum — a dispensa …
-   */
   cpf_hash: string | null;
-  /**
-   * Mesma razão, para a conta de WhatsApp (#4081): `wa_identity` (metade `lid:`)
-   * e `wa_lid` são colunas geradas, e sem elas na leitura o par ligado pela mesma …
-   */
   wa_identity: string | null;
   wa_lid: string | null;
   source_metadata: Record<string, unknown> | null;
 }
 
-/** Grava a dispensa de um par, sob trava, dentro da organização da sessão. */
 export async function dispensarParDeContatos(
   pool: pg.Pool,
   args: { organizationId: string; contactIds: [string, string]; userId: string },
 ): Promise<ResultadoDaDispensa> {
   const org = args.organizationId;
   const [a, b] = args.contactIds.map((id) => id.toLowerCase()).sort() as [string, string];
-  const candidatos: [string, string] = [a, b];
+  const candidatesLocal: [string, string] = [a, b];
 
   const db = await pool.connect();
-  // Mesmo padrão de `withProspectingLock` (lib/prospecting/store.ts, #2624): cliente
-  // com erro é liberado COM o erro, para o pg-pool destruí-lo em vez de reemprestá-lo.
-  let erroNaTransacao: Error | undefined;
+  let errorInTransaction: Error | undefined;
   try {
     await db.query("begin");
     await db.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [
-      `merge_queue:${MOTIVO_DA_DISPENSA}:${org}:${a}:${b}`,
+      `merge_queue:${REASON_OF_DISMISSAL}:${org}:${a}:${b}`,
     ]);
 
-    const { rows } = await db.query<LinhaDeContato>(
+    const { rows } = await db.query<RowOfContact>(
       `select id, phone_number, email, email_normalized, cpf_hash, wa_identity, wa_lid, source_metadata
          from public.contacts
         where organization_id = $1
@@ -69,9 +50,9 @@ export async function dispensarParDeContatos(
           and not is_anonymized`,
       [org, [a, b]],
     );
-    const porId = new Map(rows.map((linha) => [linha.id, linha] as const));
-    const ra = porId.get(a);
-    const rb = porId.get(b);
+    const byId = new Map(rows.map((row) => [row.id, row] as const));
+    const ra = byId.get(a);
+    const rb = byId.get(b);
     if (!ra || !rb) {
       await db.query("rollback");
       return { ok: false, motivo: "nao_encontrado" };
@@ -82,7 +63,7 @@ export async function dispensarParDeContatos(
       return { ok: false, motivo: "par_forte" };
     }
 
-    const existe = await db.query(
+    const exists = await db.query(
       `select 1 from public.merge_queue
         where organization_id = $1
           and status = 'discarded'
@@ -91,9 +72,9 @@ export async function dispensarParDeContatos(
         limit 1`,
       [org, [a, b]],
     );
-    if (existe.rows.length > 0) {
+    if (exists.rows.length > 0) {
       await db.query("commit");
-      return { ok: true, criada: false, candidatos };
+      return { ok: true, criada: false, candidatos: candidatesLocal };
     }
 
     await db.query(
@@ -103,87 +84,80 @@ export async function dispensarParDeContatos(
       [org, [a, b], args.userId],
     );
     await db.query("commit");
-    return { ok: true, criada: true, candidatos };
+    return { ok: true, criada: true, candidatos: candidatesLocal };
   } catch (err) {
-    erroNaTransacao = err instanceof Error ? err : new Error(String(err));
+    errorInTransaction = err instanceof Error ? err : new Error(String(err));
     throw err;
   } finally {
-    db.release(erroNaTransacao);
+    db.release(errorInTransaction);
   }
 }
 
-/** A ficha VIVA em que `id` virou, seguindo `is_merged_into` por até 5 saltos. */
-export function fichaVivaDe(id: string, mapa: ReadonlyMap<string, string | null>): string {
-  let atual = id;
-  const vistos = new Set<string>([id]);
-  for (let salto = 0; salto < SALTOS_DE_FUSAO; salto++) {
-    const proximo = mapa.get(atual);
-    if (!proximo) return atual;
-    if (vistos.has(proximo)) return atual;
-    vistos.add(proximo);
-    atual = proximo;
+export function fichaVivaDe(id: string, mapLocal: ReadonlyMap<string, string | null>): string {
+  let current = id;
+  const seenItems = new Set<string>([id]);
+  for (let skip = 0; skip < SKIPS_OF_MERGE; skip++) {
+    const next = mapLocal.get(current);
+    if (!next) return current;
+    if (seenItems.has(next)) return current;
+    seenItems.add(next);
+    current = next;
   }
-  return atual;
+  return current;
 }
 
-/**
- * As dispensas da organização, como o Set de `parDeContatos` das fichas VIVAS em que
- * cada id virou. Depois de uma fusão, a dispensa continua valendo para o par.
- */
 export async function lerParesDispensados(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<Set<string>> {
-  // Paginação pelo deslocamento ACUMULADO, não por número de página: com `max_rows`
-  // menor que a página, `range(1000, 1999)` pularia linhas que o servidor não devolveu.
-  const pares: string[][] = [];
-  while (pares.length < TETO_DE_DISPENSAS) {
-    const inicio = pares.length;
+  const pairs: string[][] = [];
+  while (pairs.length < LIMIT_OF_DISMISSALS) {
+    const start = pairs.length;
     const { data, error } = await admin
       .from("merge_queue")
       .select("id, candidates")
       .eq("organization_id", organizationId)
       .eq("status", "discarded")
-      .eq("reason", MOTIVO_DA_DISPENSA)
+      .eq("reason", REASON_OF_DISMISSAL)
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
-      .range(inicio, inicio + TAMANHO_DA_PAGINA_DE_DISPENSAS - 1);
+      .range(start, start + SIZE_OF_PAGE_OF_DISMISSALS - 1);
     if (error) throw new Error(error.message);
-    const lote = (data ?? []) as Array<{ candidates: string[] }>;
-    if (lote.length === 0) break;
-    for (const linha of lote) pares.push(linha.candidates);
+    const batch = (data ?? []) as Array<{ candidates: string[] }>;
+    if (batch.length === 0) break;
+    for (const rowLocal of batch) pairs.push(rowLocal.candidates);
   }
 
-  const mapa = new Map<string, string | null>();
-  let pendentes = [...new Set(pares.flat())];
-  for (let rodada = 0; rodada < SALTOS_DE_FUSAO && pendentes.length > 0; rodada++) {
-    const proximos = new Set<string>();
-    for (let i = 0; i < pendentes.length; i += LOTE_DE_CONTATOS) {
-      const lote = pendentes.slice(i, i + LOTE_DE_CONTATOS);
+  const mapLocal2 = new Map<string, string | null>();
+  let pendingItems = [...new Set(pairs.flat())];
+  for (let round = 0; round < SKIPS_OF_MERGE && pendingItems.length > 0; round++) {
+    const nextItems = new Set<string>();
+    for (let i = 0; i < pendingItems.length; i += BATCH_OF_CONTACTS) {
+      const batchLocal = pendingItems.slice(i, i + BATCH_OF_CONTACTS);
       const { data, error } = await admin
         .from("contacts")
         .select("id, is_merged_into")
         .eq("organization_id", organizationId)
-        .in("id", lote);
+        .in("id", batchLocal);
       if (error) throw new Error(error.message);
-      for (const linha of (data ?? []) as Array<{ id: string; is_merged_into: string | null }>) {
-        mapa.set(linha.id, linha.is_merged_into);
-        if (linha.is_merged_into && !mapa.has(linha.is_merged_into)) {
-          proximos.add(linha.is_merged_into);
+      for (const rowLocal2 of (data ?? []) as Array<{ id: string; is_merged_into: string | null }>) {
+        mapLocal2.set(rowLocal2.id, rowLocal2.is_merged_into);
+        if (rowLocal2.is_merged_into && !mapLocal2.has(rowLocal2.is_merged_into)) {
+          nextItems.add(rowLocal2.is_merged_into);
         }
       }
     }
-    pendentes = [...proximos];
+    pendingItems = [...nextItems];
   }
 
-  const dispensados = new Set<string>();
-  for (const par of pares) {
-    const [a, b] = par;
+  const dismissed = new Set<string>();
+  for (const pair of pairs) {
+    const [a, b] = pair;
     if (!a || !b) continue;
-    const vivaA = fichaVivaDe(a, mapa);
-    const vivaB = fichaVivaDe(b, mapa);
-    if (vivaA === vivaB) continue;
-    dispensados.add(parDeContatos(vivaA, vivaB));
+    const liveA = fichaVivaDe(a, mapLocal2);
+    const liveB = fichaVivaDe(b, mapLocal2);
+    if (liveA === liveB) continue;
+    dismissed.add(parDeContatos(liveA, liveB));
   }
-  return dispensados;
+  return dismissed;
 }

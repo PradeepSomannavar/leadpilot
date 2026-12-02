@@ -1,38 +1,38 @@
-/** O NEGÓCIO DA EXECUÇÃO DO ROTEIRO (#3363) — o vínculo explícito e estável. */
+
 import type pg from "pg";
 
-/** O mínimo do `pg.Pool` que este módulo usa — o teste injeta um dublê. */
+
 export type BancoDoNegocio = Pick<pg.Pool, "query">;
 
-/** Um card aberto do contato, como a tela o mostra para escolher. */
+
 export interface CandidatoAoNegocio {
   id: string;
   titulo: string | null;
 }
 
-/** O estado do negócio DESTA execução: */
+
 export type VinculoDoNegocio =
   | { tipo: "fixado"; leadId: string; titulo: string | null }
   | { tipo: "ambiguo"; candidatos: CandidatoAoNegocio[] }
   | { tipo: "nenhum" };
 
-/** O tipo de evento da trilha que guarda o vínculo. */
+
 export const EVENTO_DO_VINCULO = "roteiro_negocio";
 
-/** A chave fixa: um vínculo por execução, e o primeiro é o que vale. */
-const CHAVE_DO_VINCULO = "roteiro_negocio";
 
-/** A régua, pura: 0 ⇒ nenhum; 1 ⇒ o único; 2+ ⇒ ambíguo. */
+const KEY_OF_LINK = "roteiro_negocio";
+
+
 export function resolverVinculoDoNegocio(
-  candidatos: readonly CandidatoAoNegocio[],
+  candidates: readonly CandidatoAoNegocio[],
 ): VinculoDoNegocio {
-  if (candidatos.length === 0) return { tipo: "nenhum" };
-  const unico = candidatos[0]!;
-  if (candidatos.length === 1) return { tipo: "fixado", leadId: unico.id, titulo: unico.titulo };
-  return { tipo: "ambiguo", candidatos: [...candidatos] };
+  if (candidates.length === 0) return { tipo: "nenhum" };
+  const unique = candidates[0]!;
+  if (candidates.length === 1) return { tipo: "fixado", leadId: unique.id, titulo: unique.titulo };
+  return { tipo: "ambiguo", candidatos: [...candidates] };
 }
 
-/** Os cards ABERTOS do contato, em ordem de criação (e id no desempate). */
+
 export async function lerCandidatosAoNegocio(
   db: BancoDoNegocio,
   args: { organizationId: string; contactId: string },
@@ -47,7 +47,7 @@ export async function lerCandidatosAoNegocio(
   return rows.map((r) => ({ id: r.id, titulo: r.title ?? null }));
 }
 
-/** O card que ESTA execução já fixou — `null` quando ainda não há vínculo. */
+
 export async function lerNegocioFixado(
   db: BancoDoNegocio,
   args: { organizationId: string; enrollmentId: string },
@@ -64,7 +64,7 @@ export async function lerNegocioFixado(
   return lead === null || lead === "" ? null : lead;
 }
 
-/** Fixa o negócio desta execução e devolve o card que VALE. */
+
 export async function fixarNegocioDoRoteiro(
   db: BancoDoNegocio,
   args: { organizationId: string; enrollmentId: string; leadId: string },
@@ -80,41 +80,38 @@ export async function fixarNegocioDoRoteiro(
       null,
       EVENTO_DO_VINCULO,
       JSON.stringify({ lead_id: args.leadId }),
-      CHAVE_DO_VINCULO,
+      KEY_OF_LINK,
     ],
   );
   if ((r.rowCount ?? 0) > 0) return args.leadId;
-  const existente = await lerNegocioFixado(db, args);
-  // Sem linha e sem leitura (condição de corrida com o DELETE da cascata do
-  // contato) o honesto é devolver o pedido:
-  return existente ?? args.leadId;
+  const existing = await lerNegocioFixado(db, args);
+
+
+  return existing ?? args.leadId;
 }
 
-/** O que a tela recebe de cada roteiro para poder PEDIR a escolha. */
+
 export interface NegocioNaTela {
-  /** O card que a execução fixou (com título, para a tela nomear o destino). */
+
   vinculo: CandidatoAoNegocio | null;
-  /** Todos os cards abertos do contato, em ordem determinística. */
+
   candidatos: CandidatoAoNegocio[];
-  /**
-   * true = 2+ candidatos e nada fixado: a tela PEDE a escolha. Com um só card
-   * ele já está fixado e não se pergunta; sem card não há escolha a fazer.
-   */
+
   escolha_pendente: boolean;
 }
 
-/** Puro: o resumo do negócio de UM roteiro, para a ficha e o painel. */
+
 export function resumoDoNegocio(
-  candidatos: readonly CandidatoAoNegocio[],
-  vinculoId: string | null,
+  candidatesLocal: readonly CandidatoAoNegocio[],
+  linkId: string | null,
 ): NegocioNaTela {
-  const vinculo =
-    vinculoId === null
+  const link =
+    linkId === null
       ? null
-      : (candidatos.find((c) => c.id === vinculoId) ?? { id: vinculoId, titulo: null });
+      : (candidatesLocal.find((c) => c.id === linkId) ?? { id: linkId, titulo: null });
   return {
-    vinculo,
-    candidatos: [...candidatos],
-    escolha_pendente: vinculo === null && candidatos.length > 1,
+    vinculo: link,
+    candidatos: [...candidatesLocal],
+    escolha_pendente: link === null && candidatesLocal.length > 1,
   };
 }

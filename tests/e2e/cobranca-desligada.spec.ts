@@ -5,58 +5,57 @@ import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
-const credenciais = credenciaisSupabaseDeTeste();
-const db = createClient(credenciais.url, credenciais.serviceRole, { auth: { persistSession: false } });
-const senha = `Local-${randomUUID()}!`;
-const sufixo = randomUUID().slice(0, 8);
-const EVIDENCIA = "evidence/cobranca-planos-e-limites";
-const CHAVE = "MODULO_COBRANCA";
+const credentials = credenciaisSupabaseDeTeste();
+const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
+const password = `Local-${randomUUID()}!`;
+const suffix = randomUUID().slice(0, 8);
+const EVIDENCE = "evidence/cobranca-planos-e-limites";
+const KEY = "MODULO_COBRANCA";
 
-async function entrar(page: Page, email: string): Promise<void> {
+async function signIn(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
-  await page.getByLabel(/senha/i).fill(senha);
+  await page.getByLabel(/senha/i).fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 60_000 });
 }
 
-test("sem a chave, nada da cobrança aparece e o que existia segue igual", async ({ page }) => {
+test("Without the key, nothing about the charge appears and what was there remains the same", async ({ page }) => {
   test.setTimeout(180_000);
   page.setDefaultTimeout(20_000);
-  mkdirSync(EVIDENCIA, { recursive: true });
-  let donoId: string | null = null;
+  mkdirSync(EVIDENCE, { recursive: true });
+  let ownerId: string | null = null;
   let orgId: string | null = null;
-  let falhaDoCenario: unknown;
+  let failureOfScenario: unknown;
 
   try {
-    const apaga = await db.from("platform_config").delete().eq("chave", CHAVE);
-    if (apaga.error) throw apaga.error;
-    const resto = await db.from("platform_config").select("chave").eq("chave", CHAVE);
-    if (resto.error) throw resto.error;
-    expect(resto.data).toEqual([]);
+    const clears = await db.from("platform_config").delete().eq("chave", KEY);
+    if (clears.error) throw clears.error;
+    const rest = await db.from("platform_config").select("chave").eq("chave", KEY);
+    if (rest.error) throw rest.error;
+    expect(rest.data).toEqual([]);
 
-    const email = `cob-desligada-${sufixo}@invariant.test`;
-    const criado = await db.auth.admin.createUser({ email, password: senha, email_confirm: true });
-    if (criado.error || !criado.data.user) throw criado.error ?? new Error("não criou o dono");
-    donoId = criado.data.user.id;
+    const email = `cob-desligada-${suffix}@invariant.test`;
+    const created = await db.auth.admin.createUser({ email, password: password, email_confirm: true });
+    if (created.error || !created.data.user) throw created.error ?? new Error("não criou o dono");
+    ownerId = created.data.user.id;
     const org = await db.from("organizations").insert({
-      slug: `cob-desligada-${sufixo}`, display_name: `Empresa única ${sufixo}`, legal_name: "Empresa única",
+      slug: `cob-desligada-${suffix}`, display_name: `Empresa única ${suffix}`, legal_name: "Empresa única",
       onboarded_at: new Date().toISOString(), settings: { plan: "pro" },
     }).select("id").single();
     if (org.error) throw org.error;
     orgId = org.data.id as string;
-    const vinculo = await db.from("user_organizations").insert({
-      organization_id: orgId, user_id: donoId, role: "admin", accepted_at: new Date().toISOString(),
+    const bond = await db.from("user_organizations").insert({
+      organization_id: orgId, user_id: ownerId, role: "admin", accepted_at: new Date().toISOString(),
     });
-    if (vinculo.error) throw vinculo.error;
+    if (bond.error) throw bond.error;
     const pa = await db.from("platform_admins").insert({
-      user_id: donoId, granted_by: donoId, scope: "full", mfa_required: false, reason: "E2E cobrança desligada",
+      user_id: ownerId, granted_by: ownerId, scope: "full", mfa_required: false, reason: "E2E cobrança desligada",
     });
     if (pa.error) throw pa.error;
 
-    await entrar(page, email);
+    await signIn(page, email);
 
-    // ── O dono: nada de cobrança no admin ───────────────────────────────────
     await page.goto("/admin/dashboard");
     await expect(page.getByRole("link", { name: "Tenants" }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Billing" })).toHaveCount(0);
@@ -65,47 +64,43 @@ test("sem a chave, nada da cobrança aparece e o que existia segue igual", async
     await page.goto("/admin/tenants/new");
     await expect(page.getByRole("combobox", { name: "Plan" })).toBeVisible();
     await expect(page.getByRole("combobox", { name: "Billing plan" })).toHaveCount(0);
-    await page.screenshot({ path: `${EVIDENCIA}/desligada-novo-tenant.png`, fullPage: true });
+    await page.screenshot({ path: `${EVIDENCE}/desligada-novo-tenant.png`, fullPage: true });
 
     await page.goto(`/admin/tenants/${orgId}`);
     await expect(page.getByRole("heading", { name: "Billing" })).toHaveCount(0);
 
     await page.goto("/admin/sistema");
     await expect(page.getByRole("switch", { name: "External database" })).toBeVisible();
-    // PR 3a: a chave saiu de MODULOS_AINDA_NAO_LIGAVEIS — o interruptor aparece para todo dono, DESLIGADO.
     await expect(page.getByRole("switch", { name: "Billing your customers" })).toHaveAttribute("aria-checked", "false");
 
-    // ── A empresa: Billing como antes, nenhuma faixa, recursos sem cobrança ─
     await page.goto("/app/settings/billing");
     await expect(page.getByRole("heading", { name: "Plan and billing" })).toBeVisible();
     await expect(page.getByText("Coming soon — Phase 2")).toBeVisible();
     await expect(page.getByText(/teste grátis/i)).toHaveCount(0);
-    await page.screenshot({ path: `${EVIDENCIA}/desligada-billing.png`, fullPage: true });
+    await page.screenshot({ path: `${EVIDENCE}/desligada-billing.png`, fullPage: true });
 
     await page.goto("/app/settings/recursos");
-    // Controle positivo: a tela da EMPRESA só renderiza os níveis instalacao+modulo,
-    // organizacao e agente; "email" é nível "servidor" e só aparece em /admin/sistema.
     await expect(page.locator('[data-recurso="modulo:banco_externo"]')).toBeVisible();
     await expect(page.getByText("Billing your customers")).toHaveCount(0);
-    await page.screenshot({ path: `${EVIDENCIA}/desligada-recursos-opcionais.png`, fullPage: true });
-  } catch (erro) {
-    falhaDoCenario = erro;
-    throw erro;
+    await page.screenshot({ path: `${EVIDENCE}/desligada-recursos-opcionais.png`, fullPage: true });
+  } catch (error) {
+    failureOfScenario = error;
+    throw error;
   } finally {
     try {
       if (orgId) {
         const r = await db.from("organizations").delete().eq("id", orgId);
         if (r.error) throw r.error;
       }
-      if (donoId) {
-        const pa = await db.from("platform_admins").delete().eq("user_id", donoId);
+      if (ownerId) {
+        const pa = await db.from("platform_admins").delete().eq("user_id", ownerId);
         if (pa.error) throw pa.error;
-        const r = await db.auth.admin.deleteUser(donoId);
+        const r = await db.auth.admin.deleteUser(ownerId);
         if (r.error) throw r.error;
       }
-    } catch (erroDaLimpeza) {
+    } catch (errorOfCleanup) {
       test.info().annotations.push({ type: "cleanup", description: `limpeza incompleta: org ${orgId ?? "-"}` });
-      if (!falhaDoCenario) throw erroDaLimpeza;
+      if (!failureOfScenario) throw errorOfCleanup;
     }
   }
 });

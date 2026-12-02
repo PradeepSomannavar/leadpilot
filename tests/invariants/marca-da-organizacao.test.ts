@@ -3,123 +3,123 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { GOV_ADMIN, GOV_ORG, lastLine, seedGov, sql, writeCountAs } from "./gov-helpers";
 import { motivoDoErro } from "./psql-transporte";
 
-/** Namespace próprio (`a4ca` = marca, `0157` = a migration). Sem colisão medida. */
-const MARCA_ORG = "a4ca0157-0000-4000-8000-000000000001";
-const MARCA_ADMIN = "a4ca0157-1111-4000-8000-000000000001";
-const MARCA_VIEWER = "a4ca0157-1111-4000-8000-000000000002";
-const MARCA_AGENT = "a4ca0157-1111-4000-8000-000000000003";
-const MARCA_MANAGER = "a4ca0157-1111-4000-8000-000000000004";
-/** Admin de OUTRA organização — o caso cross-tenant. */
-const MARCA_ESTRANHO = "a4ca0157-1111-4000-8000-000000000005";
-const MARCA_ORG_VIZINHA = "a4ca0157-0000-4000-8000-000000000002";
-const MARCA_PLATFORM = "a4ca0157-1111-4000-8000-000000000006";
+
+const BRANDORG = "a4ca0157-0000-4000-8000-000000000001";
+const BRANDADMIN = "a4ca0157-1111-4000-8000-000000000001";
+const BRANDVIEWER = "a4ca0157-1111-4000-8000-000000000002";
+const BRANDAGENT = "a4ca0157-1111-4000-8000-000000000003";
+const BRANDMANAGER = "a4ca0157-1111-4000-8000-000000000004";
+
+const BRANDESTRANHO = "a4ca0157-1111-4000-8000-000000000005";
+const BRANDORGNEIGHBOR = "a4ca0157-0000-4000-8000-000000000002";
+const BRANDPLATFORM = "a4ca0157-1111-4000-8000-000000000006";
 
 const FN = "public.fn_definir_marca_da_organizacao(uuid,uuid,jsonb)";
 
 const SETTINGS_BASE =
   '{"visibility_mode":"own","routing":{"mode":"round_robin"},"llm":{"provider":"anthropic"}}';
 
-const MEMBROS: ReadonlyArray<readonly [string, string, string]> = [
-  [MARCA_ADMIN, "admin", "marca-admin"],
-  [MARCA_VIEWER, "viewer", "marca-viewer"],
-  [MARCA_AGENT, "agent", "marca-agent"],
-  [MARCA_MANAGER, "manager", "marca-manager"],
+const MEMBERS: ReadonlyArray<readonly [string, string, string]> = [
+  [BRANDADMIN, "admin", "marca-admin"],
+  [BRANDVIEWER, "viewer", "marca-viewer"],
+  [BRANDAGENT, "agent", "marca-agent"],
+  [BRANDMANAGER, "manager", "marca-manager"],
 ];
 
-/** Devolve `settings` inteiro, como texto — para comparar "não mudou nada". */
-function settingsDe(org: string): string {
+
+function settingsOf(org: string): string {
   return lastLine(sql(`select coalesce(settings::text, 'NULO') from public.organizations where id = '${org}';`));
 }
 
-function caminho(org: string, path: string): string {
+function pathLocal(org: string, path: string): string {
   return lastLine(sql(`select coalesce(settings #>> '{${path}}', 'AUSENTE') from public.organizations where id = '${org}';`));
 }
 
-/** Chama a função e devolve o `row_count`. Lança se o Postgres recusar. */
-function definirMarca(org: string, ator: string, marca: string): number {
+
+function setBrand(org: string, actor: string, brand: string): number {
   const out = lastLine(
-    sql(`select public.fn_definir_marca_da_organizacao('${org}', '${ator}', ${marca});`),
+    sql(`select public.fn_definir_marca_da_organizacao('${org}', '${actor}', ${brand});`),
   );
   if (!/^-?\d+$/.test(out)) throw new Error(`saída inesperada do psql: ${out}`);
   return Number(out);
 }
 
-function erroAoDefinir(org: string, ator: string, marca: string): string | null {
+function errorToSet(org: string, actor: string, brand: string): string | null {
   try {
-    definirMarca(org, ator, marca);
+    setBrand(org, actor, brand);
     return null;
   } catch (err) {
     return motivoDoErro(err);
   }
 }
 
-/** Igual a `erroAoDefinir`, com os três argumentos como literais SQL crus. */
-function erroComArgumentosCrus(org: string, ator: string, marca: string): string {
+
+function errorWithArgumentsCrus(org: string, actor: string, brand: string): string {
   try {
-    sql(`select public.fn_definir_marca_da_organizacao(${org}, ${ator}, ${marca});`);
+    sql(`select public.fn_definir_marca_da_organizacao(${org}, ${actor}, ${brand});`);
     return "A CHAMADA PASSOU";
   } catch (err) {
     return motivoDoErro(err);
   }
 }
 
-function semearSettings(): void {
-  sql(`update public.organizations set settings = '${SETTINGS_BASE}'::jsonb where id = '${MARCA_ORG}';`);
+function seedSettings(): void {
+  sql(`update public.organizations set settings = '${SETTINGS_BASE}'::jsonb where id = '${BRANDORG}';`);
 }
 
 beforeAll(() => {
-  // O fixture compartilhado precisa existir: o caso da catraca mede o GOV_ORG
-  // junto do desta suíte, de propósito (ver o comentário lá).
+
+
   seedGov();
 
-  const usuarios = [
-    ...MEMBROS,
-    [MARCA_ESTRANHO, "admin", "marca-estranho"] as const,
-    [MARCA_PLATFORM, "admin", "marca-platform"] as const,
+  const users = [
+    ...MEMBERS,
+    [BRANDESTRANHO, "admin", "marca-estranho"] as const,
+    [BRANDPLATFORM, "admin", "marca-platform"] as const,
   ]
     .map(
       ([id, , tag]) =>
         `insert into auth.users (id, email) values ('${id}', '${tag}@invariant.test') on conflict do nothing;`,
     )
     .join("\n");
-  const memberships = MEMBROS.map(
-    ([id, papel]) =>
+  const memberships = MEMBERS.map(
+    ([id, role]) =>
       `insert into public.user_organizations (user_id, organization_id, role, accepted_at)
-         values ('${id}', '${MARCA_ORG}', '${papel}', now()) on conflict do nothing;`,
+         values ('${id}', '${BRANDORG}', '${role}', now()) on conflict do nothing;`,
   ).join("\n");
 
   sql(`
-    ${usuarios}
+    ${users}
     insert into public.organizations (id, slug, legal_name, display_name)
-      values ('${MARCA_ORG}', 'marca-inv-0157', 'Marca Invariant Org', 'Marca Inv')
+      values ('${BRANDORG}', 'marca-inv-0157', 'Marca Invariant Org', 'Marca Inv')
       on conflict do nothing;
     insert into public.organizations (id, slug, legal_name, display_name)
-      values ('${MARCA_ORG_VIZINHA}', 'marca-inv-0157-vizinha', 'Marca Invariant Vizinha', 'Marca Viz')
+      values ('${BRANDORGNEIGHBOR}', 'marca-inv-0157-vizinha', 'Marca Invariant Vizinha', 'Marca Viz')
       on conflict do nothing;
     ${memberships}
     -- Admin da VIZINHA, e de mais nenhuma: é o ator cross-tenant do caso 3.
     insert into public.user_organizations (user_id, organization_id, role, accepted_at)
-      values ('${MARCA_ESTRANHO}', '${MARCA_ORG_VIZINHA}', 'admin', now()) on conflict do nothing;
+      values ('${BRANDESTRANHO}', '${BRANDORGNEIGHBOR}', 'admin', now()) on conflict do nothing;
     -- Platform admin SEM membership nenhuma: o segundo caminho do gate.
     insert into public.platform_admins (user_id, granted_by, reason)
-      values ('${MARCA_PLATFORM}', '${MARCA_ADMIN}', 'invariante da marca por organização')
+      values ('${BRANDPLATFORM}', '${BRANDADMIN}', 'invariante da marca por organização')
       on conflict do nothing;
   `);
-  semearSettings();
+  seedSettings();
 });
 
-describe("guarda de vacuidade — o que todo caso abaixo supõe", () => {
-  it("a organização existe e o `settings` de partida é o que os casos supõem", () => {
+describe("void guard — what every case below supposes", () => {
+  it("the organization exists and the starting `settings` is what the cases suppose", () => {
     expect(
-      lastLine(sql(`select count(*) from public.organizations where id = '${MARCA_ORG}';`)),
+      lastLine(sql(`select count(*) from public.organizations where id = '${BRANDORG}';`)),
     ).toBe("1");
-    expect(caminho(MARCA_ORG, "visibility_mode")).toBe("own");
-    expect(caminho(MARCA_ORG, "routing,mode")).toBe("round_robin");
-    expect(caminho(MARCA_ORG, "llm,provider")).toBe("anthropic");
-    expect(caminho(MARCA_ORG, "branding")).toBe("AUSENTE");
+    expect(pathLocal(BRANDORG, "visibility_mode")).toBe("own");
+    expect(pathLocal(BRANDORG, "routing,mode")).toBe("round_robin");
+    expect(pathLocal(BRANDORG, "llm,provider")).toBe("anthropic");
+    expect(pathLocal(BRANDORG, "branding")).toBe("AUSENTE");
   });
 
-  it("a função EXISTE com a assinatura exata que os casos chamam", () => {
+  it("the function EXISTS with the exact signature that the cases call", () => {
     expect(
       lastLine(
         sql(`select count(*) from pg_proc p
@@ -137,8 +137,8 @@ describe("guarda de vacuidade — o que todo caso abaixo supõe", () => {
     ).toBe("true/v");
   });
 
-  it("nenhum dos atores é platform admin — senão o gate de papel não mede nada", () => {
-    const atores = [GOV_ADMIN, MARCA_ADMIN, MARCA_VIEWER, MARCA_AGENT, MARCA_MANAGER, MARCA_ESTRANHO]
+  it("none of the actors are platform admins — otherwise the paper gate doesn't measure anything", () => {
+    const atores = [GOV_ADMIN, BRANDADMIN, BRANDVIEWER, BRANDAGENT, BRANDMANAGER, BRANDESTRANHO]
       .map((u) => `'${u}'`)
       .join(",");
     expect(
@@ -151,207 +151,207 @@ describe("guarda de vacuidade — o que todo caso abaixo supõe", () => {
     expect(
       lastLine(
         sql(`select count(*) from public.platform_admins
-              where user_id = '${MARCA_PLATFORM}' and revoked_at is null;`),
+              where user_id = '${BRANDPLATFORM}' and revoked_at is null;`),
       ),
     ).toBe("1");
   });
 });
 
-describe("a catraca: admin de TENANT não escreve em `organizations` pelo client de sessão", () => {
-  it("o UPDATE direto casa ZERO linhas — e a sonda está viva", () => {
-    const sonda = (org: string) =>
+describe("the ratchet: TENANT admin does not write to `organizations` by the session client", () => {
+  it("the direct UPDATE matches ZERO lines — and the probe is alive", () => {
+    const probe = (org: string) =>
       `update public.organizations set settings = coalesce(settings, '{}'::jsonb) || '{"sonda_da_catraca":1}'::jsonb where id = '${org}'`;
 
-    expect(writeCountAs(GOV_ADMIN, sonda(GOV_ORG))).toBe(0);
-    expect(writeCountAs(MARCA_ADMIN, sonda(MARCA_ORG))).toBe(0);
+    expect(writeCountAs(GOV_ADMIN, probe(GOV_ORG))).toBe(0);
+    expect(writeCountAs(BRANDADMIN, probe(BRANDORG))).toBe(0);
 
-    for (const org of [GOV_ORG, MARCA_ORG]) {
-      const linhas = lastLine(sql(`with w as (${sonda(org)} returning 1) select count(*) from w;`));
-      expect(linhas, `a sonda não escreveu nem como superusuário em ${org}`).toBe("1");
+    for (const org of [GOV_ORG, BRANDORG]) {
+      const rows = lastLine(sql(`with w as (${probe(org)} returning 1) select count(*) from w;`));
+      expect(rows, `a sonda não escreveu nem como superusuário em ${org}`).toBe("1");
     }
-    // E escreveu DE FATO — `row_count` diz que a linha casou, não que o valor
-    // mudou (numa coluna nula o `||` devolveria nulo com o mesmo row_count).
+
+
     expect(
       lastLine(
         sql(`select count(*) from public.organizations
-              where id in ('${GOV_ORG}','${MARCA_ORG}') and settings ? 'sonda_da_catraca';`),
+              where id in ('${GOV_ORG}','${BRANDORG}') and settings ? 'sonda_da_catraca';`),
       ),
     ).toBe("2");
 
-    // A sonda sai: chave de teste que sobrevive no fixture compartilhado é
-    // exatamente a "fixture de rodada anterior" que mascara precondição alheia.
+
+
     sql(`update public.organizations set settings = settings - 'sonda_da_catraca'
-          where id in ('${GOV_ORG}','${MARCA_ORG}');`);
+          where id in ('${GOV_ORG}','${BRANDORG}');`);
     expect(
       lastLine(sql(`select count(*) from public.organizations where settings ? 'sonda_da_catraca';`)),
     ).toBe("0");
   });
 });
 
-describe("o merge é atômico — e não perde as chaves irmãs", () => {
-  it("gravar a marca preserva visibility_mode, routing e llm", () => {
-    semearSettings();
-    expect(definirMarca(MARCA_ORG, MARCA_ADMIN, `'{"accent_hex":"#b3261e"}'::jsonb`)).toBe(1);
+describe("the merge is atomic — and does not lose sister keys", () => {
+  it("writing tag preserves visibility_mode, routing and llm", () => {
+    seedSettings();
+    expect(setBrand(BRANDORG, BRANDADMIN, `'{"accent_hex":"#b3261e"}'::jsonb`)).toBe(1);
 
-    expect(caminho(MARCA_ORG, "visibility_mode")).toBe("own");
-    expect(caminho(MARCA_ORG, "routing,mode")).toBe("round_robin");
-    expect(caminho(MARCA_ORG, "llm,provider")).toBe("anthropic");
-    expect(caminho(MARCA_ORG, "branding,accent_hex")).toBe("#b3261e");
+    expect(pathLocal(BRANDORG, "visibility_mode")).toBe("own");
+    expect(pathLocal(BRANDORG, "routing,mode")).toBe("round_robin");
+    expect(pathLocal(BRANDORG, "llm,provider")).toBe("anthropic");
+    expect(pathLocal(BRANDORG, "branding,accent_hex")).toBe("#b3261e");
   });
 
-  it("gravar a marca DUAS vezes troca a cor sem duplicar nem achatar nada", () => {
-    semearSettings();
-    definirMarca(MARCA_ORG, MARCA_ADMIN, `'{"accent_hex":"#b3261e","app_name":"Loja da Ana"}'::jsonb`);
-    expect(definirMarca(MARCA_ORG, MARCA_ADMIN, `'{"accent_hex":"#0f766e"}'::jsonb`)).toBe(1);
+  it("engraving the mark TWICE changes the color without duplicating or flattening anything", () => {
+    seedSettings();
+    setBrand(BRANDORG, BRANDADMIN, `'{"accent_hex":"#b3261e","app_name":"Loja da Ana"}'::jsonb`);
+    expect(setBrand(BRANDORG, BRANDADMIN, `'{"accent_hex":"#0f766e"}'::jsonb`)).toBe(1);
 
-    expect(caminho(MARCA_ORG, "branding,accent_hex")).toBe("#0f766e");
-    expect(caminho(MARCA_ORG, "branding,app_name")).toBe("AUSENTE");
-    expect(caminho(MARCA_ORG, "routing,mode")).toBe("round_robin");
+    expect(pathLocal(BRANDORG, "branding,accent_hex")).toBe("#0f766e");
+    expect(pathLocal(BRANDORG, "branding,app_name")).toBe("AUSENTE");
+    expect(pathLocal(BRANDORG, "routing,mode")).toBe("round_robin");
   });
 
-  it("organização inexistente devolve 0, e 0 é o que o chamador reprova", () => {
+  it("non-existent organization returns 0, and 0 is what the caller disapproves", () => {
     expect(
-      definirMarca(
+      setBrand(
         "a4ca0157-9999-4000-8000-000000000099",
-        MARCA_PLATFORM,
+        BRANDPLATFORM,
         `'{"accent_hex":"#b3261e"}'::jsonb`,
       ),
     ).toBe(0);
   });
 
-  it("super-admin de plataforma escreve em organização de que não é membro", () => {
-    semearSettings();
+  it("platform super-admin writes to organization he is not a member of", () => {
+    seedSettings();
     expect(
       lastLine(
         sql(`select count(*) from public.user_organizations
-              where user_id = '${MARCA_PLATFORM}' and organization_id = '${MARCA_ORG}';`),
+              where user_id = '${BRANDPLATFORM}' and organization_id = '${BRANDORG}';`),
       ),
     ).toBe("0");
-    expect(definirMarca(MARCA_ORG, MARCA_PLATFORM, `'{"accent_hex":"#0f766e"}'::jsonb`)).toBe(1);
-    expect(caminho(MARCA_ORG, "branding,accent_hex")).toBe("#0f766e");
-    expect(caminho(MARCA_ORG, "visibility_mode")).toBe("own");
+    expect(setBrand(BRANDORG, BRANDPLATFORM, `'{"accent_hex":"#0f766e"}'::jsonb`)).toBe(1);
+    expect(pathLocal(BRANDORG, "branding,accent_hex")).toBe("#0f766e");
+    expect(pathLocal(BRANDORG, "visibility_mode")).toBe("own");
   });
 });
 
-describe("o gate de papel é do BANCO, não do chamador", () => {
-  it("viewer, agent e manager levam 42501 — e a linha não muda", () => {
-    semearSettings();
-    const antes = settingsDe(MARCA_ORG);
+describe("the paper gate belongs to the BANK, not the caller", () => {
+  it("viewer, agent and manager take 42501 — and the line doesn't change", () => {
+    seedSettings();
+    const before = settingsOf(BRANDORG);
 
-    for (const [ator, papel] of [
-      [MARCA_VIEWER, "viewer"],
-      [MARCA_AGENT, "agent"],
-      [MARCA_MANAGER, "manager"],
+    for (const [actor, role] of [
+      [BRANDVIEWER, "viewer"],
+      [BRANDAGENT, "agent"],
+      [BRANDMANAGER, "manager"],
     ] as const) {
-      const erro = erroAoDefinir(MARCA_ORG, ator, `'{"accent_hex":"#b3261e"}'::jsonb`);
-      expect(erro, `\`${papel}\` gravou a marca — o gate do banco não existe`).not.toBeNull();
-      expect(erro).toContain("marca_da_organizacao_sem_permissao");
-      expect(settingsDe(MARCA_ORG), `\`${papel}\` mexeu na linha`).toBe(antes);
+      const error = errorToSet(BRANDORG, actor, `'{"accent_hex":"#b3261e"}'::jsonb`);
+      expect(error, `\`${role}\` gravou a marca — o gate do banco não existe`).not.toBeNull();
+      expect(error).toContain("marca_da_organizacao_sem_permissao");
+      expect(settingsOf(BRANDORG), `\`${role}\` mexeu na linha`).toBe(before);
     }
   });
 
-  it("admin de OUTRA organização também leva 42501 — é escrita cross-tenant", () => {
-    semearSettings();
-    const antes = settingsDe(MARCA_ORG);
-    const erro = erroAoDefinir(MARCA_ORG, MARCA_ESTRANHO, `'{"accent_hex":"#b3261e"}'::jsonb`);
-    expect(erro).toContain("marca_da_organizacao_sem_permissao");
-    expect(settingsDe(MARCA_ORG)).toBe(antes);
+  it("admin from ANOTHER organization also takes 42501 — it is written cross-tenant", () => {
+    seedSettings();
+    const before = settingsOf(BRANDORG);
+    const error = errorToSet(BRANDORG, BRANDESTRANHO, `'{"accent_hex":"#b3261e"}'::jsonb`);
+    expect(error).toContain("marca_da_organizacao_sem_permissao");
+    expect(settingsOf(BRANDORG)).toBe(before);
   });
 
-  it("membership REVOGADA deixa de valer", () => {
-    semearSettings();
+  it("membership REVOKED is no longer valid", () => {
+    seedSettings();
     sql(`update public.user_organizations set revoked_at = now()
-          where user_id = '${MARCA_ADMIN}' and organization_id = '${MARCA_ORG}';`);
-    const erro = erroAoDefinir(MARCA_ORG, MARCA_ADMIN, `'{"accent_hex":"#b3261e"}'::jsonb`);
+          where user_id = '${BRANDADMIN}' and organization_id = '${BRANDORG}';`);
+    const error = errorToSet(BRANDORG, BRANDADMIN, `'{"accent_hex":"#b3261e"}'::jsonb`);
     sql(`update public.user_organizations set revoked_at = null
-          where user_id = '${MARCA_ADMIN}' and organization_id = '${MARCA_ORG}';`);
-    expect(erro).toContain("marca_da_organizacao_sem_permissao");
-    // Controle positivo do próprio caso: com a membership de volta, escreve.
-    expect(definirMarca(MARCA_ORG, MARCA_ADMIN, `'{"accent_hex":"#b3261e"}'::jsonb`)).toBe(1);
+          where user_id = '${BRANDADMIN}' and organization_id = '${BRANDORG}';`);
+    expect(error).toContain("marca_da_organizacao_sem_permissao");
+
+    expect(setBrand(BRANDORG, BRANDADMIN, `'{"accent_hex":"#b3261e"}'::jsonb`)).toBe(1);
   });
 });
 
-describe("limpar a marca volta ao que vem de cima", () => {
-  it("`null` remove a chave `branding` e PRESERVA as irmãs", () => {
-    semearSettings();
-    definirMarca(MARCA_ORG, MARCA_ADMIN, `'{"accent_hex":"#b3261e"}'::jsonb`);
-    expect(caminho(MARCA_ORG, "branding,accent_hex")).toBe("#b3261e");
+describe("clear the brand back to what comes from above", () => {
+  it("`null` removes the `branding` key and PRESERVES the sisters", () => {
+    seedSettings();
+    setBrand(BRANDORG, BRANDADMIN, `'{"accent_hex":"#b3261e"}'::jsonb`);
+    expect(pathLocal(BRANDORG, "branding,accent_hex")).toBe("#b3261e");
 
-    expect(definirMarca(MARCA_ORG, MARCA_ADMIN, "null::jsonb")).toBe(1);
-    expect(caminho(MARCA_ORG, "branding")).toBe("AUSENTE");
-    expect(caminho(MARCA_ORG, "visibility_mode")).toBe("own");
-    expect(caminho(MARCA_ORG, "routing,mode")).toBe("round_robin");
+    expect(setBrand(BRANDORG, BRANDADMIN, "null::jsonb")).toBe(1);
+    expect(pathLocal(BRANDORG, "branding")).toBe("AUSENTE");
+    expect(pathLocal(BRANDORG, "visibility_mode")).toBe("own");
+    expect(pathLocal(BRANDORG, "routing,mode")).toBe("round_robin");
   });
 
-  it("o jsonb `'null'` limpa igual — os dois transportes significam a mesma coisa", () => {
-    semearSettings();
-    definirMarca(MARCA_ORG, MARCA_ADMIN, `'{"accent_hex":"#b3261e"}'::jsonb`);
-    expect(definirMarca(MARCA_ORG, MARCA_ADMIN, `'null'::jsonb`)).toBe(1);
-    expect(caminho(MARCA_ORG, "branding")).toBe("AUSENTE");
-    expect(caminho(MARCA_ORG, "visibility_mode")).toBe("own");
+  it("jsonb `'null'` cleans the same — both transports mean the same thing", () => {
+    seedSettings();
+    setBrand(BRANDORG, BRANDADMIN, `'{"accent_hex":"#b3261e"}'::jsonb`);
+    expect(setBrand(BRANDORG, BRANDADMIN, `'null'::jsonb`)).toBe(1);
+    expect(pathLocal(BRANDORG, "branding")).toBe("AUSENTE");
+    expect(pathLocal(BRANDORG, "visibility_mode")).toBe("own");
   });
 
-  it("limpar quem nunca teve marca é inócuo — não inventa chave nem apaga irmã", () => {
-    semearSettings();
-    expect(definirMarca(MARCA_ORG, MARCA_ADMIN, "null::jsonb")).toBe(1);
-    expect(settingsDe(MARCA_ORG)).toBe(
+  it("cleaning someone who has never had a brand is harmless — don't invent a key or erase it, sister", () => {
+    seedSettings();
+    expect(setBrand(BRANDORG, BRANDADMIN, "null::jsonb")).toBe(1);
+    expect(settingsOf(BRANDORG)).toBe(
       lastLine(sql(`select '${SETTINGS_BASE}'::jsonb::text;`)),
     );
   });
 });
 
-describe("a forma do que se grava", () => {
-  it("hex fora de `#rrggbb` minúsculo leva 22023 e a linha fica intacta", () => {
-    semearSettings();
-    const antes = settingsDe(MARCA_ORG);
-    for (const ruim of ["#FFF", "#FFFFFF", "vermelho", "#ff00a", "ff00aa", "#ff00aa;"]) {
-      const erro = erroAoDefinir(
-        MARCA_ORG,
-        MARCA_ADMIN,
-        `'{"accent_hex":"${ruim}"}'::jsonb`,
+describe("the shape of what is recorded", () => {
+  it("hex outside of lowercase `#rrggbb` takes 22023 and the line is intact", () => {
+    seedSettings();
+    const before = settingsOf(BRANDORG);
+    for (const bad of ["#FFF", "#FFFFFF", "vermelho", "#ff00a", "ff00aa", "#ff00aa;"]) {
+      const error = errorToSet(
+        BRANDORG,
+        BRANDADMIN,
+        `'{"accent_hex":"${bad}"}'::jsonb`,
       );
-      expect(erro, `deveria recusar ${JSON.stringify(ruim)}`).toContain(
+      expect(error, `deveria recusar ${JSON.stringify(bad)}`).toContain(
         "marca_da_organizacao_accent_hex_invalido",
       );
-      expect(settingsDe(MARCA_ORG)).toBe(antes);
+      expect(settingsOf(BRANDORG)).toBe(before);
     }
   });
 
-  it("marca que não é objeto leva 22023 — escalar em `branding` quebra o resolvedor", () => {
-    semearSettings();
-    const antes = settingsDe(MARCA_ORG);
-    for (const escalar of [`'"texto"'::jsonb`, `'42'::jsonb`, `'[1,2]'::jsonb`]) {
-      const erro = erroAoDefinir(MARCA_ORG, MARCA_ADMIN, escalar);
-      expect(erro, `deveria recusar ${escalar}`).toContain("marca_da_organizacao_forma_invalida");
-      expect(settingsDe(MARCA_ORG)).toBe(antes);
+  it("non-object tag takes 22023 — climbing on `branding` breaks the resolver", () => {
+    seedSettings();
+    const before = settingsOf(BRANDORG);
+    for (const scale of [`'"texto"'::jsonb`, `'42'::jsonb`, `'[1,2]'::jsonb`]) {
+      const error = errorToSet(BRANDORG, BRANDADMIN, scale);
+      expect(error, `deveria recusar ${scale}`).toContain("marca_da_organizacao_forma_invalida");
+      expect(settingsOf(BRANDORG)).toBe(before);
     }
   });
 
-  it("org ou ator nulo leva 22023 — e não um UPDATE de zero linhas silencioso", () => {
-    const marca = `'{"accent_hex":"#b3261e"}'::jsonb`;
-    expect(erroComArgumentosCrus("null::uuid", `'${MARCA_ADMIN}'`, marca)).toContain(
+  it("org or null actor takes 22023 — not a silent zero-line UPDATE", () => {
+    const brand = `'{"accent_hex":"#b3261e"}'::jsonb`;
+    expect(errorWithArgumentsCrus("null::uuid", `'${BRANDADMIN}'`, brand)).toContain(
       "marca_da_organizacao_argumento_nulo",
     );
-    expect(erroComArgumentosCrus(`'${MARCA_ORG}'`, "null::uuid", marca)).toContain(
+    expect(errorWithArgumentsCrus(`'${BRANDORG}'`, "null::uuid", brand)).toContain(
       "marca_da_organizacao_argumento_nulo",
     );
   });
 });
 
-describe("o privilégio — com sonda positiva", () => {
-  it("`anon` NÃO executa", () => {
+describe("the privilege — with positive probe", () => {
+  it("`anon` DOES NOT execute", () => {
     expect(lastLine(sql(`select has_function_privilege('anon', '${FN}', 'EXECUTE');`))).toBe("f");
   });
 
-  it("`authenticated` NÃO executa — a função é volátil e recebe o ator por argumento", () => {
+  it("`authenticated` DOES NOT execute — the function is volatile and receives the actor per argument", () => {
     expect(lastLine(sql(`select has_function_privilege('authenticated', '${FN}', 'EXECUTE');`))).toBe("f");
   });
 
-  it("`service_role` EXECUTA — controle positivo da sonda", () => {
+  it("`service_role` RUN — probe positive control", () => {
     expect(lastLine(sql(`select has_function_privilege('service_role', '${FN}', 'EXECUTE');`))).toBe("t");
   });
 
-  it("e o `search_path` está fixado — definer sem isso é sequestrável", () => {
+  it("and the `search_path` is fixed — setting without this is hijackable", () => {
     expect(
       lastLine(sql(`select array_to_string(proconfig, ',') from pg_proc where oid = '${FN}'::regprocedure;`)),
     ).toContain("search_path=public, pg_temp");

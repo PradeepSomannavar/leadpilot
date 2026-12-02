@@ -1,7 +1,4 @@
-/**
- * Os servidores MCP externos DE UM AGENTE (`ai_agent_mcp_servers`, migration
- * 9095) — o cadastro, a validação e a leitura que o turno e a tela fazem.
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -10,13 +7,13 @@ import { logger } from "@/lib/logger";
 
 import { abrir } from "../cifra";
 
-/** Teto de servidores por agente — cada um é rede no caminho quente do turno. */
+
 export const LIMITE_DE_SERVIDORES_POR_AGENTE = 5;
 
 export const MODOS_DE_AUTENTICACAO = ["nenhuma", "chave_estatica", "oauth_por_contato"] as const;
 export type ModoDeAutenticacao = (typeof MODOS_DE_AUTENTICACAO)[number];
 
-/** O cache da descoberta (RFC 9728 + RFC 8414) e do registro dinâmico (RFC 7591). */
+
 export const MetadadosOauthSchema = z.object({
   /** O `resource` (RFC 8707) — o identificador do servidor MCP no authorization server. */
   recurso: z.url(),
@@ -26,14 +23,14 @@ export const MetadadosOauthSchema = z.object({
   registration_endpoint: z.url().optional(),
   revocation_endpoint: z.url().optional(),
   escopos_suportados: z.array(z.string()).default([]),
-  /** O `client_id` veio do registro dinâmico (e não da tela)? */
+
   cliente_dinamico: z.boolean().default(false),
   /**
    * `token_endpoint_auth_methods_supported` do AS. `["none"]` = só cliente
    * público: o Deskcomm nunca manda segredo, mesmo que haja um gravado.
    */
   metodos_no_token: z.array(z.string()).optional(),
-  /** Para quem lê na tela: quando a descoberta foi feita. */
+
   descoberto_em: z.string(),
   /**
    * O que um turno com token de contato já viu o servidor anunciar (só nome,
@@ -74,38 +71,38 @@ export interface ServidorDoAgenteComSegredo extends ServidorDoAgente {
 export const COLUNAS_DO_SERVIDOR =
   "id, organization_id, agent_id, nome, slug, endpoint, modo_autenticacao, chave_encrypted, chave_iv, chave_tag, chave_last4, oauth_client_id, oauth_client_secret_encrypted, oauth_client_secret_iv, oauth_client_secret_tag, oauth_metadados, escopos_pedidos, escrita_delegada, retencao_apos_encerramento_horas, ativo";
 
-/** Linha crua → servidor. `null` quando a linha não tem a forma esperada. */
-export function lerLinhaDoServidor(linha: Record<string, unknown>): ServidorDoAgenteComSegredo | null {
-  const modo = linha.modo_autenticacao;
-  if (typeof linha.id !== "string" || !MODOS_DE_AUTENTICACAO.includes(modo as ModoDeAutenticacao)) {
+
+export function lerLinhaDoServidor(row: Record<string, unknown>): ServidorDoAgenteComSegredo | null {
+  const mode = row.modo_autenticacao;
+  if (typeof row.id !== "string" || !MODOS_DE_AUTENTICACAO.includes(mode as ModoDeAutenticacao)) {
     return null;
   }
-  const oauth = MetadadosOauthSchema.safeParse(linha.oauth_metadados);
+  const oauth = MetadadosOauthSchema.safeParse(row.oauth_metadados);
   return {
-    id: linha.id,
-    organizationId: String(linha.organization_id),
-    agentId: String(linha.agent_id),
-    nome: String(linha.nome),
-    slug: String(linha.slug),
-    endpoint: String(linha.endpoint),
-    modo: modo as ModoDeAutenticacao,
-    chaveLast4: typeof linha.chave_last4 === "string" ? linha.chave_last4 : null,
-    oauthClientId: typeof linha.oauth_client_id === "string" ? linha.oauth_client_id : null,
-    temClientSecret: linha.oauth_client_secret_encrypted != null,
+    id: row.id,
+    organizationId: String(row.organization_id),
+    agentId: String(row.agent_id),
+    nome: String(row.nome),
+    slug: String(row.slug),
+    endpoint: String(row.endpoint),
+    modo: mode as ModoDeAutenticacao,
+    chaveLast4: typeof row.chave_last4 === "string" ? row.chave_last4 : null,
+    oauthClientId: typeof row.oauth_client_id === "string" ? row.oauth_client_id : null,
+    temClientSecret: row.oauth_client_secret_encrypted != null,
     oauth: oauth.success ? oauth.data : null,
-    escoposPedidos: Array.isArray(linha.escopos_pedidos) ? (linha.escopos_pedidos as string[]) : [],
-    escritaDelegada: linha.escrita_delegada === true,
-    retencaoHoras: typeof linha.retencao_apos_encerramento_horas === "number" ? linha.retencao_apos_encerramento_horas : 0,
-    ativo: linha.ativo !== false,
-    chave: abrir("chave", linha),
-    oauthClientSecret: abrir("oauth_client_secret", linha),
+    escoposPedidos: Array.isArray(row.escopos_pedidos) ? (row.escopos_pedidos as string[]) : [],
+    escritaDelegada: row.escrita_delegada === true,
+    retencaoHoras: typeof row.retencao_apos_encerramento_horas === "number" ? row.retencao_apos_encerramento_horas : 0,
+    ativo: row.ativo !== false,
+    chave: abrir("chave", row),
+    oauthClientSecret: abrir("oauth_client_secret", row),
   };
 }
 
 /** Tira os segredos — o que pode ir para a tela, para o log e para a auditoria. */
 export function semSegredo(s: ServidorDoAgenteComSegredo): ServidorDoAgente {
-  const { chave: _chave, oauthClientSecret: _segredo, ...resto } = s;
-  return resto;
+  const { chave: _key, oauthClientSecret: _secret, ...rest } = s;
+  return rest;
 }
 
 /**
@@ -116,7 +113,7 @@ export async function lerServidoresDoAgente(
   supabase: SupabaseClient,
   organizationId: string,
   agentId: string,
-  opcoes?: { somenteAtivos?: boolean },
+  options?: { somenteAtivos?: boolean },
 ): Promise<ServidorDoAgenteComSegredo[]> {
   let q = supabase
     .from("ai_agent_mcp_servers")
@@ -125,7 +122,7 @@ export async function lerServidoresDoAgente(
     .eq("agent_id", agentId)
     .order("created_at", { ascending: true })
     .limit(LIMITE_DE_SERVIDORES_POR_AGENTE);
-  if (opcoes?.somenteAtivos) q = q.eq("ativo", true);
+  if (options?.somenteAtivos) q = q.eq("ativo", true);
   const { data, error } = await q;
   if (error) {
     logger.warn("nao foi possivel ler os servidores MCP do agente", {
@@ -143,25 +140,25 @@ export async function lerServidoresDoAgente(
 export async function lerServidor(
   supabase: SupabaseClient,
   organizationId: string,
-  servidorId: string,
+  serverId: string,
 ): Promise<ServidorDoAgenteComSegredo | null> {
   const { data, error } = await supabase
     .from("ai_agent_mcp_servers")
     .select(COLUNAS_DO_SERVIDOR)
     .eq("organization_id", organizationId)
-    .eq("id", servidorId)
+    .eq("id", serverId)
     .maybeSingle();
   if (error || !data) return null;
   return lerLinhaDoServidor(data as Record<string, unknown>);
 }
 
-// ─── Nomes ───────────────────────────────────────────────────────────────────
 
-const NOME_DE_PROTOCOLO = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** O slug do servidor a partir do nome de exibição: `Minha Casa` → `minhacasa`. */
-export function slugDoNome(nome: string): string {
-  const base = nome
+const NAME_OF_PROTOCOL = /^[A-Za-z0-9_-]{1,64}$/;
+
+
+export function slugDoNome(name: string): string {
+  const base = name
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
@@ -170,23 +167,20 @@ export function slugDoNome(nome: string): string {
   return base === "" ? "mcp" : base;
 }
 
-/**
- * O nome que o MODELO vê: `<slug>__<nome remoto>`, estável e sem colisão entre
- * servidores.
- */
-export function nomeParaOModelo(slug: string, nomeRemoto: string): string | null {
-  const nome = `${slug}__${nomeRemoto}`;
-  return NOME_DE_PROTOCOLO.test(nome) ? nome : null;
+
+export function nomeParaOModelo(slug: string, nameRemote: string): string | null {
+  const name = `${slug}__${nameRemote}`;
+  return NAME_OF_PROTOCOL.test(name) ? name : null;
 }
 
-/** O nome da ferramenta sintética que pede o acesso do contato. */
+
 export function nomeDaFerramentaDeAcesso(slug: string): string {
   return `solicitar_acesso_${slug}`;
 }
 
-// ─── Entrada da tela ─────────────────────────────────────────────────────────
 
-const escopo = z.string().trim().regex(/^[\x21\x23-\x5B\x5D-\x7E]{1,128}$/, "invalid scope");
+
+const scope = z.string().trim().regex(/^[\x21\x23-\x5B\x5D-\x7E]{1,128}$/, "invalid scope");
 
 /** O que a action de cadastro recebe. `chave`/`clientSecret` vazios = manter o atual. */
 export const EntradaDoServidorSchema = z
@@ -197,7 +191,7 @@ export const EntradaDoServidorSchema = z
     chave: z.string().trim().max(4096).optional().default(""),
     oauthClientId: z.string().trim().max(512).optional().default(""),
     oauthClientSecret: z.string().trim().max(4096).optional().default(""),
-    escoposPedidos: z.array(escopo).max(50).default([]),
+    escoposPedidos: z.array(scope).max(50).default([]),
     escritaDelegada: z.boolean().default(false),
     retencaoHoras: z.number().int().min(0).max(720).default(0),
     ativo: z.boolean().default(true),

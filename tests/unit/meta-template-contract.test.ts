@@ -23,37 +23,37 @@ function contractOf(name: string): TemplateContract {
   return deriveTemplateContract(t as Parameters<typeof deriveTemplateContract>[0]);
 }
 
-describe("deriveTemplateContract contra payload real da Meta", () => {
-  it("template sem parâmetro nenhum deriva zero slots", () => {
+describe("deriveTemplateContract against actual Meta payload", () => {
+  it("template with no parameter none derives zero slots", () => {
     expect(contractOf("hello_world").slots).toHaveLength(0);
   });
 
-  it("3 placeholders no corpo viram 3 slots de texto, na ordem do texto", () => {
+  it("3 placeholders in the body become 3 text slots, in text order", () => {
     const c = contractOf("jaspers_market_order_confirmation_v1");
     expect(c.slots.map((s) => s.key)).toEqual(["1", "2", "3"]);
     expect(c.slots.every((s) => s.address.kind === "body")).toBe(true);
     expect(c.slots.every((s) => s.expects === "text")).toBe(true);
   });
 
-  it("o contexto ao redor rotula o campo — é o que a tela mostra", () => {
+  it("the surrounding context labels the field — that’s what the screen shows", () => {
     const c = contractOf("jaspers_market_order_confirmation_v1");
-    // `example` vem null nestes templates: sem o contexto, o formulário diria
-    // "Parâmetro 1" e ninguém saberia o que preencher.
+
+
     expect(c.slots[0]!.contextBefore).toContain("Hi");
     expect(c.slots[1]!.contextBefore).toContain("order number is");
     expect(c.slots[2]!.contextBefore).toContain("Estimated delivery");
   });
 
-  it("HEADER de mídia é slot mesmo SEM nenhum {{n}} no template", () => {
-    // O achado central do spike: contar placeholder daria 0 aqui, e o envio
-    // sem o parâmetro de header seria montado errado.
+  it("MEDIA HEADER is slot even WITHOUT any {{n}} in the template", () => {
+
+
     const c = contractOf("jaspers_market_image_cta_v1");
     expect(c.slots).toHaveLength(1);
     expect(c.slots[0]!.address).toEqual({ kind: "header" });
     expect(c.slots[0]!.expects).toBe("image");
   });
 
-  it("CAROUSEL aninha: um slot por card, com card_index próprio", () => {
+  it("CAROUSEL nests: one slot per card, with its own card_index", () => {
     const c = contractOf("jaspers_market_media_carousel_v1");
     expect(c.slots).toHaveLength(2);
     expect(c.slots.map((s) => s.address)).toEqual([
@@ -63,25 +63,25 @@ describe("deriveTemplateContract contra payload real da Meta", () => {
     expect(describeAddress(c.slots[0]!.address)).toBe("card 1 › cabeçalho");
   });
 
-  it("parameterFormat vem da Meta, não é inferido da chave", () => {
+  it("parameterFormat comes from the Meta, it is not inferred from the key", () => {
     expect(contractOf("hello_world").parameterFormat).toBe("POSITIONAL");
-    // Chave nomeada + parameter_format ausente continua POSITIONAL: inferir do
-    // formato da chave classificaria errado e mudaria o payload de envio.
-    const inventado = deriveTemplateContract({
+
+
+    const invented = deriveTemplateContract({
       name: "x",
       language: "pt_BR",
       components: [{ type: "BODY", text: "Oi {{customer_name}}" }],
     });
-    expect(inventado.parameterFormat).toBe("POSITIONAL");
-    expect(inventado.slots[0]!.key).toBe("customer_name");
+    expect(invented.parameterFormat).toBe("POSITIONAL");
+    expect(invented.slots[0]!.key).toBe("customer_name");
   });
 
-  it("botão URL estático não vira slot; só o com placeholder vira", () => {
-    // Os 5 templates reais têm botões URL ESTÁTICOS — nenhum deles é parâmetro.
+  it("static URL button does not become a slot; only the one with placeholder turns", () => {
+
     const real = contractOf("jaspers_market_image_cta_v1");
     expect(real.slots.some((s) => s.address.kind === "button")).toBe(false);
 
-    const comSufixo = deriveTemplateContract({
+    const withSuffix = deriveTemplateContract({
       name: "y",
       language: "pt_BR",
       components: [
@@ -89,12 +89,12 @@ describe("deriveTemplateContract contra payload real da Meta", () => {
         { type: "BUTTONS", buttons: [{ type: "URL", text: "Open", url: "https://x.com/{{1}}" }] },
       ],
     });
-    expect(comSufixo.slots).toHaveLength(1);
-    expect(comSufixo.slots[0]!.address).toEqual({ kind: "button", subType: "url", index: 0 });
-    expect(comSufixo.slots[0]!.expects).toBe("url_suffix");
+    expect(withSuffix.slots).toHaveLength(1);
+    expect(withSuffix.slots[0]!.address).toEqual({ kind: "button", subType: "url", index: 0 });
+    expect(withSuffix.slots[0]!.expects).toBe("url_suffix");
   });
 
-  it("FOOTER nunca vira slot, mesmo com placeholder", () => {
+  it("FOOTER never becomes a slot, even with a placeholder", () => {
     const c = deriveTemplateContract({
       name: "z",
       language: "pt_BR",

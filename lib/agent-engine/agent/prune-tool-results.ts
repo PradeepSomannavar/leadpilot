@@ -1,28 +1,19 @@
-/**
- * Pruning de tool results antigos (F3-10; blueprint achado 1.5 — o TERÇO que fecha a
- * tríade anti-context-rot: pruning + compaction (F3-07) + flush (F3-07)).
- */
+
 import type { ModelMessage } from '../edge/llm/run-model-call';
 import type { ToolResultPart } from 'ai';
 
 import { CHARS_PER_TOKEN, countPayloadTokens } from '../edge/crm/get-lead-context';
 
-/** Knobs do pruning (env PRUNE_TOOL_RESULTS_*; defaults conservadores no .env.example). */
+
 export interface PruneToolResultsKnobs {
-  /**
-   * Janela de rodadas (turnos) de tool-result mantidas ÍNTEGRAS, contadas do fim. As
-   * rodadas ANTERIORES a ela viram stub.
-   */
+
   windowTurns: number;
-  /**
-   * Política: só poda o tool result cujo output serializado excede este nº de tokens
-   * (heurística chars/3,5 do resto do harness). Resultados pequenos (ex.:
-   */
+
   minResultTokens: number;
 }
 
-// Comprimentos do stub — cosméticos (não são knobs de anti-ban/ritmo/janela). O stub é
-// curto e referenciável por construção; a informação completa está em lead_notes.
+
+
 const STUB_ARGS_MAX_CHARS = 120;
 const STUB_RESULT_MAX_CHARS = 160;
 
@@ -49,12 +40,9 @@ function buildStub(toolName: string, args: unknown, resultText: string): string 
   return `[resultado podado — tool=${toolName} args=${argsSummary} → ${truncateOneLine(resultText, STUB_RESULT_MAX_CHARS)}]`;
 }
 
-/**
- * Poda tool results além da janela de N rodadas, trocando-os por stub. Função PURA e
- * determinística. Cada mensagem `role:'tool'` é uma rodada;
- */
+
 export function pruneToolResults(messages: ModelMessage[], knobs: PruneToolResultsKnobs): ModelMessage[] {
-  // toolCallId → args (dos tool-call parts das mensagens do assistant), p/ o resumo do stub.
+
   const argsById = new Map<string, unknown>();
   for (const m of messages) {
     if (m.role === 'assistant' && Array.isArray(m.content)) {
@@ -67,7 +55,7 @@ export function pruneToolResults(messages: ModelMessage[], knobs: PruneToolResul
   }
 
   const totalToolMsgs = messages.reduce((n, m) => (m.role === 'tool' ? n + 1 : n), 0);
-  const firstKeptRound = totalToolMsgs - knobs.windowTurns; // rodadas com índice < isto são podadas
+  const firstKeptRound = totalToolMsgs - knobs.windowTurns;
   let roundIndex = 0;
 
   return messages.map((m) => {
@@ -96,7 +84,7 @@ export function pruneToolResults(messages: ModelMessage[], knobs: PruneToolResul
   });
 }
 
-/** Achata as partes de ferramenta da fita em TEXTO, para a chamada de fechamento (checkpoint). */
+
 export function toolPartsAsText(messages: ModelMessage[], maxResultTokens?: number): ModelMessage[] {
   const resultById = new Map<string, string>();
   for (const m of messages) {
@@ -121,8 +109,8 @@ export function toolPartsAsText(messages: ModelMessage[], maxResultTokens?: numb
         const result = raw === undefined ? 'no result' : capChars === undefined ? raw : truncateOneLine(raw, capChars);
         return [{ type: 'text' as const, text: `[tool ${part.toolName} called with ${args} → ${result}]` }];
       }
-      // Raciocínio sai: o bloco é assinado contra a conversa em que nasceu (system + tools + prefixo), e
-      // reenviá-lo numa chamada sem `tools` faz a API recusar o pedido.
+
+
       if (part.type === 'reasoning' || part.type === 'reasoning-file') return [];
       if (part.type === 'tool-result' || part.type === 'tool-approval-request') return [];
       return [part];

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
 import { seedGov, GOV_AGENT_A } from "./gov-helpers";
 
 const pool = new pg.Pool({
@@ -12,7 +12,7 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
-async function compromisso(local: string, meetingState: string) {
+async function appointment(local: string, meetingState: string) {
   const org = randomUUID();
   const id = randomUUID();
   const contact = randomUUID();
@@ -28,7 +28,7 @@ async function compromisso(local: string, meetingState: string) {
     "insert into contacts(id,organization_id,name,display_name) values($1,$2,'Cliente','Cliente')",
     [contact, org],
   );
-  const boundary = await criarOrigemDeFollowup(pool, org, contact);
+  const boundary = await createOrigemDeFollowup(pool, org, contact);
   await pool.query(
     `insert into calendar_appointments(id,organization_id,contact_id,conversation_id,owner_user_id,title,
        starts_at,ends_at,status,location_kind,meeting_state)
@@ -38,8 +38,8 @@ async function compromisso(local: string, meetingState: string) {
   return { org, id, contact, boundary };
 }
 
-/** Autoriza a entrega do jeito que `fn_meet_action` autoriza. */
-async function autorizar(f: Awaited<ReturnType<typeof compromisso>>) {
+
+async function authorize(f: Awaited<ReturnType<typeof appointment>>) {
   await pool.query(
     `update calendar_appointments set meeting_delivery = jsonb_build_object(
         'state','waiting_for_link','generation',gen_random_uuid()::text,
@@ -52,15 +52,15 @@ async function autorizar(f: Awaited<ReturnType<typeof compromisso>>) {
     .rows[0].d as Record<string, unknown>;
 }
 
-it("⛔ compromisso PRESENCIAL entra na fila — não espera link que não existe", async () => {
-  const f = await compromisso("in_person", "not_requested");
-  const d = await autorizar(f);
+it("⛔ PRESENTIAL appointment enters the queue — don’t wait for a link that doesn’t exist", async () => {
+  const f = await appointment("in_person", "not_requested");
+  const d = await authorize(f);
   expect(d.state).toBe("queued");
 });
 
-it("⛔ e um job de verdade nasce para ele", async () => {
-  const f = await compromisso("in_person", "not_requested");
-  await autorizar(f);
+it("⛔ and a real job is born for him", async () => {
+  const f = await appointment("in_person", "not_requested");
+  await authorize(f);
   const jobs = await pool.query(
     "select id from job_queue where organization_id=$1 and kind='transactional_delivery'",
     [f.org],
@@ -68,11 +68,11 @@ it("⛔ e um job de verdade nasce para ele", async () => {
   expect(jobs.rowCount).toBe(1);
 });
 
-it("⛔ CONTROLE: com Meet e link NÃO pronto, continua esperando", async () => {
-  // O par que impede o afrouxamento de virar buraco: onde o Meet é o local,
-  // mandar antes do link é mandar uma reunião sem como entrar nela.
-  const f = await compromisso("google_meet", "pending");
-  const d = await autorizar(f);
+it("⛔ CONTROL: with Meet and link NOT ready, keep waiting", async () => {
+
+
+  const f = await appointment("google_meet", "pending");
+  const d = await authorize(f);
   expect(d.state).toBe("waiting_for_link");
   const jobs = await pool.query(
     "select id from job_queue where organization_id=$1 and kind='transactional_delivery'",
@@ -81,13 +81,13 @@ it("⛔ CONTROLE: com Meet e link NÃO pronto, continua esperando", async () => 
   expect(jobs.rowCount).toBe(0);
 });
 
-it("CONTROLE: compromisso CANCELADO não entra na fila, com ou sem Meet", async () => {
-  const f = await compromisso("in_person", "not_requested");
+it("CONTROL: CANCELED appointment does not enter the queue, with or without Meet", async () => {
+  const f = await appointment("in_person", "not_requested");
   await pool.query(
     "update calendar_appointments set status='cancelled',cancelled_at=now() where id=$1",
     [f.id],
   );
-  await autorizar(f);
+  await authorize(f);
   const jobs = await pool.query(
     "select id from job_queue where organization_id=$1 and kind='transactional_delivery' and status in ('pending','running')",
     [f.org],

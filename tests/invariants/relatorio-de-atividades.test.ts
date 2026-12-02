@@ -2,37 +2,37 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-const ORG_A = "d0d0d0d0-0000-4000-8000-000000000001";
+const ORG = "d0d0d0d0-0000-4000-8000-000000000001";
 const ORG_B = "d0d0d0d0-0000-4000-8000-000000000002";
-/** Pertence só à A — mede a RLS. */
-const USER_SO_A = "d0d0d0d0-1111-4000-8000-000000000001";
-/** Pertence às DUAS — mede o filtro explícito por `p_org`. */
+
+const USER_ONLY = "d0d0d0d0-1111-4000-8000-000000000001";
+
 const USER_MULTI = "d0d0d0d0-1111-4000-8000-000000000002";
 
-const PIPE_A = "d0d0d0d0-5555-4000-8000-000000000001";
+const PIPE = "d0d0d0d0-5555-4000-8000-000000000001";
 const PIPE_B = "d0d0d0d0-5555-4000-8000-000000000002";
-const STAGE_A = "d0d0d0d0-5555-4000-8000-000000000011";
+const STAGE = "d0d0d0d0-5555-4000-8000-000000000011";
 const STAGE_B = "d0d0d0d0-5555-4000-8000-000000000012";
-const LEAD_A = "d0d0d0d0-6666-4000-8000-000000000001";
+const LEAD = "d0d0d0d0-6666-4000-8000-000000000001";
 const LEAD_B = "d0d0d0d0-6666-4000-8000-000000000002";
 
-/** Tipos REAIS do vocabulário (`lib/leads/activity-vocabulary.ts`), um por org. */
-const TIPO_A = "note";
-const TIPO_B = "lead_edited";
 
-/** Quantidades diferentes de propósito: 3 + 5 = 8, e 8 não é nem 3 nem 5. */
-const ATIVIDADES_A = 3;
-const ATIVIDADES_B = 5;
+const TYPE = "note";
+const TYPE_B = "lead_edited";
 
-function semearOrg(
+
+const ACTIVITIES = 3;
+const ACTIVITIES_B = 5;
+
+function seedOrg(
   org: string,
   tag: string,
   pipe: string,
   stage: string,
   lead: string,
-  tipo: string,
-  quantas: number,
-  ator: string,
+  type: string,
+  howmany: number,
+  actor: string,
 ): string {
   return `
     insert into public.organizations (id, slug, legal_name, display_name)
@@ -53,15 +53,15 @@ function semearOrg(
       (id, organization_id, lead_id, type, source_module, actor_kind, performed_by_user_id, performed_at)
     select
       ('d0d0d0d0-7777-4000-8000-${tag}0000000000' || i::text)::uuid,
-      '${org}', '${lead}', '${tipo}', 'invariante', 'user', '${ator}',
+      '${org}', '${lead}', '${type}', 'invariante', 'user', '${actor}',
       now() - interval '1 hour'
-    from generate_series(1, ${quantas}) as g(i)
+    from generate_series(1, ${howmany}) as g(i)
     on conflict (id) do nothing;
   `;
 }
 
-/** Chama a função como `authenticated` com as claims da pessoa, e devolve o jsonb. */
-function relatorioComo(userId: string, org: string): {
+
+function reportHow(userId: string, org: string): {
   total: number;
   tipos: string[];
   atores: string[];
@@ -78,8 +78,8 @@ function relatorioComo(userId: string, org: string): {
       500
     )::text;
   `);
-  const linhas = out.split("\n");
-  const bruto = linhas[linhas.length - 1];
+  const rows = out.split("\n");
+  const bruto = rows[rows.length - 1];
   if (bruto === undefined) throw new Error(`saída vazia do psql: ${out}`);
   const r = JSON.parse(bruto) as {
     total: number;
@@ -98,35 +98,35 @@ function relatorioComo(userId: string, org: string): {
 beforeAll(() => {
   sql(`
     insert into auth.users (id, email) values
-      ('${USER_SO_A}', 'rel-ativ-so-a@invariant.test'),
+      ('${USER_ONLY}', 'rel-ativ-so-a@invariant.test'),
       ('${USER_MULTI}', 'rel-ativ-multi@invariant.test')
       on conflict (id) do nothing;
   `);
   sql(
-    semearOrg(ORG_A, "a", PIPE_A, STAGE_A, LEAD_A, TIPO_A, ATIVIDADES_A, USER_SO_A) +
-      semearOrg(ORG_B, "b", PIPE_B, STAGE_B, LEAD_B, TIPO_B, ATIVIDADES_B, USER_MULTI),
+    seedOrg(ORG, "a", PIPE, STAGE, LEAD, TYPE, ACTIVITIES, USER_ONLY) +
+      seedOrg(ORG_B, "b", PIPE_B, STAGE_B, LEAD_B, TYPE_B, ACTIVITIES_B, USER_MULTI),
   );
   sql(`
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-      ('${USER_SO_A}', '${ORG_A}', 'manager', now()),
-      ('${USER_MULTI}', '${ORG_A}', 'manager', now()),
+      ('${USER_ONLY}', '${ORG}', 'manager', now()),
+      ('${USER_MULTI}', '${ORG}', 'manager', now()),
       ('${USER_MULTI}', '${ORG_B}', 'manager', now())
       on conflict do nothing;
   `);
 });
 
-describe("relatório de atividades — a função", () => {
-  it("existe e é SECURITY INVOKER (o escopo é a RLS, não uma checagem paralela)", () => {
-    const linha = sql(`
+describe("activity report — the function", () => {
+  it("exists and is SECURITY INVOKER (the scope is RLS, not a parallel check)", () => {
+    const row = sql(`
       select p.prosecdef
         from pg_proc p
         join pg_namespace n on n.oid = p.pronamespace
        where n.nspname = 'public' and p.proname = 'fn_activity_report';
     `);
-    expect(linha).toBe("f");
+    expect(row).toBe("f");
   });
 
-  it("não é alcançável pela anon key, e é alcançável por quem tem sessão", () => {
+  it("is not reachable by anon key, and is reachable by anyone who has a session", () => {
     const anon = sql(
       `select has_function_privilege('anon', 'public.fn_activity_report(uuid,timestamptz,timestamptz,text,int)', 'EXECUTE');`,
     );
@@ -137,39 +137,39 @@ describe("relatório de atividades — a função", () => {
     expect(auth).toBe("t");
   });
 
-  it("tem o índice do recorte por período (senão o relatório varre a org inteira)", () => {
-    const existe = sql(
+  it("has the index of the section by period (otherwise the report scans the entire org)", () => {
+    const there = sql(
       `select exists(select 1 from pg_indexes where schemaname='public' and indexname='idx_lead_activities_org_perf');`,
     );
-    expect(existe).toBe("t");
+    expect(there).toBe("t");
   });
 });
 
-describe("relatório de atividades — isolamento entre organizações", () => {
-  it("a pessoa das DUAS organizações recebe o total da que pediu, nunca a soma", () => {
-    expect(relatorioComo(USER_MULTI, ORG_A).total).toBe(ATIVIDADES_A);
-    expect(relatorioComo(USER_MULTI, ORG_B).total).toBe(ATIVIDADES_B);
+describe("activity report — isolation between organizations", () => {
+  it("the person from BOTH organizations receives the total of what they requested, never the sum", () => {
+    expect(reportHow(USER_MULTI, ORG).total).toBe(ACTIVITIES);
+    expect(reportHow(USER_MULTI, ORG_B).total).toBe(ACTIVITIES_B);
   });
 
-  it("o que foi feito na B não aparece em 'o que foi feito' da A", () => {
-    const a = relatorioComo(USER_MULTI, ORG_A);
-    expect(a.tipos).toContain(TIPO_A);
-    expect(a.tipos).not.toContain(TIPO_B);
+  it("what was done in B does not appear in 'what was done' in A", () => {
+    const a = reportHow(USER_MULTI, ORG);
+    expect(a.tipos).toContain(TYPE);
+    expect(a.tipos).not.toContain(TYPE_B);
   });
 
-  it("quem trabalhou na B não aparece em 'quem fez' da A", () => {
-    const a = relatorioComo(USER_MULTI, ORG_A);
-    expect(a.atores).toContain(USER_SO_A);
+  it("whoever worked at B does not appear in 'who did' at A", () => {
+    const a = reportHow(USER_MULTI, ORG);
+    expect(a.atores).toContain(USER_ONLY);
     expect(a.atores).not.toContain(USER_MULTI);
   });
 
-  it("a lista da A não traz nenhum negócio da B", () => {
-    const a = relatorioComo(USER_MULTI, ORG_A);
-    expect(a.leads).toEqual([LEAD_A]);
+  it("A's list does not bring any business from B", () => {
+    const a = reportHow(USER_MULTI, ORG);
+    expect(a.leads).toEqual([LEAD]);
   });
 
-  it("quem não é da B pede a B e recebe zero — e não recebe a A no lugar", () => {
-    const b = relatorioComo(USER_SO_A, ORG_B);
+  it("whoever is not from B asks B and receives zero — and does not receive A instead", () => {
+    const b = reportHow(USER_ONLY, ORG_B);
     expect(b.total).toBe(0);
     expect(b.leads).toEqual([]);
   });

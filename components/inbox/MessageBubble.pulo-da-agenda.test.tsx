@@ -5,15 +5,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MessageBubble } from "./MessageBubble";
 import type { Message } from "@/lib/types/messaging";
 
-// O Link real precisa de contexto de roteador para prefetch; aqui ele é só
-// âncora — o que está sob teste é o selo e o destino gravado, não a navegação.
 vi.mock("next/link", () => ({
   default: ({ children, href, className }: { children: ReactNode; href: string; className?: string }) => (
     <a href={href} className={className}>{children}</a>
   ),
 }));
 
-const FRASE_AGENDADO =
+const PHRASE_SCHEDULED =
   "The contact has an appointment on the calendar — the flow is set not to send when that happens.";
 
 function msg(over: Partial<Message> = {}): Message {
@@ -49,8 +47,7 @@ function msg(over: Partial<Message> = {}): Message {
   };
 }
 
-/** A linha que o produtor grava: `failed` + o código do pulo + o retrato. */
-const PULADA: Partial<Message> = {
+const SKIPPED: Partial<Message> = {
   status: "failed",
   error_code: "compromisso_na_agenda",
   error_message:
@@ -60,50 +57,46 @@ const PULADA: Partial<Message> = {
   },
 };
 
-describe("MessageBubble — pulo da agenda", () => {
-  it("pulada pela agenda rende o selo próprio, não o de falha, com motivo e compromisso", () => {
-    render(<MessageBubble message={msg(PULADA)} />);
+describe("MessageBubble — calendar skip", () => {
+  it("A calendar skip gets its own badge, not failure, with reason and appointment", () => {
+    render(<MessageBubble message={msg(SKIPPED)} />);
 
-    const selo = screen.getByTestId("selo-pulada-pela-agenda");
-    expect(selo).toHaveTextContent("Skipped because of the calendar");
-    // A moldura de erro diria "falhou" enquanto o selo diz "pulada" (#3850).
+    const badge = screen.getByTestId("selo-pulada-pela-agenda");
+    expect(badge).toHaveTextContent("Skipped because of the calendar");
     expect(screen.getByTestId("message-bubble")).not.toHaveClass("border-destructive");
     expect(screen.queryByText("Failed")).toBeNull();
     expect(screen.queryByTestId("motivo-da-falha")).toBeNull();
 
-    const bloco = screen.getByTestId("pulo-da-agenda");
-    expect(bloco).toHaveTextContent(FRASE_AGENDADO);
-    expect(bloco).toHaveTextContent("Appointment: Avaliação inicial");
-    expect(bloco).toHaveTextContent(
+    const block = screen.getByTestId("pulo-da-agenda");
+    expect(block).toHaveTextContent(PHRASE_SCHEDULED);
+    expect(block).toHaveTextContent("Appointment: Avaliação inicial");
+    expect(block).toHaveTextContent(
       "To send anyway, change the flow's setting or write in the reply field.",
     );
-    // A ação honesta no lugar do reenvio: abrir o compromisso que barrou, na
-    // rota que o Histórico da agenda e o Radar já usam.
     expect(screen.getByRole("link", { name: "Open appointment" })).toHaveAttribute(
       "href",
       "/app/agenda?compromisso=8f4b1c2d-0000-4000-8000-000000000001",
     );
   });
 
-  it("pulada NÃO oferece 'Tentar de novo', nem para quem pode reenviar mensagem de outro", () => {
-    const onReenviar = vi.fn(async () => undefined);
+  it("A skipped message does NOT offer retry, even to users allowed to resend others' messages", () => {
+    const onResend = vi.fn(async () => undefined);
     render(
       <MessageBubble
-        message={msg({ ...PULADA, sent_via: "user", sent_by_user_id: "outro" })}
+        message={msg({ ...SKIPPED, sent_via: "user", sent_by_user_id: "outro" })}
         viewerUserId="eu"
         podeReenviarDeOutros
-        onReenviar={onReenviar}
+        onReenviar={onResend}
       />,
     );
 
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(onReenviar).not.toHaveBeenCalled();
-    // O selo continua lá: o que sumiu foi o reenvio, não o registro do pulo.
+    expect(onResend).not.toHaveBeenCalled();
     expect(screen.getByTestId("selo-pulada-pela-agenda")).toHaveTextContent("Skipped because of the calendar");
   });
 
-  it("falha de verdade continua com 'Falhou' e com o botão", async () => {
-    const onReenviar = vi.fn(async () => undefined);
+  it("A real failure still shows failed and the button", async () => {
+    const onResendLocal = vi.fn(async () => undefined);
     render(
       <MessageBubble
         message={msg({
@@ -114,7 +107,7 @@ describe("MessageBubble — pulo da agenda", () => {
           updated_at: new Date().toISOString(),
         })}
         viewerUserId="eu"
-        onReenviar={onReenviar}
+        onReenviar={onResendLocal}
       />,
     );
 
@@ -127,10 +120,10 @@ describe("MessageBubble — pulo da agenda", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(onReenviar).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(onResendLocal).toHaveBeenCalledWith(false));
   });
 
-  it("linha anterior ao retrato ainda é pulo: selo e motivo, sem link inventado", () => {
+  it("A row predating the snapshot is still a skip: badge and reason without an invented link", () => {
     render(
       <MessageBubble
         message={msg({
@@ -143,16 +136,16 @@ describe("MessageBubble — pulo da agenda", () => {
     );
 
     expect(screen.getByTestId("selo-pulada-pela-agenda")).toHaveTextContent("Skipped because of the calendar");
-    expect(screen.getByTestId("pulo-da-agenda")).toHaveTextContent(FRASE_AGENDADO);
+    expect(screen.getByTestId("pulo-da-agenda")).toHaveTextContent(PHRASE_SCHEDULED);
     expect(screen.queryByRole("link", { name: "Open appointment" })).toBeNull();
     expect(screen.queryByText("Failed")).toBeNull();
   });
 
-  it("o motivo medido muda a frase: atendimento em curso não é 'horário marcado'", () => {
+  it("The measured reason changes the wording: active service is not a scheduled appointment", () => {
     render(
       <MessageBubble
         message={msg({
-          ...PULADA,
+          ...SKIPPED,
           metadata: {
             pulo_da_agenda: { appointment_id: "8f4b1c2d-0000-4000-8000-000000000001", motivo: "em_atendimento", titulo: "Avaliação" },
           },

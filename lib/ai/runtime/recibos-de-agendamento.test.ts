@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { criarEfeitoDasEscrituras } from "./efeito-das-escritas";
 
-const recibo = {
+const receipt = {
   id: "11111111-1111-4111-8111-111111111111",
   status: "confirmed",
   starts_at: "2026-12-10T13:00:00Z",
@@ -9,52 +9,52 @@ const recibo = {
   revision: 1,
 };
 
-describe("recibos da agenda no coletor do turno", () => {
-  it("conserva o recibo devolvido pela ponte, separado do booleano de efeito", () => {
-    const efeitos = criarEfeitoDasEscrituras();
-    const geracao = efeitos.iniciarAgendamento();
-    efeitos.registrarRecibosDeAgendamento(geracao, { marcado: true, compromisso: recibo });
-    expect(efeitos.recibosDeAgendamento()).toEqual([recibo]);
-    expect(efeitos.produziuEfeito("crm_book_appointment")).toBe(false);
+describe("calendar receipts in the turn collector", () => {
+  it("retains the bridge receipt separately from the effect boolean", () => {
+    const effects = criarEfeitoDasEscrituras();
+    const generation = effects.iniciarAgendamento();
+    effects.registrarRecibosDeAgendamento(generation, { marcado: true, compromisso: receipt });
+    expect(effects.recibosDeAgendamento()).toEqual([receipt]);
+    expect(effects.produziuEfeito("crm_book_appointment")).toBe(false);
     expect(criarEfeitoDasEscrituras().recibosDeAgendamento()).toEqual([]);
   });
 
   it.each([
-    { marcado: false, compromisso: recibo },
-    { marcado: true, compromisso: { ...recibo, status: "pending" } },
-    { marcado: true, compromisso: { ...recibo, status: "unknown" } },
-    { marcado: true, compromisso: { ...recibo, ends_at: "inválido" } },
-    { marcado: true, compromisso: { ...recibo, revision: undefined } },
-    { marcado: true, compromisso: { ...recibo, human_confirmation: "check_human_record" } },
-    { marcado: true, compromisso: recibo, agenda_externa_nunca_lida: true },
-    { marcado: true, compromisso: recibo, aguarda_confirmacao: true },
-    { mensagem: JSON.stringify(recibo) },
-    { error: "falha", compromisso: recibo },
-    { resultado_incerto: true, compromisso: recibo },
-  ])("não transforma retorno inválido/pendente/incerto em confirmação: %j", (resultado) => {
-    const efeitos = criarEfeitoDasEscrituras();
-    const geracao = efeitos.iniciarAgendamento();
-    efeitos.registrarRecibosDeAgendamento(geracao, resultado);
-    expect(efeitos.recibosDeAgendamento()).toEqual([]);
+    { marcado: false, compromisso: receipt },
+    { marcado: true, compromisso: { ...receipt, status: "pending" } },
+    { marcado: true, compromisso: { ...receipt, status: "unknown" } },
+    { marcado: true, compromisso: { ...receipt, ends_at: "inválido" } },
+    { marcado: true, compromisso: { ...receipt, revision: undefined } },
+    { marcado: true, compromisso: { ...receipt, human_confirmation: "check_human_record" } },
+    { marcado: true, compromisso: receipt, agenda_externa_nunca_lida: true },
+    { marcado: true, compromisso: receipt, aguarda_confirmacao: true },
+    { mensagem: JSON.stringify(receipt) },
+    { error: "falha", compromisso: receipt },
+    { resultado_incerto: true, compromisso: receipt },
+  ])("does not turn invalid/pending/uncertain returns into confirmation: %j", (result) => {
+    const effects = criarEfeitoDasEscrituras();
+    const generation = effects.iniciarAgendamento();
+    effects.registrarRecibosDeAgendamento(generation, result);
+    expect(effects.recibosDeAgendamento()).toEqual([]);
   });
 
-  it("nova tentativa invalida a anterior, mesmo se falhar; resposta antiga não ressuscita", () => {
-    const efeitos = criarEfeitoDasEscrituras();
-    const primeira = efeitos.iniciarAgendamento();
-    efeitos.registrarRecibosDeAgendamento(primeira, { marcado: true, compromisso: recibo });
-    efeitos.iniciarAgendamento();
-    expect(efeitos.recibosDeAgendamento()).toEqual([]);
-    efeitos.registrarRecibosDeAgendamento(primeira, { marcado: true, compromisso: recibo });
-    expect(efeitos.recibosDeAgendamento()).toEqual([]);
+  it("a new attempt invalidates the prior one even on failure; old replies cannot resurrect it", () => {
+    const effects = criarEfeitoDasEscrituras();
+    const first = effects.iniciarAgendamento();
+    effects.registrarRecibosDeAgendamento(first, { marcado: true, compromisso: receipt });
+    effects.iniciarAgendamento();
+    expect(effects.recibosDeAgendamento()).toEqual([]);
+    effects.registrarRecibosDeAgendamento(first, { marcado: true, compromisso: receipt });
+    expect(effects.recibosDeAgendamento()).toEqual([]);
   });
 
-  it("devolve cópias: editar o resultado ou a leitura não fabrica outro comprovante", () => {
-    const efeitos = criarEfeitoDasEscrituras();
-    const resultado = { marcado: true, compromisso: { ...recibo } };
-    efeitos.registrarRecibosDeAgendamento(efeitos.iniciarAgendamento(), resultado);
-    resultado.compromisso.starts_at = "2026-12-11T13:00:00Z";
-    const leitura = efeitos.recibosDeAgendamento();
-    leitura[0]!.starts_at = "2026-12-12T13:00:00Z";
-    expect(efeitos.recibosDeAgendamento()).toEqual([recibo]);
+  it("returns copies: editing a result/read cannot fabricate another receipt", () => {
+    const effects = criarEfeitoDasEscrituras();
+    const result = { marcado: true, compromisso: { ...receipt } };
+    effects.registrarRecibosDeAgendamento(effects.iniciarAgendamento(), result);
+    result.compromisso.starts_at = "2026-12-11T13:00:00Z";
+    const read = effects.recibosDeAgendamento();
+    read[0]!.starts_at = "2026-12-12T13:00:00Z";
+    expect(effects.recibosDeAgendamento()).toEqual([receipt]);
   });
 });

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Prova de COMPORTAMENTO do modo single-server (install-single-server.sh): o que
-# o kit faz com o Supabase que ele mesmo instala — nomes que não colidem, dono
-# do projeto, backup/restore dos anexos, SMTP do GoTrue e atualização da versão
-# pinada. E a outra metade, que vale mais: quem já instalou no modo comum não
-# muda de comportamento.
+# Test of BEHAVIOR in single-server mode (install-single-server.sh): what
+# the kit does with the Supabase that it installs itself — names that do not
+# collide, project owner, backup/restore of attachments, SMTP of GoTrue and
+# update of the pinned version. And the other half, which is worth more:
+# those who have already installed it in common mode do not change their behavior.
 #
 #   bash tests/shell/single-server-operacao.test.sh
 #
-# Nada aqui toca a máquina de quem roda: `docker` é um dublê que registra o que
-# recebeu. Só o bloco de `docker compose config` usa o Compose de verdade (não
-# precisa do daemon) e é pulado, dizendo, onde ele não existe.
+# Nothing here touches the machine of the rider: `docker` is a test doubles who
+# records what he received. Only the `docker compose config` block actually uses
+# Compose (it doesn't need the daemon) and is skipped, saying, where it doesn't exist.
 set -uo pipefail
 unset COMPOSE_PROJECT_NAME SINGLE_SERVER PSQL_DOCKER_NETWORK REVERSE_PROXY \
   SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_PASSWORD SMTP_FROM_EMAIL SMTP_FROM_NAME \
@@ -22,17 +22,17 @@ trap 'rm -rf "$WORK"' EXIT
 DOCKER_REAL="$(command -v docker || true)"
 
 FAILS=0
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 igual() { [ "$1" = "$2" ] || { printf '    esperado [%s], veio [%s]\n' "$2" "$1"; return 1; }; }
 contem() { grep -qF -- "$2" "$1" || { printf '    [%s] não está em %s\n' "$2" "$1"; return 1; }; }
 nao_contem() { ! grep -qF -- "$2" "$1" || { printf '    [%s] apareceu em %s\n' "$2" "$1"; return 1; }; }
 
-# ── Dublê de docker ──────────────────────────────────────────────────────────
-# O caminho do log e as bandeiras de falha vão ESCRITOS no dublê, não no
-# ambiente: o kit chama o compose do Supabase com `env -i`, e é justamente isso
-# que parte destes casos prova.
+# ── docker's test double ───────────────────────────── ─────────────────────────────
+# The log path and the failure flags are WRITTEN in the double,
+# not in the environment: the kit calls the Supabase compose with
+# `env -i`, and that is precisely what part of these cases prove.
 LOG="$WORK/docker.log"
 FLAGS="$WORK/flags"
 mkdir -p "$WORK/bin" "$FLAGS"
@@ -85,14 +85,14 @@ STUB
 chmod +x "$WORK/bin/docker"
 PATH="$WORK/bin:$PATH"
 
-kit() {  # kit <código bash> — roda com o _common.sh carregado, numa subshell
+kit() {  # kit <bash code> — runs with _common.sh loaded, in a subshell
   bash -c 'KIT_DIR="$1"; . "$KIT_DIR/_common.sh"; shift; eval "$1"' _ "$KIT_DIR" "$@"
 }
 
-# O dump de mentira do restore: uma tabela de public com as linhas que o bloco
-# COPY declara. É contra essas contagens que a conferência do resultado do
-# restore.sh mede (#2381, reescrita de 16/10) — um dump sem COPY não tem como
-# ser conferido, e o restore falha fechado.
+# The restore fake dump: a public table with the rows that the
+# COPY block declares. It is against these counts that the
+# restore.sh result check measures (#2381, rewrite of 16/10) — a
+# dump without COPY cannot be checked, and the restore fails closed.
 dump_de_mentira() {
   { printf '%s\n' 'CREATE TABLE public.contacts (' '  id uuid NOT NULL PRIMARY KEY' ');' \
     'COPY public.contacts (id) FROM stdin;' \
@@ -100,7 +100,7 @@ dump_de_mentira() {
     '\.'; } | gzip > "$1"
 }
 
-# Uma instalação single-server falsa, com o que o install-single-server.sh deixa.
+# A fake single-server installation, what install-single-server.sh leaves behind.
 PROJ="$WORK/root/DeskcommCRM"
 SB="$PROJ/.runtime/supabase"
 mkdir -p "$SB/volumes/storage" "$PROJ/backups"
@@ -143,9 +143,9 @@ check "backup.sh comum não procura Storage local" nao_contem "$LOG" 'volumes/st
 check "backup.sh diz que conferiu o dump" \
   bash -c "cd '$APROJ' && bash '$KIT_DIR/backup.sh' 2>&1 | grep -qF '(conferido)'"
 
-# Backup que ninguém consegue ler não é backup: um dump truncado (disco cheio,
-# processo morto no meio) tem de reprovar o backup e sumir, e não sair verde.
-# O `gzip` de mentira grava lixo; o `gzip -t` que confere é o de verdade.
+# A backup that no one can read is not a backup: a truncated dump (full disk, dead
+# process in the middle) has to fail the backup and disappear, and not come out
+# green. The fake `gzip` records rubbish; the `gzip -t` that checks is the real one.
 GZIP_REAL="$(command -v gzip)"
 mkdir -p "$WORK/gzip-quebrado"
 {
@@ -165,9 +165,9 @@ check "e diz que o dump saiu corrompido" contem "$WORK/bk-corrompido.out" "the d
 check "e não deixa o arquivo corrompido para ninguém confiar nele" \
   bash -c "! ls '$APROJ'/backups/db-*.sql.gz >/dev/null 2>&1"
 
-# E quando uma etapa do pipe FALHA (o `gzip` sai ≠0, como no disco cheio): o
-# `set -e` encerrava o script antes do `gzip -t`, e o arquivo cortado ficava na
-# pasta — com o nome definitivo, dentro da retenção e ao alcance do restore.
+# And when a step in the pipe FAILS (`gzip` leaves ≠0, as in a full disk): `set
+# -e` terminated the script before `gzip -t`, and the cut file remained in the
+# folder — with the definitive name, within retention and within reach of restore.
 mkdir -p "$WORK/gzip-falha"
 {
   printf '#!/usr/bin/env bash
@@ -224,15 +224,15 @@ check "pausa do banco acha as 3 peças pelo PROJETO, nunca as de outro Supabase"
   'deskcommcrm-supabase-rest-1 deskcommcrm-supabase-studio-1 deskcommcrm-supabase-realtime-1 '
 
 if [ -n "$DOCKER_REAL" ] && "$DOCKER_REAL" compose version >/dev/null 2>&1; then
-  # O compose oficial, reduzido ao que importa: `name:` fixo, container_name
-  # fixo nos 11 serviços e as portas do supavisor.
+  # The official compose, reduced to what matters: fixed `name:`,
+  # fixed container_name in the 11 services and the supavisor ports.
   CFG="$WORK/cfg"; mkdir -p "$CFG"
   {
     printf 'name: supabase\nservices:\n'
     for s in studio api-gw auth rest realtime storage imgproxy meta functions db supavisor; do
       printf '  %s:\n    image: alpine:3.20\n    container_name: supabase-%s\n' "$s" "$s"
     done
-    printf '    ports:\n      - 5432:5432\n      - 6543:6543\n'   # do supavisor, o último
+    printf '    ports:\n      - 5432:5432\n      - 6543:6543\n'   # of the supavisor, the last
   } > "$CFG/docker-compose.yml"
   cp "$KIT_DIR/supabase-single-server.override.yml" "$CFG/docker-compose.deskcomm.yml"
   printf '%s\n' 'COMPOSE_FILE=docker-compose.yml:docker-compose.deskcomm.yml' \
@@ -250,10 +250,10 @@ fi
 
 echo "o CRM alcança o banco do Supabase (supabase-db):"
 if [ -n "$DOCKER_REAL" ] && "$DOCKER_REAL" compose version >/dev/null 2>&1; then
-  # `supabase-db` só existe como apelido na rede supabase_private. Todo serviço
-  # do CRM que recebe SUPABASE_DB_URL apontando para ele precisa estar nela; do
-  # contrário o nome não resolve e o serviço (o worker, motor do agente de IA)
-  # reinicia em loop. O .env é o que o install-single-server.sh grava.
+  # `supabase-db` only exists as a nickname on the supabase_private network.
+  # Every CRM service that receives SUPABASE_DB_URL pointing to it needs to be in
+  # it; otherwise the name does not resolve and the service (the worker, the AI
+  # agent engine) restarts in a loop. The .env is what install-single-server.sh writes.
   CRM="$WORK/crm"; mkdir -p "$CRM"
   cp "$ROOT/docker-compose.prod.yml" "$ROOT/docker-compose.single-server.yml" "$CRM/"
   printf '%s\n' 'SUPABASE_DB_URL=postgresql://postgres:x@supabase-db:5432/postgres' \
@@ -343,8 +343,8 @@ PSQL_SMTP='' smtp; rc=$?
 check "CRM sem SMTP nem Resend: não inventa, sai 1 para quem chama avisar" test "$rc" -ne 0
 check "e o .env do Supabase fica intacto" bash -c 'grep -qx "SMTP_HOST=supabase-mail" "$1" && grep -qx "SMTP_PASS=fake_mail_password" "$1"' _ "$SB/.env"
 
-# Medido numa VPS v1.85.0: e-mail SÓ pela Resend (gravada pela tela), GoTrue no
-# supabase-mail, e o cadastro por convite morria em "Error sending confirmation email".
+# Measured on a VPS v1.85.0: email ONLY by Resend (screen recorded), GoTrue no
+# supabase-mail, and registration by invitation died in "Error sending confirmation email".
 echo "(c2) sem SMTP, o GoTrue manda pela Resend do CRM:"
 env_sb_inicial; rm -f "$FLAGS/envelope"
 PSQL_RESEND='RESEND_API_KEY\x1ft\x1f\x1fc1fe\x1f1b\x1f7a\nRESEND_FROM_EMAIL\x1ff\x1fconvite@loja.com\x1f\x1f\x1f\n' \
@@ -428,12 +428,12 @@ atualiza >/dev/null; rc=$?
 check "modo single-server sem o .env do Supabase é erro dito, não silêncio" test "$rc" -ne 0
 mv "$SB/.env.bak" "$SB/.env"
 
-# #1653 — o fechamento do cadastro direto no GoTrue chega JÁ na atualização que
-# o traz. Quem executa essa atualização é o update.sh ANTIGO (o bash segue lendo
-# o arquivo que abriu; linha nova no texto do update.sh não roda), e o que ele
-# faz depois do checkout — desde a v1.42.0, a primeira com single-server — é
-# reler o _common.sh e chamar esta função. Então é aqui, no corpo dela, que o
-# efeito tem de acontecer; o caso abaixo prova o efeito, não a posição no texto.
+# #1653 — the closure of direct registration on GoTrue arrives NOW in the update
+# that brings it. The person executing this update is the OLD update.sh (bash
+# continues reading the file it opened; a new line in the update.sh text does not
+# run), and what it does after checkout — since v1.42.0, the first with single-server —
+# is rereading _common.sh and calling this function. So it is here, in her body, that
+# the effect has to happen; the case below proves the effect, not the position in the text.
 atualiza_sm() { PROJECT_DIR="$PROJ" SUPABASE_DB_URL=postgresql://x@supabase-db/postgres kit 'atualizar_supabase_single_server' 2>&1; }
 env_sb_inicial; printf 'DISABLE_SIGNUP=false\n' >> "$SB/.env"; : > "$LOG"
 PSQL_SIGNUP='so_convite\n' atualiza_sm >/dev/null; rc=$?
@@ -456,10 +456,10 @@ rm -f "$FLAGS/compose-falha"
 check "Supabase que não sobe: reprova sem mexer no modo de cadastro" \
   bash -c '[ "$1" -ne 0 ] && grep -qx "DISABLE_SIGNUP=false" "$2"' _ "$rc" "$SB/.env"
 
-# A Resend como SMTP do GoTrue chega JÁ na atualização que a traz, pelo mesmo
-# caminho do #1653: o corpo novo desta função, não a chamada do update.sh antigo.
-# DISABLE_SIGNUP já no valor do modo: sem ele o sincronizador do cadastro também
-# reinicia o auth na 1ª rodada, e o caso do reinício ficaria verde sem o do SMTP.
+# Resend as SMTP for GoTrue arrives NOW in the update that brings it, via the same path
+# as #1653: the new body of this function, not the call from the old update.sh.
+# DISABLE_SIGNUP already in the mode value: without it, the registration synchronizer also
+# restarts the auth in the 1st round, and the restart case would be green without the SMTP case.
 env_sb_inicial; printf 'DISABLE_SIGNUP=false\n' >> "$SB/.env"; : > "$LOG"
 RESEND_API_KEY=re_doEnv RESEND_FROM_EMAIL=env@loja.com PSQL_RESEND='' PSQL_SMTP='' atualiza_sm >/dev/null; rc=$?
 check "Resend sem SMTP: a atualização leva a Resend ao GoTrue (rc=0)" \
@@ -486,12 +486,12 @@ for l in "$l_guarda" "$l_atualiza"; do
     bash -c 'awk -v l="$2" "NR<l && /^if \\[ \"\\$\\{SINGLE_SERVER:-0\\}\" = \"1\" \\]; then\$/{a=NR} NR<l && /^fi\$/{f=NR} END{exit !(a>f)}" "$1"' _ "$U" "$l"
 done
 
-# #2755 — o aviso de SMTP manda configurar E rodar o update.sh de novo, e diz
-# por quê: o app não leva o SMTP de /admin/email ao GoTrue, quem leva é o
-# `sincronizar_smtp_do_gotrue` do próprio update.sh. Tirar o "rode de novo"
-# deixaria o dono configurando a tela e esperando um e-mail que nunca sai. O
-# bloco é medido ISOLADO (awk até o `fi` dele): o update.sh inteiro tem outras
-# ordens de "rode de novo", e cobrir o arquivo todo mediria a frase errada.
+# #2755 — the SMTP warning tells you to configure AND run update.sh again, and says
+# why: the app doesn't take SMTP from /admin/email to GoTrue, it's update.sh's own
+# `sincronizar_smtp_do_gotrue` that takes it. Removing the "rode de novo" would
+# leave the owner setting up the screen and waiting for an email that never comes.
+# The block is measured ISOLATED (awk up to its `fi`): the entire update.sh has other
+# orders of "rode de novo", and covering the entire file would measure the wrong phrase.
 echo "o aviso de SMTP do update.sh manda configurar e atualizar, e diz por quê (#2755):"
 AVISO_SMTP="$WORK/aviso-smtp.txt"
 awk '/^  if sincronizar_smtp_do_gotrue; then$/{f=1} f{print} f&&/^  fi$/{exit}' "$U" > "$AVISO_SMTP"
@@ -499,17 +499,17 @@ check "achei o bloco do aviso — sem ele os casos abaixo medem nada" test -s "$
 check "o aviso diz para configurar em /admin/email" contem "$AVISO_SMTP" "Set it up in /admin/email"
 check "e manda rodar o update.sh de novo" contem "$AVISO_SMTP" "run bash hostgator-setup-kit/update.sh again"
 check "e diz o porquê: é ele que leva o SMTP ao login" contem "$AVISO_SMTP" "carries the SMTP to the login service"
-# Só a frase impressa: o comentário do bloco cita o painel para explicar a ausência.
+# Just the printed sentence: the block's comment cites the panel to explain the absence.
 grep -F 'c_ylw "⚠ No SMTP in the CRM:' "$AVISO_SMTP" > "$WORK/aviso-smtp-frase.txt"
 check "achei a frase impressa do aviso" test -s "$WORK/aviso-smtp-frase.txt"
 check "e não manda para o painel de Atualização, cujo botão só aparece com versão nova" nao_contem "$WORK/aviso-smtp-frase.txt" "update panel"
 
-# #2755 — a MESMA correção da saída do update.sh chega à tela final do
-# instalador. Lá a frase era "Configure em /admin/email e rode: bash
-# hostgator-setup-kit/update.sh": mandava rodar sem dizer por quê, e sem o
-# porquê ela se lê como ordem sem motivo. Aqui também é o bloco ISOLADO (awk até
-# o `fi` dele) — o instalador inteiro tem outros avisos, e cobrir o arquivo todo
-# mediria a frase errada.
+# #2755 — the SAME fix to update.sh output reaches the installer's
+# final screen. Previously "Configure em /admin/email e rode: bash
+# hostgator-setup-kit/update.sh" instructed users to run it without
+# explaining why, making the command appear arbitrary. Again, use the
+# ISOLATED block (awk through its `fi`) — the complete installer has other
+# warnings, so searching the entire file would measure the wrong sentence.
 S="$KIT_DIR/install-single-server.sh"
 echo "a tela final do instalador diz por que rodar o update.sh (#2755):"
 AVISO_INSTALL="$WORK/aviso-smtp-install.txt"

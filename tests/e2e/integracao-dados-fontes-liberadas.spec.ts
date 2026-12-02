@@ -9,24 +9,23 @@ import { test, expect, type Page } from "./helpers/test";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 
-const credenciais = credenciaisSupabaseDeTeste();
-const db = createClient(credenciais.url, credenciais.serviceRole, { auth: { persistSession: false } });
+const credentials = credenciaisSupabaseDeTeste();
+const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 
-const EVIDENCIA = path.join(process.cwd(), "evidence", "banco-externo-painel-das-fontes");
-function evidencia(nome: string): string {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  return path.join(EVIDENCIA, nome);
+const EVIDENCE = path.join(process.cwd(), "evidence", "banco-externo-painel-das-fontes");
+function evidence(name: string): string {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  return path.join(EVIDENCE, name);
 }
 
-const sufixo = randomUUID().slice(0, 6);
-const NOME_DA_CONEXAO = `Conexão E2E fontes ${sufixo}`;
-const CHAVE_MODULO = "MODULO_BANCO_EXTERNO";
+const suffix = randomUUID().slice(0, 6);
+const NAME_OF_CONNECTION = `Conexão E2E fontes ${suffix}`;
+const KEY_MODULE = "MODULO_BANCO_EXTERNO";
 
 test.use({ viewport: { width: 1600, height: 900 } });
 test.describe.configure({ timeout: 300_000 });
 
-/** O formato `TabelaExterna` que o `GET catalog` devolveria, com 2 tabelas. */
-const CATALOGO = [
+const CATALOG = [
   {
     schema: "public",
     nome: "pedidos",
@@ -53,55 +52,53 @@ const CATALOGO = [
 ];
 
 let creds: CredsE2E;
-let conexaoId: string;
-let moduloAntes: string | null = null;
+let connectionId: string;
+let moduleBefore: string | null = null;
 
-/** Quantas vezes o painel chamou o catálogo completo (só o admin pode). */
-const chamadas = { catalog: 0 };
+const calls = { catalog: 0 };
 
-/** Simula SÓ o catálogo na rede, antes do `goto`. Conta as chamadas. */
-async function simularCatalogo(page: Page): Promise<void> {
-  await page.route("**/api/v1/external-db/connections/*/catalog", async (rota) => {
-    chamadas.catalog += 1;
-    await rota.fulfill({ json: { data: { tabelas: CATALOGO } } });
+async function simularCatalog(page: Page): Promise<void> {
+  await page.route("**/api/v1/external-db/connections/*/catalog", async (route) => {
+    calls.catalog += 1;
+    await route.fulfill({ json: { data: { tabelas: CATALOG } } });
   });
-  await page.route("**/api/v1/external-db/connections/*/schemas", async (rota) => {
-    await rota.fulfill({ json: { data: { tabelas: CATALOGO } } });
+  await page.route("**/api/v1/external-db/connections/*/schemas", async (route) => {
+    await route.fulfill({ json: { data: { tabelas: CATALOG } } });
   });
 }
 
-function urlDoPainel(): string {
-  return `/app/integracao-dados/${conexaoId}?fontes=1`;
+function urlOfPanel(): string {
+  return `/app/integracao-dados/${connectionId}?fontes=1`;
 }
 
-async function lerLinhaDoBanco(): Promise<{ source_mode: string; sources: unknown[] }> {
-  const { data, error } = await db
+async function readRowOfDatabase(): Promise<{ source_mode: string; sources: unknown[] }> {
+  const { data: date, error } = await db
     .from("external_db_connections")
     .select("source_mode, sources")
-    .eq("id", conexaoId)
+    .eq("id", connectionId)
     .single();
-  if (error ?? !data) throw error ?? new Error("conexão semeada sumiu do banco");
-  return data as { source_mode: string; sources: unknown[] };
+  if (error ?? !date) throw error ?? new Error("conexão semeada sumiu do banco");
+  return date as { source_mode: string; sources: unknown[] };
 }
 
 test.beforeAll(async () => {
   creds = lerCreds();
 
-  const modulo = await db.from("platform_config").select("valor").eq("chave", CHAVE_MODULO).maybeSingle();
-  if (modulo.error) throw modulo.error;
-  moduloAntes = (modulo.data?.valor as string | null) ?? null;
-  const ligar = await db
+  const mod = await db.from("platform_config").select("valor").eq("chave", KEY_MODULE).maybeSingle();
+  if (mod.error) throw mod.error;
+  moduleBefore = (mod.data?.valor as string | null) ?? null;
+  const call = await db
     .from("platform_config")
-    .upsert({ chave: CHAVE_MODULO, valor: "ligado", eh_segredo: false, semeado_do_env: false }, { onConflict: "chave" });
-  if (ligar.error) throw ligar.error;
+    .upsert({ chave: KEY_MODULE, valor: "ligado", eh_segredo: false, semeado_do_env: false }, { onConflict: "chave" });
+  if (call.error) throw call.error;
 
   const org = await db.from("organizations").select("id").eq("slug", "e2e-test-org").single();
   if (org.error ?? !org.data) throw org.error ?? new Error('organização "e2e-test-org" não encontrada');
-  const criada = await db
+  const created = await db
     .from("external_db_connections")
     .insert({
       organization_id: (org.data as { id: string }).id,
-      label: NOME_DA_CONEXAO,
+      label: NAME_OF_CONNECTION,
       host: "banco.exemplo.invalid",
       port: 5432,
       database_name: "e2e",
@@ -116,74 +113,72 @@ test.beforeAll(async () => {
     })
     .select("id")
     .single();
-  if (criada.error ?? !criada.data) throw criada.error ?? new Error("não semeou a conexão");
-  conexaoId = (criada.data as { id: string }).id;
+  if (created.error ?? !created.data) throw created.error ?? new Error("não semeou a conexão");
+  connectionId = (created.data as { id: string }).id;
 });
 
 test.afterAll(async () => {
-  await db.from("external_db_connections").delete().eq("id", conexaoId);
-  if (moduloAntes === null) {
-    await db.from("platform_config").delete().eq("chave", CHAVE_MODULO);
+  await db.from("external_db_connections").delete().eq("id", connectionId);
+  if (moduleBefore === null) {
+    await db.from("platform_config").delete().eq("chave", KEY_MODULE);
   } else {
     await db.from("platform_config").upsert(
-      { chave: CHAVE_MODULO, valor: moduloAntes, eh_segredo: false, semeado_do_env: false },
+      { chave: KEY_MODULE, valor: moduleBefore, eh_segredo: false, semeado_do_env: false },
       { onConflict: "chave" },
     );
   }
 });
 
-test.describe("Painel — o que o assistente pode ver", () => {
-  // Os casos dependem uns dos outros (o 4 lê o que o 3 salvou). Em `serial`, uma nova tentativa do CI refaz o grupo
-  // inteiro, e o `beforeAll` cria a conexão do zero — sem isso a nova tentativa acharia o estado pela metade.
+test.describe("Dashboard — what the assistant can see", () => {
   test.describe.configure({ mode: "serial" });
-  test("2. admin, primeira impressão: lista vazia mostra o banner e o selo", async ({ page }) => {
-    await simularCatalogo(page);
+  test("2. admin, first impression: empty list shows banner and badge", async ({ page }) => {
+    await simularCatalog(page);
     creds = await loginComoAdmin(page, creds);
-    await page.goto(urlDoPainel());
+    await page.goto(urlOfPanel());
     await expect(
       page.getByText("You still need to choose what the assistant can read. Until then, it doesn't see anything in this database."),
     ).toBeVisible();
     await expect(page.getByText("Nothing allowed")).toBeVisible();
-    await page.screenshot({ path: evidencia("01-vazio.png") });
+    await page.screenshot({ path: evidence("01-vazio.png") });
   });
 
-  test("3. marcar e salvar grava as colunas explícitas", async ({ page }) => {
-    await simularCatalogo(page);
+  test("3. mark and save writes the explicit columns", async ({ page }) => {
+    await simularCatalog(page);
     creds = await loginComoAdmin(page, creds);
-    await page.goto(urlDoPainel());
+    await page.goto(urlOfPanel());
     await page.getByRole("checkbox", { name: "Liberar public.pedidos" }).click();
     await page.getByRole("button", { name: "Details" }).click();
-    const telefone = page.getByRole("checkbox", { name: "telefone" });
-    await expect(telefone).toBeChecked();
-    await expect(telefone).toBeDisabled();
+    const phone = page.getByRole("checkbox", { name: "telefone" });
+    await expect(phone).toBeChecked();
+    await expect(phone).toBeDisabled();
     await page.getByPlaceholder("E.g.: customer orders, with status and amount").fill("pedidos dos clientes");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("List saved. The assistant is already using the new list.")).toBeVisible();
-    await page.screenshot({ path: evidencia("02-marcada.png") });
+    await page.screenshot({ path: evidence("02-marcada.png") });
 
-    const linha = await lerLinhaDoBanco();
-    expect(linha.source_mode).toBe("list");
-    expect(linha.sources).toEqual([
+    const row = await readRowOfDatabase();
+    expect(row.source_mode).toBe("list");
+    expect(row.sources).toEqual([
       { schema: "public", tabela: "pedidos", colunas: ["id", "telefone", "total"], descricao: "pedidos dos clientes" },
     ]);
   });
 
-  test("4. recarregar mantém o marcado e o explorador não encolhe", async ({ page }) => {
-    await simularCatalogo(page);
+  test("4. Reloading keeps the mark and the explorer does not shrink", async ({ page }) => {
+    await simularCatalog(page);
     creds = await loginComoAdmin(page, creds);
-    await page.goto(urlDoPainel());
+    await page.goto(urlOfPanel());
     await expect(page.getByRole("checkbox", { name: "Liberar public.pedidos" })).toBeChecked();
     await expect(page.getByText("1 table allowed")).toBeVisible();
     await page.reload();
     await expect(page.getByRole("checkbox", { name: "Liberar public.pedidos" })).toBeChecked();
-    const caixa = await page.locator("aside").first().boundingBox();
-    expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(300);
+    const box = await page.locator("aside").first().boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(300);
   });
 
-  test("5. modo tudo avisa forte e volta para a lista", async ({ page }) => {
-    await simularCatalogo(page);
+  test("5. Everything mode warns you and returns to the list", async ({ page }) => {
+    await simularCatalog(page);
     creds = await loginComoAdmin(page, creds);
-    await page.goto(urlDoPainel());
+    await page.goto(urlOfPanel());
     await page.getByRole("radio", { name: "Everything the database user sees" }).click();
     await expect(
       page.getByText("The assistant sees all the tables the database user sees."),
@@ -191,40 +186,39 @@ test.describe("Painel — o que o assistente pode ver", () => {
     await expect(page.getByRole("checkbox", { name: "Liberar public.pedidos" })).toHaveCount(0);
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("List saved. The assistant is already using the new list.")).toBeVisible();
-    await page.screenshot({ path: evidencia("03-modo-tudo.png") });
-    expect((await lerLinhaDoBanco()).source_mode).toBe("all");
+    await page.screenshot({ path: evidence("03-modo-tudo.png") });
+    expect((await readRowOfDatabase()).source_mode).toBe("all");
 
     await page.getByRole("radio", { name: "Only what I check (recommended)" }).click();
     await page.getByRole("button", { name: "Save" }).click();
-    // O aviso do primeiro salvamento ainda pode estar na tela: espere o BANCO mudar, não o aviso.
-    await expect.poll(async () => (await lerLinhaDoBanco()).source_mode, { timeout: 15_000 }).toBe("list");
-    const volta = await lerLinhaDoBanco();
-    expect(volta.sources).toHaveLength(1);
+    await expect.poll(async () => (await readRowOfDatabase()).source_mode, { timeout: 15_000 }).toBe("list");
+    const returns = await readRowOfDatabase();
+    expect(returns.sources).toHaveLength(1);
   });
 
-  test("6. quem só lê vê a lista e não edita nem chama o catálogo", async ({ page }) => {
-    chamadas.catalog = 0;
-    await simularCatalogo(page);
+  test("6. Those who only read see the list and do not edit or call the catalog", async ({ page }) => {
+    calls.catalog = 0;
+    await simularCatalog(page);
     await page.context().clearCookies();
     await page.goto("/login");
     await page.locator("#email").fill(creds.users.viewer!.email);
     await page.locator("#password").fill(creds.password);
     await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.waitForURL(/\/app/, { timeout: 30_000 });
-    await page.goto(urlDoPainel());
+    await page.goto(urlOfPanel());
     await expect(page.getByText("public.pedidos")).toBeVisible();
     await expect(page.getByText("pedidos dos clientes")).toBeVisible();
     await expect(page.locator("#fontes input[type=checkbox]")).toHaveCount(0);
     await expect(page.locator("#fontes").getByRole("button", { name: "Save" })).toHaveCount(0);
-    expect(chamadas.catalog).toBe(0);
-    await page.screenshot({ path: evidencia("04-somente-leitura.png") });
+    expect(calls.catalog).toBe(0);
+    await page.screenshot({ path: evidence("04-somente-leitura.png") });
   });
 
-  test("7. a lista de conexões mostra o resumo no cartão", async ({ page }) => {
-    await simularCatalogo(page);
+  test("7. Connection list shows summary on card", async ({ page }) => {
+    await simularCatalog(page);
     creds = await loginComoAdmin(page, creds);
     await page.goto("/app/integracao-dados");
-    const cartao = page.locator("div.p-4", { has: page.getByRole("link", { name: NOME_DA_CONEXAO }) });
-    await expect(cartao.getByText("1 table allowed")).toBeVisible();
+    const card = page.locator("div.p-4", { has: page.getByRole("link", { name: NAME_OF_CONNECTION }) });
+    await expect(card.getByText("1 table allowed")).toBeVisible();
   });
 });

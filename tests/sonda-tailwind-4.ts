@@ -3,8 +3,8 @@ import fs from "node:fs";
 
 const BASE = process.env.SONDA_BASE ?? "http://localhost:3001";
 const EMAIL = process.env.SONDA_EMAIL ?? "qa-tw4@deskcomm.local";
-const SENHA = process.env.SONDA_SENHA ?? "SenhaForte#2026tw4";
-const SAIDA = "evidence/tailwind-4";
+const PASSWORD = process.env.SONDA_SENHA ?? "SenhaForte#2026tw4";
+const OUTPUT = "evidence/tailwind-4";
 
 const TOKENS = [
   "--color-bg", "--color-surface", "--color-surface-elevated", "--color-text",
@@ -12,7 +12,7 @@ const TOKENS = [
   "--color-error", "--radius-md", "--shadow-md", "--space-6", "--duration-fast",
 ];
 
-/** As classes que o v3 descartava: se aparecerem na página, têm que pintar. */
+
 const REVIVIDAS = [
   "bg-muted/40", "bg-muted/30", "bg-muted/50", "border-border/60",
   "bg-destructive/10", "border-destructive/30", "bg-primary/10",
@@ -20,62 +20,62 @@ const REVIVIDAS = [
 ];
 
 async function tokens(page: Page) {
-  return page.evaluate((nomes) => {
+  return page.evaluate((names) => {
     const cs = getComputedStyle(document.documentElement);
     const out: Record<string, string> = {};
-    for (const n of nomes) out[n] = cs.getPropertyValue(n).trim();
+    for (const n of names) out[n] = cs.getPropertyValue(n).trim();
     out["__body_bg"] = getComputedStyle(document.body).backgroundColor;
     out["__body_color"] = getComputedStyle(document.body).color;
     return out;
   }, TOKENS);
 }
 
-/** Varre elementos REAIS da página e devolve o que o browser aplicou neles. */
-async function medidasReais(page: Page) {
+
+async function measurementsReais(page: Page) {
   return page.evaluate((revividas) => {
-    const TRANSPARENTE = /^transparent$|rgba\(0,\s*0,\s*0,\s*0\)/;
+    const TRANSPARENT = /^transparent$|rgba\(0,\s*0,\s*0,\s*0\)/;
     const achados: Record<string, unknown> = {};
 
-    for (const classe of revividas) {
+    for (const classValue of revividas) {
       const els = [...document.querySelectorAll<HTMLElement>("*")].filter((e) =>
-        typeof e.className === "string" && e.className.split(/\s+/).includes(classe),
+        typeof e.className === "string" && e.className.split(/\s+/).includes(classValue),
       );
-      const primeiro = els[0];
-      if (!primeiro) continue;
-      const cs = getComputedStyle(primeiro);
-      const alvo = classe.startsWith("bg-")
+      const first = els[0];
+      if (!first) continue;
+      const cs = getComputedStyle(first);
+      const target = classValue.startsWith("bg-")
         ? cs.backgroundColor
-        : classe.startsWith("border-")
+        : classValue.startsWith("border-")
           ? cs.borderTopColor
           : cs.color;
-      achados[classe] = {
+      achados[classValue] = {
         ocorrencias: els.length,
-        valor: alvo,
-        // O que se quer ver: cor COM canal alfa < 1. `transparent` significa que
-        // a classe não pintou; cor opaca significa que o alfa se perdeu.
-        pinta: !TRANSPARENTE.test(alvo),
-        temAlfa: /\/\s*0?\.\d+\)|,\s*0?\.\d+\)/.test(alvo),
+        valor: target,
+
+
+        pinta: !TRANSPARENT.test(target),
+        temAlfa: /\/\s*0?\.\d+\)|,\s*0?\.\d+\)/.test(target),
       };
     }
 
-    const semCor = [...document.querySelectorAll<HTMLElement>("*")].find((e) => {
+    const withoutColor = [...document.querySelectorAll<HTMLElement>("*")].find((e) => {
       if (typeof e.className !== "string") return false;
       const cs = e.className.split(/\s+/);
       if (!cs.includes("border")) return false;
       if (e === document.activeElement) return false;
       return !cs.some((c) => /^border-(?!\d|solid|dashed|dotted|none|t$|b$|l$|r$|[xy]$)/.test(c));
     });
-    if (semCor) {
+    if (withoutColor) {
       achados["border (sem cor)"] = {
         ocorrencias: 1,
-        valor: getComputedStyle(semCor).borderTopColor,
+        valor: getComputedStyle(withoutColor).borderTopColor,
         corDoToken: getComputedStyle(document.documentElement)
           .getPropertyValue("--color-border").trim(),
       };
     }
 
-    // Raio: `rounded-md` tem que valer o `--radius-md` (8px), que é o que o
-    // `rounded` puro valia no v3 antes do renome.
+
+
     const arred = document.querySelector<HTMLElement>(".rounded-md");
     if (arred) achados["rounded-md"] = { valor: getComputedStyle(arred).borderTopLeftRadius };
 
@@ -83,43 +83,43 @@ async function medidasReais(page: Page) {
   }, REVIVIDAS);
 }
 
-async function retrato(page: Page, nome: string, relatorio: Record<string, unknown>) {
+async function snapshot(page: Page, name: string, report: Record<string, unknown>) {
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.waitForTimeout(400);
-  relatorio[`${nome}/claro`] = { url: page.url(), ...(await medidasReais(page)) };
-  await page.screenshot({ path: `${SAIDA}/${nome}-claro.png`, fullPage: true });
+  report[`${name}/claro`] = { url: page.url(), ...(await measurementsReais(page)) };
+  await page.screenshot({ path: `${OUTPUT}/${name}-claro.png`, fullPage: true });
 
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
   await page.waitForTimeout(250);
-  relatorio[`${nome}/escuro`] = { tokens: await tokens(page), ...(await medidasReais(page)) };
-  await page.screenshot({ path: `${SAIDA}/${nome}-escuro.png`, fullPage: true });
+  report[`${name}/escuro`] = { tokens: await tokens(page), ...(await measurementsReais(page)) };
+  await page.screenshot({ path: `${OUTPUT}/${name}-escuro.png`, fullPage: true });
   await page.evaluate(() => document.documentElement.removeAttribute("data-theme"));
   await page.waitForTimeout(150);
 }
 
 (async () => {
-  fs.mkdirSync(SAIDA, { recursive: true });
+  fs.mkdirSync(OUTPUT, { recursive: true });
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  const relatorio: Record<string, unknown> = {};
-  const erros: string[] = [];
-  page.on("console", (m) => { if (m.type() === "error") erros.push(m.text()); });
-  page.on("pageerror", (e) => erros.push(String(e)));
+  const report: Record<string, unknown> = {};
+  const errors: string[] = [];
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  page.on("pageerror", (e) => errors.push(String(e)));
 
   await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  relatorio["tokens/claro"] = await tokens(page);
-  await retrato(page, "01-login", relatorio);
+  report["tokens/claro"] = await tokens(page);
+  await snapshot(page, "01-login", report);
 
   await page.fill('input[type="email"]', EMAIL);
-  await page.fill('input[type="password"]', SENHA);
+  await page.fill('input[type="password"]', PASSWORD);
   await Promise.all([
     page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 }),
     page.click('button[type="submit"]'),
   ]);
 
-  // Instalação fresca cai no onboarding — é a primeira impressão, o P0 da
-  // doutrina de QA Visual. Percorre o que não depende de WAHA/Resend/Nuvemshop.
-  const PASSOS = [
+
+
+  const STEPS = [
     ["02-onboarding-welcome", "/onboarding/welcome"],
     ["03-onboarding-funil", "/onboarding/funil"],
     ["04-onboarding-equipe", "/onboarding/invite-team"],
@@ -130,13 +130,13 @@ async function retrato(page: Page, nome: string, relatorio: Record<string, unkno
     ["09-legal-privacidade", "/legal/privacy"],
   ] as const;
 
-  for (const [nome, rota] of PASSOS) {
-    await page.goto(`${BASE}${rota}`, { waitUntil: "domcontentloaded" }).catch(() => {});
-    await retrato(page, nome, relatorio);
+  for (const [name, route] of STEPS) {
+    await page.goto(`${BASE}${route}`, { waitUntil: "domcontentloaded" }).catch(() => {});
+    await snapshot(page, name, report);
   }
 
-  relatorio["erros-de-console"] = erros;
-  fs.writeFileSync(`${SAIDA}/medicoes.json`, JSON.stringify(relatorio, null, 2));
+  report["erros-de-console"] = errors;
+  fs.writeFileSync(`${OUTPUT}/medicoes.json`, JSON.stringify(report, null, 2));
   await browser.close();
-  console.log(`ok — ${erros.length} erro(s) de console`);
+  console.log(`ok — ${errors.length} erro(s) de console`);
 })();

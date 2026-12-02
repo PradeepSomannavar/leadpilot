@@ -6,17 +6,13 @@ import { apiClient } from "@/lib/api/client";
 
 import type { TabelaExterna } from "./useCatalogoExterno";
 
-interface CatalogoCompletoResponse {
+interface CompleteCatalogResponse {
   data: { tabelas: TabelaExterna[] };
 }
 
 export const catalogoCompletoQueryKey = (connectionId: string) =>
   ["external-db", "connections", connectionId, "catalog"] as const;
 
-/**
- * O catálogo COMPLETO do banco de origem (só o admin pode; a chamada vai AO VIVO
- * ao banco do cliente).
- */
 export function useCatalogoCompleto(connectionId: string, opts: { enabled: boolean }) {
   return useQuery({
     queryKey: catalogoCompletoQueryKey(connectionId),
@@ -24,7 +20,7 @@ export function useCatalogoCompleto(connectionId: string, opts: { enabled: boole
     staleTime: 60_000,
     retry: false,
     queryFn: async () => {
-      const res = await apiClient.get<CatalogoCompletoResponse>(
+      const res = await apiClient.get<CompleteCatalogResponse>(
         `/api/v1/external-db/connections/${connectionId}/catalog`,
       );
       return res.data.tabelas;

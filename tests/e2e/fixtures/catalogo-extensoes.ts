@@ -10,19 +10,19 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { ExtensionManifest } from "../../../lib/extensions/manifest";
 import { credenciaisSupabaseDeTeste } from "../../../scripts/lib/env-de-teste";
 
-type CardsDeclarados = NonNullable<ExtensionManifest["contributions"]["crm_cards"]>;
+type CardsDeclared = NonNullable<ExtensionManifest["contributions"]["crm_cards"]>;
 
-function cardsDeclarados(manifesto: {
-  contributions: { crm_cards?: CardsDeclarados };
-}): CardsDeclarados {
-  const cards = manifesto.contributions.crm_cards;
+function cardsDeclared(manifest: {
+  contributions: { crm_cards?: CardsDeclared };
+}): CardsDeclared {
+  const cards = manifest.contributions.crm_cards;
   if (!cards) throw new Error("fixture declarativa sem crm_cards — o perfil mudou?");
   return cards;
 }
 
-const executar = promisify(execFile);
-const ORIGEM_CATALOGO = "http://127.0.0.1:56331";
-const CAMINHO_CLI = "experiments/extensoes/catalog/catalog.py";
+const run = promisify(execFile);
+const ORIGEM_CATALOG = "http://127.0.0.1:56331";
+const PATH_CLI = "experiments/extensoes/catalog/catalog.py";
 
 export interface AtoresDasExtensoes {
   db: SupabaseClient;
@@ -72,16 +72,16 @@ export interface CatalogoDeExtensoes {
   limpar(): Promise<void>;
 }
 
-function portaLocal(valor: string, rotulo: string): string {
-  const url = new URL(valor);
+function portLocal(value: string, label: string): string {
+  const url = new URL(value);
   if (!["127.0.0.1", "localhost"].includes(url.hostname) || !url.port) {
-    throw new Error(`${rotulo} precisa apontar para loopback com porta; recebido ${url.host}.`);
+    throw new Error(`${label} precisa apontar para loopback com porta; recebido ${url.host}.`);
   }
   return url.port;
 }
 
 export function bancoE2eDasExtensoes(): SupabaseClient {
-  const obrigatorias = [
+  const mandatory = [
     "NEXT_PUBLIC_SUPABASE_URL",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
     "SUPABASE_SERVICE_ROLE_KEY",
@@ -89,233 +89,231 @@ export function bancoE2eDasExtensoes(): SupabaseClient {
     "NEXT_PUBLIC_APP_URL",
     "EXTENSIONS_LOCAL_CATALOG_ORIGIN",
   ] as const;
-  const ausentes = obrigatorias.filter((chave) => !process.env[chave]);
-  if (ausentes.length > 0) {
-    throw new Error(`O runner E2E não publicou o ambiente canônico: ${ausentes.join(", ")}.`);
+  const absent = mandatory.filter((key) => !process.env[key]);
+  if (absent.length > 0) {
+    throw new Error(`O runner E2E não publicou o ambiente canônico: ${absent.join(", ")}.`);
   }
 
-  const credenciais = credenciaisSupabaseDeTeste();
-  if (credenciais.origem !== "ambiente") {
+  const credentials = credenciaisSupabaseDeTeste();
+  if (credentials.origem !== "ambiente") {
     throw new Error("As credenciais das extensões precisam vir do ambiente do runner E2E.");
   }
-  // 56xxx é o ambiente isolado desta integração; 54xxx/3001 é o Supabase
-  // local fresco que o workflow oficial cria. Nenhum terceiro perfil passa.
   const portas = [
-    portaLocal(credenciais.url, "Supabase API"),
-    portaLocal(credenciais.dbUrl, "Postgres"),
-    portaLocal(credenciais.appUrl, "Aplicação"),
+    portLocal(credentials.url, "Supabase API"),
+    portLocal(credentials.dbUrl, "Postgres"),
+    portLocal(credentials.appUrl, "Aplicação"),
   ].join(":");
   if (portas !== "56321:56322:56330" && portas !== "54321:54322:3001") {
     throw new Error(`Perfil de portas E2E inesperado: ${portas}.`);
   }
-  if (process.env.EXTENSIONS_LOCAL_CATALOG_ORIGIN !== ORIGEM_CATALOGO) {
-    throw new Error(`Catálogo E2E precisa ser ${ORIGEM_CATALOGO}.`);
+  if (process.env.EXTENSIONS_LOCAL_CATALOG_ORIGIN !== ORIGEM_CATALOG) {
+    throw new Error(`Catálogo E2E precisa ser ${ORIGEM_CATALOG}.`);
   }
 
-  return createClient(credenciais.url, credenciais.serviceRole, {
+  return createClient(credentials.url, credentials.serviceRole, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 }
 
-async function inserir(
+async function insert(
   db: SupabaseClient,
-  tabela: string,
-  valor: Record<string, unknown>,
+  table: string,
+  value: Record<string, unknown>,
 ): Promise<string> {
-  const { data, error } = await db.from(tabela).insert(valor).select("id").single();
-  if (error || !data) throw new Error(`${tabela}: ${error?.message ?? "linha ausente"}`);
-  return data.id as string;
+  const { data: date, error } = await db.from(table).insert(value).select("id").single();
+  if (error || !date) throw new Error(`${table}: ${error?.message ?? "linha ausente"}`);
+  return date.id as string;
 }
 
 export async function criarAtoresDasExtensoes(): Promise<AtoresDasExtensoes> {
   const db = bancoE2eDasExtensoes();
-  const sufixo = randomUUID().slice(0, 10);
-  const senha = `Ext-${randomUUID()}!aA9`;
-  const definicoes = {
-    owner: `extensions-owner-${sufixo}@invariant.test`,
-    agentA: `extensions-agent-${sufixo}@invariant.test`,
-    viewerA: `extensions-viewer-${sufixo}@invariant.test`,
-    adminB: `extensions-admin-b-${sufixo}@invariant.test`,
+  const suffix = randomUUID().slice(0, 10);
+  const password = `Ext-${randomUUID()}!aA9`;
+  const definitions = {
+    owner: `extensions-owner-${suffix}@invariant.test`,
+    agentA: `extensions-agent-${suffix}@invariant.test`,
+    viewerA: `extensions-viewer-${suffix}@invariant.test`,
+    adminB: `extensions-admin-b-${suffix}@invariant.test`,
   } as const;
-  const usuarios = {} as AtoresDasExtensoes["usuarios"];
-  const idsCriados: string[] = [];
-  const organizacoesCriadas: string[] = [];
+  const users = {} as AtoresDasExtensoes["usuarios"];
+  const idsCreated: string[] = [];
+  const organizationsCreated: string[] = [];
 
   try {
-    for (const [papel, email] of Object.entries(definicoes) as Array<
-      [keyof typeof definicoes, string]
+    for (const [role, email] of Object.entries(definitions) as Array<
+      [keyof typeof definitions, string]
     >) {
-      const { data, error } = await db.auth.admin.createUser({
+      const { data: date, error } = await db.auth.admin.createUser({
         email,
-        password: senha,
+        password: password,
         email_confirm: true,
       });
-      if (error || !data.user) throw new Error(error?.message ?? `Usuário ${papel} ausente.`);
-      usuarios[papel] = { id: data.user.id, email };
-      idsCriados.push(data.user.id);
+      if (error || !date.user) throw new Error(error?.message ?? `Usuário ${role} ausente.`);
+      users[role] = { id: date.user.id, email };
+      idsCreated.push(date.user.id);
     }
 
-    const agora = new Date().toISOString();
-    const organizacaoA = await inserir(db, "organizations", {
-      display_name: `Extensões A ${sufixo}`,
-      legal_name: `Extensões A ${sufixo}`,
-      slug: `extensions-a-${sufixo}`,
-      onboarded_at: agora,
+    const now = new Date().toISOString();
+    const organization = await insert(db, "organizations", {
+      display_name: `Extensões A ${suffix}`,
+      legal_name: `Extensões A ${suffix}`,
+      slug: `extensions-a-${suffix}`,
+      onboarded_at: now,
       settings: { security: { mfa_required: false } },
     });
-    organizacoesCriadas.push(organizacaoA);
-    const organizacaoB = await inserir(db, "organizations", {
-      display_name: `Extensões B ${sufixo}`,
-      legal_name: `Extensões B ${sufixo}`,
-      slug: `extensions-b-${sufixo}`,
-      onboarded_at: agora,
+    organizationsCreated.push(organization);
+    const organizationB = await insert(db, "organizations", {
+      display_name: `Extensões B ${suffix}`,
+      legal_name: `Extensões B ${suffix}`,
+      slug: `extensions-b-${suffix}`,
+      onboarded_at: now,
       settings: { security: { mfa_required: false } },
     });
-    organizacoesCriadas.push(organizacaoB);
+    organizationsCreated.push(organizationB);
 
     const memberships = await db.from("user_organizations").insert([
       {
-        organization_id: organizacaoA,
-        user_id: usuarios.owner.id,
+        organization_id: organization,
+        user_id: users.owner.id,
         role: "admin",
-        accepted_at: agora,
+        accepted_at: now,
       },
       {
-        organization_id: organizacaoB,
-        user_id: usuarios.owner.id,
+        organization_id: organizationB,
+        user_id: users.owner.id,
         role: "admin",
-        accepted_at: agora,
+        accepted_at: now,
       },
       {
-        organization_id: organizacaoA,
-        user_id: usuarios.agentA.id,
+        organization_id: organization,
+        user_id: users.agentA.id,
         role: "agent",
-        accepted_at: agora,
+        accepted_at: now,
       },
       {
-        organization_id: organizacaoA,
-        user_id: usuarios.viewerA.id,
+        organization_id: organization,
+        user_id: users.viewerA.id,
         role: "viewer",
-        accepted_at: agora,
+        accepted_at: now,
       },
       {
-        organization_id: organizacaoB,
-        user_id: usuarios.adminB.id,
+        organization_id: organizationB,
+        user_id: users.adminB.id,
         role: "admin",
-        accepted_at: agora,
+        accepted_at: now,
       },
     ]);
     if (memberships.error) throw new Error(memberships.error.message);
 
-    const plataforma = await db.from("platform_admins").insert({
-      user_id: usuarios.owner.id,
-      granted_by: usuarios.owner.id,
+    const platform = await db.from("platform_admins").insert({
+      user_id: users.owner.id,
+      granted_by: users.owner.id,
       scope: "full",
       mfa_required: false,
       reason: "Fixture local E2E de extensões declarativas",
     });
-    if (plataforma.error) throw new Error(plataforma.error.message);
+    if (platform.error) throw new Error(platform.error.message);
 
     return {
       db,
-      senha,
-      organizacaoA,
-      organizacaoB,
-      usuarios,
+      senha: password,
+      organizacaoA: organization,
+      organizacaoB: organizationB,
+      usuarios: users,
       async limpar() {
-        for (const id of organizacoesCriadas) {
-          const resultado = await db.from("organizations").delete().eq("id", id);
-          if (resultado.error) throw new Error(resultado.error.message);
+        for (const id of organizationsCreated) {
+          const result = await db.from("organizations").delete().eq("id", id);
+          if (result.error) throw new Error(result.error.message);
         }
-        await db.from("platform_admins").delete().eq("user_id", usuarios.owner.id);
-        for (const id of idsCriados) {
+        await db.from("platform_admins").delete().eq("user_id", users.owner.id);
+        for (const id of idsCreated) {
           const { error } = await db.auth.admin.deleteUser(id);
           if (error) throw new Error(error.message);
         }
       },
     };
   } catch (error) {
-    for (const id of organizacoesCriadas) {
+    for (const id of organizationsCreated) {
       await db.from("organizations").delete().eq("id", id);
     }
-    for (const id of idsCriados) await db.auth.admin.deleteUser(id);
+    for (const id of idsCreated) await db.auth.admin.deleteUser(id);
     throw error;
   }
 }
 
-async function catalogoCli(argumentos: string[]): Promise<string> {
-  const { stdout } = await executar("python3", [CAMINHO_CLI, ...argumentos], {
+async function catalogCli(args: string[]): Promise<string> {
+  const { stdout } = await run("python3", [PATH_CLI, ...args], {
     cwd: process.cwd(),
     encoding: "utf8",
   });
   return stdout.trim();
 }
 
-async function aguardarDepoisDoBuild(buildMtimeMs: number): Promise<void> {
-  const espera = Math.max(0, Math.ceil(buildMtimeMs - Date.now()) + 5);
-  if (espera > 0) await new Promise((resolve) => setTimeout(resolve, espera));
+async function waitAfterOfBuild(buildMtimeMs: number): Promise<void> {
+  const wait = Math.max(0, Math.ceil(buildMtimeMs - Date.now()) + 5);
+  if (wait > 0) await new Promise((resolves) => setTimeout(resolves, wait));
 }
 
-async function iniciarServidor(banco: string): Promise<{
+async function startServer(database: string): Promise<{
   processo: ChildProcessWithoutNullStreams;
   pid: number;
 }> {
-  const processo = spawn(
+  const processLocal = spawn(
     "python3",
-    [CAMINHO_CLI, "serve", "--db", banco, "--host", "127.0.0.1", "--port", "56331"],
+    [PATH_CLI, "serve", "--db", database, "--host", "127.0.0.1", "--port", "56331"],
     { cwd: process.cwd(), stdio: "pipe" },
   );
-  const pid = processo.pid;
+  const pid = processLocal.pid;
   if (!pid) throw new Error("O servidor do catálogo não informou PID.");
 
   try {
-    await new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolves, reject) => {
       let stdout = "";
       let stderr = "";
       const timer = setTimeout(() => {
         reject(new Error(`Catálogo não iniciou em 10s. ${stderr}`));
       }, 10_000);
-      processo.stdout.on("data", (chunk: Buffer) => {
+      processLocal.stdout.on("data", (chunk: Buffer) => {
         stdout += chunk.toString("utf8");
-        if (stdout.includes(ORIGEM_CATALOGO)) {
+        if (stdout.includes(ORIGEM_CATALOG)) {
           clearTimeout(timer);
-          resolve();
+          resolves();
         }
       });
-      processo.stderr.on("data", (chunk: Buffer) => {
+      processLocal.stderr.on("data", (chunk: Buffer) => {
         stderr += chunk.toString("utf8");
       });
-      processo.once("exit", (code) => {
+      processLocal.once("exit", (code) => {
         clearTimeout(timer);
         reject(new Error(`Catálogo encerrou antes de iniciar (exit ${code}). ${stderr}`));
       });
     });
   } catch (error) {
-    await encerrarProcessoProprio(processo, pid).catch(() => undefined);
+    await closeProcessOwn(processLocal, pid).catch(() => undefined);
     throw error;
   }
-  return { processo, pid };
+  return { processo: processLocal, pid };
 }
 
-async function encerrarProcessoProprio(
-  processo: ChildProcessWithoutNullStreams,
+async function closeProcessOwn(
+  processLocal: ChildProcessWithoutNullStreams,
   pid: number,
 ): Promise<void> {
-  if (processo.exitCode !== null || processo.signalCode !== null) return;
-  if (processo.pid !== pid) throw new Error("PID do catálogo mudou; cleanup recusado.");
-  processo.kill("SIGTERM");
-  await new Promise<void>((resolve, reject) => {
+  if (processLocal.exitCode !== null || processLocal.signalCode !== null) return;
+  if (processLocal.pid !== pid) throw new Error("PID do catálogo mudou; cleanup recusado.");
+  processLocal.kill("SIGTERM");
+  await new Promise<void>((resolves, reject) => {
     const forceTimer = setTimeout(() => {
-      if (processo.pid === pid) processo.kill("SIGKILL");
+      if (processLocal.pid === pid) processLocal.kill("SIGKILL");
     }, 5_000);
     const deadline = setTimeout(
       () => reject(new Error("O processo próprio do catálogo não encerrou após SIGKILL.")),
       7_000,
     );
-    processo.once("exit", () => {
+    processLocal.once("exit", () => {
       clearTimeout(forceTimer);
       clearTimeout(deadline);
-      resolve();
+      resolves();
     });
   });
 }
@@ -332,81 +330,81 @@ export async function criarCatalogoDeExtensoes(
   const buildId = (await readFile(buildPath, "utf8")).trim();
   if (!buildId) throw new Error("O BUILD_ID está vazio.");
 
-  const { data: atual, error: erroAtual } = await db
+  const { data: current, error: errorCurrent } = await db
     .from("extension_catalogs")
     .select("revision")
-    .eq("origin", ORIGEM_CATALOGO)
+    .eq("origin", ORIGEM_CATALOG)
     .maybeSingle();
-  if (erroAtual) throw new Error(erroAtual.message);
-  const revisaoAtual = (atual?.revision as number | undefined) ?? 0;
+  if (errorCurrent) throw new Error(errorCurrent.message);
+  const reviewCurrent = (current?.revision as number | undefined) ?? 0;
 
-  const diretorio = await mkdtemp(path.join(tmpdir(), "deskcomm-extensions-e2e-"));
-  let servidor: Awaited<ReturnType<typeof iniciarServidor>> | undefined;
+  const directory = await mkdtemp(path.join(tmpdir(), "deskcomm-extensions-e2e-"));
+  let server: Awaited<ReturnType<typeof startServer>> | undefined;
   try {
-    const banco = path.join(diretorio, "catalog.sqlite");
-    const manifesto = path.join(diretorio, "guide.json");
-    const manifestoAlterado = path.join(diretorio, "guide-altered.json");
-    const sufixo = randomUUID().replaceAll("-", "").slice(0, 10);
-    const publisher = `ensaio-${sufixo}`;
-    const name = `guia-${sufixo}`;
-    const title = `Guia ${sufixo}`;
-    const cardId = `proximo-passo-${sufixo}`;
-    const cardTitle = `Próximo passo ${sufixo}`;
-    const cardDescription = `Descrição exclusiva ${sufixo}`;
-    const badName = `guia-falha-${sufixo}`;
-    const badTitle = `Guia alterado ${sufixo}`;
+    const database = path.join(directory, "catalog.sqlite");
+    const manifest = path.join(directory, "guide.json");
+    const manifestChanged = path.join(directory, "guide-altered.json");
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 10);
+    const publisher = `ensaio-${suffix}`;
+    const name = `guia-${suffix}`;
+    const title = `Guia ${suffix}`;
+    const cardId = `proximo-passo-${suffix}`;
+    const cardTitle = `Próximo passo ${suffix}`;
+    const cardDescription = `Descrição exclusiva ${suffix}`;
+    const badName = `guia-falha-${suffix}`;
+    const badTitle = `Guia alterado ${suffix}`;
 
-    await aguardarDepoisDoBuild(buildStat.mtimeMs);
-    await catalogoCli(["init", "--db", banco, "--origin", ORIGEM_CATALOGO]);
-    await catalogoCli(["make-example", "--output", manifesto]);
-    const base = JSON.parse(await readFile(manifesto, "utf8")) as ExtensionManifest;
+    await waitAfterOfBuild(buildStat.mtimeMs);
+    await catalogCli(["init", "--db", database, "--origin", ORIGEM_CATALOG]);
+    await catalogCli(["make-example", "--output", manifest]);
+    const base = JSON.parse(await readFile(manifest, "utf8")) as ExtensionManifest;
     base.publisher = publisher;
     base.name = name;
     base.display.title["pt-BR"] = title;
     base.display.summary["pt-BR"] = `Publicado depois do build ${buildId}.`;
-    const firstCard = cardsDeclarados(base)[0];
+    const firstCard = cardsDeclared(base)[0];
     if (!firstCard) throw new Error("O exemplo do CLI não contém um card CRM.");
     firstCard.id = cardId;
     firstCard.title["pt-BR"] = cardTitle;
     firstCard.description["pt-BR"] = cardDescription;
-    await writeFile(manifesto, JSON.stringify(base), "utf8");
+    await writeFile(manifest, JSON.stringify(base), "utf8");
 
     const bad = structuredClone(base);
     bad.name = badName;
     bad.display.title["pt-BR"] = badTitle;
-    await catalogoCli(["make-example", "--output", manifestoAlterado]);
-    await writeFile(manifestoAlterado, JSON.stringify(bad), "utf8");
+    await catalogCli(["make-example", "--output", manifestChanged]);
+    await writeFile(manifestChanged, JSON.stringify(bad), "utf8");
 
-    const manifestoStat = await stat(manifesto);
-    if (manifestoStat.mtimeMs <= buildStat.mtimeMs) {
+    const manifestStat = await stat(manifest);
+    if (manifestStat.mtimeMs <= buildStat.mtimeMs) {
       throw new Error("O pacote não foi criado depois do BUILD_ID.");
     }
-    const bytes = await readFile(manifesto);
-    const digest = await catalogoCli(["publish", "--db", banco, "--manifest", manifesto]);
-    const digestAlterado = await catalogoCli([
+    const bytes = await readFile(manifest);
+    const digest = await catalogCli(["publish", "--db", database, "--manifest", manifest]);
+    const digestChanged = await catalogCli([
       "publish",
       "--db",
-      banco,
+      database,
       "--manifest",
-      manifestoAlterado,
+      manifestChanged,
     ]);
-    const bytesAlterados = await readFile(manifestoAlterado);
+    const bytesChanged = await readFile(manifestChanged);
     if (digest !== createHash("sha256").update(bytes).digest("hex")) {
       throw new Error("O digest publicado pelo CLI diverge dos bytes originais.");
     }
 
-    let catalogo = "";
-    let digestCatalogo = "";
-    for (let revisao = 1; revisao <= revisaoAtual + 1; revisao += 1) {
-      catalogo = path.join(diretorio, `catalog-revision-${revisao}.json`);
-      digestCatalogo = await catalogoCli(["export", "--db", banco, "--output", catalogo]);
+    let catalog = "";
+    let digestCatalog = "";
+    for (let review = 1; review <= reviewCurrent + 1; review += 1) {
+      catalog = path.join(directory, `catalog-revision-${review}.json`);
+      digestCatalog = await catalogCli(["export", "--db", database, "--output", catalog]);
     }
-    const snapshot = JSON.parse(await readFile(catalogo, "utf8")) as { revision: number };
-    if (snapshot.revision !== revisaoAtual + 1) {
+    const snapshot = JSON.parse(await readFile(catalog, "utf8")) as { revision: number };
+    if (snapshot.revision !== reviewCurrent + 1) {
       throw new Error("A revisão exportada não sucede o catálogo já admitido.");
     }
 
-    const consultaSqlite = [
+    const querySqlite = [
       "import hashlib,json,sqlite3,sys",
       "db,digest=sys.argv[1],sys.argv[2]",
       "con=sqlite3.connect(db)",
@@ -417,7 +415,7 @@ export async function criarCatalogoDeExtensoes(
     ].join(";");
     const sqlite = JSON.parse(
       (
-        await executar("python3", ["-c", consultaSqlite, banco, digest], {
+        await run("python3", ["-c", querySqlite, database, digest], {
           encoding: "utf8",
         })
       ).stdout,
@@ -426,7 +424,7 @@ export async function criarCatalogoDeExtensoes(
       throw new Error("O SQLite não preservou o documento publicado byte a byte.");
     }
 
-    const alterarSqlite = [
+    const changeSqlite = [
       "import hashlib,json,sqlite3,sys",
       "db,digest=sys.argv[1],sys.argv[2]",
       "con=sqlite3.connect(db)",
@@ -446,28 +444,28 @@ export async function criarCatalogoDeExtensoes(
 
     const adulterado = JSON.parse(
       (
-        await executar("python3", ["-c", alterarSqlite, banco, digestAlterado], {
+        await run("python3", ["-c", changeSqlite, database, digestChanged], {
           encoding: "utf8",
         })
       ).stdout,
     ) as { sha256: string; byte_length: number };
     if (
-      adulterado.byte_length !== bytesAlterados.byteLength ||
-      adulterado.sha256 === digestAlterado
+      adulterado.byte_length !== bytesChanged.byteLength ||
+      adulterado.sha256 === digestChanged
     ) {
       throw new Error("A adulteração precisa manter o tamanho e mudar somente a integridade.");
     }
 
-    const servidorIniciado = await iniciarServidor(banco);
-    servidor = servidorIniciado;
-    const recebido = Buffer.from(
-      await (await fetch(`${ORIGEM_CATALOGO}/packages/${digest}.json`)).arrayBuffer(),
+    const serverStarted = await startServer(database);
+    server = serverStarted;
+    const received = Buffer.from(
+      await (await fetch(`${ORIGEM_CATALOG}/packages/${digest}.json`)).arrayBuffer(),
     );
-    if (!recebido.equals(bytes)) {
+    if (!received.equals(bytes)) {
       throw new Error("O serviço HTTP não entregou o corpo original publicado.");
     }
 
-    const publicadoEm = new Date().toISOString();
+    const publishedIn = new Date().toISOString();
     await mkdir(evidenceDir, { recursive: true });
     await writeFile(
       path.join(evidenceDir, "catalog-publish.json"),
@@ -475,16 +473,16 @@ export async function criarCatalogoDeExtensoes(
         {
           build_id: buildId,
           build_mtime: new Date(buildStat.mtimeMs).toISOString(),
-          manifest_mtime: new Date(manifestoStat.mtimeMs).toISOString(),
-          published_at: publicadoEm,
+          manifest_mtime: new Date(manifestStat.mtimeMs).toISOString(),
+          published_at: publishedIn,
           catalog_revision: snapshot.revision,
-          catalog_sha256: digestCatalogo,
+          catalog_sha256: digestCatalog,
           package_sha256: digest,
           sqlite_document_sha256: sqlite.sha256,
-          altered_admitted_sha256: digestAlterado,
+          altered_admitted_sha256: digestChanged,
           altered_served_sha256: adulterado.sha256,
           altered_byte_length: adulterado.byte_length,
-          server_pid: servidorIniciado.pid,
+          server_pid: serverStarted.pid,
         },
         null,
         2,
@@ -492,18 +490,18 @@ export async function criarCatalogoDeExtensoes(
       "utf8",
     );
 
-    let ligado = true;
+    let enabled = true;
     return {
-      diretorio,
-      banco,
-      catalogo,
-      origem: ORIGEM_CATALOGO,
+      diretorio: directory,
+      banco: database,
+      catalogo: catalog,
+      origem: ORIGEM_CATALOG,
       revisao: snapshot.revision,
-      digestCatalogo,
-      publicadoEm,
+      digestCatalogo: digestCatalog,
+      publicadoEm: publishedIn,
       buildId,
       buildMtimeMs: buildStat.mtimeMs,
-      manifestoMtimeMs: manifestoStat.mtimeMs,
+      manifestoMtimeMs: manifestStat.mtimeMs,
       pacote: {
         publisher,
         name,
@@ -518,39 +516,39 @@ export async function criarCatalogoDeExtensoes(
       pacoteAlterado: {
         name: badName,
         title: badTitle,
-        digestAdmitido: digestAlterado,
-        bytes: bytesAlterados,
+        digestAdmitido: digestChanged,
+        bytes: bytesChanged,
       },
-      pid: servidorIniciado.pid,
-      estaLigado: () => ligado && servidorIniciado.processo.exitCode === null,
+      pid: serverStarted.pid,
+      estaLigado: () => enabled && serverStarted.processo.exitCode === null,
       async desligar() {
-        if (!ligado) return;
-        ligado = false;
-        await encerrarProcessoProprio(servidorIniciado.processo, servidorIniciado.pid);
+        if (!enabled) return;
+        enabled = false;
+        await closeProcessOwn(serverStarted.processo, serverStarted.pid);
       },
       async limpar() {
-        let erroDoProcesso: unknown;
-        if (ligado) {
+        let errorOfProcess: unknown;
+        if (enabled) {
           try {
-            await encerrarProcessoProprio(servidorIniciado.processo, servidorIniciado.pid);
+            await closeProcessOwn(serverStarted.processo, serverStarted.pid);
           } catch (error) {
-            erroDoProcesso = error;
+            errorOfProcess = error;
           }
         }
-        ligado = false;
-        const raizPermitida = path.join(tmpdir(), "deskcomm-extensions-e2e-");
-        if (!diretorio.startsWith(raizPermitida)) {
+        enabled = false;
+        const rootAllowed = path.join(tmpdir(), "deskcomm-extensions-e2e-");
+        if (!directory.startsWith(rootAllowed)) {
           throw new Error("Diretório temporário inesperado; cleanup recusado.");
         }
-        await rm(diretorio, { recursive: true, force: true });
-        if (erroDoProcesso) throw erroDoProcesso;
+        await rm(directory, { recursive: true, force: true });
+        if (errorOfProcess) throw errorOfProcess;
       },
     };
   } catch (error) {
-    if (servidor) {
-      await encerrarProcessoProprio(servidor.processo, servidor.pid).catch(() => undefined);
+    if (server) {
+      await closeProcessOwn(server.processo, server.pid).catch(() => undefined);
     }
-    await rm(diretorio, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true });
     throw error;
   }
 }
@@ -563,9 +561,7 @@ export interface CatalogoDeVersoes {
   publisher: string;
   name: string;
   title: string;
-  /** Existe nas duas versões: identidade estável entre versões (regra 1 do formato). */
   cardEstavel: { id: string; titulo: string };
-  /** Só a 1.1.0 traz: é o que prova que a organização passou a ver a versão nova. */
   cardNovo: { id: string; titulo: string };
   estaLigado(): boolean;
   desligar(): Promise<void>;
@@ -582,78 +578,78 @@ export async function criarCatalogoDeVersoes(
   if (!buildStat?.isFile()) {
     throw new Error("A publicação dos pacotes exige `.next/BUILD_ID` de um build já concluído.");
   }
-  const { data: atual, error: erroAtual } = await db
+  const { data: current, error: errorCurrent } = await db
     .from("extension_catalogs")
     .select("revision")
-    .eq("origin", ORIGEM_CATALOGO)
+    .eq("origin", ORIGEM_CATALOG)
     .maybeSingle();
-  if (erroAtual) throw new Error(erroAtual.message);
-  const revisaoAtual = (atual?.revision as number | undefined) ?? 0;
+  if (errorCurrent) throw new Error(errorCurrent.message);
+  const reviewCurrent = (current?.revision as number | undefined) ?? 0;
 
-  const diretorio = await mkdtemp(path.join(tmpdir(), "deskcomm-extensions-e2e-"));
-  let servidor: Awaited<ReturnType<typeof iniciarServidor>> | undefined;
+  const directory = await mkdtemp(path.join(tmpdir(), "deskcomm-extensions-e2e-"));
+  let server: Awaited<ReturnType<typeof startServer>> | undefined;
   try {
-    const banco = path.join(diretorio, "catalog.sqlite");
-    const sufixo = randomUUID().replaceAll("-", "").slice(0, 10);
-    const publisher = `versoes-${sufixo}`;
-    const name = `guia-${sufixo}`;
-    const title = `Guia versionado ${sufixo}`;
-    const cardEstavel = { id: `passo-${sufixo}`, titulo: `Passo que fica ${sufixo}` };
-    const cardNovo = { id: `novidade-${sufixo}`, titulo: `Novidade da 1.1.0 ${sufixo}` };
+    const database = path.join(directory, "catalog.sqlite");
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 10);
+    const publisher = `versoes-${suffix}`;
+    const name = `guia-${suffix}`;
+    const title = `Guia versionado ${suffix}`;
+    const cardStable = { id: `passo-${suffix}`, titulo: `Passo que fica ${suffix}` };
+    const cardNew = { id: `novidade-${suffix}`, titulo: `Novidade da 1.1.0 ${suffix}` };
 
-    await aguardarDepoisDoBuild(buildStat.mtimeMs);
-    await catalogoCli(["init", "--db", banco, "--origin", ORIGEM_CATALOGO]);
-    const exemplo = path.join(diretorio, "exemplo.json");
-    await catalogoCli(["make-example", "--output", exemplo]);
+    await waitAfterOfBuild(buildStat.mtimeMs);
+    await catalogCli(["init", "--db", database, "--origin", ORIGEM_CATALOG]);
+    const exemplo = path.join(directory, "exemplo.json");
+    await catalogCli(["make-example", "--output", exemplo]);
     const base = JSON.parse(await readFile(exemplo, "utf8")) as ExtensionManifest;
     base.publisher = publisher;
     base.name = name;
     base.display.title["pt-BR"] = title;
     base.display.summary["pt-BR"] = `Versão 1.0.0 publicada depois do build.`;
-    const primeiro = cardsDeclarados(base)[0];
-    if (!primeiro) throw new Error("O exemplo do CLI não contém um card CRM.");
-    primeiro.id = cardEstavel.id;
-    primeiro.title["pt-BR"] = cardEstavel.titulo;
+    const first = cardsDeclared(base)[0];
+    if (!first) throw new Error("O exemplo do CLI não contém um card CRM.");
+    first.id = cardStable.id;
+    first.title["pt-BR"] = cardStable.titulo;
 
-    const nova = structuredClone(base);
-    nova.version = "1.1.0";
-    nova.display.summary["pt-BR"] = `Versão 1.1.0 publicada depois do build.`;
-    cardsDeclarados(nova).push({
-      ...structuredClone(primeiro),
-      id: cardNovo.id,
-      title: { "pt-BR": cardNovo.titulo },
+    const newValue = structuredClone(base);
+    newValue.version = "1.1.0";
+    newValue.display.summary["pt-BR"] = `Versão 1.1.0 publicada depois do build.`;
+    cardsDeclared(newValue).push({
+      ...structuredClone(first),
+      id: cardNew.id,
+      title: { "pt-BR": cardNew.titulo },
     });
 
     const digests: Record<string, string> = {};
-    for (const [versao, manifesto] of [
+    for (const [version, manifest] of [
       ["1.0.0", base],
-      ["1.1.0", nova],
+      ["1.1.0", newValue],
     ] as const) {
-      const arquivo = path.join(diretorio, `guia-${versao}.json`);
-      await writeFile(arquivo, JSON.stringify(manifesto), "utf8");
-      if ((await stat(arquivo)).mtimeMs <= buildStat.mtimeMs) {
+      const file = path.join(directory, `guia-${version}.json`);
+      await writeFile(file, JSON.stringify(manifest), "utf8");
+      if ((await stat(file)).mtimeMs <= buildStat.mtimeMs) {
         throw new Error("O pacote não foi criado depois do BUILD_ID.");
       }
-      digests[versao] = await catalogoCli(["publish", "--db", banco, "--manifest", arquivo]);
+      digests[version] = await catalogCli(["publish", "--db", database, "--manifest", file]);
     }
 
-    let catalogo = "";
-    for (let revisao = 1; revisao <= revisaoAtual + 1; revisao += 1) {
-      catalogo = path.join(diretorio, `catalog-revision-${revisao}.json`);
-      await catalogoCli(["export", "--db", banco, "--output", catalogo]);
+    let catalog = "";
+    for (let review = 1; review <= reviewCurrent + 1; review += 1) {
+      catalog = path.join(directory, `catalog-revision-${review}.json`);
+      await catalogCli(["export", "--db", database, "--output", catalog]);
     }
-    const snapshot = JSON.parse(await readFile(catalogo, "utf8")) as {
+    const snapshot = JSON.parse(await readFile(catalog, "utf8")) as {
       revision: number;
       entries: Array<{ name: string; version: string }>;
     };
-    if (snapshot.revision !== revisaoAtual + 1) {
+    if (snapshot.revision !== reviewCurrent + 1) {
       throw new Error("A revisão exportada não sucede o catálogo já admitido.");
     }
     if (snapshot.entries.filter((entrada) => entrada.name === name).length !== 2) {
       throw new Error("O catálogo exportado precisa listar as duas versões da mesma identidade.");
     }
 
-    servidor = await iniciarServidor(banco);
+    server = await startServer(database);
     await mkdir(evidenceDir, { recursive: true });
     await writeFile(
       path.join(evidenceDir, "catalogo-de-versoes.json"),
@@ -665,49 +661,49 @@ export async function criarCatalogoDeVersoes(
       "utf8",
     );
 
-    let ligado = true;
-    const encerrar = async () => {
-      if (!ligado || !servidor) return;
-      ligado = false;
-      await encerrarProcessoProprio(servidor.processo, servidor.pid);
+    let enabled = true;
+    const close = async () => {
+      if (!enabled || !server) return;
+      enabled = false;
+      await closeProcessOwn(server.processo, server.pid);
     };
     return {
-      diretorio,
-      catalogo,
-      origem: ORIGEM_CATALOGO,
+      diretorio: directory,
+      catalogo: catalog,
+      origem: ORIGEM_CATALOG,
       revisao: snapshot.revision,
       publisher,
       name,
       title,
-      cardEstavel,
-      cardNovo,
-      estaLigado: () => ligado && servidor?.processo.exitCode === null,
-      desligar: encerrar,
+      cardEstavel: cardStable,
+      cardNovo: cardNew,
+      estaLigado: () => enabled && server?.processo.exitCode === null,
+      desligar: close,
       async religar() {
-        if (ligado) return;
-        servidor = await iniciarServidor(banco);
-        ligado = true;
+        if (enabled) return;
+        server = await startServer(database);
+        enabled = true;
       },
       async limpar() {
-        let erroDoProcesso: unknown;
+        let errorOfProcess: unknown;
         try {
-          await encerrar();
+          await close();
         } catch (error) {
-          erroDoProcesso = error;
+          errorOfProcess = error;
         }
-        const raizPermitida = path.join(tmpdir(), "deskcomm-extensions-e2e-");
-        if (!diretorio.startsWith(raizPermitida)) {
+        const rootAllowed = path.join(tmpdir(), "deskcomm-extensions-e2e-");
+        if (!directory.startsWith(rootAllowed)) {
           throw new Error("Diretório temporário inesperado; cleanup recusado.");
         }
-        await rm(diretorio, { recursive: true, force: true });
-        if (erroDoProcesso) throw erroDoProcesso;
+        await rm(directory, { recursive: true, force: true });
+        if (errorOfProcess) throw errorOfProcess;
       },
     };
   } catch (error) {
-    if (servidor) {
-      await encerrarProcessoProprio(servidor.processo, servidor.pid).catch(() => undefined);
+    if (server) {
+      await closeProcessOwn(server.processo, server.pid).catch(() => undefined);
     }
-    await rm(diretorio, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true });
     throw error;
   }
 }

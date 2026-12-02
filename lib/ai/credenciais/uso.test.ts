@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { contarUsoQueBloqueia, versoesQueBloqueiam, type VersaoVinculada } from "./uso";
 
-const linha = (
+const row = (
   over: Partial<VersaoVinculada> & {
     publicada?: string | null;
     arquivado?: boolean;
@@ -24,31 +24,31 @@ const linha = (
 });
 
 describe("contarUsoQueBloqueia", () => {
-  it("conta a versão em RASCUNHO — é ela que trava a FK, e a régua antiga dizia 0", () => {
-    expect(contarUsoQueBloqueia([linha({ id: "v1", status: "draft" })])).toEqual({ c1: 1 });
+  it("counts the DRAFT version: it blocks the FK while the old calculation returned 0", () => {
+    expect(contarUsoQueBloqueia([row({ id: "v1", status: "draft" })])).toEqual({ c1: 1 });
   });
 
-  it("conta a versão SUPERSEDED — continuou existindo e continuou travando", () => {
-    expect(contarUsoQueBloqueia([linha({ id: "v1", status: "superseded" })])).toEqual({
+  it("counts SUPERSEDED versions: they still exist and block deletion", () => {
+    expect(contarUsoQueBloqueia([row({ id: "v1", status: "superseded" })])).toEqual({
       c1: 1,
     });
   });
 
-  it("conta a versão publicada", () => {
+  it("counts the published version", () => {
     expect(
-      contarUsoQueBloqueia([linha({ id: "v1", status: "published", publicada: "v1" })]),
+      contarUsoQueBloqueia([row({ id: "v1", status: "published", publicada: "v1" })]),
     ).toEqual({ c1: 1 });
   });
 
-  it("conta versão de agente ARQUIVADO — arquivar não apaga versão, e a FK segue travando", () => {
-    expect(contarUsoQueBloqueia([linha({ id: "v1", arquivado: true })])).toEqual({ c1: 1 });
+  it("counts ARCHIVED-agent versions: archiving keeps the version and blocking FK", () => {
+    expect(contarUsoQueBloqueia([row({ id: "v1", arquivado: true })])).toEqual({ c1: 1 });
   });
 
-  it("soma por credencial e não inventa chave para quem não tem versão", () => {
+  it("sums per credential without inventing keys for unversioned agents", () => {
     const r = contarUsoQueBloqueia([
-      linha({ id: "v1", credential_id: "c1" }),
-      linha({ id: "v2", credential_id: "c1" }),
-      linha({ id: "v3", credential_id: "c2" }),
+      row({ id: "v1", credential_id: "c1" }),
+      row({ id: "v2", credential_id: "c1" }),
+      row({ id: "v3", credential_id: "c2" }),
     ]);
     expect(r).toEqual({ c1: 2, c2: 1 });
     expect(r.c3).toBeUndefined();
@@ -56,9 +56,9 @@ describe("contarUsoQueBloqueia", () => {
 });
 
 describe("versoesQueBloqueiam", () => {
-  it("nomeia agente e versão para a mensagem dizer ONDE ir", () => {
+  it("names agent and version so the message explains WHERE to go", () => {
     const r = versoesQueBloqueiam([
-      linha({
+      row({
         id: "v9",
         credential_id: "c1",
         version_number: 4,
@@ -71,7 +71,7 @@ describe("versoesQueBloqueiam", () => {
     ]);
   });
 
-  it("aceita o join como array (o PostgREST varia a cardinalidade)", () => {
+  it("accepts the join as an array (PostgREST cardinality varies)", () => {
     const r = versoesQueBloqueiam([
       {
         id: "v9",
@@ -84,7 +84,7 @@ describe("versoesQueBloqueiam", () => {
     expect(r.c1?.[0]).toMatchObject({ agentName: "SDR", versionNumber: 2 });
   });
 
-  it("a credencial sem versão não aparece no mapa (nada a listar)", () => {
+  it("a credential without versions is absent from the map: nothing to list", () => {
     expect(versoesQueBloqueiam([])).toEqual({});
   });
 });

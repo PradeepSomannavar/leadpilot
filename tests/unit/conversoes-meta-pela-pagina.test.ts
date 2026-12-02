@@ -15,57 +15,57 @@ vi.mock("@/lib/channels/conversao-pelo-canal", () => ({ canalQueReportaConversao
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const LEAD = "22222222-2222-2222-2222-222222222222";
-const CONTATO = "33333333-3333-3333-3333-333333333333";
+const CONTACT = "33333333-3333-3333-3333-333333333333";
 
 const upserts: { tabela: string; valores: Record<string, unknown> }[] = [];
 
-function fakeAdmin(tabelas: Record<string, unknown>) {
+function fakeAdmin(tables: Record<string, unknown>) {
   return {
-    from(tabela: string) {
-      const construtor = {
-        select: () => construtor,
-        eq: () => construtor,
-        neq: () => construtor,
-        order: () => construtor,
-        limit: () => construtor,
-        maybeSingle: async () => ({ data: tabelas[tabela] ?? null, error: null }),
-        upsert: async (valores: Record<string, unknown>) => {
-          upserts.push({ tabela, valores });
+    from(table: string) {
+      const functionObjectnativecode = {
+        select: () => functionObjectnativecode,
+        eq: () => functionObjectnativecode,
+        neq: () => functionObjectnativecode,
+        order: () => functionObjectnativecode,
+        limit: () => functionObjectnativecode,
+        maybeSingle: async () => ({ data: tables[table] ?? null, error: null }),
+        upsert: async (values: Record<string, unknown>) => {
+          upserts.push({ tabela: table, valores: values });
           return { error: null };
         },
       };
-      return construtor;
+      return functionObjectnativecode;
     },
     rpc: async () => ({ data: "token-decifrado", error: null }),
   };
 }
 
-const contatoDaPagina = (utm_source: string) => ({
+const contactOfPage = (utm_source: string) => ({
   phone_number: "+55 (11) 98888-7777",
   source_metadata: { ad_platform: "site", ad_source_id: null, origem: "site", utm_source },
 });
 
-const leadGanhoSemValor = {
+const leadGainWithoutValue = {
   id: LEAD,
   status: "won",
   value_cents: null,
   currency: "BRL",
   closed_at: new Date().toISOString(),
-  contact_id: CONTATO,
+  contact_id: CONTACT,
 };
 
-const conexaoAtiva = {
+const connectionActive = {
   dataset_id: "123456789012345",
   access_token_encrypted: "\\xdeadbeef",
   test_event_code: null,
   enabled: true,
 };
 
-function evento(tipo: string): EventRow {
+function event(type: string): EventRow {
   return {
     id: "evt",
     organization_id: ORG,
-    event_type: tipo,
+    event_type: type,
     entity_kind: "crm_lead",
     entity_id: LEAD,
     payload: {},
@@ -76,16 +76,16 @@ function evento(tipo: string): EventRow {
   };
 }
 
-interface EventoEnviado {
+interface EventSent {
   action_source: string;
   messaging_channel?: string;
   user_data: { ctwa_clid?: string; ph?: string[]; fbc?: string; fbp?: string };
   custom_data: { value: number; currency: string; contentName?: string; content_name?: string };
 }
 
-function corpoEnviado(spy: ReturnType<typeof vi.spyOn>): EventoEnviado {
+function bodySent(spy: ReturnType<typeof vi.spyOn>): EventSent {
   const init = spy.mock.calls[0]?.[1] as RequestInit;
-  return (JSON.parse(String(init.body)) as { data: EventoEnviado[] }).data[0]!;
+  return (JSON.parse(String(init.body)) as { data: EventSent[] }).data[0]!;
 }
 
 beforeEach(() => {
@@ -96,14 +96,14 @@ beforeEach(() => {
   vi.mocked(canalQueReportaConversao).mockResolvedValue(null);
 });
 
-describe("quem veio da página com UTM da Meta conta como anúncio", () => {
+describe("whoever came from the page with Meta's UTM counts as an ad", () => {
   it.each(["meta", "facebook", "fb", "instagram", "ig", " Meta "])(
-    "utm_source=%s vira atribuição da Meta, identificada pelo telefone",
+    "utm_source=%s becomes the Goal assignment, identified by the phone",
     async (utm) => {
       const r = await lerAtribuicao(
-        fakeAdmin({ contacts: contatoDaPagina(utm) }) as never,
+        fakeAdmin({ contacts: contactOfPage(utm) }) as never,
         ORG,
-        CONTATO,
+        CONTACT,
       );
       expect(r).toEqual({
         temAtribuicao: true,
@@ -113,20 +113,20 @@ describe("quem veio da página com UTM da Meta conta como anúncio", () => {
   );
 
   it.each(["google", "facebook_organico", "newsletter", ""])(
-    "utm_source=%s NÃO vai para a Meta — venda orgânica fica fora",
+    "utm_source=%s DOES NOT go to the Goal — organic sales are left out",
     async (utm) => {
       const r = await lerAtribuicao(
-        fakeAdmin({ contacts: contatoDaPagina(utm) }) as never,
+        fakeAdmin({ contacts: contactOfPage(utm) }) as never,
         ORG,
-        CONTATO,
+        CONTACT,
       );
       expect(r).toEqual({ temAtribuicao: false, motivo: "sem_atribuicao" });
     },
   );
 });
 
-describe("o envio sem clique", () => {
-  const conversao = (extra: Partial<ConversaoOffline> = {}): ConversaoOffline => ({
+describe("click-free shipping", () => {
+  const conversion = (extra: Partial<ConversaoOffline> = {}): ConversaoOffline => ({
     organizationId: ORG,
     leadId: LEAD,
     evento: "Purchase",
@@ -138,17 +138,17 @@ describe("o envio sem clique", () => {
     moeda: "BRL",
     ...extra,
   });
-  const credencial = { datasetId: "123", accessToken: "tok", testEventCode: null };
+  const credential = { datasetId: "123", accessToken: "tok", testEventCode: null };
 
-  it("sai como system_generated, sem ctwa_clid, com telefone em hash e sem nome de produto", async () => {
+  it("comes out as system_generated, without ctwa_clid, with hashed phone number and without product name", async () => {
     const spy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const r = await transporteMeta.enviar(credencial, conversao());
+    const r = await transporteMeta.enviar(credential, conversion());
 
     expect(r.tipo).toBe("ok");
-    const ev = corpoEnviado(spy);
+    const ev = bodySent(spy);
     expect(ev.action_source).toBe("system_generated");
     expect(ev.messaging_channel).toBeUndefined();
     expect(ev.user_data.ctwa_clid).toBeUndefined();
@@ -156,42 +156,42 @@ describe("o envio sem clique", () => {
     expect(ev.custom_data).toEqual({ value: 497.9, currency: "BRL" });
   });
 
-  it("com clique, continua business_messaging (o caminho de sempre não muda)", async () => {
+  it("with click, continue business_messaging (the usual path does not change)", async () => {
     const spy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    await transporteMeta.enviar(credencial, conversao({ cliqueDeOrigem: "CLIQUE" }));
+    await transporteMeta.enviar(credential, conversion({ cliqueDeOrigem: "CLIQUE" }));
 
-    const ev = corpoEnviado(spy);
+    const ev = bodySent(spy);
     expect(ev.action_source).toBe("business_messaging");
     expect(ev.messaging_channel).toBe("whatsapp");
     expect(ev.user_data.ctwa_clid).toBe("CLIQUE");
     expect(ev.custom_data.content_name).toBeUndefined();
   });
 
-  it("sem clique e sem telefone é recusa permanente, sem falar com a rede", async () => {
+  it("without clicking and without a telephone, it is a permanent refusal, without talking to the network", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
-    const r = await transporteMeta.enviar(credencial, conversao({ telefone: null }));
+    const r = await transporteMeta.enviar(credential, conversion({ telefone: null }));
     expect(r.tipo).toBe("permanente");
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it("com `fbc`/`fbp` e SEM telefone o envio passa e leva os dois identificadores", async () => {
+  it("with `fbc`/`fbp` and WITHOUT telephone the sending goes through and takes both identifiers", async () => {
     const spy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
     const r = await transporteMeta.enviar(
-      credencial,
-      conversao({
+      credential,
+      conversion({
         telefone: null,
         identidadeDoNavegador: { fbc: "fb.1.1750000000000.IwAR1abc", fbp: "fb.1.1750000000000.7788" },
       }),
     );
 
     expect(r.tipo).toBe("ok");
-    const ev = corpoEnviado(spy);
+    const ev = bodySent(spy);
     expect(ev.action_source).toBe("system_generated");
     expect(ev.user_data.fbc).toBe("fb.1.1750000000000.IwAR1abc");
     expect(ev.user_data.fbp).toBe("fb.1.1750000000000.7788");
@@ -199,11 +199,11 @@ describe("o envio sem clique", () => {
     expect(ev.user_data.ctwa_clid).toBeUndefined();
   });
 
-  it("CONTROLE: sem clique, sem `fbc` e sem telefone continua recusada, com a mensagem de sempre", async () => {
+  it("CONTROL: without click, without `fbc` and without telephone still refused, with the usual message", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
     const r = await transporteMeta.enviar(
-      credencial,
-      conversao({ telefone: null, identidadeDoNavegador: { fbc: null, fbp: null } }),
+      credential,
+      conversion({ telefone: null, identidadeDoNavegador: { fbc: null, fbp: null } }),
     );
     expect(r).toEqual({
       tipo: "permanente",
@@ -213,13 +213,13 @@ describe("o envio sem clique", () => {
   });
 });
 
-describe("a venda ganha sem valor, de ponta a ponta no handler", () => {
-  it("usa o valor lido da conversa, envia sem o produto e registra no Histórico com o trecho e o produto", async () => {
+describe("the sale is worthless, from end to end in the handler", () => {
+  it("uses the value read from the conversation, sends it without the product and records it in the History with the excerpt and the product", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
-        crm_leads: leadGanhoSemValor,
-        contacts: contatoDaPagina("meta"),
-        ad_platform_connections: conexaoAtiva,
+        crm_leads: leadGainWithoutValue,
+        contacts: contactOfPage("meta"),
+        ad_platform_connections: connectionActive,
       }) as never,
     );
     vi.mocked(lerValorDaConversa).mockResolvedValue({
@@ -233,24 +233,24 @@ describe("a venda ganha sem valor, de ponta a ponta no handler", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const r = await conversaoDeVendaHandler.handle(evento("lead.won"));
+    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
 
     expect(r.status).toBe("ok");
-    expect(corpoEnviado(spy).custom_data).toEqual({ value: 497, currency: "BRL" });
-    const linha = upserts.at(-1)?.valores;
-    expect(linha?.status).toBe("sent");
-    expect(linha?.platform).toBe("meta_ads");
-    expect(linha?.value_cents).toBe(497_00);
-    expect(String(linha?.detail)).toContain("fechado, 497 no pix");
-    expect(String(linha?.detail)).toContain("Mentoria");
+    expect(bodySent(spy).custom_data).toEqual({ value: 497, currency: "BRL" });
+    const row = upserts.at(-1)?.valores;
+    expect(row?.status).toBe("sent");
+    expect(row?.platform).toBe("meta_ads");
+    expect(row?.value_cents).toBe(497_00);
+    expect(String(row?.detail)).toContain("fechado, 497 no pix");
+    expect(String(row?.detail)).toContain("Mentoria");
   });
 
-  it("sem valor na conversa: pendência sem_valor VISÍVEL, com o motivo, e nada sai", async () => {
+  it("with no value in the conversation: VISIBLE worthless pending issue, with the reason, and nothing comes out", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
-        crm_leads: leadGanhoSemValor,
-        contacts: contatoDaPagina("meta"),
-        ad_platform_connections: conexaoAtiva,
+        crm_leads: leadGainWithoutValue,
+        contacts: contactOfPage("meta"),
+        ad_platform_connections: connectionActive,
       }) as never,
     );
     vi.mocked(lerValorDaConversa).mockResolvedValue({
@@ -259,45 +259,45 @@ describe("a venda ganha sem valor, de ponta a ponta no handler", () => {
     });
     const spy = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(evento("lead.won"));
+    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
 
     expect(r.detail).toBe("sem_valor");
     expect(spy).not.toHaveBeenCalled();
-    const linha = upserts.at(-1)?.valores;
-    expect(linha?.status).toBe("skipped");
-    expect(linha?.reason).toBe("sem_valor");
-    expect(linha?.detail).toBe("The AI didn't find the sale amount stated in the conversation.");
+    const row = upserts.at(-1)?.valores;
+    expect(row?.status).toBe("skipped");
+    expect(row?.reason).toBe("sem_valor");
+    expect(row?.detail).toBe("The AI didn't find the sale amount stated in the conversation.");
   });
 
-  it("valor preenchido no negócio vence: a conversa nem é lida", async () => {
+  it("value filled in the deal expires: the conversation is not even read", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
-        crm_leads: { ...leadGanhoSemValor, value_cents: 250_00 },
-        contacts: contatoDaPagina("meta"),
-        ad_platform_connections: conexaoAtiva,
+        crm_leads: { ...leadGainWithoutValue, value_cents: 250_00 },
+        contacts: contactOfPage("meta"),
+        ad_platform_connections: connectionActive,
       }) as never,
     );
     const spy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    await conversaoDeVendaHandler.handle(evento("lead.won"));
+    await conversaoDeVendaHandler.handle(event("lead.won"));
 
     expect(lerValorDaConversa).not.toHaveBeenCalled();
-    expect(corpoEnviado(spy).custom_data.value).toBe(250);
+    expect(bodySent(spy).custom_data.value).toBe(250);
   });
 
-  it("venda orgânica continua fora: sem leitura de conversa, sem envio, sem linha", async () => {
+  it("organic sales continue out: no conversation reading, no shipping, no line", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
-        crm_leads: leadGanhoSemValor,
-        contacts: contatoDaPagina("google"),
-        ad_platform_connections: conexaoAtiva,
+        crm_leads: leadGainWithoutValue,
+        contacts: contactOfPage("google"),
+        ad_platform_connections: connectionActive,
       }) as never,
     );
     const spy = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(evento("lead.won"));
+    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
 
     expect(r.detail).toBe("sem_atribuicao");
     expect(lerValorDaConversa).not.toHaveBeenCalled();
@@ -306,34 +306,34 @@ describe("a venda ganha sem valor, de ponta a ponta no handler", () => {
   });
 });
 
-describe("a conversa só é lida quando a venda tem para onde ir", () => {
-  const chaveDoCanalLigada = { settings: { conversions: { report_via_channel: true } } };
-  const contatoDoClique = {
+describe("the conversation is only read when the sale has somewhere to go", () => {
+  const keyChannelEnabled = { settings: { conversions: { report_via_channel: true } } };
+  const contactClick = {
     phone_number: "+5511988887777",
     source_metadata: { ad_platform: "meta_ads", ad_source_id: "CLIQUE" },
   };
 
   it.each([
-    ["sem conexão com a Meta e a chave do canal desligada (o padrão)", contatoDaPagina("meta"), {}],
+    ["sem conexão com a Meta e a chave do canal desligada (o padrão)", contactOfPage("meta"), {}],
     [
       "conexão com a Meta desligada",
-      contatoDaPagina("meta"),
-      { ad_platform_connections: { ...conexaoAtiva, enabled: false } },
+      contactOfPage("meta"),
+      { ad_platform_connections: { ...connectionActive, enabled: false } },
     ],
     [
       "sem conexão, chave do canal ligada, mas nenhum canal que reporte",
-      contatoDaPagina("meta"),
-      { organizations: chaveDoCanalLigada },
+      contactOfPage("meta"),
+      { organizations: keyChannelEnabled },
     ],
-    ["clique-para-WhatsApp sem conexão com a Meta", contatoDoClique, {}],
-  ])("%s: a IA não lê a conversa e a venda fica sem_valor", async (_caso, contato, extra) => {
+    ["clique-para-WhatsApp sem conexão com a Meta", contactClick, {}],
+  ])("%s: the AI does not read the conversation and the sale is worthless", async (caseValue, contact, extra) => {
     vi.mocked(createAdminClient).mockReturnValue(
-      fakeAdmin({ crm_leads: leadGanhoSemValor, contacts: contato, ...extra }) as never,
+      fakeAdmin({ crm_leads: leadGainWithoutValue, contacts: contact, ...extra }) as never,
     );
     vi.mocked(lerValorDaConversa).mockResolvedValue({ ok: false, motivo: "não deveria ser lido" });
     const spy = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(evento("lead.won"));
+    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
 
     expect(lerValorDaConversa).not.toHaveBeenCalled();
     expect(r.detail).toBe("sem_valor");
@@ -341,16 +341,16 @@ describe("a conversa só é lida quando a venda tem para onde ir", () => {
     expect(upserts.at(-1)?.valores.reason).toBe("sem_valor");
   });
 
-  it("sem conexão, chave do canal ligada e canal que reporta: lê a conversa e manda pelo canal", async () => {
+  it("no connection, channel key on and reporting channel: reads the conversation and sends it via the channel", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
-        crm_leads: leadGanhoSemValor,
-        contacts: contatoDaPagina("meta"),
-        organizations: chaveDoCanalLigada,
+        crm_leads: leadGainWithoutValue,
+        contacts: contactOfPage("meta"),
+        organizations: keyChannelEnabled,
       }) as never,
     );
-    const reportar = vi.fn().mockResolvedValue({ outcome: "ok", detail: "via canal" });
-    vi.mocked(canalQueReportaConversao).mockResolvedValue({ reportar });
+    const report = vi.fn().mockResolvedValue({ outcome: "ok", detail: "via canal" });
+    vi.mocked(canalQueReportaConversao).mockResolvedValue({ reportar: report });
     vi.mocked(lerValorDaConversa).mockResolvedValue({
       ok: true,
       valorCentavos: 497_00,
@@ -359,11 +359,11 @@ describe("a conversa só é lida quando a venda tem para onde ir", () => {
       trecho: "fechado, 497 no pix",
     });
 
-    const r = await conversaoDeVendaHandler.handle(evento("lead.won"));
+    const r = await conversaoDeVendaHandler.handle(event("lead.won"));
 
     expect(r.status).toBe("ok");
     expect(lerValorDaConversa).toHaveBeenCalledTimes(1);
-    expect(reportar).toHaveBeenCalledWith(
+    expect(report).toHaveBeenCalledWith(
       expect.objectContaining({ valueCents: 497_00, currency: "BRL" }),
     );
     expect(upserts.at(-1)?.valores.status).toBe("sent");

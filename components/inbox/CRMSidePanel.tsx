@@ -63,20 +63,8 @@ import type { AtalhoDoCard } from "@/lib/leads/atalhos-do-card";
 
 interface Props {
   conversation: ConversationWithContact | null;
-  /**
-   * O painel inteiro recolhido (issue #3004): em vez do conteúdo, desenha só o
-   * trilho com o botão de expandir — e a tela (`InboxLayout`) devolve a largura …
-   */
   recolhido?: boolean;
-  /**
-   * O clique do controle. Só existe na coluna do desktop: o painel do celular
-   * abre dentro de um `Sheet`, que já tem o próprio gesto de fechar — por isso o …
-   */
   onAlternarRecolhido?: () => void;
-  /**
-   * Os módulos que ESTA pessoa escolheu mostrar, na ordem dela (#3008), já
-   * lidos no servidor (`app/app/inbox/page.tsx`) para o primeiro paint sair …
-   */
   modulosIniciais?: ModuloDaLateral[];
 }
 
@@ -85,7 +73,6 @@ interface LeadRow {
   title: string;
   status: string;
   value_cents: number | null;
-  /** Mensalidade do negócio (fatia 1 da #3602); `null`/ausente = sem recorrência. */
   recurring_value_cents?: number | null;
   recurring_period?: string | null;
   recurring_months?: number | null;
@@ -96,16 +83,10 @@ interface LeadRow {
   field_defs: CustomFieldDef[];
   funil_nome: string | null;
   etapa_nome: string | null;
-  /** Etiquetas do NEGÓCIO (`crm_leads.tags`) — só leitura aqui; ver `EtiquetasDoNegocio`. */
   tags?: string[] | null;
   stage_id?: string;
-  /** As etapas ativas do funil, na ordem do quadro (rota crm-summary). */
   etapas_do_funil?: Array<{ id: string; name: string; is_won: boolean; is_lost: boolean }>;
   motivos_de_perda?: string[];
-  /**
-   * Os atalhos do card do funil deste negócio (#3487) — o MODELO de link, como
-   * está em `crm_pipelines.settings.atalhos`.
-   */
   atalhos?: AtalhoDoCard[];
 }
 
@@ -124,15 +105,12 @@ interface ActivityRow {
   source_module: string;
   performed_at: string;
   payload: Record<string, unknown> | null;
-  /** 0071 — o porquê legível e quem agiu. */
   reason: string | null;
   actor_kind: string | null;
-  /** O NOME de quem agiu. `actor_kind` responde "uma pessoa ou o agente?"; */
   performed_by_name?: string | null;
 }
 
-/** Passo 4 do cap. 5 — a demanda no lugar onde o humano atende. */
-interface DemandaRow {
+interface RequestRow {
   id: string;
   revision: number;
   aberta_em: string;
@@ -143,7 +121,7 @@ interface DemandaRow {
   prazo_em: string | null;
 }
 
-interface DesfechoDraft {
+interface OutcomeDraft {
   conversationId: string;
   contactId: string;
   demandaId: string;
@@ -152,25 +130,25 @@ interface DesfechoDraft {
   salvando: boolean;
 }
 
-function EncerrarDemanda({ draft, onAbrir, onAlterar, onFechar, onPronto }: {
-  draft: DesfechoDraft | null;
+function CloseRequest({ draft, onAbrir: onOpen, onAlterar: onChangeLocal, onFechar: onClose, onPronto: onReady }: {
+  draft: OutcomeDraft | null;
   onAbrir: () => void;
-  onAlterar: (patch: Partial<Pick<DesfechoDraft, "desfecho" | "salvando">>) => void;
+  onAlterar: (patch: Partial<Pick<OutcomeDraft, "desfecho" | "salvando">>) => void;
   onFechar: () => void;
   onPronto: () => void;
 }) {
   const t = useT();
-  if (!draft) return <Button size="sm" variant="ghost" onClick={onAbrir}>{t("Close case")}</Button>;
+  if (!draft) return <Button size="sm" variant="ghost" onClick={onOpen}>{t("Close case")}</Button>;
   return <form className="mt-2 space-y-2" onSubmit={async (event) => {
-    event.preventDefault(); onAlterar({ salvando: true });
+    event.preventDefault(); onChangeLocal({ salvando: true });
     try {
       await apiClient.patch(`/api/v1/demandas/${draft.demandaId}`, { action: "encerrar", desfecho: draft.desfecho, expected_revision: draft.revision });
-      toast.success(t("Outcome recorded.")); onFechar(); onPronto();
-    } catch { toast.error(t("We couldn't close it. Cancel this edit and open it again to review the outcome.")); onPronto(); }
-    finally { onAlterar({ salvando: false }); }
+      toast.success(t("Outcome recorded.")); onClose(); onReady();
+    } catch { toast.error(t("We couldn't close it. Cancel this edit and open it again to review the outcome.")); onReady(); }
+    finally { onChangeLocal({ salvando: false }); }
   }}>
     <label className="block">{t("Outcome")}
-      <select aria-label={t("Case outcome")} className="mt-1 w-full rounded-md border bg-background p-2" value={draft.desfecho} onChange={(e) => onAlterar({ desfecho: e.target.value })}>
+      <select aria-label={t("Case outcome")} className="mt-1 w-full rounded-md border bg-background p-2" value={draft.desfecho} onChange={(e) => onChangeLocal({ desfecho: e.target.value })}>
         <option value="resolvida">{t("Resolved")}</option><option value="convertida">{t("Converted")}</option>
         <option value="nao_procede">{t("Not applicable")}</option><option value="encerrada_pelo_cliente">{t("Closed by client")}</option>
         <option value="perdida">{t("Lost")}</option><option value="expirada_sem_resposta">{t("Expired without response")}</option>
@@ -178,59 +156,55 @@ function EncerrarDemanda({ draft, onAbrir, onAlterar, onFechar, onPronto }: {
     </label>
     <p>{t("Records the outcome of this case. Conversations in the other channels remain available.")}</p>
     <Button size="sm" disabled={draft.salvando} type="submit">{t("Confirm outcome")}</Button>
-    <Button size="sm" variant="ghost" type="button" disabled={draft.salvando} onClick={onFechar}>{t("Cancel")}</Button>
+    <Button size="sm" variant="ghost" type="button" disabled={draft.salvando} onClick={onClose}>{t("Cancel")}</Button>
   </form>;
 }
 
-const DESFECHO_LEGIVEL: Record<string, string> = {
+const OUTCOME_READABLE: Record<string, string> = {
   resolvida: "Resolved", convertida: "Converted", nao_procede: "Not applicable",
   encerrada_pelo_cliente: "Closed by client", perdida: "Lost", expirada_sem_resposta: "Expired without response",
 };
 
-/** Vocabulário de quem atende, não o do banco. */
-const ESTADO_LEGIVEL: Record<string, string> = {
+const STATE_READABLE: Record<string, string> = {
   aberta: "Open",
   em_atendimento: "In progress",
   aguardando_cliente: "Waiting for the client",
 };
 
-function horasDesde(iso: string): number {
+function hoursSince(iso: string): number {
   return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000));
 }
 
-/** Marcar o próximo passo, no lugar onde o atendente já está. */
-function MarcarProximoPasso({ demandaId, onPronto }: { demandaId: string; onPronto: () => void }) {
+function MarkNextStep({ demandaId: requestId, onPronto: onReadyLocal }: { demandaId: string; onPronto: () => void }) {
   const t = useT();
-  const [aberto, setAberto] = useState(false);
-  const [texto, setTexto] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const [openLocal, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  async function salvar() {
-    const passo = texto.trim();
-    if (passo.length < 3) return;
-    setSalvando(true);
+  async function save() {
+    const step = text.trim();
+    if (step.length < 3) return;
+    setSaving(true);
     try {
-      await apiClient.patch(`/api/v1/demandas/${demandaId}`, { proximo_passo: passo });
-      setAberto(false);
-      setTexto("");
-      onPronto();
+      await apiClient.patch(`/api/v1/demandas/${requestId}`, { proximo_passo: step });
+      setOpen(false);
+      setText("");
+      onReadyLocal();
     } catch {
-      // Falha NÃO fecha o campo: fechar devolveria a tela ao estado de sucesso
-      // e o texto se perderia sem que ninguém tivesse gravado nada.
       toast.error(t("Couldn't save the next step. Try again."));
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
   }
 
-  if (!aberto) {
+  if (!openLocal) {
     return (
       <Button
         size="sm"
         variant="outline"
         className="mt-1.5 h-11 text-xs lg:h-7"
         data-testid="marcar-proximo-passo"
-        onClick={() => setAberto(true)}
+        onClick={() => setOpen(true)}
       >
         {t("Set next step")}
       </Button>
@@ -241,11 +215,11 @@ function MarcarProximoPasso({ demandaId, onPronto }: { demandaId: string; onPron
     <div className="mt-1.5 space-y-1.5">
       <input
         autoFocus
-        value={texto}
-        onChange={(e) => setTexto(e.target.value)}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") void salvar();
-          if (e.key === "Escape") setAberto(false);
+          if (e.key === "Enter") void save();
+          if (e.key === "Escape") setOpen(false);
         }}
         maxLength={500}
         placeholder={t("What happens next?")}
@@ -257,17 +231,17 @@ function MarcarProximoPasso({ demandaId, onPronto }: { demandaId: string; onPron
         <Button
           size="sm"
           className="h-11 text-xs lg:h-7"
-          disabled={salvando || texto.trim().length < 3}
+          disabled={saving || text.trim().length < 3}
           data-testid="salvar-proximo-passo"
-          onClick={() => void salvar()}
+          onClick={() => void save()}
         >
-          {salvando ? t("Saving…") : t("Save")}
+          {saving ? t("Saving…") : t("Save")}
         </Button>
         <Button
           size="sm"
           variant="ghost"
           className="h-11 text-xs lg:h-7"
-          onClick={() => setAberto(false)}
+          onClick={() => setOpen(false)}
         >
           {t("Cancel")}
         </Button>
@@ -292,42 +266,36 @@ function shortDate(iso: string, locale: Locale): string {
   return format(new Date(iso), "dd/MM/yy HH:mm", { locale: locale });
 }
 
-/** O que cada seção mostra quando não tem lista para mostrar. */
-function SemLista({
-  vazio,
-  erro,
-  onTentarDeNovo,
+function WithoutList({
+  vazio: empty,
+  erro: errorLocal,
+  onTentarDeNovo: onRetryOfNew,
 }: {
   vazio: string;
   erro: boolean;
   onTentarDeNovo: () => void;
 }) {
   const t = useT();
-  if (!erro) return <p className="mt-2 text-xs text-muted-foreground">{t(vazio)}</p>;
+  if (!errorLocal) return <p className="mt-2 text-xs text-muted-foreground">{t(empty)}</p>;
   return (
     <div className="mt-2 space-y-1">
       <p className="text-xs text-error-fg">{t("Couldn't read this data.")}</p>
-      <Button size="sm" variant="outline" onClick={onTentarDeNovo}>
+      <Button size="sm" variant="outline" onClick={onRetryOfNew}>
         {t("Try again")}
       </Button>
     </div>
   );
 }
 
-/** Só os campos do funil, no lugar onde a conversa acontece. */
-/** O banco guarda `open`/`won`/`lost`; a tela mostrava a palavra crua (#943). */
-const STATUS_DO_LEAD: Record<string, string> = { open: "Open", won: "Won", lost: "Lost" };
+const STATUS_OF_LEAD: Record<string, string> = { open: "Open", won: "Won", lost: "Lost" };
 
-/** "Funil · Etapa" — sem isto dois leads de mesmo título ficam idênticos (#943). */
-function ondeEstaOLead(l: LeadRow): string {
+function whereThisOLead(l: LeadRow): string {
   return [l.funil_nome, l.etapa_nome].filter(Boolean).join(" · ");
 }
 
-/** `line-clamp-2`, não `truncate` — e a diferença não depende de medir pixel. */
-const CLASSES_DE_ONDE_ESTA = "line-clamp-2 text-muted-foreground";
+const CLASSES_OF_WHERE_THIS = "line-clamp-2 text-muted-foreground";
 
-/** As tags do NEGÓCIO, só leitura, junto de funil e etapa. */
-function EtiquetasDoNegocio({ tags }: { tags: string[] | null | undefined }) {
+function TagsOfDeal({ tags }: { tags: string[] | null | undefined }) {
   const t = useT();
   if (!tags || tags.length === 0) return null;
   return (
@@ -342,32 +310,27 @@ function EtiquetasDoNegocio({ tags }: { tags: string[] | null | undefined }) {
 
 function InboxLeadEditor({
   leads,
-  selecionadoId,
-  onSelecionar,
-  onSalvo,
-  podeLevarParaOutroFunil,
-  podeEditarValor,
-  moedaDaOrg,
-  onTrocouDeNegocio,
+  selecionadoId: selectedId,
+  onSelecionar: onSelect,
+  onSalvo: onSaved,
+  podeLevarParaOutroFunil: canMoveToOtherPipeline,
+  podeEditarValor: canEditValue,
+  moedaDaOrg: currencyOfOrg,
+  onTrocouDeNegocio: onSwitchedOfDeal,
 }: {
   leads: LeadRow[];
   selecionadoId: string | null;
   onSelecionar: (id: string) => void;
   onSalvo: () => void;
-  /** Mesmo portão do Kanban (`pipeline.move_card`) — ver `LevarParaOutroFunil`. */
   podeLevarParaOutroFunil: boolean;
-  /** O MESMO piso de editar o card (`agent`+) — ver `ValorDoNegocio`. */
   podeEditarValor: boolean;
-  /** Moeda da organização, reserva de `lead.currency` no valor do negócio. */
   moedaDaOrg: string;
-  /** Recarrega o resumo e deixa o negócio NOVO (se algum nasceu) virar o ativo. */
   onTrocouDeNegocio: () => void;
 }) {
   const t = useT();
-  const ativo = leads.find((l) => l.id === selecionadoId) ?? leads[0]!;
-  const status = (l: LeadRow) => t(STATUS_DO_LEAD[l.status] ?? l.status);
-  /** A MENSALIDADE do negócio, ao lado do valor único (fatia 1 da #3602). */
-  const recorrenteDoNegocio = (l: LeadRow) =>
+  const active = leads.find((l) => l.id === selectedId) ?? leads[0]!;
+  const status = (l: LeadRow) => t(STATUS_OF_LEAD[l.status] ?? l.status);
+  const recurringOfDeal = (l: LeadRow) =>
     rotuloDaRecorrencia(l.recurring_value_cents, l.recurring_period, l.currency ?? "BRL", {
       sufixo: t("/month"),
     });
@@ -377,35 +340,32 @@ function InboxLeadEditor({
       {leads.length > 1 && (
         <ul className="space-y-1">
           {leads.map((l) => {
-            const marcado = l.id === ativo.id;
+            const marked = l.id === active.id;
             return (
               <li key={l.id}>
                 <button
                   type="button"
                   data-testid={`inbox-lead-${l.id}`}
-                  aria-pressed={marcado}
-                  onClick={() => onSelecionar(l.id)}
+                  aria-pressed={marked}
+                  onClick={() => onSelect(l.id)}
                   className={cn(
                     "w-full rounded-md border p-2 text-left text-xs",
-                    marcado ? "border-accent bg-accent/10" : "border-border",
+                    marked ? "border-accent bg-accent/10" : "border-border",
                   )}
                 >
                   <div className="truncate font-medium">{l.title}</div>
-                  <div className={CLASSES_DE_ONDE_ESTA} title={ondeEstaOLead(l)}>
-                    {ondeEstaOLead(l)}
+                  <div className={CLASSES_OF_WHERE_THIS} title={whereThisOLead(l)}>
+                    {whereThisOLead(l)}
                   </div>
                   <div className="text-muted-foreground">
                     {status(l)} · {formatMoney(l.value_cents, l.currency)}
-                    {/* A MENSALIDADE ao lado do valor único (fatia 1 da #3602):
-                        os dois aparecem, e o negócio de valor único fica sem
-                        este trecho — nada de "/mês" inventado. */}
-                    {recorrenteDoNegocio(l) && (
+                    {recurringOfDeal(l) && (
                       <span className="ml-1" data-testid={`inbox-lead-recorrente-${l.id}`}>
-                        + {recorrenteDoNegocio(l)}
+                        + {recurringOfDeal(l)}
                       </span>
                     )}
                   </div>
-                  <EtiquetasDoNegocio tags={l.tags} />
+                  <TagsOfDeal tags={l.tags} />
                 </button>
               </li>
             );
@@ -414,112 +374,93 @@ function InboxLeadEditor({
       )}
       {leads.length === 1 && (
         <div data-testid="inbox-lead-unico" className="text-xs text-muted-foreground">
-          <p>{ativo.title} · {status(ativo)}</p>
-          {/* O valor do negócio — único e recorrente — também no caso de UM só
-              negócio, que antes não mostrava valor nenhum no painel (fatia 1
-              da #3602: quem atende precisa ver o contrato sem abrir o quadro). */}
+          <p>{active.title} · {status(active)}</p>
           <p data-testid="inbox-lead-unico-valor">
-            {formatMoney(ativo.value_cents, ativo.currency)}
-            {recorrenteDoNegocio(ativo) && <> + {recorrenteDoNegocio(ativo)}</>}
+            {formatMoney(active.value_cents, active.currency)}
+            {recurringOfDeal(active) && <> + {recurringOfDeal(active)}</>}
           </p>
-          <p className={CLASSES_DE_ONDE_ESTA} title={ondeEstaOLead(ativo)}>
-            {ondeEstaOLead(ativo)}
+          <p className={CLASSES_OF_WHERE_THIS} title={whereThisOLead(active)}>
+            {whereThisOLead(active)}
           </p>
-          <EtiquetasDoNegocio tags={ativo.tags} />
+          <TagsOfDeal tags={active.tags} />
         </div>
       )}
-      <EtapaDoNegocio key={`etapa-${ativo.id}`} lead={ativo} onMovido={onSalvo} />
-      <ValorDoNegocio
-        key={`valor-${ativo.id}`}
-        lead={ativo}
-        moeda={ativo.currency ?? moedaDaOrg}
-        podeEditar={podeEditarValor}
-        onSalvo={onSalvo}
+      <StageOfDeal key={`etapa-${active.id}`} lead={active} onMovido={onSaved} />
+      <ValueOfDeal
+        key={`valor-${active.id}`}
+        lead={active}
+        moeda={active.currency ?? currencyOfOrg}
+        podeEditar={canEditValue}
+        onSalvo={onSaved}
       />
-      {/*
-        ABRIR O NEGÓCIO NO QUADRO DO FUNIL (issue #3004).
-
-        Antes, ir do atendimento ao card exigia sair do Inbox, abrir o quadro e
-        procurar o negócio na mão — trabalho que o próprio sistema já sabia fazer:
-        a rota do funil entende `?lead=`, o MESMO parâmetro que
-        `app/app/leads/[id]/page.tsx` já usa para jogar quem chega pela captação
-        direto no negócio (`KanbanBoard.leadInicial` abre o dossiê do card). Aqui
-        só se reusa essa âncora com o `pipeline_id` do negócio ativo — nada novo
-        de rota, nada de quadro reimplementado.
-      */}
       <Button asChild size="sm" variant="outline" className="h-11 w-full text-xs lg:h-7">
         <Link
-          href={`/app/pipelines/${ativo.pipeline_id}?lead=${ativo.id}`}
+          href={`/app/pipelines/${active.pipeline_id}?lead=${active.id}`}
           data-testid="inbox-abrir-no-funil"
         >
           <ArrowRight size={12} className="mr-1" weight="regular" aria-hidden />
           {t("Open in pipeline")}
         </Link>
       </Button>
-      <LevarParaOutroFunil
-        key={`levar-${ativo.id}`}
-        lead={ativo}
-        podeLevar={podeLevarParaOutroFunil}
-        onTrocouDeNegocio={onTrocouDeNegocio}
+      <MoveToOtherPipeline
+        key={`levar-${active.id}`}
+        lead={active}
+        podeLevar={canMoveToOtherPipeline}
+        onTrocouDeNegocio={onSwitchedOfDeal}
       />
-      <CamposDoFunil
-        key={ativo.id}
-        leadId={ativo.id}
-        pipelineId={ativo.pipeline_id}
-        fieldDefs={ativo.field_defs ?? []}
-        valores={ativo.custom_fields ?? {}}
-        onSalvo={onSalvo}
+      <FieldsOfPipeline
+        key={active.id}
+        leadId={active.id}
+        pipelineId={active.pipeline_id}
+        fieldDefs={active.field_defs ?? []}
+        valores={active.custom_fields ?? {}}
+        onSalvo={onSaved}
       />
     </div>
   );
 }
 
-/** O VALOR DO NEGÓCIO — editável, no bloco do card (issue #4546). */
-function ValorDoNegocio({
+function ValueOfDeal({
   lead,
-  moeda,
-  podeEditar,
-  onSalvo,
+  moeda: currencyLocal,
+  podeEditar: canEdit,
+  onSalvo: onSavedLocal,
 }: {
   lead: LeadRow;
-  /** A moeda do NEGÓCIO; a da organização é a reserva (ver `InboxLeadEditor`). */
   moeda: string;
-  /** `agent`+ — o MESMO piso de editar o card. */
   podeEditar: boolean;
   onSalvo: () => void;
 }) {
   const t = useT();
   const edit = useEditLead(lead.pipeline_id);
-  const [texto, setTexto] = useState(() =>
-    lead.value_cents == null ? "" : valorDoCampoDeMoeda(lead.value_cents / 100, moeda),
+  const [textLocal, setTextLocal] = useState(() =>
+    lead.value_cents == null ? "" : valorDoCampoDeMoeda(lead.value_cents / 100, currencyLocal),
   );
-  const [erro, setErro] = useState<string | null>(null);
-  // O eco do quadro: dinheiro nunca é interpretado em silêncio.
-  const entendido = texto.trim() === "" ? null : lerCampoDeMoeda(texto, moeda);
+  const [errorLocal2, setError] = useState<string | null>(null);
+  const understood = textLocal.trim() === "" ? null : lerCampoDeMoeda(textLocal, currencyLocal);
 
-  async function salvar() {
-    if (texto.trim() === "") {
-      setErro(t("Enter the value."));
+  async function saveLocal() {
+    if (textLocal.trim() === "") {
+      setError(t("Enter the value."));
       return;
     }
-    const cents = lerCampoDeMoeda(texto, moeda);
+    const cents = lerCampoDeMoeda(textLocal, currencyLocal);
     if (cents === null) {
-      setErro(t("Invalid value"));
+      setError(t("Invalid value"));
       return;
     }
-    setErro(null);
+    setError(null);
     try {
       await edit.mutateAsync({ leadId: lead.id, patch: { value_cents: cents } });
-      // O que acabou de gravar fica escrito na régua da moeda — «R$ 1.234,56».
-      setTexto(valorDoCampoDeMoeda(cents / 100, moeda));
+      setTextLocal(valorDoCampoDeMoeda(cents / 100, currencyLocal));
       toast.success(t("Value updated."));
-      onSalvo();
+      onSavedLocal();
     } catch {
       // o hook já mostrou o erro
     }
   }
 
-  if (!podeEditar) {
+  if (!canEdit) {
     return (
       <div className="space-y-0.5" data-testid="inbox-valor-do-negocio">
         <span className="block text-xs font-medium text-text">{t("Deal value")}</span>
@@ -533,7 +474,7 @@ function ValorDoNegocio({
   return (
     <div className="space-y-1" data-testid="inbox-valor-do-negocio">
       <label className="block text-xs font-medium text-text" htmlFor={`valor-${lead.id}`}>
-        {t("Deal value")} ({simboloDaMoeda(moeda)})
+        {t("Deal value")} ({simboloDaMoeda(currencyLocal)})
       </label>
       <div className="flex items-center gap-1">
         <Input
@@ -542,16 +483,16 @@ function ValorDoNegocio({
           className="h-8 text-xs"
           inputMode="decimal"
           placeholder="0,00"
-          value={texto}
-          aria-invalid={erro ? true : undefined}
+          value={textLocal}
+          aria-invalid={errorLocal2 ? true : undefined}
           onChange={(e) => {
-            setTexto(e.target.value);
-            setErro(null);
+            setTextLocal(e.target.value);
+            setError(null);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              void salvar();
+              void saveLocal();
             }
           }}
         />
@@ -562,40 +503,36 @@ function ValorDoNegocio({
           className="h-8 shrink-0 text-xs"
           data-testid="inbox-valor-salvar"
           disabled={edit.isPending}
-          onClick={() => void salvar()}
+          onClick={() => void saveLocal()}
         >
           {t("Save")}
         </Button>
       </div>
-      {entendido !== null && (
-        <p className="text-[10px] text-muted-foreground">= {formatValorDoNegocio(entendido, moeda)}</p>
+      {understood !== null && (
+        <p className="text-[10px] text-muted-foreground">= {formatValorDoNegocio(understood, currencyLocal)}</p>
       )}
-      {erro && <p className="text-[10px] text-error-fg">{erro}</p>}
+      {errorLocal2 && <p className="text-[10px] text-error-fg">{errorLocal2}</p>}
     </div>
   );
 }
 
-/**
- * Mover o negócio de etapa SEM sair da conversa — ex.: passar a "Pedido
- * confirmado" quando o cliente confirma pelo WhatsApp.
- */
-function EtapaDoNegocio({ lead, onMovido }: { lead: LeadRow; onMovido: () => void }) {
+function StageOfDeal({ lead, onMovido: onMoved }: { lead: LeadRow; onMovido: () => void }) {
   const t = useT();
-  const mover = useBulkAction(lead.pipeline_id);
-  const [perdendo, setPerdendo] = useState(false);
-  const etapas = lead.etapas_do_funil ?? [];
-  if (!lead.stage_id || etapas.length === 0) return null;
+  const move = useBulkAction(lead.pipeline_id);
+  const [losing, setLosing] = useState(false);
+  const stagesLocal = lead.etapas_do_funil ?? [];
+  if (!lead.stage_id || stagesLocal.length === 0) return null;
 
-  async function escolher(stageId: string) {
+  async function choose(stageId: string) {
     if (stageId === lead.stage_id) return;
-    if (etapas.find((e) => e.id === stageId)?.is_lost) {
-      setPerdendo(true);
+    if (stagesLocal.find((e) => e.id === stageId)?.is_lost) {
+      setLosing(true);
       return;
     }
     try {
-      await mover.mutateAsync({ action: "move", lead_ids: [lead.id], params: { stage_id: stageId } });
+      await move.mutateAsync({ action: "move", lead_ids: [lead.id], params: { stage_id: stageId } });
       toast.success(t("Stage updated."));
-      onMovido();
+      onMoved();
     } catch {
       // o hook já mostrou o erro
     }
@@ -606,12 +543,12 @@ function EtapaDoNegocio({ lead, onMovido }: { lead: LeadRow; onMovido: () => voi
       <label className="block text-xs font-medium text-text" htmlFor={`etapa-${lead.id}`}>
         {t("Pipeline stage")}
       </label>
-      <Select value={lead.stage_id} onValueChange={(v) => void escolher(v)} disabled={mover.isPending}>
+      <Select value={lead.stage_id} onValueChange={(v) => void choose(v)} disabled={move.isPending}>
         <SelectTrigger id={`etapa-${lead.id}`} className="h-8 w-full text-xs" data-testid="inbox-etapa-select">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {etapas.map((e) => (
+          {stagesLocal.map((e) => (
             <SelectItem key={e.id} value={e.id} className="text-xs">
               {e.name}
             </SelectItem>
@@ -619,34 +556,30 @@ function EtapaDoNegocio({ lead, onMovido }: { lead: LeadRow; onMovido: () => voi
         </SelectContent>
       </Select>
       <LoseLeadDialog
-        open={perdendo}
-        onOpenChange={setPerdendo}
+        open={losing}
+        onOpenChange={setLosing}
         leadId={lead.id}
         leadLabel={lead.title}
         pipelineId={lead.pipeline_id}
-        onPerdido={onMovido}
+        onPerdido={onMoved}
         motivos={lead.motivos_de_perda}
       />
     </div>
   );
 }
 
-/**
- * "Levar para outro funil" no lead ATIVO da conversa — o que faltava ao lado de
- * "Etapa do funil".
- */
-function LevarParaOutroFunil({
+function MoveToOtherPipeline({
   lead,
-  podeLevar,
-  onTrocouDeNegocio,
+  podeLevar: canMove,
+  onTrocouDeNegocio: onSwitchedOfDealLocal,
 }: {
   lead: LeadRow;
   podeLevar: boolean;
   onTrocouDeNegocio: () => void;
 }) {
   const t = useT();
-  const [aberto, setAberto] = useState(false);
-  if (!podeLevar) return null;
+  const [openLocal2, setOpenLocal] = useState(false);
+  if (!canMove) return null;
 
   return (
     <>
@@ -656,17 +589,15 @@ function LevarParaOutroFunil({
         variant="outline"
         className="h-11 w-full text-xs lg:h-7"
         data-testid="inbox-levar-para-outro-funil"
-        onClick={() => setAberto(true)}
+        onClick={() => setOpenLocal(true)}
       >
         {t("Move to another pipeline")}
       </Button>
       <MoveToOtherPipelineDialog
-        open={aberto}
+        open={openLocal2}
         onOpenChange={(next) => {
-          setAberto(next);
-          // Fechar — confirmar OU cancelar — relê o resumo: quem decide se a
-          // seleção muda é o diff de ids em `load`, não este evento.
-          if (!next) onTrocouDeNegocio();
+          setOpenLocal(next);
+          if (!next) onSwitchedOfDealLocal();
         }}
         leadId={lead.id}
         pipelineId={lead.pipeline_id}
@@ -675,12 +606,12 @@ function LevarParaOutroFunil({
   );
 }
 
-function CamposDoFunil({
+function FieldsOfPipeline({
   leadId,
   pipelineId,
   fieldDefs,
-  valores,
-  onSalvo,
+  valores: values,
+  onSalvo: onSavedLocal2,
 }: {
   leadId: string;
   pipelineId: string;
@@ -690,24 +621,20 @@ function CamposDoFunil({
 }) {
   const t = useT();
   const edit = useEditLead(pipelineId);
-  const [customFields, setCustomFields] = useState(valores);
-  // A RÉGUA do diff (issue #2132): o valor carregado quando o painel abriu.
-  // Só o que a pessoa mudar daqui vai viajar — o merge é do servidor.
-  const [camposCarregados, setCamposCarregados] = useState(valores);
+  const [customFields, setCustomFields] = useState(values);
+  const [fieldsLoaded, setFieldsLoaded] = useState(values);
 
   if (fieldDefs.length === 0) {
     return <p className="text-xs text-muted-foreground">{t("This pipeline has no extra fields.")}</p>;
   }
 
-  async function salvar() {
-    const payload = soChavesAlteradas(camposCarregados, customFields);
+  async function saveLocal2() {
+    const payload = soChavesAlteradas(fieldsLoaded, customFields);
     try {
       await edit.mutateAsync({ leadId, patch: { custom_fields: payload } });
-      // O que acabou de gravar vira a nova régua: o próximo salvamento não
-      // reenvia este, e uma limpeza alheia no intervalo não é atropelada.
-      setCamposCarregados({ ...customFields });
+      setFieldsLoaded({ ...customFields });
       toast.success(t("Fields updated"));
-      onSalvo();
+      onSavedLocal2();
     } catch {
       // toast already shown
     }
@@ -727,7 +654,7 @@ function CamposDoFunil({
         size="sm"
         className="h-11 w-full text-xs lg:h-7"
         disabled={edit.isPending}
-        onClick={() => void salvar()}
+        onClick={() => void saveLocal2()}
       >
         {edit.isPending ? "Saving…" : "Save"}
       </Button>
@@ -735,116 +662,86 @@ function CamposDoFunil({
   );
 }
 
-/** O CONTROLE DE RECOLHER O PAINEL INTEIRO (issue #3004). */
-function BotaoDeRecolherDoPainel({
-  recolhido,
-  onAlternar,
+function ButtonOfCollapseOfPanel({
+  recolhido: collapsed,
+  onAlternar: onToggle,
 }: {
   recolhido: boolean;
   onAlternar: () => void;
 }) {
   const t = useT();
-  // Um rótulo só para `aria-label` e `title`: os dois nomeiam a MESMA ação.
-  const rotulo = recolhido ? t("Expand contact panel") : t("Collapse contact panel");
+  const labelLocal = collapsed ? t("Expand contact panel") : t("Collapse contact panel");
   return (
     <button
       type="button"
-      onClick={onAlternar}
-      // Vocabulário e ícone iguais aos do menu da esquerda (`BotaoDeRecolher`).
+      onClick={onToggle}
       className={cn(
         "flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-        recolhido && "justify-center",
+        collapsed && "justify-center",
       )}
-      aria-label={rotulo}
-      aria-expanded={!recolhido}
-      title={rotulo}
+      aria-label={labelLocal}
+      aria-expanded={!collapsed}
+      title={labelLocal}
       data-testid="inbox-recolher-painel"
     >
-      {recolhido ? (
+      {collapsed ? (
         <CaretDoubleRight size={14} aria-hidden />
       ) : (
         <CaretDoubleLeft size={14} aria-hidden />
       )}
-      {!recolhido && <span>{t("Collapse")}</span>}
+      {!collapsed && <span>{t("Collapse")}</span>}
     </button>
   );
 }
 
 export function CRMSidePanel({
   conversation,
-  recolhido = false,
-  onAlternarRecolhido,
-  modulosIniciais,
+  recolhido: collapsedLocal = false,
+  onAlternarRecolhido: onToggleCollapsed,
+  modulosIniciais: modulesInitials,
 }: Props) {
   const { user, activeOrg } = useAuth();
   const readonly = user.support?.access_mode === "support_readonly";
-  // Criar tarefa é `agent`+ (a rota cobra `requireRole("agent")`): a MESMA régua
-  // da tela de Tarefas (`app/app/tasks/page.tsx`).
-  const podeCriarTarefa = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
-  // A MESMA régua do Kanban para "Levar para outro funil": `pipeline.move_card`
-  // (agent+) é a chave que `KanbanCardActions` consulta e o piso que …
-  const podeLevarParaOutroFunil = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
-  // EDITAR O VALOR DO NEGÓCIO é editar o CARD: `agent`+ é o piso que o
-  // `PATCH /api/v1/leads/[id]` cobra (`resolveAuthDual({ role:
-  const podeEditarValor = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
-  // O MESMO piso da ficha do contato para o bloco da carteira (#2591):
-  const podeVerCarteira = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
-  // A BIBLIOTECA do acervo é `manager`+ — a página `/app/ai/knowledge/sources`
-  // redireciona o resto para /403 e o GET do conteúdo cobra o mesmo papel.
-  const podeAbrirAcervo = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "manager");
-  // "MARCAR SEM INTERESSE" (decisão D3): `agent`+, o piso que o
-  // `POST /api/v1/contacts/[id]/sem-interesse` cobra — a mesma régua da ficha.
-  const podeMarcarSemInteresse = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
-  const localeDaData = useLocaleDeData();
+  const canCreateTask = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
+  const canMoveToOtherPipelineLocal = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
+  const canEditValueLocal = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
+  const canSeePortfolio = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
+  const canOpenArchive = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "manager");
+  const canMarkWithoutInterest = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
+  const localeOfData = useLocaleDeData();
   const t = useT();
   const contact = conversation?.contacts ?? null;
   const contactId = contact?.id ?? null;
-  const [desfechoDraft, setDesfechoDraft] = useState<DesfechoDraft | null>(null);
-  // A saída do filtro produz null enquanto o detalhe carrega. O rascunho não
-  // some nessa lacuna; outra conversa/contato real o descarta, sem expô-lo.
+  const [outcomeDraft, setOutcomeDraft] = useState<OutcomeDraft | null>(null);
   useEffect(() => {
-    if (conversation && desfechoDraft && (conversation.id !== desfechoDraft.conversationId || contactId !== desfechoDraft.contactId)) setDesfechoDraft(null);
-  }, [conversation, contactId, desfechoDraft]);
+    if (conversation && outcomeDraft && (conversation.id !== outcomeDraft.conversationId || contactId !== outcomeDraft.contactId)) setOutcomeDraft(null);
+  }, [conversation, contactId, outcomeDraft]);
 
 
   const [enrichment, setEnrichment] = useState<(ProspectEnrichment & { collected_at: string }) | null>(null);
   const [enrichmentError, setEnrichmentError] = useState(false);
-  const [personalizacao, setPersonalizacao] =
+  const [customization, setCustomization] =
     useState<PersonalizacaoProspeccao | null>(null);
   const [leads, setLeads] = useState<LeadRow[] | null>(null);
   const [orders, setOrders] = useState<OrderRow[] | null>(null);
   const [activities, setActivities] = useState<ActivityRow[] | null>(null);
-  const [demandas, setDemandas] = useState<DemandaRow[] | null>(null);
-  const [fatos, setFatos] = useState<Array<{ id: string; headline: string; body: string }>>([]);
-  const [historico, setHistorico] = useState<Array<{ id: string; desfecho: string; fechada_em: string }>>([]);
-  const [anuncios, setAnuncios] = useState<{ origem: AnuncioDeOrigem | null; recente: AnuncioMaisRecente | null }>({ origem: null, recente: null });
-  // A recusa de ofertas, decidida no servidor (`crm-summary`). `undefined` = ainda não
-  // lida (ou a leitura falhou):
-  const [recusaDeOfertas, setRecusaDeOfertas] = useState<SituacaoDaRecusaDeOfertas | undefined>(undefined);
+  const [requests, setRequests] = useState<RequestRow[] | null>(null);
+  const [facts, setFacts] = useState<Array<{ id: string; headline: string; body: string }>>([]);
+  const [history, setHistory] = useState<Array<{ id: string; desfecho: string; fechada_em: string }>>([]);
+  const [ads, setAds] = useState<{ origem: AnuncioDeOrigem | null; recente: AnuncioMaisRecente | null }>({ origem: null, recente: null });
+  const [rejectionOfOffers, setRejectionOfOffers] = useState<SituacaoDaRecusaDeOfertas | undefined>(undefined);
   const [summaryContactId, setSummaryContactId] = useState<string | null>(null);
-  /**
-   * O TERCEIRO ESTADO. Antes existiam dois — carregando e "tem N itens" — e a
-   * falha era traduzida para lista vazia, virando "Sem leads.":
-   */
-  const [erro, setErro] = useState(false);
-  const [tentativa, setTentativa] = useState(0);
-  /**
-   * Os ids de negócio da ÚLTIMA leitura — a régua para achar o negócio NOVO de
-   * uma troca de funil (ver `load`).
-   */
-  const idsDeNegocioVistos = useRef<Set<string>>(new Set());
-  const procurarNovoNegocio = useRef(false);
+  const [errorLocal3, setErrorLocal] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const idsOfDealSeenItems = useRef<Set<string>>(new Set());
+  const searchNewDeal = useRef(false);
 
-  /**
-   * A LATERAL DESTA PESSOA (#3008) — semeada pelo servidor, trocada pelo
-   * diálogo.
-   */
-  const [modulos, setModulos] = useState<ModuloDaLateral[]>(() => modulosIniciais ?? modulosPadrao());
+  const [modules, setModules] = useState<ModuloDaLateral[]>(() => modulesInitials ?? modulosPadrao());
 
   const [tagEditorOpen, setTagEditorOpen] = useState(false);
   const [leadDialogOpen, setLeadDialogOpen] = useState(false);
-  const [tarefaDialogOpen, setTarefaDialogOpen] = useState(false);
-  const [leadAtivoId, setLeadAtivoId] = useState<string | null>(null);
+  const [taskDialogOpen, setTaskDialogOpen] = useState(false);
+  const [leadActiveId, setLeadActiveId] = useState<string | null>(null);
   const defaultPipeline = useDefaultPipeline(leadDialogOpen);
 
   useEffect(() => {
@@ -859,20 +756,18 @@ export function CRMSidePanel({
       setLeads(null);
       setOrders(null);
       setActivities(null);
-      setDemandas(null);
-      setFatos([]); setHistorico([]);
-      setAnuncios({ origem: null, recente: null });
-      setLeadAtivoId(null);
-      idsDeNegocioVistos.current.clear();
-      procurarNovoNegocio.current = false;
+      setRequests(null);
+      setFacts([]); setHistory([]);
+      setAds({ origem: null, recente: null });
+      setLeadActiveId(null);
+      idsOfDealSeenItems.current.clear();
+      searchNewDeal.current = false;
       return;
     }
     let cancelled = false;
 
-    setErro(false);
+    setErrorLocal(false);
 
-    // Pela ROTA, não pelo cliente de navegador: o cookie de sessão é httpOnly,
-    // então o supabase-js do browser não vê a sessão e consultava como `anon` …
     async function load() {
       try {
         const r = await apiClient.get<{
@@ -883,7 +778,7 @@ export function CRMSidePanel({
             leads: LeadRow[];
             orders: OrderRow[];
             activities: ActivityRow[];
-            demandas: DemandaRow[];
+            demandas: RequestRow[];
             fatos?: Array<{ id: string; headline: string; body: string }>;
             historico?: Array<{ id: string; desfecho: string; fechada_em: string }>;
             anuncio_de_origem?: AnuncioDeOrigem | null;
@@ -895,37 +790,31 @@ export function CRMSidePanel({
         setSummaryContactId(contactId);
         setEnrichment(r.data.enrichment ?? null);
         setEnrichmentError(r.data.enrichment_error ?? false);
-        setPersonalizacao(r.data.personalizacao ?? null);
+        setCustomization(r.data.personalizacao ?? null);
         setLeads(r.data.leads);
-        // A TROCA DE FUNIL cria um negócio que ESTE painel nunca viu, e o
-        // diálogo reusado do Kanban não devolve o id dele.
-        const idsAgora = new Set(r.data.leads.map((l) => l.id));
-        if (procurarNovoNegocio.current) {
-          const novo = r.data.leads.find((l) => !idsDeNegocioVistos.current.has(l.id));
-          procurarNovoNegocio.current = false;
-          if (novo) setLeadAtivoId(novo.id);
+        const idsNow = new Set(r.data.leads.map((l) => l.id));
+        if (searchNewDeal.current) {
+          const newLocal = r.data.leads.find((l) => !idsOfDealSeenItems.current.has(l.id));
+          searchNewDeal.current = false;
+          if (newLocal) setLeadActiveId(newLocal.id);
         }
-        idsDeNegocioVistos.current = idsAgora;
+        idsOfDealSeenItems.current = idsNow;
         setOrders(r.data.orders);
         setActivities(r.data.activities);
-        // `?? []` e não `?? null`: aqui a leitura DEU CERTO. Cair em `null`
-        // faria a lista vazia se disfarçar do terceiro estado e o painel …
-        setDemandas(r.data.demandas ?? []);
-        setFatos(r.data.fatos ?? []); setHistorico(r.data.historico ?? []);
-        setAnuncios({ origem: r.data.anuncio_de_origem ?? null, recente: r.data.anuncio_mais_recente ?? null });
-        setRecusaDeOfertas(r.data.recusa_de_ofertas);
+        setRequests(r.data.demandas ?? []);
+        setFacts(r.data.fatos ?? []); setHistory(r.data.historico ?? []);
+        setAds({ origem: r.data.anuncio_de_origem ?? null, recente: r.data.anuncio_mais_recente ?? null });
+        setRejectionOfOffers(r.data.recusa_de_ofertas);
       } catch {
         if (cancelled) return;
-        // Falha NÃO vira lista vazia. Os dados ficam `null` e o painel diz que
-        // não conseguiu ler — nunca que não há.
-        setErro(true);
+        setErrorLocal(true);
         setLeads(null);
         setOrders(null);
         setActivities(null);
-        setDemandas(null);
-        setFatos([]); setHistorico([]);
-        setAnuncios({ origem: null, recente: null });
-        setRecusaDeOfertas(undefined);
+        setRequests(null);
+        setFacts([]); setHistory([]);
+        setAds({ origem: null, recente: null });
+        setRejectionOfOffers(undefined);
       }
     }
 
@@ -933,64 +822,35 @@ export function CRMSidePanel({
     return () => {
       cancelled = true;
     };
-    // AS DUAS DEPS NOVAS SÃO O REFETCH DA TROCA DE COMANDO.
-    //
-    // Este painel não usa react-query: ele busca num `useEffect` e guarda em
-    // `useState`, então `invalidateQueries` não o alcança — e os hooks de
-    // claim/transfer/release/pausar invalidam só as chaves de conversa. Resultado
-    // medido: as quatro atividades novas ("Assumiu a conversa" e irmãs) nasciam no
-    // banco e a seção "Atividade" ao lado NUNCA as mostrava, porque `contactId` não
-    // muda quando o dono muda e o painel fica montado o tempo todo.
-    //
-    // Depender do DADO que muda é mais honesto que um contador de invalidação:
-    // `assigned_to_user_id` cobre assumir/transferir/liberar e `bot_silenced_until`
-    // cobre pausar e devolver — que são exatamente os quatro gestos que geram linha.
-  }, [contactId, contact?.is_anonymized, tentativa, conversation?.assigned_to_user_id, conversation?.bot_silenced_until, conversation?.service_revision, conversation?.current_demanda_id]);
+  }, [contactId, contact?.is_anonymized, attempt, conversation?.assigned_to_user_id, conversation?.bot_silenced_until, conversation?.service_revision, conversation?.current_demanda_id]);
 
-  // Recarrega o resumo pelo MESMO caminho do "Tentar de novo": o efeito depende
-  // de `tentativa`, então a demanda recém-marcada volta do servidor em vez de …
-  const recarregar = useCallback(() => setTentativa((n) => n + 1), []);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
-  /**
-   * A troca de funil recarrega pelo MESMO caminho do "Tentar de novo" — este
-   * painel não usa react-query, então `invalidateQueries` não o alcança — e …
-   */
-  const aoTrocarDeNegocio = useCallback(() => {
-    procurarNovoNegocio.current = true;
-    setTentativa((n) => n + 1);
+  const onSwitchOfDeal = useCallback(() => {
+    searchNewDeal.current = true;
+    setAttempt((n) => n + 1);
   }, []);
 
   const tags = contact?.tags ?? [];
   const displayName = rotuloParaAEquipe(contact, t);
 
-  // `erro` PRIMEIRO, e não é detalhe: as três listas voltam a `null` quando a
-  // leitura falha, e este derivado lê `null` como "ainda não chegou".
   const sectionsLoading = useMemo(
     () =>
-      !erro &&
-      (summaryContactId !== contactId || (leads === null && orders === null && activities === null && demandas === null)),
-    [erro, summaryContactId, contactId, leads, orders, activities, demandas],
+      !errorLocal3 &&
+      (summaryContactId !== contactId || (leads === null && orders === null && activities === null && requests === null)),
+    [errorLocal3, summaryContactId, contactId, leads, orders, activities, requests],
   );
 
-  /**
-   * O negócio ATIVO do contato, se houver: a tarefa criada no inbox também o
-   * aponta (#2818).
-   */
-  const negocioAtivoId = leadAtivoId ?? leads?.[0]?.id ?? null;
-  /**
-   * O negócio ATIVO, a LINHA (não só o id): os atalhos do card (#3487) precisam
-   * do `custom_fields` dele para `{{erp_id}}` e afins.
-   */
-  const negocioAtivo = (leads ?? []).find((l) => l.id === negocioAtivoId) ?? leads?.[0] ?? null;
+  const dealActiveId = leadActiveId ?? leads?.[0]?.id ?? null;
+  const dealActive = (leads ?? []).find((l) => l.id === dealActiveId) ?? leads?.[0] ?? null;
 
-  /** RECOLHIDO (issue #3004): só o trilho, com o botão de expandir. */
-  if (recolhido && onAlternarRecolhido) {
+  if (collapsedLocal && onToggleCollapsed) {
     return (
       <aside
         className="flex h-full flex-col items-center border-l border-border bg-background py-2"
         data-testid="inbox-painel-recolhido"
       >
-        <BotaoDeRecolherDoPainel recolhido onAlternar={onAlternarRecolhido} />
+        <ButtonOfCollapseOfPanel recolhido onAlternar={onToggleCollapsed} />
       </aside>
     );
   }
@@ -998,9 +858,9 @@ export function CRMSidePanel({
   if (!conversation) {
     return (
       <aside className="relative flex h-full items-center justify-center border-l border-border p-4 text-center text-xs text-muted-foreground">
-        {onAlternarRecolhido && (
+        {onToggleCollapsed && (
           <div className="absolute top-2 right-2">
-            <BotaoDeRecolherDoPainel recolhido={false} onAlternar={onAlternarRecolhido} />
+            <ButtonOfCollapseOfPanel recolhido={false} onAlternar={onToggleCollapsed} />
           </div>
         )}
         {t("Select a conversation to see the contact details.")}
@@ -1008,11 +868,7 @@ export function CRMSidePanel({
     );
   }
 
-  /**
-   * O CONTEÚDO DE CADA MÓDULO DA LATERAL (#3008) — o mapa que a ordem e a
-   * visibilidade escolhidas pela pessoa percorrem.
-   */
-  const conteudo: Record<IdModuloDaLateral, ReactNode> = {
+  const content: Record<IdModuloDaLateral, ReactNode> = {
     contato: (
       <section data-testid="inbox-contato">
         <h3 className="text-xs font-semibold text-text">
@@ -1021,32 +877,19 @@ export function CRMSidePanel({
         <Card className="mt-2 space-y-2 p-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <div className="font-medium">{displayName}</div>
-            {/*
-              O TIPO DO CONTATO (issue 3005, fatia 1): lido da COLUNA
-              (`contacts.contact_type`, migration 0763), nunca da etiqueta
-              `fornecedor` — mesma régua do selo "Pessoal" da ficha: remover a
-              tag não pode apagar o que o banco diz. Só o fornecedor ganha selo
-              porque cliente é o padrão; um selo em toda conversa não informa nada.
-            */}
             {contact?.contact_type === "fornecedor" && (
               <Badge variant="secondary">{t("Supplier")}</Badge>
             )}
-            {summaryContactId === contactId && recusaDeOfertas === "sem_interesse" && (
+            {summaryContactId === contactId && rejectionOfOffers === "sem_interesse" && (
               <Badge variant="secondary">{t("Not interested in offers")}</Badge>
             )}
           </div>
           {contact?.phone_number && (
             <div className="text-xs text-muted-foreground">{phoneForDisplay(contact.phone_number)}</div>
           )}
-          {/*
-            OS ATALHOS DO CARD (#3487), logo abaixo do telefone — que é o dado
-            que eles usam. `tel:` aqui é o caso (a) da issue: um clique disca no
-            softphone do PABX, em vez de copiar o número e colar. Sem atalho
-            configurado no funil, nada aparece; o espaçamento da `Card` não muda.
-          */}
           <AtalhosDoNegocio
-            atalhos={negocioAtivo?.atalhos}
-            lead={negocioAtivo}
+            atalhos={dealActive?.atalhos}
+            lead={dealActive}
             contactId={contactId}
           />
           <div className="flex flex-wrap gap-2 pt-1">
@@ -1061,28 +904,21 @@ export function CRMSidePanel({
               <Users size={12} className="mr-1" weight="regular" aria-hidden />
               {leadDialogOpen && defaultPipeline.isLoading ? t("Loading…") : t("New deal")}
             </Button>
-            {contactId && podeCriarTarefa && (
+            {contactId && canCreateTask && (
               <Button
                 size="sm"
                 variant="outline"
                 className="h-11 px-2 text-xs lg:h-7"
                 disabled={readonly}
-                onClick={() => setTarefaDialogOpen(true)}
+                onClick={() => setTaskDialogOpen(true)}
               >
                 <CalendarCheck size={12} className="mr-1" weight="regular" aria-hidden />
                 {t("New task")}
               </Button>
             )}
-            {/*
-              "MARCAR SEM INTERESSE" (decisão D3): o "não" que chegou por áudio, ligação ou
-              outra conversa, marcado sem sair do Inbox. O mesmo componente da ficha (o
-              texto da confirmação não diverge). Só com a recusa LIDA e ausente: com
-              recusa de qualquer origem, ou sem conseguir ler, o botão não aparece.
-              Depois de marcar, o painel relê o resumo (o negócio foi para Perdido).
-            */}
-            {contactId && !readonly && podeMarcarSemInteresse && !contact?.is_anonymized &&
-              summaryContactId === contactId && !erro && recusaDeOfertas === null && (
-                <BotaoMarcarSemInteresse contactId={contactId} compacto onMarcado={recarregar} />
+            {contactId && !readonly && canMarkWithoutInterest && !contact?.is_anonymized &&
+              summaryContactId === contactId && !errorLocal3 && rejectionOfOffers === null && (
+                <BotaoMarcarSemInteresse contactId={contactId} compacto onMarcado={reload} />
               )}
             {contactId && (
               <Button asChild size="sm" variant="ghost" className="h-11 px-2 text-xs lg:h-7">
@@ -1097,10 +933,6 @@ export function CRMSidePanel({
       </section>
     ),
 
-    /*
-     * TAGS DO CONTATO (#3008): bloco próprio, e não mais dentro do cartão do
-     * contato.
-     */
     "tags-do-contato": (
       <section data-testid="inbox-tags-do-contato" className="space-y-2">
         {tags.length > 0 && (
@@ -1123,35 +955,30 @@ export function CRMSidePanel({
           </Button>
         </div>
         {tagEditorOpen && contactId && (
-          // Contexto de PESSOA: a etiqueta vai para `contacts.tags` (#2979).
           <ContactTagsEditor entityId={contactId} orgId={conversation.organization_id} tags={tags} />
         )}
       </section>
     ),
 
-    /*
-     * O BLOCO CARTEIRA NO PAINEL DO INBOX (#3026) — de quem é este cliente,
-     * respondido onde quem atende está.
-     */
-    carteira: contactId && podeVerCarteira ? (
+    carteira: contactId && canSeePortfolio ? (
       <section data-testid="inbox-bloco-carteira">
         <CartaoDaCarteira contactId={contactId} />
       </section>
     ) : null,
 
     anuncio:
-      contactId && summaryContactId === contactId && !erro ? (
-        <AnuncioDoContato contactId={contactId} origem={anuncios.origem} recente={anuncios.recente} />
+      contactId && summaryContactId === contactId && !errorLocal3 ? (
+        <AnuncioDoContato contactId={contactId} origem={ads.origem} recente={ads.recente} />
       ) : null,
 
     "perfil-enriquecido": (
       <>
         <LeadEnrichment
-          data={summaryContactId === contactId && !erro && !contact?.is_anonymized ? enrichment : null}
+          data={summaryContactId === contactId && !errorLocal3 && !contact?.is_anonymized ? enrichment : null}
           loading={sectionsLoading}
-          error={erro || (summaryContactId === contactId && enrichmentError)}
-          onRetry={recarregar}
-          sobrescritaVocabulario={personalizacao?.vocabulario ?? null}
+          error={errorLocal3 || (summaryContactId === contactId && enrichmentError)}
+          onRetry={reload}
+          sobrescritaVocabulario={customization?.vocabulario ?? null}
         />
         <Separator />
       </>
@@ -1168,10 +995,6 @@ export function CRMSidePanel({
       </>
     ),
 
-    /*
-     * ANTES dos negócios de propósito (doutrina cap. 5): lead é o negócio,
-     * conversa é o canal, demanda é o que precisa acabar.
-     */
     demandas: (
       <section data-testid="inbox-demandas">
         <h3 className="text-xs font-semibold text-text">
@@ -1179,77 +1002,64 @@ export function CRMSidePanel({
         </h3>
         {sectionsLoading ? (
           <Skeleton className="mt-2 h-14 w-full" />
-        ) : demandas && demandas.length > 0 ? (
+        ) : requests && requests.length > 0 ? (
           <ul className="mt-2 space-y-1.5">
-            {demandas.map((d) => {
-              const semPasso = !d.proximo_passo;
+            {requests.map((d) => {
+              const withoutStep = !d.proximo_passo;
               return (
                 <li
                   key={d.id}
-                  data-testid={semPasso ? "demanda-sem-proximo-passo" : "demanda-com-proximo-passo"}
+                  data-testid={withoutStep ? "demanda-sem-proximo-passo" : "demanda-com-proximo-passo"}
                   className={cn(
                     "rounded-md border p-2 text-xs",
-                    semPasso ? "border-warning-border bg-warning-bg/40" : "border-border",
+                    withoutStep ? "border-warning-border bg-warning-bg/40" : "border-border",
                   )}
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="truncate font-medium">
-                      {t(ESTADO_LEGIVEL[d.estado] ?? d.estado)}
+                      {t(STATE_READABLE[d.estado] ?? d.estado)}
                     </span>
                     <span className="shrink-0 tabular-nums text-muted-foreground">
-                      {t("{tempo} ago").replace("{tempo}", `${horasDesde(d.aberta_em)}h`)}
+                      {t("{tempo} ago").replace("{tempo}", `${hoursSince(d.aberta_em)}h`)}
                     </span>
                   </div>
-                  {/* O invariante 4 na frase, não só na cor: quem enxerga mal
-                      cor precisa ler a mesma informação. */}
-                  <div className={cn("mt-0.5", semPasso ? "font-medium" : "text-muted-foreground")}>
+                  <div className={cn("mt-0.5", withoutStep ? "font-medium" : "text-muted-foreground")}>
                     {d.proximo_passo === PROXIMO_PASSO_DA_MENSAGEM_NOVA
                       ? t(PROXIMO_PASSO_DA_MENSAGEM_NOVA)
                       : (d.proximo_passo ?? t("No next step set"))}
                   </div>
-                  {/* A SAÍDA. Sem ela esta seção só denunciava: o atendente via o
-                      vazamento e tinha de sair da tela para resolver — peça que
-                      só recebe é ilha pelo invariante 1. */}
                   {d.id === conversation.current_demanda_id && <Badge variant="outline">{t("Active case in this channel")}</Badge>}
-                  {!readonly && <EncerrarDemanda
-                    draft={desfechoDraft?.conversationId === conversation.id && desfechoDraft.contactId === contactId && desfechoDraft.demandaId === d.id ? desfechoDraft : null}
-                    onAbrir={() => { if (contactId) setDesfechoDraft({ conversationId: conversation.id, contactId, demandaId: d.id, revision: d.revision, desfecho: "resolvida", salvando: false }); }}
-                    onAlterar={(patch) => setDesfechoDraft((current) => current?.conversationId === conversation.id && current.contactId === contactId && current.demandaId === d.id ? { ...current, ...patch } : current)}
-                    onFechar={() => setDesfechoDraft((current) => current?.conversationId === conversation.id && current.contactId === contactId && current.demandaId === d.id ? null : current)}
-                    onPronto={recarregar}
+                  {!readonly && <CloseRequest
+                    draft={outcomeDraft?.conversationId === conversation.id && outcomeDraft.contactId === contactId && outcomeDraft.demandaId === d.id ? outcomeDraft : null}
+                    onAbrir={() => { if (contactId) setOutcomeDraft({ conversationId: conversation.id, contactId, demandaId: d.id, revision: d.revision, desfecho: "resolvida", salvando: false }); }}
+                    onAlterar={(patch) => setOutcomeDraft((current) => current?.conversationId === conversation.id && current.contactId === contactId && current.demandaId === d.id ? { ...current, ...patch } : current)}
+                    onFechar={() => setOutcomeDraft((current) => current?.conversationId === conversation.id && current.contactId === contactId && current.demandaId === d.id ? null : current)}
+                    onPronto={reload}
                   />}
-                  {semPasso && !readonly ? <MarcarProximoPasso demandaId={d.id} onPronto={recarregar} /> : null}
+                  {withoutStep && !readonly ? <MarkNextStep demandaId={d.id} onPronto={reload} /> : null}
                 </li>
               );
             })}
           </ul>
         ) : (
-          <SemLista
+          <WithoutList
             vazio="No open cases."
-            erro={erro}
-            onTentarDeNovo={() => setTentativa((n) => n + 1)}
+            erro={errorLocal3}
+            onTentarDeNovo={() => setAttempt((n) => n + 1)}
           />
         )}
       </section>
     ),
 
-    /*
-     * A TAREFA DO ATENDIMENTO (#2818): fica logo DEPOIS da demanda porque é
-     * dela que a tarefa pende — e traz o PRÓPRIO divisor.
-     */
     tarefas: (
       <TarefasDaDemanda
-        demandaId={demandas?.find((d) => d.id === conversation.current_demanda_id)?.id ?? null}
+        demandaId={requests?.find((d) => d.id === conversation.current_demanda_id)?.id ?? null}
         contactId={contactId}
-        leadId={negocioAtivoId}
-        podeEditar={podeCriarTarefa}
+        leadId={dealActiveId}
+        podeEditar={canCreateTask}
       />
     ),
 
-    /*
-     * O FOLLOW-UP NA CONVERSA (#3178): a seção se AUTO-OCULTA quando não há
-     * enrollment vivo nem fluxo ativo.
-     */
     followup: contactId && !contact?.is_anonymized ? (
       <>
         <FollowupDoContato
@@ -1269,16 +1079,14 @@ export function CRMSidePanel({
         <section data-testid="inbox-memoria">
           <h3 className="text-xs font-semibold">{t("Contact memory")}</h3>
           <p className="mt-1 text-xs text-muted-foreground">{t("Durable facts recorded in the notes. Pending items belong to the active case.")}</p>
-          {!sectionsLoading && fatos.map((f) => <details key={f.id} className="mt-2 text-xs"><summary className="wrap-anywhere">{f.headline}</summary><p className="mt-1 whitespace-pre-wrap wrap-anywhere">{f.body}</p></details>)}
-          {!sectionsLoading && fatos.length === 0 && <p className="mt-2 text-xs text-muted-foreground">{t("No durable facts recorded.")}</p>}
-          {!sectionsLoading && historico.length > 0 && <div className="mt-3 text-xs"><h4>{t("Closed history — no pending tasks")}</h4>{historico.map((h) => <p key={h.id}>{t(DESFECHO_LEGIVEL[h.desfecho] ?? h.desfecho)}{h.fechada_em ? ` · ${shortDate(h.fechada_em, localeDaData)}` : ""}</p>)}</div>}
+          {!sectionsLoading && facts.map((f) => <details key={f.id} className="mt-2 text-xs"><summary className="wrap-anywhere">{f.headline}</summary><p className="mt-1 whitespace-pre-wrap wrap-anywhere">{f.body}</p></details>)}
+          {!sectionsLoading && facts.length === 0 && <p className="mt-2 text-xs text-muted-foreground">{t("No durable facts recorded.")}</p>}
+          {!sectionsLoading && history.length > 0 && <div className="mt-3 text-xs"><h4>{t("Closed history — no pending tasks")}</h4>{history.map((h) => <p key={h.id}>{t(OUTCOME_READABLE[h.desfecho] ?? h.desfecho)}{h.fechada_em ? ` · ${shortDate(h.fechada_em, localeOfData)}` : ""}</p>)}</div>}
         </section>
         <Separator />
       </>
     ),
 
-    /* O que os roteiros de atendimento coletaram (módulo opcional; desligado
-       ou sem roteiro, não desenha nada). */
     roteiros: contactId && !contact?.is_anonymized ? (
       <RoteirosDoContato contactId={contactId} variante="painel" />
     ) : null,
@@ -1293,28 +1101,24 @@ export function CRMSidePanel({
         ) : leads && leads.length > 0 ? (
           <fieldset disabled={readonly}><InboxLeadEditor
             leads={leads}
-            selecionadoId={leadAtivoId}
-            onSelecionar={setLeadAtivoId}
-            onSalvo={recarregar}
-            podeLevarParaOutroFunil={podeLevarParaOutroFunil}
-            podeEditarValor={podeEditarValor}
+            selecionadoId={leadActiveId}
+            onSelecionar={setLeadActiveId}
+            onSalvo={reload}
+            podeLevarParaOutroFunil={canMoveToOtherPipelineLocal}
+            podeEditarValor={canEditValueLocal}
             moedaDaOrg={activeOrg?.currency ?? MOEDA_PADRAO}
-            onTrocouDeNegocio={aoTrocarDeNegocio}
+            onTrocouDeNegocio={onSwitchOfDeal}
           /></fieldset>
         ) : (
-          <SemLista
+          <WithoutList
             vazio={t("No deals.")}
-            erro={erro}
-            onTentarDeNovo={() => setTentativa((n) => n + 1)}
+            erro={errorLocal3}
+            onTentarDeNovo={() => setAttempt((n) => n + 1)}
           />
         )}
       </section>
     ),
 
-    /*
-     * AS ÚLTIMAS COMPRAS (issue #3179): o que este cliente JÁ comprou —
-     * negócios ganhos em TODOS os funis.
-     */
     compras: contactId && !contact?.is_anonymized ? (
       <>
         <UltimasComprasDoContato contactId={contactId} />
@@ -1350,7 +1154,7 @@ export function CRMSidePanel({
               ))}
             </ul>
           ) : (
-            <SemLista vazio="No orders." erro={erro} onTentarDeNovo={() => setTentativa((n) => n + 1)} />
+            <WithoutList vazio="No orders." erro={errorLocal3} onTentarDeNovo={() => setAttempt((n) => n + 1)} />
           )}
         </section>
         <Separator />
@@ -1369,9 +1173,6 @@ export function CRMSidePanel({
             <ul className="mt-2 space-y-1.5">
               {activities.map((a) => (
                 <li key={a.id} className="rounded-md border border-border p-2 text-xs">
-                  {/* Rótulo do vocabulário único (activity-vocabulary), nunca o
-                      tipo cru: a tela e o banco divergiram justamente por manter
-                      duas listas. Marcador por ator, forma e não cor (§5). */}
                   <div className="flex items-center gap-1.5 font-medium">
                     <span
                       className={cn(
@@ -1388,96 +1189,74 @@ export function CRMSidePanel({
                   </div>
                   {a.reason && <div className="mt-0.5 truncate text-muted-foreground">{t(a.reason)}</div>}
                   <div className="text-muted-foreground">
-                    {a.performed_by_name ?? t(actorLabel(a.actor_kind))} · {shortDate(a.performed_at, localeDaData)}
+                    {a.performed_by_name ?? t(actorLabel(a.actor_kind))} · {shortDate(a.performed_at, localeOfData)}
                   </div>
                 </li>
               ))}
             </ul>
           ) : (
-            <SemLista vazio="No activity." erro={erro} onTentarDeNovo={() => setTentativa((n) => n + 1)} />
+            <WithoutList vazio="No activity." erro={errorLocal3} onTentarDeNovo={() => setAttempt((n) => n + 1)} />
           )}
         </section>
         <Separator />
       </>
     ),
 
-    /*
-     * Perguntar ao acervo — a MESMA busca que a IA faz, com a origem de cada
-     * trecho. Colocada DEPOIS das seções de trabalho:
-     */
     acervo: (
       <section data-testid="inbox-bloco-acervo">
         <h3 className="text-xs font-semibold">{t("Library")}</h3>
         <p className="mt-1 mb-2 text-xs text-muted-foreground">
           {t("Ask the way the AI would ask — the answer comes with the source of each excerpt.")}
         </p>
-        <AcervoSearch podeAbrirFonte={podeAbrirAcervo} />
+        <AcervoSearch podeAbrirFonte={canOpenArchive} />
       </section>
     ),
   };
 
   return (
     <aside className="flex h-full flex-col gap-4 overflow-y-auto border-l border-border bg-background p-4">
-      {/* A FAIXA DO ALTO (#3004/#3008): o recolher do painel, no mesmo lugar do
-          recolher do menu da esquerda, e o botão que abre a personalização da
-          lateral. `sticky` para não rolar para fora com o conteúdo, e o
-          `-mx-4 -mt-4` esticam a faixa até as bordas do painel cancelando o
-          padding do `<aside>`.
-
-          A faixa existe MESMO sem `onAlternarRecolhido` (o `Sheet` do celular,
-          que já tem o próprio gesto de fechar): é por ela que o painel do
-          celular chega à personalização. Sem o controle de recolher, o espaço
-          dele fica com um vazio — o botão de módulos não muda de lugar. */}
       <div
         className="sticky top-0 z-10 -mx-4 -mt-4 flex shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 py-1"
         data-testid="inbox-cabecalho-do-painel"
       >
-        <DialogoDosModulos modulos={modulos} onSalvos={setModulos} />
-        {onAlternarRecolhido ? (
-          <BotaoDeRecolherDoPainel recolhido={false} onAlternar={onAlternarRecolhido} />
+        <DialogoDosModulos modulos={modules} onSalvos={setModules} />
+        {onToggleCollapsed ? (
+          <ButtonOfCollapseOfPanel recolhido={false} onAlternar={onToggleCollapsed} />
         ) : (
           <span aria-hidden />
         )}
       </div>
 
-      {/* Montado sempre, fora da ordem: o botão que o abre mora no módulo
-          Contato, e ele não pode depender de outro módulo estar visível. */}
       {contactId && defaultPipeline.data && (
         <NewLeadDialog
           open={leadDialogOpen}
           onOpenChange={setLeadDialogOpen}
           pipelineId={defaultPipeline.data.pipeline.id}
           stages={defaultPipeline.data.stages}
-          // #3038: mesmo recorte do funil — os campos exigidos pela etapa vão
-          // no `settings` do funil padrão que este painel já carregou.
           settings={defaultPipeline.data.pipeline.settings}
           contactId={contactId}
           onCreated={() => {
-            setLeadAtivoId(null);
-            recarregar();
+            setLeadActiveId(null);
+            reload();
           }}
         />
       )}
 
-      {contactId && tarefaDialogOpen && (
+      {contactId && taskDialogOpen && (
         <NovaTarefaDaConversa
           contactId={contactId}
-          leadId={negocioAtivoId ?? null}
-          demandaId={demandas?.find((d) => d.id === conversation.current_demanda_id)?.id ?? null}
+          leadId={dealActiveId ?? null}
+          demandaId={requests?.find((d) => d.id === conversation.current_demanda_id)?.id ?? null}
           responsavelPadrao={user.id}
-          aoFechar={() => setTarefaDialogOpen(false)}
+          aoFechar={() => setTaskDialogOpen(false)}
         />
       )}
 
-      {/* A ORDEM E A VISIBILIDADE ESCOLHIDAS (#3008). O `contents` mantém a
-          pilha do `<aside>` como ela era — o `gap-4` continua valendo entre os
-          módulos, sem um `div` a mais para o layout negociar —, e o
-          `data-modulo` deixa a tela e os testes nomearem o bloco. */}
-      {modulos
-        .filter((modulo) => modulo.visivel)
-        .map((modulo) => (
-          <div key={modulo.id} data-modulo={modulo.id} className="contents">
-            {conteudo[modulo.id]}
+      {modules
+        .filter((module) => module.visivel)
+        .map((moduleLocal) => (
+          <div key={moduleLocal.id} data-modulo={moduleLocal.id} className="contents">
+            {content[moduleLocal.id]}
           </div>
         ))}
     </aside>

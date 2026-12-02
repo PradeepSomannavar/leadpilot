@@ -16,7 +16,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
-  // Sem grupo (#3245): a barra e o slash-menu são os de antes dos grupos.
+
   useGruposDeRespostas: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [], isLoading: false }),
 }));
@@ -35,32 +35,32 @@ function renderComposer(props: Partial<ComponentProps<typeof Composer>> = {}) {
   );
 }
 
-describe("Composer + curinga de nome literal (#2744)", () => {
+describe("Composer + literal name wildcard (#2744)", () => {
   beforeEach(() => {
     sendMock.mockClear();
     createNoteMock.mockClear();
   });
 
-  it("(a) resposta com `{{primeiro_nome}}` e contato sem nome: barrar o envio e mostrar o motivo", () => {
+  it("(a) response with `{{primeiro_nome}}` and unnamed contact: block the sending and show the reason", () => {
     renderComposer({ contactName: null, contactDisplayName: null });
-    const campo = screen.getByLabelText(/Message/i);
+    const field = screen.getByLabelText(/Message/i);
 
-    fireEvent.change(campo, { target: { value: "Oi {{primeiro_nome}}, segue o catálogo!" } });
-    // Enter é o caminho real de envio do operador; o botão também fica travado.
-    fireEvent.keyDown(campo, { key: "Enter" });
+    fireEvent.change(field, { target: { value: "Oi {{primeiro_nome}}, segue o catálogo!" } });
+
+    fireEvent.keyDown(field, { key: "Enter" });
 
     expect(sendMock).not.toHaveBeenCalled();
     expect(screen.getByTestId("aviso-curinga-literal")).toBeInTheDocument();
-    // O campo continua EDITÁVEL — a instrução é editar antes de enviar.
-    expect(campo).not.toBeDisabled();
+
+    expect(field).not.toBeDisabled();
   });
 
-  it("(b) o MESMO texto em nota interna passa: a nota vai para o time", () => {
+  it("(b) the SAME text in an internal note passes: the note goes to the team", () => {
     renderComposer({ contactName: null, contactDisplayName: null });
     fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
 
-    const campo = screen.getByPlaceholderText(/Internal note/i);
-    fireEvent.change(campo, { target: { value: "Cliente sem nome — {{nome}} ficou literal" } });
+    const field = screen.getByPlaceholderText(/Internal note/i);
+    fireEvent.change(field, { target: { value: "Cliente sem nome — {{nome}} ficou literal" } });
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     expect(createNoteMock).toHaveBeenCalledWith(
@@ -68,51 +68,51 @@ describe("Composer + curinga de nome literal (#2744)", () => {
       expect.anything(),
     );
     expect(sendMock).not.toHaveBeenCalled();
-    // Sem resposta, sem aviso de resposta.
+
     expect(screen.queryByTestId("aviso-curinga-literal")).not.toBeInTheDocument();
   });
 
-  it("(c) contato COM name: nada barrado — o curinga resolve e a resposta sai", () => {
+  it("(c) contact WITH name: nothing barred — the wildcard resolves and the answer comes out", () => {
     renderComposer({ contactName: "Rafael Melgaço" });
-    const campo = screen.getByLabelText(/Message/i);
+    const field = screen.getByLabelText(/Message/i);
 
-    fireEvent.change(campo, { target: { value: "Hi {{nome}}, how are you?" } });
+    fireEvent.change(field, { target: { value: "Hi {{nome}}, how are you?" } });
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     expect(sendMock).toHaveBeenCalled();
     expect(screen.queryByTestId("aviso-curinga-literal")).not.toBeInTheDocument();
   });
 
-  it("(c') contato sem name mas COM display_name de gente: também não barra", () => {
+  it("(c') contact without name but WITH display_name of people: also not bar", () => {
     renderComposer({ contactName: null, contactDisplayName: "Ana Paula" });
-    const campo = screen.getByLabelText(/Message/i);
+    const field = screen.getByLabelText(/Message/i);
 
-    fireEvent.change(campo, { target: { value: "Oi {{primeiro_nome}}" } });
+    fireEvent.change(field, { target: { value: "Oi {{primeiro_nome}}" } });
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     expect(sendMock).toHaveBeenCalled();
     expect(screen.queryByTestId("aviso-curinga-literal")).not.toBeInTheDocument();
   });
 
-  it("(d) chave desconhecida não barra: `{{codigo}}` cru segue como texto", () => {
+  it("(d) unknown key does not slash: raw `{{codigo}}` follows as text", () => {
     renderComposer({ contactName: null, contactDisplayName: null });
-    const campo = screen.getByLabelText(/Message/i);
+    const field = screen.getByLabelText(/Message/i);
 
-    fireEvent.change(campo, { target: { value: "Seu cupom é {{codigo}}" } });
+    fireEvent.change(field, { target: { value: "Seu cupom é {{codigo}}" } });
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
 
     expect(sendMock).toHaveBeenCalled();
     expect(screen.queryByTestId("aviso-curinga-literal")).not.toBeInTheDocument();
   });
 
-  it("apagar o literal destrava o envio: o aviso some e a resposta sai", () => {
+  it("deleting the literal unlocks sending: the warning disappears and the response comes out", () => {
     renderComposer({ contactName: null, contactDisplayName: null });
-    const campo = screen.getByLabelText(/Message/i);
+    const field = screen.getByLabelText(/Message/i);
 
-    fireEvent.change(campo, { target: { value: "Oi {{primeiro_nome}}" } });
+    fireEvent.change(field, { target: { value: "Oi {{primeiro_nome}}" } });
     expect(screen.getByTestId("aviso-curinga-literal")).toBeInTheDocument();
 
-    fireEvent.change(campo, { target: { value: "Oi, tudo bem?" } });
+    fireEvent.change(field, { target: { value: "Oi, tudo bem?" } });
     expect(screen.queryByTestId("aviso-curinga-literal")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));

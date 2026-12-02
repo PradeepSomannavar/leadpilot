@@ -2,36 +2,36 @@ import { readFileSync, readdirSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-/** Onde ficam os tipos de linha consumidos pela UI. Escaneados, não transcritos. */
-const RAIZES_DE_TIPO = ["lib", "hooks", "components", "app", "workers"];
 
-/** O que este invariante cobre: uma interface × uma tabela (ou view) do baseline. */
+const RAIZES_OF_TYPE = ["lib", "hooks", "components", "app", "workers"];
+
+
 const COBERTURAS: Array<{
-  /** Tabela OU view do `supabase/baseline.sql` — view é resolvida para a fonte. */
+
   tabela: string;
-  /** Arquivo que DECLARA a interface. */
+
   arquivo: string;
-  /** Nome da interface. */
+
   simbolo: string;
 }> = [
   {
     tabela: "ai_provider_credentials_safe",
     arquivo: "hooks/ai/useCredentials.ts",
     simbolo: "CredentialRow",
-    // A view é a ÚNICA superfície de leitura da tela de Credenciais (o `revoke`
-    // em `ai_provider_credentials` impede o acesso direto), e é exatamente por
-    // ali que o dado de `models_available` entrou tipado como `number`. Os três
-    // `as unknown as CredentialRow[]` do repo estão nos três arquivos que leem
-    // esta view.
+
+
+
+
+
   },
 ];
 
-let baselineEmMemoria: string | null = null;
+let baselineInMemory: string | null = null;
 
 function baseline(): string {
-  if (baselineEmMemoria === null) {
+  if (baselineInMemory === null) {
     try {
-      baselineEmMemoria = readFileSync("supabase/baseline.sql", "utf8");
+      baselineInMemory = readFileSync("supabase/baseline.sql", "utf8");
     } catch {
       throw new Error(
         "extrator de tipo: não consegui ler supabase/baseline.sql. " +
@@ -41,49 +41,49 @@ function baseline(): string {
       );
     }
   }
-  return baselineEmMemoria;
+  return baselineInMemory;
 }
 
-/** O bloco `CREATE TABLE IF NOT EXISTS "public"."x" (` … `);`, ou null se não existe. */
-function blocoDeTabela(tabela: string): string | null {
-  const cabeca = `CREATE TABLE IF NOT EXISTS "public"."${tabela}" (`;
-  const inicio = baseline().indexOf(cabeca);
-  if (inicio < 0) return null;
-  const fim = baseline().indexOf("\n);", inicio);
-  if (fim < 0) {
+
+function blockOfTable(table: string): string | null {
+  const head = `CREATE TABLE IF NOT EXISTS "public"."${table}" (`;
+  const start = baseline().indexOf(head);
+  if (start < 0) return null;
+  const end = baseline().indexOf("\n);", start);
+  if (end < 0) {
     throw new Error(
-      `extrator de tipo: achei o CREATE TABLE de ${tabela} mas não achei o \\n); ` +
+      `extrator de tipo: achei o CREATE TABLE de ${table} mas não achei o \\n); ` +
         `que fecha o bloco. O DDL mudou de formato — ensine o extrator.`,
     );
   }
-  return baseline().slice(inicio, fim);
+  return baseline().slice(start, end);
 }
 
-function fonteDaView(view: string): { tabela: string; colunas: string[] } {
+function sourceOfView(view: string): { tabela: string; colunas: string[] } {
   const re = new RegExp(
     'CREATE OR REPLACE VIEW\\s+(?:"public"\\."(\\w+)"|public\\.(\\w+))' +
       "([\\s\\S]*?)\\bAS\\b([\\s\\S]*?)\\bFROM\\s+(?:\"public\"\\.\"(\\w+)\"|public\\.(\\w+))",
     "gi",
   );
   for (const m of baseline().matchAll(re)) {
-    const nome = m[1] ?? m[2];
-    if (nome !== view) continue;
-    const selecao = (m[4] ?? "").trim().replace(/^select\s+/i, "");
-    const tabela = m[5] ?? m[6];
-    if (!tabela) break;
-    const colunas = selecao
+    const name = m[1] ?? m[2];
+    if (name !== view) continue;
+    const selection = (m[4] ?? "").trim().replace(/^select\s+/i, "");
+    const table = m[5] ?? m[6];
+    if (!table) break;
+    const columns = selection
       .split(",")
       .map((c) => c.trim().replace(/^"|"$/g, ""))
       .filter(Boolean);
-    const naoEhColuna = colunas.find((c) => !/^[A-Za-z_]\w*$/.test(c));
-    if (colunas.length === 0 || naoEhColuna) {
+    const notIsColumn = columns.find((c) => !/^[A-Za-z_]\w*$/.test(c));
+    if (columns.length === 0 || notIsColumn) {
       throw new Error(
         `extrator de tipo: a view ${view} não é um select por coluna ` +
-          `(trecho problemático: ${JSON.stringify(naoEhColuna ?? selecao.slice(0, 60))}). ` +
+          `(trecho problemático: ${JSON.stringify(notIsColumn ?? selection.slice(0, 60))}). ` +
           `Sem coluna simples não há tipo para copiar da fonte — ensine o extrator.`,
       );
     }
-    return { tabela, colunas };
+    return { tabela: table, colunas: columns };
   }
   throw new Error(
     `extrator de tipo: não achei o DDL da view ${view} em supabase/baseline.sql. ` +
@@ -91,59 +91,59 @@ function fonteDaView(view: string): { tabela: string; colunas: string[] } {
   );
 }
 
-/** `NOT NULL` na linha inteira decide a nulidade — o tipo truncado não. */
-function colunaDaTabela(tabela: string, coluna: string): { tipo: string; nulo: boolean } {
-  const bloco = blocoDeTabela(tabela);
-  if (bloco === null) {
+
+function columnOfTable(table: string, column: string): { tipo: string; nulo: boolean } {
+  const block = blockOfTable(table);
+  if (block === null) {
     throw new Error(
-      `extrator de tipo: não achei CREATE TABLE de "${tabela}" no baseline. ` +
+      `extrator de tipo: não achei CREATE TABLE de "${table}" no baseline. ` +
         `A tabela sumiu ou mudou de nome? Corrigir a cobertura é o conserto; ` +
         `deixar isto passar em silêncio devolveria "sem tipo" e o par passaria sem ler nada.`,
     );
   }
-  const linha = bloco.split("\n").find((l) => l.trimStart().startsWith(`"${coluna}" `));
-  if (!linha) {
+  const row = block.split("\n").find((l) => l.trimStart().startsWith(`"${column}" `));
+  if (!row) {
     throw new Error(
-      `extrator de tipo: a coluna "${coluna}" não existe na tabela ${tabela} do baseline. ` +
+      `extrator de tipo: a coluna "${column}" não existe na tabela ${table} do baseline. ` +
         `Interface declarando campo que o banco não tem — ou a coluna mudou de nome.`,
     );
   }
-  const bruto = linha.trim().slice(coluna.length + 3).trim();
-  // O tipo termina antes da primeira palavra-chave de restrição. `DEFAULT` vem
-  // depois do tipo em toda linha do baseline (`"uuid" DEFAULT "gen_random_uuid"()`).
-  const corte = bruto.search(
+  const bruto = row.trim().slice(column.length + 3).trim();
+
+
+  const cut = bruto.search(
     /\s+(?:NOT\s+NULL|NULL|DEFAULT|CONSTRAINT|PRIMARY\s+KEY|UNIQUE|CHECK|REFERENCES|COLLATE|GENERATED)\b/i,
   );
-  const tipo = (corte >= 0 ? bruto.slice(0, corte) : bruto)
+  const type = (cut >= 0 ? bruto.slice(0, cut) : bruto)
     .trim()
     .replace(/,+$/, "")
     .replace(/"/g, "")
     .trim();
-  if (!tipo) {
-    throw new Error(`extrator de tipo: ${tabela}.${coluna} veio sem tipo — linha: ${linha}`);
+  if (!type) {
+    throw new Error(`extrator de tipo: ${table}.${column} veio sem tipo — linha: ${row}`);
   }
-  return { tipo, nulo: !/\bNOT\s+NULL\b/i.test(linha) && !/\bPRIMARY\s+KEY\b/i.test(linha) };
+  return { tipo: type, nulo: !/\bNOT\s+NULL\b/i.test(row) && !/\bPRIMARY\s+KEY\b/i.test(row) };
 }
 
-/** Tipo da coluna no baseline, resolvendo view → tabela quando preciso. */
-function tipoDaColunaNoBanco(tabela: string, coluna: string): { tipo: string; nulo: boolean } {
-  const direto = blocoDeTabela(tabela);
-  if (direto === null) {
-    const fonte = fonteDaView(tabela);
-    if (!fonte.colunas.includes(coluna)) {
+
+function typeOfColumnInDatabase(table: string, column: string): { tipo: string; nulo: boolean } {
+  const direct = blockOfTable(table);
+  if (direct === null) {
+    const source = sourceOfView(table);
+    if (!source.colunas.includes(column)) {
       throw new Error(
-        `extrator de tipo: a view ${tabela} não projeta a coluna "${coluna}" ` +
-          `(projeta: ${fonte.colunas.join(", ")}). Campo declarado na interface que a ` +
+        `extrator de tipo: a view ${table} não projeta a coluna "${column}" ` +
+          `(projeta: ${source.colunas.join(", ")}). Campo declarado na interface que a ` +
           `view não devolve — o SELECT da tela cairia em undefined.`,
       );
     }
-    return colunaDaTabela(fonte.tabela, coluna);
+    return columnOfTable(source.tabela, column);
   }
-  return colunaDaTabela(tabela, coluna);
+  return columnOfTable(table, column);
 }
 
-/** De SQL para o tipo que o cliente supabase-js entrega em JavaScript. */
-const SQL_PARA_TS: Record<string, string> = {
+
+const SQL_TO_TS: Record<string, string> = {
   text: "string",
   varchar: "string",
   "character varying": "string",
@@ -159,8 +159,8 @@ const SQL_PARA_TS: Record<string, string> = {
   decimal: "number",
   real: "number",
   "double precision": "number",
-  // O cliente supabase-js entrega timestamp como texto ISO, nunca como Date —
-  // é o contrato do PostgREST, e é o que toda interface deste repo declara.
+
+
   date: "string",
   timestamp: "string",
   "timestamp without time zone": "string",
@@ -168,20 +168,20 @@ const SQL_PARA_TS: Record<string, string> = {
   "timestamp with time zone": "string",
 };
 
-/** Base (sem array, sem aspas) + se é array. */
-function separaArray(tipo: string): { base: string; array: boolean } {
-  const t = tipo.trim().replace(/"/g, "").trim();
+
+function separatesArray(type: string): { base: string; array: boolean } {
+  const t = type.trim().replace(/"/g, "").trim();
   if (t.endsWith("[]")) return { base: t.slice(0, -2).trim(), array: true };
   return { base: t, array: false };
 }
 
-function tipoTsDoBanco(tipoSql: string): string {
-  const { base, array } = separaArray(tipoSql);
-  const semPrecisao = base.replace(/\([^)]*\)$/, "").trim();
-  const ts = SQL_PARA_TS[semPrecisao];
+function typeTsOfDatabase(typeSql: string): string {
+  const { base, array } = separatesArray(typeSql);
+  const withoutPrecision = base.replace(/\([^)]*\)$/, "").trim();
+  const ts = SQL_TO_TS[withoutPrecision];
   if (!ts) {
     throw new Error(
-      `extrator de tipo: não sei traduzir o tipo de banco "${tipoSql}". ` +
+      `extrator de tipo: não sei traduzir o tipo de banco "${typeSql}". ` +
         `Ensinando SQL_PARA_TS é o conserto — devolver vazio compararia por vacuidade ` +
         `e diria que banco e TypeScript concordam sem ter lido nada.`,
     );
@@ -189,154 +189,154 @@ function tipoTsDoBanco(tipoSql: string): string {
   return array ? `${ts}[]` : ts;
 }
 
-function semComentarios(fonte: string): string {
-  return fonte.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
 }
 
-/** O corpo `{ ... }` de `interface X` / `type X = { ... }`, com chaves aninhadas. */
-function corpoDaInterface(fonte: string, simbolo: string): string {
-  const sem = semComentarios(fonte);
+
+function bodyOfInterface(source: string, symbol: string): string {
+  const without = withoutComments(source);
   const m =
-    new RegExp(`interface\\s+${simbolo}\\s*(?:extends[^{]*)?\\{`, "s").exec(sem) ??
-    new RegExp(`type\\s+${simbolo}\\s*=\\s*\\{`, "s").exec(sem);
+    new RegExp(`interface\\s+${symbol}\\s*(?:extends[^{]*)?\\{`, "s").exec(without) ??
+    new RegExp(`type\\s+${symbol}\\s*=\\s*\\{`, "s").exec(without);
   if (!m) {
     throw new Error(
-      `extrator de tipo: não achei \`interface ${simbolo}\` nem \`type ${simbolo} = {\` no ` +
+      `extrator de tipo: não achei \`interface ${symbol}\` nem \`type ${symbol} = {\` no ` +
         `arquivo. Mudou de nome ou de arquivo? Corrigir a cobertura é o conserto; ` +
         `apagar a cobertura NÃO — seria trocar o guard pelo defeito.`,
     );
   }
-  const inicio = m.index + m[0].length;
-  let nivel = 1;
-  for (let i = inicio; i < sem.length; i++) {
-    if (sem[i] === "{") nivel++;
-    else if (sem[i] === "}") {
-      nivel--;
-      if (nivel === 0) return sem.slice(inicio, i);
+  const start = m.index + m[0].length;
+  let level = 1;
+  for (let i = start; i < without.length; i++) {
+    if (without[i] === "{") level++;
+    else if (without[i] === "}") {
+      level--;
+      if (level === 0) return without.slice(start, i);
     }
   }
-  throw new Error(`extrator de tipo: o corpo de ${simbolo} não fecha — ensine o extrator.`);
+  throw new Error(`extrator de tipo: o corpo de ${symbol} não fecha — ensine o extrator.`);
 }
 
-function camposDaInterface(arquivo: string, simbolo: string): Map<string, string> {
-  let fonte: string;
+function fieldsOfInterface(file: string, symbol: string): Map<string, string> {
+  let source: string;
   try {
-    fonte = readFileSync(arquivo, "utf8");
+    source = readFileSync(file, "utf8");
   } catch {
     throw new Error(
-      `extrator de tipo: não consegui ler ${arquivo} (interface ${simbolo}). ` +
+      `extrator de tipo: não consegui ler ${file} (interface ${symbol}). ` +
         `O arquivo mudou de lugar? Corrigir o caminho é o conserto.`,
     );
   }
-  const corpo = corpoDaInterface(fonte, simbolo);
-  const campos = new Map<string, string>();
-  for (const m of corpo.matchAll(/^\s*([A-Za-z_]\w*)\s*\??\s*:\s*([^;\n]+)/gm)) {
-    campos.set(m[1]!, m[2]!.trim());
+  const body = bodyOfInterface(source, symbol);
+  const fields = new Map<string, string>();
+  for (const m of body.matchAll(/^\s*([A-Za-z_]\w*)\s*\??\s*:\s*([^;\n]+)/gm)) {
+    fields.set(m[1]!, m[2]!.trim());
   }
-  if (campos.size === 0) {
+  if (fields.size === 0) {
     throw new Error(
-      `extrator de tipo: ${simbolo} (${arquivo}) não rendeu campo nenhum. ` +
+      `extrator de tipo: ${symbol} (${file}) não rendeu campo nenhum. ` +
         `Isto é falha do INSTRUMENTO, não interface vazia.`,
     );
   }
-  return campos;
+  return fields;
 }
 
-/** Cache: o walk de cada raiz é feito uma vez só, não por campo e por chamada. */
-const arquivosPorRaiz = new Map<string, string[]>();
 
-function arquivosDeTipo(raiz: string): string[] {
-  const emCache = arquivosPorRaiz.get(raiz);
-  if (emCache) return emCache;
-  let lista: string[] = [];
+const filesByRoot = new Map<string, string[]>();
+
+function filesOfType(root: string): string[] {
+  const inCache = filesByRoot.get(root);
+  if (inCache) return inCache;
+  let list: string[] = [];
   try {
-    lista = (readdirSync(raiz, { recursive: true, encoding: "utf8" }) as string[]).filter(
+    list = (readdirSync(root, { recursive: true, encoding: "utf8" }) as string[]).filter(
       (r) => r.endsWith(".ts") || r.endsWith(".tsx"),
     );
   } catch {
-    lista = [];
+    list = [];
   }
-  arquivosPorRaiz.set(raiz, lista);
-  return lista;
+  filesByRoot.set(root, list);
+  return list;
 }
 
-/** O initializer de `const X = …;` (até o `;` de nível zero), em algum arquivo de tipo. */
-function iniciaisDe(nomeConst: string): string | null {
-  for (const raiz of RAIZES_DE_TIPO) {
-    for (const rel of arquivosDeTipo(raiz)) {
-      const caminho = `${raiz}/${rel}`;
-      let fonte: string;
+
+function initialsOf(nameConst: string): string | null {
+  for (const root of RAIZES_OF_TYPE) {
+    for (const rel of filesOfType(root)) {
+      const path = `${root}/${rel}`;
+      let source: string;
       try {
-        fonte = semComentarios(readFileSync(caminho, "utf8"));
+        source = withoutComments(readFileSync(path, "utf8"));
       } catch {
         continue;
       }
-      const decl = new RegExp(`\\b(?:export\\s+)?const\\s+${nomeConst}\\s*=`).exec(fonte);
+      const decl = new RegExp(`\\b(?:export\\s+)?const\\s+${nameConst}\\s*=`).exec(source);
       if (!decl) continue;
-      return iniciaisAtePontoEVirgula(fonte, decl.index + decl[0].length);
+      return initialsUntilPointEComma(source, decl.index + decl[0].length);
     }
   }
   return null;
 }
 
-function textoExpandido(nomeConst: string, vista: Set<string> = new Set()): string {
-  if (vista.has(nomeConst)) return "";
-  vista.add(nomeConst);
-  const corpo = iniciaisDe(nomeConst);
-  if (corpo === null) return "";
-  let saida = corpo;
-  for (const sp of corpo.matchAll(/\.\.\.([A-Za-z_]\w*)/g)) {
-    saida += textoExpandido(sp[1]!, vista);
+function textExpandido(nameConst: string, viewLocal: Set<string> = new Set()): string {
+  if (viewLocal.has(nameConst)) return "";
+  viewLocal.add(nameConst);
+  const body = initialsOf(nameConst);
+  if (body === null) return "";
+  let output = body;
+  for (const sp of body.matchAll(/\.\.\.([A-Za-z_]\w*)/g)) {
+    output += textExpandido(sp[1]!, viewLocal);
   }
-  return saida;
+  return output;
 }
 
-/** Os literais de `campo` dentro do initializer de `nomeConst` (com spread expandido). */
-function literaisDeCampo(nomeConst: string, campo: string): string[] {
-  return [...textoExpandido(nomeConst).matchAll(new RegExp(`\\b${campo}\\s*:\\s*"([^"]*)"`, "g"))].map(
+
+function literalsOfField(nameConst: string, field: string): string[] {
+  return [...textExpandido(nameConst).matchAll(new RegExp(`\\b${field}\\s*:\\s*"([^"]*)"`, "g"))].map(
     (x) => x[1]!,
   );
 }
 
-function iniciaisAtePontoEVirgula(fonte: string, desde: number): string {
-  let nivel = 0;
-  for (let i = desde; i < fonte.length; i++) {
-    const c = fonte[i]!;
-    if (c === "[" || c === "{" || c === "(") nivel++;
-    else if (c === "]" || c === "}" || c === ")") nivel--;
-    else if (c === ";" && nivel <= 0) return fonte.slice(desde, i);
+function initialsUntilPointEComma(source: string, since: number): string {
+  let level = 0;
+  for (let i = since; i < source.length; i++) {
+    const c = source[i]!;
+    if (c === "[" || c === "{" || c === "(") level++;
+    else if (c === "]" || c === "}" || c === ")") level--;
+    else if (c === ";" && level <= 0) return source.slice(since, i);
   }
-  return fonte.slice(desde);
+  return source.slice(since);
 }
 
-/** Um membro de união → o primitivo dele, ou LANÇA (ver `alargaIdentificador`). */
-function alargaMembro(id: string, membro: string, rhs: string): string {
-  if (/^"[^"]*"$/.test(membro)) return "string";
-  if (/^-?\d+(\.\d+)?$/.test(membro)) return "number";
 
-  // (typeof C)[number]["campo"]
-  const t = /^\(typeof\s+(\w+)\)\s*\[\s*number\s*\]\s*\[\s*"(\w+)"\s*\]$/.exec(membro);
+function widensMember(id: string, member: string, rhs: string): string {
+  if (/^"[^"]*"$/.test(member)) return "string";
+  if (/^-?\d+(\.\d+)?$/.test(member)) return "number";
+
+
+  const t = /^\(typeof\s+(\w+)\)\s*\[\s*number\s*\]\s*\[\s*"(\w+)"\s*\]$/.exec(member);
   if (t) {
-    const literais = literaisDeCampo(t[1]!, t[2]!);
-    if (literais.length === 0) {
+    const literals = literalsOfField(t[1]!, t[2]!);
+    if (literals.length === 0) {
       throw new Error(
         `extrator de tipo: ${id} deriva de (typeof ${t[1]})[number]["${t[2]}"], mas não ` +
           `achei nenhum literal de ${t[2]} nas constantes citadas. Lista vazia aqui seria ` +
           `comparação por vacuidade — ensine o extrator.`,
       );
     }
-    if (literais.every((v) => typeof v === "string")) return "string";
+    if (literals.every((v) => typeof v === "string")) return "string";
     throw new Error(
       `extrator de tipo: ${id} não é união de string e este extritor não sabe alargar ` +
         `o tipo — ensine, em vez de chutar.`,
     );
   }
 
-  // typeof C, com `const C = "literal"` (ex.: `typeof PROVEDOR_POR_ASSINATURA`)
-  const c = /^typeof\s+(\w+)$/.exec(membro);
+
+  const c = /^typeof\s+(\w+)$/.exec(member);
   if (c) {
-    const corpo = iniciaisDe(c[1]!)?.trim() ?? null;
-    if (corpo !== null && /^"[^"]*"(\s+as\s+const)?$/.test(corpo)) return "string";
+    const body = initialsOf(c[1]!)?.trim() ?? null;
+    if (body !== null && /^"[^"]*"(\s+as\s+const)?$/.test(body)) return "string";
   }
 
   throw new Error(
@@ -346,25 +346,25 @@ function alargaMembro(id: string, membro: string, rhs: string): string {
   );
 }
 
-function alargaIdentificador(id: string): string {
+function widensIdentifier(id: string): string {
   if (/^(string|number|boolean)$/.test(id)) return id;
-  for (const raiz of RAIZES_DE_TIPO) {
-    for (const rel of arquivosDeTipo(raiz)) {
-      const caminho = `${raiz}/${rel}`;
-      let fonte: string;
+  for (const root of RAIZES_OF_TYPE) {
+    for (const rel of filesOfType(root)) {
+      const path = `${root}/${rel}`;
+      let source: string;
       try {
-        fonte = semComentarios(readFileSync(caminho, "utf8"));
+        source = withoutComments(readFileSync(path, "utf8"));
       } catch {
         continue;
       }
-      const decl = new RegExp(`\\b(?:export\\s+)?type\\s+${id}\\s*=\\s*([^;]+);`).exec(fonte);
+      const decl = new RegExp(`\\b(?:export\\s+)?type\\s+${id}\\s*=\\s*([^;]+);`).exec(source);
       if (!decl) continue;
       const rhs = decl[1]!.replace(/\s+/g, " ").trim();
 
-      // Uma união alarga quando TODO membro alarga ao MESMO primitivo. O `|`
-      // inicial da forma multilinha produz um membro vazio, que não é membro.
-      const membros = rhs.split("|").map((s) => s.trim()).filter(Boolean);
-      const primitivos = new Set(membros.map((m) => alargaMembro(id, m, rhs)));
+
+
+      const members = rhs.split("|").map((s) => s.trim()).filter(Boolean);
+      const primitivos = new Set(members.map((m) => widensMember(id, m, rhs)));
       if (primitivos.size === 1) return [...primitivos][0]!;
       throw new Error(
         `extrator de tipo: ${id} (= \`${rhs.slice(0, 80)}\`) une primitivos diferentes ` +
@@ -375,116 +375,116 @@ function alargaIdentificador(id: string): string {
   throw new Error(`extrator de tipo: não achei a declaração de \`${id}\` em nenhuma raiz.`);
 }
 
-/** Tipo declarado no campo → primitivo alargado + nulidade declarada. */
-function tipoTs(declarado: string): { ts: string; nulo: boolean } {
-  const bruto = declarado.trim();
-  const membros = bruto.split("|").map((s) => s.trim()).filter(Boolean);
-  const semNulo = membros.filter((m) => m !== "null" && m !== "undefined");
-  const nulo = semNulo.length !== membros.length;
-  if (semNulo.length === 0) {
+
+function typeTs(declared: string): { ts: string; nulo: boolean } {
+  const bruto = declared.trim();
+  const members = bruto.split("|").map((s) => s.trim()).filter(Boolean);
+  const withoutNulo = members.filter((m) => m !== "null" && m !== "undefined");
+  const nulo = withoutNulo.length !== members.length;
+  if (withoutNulo.length === 0) {
     throw new Error(`extrator de tipo: \`${bruto}\` não tem tipo nenhum além de null.`);
   }
-  const tipos = new Set(semNulo.map(alargaMembroDoCampo));
-  if (tipos.size > 1) {
+  const types = new Set(withoutNulo.map(widensMemberOfField));
+  if (types.size > 1) {
     throw new Error(
       `extrator de tipo: \`${bruto}\` é união de tipos diferentes ` +
-        `(${[...tipos].join(", ")}) — não sei alargar sem chutar. Ensine o extrator.`,
+        `(${[...types].join(", ")}) — não sei alargar sem chutar. Ensine o extrator.`,
     );
   }
-  return { ts: [...tipos][0]!, nulo };
+  return { ts: [...types][0]!, nulo };
 }
 
-/** Um membro não-nulo do tipo declarado no campo → primitivo, com `[]` preservado. */
-function alargaMembroDoCampo(membro: string): string {
-  let um = membro.replace(/^\(|\)$/g, "").trim();
+
+function widensMemberOfField(member: string): string {
+  let one = member.replace(/^\(|\)$/g, "").trim();
   let array = false;
-  if (um.endsWith("[]")) {
+  if (one.endsWith("[]")) {
     array = true;
-    um = um.slice(0, -2).trim();
+    one = one.slice(0, -2).trim();
   }
-  const base = /^(string|number|boolean)$/.test(um) ? um : alargaIdentificador(um);
+  const base = /^(string|number|boolean)$/.test(one) ? one : widensIdentifier(one);
   return array ? `${base}[]` : base;
 }
 
-/** Arquivos de produção que materializam `simbolo` atrás de `as unknown as`. */
-function sitesComCastDesconhecido(simbolo: string): string[] {
+
+function spotsWithCastUnknown(symbol: string): string[] {
   const achados: string[] = [];
-  for (const raiz of RAIZES_DE_TIPO) {
-    for (const rel of arquivosDeTipo(raiz)) {
-      const caminho = `${raiz}/${rel}`;
-      let fonte: string;
+  for (const root of RAIZES_OF_TYPE) {
+    for (const rel of filesOfType(root)) {
+      const path = `${root}/${rel}`;
+      let source: string;
       try {
-        fonte = readFileSync(caminho, "utf8");
+        source = readFileSync(path, "utf8");
       } catch {
         continue;
       }
-      if (fonte.includes(`as unknown as ${simbolo}`)) achados.push(caminho);
+      if (source.includes(`as unknown as ${symbol}`)) achados.push(path);
     }
   }
   return achados.sort();
 }
 
-describe("extrator de tipo: união no campo", () => {
-  it("alarga quando todo membro alarga ao mesmo primitivo", () => {
-    expect(tipoTs("ProvedorComChave | ServiceProvider")).toEqual({ ts: "string", nulo: false });
+describe("type extractor: union in field", () => {
+  it("enlarges when every member enlarges to the same primitive", () => {
+    expect(typeTs("ProvedorComChave | ServiceProvider")).toEqual({ ts: "string", nulo: false });
   });
 
-  it("LANÇA quando os membros alargam a primitivos diferentes", () => {
-    // Sem este caso, ensinar a união viraria aceitar qualquer união.
-    expect(() => tipoTs("string | number")).toThrow(/união de tipos diferentes/);
+  it("RELEASE when members extend to different primitives", () => {
+
+    expect(() => typeTs("string | number")).toThrow(/união de tipos diferentes/);
   });
 });
 
-describe("tipo de coluna: banco × TypeScript", () => {
-  it("a lista de coberturas não pode vir vazia", () => {
-    // Sem esta guarda, esvaziar COBERTURAS faria a suíte passar sem verificar
-    // nada — verde vácuo no nível do arquivo.
+describe("column type: bank × TypeScript", () => {
+  it("the toppings list cannot be empty", () => {
+
+
     expect(COBERTURAS.length).toBeGreaterThan(0);
   });
 
-  for (const cobertura of COBERTURAS) {
-    const campos = camposDaInterface(cobertura.arquivo, cobertura.simbolo);
+  for (const coverage of COBERTURAS) {
+    const fields = fieldsOfInterface(coverage.arquivo, coverage.simbolo);
 
-    it(`${cobertura.simbolo} declara campo nenhum?`, () => {
+    it(`${coverage.simbolo} declares no field?`, () => {
       expect(
-        campos.size,
-        `extrator de tipo: ${cobertura.simbolo} não rendeu campo — falha do INSTRUMENTO`,
+        fields.size,
+        `extrator de tipo: ${coverage.simbolo} não rendeu campo — falha do INSTRUMENTO`,
       ).toBeGreaterThan(0);
     });
 
-    for (const [campo, declarado] of campos) {
-      it(`${cobertura.tabela}.${campo} tem o mesmo tipo que ${cobertura.simbolo} declara`, () => {
-        const noBanco = tipoDaColunaNoBanco(cobertura.tabela, campo);
-        const esperado = tipoTsDoBanco(noBanco.tipo);
-        const noTs = tipoTs(declarado);
+    for (const [field, declared] of fields) {
+      it(`${coverage.tabela}.${field} has the same type as ${coverage.simbolo} declares`, () => {
+        const inDatabase = typeOfColumnInDatabase(coverage.tabela, field);
+        const expected = typeTsOfDatabase(inDatabase.tipo);
+        const inTs = typeTs(declared);
 
         expect(
-          noTs.ts,
+          inTs.ts,
           `divergência de TIPO — o compilador NÃO pega esta, porque o valor entra por ` +
             `\`as unknown as\`:\n` +
-            `  banco (${cobertura.tabela}.${campo}): ${noBanco.tipo} → ${esperado}\n` +
-            `  ${cobertura.simbolo} (${cobertura.arquivo}) declara: ${declarado} → ${noTs.ts}`,
-        ).toBe(esperado);
+            `  banco (${coverage.tabela}.${field}): ${inDatabase.tipo} → ${expected}\n` +
+            `  ${coverage.simbolo} (${coverage.arquivo}) declara: ${declared} → ${inTs.ts}`,
+        ).toBe(expected);
 
         expect(
-          noTs.nulo,
-          `divergência de NULIDADE em ${cobertura.tabela}.${campo}: o banco diz ` +
-            `${noBanco.nulo ? "nullable" : "NOT NULL"}, o TypeScript declara ` +
-            `${noTs.nulo ? "nullable" : "obrigatório"} (\`${declarado}\`). ` +
+          inTs.nulo,
+          `divergência de NULIDADE em ${coverage.tabela}.${field}: o banco diz ` +
+            `${inDatabase.nulo ? "nullable" : "NOT NULL"}, o TypeScript declara ` +
+            `${inTs.nulo ? "nullable" : "obrigatório"} (\`${declared}\`). ` +
             `O lado que mente é o do TypeScript — o baseline é a fonte.`,
-        ).toBe(noBanco.nulo);
+        ).toBe(inDatabase.nulo);
       });
     }
 
-    it(`${cobertura.simbolo} não é materializado atrás de \`as unknown as\``, () => {
-      const sites = sitesComCastDesconhecido(cobertura.simbolo);
+    it(`${coverage.simbolo} is not materialized behind \`as unknown as\``, () => {
+      const spots = spotsWithCastUnknown(coverage.simbolo);
       expect(
-        sites,
-        `\`as unknown as ${cobertura.simbolo}[]\` desliga a checagem na hora em que o dado ` +
+        spots,
+        `\`as unknown as ${coverage.simbolo}[]\` desliga a checagem na hora em que o dado ` +
           `entra — foi assim que \`models_available: number\` sobreviveu ao typecheck e ` +
-          `chegou à tela (#533). Use a asserção verificável (\`as ${cobertura.simbolo}[]\`): ` +
+          `chegou à tela (#533). Use a asserção verificável (\`as ${coverage.simbolo}[]\`): ` +
           `o tsc recusa se os dois lados não forem comparáveis.\n` +
-          `  sites: ${sites.join(", ") || "(nenhum)"}`,
+          `  sites: ${spots.join(", ") || "(nenhum)"}`,
       ).toEqual([]);
     });
   }

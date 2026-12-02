@@ -1,29 +1,20 @@
-/** O TEXTO DO AVISO `event_dead` — um texto, os DOIS drenos que desistem. */
 
-/**
- * O rótulo que separa o que a pessoa lê do que o suporte precisa. Um só, para
- * todo aviso que carrega detalhe técnico dizer isso do mesmo jeito.
- */
+
+
 export const DETALHE_TECNICO = "Technical detail, for whoever provides support:";
 
 export interface EventoMorto {
   eventType: string;
-  /** Quantas vezes o evento foi tentado, contando a que o matou. Zero: a entrada passou da janela sem ser tentada. */
+
   tentativas: number;
   motivo: string;
-  /**
-   * O que deixou de acontecer, dito por quem opera. Sem isto o título cai no
-   * genérico — o dreno de handlers não sabe traduzir cada tipo que carrega.
-   */
+
   efeito?: { titulo: string; consequencia: string; rearme: string };
 }
 
 export type EfeitoDoEvento = NonNullable<EventoMorto["efeito"]>;
 
-/**
- * O despacho da IA que morreu — a família que nenhum outro aviso pode esconder.
- * O `titulo` é a chave do dedupe dos DOIS drenos:
- */
+
 export const IA_QUE_NAO_RESPONDEU = {
   titulo: "The AI stopped replying to a customer message",
   consequencia:
@@ -32,7 +23,7 @@ export const IA_QUE_NAO_RESPONDEU = {
     "While this warning is open, other AI replies that stop trying don't open a new warning: once the cause is fixed, mark it as resolved to be notified again.",
 } as const;
 
-/** A mensagem do cliente que o banco não conseguiu gravar — a terceira família. */
+
 export const MENSAGEM_QUE_NAO_ENTROU = {
   titulo: "A WhatsApp message didn't make it into the CRM",
   consequencia:
@@ -41,10 +32,7 @@ export const MENSAGEM_QUE_NAO_ENTROU = {
     "While this warning is open, other messages that also don't come in don't open a new warning: after checking, mark it as resolved to be notified again.",
 } as const;
 
-/**
- * A mensagem do NÚMERO OFICIAL que o reprocessamento não conseguiu gravar — a
- * quarta família, irmã da terceira.
- */
+
 export const MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU = {
   titulo: "A message to the official number didn't make it into the CRM",
   consequencia:
@@ -53,10 +41,7 @@ export const MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU = {
     "While this warning is open, other messages to the official number that also don't come in don't open a new warning: after checking, mark it as resolved to be notified again.",
 } as const;
 
-/**
- * A mensagem do NÚMERO OFICIAL que entrou, mas cuja ingestão parou no meio e passou
- * da janela de retomada: a quinta família.
- */
+
 export const MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO = {
   titulo: "A message to the official number was left unhandled",
   consequencia:
@@ -65,34 +50,34 @@ export const MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO = {
     "While this warning is open, other messages in the same situation don't open a new warning: after checking, mark it as resolved to be notified again.",
 } as const;
 
-/** O aviso da quarta ou da quinta família: o que aconteceu e o que fazer primeiro, o técnico no fim. */
+
 export function avisoDaMensagemDoNumeroOficial(
-  evento: { eventType: string; tentativas: number; motivo: string },
-  efeito: EfeitoDoEvento = MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU,
+  event: { eventType: string; tentativas: number; motivo: string },
+  effect: EfeitoDoEvento = MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU,
 ): { title: string; body: string } {
-  return avisoDeEventoMorto({ ...evento, efeito });
+  return avisoDeEventoMorto({ ...event, efeito: effect });
 }
 
 export const TITULO_GENERICO = "An automatic task stopped trying";
 
-const CONSEQUENCIA_GENERICA =
+const CONSEQUENCE_GENERIC =
   "An automatic system task failed and stopped trying: what it was going to do didn't happen, and won't be tried again.";
 
-const REARME_GENERICO =
+const REARMING_GENERIC =
   "While this warning is open, other automatic tasks that stop trying don't open a new warning (an AI that stops replying to a customer opens its own): once the cause is fixed, mark it as resolved to be notified again.";
 
-function contagemDeTentativas(n: number): string {
+function countOfAttempts(n: number): string {
   if (n === 0) return "no attempt";
   return n === 1 ? "1 tentativa" : `${n} tentativas`;
 }
 
-export function avisoDeEventoMorto(evento: EventoMorto): { title: string; body: string } {
+export function avisoDeEventoMorto(eventLocal: EventoMorto): { title: string; body: string } {
   return {
-    title: evento.efeito?.titulo ?? TITULO_GENERICO,
+    title: eventLocal.efeito?.titulo ?? TITULO_GENERICO,
     body:
-      `${evento.efeito?.consequencia ?? CONSEQUENCIA_GENERICA} ` +
-      `${evento.efeito?.rearme ?? REARME_GENERICO} ` +
-      `${DETALHE_TECNICO} evento ${evento.eventType}, ${contagemDeTentativas(evento.tentativas)}; ` +
-      `motivo: ${evento.motivo.slice(0, 400)}`,
+      `${eventLocal.efeito?.consequencia ?? CONSEQUENCE_GENERIC} ` +
+      `${eventLocal.efeito?.rearme ?? REARMING_GENERIC} ` +
+      `${DETALHE_TECNICO} evento ${eventLocal.eventType}, ${countOfAttempts(eventLocal.tentativas)}; ` +
+      `motivo: ${eventLocal.motivo.slice(0, 400)}`,
   };
 }

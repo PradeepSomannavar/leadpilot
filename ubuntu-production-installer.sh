@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Porta de entrada para instalar o DeskcommCRM em produção numa VPS Ubuntu.
-# A entrevista, a geração do .env e a orquestração da stack continuam no
-# instalador self-host canônico para que haja uma única fonte de verdade.
+# Gateway to install DeskcommCRM in production on an Ubuntu VPS. The
+# interview, .env generation, and stack orchestration continue in the
+# canonical self-host installer so there is a single source of truth.
 
 set -Eeuo pipefail
 
@@ -115,8 +115,8 @@ main() {
 
   command -v docker >/dev/null 2>&1 || die "Docker foi instalado, mas não apareceu no PATH."
 
-  # O daemon pode estar disponível só para root. Nesse caso toda a entrevista
-  # roda com sudo, mantendo o .env e os crons sob o mesmo dono da instalação.
+  # The daemon may only be available to root. In this case, the entire interview
+  # runs with sudo, keeping the .env and crons under the same installation owner.
   local -a executor=(bash)
   if docker info >/dev/null 2>&1; then
     docker compose version >/dev/null 2>&1 || die "Docker Compose v2 não está disponível."

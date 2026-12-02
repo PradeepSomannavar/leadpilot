@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/** `true` = quebra o silêncio; `false` = é observação e o relógio segue correndo. */
-const TIPOS: Array<[tipo: string, quebraOSilencio: boolean, porque: string]> = [
+
+const TYPES: Array<[tipo: string, quebraOSilencio: boolean, porque: string]> = [
   ["ai_turn", true, "a IA falou com o cliente"],
   ["note", true, "alguém registrou trabalho no negócio"],
   ["lead_edited", true, "humano mexeu nos dados"],
@@ -17,15 +17,15 @@ const TIPOS: Array<[tipo: string, quebraOSilencio: boolean, porque: string]> = [
   ["lead_reactivated", false, "observação de sistema, ninguém falou com ninguém"],
 ];
 
-function medirRelogio(tipo: string): { antes: string; depois: string } {
+function measureClock(type: string): { antes: string; depois: string } {
   const org = randomUUID();
   const pipe = randomUUID();
   const stage = randomUUID();
   const lead = randomUUID();
-  const saida = sql(`
+  const output = sql(`
     begin;
     insert into public.organizations (id, slug, legal_name, display_name)
-      values ('${org}', 'relogio-${tipo}', 'Relogio ${tipo}', 'Relogio ${tipo}');
+      values ('${org}', 'relogio-${type}', 'Relogio ${type}', 'Relogio ${type}');
     insert into public.crm_pipelines (id, organization_id, name, slug)
       values ('${pipe}', '${org}', 'Relogio', 'relogio');
     insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position)
@@ -39,36 +39,36 @@ function medirRelogio(tipo: string): { antes: string; depois: string } {
 
     insert into public.crm_lead_activities
       (organization_id, lead_id, type, source_module, source_id, performed_at, actor_kind, evidence)
-      values ('${org}', '${lead}', '${tipo}', 'crm', '${lead}', now(), 'system', '{}'::jsonb);
+      values ('${org}', '${lead}', '${type}', 'crm', '${lead}', now(), 'system', '{}'::jsonb);
 
     select last_activity_at from public.crm_leads where id = '${lead}';
     rollback;
   `);
-  const linhas = saida.split("\n").filter((l) => l.includes("+00"));
-  return { antes: linhas[0] ?? "", depois: linhas[1] ?? "" };
+  const rows = output.split("\n").filter((l) => l.includes("+00"));
+  return { antes: rows[0] ?? "", depois: rows[1] ?? "" };
 }
 
-describe("0079 · o relógio do silêncio", () => {
+describe("0079 · the silent clock", () => {
   afterEach(() => {
     sql(`analyze public.crm_leads;`);
   });
 
-  for (const [tipo, quebraOSilencio, porque] of TIPOS) {
-    it(`${tipo}: ${quebraOSilencio ? "ANDA" : "não anda"} — ${porque}`, () => {
-      const { antes, depois } = medirRelogio(tipo);
-      // As duas leituras têm de EXISTIR: comparar "" com "" passaria em
-      // qualquer cenário, inclusive com o INSERT falhando calado.
-      expect(antes).not.toBe("");
-      expect(depois).not.toBe("");
-      if (quebraOSilencio) expect(depois).not.toBe(antes);
-      else expect(depois).toBe(antes);
+  for (const [type, breaksSilence, why] of TYPES) {
+    it(`${type}: ${breaksSilence ? "ANDA" : "não anda"} — ${why}`, () => {
+      const { antes: before, depois: after } = measureClock(type);
+
+
+      expect(before).not.toBe("");
+      expect(after).not.toBe("");
+      if (breaksSilence) expect(after).not.toBe(before);
+      else expect(after).toBe(before);
     });
   }
 
-  it("o ciclo NÃO se autodestrói: constatar o silêncio não o quebra", () => {
-    const { antes, depois } = medirRelogio("lead_cooled");
-    const idade = (iso: string): number => (Date.now() - new Date(iso).getTime()) / 3_600_000;
-    expect(idade(antes)).toBeGreaterThan(700); // ~30 dias
-    expect(depois).toBe(antes);
+  it("the cycle does NOT self-destruct: observing silence does not break it", () => {
+    const { antes: before, depois: after } = measureClock("lead_cooled");
+    const age = (iso: string): number => (Date.now() - new Date(iso).getTime()) / 3_600_000;
+    expect(age(before)).toBeGreaterThan(700);
+    expect(after).toBe(before);
   });
 });

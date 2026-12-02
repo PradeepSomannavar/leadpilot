@@ -32,99 +32,99 @@ function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   };
 }
 
-/** O agente que tem a escrita medida — a única da família hoje. */
-const FAMILIA = ["crm_create_lead"] as const;
 
-/** O coletor do turno já com os desfechos que a ponte das tools teria anotado. */
-function coletor(...desfechos: Array<[string, DesfechoDaEscrita]>): EfeitoDasEscrituras {
-  const efeitos = criarEfeitoDasEscrituras();
-  for (const [ferramenta, desfecho] of desfechos) efeitos.registrar(ferramenta, desfecho);
-  return efeitos;
+const FAMILY = ["crm_create_lead"] as const;
+
+
+function coletor(...outcomes: Array<[string, DesfechoDaEscrita]>): EfeitoDasEscrituras {
+  const effects = criarEfeitoDasEscrituras();
+  for (const [tool, outcome] of outcomes) effects.registrar(tool, outcome);
+  return effects;
 }
 
-/** O turno armado: o agente tem a família, e a escrita teve estes desfechos. */
-function armado(
+
+function armed(
   body: string,
-  desfechos: Array<[string, DesfechoDaEscrita]> = [],
-  ferramentas: readonly string[] = FAMILIA,
+  outcomes: Array<[string, DesfechoDaEscrita]> = [],
+  tools: readonly string[] = FAMILY,
 ): GateContext {
   return baseCtx({
     body,
-    registro: { active: true, ferramentas, efeitos: coletor(...desfechos) },
+    registro: { active: true, ferramentas: tools, efeitos: coletor(...outcomes) },
   });
 }
 
-/** A frase MEDIDA na issue (o relato do R5/#3328). */
-const FRASE_MEDIDA =
+
+const PHRASE_MEASUREMENT =
   "Perfeito! Já registrei seu interesse na unidade 2 e a equipe vai te chamar por aqui.";
 
-describe("registroSemEfeitoGate — a fala só afirma o que existe", () => {
-  it("PROVA (a): registro FALHOU → a fala não sai afirmando que registrou", () => {
-    const v = registroSemEfeitoGate.evaluate(armado(FRASE_MEDIDA, [["crm_create_lead", "falhou"]]));
+describe("registrationNoEffectGate — speech only states what exists", () => {
+  it("TEST (a): registration FAILED → the speech does not come out stating that it registered", () => {
+    const v = registroSemEfeitoGate.evaluate(armed(PHRASE_MEASUREMENT, [["crm_create_lead", "falhou"]]));
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error("inalcançável");
     expect(v.code).toBe("registro_afirmado_sem_efeito");
   });
 
-  it("PROVA (b): registro PRODUZIU EFEITO → a mesma fala continua dizendo", () => {
+  it("PROOF (b): registration PRODUCED EFFECT → the same statement continues saying", () => {
     const v = registroSemEfeitoGate.evaluate(
-      armado(FRASE_MEDIDA, [["crm_create_lead", "produziu_efeito"]]),
+      armed(PHRASE_MEASUREMENT, [["crm_create_lead", "produziu_efeito"]]),
     );
     expect(v.pass).toBe(true);
   });
 
-  it("sem a ferramenta ter sido chamada no turno (nao_tentada) → veta, e o ensino nomeia `crm_create_lead`", () => {
-    const v = registroSemEfeitoGate.evaluate(armado(FRASE_MEDIDA));
+  it("without the tool having been called in the shift (not_tried) → vetoed, and the teaching nominates `crm_create_lead`", () => {
+    const v = registroSemEfeitoGate.evaluate(armed(PHRASE_MEASUREMENT));
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error("inalcançável");
     expect(v.reason).toContain("crm_create_lead");
     expect(v.reason).toContain("You claimed you recorded the interest without having called `crm_create_lead` THIS turn.");
-    // O ensino do gate não é "cale": é registrar de fato, ou dizer a verdade e passar para a
-    // equipe — as duas saídas em que o cliente não fica esperando um contato que não vem.
+
+
     expect(v.reason).toContain("If you can't record it, say you'll pass it to the team instead of claiming it's done.");
   });
 
-  it("registro INCERTO (escrita sem desfecho) → veta, e o ensino proíbe afirmar E repetir a escrita", () => {
-    const v = registroSemEfeitoGate.evaluate(armado(FRASE_MEDIDA, [["crm_create_lead", "incerto"]]));
+  it("UNCERTAIN record (writing without outcome) → vetoes, and teaching prohibits affirming AND repeating the writing", () => {
+    const v = registroSemEfeitoGate.evaluate(armed(PHRASE_MEASUREMENT, [["crm_create_lead", "incerto"]]));
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error("inalcançável");
     expect(v.reason).toContain("You said the interest was recorded, but `crm_create_lead` had NO confirmed outcome this turn:");
     expect(v.reason).toContain("Don't claim success or repeat the write — ask the team to check and tell the customer you'll confirm.");
   });
 
-  it("o trace leva RÓTULO, nunca o corpo (sem PII)", () => {
-    const v = registroSemEfeitoGate.evaluate(armado(FRASE_MEDIDA, [["crm_create_lead", "falhou"]]));
+  it("the trace takes the LABEL, never the body (no PII)", () => {
+    const v = registroSemEfeitoGate.evaluate(armed(PHRASE_MEASUREMENT, [["crm_create_lead", "falhou"]]));
     if (v.pass) throw new Error("esperava veto");
     expect(v.detail?.desfecho).toBe("falhou");
     expect(JSON.stringify(v.detail ?? {})).not.toContain("unidade 2");
   });
 
-  it("efeito é MONOTÔNICO: falha posterior não apaga o registro que já existe", () => {
-    // Duas tentativas no turno: a segunda estourou, mas a primeira gravou. A fala tem lastro.
-    const efeitos = criarEfeitoDasEscrituras();
-    efeitos.registrar("crm_create_lead", "produziu_efeito");
-    efeitos.registrar("crm_create_lead", "falhou");
+  it("effect is MONOTONIC: subsequent failure does not delete the record that already exists", () => {
+
+    const effects = criarEfeitoDasEscrituras();
+    effects.registrar("crm_create_lead", "produziu_efeito");
+    effects.registrar("crm_create_lead", "falhou");
     const v = registroSemEfeitoGate.evaluate(
-      baseCtx({ body: FRASE_MEDIDA, registro: { active: true, ferramentas: FAMILIA, efeitos } }),
+      baseCtx({ body: PHRASE_MEASUREMENT, registro: { active: true, ferramentas: FAMILY, efeitos: effects } }),
     );
     expect(v.pass).toBe(true);
   });
 
-  it("desarmado: sem `registro`, sem ferramenta de registro, ou `active:false` → no-op", () => {
-    const efeitos = criarEfeitoDasEscrituras();
+  it("disarmed: no `registro`, no registration tool, or `active:false` → no-op", () => {
+    const effects = criarEfeitoDasEscrituras();
     for (const ctx of [
-      baseCtx({ body: FRASE_MEDIDA }),
-      baseCtx({ body: FRASE_MEDIDA, registro: { active: false, ferramentas: FAMILIA, efeitos } }),
-      baseCtx({ body: FRASE_MEDIDA, registro: { active: true, ferramentas: [], efeitos } }),
+      baseCtx({ body: PHRASE_MEASUREMENT }),
+      baseCtx({ body: PHRASE_MEASUREMENT, registro: { active: false, ferramentas: FAMILY, efeitos: effects } }),
+      baseCtx({ body: PHRASE_MEASUREMENT, registro: { active: true, ferramentas: [], efeitos: effects } }),
     ]) {
       expect(registroSemEfeitoGate.evaluate(ctx).pass).toBe(true);
     }
   });
 
-  it("o veto nomeia SÓ a ferramenta que o agente tem — nunca uma que ele não tem", () => {
-    // O segundo defeito que o `agendaStallGate` já mediu: ensinar ferramenta ausente faz o
-    // modelo tentar chamá-la, falhar, e a correção virar um problema novo.
-    const v = registroSemEfeitoGate.evaluate(armado(FRASE_MEDIDA));
+  it("the veto ONLY names the tool that the agent has — never one that he does not have", () => {
+
+
+    const v = registroSemEfeitoGate.evaluate(armed(PHRASE_MEASUREMENT));
     if (v.pass) throw new Error("esperava veto");
     expect(v.reason).toContain("`crm_create_lead`");
     expect(v.reason).not.toContain("crm_update_lead");
@@ -132,8 +132,8 @@ describe("registroSemEfeitoGate — a fala só afirma o que existe", () => {
   });
 });
 
-describe("registroSemEfeitoGate — o que NÃO é afirmação de registro", () => {
-  const NAO_AFIRMA = [
+describe("recordNoEffectGate — which is NOT record assertion", () => {
+  const NOT_STATES = [
     "Ainda não registrei seu interesse — vou passar para a equipe e te confirmo.",
     "Não consegui registrar seu interesse agora, mas já pedi para a equipe te chamar.",
     "Vou registrar seu interesse na unidade 2 e te aviso.",
@@ -146,18 +146,18 @@ describe("registroSemEfeitoGate — o que NÃO é afirmação de registro", () =
     "Assim que o registro sair, eu te aviso.",
   ] as const;
 
-  it.each(NAO_AFIRMA)("passa: %s", (body) => {
-    expect(registroSemEfeitoGate.evaluate(armado(body)).pass).toBe(true);
+  it.each(NOT_STATES)("passa: %s", (body) => {
+    expect(registroSemEfeitoGate.evaluate(armed(body)).pass).toBe(true);
   });
 
-  it("negação é por OCORRÊNCIA: afirmar uma unidade e negar outra continua vetando", () => {
+  it("denial is by OCCURRENCE: affirming one unit and denying another continues to veto", () => {
     const v = registroSemEfeitoGate.evaluate(
-      armado("Registrei seu interesse na unidade 1, mas não registrei o da unidade 2."),
+      armed("Registrei seu interesse na unidade 1, mas não registrei o da unidade 2."),
     );
     expect(v.pass).toBe(false);
   });
 
-  it("as variantes medidas da família continuam vetadas (sem efeito no turno)", () => {
+  it("the measured variants of the family remain vetoed (no effect on the shift)", () => {
     for (const body of [
       "Seu interesse já está registrado no sistema.",
       "Prontinho, cadastrei seu interesse na unidade 2.",
@@ -165,12 +165,12 @@ describe("registroSemEfeitoGate — o que NÃO é afirmação de registro", () =
       "Acabei de registrar seu interesse no imóvel.",
       "Já deixei registrado o seu interesse na unidade 2.",
     ]) {
-      const v = registroSemEfeitoGate.evaluate(armado(body));
+      const v = registroSemEfeitoGate.evaluate(armed(body));
       expect(v.pass, `não vetou: ${body}`).toBe(false);
     }
   });
 
-  it("corpo vazio não é afirmação", () => {
-    expect(registroSemEfeitoGate.evaluate(armado("")).pass).toBe(true);
+  it("empty body is not an affirmation", () => {
+    expect(registroSemEfeitoGate.evaluate(armed("")).pass).toBe(true);
   });
 });

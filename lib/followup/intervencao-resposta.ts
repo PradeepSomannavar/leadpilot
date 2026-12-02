@@ -1,35 +1,35 @@
-/** De falha de intervenção para resposta HTTP — um mapa só, quatro rotas. */
+
 import { fail } from "@/lib/api/wrappers";
 import type { FalhaDaIntervencao } from "./intervencao";
 
 export function respostaDaFalha(
-  falha: FalhaDaIntervencao,
+  failure: FalhaDaIntervencao,
   requestId: string,
-  t: (texto: string) => string,
+  t: (text: string) => string,
 ) {
-  switch (falha.codigo) {
+  switch (failure.codigo) {
     case "nao_encontrado":
-      return fail("not_found", t(falha.mensagem), 404, { requestId });
+      return fail("not_found", t(failure.mensagem), 404, { requestId });
     case "estado_incompativel":
     case "motor_ocupado":
-      // 409, e a MENSAGEM carrega a diferença: "mudou de estado" e "o automático
-      // está executando agora" pedem coisas diferentes de quem clicou (recarregar …
-      return fail("state_conflict", t(falha.mensagem), 409, {
+
+
+      return fail("state_conflict", t(failure.mensagem), 409, {
         requestId,
-        details: { motivo: falha.codigo },
+        details: { motivo: failure.codigo },
       });
     case "caminho_invalido":
-      return fail("invalid_request", t(falha.mensagem), 400, { requestId, details: falha.detalhes });
+      return fail("invalid_request", t(failure.mensagem), 400, { requestId, details: failure.detalhes });
     case "sem_caminho":
     case "escolha_necessaria":
-      return fail("unprocessable_entity", t(falha.mensagem), 422, {
+      return fail("unprocessable_entity", t(failure.mensagem), 422, {
         requestId,
-        details: { motivo: falha.codigo, ...(falha.detalhes as Record<string, unknown> | undefined) },
+        details: { motivo: failure.codigo, ...(failure.detalhes as Record<string, unknown> | undefined) },
       });
     case "adiamento_invalido":
-      return fail("validation_failed", t(falha.mensagem), 422, { requestId, details: falha.detalhes });
+      return fail("validation_failed", t(failure.mensagem), 422, { requestId, details: failure.detalhes });
     case "erro_interno":
-      // Texto de driver/Postgres — nunca traduzir (doutrina do repo).
-      return fail("internal_error", falha.mensagem, 500, { requestId });
+
+      return fail("internal_error", failure.mensagem, 500, { requestId });
   }
 }

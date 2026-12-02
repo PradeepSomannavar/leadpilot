@@ -7,15 +7,15 @@ beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
-const resposta = (data: unknown, status = 200) =>
+const response = (data: unknown, status = 200) =>
   Promise.resolve(
     new Response(JSON.stringify(status < 400 ? { data } : { error: data }), { status }),
   );
 
-describe("GruposSheet", () => {
-  it("lista os grupos com o estado de cada um", async () => {
+describe("Group sheet", () => {
+  it("Lists groups with their individual states", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([
+      response([
         { chatId: "1@g.us", subject: "Cliente A", enabled: true, enabledAt: "2026-09-23T00:00:00Z", presente: true },
         { chatId: "2@g.us", subject: "Família", enabled: false, enabledAt: null, presente: true },
       ]),
@@ -27,9 +27,9 @@ describe("GruposSheet", () => {
     expect(screen.getByRole("switch", { name: /Família/ })).not.toBeChecked();
   });
 
-  it("ao ligar o primeiro grupo, avisa sobre o volume antes de enviar", async () => {
+  it("Enabling the first group warns about volume before sending", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([{ chatId: "2@g.us", subject: "Família", enabled: false, enabledAt: null, presente: true }]),
+      response([{ chatId: "2@g.us", subject: "Família", enabled: false, enabledAt: null, presente: true }]),
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     fireEvent.click(await screen.findByRole("switch", { name: /Família/ }));
@@ -37,25 +37,25 @@ describe("GruposSheet", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("falha do WhatsApp mantém a chave desligada e mostra o erro", async () => {
+  it("WhatsApp failure keeps the switch off and shows the error", async () => {
     fetchMock
       .mockReturnValueOnce(
-        resposta([
+        response([
           { chatId: "1@g.us", subject: "A", enabled: false, enabledAt: null, presente: true },
           { chatId: "2@g.us", subject: "B", enabled: true, enabledAt: "x", presente: true },
         ]),
       )
-      .mockReturnValueOnce(resposta({ code: "filtro_nao_confirmado", message: "x" }, 502));
+      .mockReturnValueOnce(response({ code: "filtro_nao_confirmado", message: "x" }, 502));
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
-    const chave = await screen.findByRole("switch", { name: /^A$/ });
-    fireEvent.click(chave);
+    const key = await screen.findByRole("switch", { name: /^A$/ });
+    fireEvent.click(key);
     await waitFor(() => expect(screen.getByText(/WhatsApp didn't confirm the change/i)).toBeInTheDocument());
-    expect(chave).not.toBeChecked();
+    expect(key).not.toBeChecked();
   });
 
-  it("grupo que o número não integra mais aparece com aviso para desligar", async () => {
+  it("A group the number no longer belongs to appears with a notice to disable it", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([
+      response([
         { chatId: "3@g.us", subject: "Grupo Antigo", enabled: true, enabledAt: "x", presente: false },
       ]),
     );
@@ -65,9 +65,9 @@ describe("GruposSheet", () => {
     expect(screen.getByRole("switch", { name: /Grupo Antigo/ })).toBeChecked();
   });
 
-  it("a lista rola dentro do próprio container, não a folha inteira", async () => {
+  it("The list scrolls within its own container, not the whole sheet", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([{ chatId: "1@g.us", subject: "Cliente A", enabled: true, enabledAt: "x", presente: true }]),
+      response([{ chatId: "1@g.us", subject: "Cliente A", enabled: true, enabledAt: "x", presente: true }]),
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     const item = await screen.findByText("Cliente A");
@@ -76,24 +76,24 @@ describe("GruposSheet", () => {
     expect(container).toHaveClass("overflow-y-auto");
   });
 
-  it("busca filtra a lista por assunto, ignorando maiúsculas e acentos", async () => {
+  it("Search filters the list by subject, ignoring case and accents", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([
+      response([
         { chatId: "1@g.us", subject: "Grupo São Paulo", enabled: false, enabledAt: null, presente: true },
         { chatId: "2@g.us", subject: "Família", enabled: false, enabledAt: null, presente: true },
       ]),
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("Grupo São Paulo");
-    const campo = screen.getByPlaceholderText("Search group");
-    fireEvent.change(campo, { target: { value: "grupo sao" } });
+    const field = screen.getByPlaceholderText("Search group");
+    fireEvent.change(field, { target: { value: "grupo sao" } });
     expect(screen.getByText("Grupo São Paulo")).toBeInTheDocument();
     expect(screen.queryByText("Família")).not.toBeInTheDocument();
   });
 
-  it("busca sem correspondência mostra 'Nenhum grupo encontrado'", async () => {
+  it("Search without matches shows the no-groups-found message", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([
+      response([
         { chatId: "1@g.us", subject: "Cliente A", enabled: false, enabledAt: null, presente: true },
       ]),
     );
@@ -105,9 +105,9 @@ describe("GruposSheet", () => {
     expect(await screen.findByText("No group found")).toBeInTheDocument();
   });
 
-  it("mostra o contador de grupos ligados", async () => {
+  it("Shows the count of enabled groups", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([
+      response([
         { chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true },
         { chatId: "2@g.us", subject: "B", enabled: false, enabledAt: null, presente: true },
         { chatId: "3@g.us", subject: "C", enabled: true, enabledAt: "x", presente: true },
@@ -117,37 +117,37 @@ describe("GruposSheet", () => {
     expect(await screen.findByText("2 of 3 enabled")).toBeInTheDocument();
   });
 
-  it("'Desligar todos' fica oculto sem nenhum grupo ligado", async () => {
+  it("Disable all stays hidden when no groups are enabled", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([{ chatId: "1@g.us", subject: "A", enabled: false, enabledAt: null, presente: true }]),
+      response([{ chatId: "1@g.us", subject: "A", enabled: false, enabledAt: null, presente: true }]),
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
     expect(screen.queryByRole("button", { name: "Turn off all" })).not.toBeInTheDocument();
   });
 
-  it("'Desligar todos' confirma e envia um PUT por grupo, sequencialmente", async () => {
+  it("Disable all confirms and sends one PUT per group sequentially", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([
+      response([
         { chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true },
         { chatId: "2@g.us", subject: "B", enabled: true, enabledAt: "x", presente: true },
         { chatId: "3@g.us", subject: "C", enabled: false, enabledAt: null, presente: true },
       ]),
     );
 
-    const ordem: string[] = [];
-    const estado: { resolver: (() => void) | null } = { resolver: null };
+    const order: string[] = [];
+    const state: { resolver: (() => void) | null } = { resolver: null };
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
       if (init?.method === "PUT") {
         const body = JSON.parse(String(init.body)) as { group_chat_id: string };
         return new Promise((resolve) => {
-          estado.resolver = () => {
-            ordem.push(body.group_chat_id);
+          state.resolver = () => {
+            order.push(body.group_chat_id);
             resolve(new Response(JSON.stringify({ data: {} }), { status: 200 }));
           };
         });
       }
-      return resposta([]);
+      return response([]);
     });
 
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
@@ -159,33 +159,31 @@ describe("GruposSheet", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Turn off all anyway" }));
 
-    // Só o primeiro PUT deve ter disparado até aqui — a prova de sequencial.
-    await waitFor(() => expect(estado.resolver).not.toBeNull());
-    const primeiraResolucao = estado.resolver;
-    expect(ordem).toEqual([]);
+    await waitFor(() => expect(state.resolver).not.toBeNull());
+    const firstResolution = state.resolver;
+    expect(order).toEqual([]);
 
-    primeiraResolucao?.();
-    await waitFor(() => expect(ordem).toEqual(["1@g.us"]));
+    firstResolution?.();
+    await waitFor(() => expect(order).toEqual(["1@g.us"]));
 
-    // O segundo PUT só é disparado DEPOIS do primeiro resolver.
-    await waitFor(() => expect(estado.resolver).not.toBe(primeiraResolucao));
-    fetchMock.mockReturnValueOnce(resposta([]));
-    estado.resolver?.();
-    await waitFor(() => expect(ordem).toEqual(["1@g.us", "2@g.us"]));
+    await waitFor(() => expect(state.resolver).not.toBe(firstResolution));
+    fetchMock.mockReturnValueOnce(response([]));
+    state.resolver?.();
+    await waitFor(() => expect(order).toEqual(["1@g.us", "2@g.us"]));
   });
 
-  it("'Ligar todos' fica oculto quando nenhum grupo visível está desligado", async () => {
+  it("Enable all stays hidden when no visible group is disabled", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true }]),
+      response([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true }]),
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
     expect(screen.queryByRole("button", { name: "Turn on all" })).not.toBeInTheDocument();
   });
 
-  it("o rótulo muda para 'Ligar os N do filtro' quando a busca está ativa", async () => {
+  it("The label changes to enable the filtered N groups when search is active", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([
+      response([
         { chatId: "1@g.us", subject: "Cliente A", enabled: false, enabledAt: null, presente: true },
         { chatId: "2@g.us", subject: "Família", enabled: false, enabledAt: null, presente: true },
       ]),
@@ -201,17 +199,17 @@ describe("GruposSheet", () => {
     expect(screen.getByRole("button", { name: "Turn on the 1 in the filter" })).toBeInTheDocument();
   });
 
-  it("'Ligar todos' age só sobre os visíveis desligados — já ligado e filtrado fora ficam de fora", async () => {
+  it("Enable all affects only visible disabled groups — enabled and filtered-out groups are excluded", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([
+      response([
         { chatId: "1@g.us", subject: "Cliente A", enabled: false, enabledAt: null, presente: true },
         { chatId: "2@g.us", subject: "Cliente B", enabled: true, enabledAt: "x", presente: true },
         { chatId: "3@g.us", subject: "Família", enabled: false, enabledAt: null, presente: true },
       ]),
     );
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
-      if (init?.method === "PUT") return resposta({});
-      return resposta([
+      if (init?.method === "PUT") return response({});
+      return response([
         { chatId: "1@g.us", subject: "Cliente A", enabled: true, enabledAt: "x", presente: true },
         { chatId: "2@g.us", subject: "Cliente B", enabled: true, enabledAt: "x", presente: true },
         { chatId: "3@g.us", subject: "Família", enabled: false, enabledAt: null, presente: true },
@@ -229,19 +227,19 @@ describe("GruposSheet", () => {
 
     await waitFor(() => expect(screen.getByText("2 of 3 enabled")).toBeInTheDocument());
 
-    const putsDeLigar = fetchMock.mock.calls.filter(
+    const putsOfEnable = fetchMock.mock.calls.filter(
       (call: unknown[]) => (call[1] as RequestInit | undefined)?.method === "PUT",
     );
-    expect(putsDeLigar).toHaveLength(1);
-    const corpo = JSON.parse(
-      String((putsDeLigar[0]?.[1] as RequestInit | undefined)?.body),
+    expect(putsOfEnable).toHaveLength(1);
+    const bodyLocal = JSON.parse(
+      String((putsOfEnable[0]?.[1] as RequestInit | undefined)?.body),
     ) as { group_chat_id: string };
-    expect(corpo.group_chat_id).toBe("1@g.us");
+    expect(bodyLocal.group_chat_id).toBe("1@g.us");
   });
 
-  it("confirmação de 'Ligar todos' mostra a contagem e, sem nenhum ligado, também o aviso de volume", async () => {
+  it("Enable-all confirmation shows the count and also the volume warning when none are enabled", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([
+      response([
         { chatId: "1@g.us", subject: "A", enabled: false, enabledAt: null, presente: true },
         { chatId: "2@g.us", subject: "B", enabled: false, enabledAt: null, presente: true },
       ]),
@@ -259,9 +257,9 @@ describe("GruposSheet", () => {
     ).toBeInTheDocument();
   });
 
-  it("confirmação de 'Ligar todos' NÃO repete o aviso de volume quando já há grupo ligado", async () => {
+  it("Enable-all confirmation does NOT repeat the volume warning when a group is already enabled", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([
+      response([
         { chatId: "1@g.us", subject: "A", enabled: false, enabledAt: null, presente: true },
         { chatId: "2@g.us", subject: "B", enabled: true, enabledAt: "x", presente: true },
       ]),
@@ -276,27 +274,27 @@ describe("GruposSheet", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("'Ligar todos' confirma e envia um PUT por grupo, sequencialmente", async () => {
+  it("Enable all confirms and sends one PUT per group sequentially", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([
+      response([
         { chatId: "1@g.us", subject: "A", enabled: false, enabledAt: null, presente: true },
         { chatId: "2@g.us", subject: "B", enabled: false, enabledAt: null, presente: true },
       ]),
     );
 
-    const ordem: string[] = [];
-    const estado: { resolver: (() => void) | null } = { resolver: null };
+    const orderLocal: string[] = [];
+    const stateLocal: { resolver: (() => void) | null } = { resolver: null };
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
       if (init?.method === "PUT") {
         const body = JSON.parse(String(init.body)) as { group_chat_id: string };
         return new Promise((resolve) => {
-          estado.resolver = () => {
-            ordem.push(body.group_chat_id);
+          stateLocal.resolver = () => {
+            orderLocal.push(body.group_chat_id);
             resolve(new Response(JSON.stringify({ data: {} }), { status: 200 }));
           };
         });
       }
-      return resposta([]);
+      return response([]);
     });
 
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
@@ -305,32 +303,30 @@ describe("GruposSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Turn on all" }));
     fireEvent.click(await screen.findByRole("button", { name: "Turn on all anyway" }));
 
-    // Só o primeiro PUT deve ter disparado até aqui — a prova de sequencial.
-    await waitFor(() => expect(estado.resolver).not.toBeNull());
-    const primeiraResolucao = estado.resolver;
-    expect(ordem).toEqual([]);
+    await waitFor(() => expect(stateLocal.resolver).not.toBeNull());
+    const firstResolutionLocal = stateLocal.resolver;
+    expect(orderLocal).toEqual([]);
 
-    primeiraResolucao?.();
-    await waitFor(() => expect(ordem).toEqual(["1@g.us"]));
+    firstResolutionLocal?.();
+    await waitFor(() => expect(orderLocal).toEqual(["1@g.us"]));
 
-    // O segundo PUT só é disparado DEPOIS do primeiro resolver.
-    await waitFor(() => expect(estado.resolver).not.toBe(primeiraResolucao));
-    fetchMock.mockReturnValueOnce(resposta([]));
-    estado.resolver?.();
-    await waitFor(() => expect(ordem).toEqual(["1@g.us", "2@g.us"]));
+    await waitFor(() => expect(stateLocal.resolver).not.toBe(firstResolutionLocal));
+    fetchMock.mockReturnValueOnce(response([]));
+    stateLocal.resolver?.();
+    await waitFor(() => expect(orderLocal).toEqual(["1@g.us", "2@g.us"]));
   });
 
-  it("'Ligar todos' para no primeiro erro e reporta qual grupo falhou", async () => {
+  it("Enable all stops on the first error and reports which group failed", async () => {
     fetchMock
       .mockReturnValueOnce(
-        resposta([
+        response([
           { chatId: "1@g.us", subject: "A", enabled: false, enabledAt: null, presente: true },
           { chatId: "2@g.us", subject: "B", enabled: false, enabledAt: null, presente: true },
         ]),
       )
-      .mockReturnValueOnce(resposta({ code: "filtro_nao_confirmado", message: "x" }, 502))
+      .mockReturnValueOnce(response({ code: "filtro_nao_confirmado", message: "x" }, 502))
       .mockReturnValueOnce(
-        resposta([
+        response([
           { chatId: "1@g.us", subject: "A", enabled: false, enabledAt: null, presente: true },
           { chatId: "2@g.us", subject: "B", enabled: false, enabledAt: null, presente: true },
         ]),
@@ -346,17 +342,17 @@ describe("GruposSheet", () => {
     );
   });
 
-  it("desligar todos para no primeiro erro e reporta qual grupo falhou", async () => {
+  it("Disable all stops on the first error and reports which group failed", async () => {
     fetchMock
       .mockReturnValueOnce(
-        resposta([
+        response([
           { chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true },
           { chatId: "2@g.us", subject: "B", enabled: true, enabledAt: "x", presente: true },
         ]),
       )
-      .mockReturnValueOnce(resposta({ code: "filtro_nao_confirmado", message: "x" }, 502))
+      .mockReturnValueOnce(response({ code: "filtro_nao_confirmado", message: "x" }, 502))
       .mockReturnValueOnce(
-        resposta([
+        response([
           { chatId: "1@g.us", subject: "A", enabled: false, enabledAt: null, presente: true },
           { chatId: "2@g.us", subject: "B", enabled: true, enabledAt: "x", presente: true },
         ]),
@@ -372,9 +368,9 @@ describe("GruposSheet", () => {
     );
   });
 
-  it("#2729: a chave da IA só existe em grupo LIGADO, e vem no estado do servidor", async () => {
+  it("#2729: the AI switch exists only for an ENABLED group and reflects server state", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([
+      response([
         { chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true, iaResponde: true },
         { chatId: "2@g.us", subject: "B", enabled: false, enabledAt: null, presente: true, iaResponde: false },
       ]),
@@ -382,44 +378,42 @@ describe("GruposSheet", () => {
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
 
-    const linhaLigado = screen.getByText("A").closest("li")!;
-    const linhaDesligado = screen.getByText("B").closest("li")!;
-    const chaveLigado = within(linhaLigado).getByRole("switch", {
+    const rowEnabled = screen.getByText("A").closest("li")!;
+    const rowDisabled = screen.getByText("B").closest("li")!;
+    const keyEnabled = within(rowEnabled).getByRole("switch", {
       name: /Allow the AI to reply in this group/i,
     });
-    expect(chaveLigado).toBeChecked();
+    expect(keyEnabled).toBeChecked();
 
     expect(
-      within(linhaDesligado).queryByRole("switch", { name: /Allow the AI to reply in this group/i }),
+      within(rowDisabled).queryByRole("switch", { name: /Allow the AI to reply in this group/i }),
     ).not.toBeInTheDocument();
 
-    // A descrição do topo já não promete a calos total da regra antiga.
     expect(screen.getByText(/The AI only replies in a group when you turn on each group's key\./i)).toBeInTheDocument();
   });
 
-  it("#2729: acionar a chave manda { ia_responde } na rota de grupos e não toca no filtro", async () => {
+  it("#2729: toggling sends { ia_responde } to the groups route without changing the filter", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true, iaResponde: false }]),
+      response([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true, iaResponde: false }]),
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
-    const chave = within(screen.getByText("A", { exact: true }).closest("li")!).getByRole("switch", {
+    const keyLocal = within(screen.getByText("A", { exact: true }).closest("li")!).getByRole("switch", {
       name: /Allow the AI to reply in this group/i,
     });
-    expect(chave).not.toBeChecked();
+    expect(keyLocal).not.toBeChecked();
 
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
-      if (init?.method === "PUT") return resposta({});
-      return resposta([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true, iaResponde: true }]);
+      if (init?.method === "PUT") return response({});
+      return response([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true, iaResponde: true }]);
     });
 
-    fireEvent.click(chave);
-    await waitFor(() => expect(chave).toBeChecked());
+    fireEvent.click(keyLocal);
+    await waitFor(() => expect(keyLocal).toBeChecked());
 
     const put = fetchMock.mock.calls.find((call: unknown[]) => (call[1] as RequestInit | undefined)?.method === "PUT");
     expect(put).toBeDefined();
     expect(String(put![0])).toContain("/groups");
-    // Nem o endpoint do filtro do WhatsApp, nem o body `enabled` da outra chave.
     expect(String(put![0])).not.toContain("/intake");
     expect(JSON.parse(String((put![1] as RequestInit).body))).toEqual({
       group_chat_id: "1@g.us",
@@ -428,23 +422,23 @@ describe("GruposSheet", () => {
     });
   });
 
-  it("#2729: recusa da rota (grupo fora da fila) mostra o erro e mantém a chave como estava", async () => {
+  it("#2729: route rejection for a group outside the queue shows the error and preserves the switch", async () => {
     fetchMock.mockReturnValueOnce(
-      resposta([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true, iaResponde: false }]),
+      response([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true, iaResponde: false }]),
     );
     render(<GruposSheet channelId="s1" onClose={() => {}} />);
     await screen.findByText("A");
-    const chave = within(screen.getByText("A", { exact: true }).closest("li")!).getByRole("switch", {
+    const keyLocal2 = within(screen.getByText("A", { exact: true }).closest("li")!).getByRole("switch", {
       name: /Allow the AI to reply in this group/i,
     });
 
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
-      if (init?.method === "PUT") return resposta({ code: "grupo_desligado", message: "x" }, 409);
-      return resposta([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true, iaResponde: false }]);
+      if (init?.method === "PUT") return response({ code: "grupo_desligado", message: "x" }, 409);
+      return response([{ chatId: "1@g.us", subject: "A", enabled: true, enabledAt: "x", presente: true, iaResponde: false }]);
     });
 
-    fireEvent.click(chave);
+    fireEvent.click(keyLocal2);
     expect(await screen.findByText(/Couldn't save/i)).toBeInTheDocument();
-    expect(chave).not.toBeChecked();
+    expect(keyLocal2).not.toBeChecked();
   });
 });

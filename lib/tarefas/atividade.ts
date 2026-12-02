@@ -7,14 +7,12 @@ import {
 } from "@/lib/leads/activity-emitter";
 import type { Tarefa } from "@/lib/tarefas/tipos";
 
-/** O LAÇO DE RETORNO DA TAREFA (invariante 7 do Sistema Vivo). */
 
-/** O INSERT de uma linha em `crm_lead_activities` — nunca lança. */
 export async function insereAtividadeDoLead(
   db: Db,
   input: EmitLeadActivityInput,
 ): Promise<{ ok: boolean; error?: string }> {
-  const linha = buildLeadActivityRow(input);
+  const row = buildLeadActivityRow(input);
 
   try {
     await db.query(
@@ -23,18 +21,18 @@ export async function insereAtividadeDoLead(
           actor_kind, actor_agent_id, performed_by_user_id, reason, evidence, payload)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [
-        linha.organization_id,
-        linha.lead_id,
-        linha.contact_id,
-        linha.type,
-        linha.source_module,
-        linha.source_id,
-        linha.actor_kind,
-        linha.actor_agent_id,
-        linha.performed_by_user_id,
-        linha.reason,
-        linha.evidence,
-        linha.payload,
+        row.organization_id,
+        row.lead_id,
+        row.contact_id,
+        row.type,
+        row.source_module,
+        row.source_id,
+        row.actor_kind,
+        row.actor_agent_id,
+        row.performed_by_user_id,
+        row.reason,
+        row.evidence,
+        row.payload,
       ],
     );
 
@@ -53,8 +51,6 @@ export async function registraAtividadeDaTarefa(
     actor: Actor;
   },
 ): Promise<{ ok: boolean; error?: string }> {
-  // Sem negócio não há linha do tempo onde escrever: `crm_lead_activities.lead_id`
-  // é `not null`.
   if (!args.tarefa.lead_id) return { ok: true };
 
   return insereAtividadeDoLead(db, {
@@ -65,8 +61,6 @@ export async function registraAtividadeDaTarefa(
     sourceModule: "tarefas",
     sourceId: args.tarefa.id,
     actor: args.actor,
-    // O título é texto que o operador escreveu SOBRE ESTE negócio — a mesma
-    // classe do `reason` que a Agenda já grava.
     reason: args.tarefa.title.slice(0, 200),
     payload: {
       due_date: args.tarefa.due_date,

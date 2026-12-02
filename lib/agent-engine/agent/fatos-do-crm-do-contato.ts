@@ -1,13 +1,13 @@
-/** FATOS DO CRM DO CONTATO NO CLASSIFICADOR DO ROTEADOR (#3917, pedido 2). */
+
 import type pg from 'pg';
 
 import { FATOS_VAZIOS, montarFatosDoCrm, type LeituraDosFatosDoCrm } from '@/lib/leads/fatos-do-crm-no-prompt';
 
-// A forma e a formatação moram em `lib/leads/fatos-do-crm-no-prompt.ts`, longe
-// do módulo que o Jev importa (cerca do #3917).
+
+
 export * from '@/lib/leads/fatos-do-crm-no-prompt';
 
-/** Lê os fatos do contato: etiquetas da ficha e funis/etapas dos negócios ABERTOS. */
+
 export async function carregarFatosDoCrmDoContato(
   db: Pick<pg.Pool, 'query'>,
   organizationId: string,
@@ -34,13 +34,13 @@ export async function carregarFatosDoCrmDoContato(
         order by p.name, s.name`,
       [organizationId, contactId],
     );
-    const primeira = rows[0];
-    if (primeira === undefined) return { fatos: FATOS_VAZIOS, motivo: 'contato_inexistente' };
-    const etiquetas = Array.isArray(primeira.tags) ? primeira.tags : [];
-    return { fatos: montarFatosDoCrm(rows, etiquetas), motivo: null };
+    const first = rows[0];
+    if (first === undefined) return { fatos: FATOS_VAZIOS, motivo: 'contato_inexistente' };
+    const tagsLocal = Array.isArray(first.tags) ? first.tags : [];
+    return { fatos: montarFatosDoCrm(rows, tagsLocal), motivo: null };
   } catch {
     // O erro em si não é registrado aqui: quem chama tem o logger do turno e
-    // registra o motivo.
+
     return { fatos: FATOS_VAZIOS, motivo: 'falha_na_leitura' };
   }
 }

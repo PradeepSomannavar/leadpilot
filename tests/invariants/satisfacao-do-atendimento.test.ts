@@ -12,17 +12,17 @@ import {
   sql,
 } from "./gov-helpers";
 
-const VIZINHA_ORG = "96920000-0000-4000-8000-000000000001";
-const VIZINHA_ADMIN = "96920000-1111-4000-8000-000000000001";
-const VIZINHA_CONTACT = "96920000-3333-4000-8000-000000000001";
-const VIZINHA_SESSION = "96920000-2222-4000-8000-000000000001";
-const VIZINHA_CONV = "96920000-4444-4000-8000-000000000001";
+const NEIGHBOR_ORG = "96920000-0000-4000-8000-000000000001";
+const NEIGHBOR_ADMIN = "96920000-1111-4000-8000-000000000001";
+const NEIGHBOR_CONTACT = "96920000-3333-4000-8000-000000000001";
+const NEIGHBOR_SESSION = "96920000-2222-4000-8000-000000000001";
+const NEIGHBOR_CONV = "96920000-4444-4000-8000-000000000001";
 
-const CONVERSA_2 = "cccccccc-4444-4000-8000-0000000000a2";
-/** Contato PRÓPRIO deste arquivo: os três do `seedGov` já têm conversa na sessão. */
-const CONTATO_2 = "96920000-3333-4000-8000-0000000000c2";
+const CONVERSATION_2 = "cccccccc-4444-4000-8000-0000000000a2";
 
-function resumoDaSatisfacao(): Record<string, unknown> {
+const CONTACT_2 = "96920000-3333-4000-8000-0000000000c2";
+
+function summaryOfSatisfaction(): Record<string, unknown> {
   return JSON.parse(
     sql(`select public.fn_satisfacao_resumo('${GOV_ORG}')::text;`),
   ) as Record<string, unknown>;
@@ -31,36 +31,36 @@ function resumoDaSatisfacao(): Record<string, unknown> {
 beforeAll(() => {
   seedGov();
   sql(`
-    insert into auth.users (id, email) values ('${VIZINHA_ADMIN}', 'satisfacao-vizinha@invariant.test')
+    insert into auth.users (id, email) values ('${NEIGHBOR_ADMIN}', 'satisfacao-vizinha@invariant.test')
       on conflict (id) do nothing;
     insert into public.organizations (id, slug, legal_name, display_name)
-      values ('${VIZINHA_ORG}', 'satisfacao-vizinha', 'Vizinha Satisfacao', 'Vizinha S')
+      values ('${NEIGHBOR_ORG}', 'satisfacao-vizinha', 'Vizinha Satisfacao', 'Vizinha S')
       on conflict (id) do nothing;
     insert into public.user_organizations (user_id, organization_id, role, accepted_at)
-      values ('${VIZINHA_ADMIN}', '${VIZINHA_ORG}', 'admin', now()) on conflict do nothing;
+      values ('${NEIGHBOR_ADMIN}', '${NEIGHBOR_ORG}', 'admin', now()) on conflict do nothing;
     insert into public.contacts (id, organization_id, display_name)
-      values ('${VIZINHA_CONTACT}', '${VIZINHA_ORG}', 'Contato Vizinha') on conflict do nothing;
+      values ('${NEIGHBOR_CONTACT}', '${NEIGHBOR_ORG}', 'Contato Vizinha') on conflict do nothing;
     do $q$ begin
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-        values ('${VIZINHA_SESSION}', '${VIZINHA_ORG}', 'satisfacao-vizinha', '\\x00'::bytea);
+        values ('${NEIGHBOR_SESSION}', '${NEIGHBOR_ORG}', 'satisfacao-vizinha', '\\x00'::bytea);
     exception when unique_violation then null; end $q$;
     insert into public.conversations (id, organization_id, contact_id, channel_session_id, status)
-      values ('${VIZINHA_CONV}', '${VIZINHA_ORG}', '${VIZINHA_CONTACT}', '${VIZINHA_SESSION}', 'open')
+      values ('${NEIGHBOR_CONV}', '${NEIGHBOR_ORG}', '${NEIGHBOR_CONTACT}', '${NEIGHBOR_SESSION}', 'open')
       on conflict (id) do nothing;
 
     -- Contato PRÓPRIO: a constraint uniq_conversations_1to1_per_contact_session
     -- é 1:1 por (contato, sessão), e os três contatos do seedGov já têm
     -- conversa nesta sessão.
     insert into public.contacts (id, organization_id, display_name)
-      values ('${CONTATO_2}', '${GOV_ORG}', 'Contato Onda 692') on conflict do nothing;
+      values ('${CONTACT_2}', '${GOV_ORG}', 'Contato Onda 692') on conflict do nothing;
     insert into public.conversations (id, organization_id, contact_id, channel_session_id, status)
-      values ('${CONVERSA_2}', '${GOV_ORG}', '${CONTATO_2}', '${GOV_SESSION}', 'closed')
+      values ('${CONVERSATION_2}', '${GOV_ORG}', '${CONTACT_2}', '${GOV_SESSION}', 'closed')
       on conflict (id) do nothing;
   `);
 });
 
-describe("#4023 — o pedido de nota no banco", () => {
-  it("não aceita DOIS pedidos abertos para a mesma conversa (o índice é a regra)", () => {
+describe("#4023 — the bank note request", () => {
+  it("does not accept TWO open requests for the same conversation (the index is the rule)", () => {
     sql(`
       insert into public.satisfacao_do_atendimento
         (organization_id, conversation_id, contact_id, status, expira_em)
@@ -82,40 +82,40 @@ describe("#4023 — o pedido de nota no banco", () => {
     expect(abertos).toBe(1);
   });
 
-  it("respondida exige nota, e nota fora de 1-5 é recusada", () => {
+  it("answered requires a grade, and a grade outside of 1-5 is rejected", () => {
     expect(() =>
       sql(`
         insert into public.satisfacao_do_atendimento
           (organization_id, conversation_id, contact_id, status, expira_em)
-        values ('${GOV_ORG}', '${CONVERSA_2}', '${CONTATO_2}', 'respondida', now() + interval '1 day');
+        values ('${GOV_ORG}', '${CONVERSATION_2}', '${CONTACT_2}', 'respondida', now() + interval '1 day');
       `),
     ).toThrow();
     expect(() =>
       sql(`
         insert into public.satisfacao_do_atendimento
           (organization_id, conversation_id, contact_id, status, nota, respondido_em, expira_em)
-        values ('${GOV_ORG}', '${CONVERSA_2}', '${CONTATO_2}', 'respondida', 9, now(), now() + interval '1 day');
+        values ('${GOV_ORG}', '${CONVERSATION_2}', '${CONTACT_2}', 'respondida', 9, now(), now() + interval '1 day');
       `),
     ).toThrow();
   });
 
-  it("a média ignora sem_nota e pedido vencido vira sem_nota", () => {
+  it("the average ignores sem_note and expired order becomes sem_note", () => {
     sql(`
       insert into public.satisfacao_do_atendimento
         (organization_id, conversation_id, contact_id, status, nota, respondido_em, expira_em)
-      values ('${GOV_ORG}', '${CONVERSA_2}', '${CONTATO_2}', 'respondida', 4, now(), now() + interval '1 day');
+      values ('${GOV_ORG}', '${CONVERSATION_2}', '${CONTACT_2}', 'respondida', 4, now(), now() + interval '1 day');
       insert into public.satisfacao_do_atendimento
         (organization_id, conversation_id, contact_id, status, expira_em)
       values ('${GOV_ORG}', '${GOV_CONV_UNASSIGNED}', '${GOV_CONTACT_1}', 'sem_nota', now() - interval '1 day');
     `);
 
-    const resumo = resumoDaSatisfacao();
-    expect(Number(resumo.respostas)).toBe(1);
-    expect(Number(resumo.media)).toBe(4);
-    expect(Number(resumo.sem_nota)).toBe(1);
+    const summary = summaryOfSatisfaction();
+    expect(Number(summary.respostas)).toBe(1);
+    expect(Number(summary.media)).toBe(4);
+    expect(Number(summary.sem_nota)).toBe(1);
 
-    const vencidos = Number(sql(`select public.fn_satisfacao_fechar_vencidas('${GOV_ORG}');`));
-    expect(vencidos).toBe(0); // o único aguardando ainda está dentro da janela
+    const expired = Number(sql(`select public.fn_satisfacao_fechar_vencidas('${GOV_ORG}');`));
+    expect(expired).toBe(0);
 
     sql(`
       update public.satisfacao_do_atendimento
@@ -129,23 +129,23 @@ describe("#4023 — o pedido de nota no banco", () => {
     ).toBeTruthy();
   });
 
-  it("só manager lê a nota — agent e vizinho leem ZERO linhas", () => {
-    const comoManager = countAs(
+  it("only manager reads the note — agent and neighbor read ZERO lines", () => {
+    const howManager = countAs(
       GOV_MANAGER,
       `select count(*) from public.satisfacao_do_atendimento where organization_id = '${GOV_ORG}';`,
     );
-    const comoAgent = countAs(
+    const howAgent = countAs(
       GOV_AGENT_A,
       `select count(*) from public.satisfacao_do_atendimento where organization_id = '${GOV_ORG}';`,
     );
-    // O vizinho é `admin` da PRÓPRIA organização: a policy abre para ele lá,
-    // e é isso que faz o zero aqui ser isolamento, não falta de privilégio.
-    const comoVizinha = countAs(
-      VIZINHA_ADMIN,
+
+
+    const howNeighbor = countAs(
+      NEIGHBOR_ADMIN,
       `select count(*) from public.satisfacao_do_atendimento where organization_id = '${GOV_ORG}';`,
     );
-    expect(comoManager).toBeGreaterThan(0);
-    expect(comoAgent).toBe(0);
-    expect(comoVizinha).toBe(0);
+    expect(howManager).toBeGreaterThan(0);
+    expect(howAgent).toBe(0);
+    expect(howNeighbor).toBe(0);
   });
 });

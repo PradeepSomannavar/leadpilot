@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import { MODELOS_DE_PORTA, caminhoDoModelo, type ModeloDePorta } from "@/lib/auth/portas-de-token";
 import { isPublicPath } from "@/lib/auth/public-paths";
 
-const RAIZ = process.cwd();
-const BASE = path.join(RAIZ, "app/api/v1");
+const ROOT = process.cwd();
+const BASE = path.join(ROOT, "app/api/v1");
 
 export const SO_SESSAO_POR_DESENHO: Record<string, string> = {
   "app/api/v1/prospecting/importar/route.ts":
@@ -18,93 +18,93 @@ export const SO_SESSAO_POR_DESENHO: Record<string, string> = {
     "importar planilha exige a tela (403 para token), como a importação de prospecção",
 };
 
-const UUID_DE_AMOSTRA = "00000000-0000-4000-8000-000000000000";
+const UUID_OF_SAMPLE = "00000000-0000-4000-8000-000000000000";
 
-function modeloDaPasta(pasta: string): ModeloDePorta | undefined {
-  return MODELOS_DE_PORTA.find((m) => caminhoDoModelo(m) === pasta);
+function templateOfFolder(folder: string): ModeloDePorta | undefined {
+  return MODELOS_DE_PORTA.find((m) => caminhoDoModelo(m) === folder);
 }
 
 export function caminhoDaRota(rel: string): string {
-  const pasta = "/" + rel.replace(/\\/g, "/").replace(/^app\//, "").replace(/\/route\.ts$/, "");
-  const modelo = modeloDaPasta(pasta);
-  const amostras = modelo && typeof modelo !== "string" ? modelo.amostras : {};
-  return pasta
+  const folder = "/" + rel.replace(/\\/g, "/").replace(/^app\//, "").replace(/\/route\.ts$/, "");
+  const template = templateOfFolder(folder);
+  const amostras = template && typeof template !== "string" ? template.amostras : {};
+  return folder
     .split("/")
-    .map((parte) => {
-      const dinamico = /^\[(?:\.\.\.)?(.+)\]$/.exec(parte);
-      if (!dinamico) return parte;
-      const nome = dinamico[1] ?? "";
-      return amostras[nome] ?? UUID_DE_AMOSTRA;
+    .map((part) => {
+      const dynamic = /^\[(?:\.\.\.)?(.+)\]$/.exec(part);
+      if (!dynamic) return part;
+      const name = dynamic[1] ?? "";
+      return amostras[name] ?? UUID_OF_SAMPLE;
     })
     .join("/");
 }
 
-const rotasBearer = (readdirSync(BASE, { recursive: true }) as string[])
+const routesBearer = (readdirSync(BASE, { recursive: true }) as string[])
   .filter((rel) => path.basename(rel) === "route.ts")
   .map((rel) => path.posix.join("app/api/v1", rel.split(path.sep).join("/")))
-  .filter((rel) => readFileSync(path.join(RAIZ, rel), "utf8").includes("resolveAuthDual("))
+  .filter((rel) => readFileSync(path.join(ROOT, rel), "utf8").includes("resolveAuthDual("))
   .sort();
 
-describe("rotas com resolveAuthDual têm porta no proxy", () => {
-  it("a varredura acha as rotas (controle de vacuidade)", () => {
-    // Piso, não igualdade: 26 rotas chamavam resolveAuthDual quando a cerca
-    // nasceu. Rota nova não deve exigir editar este número.
-    expect(rotasBearer.length).toBeGreaterThanOrEqual(20);
+describe("routes with resolveAuthDual have port on proxy", () => {
+  it("the scan finds the routes (vacuity control)", () => {
+
+
+    expect(routesBearer.length).toBeGreaterThanOrEqual(20);
   });
 
-  it("caminhoDaRota monta o caminho que o proxy vê", () => {
+  it("pathOfRoute assembles the path that the proxy sees", () => {
     expect(caminhoDaRota("app/api/v1/conversations/[id]/drafts/consume/route.ts")).toBe(
-      `/api/v1/conversations/${UUID_DE_AMOSTRA}/drafts/consume`,
+      `/api/v1/conversations/${UUID_OF_SAMPLE}/drafts/consume`,
     );
     expect(caminhoDaRota("app/api/v1/agenda/servicos/atualizar/route.ts")).toBe(
       "/api/v1/agenda/servicos/atualizar",
     );
   });
 
-  it.each(rotasBearer.filter((rel) => !(rel in SO_SESSAO_POR_DESENHO)))("%s tem porta no proxy", (rel) => {
+  it.each(routesBearer.filter((rel) => !(rel in SO_SESSAO_POR_DESENHO)))("%s has port on proxy", (rel) => {
     expect(
       isPublicPath(caminhoDaRota(rel)),
       `${rel}: chama resolveAuthDual mas o proxy recusa o token antes do handler — acrescente a porta (lib/auth/portas-de-token/) ou justifique em SO_SESSAO_POR_DESENHO`,
     ).toBe(true);
   });
 
-  it.each(Object.entries(SO_SESSAO_POR_DESENHO))("%s segue só de sessão por desenho (%s)", (rel) => {
-    expect(readFileSync(path.join(RAIZ, rel), "utf8"), `${rel} não chama mais resolveAuthDual: tire da lista`).toContain(
+  it.each(Object.entries(SO_SESSAO_POR_DESENHO))("%s follows only one session per drawing (%s)", (rel) => {
+    expect(readFileSync(path.join(ROOT, rel), "utf8"), `${rel} não chama mais resolveAuthDual: tire da lista`).toContain(
       "resolveAuthDual(",
     );
     expect(isPublicPath(caminhoDaRota(rel)), `${rel} tem porta: a justificativa mente`).toBe(false);
   });
 });
 
-describe("modelos de porta de token", () => {
-  const caminhos = MODELOS_DE_PORTA.map(caminhoDoModelo);
+describe("token port templates", () => {
+  const paths = MODELOS_DE_PORTA.map(caminhoDoModelo);
 
-  it("a lista de modelos é lida", () => {
+  it("the model list is read", () => {
     expect(Array.isArray(MODELOS_DE_PORTA)).toBe(true);
   });
 
-  it("nenhum modelo de porta se repete", () => {
-    expect(caminhos.filter((c, i) => caminhos.indexOf(c) !== i)).toEqual([]);
+  it("no door model is repeated", () => {
+    expect(paths.filter((c, i) => paths.indexOf(c) !== i)).toEqual([]);
   });
 
-  it("toda porta tem rota com token", () => {
-    const semRota = caminhos.filter((c) => {
-      const arquivo = path.join(RAIZ, "app", ...c.split("/").filter(Boolean), "route.ts");
-      return !existsSync(arquivo) || !readFileSync(arquivo, "utf8").includes("resolveAuthDual(");
+  it("every port has a route with a token", () => {
+    const withoutRoute = paths.filter((c) => {
+      const file = path.join(ROOT, "app", ...c.split("/").filter(Boolean), "route.ts");
+      return !existsSync(file) || !readFileSync(file, "utf8").includes("resolveAuthDual(");
     });
-    expect(semRota, "porta sem rota com token: tire o modelo ou converta a rota").toEqual([]);
+    expect(withoutRoute, "porta sem rota com token: tire o modelo ou converta a rota").toEqual([]);
   });
 });
 
 describe("PUBLIC_PATHS — as portas da R0", () => {
-  const UUID = UUID_DE_AMOSTRA;
+  const UUID = UUID_OF_SAMPLE;
 
   it.each([
     "/api/v1/agenda/servicos/atualizar",
     `/api/v1/conversations/${UUID}/drafts/consume`,
     `/api/v1/conversations/${UUID}/notes/media`,
-  ])("libera %s para Bearer", (caminho) => {
-    expect(isPublicPath(caminho)).toBe(true);
+  ])("releases %s to Bearer", (pathLocal) => {
+    expect(isPublicPath(pathLocal)).toBe(true);
   });
 
   it.each([
@@ -114,11 +114,11 @@ describe("PUBLIC_PATHS — as portas da R0", () => {
     `/api/v1/conversations/${UUID}/notes`,
     "/api/v1/conversations/abc/notes/media",
     `/api/v1/conversations/${UUID}/notes/media/x`,
-  ])("não libera %s", (caminho) => {
-    expect(isPublicPath(caminho)).toBe(false);
+  ])("does not release %s", (pathLocal) => {
+    expect(isPublicPath(pathLocal)).toBe(false);
   });
 
-  it("os irmãos de nível seguem como estavam", () => {
+  it("the level brothers continue as they were", () => {
     expect(isPublicPath("/api/v1/agenda/servicos")).toBe(true);
     expect(isPublicPath(`/api/v1/conversations/${UUID}/drafts`)).toBe(true);
   });

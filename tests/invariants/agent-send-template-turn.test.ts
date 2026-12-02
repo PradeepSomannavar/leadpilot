@@ -23,16 +23,16 @@ const pool = new pg.Pool({
 
 const ORG = "cccccccc-0000-4000-8000-000000000001";
 const CONTACT = "cccccccc-0000-4000-8000-000000000002";
-/** Sessão Cloud API — o canal que EXIGE template fora da janela. */
-const SESSION_META = "cccccccc-0000-4000-8000-000000000003";
-/** Sessão WAHA — o contraste: fala livre, e a tool nem deve existir. */
+
+const SESSION_GOAL = "cccccccc-0000-4000-8000-000000000003";
+
 const SESSION_WAHA = "cccccccc-0000-4000-8000-000000000013";
 const CONV = "cccccccc-0000-4000-8000-000000000004";
 const CONV_WAHA = "cccccccc-0000-4000-8000-000000000014";
 const MSG = "cccccccc-0000-4000-8000-000000000005";
 const MSG_WAHA = "cccccccc-0000-4000-8000-000000000015";
 
-interface EnvioCapturado {
+interface SendCapturado {
   body: string;
   template?: { name: string; language: string; values: Record<string, string> };
 }
@@ -45,9 +45,9 @@ type Modules = {
 };
 let m: Modules;
 
-/** O que o modelo devolveu ao ver o resultado da tool — é onde o erro instrutivo aparece. */
-let ultimoResultadoDeTool: unknown = null;
-let enviados: EnvioCapturado[] = [];
+
+let lastResultOfTool: unknown = null;
+let sent: SendCapturado[] = [];
 
 const CHECKPOINT = JSON.stringify({
   commitments: [],
@@ -56,30 +56,30 @@ const CHECKPOINT = JSON.stringify({
   rolling_summary: "turno de teste",
 });
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-function modeloQueChamaTemplate(input: Record<string, unknown>) {
-  let chamou = false;
+function templateThatCallsTemplate(input: Record<string, unknown>) {
+  let called = false;
   return async (opts: { prompt?: unknown }) => {
-    if (chamou) {
+    if (called) {
       const msgs = (opts.prompt ?? []) as Array<{ role: string; content?: unknown }>;
       for (const msg of msgs) {
         if (!Array.isArray(msg.content)) continue;
-        for (const parte of msg.content as Array<Record<string, unknown>>) {
-          if (parte.type === "tool-result") ultimoResultadoDeTool = parte.output ?? parte;
+        for (const part of msg.content as Array<Record<string, unknown>>) {
+          if (part.type === "tool-result") lastResultOfTool = part.output ?? part;
         }
       }
       return {
         content: [{ type: "text" as const, text: CHECKPOINT }],
         finishReason: { unified: "stop" as const, raw: undefined },
-        usage: USO,
+        usage: USE,
         warnings: [],
       };
     }
-    chamou = true;
+    called = true;
     return {
       content: [
         {
@@ -90,13 +90,13 @@ function modeloQueChamaTemplate(input: Record<string, unknown>) {
         },
       ],
       finishReason: { unified: "tool-calls" as const, raw: undefined },
-      usage: USO,
+      usage: USE,
       warnings: [],
     };
   };
 }
 
-function montaHandler(doGenerate: unknown) {
+function buildsHandler(ofGenerate: unknown) {
   return m.createInboundTurnHandler({
     crmCfg: { supabase: {} as never },
     llmCfg: { anthropicApiKey: "fake" } as never,
@@ -116,41 +116,41 @@ function montaHandler(doGenerate: unknown) {
       },
     },
     log: m.createLogger(),
-    registry: m.createFakeRegistry(doGenerate as never),
-    // Captura em vez de enviar: o que importa é o que o runtime ENTREGOU ao canal.
+    registry: m.createFakeRegistry(ofGenerate as never),
+
     channel: () =>
       ({
         channel: "captura",
-        send: async (i: EnvioCapturado) => {
-          enviados.push(i);
+        send: async (i: SendCapturado) => {
+          sent.push(i);
           return { kind: "sent" as const, idempotencyKey: "k", messageId: "m1" };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
         capabilities: () => ({ freeform: false, media: true, audio: true }),
         costPerMessage: () => ({ currency: "BRL", cents: 0 }),
       }) as never,
-    // Instante fixo DENTRO da janela horária do anti-ban: um horário fora dela
-    // reprovaria o turno por um motivo que não é o deste teste.
+
+
     clock: () => new Date("2026-07-30T15:00:00Z"),
     sleep: async () => {},
   });
 }
 
-async function rodaTurno(
-  handler: ReturnType<typeof montaHandler>,
-  alvo: { conv: string; sessao: string; msg: string; evento: string },
+async function wheelShift(
+  handler: ReturnType<typeof buildsHandler>,
+  target: { conv: string; sessao: string; msg: string; evento: string },
 ): Promise<Error | null> {
-  // O PG efêmero é compartilhado: neutraliza jobs alheios para o claim FIFO pegar o deste.
+
   await pool.query("update job_queue set status = 'done' where status = 'pending'");
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "inbound_turn",
     leadId: CONTACT,
     payload: {
-      conversation_id: alvo.conv,
+      conversation_id: target.conv,
       contact_id: CONTACT,
-      channel_session_id: alvo.sessao,
-      inbound_message_id: alvo.msg,
-      crm_event_id: alvo.evento,
+      channel_session_id: target.sessao,
+      inbound_message_id: target.msg,
+      crm_event_id: target.evento,
     },
     maxAttempts: 1,
   });
@@ -191,7 +191,7 @@ beforeAll(async () => {
                                    meta_waba_id, status, webhook_secret_encrypted)
      values ($1,$2,'meta_cloud','111','222','WORKING','\\x00'::bytea)
      on conflict (id) do nothing`,
-    [SESSION_META, ORG],
+    [SESSION_GOAL, ORG],
   );
   await pool.query(
     `insert into channel_sessions (id, organization_id, provider, waha_session_name,
@@ -200,20 +200,20 @@ beforeAll(async () => {
      on conflict (id) do nothing`,
     [SESSION_WAHA, ORG],
   );
-  for (const [conv, sessao] of [
-    [CONV, SESSION_META],
+  for (const [conv, session] of [
+    [CONV, SESSION_GOAL],
     [CONV_WAHA, SESSION_WAHA],
   ] as const) {
     await pool.query(
       `insert into conversations (id, organization_id, contact_id, channel_session_id, status, is_group)
        values ($1,$2,$3,$4,'open',false) on conflict (id) do nothing`,
-      [conv, ORG, CONTACT, sessao],
+      [conv, ORG, CONTACT, session],
     );
   }
-  // 30 HORAS: a janela de 24h está FECHADA. É o que dá sentido ao template — e o que
-  // faria o gate `messaging_window` vetar um envio de texto livre.
-  for (const [msg, conv, sessao] of [
-    [MSG, CONV, SESSION_META],
+
+
+  for (const [msg, conv, session] of [
+    [MSG, CONV, SESSION_GOAL],
     [MSG_WAHA, CONV_WAHA, SESSION_WAHA],
   ] as const) {
     await pool.query(
@@ -222,7 +222,7 @@ beforeAll(async () => {
        values ($1,$2,$3,$4,$5,'text','inbound','delivered','oi','external_device',
                now() - interval '30 hours')
        on conflict (id) do nothing`,
-      [msg, ORG, conv, sessao, CONTACT],
+      [msg, ORG, conv, session, CONTACT],
     );
   }
   await pool.query(
@@ -233,7 +233,7 @@ beforeAll(async () => {
      on conflict (organization_id, waba_id, name, language) do update set status = 'APPROVED'`,
     [ORG],
   );
-  // O par do contraste: mesmo espelho, status que a Meta ainda não aprovou.
+
   await pool.query(
     `insert into meta_templates (organization_id, waba_id, name, language, status, category,
                                  components, parameter_format, contract_hash)
@@ -254,91 +254,91 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  enviados = [];
-  ultimoResultadoDeTool = null;
+  sent = [];
+  lastResultOfTool = null;
 });
 
-const ALVO_META = { conv: CONV, sessao: SESSION_META, msg: MSG, evento: "cccccccc-0000-4000-8000-000000000006" };
-const ALVO_WAHA = { conv: CONV_WAHA, sessao: SESSION_WAHA, msg: MSG_WAHA, evento: "cccccccc-0000-4000-8000-000000000016" };
+const TARGET_GOAL = { conv: CONV, sessao: SESSION_GOAL, msg: MSG, evento: "cccccccc-0000-4000-8000-000000000006" };
+const TARGET_WAHA = { conv: CONV_WAHA, sessao: SESSION_WAHA, msg: MSG_WAHA, evento: "cccccccc-0000-4000-8000-000000000016" };
 
-describe("turno completo — send_template com a janela de 24h FECHADA", () => {
-  it("o template sai, com corpo renderizado e identidade preservada", async () => {
-    const erro = await rodaTurno(
-      montaHandler(
-        modeloQueChamaTemplate({ template_name: "retomada", language: "pt_BR", values: { "1": "Ana" } }),
+describe("full shift — send_template with 24h window CLOSED", () => {
+  it("the template comes out, with rendered body and preserved identity", async () => {
+    const error = await wheelShift(
+      buildsHandler(
+        templateThatCallsTemplate({ template_name: "retomada", language: "pt_BR", values: { "1": "Ana" } }),
       ),
-      ALVO_META,
+      TARGET_GOAL,
     );
-    expect(erro).toBeNull();
+    expect(error).toBeNull();
 
-    expect(enviados).toHaveLength(1);
-    const envio = enviados[0]!;
-    // O corpo é o template RENDERIZADO — é ele que os gates de conteúdo avaliaram e
-    // é ele que o contato vai ler.
-    expect(envio.body).toBe("Oi Ana, tudo certo?");
-    // E a identidade de template acompanha: sem isso o banco grava `type: 'text'` e
-    // perde custo (cobrado por entrega) e conformidade (fora da janela, só template).
-    expect(envio.template).toEqual({
+    expect(sent).toHaveLength(1);
+    const send = sent[0]!;
+
+
+    expect(send.body).toBe("Oi Ana, tudo certo?");
+
+
+    expect(send.template).toEqual({
       name: "retomada",
       language: "pt_BR",
       values: { "1": "Ana" },
     });
   });
 
-  it("o gate messaging_window DEIXA passar — é a flag fazendo efeito, não só existindo", async () => {
-    const erro = await rodaTurno(
-      montaHandler(
-        modeloQueChamaTemplate({ template_name: "retomada", language: "pt_BR", values: { "1": "Bia" } }),
+  it("the gate messaging_window LETS it pass — it is the flag taking effect, not just existing", async () => {
+    const error = await wheelShift(
+      buildsHandler(
+        templateThatCallsTemplate({ template_name: "retomada", language: "pt_BR", values: { "1": "Bia" } }),
       ),
-      ALVO_META,
+      TARGET_GOAL,
     );
-    expect(erro).toBeNull();
-    expect(enviados).toHaveLength(1);
-    expect(enviados[0]!.body).toBe("Oi Bia, tudo certo?");
+    expect(error).toBeNull();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body).toBe("Oi Bia, tudo certo?");
   });
 
-  it("template PENDING é recusado, NADA sai, e o modelo lê o motivo", async () => {
-    // O defeito consertado nesta frente: o caminho do agente não checava o status, e
-    // um template em análise ia à Graph API para voltar erro genérico.
-    const erro = await rodaTurno(
-      montaHandler(
-        modeloQueChamaTemplate({ template_name: "em_analise", language: "pt_BR", values: { "1": "Ana" } }),
+  it("template PENDING is rejected, NOTHING comes out, and the template reads the reason", async () => {
+
+
+    const error = await wheelShift(
+      buildsHandler(
+        templateThatCallsTemplate({ template_name: "em_analise", language: "pt_BR", values: { "1": "Ana" } }),
       ),
-      ALVO_META,
+      TARGET_GOAL,
     );
-    expect(erro).toBeNull();
+    expect(error).toBeNull();
 
-    // O que mais importa: zero envio. Recusa que ainda envia não é recusa.
-    expect(enviados).toHaveLength(0);
 
-    // E o modelo RECEBEU o motivo — sem esta asserção, "recusou" não distingue
-    // "ensinou o modelo" de "engoliu em silêncio", e o turno terminaria igual.
-    expect(JSON.stringify(ultimoResultadoDeTool)).toMatch(/template_nao_aprovado/);
-    expect(JSON.stringify(ultimoResultadoDeTool)).toMatch(/PENDING/);
+    expect(sent).toHaveLength(0);
+
+
+
+    expect(JSON.stringify(lastResultOfTool)).toMatch(/template_nao_aprovado/);
+    expect(JSON.stringify(lastResultOfTool)).toMatch(/PENDING/);
   });
 
-  it("template inexistente também não envia, e diz que é para um humano configurar", async () => {
-    const erro = await rodaTurno(
-      montaHandler(
-        modeloQueChamaTemplate({ template_name: "nao_existe", language: "pt_BR", values: {} }),
+  it("Non-existent template also does not send, and says that it is for a human to configure", async () => {
+    const error = await wheelShift(
+      buildsHandler(
+        templateThatCallsTemplate({ template_name: "nao_existe", language: "pt_BR", values: {} }),
       ),
-      ALVO_META,
+      TARGET_GOAL,
     );
-    expect(erro).toBeNull();
-    expect(enviados).toHaveLength(0);
-    expect(JSON.stringify(ultimoResultadoDeTool)).toMatch(/template_desconhecido/);
+    expect(error).toBeNull();
+    expect(sent).toHaveLength(0);
+    expect(JSON.stringify(lastResultOfTool)).toMatch(/template_desconhecido/);
   });
 });
 
-describe("turno completo — canal WAHA não ganha a ferramenta", () => {
-  it("o modelo TENTA usar a ferramenta e ela não está lá — nenhum template é montado", async () => {
-    const erro = await rodaTurno(
-      montaHandler(
-        modeloQueChamaTemplate({ template_name: "retomada", language: "pt_BR", values: { "1": "Ana" } }),
+describe("full shift — WAHA channel does not receive the tool", () => {
+  it("the model TRIES to use the tool and it is not there — no template is assembled", async () => {
+    const error = await wheelShift(
+      buildsHandler(
+        templateThatCallsTemplate({ template_name: "retomada", language: "pt_BR", values: { "1": "Ana" } }),
       ),
-      ALVO_WAHA,
+      TARGET_WAHA,
     );
-    void erro;
-    expect(enviados.every((e) => e.template === undefined)).toBe(true);
+    void error;
+    expect(sent.every((e) => e.template === undefined)).toBe(true);
   });
 });

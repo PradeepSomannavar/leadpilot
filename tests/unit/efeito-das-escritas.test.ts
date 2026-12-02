@@ -5,39 +5,39 @@ import { describe, expect, it } from "vitest";
 
 import { criarEfeitoDasEscrituras } from "@/lib/ai/runtime/efeito-das-escritas";
 
-describe("o coletor do efeito", () => {
-  it("começa em `nao_tentada` e só `produziu_efeito` responde `true`", () => {
-    const efeitos = criarEfeitoDasEscrituras();
-    expect(efeitos.desfechoDe("crm_create_lead")).toBe("nao_tentada");
-    expect(efeitos.produziuEfeito("crm_create_lead")).toBe(false);
+describe("the effect collector", () => {
+  it("starts at `nao_tentada` and only `produziu_efeito` responds to `true`", () => {
+    const effects = criarEfeitoDasEscrituras();
+    expect(effects.desfechoDe("crm_create_lead")).toBe("nao_tentada");
+    expect(effects.produziuEfeito("crm_create_lead")).toBe(false);
 
-    efeitos.registrar("crm_create_lead", "falhou");
-    expect(efeitos.produziuEfeito("crm_create_lead")).toBe(false);
+    effects.registrar("crm_create_lead", "falhou");
+    expect(effects.produziuEfeito("crm_create_lead")).toBe(false);
 
-    efeitos.registrar("crm_create_lead", "incerto");
-    expect(efeitos.produziuEfeito("crm_create_lead")).toBe(false);
+    effects.registrar("crm_create_lead", "incerto");
+    expect(effects.produziuEfeito("crm_create_lead")).toBe(false);
 
-    efeitos.registrar("crm_create_lead", "produziu_efeito");
-    expect(efeitos.produziuEfeito("crm_create_lead")).toBe(true);
+    effects.registrar("crm_create_lead", "produziu_efeito");
+    expect(effects.produziuEfeito("crm_create_lead")).toBe(true);
   });
 
-  it("é MONOTÔNICO: uma falha depois do efeito não apaga o registro que existe", () => {
-    const efeitos = criarEfeitoDasEscrituras();
-    efeitos.registrar("crm_create_lead", "produziu_efeito");
-    efeitos.registrar("crm_create_lead", "falhou");
-    efeitos.registrar("crm_create_lead", "incerto");
-    expect(efeitos.produziuEfeito("crm_create_lead")).toBe(true);
-    expect(efeitos.desfechoDe("crm_create_lead")).toBe("produziu_efeito");
+  it("is MONOTONIC: a failure after the effect does not erase the existing record", () => {
+    const effects = criarEfeitoDasEscrituras();
+    effects.registrar("crm_create_lead", "produziu_efeito");
+    effects.registrar("crm_create_lead", "falhou");
+    effects.registrar("crm_create_lead", "incerto");
+    expect(effects.produziuEfeito("crm_create_lead")).toBe(true);
+    expect(effects.desfechoDe("crm_create_lead")).toBe("produziu_efeito");
   });
 
-  it("é por FERRAMENTA: o efeito de uma não responde pela outra", () => {
-    const efeitos = criarEfeitoDasEscrituras();
-    efeitos.registrar("crm_create_lead", "produziu_efeito");
-    expect(efeitos.produziuEfeito("crm_update_lead")).toBe(false);
-    expect(efeitos.desfechoDe("crm_update_lead")).toBe("nao_tentada");
+  it("it is a TOOL: the effect of one does not account for the other", () => {
+    const effects = criarEfeitoDasEscrituras();
+    effects.registrar("crm_create_lead", "produziu_efeito");
+    expect(effects.produziuEfeito("crm_update_lead")).toBe(false);
+    expect(effects.desfechoDe("crm_update_lead")).toBe("nao_tentada");
   });
 
-  it("instâncias são independentes — um turno nunca lê o efeito de outro", () => {
+  it("instances are independent — one turn never reads the effect of another", () => {
     const a = criarEfeitoDasEscrituras();
     const b = criarEfeitoDasEscrituras();
     a.registrar("crm_create_lead", "produziu_efeito");
@@ -45,59 +45,59 @@ describe("o coletor do efeito", () => {
   });
 });
 
-describe("a fiação do predicado (quem responde × quem pergunta)", () => {
-  const ler = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), "utf8");
+describe("the wiring of the predicate (who answers × who asks)", () => {
+  const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), "utf8");
 
-  it("a PONTE anota o desfecho na única função que já decide o `success` do audit", () => {
-    const fonte = ler("lib/ai/runtime/tools.ts");
-    // O ponto de anotação é dentro do wrapper que executa a tool.
-    expect(fonte).toContain("const anotarEfeito = (desfecho: DesfechoDaEscrita): void =>");
-    expect(fonte).toContain("input.efeitos?.registrar(def.name, desfecho)");
-    // As três respostas saem daqui — não há um quarto caminho inventado no call site.
-    expect(fonte).toContain('anotarEfeito("falhou")');
-    // Escrita sem desfecho NÃO é falha (`incerto`), e é o predicado que guarda a diferença.
-    expect(fonte).toMatch(
+  it("PONTE notes the outcome in the only function that already decides the `success` of the audit", () => {
+    const source = read("lib/ai/runtime/tools.ts");
+
+    expect(source).toContain("const anotarEfeito = (desfecho: DesfechoDaEscrita): void =>");
+    expect(source).toContain("input.efeitos?.registrar(def.name, desfecho)");
+
+    expect(source).toContain('anotarEfeito("falhou")');
+
+    expect(source).toMatch(
       /anotarEfeito\(\s*err instanceof EscritaDoNegocioSemDesfechoError \? "incerto" : "falhou"\)/,
     );
-    expect(fonte).toContain('anotarEfeito(motivoDoVazio === null ? "produziu_efeito" : "falhou")');
-    // Leitura não é efeito.
-    expect(fonte).toMatch(/if \(def\.category === "read"\) return;\s*\n\s*input\.efeitos/);
+    expect(source).toContain('anotarEfeito(motivoDoVazio === null ? "produziu_efeito" : "falhou")');
+
+    expect(source).toMatch(/if \(def\.category === "read"\) return;\s*\n\s*input\.efeitos/);
   });
 
   it("a ponte do engine REPASSA o coletor ao runtime nativo", () => {
-    const fonte = ler("lib/agent-engine/edge/crm/mcp-tools.ts");
-    expect(fonte).toMatch(/efeitos\?: EfeitoDasEscrituras/);
-    expect(fonte).toMatch(/\.\.\.\(options\?\.efeitos \? \{ efeitos: options\.efeitos \} : \{\}\)/);
+    const source = read("lib/agent-engine/edge/crm/mcp-tools.ts");
+    expect(source).toMatch(/efeitos\?: EfeitoDasEscrituras/);
+    expect(source).toMatch(/\.\.\.\(options\?\.efeitos \? \{ efeitos: options\.efeitos \} : \{\}\)/);
   });
 
-  it("o turno cria UMA instância, entrega à ponte e a MESMA ao gate", () => {
-    const fonte = ler("lib/agent-engine/agent/inbound-turn.ts");
-    expect(fonte).toMatch(/const efeitosDoTurno = criarEfeitoDasEscrituras\(\)/);
-    // uma instância por turno, não duas
-    expect(fonte.match(/criarEfeitoDasEscrituras\(\)/g) ?? []).toHaveLength(1);
-    // a ponte recebe o coletor nos DOIS modos (prévia e produção)
-    // (a ponte também recebe as nativas do turno — `duplicata-nativa-some-do-turno-mcp.test.ts`)
-    expect(fonte).toMatch(
+  it("the shift creates ONE instance, delivers it to the bridge and SAME to the gate", () => {
+    const source = read("lib/agent-engine/agent/inbound-turn.ts");
+    expect(source).toMatch(/const efeitosDoTurno = criarEfeitoDasEscrituras\(\)/);
+
+    expect(source.match(/criarEfeitoDasEscrituras\(\)/g) ?? []).toHaveLength(1);
+
+
+    expect(source).toMatch(
       /preview\s*\?\s*\{ readOnly: true, efeitos: efeitosDoTurno, nativasDoTurno \}\s*:\s*\{ readOnly: false, efeitos: efeitosDoTurno, nativasDoTurno \}/,
     );
-    // o before-send recebe a leitura do MESMO coletor
-    expect(fonte).toMatch(/registro: registroDoTurno\(\),/);
-    // a prévia arma igual ao turno real (o motivo escrito em `preview.ts` para a agenda)
-    expect(fonte).toMatch(/registro: registroDoTurno\(\),\s*\n\s*\}\s*\n\s*: null;/);
-    // ...e o turno NÃO decide sucesso por conta própria: quem responde é a ponte.
-    expect(fonte).not.toContain("efeitosDoTurno.registrar");
+
+    expect(source).toMatch(/registro: registroDoTurno\(\),/);
+
+    expect(source).toMatch(/registro: registroDoTurno\(\),\s*\n\s*\}\s*\n\s*: null;/);
+
+    expect(source).not.toContain("efeitosDoTurno.registrar");
   });
 
-  it("o gate lê o predicado, não 'a ferramenta foi chamada'", () => {
-    const fonte = ler("lib/agent-engine/guardrails/before-send.ts");
-    expect(fonte).toMatch(/registro\.ferramentas\.some\(\(f\) => registro\.efeitos\.produziuEfeito\(f\)\)/);
-    const gate = fonte.slice(fonte.indexOf("export const registroSemEfeitoGate"));
-    const corpo = gate.slice(0, gate.indexOf("export const disclosureGate"));
-    expect(corpo).not.toContain("toolCalledThisTurn");
+  it("gate reads the predicate, not 'the tool was called'", () => {
+    const source = read("lib/agent-engine/guardrails/before-send.ts");
+    expect(source).toMatch(/registro\.ferramentas\.some\(\(f\) => registro\.efeitos\.produziuEfeito\(f\)\)/);
+    const gate = source.slice(source.indexOf("export const registroSemEfeitoGate"));
+    const body = gate.slice(0, gate.indexOf("export const disclosureGate"));
+    expect(body).not.toContain("toolCalledThisTurn");
   });
 
-  it("a família de escritas de registro é UMA lista, exportada", () => {
-    const fonte = ler("lib/agent-engine/guardrails/registro-sem-efeito.ts");
-    expect(fonte).toMatch(/export const ESCRITAS_QUE_REGISTRAM_O_INTERESSE: readonly string\[\] = \["crm_create_lead"\]/);
+  it("the register script family is a list, exported", () => {
+    const source = read("lib/agent-engine/guardrails/registro-sem-efeito.ts");
+    expect(source).toMatch(/export const ESCRITAS_QUE_REGISTRAM_O_INTERESSE: readonly string\[\] = \["crm_create_lead"\]/);
   });
 });

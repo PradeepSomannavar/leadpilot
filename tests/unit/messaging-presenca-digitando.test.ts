@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const setPresence = vi.fn(async () => undefined);
-/** null = transporte não configurado (env ausente), como numa VPS sem WAHA. */
-let clienteDoTransporte: { setPresence: typeof setPresence } | null = { setPresence };
+
+let customerTransport: { setPresence: typeof setPresence } | null = { setPresence };
 
 vi.mock("@/lib/waha/client", async (original) => ({
   ...(await original<typeof import("@/lib/waha/client")>()),
-  getWahaClient: () => clienteDoTransporte,
+  getWahaClient: () => customerTransport,
 }));
 
 import { getAdapter } from "@/lib/channels";
 import { sinalizarDigitando } from "@/lib/messaging/presenca";
 
-interface LinhaDeConversa {
+interface RowOfConversation {
   contact_id?: string | null;
   is_group: boolean;
   group_chat_id: string | null;
@@ -22,58 +22,58 @@ interface LinhaDeConversa {
     | null;
 }
 
-let linha: LinhaDeConversa | null = null;
-/** `external_id` da última mensagem do cliente; `undefined` = conversa sem mensagem recebida. */
-let ultimaDoCliente: string | null | undefined = "wamid.DO-CLIENTE";
-/** Todo par (coluna, valor) que cada leitura filtrou, por tabela — a prova do escopo de tenant. */
-let filtros: Record<string, Array<[string, unknown]>> = {};
-/** Os argumentos de `not`, `order` e `limit`, por tabela: a ordem e o limite são o que escolhe "a última". */
+let row: RowOfConversation | null = null;
+
+let lastCustomer: string | null | undefined = "wamid.DO-CLIENTE";
+
+let filters: Record<string, Array<[string, unknown]>> = {};
+
 let modificadores: Record<string, unknown[][]> = {};
 
-function supabaseDeTeste(): never {
-  const cadeia = (tabela: string) => {
-    filtros[tabela] ??= [];
+function supabaseOfTest(): never {
+  const chainLocal = (table: string) => {
+    filters[table] ??= [];
     const chain = {
       select: () => chain,
       eq: (col: string, val: unknown) => {
-        filtros[tabela]!.push([col, val]);
+        filters[table]!.push([col, val]);
         return chain;
       },
       not: (...args: unknown[]) => {
-        (modificadores[tabela] ??= []).push(["not", ...args]);
+        (modificadores[table] ??= []).push(["not", ...args]);
         return chain;
       },
       order: (...args: unknown[]) => {
-        (modificadores[tabela] ??= []).push(["order", ...args]);
+        (modificadores[table] ??= []).push(["order", ...args]);
         return chain;
       },
       limit: (...args: unknown[]) => {
-        (modificadores[tabela] ??= []).push(["limit", ...args]);
+        (modificadores[table] ??= []).push(["limit", ...args]);
         return chain;
       },
       maybeSingle: async () =>
-        tabela === "messages"
-          ? { data: ultimaDoCliente === undefined ? null : { external_id: ultimaDoCliente }, error: null }
-          : { data: linha, error: null },
-      // `await` direto (sem maybeSingle) — é como `lib/waha/ultima-recebida.ts` lê
-      // os extras e a última mensagem recebida.
-      then: (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
+        table === "messages"
+          ? { data: lastCustomer === undefined ? null : { external_id: lastCustomer }, error: null }
+          : { data: row, error: null },
+
+
+      then: (ok: (v: unknown) => unknown, failure?: (e: unknown) => unknown) =>
         Promise.resolve(
-          tabela === "contact_phones"
-            ? { data: extrasDaFicha, error: null }
-            : { data: ultimasRecebidas, error: null },
-        ).then(ok, falha),
+          table === "contact_phones"
+            ? { data: extrasOfRecord, error: null }
+            : { data: latestReceived, error: null },
+        ).then(ok, failure),
     };
     return chain;
   };
-  return { from: cadeia } as never;
+  return { from: chainLocal } as never;
 }
 
-/** Extras da ficha (`contact_phones`) e as mensagens recebidas, para o caso de ficha com telefone extra. */
-let extrasDaFicha: Array<{ phone_number: string }> = [];
-let ultimasRecebidas: Array<{ external_id: string }> = [];
 
-const CONVERSA_NORMAL: LinhaDeConversa = {
+let extrasOfRecord: Array<{ phone_number: string }> = [];
+let latestReceived: Array<{ external_id: string }> = [];
+
+const CONVERSATION_NORMAL: RowOfConversation = {
   is_group: false,
   group_chat_id: null,
   contacts: { phone_number: "+5527999998888", wa_identity: null, wa_lid: null },
@@ -88,84 +88,84 @@ const CONVERSA_NORMAL: LinhaDeConversa = {
 
 beforeEach(() => {
   setPresence.mockClear();
-  clienteDoTransporte = { setPresence };
-  linha = structuredClone(CONVERSA_NORMAL);
-  ultimaDoCliente = "wamid.DO-CLIENTE";
-  extrasDaFicha = [];
-  ultimasRecebidas = [];
-  filtros = {};
+  customerTransport = { setPresence };
+  row = structuredClone(CONVERSATION_NORMAL);
+  lastCustomer = "wamid.DO-CLIENTE";
+  extrasOfRecord = [];
+  latestReceived = [];
+  filters = {};
   modificadores = {};
   vi.restoreAllMocks();
 });
 
-describe("sinalizarDigitando — ficha com telefone extra (Spec 31 B1)", () => {
-  it("o 'digitando…' sai para o número que a pessoa escreveu (o extra), não para o principal", async () => {
-    // Principal: +5527999998888. A pessoa escreveu pelo extra +5531988887777.
-    linha!.contact_id = "ficha-1";
-    extrasDaFicha = [{ phone_number: "+5531988887777" }];
-    ultimasRecebidas = [{ external_id: "false_5531988887777@c.us_3EB0XYZ" }];
+describe("signalTyping — plug with extra telephone (Spec 31 B1)", () => {
+  it("the 'typing…' comes out for the number the person wrote (the extra one), not for the main one", async () => {
 
-    await sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" });
+    row!.contact_id = "ficha-1";
+    extrasOfRecord = [{ phone_number: "+5531988887777" }];
+    latestReceived = [{ external_id: "false_5531988887777@c.us_3EB0XYZ" }];
+
+    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
     expect(setPresence).toHaveBeenCalledWith("sessao-do-sitio", "5531988887777@c.us", "typing");
-    expect(filtros.contact_phones).toContainEqual(["organization_id", "org-1"]);
-    // Sabotagem: remover a consulta de extras (ou voltar ao principal) faz o
-    // "digitando…" sair pelo 5527999998888 e deixa este teste vermelho.
+    expect(filters.contact_phones).toContainEqual(["organization_id", "org-1"]);
+
+
   });
 
-  it("número que saiu da ficha: o 'digitando…' sai pelo principal, como a resposta", async () => {
-    extrasDaFicha = [{ phone_number: "+5531900001111" }];
-    ultimasRecebidas = [{ external_id: "false_5531988887777@c.us_3EB0XYZ" }];
+  it("number that came out of the form: the 'typing…' comes out in the main, as the answer", async () => {
+    extrasOfRecord = [{ phone_number: "+5531900001111" }];
+    latestReceived = [{ external_id: "false_5531988887777@c.us_3EB0XYZ" }];
 
-    await sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" });
+    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
     expect(setPresence).toHaveBeenCalledWith("sessao-do-sitio", "5527999998888@c.us", "typing");
   });
 });
 
 describe("sinalizarDigitando", () => {
-  it("acende 'digitando' no número da sessão e no endereço do contato", async () => {
-    await sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" });
+  it("lights up 'typing' in the session number and contact address", async () => {
+    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
     expect(setPresence).toHaveBeenCalledTimes(1);
     expect(setPresence).toHaveBeenCalledWith("sessao-do-sitio", "5527999998888@c.us", "typing");
   });
 
-  it("a leitura da conversa é escopada por organization_id", async () => {
-    await sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" });
-    expect(filtros.conversations).toContainEqual(["organization_id", "org-1"]);
-    expect(filtros.conversations).toContainEqual(["id", "conv-1"]);
+  it("conversation reading is scoped by organization_id", async () => {
+    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
+    expect(filters.conversations).toContainEqual(["organization_id", "org-1"]);
+    expect(filters.conversations).toContainEqual(["id", "conv-1"]);
   });
 
-  it("sessão que não está WORKING não recebe chamada de presença", async () => {
-    linha!.channel_sessions!.status = "SCAN_QR_CODE";
-    await sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" });
+  it("session that is not WORKING does not receive presence call", async () => {
+    row!.channel_sessions!.status = "SCAN_QR_CODE";
+    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
     expect(setPresence).not.toHaveBeenCalled();
   });
 
-  it("conversa inexistente não chama o canal e não lança", async () => {
-    linha = null;
+  it("non-existent conversation does not call the channel and does not launch", async () => {
+    row = null;
     await expect(
-      sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "sumiu" }),
+      sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "sumiu" }),
     ).resolves.toBeUndefined();
     expect(setPresence).not.toHaveBeenCalled();
   });
 
-  it("contato sem endereço possível não vira chamada ao canal", async () => {
-    linha!.contacts = { phone_number: null, wa_identity: null, wa_lid: null };
-    await sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" });
+  it("contact without possible address does not become a call to the channel", async () => {
+    row!.contacts = { phone_number: null, wa_identity: null, wa_lid: null };
+    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
     expect(setPresence).not.toHaveBeenCalled();
   });
 
-  it("transporte não configurado (VPS sem o container) é no-op, não erro", async () => {
-    clienteDoTransporte = null;
+  it("transport not configured (VPS without the container) is no-op, not error", async () => {
+    customerTransport = null;
     await expect(
-      sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" }),
+      sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" }),
     ).resolves.toBeUndefined();
   });
 
-  it("canal que não sabe sinalizar presença é no-op", async () => {
-    linha!.channel_sessions = {
+  it("channel that does not know how to signal presence is no-op", async () => {
+    row!.channel_sessions = {
       provider: "zernio",
       waha_session_name: null,
       meta_phone_number_id: null,
@@ -174,15 +174,15 @@ describe("sinalizarDigitando", () => {
     };
     expect(getAdapter("zernio").signalTyping).toBeUndefined();
     await expect(
-      sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" }),
+      sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" }),
     ).resolves.toBeUndefined();
     expect(setPresence).not.toHaveBeenCalled();
-    expect(filtros.messages).toBeUndefined();
+    expect(filters.messages).toBeUndefined();
   });
 });
 
-describe("sinalizarDigitando — a mensagem que se está respondendo", () => {
-  const SESSAO_OFICIAL = {
+describe("flagTyping — the message you are responding to", () => {
+  const SESSION_OFFICIAL = {
     provider: "meta_cloud",
     waha_session_name: null,
     meta_phone_number_id: "123456",
@@ -190,16 +190,16 @@ describe("sinalizarDigitando — a mensagem que se está respondendo", () => {
     status: "WORKING",
   };
 
-  it("o canal oficial recebe o external_id da última mensagem do cliente", async () => {
-    // Na Cloud API o "digitando" é da MENSAGEM recebida (`message_id`), não da
-    // conversa: sem o id o canal não tem o que sinalizar.
-    linha!.channel_sessions = { ...SESSAO_OFICIAL };
-    const sinal = vi.spyOn(getAdapter("meta_cloud"), "signalTyping").mockResolvedValue(undefined);
+  it("the official channel receives the external_id of the client's last message", async () => {
 
-    await sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" });
 
-    expect(sinal).toHaveBeenCalledTimes(1);
-    expect(sinal).toHaveBeenCalledWith({
+    row!.channel_sessions = { ...SESSION_OFFICIAL };
+    const sign = vi.spyOn(getAdapter("meta_cloud"), "signalTyping").mockResolvedValue(undefined);
+
+    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
+
+    expect(sign).toHaveBeenCalledTimes(1);
+    expect(sign).toHaveBeenCalledWith({
       organizationId: "org-1",
       sessionRef: "123456",
       recipient: "5527999998888",
@@ -207,35 +207,35 @@ describe("sinalizarDigitando — a mensagem que se está respondendo", () => {
     });
   });
 
-  it("a busca da última mensagem é escopada por organização, conversa e direção", async () => {
-    linha!.channel_sessions = { ...SESSAO_OFICIAL };
+  it("the search for the latest message is scoped by organization, conversation and direction", async () => {
+    row!.channel_sessions = { ...SESSION_OFFICIAL };
     vi.spyOn(getAdapter("meta_cloud"), "signalTyping").mockResolvedValue(undefined);
 
-    await sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" });
+    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
-    expect(filtros.messages).toContainEqual(["organization_id", "org-1"]);
-    expect(filtros.messages).toContainEqual(["conversation_id", "conv-1"]);
-    expect(filtros.messages).toContainEqual(["direction", "inbound"]);
+    expect(filters.messages).toContainEqual(["organization_id", "org-1"]);
+    expect(filters.messages).toContainEqual(["conversation_id", "conv-1"]);
+    expect(filters.messages).toContainEqual(["direction", "inbound"]);
   });
 
-  it("pega a MAIS RECENTE pela hora da mensagem, uma só, sem reação nem sistema", async () => {
-    linha!.channel_sessions = { ...SESSAO_OFICIAL };
+  it("takes the MOST RECENT by the time of the message, just one, without reaction or system", async () => {
+    row!.channel_sessions = { ...SESSION_OFFICIAL };
     vi.spyOn(getAdapter("meta_cloud"), "signalTyping").mockResolvedValue(undefined);
 
-    await sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" });
+    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
     expect(modificadores.messages?.[0]).toEqual(["not", "type", "in", "(reaction,system)"]);
     expect(modificadores.messages?.[1]).toEqual(["order", "sent_at", { ascending: false, nullsFirst: false }]);
     expect(modificadores.messages).toContainEqual(["limit", 1]);
   });
 
-  it("conversa sem mensagem recebida chega ao canal com null — quem decide é o canal", async () => {
-    linha!.channel_sessions = { ...SESSAO_OFICIAL };
-    ultimaDoCliente = undefined;
-    const sinal = vi.spyOn(getAdapter("meta_cloud"), "signalTyping").mockResolvedValue(undefined);
+  it("conversation without received message arrives on the channel with null — the channel decides", async () => {
+    row!.channel_sessions = { ...SESSION_OFFICIAL };
+    lastCustomer = undefined;
+    const sign = vi.spyOn(getAdapter("meta_cloud"), "signalTyping").mockResolvedValue(undefined);
 
-    await sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" });
+    await sinalizarDigitando(supabaseOfTest(), { organizationId: "org-1", conversationId: "conv-1" });
 
-    expect(sinal).toHaveBeenCalledWith(expect.objectContaining({ inboundExternalId: null }));
+    expect(sign).toHaveBeenCalledWith(expect.objectContaining({ inboundExternalId: null }));
   });
 });

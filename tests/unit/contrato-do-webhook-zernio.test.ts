@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type * as NextServer from "next/server";
 import type * as EntradaAceita from "@/lib/channels/entrada-aceita";
 
-const SESSAO = {
+const SESSION = {
   id: "sess-1",
   organization_id: "org-1",
   provider: "zernio",
@@ -14,27 +14,27 @@ const SESSAO = {
 };
 const SECRET = "segredo-longo-o-suficiente";
 
-const arquivoFechado: { status: string; erro?: string | null; validSignature: boolean | null }[] = [];
+const fileClosed: { status: string; erro?: string | null; validSignature: boolean | null }[] = [];
 const ingeridos: unknown[] = [];
 
 vi.mock("@/lib/supabase/admin", () => {
-  const cadeia: Record<string, unknown> = {};
-  for (const m of ["select", "eq"]) cadeia[m] = () => cadeia;
-  cadeia.maybeSingle = async () => ({ data: { zernio_account_id: "6a3572a15f7d1751ab117832" }, error: null });
-  return { createAdminClient: () => ({ from: () => cadeia }) };
+  const chain: Record<string, unknown> = {};
+  for (const m of ["select", "eq"]) chain[m] = () => chain;
+  chain.maybeSingle = async () => ({ data: { zernio_account_id: "6a3572a15f7d1751ab117832" }, error: null });
+  return { createAdminClient: () => ({ from: () => chain }) };
 });
 
 vi.mock("@/lib/channels/archived", () => ({
   ARCHIVED_AT: "archived_at",
-  queryTolerantToMissingArchived: async () => ({ data: SESSAO, error: null }),
+  queryTolerantToMissingArchived: async () => ({ data: SESSION, error: null }),
 }));
 
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: async () => SECRET }));
 
 vi.mock("@/lib/channels/arquivo-de-webhook", () => ({
   abrirArquivoDoWebhook: async () => "arquivo-1",
-  fecharArquivoDoWebhook: async (_a: unknown, _id: unknown, desfecho: (typeof arquivoFechado)[number]) => {
-    arquivoFechado.push(desfecho);
+  fecharArquivoDoWebhook: async (_a: unknown, id: unknown, outcome: (typeof fileClosed)[number]) => {
+    fileClosed.push(outcome);
   },
 }));
 
@@ -46,13 +46,13 @@ vi.mock("@/lib/channels/zernio/ingest", () => ({
   aplicarEdicaoZernio: async () => "aplicada",
 }));
 
-// A mensagem nova responde antes de processar: a marca de aceita é dublada e o
-// que a rota agenda no `after()` fica aqui, para o caso rodá-lo depois da resposta.
-const depois = vi.hoisted(() => ({ tarefas: [] as Array<() => Promise<unknown>> }));
+
+
+const after = vi.hoisted(() => ({ tarefas: [] as Array<() => Promise<unknown>> }));
 vi.mock("next/server", async (orig) => ({
   ...(await orig<typeof NextServer>()),
-  after: (tarefa: () => Promise<unknown>) => {
-    depois.tarefas.push(tarefa);
+  after: (task: () => Promise<unknown>) => {
+    after.tarefas.push(task);
   },
 }));
 vi.mock("@/lib/channels/entrada-aceita", async (orig) => ({
@@ -64,7 +64,7 @@ import { lerEnvelopeZernio } from "@/lib/channels/zernio/envelope";
 import { parseZernioInbound } from "@/lib/channels/zernio/webhook";
 import { POST } from "@/app/api/v1/webhooks/channel/[token]/route";
 
-/** Forma do evento medida contra o provider — a mesma de `channel-webhook-zernio.test.ts`. */
+
 const REAL = {
   id: "evt_1",
   event: "message.received",
@@ -83,140 +83,140 @@ const REAL = {
   },
 };
 
-const pedido = (corpo: unknown) => {
-  const cru = typeof corpo === "string" ? corpo : JSON.stringify(corpo);
+const order = (body: unknown) => {
+  const raw = typeof body === "string" ? body : JSON.stringify(body);
   return {
-    text: async () => cru,
+    text: async () => raw,
     headers: new Headers({
-      "x-zernio-signature": createHmac("sha256", SECRET).update(cru, "utf8").digest("hex"),
+      "x-zernio-signature": createHmac("sha256", SECRET).update(raw, "utf8").digest("hex"),
     }),
   } as never;
 };
 const ctx = { params: Promise.resolve({ token: "token-de-teste" }) } as never;
 
-describe("o payload real atravessa inteiro", () => {
-  it("aceita o evento medido e devolve o MESMO objeto que `JSON.parse` devolvia", () => {
+describe("the actual payload goes through integer", () => {
+  it("accepts the measured event and returns the SAME object that `JSON.parse` returned", () => {
     const r = lerEnvelopeZernio(JSON.stringify(REAL));
     expect(r.ok).toBe(true);
     expect(r.ok && r.envelope).toEqual(REAL);
   });
 
-  it("o parser produz o MESMO resultado com e sem o schema no meio", () => {
+  it("the parser produces the SAME result with and without the schema in between", () => {
     const r = lerEnvelopeZernio(JSON.stringify(REAL));
     expect(r.ok && parseZernioInbound(r.envelope)).toEqual(parseZernioInbound(REAL));
   });
 
-  it("campo que ninguém catalogou passa intacto", () => {
-    const comNovidade = {
+  it("field that no one cataloged passes intact", () => {
+    const withNovelty = {
       ...REAL,
       campoDoFuturo: [1, 2],
       message: { ...REAL.message, quotedMessageId: "wamid.X", reactions: [{ emoji: "👍" }] },
     };
-    const r = lerEnvelopeZernio(JSON.stringify(comNovidade));
+    const r = lerEnvelopeZernio(JSON.stringify(withNovelty));
     expect(r.ok).toBe(true);
-    expect(r.ok && r.envelope).toEqual(comNovidade);
+    expect(r.ok && r.envelope).toEqual(withNovelty);
   });
 
-  it("`attachments` torto NÃO derruba a mensagem — o leitor já trata qualquer forma", () => {
-    // Apertar este campo trocaria "anexo ignorado" por "MENSAGEM descartada".
+  it("crooked `attachments` does NOT drop the message — the reader already handles any shape", () => {
+
     for (const attachments of [null, "nem é lista", {}, [1, 2], [{ semUrl: true }]]) {
       const r = lerEnvelopeZernio(JSON.stringify({ ...REAL, message: { ...REAL.message, attachments } }));
       expect(r.ok, `attachments=${JSON.stringify(attachments)} foi recusado`).toBe(true);
     }
   });
 
-  it("mensagem SEM anexo nenhum passa — a maioria delas", () => {
-    const { attachments: _fora, ...semAnexo } = REAL.message;
-    expect(lerEnvelopeZernio(JSON.stringify({ ...REAL, message: semAnexo })).ok).toBe(true);
+  it("message WITHOUT attachment no one gets through — most of them", () => {
+    const { attachments: out, ...withoutAttachment } = REAL.message;
+    expect(lerEnvelopeZernio(JSON.stringify({ ...REAL, message: withoutAttachment })).ok).toBe(true);
   });
 
-  it("`error.code` chega NÚMERO no payload real, e continua chegando", () => {
+  it("`error.code` arrives as a NUMBER in the real payload, and keeps arriving", () => {
     const r = lerEnvelopeZernio(
       JSON.stringify({ event: "message.failed", message: REAL.message, error: { code: 131047, title: "x" } }),
     );
     expect(r.ok).toBe(true);
   });
 
-  it("evento de aviso, sem `message` nenhuma, passa", () => {
+  it("warning event, without any `message`, passes", () => {
     const r = lerEnvelopeZernio(
       JSON.stringify({ event: "whatsapp.number.suspended", reason: "pagamento", number: { reason: "kyc" } }),
     );
     expect(r.ok).toBe(true);
   });
 
-  it("`null` é ausência, não erro", () => {
+  it("`null` is absence, not error", () => {
     expect(lerEnvelopeZernio(JSON.stringify({ event: "x", message: null, account: null })).ok).toBe(true);
   });
 });
 
-describe("o payload fora do contrato é recusado, e o campo é nomeado", () => {
-  const recusa = (corpo: unknown): string[] => {
-    const r = lerEnvelopeZernio(JSON.stringify(corpo));
+describe("the payload outside the contract is rejected, and the field is named", () => {
+  const refusal = (body: unknown): string[] => {
+    const r = lerEnvelopeZernio(JSON.stringify(body));
     if (r.ok) throw new Error("o schema ACEITOU um payload que devia recusar");
     expect(r.motivo).toBe("contrato_violado");
     return [...r.campos].sort();
   };
 
-  it("`conversationId` numérico — o campo que sumia com a mensagem", () => {
-    expect(recusa({ ...REAL, message: { ...REAL.message, conversationId: 12345 } })).toEqual([
+  it("numeric `conversationId` — the field that made the message vanish", () => {
+    expect(refusal({ ...REAL, message: { ...REAL.message, conversationId: 12345 } })).toEqual([
       "message.conversationId",
     ]);
   });
 
-  it("sem o contrato, esse mesmo payload virava 200 `evento_sem_interesse`", () => {
-    // O mecanismo do silêncio: `str(12345)` devolve null, a guarda de
-    // `conversationId` dispara, e o parser diz "não é dos nossos".
+  it("without the contract, that same payload became 200 `evento_sem_interesse`", () => {
+
+
     expect(parseZernioInbound({ ...REAL, message: { ...REAL.message, conversationId: 12345 } })).toBeNull();
   });
 
-  it("`phoneNumber` do remetente com tipo errado — vira contato órfão", () => {
-    expect(recusa({ ...REAL, message: { ...REAL.message, sender: { phoneNumber: 595991733685 } } })).toEqual([
+  it("`phoneNumber` from the sender with the wrong type — becomes an orphan contact", () => {
+    expect(refusal({ ...REAL, message: { ...REAL.message, sender: { phoneNumber: 595991733685 } } })).toEqual([
       "message.sender.phoneNumber",
     ]);
   });
 
-  it("corpo que nem é objeto não vira envelope vazio", () => {
+  it("body that is not even an object does not become an empty envelope", () => {
     expect(lerEnvelopeZernio("[1,2,3]").ok).toBe(false);
     expect(lerEnvelopeZernio("null").ok).toBe(false);
   });
 });
 
-describe("a rota — o desfecho que o provider enxerga", () => {
-  it("payload real bem assinado: 200 antes da ingestão, e a mensagem é ingerida depois", async () => {
+describe("the route — the outcome that the provider sees", () => {
+  it("real well-signed payload: 200 before ingestion, and the message is ingested after", async () => {
     ingeridos.length = 0;
-    arquivoFechado.length = 0;
-    depois.tarefas.length = 0;
+    fileClosed.length = 0;
+    after.tarefas.length = 0;
 
-    const res = await POST(pedido(REAL), ctx);
+    const response = await POST(order(REAL), ctx);
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(ingeridos, "a resposta esperou a ingestão").toHaveLength(0);
-    for (const tarefa of depois.tarefas.splice(0)) await tarefa();
+    for (const task of after.tarefas.splice(0)) await task();
     expect(ingeridos).toHaveLength(1);
-    expect(arquivoFechado[0]).toMatchObject({ status: "processed" });
+    expect(fileClosed[0]).toMatchObject({ status: "processed" });
   });
 
-  it("contrato violado: 400, nada ingerido, e o arquivo guarda o CAMPO", async () => {
-    // Era 200 `evento_sem_interesse` com `status: "processed"` no arquivo —
-    // indistinguível de um evento que de fato não interessa.
+  it("contract violated: 400, nothing ingested, and the archive holds the FIELD", async () => {
+
+
     ingeridos.length = 0;
-    arquivoFechado.length = 0;
+    fileClosed.length = 0;
 
-    const res = await POST(pedido({ ...REAL, message: { ...REAL.message, conversationId: 12345 } }), ctx);
+    const response = await POST(order({ ...REAL, message: { ...REAL.message, conversationId: 12345 } }), ctx);
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: { code: "invalid_request" } });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: "invalid_request" } });
     expect(ingeridos).toHaveLength(0);
-    expect(arquivoFechado[0]).toMatchObject({ status: "error", validSignature: null });
-    expect(String(arquivoFechado[0]!.erro)).toContain("message.conversationId");
+    expect(fileClosed[0]).toMatchObject({ status: "error", validSignature: null });
+    expect(String(fileClosed[0]!.erro)).toContain("message.conversationId");
   });
 
-  it("a assinatura continua vindo ANTES do contrato — corpo torto sem HMAC é 401", async () => {
-    arquivoFechado.length = 0;
-    const res = await POST(
+  it("the signature keeps coming BEFORE the contract — crooked body without HMAC is 401", async () => {
+    fileClosed.length = 0;
+    const response = await POST(
       { text: async () => '{"message":{"conversationId":1}}', headers: new Headers() } as never,
       ctx,
     );
-    expect(res.status).toBe(401);
+    expect(response.status).toBe(401);
   });
 });

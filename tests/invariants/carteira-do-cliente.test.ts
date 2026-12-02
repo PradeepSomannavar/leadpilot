@@ -5,22 +5,22 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { columnExists, lastLine, sql } from "./gov-helpers";
 
 const ORG = "eeeeeeee-0000-4000-8000-000000000001";
-const AGENTE_A = "eeeeeeee-1111-4000-8000-000000000001"; // o vendedor dono
-const AGENTE_B = "eeeeeeee-1111-4000-8000-000000000002"; // quem atende
-const GESTOR = "eeeeeeee-1111-4000-8000-000000000003"; // manager (único que grava)
-const SOMENTE_LEITURA = "eeeeeeee-1111-4000-8000-000000000004"; // viewer: não conta
-const SAIU_DA_EQUIPE = "eeeeeeee-1111-4000-8000-000000000005"; // agent revogado
+const AGENT = "eeeeeeee-1111-4000-8000-000000000001";
+const AGENT_B = "eeeeeeee-1111-4000-8000-000000000002";
+const MANAGER = "eeeeeeee-1111-4000-8000-000000000003";
+const ONLY_READING = "eeeeeeee-1111-4000-8000-000000000004";
+const CAME_OF_TEAM = "eeeeeeee-1111-4000-8000-000000000005";
 const PIPELINE = "eeeeeeee-5555-4000-8000-000000000001";
-const ETAPA = "eeeeeeee-5555-4000-8000-000000000002";
+const STAGE = "eeeeeeee-5555-4000-8000-000000000002";
 
-const CONTATO_SEM_CARTEIRA = "eeeeeeee-3333-4000-8000-000000000001";
-const CONTATO_DA_CARTEIRA = "eeeeeeee-3333-4000-8000-000000000002";
-/** #3746: a conversa do cliente do Atendente — o outro jeito de ter posse. */
-const SESSAO = "eeeeeeee-4444-4000-8000-000000000001";
-const CONVERSA = "eeeeeeee-4444-4000-8000-000000000002";
+const CONTACTWITHOUTCARTEIRA = "eeeeeeee-3333-4000-8000-000000000001";
+const CONTACTDACARTEIRA = "eeeeeeee-3333-4000-8000-000000000002";
 
-/** Roda um DML como `authenticated` (claims do usuário) e devolve o stderr quando recusado. */
-function recusaGravacao(userId: string, dml: string): string {
+const SESSION = "eeeeeeee-4444-4000-8000-000000000001";
+const CONVERSATION = "eeeeeeee-4444-4000-8000-000000000002";
+
+
+function refusalRecording(userId: string, dml: string): string {
   try {
     sql(`
       set role authenticated;
@@ -33,11 +33,11 @@ function recusaGravacao(userId: string, dml: string): string {
   }
 }
 
-function chamaRpc(userId: string, dono: string, contato: string): string {
+function callsRpc(userId: string, owner: string, contact: string): string {
   try {
     sql(`
       set role service_role;
-      select public.fn_definir_carteira_do_cliente('${ORG}', '${userId}', '${contato}', '${dono}', 'manual');
+      select public.fn_definir_carteira_do_cliente('${ORG}', '${userId}', '${contact}', '${owner}', 'manual');
     `);
     return "";
   } catch (err) {
@@ -45,72 +45,72 @@ function chamaRpc(userId: string, dono: string, contato: string): string {
   }
 }
 
-/** Quem é o dono gravado? `'NULL'` quando nulo (psql imprime linha vazia). */
-function donoDe(contato: string): string {
-  const out = sql(`select coalesce(carteira_user_id::text, 'NULL') from public.contacts where id = '${contato}';`);
+
+function ownerOf(contact: string): string {
+  const out = sql(`select coalesce(carteira_user_id::text, 'NULL') from public.contacts where id = '${contact}';`);
   return lastLine(out);
 }
 
-/** Insere um negócio SEM dono e devolve o dono que o banco acabou gravando. */
-function nasceNegocioSemDono(contato: string | null): string {
+
+function isbornDealWithoutOwner(contact: string | null): string {
   const id = randomUUID();
   sql(`
     insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title, contact_id)
-      values ('${id}', '${ORG}', '${PIPELINE}', '${ETAPA}', 'negocio de carteira', ${contato ? `'${contato}'` : "null"});
+      values ('${id}', '${ORG}', '${PIPELINE}', '${STAGE}', 'negocio de carteira', ${contact ? `'${contact}'` : "null"});
   `);
   return lastLine(sql(`select coalesce(owner_user_id::text, 'NULL') from public.crm_leads where id = '${id}';`));
 }
 
-/** Insere um negócio já com dono e devolve o dono gravado. */
-function nasceNegocioComDono(contato: string, dono: string): string {
+
+function isbornDealWithOwner(contact: string, owner: string): string {
   const id = randomUUID();
   sql(`
     insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title, contact_id, owner_user_id, owner_kind)
-      values ('${id}', '${ORG}', '${PIPELINE}', '${ETAPA}', 'negocio com dono', '${contato}', '${dono}', 'user');
+      values ('${id}', '${ORG}', '${PIPELINE}', '${STAGE}', 'negocio com dono', '${contact}', '${owner}', 'user');
   `);
   return lastLine(sql(`select coalesce(owner_user_id::text, 'NULL') from public.crm_leads where id = '${id}';`));
 }
 
-function carteiraDe(contato: string, dono: string): void {
-  // Grava pelo SERVIDOR (postgres): é o estado de um dono já definido, que é
-  // como os testes de papel daqui em diante começam.
+function portfolioOf(contact: string, owner: string): void {
+
+
   sql(`
     update public.contacts
-       set carteira_user_id = '${dono}', carteira_origem = 'manual', carteira_definida_em = now()
-     where id = '${contato}';
+       set carteira_user_id = '${owner}', carteira_origem = 'manual', carteira_definida_em = now()
+     where id = '${contact}';
   `);
 }
 
-describe("carteira do cliente (#2591) — dono por contato, aviso e negócio novo", () => {
+describe("customer portfolio (#2591) — owner by contact, notice and new business", () => {
   beforeAll(() => {
     sql(`
       insert into auth.users (id, email) values
-        ('${AGENTE_A}', 'carteira-a@invariant.test'),
-        ('${AGENTE_B}', 'carteira-b@invariant.test'),
-        ('${GESTOR}', 'carteira-m@invariant.test'),
-        ('${SOMENTE_LEITURA}', 'carteira-v@invariant.test'),
-        ('${SAIU_DA_EQUIPE}', 'carteira-r@invariant.test')
+        ('${AGENT}', 'carteira-a@invariant.test'),
+        ('${AGENT_B}', 'carteira-b@invariant.test'),
+        ('${MANAGER}', 'carteira-m@invariant.test'),
+        ('${ONLY_READING}', 'carteira-v@invariant.test'),
+        ('${CAME_OF_TEAM}', 'carteira-r@invariant.test')
       on conflict (id) do nothing;
       insert into public.organizations (id, slug, legal_name, display_name)
         values ('${ORG}', 'carteira-inv', 'Carteira Invariant Org', 'Carteira Inv')
         on conflict (id) do nothing;
       insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-        ('${AGENTE_A}', '${ORG}', 'agent', now()),
-        ('${AGENTE_B}', '${ORG}', 'agent', now()),
-        ('${GESTOR}', '${ORG}', 'manager', now()),
-        ('${SOMENTE_LEITURA}', '${ORG}', 'viewer', now()),
-        ('${SAIU_DA_EQUIPE}', '${ORG}', 'agent', now())
+        ('${AGENT}', '${ORG}', 'agent', now()),
+        ('${AGENT_B}', '${ORG}', 'agent', now()),
+        ('${MANAGER}', '${ORG}', 'manager', now()),
+        ('${ONLY_READING}', '${ORG}', 'viewer', now()),
+        ('${CAME_OF_TEAM}', '${ORG}', 'agent', now())
       on conflict (user_id, organization_id) do nothing;
       -- Reexecução não pode herdar papel/estado dos testes anteriores.
       update public.user_organizations set role = 'agent', revoked_at = null
-        where organization_id = '${ORG}' and user_id in ('${AGENTE_A}', '${AGENTE_B}', '${SAIU_DA_EQUIPE}');
+        where organization_id = '${ORG}' and user_id in ('${AGENT}', '${AGENT_B}', '${CAME_OF_TEAM}');
       update public.user_organizations set role = 'viewer', revoked_at = null
-        where organization_id = '${ORG}' and user_id = '${SOMENTE_LEITURA}';
+        where organization_id = '${ORG}' and user_id = '${ONLY_READING}';
       update public.user_organizations set role = 'manager', revoked_at = null
-        where organization_id = '${ORG}' and user_id = '${GESTOR}';
+        where organization_id = '${ORG}' and user_id = '${MANAGER}';
       insert into public.contacts (id, organization_id, display_name) values
-        ('${CONTATO_SEM_CARTEIRA}', '${ORG}', 'Contato Sem Carteira'),
-        ('${CONTATO_DA_CARTEIRA}', '${ORG}', 'Contato Da Carteira')
+        ('${CONTACTWITHOUTCARTEIRA}', '${ORG}', 'Contato Sem Carteira'),
+        ('${CONTACTDACARTEIRA}', '${ORG}', 'Contato Da Carteira')
       on conflict (id) do nothing;
       update public.contacts
          set carteira_user_id = null, carteira_origem = null, carteira_definida_em = null
@@ -119,7 +119,7 @@ describe("carteira do cliente (#2591) — dono por contato, aviso e negócio nov
         values ('${PIPELINE}', '${ORG}', 'Carteira Invariant', 'carteira-inv')
         on conflict (id) do nothing;
       insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position)
-        values ('${ETAPA}', '${ORG}', '${PIPELINE}', 'Novo', 'novo', 9000)
+        values ('${STAGE}', '${ORG}', '${PIPELINE}', 'Novo', 'novo', 9000)
         on conflict (id) do nothing;
     `);
   });
@@ -137,156 +137,156 @@ describe("carteira do cliente (#2591) — dono por contato, aviso e negócio nov
       delete from public.contacts where organization_id = '${ORG}';
       delete from public.organizations where id = '${ORG}';
       delete from auth.users where id in
-        ('${AGENTE_A}', '${AGENTE_B}', '${GESTOR}', '${SOMENTE_LEITURA}', '${SAIU_DA_EQUIPE}');
+        ('${AGENT}', '${AGENT_B}', '${MANAGER}', '${ONLY_READING}', '${CAME_OF_TEAM}');
     `);
   });
 
-  it("a coluna do dono existe e a SESSÃO autenticada não consegue se dar carteira", () => {
+  it("the owner's column exists and the authenticated SESSION cannot provide a license", () => {
     expect(columnExists("contacts", "carteira_user_id")).toBe(true);
     expect(columnExists("contacts", "carteira_origem")).toBe(true);
     expect(columnExists("contacts", "carteira_definida_em")).toBe(true);
 
-    const aoAtualizar = recusaGravacao(
-      AGENTE_A,
-      `update public.contacts set carteira_user_id = '${AGENTE_A}' where id = '${CONTATO_DA_CARTEIRA}'`,
+    const toUpdate = refusalRecording(
+      AGENT,
+      `update public.contacts set carteira_user_id = '${AGENT}' where id = '${CONTACTDACARTEIRA}'`,
     );
-    expect(aoAtualizar).toContain("contacts_carteira_so_pelo_servidor");
+    expect(toUpdate).toContain("contacts_carteira_so_pelo_servidor");
 
-    const aoInserir = recusaGravacao(
-      AGENTE_A,
+    const toInsert = refusalRecording(
+      AGENT,
       `insert into public.contacts (id, organization_id, display_name, carteira_user_id)
-         values ('${randomUUID()}', '${ORG}', 'Tenta Se Dar Carteira', '${AGENTE_A}')`,
+         values ('${randomUUID()}', '${ORG}', 'Tenta Se Dar Carteira', '${AGENT}')`,
     );
-    expect(aoInserir).toContain("contacts_carteira_so_pelo_servidor");
+    expect(toInsert).toContain("contacts_carteira_so_pelo_servidor");
 
-    // E não é "não passou por causa de outra coisa": sem mexer no dono, a
-    // mesma política deixa a gravação normal acontecer.
-    const normal = recusaGravacao(
-      AGENTE_A,
-      `update public.contacts set display_name = 'Contato Da Carteira' where id = '${CONTATO_DA_CARTEIRA}'`,
+
+
+    const normal = refusalRecording(
+      AGENT,
+      `update public.contacts set display_name = 'Contato Da Carteira' where id = '${CONTACTDACARTEIRA}'`,
     );
     expect(normal).toBe("");
-    expect(donoDe(CONTATO_DA_CARTEIRA)).toBe("NULL");
+    expect(ownerOf(CONTACTDACARTEIRA)).toBe("NULL");
   });
 
-  it("#3746 — o Atendente define a carteira COM posse; sem posse, recusa", () => {
-    const semPosse = chamaRpc(AGENTE_A, AGENTE_A, CONTATO_SEM_CARTEIRA);
-    expect(semPosse).toContain("carteira_fora_da_posse");
-    expect(donoDe(CONTATO_SEM_CARTEIRA)).toBe("NULL");
+  it("#3746 — the Attendant defines the wallet WITH possession; without possession, refusal", () => {
+    const withoutOwnership = callsRpc(AGENT, AGENT, CONTACTWITHOUTCARTEIRA);
+    expect(withoutOwnership).toContain("carteira_fora_da_posse");
+    expect(ownerOf(CONTACTWITHOUTCARTEIRA)).toBe("NULL");
 
     sql(`
       update public.contacts
          set carteira_user_id = null, carteira_origem = null, carteira_definida_em = null
-       where id = '${CONTATO_SEM_CARTEIRA}';
+       where id = '${CONTACTWITHOUTCARTEIRA}';
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-        values ('${SESSAO}', '${ORG}', 'carteira-3746', '\\x00'::bytea)
+        values ('${SESSION}', '${ORG}', 'carteira-3746', '\\x00'::bytea)
         on conflict (id) do nothing;
       insert into public.conversations (id, organization_id, contact_id, channel_session_id, status)
-        values ('${CONVERSA}', '${ORG}', '${CONTATO_SEM_CARTEIRA}', '${SESSAO}', 'open')
+        values ('${CONVERSATION}', '${ORG}', '${CONTACTWITHOUTCARTEIRA}', '${SESSION}', 'open')
         on conflict (id) do nothing;
       update public.conversations
-         set assigned_to_user_id = '${AGENTE_B}'
-       where id = '${CONVERSA}';
+         set assigned_to_user_id = '${AGENT_B}'
+       where id = '${CONVERSATION}';
     `);
-    expect(chamaRpc(AGENTE_B, AGENTE_B, CONTATO_SEM_CARTEIRA)).toBe("");
-    expect(donoDe(CONTATO_SEM_CARTEIRA)).toBe(AGENTE_B);
+    expect(callsRpc(AGENT_B, AGENT_B, CONTACTWITHOUTCARTEIRA)).toBe("");
+    expect(ownerOf(CONTACTWITHOUTCARTEIRA)).toBe(AGENT_B);
 
-    // (c) POSSE pela CARTEIRA: já é o dono, então pode passar adiante — quem
-    // atende o cliente decide com quem ele fica, e não precisa de gerente.
-    expect(chamaRpc(AGENTE_B, AGENTE_A, CONTATO_SEM_CARTEIRA)).toBe("");
-    expect(donoDe(CONTATO_SEM_CARTEIRA)).toBe(AGENTE_A);
 
-    sql(`update public.conversations set assigned_to_user_id = '${AGENTE_B}' where id = '${CONVERSA}';`);
-    const carteiraDeOutro = chamaRpc(AGENTE_B, AGENTE_B, CONTATO_SEM_CARTEIRA);
-    expect(carteiraDeOutro).toContain("carteira_permissao_negada");
-    expect(donoDe(CONTATO_SEM_CARTEIRA)).toBe(AGENTE_A);
 
-    // (d) `viewer` como ATOR continua recusado: a régua de posse não transforma
-    // quem só lê em quem escreve, mesmo com o cliente na carteira dele.
-    const somenteLeituraComoAtor = chamaRpc(SOMENTE_LEITURA, AGENTE_B, CONTATO_SEM_CARTEIRA);
-    expect(somenteLeituraComoAtor).toContain("carteira_permissao_negada");
-    expect(donoDe(CONTATO_SEM_CARTEIRA)).toBe(AGENTE_A);
+    expect(callsRpc(AGENT_B, AGENT, CONTACTWITHOUTCARTEIRA)).toBe("");
+    expect(ownerOf(CONTACTWITHOUTCARTEIRA)).toBe(AGENT);
 
-    // Devolve o contato ao estado sem carteira (os casos abaixo começam dele).
+    sql(`update public.conversations set assigned_to_user_id = '${AGENT_B}' where id = '${CONVERSATION}';`);
+    const portfolioOfOther = callsRpc(AGENT_B, AGENT_B, CONTACTWITHOUTCARTEIRA);
+    expect(portfolioOfOther).toContain("carteira_permissao_negada");
+    expect(ownerOf(CONTACTWITHOUTCARTEIRA)).toBe(AGENT);
+
+
+
+    const onlyReadingActor = callsRpc(ONLY_READING, AGENT_B, CONTACTWITHOUTCARTEIRA);
+    expect(onlyReadingActor).toContain("carteira_permissao_negada");
+    expect(ownerOf(CONTACTWITHOUTCARTEIRA)).toBe(AGENT);
+
+
     sql(`update public.contacts
             set carteira_user_id = null, carteira_origem = null, carteira_definida_em = null
-          where id = '${CONTATO_SEM_CARTEIRA}';`);
+          where id = '${CONTACTWITHOUTCARTEIRA}';`);
   });
 
-  it("manager+ segue definindo sem posse, e dono que não conta é recusado", () => {
-    // Gestor sim — e a gravação é do servidor, não da sessão.
-    expect(chamaRpc(GESTOR, AGENTE_A, CONTATO_DA_CARTEIRA)).toBe("");
-    expect(donoDe(CONTATO_DA_CARTEIRA)).toBe(AGENTE_A);
+  it("manager+ continues to define no ownership, and an owner who does not count is refused", () => {
 
-    // `viewer` não conta como dono (regra 5).
-    const somenteLeitura = chamaRpc(GESTOR, SOMENTE_LEITURA, CONTATO_SEM_CARTEIRA);
-    expect(somenteLeitura).toContain("carteira_dono_invalido");
-    expect(donoDe(CONTATO_SEM_CARTEIRA)).toBe("NULL");
+    expect(callsRpc(MANAGER, AGENT, CONTACTDACARTEIRA)).toBe("");
+    expect(ownerOf(CONTACTDACARTEIRA)).toBe(AGENT);
 
-    // Membro revogado não conta.
+
+    const onlyReading = callsRpc(MANAGER, ONLY_READING, CONTACTWITHOUTCARTEIRA);
+    expect(onlyReading).toContain("carteira_dono_invalido");
+    expect(ownerOf(CONTACTWITHOUTCARTEIRA)).toBe("NULL");
+
+
     sql(`update public.user_organizations set revoked_at = now()
-           where organization_id = '${ORG}' and user_id = '${SAIU_DA_EQUIPE}';`);
-    const revogado = chamaRpc(GESTOR, SAIU_DA_EQUIPE, CONTATO_SEM_CARTEIRA);
-    expect(revogado).toContain("carteira_dono_invalido");
-    expect(donoDe(CONTATO_SEM_CARTEIRA)).toBe("NULL");
+           where organization_id = '${ORG}' and user_id = '${CAME_OF_TEAM}';`);
+    const repealed = callsRpc(MANAGER, CAME_OF_TEAM, CONTACTWITHOUTCARTEIRA);
+    expect(repealed).toContain("carteira_dono_invalido");
+    expect(ownerOf(CONTACTWITHOUTCARTEIRA)).toBe("NULL");
     sql(`update public.user_organizations set revoked_at = null
-           where organization_id = '${ORG}' and user_id = '${SAIU_DA_EQUIPE}';`);
+           where organization_id = '${ORG}' and user_id = '${CAME_OF_TEAM}';`);
   });
 
-  it("o negócio novo sem dono nasce com o dono do contato; o resto continua como sempre", () => {
-    carteiraDe(CONTATO_DA_CARTEIRA, AGENTE_A);
+  it("the new business without an owner is born with the owner of the contact; the rest continues as always", () => {
+    portfolioOf(CONTACTDACARTEIRA, AGENT);
 
-    // (a) O alvo: negócio SEM dono para o contato da carteira → nasce com o dono.
-    expect(nasceNegocioSemDono(CONTATO_DA_CARTEIRA)).toBe(AGENTE_A);
 
-    // (b) Contato SEM carteira → nada muda: é o rodízio de hoje que decide.
-    expect(nasceNegocioSemDono(CONTATO_SEM_CARTEIRA)).toBe("NULL");
+    expect(isbornDealWithoutOwner(CONTACTDACARTEIRA)).toBe(AGENT);
 
-    // (c) Sem contato (lead órfão) → nada muda.
-    expect(nasceNegocioSemDono(null)).toBe("NULL");
 
-    // (d) Negócio que já tem dono não muda por causa de uma carteira.
-    expect(nasceNegocioComDono(CONTATO_DA_CARTEIRA, AGENTE_B)).toBe(AGENTE_B);
+    expect(isbornDealWithoutOwner(CONTACTWITHOUTCARTEIRA)).toBe("NULL");
+
+
+    expect(isbornDealWithoutOwner(null)).toBe("NULL");
+
+
+    expect(isbornDealWithOwner(CONTACTDACARTEIRA, AGENT_B)).toBe(AGENT_B);
   });
 
-  it("dono que virou viewer ou que saiu da equipe não conta mais", () => {
-    // (a) O dono deixa de ser dono na MESMA transação em que vira viewer.
-    carteiraDe(CONTATO_DA_CARTEIRA, SOMENTE_LEITURA);
-    expect(nasceNegocioSemDono(CONTATO_DA_CARTEIRA)).toBe("NULL");
+  it("Owner who became a viewer or left the team no longer counts", () => {
 
-    // (b) Saiu da equipe (revogado) → a carteira não entrega o negócio.
-    carteiraDe(CONTATO_DA_CARTEIRA, SAIU_DA_EQUIPE);
+    portfolioOf(CONTACTDACARTEIRA, ONLY_READING);
+    expect(isbornDealWithoutOwner(CONTACTDACARTEIRA)).toBe("NULL");
+
+
+    portfolioOf(CONTACTDACARTEIRA, CAME_OF_TEAM);
     sql(`update public.user_organizations set revoked_at = now()
-           where organization_id = '${ORG}' and user_id = '${SAIU_DA_EQUIPE}';`);
-    expect(nasceNegocioSemDono(CONTATO_DA_CARTEIRA)).toBe("NULL");
+           where organization_id = '${ORG}' and user_id = '${CAME_OF_TEAM}';`);
+    expect(isbornDealWithoutOwner(CONTACTDACARTEIRA)).toBe("NULL");
     sql(`update public.user_organizations set revoked_at = null
-           where organization_id = '${ORG}' and user_id = '${SAIU_DA_EQUIPE}';`);
+           where organization_id = '${ORG}' and user_id = '${CAME_OF_TEAM}';`);
 
-    // De volta ao dono que conta, para o teste seguinte não herdar sujeira.
-    carteiraDe(CONTATO_DA_CARTEIRA, AGENTE_A);
+
+    portfolioOf(CONTACTDACARTEIRA, AGENT);
   });
 
-  it("definir a carteira adota, na mesma transação, os negócios abertos SEM dono", () => {
-    // O cliente é do A desde sempre, mas só agora virou carteira: os negócios
-    // abertos sem dono passam para ele; os que já têm dono ficam.
+  it("defining the portfolio adopts, in the same transaction, the open trades WITHOUT owner", () => {
+
+
     sql(`update public.contacts
            set carteira_user_id = null, carteira_origem = null, carteira_definida_em = null
-         where id = '${CONTATO_DA_CARTEIRA}';`);
+         where id = '${CONTACTDACARTEIRA}';`);
 
-    const abertoSemDono = randomUUID();
-    const abertoComDono = randomUUID();
+    const openWithoutOwner = randomUUID();
+    const openWithOwner = randomUUID();
     sql(`
       insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title, contact_id)
-        values ('${abertoSemDono}', '${ORG}', '${PIPELINE}', '${ETAPA}', 'aberto sem dono', '${CONTATO_DA_CARTEIRA}'),
-               ('${abertoComDono}', '${ORG}', '${PIPELINE}', '${ETAPA}', 'aberto com dono', '${CONTATO_DA_CARTEIRA}');
-      update public.crm_leads set owner_user_id = '${AGENTE_B}', owner_kind = 'user'
-        where id = '${abertoComDono}';
+        values ('${openWithoutOwner}', '${ORG}', '${PIPELINE}', '${STAGE}', 'aberto sem dono', '${CONTACTDACARTEIRA}'),
+               ('${openWithOwner}', '${ORG}', '${PIPELINE}', '${STAGE}', 'aberto com dono', '${CONTACTDACARTEIRA}');
+      update public.crm_leads set owner_user_id = '${AGENT_B}', owner_kind = 'user'
+        where id = '${openWithOwner}';
     `);
 
-    expect(chamaRpc(GESTOR, AGENTE_A, CONTATO_DA_CARTEIRA)).toBe("");
-    expect(donoDe(CONTATO_DA_CARTEIRA)).toBe(AGENTE_A);
-    expect(lastLine(sql(`select owner_user_id from public.crm_leads where id = '${abertoSemDono}';`))).toBe(AGENTE_A);
-    // O negócio com dono não muda (ninguém perde carteira por causa de uma carteira).
-    expect(lastLine(sql(`select owner_user_id from public.crm_leads where id = '${abertoComDono}';`))).toBe(AGENTE_B);
+    expect(callsRpc(MANAGER, AGENT, CONTACTDACARTEIRA)).toBe("");
+    expect(ownerOf(CONTACTDACARTEIRA)).toBe(AGENT);
+    expect(lastLine(sql(`select owner_user_id from public.crm_leads where id = '${openWithoutOwner}';`))).toBe(AGENT);
+
+    expect(lastLine(sql(`select owner_user_id from public.crm_leads where id = '${openWithOwner}';`))).toBe(AGENT_B);
   });
 });

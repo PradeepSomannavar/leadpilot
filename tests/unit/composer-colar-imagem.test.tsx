@@ -25,13 +25,13 @@ vi.mock("@/hooks/inbox/useCreateNote", () => ({
 import { Composer } from "@/components/inbox/Composer";
 import { imagemDoClipboard } from "@/lib/inbox/clipboard-image";
 
-const CARIMBO = new Date("2026-08-07T19:26:03.000Z");
+const STAMP = new Date("2026-08-07T19:26:03.000Z");
 
-function png(nome = "image.png", bytes = [1, 2, 3], tipo = "image/png") {
-  return new File([new Uint8Array(bytes)], nome, { type: tipo });
+function png(name = "image.png", bytes = [1, 2, 3], type = "image/png") {
+  return new File([new Uint8Array(bytes)], name, { type: type });
 }
 
-/** Clipboard falso: só o que o handler lê. `files`/`items` são iteráveis. */
+
 function clipboard(opts: { files?: File[]; items?: unknown[]; texto?: string }) {
   return {
     files: opts.files ?? [],
@@ -50,64 +50,64 @@ function renderComposer(props: Partial<React.ComponentProps<typeof Composer>> = 
   );
 }
 
-const campo = () => screen.getByLabelText("Message");
+const field = () => screen.getByLabelText("Message");
 
 describe("imagemDoClipboard", () => {
-  it("acha a imagem em `files` (Chrome num print de tela)", () => {
-    const r = imagemDoClipboard(clipboard({ files: [png()] }), CARIMBO);
+  it("find the image in `files` (Chrome in a screenshot)", () => {
+    const r = imagemDoClipboard(clipboard({ files: [png()] }), STAMP);
     expect(r).not.toBeNull();
     expect(r!.type).toBe("image/png");
   });
 
-  it("acha a imagem em `items` quando `files` vem vazio (Firefox)", () => {
+  it("finds the image in `items` when `files` is empty (Firefox)", () => {
     const f = png();
     const dt = clipboard({ items: [{ kind: "file", type: "image/png", getAsFile: () => f }] });
-    expect(imagemDoClipboard(dt, CARIMBO)).not.toBeNull();
+    expect(imagemDoClipboard(dt, STAMP)).not.toBeNull();
   });
 
-  it("devolve null para colagem de texto — é o que preserva o Ctrl+V normal", () => {
-    expect(imagemDoClipboard(clipboard({ texto: "orçamento 300 mil" }), CARIMBO)).toBeNull();
+  it("returns null for text pasting — this is what preserves normal Ctrl+V", () => {
+    expect(imagemDoClipboard(clipboard({ texto: "orçamento 300 mil" }), STAMP)).toBeNull();
   });
 
-  it("devolve null para arquivo que não é imagem", () => {
+  it("returns null for file that is not an image", () => {
     const pdf = new File([new Uint8Array([1])], "contrato.pdf", { type: "application/pdf" });
-    expect(imagemDoClipboard(clipboard({ files: [pdf] }), CARIMBO)).toBeNull();
+    expect(imagemDoClipboard(clipboard({ files: [pdf] }), STAMP)).toBeNull();
   });
 
-  it("devolve null para arquivo de 0 byte em vez de subir um vazio", () => {
-    expect(imagemDoClipboard(clipboard({ files: [png("image.png", [])] }), CARIMBO)).toBeNull();
+  it("returns null for 0 byte file instead of adding an empty one", () => {
+    expect(imagemDoClipboard(clipboard({ files: [png("image.png", [])] }), STAMP)).toBeNull();
   });
 
-  it("devolve null quando não há clipboard", () => {
-    expect(imagemDoClipboard(null, CARIMBO)).toBeNull();
+  it("returns null when there is no clipboard", () => {
+    expect(imagemDoClipboard(null, STAMP)).toBeNull();
   });
 
-  it("batiza o print com horário — todo print chega como 'image.png'", () => {
-    const r = imagemDoClipboard(clipboard({ files: [png("image.png")] }), CARIMBO);
+  it("names the print with time — every print arrives as 'image.png'", () => {
+    const r = imagemDoClipboard(clipboard({ files: [png("image.png")] }), STAMP);
     expect(r!.name).toBe("imagem-colada-2026-08-07-19-26-03.png");
   });
 
-  it("preserva o nome real quando o arquivo tem um", () => {
-    const r = imagemDoClipboard(clipboard({ files: [png("orcamento-final.png")] }), CARIMBO);
+  it("preserves the real name when the file has a", () => {
+    const r = imagemDoClipboard(clipboard({ files: [png("orcamento-final.png")] }), STAMP);
     expect(r!.name).toBe("orcamento-final.png");
   });
 
-  it("entende mime com parâmetro (image/png;charset=binary)", () => {
-    const r = imagemDoClipboard(clipboard({ files: [png("image.png", [1], "image/png;charset=binary")] }), CARIMBO);
+  it("understands mime with parameter (image/png;charset=binary)", () => {
+    const r = imagemDoClipboard(clipboard({ files: [png("image.png", [1], "image/png;charset=binary")] }), STAMP);
     expect(r).not.toBeNull();
   });
 });
 
-describe("Composer — colar imagem", () => {
+describe("Composer — paste image", () => {
   beforeEach(() => {
     uploadMock.mockClear();
     sendMock.mockClear();
     createNoteMock.mockClear();
   });
 
-  it("colar imagem abre o preview e enviar dispara upload + send", async () => {
+  it("pasting image opens the preview and sending triggers upload + send", async () => {
     renderComposer();
-    fireEvent.paste(campo(), { clipboardData: clipboard({ files: [png()] }) });
+    fireEvent.paste(field(), { clipboardData: clipboard({ files: [png()] }) });
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Caption/i), { target: { value: "mirá esto" } });
@@ -122,20 +122,20 @@ describe("Composer — colar imagem", () => {
     );
   });
 
-  it("colar TEXTO não abre preview e não cancela o paste do browser", () => {
+  it("pasting TEXT does not open preview and does not cancel paste from the browser", () => {
     renderComposer();
-    const seguiu = fireEvent.paste(campo(), { clipboardData: clipboard({ texto: "bom dia" }) });
+    const followed = fireEvent.paste(field(), { clipboardData: clipboard({ texto: "bom dia" }) });
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(seguiu, "preventDefault aqui quebraria o Ctrl+V de texto").toBe(true);
+    expect(followed, "preventDefault aqui quebraria o Ctrl+V de texto").toBe(true);
   });
 
-  it("em 'Nota interna' colar imagem ABRIR preview e ir para useCreateNote — nunca para o cliente (#1863, F3)", async () => {
+  it("in 'Internal note' paste image OPEN preview and go to useCreateNote — never for the client (#1863, F3)", async () => {
     renderComposer();
     fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
-    const seguiu = fireEvent.paste(campo(), { clipboardData: clipboard({ files: [png()] }) });
+    const followed = fireEvent.paste(field(), { clipboardData: clipboard({ files: [png()] }) });
 
-    expect(seguiu).toBe(false);
+    expect(followed).toBe(false);
     const dialog = await screen.findByRole("dialog");
 
     fireEvent.click(within(dialog).getByRole("button", { name: /^Send$/i }));
@@ -152,7 +152,7 @@ describe("Composer — colar imagem", () => {
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("com anexo já em preview, colar não substitui em silêncio o que o operador escolheu", async () => {
+  it("with an attachment already in preview, pasting does not silently replace what the operator chose", async () => {
     renderComposer();
     fireEvent.click(screen.getByRole("button", { name: /Attach/i }));
     const inputDoc = document.querySelector('input[accept^=".pdf"]') as HTMLInputElement;
@@ -162,47 +162,47 @@ describe("Composer — colar imagem", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("contrato-assinado.pdf")).toBeInTheDocument();
 
-    fireEvent.paste(campo(), { clipboardData: clipboard({ files: [png()] }) });
+    fireEvent.paste(field(), { clipboardData: clipboard({ files: [png()] }) });
 
     expect(screen.getByText("contrato-assinado.pdf")).toBeInTheDocument();
   });
 
-  it("composer desabilitado ignora a colagem", () => {
+  it("Disabled composer ignores pasting", () => {
     renderComposer({ disabled: true });
-    fireEvent.paste(campo(), { clipboardData: clipboard({ files: [png()] }) });
+    fireEvent.paste(field(), { clipboardData: clipboard({ files: [png()] }) });
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
-describe("Composer — texto digitado durante o envio", () => {
+describe("Composer — text entered during submission", () => {
   beforeEach(() => sendMock.mockClear());
 
-  it("mantém o novo rascunho quando a resposta anterior confirma", () => {
+  it("keeps the new draft when the previous answer confirms", () => {
     renderComposer();
-    fireEvent.change(campo(), { target: { value: "Primeira resposta" } });
+    fireEvent.change(field(), { target: { value: "Primeira resposta" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect(campo()).toHaveValue("");
-    fireEvent.change(campo(), { target: { value: "Próxima resposta" } });
+    expect(field()).toHaveValue("");
+    fireEvent.change(field(), { target: { value: "Próxima resposta" } });
     const callbacks = sendMock.mock.calls[0]![1] as { onSuccess: () => void };
     act(() => callbacks.onSuccess());
-    expect(campo()).toHaveValue("Próxima resposta");
+    expect(field()).toHaveValue("Próxima resposta");
   });
 
-  it("devolve a resposta com falha sem apagar o novo rascunho", () => {
+  it("returns the failed response without deleting the new draft", () => {
     renderComposer();
-    fireEvent.change(campo(), { target: { value: "Primeira resposta" } });
+    fireEvent.change(field(), { target: { value: "Primeira resposta" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    fireEvent.change(campo(), { target: { value: "Próxima resposta" } });
+    fireEvent.change(field(), { target: { value: "Próxima resposta" } });
     const callbacks = sendMock.mock.calls[0]![1] as { onError: () => void };
     act(() => callbacks.onError());
-    expect(campo()).toHaveValue("Primeira resposta\nPróxima resposta");
+    expect(field()).toHaveValue("Primeira resposta\nPróxima resposta");
   });
 });
 
-// A fixture exercita um atendente autorizado a consultar modelos de mensagem.
+
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
-  // A escolha de contato do Composer lê o país da organização (o exemplo do telefone); sem organização, o Brasil.
+
   usePaisDaOrgAtiva: () => null,
 }));

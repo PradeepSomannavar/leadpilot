@@ -3,31 +3,31 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 
 const ORG = "7a5f0011-0000-4000-8000-00000000000a";
-const DONO = "7a5f0011-1111-4000-8000-000000000001";
-/** Contato anonimizado com a seção AUSENTE declarada (módulo não instalado). */
+const OWNER = "7a5f0011-1111-4000-8000-000000000001";
+
 const AUSENTE = "7a5f0011-2222-4000-8000-000000000001";
-/** Contato anonimizado com a seção PRESENTE declarada (módulo instalado). */
-const ALVO = "7a5f0011-2222-4000-8000-000000000002";
-/** Nunca anonimizado: serve de prova de que só as linhas do contato saem. */
-const VIZINHO = "7a5f0011-2222-4000-8000-000000000003";
-/** Anonimizado com a seção QUEBRADA declarada — tem de falhar alto. */
+
+const TARGET = "7a5f0011-2222-4000-8000-000000000002";
+
+const NEIGHBOR = "7a5f0011-2222-4000-8000-000000000003";
+
 const ERROU = "7a5f0011-2222-4000-8000-000000000004";
 
-function rotuloDe(contactId: string): string {
+function labelOf(contactId: string): string {
   return sql(`select name from public.contacts where id = '${contactId}';`).trim().split("\n").at(-1) ?? "";
 }
 
 beforeAll(() => {
   sql(`
-    insert into auth.users (id, email) values ('${DONO}', 'd8-secoes@invariant.test')
+    insert into auth.users (id, email) values ('${OWNER}', 'd8-secoes@invariant.test')
       on conflict (id) do nothing;
     insert into public.organizations (id, slug, legal_name, display_name)
       values ('${ORG}', 'secoes-modulo-lgpd', 'Seções de Módulo', 'Seções de Módulo')
       on conflict (id) do nothing;
     insert into public.contacts (id, organization_id, name) values
       ('${AUSENTE}', '${ORG}', 'Ana Ausente'),
-      ('${ALVO}',    '${ORG}', 'Maria Alvo'),
-      ('${VIZINHO}', '${ORG}', 'Joao Vizinho'),
+      ('${TARGET}',    '${ORG}', 'Maria Alvo'),
+      ('${NEIGHBOR}', '${ORG}', 'Joao Vizinho'),
       ('${ERROU}',   '${ORG}', 'Rita Errada')
       on conflict (id) do nothing;
 
@@ -45,35 +45,35 @@ beforeAll(() => {
     insert into public.sonda_secao_modulo (organization_id, contact_id, nome_livre, apelido)
     select '${ORG}', c.id, 'O nome de ' || c.name, 'querido ' || c.name
       from public.contacts c
-     where c.id in ('${AUSENTE}', '${ALVO}', '${VIZINHO}', '${ERROU}');
+     where c.id in ('${AUSENTE}', '${TARGET}', '${NEIGHBOR}', '${ERROU}');
   `);
 });
 
-/** Linha da tabela de mentira: `nome_livre|apelido`, com `<null>` para nulo. */
-function linhaDe(contato: string): string {
+
+function rowOf(contact: string): string {
   return sql(`
     select coalesce(nome_livre, '<null>') || '|' || coalesce(apelido, '<null>')
-      from public.sonda_secao_modulo where contact_id = '${contato}';
+      from public.sonda_secao_modulo where contact_id = '${contact}';
   `);
 }
 
-/** Roda um script esperando FALHA; devolve o texto do erro, ou "" se passou. */
-function tentar(script: string): string {
+
+function attemptOperation(script: string): string {
   try {
     sql(script);
     return "";
   } catch (e) {
-    const erro = e as { stderr?: string; message?: string };
-    return `${erro.stderr ?? ""}${erro.message ?? ""}`;
+    const error = e as { stderr?: string; message?: string };
+    return `${error.stderr ?? ""}${error.message ?? ""}`;
   }
 }
 
-function anonimizar(contato: string): void {
-  sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${contato}', gen_random_uuid());`);
+function anonymize(contact: string): void {
+  sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${contact}', gen_random_uuid());`);
 }
 
-describe("D8 — a anonimização alcança as seções de módulo declaradas", () => {
-  it("o mecanismo existe e o registro contém somente as seções declaradas de cadências", () => {
+describe("D8 — anonymization reaches declared module sections", () => {
+  it("the mechanism exists and the record contains only the declared sections of cadences", () => {
     expect(sql(`select (to_regclass('public.modulo_secoes_lgpd') is not null)::text;`)).toBe("true");
     expect(
       sql(`select count(*) from pg_proc where proname = 'fn_lgpd_redigir_secoes_de_modulo'
@@ -87,8 +87,8 @@ describe("D8 — a anonimização alcança as seções de módulo declaradas", (
     expect(sql(`select coalesce(string_agg(modulo || '/' || tabela, '|' order by modulo, tabela), '')
       from public.modulo_secoes_lgpd;`)).toBe("cadencias/email_cadence_enrollments|cadencias/email_cadence_events");
     expect(sql(`select count(*) from public.modulo_secoes_lgpd where modulo = 'honorarios';`)).toBe("0");
-    // E o guard é o da D8, lido do catálogo (não do arquivo): o corpo tem de resolver a
-    // tabela com to_regclass antes de qualquer comando.
+
+
     expect(sql(`
       select pg_get_functiondef(p.oid) from pg_proc p
        where p.proname = 'fn_lgpd_redigir_secoes_de_modulo'
@@ -96,33 +96,33 @@ describe("D8 — a anonimização alcança as seções de módulo declaradas", (
     `)).toContain("to_regclass(");
   });
 
-  it("MÓDULO NÃO INSTALADO: a seção declarada para tabela ausente PULA, sem erro", () => {
-    // É o núcleo da D8. Sem o to_regclass, este `update` abortaria a anonimização inteira
-    // de um contato numa instalação que nunca instalou o módulo.
+  it("MODULE NOT INSTALLED: the section declared for missing table SKIP, without error", () => {
+
+
     sql(`
       insert into public.modulo_secoes_lgpd (modulo, tabela, ligacao, colunas, colunas_rotulo)
       values ('sonda_desligado', 'sonda_tabela_de_modulo_ausente',
               'organization_id = $1 and contact_id = $2',
               '{nome_livre}'::text[], '{apelido}'::text[]);
     `);
-    // Controle de seed: a linha existe e está legível ANTES — sem isto, "não mudou" seria
-    // verde por ausência de linha.
-    expect(linhaDe(AUSENTE)).toBe("O nome de Ana Ausente|querido Ana Ausente");
 
-    expect(() => anonimizar(AUSENTE)).not.toThrow();
+
+    expect(rowOf(AUSENTE)).toBe("O nome de Ana Ausente|querido Ana Ausente");
+
+    expect(() => anonymize(AUSENTE)).not.toThrow();
     expect(sql(`select is_anonymized::text from public.contacts where id = '${AUSENTE}';`)).toBe("true");
-    // A seção apontava para uma tabela que não existe: nada foi tocado, e o contato foi
-    // anonimizado do mesmo jeito. É esta a frase da D8.
-    expect(linhaDe(AUSENTE)).toBe("O nome de Ana Ausente|querido Ana Ausente");
+
+
+    expect(rowOf(AUSENTE)).toBe("O nome de Ana Ausente|querido Ana Ausente");
     expect(
       sql(`select count(*) from public.modulo_secoes_lgpd where modulo = 'sonda_desligado';`),
     ).toBe("1");
   });
 
-  it("MÓDULO INSTALADO: a seção redige as colunas da PESSOA, e só as linhas do contato", () => {
-    // Antes: o texto está legível — sem este controle, as asserções de baixo ficariam verdes
-    // por ausência de linha.
-    expect(linhaDe(ALVO)).toBe("O nome de Maria Alvo|querido Maria Alvo");
+  it("INSTALLED MODULE: the section writes the PERSON columns, and only the contact lines", () => {
+
+
+    expect(rowOf(TARGET)).toBe("O nome de Maria Alvo|querido Maria Alvo");
 
     sql(`
       insert into public.modulo_secoes_lgpd (modulo, tabela, ligacao, colunas, colunas_rotulo)
@@ -131,14 +131,14 @@ describe("D8 — a anonimização alcança as seções de módulo declaradas", (
               '{nome_livre}'::text[], '{apelido}'::text[]);
     `);
 
-    anonimizar(ALVO);
+    anonymize(TARGET);
 
-    expect(linhaDe(ALVO)).toBe(`<null>|${rotuloDe(ALVO)}`);
-    // O vizinho é da MESMA organização e da MESMA tabela — e não é tocado.
-    expect(linhaDe(VIZINHO)).toBe("O nome de Joao Vizinho|querido Joao Vizinho");
+    expect(rowOf(TARGET)).toBe(`<null>|${labelOf(TARGET)}`);
+
+    expect(rowOf(NEIGHBOR)).toBe("O nome de Joao Vizinho|querido Joao Vizinho");
   });
 
-  it("DECLARAÇÃO ERRADA: coluna que não existe é ERRO ALTO, nunca sucesso pela metade", () => {
+  it("WRONG STATEMENT: column that does not exist is a HIGH ERROR, never a half success", () => {
     sql(`
       insert into public.modulo_secoes_lgpd (modulo, tabela, ligacao, colunas, colunas_rotulo)
       values ('sonda_quebrado', 'sonda_secao_modulo',
@@ -146,22 +146,22 @@ describe("D8 — a anonimização alcança as seções de módulo declaradas", (
               '{coluna_que_nao_existe}'::text[], '{}'::text[]);
     `);
 
-    const erro = tentar(
+    const error = attemptOperation(
       `select public.fn_lgpd_cascade_redact_contact('${ORG}', '${ERROU}', gen_random_uuid());`,
     );
     expect(
-      erro,
+      error,
       "a anonimização devolveu SUCESSO com uma seção declarada errada — a pessoa ficaria " +
         "legível e o SLA seria marcado como cumprido",
     ).toContain("modulo_secao_invalida");
-    expect(erro).toContain("sonda_quebrado");
-    // A falha abortou a transação inteira: o contato NÃO foi anonimizado pela metade.
+    expect(error).toContain("sonda_quebrado");
+
     expect(sql(`select is_anonymized::text from public.contacts where id = '${ERROU}';`)).toBe("false");
 
     sql(`delete from public.modulo_secoes_lgpd where modulo = 'sonda_quebrado';`);
   });
 
-  it("SUPERFÍCIE: o registro e o gatilho ficam fora do papel de cliente (D4)", () => {
+  it("SURFACE: registration and trigger are outside the client role (D4)", () => {
     expect(
       sql(`
         select case when to_regrole('anon') is null then 'sem-role'
@@ -176,28 +176,28 @@ describe("D8 — a anonimização alcança as seções de módulo declaradas", (
                     else 'fechada' end;
       `),
     ).toBe("fechada");
-    for (const papel of ["anon", "authenticated"]) {
+    for (const role of ["anon", "authenticated"]) {
       expect(
         sql(`
-          select case when to_regrole('${papel}') is null then 'sem-role'
-                      when has_function_privilege('${papel}',
+          select case when to_regrole('${role}') is null then 'sem-role'
+                      when has_function_privilege('${role}',
                              'public.fn_lgpd_redigir_secoes_de_modulo()', 'execute') then 'exposta'
                       else 'fechada' end;
         `),
-        `gatilho de LGPD executável por ${papel}`,
+        `gatilho de LGPD executável por ${role}`,
       ).toBe("fechada");
     }
   });
 
-  it("a segunda anonimização não redige de novo (o gatilho é a virada false → true)", () => {
-    // A guarda `when (new.is_anonymized and not old.is_anonymized)` — repetir a chamada não
-    // pode ser erro nem mudar o que já foi redigido.
-    expect(() => anonimizar(ALVO)).not.toThrow();
-    expect(linhaDe(ALVO)).toBe(`<null>|${rotuloDe(ALVO)}`);
-    expect(linhaDe(VIZINHO)).toBe("O nome de Joao Vizinho|querido Joao Vizinho");
+  it("the second anonymization does not redact again (the trigger is the false → true turn)", () => {
+
+
+    expect(() => anonymize(TARGET)).not.toThrow();
+    expect(rowOf(TARGET)).toBe(`<null>|${labelOf(TARGET)}`);
+    expect(rowOf(NEIGHBOR)).toBe("O nome de Joao Vizinho|querido Joao Vizinho");
   });
 
-  it("a contagem fecha: o que este arquivo cuida é isto, e não um subconjunto", () => {
+  it("the count closes: what this file takes care of is this, and not a subset", () => {
     expect(sql(`select count(*) from public.sonda_secao_modulo;`)).toBe("4");
     expect(sql(`select count(*) from public.contacts where organization_id = '${ORG}';`)).toBe("4");
   });

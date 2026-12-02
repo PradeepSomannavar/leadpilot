@@ -29,30 +29,30 @@ const pool = new pg.Pool({ connectionString: envVars.SUPABASE_DB_URL });
 const ORG = CREDS.org_id as string;
 const PIPELINE = (CREDS.crm_vivo as { pipeline_id: string }).pipeline_id;
 const STAGE = Object.values((CREDS.crm_vivo as { stage_ids: Record<string, string> }).stage_ids)[0]!;
-const DONO = (CREDS.users as Record<string, { id: string }>).manager!.id;
+const OWNER = (CREDS.users as Record<string, { id: string }>).manager!.id;
 
-/** Prefixo fixo: é por ele que a limpeza acha sobra de rodada que morreu no meio. */
-const PREFIXO = "QA-W4";
+
+const PREFIX = "QA-W4";
 const RUN = randomUUID().slice(0, 8);
-const TELEFONE_BASE = 900_000_000 + (parseInt(RUN, 16) % 90_000_000);
+const PHONE_BASE = 900_000_000 + (parseInt(RUN, 16) % 90_000_000);
 
-type Estado = "PASS" | "FALHA" | "BLOQUEADO";
-const resultados: { n: string; nome: string; estado: Estado; detalhe: string }[] = [];
-function record(n: string, nome: string, ok: boolean, detalhe: string, estado?: Estado): void {
-  const e: Estado = estado ?? (ok ? "PASS" : "FALHA");
-  resultados.push({ n, nome, estado: e, detalhe });
-  console.info(`${e.padEnd(9)} [cenário ${n}] ${nome} — ${detalhe}`);
+type State = "PASS" | "FALHA" | "BLOQUEADO";
+const results: { n: string; nome: string; estado: State; detalhe: string }[] = [];
+function record(n: string, name: string, ok: boolean, detail: string, state?: State): void {
+  const e: State = state ?? (ok ? "PASS" : "FALHA");
+  results.push({ n, nome: name, estado: e, detalhe: detail });
+  console.info(`${e.padEnd(9)} [cenário ${n}] ${name} — ${detail}`);
 }
 
-interface Caso {
+interface Case {
   contactId: string;
-  /** Em ordem de criação. Só o caso D tem dois. */
+
   leadIds: string[];
   titulos: string[];
   acao: string | null;
 }
 
-async function montarCasos(): Promise<Record<string, Caso>> {
+async function buildCases(): Promise<Record<string, Case>> {
   const spec: { chave: string; leads: number; acao: string | null }[] = [
     { chave: "A", leads: 1, acao: `Enviar o orçamento do protocolo (${RUN}/A)` },
     { chave: "C", leads: 1, acao: `Ligar para confirmar o horário (${RUN}/C)` },
@@ -61,35 +61,35 @@ async function montarCasos(): Promise<Record<string, Caso>> {
     { chave: "N", leads: 1, acao: null },
   ];
 
-  const casos: Record<string, Caso> = {};
+  const cases: Record<string, Case> = {};
   for (const s of spec) {
-    const contato = await inserir("contacts", {
+    const contact = await insert("contacts", {
       organization_id: ORG,
-      name: `${PREFIXO} ${RUN} contato ${s.chave}`,
-      display_name: `${PREFIXO} ${RUN} contato ${s.chave}`,
-      phone_number: `+5511${TELEFONE_BASE + s.chave.charCodeAt(0) - 65}`,
+      name: `${PREFIX} ${RUN} contato ${s.chave}`,
+      display_name: `${PREFIX} ${RUN} contato ${s.chave}`,
+      phone_number: `+5511${PHONE_BASE + s.chave.charCodeAt(0) - 65}`,
       source: "manual",
     });
 
     const leadIds: string[] = [];
-    const titulos: string[] = [];
+    const titles: string[] = [];
     for (let i = 0; i < s.leads; i++) {
-      const titulo = `${PREFIXO} ${RUN} ${s.chave}${s.leads > 1 ? i + 1 : ""} — negócio de prova`;
-      titulos.push(titulo);
+      const titulo = `${PREFIX} ${RUN} ${s.chave}${s.leads > 1 ? i + 1 : ""} — negócio de prova`;
+      titles.push(titulo);
       leadIds.push(
-        await inserir("crm_leads", {
+        await insert("crm_leads", {
           organization_id: ORG,
           pipeline_id: PIPELINE,
           stage_id: STAGE,
-          contact_id: contato,
+          contact_id: contact,
           title: titulo,
           status: "open",
           source: "manual",
           value_cents: 100_000 + i * 50_000,
           currency: "BRL",
-          // Dono humano: o cenário 14 exige a perna positiva "o card tem dono".
+
           owner_kind: "user",
-          owner_user_id: DONO,
+          owner_user_id: OWNER,
           owner_agent_id: null,
           position_in_stage: 8000 + i,
           last_activity_at: new Date(Date.now() - (i + 1) * 3_600_000).toISOString(),
@@ -98,44 +98,44 @@ async function montarCasos(): Promise<Record<string, Caso>> {
     }
 
     if (s.acao !== null || s.chave === "N") {
-      await escreverProximaAcao(contato, s.acao);
+      await writeNextAction(contact, s.acao);
     }
 
-    casos[s.chave] = { contactId: contato, leadIds, titulos, acao: s.acao };
+    cases[s.chave] = { contactId: contact, leadIds, titulos: titles, acao: s.acao };
     console.info(
-      `[caso ${s.chave}] contato ${contato.slice(0, 8)} · ${s.leads} lead(s) · ação=${s.acao ?? "(nenhuma)"}`,
+      `[caso ${s.chave}] contato ${contact.slice(0, 8)} · ${s.leads} lead(s) · ação=${s.acao ?? "(nenhuma)"}`,
     );
   }
-  return casos;
+  return cases;
 }
 
-async function escreverProximaAcao(contactId: string, acao: string | null): Promise<void> {
-  const r = await applyLeadStateUpdate(pool, { tenantId: ORG, leadId: contactId }, { next_action: acao });
+async function writeNextAction(contactId: string, action: string | null): Promise<void> {
+  const r = await applyLeadStateUpdate(pool, { tenantId: ORG, leadId: contactId }, { next_action: action });
   if (r.ok !== true) throw new Error(`escrever next_action: ${JSON.stringify(r).slice(0, 200)}`);
 }
 
-async function inserir(tabela: string, linha: Record<string, unknown>): Promise<string> {
-  const { data, error } = await admin.from(tabela).insert(linha as never).select("id").single();
-  if (error || !data) throw new Error(`inserir ${tabela}: ${error?.code} ${error?.message}`);
+async function insert(table: string, row: Record<string, unknown>): Promise<string> {
+  const { data, error } = await admin.from(table).insert(row as never).select("id").single();
+  if (error || !data) throw new Error(`inserir ${table}: ${error?.code} ${error?.message}`);
   return (data as { id: string }).id;
 }
 
-async function limpar(): Promise<{ leads: number; contatos: number }> {
-  const alvo = `${PREFIXO} %`;
+async function clean(): Promise<{ leads: number; contatos: number }> {
+  const target = `${PREFIX} %`;
   const leads = await pool.query<{ id: string }>(
     `select id from crm_leads where organization_id = $1 and title like $2`,
-    [ORG, alvo],
+    [ORG, target],
   );
   const ids = leads.rows.map((r) => r.id);
   if (ids.length > 0) {
     await pool.query(`delete from crm_lead_activities where lead_id = any($1::uuid[])`, [ids]);
     await pool.query(`delete from crm_leads where id = any($1::uuid[])`, [ids]);
   }
-  const contatos = await pool.query<{ id: string }>(
+  const contacts = await pool.query<{ id: string }>(
     `select id from contacts where organization_id = $1 and name like $2`,
-    [ORG, alvo],
+    [ORG, target],
   );
-  const cids = contatos.rows.map((r) => r.id);
+  const cids = contacts.rows.map((r) => r.id);
   if (cids.length > 0) {
     await pool.query(`delete from lead_state where contact_id = any($1::uuid[])`, [cids]);
     await pool.query(`delete from contacts where id = any($1::uuid[])`, [cids]);
@@ -143,115 +143,115 @@ async function limpar(): Promise<{ leads: number; contatos: number }> {
   return { leads: ids.length, contatos: cids.length };
 }
 
-const APROVAR = /aprovar|aprovo|confirmar a[çc][ãa]o/i;
-// O flag `i` NÃO é detalhe: sem ele esta regex reprovou um botão "Descartar"
-// correto, e o vermelho apontou para quem construiu em vez de para quem mediu.
+const APPROVE = /aprovar|aprovo|confirmar a[çc][ãa]o/i;
+
+
 const IGNORAR = /ignorar|descartar|recusar|dispensar|n[ãa]o agora|^[✕×x]$/i;
 
-/** aria-label quando existe e não é vazio; senão o texto visível. */
-async function nomeAcessivel(b: Locator): Promise<string> {
-  const rotulo = ((await b.getAttribute("aria-label")) ?? "").trim();
-  if (rotulo) return rotulo;
+
+async function nameAccessible(b: Locator): Promise<string> {
+  const label = ((await b.getAttribute("aria-label")) ?? "").trim();
+  if (label) return label;
   return ((await b.textContent()) ?? "").trim();
 }
 
-/** Nomes acessíveis dos botões DENTRO do card — a falha se autodiagnostica. */
-async function botoesDoCard(card: Locator): Promise<string[]> {
-  const botoes = card.getByRole("button");
-  const n = await botoes.count();
-  const nomes: string[] = [];
+
+async function buttonsCard(card: Locator): Promise<string[]> {
+  const buttons = card.getByRole("button");
+  const n = await buttons.count();
+  const names: string[] = [];
   for (let i = 0; i < n; i++) {
-    nomes.push((await nomeAcessivel(botoes.nth(i))) || "(no name)");
+    names.push((await nameAccessible(buttons.nth(i))) || "(no name)");
   }
-  return nomes;
+  return names;
 }
 
-async function clicarBotao(card: Locator, padrao: RegExp): Promise<string | null> {
-  const botoes = card.getByRole("button");
-  const n = await botoes.count();
+async function clickButton(card: Locator, pattern: RegExp): Promise<string | null> {
+  const buttons = card.getByRole("button");
+  const n = await buttons.count();
   for (let i = 0; i < n; i++) {
-    const b = botoes.nth(i);
-    const nome = await nomeAcessivel(b);
-    if (padrao.test(nome)) {
+    const b = buttons.nth(i);
+    const name = await nameAccessible(b);
+    if (pattern.test(name)) {
       await b.click();
-      return nome;
+      return name;
     }
   }
   return null;
 }
 
-async function faixaDoAgente(card: Locator): Promise<{ el: Locator; texto: string; altura: number }> {
+async function rangeDoAgent(card: Locator): Promise<{ el: Locator; texto: string; altura: number }> {
   const el = card.locator(":scope > div").nth(1);
   if ((await el.count()) === 0) {
     throw new Error("[faixa] card sem a 2ª div direta — anatomia mudou; releia o contrato §5");
   }
   const box = await el.boundingBox();
-  const altura = box?.height ?? -1;
-  if (altura < 12 || altura > 44) {
-    const todas = await card.locator(":scope > div").allTextContents();
+  const height = box?.height ?? -1;
+  if (height < 12 || height > 44) {
+    const all = await card.locator(":scope > div").allTextContents();
     throw new Error(
-      `[faixa] a 2ª div tem ${Math.round(altura)}px — não é a faixa do agente (h-6 ≈ 24px).\n` +
-        `Divs do card: ${todas.map((t) => `"${t.replace(/\s+/g, " ").slice(0, 40)}"`).join(" | ")}`,
+      `[faixa] a 2ª div tem ${Math.round(height)}px — não é a faixa do agente (h-6 ≈ 24px).\n` +
+        `Divs do card: ${all.map((t) => `"${t.replace(/\s+/g, " ").slice(0, 40)}"`).join(" | ")}`,
     );
   }
-  return { el, texto: ((await el.innerText()) ?? "").replace(/\s+/g, " ").trim(), altura };
+  return { el, texto: ((await el.innerText()) ?? "").replace(/\s+/g, " ").trim(), altura: height };
 }
 
-/** Linhas visíveis do painel de timeline do contato. */
-async function linhasDaTimeline(page: Page): Promise<string[]> {
-  const texto = await page.evaluate(() => {
-    const paineis = Array.from(document.querySelectorAll('[role="tabpanel"]')) as HTMLElement[];
-    const visivel = paineis.find((p) => p.offsetParent !== null) ?? paineis[0];
-    return visivel?.innerText ?? "";
+
+async function rowsOfTimeline(page: Page): Promise<string[]> {
+  const text = await page.evaluate(() => {
+    const panels = Array.from(document.querySelectorAll('[role="tabpanel"]')) as HTMLElement[];
+    const visible = panels.find((p) => p.offsetParent !== null) ?? panels[0];
+    return visible?.innerText ?? "";
   });
-  return texto
+  return text
     .split("\n")
     .map((l) => l.replace(/\s+/g, " ").trim())
     .filter(Boolean);
 }
 
-async function abrirTimeline(page: Page, contactId: string): Promise<void> {
+async function openTimeline(page: Page, contactId: string): Promise<void> {
   await page.goto(`${BASE}/app/contacts/${contactId}`);
   await page.waitForLoadState("networkidle").catch(() => null);
-  const aba = page
+  const tab = page
     .getByRole("tab", { name: /timeline/i })
     .or(page.getByRole("button", { name: /^Timeline$/i }));
-  if ((await aba.count()) > 0) await aba.first().click();
+  if ((await tab.count()) > 0) await tab.first().click();
   await page
     .waitForFunction(() => {
-      const paineis = Array.from(document.querySelectorAll('[role="tabpanel"]')) as HTMLElement[];
-      const v = paineis.find((p) => p.offsetParent !== null) ?? paineis[0];
+      const panels = Array.from(document.querySelectorAll('[role="tabpanel"]')) as HTMLElement[];
+      const v = panels.find((p) => p.offsetParent !== null) ?? panels[0];
       return (v?.innerText ?? "").trim().length > 0;
     }, { timeout: 20_000 })
     .catch(() => null);
 }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
-const ROTULO_CRU = /\b(next_action_approved|next_action_dismissed|stage_changed|ai_turn|note)\b/;
+const LABEL_RAW = /\b(next_action_approved|next_action_dismissed|stage_changed|ai_turn|note)\b/;
 
-function linhasNovas(antes: string[], depois: string[]): string[] {
-  const contagem = new Map<string, number>();
-  for (const l of antes) contagem.set(l, (contagem.get(l) ?? 0) + 1);
-  const novas: string[] = [];
-  for (const l of depois) {
-    const c = contagem.get(l) ?? 0;
-    if (c > 0) contagem.set(l, c - 1);
-    else novas.push(l);
+function rowsNew(before: string[], after: string[]): string[] {
+  const count = new Map<string, number>();
+  for (const l of before) count.set(l, (count.get(l) ?? 0) + 1);
+  const newValue: string[] = [];
+  for (const l of after) {
+    const c = count.get(l) ?? 0;
+    if (c > 0) count.set(l, c - 1);
+    else newValue.push(l);
   }
-  return novas;
+  return newValue;
 }
 
-/** O ator é humano? O marcador é geométrico (§5): disco preenchido = pessoa. */
-async function temAtorHumano(page: Page): Promise<boolean> {
+
+async function hasActorHuman(page: Page): Promise<boolean> {
   return page.evaluate(() => {
-    const paineis = Array.from(document.querySelectorAll('[role="tabpanel"]')) as HTMLElement[];
-    const v = paineis.find((p) => p.offsetParent !== null) ?? paineis[0];
+    const panels = Array.from(document.querySelectorAll('[role="tabpanel"]')) as HTMLElement[];
+    const v = panels.find((p) => p.offsetParent !== null) ?? panels[0];
     if (!v) return false;
     return v.querySelectorAll("[class*='bg-accent-soft'], [class*='bg-accent']").length > 0;
   });
 }
 
-async function atividadesDoLead(leadId: string): Promise<{ type: string; actor_kind: string; reason: string | null }[]> {
+async function activitiesLead(leadId: string): Promise<{ type: string; actor_kind: string; reason: string | null }[]> {
   const r = await pool.query<{ type: string; actor_kind: string; reason: string | null }>(
     `select type, actor_kind, reason from crm_lead_activities where lead_id = $1 order by created_at`,
     [leadId],
@@ -262,7 +262,7 @@ async function atividadesDoLead(leadId: string): Promise<{ type: string; actor_k
 async function main(): Promise<void> {
   fs.mkdirSync(EVIDENCE, { recursive: true });
 
-  const sufixo = carimbar([
+  const suffix = carimbar([
     "tests/capture-wave-4-cenarios.ts",
     "components/kanban/KanbanCard.tsx",
     "components/kanban/KanbanBoard.tsx",
@@ -273,10 +273,10 @@ async function main(): Promise<void> {
     "lib/leads/activity-vocabulary.ts",
     "components/contacts/TimelineView.tsx",
   ]);
-  const png = (nome: string) => `wave-4-${nome}${sufixo}.png`;
+  const png = (name: string) => `wave-4-${name}${suffix}.png`;
 
-  // --- cenário 0: o banco REAL, antes de eu construir qualquer coisa ---------
-  const vao = await pool.query<{ com_acao: string; com_lead: string; no_board: string }>(
+
+  const go = await pool.query<{ com_acao: string; com_lead: string; no_board: string }>(
     `select
        (select count(*) from lead_state where organization_id = $1 and next_action is not null) com_acao,
        (select count(*) from crm_leads l join lead_state ls
@@ -286,7 +286,7 @@ async function main(): Promise<void> {
           and status = 'open' and contact_id is not null) no_board`,
     [ORG, PIPELINE],
   );
-  const v = vao.rows[0]!;
+  const v = go.rows[0]!;
   record(
     "0",
     "DADO REAL: existe caso de demonstração para a próxima ação?",
@@ -296,14 +296,14 @@ async function main(): Promise<void> {
     Number(v.com_lead) > 0 ? "PASS" : "BLOQUEADO",
   );
 
-  const antesDaLimpeza = await limpar();
-  if (antesDaLimpeza.leads > 0 || antesDaLimpeza.contatos > 0) {
+  const beforeOfCleanup = await clean();
+  if (beforeOfCleanup.leads > 0 || beforeOfCleanup.contatos > 0) {
     console.info(
-      `[limpeza inicial] removi sobra de rodada anterior: ${antesDaLimpeza.leads} lead(s), ${antesDaLimpeza.contatos} contato(s)`,
+      `[limpeza inicial] removi sobra de rodada anterior: ${beforeOfCleanup.leads} lead(s), ${beforeOfCleanup.contatos} contato(s)`,
     );
   }
 
-  const casos = await montarCasos();
+  const cases = await buildCases();
   const browser = await chromium.launch();
 
   try {
@@ -313,87 +313,87 @@ async function main(): Promise<void> {
     page.setDefaultTimeout(60_000);
     page.setDefaultNavigationTimeout(60_000);
 
-    const respostas: { metodo: string; url: string; status: number }[] = [];
+    const responses: { metodo: string; url: string; status: number }[] = [];
     page.on("response", (r) => {
       const req = r.request();
-      if (req.method() !== "GET") respostas.push({ metodo: req.method(), url: r.url(), status: r.status() });
+      if (req.method() !== "GET") responses.push({ metodo: req.method(), url: r.url(), status: r.status() });
     });
 
     await login(page, "manager");
     await gotoBoard(page);
 
-    // ===== 13.a — o card com próxima ação mostra a linha e os DOIS botões =====
-    const { card: cardA } = await cardLocator(page, casos.A!.titulos[0]!);
-    const faixaA = await faixaDoAgente(cardA);
-    const botoesA = await botoesDoCard(cardA);
-    const mostraAcao = faixaA.texto.includes(casos.A!.acao!);
-    const temAprovar = botoesA.some((b) => APROVAR.test(b));
-    const temIgnorar = botoesA.some((b) => IGNORAR.test(b));
+
+    const { card: cardLocal } = await cardLocator(page, cases.A!.titulos[0]!);
+    const range = await rangeDoAgent(cardLocal);
+    const buttonsLocal = await buttonsCard(cardLocal);
+    const showsAction = range.texto.includes(cases.A!.acao!);
+    const hasApprove = buttonsLocal.some((b) => APPROVE.test(b));
+    const hasIgnorar = buttonsLocal.some((b) => IGNORAR.test(b));
 
     record(
       "13.a.1",
       "a faixa do agente mostra a próxima ação proposta",
-      mostraAcao,
-      mostraAcao
-        ? `faixa diz: "${faixaA.texto}"`
-        : `faixa diz "${faixaA.texto}" — não contém a ação "${casos.A!.acao}"`,
+      showsAction,
+      showsAction
+        ? `faixa diz: "${range.texto}"`
+        : `faixa diz "${range.texto}" — não contém a ação "${cases.A!.acao}"`,
     );
     record(
       "13.a.2",
       "os DOIS botões de decisão existem no card",
-      temAprovar && temIgnorar,
-      `botões no card: ${botoesA.length ? botoesA.map((b) => `"${b}"`).join(", ") : "(nenhum)"} ` +
-        `→ aprovar=${temAprovar} ignorar=${temIgnorar}`,
+      hasApprove && hasIgnorar,
+      `botões no card: ${buttonsLocal.length ? buttonsLocal.map((b) => `"${b}"`).join(", ") : "(nenhum)"} ` +
+        `→ aprovar=${hasApprove} ignorar=${hasIgnorar}`,
     );
-    await shotCard(page, casos.A!.titulos[0]!, png("13a-card-com-proposta"));
+    await shotCard(page, cases.A!.titulos[0]!, png("13a-card-com-proposta"));
 
-    const featureExiste = mostraAcao && temAprovar && temIgnorar;
+    const featureThere = showsAction && hasApprove && hasIgnorar;
 
-    // ===== 13.b — APROVAR executa E gera atividade =============================
-    if (temAprovar) {
-      await abrirTimeline(page, casos.A!.contactId);
-      const timelineAntes = await linhasDaTimeline(page);
+
+    if (hasApprove) {
+      await openTimeline(page, cases.A!.contactId);
+      const timelineBefore = await rowsOfTimeline(page);
       await gotoBoard(page);
 
-      const { card } = await cardLocator(page, casos.A!.titulos[0]!);
-      const marca = respostas.length;
-      const clicado = await clicarBotao(card, APROVAR);
+      const { card } = await cardLocator(page, cases.A!.titulos[0]!);
+      const brand = responses.length;
+      const clicado = await clickButton(card, APPROVE);
       if (!clicado) throw new Error("13.b: o botão de aprovar existia no 13.a e sumiu ao reabrir o board");
       await page.waitForTimeout(2500);
 
-      await abrirTimeline(page, casos.A!.contactId);
-      const timelineDepois = await linhasDaTimeline(page);
-      const novas = linhasNovas(timelineAntes, timelineDepois);
-      const textoNovo = novas.join(" | ");
-      const atorHumano = await temAtorHumano(page);
-      const rowsA = await atividadesDoLead(casos.A!.leadIds[0]!);
-      const aprovacao = rowsA.find((r) => r.type === "next_action_approved");
+      await openTimeline(page, cases.A!.contactId);
+      const timelineAfter = await rowsOfTimeline(page);
+      const newValue = rowsNew(timelineBefore, timelineAfter);
+      const textNew = newValue.join(" | ");
+      const actorHuman = await hasActorHuman(page);
+      const rowsLocal = await activitiesLead(cases.A!.leadIds[0]!);
+      const approval = rowsLocal.find((r) => r.type === "next_action_approved");
 
       record(
         "13.b.1",
         "APROVAR faz nascer uma linha nova na timeline",
-        novas.length > 0 && /aprovad/i.test(textoNovo),
-        novas.length === 0
+        newValue.length > 0 && /aprovad/i.test(textNew),
+        newValue.length === 0
           ? "nenhuma linha nova — a timeline não mudou depois do clique"
-          : `linhas novas: ${textoNovo.slice(0, 160)}`,
+          : `linhas novas: ${textNew.slice(0, 160)}`,
       );
       record(
         "13.b.2",
         "a linha é de HUMANO e tem motivo legível (sem uuid, sem rótulo cru)",
-        atorHumano && !UUID.test(textoNovo) && !ROTULO_CRU.test(textoNovo) && textoNovo.length > 0,
-        `ator humano=${atorHumano} · uuid=${UUID.test(textoNovo)} · rótulo cru=${ROTULO_CRU.test(textoNovo)}`,
+        actorHuman && !UUID.test(textNew) && !LABEL_RAW.test(textNew) && textNew.length > 0,
+        `ator humano=${actorHuman} · uuid=${UUID.test(textNew)} · rótulo cru=${LABEL_RAW.test(textNew)}`,
       );
       record(
         "13.b.3",
         "no banco: atividade next_action_approved com actor_kind=user",
-        aprovacao?.actor_kind === "user",
-        aprovacao
-          ? `type=${aprovacao.type} actor_kind=${aprovacao.actor_kind} reason="${aprovacao.reason ?? "(null)"}"`
-          : `nenhuma atividade de aprovação — tipos gravados: ${rowsA.map((r) => r.type).join(", ") || "(nenhum)"}`,
+        approval?.actor_kind === "user",
+        approval
+          ? `type=${approval.type} actor_kind=${approval.actor_kind} reason="${approval.reason ?? "(null)"}"`
+          : `nenhuma atividade de aprovação — tipos gravados: ${rowsLocal.map((r) => r.type).join(", ") || "(nenhum)"}`,
       );
       console.info(
-        `[mecanismo] respostas não-GET durante o clique: ${respostas
-          .slice(marca)
+        `[mecanismo] respostas não-GET durante o clique: ${responses
+          .slice(brand)
           .map((r) => `${r.metodo} ${r.status}`)
           .join(", ") || "(nenhuma)"}`,
       );
@@ -404,37 +404,37 @@ async function main(): Promise<void> {
       record("13.b.3", "no banco: next_action_approved com actor_kind=user", false, "sem botão de aprovar", "BLOQUEADO");
     }
 
-    // ===== 13.c — IGNORAR TAMBÉM gera atividade ===============================
-    if (temIgnorar) {
-      await abrirTimeline(page, casos.C!.contactId);
-      const antes = await linhasDaTimeline(page);
+
+    if (hasIgnorar) {
+      await openTimeline(page, cases.C!.contactId);
+      const before = await rowsOfTimeline(page);
       await gotoBoard(page);
 
-      const { card } = await cardLocator(page, casos.C!.titulos[0]!);
-      const clicado = await clicarBotao(card, IGNORAR);
+      const { card } = await cardLocator(page, cases.C!.titulos[0]!);
+      const clicado = await clickButton(card, IGNORAR);
       if (!clicado) throw new Error("13.c: o botão de ignorar existia no 13.a e sumiu ao reabrir o board");
       await page.waitForTimeout(2500);
 
-      await abrirTimeline(page, casos.C!.contactId);
-      const novas = linhasNovas(antes, await linhasDaTimeline(page));
-      const textoNovo = novas.join(" | ");
-      const rowsC = await atividadesDoLead(casos.C!.leadIds[0]!);
-      const recusa = rowsC.find((r) => r.type === "next_action_dismissed");
+      await openTimeline(page, cases.C!.contactId);
+      const newValue = rowsNew(before, await rowsOfTimeline(page));
+      const textNew = newValue.join(" | ");
+      const rowsC = await activitiesLead(cases.C!.leadIds[0]!);
+      const refusal = rowsC.find((r) => r.type === "next_action_dismissed");
 
       record(
         "13.c.1",
         "IGNORAR também deixa registro na timeline — a recusa é sinal",
-        novas.length > 0 && /descartad|ignorad|recusad/i.test(textoNovo),
-        novas.length === 0
+        newValue.length > 0 && /descartad|ignorad|recusad/i.test(textNew),
+        newValue.length === 0
           ? "nada nasceu: o 'não' do humano sumiu, e o agente vai repropor o que já foi negado"
-          : `linhas novas: ${textoNovo.slice(0, 160)}`,
+          : `linhas novas: ${textNew.slice(0, 160)}`,
       );
       record(
         "13.c.2",
         "no banco: next_action_dismissed com actor_kind=user",
-        recusa?.actor_kind === "user",
-        recusa
-          ? `type=${recusa.type} actor_kind=${recusa.actor_kind} reason="${recusa.reason ?? "(null)"}"`
+        refusal?.actor_kind === "user",
+        refusal
+          ? `type=${refusal.type} actor_kind=${refusal.actor_kind} reason="${refusal.reason ?? "(null)"}"`
           : `nenhuma atividade de recusa — tipos gravados: ${rowsC.map((r) => r.type).join(", ") || "(nenhum)"}`,
       );
       await shotPage(page, png("13c-timeline-recusa"), false);
@@ -443,35 +443,35 @@ async function main(): Promise<void> {
       record("13.c.2", "no banco: next_action_dismissed com actor_kind=user", false, "sem botão de ignorar", "BLOQUEADO");
     }
 
-    // ===== 13.d — UMA ação, UM card ==========================================
+
     await gotoBoard(page);
-    const ondeAparece: string[] = [];
-    for (const [i, titulo] of casos.D!.titulos.entries()) {
+    const whereAppears: string[] = [];
+    for (const [i, titulo] of cases.D!.titulos.entries()) {
       const { card } = await cardLocator(page, titulo);
-      const faixa = await faixaDoAgente(card);
-      if (faixa.texto.includes(casos.D!.acao!)) ondeAparece.push(`${casos.D!.leadIds[i]!.slice(0, 8)} (${titulo.slice(-20)})`);
+      const rangeLocal = await rangeDoAgent(card);
+      if (rangeLocal.texto.includes(cases.D!.acao!)) whereAppears.push(`${cases.D!.leadIds[i]!.slice(0, 8)} (${titulo.slice(-20)})`);
     }
     record(
       "13.d.1",
       "a próxima ação do CONTATO aparece em no máximo UM negócio",
-      featureExiste && ondeAparece.length <= 1,
-      featureExiste
-        ? `contato com 2 negócios abertos → a ação aparece em ${ondeAparece.length} card(s)` +
-          (ondeAparece.length ? `: ${ondeAparece.join(", ")}` : "") +
-          (ondeAparece.length > 1 ? " — o join por contact_id vazou para os dois" : "")
+      featureThere && whereAppears.length <= 1,
+      featureThere
+        ? `contato com 2 negócios abertos → a ação aparece em ${whereAppears.length} card(s)` +
+          (whereAppears.length ? `: ${whereAppears.join(", ")}` : "") +
+          (whereAppears.length > 1 ? " — o join por contact_id vazou para os dois" : "")
         : "o board não mostra proposta em card nenhum (13.a reprovou) — 'no máximo um' " +
           "seria verdade por AUSÊNCIA, não por acerto",
-      featureExiste ? undefined : "BLOQUEADO",
+      featureThere ? undefined : "BLOQUEADO",
     );
 
-    if (ondeAparece.length === 1) {
-      const idx = casos.D!.titulos.findIndex((t) => ondeAparece[0]!.includes(t.slice(-20)));
-      const { card } = await cardLocator(page, casos.D!.titulos[idx]!);
-      await clicarBotao(card, APROVAR);
+    if (whereAppears.length === 1) {
+      const idx = cases.D!.titulos.findIndex((t) => whereAppears[0]!.includes(t.slice(-20)));
+      const { card } = await cardLocator(page, cases.D!.titulos[idx]!);
+      await clickButton(card, APPROVE);
       await page.waitForTimeout(2500);
       const afetados: string[] = [];
-      for (const leadId of casos.D!.leadIds) {
-        const rows = await atividadesDoLead(leadId);
+      for (const leadId of cases.D!.leadIds) {
+        const rows = await activitiesLead(leadId);
         if (rows.some((r) => r.type.startsWith("next_action_"))) afetados.push(leadId.slice(0, 8));
       }
       record(
@@ -485,136 +485,136 @@ async function main(): Promise<void> {
         "13.d.2",
         "aprovar num negócio não executa pelo outro",
         false,
-        `a ação apareceu em ${ondeAparece.length} card(s) — sem alvo único, o teste não decide`,
+        `a ação apareceu em ${whereAppears.length} card(s) — sem alvo único, o teste não decide`,
         "BLOQUEADO",
       );
     }
     await shotPage(page, png("13d-um-contato-dois-negocios"), false);
 
-    // ===== 13.e — AUTORIZAÇÃO VENCIDA ========================================
-    await gotoBoard(page);
-    const acaoNova = `Mandar o contrato versão DOIS (${RUN}/E)`;
-    const { card: cardE } = await cardLocator(page, casos.E!.titulos[0]!);
-    const faixaEAntes = await faixaDoAgente(cardE);
 
-    await escreverProximaAcao(casos.E!.contactId, acaoNova);
-    const marcaE = respostas.length;
-    const cliquei = (await clicarBotao(cardE, APROVAR)) !== null;
+    await gotoBoard(page);
+    const actionNew = `Mandar o contrato versão DOIS (${RUN}/E)`;
+    const { card: cardAnd } = await cardLocator(page, cases.E!.titulos[0]!);
+    const rangeAndBefore = await rangeDoAgent(cardAnd);
+
+    await writeNextAction(cases.E!.contactId, actionNew);
+    const brandAnd = responses.length;
+    const cliquei = (await clickButton(cardAnd, APPROVE)) !== null;
     await page.waitForTimeout(3000);
 
-    const rowsE = await atividadesDoLead(casos.E!.leadIds[0]!);
-    const executouVelha = rowsE.some((r) => r.type === "next_action_approved");
-    const estadoE = await pool.query<{ next_action: string | null }>(
+    const rowsAnd = await activitiesLead(cases.E!.leadIds[0]!);
+    const performedOld = rowsAnd.some((r) => r.type === "next_action_approved");
+    const stateAnd = await pool.query<{ next_action: string | null }>(
       `select next_action from lead_state where organization_id = $1 and contact_id = $2`,
-      [ORG, casos.E!.contactId],
+      [ORG, cases.E!.contactId],
     );
-    const conflito = respostas.slice(marcaE).filter((r) => r.status === 409);
-    const faixaEDepois = cliquei ? await faixaDoAgente(cardE) : faixaEAntes;
+    const conflict = responses.slice(brandAnd).filter((r) => r.status === 409);
+    const rangeAndAfter = cliquei ? await rangeDoAgent(cardAnd) : rangeAndBefore;
 
     record(
       "13.e.1",
       "clique com autorização vencida NÃO executa a ação antiga",
-      cliquei && !executouVelha,
+      cliquei && !performedOld,
       cliquei
-        ? `atividades gravadas: ${rowsE.map((r) => r.type).join(", ") || "(nenhuma)"} · ` +
-          `lead_state.next_action = "${estadoE.rows[0]?.next_action ?? "(null)"}"`
+        ? `atividades gravadas: ${rowsAnd.map((r) => r.type).join(", ") || "(nenhuma)"} · ` +
+          `lead_state.next_action = "${stateAnd.rows[0]?.next_action ?? "(null)"}"`
         : "não cliquei: sem botão de aprovar",
       cliquei ? undefined : "BLOQUEADO",
     );
     record(
       "13.e.2",
       "o servidor RECUSA com 409",
-      conflito.length > 0,
-      conflito.length > 0
-        ? `409 em ${conflito.map((r) => r.url.replace(BASE, "")).join(", ")}`
-        : `nenhum 409 — respostas: ${respostas.slice(marcaE).map((r) => `${r.status}`).join(", ") || "(nenhuma)"}`,
+      conflict.length > 0,
+      conflict.length > 0
+        ? `409 em ${conflict.map((r) => r.url.replace(BASE, "")).join(", ")}`
+        : `nenhum 409 — respostas: ${responses.slice(brandAnd).map((r) => `${r.status}`).join(", ") || "(nenhuma)"}`,
     );
     record(
       "13.e.3",
       "a tela passa a mostrar a ação NOVA",
-      faixaEDepois.texto.includes(acaoNova),
-      `faixa antes: "${faixaEAntes.texto}" → depois: "${faixaEDepois.texto}"`,
+      rangeAndAfter.texto.includes(actionNew),
+      `faixa antes: "${rangeAndBefore.texto}" → depois: "${rangeAndAfter.texto}"`,
     );
-    await shotCard(page, casos.E!.titulos[0]!, png("13e-autorizacao-vencida"));
+    await shotCard(page, cases.E!.titulos[0]!, png("13e-autorizacao-vencida"));
 
-    // ===== 14 — lead SEM próxima ação mostra o estado NORMAL ==================
+
     await gotoBoard(page);
-    const { card: cardN } = await cardLocator(page, casos.N!.titulos[0]!);
-    const textoN = ((await cardN.innerText()) ?? "").replace(/\s+/g, " ");
-    const faixaN = await faixaDoAgente(cardN);
-    const botoesN = await botoesDoCard(cardN);
+    const { card: cardN } = await cardLocator(page, cases.N!.titulos[0]!);
+    const textN = ((await cardN.innerText()) ?? "").replace(/\s+/g, " ");
+    const rangeN = await rangeDoAgent(cardN);
+    const buttonsN = await buttonsCard(cardN);
 
-    // PERNA POSITIVA — sem ela, "não tem traço" é verdade num card em branco.
-    const temTitulo = textoN.includes(`${PREFIXO} ${RUN} N`);
-    const temValor = /R\$/.test(textoN);
-    const temDono = /E2E Manager|Manager/i.test(textoN) || botoesN.length > 0;
-    const renderizou = temTitulo && temValor && temDono;
+
+    const hasTitulo = textN.includes(`${PREFIX} ${RUN} N`);
+    const hasValue = /R\$/.test(textN);
+    const hasOwner = /E2E Manager|Manager/i.test(textN) || buttonsN.length > 0;
+    const renderizou = hasTitulo && hasValue && hasOwner;
     record(
       "14.pre",
       "PERNA POSITIVA: o card renderizou conteúdo (título, valor, dono)",
       renderizou,
-      `título=${temTitulo} valor=${temValor} dono=${temDono} · card diz: "${textoN.slice(0, 90)}"`,
+      `título=${hasTitulo} valor=${hasValue} dono=${hasOwner} · card diz: "${textN.slice(0, 90)}"`,
     );
 
     if (renderizou) {
-      const temTraco = /(^|\s)[—–-](\s|$)/.test(faixaN.texto);
+      const hasTraco = /(^|\s)[—–-](\s|$)/.test(rangeN.texto);
       record(
         "14.a",
         "a faixa NÃO mostra travessão nem placeholder vazio",
-        !temTraco && !/null|undefined/i.test(faixaN.texto),
-        `faixa: "${faixaN.texto || "(vazia)"}" (${Math.round(faixaN.altura)}px)`,
+        !hasTraco && !/null|undefined/i.test(rangeN.texto),
+        `faixa: "${rangeN.texto || "(vazia)"}" (${Math.round(rangeN.altura)}px)`,
       );
-      const AFIRMA_AUSENCIA = /[—–]|\bN\/?A\b|sem (pr[óo]xima )?a[çc][ãa]o|nenhuma a[çc][ãa]o|vazi[oa]/i;
-      const alturaIgual = Math.abs(faixaN.altura - faixaA.altura) < 2;
-      const temEstagio = / em .+/.test(textoN);
+      const STATES_ABSENCE = /[—–]|\bN\/?A\b|sem (pr[óo]xima )?a[çc][ãa]o|nenhuma a[çc][ãa]o|vazi[oa]/i;
+      const heightIgual = Math.abs(rangeN.altura - range.altura) < 2;
+      const hasStage = / em .+/.test(textN);
       record(
         "14.b",
         "faixa reservada NÃO AFIRMA ausência — e o card no estado normal não está vazio",
-        !AFIRMA_AUSENCIA.test(faixaN.texto) && alturaIgual && temEstagio,
-        `faixa: "${faixaN.texto || "(no text)"}" · ${Math.round(faixaN.altura)}px vs ` +
-          `${Math.round(faixaA.altura)}px no card com proposta (igual=${alturaIgual}) · ` +
-          `rodapé com estágio=${temEstagio}`,
+        !STATES_ABSENCE.test(rangeN.texto) && heightIgual && hasStage,
+        `faixa: "${rangeN.texto || "(no text)"}" · ${Math.round(rangeN.altura)}px vs ` +
+          `${Math.round(range.altura)}px no card com proposta (igual=${heightIgual}) · ` +
+          `rodapé com estágio=${hasStage}`,
       );
-      const semDecisao =
-        !botoesN.some((b) => APROVAR.test(b)) &&
-        !botoesN.some((b) => IGNORAR.test(b) && b !== "(no name)");
+      const withoutDecision =
+        !buttonsN.some((b) => APPROVE.test(b)) &&
+        !buttonsN.some((b) => IGNORAR.test(b) && b !== "(no name)");
       record(
         "14.c",
         "card sem proposta NÃO tem botões de decisão",
-        featureExiste && semDecisao,
-        featureExiste
-          ? `botões: ${botoesN.map((b) => `"${b}"`).join(", ") || "(nenhum)"}`
+        featureThere && withoutDecision,
+        featureThere
+          ? `botões: ${buttonsN.map((b) => `"${b}"`).join(", ") || "(nenhum)"}`
           : "nenhum card tem botão de decisão hoje — a ausência aqui não distingue nada",
-        featureExiste ? undefined : "BLOQUEADO",
+        featureThere ? undefined : "BLOQUEADO",
       );
     } else {
       for (const c of ["14.a", "14.b", "14.c"]) {
         record(c, "cenário 14", false, "perna positiva falhou — nada depois disto conta", "BLOQUEADO");
       }
     }
-    await shotCard(page, casos.N!.titulos[0]!, png("14-card-sem-proposta"));
+    await shotCard(page, cases.N!.titulos[0]!, png("14-card-sem-proposta"));
   } finally {
     await browser.close();
-    const removidos = await limpar();
-    console.info(`[limpeza] removi ${removidos.leads} lead(s) e ${removidos.contatos} contato(s) desta rodada`);
+    const removed = await clean();
+    console.info(`[limpeza] removi ${removed.leads} lead(s) e ${removed.contatos} contato(s) desta rodada`);
     await pool.end().catch(() => null);
   }
 
-  const pass = resultados.filter((r) => r.estado === "PASS").length;
-  const falha = resultados.filter((r) => r.estado === "FALHA").length;
-  const bloq = resultados.filter((r) => r.estado === "BLOQUEADO").length;
-  console.info(`\n=== WAVE 4: ${pass} verdes · ${falha} vermelhos · ${bloq} bloqueados ===`);
-  for (const r of resultados.filter((x) => x.estado !== "PASS")) {
+  const pass = results.filter((r) => r.estado === "PASS").length;
+  const failure = results.filter((r) => r.estado === "FALHA").length;
+  const bloq = results.filter((r) => r.estado === "BLOQUEADO").length;
+  console.info(`\n=== WAVE 4: ${pass} verdes · ${failure} vermelhos · ${bloq} bloqueados ===`);
+  for (const r of results.filter((x) => x.estado !== "PASS")) {
     console.info(`  ${r.estado} [${r.n}] ${r.nome}: ${r.detalhe}`);
   }
-  if (falha > 0) process.exit(1);
+  if (failure > 0) process.exit(1);
 }
 
 main().catch(async (err) => {
   console.error("❌ Wave 4 falhou:", err);
-  // A limpeza não pode depender do caminho feliz: um crash aqui deixaria cards
-  // de teste no board que outra sessão está usando.
-  await limpar().catch(() => null);
+
+
+  await clean().catch(() => null);
   await pool.end().catch(() => null);
   process.exit(1);
 });

@@ -6,10 +6,6 @@ import { apiClient } from "@/lib/api/client";
 export interface ChannelSession {
   id: string;
   provider?: string;
-  /**
-   * Nome da sessão no transporte. NULL no canal oficial, que não tem sessão a
-   * iniciar, deslogar ou apagar — é o que distingue, na tela, quem depende do …
-   */
   waha_session_name: string | null;
   display_name: string | null;
   phone_number: string | null;
@@ -19,28 +15,19 @@ export interface ChannelSession {
   last_status_change_at: string | null;
   daily_message_limit: number;
   is_warmup_complete: boolean | null;
-  /** `metadata.disabled === true` = canal pausado pelo operador (quarentena). Ausente em respostas antigas em cache. */
   metadata?: Record<string, unknown> | null;
   created_at: string;
 }
 
 export type ConnectionHealth = "connected" | "connecting" | "down" | "none" | "unknown";
 
-/**
- * Como um canal se chama na tela. Existe porque nenhum dos três campos é
- * garantido:
- */
 export function channelLabel(
   c: Pick<ChannelSession, "display_name" | "phone_number" | "waha_session_name">,
-  t: (texto: string) => string = (texto) => texto,
+  t: (text: string) => string = (text) => text,
 ): string {
   return c.display_name || c.phone_number || c.waha_session_name || t("Unnamed number");
 }
 
-/**
- * Lista os canais de mensagem (channel_sessions) da org ativa. Fonte única
- * para o seletor do inbox, o sinal de saúde da sidebar e a Central de Conexões.
- */
 export function useChannelSessions(opts?: { refetchInterval?: number; enabled?: boolean }) {
   const query = useQuery({
     queryKey: ["channel-sessions"],
@@ -59,21 +46,12 @@ export function useChannelSessions(opts?: { refetchInterval?: number; enabled?: 
     data: query.data?.data,
     isLoading: query.isLoading,
     isError: query.isError,
-    /** A migration 0100 não rodou neste banco: canal excluído volta à lista. */
     schemaOutdated: query.data?.meta?.schema_outdated === true,
-    /**
-     * Uma nova tentativa, para quem DECIDE alguma coisa com a lista e não pode
-     * confundir "ainda carregando" com "nada aqui" — o seletor de canal da …
-     */
     refetch: async (): Promise<ChannelSession[] | undefined> =>
       (await query.refetch()).data?.data,
   };
 }
 
-/**
- * Saúde agregada: vermelho vence (um número caído é o que o usuário precisa
- * ver na hora), depois amarelo (conectando), senão verde (tudo WORKING).
- */
 export function deriveOverallHealth(sessions: ChannelSession[] | undefined): ConnectionHealth {
   if (!sessions || sessions.length === 0) return "none";
   if (sessions.some((s) => s.status === "FAILED" || s.status === "STOPPED")) return "down";

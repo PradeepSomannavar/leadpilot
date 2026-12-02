@@ -1,7 +1,4 @@
-/**
- * Épico Operação Visível (F2ii) — leitura/escrita dos knobs de pacing que o
- * engine JÁ respeita (channel_knobs, coluna NULL = default conservador) + o teto …
- */
+
 import { z } from "zod";
 
 import {
@@ -21,64 +18,49 @@ function isValidTimezone(tz: string): boolean {
   }
 }
 
-/**
- * Sanidade de UI para o teto diário (coluna do CRM, não knob do engine — o
- * engine só LÊ channel_sessions.daily_message_limit). 0 é rejeitado:
- */
+
 export const DAILY_LIMIT_BOUNDS = { min: 1, max: 10_000 } as const;
 
-/**
- * O fuso mais adiantado que existe é UTC+14 (Kiritimati). Logo, o maior DIA de
- * calendário em vigor em algum lugar do planeta é o dia UTC de `agora + 14h`.
- */
-const MAIOR_ADIANTAMENTO_MS = 14 * 3_600_000;
 
-/** O dia do calendário (`yyyy-mm-dd`) de um instante, lido em UTC. */
-function diaEmUtc(ms: number): string {
+const MAX_ADVANCE_MS = 14 * 3_600_000;
+
+
+function dayInUtc(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-/**
- * Hoje no calendário de quem está olhando a tela (`yyyy-mm-dd`) — o mesmo espaço
- * de valores de um `<input type="date">`, que fala em dia LOCAL.
- */
-export function diaDeHojeLocal(agora: Date = new Date()): string {
-  const mes = String(agora.getMonth() + 1).padStart(2, "0");
-  const dia = String(agora.getDate()).padStart(2, "0");
-  return `${agora.getFullYear()}-${mes}-${dia}`;
+
+export function diaDeHojeLocal(now: Date = new Date()): string {
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
 }
 
-/** O DIA declarado em `number_activated_at` já começou em algum lugar do mundo? */
-export function diaDeclaradoJaComecou(iso: string, agora: Date = new Date()): boolean {
-  const instante = Date.parse(iso);
-  if (!Number.isFinite(instante)) return false;
-  return diaEmUtc(instante) <= diaEmUtc(agora.getTime() + MAIOR_ADIANTAMENTO_MS);
+
+export function diaDeclaradoJaComecou(iso: string, now: Date = new Date()): boolean {
+  const instant = Date.parse(iso);
+  if (!Number.isFinite(instant)) return false;
+  return dayInUtc(instant) <= dayInUtc(now.getTime() + MAX_ADVANCE_MS);
 }
 
-/** Campos editáveis pela tela — null = voltar ao default conservador do engine. */
+
 export const pacingKnobsUpdateSchema = z
   .object({
     channel_session_id: z.string().uuid(),
     throttle_ms: z.number().int().min(0).max(KNOB_BOUNDS.intervalMaxMs).nullable().optional(),
     jitter_max_ms: z.number().int().min(0).max(KNOB_BOUNDS.intervalMaxMs).nullable().optional(),
-    // Atraso humano antes da 1ª bolha (0499). null = voltar ao default (defaults.ts).
+
     atraso_notar_ms: z.number().int().min(0).max(KNOB_BOUNDS.intervalMaxMs).nullable().optional(),
     ms_por_caractere: z.number().int().min(0).max(KNOB_BOUNDS.msPorCaractereMax).nullable().optional(),
     atraso_minimo_ms: z.number().int().min(0).max(KNOB_BOUNDS.intervalMaxMs).nullable().optional(),
     atraso_maximo_ms: z.number().int().min(0).max(KNOB_BOUNDS.atrasoMaximoMsMax).nullable().optional(),
     window_start_hour: z.number().int().min(0).max(KNOB_BOUNDS.hourLastStart).nullable().optional(),
     window_end_hour: z.number().int().min(1).max(KNOB_BOUNDS.hourEnd).nullable().optional(),
-    /**
-     * Janela da RESPOSTA do agente (0495). `0` e `24` são valores LEGÍTIMOS —
-     * é assim que o dono declara "responde 24h" — então o schema é o mesmo do …
-     */
+
     resposta_start_hour: z.number().int().min(0).max(KNOB_BOUNDS.hourLastStart).nullable().optional(),
     resposta_end_hour: z.number().int().min(1).max(KNOB_BOUNDS.hourEnd).nullable().optional(),
     allow_sunday: z.boolean().nullable().optional(),
-    /**
-     * Dias da prospecção (0642, 0=dom … 6=sáb). Omitido = mantém o que está
-     * gravado (linha nova nasce no default do banco: todos os dias).
-     */
+
     prospeccao_dias: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
     timezone: z
       .string()
@@ -91,7 +73,7 @@ export const pacingKnobsUpdateSchema = z
       .min(DAILY_LIMIT_BOUNDS.min)
       .max(DAILY_LIMIT_BOUNDS.max)
       .optional(),
-    /** Desde quando o NÚMERO é usado — não desde quando esta conexão existe. */
+
     number_activated_at: z
       .string()
       .datetime({ offset: true })
@@ -101,10 +83,7 @@ export const pacingKnobsUpdateSchema = z
       )
       .nullable()
       .optional(),
-    /**
-     * "Este número já está aquecido" — pula os degraus por completo, gravando um
-     * único degrau sem teto.
-     */
+
     skip_warmup: z.boolean().optional(),
   })
   .strict();
@@ -116,33 +95,30 @@ export interface ChannelKnobsRow {
   jitter_max_ms: number | null;
   window_start_hour: number | null;
   window_end_hour: number | null;
-  /** Janela da RESPOSTA (0495). Ausente/null = herda a janela de disparo. */
+
   resposta_start_hour?: number | null;
   resposta_end_hour?: number | null;
-  /** Atraso humano antes da 1ª bolha (0499). Ausente/null = default. */
+
   atraso_notar_ms?: number | null;
   ms_por_caractere?: number | null;
   atraso_minimo_ms?: number | null;
   atraso_maximo_ms?: number | null;
   allow_sunday: boolean | null;
-  /** Dias da prospecção (0642). Ausente/null = default (todos os dias). */
+
   prospeccao_dias?: number[] | null;
   timezone: string | null;
   warmup_daily_caps: unknown;
-  /** idade do número p/ warm-up (linha ausente = engine trata como idade 0). */
+
   number_activated_at?: string | null;
 }
 
-/**
- * Janela efetiva coerente: [start, end) com start < end — a mesma leitura que o
- * engine faz.
- */
+
 export function windowIsValid(startHour: number, endHour: number): boolean {
   return startHour < endHour;
 }
 
-/** Knobs efetivos para exibição: linha (se houver) sobre os defaults do engine. */
-export function effectiveKnobs(row: ChannelKnobsRow | null, fusoDaOrg?: string | null): PacingKnobs {
+
+export function effectiveKnobs(row: ChannelKnobsRow | null, orgTimezone?: string | null): PacingKnobs {
   return {
     throttleMs: row?.throttle_ms ?? PACING_DEFAULTS.throttleMs,
     jitterMaxMs: row?.jitter_max_ms ?? PACING_DEFAULTS.jitterMaxMs,
@@ -152,74 +128,71 @@ export function effectiveKnobs(row: ChannelKnobsRow | null, fusoDaOrg?: string |
     atrasoMaximoMs: row?.atraso_maximo_ms ?? PACING_DEFAULTS.atrasoMaximoMs,
     windowStartHour: row?.window_start_hour ?? PACING_DEFAULTS.windowStartHour,
     windowEndHour: row?.window_end_hour ?? PACING_DEFAULTS.windowEndHour,
-    // Mesma regra do store do engine: coluna vazia herda a janela de DISPARO.
+
     respostaStartHour: row?.resposta_start_hour ?? row?.window_start_hour ?? PACING_DEFAULTS.respostaStartHour,
     respostaEndHour: row?.resposta_end_hour ?? row?.window_end_hour ?? PACING_DEFAULTS.respostaEndHour,
     allowSunday: row?.allow_sunday ?? PACING_DEFAULTS.allowSunday,
-    // Dias próprios da prospecção (0642). Inválido/vazio = todos os dias, que
-    // é o default do banco e o comportamento de antes — display não veta.
+
+
     prospeccaoDias: parseDiasDaProspeccao(row?.prospeccao_dias) ?? PACING_DEFAULTS.prospeccaoDias,
-    timezone: fusoDaJanela(row?.timezone, fusoDaOrg),
+    timezone: fusoDaJanela(row?.timezone, orgTimezone),
     warmupDailyCaps: parseWarmupCaps(row?.warmup_daily_caps) ?? PACING_DEFAULTS.warmupDailyCaps,
   };
 }
 
-/** Forma gravada em `warmup_daily_caps` quando o dono declara o número já aquecido. */
+
 export const WARMUP_PULADO = [{ minAgeDays: 0, cap: null }] as const;
 
-/** A configuração de warm-up desta conexão é a de "já aquecido"? */
+
 export function warmupEstaPulado(row: ChannelKnobsRow | null): boolean {
   const caps = parseWarmupCaps(row?.warmup_daily_caps);
   return caps?.length === 1 && caps[0]?.minAgeDays === 0 && caps[0]?.cap === null;
 }
 
-/** Dias completos desde a ativação do número. Sem data = 0 (o motor é conservador). */
+
 export function idadeEmDias(
   row: Pick<ChannelKnobsRow, "number_activated_at"> | null,
-  agora: Date = new Date(),
+  now: Date = new Date(),
 ): number {
   const iso = row?.number_activated_at;
   if (!iso) return 0;
-  const ms = agora.getTime() - new Date(iso).getTime();
+  const ms = now.getTime() - new Date(iso).getTime();
   return Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 86_400_000)) : 0;
 }
 
-/** O número já passou do aquecimento? A régua é a do controle de ritmo (#2432): */
+
 export function numeroJaAquecido(
   row: Pick<ChannelKnobsRow, "number_activated_at" | "warmup_daily_caps"> | null,
-  agora: Date = new Date(),
+  now: Date = new Date(),
 ): boolean {
-  const degraus = parseWarmupCaps(row?.warmup_daily_caps) ?? PACING_DEFAULTS.warmupDailyCaps;
-  return warmupCapFor(idadeEmDias(row, agora), degraus) === null;
+  const tiers = parseWarmupCaps(row?.warmup_daily_caps) ?? PACING_DEFAULTS.warmupDailyCaps;
+  return warmupCapFor(idadeEmDias(row, now), tiers) === null;
 }
 
-/** Payload de GET para a tela: efetivo + o que é override + limites de edição. */
+
 export function knobsView(
   row: ChannelKnobsRow | null,
-  agora: Date = new Date(),
-  fusoDaOrg?: string | null,
+  now: Date = new Date(),
+  orgTimezone?: string | null,
 ) {
-  const efetivo = effectiveKnobs(row, fusoDaOrg);
-  const dias = idadeEmDias(row, agora);
+  const effective = effectiveKnobs(row, orgTimezone);
+  const days = idadeEmDias(row, now);
   return {
-    effective: efetivo,
+    effective: effective,
     overrides: row,
     defaults: PACING_DEFAULTS,
     bounds: { ...KNOB_BOUNDS, daily_limit: DAILY_LIMIT_BOUNDS },
     warmup: {
       number_activated_at: row?.number_activated_at ?? null,
-      age_days: dias,
+      age_days: days,
       skipped: warmupEstaPulado(row),
-      /** Teto de HOJE pelo aquecimento. null = sem teto (formado ou pulado). */
-      cap_today: warmupCapFor(dias, efetivo.warmupDailyCaps),
+
+      cap_today: warmupCapFor(days, effective.warmupDailyCaps),
     },
   };
 }
 
-/**
- * O valor a GRAVAR para um knob booleano da ficha Anti-ban: `null` quando o
- * operador está no default (herda), o booleano quando ele diverge (override).
- */
-export function valorDeOverride(valorNaTela: boolean, padrao: boolean): boolean | null {
-  return valorNaTela === padrao ? null : valorNaTela;
+
+export function valorDeOverride(screenValue: boolean, defaultValue: boolean): boolean | null {
+  return screenValue === defaultValue ? null : screenValue;
 }

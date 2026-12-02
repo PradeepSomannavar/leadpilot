@@ -8,36 +8,36 @@ export type ColunasCifradas<P extends string> = {
   [K in `${P}_encrypted` | `${P}_iv` | `${P}_tag`]: string;
 };
 
-/** Plaintext → as três colunas, no formato `\xHEX` que o PostgREST aceita em `bytea`. */
-export function cifrar<P extends string>(prefixo: P, segredo: string): ColunasCifradas<P> {
-  const c = encryptKey(segredo);
+
+export function cifrar<P extends string>(prefix: P, secret: string): ColunasCifradas<P> {
+  const c = encryptKey(secret);
   return {
-    [`${prefixo}_encrypted`]: bufToBytea(c.ciphertext),
-    [`${prefixo}_iv`]: bufToBytea(c.iv),
-    [`${prefixo}_tag`]: bufToBytea(c.tag),
+    [`${prefix}_encrypted`]: bufToBytea(c.ciphertext),
+    [`${prefix}_iv`]: bufToBytea(c.iv),
+    [`${prefix}_tag`]: bufToBytea(c.tag),
   } as ColunasCifradas<P>;
 }
 
 /** O `last4` de um segredo — a única parte que a tela pode ver. */
-export function ultimos4(segredo: string): string {
-  return segredo.slice(-4);
+export function ultimos4(secret: string): string {
+  return secret.slice(-4);
 }
 
 /** As três colunas em `NULL` — apagar, nunca gravar string vazia em `bytea`. */
-export function apagado<P extends string>(prefixo: P): { [K in keyof ColunasCifradas<P>]: null } {
+export function apagado<P extends string>(prefix: P): { [K in keyof ColunasCifradas<P>]: null } {
   return {
-    [`${prefixo}_encrypted`]: null,
-    [`${prefixo}_iv`]: null,
-    [`${prefixo}_tag`]: null,
+    [`${prefix}_encrypted`]: null,
+    [`${prefix}_iv`]: null,
+    [`${prefix}_tag`]: null,
   } as { [K in keyof ColunasCifradas<P>]: null };
 }
 
 /** Colunas → plaintext, ou `null`. NUNCA lança. */
-export function abrir(prefixo: string, linha: Record<string, unknown> | null | undefined): string | null {
-  if (!linha) return null;
-  const ciphertext = linha[`${prefixo}_encrypted`];
-  const iv = linha[`${prefixo}_iv`];
-  const tag = linha[`${prefixo}_tag`];
+export function abrir(prefix: string, row: Record<string, unknown> | null | undefined): string | null {
+  if (!row) return null;
+  const ciphertext = row[`${prefix}_encrypted`];
+  const iv = row[`${prefix}_iv`];
+  const tag = row[`${prefix}_tag`];
   if (ciphertext == null || iv == null || tag == null) return null;
   try {
     return decryptKey({

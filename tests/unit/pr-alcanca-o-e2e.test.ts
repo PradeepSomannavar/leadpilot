@@ -2,12 +2,12 @@ import { execFileSync } from "node:child_process";
 
 import { describe, expect, it } from "vitest";
 
-// scripts/pr-alcanca-o-e2e.sh decide se um PR pula as três partes do e2e. Errar
-// para "nao" deixa passar regressão de tela com o check obrigatório `e2e` verde.
+
+
 const SCRIPT = "scripts/pr-alcanca-o-e2e.sh";
 
-function responde(caminhos: string[]): string {
-  return execFileSync("bash", [SCRIPT], { input: caminhos.join("\n") + "\n", encoding: "utf-8" }).trim();
+function responde(paths: string[]): string {
+  return execFileSync("bash", [SCRIPT], { input: paths.join("\n") + "\n", encoding: "utf-8" }).trim();
 }
 
 describe("pr-alcanca-o-e2e", () => {
@@ -33,15 +33,15 @@ describe("pr-alcanca-o-e2e", () => {
     [".github/actions/preparar-node/action.yml"],
     ["lib/agent-engine/playbooks/platform.md"],
     ["hostgator-setup-kit/install.sh"],
-  ])("%s → roda", (caminho) => {
-    expect(responde(["docs/leia.md", caminho])).toBe("sim");
+  ])("%s → roda", (path) => {
+    expect(responde(["docs/leia.md", path])).toBe("sim");
   });
 
-  it("entrada vazia roda — não saber o que mudou nunca vira 'pula'", () => {
+  it("empty input spins — not knowing what changed never becomes a 'jump'", () => {
     expect(responde([])).toBe("sim");
   });
 
-  it("PR só de documentação, teste de outra suíte, fragmento, workflow alheio e executor pula", () => {
+  it("PR only for documentation, testing of another suite, fragment, foreign workflow and executor skips", () => {
     expect(
       responde([
         "docs/runbooks/deploy.md",

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { detectarPromessaDeRetornoDoAssistente } from "@/lib/agent-engine/guardrails/retorno-do-assistente";
 
-// DEVEM casar: o próprio assistente prometendo voltar a falar.
-const RETORNO_DO_ASSISTENTE: readonly string[] = [
-  // O caso MEDIDO da issue: o cliente pediu "pode ser daqui a duas horas".
+
+const RETURN_ASSISTANT: readonly string[] = [
+
   "Combinado, retomamos daqui a duas horas.",
   "Combinado, retomamos daqui a duas horas. Até já!",
   "Vou retomar o contato na segunda.",
@@ -16,13 +16,13 @@ const RETORNO_DO_ASSISTENTE: readonly string[] = [
   "Perfeito, volto a falar com você depois.",
   "Vou voltar a falar com você amanhã.",
   "A gente se fala mais tarde, então.",
-  // robusto a caixa e acento (normaliza antes de casar)
+
   "COMBINADO, RETOMAMOS DAQUI A DUAS HORAS!",
 ];
 
-// NÃO podem casar: fala legítima / promessa de CONTEÚDO (semântico) / pergunta / passado.
-const NAO_E_RETORNO_DO_ASSISTENTE: readonly string[] = [
-  // falas inocentes
+
+const NOT_AND_RETURN_ASSISTANT: readonly string[] = [
+
   "Bom dia! Como posso ajudar?",
   "Nosso horário é de segunda a sexta, das 8h às 18h.",
   "Qual prazo você julga ideal?",
@@ -32,26 +32,26 @@ const NAO_E_RETORNO_DO_ASSISTENTE: readonly string[] = [
   "Vou analisar e te retorno com a proposta.",
   "Vou levar isso para avaliação interna e te dou um retorno.",
   "Combinado! Te retorno amanhã de manhã.",
-  // ação própria do bot que NÃO é retomada de conversa
+
   "vou te enviar o link",
   "vou preparar seu orçamento",
   "já te mando o boleto",
   "vou anotar aqui",
-  // perguntas e passado — não são promessa futura
+
   "Posso te chamar de Marcos?",
   "Como prefere que eu te chame?",
   "Te chamei ontem mas não tive retorno.",
   "Prefiro te chamar de você, tudo bem?",
-  // 3ª pessoa / gerúndio de assunto (o "retoma" que NÃO é o assistente prometendo voltar)
+
   "O sistema retoma automaticamente.",
   "Retomando o que conversamos, o prazo é de 3 dias.",
-  // infinitivo SEM sujeito de 1ª pessoa: convite, instrução ou pergunta ao cliente
+
   "Quer retomar de onde paramos?",
   "Para retomar o atendimento, me confirme seu CPF.",
   "Você pode retomar o pagamento pelo link.",
   "Quando quiser retomar a conversa, estou aqui.",
-  // retomada AGORA, no próprio turno: a 1ª pessoa não separa promessa de retomada imediata;
-  // o que separa é o QUANDO colado ao verbo (`RETOMADA_COM_QUANDO`, triagem do #2928)
+
+
   "Vamos retomar de onde paramos: qual o seu CEP?",
   "Vamos retomar? Me conta o que faltou.",
   "Então retomamos: qual o seu CPF?",
@@ -66,20 +66,20 @@ const NAO_E_RETORNO_DO_ASSISTENTE: readonly string[] = [
   "Vamos retomar o agendamento da sua consulta de amanhã às 10h?",
   "Sua consulta é amanhã às 10h, vamos retomar o cadastro?",
   "Nos falamos sobre isso na sua última visita.",
-  // alvo humano — quem pega é o léxico de humano (`detectHumanPromise`), não este
+
   "Vou chamar o responsável para te ajudar.",
 ];
 
-describe("detectarPromessaDeRetornoDoAssistente — calibração (issue #2916)", () => {
-  it.each(RETORNO_DO_ASSISTENTE)("DETECTA o retorno do próprio assistente: %s", (body) => {
+describe("detectAssistantReturnPromise — calibration (issue #2916)", () => {
+  it.each(RETURN_ASSISTANT)("DETECTS the assistant's own return: %s", (body) => {
     expect(detectarPromessaDeRetornoDoAssistente(body)).toBe(true);
   });
 
-  it.each(NAO_E_RETORNO_DO_ASSISTENTE)("NÃO detecta (fala legítima/outra camada): %s", (body) => {
+  it.each(NOT_AND_RETURN_ASSISTANT)("DOES NOT detect (legitimate speech/other layer): %s", (body) => {
     expect(detectarPromessaDeRetornoDoAssistente(body)).toBe(false);
   });
 
-  it("no-op em string vazia ou só espaços", () => {
+  it("no-op on empty string or just spaces", () => {
     expect(detectarPromessaDeRetornoDoAssistente("")).toBe(false);
     expect(detectarPromessaDeRetornoDoAssistente("   \n  ")).toBe(false);
   });

@@ -1,21 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** O que fazer quando GRAVAR A ATIVIDADE falha — e o rastro não pode sumir. */
+
 export interface FalhaDeAtividade {
   organizationId: string;
   leadId: string;
-  /** O tipo que se tentou gravar — sem ele, o alerta não diz o que se perdeu. */
+
   tipo: string;
-  /** Onde aconteceu, para o alerta apontar o caminho e não só a tabela. */
+
   origem: string;
   erro: string | undefined;
   requestId?: string;
 }
 
-/**
- * Registra a perda em `event_log`. Fire-and-forget de propósito: a mutação
- * principal já aconteceu e não pode ser desfeita por causa do aviso.
- */
+
 export async function registraFalhaDeAtividade(
   supabase: SupabaseClient,
   f: FalhaDeAtividade,
@@ -34,8 +31,8 @@ export async function registraFalhaDeAtividade(
   });
 
   if (error) {
-    // Segunda linha: o event_log também caiu. Aqui o log do processo é tudo o
-    // que sobra, e ele existe para o caso em que o próprio canal de aviso …
+
+
     console.error("[activity] perdi o rastro E o aviso", {
       lead: f.leadId,
       tipo: f.tipo,

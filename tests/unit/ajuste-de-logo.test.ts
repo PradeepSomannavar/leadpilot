@@ -16,13 +16,13 @@ import {
   ruidoQuantizado,
 } from "../helpers/png-sintetico";
 
-const LIMITE = TAMANHO_MAXIMO_DO_LOGO;
+const LIMIT = TAMANHO_MAXIMO_DO_LOGO;
 
-// O motor de PNG e a caixa útil vêm de `tests/helpers/png-sintetico.ts` — o mesmo
-// motor que a suíte do campo de logo usa, e a razão de existir só um.
 
-function arquivoDe(nome: string, bytes: Uint8Array<ArrayBuffer>, tipo = "image/png"): File {
-  return new File([bytes], nome, { type: tipo });
+
+
+function fileOf(name: string, bytes: Uint8Array<ArrayBuffer>, type = "image/png"): File {
+  return new File([bytes], name, { type: type });
 }
 
 function opaco(rgba: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
@@ -30,138 +30,138 @@ function opaco(rgba: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
   return rgba;
 }
 
-/** A imagem da issue: 1536×1024, logo 704×286 no meio, volta 100% transparente. */
-const CAIXA_ESPERADA: Caixa = { x: 416, y: 369, largura: 704, altura: 286 };
-const LINHA_SEMITRANSPARENTE = 12; // dentro do bloco do logo
-const FURO = { x: 100, y: 60, lado: 24 }; // dentro do bloco do logo
 
-function pngComMargemTransparente(): Uint8Array<ArrayBuffer> {
-  const { largura, altura } = { largura: 1536, altura: 1024 };
-  const rgba = ruidoQuantizado(largura, altura, 0x1655);
-  for (let y = 0; y < altura; y++) {
-    for (let x = 0; x < largura; x++) {
-      const dentro =
-        x >= CAIXA_ESPERADA.x &&
-        x < CAIXA_ESPERADA.x + CAIXA_ESPERADA.largura &&
-        y >= CAIXA_ESPERADA.y &&
-        y < CAIXA_ESPERADA.y + CAIXA_ESPERADA.altura;
-      const i = (y * largura + x) * 4;
-      const relX = x - CAIXA_ESPERADA.x;
-      const relY = y - CAIXA_ESPERADA.y;
-      if (!dentro) {
-        rgba[i + 3] = 0; // borda: totalmente transparente, RGB sujo — é o que infla o arquivo
-      } else if (relY >= LINHA_SEMITRANSPARENTE && relY < LINHA_SEMITRANSPARENTE + 8) {
-        rgba[i + 3] = 128; // o logo tem meia-tinta que NÃO pode virar opaco no corte
+const BOX_EXPECTED: Caixa = { x: 416, y: 369, largura: 704, altura: 286 };
+const ROW_SEMITRANSPARENTE = 12;
+const FURO = { x: 100, y: 60, lado: 24 };
+
+function pngWithMargemTransparent(): Uint8Array<ArrayBuffer> {
+  const { largura: width, altura: height } = { largura: 1536, altura: 1024 };
+  const rgba = ruidoQuantizado(width, height, 0x1655);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const inside =
+        x >= BOX_EXPECTED.x &&
+        x < BOX_EXPECTED.x + BOX_EXPECTED.largura &&
+        y >= BOX_EXPECTED.y &&
+        y < BOX_EXPECTED.y + BOX_EXPECTED.altura;
+      const i = (y * width + x) * 4;
+      const relX = x - BOX_EXPECTED.x;
+      const relY = y - BOX_EXPECTED.y;
+      if (!inside) {
+        rgba[i + 3] = 0;
+      } else if (relY >= ROW_SEMITRANSPARENTE && relY < ROW_SEMITRANSPARENTE + 8) {
+        rgba[i + 3] = 128;
       } else if (
         relX >= FURO.x &&
         relX < FURO.x + FURO.lado &&
         relY >= FURO.y &&
         relY < FURO.y + FURO.lado
       ) {
-        rgba[i + 3] = 0; // um buraco no meio do logo: fica dentro da caixa e tem que sobreviver
+        rgba[i + 3] = 0;
       } else {
         rgba[i + 3] = 255;
       }
     }
   }
-  return montarPng(largura, altura, rgba);
+  return montarPng(width, height, rgba);
 }
 
-describe("ajustarLogo — cortar e reduzir ANTES de deixar o teto de 512 KB decidir", () => {
-  it("arquivo dentro do teto passa reto: o MESMO File, sem acordar o motor", async () => {
-    const motor = {
+describe("adjustLogo — crop and minify BEFORE letting the 512 KB ceiling decide", () => {
+  it("file inside the ceiling goes straight: the SAME File, without waking up the engine", async () => {
+    const engine = {
       inspecionar: vi.fn(motorDePngSintetico.inspecionar),
       reencodar: vi.fn(motorDePngSintetico.reencodar),
     };
-    const dentro = arquivoDe("mini.png", montarPng(64, 64, ruidoQuantizado(64, 64, 7)));
-    expect(dentro.size).toBeLessThan(LIMITE);
+    const inside = fileOf("mini.png", montarPng(64, 64, ruidoQuantizado(64, 64, 7)));
+    expect(inside.size).toBeLessThan(LIMIT);
 
-    const resultado = await ajustarLogo(dentro, motor);
+    const result = await ajustarLogo(inside, engine);
 
-    expect(resultado.arquivo).toBe(dentro);
-    expect(resultado.ajustado).toBe(false);
-    expect(resultado.recusar).toBe(false);
-    expect(motor.inspecionar).not.toHaveBeenCalled();
-    expect(motor.reencodar).not.toHaveBeenCalled();
+    expect(result.arquivo).toBe(inside);
+    expect(result.ajustado).toBe(false);
+    expect(result.recusar).toBe(false);
+    expect(engine.inspecionar).not.toHaveBeenCalled();
+    expect(engine.reencodar).not.toHaveBeenCalled();
   });
 
-  it("PNG de 1536×1024 com o logo só no meio → recorta na caixa útil, cabe no teto e preserva o alfa", async () => {
-    const original = arquivoDe("logo-do-designer.png", pngComMargemTransparente());
-    expect(original.size, "o caso da issue: passa do teto ANTES do ajuste").toBeGreaterThan(LIMITE);
+  it("1536×1024 PNG with the logo only in the middle → crops in the useful box, fits on the ceiling and preserves the alpha", async () => {
+    const original = fileOf("logo-do-designer.png", pngWithMargemTransparent());
+    expect(original.size, "o caso da issue: passa do teto ANTES do ajuste").toBeGreaterThan(LIMIT);
 
-    const resultado = await ajustarLogo(original, motorDePngSintetico);
+    const result = await ajustarLogo(original, motorDePngSintetico);
 
-    expect(resultado.recusar).toBe(false);
-    expect(resultado.ajustado).toBe(true);
-    expect(resultado.arquivo).not.toBe(original);
-    expect(resultado.arquivo.size).toBeLessThanOrEqual(LIMITE);
+    expect(result.recusar).toBe(false);
+    expect(result.ajustado).toBe(true);
+    expect(result.arquivo).not.toBe(original);
+    expect(result.arquivo.size).toBeLessThanOrEqual(LIMIT);
 
-    const cortado = lerPng(new Uint8Array(await resultado.arquivo.arrayBuffer()));
-    expect({ largura: cortado.largura, altura: cortado.altura }).toEqual({
-      largura: CAIXA_ESPERADA.largura,
-      altura: CAIXA_ESPERADA.altura,
+    const cut = lerPng(new Uint8Array(await result.arquivo.arrayBuffer()));
+    expect({ largura: cut.largura, altura: cut.altura }).toEqual({
+      largura: BOX_EXPECTED.largura,
+      altura: BOX_EXPECTED.altura,
     });
 
-    // A transparência é o motivo de o PNG existir: borda cortada, alfa do meio intacto.
-    const alfa = (x: number, y: number) => cortado.rgba[(y * cortado.largura + x) * 4 + 3];
+
+    const alfa = (x: number, y: number) => cut.rgba[(y * cut.largura + x) * 4 + 3];
     expect(alfa(FURO.x + 4, FURO.y + 4), "o buraco dentro do logo continua transparente").toBe(0);
-    expect(alfa(4, LINHA_SEMITRANSPARENTE + 4), "a meia-tinta continua 128").toBe(128);
+    expect(alfa(4, ROW_SEMITRANSPARENTE + 4), "a meia-tinta continua 128").toBe(128);
     expect(alfa(4, 0), "a borda do logo continua opaca").toBe(255);
   });
 
-  it("quando o recorte não basta, reduz a largura até caber — e para no piso", async () => {
-    const original = arquivoDe(
+  it("when the cutout is not enough, it reduces the width until it fits — and stops on the floor", async () => {
+    const original = fileOf(
       "tela-cheia.png",
       montarPng(1536, 1024, opaco(ruidoQuantizado(1536, 1024, 0x1656))),
     );
-    expect(original.size).toBeGreaterThan(LIMITE);
+    expect(original.size).toBeGreaterThan(LIMIT);
 
-    const resultado = await ajustarLogo(original, motorDePngSintetico);
+    const result = await ajustarLogo(original, motorDePngSintetico);
 
-    expect(resultado.recusar).toBe(false);
-    expect(resultado.ajustado).toBe(true);
-    expect(resultado.arquivo.size).toBeLessThanOrEqual(LIMITE);
+    expect(result.recusar).toBe(false);
+    expect(result.ajustado).toBe(true);
+    expect(result.arquivo.size).toBeLessThanOrEqual(LIMIT);
 
-    const reduzido = lerPng(new Uint8Array(await resultado.arquivo.arrayBuffer()));
+    const reduzido = lerPng(new Uint8Array(await result.arquivo.arrayBuffer()));
     expect({ largura: reduzido.largura, altura: reduzido.altura }).toEqual({
       largura: 512,
       altura: Math.round((1024 * 512) / 1536),
     });
     expect(reduzido.largura).toBeLessThanOrEqual(LARGURA_MAXIMA_DO_LOGO);
     expect(reduzido.largura).toBeGreaterThanOrEqual(LARGURA_MINIMA_DO_LOGO);
-    // Proporção preservada — logo esticado é marca quebrada.
+
     expect(Math.abs(reduzido.largura / reduzido.altura - 1536 / 1024)).toBeLessThan(0.02);
   });
 
-  it("quando nem no piso cabe, recusa em vez de subir: o teto continua de pé", async () => {
-    const original = arquivoDe(
+  it("when it doesn't even fit on the floor, it refuses instead of going up: the ceiling is still standing", async () => {
+    const original = fileOf(
       "ruido-puro.png",
       montarPng(700, 700, opaco(ruidoPuro(700, 700, 0x1657))),
     );
-    expect(original.size).toBeGreaterThan(LIMITE);
+    expect(original.size).toBeGreaterThan(LIMIT);
 
-    const resultado = await ajustarLogo(original, motorDePngSintetico);
+    const result = await ajustarLogo(original, motorDePngSintetico);
 
     expect(
-      resultado.recusar,
+      result.recusar,
       "sem isso o cliente submete um arquivo que o servidor vai rejeitar",
     ).toBe(true);
-    expect(resultado.ajustado).toBe(false);
-    // O que sobra para a recusa é o arquivo original, intocado.
-    expect(resultado.arquivo).toBe(original);
-    expect(resultado.arquivo.size).toBeGreaterThan(LIMITE);
+    expect(result.ajustado).toBe(false);
+
+    expect(result.arquivo).toBe(original);
+    expect(result.arquivo.size).toBeGreaterThan(LIMIT);
   });
 
-  it("sem decodificador no ambiente, manda o original e deixa o servidor decidir", async () => {
-    // O jsdom da suíte não tem `createImageBitmap`; no navegador real este caminho
-    // não existe, e é por isso que a falha dele não pode recusar upload nenhum.
-    const original = arquivoDe("nao-decodificavel.png", ruidoPuro(1536, 1024, 0x1658));
-    expect(original.size).toBeGreaterThan(LIMITE);
+  it("without a decoder in the environment, send the original and let the server decide", async () => {
 
-    const resultado = await ajustarLogo(original, lonaDoNavegador);
 
-    expect(resultado.arquivo).toBe(original);
-    expect(resultado.ajustado).toBe(false);
-    expect(resultado.recusar, "ambiente sem canvas não é motivo de recusar na tela").toBe(false);
+    const original = fileOf("nao-decodificavel.png", ruidoPuro(1536, 1024, 0x1658));
+    expect(original.size).toBeGreaterThan(LIMIT);
+
+    const result = await ajustarLogo(original, lonaDoNavegador);
+
+    expect(result.arquivo).toBe(original);
+    expect(result.ajustado).toBe(false);
+    expect(result.recusar, "ambiente sem canvas não é motivo de recusar na tela").toBe(false);
   });
 });

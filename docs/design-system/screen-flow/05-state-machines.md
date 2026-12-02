@@ -1,5 +1,5 @@
 ---
-title: Máquinas de Estado
+title: State Machines
 parent: README.md
 fonte: Sub-PRDs 03/04/05/06 + research/architecture-diagrams
 version: 0.1
@@ -8,13 +8,13 @@ date: 2026-04-28
 
 # 05 — State Machines
 
-> Diagramas Mermaid `stateDiagram-v2` das máquinas de estado críticas do produto. Cada uma vira contrato visual entre PRDs e UI.
+> Mermaid diagrams `stateDiagram-v2` of product critical state machines. Each one becomes a visual contract between PRDs and UI.
 
 ---
 
 ## 5.1 Conversation status
 
-Estados canônicos (Sub-PRD 04 §3.4): `open` (humano/IA ativos OU aguardando 1ª resposta) — `pending` (atendente respondeu, aguardando cliente) — `resolved`.
+Canonical states (Sub-PRD 04 §3.4): `open` (active human/AI OR waiting for 1st response) — `pending` (attendant responded, waiting for customer) — `resolved`.
 
 ```mermaid
 stateDiagram-v2
@@ -34,7 +34,7 @@ stateDiagram-v2
 
 ## 5.2 Lead status (open → won/lost via stage flags)
 
-Sub-PRD 02 §3.8. Transição automática via `fn_crm_lead_close_on_stage` quando stage tem `is_won=true` ou `is_lost=true`.
+Sub-PRD 02 §3.8. Automatic transition via `fn_crm_lead_close_on_stage` when stage has `is_won=true` or `is_lost=true`.
 
 ```mermaid
 stateDiagram-v2
@@ -64,7 +64,7 @@ stateDiagram-v2
 
 ## 5.3 Channel session (WAHA)
 
-Sub-PRD 03 §3.1. 1 sessão = 1 número WhatsApp.
+Sub-PRD 03 §3.1. 1 session = 1 number WhatsApp.
 
 ```mermaid
 stateDiagram-v2
@@ -91,7 +91,7 @@ stateDiagram-v2
 
 ## 5.4 Bot mode (active → handoff → reactivated)
 
-Sub-PRD 05 §3.7-3.8. Por conversation.
+Sub-PRD 05 §3.7-3.8. By conversation.
 
 ```mermaid
 stateDiagram-v2
@@ -120,7 +120,7 @@ stateDiagram-v2
 
 Sub-PRD 06 §3.9 + Sub-PRD 01 §3.6. SLA D+7 (data_request) / D+15 (redact).
 
-O pedido de dados (`data_request`) — inclusive o que chega pela Nuvemshop — fica em `received` até a aprovação do admin; nada é montado nem enviado antes dela (doc 134, opção A). No banco, `approved` não é um valor de `status`: a aprovação grava `processing` e emite o evento que o worker consome.
+The data request (`data_request`) — including what arrives via Nuvemshop — remains at `received` until approved by the admin; nothing is assembled or shipped before it (doc 134, option A). In the bank, `approved` is not a value of `status`: approval writes `processing` and emits the event that the worker consumes.
 
 ```mermaid
 stateDiagram-v2
@@ -200,7 +200,7 @@ stateDiagram-v2
 
 ## 5.8 Channel session warmup (overlay sobre 5.3)
 
-Sub-PRD 03 §3.7. Aplicado a número novo nos primeiros 7–14 dias.
+Sub-PRD 03 §3.7. Applied to new number within the first 7–14 days.
 
 ```mermaid
 stateDiagram-v2

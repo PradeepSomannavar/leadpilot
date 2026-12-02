@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/app/actions/settings/updateMarcaDaOrganizacao", () => ({
@@ -12,17 +12,17 @@ import { FormularioDaMarcaDaOrganizacao } from "@/app/app/settings/marca/_form";
 import { urlPublicaDoLogo } from "@/lib/branding/logo";
 
 const BASE = "https://proj.supabase.co";
-const CLARO = "11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.png";
-const ESCURO = "11111111-1111-4111-8111-111111111111/33333333-3333-4333-8333-333333333333.png";
+const LIGHT = "11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.png";
+const DARK = "11111111-1111-4111-8111-111111111111/33333333-3333-4333-8333-333333333333.png";
 
-const urlClara = urlPublicaDoLogo(CLARO, BASE);
-const urlEscura = urlPublicaDoLogo(ESCURO, BASE);
+const urlLight = urlPublicaDoLogo(LIGHT, BASE);
+const urlDark = urlPublicaDoLogo(DARK, BASE);
 
-function imagem(tema: "claro" | "escuro"): HTMLImageElement | null {
-  return document.querySelector<HTMLImageElement>(`[data-previa-do-logo='${tema}'] img`);
+function image(theme: "claro" | "escuro"): HTMLImageElement | null {
+  return document.querySelector<HTMLImageElement>(`[data-previa-do-logo='${theme}'] img`);
 }
 
-function pintar(gravada: { logo_path: string | null; logo_dark_path: string | null }) {
+function pintar(recorded: { logo_path: string | null; logo_dark_path: string | null }) {
   return render(
     <FormularioDaMarcaDaOrganizacao
       gravada={{
@@ -31,7 +31,7 @@ function pintar(gravada: { logo_path: string | null; logo_dark_path: string | nu
         accent_dark_hex: null,
         email_from_name: null,
         email_reply_to: null,
-        ...gravada,
+        ...recorded,
       }}
       contaResend={{ from_email: null, last4: null }}
       instalacao={{
@@ -47,7 +47,7 @@ function pintar(gravada: { logo_path: string | null; logo_dark_path: string | nu
   );
 }
 
-describe("marca da organização: a prévia escura usa o logo escuro gravado", () => {
+describe("organization branding: dark preview uses engraved dark logo", () => {
   beforeEach(() => {
     (window as unknown as { __PUBLIC_ENV__?: Record<string, string> }).__PUBLIC_ENV__ = {
       NEXT_PUBLIC_SUPABASE_URL: BASE,
@@ -59,34 +59,34 @@ describe("marca da organização: a prévia escura usa o logo escuro gravado", (
     delete (window as unknown as { __PUBLIC_ENV__?: Record<string, string> }).__PUBLIC_ENV__;
   });
 
-  it("a prévia escura mostra o logo escuro, não o claro", () => {
-    pintar({ logo_path: CLARO, logo_dark_path: ESCURO });
-    expect(imagem("claro")!.getAttribute("src")).toBe(urlClara);
-    expect(imagem("escuro")!.getAttribute("src")).toBe(urlEscura);
-    // A arte escura própria dispensa a moldura branca de proteção de contraste.
-    expect(imagem("escuro")!.parentElement?.className ?? "").not.toContain("bg-white");
+  it("the dark preview shows the dark logo, not the light one", () => {
+    pintar({ logo_path: LIGHT, logo_dark_path: DARK });
+    expect(image("claro")!.getAttribute("src")).toBe(urlLight);
+    expect(image("escuro")!.getAttribute("src")).toBe(urlDark);
+
+    expect(image("escuro")!.parentElement?.className ?? "").not.toContain("bg-white");
   });
 
-  it("oferece 'Remover logo escuro' quando há logo escuro gravado", () => {
-    pintar({ logo_path: CLARO, logo_dark_path: ESCURO });
+  it("offers 'Remove dark logo' when there is dark logo engraved", () => {
+    pintar({ logo_path: LIGHT, logo_dark_path: DARK });
     expect(screen.getByText("Remove dark logo")).toBeInTheDocument();
   });
 
-  it("sem logo escuro próprio, a prévia escura segue o logo claro e não há remover", () => {
-    pintar({ logo_path: CLARO, logo_dark_path: null });
-    expect(imagem("escuro")!.getAttribute("src")).toBe(urlClara);
+  it("with no dark logo of its own, the dark preview follows the light logo and there is no remove", () => {
+    pintar({ logo_path: LIGHT, logo_dark_path: null });
+    expect(image("escuro")!.getAttribute("src")).toBe(urlLight);
     expect(screen.queryByText("Remove dark logo")).toBeNull();
-    // Logo único no tema escuro mantém a proteção de contraste do #659.
-    expect(imagem("escuro")!.parentElement?.className ?? "").toContain("bg-white");
+
+    expect(image("escuro")!.parentElement?.className ?? "").toContain("bg-white");
   });
 
-  it("o botão de remover apaga de fato: some, e a prévia escura volta ao logo claro", async () => {
+  it("the remove button actually erases: it disappears, and the dark preview returns to the light logo", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue({ ok: true, json: async () => ({ data: { logo_url: null } }) });
     vi.stubGlobal("fetch", fetchMock);
 
-    pintar({ logo_path: CLARO, logo_dark_path: ESCURO });
+    pintar({ logo_path: LIGHT, logo_dark_path: DARK });
     fireEvent.click(screen.getByRole("button", { name: "Remove dark logo" }));
 
     await waitFor(() =>
@@ -96,6 +96,6 @@ describe("marca da organização: a prévia escura usa o logo escuro gravado", (
       ),
     );
     await waitFor(() => expect(screen.queryByText("Remove dark logo")).toBeNull());
-    expect(imagem("escuro")!.getAttribute("src")).toBe(urlClara);
+    expect(image("escuro")!.getAttribute("src")).toBe(urlLight);
   });
 });

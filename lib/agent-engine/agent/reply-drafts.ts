@@ -79,14 +79,14 @@ export async function generateReplyDraft(
         {
           historyLimit: agent.historyMessageWindow,
           maxTokens: agent.historyTokenWindow,
-          // A prévia assistida ("Sugerir resposta") vê o que o turno real veria (9108).
+
           verImagens: agent.imageVisionEnabled ?? true,
         },
       );
       if (!context.ok || context.context.contact.is_blocked || context.lgpd.isAnonymized)
         throw new Error("reply_context_unavailable");
-      // Com id e na ordem de `getLeadNotesIndex`: acima do teto inline a prévia
-      // usa o índice do turno real, e o get_lead_note busca a nota pelo id.
+
+
       const { rows: notes } = await pool.query<{ id: string; headline: string; body: string }>(
         "select id::text as id,headline,body from lead_notes where organization_id=$1 and contact_id=$2 order by created_at, id",
         [input.organizationId, input.contactId],
@@ -110,9 +110,9 @@ export async function generateReplyDraft(
         result,
       });
       const body = result.candidates.map((c) => c.body).join("\n\n");
-      // #3093, caso 2 — o rascunho ia para `failed` sempre que o corpo ficava
-      // vazio, mesmo com PROPOSTA registrada (a prévia do agente que só propõe …
-      const temOferta = temOfertaAoAtendente(body, result.proposals, result.impediments[0]?.code);
+
+
+      const hasOffer = temOfertaAoAtendente(body, result.proposals, result.impediments[0]?.code);
       const { rows: finished } = await pool.query(
         `update ai_reply_drafts set status=case when not fn_reply_context_current($1,id) then 'stale' when $4::boolean then 'pending' else 'failed' end,
  original_body=$5,edited_body=$5,proposals=$6,trace=$7,error_code=$8,updated_at=now()
@@ -121,7 +121,7 @@ export async function generateReplyDraft(
           input.organizationId,
           draft.id,
           token,
-          temOferta,
+          hasOffer,
           body,
           JSON.stringify(result.proposals),
           JSON.stringify(result.candidates.flatMap((c) => c.trace)),

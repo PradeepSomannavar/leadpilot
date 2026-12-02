@@ -1,17 +1,14 @@
-/**
- * O DECIDIDOR da `ai_decide` (#1970) — função PURA, no mesmo desenho de
- * `lib/routing/decide.ts` (a decisão de roteamento do repo):
- */
+
 import { extrairObjetoJsonDoTexto } from "@/lib/agent-engine/texto/extrair-json-do-texto";
 
-/** Uma opção do `ai_decide` — o id que a IA devolve e a ação que ele dispara. */
+
 export interface OpcaoDeDecisao {
   id: string;
   rotulo: string;
   acao: { type: string; config?: Record<string, unknown> };
 }
 
-/** Por que a resposta não virou escolha — o motivo que vai para o run. */
+
 export type MotivoDaDecisao =
   | "resposta_vazia"
   | "sem_json"
@@ -23,106 +20,100 @@ export type DecisaoDeAcao =
   | { ok: false; motivo: MotivoDaDecisao };
 
 export interface EntradaDaDecisao {
-  /** A instrução de quem montou a regra — o que a IA pondera ao escolher. */
+
   instrucao: string;
-  /** O conjunto FINITO de opções (o schema garante 2 a 6, ids únicos). */
+
   opcoes: readonly OpcaoDeDecisao[];
-  /** O contexto do evento que disparou a regra — sai projetado por `fichaDaDecisao`, nunca inteiro. */
+
   contexto: Record<string, unknown>;
 }
 
-/**
- * Teto do contexto no prompt: contexto de evento com anexo vira payload grande,
- * e o que não cabe em teto nenhum é truncado em vez de estourar a janela.
- */
-const TETO_DO_CONTEXTO = 6000;
 
-const INSTRUCAO_FIXA =
+const CONTEXT_LIMIT = 6000;
+
+const INSTRUCTION_FIXED =
   "You're the decision-maker for a CRM automation (you DON'T talk to the customer and DON'T execute anything yourself). Read the instruction from whoever built the rule, the event's context and the available options, and choose ONE option. Reply ONLY with JSON, without explanation: {\"escolha\": \"<id of ONE option, exactly as it is in the list>\"}. Choose an id that exists in the list; outside the list the automation doesn't execute anything.";
 
-function formatarOpcoes(opcoes: readonly OpcaoDeDecisao[]): string {
-  return opcoes.map((o) => `- id: ${o.id} — ${o.rotulo} (action: ${o.acao.type})`).join("\n");
+function formatOptions(options: readonly OpcaoDeDecisao[]): string {
+  return options.map((o) => `- id: ${o.id} — ${o.rotulo} (action: ${o.acao.type})`).join("\n");
 }
 
-/** A FICHA que vai ao provedor de LLM — lista FIXA, nunca o contexto inteiro. */
-const FICHA_DA_DECISAO = {
+
+const DECISION_RECORD = {
   evento: ["body_preview", "added_tags", "event_type_name", "status", "lost_reason", "won_reason"],
-  // `title` fica de fora: neste produto o título do negócio nasce do nome do
-  // contato e, sem nome, do telefone (nascimento-do-lead.ts, create-or-move-lead.ts).
+
+
   lead: ["status", "value_cents", "currency", "tags", "custom_fields", "source", "won_reason", "lost_reason"],
   contact: ["tags"],
 } as const;
 
-function projetar(origem: unknown, campos: readonly string[]): Record<string, unknown> | undefined {
-  if (!origem || typeof origem !== "object") return undefined;
-  const linha = origem as Record<string, unknown>;
+function project(origin: unknown, fields: readonly string[]): Record<string, unknown> | undefined {
+  if (!origin || typeof origin !== "object") return undefined;
+  const row = origin as Record<string, unknown>;
   const out: Record<string, unknown> = {};
-  for (const campo of campos) if (linha[campo] !== undefined && linha[campo] !== null) out[campo] = linha[campo];
+  for (const field of fields) if (row[field] !== undefined && row[field] !== null) out[field] = row[field];
   return Object.keys(out).length ? out : undefined;
 }
 
-/** Exportada para o teste de vazamento olhar a ficha sem montar o prompt. */
-export function fichaDaDecisao(contexto: Record<string, unknown>): Record<string, unknown> {
-  const ficha: Record<string, unknown> = {};
-  const evento = projetar(contexto.event, FICHA_DA_DECISAO.evento);
-  const negocio = projetar(contexto.lead, FICHA_DA_DECISAO.lead);
-  const contato = projetar(contexto.contact, FICHA_DA_DECISAO.contact);
-  if (evento) ficha.evento = evento;
-  if (negocio) ficha.negocio = negocio;
-  if (contato) ficha.contato = contato;
-  return ficha;
+
+export function fichaDaDecisao(context: Record<string, unknown>): Record<string, unknown> {
+  const record: Record<string, unknown> = {};
+  const event = project(context.event, DECISION_RECORD.evento);
+  const deal = project(context.lead, DECISION_RECORD.lead);
+  const contact = project(context.contact, DECISION_RECORD.contact);
+  if (event) record.evento = event;
+  if (deal) record.negocio = deal;
+  if (contact) record.contato = contact;
+  return record;
 }
 
-function formatarContexto(contexto: Record<string, unknown>): string {
-  let texto: string;
+function formatContext(context: Record<string, unknown>): string {
+  let text: string;
   try {
-    texto = JSON.stringify(contexto) ?? "";
+    text = JSON.stringify(context) ?? "";
   } catch {
-    // Contexto com ciclo (payload de evento malformado) não pode derrubar a
-    // regra: o que não serializa sai de fora, e a IA decide com o resto.
-    texto = "";
+
+
+    text = "";
   }
-  if (texto.length > TETO_DO_CONTEXTO) {
-    return `${texto.slice(0, TETO_DO_CONTEXTO)}…(context cut at ${TETO_DO_CONTEXTO} characters)`;
+  if (text.length > CONTEXT_LIMIT) {
+    return `${text.slice(0, CONTEXT_LIMIT)}…(context cut at ${CONTEXT_LIMIT} characters)`;
   }
-  return texto;
+  return text;
 }
 
-/** O prompt da decisão: instrução do operador, opções e contexto, nessa ordem. */
-export function montarMensagemDaDecisao(entrada: EntradaDaDecisao): string {
+
+export function montarMensagemDaDecisao(entry: EntradaDaDecisao): string {
   return [
-    INSTRUCAO_FIXA,
+    INSTRUCTION_FIXED,
     "",
     "## Instruction from whoever built the rule",
-    entrada.instrucao.trim(),
+    entry.instrucao.trim(),
     "",
     "## Options (closed set — only these exist)",
-    formatarOpcoes(entrada.opcoes),
+    formatOptions(entry.opcoes),
     "",
     "## Event context",
-    formatarContexto(fichaDaDecisao(entrada.contexto)),
+    formatContext(fichaDaDecisao(entry.contexto)),
   ].join("\n");
 }
 
-/**
- * Lê a resposta do modelo. Tolerante a prosa e a cerca em volta (o JSON pode
- * vir embalado), intolerante a tudo que não seja um id das opções.
- */
-export function interpretarDecisao(
-  respostaBruta: string | null | undefined,
-  opcoes: readonly OpcaoDeDecisao[],
-): DecisaoDeAcao {
-  const resposta = (respostaBruta ?? "").trim();
-  if (!resposta) return { ok: false, motivo: "resposta_vazia" };
 
-  const obj = extrairObjetoJsonDoTexto(resposta);
+export function interpretarDecisao(
+  rawResponse: string | null | undefined,
+  options: readonly OpcaoDeDecisao[],
+): DecisaoDeAcao {
+  const response = (rawResponse ?? "").trim();
+  if (!response) return { ok: false, motivo: "resposta_vazia" };
+
+  const obj = extrairObjetoJsonDoTexto(response);
   if (obj === null) return { ok: false, motivo: "sem_json" };
 
-  const escolha = typeof obj.escolha === "string" ? obj.escolha.trim() : null;
-  if (!escolha) return { ok: false, motivo: "escolha_ausente" };
+  const choice = typeof obj.escolha === "string" ? obj.escolha.trim() : null;
+  if (!choice) return { ok: false, motivo: "escolha_ausente" };
 
-  const conhecidas = opcoes.map((o) => o.id);
-  if (!conhecidas.includes(escolha)) return { ok: false, motivo: "escolha_fora_do_conjunto" };
+  const known = options.map((o) => o.id);
+  if (!known.includes(choice)) return { ok: false, motivo: "escolha_fora_do_conjunto" };
 
-  return { ok: true, escolha };
+  return { ok: true, escolha: choice };
 }

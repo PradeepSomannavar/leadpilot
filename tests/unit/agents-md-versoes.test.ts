@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const root = process.cwd();
 
-/** Como o nome aparece no AGENTS.md → nome do pacote no package.json. */
+
 const BIBLIOTECAS: Array<{ rotulo: string; pacote: string }> = [
   { rotulo: "Next\\.js", pacote: "next" },
   { rotulo: "React", pacote: "react" },
@@ -18,9 +18,9 @@ const BIBLIOTECAS: Array<{ rotulo: string; pacote: string }> = [
   { rotulo: "ESLint", pacote: "eslint" },
 ];
 
-function versaoInstalada(pkg: Record<string, Record<string, string>>, nome: string): string {
-  const bruto = pkg.dependencies?.[nome] ?? pkg.devDependencies?.[nome];
-  if (!bruto) throw new Error(`${nome} não está no package.json`);
+function versionInstalled(pkg: Record<string, Record<string, string>>, name: string): string {
+  const bruto = pkg.dependencies?.[name] ?? pkg.devDependencies?.[name];
+  if (!bruto) throw new Error(`${name} não está no package.json`);
   return bruto.replace(/^[\^~>=<\s]+/, "");
 }
 
@@ -31,24 +31,24 @@ describe("AGENTS.md × package.json", () => {
     Record<string, string>
   >;
 
-  for (const { rotulo, pacote } of BIBLIOTECAS) {
-    it(`declara a versão certa de ${pacote}`, () => {
-      const achado = agents.match(new RegExp(`${rotulo}\\s+(\\d+(?:\\.\\d+)*)`));
-      expect(achado, `AGENTS.md não declara a versão de ${pacote}`).toBeTruthy();
+  for (const { rotulo: label, pacote: packageValue } of BIBLIOTECAS) {
+    it(`declare the right version of ${packageValue}`, () => {
+      const find = agents.match(new RegExp(`${label}\\s+(\\d+(?:\\.\\d+)*)`));
+      expect(find, `AGENTS.md não declara a versão de ${packageValue}`).toBeTruthy();
 
-      const declarada = achado![1]!;
-      const instalada = versaoInstalada(pkg, pacote);
+      const declarada = find![1]!;
+      const installed = versionInstalled(pkg, packageValue);
 
       expect(
         /^\d+$/.test(declarada),
-        `AGENTS.md declara ${pacote} ${declarada}: escreva só a MAJOR. A minor não é ` +
+        `AGENTS.md declara ${packageValue} ${declarada}: escreva só a MAJOR. A minor não é ` +
           `coberta por este gate (issue #235), e declarar o que ninguém verifica é como ` +
           `o "Zod 3" da #66 entrou.`,
       ).toBe(true);
 
       expect(
-        instalada.split(".")[0] === declarada,
-        `AGENTS.md diz ${pacote} ${declarada}, package.json tem ${instalada}`,
+        installed.split(".")[0] === declarada,
+        `AGENTS.md diz ${packageValue} ${declarada}, package.json tem ${installed}`,
       ).toBe(true);
     });
   }

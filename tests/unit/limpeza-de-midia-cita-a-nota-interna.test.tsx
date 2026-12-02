@@ -22,7 +22,7 @@ const BASE: TenantInput = {
   privacy_policy_url: null,
 };
 
-function tela(locale: "en" = "en", enforced = false) {
+function screenLocal(locale: "en" = "en", enforced = false) {
   render(
     <IdiomaProvider locale={locale}>
       <TenantForm initial={{ ...BASE, media_retention_enforced: enforced }} />
@@ -30,44 +30,44 @@ function tela(locale: "en" = "en", enforced = false) {
   );
 }
 
-const FRASE_CONFIRM = "When you turn this on, message media and internal-note attachments older than {n} days will start being deleted.";
+const PHRASE_CONFIRM = "When you turn this on, message media and internal-note attachments older than {n} days will start being deleted.";
 
-describe("a confirmação de ligar a limpeza cita o anexo de nota interna", () => {
-  it("o confirm menciona a nota interna, não só a mídia de mensagem", () => {
+describe("confirmation of turning on cleaning cites internal note attachment", () => {
+  it("confirm mentions the internal note, not just the message media", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    tela("en", false);
+    screenLocal("en", false);
 
-    const chave = document.getElementById("media_retention_enforced");
-    expect(chave, "o interruptor da limpeza precisa estar na tela").toBeTruthy();
-    fireEvent.click(chave as Element);
+    const key = document.getElementById("media_retention_enforced");
+    expect(key, "o interruptor da limpeza precisa estar na tela").toBeTruthy();
+    fireEvent.click(key as Element);
 
     expect(confirm, "o confirm precisa ser chamado").toHaveBeenCalledTimes(1);
-    const chamada = confirm.mock.calls[0];
-    const texto = String(chamada?.[0] ?? "");
-    expect(texto).toContain("When you turn this on, message media and internal-note attachments older than 90 days will start being deleted.");
-    expect(texto).toContain("90");
-    // a frase velha subdeclarava — não pode voltar
-    expect(texto).not.toBe(
+    const call = confirm.mock.calls[0];
+    const text = String(call?.[0] ?? "");
+    expect(text).toContain("When you turn this on, message media and internal-note attachments older than 90 days will start being deleted.");
+    expect(text).toContain("90");
+
+    expect(text).not.toBe(
       "Ao ligar, a mídia de mensagem com mais de 90 dias começará a ser apagada.",
     );
     confirm.mockRestore();
   });
 
-  it("a frase de ESTADO (desligado) também cita a nota interna", () => {
-    tela("en", false);
-    const paragrafo = screen
+  it("the STATUS (off) phrase also cites the internal note", () => {
+    screenLocal("en", false);
+    const paragraph = screen
       .getAllByText(/Off:/)
       .map((n) => n.textContent ?? "")
       .join(" ");
-    expect(paragrafo).toContain("internal-note attachments");
+    expect(paragraph).toContain("internal-note attachments");
   });
 
-  it("a frase de ESTADO (ligado) também cita a nota interna", () => {
-    tela("en", true);
-    const paragrafo = screen
+  it("the STATE (on) phrase also cites the internal note", () => {
+    screenLocal("en", true);
+    const paragraph = screen
       .getAllByText(/On:/)
       .map((n) => n.textContent ?? "")
       .join(" ");
-    expect(paragrafo).toContain("internal-note attachments");
+    expect(paragraph).toContain("internal-note attachments");
   });
 });

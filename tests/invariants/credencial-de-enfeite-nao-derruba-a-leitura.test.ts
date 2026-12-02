@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { lastLine, sql } from "./gov-helpers";
 
-const CHAVE = "chave-de-teste-0754-0123456789abcdef0123456789abcdef";
-const OUTRA_CHAVE = "outra-chave-de-teste-0754-fedcba9876543210fedcba9876";
+const KEY = "chave-de-teste-0754-0123456789abcdef0123456789abcdef";
+const OTHERCHAVE = "outra-chave-de-teste-0754-fedcba9876543210fedcba9876";
 
-const comChave = (script: string, chave = CHAVE) => `
-  select set_config('app.nuvemshop_oauth_key', '${chave}', false);
+const withKey = (script: string, key = KEY) => `
+  select set_config('app.nuvemshop_oauth_key', '${key}', false);
   ${script}
 `;
 
-const comCodigo = (script: string) => `\\set VERBOSITY verbose\n${script}`;
+const withCode = (script: string) => `\\set VERBOSITY verbose\n${script}`;
 
-/** stderr do psql quando o script estoura (ON_ERROR_STOP=1 derruba o processo). */
-function erroDe(fn: () => unknown): string {
+
+function errorOf(fn: () => unknown): string {
   try {
     fn();
     return "";
@@ -21,11 +21,11 @@ function erroDe(fn: () => unknown): string {
   }
 }
 
-describe("#754 — a leitura de credencial não é derrubada por valor que não é cifra", () => {
-  it("sentinela de 1 byte (o byte de enfeite) devolve null", () => {
+describe("#754 — credential reading is not overturned by value that is not a cipher", () => {
+  it("1-byte sentinel (the garnish byte) returns null", () => {
     const out = lastLine(
       sql(
-        comChave(
+        withKey(
           `select coalesce(public.fn_decrypt_oauth('\\x00'::bytea)::text, '<nulo>');`,
         ),
       ),
@@ -33,19 +33,19 @@ describe("#754 — a leitura de credencial não é derrubada por valor que não 
     expect(out).toBe("<nulo>");
   });
 
-  it("bytea vazio devolve null", () => {
+  it("empty bytea returns null", () => {
     const out = lastLine(
-      sql(comChave(`select coalesce(public.fn_decrypt_oauth(''::bytea)::text, '<nulo>');`)),
+      sql(withKey(`select coalesce(public.fn_decrypt_oauth(''::bytea)::text, '<nulo>');`)),
     );
     expect(out).toBe("<nulo>");
   });
 
-  it("valor sem cara de pacote PGP (JSON em claro na coluna) devolve null", () => {
-    // 200+ bytes: passa em qualquer piso de tamanho. O que o reprova é o
-    // primeiro byte — pacote PGP tem o bit 7 ligado, e `{` não tem.
+  it("faceless value of PGP packet (clear JSON in column) returns null", () => {
+
+
     const out = lastLine(
       sql(
-        comChave(
+        withKey(
           `select coalesce(public.fn_decrypt_oauth(('{"client_secret":"' || repeat('b', 200) || '"}')::bytea)::text, '<nulo>');`,
         ),
       ),
@@ -53,10 +53,10 @@ describe("#754 — a leitura de credencial não é derrubada por valor que não 
     expect(out).toBe("<nulo>");
   });
 
-  it("ida e volta de verdade continua abrindo o que foi cifrado", () => {
+  it("real round trip continues to open what was encrypted", () => {
     const out = lastLine(
       sql(
-        comChave(
+        withKey(
           `select coalesce(public.fn_decrypt_oauth(public.fn_encrypt_oauth('token-do-teste-0754')), '<nulo>');`,
         ),
       ),
@@ -64,12 +64,12 @@ describe("#754 — a leitura de credencial não é derrubada por valor que não 
     expect(out).toBe("token-do-teste-0754");
   });
 
-  it("cifra de verdade com a chave errada AINDA levanta — não vira null silencioso", () => {
-    const stderr = erroDe(() =>
-      sql(comCodigo(`
-        select set_config('app.nuvemshop_oauth_key', '${CHAVE}', false);
+  it("real cipher with the wrong key STILL raises — doesn't turn silent null", () => {
+    const stderr = errorOf(() =>
+      sql(withCode(`
+        select set_config('app.nuvemshop_oauth_key', '${KEY}', false);
         create temp table ct_0754 as select public.fn_encrypt_oauth('segredo') as ct;
-        select set_config('app.nuvemshop_oauth_key', '${OUTRA_CHAVE}', false);
+        select set_config('app.nuvemshop_oauth_key', '${OTHERCHAVE}', false);
         select public.fn_decrypt_oauth(ct) from ct_0754;
       `)),
     );
@@ -79,11 +79,11 @@ describe("#754 — a leitura de credencial não é derrubada por valor que não 
     expect(stderr).toContain("39000");
   });
 
-  it("lixo com cara de pacote (bit 7 ligado) também levanta — a guarda não é rede de tudo", () => {
-    const stderr = erroDe(() =>
+  it("package-looking garbage (bit 7 on) also raises — the guard is not a network for everything", () => {
+    const stderr = errorOf(() =>
       sql(
-        comCodigo(
-          comChave(
+        withCode(
+          withKey(
             `select public.fn_decrypt_oauth(('\\xC3' || repeat('00', 100))::bytea);`,
           ),
         ),

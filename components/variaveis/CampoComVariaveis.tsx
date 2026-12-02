@@ -8,69 +8,65 @@ import { SeletorDeVariavel, type AtalhoDeVariavel } from "@/components/variaveis
 import { PreviaComValores } from "@/components/variaveis/PreviaComValores";
 import type { Resolvedor } from "@/lib/variaveis/catalogo";
 
-/** O CAMPO DE TEXTO COM VARIÁVEIS (#3687) — um só, para as quatro telas. */
 export function CampoComVariaveis({
   id,
-  rotulo,
-  fonte,
-  valor,
+  rotulo: label,
+  fonte: source,
+  valor: valueLocal,
   onChange,
   placeholder,
-  linhas = 4,
+  linhas: rowsLocal = 4,
   extras,
-  ajuda,
-  obrigatorio,
+  ajuda: help,
+  obrigatorio: requiredLocal,
   maxLength,
 }: {
   id?: string;
   rotulo: string;
   fonte: Resolvedor;
   valor: string;
-  onChange: (texto: string) => void;
+  onChange: (text: string) => void;
   placeholder?: string;
   linhas?: number;
   extras?: readonly AtalhoDeVariavel[];
-  /** Texto de apoio abaixo da prévia. */
   ajuda?: string;
   obrigatorio?: boolean;
   maxLength?: number;
 }) {
-  const campoRef = React.useRef<HTMLTextAreaElement>(null);
-  // `useId` é HOOK: chamado incondicionalmente, e só o valor é descartado quando
-  // quem chama já passou um `id`.
-  const idGerado = React.useId();
-  const idDoCampo = id ?? idGerado;
+  const fieldRef = React.useRef<HTMLTextAreaElement>(null);
+  const idGenerated = React.useId();
+  const idOfField = id ?? idGenerated;
 
-  const inserir = (token: string) => {
-    const el = campoRef.current;
-    const inicio = el?.selectionStart ?? valor.length;
-    const fim = el?.selectionEnd ?? valor.length;
-    const proximo = valor.slice(0, inicio) + token + valor.slice(fim);
-    onChange(proximo);
+  const insert = (token: string) => {
+    const el = fieldRef.current;
+    const start = el?.selectionStart ?? valueLocal.length;
+    const end = el?.selectionEnd ?? valueLocal.length;
+    const next = valueLocal.slice(0, start) + token + valueLocal.slice(end);
+    onChange(next);
     requestAnimationFrame(() => {
       el?.focus();
-      el?.setSelectionRange(inicio + token.length, inicio + token.length);
+      el?.setSelectionRange(start + token.length, start + token.length);
     });
   };
 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={idDoCampo}>{rotulo}</Label>
-        <SeletorDeVariavel fonte={fonte} onInserir={inserir} extras={extras} />
+        <Label htmlFor={idOfField}>{label}</Label>
+        <SeletorDeVariavel fonte={source} onInserir={insert} extras={extras} />
       </div>
       <Textarea
-        id={idDoCampo}
-        ref={campoRef}
-        rows={linhas}
-        value={valor}
+        id={idOfField}
+        ref={fieldRef}
+        rows={rowsLocal}
+        value={valueLocal}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        required={obrigatorio}
+        required={requiredLocal}
         maxLength={maxLength}
       />
-      <PreviaComValores texto={valor} fonte={fonte} />
-      {ajuda ? <p className="text-xs text-muted-foreground">{ajuda}</p> : null}
+      <PreviaComValores texto={valueLocal} fonte={source} />
+      {help ? <p className="text-xs text-muted-foreground">{help}</p> : null}
     </div>
   );
 }

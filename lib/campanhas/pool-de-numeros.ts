@@ -1,80 +1,77 @@
-/** Gravar e ler o POOL de números de uma campanha (migration 0377). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** Os números EXTRAS gravados para a campanha (sem o principal). */
+
 export async function lerPoolExtra(
   admin: SupabaseClient,
   organizationId: string,
-  campanhaId: string,
+  campaignId: string,
 ): Promise<string[]> {
   const { data, error } = await admin
     .from("campaign_channel_sessions")
     .select("channel_session_id")
     .eq("organization_id", organizationId)
-    .eq("campaign_id", campanhaId);
+    .eq("campaign_id", campaignId);
   if (error) throw new Error(`number pool: read — ${error.message}`);
   return (data ?? []).map((l) => (l as { channel_session_id: string }).channel_session_id);
 }
 
 export interface ResultadoDoPool {
   ok: boolean;
-  /** Ids recusados por não serem conexões desta organização. */
+
   recusados: string[];
   gravados: string[];
 }
 
-/**
- * Regrava o pool extra: apaga o que não está mais na lista e insere o que
- * falta.
- */
+
 export async function gravarPool(
   admin: SupabaseClient,
-  entrada: {
+  entry: {
     organizationId: string;
     campanhaId: string;
     principal: string;
     extras: readonly string[];
   },
 ): Promise<ResultadoDoPool> {
-  const desejados = [...new Set(entrada.extras)].filter((id) => id !== entrada.principal);
+  const desired = [...new Set(entry.extras)].filter((id) => id !== entry.principal);
 
-  // Todo id é conferido CONTRA A ORGANIZAÇÃO. A FK composta da 0377 recusaria
-  // no banco, mas a recusa chegaria como erro genérico — e o operador merece …
-  let validos: string[] = [];
-  if (desejados.length > 0) {
+
+
+  let valid: string[] = [];
+  if (desired.length > 0) {
     const { data, error } = await admin
       .from("channel_sessions")
       .select("id")
-      .eq("organization_id", entrada.organizationId)
-      .in("id", desejados);
+      .eq("organization_id", entry.organizationId)
+      .in("id", desired);
     if (error) throw new Error(`number pool: connections — ${error.message}`);
-    validos = (data ?? []).map((l) => (l as { id: string }).id);
+    valid = (data ?? []).map((l) => (l as { id: string }).id);
   }
-  const recusados = desejados.filter((id) => !validos.includes(id));
+  const refused = desired.filter((id) => !valid.includes(id));
 
-  const atuais = await lerPoolExtra(admin, entrada.organizationId, entrada.campanhaId);
-  const remover = atuais.filter((id) => !validos.includes(id));
-  const inserir = validos.filter((id) => !atuais.includes(id));
+  const current = await lerPoolExtra(admin, entry.organizationId, entry.campanhaId);
+  const remove = current.filter((id) => !valid.includes(id));
+  const insert = valid.filter((id) => !current.includes(id));
 
-  if (remover.length > 0) {
+  if (remove.length > 0) {
     const { error } = await admin
       .from("campaign_channel_sessions")
       .delete()
-      .eq("organization_id", entrada.organizationId)
-      .eq("campaign_id", entrada.campanhaId)
-      .in("channel_session_id", remover);
+      .eq("organization_id", entry.organizationId)
+      .eq("campaign_id", entry.campanhaId)
+      .in("channel_session_id", remove);
     if (error) throw new Error(`number pool: removal — ${error.message}`);
   }
-  if (inserir.length > 0) {
+  if (insert.length > 0) {
     const { error } = await admin.from("campaign_channel_sessions").insert(
-      inserir.map((channel_session_id) => ({
-        organization_id: entrada.organizationId,
-        campaign_id: entrada.campanhaId,
+      insert.map((channel_session_id) => ({
+        organization_id: entry.organizationId,
+        campaign_id: entry.campanhaId,
         channel_session_id,
       })),
     );
     if (error) throw new Error(`number pool: write — ${error.message}`);
   }
 
-  return { ok: recusados.length === 0, recusados, gravados: validos };
+  return { ok: refused.length === 0, recusados: refused, gravados: valid };
 }

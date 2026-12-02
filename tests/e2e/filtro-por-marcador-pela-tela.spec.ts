@@ -15,77 +15,74 @@ import {
   type Creds,
 } from "./qa-l12-comum";
 
-const SUFIXO = `${Date.now()}`.slice(-7);
+const SUFFIX = `${Date.now()}`.slice(-7);
 
 let c: Creds;
-let canal = "";
-const conversas: string[] = [];
-const contatos: string[] = [];
-let funil = "";
+let channel = "";
+const conversations: string[] = [];
+const contacts: string[] = [];
+let pipeline = "";
 
-/** Cria contato + conversa aberta + uma mensagem de entrada (a lista precisa dela). */
-async function conversaDe(nome: string): Promise<{ contato: string; conversa: string }> {
-  const contato = await insere("contacts", {
+async function conversationOf(name: string): Promise<{ contato: string; conversa: string }> {
+  const contact = await insere("contacts", {
     organization_id: c.org_id,
-    name: nome,
+    name: name,
     phone_number: `+5511${randomInt(100000000, 1000000000)}`,
     tags: [],
   });
-  const conversa = await insere("conversations", {
+  const conversation = await insere("conversations", {
     organization_id: c.org_id,
-    contact_id: contato,
-    channel_session_id: canal,
+    contact_id: contact,
+    channel_session_id: channel,
     status: "open",
     tags: [],
   });
   await insere("messages", {
     organization_id: c.org_id,
-    contact_id: contato,
-    conversation_id: conversa,
-    channel_session_id: canal,
+    contact_id: contact,
+    conversation_id: conversation,
+    channel_session_id: channel,
     direction: "inbound",
     type: "text",
     status: "received",
-    body: `Olá, aqui é ${nome}`,
+    body: `Olá, aqui é ${name}`,
     sent_at: new Date().toISOString(),
   });
-  contatos.push(contato);
-  conversas.push(conversa);
-  return { contato, conversa };
+  contacts.push(contact);
+  conversations.push(conversation);
+  return { contato: contact, conversa: conversation };
 }
 
-const itemDaLista = (page: Page, conversaId: string) =>
-  page.locator(`button[data-conversation-id="${conversaId}"]`);
+const itemOfList = (page: Page, conversationId: string) =>
+  page.locator(`button[data-conversation-id="${conversationId}"]`);
 
-/** Marca pelo campo de um dos editores e espera o PATCH voltar 200. */
-async function marcar(page: Page, campo: string, rota: string, tag: string): Promise<void> {
-  const resposta = page.waitForResponse(
-    (r) => r.url().includes(rota) && r.request().method() === "PATCH",
+async function mark(page: Page, field: string, route: string, tag: string): Promise<void> {
+  const response = page.waitForResponse(
+    (r) => r.url().includes(route) && r.request().method() === "PATCH",
   );
-  const entrada = page.getByLabel(campo);
+  const entrada = page.getByLabel(field);
   await entrada.fill(tag);
   await entrada.press("Enter");
-  const r = await resposta;
-  registra(`filtro-pela-tela · PATCH ${rota} (${tag}) = ${r.status()}`);
-  expect(r.status(), `gravar "${tag}" pelo campo "${campo}"`).toBe(200);
+  const r = await response;
+  registra(`filtro-pela-tela · PATCH ${route} (${tag}) = ${r.status()}`);
+  expect(r.status(), `gravar "${tag}" pelo campo "${field}"`).toBe(200);
 }
 
-/** Troca de conversa SEM recarregar: busca pelo nome e clica no item. */
-async function irPelaLista(page: Page, nome: string, conversaId: string): Promise<void> {
-  const busca = page.getByLabel("Search conversations");
-  await busca.fill(nome);
-  await itemDaLista(page, conversaId).click();
-  await expect(itemDaLista(page, conversaId)).toHaveAttribute("aria-current", "true");
-  await busca.fill("");
+async function irByList(page: Page, name: string, conversationId: string): Promise<void> {
+  const search = page.getByLabel("Search conversations");
+  await search.fill(name);
+  await itemOfList(page, conversationId).click();
+  await expect(itemOfList(page, conversationId)).toHaveAttribute("aria-current", "true");
+  await search.fill("");
 }
 
-test.describe("filtro por marcador, pela tela", () => {
+test.describe("filter by marker, by screen", () => {
   test.describe.configure({ timeout: 300_000 });
 
   test.beforeAll(async () => {
     test.setTimeout(300_000);
     c = creds();
-    canal = await insere("channel_sessions", {
+    channel = await insere("channel_sessions", {
       organization_id: c.org_id,
       waha_session_name: `qa-filtro-tela-${randomUUID()}`,
       display_name: "Canal QA filtro por marcador",
@@ -95,91 +92,88 @@ test.describe("filtro por marcador, pela tela", () => {
   });
 
   test.afterAll(async () => {
-    if (conversas.length) await admin.from("conversations").delete().in("id", conversas);
-    if (funil) await admin.from("crm_pipelines").delete().eq("id", funil);
-    if (contatos.length) await admin.from("contacts").delete().in("id", contatos);
-    if (canal) await admin.from("channel_sessions").delete().eq("id", canal);
+    if (conversations.length) await admin.from("conversations").delete().in("id", conversations);
+    if (pipeline) await admin.from("crm_pipelines").delete().eq("id", pipeline);
+    if (contacts.length) await admin.from("contacts").delete().in("id", contacts);
+    if (channel) await admin.from("channel_sessions").delete().eq("id", channel);
   });
 
-  test("Inbox (#1206): o seletor oferece as duas caixas e cada marcador acha a sua conversa", async ({
+  test("Inbox (#1206): the selector offers both boxes and each marker finds its conversation", async ({
     page,
   }) => {
-    const nomeConversa = `Filtro Conversa ${SUFIXO}`;
-    const nomeContato = `Filtro Contato ${SUFIXO}`;
-    const nomeNeutro = `Filtro Neutro ${SUFIXO}`;
-    const tagDaConversa = `retorno-${SUFIXO}`;
-    const tagDoContato = `vip-${SUFIXO}`;
+    const nameConversation = `Filtro Conversa ${SUFFIX}`;
+    const nameContact = `Filtro Contato ${SUFFIX}`;
+    const nameNeutral = `Filtro Neutro ${SUFFIX}`;
+    const tagOfConversation = `retorno-${SUFFIX}`;
+    const tagOfContact = `vip-${SUFFIX}`;
 
-    const a = await conversaDe(nomeConversa);
-    const b = await conversaDe(nomeContato);
-    const n = await conversaDe(nomeNeutro);
+    const a = await conversationOf(nameConversation);
+    const b = await conversationOf(nameContact);
+    const n = await conversationOf(nameNeutral);
 
-    const erros: string[] = [];
+    const errors: string[] = [];
     page.on("console", (m) => {
-      if (m.type() === "error") erros.push(`console.error :: ${m.text().slice(0, 200)}`);
+      if (m.type() === "error") errors.push(`console.error :: ${m.text().slice(0, 200)}`);
     });
     page.on("response", (r) => {
-      if (r.status() >= 400) erros.push(`HTTP ${r.status()} :: ${r.url().slice(0, 140)}`);
+      if (r.status() >= 400) errors.push(`HTTP ${r.status()} :: ${r.url().slice(0, 140)}`);
     });
     page.on("requestfailed", (r) => {
-      erros.push(`requestfailed :: ${r.url().slice(0, 140)} :: ${r.failure()?.errorText ?? "?"}`);
+      errors.push(`requestfailed :: ${r.url().slice(0, 140)} :: ${r.failure()?.errorText ?? "?"}`);
     });
     await page.addInitScript(() => {
       const w = window as unknown as { __filtro?: string[] };
       w.__filtro = [];
-      const conta = () => document.querySelectorAll('[role="menuitemcheckbox"]').length;
-      const marca = (verbo: string, alvo: string) =>
+      const account = () => document.querySelectorAll('[role="menuitemcheckbox"]').length;
+      const brand = (verbo: string, target: string) =>
         w.__filtro!.length < 400 &&
         w.__filtro!.push(
-          `${performance.now().toFixed(0)}ms ${verbo} ${alvo} | menu=${
+          `${performance.now().toFixed(0)}ms ${verbo} ${target} | menu=${
             document.querySelectorAll('[role="menu"]').length
-          } options=${conta()} altura=${document.body.scrollHeight} viewport=${window.innerHeight}`,
+          } options=${account()} altura=${document.body.scrollHeight} viewport=${window.innerHeight}`,
         );
-      const interessa = (nó: Node): string | null => {
-        if (!(nó instanceof Element)) return null;
-        const papel = nó.getAttribute("role");
-        if (papel === "menuitemcheckbox" || papel === "menu") return `${papel}:${nó.textContent?.trim().slice(0, 40) ?? ""}`;
-        const dentro = nó.querySelector('[role="menu"], [role="menuitemcheckbox"]');
-        return dentro ? `ancestral-de:${dentro.getAttribute("role")}` : null;
+      const interessa = (nLocal: Node): string | null => {
+        if (!(nLocal instanceof Element)) return null;
+        const role = nLocal.getAttribute("role");
+        if (role === "menuitemcheckbox" || role === "menu") return `${role}:${nLocal.textContent?.trim().slice(0, 40) ?? ""}`;
+        const inside = nLocal.querySelector('[role="menu"], [role="menuitemcheckbox"]');
+        return inside ? `ancestral-de:${inside.getAttribute("role")}` : null;
       };
-      new MutationObserver((lista) => {
-        for (const m of lista) {
-          for (const nó of m.removedNodes) {
-            const q = interessa(nó);
-            if (q) marca("SAIU", q);
+      new MutationObserver((list) => {
+        for (const m of list) {
+          for (const nLocal of m.removedNodes) {
+            const q = interessa(nLocal);
+            if (q) brand("SAIU", q);
           }
-          for (const nó of m.addedNodes) {
-            const q = interessa(nó);
-            if (q) marca("entrou", q);
+          for (const nLocal of m.addedNodes) {
+            const q = interessa(nLocal);
+            if (q) brand("entrou", q);
           }
         }
       }).observe(document.documentElement, { childList: true, subtree: true });
-      window.addEventListener("resize", () => marca("resize", `${window.innerWidth}x${window.innerHeight}`));
+      window.addEventListener("resize", () => brand("resize", `${window.innerWidth}x${window.innerHeight}`));
       document.addEventListener("focusin", (e) =>
-        marca("focusin", (e.target as Element)?.tagName ?? "?"), true);
+        brand("focusin", (e.target as Element)?.tagName ?? "?"), true);
     });
 
     await login(page, c.users.manager!.email, c.password);
     await abreConversa(page, a.conversa);
     await page.getByRole("tab", { name: /^Todas/ }).click();
 
-    // 1. Caixa da CONVERSA, pelo editor da conversa.
-    await marcar(page, "Add tag to conversation", `/conversations/${a.conversa}`, tagDaConversa);
+    await mark(page, "Add tag to conversation", `/conversations/${a.conversa}`, tagOfConversation);
 
-    // 2. Caixa do CONTATO, noutra conversa — sem recarregar.
-    await irPelaLista(page, nomeContato, b.conversa);
+    await irByList(page, nameContact, b.conversa);
     await page.getByRole("button", { name: "Contact tags", exact: true }).click();
-    await marcar(page, "Add tag to contact", "/contacts/", tagDoContato);
+    await mark(page, "Add tag to contact", "/contacts/", tagOfContact);
 
-    // 3. O seletor oferece a UNIÃO dos dois vocabulários.
-    const seletor = page.getByRole("button", { name: "Filter by tag" });
-    await seletor.click();
-    await expect(page.getByRole("menuitemcheckbox", { name: tagDaConversa, exact: true })).toBeVisible({
+    const selector = page.getByRole("button", { name: "Filter by tag" });
+    await selector.click();
+    await expect(page.getByRole("menuitemcheckbox", { name: tagOfConversation, exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitemcheckbox", { name: tagOfContact, exact: true })).toBeVisible();
 
-    const olha = async (marco: string) => {
+    const looks = async (milestone: string) => {
       const s = await page.evaluate(() => ({
         menu: document.querySelectorAll('[role="menu"]').length,
         opcoes: [...document.querySelectorAll('[role="menuitemcheckbox"]')].map((o) => o.textContent?.trim() ?? ""),
@@ -187,16 +181,16 @@ test.describe("filtro por marcador, pela tela", () => {
         viewport: window.innerHeight,
       }));
       registra(
-        `filtro-instrumento · ${marco} · menu=${s.menu} opcoes=[${s.opcoes.join("|")}] altura=${s.altura} viewport=${s.viewport}`,
+        `filtro-instrumento · ${milestone} · menu=${s.menu} opcoes=[${s.opcoes.join("|")}] altura=${s.altura} viewport=${s.viewport}`,
       );
     };
-    await olha("antes-do-screenshot");
+    await looks("antes-do-screenshot");
     await captura(page, "filtro-tela-01-inbox-uniao-dos-vocabularios");
-    await olha("depois-do-screenshot");
+    await looks("depois-do-screenshot");
 
     try {
       await page
-        .getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })
+        .getByRole("menuitemcheckbox", { name: tagOfContact, exact: true })
         .click({ timeout: 15_000 });
       registra("filtro-instrumento · clique OK");
     } catch (e) {
@@ -206,107 +200,102 @@ test.describe("filtro por marcador, pela tela", () => {
       () => (window as unknown as { __filtro?: string[] }).__filtro ?? [],
     );
     registra(`filtro-instrumento · FILME (${filme.length} mutações, últimas 80):`);
-    for (const linha of filme.slice(-80)) registra(`filtro-instrumento ·   ${linha}`);
-    registra(`filtro-instrumento · ERROS (${erros.length}):`);
-    for (const linha of erros) registra(`filtro-instrumento ·   ${linha}`);
-    await olha("depois-do-clique");
-    // O menu de checkbox marca e NÃO fecha (#1274): fecha-se para a lista voltar
-    // a ser alcançável (o Radix marca o resto da página com aria-hidden).
+    for (const row of filme.slice(-80)) registra(`filtro-instrumento ·   ${row}`);
+    registra(`filtro-instrumento · ERROS (${errors.length}):`);
+    for (const row of errors) registra(`filtro-instrumento ·   ${row}`);
+    await looks("depois-do-clique");
     await page.keyboard.press("Escape");
-    await expect(itemDaLista(page, b.conversa)).toBeVisible({ timeout: 30_000 });
-    await expect(itemDaLista(page, a.conversa)).toHaveCount(0);
-    await expect(itemDaLista(page, n.conversa)).toHaveCount(0);
+    await expect(itemOfList(page, b.conversa)).toBeVisible({ timeout: 30_000 });
+    await expect(itemOfList(page, a.conversa)).toHaveCount(0);
+    await expect(itemOfList(page, n.conversa)).toHaveCount(0);
     await captura(page, "filtro-tela-02-inbox-pelo-contato");
 
-    await seletor.click();
-    await page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true }).click();
-    await page.getByRole("menuitemcheckbox", { name: tagDaConversa, exact: true }).click();
+    await selector.click();
+    await page.getByRole("menuitemcheckbox", { name: tagOfContact, exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: tagOfConversation, exact: true }).click();
     await page.keyboard.press("Escape");
-    await expect(itemDaLista(page, a.conversa)).toBeVisible({ timeout: 30_000 });
-    await expect(itemDaLista(page, b.conversa)).toHaveCount(0);
-    await expect(itemDaLista(page, n.conversa)).toHaveCount(0);
+    await expect(itemOfList(page, a.conversa)).toBeVisible({ timeout: 30_000 });
+    await expect(itemOfList(page, b.conversa)).toHaveCount(0);
+    await expect(itemOfList(page, n.conversa)).toHaveCount(0);
     await captura(page, "filtro-tela-03-inbox-pela-conversa");
   });
 
-  test("ABLAÇÃO (experimento): o mesmo caso SEM o captura() antes do clique", async ({
+  test("ABLATION (experiment): the same case WITHOUT capture() before the click", async ({
     page,
   }) => {
-    const nomeConversa = `Filtro Conversa ${SUFIXO}b`;
-    const nomeContato = `Filtro Contato ${SUFIXO}b`;
-    const nomeNeutro = `Filtro Neutro ${SUFIXO}b`;
-    const tagDaConversa = `retorno-${SUFIXO}b`;
-    const tagDoContato = `vip-${SUFIXO}b`;
+    const nameConversation = `Filtro Conversa ${SUFFIX}b`;
+    const nameContact = `Filtro Contato ${SUFFIX}b`;
+    const nameNeutral = `Filtro Neutro ${SUFFIX}b`;
+    const tagOfConversation = `retorno-${SUFFIX}b`;
+    const tagOfContact = `vip-${SUFFIX}b`;
 
-    const a = await conversaDe(nomeConversa);
-    const b = await conversaDe(nomeContato);
-    const n = await conversaDe(nomeNeutro);
+    const a = await conversationOf(nameConversation);
+    const b = await conversationOf(nameContact);
+    const n = await conversationOf(nameNeutral);
 
-    const erros: string[] = [];
+    const errors: string[] = [];
     page.on("console", (m) => {
-      if (m.type() === "error") erros.push(`console.error :: ${m.text().slice(0, 200)}`);
+      if (m.type() === "error") errors.push(`console.error :: ${m.text().slice(0, 200)}`);
     });
     page.on("response", (r) => {
-      if (r.status() >= 400) erros.push(`HTTP ${r.status()} :: ${r.url().slice(0, 140)}`);
+      if (r.status() >= 400) errors.push(`HTTP ${r.status()} :: ${r.url().slice(0, 140)}`);
     });
     page.on("requestfailed", (r) => {
-      erros.push(`requestfailed :: ${r.url().slice(0, 140)} :: ${r.failure()?.errorText ?? "?"}`);
+      errors.push(`requestfailed :: ${r.url().slice(0, 140)} :: ${r.failure()?.errorText ?? "?"}`);
     });
     await page.addInitScript(() => {
       const w = window as unknown as { __filtro?: string[] };
       w.__filtro = [];
-      const conta = () => document.querySelectorAll('[role="menuitemcheckbox"]').length;
-      const marca = (verbo: string, alvo: string) =>
+      const account = () => document.querySelectorAll('[role="menuitemcheckbox"]').length;
+      const brand = (verbo: string, target: string) =>
         w.__filtro!.length < 400 &&
         w.__filtro!.push(
-          `${performance.now().toFixed(0)}ms ${verbo} ${alvo} | menu=${
+          `${performance.now().toFixed(0)}ms ${verbo} ${target} | menu=${
             document.querySelectorAll('[role="menu"]').length
-          } options=${conta()} altura=${document.body.scrollHeight} viewport=${window.innerHeight}`,
+          } options=${account()} altura=${document.body.scrollHeight} viewport=${window.innerHeight}`,
         );
-      const interessa = (nó: Node): string | null => {
-        if (!(nó instanceof Element)) return null;
-        const papel = nó.getAttribute("role");
-        if (papel === "menuitemcheckbox" || papel === "menu") return `${papel}:${nó.textContent?.trim().slice(0, 40) ?? ""}`;
-        const dentro = nó.querySelector('[role="menu"], [role="menuitemcheckbox"]');
-        return dentro ? `ancestral-de:${dentro.getAttribute("role")}` : null;
+      const interessa = (nLocal: Node): string | null => {
+        if (!(nLocal instanceof Element)) return null;
+        const role = nLocal.getAttribute("role");
+        if (role === "menuitemcheckbox" || role === "menu") return `${role}:${nLocal.textContent?.trim().slice(0, 40) ?? ""}`;
+        const inside = nLocal.querySelector('[role="menu"], [role="menuitemcheckbox"]');
+        return inside ? `ancestral-de:${inside.getAttribute("role")}` : null;
       };
-      new MutationObserver((lista) => {
-        for (const m of lista) {
-          for (const nó of m.removedNodes) {
-            const q = interessa(nó);
-            if (q) marca("SAIU", q);
+      new MutationObserver((list) => {
+        for (const m of list) {
+          for (const nLocal of m.removedNodes) {
+            const q = interessa(nLocal);
+            if (q) brand("SAIU", q);
           }
-          for (const nó of m.addedNodes) {
-            const q = interessa(nó);
-            if (q) marca("entrou", q);
+          for (const nLocal of m.addedNodes) {
+            const q = interessa(nLocal);
+            if (q) brand("entrou", q);
           }
         }
       }).observe(document.documentElement, { childList: true, subtree: true });
-      window.addEventListener("resize", () => marca("resize", `${window.innerWidth}x${window.innerHeight}`));
+      window.addEventListener("resize", () => brand("resize", `${window.innerWidth}x${window.innerHeight}`));
       document.addEventListener("focusin", (e) =>
-        marca("focusin", (e.target as Element)?.tagName ?? "?"), true);
+        brand("focusin", (e.target as Element)?.tagName ?? "?"), true);
     });
 
     await login(page, c.users.manager!.email, c.password);
     await abreConversa(page, a.conversa);
     await page.getByRole("tab", { name: /^Todas/ }).click();
 
-    // 1. Caixa da CONVERSA, pelo editor da conversa.
-    await marcar(page, "Add tag to conversation", `/conversations/${a.conversa}`, tagDaConversa);
+    await mark(page, "Add tag to conversation", `/conversations/${a.conversa}`, tagOfConversation);
 
-    // 2. Caixa do CONTATO, noutra conversa — sem recarregar.
-    await irPelaLista(page, nomeContato, b.conversa);
+    await irByList(page, nameContact, b.conversa);
     await page.getByRole("button", { name: "Contact tags", exact: true }).click();
-    await marcar(page, "Add tag to contact", "/contacts/", tagDoContato);
+    await mark(page, "Add tag to contact", "/contacts/", tagOfContact);
 
-    // 3. O seletor oferece a UNIÃO dos dois vocabulários.
-    const seletor = page.getByRole("button", { name: "Filter by tag" });
-    await seletor.click();
-    await expect(page.getByRole("menuitemcheckbox", { name: tagDaConversa, exact: true })).toBeVisible({
+    const selector = page.getByRole("button", { name: "Filter by tag" });
+    await selector.click();
+    await expect(page.getByRole("menuitemcheckbox", { name: tagOfConversation, exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitemcheckbox", { name: tagOfContact, exact: true })).toBeVisible();
 
-    const olha = async (marco: string) => {
+    const looks = async (milestone: string) => {
       const s = await page.evaluate(() => ({
         menu: document.querySelectorAll('[role="menu"]').length,
         opcoes: [...document.querySelectorAll('[role="menuitemcheckbox"]')].map((o) => o.textContent?.trim() ?? ""),
@@ -314,140 +303,131 @@ test.describe("filtro por marcador, pela tela", () => {
         viewport: window.innerHeight,
       }));
       registra(
-        `ablacao-instrumento · ${marco} · menu=${s.menu} opcoes=[${s.opcoes.join("|")}] altura=${s.altura} viewport=${s.viewport}`,
+        `ablacao-instrumento · ${milestone} · menu=${s.menu} opcoes=[${s.opcoes.join("|")}] altura=${s.altura} viewport=${s.viewport}`,
       );
     };
-    // ← A ABLAÇÃO: nenhuma screenshot aqui. É a ÚNICA diferença para o caso A.
-    await olha("sem-screenshot-no-ponto-critico");
+    await looks("sem-screenshot-no-ponto-critico");
 
-    let falhaDoClique: Error | null = null;
+    let failureOfClick: Error | null = null;
     try {
       await page
-        .getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })
+        .getByRole("menuitemcheckbox", { name: tagOfContact, exact: true })
         .click({ timeout: 15_000 });
       registra("ablacao-instrumento · clique OK");
     } catch (e) {
-      falhaDoClique = e as Error;
-      registra(`ablacao-instrumento · clique FALHOU :: ${falhaDoClique.message.split("\n")[0]}`);
+      failureOfClick = e as Error;
+      registra(`ablacao-instrumento · clique FALHOU :: ${failureOfClick.message.split("\n")[0]}`);
     }
     const filme = await page.evaluate(
       () => (window as unknown as { __filtro?: string[] }).__filtro ?? [],
     );
     registra(`ablacao-instrumento · FILME (${filme.length} mutações, últimas 80):`);
-    for (const linha of filme.slice(-80)) registra(`ablacao-instrumento ·   ${linha}`);
-    registra(`ablacao-instrumento · ERROS (${erros.length}):`);
-    for (const linha of erros) registra(`ablacao-instrumento ·   ${linha}`);
-    await olha("depois-do-clique");
+    for (const row of filme.slice(-80)) registra(`ablacao-instrumento ·   ${row}`);
+    registra(`ablacao-instrumento · ERROS (${errors.length}):`);
+    for (const row of errors) registra(`ablacao-instrumento ·   ${row}`);
+    await looks("depois-do-clique");
     await captura(page, "ablacao-filtro-tela-01-uniao-dos-vocabularios-tardia");
-    if (falhaDoClique) throw falhaDoClique;
-    // O menu de checkbox marca e NÃO fecha (#1274): fecha-se para a lista voltar
-    // a ser alcançável (o Radix marca o resto da página com aria-hidden).
+    if (failureOfClick) throw failureOfClick;
     await page.keyboard.press("Escape");
-    await expect(itemDaLista(page, b.conversa)).toBeVisible({ timeout: 30_000 });
-    await expect(itemDaLista(page, a.conversa)).toHaveCount(0);
-    await expect(itemDaLista(page, n.conversa)).toHaveCount(0);
+    await expect(itemOfList(page, b.conversa)).toBeVisible({ timeout: 30_000 });
+    await expect(itemOfList(page, a.conversa)).toHaveCount(0);
+    await expect(itemOfList(page, n.conversa)).toHaveCount(0);
     await captura(page, "ablacao-filtro-tela-02-inbox-pelo-contato");
 
-    await seletor.click();
-    await page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true }).click();
-    await page.getByRole("menuitemcheckbox", { name: tagDaConversa, exact: true }).click();
+    await selector.click();
+    await page.getByRole("menuitemcheckbox", { name: tagOfContact, exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: tagOfConversation, exact: true }).click();
     await page.keyboard.press("Escape");
-    await expect(itemDaLista(page, a.conversa)).toBeVisible({ timeout: 30_000 });
-    await expect(itemDaLista(page, b.conversa)).toHaveCount(0);
-    await expect(itemDaLista(page, n.conversa)).toHaveCount(0);
+    await expect(itemOfList(page, a.conversa)).toBeVisible({ timeout: 30_000 });
+    await expect(itemOfList(page, b.conversa)).toHaveCount(0);
+    await expect(itemOfList(page, n.conversa)).toHaveCount(0);
     await captura(page, "ablacao-filtro-tela-03-inbox-pela-conversa");
   });
 
-  test("Funil (#1208): o marcador do contato E o da conversa filtram o quadro", async ({
+  test("Funnel (#1208): the contact marker AND the conversation marker filter the board", async ({
     page,
   }) => {
-    const nome = `Filtro Funil ${SUFIXO}`;
-    const cardMarcado = `Card Marcado ${SUFIXO}`;
-    const cardNeutro = `Card Neutro ${SUFIXO}`;
-    const tagDoContato = `obra-${SUFIXO}`;
-    const soNaConversa = `so-conversa-${SUFIXO}`;
+    const name = `Filtro Funil ${SUFFIX}`;
+    const cardMarcado = `Card Marcado ${SUFFIX}`;
+    const cardNeutral = `Card Neutro ${SUFFIX}`;
+    const tagOfContact = `obra-${SUFFIX}`;
+    const onlyInConversation = `so-conversa-${SUFFIX}`;
 
-    const alvo = await conversaDe(nome);
-    const neutro = await conversaDe(`Filtro Funil Neutro ${SUFIXO}`);
+    const target = await conversationOf(name);
+    const neutral = await conversationOf(`Filtro Funil Neutro ${SUFFIX}`);
 
-    funil = await insere("crm_pipelines", {
+    pipeline = await insere("crm_pipelines", {
       organization_id: c.org_id,
-      name: `Funil filtro por marcador ${SUFIXO}`,
-      slug: `qa-filtro-tela-${SUFIXO}`,
+      name: `Funil filtro por marcador ${SUFFIX}`,
+      slug: `qa-filtro-tela-${SUFFIX}`,
     });
-    const etapa = await insere("crm_stages", {
+    const stage = await insere("crm_stages", {
       organization_id: c.org_id,
-      pipeline_id: funil,
+      pipeline_id: pipeline,
       name: "Contato feito",
-      slug: `contato-${SUFIXO}`,
+      slug: `contato-${SUFFIX}`,
       position: 1000,
     });
-    for (const [titulo, contato, posicao] of [
-      [cardMarcado, alvo.contato, 1000],
-      [cardNeutro, neutro.contato, 2000],
+    for (const [titulo, contact, position] of [
+      [cardMarcado, target.contato, 1000],
+      [cardNeutral, neutral.contato, 2000],
     ] as [string, string, number][]) {
       await insere("crm_leads", {
         organization_id: c.org_id,
-        pipeline_id: funil,
-        stage_id: etapa,
-        contact_id: contato,
+        pipeline_id: pipeline,
+        stage_id: stage,
+        contact_id: contact,
         title: titulo,
-        position_in_stage: posicao,
+        position_in_stage: position,
         source: "manual",
       });
     }
 
-    // Marca pelo Inbox: a PESSOA em "Tags do contato", e a CONVERSA à parte.
     await login(page, c.users.manager!.email, c.password);
-    await abreConversa(page, alvo.conversa);
+    await abreConversa(page, target.conversa);
     await page.getByRole("button", { name: "Contact tags", exact: true }).click();
-    await marcar(page, "Add tag to contact", "/contacts/", tagDoContato);
-    await marcar(page, "Add tag to conversation", `/conversations/${alvo.conversa}`, soNaConversa);
+    await mark(page, "Add tag to contact", "/contacts/", tagOfContact);
+    await mark(page, "Add tag to conversation", `/conversations/${target.conversa}`, onlyInConversation);
 
-    // O quadro, com os dois cards.
-    await abreQuadro(page, funil, cardMarcado);
-    await expect(page.getByRole("group", { name: `Negócio: ${cardNeutro}` })).toBeVisible();
+    await abreQuadro(page, pipeline, cardMarcado);
+    await expect(page.getByRole("group", { name: `Negócio: ${cardNeutral}` })).toBeVisible();
 
     await page.getByRole("button", { name: "Tag: all" }).click();
-    await expect(page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })).toBeVisible({
+    await expect(page.getByRole("menuitemcheckbox", { name: tagOfContact, exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    // O da CONVERSA também é oferecido: é a terceira caixa, e o dono decidiu
-    // que ela filtra o quadro (doc 40, item 7, 19/09).
-    await expect(page.getByRole("menuitemcheckbox", { name: soNaConversa, exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitemcheckbox", { name: onlyInConversation, exact: true })).toBeVisible();
     await captura(page, "filtro-tela-04-quadro-oferece-o-do-contato-e-o-da-conversa");
 
-    await page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: tagOfContact, exact: true }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("group", { name: `Negócio: ${cardMarcado}` })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByRole("group", { name: `Negócio: ${cardNeutro}` })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: `Negócio: ${cardNeutral}` })).toHaveCount(0);
     await captura(page, "filtro-tela-05-quadro-filtrado-pelo-contato");
 
-    const rscDoFunil = (url: URL) =>
-      url.pathname === `/app/pipelines/${funil}` && url.searchParams.has("_rsc");
-    await page.route(rscDoFunil, async (rota) => {
+    const rscOfPipeline = (url: URL) =>
+      url.pathname === `/app/pipelines/${pipeline}` && url.searchParams.has("_rsc");
+    await page.route(rscOfPipeline, async (route) => {
       await new Promise((r) => setTimeout(r, 1_500));
-      // A navegação que o clique seguinte descartou teve o fetch cancelado
-      // pelo próprio Next: a rota dela chega aqui já encerrada. Só esse caso.
-      await rota.continue().catch((erro: unknown) => {
-        if (!String(erro).includes("Route is already handled")) throw erro;
+      await route.continue().catch((error: unknown) => {
+        if (!String(error).includes("Route is already handled")) throw error;
       });
     });
-    await page.getByRole("button", { name: `Tag: ${tagDoContato}`, exact: true }).click();
-    await page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true }).click();
-    await page.getByRole("menuitemcheckbox", { name: soNaConversa, exact: true }).click();
+    await page.getByRole("button", { name: `Tag: ${tagOfContact}`, exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: tagOfContact, exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: onlyInConversation, exact: true }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("group", { name: `Negócio: ${cardMarcado}` })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByRole("group", { name: `Negócio: ${cardNeutro}` })).toHaveCount(0);
-    await expect(page).toHaveURL(new RegExp(`\\?tag=${soNaConversa}$`), { timeout: 30_000 });
-    await page.unroute(rscDoFunil);
-    await expect(page.getByRole("button", { name: `Tag: ${soNaConversa}`, exact: true })).toBeVisible();
+    await expect(page.getByRole("group", { name: `Negócio: ${cardNeutral}` })).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`\\?tag=${onlyInConversation}$`), { timeout: 30_000 });
+    await page.unroute(rscOfPipeline);
+    await expect(page.getByRole("button", { name: `Tag: ${onlyInConversation}`, exact: true })).toBeVisible();
     await expect(page.getByRole("group", { name: `Negócio: ${cardMarcado}` })).toBeVisible();
-    await expect(page.getByRole("group", { name: `Negócio: ${cardNeutro}` })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: `Negócio: ${cardNeutral}` })).toHaveCount(0);
     await captura(page, "filtro-tela-06-quadro-filtrado-pela-conversa");
   });
 });

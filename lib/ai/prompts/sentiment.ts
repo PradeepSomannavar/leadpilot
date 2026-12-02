@@ -16,8 +16,5 @@ Scoring criteria:
 
 Return ONLY the JSON, without additional text.`;
 
-/**
- * Abaixo desta nota o cliente conta como irritado e a conversa passa para um
- * humano (`ai.sentiment_alert`, em `workers/ai-sentiment-worker.ts`), quando o …
- */
+
 export const DEFAULT_SENTIMENT_THRESHOLD = 0.3;

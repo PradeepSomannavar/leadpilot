@@ -3,63 +3,63 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const publish = fs.readFileSync(path.join(RAIZ, ".github/workflows/publish-image.yml"), "utf8");
-const release = fs.readFileSync(path.join(RAIZ, ".github/workflows/release.yml"), "utf8");
+const ROOT = process.cwd();
+const publish = fs.readFileSync(path.join(ROOT, ".github/workflows/publish-image.yml"), "utf8");
+const release = fs.readFileSync(path.join(ROOT, ".github/workflows/release.yml"), "utf8");
 
-/** As linhas de um job, até o próximo job na mesma indentação. */
-function job(yml: string, nome: string): string {
-  const linhas = yml.split("\n");
-  const i = linhas.findIndex((l) => l === `  ${nome}:`);
+
+function job(yml: string, name: string): string {
+  const rows = yml.split("\n");
+  const i = rows.findIndex((l) => l === `  ${name}:`);
   if (i === -1) return "";
-  const fim = linhas.findIndex((l, n) => n > i && /^ {2}[a-z-]+:$/.test(l));
-  return linhas.slice(i, fim === -1 ? undefined : fim).join("\n");
+  const end = rows.findIndex((l, n) => n > i && /^ {2}[a-z-]+:$/.test(l));
+  return rows.slice(i, end === -1 ? undefined : end).join("\n");
 }
 
-describe("nenhuma tag publica sem estar contida na main", () => {
-  it("o job da trava existe", () => {
+describe("no tag is published without being contained in main", () => {
+  it("the lock job exists", () => {
     expect(job(publish, "a-tag-veio-da-main"), "a trava de procedência sumiu de publish-image.yml").not.toBe("");
   });
 
   it.each(["build-and-push", "imagem-do-app-sobe"])(
-    "%s depende da trava — senão publica antes de ela responder",
-    (nome) => {
-      expect(job(publish, nome)).toMatch(/needs:\s*\[[^\]]*a-tag-veio-da-main/);
+    "%s depends on the lock — otherwise publish it before it responds",
+    (name) => {
+      expect(job(publish, name)).toMatch(/needs:\s*\[[^\]]*a-tag-veio-da-main/);
     },
   );
 
-  it("a trava aceita EXATAMENTE `identical` e `behind`, e nada mais", () => {
+  it("the lock accepts EXACTLY `identical` and `behind`, and nothing else", () => {
     const t = job(publish, "a-tag-veio-da-main");
     expect(t).toContain("compare/main...");
 
-    const ramo = /^\s*([a-z|]+)\)\s*echo "ok:/m.exec(t);
-    expect(ramo, "não achei o ramo de aceitação do `case` — a trava mudou de forma").not.toBeNull();
-    expect(ramo?.[1]?.split("|").sort()).toEqual(["behind", "identical"]);
+    const branch = /^\s*([a-z|]+)\)\s*echo "ok:/m.exec(t);
+    expect(branch, "não achei o ramo de aceitação do `case` — a trava mudou de forma").not.toBeNull();
+    expect(branch?.[1]?.split("|").sort()).toEqual(["behind", "identical"]);
   });
 
-  it("a trava NÃO tem `if:` de job — pulada, ela vira `skipped` e o imagens-ok lê isso como reprovação", () => {
+  it("the lock does NOT have a job `if:` — if skipped, it becomes `skipped` and the images-ok reads this as failure", () => {
     const t = job(publish, "a-tag-veio-da-main");
-    // `if:` de STEP é permitido; o que não pode é o `if:` na altura do job
-    // (quatro espaços), que faz o GitHub pular o job inteiro.
+
+
     expect(t.split("\n").filter((l) => /^ {4}if:/.test(l))).toEqual([]);
   });
 });
 
-describe("a tag nasce no CI, e nunca do GITHUB_TOKEN", () => {
-  it("o release usa o token do GitHub App para escrever", () => {
+describe("the tag is born in CI, and never from GITHUB_TOKEN", () => {
+  it("the release uses the GitHub App token to write", () => {
     expect(release).toContain("actions/create-github-app-token");
     expect(release).toContain("secrets.RELEASE_APP_ID");
     expect(release).toContain("secrets.RELEASE_APP_PRIVATE_KEY");
   });
 
-  it("nenhum job do release pede escopo de escrita ao GITHUB_TOKEN", () => {
-    const escritas = release
+  it("No release job asks for writing scope to GITHUB_TOKEN", () => {
+    const writes = release
       .split("\n")
       .filter((l) => /^\s+(contents|pull-requests|packages):\s*write\s*$/.test(l));
-    expect(escritas, "escrita pelo GITHUB_TOKEN: quem escreve aqui tem que ser o App").toEqual([]);
+    expect(writes, "escrita pelo GITHUB_TOKEN: quem escreve aqui tem que ser o App").toEqual([]);
   });
 
-  it("o corte da tag prova que as imagens saíram — a falha aqui é silenciosa por natureza", () => {
+  it("cutting the tag proves that the images came out — the failure here is silent in nature", () => {
     const t = job(release, "cortar-tag");
     expect(t, "o corte não consulta mais o registro").toMatch(/ghcr\.io\/v2\//);
     for (const img of ["deskcommcrm", "deskcomm-worker", "deskcomm-scheduler", "deskcomm-voice-agent"]) {
@@ -68,49 +68,49 @@ describe("a tag nasce no CI, e nunca do GITHUB_TOKEN", () => {
     expect(t).toMatch(/::error::/);
   });
 
-  it("a tag exige que o push tenha CONSUMIDO fragmentos, não só que haja versão nova no CHANGELOG", () => {
+  it("the tag requires that the push has CONSUMED fragments, not just that there is a new version in the CHANGELOG", () => {
     const t = job(release, "cortar-tag");
     expect(t).toMatch(/git diff[^\n]*--diff-filter=D[^\n]*\.changes\//);
-    // O ramo que RECUSA precisa existir: zero removidos não é corte.
+
     expect(t).toMatch(/removidos[^\n]*-eq 0/);
-    // E a condição que a guarda antiga NÃO tinha: só o App da release corta.
+
     expect(t).toMatch(/deskcomm-release\[bot\]/);
   });
 
-  it("a tag só é criada em push na main, nunca num dispatch de branch qualquer", () => {
+  it("the tag is only created in a push to main, never in any branch dispatch", () => {
     expect(job(release, "cortar-tag")).toMatch(/if:\s*github\.event_name == 'push'/);
     expect(release).toMatch(/push:\s*\n\s*branches:\s*\[main\]/);
   });
 });
 
-describe("fork sem o App de release não reprova a cada merge (PR #4462)", () => {
+describe("fork without the release App does not fail each merge (PR #4462)", () => {
   const t = job(release, "cortar-tag");
-  const passoDoToken = /- uses: actions\/create-github-app-token@v3\n((?: {8}.*\n)+)/.exec(t)?.[1] ?? "";
+  const stepDoToken = /- uses: actions\/create-github-app-token@v3\n((?: {8}.*\n)+)/.exec(t)?.[1] ?? "";
 
-  it("a condição sai do `env` do job e exige os DOIS segredos", () => {
-    // `if:` de passo não lê `secrets`; o `env` do job lê.
+  it("the condition leaves the `env` of the job and requires BOTH secrets", () => {
+
     expect(t).toMatch(
       /^ {4}env:\n {6}RELEASE_APP_CADASTRADO: \$\{\{ secrets\.RELEASE_APP_ID != '' && secrets\.RELEASE_APP_PRIVATE_KEY != '' \}\}$/m,
     );
-    expect(passoDoToken, "o passo do token sumiu do cortar-tag").not.toBe("");
-    expect(passoDoToken).toMatch(/if: env\.RELEASE_APP_CADASTRADO == 'true'/);
+    expect(stepDoToken, "o passo do token sumiu do cortar-tag").not.toBe("");
+    expect(stepDoToken).toMatch(/if: env\.RELEASE_APP_CADASTRADO == 'true'/);
   });
 
-  it("com o App cadastrado nada muda: o token nasce ANTES da guarda e o slug segue na Prova 1", () => {
-    // Mover o token para depois da guarda (a forma original do #4462) apagava a
-    // Prova 1 também no upstream: o slug só existe depois de pedir o token.
+  it("with the App registered nothing changes: the token is born BEFORE the guard and the slug continues in Test 1", () => {
+
+
     expect(t.indexOf("actions/create-github-app-token")).toBeGreaterThan(-1);
     expect(t.indexOf("actions/create-github-app-token")).toBeLessThan(t.indexOf("name: Este push foi um corte de release?"));
     expect(t).toContain("APP_SLUG: ${{ steps.token.outputs.app-slug }}");
   });
 
-  it("o checkout não recebe token vazio quando o passo do App é pulado", () => {
+  it("the checkout does not receive an empty token when the App step is skipped", () => {
     expect(t).toContain("token: ${{ steps.token.outputs.token || github.token }}");
   });
 
-  it("corte sem App falha alto, antes de empurrar a tag", () => {
-    const falha = t.indexOf("env.RELEASE_APP_CADASTRADO != 'true'");
-    expect(falha, "o passo que recusa corte sem App sumiu").toBeGreaterThan(-1);
-    expect(falha).toBeLessThan(t.indexOf("name: Criar e empurrar a tag"));
+  it("cut without App fails loudly, before pushing the tag", () => {
+    const failure = t.indexOf("env.RELEASE_APP_CADASTRADO != 'true'");
+    expect(failure, "o passo que recusa corte sem App sumiu").toBeGreaterThan(-1);
+    expect(failure).toBeLessThan(t.indexOf("name: Criar e empurrar a tag"));
   });
 });

@@ -17,9 +17,9 @@ vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const DRAFT = "crm_draft_proposal";
-const BUSCA = "crm_search_contacts";
+const SEARCH = "crm_search_contacts";
 
-function montar(cfg: { toolIds: string[]; proposalAiDraftEnabled: boolean }) {
+function build(cfg: { toolIds: string[]; proposalAiDraftEnabled: boolean }) {
   const ctx = {
     organizationId: ORG,
     role: "ai_operator",
@@ -47,60 +47,60 @@ function montar(cfg: { toolIds: string[]; proposalAiDraftEnabled: boolean }) {
   });
 }
 
-/** A versão publicada do caso da VPS: chave ligada, proposta marcada nos dois papéis. */
-const VERSAO = {
-  toolIds: [BUSCA, DRAFT],
-  operatorToolIds: [BUSCA, DRAFT],
+
+const VERSION = {
+  toolIds: [SEARCH, DRAFT],
+  operatorToolIds: [SEARCH, DRAFT],
   proposalAiDraftEnabled: true,
 };
 
-describe("a mão do Operador", () => {
-  it("controle: o Conversador, com a mesma versão, recebe a ferramenta", () => {
-    expect(montar(VERSAO)).toHaveProperty(DRAFT);
+describe("Operator's hand", () => {
+  it("control: the Conversator, with the same version, receives the tool", () => {
+    expect(build(VERSION)).toHaveProperty(DRAFT);
   });
 
-  it("marcada na lista do Operador: não chega", () => {
-    const mao = montar(maoDoOperador(VERSAO));
-    expect(mao).not.toHaveProperty(DRAFT);
-    expect(mao, "o resto da lista dele continua").toHaveProperty(BUSCA);
+  it("marked on the Operator's list: not enough", () => {
+    const hand = build(maoDoOperador(VERSION));
+    expect(hand).not.toHaveProperty(DRAFT);
+    expect(hand, "o resto da lista dele continua").toHaveProperty(SEARCH);
   });
 
-  it("fora da lista, com a chave ligada: o acréscimo automático também não chega", () => {
-    expect(montar(maoDoOperador({ ...VERSAO, operatorToolIds: [BUSCA] }))).not.toHaveProperty(DRAFT);
+  it("out of the list, with the key on: automatic addition is also not enough", () => {
+    expect(build(maoDoOperador({ ...VERSION, operatorToolIds: [SEARCH] }))).not.toHaveProperty(DRAFT);
   });
 
-  it("não mexe na versão recebida (o Conversador segue lendo a dele)", () => {
-    const versao = { ...VERSAO, operatorToolIds: [...VERSAO.operatorToolIds] };
-    maoDoOperador(versao);
-    expect(versao.operatorToolIds).toContain(DRAFT);
-    expect(versao.proposalAiDraftEnabled).toBe(true);
+  it("does not change the version received (the Conversator continues reading his)", () => {
+    const version = { ...VERSION, operatorToolIds: [...VERSION.operatorToolIds] };
+    maoDoOperador(version);
+    expect(version.operatorToolIds).toContain(DRAFT);
+    expect(version.proposalAiDraftEnabled).toBe(true);
   });
 });
 
-describe("o turno do Operador usa a mão filtrada", () => {
-  const fonte = readFileSync(
+describe("the Operator's turn uses the filtered hand", () => {
+  const source = readFileSync(
     join(process.cwd(), "lib/agent-engine/agent/operator-turn.ts"),
     "utf8",
   );
-  it("monta as ferramentas com maoDoOperador, nunca com a lista crua", () => {
-    expect(fonte).toContain("const mao = maoDoOperador(agentConfig);");
-    // A decisão de chamar o modelo lê a mão FILTRADA: com só a proposta
-    // marcada, o Operador não gasta uma chamada sem ferramenta nenhuma.
-    expect(fonte).toContain("if (mao.toolIds.length > 0)");
-    expect(fonte).not.toMatch(/toolIds:\s*agentConfig\.operatorToolIds/);
+  it("assemble the tools with maoDoOperador, never with the raw list", () => {
+    expect(source).toContain("const mao = maoDoOperador(agentConfig);");
+
+
+    expect(source).toContain("if (mao.toolIds.length > 0)");
+    expect(source).not.toMatch(/toolIds:\s*agentConfig\.operatorToolIds/);
   });
 });
 
-describe("a tela do Operador", () => {
-  const meta = (id: string, rotulo: string) => ({
+describe("the Operator screen", () => {
+  const meta = (id: string, label: string) => ({
     id,
-    description: rotulo,
+    description: label,
     category: "write",
     requires_role: "agent",
     requires_scope: "mcp:write",
-    rotulo,
-    explicacao: rotulo,
-    o_que_toca: rotulo,
+    rotulo: label,
+    explicacao: label,
+    o_que_toca: label,
     risco: "seguro",
     pacotes: ["vender"],
     marcavel: true,
@@ -112,7 +112,7 @@ describe("a tela do Operador", () => {
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     api.get.mockResolvedValue({
       data: {
-        tools: [meta(BUSCA, "Buscar contatos"), meta(DRAFT, "Rascunhar proposta")],
+        tools: [meta(SEARCH, "Buscar contatos"), meta(DRAFT, "Rascunhar proposta")],
         desligadas_pela_organizacao: [],
       },
     });
@@ -122,23 +122,23 @@ describe("a tela do Operador", () => {
     client.clear();
   });
 
-  function abrir(ocultar?: readonly string[]) {
+  function open(hide?: readonly string[]) {
     return render(
       <IdiomaProvider locale="pt-BR">
         <QueryClientProvider client={client}>
-          <ToolPicker value={[BUSCA, DRAFT]} onChange={() => undefined} ocultar={ocultar} />
+          <ToolPicker value={[SEARCH, DRAFT]} onChange={() => undefined} ocultar={hide} />
         </QueryClientProvider>
       </IdiomaProvider>,
     );
   }
 
-  it("controle: sem ocultar, a proposta salva conta no teto", async () => {
-    abrir();
+  it("control: without hiding, the proposal saves account in the ceiling", async () => {
+    open();
     await waitFor(() => expect(screen.getByTestId("consumo-teto").textContent).toMatch(/^2 /));
   });
 
-  it("com FORA_DO_OPERADOR, a proposta não conta, nem vira 'capacidade que não existe mais'", async () => {
-    abrir(FORA_DO_OPERADOR);
+  it("with FORA_DO_OPERADOR, the proposal does not count, nor does it become a 'capacity that no longer exists'", async () => {
+    open(FORA_DO_OPERADOR);
     await waitFor(() => expect(screen.getByTestId("consumo-teto").textContent).toMatch(/^1 /));
     expect(screen.queryByTestId("capacidades-orfas")).toBeNull();
     expect(screen.queryByText("Rascunhar proposta")).toBeNull();
